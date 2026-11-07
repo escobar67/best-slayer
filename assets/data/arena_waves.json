@@ -1,0 +1,14 @@
+{
+	"waves": [
+		{ "melee": 4, "ranged": 0, "elite": 0 },
+		{ "melee": 6, "ranged": 1, "elite": 0 },
+		{ "melee": 6, "ranged": 3, "elite": 0 },
+		{ "melee": 8, "ranged": 4, "elite": 0 },
+		{ "melee": 6, "ranged": 4, "elite": 1 }
+	],
+	"health_growth_per_wave": 0.12,
+	"max_alive": 6,
+	"spawn_interval": 0.7,
+	"break_time": 3.0,
+	"first_wave_delay": 2.0
+}

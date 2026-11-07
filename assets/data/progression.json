@@ -1,0 +1,7 @@
+{
+	"xp_base": 4,
+	"xp_growth": 2,
+	"rerolls_per_game": 3,
+	"choices_per_level": 3,
+	"pickup_radius": 3.0
+}

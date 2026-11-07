@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/health_bar.gdshader" id="1_shader"]
+[ext_resource type="Script" path="res://src/ui/health_bar_3d.gd" id="2_script"]
+
+[sub_resource type="QuadMesh" id="quad"]
+size = Vector2(1.2, 0.16)
+
+[sub_resource type="ShaderMaterial" id="mat"]
+render_priority = 10
+shader = ExtResource("1_shader")
+
+[node name="HealthBar3D" type="MeshInstance3D"]
+cast_shadow = 0
+mesh = SubResource("quad")
+material_override = SubResource("mat")
+script = ExtResource("2_script")
