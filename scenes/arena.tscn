@@ -1,0 +1,131 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="1_player"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
+sky_top_color = Color(0.16, 0.18, 0.34, 1)
+sky_horizon_color = Color(0.78, 0.52, 0.42, 1)
+ground_bottom_color = Color(0.08, 0.07, 0.1, 1)
+ground_horizon_color = Color(0.78, 0.52, 0.42, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+tonemap_mode = 4
+ssao_enabled = true
+glow_enabled = true
+
+[sub_resource type="BoxShape3D" id="floor_shape"]
+size = Vector3(60, 1, 60)
+
+[sub_resource type="BoxMesh" id="floor_mesh"]
+size = Vector3(60, 1, 60)
+
+[sub_resource type="StandardMaterial3D" id="floor_mat"]
+albedo_color = Color(0.3, 0.28, 0.32, 1)
+
+[sub_resource type="BoxShape3D" id="block_shape"]
+size = Vector3(2, 2, 2)
+
+[sub_resource type="BoxMesh" id="block_mesh"]
+size = Vector3(2, 2, 2)
+
+[sub_resource type="BoxShape3D" id="pillar_shape"]
+size = Vector3(2, 6, 2)
+
+[sub_resource type="BoxMesh" id="pillar_mesh"]
+size = Vector3(2, 6, 2)
+
+[sub_resource type="BoxShape3D" id="step_shape"]
+size = Vector3(5, 0.8, 5)
+
+[sub_resource type="BoxMesh" id="step_mesh"]
+size = Vector3(5, 0.8, 5)
+
+[sub_resource type="StandardMaterial3D" id="block_mat"]
+albedo_color = Color(0.22, 0.45, 0.52, 1)
+
+[node name="Arena" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.643, -0.766, 0, 0.766, 0.643, 0, 10, 0)
+shadow_enabled = true
+
+[node name="Floor" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("floor_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Floor"]
+mesh = SubResource("floor_mesh")
+material_override = SubResource("floor_mat")
+
+[node name="Block1" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1, -6)
+
+[node name="Shape" type="CollisionShape3D" parent="Block1"]
+shape = SubResource("block_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Block1"]
+mesh = SubResource("block_mesh")
+material_override = SubResource("block_mat")
+
+[node name="Block2" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 1, -3)
+
+[node name="Shape" type="CollisionShape3D" parent="Block2"]
+shape = SubResource("block_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Block2"]
+mesh = SubResource("block_mesh")
+material_override = SubResource("block_mat")
+
+[node name="Block3" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 1, 9)
+
+[node name="Shape" type="CollisionShape3D" parent="Block3"]
+shape = SubResource("block_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Block3"]
+mesh = SubResource("block_mesh")
+material_override = SubResource("block_mat")
+
+[node name="Pillar" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 3, 4)
+
+[node name="Shape" type="CollisionShape3D" parent="Pillar"]
+shape = SubResource("pillar_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Pillar"]
+mesh = SubResource("pillar_mesh")
+material_override = SubResource("block_mat")
+
+[node name="Step" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0.4, -10)
+
+[node name="Shape" type="CollisionShape3D" parent="Step"]
+shape = SubResource("step_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Step"]
+mesh = SubResource("step_mesh")
+material_override = SubResource("block_mat")
+
+[node name="Player" parent="." instance=ExtResource("1_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Controls" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 700.0
+offset_bottom = 40.0
+text = "ZQSD : bouger   ·   Souris : caméra   ·   Espace : saut   ·   Shift : dash   ·   Échap : libérer la souris"
