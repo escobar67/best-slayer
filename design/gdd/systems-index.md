@@ -44,13 +44,13 @@ Rationale par couche :
 | # | System Name | Category | Priority | Status | Design Doc | Depends On |
 |---|-------------|----------|----------|--------|------------|------------|
 | 1 | Données d'équilibrage | Core | MVP | Designed | design/gdd/donnees-equilibrage.md | — |
-| 2 | Hasard à graine (RNG) | Core | MVP | Not Started | — | — |
-| 3 | Contrôleur du héros | Core | MVP | Not Started | — | — |
-| 4 | Stats & modificateurs | Core | MVP | Not Started | — | Données d'équilibrage |
-| 5 | Combat & dégâts | Gameplay | MVP | Not Started | — | Contrôleur du héros, Stats & modificateurs |
+| 2 | Hasard à graine (RNG) | Core | MVP | Designed | design/gdd/hasard-a-graine.md | — |
+| 3 | Contrôleur du héros | Core | MVP | Designed | design/gdd/controleur-du-heros.md | — |
+| 4 | Stats & modificateurs | Core | MVP | Designed | design/gdd/stats-et-modificateurs.md | Données d'équilibrage |
+| 5 | Combat & dégâts | Gameplay | MVP | Designed | design/gdd/combat-et-degats.md | Contrôleur du héros, Stats & modificateurs |
 | 6 | Gestion de partie | Core | MVP | Not Started | — | Données d'équilibrage, Hasard à graine (RNG) |
 | 7 | XP & niveaux | Progression | MVP | Not Started | — | Combat & dégâts, Stats & modificateurs |
-| 8 | Objets & raretés | Economy | MVP | Not Started | — | Stats & modificateurs, Combat & dégâts, Hasard à graine (RNG) |
+| 8 | Objets & raretés | Economy | MVP | Designed | design/gdd/objets-et-raretes.md | Stats & modificateurs, Combat & dégâts, Hasard à graine (RNG) |
 | 9 | Héros & compétences | Gameplay | MVP | Not Started | — | Contrôleur du héros, Combat & dégâts, Stats & modificateurs |
 | 10 | IA ennemie | Gameplay | MVP | Not Started | — | Combat & dégâts |
 | 11 | Vagues & apparitions | Gameplay | MVP | Not Started | — | Gestion de partie, IA ennemie, Hasard à graine (RNG) |
@@ -220,10 +220,10 @@ tranché par ADR pendant Technical Setup, avant la production du MVP.
 | Metric | Count |
 |--------|-------|
 | Total systems identified | 31 |
-| Design docs started | 1 |
+| Design docs started | 6 |
 | Design docs reviewed | 0 |
 | Design docs approved | 0 |
-| MVP systems designed | 1/18 |
+| MVP systems designed | 6/18 |
 | Vertical Slice systems designed | 0/9 |
 
 ---

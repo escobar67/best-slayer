@@ -2,7 +2,7 @@
 
 > **Status**: In Design
 > **Author**: Juan David + Claude (agents : systems-designer, qa-lead)
-> **Last Updated**: 2026-11-07
+> **Last Updated**: 2026-11-07 (révision : poids entiers)
 > **Last Verified**: 2026-11-07
 > **Implements Pillar**: Pilier 2 — Le hasard au service du joueur (équilibrage rapide) ; soutient tous les piliers
 
@@ -136,7 +136,7 @@ Sortie : booléen + motif de refus parmi `DEGRADED`, `BUILD`, `VERSION`, `HASH` 
 | Git convertit les fins de ligne en CRLF sous Windows | `norm()` dans F1 + `.gitattributes` : `*.json text eol=lf` |
 | Un éditeur ajoute un BOM UTF-8 | Retiré par `norm()` avant le hash et avant la lecture |
 | Clé en double dans un même objet JSON | Godot garde la dernière sans prévenir : un script de vérification (lint) la rejette avant publication |
-| `1.5` là où un entier est attendu | Erreur F2 ; les champs qui acceptent des décimales (ex. poids de rareté) sont déclarés `float` dans le schéma |
+| `1.5` là où un entier est attendu | Erreur F2 ; seuls les champs déclarés `float` acceptent des décimales. **Les poids de rareté sont des entiers** (révisé le 2026-11-07, conflit avec le GDD Hasard à graine F3 : tirage pondéré en entiers) |
 | Tous les poids de rareté à 0, ou un poids négatif | Erreur F2 (contrôle croisé : chaque poids ≥ 0, somme > 0) |
 | Tableau vide (`waves: []`) | Erreur F2 (le schéma impose au moins 1 élément) |
 | `id` d'objet en double, ou rareté inexistante | Erreur F2 (contrôle croisé) |

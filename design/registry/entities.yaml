@@ -153,6 +153,97 @@ formulas:
     added: 2026-11-07
     revised: ""
 
+  - name: stream_seed
+    status: active
+    source: design/gdd/hasard-a-graine.md
+    referenced_by:
+      - design/gdd/hasard-a-graine.md
+    variables:
+      - master_seed
+      - stream_name
+      - player_slot
+    output_range: [-9223372036854775808, 9223372036854775807]
+    expression: "decode_s64(SHA256('BSRNG1' + u64le(master) + utf8(stream_name) + u8(slot)), 0)"
+    notes: "Flux : arena, waves, spawns, enemy_ai, boss, mutators, events, combat, loot:<slot>, uniques:<slot>. Slot 1-10, 0 = aucun."
+    added: 2026-11-07
+    revised: ""
+  - name: pick_weighted
+    status: active
+    source: design/gdd/hasard-a-graine.md
+    referenced_by:
+      - design/gdd/hasard-a-graine.md
+      - design/gdd/donnees-equilibrage.md
+    variables:
+      - integer_weights
+      - item_id
+    output_range: [0, 1]
+    expression: "items sorted by id; W = sum(w); r = int_range(0, W-1); first item whose cumulative weight > r"
+    notes: "Poids entiers >= 0 obligatoires (rejet au chargement sinon)."
+    added: 2026-11-07
+    revised: ""
+
+  - name: stat_final_value
+    status: active
+    source: design/gdd/stats-et-modificateurs.md
+    referenced_by:
+      - design/gdd/stats-et-modificateurs.md
+      - design/gdd/controleur-du-heros.md
+    variables:
+      - base
+      - sum_flat
+      - sum_add
+      - prod_mult
+    output_range: [0, 500]
+    expression: "clamp((base + sum_flat) * max(0, 1 + sum_add) * prod_mult, floor, cap)"
+    notes: "Bornage une seule fois en fin de calcul. Planchers/plafonds par stat dans stats_catalog.json."
+    added: 2026-11-07
+    revised: ""
+  - name: armor_damage_reduction
+    status: active
+    source: design/gdd/stats-et-modificateurs.md
+    referenced_by:
+      - design/gdd/stats-et-modificateurs.md
+    variables:
+      - armor_points
+      - k
+    output_range: [0, 0.6]
+    expression: "min(A / (A + 100), 0.60)"
+    notes: "Plaques de Blindage = +10 points. 150 points = 60 %."
+    added: 2026-11-07
+    revised: ""
+  - name: damage_resolution
+    status: active
+    source: design/gdd/combat-et-degats.md
+    referenced_by:
+      - design/gdd/combat-et-degats.md
+      - design/gdd/stats-et-modificateurs.md
+    variables:
+      - base
+      - damage
+      - crit_damage
+      - resist_type
+      - armor
+    output_range: [1, 158]
+    expression: "max(1, round(base*damage*(crit?crit_damage:1)*(1-R_type)*(physique ? 1-min(A/(A+100),0.6) : 1)))"
+    notes: "Ordre fixe ; arrondi unique ; types physique/feu/foudre/faille ; armure sur physique uniquement."
+    added: 2026-11-07
+    revised: ""
+  - name: luck_rarity_weights
+    status: active
+    source: design/gdd/objets-et-raretes.md
+    referenced_by:
+      - design/gdd/objets-et-raretes.md
+      - design/gdd/stats-et-modificateurs.md
+      - design/gdd/hasard-a-graine.md
+    variables:
+      - base_weight
+      - rarity_index
+      - luck
+    output_range: [15, 1100]
+    expression: "int(w_i * (1 + luck * i) + 0.5), luck capped at 1.0"
+    notes: "Poids de base 550/280/100/50/20/15 (commun..unique), fixes pendant la partie."
+    added: 2026-11-07
+    revised: ""
 # Example:
 #
 # formulas:
@@ -184,7 +275,72 @@ formulas:
 #
 # Required fields: name, status, source, referenced_by, value, unit, added
 
-constants: []
+constants:
+  - name: dash_invulnerability_ticks
+    status: active
+    source: design/gdd/controleur-du-heros.md
+    referenced_by:
+      - design/gdd/controleur-du-heros.md
+    value: 10
+    unit: ticks (60 Hz) — durée du dash 0,16 s arrondie au tick supérieur
+    added: 2026-11-07
+    revised: ""
+  - name: cooldown_floor
+    status: active
+    source: design/gdd/stats-et-modificateurs.md
+    referenced_by:
+      - design/gdd/stats-et-modificateurs.md
+      - design/gdd/controleur-du-heros.md
+    value: 0.3
+    unit: fraction de la recharge de base
+    added: 2026-11-07
+    revised: ""
+  - name: hurt_invulnerability_ticks
+    status: active
+    source: design/gdd/combat-et-degats.md
+    referenced_by:
+      - design/gdd/combat-et-degats.md
+    value: 36
+    unit: ticks (60 Hz) depuis l'impact, étourdissement de 15 ticks compris
+    added: 2026-11-07
+    revised: ""
+  - name: interrupt_threshold
+    status: active
+    source: design/gdd/combat-et-degats.md
+    referenced_by:
+      - design/gdd/combat-et-degats.md
+    value: 10
+    unit: recul effectif K*(1-kr), Élites jamais interrompues
+    added: 2026-11-07
+    revised: ""
+  - name: rarity_power_budget
+    status: active
+    source: design/gdd/objets-et-raretes.md
+    referenced_by:
+      - design/gdd/objets-et-raretes.md
+    value: "commun 1, rare 2, super rare 3, épique 5, légendaire 8, unique 6-8"
+    unit: points de puissance (tolérance ±25 %)
+    added: 2026-11-07
+    revised: ""
+  - name: rerolls_per_match
+    status: active
+    source: design/gdd/objets-et-raretes.md
+    referenced_by:
+      - design/gdd/objets-et-raretes.md
+      - design/gdd/hasard-a-graine.md
+    value: 3
+    unit: relances par joueur et par partie
+    added: 2026-11-07
+    revised: ""
+  - name: physics_tick_rate
+    status: active
+    source: design/gdd/controleur-du-heros.md
+    referenced_by:
+      - design/gdd/controleur-du-heros.md
+    value: 60
+    unit: Hz
+    added: 2026-11-07
+    revised: ""
 
 # Example:
 #
