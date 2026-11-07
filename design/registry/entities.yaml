@@ -54,7 +54,7 @@
 #   in any other shape is reported as unsupported layout, with its number.
 
 version: 1
-last_updated: ""
+last_updated: "2026-11-07"
 
 # ─── ENTITIES ────────────────────────────────────────────────────────────────
 # Named game-world objects: enemies, NPCs, characters, factions, bosses.
@@ -123,7 +123,35 @@ items: []
 #   output_range[min, max], added
 # Optional: expression (the actual formula), notes
 
-formulas: []
+formulas:
+  - name: content_hash
+    status: active
+    source: design/gdd/donnees-equilibrage.md
+    referenced_by:
+      - design/gdd/donnees-equilibrage.md
+    variables:
+      - manifest_files
+      - normalized_bytes
+    output_range: [64, 64]
+    expression: "SHA256(concat(sorted files: path + '\\n' + len(norm(f)) + '\\n' + norm(f)))"
+    notes: "64 caractères hexadécimaux minuscules. norm() retire le BOM et convertit CRLF/CR en LF. Lu par Gestion de partie et Réseau."
+    added: 2026-11-07
+    revised: ""
+  - name: join_ok
+    status: active
+    source: design/gdd/donnees-equilibrage.md
+    referenced_by:
+      - design/gdd/donnees-equilibrage.md
+    variables:
+      - state
+      - build_version
+      - data_version
+      - content_hash
+    output_range: [0, 1]
+    expression: "client.state == Ready and server.state == Ready and build_version, data_version, content_hash all equal"
+    notes: "Motif de refus prioritaire : DEGRADED > BUILD > VERSION > HASH. Consommé par Réseau multijoueur (22)."
+    added: 2026-11-07
+    revised: ""
 
 # Example:
 #
