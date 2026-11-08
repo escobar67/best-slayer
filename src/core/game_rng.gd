@@ -74,3 +74,31 @@ func shuffle(items: Array) -> Array:
 		items[i] = items[j]
 		items[j] = tmp
 	return items
+
+
+# --- Aides ajoutées pour le gameplay (vagues, IA, boss) -----------------------------------------
+
+## Flottant dans [lo, hi).
+func range_f(lo: float, hi: float) -> float:
+	return lo + float01() * (hi - lo)
+
+
+## Vrai avec la probabilité p.
+func chance(p: float) -> bool:
+	return float01() < p
+
+
+## Choix pondéré avec un tableau de poids (flottants) parallèle à `items`, dans l'ordre fourni.
+## Renvoie null sans consommer de tirage si le poids total est nul.
+func pick_weighted_values(items: Array, weights: Array) -> Variant:
+	var total := 0.0
+	for w in weights:
+		total += maxf(float(w), 0.0)
+	if items.is_empty() or total <= 0.0:
+		return null
+	var roll := float01() * total
+	for i in items.size():
+		roll -= maxf(float(weights[i]), 0.0)
+		if roll < 0.0:
+			return items[i]
+	return items[items.size() - 1]

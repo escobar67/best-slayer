@@ -1,0 +1,192 @@
+{
+	"schema_version": 1,
+	"min_telegraph": 0.5,
+	"stagger": {
+		"threshold": 100.0,
+		"decay_per_s": 5.0,
+		"stun_time": 3.0,
+		"damage_taken_mult": 1.25,
+		"gain_normal": 1.0,
+		"gain_finisher": 8.0,
+		"gain_blade": 3.0,
+		"gain_reflect": 25.0
+	},
+	"contremaitre": {
+		"name": "LE CONTREMAÎTRE",
+		"sub": "« Pause café terminée. »",
+		"health": 6000.0,
+		"damage_mult": 1.0,
+		"intro_time": 2.0,
+		"phase2_at": 0.5,
+		"phase_transition": 1.5,
+		"speed": 3.2,
+		"xp": 40,
+		"attacks": {
+			"charge": {
+				"weight": 3,
+				"windup": 0.8,
+				"speed": 16.0,
+				"duration": 1.2,
+				"damage": 30.0,
+				"knockback": 14.0,
+				"wall_stun": 1.0,
+				"recover": 0.9
+			},
+			"hammer": {
+				"weight": 3,
+				"windup": 0.7,
+				"damage": 25.0,
+				"ring_start": 2.0,
+				"ring_end": 10.0,
+				"ring_time": 0.8,
+				"ring_width": 1.0,
+				"jump_height": 0.6,
+				"recover": 1.0
+			},
+			"call": {
+				"weight": 1,
+				"windup": 0.6,
+				"adds": 4,
+				"adds_phase2": 6,
+				"cooldown": 15.0,
+				"recover": 0.8
+			}
+		}
+	},
+	"mere_crachat": {
+		"name": "LA MÈRE-CRACHAT",
+		"sub": "« Ouvrez grand. »",
+		"health": 5500.0,
+		"damage_mult": 1.0,
+		"intro_time": 2.0,
+		"phase2_at": 0.5,
+		"phase_transition": 1.5,
+		"speed": 2.4,
+		"xp": 40,
+		"keep_min": 8.0,
+		"keep_max": 14.0,
+		"attacks": {
+			"rain": {
+				"weight": 3,
+				"windup": 0.9,
+				"count": 6,
+				"count_phase2": 10,
+				"radius": 1.6,
+				"spread": 6.0,
+				"damage": 20.0,
+				"recover": 0.8
+			},
+			"giant_orb": {
+				"weight": 2,
+				"windup": 1.0,
+				"speed": 7.0,
+				"size": 0.9,
+				"damage": 40.0,
+				"hits_to_reflect": 3,
+				"reflect_damage": 150.0,
+				"lifetime": 7.0,
+				"second_delay": 0.6,
+				"recover": 1.0
+			},
+			"spiral": {
+				"weight": 2,
+				"windup": 0.6,
+				"duration": 1.6,
+				"interval": 0.12,
+				"directions": 8,
+				"gap": 2,
+				"turn_deg": 11.0,
+				"speed": 9.0,
+				"damage": 12.0,
+				"recover": 0.8
+			}
+		}
+	},
+	"final_boss_pool": [
+		"contremaitre",
+		"mere_crachat"
+	],
+	"grand_recycleur": {
+		"name": "LE GRAND RECYCLEUR",
+		"sub": "« Tout se recycle. Surtout toi. »",
+		"health": 24000.0,
+		"damage_mult": 1.6,
+		"intro_time": 2.5,
+		"phases": [
+			0.66,
+			0.33
+		],
+		"phase_transition": 1.8,
+		"speed": 1.6,
+		"xp": 120,
+		"edge_damage_per_s": 10.0,
+		"edge_margin": 4.0,
+		"adds_interval": 10.0,
+		"adds_count": 2,
+		"attacks": {
+			"sweep": {
+				"weight": 3,
+				"windup": 0.8,
+				"radius": 6.5,
+				"half_angle": 90,
+				"damage": 30.0,
+				"knockback": 12.0,
+				"recover": 1.5
+			},
+			"bite": {
+				"weight": 2,
+				"windup": 0.6,
+				"range": 4.5,
+				"half_angle": 35,
+				"damage": 40.0,
+				"knockback": 10.0,
+				"recover": 1.0
+			},
+			"reject": {
+				"weight": 1,
+				"windup": 0.7,
+				"count": 3,
+				"cooldown": 12.0,
+				"recover": 0.8
+			},
+			"conveyor": {
+				"weight": 2,
+				"min_phase": 2,
+				"windup": 1.0,
+				"bands": 3,
+				"band_width": 3.0,
+				"band_length": 26.0,
+				"push_speed": 5.0,
+				"duration": 3.0,
+				"cooldown": 10.0,
+				"recover": 0.6
+			},
+			"laser": {
+				"weight": 2,
+				"min_phase": 2,
+				"windup": 0.8,
+				"length": 15.0,
+				"width": 0.9,
+				"turn_deg_per_s": 100.0,
+				"duration": 2.2,
+				"damage": 15.0,
+				"hit_interval": 0.5,
+				"jump_height": 0.6,
+				"recover": 0.9
+			},
+			"crush": {
+				"weight": 2,
+				"min_phase": 3,
+				"windup": 0.6,
+				"pull_time": 2.0,
+				"pull_speed": 3.0,
+				"ring_end": 14.0,
+				"ring_time": 1.0,
+				"damage": 35.0,
+				"jump_height": 0.6,
+				"cooldown": 14.0,
+				"recover": 1.0
+			}
+		}
+	}
+}

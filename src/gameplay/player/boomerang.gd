@@ -12,6 +12,9 @@ var return_speed := 26.0
 var max_distance := 13.0
 var damage := 12.0
 var hit_radius := 1.4
+var knockback := 3.0
+## Lame de l'ultime : n'est pas rattrapée et ne remplit pas la jauge
+var from_ult := false
 
 var _returning := false
 var _travelled := 0.0
@@ -71,7 +74,8 @@ func _physics_process(delta: float) -> void:
 		var target := thrower.global_position + Vector3(0.0, 1.1, 0.0)
 		var to := target - global_position
 		if to.length() < 1.0:
-			caught.emit()
+			if not from_ult:
+				caught.emit()
 			queue_free()
 			return
 		global_position += to.normalized() * minf(return_speed * delta, to.length())
@@ -79,6 +83,15 @@ func _physics_process(delta: float) -> void:
 
 
 func _hit_enemies() -> void:
+	# La lame renvoie les orbes ennemis qu'elle croise
+	for node in get_tree().get_nodes_in_group("enemy_projectile"):
+		var orb := node as Node3D
+		if orb.global_position.distance_to(global_position) < hit_radius + float(orb.get("size")) \
+				and not _hit_ids.has(orb.get_instance_id()):
+			_hit_ids[orb.get_instance_id()] = true
+			var travel := direction if not _returning else (orb.global_position - thrower.global_position)
+			travel.y = 0.0
+			orb.call("reflect", travel.normalized())
 	for node in get_tree().get_nodes_in_group("enemy"):
 		var enemy := node as Node3D
 		var id := enemy.get_instance_id()
@@ -87,5 +100,8 @@ func _hit_enemies() -> void:
 		var center := enemy.global_position + Vector3(0.0, 0.8, 0.0)
 		if center.distance_to(global_position) < hit_radius:
 			_hit_ids[id] = true
-			enemy.call("take_hit", damage, global_position, 3.0)
-			thrower.call("add_shake", 0.15)
+			var bonus := float(thrower.call("rust_rip", enemy, not from_ult)) if thrower.has_method("rust_rip") else 0.0
+			enemy.call("take_hit", damage + bonus, global_position, knockback)
+			if thrower.has_method("on_blade_hit"):
+				thrower.call("on_blade_hit", from_ult)
+			thrower.call("add_shake", 0.15 if not from_ult else 0.05)

@@ -10,6 +10,9 @@ var rerolls_left := 3
 var _player: Node
 var _choices_count := 3
 var _pending := 0
+## Offres de boss en attente (rareté minimale épique)
+var _boss_pending := 0
+var _boss_offer := false
 var _open := false
 var _choices: Array = []
 var _root: Control
@@ -94,20 +97,31 @@ func _on_leveled_up(_level: int) -> void:
 		_open_next()
 
 
+## Récompense d'un boss de mi-parcours : une offre dont toutes les cartes sont au moins épiques.
+func open_boss_offer() -> void:
+	_boss_pending += 1
+	if not _open:
+		_open_next()
+
+
 func _open_next() -> void:
-	_pending -= 1
+	_boss_offer = _boss_pending > 0
+	if _boss_offer:
+		_boss_pending -= 1
+	else:
+		_pending -= 1
 	_open = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_title.text = "NIVEAU %d !" % (int(_player.get("level")) - _pending)
+	_title.text = "RÉCOMPENSE DU BOSS !" if _boss_offer else "NIVEAU %d !" % (int(_player.get("level")) - _pending)
 	_roll()
 	_root.visible = true
 	_root.modulate.a = 0.0
 	create_tween().tween_property(_root, "modulate:a", 1.0, 0.15)
 
 
-func _roll() -> void:
-	_choices = ItemDB.roll_choices(_choices_count, _player.get("inventory"))
+func _roll(stream_name := "loot:1") -> void:
+	_choices = ItemDB.roll_choices(_choices_count, _player.get("inventory"), stream_name, "epique" if _boss_offer else "")
 	for child in _cards.get_children():
 		child.queue_free()
 	for i in _choices.size():
@@ -120,14 +134,15 @@ func _reroll() -> void:
 	if rerolls_left <= 0:
 		return
 	rerolls_left -= 1
-	_roll()
+	_roll("loot_reroll:1")
 
 
 func _pick(index: int) -> void:
 	if not _open or index >= _choices.size():
 		return
+	Audio.play("card_pick")
 	_player.call("add_item", _choices[index])
-	if _pending > 0:
+	if _pending > 0 or _boss_pending > 0:
 		_open_next()
 		return
 	_open = false

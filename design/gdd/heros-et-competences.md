@@ -139,7 +139,7 @@ reculs forts, soins ; 0 pour le Fantassin). Exigence : `P ∈ [0,95 ; 1,05]`.
 *Exemples* : Rempart à 180 PV, 35 armure, 5,8 m/s → EHP ≈ 277 (×2,52) ; pour P ≤ 1,05 avec `C = 0`, son DPS doit être
 ≤ ~0,49 × DPS_ref. Assassin à 75 PV, 0 armure, 8,3 m/s → pour P ≥ 0,95, DPS ≥ ~1,18 × DPS_ref.
 
-**F2 — Jauge d'ultime** (Fantassin) : `+1` par coup qui touche (combo ou lame, par ennemi), `+3` par ennemi tué,
+**F2 — Jauge d'ultime** (Fantassin) : `+0,5` par coup qui touche (combo ou lame, par ennemi), `+1` par ennemi tué *(valeurs réduites le 2026-11-08 après simulation : +1/+3 donnaient un ultime toutes les ~25 s)*,
 `+5` par éclat de ferraille (3 marques), `+10` par interruption, `+1` par tranche de 5 dégâts subis. Plafond 100.
 Cible : un ultime toutes les **60 – 90 s** en milieu de partie (≈ 40 coups + 15 kills par minute → ~85 points/min).
 Les coups de l'ultime lui-même ne remplissent pas la jauge.

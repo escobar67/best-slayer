@@ -1,6 +1,8 @@
 extends Node3D
 ## Gemme d'expérience lâchée par un ennemi. Attirée vers le joueur quand il s'approche.
 
+const Rng := preload("res://src/core/rng.gd")
+
 var value := 1
 var magnetized := false
 
@@ -13,7 +15,7 @@ var _mesh: MeshInstance3D
 func _ready() -> void:
 	add_to_group("xp_gem")
 	_player = get_tree().get_first_node_in_group("player") as Node3D
-	_time = randf() * TAU
+	_time = Rng.cosmetic().randf() * TAU
 	_mesh = MeshInstance3D.new()
 	var gem := SphereMesh.new()
 	gem.radial_segments = 4
@@ -41,6 +43,7 @@ func _physics_process(delta: float) -> void:
 		_speed = minf(_speed + 45.0 * delta, 32.0)
 		global_position = global_position.move_toward(target, _speed * delta)
 		if global_position.distance_to(target) < 0.6:
+			Audio.play("gem")
 			_player.call("add_xp", value)
 			queue_free()
 	else:

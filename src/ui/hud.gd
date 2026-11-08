@@ -36,6 +36,13 @@ func _ready() -> void:
 		wave_manager.connect("victory", _on_victory)
 		wave_manager.connect("defeat", _on_defeat)
 	_on_kills_changed(0)
+	var extra := preload("res://src/ui/hud_extra.gd").new()
+	extra.hud = self
+	extra.wave_manager = wave_manager
+	add_child(extra)
+	var pause_menu := preload("res://src/ui/pause_menu.gd").new()
+	pause_menu.wave_manager = wave_manager
+	add_child(pause_menu)
 	wave_label.text = "Prépare-toi…"
 	banner.modulate.a = 0.0
 	subtitle.modulate.a = 0.0
@@ -48,6 +55,10 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _game_over and event.is_action_pressed("ui_cancel"):
+		Engine.time_scale = 1.0
+		get_tree().change_scene_to_file("res://src/ui/main_menu.tscn")
+		return
 	if _game_over and event.is_action_pressed("ui_accept"):
 		Engine.time_scale = 1.0
 		get_tree().reload_current_scene()
@@ -65,18 +76,19 @@ func _on_kills_changed(kills: int) -> void:
 
 func _on_wave_started(wave: int, total: int) -> void:
 	wave_label.text = "Vague %d / %d" % [wave, total]
-	var sub := "Vague finale : un Élite approche" if wave == total else ""
+	var sub := "Dernière vague avant le boss !" if wave == total else ""
 	_show_banner("VAGUE %d" % wave, sub, false)
 
 
 func _on_victory(time: float, kills: int) -> void:
 	_game_over = true
-	_show_banner("VICTOIRE", "Temps : %d:%02d   ·   Kills : %d\nEntrée pour rejouer" % [int(time) / 60, int(time) % 60, kills], true)
+	_show_banner("VICTOIRE", "Temps : %d:%02d   ·   Kills : %d\nEntrée : rejouer   ·   Échap : menu" % [int(time) / 60, int(time) % 60, kills], true)
 
 
 func _on_defeat(wave: int, kills: int) -> void:
 	_game_over = true
-	_show_banner("K.O.", "Tombé à la vague %d   ·   Kills : %d\nEntrée pour rejouer" % [wave, kills], true)
+	var title := "TEMPS ÉCOULÉ" if wave_manager and str(wave_manager.get("defeat_reason")) == "time" else "K.O."
+	_show_banner(title, "Tombé à la vague %d   ·   Kills : %d\nEntrée : rejouer   ·   Échap : menu" % [wave, kills], true)
 
 
 func _show_banner(title: String, sub: String, persistent: bool) -> void:

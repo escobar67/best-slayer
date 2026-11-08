@@ -1,6 +1,8 @@
 extends RefCounted
 ## Effets visuels réutilisables : anneaux, éclairs, chiffres de dégâts.
 
+const Rng := preload("res://src/core/rng.gd")
+
 static func glow_material(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -65,7 +67,7 @@ static func damage_number(parent: Node, pos: Vector3, amount: float, crit: bool)
 	label.render_priority = 20
 	label.outline_render_priority = 19
 	parent.add_child(label)
-	label.global_position = pos + Vector3(randf_range(-0.3, 0.3), 0.0, randf_range(-0.3, 0.3))
+	label.global_position = pos + Vector3(Rng.cosmetic().randf_range(-0.3, 0.3), 0.0, Rng.cosmetic().randf_range(-0.3, 0.3))
 	var tween := label.create_tween().set_parallel()
 	tween.tween_property(label, "position:y", label.position.y + 1.0, 0.6) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

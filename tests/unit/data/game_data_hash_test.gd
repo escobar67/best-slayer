@@ -58,9 +58,9 @@ func test_domain_is_read_only() -> void:  # CA-05
 
 func test_nested_values_are_read_only() -> void:  # CA-05
 	GameData.load_all()
-	var waves: Array = GameData.get_domain("arena_waves")["waves"]
-	assert_bool(waves.is_read_only()).is_true()
-	assert_bool((waves[0] as Dictionary).is_read_only()).is_true()
+	var specials: Dictionary = GameData.get_domain("arena_waves")["specials"]
+	assert_bool(specials.is_read_only()).is_true()
+	assert_bool((specials["horde"] as Dictionary).is_read_only()).is_true()
 
 
 func _make(dir: String, xp: int) -> void:

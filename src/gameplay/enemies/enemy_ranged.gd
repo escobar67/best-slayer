@@ -8,11 +8,12 @@ const ProjectileScript := preload("res://src/gameplay/enemies/projectile.gd")
 
 enum State { POSITION, WINDUP, RECOVER }
 
-@export var preferred_min_distance := 7.0
-@export var preferred_max_distance := 12.0
-@export var fire_interval := 2.4
-@export var windup_time := 0.6
-@export var projectile_speed := 11.0
+var preferred_min_distance := 7.0
+var preferred_max_distance := 12.0
+var fire_interval := 2.4
+var windup_base := 0.6
+var windup_time := 0.6
+var projectile_speed := 11.0
 
 var state := State.POSITION
 var _state_time := 0.0
@@ -21,8 +22,14 @@ var _strafe_sign := 1.0
 
 
 func _setup() -> void:
-	_strafe_sign = 1.0 if randf() < 0.5 else -1.0
-	_fire_cooldown = randf_range(1.0, 2.0)
+	preferred_min_distance = float(data.get("min_distance", 7.0))
+	preferred_max_distance = float(data.get("max_distance", 12.0))
+	fire_interval = float(data.get("fire_interval", 2.4))
+	windup_base = float(data.get("windup", 0.6))
+	projectile_speed = float(data.get("projectile_speed", 11.0))
+	var ai := Rng.stream("enemy_ai")
+	_strafe_sign = 1.0 if ai.chance(0.5) else -1.0
+	_fire_cooldown = ai.range_f(1.0, 2.0)
 
 
 func _think(delta: float) -> Vector3:
@@ -30,13 +37,15 @@ func _think(delta: float) -> Vector3:
 	var to_player := player_offset()
 	var dist := to_player.length()
 	face(to_player, delta)
-	if dist < 0.1:
+	if dist < 0.1 or not has_target():
 		return Vector3.ZERO
 	var dir := to_player / dist
 	match state:
 		State.POSITION:
 			_fire_cooldown -= delta
-			if _fire_cooldown <= 0.0 and dist < preferred_max_distance + 4.0:
+			if _fire_cooldown <= 0.0 and dist < preferred_max_distance + 4.0 and has_target() and _has_line_of_sight():
+				windup_time = prep_time(windup_base)
+				Audio.play("telegraph", global_position)
 				_enter(State.WINDUP)
 				return Vector3.ZERO
 			if dist > preferred_max_distance:
@@ -50,11 +59,12 @@ func _think(delta: float) -> Vector3:
 			body.scale = Vector3.ONE * _visual_scale * (1.0 + 0.15 * t)
 			if _state_time >= windup_time:
 				_fire(dir)
+				on_attack_performed(global_position + dir * 2.0)
 				_enter(State.RECOVER)
 		State.RECOVER:
 			if _state_time >= 0.4:
-				_fire_cooldown = fire_interval * randf_range(0.8, 1.2)
-				if randf() < 0.3:
+				_fire_cooldown = fire_interval * Rng.stream("enemy_ai").range_f(0.8, 1.2)
+				if Rng.stream("enemy_ai").chance(0.3):
 					_strafe_sign *= -1.0
 				_enter(State.POSITION)
 	return Vector3.ZERO
@@ -75,3 +85,10 @@ func _fire(dir: Vector3) -> void:
 	projectile.set("damage", damage)
 	get_parent().add_child(projectile)
 	projectile.global_position = global_position + Vector3(0.0, 1.0 * _visual_scale, 0.0) + dir * 0.7
+
+
+func _has_line_of_sight() -> bool:
+	var from := global_position + Vector3(0.0, 1.0, 0.0)
+	var to := _player.global_position + Vector3(0.0, 1.0, 0.0)
+	var query := PhysicsRayQueryParameters3D.create(from, to, 1)
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()

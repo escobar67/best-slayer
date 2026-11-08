@@ -2,6 +2,7 @@ extends RefCounted
 ## Base de données des objets (data/loot_items.json) et tirage des choix de niveau.
 ## Pour ajouter ou équilibrer un objet : modifie le fichier JSON, pas le code.
 
+const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const ITEMS_PATH := "res://assets/data/loot_items.json"
 
@@ -24,14 +25,16 @@ static func special_param(special: String, key: String, default_value: float) ->
 
 
 ## Tire `count` objets différents, en respectant les raretés et les limites d'exemplaires.
-static func roll_choices(count: int, inventory: Dictionary) -> Array:
+## min_rarity : rareté minimale des cartes (récompense de boss = "epique").
+static func roll_choices(count: int, inventory: Dictionary, stream_name := "loot:1", min_rarity := "") -> Array:
+	var rng = Rng.stream(stream_name)
 	var items: Array = data().get("items", [])
 	var result: Array = []
 	var used := {}
 	var guard := 0
 	while result.size() < count and guard < 300:
 		guard += 1
-		var rarity := _roll_rarity()
+		var rarity := _roll_rarity(rng, min_rarity)
 		if rarity == "unique":
 			result.append(generate_unique())
 			continue
@@ -45,45 +48,48 @@ static func roll_choices(count: int, inventory: Dictionary) -> Array:
 			pool.append(item)
 		if pool.is_empty():
 			continue
-		var picked: Dictionary = pool.pick_random()
+		var picked: Dictionary = rng.pick(pool)
 		used[str(picked["id"])] = true
 		result.append(picked)
 	return result
 
 
-static func _roll_rarity() -> String:
+static func _roll_rarity(rng, min_rarity := "") -> String:
 	var rarities: Dictionary = data().get("rarities", {})
+	var keys: Array = rarities.keys()
+	var start := maxi(keys.find(min_rarity), 0) if min_rarity != "" else 0
 	var total := 0.0
-	for key: String in rarities:
-		total += float((rarities[key] as Dictionary).get("weight", 0))
-	var roll := randf() * total
-	for key: String in rarities:
-		roll -= float((rarities[key] as Dictionary).get("weight", 0))
+	for i in range(start, keys.size()):
+		total += float((rarities[keys[i]] as Dictionary).get("weight", 0))
+	var roll: float = rng.float01() * total
+	for i in range(start, keys.size()):
+		roll -= float((rarities[keys[i]] as Dictionary).get("weight", 0))
 		if roll <= 0.0:
-			return key
-	return "commun"
+			return str(keys[i])
+	return str(keys[start])
 
 
 ## Objet UNIQUE : assemblé au hasard (2-3 stats boostées + 1 effet spécial + nom généré).
 static func generate_unique() -> Dictionary:
+	var rng = Rng.stream("uniques:1")
 	var gen: Dictionary = data().get("unique_generator", {})
 	var stat_pool: Dictionary = gen.get("stat_pool", {})
 	var keys: Array = stat_pool.keys()
-	keys.shuffle()
+	rng.shuffle(keys)
 	var item_stats := {}
-	for i in mini(randi_range(2, 3), keys.size()):
+	for i in mini(rng.int_range(2, 3), keys.size()):
 		var key := str(keys[i])
 		var bounds: Array = stat_pool[key]
-		var value := randf_range(float(bounds[0]), float(bounds[1]))
+		var value := rng.range_f(float(bounds[0]), float(bounds[1]))
 		item_stats[key] = snappedf(value, 0.01) if absf(value) < 5.0 else roundf(value)
 	var special_pool: Array = gen.get("special_pool", [])
-	var special := str(special_pool.pick_random()) if not special_pool.is_empty() else ""
+	var special := str(rng.pick(special_pool)) if not special_pool.is_empty() else ""
 	var prefixes: Array = gen.get("prefixes", ["La Relique"])
 	var owners: Array = gen.get("owners", ["personne"])
 	_unique_counter += 1
 	return {
 		"id": "unique_%d" % _unique_counter,
-		"name": "%s de %s" % [str(prefixes.pick_random()), str(owners.pick_random())],
+		"name": "%s de %s" % [str(rng.pick(prefixes)), str(rng.pick(owners))],
 		"rarity": "unique",
 		"stats": item_stats,
 		"special": special,

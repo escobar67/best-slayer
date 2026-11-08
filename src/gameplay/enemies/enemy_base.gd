@@ -1,40 +1,60 @@
 extends CharacterBody3D
-## Base commune à tous les ennemis : vie, dégâts reçus, recul, flash, barre de vie, mort.
-## Chaque type d'ennemi hérite de ce script et remplit seulement _setup() et _think().
+## Base commune à tous les ennemis (GDD IA ennemie) : vie, armure, recul, flash, barre de vie,
+## Élites et affixes, ciblage, préparations télégraphiées, mort.
+## Chaque type hérite de ce script et remplit _setup() et _think(). Valeurs : assets/data/enemies.json.
 
+const Rng := preload("res://src/core/rng.gd")
 const Fx := preload("res://src/core/fx.gd")
+const GameData := preload("res://src/core/game_data.gd")
 const XpGemScript := preload("res://src/gameplay/progression/xp_gem.gd")
+const HazardScript := preload("res://src/gameplay/enemies/hazard.gd")
 
 signal died(enemy: Node3D)
 
-@export var max_health := 30.0
-@export var move_speed := 4.0
+## Identifiant dans enemies.json
+@export var enemy_id := "rouillard"
 @export var turn_speed := 10.0
-@export var damage := 15.0
-@export var xp_value := 1
 
 ## Réglés par le gestionnaire de vagues AVANT l'apparition
 var health_multiplier := 1.0
 var is_elite := false
+var affix := ""
 
 @onready var body: Node3D = $Body
 @onready var mesh: MeshInstance3D = $Body/Mesh
 @onready var health_bar: Node3D = $HealthBar3D
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+var data := {}
+var max_health := 30.0
+var move_speed := 4.0
+var damage := 15.0
+var armor := 0.0
+var xp_value := 1
 var health := 0.0
 var is_dead := false
+## Résistance au recul (0 = recul complet, 1 = aucun recul)
+var knockback_resist := 0.0
 
 var _visual_scale := 1.0
+var _prep_mult := 1.0
 var _knockback := Vector3.ZERO
-var _knockback_resist := 1.0
 var _mat: StandardMaterial3D
 var _base_color := Color.WHITE
 var _player: Node3D
+var _all_data := {}
 
 
 func _ready() -> void:
 	add_to_group("enemy")
+	_all_data = GameData.get_domain("enemies")
+	data = (_all_data.get("types", {}) as Dictionary).get(enemy_id, {})
+	max_health = float(data.get("health", 30.0))
+	move_speed = float(data.get("speed", 4.0))
+	damage = float(data.get("damage", 10.0))
+	armor = float(data.get("armor", 0.0))
+	xp_value = int(data.get("xp", 1))
+	knockback_resist = float(data.get("knockback_resist", 0.0))
 	# Matériau propre à cet ennemi, pour qu'il clignote seul
 	_mat = (mesh.get_surface_override_material(0) as StandardMaterial3D).duplicate()
 	mesh.set_surface_override_material(0, _mat)
@@ -43,7 +63,7 @@ func _ready() -> void:
 		_make_elite()
 	max_health *= health_multiplier
 	health = max_health
-	_player = get_tree().get_first_node_in_group("player") as Node3D
+	_player = _find_target()
 	_setup()
 	# Apparition : petit "pop"
 	body.scale = Vector3.ONE * 0.1 * _visual_scale
@@ -52,21 +72,60 @@ func _ready() -> void:
 
 
 func _make_elite() -> void:
-	_visual_scale = 1.6
-	health_multiplier *= 5.0
-	damage *= 1.5
-	xp_value *= 8
-	_knockback_resist = 0.3
+	var elite: Dictionary = _all_data.get("elite", {})
+	_visual_scale = float(elite.get("scale", 1.6))
+	health_multiplier *= float(elite.get("health_mult", 5.0))
+	damage *= float(elite.get("damage_mult", 1.5))
+	xp_value *= int(elite.get("xp_mult", 8))
+	knockback_resist = maxf(knockback_resist, float(elite.get("knockback_resist", 0.7)))
 	_base_color = _base_color.lerp(Color(0.75, 0.12, 0.1), 0.55)
 	_mat.albedo_color = _base_color
 	var shape_node := $CollisionShape3D as CollisionShape3D
-	var capsule := (shape_node.shape as CapsuleShape3D).duplicate() as CapsuleShape3D
-	capsule.radius *= _visual_scale
-	capsule.height *= _visual_scale
-	shape_node.shape = capsule
+	var shape := shape_node.shape.duplicate() as Shape3D
+	if shape is CapsuleShape3D:
+		(shape as CapsuleShape3D).radius *= _visual_scale
+		(shape as CapsuleShape3D).height *= _visual_scale
+	elif shape is BoxShape3D:
+		(shape as BoxShape3D).size *= _visual_scale
+	elif shape is SphereShape3D:
+		(shape as SphereShape3D).radius *= _visual_scale
+	shape_node.shape = shape
 	shape_node.position.y *= _visual_scale
 	health_bar.position.y *= _visual_scale
 	health_bar.scale = Vector3.ONE * 1.6
+	_apply_affix()
+
+
+func _apply_affix() -> void:
+	var affixes: Dictionary = (_all_data.get("elite", {}) as Dictionary).get("affixes", {})
+	if affix == "" or not affixes.has(affix):
+		return
+	var a: Dictionary = affixes[affix]
+	match affix:
+		"rapide":
+			move_speed *= float(a.get("speed_mult", 1.35))
+			_prep_mult = float(a.get("prep_mult", 0.85))
+		"blinde":
+			armor += float(a.get("armor", 50))
+	var label := Label3D.new()
+	label.text = str(a.get("label", affix)).to_upper()
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.pixel_size = 0.01
+	label.font_size = 36
+	label.outline_size = 10
+	label.modulate = _affix_color()
+	label.position = health_bar.position + Vector3(0.0, 0.35, 0.0)
+	add_child(label)
+
+
+func _affix_color() -> Color:
+	match affix:
+		"rapide": return Color(1.0, 1.0, 0.6)
+		"blinde": return Color(0.75, 0.8, 0.9)
+		"incendiaire": return Color(1.0, 0.55, 0.15)
+		"instable": return Color(0.35, 0.7, 1.0)
+	return Color.WHITE
 
 
 func _physics_process(delta: float) -> void:
@@ -74,11 +133,15 @@ func _physics_process(delta: float) -> void:
 		return
 	if not is_on_floor():
 		velocity.y -= gravity * 2.0 * delta
+	if not is_instance_valid(_player) or bool(_player.get("_dead")):
+		_player = _find_target()
 	_knockback = _knockback.move_toward(Vector3.ZERO, 30.0 * delta)
 	var desired := _think(delta)
 	velocity.x = desired.x + _knockback.x
 	velocity.z = desired.z + _knockback.z
 	move_and_slide()
+	if global_position.y < -5.0:
+		_die(false)
 
 
 # --- À remplir par chaque type d'ennemi ---------------------------------------
@@ -92,18 +155,60 @@ func _think(_delta: float) -> Vector3:
 	return Vector3.ZERO
 
 
-func _on_hit(_knockback_force: float) -> void:
+## Appelé quand un coup ne tue pas. effective_knockback = recul après résistance.
+func _on_hit(_effective_knockback: float) -> void:
 	pass
+
+
+## Appelé quand une attaque du type touche ou se déclenche (pour l'affixe Incendiaire)
+func on_attack_performed(at: Vector3) -> void:
+	if affix != "incendiaire":
+		return
+	var a: Dictionary = (_all_data["elite"]["affixes"] as Dictionary).get("incendiaire", {})
+	var pool := HazardScript.new() as Node3D
+	pool.set("radius", float(a.get("pool_radius", 1.5)))
+	pool.set("warn_time", float(a.get("pool_warn", 0.3)))
+	pool.set("duration", float(a.get("pool_duration", 3.0)))
+	pool.set("dps", float(a.get("pool_dps", 6.0)))
+	pool.set("color", Color(1.0, 0.5, 0.1))
+	get_parent().add_child(pool)
+	pool.global_position = Vector3(at.x, 0.05, at.z)
 
 
 # --- Outils communs ------------------------------------------------------------
 
+## Héros vivant le plus proche (préparé pour plusieurs héros)
+func _find_target() -> Node3D:
+	var best: Node3D = null
+	var best_d := INF
+	for node in get_tree().get_nodes_in_group("player"):
+		var hero := node as Node3D
+		if hero == null or bool(hero.get("_dead")):
+			continue
+		var d := hero.global_position.distance_squared_to(global_position)
+		if d < best_d:
+			best_d = d
+			best = hero
+	return best
+
+
 func player_offset() -> Vector3:
-	if not is_instance_valid(_player):
+	if not is_instance_valid(_player) or bool(_player.get("_dead")):
 		return Vector3.ZERO
 	var to := _player.global_position - global_position
 	to.y = 0.0
 	return to
+
+
+func has_target() -> bool:
+	return is_instance_valid(_player) and not bool(_player.get("_dead"))
+
+
+## Durée de préparation (F2) : variation à graine ±15 %, jamais sous 0,4 s.
+func prep_time(base: float) -> float:
+	var jitter := float(_all_data.get("prep_jitter", 0.15))
+	var u := Rng.stream("enemy_ai").range_f(-jitter, jitter)
+	return maxf(base * _prep_mult * (1.0 + u), float(_all_data.get("min_telegraph", 0.4)))
 
 
 func face(dir: Vector3, delta: float) -> void:
@@ -113,29 +218,64 @@ func face(dir: Vector3, delta: float) -> void:
 	body.rotation.y = lerp_angle(body.rotation.y, target_yaw, 1.0 - exp(-turn_speed * delta))
 
 
+func forward() -> Vector3:
+	return -body.global_basis.z
+
+
 func hit_player(amount: float, knockback: float) -> void:
-	if is_instance_valid(_player):
+	if has_target():
 		_player.call("take_hit", amount, global_position, knockback)
+
+
+## Dégâts de zone sur tous les héros (et optionnellement les ennemis) dans un rayon
+func blast(center: Vector3, radius: float, amount: float, hurt_enemies: bool, knockback := 8.0) -> void:
+	for node in get_tree().get_nodes_in_group("player"):
+		var hero := node as Node3D
+		var off := hero.global_position - center
+		off.y = 0.0
+		if off.length() <= radius:
+			hero.call("take_hit", amount, center, knockback)
+	if hurt_enemies:
+		for node in get_tree().get_nodes_in_group("enemy"):
+			var enemy := node as Node3D
+			if enemy == self:
+				continue
+			var off2 := enemy.global_position - center
+			off2.y = 0.0
+			if off2.length() <= radius:
+				enemy.call("take_hit", amount, center, knockback, false, true)
 
 
 func set_glow(amount: float) -> void:
 	_mat.emission_energy_multiplier = amount
 
 
-func take_hit(amount: float, from: Vector3, knockback: float, is_crit := false) -> void:
+## Réduction d'armure (Combat F1) : A / (A + 100), plafonnée à 60 %.
+func armor_factor() -> float:
+	return 1.0 - minf(armor / (armor + 100.0), 0.6)
+
+
+## Peut être surchargé (bouclier du Bastion)
+func _modify_incoming(amount: float, _from: Vector3, _area: bool) -> float:
+	return amount
+
+
+func take_hit(amount: float, from: Vector3, knockback: float, is_crit := false, area := false) -> void:
 	if is_dead:
 		return
-	health -= amount
-	Fx.damage_number(get_parent(), global_position + Vector3(0.0, 2.0 * _visual_scale + 0.4, 0.0), amount, is_crit)
+	var dmg := _modify_incoming(amount, from, area) * armor_factor()
+	health -= dmg
+	Fx.damage_number(get_parent(), global_position + Vector3(0.0, 2.0 * _visual_scale + 0.4, 0.0), dmg, is_crit)
 	health_bar.call("set_ratio", health / max_health)
 	var dir := global_position - from
 	dir.y = 0.0
-	_knockback = dir.normalized() * knockback * _knockback_resist
+	var effective := knockback * (1.0 - knockback_resist)
+	_knockback = dir.normalized() * effective
 	_flash()
 	if health <= 0.0:
-		_die()
+		_die(true)
 		return
-	_on_hit(knockback)
+	_on_hit(effective)
 
 
 func _flash() -> void:
@@ -143,21 +283,40 @@ func _flash() -> void:
 	create_tween().tween_property(_mat, "albedo_color", _base_color, 0.15)
 
 
-func _die() -> void:
+func _die(killed_by_hero := true) -> void:
+	if is_dead:
+		return
 	is_dead = true
 	remove_from_group("enemy")
 	collision_layer = 0
 	collision_mask = 0
 	health_bar.visible = false
+	_on_death(killed_by_hero)
+	Audio.play("enemy_die", global_position)
 	died.emit(self)
-	# Gemme d'expérience
-	var gem := XpGemScript.new() as Node3D
-	gem.set("value", xp_value)
-	gem.position = Vector3(global_position.x, 0.6, global_position.z)
-	get_parent().add_child(gem)
-	if is_instance_valid(_player) and _player.has_method("on_enemy_killed"):
-		_player.call("on_enemy_killed", self)
+	if killed_by_hero:
+		var gem := XpGemScript.new() as Node3D
+		gem.set("value", xp_value)
+		gem.position = Vector3(global_position.x, 0.6, global_position.z)
+		get_parent().add_child(gem)
+		if is_instance_valid(_player) and _player.has_method("on_enemy_killed"):
+			_player.call("on_enemy_killed", self)
+	if affix == "instable":
+		var a: Dictionary = (_all_data["elite"]["affixes"] as Dictionary).get("instable", {})
+		var burst := HazardScript.new() as Node3D
+		burst.set("radius", float(a.get("radius", 3.5)))
+		burst.set("warn_time", float(a.get("delay", 0.8)))
+		burst.set("burst_damage", float(a.get("damage", 25)))
+		burst.set("color", Color(0.35, 0.7, 1.0))
+		burst.set("sound", "explosion")
+		get_parent().add_child(burst)
+		burst.global_position = Vector3(global_position.x, 0.05, global_position.z)
 	var tween := create_tween()
 	tween.tween_property(body, "scale", Vector3.ONE * 1.4 * _visual_scale, 0.08)
 	tween.tween_property(body, "scale", Vector3.ONE * 0.01, 0.15)
 	tween.tween_callback(queue_free)
+
+
+## Réaction propre au type à sa mort (explosion du Pétard…)
+func _on_death(_killed_by_hero: bool) -> void:
+	pass

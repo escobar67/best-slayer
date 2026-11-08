@@ -20,7 +20,7 @@ func test_real_data_loads_ready() -> void:
 	GameData.load_all()
 	assert_int(GameData.get_state()).is_equal(GameData.State.READY)
 	assert_array(GameData.get_errors()).is_empty()
-	assert_array(GameData.get_domain("arena_waves").get("waves", [])).is_not_empty()
+	assert_float(float(GameData.get_domain("arena_waves").get("budget_base", 0.0))).is_greater(0.0)
 
 
 func test_modified_value_is_read_without_code_change() -> void:  # CA-01

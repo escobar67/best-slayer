@@ -5,10 +5,11 @@ extends GdUnitTestSuite
 const GameData := preload("res://src/core/game_data.gd")
 
 
-func test_arena_waves_loads_with_waves_array() -> void:
+func test_arena_waves_loads_with_budget_schema() -> void:
 	var data := GameData.load_json("res://assets/data/arena_waves.json")
 	assert_bool(data.is_empty()).is_false()
-	assert_array(data.get("waves", [])).is_not_empty()
+	assert_int(int(data.get("schema_version", 0))).is_equal(2)
+	assert_float(float(data.get("budget_base", 0.0))).is_greater(0.0)
 
 
 func test_loot_items_each_item_has_id_and_rarity() -> void:

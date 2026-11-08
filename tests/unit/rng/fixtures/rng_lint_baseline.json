@@ -1,11 +1,11 @@
 {
-	"comment": "Violations historiques du hasard global (code d'avant l'ADR-0007). Le lint \u00e9choue si un fichier en gagne ; \u00e0 faire descendre \u00e0 z\u00e9ro en migrant vers Rng.stream ou Rng.cosmetic.",
+	"comment": "Violations historiques du hasard global (code d'avant l'ADR-0007). Le lint échoue si un fichier en gagne ; à faire descendre à zéro en migrant vers Rng.stream ou Rng.cosmetic. Mis à jour le 2026-11-08 : il ne reste que des appels sur un flux (rng.shuffle) ou sur Rng.cosmetic().",
 	"files": {
 		"res://src/core/fx.gd": 2,
-		"res://src/gameplay/enemies/enemy_ranged.gd": 4,
-		"res://src/gameplay/player/player.gd": 3,
-		"res://src/gameplay/progression/item_database.gd": 8,
+		"res://src/gameplay/player/player.gd": 2,
+		"res://src/gameplay/progression/item_database.gd": 1,
 		"res://src/gameplay/progression/xp_gem.gd": 1,
-		"res://src/gameplay/waves/wave_manager.gd": 3
+		"res://src/gameplay/waves/wave_manager.gd": 1,
+		"res://src/core/audio_service.gd": 2
 	}
 }

@@ -1,0 +1,28 @@
+{
+	"schema_version": 1,
+	"max_voices": 48,
+	"max_per_sound": 4,
+	"pitch_variation": 0.05,
+	"volume_variation_db": 2.0,
+	"buses": { "Musique": -6.0, "Effets": 0.0, "Interface": -3.0 },
+	"events": {
+		"hit": { "file": "hit.wav", "volume_db": -6.0, "bus": "Effets", "priority": 3 },
+		"finisher": { "file": "finisher.wav", "volume_db": -2.0, "bus": "Effets", "priority": 3 },
+		"blade_throw": { "file": "blade_throw.wav", "volume_db": -8.0, "bus": "Effets", "priority": 3 },
+		"blade_catch": { "file": "blade_catch.wav", "volume_db": -6.0, "bus": "Effets", "priority": 3 },
+		"dash": { "file": "dash.wav", "volume_db": -8.0, "bus": "Effets", "priority": 3 },
+		"hurt": { "file": "hurt.wav", "volume_db": -3.0, "bus": "Effets", "priority": 2 },
+		"enemy_die": { "file": "enemy_die.wav", "volume_db": -9.0, "bus": "Effets", "priority": 3 },
+		"explosion": { "file": "explosion.wav", "volume_db": -2.0, "bus": "Effets", "priority": 2 },
+		"fuse_beep": { "file": "fuse_beep.wav", "volume_db": -10.0, "bus": "Effets", "priority": 1 },
+		"telegraph": { "file": "telegraph.wav", "volume_db": -10.0, "bus": "Effets", "priority": 1 },
+		"level_up": { "file": "level_up.wav", "volume_db": -4.0, "bus": "Interface", "priority": 2, "ui": true },
+		"gem": { "file": "gem.wav", "volume_db": -16.0, "bus": "Effets", "priority": 4 },
+		"card_pick": { "file": "card_pick.wav", "volume_db": -6.0, "bus": "Interface", "priority": 2, "ui": true },
+		"ultimate": { "file": "ultimate.wav", "volume_db": -1.0, "bus": "Effets", "priority": 2 },
+		"boss_slam": { "file": "boss_slam.wav", "volume_db": 0.0, "bus": "Effets", "priority": 1 },
+		"shield_block": { "file": "shield_block.wav", "volume_db": -6.0, "bus": "Effets", "priority": 3 },
+		"reflect": { "file": "reflect.wav", "volume_db": -6.0, "bus": "Effets", "priority": 3 },
+		"wave_start": { "file": "wave_start.wav", "volume_db": -6.0, "bus": "Interface", "priority": 2, "ui": true }
+	}
+}

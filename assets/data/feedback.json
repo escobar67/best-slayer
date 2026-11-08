@@ -1,0 +1,6 @@
+{
+	"schema_version": 1,
+	"hitstop_ms": { "hit": 45, "heavy": 90, "hurt": 80, "ultimate": 60 },
+	"hitstop_budget_ms_per_s": 120,
+	"shake": { "hit": 0.25, "finisher": 0.5, "explosion": 0.4, "hurt": 0.7, "save": 0.8 }
+}

@@ -137,6 +137,8 @@ victoire méritée ou une défaite dont on comprend la cause, et l'envie immédi
 
 La tranche verticale actuelle (5 vagues, ~2,5 – 3 min) correspond aux vagues 1 à 5 ; sa victoire est provisoire.
 
+*Ajout du 2026-11-08 (implémentation)* : un boss de mi-parcours arrive **à 10:00 / 20:00 ou après la vague 8 / 16, le premier des deux** — un bon joueur qui nettoie vite ne saute plus les boss. Mode « Tranche rapide » : 8 vagues puis un boss tiré au hasard. Valeurs dans `assets/data/arena_waves.json` (`modes`).
+
 **F2 — Solo** : `respawns` = **2** ; `respawn_delay` = **3 s** (180 ticks, plage 2 – 5 s) ; `spawn_invuln` = **120 ticks**
 (2 s, plage 90 – 180) — bloque **tout**, dégâts sur la durée compris, et ne s'arrête pas si le héros attaque ; le délai
 est gelé tant qu'une offre est ouverte.

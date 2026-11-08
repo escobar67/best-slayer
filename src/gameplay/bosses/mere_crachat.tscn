@@ -1,0 +1,77 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/gameplay/bosses/mere_crachat.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://src/ui/health_bar_3d.tscn" id="2_bar"]
+
+[sub_resource type="CylinderShape3D" id="shape"]
+height = 3.2
+radius = 1.7
+
+[sub_resource type="CylinderMesh" id="body_mesh"]
+top_radius = 1.4
+bottom_radius = 1.8
+height = 3.2
+
+[sub_resource type="StandardMaterial3D" id="body_mat"]
+albedo_color = Color(0.32, 0.42, 0.3, 1)
+metallic = 0.5
+roughness = 0.5
+emission_enabled = true
+emission = Color(0.4, 1, 0.3, 1)
+emission_energy_multiplier = 0.0
+
+[sub_resource type="CylinderMesh" id="mouth_mesh"]
+top_radius = 0.7
+bottom_radius = 0.9
+height = 0.6
+
+[sub_resource type="StandardMaterial3D" id="mouth_mat"]
+albedo_color = Color(0.45, 1, 0.35, 1)
+emission_enabled = true
+emission = Color(0.45, 1, 0.35, 1)
+emission_energy_multiplier = 3.0
+
+[sub_resource type="TorusMesh" id="band_mesh"]
+inner_radius = 1.55
+outer_radius = 1.8
+
+[sub_resource type="StandardMaterial3D" id="band_mat"]
+albedo_color = Color(0.55, 0.32, 0.18, 1)
+metallic = 0.7
+roughness = 0.45
+
+[node name="MereCrachat" type="CharacterBody3D"]
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("1_script")
+boss_id = "mere_crachat"
+turn_speed = 3.0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+shape = SubResource("shape")
+
+[node name="Body" type="Node3D" parent="."]
+
+[node name="Mesh" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+mesh = SubResource("body_mesh")
+surface_material_override/0 = SubResource("body_mat")
+
+[node name="Mouth" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 2.0, -1.45)
+mesh = SubResource("mouth_mesh")
+surface_material_override/0 = SubResource("mouth_mat")
+
+[node name="BandLow" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+mesh = SubResource("band_mesh")
+surface_material_override/0 = SubResource("band_mat")
+
+[node name="BandHigh" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7, 0)
+mesh = SubResource("band_mesh")
+surface_material_override/0 = SubResource("band_mat")
+
+[node name="HealthBar3D" parent="." instance=ExtResource("2_bar")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.0, 0)

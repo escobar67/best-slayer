@@ -3,6 +3,11 @@ extends GdUnitTestSuite
 ## Couvre : GDD Objets & raretés R4 — une offre contient des objets distincts.
 
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
+const Rng := preload("res://src/core/rng.gd")
+
+
+func before_test() -> void:
+	Rng.begin_match(4242)
 
 
 func test_roll_choices_returns_three_distinct_items() -> void:

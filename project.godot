@@ -11,9 +11,16 @@ config_version=5
 [application]
 
 config/name="BestSlayer"
-run/main_scene="res://src/levels/arena/arena.tscn"
+run/main_scene="res://src/ui/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
+
+[autoload]
+
+ProfileService="*res://src/core/profile_service.gd"
+Audio="*res://src/core/audio_service.gd"
+MatchSettings="*res://src/core/match_settings.gd"
+Feedback="*res://src/core/feedback_service.gd"
 
 [display]
 

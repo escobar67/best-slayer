@@ -1,15 +1,24 @@
 {
 	"schema_version": 1,
-	"data_version": 1,
+	"data_version": 2,
 	"files": {
 		"arena_waves": "arena_waves.json",
 		"loot_items": "loot_items.json",
 		"progression": "progression.json",
-		"stats": "stats.json"
+		"stats": "stats.json",
+		"enemies": "enemies.json",
+		"bosses": "bosses.json",
+		"hero_fantassin": "heroes/fantassin.json",
+		"audio": "audio.json",
+		"feedback": "feedback.json"
 	},
 	"required": {
 		"arena_waves": {
-			"waves": "array"
+			"schema_version": "integer",
+			"budget_base": "number",
+			"budget_growth": "number",
+			"specials": "dictionary",
+			"modes": "dictionary"
 		},
 		"loot_items": {
 			"items": "array",
@@ -24,6 +33,28 @@
 		},
 		"stats": {
 			"stats": "dictionary"
+		},
+		"enemies": {
+			"types": "dictionary",
+			"elite": "dictionary"
+		},
+		"bosses": {
+			"stagger": "dictionary",
+			"contremaitre": "dictionary"
+		},
+		"hero_fantassin": {
+			"stats": "dictionary",
+			"attack": "dictionary",
+			"skill": "dictionary",
+			"passive": "dictionary",
+			"ultimate": "dictionary"
+		},
+		"audio": {
+			"events": "dictionary",
+			"max_voices": "integer"
+		},
+		"feedback": {
+			"hitstop_ms": "dictionary"
 		}
 	}
 }

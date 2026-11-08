@@ -1,0 +1,84 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/gameplay/bosses/grand_recycleur.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://src/ui/health_bar_3d.tscn" id="2_bar"]
+
+[sub_resource type="BoxShape3D" id="shape"]
+size = Vector3(4.2, 4.6, 3.6)
+
+[sub_resource type="BoxMesh" id="body_mesh"]
+size = Vector3(4.0, 4.4, 3.4)
+
+[sub_resource type="StandardMaterial3D" id="body_mat"]
+albedo_color = Color(0.36, 0.33, 0.3, 1)
+metallic = 0.7
+roughness = 0.5
+emission_enabled = true
+emission = Color(1, 0.3, 0.1, 1)
+emission_energy_multiplier = 0.0
+
+[sub_resource type="BoxMesh" id="jaw_mesh"]
+size = Vector3(3.2, 0.7, 1.2)
+
+[sub_resource type="StandardMaterial3D" id="jaw_mat"]
+albedo_color = Color(0.7, 0.45, 0.15, 1)
+metallic = 0.8
+roughness = 0.35
+
+[sub_resource type="BoxMesh" id="arm_mesh"]
+size = Vector3(0.7, 0.7, 4.0)
+
+[sub_resource type="BoxMesh" id="eye_mesh"]
+size = Vector3(0.6, 0.25, 0.1)
+
+[sub_resource type="StandardMaterial3D" id="eye_mat"]
+albedo_color = Color(1, 0.3, 0.1, 1)
+emission_enabled = true
+emission = Color(1, 0.35, 0.1, 1)
+emission_energy_multiplier = 5.0
+
+[node name="GrandRecycleur" type="CharacterBody3D"]
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("1_script")
+boss_id = "grand_recycleur"
+turn_speed = 2.5
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 0)
+shape = SubResource("shape")
+
+[node name="Body" type="Node3D" parent="."]
+
+[node name="Mesh" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
+mesh = SubResource("body_mesh")
+surface_material_override/0 = SubResource("body_mat")
+
+[node name="Jaw" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, -1.9)
+mesh = SubResource("jaw_mesh")
+surface_material_override/0 = SubResource("jaw_mat")
+
+[node name="ArmL" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 2.4, -1.2)
+mesh = SubResource("arm_mesh")
+surface_material_override/0 = SubResource("jaw_mat")
+
+[node name="ArmR" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 2.4, -1.2)
+mesh = SubResource("arm_mesh")
+surface_material_override/0 = SubResource("jaw_mat")
+
+[node name="EyeL" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 3.6, -1.72)
+mesh = SubResource("eye_mesh")
+surface_material_override/0 = SubResource("eye_mat")
+
+[node name="EyeR" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 3.6, -1.72)
+mesh = SubResource("eye_mesh")
+surface_material_override/0 = SubResource("eye_mat")
+
+[node name="HealthBar3D" parent="." instance=ExtResource("2_bar")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.4, 0)

@@ -1,15 +1,135 @@
 {
-	"schema_version": 1,
-	"waves": [
-		{ "melee": 4, "ranged": 0, "elite": 0 },
-		{ "melee": 6, "ranged": 1, "elite": 0 },
-		{ "melee": 6, "ranged": 3, "elite": 0 },
-		{ "melee": 8, "ranged": 4, "elite": 0 },
-		{ "melee": 6, "ranged": 4, "elite": 1 }
-	],
+	"schema_version": 2,
+	"prep_time": 5.0,
+	"wave_duration": 65.0,
+	"break_time": 6.0,
+	"budget_base": 12.0,
+	"budget_growth": 1.3,
 	"health_growth_per_wave": 0.12,
-	"max_alive": 6,
-	"spawn_interval": 0.7,
-	"break_time": 3.0,
-	"first_wave_delay": 2.0
+	"type_weights": {
+		"rouillard": 4,
+		"cracheur": 2,
+		"petard": 2,
+		"bastion": 1
+	},
+	"type_unlock_wave": {
+		"rouillard": 1,
+		"cracheur": 2,
+		"petard": 4,
+		"bastion": 6
+	},
+	"type_max_share": {
+		"cracheur": 0.35,
+		"bastion": 0.25,
+		"petard": 0.25
+	},
+	"elite_from_wave": 3,
+	"elite_base": 0.45,
+	"elite_growth": 0.03,
+	"max_alive_start": 6,
+	"max_alive_end": 30,
+	"max_alive_ramp_minutes": 20.0,
+	"max_alive_cap": 60,
+	"coop_scale_per_player": 0.6,
+	"special_from_wave": 4,
+	"special_chance": 0.25,
+	"special_pity": 5,
+	"group_size_max": 4,
+	"group_interval": 0.7,
+	"spawn_ring_min": 9.0,
+	"spawn_ring_max": 22.0,
+	"spawn_min_distance": 8.0,
+	"arena_half_size": 27.0,
+	"marker_time": 0.6,
+	"solo_respawns": 2,
+	"respawn_delay": 3.0,
+	"respawn_invulnerability": 2.0,
+	"specials": {
+		"horde": {
+			"label": "HORDE !",
+			"sub": "Ils sont beaucoup. Vraiment beaucoup.",
+			"budget_mult": 1.3,
+			"alive_mult": 1.5,
+			"types": {
+				"rouillard": 1.0,
+				"petard": 1.0
+			}
+		},
+		"feu_artifice": {
+			"label": "FEU D'ARTIFICE !",
+			"sub": "Garde tes distances… ou renvoie-les.",
+			"requires": "petard",
+			"budget_mult": 1.0,
+			"share": {
+				"petard": 0.6
+			},
+			"types": {
+				"petard": 1.0,
+				"rouillard": 1.0
+			}
+		},
+		"garde": {
+			"label": "LA GARDE",
+			"sub": "Contourne les boucliers.",
+			"requires": "bastion",
+			"budget_mult": 0.9,
+			"share": {
+				"bastion": 0.5
+			},
+			"types": {
+				"bastion": 1.0,
+				"cracheur": 1.0
+			}
+		},
+		"chasse": {
+			"label": "CHASSE À L'ÉLITE",
+			"sub": "Deux gros poissons.",
+			"min_wave": 6,
+			"budget_mult": 0.5,
+			"extra_elites": 2,
+			"elites_first": true
+		}
+	},
+	"modes": {
+		"tranche": {
+			"label": "Tranche rapide",
+			"final_wave": 8,
+			"final_boss": "random",
+			"mid_boss_times": [],
+			"final_boss_deadline": 0,
+			"enrage_start": 0,
+			"hard_cap": 0
+		},
+		"complete": {
+			"label": "Partie complète",
+			"final_wave": 20,
+			"final_boss": "grand_recycleur",
+			"mid_boss_times": [
+				600,
+				1200
+			],
+			"mid_boss_pool": [
+				"contremaitre",
+				"mere_crachat"
+			],
+			"mid_boss_health": [
+				7000.0,
+				12000.0
+			],
+			"mid_boss_damage_mult": [
+				1.0,
+				1.4
+			],
+			"final_boss_deadline": 1620,
+			"enrage_start": 1800,
+			"enrage_per_minute": 0.1,
+			"enrage_max": 2.0,
+			"hard_cap": 2400,
+			"mid_boss_after_waves": [
+				8,
+				16
+			]
+		}
+	},
+	"default_mode": "complete"
 }

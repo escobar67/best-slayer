@@ -206,7 +206,7 @@ offset_top = 16.0
 offset_right = 1100.0
 offset_bottom = 40.0
 modulate = Color(1, 1, 1, 0.7)
-text = "ZQSD : bouger  ·  Souris : caméra  ·  Clic G : combo x3  ·  Clic D : lame boomerang (re-clic = rappel)  ·  Espace : saut  ·  Shift : dash  ·  Échap : souris"
+text = "ZQSD : bouger  ·  Souris : caméra  ·  Clic G : combo x3  ·  Clic D : lame boomerang (re-clic = rappel)  ·  Espace : saut  ·  Shift : dash  ·  E : ultime  ·  Échap : pause"
 
 [node name="HealthBar" type="ProgressBar" parent="HUD"]
 offset_left = 16.0

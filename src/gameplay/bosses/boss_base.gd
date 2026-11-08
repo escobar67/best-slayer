@@ -1,0 +1,317 @@
+extends "res://src/gameplay/enemies/enemy_base.gd"
+## Base commune des boss (GDD Boss scriptés).
+## Entrée en scène (invulnérable), choix d'attaque pondéré au hasard à graine (flux « boss », jamais 3 fois
+## la même), préparation télégraphiée (≥ 0,5 s), phase active, récupération ; phase 2 à un seuil de PV
+## (sans saut de phase) ; jamais interrompu : jauge de DÉSÉQUILIBRE → étourdi 3 s, dégâts subis ×1,25.
+## Chaque boss remplit les crochets _on_windup_start, _windup_visual, _on_release, _active_tick, _boss_tick.
+
+signal boss_health_changed(current: float, maximum: float)
+signal stagger_changed(value: float, maximum: float)
+signal phase_changed(phase: int)
+
+enum State { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED }
+
+## Clé dans assets/data/bosses.json
+@export var boss_id := "contremaitre"
+
+var boss := {}
+var stagger_cfg := {}
+var state := State.INTRO
+var phase := 1
+var stagger := 0.0
+var _state_time := 0.0
+var _attack := ""
+var _attack_cfg := {}
+var _last_attacks: Array[String] = []
+var _cooldowns := {}
+var _windup := 0.8
+var _recover_override := -1.0
+## Multiplicateur de dégâts du créneau (boss de 20:00 : ×1,4)
+var damage_scale := 1.0
+var _waves: Array = []
+
+
+func _setup() -> void:
+	var all := GameData.get_domain("bosses")
+	boss = all.get(boss_id, {})
+	stagger_cfg = all.get("stagger", {})
+	max_health = float(boss.get("health", 4000.0)) * health_multiplier
+	health = max_health
+	move_speed = float(boss.get("speed", 3.0))
+	xp_value = int(boss.get("xp", 40))
+	knockback_resist = 1.0
+	health_bar.visible = false
+	health_bar.set_process(false)
+	add_to_group("boss")
+	_boss_setup()
+
+
+func _ready() -> void:
+	super._ready()
+	health_bar.visible = false
+	boss_health_changed.emit(health, max_health)
+
+
+# --- Crochets à remplir ---------------------------------------------------------------------------
+
+func _boss_setup() -> void:
+	pass
+
+
+## Peut-on lancer cette attaque maintenant ?
+func _can_use(_attack_id: String, _dist: float) -> bool:
+	return true
+
+
+func _on_windup_start(_attack_id: String) -> void:
+	pass
+
+
+func _windup_visual(_t: float, _delta: float, _to_player: Vector3) -> void:
+	pass
+
+
+## Fin de la préparation. Renvoie true si l'attaque a une phase active (sinon → récupération).
+func _on_release(_attack_id: String) -> bool:
+	return false
+
+
+## Phase active : renvoie la vitesse voulue ; appeler finish_active() pour terminer.
+func _active_tick(_delta: float) -> Vector3:
+	finish_active()
+	return Vector3.ZERO
+
+
+## Appelé à chaque image (projectiles, ondes…)
+func _boss_tick(_delta: float) -> void:
+	pass
+
+
+## Déplacement quand aucune attaque n'est prête
+func _idle_move(to_player: Vector3, dist: float) -> Vector3:
+	return to_player / maxf(dist, 0.01) * move_speed
+
+
+func _cleanup_effects() -> void:
+	pass
+
+
+func _on_phase_changed(_new_phase: int) -> void:
+	pass
+
+
+## Seuils de PV des phases (fractions décroissantes), ex. [0.5] ou [0.66, 0.33]
+func phase_thresholds() -> Array:
+	if boss.has("phases"):
+		return boss["phases"]
+	return [float(boss.get("phase2_at", 0.5))]
+
+
+# --- Boucle ---------------------------------------------------------------------------------------
+
+func _think(delta: float) -> Vector3:
+	_state_time += delta
+	for k: String in _cooldowns.keys():
+		_cooldowns[k] = maxf(float(_cooldowns[k]) - delta, 0.0)
+	if state != State.STUNNED:
+		_set_stagger(stagger - float(stagger_cfg.get("decay_per_s", 5.0)) * delta)
+	_boss_tick(delta)
+	_update_shockwaves(delta)
+	var to_player := player_offset()
+	var dist := to_player.length()
+	match state:
+		State.INTRO:
+			if _state_time >= float(boss.get("intro_time", 2.0)):
+				_enter(State.CHOOSE)
+		State.TRANSITION:
+			if _state_time >= float(boss.get("phase_transition", 1.5)):
+				_enter(State.CHOOSE)
+		State.STUNNED:
+			body.rotation.z = sin(_state_time * 12.0) * 0.08
+			if _state_time >= float(stagger_cfg.get("stun_time", 3.0)):
+				body.rotation.z = 0.0
+				_set_stagger(0.0)
+				_enter(State.CHOOSE)
+		State.CHOOSE:
+			if not has_target():
+				return Vector3.ZERO
+			face(to_player, delta)
+			_choose_attack(dist)
+			if _attack == "":
+				return _idle_move(to_player, dist)
+		State.WINDUP:
+			var t := clampf(_state_time / _windup, 0.0, 1.0)
+			set_glow(t * 4.0)
+			_windup_visual(t, delta, to_player)
+			if _state_time >= _windup:
+				set_glow(0.0)
+				body.scale = Vector3.ONE
+				_recover_override = -1.0
+				if _on_release(_attack):
+					_enter(State.ACTIVE)
+				else:
+					_enter(State.RECOVER)
+		State.ACTIVE:
+			return _active_tick(delta)
+		State.RECOVER:
+			var rec := _recover_override if _recover_override >= 0.0 else float(_attack_cfg.get("recover", 1.0))
+			if _state_time >= rec * pow(0.8, phase - 1):
+				_enter(State.CHOOSE)
+	return Vector3.ZERO
+
+
+func finish_active(recover_override := -1.0) -> void:
+	_recover_override = recover_override
+	_enter(State.RECOVER)
+
+
+## F3 — tirage pondéré, poids ×0,5 pour la dernière attaque, jamais 3 fois de suite.
+func _choose_attack(dist: float) -> void:
+	var attacks: Dictionary = boss.get("attacks", {})
+	var options: Array = []
+	var weights: Array = []
+	for key: String in attacks:
+		if int((attacks[key] as Dictionary).get("min_phase", 1)) > phase:
+			continue
+		if float(_cooldowns.get(key, 0.0)) > 0.0 or not _can_use(key, dist):
+			continue
+		if _last_attacks.size() >= 2 and _last_attacks[-1] == key and _last_attacks[-2] == key:
+			continue
+		var w := float((attacks[key] as Dictionary).get("weight", 1))
+		if not _last_attacks.is_empty() and _last_attacks[-1] == key:
+			w *= 0.5
+		options.append(key)
+		weights.append(w)
+	if options.is_empty():
+		_attack = ""
+		return
+	_attack = str(Rng.stream("boss").pick_weighted_values(options, weights))
+	_attack_cfg = attacks[_attack]
+	_last_attacks.append(_attack)
+	if _last_attacks.size() > 3:
+		_last_attacks.pop_front()
+	if _attack_cfg.has("cooldown"):
+		_cooldowns[_attack] = float(_attack_cfg["cooldown"])
+	var min_t := float(GameData.get_domain("bosses").get("min_telegraph", 0.5))
+	_windup = maxf(float(_attack_cfg.get("windup", 0.7)), min_t)
+	Audio.play("telegraph", global_position)
+	_on_windup_start(_attack)
+	_enter(State.WINDUP)
+
+
+func boss_damage(base: float) -> float:
+	var rage := float(get_parent().call("rage_mult")) if get_parent().has_method("rage_mult") else 1.0
+	return base * float(boss.get("damage_mult", 1.0)) * damage_scale * rage
+
+
+# --- Dégâts reçus, phases, déséquilibre ------------------------------------------------------------
+
+func take_hit(amount: float, from: Vector3, knockback: float, is_crit := false, area := false) -> void:
+	if is_dead or state == State.INTRO or state == State.TRANSITION:
+		return
+	var mult := float(stagger_cfg.get("damage_taken_mult", 1.25)) if state == State.STUNNED else 1.0
+	var thresholds := phase_thresholds()
+	var dmg := amount * mult
+	var next_t := -1.0
+	if phase - 1 < thresholds.size():
+		next_t = max_health * float(thresholds[phase - 1])
+		# Pas de saut de phase : les PV s'arrêtent au seuil
+		dmg = minf(dmg, maxf(health - next_t, 0.0))
+	super.take_hit(dmg, from, knockback, is_crit, area)
+	if next_t >= 0.0 and health <= next_t + 0.001 and not is_dead:
+		health = next_t
+		phase += 1
+		_cleanup_effects()
+		_enter(State.TRANSITION)
+		add_shake_to_heroes(0.8)
+		_on_phase_changed(phase)
+		phase_changed.emit(phase)
+	boss_health_changed.emit(maxf(health, 0.0), max_health)
+	if state != State.STUNNED:
+		var gain := float(stagger_cfg.get("gain_normal", 1.0))
+		if knockback >= 10.0:
+			gain = float(stagger_cfg.get("gain_finisher", 8.0))
+		elif is_equal_approx(knockback, 6.0):
+			gain = float(stagger_cfg.get("gain_reflect", 25.0))
+		elif is_equal_approx(knockback, 3.0):
+			gain = float(stagger_cfg.get("gain_blade", 3.0))
+		_set_stagger(stagger + gain)
+		if stagger >= float(stagger_cfg.get("threshold", 100.0)):
+			_cleanup_effects()
+			_enter(State.STUNNED)
+			Fx.ring(get_parent(), global_position, 3.0, Color(1.0, 0.85, 0.3, 0.9))
+
+
+func _die(killed_by_hero := true) -> void:
+	_cleanup_effects()
+	for w: Dictionary in _waves:
+		if is_instance_valid(w["node"]):
+			(w["node"] as Node).queue_free()
+	_waves.clear()
+	super._die(killed_by_hero)
+
+
+func _set_stagger(v: float) -> void:
+	var cap := float(stagger_cfg.get("threshold", 100.0))
+	var nv := clampf(v, 0.0, cap)
+	if not is_equal_approx(nv, stagger):
+		stagger = nv
+		stagger_changed.emit(stagger, cap)
+
+
+func _enter(s: State) -> void:
+	state = s
+	_state_time = 0.0
+	if s != State.WINDUP:
+		set_glow(0.0)
+
+
+func add_shake_to_heroes(amount: float) -> void:
+	for node in get_tree().get_nodes_in_group("player"):
+		if node.has_method("add_shake"):
+			node.call("add_shake", amount)
+
+
+# --- Onde de choc en anneau (à sauter) ----------------------------------------------------------------
+
+## Anneau qui s'étend de r0 à r1 en `dur` s ; touche une fois les héros AU SOL dans sa bande.
+func spawn_shockwave(r0: float, r1: float, dur: float, width: float, dmg: float, jump_h: float, delay := 0.0, color := Color(1.0, 0.3, 0.15)) -> void:
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.9
+	torus.outer_radius = 1.0
+	ring.mesh = torus
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color
+	ring.material_override = mat
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	get_parent().add_child(ring)
+	ring.global_position = Vector3(global_position.x, 0.25, global_position.z)
+	ring.visible = delay <= 0.0
+	_waves.append({"node": ring, "t": -delay, "hit": {}, "center": ring.global_position,
+		"r0": r0, "r1": r1, "dur": dur, "width": width, "dmg": dmg, "jump": jump_h})
+
+
+func _update_shockwaves(delta: float) -> void:
+	for w: Dictionary in _waves.duplicate():
+		w["t"] = float(w["t"]) + delta
+		var node := w["node"] as MeshInstance3D
+		var t := float(w["t"])
+		if t < 0.0:
+			continue
+		node.visible = true
+		var radius := lerpf(float(w["r0"]), float(w["r1"]), clampf(t / float(w["dur"]), 0.0, 1.0))
+		node.scale = Vector3(radius, 1.0, radius)
+		for hero_node in get_tree().get_nodes_in_group("player"):
+			var hero := hero_node as Node3D
+			if (w["hit"] as Dictionary).has(hero.get_instance_id()):
+				continue
+			var off := hero.global_position - (w["center"] as Vector3)
+			var flat := Vector2(off.x, off.z).length()
+			if absf(flat - radius) <= float(w["width"]) * 0.5 and hero.global_position.y < float(w["jump"]):
+				(w["hit"] as Dictionary)[hero.get_instance_id()] = true
+				hero.call("take_hit", float(w["dmg"]), w["center"], 9.0)
+		if t >= float(w["dur"]):
+			node.queue_free()
+			_waves.erase(w)
