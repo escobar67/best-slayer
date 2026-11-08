@@ -1,15 +1,18 @@
 extends Control
 ## Menu principal (GDD Menus & hub — première version 2D, le hub 3D viendra ensuite).
 ## Partie complète (20 vagues, boss à 10 et 20 min, boss final) · Tranche rapide (8 vagues + boss) ·
-## graine facultative (code BS-… ou texte libre) · statistiques du profil · options via le menu pause · quitter.
+## graine facultative (code BS-… ou texte libre) · statistiques du profil · options (remapping, vidéo, audio) · quitter.
 
 const SeedCode := preload("res://src/core/seed_code.gd")
 const ARENA := "res://src/levels/arena/arena.tscn"
 const GameData := preload("res://src/core/game_data.gd")
+const OptionsMenu := preload("res://src/ui/options_menu.gd")
 
 var _seed_edit: LineEdit
 var _seed_error: Label
 var _stats: Label
+var _main_box: VBoxContainer
+var _options: VBoxContainer
 
 
 func _ready() -> void:
@@ -26,6 +29,13 @@ func _ready() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
 	center.add_child(box)
+	_main_box = box
+	_options = OptionsMenu.new()
+	_options.visible = false
+	center.add_child(_options)
+	_options.closed.connect(func() -> void:
+		_options.visible = false
+		_main_box.visible = true)
 	var title := _label("BEST SLAYER", 84, Color(1.0, 0.62, 0.2))
 	box.add_child(title)
 	box.add_child(_label("Ferraille, rouille et mauvaises décisions.", 20, Color(0.8, 0.78, 0.85)))
@@ -34,6 +44,7 @@ func _ready() -> void:
 		var info: Dictionary = ProfileService.suspend_info()
 		var e := float(info.get("elapsed", 0.0))
 		box.add_child(_button("Reprendre la partie  —  vague %d, %d:%02d" % [int(info.get("wave", 0)), int(e) / 60, int(e) % 60], _resume))
+	box.add_child(_button("Entrer dans le hub", func() -> void: get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")))
 	box.add_child(_button("Partie complète  —  20 vagues, 3 boss (~27 min)", func() -> void: _play("complete")))
 	box.add_child(_button("Tranche rapide  —  8 vagues + 1 boss (~5 min)", func() -> void: _play("tranche")))
 	var seed_row := HBoxContainer.new()
@@ -45,6 +56,10 @@ func _ready() -> void:
 	box.add_child(seed_row)
 	_seed_error = _label("", 16, Color(1, 0.4, 0.35))
 	box.add_child(_seed_error)
+	box.add_child(_button("Options", func() -> void:
+		_main_box.visible = false
+		_options.visible = true
+		_options.focus_first()))
 	box.add_child(_button("Quitter", func() -> void: get_tree().quit()))
 	box.add_child(_spacer(10))
 	_stats = _label("", 16, Color(0.75, 0.75, 0.8))

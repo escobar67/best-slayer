@@ -1,0 +1,296 @@
+extends Node
+## MatchServer (ADR-0006, ADR-0011) : SEUL propriétaire de l'état de partie.
+## Il détient l'horloge en ticks (60 Hz), la phase, les kills, la série, les vies, les réapparitions et le résultat.
+## Les autres systèmes (directeur de vagues, interface, boss) lisent cet état et demandent des changements
+## par les méthodes ci-dessous ; ils ne le modifient jamais directement.
+## Logique pure : voir match_math.gd (GDD Gestion de partie F1 à F7).
+
+const MatchMath := preload("res://src/gameplay/match/match_math.gd")
+const Rng := preload("res://src/core/rng.gd")
+const GameData := preload("res://src/core/game_data.gd")
+
+signal phase_changed(phase: int)
+signal kills_changed(kills: int)
+signal streak_changed(streak: int, damage_bonus: float)
+signal hero_died(hero: Node3D)
+signal hero_respawning(seconds: float, respawns_left: int)
+signal hero_respawned(hero: Node3D)
+signal respawns_changed(respawns_left: int)
+signal match_ended(outcome: int, result: String, reason: String)
+
+enum Phase { PREP, WAVE, BREAK, BOSS, OVER }
+
+const TICKS_PER_SECOND := 60
+const STREAK_SOURCE := "streak"
+
+var cfg := {}
+var mode := "complete"
+var mode_cfg := {}
+var master_seed := 0
+## Données figées à l'entrée en Préparation (GDD Gestion de partie, Données CA-06)
+var data_version := 0
+var content_hash := ""
+var tick := 0
+var phase := Phase.PREP
+var kills := 0
+var streak := 0
+var respawns_used := 0
+var outcome := MatchMath.Outcome.NONE
+var result := ""          # "won" | "lost" | "abandoned"
+var defeat_reason := ""
+## Vrai tant qu'une offre d'objets est ouverte : le délai de réapparition est alors gelé (F2)
+var offer_open := false
+## Partie suspendue (solo, entre deux vagues) : plus rien n'avance, rien n'est enregistré
+var suspended := false
+
+var _heroes: Array[Node3D] = []
+var _respawn_ticks := -1
+var _respawn_hero: Node3D
+var _last_kill_clock := -100.0
+var _final_boss_dead := false
+
+
+# --- Démarrage ----------------------------------------------------------------------------
+
+## Démarre une partie : graine, mode, héros présents dans la scène.
+func start(game_mode: String, arena_cfg: Dictionary, seed_value: int) -> void:
+	cfg = arena_cfg
+	mode = game_mode
+	mode_cfg = (cfg.get("modes", {}) as Dictionary).get(mode, {})
+	master_seed = seed_value if seed_value != 0 else Rng.random_master_seed()
+	Rng.begin_match(master_seed)
+	data_version = GameData.data_version
+	content_hash = GameData.content_hash
+	tick = 0
+	kills = 0
+	streak = 0
+	respawns_used = 0
+	outcome = MatchMath.Outcome.NONE
+	result = ""
+	defeat_reason = ""
+	_respawn_ticks = -1
+	_final_boss_dead = false
+	suspended = false
+	set_phase(Phase.PREP)
+	_heroes.clear()
+	for h in get_tree().get_nodes_in_group("player"):
+		register_hero(h as Node3D)
+	var hero_id := str(_heroes[0].get("hero_id")) if not _heroes.is_empty() else ""
+	ProfileService.begin_match(master_seed, "arena_solo_" + mode, hero_id)
+
+
+func register_hero(hero: Node3D) -> void:
+	if hero == null or _heroes.has(hero):
+		return
+	_heroes.append(hero)
+	hero.connect("died", _on_hero_died.bind(hero))
+
+
+# --- Lecture (MatchContext) -----------------------------------------------------------------
+
+func clock() -> float:
+	return float(tick) / float(TICKS_PER_SECOND)
+
+
+func heroes() -> Array[Node3D]:
+	return _heroes
+
+
+func living_heroes() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for h in _heroes:
+		if is_instance_valid(h) and not bool(h.get("_dead")):
+			out.append(h)
+	return out
+
+
+func is_over() -> bool:
+	return outcome != MatchMath.Outcome.NONE or suspended
+
+
+func respawns_total() -> int:
+	return int(cfg.get("solo_respawns", MatchMath.SOLO_RESPAWNS))
+
+
+func respawns_left() -> int:
+	return maxi(respawns_total() - respawns_used, 0)
+
+
+func respawn_pending() -> bool:
+	return _respawn_ticks >= 0
+
+
+## Rage des boss après 30:00 (F7), plafonnée par le mode.
+func enrage_mult() -> float:
+	var start_at := float(mode_cfg.get("enrage_start", 0))
+	if start_at <= 0.0 or clock() < start_at:
+		return 1.0
+	return minf(MatchMath.enrage_multiplier(clock()), float(mode_cfg.get("enrage_max", 2.0)))
+
+
+# --- Boucle à tick fixe ---------------------------------------------------------------------
+
+func _physics_process(_delta: float) -> void:
+	if is_over():
+		return
+	tick += 1
+	_tick_respawn()
+	_tick_streak()
+	var cap := float(mode_cfg.get("hard_cap", 0))
+	if cap > 0.0 and clock() >= cap:
+		end_match(MatchMath.resolve_tick(false, true, clock()), "lost", "time")
+
+
+# --- Phases ---------------------------------------------------------------------------------
+
+func set_phase(p: int) -> void:
+	if not Rng.is_authority():
+		return
+	if phase == Phase.OVER and p != Phase.OVER:
+		return
+	phase = p as Phase
+	phase_changed.emit(phase)
+
+
+# --- Kills et série ---------------------------------------------------------------------------
+
+## F5 : la série monte si l'écart avec le kill précédent est ≤ 4 s ; +1 % de dégâts par tranche de 10 (max +10 %).
+func register_kill(is_final_boss := false) -> void:
+	if is_over() or not Rng.is_authority():
+		return
+	kills += 1
+	kills_changed.emit(kills)
+	streak = MatchMath.next_streak(streak, _last_kill_clock, clock())
+	_last_kill_clock = clock()
+	_apply_streak()
+	if is_final_boss:
+		_final_boss_dead = true
+
+
+func _tick_streak() -> void:
+	if streak > 0 and MatchMath.streak_expired(_last_kill_clock, clock()):
+		streak = 0
+		_apply_streak()
+
+
+func _apply_streak() -> void:
+	var bonus := MatchMath.streak_damage_bonus(streak)
+	for h in _heroes:
+		if not is_instance_valid(h):
+			continue
+		var block: RefCounted = h.get("stat_block")
+		if block == null:
+			continue
+		block.remove_source(STREAK_SOURCE)
+		if bonus > 0.0:
+			block.add_modifier(&"damage_mult", "add", bonus, STREAK_SOURCE)
+	streak_changed.emit(streak, bonus)
+
+
+# --- Mort et réapparition -----------------------------------------------------------------------
+
+func _on_hero_died(hero: Node3D) -> void:
+	if is_over():
+		return
+	hero_died.emit(hero)
+	if MatchMath.can_respawn_solo(respawns_used) and respawns_used < respawns_total():
+		respawns_used += 1
+		_respawn_hero = hero
+		_respawn_ticks = int(round(float(cfg.get("respawn_delay", 3.0)) * TICKS_PER_SECOND))
+		respawns_changed.emit(respawns_left())
+		hero_respawning.emit(float(_respawn_ticks) / TICKS_PER_SECOND, respawns_left())
+		return
+	var states: Array = []
+	for h in _heroes:
+		states.append("dead" if bool(h.get("_dead")) else "alive")
+	if MatchMath.team_wiped(states):
+		end_match(MatchMath.resolve_tick(false, true, clock()), "lost", "no_lives")
+
+
+func _tick_respawn() -> void:
+	if _respawn_ticks < 0:
+		return
+	_respawn_ticks = MatchMath.advance_respawn(_respawn_ticks, offer_open)
+	if _respawn_ticks > 0:
+		return
+	_respawn_ticks = -1
+	if is_instance_valid(_respawn_hero):
+		var invuln_s := float(cfg.get("respawn_invulnerability", float(MatchMath.SPAWN_INVULN_TICKS) / TICKS_PER_SECOND))
+		_respawn_hero.call("respawn", safe_point(), invuln_s)
+		hero_respawned.emit(_respawn_hero)
+	_respawn_hero = null
+
+
+## F6 : point de réapparition à ≥ 10 m de tout ennemi et ≥ 4 m de tout danger ; solo : le plus proche du centre.
+func safe_point() -> Vector3:
+	var candidates: Array = []
+	var h := float(cfg.get("arena_half_size", 27.0)) - 3.0
+	var index := 0
+	for x in [-h, -h / 2.0, 0.0, h / 2.0, h]:
+		for z in [-h, -h / 2.0, 0.0, h / 2.0, h]:
+			candidates.append({"index": index, "pos": Vector3(x, 0.1, z)})
+			index += 1
+	var enemies: Array = []
+	for e in get_tree().get_nodes_in_group("enemy"):
+		enemies.append((e as Node3D).global_position)
+	var hazards: Array = []
+	for z in get_tree().get_nodes_in_group("hazard"):
+		hazards.append((z as Node3D).global_position)
+	var allies: Array = []
+	for a in living_heroes():
+		allies.append(a.global_position)
+	var best := MatchMath.choose_safe_point(candidates, enemies, hazards, allies, Vector3.ZERO)
+	return (candidates[best]["pos"] as Vector3) if best >= 0 else Vector3(0.0, 0.1, 0.0)
+
+
+# --- Fin de partie ---------------------------------------------------------------------------------
+
+## Résout la fin (victoire avant défaite). Le premier résultat gagne ; les suivants sont ignorés.
+func end_match(new_outcome: int, new_result: String, reason := "") -> void:
+	if is_over() or not Rng.is_authority() or new_outcome == MatchMath.Outcome.NONE:
+		return
+	outcome = new_outcome as MatchMath.Outcome
+	result = new_result
+	defeat_reason = reason
+	set_phase(Phase.OVER)
+	var level := 0
+	var hero_id := ""
+	if not _heroes.is_empty() and is_instance_valid(_heroes[0]):
+		level = int(_heroes[0].get("level"))
+		hero_id = str(_heroes[0].get("hero_id"))
+	ProfileService.record_match(result, clock(), kills, level, master_seed, hero_id)
+	match_ended.emit(outcome, result, reason)
+
+
+## Victoire : le boss final est tombé (priorité sur une défaite du même tick).
+func win() -> void:
+	_final_boss_dead = true
+	end_match(MatchMath.resolve_tick(true, false, clock()), "won")
+
+
+func lose(reason := "") -> void:
+	end_match(MatchMath.resolve_tick(false, true, clock()), "lost", reason)
+
+
+## Abandon volontaire : compte comme une défaite (GDD Profil R9).
+func freeze_for_suspend() -> void:
+	suspended = true
+
+
+func abandon() -> void:
+	end_match(MatchMath.Outcome.DEFEAT, "abandoned", "abandoned")
+
+
+# --- Suspension ---------------------------------------------------------------------------------------
+
+func snapshot() -> Dictionary:
+	return {"tick": tick, "kills": kills, "respawns_used": respawns_used}
+
+
+func restore(data: Dictionary) -> void:
+	tick = int(data.get("tick", 0))
+	suspended = false
+	kills = int(data.get("kills", 0))
+	respawns_used = int(data.get("respawns_used", 0))
+	kills_changed.emit(kills)
+	respawns_changed.emit(respawns_left())

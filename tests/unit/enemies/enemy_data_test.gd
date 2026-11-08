@@ -19,9 +19,11 @@ func test_bastion_shield_reduces_frontal_hit() -> void:
 	add_child(bastion)
 	await get_tree().process_frame
 	# Le Bastion regarde vers -Z : un coup venant de -Z est « de face »
-	var front: float = bastion.call("_modify_incoming", 10.0, bastion.global_position + Vector3(0, 0, -3), false)
-	var back: float = bastion.call("_modify_incoming", 10.0, bastion.global_position + Vector3(0, 0, 3), false)
-	var area: float = bastion.call("_modify_incoming", 10.0, bastion.global_position + Vector3(0, 0, -3), true)
-	assert_float(front).is_equal_approx(2.0, 0.001)
-	assert_float(back).is_equal_approx(10.0, 0.001)
-	assert_float(area).is_equal_approx(10.0, 0.001)
+	var DamagePacket := preload("res://src/gameplay/combat/damage_packet.gd")
+	var front: RefCounted = DamagePacket.make(10.0, bastion.global_position + Vector3(0, 0, -3))
+	var back: RefCounted = DamagePacket.make(10.0, bastion.global_position + Vector3(0, 0, 3))
+	var area: RefCounted = DamagePacket.make(10.0, bastion.global_position + Vector3(0, 0, -3))
+	area.area = true
+	assert_float(bastion.call("incoming_multiplier", front)).is_equal_approx(0.2, 0.001)
+	assert_float(bastion.call("incoming_multiplier", back)).is_equal_approx(1.0, 0.001)
+	assert_float(bastion.call("incoming_multiplier", area)).is_equal_approx(1.0, 0.001)

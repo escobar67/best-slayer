@@ -13,6 +13,8 @@ enum State { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED }
 
 ## Clé dans assets/data/bosses.json
 @export var boss_id := "contremaitre"
+## 1 pour le 1er boss de mi-parcours (40 XP), 2 pour le 2e (80 XP)…
+var xp_scale := 1
 
 var boss := {}
 var stagger_cfg := {}
@@ -38,8 +40,8 @@ func _setup() -> void:
 	max_health = float(boss.get("health", 4000.0)) * health_multiplier
 	health = max_health
 	move_speed = float(boss.get("speed", 3.0))
-	xp_value = int(boss.get("xp", 40))
-	knockback_resist = 1.0
+	xp_value = roundi(float(boss.get("xp", 40)) * xp_scale)
+	stat_block.add_modifier(&"knockback_resist", "flat", 1.0, "boss")
 	health_bar.visible = false
 	health_bar.set_process(false)
 	add_to_group("boss")
@@ -206,18 +208,25 @@ func boss_damage(base: float) -> float:
 
 # --- Dégâts reçus, phases, déséquilibre ------------------------------------------------------------
 
-func take_hit(amount: float, from: Vector3, knockback: float, is_crit := false, area := false) -> void:
-	if is_dead or state == State.INTRO or state == State.TRANSITION:
+func is_invulnerable_now() -> bool:
+	return state == State.INTRO or state == State.TRANSITION
+
+
+## Étourdi : dégâts subis ×1,25 (appliqué avant l'armure par Combat.apply).
+func incoming_multiplier(_packet: RefCounted) -> float:
+	return float(stagger_cfg.get("damage_taken_mult", 1.25)) if state == State.STUNNED else 1.0
+
+
+func _take_damage(dmg: float, packet: RefCounted) -> void:
+	if is_dead:
 		return
-	var mult := float(stagger_cfg.get("damage_taken_mult", 1.25)) if state == State.STUNNED else 1.0
 	var thresholds := phase_thresholds()
-	var dmg := amount * mult
 	var next_t := -1.0
 	if phase - 1 < thresholds.size():
 		next_t = max_health * float(thresholds[phase - 1])
 		# Pas de saut de phase : les PV s'arrêtent au seuil
 		dmg = minf(dmg, maxf(health - next_t, 0.0))
-	super.take_hit(dmg, from, knockback, is_crit, area)
+	super._take_damage(dmg, packet)
 	if next_t >= 0.0 and health <= next_t + 0.001 and not is_dead:
 		health = next_t
 		phase += 1
@@ -229,12 +238,10 @@ func take_hit(amount: float, from: Vector3, knockback: float, is_crit := false, 
 	boss_health_changed.emit(maxf(health, 0.0), max_health)
 	if state != State.STUNNED:
 		var gain := float(stagger_cfg.get("gain_normal", 1.0))
-		if knockback >= 10.0:
-			gain = float(stagger_cfg.get("gain_finisher", 8.0))
-		elif is_equal_approx(knockback, 6.0):
-			gain = float(stagger_cfg.get("gain_reflect", 25.0))
-		elif is_equal_approx(knockback, 3.0):
-			gain = float(stagger_cfg.get("gain_blade", 3.0))
+		match packet.tag:
+			"finisher": gain = float(stagger_cfg.get("gain_finisher", 8.0))
+			"reflect": gain = float(stagger_cfg.get("gain_reflect", 25.0))
+			"blade": gain = float(stagger_cfg.get("gain_blade", 3.0))
 		_set_stagger(stagger + gain)
 		if stagger >= float(stagger_cfg.get("threshold", 100.0)):
 			_cleanup_effects()
@@ -303,15 +310,16 @@ func _update_shockwaves(delta: float) -> void:
 		node.visible = true
 		var radius := lerpf(float(w["r0"]), float(w["r1"]), clampf(t / float(w["dur"]), 0.0, 1.0))
 		node.scale = Vector3(radius, 1.0, radius)
-		for hero_node in get_tree().get_nodes_in_group("player"):
-			var hero := hero_node as Node3D
+		# Candidats par requête de forme (disque), puis filtre sur la bande de l'anneau
+		var half_w := float(w["width"]) * 0.5
+		for hero in HitQuery.disc(get_world_3d(), w["center"], radius + half_w, HitQuery.LAYER_HERO):
 			if (w["hit"] as Dictionary).has(hero.get_instance_id()):
 				continue
-			var off := hero.global_position - (w["center"] as Vector3)
+			var off: Vector3 = hero.global_position - (w["center"] as Vector3)
 			var flat := Vector2(off.x, off.z).length()
-			if absf(flat - radius) <= float(w["width"]) * 0.5 and hero.global_position.y < float(w["jump"]):
-				(w["hit"] as Dictionary)[hero.get_instance_id()] = true
-				hero.call("take_hit", float(w["dmg"]), w["center"], 9.0)
+			if absf(flat - radius) <= half_w and hero.global_position.y < float(w["jump"]):
+				if Combat.hit(hero, float(w["dmg"]), w["center"], 9.0, enemy_opts({"area": true, "tag": "shockwave"})) > 0:
+					(w["hit"] as Dictionary)[hero.get_instance_id()] = true
 		if t >= float(w["dur"]):
 			node.queue_free()
 			_waves.erase(w)

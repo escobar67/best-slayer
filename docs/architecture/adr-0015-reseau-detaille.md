@@ -1,0 +1,159 @@
+# ADR-0015: Réseau détaillé : transport, synchronisation, prédiction et compatibilité
+
+## Status
+
+Proposed
+
+> **Who may move this to `Accepted`: the user, or `technical-director` on the
+> user's explicit confirmation. No other agent, and no skill on its own.**
+> Rédigé le 2026-11-08 en session autonome. **Aucune ligne de réseau n'est codée** ; ce document prépare l'Alpha et fixe ce qu'il faut prototyper.
+
+## Date
+
+2026-11-08
+
+## Last Verified
+
+2026-11-08
+
+## Decision Makers
+
+Juan David (auteur) + Claude
+
+## Summary
+
+Un serveur autoritaire à 60 Hz (ADR-0006) avec hôte-joueur (listen server) en coop, clients qui envoient des `InputFrame`, serveur qui diffuse des instantanés à 20 Hz avec interpolation, prédiction + réconciliation pour le seul héros local, et une poignée de compatibilité (version des données, empreinte de contenu, version du générateur d'arène, graine). Le transport est derrière une abstraction (`MultiplayerPeer`) pour décider plus tard entre ENet direct et Steam.
+
+## Engine Compatibility
+
+| Field | Value |
+|-------|-------|
+| **Engine** | Godot 4.7 (GDScript) |
+| **Domain** | Networking |
+| **Layer** | Foundation (Alpha) |
+| **Knowledge Risk** | HIGH (réseau haut niveau de Godot 4.x ; 4.7 post-cutoff) |
+| **References Consulted** | `docs/engine-reference/godot/modules/networking.md` |
+| **Post-Cutoff APIs Used** | À vérifier : `ENetMultiplayerPeer`, RPC (`@rpc`), `MultiplayerSynchronizer`/`MultiplayerSpawner` en 4.7 |
+| **Verification Required** | **Prototype à 2 joueurs en local avant l'Alpha** ; mesure de bande passante ; test de latence simulée (100 ms, 2 % de perte) |
+
+## ADR Dependencies
+
+| Field | Value |
+|-------|-------|
+| **Depends On** | ADR-0002, ADR-0006, ADR-0007, ADR-0009, ADR-0010, ADR-0011 |
+| **Enables** | Épopées Réseau multijoueur (22), Objectifs PVP (23), Sessions & classement (32) |
+| **Blocks** | Les épopées Alpha ci-dessus |
+| **Ordering Note** | Précise l'ADR-0006 (autorité, tick fixe) sans le remplacer. |
+
+## Context
+
+### Problem Statement
+L'ADR-0006 pose l'autorité serveur mais ne dit ni comment les clients se connectent, ni quoi envoyer, à quelle fréquence, ni comment gérer la latence et la compatibilité.
+
+### Current State
+Le jeu est solo ; `Rng.is_authority()` et `MatchServer` existent (autorité locale). Pas de pair réseau. Les entrées sont lues directement (ADR-0010 : `LocalInput` non fait).
+
+### Constraints
+- Coop 2–4 d'abord, PVP 2v2/3v3/5v5 ensuite (ordre fixé par la vision)
+- Joueur seul, outils gratuits ; hébergement dédié hors budget → **hôte-joueur** par défaut
+- 60 ennemis vivants (ADR-0012) : le trafic doit rester raisonnable
+
+### Requirements
+- Même graine + mêmes entrées ⇒ même simulation (ADR-0007)
+- Refus propre d'un client incompatible, avec motif
+- Reprise après déconnexion courte en coop
+
+## Decision
+
+1. **Topologie** : serveur autoritaire ; en coop, l'**hôte** exécute `MatchServer` et joue (listen server). Serveur dédié headless possible plus tard (même code, sans audio/UI). Pas de pair-à-pair sans autorité.
+2. **Transport** : `MultiplayerPeer` abstrait ; premier choix `ENetMultiplayerPeer` (UDP, canaux : 0 fiable ordonné pour les événements, 1 non fiable pour les instantanés, 2 non fiable pour les entrées). Steam (relais) reste une option via un autre pair, décidée avec le choix du modèle économique.
+3. **Poignée de main** : le client envoie `{protocol, data_version, content_hash, gen_version, game_version}` ; le serveur répond `ok` ou `refus + motif` (réutilise `GameData.is_compatible`, ADR-0001). Puis le serveur envoie `{master_seed, mode, mutateurs, héros}` ; le client appelle `Rng.begin_match(seed)` mais **n'utilise jamais** les flux de gameplay (ADR-0007) ; les flux cosmétiques sont locaux.
+4. **Entrées** : à chaque tick de simulation (60 Hz), le client envoie un `InputFrame {tick, mouvement, caméra, boutons}` ; groupés par 2–3 trames par paquet avec les trames non acquittées (redondance contre la perte). Le serveur applique l'entrée au tick correspondant (tampon de gigue de 2 ticks), ou répète la dernière entrée si manquante.
+5. **Instantanés** : le serveur diffuse à **20 Hz** l'état des entités pertinentes : position/vitesse/orientation (quantifiées 16 bits), PV, état d'animation/attaque, phase. Les clients **interpolent** entre deux instantanés (délai d'interpolation 100 ms) ; les événements discrets (mort, ramassage, offre d'objet, phase) passent en RPC fiable avec identifiant de tick.
+6. **Prédiction** : le client prédit uniquement son héros (mouvement, dash, saut) avec les mêmes fonctions pures que le serveur, puis **réconcilie** à chaque instantané (correction douce si l'erreur < 0,5 m, téléportation sinon). Les ennemis, boss et projectiles ne sont jamais prédits.
+7. **Dégâts et compensation** : les dégâts sont décidés par le serveur (`Combat.apply`, ADR-0004). Compensation de latence limitée : le serveur évalue les attaques du héros sur la position des cibles **rembobinée de la latence du client, plafonnée à 120 ms**. L'effet visuel local est immédiat (ADR-0005), les chiffres de dégâts confirmés par le serveur.
+8. **Pertinence** : en PVE coop, tout est diffusé (l'arène est petite) ; au-delà de 60 entités ou en PVP, filtrage par distance (rayon 45 m) avec priorités (héros > boss > projectiles > ennemis > gemmes).
+9. **Entités** : identifiant réseau 16 bits attribué par le serveur ; les clients instancient par `Spawner` à partir d'un type + paramètres ; toute entité spawnée sur le serveur est répliquée dans l'ordre.
+10. **Déconnexion** : la partie coop continue ; le héros reste contrôlé par l'IA passive/invulnérable 60 s ; reconnexion avec la même identité et resynchronisation par instantané complet (`MatchServer.snapshot`, ADR-0011) ; au-delà, le joueur est considéré parti (défaite pour lui, ADR-0009).
+11. **Confiance** : le serveur ne croit jamais le client (vitesse, cooldowns, dégâts, ressources, achats) ; validation de chaque entrée (vitesse maximale, fréquence des actions) ; limites de débit par client.
+12. **Budget de bande passante** : cible < 40 ko/s descendants et < 6 ko/s montants par client en coop à 4 joueurs et 60 ennemis (à confirmer par le prototype).
+13. **Mesures** : compteurs de latence, perte, taille des instantanés et corrections de prédiction, exposés en debug (`F3`).
+
+### Architecture Diagram
+```
+Client: LocalInput -> InputFrame(tick) --canal 2--> Serveur (MatchServer, tick 60 Hz)
+Serveur: simulation -> instantané 20 Hz --canal 1--> Clients (interpolation 100 ms)
+Serveur: événements discrets --canal 0 (fiable)--> Clients
+Client local: prédiction du héros <-> réconciliation à chaque instantané
+```
+
+### Key Interfaces
+`NetSession.host(port)`, `NetSession.join(addr)`, `NetSession.on_handshake(info) -> {ok, reason}` ; `MatchServer.submit_input(peer, frame)` ; `SnapshotCodec.encode(entities, tick)` / `decode` ; `Prediction.reconcile(local_state, server_state)`.
+
+### Implementation Guidelines
+- Le serveur ne fait jamais confiance à une valeur du client (must never)
+- Les fonctions de mouvement du héros sont pures et partagées client/serveur (must)
+- Tout RPC porte un tick ou un identifiant de séquence (must)
+- Aucun flux de gameplay (`Rng.stream`) n'avance côté client (must never)
+- Les paquets d'instantané restent sous la MTU (≈ 1 200 octets) ou sont fragmentés par le codec (should)
+
+## Alternatives Considered
+
+### Alternative 1: Lockstep déterministe
+- **Pros**: Très peu de bande passante
+- **Cons**: Exige un déterminisme parfait des flottants et de la physique Jolt entre machines ; fragile avec 60 ennemis
+- **Rejection Reason**: Non fiable avec la physique du moteur
+
+### Alternative 2: Serveur dédié obligatoire
+- **Pros**: Autorité propre, pas d'avantage à l'hôte
+- **Cons**: Coût d'hébergement, hors budget pour un développeur seul
+- **Rejection Reason**: Hôte-joueur d'abord ; dédié reste compatible
+
+### Alternative 3: `MultiplayerSynchronizer` partout
+- **Pros**: Peu de code
+- **Cons**: Moins de contrôle du budget et de la quantification
+- **Rejection Reason**: Utilisable pour l'inventaire/PV non critiques ; la boucle de mouvement garde son codec
+
+## Consequences
+
+### Positive
+- Cohérent avec ADR-0006/0007/0011 ; la simulation reste testable sans réseau
+- Compatibilité vérifiée avant de jouer
+
+### Negative
+- Prédiction/réconciliation : travail non trivial ; l'hôte a un avantage de latence
+
+### Neutral
+- Le solo n'est pas modifié (le serveur local est l'autorité)
+
+## Risks
+- API réseau 4.7 modifiée → prototype à 2 joueurs **avant** de figer l'ADR.
+- NAT/pare-feu pour l'hôte-joueur → relais Steam ou redirection de port (décision modèle économique).
+- Triche de l'hôte (il est le serveur) → acceptable en coop entre amis ; le PVP classé exigera un serveur dédié.
+
+## GDD Requirements Addressed
+
+| GDD System | Requirement | How This ADR Addresses It |
+|------------|-------------|--------------------------|
+| donnees-equilibrage.md | CA-06 refus d'un client de version différente | Poignée de main + `is_compatible` |
+| gestion-de-partie.md | Reprise, déconnexion | Point 10 |
+| controleur-du-heros.md | R8 entrées horodatées, serveur autoritaire | Points 4 et 6 |
+| arene-procedurale.md | Même graine ⇒ même arène | `gen_version` dans la poignée de main |
+
+## Performance Implications
+- **CPU** : encodage d'instantanés < 0,3 ms par tick d'envoi (cible).
+- **Memory** : historique de positions 250 ms par entité pour la compensation.
+- **Network** : < 40 ko/s descendants, < 6 ko/s montants par client (cible).
+
+## Migration Plan
+1. Prototype à 2 joueurs en local (mouvement + 1 ennemi) pour vérifier l'API 4.7. 2. Extraire `LocalInput`/`InputFrame` (ADR-0010). 3. Poignée de main + graine. 4. Instantanés + interpolation. 5. Prédiction du héros. 6. Compensation de latence et filtrage de pertinence.
+
+**Rollback plan** : le solo reste le chemin par défaut ; le réseau est une option de lancement.
+
+## Validation Criteria
+Prototype : 2 clients locaux jouent une tranche rapide avec 100 ms de latence simulée sans désynchronisation visible ; un client de version différente est refusé avec motif ; la bande passante respecte le budget.
+
+## Related
+- design/gdd/gestion-de-partie.md
+- design/gdd/controleur-du-heros.md
+- ADR-0006, ADR-0007, ADR-0009, ADR-0010, ADR-0011

@@ -1,4 +1,7 @@
 extends Node3D
+
+const Combat := preload("res://src/gameplay/combat/combat.gd")
+const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 ## Orbe tiré par un Cracheur. Un coup d'épée du joueur le RENVOIE (vitesse x1,8, dégâts x2).
 
 var direction := Vector3.FORWARD
@@ -34,6 +37,18 @@ func _ready() -> void:
 	mesh_instance.material_override = _mat
 	mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mesh_instance)
+	# Zone de détection pour les coups du héros (calque 8, trouvée par les requêtes de forme)
+	var hurtbox := Area3D.new()
+	hurtbox.name = "Hurtbox"
+	hurtbox.collision_layer = HitQuery.LAYER_PROJECTILE
+	hurtbox.collision_mask = 0
+	hurtbox.monitoring = false
+	var hb_shape := CollisionShape3D.new()
+	var hb_sphere := SphereShape3D.new()
+	hb_sphere.radius = size + 0.25
+	hb_shape.shape = hb_sphere
+	hurtbox.add_child(hb_shape)
+	add_child(hurtbox)
 	_light = OmniLight3D.new()
 	_light.light_color = _mat.albedo_color
 	_light.light_energy = 1.5
@@ -54,27 +69,25 @@ func _physics_process(delta: float) -> void:
 		return
 	global_position = to
 	if reflected:
-		_check_enemies()
+		_check_enemies(from, to)
 	else:
-		_check_player()
+		_check_player(from, to)
 
 
-func _check_player() -> void:
-	if not is_instance_valid(_player) or _player.call("is_invulnerable"):
-		return  # un dash bien placé traverse l'orbe
-	var center := _player.global_position + Vector3(0.0, 0.9, 0.0)
-	if center.distance_to(global_position) < 0.62 + size:
-		_player.call("take_hit", damage, global_position, knockback_on_player)
-		_pop()
+func _check_player(from: Vector3, to: Vector3) -> void:
+	# Capsule balayée : un dash bien placé traverse l'orbe (Combat ignore le héros invulnérable)
+	for hero in HitQuery.sweep(get_world_3d(), from, to, size + 0.1, HitQuery.LAYER_HERO):
+		if Combat.hit(hero, damage, global_position, knockback_on_player, {"team": "enemy", "tag": "projectile"}) > 0:
+			_pop()
+			return
 
 
-func _check_enemies() -> void:
-	for node in get_tree().get_nodes_in_group("enemy"):
-		var enemy := node as Node3D
-		var center := enemy.global_position + Vector3(0.0, 0.8, 0.0)
-		var reach := 0.82 + size + (2.0 if enemy.is_in_group("boss") else 0.0)
-		if center.distance_to(global_position) < reach:
-			enemy.call("take_hit", damage, global_position, 6.0)
+func _check_enemies(from: Vector3, to: Vector3) -> void:
+	var stat := 1.0
+	if is_instance_valid(_player) and _player.has_method("stat"):
+		stat = float(_player.call("stat", "damage_mult"))
+	for enemy in HitQuery.sweep(get_world_3d(), from, to, size + 0.2, HitQuery.LAYER_ENEMY):
+		if Combat.hit(enemy, damage, global_position, 6.0, {"team": "hero", "tag": "reflect", "damage_stat": stat}) > 0:
 			_pop()
 			return
 

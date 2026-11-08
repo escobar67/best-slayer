@@ -8,6 +8,9 @@ const Fx := preload("res://src/core/fx.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const XpGemScript := preload("res://src/gameplay/progression/xp_gem.gd")
 const HazardScript := preload("res://src/gameplay/enemies/hazard.gd")
+const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
+const Combat := preload("res://src/gameplay/combat/combat.gd")
+const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 
 signal died(enemy: Node3D)
 
@@ -29,18 +32,27 @@ var data := {}
 var max_health := 30.0
 var move_speed := 4.0
 var damage := 15.0
-var armor := 0.0
+## Bloc de stats propre à cet ennemi (ADR-0008) : seul le serveur le modifie, par add_modifier.
+var stat_block: RefCounted
+## Points d'armure (lus dans le bloc)
+var armor: float:
+	get: return stat_block.get_stat(&"armor") if stat_block else 0.0
 var xp_value := 1
+## Palier de valeur des gemmes (1/2/3 selon le temps de partie), posé par le directeur de vagues avant l'entrée dans l'arbre
+var xp_scale := 1.0
 var health := 0.0
 var is_dead := false
 ## Résistance au recul (0 = recul complet, 1 = aucun recul)
-var knockback_resist := 0.0
+var knockback_resist: float:
+	get: return stat_block.get_stat(&"knockback_resist") if stat_block else 0.0
 
 var _visual_scale := 1.0
 var _prep_mult := 1.0
 var _knockback := Vector3.ZERO
 var _mat: StandardMaterial3D
 var _base_color := Color.WHITE
+## Position au début du tick précédent (pour les capsules balayées : bond, charge)
+var prev_pos := Vector3.ZERO
 var _player: Node3D
 var _all_data := {}
 
@@ -52,16 +64,18 @@ func _ready() -> void:
 	max_health = float(data.get("health", 30.0))
 	move_speed = float(data.get("speed", 4.0))
 	damage = float(data.get("damage", 10.0))
-	armor = float(data.get("armor", 0.0))
-	xp_value = int(data.get("xp", 1))
-	knockback_resist = float(data.get("knockback_resist", 0.0))
+	xp_value = roundi(float(data.get("xp", 1)) * xp_scale)
+	stat_block = StatCatalog.create_block({"max_health": max_health, "armor": float(data.get("armor", 0.0)),
+			"knockback_resist": float(data.get("knockback_resist", 0.0))})
 	# Matériau propre à cet ennemi, pour qu'il clignote seul
 	_mat = (mesh.get_surface_override_material(0) as StandardMaterial3D).duplicate()
 	mesh.set_surface_override_material(0, _mat)
 	_base_color = _mat.albedo_color
 	if is_elite:
 		_make_elite()
-	max_health *= health_multiplier
+	# Croissance par vague et Élite : un modificateur multiplicatif étiqueté, comme les autres
+	stat_block.add_modifier(&"max_health", "mult", health_multiplier, "wave_growth")
+	max_health = stat_block.get_stat(&"max_health")
 	health = max_health
 	_player = _find_target()
 	_setup()
@@ -77,7 +91,9 @@ func _make_elite() -> void:
 	health_multiplier *= float(elite.get("health_mult", 5.0))
 	damage *= float(elite.get("damage_mult", 1.5))
 	xp_value *= int(elite.get("xp_mult", 8))
-	knockback_resist = maxf(knockback_resist, float(elite.get("knockback_resist", 0.7)))
+	var extra_resist := float(elite.get("knockback_resist", 0.7)) - knockback_resist
+	if extra_resist > 0.0:
+		stat_block.add_modifier(&"knockback_resist", "flat", extra_resist, "elite")
 	_base_color = _base_color.lerp(Color(0.75, 0.12, 0.1), 0.55)
 	_mat.albedo_color = _base_color
 	var shape_node := $CollisionShape3D as CollisionShape3D
@@ -106,7 +122,7 @@ func _apply_affix() -> void:
 			move_speed *= float(a.get("speed_mult", 1.35))
 			_prep_mult = float(a.get("prep_mult", 0.85))
 		"blinde":
-			armor += float(a.get("armor", 50))
+			stat_block.add_modifier(&"armor", "flat", float(a.get("armor", 50)), "affix:blinde")
 	var label := Label3D.new()
 	label.text = str(a.get("label", affix)).to_upper()
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -139,7 +155,9 @@ func _physics_process(delta: float) -> void:
 	var desired := _think(delta)
 	velocity.x = desired.x + _knockback.x
 	velocity.z = desired.z + _knockback.z
+	var before := global_position
 	move_and_slide()
+	prev_pos = before
 	if global_position.y < -5.0:
 		_die(false)
 
@@ -222,54 +240,73 @@ func forward() -> Vector3:
 	return -body.global_basis.z
 
 
+## Options communes des coups ennemis.
+func enemy_opts(extra: Dictionary = {}) -> Dictionary:
+	var o := {"source": self, "team": "enemy"}
+	o.merge(extra, true)
+	return o
+
+
 func hit_player(amount: float, knockback: float) -> void:
 	if has_target():
-		_player.call("take_hit", amount, global_position, knockback)
+		Combat.hit(_player, amount, global_position, knockback, enemy_opts())
 
 
-## Dégâts de zone sur tous les héros (et optionnellement les ennemis) dans un rayon
+## Touche les héros croisés par une capsule balayée de `from` à `to` (bond, charge). Renvoie les dégâts du 1er touché.
+func sweep_heroes(from: Vector3, to: Vector3, radius: float, amount: float, knockback: float) -> int:
+	var lift := Vector3(0.0, 0.9, 0.0)
+	for hero in HitQuery.sweep(get_world_3d(), from + lift, to + lift, radius, HitQuery.LAYER_HERO, [self]):
+		var landed := Combat.hit(hero, amount, global_position, knockback, enemy_opts())
+		if landed > 0:
+			return landed
+	return 0
+
+
+## Dégâts de zone sur tous les héros (et optionnellement les ennemis) dans un rayon.
 func blast(center: Vector3, radius: float, amount: float, hurt_enemies: bool, knockback := 8.0) -> void:
-	for node in get_tree().get_nodes_in_group("player"):
-		var hero := node as Node3D
-		var off := hero.global_position - center
-		off.y = 0.0
-		if off.length() <= radius:
-			hero.call("take_hit", amount, center, knockback)
+	var world := get_world_3d()
+	for hero in HitQuery.disc(world, center, radius, HitQuery.LAYER_HERO, [self]):
+		Combat.hit(hero, amount, center, knockback, enemy_opts({"area": true}))
 	if hurt_enemies:
-		for node in get_tree().get_nodes_in_group("enemy"):
-			var enemy := node as Node3D
-			if enemy == self:
-				continue
-			var off2 := enemy.global_position - center
-			off2.y = 0.0
-			if off2.length() <= radius:
-				enemy.call("take_hit", amount, center, knockback, false, true)
+		for enemy in HitQuery.disc(world, center, radius, HitQuery.LAYER_ENEMY, [self]):
+			Combat.hit(enemy, amount, center, knockback, enemy_opts({"area": true, "friendly_fire": true}))
 
 
 func set_glow(amount: float) -> void:
 	_mat.emission_energy_multiplier = amount
 
 
-## Réduction d'armure (Combat F1) : A / (A + 100), plafonnée à 60 %.
-func armor_factor() -> float:
-	return 1.0 - minf(armor / (armor + 100.0), 0.6)
+## Profil lu par Combat.apply (armure en points, résistances par type).
+func combat_profile() -> Dictionary:
+	return {"armor": armor, "resist": data.get("resist", {}), "invulnerable": is_invulnerable_now(),
+			"dead": is_dead, "team": "enemy"}
 
 
-## Peut être surchargé (bouclier du Bastion)
-func _modify_incoming(amount: float, _from: Vector3, _area: bool) -> float:
-	return amount
+## Peut être surchargé (boss en entrée de scène, ennemi intouchable…)
+func is_invulnerable_now() -> bool:
+	return false
 
 
-func take_hit(amount: float, from: Vector3, knockback: float, is_crit := false, area := false) -> void:
+## Multiplicateur appliqué au dégât brut avant armure (bouclier du Bastion, étourdissement des boss).
+func incoming_multiplier(_packet: RefCounted) -> float:
+	return 1.0
+
+
+## Appelé par Combat.apply avec les dégâts finaux.
+func on_damage(final: int, packet: RefCounted) -> void:
+	_take_damage(float(final), packet)
+
+
+func _take_damage(dmg: float, packet: RefCounted) -> void:
 	if is_dead:
 		return
-	var dmg := _modify_incoming(amount, from, area) * armor_factor()
 	health -= dmg
-	Fx.damage_number(get_parent(), global_position + Vector3(0.0, 2.0 * _visual_scale + 0.4, 0.0), dmg, is_crit)
+	Fx.damage_number(get_parent(), global_position + Vector3(0.0, 2.0 * _visual_scale + 0.4, 0.0), dmg, packet.is_crit)
 	health_bar.call("set_ratio", health / max_health)
-	var dir := global_position - from
+	var origin: Vector3 = packet.origin
+	var dir := global_position - origin
 	dir.y = 0.0
-	var effective := knockback * (1.0 - knockback_resist)
+	var effective: float = packet.knockback * (1.0 - knockback_resist)
 	_knockback = dir.normalized() * effective
 	_flash()
 	if health <= 0.0:

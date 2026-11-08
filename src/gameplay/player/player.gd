@@ -11,6 +11,12 @@ const Fx := preload("res://src/core/fx.gd")
 const HeroMovement := preload("res://src/gameplay/player/hero_movement.gd")
 const RustMarksScript := preload("res://src/gameplay/player/rust_marks.gd")
 const Rng := preload("res://src/core/rng.gd")
+const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
+const StatFormulas := preload("res://src/gameplay/stats/stat_formulas.gd")
+const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
+const Combat := preload("res://src/gameplay/combat/combat.gd")
+const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
+const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
 
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
 @export var hero_id := "fantassin"
@@ -83,18 +89,10 @@ var xp := 0
 var inventory := {}
 ## Effets spéciaux actifs : nom -> nombre d'exemplaires
 var specials := {}
-## Statistiques modifiées par les objets
-var stats := {
-	"damage_mult": 1.0,
-	"attack_speed_mult": 1.0,
-	"move_speed_mult": 1.0,
-	"dash_cooldown_mult": 1.0,
-	"skill_cooldown_mult": 1.0,
-	"skill_damage_mult": 1.0,
-	"crit_chance": 0.0,
-	"armor": 0.0,
-	"pickup_radius_add": 0.0,
-}
+## Bloc de stats (ADR-0008) : seul point d'entrée pour modifier une stat (objets, niveaux, séries, mutateurs…)
+var stat_block: RefCounted
+## Registre « déjà touché » de l'attaque en cours (ADR-0004)
+var _swing_hits: RefCounted = HitRegistry.new()
 var is_dashing := false
 var is_attacking := false
 
@@ -132,8 +130,10 @@ var _damage_taken_acc := 0.0
 func _ready() -> void:
 	add_to_group("player")
 	_setup_input_map()
+	shake_strength = 0.35 * float(_setting_gameplay("screen_shake", 1.0))
 	_progression = GameData.get_domain("progression")
 	_load_hero()
+	_build_stat_block()
 	health = max_health
 	spring_arm.add_excluded_object(get_rid())
 	spring_arm.rotation.x = deg_to_rad(start_pitch_deg)
@@ -143,12 +143,32 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## Hub : aucun dégât subi (GDD Menus & hub R2)
+var hub_mode := false
+
+
 func is_invulnerable() -> bool:
-	return is_dashing or _hurt_left > 0.0 or _dead or _ult_windup_left >= 0.0
+	return hub_mode or is_dashing or _hurt_left > 0.0 or _dead or _ult_windup_left >= 0.0
 
 
 func stat(key: String) -> float:
-	return float(stats.get(key, 0.0))
+	return stat_block.get_stat(StringName(key))
+
+
+func _build_stat_block() -> void:
+	var st: Dictionary = hero.get("stats", {})
+	stat_block = StatCatalog.create_block({"max_health": max_health, "armor": float(st.get("armor", 0.0))})
+	stat_block.stat_changed.connect(_on_stat_changed)
+
+
+## F5 (Stats) : les PV actuels suivent le changement de PV max ; un changement de stat ne tue jamais.
+func _on_stat_changed(stat_name: StringName, old_value: float, new_value: float) -> void:
+	if stat_name != &"max_health":
+		return
+	var r := StatFormulas.apply_max_health_change(health, old_value, new_value)
+	health = float(r["current"])
+	max_health = float(r["max"])
+	health_changed.emit(health, max_health)
 
 
 func special_count(special: String) -> int:
@@ -158,10 +178,8 @@ func special_count(special: String) -> int:
 func _unhandled_input(event: InputEvent) -> void:
 	var motion := event as InputEventMouseMotion
 	if motion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		pivot.rotation.y -= motion.relative.x * mouse_sensitivity
-		spring_arm.rotation.x = clampf(
-			spring_arm.rotation.x - motion.relative.y * mouse_sensitivity,
-			deg_to_rad(pitch_min_deg), deg_to_rad(pitch_max_deg))
+		var sens: float = _setting_gameplay("mouse_sensitivity", mouse_sensitivity)
+		_rotate_camera(-motion.relative.x * sens, -motion.relative.y * sens)
 	elif event is InputEventMouseButton and event.is_pressed() \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED  # le clic sert juste à reprendre la souris
@@ -173,7 +191,34 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use_ultimate()
 
 
+func _setting_gameplay(key: String, fallback: Variant) -> Variant:
+	var settings := get_node_or_null("/root/Settings")
+	if settings == null:
+		return fallback
+	return settings.gameplay.get(key, fallback)
+
+
+func _rotate_camera(yaw_delta: float, pitch_delta: float) -> void:
+	if bool(_setting_gameplay("invert_y", false)):
+		pitch_delta = -pitch_delta
+	pivot.rotation.y += yaw_delta
+	spring_arm.rotation.x = clampf(spring_arm.rotation.x + pitch_delta,
+		deg_to_rad(pitch_min_deg), deg_to_rad(pitch_max_deg))
+
+
+## Caméra à la manette (stick droit).
+func _gamepad_look(delta: float) -> void:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	var v := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	if v.length_squared() < 0.0001:
+		return
+	var sens := float(_setting_gameplay("gamepad_sensitivity", 2.6))
+	_rotate_camera(-v.x * sens * delta, -v.y * sens * delta)
+
+
 func _physics_process(delta: float) -> void:
+	_gamepad_look(delta)
 	if _dead:
 		velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
@@ -182,6 +227,7 @@ func _physics_process(delta: float) -> void:
 		_update_camera(delta)
 		return
 
+	stat_block.tick()
 	_dash_cooldown_left = maxf(_dash_cooldown_left - delta, 0.0)
 	_hurt_left = maxf(_hurt_left - delta, 0.0)
 	_stagger_left = maxf(_stagger_left - delta, 0.0)
@@ -245,7 +291,7 @@ func _process_movement(delta: float, input_dir: Vector3) -> void:
 # --- Dash ---------------------------------------------------------------------
 
 func _dash_cooldown_total() -> float:
-	return dash_cooldown * maxf(stat("dash_cooldown_mult"), 0.3)
+	return dash_cooldown * stat("dash_cooldown_mult")
 
 
 func _start_dash(input_dir: Vector3) -> void:
@@ -261,8 +307,7 @@ func _start_dash(input_dir: Vector3) -> void:
 	var echo := special_count("dash_echo")
 	if echo > 0:
 		var radius := ItemDB.special_param("dash_echo", "radius", 2.8)
-		var dmg := ItemDB.special_param("dash_echo", "damage", 10.0) * echo * stat("damage_mult")
-		_damage_area(global_position, radius, dmg, 4.0)
+		_damage_area(global_position, radius, ItemDB.special_param("dash_echo", "damage", 10.0) * echo, 4.0, "dash_echo")
 		Fx.ring(get_parent(), global_position, radius, Color(0.6, 0.8, 1.0, 0.9))
 	dashed.emit()
 
@@ -301,12 +346,13 @@ func _start_attack() -> void:
 	body.rotation.y = pivot.rotation.y
 	velocity += _attack_dir * (5.0 if finisher else 2.5)  # petit pas en avant
 	_play_slash()
+	_swing_hits.reset()
 	_deal_attack_hits()
 	attacked.emit(_combo_step)
 
 
 func _attack_duration_now() -> float:
-	return attack_duration / maxf(stat("attack_speed_mult"), 0.3)
+	return attack_duration / stat("attack_speed_mult")
 
 
 func _process_attack(delta: float) -> void:
@@ -341,46 +387,34 @@ func _deal_attack_hits() -> void:
 	var hit_count := 0
 	var hit_bodies: Array = []
 	var any_crit := false
-	for node in get_tree().get_nodes_in_group("enemy"):
-		var enemy := node as Node3D
-		if enemy == null:
+	var world := get_world_3d()
+	for node in HitQuery.wedge(world, global_position, _attack_dir, attack_range, attack_half_angle_deg, HitQuery.LAYER_ENEMY, [self]):
+		if not _swing_hits.try_register(node):
 			continue
-		var to := enemy.global_position - global_position
-		to.y = 0.0
-		var dist := to.length()
-		if dist > attack_range:
-			continue
-		if dist > 0.4 and rad_to_deg(_attack_dir.angle_to(to / dist)) > attack_half_angle_deg:
-			continue
-		var crit := Rng.stream("combat").chance(stat("crit_chance"))
+		var crit := Combat.roll_crit(stat("crit_chance"))
 		any_crit = any_crit or crit
-		var dmg := combo_damage[_combo_step] * stat("damage_mult") * (2.0 if crit else 1.0)
-		enemy.call("take_hit", dmg, global_position, combo_knockback[_combo_step], crit)
-		_add_rust(enemy)
-		var eb := enemy.get_node_or_null("Body")
+		var landed := Combat.hit(node, combo_damage[_combo_step], global_position, combo_knockback[_combo_step], _hero_opts({
+				"is_crit": crit, "tag": "finisher" if finisher else "combo"}))
+		if landed <= 0:
+			continue
+		_add_rust(node)
+		var eb := node.get_node_or_null("Body")
 		if eb:
 			hit_bodies.append(eb)
 		hit_count += 1
-	# Renvoyer les orbes ennemis d'un coup d'épée
+	# Renvoyer les orbes ennemis d'un coup d'épée (zones de détection « orbe » : calque 8)
 	var orb_count := 0
-	for node in get_tree().get_nodes_in_group("enemy_projectile"):
-		var orb := node as Node3D
-		var to_orb := orb.global_position - global_position
-		to_orb.y = 0.0
-		var orb_dist := to_orb.length()
-		if orb_dist > attack_range + 0.5:
-			continue
-		if orb_dist > 0.4 and rad_to_deg(_attack_dir.angle_to(to_orb / orb_dist)) > attack_half_angle_deg + 15.0:
-			continue
-		orb.call("reflect", _attack_dir)
-		orb_count += 1
+	for area in HitQuery.wedge(world, global_position, _attack_dir, attack_range + 0.5, minf(attack_half_angle_deg + 15.0, 89.0), HitQuery.LAYER_PROJECTILE, [self]):
+		var orb := area.get_parent() as Node3D
+		if orb != null and orb.is_in_group("enemy_projectile"):
+			orb.call("reflect", _attack_dir)
+			orb_count += 1
 	# Objet « Finisher Explosif »
 	var blast := special_count("finisher_blast")
 	if finisher and blast > 0:
 		var center := global_position + _attack_dir * 1.5
 		var radius := ItemDB.special_param("finisher_blast", "radius", 3.5)
-		var dmg := ItemDB.special_param("finisher_blast", "damage", 22.0) * blast * stat("damage_mult")
-		hit_count += _damage_area(center, radius, dmg, 8.0)
+		hit_count += _damage_area(center, radius, ItemDB.special_param("finisher_blast", "damage", 22.0) * blast, 8.0, "finisher_blast")
 		Fx.ring(get_parent(), center, radius, Color(1.0, 0.55, 0.15, 0.9))
 		add_shake(0.4)
 	# Objet « Gant de Surcharge »
@@ -400,15 +434,18 @@ func _deal_attack_hits() -> void:
 		add_shake(0.5 if finisher else 0.25)
 
 
-## Inflige des dégâts à tous les ennemis dans un rayon. Renvoie le nombre touchés.
-func _damage_area(center: Vector3, radius: float, dmg: float, knockback: float) -> int:
+## Options communes des coups du héros (équipe, source, stats d'attaque).
+func _hero_opts(extra: Dictionary = {}) -> Dictionary:
+	var o := {"source": self, "team": "hero", "damage_stat": stat("damage_mult"), "crit_damage": stat("crit_damage")}
+	o.merge(extra, true)
+	return o
+
+
+## Inflige des dégâts de zone à tous les ennemis dans un rayon (requête de forme). Renvoie le nombre touchés.
+func _damage_area(center: Vector3, radius: float, base: float, knockback: float, tag := "area") -> int:
 	var count := 0
-	for node in get_tree().get_nodes_in_group("enemy"):
-		var enemy := node as Node3D
-		var offset := enemy.global_position - center
-		offset.y = 0.0
-		if offset.length() <= radius:
-			enemy.call("take_hit", dmg, center, knockback, false, true)
+	for node in HitQuery.disc(get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [self]):
+		if Combat.hit(node, base, center, knockback, _hero_opts({"area": true, "tag": tag})) > 0:
 			count += 1
 	return count
 
@@ -417,9 +454,8 @@ func _trigger_chain() -> void:
 	var stacks := special_count("overcharge_chain")
 	var max_range := ItemDB.special_param("overcharge_chain", "range", 9.0)
 	var targets_count := int(ItemDB.special_param("overcharge_chain", "targets_base", 2.0)) + stacks
-	var dmg := ItemDB.special_param("overcharge_chain", "damage", 15.0) * stat("damage_mult")
-	var candidates: Array = get_tree().get_nodes_in_group("enemy").filter(
-		func(e: Node3D) -> bool: return e.global_position.distance_to(global_position) <= max_range)
+	var base := ItemDB.special_param("overcharge_chain", "damage", 15.0)
+	var candidates: Array = HitQuery.disc(get_world_3d(), global_position, max_range, HitQuery.LAYER_ENEMY, [self])
 	candidates.sort_custom(func(a: Node3D, b: Node3D) -> bool:
 		return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
 	var from := global_position + Vector3(0.0, 1.2, 0.0)
@@ -427,14 +463,14 @@ func _trigger_chain() -> void:
 		var enemy := candidates[i] as Node3D
 		var to := enemy.global_position + Vector3(0.0, 0.9, 0.0)
 		Fx.beam(get_parent(), from, to, Color(0.55, 0.85, 1.0))
-		enemy.call("take_hit", dmg, global_position, 2.0)
+		Combat.hit(enemy, base, global_position, 2.0, _hero_opts({"type": "foudre", "tag": "chain"}))
 		from = to
 
 
 # --- Compétence : Lame boomerang ----------------------------------------------
 
 func _skill_cooldown_total() -> float:
-	return skill_cooldown * maxf(stat("skill_cooldown_mult"), 0.3)
+	return skill_cooldown * stat("skill_cooldown_mult")
 
 
 func _use_skill() -> void:
@@ -468,7 +504,7 @@ func _spawn_boomerang(dir: Vector3, primary: bool) -> void:
 	var boomerang := BoomerangScript.new() as Node3D
 	boomerang.set("thrower", self)
 	boomerang.set("direction", dir)
-	boomerang.set("damage", skill_damage * stat("skill_damage_mult") * stat("damage_mult"))
+	boomerang.set("damage", skill_damage * stat("skill_damage_mult"))
 	boomerang.set("max_distance", skill_range)
 	get_parent().add_child(boomerang)
 	boomerang.global_position = global_position + Vector3(0.0, 1.1, 0.0) + dir * 0.8
@@ -502,10 +538,18 @@ func get_skill_cooldown_ratio() -> float:
 
 # --- Dégâts reçus -------------------------------------------------------------
 
-func take_hit(amount: float, from: Vector3, knockback := 8.0, soft := false) -> void:
-	if is_invulnerable():
-		return
-	var dmg := amount * (1.0 - clampf(stat("armor"), 0.0, 0.6))
+## Profil lu par Combat.apply (armure en points, résistances par type, invulnérabilités).
+func combat_profile() -> Dictionary:
+	return {"armor": stat("armor"), "resist": StatCatalog.resistances(stat_block),
+			"invulnerable": is_invulnerable(), "dead": _dead, "team": "hero"}
+
+
+## Appelé par Combat.apply avec les dégâts finaux (entiers) : PV, recul, réactions.
+func on_damage(final: int, packet: RefCounted) -> void:
+	var dmg := float(final)
+	var from: Vector3 = packet.origin
+	var knockback: float = packet.knockback
+	var soft: bool = packet.soft
 	_damage_taken_acc += dmg
 	while _damage_taken_acc >= 5.0:
 		_damage_taken_acc -= 5.0
@@ -529,7 +573,7 @@ func take_hit(amount: float, from: Vector3, knockback := 8.0, soft := false) -> 
 		return
 	var dir := global_position - from
 	dir.y = 0.0
-	velocity = dir.normalized() * knockback + Vector3.UP * 3.0
+	velocity = dir.normalized() * knockback * (1.0 - stat("knockback_resist")) + Vector3.UP * 3.0
 	_hurt_left = hurt_iframes
 	_stagger_left = 0.25
 	_cancel_attack()
@@ -576,44 +620,41 @@ func get_pickup_radius() -> float:
 
 
 func xp_needed() -> int:
-	return int(_progression.get("xp_base", 4)) + int(_progression.get("xp_growth", 2)) * (level - 1)
+	return XpMath.cost(level, _progression)
 
 
 func add_xp(amount: int) -> void:
 	if _dead:
 		return
-	xp += amount
-	while xp >= xp_needed():
-		xp -= xp_needed()
+	var r := XpMath.add_xp(level, xp, amount, _progression)
+	xp = int(r["xp"])
+	for i in int(r["levels_gained"]):
 		level += 1
+		_apply_level_bonus(level)
 		Audio.play("level_up")
 		Fx.ring(get_parent(), global_position, 3.0, Color(0.4, 0.9, 1.0, 0.9))
 		leveled_up.emit(level)
 	xp_changed.emit(xp, xp_needed(), level)
 
 
+## F3 (XP & niveaux) : bonus fixe par niveau gagné, sous la source « level:<n> ».
+func _apply_level_bonus(new_level: int) -> void:
+	var bonus := XpMath.level_bonus(_progression)
+	var source := "level:%d" % new_level
+	stat_block.add_modifier(&"max_health", "flat", float(bonus["max_health_flat"]), source)
+	stat_block.add_modifier(&"damage_mult", "add", float(bonus["damage_add"]), source)
+
+
 func add_item(item: Dictionary) -> void:
 	picked_items.append(item.duplicate(true))
 	var id := str(item.get("id", ""))
 	inventory[id] = int(inventory.get(id, 0)) + 1
-	var item_stats: Dictionary = item.get("stats", {})
-	for key: String in item_stats:
-		var value := float(item_stats[key])
-		if key == "max_health_add":
-			_change_max_health(value)
-		else:
-			stats[key] = stat(key) + value
+	StatCatalog.apply_item(stat_block, item)
 	var special := str(item.get("special", ""))
 	if special != "":
 		specials[special] = special_count(special) + 1
 	_flash(Color(0.4, 0.9, 1.0))
 	item_added.emit(item)
-
-
-func _change_max_health(amount: float) -> void:
-	max_health = maxf(max_health + amount, 10.0)
-	health = clampf(health + maxf(amount, 0.0), 1.0, max_health)
-	health_changed.emit(health, max_health)
 
 
 # --- Feedback ("juice") --------------------------------------------------------
@@ -702,6 +743,11 @@ func _squash(amount: Vector3) -> void:
 # Touches "physiques" : W/A/S/D en QWERTY = Z/Q/S/D en AZERTY, automatiquement.
 
 func _setup_input_map() -> void:
+	# L'InputMap est possédée par l'autoload Settings (ADR-0010) ; repli si absent (tests unitaires).
+	var settings := get_node_or_null("/root/Settings")
+	if settings != null:
+		settings.apply_input()
+		return
 	_add_key_action("move_forward", KEY_W)
 	_add_key_action("move_back", KEY_S)
 	_add_key_action("move_left", KEY_A)
@@ -794,19 +840,13 @@ func rust_rip(enemy: Node3D, reduce_cooldown: bool) -> float:
 	if marks >= int(p.get("max_marks", 3)):
 		# Éclat de ferraille autour de l'ennemi
 		var radius := float(p.get("burst_radius", 2.0))
-		var dmg := float(p.get("burst_damage", 10.0)) * stat("damage_mult")
-		for node in get_tree().get_nodes_in_group("enemy"):
-			var other := node as Node3D
-			if other == enemy:
-				continue
-			var off := other.global_position - enemy.global_position
-			off.y = 0.0
-			if off.length() <= radius:
-				other.call("take_hit", dmg, enemy.global_position, 4.0, false, true)
+		var burst := float(p.get("burst_damage", 10.0))
+		for other in HitQuery.disc(get_world_3d(), enemy.global_position, radius, HitQuery.LAYER_ENEMY, [self, enemy]):
+			Combat.hit(other, burst, enemy.global_position, 4.0, _hero_opts({"area": true, "tag": "rust_burst"}))
 		Fx.ring(get_parent(), enemy.global_position, radius, Color(1.0, 0.7, 0.2, 0.95))
 		add_shake(0.3)
 		add_ult_charge(float(hero.get("ultimate", {}).get("gain_burst", 5.0)))
-	return float(p.get("rip_damage_per_mark", 8.0)) * marks * stat("skill_damage_mult") * stat("damage_mult")
+	return float(p.get("rip_damage_per_mark", 8.0)) * marks * stat("skill_damage_mult")
 
 
 ## La lame (ou l'ultime) a touché un ennemi
@@ -853,7 +893,7 @@ func _release_ultimate() -> void:
 		var blade := BoomerangScript.new() as Node3D
 		blade.set("thrower", self)
 		blade.set("direction", dir)
-		blade.set("damage", float(u.get("damage", 18.0)) * stat("skill_damage_mult") * stat("damage_mult"))
+		blade.set("damage", float(u.get("damage", 18.0)) * stat("skill_damage_mult"))
 		blade.set("max_distance", float(u.get("distance", 9.0)))
 		blade.set("knockback", float(u.get("knockback", 5.0)))
 		blade.set("from_ult", true)
@@ -899,6 +939,8 @@ func load_state(state: Dictionary) -> void:
 	for item: Dictionary in state.get("items", []):
 		add_item(item)
 	level = int(state.get("level", 1))
+	for l in range(2, level + 1):
+		_apply_level_bonus(l)
 	xp = int(state.get("xp", 0))
 	health = clampf(float(state.get("health", max_health)), 1.0, max_health)
 	ult_charge = float(state.get("ult", 0.0))

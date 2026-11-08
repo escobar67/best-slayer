@@ -1,7 +1,7 @@
 extends RefCounted
 ## Hasard à graine (ADR-0007, GDD Hasard à graine) : une graine maître par partie,
 ## des flux nommés dont la graine est dérivée par SHA-256.
-## À faire (story lint-rng, reste ouvert) : refuser `stream` hors serveur via multiplayer.is_server().
+## `stream` refuse les appels hors serveur (autorité) : un client ne tire jamais de hasard de gameplay.
 
 const GameRng := preload("res://src/core/game_rng.gd")
 
@@ -15,6 +15,18 @@ const MAX_SLOT := 10
 static var _state: State = State.UNSEEDED
 static var _master: int = 0
 static var _streams := {}
+## Tests : -1 = automatique (multiplayer.is_server()), 0 = forcer « client », 1 = forcer « serveur »
+static var authority_override := -1
+
+
+## Vrai si ce processus fait autorité sur la simulation (solo : le pair hors ligne est serveur).
+static func is_authority() -> bool:
+	if authority_override >= 0:
+		return authority_override == 1
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.get_multiplayer() == null:
+		return true
+	return tree.get_multiplayer().is_server()
 
 
 ## F1 : graine d'un flux. `master` est un motif de 64 bits (peut être négatif en GDScript).
@@ -58,6 +70,9 @@ static func master_seed() -> int:
 
 ## Renvoie le flux demandé ("waves", "loot:3"…) ou null avec une erreur explicite.
 static func stream(key: String) -> GameRng:
+	if not is_authority():
+		push_error("Rng.stream(\"%s\") : refusé, ce processus n'est pas le serveur (ADR-0007)" % key)
+		return null
 	if _state != State.SEEDED:
 		push_error("Rng.stream(\"%s\") : aucune partie en cours (état %s)" % [key, State.keys()[_state]])
 		return null

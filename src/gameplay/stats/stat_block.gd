@@ -23,6 +23,15 @@ func _init(catalog: Dictionary) -> void:
 		_cache[stat] = _compute(stat)
 
 
+## Copie indépendante (mêmes modificateurs, aucun signal partagé) : sert aux aperçus « avant → après ».
+func duplicate_block() -> RefCounted:
+	var copy: RefCounted = get_script().new(_catalog)
+	for key: String in _mods:
+		(copy._mods as Dictionary)[key] = (_mods[key] as Array).duplicate(true)
+		copy._refresh(key)
+	return copy
+
+
 func has_stat(stat: StringName) -> bool:
 	return _catalog.has(String(stat))
 

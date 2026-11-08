@@ -2,40 +2,213 @@
 	"schema_version": 1,
 	"version": 1,
 	"rarities": {
-		"commun": { "label": "Commun", "color": "#b8b8b8", "weight": 55 },
-		"rare": { "label": "Rare", "color": "#3fa0ff", "weight": 28 },
-		"super_rare": { "label": "Super rare", "color": "#2fe0c0", "weight": 10 },
-		"epique": { "label": "Épique", "color": "#b45cff", "weight": 5 },
-		"legendaire": { "label": "Légendaire", "color": "#ffa020", "weight": 2 },
-		"unique": { "label": "Unique", "color": "#ff3c64", "weight": 1.5 }
+		"commun": {
+			"label": "Commun",
+			"color": "#b8b8b8",
+			"weight": 55
+		},
+		"rare": {
+			"label": "Rare",
+			"color": "#3fa0ff",
+			"weight": 28
+		},
+		"super_rare": {
+			"label": "Super rare",
+			"color": "#2fe0c0",
+			"weight": 10
+		},
+		"epique": {
+			"label": "Épique",
+			"color": "#b45cff",
+			"weight": 5
+		},
+		"legendaire": {
+			"label": "Légendaire",
+			"color": "#ffa020",
+			"weight": 2
+		},
+		"unique": {
+			"label": "Unique",
+			"color": "#ff3c64",
+			"weight": 1.5
+		}
 	},
 	"items": [
-		{ "id": "lame_aiguisee", "name": "Lame Aiguisée", "rarity": "commun", "description": "+15 % de dégâts.", "stats": { "damage_mult": 0.15 } },
-		{ "id": "bottes_legeres", "name": "Bottes Légères", "rarity": "commun", "description": "+10 % de vitesse de déplacement.", "stats": { "move_speed_mult": 0.1 } },
-		{ "id": "coeur_robuste", "name": "Cœur Robuste", "rarity": "commun", "description": "+20 PV max, et te soigne d'autant.", "stats": { "max_health_add": 20 } },
-		{ "id": "aimant_rouille", "name": "Aimant Rouillé", "rarity": "commun", "description": "+2 m de portée pour ramasser l'XP.", "stats": { "pickup_radius_add": 2 } },
-		{ "id": "dague_phase", "name": "Dague Phase", "rarity": "commun", "description": "Ton dash laisse un écho qui frappe autour de son point de départ.", "special": "dash_echo" },
-		{ "id": "gant_surcharge", "name": "Gant de Surcharge", "rarity": "rare", "description": "Tous les 5 coups portés, un éclair rebondit entre les ennemis proches.", "special": "overcharge_chain" },
-		{ "id": "vampirisme_rouille", "name": "Vampirisme Rouillé", "rarity": "rare", "description": "Chaque kill te rend 2 PV.", "special": "vampire_kill" },
-		{ "id": "reflexes_vifs", "name": "Réflexes Vifs", "rarity": "rare", "description": "-20 % de recharge du dash.", "stats": { "dash_cooldown_mult": -0.2 }, "max_stacks": 3 },
-		{ "id": "frenesie", "name": "Frénésie", "rarity": "rare", "description": "+15 % de vitesse d'attaque.", "stats": { "attack_speed_mult": 0.15 } },
-		{ "id": "plaques_blindage", "name": "Plaques de Blindage", "rarity": "rare", "description": "-10 % de dégâts subis (max 60 %).", "stats": { "armor": 0.1 }, "max_stacks": 6 },
-		{ "id": "lame_affutee", "name": "Lame Boomerang Affûtée", "rarity": "rare", "description": "+30 % de dégâts de la lame, -10 % de recharge.", "stats": { "skill_damage_mult": 0.3, "skill_cooldown_mult": -0.1 } },
-		{ "id": "oeil_chasseur", "name": "Œil du Chasseur", "rarity": "super_rare", "description": "+10 % de chance de coup critique (dégâts x2).", "stats": { "crit_chance": 0.1 } },
-		{ "id": "boomerang_jumeau", "name": "Boomerang Jumeau", "rarity": "super_rare", "description": "Lance une lame de plus, en éventail.", "special": "twin_boomerang", "max_stacks": 3 },
-		{ "id": "finisher_explosif", "name": "Finisher Explosif", "rarity": "epique", "description": "Le 3e coup du combo provoque une explosion.", "special": "finisher_blast" },
-		{ "id": "coeur_reacteur_maudit", "name": "Cœur de Réacteur Maudit", "rarity": "epique", "description": "+50 % de dégâts… mais -30 PV max. Qui a dit que c'était une bonne idée ?", "stats": { "damage_mult": 0.5, "max_health_add": -30 }, "max_stacks": 1 },
-		{ "id": "cape_dernier_souffle", "name": "Cape du Dernier Souffle", "rarity": "legendaire", "description": "Une fois par partie, un coup mortel te laisse à 1 PV avec 3 s d'invulnérabilité.", "special": "last_breath", "max_stacks": 1 },
-		{ "id": "sablier_fele", "name": "Sablier Fêlé", "rarity": "legendaire", "description": "Chaque kill réduit la recharge du dash et de la lame de 0,5 s.", "special": "hourglass", "max_stacks": 2 }
+		{
+			"id": "lame_aiguisee",
+			"name": "Lame Aiguisée",
+			"rarity": "commun",
+			"description": "+15 % de dégâts.",
+			"stats": {
+				"damage_mult": 0.15
+			}
+		},
+		{
+			"id": "bottes_legeres",
+			"name": "Bottes Légères",
+			"rarity": "commun",
+			"description": "+10 % de vitesse de déplacement.",
+			"stats": {
+				"move_speed_mult": 0.1
+			}
+		},
+		{
+			"id": "coeur_robuste",
+			"name": "Cœur Robuste",
+			"rarity": "commun",
+			"description": "+20 PV max, et te soigne d'autant.",
+			"stats": {
+				"max_health_add": 20
+			}
+		},
+		{
+			"id": "aimant_rouille",
+			"name": "Aimant Rouillé",
+			"rarity": "commun",
+			"description": "+2 m de portée pour ramasser l'XP.",
+			"stats": {
+				"pickup_radius_add": 2
+			}
+		},
+		{
+			"id": "dague_phase",
+			"name": "Dague Phase",
+			"rarity": "commun",
+			"description": "Ton dash laisse un écho qui frappe autour de son point de départ.",
+			"special": "dash_echo"
+		},
+		{
+			"id": "gant_surcharge",
+			"name": "Gant de Surcharge",
+			"rarity": "rare",
+			"description": "Tous les 5 coups portés, un éclair rebondit entre les ennemis proches.",
+			"special": "overcharge_chain"
+		},
+		{
+			"id": "vampirisme_rouille",
+			"name": "Vampirisme Rouillé",
+			"rarity": "rare",
+			"description": "Chaque kill te rend 2 PV.",
+			"special": "vampire_kill"
+		},
+		{
+			"id": "reflexes_vifs",
+			"name": "Réflexes Vifs",
+			"rarity": "rare",
+			"description": "-20 % de recharge du dash.",
+			"stats": {
+				"dash_cooldown_mult": -0.2
+			},
+			"max_stacks": 3
+		},
+		{
+			"id": "frenesie",
+			"name": "Frénésie",
+			"rarity": "rare",
+			"description": "+15 % de vitesse d'attaque.",
+			"stats": {
+				"attack_speed_mult": 0.15
+			}
+		},
+		{
+			"id": "plaques_blindage",
+			"name": "Plaques de Blindage",
+			"rarity": "rare",
+			"description": "+10 d'armure (≈ -9 % de dégâts subis, rendements décroissants).",
+			"stats": {
+				"armor": 10
+			},
+			"max_stacks": 6
+		},
+		{
+			"id": "lame_affutee",
+			"name": "Lame Boomerang Affûtée",
+			"rarity": "rare",
+			"description": "+30 % de dégâts de la lame, -10 % de recharge.",
+			"stats": {
+				"skill_damage_mult": 0.3,
+				"skill_cooldown_mult": -0.1
+			}
+		},
+		{
+			"id": "oeil_chasseur",
+			"name": "Œil du Chasseur",
+			"rarity": "super_rare",
+			"description": "+10 % de chance de coup critique (dégâts x2).",
+			"stats": {
+				"crit_chance": 0.1
+			}
+		},
+		{
+			"id": "boomerang_jumeau",
+			"name": "Boomerang Jumeau",
+			"rarity": "super_rare",
+			"description": "Lance une lame de plus, en éventail.",
+			"special": "twin_boomerang",
+			"max_stacks": 3
+		},
+		{
+			"id": "finisher_explosif",
+			"name": "Finisher Explosif",
+			"rarity": "epique",
+			"description": "Le 3e coup du combo provoque une explosion.",
+			"special": "finisher_blast"
+		},
+		{
+			"id": "coeur_reacteur_maudit",
+			"name": "Cœur de Réacteur Maudit",
+			"rarity": "epique",
+			"description": "+50 % de dégâts… mais -30 PV max. Qui a dit que c'était une bonne idée ?",
+			"stats": {
+				"damage_mult": 0.5,
+				"max_health_add": -30
+			},
+			"max_stacks": 1
+		},
+		{
+			"id": "cape_dernier_souffle",
+			"name": "Cape du Dernier Souffle",
+			"rarity": "legendaire",
+			"description": "Une fois par partie, un coup mortel te laisse à 1 PV avec 3 s d'invulnérabilité.",
+			"special": "last_breath",
+			"max_stacks": 1
+		},
+		{
+			"id": "sablier_fele",
+			"name": "Sablier Fêlé",
+			"rarity": "legendaire",
+			"description": "Chaque kill réduit la recharge du dash et de la lame de 0,5 s.",
+			"special": "hourglass",
+			"max_stacks": 2
+		}
 	],
 	"special_params": {
-		"dash_echo": { "damage": 10, "radius": 2.8 },
-		"overcharge_chain": { "hits_needed": 5, "damage": 15, "targets_base": 2, "range": 9 },
-		"vampire_kill": { "heal": 2 },
-		"twin_boomerang": { "angle_deg": 22 },
-		"finisher_blast": { "damage": 22, "radius": 3.5 },
-		"last_breath": { "invuln": 3 },
-		"hourglass": { "cooldown_cut": 0.5 }
+		"dash_echo": {
+			"damage": 10,
+			"radius": 2.8
+		},
+		"overcharge_chain": {
+			"hits_needed": 5,
+			"damage": 15,
+			"targets_base": 2,
+			"range": 9
+		},
+		"vampire_kill": {
+			"heal": 2
+		},
+		"twin_boomerang": {
+			"angle_deg": 22
+		},
+		"finisher_blast": {
+			"damage": 22,
+			"radius": 3.5
+		},
+		"last_breath": {
+			"invuln": 3
+		},
+		"hourglass": {
+			"cooldown_cut": 0.5
+		}
 	},
 	"stat_labels": {
 		"damage_mult": "dégâts",
@@ -45,7 +218,7 @@
 		"skill_cooldown_mult": "recharge de la lame",
 		"skill_damage_mult": "dégâts de la lame",
 		"crit_chance": "chance de critique",
-		"armor": "réduction des dégâts subis",
+		"armor": "points d'armure",
 		"max_health_add": "PV max",
 		"pickup_radius_add": "m de portée de ramassage"
 	},
@@ -58,20 +231,75 @@
 		"hourglass": "Chaque kill réduit tes recharges."
 	},
 	"unique_generator": {
-		"prefixes": ["La Rancune", "Le Pardon Tardif", "L'Écho", "La Dernière Blague", "Le Serment Rouillé", "La Colère Polie", "Le Regret Brillant", "La Promesse Fêlée"],
-		"owners": ["Vulcain", "la Faille", "l'Étoile Morte", "Madame Rancune", "Coach Bot-7", "personne", "ton pire ennemi", "un dieu fatigué"],
+		"prefixes": [
+			"La Rancune",
+			"Le Pardon Tardif",
+			"L'Écho",
+			"La Dernière Blague",
+			"Le Serment Rouillé",
+			"La Colère Polie",
+			"Le Regret Brillant",
+			"La Promesse Fêlée"
+		],
+		"owners": [
+			"Vulcain",
+			"la Faille",
+			"l'Étoile Morte",
+			"Madame Rancune",
+			"Coach Bot-7",
+			"personne",
+			"ton pire ennemi",
+			"un dieu fatigué"
+		],
 		"stat_pool": {
-			"damage_mult": [0.15, 0.35],
-			"attack_speed_mult": [0.1, 0.25],
-			"move_speed_mult": [0.08, 0.18],
-			"dash_cooldown_mult": [-0.3, -0.15],
-			"skill_cooldown_mult": [-0.3, -0.15],
-			"skill_damage_mult": [0.25, 0.5],
-			"crit_chance": [0.08, 0.18],
-			"armor": [0.08, 0.15],
-			"max_health_add": [15, 35],
-			"pickup_radius_add": [1.5, 3]
+			"damage_mult": [
+				0.15,
+				0.35
+			],
+			"attack_speed_mult": [
+				0.1,
+				0.25
+			],
+			"move_speed_mult": [
+				0.08,
+				0.18
+			],
+			"dash_cooldown_mult": [
+				-0.3,
+				-0.15
+			],
+			"skill_cooldown_mult": [
+				-0.3,
+				-0.15
+			],
+			"skill_damage_mult": [
+				0.25,
+				0.5
+			],
+			"crit_chance": [
+				0.08,
+				0.18
+			],
+			"armor": [
+				8,
+				15
+			],
+			"max_health_add": [
+				15,
+				35
+			],
+			"pickup_radius_add": [
+				1.5,
+				3
+			]
 		},
-		"special_pool": ["dash_echo", "overcharge_chain", "vampire_kill", "finisher_blast", "twin_boomerang", "hourglass"]
+		"special_pool": [
+			"dash_echo",
+			"overcharge_chain",
+			"vampire_kill",
+			"finisher_blast",
+			"twin_boomerang",
+			"hourglass"
+		]
 	}
 }

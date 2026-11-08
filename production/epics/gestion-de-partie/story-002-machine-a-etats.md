@@ -1,7 +1,7 @@
 # Story 002: Machine à états de la partie (Match) et signaux
 
 > **Epic**: Gestion de partie
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Core
 > **Type**: Logic
 > **Estimate**: 6h
@@ -24,9 +24,9 @@
 
 ## Acceptance Criteria
 
-- [ ] Phases Préparation → Manche → Fin avec signaux phase_changed, hero_died, hero_respawned, match_won, match_lost, match_ended
-- [ ] Données figées (graine, data_version, content_hash) à l'entrée en Préparation
-- [ ] Événements envoyés par un client ignorés (serveur seul)
+- [x] Phases Préparation → Manche → Fin avec signaux phase_changed, hero_died, hero_respawned, match_won, match_lost, match_ended
+- [x] Données figées (graine, data_version, content_hash) à l'entrée en Préparation
+- [x] Événements envoyés par un client ignorés (serveur seul)
 
 ---
 
@@ -45,7 +45,7 @@ Dépend de l'ADR-0011 (cycle de la partie).
 ## Test Evidence
 
 **Story Type**: Logic
-**Status**: [ ] Not yet created
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2, 2026-11-08) — tests/integration/match_server_test.gd, tests/unit/match/
 
 ---
 
@@ -53,3 +53,12 @@ Dépend de l'ADR-0011 (cycle de la partie).
 
 - Depends on: Story 001
 - Unlocks: —
+
+---
+
+## Completion Notes
+
+**Terminé le** 2026-11-08 (session de travail autonome, suite 219/219 verte).
+
+**Réalisé :**
+- `MatchServer` possède la phase (PREP/WAVE/BREAK/BOSS/OVER), les kills, la série, les réapparitions, les points de réapparition sûrs, la fin de partie ; `snapshot`/`restore` et version de données figée.

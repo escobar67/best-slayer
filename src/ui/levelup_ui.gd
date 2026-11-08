@@ -4,6 +4,11 @@ extends CanvasLayer
 
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const HudModel := preload("res://src/ui/hud_model.gd")
+const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
+
+## Délai pendant lequel les choix sont ignorés à l'ouverture (anti-clic accidentel, GDD Progression)
+const INPUT_DELAY := 0.3
 
 var rerolls_left := 3
 
@@ -19,6 +24,8 @@ var _root: Control
 var _title: Label
 var _cards: HBoxContainer
 var _reroll_button: Button
+var _opened_ms := 0
+var _hint: Label
 
 
 func _ready() -> void:
@@ -59,11 +66,11 @@ func _build_ui() -> void:
 	_cards.add_theme_constant_override("separation", 22)
 	_cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(_cards)
-	var hint := Label.new()
-	hint.text = "Clic ou touches 1 / 2 / 3 pour choisir"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.modulate = Color(1, 1, 1, 0.7)
-	column.add_child(hint)
+	_hint = Label.new()
+	_hint.text = "Clic, touches 1 / 2 / 3 ou manette (gauche/droite + A) pour choisir  ·  Relancer : R / Y"
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.modulate = Color(1, 1, 1, 0.7)
+	column.add_child(_hint)
 	_reroll_button = Button.new()
 	_reroll_button.custom_minimum_size = Vector2(320, 44)
 	_reroll_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -74,8 +81,17 @@ func _build_ui() -> void:
 func _input(event: InputEvent) -> void:
 	if not _open:
 		return
+	var pad := event as InputEventJoypadButton
+	if pad != null and pad.pressed and pad.button_index == JOY_BUTTON_Y:
+		if _unlocked():
+			_reroll()
+			get_viewport().set_input_as_handled()
+		return
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
+		return
+	if not _unlocked():
+		get_viewport().set_input_as_handled()
 		return
 	match key.physical_keycode:
 		KEY_1, KEY_KP_1:
@@ -89,6 +105,10 @@ func _input(event: InputEvent) -> void:
 		_:
 			return
 	get_viewport().set_input_as_handled()
+
+
+func _unlocked() -> bool:
+	return HudModel.input_unlocked(Time.get_ticks_msec(), _opened_ms, INPUT_DELAY)
 
 
 func _on_leveled_up(_level: int) -> void:
@@ -111,34 +131,45 @@ func _open_next() -> void:
 	else:
 		_pending -= 1
 	_open = true
+	_set_offer_open(true)
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_title.text = "RÉCOMPENSE DU BOSS !" if _boss_offer else "NIVEAU %d !" % (int(_player.get("level")) - _pending)
+	_opened_ms = Time.get_ticks_msec()
 	_roll()
 	_root.visible = true
 	_root.modulate.a = 0.0
 	create_tween().tween_property(_root, "modulate:a", 1.0, 0.15)
 
 
+## Le délai de réapparition est gelé tant qu'une offre est ouverte (Gestion de partie F2).
+func _set_offer_open(value: bool) -> void:
+	var server := get_parent().get_node_or_null("MatchServer")
+	if server:
+		server.set("offer_open", value)
+
+
 func _roll(stream_name := "loot:1") -> void:
-	_choices = ItemDB.roll_choices(_choices_count, _player.get("inventory"), stream_name, "epique" if _boss_offer else "")
+	_choices = ItemDB.roll_choices(_choices_count, _player.get("inventory"), stream_name, "epique" if _boss_offer else "", float(_player.call("stat", "luck")))
 	for child in _cards.get_children():
 		child.queue_free()
 	for i in _choices.size():
 		_cards.add_child(_make_card(_choices[i], i))
+	if _cards.get_child_count() > 0:
+		(_cards.get_child(0) as Control).call_deferred("grab_focus")  # navigation manette
 	_reroll_button.text = "Relancer [R]  —  %d restante%s" % [rerolls_left, "s" if rerolls_left > 1 else ""]
 	_reroll_button.disabled = rerolls_left <= 0
 
 
 func _reroll() -> void:
-	if rerolls_left <= 0:
+	if rerolls_left <= 0 or not _unlocked():
 		return
 	rerolls_left -= 1
 	_roll("loot_reroll:1")
 
 
 func _pick(index: int) -> void:
-	if not _open or index >= _choices.size():
+	if not _open or index >= _choices.size() or not _unlocked():
 		return
 	Audio.play("card_pick")
 	_player.call("add_item", _choices[index])
@@ -146,6 +177,7 @@ func _pick(index: int) -> void:
 		_open_next()
 		return
 	_open = false
+	_set_offer_open(false)
 	_root.visible = false
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -184,6 +216,11 @@ func _make_card(item: Dictionary, index: int) -> Button:
 	var description := _label(str(item.get("description", "")), 17, Color(0.85, 0.85, 0.9))
 	description.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(description)
+	var block: Object = _player.get("stat_block")
+	if block != null and item.has("stats"):
+		for p: Dictionary in HudModel.item_preview(block, item, StatCatalog.apply_item):
+			var col := Color(0.55, 1.0, 0.6) if p["better"] else Color(1.0, 0.5, 0.45)
+			box.add_child(_label("%s : %s → %s" % [p["label"], p["before"], p["after"]], 15, col))
 	var owned := int((_player.get("inventory") as Dictionary).get(str(item.get("id", "")), 0))
 	if owned > 0:
 		box.add_child(_label("Possédé : x%d" % owned, 15, Color(0.6, 0.9, 1.0)))

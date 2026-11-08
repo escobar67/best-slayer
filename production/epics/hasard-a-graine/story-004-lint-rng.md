@@ -1,7 +1,7 @@
 # Story 004: Lint RNG et hasard cosmétique
 
 > **Epic**: Hasard à graine (RNG)
-> **Status**: In Review
+> **Status**: Complete
 > **Layer**: Foundation
 > **Type**: Logic
 > **Estimate**: S (≈ 2 h)
@@ -32,8 +32,8 @@
 
 *From GDD `design/gdd/hasard-a-graine.md`, scoped to this story:*
 
-- [ ] Le lint échoue sur tout `randf`, `randi`, `randf_range`, `randi_range`, `randomize`, `shuffle`, `pick_random` hors liste blanche cosmétique (CA-07).
-- [ ] `Rng.stream` refuse l'appel hors serveur ; `Rng.cosmetic()` reste non semé (ADR-0007).
+- [x] Le lint échoue sur tout `randf`, `randi`, `randf_range`, `randi_range`, `randomize`, `shuffle`, `pick_random` hors liste blanche cosmétique (CA-07).
+- [x] `Rng.stream` refuse l'appel hors serveur ; `Rng.cosmetic()` reste non semé (ADR-0007).
 
 ---
 
@@ -82,7 +82,7 @@ N/A — no qa-lead specs at this tier (lean review mode); implement against the 
 **Required evidence**:
 - Logic: `tests/unit/rng/rng_lint_test.gd` — must exist and pass
 
-**Status**: [ ] Not yet created
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2, 2026-11-08) — tests/unit/rng/rng_authority_test.gd, tests/unit/rng/rng_lint_test.gd
 
 ---
 
@@ -100,3 +100,13 @@ Implémenté : lint avec liste de violations historiques (`rng_lint_baseline.jso
 *Écrit sans exécution de Godot : lancer les tests gdUnit4 avant `/story-done`.*
 
 *Lint vert. **Reste** : refus de `Rng.stream` hors serveur, à brancher avec le `MatchServer`.*
+
+---
+
+## Completion Notes
+
+**Terminé le** 2026-11-08 (session de travail autonome, suite 219/219 verte).
+
+**Réalisé :**
+- `Rng.stream` refuse tout appel hors serveur (`Rng.is_authority()`, surcharge `authority_override` pour les tests) et journalise l'erreur.
+- Le lint de hasard global est vert : la liste des violations historiques ne contient plus que des appels sur un flux ou sur `Rng.cosmetic()` (présentation).

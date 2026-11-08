@@ -22,11 +22,35 @@ func test_roll_choices_returns_three_distinct_items() -> void:
 
 
 func test_roll_choices_respects_max_stacks() -> void:
+	# Les objets bornés (max_stacks) déjà au maximum ne sortent plus ; les autres restent cumulables (GDD Objets R4).
 	var items: Array = ItemDB.data().get("items", [])
 	var full := {}
 	for item: Dictionary in items:
-		full[str(item["id"])] = int(item.get("max_stacks", 99))
-	# Tout est au maximum : seules des Uniques (générées) peuvent sortir
-	for i in 20:
+		if int(item.get("max_stacks", 0)) > 0:
+			full[str(item["id"])] = int(item["max_stacks"])
+	assert_bool(full.is_empty()).is_false()
+	for i in 60:
 		for item: Dictionary in ItemDB.roll_choices(3, full):
-			assert_str(str(item.get("rarity", ""))).is_equal("unique")
+			assert_bool(full.has(str(item.get("id", "")))).is_false()
+
+
+func test_luck_shifts_offers_toward_high_rarities() -> void:
+	var rare_plus_low := 0
+	var rare_plus_high := 0
+	Rng.begin_match(99)
+	for i in 400:
+		for item: Dictionary in ItemDB.roll_choices(3, {}, "loot:1", "", 0.0):
+			if ["epique", "legendaire", "unique"].has(str(item.get("rarity", ""))):
+				rare_plus_low += 1
+	Rng.begin_match(99)
+	for i in 400:
+		for item: Dictionary in ItemDB.roll_choices(3, {}, "loot:1", "", 1.0):
+			if ["epique", "legendaire", "unique"].has(str(item.get("rarity", ""))):
+				rare_plus_high += 1
+	assert_int(rare_plus_high).is_greater(rare_plus_low * 2)
+
+
+func test_boss_offer_is_epic_or_better() -> void:
+	for i in 40:
+		for item: Dictionary in ItemDB.roll_choices(3, {}, "loot:1", "epique"):
+			assert_bool(["epique", "legendaire", "unique"].has(str(item.get("rarity", "")))).is_true()

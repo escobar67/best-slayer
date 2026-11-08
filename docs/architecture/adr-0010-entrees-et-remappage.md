@@ -136,3 +136,7 @@ Test : un `InputFrame` rejoué donne la même trajectoire ; remapper `dash` pers
 - design/gdd/menus-et-hub.md
 - ADR-0006
 - ADR-0009
+
+## Implementation Status (2026-11-08)
+
+Fait : `SettingsService` (autoload `Settings`) possède l'`InputMap` ; actions centralisées dans `src/core/settings_model.gd` (dont `interact` — F / bouton X — et `sheet` — Tab), remappage clavier-souris et manette avec échange en cas de conflit, persistance dans `user://settings.cfg`, écran d'options partagé (`options_menu.gd`). **Reste** : `LocalInput` / `InputFrame` (le contrôleur lit encore `Input` directement) et le remappage des actions `ui_*`.

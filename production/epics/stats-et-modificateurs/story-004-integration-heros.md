@@ -1,7 +1,7 @@
 # Story 004: Intégrer StatBlock dans le héros et les objets
 
 > **Epic**: Stats & modificateurs
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Core
 > **Type**: Integration
 > **Estimate**: L
@@ -30,11 +30,11 @@
 
 ## Acceptance Criteria
 
-- [ ] Le héros utilise un `StatBlock` à la place du dictionnaire `stats` de `player.gd`
-- [ ] Les objets appellent `add_modifier` avec leur source (`item:<id>`)
-- [ ] `crit_damage` remplace le ×2 écrit en dur (CA-09)
-- [ ] Les ennemis ont leur propre bloc ; le serveur seul modifie (CA-11, CA-13)
-- [ ] Fiche de stats (Tab) avec la décomposition par source (CA-14)
+- [x] Le héros utilise un `StatBlock` à la place du dictionnaire `stats` de `player.gd`
+- [x] Les objets appellent `add_modifier` avec leur source (`item:<id>`)
+- [x] `crit_damage` remplace le ×2 écrit en dur (CA-09)
+- [x] Les ennemis ont leur propre bloc ; le serveur seul modifie (CA-11, CA-13)
+- [x] Fiche de stats (Tab) avec la décomposition par source (CA-14)
 
 ---
 
@@ -55,7 +55,7 @@
 ## Test Evidence
 
 **Story Type**: Integration
-**Status**: [ ] Not yet created
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2, 2026-11-08) — tests/integration/arena_combat_test.gd, tests/unit/stats/stat_catalog_test.gd, tests/unit/ui/hud_model_test.gd
 
 ---
 
@@ -63,3 +63,16 @@
 
 - Depends on: stories 001, 002, 003
 - Unlocks: None
+
+---
+
+## Completion Notes
+
+**Terminé le** 2026-11-08 (session de travail autonome, suite 219/219 verte).
+
+**Réalisé :**
+- Le héros et chaque ennemi possèdent un `StatBlock` ; le dictionnaire `stats` est supprimé ; les objets posent leurs modificateurs sous la source `item:<id>`.
+- L'interface lit le détail par source (`get_breakdown`) : panneau Tab du HUD et aperçu avant→après de l'écran d'amélioration.
+
+**Écarts / points à suivre :**
+- Le bonus de niveau (+3 PV max, +1,5 % de dégâts) et l'armure de base du héros (10 points) s'appliquent désormais réellement.

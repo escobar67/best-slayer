@@ -4,6 +4,7 @@ extends Control
 ## Construit en code pour ne pas toucher à la scène de l'arène.
 
 const Rng := preload("res://src/core/rng.gd")
+const HudModel := preload("res://src/ui/hud_model.gd")
 
 var hud: Node
 var wave_manager: Node
@@ -20,12 +21,15 @@ var _stagger_bar: ProgressBar
 var _seed_label: Label
 var _respawn_left := -1.0
 var _clock: Label
+var _streak_label: Label
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
+	add_child(preload("res://src/ui/hud_danger.gd").new())
+	add_child(preload("res://src/ui/hud_sheet.gd").new())
 	_player = get_tree().get_first_node_in_group("player")
 	if _player:
 		_player.connect("ultimate_changed", _on_ult_changed)
@@ -37,10 +41,21 @@ func _ready() -> void:
 		wave_manager.connect("special_wave", _on_special)
 		wave_manager.connect("boss_spawned", _on_boss)
 		_on_lives(int(wave_manager.get("lives_left")))
+		var srv: Node = wave_manager.get("server")
+		if srv != null:
+			srv.connect("streak_changed", _on_streak)
 		_seed_label.text = "Graine : %d" % int(Rng.master_seed())
 
 
 func _build() -> void:
+	_streak_label = _label("", 24, Color(1.0, 0.82, 0.3))
+	_streak_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_streak_label.offset_left = -200.0
+	_streak_label.offset_right = 200.0
+	_streak_label.offset_top = 74.0
+	_streak_label.offset_bottom = 104.0
+	_streak_label.visible = false
+	add_child(_streak_label)
 	# Jauge d'ultime, en bas au centre à droite des barres existantes
 	_ult_bar = _bar(Color(1.0, 0.55, 0.12))
 	_ult_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -144,6 +159,11 @@ func _process(delta: float) -> void:
 	if _respawn_left >= 0.0 and not get_tree().paused:
 		_respawn_left = maxf(_respawn_left - delta, 0.0)
 		_respawn_label.text = "Réapparition dans %.1f s" % _respawn_left
+
+
+func _on_streak(streak: int, bonus: float) -> void:
+	_streak_label.text = HudModel.streak_text(streak, bonus)
+	_streak_label.visible = streak > 0
 
 
 func _on_ult_changed(value: float, maximum: float) -> void:

@@ -1,0 +1,51 @@
+extends RefCounted
+## Point d'entrée UNIQUE des dégâts (ADR-0004, GDD Combat & dégâts F1).
+## Toute entité qui peut être touchée expose :
+##   combat_profile() -> {"armor": float (points), "resist": {type: 0..1}, "invulnerable": bool, "dead": bool, "team": String}
+##   on_damage(final: int, packet) -> void      (perte de PV, recul, réactions)
+##   incoming_multiplier(packet) -> float       (facultatif : bouclier, étourdissement…)
+## Les invulnérabilités sont vérifiées ICI, jamais par l'attaquant.
+
+const CombatMath := preload("res://src/gameplay/combat/combat_math.gd")
+const DamagePacket := preload("res://src/gameplay/combat/damage_packet.gd")
+const Rng := preload("res://src/core/rng.gd")
+
+
+## Résout et applique le paquet. Renvoie les dégâts infligés (0 = coup ignoré).
+static func apply(packet: RefCounted, target: Object) -> int:
+	packet.final_damage = 0
+	if not Rng.is_authority():
+		return 0  # le serveur seul applique les dégâts (GDD Combat CA-11)
+	if target == null or not is_instance_valid(target) or not target.has_method("combat_profile"):
+		return 0
+	var profile: Dictionary = target.call("combat_profile")
+	var ally: bool = packet.team != "" and packet.team == str(profile.get("team", "")) and not packet.friendly_fire
+	if not CombatMath.can_be_hit(bool(profile.get("invulnerable", false)), bool(profile.get("dead", false)), ally):
+		return 0
+	var mult := 1.0
+	if target.has_method("incoming_multiplier"):
+		mult = float(target.call("incoming_multiplier", packet))
+	var resist := float((profile.get("resist", {}) as Dictionary).get(packet.type, 0.0))
+	var final := CombatMath.resolve_damage(packet.base * mult, packet.damage_stat, packet.is_crit,
+			packet.crit_damage, resist, float(profile.get("armor", 0.0)), packet.type == "physique")
+	if final <= 0:
+		return 0
+	packet.final_damage = final
+	target.call("on_damage", final, packet)
+	return final
+
+
+## Raccourci : construit un paquet et l'applique. `opts` : type, damage_stat, is_crit, crit_damage, source,
+## team, friendly_fire, area, soft, tag.
+static func hit(target: Object, base: float, from: Vector3, knockback := 0.0, opts: Dictionary = {}) -> int:
+	var p: RefCounted = DamagePacket.make(base, from, knockback)
+	for key: String in opts:
+		p.set(key, opts[key])
+	return apply(p, target)
+
+
+## Tirage du critique dans le flux `combat` (serveur seulement).
+static func roll_crit(chance: float) -> bool:
+	if chance <= 0.0:
+		return false
+	return Rng.stream("combat").chance(chance)

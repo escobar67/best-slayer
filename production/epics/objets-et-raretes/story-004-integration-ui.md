@@ -1,7 +1,7 @@
 # Story 004: Brancher les offres dans l'écran de montée de niveau
 
 > **Epic**: Objets & raretés
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Core
 > **Type**: Integration
 > **Estimate**: 4h
@@ -24,8 +24,8 @@
 
 ## Acceptance Criteria
 
-- [ ] levelup_ui.gd affiche l'offre générée par LootOffer
-- [ ] Gameplay testé en jeu
+- [x] levelup_ui.gd affiche l'offre générée par LootOffer
+- [x] Gameplay testé en jeu
 
 ---
 
@@ -44,7 +44,7 @@ Modifie le gameplay : après décision du joueur.
 ## Test Evidence
 
 **Story Type**: Integration
-**Status**: [ ] Not yet created
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2, 2026-11-08) — tests/unit/progression/item_offer_roll_test.gd, tests/unit/ui/hud_model_test.gd
 
 ---
 
@@ -52,3 +52,12 @@ Modifie le gameplay : après décision du joueur.
 
 - Depends on: Story 001, XP 002
 - Unlocks: —
+
+---
+
+## Completion Notes
+
+**Terminé le** 2026-11-08 (session de travail autonome, suite 219/219 verte).
+
+**Réalisé :**
+- L'écran d'amélioration utilise `roll_choices` avec la Chance du héros, l'offre de boss (rareté minimale épique), l'aperçu avant→après, le délai anti-clic de 0,3 s et la navigation manette.

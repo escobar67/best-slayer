@@ -6,6 +6,8 @@ extends Node3D
 
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
+const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
 
 signal wave_started(wave: int, total: int)
 signal special_wave(label: String, sub: String)
@@ -40,12 +42,21 @@ enum Phase { PREP, WAVE, BREAK, BOSS, OVER }
 
 var cfg := {}
 var enemy_cfg := {}
-var phase := Phase.PREP
+## État de partie : propriété exclusive de MatchServer (ADR-0011). Ici, lecture seule.
+var server: Node
+var phase: int:
+	get: return server.phase if server else Phase.PREP
+var kills: int:
+	get: return server.kills if server else 0
+var elapsed: float:
+	get: return server.clock() if server else 0.0
+var game_over: bool:
+	get: return server.is_over() if server else false
+var lives_left: int:
+	get: return server.respawns_left() if server else 0
+var defeat_reason: String:
+	get: return server.defeat_reason if server else ""
 var current_wave := 0
-var kills := 0
-var elapsed := 0.0
-var game_over := false
-var lives_left := 2
 var current_special := ""
 var boss: Node3D
 
@@ -55,11 +66,9 @@ var _group_timer := 0.0
 var _pending_spawns := 0
 var _normal_streak := 0
 var _last_special := false
-var _respawn_left := -1.0
 var _player: Node3D
 var mode := "complete"
 var mode_cfg := {}
-var defeat_reason := ""
 var _mid_index := 0
 var _boss_is_final := false
 var _final_started := false
@@ -72,33 +81,44 @@ func _ready() -> void:
 	mode = str(MatchSettings.mode) if MatchSettings.mode != "" else str(cfg.get("default_mode", "complete"))
 	mode_cfg = (cfg.get("modes", {}) as Dictionary).get(mode, {})
 	var chosen_seed := seed_override if seed_override != 0 else int(MatchSettings.seed)
-	Rng.begin_match(chosen_seed if chosen_seed != 0 else Rng.random_master_seed())
+	server = get_parent().get_node_or_null("MatchServer")
+	if server == null:
+		server = MatchServerScript.new()
+		server.name = "MatchServer"
+		get_parent().add_child.call_deferred(server)
+		await get_tree().process_frame
+	server.start(mode, cfg, chosen_seed)
+	server.kills_changed.connect(func(k: int) -> void: kills_changed.emit(k))
+	server.respawns_changed.connect(func(n: int) -> void: lives_changed.emit(n))
+	server.hero_respawning.connect(func(s: float, n: int) -> void: hero_respawning.emit(s, n))
+	server.match_ended.connect(_on_match_ended)
+	_player = get_tree().get_first_node_in_group("player") as Node3D
 	if not (MatchSettings.resume as Dictionary).is_empty():
 		call_deferred("_restore", MatchSettings.resume)
 		MatchSettings.resume = {}
-	lives_left = int(cfg.get("solo_respawns", 2))
-	_player = get_tree().get_first_node_in_group("player") as Node3D
-	if _player:
-		_player.connect("died", _on_player_died)
-	ProfileService.begin_match(Rng.master_seed(), "arena_solo_" + mode, str(_player.get("hero_id")) if _player else "")
 	_enter(Phase.PREP)
+
+
+func _on_match_ended(_outcome: int, result: String, _reason: String) -> void:
+	if result == "won":
+		victory.emit(elapsed, kills)
+	else:
+		defeat.emit(current_wave, kills)
 
 
 func total_waves() -> int:
 	return int(mode_cfg.get("final_wave", 8))
 
 
-func _enter(p: Phase) -> void:
-	phase = p
+func _enter(p: int) -> void:
+	server.set_phase(p)
 	_phase_time = 0.0
 
 
-func _process(delta: float) -> void:
-	if game_over:
+func _physics_process(delta: float) -> void:
+	if server == null or game_over:
 		return
-	elapsed += delta
 	_phase_time += delta
-	_process_respawn(delta)
 	if _check_schedule():
 		return
 	match phase:
@@ -332,6 +352,7 @@ func _spawn_enemy(entry: Dictionary, pos: Vector3) -> void:
 	var enemy := scene.instantiate() as Node3D
 	var growth := float(cfg.get("health_growth_per_wave", 0.12))
 	enemy.set("health_multiplier", 1.0 + growth * float(maxi(current_wave, 1) - 1))
+	enemy.set("xp_scale", XpMath.value_tier(elapsed / 60.0, GameData.get_domain("progression")))
 	enemy.set("is_elite", bool(entry["elite"]))
 	enemy.set("affix", str(entry.get("affix", "")))
 	enemy.position = pos + Vector3(0.0, 0.3, 0.0)
@@ -399,8 +420,7 @@ func _hero_count() -> int:
 func _check_schedule() -> bool:
 	var cap := float(mode_cfg.get("hard_cap", 0))
 	if cap > 0.0 and elapsed >= cap:
-		defeat_reason = "time"
-		_lose()
+		server.lose("time")
 		return true
 	if phase == Phase.BOSS or phase == Phase.OVER or phase == Phase.PREP:
 		return false
@@ -417,11 +437,7 @@ func _check_schedule() -> bool:
 
 ## Rage du boss après 30:00 : +10 % de dégâts par minute, plafond ×2 (Gestion de partie F7).
 func rage_mult() -> float:
-	var start := float(mode_cfg.get("enrage_start", 0))
-	if start <= 0.0 or elapsed < start:
-		return 1.0
-	var per_min := float(mode_cfg.get("enrage_per_minute", 0.1))
-	return minf(1.0 + per_min * (elapsed - start) / 60.0, float(mode_cfg.get("enrage_max", 2.0)))
+	return server.enrage_mult()
 
 
 func _start_mid_boss() -> void:
@@ -440,7 +456,7 @@ func _start_mid_boss() -> void:
 	_mid_index += 1
 	_queue.clear()
 	_boss_is_final = false
-	_spawn_boss(boss_id, hp_mult, dmg_mult)
+	_spawn_boss(boss_id, hp_mult, dmg_mult, _mid_index)
 
 
 func _start_final_boss() -> void:
@@ -455,14 +471,15 @@ func _start_final_boss() -> void:
 	_spawn_boss(boss_id, 1.0, 1.0)
 
 
-func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float) -> void:
+func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1) -> void:
 	if not BOSSES.has(boss_id) or not ResourceLoader.exists(BOSSES[boss_id]):
 		if _boss_is_final:
-			_win()
+			server.win()
 		return
 	_enter(Phase.BOSS)
 	var scene := load(BOSSES[boss_id]) as PackedScene
 	boss = scene.instantiate() as Node3D
+	boss.set("xp_scale", xp_scale)
 	boss.set("health_multiplier", hp_mult)
 	boss.set("damage_scale", dmg_mult)
 	var pos := _pick_spawn_position()
@@ -473,10 +490,9 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float) -> void:
 
 
 func _on_boss_died(_b: Node3D) -> void:
-	kills += 1
-	kills_changed.emit(kills)
+	server.register_kill(_boss_is_final)
 	if _boss_is_final:
-		_win()
+		server.win()
 		return
 	# Boss de mi-parcours : récompense épique, puis la partie reprend
 	for gem in get_tree().get_nodes_in_group("xp_gem"):
@@ -490,90 +506,19 @@ func _on_boss_died(_b: Node3D) -> void:
 # --- Morts, réapparitions, fin de partie ----------------------------------------------
 
 func _on_enemy_died(enemy: Node3D) -> void:
-	kills += 1
-	kills_changed.emit(kills)
+	server.register_kill()
 	enemy_killed.emit(enemy)
-
-
-func _on_player_died() -> void:
-	if game_over:
-		return
-	if lives_left <= 0:
-		_lose()
-		return
-	lives_left -= 1
-	lives_changed.emit(lives_left)
-	_respawn_left = float(cfg.get("respawn_delay", 3.0))
-	hero_respawning.emit(_respawn_left, lives_left)
-
-
-func _process_respawn(delta: float) -> void:
-	if _respawn_left < 0.0:
-		return
-	if get_tree().paused:
-		return
-	_respawn_left -= delta
-	if _respawn_left <= 0.0:
-		_respawn_left = -1.0
-		if is_instance_valid(_player):
-			_player.call("respawn", _safe_point(), float(cfg.get("respawn_invulnerability", 2.0)))
-
-
-## Gestion de partie F6 : point à ≥ 10 m de tout ennemi ; sinon le plus éloigné.
-func _safe_point() -> Vector3:
-	var candidates: Array[Vector3] = []
-	var h := float(cfg.get("arena_half_size", 27.0)) - 3.0
-	for x in [-h, -h / 2.0, 0.0, h / 2.0, h]:
-		for z in [-h, -h / 2.0, 0.0, h / 2.0, h]:
-			candidates.append(Vector3(x, 0.1, z))
-	var best := Vector3(0.0, 0.1, 0.0)
-	var best_d := -1.0
-	for c in candidates:
-		var nearest := INF
-		for e in get_tree().get_nodes_in_group("enemy"):
-			nearest = minf(nearest, (e as Node3D).global_position.distance_to(c))
-		if nearest >= 10.0 and best_d < 10.0:
-			return c
-		if nearest > best_d:
-			best_d = nearest
-			best = c
-	return best
-
-
-func _lose() -> void:
-	game_over = true
-	_enter(Phase.OVER)
-	_record("lost")
-	defeat.emit(current_wave, kills)
-
-
-func _win() -> void:
-	game_over = true
-	_enter(Phase.OVER)
-	_record("won")
-	victory.emit(elapsed, kills)
-
-
-func _record(result: String) -> void:
-	var lvl := int(_player.get("level")) if _player else 0
-	var hero := str(_player.get("hero_id")) if _player else ""
-	ProfileService.record_match(result, elapsed, kills, lvl, Rng.master_seed(), hero)
 
 
 ## Abandon volontaire (menu pause) : compte comme une défaite (GDD Profil R9).
 func abandon() -> void:
-	if game_over:
-		return
-	game_over = true
-	_enter(Phase.OVER)
-	_record("abandoned")
-	defeat.emit(current_wave, kills)
+	server.abandon()
 
 
 # --- Suspension (solo, entre deux vagues) — GDD Profil R10 – R12, F4 ----------------------------------
 
 func can_suspend() -> bool:
-	return not game_over and (phase == Phase.BREAK or phase == Phase.PREP) and _respawn_left < 0.0 \
+	return not game_over and (phase == Phase.BREAK or phase == Phase.PREP) and not server.respawn_pending() \
 		and get_tree().get_nodes_in_group("player").size() == 1
 
 
@@ -591,16 +536,15 @@ func suspend() -> bool:
 		"player": _player.call("save_state"),
 		"saved_at": Time.get_datetime_string_from_system(true),
 	}
-	game_over = true
+	server.freeze_for_suspend()
 	return ProfileService.save_suspend(data)
 
 
 func _restore(data: Dictionary) -> void:
 	Rng.restore(data["rng"])
 	current_wave = int(data.get("wave", 0))
-	elapsed = float(data.get("elapsed", 0.0))
-	kills = int(data.get("kills", 0))
-	lives_left = int(data.get("lives", 2))
+	server.restore({"tick": int(float(data.get("elapsed", 0.0)) * MatchServerScript.TICKS_PER_SECOND),
+			"kills": int(data.get("kills", 0)), "respawns_used": server.respawns_total() - int(data.get("lives", 2))})
 	_mid_index = int(data.get("mid_index", 0))
 	_used_mid_bosses = (data.get("used_mid", []) as Array).duplicate()
 	_final_started = bool(data.get("final_started", false))
@@ -610,8 +554,6 @@ func _restore(data: Dictionary) -> void:
 	if lvl_ui:
 		lvl_ui.set("rerolls_left", int(data.get("rerolls", 3)))
 	_player.call("load_state", data.get("player", {}))
-	kills_changed.emit(kills)
-	lives_changed.emit(lives_left)
 	wave_started.emit(current_wave, total_waves())
 	# La partie reprend sur une pause, puis la vague suivante (ou le boss prévu)
 	_enter(Phase.BREAK)

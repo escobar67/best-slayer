@@ -139,7 +139,8 @@ func _boss_tick(delta: float) -> void:
 			for hero_node in get_tree().get_nodes_in_group("player"):
 				var hero := hero_node as Node3D
 				if absf(hero.global_position.x) > limit or absf(hero.global_position.z) > limit:
-					hero.call("take_hit", float(boss.get("edge_damage_per_s", 10.0)) * 0.5, Vector3.ZERO, 0.0, true)
+					Combat.hit(hero, float(boss.get("edge_damage_per_s", 10.0)) * 0.5, Vector3.ZERO, 0.0,
+							enemy_opts({"type": "feu", "soft": true, "area": true, "tag": "grinder"}))
 	# Renforts (phase 3)
 	if phase >= 3:
 		_adds_left -= delta
@@ -172,15 +173,9 @@ func _cleanup_effects() -> void:
 # --- Outils ---------------------------------------------------------------------------------------------
 
 func _cone_hit(radius: float, half_angle: float, fwd: Vector3) -> void:
-	for hero_node in get_tree().get_nodes_in_group("player"):
-		var hero := hero_node as Node3D
-		var to := hero.global_position - global_position
-		to.y = 0.0
-		if to.length() > radius + 1.0:
-			continue
-		if to.length() > 1.0 and rad_to_deg(fwd.angle_to(to.normalized())) > half_angle:
-			continue
-		hero.call("take_hit", boss_damage(float(_attack_cfg.get("damage", 30.0))), global_position, float(_attack_cfg.get("knockback", 10.0)))
+	for hero in HitQuery.wedge(get_world_3d(), global_position, fwd, radius + 1.0, half_angle, HitQuery.LAYER_HERO, [self]):
+		Combat.hit(hero, boss_damage(float(_attack_cfg.get("damage", 30.0))), global_position,
+				float(_attack_cfg.get("knockback", 10.0)), enemy_opts({"tag": "cone"}))
 	Fx.ring(get_parent(), global_position + fwd * radius * 0.5, radius * 0.6, Color(1.0, 0.3, 0.15, 0.8))
 	on_attack_performed(global_position + fwd * 2.0)
 
@@ -274,17 +269,17 @@ func _place_laser() -> void:
 
 func _laser_damage(delta: float) -> void:
 	var dir := Vector3(-sin(_laser_angle), 0.0, -cos(_laser_angle))
+	var half_w := float(_attack_cfg.get("width", 0.9)) * 0.5 + 0.4
+	var length := float(_attack_cfg.get("length", 15.0))
 	for hero_node in get_tree().get_nodes_in_group("player"):
-		var hero := hero_node as Node3D
-		var id := hero.get_instance_id()
+		var id := hero_node.get_instance_id()
 		_laser_hit_left[id] = maxf(float(_laser_hit_left.get(id, 0.0)) - delta, 0.0)
-		if float(_laser_hit_left[id]) > 0.0 or hero.global_position.y >= float(_attack_cfg.get("jump_height", 0.6)):
+	for hero in HitQuery.box(get_world_3d(), global_position, dir, length, half_w, HitQuery.LAYER_HERO, [self]):
+		var id := hero.get_instance_id()
+		if float(_laser_hit_left.get(id, 0.0)) > 0.0 or hero.global_position.y >= float(_attack_cfg.get("jump_height", 0.6)):
 			continue
-		var b := {"origin": global_position, "dir": dir, "half_w": float(_attack_cfg.get("width", 0.9)) * 0.5 + 0.4,
-			"len": float(_attack_cfg.get("length", 15.0))}
-		if _in_band(hero.global_position, b):
+		if Combat.hit(hero, boss_damage(float(_attack_cfg.get("damage", 15.0))), global_position, 6.0, enemy_opts({"tag": "laser"})) > 0:
 			_laser_hit_left[id] = float(_attack_cfg.get("hit_interval", 0.5))
-			hero.call("take_hit", boss_damage(float(_attack_cfg.get("damage", 15.0))), global_position, 6.0)
 
 
 func _clear_laser() -> void:

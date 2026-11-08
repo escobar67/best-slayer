@@ -72,15 +72,8 @@ func _slam() -> void:
 	var fwd := forward()
 	fwd.y = 0.0
 	fwd = fwd.normalized()
-	for node in get_tree().get_nodes_in_group("player"):
-		var hero := node as Node3D
-		var to := hero.global_position - global_position
-		to.y = 0.0
-		if to.length() > slam_range + 0.5:
-			continue
-		if to.length() > 0.5 and rad_to_deg(fwd.angle_to(to.normalized())) > slam_half_angle:
-			continue
-		hero.call("take_hit", damage, global_position, slam_knockback)
+	for hero in HitQuery.wedge(get_world_3d(), global_position, fwd, slam_range + 0.5, slam_half_angle, HitQuery.LAYER_HERO, [self]):
+		Combat.hit(hero, damage, global_position, slam_knockback, enemy_opts())
 	Fx.ring(get_parent(), global_position + fwd * slam_range * 0.6, slam_range * 0.6, Color(1.0, 0.25, 0.15, 0.8))
 	Audio.play("hit", global_position)
 	on_attack_performed(global_position + fwd * 1.5)
@@ -96,17 +89,17 @@ func _enter(new_state: State) -> void:
 
 
 ## F4 — Bouclier : un coup de face (angle ≤ 60°), hors zone, est réduit de 80 % ; pas pendant la récupération.
-func _modify_incoming(amount: float, from: Vector3, area: bool) -> float:
-	if area or state == State.RECOVER:
-		return amount
-	var to_source := from - global_position
+func incoming_multiplier(packet: RefCounted) -> float:
+	if packet.area or state == State.RECOVER:
+		return 1.0
+	var to_source: Vector3 = packet.origin - global_position
 	to_source.y = 0.0
 	if to_source.length() < 0.05:
-		return amount
+		return 1.0
 	var fwd := forward()
 	fwd.y = 0.0
 	if rad_to_deg(fwd.normalized().angle_to(to_source.normalized())) <= shield_half_angle:
 		Fx.ring(get_parent(), global_position + fwd.normalized() * 0.9 + Vector3(0, 1.0, 0), 0.5, Color(0.7, 0.8, 1.0, 0.8), 0.15)
 		Audio.play("shield_block", global_position)
-		return amount * (1.0 - shield_reduction)
-	return amount
+		return 1.0 - shield_reduction
+	return 1.0

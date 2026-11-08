@@ -1,7 +1,7 @@
 # Story 002: DamagePacket, Hurtbox et Combat.apply
 
 > **Epic**: Combat & dégâts
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Core
 > **Type**: Integration
 > **Estimate**: L
@@ -24,9 +24,9 @@
 
 ## Acceptance Criteria
 
-- [ ] `DamagePacket` fige la stat de dégâts au début de l'attaque
-- [ ] Chaque combattant a une `Hurtbox` ; `Combat.apply(packet, target)` applique `combat_math`
-- [ ] Le serveur seul applique les dégâts (CA-11)
+- [x] `DamagePacket` fige la stat de dégâts au début de l'attaque
+- [x] Chaque combattant a une `Hurtbox` ; `Combat.apply(packet, target)` applique `combat_math`
+- [x] Le serveur seul applique les dégâts (CA-11)
 
 ---
 
@@ -48,7 +48,7 @@
 ## Test Evidence
 
 **Story Type**: Integration
-**Status**: [ ] Not yet created
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2, 2026-11-08) — tests/unit/combat/combat_apply_test.gd, tests/unit/combat/hit_query_test.gd, tests/integration/arena_combat_test.gd
 
 ---
 
@@ -56,3 +56,18 @@
 
 - Depends on: story-001-calculs-purs.md
 - Unlocks: stories 003 à 005
+
+---
+
+## Completion Notes
+
+**Terminé le** 2026-11-08 (session de travail autonome, suite 219/219 verte).
+
+**Réalisé :**
+- `DamagePacket` + `Combat.apply` : types de dégâts, résistances, armure en points (plafond 60 %, physique seulement), critique `crit_damage` (plus de ×2 codé en dur).
+- Tous les dégâts du héros, des ennemis et des boss passent par `Combat.apply` ; détection par requêtes de formes (`HitQuery`, `HitRegistry`, ADR-0004).
+
+**Écarts / points à suivre :**
+- Pas de `hurtbox.gd` séparé : les entités exposent `combat_profile()` / `on_damage()` (et `incoming_multiplier()` en option). Interface plus légère, même contrat.
+- Les hitbox incluent le rayon de la capsule cible : la portée effective est légèrement plus grande qu'avant (à revoir à l'équilibrage en jeu).
+- Les zones persistantes (`hazard`) utilisent un disque : tolérance un peu plus large qu'avant.

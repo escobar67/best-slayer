@@ -1,0 +1,36 @@
+extends RefCounted
+## Paquet de dégâts (ADR-0004, GDD Combat & dégâts). Décrit UN coup ; `Combat.apply` le résout.
+## `base` est le dégât brut de l'attaque ; `damage_stat` la stat « dégâts » de l'attaquant (multiplicateur) ;
+## le critique est tiré par l'appelant (flux `combat`) et `crit_damage` vient de la stat du même nom.
+
+const TYPES: Array[String] = ["physique", "feu", "foudre", "faille"]
+
+var base := 0.0
+var type := "physique"
+var damage_stat := 1.0
+var is_crit := false
+var crit_damage := 2.0
+var knockback := 0.0
+var origin := Vector3.ZERO
+## Nœud source (peut être invalide si l'attaquant est mort entre-temps)
+var source: Node = null
+## Équipe de l'attaquant : "hero", "enemy" ou "" (neutre : touche tout le monde)
+var team := ""
+## Touche aussi les alliés (explosion du Pétard)
+var friendly_fire := false
+## Dégâts de zone (ignorés par le bouclier du Bastion)
+var area := false
+## « Doux » : ni recul, ni invulnérabilité après coup (brûlures, zones persistantes)
+var soft := false
+## Étiquette libre pour les réactions (« finisher », « reflect », « blade », « chain »…)
+var tag := ""
+## Rempli par Combat.apply : dégâts réellement infligés
+var final_damage := 0
+
+
+static func make(base_damage: float, from: Vector3, kb := 0.0) -> RefCounted:
+	var p: RefCounted = (load("res://src/gameplay/combat/damage_packet.gd") as GDScript).new()
+	p.base = base_damage
+	p.origin = from
+	p.knockback = kb
+	return p

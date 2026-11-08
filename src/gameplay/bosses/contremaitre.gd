@@ -63,9 +63,10 @@ func _on_release(attack_id: String) -> bool:
 
 ## Charge sur rail
 func _active_tick(_delta: float) -> Vector3:
-	if not _charge_hit and has_target() and player_offset().length() < 2.0:
-		hit_player(boss_damage(float(_attack_cfg.get("damage", 30.0))), float(_attack_cfg.get("knockback", 14.0)))
-		_charge_hit = true
+	if not _charge_hit and has_target():
+		if sweep_heroes(prev_pos, global_position, 1.6, boss_damage(float(_attack_cfg.get("damage", 30.0))),
+				float(_attack_cfg.get("knockback", 14.0))) > 0:
+			_charge_hit = true
 	for i in get_slide_collision_count():
 		var col := get_slide_collision(i)
 		if col.get_collider() is StaticBody3D and absf(col.get_normal().y) < 0.5:

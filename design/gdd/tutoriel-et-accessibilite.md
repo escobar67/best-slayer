@@ -1,0 +1,83 @@
+---
+status: draft
+date: 2026-11-08
+source: docs vision-du-jeu (« easy to play, hard to master »), design/gdd/menus-et-hub.md
+verified-by: —
+---
+
+# Tutoriel & accessibilité (31)
+
+> **Status**: Draft — conçu en session autonome le 2026-11-08, à valider par Juan David
+> **Author**: Juan David + Claude (rôles : ux-designer, accessibility-specialist)
+> **Palier**: Vertical Slice (tutoriel minimal + options essentielles) ; Full Vision (accessibilité complète)
+> **Implements Pillar**: Pilier 1 — Facile à prendre en main, très haut plafond de skill
+
+## Summary
+Un **tutoriel minimal** (5 actions en moins de 2 minutes, dans le hub) et un socle d'**options d'accessibilité** (lisibilité, secousse, daltonisme, remappage, sous-titres des annonces) pour que chacun puisse jouer.
+
+## Overview
+Le tutoriel est un **parcours du hub** : indications contextuelles en bas d'écran, le terrain d'entraînement (mannequin, ennemis à la demande du Coach Bot-7) et une **checklist** de 5 actions (déplacement, saut/dash, combo, lame, ultime). Les options d'accessibilité vivent dans l'écran d'Options (déjà présent : remappage complet, secousse, arrêt sur image, FOV, sensibilité) et s'étendent par paliers.
+
+## Player Fantasy
+**« Je comprends en deux minutes, je progresse pendant des heures. »** Aucune honte de demander de l'aide, aucune obligation de lire un manuel.
+
+## Detailed Design
+
+### Core Rules
+1. **Cinq actions** : déplacer, sauter/dasher, combo (3 coups), lame (clic droit), ultime. Une indication s'affiche tant que l'action n'a pas été réussie une fois ; la checklist se valide d'elle-même.
+2. **Non bloquant** : le tutoriel n'est jamais obligatoire ni modal ; la Porte de l'Arène reste utilisable à tout moment.
+3. **Indications adaptatives** : les touches affichées suivent le remappage et le périphérique (clavier ou manette).
+4. **Première partie** : une aide discrète (3 bulles) sur les moments clés : jauge d'ultime pleine, première montée de niveau, premier boss ; désactivable.
+5. **Accessibilité — socle VS** : secousse d'écran réglable (0–100 %), arrêt sur image désactivable, FOV, remappage complet, sensibilité, inversion verticale, taille de texte (3 niveaux), volume par bus.
+6. **Daltonisme** : palette alternative pour les raretés et les alertes (protanopie/deutéranopie/tritanopie) ; les raretés ont aussi une **forme** (icône), jamais la couleur seule.
+7. **Lisibilité** : contours de texte, contraste ≥ 4,5:1 pour les textes de HUD, marqueurs d'ennemis spéciaux par forme.
+8. **Sous-titres** : les annonces sonores essentielles (boss, vague spéciale) ont une version textuelle (déjà : bannières).
+9. **Full Vision** : mode une main, assistance à la visée, réduction du flash, narration d'interface.
+
+### States and Transitions
+Tutoriel : `Non commencé` → `En cours` (checklist partielle) → `Terminé` (stocké au profil) → `Relançable` (Coach Bot-7). Les options sont persistées dans `user://settings.cfg` (déjà en place).
+
+### Interactions with Other Systems
+Contrôleur (3) et Entrées (ADR-0010) : remappage et affichage des touches. Menus & hub (27) : Options, stations. PNJ (29) : Coach Bot-7. Feedback (24) : secousse, arrêt sur image. HUD (25) : taille de texte, palette. Profil (21) : avancement.
+
+## Formulas
+**F1 — Rapport de contraste** `(L1 + 0,05) / (L2 + 0,05) ≥ 4,5` pour les textes. **F2 — Échelle de texte** `taille = base × {1,0 ; 1,25 ; 1,5}`.
+
+## Edge Cases
+- Joueur qui remappe pendant le tutoriel : les indications se mettent à jour immédiatement.
+- Manette débranchée : retour automatique aux indications clavier.
+- Tutoriel terminé puis profil réinitialisé : relançable.
+- Résolutions extrêmes : l'interface suit l'échelle de texte sans chevauchement.
+
+## Dependencies
+**Amont** : Contrôleur (3), Combat (5), Menus & hub (27). **Aval** : aucun.
+
+## Tuning Knobs
+Seuils de réussite d'une action, nombre de bulles de première partie, palettes — `tutorial.json`, `ui_palettes.json`.
+
+## Visual/Audio Requirements
+Icônes d'actions (clavier/manette) ; palettes daltoniennes ; jamais de flash > 3 par seconde.
+
+## Game Feel
+Réussite d'une action = petit retour positif (son, coche) ; échec = silence (pas de « Raté ! »).
+
+## UI Requirements
+Checklist en coin du hub ; bulles en bas d'écran ; échelle de texte dans Options → Interface.
+
+## Cross-References
+`design/gdd/menus-et-hub.md`, `design/gdd/feedback-et-juice.md`, `docs/architecture/adr-0010-entrees-et-remappage.md`.
+
+## Acceptance Criteria
+| ID | Critère | Preuve |
+|---|---|---|
+| CA-01 | Les 5 actions se valident au premier succès et la checklist se complète. | Intégration |
+| CA-02 | Les touches affichées suivent le remappage. | Intégration |
+| CA-03 | Chaque rareté a une forme distincte en plus de la couleur. | Visuel/Revue |
+| CA-04 | Les textes du HUD respectent le contraste F1 dans les 3 palettes. | Logique |
+| CA-05 | Le tutoriel n'empêche jamais de lancer une partie. | Intégration |
+
+## Open Questions
+1. Tutoriel jouable *en partie* (bulles) en plus du hub ?
+2. Quelle part de l'accessibilité complète avancer dans la VS (taille de texte, daltonisme) ?
+3. Assistance à la visée : compatible avec le pilier « skill décide » ?
+4. Langues cibles de la localisation (au-delà du français) ?

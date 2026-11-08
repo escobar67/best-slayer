@@ -41,11 +41,11 @@ stories:
     name: "Compatibilité des versions et export des données"
     file: "production/epics/donnees-equilibrage/story-003-compatibilite-et-export.md"
     priority: should-have
-    status: review
+    status: done
     owner: ""
     estimate_days: 2
     blocker: ""
-    completed: ""
+    completed: "2026-11-08"
   - id: "2-1"
     name: "Dérivation des flux (F1) et registre des noms"
     file: "production/epics/hasard-a-graine/story-001-derivation-et-registre.md"

@@ -61,9 +61,10 @@ func _think(delta: float) -> Vector3:
 				_enter(State.LUNGE)
 		State.LUNGE:
 			desired = _lunge_dir * lunge_speed
-			if not _has_hit and dist < hit_radius and has_target():
-				hit_player(damage, 9.0)
-				_has_hit = true
+			if not _has_hit and has_target():
+				# Capsule balayée entre l'ancienne et la nouvelle position (ADR-0004)
+				if sweep_heroes(prev_pos, global_position, maxf(hit_radius - 0.4, 0.3), damage, 9.0) > 0:
+					_has_hit = true
 			if _state_time >= lunge_time:
 				on_attack_performed(global_position)
 				_enter(State.RECOVER)

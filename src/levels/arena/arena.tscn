@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://src/ui/hud.gd" id="4_hud"]
 [ext_resource type="PackedScene" path="res://src/gameplay/enemies/enemy_ranged.tscn" id="5_ranged"]
 [ext_resource type="Script" path="res://src/ui/levelup_ui.gd" id="6_levelup"]
+[ext_resource type="Script" path="res://src/gameplay/match/match_server.gd" id="7_server"]
 
 [sub_resource type="StyleBoxFlat" id="bar_bg"]
 bg_color = Color(0.1, 0.08, 0.1, 0.8)
@@ -190,6 +191,9 @@ shape = SubResource("wall_shape")
 [node name="Mesh" type="MeshInstance3D" parent="WallW"]
 mesh = SubResource("wall_mesh")
 material_override = SubResource("wall_mat")
+
+[node name="MatchServer" type="Node" parent="."]
+script = ExtResource("7_server")
 
 [node name="WaveManager" type="Node3D" parent="."]
 script = ExtResource("3_waves")

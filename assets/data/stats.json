@@ -48,6 +48,95 @@
 			"base": 0.0,
 			"min": 0.0,
 			"max": 10.0
+		},
+		"max_health": {
+			"base": 100.0,
+			"min": 10.0,
+			"max": 100000.0
+		},
+		"knockback_resist": {
+			"base": 0.0,
+			"min": 0.0,
+			"max": 1.0
+		},
+		"luck": {
+			"base": 0.0,
+			"min": 0.0,
+			"max": 1.0
+		},
+		"resist_physique": {
+			"base": 0.0,
+			"min": -1.0,
+			"max": 0.75
+		},
+		"resist_feu": {
+			"base": 0.0,
+			"min": -1.0,
+			"max": 0.75
+		},
+		"resist_foudre": {
+			"base": 0.0,
+			"min": -1.0,
+			"max": 0.75
+		},
+		"resist_faille": {
+			"base": 0.0,
+			"min": -1.0,
+			"max": 0.75
+		}
+	},
+	"item_stat_map": {
+		"damage_mult": {
+			"stat": "damage_mult",
+			"layer": "add"
+		},
+		"attack_speed_mult": {
+			"stat": "attack_speed_mult",
+			"layer": "add"
+		},
+		"move_speed_mult": {
+			"stat": "move_speed_mult",
+			"layer": "add"
+		},
+		"skill_damage_mult": {
+			"stat": "skill_damage_mult",
+			"layer": "add"
+		},
+		"dash_cooldown_mult": {
+			"stat": "dash_cooldown_mult",
+			"layer": "add"
+		},
+		"skill_cooldown_mult": {
+			"stat": "skill_cooldown_mult",
+			"layer": "add"
+		},
+		"crit_chance": {
+			"stat": "crit_chance",
+			"layer": "flat"
+		},
+		"crit_damage": {
+			"stat": "crit_damage",
+			"layer": "flat"
+		},
+		"armor": {
+			"stat": "armor",
+			"layer": "flat"
+		},
+		"pickup_radius_add": {
+			"stat": "pickup_radius_add",
+			"layer": "flat"
+		},
+		"max_health_add": {
+			"stat": "max_health",
+			"layer": "flat"
+		},
+		"luck": {
+			"stat": "luck",
+			"layer": "flat"
+		},
+		"knockback_resist": {
+			"stat": "knockback_resist",
+			"layer": "flat"
 		}
 	}
 }

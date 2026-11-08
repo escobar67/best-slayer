@@ -1,4 +1,7 @@
 extends Node3D
+
+const Combat := preload("res://src/gameplay/combat/combat.gd")
+const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 ## Danger au sol télégraphié : cercle d'avertissement, puis soit une explosion unique (burst_damage > 0),
 ## soit une zone qui brûle pendant `duration` (dps). Touche seulement les héros.
 
@@ -17,6 +20,7 @@ var _tick := 0.0
 
 
 func _ready() -> void:
+	add_to_group("hazard")
 	_disc = MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = radius
@@ -54,12 +58,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _hurt(amount: float) -> void:
-	for node in get_tree().get_nodes_in_group("player"):
-		var hero := node as Node3D
-		var off := hero.global_position - global_position
-		off.y = 0.0
-		if off.length() <= radius:
-			hero.call("take_hit", amount, global_position, 0.0 if burst_damage <= 0.0 else 8.0, burst_damage <= 0.0)
+	for hero in HitQuery.disc(get_world_3d(), global_position, radius, HitQuery.LAYER_HERO):
+		Combat.hit(hero, amount, global_position, 0.0 if burst_damage <= 0.0 else 8.0,
+				{"type": "feu", "team": "enemy", "area": true, "soft": burst_damage <= 0.0, "tag": "hazard"})
 
 
 func Fx_ring() -> void:

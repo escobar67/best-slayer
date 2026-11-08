@@ -1,0 +1,224 @@
+extends VBoxContainer
+## Écran d'options partagé (menu principal, pause, hub) : Commandes (remapping complet clavier-souris + manette),
+## Vidéo, Audio, Jeu. Lit et écrit via l'autoload Settings. Navigable à la manette (focus natif).
+
+signal closed
+
+const Model := preload("res://src/core/settings_model.gd")
+const WINDOW_MODES := ["Fenêtré", "Plein écran", "Sans bordure"]
+const MSAA := ["Désactivé", "2x", "4x", "8x"]
+const SHADOWS := ["Désactivées", "Moyennes", "Élevées"]
+const FPS_CAPS := [0, 30, 60, 120, 144, 240]
+
+var _tabs: TabContainer
+var _binding_buttons: Dictionary = {}   # "action:slot" -> Button
+var _capturing_action := ""
+var _capturing_slot := ""
+var _hint: Label
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	custom_minimum_size = Vector2(760, 520)
+	add_theme_constant_override("separation", 10)
+	var title := Label.new()
+	title.text = "OPTIONS"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 44)
+	title.add_theme_color_override("font_outline_color", Color.BLACK)
+	title.add_theme_constant_override("outline_size", 8)
+	add_child(title)
+	_tabs = TabContainer.new()
+	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(_tabs)
+	_build_controls()
+	_build_video()
+	_build_audio()
+	_build_gameplay()
+	_hint = Label.new()
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_hint)
+	var back := Button.new()
+	back.text = "Retour"
+	back.custom_minimum_size = Vector2(420, 52)
+	back.add_theme_font_size_override("font_size", 22)
+	back.pressed.connect(func() -> void: _cancel_capture(); closed.emit())
+	add_child(back)
+	Settings.bindings_changed.connect(_refresh_labels)
+	_refresh_labels()
+
+
+## Donne le focus au premier contrôle (navigation manette).
+func focus_first() -> void:
+	_tabs.get_tab_bar().grab_focus()
+
+
+func is_capturing() -> bool:
+	return _capturing_action != ""
+
+
+func _input(event: InputEvent) -> void:
+	if not is_capturing() or not is_visible_in_tree():
+		return
+	if event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).physical_keycode == KEY_ESCAPE:
+		_cancel_capture()
+		get_viewport().set_input_as_handled()
+		return
+	if not Model.is_capturable(event):
+		return
+	var d := Model.event_to_dict(event)
+	if d.is_empty() or Model.slot_of(d) != _capturing_slot:
+		return  # un bouton de manette ne remplit pas l'emplacement clavier, et inversement
+	var swapped: String = Settings.rebind(_capturing_action, d)
+	_hint.text = "" if swapped == "" else "Échangé avec « %s »" % str(Model.action_info(swapped).get("label", swapped))
+	_cancel_capture(false)
+	get_viewport().set_input_as_handled()
+
+
+func _cancel_capture(clear_hint := true) -> void:
+	_capturing_action = ""
+	_capturing_slot = ""
+	if clear_hint:
+		_hint.text = ""
+	_refresh_labels()
+
+
+func _page(name: String) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = name
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_tabs.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 8)
+	scroll.add_child(box)
+	return box
+
+
+# --- Commandes -------------------------------------------------------------------
+
+func _build_controls() -> void:
+	var page := _page("Commandes")
+	var group := ""
+	for a in Model.ACTIONS:
+		if a["group"] != group:
+			group = a["group"]
+			var h := Label.new()
+			h.text = group.to_upper()
+			h.add_theme_color_override("font_color", Color(1.0, 0.75, 0.3))
+			page.add_child(h)
+		var row := HBoxContainer.new()
+		var l := Label.new()
+		l.text = a["label"]
+		l.custom_minimum_size = Vector2(300, 0)
+		row.add_child(l)
+		for slot in [Model.SLOT_KB, Model.SLOT_PAD]:
+			if not a.has(slot):
+				var spacer := Control.new()
+				spacer.custom_minimum_size = Vector2(190, 0)
+				row.add_child(spacer)
+				continue
+			var b := Button.new()
+			b.custom_minimum_size = Vector2(180, 36)
+			b.pressed.connect(_start_capture.bind(a["id"], slot))
+			row.add_child(b)
+			_binding_buttons["%s:%s" % [a["id"], slot]] = b
+		page.add_child(row)
+	var reset := Button.new()
+	reset.text = "Rétablir les commandes par défaut"
+	reset.pressed.connect(func() -> void: Settings.reset_bindings())
+	page.add_child(reset)
+
+
+func _start_capture(action_id: String, slot: String) -> void:
+	_capturing_action = action_id
+	_capturing_slot = slot
+	_hint.text = "Appuyez sur la nouvelle commande… (Échap pour annuler)"
+	_refresh_labels()
+
+
+func _refresh_labels() -> void:
+	for key: String in _binding_buttons:
+		var parts := key.split(":")
+		var b: Button = _binding_buttons[key]
+		if is_capturing() and parts[0] == _capturing_action and parts[1] == _capturing_slot:
+			b.text = "…"
+		else:
+			b.text = Settings.binding_label(parts[0], parts[1])
+
+
+# --- Vidéo -----------------------------------------------------------------------
+
+func _build_video() -> void:
+	var page := _page("Vidéo")
+	_option(page, "Mode d'affichage", WINDOW_MODES, int(Settings.video["window_mode"]), func(i: int) -> void: Settings.set_video("window_mode", i))
+	_check(page, "Synchronisation verticale", bool(Settings.video["vsync"]), func(on: bool) -> void: Settings.set_video("vsync", on))
+	var caps: Array = []
+	for c in FPS_CAPS:
+		caps.append("Illimité" if c == 0 else "%d FPS" % c)
+	_option(page, "Limite d'images/s", caps, maxi(0, FPS_CAPS.find(int(Settings.video["fps_cap"]))), func(i: int) -> void: Settings.set_video("fps_cap", FPS_CAPS[i]))
+	_option(page, "Anticrénelage (MSAA)", MSAA, int(Settings.video["msaa_3d"]), func(i: int) -> void: Settings.set_video("msaa_3d", i))
+	_slider(page, "Échelle de rendu 3D", 0.5, 1.0, 0.05, float(Settings.video["scale_3d"]), func(v: float) -> void: Settings.set_video("scale_3d", v))
+	_slider(page, "Champ de vision", 60.0, 110.0, 1.0, float(Settings.video["fov"]), func(v: float) -> void: Settings.set_video("fov", v))
+	_option(page, "Ombres", SHADOWS, int(Settings.video["shadows"]), func(i: int) -> void: Settings.set_video("shadows", i))
+	_check(page, "Occlusion ambiante (SSAO)", bool(Settings.video["ssao"]), func(on: bool) -> void: Settings.set_video("ssao", on))
+	_check(page, "Halo lumineux (glow)", bool(Settings.video["glow"]), func(on: bool) -> void: Settings.set_video("glow", on))
+
+
+func _build_audio() -> void:
+	var page := _page("Audio")
+	for pair in [["Volume général", "master"], ["Musique", "music"], ["Effets", "sfx"], ["Interface", "ui"]]:
+		var key: String = pair[1]
+		_slider(page, pair[0], 0.0, 1.0, 0.05, float(Settings.audio[key]), func(v: float) -> void: Settings.set_audio(key, v))
+
+
+func _build_gameplay() -> void:
+	var page := _page("Jeu")
+	_slider(page, "Sensibilité souris", 0.0005, 0.008, 0.0001, float(Settings.gameplay["mouse_sensitivity"]), func(v: float) -> void: Settings.set_gameplay("mouse_sensitivity", v))
+	_slider(page, "Sensibilité manette", 0.5, 6.0, 0.1, float(Settings.gameplay["gamepad_sensitivity"]), func(v: float) -> void: Settings.set_gameplay("gamepad_sensitivity", v))
+	_check(page, "Inverser l'axe vertical", bool(Settings.gameplay["invert_y"]), func(on: bool) -> void: Settings.set_gameplay("invert_y", on))
+	_slider(page, "Secousse de l'écran", 0.0, 1.0, 0.05, float(Settings.gameplay["screen_shake"]), func(v: float) -> void: Settings.set_gameplay("screen_shake", v))
+	_check(page, "Arrêt sur image à l'impact", bool(Settings.gameplay["hitstop"]), func(on: bool) -> void: Settings.set_gameplay("hitstop", on))
+
+
+# --- Widgets ---------------------------------------------------------------------
+
+func _row(parent: Control, text: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	var l := Label.new()
+	l.text = text
+	l.custom_minimum_size = Vector2(300, 0)
+	row.add_child(l)
+	parent.add_child(row)
+	return row
+
+
+func _slider(parent: Control, text: String, lo: float, hi: float, step: float, value: float, on_change: Callable) -> void:
+	var row := _row(parent, text)
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = step
+	s.value = value
+	s.custom_minimum_size = Vector2(300, 32)
+	s.value_changed.connect(on_change)
+	row.add_child(s)
+
+
+func _check(parent: Control, text: String, on: bool, on_change: Callable) -> void:
+	var row := _row(parent, text)
+	var c := CheckButton.new()
+	c.button_pressed = on
+	c.toggled.connect(on_change)
+	row.add_child(c)
+
+
+func _option(parent: Control, text: String, items: Array, selected: int, on_change: Callable) -> void:
+	var row := _row(parent, text)
+	var o := OptionButton.new()
+	o.custom_minimum_size = Vector2(220, 34)
+	for it in items:
+		o.add_item(str(it))
+	o.selected = selected
+	o.item_selected.connect(on_change)
+	row.add_child(o)

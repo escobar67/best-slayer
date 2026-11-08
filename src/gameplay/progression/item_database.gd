@@ -4,7 +4,9 @@ extends RefCounted
 
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const LootOffer := preload("res://src/gameplay/items/loot_offer.gd")
 const ITEMS_PATH := "res://assets/data/loot_items.json"
+const UNIQUE_SLOT := "__unique__"
 
 static var _unique_counter := 0
 
@@ -24,33 +26,28 @@ static func special_param(special: String, key: String, default_value: float) ->
 	return float(values.get(key, default_value))
 
 
-## Tire `count` objets différents, en respectant les raretés et les limites d'exemplaires.
-## min_rarity : rareté minimale des cartes (récompense de boss = "epique").
-static func roll_choices(count: int, inventory: Dictionary, stream_name := "loot:1", min_rarity := "") -> Array:
+## Tire `count` objets différents (GDD Objets & raretés F1, F2) via LootOffer : raretés pondérées et décalées
+## par la Chance (`luck`), limites d'exemplaires respectées. min_rarity : rareté minimale (récompense de boss = "epique").
+## Les Uniques sont générés au moment où leur rareté est tirée.
+static func roll_choices(count: int, inventory: Dictionary, stream_name := "loot:1", min_rarity := "", luck := 0.0) -> Array:
 	var rng = Rng.stream(stream_name)
-	var items: Array = data().get("items", [])
+	var all: Dictionary = data()
+	var rarities: Dictionary = (all.get("rarities", {}) as Dictionary).duplicate(true)
+	var keys: Array = LootOffer.RARITIES
+	var start := maxi(keys.find(min_rarity), 0) if min_rarity != "" else 0
+	for i in start:
+		(rarities[keys[i]] as Dictionary)["weight"] = 0
+	var items: Array = (all.get("items", []) as Array).duplicate()
+	items.append({"id": UNIQUE_SLOT, "rarity": "unique"})
+	var ids := LootOffer.generate(rng, rarities, items, inventory, luck, "", count)
 	var result: Array = []
-	var used := {}
-	var guard := 0
-	while result.size() < count and guard < 300:
-		guard += 1
-		var rarity := _roll_rarity(rng, min_rarity)
-		if rarity == "unique":
-			result.append(generate_unique())
-			continue
-		var pool: Array = []
-		for item: Dictionary in items:
-			var id := str(item.get("id", ""))
-			if str(item.get("rarity", "")) != rarity or used.has(id):
-				continue
-			if int(inventory.get(id, 0)) >= int(item.get("max_stacks", 99)):
-				continue
-			pool.append(item)
-		if pool.is_empty():
-			continue
-		var picked: Dictionary = rng.pick(pool)
-		used[str(picked["id"])] = true
-		result.append(picked)
+	var by_id := {}
+	for item: Dictionary in all.get("items", []):
+		by_id[str(item["id"])] = item
+	for id in ids:
+		result.append(generate_unique() if id == UNIQUE_SLOT else by_id[id])
+	while result.size() < count:
+		result.append(generate_unique())
 	return result
 
 
@@ -104,7 +101,7 @@ static func describe(item_stats: Dictionary, special: String) -> String:
 	for key: String in item_stats:
 		var value := float(item_stats[key])
 		var label := str(labels.get(key, key))
-		if key.ends_with("_mult") or key == "crit_chance" or key == "armor":
+		if key.ends_with("_mult") or key == "crit_chance":
 			lines.append("%+d %% %s" % [roundi(value * 100.0), label])
 		else:
 			lines.append("%+d %s" % [roundi(value), label])

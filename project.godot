@@ -21,6 +21,8 @@ ProfileService="*res://src/core/profile_service.gd"
 Audio="*res://src/core/audio_service.gd"
 MatchSettings="*res://src/core/match_settings.gd"
 Feedback="*res://src/core/feedback_service.gd"
+Settings="*res://src/core/settings_service.gd"
+Music="*res://src/core/music_service.gd"
 
 [display]
 

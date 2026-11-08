@@ -3,25 +3,22 @@ extends CanvasLayer
 ## Solo : le jeu est figé. Reprendre · Options (volumes, secousse) · Abandonner (= défaite) · Quitter.
 ## Les options sont gardées dans user://settings.cfg.
 
-const SETTINGS_PATH := "user://settings.cfg"
+const OptionsMenu := preload("res://src/ui/options_menu.gd")
 
 var wave_manager: Node
 var _root: Control
 var _main: VBoxContainer
-var _options: VBoxContainer
+var _options: VBoxContainer  # OptionsMenu
 var _confirm: VBoxContainer
 var _open := false
 var _paused_by_me := false
-var _settings := ConfigFile.new()
 var _suspend_button: Button
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 20
-	_settings.load(SETTINGS_PATH)
 	_build()
-	_apply_settings()
 	_root.visible = false
 
 
@@ -29,6 +26,8 @@ func _input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"):
 		return
 	if _open:
+		if _options.visible and _options.is_capturing():
+			return  # Échap annule la capture (géré par le menu d'options)
 		if _options.visible or _confirm.visible:
 			_show(_main)
 		else:
@@ -95,21 +94,9 @@ func _build() -> void:
 		get_tree().paused = false
 		get_tree().change_scene_to_file("res://src/ui/main_menu.tscn"))
 	_button(_main, "Quitter le jeu", func() -> void: get_tree().quit())
-	_options = _panel(stack, "OPTIONS")
-	_slider(_options, "Volume général", "audio", "master", "Master")
-	_slider(_options, "Musique", "audio", "music", "Musique")
-	_slider(_options, "Effets", "audio", "sfx", "Effets")
-	_slider(_options, "Interface", "audio", "ui", "Interface")
-	_slider(_options, "Secousse de l'écran", "feedback", "shake", "")
-	var hs := CheckButton.new()
-	hs.text = "Arrêt sur image à l'impact"
-	hs.button_pressed = bool(_settings.get_value("feedback", "hitstop", true))
-	hs.toggled.connect(func(on: bool) -> void:
-		_settings.set_value("feedback", "hitstop", on)
-		_settings.save(SETTINGS_PATH)
-		_apply_settings())
-	_options.add_child(hs)
-	_button(_options, "Retour", func() -> void: _show(_main))
+	_options = OptionsMenu.new()
+	stack.add_child(_options)
+	_options.closed.connect(func() -> void: _show(_main))
 	_confirm = _panel(stack, "ABANDONNER ?")
 	var warn := Label.new()
 	warn.text = "La partie comptera comme une défaite."
@@ -141,39 +128,6 @@ func _button(parent: Control, text: String, action: Callable) -> void:
 	b.add_theme_font_size_override("font_size", 22)
 	b.pressed.connect(action)
 	parent.add_child(b)
-
-
-func _slider(parent: Control, text: String, section: String, key: String, bus: String) -> void:
-	var row := HBoxContainer.new()
-	var l := Label.new()
-	l.text = text
-	l.custom_minimum_size = Vector2(200, 0)
-	row.add_child(l)
-	var s := HSlider.new()
-	s.min_value = 0.0
-	s.max_value = 1.0
-	s.step = 0.05
-	s.custom_minimum_size = Vector2(220, 32)
-	s.value = float(_settings.get_value(section, key, 1.0))
-	s.value_changed.connect(func(v: float) -> void:
-		_settings.set_value(section, key, v)
-		_settings.save(SETTINGS_PATH)
-		_apply_settings())
-	row.add_child(s)
-	parent.add_child(row)
-
-
-func _apply_settings() -> void:
-	for pair in [["master", "Master"], ["music", "Musique"], ["sfx", "Effets"], ["ui", "Interface"]]:
-		var idx := AudioServer.get_bus_index(pair[1])
-		if idx == -1:
-			continue
-		var v := float(_settings.get_value("audio", pair[0], 1.0))
-		AudioServer.set_bus_mute(idx, v <= 0.001)
-		AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(v, 0.001)))
-	Feedback.enabled = bool(_settings.get_value("feedback", "hitstop", true))
-	for hero in get_tree().get_nodes_in_group("player"):
-		hero.set("shake_strength", 0.35 * float(_settings.get_value("feedback", "shake", 1.0)))
 
 
 func _abandon() -> void:

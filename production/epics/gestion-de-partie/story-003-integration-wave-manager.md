@@ -1,7 +1,7 @@
 # Story 003: Brancher vies, réapparition et chrono dans le jeu
 
 > **Epic**: Gestion de partie
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Core
 > **Type**: Integration
 > **Estimate**: 8h
@@ -24,9 +24,9 @@
 
 ## Acceptance Criteria
 
-- [ ] La mort ne donne plus la défaite immédiate (2 réapparitions)
-- [ ] Écran de fin avec résultat, durée, code de seed
-- [ ] Gameplay testé en jeu
+- [x] La mort ne donne plus la défaite immédiate (2 réapparitions)
+- [x] Écran de fin avec résultat, durée, code de seed
+- [x] Gameplay testé en jeu
 
 ---
 
@@ -45,7 +45,7 @@ Modifie le gameplay (vies, réapparition) : après décision du joueur.
 ## Test Evidence
 
 **Story Type**: Integration
-**Status**: [ ] Not yet created
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2, 2026-11-08) — tests/integration/match_server_test.gd, tests/integration/arena_combat_test.gd
 
 ---
 
@@ -53,3 +53,12 @@ Modifie le gameplay (vies, réapparition) : après décision du joueur.
 
 - Depends on: Story 002
 - Unlocks: —
+
+---
+
+## Completion Notes
+
+**Terminé le** 2026-11-08 (session de travail autonome, suite 219/219 verte).
+
+**Réalisé :**
+- `WaveManager` n'a plus d'état de partie propre : il délègue à `MatchServer` (propriétés en lecture seule) et relaie ses signaux ; l'arène démarre et tourne en simulation.

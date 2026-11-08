@@ -55,14 +55,14 @@ Rationale par couche :
 | 10 | IA ennemie | Gameplay | MVP | Approved | design/gdd/ia-ennemie.md | Combat & dégâts |
 | 11 | Vagues & apparitions | Gameplay | MVP | Approved | design/gdd/vagues-et-apparitions.md | Gestion de partie, IA ennemie, Hasard à graine (RNG) |
 | 12 | Boss scriptés | Gameplay | MVP | Approved | design/gdd/boss-scriptes.md | IA ennemie, Combat & dégâts, Gestion de partie |
-| 13 | Boss adaptatifs | Gameplay | Vertical Slice | Not Started | — | Boss scriptés, Contrôleur du héros, Héros & compétences |
-| 14 | Mutateurs de partie | Gameplay | Vertical Slice | Not Started | — | Gestion de partie, Stats & modificateurs, Hasard à graine (RNG) |
-| 15 | Événements aléatoires | Gameplay | Vertical Slice | Not Started | — | Gestion de partie, Objets & raretés, Hasard à graine (RNG) |
-| 16 | Arène procédurale | Gameplay | Vertical Slice | Not Started | — | Gestion de partie, Hasard à graine (RNG) |
+| 13 | Boss adaptatifs | Gameplay | Vertical Slice | Draft | design/gdd/boss-adaptatifs.md | Boss scriptés, Contrôleur du héros, Héros & compétences |
+| 14 | Mutateurs de partie | Gameplay | Vertical Slice | Draft | design/gdd/mutateurs-de-partie.md | Gestion de partie, Stats & modificateurs, Hasard à graine (RNG) |
+| 15 | Événements aléatoires | Gameplay | Vertical Slice | Draft | design/gdd/evenements-aleatoires.md | Gestion de partie, Objets & raretés, Hasard à graine (RNG) |
+| 16 | Arène procédurale | Gameplay | Vertical Slice | Draft | design/gdd/arene-procedurale.md | Gestion de partie, Hasard à graine (RNG) |
 | 17 | Comeback | Gameplay | Alpha | Not Started | — | Gestion de partie, Objets & raretés, Stats & modificateurs |
-| 18 | Méta-progression | Progression | Vertical Slice | Not Started | — | Profil & sauvegarde |
-| 19 | Artisanat d'objets | Economy | Vertical Slice | Not Started | — | Objets & raretés, Monnaies & matériaux, Stats & modificateurs |
-| 20 | Monnaies & matériaux | Economy | Vertical Slice | Not Started | — | Objets & raretés |
+| 18 | Méta-progression | Progression | Vertical Slice | Draft | design/gdd/meta-progression.md | Profil & sauvegarde |
+| 19 | Artisanat d'objets | Economy | Vertical Slice | Draft | design/gdd/artisanat-d-objets.md | Objets & raretés, Monnaies & matériaux, Stats & modificateurs |
+| 20 | Monnaies & matériaux | Economy | Vertical Slice | Draft | design/gdd/monnaies-et-materiaux.md | Objets & raretés |
 | 21 | Profil & sauvegarde | Persistence | MVP | Approved | design/gdd/profil-et-sauvegarde.md | Données d'équilibrage |
 | 22 | Réseau multijoueur | Meta | Alpha | Not Started | — | Contrôleur du héros, Combat & dégâts, Gestion de partie, Hasard à graine (RNG) |
 | 23 | Objectifs PVP | Gameplay | Alpha | Not Started | — | Réseau multijoueur, Gestion de partie, Combat & dégâts |
@@ -71,9 +71,9 @@ Rationale par couche :
 | 26 | Écran d'amélioration | UI | MVP | Approved | design/gdd/ecran-d-amelioration.md | Objets & raretés, XP & niveaux |
 | 27 | Menus & interface du hub | UI | MVP | Approved | design/gdd/menus-et-hub.md | Gestion de partie, Profil & sauvegarde |
 | 28 | Sons & musique | Audio | MVP | Approved | design/gdd/sons-et-musique.md | Combat & dégâts |
-| 29 | PNJ du hub | Narrative | Vertical Slice | Not Started | — | Méta-progression, Menus & interface du hub |
+| 29 | PNJ du hub | Narrative | Vertical Slice | Draft | design/gdd/pnj-du-hub.md | Méta-progression, Menus & interface du hub |
 | 30 | Emotes & trolling | Meta | Alpha | Not Started | — | Réseau multijoueur |
-| 31 | Tutoriel & accessibilité | Meta | Vertical Slice | Not Started | — | Contrôleur du héros, Combat & dégâts, Menus & interface du hub |
+| 31 | Tutoriel & accessibilité | Meta | Vertical Slice | Draft | design/gdd/tutoriel-et-accessibilite.md | Contrôleur du héros, Combat & dégâts, Menus & interface du hub |
 | 32 | Sessions & classement | Meta | Alpha | Not Started | — | Réseau multijoueur, Profil & sauvegarde, Gestion de partie |
 
 Notes de périmètre (ajustements PR-SCOPE acceptés le 2026-11-07) :
@@ -226,7 +226,7 @@ tranché par ADR pendant Technical Setup, avant la production du MVP.
 | Design docs reviewed | 18 |
 | Design docs approved | 18 |
 | MVP systems designed | 18/18 |
-| Vertical Slice systems designed | 0/9 |
+| Vertical Slice systems designed | 9/9 (Draft, à valider) |
 
 ---
 

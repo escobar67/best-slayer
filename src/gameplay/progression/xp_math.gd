@@ -17,6 +17,18 @@ static func cumulative(level: int, params: Dictionary) -> int:
 	return total
 
 
+## Multiplicateur de valeur des gemmes (GDD F1) : paliers `xp_tier_minutes` → valeurs `xp_tier_values`
+## (défaut du GDD : 1 / 2 / 3 à 0 / 10 / 20 min ; les données actuelles : 1 / 1,5 / 2).
+static func value_tier(minutes: float, params: Dictionary) -> float:
+	var tiers: Array = params.get("xp_tier_minutes", [0])
+	var values: Array = params.get("xp_tier_values", [])
+	var tier := 1.0
+	for i in tiers.size():
+		if minutes >= float(tiers[i]):
+			tier = float(values[i]) if i < values.size() else float(i + 1)
+	return tier
+
+
 ## Ajoute de l'XP : le surplus est conservé, un niveau est gagné à chaque seuil franchi.
 ## Renvoie {"level": int, "xp": int, "levels_gained": int}.
 static func add_xp(level: int, xp: int, amount: int, params: Dictionary) -> Dictionary:
