@@ -1,12 +1,12 @@
 # Story 001: Mouvement relatif à la caméra et saut
 
 > **Epic**: Contrôleur du héros
-> **Status**: Ready
+> **Status**: In Progress
 > **Layer**: Foundation
 > **Type**: Logic
 > **Estimate**: M (≈ 4 h)
 > **Manifest Version**: 2026-11-08
-> **Last Updated**: —
+> **Last Updated**: 2026-11-08
 
 ## Context
 
@@ -102,3 +102,9 @@ N/A — no qa-lead specs at this tier (lean review mode); implement against the 
 
 - Depends on: `production/epics/donnees-equilibrage/story-001-chargeur-et-validation.md`
 - Unlocks: `story-002-dash.md`, `story-003-entrees-et-signaux.md`
+
+---
+
+## Implementation Status
+
+**Fait (2026-11-08)** : `src/gameplay/player/hero_movement.gd` (F1, F2, F3, F7 en fonctions pures, testées : CA-01, CA-02, CA-03). `player.gd` utilise `camera_relative_direction` (comportement identique). **Écarts avec le GDD, volontairement non modifiés pour ne pas changer la sensation de jeu** : pas de coyote time (CA-06) ; `move_speed_mult` n'est pas encore borné dans `player.gd` (CA-02) ; durées en secondes et non en ticks. À trancher avec Juan David avant de les corriger.

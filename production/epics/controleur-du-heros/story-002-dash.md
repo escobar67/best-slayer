@@ -1,12 +1,12 @@
 # Story 002: Dash : durée, invulnérabilité et recharge
 
 > **Epic**: Contrôleur du héros
-> **Status**: Ready
+> **Status**: In Progress
 > **Layer**: Foundation
 > **Type**: Logic
 > **Estimate**: S (≈ 2 h)
 > **Manifest Version**: 2026-11-08
-> **Last Updated**: —
+> **Last Updated**: 2026-11-08
 
 ## Context
 
@@ -89,3 +89,9 @@ N/A — no qa-lead specs at this tier (lean review mode); implement against the 
 
 - Depends on: `story-001-mouvement-et-saut.md`
 - Unlocks: None
+
+---
+
+## Implementation Status
+
+**Fait (2026-11-08)** : formules du dash testées (CA-04, valeurs du GDD). **Écarts** : le code a `dash_duration` = 0,16 s (≈ 9,6 ticks, 3,84 m) contre 9 ticks (0,15 s, 3,6 m) au GDD ; pas de limite « un dash en l'air » (CA-05) ; la recharge démarre bien au début du dash. À trancher avant de modifier.

@@ -41,6 +41,6 @@ Le Contrôleur du héros transforme les entrées du joueur (clavier-souris, mane
 
 | # | Story | Type | Estimate | Status |
 |---|-------|------|----------|--------|
-| 001 | [Mouvement relatif à la caméra et saut](story-001-mouvement-et-saut.md) | Logic | M | Ready |
-| 002 | [Dash : durée, invulnérabilité et recharge](story-002-dash.md) | Logic | S | Ready |
-| 003 | [InputFrame, LocalInput et signaux de mouvement](story-003-entrees-et-signaux.md) | Integration | M | Ready |
+| 001 | [Mouvement relatif à la caméra et saut](story-001-mouvement-et-saut.md) | Logic | M | In Progress |
+| 002 | [Dash : durée, invulnérabilité et recharge](story-002-dash.md) | Logic | S | In Progress |
+| 003 | [InputFrame, LocalInput et signaux de mouvement](story-003-entrees-et-signaux.md) | Integration | M | In Progress |

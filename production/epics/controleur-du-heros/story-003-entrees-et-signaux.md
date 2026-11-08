@@ -1,12 +1,12 @@
 # Story 003: InputFrame, LocalInput et signaux de mouvement
 
 > **Epic**: Contrôleur du héros
-> **Status**: Ready
+> **Status**: In Progress
 > **Layer**: Foundation
 > **Type**: Integration
 > **Estimate**: M (≈ 4 h)
 > **Manifest Version**: 2026-11-08
-> **Last Updated**: —
+> **Last Updated**: 2026-11-08
 
 ## Context
 
@@ -91,3 +91,9 @@ N/A — no qa-lead specs at this tier (lean review mode); implement against the 
 
 - Depends on: `story-001-mouvement-et-saut.md`
 - Unlocks: None
+
+---
+
+## Implementation Status
+
+**Fait (2026-11-08)** : les signaux `jumped`, `dashed`, `landed` existent (testé). **Reste** : `dashed(direction)` sans paramètre aujourd'hui ; `InputFrame` / `LocalInput` (ADR-0010) non créés, à faire avec le `MatchServer`.

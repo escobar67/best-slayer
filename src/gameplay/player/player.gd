@@ -8,6 +8,7 @@ const BoomerangScript := preload("res://src/gameplay/player/boomerang.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const Fx := preload("res://src/core/fx.gd")
+const HeroMovement := preload("res://src/gameplay/player/hero_movement.gd")
 
 signal dashed
 signal jumped
@@ -200,7 +201,7 @@ func _physics_process(delta: float) -> void:
 
 func _get_move_direction() -> Vector3:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	return Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, pivot.rotation.y)
+	return HeroMovement.camera_relative_direction(input, pivot.rotation.y)
 
 
 func _process_movement(delta: float, input_dir: Vector3) -> void:
