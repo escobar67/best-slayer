@@ -11,7 +11,7 @@ Engine: Godot 4.7
 | Stats & modificateurs | Core | Stats & modificateurs | stats-et-modificateurs.md | 4 stories (3 complètes) | Ready |
 | Combat & dégâts | Core | Combat & dégâts | combat-et-degats.md | 5 stories (1 complète) | Ready |
 | Gestion de partie | Core | Gestion de partie | gestion-de-partie.md | Not yet created | Ready |
-| XP & niveaux | Core | XP & niveaux | xp-et-niveaux.md | Not yet created | Ready |
+| XP & niveaux | Core | XP & niveaux | xp-et-niveaux.md | 3 stories (1 complète) | Ready |
 | Objets & raretés | Core | Objets & raretés | objets-et-raretes.md | Not yet created | Ready |
 | Profil & sauvegarde | Core | Profil & sauvegarde | profil-et-sauvegarde.md | Not yet created | Ready |
 | Héros & compétences | Feature | Héros & compétences | heros-et-competences.md | Not yet created | Ready |

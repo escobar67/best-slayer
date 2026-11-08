@@ -1,0 +1,38 @@
+extends RefCounted
+## Courbe d'XP et gain de niveaux (GDD XP & niveaux, F2, F3). Fonctions pures ;
+## les paramètres viennent de assets/data/progression.json.
+
+
+## Coût pour passer du niveau `level` au suivant : base + growth × (level − 1) + late × max(0, level − knee).
+static func cost(level: int, params: Dictionary) -> int:
+	return int(params.get("xp_base", 4)) + int(params.get("xp_growth", 2)) * (level - 1) \
+			+ int(params.get("xp_late_growth", 0)) * maxi(0, level - int(params.get("xp_knee", 5)))
+
+
+## XP cumulée nécessaire pour avoir terminé le niveau `level`.
+static func cumulative(level: int, params: Dictionary) -> int:
+	var total := 0
+	for l in range(1, level + 1):
+		total += cost(l, params)
+	return total
+
+
+## Ajoute de l'XP : le surplus est conservé, un niveau est gagné à chaque seuil franchi.
+## Renvoie {"level": int, "xp": int, "levels_gained": int}.
+static func add_xp(level: int, xp: int, amount: int, params: Dictionary) -> Dictionary:
+	var max_level := int(params.get("max_level", 30))
+	var gained := 0
+	xp += amount
+	while level < max_level and xp >= cost(level, params):
+		xp -= cost(level, params)
+		level += 1
+		gained += 1
+	if level >= max_level:
+		xp = 0
+	return {"level": level, "xp": xp, "levels_gained": gained}
+
+
+## F3 : bonus fixe d'un niveau gagné, à poser dans le StatBlock avec la source « level ».
+static func level_bonus(params: Dictionary) -> Dictionary:
+	return {"max_health_flat": float(params.get("level_bonus_health", 3.0)),
+			"damage_add": float(params.get("level_bonus_damage_add", 0.015))}

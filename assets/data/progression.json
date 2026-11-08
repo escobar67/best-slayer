@@ -4,5 +4,10 @@
 	"xp_growth": 2,
 	"rerolls_per_game": 3,
 	"choices_per_level": 3,
-	"pickup_radius": 3.0
+	"pickup_radius": 3.0,
+	"xp_late_growth": 7,
+	"xp_knee": 5,
+	"max_level": 30,
+	"level_bonus_health": 3.0,
+	"level_bonus_damage_add": 0.015
 }
