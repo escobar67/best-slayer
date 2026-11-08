@@ -244,6 +244,23 @@ formulas:
     notes: "Poids de base 550/280/100/50/20/15 (commun..unique), fixes pendant la partie."
     added: 2026-11-07
     revised: ""
+  - name: xp_curve
+    status: active
+    source: design/gdd/xp-et-niveaux.md
+    referenced_by:
+      - design/gdd/xp-et-niveaux.md
+      - design/gdd/objets-et-raretes.md
+    variables:
+      - level_ups_done
+      - xp_base
+      - xp_growth
+      - xp_late_growth
+      - xp_knee
+    output_range: [4, 3028]
+    expression: "cost(n) = 2n + 2 + 7*max(0, n-5); cumulative(n) = n^2 + 3n + 3.5*m*(m+1), m = max(0, n-5)"
+    notes: "n = montées déjà faites ; niveau max 30 ; cible 20-25 montées en 30 min."
+    added: 2026-11-07
+    revised: ""
 # Example:
 #
 # formulas:
@@ -332,6 +349,25 @@ constants:
     unit: relances par joueur et par partie
     added: 2026-11-07
     revised: ""
+  - name: xp_share_distance
+    status: active
+    source: design/gdd/xp-et-niveaux.md
+    referenced_by:
+      - design/gdd/xp-et-niveaux.md
+    value: 15
+    unit: m (valeur complète à chaque coéquipier vivant dans le rayon)
+    added: 2026-11-07
+    revised: ""
+  - name: level_bonus
+    status: active
+    source: design/gdd/xp-et-niveaux.md
+    referenced_by:
+      - design/gdd/xp-et-niveaux.md
+      - design/gdd/stats-et-modificateurs.md
+    value: "+3 max_health (flat), +0.015 damage (add)"
+    unit: par montée de niveau (0,25 point de puissance)
+    added: 2026-11-07
+    revised: ""
   - name: physics_tick_rate
     status: active
     source: design/gdd/controleur-du-heros.md
@@ -340,6 +376,196 @@ constants:
     value: 60
     unit: Hz
     added: 2026-11-07
+    revised: ""
+
+  - name: solo_respawns
+    status: active
+    source: design/gdd/gestion-de-partie.md
+    referenced_by:
+      - design/gdd/gestion-de-partie.md
+    value: 2
+    unit: respawns
+    added: 2026-11-07
+    revised: ""
+
+  - name: respawn_invulnerability_ticks
+    status: active
+    source: design/gdd/gestion-de-partie.md
+    referenced_by:
+      - design/gdd/gestion-de-partie.md
+    value: 120
+    unit: ticks
+    added: 2026-11-07
+    revised: ""
+
+  - name: safe_spawn_enemy_distance
+    status: active
+    source: design/gdd/gestion-de-partie.md
+    referenced_by:
+      - design/gdd/gestion-de-partie.md
+    value: 10
+    unit: m
+    added: 2026-11-07
+    revised: ""
+
+  - name: match_hard_cap
+    status: active
+    source: design/gdd/gestion-de-partie.md
+    referenced_by:
+      - design/gdd/gestion-de-partie.md
+    value: 40
+    unit: min
+    added: 2026-11-07
+    revised: ""
+
+  - name: backup_count
+    status: active
+    source: design/gdd/profil-et-sauvegarde.md
+    referenced_by:
+      - design/gdd/profil-et-sauvegarde.md
+    value: 3
+    unit: files
+    added: 2026-11-08
+    revised: ""
+
+  - name: history_size
+    status: active
+    source: design/gdd/profil-et-sauvegarde.md
+    referenced_by:
+      - design/gdd/profil-et-sauvegarde.md
+    value: 20
+    unit: matches
+    added: 2026-11-08
+    revised: ""
+
+  - name: min_telegraph_ticks
+    status: active
+    source: design/gdd/ia-ennemie.md
+    referenced_by:
+      - design/gdd/ia-ennemie.md
+    value: 24
+    unit: ticks
+    added: 2026-11-08
+    revised: ""
+
+  - name: max_live_enemies
+    status: active
+    source: design/gdd/ia-ennemie.md
+    referenced_by:
+      - design/gdd/ia-ennemie.md
+    value: 60
+    unit: enemies
+    added: 2026-11-08
+    revised: ""
+
+  - name: elite_health_multiplier
+    status: active
+    source: design/gdd/ia-ennemie.md
+    referenced_by:
+      - design/gdd/ia-ennemie.md
+    value: 5
+    unit: x
+    added: 2026-11-08
+    revised: ""
+
+  - name: health_growth_per_wave
+    status: active
+    source: design/gdd/vagues-et-apparitions.md
+    referenced_by:
+      - design/gdd/vagues-et-apparitions.md
+    value: 0.12
+    unit: ratio
+    added: 2026-11-08
+    revised: ""
+
+  - name: coop_enemy_scale_per_player
+    status: active
+    source: design/gdd/vagues-et-apparitions.md
+    referenced_by:
+      - design/gdd/vagues-et-apparitions.md
+    value: 0.6
+    unit: ratio
+    added: 2026-11-08
+    revised: ""
+
+  - name: spawn_min_distance
+    status: active
+    source: design/gdd/vagues-et-apparitions.md
+    referenced_by:
+      - design/gdd/vagues-et-apparitions.md
+    value: 8
+    unit: m
+    added: 2026-11-08
+    revised: ""
+
+  - name: ultimate_charge_max
+    status: active
+    source: design/gdd/heros-et-competences.md
+    referenced_by:
+      - design/gdd/heros-et-competences.md
+    value: 100
+    unit: points
+    added: 2026-11-08
+    revised: ""
+
+  - name: hero_power_band
+    status: active
+    source: design/gdd/heros-et-competences.md
+    referenced_by:
+      - design/gdd/heros-et-competences.md
+    value: 0.05
+    unit: ratio
+    added: 2026-11-08
+    revised: ""
+
+  - name: boss_min_telegraph_ticks
+    status: active
+    source: design/gdd/boss-scriptes.md
+    referenced_by:
+      - design/gdd/boss-scriptes.md
+    value: 30
+    unit: ticks
+    added: 2026-11-08
+    revised: ""
+
+  - name: boss_stagger_threshold
+    status: active
+    source: design/gdd/boss-scriptes.md
+    referenced_by:
+      - design/gdd/boss-scriptes.md
+    value: 100
+    unit: points
+    added: 2026-11-08
+    revised: ""
+
+  - name: hitstop_budget_ms_per_s
+    status: active
+    source: design/gdd/feedback-et-juice.md
+    referenced_by:
+      - design/gdd/feedback-et-juice.md
+    value: 120
+    unit: ms
+    added: 2026-11-08
+    revised: ""
+
+  - name: max_audio_voices
+    status: active
+    source: design/gdd/sons-et-musique.md
+    referenced_by:
+      - design/gdd/sons-et-musique.md
+    value: 48
+    unit: voices
+    added: 2026-11-08
+    revised: ""
+
+  - name: offer_input_guard
+    status: active
+    source: design/gdd/ecran-d-amelioration.md
+    referenced_by:
+      - design/gdd/ecran-d-amelioration.md
+    value: 0.3
+    unit: s
+    added: 2026-11-08
     revised: ""
 
 # Example:

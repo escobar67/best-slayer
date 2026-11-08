@@ -1,0 +1,13 @@
+extends Node
+## Fichier piège : le lint RNG doit signaler chacune de ces lignes (ne jamais l'exécuter).
+
+func trap() -> void:
+	var a := randf()
+	var b := randi()
+	var c := randf_range(0.0, 1.0)
+	var d := randi_range(1, 6)
+	randomize()
+	var e := [1, 2, 3]
+	e.shuffle()
+	var f: Variant = e.pick_random()
+	var g := RandomNumberGenerator.new()

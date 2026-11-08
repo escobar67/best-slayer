@@ -1,6 +1,6 @@
 # Stats & modificateurs
 
-> **Status**: Designed
+> **Status**: Approved
 > **Author**: Juan David + Claude (agents : systems-designer, qa-lead)
 > **Last Updated**: 2026-11-07 (révision : résistances par type)
 > **Last Verified**: 2026-11-07
@@ -256,6 +256,6 @@ CA-11 à 13 **Integration** (bloquants, harnais multi-combattants et serveur/cli
 
 ## Open Questions
 
-1. Les montées de niveau donnent-elles des stats en plus des objets ? (GDD XP & niveaux)
+1. ~~Les montées de niveau donnent-elles des stats ?~~ **Résolu** (GDD XP & niveaux) : +3 PV max (flat) et +1,5 % dégâts (add) par niveau, source `level`.
 2. Migration des données : convertir `loot_items.json` au format F7 (couches explicites), passer Cœur de Réacteur Maudit en `mult` ×1,5, Plaques de Blindage en +10 points d'armure, et la stat principale des Uniques en `mult` — à faire avec le GDD Objets & raretés.
 3. Faut-il des plafonds différents en PVP et en PVE (ex. armure) ? À revoir avec Sessions & classement (32).

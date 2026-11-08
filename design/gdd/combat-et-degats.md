@@ -11,7 +11,7 @@ verified-by: Juan David
 > `src/gameplay/player/player.gd` and `src/gameplay/enemies/` on `2026-11-07`, at commit `8015566`, plus the
 > author's decisions of 2026-11-07. Where this document and the code disagree, do not assume the document is the requirement.
 
-> **Status**: In Design
+> **Status**: Approved
 > **Author**: Juan David + Claude (agents : systems-designer, qa-lead)
 > **Last Updated**: 2026-11-07
 > **Last Verified**: 2026-11-07
@@ -19,9 +19,9 @@ verified-by: Juan David
 
 ## Summary
 
-[To be designed]
+Combat & dégâts est l'interface unique par laquelle tout dégât passe (héros, ennemis, boss, structures PVP) : un paquet de dégâts résolu dans un ordre fixe (invulnérabilité, critique, résistance au type, armure), des attaques en trois phases (préparation, active, récupération) mesurées en ticks à 60 Hz, un recul, un étourdissement et des événements écoutés par les autres systèmes. Le serveur fait autorité.
 
-> **Quick reference** — Layer: `Core` · Priority: `MVP` · Key deps: `[To be designed]`
+> **Quick reference** — Layer: `Core` · Priority: `MVP` · Key deps: `Contrôleur du héros, Stats & modificateurs, Hasard à graine`
 
 ## Overview
 
@@ -160,8 +160,7 @@ l'ennemi n'est pas Élite. Le finisher interrompt donc les ennemis de `kr ≤ 0,
 pas de critique, type conservé, recul 6 ; le héros devient la source ; un projectile n'est renvoyé qu'une fois.
 
 **F9 — Micro-pause d'impact (hit-stop)** : coup donné 3 ticks ; critique ou finisher 5 ticks ; coup reçu 5 ticks.
-Chevauchement : `fin = max(fin_actuelle, maintenant + d)` (jamais de remise à zéro anticipée) ; plafond de 8 ticks
-cumulés par fenêtre de 30 ticks. **En multijoueur, la micro-pause est visuelle et locale** (animation et effets
+Chevauchement : `fin = max(fin_actuelle, maintenant + d)` (jamais de remise à zéro anticipée) ; plafond glissant défini par Feedback & juice (`feedback.json`, 120 ms par seconde ; ADR-0005). **En multijoueur, la micro-pause est visuelle et locale** (animation et effets
 figés côté client, rattrapés par interpolation) ; le temps du serveur ne s'arrête jamais. `Engine.time_scale`
 n'est utilisé qu'en solo hors ligne.
 
@@ -263,7 +262,19 @@ Dans `assets/data/` (`combat_attacks.json` pour les attaques, `combat_rules.json
 
 ## Acceptance Criteria
 
-[To be designed]
+| # | Source | Critère (Étant donné / Quand / Alors) |
+|---|---|---|
+| CA-01 | F1 | **Étant donné** une base de 10, `damage` 1,0, sans critique, résistance 0 et armure 0, **quand** le coup touche, **alors** le dégât final est 10 ; avec une base à 0, aucun événement n'est émis ; avec un résultat arrondi à 0, le dégât final est 1. |
+| CA-02 | F1 étape 0 | **Étant donné** une cible en dash, en récupération, morte ou alliée, **quand** un coup la croise, **alors** il est ignoré et aucun événement `damage_taken` n'est émis. |
+| CA-03 | F1 étapes 3-4 | **Étant donné** un Rouillard (résistance physique +0,15), **quand** il reçoit 20 dégâts physiques, **alors** le dégât est 17 ; la réduction d'armure ne dépasse jamais 60 %. |
+| CA-04 | F3 | **Étant donné** `attack_speed` 1,0, **quand** le héros enchaîne les coups 1 et 2, **alors** chaque coup dure 14 ticks (3 préparation, 3 active, 8 récupération) ; le finisher dure 20 ticks (6, 4, 10). |
+| CA-05 | F3, F4 | **Étant donné** une attaque active sur 3 ticks, **quand** la zone balaie un arc de 140° sur 2,8 m, **alors** chaque cible est touchée au plus une fois par coup. |
+| CA-06 | F5, F7 | **Étant donné** un ennemi non Élite en préparation, **quand** `K × (1 − kr) ≥ 10`, **alors** sa préparation est interrompue ; un Élite n'est jamais interrompu. |
+| CA-07 | F6 | **Étant donné** un héros touché, **quand** le coup inflige des dégâts, **alors** il est étourdi 15 ticks et invulnérable 36 ticks comptés depuis l'impact. |
+| CA-08 | F8 | **Étant donné** un projectile ennemi renvoyable, **quand** une zone de frappe le croise, **alors** il repart à ×1,8 de sa vitesse avec des dégâts `base × 2 × damage` du héros qui le renvoie, et ne peut être renvoyé qu'une fois. |
+| CA-09 | R9 | **Étant donné** deux alliés, **quand** l'un frappe l'autre, **alors** aucun dégât ni recul n'est appliqué. |
+| CA-10 | F9, ADR-0005 | **Étant donné** une micro-pause en cours, **quand** un nouveau coup survient, **alors** la fin devient le maximum des deux ; le plafond glissant est celui de `feedback.json` ; la simulation du serveur n'est jamais ralentie. |
+| CA-11 | R12, ADR-0006 | **Étant donné** une partie à deux clients, **quand** un coup est résolu, **alors** seul le serveur applique les dégâts ; les clients ne font que prédire l'affichage. |
 
 ## Open Questions
 

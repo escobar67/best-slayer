@@ -1,6 +1,6 @@
 # Systems Index: Best Slayer
 
-> **Status**: Draft
+> **Status**: Approved
 > **Created**: 2026-11-07
 > **Last Updated**: 2026-11-07
 > **Source Concept**: design/gdd/game-concept.md
@@ -43,18 +43,18 @@ Rationale par couche :
 
 | # | System Name | Category | Priority | Status | Design Doc | Depends On |
 |---|-------------|----------|----------|--------|------------|------------|
-| 1 | Données d'équilibrage | Core | MVP | Designed | design/gdd/donnees-equilibrage.md | — |
-| 2 | Hasard à graine (RNG) | Core | MVP | Designed | design/gdd/hasard-a-graine.md | — |
-| 3 | Contrôleur du héros | Core | MVP | Designed | design/gdd/controleur-du-heros.md | — |
-| 4 | Stats & modificateurs | Core | MVP | Designed | design/gdd/stats-et-modificateurs.md | Données d'équilibrage |
-| 5 | Combat & dégâts | Gameplay | MVP | Designed | design/gdd/combat-et-degats.md | Contrôleur du héros, Stats & modificateurs |
-| 6 | Gestion de partie | Core | MVP | Not Started | — | Données d'équilibrage, Hasard à graine (RNG) |
-| 7 | XP & niveaux | Progression | MVP | Not Started | — | Combat & dégâts, Stats & modificateurs |
-| 8 | Objets & raretés | Economy | MVP | Designed | design/gdd/objets-et-raretes.md | Stats & modificateurs, Combat & dégâts, Hasard à graine (RNG) |
-| 9 | Héros & compétences | Gameplay | MVP | Not Started | — | Contrôleur du héros, Combat & dégâts, Stats & modificateurs |
-| 10 | IA ennemie | Gameplay | MVP | Not Started | — | Combat & dégâts |
-| 11 | Vagues & apparitions | Gameplay | MVP | Not Started | — | Gestion de partie, IA ennemie, Hasard à graine (RNG) |
-| 12 | Boss scriptés | Gameplay | MVP | Not Started | — | IA ennemie, Combat & dégâts, Gestion de partie |
+| 1 | Données d'équilibrage | Core | MVP | Approved | design/gdd/donnees-equilibrage.md | — |
+| 2 | Hasard à graine (RNG) | Core | MVP | Approved | design/gdd/hasard-a-graine.md | — |
+| 3 | Contrôleur du héros | Core | MVP | Approved | design/gdd/controleur-du-heros.md | — |
+| 4 | Stats & modificateurs | Core | MVP | Approved | design/gdd/stats-et-modificateurs.md | Données d'équilibrage |
+| 5 | Combat & dégâts | Gameplay | MVP | Approved | design/gdd/combat-et-degats.md | Contrôleur du héros, Stats & modificateurs |
+| 6 | Gestion de partie | Core | MVP | Approved | design/gdd/gestion-de-partie.md | Données d'équilibrage, Hasard à graine (RNG) |
+| 7 | XP & niveaux | Progression | MVP | Approved | design/gdd/xp-et-niveaux.md | Combat & dégâts, Stats & modificateurs |
+| 8 | Objets & raretés | Economy | MVP | Approved | design/gdd/objets-et-raretes.md | Stats & modificateurs, Combat & dégâts, Hasard à graine (RNG) |
+| 9 | Héros & compétences | Gameplay | MVP | Approved | design/gdd/heros-et-competences.md | Contrôleur du héros, Combat & dégâts, Stats & modificateurs |
+| 10 | IA ennemie | Gameplay | MVP | Approved | design/gdd/ia-ennemie.md | Combat & dégâts |
+| 11 | Vagues & apparitions | Gameplay | MVP | Approved | design/gdd/vagues-et-apparitions.md | Gestion de partie, IA ennemie, Hasard à graine (RNG) |
+| 12 | Boss scriptés | Gameplay | MVP | Approved | design/gdd/boss-scriptes.md | IA ennemie, Combat & dégâts, Gestion de partie |
 | 13 | Boss adaptatifs | Gameplay | Vertical Slice | Not Started | — | Boss scriptés, Contrôleur du héros, Héros & compétences |
 | 14 | Mutateurs de partie | Gameplay | Vertical Slice | Not Started | — | Gestion de partie, Stats & modificateurs, Hasard à graine (RNG) |
 | 15 | Événements aléatoires | Gameplay | Vertical Slice | Not Started | — | Gestion de partie, Objets & raretés, Hasard à graine (RNG) |
@@ -63,17 +63,18 @@ Rationale par couche :
 | 18 | Méta-progression | Progression | Vertical Slice | Not Started | — | Profil & sauvegarde |
 | 19 | Artisanat d'objets | Economy | Vertical Slice | Not Started | — | Objets & raretés, Monnaies & matériaux, Stats & modificateurs |
 | 20 | Monnaies & matériaux | Economy | Vertical Slice | Not Started | — | Objets & raretés |
-| 21 | Profil & sauvegarde | Persistence | MVP | Not Started | — | Données d'équilibrage |
+| 21 | Profil & sauvegarde | Persistence | MVP | Approved | design/gdd/profil-et-sauvegarde.md | Données d'équilibrage |
 | 22 | Réseau multijoueur | Meta | Alpha | Not Started | — | Contrôleur du héros, Combat & dégâts, Gestion de partie, Hasard à graine (RNG) |
 | 23 | Objectifs PVP | Gameplay | Alpha | Not Started | — | Réseau multijoueur, Gestion de partie, Combat & dégâts |
-| 24 | Feedback & juice | UI | MVP | Not Started | — | Combat & dégâts |
-| 25 | HUD de combat | UI | MVP | Not Started | — | Combat & dégâts, XP & niveaux, Vagues & apparitions |
-| 26 | Écran d'amélioration | UI | MVP | Not Started | — | Objets & raretés, XP & niveaux |
-| 27 | Menus & interface du hub | UI | MVP | Not Started | — | Gestion de partie, Profil & sauvegarde |
-| 28 | Sons & musique | Audio | MVP | Not Started | — | Combat & dégâts |
+| 24 | Feedback & juice | UI | MVP | Approved | design/gdd/feedback-et-juice.md | Combat & dégâts |
+| 25 | HUD de combat | UI | MVP | Approved | design/gdd/hud-de-combat.md | Combat & dégâts, XP & niveaux, Vagues & apparitions |
+| 26 | Écran d'amélioration | UI | MVP | Approved | design/gdd/ecran-d-amelioration.md | Objets & raretés, XP & niveaux |
+| 27 | Menus & interface du hub | UI | MVP | Approved | design/gdd/menus-et-hub.md | Gestion de partie, Profil & sauvegarde |
+| 28 | Sons & musique | Audio | MVP | Approved | design/gdd/sons-et-musique.md | Combat & dégâts |
 | 29 | PNJ du hub | Narrative | Vertical Slice | Not Started | — | Méta-progression, Menus & interface du hub |
 | 30 | Emotes & trolling | Meta | Alpha | Not Started | — | Réseau multijoueur |
 | 31 | Tutoriel & accessibilité | Meta | Vertical Slice | Not Started | — | Contrôleur du héros, Combat & dégâts, Menus & interface du hub |
+| 32 | Sessions & classement | Meta | Alpha | Not Started | — | Réseau multijoueur, Profil & sauvegarde, Gestion de partie |
 
 Notes de périmètre (ajustements PR-SCOPE acceptés le 2026-11-07) :
 - **Boss** : scriptés au MVP (12) ; l'apprentissage des habitudes du joueur arrive en tranche verticale (13).
@@ -109,7 +110,7 @@ Notes de périmètre (ajustements PR-SCOPE acceptés le 2026-11-07) :
 | **Alpha** | All features present in rough form. Complete mechanical scope, placeholder content OK. | Alpha milestone | Design THIRD |
 | **Full Vision** | Polish, edge cases, nice-to-haves, and content-complete features. | Beta / Release | Design as needed |
 
-Répartition : **MVP 18** · **Vertical Slice 9** · **Alpha 4** · Full Vision : extensions de systèmes existants (héros supplémentaires, accessibilité complète).
+Répartition : **MVP 18** · **Vertical Slice 9** · **Alpha 5** · Full Vision : extensions de systèmes existants (héros supplémentaires, accessibilité complète).
 
 > **Producer Note — PR-SCOPE: OPTIMISTIC (2026-11-07)** : vitesse du premier jour non reproductible (intégration,
 > équilibrage, quota IA, 5 h/semaine) ; aucune date fixée. Ajustements appliqués ci-dessus. Point de coupe le plus
@@ -134,7 +135,7 @@ Répartition : **MVP 18** · **Vertical Slice 9** · **Alpha 4** · Full Vision 
 21. Profil & sauvegarde — dépend seulement des données (placé ici car requis au MVP).
 
 ### Feature Layer (depends on core)
-9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22 — puis 23 Objectifs PVP (dépend de 22).
+9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22 — puis 23 Objectifs PVP et 32 Sessions & classement (dépendent de 22).
 La méta-progression (18) **fournit des données** (déblocages) que les objets (8) et les héros (9) lisent — jamais l'inverse.
 
 ### Presentation Layer (depends on features)
@@ -188,6 +189,7 @@ La méta-progression (18) **fournit des données** (déblocages) que les objets 
 | 29 | Comeback | Alpha | Feature | game-designer | M |
 | 30 | Objectifs PVP | Alpha | Feature | level-designer, game-designer | M |
 | 31 | Emotes & trolling | Alpha | Presentation | game-designer | S |
+| 32 | Sessions & classement | Alpha | Feature | network-programmer, systems-designer | M |
 
 [Effort estimates: S = 1 session, M = 2-3 sessions, L = 4+ sessions.
 A "session" is one focused design conversation producing a complete GDD.]
@@ -219,19 +221,19 @@ tranché par ADR pendant Technical Setup, avant la production du MVP.
 
 | Metric | Count |
 |--------|-------|
-| Total systems identified | 31 |
-| Design docs started | 6 |
-| Design docs reviewed | 0 |
-| Design docs approved | 0 |
-| MVP systems designed | 6/18 |
+| Total systems identified | 32 |
+| Design docs started | 18 |
+| Design docs reviewed | 18 |
+| Design docs approved | 18 |
+| MVP systems designed | 18/18 |
 | Vertical Slice systems designed | 0/9 |
 
 ---
 
 ## Next Steps
 
-- [ ] Review and approve this systems enumeration
-- [ ] Design MVP-tier systems first (use `/design-system [system-name]`, en `retrofit` pour les systèmes déjà codés)
+- [x] Review and approve this systems enumeration (approuvé le 2026-11-08)
+- [x] Design MVP-tier systems first (use `/design-system [system-name]`, en `retrofit` pour les systèmes déjà codés)
 - [ ] Run `/design-review` on each completed GDD
 - [ ] Run `/gate-check technical-setup` when MVP systems are designed
 - [ ] Validate the highest-risk systems with `/vertical-slice` before committing to Production

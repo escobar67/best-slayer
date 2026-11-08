@@ -41,7 +41,7 @@
 - **Target Framerate**: 60 fps
 - **Frame Budget**: 16.6 ms
 - **Draw Calls**: ≤ 2 000 par image (Forward+, PC milieu de gamme)
-- **Memory Ceiling**: [TO BE CONFIGURED]
+- **Memory Ceiling**: 3 072 Mo RAM et 4 096 Mo VRAM (provisoire, ADR-0012)
 
 ## Testing
 

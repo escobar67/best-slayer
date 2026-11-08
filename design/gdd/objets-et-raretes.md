@@ -11,7 +11,7 @@ verified-by: Juan David
 > `src/gameplay/progression/`, `assets/data/loot_items.json` and `player.gd` on `2026-11-07`, at commit `8015566`,
 > plus the author's decisions of 2026-11-07. Where this document and the code disagree, do not assume the document is the requirement.
 
-> **Status**: In Design
+> **Status**: Approved
 > **Author**: Juan David + Claude (agents : economy-designer / systems-designer, qa-lead)
 > **Last Updated**: 2026-11-07
 > **Last Verified**: 2026-11-07
@@ -256,7 +256,17 @@ Stats & modificateurs (4 — couches, stat `luck`), Combat & dégâts (5 — év
 
 ## Acceptance Criteria
 
-[To be designed]
+| # | Source | Critère (Étant donné / Quand / Alors) |
+|---|---|---|
+| CA-01 | F1 | **Étant donné** `luck` 0, **quand** on tire 100 000 raretés, **alors** les fréquences sont proches de 54,2 / 27,6 / 9,9 / 4,9 / 2,0 / 1,5 % (tolérance 1 point) ; à `luck` 1,0 elles sont proches de 30,6 / 31,1 / 16,7 / 11,1 / 5,6 / 5,0 %. |
+| CA-02 | R4, F2 | **Étant donné** une montée de niveau, **quand** l'offre est tirée, **alors** elle contient 3 objets distincts tirés dans le flux `loot:<slot>` du joueur. |
+| CA-03 | R5 | **Étant donné** 3 relances par partie, **quand** le joueur relance, **alors** les 3 objets sont remplacés par un tirage du flux `loot_reroll:<slot>` sans changer les offres déjà tirées ; à 0 relance restante, la relance est refusée. |
+| CA-04 | ADR-0007 | **Étant donné** la même graine et les mêmes choix, **quand** deux parties sont jouées, **alors** les offres proposées sont identiques. |
+| CA-05 | F3 | **Étant donné** un objet de rareté commune, rare, super rare, épique ou légendaire, **quand** son budget de points est calculé, **alors** il vaut 1, 2, 3, 5 ou 8 (tolérance ±25 %). |
+| CA-06 | R9, F4 | **Étant donné** un Unique généré, **quand** son budget est calculé, **alors** il ne dépasse jamais celui d'un légendaire. |
+| CA-07 | R7 | **Étant donné** un objet à `max_stacks` borné, **quand** le joueur atteint la limite, **alors** l'objet n'est plus proposé. |
+| CA-08 | R8 | **Étant donné** l'objet Dague Phase, **quand** le héros dashe, **alors** l'effet `dash_echo` se déclenche via le signal de Combat ou du contrôleur. |
+| CA-09 | R10, R11 | **Étant donné** la fin d'une partie, **quand** elle se termine, **alors** inventaire, offres en attente et relances disparaissent ; en multijoueur, seul le serveur tire les offres et valide le choix. |
 
 ## Open Questions
 

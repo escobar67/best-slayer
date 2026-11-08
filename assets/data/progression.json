@@ -1,4 +1,5 @@
 {
+	"schema_version": 1,
 	"xp_base": 4,
 	"xp_growth": 2,
 	"rerolls_per_game": 3,

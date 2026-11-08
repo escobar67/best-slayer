@@ -1,6 +1,6 @@
 # Hasard à graine (RNG)
 
-> **Status**: Designed
+> **Status**: Approved
 > **Author**: Juan David + Claude (agents : systems-designer, qa-lead)
 > **Last Updated**: 2026-11-07
 > **Last Verified**: 2026-11-07

@@ -1,0 +1,30 @@
+{
+	"comment": "F2 du GDD Hasard, calcul\u00e9 en Python.",
+	"cases": [
+		{
+			"master_hi": 0,
+			"master_lo": 0,
+			"code": "BS-00000-00000-000N"
+		},
+		{
+			"master_hi": 0,
+			"master_lo": 1,
+			"code": "BS-00000-00000-001F"
+		},
+		{
+			"master_hi": 2147483648,
+			"master_lo": 0,
+			"code": "BS-80000-00000-000W"
+		},
+		{
+			"master_hi": 4294967295,
+			"master_lo": 4294967295,
+			"code": "BS-FZZZZ-ZZZZZ-ZZZ2"
+		},
+		{
+			"master_hi": 19088743,
+			"master_lo": 2309737967,
+			"code": "BS-028T5-CY4TQ-KFFN"
+		}
+	]
+}

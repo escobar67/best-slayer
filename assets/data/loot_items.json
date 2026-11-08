@@ -1,4 +1,5 @@
 {
+	"schema_version": 1,
 	"version": 1,
 	"rarities": {
 		"commun": { "label": "Commun", "color": "#b8b8b8", "weight": 55 },

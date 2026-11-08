@@ -1,0 +1,91 @@
+# Story 002: Dash : durée, invulnérabilité et recharge
+
+> **Epic**: Contrôleur du héros
+> **Status**: Ready
+> **Layer**: Foundation
+> **Type**: Logic
+> **Estimate**: S (≈ 2 h)
+> **Manifest Version**: 2026-11-08
+> **Last Updated**: —
+
+## Context
+
+**GDD**: `design/gdd/controleur-du-heros.md`
+**Requirement**: `TR-controleur-001`
+*(Requirement text lives in `docs/architecture/tr-registry.yaml` — read fresh at review time)*
+
+**ADR Governing Implementation**: ADR-0006: Simulation à tick fixe 60 Hz avec serveur qui fait autorité
+**ADR Decision Summary**: Simulation de gameplay à 60 Hz fixe dans `_physics_process`, serveur (local en solo) détenteur de l'état et du hasard, clients qui envoient leurs entrées.
+**ADR Version**: 2026-11-08
+
+**Engine**: Godot 4.7 | **Risk**: HIGH
+**Engine Notes**: API réseau 4.7 à prototyper à 2 joueurs avant l'Alpha ; non utilisée dans cette story.
+
+**Control Manifest Rules (this layer)**:
+- Required: Toute valeur d'équilibrage vit dans `assets/data/` ; lire par `GameData.get_domain(name)` (lecture seule)
+- Forbidden: Modifier un dictionnaire renvoyé par `GameData`
+- Guardrail: GameData : chargement < 50 ms et < 2 Mo
+
+---
+
+## Acceptance Criteria
+
+*From GDD `design/gdd/controleur-du-heros.md`, scoped to this story:*
+
+- [ ] Dash par défaut : 9 ticks à 24 m/s (≈ 3,6 m), invulnérable pendant le dash, recharge démarrée au début (CA-04).
+- [ ] Un dash aérien déjà utilisé est refusé en l'air et rechargé à l'atterrissage (CA-05).
+
+---
+
+## Implementation Notes
+
+Le dash est une machine d'états en ticks (pas de `Timer`). L'invulnérabilité est exposée à `Combat` par `is_dashing`.
+
+---
+
+## Out of Scope
+
+*Handled by neighbouring stories — do not implement here:*
+
+- Entrées et signaux (story 003).
+
+---
+
+## Files
+
+- `src/gameplay/player/hero_dash.gd`
+- `tests/unit/controller/hero_dash_test.gd`
+
+---
+
+## QA Test Cases
+
+N/A — no qa-lead specs at this tier (lean review mode); implement against the Acceptance Criteria above. Squelette de tests :
+
+- **AC-1**: Dash par défaut : 9 ticks à 24 m/s (≈ 3,6 m), invulnérable pendant le dash, recharge démarrée au début (CA-04).
+  - Given: dash par défaut
+  - When: le dash est déclenché
+  - Then: durée, distance et invulnérabilité attendues
+  - Edge cases: valeurs limites du GDD
+- **AC-2**: Un dash aérien déjà utilisé est refusé en l'air et rechargé à l'atterrissage (CA-05).
+  - Given: dash aérien utilisé
+  - When: le héros est encore en l'air
+  - Then: second dash refusé
+  - Edge cases: valeurs limites du GDD
+
+---
+
+## Test Evidence
+
+**Story Type**: Logic
+**Required evidence**:
+- Logic: `tests/unit/controller/hero_dash_test.gd` — must exist and pass
+
+**Status**: [ ] Not yet created
+
+---
+
+## Dependencies
+
+- Depends on: `story-001-mouvement-et-saut.md`
+- Unlocks: None

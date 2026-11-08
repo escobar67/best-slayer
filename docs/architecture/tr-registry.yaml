@@ -38,32 +38,510 @@
 #   line in any other shape is reported as unsupported layout, with its number.
 
 version: 1
-last_updated: ""
+last_updated: "2026-11-08"
 
-requirements: []
-
-# --- EXAMPLE ENTRIES (remove when first real entries are added) ---
-#
-# - id: TR-combat-001
-#   system: combat
-#   gdd: design/gdd/combat-system.md
-#   requirement: "Player takes damage from enemies based on attack power minus defence"
-#   created: 2026-03-10
-#   revised: ""
-#   status: active
-#
-# - id: TR-combat-002
-#   system: combat
-#   gdd: design/gdd/combat-system.md
-#   requirement: "Combo window timing is 0.4 seconds between hits"
-#   created: 2026-03-10
-#   revised: "2026-04-01"
-#   status: active
-#
-# - id: TR-combat-003
-#   system: combat
-#   gdd: design/gdd/combat-system.md
-#   requirement: "Old damage formula using raw stats"
-#   created: 2026-03-10
-#   revised: ""
-#   status: "superseded-by: TR-combat-001"
+requirements:
+- id: TR-donnees-001
+  system: donnees
+  gdd: design/gdd/donnees-equilibrage.md
+  requirement: "Toute valeur d'équilibrage vit dans assets/data/ (aucun nombre de gameplay en dur dans src/)"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-donnees-002
+  system: donnees
+  gdd: design/gdd/donnees-equilibrage.md
+  requirement: "Chaque fichier déclare schema_version ; un manifeste porte data_version et content_hash"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-donnees-003
+  system: donnees
+  gdd: design/gdd/donnees-equilibrage.md
+  requirement: "Chargement unique au démarrage avec validation ; état Prêt/Dégradé ; erreurs jamais silencieuses"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-donnees-004
+  system: donnees
+  gdd: design/gdd/donnees-equilibrage.md
+  requirement: "Données en lecture seule ; connexion refusée si data_version ou content_hash diffèrent"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-donnees-005
+  system: donnees
+  gdd: design/gdd/donnees-equilibrage.md
+  requirement: "Le preset d'export inclut le filtre *.json"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-hasard-001
+  system: hasard
+  gdd: design/gdd/hasard-a-graine.md
+  requirement: "Graine maître 64 bits par partie ; flux nommés dérivés par SHA-256 (nom, emplacement)"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-hasard-002
+  system: hasard
+  gdd: design/gdd/hasard-a-graine.md
+  requirement: "Aucun hasard global dans le code de gameplay (lint) ; hasard cosmétique séparé et non semé"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-hasard-003
+  system: hasard
+  gdd: design/gdd/hasard-a-graine.md
+  requirement: "Le serveur détient seul les flux de gameplay ; les clients reçoivent les résultats"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-hasard-004
+  system: hasard
+  gdd: design/gdd/hasard-a-graine.md
+  requirement: "État de chaque flux sauvegardable et restaurable (suspension, replays)"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-hasard-005
+  system: hasard
+  gdd: design/gdd/hasard-a-graine.md
+  requirement: "Code de seed partageable lisible (génération et lecture)"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-controleur-001
+  system: controleur
+  gdd: design/gdd/controleur-du-heros.md
+  requirement: "Contrôleur CharacterBody3D (Jolt) dont la logique tourne à tick fixe 60 Hz"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-controleur-002
+  system: controleur
+  gdd: design/gdd/controleur-du-heros.md
+  requirement: "Touches remappables dès le MVP via la carte d'entrées ; clavier-souris complet, manette partielle"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-controleur-003
+  system: controleur
+  gdd: design/gdd/controleur-du-heros.md
+  requirement: "Serveur qui fait autorité sur le mouvement ; entrées horodatées et prédiction client"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-controleur-004
+  system: controleur
+  gdd: design/gdd/controleur-du-heros.md
+  requirement: "Télémétrie des actions (jumped, dashed, landed) émise en signaux"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-controleur-005
+  system: controleur
+  gdd: design/gdd/controleur-du-heros.md
+  requirement: "États imposés par Combat (ralenti, étourdi, recul, direction d'attaque) via une interface définie"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-stats-001
+  system: stats
+  gdd: design/gdd/stats-et-modificateurs.md
+  requirement: "Un bloc de stats (StatBlock) par combattant, catalogue de stats fermé"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-stats-002
+  system: stats
+  gdd: design/gdd/stats-et-modificateurs.md
+  requirement: "Modificateurs en 3 couches (plat, additif, multiplicatif) avec source, durée, plafonds et planchers"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-stats-003
+  system: stats
+  gdd: design/gdd/stats-et-modificateurs.md
+  requirement: "Recalcul à la modification (cache) ; signal stat_changed ; décomposition par source pour l'UI"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-stats-004
+  system: stats
+  gdd: design/gdd/stats-et-modificateurs.md
+  requirement: "Le serveur tient les blocs ; les clients reçoivent les valeurs finales"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-combat-001
+  system: combat
+  gdd: design/gdd/combat-et-degats.md
+  requirement: "Interface de dégâts unique (DamagePacket, Combat.apply, Hurtbox par combattant) avec ordre de résolution fixe"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-combat-002
+  system: combat
+  gdd: design/gdd/combat-et-degats.md
+  requirement: "Types de dégâts et résistances ; valeurs figées au début de l'attaque"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-combat-003
+  system: combat
+  gdd: design/gdd/combat-et-degats.md
+  requirement: "Phases d'attaque en ticks (préparation, active, récupération), zone balayée, une touche par cible"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-combat-004
+  system: combat
+  gdd: design/gdd/combat-et-degats.md
+  requirement: "Événements de combat (hit_landed, damage_taken, killed…) écoutés par plusieurs systèmes"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-combat-005
+  system: combat
+  gdd: design/gdd/combat-et-degats.md
+  requirement: "Le serveur résout zones et dégâts ; les clients jouent localement ; historique de 16 ticks (PVP)"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-combat-006
+  system: combat
+  gdd: design/gdd/combat-et-degats.md
+  requirement: "Micro-pause d'impact visuelle et locale, chevauchements prolongés, plafond glissant"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-gestion-001
+  system: gestion
+  gdd: design/gdd/gestion-de-partie.md
+  requirement: "Une partie = mode (données) + configuration ; phases, victoire, défaite, réapparitions selon le mode"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-gestion-002
+  system: gestion
+  gdd: design/gdd/gestion-de-partie.md
+  requirement: "Le serveur fait avancer les phases et décide morts, victoire et défaite (ordre du tick)"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-gestion-003
+  system: gestion
+  gdd: design/gdd/gestion-de-partie.md
+  requirement: "Pause : vraie pause en solo (simulation, délais, offres gelés) ; aucune pause en multijoueur"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-gestion-004
+  system: gestion
+  gdd: design/gdd/gestion-de-partie.md
+  requirement: "Joueur déconnecté : emplacement réservé et reconnexion possible"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-xp-001
+  system: xp
+  gdd: design/gdd/xp-et-niveaux.md
+  requirement: "Gemmes d'XP ramassées par attraction ; partage par proximité décidé côté serveur (XpDistributor)"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-xp-002
+  system: xp
+  gdd: design/gdd/xp-et-niveaux.md
+  requirement: "Progression par héros (add_xp, niveau) ; signaux xp_changed et leveled_up"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-objets-001
+  system: objets
+  gdd: design/gdd/objets-et-raretes.md
+  requirement: "Catalogue d'objets et six raretés en données JSON"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-objets-002
+  system: objets
+  gdd: design/gdd/objets-et-raretes.md
+  requirement: "Offres tirées dans loot:<slot> ; relances dans loot_reroll:<slot> ; Uniques dans uniques:<slot>"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-objets-003
+  system: objets
+  gdd: design/gdd/objets-et-raretes.md
+  requirement: "Effets spéciaux abonnés aux événements de combat (ItemEffect), cycle de vie défini"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-objets-004
+  system: objets
+  gdd: design/gdd/objets-et-raretes.md
+  requirement: "Le serveur tire les offres, valide le choix et applique l'objet"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-objets-005
+  system: objets
+  gdd: design/gdd/objets-et-raretes.md
+  requirement: "Offres en attente en multijoueur (tirées à l'ouverture, état répliqué)"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-heros-001
+  system: heros
+  gdd: design/gdd/heros-et-competences.md
+  requirement: "HeroBase = contrôleur + composants de kit (attaque, compétence, ultime, passif) configurés par heroes/<id>.json"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-heros-002
+  system: heros
+  gdd: design/gdd/heros-et-competences.md
+  requirement: "Le serveur valide lancers, recharges et jauge ; le client prédit animation et son"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-heros-003
+  system: heros
+  gdd: design/gdd/heros-et-competences.md
+  requirement: "La Lame touche à l'aller et au retour (registre de touches remis à zéro)"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-heros-004
+  system: heros
+  gdd: design/gdd/heros-et-competences.md
+  requirement: "Les objets peuvent modifier une pièce du kit sans modifier le héros"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-ia-001
+  system: ia
+  gdd: design/gdd/ia-ennemie.md
+  requirement: "EnemyBase commune ; attaques décrites par EnemyAttack et jouées par un AttackRunner"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-ia-002
+  system: ia
+  gdd: design/gdd/ia-ennemie.md
+  requirement: "Zone active balayée, un coup par cible, le dash traverse"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-ia-003
+  system: ia
+  gdd: design/gdd/ia-ennemie.md
+  requirement: "IA exécutée uniquement sur le serveur ; décision à 20 Hz (tous les 3 ticks)"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-ia-004
+  system: ia
+  gdd: design/gdd/ia-ennemie.md
+  requirement: "Variations de comportement tirées dans le flux enemy_ai"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-ia-005
+  system: ia
+  gdd: design/gdd/ia-ennemie.md
+  requirement: "Cible choisie par menace parmi les héros vivants (N joueurs, sans groupe global)"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-ia-006
+  system: ia
+  gdd: design/gdd/ia-ennemie.md
+  requirement: "Budget de performance : au plus 60 ennemis vivants dans le budget d'une image"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-vagues-001
+  system: vagues
+  gdd: design/gdd/vagues-et-apparitions.md
+  requirement: "WaveDirector : composition par budget de points, tirages dans waves et spawns"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-vagues-002
+  system: vagues
+  gdd: design/gdd/vagues-et-apparitions.md
+  requirement: "Positionnement des apparitions en anneau sur sol libre (requêtes physiques)"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-vagues-003
+  system: vagues
+  gdd: design/gdd/vagues-et-apparitions.md
+  requirement: "Plafond global de 60 ennemis vivants quel que soit le nombre de joueurs"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-boss-001
+  system: boss
+  gdd: design/gdd/boss-scriptes.md
+  requirement: "BossBase hérite d'EnemyBase ; phases par seuils de PV ; jauge de déséquilibre"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-boss-002
+  system: boss
+  gdd: design/gdd/boss-scriptes.md
+  requirement: "Toutes les attaques de boss télégraphiées au moins 30 ticks"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-boss-003
+  system: boss
+  gdd: design/gdd/boss-scriptes.md
+  requirement: "Choix des boss et des attaques dans le flux boss"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-boss-004
+  system: boss
+  gdd: design/gdd/boss-scriptes.md
+  requirement: "BossAttack et BossPhase (ressources) cohérentes avec EnemyAttack et AttackRunner"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-profil-001
+  system: profil
+  gdd: design/gdd/profil-et-sauvegarde.md
+  requirement: "Trois fichiers séparés dans user:// (profile.json, settings.cfg, suspend.json) ; écriture atomique avec 3 sauvegardes de secours"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-profil-002
+  system: profil
+  gdd: design/gdd/profil-et-sauvegarde.md
+  requirement: "Migrations de schéma vN→vN+1 en chaîne au chargement"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-profil-003
+  system: profil
+  gdd: design/gdd/profil-et-sauvegarde.md
+  requirement: "Marqueur match_in_progress ; quitter sans suspendre = défaite enregistrée"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-profil-004
+  system: profil
+  gdd: design/gdd/profil-et-sauvegarde.md
+  requirement: "Suspension solo entre deux vagues avec instantané complet (état des flux de hasard inclus)"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-profil-005
+  system: profil
+  gdd: design/gdd/profil-et-sauvegarde.md
+  requirement: "SettingsService (ConfigFile) : options appliquées et persistées"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-feedback-001
+  system: feedback
+  gdd: design/gdd/feedback-et-juice.md
+  requirement: "Effets visuels et locaux uniquement ; aucune écriture dans la simulation"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-feedback-002
+  system: feedback
+  gdd: design/gdd/feedback-et-juice.md
+  requirement: "Arrêts sur image cumulés au plus long avec plafond glissant (valeur à unifier avec Combat F9)"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-feedback-003
+  system: feedback
+  gdd: design/gdd/feedback-et-juice.md
+  requirement: "Valeurs d'effets dans feedback.json"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-feedback-004
+  system: feedback
+  gdd: design/gdd/feedback-et-juice.md
+  requirement: "Curseurs d'accessibilité (secousse, arrêt sur image, flashs) enregistrés dans les options"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-hud-001
+  system: hud
+  gdd: design/gdd/hud-de-combat.md
+  requirement: "HUD abonné aux signaux du héros local, sans lecture directe d'état"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-hud-002
+  system: hud
+  gdd: design/gdd/hud-de-combat.md
+  requirement: "Mise à l'échelle et options d'affichage (taille 75–125 %, opacité)"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-amelioration-001
+  system: amelioration
+  gdd: design/gdd/ecran-d-amelioration.md
+  requirement: "Choix et relance envoyés comme requêtes serveur ; confirmation attendue (≤ 100 ms visée)"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-amelioration-002
+  system: amelioration
+  gdd: design/gdd/ecran-d-amelioration.md
+  requirement: "Pause à l'ouverture en solo ; offre en attente sans pause en multijoueur"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-menus-001
+  system: menus
+  gdd: design/gdd/menus-et-hub.md
+  requirement: "Remappage des touches et options accessibles partout, enregistrés dans les options"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-menus-002
+  system: menus
+  gdd: design/gdd/menus-et-hub.md
+  requirement: "Tous les textes dans des fichiers de traduction (aucune chaîne en dur)"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-menus-003
+  system: menus
+  gdd: design/gdd/menus-et-hub.md
+  requirement: "Écran titre → première vague en moins de 20 s ; chargement < 5 s"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-sons-001
+  system: sons
+  gdd: design/gdd/sons-et-musique.md
+  requirement: "Autoload Audio : bus, priorités, limite de 48 voix et 4 instances par son"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-sons-002
+  system: sons
+  gdd: design/gdd/sons-et-musique.md
+  requirement: "Musique adaptative à 3 couches suivant l'intensité de la vague"
+  created: 2026-11-08
+  revised: ""
+  status: active
+- id: TR-sons-003
+  system: sons
+  gdd: design/gdd/sons-et-musique.md
+  requirement: "Événements audio décrits dans audio.json"
+  created: 2026-11-08
+  revised: ""
+  status: active

@@ -1,0 +1,171 @@
+---
+status: reverse-documented
+source: src/gameplay/player/player.gd (_hit_stop, add_shake, _squash, _flash, FOV du dash), src/core/fx.gd, src/gameplay/enemies/enemy_base.gd
+date: 2026-11-08
+verified-by: Juan David
+---
+
+# Feedback & juice
+
+> **Reverse-documented from implementation**, puis étendu : généré par `/design-system` (rétro-documentation) à partir de
+> `player.gd` (arrêt sur image, secousses, écrasement, flash, FOV), `fx.gd` (anneaux, rayons, chiffres de dégâts) et
+> `enemy_base.gd` (clignotement, pop d'apparition et de mort), le 2026-11-08, complété en mode lean (décisions par défaut
+> notées en Questions ouvertes). Quand ce document et le code ne sont pas d'accord, ne pas supposer que le document est l'exigence.
+
+> **Status**: Approved
+> **Author**: Juan David + Claude (mode lean)
+> **Last Updated**: 2026-11-08
+> **Last Verified**: 2026-11-08
+> **Implements Pillar**: Pilier 1 — Facile à prendre en main (chaque action se sent) ; sensation « juicy » demandée par l'auteur
+
+## Summary
+
+Feedback & juice rend chaque action **lourde et lisible** : arrêt sur image à l'impact, secousses d'écran, écrasement et
+étirement, flashs, chiffres de dégâts colorés par type, anneaux et traînées. Il obéit à deux règles : les **effets sont
+purement visuels et locaux** (ils ne changent jamais la simulation, indispensable en multijoueur), et un **budget de
+lisibilité** garantit que les télégraphes ennemis restent visibles au-dessus de tout le reste. Chaque effet a un curseur
+d'intensité dans les options (accessibilité).
+
+## Overview
+
+Le système écoute les événements de Combat, du Contrôleur, de l'IA, des Vagues, des Boss et des Objets, et y répond par
+des effets classés par **priorité** (télégraphes > coups reçus > coups portés > ambiance). Il fournit une bibliothèque
+d'effets réutilisables (anneau, rayon, chiffre, flash, secousse, arrêt sur image, écrasement) paramétrée par
+`assets/data/feedback.json`.
+
+## Player Fantasy
+
+« Chaque coup claque. » Le finisher fige l'image une fraction de seconde, l'écran tremble, l'ennemi blanchit et vole ; un
+critique affiche un gros chiffre jaune avec un « ! ». Et pourtant, au milieu de tout ça, on voit toujours le Rouillard
+rougir avant de bondir.
+
+## Detailed Design
+
+### Core Rules
+
+1. **Visuel et local uniquement.** Aucun effet ne modifie la simulation. L'**arrêt sur image** ne ralentit plus le jeu entier
+   (`Engine.time_scale` dans le code actuel) : il fige **l'affichage** de l'attaquant, de la cible et de la caméra
+   pendant sa durée, la simulation continue. En multijoueur, chaque client joue ses propres effets.
+2. **Bibliothèque d'effets** (existants sauf mention) :
+   - *Arrêt sur image* : 45 ms (coup normal), 90 ms (finisher ou critique), 80 ms (coup reçu).
+   - *Secousse d'écran* (trauma, s'atténue au carré) : 0,25 coup, 0,5 finisher, 0,4 explosion, 0,7 coup reçu, 0,8 sauvetage ;
+     décroissance 2,5 par seconde.
+   - *Écrasement / étirement* du héros : saut, atterrissage, dash, lancer.
+   - *Flash* : blanc 0,15 s sur l'ennemi touché ; rouge sur le héros touché ; or pour un sauvetage ; orange au rattrapage de la lame.
+   - *FOV* : +12° pendant le dash.
+   - *Chiffres de dégâts* : au-dessus de la cible, « 22 » ; critique « 44! » plus gros et jaune ; **couleur par type** (nouveau) :
+     blanc physique, orange feu, bleu foudre, violet faille ; gris si fortement réduit (armure, bouclier).
+   - *Anneaux* au sol (zones, explosions, montée de niveau), *rayons* (éclairs en chaîne), *pop* d'apparition et de mort.
+3. **Priorités** (P1 la plus haute) : P1 télégraphes ennemis et de boss ; P2 coups reçus et danger au sol ; P3 coups
+   portés et effets d'objets ; P4 ambiance (gemmes, particules décoratives).
+4. **Budget de lisibilité** (F1) : au-delà d'un seuil d'effets à l'écran, les P4 puis les P3 sont réduits (moins de
+   particules, chiffres regroupés) ; **les P1 ne sont jamais réduits** et sont dessinés au-dessus des autres effets.
+5. **Regroupement des chiffres** : plusieurs coups sur la même cible en moins de 0,25 s s'additionnent dans un seul chiffre
+   qui grossit, au lieu d'empiler 10 chiffres.
+6. **Cumul des arrêts sur image** : un nouvel arrêt pendant un autre **prolonge** jusqu'au plus long, sans s'additionner
+   (corrige le chevauchement du code actuel) ; plafond 120 ms par seconde.
+7. **Cumul des secousses** : le trauma s'additionne et plafonne à 1,0.
+8. **Accessibilité** (options, enregistrées dans `settings.cfg`) : secousse 0 – 100 %, arrêt sur image on/off, flashs
+   atténués (mode photosensibilité : pas de flash plein écran, flashs limités à 3 par seconde), taille des chiffres.
+9. **Coéquipiers et adversaires** : leurs coups portés ne secouent pas **mon** écran ; leurs effets sont affichés en
+   version allégée (P3 réduit de moitié).
+10. **Données** : toutes les durées, intensités et couleurs dans `assets/data/feedback.json`.
+
+### Interactions with Other Systems
+
+| Système | Ce qui déclenche un effet | Sens |
+|---|---|---|
+| Combat & dégâts (5) | `hit_landed`, `damage_taken`, `crit`, `killed`, `interrupted`, `projectile_reflected` | Combat → Feedback |
+| Contrôleur (3) | Saut, atterrissage, dash | Contrôleur → Feedback |
+| IA ennemie (10), Boss (12) | Début de préparation (télégraphe P1), étourdissement, changement de phase | → Feedback |
+| Vagues (11) | Cercles d'apparition, bannières de vague | → Feedback |
+| Héros (9), Objets (8) | Marques, arrachement, ultime, effets d'objets | → Feedback |
+| XP (7) | Gemmes, montée de niveau | → Feedback |
+| Profil (21) | Réglages d'accessibilité | Profil → Feedback |
+| Sons (28) | Chaque effet important a un son jumelé, même déclencheur | Feedback ↔ Sons |
+
+## Formulas
+
+**F1 — Budget de lisibilité** : `charge = Σ (poids des effets actifs)` avec poids P2 = 2, P3 = 1, P4 = 0,5 (P1 hors budget).
+Si `charge > 60` : P4 à 50 % (particules, durée) ; si `charge > 90` : P4 coupés, P3 à 50 %, chiffres regroupés par
+0,5 s. Retour à la normale sous 50 (hystérésis).
+
+**F2 — Secousse** : `décalage = trauma² × force_max × réglage_joueur`, `force_max` = 0,35 m ; bruit lisse sur 2 axes + petite
+rotation (≤ 2°) ; `trauma -= 2,5 × dt`.
+
+**F3 — Arrêt sur image** : `fin = max(fin_actuelle, maintenant + durée)` ; budget glissant : au plus 120 ms gelés par
+fenêtre de 1 s, au-delà les nouveaux arrêts sont ignorés.
+
+## Edge Cases
+
+- **Centaine de coups par seconde** (ultime, objets en chaîne) : regroupement des chiffres (R5) et budget (F1) ; arrêts
+  limités par F3.
+- **Effet déclenché pendant la pause** (offre en solo) : mis en file et rejoué brièvement à la reprise, ou ignoré s'il est
+  plus vieux que 0,3 s.
+- **Joueur avec secousse à 0 %** : l'information passe par le flash et le son.
+- **Télégraphe hors champ** : un indicateur au bord de l'écran signale une attaque de boss ou d'Élite qui vise le héros (P1).
+- **Écarts avec le code actuel** : arrêt sur image par `Engine.time_scale` (global, incompatible multijoueur) et
+  chevauchement non géré ; pas de couleurs par type ; pas de regroupement ; pas de budget de lisibilité ; pas de réglages
+  d'accessibilité ; valeurs dans les scripts.
+
+## Dependencies
+
+**Amont (GDD écrits)** : Combat & dégâts (5), Contrôleur (3), IA ennemie (10), Boss (12), Vagues (11), Héros (9), Objets (8),
+XP (7), Profil (21).
+**Aval** : Sons (28), HUD (25), Tutoriel & accessibilité (VS).
+
+**Interface proposée (provisoire, à figer par ADR)** : autoload `Feedback` (`hitstop(ms, nodes)`, `shake(trauma)`,
+`number(pos, amount, type, crit)`, `ring(...)`, `flash(node, color)`), abonné aux signaux de Combat ; `feedback.json`.
+
+## Tuning Knobs
+
+| Réglage | Valeur | Plage sûre | Effet |
+|---|---|---|---|
+| Arrêts sur image | 45 / 90 / 80 ms | 30 – 120 | Poids des coups |
+| Secousses | 0,25 / 0,5 / 0,7 | 0 – 1 | Intensité |
+| `force_max` secousse, décroissance | 0,35 m, 2,5/s | — | Confort |
+| Flash ennemi | 0,15 s | 0,08 – 0,25 | Confirmation du coup |
+| FOV du dash | +12° | 6 – 18 | Vitesse ressentie |
+| Seuils du budget | 60 / 90 / 50 | — | Lisibilité |
+| Fenêtre de regroupement des chiffres | 0,25 s | 0,1 – 0,5 | Clarté |
+| Plafond d'arrêt sur image | 120 ms/s | 60 – 200 | Fluidité |
+
+## Visual/Audio Requirements
+
+Style peint et stylisé : effets aux formes nettes (traits, éclats), couleurs saturées mais **codées** (rouge = danger corps à
+corps, vert = tir, orange = feu/explosion, bleu = foudre, violet = faille, or = récompense). Chaque effet important a son son.
+
+## Game Feel
+
+C'est le cœur du « juicy ». Référence : impacts de *Super Smash Bros. Ultimate* (arrêt sur image, éjection), lisibilité de
+*League of Legends* (télégraphes au sol clairs). Le jeu doit rester agréable 30 minutes sans fatiguer les yeux.
+
+## UI Requirements
+
+- Options : curseurs Secousse, Taille des chiffres ; cases Arrêt sur image, Mode photosensibilité.
+- Indicateur de danger hors champ (flèche au bord de l'écran) pour les attaques de boss/Élites qui visent le héros.
+
+## Cross-References
+
+`design/gdd/combat-et-degats.md` (événements, types), `design/gdd/ia-ennemie.md` (télégraphes), `design/gdd/boss-scriptes.md`,
+`design/gdd/profil-et-sauvegarde.md` (réglages), `design/gdd/sons-et-musique.md`.
+
+## Acceptance Criteria
+
+| # | Couvre | Critère (**Étant donné** / **Quand** / **Alors**) | Type de test |
+|---|---|---|---|
+| CA-01 | R1 | **Étant donné** deux simulations identiques, l'une avec effets et l'autre sans, **quand** on joue 3 vagues, **alors** l'état de la simulation est identique tick par tick ; `Engine.time_scale` reste à 1. | Intégration — `test_feedback_pure.gd` |
+| CA-02 | R6, F3 | **Étant donné** un arrêt de 90 ms puis un de 45 ms 20 ms plus tard, **quand** on mesure, **alors** le gel dure 90 ms au total ; 10 finishers en 1 s ne gèlent pas plus de 120 ms. | Logique — `test_hitstop_stack.gd` |
+| CA-03 | R7, F2 | **Étant donné** 5 coups reçus d'affilée, **quand** on lit le trauma, **alors** il ne dépasse pas 1,0 et revient à 0 en ≤ 0,4 s sans nouveau coup ; avec le réglage à 0 %, le décalage de caméra est nul. | Logique — `test_shake.gd` |
+| CA-04 | R2 | **Étant donné** un coup de feu, de foudre, de faille et un critique physique, **quand** les chiffres apparaissent, **alors** ils sont orange, bleu, violet, et jaune avec « ! ». | Visuel — capture d'écran |
+| CA-05 | R5 | **Étant donné** 8 coups sur la même cible en 0,2 s, **quand** on compte les chiffres, **alors** un seul chiffre affiche la somme. | Logique — `test_number_merge.gd` |
+| CA-06 | R4, F1 | **Étant donné** 40 ennemis, l'ultime et 3 explosions à l'écran, **quand** un Rouillard entre en préparation, **alors** son télégraphe est affiché à 100 % et au-dessus des autres effets, et la charge redescend sous 90 grâce aux réductions. | Visuel — capture + `test_readability_budget.gd` |
+| CA-07 | R8 | **Étant donné** le mode photosensibilité, **quand** 10 flashs sont demandés en 1 s, **alors** au plus 3 sont affichés et aucun en plein écran. | Logique — `test_photosensitive.gd` |
+| CA-08 | R9 | **Étant donné** un coéquipier qui frappe à côté de moi, **quand** son finisher touche, **alors** mon écran ne tremble pas. | Intégration — `test_feedback_local.gd` (Alpha) |
+| CA-09 | Edge | **Étant donné** une attaque de boss qui me vise hors champ, **quand** elle se prépare, **alors** une flèche apparaît au bord de l'écran du côté de l'attaque. | Visuel — capture |
+
+## Open Questions
+
+1. Faut-il un léger **ralenti** (pas un arrêt) au kill d'un boss et à la victoire ? (visuel local uniquement)
+2. Niveau de secousse par défaut : 100 % ou 70 % ?
+3. Chiffres de dégâts désactivables entièrement (certains joueurs préfèrent sans) ?

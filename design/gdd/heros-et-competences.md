@@ -1,0 +1,249 @@
+---
+status: reverse-documented
+source: src/gameplay/player/player.gd, src/gameplay/player/boomerang.gd
+date: 2026-11-08
+verified-by: Juan David
+---
+
+# Héros & compétences
+
+> **Reverse-documented from implementation**, puis étendu : généré par `/design-system` (rétro-documentation) à partir de
+> `player.gd` (combo, compétence) et `boomerang.gd`, le 2026-11-08, complété par les décisions de l'auteur du même jour
+> (kit à 4 pièces avec ultime sur E, attaque propre à chaque héros, stats très différentes selon le rôle, passif créatif).
+> Quand ce document et le code ne sont pas d'accord, ne pas supposer que le document est l'exigence.
+
+> **Status**: Approved
+> **Author**: Juan David + Claude (mode lean)
+> **Last Updated**: 2026-11-08
+> **Last Verified**: 2026-11-08
+> **Implements Pillar**: Pilier 1 — Facile à prendre en main, difficile à maîtriser ; Pilier 3 — Les objets changent la
+> façon de jouer (les objets modifient le kit)
+
+## Summary
+
+Un héros = un **profil de stats très marqué** selon son rôle + un **kit de 4 pièces** : attaque (clic gauche, propre au
+héros), compétence (clic droit, recharge), **ultime** (E, jauge qui se remplit en combattant) et **passif** (toujours
+actif, qui lie les autres pièces). Le dash et le saut sont communs. Le MVP livre un héros, le **Fantassin Rouillé** :
+combo d'épée, Lame boomerang, passif **Rouille mordante** (le combo marque, la lame arrache les marques) et ultime
+**Tempête de ferraille**. Les héros se débloquent sans mur de progression et n'ont aucune puissance persistante.
+
+## Overview
+
+Ce système définit le cadre commun des héros (rôles, bandes de stats, règle d'équilibre, structure du kit, jauge d'ultime,
+données) et le contenu du héros 1. Les mouvements viennent du Contrôleur (3), les dégâts passent par Combat (5), les
+stats par Stats & modificateurs (4). Les objets peuvent modifier chaque pièce du kit (ex. Boomerang Jumeau). Données :
+`assets/data/heroes/<id>.json`.
+
+## Player Fantasy
+
+« Ce héros a une façon de jouer, et je la maîtrise. » Chaque héros se sent différent dès la première seconde : le Rempart
+encaisse et avance lentement, l'Assassin traverse tout mais meurt en trois coups. Avec le Fantassin, on enchaîne trois coups
+d'épée, on lance la lame à travers la ligne marquée, on la rattrape au vol… et quand la jauge est pleine, huit lames
+balaient l'écran.
+
+## Detailed Design
+
+### Core Rules
+
+1. **Kit en 4 pièces** : *Attaque* (clic gauche), *Compétence* (clic droit), *Ultime* (E, remappable — nouvelle action
+   `ultimate` à ajouter au Contrôleur), *Passif*. Plus le dash et le saut communs. Le joueur n'apprend que **6 actions**.
+2. **Attaque propre à chaque héros** : même touche, mais forme, portée, rythme et sensation propres (épée en arc, tirs,
+   griffes…). Elle utilise les phases de Combat (préparation → active → récupération).
+3. **Compétence à recharge** : recharge de base propre au héros, modifiée par `skill_cooldown` (plancher de Stats). La
+   compétence ne se lance pas pendant un étourdissement ni la mort.
+4. **Ultime à jauge** (F2) : jauge de 0 à 100 qui se remplit en combattant. Pleine → E lance l'ultime et la vide. La jauge
+   est **conservée à la mort** et remise à 0 en fin de partie. Elle ne se vide jamais seule.
+5. **Passif** : toujours actif, sans touche. Il doit **lier au moins deux pièces du kit** (règle de design : un passif qui
+   ne fait qu'ajouter une stat est refusé).
+6. **Rôles et stats très marquées** : chaque héros a un rôle (Rempart, Combattant, Assassin, Tireur, Arcaniste, Soutien)
+   et des stats de base dans les bandes du rôle (tableau ci-dessous). Les écarts sont volontairement grands.
+7. **Règle d'équilibre** (F1) : malgré des stats très différentes, le **score de puissance** de chaque héros reste dans
+   [0,95 ; 1,05] du héros de référence (le Fantassin Rouillé).
+8. **Les objets modifient le kit** : un objet peut changer une pièce (nombre de projectiles, forme, effet). Les modifications
+   sont déclarées dans les données de l'objet et visées par une **étiquette** de pièce (`attack`, `skill`, `ultimate`,
+   `passive`) et, si besoin, par l'identifiant d'un héros.
+9. **Pas de puissance persistante** : un héros débloqué arrive toujours au niveau 1 avec ses stats de base.
+10. **Déblocage** : le héros 1 est disponible d'emblée ; les suivants se débloquent par Méta-progression (18) sans mur
+    (ex. finir une partie, quel que soit le résultat). En PVP, chaque héros n'est pris qu'**une fois par équipe**.
+11. **Données** : `assets/data/heroes/<id>.json` contient stats de base, paramètres du kit et coûts de jauge. Aucune
+    valeur d'équilibrage dans les scripts.
+12. **Autorité serveur** : le serveur valide les lancers (recharge, jauge) ; le client prédit l'animation et le son.
+
+### Bandes de stats par rôle
+
+| Rôle | PV | Vitesse (m/s) | Armure | Recharge du dash | Particularité |
+|---|---|---|---|---|---|
+| **Rempart** | 160 – 200 | 5,5 – 6,0 | 30 – 40 | 1,0 s | Recul subi réduit (`kr` 0,4) |
+| **Combattant** | 100 – 130 | 6,8 – 7,2 | 10 – 20 | 0,7 s | Polyvalent |
+| **Assassin** | 70 – 80 | 8,0 – 8,5 | 0 | 0,5 s | Critique de base 15 % |
+| **Tireur** | 80 – 90 | 6,8 – 7,0 | 0 – 5 | 0,7 s | Attaque à 12 – 18 m |
+| **Arcaniste** | 75 – 85 | 6,3 – 6,6 | 0 | 0,8 s | Dégâts de compétence élevés |
+| **Soutien** | 95 – 110 | 6,8 – 7,0 | 5 – 15 | 0,7 s | Effets sur les alliés (coop) |
+
+### Héros 1 — Le Fantassin Rouillé (Combattant, référence)
+
+**Stats de base** : 100 PV, 7,0 m/s, 10 armure, dash 0,7 s, `kr` 0.
+
+**Attaque — Combo d'épée** (existe) : 3 coups en arc de 140°, portée 2,8 m, 0,24 s chacun, fenêtre d'enchaînement 0,4 s.
+Dégâts 10 / 10 / 22 (finisher ×1,4 de taille, plus large), recul 4 / 4 / 12. Le finisher interrompt les préparations
+(Combat F7). Le héros avance à 35 % de sa vitesse pendant un coup.
+
+**Compétence — Lame boomerang** (existe) : recharge 4 s. La lame part tout droit (22 m/s, 13 m au plus, revient plus tôt
+si elle touche un mur), puis revient vers le héros (26 m/s). Elle touche **à l'aller et au retour** (une fois par ennemi
+et par trajet), 12 dégâts, recul 3. Re-clic droit pendant le vol : **rappel immédiat**. La **rattraper** rend 50 % de la
+recharge restante. Elle renvoie les orbes ennemis qu'elle croise (nouveau).
+
+**Passif — Rouille mordante** (nouveau, inspiré de l'« arrachement » de Kalista et des marques de Vayne dans *League of
+Legends*, et des synergies attaque/lancer de *Hades*) :
+- chaque coup du combo pose **1 marque de Rouille** sur l'ennemi (max 3, durée 4 s, rafraîchie à chaque coup) ;
+- quand la Lame boomerang touche un ennemi marqué, elle **arrache** toutes ses marques : +8 dégâts par marque, et
+  −0,3 s de recharge de la lame par marque arrachée ;
+- arracher **3 marques d'un coup** fait éclater la ferraille : zone de 2 m, 10 dégâts autour de l'ennemi.
+Boucle de maîtrise : marquer plusieurs ennemis au combo, puis les aligner pour qu'un seul lancer (aller **et** retour)
+les arrache tous.
+
+**Ultime — Tempête de ferraille** (nouveau) : le héros bondit légèrement (0,3 s de préparation visible, invulnérable
+0,5 s), puis projette **8 lames en étoile** (360°) qui partent à 9 m et reviennent vers lui. Chaque lame touche à l'aller
+et au retour : 18 dégâts par passage, recul 5, et **arrache les marques** comme la Lame boomerang (sans réduire sa
+recharge). Coût : jauge pleine (100).
+
+### States and Transitions (par pièce du kit)
+
+| Pièce | États |
+|---|---|
+| Compétence | *Prête* → (clic droit) *En vol* → (rattrapée / perdue) *Recharge* → *Prête* |
+| Ultime | *En charge* (0 – 99) → *Prête* (100) → (E) *Lancement* (0,3 s) → *Active* → *En charge* (0) |
+| Passif | Marques par ennemi : 0 → 1 → 2 → 3 ; expiration après 4 s sans coup ; arrachées → 0 |
+
+### Interactions with Other Systems
+
+| Système | Ce qui passe | Sens |
+|---|---|---|
+| Contrôleur du héros (3) | Action `ultimate` (E) ; direction de lancer imposée ; avance réduite pendant les coups | ↔ |
+| Combat & dégâts (5) | Phases d'attaque, zones actives, dégâts typés, recul, interruption, renvoi ; événements pour la jauge | ↔ |
+| Stats & modificateurs (4) | Stats de base du héros ; `damage`, `attack_speed`, `skill_cooldown`, `skill_damage` | Stats → Héros |
+| Objets & raretés (8) | Modifications du kit par étiquette (`attack`, `skill`, `ultimate`, `passive`) | Objets → Héros |
+| Gestion de partie (6) | Jauge conservée à la mort ; état détruit en fin de partie | Partie → Héros |
+| Méta-progression (18) | Héros débloqués | Méta → Héros |
+| HUD (25) | Recharge de la compétence, jauge d'ultime, marques sur les ennemis | Héros → HUD |
+| Profil (21) | Stats par héros (parties, victoires) | Héros → Profil |
+
+## Formulas
+
+**F1 — Score de puissance** (règle d'équilibre entre héros, multiplicatif pour que les écarts se compensent) :
+`P = (EHP / EHP_ref)^0,4 × (DPS / DPS_ref)^0,4 × (vitesse / 7,0)^0,2 × (1 + C)`, avec
+`EHP = PV / (1 − min(A / (A + 100), 0,6))` (Combat F1, armure), `DPS` = dégâts moyens par seconde d'une rotation de
+référence de 10 s sur une cible (attaque + compétence, sans ultime ni objets) et `C` = **bonus de contrôle** (étourdissements,
+reculs forts, soins ; 0 pour le Fantassin). Exigence : `P ∈ [0,95 ; 1,05]`.
+*Référence* : Fantassin → `EHP_ref = 100 / (1 − 10/110) = 110`, `P = 1,00`.
+*Exemples* : Rempart à 180 PV, 35 armure, 5,8 m/s → EHP ≈ 277 (×2,52) ; pour P ≤ 1,05 avec `C = 0`, son DPS doit être
+≤ ~0,49 × DPS_ref. Assassin à 75 PV, 0 armure, 8,3 m/s → pour P ≥ 0,95, DPS ≥ ~1,18 × DPS_ref.
+
+**F2 — Jauge d'ultime** (Fantassin) : `+1` par coup qui touche (combo ou lame, par ennemi), `+3` par ennemi tué,
+`+5` par éclat de ferraille (3 marques), `+10` par interruption, `+1` par tranche de 5 dégâts subis. Plafond 100.
+Cible : un ultime toutes les **60 – 90 s** en milieu de partie (≈ 40 coups + 15 kills par minute → ~85 points/min).
+Les coups de l'ultime lui-même ne remplissent pas la jauge.
+
+**F3 — Rouille mordante** : dégâts d'arrachement `8 × m` (m = marques, 1 – 3), multipliés par `skill_damage` et `damage`
+comme la lame ; réduction de recharge `0,3 × m` s (pas de recharge négative). Éclat (m = 3) : 10 dégâts dans 2 m, hors
+ennemi d'origine.
+*Exemple* : lame (12) sur un ennemi à 3 marques → 12 + 24 = 36 dégâts, −0,9 s de recharge, éclat de 10 autour.
+
+**F4 — Recharge de la lame** : `recharge = 4,0 × skill_cooldown` (plancher de Stats) ; rattrapage :
+`restant × (1 − 0,5)` ; arrachement : `restant − 0,3 × m`.
+
+## Edge Cases
+
+- **Lame rappelée avant d'avoir touché** : elle peut encore toucher au retour (comportement actuel, voulu).
+- **Héros qui meurt avec la lame en vol** : la lame disparaît ; pas de remboursement ; la recharge continue pendant la mort.
+- **Ultime lancé pendant un étourdissement** : impossible (comme la compétence).
+- **Marques sur un ennemi qui meurt** : perdues ; les éclats ne s'enchaînent pas sur des ennemis morts.
+- **Boomerang Jumeau + passif** : chaque lame arrache séparément ; une lame qui passe sur un ennemi déjà arraché ne fait
+  que ses dégâts de base.
+- **Plusieurs Fantassins en coop** : les marques sont **par héros** (chacun arrache seulement les siennes).
+- **PVP** : la jauge d'ultime se remplit aussi sur les héros adverses ; marques visibles par l'adversaire.
+- **Écarts avec le code actuel** : pas de passif, pas d'ultime, pas d'action E ; valeurs dans `player.gd` au lieu de
+  `heroes/fantassin.json` ; un seul héros codé en dur (pas de `HeroBase` ni de composants de kit) ; la lame ne renvoie pas
+  les orbes ; dégâts sans le pipeline de Combat.
+
+## Dependencies
+
+**Amont (GDD écrits)** : Contrôleur du héros (3), Combat & dégâts (5), Stats & modificateurs (4), Objets & raretés (8),
+Données (1), Gestion de partie (6).
+**Aval** : Boss adaptatifs (13, lisent le style du joueur), Méta-progression (18), HUD (25), Feedback (24), Sons (28),
+Objectifs PVP (23) — provisoires.
+
+**Interface proposée (provisoire, à figer par ADR)** : scène `HeroBase` = Contrôleur + `AttackComponent`,
+`SkillComponent`, `UltimateComponent`, `PassiveComponent` (ressources configurées par `heroes/<id>.json`) ; signaux
+`skill_used`, `ultimate_ready`, `ultimate_used`, `ultimate_charge_changed(value)`, `mark_applied(enemy, count)`,
+`marks_ripped(enemy, count)`.
+
+## Tuning Knobs
+
+| Réglage | Valeur | Plage sûre | Effet |
+|---|---|---|---|
+| Combo 10 / 10 / 22, recul 4 / 4 / 12 | — | ±30 % | Puissance de base |
+| Recharge de la lame | 4 s | 3 – 6 | Fréquence des lancers |
+| Remboursement au rattrapage | 50 % | 25 – 75 % | Récompense du placement |
+| Marques : max / durée / dégâts | 3 / 4 s / 8 | 2 – 5 / 3 – 6 / 5 – 12 | Force du passif |
+| Réduction de recharge par marque | 0,3 s | 0,1 – 0,5 | Rythme combo ↔ lame |
+| Éclat de ferraille | 10 dégâts, 2 m | — | Satisfaction du « 3 marques » |
+| Ultime : lames / distance / dégâts | 8 / 9 m / 18 | 6 – 12 / 6 – 12 / 12 – 25 | Pic de puissance |
+| Gains de jauge | 1 / 3 / 5 / 10 / 1 par 5 subis | — | Un ultime toutes les 60 – 90 s |
+| Bandes de stats par rôle | tableau | — | Identité des rôles |
+| Fenêtre de puissance | [0,95 ; 1,05] | — | Équilibre entre héros |
+
+## Visual/Audio Requirements
+
+- Marques de Rouille : 1 à 3 éclats orange sur l'ennemi, visibles de loin ; son « clic » métallique à chaque marque.
+- Arrachement : étincelles orange qui volent vers la lame, son de métal arraché ; éclat à 3 marques bien plus fort.
+- Ultime : bref saut, flash, 8 traînées orange ; voix ou cri sarcastique du héros.
+- Jauge pleine : contour de l'icône qui pulse + son court, une seule fois.
+
+## Game Feel
+
+La boucle « marquer → lancer → rattraper » doit devenir un réflexe agréable. Rattraper la lame doit donner un petit
+« tac » satisfaisant (flash existant). L'ultime doit donner la sensation de nettoyer l'écran sans être une solution à tout :
+les boss et les Élites y survivent.
+
+## UI Requirements
+
+- HUD : icône de compétence avec recharge (existe), **jauge d'ultime** autour d'une icône E, marques visibles sur les ennemis.
+- Hub : écran de choix du héros avec rôle, stats en barres relatives et description courte des 4 pièces du kit.
+
+## Cross-References
+
+`design/gdd/controleur-du-heros.md` (actions, direction de lancer ; ajouter `ultimate`), `design/gdd/combat-et-degats.md`
+(phases, F1, F7, renvoi), `design/gdd/stats-et-modificateurs.md`, `design/gdd/objets-et-raretes.md` (Boomerang Jumeau,
+étiquettes de kit).
+
+## Acceptance Criteria
+
+*Rédigés en mode lean. Tests dans `tests/unit/heroes/` et `tests/integration/heroes/`.*
+
+| # | Couvre | Critère (**Étant donné** / **Quand** / **Alors**) | Type de test |
+|---|---|---|---|
+| CA-01 | R11 | **Étant donné** `heroes/fantassin.json`, **quand** le héros est créé, **alors** 100 PV, 7 m/s, 10 armure, combo 10/10/22 ; modifier le JSON change le jeu sans toucher au code. | Logique — `test_hero_data.gd` |
+| CA-02 | Compétence | **Étant donné** un ennemi sur la trajectoire, **quand** la lame part et revient, **alors** il est touché 2 fois (12 + 12) ; rattrapée, la recharge restante est divisée par 2 ; re-clic → retour immédiat. | Intégration — `test_boomerang.gd` |
+| CA-03 | Passif, F3 | **Étant donné** un ennemi touché par 3 coups de combo, **quand** la lame le touche, **alors** 12 + 24 = 36 dégâts, marques à 0, recharge −0,9 s, éclat de 10 dégâts sur un autre ennemi à 1,5 m. | Logique — `test_rust_marks.gd` |
+| CA-04 | Passif | **Étant donné** 1 marque, **quand** 4 s passent sans coup, **alors** la marque disparaît ; un 4ᵉ coup de combo ne dépasse pas 3 marques. | Logique — `test_mark_expiry.gd` |
+| CA-05 | F2, R4 | **Étant donné** une jauge à 0, **quand** le héros touche 20 fois, tue 10 ennemis et interrompt 1 fois, **alors** la jauge vaut 60 ; elle est conservée à la mort et à 0 en début de partie. | Logique — `test_ult_charge.gd` |
+| CA-06 | Ultime | **Étant donné** une jauge pleine, **quand** on appuie sur E, **alors** 0,3 s de préparation visible, 0,5 s d'invulnérabilité, 8 lames, un ennemi à 5 m touché à l'aller et au retour (2 × 18) et ses marques arrachées ; jauge à 0 ; les coups de l'ultime ne remplissent pas la jauge. | Intégration — `test_ultimate.gd` |
+| CA-07 | R1 | **Étant donné** l'action `ultimate` remappée sur F, **quand** on appuie sur F avec la jauge pleine, **alors** l'ultime part ; E ne fait plus rien. | Intégration — `test_ult_remap.gd` |
+| CA-08 | R3, R4 | **Étant donné** un héros étourdi, **quand** il appuie sur clic droit ou E, **alors** rien ne part et rien n'est consommé. | Logique — `test_kit_stun.gd` |
+| CA-09 | F1, R7 | **Étant donné** chaque fiche de héros des données, **quand** l'outil d'équilibrage calcule P, **alors** P ∈ [0,95 ; 1,05] (bonus de contrôle inclus) ; sinon le test échoue et nomme le héros. | Logique — `test_hero_power_band.gd` |
+| CA-10 | R6 | **Étant donné** chaque fiche de héros, **quand** on la valide, **alors** ses stats sont dans les bandes de son rôle. | Logique — `test_role_bands.gd` |
+| CA-11 | R8 | **Étant donné** le Boomerang Jumeau, **quand** on lance la lame sur 3 ennemis marqués en éventail, **alors** chaque lame arrache seulement les marques des ennemis qu'elle touche. | Intégration — `test_twin_passive.gd` |
+| CA-12 | Edge coop | **Étant donné** 2 Fantassins, **quand** A marque un ennemi et que la lame de B le touche, **alors** les marques de A restent et B ne fait que ses dégâts de base. | Logique — `test_marks_per_hero.gd` |
+
+**Classement** : 8 **Logique** et 4 **Intégration**, tous bloquants pour le MVP (CA-12 en attente jusqu'à l'Alpha).
+Effets visuels et sonores : captures et test de jeu.
+
+## Open Questions
+
+1. **Bonus de contrôle dans F1** : comment chiffrer recul, étourdissements et soins pour les Remparts et Soutiens ?
+   Proposition : 1 s d'étourdissement par 10 s = +0,05 de score. À valider avec le 2ᵉ héros.
+2. Héros 2 (Vertical Slice) : quel rôle pour contraster le plus avec le Fantassin ? Proposition : un **Tireur** ou un
+   **Assassin**.
+3. La jauge d'ultime doit-elle se vider en partie à la mort en PVP (pour éviter de « garder » l'ultime) ?
+4. Noms et ton des répliques du héros (sarcasme) : à écrire avec le système Sons (28).

@@ -1,0 +1,25 @@
+{
+	"schema_version": 1,
+	"data_version": 1,
+	"files": {
+		"arena_waves": "arena_waves.json",
+		"loot_items": "loot_items.json",
+		"progression": "progression.json"
+	},
+	"required": {
+		"arena_waves": {
+			"waves": "array"
+		},
+		"loot_items": {
+			"items": "array",
+			"rarities": "dictionary"
+		},
+		"progression": {
+			"xp_base": "number",
+			"xp_growth": "number",
+			"rerolls_per_game": "integer",
+			"choices_per_level": "integer",
+			"pickup_radius": "number"
+		}
+	}
+}

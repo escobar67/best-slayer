@@ -1,4 +1,5 @@
 {
+	"schema_version": 1,
 	"waves": [
 		{ "melee": 4, "ranged": 0, "elite": 0 },
 		{ "melee": 6, "ranged": 1, "elite": 0 },

@@ -14,3 +14,4 @@ production/session-state/
 docs/consistency-failures.md
 /reports/
 /test-results/
+build/

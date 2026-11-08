@@ -117,7 +117,7 @@ var _last_breath_used := false
 func _ready() -> void:
 	add_to_group("player")
 	_setup_input_map()
-	_progression = GameData.load_json("res://assets/data/progression.json")
+	_progression = GameData.get_domain("progression")
 	health = max_health
 	spring_arm.add_excluded_object(get_rid())
 	spring_arm.rotation.x = deg_to_rad(start_pitch_deg)

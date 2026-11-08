@@ -21,7 +21,7 @@ var _reroll_button: Button
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 10
-	var progression := GameData.load_json("res://assets/data/progression.json")
+	var progression := GameData.get_domain("progression")
 	rerolls_left = int(progression.get("rerolls_per_game", 3))
 	_choices_count = int(progression.get("choices_per_level", 3))
 	_build_ui()

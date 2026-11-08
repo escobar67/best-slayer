@@ -12,7 +12,7 @@ verified-by: Juan David
 > This records what the code **does** plus the author's decisions of 2026-11-07; where this document and the code
 > disagree, do not assume the document is the requirement.
 
-> **Status**: In Design
+> **Status**: Approved
 > **Author**: Juan David + Claude (agents : systems-designer, qa-lead)
 > **Last Updated**: 2026-11-07
 > **Last Verified**: 2026-11-07
@@ -20,9 +20,9 @@ verified-by: Juan David
 
 ## Summary
 
-[To be designed]
+Le contrôleur du héros porte la sensation de base : déplacement relatif à la caméra, saut, dash invulnérable à une charge, caméra orbitale à la 3e personne et touches remappables. Il est écrit pour N héros, avec un serveur qui fait autorité et une prédiction côté client.
 
-> **Quick reference** — Layer: `Foundation` · Priority: `MVP` · Key deps: `[To be designed]`
+> **Quick reference** — Layer: `Foundation` · Priority: `MVP` · Key deps: `Aucune (Fondation)`
 
 ## Overview
 
@@ -73,8 +73,8 @@ ressource qu'on gère : court, sec, invulnérable, avec un léger élargissement
 6. **États imposés par d'autres systèmes.** Le contrôleur respecte deux restrictions venues de l'extérieur :
    **ralenti** (pendant une attaque : vitesse × `attack_move_factor`, fixé par le Combat) et **étourdi**
    (après un coup reçu : pas de saut, pas de dash, décélération, durée fixée par le Combat).
-7. **Touches remappables dès le MVP.** Les actions (`move_*`, `jump`, `dash`, `attack`, `skill`, `interact`,
-   `pause`) sont déclarées dans la carte d'entrées du projet Godot, avec des valeurs par défaut physiques, et
+7. **Touches remappables dès le MVP.** Les actions (`move_*`, `jump`, `dash`, `attack`, `skill`, `ultimate` (E, ajoutée par le GDD Héros & compétences),
+   `open_offer` (ajoutée par le GDD Écran d'amélioration), `interact`, `pause`) sont déclarées dans la carte d'entrées du projet Godot, avec des valeurs par défaut physiques, et
    modifiables dans le menu d'options ; manette en support partiel.
 8. **Multijoueur : serveur qui fait autorité + prédiction client.** Chaque client envoie ses **entrées** horodatées ;
    il simule localement son héros immédiatement (prédiction) ; le serveur simule tous les héros et renvoie l'état
@@ -243,7 +243,17 @@ Valeurs actuelles (code), à déplacer dans `assets/data/hero_controller.json` (
 
 ## Acceptance Criteria
 
-[To be designed]
+| # | Source | Critère (Étant donné / Quand / Alors) |
+|---|---|---|
+| CA-01 | F1 | **Étant donné** une entrée (1, 0) et un lacet de caméra de 90°, **quand** le héros avance, **alors** sa direction est tournée de 90° autour de l'axe Y. |
+| CA-02 | F2 | **Étant donné** `move_speed_mult` hors de [0,5 ; 2,5], **quand** la vitesse est calculée, **alors** la valeur est bornée à cet intervalle. |
+| CA-03 | F3 | **Étant donné** une vitesse de saut de 8 m/s et une gravité de 21,56 m/s², **quand** le héros saute sur sol plat, **alors** la hauteur est d'environ 1,48 m et le temps en l'air d'environ 0,74 s. |
+| CA-04 | F4 | **Étant donné** un dash par défaut, **quand** il est déclenché, **alors** il dure 9 ticks à 24 m/s (environ 3,6 m), le héros est invulnérable pendant le dash et la recharge démarre au début du dash. |
+| CA-05 | F4 | **Étant donné** un dash aérien déjà utilisé, **quand** le héros est encore en l'air, **alors** un second dash est refusé ; il est rechargé à l'atterrissage. |
+| CA-06 | F7 | **Étant donné** un héros qui vient de quitter un rebord, **quand** il saute dans les 0,10 s, **alors** le saut est accepté (coyote time). |
+| CA-07 | R7, ADR-0010 | **Étant donné** une touche remappée, **quand** le jeu redémarre, **alors** le remappage est conservé ; un conflit propose d'échanger les deux touches. |
+| CA-08 | R8, F8, ADR-0006 | **Étant donné** une partie à deux clients, **quand** un client envoie ses entrées à 60 Hz, **alors** le serveur simule tous les héros, le client prédit son héros et se corrige si l'écart dépasse le seuil ; le contrôleur ne suppose jamais un joueur unique. |
+| CA-09 | R9 | **Étant donné** un saut, un dash ou un atterrissage, **quand** il se produit, **alors** les signaux `jumped`, `dashed(direction)` et `landed` sont émis. |
 
 ## Open Questions
 

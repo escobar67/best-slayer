@@ -30,22 +30,22 @@ Aucun écart bloquant : aucun GDD, ADR, index des systèmes ou story mal formé.
 **Correctif** : `/map-systems`, puis `/design-system retrofit design/gdd/[système].md` pour chacun.
 **Temps** : 1 session (index) + ~1 session par GDD
 - [x] `design/gdd/systems-index.md` créé (2026-11-07)
-- [ ] GDD combat & déplacement
-- [ ] GDD IA ennemie
-- [ ] GDD vagues
-- [ ] GDD objets, XP & progression
-- [ ] GDD interface (HUD, montée de niveau)
-- [ ] GDD effets & feedback (« juice »)
+- [x] GDD combat & déplacement
+- [x] GDD IA ennemie
+- [x] GDD vagues
+- [x] GDD objets, XP & progression
+- [x] GDD interface (HUD, montée de niveau)
+- [x] GDD effets & feedback (« juice »)
 
 ### 2.3 Décisions techniques non documentées
 **Problème** : aucune ADR. Décisions déjà prises dans le code : données d'équilibrage en JSON (`assets/data/`), communication par signaux, héritage `enemy_base.gd`, détection des coups par distance/angle (sans Area3D), hit-stop via `Engine.time_scale`.
 **Correctif** : `/architecture-decision retrofit` pour chacune (ou `/reverse-document architecture src`).
 **Temps** : 30 min par ADR
-- [ ] ADR données JSON
-- [ ] ADR signaux / couplage
-- [ ] ADR hiérarchie des ennemis
-- [ ] ADR détection des coups
-- [ ] ADR hit-stop et feedback
+- [x] ADR données JSON (ADR-0001, Proposed)
+- [x] ADR signaux / couplage (ADR-0002, Proposed)
+- [x] ADR hiérarchie des ennemis (ADR-0003, Proposed)
+- [x] ADR détection des coups (ADR-0004, Proposed)
+- [x] ADR hit-stop et feedback (ADR-0005, Proposed) — + ADR-0006 réseau, ADR-0007 hasard
 
 ---
 
@@ -79,13 +79,13 @@ Run `/sprint-plan update`
 **Problème** : pas de dossier `tests/` ; `commands.test` vise gdUnit4, non installé (`project-coherence.sh` : DIFFERS).
 **Correctif** : `/test-setup` (installe gdUnit4, `tests/unit/`, `tests/integration/`).
 **Temps** : 30 min
-- [ ] gdUnit4 installé, premier test vert
+- [x] gdUnit4 6.2.2 installé, 5 premiers tests verts (2026-11-08)
 
 ### 4.2 Bible artistique absente
 **Problème** : la DA est définie (3D stylisée peinte, dark fantasy + sci-fi + post-apo, tendance LoL, ton sérieux et sarcastique) mais pas dans `design/art/art-bible.md`.
 **Correctif** : `/art-bible`
 **Temps** : 1 session
-- [ ] `design/art/art-bible.md` créé
+- [x] `design/art/art-bible.md` créé (2026-11-08, brouillon à valider)
 
 ### 4.3 Matrice de traçabilité
 **Correctif** : générée par `/architecture-review` (après 3a).

@@ -1,0 +1,197 @@
+{
+	"comment": "Calcul\u00e9 avec Python hashlib (impl\u00e9mentation de r\u00e9f\u00e9rence ind\u00e9pendante) ; F1 du GDD Hasard.",
+	"cases": [
+		{
+			"master_hi": 0,
+			"master_lo": 0,
+			"stream": "arena",
+			"slot": 0,
+			"seed_hi": 2228210585,
+			"seed_lo": 229001927
+		},
+		{
+			"master_hi": 0,
+			"master_lo": 0,
+			"stream": "waves",
+			"slot": 0,
+			"seed_hi": 1805341776,
+			"seed_lo": 2317723032
+		},
+		{
+			"master_hi": 0,
+			"master_lo": 0,
+			"stream": "loot",
+			"slot": 1,
+			"seed_hi": 3227557907,
+			"seed_lo": 2117209230
+		},
+		{
+			"master_hi": 0,
+			"master_lo": 0,
+			"stream": "loot",
+			"slot": 10,
+			"seed_hi": 553218852,
+			"seed_lo": 1068747339
+		},
+		{
+			"master_hi": 0,
+			"master_lo": 0,
+			"stream": "uniques",
+			"slot": 3,
+			"seed_hi": 3321037415,
+			"seed_lo": 3718695992
+		},
+		{
+			"master_hi": 0,
+			"master_lo": 0,
+			"stream": "loot_reroll",
+			"slot": 1,
+			"seed_hi": 2539545599,
+			"seed_lo": 1444354910
+		},
+		{
+			"master_hi": 0,
+			"master_lo": 1,
+			"stream": "arena",
+			"slot": 0,
+			"seed_hi": 4264433101,
+			"seed_lo": 3366594066
+		},
+		{
+			"master_hi": 0,
+			"master_lo": 1,
+			"stream": "waves",
+			"slot": 0,
+			"seed_hi": 1713489746,
+			"seed_lo": 3780300997
+		},
+		{
+			"master_hi": 0,
+			"master_lo": 1,
+			"stream": "loot",
+			"slot": 1,
+			"seed_hi": 877504505,
+			"seed_lo": 4054984986
+		},
+		{
+			"master_hi": 0,
+			"master_lo": 1,
+			"stream": "loot",
+			"slot": 10,
+			"seed_hi": 1133234789,
+			"seed_lo": 1781686230
+		},
+		{
+			"master_hi": 0,
+			"master_lo": 1,
+			"stream": "uniques",
+			"slot": 3,
+			"seed_hi": 3967733264,
+			"seed_lo": 1123102097
+		},
+		{
+			"master_hi": 0,
+			"master_lo": 1,
+			"stream": "loot_reroll",
+			"slot": 1,
+			"seed_hi": 643402452,
+			"seed_lo": 210784100
+		},
+		{
+			"master_hi": 2147483648,
+			"master_lo": 0,
+			"stream": "arena",
+			"slot": 0,
+			"seed_hi": 3635369104,
+			"seed_lo": 3134642284
+		},
+		{
+			"master_hi": 2147483648,
+			"master_lo": 0,
+			"stream": "waves",
+			"slot": 0,
+			"seed_hi": 3154681756,
+			"seed_lo": 3330217310
+		},
+		{
+			"master_hi": 2147483648,
+			"master_lo": 0,
+			"stream": "loot",
+			"slot": 1,
+			"seed_hi": 677054946,
+			"seed_lo": 384832962
+		},
+		{
+			"master_hi": 2147483648,
+			"master_lo": 0,
+			"stream": "loot",
+			"slot": 10,
+			"seed_hi": 2111019782,
+			"seed_lo": 1272461107
+		},
+		{
+			"master_hi": 2147483648,
+			"master_lo": 0,
+			"stream": "uniques",
+			"slot": 3,
+			"seed_hi": 1521012002,
+			"seed_lo": 627611835
+		},
+		{
+			"master_hi": 2147483648,
+			"master_lo": 0,
+			"stream": "loot_reroll",
+			"slot": 1,
+			"seed_hi": 4111458535,
+			"seed_lo": 1434562408
+		},
+		{
+			"master_hi": 4294967295,
+			"master_lo": 4294967295,
+			"stream": "arena",
+			"slot": 0,
+			"seed_hi": 2010322974,
+			"seed_lo": 1745079731
+		},
+		{
+			"master_hi": 4294967295,
+			"master_lo": 4294967295,
+			"stream": "waves",
+			"slot": 0,
+			"seed_hi": 4035799135,
+			"seed_lo": 1776068408
+		},
+		{
+			"master_hi": 4294967295,
+			"master_lo": 4294967295,
+			"stream": "loot",
+			"slot": 1,
+			"seed_hi": 2527003873,
+			"seed_lo": 4240154655
+		},
+		{
+			"master_hi": 4294967295,
+			"master_lo": 4294967295,
+			"stream": "loot",
+			"slot": 10,
+			"seed_hi": 3922245687,
+			"seed_lo": 2149678862
+		},
+		{
+			"master_hi": 4294967295,
+			"master_lo": 4294967295,
+			"stream": "uniques",
+			"slot": 3,
+			"seed_hi": 40078130,
+			"seed_lo": 3697424668
+		},
+		{
+			"master_hi": 4294967295,
+			"master_lo": 4294967295,
+			"stream": "loot_reroll",
+			"slot": 1,
+			"seed_hi": 3293096199,
+			"seed_lo": 798845272
+		}
+	]
+}

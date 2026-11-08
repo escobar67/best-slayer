@@ -1,0 +1,124 @@
+# Art Bible: Best Slayer
+
+> **Status**: Draft — rédigée le 2026-11-08 par Claude (mode lean) à partir de la vision de l'auteur (game-concept.md,
+> réponses du 2026-11-07) ; toutes les sections sont à valider par Juan David.
+> **Moteur** : Godot 4.7 (Forward+). **Production** : visuels assistés par IA + outils gratuits (Blender, Krita, GIMP).
+
+## 1. Visual Identity Statement
+
+**« La ferraille peinte à la main : chaque silhouette se lit en un coup d'œil, chaque danger a sa couleur. »**
+Quand un choix visuel hésite, on tranche pour la **lisibilité en combat** d'abord, le **caractère** ensuite, le détail en
+dernier.
+
+Principes qui en découlent :
+- **Lisibilité > réalisme** : formes simples et contrastées, détail concentré sur les visages, les armes et les points faibles.
+- **Le danger est codé** : rouge corps à corps, vert tir, orange feu/explosion, bleu foudre, violet faille, or récompense.
+  Ces couleurs sont **réservées** et n'apparaissent pas en grand dans les décors.
+- **Sérieux en surface, sarcastique dans les détails** : un monde dur et rouillé, mais des panneaux absurdes, des affiches
+  ironiques et des héros qui ont l'air de s'en moquer.
+
+## 2. Mood & Atmosphere
+
+| État | Ambiance | Lumière | Palette dominante | Énergie |
+|---|---|---|---|---|
+| **Hub** | Atelier chaleureux, refuge entre deux carnages | Chaude, lampes orangées, néons sci-fi cassés | Bruns, cuivre, cyan doux | Calme, détendu |
+| **Arène (début)** | Ruine dark fantasy envahie de machines | Soleil bas, ombres longues, contraste moyen | Gris-bleu, rouille, vert mousse | Tension montante |
+| **Arène (fin de partie)** | Chaos, fumée, étincelles | Ciel qui s'assombrit, éclairages d'effets dominants | Désaturé, effets saturés au premier plan | Frénétique |
+| **Boss** | Duel épique | Contre-jour, halo derrière le boss | Couleur propre à chaque boss | Héroïque |
+| **Victoire** | Triomphe ironique | Lumière dorée | Or, blanc chaud | Euphorie |
+| **Défaite** | Chute, humour noir | Désaturation, vignette | Gris, rouge sombre | Retombée (jamais déprimant) |
+
+Règle : plus la partie avance, plus **le décor se désature** pour que les effets de gameplay ressortent.
+
+## 3. Shape Language
+
+- **Héros** : silhouettes très reconnaissables **en ombre chinoise à 64 px de haut** ; une forme dominante par héros
+  (Fantassin Rouillé : épaulière asymétrique + lame boomerang en croix dans le dos). Proportions stylisées LoL : mains,
+  armes et épaules légèrement exagérées, tête un peu plus grande que réaliste.
+- **Ennemis** : la forme dit le rôle.
+  - Corps à corps : formes **pointues / en avant** (Rouillard : dos voûté, bras en lame).
+  - Tireurs : formes **rondes / gonflées** avec un orifice visible (Cracheur : cuve à bouche).
+  - Tanks : formes **carrées / larges** (Bastion : bouclier rectangulaire plus large que lui).
+  - Kamikazes : petits, **ronds**, avec un élément qui grésille (Pétard : mèche sur la tête).
+- **Boss** : 3 à 5 fois la taille d'un héros, silhouette en **triangle** stable avec un point faible lumineux.
+- **Décors** : formes **cassées et diagonales** (ruines, poutres tordues), mais un **sol plat et dégagé** au centre de
+  l'arène ; aucune forme du décor ne doit ressembler à un télégraphe.
+- **Interface** : rectangles biseautés (plaques de métal), coins coupés à 45°.
+
+## 4. Color System
+
+| Rôle | Couleur | Hex indicatif | Usage |
+|---|---|---|---|
+| Danger corps à corps | Rouge | `#E0331F` | Télégraphes, cercles d'apparition mêlée, vie basse |
+| Danger à distance | Vert acide | `#6CFF4F` | Orbes, cercles de tireurs, Cracheur |
+| Feu / explosion | Orange | `#FF8A1F` | Pétard, sol en feu, Rouille mordante, ultime du Fantassin |
+| Foudre | Bleu électrique | `#3FA8FF` | Dégâts foudre, affixe Instable |
+| Faille | Violet | `#9B4DFF` | Dégâts faille |
+| Récompense | Or | `#FFC93C` | Légendaire, victoire, sauvetage |
+| Décor (base) | Gris-bleu, rouille, mousse | `#4A5560`, `#8C5A3C`, `#5E6E45` | 70 % de l'image, saturation faible |
+
+Raretés (cadre + couleur, jamais la couleur seule) : commun gris `#9AA0A6`, rare bleu `#3D7BFF`, super rare violet `#A35BFF`,
+épique magenta `#FF3FA4`, légendaire or `#FFC93C`, unique arc-en-ciel animé.
+
+Règles : les couleurs de danger ne dépassent jamais 5 % de la surface du décor ; tout code couleur a un **doublon de forme**
+(daltonisme) ; contraste du texte d'interface ≥ 4,5:1.
+
+## 5. Character Design Direction
+
+- **Archétype du héros 1 — le Fantassin Rouillé** : soldat de fortune en armure dépareillée et rouillée, cape déchirée,
+  regard blasé ; épée large et lame boomerang croisée (2 lames orange) ; posture prête, un peu nonchalante.
+- **Distinguer les héros** : chaque rôle a une **silhouette** et une **couleur d'accent** propres (Combattant orange,
+  Rempart bleu acier, Assassin violet, Tireur vert, Arcaniste cyan, Soutien or pâle) ; jamais la même arme principale.
+- **Cosmétiques** (VS) : changent matériaux et couleurs secondaires, **jamais la silhouette** ni la couleur d'accent du rôle.
+- **Niveau de détail** : 3 niveaux — silhouette (lisible de loin), formes secondaires (armure, armes), détails (visage,
+  rivets) visibles seulement en gros plan (hub, Vestiaire).
+- **Animation** : anticipation et relâchement exagérés (style SSBU), images-clés fortes, écrasement-étirement sur les
+  actions (déjà présent).
+
+## 6. Environment Design Language
+
+- **Monde** : un ancien royaume dark fantasy effondré, recouvert par les restes d'une civilisation sci-fi et pillé par des
+  survivants post-apo ; tout est **recyclé** (cathédrales étayées de poutrelles, néons sur des gargouilles).
+- **Arène du biome 1 — « La Fonderie »** : cour d'une forteresse transformée en usine ; sol de dalles et de grilles,
+  bord de l'arène en remparts et carcasses de machines, quelques obstacles bas au milieu (couvert pour casser les tirs).
+- **Lisibilité au sol** : sol **mat, sombre et peu texturé** pour que les cercles et télégraphes ressortent ; pas de flaques
+  rouges, vertes ou orange au sol.
+- **Hub — « L'Atelier »** : intérieur chaleureux, établis, mannequins, grande porte blindée vers l'arène.
+- **Narration environnementale** : affiches et panneaux sarcastiques (« Zone sans danger depuis 0 jours »).
+
+## 7. UI/HUD Visual Direction
+
+- **HUD en écran** (pas diégétique) : plaques de métal peint aux coins biseautés, semi-transparentes ; centre de l'écran vide.
+- **Typographie** : titres en capitales larges et anguleuses (gratuite, ex. famille « Bebas Neue » ou équivalent libre
+  OFL) ; textes en sans-serif lisible (ex. « Inter » ou « Noto Sans », OFL) ; chiffres de dégâts en gras avec contour noir.
+- **Icônes** : silhouettes pleines sur fond rond, une couleur d'accent ; lisibles à 32 px.
+- **Animations d'interface** : rapides (≤ 0,15 s), légers rebonds ; les cartes d'objets « claquent » à l'apparition.
+- **Bannières** : texte très gros, court, avec une touche d'ironie dans le sous-titre.
+
+## 8. Asset Standards
+
+| Élément | Norme |
+|---|---|
+| Modèles 3D | glTF 2.0 (`.glb`), échelle 1 unité = 1 m, origine aux pieds, axe avant −Z (convention Godot) |
+| Budget de polygones | Héros 15 – 25 k tris ; ennemi 5 – 10 k ; boss 30 – 50 k ; élément de décor 0,5 – 5 k |
+| Textures | Peintes à la main (albédo dominant, peu de spéculaire), PNG source → import VRAM compressé ; 2048 px héros/boss, 1024 px ennemis, 512 – 1024 px décor ; texel density ~512 px/m |
+| Matériaux | `StandardMaterial3D` ou shader toon commun du projet ; émissif réservé aux points faibles et effets |
+| Effets | Particules GPU Godot ; textures d'effets en niveaux de gris teintées par code (couleurs de la section 4) |
+| Interface | PNG/SVG, conçue pour 1920×1080, mise à l'échelle |
+| Audio (rappel) | OGG Vorbis (voir GDD Sons) |
+| Nommage | `snake_case` : `chr_fantassin_rouille.glb`, `enm_rouillard.glb`, `bos_contremaitre.glb`, `env_fonderie_rempart_01.glb`, `vfx_ring.png`, `ui_icon_skill_boomerang.png` |
+| Dossiers | `assets/models/{characters,enemies,bosses,environment}/`, `assets/textures/`, `assets/vfx/`, `assets/ui/`, `assets/audio/` |
+| Visuels générés par IA | Utilisés comme **concepts et bases** ; chaque asset final est retouché pour respecter silhouette, palette et normes ci-dessus ; outil et droits d'usage commercial notés dans `assets/CREDITS.md` |
+| Performance | 60 i/s sur RTX 4060 en 1080p avec 60 ennemis + effets ; ombres dynamiques limitées à la lumière principale |
+
+## 9. Reference Direction
+
+| Référence | Ce qu'on prend | Ce qu'on ne prend pas |
+|---|---|---|
+| **League of Legends** (style des champions, Heartsteel) | Rendu peint, proportions exagérées, lisibilité des sorts au sol, énergie des skins | La surcharge de détails des skins les plus récents |
+| **Super Smash Bros. Ultimate** | Impacts (arrêt sur image, éjection), silhouettes lisibles, animations exagérées | Le côté coloré enfantin |
+| **Fortnite** | Matériaux simples et propres, lisibilité de loin | La palette très saturée et cartoon |
+| **Rocket League** | Clarté des effets en multijoueur, retours visuels des actions | — |
+| **Hades** | Hub vivant, couleurs de danger nettes, interface élégante | La vue isométrique (nous sommes en 3ᵉ personne) |
+
+« Je ne veux pas un Megabonk » : on évite l'esthétique low-poly brute et les écrans saturés de projectiles illisibles.

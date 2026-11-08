@@ -1,6 +1,6 @@
 # Données d'équilibrage
 
-> **Status**: In Design
+> **Status**: Approved
 > **Author**: Juan David + Claude (agents : systems-designer, qa-lead)
 > **Last Updated**: 2026-11-07 (révision : poids entiers)
 > **Last Verified**: 2026-11-07
@@ -8,9 +8,9 @@
 
 ## Summary
 
-[To be designed]
+Les Données d'équilibrage rassemblent tous les nombres du jeu dans des fichiers JSON versionnés de `assets/data/`, décrits par un manifeste qui porte `data_version` et `content_hash`. Elles sont chargées une fois au démarrage, validées, en lecture seule, et identiques entre client et serveur.
 
-> **Quick reference** — Layer: `Foundation` · Priority: `MVP` · Key deps: `[To be designed]`
+> **Quick reference** — Layer: `Foundation` · Priority: `MVP` · Key deps: `Aucune (Fondation)`
 
 ## Overview
 
@@ -209,7 +209,15 @@ Aucun ressenti direct. Effet indirect : des patchs d'équilibrage fréquents et 
 
 ## Acceptance Criteria
 
-[To be designed]
+| # | Source | Critère (Étant donné / Quand / Alors) |
+|---|---|---|
+| CA-01 | R1, ADR-0001 | **Étant donné** une valeur modifiée dans un fichier JSON de `assets/data/`, **quand** le jeu redémarre, **alors** le comportement change sans toucher au code ; aucun nombre de gameplay n'est codé en dur dans `src/`. |
+| CA-02 | R2, R3 | **Étant donné** un fichier sans `schema_version` ou absent du manifeste, **quand** le chargement démarre, **alors** l'erreur est explicite et l'état passe à Dégradé. |
+| CA-03 | F1 | **Étant donné** deux copies de données identiques, **quand** `content_hash` est calculé, **alors** les empreintes sont égales ; une seule valeur différente donne une empreinte différente. |
+| CA-04 | F2, R7 | **Étant donné** un fichier JSON invalide ou une valeur hors schéma, **quand** le chargement l'examine, **alors** il est refusé avec un message clair, jamais en silence. |
+| CA-05 | R5 | **Étant donné** un dictionnaire renvoyé par `get_domain`, **quand** un système tente de le modifier, **alors** le test de lecture seule échoue. |
+| CA-06 | F3, R6 | **Étant donné** un client dont `data_version` ou `content_hash` diffère du serveur, **quand** il tente de rejoindre, **alors** la connexion est refusée avec le motif. |
+| CA-07 | R9 | **Étant donné** un export du jeu, **quand** il est lancé, **alors** les fichiers `*.json` sont embarqués et chargés. |
 
 ## Open Questions
 

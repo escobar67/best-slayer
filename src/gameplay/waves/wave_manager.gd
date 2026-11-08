@@ -168,7 +168,7 @@ func _win() -> void:
 
 
 func _load_data() -> void:
-	var data := GameData.load_json("res://assets/data/arena_waves.json")
+	var data := GameData.get_domain("arena_waves")
 	if data.is_empty():
 		return
 	waves = data.get("waves", waves)

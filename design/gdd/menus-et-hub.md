@@ -1,0 +1,146 @@
+---
+status: designed
+source: (aucun code — seule la relance de partie existe dans src/ui/hud.gd)
+date: 2026-11-08
+verified-by: Juan David
+---
+
+# Menus & interface du hub
+
+> **Status**: Approved
+> **Author**: Juan David + Claude (mode lean — décisions par défaut, à valider en Questions ouvertes)
+> **Last Updated**: 2026-11-08
+> **Last Verified**: 2026-11-08
+> **Implements Pillar**: Pilier 1 — Facile à prendre en main ; ton sérieux et sarcastique du jeu
+
+## Summary
+
+Entre deux parties, le joueur est dans un **hub 3D où l'on se déplace** avec le même héros et les mêmes contrôles qu'en
+partie (inspiré de la maison d'*Hades*). Quatre **stations** remplacent les menus : la **Porte de l'Arène** (lancer une
+partie, mode, graine), le **Vestiaire** (héros, cosmétiques), le **Tableau des records** (stats, historique) et un
+**Mannequin d'entraînement** pour tester ses combos. Autour : écran titre, menu pause, options complètes (dont remappage et
+accessibilité) et écrans de fin. Objectif : de l'écran titre à la première vague en **moins de 20 secondes**.
+
+## Overview
+
+Le système couvre toutes les interfaces hors combat : écran titre, hub, stations, pause, options, écrans de chargement et
+de fin, confirmations. Il lit le Profil (héros débloqués, stats, partie suspendue) et lance les parties via Gestion de
+partie (mode, héros, graine). Les PNJ sarcastiques du hub (29) arrivent en Vertical Slice.
+
+## Player Fantasy
+
+« Je suis chez moi entre deux carnages. » On marche dans un atelier rouillé, on tape le mannequin pour se chauffer, on
+pousse la porte de l'arène. Pas de menus empilés : on se promène.
+
+## Detailed Design
+
+### Core Rules
+
+1. **Écran titre** : Jouer (→ hub, ou « Reprendre la partie » mis en avant si une partie solo est suspendue), Options,
+   Quitter. Un appui sur une touche passe l'écran de logo.
+2. **Hub 3D** : petite zone fermée (≈ 30 × 20 m), même Contrôleur qu'en partie (déplacement, saut, dash), **pas de dégâts
+   subis**. Les stations s'utilisent avec `interact` (E par défaut en hub — en partie E reste l'ultime ; touche à confirmer)
+   quand on est à moins de 2 m (bulle « [E] Porte de l'Arène »).
+3. **Porte de l'Arène** : choix du mode (MVP : Arène – Solo ; Coop et PVP grisés avec « Bientôt »), champ **graine**
+   facultatif (vide = aléatoire ; on peut coller une graine partagée), bouton **Lancer**. Mémorise le dernier choix.
+4. **Vestiaire** : liste des héros (débloqués / verrouillés avec la condition), fiche du héros (rôle, barres de stats
+   relatives, les 4 pièces du kit en une phrase chacune), cosmétiques (VS). Le héros choisi devient le héros du hub.
+5. **Tableau des records** : stats globales et par héros, meilleurs temps, historique des 20 dernières parties (graine
+   copiable pour la rejouer).
+6. **Mannequin d'entraînement** : cible immortelle qui affiche les dégâts par seconde sur 5 s ; un deuxième mannequin
+   lance un orbe lent toutes les 3 s (pour apprendre le renvoi) et un troisième prépare un bond (pour l'esquive et
+   l'interruption).
+7. **Menu pause** (Échap) : Reprendre, Options, Suspendre et quitter (solo, entre deux vagues — Profil R10), Abandonner
+   (confirmation : « compte comme une défaite »). Solo : le jeu est en pause ; multijoueur : il continue.
+8. **Options** (accessibles partout, enregistrées dans `settings.cfg`) : *Audio* (général, musique, effets, voix) ;
+   *Vidéo* (mode fenêtre, résolution, limite d'images/s, V-sync, qualité) ; *Contrôles* (remappage de **toutes** les
+   actions, sensibilité, inversion Y, restaurer par défaut) ; *Accessibilité* (secousse, arrêt sur image, photosensibilité,
+   taille des chiffres et du HUD) ; *Langue* (français au MVP, structure prête pour d'autres langues).
+9. **Remappage** : appui sur l'action puis sur la nouvelle touche ; un conflit propose d'**échanger** les deux touches ; Échap annule.
+10. **Écrans de fin** : décrits dans le HUD (25) ; « Hub » ramène au hub, « Rejouer » relance avec le même héros et une
+    nouvelle graine (ou la même si l'option « même graine » est cochée).
+11. **Temps de chargement** : écran avec astuce de jeu et phrase sarcastique ; objectif < 5 s sur la machine cible.
+12. **Navigation complète** souris, clavier et manette ; focus visible.
+13. **Textes** : tous dans des fichiers de traduction (aucune chaîne en dur), pour la localisation future.
+
+### Interactions with Other Systems
+
+| Système | Ce qui passe | Sens |
+|---|---|---|
+| Profil & sauvegarde (21) | Héros débloqués, stats, historique, partie suspendue, options | ↔ |
+| Gestion de partie (6) | Lancement (mode, héros, graine), abandon, fin de partie → retour | ↔ |
+| Contrôleur (3) | Déplacement dans le hub, remappage | ↔ |
+| Héros (9) | Fiches des héros | → Menus |
+| Feedback (24), Sons (28) | Réglages d'accessibilité et audio ; musique du hub | ↔ |
+| PNJ du hub (29, VS), Méta-progression (18, VS) | Dialogues, déblocages, cosmétiques | → Hub |
+
+## Formulas
+
+**F1 — Graine saisie** : texte libre → si c'est un code de graine valide (Hasard à graine, caractère de contrôle), il est
+utilisé tel quel ; sinon le texte est haché en graine (même texte → même partie). Le code affiché est toujours le code
+canonique.
+
+## Edge Cases
+
+- **Graine invalide (caractère de contrôle faux)** : message « Code incomplet ou mal recopié » ; on ne lance pas.
+- **Partie suspendue + Lancer une nouvelle partie** : confirmation (Profil R12).
+- **Remappage qui laisse une action sans touche** : interdit ; l'échange est proposé.
+- **Manette débranchée en plein menu** : bascule automatique sur souris/clavier.
+- **Profil en lecture seule** (Profil R7) : bannière d'avertissement dans le hub ; le jeu reste jouable sans sauvegarde.
+- **Écarts avec le code actuel** : le jeu démarre directement dans l'arène ; seuls existent les écrans de fin et la relance
+  (Entrée). Tout le reste est à créer.
+
+## Dependencies
+
+**Amont (GDD écrits)** : Profil (21), Gestion de partie (6), Contrôleur (3), Héros (9), Hasard à graine (2), Feedback (24).
+**Aval** : PNJ du hub (29), Méta-progression (18), Tutoriel & accessibilité (VS), Sessions & classement (32).
+
+## Tuning Knobs
+
+| Réglage | Valeur |
+|---|---|
+| Taille du hub | ≈ 30 × 20 m |
+| Distance d'interaction | 2 m |
+| Fenêtre de DPS du mannequin | 5 s |
+| Objectif titre → 1ʳᵉ vague | < 20 s |
+| Objectif de chargement | < 5 s |
+
+## Visual/Audio Requirements
+
+Hub : atelier post-apocalyptique chaleureux (lumière orangée, ferraille, néons sci-fi cassés), contraste avec l'arène.
+Musique du hub orchestrale calme. Menus : panneaux de métal peint, typographie forte et lisible.
+
+## Game Feel
+
+Le hub doit être agréable à parcourir quelques secondes, jamais un détour obligatoire : la Porte de l'Arène est à 5 m du
+point d'apparition.
+
+## UI Requirements
+
+Ce document est l'exigence ; maquettes des stations, de la pause et des options à produire (UX).
+
+## Cross-References
+
+`design/gdd/profil-et-sauvegarde.md`, `design/gdd/gestion-de-partie.md`, `design/gdd/controleur-du-heros.md` (remappage),
+`design/gdd/hud-de-combat.md` (écrans de fin), `design/gdd/feedback-et-juice.md` (accessibilité).
+
+## Acceptance Criteria
+
+| # | Couvre | Critère (**Étant donné** / **Quand** / **Alors**) | Type de test |
+|---|---|---|---|
+| CA-01 | R1, R3 | **Étant donné** un joueur au titre, **quand** il fait Jouer → Porte de l'Arène → Lancer sans rien changer, **alors** la première vague démarre en moins de 20 s sur la machine cible. | Intégration — chronométrage |
+| CA-02 | R1 | **Étant donné** une partie suspendue, **quand** l'écran titre s'affiche, **alors** « Reprendre la partie » est en tête. | Intégration — `test_title_resume.gd` |
+| CA-03 | R3, F1 | **Étant donné** une graine collée depuis l'historique, **quand** on lance, **alors** l'arène et la première offre sont identiques à la partie d'origine ; un code mal recopié est refusé avec un message. | Intégration — `test_seed_entry.gd` |
+| CA-04 | R4 | **Étant donné** un héros verrouillé, **quand** on le sélectionne au Vestiaire, **alors** la condition de déblocage s'affiche et il ne peut pas être choisi. | Logique — `test_locker.gd` |
+| CA-05 | R6 | **Étant donné** le mannequin, **quand** on le frappe 5 s, **alors** le DPS affiché correspond aux dégâts infligés / 5 (± 1) et il ne meurt jamais. | Logique — `test_dummy_dps.gd` |
+| CA-06 | R7 | **Étant donné** une partie solo en pleine vague, **quand** on ouvre la pause, **alors** le jeu est figé, « Suspendre » est grisé et « Abandonner » demande confirmation. | Intégration — `test_pause_menu.gd` |
+| CA-07 | R9 | **Étant donné** dash sur Maj et saut sur Espace, **quand** on remappe dash sur Espace, **alors** l'échange est proposé et, accepté, saut passe sur Maj ; le réglage est gardé au redémarrage. | Intégration — `test_rebind_swap.gd` |
+| CA-08 | R12 | **Étant donné** une manette seule, **quand** on navigue du titre au lancement, **alors** tout est atteignable sans souris ni clavier. | Intégration — `test_gamepad_nav.gd` |
+| CA-09 | R13 | **Étant donné** le lint des chaînes, **quand** il analyse `src/ui/`, **alors** aucune chaîne affichée n'est en dur. | Logique — lint |
+
+## Open Questions
+
+1. Touche d'interaction du hub : E (comme l'ultime, mais sans conflit puisqu'il n'y a pas de combat au hub) ou F ?
+2. Hub 3D dès le MVP ou menu 2D simple d'abord (plus rapide à produire) ? Proposition : menu 2D pour la première version
+   jouable, hub 3D avant la Vertical Slice.
+3. Le mannequin doit-il pouvoir simuler des résistances (tester les types de dégâts) ?
