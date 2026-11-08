@@ -4,7 +4,7 @@
 > **GDD**: design/gdd/combat-et-degats.md
 > **Architecture Module**: Combat (autoload), AttackRunner + HitRegistry
 > **Status**: Ready
-> **Stories**: Not yet created — run `/create-stories combat-et-degats`
+> **Stories**: 5 stories créées — voir le tableau ci-dessous
 
 ## Overview
 
@@ -43,3 +43,13 @@ Combat & dégâts définit **comment un combattant en blesse un autre** : attaqu
 - Logic and Integration stories have passing tests in the test root
 - Visual/Feel and UI stories have retained screenshots in `production/qa/evidence/`
   (a lead sign-off too for Visual/Feel)
+
+## Stories
+
+| # | Story | Type | Estimate | Status |
+|---|-------|------|----------|--------|
+| 001 | [Calculs purs du combat (F1 à F9)](story-001-calculs-purs.md) | Logic | M | Complete |
+| 002 | [DamagePacket, Hurtbox et Combat.apply](story-002-damage-packet-et-apply.md) | Integration | L | Ready |
+| 003 | [AttackRunner : phases, zone balayée, une touche par cible](story-003-attack-runner.md) | Integration | L | Ready |
+| 004 | [Signaux de combat (hit_landed, damage_taken, killed…)](story-004-signaux-de-combat.md) | Integration | M | Ready |
+| 005 | [Recul, étourdissement et invulnérabilité du héros](story-005-recul-etourdissement.md) | Integration | M | Ready |
