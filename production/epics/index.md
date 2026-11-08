@@ -10,7 +10,7 @@ Engine: Godot 4.7
 | Contrôleur du héros | Foundation | Contrôleur du héros | controleur-du-heros.md | 3 stories | Ready |
 | Stats & modificateurs | Core | Stats & modificateurs | stats-et-modificateurs.md | 4 stories (3 complètes) | Ready |
 | Combat & dégâts | Core | Combat & dégâts | combat-et-degats.md | 5 stories (1 complète) | Ready |
-| Gestion de partie | Core | Gestion de partie | gestion-de-partie.md | Not yet created | Ready |
+| Gestion de partie | Core | Gestion de partie | gestion-de-partie.md | 3 stories (1 complète) | Ready |
 | XP & niveaux | Core | XP & niveaux | xp-et-niveaux.md | 3 stories (1 complète) | Ready |
 | Objets & raretés | Core | Objets & raretés | objets-et-raretes.md | 4 stories (1 complète) | Ready |
 | Profil & sauvegarde | Core | Profil & sauvegarde | profil-et-sauvegarde.md | Not yet created | Ready |

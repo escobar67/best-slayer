@@ -4,7 +4,7 @@
 > **GDD**: design/gdd/gestion-de-partie.md
 > **Architecture Module**: MatchServer + MatchContext
 > **Status**: Ready
-> **Stories**: Not yet created — run `/create-stories gestion-de-partie`
+> **Stories**: 3 stories créées — voir le tableau ci-dessous
 
 ## Overview
 
@@ -33,3 +33,11 @@ Gestion de partie est **l'arbitre d'une partie** : il la crée (mode, joueurs, �
 - Logic and Integration stories have passing tests in the test root
 - Visual/Feel and UI stories have retained screenshots in `production/qa/evidence/`
   (a lead sign-off too for Visual/Feel)
+
+## Stories
+
+| # | Story | Type | Estimate | Status |
+|---|-------|------|----------|--------|
+| 001 | [Règles de partie pures (chrono, vies, séries, défaite, point sûr)](story-001-regles-pures.md) | Logic | 6h | Complete |
+| 002 | [Machine à états de la partie (Match) et signaux](story-002-machine-a-etats.md) | Logic | 6h | Ready |
+| 003 | [Brancher vies, réapparition et chrono dans le jeu](story-003-integration-wave-manager.md) | Integration | 8h | Ready |

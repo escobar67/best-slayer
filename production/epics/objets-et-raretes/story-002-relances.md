@@ -11,7 +11,7 @@
 ## Context
 
 **GDD**: `design/gdd/objets-et-raretes.md`
-**Requirement**: `TR-obj-001`
+**Requirement**: `TR-objets-001`
 *(Requirement text lives in `docs/architecture/tr-registry.yaml` — read fresh at review time)*
 
 **ADR Governing Implementation**: ADR-0007 / ADR-0001
