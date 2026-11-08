@@ -78,7 +78,7 @@ StatBlock --valeurs finales + sources--> clients (affichage)
 ```
 
 ### Key Interfaces
-`StatBlock.add_modifier(stat, layer, value, source, duration_ticks := -1)` ; `remove_source(source)` ; `get(stat) -> float` ; `get_breakdown(stat) -> Array` ; signal `stat_changed(stat, old, new)`.
+`StatBlock.add_modifier(stat, layer, value, source, duration_ticks := -1)` ; `remove_source(source)` ; `get_stat(stat) -> float` (nommé `get_stat`, car `get` masque `Object.get()`) ; `get_breakdown(stat) -> Array` ; signal `stat_changed(stat, old, new)`.
 
 ### Implementation Guidelines
 - Un système ne doit jamais écrire une stat directement dans un héros ou un ennemi (must never)

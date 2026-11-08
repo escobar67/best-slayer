@@ -8,7 +8,7 @@ Engine: Godot 4.7
 | Données d'équilibrage | Foundation | Données d'équilibrage | donnees-equilibrage.md | 3 stories | Ready |
 | Hasard à graine (RNG) | Foundation | Hasard à graine (RNG) | hasard-a-graine.md | 4 stories | Ready |
 | Contrôleur du héros | Foundation | Contrôleur du héros | controleur-du-heros.md | 3 stories | Ready |
-| Stats & modificateurs | Core | Stats & modificateurs | stats-et-modificateurs.md | Not yet created | Ready |
+| Stats & modificateurs | Core | Stats & modificateurs | stats-et-modificateurs.md | 4 stories (3 complètes) | Ready |
 | Combat & dégâts | Core | Combat & dégâts | combat-et-degats.md | Not yet created | Ready |
 | Gestion de partie | Core | Gestion de partie | gestion-de-partie.md | Not yet created | Ready |
 | XP & niveaux | Core | XP & niveaux | xp-et-niveaux.md | Not yet created | Ready |

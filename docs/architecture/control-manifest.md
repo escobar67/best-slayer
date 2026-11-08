@@ -88,7 +88,7 @@ read its ADR.
 - **Un `StatBlock` par combattant ; toute modification passe par `add_modifier(stat, couche, valeur, source, durée_en_ticks)` et se retire par `remove_source(source)`** — source: ADR-0008
 - **Les stats appartiennent à un catalogue fermé (`assets/data/stats.json`) avec plafonds et planchers ; trois couches : plat, additif, multiplicatif** — source: ADR-0008
 - **La couche multiplicative est réservée aux effets épiques, légendaires, Uniques, mutateurs et comeback** — source: ADR-0008
-- **Lire une stat par `StatBlock.get(stat)` ; réagir à `stat_changed` ; l'interface lit la décomposition par source** — source: ADR-0008
+- **Lire une stat par `StatBlock.get_stat(stat)` ; réagir à `stat_changed` ; l'interface lit la décomposition par source** — source: ADR-0008
 - **Profil, options et suspension : trois fichiers dans `user://` (`profile.json`, `settings.cfg`, `suspend.json`) via `ProfileService`, `SettingsService`, `SuspendService`** — source: ADR-0009
 - **Écriture atomique : fichier `.tmp`, validation, rotation de 3 sauvegardes `.bak`, renommage ; migrations de schéma en chaîne au chargement** — source: ADR-0009
 - **La suspension (solo, entre deux vagues) inclut `Rng.snapshot()` ; `suspend.json` est effacé avant la reprise** — source: ADR-0009, ADR-0007

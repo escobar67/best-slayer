@@ -4,7 +4,8 @@
 	"files": {
 		"arena_waves": "arena_waves.json",
 		"loot_items": "loot_items.json",
-		"progression": "progression.json"
+		"progression": "progression.json",
+		"stats": "stats.json"
 	},
 	"required": {
 		"arena_waves": {
@@ -20,6 +21,9 @@
 			"rerolls_per_game": "integer",
 			"choices_per_level": "integer",
 			"pickup_radius": "number"
+		},
+		"stats": {
+			"stats": "dictionary"
 		}
 	}
 }

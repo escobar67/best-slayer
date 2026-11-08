@@ -1,0 +1,53 @@
+{
+	"schema_version": 1,
+	"stats": {
+		"damage_mult": {
+			"base": 1.0,
+			"min": 0.1,
+			"max": 10.0
+		},
+		"attack_speed_mult": {
+			"base": 1.0,
+			"min": 0.3,
+			"max": 3.0
+		},
+		"move_speed_mult": {
+			"base": 1.0,
+			"min": 0.5,
+			"max": 2.5
+		},
+		"dash_cooldown_mult": {
+			"base": 1.0,
+			"kind": "cooldown"
+		},
+		"skill_cooldown_mult": {
+			"base": 1.0,
+			"kind": "cooldown"
+		},
+		"skill_damage_mult": {
+			"base": 1.0,
+			"min": 0.1,
+			"max": 10.0
+		},
+		"crit_chance": {
+			"base": 0.0,
+			"min": 0.0,
+			"max": 0.75
+		},
+		"crit_damage": {
+			"base": 2.0,
+			"min": 1.0,
+			"max": 3.5
+		},
+		"armor": {
+			"base": 0.0,
+			"min": 0.0,
+			"max": 150.0
+		},
+		"pickup_radius_add": {
+			"base": 0.0,
+			"min": 0.0,
+			"max": 10.0
+		}
+	}
+}

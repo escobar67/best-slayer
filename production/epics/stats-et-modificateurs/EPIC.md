@@ -4,7 +4,7 @@
 > **GDD**: design/gdd/stats-et-modificateurs.md
 > **Architecture Module**: StatBlock
 > **Status**: Ready
-> **Stories**: Not yet created — run `/create-stories stats-et-modificateurs`
+> **Stories**: 4 stories créées — voir le tableau ci-dessous
 
 ## Overview
 
@@ -34,3 +34,12 @@ Stats & modificateurs est le **propriétaire unique de toutes les statistiques d
 - Logic and Integration stories have passing tests in the test root
 - Visual/Feel and UI stories have retained screenshots in `production/qa/evidence/`
   (a lead sign-off too for Visual/Feel)
+
+## Stories
+
+| # | Story | Type | Estimate | Status |
+|---|-------|------|----------|--------|
+| 001 | [StatBlock : couches, ordre, retrait et expiration](story-001-stat-block.md) | Logic | M | Complete |
+| 002 | [Formules d'armure, de critique et de PV max](story-002-formules.md) | Logic | S | Complete |
+| 003 | [Catalogue de stats dans les données](story-003-catalogue.md) | Config/Data | S | Complete |
+| 004 | [Intégrer StatBlock dans le héros et les objets](story-004-integration-heros.md) | Integration | L | Ready |
