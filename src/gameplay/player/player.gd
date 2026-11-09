@@ -141,6 +141,7 @@ var _damage_taken_acc := 0.0
 func _ready() -> void:
 	add_to_group("player")
 	_setup_input_map()
+	Combat.events().killed.connect(_on_combat_killed)
 	if is_local:
 		_local_input = LocalInputScript.new()
 		_local_input.name = "LocalInput"
@@ -672,7 +673,13 @@ func _die() -> void:
 	create_tween().tween_property(body, "scale", Vector3(1.5, 0.1, 1.5), 0.3)
 
 
-## Appelé par un ennemi au moment de sa mort
+## Écouteur Objets/ultime : un ennemi tué par ce héros (ou ses lames) — Combat.events().killed.
+func _on_combat_killed(victim: Object, killer: Object) -> void:
+	if killer == self and victim != self and is_instance_valid(victim) and victim is Node3D:
+		on_enemy_killed(victim as Node3D)
+
+
+## Réactions du héros à un kill (charge d'ultime, vampirisme, sablier)
 func on_enemy_killed(_enemy: Node3D) -> void:
 	if _dead:
 		return

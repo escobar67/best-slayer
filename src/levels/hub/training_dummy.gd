@@ -46,6 +46,10 @@ func combat_profile() -> Dictionary:
 	return {"armor": 0.0, "resist": {}, "invulnerable": false, "dead": false, "team": "enemy"}
 
 
+func damage_number_anchor() -> Vector3:
+	return global_position + Vector3(0.0, 3.4, 0.0)
+
+
 func on_damage(final: int, _packet: RefCounted) -> void:
 	_last = final
 	_events.append([_now(), float(final)])

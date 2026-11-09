@@ -5,6 +5,8 @@ extends Node
 ## s'additionner, et ne dépassent pas 120 ms gelées par seconde. Désactivable dans les options.
 
 const GameData := preload("res://src/core/game_data.gd")
+const Combat := preload("res://src/gameplay/combat/combat.gd")
+const Fx := preload("res://src/core/fx.gd")
 
 var cfg := {}
 var enabled := true
@@ -16,6 +18,16 @@ var _history: Array = []  # [start_ms, duration_ms]
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	cfg = GameData.get_domain("feedback")
+	Combat.events().damage_taken.connect(_on_damage_taken)
+
+
+## Écouteur Feedback (GDD Combat R11) : chiffre de dégâts au-dessus de toute cible qui expose un ancrage.
+func _on_damage_taken(packet: RefCounted, target: Object) -> void:
+	if not is_instance_valid(target) or not target.has_method("damage_number_anchor"):
+		return
+	var parent: Node = (target as Node).get_parent()
+	if parent != null:
+		Fx.damage_number(parent, target.call("damage_number_anchor"), float(packet.final_damage), packet.is_crit)
 
 
 func ms(kind: String) -> int:

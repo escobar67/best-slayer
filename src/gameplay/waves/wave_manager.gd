@@ -6,6 +6,7 @@ extends Node3D
 
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const Combat := preload("res://src/gameplay/combat/combat.gd")
 const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
 
@@ -76,6 +77,7 @@ var _used_mid_bosses: Array = []
 
 
 func _ready() -> void:
+	Combat.events().killed.connect(_on_combat_killed)
 	cfg = GameData.get_domain("arena_waves")
 	enemy_cfg = GameData.get_domain("enemies")
 	mode = str(MatchSettings.mode) if MatchSettings.mode != "" else str(cfg.get("default_mode", "complete"))
@@ -504,6 +506,12 @@ func _on_boss_died(_b: Node3D) -> void:
 
 
 # --- Morts, réapparitions, fin de partie ----------------------------------------------
+
+## Écouteur XP (GDD Combat R11 : killed → butin d'XP). Serveur seul.
+func _on_combat_killed(victim: Object, _killer: Object) -> void:
+	if Rng.is_authority() and is_instance_valid(victim) and victim.has_method("drop_xp"):
+		victim.call("drop_xp")
+
 
 func _on_enemy_died(enemy: Node3D) -> void:
 	server.register_kill()

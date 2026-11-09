@@ -301,7 +301,6 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 	if is_dead:
 		return
 	health -= dmg
-	Fx.damage_number(get_parent(), global_position + Vector3(0.0, 2.0 * _visual_scale + 0.4, 0.0), dmg, packet.is_crit)
 	health_bar.call("set_ratio", health / max_health)
 	var origin: Vector3 = packet.origin
 	var dir := global_position - origin
@@ -313,6 +312,21 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 		_die(true)
 		return
 	_on_hit(effective)
+
+
+## Point d'ancrage des chiffres de dégâts (écouteur Feedback).
+func damage_number_anchor() -> Vector3:
+	return global_position + Vector3(0.0, 2.0 * _visual_scale + 0.4, 0.0)
+
+
+## Butin d'XP à la mort (appelé par l'écouteur XP de Combat.events().killed).
+func drop_xp() -> void:
+	if get_parent() == null:
+		return
+	var gem := XpGemScript.new() as Node3D
+	gem.set("value", xp_value)
+	gem.position = Vector3(global_position.x, 0.6, global_position.z)
+	get_parent().add_child(gem)
 
 
 func _flash() -> void:
@@ -329,15 +343,8 @@ func _die(killed_by_hero := true) -> void:
 	collision_mask = 0
 	health_bar.visible = false
 	_on_death(killed_by_hero)
-	Audio.play("enemy_die", global_position)
 	died.emit(self)
-	if killed_by_hero:
-		var gem := XpGemScript.new() as Node3D
-		gem.set("value", xp_value)
-		gem.position = Vector3(global_position.x, 0.6, global_position.z)
-		get_parent().add_child(gem)
-		if is_instance_valid(_player) and _player.has_method("on_enemy_killed"):
-			_player.call("on_enemy_killed", self)
+	# Butin d'XP, son de mort, réactions des objets : écouteurs de Combat.events().killed (GDD Combat R11)
 	if affix == "instable":
 		var a: Dictionary = (_all_data["elite"]["affixes"] as Dictionary).get("instable", {})
 		var burst := HazardScript.new() as Node3D

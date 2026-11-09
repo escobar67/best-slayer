@@ -123,3 +123,15 @@ func test_arena_runs_waves_without_error() -> void:
 	for i in 400:
 		await get_tree().physics_frame
 	assert_bool(is_instance_valid(arena)).is_true()
+
+
+## Story combat-004 : les écouteurs XP (gemme) et Objets (charge d'ultime) réagissent à Combat.events().killed.
+func test_kill_event_drops_xp_and_charges_ultimate() -> void:
+	var e := await _spawn_enemy("res://src/gameplay/enemies/enemy.tscn", Vector3(0, 0, -2.0))
+	var gems_before := get_tree().get_nodes_in_group("xp_gem").size()
+	var ult_before: float = player.get("ult_charge")
+	var dealt := Combat.hit(e, 10000.0, player.global_position, 0.0, {"team": "hero", "source": player})
+	assert_int(dealt).is_greater(0)
+	await get_tree().process_frame
+	assert_int(get_tree().get_nodes_in_group("xp_gem").size()).is_equal(gems_before + 1)
+	assert_float(player.get("ult_charge")).is_greater(ult_before)

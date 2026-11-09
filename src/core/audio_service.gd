@@ -6,6 +6,7 @@ extends Node
 
 const GameData := preload("res://src/core/game_data.gd")
 const Rng := preload("res://src/core/rng.gd")
+const Combat := preload("res://src/gameplay/combat/combat.gd")
 const SFX_DIR := "res://assets/audio/sfx/"
 
 var cfg := {}
@@ -19,6 +20,7 @@ func _ready() -> void:
 	cfg = GameData.get_domain("audio")
 	_cosmetic = Rng.cosmetic()
 	_ensure_buses()
+	Combat.events().killed.connect(_on_killed)
 	var events: Dictionary = cfg.get("events", {})
 	for id: String in events:
 		var path := SFX_DIR + str((events[id] as Dictionary).get("file", ""))
@@ -38,6 +40,12 @@ func _ensure_buses() -> void:
 
 
 ## Joue un événement. `at` = position 3D (ignorée pour les sons d'interface ou si null).
+## Écouteur Sons (GDD Combat R11) : son de mort de tout ennemi tué.
+func _on_killed(victim: Object, _killer: Object) -> void:
+	if is_instance_valid(victim) and victim is Node3D and not (victim as Node).is_in_group("player"):
+		play("enemy_die", (victim as Node3D).global_position)
+
+
 func play(event_id: String, at: Variant = null) -> void:
 	if not _streams.has(event_id):
 		return
