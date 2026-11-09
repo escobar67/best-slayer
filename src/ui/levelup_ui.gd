@@ -7,8 +7,11 @@ const GameData := preload("res://src/core/game_data.gd")
 const HudModel := preload("res://src/ui/hud_model.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 
-## Délai pendant lequel les choix sont ignorés à l'ouverture (anti-clic accidentel, GDD Progression)
-const INPUT_DELAY := 0.3
+## Verrou anti-clic (GDD Écran d'amélioration R4) : au moins LOCK_MIN s, puis tant que le joueur clique encore
+## (il faut LOCK_QUIET s sans appui), au plus LOCK_MAX s. Valeurs dans progression.json (offer_lock_*).
+var LOCK_MIN := 0.5
+var LOCK_QUIET := 0.35
+var LOCK_MAX := 1.5
 
 ## Relances : le compteur vit dans le MatchServer (autorité) ; repli local si absent (tests)
 var _local_rerolls := 3
@@ -29,7 +32,10 @@ var _root: Control
 var _title: Label
 var _cards: HBoxContainer
 var _reroll_button: Button
+const HINT_TEXT := "Clic, touches 1 / 2 / 3 ou manette (gauche/droite + A) pour choisir  ·  Relancer : R / Y"
 var _opened_ms := 0
+var _last_press_ms := 0
+var _is_unlocked := false
 var _hint: Label
 
 
@@ -39,6 +45,9 @@ func _ready() -> void:
 	var progression := GameData.get_domain("progression")
 	_local_rerolls = int(progression.get("rerolls_per_game", 3))
 	_choices_count = int(progression.get("choices_per_level", 3))
+	LOCK_MIN = float(progression.get("offer_lock_min", LOCK_MIN))
+	LOCK_QUIET = float(progression.get("offer_lock_quiet", LOCK_QUIET))
+	LOCK_MAX = float(progression.get("offer_lock_max", LOCK_MAX))
 	_build_ui()
 	_root.visible = false
 	_player = get_tree().get_first_node_in_group("player")
@@ -72,7 +81,7 @@ func _build_ui() -> void:
 	_cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(_cards)
 	_hint = Label.new()
-	_hint.text = "Clic, touches 1 / 2 / 3 ou manette (gauche/droite + A) pour choisir  ·  Relancer : R / Y"
+	_hint.text = HINT_TEXT
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.modulate = Color(1, 1, 1, 0.7)
 	column.add_child(_hint)
@@ -85,6 +94,12 @@ func _build_ui() -> void:
 
 func _input(event: InputEvent) -> void:
 	if not _open:
+		return
+	# Tant que c'est verrouillé, tout appui (clic, touche, bouton manette) prolonge le verrou et est absorbé
+	if not _unlocked():
+		if _is_press(event):
+			_last_press_ms = Time.get_ticks_msec()
+			get_viewport().set_input_as_handled()
 		return
 	var pad := event as InputEventJoypadButton
 	if pad != null and pad.pressed and pad.button_index == JOY_BUTTON_Y:
@@ -113,7 +128,33 @@ func _input(event: InputEvent) -> void:
 
 
 func _unlocked() -> bool:
-	return HudModel.input_unlocked(Time.get_ticks_msec(), _opened_ms, INPUT_DELAY)
+	if not _is_unlocked and HudModel.offer_unlocked(Time.get_ticks_msec(), _opened_ms, _last_press_ms, LOCK_MIN, LOCK_QUIET, LOCK_MAX):
+		_is_unlocked = true
+	return _is_unlocked
+
+
+static func _is_press(event: InputEvent) -> bool:
+	if event is InputEventMouseButton:
+		return (event as InputEventMouseButton).pressed
+	if event is InputEventKey:
+		return (event as InputEventKey).pressed
+	if event is InputEventJoypadButton:
+		return (event as InputEventJoypadButton).pressed
+	return false
+
+
+## Affichage du verrou : cartes grisées et non cliquables tant que c'est verrouillé.
+func _process(_delta: float) -> void:
+	if not _open:
+		return
+	var locked := not _unlocked()
+	for c in _cards.get_children():
+		var b := c as Button
+		if b != null:
+			b.disabled = locked
+			b.modulate.a = 0.45 if locked else 1.0
+	_reroll_button.disabled = locked or rerolls_left <= 0
+	_hint.text = "Arrête de cliquer pour choisir…" if locked else HINT_TEXT
 
 
 func _on_leveled_up(_level: int) -> void:
@@ -141,6 +182,8 @@ func _open_next() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_title.text = "RÉCOMPENSE DU BOSS !" if _boss_offer else "NIVEAU %d !" % (int(_player.get("level")) - _pending)
 	_opened_ms = Time.get_ticks_msec()
+	_last_press_ms = _opened_ms
+	_is_unlocked = false
 	_roll()
 	_root.visible = true
 	_root.modulate.a = 0.0
@@ -217,6 +260,8 @@ func _make_card(item: Dictionary, index: int) -> Button:
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", hover)
 	button.add_theme_stylebox_override("focus", hover)
+	button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS  # un clic commencé pendant le verrou ne valide jamais au relâchement
+	button.disabled = true
 	button.pressed.connect(_pick.bind(index))
 
 	var box := VBoxContainer.new()

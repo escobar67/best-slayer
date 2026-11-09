@@ -48,8 +48,11 @@ moyenne) mais permettre de comprendre un objet nouveau.
    icône, description courte, **effet concret sur le build** (« Dégâts : 34 → 39 », « Lame : 1 → 2 lames »), nombre
    d'exemplaires déjà possédés (« ×2 → ×3 »), étiquettes (Feu, Compétence, Défense…).
 3. **Uniques** : carte spéciale (cadre animé, nom généré), avec la liste complète de ses effets générés.
-4. **Choix** : 1 / 2 / 3 ou clic ; **confirmation implicite** (pas de double clic) mais un **délai anti-erreur de 0,3 s**
-   après l'ouverture pendant lequel les touches 1/2/3 sont ignorées (évite de choisir en appuyant pour attaquer).
+4. **Choix** : 1 / 2 / 3 ou clic ; **confirmation implicite** (pas de double clic) mais un **verrou anti-clic** :
+   les cartes sont grisées au moins 0,5 s après l'ouverture, puis tant que le joueur continue d'appuyer (il faut 0,35 s
+   sans aucun clic/touche/bouton), 1,5 s au plus. Tout appui pendant le verrou est absorbé et le prolonge ; un clic
+   commencé pendant le verrou ne valide jamais une carte (déclenchement à l'appui). *(Révisé le 2026-11-09 à la demande
+   de Juan David : en plein combat, il mitraille le clic d'attaque et choisissait des cartes par accident.)*
 5. **Relance** : R ou bouton ; « Relancer [R] — 2 restantes » ; désactivée à 0. Remplace les 3 cartes (flux `loot_reroll`).
 6. **Pas de refus** : une offre ouverte se termine toujours par un choix (Objets R4). Fermer (multijoueur) la remet en attente.
 7. **File d'offres** : plusieurs montées de niveau → les offres s'enchaînent dans l'ordre ; le titre indique « Niveau 7 (1/2) ».
@@ -95,7 +98,7 @@ arrondi à l'entier (ou à 0,1 pour les recharges en secondes) ; seules les stat
 
 | Réglage | Valeur | Plage |
 |---|---|---|
-| Délai anti-erreur | 0,3 s | 0,2 – 0,5 |
+| Verrou anti-clic : mini / silence requis / maxi | 0,5 / 0,35 / 1,5 s (`offer_lock_*`) | 0,3–0,8 / 0,2–0,5 / 1,0–2,0 |
 | Animation d'apparition | 0,15 s (existe) | 0,1 – 0,3 |
 | Nombre de cartes | 3 (données) | 2 – 4 |
 

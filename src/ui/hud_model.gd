@@ -177,3 +177,15 @@ static func item_preview(block: Object, item: Dictionary, apply_item: Callable) 
 ## Le clic/validation est-il autorisé ? (délai anti-clic accidentel, temps réel en ms)
 static func input_unlocked(now_ms: int, opened_ms: int, delay_s: float = 0.3) -> bool:
 	return now_ms - opened_ms >= int(delay_s * 1000.0)
+
+
+## Verrou anti-clic de l'écran d'amélioration : les cartes restent verrouillées au moins `min_s` après l'ouverture,
+## PUIS jusqu'à ce que le joueur ait arrêté de cliquer pendant `quiet_s` ; jamais plus de `max_s` au total.
+## (Un joueur qui mitraille le clic d'attaque ne choisit donc pas une carte par accident.)
+static func offer_unlocked(now_ms: int, opened_ms: int, last_press_ms: int, min_s: float, quiet_s: float, max_s: float) -> bool:
+	var elapsed := now_ms - opened_ms
+	if elapsed < int(min_s * 1000.0):
+		return false
+	if elapsed >= int(max_s * 1000.0):
+		return true
+	return now_ms - last_press_ms >= int(quiet_s * 1000.0)

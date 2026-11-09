@@ -77,3 +77,12 @@ func test_cooldown_decrease_is_better() -> void:
 func test_input_delay() -> void:
 	assert_bool(H.input_unlocked(1100, 1000, 0.3)).is_false()
 	assert_bool(H.input_unlocked(1300, 1000, 0.3)).is_true()
+
+
+## Verrou anti-clic : 0,5 s mini, puis 0,35 s sans appui, 1,5 s maxi.
+func test_offer_lock_waits_for_click_spam_to_stop() -> void:
+	assert_bool(H.offer_unlocked(400, 0, 0, 0.5, 0.35, 1.5)).is_false()      # trop tôt
+	assert_bool(H.offer_unlocked(600, 0, 0, 0.5, 0.35, 1.5)).is_true()       # aucun clic depuis l'ouverture
+	assert_bool(H.offer_unlocked(900, 0, 700, 0.5, 0.35, 1.5)).is_false()    # clique encore
+	assert_bool(H.offer_unlocked(1100, 0, 700, 0.5, 0.35, 1.5)).is_true()    # a arrêté 0,4 s
+	assert_bool(H.offer_unlocked(1500, 0, 1490, 0.5, 0.35, 1.5)).is_true()   # plafond 1,5 s
