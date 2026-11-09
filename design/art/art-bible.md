@@ -1,6 +1,6 @@
 # Art Bible: Best Slayer
 
-> **Status**: Draft — rédigée le 2026-11-08 par Claude (mode lean) à partir de la vision de l'auteur (game-concept.md,
+> **Status**: Draft (moodboard = intention, pas un verrou ; héros 1 validé le 2026-11-09) — rédigée le 2026-11-08 par Claude (mode lean) à partir de la vision de l'auteur (game-concept.md,
 > réponses du 2026-11-07) ; toutes les sections sont à valider par Juan David.
 > **Moteur** : Godot 4.7 (Forward+). **Production** : visuels assistés par IA + outils gratuits (Blender, Krita, GIMP).
 
@@ -67,6 +67,12 @@ Règles : les couleurs de danger ne dépassent jamais 5 % de la surface du déco
 
 - **Archétype du héros 1 — le Fantassin Rouillé** : soldat de fortune en armure dépareillée et rouillée, cape déchirée,
   regard blasé ; épée large et lame boomerang croisée (2 lames orange) ; posture prête, un peu nonchalante.
+- **Concept validé (2026-11-09)** : `design/art/concepts/chr_fantassin_turnaround_face_dos.png` (référence officielle). Silhouette
+  élancée et athlétique (choix de l'auteur, proportions plutôt réalistes) ; épaulière blanche asymétrique sur l'épaule gauche ;
+  moitié droite du visage et bras marqués de fissures d'énergie turquoise ; deux lames boomerang en V croisées dans le dos ;
+  cape en bandes rigides turquoise ; grande épée dont la lame est fissurée de turquoise ; armure sombre patinée, laiton, rouille en détail.
+  La planche des profils (`…_profils.png`) est **inversée** (épaulière du mauvais côté) : ne pas l'utiliser pour la 3D.
+  Énergie des héros : turquoise ; à vérifier en jeu qu'elle ne se confond pas avec le bleu de la foudre.
 - **Distinguer les héros** : chaque rôle a une **silhouette** et une **couleur d'accent** propres (Combattant orange,
   Rempart bleu acier, Assassin violet, Tireur vert, Arcaniste cyan, Soutien or pâle) ; jamais la même arme principale.
 - **Cosmétiques** (VS) : changent matériaux et couleurs secondaires, **jamais la silhouette** ni la couleur d'accent du rôle.

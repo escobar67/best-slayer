@@ -1,0 +1,25 @@
+# Prompts des planches de référence F4
+
+## Face et dos
+
+Image de référence utilisée : f4-le-deserteur-v3-corruption.png
+
+```text
+Crée une planche technique de modélisation 3D du Fantassin Rouillé F4 « Le Déserteur », pour Best Slayer. L’image jointe est la référence canonique de design. Reproduis le même personnage et les mêmes pièces, avec ses proportions, son visage, sa coiffure, sa grande épaulière gauche en céramique gris cendre, son bras droit plus dénudé, son armure et ses bottes asymétriques, sa cape courte déchirée et la corruption bleu pétrole à failles cyan. La moitié gauche anatomique du visage est corrompue jusqu’à l’œil gauche. La corruption se retrouve aux mêmes endroits sur le cou, le bras droit, la céramique, la cape et la tunique. Affiche les zones bleues et les fissures avec très peu de halo pour montrer la matière sous-jacente. Éclairage technique doux et uniforme qui rend visibles les détails de l’acier noirci, des sangles et des coutures. Fond gris neutre uni. Conserve le rendu 3D stylisé et peint à la main de la référence.
+
+Sur une seule grande planche panoramique, affiche exactement DEUX vues orthographiques pleine hauteur du même personnage, face stricte à gauche, dos strict à droite. Même hauteur, même échelle, même ligne d’appui, même pose et proportions dans les deux vues. Aucun effet de perspective. Les deux corps sont entièrement visibles, avec assez d’espace entre eux pour que les mains ne se touchent pas. T-pose de rigging stricte dans les deux vues : épaules au repos, bras tendus horizontalement à 90° du torse, coudes droits, poignets neutres, mains ouvertes et vides, doigts détendus, jambes droites, pieds parallèles à largeur de hanches, tête droite et regard à l’horizontale. En vue de face la grande épaulière gauche est à droite pour le spectateur ; en vue de dos elle est à gauche pour le spectateur. Conserve les asymétries anatomiques, ne produis aucun miroir.
+
+Montre les deux lames boomerang portées en X dans le dos, comme sur le concept, séparées de la cape et attachées par un harnais simple clairement lisible dans la vue de dos. Les bras restent libres. La grande épée de la référence est un objet séparé, placé verticalement dans une étroite colonne à l’extrémité droite de la planche, sans chevaucher la vue de dos. Garde son épaisse lame asymétrique, sa garde en laiton et sa moitié distale devenue bleu pétrole avec une large faille cyan. Planche de production propre sans texte, logo, grille, décor, cadre décoratif ni ombre forte. Priorité à l’alignement, aux formes exactes et à la lecture des pièces pour un modeleur.
+```
+
+## Profils gauche et droit
+
+Images de référence utilisées dans cet ordre : f4-reference-face-dos.png, f4-le-deserteur-v3-corruption.png
+
+```text
+Crée la seconde planche de modélisation 3D du Fantassin Rouillé F4 « Le Déserteur » pour Best Slayer. Deux références sont fournies. La première, la planche face/dos, fait foi pour les proportions, la T-pose, l’éclairage, le fond gris et la construction des pièces. La seconde, le concept V3, précise le visage, les matières et la forme des deux lames boomerang. Dessine le même personnage avec les mêmes volumes, les mêmes attaches et les mêmes asymétries, sous le même éclairage technique doux et uniforme.
+
+Disposition de gauche à droite : exactement deux vues latérales orthographiques en pied, profil gauche anatomique regardant vers la gauche de l’image, puis profil droit anatomique regardant vers la droite. Chaque vue est à exactement 90 degrés de la face. En projection latérale stricte, un seul œil est visible, les pieds gauche et droit se superposent presque et les bras de la T-pose sont dirigés suivant l’axe de la caméra. Montre un raccourci naturel du bras proche, vu presque en bout dans la direction de la caméra. Le bras éloigné est masqué si nécessaire. Les bras restent tendus horizontalement à 90 degrés du torse comme dans la planche face/dos, mains vides. Tête droite et regard horizontal. Même hauteur, mêmes proportions et même ligne d’appui dans les deux vues. Présente les deux profils de la tête aux semelles, avec une marge généreuse, sur une planche horizontale à fond gris neutre uni. Aucune perspective ni trois-quarts.
+
+Le profil gauche montre l’œil gauche cyan, la peau bleu pétrole de la moitié gauche du visage, et la grande épaulière gauche en céramique gris cendre fissurée. Le profil droit montre l’œil droit humain, la peau du visage droit et le bras droit exposé parcouru de failles cyan, avec son brassard sombre. La grande épaulière est uniquement à gauche. Respecte le côté des plaques de jambe, du drapé et des sangles. Décris visuellement l’épaisseur des semelles, la profondeur du torse, le profil du nez, le volume de la coiffure, le tombé de la cape déchirée et le faible écart entre la cape et les deux lames croisées au dos. Garde les lames montées comme dans la planche face/dos. Ne montre pas l’épée dans cette planche, elle est déjà présentée à part dans la première. Rendu 3D stylisé peint à la main, zones d’énergie précises avec un halo minimal, aucun texte, décor, grille ou cadre.
+```
