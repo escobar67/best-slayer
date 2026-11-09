@@ -141,6 +141,12 @@ var _damage_taken_acc := 0.0
 func _ready() -> void:
 	add_to_group("player")
 	_setup_input_map()
+	var model := get_node_or_null("Body/Model")
+	if model != null:
+		var animator := preload("res://src/gameplay/player/hero_animator.gd").new()
+		animator.name = "HeroAnimator"
+		add_child(animator)
+		animator.setup(self, model)
 	Combat.events().killed.connect(_on_combat_killed)
 	if is_local:
 		_local_input = LocalInputScript.new()

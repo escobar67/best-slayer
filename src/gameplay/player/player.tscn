@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/gameplay/player/player.gd" id="1_script"]
-[ext_resource type="PackedScene" path="res://assets/models/characters/chr_fantassin_rouille.glb" id="2_model"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/chr_fantassin_anim.glb" id="2_model"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
