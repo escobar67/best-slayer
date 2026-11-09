@@ -48,11 +48,21 @@ func _build_world() -> void:
 	sun.rotation_degrees = Vector3(-55, 30, 0)
 	sun.light_color = Color(1.0, 0.75, 0.5)
 	add_child(sun)
-	_box(Vector3(SIZE.x, 1.0, SIZE.y), Vector3(0, -0.5, 0), Color(0.28, 0.24, 0.22), true)
+	var floor_mat := ShaderMaterial.new()
+	floor_mat.shader = preload("res://assets/shaders/fonderie_floor.gdshader")
+	floor_mat.set_shader_parameter("stone_a", Color(0.20, 0.15, 0.11))   # parquet / dalles chaudes de l'atelier
+	floor_mat.set_shader_parameter("stone_b", Color(0.24, 0.18, 0.13))
+	floor_mat.set_shader_parameter("grout", Color(0.09, 0.07, 0.06))
+	floor_mat.set_shader_parameter("tile_size", 1.4)
+	_box(Vector3(SIZE.x, 1.0, SIZE.y), Vector3(0, -0.5, 0), Color(0.28, 0.24, 0.22), true, floor_mat)
 	var h := 4.0
+	var wall_mat := ShaderMaterial.new()
+	wall_mat.shader = preload("res://assets/shaders/fonderie_wall.gdshader")
+	wall_mat.set_shader_parameter("brick_a", Color(0.30, 0.20, 0.16))
+	wall_mat.set_shader_parameter("brick_b", Color(0.36, 0.24, 0.18))
 	for side in [-1, 1]:
-		_box(Vector3(SIZE.x + 1.0, h, 1.0), Vector3(0, h * 0.5, side * (SIZE.y * 0.5 + 0.5)), Color(0.22, 0.18, 0.17), true)
-		_box(Vector3(1.0, h, SIZE.y), Vector3(side * (SIZE.x * 0.5 + 0.5), h * 0.5, 0), Color(0.22, 0.18, 0.17), true)
+		_box(Vector3(SIZE.x + 1.0, h, 1.0), Vector3(0, h * 0.5, side * (SIZE.y * 0.5 + 0.5)), Color(0.22, 0.18, 0.17), true, wall_mat)
+		_box(Vector3(1.0, h, SIZE.y), Vector3(side * (SIZE.x * 0.5 + 0.5), h * 0.5, 0), Color(0.22, 0.18, 0.17), true, wall_mat)
 	for p in [Vector3(-10, 3, -6), Vector3(10, 3, -6), Vector3(-10, 3, 6), Vector3(10, 3, 6), Vector3(0, 3, 0)]:
 		var l := OmniLight3D.new()
 		l.position = p
@@ -62,7 +72,7 @@ func _build_world() -> void:
 		add_child(l)
 
 
-func _box(size: Vector3, pos: Vector3, color: Color, collide: bool) -> void:
+func _box(size: Vector3, pos: Vector3, color: Color, collide: bool, override: Material = null) -> void:
 	var body := StaticBody3D.new()
 	body.position = pos
 	var mesh := MeshInstance3D.new()
@@ -71,7 +81,7 @@ func _box(size: Vector3, pos: Vector3, color: Color, collide: bool) -> void:
 	mesh.mesh = bm
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
-	mesh.material_override = mat
+	mesh.material_override = override if override != null else mat
 	body.add_child(mesh)
 	if collide:
 		var cs := CollisionShape3D.new()

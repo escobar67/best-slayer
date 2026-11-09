@@ -16,6 +16,12 @@ signal died(enemy: Node3D)
 
 ## Identifiant dans enemies.json
 @export var enemy_id := "rouillard"
+const Toon := preload("res://src/core/toon.gd")
+## Teintes de corps : la couleur rappelle la famille de danger, la forme dit le rôle
+const BODY_COLORS := {
+	"rouillard": Color(0.40, 0.13, 0.10), "cracheur": Color(0.22, 0.38, 0.15),
+	"petard": Color(0.55, 0.28, 0.08), "bastion": Color(0.20, 0.23, 0.29),
+}
 @export var turn_speed := 10.0
 
 ## Réglés par le gestionnaire de vagues AVANT l'apparition
@@ -70,6 +76,9 @@ func _ready() -> void:
 	# Matériau propre à cet ennemi, pour qu'il clignote seul
 	_mat = (mesh.get_surface_override_material(0) as StandardMaterial3D).duplicate()
 	mesh.set_surface_override_material(0, _mat)
+	# Couleur de corps par type (bible artistique §3, §4) + rendu « peint » avec contour
+	_mat.albedo_color = BODY_COLORS.get(enemy_id, _mat.albedo_color)
+	Toon.stylize_material(_mat, {"outline": 0.03, "rim": 0.3, "rim_tint": 0.2})
 	_base_color = _mat.albedo_color
 	if is_elite:
 		_make_elite()

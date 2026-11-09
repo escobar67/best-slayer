@@ -153,6 +153,7 @@ func _ready() -> void:
 	_setup_input_map()
 	var model := get_node_or_null("Body/Model")
 	if model != null:
+		_model_mats = Toon.stylize(model, {"outline": 0.012, "brightness": 1.45, "rim": 0.6, "rim_tint": 0.25})
 		var animator := preload("res://src/gameplay/player/hero_animator.gd").new()
 		animator.name = "HeroAnimator"
 		add_child(animator)
@@ -177,6 +178,8 @@ func _ready() -> void:
 
 ## Entrées (ADR-0010)
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
+const Toon := preload("res://src/core/toon.gd")
+var _model_mats: Array[BaseMaterial3D] = []
 const AttackRunner := preload("res://src/gameplay/combat/attack_runner.gd")
 const LocalInputScript := preload("res://src/gameplay/player/local_input.gd")
 ## false = héros distant ou piloté par des paquets (réseau, rejeu) : aucune lecture du clavier
@@ -917,6 +920,9 @@ func _hit_stop(duration_ms: int, extra_nodes: Array = []) -> void:
 
 
 func _flash(color: Color) -> void:
+	if not _model_mats.is_empty():
+		Toon.flash(self, _model_mats, color)
+		return
 	if _body_mat == null:
 		return
 	_body_mat.emission_enabled = true

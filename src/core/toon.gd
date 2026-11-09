@@ -1,0 +1,75 @@
+extends RefCounted
+## Rendu « peint » des personnages (bible artistique §1, §5) : diffusion et reflets en aplats (toon),
+## lumière de bord pour détacher la silhouette du décor, contour sombre en passe suivante.
+## Travaille sur les StandardMaterial3D existants : le code de jeu (flash, télégraphes) continue de fonctionner.
+
+const OUTLINE := preload("res://assets/shaders/outline.gdshader")
+
+
+## Stylise un matériau (modifié sur place). Renvoie le matériau.
+static func stylize_material(mat: BaseMaterial3D, opts: Dictionary = {}) -> BaseMaterial3D:
+	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	mat.specular_mode = BaseMaterial3D.SPECULAR_TOON
+	mat.roughness = maxf(mat.roughness, 0.55)
+	mat.metallic = minf(mat.metallic, 0.4)
+	mat.rim_enabled = true
+	mat.rim = float(opts.get("rim", 0.55))
+	mat.rim_tint = float(opts.get("rim_tint", 0.35))
+	var bright := float(opts.get("brightness", 1.0))
+	if bright != 1.0:
+		var c := mat.albedo_color
+		mat.albedo_color = Color(c.r * bright, c.g * bright, c.b * bright, c.a)
+	var width := float(opts.get("outline", 0.015))
+	if width > 0.0:
+		var o := ShaderMaterial.new()
+		o.shader = OUTLINE
+		o.set_shader_parameter("width", width)
+		o.set_shader_parameter("color", opts.get("outline_color", Color(0.04, 0.03, 0.05)))
+		mat.next_pass = o
+	return mat
+
+
+## Stylise tous les maillages sous `root` (matériaux dupliqués : propres à cette instance).
+## Renvoie les matériaux, pour les effets (flash de dégâts).
+static func stylize(root: Node, opts: Dictionary = {}) -> Array[BaseMaterial3D]:
+	var out: Array[BaseMaterial3D] = []
+	for mi in _meshes(root):
+		var count := mi.mesh.get_surface_count() if mi.mesh else 0
+		for i in count:
+			var m: Material = mi.get_surface_override_material(i)
+			if m == null:
+				m = mi.mesh.surface_get_material(i)
+			if not (m is BaseMaterial3D):
+				continue
+			var mat := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
+			# Les surfaces lumineuses (fissures d'énergie) gardent leur éclat, sans contour
+			var emissive := mat.emission_enabled and mat.emission.get_luminance() > 0.2
+			stylize_material(mat, opts if not emissive else _merge(opts, {"outline": 0.0, "brightness": 1.0}))
+			mi.set_surface_override_material(i, mat)
+			if not emissive:
+				out.append(mat)
+	return out
+
+
+## Flash coloré bref sur une liste de matériaux (dégâts reçus, soin…).
+static func flash(host: Node, mats: Array, color: Color, duration := 0.25, energy := 2.5) -> void:
+	for m: BaseMaterial3D in mats:
+		m.emission_enabled = true
+		m.emission = color
+		m.emission_energy_multiplier = energy
+		host.create_tween().tween_property(m, "emission_energy_multiplier", 0.0, duration)
+
+
+static func _merge(a: Dictionary, b: Dictionary) -> Dictionary:
+	var c := a.duplicate()
+	c.merge(b, true)
+	return c
+
+
+static func _meshes(root: Node) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	if root is MeshInstance3D:
+		out.append(root)
+	for c in root.get_children():
+		out.append_array(_meshes(c))
+	return out

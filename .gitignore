@@ -15,3 +15,4 @@ docs/consistency-failures.md
 /reports/
 /test-results/
 build/
+tools/_shots/
