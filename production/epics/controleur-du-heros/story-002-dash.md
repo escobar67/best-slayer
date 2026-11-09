@@ -1,12 +1,12 @@
 # Story 002: Dash : durée, invulnérabilité et recharge
 
 > **Epic**: Contrôleur du héros
-> **Status**: In Progress
+> **Status**: Complete
 > **Layer**: Foundation
 > **Type**: Logic
 > **Estimate**: S (≈ 2 h)
 > **Manifest Version**: 2026-11-08
-> **Last Updated**: 2026-11-08
+> **Last Updated**: 2026-11-09
 
 ## Context
 
@@ -32,8 +32,8 @@
 
 *From GDD `design/gdd/controleur-du-heros.md`, scoped to this story:*
 
-- [ ] Dash par défaut : 9 ticks à 24 m/s (≈ 3,6 m), invulnérable pendant le dash, recharge démarrée au début (CA-04).
-- [ ] Un dash aérien déjà utilisé est refusé en l'air et rechargé à l'atterrissage (CA-05).
+- [x] Dash par défaut : 9 ticks à 24 m/s (≈ 3,6 m), invulnérable pendant le dash, recharge démarrée au début (CA-04).
+- [x] Un dash aérien déjà utilisé est refusé en l'air et rechargé à l'atterrissage (CA-05).
 
 ---
 
@@ -81,7 +81,7 @@ N/A — no qa-lead specs at this tier (lean review mode); implement against the 
 **Required evidence**:
 - Logic: `tests/unit/controller/hero_dash_test.gd` — must exist and pass
 
-**Status**: [ ] Not yet created
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2, 2026-11-09) — tests/integration/controller/input_frame_test.gd
 
 ---
 
@@ -95,3 +95,16 @@ N/A — no qa-lead specs at this tier (lean review mode); implement against the 
 ## Implementation Status
 
 **Fait (2026-11-08)** : formules du dash testées (CA-04, valeurs du GDD). **Écarts** : le code a `dash_duration` = 0,16 s (≈ 9,6 ticks, 3,84 m) contre 9 ticks (0,15 s, 3,6 m) au GDD ; pas de limite « un dash en l'air » (CA-05) ; la recharge démarre bien au début du dash. À trancher avant de modifier.
+
+---
+
+## Completion Notes
+
+**Terminé le** 2026-11-09 (session autonome, suite 231/231 verte).
+
+**Réalisé :**
+- Dash en ticks (`dash_ticks` = 9 à 24 m/s), invulnérable, recharge lancée au début.
+- Un seul dash aérien, rechargé à l'atterrissage.
+
+**Écarts / points à suivre :**
+- `dash_duration` (secondes) reste dans le héros pour compatibilité mais n'est plus utilisé par la simulation.

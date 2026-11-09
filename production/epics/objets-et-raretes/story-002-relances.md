@@ -1,12 +1,12 @@
 # Story 002: Relances de l'offre (3 par partie)
 
 > **Epic**: Objets & raretés
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Core
 > **Type**: Logic
 > **Estimate**: 3h
 > **Manifest Version**: 2026-11-08
-> **Last Updated**: 2026-11-08
+> **Last Updated**: 2026-11-09
 
 ## Context
 
@@ -24,8 +24,8 @@
 
 ## Acceptance Criteria
 
-- [ ] Relance tirée dans le flux loot_reroll:<slot>, offres passées inchangées
-- [ ] Relance refusée à 0 restante
+- [x] Relance tirée dans le flux loot_reroll:<slot>, offres passées inchangées
+- [x] Relance refusée à 0 restante
 
 ---
 
@@ -44,7 +44,7 @@ Compteur de relances côté serveur (ADR-0006).
 ## Test Evidence
 
 **Story Type**: Logic
-**Status**: [ ] Not yet created
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2, 2026-11-09) — tests/integration/match_server_test.gd
 
 ---
 
@@ -52,3 +52,14 @@ Compteur de relances côté serveur (ADR-0006).
 
 - Depends on: Story 001
 - Unlocks: —
+
+---
+
+## Completion Notes
+
+**Réalisé :**
+- Compteur de relances dans `MatchServer` (`try_reroll`, `rerolls_left`, sauvegardé dans `snapshot`), refusé hors serveur et à 0.
+- Relance tirée dans `loot_reroll:1` : les offres suivantes du flux `loot:1` sont inchangées (test).
+
+**Écarts / points à suivre :**
+- Emplacement fixe `1` (solo) ; l'emplacement par joueur viendra avec le réseau.

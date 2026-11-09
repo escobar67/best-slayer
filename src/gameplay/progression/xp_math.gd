@@ -48,3 +48,17 @@ static func add_xp(level: int, xp: int, amount: int, params: Dictionary) -> Dict
 static func level_bonus(params: Dictionary) -> Dictionary:
 	return {"max_health_flat": float(params.get("level_bonus_health", 3.0)),
 			"damage_add": float(params.get("level_bonus_damage_add", 0.015))}
+
+
+## F4 — Partage par proximité : indices des héros qui reçoivent la valeur complète d'une gemme ramassée par `picker`.
+## Distance mesurée à plat depuis le ramasseur ; les héros morts sont exclus ; le ramasseur reçoit toujours.
+static func share_recipients(picker: int, positions: Array, alive: Array, distance: float) -> Array[int]:
+	var out: Array[int] = [picker]
+	var p: Vector3 = positions[picker]
+	for i in positions.size():
+		if i == picker or not bool(alive[i]):
+			continue
+		var q: Vector3 = positions[i]
+		if Vector2(q.x - p.x, q.z - p.z).length() <= distance:
+			out.append(i)
+	return out

@@ -2,6 +2,7 @@ extends RefCounted
 ## Base de données des objets (data/loot_items.json) et tirage des choix de niveau.
 ## Pour ajouter ou équilibrer un objet : modifie le fichier JSON, pas le code.
 
+const ItemBudget := preload("res://src/gameplay/items/item_budget.gd")
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const LootOffer := preload("res://src/gameplay/items/loot_offer.gd")
@@ -67,20 +68,38 @@ static func _roll_rarity(rng, min_rarity := "") -> String:
 
 
 ## Objet UNIQUE : assemblé au hasard (2-3 stats boostées + 1 effet spécial + nom généré).
-static func generate_unique() -> Dictionary:
-	var rng = Rng.stream("uniques:1")
-	var gen: Dictionary = data().get("unique_generator", {})
-	var stat_pool: Dictionary = gen.get("stat_pool", {})
-	var keys: Array = stat_pool.keys()
-	rng.shuffle(keys)
+## GDD Objets F4 : budget B ∈ [6, 8], effet de ≤ 3 points, stat principale en couche mult (60 % du reste),
+## stat secondaire en add/flat. Un Unique ne dépasse jamais le budget d'un légendaire.
+static func generate_unique(stream_name := "uniques:1") -> Dictionary:
+	var rng = Rng.stream(stream_name)
+	var all := data()
+	var gen: Dictionary = all.get("unique_generator", {})
+	var budget: Dictionary = all.get("budget", {})
+	var units: Dictionary = budget.get("unit", {})
+	var effect_points: Dictionary = budget.get("effect_points", {})
+	var br: Array = gen.get("budget_range", [6, 8])
+	var b := rng.int_range(int(br[0]), int(br[1]))
+	var effects: Array = []
+	for e: String in gen.get("special_pool", []):
+		if float(effect_points.get(e, 99.0)) <= float(gen.get("max_effect_points", 3)):
+			effects.append(e)
+	var special := str(rng.pick(effects)) if not effects.is_empty() else ""
+	var e_cost := float(effect_points.get(special, 0.0))
+	var rest := maxf(0.0, float(b) - e_cost)
+	var main_pts := ceilf(float(gen.get("main_mult_share", 0.6)) * rest)
+	var second_pts := rest - main_pts
 	var item_stats := {}
-	for i in mini(rng.int_range(2, 3), keys.size()):
-		var key := str(keys[i])
-		var bounds: Array = stat_pool[key]
-		var value := rng.range_f(float(bounds[0]), float(bounds[1]))
-		item_stats[key] = snappedf(value, 0.01) if absf(value) < 5.0 else roundf(value)
-	var special_pool: Array = gen.get("special_pool", [])
-	var special := str(rng.pick(special_pool)) if not special_pool.is_empty() else ""
+	var main_key := str(rng.pick(gen.get("main_pool", ["damage_mult_x"])))
+	# arrondi au centième vers le moins puissant : le budget n'est jamais dépassé
+	var factor := ItemBudget.mult_for_points(main_key, main_pts, units)
+	item_stats[main_key] = floorf(factor * 100.0 + 0.0001) / 100.0 if factor >= 1.0 else ceilf(factor * 100.0 - 0.0001) / 100.0
+	if second_pts > 0.0:
+		var main_base := main_key.trim_suffix("_x")
+		var pool: Array = (gen.get("secondary_pool", []) as Array).filter(func(k): return str(k) != main_base and not (main_base == "max_health" and str(k) == "max_health_add"))
+		if not pool.is_empty():
+			var key := str(rng.pick(pool))
+			var v := ItemBudget.value_for_points(key, second_pts, units)
+			item_stats[key] = snappedf(v, 0.01) if absf(v) < 5.0 else roundf(v)
 	var prefixes: Array = gen.get("prefixes", ["La Relique"])
 	var owners: Array = gen.get("owners", ["personne"])
 	_unique_counter += 1
@@ -101,7 +120,9 @@ static func describe(item_stats: Dictionary, special: String) -> String:
 	for key: String in item_stats:
 		var value := float(item_stats[key])
 		var label := str(labels.get(key, key))
-		if key.ends_with("_mult") or key == "crit_chance":
+		if key.ends_with("_x"):
+			lines.append("×%s %s" % [String.num(value, 2).replace(".", ","), label])
+		elif key.ends_with("_mult") or key == "crit_chance" or key == "crit_damage":
 			lines.append("%+d %% %s" % [roundi(value * 100.0), label])
 		else:
 			lines.append("%+d %s" % [roundi(value), label])

@@ -186,6 +186,8 @@ Couche `mult` : points = `1,5 × |facteur − 1| / unité`. Malus comptés à 50
 
 Le champ `special` devient `effect` ; les paramètres restent dans `special_params`.
 
+> **Implémenté le 2026-11-09** : valeurs F5 appliquées (Frénésie, Œil du Chasseur, Cœur de Réacteur en couche `mult` via la clé `damage_mult_x`, Sablier `max_stacks` 1) ; budget F3 et générateur F4 dans `src/gameplay/items/item_budget.gd` et `item_database.gd` (`tests/unit/progression/item_budget_test.gd`). Plaques de Blindage exemptée du budget en attendant la décision (Open Questions 1). Écarts : le champ reste `special` ; l'id des Uniques reste `unique_<n>` et les noms ne sont pas encore tirés sans remise.
+
 ## Edge Cases
 
 | Cas | Résolution |

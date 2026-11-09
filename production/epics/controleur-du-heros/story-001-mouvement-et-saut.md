@@ -1,12 +1,12 @@
 # Story 001: Mouvement relatif à la caméra et saut
 
 > **Epic**: Contrôleur du héros
-> **Status**: In Progress
+> **Status**: Complete
 > **Layer**: Foundation
 > **Type**: Logic
 > **Estimate**: M (≈ 4 h)
 > **Manifest Version**: 2026-11-08
-> **Last Updated**: 2026-11-08
+> **Last Updated**: 2026-11-09
 
 ## Context
 
@@ -32,10 +32,10 @@
 
 *From GDD `design/gdd/controleur-du-heros.md`, scoped to this story:*
 
-- [ ] Entrée (1, 0) et lacet de caméra de 90° : la direction tourne de 90° autour de Y (CA-01).
-- [ ] `move_speed_mult` est borné à [0,5 ; 2,5] (CA-02).
-- [ ] Saut de 8 m/s, gravité 21,56 : hauteur ≈ 1,48 m, temps en l'air ≈ 0,74 s (CA-03).
-- [ ] Saut accepté dans les 0,10 s après avoir quitté un rebord (coyote time) (CA-06).
+- [x] Entrée (1, 0) et lacet de caméra de 90° : la direction tourne de 90° autour de Y (CA-01).
+- [x] `move_speed_mult` est borné à [0,5 ; 2,5] (CA-02).
+- [x] Saut de 8 m/s, gravité 21,56 : hauteur ≈ 1,48 m, temps en l'air ≈ 0,74 s (CA-03).
+- [x] Saut accepté dans les 0,10 s après avoir quitté un rebord (coyote time) (CA-06).
 
 ---
 
@@ -94,7 +94,7 @@ N/A — no qa-lead specs at this tier (lean review mode); implement against the 
 **Required evidence**:
 - Logic: `tests/unit/controller/hero_movement_test.gd` — must exist and pass
 
-**Status**: [ ] Not yet created
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2, 2026-11-09) — tests/unit/controller/hero_movement_test.gd, tests/integration/controller/input_frame_test.gd
 
 ---
 
@@ -108,3 +108,13 @@ N/A — no qa-lead specs at this tier (lean review mode); implement against the 
 ## Implementation Status
 
 **Fait (2026-11-08)** : `src/gameplay/player/hero_movement.gd` (F1, F2, F3, F7 en fonctions pures, testées : CA-01, CA-02, CA-03). `player.gd` utilise `camera_relative_direction` (comportement identique). **Écarts avec le GDD, volontairement non modifiés pour ne pas changer la sensation de jeu** : pas de coyote time (CA-06) ; `move_speed_mult` n'est pas encore borné dans `player.gd` (CA-02) ; durées en secondes et non en ticks. À trancher avec Juan David avant de les corriger.
+
+---
+
+## Completion Notes
+
+**Terminé le** 2026-11-09 (session autonome, suite 231/231 verte).
+
+**Réalisé :**
+- Fonctions pures F1–F7 testées ; le héros les utilise (direction relative à la caméra, vitesse bornée).
+- Coyote time branché dans le héros : saut accepté jusqu'à 0,10 s après avoir quitté le sol, une seule fois.

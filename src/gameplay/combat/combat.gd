@@ -9,6 +9,16 @@ extends RefCounted
 const CombatMath := preload("res://src/gameplay/combat/combat_math.gd")
 const DamagePacket := preload("res://src/gameplay/combat/damage_packet.gd")
 const Rng := preload("res://src/core/rng.gd")
+const CombatEvents := preload("res://src/gameplay/combat/combat_events.gd")
+
+static var _events: RefCounted
+
+
+## Bus d'événements de combat (unique pour le processus).
+static func events() -> RefCounted:
+	if _events == null:
+		_events = CombatEvents.new()
+	return _events
 
 
 ## Résout et applique le paquet. Renvoie les dégâts infligés (0 = coup ignoré).
@@ -16,6 +26,8 @@ static func apply(packet: RefCounted, target: Object) -> int:
 	packet.final_damage = 0
 	if not Rng.is_authority():
 		return 0  # le serveur seul applique les dégâts (GDD Combat CA-11)
+	if packet.base <= 0.0:
+		return 0  # CA-01 : une base nulle n'émet aucun événement
 	if target == null or not is_instance_valid(target) or not target.has_method("combat_profile"):
 		return 0
 	var profile: Dictionary = target.call("combat_profile")
@@ -32,6 +44,13 @@ static func apply(packet: RefCounted, target: Object) -> int:
 		return 0
 	packet.final_damage = final
 	target.call("on_damage", final, packet)
+	var ev := events()
+	ev.hit_landed.emit(packet, target)
+	ev.damage_taken.emit(packet, target)
+	if packet.is_crit:
+		ev.crit.emit(packet, target)
+	if is_instance_valid(target) and bool((target.call("combat_profile") as Dictionary).get("dead", false)):
+		ev.killed.emit(target, packet.source)   # le drapeau de mort était faux avant ce coup : émis une seule fois
 	return final
 
 

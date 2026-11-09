@@ -1,12 +1,12 @@
 # Story 003: AttackRunner : phases, zone balayée, une touche par cible
 
 > **Epic**: Combat & dégâts
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Core
 > **Type**: Integration
 > **Estimate**: L
 > **Manifest Version**: 2026-11-08
-> **Last Updated**: 2026-11-08
+> **Last Updated**: 2026-11-09
 
 ## Context
 
@@ -24,8 +24,8 @@
 
 ## Acceptance Criteria
 
-- [ ] Les attaques jouent préparation / active / récupération en ticks (CA-04)
-- [ ] Zone balayée sur 140° et 2,8 m, une seule touche par cible et par coup (CA-05)
+- [x] Les attaques jouent préparation / active / récupération en ticks (CA-04)
+- [x] Zone balayée sur 140° et 2,8 m, une seule touche par cible et par coup (CA-05)
 
 ---
 
@@ -46,7 +46,7 @@ Requêtes de forme physiques pendant la phase active ; `HitRegistry` par attaque
 ## Test Evidence
 
 **Story Type**: Integration
-**Status**: [ ] Not yet created
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2, 2026-11-09) — tests/unit/combat/attack_runner_test.gd, tests/integration/arena_combat_test.gd
 
 ---
 
@@ -54,3 +54,17 @@ Requêtes de forme physiques pendant la phase active ; `HitRegistry` par attaque
 
 - Depends on: story-002-damage-packet-et-apply.md
 - Unlocks: stories 004, 005
+
+---
+
+## Completion Notes
+
+**Terminé le** 2026-11-09 (session autonome, suite 231/231 verte).
+
+**Réalisé :**
+- `AttackRunner` : préparation / active / récupération en ticks (14 ticks 3/3/8, finisher 20 ticks 6/4/10), échelle par vitesse d'attaque avec plancher, fenêtre de combo de 24 ticks ouverte au début de la récupération.
+- Balayage F4 : secteur par tick actif (droite → gauche, inversé au coup 2), cible très proche touchée dès le premier tick, une seule touche par cible et par coup (`HitRegistry`).
+
+**Écarts / points à suivre :**
+- Les dégâts arrivent désormais après 3 ticks de préparation (≈ 50 ms) au lieu d'être instantanés : à valider au ressenti.
+- Phases lues dans `assets/data/heroes/fantassin.json` (`phases`, `finisher_phases`, `combo_window_ticks`).

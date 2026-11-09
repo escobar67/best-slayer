@@ -40,6 +40,8 @@ var result := ""          # "won" | "lost" | "abandoned"
 var defeat_reason := ""
 ## Vrai tant qu'une offre d'objets est ouverte : le délai de réapparition est alors gelé (F2)
 var offer_open := false
+## Relances d'offres d'objets (GDD Objets R3) : compteur côté serveur, flux loot_reroll:<emplacement>
+var rerolls_used := 0
 ## Partie suspendue (solo, entre deux vagues) : plus rien n'avance, rien n'est enregistré
 var suspended := false
 
@@ -59,6 +61,7 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int) -> void:
 	mode_cfg = (cfg.get("modes", {}) as Dictionary).get(mode, {})
 	master_seed = seed_value if seed_value != 0 else Rng.random_master_seed()
 	Rng.begin_match(master_seed)
+	rerolls_used = 0
 	data_version = GameData.data_version
 	content_hash = GameData.content_hash
 	tick = 0
@@ -281,10 +284,32 @@ func abandon() -> void:
 	end_match(MatchMath.Outcome.DEFEAT, "abandoned", "abandoned")
 
 
+# --- Relances -------------------------------------------------------------------------------------
+
+func rerolls_total() -> int:
+	return int(GameData.get_domain("progression").get("rerolls_per_game", 3))
+
+
+func rerolls_left() -> int:
+	return maxi(0, rerolls_total() - rerolls_used)
+
+
+## Consomme une relance. Refusée hors serveur ou à 0 restante.
+func try_reroll() -> bool:
+	if not Rng.is_authority() or rerolls_left() <= 0:
+		return false
+	rerolls_used += 1
+	return true
+
+
+static func reroll_stream(slot: int = 1) -> String:
+	return "loot_reroll:%d" % slot
+
+
 # --- Suspension ---------------------------------------------------------------------------------------
 
 func snapshot() -> Dictionary:
-	return {"tick": tick, "kills": kills, "respawns_used": respawns_used}
+	return {"tick": tick, "kills": kills, "respawns_used": respawns_used, "rerolls_used": rerolls_used}
 
 
 func restore(data: Dictionary) -> void:
@@ -292,5 +317,6 @@ func restore(data: Dictionary) -> void:
 	suspended = false
 	kills = int(data.get("kills", 0))
 	respawns_used = int(data.get("respawns_used", 0))
+	rerolls_used = int(data.get("rerolls_used", rerolls_used))
 	kills_changed.emit(kills)
 	respawns_changed.emit(respawns_left())

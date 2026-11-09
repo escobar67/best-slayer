@@ -1,12 +1,12 @@
 # Story 003: Partage d'XP par proximité (XpDistributor, serveur)
 
 > **Epic**: XP & niveaux
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Core
 > **Type**: Logic
 > **Estimate**: 4h
 > **Manifest Version**: 2026-11-08
-> **Last Updated**: 2026-11-08
+> **Last Updated**: 2026-11-09
 
 ## Context
 
@@ -24,9 +24,9 @@
 
 ## Acceptance Criteria
 
-- [ ] Les coéquipiers à moins de 15 m reçoivent l'XP de la gemme ramassée (GDD F4)
-- [ ] Décision prise côté serveur uniquement
-- [ ] Test unitaire du calcul de partage
+- [x] Les coéquipiers à moins de 15 m reçoivent l'XP de la gemme ramassée (GDD F4)
+- [x] Décision prise côté serveur uniquement
+- [x] Test unitaire du calcul de partage
 
 ---
 
@@ -45,7 +45,7 @@ Dépend du prototype réseau (ADR-0006).
 ## Test Evidence
 
 **Story Type**: Logic
-**Status**: [ ] Not yet created
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2, 2026-11-09) — tests/unit/progression/xp_math_test.gd
 
 ---
 
@@ -53,3 +53,13 @@ Dépend du prototype réseau (ADR-0006).
 
 - Depends on: Story 001
 - Unlocks: —
+
+---
+
+## Completion Notes
+
+**Réalisé :**
+- `XpMath.share_recipients` (F4, 15 m à plat, morts exclus) ; la gemme distribue côté serveur uniquement ; `xp_share_distance` dans `progression.json`.
+
+**Écarts / points à suivre :**
+- La correction d'inflation en équipe (`valeur / M(N)`) et l'aimant vers le héros vivant le plus proche restent à faire avec le réseau.

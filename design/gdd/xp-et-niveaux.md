@@ -92,10 +92,12 @@ change de cible si son héros meurt (vers le héros vivant le plus proche).
 **F1 — Revenu d'XP de référence** : `I(t) = 12 + 4·t` XP/min, donc `X(t) = 12·t + 2·t²`
 (X(3) = 54 ≈ la tranche actuelle ; X(30) = 2 160).
 
+> **Calibrage du 2026-11-08** (`tests/balance/xp_pacing_test.gd`) : avec les vagues par budget réelles et un délai de mort moyen de 20 s, l'XP des ennemis a été relevée (Rouillard/Cracheur 2, Bastion 5, Pétard 1) et les paliers ramenés à 1 / 1,5 / 2 pour tenir la table F2 à ±15 % : niveaux 5 / 10 / 15 / 20 atteints vers 2,4 / 8,9 / 14,8 / 21,3 min.
+
 | Source | Formule | Plage |
 |---|---|---|
 | Ennemis normaux | `K(t) = 13 + 0,9·t` morts/min × palier `v` | 13 → 40 morts/min |
-| Palier de valeur `v` | 1 / 2 / 3 à partir de 0 / 10 / 20 min | Rouillard, Cracheur = 1 × `v` |
+| Palier de valeur `v` | 1 / 1,5 / 2 à partir de 0 / 10 / 20 min (calibrage 2026-11-08) | Rouillard, Cracheur = 2 × `v` ; Pétard 1 × `v` ; Bastion 5 × `v` (arrondi) |
 | Élites | `(0,4 + 0,02·t)` /min × 8·`v` | 3 → 24 XP/min |
 | Boss | 40·`v` à 10 et 20 min | 40 et 80 XP |
 
@@ -182,7 +184,7 @@ Dans `assets/data/progression.json` (à renommer `progression_xp.json`, cf. GDD 
 | `max_level` | 30 | Plafond de progression |
 | Bonus de niveau | +3 PV, +1,5 % dégâts | Valeur ressentie d'un niveau |
 | Valeur des gemmes par type | 1 / 1 / 8 (+ boss) | Revenu d'XP |
-| Palier de valeur `v(t)` | 1 / 2 / 3 à 0 / 10 / 20 min | Revenu en fin de partie |
+| Palier de valeur `v(t)` | 1 / 1,5 / 2 à 0 / 10 / 20 min (`xp_tier_minutes`, `xp_tier_values`) | Revenu en fin de partie |
 | Distance de partage | 15 m | Récompense du jeu groupé |
 | `share_fraction` | 1,0 | Secours si l'XP d'équipe devient trop forte |
 | Aimant normal / fin de vague | 45 & 32 / 90 & 48 | Confort de ramassage |
@@ -216,7 +218,7 @@ Dans `assets/data/progression.json` (à renommer `progression_xp.json`, cf. GDD 
 
 | # | Source | Critère (Étant donné / Quand / Alors) |
 |---|---|---|
-| CA-01 | R1 | **Étant donné** un ennemi qui meurt, **quand** il lâche une gemme, **alors** sa valeur dépend de son type et du palier `v` (Rouillard, Cracheur = 1 × `v`). |
+| CA-01 | R1 | **Étant donné** un ennemi qui meurt, **quand** il lâche une gemme, **alors** sa valeur dépend de son type et du palier `v` (Rouillard, Cracheur = arrondi(2 × `v`)). |
 | CA-02 | F2 | **Étant donné** les données par défaut, **quand** on cumule l'XP, **alors** le niveau 5 demande 40 XP, le 10 demande 235, le 20 demande 1 300 et le 30 (maximum) demande 3 265. |
 | CA-03 | R5 | **Étant donné** un surplus d'XP, **quand** la jauge atteint le coût, **alors** le surplus est conservé, le niveau augmente et `leveled_up(level, count)` est émis une fois par niveau. |
 | CA-04 | F3 | **Étant donné** une montée de niveau, **quand** le bonus s'applique, **alors** le héros gagne +3 `max_health` (flat) et +0,015 `damage` (add), source `level`, via `StatBlock`. |

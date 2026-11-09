@@ -89,10 +89,10 @@ func _build() -> void:
 	_main.add_child(_suspend_button)
 	_button(_main, "Options", func() -> void: _show(_options))
 	_button(_main, "Abandonner la partie", func() -> void: _show(_confirm))
-	_button(_main, "Menu principal (abandonne)", func() -> void:
+	_button(_main, "Retour au hub (abandonne)", func() -> void:
 		_abandon()
 		get_tree().paused = false
-		get_tree().change_scene_to_file("res://src/ui/main_menu.tscn"))
+		get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn"))
 	_button(_main, "Quitter le jeu", func() -> void: get_tree().quit())
 	_options = OptionsMenu.new()
 	stack.add_child(_options)
@@ -139,4 +139,4 @@ func _abandon() -> void:
 func _suspend() -> void:
 	if wave_manager and bool(wave_manager.call("suspend")):
 		get_tree().paused = false
-		get_tree().change_scene_to_file("res://src/ui/main_menu.tscn")
+		get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")

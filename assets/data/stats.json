@@ -137,6 +137,34 @@
 		"knockback_resist": {
 			"stat": "knockback_resist",
 			"layer": "flat"
+		},
+		"damage_mult_x": {
+			"stat": "damage_mult",
+			"layer": "mult"
+		},
+		"attack_speed_mult_x": {
+			"stat": "attack_speed_mult",
+			"layer": "mult"
+		},
+		"move_speed_mult_x": {
+			"stat": "move_speed_mult",
+			"layer": "mult"
+		},
+		"skill_damage_mult_x": {
+			"stat": "skill_damage_mult",
+			"layer": "mult"
+		},
+		"dash_cooldown_mult_x": {
+			"stat": "dash_cooldown_mult",
+			"layer": "mult"
+		},
+		"skill_cooldown_mult_x": {
+			"stat": "skill_cooldown_mult",
+			"layer": "mult"
+		},
+		"max_health_x": {
+			"stat": "max_health",
+			"layer": "mult"
 		}
 	}
 }

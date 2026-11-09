@@ -45,14 +45,20 @@ func test_melee_combo_damages_enemy_in_front_through_combat() -> void:
 	var before: float = e.get("health")
 	player.call("_request_attack")
 	await get_tree().physics_frame
-	assert_float(e.get("health")).is_less(before)
+	# GDD Combat F3 : 3 ticks de préparation, aucun dégât au premier tick
+	assert_float(e.get("health")).is_equal(before)
+	for i in 16:
+		await get_tree().physics_frame
+	# CA-05 : une seule touche par cible et par coup (10, ou 20 en critique)
+	assert_float(before - float(e.get("health"))).is_in([10.0, 20.0])
 
 
 func test_enemy_behind_is_not_hit() -> void:
 	var e := await _spawn_enemy("res://src/gameplay/enemies/enemy.tscn", Vector3(0, 0, 2.0))
 	var before: float = e.get("health")
 	player.call("_request_attack")
-	await get_tree().physics_frame
+	for i in 16:
+		await get_tree().physics_frame
 	assert_float(e.get("health")).is_equal(before)
 
 

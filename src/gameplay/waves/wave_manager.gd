@@ -525,14 +525,13 @@ func can_suspend() -> bool:
 func suspend() -> bool:
 	if not can_suspend():
 		return false
-	var lvl_ui := get_parent().get_node_or_null("LevelUpUI")
 	var data := {
 		"data_version": GameData.data_version, "content_hash": GameData.content_hash,
 		"seed": Rng.master_seed(), "mode": mode, "hero": str(_player.get("hero_id")),
 		"rng": Rng.snapshot(), "wave": current_wave, "elapsed": elapsed, "kills": kills,
 		"lives": lives_left, "mid_index": _mid_index, "used_mid": _used_mid_bosses,
 		"final_started": _final_started, "normal_streak": _normal_streak, "last_special": _last_special,
-		"rerolls": int(lvl_ui.get("rerolls_left")) if lvl_ui else 3,
+		"rerolls_used": server.rerolls_used,
 		"player": _player.call("save_state"),
 		"saved_at": Time.get_datetime_string_from_system(true),
 	}
@@ -544,15 +543,13 @@ func _restore(data: Dictionary) -> void:
 	Rng.restore(data["rng"])
 	current_wave = int(data.get("wave", 0))
 	server.restore({"tick": int(float(data.get("elapsed", 0.0)) * MatchServerScript.TICKS_PER_SECOND),
-			"kills": int(data.get("kills", 0)), "respawns_used": server.respawns_total() - int(data.get("lives", 2))})
+			"kills": int(data.get("kills", 0)), "respawns_used": server.respawns_total() - int(data.get("lives", 2)),
+			"rerolls_used": int(data.get("rerolls_used", server.rerolls_total() - int(data.get("rerolls", server.rerolls_total()))))})
 	_mid_index = int(data.get("mid_index", 0))
 	_used_mid_bosses = (data.get("used_mid", []) as Array).duplicate()
 	_final_started = bool(data.get("final_started", false))
 	_normal_streak = int(data.get("normal_streak", 0))
 	_last_special = bool(data.get("last_special", false))
-	var lvl_ui := get_parent().get_node_or_null("LevelUpUI")
-	if lvl_ui:
-		lvl_ui.set("rerolls_left", int(data.get("rerolls", 3)))
 	_player.call("load_state", data.get("player", {}))
 	wave_started.emit(current_wave, total_waves())
 	# La partie reprend sur une pause, puis la vague suivante (ou le boss prévu)

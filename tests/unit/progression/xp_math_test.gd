@@ -53,3 +53,12 @@ func test_level_bonus_values() -> void:  # CA-04
 	var b := XpMath.level_bonus(_params())
 	assert_float(b["max_health_flat"]).is_equal(3.0)
 	assert_float(b["damage_add"]).is_equal_approx(0.015, 0.000001)
+
+
+## Story xp-003 / GDD XP F4 : partage par proximité.
+func test_share_recipients() -> void:
+	var pos := [Vector3.ZERO, Vector3(10, 5, 0), Vector3(16, 0, 0), Vector3(3, 0, 3)]
+	var alive := [true, true, true, false]
+	var r := XpMath.share_recipients(0, pos, alive, 15.0)
+	assert_array(r).contains_exactly_in_any_order([0, 1])   # la hauteur ne compte pas ; 16 m trop loin ; mort exclu
+	assert_array(XpMath.share_recipients(2, pos, alive, 15.0)).contains_exactly_in_any_order([2, 1])

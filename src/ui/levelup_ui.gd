@@ -10,7 +10,12 @@ const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 ## Délai pendant lequel les choix sont ignorés à l'ouverture (anti-clic accidentel, GDD Progression)
 const INPUT_DELAY := 0.3
 
-var rerolls_left := 3
+## Relances : le compteur vit dans le MatchServer (autorité) ; repli local si absent (tests)
+var _local_rerolls := 3
+var rerolls_left: int:
+	get:
+		var srv := _server()
+		return srv.rerolls_left() if srv else _local_rerolls
 
 var _player: Node
 var _choices_count := 3
@@ -32,7 +37,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 10
 	var progression := GameData.get_domain("progression")
-	rerolls_left = int(progression.get("rerolls_per_game", 3))
+	_local_rerolls = int(progression.get("rerolls_per_game", 3))
 	_choices_count = int(progression.get("choices_per_level", 3))
 	_build_ui()
 	_root.visible = false
@@ -142,6 +147,10 @@ func _open_next() -> void:
 	create_tween().tween_property(_root, "modulate:a", 1.0, 0.15)
 
 
+func _server() -> Node:
+	return get_parent().get_node_or_null("MatchServer") if get_parent() else null
+
+
 ## Le délai de réapparition est gelé tant qu'une offre est ouverte (Gestion de partie F2).
 func _set_offer_open(value: bool) -> void:
 	var server := get_parent().get_node_or_null("MatchServer")
@@ -162,9 +171,16 @@ func _roll(stream_name := "loot:1") -> void:
 
 
 func _reroll() -> void:
-	if rerolls_left <= 0 or not _unlocked():
+	if not _unlocked():
 		return
-	rerolls_left -= 1
+	var srv := _server()
+	if srv != null:
+		if not srv.try_reroll():
+			return
+	elif _local_rerolls <= 0:
+		return
+	else:
+		_local_rerolls -= 1
 	_roll("loot_reroll:1")
 
 

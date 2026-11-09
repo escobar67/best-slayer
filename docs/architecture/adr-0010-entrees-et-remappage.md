@@ -139,4 +139,4 @@ Test : un `InputFrame` rejoué donne la même trajectoire ; remapper `dash` pers
 
 ## Implementation Status (2026-11-08)
 
-Fait : `SettingsService` (autoload `Settings`) possède l'`InputMap` ; actions centralisées dans `src/core/settings_model.gd` (dont `interact` — F / bouton X — et `sheet` — Tab), remappage clavier-souris et manette avec échange en cas de conflit, persistance dans `user://settings.cfg`, écran d'options partagé (`options_menu.gd`). **Reste** : `LocalInput` / `InputFrame` (le contrôleur lit encore `Input` directement) et le remappage des actions `ui_*`.
+Fait : `SettingsService` (autoload `Settings`) possède l'`InputMap` ; actions centralisées dans `src/core/settings_model.gd` (dont `interact` — F / bouton X — et `sheet` — Tab), remappage clavier-souris et manette avec échange en cas de conflit, persistance dans `user://settings.cfg`, écran d'options partagé (`options_menu.gd`). Le 2026-11-09 : `LocalInput` / `InputFrame` faits, le contrôleur ne lit plus `Input` (test de contrat). **Reste** : faire transiter les paquets par `MatchServer.submit_input` (avec le réseau) et le remappage des actions `ui_*`.

@@ -1,0 +1,39 @@
+extends RefCounted
+## Paquet d'entrées d'un tick (ADR-0010) : tout ce que la simulation du héros a le droit de savoir des entrées.
+## Produit par LocalInput (héros local) ou reçu du réseau / d'un rejeu. Sérialisable.
+
+const JUMP := 1
+const DASH := 2
+const ATTACK := 4
+const SKILL := 8
+const ULTIMATE := 16
+
+var tick := 0
+## Direction voulue (x = droite, y = arrière), longueur ≤ 1
+var move := Vector2.ZERO
+## Lacet de la caméra (radians) : sert à orienter le déplacement
+var yaw := 0.0
+## Fronts montants des boutons (bits JUMP…ULTIMATE)
+var buttons := 0
+
+
+static func make(p_tick: int, p_move: Vector2, p_yaw: float, p_buttons: int) -> RefCounted:
+	var f: RefCounted = load("res://src/gameplay/player/input_frame.gd").new()
+	f.tick = p_tick
+	f.move = p_move.limit_length(1.0)
+	f.yaw = p_yaw
+	f.buttons = p_buttons
+	return f
+
+
+func has(button: int) -> bool:
+	return buttons & button != 0
+
+
+func to_dict() -> Dictionary:
+	return {"t": tick, "mx": move.x, "my": move.y, "yaw": yaw, "b": buttons}
+
+
+static func from_dict(d: Dictionary) -> RefCounted:
+	return make(int(d.get("t", 0)), Vector2(float(d.get("mx", 0.0)), float(d.get("my", 0.0))),
+		float(d.get("yaw", 0.0)), int(d.get("b", 0)))

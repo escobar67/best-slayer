@@ -105,9 +105,9 @@
 			"id": "frenesie",
 			"name": "Frénésie",
 			"rarity": "rare",
-			"description": "+15 % de vitesse d'attaque.",
+			"description": "+25 % de vitesse d'attaque.",
 			"stats": {
-				"attack_speed_mult": 0.15
+				"attack_speed_mult": 0.25
 			}
 		},
 		{
@@ -134,9 +134,10 @@
 			"id": "oeil_chasseur",
 			"name": "Œil du Chasseur",
 			"rarity": "super_rare",
-			"description": "+10 % de chance de coup critique (dégâts x2).",
+			"description": "+20 % de chance de critique, critiques +50 % plus forts.",
 			"stats": {
-				"crit_chance": 0.1
+				"crit_chance": 0.2,
+				"crit_damage": 0.5
 			}
 		},
 		{
@@ -158,9 +159,9 @@
 			"id": "coeur_reacteur_maudit",
 			"name": "Cœur de Réacteur Maudit",
 			"rarity": "epique",
-			"description": "+50 % de dégâts… mais -30 PV max. Qui a dit que c'était une bonne idée ?",
+			"description": "Dégâts ×1,5… mais −30 PV max. Qui a dit que c'était une bonne idée ?",
 			"stats": {
-				"damage_mult": 0.5,
+				"damage_mult_x": 1.5,
 				"max_health_add": -30
 			},
 			"max_stacks": 1
@@ -179,7 +180,7 @@
 			"rarity": "legendaire",
 			"description": "Chaque kill réduit la recharge du dash et de la lame de 0,5 s.",
 			"special": "hourglass",
-			"max_stacks": 2
+			"max_stacks": 1
 		}
 	],
 	"special_params": {
@@ -220,7 +221,15 @@
 		"crit_chance": "chance de critique",
 		"armor": "points d'armure",
 		"max_health_add": "PV max",
-		"pickup_radius_add": "m de portée de ramassage"
+		"pickup_radius_add": "m de portée de ramassage",
+		"damage_mult_x": "dégâts",
+		"attack_speed_mult_x": "vitesse d'attaque",
+		"move_speed_mult_x": "vitesse de déplacement",
+		"dash_cooldown_mult_x": "recharge du dash",
+		"skill_cooldown_mult_x": "recharge de la lame",
+		"skill_damage_mult_x": "dégâts de la lame",
+		"max_health_x": "PV max",
+		"crit_damage": "dégâts critiques"
 	},
 	"special_labels": {
 		"dash_echo": "Ton dash laisse un écho qui frappe.",
@@ -300,6 +309,72 @@
 			"finisher_blast",
 			"twin_boomerang",
 			"hourglass"
+		],
+		"budget_range": [
+			6,
+			8
+		],
+		"max_effect_points": 3,
+		"main_mult_share": 0.6,
+		"main_pool": [
+			"damage_mult_x",
+			"attack_speed_mult_x",
+			"move_speed_mult_x",
+			"dash_cooldown_mult_x",
+			"skill_cooldown_mult_x",
+			"skill_damage_mult_x",
+			"max_health_x"
+		],
+		"secondary_pool": [
+			"damage_mult",
+			"attack_speed_mult",
+			"move_speed_mult",
+			"dash_cooldown_mult",
+			"skill_cooldown_mult",
+			"skill_damage_mult",
+			"crit_chance",
+			"armor",
+			"max_health_add",
+			"pickup_radius_add"
 		]
+	},
+	"budget": {
+		"_comment": "GDD Objets & raretés F3 : budget de puissance par rareté (tolérance ±25 %), valeur d'un point par stat, coût des effets. Couche mult : points = 1,5 × |facteur − 1| / unité. Malus comptés à 50 %.",
+		"rarity_points": {
+			"commun": 1,
+			"rare": 2,
+			"super_rare": 3,
+			"epique": 5,
+			"legendaire": 8,
+			"unique": 8
+		},
+		"tolerance": 0.25,
+		"unit": {
+			"damage_mult": 0.15,
+			"attack_speed_mult": 0.15,
+			"crit_chance": 0.15,
+			"crit_damage": 0.5,
+			"skill_damage_mult": 0.3,
+			"move_speed_mult": 0.1,
+			"dash_cooldown_mult": -0.1,
+			"skill_cooldown_mult": -0.15,
+			"max_health": 20,
+			"max_health_add": 20,
+			"armor": 20,
+			"pickup_radius_add": 2
+		},
+		"effect_points": {
+			"dash_echo": 1,
+			"overcharge_chain": 2,
+			"vampire_kill": 2,
+			"twin_boomerang": 3,
+			"finisher_blast": 5,
+			"last_breath": 8,
+			"hourglass": 8
+		},
+		"exempt": [
+			"plaques_blindage"
+		],
+		"fallback_item": "lame_aiguisee"
 	}
 }

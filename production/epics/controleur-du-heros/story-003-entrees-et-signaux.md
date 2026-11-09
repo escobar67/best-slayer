@@ -1,12 +1,12 @@
 # Story 003: InputFrame, LocalInput et signaux de mouvement
 
 > **Epic**: Contrôleur du héros
-> **Status**: In Progress
+> **Status**: Complete
 > **Layer**: Foundation
 > **Type**: Integration
 > **Estimate**: M (≈ 4 h)
 > **Manifest Version**: 2026-11-08
-> **Last Updated**: 2026-11-08
+> **Last Updated**: 2026-11-09
 
 ## Context
 
@@ -32,8 +32,8 @@
 
 *From GDD `design/gdd/controleur-du-heros.md`, scoped to this story:*
 
-- [ ] Les signaux `jumped`, `dashed(direction)` et `landed` sont émis (CA-09).
-- [ ] `LocalInput` produit un `InputFrame` par tick pour le héros local ; la simulation ne lit jamais `Input.*` (CA-08, partie locale).
+- [x] Les signaux `jumped`, `dashed(direction)` et `landed` sont émis (CA-09).
+- [x] `LocalInput` produit un `InputFrame` par tick pour le héros local ; la simulation ne lit jamais `Input.*` (CA-08, partie locale).
 
 ---
 
@@ -83,7 +83,7 @@ N/A — no qa-lead specs at this tier (lean review mode); implement against the 
 **Required evidence**:
 - Integration: `tests/integration/controller/input_frame_test.gd` OU document de playtest
 
-**Status**: [ ] Not yet created
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2, 2026-11-09) — tests/unit/controller/input_frame_test.gd, tests/integration/controller/input_frame_test.gd
 
 ---
 
@@ -97,3 +97,17 @@ N/A — no qa-lead specs at this tier (lean review mode); implement against the 
 ## Implementation Status
 
 **Fait (2026-11-08)** : les signaux `jumped`, `dashed`, `landed` existent (testé). **Reste** : `dashed(direction)` sans paramètre aujourd'hui ; `InputFrame` / `LocalInput` (ADR-0010) non créés, à faire avec le `MatchServer`.
+
+---
+
+## Completion Notes
+
+**Terminé le** 2026-11-09 (session autonome, suite 231/231 verte).
+
+**Réalisé :**
+- `InputFrame` (tick, déplacement, lacet, fronts de boutons ; sérialisable) et `LocalInput` (seul lecteur de `Input`, caméra souris/manette).
+- Le héros consomme un `InputFrame` par tick ; `submit_frame` permet le rejeu et le réseau ; rejouer les mêmes paquets donne la même trajectoire (test).
+- Signaux `jumped`, `dashed(direction)`, `landed` testés ; test de contrat : `player.gd` ne lit jamais `Input`.
+
+**Écarts / points à suivre :**
+- En solo, `LocalInput` alimente directement le héros (pas encore via `MatchServer.submit_input`) : le passage par le serveur viendra avec le réseau (ADR-0015).

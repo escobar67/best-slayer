@@ -1,6 +1,8 @@
 extends CanvasLayer
 ## Interface en jeu : vie, kills, vague, recharges, annonces et écrans de fin.
 
+const HUB_SCENE := "res://src/levels/hub/hub.tscn"
+
 @export var wave_manager: Node
 
 @onready var health_bar: ProgressBar = $HealthBar
@@ -57,7 +59,7 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _game_over and event.is_action_pressed("ui_cancel"):
 		Engine.time_scale = 1.0
-		get_tree().change_scene_to_file("res://src/ui/main_menu.tscn")
+		get_tree().change_scene_to_file(HUB_SCENE)
 		return
 	if _game_over and event.is_action_pressed("ui_accept"):
 		Engine.time_scale = 1.0
@@ -82,13 +84,13 @@ func _on_wave_started(wave: int, total: int) -> void:
 
 func _on_victory(time: float, kills: int) -> void:
 	_game_over = true
-	_show_banner("VICTOIRE", "Temps : %d:%02d   ·   Kills : %d\nEntrée : rejouer   ·   Échap : menu" % [int(time) / 60, int(time) % 60, kills], true)
+	_show_banner("VICTOIRE", "Temps : %d:%02d   ·   Kills : %d\nEntrée : rejouer   ·   Échap : retour au hub" % [int(time) / 60, int(time) % 60, kills], true)
 
 
 func _on_defeat(wave: int, kills: int) -> void:
 	_game_over = true
 	var title := "TEMPS ÉCOULÉ" if wave_manager and str(wave_manager.get("defeat_reason")) == "time" else "K.O."
-	_show_banner(title, "Tombé à la vague %d   ·   Kills : %d\nEntrée : rejouer   ·   Échap : menu" % [wave, kills], true)
+	_show_banner(title, "Tombé à la vague %d   ·   Kills : %d\nEntrée : rejouer   ·   Échap : retour au hub" % [wave, kills], true)
 
 
 func _show_banner(title: String, sub: String, persistent: bool) -> void:

@@ -146,3 +146,28 @@ func test_client_events_are_ignored() -> void:
 	assert_int(server.kills).is_equal(kills_before)
 	assert_bool(server.is_over()).is_false()
 	assert_int(Combat.hit(player, 10.0, Vector3.ZERO, 0.0, {"team": "enemy"})).is_equal(0)
+
+
+## GDD Objets R3 / story objets-002 : compteur de relances côté serveur, refus à 0, sauvegardé.
+func test_rerolls_are_owned_by_server() -> void:
+	var total: int = server.rerolls_total()
+	for i in total:
+		assert_bool(server.try_reroll()).is_true()
+	assert_bool(server.try_reroll()).is_false()
+	assert_int(server.rerolls_left()).is_equal(0)
+	assert_int(int(server.snapshot()["rerolls_used"])).is_equal(total)
+	Rng.authority_override = 0
+	server.restore({"rerolls_used": 0})
+	assert_bool(server.try_reroll()).is_false()  # client : refusé
+
+
+func test_reroll_stream_does_not_change_next_offers() -> void:
+	const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
+	Rng.begin_match(31337)
+	ItemDB.roll_choices(3, {}, "loot:1")
+	var expected := ItemDB.roll_choices(3, {}, "loot:1").map(func(i): return i["id"])
+	Rng.begin_match(31337)
+	ItemDB.roll_choices(3, {}, "loot:1")
+	ItemDB.roll_choices(3, {}, server.reroll_stream(1))   # une relance entre les deux
+	var got := ItemDB.roll_choices(3, {}, "loot:1").map(func(i): return i["id"])
+	assert_array(got).is_equal(expected)

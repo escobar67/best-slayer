@@ -94,7 +94,7 @@ static func format_modifier(layer: String, value: float, fmt: String) -> String:
 	var sign := "+" if value >= 0.0 else "−"
 	var v := absf(value)
 	if layer == "mult":
-		return "×%.2f" % (1.0 + value)
+		return "×%.2f" % value   # couche mult : la valeur est le facteur
 	match fmt:
 		"pct", "mult": return "%s%.0f %%" % [sign, v * 100.0]
 		"int": return "%s%d" % [sign, roundi(v)]
