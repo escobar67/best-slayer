@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/gameplay/player/player.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/chr_fantassin_rouille.glb" id="2_model"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -33,13 +34,18 @@ shape = SubResource("shape")
 
 [node name="Mesh" type="MeshInstance3D" parent="Body"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+visible = false
 mesh = SubResource("body_mesh")
 surface_material_override/0 = SubResource("body_mat")
 
 [node name="Nose" type="MeshInstance3D" parent="Body"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, -0.45)
+visible = false
 mesh = SubResource("nose_mesh")
 surface_material_override/0 = SubResource("nose_mat")
+
+[node name="Model" parent="Body" instance=ExtResource("2_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
 
 [node name="CameraPivot" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
