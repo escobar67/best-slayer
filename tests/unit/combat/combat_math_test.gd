@@ -43,7 +43,7 @@ func test_invulnerable_dead_or_allied_targets_ignore_hits() -> void:  # CA-02, C
 
 func test_attack_phases_at_normal_speed() -> void:  # CA-04
 	assert_array(C.attack_phases(false, 1.0)).contains_exactly([3, 3, 8])
-	assert_array(C.attack_phases(true, 1.0)).contains_exactly([6, 4, 10])
+	assert_array(C.attack_phases(true, 1.0)).contains_exactly([22, 4, 14])
 
 
 func test_attack_speed_scales_phases_with_minimum_of_one_tick() -> void:  # CA-04

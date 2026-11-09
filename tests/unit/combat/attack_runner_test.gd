@@ -24,11 +24,11 @@ func test_combo_hit_is_3_3_8_ticks() -> void:
 	assert_str(ev[13]).is_equal("done")
 
 
-func test_finisher_is_6_4_10_ticks() -> void:
+func test_finisher_is_22_4_14_ticks() -> void:
 	var r := R.new()
 	r.start(R.scaled_phases(R.DEFAULT_FINISHER_PHASES, 1.0))
 	var ev := _run(r)
-	assert_int(ev.size()).is_equal(20)
+	assert_int(ev.size()).is_equal(40)
 	assert_int(ev.count("active")).is_equal(4)
 
 

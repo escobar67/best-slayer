@@ -5,10 +5,10 @@
 	"role": "combattant",
 	"stats": { "max_health": 100.0, "move_speed": 7.0, "armor": 10.0, "dash_cooldown": 0.7 },
 	"attack": {
-		"combo_damage": [10.0, 10.0, 22.0],
-		"combo_knockback": [4.0, 4.0, 12.0],
+		"combo_damage": [10.0, 10.0, 34.0],
+		"combo_knockback": [4.0, 4.0, 14.0],
 		"range": 2.8, "half_angle_deg": 70.0, "duration": 0.24, "combo_window": 0.4, "move_factor": 0.35,
-		"phases": [3, 3, 8], "finisher_phases": [6, 4, 10], "combo_window_ticks": 24
+		"phases": [3, 3, 8], "finisher_phases": [22, 4, 14], "combo_window_ticks": 24
 	},
 	"skill": { "cooldown": 4.0, "catch_refund": 0.5, "damage": 12.0, "range": 13.0 },
 	"passive": {

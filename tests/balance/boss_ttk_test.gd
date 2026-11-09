@@ -22,14 +22,15 @@ const SLOTS := {
 func _rotation_dps(hero: Dictionary, block: RefCounted) -> float:
 	var atk: Dictionary = hero["attack"]
 	var asp: float = block.get_stat(&"attack_speed_mult")
-	var dur: float = float(atk["duration"]) / asp
-	var gap: float = 0.1 / asp
+	# Durées réelles en ticks (GDD Combat F3), mises à l'échelle par la vitesse d'attaque
 	var hits: Array = atk["combo_damage"]
 	var total := 0.0
 	var time := 0.0
 	for i in hits.size():
+		var ph: Array = atk.get("finisher_phases", [22, 4, 14]) if i == hits.size() - 1 else atk.get("phases", [3, 3, 8])
+		for t in ph:
+			time += maxf(1.0, roundf(float(t) / maxf(asp, 0.3))) / 60.0
 		total += float(hits[i])
-		time += dur * (1.4 if i == hits.size() - 1 else 1.0) + gap
 	var melee: float = total / time * block.get_stat(&"damage_mult")
 	var skill: Dictionary = hero["skill"]
 	var blade: float = float(skill["damage"]) * block.get_stat(&"skill_damage_mult") * block.get_stat(&"damage_mult") \

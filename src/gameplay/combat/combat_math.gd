@@ -39,7 +39,7 @@ static func phase_ticks(base_ticks: int, attack_speed: float) -> int:
 static func attack_phases(finisher: bool, attack_speed: float) -> Array[int]:
 	var base: Array[int] = [3, 3, 8]
 	if finisher:
-		base = [6, 4, 10]
+		base = [22, 4, 14]
 	var out: Array[int] = []
 	for t in base:
 		out.append(phase_ticks(t, attack_speed))

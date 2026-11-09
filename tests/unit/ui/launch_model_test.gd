@@ -23,7 +23,7 @@ func test_hero_lines() -> void:
 	var hero = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/heroes/fantassin.json"))
 	var lines := L.hero_lines(hero)
 	assert_int(lines.size()).is_equal(5)
-	assert_str(lines[2]).contains("10/10/22")
+	assert_str(lines[2]).contains("10/10/34")
 
 
 func test_rolling_dps() -> void:

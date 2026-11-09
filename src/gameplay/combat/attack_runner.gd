@@ -6,7 +6,7 @@ extends RefCounted
 enum Phase { IDLE, WINDUP, ACTIVE, RECOVERY }
 
 const DEFAULT_PHASES := [3, 3, 8]
-const DEFAULT_FINISHER_PHASES := [6, 4, 10]
+const DEFAULT_FINISHER_PHASES := [22, 4, 14]
 const DEFAULT_COMBO_WINDOW := 24
 
 var phase: int = Phase.IDLE

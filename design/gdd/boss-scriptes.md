@@ -111,10 +111,10 @@ partie est un vrai combat de fin, pas une vague de plus.
 **F1 — PV et dégâts par créneau** (solo, avant coop) :
 | Créneau | PV | Multiplicateur de dégâts | Durée visée |
 |---|---|---|---|
-| 10:00 | 6 200 | ×1,0 | 60 – 90 s |
-| 20:00 | 14 800 | ×1,4 | 60 – 90 s |
-| Final | 41 500 | ×1,6 | 120 – 180 s |
-Calibrage (2026-11-08, `tests/balance/boss_ttk_test.gd`) : DPS brut simulé d'un build moyen (niveau + objets tirés avec les poids de rareté) ≈ 105 à 10 min, 200 à 20 min, 250 à 25 min, temps effectif de frappe 60 % → durées de 79 s / 78 s / 160 s. **Recalibré le 2026-11-09** après la migration du catalogue d'objets (F5 du GDD Objets : Frénésie +25 %, Œil du Chasseur, Cœur de Réacteur ×1,5) : DPS brut ≈ 137 / 333 / 459, PV 6 200 / 14 800 / 41 500 → 75 s / 74 s / 151 s. L'hypothèse initiale (160 / 260 / 320) était trop optimiste pour les données actuelles. À confirmer en test de jeu.
+| 10:00 | 7 800 | ×1,0 | 60 – 90 s |
+| 20:00 | 18 500 | ×1,4 | 60 – 90 s |
+| Final | 51 000 | ×1,6 | 120 – 180 s |
+Calibrage (2026-11-08, `tests/balance/boss_ttk_test.gd`) : DPS brut simulé d'un build moyen (niveau + objets tirés avec les poids de rareté) ≈ 105 à 10 min, 200 à 20 min, 250 à 25 min, temps effectif de frappe 60 % → durées de 79 s / 78 s / 160 s. **Recalibré le 2026-11-09** après la migration du catalogue d'objets (F5 du GDD Objets : Frénésie +25 %, Œil du Chasseur, Cœur de Réacteur ×1,5) : DPS brut ≈ 137 / 333 / 459, PV 7 800 / 18 500 / 51 000 → 75 s / 74 s / 151 s. L'hypothèse initiale (160 / 260 / 320) était trop optimiste pour les données actuelles. À confirmer en test de jeu.
 
 **F2 — Déséquilibre** : gains par coup qui touche : coup normal +1, finisher +8, lame boomerang +3 (+6 si elle touche le
 **dos**, angle > 120° avec l'avant du boss), projectile renvoyé +25, interruption impossible. Seuil `100 × (1 + 0,5 (N − 1))`.
@@ -152,7 +152,7 @@ Hasard à graine (2), XP (7), Objets (8).
 
 | Réglage | Valeur | Plage sûre | Effet |
 |---|---|---|---|
-| PV par créneau | 6 200 / 14 800 / 41 500 | ±30 % | Durée des combats |
+| PV par créneau | 7 800 / 18 500 / 51 000 | ±30 % | Durée des combats |
 | Dégâts par créneau | ×1,0 / 1,4 / 1,6 | — | Menace |
 | Télégraphe minimal | 0,5 s | 0,4 – 0,8 | Lisibilité |
 | Seuils de phase | 50 % ; 66 / 33 % | — | Rythme du combat |
@@ -198,7 +198,7 @@ Le déséquilibre transforme la maîtrise (renvois, finishers, dos) en un moment
 | CA-09 | R9 | **Étant donné** la mort d'un boss de 10:00, **quand** la récompense est donnée, **alors** chaque héros reçoit une offre dont toutes les cartes sont au moins épiques, puis les vagues reprennent après 6 s. | Intégration — `test_boss_reward.gd` |
 | CA-10 | R1, Gestion | **Étant donné** la mort du Grand Recycleur, **quand** le tick est résolu, **alors** `match_won` est émis une seule fois. | Intégration — `test_final_boss_win.gd` |
 | CA-11 | R8 | **Étant donné** l'horloge à 32:00, **quand** le boss frappe pour 30, **alors** 30 × 1,2 = 36 ; à 45:00 le multiplicateur ne dépasse pas ×2 (si la partie n'est pas déjà finie). | Logique — `test_boss_rage.gd` |
-| CA-12 | R10, F4 | **Étant donné** N = 2, **quand** le boss de 10:00 apparaît, **alors** 10 850 PV et un seuil de déséquilibre de 150. | Logique — `test_boss_coop.gd` |
+| CA-12 | R10, F4 | **Étant donné** N = 2, **quand** le boss de 10:00 apparaît, **alors** 13 650 PV et un seuil de déséquilibre de 150. | Logique — `test_boss_coop.gd` |
 | CA-13 | R11 | **Étant donné** la même graine et les mêmes entrées, **quand** on rejoue un combat de boss, **alors** la suite d'attaques est identique. | Intégration — `test_boss_determinism.gd` |
 
 **Classement** : 7 **Logique** et 6 **Intégration**, tous bloquants pour le MVP (CA-12 en attente jusqu'à l'Alpha).

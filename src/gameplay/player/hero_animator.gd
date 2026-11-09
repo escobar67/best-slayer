@@ -5,7 +5,10 @@ extends Node
 
 const BLEND := 0.1
 ## Durée visée à l'écran pour chaque action ponctuelle (s) : les clips Mixamo sont accélérés pour tenir dedans.
-const ACTION_TIME := {"attack_1": 0.42, "attack_2": 0.42, "attack_3": 0.6, "throw": 0.45, "dash": 0.22, "hit": 0.3}
+const ACTION_TIME := {"attack_1": 0.42, "attack_2": 0.42, "attack_3": 0.65, "throw": 0.45, "dash": 0.22, "hit": 0.3}
+## Moment de l'impact dans chaque clip d'attaque (fraction de sa durée, mesuré dans Blender) :
+## le clip démarre à un décalage tel que l'impact visuel tombe pile au premier tick actif du coup.
+const IMPACT := {"attack_1": 0.406, "attack_2": 0.568, "attack_3": 0.62}
 
 var hero: CharacterBody3D
 var player: AnimationPlayer
@@ -22,7 +25,7 @@ func setup(p_hero: CharacterBody3D, model: Node) -> void:
 	for loop_name in ["idle", "run"]:
 		if player.has_animation(loop_name):
 			player.get_animation(loop_name).loop_mode = Animation.LOOP_LINEAR
-	hero.connect("attacked", func(step: int) -> void: _action("attack_%d" % clampi(step + 1, 1, 3)))
+	hero.connect("attacked", _on_attacked)
 	hero.connect("skill_used", func() -> void: _action("throw"))
 	hero.connect("dashed", func(_d: Vector3) -> void: _action("dash"))
 	hero.connect("jumped", func() -> void: _play("jump", 1.2))
@@ -35,6 +38,24 @@ func _on_health(current: float, _maximum: float) -> void:
 	if _last_health >= 0.0 and current < _last_health and current > 0.0:
 		_action("hit")
 	_last_health = current
+
+
+func _on_attacked(step: int) -> void:
+	var clip := "attack_%d" % clampi(step + 1, 1, 3)
+	if player == null or not player.has_animation(clip):
+		return
+	var runner: RefCounted = hero.get("_attack_runner")
+	var phases: Array = runner.get("phases") if runner else [3, 3, 8]
+	var windup := float(phases[0]) / 60.0
+	var total := float(int(phases[0]) + int(phases[1]) + int(phases[2])) / 60.0
+	var length := player.get_animation(clip).length
+	var speed := length / float(ACTION_TIME.get(clip, 0.42))
+	var start := maxf(0.0, float(IMPACT.get(clip, 0.5)) * length - windup * speed)
+	_lock_left = maxf(total, (length - start) / speed * 0.85)
+	_current = clip
+	player.play(clip, BLEND)
+	player.seek(start, true)
+	player.speed_scale = speed
 
 
 func _action(clip: String) -> void:
