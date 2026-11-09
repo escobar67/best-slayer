@@ -261,3 +261,12 @@ Valeurs actuelles (code), à déplacer dans `assets/data/hero_controller.json` (
 2. Hit-stop qui se chevauchent : deux hit-stops simultanés remettent la vitesse du jeu à la normale trop tôt (relevé par `systems-designer`) — à traiter dans le GDD Feedback & juice (24).
 3. Mouvements supplémentaires propres aux héros (double saut, grappin…) : extension prévue via Héros & compétences (9) ?
 4. Support manette « partiel » : préciser la liste des actions jouables à la manette au MVP.
+
+## Révision 2026-11-10 — Mobilité « à la Smash » (demande de Juan David)
+
+- **Saut non consommé** : le héros a un saut par passage en l'air. S'il quitte une plateforme sans sauter (en marchant ou en dashant), il peut encore sauter en l'air, sans limite de temps (remplace la seule fenêtre de coyote time de 0,10 s, qui reste un cas particulier).
+- **Saut pendant le dash** : appuyer sur Saut pendant un dash arrête le dash et saute, en gardant l'élan horizontal.
+- **Dash aérien** : un dash par passage en l'air (inchangé) ; il annule l'attaque plongeante.
+- **Attaque en dash** : Attaque pendant un dash (ou dans les 6 ticks qui suivent) → estoc élancé : 16 dégâts, recul 9, phases 3/4/10 ticks, élan de 13 m/s ; une par dash ; remet le combo à zéro.
+- **Attaque sautée (plongeante)** : Attaque en l'air (au moins 4 ticks après avoir quitté le sol) → plongée à 24 m/s, puis à l'atterrissage zone de 2,6 m : 20 dégâts, recul 10 ; 14 ticks d'immobilité ensuite (punissable).
+- Réglages dans `assets/data/heroes/fantassin.json` (`dash_attack`, `plunge`). Tests : `tests/integration/controller/advanced_moves_test.gd`.

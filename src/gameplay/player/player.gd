@@ -34,6 +34,9 @@ signal died
 signal respawned
 signal ultimate_changed(value: float, maximum: float)
 signal ultimate_used
+## Attaques spéciales : "dash" (attaque en dash), "plunge" (attaque sautée plongeante)
+signal special_attack(kind: String)
+signal plunge_landed(hits: int)
 
 @export_group("Vie")
 @export var max_health := 100.0
@@ -109,6 +112,13 @@ var _dash_ticks_left := 0
 @export var dash_ticks := 9
 var _air_dash_used := false
 var _ticks_since_floor := 0
+## Attaque en dash / attaque plongeante (données : fantassin.json « dash_attack », « plunge »)
+var _special_kind := ""
+var _ticks_since_dash := 999
+var _plunging := false
+var _plunge_recover := 0
+var _dash_attack_cfg := {"damage": 16.0, "knockback": 9.0, "phases": [3, 4, 10], "lunge_speed": 13.0, "window_ticks": 6}
+var _plunge_cfg := {"damage": 20.0, "knockback": 10.0, "radius": 2.6, "fall_speed": 24.0, "recover_ticks": 14}
 var _jumped_since_floor := false
 var _dash_cooldown_left := 0.0
 var _dash_direction := Vector3.FORWARD
@@ -254,6 +264,9 @@ func _physics_process(delta: float) -> void:
 	_dash_cooldown_left = maxf(_dash_cooldown_left - delta, 0.0)
 	_hurt_ticks = maxi(_hurt_ticks - 1, 0)
 	_stagger_ticks = maxi(_stagger_ticks - 1, 0)
+	_plunge_recover = maxi(_plunge_recover - 1, 0)
+	if not is_dashing:
+		_ticks_since_dash += 1
 	_skill_cooldown_left = maxf(_skill_cooldown_left - delta, 0.0)
 	if _ult_windup_left >= 0.0:
 		_ult_windup_left -= delta
@@ -268,10 +281,16 @@ func _physics_process(delta: float) -> void:
 	var input_dir := HeroMovement.camera_relative_direction(frame.move, frame.yaw)
 
 	if is_dashing:
-		_process_dash(delta)
+		if frame.has(InputFrame.JUMP) and _can_jump():
+			_end_dash()          # saut pendant le dash : le dash s'arrête, l'élan horizontal est gardé
+			_do_jump()
+		else:
+			_process_dash(delta)
 	else:
 		_process_attack(delta)
 		_process_movement(delta, input_dir, frame.has(InputFrame.JUMP))
+		if _plunging:
+			velocity.y = -float(_plunge_cfg["fall_speed"])
 		if frame.has(InputFrame.DASH) and _dash_cooldown_left <= 0.0 and _stagger_ticks <= 0 \
 				and (is_on_floor() or not _air_dash_used):
 			_cancel_attack()  # dash-cancel : on garde le combo en cours (technique avancée)
@@ -279,6 +298,8 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
+	if _plunging and is_on_floor():
+		_plunge_land()
 	if is_on_floor():
 		_ticks_since_floor = 0
 		_jumped_since_floor = false
@@ -299,18 +320,28 @@ func _physics_process(delta: float) -> void:
 
 # --- Déplacement --------------------------------------------------------------
 
+## Saut (règle « à la Smash ») : au sol, ou en l'air tant que le saut n'a pas été consommé depuis le dernier
+## contact avec le sol — tomber d'une plateforme sans sauter garde le saut, même après un dash.
+func _can_jump() -> bool:
+	return _stagger_ticks <= 0 and not _plunging and _plunge_recover <= 0 and (is_on_floor() or not _jumped_since_floor)
+
+
+func _do_jump() -> void:
+	_jumped_since_floor = true
+	velocity.y = jump_velocity
+	_squash(Vector3(0.85, 1.2, 0.85))
+	jumped.emit()
+
+
 func _process_movement(delta: float, input_dir: Vector3, jump_pressed := false) -> void:
-	var can_jump := is_on_floor() or (not _jumped_since_floor \
-			and HeroMovement.coyote_allows_jump(_ticks_since_floor * HeroMovement.TICK_SECONDS))
-	if jump_pressed and can_jump and _stagger_ticks <= 0:
-		_jumped_since_floor = true
-		velocity.y = jump_velocity
-		_squash(Vector3(0.85, 1.2, 0.85))
-		jumped.emit()
+	if jump_pressed and _can_jump():
+		_do_jump()
 	elif not is_on_floor():
 		velocity.y -= gravity * gravity_multiplier * delta
 
 	var speed := move_speed * stat("move_speed_mult") * (attack_move_factor if is_attacking else 1.0)
+	if _plunge_recover > 0:
+		speed = 0.0
 	var target := input_dir * speed
 	var accel := acceleration if is_on_floor() else acceleration * air_control
 	if _stagger_ticks > 0:
@@ -333,6 +364,7 @@ func _start_dash(input_dir: Vector3) -> void:
 	_dash_direction = _dash_direction.normalized()
 	is_dashing = true
 	Audio.play("dash", global_position)
+	_plunging = false
 	_dash_ticks_left = dash_ticks
 	if not is_on_floor():
 		_air_dash_used = true
@@ -351,19 +383,83 @@ func _process_dash(delta: float) -> void:
 	_dash_ticks_left -= 1
 	velocity = _dash_direction * dash_speed
 	if _dash_ticks_left <= 0:
-		is_dashing = false
-		velocity = _dash_direction * move_speed * stat("move_speed_mult")
+		_end_dash()
+
+
+func _end_dash() -> void:
+	is_dashing = false
+	_ticks_since_dash = 0
+	velocity.x = _dash_direction.x * move_speed * stat("move_speed_mult")
+	velocity.z = _dash_direction.z * move_speed * stat("move_speed_mult")
 
 
 # --- Attaque ------------------------------------------------------------------
 
 func _request_attack() -> void:
-	if _dead or _stagger_ticks > 0:
+	if _dead or _stagger_ticks > 0 or _plunging or _plunge_recover > 0:
 		return
-	if is_attacking or is_dashing:
+	# Attaque en dash : pendant le dash, ou juste après (fenêtre courte) au sol
+	if is_dashing or (_ticks_since_dash <= int(_dash_attack_cfg["window_ticks"]) and not is_attacking):
+		_start_dash_attack()
+		return
+	# Attaque sautée : en l'air, le héros plonge et frappe la zone à l'atterrissage
+	if not is_on_floor() and _ticks_since_floor >= 4 and not is_attacking:   # vraiment en l'air (pas une petite marche)
+		_start_plunge()
+		return
+	if is_attacking:
 		_attack_buffered = true  # le clic est gardé en mémoire : l'enchaînement reste fluide
 		return
 	_start_attack()
+
+
+func _start_dash_attack() -> void:
+	var dir := _dash_direction if (is_dashing or _ticks_since_dash < 999) and _dash_direction.length() > 0.1 \
+			else Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
+	if is_dashing:
+		is_dashing = false
+		_ticks_since_dash = 0
+	_ticks_since_dash = 999   # une seule attaque en dash par dash
+	_attack_buffered = false
+	_special_kind = "dash"
+	_combo_step = -1
+	_attack_runner.close_combo()
+	is_attacking = true
+	_attack_runner.start(AttackRunner.scaled_phases(_dash_attack_cfg["phases"], stat("attack_speed_mult")))
+	_attack_dir = Vector3(dir.x, 0.0, dir.z).normalized()
+	body.rotation.y = atan2(-_attack_dir.x, -_attack_dir.z)
+	var lunge := float(_dash_attack_cfg["lunge_speed"])
+	velocity.x = _attack_dir.x * lunge
+	velocity.z = _attack_dir.z * lunge
+	_play_slash()
+	_swing_hits.reset()
+	Combat.events().attack_started.emit(self, -1)
+	special_attack.emit("dash")
+
+
+func _start_plunge() -> void:
+	_cancel_attack()
+	_plunging = true
+	velocity.x *= 0.3
+	velocity.z *= 0.3
+	velocity.y = -float(_plunge_cfg["fall_speed"])
+	_squash(Vector3(0.8, 1.25, 0.8))
+	special_attack.emit("plunge")
+
+
+func _plunge_land() -> void:
+	_plunging = false
+	_plunge_recover = int(_plunge_cfg["recover_ticks"])
+	var radius := float(_plunge_cfg["radius"])
+	var hits := _damage_area(global_position, radius, float(_plunge_cfg["damage"]), float(_plunge_cfg["knockback"]), "plunge")
+	Fx.ring(get_parent(), global_position, radius, Color(0.2, 1.0, 0.85, 0.9))
+	add_shake(0.6)
+	Audio.play("finisher" if hits > 0 else "boss_slam", global_position)
+	if hits > 0:
+		add_ult_charge(float(hero.get("ultimate", {}).get("gain_hit", 1.0)) * hits)
+		_hit_stop(Feedback.ms("heavy"))
+	velocity.x = 0.0
+	velocity.z = 0.0
+	plunge_landed.emit(hits)
 
 
 func _start_attack() -> void:
@@ -400,6 +496,7 @@ func _process_attack(_delta: float) -> void:
 		_deal_attack_hits(_attack_runner.active_index, int(_attack_runner.phases[1]))
 	elif ev == "done":
 		is_attacking = false
+		_special_kind = ""
 		if _is_finisher():
 			_attack_runner.close_combo()
 		if _attack_buffered:
@@ -407,8 +504,9 @@ func _process_attack(_delta: float) -> void:
 
 
 func _cancel_attack() -> void:
-	_attack_runner.cancel(is_attacking and not _is_finisher())
+	_attack_runner.cancel(is_attacking and not _is_finisher() and _special_kind == "")
 	is_attacking = false
+	_special_kind = ""
 	_attack_buffered = false
 	if _slash_tween and _slash_tween.is_valid():
 		_slash_tween.kill()
@@ -416,7 +514,14 @@ func _cancel_attack() -> void:
 
 
 func _is_finisher() -> bool:
-	return _combo_step == combo_damage.size() - 1
+	return _special_kind == "" and _combo_step == combo_damage.size() - 1
+
+
+## [dégâts, recul, étiquette] du coup en cours
+func _current_hit() -> Array:
+	if _special_kind == "dash":
+		return [float(_dash_attack_cfg["damage"]), float(_dash_attack_cfg["knockback"]), "dash_attack"]
+	return [combo_damage[_combo_step], combo_knockback[_combo_step], "finisher" if _is_finisher() else "combo"]
 
 
 ## Tick actif k sur n (GDD Combat F4) : secteur balayé de droite à gauche (inversé au coup 2) ;
@@ -438,8 +543,8 @@ func _deal_attack_hits(k: int, n: int) -> void:
 			continue
 		var crit := Combat.roll_crit(stat("crit_chance"))
 		any_crit = any_crit or crit
-		var landed := Combat.hit(node, combo_damage[_combo_step], global_position, combo_knockback[_combo_step], _hero_opts({
-				"is_crit": crit, "tag": "finisher" if finisher else "combo"}))
+		var cur := _current_hit()
+		var landed := Combat.hit(node, cur[0], global_position, cur[1], _hero_opts({"is_crit": crit, "tag": cur[2]}))
 		if landed <= 0:
 			continue
 		_add_rust(node)
@@ -885,6 +990,8 @@ func _load_hero() -> void:
 	attack_duration = float(atk.get("duration", attack_duration))
 	combo_window = float(atk.get("combo_window", combo_window))
 	_attack_phases = atk.get("phases", AttackRunner.DEFAULT_PHASES)
+	_dash_attack_cfg.merge(hero.get("dash_attack", {}), true)
+	_plunge_cfg.merge(hero.get("plunge", {}), true)
 	_finisher_phases = atk.get("finisher_phases", AttackRunner.DEFAULT_FINISHER_PHASES)
 	_attack_runner.combo_window_ticks = int(atk.get("combo_window_ticks", roundi(combo_window * 60.0)))
 	attack_move_factor = float(atk.get("move_factor", attack_move_factor))
@@ -910,7 +1017,8 @@ func _rust_label(enemy: Node3D, create: bool) -> Label3D:
 
 
 func _add_rust(enemy: Node3D) -> void:
-	if not is_instance_valid(enemy) or bool(enemy.get("is_dead")):
+	# Marques de rouille : uniquement sur de vrais ennemis (pas le mannequin du hub)
+	if not is_instance_valid(enemy) or not enemy.is_in_group("enemy") or enemy.get("is_dead") == true:
 		return
 	var label := _rust_label(enemy, true)
 	label.call("add_mark", int(hero.get("passive", {}).get("max_marks", 3)))

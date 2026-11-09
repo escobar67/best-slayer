@@ -26,6 +26,8 @@ func setup(p_hero: CharacterBody3D, model: Node) -> void:
 		if player.has_animation(loop_name):
 			player.get_animation(loop_name).loop_mode = Animation.LOOP_LINEAR
 	hero.connect("attacked", _on_attacked)
+	hero.connect("special_attack", _on_special)
+	hero.connect("plunge_landed", _on_plunge_landed)
 	hero.connect("skill_used", func() -> void: _action("throw"))
 	hero.connect("dashed", func(_d: Vector3) -> void: _action("dash"))
 	hero.connect("jumped", func() -> void: _play("jump", 1.2))
@@ -41,7 +43,33 @@ func _on_health(current: float, _maximum: float) -> void:
 
 
 func _on_attacked(step: int) -> void:
-	var clip := "attack_%d" % clampi(step + 1, 1, 3)
+	_play_synced("attack_%d" % clampi(step + 1, 1, 3))
+
+
+## Attaque en dash : coup d'estoc rapide (clip 1, calé sur l'impact) ; attaque plongeante : clip 3 ralenti
+## pendant la chute, accéléré à l'atterrissage.
+func _on_special(kind: String) -> void:
+	if kind == "dash":
+		_play_synced("attack_1", 0.32)
+	elif kind == "plunge" and player != null and player.has_animation("attack_3"):
+		var length := player.get_animation("attack_3").length
+		_lock_left = INF
+		_current = "attack_3"
+		player.play("attack_3", BLEND)
+		player.seek(length * 0.42, true)
+		player.speed_scale = 0.35
+
+
+func _on_plunge_landed(_hits: int) -> void:
+	if player == null or _current != "attack_3":
+		return
+	var length := player.get_animation("attack_3").length
+	player.seek(length * float(IMPACT["attack_3"]), true)
+	player.speed_scale = 2.4
+	_lock_left = 0.35
+
+
+func _play_synced(clip: String, visual_time := -1.0) -> void:
 	if player == null or not player.has_animation(clip):
 		return
 	var runner: RefCounted = hero.get("_attack_runner")
@@ -49,7 +77,7 @@ func _on_attacked(step: int) -> void:
 	var windup := float(phases[0]) / 60.0
 	var total := float(int(phases[0]) + int(phases[1]) + int(phases[2])) / 60.0
 	var length := player.get_animation(clip).length
-	var speed := length / float(ACTION_TIME.get(clip, 0.42))
+	var speed := length / (visual_time if visual_time > 0.0 else float(ACTION_TIME.get(clip, 0.42)))
 	var start := maxf(0.0, float(IMPACT.get(clip, 0.5)) * length - windup * speed)
 	_lock_left = maxf(total, (length - start) / speed * 0.85)
 	_current = clip

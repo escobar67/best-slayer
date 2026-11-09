@@ -10,6 +10,8 @@
 		"range": 2.8, "half_angle_deg": 70.0, "duration": 0.24, "combo_window": 0.4, "move_factor": 0.35,
 		"phases": [3, 3, 8], "finisher_phases": [22, 4, 14], "combo_window_ticks": 24
 	},
+	"dash_attack": { "damage": 16.0, "knockback": 9.0, "phases": [3, 4, 10], "lunge_speed": 13.0, "window_ticks": 6 },
+	"plunge": { "damage": 20.0, "knockback": 10.0, "radius": 2.6, "fall_speed": 24.0, "recover_ticks": 14 },
 	"skill": { "cooldown": 4.0, "catch_refund": 0.5, "damage": 12.0, "range": 13.0 },
 	"passive": {
 		"max_marks": 3, "mark_duration": 4.0, "rip_damage_per_mark": 8.0, "cooldown_cut_per_mark": 0.3,
