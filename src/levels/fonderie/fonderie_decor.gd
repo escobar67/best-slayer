@@ -1,0 +1,489 @@
+@tool
+extends Node3D
+## Habillage de « La Fonderie » d'après le moodboard « Arène industrielle » (moodboard/arene-industrielle.png).
+## Tout est en périphérie, au-delà du muret : arcades gothiques en ogive, renforts d'acier en treillis,
+## presses hydrauliques, citernes, tuyaux à colliers, néons blancs, vapeur près des murs, château au loin.
+## Dans la cour : seulement des grilles affleurantes le long des murs et l'habillage des deux socles.
+## Présentation seulement : AUCUNE collision ici (la jouabilité est dans le nœud Geometry de la scène).
+## @tool : le décor est visible dans l'éditeur ; il est reconstruit à chaque chargement et n'est pas enregistré.
+
+const GRATE_SHADER := preload("res://assets/shaders/fonderie_grate.gdshader")
+const STONE_SHADER := preload("res://assets/shaders/fonderie_stone.gdshader")
+
+## Demi-côté de la cour jouable (face intérieure du muret) — doit suivre FonderieTest.HALF.
+@export var half := 24.0:
+	set(v):
+		half = v
+		_rebuild()
+## Travées par côté.
+@export var bays := 6:
+	set(v):
+		bays = maxi(v, 2)
+		_rebuild()
+## Socles à habiller (équerres rouillées, marche basse, rendu « peint »).
+@export var plinths: Array[NodePath] = []
+## Vapeur animée (désactivable pour les captures et les machines modestes).
+@export var steam := true:
+	set(v):
+		steam = v
+		_rebuild()
+
+const PIER := 1.5            # largeur d'un pilier
+const PIER_DEPTH := 1.8
+const PIER_Z := 1.6          # axe des piliers, compté depuis la face intérieure du muret
+const SPRING := 6.0          # naissance de l'ogive
+const WALL_TOP := 12.5
+const ALCOVE := 6.5          # fond des alcôves
+
+var stone: ShaderMaterial          # grand appareil (double face : sert aussi aux ogives)
+var stone_dark: StandardMaterial3D
+var rust: StandardMaterial3D
+var steel: StandardMaterial3D
+var neon: StandardMaterial3D
+var grate: ShaderMaterial
+var far: StandardMaterial3D
+var _root: Node3D
+var _ready_done := false
+
+
+func _ready() -> void:
+	_ready_done = true
+	_rebuild()
+
+
+func _rebuild() -> void:
+	if not _ready_done:
+		return
+	if is_instance_valid(_root):
+		_root.queue_free()
+	_root = Node3D.new()
+	_root.name = "Generated"
+	add_child(_root)
+	_make_materials()
+	for side in 4:
+		_side(side)
+	for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		_corner(Vector3(c.x, 0.0, c.y))
+	_castle()
+	_dress_plinths()
+
+
+func _make_materials() -> void:
+	stone = ShaderMaterial.new()
+	stone.shader = STONE_SHADER
+	stone_dark = _toon(Color(0.04, 0.045, 0.055), 0.0, 1.0, 0.0)
+	rust = _toon(Color(0.19, 0.105, 0.07), 0.4, 0.8, 0.08)
+	steel = _toon(Color(0.17, 0.18, 0.195), 0.4, 0.5, 0.15)
+	far = _toon(Color(0.13, 0.15, 0.19), 0.0, 1.0, 0.0)
+	neon = StandardMaterial3D.new()
+	neon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	neon.albedo_color = Color(0.93, 0.97, 1.0)
+	neon.emission_enabled = true
+	neon.emission = Color(0.9, 0.96, 1.0)
+	neon.emission_energy_multiplier = 3.5
+	grate = ShaderMaterial.new()
+	grate.shader = GRATE_SHADER
+
+
+## Rendu « peint » (bible artistique §1) sans dépendre d'un script non-@tool.
+func _toon(col: Color, metal: float, rough: float, rim: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.metallic = metal
+	m.roughness = rough
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	m.specular_mode = BaseMaterial3D.SPECULAR_TOON
+	if rim > 0.0:
+		m.rim_enabled = true
+		m.rim = rim
+		m.rim_tint = 0.3
+	return m
+
+
+## Repère d'un côté : origine sur la face intérieure du muret, X le long du mur, Z vers l'extérieur.
+func _side(side: int) -> void:
+	var h := Node3D.new()
+	h.name = "Side%d" % side
+	_root.add_child(h)
+	h.rotation.y = side * PI * 0.5
+	h.position = Vector3(0, 0, half).rotated(Vector3.UP, side * PI * 0.5)
+	var length := half * 2.0
+	var bay := length / bays
+	# muret et garde-corps (la collision est le mur invisible Geometry/Bounds, sur la même ligne)
+	_box(h, Vector3(length + 3.0, 0.55, 0.7), Vector3(0, 0.275, 0.35), stone)
+	_box(h, Vector3(length + 3.0, 0.08, 0.08), Vector3(0, 1.2, 0.2), rust)
+	_box(h, Vector3(length + 3.0, 0.06, 0.06), Vector3(0, 0.85, 0.2), rust)
+	var posts := int(length / 1.6)
+	for i in posts + 1:
+		_box(h, Vector3(0.08, 0.7, 0.08), Vector3(-half + i * (length / posts), 0.9, 0.2), rust)
+	# piliers, travées
+	for i in bays + 1:
+		_pier(h, -half + i * bay, i, side)
+	for i in bays:
+		_bay(h, -half + bay * (i + 0.5), bay, (i + side * 2) % 3, i)
+	# bandeau haut, créneaux, fond des alcôves, sol des alcôves
+	var band_y0 := SPRING + _arch_height(bay - PIER)
+	_box(h, Vector3(length + 4.0, WALL_TOP - band_y0, PIER_DEPTH), Vector3(0, (WALL_TOP + band_y0) * 0.5, PIER_Z), stone)
+	_box(h, Vector3(length + 4.0, 0.35, PIER_DEPTH + 0.4), Vector3(0, WALL_TOP - 0.2, PIER_Z - 0.1), stone)
+	var merlons := int(length / 3.2)
+	for i in merlons + 1:
+		_box(h, Vector3(1.4, 1.0, PIER_DEPTH), Vector3(-half + i * (length / merlons), WALL_TOP + 0.5, PIER_Z), stone)
+	_box(h, Vector3(length + 4.0, WALL_TOP, 0.6), Vector3(0, WALL_TOP * 0.5, ALCOVE), stone_dark)
+	# voûte des alcôves : intérieur à l'ombre, comme sur le moodboard
+	var roof_d := ALCOVE - (PIER_Z + PIER_DEPTH * 0.5)
+	_box(h, Vector3(length + 4.0, 0.6, roof_d), Vector3(0, WALL_TOP - 0.3, ALCOVE - roof_d * 0.5), stone_dark)
+	# collecteur de vapeur : gros tuyau à colliers le long du fond des alcôves
+	_pipe(h, Vector3(-half - 1.5, 2.8, ALCOVE - 0.7), Vector3(half + 1.5, 2.8, ALCOVE - 0.7), 0.34, rust)
+	_pipe(h, Vector3(-half - 1.5, 4.1, ALCOVE - 0.6), Vector3(half + 1.5, 4.1, ALCOVE - 0.6), 0.18, steel)
+	# grilles affleurantes devant le muret (une travée sur deux), vapeur qui en sort
+	for i in bays:
+		if (i + side) % 2 == 0:
+			var x := -half + bay * (i + 0.5)
+			_floor_grate(h, Vector3(x, 0, -1.4), Vector2(3.2, 1.1))
+			if steam:
+				_steam(h, Vector3(x + 0.6, 0.05, -1.3), 8, 0.55)
+
+
+func _pier(h: Node3D, x: float, i: int, side: int) -> void:
+	_box(h, Vector3(PIER, WALL_TOP, PIER_DEPTH), Vector3(x, WALL_TOP * 0.5, PIER_Z), stone)
+	_box(h, Vector3(PIER + 0.35, 1.0, PIER_DEPTH + 0.3), Vector3(x, 0.5, PIER_Z), stone)        # socle
+	_box(h, Vector3(PIER + 0.25, 0.3, PIER_DEPTH + 0.2), Vector3(x, SPRING, PIER_Z), stone)      # imposte
+	# renfort d'acier : deux montants + croisillons en X + traverses, boulonnés sur la face
+	var z := PIER_Z - PIER_DEPTH * 0.5 - 0.08
+	var top := SPRING + 2.4
+	for s: float in [-1.0, 1.0]:
+		_box(h, Vector3(0.14, top - 1.0, 0.14), Vector3(x + 0.58 * s, 1.0 + (top - 1.0) * 0.5, z), rust)
+	var step := 2.0
+	var y := 1.2
+	while y + step <= top + 0.01:
+		_box(h, Vector3(1.3, 0.12, 0.14), Vector3(x, y, z), rust)
+		var a := _box(h, Vector3(0.09, step * 1.18, 0.09), Vector3(x, y + step * 0.5, z - 0.02), rust)
+		a.rotation.z = 0.52
+		var b := _box(h, Vector3(0.09, step * 1.18, 0.09), Vector3(x, y + step * 0.5, z - 0.02), rust)
+		b.rotation.z = -0.52
+		y += step
+	_box(h, Vector3(1.3, 0.12, 0.14), Vector3(x, y, z), rust)
+	# un pilier sur trois : descente de tuyau qui plonge dans le sol au pied du muret
+	if (i + side) % 3 == 1:
+		var px := x + 0.95
+		_pipe(h, Vector3(px, 0.0, 0.95), Vector3(px, SPRING + 1.5, 0.95), 0.26, rust)
+		_pipe(h, Vector3(px, SPRING + 1.5, 0.95), Vector3(px, SPRING + 1.5, ALCOVE - 0.7), 0.26, rust)
+	# néon vertical sur un pilier sur quatre (cf. moodboard, travée de gauche)
+	if (i + side) % 4 == 2:
+		_box(h, Vector3(0.07, 1.4, 0.07), Vector3(x - 0.95, SPRING - 1.6, PIER_Z - 1.0), neon)
+
+
+## Travée : ogive + tympan + contenu de l'alcôve + néon suspendu.
+func _bay(h: Node3D, x: float, bay: float, kind: int, i: int) -> void:
+	var span := bay - PIER
+	var arch := MeshInstance3D.new()
+	arch.mesh = _ogive_mesh(span, 0.6, PIER_DEPTH, true)
+	arch.material_override = stone
+	h.add_child(arch)
+	arch.position = Vector3(x, SPRING, PIER_Z - PIER_DEPTH * 0.5)
+	# néon blanc suspendu sous l'arc + lumière froide (sans ombre)
+	var ny := SPRING + 0.4
+	_box(h, Vector3(1.8, 0.09, 0.09), Vector3(x, ny, PIER_Z + 0.6), neon)
+	for s: float in [-1.0, 1.0]:
+		_box(h, Vector3(0.02, SPRING + span * 0.45 - ny, 0.02), Vector3(x + s * 0.8, (ny + SPRING + span * 0.45) * 0.5, PIER_Z + 0.6), steel)
+	var l := OmniLight3D.new()
+	l.light_color = Color(0.86, 0.93, 1.0)
+	l.light_energy = 1.3
+	l.omni_range = 8.5
+	l.omni_attenuation = 1.4
+	h.add_child(l)
+	l.position = Vector3(x, ny - 0.4, PIER_Z + 1.2)
+	match kind:
+		0:
+			_press(h, Vector3(x, 0, ALCOVE - 2.3), i)
+		1:
+			_tank(h, Vector3(x - 1.3, 0, ALCOVE - 1.7))
+			_tank(h, Vector3(x + 1.5, 0, ALCOVE - 1.9), 0.7)
+		2:
+			# armoire de vannes + coudes de tuyaux
+			_box(h, Vector3(2.4, 1.1, 1.1), Vector3(x, 0.55, ALCOVE - 1.2), steel)
+			_pipe(h, Vector3(x - 0.8, 1.1, ALCOVE - 1.2), Vector3(x - 0.8, 2.8, ALCOVE - 1.2), 0.2, rust)
+			_pipe(h, Vector3(x + 0.8, 1.1, ALCOVE - 1.2), Vector3(x + 0.8, 4.1, ALCOVE - 1.2), 0.14, steel)
+	if steam:
+		_steam(h, Vector3(x + 1.6 * (1 if i % 2 == 0 else -1), 0.3, ALCOVE - 2.0), 12, 0.8)
+
+
+func _press(h: Node3D, p: Vector3, i: int) -> void:
+	_box(h, Vector3(3.8, 1.0, 2.6), p + Vector3(0, 0.5, 0), stone)                         # massif
+	_box(h, Vector3(3.2, 0.25, 2.2), p + Vector3(0, 1.12, 0), steel)                       # table
+	for s: float in [-1.0, 1.0]:
+		_box(h, Vector3(0.5, 5.4, 0.7), p + Vector3(1.45 * s, 3.7, 0), steel)                # colonnes
+		for y: float in [2.0, 3.6, 5.2]:
+			_box(h, Vector3(0.62, 0.14, 0.82), p + Vector3(1.45 * s, y, 0), rust)             # frettes
+	_box(h, Vector3(3.8, 0.9, 1.0), p + Vector3(0, 6.6, 0), rust)                           # sommier
+	var ram_y := 3.0 + 0.35 * float(i % 3)
+	_box(h, Vector3(2.4, 0.55, 1.4), p + Vector3(0, ram_y, 0), rust)                         # coulisseau
+	var c := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.34
+	cm.bottom_radius = 0.34
+	cm.height = 6.6 - ram_y
+	c.mesh = cm
+	c.material_override = steel
+	h.add_child(c)
+	c.position = p + Vector3(0, (6.6 + ram_y) * 0.5, 0)
+	_pipe(h, p + Vector3(1.9, 6.4, 0.3), p + Vector3(1.9, 6.4, 1.6), 0.15, rust)
+
+
+func _tank(h: Node3D, p: Vector3, s := 1.0) -> void:
+	var t := MeshInstance3D.new()
+	var cm := CapsuleMesh.new()
+	cm.radius = 0.9 * s
+	cm.height = 3.8 * s
+	t.mesh = cm
+	t.material_override = steel
+	h.add_child(t)
+	t.position = p + Vector3(0, 1.9 * s + 0.2, 0)
+	for y: float in [1.0, 2.0, 3.0]:
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.88 * s
+		tm.outer_radius = 0.99 * s
+		ring.mesh = tm
+		ring.material_override = rust
+		h.add_child(ring)
+		ring.position = p + Vector3(0, y * s + 0.2, 0)
+	_box(h, Vector3(2.0 * s, 0.25, 2.0 * s), p + Vector3(0, 0.12, 0), stone)
+	_pipe(h, p + Vector3(0, 3.6 * s, 0), p + Vector3(0, 3.6 * s, 1.0), 0.14, rust)
+
+
+## Tour d'angle : massif de pierre, gros tuyau vertical et coude, néon.
+func _corner(c: Vector3) -> void:
+	var p := Vector3(c.x * (half + 2.6), 0, c.z * (half + 2.6))
+	_box(_root, Vector3(4.2, WALL_TOP + 3.5, 4.2), p + Vector3(0, (WALL_TOP + 3.5) * 0.5, 0), stone)
+	_box(_root, Vector3(4.8, 0.6, 4.8), p + Vector3(0, WALL_TOP + 3.8, 0), stone)
+	for k in 4:
+		var a := k * PI * 0.5
+		_box(_root, Vector3(1.0, 1.0, 1.0), p + Vector3(cos(a) * 1.9, WALL_TOP + 4.6, sin(a) * 1.9), stone)
+	var inward := Vector3(-c.x, 0, -c.z).normalized()
+	var base := p + inward * 2.9
+	_pipe(_root, base, base + Vector3(0, 9.5, 0), 0.45, rust)
+	_pipe(_root, base + Vector3(0, 9.5, 0), base + Vector3(0, 9.5, 0) - inward * 2.2, 0.45, rust)
+	_box(_root, Vector3(0.08, 1.6, 0.08), p + inward * 2.25 + Vector3(0, 4.5, 0), neon)
+
+
+## Silhouettes de château dans la brume, au-delà des murs.
+func _castle() -> void:
+	var spots := [Vector3(-24, 0, -64), Vector3(-6, 0, -72), Vector3(16, 0, -66), Vector3(38, 0, -60),
+		Vector3(-62, 0, -26), Vector3(64, 0, 12), Vector3(-62, 0, 32), Vector3(12, 0, 68)]
+	var i := 0
+	for s: Vector3 in spots:
+		var ht := 22.0 + float((i * 37) % 17)
+		_box(_root, Vector3(9, ht, 9), s + Vector3(0, ht * 0.5, 0), far)
+		_box(_root, Vector3(4, 10, 4), s + Vector3(2.5, ht + 5.0, 1.0), far)
+		var spire := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.0
+		cm.bottom_radius = 2.4
+		cm.height = 7.0
+		cm.radial_segments = 4
+		spire.mesh = cm
+		spire.material_override = far
+		_root.add_child(spire)
+		spire.position = s + Vector3(2.5, ht + 13.5, 1.0)
+		_box(_root, Vector3(26, 14, 3), s + Vector3(13, 7, 4), far)
+		i += 1
+
+
+## Socles : pierre « peinte », 8 équerres rouillées, marche basse (visuelle, 18 cm).
+func _dress_plinths() -> void:
+	for np in plinths:
+		var body := get_node_or_null(np) as Node3D
+		if body == null:
+			continue
+		var mi := body.get_node_or_null("Mesh") as MeshInstance3D
+		if mi == null or not (mi.mesh is CylinderMesh):
+			continue
+		if not Engine.is_editor_hint():
+			mi.material_override = stone   # pas dans l'éditeur : ne pas modifier la scène enregistrée
+		var cm := mi.mesh as CylinderMesh
+		var holder := Node3D.new()
+		_root.add_child(holder)
+		holder.global_transform = mi.global_transform
+		for k in 8:
+			var a := TAU * (k + 0.5) / 8.0
+			var b := _box(holder, Vector3(0.6, cm.height + 0.08, 0.2), Vector3(sin(a), 0.0, cos(a)) * (cm.bottom_radius * 0.93), rust)
+			b.rotation.y = a
+		var step := MeshInstance3D.new()
+		var sm := CylinderMesh.new()
+		sm.top_radius = cm.bottom_radius + 0.3
+		sm.bottom_radius = cm.bottom_radius + 0.36
+		sm.height = 0.18
+		sm.radial_segments = 8
+		step.mesh = sm
+		step.material_override = stone
+		holder.add_child(step)
+		step.position.y = -cm.height * 0.5 + 0.09
+		# disque de pierre plus claire sur le dessus (lisibilité du relief vu de haut)
+		var top := MeshInstance3D.new()
+		var tm := CylinderMesh.new()
+		tm.top_radius = cm.top_radius - 0.35
+		tm.bottom_radius = cm.top_radius - 0.35
+		tm.height = 0.02
+		tm.radial_segments = 8
+		top.mesh = tm
+		top.material_override = _toon(Color(0.2, 0.21, 0.23), 0.0, 0.95, 0.0)
+		holder.add_child(top)
+		top.position.y = cm.height * 0.5 + 0.005
+
+
+# --- primitives ---------------------------------------------------------------
+
+func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = size
+	mi.mesh = b
+	mi.material_override = mat
+	parent.add_child(mi)
+	mi.position = pos
+	return mi
+
+
+func _floor_grate(parent: Node3D, pos: Vector3, size: Vector2) -> void:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = size
+	mi.mesh = pm
+	mi.material_override = grate
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	mi.position = pos + Vector3(0, 0.004, 0)   # 4 mm : affleurant, sans scintillement
+
+
+func _pipe(parent: Node3D, a: Vector3, b: Vector3, r: float, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r
+	cm.bottom_radius = r
+	cm.height = a.distance_to(b)
+	cm.radial_segments = 12
+	mi.mesh = cm
+	mi.material_override = mat
+	parent.add_child(mi)
+	mi.position = (a + b) * 0.5
+	var d := (b - a).normalized()
+	if absf(d.dot(Vector3.UP)) < 0.999:
+		mi.basis = Basis(Quaternion(Vector3.UP, d))
+	var n := int(a.distance_to(b) / 2.5)
+	for k in n + 1:
+		var ring := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = r * 1.2
+		cyl.bottom_radius = r * 1.2
+		cyl.height = 0.14
+		ring.mesh = cyl
+		ring.material_override = steel
+		parent.add_child(ring)
+		ring.position = a.lerp(b, float(k) / maxf(n, 1))
+		ring.basis = mi.basis
+
+
+func _steam(parent: Node3D, p: Vector3, amount: int, size: float) -> void:
+	var ps := CPUParticles3D.new()
+	ps.amount = amount
+	ps.lifetime = 3.4
+	ps.preprocess = 3.4
+	ps.direction = Vector3(0, 1, 0)
+	ps.spread = 16.0
+	ps.initial_velocity_min = 0.4
+	ps.initial_velocity_max = 0.9
+	ps.gravity = Vector3(0, 0.12, 0)
+	ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	ps.emission_box_extents = Vector3(0.6, 0.05, 0.3)
+	ps.scale_amount_min = 0.8
+	ps.scale_amount_max = 1.5
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.4))
+	curve.add_point(Vector2(1, 2.4))
+	ps.scale_amount_curve = curve
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.86, 0.89, 0.92, 0.0))
+	grad.add_point(0.2, Color(0.86, 0.89, 0.92, 0.2))
+	grad.set_color(grad.get_point_count() - 1, Color(0.86, 0.89, 0.92, 0.0))
+	ps.color_ramp = grad
+	var q := QuadMesh.new()
+	q.size = Vector2(1.3, 1.3) * size / 0.8
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var tex := GradientTexture2D.new()
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	var g2 := Gradient.new()
+	g2.set_color(0, Color(1, 1, 1, 1))
+	g2.set_color(1, Color(1, 1, 1, 0))
+	tex.gradient = g2
+	m.albedo_texture = tex
+	q.material = m
+	ps.mesh = q
+	parent.add_child(ps)
+	ps.position = p
+
+
+## Hauteur sous clé d'une ogive de portée `span` (arcs de rayon 0,85 × portée).
+func _arch_height(span: float) -> float:
+	var r := span * 0.85
+	var w := span * 0.5
+	return sqrt(r * r - (r - w) * (r - w))
+
+
+## Ogive : anneau en arc brisé (deux arcs de cercle) extrudé en profondeur. Centré en X, base à y = 0.
+## `spandrels` : remplit les écoinçons entre l'arc et les piliers jusqu'à la clé (faces avant et arrière).
+func _ogive_mesh(span: float, band: float, depth: float, spandrels := false) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)   # normales plates (faces à arêtes vives)
+	var w := span * 0.5
+	var r := span * 0.85
+	var seg := 12
+	var outer: Array = []
+	var inner: Array = []
+	for side: float in [-1.0, 1.0]:
+		var cx := -side * (r - w)
+		var top_ang := acos((r - w) / r)
+		var pts_o: Array = []
+		var pts_i: Array = []
+		for k in seg + 1:
+			var ang := lerpf(0.0, top_ang, float(k) / seg)
+			pts_o.append(Vector2(cx + side * r * cos(ang), r * sin(ang)))
+			pts_i.append(Vector2(cx + side * (r - band) * cos(ang), (r - band) * sin(ang)))
+		if side > 0:
+			pts_o.reverse()
+			pts_i.reverse()
+		outer.append_array(pts_o)
+		inner.append_array(pts_i)
+	for k in outer.size() - 1:
+		var o0: Vector2 = outer[k]
+		var o1: Vector2 = outer[k + 1]
+		var i0: Vector2 = inner[k]
+		var i1: Vector2 = inner[k + 1]
+		for z in [0.0, depth]:
+			_quad(st, Vector3(o0.x, o0.y, z), Vector3(o1.x, o1.y, z), Vector3(i1.x, i1.y, z), Vector3(i0.x, i0.y, z))
+		_quad(st, Vector3(i0.x, i0.y, 0), Vector3(i1.x, i1.y, 0), Vector3(i1.x, i1.y, depth), Vector3(i0.x, i0.y, depth))
+		_quad(st, Vector3(o0.x, o0.y, 0), Vector3(o0.x, o0.y, depth), Vector3(o1.x, o1.y, depth), Vector3(o1.x, o1.y, 0))
+	if spandrels:
+		for k in outer.size() - 1:
+			var o0: Vector2 = outer[k]
+			var o1: Vector2 = outer[k + 1]
+			var ex := w if o0.x + o1.x > 0.0 else -w
+			var a := Vector2(ex, o0.y)
+			var b := Vector2(ex, o1.y)
+			for z in [0.0, depth]:
+				_quad(st, Vector3(o0.x, o0.y, z), Vector3(a.x, a.y, z), Vector3(b.x, b.y, z), Vector3(o1.x, o1.y, z))
+	st.generate_normals()
+	return st.commit()
+
+
+func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	for v in [a, b, c, a, c, d]:
+		st.add_vertex(v)

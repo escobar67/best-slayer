@@ -1,0 +1,241 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/levels/fonderie/fonderie_test.gd" id="1_test"]
+[ext_resource type="Script" path="res://src/levels/fonderie/fonderie_decor.gd" id="2_decor"]
+[ext_resource type="PackedScene" path="res://src/gameplay/player/player.tscn" id="3_player"]
+[ext_resource type="Shader" path="res://assets/shaders/fonderie_floor.gdshader" id="4_floor"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
+sky_top_color = Color(0.2, 0.23, 0.29, 1)
+sky_horizon_color = Color(0.42, 0.45, 0.51, 1)
+sky_curve = 0.12
+ground_bottom_color = Color(0.09, 0.1, 0.11, 1)
+ground_horizon_color = Color(0.38, 0.4, 0.45, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.56, 0.61, 0.7, 1)
+ambient_light_energy = 0.6
+tonemap_mode = 3
+tonemap_exposure = 0.95
+ssao_enabled = true
+glow_enabled = true
+glow_intensity = 0.6
+glow_bloom = 0.04
+fog_enabled = true
+fog_light_color = Color(0.32, 0.35, 0.4, 1)
+fog_density = 0.009
+fog_sky_affect = 0.5
+adjustment_enabled = true
+adjustment_contrast = 1.05
+
+[sub_resource type="BoxShape3D" id="floor_shape"]
+size = Vector3(64, 1, 64)
+
+[sub_resource type="BoxMesh" id="floor_mesh"]
+size = Vector3(64, 1, 64)
+
+[sub_resource type="ShaderMaterial" id="floor_mat"]
+render_priority = 0
+shader = ExtResource("4_floor")
+shader_parameter/stone_a = Color(0.13, 0.14, 0.16, 1)
+shader_parameter/stone_b = Color(0.165, 0.175, 0.195, 1)
+shader_parameter/grout = Color(0.08, 0.085, 0.095, 1)
+shader_parameter/grate = Color(0.14, 0.14, 0.15, 1)
+shader_parameter/tile_size = 2.0
+shader_parameter/moss = Color(0.1, 0.11, 0.1, 1)
+shader_parameter/grate_chance = 0.07
+shader_parameter/grate_clear_half = 15.0
+shader_parameter/edge_half = 25.0
+shader_parameter/edge_width = 7.0
+shader_parameter/edge_dark = 0.72
+
+[sub_resource type="BoxShape3D" id="wall_shape_ns"]
+size = Vector3(50, 6, 1)
+
+[sub_resource type="BoxShape3D" id="wall_shape_ew"]
+size = Vector3(1, 6, 50)
+
+[sub_resource type="CylinderShape3D" id="plinth_shape"]
+height = 0.6
+radius = 2.6
+
+[sub_resource type="CylinderMesh" id="plinth_mesh"]
+top_radius = 2.6
+bottom_radius = 2.7
+height = 0.6
+radial_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="plinth_mat"]
+albedo_color = Color(0.21, 0.22, 0.24, 1)
+roughness = 0.95
+
+[node name="FonderieTest" type="Node3D"]
+script = ExtResource("1_test")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.8192, -0.4394, 0.3687, 0, 0.6428, 0.766, -0.5736, -0.6275, 0.5265, 0, 14, 0)
+light_color = Color(0.82, 0.87, 0.95, 1)
+light_energy = 0.6
+shadow_enabled = true
+shadow_opacity = 0.55
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Floor" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/Floor"]
+shape = SubResource("floor_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/Floor"]
+mesh = SubResource("floor_mesh")
+material_override = SubResource("floor_mat")
+
+[node name="PlinthA" type="StaticBody3D" parent="Geometry" groups=["fonderie_plinth"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 0.3, 2)
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/PlinthA"]
+shape = SubResource("plinth_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/PlinthA"]
+mesh = SubResource("plinth_mesh")
+material_override = SubResource("plinth_mat")
+
+[node name="PlinthB" type="StaticBody3D" parent="Geometry" groups=["fonderie_plinth"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0.3, -10)
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/PlinthB"]
+shape = SubResource("plinth_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Geometry/PlinthB"]
+mesh = SubResource("plinth_mesh")
+material_override = SubResource("plinth_mat")
+
+[node name="Bounds" type="Node3D" parent="Geometry"]
+
+[node name="WallN" type="StaticBody3D" parent="Geometry/Bounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -24.5)
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/Bounds/WallN"]
+shape = SubResource("wall_shape_ns")
+
+[node name="WallS" type="StaticBody3D" parent="Geometry/Bounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 24.5)
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/Bounds/WallS"]
+shape = SubResource("wall_shape_ns")
+
+[node name="WallE" type="StaticBody3D" parent="Geometry/Bounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.5, 3, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/Bounds/WallE"]
+shape = SubResource("wall_shape_ew")
+
+[node name="WallW" type="StaticBody3D" parent="Geometry/Bounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.5, 3, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Geometry/Bounds/WallW"]
+shape = SubResource("wall_shape_ew")
+
+[node name="Markers" type="Node3D" parent="."]
+
+[node name="HeroSpawns" type="Node3D" parent="Markers"]
+
+[node name="Hero1" type="Marker3D" parent="Markers/HeroSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, 6)
+
+[node name="Hero2" type="Marker3D" parent="Markers/HeroSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, 6)
+
+[node name="Hero3" type="Marker3D" parent="Markers/HeroSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 6)
+
+[node name="Hero4" type="Marker3D" parent="Markers/HeroSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 6)
+
+[node name="EnemySpawns" type="Node3D" parent="Markers"]
+
+[node name="Enemy01" type="Marker3D" parent="Markers/EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0, 11.0)
+
+[node name="Enemy02" type="Marker3D" parent="Markers/EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.78, 0, 7.78)
+
+[node name="Enemy03" type="Marker3D" parent="Markers/EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.0, 0, 0.0)
+
+[node name="Enemy04" type="Marker3D" parent="Markers/EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.97, 0, -4.65)
+
+[node name="Enemy05" type="Marker3D" parent="Markers/EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0, -11.0)
+
+[node name="Enemy06" type="Marker3D" parent="Markers/EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.78, 0, -7.78)
+
+[node name="Enemy07" type="Marker3D" parent="Markers/EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.63, 0, -2.85)
+
+[node name="Enemy08" type="Marker3D" parent="Markers/EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.78, 0, 7.78)
+
+[node name="Enemy09" type="Marker3D" parent="Markers/EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.27, 0, 17.55)
+
+[node name="Enemy10" type="Marker3D" parent="Markers/EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.55, 0, 7.27)
+
+[node name="Enemy11" type="Marker3D" parent="Markers/EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.55, 0, -7.27)
+
+[node name="Enemy12" type="Marker3D" parent="Markers/EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.27, 0, -17.55)
+
+[node name="Enemy13" type="Marker3D" parent="Markers/EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.27, 0, -17.55)
+
+[node name="Enemy14" type="Marker3D" parent="Markers/EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17.55, 0, -7.27)
+
+[node name="Enemy15" type="Marker3D" parent="Markers/EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17.55, 0, 7.27)
+
+[node name="Enemy16" type="Marker3D" parent="Markers/EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.27, 0, 17.55)
+
+[node name="PointsOfInterest" type="Node3D" parent="Markers"]
+
+[node name="Poi1" type="Marker3D" parent="Markers/PointsOfInterest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 0, -15)
+
+[node name="Poi2" type="Marker3D" parent="Markers/PointsOfInterest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 0, 15)
+
+[node name="Player" parent="." instance=ExtResource("3_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.1, 6)
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("2_decor")
+plinths = [NodePath("../Geometry/PlinthA"), NodePath("../Geometry/PlinthB")]
+
+[node name="TestUI" type="CanvasLayer" parent="."]
+
+[node name="Controls" type="Label" parent="TestUI"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 1200.0
+offset_bottom = 64.0
+modulate = Color(1, 1, 1, 0.75)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+text = "LA FONDERIE — scène de test  ·  ZQSD : bouger  ·  Souris : caméra  ·  Espace : saut  ·  Shift : dash  ·  Clic G : combo
+B : faire apparaître un Bastion  ·  R : replacer le héros  ·  Échap : libérer la souris"

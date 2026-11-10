@@ -8,6 +8,15 @@ uniform vec3 stone_b : source_color = vec3(0.21, 0.22, 0.24);
 uniform vec3 grout : source_color = vec3(0.10, 0.11, 0.12);
 uniform vec3 grate : source_color = vec3(0.16, 0.16, 0.17);
 uniform float tile_size = 2.0;
+uniform vec3 moss : source_color = vec3(0.17, 0.21, 0.13);
+// Part des dalles remplacées par une grille (0,045 = réglage historique de l'arène)
+uniform float grate_chance = 0.045;
+// Pas de grille aléatoire dans le carré central de ce demi-côté (0 = partout) : centre propre, détails au bord
+uniform float grate_clear_half = 0.0;
+// Assombrissement des dalles près des murs (0 = désactivé) : demi-côté où il est maximal, largeur du fondu
+uniform float edge_half = 0.0;
+uniform float edge_width = 6.0;
+uniform float edge_dark = 0.7;
 
 varying vec3 wpos;
 
@@ -28,7 +37,11 @@ void fragment() {
 	float h = hash(cell);
 	vec3 col = mix(stone_a, stone_b, h);
 	float metal = 0.0;
-	if (h > 0.955) {
+	float edge_d = max(abs(wpos.x), abs(wpos.z));
+	// centre de la dalle (monde) : une dalle est entièrement grille ou entièrement pierre
+	vec2 cc = vec2((cell.x + 0.5 - 0.5 * mod(cell.y, 2.0)) * tile_size * 1.6, (cell.y + 0.5) * tile_size * 0.8);
+	float cell_d = max(abs(cc.x), abs(cc.y));
+	if (h > 1.0 - grate_chance && cell_d > grate_clear_half) {
 		// grille : barreaux
 		float bar = step(0.72, fract(f.x * 6.0));
 		col = mix(grate, vec3(0.03), bar);
@@ -39,8 +52,10 @@ void fragment() {
 	}
 	float j = 0.012;
 	float line = 1.0 - step(j, f.x) * step(j, f.y) * step(f.x, 1.0 - j) * step(f.y, 1.0 - j);
-	vec3 moss = vec3(0.17, 0.21, 0.13);
 	col = mix(col, mix(grout, moss, step(0.8, hash(cell * 3.1))), line);
+	if (edge_half > 0.0) {
+		col *= mix(1.0, edge_dark, smoothstep(edge_half - edge_width, edge_half, edge_d));
+	}
 	ALBEDO = col;
 	ROUGHNESS = 0.92 - metal * 0.4;
 	METALLIC = metal;
