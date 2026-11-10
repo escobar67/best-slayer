@@ -328,3 +328,30 @@ func test_client_boss_takes_no_decision_and_no_damage() -> void:
 	assert_array((boss.get("selector") as RefCounted).get("history")).is_empty()
 	assert_int(_hero_hit(boss, 300.0)).is_equal(0)
 	assert_float(float(boss.get("health"))).is_equal(hp)
+
+
+func _hud_extra() -> Control:
+	var script := load("res://src/ui/hud_extra.gd")
+	for n in arena.find_children("*", "Control", true, false):
+		if n.get_script() == script:
+			return n as Control
+	return null
+
+
+## Story boss-006 : barre de boss avec marqueurs de phase, jauge qui passe en « Étourdi » puis revient.
+func test_boss_bar_shows_phase_markers_and_stun_state() -> void:
+	# Arrange
+	var hud := _hud_extra()
+	assert_object(hud).is_not_null()
+	var boss := await _spawn("grand_recycleur")
+	# Assert : barre visible, 2 marqueurs (66 % et 33 %)
+	assert_bool((hud.get("_boss_box") as Control).visible).is_true()
+	assert_int((hud.get("_phase_markers") as Array).size()).is_equal(2)
+	# Act : jauge pleine
+	boss.call("_enter", 1)
+	for i in 13:
+		Combat.hit(boss, 1.0, player.global_position, 0.0, {"team": "hero", "tag": "finisher"})
+	# Assert : état Étourdi affiché
+	assert_bool((hud.get("_stun_label") as Label).visible).is_true()
+	await _frames(BossRules.to_ticks(float((GameData.get_domain("bosses")["stagger"] as Dictionary)["stun_time"])) + 3)
+	assert_bool((hud.get("_stun_label") as Label).visible).is_false()

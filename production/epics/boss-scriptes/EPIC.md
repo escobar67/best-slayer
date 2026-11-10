@@ -3,7 +3,7 @@
 > **Layer**: Feature
 > **GDD**: design/gdd/boss-scriptes.md
 > **Architecture Module**: BossBase
-> **Status**: Ready
+> **Status**: In Review (6 stories implémentées le 2026-11-10 ; revue /story-done et test de jeu à faire)
 > **Stories**: 6 (voir le tableau Stories)
 
 ## Overview
@@ -41,7 +41,7 @@ Un boss réutilise le squelette de l'IA ennemie (états, phases d'attaque de Com
 | 003 | [Jauge de déséquilibre et renvoi de l'orbe géant](story-003-desequilibre.md) | Logic | Complete | CA-06, CA-07 |
 | 004 | [Tirage des boss, entrée en scène, coop et rage](story-004-calendrier-coop-rage.md) | Logic | Complete | CA-01, CA-11, CA-12 |
 | 005 | [Combat de boss dans l'arène](story-005-combat-dans-l-arene.md) | Integration | Complete | CA-02, CA-08, CA-09, CA-10 |
-| 006 | [Barre de boss](story-006-barre-de-boss.md) | UI | Ready | UI Requirements |
+| 006 | [Barre de boss](story-006-barre-de-boss.md) | UI | Complete | UI Requirements |
 
 TR-boss-004 (BossAttack / BossPhase cohérentes avec EnemyAttack) : tranché par la story 001 — objets purs
 `BossAttackSelector` et `BossPhases` lisant les attaques dans `assets/data/bosses.json`, plutôt que des ressources `.tres`

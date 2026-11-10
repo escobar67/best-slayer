@@ -296,6 +296,7 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 	dmg = float(phases.call("clamp_damage", health, max_health, dmg))
 	if dmg > 0.0:
 		super._take_damage(dmg, packet)
+		health_bar.visible = false  # la vie du boss est affichée en haut de l'écran (HUD), pas au-dessus de lui
 	if not is_dead and bool(phases.call("reached", health, max_health)):
 		health = next_t
 		if state == State.STUNNED:

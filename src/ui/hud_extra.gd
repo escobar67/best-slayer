@@ -1,10 +1,16 @@
 extends Control
 ## Compléments du HUD (GDD HUD de combat) : jauge d'ultime [E], vies restantes, compte à rebours de
-## réapparition, bannières des vagues spéciales, barre du boss avec jauge de déséquilibre.
+## réapparition, bannières des vagues spéciales, barre du boss (marqueurs de phase) avec jauge de déséquilibre
+## et état « Étourdi » (GDD Boss scriptés, UI Requirements).
 ## Construit en code pour ne pas toucher à la scène de l'arène.
 
 const Rng := preload("res://src/core/rng.gd")
 const HudModel := preload("res://src/ui/hud_model.gd")
+const BossBarModel := preload("res://src/ui/boss_bar_model.gd")
+
+## Couleurs de la jauge de déséquilibre : en charge, puis Étourdi (éclatante)
+const STAGGER_COLOR := Color(1.0, 0.85, 0.3)
+const STUNNED_COLOR := Color(1.0, 0.97, 0.75)
 
 var hud: Node
 var wave_manager: Node
@@ -18,6 +24,9 @@ var _boss_box: VBoxContainer
 var _boss_name: Label
 var _boss_bar: ProgressBar
 var _stagger_bar: ProgressBar
+var _stun_label: Label
+var _phase_markers: Array[Control] = []
+var _showing_stun := false
 var _seed_label: Label
 var _respawn_left := -1.0
 var _clock: Label
@@ -123,9 +132,13 @@ func _build() -> void:
 	_boss_bar = _bar(Color(0.85, 0.15, 0.12))
 	_boss_bar.custom_minimum_size = Vector2(600, 20)
 	_boss_box.add_child(_boss_bar)
-	_stagger_bar = _bar(Color(1.0, 0.85, 0.3))
+	_stagger_bar = _bar(STAGGER_COLOR)
 	_stagger_bar.custom_minimum_size = Vector2(600, 8)
 	_boss_box.add_child(_stagger_bar)
+	_stun_label = _label("ÉTOURDI !", 20, STUNNED_COLOR)
+	_stun_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stun_label.visible = false
+	_boss_box.add_child(_stun_label)
 
 
 func _bar(color: Color) -> ProgressBar:
@@ -201,7 +214,13 @@ func _on_boss(boss: Node) -> void:
 		_boss_bar.value = c)
 	boss.connect("stagger_changed", func(v: float, m: float) -> void:
 		_stagger_bar.max_value = m
-		_stagger_bar.value = v)
+		_stagger_bar.value = v
+		if BossBarModel.stun_display_ends(_showing_stun, v):
+			_set_stun_display(false))
+	if boss.has_signal("staggered"):
+		boss.connect("staggered", func() -> void: _set_stun_display(true))
+	_set_stun_display(false)
+	_build_phase_markers(boss.call("phase_thresholds") if boss.has_method("phase_thresholds") else [])
 	boss.connect("phase_changed", func(p: int) -> void:
 		if hud: hud.call("_show_banner", "PHASE %d" % p, "Il s'énerve." if p == 2 else "Dernière ligne droite.", false))
 	boss.connect("died", func(_b: Node) -> void: _boss_box.visible = false)
@@ -209,3 +228,33 @@ func _on_boss(boss: Node) -> void:
 	_boss_bar.value = float(boss.get("health"))
 	if hud:
 		hud.call("_show_banner", str(data.get("name", "BOSS")), str(data.get("sub", "")), false)
+
+
+## Traits verticaux sur la barre de PV du boss, aux seuils de phase (50 % ; 66 / 33 % pour le final).
+func _build_phase_markers(thresholds: Array) -> void:
+	for m in _phase_markers:
+		m.queue_free()
+	_phase_markers.clear()
+	for a in BossBarModel.phase_marker_anchors(thresholds):
+		var mark := ColorRect.new()
+		mark.color = Color(1.0, 0.95, 0.85, 0.9)
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mark.anchor_left = a
+		mark.anchor_right = a
+		mark.anchor_top = 0.0
+		mark.anchor_bottom = 1.0
+		mark.offset_left = -1.5
+		mark.offset_right = 1.5
+		_boss_bar.add_child(mark)
+		_phase_markers.append(mark)
+
+
+## État « Étourdi » de la jauge : couleur éclatante et libellé pendant les 3 s, retour à la normale ensuite.
+func _set_stun_display(on: bool) -> void:
+	_showing_stun = on
+	_stun_label.visible = on
+	var fill := _stagger_bar.get_theme_stylebox("fill") as StyleBoxFlat
+	if fill:
+		fill.bg_color = STUNNED_COLOR if on else STAGGER_COLOR
+	if on:
+		_stagger_bar.value = _stagger_bar.max_value
