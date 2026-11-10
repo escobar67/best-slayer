@@ -4,7 +4,7 @@
 > **GDD**: design/gdd/ia-ennemie.md
 > **Architecture Module**: EnemyBase
 > **Status**: Ready
-> **Stories**: Not yet created — run `/create-stories ia-ennemie`
+> **Stories**: 6 stories — voir le tableau ci-dessous
 
 ## Overview
 
@@ -35,6 +35,20 @@ Chaque ennemi suit le même squelette (base commune) : *Apparition → déplacem
 ## Untraced Requirements
 
 - TR-ia-003 : couverture partielle, détail à fixer dans une story
+
+## Stories
+
+| # | Story | Type | Status | ADR |
+|---|-------|------|--------|-----|
+| 001 | [Squelette commun (phases, autorité, rythme de pensée)](story-001-squelette-commun.md) | Logic | Ready | ADR-0003, ADR-0006 |
+| 002 | [Télégraphes à graine et interruption](story-002-telegraphes-et-interruption.md) | Logic | Ready | ADR-0007, ADR-0001 |
+| 003 | [Ciblage par menace et absence de cible](story-003-ciblage-par-menace.md) | Logic | Ready | ADR-0002 |
+| 004 | [Les 4 types du MVP et leurs contres](story-004-quatre-types-et-contres.md) | Integration | Ready | ADR-0003, ADR-0004 |
+| 005 | [Élites et affixes](story-005-elites-et-affixes.md) | Logic | Ready | ADR-0003, ADR-0007, ADR-0008 |
+| 006 | [Séparation, déterminisme et performance](story-006-separation-determinisme-perf.md) | Integration | Ready | ADR-0007, ADR-0012 |
+
+Couverture des critères du GDD : CA-01, CA-03 (002) · CA-04, CA-05 (003) · CA-02, CA-06 à CA-09 (004) · CA-10, CA-11
+(005) · CA-12 à CA-14 (006) · TR-ia-003 (décision à 20 Hz, serveur seul) précisé par la story 001.
 
 ## Definition of Done
 
