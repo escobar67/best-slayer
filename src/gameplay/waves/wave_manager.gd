@@ -15,6 +15,9 @@ const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
 signal wave_started(wave: int, total: int)
 signal special_wave(label: String, sub: String)
 signal wave_cleared(wave: int)
+## R8 : un cercle est posé à `pos` ; l'ennemi apparaîtra `marker_ticks` ticks plus tard au même endroit.
+signal spawn_announced(entry: Dictionary, pos: Vector3)
+signal enemy_spawned(enemy: Node3D)
 signal kills_changed(kills: int)
 signal enemy_killed(enemy: Node3D)
 signal boss_spawned(boss: Node3D)
@@ -66,7 +69,10 @@ var boss: Node3D
 var _phase_time := 0.0
 var _queue: Array = []
 var _group_timer := 0.0
-var _pending_spawns := 0
+## Annonces en cours (R8) : [{entry, pos, ticks, marker}], décomptées en ticks de simulation (60 Hz)
+var _announced: Array = []
+## Ennemis vivants apparus pendant la vague en cours (R10 : seuls eux bloquent la fin de vague au nettoyage)
+var _wave_alive := 0
 ## État du tirage F4 {normal_streak, last_special} (voir WaveSchedule.pick_special)
 var _special_state := WaveSchedule.new_special_state()
 ## Vrai pour la première vague après un boss de mi-parcours (jamais spéciale, F4)
@@ -126,6 +132,7 @@ func _physics_process(delta: float) -> void:
 	if server == null or game_over:
 		return
 	_phase_time += delta
+	_tick_announced()
 	if _check_schedule():
 		return
 	match phase:
@@ -134,8 +141,7 @@ func _physics_process(delta: float) -> void:
 				_start_next_wave()
 		Phase.WAVE:
 			_process_spawning(delta)
-			var cleared := _queue.is_empty() and _pending_spawns == 0 and _alive_count() == 0
-			if cleared or _phase_time >= float(cfg.get("wave_duration", 65.0)):
+			if _is_wave_cleared() or _phase_time >= float(cfg.get("wave_duration", 65.0)):
 				_end_wave()
 		Phase.BREAK:
 			if _phase_time >= float(cfg.get("break_time", 6.0)):
@@ -158,6 +164,7 @@ func _start_next_wave() -> void:
 	current_special = _pick_special(current_wave)
 	_anchor_cursor = -1
 	_queue = compose_wave(current_wave, current_special, _hero_count())
+	_wave_alive = 0
 	_group_timer = 0.0
 	_enter(Phase.WAVE)
 	Audio.play("wave_start")
@@ -167,6 +174,12 @@ func _start_next_wave() -> void:
 		special_wave.emit(str(sp.get("label", "")), str(sp.get("sub", "")))
 
 
+## R10 : toute la file est apparue (rien en attente, rien d'annoncé) et aucun ennemi de CETTE vague ne vit.
+func _is_wave_cleared() -> bool:
+	return _queue.is_empty() and _announced.is_empty() and _wave_alive <= 0
+
+
+## Fin de vague (nettoyage ou 65 s) : la file restante est annulée ; les ennemis présents restent (R6, R10).
 func _end_wave() -> void:
 	_queue.clear()
 	wave_cleared.emit(current_wave)
@@ -215,7 +228,7 @@ func _process_spawning(delta: float) -> void:
 	_group_timer -= delta
 	if _group_timer > 0.0:
 		return
-	var room := WaveSchedule.spawn_room(max_alive(), _alive_count(), _pending_spawns)
+	var room := WaveSchedule.spawn_room(max_alive(), _alive_count(), _announced.size())
 	if room <= 0:
 		return
 	_group_timer = float(cfg.get("group_interval", 0.7))
@@ -239,8 +252,10 @@ func _process_spawning(delta: float) -> void:
 		placed += 1
 
 
+## R8 : pose le cercle et enregistre l'annonce ; l'apparition est décomptée en ticks (`_tick_announced`).
+## Le cercle n'est que l'image : sa croissance (Tween) n'a aucun effet sur le moment de l'apparition.
 func _spawn_with_marker(entry: Dictionary, pos: Vector3) -> void:
-	_pending_spawns += 1
+	var ticks := roundi(float(cfg.get("marker_time", 0.6)) * MatchServerScript.TICKS_PER_SECOND)
 	var marker := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.top_radius = 0.9
@@ -256,13 +271,33 @@ func _spawn_with_marker(entry: Dictionary, pos: Vector3) -> void:
 	add_child(marker)
 	marker.position = pos + Vector3(0.0, 0.03, 0.0)
 	marker.scale = Vector3(0.1, 1.0, 0.1)
-	var size := 1.8 if bool(entry["elite"]) else 1.0
-	var tween := marker.create_tween()
-	tween.tween_property(marker, "scale", Vector3(size, 1.0, size), float(cfg.get("marker_time", 0.6)))
-	tween.tween_callback(func() -> void:
-		marker.queue_free()
-		_pending_spawns -= 1
-		_spawn_enemy(entry, pos))
+	var size := float(cfg.get("marker_elite_scale", 1.8)) if bool(entry["elite"]) else 1.0
+	marker.create_tween().tween_property(marker, "scale", Vector3(size, 1.0, size), float(ticks) / MatchServerScript.TICKS_PER_SECOND)
+	_announced.append({"entry": entry, "pos": pos, "ticks": ticks, "marker": marker})
+	spawn_announced.emit(entry, pos)
+
+
+## Un tick de simulation : chaque annonce arrivée à terme fait apparaître son ennemi.
+func _tick_announced() -> void:
+	var i := 0
+	while i < _announced.size():
+		var a: Dictionary = _announced[i]
+		a["ticks"] = int(a["ticks"]) - 1
+		if int(a["ticks"]) > 0:
+			i += 1
+			continue
+		_announced.remove_at(i)
+		if is_instance_valid(a["marker"]):
+			(a["marker"] as Node).queue_free()
+		_spawn_enemy(a["entry"], a["pos"])
+
+
+## R11 : annule les annonces en cours (cercles retirés, aucun ennemi n'en sortira).
+func _cancel_announced() -> void:
+	for a: Dictionary in _announced:
+		if is_instance_valid(a["marker"]):
+			(a["marker"] as Node).queue_free()
+	_announced.clear()
 
 
 func _marker_color(type_id: String) -> Color:
@@ -284,8 +319,11 @@ func _spawn_enemy(entry: Dictionary, pos: Vector3) -> void:
 	enemy.set("is_elite", bool(entry["elite"]))
 	enemy.set("affix", str(entry.get("affix", "")))
 	enemy.position = pos + Vector3(0.0, 0.3, 0.0)
+	enemy.set_meta("spawn_wave", current_wave)
 	add_child(enemy)
 	enemy.connect("died", _on_enemy_died)
+	_wave_alive += 1
+	enemy_spawned.emit(enemy)
 
 
 ## F6 — anneau autour d'un héros vivant choisi à tour de rôle (délègue à SpawnPlacer ; flux « spawns »).
@@ -385,6 +423,7 @@ func _start_mid_boss() -> void:
 	var dmg_mult := float(dmgs[_mid_index]) if _mid_index < dmgs.size() else 1.0
 	_mid_index += 1
 	_queue.clear()
+	_cancel_announced()  # R11 : plus aucune apparition jusqu'à la mort du boss
 	_boss_is_final = false
 	_spawn_boss(boss_id, hp_mult, dmg_mult, _mid_index)
 
@@ -392,6 +431,7 @@ func _start_mid_boss() -> void:
 func _start_final_boss() -> void:
 	_final_started = true
 	_queue.clear()
+	_cancel_announced()
 	_boss_is_final = true
 	var boss_id := str(mode_cfg.get("final_boss", ""))
 	if boss_id == "random":
@@ -437,6 +477,8 @@ func _on_boss_died(_b: Node3D) -> void:
 # --- Morts, réapparitions, fin de partie ----------------------------------------------
 
 func _on_enemy_died(enemy: Node3D) -> void:
+	if int(enemy.get_meta("spawn_wave", -1)) == current_wave:
+		_wave_alive -= 1
 	server.register_kill()
 	enemy_killed.emit(enemy)
 

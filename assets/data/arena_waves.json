@@ -47,6 +47,7 @@
 	"group_attempts": 6,
 	"arena_half_size": 27.0,
 	"marker_time": 0.6,
+	"marker_elite_scale": 1.8,
 	"solo_respawns": 2,
 	"respawn_delay": 3.0,
 	"respawn_invulnerability": 2.0,
