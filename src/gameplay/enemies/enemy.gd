@@ -1,7 +1,8 @@
 extends "res://src/gameplay/enemies/enemy_base.gd"
 ## « Rouillard » : ennemi de corps à corps (GDD IA ennemie, les 4 types).
 ## Déplacement : poursuit et s'arrête à `stop_distance`. Préparation : rougit et gonfle. Active : bond.
-## Contre : esquiver au dash pendant le bond, ou l'interrompre au finisher pendant la préparation (sauf Élite).
+## Contre : esquiver au dash pendant le bond, ou l'interrompre au finisher pendant la préparation (sauf Élite) :
+## l'interruption est commune à tous les types (enemy_base, R7).
 
 var attack_trigger_range := 3.2
 var windup_base := 0.55
@@ -72,8 +73,3 @@ func _think(delta: float) -> Vector3:
 				set_phase(Phase.MOVE)
 	return desired
 
-
-func _on_hit(effective_knockback: float) -> void:
-	# Un coup puissant (finisher) interrompt sa préparation : récompense la maîtrise (Combat F7)
-	if ai_phase == Phase.WINDUP and effective_knockback >= 10.0 and not is_elite:
-		set_phase(Phase.RECOVER)

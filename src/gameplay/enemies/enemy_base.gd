@@ -14,12 +14,15 @@ const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const EnemyPhases := preload("res://src/gameplay/enemies/enemy_phases.gd")
+const Telegraph := preload("res://src/gameplay/enemies/telegraph.gd")
 const Phase := EnemyPhases.Phase
 
 signal died(enemy: Node3D)
 ## Changement de phase du squelette commun, avec le tick de début (envoyé aux clients pour synchroniser les télégraphes).
 ## (Le GDD l'appelle `phase_changed` ; ce nom est déjà pris par les phases de PV des boss.)
 signal ai_phase_changed(phase: int, tick: int)
+## Préparation annulée par un coup puissant (R7) — lu par les effets d'objets.
+signal interrupted(enemy: Node3D)
 
 ## Identifiant dans enemies.json
 @export var enemy_id := "rouillard"
@@ -310,11 +313,12 @@ func has_target() -> bool:
 	return is_instance_valid(_player) and not bool(_player.get("_dead"))
 
 
-## Durée de préparation (F2) : variation à graine ±15 %, jamais sous 0,4 s.
+## Durée de préparation (F2) : variation à graine ±prep_jitter (flux enemy_ai), affixe Rapide, arrondie au tick,
+## jamais sous min_telegraph.
 func prep_time(base: float) -> float:
 	var jitter := float(_all_data.get("prep_jitter", 0.15))
 	var u := Rng.stream("enemy_ai").range_f(-jitter, jitter)
-	return maxf(base * _prep_mult * (1.0 + u), float(_all_data.get("min_telegraph", 0.4)))
+	return Telegraph.prep_duration(base, _prep_mult, u, float(_all_data.get("min_telegraph", 0.4)))
 
 
 func face(dir: Vector3, delta: float) -> void:
@@ -400,6 +404,11 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 	if health <= 0.0:
 		_die(true)
 		return
+	# R7 : un coup puissant annule la préparation (jamais un Élite, jamais une préparation non interruptible)
+	if _uses_skeleton() and Telegraph.interrupts(ai_phase == Phase.WINDUP, packet.knockback, knockback_resist, is_elite,
+			bool(data.get("interruptible", true)), float(ai_cfg.get("interrupt_threshold", 10.0))):
+		set_phase(Phase.RECOVER)
+		interrupted.emit(self)
 	_on_hit(effective)
 
 

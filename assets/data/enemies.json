@@ -6,7 +6,8 @@
 		"spawn_time": 0.3,
 		"decision_interval": 3,
 		"out_of_arena_y": -5.0,
-		"out_of_arena_delay": 1.0
+		"out_of_arena_delay": 1.0,
+		"interrupt_threshold": 10.0
 	},
 	"elite": {
 		"health_mult": 5.0,
@@ -39,7 +40,7 @@
 		},
 		"petard": {
 			"health": 12, "speed": 6.0, "damage": 30, "armor": 0, "knockback_resist": 0.0, "xp": 1, "cost": 1.0,
-			"fuse_range": 2.5, "fuse": 1.0, "radius": 3.0
+			"fuse_range": 2.5, "fuse": 1.0, "radius": 3.0, "interruptible": false
 		}
 	}
 }

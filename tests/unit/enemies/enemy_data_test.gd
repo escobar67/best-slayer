@@ -27,3 +27,12 @@ func test_bastion_shield_reduces_frontal_hit() -> void:
 	assert_float(bastion.call("incoming_multiplier", front)).is_equal_approx(0.2, 0.001)
 	assert_float(bastion.call("incoming_multiplier", back)).is_equal_approx(1.0, 0.001)
 	assert_float(bastion.call("incoming_multiplier", area)).is_equal_approx(1.0, 0.001)
+
+
+## Régression : bastion.tscn et petard.tscn n'avaient pas d'enemy_id et chargeaient les valeurs du Rouillard.
+func test_each_scene_loads_its_own_type_values() -> void:
+	var scenes := {"rouillard": "res://src/gameplay/enemies/enemy.tscn", "cracheur": "res://src/gameplay/enemies/enemy_ranged.tscn",
+			"bastion": "res://src/gameplay/enemies/bastion.tscn", "petard": "res://src/gameplay/enemies/petard.tscn"}
+	for id: String in scenes:
+		var e: Node = auto_free((load(scenes[id]) as PackedScene).instantiate())
+		assert_str(str(e.get("enemy_id"))).is_equal(id)
