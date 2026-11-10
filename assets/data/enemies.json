@@ -10,6 +10,10 @@
 		"interrupt_threshold": 10.0,
 		"arena_center": [0.0, 0.0],
 		"home_stop_distance": 1.0,
+		"separation_distance": 1.2,
+		"separation_gain": 12.0,
+		"separation_lookahead": 1.25,
+		"separation_cell": 2.0,
 		"targeting": { "threat_bonus": 6.0, "threat_window": 3.0, "switch_margin": 2.0, "switch_cooldown": 2.0 }
 	},
 	"elite": {

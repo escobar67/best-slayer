@@ -17,6 +17,7 @@ const EnemyPhases := preload("res://src/gameplay/enemies/enemy_phases.gd")
 const Telegraph := preload("res://src/gameplay/enemies/telegraph.gd")
 const TargetSelector := preload("res://src/gameplay/enemies/target_selector.gd")
 const EliteRules := preload("res://src/gameplay/enemies/elite_rules.gd")
+const Separation := preload("res://src/gameplay/enemies/separation.gd")
 const Phase := EnemyPhases.Phase
 
 signal died(enemy: Node3D)
@@ -25,6 +26,14 @@ signal died(enemy: Node3D)
 signal ai_phase_changed(phase: int, tick: int)
 ## Préparation annulée par un coup puissant (R7) — lu par les effets d'objets.
 signal interrupted(enemy: Node3D)
+
+## Mesure du coût de l'IA (CA-14) : désactivée en jeu ; un test l'active pour sommer le temps passé dans l'IA
+## (hors move_and_slide, qui relève de la physique).
+static var profile_ai := false
+static var profile_usec := 0
+## Grille de voisinage partagée, reconstruite une fois par tick de physique (séparation R6)
+static var _grid_frame := -1
+static var _grid := {}
 
 ## Identifiant dans enemies.json
 @export var enemy_id := "rouillard"
@@ -88,6 +97,15 @@ var phase_start_tick := 0
 ## Ticks de simulation vécus depuis l'apparition (rythme de décision, déterministe)
 var ticks_alive := 0
 var _stun_left := 0.0
+# Réglages lus à chaque tick, copiés de ai_cfg une fois à l'apparition (CA-14 : pas de recherche de dictionnaire par tick)
+var _spawn_time := 0.3
+var _decision_interval := 3
+var _sep_dist := 1.2
+var _sep_gain := 12.0
+var _sep_look := 1.25
+var _sep_cell := 2.4
+var _out_y := -5.0
+var _out_delay := 1.0
 var _below_arena_time := 0.0
 
 
@@ -96,6 +114,14 @@ func _ready() -> void:
 	_all_data = GameData.get_domain("enemies")
 	data = (_all_data.get("types", {}) as Dictionary).get(enemy_id, {})
 	ai_cfg = _all_data.get("ai", {})
+	_spawn_time = float(ai_cfg.get("spawn_time", 0.3))
+	_decision_interval = int(ai_cfg.get("decision_interval", 3))
+	_sep_dist = float(ai_cfg.get("separation_distance", 1.2))
+	_sep_gain = float(ai_cfg.get("separation_gain", 12.0))
+	_sep_look = float(ai_cfg.get("separation_lookahead", 1.25))
+	_sep_cell = float(ai_cfg.get("separation_cell", 2.4))
+	_out_y = float(ai_cfg.get("out_of_arena_y", -5.0))
+	_out_delay = float(ai_cfg.get("out_of_arena_delay", 1.0))
 	_selector.configure(ai_cfg.get("targeting", {}))
 	if match_context == null:
 		match_context = _find_match_context()
@@ -201,6 +227,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if not Rng.is_authority():
 		return  # ADR-0006 : un client ne décide rien ; il affiche l'état reçu du serveur
+	var t0 := Time.get_ticks_usec() if profile_ai else 0
 	if not is_on_floor():
 		velocity.y -= gravity * 2.0 * delta
 	phase_time += delta
@@ -210,7 +237,7 @@ func _physics_process(delta: float) -> void:
 	var desired := Vector3.ZERO
 	match ai_phase:
 		Phase.SPAWN:
-			if phase_time >= float(ai_cfg.get("spawn_time", 0.3)):
+			if phase_time >= _spawn_time:
 				set_phase(Phase.MOVE)
 		Phase.STUNNED:
 			_stun_left -= delta
@@ -221,8 +248,12 @@ func _physics_process(delta: float) -> void:
 				desired = _no_target(delta)
 			else:
 				desired = _think(delta)
+	if _uses_skeleton():
+		desired = _separate(desired)
 	velocity.x = desired.x + _knockback.x
 	velocity.z = desired.z + _knockback.z
+	if profile_ai:
+		profile_usec += Time.get_ticks_usec() - t0
 	var before := global_position
 	move_and_slide()
 	prev_pos = before
@@ -230,11 +261,52 @@ func _physics_process(delta: float) -> void:
 	_check_out_of_arena(delta)
 
 
+## R6 : pas de superposition entre ennemis (distance mini entre centres, ×taille pour un Élite).
+func _separate(desired: Vector3) -> Vector3:
+	return Separation.steer(global_position, desired, _neighbor_positions(), _sep_dist * _visual_scale, _sep_gain,
+			_sep_look)
+
+
+## Centres des ennemis voisins (cellules adjacentes de la grille partagée), soi exclu.
+## La grille stocke, par cellule, les positions et les identifiants des ennemis au premier appel du tick.
+func _neighbor_positions() -> PackedVector3Array:
+	var frame := Engine.get_physics_frames()
+	if frame != _grid_frame:
+		_grid_frame = frame
+		_grid.clear()
+		for n in get_tree().get_nodes_in_group("enemy"):
+			var e := n as Node3D
+			if e == null:
+				continue
+			var p := e.global_position
+			var k := Separation.cell_of(p, _sep_cell)
+			# Tableaux non typés (passés par référence) : un PackedArray rangé dans un Array serait copié à la lecture
+			if not _grid.has(k):
+				_grid[k] = [[], []]
+			var bucket: Array = _grid[k]
+			(bucket[0] as Array).append(p)
+			(bucket[1] as Array).append(e.get_instance_id())
+	var out := PackedVector3Array()
+	var me := get_instance_id()
+	var c := Separation.cell_of(global_position, _sep_cell)
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var bucket: Array = _grid.get(Vector2i(c.x + dx, c.y + dz), [])
+			if bucket.is_empty():
+				continue
+			var ps: Array = bucket[0]
+			var ids: Array = bucket[1]
+			for k in ps.size():
+				if int(ids[k]) != me:
+					out.append(ps[k])
+	return out
+
+
 ## Tué sans gemme après `out_of_arena_delay` s sous la limite (GDD, Edge Cases).
 func _check_out_of_arena(delta: float) -> void:
-	if global_position.y < float(ai_cfg.get("out_of_arena_y", -5.0)):
+	if global_position.y < _out_y:
 		_below_arena_time += delta
-		if _below_arena_time >= float(ai_cfg.get("out_of_arena_delay", 1.0)):
+		if _below_arena_time >= _out_delay:
 			_die(false)
 	else:
 		_below_arena_time = 0.0
@@ -268,7 +340,7 @@ func stun(duration: float) -> void:
 
 ## Vrai un tick sur `decision_interval` (R11 : décisions à 20 Hz, mouvement à 60 Hz).
 func is_decision_tick() -> bool:
-	return EnemyPhases.is_decision_tick(ticks_alive, int(ai_cfg.get("decision_interval", 3)))
+	return EnemyPhases.is_decision_tick(ticks_alive, _decision_interval)
 
 
 ## Les boss gardent leur propre machine à états (GDD Boss scriptés) : pas d'Apparition ni d'Étourdi communs.

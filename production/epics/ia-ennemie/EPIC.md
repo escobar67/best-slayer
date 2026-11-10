@@ -45,7 +45,7 @@ Chaque ennemi suit le même squelette (base commune) : *Apparition → déplacem
 | 003 | [Ciblage par menace et absence de cible](story-003-ciblage-par-menace.md) | Logic | Complete | ADR-0002 |
 | 004 | [Les 4 types du MVP et leurs contres](story-004-quatre-types-et-contres.md) | Integration | Complete | ADR-0003, ADR-0004 |
 | 005 | [Élites et affixes](story-005-elites-et-affixes.md) | Logic | Complete | ADR-0003, ADR-0007, ADR-0008 |
-| 006 | [Séparation, déterminisme et performance](story-006-separation-determinisme-perf.md) | Integration | Ready | ADR-0007, ADR-0012 |
+| 006 | [Séparation, déterminisme et performance](story-006-separation-determinisme-perf.md) | Integration | Complete | ADR-0007, ADR-0012 |
 
 Couverture des critères du GDD : CA-01, CA-03 (002) · CA-04, CA-05 (003) · CA-02, CA-06 à CA-09 (004) · CA-10, CA-11
 (005) · CA-12 à CA-14 (006) · TR-ia-003 (décision à 20 Hz, serveur seul) précisé par la story 001.
