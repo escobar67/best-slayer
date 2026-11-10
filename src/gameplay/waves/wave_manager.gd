@@ -8,10 +8,16 @@ const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
+const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
+const WaveSchedule := preload("res://src/gameplay/waves/wave_schedule.gd")
+const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
 
 signal wave_started(wave: int, total: int)
 signal special_wave(label: String, sub: String)
 signal wave_cleared(wave: int)
+## R8 : un cercle est posé à `pos` ; l'ennemi apparaîtra `marker_ticks` ticks plus tard au même endroit.
+signal spawn_announced(entry: Dictionary, pos: Vector3)
+signal enemy_spawned(enemy: Node3D)
 signal kills_changed(kills: int)
 signal enemy_killed(enemy: Node3D)
 signal boss_spawned(boss: Node3D)
@@ -63,9 +69,16 @@ var boss: Node3D
 var _phase_time := 0.0
 var _queue: Array = []
 var _group_timer := 0.0
-var _pending_spawns := 0
-var _normal_streak := 0
-var _last_special := false
+## Annonces en cours (R8) : [{entry, pos, ticks, marker}], décomptées en ticks de simulation (60 Hz)
+var _announced: Array = []
+## Ennemis vivants apparus pendant la vague en cours (R10 : seuls eux bloquent la fin de vague au nettoyage)
+var _wave_alive := 0
+## État du tirage F4 {normal_streak, last_special} (voir WaveSchedule.pick_special)
+var _special_state := WaveSchedule.new_special_state()
+## Vrai pour la première vague après un boss de mi-parcours (jamais spéciale, F4)
+var _after_boss := false
+## Héros d'ancrage à tour de rôle (F6) ; -1 = à tirer dans « spawns » au prochain groupe
+var _anchor_cursor := -1
 var _player: Node3D
 var mode := "complete"
 var mode_cfg := {}
@@ -119,6 +132,7 @@ func _physics_process(delta: float) -> void:
 	if server == null or game_over:
 		return
 	_phase_time += delta
+	_tick_announced()
 	if _check_schedule():
 		return
 	match phase:
@@ -127,8 +141,7 @@ func _physics_process(delta: float) -> void:
 				_start_next_wave()
 		Phase.WAVE:
 			_process_spawning(delta)
-			var cleared := _queue.is_empty() and _pending_spawns == 0 and _alive_count() == 0
-			if cleared or _phase_time >= float(cfg.get("wave_duration", 65.0)):
+			if _is_wave_cleared() or _phase_time >= float(cfg.get("wave_duration", 65.0)):
 				_end_wave()
 		Phase.BREAK:
 			if _phase_time >= float(cfg.get("break_time", 6.0)):
@@ -149,7 +162,9 @@ func _physics_process(delta: float) -> void:
 func _start_next_wave() -> void:
 	current_wave += 1
 	current_special = _pick_special(current_wave)
+	_anchor_cursor = -1
 	_queue = compose_wave(current_wave, current_special, _hero_count())
+	_wave_alive = 0
 	_group_timer = 0.0
 	_enter(Phase.WAVE)
 	Audio.play("wave_start")
@@ -159,6 +174,12 @@ func _start_next_wave() -> void:
 		special_wave.emit(str(sp.get("label", "")), str(sp.get("sub", "")))
 
 
+## R10 : toute la file est apparue (rien en attente, rien d'annoncé) et aucun ennemi de CETTE vague ne vit.
+func _is_wave_cleared() -> bool:
+	return _queue.is_empty() and _announced.is_empty() and _wave_alive <= 0
+
+
+## Fin de vague (nettoyage ou 65 s) : la file restante est annulée ; les ennemis présents restent (R6, R10).
 func _end_wave() -> void:
 	_queue.clear()
 	wave_cleared.emit(current_wave)
@@ -167,120 +188,38 @@ func _end_wave() -> void:
 	_enter(Phase.BREAK)
 
 
+## F1 (délègue à WaveComposer).
 func budget(w: int) -> float:
-	return float(cfg.get("budget_base", 12.0)) + float(cfg.get("budget_growth", 1.3)) * float(w - 1)
+	return WaveComposer.budget(w, cfg)
 
 
+## F7 (délègue à WaveComposer).
 func coop_scale(n: int) -> float:
-	return 1.0 + float(cfg.get("coop_scale_per_player", 0.6)) * float(maxi(n, 1) - 1)
+	return WaveComposer.coop_scale(n, cfg)
 
 
-## F4 — type de vague : 25 % à partir de la vague 4, jamais deux d'affilée, garantie après 5 normales.
+## F4 — type de vague (délègue à WaveSchedule ; flux « waves »).
 func _pick_special(w: int) -> String:
-	var rng := Rng.stream("waves")
-	if w < int(cfg.get("special_from_wave", 4)) or _last_special:
-		_last_special = false
-		_normal_streak += 1
-		return ""
-	var forced := _normal_streak >= int(cfg.get("special_pity", 5))
-	if not forced and not rng.chance(float(cfg.get("special_chance", 0.25))):
-		_normal_streak += 1
-		return ""
-	var options: Array = []
-	var specials: Dictionary = cfg.get("specials", {})
-	for key: String in specials:
-		var sp: Dictionary = specials[key]
-		if sp.has("requires") and not _is_unlocked(str(sp["requires"]), w):
-			continue
-		if w < int(sp.get("min_wave", 0)):
-			continue
-		options.append(key)
-	if options.is_empty():
-		_normal_streak += 1
-		return ""
-	_last_special = true
-	_normal_streak = 0
-	return str(rng.pick(options))
+	var picked := WaveSchedule.pick_special(w, _special_state, _after_boss, cfg, Rng.stream("waves"))
+	_after_boss = false
+	return picked
 
 
 func _is_unlocked(type_id: String, w: int) -> bool:
-	return w >= int((cfg.get("type_unlock_wave", {}) as Dictionary).get(type_id, 1))
+	return WaveComposer.is_unlocked(type_id, w, cfg)
 
 
-## F1 + F2 + F3 : renvoie la file d'apparition [{type, elite, affix}], tirée dans le flux « waves ».
+## F1 + F2 + F3 : file d'apparition [{type, elite, affix}] (composition dans « waves », Élites dans « spawns »).
 func compose_wave(w: int, special: String, heroes: int) -> Array:
-	var rng := Rng.stream("waves")
-	var spawns := Rng.stream("spawns")
-	var types_cfg: Dictionary = enemy_cfg.get("types", {})
-	var sp: Dictionary = (cfg.get("specials", {}) as Dictionary).get(special, {})
-	var total := budget(w) * float(sp.get("budget_mult", 1.0)) * coop_scale(heroes)
-	var weights: Dictionary = (cfg.get("type_weights", {}) as Dictionary).duplicate()
-	var shares: Dictionary = (cfg.get("type_max_share", {}) as Dictionary).duplicate()
-	if sp.has("types"):
-		weights = (sp["types"] as Dictionary).duplicate()
-		shares = {}
-	if sp.has("share"):
-		for k: String in sp["share"]:
-			shares[k] = 1.0  # la vague spéciale « veut » ce type : on le favorise
-			weights[k] = float(weights.get(k, 1.0)) * 3.0
-	var spent := {}
-	var left := total
-	var queue: Array = []
-	var guard := 0
-	while guard < 500:
-		guard += 1
-		var options: Array = []
-		var opt_w: Array = []
-		for t: String in weights:
-			if not _is_unlocked(t, w) or not types_cfg.has(t):
-				continue
-			var cost := float((types_cfg[t] as Dictionary).get("cost", 1.0))
-			if cost > left + 0.0001:
-				continue
-			if shares.has(t) and float(spent.get(t, 0.0)) + cost > float(shares[t]) * total + 0.0001:
-				continue
-			options.append(t)
-			opt_w.append(weights[t])
-		if options.is_empty():
-			break
-		var picked := str(rng.pick_weighted_values(options, opt_w))
-		var c := float((types_cfg[picked] as Dictionary).get("cost", 1.0))
-		left -= c
-		spent[picked] = float(spent.get(picked, 0.0)) + c
-		queue.append({"type": picked, "elite": false, "affix": ""})
-	rng.shuffle(queue)
-	# Élites (en plus du budget), dans les 40 derniers pourcents de la file
-	var n_elite := 0
-	if w >= int(cfg.get("elite_from_wave", 3)):
-		var e := (float(cfg.get("elite_base", 0.45)) + float(cfg.get("elite_growth", 0.03)) * float(w - 1)) * coop_scale(heroes)
-		n_elite = int(floor(e))
-		if spawns.chance(e - floor(e)):
-			n_elite += 1
-	n_elite += int(sp.get("extra_elites", 0))
-	var unlocked: Array = []
-	for t: String in types_cfg:
-		if _is_unlocked(t, w):
-			unlocked.append(t)
-	var affixes: Array = ((enemy_cfg.get("elite", {}) as Dictionary).get("affixes", {}) as Dictionary).keys()
-	for i in n_elite:
-		var entry := {"type": str(spawns.pick(unlocked)), "elite": true, "affix": str(spawns.pick(affixes))}
-		if bool(sp.get("elites_first", false)):
-			queue.insert(0, entry)
-		else:
-			var lo := int(ceil(queue.size() * 0.6))
-			queue.insert(spawns.int_range(mini(lo, queue.size()), queue.size()), entry)
-	return queue
+	return WaveComposer.compose(w, special, heroes, cfg, enemy_cfg, Rng.stream("waves"), Rng.stream("spawns"))
 
 
-## F5 — plafond d'ennemis vivants selon le temps de partie.
+## F5 + F7 + R15 — plafond d'ennemis vivants selon le temps de partie (délègue à WaveSchedule).
 func max_alive() -> int:
-	var t := elapsed / 60.0
-	var ramp := clampf(t / float(cfg.get("max_alive_ramp_minutes", 20.0)), 0.0, 1.0)
-	var start := float(cfg.get("max_alive_start", 6))
-	var value := (start + (float(cfg.get("max_alive_end", 30)) - start) * ramp) * coop_scale(_hero_count())
+	var alive_mult := 1.0
 	if current_special != "":
-		value *= float((cfg["specials"][current_special] as Dictionary).get("alive_mult", 1.0))
-	return mini(roundi(value), int(cfg.get("max_alive_cap", 60)))
+		alive_mult = float((cfg["specials"][current_special] as Dictionary).get("alive_mult", 1.0))
+	return WaveSchedule.max_alive(elapsed / 60.0, _hero_count(), alive_mult, cfg)
 
 
 func _process_spawning(delta: float) -> void:
@@ -289,7 +228,7 @@ func _process_spawning(delta: float) -> void:
 	_group_timer -= delta
 	if _group_timer > 0.0:
 		return
-	var room := max_alive() - _alive_count() - _pending_spawns
+	var room := WaveSchedule.spawn_room(max_alive(), _alive_count(), _announced.size())
 	if room <= 0:
 		return
 	_group_timer = float(cfg.get("group_interval", 0.7))
@@ -298,22 +237,25 @@ func _process_spawning(delta: float) -> void:
 	var size := 1 if bool(first["elite"]) else spawns.int_range(1, int(cfg.get("group_size_max", 4)))
 	size = mini(size, room)
 	var center := _pick_spawn_position()
+	var heroes := _hero_positions()
+	var hazards := _hazard_positions()
 	var placed := 0
 	while placed < size and not _queue.is_empty():
 		var entry: Dictionary = _queue[0]
 		if placed > 0 and (bool(entry["elite"]) or str(entry["type"]) != str(first["type"])):
 			break
 		_queue.pop_front()
-		var offset := Vector3.ZERO
-		if placed > 0:
-			var a := spawns.range_f(0.0, TAU)
-			offset = Vector3(cos(a), 0.0, sin(a)) * spawns.range_f(1.0, 2.5)
-		_spawn_with_marker(entry, _clamp_to_arena(center + offset))
+		var pos := center
+		if placed > 0:  # R7 : membres du groupe à moins de 3 m les uns des autres
+			pos = SpawnPlacer.group_member(center, heroes, hazards, cfg, spawns, _is_free)
+		_spawn_with_marker(entry, pos)
 		placed += 1
 
 
+## R8 : pose le cercle et enregistre l'annonce ; l'apparition est décomptée en ticks (`_tick_announced`).
+## Le cercle n'est que l'image : sa croissance (Tween) n'a aucun effet sur le moment de l'apparition.
 func _spawn_with_marker(entry: Dictionary, pos: Vector3) -> void:
-	_pending_spawns += 1
+	var ticks := roundi(float(cfg.get("marker_time", 0.6)) * MatchServerScript.TICKS_PER_SECOND)
 	var marker := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.top_radius = 0.9
@@ -329,13 +271,33 @@ func _spawn_with_marker(entry: Dictionary, pos: Vector3) -> void:
 	add_child(marker)
 	marker.position = pos + Vector3(0.0, 0.03, 0.0)
 	marker.scale = Vector3(0.1, 1.0, 0.1)
-	var size := 1.8 if bool(entry["elite"]) else 1.0
-	var tween := marker.create_tween()
-	tween.tween_property(marker, "scale", Vector3(size, 1.0, size), float(cfg.get("marker_time", 0.6)))
-	tween.tween_callback(func() -> void:
-		marker.queue_free()
-		_pending_spawns -= 1
-		_spawn_enemy(entry, pos))
+	var size := float(cfg.get("marker_elite_scale", 1.8)) if bool(entry["elite"]) else 1.0
+	marker.create_tween().tween_property(marker, "scale", Vector3(size, 1.0, size), float(ticks) / MatchServerScript.TICKS_PER_SECOND)
+	_announced.append({"entry": entry, "pos": pos, "ticks": ticks, "marker": marker})
+	spawn_announced.emit(entry, pos)
+
+
+## Un tick de simulation : chaque annonce arrivée à terme fait apparaître son ennemi.
+func _tick_announced() -> void:
+	var i := 0
+	while i < _announced.size():
+		var a: Dictionary = _announced[i]
+		a["ticks"] = int(a["ticks"]) - 1
+		if int(a["ticks"]) > 0:
+			i += 1
+			continue
+		_announced.remove_at(i)
+		if is_instance_valid(a["marker"]):
+			(a["marker"] as Node).queue_free()
+		_spawn_enemy(a["entry"], a["pos"])
+
+
+## R11 : annule les annonces en cours (cercles retirés, aucun ennemi n'en sortira).
+func _cancel_announced() -> void:
+	for a: Dictionary in _announced:
+		if is_instance_valid(a["marker"]):
+			(a["marker"] as Node).queue_free()
+	_announced.clear()
 
 
 func _marker_color(type_id: String) -> Color:
@@ -350,51 +312,57 @@ func _spawn_enemy(entry: Dictionary, pos: Vector3) -> void:
 		return
 	var scene: PackedScene = SCENES.get(str(entry["type"]), SCENES["rouillard"])
 	var enemy := scene.instantiate() as Node3D
-	var growth := float(cfg.get("health_growth_per_wave", 0.12))
-	enemy.set("health_multiplier", 1.0 + growth * float(maxi(current_wave, 1) - 1))
-	enemy.set("xp_scale", XpMath.value_tier(elapsed / 60.0, GameData.get_domain("progression")))
+	enemy.set("health_multiplier", WaveComposer.health_multiplier(current_wave, cfg))  # R12
+	# F7 : la valeur des gemmes est divisée par M(N) (l'XP par joueur ne gonfle pas en coop)
+	enemy.set("xp_scale", WaveSchedule.xp_scale(XpMath.value_tier(elapsed / 60.0, GameData.get_domain("progression")),
+			_hero_count(), cfg))
 	enemy.set("is_elite", bool(entry["elite"]))
 	enemy.set("affix", str(entry.get("affix", "")))
 	enemy.position = pos + Vector3(0.0, 0.3, 0.0)
+	enemy.set_meta("spawn_wave", current_wave)
 	add_child(enemy)
 	enemy.connect("died", _on_enemy_died)
+	_wave_alive += 1
+	enemy_spawned.emit(enemy)
 
 
-## F6 — anneau autour d'un héros, jamais à moins de 8 m d'un héros, dans l'arène, sur sol libre.
+## F6 — anneau autour d'un héros vivant choisi à tour de rôle (délègue à SpawnPlacer ; flux « spawns »).
 func _pick_spawn_position() -> Vector3:
 	var spawns := Rng.stream("spawns")
 	var heroes := _living_heroes()
 	var anchor := Vector3.ZERO
 	if not heroes.is_empty():
-		anchor = (spawns.pick(heroes) as Node3D).global_position
-	var space := get_world_3d().direct_space_state
-	var best := Vector3.ZERO
-	var best_d := -1.0
-	var rmin := float(cfg.get("spawn_ring_min", 9.0))
-	var rmax := float(cfg.get("spawn_ring_max", 22.0))
-	var min_d := float(cfg.get("spawn_min_distance", 8.0))
-	for attempt in 25:
-		var angle := spawns.range_f(0.0, TAU)
-		var radius := spawns.range_f(rmin, rmax)
-		var pos := _clamp_to_arena(Vector3(anchor.x + cos(angle) * radius, 0.0, anchor.z + sin(angle) * radius))
-		var nearest := INF
-		for h: Node3D in heroes:
-			nearest = minf(nearest, Vector2(pos.x - h.global_position.x, pos.z - h.global_position.z).length())
-		var query := PhysicsPointQueryParameters3D.new()
-		query.position = pos + Vector3(0.0, 1.0, 0.0)
-		query.collision_mask = 1
-		var free := space.intersect_point(query, 1).is_empty()
-		if free and nearest >= min_d:
-			return pos
-		if free and nearest > best_d:
-			best_d = nearest
-			best = pos
-	return best
+		if _anchor_cursor < 0:
+			_anchor_cursor = spawns.int_range(0, heroes.size() - 1)
+		anchor = (heroes[SpawnPlacer.anchor_index(_anchor_cursor, heroes.size())] as Node3D).global_position
+		_anchor_cursor += 1
+	return SpawnPlacer.pick(anchor, _hero_positions(), _hazard_positions(), cfg, spawns, _is_free)
 
 
-func _clamp_to_arena(p: Vector3) -> Vector3:
-	var h := float(cfg.get("arena_half_size", 27.0))
-	return Vector3(clampf(p.x, -h, h), p.y, clampf(p.z, -h, h))
+## Sol libre : aucun obstacle (couche 1) à `spawn_free_probe_height` au-dessus du point. La sonde est basse
+## (0,5 m) pour qu'une marche ou un obstacle bas compte aussi : un ennemi n'apparaît jamais dans un collisionneur.
+func _is_free(pos: Vector3) -> bool:
+	if not is_inside_tree():
+		return true
+	var query := PhysicsPointQueryParameters3D.new()
+	query.position = pos + Vector3(0.0, float(cfg.get("spawn_free_probe_height", 0.5)), 0.0)
+	query.collision_mask = 1
+	return get_world_3d().direct_space_state.intersect_point(query, 1).is_empty()
+
+
+func _hero_positions() -> Array:
+	var out: Array = []
+	for h: Node3D in _living_heroes():
+		out.append(h.global_position)
+	return out
+
+
+## Zones dangereuses (groupe « hazard », comme MatchServer.safe_point).
+func _hazard_positions() -> Array:
+	var out: Array = []
+	for z in get_tree().get_nodes_in_group("hazard"):
+		out.append((z as Node3D).global_position)
+	return out
 
 
 func _alive_count() -> int:
@@ -455,6 +423,7 @@ func _start_mid_boss() -> void:
 	var dmg_mult := float(dmgs[_mid_index]) if _mid_index < dmgs.size() else 1.0
 	_mid_index += 1
 	_queue.clear()
+	_cancel_announced()  # R11 : plus aucune apparition jusqu'à la mort du boss
 	_boss_is_final = false
 	_spawn_boss(boss_id, hp_mult, dmg_mult, _mid_index)
 
@@ -462,6 +431,7 @@ func _start_mid_boss() -> void:
 func _start_final_boss() -> void:
 	_final_started = true
 	_queue.clear()
+	_cancel_announced()
 	_boss_is_final = true
 	var boss_id := str(mode_cfg.get("final_boss", ""))
 	if boss_id == "random":
@@ -495,6 +465,7 @@ func _on_boss_died(_b: Node3D) -> void:
 		server.win()
 		return
 	# Boss de mi-parcours : récompense épique, puis la partie reprend
+	_after_boss = true  # F4 : la vague qui suit un boss est toujours normale
 	for gem in get_tree().get_nodes_in_group("xp_gem"):
 		gem.set("magnetized", true)
 	var ui := get_parent().get_node_or_null("LevelUpUI")
@@ -506,6 +477,8 @@ func _on_boss_died(_b: Node3D) -> void:
 # --- Morts, réapparitions, fin de partie ----------------------------------------------
 
 func _on_enemy_died(enemy: Node3D) -> void:
+	if int(enemy.get_meta("spawn_wave", -1)) == current_wave:
+		_wave_alive -= 1
 	server.register_kill()
 	enemy_killed.emit(enemy)
 
@@ -531,7 +504,8 @@ func suspend() -> bool:
 		"seed": Rng.master_seed(), "mode": mode, "hero": str(_player.get("hero_id")),
 		"rng": Rng.snapshot(), "wave": current_wave, "elapsed": elapsed, "kills": kills,
 		"lives": lives_left, "mid_index": _mid_index, "used_mid": _used_mid_bosses,
-		"final_started": _final_started, "normal_streak": _normal_streak, "last_special": _last_special,
+		"final_started": _final_started, "normal_streak": int(_special_state["normal_streak"]),
+		"last_special": bool(_special_state["last_special"]), "after_boss": _after_boss,
 		"rerolls": int(lvl_ui.get("rerolls_left")) if lvl_ui else 3,
 		"player": _player.call("save_state"),
 		"saved_at": Time.get_datetime_string_from_system(true),
@@ -548,8 +522,9 @@ func _restore(data: Dictionary) -> void:
 	_mid_index = int(data.get("mid_index", 0))
 	_used_mid_bosses = (data.get("used_mid", []) as Array).duplicate()
 	_final_started = bool(data.get("final_started", false))
-	_normal_streak = int(data.get("normal_streak", 0))
-	_last_special = bool(data.get("last_special", false))
+	_special_state = {"normal_streak": int(data.get("normal_streak", 0)),
+			"last_special": bool(data.get("last_special", false))}
+	_after_boss = bool(data.get("after_boss", false))
 	var lvl_ui := get_parent().get_node_or_null("LevelUpUI")
 	if lvl_ui:
 		lvl_ui.set("rerolls_left", int(data.get("rerolls", 3)))
