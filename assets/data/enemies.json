@@ -7,7 +7,10 @@
 		"decision_interval": 3,
 		"out_of_arena_y": -5.0,
 		"out_of_arena_delay": 1.0,
-		"interrupt_threshold": 10.0
+		"interrupt_threshold": 10.0,
+		"arena_center": [0.0, 0.0],
+		"home_stop_distance": 1.0,
+		"targeting": { "threat_bonus": 6.0, "threat_window": 3.0, "switch_margin": 2.0, "switch_cooldown": 2.0 }
 	},
 	"elite": {
 		"health_mult": 5.0,

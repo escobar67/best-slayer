@@ -1,7 +1,7 @@
 # Story 003: Ciblage par menace (coop) et absence de cible
 
 > **Epic**: IA ennemie
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Feature
 > **Type**: Logic
 > **Estimate**: 3h
@@ -26,17 +26,17 @@ jamais par un groupe global.
 
 ## Acceptance Criteria
 
-- [ ] **CA-04** — F1 : `s_i = d_i − threat_bonus × h_i` (6 m si le héros a frappé l'ennemi dans les 3 dernières s) ; la
+- [x] **CA-04** — F1 : `s_i = d_i − threat_bonus × h_i` (6 m si le héros a frappé l'ennemi dans les 3 dernières s) ; la
       cible est le plus petit `s_i`, égalité → plus petit emplacement. A à 5 m, B à 9 m qui a frappé il y a 1 s → B ;
       1 s plus tard A frappe aussi → pas de changement avant 2 s (hystérésis : `s_nouveau < s_actuel − 2` et 2 s depuis
       le dernier changement).
-- [ ] **CA-05** — R4 : si la cible n'est plus ciblable (morte, en réapparition), changement immédiat ; sans héros
+- [x] **CA-05** — R4 : si la cible n'est plus ciblable (morte, en réapparition), changement immédiat ; sans héros
       ciblable, l'ennemi revient vers le centre de l'arène et n'attaque pas (une préparation en cours passe en
       *Récupération*), puis reprend au retour d'un héros.
-- [ ] Un héros invulnérable (apparition) reste ciblable.
-- [ ] Les héros sont lus par `MatchServer.living_heroes()` (injectable), le groupe `player` ne sert que de secours hors
+- [x] Un héros invulnérable (apparition) reste ciblable.
+- [x] Les héros sont lus par `MatchServer.living_heroes()` (injectable), le groupe `player` ne sert que de secours hors
       partie (scènes de test).
-- [ ] La gemme et `on_enemy_killed` vont au héros qui a porté le coup fatal (et non à la cible courante).
+- [x] La gemme et `on_enemy_killed` vont au héros qui a porté le coup fatal (et non à la cible courante).
 
 ---
 
@@ -60,7 +60,7 @@ jamais par un groupe global.
 ## Test Evidence
 
 **Story Type**: Logic
-**Status**: [ ] `tests/unit/enemies/target_threat_test.gd`, `tests/unit/enemies/target_valid_test.gd`
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-10) — `tests/unit/enemies/target_threat_test.gd` (6 tests, exemple du GDD et hystérésis), `tests/unit/enemies/target_valid_test.gd` (4 tests, dont retour au centre sans attaque en jeu réel). Suite complète : 290 tests, 0 échec, 1 orphan (préexistant).
 
 ---
 
@@ -68,3 +68,23 @@ jamais par un groupe global.
 
 - Depends on: production/epics/ia-ennemie/story-001-squelette-commun.md
 - Unlocks: story-006
+
+---
+
+## Completion Notes (2026-11-10, session autonome de Claude)
+
+- `src/gameplay/enemies/target_selector.gd` : F1 (score, fenêtre de menace, hystérésis marge + délai, égalité →
+  plus petit emplacement), changement immédiat si la cible n'est plus ciblable, -1 sans héros. Horloge injectée.
+- `enemy_base.gd` : `match_context` injectable (sinon `MatchServer` trouvé parmi les ancêtres, sinon groupe `player`
+  hors partie), `living_heroes()`, `_find_target()` par menace, re-ciblage aux ticks de décision (20 Hz) et dès que la
+  cible disparaît, `ai_clock()` (ticks vécus / 60), `record_hit` à chaque coup d'un héros, `_no_target()` (retour au
+  centre `ai.arena_center`, préparation abandonnée → Récupération).
+- **Correction** : la gemme restait au sol, mais `on_enemy_killed` (charge d'ultime, Vampire, Sablier) était appelé sur
+  la *cible courante* ; il l'est maintenant sur le héros qui a porté le coup fatal (`killer`). Identique en solo.
+- Données : `ai.targeting` (6 m / 3 s / 2 m / 2 s), `ai.arena_center`, `ai.home_stop_distance`.
+- **Décisions** : (1) l'acquisition initiale compte comme un changement (verrou de 2 s dès la première cible) ;
+  (2) un héros invulnérable reste ciblable (seul `_dead` exclut) ; (3) le signal `died(enemy)` garde sa signature
+  (connecté par `wave_manager.gd` et `hud_extra.gd`, hors périmètre) : le tueur est exposé par la propriété `killer`
+  au lieu de `died(enemy, killer)` du GDD ; (4) les boss héritent du ciblage par menace (le GDD Boss réutilise le
+  squelette).
+- Hors périmètre, non modifié : `wave_manager.gd` garde son propre `_living_heroes()` par groupe.

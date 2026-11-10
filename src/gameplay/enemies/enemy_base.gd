@@ -15,6 +15,7 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const EnemyPhases := preload("res://src/gameplay/enemies/enemy_phases.gd")
 const Telegraph := preload("res://src/gameplay/enemies/telegraph.gd")
+const TargetSelector := preload("res://src/gameplay/enemies/target_selector.gd")
 const Phase := EnemyPhases.Phase
 
 signal died(enemy: Node3D)
@@ -63,7 +64,13 @@ var _mat: StandardMaterial3D
 var _base_color := Color.WHITE
 ## Position au début du tick précédent (pour les capsules balayées : bond, charge)
 var prev_pos := Vector3.ZERO
+## Cible courante (héros), choisie par menace (F1) — nom historique conservé pour les boss
 var _player: Node3D
+## Contexte de partie (MatchServer) qui fournit living_heroes() ; injectable, sinon cherché parmi les ancêtres
+var match_context: Node
+## Héros qui a porté le coup fatal (crédit de la gemme et des effets d'objets)
+var killer: Node3D
+var _selector := TargetSelector.new()
 var _all_data := {}
 ## Réglages communs de l'IA (enemies.json → "ai")
 var ai_cfg := {}
@@ -83,6 +90,9 @@ func _ready() -> void:
 	_all_data = GameData.get_domain("enemies")
 	data = (_all_data.get("types", {}) as Dictionary).get(enemy_id, {})
 	ai_cfg = _all_data.get("ai", {})
+	_selector.configure(ai_cfg.get("targeting", {}))
+	if match_context == null:
+		match_context = _find_match_context()
 	max_health = float(data.get("health", 30.0))
 	move_speed = float(data.get("speed", 4.0))
 	damage = float(data.get("damage", 10.0))
@@ -177,7 +187,7 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= gravity * 2.0 * delta
 	phase_time += delta
-	if not is_instance_valid(_player) or bool(_player.get("_dead")):
+	if is_decision_tick() or not has_target():
 		_player = _find_target()
 	_knockback = _knockback.move_toward(Vector3.ZERO, 30.0 * delta)
 	var desired := Vector3.ZERO
@@ -190,7 +200,10 @@ func _physics_process(delta: float) -> void:
 			if _stun_left <= 0.0:
 				set_phase(Phase.MOVE)
 		_:
-			desired = _think(delta)
+			if _uses_skeleton() and not has_target():
+				desired = _no_target(delta)
+			else:
+				desired = _think(delta)
 	velocity.x = desired.x + _knockback.x
 	velocity.z = desired.z + _knockback.z
 	var before := global_position
@@ -286,19 +299,70 @@ func on_attack_performed(at: Vector3) -> void:
 
 # --- Outils communs ------------------------------------------------------------
 
-## Héros vivant le plus proche (préparé pour plusieurs héros)
+## Horloge de l'ennemi en secondes (ticks vécus) : sert au ciblage, déterministe.
+func ai_clock() -> float:
+	return float(ticks_alive) / float(Telegraph.TICKS_PER_SECOND)
+
+
+## Héros ciblables : MatchContext.living_heroes() (ADR-0002) ; hors partie (scène de test, hub), le groupe « player ».
+func living_heroes() -> Array:
+	if is_instance_valid(match_context) and match_context.has_method("living_heroes"):
+		return match_context.call("living_heroes")
+	return get_tree().get_nodes_in_group("player").filter(
+			func(h: Node) -> bool: return h is Node3D and not bool(h.get("_dead")))
+
+
+## Cible par menace (F1, R4) parmi les héros vivants ; null si aucun.
 func _find_target() -> Node3D:
-	var best: Node3D = null
-	var best_d := INF
-	for node in get_tree().get_nodes_in_group("player"):
-		var hero := node as Node3D
-		if hero == null or bool(hero.get("_dead")):
+	var heroes := living_heroes()
+	var candidates: Array = []
+	var by_key := {}
+	for i in heroes.size():
+		var hero := heroes[i] as Node3D
+		if hero == null or not is_instance_valid(hero):
 			continue
-		var d := hero.global_position.distance_squared_to(global_position)
-		if d < best_d:
-			best_d = d
-			best = hero
-	return best
+		var to := hero.global_position - global_position
+		to.y = 0.0
+		var slot: Variant = hero.get("slot")
+		var key := hero.get_instance_id()
+		by_key[key] = hero
+		candidates.append({"key": key, "slot": int(slot) if slot != null else i, "distance": to.length(),
+				"targetable": not bool(hero.get("_dead"))})
+	var picked := _selector.pick(candidates, ai_clock())
+	return by_key.get(picked) as Node3D if picked != -1 else null
+
+
+func _find_match_context() -> Node:
+	var node := get_parent()
+	while node != null:
+		var server := node.get_node_or_null("MatchServer")
+		if server != null:
+			return server
+		node = node.get_parent()
+	return null
+
+
+## Aucun héros ciblable (R4) : retour vers le centre de l'arène, sans attaquer ; une préparation est abandonnée.
+func _no_target(delta: float) -> Vector3:
+	match ai_phase:
+		Phase.WINDUP:
+			set_phase(Phase.RECOVER)
+			return Vector3.ZERO
+		Phase.MOVE:
+			pass
+		Phase.RECOVER:
+			if phase_time >= float(data.get("recover", 0.5)):
+				set_phase(Phase.MOVE)
+			return Vector3.ZERO
+		_:
+			# Active : on laisse le type finir son attaque (il ne vise plus personne)
+			return _think(delta)
+	var c: Array = ai_cfg.get("arena_center", [0.0, 0.0])
+	var to := Vector3(float(c[0]), 0.0, float(c[1])) - Vector3(global_position.x, 0.0, global_position.z)
+	if to.length() <= float(ai_cfg.get("home_stop_distance", 1.0)):
+		return Vector3.ZERO
+	face(to, delta)
+	return to.normalized() * move_speed
 
 
 func player_offset() -> Vector3:
@@ -392,6 +456,10 @@ func on_damage(final: int, packet: RefCounted) -> void:
 func _take_damage(dmg: float, packet: RefCounted) -> void:
 	if is_dead:
 		return
+	var src: Node = packet.source
+	if is_instance_valid(src) and src.is_in_group("player"):
+		_selector.record_hit(src.get_instance_id(), ai_clock())  # F1 : « celui qui frappe attire »
+		killer = src as Node3D
 	health -= dmg
 	Fx.damage_number(get_parent(), global_position + Vector3(0.0, 2.0 * _visual_scale + 0.4, 0.0), dmg, packet.is_crit)
 	health_bar.call("set_ratio", health / max_health)
@@ -435,8 +503,8 @@ func _die(killed_by_hero := true) -> void:
 		gem.set("value", xp_value)
 		gem.position = Vector3(global_position.x, 0.6, global_position.z)
 		get_parent().add_child(gem)
-		if is_instance_valid(_player) and _player.has_method("on_enemy_killed"):
-			_player.call("on_enemy_killed", self)
+		if is_instance_valid(killer) and killer.has_method("on_enemy_killed"):
+			killer.call("on_enemy_killed", self)
 	if affix == "instable":
 		var a: Dictionary = (_all_data["elite"]["affixes"] as Dictionary).get("instable", {})
 		var burst := HazardScript.new() as Node3D
