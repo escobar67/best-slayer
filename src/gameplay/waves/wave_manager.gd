@@ -10,6 +10,7 @@ const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
 const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
 const WaveSchedule := preload("res://src/gameplay/waves/wave_schedule.gd")
+const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
 
 signal wave_started(wave: int, total: int)
 signal special_wave(label: String, sub: String)
@@ -70,6 +71,8 @@ var _pending_spawns := 0
 var _special_state := WaveSchedule.new_special_state()
 ## Vrai pour la première vague après un boss de mi-parcours (jamais spéciale, F4)
 var _after_boss := false
+## Héros d'ancrage à tour de rôle (F6) ; -1 = à tirer dans « spawns » au prochain groupe
+var _anchor_cursor := -1
 var _player: Node3D
 var mode := "complete"
 var mode_cfg := {}
@@ -153,6 +156,7 @@ func _physics_process(delta: float) -> void:
 func _start_next_wave() -> void:
 	current_wave += 1
 	current_special = _pick_special(current_wave)
+	_anchor_cursor = -1
 	_queue = compose_wave(current_wave, current_special, _hero_count())
 	_group_timer = 0.0
 	_enter(Phase.WAVE)
@@ -220,17 +224,18 @@ func _process_spawning(delta: float) -> void:
 	var size := 1 if bool(first["elite"]) else spawns.int_range(1, int(cfg.get("group_size_max", 4)))
 	size = mini(size, room)
 	var center := _pick_spawn_position()
+	var heroes := _hero_positions()
+	var hazards := _hazard_positions()
 	var placed := 0
 	while placed < size and not _queue.is_empty():
 		var entry: Dictionary = _queue[0]
 		if placed > 0 and (bool(entry["elite"]) or str(entry["type"]) != str(first["type"])):
 			break
 		_queue.pop_front()
-		var offset := Vector3.ZERO
-		if placed > 0:
-			var a := spawns.range_f(0.0, TAU)
-			offset = Vector3(cos(a), 0.0, sin(a)) * spawns.range_f(1.0, 2.5)
-		_spawn_with_marker(entry, _clamp_to_arena(center + offset))
+		var pos := center
+		if placed > 0:  # R7 : membres du groupe à moins de 3 m les uns des autres
+			pos = SpawnPlacer.group_member(center, heroes, hazards, cfg, spawns, _is_free)
+		_spawn_with_marker(entry, pos)
 		placed += 1
 
 
@@ -283,41 +288,43 @@ func _spawn_enemy(entry: Dictionary, pos: Vector3) -> void:
 	enemy.connect("died", _on_enemy_died)
 
 
-## F6 — anneau autour d'un héros, jamais à moins de 8 m d'un héros, dans l'arène, sur sol libre.
+## F6 — anneau autour d'un héros vivant choisi à tour de rôle (délègue à SpawnPlacer ; flux « spawns »).
 func _pick_spawn_position() -> Vector3:
 	var spawns := Rng.stream("spawns")
 	var heroes := _living_heroes()
 	var anchor := Vector3.ZERO
 	if not heroes.is_empty():
-		anchor = (spawns.pick(heroes) as Node3D).global_position
-	var space := get_world_3d().direct_space_state
-	var best := Vector3.ZERO
-	var best_d := -1.0
-	var rmin := float(cfg.get("spawn_ring_min", 9.0))
-	var rmax := float(cfg.get("spawn_ring_max", 22.0))
-	var min_d := float(cfg.get("spawn_min_distance", 8.0))
-	for attempt in 25:
-		var angle := spawns.range_f(0.0, TAU)
-		var radius := spawns.range_f(rmin, rmax)
-		var pos := _clamp_to_arena(Vector3(anchor.x + cos(angle) * radius, 0.0, anchor.z + sin(angle) * radius))
-		var nearest := INF
-		for h: Node3D in heroes:
-			nearest = minf(nearest, Vector2(pos.x - h.global_position.x, pos.z - h.global_position.z).length())
-		var query := PhysicsPointQueryParameters3D.new()
-		query.position = pos + Vector3(0.0, 1.0, 0.0)
-		query.collision_mask = 1
-		var free := space.intersect_point(query, 1).is_empty()
-		if free and nearest >= min_d:
-			return pos
-		if free and nearest > best_d:
-			best_d = nearest
-			best = pos
-	return best
+		if _anchor_cursor < 0:
+			_anchor_cursor = spawns.int_range(0, heroes.size() - 1)
+		anchor = (heroes[SpawnPlacer.anchor_index(_anchor_cursor, heroes.size())] as Node3D).global_position
+		_anchor_cursor += 1
+	return SpawnPlacer.pick(anchor, _hero_positions(), _hazard_positions(), cfg, spawns, _is_free)
 
 
-func _clamp_to_arena(p: Vector3) -> Vector3:
-	var h := float(cfg.get("arena_half_size", 27.0))
-	return Vector3(clampf(p.x, -h, h), p.y, clampf(p.z, -h, h))
+## Sol libre : aucun obstacle (couche 1) à `spawn_free_probe_height` au-dessus du point. La sonde est basse
+## (0,5 m) pour qu'une marche ou un obstacle bas compte aussi : un ennemi n'apparaît jamais dans un collisionneur.
+func _is_free(pos: Vector3) -> bool:
+	if not is_inside_tree():
+		return true
+	var query := PhysicsPointQueryParameters3D.new()
+	query.position = pos + Vector3(0.0, float(cfg.get("spawn_free_probe_height", 0.5)), 0.0)
+	query.collision_mask = 1
+	return get_world_3d().direct_space_state.intersect_point(query, 1).is_empty()
+
+
+func _hero_positions() -> Array:
+	var out: Array = []
+	for h: Node3D in _living_heroes():
+		out.append(h.global_position)
+	return out
+
+
+## Zones dangereuses (groupe « hazard », comme MatchServer.safe_point).
+func _hazard_positions() -> Array:
+	var out: Array = []
+	for z in get_tree().get_nodes_in_group("hazard"):
+		out.append((z as Node3D).global_position)
+	return out
 
 
 func _alive_count() -> int:
