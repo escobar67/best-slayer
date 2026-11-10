@@ -27,12 +27,12 @@ func _setup() -> void:
 	hit_radius = float(data.get("hit_radius", 1.3))
 	stop_distance = float(data.get("stop_distance", 1.2))
 	lunge_knockback = float(data.get("knockback", 9.0))
-	if is_elite:
-		windup_base *= 1.4
-		attack_trigger_range *= 1.4
-		hit_radius *= 1.6
-		lunge_speed *= 1.1
-		move_speed *= 0.85
+	# Rouillard Élite (F3) : modificateurs propres au type, dans enemies.json → elite_mods
+	windup_base *= elite_mod("windup_mult")
+	attack_trigger_range *= elite_mod("trigger_range_mult")
+	hit_radius *= elite_mod("hit_radius_mult")
+	lunge_speed *= elite_mod("lunge_speed_mult")
+	move_speed *= elite_mod("speed_mult")
 
 
 func _think(delta: float) -> Vector3:

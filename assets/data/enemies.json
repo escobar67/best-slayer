@@ -21,8 +21,8 @@
 		"affixes": {
 			"rapide": { "label": "Rapide", "speed_mult": 1.35, "prep_mult": 0.85 },
 			"blinde": { "label": "Blindé", "armor": 50 },
-			"incendiaire": { "label": "Incendiaire", "pool_radius": 1.5, "pool_duration": 3.0, "pool_dps": 6, "pool_warn": 0.3 },
-			"instable": { "label": "Instable", "radius": 3.5, "damage": 25, "delay": 0.8 }
+			"incendiaire": { "label": "Incendiaire", "pool_radius": 1.5, "pool_duration": 3.0, "pool_dps": 6, "pool_warn": 0.3, "pool_tick": 0.5, "damage_type": "feu" },
+			"instable": { "label": "Instable", "radius": 3.5, "damage": 25, "delay": 0.8, "knockback": 8.0, "damage_type": "foudre" }
 		}
 	},
 	"types": {
@@ -30,7 +30,8 @@
 			"health": 30, "speed": 4.0, "damage": 15, "armor": 0, "knockback_resist": 0.0, "xp": 2, "cost": 1.0,
 			"attack_trigger_range": 3.2, "windup": 0.55, "lunge_speed": 14.0, "lunge_time": 0.2, "recover": 0.7, "hit_radius": 1.3,
 			"stop_distance": 1.2, "knockback": 9.0,
-			"damage_type": "physique", "resist": { "feu": -0.2 }
+			"damage_type": "physique", "resist": { "feu": -0.2 },
+			"elite_mods": { "windup_mult": 1.4, "trigger_range_mult": 1.4, "hit_radius_mult": 1.6, "lunge_speed_mult": 1.1, "speed_mult": 0.85 }
 		},
 		"cracheur": {
 			"health": 20, "speed": 3.5, "damage": 10, "armor": 0, "knockback_resist": 0.0, "xp": 2, "cost": 1.5,
@@ -48,7 +49,8 @@
 		"petard": {
 			"health": 12, "speed": 6.0, "damage": 30, "armor": 0, "knockback_resist": 0.0, "xp": 1, "cost": 1.0,
 			"fuse_range": 2.5, "fuse": 1.0, "radius": 3.0, "interruptible": false,
-			"knockback": 9.0, "credit_window": 2.0, "damage_type": "feu", "resist": { "feu": 0.5 }
+			"knockback": 9.0, "credit_window": 2.0, "damage_type": "feu", "resist": { "feu": 0.5 },
+			"elite_mods": { "radius_mult": 1.3 }
 		}
 	}
 }

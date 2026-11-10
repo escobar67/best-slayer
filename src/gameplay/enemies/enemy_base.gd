@@ -16,6 +16,7 @@ const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const EnemyPhases := preload("res://src/gameplay/enemies/enemy_phases.gd")
 const Telegraph := preload("res://src/gameplay/enemies/telegraph.gd")
 const TargetSelector := preload("res://src/gameplay/enemies/target_selector.gd")
+const EliteRules := preload("res://src/gameplay/enemies/elite_rules.gd")
 const Phase := EnemyPhases.Phase
 
 signal died(enemy: Node3D)
@@ -127,12 +128,14 @@ func _ready() -> void:
 
 
 func _make_elite() -> void:
+	# F3 : valeurs calculées par la règle pure (PV via le modificateur de vague ci-dessous)
 	var elite: Dictionary = _all_data.get("elite", {})
-	_visual_scale = float(elite.get("scale", 1.6))
+	var stats := EliteRules.elite_stats(data, elite, 1.0)
+	_visual_scale = float(stats["scale"])
 	health_multiplier *= float(elite.get("health_mult", 5.0))
-	damage *= float(elite.get("damage_mult", 1.5))
+	damage = float(stats["damage"])
 	xp_value *= int(elite.get("xp_mult", 8))
-	var extra_resist := float(elite.get("knockback_resist", 0.7)) - knockback_resist
+	var extra_resist := float(stats["knockback_resist"]) - knockback_resist
 	if extra_resist > 0.0:
 		stat_block.add_modifier(&"knockback_resist", "flat", extra_resist, "elite")
 	_base_color = _base_color.lerp(Color(0.75, 0.12, 0.1), 0.55)
@@ -153,9 +156,17 @@ func _make_elite() -> void:
 	_apply_affix()
 
 
+## Multiplicateur propre au type quand il est Élite (enemies.json → types.<id>.elite_mods), 1 sinon.
+func elite_mod(key: String) -> float:
+	return EliteRules.type_mod(data, key, is_elite)
+
+
 func _apply_affix() -> void:
 	var affixes: Dictionary = (_all_data.get("elite", {}) as Dictionary).get("affixes", {})
-	if affix == "" or not affixes.has(affix):
+	# Exactement un affixe (R8) : si les Vagues n'en ont pas donné, tirage dans le flux « spawns »
+	affix = EliteRules.ensure_affix(is_elite, affix, affixes,
+			Rng.stream("spawns") if Rng.get_state() == Rng.State.SEEDED and Rng.is_authority() else null)
+	if affix == "":
 		return
 	var a: Dictionary = affixes[affix]
 	match affix:
@@ -298,6 +309,8 @@ func on_attack_performed(at: Vector3) -> void:
 	pool.set("warn_time", float(a.get("pool_warn", 0.3)))
 	pool.set("duration", float(a.get("pool_duration", 3.0)))
 	pool.set("dps", float(a.get("pool_dps", 6.0)))
+	pool.set("tick_interval", float(a.get("pool_tick", 0.5)))
+	pool.set("damage_type", str(a.get("damage_type", "feu")))
 	pool.set("color", Color(1.0, 0.5, 0.1))
 	get_parent().add_child(pool)
 	pool.global_position = Vector3(at.x, 0.05, at.z)
@@ -525,6 +538,8 @@ func _die(killed_by_hero := true) -> void:
 		burst.set("radius", float(a.get("radius", 3.5)))
 		burst.set("warn_time", float(a.get("delay", 0.8)))
 		burst.set("burst_damage", float(a.get("damage", 25)))
+		burst.set("burst_knockback", float(a.get("knockback", 8.0)))
+		burst.set("damage_type", str(a.get("damage_type", "foudre")))
 		burst.set("color", Color(0.35, 0.7, 1.0))
 		burst.set("sound", "explosion")
 		get_parent().add_child(burst)

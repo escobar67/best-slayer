@@ -23,7 +23,7 @@ var _beep_left := 0.0
 func _setup() -> void:
 	fuse_range = float(data.get("fuse_range", 2.5))
 	fuse_time = float(data.get("fuse", 1.0))
-	radius = float(data.get("radius", 3.0)) * (1.0 if not is_elite else 1.3)
+	radius = float(data.get("radius", 3.0)) * elite_mod("radius_mult")
 	blast_knockback = float(data.get("knockback", 9.0))
 	credit_window = float(data.get("credit_window", 2.0))
 

@@ -12,6 +12,12 @@ var dps := 6.0
 var burst_damage := 0.0
 var color := Color(1.0, 0.5, 0.1)
 var sound := ""
+## Type de dégâts (Incendiaire : feu ; Instable : foudre)
+var damage_type := "feu"
+## Intervalle entre deux brûlures de la zone persistante (dps × intervalle par brûlure)
+var tick_interval := 0.5
+## Recul de l'explosion unique
+var burst_knockback := 8.0
 
 var _t := 0.0
 var _mat: StandardMaterial3D
@@ -51,16 +57,16 @@ func _physics_process(delta: float) -> void:
 	_mat.albedo_color = Color(color.r, color.g, color.b, 0.65)
 	_tick -= delta
 	if _tick <= 0.0:
-		_tick = 0.5
-		_hurt(dps * 0.5)
+		_tick = tick_interval
+		_hurt(dps * tick_interval)
 	if _t >= warn_time + duration:
 		queue_free()
 
 
 func _hurt(amount: float) -> void:
 	for hero in HitQuery.disc(get_world_3d(), global_position, radius, HitQuery.LAYER_HERO):
-		Combat.hit(hero, amount, global_position, 0.0 if burst_damage <= 0.0 else 8.0,
-				{"type": "feu", "team": "enemy", "area": true, "soft": burst_damage <= 0.0, "tag": "hazard"})
+		Combat.hit(hero, amount, global_position, 0.0 if burst_damage <= 0.0 else burst_knockback,
+				{"type": damage_type, "team": "enemy", "area": true, "soft": burst_damage <= 0.0, "tag": "hazard"})
 
 
 func Fx_ring() -> void:
