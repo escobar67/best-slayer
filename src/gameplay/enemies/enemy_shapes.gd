@@ -10,10 +10,24 @@ extends RefCounted
 const Toon := preload("res://src/core/toon.gd")
 
 
-static func decorate(enemy: Node3D, body_mat: BaseMaterial3D) -> void:
+## Modèles 3D d'après les concepts du moodboard (TRELLIS, allégés) : Faucheur, Tireur, Tank, Pétard.
+const MODELS := {
+	"rouillard": "res://assets/models/enemies/enm_faucheur.glb",
+	"cracheur": "res://assets/models/enemies/enm_tireur.glb",
+	"bastion": "res://assets/models/enemies/enm_tank.glb",
+	"petard": "res://assets/models/enemies/enm_petard.glb",
+}
+const Motion := preload("res://src/gameplay/enemies/enemy_motion.gd")
+
+
+## Habille l'ennemi. Renvoie les matériaux du modèle 3D (flash, alerte, Élite), vide si silhouette en primitives.
+static func decorate(enemy: Node3D, body_mat: BaseMaterial3D) -> Array:
 	var body := enemy.get_node_or_null("Body") as Node3D
 	if body == null:
-		return
+		return []
+	var id := str(enemy.get("enemy_id"))
+	if MODELS.has(id) and ResourceLoader.exists(MODELS[id]):
+		return _use_model(enemy, body, id)
 	var accent := StandardMaterial3D.new()
 	accent.albedo_color = Color(0.13, 0.12, 0.14)
 	accent.metallic = 0.4
@@ -32,6 +46,27 @@ static func decorate(enemy: Node3D, body_mat: BaseMaterial3D) -> void:
 			_bastion(body, body_mat, accent)
 		"petard":
 			_petard(body, body_mat, accent)
+	return []
+
+
+static func _use_model(enemy: Node3D, body: Node3D, id: String) -> Array:
+	# Les primitives restent dans la scène (cachées) : le code de jeu peut encore les lire (bouclier du Bastion)
+	for c in body.get_children():
+		if c is Node3D:
+			(c as Node3D).visible = false
+	var motion := Motion.new()
+	motion.name = "Model"
+	body.add_child(motion)
+	var model := (load(MODELS[id]) as PackedScene).instantiate() as Node3D
+	motion.add_child(model)
+	model.rotation.y = PI   # les modèles exportés regardent +Z ; l'avant des ennemis est −Z
+	motion.setup(enemy, id)
+	# Pas de contour : sur un maillage généré et allégé, la coque inversée crée des points noirs
+	var mats: Array = Toon.stylize(model, {"outline": 0.0, "brightness": 1.0, "rim": 0.3, "rim_tint": 0.2})
+	for m: BaseMaterial3D in mats:
+		m.metallic *= 0.5                       # moins de reflets parasites sur la texture générée
+		m.roughness = maxf(m.roughness, 0.7)
+	return mats
 
 
 static func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_deg := Vector3.ZERO, scale := Vector3.ONE) -> MeshInstance3D:

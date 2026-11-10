@@ -57,6 +57,9 @@ var _prep_mult := 1.0
 var _knockback := Vector3.ZERO
 var _mat: StandardMaterial3D
 var _base_color := Color.WHITE
+## Matériaux du modèle 3D (vide tant que l'ennemi est en primitives) et intensité d'alerte courante
+var _model_mats: Array = []
+var _glow := 0.0
 ## Position au début du tick précédent (pour les capsules balayées : bond, charge)
 var prev_pos := Vector3.ZERO
 var _player: Node3D
@@ -81,7 +84,7 @@ func _ready() -> void:
 	Toon.stylize_material(_mat, {"outline": 0.03, "rim": 0.3, "rim_tint": 0.2})
 	_base_color = _mat.albedo_color
 	if not is_in_group("boss"):
-		preload("res://src/gameplay/enemies/enemy_shapes.gd").decorate(self, _mat)
+		_model_mats = preload("res://src/gameplay/enemies/enemy_shapes.gd").decorate(self, _mat)
 	if is_elite:
 		_make_elite()
 	# Croissance par vague et Élite : un modificateur multiplicatif étiqueté, comme les autres
@@ -107,6 +110,8 @@ func _make_elite() -> void:
 		stat_block.add_modifier(&"knockback_resist", "flat", extra_resist, "elite")
 	_base_color = _base_color.lerp(Color(0.75, 0.12, 0.1), 0.55)
 	_mat.albedo_color = _base_color
+	for m: BaseMaterial3D in _model_mats:
+		m.albedo_color = Color(1.0, 0.62, 0.55)   # Élite : teinte rouge sur la texture
 	var shape_node := $CollisionShape3D as CollisionShape3D
 	var shape := shape_node.shape.duplicate() as Shape3D
 	if shape is CapsuleShape3D:
@@ -284,7 +289,12 @@ func blast(center: Vector3, radius: float, amount: float, hurt_enemies: bool, kn
 
 
 func set_glow(amount: float) -> void:
+	_glow = amount
 	_mat.emission_energy_multiplier = amount
+	for m: BaseMaterial3D in _model_mats:
+		m.emission_enabled = true
+		m.emission = _mat.emission
+		m.emission_energy_multiplier = amount * 0.35
 
 
 ## Profil lu par Combat.apply (armure en points, résistances par type).
@@ -343,6 +353,8 @@ func drop_xp() -> void:
 func _flash() -> void:
 	_mat.albedo_color = Color.WHITE
 	create_tween().tween_property(_mat, "albedo_color", _base_color, 0.15)
+	if not _model_mats.is_empty():
+		Toon.flash(self, _model_mats, Color.WHITE, 0.15, 1.6)
 
 
 func _die(killed_by_hero := true) -> void:
