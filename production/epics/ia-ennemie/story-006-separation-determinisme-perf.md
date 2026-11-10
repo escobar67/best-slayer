@@ -54,7 +54,7 @@
 ## Test Evidence
 
 **Story Type**: Integration
-**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-10) — `tests/unit/enemies/separation_test.gd` (5), `tests/integration/enemies/separation_test.gd` (CA-13), `tests/integration/enemies/ai_determinism_test.gd` (2, CA-12), `tests/integration/enemies/ai_perf_test.gd` (CA-14 : 1,52 ms/tick mesurées, seuil 2 ms). Suite complète : 329 tests, 0 échec, 1 orphan (préexistant).
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-10) — `tests/unit/enemies/separation_test.gd` (5), `tests/integration/enemies/separation_test.gd` (CA-13), `tests/integration/enemies/ai_determinism_test.gd` (2, CA-12), `tests/integration/enemies/ai_perf_test.gd` (CA-14 : 1,31 à 1,41 ms/tick mesurées, seuil 2 ms). Suite complète : 329 tests, 0 échec, 1 orphan (préexistant).
 
 ---
 
@@ -80,9 +80,13 @@
 - **Bug évité** : une première grille rangeait des `PackedVector3Array` dans un `Array` — copiés à la lecture, donc
   aucun voisin trouvé ; le test d'intégration CA-13 l'a montré (0,80 m) et la mesure de perf était faussement basse.
   Corrigé (tableaux non typés), le test passe (≥ 1,1 m).
-- **Mesure CA-14** (VM Linux de l'agent, Godot 4.7.2 headless en mode debug `-d`) : **1,52 ms/tick** en moyenne pour
-  60 ennemis sur 600 ticks (seuil 2 ms). Marge de 25 % seulement sur cette machine : le test échouera sur une machine
-  très chargée ; à confirmer sur la machine cible (PC Windows de Juan David) et en build release.
+- **Mesure CA-14** (VM Linux de l'agent, Godot 4.7.2 headless en mode debug `-d`, d'autres agents tournant en
+  parallèle) : 60 ennemis **vivants pendant toute la mesure** (Rouillards, Cracheurs, Bastions — sans Pétard, dont les
+  explosions vident l'arène), 600 ticks en 6 fenêtres : **médiane 1,31 à 1,41 ms/tick** selon les passages (seuil 2 ms ;
+  le test retient la médiane des fenêtres pour ne pas échouer sur un pic de charge externe). Première version mesurée
+  à 1,89 ms : optimisations faites — contacts de séparation recalculés à 20 Hz (aux ticks de décision) et réappliqués
+  entre deux, liste des héros vivants partagée par tick, réglages copiés à l'apparition. À confirmer sur la machine
+  cible (PC Windows de Juan David) et en build release.
 - CA-12 : deux parties de 240 ticks avec la même graine (7 ennemis, 4 types, 1 Élite à affixe tiré) produisent un
   journal identique (phases et ticks, affixes, sens d'orbite, état final du flux `enemy_ai`) ; le dossier
   `src/gameplay/enemies/` ne contient aucun appel de hasard global (vérifié par le test, en plus du lint global

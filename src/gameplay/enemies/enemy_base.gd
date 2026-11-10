@@ -34,6 +34,11 @@ static var profile_usec := 0
 ## Grille de voisinage partagée, reconstruite une fois par tick de physique (séparation R6)
 static var _grid_frame := -1
 static var _grid := {}
+## Héros vivants (et leur emplacement) lus une fois par tick et par contexte de partie, partagés par tous les ennemis
+static var _heroes_frame := -1
+static var _heroes_ctx := 0
+static var _heroes_cache: Array = []
+static var _slots_cache: PackedInt32Array = PackedInt32Array()
 
 ## Identifiant dans enemies.json
 @export var enemy_id := "rouillard"
@@ -103,6 +108,10 @@ var _decision_interval := 3
 var _sep_dist := 1.2
 var _sep_gain := 12.0
 var _sep_look := 1.25
+## Contacts de séparation recalculés aux ticks de décision et réappliqués entre deux (CA-14)
+var _sep_aways := PackedVector3Array()
+var _sep_push := Vector3.ZERO
+var _sep_ready := false
 var _sep_cell := 2.4
 var _out_y := -5.0
 var _out_delay := 1.0
@@ -263,8 +272,14 @@ func _physics_process(delta: float) -> void:
 
 ## R6 : pas de superposition entre ennemis (distance mini entre centres, ×taille pour un Élite).
 func _separate(desired: Vector3) -> Vector3:
-	return Separation.steer(global_position, desired, _neighbor_positions(), _sep_dist * _visual_scale, _sep_gain,
-			_sep_look)
+	if is_decision_tick() or not _sep_ready:
+		var c := Separation.contacts(global_position, _neighbor_positions(), _sep_dist * _visual_scale, _sep_look)
+		_sep_aways = PackedVector3Array(c["aways"])
+		_sep_push = c["push"]
+		_sep_ready = true
+	if _sep_aways.is_empty():
+		return desired
+	return Separation.apply_packed(desired, _sep_aways, _sep_push, _sep_gain)
 
 
 ## Centres des ennemis voisins (cellules adjacentes de la grille partagée), soi exclu.
@@ -397,10 +412,30 @@ func ai_clock() -> float:
 
 ## Héros ciblables : MatchContext.living_heroes() (ADR-0002) ; hors partie (scène de test, hub), le groupe « player ».
 func living_heroes() -> Array:
-	if is_instance_valid(match_context) and match_context.has_method("living_heroes"):
-		return match_context.call("living_heroes")
-	return get_tree().get_nodes_in_group("player").filter(
-			func(h: Node) -> bool: return h is Node3D and not bool(h.get("_dead")))
+	_refresh_heroes_cache()
+	return _heroes_cache
+
+
+## Lit les héros vivants une fois par tick (et par contexte) : 60 ennemis ne refont pas 60 fois la même liste.
+func _refresh_heroes_cache() -> void:
+	var frame := Engine.get_physics_frames()
+	var ctx := match_context.get_instance_id() if is_instance_valid(match_context) else 0
+	if frame == _heroes_frame and ctx == _heroes_ctx:
+		return
+	_heroes_frame = frame
+	_heroes_ctx = ctx
+	var list: Array = []
+	if ctx != 0 and match_context.has_method("living_heroes"):
+		list = match_context.call("living_heroes")
+	else:
+		for h in get_tree().get_nodes_in_group("player"):
+			if h is Node3D and not bool(h.get("_dead")):
+				list.append(h)
+	_heroes_cache = list
+	_slots_cache = PackedInt32Array()
+	for i in list.size():
+		var slot: Variant = (list[i] as Object).get("slot") if is_instance_valid(list[i]) else null
+		_slots_cache.append(int(slot) if slot != null else i)
 
 
 ## Cible par menace (F1, R4) parmi les héros vivants ; null si aucun.
@@ -409,15 +444,14 @@ func _find_target() -> Node3D:
 	var candidates: Array = []
 	var by_key := {}
 	for i in heroes.size():
-		var hero := heroes[i] as Node3D
-		if hero == null or not is_instance_valid(hero):
+		if not is_instance_valid(heroes[i]):
 			continue
+		var hero := heroes[i] as Node3D
 		var to := hero.global_position - global_position
 		to.y = 0.0
-		var slot: Variant = hero.get("slot")
 		var key := hero.get_instance_id()
 		by_key[key] = hero
-		candidates.append({"key": key, "slot": int(slot) if slot != null else i, "distance": to.length(),
+		candidates.append({"key": key, "slot": _slots_cache[i], "distance": to.length(),
 				"targetable": not bool(hero.get("_dead"))})
 	var picked := _selector.pick(candidates, ai_clock())
 	return by_key.get(picked) as Node3D if picked != -1 else null
