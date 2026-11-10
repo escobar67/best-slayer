@@ -4,9 +4,9 @@ extends GdUnitTestSuite
 const PowerBudget := preload("res://src/gameplay/items/power_budget.gd")
 const GameData := preload("res://src/core/game_data.gd")
 
-## Objets du catalogue actuel hors budget F3 : migration F5 du GDD non appliquée (question ouverte à Juan David).
+## Objets hors budget F3 après la migration F5 : seules les Plaques (Open Question 1 du GDD, à trancher en test de jeu).
 ## Si cette liste change, c'est qu'un objet a été rééquilibré : mettre à jour la liste en connaissance de cause.
-const KNOWN_OUT_OF_BUDGET: Array[String] = ["coeur_reacteur_maudit", "frenesie", "oeil_chasseur", "plaques_blindage"]
+const KNOWN_OUT_OF_BUDGET: Array[String] = ["plaques_blindage"]
 
 
 func before_test() -> void:

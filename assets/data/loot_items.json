@@ -105,9 +105,9 @@
 			"id": "frenesie",
 			"name": "Frénésie",
 			"rarity": "rare",
-			"description": "+15 % de vitesse d'attaque.",
+			"description": "+25 % de vitesse d'attaque.",
 			"stats": {
-				"attack_speed_mult": 0.15
+				"attack_speed_mult": 0.25
 			}
 		},
 		{
@@ -118,7 +118,7 @@
 			"stats": {
 				"armor": 10
 			},
-			"max_stacks": 6
+			"max_stacks": 15
 		},
 		{
 			"id": "lame_affutee",
@@ -134,9 +134,10 @@
 			"id": "oeil_chasseur",
 			"name": "Œil du Chasseur",
 			"rarity": "super_rare",
-			"description": "+10 % de chance de coup critique (dégâts x2).",
+			"description": "+20 % de chance de coup critique et +50 % de dégâts critiques.",
 			"stats": {
-				"crit_chance": 0.1
+				"crit_chance": 0.2,
+				"crit_damage": 0.5
 			}
 		},
 		{
@@ -158,9 +159,9 @@
 			"id": "coeur_reacteur_maudit",
 			"name": "Cœur de Réacteur Maudit",
 			"rarity": "epique",
-			"description": "+50 % de dégâts… mais -30 PV max. Qui a dit que c'était une bonne idée ?",
+			"description": "Dégâts ×1,5… mais -30 PV max. Qui a dit que c'était une bonne idée ?",
 			"stats": {
-				"damage_mult": 0.5,
+				"damage_factor": 1.5,
 				"max_health_add": -30
 			},
 			"max_stacks": 1
@@ -179,7 +180,7 @@
 			"rarity": "legendaire",
 			"description": "Chaque kill réduit la recharge du dash et de la lame de 0,5 s.",
 			"special": "hourglass",
-			"max_stacks": 2
+			"max_stacks": 1
 		}
 	],
 	"special_params": {
