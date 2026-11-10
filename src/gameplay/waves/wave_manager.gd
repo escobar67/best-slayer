@@ -9,6 +9,7 @@ const GameData := preload("res://src/core/game_data.gd")
 const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
 const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
+const WaveSchedule := preload("res://src/gameplay/waves/wave_schedule.gd")
 
 signal wave_started(wave: int, total: int)
 signal special_wave(label: String, sub: String)
@@ -65,8 +66,10 @@ var _phase_time := 0.0
 var _queue: Array = []
 var _group_timer := 0.0
 var _pending_spawns := 0
-var _normal_streak := 0
-var _last_special := false
+## État du tirage F4 {normal_streak, last_special} (voir WaveSchedule.pick_special)
+var _special_state := WaveSchedule.new_special_state()
+## Vrai pour la première vague après un boss de mi-parcours (jamais spéciale, F4)
+var _after_boss := false
 var _player: Node3D
 var mode := "complete"
 var mode_cfg := {}
@@ -178,32 +181,11 @@ func coop_scale(n: int) -> float:
 	return WaveComposer.coop_scale(n, cfg)
 
 
-## F4 — type de vague : 25 % à partir de la vague 4, jamais deux d'affilée, garantie après 5 normales.
+## F4 — type de vague (délègue à WaveSchedule ; flux « waves »).
 func _pick_special(w: int) -> String:
-	var rng := Rng.stream("waves")
-	if w < int(cfg.get("special_from_wave", 4)) or _last_special:
-		_last_special = false
-		_normal_streak += 1
-		return ""
-	var forced := _normal_streak >= int(cfg.get("special_pity", 5))
-	if not forced and not rng.chance(float(cfg.get("special_chance", 0.25))):
-		_normal_streak += 1
-		return ""
-	var options: Array = []
-	var specials: Dictionary = cfg.get("specials", {})
-	for key: String in specials:
-		var sp: Dictionary = specials[key]
-		if sp.has("requires") and not _is_unlocked(str(sp["requires"]), w):
-			continue
-		if w < int(sp.get("min_wave", 0)):
-			continue
-		options.append(key)
-	if options.is_empty():
-		_normal_streak += 1
-		return ""
-	_last_special = true
-	_normal_streak = 0
-	return str(rng.pick(options))
+	var picked := WaveSchedule.pick_special(w, _special_state, _after_boss, cfg, Rng.stream("waves"))
+	_after_boss = false
+	return picked
 
 
 func _is_unlocked(type_id: String, w: int) -> bool:
@@ -437,6 +419,7 @@ func _on_boss_died(_b: Node3D) -> void:
 		server.win()
 		return
 	# Boss de mi-parcours : récompense épique, puis la partie reprend
+	_after_boss = true  # F4 : la vague qui suit un boss est toujours normale
 	for gem in get_tree().get_nodes_in_group("xp_gem"):
 		gem.set("magnetized", true)
 	var ui := get_parent().get_node_or_null("LevelUpUI")
@@ -473,7 +456,8 @@ func suspend() -> bool:
 		"seed": Rng.master_seed(), "mode": mode, "hero": str(_player.get("hero_id")),
 		"rng": Rng.snapshot(), "wave": current_wave, "elapsed": elapsed, "kills": kills,
 		"lives": lives_left, "mid_index": _mid_index, "used_mid": _used_mid_bosses,
-		"final_started": _final_started, "normal_streak": _normal_streak, "last_special": _last_special,
+		"final_started": _final_started, "normal_streak": int(_special_state["normal_streak"]),
+		"last_special": bool(_special_state["last_special"]), "after_boss": _after_boss,
 		"rerolls": int(lvl_ui.get("rerolls_left")) if lvl_ui else 3,
 		"player": _player.call("save_state"),
 		"saved_at": Time.get_datetime_string_from_system(true),
@@ -490,8 +474,9 @@ func _restore(data: Dictionary) -> void:
 	_mid_index = int(data.get("mid_index", 0))
 	_used_mid_bosses = (data.get("used_mid", []) as Array).duplicate()
 	_final_started = bool(data.get("final_started", false))
-	_normal_streak = int(data.get("normal_streak", 0))
-	_last_special = bool(data.get("last_special", false))
+	_special_state = {"normal_streak": int(data.get("normal_streak", 0)),
+			"last_special": bool(data.get("last_special", false))}
+	_after_boss = bool(data.get("after_boss", false))
 	var lvl_ui := get_parent().get_node_or_null("LevelUpUI")
 	if lvl_ui:
 		lvl_ui.set("rerolls_left", int(data.get("rerolls", 3)))

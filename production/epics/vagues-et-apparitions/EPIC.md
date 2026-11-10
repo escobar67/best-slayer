@@ -36,7 +36,7 @@ Le système suit le déroulé fixé par Gestion de partie (vagues de 65 s au plu
 |---|-------|------|----------|--------|
 | 001 | [Composition par budget de points](story-001-composition-par-budget.md) | Logic | 4h | Complete |
 | 002 | [Élites, affixes et montée des PV](story-002-elites-et-pv.md) | Logic | 3h | Complete |
-| 003 | [Tirage du type de vague](story-003-vagues-speciales.md) | Logic | 3h | Ready |
+| 003 | [Tirage du type de vague](story-003-vagues-speciales.md) | Logic | 3h | Complete |
 | 004 | [Plafond d'ennemis vivants et coop](story-004-plafond-et-coop.md) | Logic | 2h | Ready |
 | 005 | [Points d'apparition en anneau et groupes](story-005-anneau-d-apparition.md) | Integration | 4h | Ready |
 | 006 | [Déroulé de vague : annonces, fin, boss, déterminisme](story-006-deroule-de-vague.md) | Integration | 5h | Ready |
