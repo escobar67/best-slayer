@@ -14,7 +14,6 @@ enum State { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED }
 ## Clé dans assets/data/bosses.json
 @export var boss_id := "contremaitre"
 ## 1 pour le 1er boss de mi-parcours (40 XP), 2 pour le 2e (80 XP)…
-var xp_scale := 1
 
 var boss := {}
 var stagger_cfg := {}
