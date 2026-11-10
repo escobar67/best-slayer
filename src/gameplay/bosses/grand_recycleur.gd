@@ -16,17 +16,8 @@ var _adds_left := 0.0
 var _edges: Array = []
 
 
-func _can_use(attack_id: String, dist: float) -> bool:
-	match attack_id:
-		"bite":
-			return dist <= float((boss["attacks"] as Dictionary)["bite"].get("range", 4.5)) + 2.0
-		"sweep":
-			return dist <= float((boss["attacks"] as Dictionary)["sweep"].get("radius", 6.5)) + 2.0
-	return true
-
-
 func _idle_move(to_player: Vector3, dist: float) -> Vector3:
-	if dist < 3.0:
+	if dist < float(boss.get("idle_min_dist", 3.0)):
 		return Vector3.ZERO
 	return to_player / maxf(dist, 0.01) * move_speed
 

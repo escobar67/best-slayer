@@ -4,30 +4,51 @@ extends "res://src/gameplay/enemies/enemy_base.gd"
 ## la même), préparation télégraphiée (≥ 0,5 s), phase active, récupération ; phase 2 à un seuil de PV
 ## (sans saut de phase) ; jamais interrompu : jauge de DÉSÉQUILIBRE → étourdi 3 s, dégâts subis ×1,25.
 ## Chaque boss remplit les crochets _on_windup_start, _windup_visual, _on_release, _active_tick, _boss_tick.
+##
+## Machine à états (durées en ticks, ADR-0006 ; valeurs dans assets/data/bosses.json) :
+## | État        | Entrée                         | Sortie                                              |
+## |-------------|--------------------------------|-----------------------------------------------------|
+## | INTRO       | apparition                     | intro_time écoulé (héros vivant présent) → CHOOSE   |
+## | CHOOSE      | fin de récupération            | attaque tirée → WINDUP ; rien de prêt → REPOSITION  |
+## | REPOSITION  | aucune attaque prête (F3)      | reposition_time → CHOOSE                            |
+## | WINDUP      | attaque tirée                  | télégraphe (≥ 30 ticks) → ACTIVE ou RECOVER         |
+## | ACTIVE      | attaque à phase active         | finish_active() → RECOVER (ou attaque enchaînée)    |
+## | RECOVER     | fin d'attaque                  | recover × phase_recover_mult^(phase−1) → CHOOSE     |
+## | TRANSITION  | seuil de PV franchi            | phase_transition → CHOOSE (nouvelle liste)          |
+## | STUNNED     | déséquilibre plein             | stun_time → CHOOSE (ou TRANSITION si seuil atteint) |
 
 signal boss_health_changed(current: float, maximum: float)
 signal stagger_changed(value: float, maximum: float)
 signal phase_changed(phase: int)
 
-enum State { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED }
+enum State { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED, REPOSITION }
+
+const BossRules := preload("res://src/gameplay/bosses/boss_rules.gd")
+const BossAttackSelector := preload("res://src/gameplay/bosses/boss_attack_selector.gd")
 
 ## Clé dans assets/data/bosses.json
 @export var boss_id := "contremaitre"
-## 1 pour le 1er boss de mi-parcours (40 XP), 2 pour le 2e (80 XP)…
-var xp_scale := 1
+# `xp_scale` (hérité d'EnemyBase) : 1 pour le 1er boss de mi-parcours (40 XP), 2 pour le 2e (80 XP)…
 
 var boss := {}
 var stagger_cfg := {}
 var state := State.INTRO
 var phase := 1
 var stagger := 0.0
-var _state_time := 0.0
+## Ticks passés dans l'état courant
+var _state_ticks := 0
+## Même durée en secondes (pour les effets visuels des boss)
+var _state_time: float:
+	get: return float(_state_ticks) / float(BossRules.TICKS_PER_SECOND)
 var _attack := ""
 var _attack_cfg := {}
-var _last_attacks: Array[String] = []
-var _cooldowns := {}
-var _windup := 0.8
-var _recover_override := -1.0
+## Sélection pondérée des attaques (F3)
+var selector: RefCounted
+var selection_cfg := {}
+## Préparation de l'attaque courante, en ticks et en secondes
+var _windup_ticks := 30
+var _windup := 0.5
+var _recover_override_ticks := -1
 ## Multiplicateur de dégâts du créneau (boss de 20:00 : ×1,4)
 var damage_scale := 1.0
 var _waves: Array = []
@@ -37,6 +58,8 @@ func _setup() -> void:
 	var all := GameData.get_domain("bosses")
 	boss = all.get(boss_id, {})
 	stagger_cfg = all.get("stagger", {})
+	selection_cfg = all.get("selection", {})
+	selector = BossAttackSelector.new(boss.get("attacks", {}), selection_cfg)
 	max_health = float(boss.get("health", 4000.0)) * health_multiplier
 	health = max_health
 	move_speed = float(boss.get("speed", 3.0))
@@ -58,11 +81,6 @@ func _ready() -> void:
 
 func _boss_setup() -> void:
 	pass
-
-
-## Peut-on lancer cette attaque maintenant ?
-func _can_use(_attack_id: String, _dist: float) -> bool:
-	return true
 
 
 func _on_windup_start(_attack_id: String) -> void:
@@ -112,9 +130,8 @@ func phase_thresholds() -> Array:
 # --- Boucle ---------------------------------------------------------------------------------------
 
 func _think(delta: float) -> Vector3:
-	_state_time += delta
-	for k: String in _cooldowns.keys():
-		_cooldowns[k] = maxf(float(_cooldowns[k]) - delta, 0.0)
+	_state_ticks += 1
+	selector.tick()
 	if state != State.STUNNED:
 		_set_stagger(stagger - float(stagger_cfg.get("decay_per_s", 5.0)) * delta)
 	_boss_tick(delta)
@@ -123,14 +140,14 @@ func _think(delta: float) -> Vector3:
 	var dist := to_player.length()
 	match state:
 		State.INTRO:
-			if _state_time >= float(boss.get("intro_time", 2.0)):
+			if _state_ticks >= BossRules.to_ticks(float(boss.get("intro_time", 2.0))):
 				_enter(State.CHOOSE)
 		State.TRANSITION:
-			if _state_time >= float(boss.get("phase_transition", 1.5)):
+			if _state_ticks >= BossRules.to_ticks(float(boss.get("phase_transition", 1.5))):
 				_enter(State.CHOOSE)
 		State.STUNNED:
 			body.rotation.z = sin(_state_time * 12.0) * 0.08
-			if _state_time >= float(stagger_cfg.get("stun_time", 3.0)):
+			if _state_ticks >= BossRules.to_ticks(float(stagger_cfg.get("stun_time", 3.0))):
 				body.rotation.z = 0.0
 				_set_stagger(0.0)
 				_enter(State.CHOOSE)
@@ -138,72 +155,77 @@ func _think(delta: float) -> Vector3:
 			if not has_target():
 				return Vector3.ZERO
 			face(to_player, delta)
-			_choose_attack(dist)
-			if _attack == "":
+			var id := str(selector.call("choose", Rng.stream("boss"), phase, dist))
+			if id == "":
+				# F3 : rien de prêt → le boss se repositionne 0,5 s
+				_attack = ""
+				_enter(State.REPOSITION)
+				return _idle_move(to_player, dist)
+			_begin_attack(id)
+		State.REPOSITION:
+			if _state_ticks >= BossRules.to_ticks(float(selection_cfg.get("reposition_time", 0.5))):
+				_enter(State.CHOOSE)
+			if has_target():
+				face(to_player, delta)
 				return _idle_move(to_player, dist)
 		State.WINDUP:
-			var t := clampf(_state_time / _windup, 0.0, 1.0)
+			var t := clampf(float(_state_ticks) / float(_windup_ticks), 0.0, 1.0)
 			set_glow(t * 4.0)
 			_windup_visual(t, delta, to_player)
-			if _state_time >= _windup:
+			if _state_ticks >= _windup_ticks:
 				set_glow(0.0)
 				body.scale = Vector3.ONE
-				_recover_override = -1.0
+				_recover_override_ticks = -1
 				if _on_release(_attack):
 					_enter(State.ACTIVE)
 				else:
-					_enter(State.RECOVER)
+					_end_attack()
 		State.ACTIVE:
 			return _active_tick(delta)
 		State.RECOVER:
-			var rec := _recover_override if _recover_override >= 0.0 else float(_attack_cfg.get("recover", 1.0))
-			if _state_time >= rec * pow(0.8, phase - 1):
+			var rec := _recover_override_ticks
+			if rec < 0:
+				rec = BossRules.recover_ticks(float(_attack_cfg.get("recover", 1.0)), phase,
+						float(selection_cfg.get("phase_recover_mult", 0.8)))
+			if _state_ticks >= rec:
 				_enter(State.CHOOSE)
 	return Vector3.ZERO
 
 
+## Termine la phase active ; `recover_override` (s) remplace la récupération (ex. sonné contre un mur).
 func finish_active(recover_override := -1.0) -> void:
-	_recover_override = recover_override
+	_recover_override_ticks = BossRules.to_ticks(recover_override) if recover_override >= 0.0 else -1
+	_end_attack()
+
+
+## Fin d'attaque : récupération, ou attaque enchaînée (données `chain` : {attack, min_phase}), elle aussi télégraphiée.
+func _end_attack() -> void:
+	var chain: Dictionary = _attack_cfg.get("chain", {})
+	if not chain.is_empty() and phase >= int(chain.get("min_phase", 1)) and _recover_override_ticks < 0 \
+			and (boss.get("attacks", {}) as Dictionary).has(str(chain.get("attack", ""))):
+		var next_id := str(chain["attack"])
+		selector.call("record", next_id)
+		_begin_attack(next_id)
+		return
 	_enter(State.RECOVER)
 
 
-## F3 — tirage pondéré, poids ×0,5 pour la dernière attaque, jamais 3 fois de suite.
-func _choose_attack(dist: float) -> void:
-	var attacks: Dictionary = boss.get("attacks", {})
-	var options: Array = []
-	var weights: Array = []
-	for key: String in attacks:
-		if int((attacks[key] as Dictionary).get("min_phase", 1)) > phase:
-			continue
-		if float(_cooldowns.get(key, 0.0)) > 0.0 or not _can_use(key, dist):
-			continue
-		if _last_attacks.size() >= 2 and _last_attacks[-1] == key and _last_attacks[-2] == key:
-			continue
-		var w := float((attacks[key] as Dictionary).get("weight", 1))
-		if not _last_attacks.is_empty() and _last_attacks[-1] == key:
-			w *= 0.5
-		options.append(key)
-		weights.append(w)
-	if options.is_empty():
-		_attack = ""
-		return
-	_attack = str(Rng.stream("boss").pick_weighted_values(options, weights))
-	_attack_cfg = attacks[_attack]
-	_last_attacks.append(_attack)
-	if _last_attacks.size() > 3:
-		_last_attacks.pop_front()
-	if _attack_cfg.has("cooldown"):
-		_cooldowns[_attack] = float(_attack_cfg["cooldown"])
-	var min_t := float(GameData.get_domain("bosses").get("min_telegraph", 0.5))
-	_windup = maxf(float(_attack_cfg.get("windup", 0.7)), min_t)
+## Lance la préparation (télégraphe ≥ min_telegraph, R3) de l'attaque `id`.
+func _begin_attack(id: String) -> void:
+	_attack = id
+	_attack_cfg = (boss.get("attacks", {}) as Dictionary)[id]
+	_windup_ticks = BossRules.telegraph_ticks(float(_attack_cfg.get("windup", 0.7)),
+			float(GameData.get_domain("bosses").get("min_telegraph", 0.5)))
+	_windup = float(_windup_ticks) / float(BossRules.TICKS_PER_SECOND)
 	Audio.play("telegraph", global_position)
 	_on_windup_start(_attack)
 	_enter(State.WINDUP)
 
 
+## Dégâts d'une attaque : multiplicateur du boss × créneau (F1) × rage après 30:00 (R8).
 func boss_damage(base: float) -> float:
 	var rage := float(get_parent().call("rage_mult")) if get_parent().has_method("rage_mult") else 1.0
-	return base * float(boss.get("damage_mult", 1.0)) * damage_scale * rage
+	return BossRules.scaled_damage(base, float(boss.get("damage_mult", 1.0)), damage_scale, rage)
 
 
 # --- Dégâts reçus, phases, déséquilibre ------------------------------------------------------------
@@ -268,7 +290,7 @@ func _set_stagger(v: float) -> void:
 
 func _enter(s: State) -> void:
 	state = s
-	_state_time = 0.0
+	_state_ticks = 0
 	if s != State.WINDUP:
 		set_glow(0.0)
 

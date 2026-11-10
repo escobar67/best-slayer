@@ -4,7 +4,7 @@
 > **GDD**: design/gdd/boss-scriptes.md
 > **Architecture Module**: BossBase
 > **Status**: Ready
-> **Stories**: Not yet created — run `/create-stories boss-scriptes`
+> **Stories**: 6 (voir le tableau Stories)
 
 ## Overview
 
@@ -30,7 +30,22 @@ Un boss réutilise le squelette de l'IA ennemie (états, phases d'attaque de Com
 
 ## Untraced Requirements
 
-- TR-boss-004 : couverture partielle, détail à fixer dans une story
+- TR-boss-004 : couverture partielle, détail fixé par la story 001
+
+## Stories
+
+| # | Story | Type | Status | CA du GDD |
+|---|-------|------|--------|-----------|
+| 001 | [Sélection des attaques et télégraphes](story-001-selection-et-telegraphes.md) | Logic | Complete | CA-03, CA-04, CA-13 (logique) |
+| 002 | [Phases par seuils de PV](story-002-phases.md) | Logic | Ready | CA-05 |
+| 003 | [Jauge de déséquilibre et renvoi de l'orbe géant](story-003-desequilibre.md) | Logic | Ready | CA-06, CA-07 |
+| 004 | [Tirage des boss, entrée en scène, coop et rage](story-004-calendrier-coop-rage.md) | Logic | Ready | CA-01, CA-11, CA-12 |
+| 005 | [Combat de boss dans l'arène](story-005-combat-dans-l-arene.md) | Integration | Ready | CA-02, CA-08, CA-09, CA-10 |
+| 006 | [Barre de boss](story-006-barre-de-boss.md) | UI | Ready | UI Requirements |
+
+TR-boss-004 (BossAttack / BossPhase cohérentes avec EnemyAttack) : tranché par la story 001 — objets purs
+`BossAttackSelector` et `BossPhases` lisant les attaques dans `assets/data/bosses.json`, plutôt que des ressources `.tres`
+(ADR-0001 : données JSON).
 
 ## Definition of Done
 
