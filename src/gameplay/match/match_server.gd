@@ -8,6 +8,7 @@ extends Node
 const MatchMath := preload("res://src/gameplay/match/match_math.gd")
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const RerollState := preload("res://src/gameplay/items/reroll_state.gd")
 
 signal phase_changed(phase: int)
 signal kills_changed(kills: int)
@@ -40,6 +41,8 @@ var result := ""          # "won" | "lost" | "abandoned"
 var defeat_reason := ""
 ## Vrai tant qu'une offre d'objets est ouverte : le délai de réapparition est alors gelé (F2)
 var offer_open := false
+## Relances d'offres par joueur (GDD Objets R5) : seul le serveur les compte.
+var rerolls := RerollState.new()
 ## Partie suspendue (solo, entre deux vagues) : plus rien n'avance, rien n'est enregistré
 var suspended := false
 
@@ -71,6 +74,7 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int) -> void:
 	_respawn_ticks = -1
 	_final_boss_dead = false
 	suspended = false
+	rerolls.reset(int(GameData.get_domain("progression").get("rerolls_per_game", 3)))
 	set_phase(Phase.PREP)
 	_heroes.clear()
 	for h in get_tree().get_nodes_in_group("player"):

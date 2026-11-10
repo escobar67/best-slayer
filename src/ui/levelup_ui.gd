@@ -6,11 +6,24 @@ const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const HudModel := preload("res://src/ui/hud_model.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
+const RerollState := preload("res://src/gameplay/items/reroll_state.gd")
 
 ## Délai pendant lequel les choix sont ignorés à l'ouverture (anti-clic accidentel, GDD Progression)
 const INPUT_DELAY := 0.3
 
-var rerolls_left := 3
+## Joueur local (multijoueur : slot attribué par le réseau, Alpha).
+const SLOT := 1
+
+## Relances restantes : lues dans le compteur du serveur (MatchServer.rerolls). Conservé comme propriété pour la
+## suspension de partie (WaveManager.suspend / _restore).
+var rerolls_left: int:
+	get:
+		return _rerolls().remaining(SLOT)
+	set(value):
+		_rerolls().set_remaining(SLOT, value)
+
+## Compteur de secours quand la scène n'a pas de MatchServer (écran testé seul).
+var _local_rerolls := RerollState.new()
 
 var _player: Node
 var _choices_count := 3
@@ -32,7 +45,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 10
 	var progression := GameData.get_domain("progression")
-	rerolls_left = int(progression.get("rerolls_per_game", 3))
+	_local_rerolls.reset(int(progression.get("rerolls_per_game", 3)))
 	_choices_count = int(progression.get("choices_per_level", 3))
 	_build_ui()
 	_root.visible = false
@@ -162,10 +175,16 @@ func _roll(stream_name := "loot:1") -> void:
 
 
 func _reroll() -> void:
-	if rerolls_left <= 0 or not _unlocked():
-		return
-	rerolls_left -= 1
-	_roll("loot_reroll:1")
+	if not _unlocked() or not _rerolls().consume(SLOT):
+		return  # GDD : à 0 relance la touche ne fait rien (bouton déjà grisé)
+	_roll(RerollState.stream_key(SLOT))
+
+
+func _rerolls() -> RerollState:
+	var server: Node = get_parent().get_node_or_null("MatchServer") if is_inside_tree() else null
+	if server != null and server.get("rerolls") != null:
+		return server.get("rerolls")
+	return _local_rerolls
 
 
 func _pick(index: int) -> void:

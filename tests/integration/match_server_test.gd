@@ -146,3 +146,14 @@ func test_client_events_are_ignored() -> void:
 	assert_int(server.kills).is_equal(kills_before)
 	assert_bool(server.is_over()).is_false()
 	assert_int(Combat.hit(player, 10.0, Vector3.ZERO, 0.0, {"team": "enemy"})).is_equal(0)
+
+
+## Objets story 002 (CA-03) : le compteur de relances appartient au serveur ; l'écran de niveau le lit.
+func test_rerolls_owned_by_server_and_read_by_levelup_ui() -> void:
+	var ui := arena.get_node("LevelUpUI")
+	assert_int(server.rerolls.remaining(1)).is_equal(3)
+	assert_int(int(ui.get("rerolls_left"))).is_equal(3)
+	server.rerolls.consume(1)
+	assert_int(int(ui.get("rerolls_left"))).is_equal(2)
+	ui.set("rerolls_left", 0)  # reprise de partie suspendue
+	assert_bool(server.rerolls.consume(1)).is_false()

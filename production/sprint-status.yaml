@@ -24,10 +24,11 @@ stories:
     name: "Relances de l'offre (3 par partie)"
     file: "production/epics/objets-et-raretes/story-002-relances.md"
     priority: must-have
-    status: ready-for-dev
+    status: done
     owner: "Claude"
     estimate_days: 3
     blocker: ""
+    completed: "2026-11-10"
   - id: "xp-003"
     name: "Partage d'XP par proximité (XpDistributor, serveur)"
     file: "production/epics/xp-et-niveaux/story-003-partage-par-proximite.md"
