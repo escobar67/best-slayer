@@ -75,7 +75,7 @@ func test_same_seed_same_offers() -> void:  # CA-04
 func test_maxed_item_never_offered() -> void:  # CA-07
 	var rng: GameRngScript = GameRngScript.new(3)
 	var d := _data()
-	var owned := {"cape_dernier_souffle": 1, "coeur_reacteur_maudit": 1, "plaques_blindage": 6}
+	var owned := {"cape_dernier_souffle": 1, "coeur_reacteur_maudit": 1, "plaques_blindage": 15}
 	for n in 200:
 		var offer := LootOffer.generate(rng, d["rarities"], d["items"], owned, 1.0)
 		assert_bool(offer.has("cape_dernier_souffle")).is_false()

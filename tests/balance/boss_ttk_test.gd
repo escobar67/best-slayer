@@ -38,9 +38,11 @@ func _rotation_dps(hero: Dictionary, block: RefCounted) -> float:
 	return (melee + blade) * crit
 
 
-func _weighted_item(rng: RandomNumberGenerator, loot: Dictionary) -> Dictionary:
+func _weighted_item(rng: RandomNumberGenerator, loot: Dictionary, owned: Dictionary = {}) -> Dictionary:
 	var rarities: Dictionary = loot["rarities"]
-	var pool: Array = (loot["items"] as Array).filter(func(i): return i.has("stats") and str(i.get("rarity", "")) != "unique")
+	# Limites d'exemplaires respectées (GDD Objets R7) : un objet au maximum n'est plus proposé.
+	var pool: Array = (loot["items"] as Array).filter(func(i): return i.has("stats") and str(i.get("rarity", "")) != "unique" \
+			and (int(i.get("max_stacks", 0)) <= 0 or int(owned.get(i["id"], 0)) < int(i["max_stacks"])))
 	var total := 0.0
 	for it: Dictionary in pool:
 		total += float(rarities[it["rarity"]]["weight"]) / maxf(1.0, _count_rarity(pool, it["rarity"]))
@@ -75,19 +77,21 @@ func _average_dps(slot: Dictionary) -> float:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 7000 + b
 		var block := StatCatalog.create_block({})
+		var owned := {}
 		var level: int = slot["level"]
 		var bonus := XpMath.level_bonus(prog)
 		for l in range(2, level + 1):
 			block.add_modifier(&"max_health", "flat", float(bonus["max_health_flat"]), "level:%d" % l)
 			block.add_modifier(&"damage_mult", "add", float(bonus["damage_add"]), "level:%d" % l)
 		for i in (level - 1) + int(slot["extra_items"]):
-			var offers: Array = [_weighted_item(rng, loot), _weighted_item(rng, loot), _weighted_item(rng, loot)]
+			var offers: Array = [_weighted_item(rng, loot, owned), _weighted_item(rng, loot, owned), _weighted_item(rng, loot, owned)]
 			var pick: Dictionary = offers[0]
 			if rng.randf() < 0.5:
 				for o: Dictionary in offers:
 					if _offense(block, o) > _offense(block, pick):
 						pick = o
 			StatCatalog.apply_item(block, pick)
+			owned[pick["id"]] = int(owned.get(pick["id"], 0)) + 1
 		total += _rotation_dps(hero, block)
 	return total / BUILDS
 
