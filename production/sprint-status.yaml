@@ -11,47 +11,36 @@
 #
 # Unité : estimate_days contient des HEURES (capacité ≈ 5 h par semaine).
 
-sprint: 1
-goal: "Rendre GameData fiable (chargement validé, empreinte de contenu, lecture seule)"
-start: "2026-11-09"
-end: "2026-11-22"
-generated: "2026-11-08"
-updated: "2026-11-08"
+sprint: 2
+goal: "Offres d'objets et XP fidèles au GDD côté serveur (relances, partage d'XP, budget des Uniques)"
+start: "2026-11-10"
+end: "2026-11-23"
+generated: "2026-11-10"
+updated: "2026-11-10"
+# Sprint 1 (2026-11-09 → 2026-11-22) clos en avance le 2026-11-10 : 4/4 stories done (1-1, 1-2, 1-3, 2-1).
 
 stories:
-  - id: "1-1"
-    name: "Chargeur GameData : manifeste, schémas et validation"
-    file: "production/epics/donnees-equilibrage/story-001-chargeur-et-validation.md"
+  - id: "objets-002"
+    name: "Relances de l'offre (3 par partie)"
+    file: "production/epics/objets-et-raretes/story-002-relances.md"
     priority: must-have
-    status: done
-    owner: ""
+    status: ready-for-dev
+    owner: "Claude"
+    estimate_days: 3
+    blocker: ""
+  - id: "xp-003"
+    name: "Partage d'XP par proximité (XpDistributor, serveur)"
+    file: "production/epics/xp-et-niveaux/story-003-partage-par-proximite.md"
+    priority: must-have
+    status: ready-for-dev
+    owner: "Claude"
     estimate_days: 4
     blocker: ""
-    completed: "2026-11-08"
-  - id: "1-2"
-    name: "Empreinte de contenu et données en lecture seule"
-    file: "production/epics/donnees-equilibrage/story-002-hash-et-lecture-seule.md"
-    priority: must-have
-    status: done
-    owner: ""
-    estimate_days: 2
-    blocker: ""
-    completed: "2026-11-08"
-  - id: "1-3"
-    name: "Compatibilité des versions et export des données"
-    file: "production/epics/donnees-equilibrage/story-003-compatibilite-et-export.md"
+  - id: "objets-003"
+    name: "Budget de puissance et générateur d'Uniques"
+    file: "production/epics/objets-et-raretes/story-003-budget-et-unique.md"
     priority: should-have
-    status: done
-    owner: ""
-    estimate_days: 2
+    status: ready-for-dev
+    owner: "Claude"
+    estimate_days: 5
     blocker: ""
-    completed: "2026-11-08"
-  - id: "2-1"
-    name: "Dérivation des flux (F1) et registre des noms"
-    file: "production/epics/hasard-a-graine/story-001-derivation-et-registre.md"
-    priority: nice-to-have
-    status: done
-    owner: ""
-    estimate_days: 4
-    blocker: ""
-    completed: "2026-11-08"
