@@ -34,7 +34,7 @@ Le système suit le déroulé fixé par Gestion de partie (vagues de 65 s au plu
 
 | # | Story | Type | Estimate | Status |
 |---|-------|------|----------|--------|
-| 001 | [Composition par budget de points](story-001-composition-par-budget.md) | Logic | 4h | Ready |
+| 001 | [Composition par budget de points](story-001-composition-par-budget.md) | Logic | 4h | Complete |
 | 002 | [Élites, affixes et montée des PV](story-002-elites-et-pv.md) | Logic | 3h | Ready |
 | 003 | [Tirage du type de vague](story-003-vagues-speciales.md) | Logic | 3h | Ready |
 | 004 | [Plafond d'ennemis vivants et coop](story-004-plafond-et-coop.md) | Logic | 2h | Ready |

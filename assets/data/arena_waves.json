@@ -26,6 +26,7 @@
 	"elite_from_wave": 3,
 	"elite_base": 0.45,
 	"elite_growth": 0.03,
+	"elite_tail_share": 0.4,
 	"max_alive_start": 6,
 	"max_alive_end": 30,
 	"max_alive_ramp_minutes": 20.0,
@@ -47,6 +48,7 @@
 	"specials": {
 		"horde": {
 			"label": "HORDE !",
+			"min_wave": 4,
 			"sub": "Ils sont beaucoup. Vraiment beaucoup.",
 			"budget_mult": 1.3,
 			"alive_mult": 1.5,

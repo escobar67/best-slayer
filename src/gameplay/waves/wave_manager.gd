@@ -8,6 +8,7 @@ const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
+const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
 
 signal wave_started(wave: int, total: int)
 signal special_wave(label: String, sub: String)
@@ -167,12 +168,14 @@ func _end_wave() -> void:
 	_enter(Phase.BREAK)
 
 
+## F1 (délègue à WaveComposer).
 func budget(w: int) -> float:
-	return float(cfg.get("budget_base", 12.0)) + float(cfg.get("budget_growth", 1.3)) * float(w - 1)
+	return WaveComposer.budget(w, cfg)
 
 
+## F7 (délègue à WaveComposer).
 func coop_scale(n: int) -> float:
-	return 1.0 + float(cfg.get("coop_scale_per_player", 0.6)) * float(maxi(n, 1) - 1)
+	return WaveComposer.coop_scale(n, cfg)
 
 
 ## F4 — type de vague : 25 % à partir de la vague 4, jamais deux d'affilée, garantie après 5 normales.
@@ -204,72 +207,12 @@ func _pick_special(w: int) -> String:
 
 
 func _is_unlocked(type_id: String, w: int) -> bool:
-	return w >= int((cfg.get("type_unlock_wave", {}) as Dictionary).get(type_id, 1))
+	return WaveComposer.is_unlocked(type_id, w, cfg)
 
 
-## F1 + F2 + F3 : renvoie la file d'apparition [{type, elite, affix}], tirée dans le flux « waves ».
+## F1 + F2 + F3 : file d'apparition [{type, elite, affix}] (composition dans « waves », Élites dans « spawns »).
 func compose_wave(w: int, special: String, heroes: int) -> Array:
-	var rng := Rng.stream("waves")
-	var spawns := Rng.stream("spawns")
-	var types_cfg: Dictionary = enemy_cfg.get("types", {})
-	var sp: Dictionary = (cfg.get("specials", {}) as Dictionary).get(special, {})
-	var total := budget(w) * float(sp.get("budget_mult", 1.0)) * coop_scale(heroes)
-	var weights: Dictionary = (cfg.get("type_weights", {}) as Dictionary).duplicate()
-	var shares: Dictionary = (cfg.get("type_max_share", {}) as Dictionary).duplicate()
-	if sp.has("types"):
-		weights = (sp["types"] as Dictionary).duplicate()
-		shares = {}
-	if sp.has("share"):
-		for k: String in sp["share"]:
-			shares[k] = 1.0  # la vague spéciale « veut » ce type : on le favorise
-			weights[k] = float(weights.get(k, 1.0)) * 3.0
-	var spent := {}
-	var left := total
-	var queue: Array = []
-	var guard := 0
-	while guard < 500:
-		guard += 1
-		var options: Array = []
-		var opt_w: Array = []
-		for t: String in weights:
-			if not _is_unlocked(t, w) or not types_cfg.has(t):
-				continue
-			var cost := float((types_cfg[t] as Dictionary).get("cost", 1.0))
-			if cost > left + 0.0001:
-				continue
-			if shares.has(t) and float(spent.get(t, 0.0)) + cost > float(shares[t]) * total + 0.0001:
-				continue
-			options.append(t)
-			opt_w.append(weights[t])
-		if options.is_empty():
-			break
-		var picked := str(rng.pick_weighted_values(options, opt_w))
-		var c := float((types_cfg[picked] as Dictionary).get("cost", 1.0))
-		left -= c
-		spent[picked] = float(spent.get(picked, 0.0)) + c
-		queue.append({"type": picked, "elite": false, "affix": ""})
-	rng.shuffle(queue)
-	# Élites (en plus du budget), dans les 40 derniers pourcents de la file
-	var n_elite := 0
-	if w >= int(cfg.get("elite_from_wave", 3)):
-		var e := (float(cfg.get("elite_base", 0.45)) + float(cfg.get("elite_growth", 0.03)) * float(w - 1)) * coop_scale(heroes)
-		n_elite = int(floor(e))
-		if spawns.chance(e - floor(e)):
-			n_elite += 1
-	n_elite += int(sp.get("extra_elites", 0))
-	var unlocked: Array = []
-	for t: String in types_cfg:
-		if _is_unlocked(t, w):
-			unlocked.append(t)
-	var affixes: Array = ((enemy_cfg.get("elite", {}) as Dictionary).get("affixes", {}) as Dictionary).keys()
-	for i in n_elite:
-		var entry := {"type": str(spawns.pick(unlocked)), "elite": true, "affix": str(spawns.pick(affixes))}
-		if bool(sp.get("elites_first", false)):
-			queue.insert(0, entry)
-		else:
-			var lo := int(ceil(queue.size() * 0.6))
-			queue.insert(spawns.int_range(mini(lo, queue.size()), queue.size()), entry)
-	return queue
+	return WaveComposer.compose(w, special, heroes, cfg, enemy_cfg, Rng.stream("waves"), Rng.stream("spawns"))
 
 
 ## F5 — plafond d'ennemis vivants selon le temps de partie.
