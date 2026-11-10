@@ -43,6 +43,8 @@ var data := {}
 var max_health := 30.0
 var move_speed := 4.0
 var damage := 15.0
+## Type de dégâts des attaques de ce type (GDD : physique, faille, feu…)
+var damage_type := "physique"
 ## Bloc de stats propre à cet ennemi (ADR-0008) : seul le serveur le modifie, par add_modifier.
 var stat_block: RefCounted
 ## Points d'armure (lus dans le bloc)
@@ -70,6 +72,9 @@ var _player: Node3D
 var match_context: Node
 ## Héros qui a porté le coup fatal (crédit de la gemme et des effets d'objets)
 var killer: Node3D
+## Dernier héros qui a repoussé cet ennemi (recul > 0) et quand (ai_clock) — crédit de l'explosion du Pétard (F5)
+var last_pusher: Node3D
+var last_push_at := -INF
 var _selector := TargetSelector.new()
 var _all_data := {}
 ## Réglages communs de l'IA (enemies.json → "ai")
@@ -96,6 +101,7 @@ func _ready() -> void:
 	max_health = float(data.get("health", 30.0))
 	move_speed = float(data.get("speed", 4.0))
 	damage = float(data.get("damage", 10.0))
+	damage_type = str(data.get("damage_type", "physique"))
 	xp_value = roundi(float(data.get("xp", 1)) * xp_scale)
 	stat_block = StatCatalog.create_block({"max_health": max_health, "armor": float(data.get("armor", 0.0)),
 			"knockback_resist": float(data.get("knockback_resist", 0.0))})
@@ -398,7 +404,7 @@ func forward() -> Vector3:
 
 ## Options communes des coups ennemis.
 func enemy_opts(extra: Dictionary = {}) -> Dictionary:
-	var o := {"source": self, "team": "enemy"}
+	var o := {"source": self, "team": "enemy", "type": damage_type}
 	o.merge(extra, true)
 	return o
 
@@ -418,14 +424,19 @@ func sweep_heroes(from: Vector3, to: Vector3, radius: float, amount: float, knoc
 	return 0
 
 
-## Dégâts de zone sur tous les héros (et optionnellement les ennemis) dans un rayon.
-func blast(center: Vector3, radius: float, amount: float, hurt_enemies: bool, knockback := 8.0) -> void:
+## Dégâts de zone sur tous les héros (et optionnellement les ennemis) dans un rayon, sans atténuation (F5).
+## `credit` : héros à qui les dégâts infligés aux ennemis sont crédités (null = personne).
+func blast(center: Vector3, radius: float, amount: float, hurt_enemies: bool, knockback := 8.0,
+		credit: Node3D = null, type := "") -> void:
+	var t := type if type != "" else damage_type
 	var world := get_world_3d()
 	for hero in HitQuery.disc(world, center, radius, HitQuery.LAYER_HERO, [self]):
-		Combat.hit(hero, amount, center, knockback, enemy_opts({"area": true}))
+		Combat.hit(hero, amount, center, knockback, enemy_opts({"area": true, "type": t}))
 	if hurt_enemies:
+		var src: Node = credit if is_instance_valid(credit) else self
 		for enemy in HitQuery.disc(world, center, radius, HitQuery.LAYER_ENEMY, [self]):
-			Combat.hit(enemy, amount, center, knockback, enemy_opts({"area": true, "friendly_fire": true}))
+			Combat.hit(enemy, amount, center, knockback,
+					enemy_opts({"area": true, "friendly_fire": true, "type": t, "source": src, "tag": "blast"}))
 
 
 func set_glow(amount: float) -> void:
@@ -460,6 +471,9 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 	if is_instance_valid(src) and src.is_in_group("player"):
 		_selector.record_hit(src.get_instance_id(), ai_clock())  # F1 : « celui qui frappe attire »
 		killer = src as Node3D
+		if packet.knockback > 0.0:
+			last_pusher = src as Node3D
+			last_push_at = ai_clock()
 	health -= dmg
 	Fx.damage_number(get_parent(), global_position + Vector3(0.0, 2.0 * _visual_scale + 0.4, 0.0), dmg, packet.is_crit)
 	health_bar.call("set_ratio", health / max_health)

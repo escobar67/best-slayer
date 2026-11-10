@@ -43,7 +43,7 @@ Chaque ennemi suit le même squelette (base commune) : *Apparition → déplacem
 | 001 | [Squelette commun (phases, autorité, rythme de pensée)](story-001-squelette-commun.md) | Logic | Complete | ADR-0003, ADR-0006 |
 | 002 | [Télégraphes à graine et interruption](story-002-telegraphes-et-interruption.md) | Logic | Complete | ADR-0007, ADR-0001 |
 | 003 | [Ciblage par menace et absence de cible](story-003-ciblage-par-menace.md) | Logic | Complete | ADR-0002 |
-| 004 | [Les 4 types du MVP et leurs contres](story-004-quatre-types-et-contres.md) | Integration | Ready | ADR-0003, ADR-0004 |
+| 004 | [Les 4 types du MVP et leurs contres](story-004-quatre-types-et-contres.md) | Integration | Complete | ADR-0003, ADR-0004 |
 | 005 | [Élites et affixes](story-005-elites-et-affixes.md) | Logic | Ready | ADR-0003, ADR-0007, ADR-0008 |
 | 006 | [Séparation, déterminisme et performance](story-006-separation-determinisme-perf.md) | Integration | Ready | ADR-0007, ADR-0012 |
 

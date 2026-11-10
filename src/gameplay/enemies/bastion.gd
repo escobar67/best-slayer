@@ -4,6 +4,8 @@ extends "res://src/gameplay/enemies/enemy_base.gd"
 ## Il lève le bouclier puis frappe en cône ; après le coup, il est vulnérable 1 s (bouclier baissé).
 ## Contre : le contourner, frapper pendant sa récupération, la lame boomerang au retour (dans le dos).
 
+const EnemyRules := preload("res://src/gameplay/enemies/enemy_rules.gd")
+
 var trigger_range := 2.6
 var windup_base := 0.8
 var slam_range := 2.2
@@ -89,18 +91,15 @@ func _on_phase_entered(p: int) -> void:
 		_shield.position.y = _shield_rest_y
 
 
-## F4 — Bouclier : un coup de face (angle ≤ 60°), hors zone, est réduit de 80 % ; pas pendant la récupération.
+## F4 — Bouclier : un coup de face (angle ≤ shield_half_angle), hors zone, est réduit de shield_reduction ;
+## bouclier baissé pendant la récupération (dos et face exposés). Règle pure : enemy_rules.gd.
 func incoming_multiplier(packet: RefCounted) -> float:
-	if packet.area or ai_phase == Phase.RECOVER:
-		return 1.0
-	var to_source: Vector3 = packet.origin - global_position
-	to_source.y = 0.0
-	if to_source.length() < 0.05:
-		return 1.0
 	var fwd := forward()
-	fwd.y = 0.0
-	if rad_to_deg(fwd.normalized().angle_to(to_source.normalized())) <= shield_half_angle:
-		Fx.ring(get_parent(), global_position + fwd.normalized() * 0.9 + Vector3(0, 1.0, 0), 0.5, Color(0.7, 0.8, 1.0, 0.8), 0.15)
+	var to_source: Vector3 = packet.origin - global_position
+	var mult := EnemyRules.shield_multiplier(fwd, to_source, packet.area, ai_phase == Phase.RECOVER,
+			shield_half_angle, shield_reduction)
+	if mult < 1.0:
+		var f := Vector3(fwd.x, 0.0, fwd.z).normalized()
+		Fx.ring(get_parent(), global_position + f * 0.9 + Vector3(0, 1.0, 0), 0.5, Color(0.7, 0.8, 1.0, 0.8), 0.15)
 		Audio.play("shield_block", global_position)
-		return 1.0 - shield_reduction
-	return 1.0
+	return mult

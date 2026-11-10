@@ -9,6 +9,11 @@ var speed := 11.0
 var damage := 10.0
 var lifetime := 4.0
 var reflected := false
+## Type de dégâts (Cracheur : faille)
+var damage_type := "faille"
+## Renvoi (CA-07) : vitesse ×1,8 et dégâts ×2 sur les ennemis (valeurs du Cracheur dans enemies.json)
+var reflect_speed_mult := 1.8
+var reflect_damage_mult := 2.0
 ## Taille (rayon visuel) ; les zones de touche suivent
 var size := 0.28
 ## Coups nécessaires pour renvoyer (orbe géant de la Mère-Crachat : 3)
@@ -77,7 +82,7 @@ func _physics_process(delta: float) -> void:
 func _check_player(from: Vector3, to: Vector3) -> void:
 	# Capsule balayée : un dash bien placé traverse l'orbe (Combat ignore le héros invulnérable)
 	for hero in HitQuery.sweep(get_world_3d(), from, to, size + 0.1, HitQuery.LAYER_HERO):
-		if Combat.hit(hero, damage, global_position, knockback_on_player, {"team": "enemy", "tag": "projectile"}) > 0:
+		if Combat.hit(hero, damage, global_position, knockback_on_player, {"team": "enemy", "tag": "projectile", "type": damage_type}) > 0:
 			_pop()
 			return
 
@@ -87,7 +92,8 @@ func _check_enemies(from: Vector3, to: Vector3) -> void:
 	if is_instance_valid(_player) and _player.has_method("stat"):
 		stat = float(_player.call("stat", "damage_mult"))
 	for enemy in HitQuery.sweep(get_world_3d(), from, to, size + 0.2, HitQuery.LAYER_ENEMY):
-		if Combat.hit(enemy, damage, global_position, 6.0, {"team": "hero", "tag": "reflect", "damage_stat": stat}) > 0:
+		if Combat.hit(enemy, damage, global_position, 6.0, {"team": "hero", "tag": "reflect", "damage_stat": stat,
+				"type": damage_type, "source": _player}) > 0:
 			_pop()
 			return
 
@@ -106,8 +112,8 @@ func reflect(new_direction: Vector3) -> void:
 	reflected = true
 	remove_from_group("enemy_projectile")
 	direction = new_direction.normalized()
-	speed *= 1.8
-	damage = reflect_damage if reflect_damage > 0.0 else damage * 2.0
+	speed *= reflect_speed_mult
+	damage = reflect_damage if reflect_damage > 0.0 else damage * reflect_damage_mult
 	lifetime = 3.0
 	_mat.albedo_color = Color(1.0, 0.85, 0.3)
 	_light.light_color = _mat.albedo_color
