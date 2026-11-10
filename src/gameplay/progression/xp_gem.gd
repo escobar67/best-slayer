@@ -2,6 +2,8 @@ extends Node3D
 ## Gemme d'expérience lâchée par un ennemi. Attirée vers le joueur quand il s'approche.
 
 const Rng := preload("res://src/core/rng.gd")
+const XpDistributor := preload("res://src/gameplay/progression/xp_distributor.gd")
+const GameData := preload("res://src/core/game_data.gd")
 
 var value := 1
 var magnetized := false
@@ -44,7 +46,27 @@ func _physics_process(delta: float) -> void:
 		global_position = global_position.move_toward(target, _speed * delta)
 		if global_position.distance_to(target) < 0.6:
 			Audio.play("gem")
-			_player.call("add_xp", value)
+			_give_xp()
 			queue_free()
 	else:
 		_mesh.position.y = sin(_time * 3.0) * 0.15
+
+
+## Ramassage : le ramasseur reçoit toute la valeur, les coéquipiers vivants proches leur part (GDD XP F4).
+func _give_xp() -> void:
+	var heroes := get_tree().get_nodes_in_group("player")
+	var picker := heroes.find(_player)
+	if picker < 0:
+		_player.call("add_xp", value)
+		return
+	var positions: Array = []
+	var alive: Array = []
+	for h: Node in heroes:
+		positions.append((h as Node3D).global_position)
+		alive.append(not bool(h.get("_dead")))
+	var cfg := XpDistributor.settings(GameData.get_domain("progression"))
+	var gains := XpDistributor.shares(picker, positions, alive, float(value), cfg["distance"], cfg["fraction"],
+			Rng.is_authority())
+	for i in heroes.size():
+		if gains[i] > 0.0:
+			heroes[i].call("add_xp", int(floor(gains[i])))  # XP entière tant que share_fraction = 1,0

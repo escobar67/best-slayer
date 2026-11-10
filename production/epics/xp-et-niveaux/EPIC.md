@@ -43,4 +43,4 @@ XP & niveaux transforme les éliminations en **progression pendant la partie** :
 |---|-------|------|----------|--------|
 | 001 | [Courbe d'XP et gain de niveaux (calcul pur)](story-001-courbe-et-niveaux.md) | Logic | 3h | Complete |
 | 002 | [Brancher XpMath et les bonus de niveau dans le héros](story-002-integration-joueur.md) | Integration | 4h | Ready |
-| 003 | [Partage d'XP par proximité (XpDistributor, serveur)](story-003-partage-par-proximite.md) | Logic | 4h | Ready |
+| 003 | [Partage d'XP par proximité (XpDistributor, serveur)](story-003-partage-par-proximite.md) | Logic | 4h | Complete |

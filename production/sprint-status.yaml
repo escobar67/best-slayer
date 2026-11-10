@@ -33,10 +33,11 @@ stories:
     name: "Partage d'XP par proximité (XpDistributor, serveur)"
     file: "production/epics/xp-et-niveaux/story-003-partage-par-proximite.md"
     priority: must-have
-    status: ready-for-dev
+    status: done
     owner: "Claude"
     estimate_days: 4
     blocker: ""
+    completed: "2026-11-10"
   - id: "objets-003"
     name: "Budget de puissance et générateur d'Uniques"
     file: "production/epics/objets-et-raretes/story-003-budget-et-unique.md"
