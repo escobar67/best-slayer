@@ -151,6 +151,9 @@ func phase_thresholds() -> Array:
 # --- Boucle ---------------------------------------------------------------------------------------
 
 func _think(delta: float) -> Vector3:
+	# Autorité serveur (ADR-0006) : un client ne décide rien et ne tire aucun hasard de boss
+	if not Rng.is_authority():
+		return Vector3.ZERO
 	_state_ticks += 1
 	selector.tick()
 	var stun_over := bool(stagger_gauge.call("tick"))
@@ -397,7 +400,7 @@ func _update_shockwaves(delta: float) -> void:
 				continue
 			var off: Vector3 = hero.global_position - (w["center"] as Vector3)
 			var flat := Vector2(off.x, off.z).length()
-			if absf(flat - radius) <= half_w and hero.global_position.y < float(w["jump"]):
+			if BossRules.ring_hits(flat, radius, half_w, hero.global_position.y, float(w["jump"])):
 				if Combat.hit(hero, float(w["dmg"]), w["center"], 9.0, enemy_opts({"area": true, "tag": "shockwave"})) > 0:
 					(w["hit"] as Dictionary)[hero.get_instance_id()] = true
 		if t >= float(w["dur"]):

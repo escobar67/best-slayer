@@ -5,6 +5,7 @@ const Rng := preload("res://src/core/rng.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const BossRules := preload("res://src/gameplay/bosses/boss_rules.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const CombatMath := preload("res://src/gameplay/combat/combat_math.gd")
 
 var arena: Node
 var wm: Node
@@ -21,6 +22,7 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	Rng.authority_override = -1
 	get_tree().paused = false
 	if is_instance_valid(arena):
 		arena.queue_free()
@@ -193,3 +195,136 @@ func test_boss_damage_uses_match_rage() -> void:
 	assert_float(float(boss.call("boss_damage", 30.0))).is_equal_approx(36.0, 0.01)
 	server.set("tick", 45 * 60 * 60)
 	assert_float(float(boss.call("boss_damage", 30.0))).is_equal_approx(60.0, 0.01)
+
+
+## Story boss-005 (CA-02) : pendant les 2 s d'entrée, aucun dégât et aucune attaque.
+func test_intro_two_seconds_invulnerable_and_no_attack() -> void:
+	# Arrange
+	var boss := await _spawn("contremaitre")
+	var intro_ticks := BossRules.to_ticks(float((boss.get("boss") as Dictionary)["intro_time"]))
+	var hp: float = boss.get("health")
+	# Act : on frappe pendant toute l'entrée
+	var dealt := 0
+	for i in intro_ticks - 4:
+		dealt += _hero_hit(boss, 200.0)
+		await get_tree().physics_frame
+	# Assert
+	assert_int(dealt).is_equal(0)
+	assert_float(float(boss.get("health"))).is_equal(hp)
+	assert_int(int(boss.get("state"))).is_equal(0)
+	assert_array((boss.get("selector") as RefCounted).get("history")).is_empty()
+
+
+## Story boss-005 (R11) : pas de vague pendant le combat ; le boss de 20:00 attend la mort du premier.
+func test_no_wave_and_no_second_boss_while_first_is_alive() -> void:
+	var mode_cfg: Dictionary = wm.get("mode_cfg")
+	if (mode_cfg.get("mid_boss_times", []) as Array).size() < 2:
+		return
+	wm.call("_start_mid_boss")
+	var first := wm.get("boss") as Node3D
+	var wave_before: int = wm.get("current_wave")
+	var server: Node = arena.get_node("MatchServer")
+	server.set("tick", int(float((mode_cfg["mid_boss_times"] as Array)[1]) * 60.0) + 60)
+	await _frames(10)
+	assert_object(wm.get("boss")).is_same(first)
+	assert_int(int(wm.get("phase"))).is_equal(3)  # BOSS
+	assert_int(int(wm.get("current_wave"))).is_equal(wave_before)
+	# Mort du premier → le second arrive (horloge déjà passée 20:00) une fois l'offre prise
+	first.call("_die", true)
+	await _frames(3)
+	var ui := arena.get_node_or_null("LevelUpUI")
+	if ui:
+		ui.set("_opened_ms", -100000)  # délai anti-clic accidentel écoulé
+		ui.call("_pick", 0)
+	await _frames(3)
+	assert_object(wm.get("boss")).is_not_same(first)
+
+
+## Story boss-005 (CA-08) : onde du marteau — au sol dans l'anneau 25 dégâts, en l'air 0.
+func test_hammer_shockwave_hits_grounded_hero_but_not_jumping_one() -> void:
+	# Arrange
+	var boss := await _spawn("contremaitre")
+	boss.set_physics_process(false)
+	player.set_physics_process(false)
+	boss.global_position = player.global_position + Vector3(6.0, 0.0, 0.0)
+	var h: Dictionary = ((boss.get("boss") as Dictionary)["attacks"] as Dictionary)["hammer"]
+	player.set("_hurt_left", 0.0)
+	var hp: float = player.get("health")
+	# Act : héros au sol
+	boss.call("spawn_shockwave", float(h["ring_start"]), float(h["ring_end"]), float(h["ring_time"]),
+			float(h["ring_width"]), float(h["damage"]), float(h["jump_height"]))
+	for i in BossRules.to_ticks(float(h["ring_time"])) + 2:
+		boss.call("_update_shockwaves", 1.0 / 60.0)
+		await get_tree().physics_frame
+	# Assert
+	# 25 bruts, réduits par l'armure du héros comme tout coup physique (Combat F1)
+	var profile: Dictionary = player.call("combat_profile")
+	var expected := CombatMath.resolve_damage(float(h["damage"]), 1.0, false, 2.0,
+			float((profile["resist"] as Dictionary).get("physique", 0.0)), float(profile["armor"]), true)
+	assert_float(float(h["damage"])).is_equal(25.0)
+	assert_float(hp - float(player.get("health"))).is_equal(float(expected))
+	# Act : héros en l'air (au-dessus de jump_height) pendant tout le passage de l'anneau
+	player.set("_hurt_left", 0.0)  # fin de l'invulnérabilité après coup (héros figé pour le test)
+	hp = player.get("health")
+	player.global_position.y += float(h["jump_height"]) + 0.5
+	boss.call("spawn_shockwave", float(h["ring_start"]), float(h["ring_end"]), float(h["ring_time"]),
+			float(h["ring_width"]), float(h["damage"]), float(h["jump_height"]))
+	for i in BossRules.to_ticks(float(h["ring_time"])) + 2:
+		boss.call("_update_shockwaves", 1.0 / 60.0)
+		await get_tree().physics_frame
+	assert_float(float(player.get("health"))).is_equal(hp)
+
+
+## Story boss-005 (CA-09) : mort du boss de 10:00 → offre toute épique ou mieux, puis reprise des vagues après la pause.
+func test_mid_boss_death_gives_epic_offer_then_waves_resume() -> void:
+	# Arrange
+	wm.call("_start_mid_boss")
+	var boss := wm.get("boss") as Node3D
+	await get_tree().physics_frame
+	var wave_before: int = wm.get("current_wave")
+	# Act
+	boss.call("_die", true)
+	await _frames(3)
+	# Assert : offre de boss, cartes au moins épiques
+	var ui := arena.get_node("LevelUpUI")
+	assert_bool(bool(ui.get("_boss_offer"))).is_true()
+	var keys: Array = (GameData.get_domain("loot_items")["rarities"] as Dictionary).keys()
+	var floor_index := keys.find("epique")
+	for card: Dictionary in ui.get("_choices"):
+		assert_int(keys.find(str(card.get("rarity", "")))).is_greater_equal(floor_index)
+	assert_int(int(wm.get("phase"))).is_equal(2)  # BREAK
+	# Le héros prend sa carte ; la pause de 6 s se termine → vague suivante
+	ui.set("_opened_ms", -100000)  # délai anti-clic accidentel écoulé
+	ui.call("_pick", 0)
+	var break_time := float(GameData.get_domain("arena_waves").get("break_time", 6.0))
+	wm.set("_phase_time", break_time - 0.05)
+	await _frames(6)
+	assert_int(int(wm.get("phase"))).is_equal(1)  # WAVE
+	assert_int(int(wm.get("current_wave"))).is_equal(wave_before + 1)
+
+
+## Story boss-005 (CA-10) : mort du Grand Recycleur → victoire émise une seule fois.
+func test_final_boss_death_emits_victory_once() -> void:
+	var server: Node = arena.get_node("MatchServer")
+	var ends := [0]
+	server.connect("match_ended", func(_o: int, result: String, _r: String) -> void:
+		if result == "won":
+			ends[0] += 1)
+	var boss := await _spawn("grand_recycleur", true)
+	boss.call("_die", true)
+	boss.call("_die", true)
+	await _frames(5)
+	assert_int(ends[0]).is_equal(1)
+	assert_bool(bool(server.call("is_over"))).is_true()
+
+
+## Story boss-005 (autorité, ADR-0006) : hors serveur, le boss ne choisit rien et ne prend aucun dégât.
+func test_client_boss_takes_no_decision_and_no_damage() -> void:
+	var boss := await _spawn("contremaitre")
+	Rng.authority_override = 0
+	boss.call("_enter", 1)
+	var hp: float = boss.get("health")
+	await _frames(40)
+	assert_array((boss.get("selector") as RefCounted).get("history")).is_empty()
+	assert_int(_hero_hit(boss, 300.0)).is_equal(0)
+	assert_float(float(boss.get("health"))).is_equal(hp)
