@@ -146,3 +146,50 @@ func test_giant_orb_needs_three_hits_then_deals_150_to_mere_crachat() -> void:
 	# Assert
 	assert_float(before - float(boss.get("health"))).is_equal(float(expected))
 	assert_float(float(boss.get("stagger"))).is_equal(35.0)
+
+
+## Story boss-004 : le boss de 10:00 tiré par le directeur a les PV de son créneau en solo (5 000), puis celui de 20:00 est l'autre.
+func test_mid_bosses_from_director_use_slot_health_and_differ() -> void:
+	# Arrange
+	var mode_cfg: Dictionary = wm.get("mode_cfg")
+	if not mode_cfg.has("mid_boss_health"):
+		return  # mode sans boss de mi-parcours (tranche) : rien à vérifier
+	# Act
+	wm.call("_start_mid_boss")
+	var first := wm.get("boss") as Node3D
+	await get_tree().physics_frame
+	# Assert
+	assert_float(float(first.get("max_health"))).is_equal(float((mode_cfg["mid_boss_health"] as Array)[0]))
+	var first_id := str(first.get("boss_id"))
+	first.call("_die", true)
+	wm.call("_start_mid_boss")
+	var second := wm.get("boss") as Node3D
+	await get_tree().physics_frame
+	assert_str(str(second.get("boss_id"))).is_not_equal(first_id)
+	assert_float(float(second.get("damage_scale"))).is_equal(float((mode_cfg["mid_boss_damage_mult"] as Array)[1]))
+
+
+## Story boss-004 : entrée retardée tant qu'aucun héros n'est vivant.
+func test_intro_waits_while_no_hero_is_alive() -> void:
+	player.set("_dead", true)
+	var boss := await _spawn("contremaitre")
+	var intro_ticks := BossRules.to_ticks(float((boss.get("boss") as Dictionary)["intro_time"]))
+	await _frames(intro_ticks + 10)
+	assert_int(int(boss.get("state"))).is_equal(0)  # toujours en INTRO
+	player.set("_dead", false)
+	await _frames(intro_ticks + 10)
+	assert_int(int(boss.get("state"))).is_not_equal(0)
+
+
+## Story boss-004 (CA-11) : à 32:00, un coup de 30 du boss fait 36 (rage du MatchServer).
+func test_boss_damage_uses_match_rage() -> void:
+	var boss := await _spawn("contremaitre")
+	var server: Node = arena.get_node("MatchServer")
+	var mode_cfg: Dictionary = (server.get("mode_cfg") as Dictionary).duplicate()
+	mode_cfg["enrage_start"] = 1800
+	mode_cfg["enrage_max"] = 2.0
+	server.set("mode_cfg", mode_cfg)
+	server.set("tick", 32 * 60 * 60)
+	assert_float(float(boss.call("boss_damage", 30.0))).is_equal_approx(36.0, 0.01)
+	server.set("tick", 45 * 60 * 60)
+	assert_float(float(boss.call("boss_damage", 30.0))).is_equal_approx(60.0, 0.01)

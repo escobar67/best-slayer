@@ -39,7 +39,7 @@ Un boss réutilise le squelette de l'IA ennemie (états, phases d'attaque de Com
 | 001 | [Sélection des attaques et télégraphes](story-001-selection-et-telegraphes.md) | Logic | Complete | CA-03, CA-04, CA-13 (logique) |
 | 002 | [Phases par seuils de PV](story-002-phases.md) | Logic | Complete | CA-05 |
 | 003 | [Jauge de déséquilibre et renvoi de l'orbe géant](story-003-desequilibre.md) | Logic | Complete | CA-06, CA-07 |
-| 004 | [Tirage des boss, entrée en scène, coop et rage](story-004-calendrier-coop-rage.md) | Logic | Ready | CA-01, CA-11, CA-12 |
+| 004 | [Tirage des boss, entrée en scène, coop et rage](story-004-calendrier-coop-rage.md) | Logic | Complete | CA-01, CA-11, CA-12 |
 | 005 | [Combat de boss dans l'arène](story-005-combat-dans-l-arene.md) | Integration | Ready | CA-02, CA-08, CA-09, CA-10 |
 | 006 | [Barre de boss](story-006-barre-de-boss.md) | UI | Ready | UI Requirements |
 

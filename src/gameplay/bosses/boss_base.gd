@@ -76,10 +76,12 @@ func _setup() -> void:
 	selection_cfg = all.get("selection", {})
 	selector = BossAttackSelector.new(boss.get("attacks", {}), selection_cfg)
 	phase_change_cfg = all.get("phase_change", {})
-	phases = BossPhases.new(phase_thresholds())
 	coop_cfg = all.get("coop", {})
+	phases = BossPhases.new(phase_thresholds())
 	stagger_gauge = BossStagger.new(stagger_cfg, hero_count(), float(coop_cfg.get("stagger_per_extra_hero", 0.5)))
-	max_health = float(boss.get("health", 4000.0)) * health_multiplier
+	# F1 (créneau, via health_multiplier) × F4 (coop : +75 % par héros en plus)
+	max_health = float(boss.get("health", 4000.0)) * health_multiplier \
+			* BossRules.coop_health_mult(hero_count(), float(coop_cfg.get("health_per_extra_hero", 0.75)))
 	health = max_health
 	move_speed = float(boss.get("speed", 3.0))
 	xp_value = roundi(float(boss.get("xp", 40)) * xp_scale)
@@ -160,6 +162,9 @@ func _think(delta: float) -> Vector3:
 	var dist := to_player.length()
 	match state:
 		State.INTRO:
+			# Cas limite : héros tous morts ou en réapparition → l'entrée attend le retour d'un héros
+			if not has_target():
+				_state_ticks = 0
 			if _state_ticks >= BossRules.to_ticks(float(boss.get("intro_time", 2.0))):
 				_enter(State.CHOOSE)
 		State.TRANSITION:
