@@ -37,7 +37,7 @@ func _on_dashed(direction: Vector3) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	var dashing: bool = _player.get("is_dashing") == true
+	var dashing: bool = _player.get("is_dashing") == true or int(_player.get("_strike_ticks_left")) > 0
 	if dashing:
 		_tick += 1
 		if _tick % ghost_every_ticks == 0:

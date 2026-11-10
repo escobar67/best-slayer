@@ -120,7 +120,7 @@ var _special_kind := ""
 var _ticks_since_dash := 999
 var _plunging := false
 var _plunge_recover := 0
-var _dash_attack_cfg := {"damage": 16.0, "knockback": 9.0, "phases": [3, 4, 10], "lunge_speed": 13.0, "window_ticks": 6}
+var _dash_attack_cfg := {"damage": 20.0, "knockback": 10.0, "strike_ticks": 10, "strike_speed": 26.0, "hit_radius": 1.3, "recover_ticks": 8, "window_ticks": 6}
 var _plunge_cfg := {"damage": 20.0, "knockback": 10.0, "radius": 2.6, "fall_speed": 24.0, "recover_ticks": 14}
 var _jumped_since_floor := false
 var _dash_cooldown_left := 0.0
@@ -136,9 +136,11 @@ var _base_fov := 75.0
 var _was_on_floor := true
 var _shake := 0.0
 var _body_mat: StandardMaterial3D
-var _slash_pivot: Node3D
-var _slash: MeshInstance3D
-var _slash_tween: Tween
+var _slash_side := 1.0
+const SwordArc := preload("res://src/vfx/sword_arc.gd")
+## Attaque en dash (« percée ») : le héros garde l'élan du dash et traverse les ennemis
+var _strike_ticks_left := 0
+var _strike_recover := 0
 var _skill_cooldown_left := 0.0
 var _boomerangs: Array[Node3D] = []
 var _hits_for_chain := 0
@@ -157,6 +159,7 @@ func _ready() -> void:
 	var model := get_node_or_null("Body/Model")
 	if model != null:
 		_model_mats = Toon.stylize(model, {"outline": 0.012, "brightness": 1.45, "rim": 0.6, "rim_tint": 0.25})
+		_tone_sword(model)
 		var animator := preload("res://src/gameplay/player/hero_animator.gd").new()
 		animator.name = "HeroAnimator"
 		add_child(animator)
@@ -197,7 +200,7 @@ var hub_mode := false
 
 
 func is_invulnerable() -> bool:
-	return hub_mode or is_dashing or _hurt_ticks > 0 or _dead or _ult_windup_left >= 0.0
+	return hub_mode or is_dashing or _strike_ticks_left > 0 or _hurt_ticks > 0 or _dead or _ult_windup_left >= 0.0
 
 
 func stat(key: String) -> float:
@@ -286,7 +289,9 @@ func _physics_process(delta: float) -> void:
 		_use_ultimate()
 	var input_dir := HeroMovement.camera_relative_direction(frame.move, frame.yaw)
 
-	if is_dashing:
+	if _strike_ticks_left > 0:
+		_process_dash_strike()
+	elif is_dashing:
 		if frame.has(InputFrame.JUMP) and _can_jump():
 			_end_dash()          # saut pendant le dash : le dash s'arrête, l'élan horizontal est gardé
 			_do_jump()
@@ -294,6 +299,7 @@ func _physics_process(delta: float) -> void:
 			_process_dash(delta)
 	else:
 		_process_attack(delta)
+		_process_strike_recover()
 		_process_movement(delta, input_dir, frame.has(InputFrame.JUMP))
 		if _plunging:
 			velocity.y = -float(_plunge_cfg["fall_speed"])
@@ -346,7 +352,7 @@ func _process_movement(delta: float, input_dir: Vector3, jump_pressed := false) 
 		velocity.y -= gravity * gravity_multiplier * delta
 
 	var speed := move_speed * stat("move_speed_mult") * (attack_move_factor if is_attacking else 1.0)
-	if _plunge_recover > 0:
+	if _plunge_recover > 0 or _strike_recover > 0:
 		speed = 0.0
 	var target := input_dir * speed
 	var accel := acceleration if is_on_floor() else acceleration * air_control
@@ -418,28 +424,77 @@ func _request_attack() -> void:
 	_start_attack()
 
 
+## Attaque en dash = « percée » : le héros fonce à pleine vitesse sur une courte distance, invulnérable,
+## et frappe chaque ennemi traversé (une fois chacun). Petite récupération à la fin : c'est un engagement.
 func _start_dash_attack() -> void:
 	var dir := _dash_direction if (is_dashing or _ticks_since_dash < 999) and _dash_direction.length() > 0.1 \
 			else Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
-	if is_dashing:
-		is_dashing = false
-		_ticks_since_dash = 0
+	is_dashing = false
 	_ticks_since_dash = 999   # une seule attaque en dash par dash
 	_attack_buffered = false
 	_special_kind = "dash"
 	_combo_step = -1
 	_attack_runner.close_combo()
 	is_attacking = true
-	_attack_runner.start(AttackRunner.scaled_phases(_dash_attack_cfg["phases"], stat("attack_speed_mult")))
 	_attack_dir = Vector3(dir.x, 0.0, dir.z).normalized()
 	body.rotation.y = atan2(-_attack_dir.x, -_attack_dir.z)
-	var lunge := float(_dash_attack_cfg["lunge_speed"])
-	velocity.x = _attack_dir.x * lunge
-	velocity.z = _attack_dir.z * lunge
-	_play_slash()
+	_strike_ticks_left = int(_dash_attack_cfg.get("strike_ticks", 10))
+	_strike_recover = 0
 	_swing_hits.reset()
+	_show_sword_arc()
+	_squash(Vector3(1.3, 0.8, 1.3))
+	Audio.play("dash", global_position)
 	Combat.events().attack_started.emit(self, -1)
 	special_attack.emit("dash")
+
+
+func _process_dash_strike() -> void:
+	_strike_ticks_left -= 1
+	var speed := float(_dash_attack_cfg.get("strike_speed", 26.0))
+	velocity.x = _attack_dir.x * speed
+	velocity.z = _attack_dir.z * speed
+	velocity.y = 0.0 if not is_on_floor() else velocity.y   # la percée ne tombe pas
+	# Balayage entre la position actuelle et la suivante : rien ne passe entre deux ticks
+	var from := global_position + Vector3(0.0, 0.9, 0.0)
+	var to := from + velocity / float(Engine.physics_ticks_per_second)
+	var hit_count := 0
+	var hit_bodies: Array = []
+	var any_crit := false
+	for node in HitQuery.sweep(get_world_3d(), from, to, float(_dash_attack_cfg.get("hit_radius", 1.3)), HitQuery.LAYER_ENEMY, [self]):
+		if not _swing_hits.try_register(node):
+			continue
+		var crit := Combat.roll_crit(stat("crit_chance"))
+		any_crit = any_crit or crit
+		var landed := Combat.hit(node, float(_dash_attack_cfg["damage"]), global_position - _attack_dir,
+				float(_dash_attack_cfg["knockback"]), _hero_opts({"is_crit": crit, "tag": "dash_attack"}))
+		if landed <= 0:
+			continue
+		_add_rust(node)
+		var eb := node.get_node_or_null("Body")
+		if eb:
+			hit_bodies.append(eb)
+		hit_count += 1
+	if hit_count > 0:
+		add_ult_charge(float(hero.get("ultimate", {}).get("gain_hit", 1.0)) * hit_count)
+		Audio.play("hit", global_position)
+		_hit_stop(Feedback.ms("heavy") if any_crit else Feedback.ms("hit"), hit_bodies)
+		add_shake(0.3)
+	if _strike_ticks_left <= 0:
+		_strike_recover = int(_dash_attack_cfg.get("recover_ticks", 8))
+		velocity.x = _attack_dir.x * move_speed * 0.5
+		velocity.z = _attack_dir.z * move_speed * 0.5
+
+
+func _process_strike_recover() -> void:
+	if _strike_recover <= 0:
+		return
+	_strike_recover -= 1
+	if _strike_recover <= 0 and _special_kind == "dash":
+		is_attacking = false
+		_special_kind = ""
+		if _attack_buffered:
+			_attack_buffered = false
+			_start_attack()
 
 
 func _start_plunge() -> void:
@@ -499,6 +554,8 @@ func _process_attack(_delta: float) -> void:
 			_start_attack()
 		return
 	if ev == "active":
+		if _attack_runner.active_index == 1:   # premier tick actif = impact
+			_show_sword_arc()
 		_deal_attack_hits(_attack_runner.active_index, int(_attack_runner.phases[1]))
 	elif ev == "done":
 		is_attacking = false
@@ -510,13 +567,11 @@ func _process_attack(_delta: float) -> void:
 
 
 func _cancel_attack() -> void:
+	_strike_recover = 0
 	_attack_runner.cancel(is_attacking and not _is_finisher() and _special_kind == "")
 	is_attacking = false
 	_special_kind = ""
 	_attack_buffered = false
-	if _slash_tween and _slash_tween.is_valid():
-		_slash_tween.kill()
-	_slash_pivot.visible = false
 
 
 func _is_finisher() -> bool:
@@ -869,35 +924,39 @@ func add_item(item: Dictionary) -> void:
 
 # --- Feedback ("juice") --------------------------------------------------------
 
+## Épée : métal sombre patiné (bible §5) — le rendu peint l'éclaircissait jusqu'au blanc (effet « sabre laser »).
+## Seule la fissure turquoise brille.
+func _tone_sword(model: Node) -> void:
+	for mi: MeshInstance3D in model.find_children("Epee*", "MeshInstance3D", true, false):
+		for i in mi.get_surface_override_material_count():
+			var m := mi.get_active_material(i) as StandardMaterial3D
+			if m == null:
+				continue
+			if m.resource_name.begins_with("Lame"):
+				m.albedo_color = Color(0.2, 0.21, 0.23)
+				m.metallic = 0.45
+				m.roughness = 0.5
+			elif m.resource_name.begins_with("Fissure"):
+				m.emission_energy_multiplier = 1.6
+
+
 func _build_slash() -> void:
-	_slash_pivot = Node3D.new()
-	body.add_child(_slash_pivot)
-	_slash_pivot.position = Vector3(0.0, 1.0, 0.0)
-	_slash = MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.1, 0.05, attack_range)
-	_slash.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.92, 0.6)
-	_slash.material_override = mat
-	_slash.position = Vector3(0.0, 0.0, -attack_range * 0.5)
-	_slash_pivot.add_child(_slash)
-	_slash_pivot.visible = false
+	pass   # ancien trait de débogage retiré : la trace d'épée (SwordArc) apparaît à l'impact
 
 
+## Mémorise le sens du coup ; l'arc est affiché au premier tick actif (synchro avec l'impact de l'animation).
 func _play_slash() -> void:
-	if _slash_tween and _slash_tween.is_valid():
-		_slash_tween.kill()
-	var side := 1.0 if _combo_step % 2 == 0 else -1.0
-	var arc := deg_to_rad(attack_half_angle_deg)
-	_slash.scale = Vector3(3.0, 3.0, 1.0) if _is_finisher() else Vector3.ONE
-	_slash_pivot.rotation = Vector3(0.0, arc * side, 0.0)
-	_slash_pivot.visible = true
-	_slash_tween = create_tween()
-	_slash_tween.tween_property(_slash_pivot, "rotation:y", -arc * side, _attack_duration_now() * 0.6) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_slash_tween.tween_callback(func() -> void: _slash_pivot.visible = false)
+	_slash_side = 1.0 if _combo_step % 2 == 0 else -1.0
+
+
+func _show_sword_arc() -> void:
+	var origin := global_position + Vector3(0.0, 1.0, 0.0)
+	if _special_kind == "dash":
+		SwordArc.spawn(get_parent(), origin, _attack_dir, 2.4, 55.0, 1.0, -8.0, 0.7, 0.22)
+	elif _is_finisher():
+		SwordArc.spawn(get_parent(), origin + Vector3(0, 0.2, 0), _attack_dir, attack_range + 0.6, 75.0, 1.0, 30.0, 1.3, 0.32)
+	else:
+		SwordArc.spawn(get_parent(), origin, _attack_dir, attack_range, attack_half_angle_deg, _slash_side, 24.0 * _slash_side, 0.9, 0.2)
 
 
 func _update_body_rotation(delta: float, input_dir: Vector3) -> void:

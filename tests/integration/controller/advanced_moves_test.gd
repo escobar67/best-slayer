@@ -88,8 +88,11 @@ func test_dash_attack_hits_once() -> void:
 	await _ticks(2, Vector2(0, -1))
 	await _press(F.ATTACK, Vector2(0, -1))
 	assert_str(str(p.get("_special_kind"))).is_equal("dash")
+	assert_bool(p.is_invulnerable()).is_true()   # la percée est invulnérable
 	await _ticks(20)
-	assert_int(int(d.get("_last"))).is_in([16, 32])
+	assert_int(int(d.get("_last"))).is_in([20, 40])   # touché une seule fois (crit possible)
+	assert_float(p.global_position.z).is_less(-3.2)   # la percée traverse la cible au lieu de s'arrêter devant
+	assert_bool(p.get("is_attacking")).is_false()     # récupération terminée
 
 
 func test_plunge_attack_hits_area_on_landing() -> void:
@@ -105,3 +108,14 @@ func test_plunge_attack_hits_area_on_landing() -> void:
 	await _ticks(30)
 	assert_int(landed[0]).is_greater_equal(1)
 	assert_int(int(d.get("_last"))).is_equal(20)
+
+
+## Retour de test 2026-11-10 : la capsule glissait du bord des plateformes alors que les pieds étaient dessus.
+## Collision à fond plat : le héros tient debout tant que son centre est à moins d'un rayon du bord.
+func test_stands_on_platform_edge() -> void:
+	_box(Vector3(2, 2, 2), Vector3(4, 1, 0))      # plateforme : bord à x = 5
+	p.global_position = Vector3(5.3, 2.3, 0)       # 0,3 m dans le vide
+	p.velocity = Vector3.ZERO
+	await _ticks(60)
+	assert_bool(p.is_on_floor()).is_true()
+	assert_float(p.global_position.y).is_greater(1.9)
