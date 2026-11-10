@@ -25,6 +25,7 @@ enum State { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED, REPOSI
 
 const BossRules := preload("res://src/gameplay/bosses/boss_rules.gd")
 const BossAttackSelector := preload("res://src/gameplay/bosses/boss_attack_selector.gd")
+const BossPhases := preload("res://src/gameplay/bosses/boss_phases.gd")
 
 ## Clé dans assets/data/bosses.json
 @export var boss_id := "contremaitre"
@@ -33,7 +34,11 @@ const BossAttackSelector := preload("res://src/gameplay/bosses/boss_attack_selec
 var boss := {}
 var stagger_cfg := {}
 var state := State.INTRO
-var phase := 1
+## Phases par seuils de PV (R5) ; `phase` en est la lecture
+var phases: RefCounted
+var phase: int:
+	get: return int(phases.get("phase")) if phases else 1
+var phase_change_cfg := {}
 var stagger := 0.0
 ## Ticks passés dans l'état courant
 var _state_ticks := 0
@@ -52,6 +57,8 @@ var _recover_override_ticks := -1
 ## Multiplicateur de dégâts du créneau (boss de 20:00 : ×1,4)
 var damage_scale := 1.0
 var _waves: Array = []
+## Ticks restants de l'onde de recul du changement de phase (sans dégâts)
+var _push_ticks_left := 0
 
 
 func _setup() -> void:
@@ -60,6 +67,8 @@ func _setup() -> void:
 	stagger_cfg = all.get("stagger", {})
 	selection_cfg = all.get("selection", {})
 	selector = BossAttackSelector.new(boss.get("attacks", {}), selection_cfg)
+	phase_change_cfg = all.get("phase_change", {})
+	phases = BossPhases.new(phase_thresholds())
 	max_health = float(boss.get("health", 4000.0)) * health_multiplier
 	health = max_health
 	move_speed = float(boss.get("speed", 3.0))
@@ -136,6 +145,7 @@ func _think(delta: float) -> Vector3:
 		_set_stagger(stagger - float(stagger_cfg.get("decay_per_s", 5.0)) * delta)
 	_boss_tick(delta)
 	_update_shockwaves(delta)
+	_update_phase_push(delta)
 	var to_player := player_offset()
 	var dist := to_player.length()
 	match state:
@@ -150,7 +160,11 @@ func _think(delta: float) -> Vector3:
 			if _state_ticks >= BossRules.to_ticks(float(stagger_cfg.get("stun_time", 3.0))):
 				body.rotation.z = 0.0
 				_set_stagger(0.0)
-				_enter(State.CHOOSE)
+				# Seuil atteint pendant l'Étourdi : l'Étourdi se termine d'abord, puis la phase change
+				if bool(phases.get("pending")):
+					_start_phase_change()
+				else:
+					_enter(State.CHOOSE)
 		State.CHOOSE:
 			if not has_target():
 				return Vector3.ZERO
@@ -242,21 +256,17 @@ func incoming_multiplier(_packet: RefCounted) -> float:
 func _take_damage(dmg: float, packet: RefCounted) -> void:
 	if is_dead:
 		return
-	var thresholds := phase_thresholds()
-	var next_t := -1.0
-	if phase - 1 < thresholds.size():
-		next_t = max_health * float(thresholds[phase - 1])
-		# Pas de saut de phase : les PV s'arrêtent au seuil
-		dmg = minf(dmg, maxf(health - next_t, 0.0))
-	super._take_damage(dmg, packet)
-	if next_t >= 0.0 and health <= next_t + 0.001 and not is_dead:
+	# Pas de saut de phase : les PV s'arrêtent au seuil, le reste est perdu
+	var next_t: float = phases.call("next_threshold_hp", max_health)
+	dmg = float(phases.call("clamp_damage", health, max_health, dmg))
+	if dmg > 0.0:
+		super._take_damage(dmg, packet)
+	if not is_dead and bool(phases.call("reached", health, max_health)):
 		health = next_t
-		phase += 1
-		_cleanup_effects()
-		_enter(State.TRANSITION)
-		add_shake_to_heroes(0.8)
-		_on_phase_changed(phase)
-		phase_changed.emit(phase)
+		if state == State.STUNNED:
+			phases.set("pending", true)
+		elif state != State.TRANSITION:
+			_start_phase_change()
 	boss_health_changed.emit(maxf(health, 0.0), max_health)
 	if state != State.STUNNED:
 		var gain := float(stagger_cfg.get("gain_normal", 1.0))
@@ -269,6 +279,34 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 			_cleanup_effects()
 			_enter(State.STUNNED)
 			Fx.ring(get_parent(), global_position, 3.0, Color(1.0, 0.85, 0.3, 0.9))
+
+
+## R5 : changement de phase — invulnérable `phase_transition` s, onde qui repousse les héros sans dégâts,
+## nouvelle liste d'attaques (filtrée par phase dans BossAttackSelector).
+func _start_phase_change() -> void:
+	phases.call("advance")
+	_cleanup_effects()
+	_enter(State.TRANSITION)
+	add_shake_to_heroes(0.8)
+	_push_ticks_left = BossRules.to_ticks(float(phase_change_cfg.get("push_time", 0.3)))
+	Fx.ring(get_parent(), global_position, float(phase_change_cfg.get("push_radius", 8.0)), Color(1.0, 0.85, 0.6, 0.8))
+	_on_phase_changed(phase)
+	phase_changed.emit(phase)
+
+
+## Onde de recul du changement de phase : déplace les héros proches vers l'extérieur, sans paquet de dégâts.
+func _update_phase_push(delta: float) -> void:
+	if _push_ticks_left <= 0:
+		return
+	_push_ticks_left -= 1
+	var radius := float(phase_change_cfg.get("push_radius", 8.0))
+	var speed := float(phase_change_cfg.get("push_speed", 14.0))
+	for hero_node in get_tree().get_nodes_in_group("player"):
+		var hero := hero_node as Node3D
+		var away := hero.global_position - global_position
+		away.y = 0.0
+		if away.length() <= radius and away.length() > 0.01:
+			hero.global_position += away.normalized() * speed * delta
 
 
 func _die(killed_by_hero := true) -> void:

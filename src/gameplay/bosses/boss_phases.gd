@@ -1,0 +1,53 @@
+extends RefCounted
+## Phases d'un boss par seuils de PV (GDD Boss scriptés R5 et cas limites). Logique pure.
+##
+## - Les seuils sont des fractions décroissantes des PV max (ex. [0.5] ou [0.66, 0.33]).
+## - **Pas de saut de phase** : un coup ne descend jamais sous le prochain seuil, le reste est perdu.
+## - Seuil atteint pendant l'Étourdi : le changement est **différé** (`pending`) jusqu'à la fin de l'Étourdi.
+##
+## Exemple :
+##   var ph := BossPhases.new([0.5])
+##   dmg = ph.clamp_damage(health, max_health, dmg)
+##   if ph.reached(health_after, max_health): ph.advance()
+
+var thresholds: Array[float] = []
+var phase := 1
+## Seuil atteint mais changement de phase pas encore joué (Étourdi en cours)
+var pending := false
+
+
+func _init(fractions: Array = []) -> void:
+	for f in fractions:
+		thresholds.append(float(f))
+
+
+func phase_count() -> int:
+	return thresholds.size() + 1
+
+
+## PV du prochain seuil, ou -1 s'il n'y en a plus (dernière phase).
+func next_threshold_hp(max_health: float) -> float:
+	if phase - 1 < thresholds.size():
+		return max_health * thresholds[phase - 1]
+	return -1.0
+
+
+## Dégâts réellement retirés : plafonnés pour s'arrêter au prochain seuil.
+func clamp_damage(health: float, max_health: float, dmg: float) -> float:
+	var t := next_threshold_hp(max_health)
+	if t < 0.0:
+		return dmg
+	return minf(dmg, maxf(health - t, 0.0))
+
+
+## Vrai si les PV sont au prochain seuil (ou dessous).
+func reached(health: float, max_health: float) -> bool:
+	var t := next_threshold_hp(max_health)
+	return t >= 0.0 and health <= t + 0.001
+
+
+## Passe à la phase suivante et renvoie son numéro.
+func advance() -> int:
+	pending = false
+	phase = mini(phase + 1, phase_count())
+	return phase

@@ -7,6 +7,11 @@
 		"reposition_time": 0.5,
 		"phase_recover_mult": 0.8
 	},
+	"phase_change": {
+		"push_radius": 8.0,
+		"push_speed": 14.0,
+		"push_time": 0.3
+	},
 	"stagger": {
 		"threshold": 100.0,
 		"decay_per_s": 5.0,
