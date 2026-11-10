@@ -5,10 +5,14 @@ extends RefCounted
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const LootOffer := preload("res://src/gameplay/items/loot_offer.gd")
+const UniqueGenerator := preload("res://src/gameplay/items/unique_generator.gd")
 const ITEMS_PATH := "res://assets/data/loot_items.json"
 const UNIQUE_SLOT := "__unique__"
 
 static var _unique_counter := 0
+## Noms d'Uniques déjà tirés (sans remise, GDD F4) et graine de la partie à laquelle ils appartiennent.
+static var _unique_names := {}
+static var _unique_match_seed := 0
 
 
 static func data() -> Dictionary:
@@ -39,15 +43,16 @@ static func roll_choices(count: int, inventory: Dictionary, stream_name := "loot
 		(rarities[keys[i]] as Dictionary)["weight"] = 0
 	var items: Array = (all.get("items", []) as Array).duplicate()
 	items.append({"id": UNIQUE_SLOT, "rarity": "unique"})
-	var ids := LootOffer.generate(rng, rarities, items, inventory, luck, "", count)
+	var fallback := str(all.get("fallback_item", ""))
+	var ids := LootOffer.generate(rng, rarities, items, inventory, luck, fallback, count)
 	var result: Array = []
 	var by_id := {}
 	for item: Dictionary in all.get("items", []):
 		by_id[str(item["id"])] = item
 	for id in ids:
-		result.append(generate_unique() if id == UNIQUE_SLOT else by_id[id])
+		result.append(generate_unique(inventory) if id == UNIQUE_SLOT else by_id[id])
 	while result.size() < count:
-		result.append(generate_unique())
+		result.append(by_id[fallback] if by_id.has(fallback) else generate_unique(inventory))
 	return result
 
 
@@ -66,33 +71,33 @@ static func _roll_rarity(rng, min_rarity := "") -> String:
 	return str(keys[start])
 
 
-## Objet UNIQUE : assemblé au hasard (2-3 stats boostées + 1 effet spécial + nom généré).
-static func generate_unique() -> Dictionary:
+## Objet UNIQUE (GDD F4) : budget 6 – 8 points, jamais au-dessus d'un légendaire. `inventory` : objets possédés,
+## pour exclure les effets dont le joueur a atteint `max_stacks`. Flux `uniques:1` (joueur local).
+static func generate_unique(inventory: Dictionary = {}) -> Dictionary:
 	var rng = Rng.stream("uniques:1")
-	var gen: Dictionary = data().get("unique_generator", {})
-	var stat_pool: Dictionary = gen.get("stat_pool", {})
-	var keys: Array = stat_pool.keys()
-	rng.shuffle(keys)
-	var item_stats := {}
-	for i in mini(rng.int_range(2, 3), keys.size()):
-		var key := str(keys[i])
-		var bounds: Array = stat_pool[key]
-		var value := rng.range_f(float(bounds[0]), float(bounds[1]))
-		item_stats[key] = snappedf(value, 0.01) if absf(value) < 5.0 else roundf(value)
-	var special_pool: Array = gen.get("special_pool", [])
-	var special := str(rng.pick(special_pool)) if not special_pool.is_empty() else ""
-	var prefixes: Array = gen.get("prefixes", ["La Relique"])
-	var owners: Array = gen.get("owners", ["personne"])
+	if Rng.master_seed() != _unique_match_seed:
+		_unique_match_seed = Rng.master_seed()
+		_unique_names = {}
+		_unique_counter = 0
+	var all := data()
+	var stats_data := GameData.get_domain("stats")
 	_unique_counter += 1
-	return {
-		"id": "unique_%d" % _unique_counter,
-		"name": "%s de %s" % [str(rng.pick(prefixes)), str(rng.pick(owners))],
-		"rarity": "unique",
-		"stats": item_stats,
-		"special": special,
-		"max_stacks": 1,
-		"description": describe(item_stats, special),
-	}
+	var item := UniqueGenerator.generate(rng, all.get("unique_generator", {}), all.get("power_budget", {}),
+			stats_data.get("item_stat_map", {}), stats_data.get("stats", {}), 1, _unique_counter, _unique_names,
+			_blocked_effects(inventory, all.get("items", [])))
+	item["description"] = describe(item["stats"], str(item["special"]))
+	return item
+
+
+## Effets dont le joueur possède déjà `max_stacks` exemplaires (un Unique ne peut pas les dépasser).
+static func _blocked_effects(inventory: Dictionary, items: Array) -> Array:
+	var out: Array = []
+	for item: Dictionary in items:
+		var effect := str(item.get("special", ""))
+		var cap := int(item.get("max_stacks", 0))
+		if effect != "" and cap > 0 and int(inventory.get(str(item["id"]), 0)) >= cap:
+			out.append(effect)
+	return out
 
 
 static func describe(item_stats: Dictionary, special: String) -> String:
@@ -101,7 +106,10 @@ static func describe(item_stats: Dictionary, special: String) -> String:
 	for key: String in item_stats:
 		var value := float(item_stats[key])
 		var label := str(labels.get(key, key))
-		if key.ends_with("_mult") or key == "crit_chance":
+		if key.ends_with("_factor"):
+			var base_key := key.replace("_factor", "_mult") if key != "max_health_factor" else "max_health_add"
+			lines.append("×%.2f %s" % [value, str(labels.get(base_key, base_key))])
+		elif key.ends_with("_mult") or key == "crit_chance" or key == "crit_damage":
 			lines.append("%+d %% %s" % [roundi(value * 100.0), label])
 		else:
 			lines.append("%+d %s" % [roundi(value), label])

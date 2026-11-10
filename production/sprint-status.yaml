@@ -42,7 +42,8 @@ stories:
     name: "Budget de puissance et générateur d'Uniques"
     file: "production/epics/objets-et-raretes/story-003-budget-et-unique.md"
     priority: should-have
-    status: ready-for-dev
+    status: done
     owner: "Claude"
     estimate_days: 5
     blocker: ""
+    completed: "2026-11-10"
