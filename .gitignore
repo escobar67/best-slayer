@@ -16,3 +16,6 @@ docs/consistency-failures.md
 /test-results/
 build/
 tools/_shots/
+
+# Musique temporaire locale (droits non acquis) : ne jamais versionner ni publier
+assets/audio/music/_local/

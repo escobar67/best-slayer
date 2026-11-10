@@ -13,9 +13,25 @@ var _target_layers: Array = [0.0, 0.0, 0.0]
 var enabled := true
 
 
+## Musique temporaire locale : si ce fichier existe (dossier ignoré par Git), il remplace toute la musique
+## adaptative, en boucle. Pour tester avec un morceau dont on n'a pas les droits, sans jamais le publier.
+const LOCAL_OVERRIDE := "res://assets/audio/music/_local/override.mp3"
+var _override: AudioStreamPlayer
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(true)
+	if ResourceLoader.exists(LOCAL_OVERRIDE):
+		var stream := load(LOCAL_OVERRIDE) as AudioStreamMP3
+		if stream != null:
+			stream.loop = true
+			_override = AudioStreamPlayer.new()
+			_override.stream = stream
+			_override.bus = BUS if AudioServer.get_bus_index(BUS) >= 0 else "Master"
+			_override.volume_db = -6.0
+			add_child(_override)
+			_override.play()
 
 
 ## Force un thème et des couches (hub, menus, tests).
@@ -36,6 +52,8 @@ func volume_of(theme: String, layer: int) -> float:
 func _process(delta: float) -> void:
 	if not enabled:
 		return
+	if _override != null:
+		return   # morceau local en boucle : la musique adaptative reste muette
 	_follow_match()
 	for theme: String in _players.keys():
 		var vols: Array = _vol[theme]
