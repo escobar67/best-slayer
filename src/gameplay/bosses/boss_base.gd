@@ -20,12 +20,15 @@ extends "res://src/gameplay/enemies/enemy_base.gd"
 signal boss_health_changed(current: float, maximum: float)
 signal stagger_changed(value: float, maximum: float)
 signal phase_changed(phase: int)
+## Jauge de déséquilibre pleine : début de l'Étourdi (3 s, dégâts reçus ×1,25)
+signal staggered
 
 enum State { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED, REPOSITION }
 
 const BossRules := preload("res://src/gameplay/bosses/boss_rules.gd")
 const BossAttackSelector := preload("res://src/gameplay/bosses/boss_attack_selector.gd")
 const BossPhases := preload("res://src/gameplay/bosses/boss_phases.gd")
+const BossStagger := preload("res://src/gameplay/bosses/boss_stagger.gd")
 
 ## Clé dans assets/data/bosses.json
 @export var boss_id := "contremaitre"
@@ -39,7 +42,12 @@ var phases: RefCounted
 var phase: int:
 	get: return int(phases.get("phase")) if phases else 1
 var phase_change_cfg := {}
-var stagger := 0.0
+## Jauge de déséquilibre (R6, F2) ; `stagger` en est la valeur
+var stagger_gauge: RefCounted
+var stagger: float:
+	get: return float(stagger_gauge.get("value")) if stagger_gauge else 0.0
+var coop_cfg := {}
+var _last_stagger_sent := -1.0
 ## Ticks passés dans l'état courant
 var _state_ticks := 0
 ## Même durée en secondes (pour les effets visuels des boss)
@@ -69,6 +77,8 @@ func _setup() -> void:
 	selector = BossAttackSelector.new(boss.get("attacks", {}), selection_cfg)
 	phase_change_cfg = all.get("phase_change", {})
 	phases = BossPhases.new(phase_thresholds())
+	coop_cfg = all.get("coop", {})
+	stagger_gauge = BossStagger.new(stagger_cfg, hero_count(), float(coop_cfg.get("stagger_per_extra_hero", 0.5)))
 	max_health = float(boss.get("health", 4000.0)) * health_multiplier
 	health = max_health
 	move_speed = float(boss.get("speed", 3.0))
@@ -141,8 +151,8 @@ func phase_thresholds() -> Array:
 func _think(delta: float) -> Vector3:
 	_state_ticks += 1
 	selector.tick()
-	if state != State.STUNNED:
-		_set_stagger(stagger - float(stagger_cfg.get("decay_per_s", 5.0)) * delta)
+	var stun_over := bool(stagger_gauge.call("tick"))
+	_emit_stagger()
 	_boss_tick(delta)
 	_update_shockwaves(delta)
 	_update_phase_push(delta)
@@ -157,9 +167,8 @@ func _think(delta: float) -> Vector3:
 				_enter(State.CHOOSE)
 		State.STUNNED:
 			body.rotation.z = sin(_state_time * 12.0) * 0.08
-			if _state_ticks >= BossRules.to_ticks(float(stagger_cfg.get("stun_time", 3.0))):
+			if stun_over or not bool(stagger_gauge.call("is_stunned")):
 				body.rotation.z = 0.0
-				_set_stagger(0.0)
 				# Seuil atteint pendant l'Étourdi : l'Étourdi se termine d'abord, puis la phase change
 				if bool(phases.get("pending")):
 					_start_phase_change()
@@ -250,12 +259,30 @@ func is_invulnerable_now() -> bool:
 
 ## Étourdi : dégâts subis ×1,25 (appliqué avant l'armure par Combat.apply).
 func incoming_multiplier(_packet: RefCounted) -> float:
-	return float(stagger_cfg.get("damage_taken_mult", 1.25)) if state == State.STUNNED else 1.0
+	return float(stagger_gauge.call("taken_mult"))
+
+
+## Nombre de héros de la partie (coop R10), au moins 1.
+func hero_count() -> int:
+	return maxi(get_tree().get_nodes_in_group("player").size(), 1) if is_inside_tree() else 1
+
+
+## Étiquette de déséquilibre d'un coup reçu (surchargée par la Mère-Crachat pour ses orbes géants).
+func _stagger_tag(packet: RefCounted) -> String:
+	return str(packet.tag)
 
 
 func _take_damage(dmg: float, packet: RefCounted) -> void:
 	if is_dead:
 		return
+	# Déséquilibre d'abord : un coup qui remplit la jauge ET atteint un seuil étourdit, puis la phase change après
+	var back := BossStagger.is_back_hit(forward(), global_position, packet.origin, float(stagger_gauge.get("back_angle_deg")))
+	if bool(stagger_gauge.call("add_hit", _stagger_tag(packet), back)):
+		_cleanup_effects()
+		_enter(State.STUNNED)
+		Fx.ring(get_parent(), global_position, 3.0, Color(1.0, 0.85, 0.3, 0.9))
+		staggered.emit()
+	_emit_stagger()
 	# Pas de saut de phase : les PV s'arrêtent au seuil, le reste est perdu
 	var next_t: float = phases.call("next_threshold_hp", max_health)
 	dmg = float(phases.call("clamp_damage", health, max_health, dmg))
@@ -268,17 +295,6 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 		elif state != State.TRANSITION:
 			_start_phase_change()
 	boss_health_changed.emit(maxf(health, 0.0), max_health)
-	if state != State.STUNNED:
-		var gain := float(stagger_cfg.get("gain_normal", 1.0))
-		match packet.tag:
-			"finisher": gain = float(stagger_cfg.get("gain_finisher", 8.0))
-			"reflect": gain = float(stagger_cfg.get("gain_reflect", 25.0))
-			"blade": gain = float(stagger_cfg.get("gain_blade", 3.0))
-		_set_stagger(stagger + gain)
-		if stagger >= float(stagger_cfg.get("threshold", 100.0)):
-			_cleanup_effects()
-			_enter(State.STUNNED)
-			Fx.ring(get_parent(), global_position, 3.0, Color(1.0, 0.85, 0.3, 0.9))
 
 
 ## R5 : changement de phase — invulnérable `phase_transition` s, onde qui repousse les héros sans dégâts,
@@ -318,12 +334,11 @@ func _die(killed_by_hero := true) -> void:
 	super._die(killed_by_hero)
 
 
-func _set_stagger(v: float) -> void:
-	var cap := float(stagger_cfg.get("threshold", 100.0))
-	var nv := clampf(v, 0.0, cap)
-	if not is_equal_approx(nv, stagger):
-		stagger = nv
-		stagger_changed.emit(stagger, cap)
+func _emit_stagger() -> void:
+	var v := stagger
+	if not is_equal_approx(v, _last_stagger_sent):
+		_last_stagger_sent = v
+		stagger_changed.emit(v, float(stagger_gauge.get("threshold")))
 
 
 func _enter(s: State) -> void:

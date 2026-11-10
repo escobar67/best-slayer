@@ -15,12 +15,20 @@
 	"stagger": {
 		"threshold": 100.0,
 		"decay_per_s": 5.0,
+		"decay_delay": 1.0,
 		"stun_time": 3.0,
 		"damage_taken_mult": 1.25,
 		"gain_normal": 1.0,
 		"gain_finisher": 8.0,
 		"gain_blade": 3.0,
-		"gain_reflect": 25.0
+		"gain_reflect": 25.0,
+		"gain_blade_back": 6.0,
+		"gain_reflect_giant": 35.0,
+		"back_angle_deg": 120.0
+	},
+	"coop": {
+		"health_per_extra_hero": 0.75,
+		"stagger_per_extra_hero": 0.5
 	},
 	"contremaitre": {
 		"name": "LE CONTREMAÎTRE",
@@ -116,7 +124,8 @@
 				"damage": 12.0,
 				"recover": 0.8
 			}
-		}
+		},
+		"giant_match_dist": 0.5
 	},
 	"final_boss_pool": [
 		"contremaitre",

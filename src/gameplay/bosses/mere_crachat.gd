@@ -12,6 +12,8 @@ var _spiral_angle := 0.0
 var _spiral_timer := 0.0
 var _gap_index := 0
 var _pending_orb := -1.0
+## Orbes géants tirés (pour reconnaître leur renvoi : +35 de déséquilibre au lieu de +25, GDD F2)
+var _giant_orbs: Array = []
 
 
 func _idle_move(to_player: Vector3, dist: float) -> Vector3:
@@ -98,14 +100,16 @@ func _boss_tick(delta: float) -> void:
 func _fire_giant() -> void:
 	var giant: Dictionary = (boss.get("attacks", {}) as Dictionary).get("giant_orb", {})
 	var dir := player_offset().normalized() if has_target() else forward()
-	_shoot(dir, float(giant.get("speed", 7.0)), boss_damage(float(giant.get("damage", 40.0))),
+	var orb := _shoot(dir, float(giant.get("speed", 7.0)), boss_damage(float(giant.get("damage", 40.0))),
 		float(giant.get("size", 0.9)), int(giant.get("hits_to_reflect", 3)), float(giant.get("reflect_damage", 150.0)),
 		float(giant.get("lifetime", 7.0)))
+	_giant_orbs = _giant_orbs.filter(func(o: Variant) -> bool: return is_instance_valid(o))
+	_giant_orbs.append(orb)
 	Audio.play("explosion", global_position)
 	add_shake_to_heroes(0.3)
 
 
-func _shoot(dir: Vector3, speed: float, dmg: float, size: float, hits: int, reflect_dmg: float, life: float) -> void:
+func _shoot(dir: Vector3, speed: float, dmg: float, size: float, hits: int, reflect_dmg: float, life: float) -> Node3D:
 	var orb := ProjectileScript.new() as Node3D
 	orb.set("direction", dir)
 	orb.set("speed", speed)
@@ -117,6 +121,17 @@ func _shoot(dir: Vector3, speed: float, dmg: float, size: float, hits: int, refl
 	orb.set("knockback_on_player", 9.0 if size > 0.5 else 4.0)
 	get_parent().add_child(orb)
 	orb.global_position = global_position + Vector3(0.0, 1.6, 0.0) + dir * 2.4
+	return orb
+
+
+## Un orbe géant renvoyé qui la touche compte comme « reflect_giant » (+35) ; les autres renvois comme « reflect ».
+func _stagger_tag(packet: RefCounted) -> String:
+	if str(packet.tag) == "reflect":
+		for o in _giant_orbs:
+			if is_instance_valid(o) and bool(o.get("reflected")) \
+					and (o as Node3D).global_position.distance_to(packet.origin) < float(boss.get("giant_match_dist", 0.5)):
+				return "reflect_giant"
+	return str(packet.tag)
 
 
 func _cleanup_effects() -> void:

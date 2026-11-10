@@ -82,9 +82,13 @@ func test_big_hit_stops_at_threshold_then_invulnerable_then_phase_two() -> void:
 ## Story boss-002 : seuil franchi pendant l'Étourdi → l'Étourdi se termine d'abord, puis la phase change.
 func test_threshold_during_stun_changes_phase_after_stun() -> void:
 	var boss := await _spawn("contremaitre")
-	boss.call("_enter", 6)  # STUNNED
+	boss.call("_enter", 1)
 	var max_hp: float = boss.get("max_health")
 	boss.set("health", max_hp * 0.52)
+	# 13 finishers légers remplissent la jauge (104) → Étourdi
+	for i in 13:
+		Combat.hit(boss, 1.0, player.global_position, 0.0, {"team": "hero", "tag": "finisher"})
+	assert_int(int(boss.get("state"))).is_equal(6)
 	_hero_hit(boss, max_hp)
 	assert_int(int(boss.get("phase"))).is_equal(1)
 	assert_int(int(boss.get("state"))).is_equal(6)
@@ -93,3 +97,52 @@ func test_threshold_during_stun_changes_phase_after_stun() -> void:
 	await _frames(stun + 2)
 	assert_int(int(boss.get("phase"))).is_equal(2)
 	assert_int(int(boss.get("state"))).is_equal(5)  # TRANSITION
+
+
+## Story boss-003 (CA-06) : jauge pleine → Étourdi 3 s, dégâts reçus ×1,25 ; le recul ne l'interrompt pas.
+func test_full_gauge_stuns_boss_and_increases_damage_taken() -> void:
+	var boss := await _spawn("contremaitre")
+	boss.call("_enter", 1)
+	var stunned := [false]
+	boss.connect("staggered", func() -> void: stunned[0] = true)
+	for i in 13:
+		Combat.hit(boss, 1.0, player.global_position, 30.0, {"team": "hero", "tag": "finisher"})
+	assert_bool(stunned[0]).is_true()
+	assert_int(int(boss.get("state"))).is_equal(6)
+	var before: float = boss.get("health")
+	var dealt := Combat.hit(boss, 100.0, player.global_position, 30.0, {"team": "hero", "tag": "combo"})
+	assert_int(dealt).is_equal(125)
+	assert_float(before - float(boss.get("health"))).is_equal(125.0)
+	await _frames(BossRules.to_ticks(float((GameData.get_domain("bosses")["stagger"] as Dictionary)["stun_time"])) + 2)
+	assert_int(int(boss.get("state"))).is_not_equal(6)
+	assert_float(float(boss.get("stagger"))).is_equal(0.0)
+
+
+## Story boss-003 (CA-07) : orbe géant frappé 2 fois → continue ; 3e coup → repart, 150 dégâts et +35 de déséquilibre.
+func test_giant_orb_needs_three_hits_then_deals_150_to_mere_crachat() -> void:
+	# Arrange
+	var boss := await _spawn("mere_crachat")
+	boss.call("_enter", 1)
+	boss.set_physics_process(false)  # boss figé : seule la trajectoire de l'orbe compte
+	boss.call("_fire_giant")
+	var orb: Node3D = (boss.get("_giant_orbs") as Array).back()
+	var dir_before: Vector3 = orb.get("direction")
+	var back_to_boss := (boss.global_position + Vector3(0.0, 1.6, 0.0) - orb.global_position).normalized()
+	# Act : deux coups
+	orb.call("reflect", back_to_boss)
+	orb.call("reflect", back_to_boss)
+	# Assert : il continue vers le héros
+	assert_bool(bool(orb.get("reflected"))).is_false()
+	assert_vector(orb.get("direction")).is_equal(dir_before)
+	# Act : troisième coup
+	orb.call("reflect", back_to_boss)
+	assert_bool(bool(orb.get("reflected"))).is_true()
+	var before: float = boss.get("health")
+	var expected := roundi(150.0 * float(player.call("stat", "damage_mult")))
+	for i in 60:
+		await get_tree().physics_frame
+		if float(boss.get("health")) < before:
+			break
+	# Assert
+	assert_float(before - float(boss.get("health"))).is_equal(float(expected))
+	assert_float(float(boss.get("stagger"))).is_equal(35.0)
