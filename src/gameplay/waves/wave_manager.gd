@@ -293,8 +293,7 @@ func _spawn_enemy(entry: Dictionary, pos: Vector3) -> void:
 		return
 	var scene: PackedScene = SCENES.get(str(entry["type"]), SCENES["rouillard"])
 	var enemy := scene.instantiate() as Node3D
-	var growth := float(cfg.get("health_growth_per_wave", 0.12))
-	enemy.set("health_multiplier", 1.0 + growth * float(maxi(current_wave, 1) - 1))
+	enemy.set("health_multiplier", WaveComposer.health_multiplier(current_wave, cfg))  # R12
 	enemy.set("xp_scale", XpMath.value_tier(elapsed / 60.0, GameData.get_domain("progression")))
 	enemy.set("is_elite", bool(entry["elite"]))
 	enemy.set("affix", str(entry.get("affix", "")))
