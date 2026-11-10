@@ -197,15 +197,12 @@ func compose_wave(w: int, special: String, heroes: int) -> Array:
 	return WaveComposer.compose(w, special, heroes, cfg, enemy_cfg, Rng.stream("waves"), Rng.stream("spawns"))
 
 
-## F5 — plafond d'ennemis vivants selon le temps de partie.
+## F5 + F7 + R15 — plafond d'ennemis vivants selon le temps de partie (délègue à WaveSchedule).
 func max_alive() -> int:
-	var t := elapsed / 60.0
-	var ramp := clampf(t / float(cfg.get("max_alive_ramp_minutes", 20.0)), 0.0, 1.0)
-	var start := float(cfg.get("max_alive_start", 6))
-	var value := (start + (float(cfg.get("max_alive_end", 30)) - start) * ramp) * coop_scale(_hero_count())
+	var alive_mult := 1.0
 	if current_special != "":
-		value *= float((cfg["specials"][current_special] as Dictionary).get("alive_mult", 1.0))
-	return mini(roundi(value), int(cfg.get("max_alive_cap", 60)))
+		alive_mult = float((cfg["specials"][current_special] as Dictionary).get("alive_mult", 1.0))
+	return WaveSchedule.max_alive(elapsed / 60.0, _hero_count(), alive_mult, cfg)
 
 
 func _process_spawning(delta: float) -> void:
@@ -214,7 +211,7 @@ func _process_spawning(delta: float) -> void:
 	_group_timer -= delta
 	if _group_timer > 0.0:
 		return
-	var room := max_alive() - _alive_count() - _pending_spawns
+	var room := WaveSchedule.spawn_room(max_alive(), _alive_count(), _pending_spawns)
 	if room <= 0:
 		return
 	_group_timer = float(cfg.get("group_interval", 0.7))
@@ -276,7 +273,9 @@ func _spawn_enemy(entry: Dictionary, pos: Vector3) -> void:
 	var scene: PackedScene = SCENES.get(str(entry["type"]), SCENES["rouillard"])
 	var enemy := scene.instantiate() as Node3D
 	enemy.set("health_multiplier", WaveComposer.health_multiplier(current_wave, cfg))  # R12
-	enemy.set("xp_scale", XpMath.value_tier(elapsed / 60.0, GameData.get_domain("progression")))
+	# F7 : la valeur des gemmes est divisée par M(N) (l'XP par joueur ne gonfle pas en coop)
+	enemy.set("xp_scale", WaveSchedule.xp_scale(XpMath.value_tier(elapsed / 60.0, GameData.get_domain("progression")),
+			_hero_count(), cfg))
 	enemy.set("is_elite", bool(entry["elite"]))
 	enemy.set("affix", str(entry.get("affix", "")))
 	enemy.position = pos + Vector3(0.0, 0.3, 0.0)
