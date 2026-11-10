@@ -3,7 +3,8 @@ extends "res://src/gameplay/bosses/boss_base.gd"
 ##  - Charge sur rail : ligne rouge au sol, puis il fonce ; s'il percute un mur, il est sonné.
 ##  - Coup de marteau : onde de choc en anneau qui s'étend — SAUTE par-dessus ou dashe au travers.
 ##  - Appel au turbin : fait venir des Rouillards.
-## Phase 2 à 50 % : double onde, plus de renforts.
+## Phase 2 à 50 % : double onde, plus de renforts, charge enchaînée d'un coup de marteau (données `chain`).
+## Portée du marteau : `max_range` dans les données (filtrée par BossAttackSelector).
 
 var _charge_dir := Vector3.FORWARD
 var _charge_hit := false
@@ -13,10 +14,6 @@ var _hammer: Node3D
 
 func _boss_setup() -> void:
 	_hammer = get_node_or_null("Body/Hammer") as Node3D
-
-
-func _can_use(attack_id: String, dist: float) -> bool:
-	return not (attack_id == "hammer" and dist > 9.0)
 
 
 func _on_windup_start(attack_id: String) -> void:
