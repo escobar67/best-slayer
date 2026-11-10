@@ -80,6 +80,8 @@ func _ready() -> void:
 	_mat.albedo_color = BODY_COLORS.get(enemy_id, _mat.albedo_color)
 	Toon.stylize_material(_mat, {"outline": 0.03, "rim": 0.3, "rim_tint": 0.2})
 	_base_color = _mat.albedo_color
+	if not is_in_group("boss"):
+		preload("res://src/gameplay/enemies/enemy_shapes.gd").decorate(self, _mat)
 	if is_elite:
 		_make_elite()
 	# Croissance par vague et Élite : un modificateur multiplicatif étiqueté, comme les autres

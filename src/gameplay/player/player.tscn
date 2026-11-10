@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://src/gameplay/player/player.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://assets/models/characters/chr_fantassin_anim.glb" id="2_model"]
+[ext_resource type="Script" path="res://src/vfx/dash_trail.gd" id="9_trail"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -56,3 +57,6 @@ margin = 0.2
 
 [node name="Camera3D" type="Camera3D" parent="CameraPivot/SpringArm3D"]
 fov = 75.0
+
+[node name="DashTrail" type="Node3D" parent="."]
+script = ExtResource("9_trail")

@@ -6,6 +6,12 @@ extends Node3D
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
+const Toon := preload("res://src/core/toon.gd")
+const GHOST_SHADER := preload("res://assets/shaders/hero_ghost.gdshader")
+const BLADES_SCENE := "res://assets/models/characters/chr_fantassin_lames.glb"
+const ENERGY := Color(0.25, 0.95, 0.85)
+const VISUAL_SCALE := 1.35
+static var _cached_mesh: Mesh
 
 signal caught
 
@@ -25,27 +31,69 @@ var _travelled := 0.0
 var _life := 5.0
 var _hits: RefCounted = HitRegistry.new()
 var _spinner: Node3D
+var _blade: MeshInstance3D
+var _trail_timer := 0.0
 
 
 func _ready() -> void:
+	# Bible §5 : la lame boomerang EST la croix de lames du dos du Fantassin (métal sombre, fissures turquoise).
+	# Lame normale = la vraie croix ; lames de l'ultime = copies en pure énergie turquoise.
 	_spinner = Node3D.new()
 	add_child(_spinner)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.6, 0.15)
-	for i in 2:
-		var blade := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(1.1, 0.06, 0.22)
-		blade.mesh = box
-		blade.material_override = mat
-		blade.rotation.y = i * PI * 0.5
-		_spinner.add_child(blade)
+	var blade := MeshInstance3D.new()
+	blade.mesh = _blade_mesh()
+	var aabb := blade.mesh.get_aabb()
+	blade.rotation_degrees.x = -90.0       # à plat, tourne comme un shuriken
+	blade.position = Vector3(-aabb.get_center().x, 0.0, aabb.get_center().y) * VISUAL_SCALE
+	blade.scale = Vector3.ONE * VISUAL_SCALE
+	blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if from_ult else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if from_ult:
+		blade.material_override = _energy_material(0.95)
+	else:
+		Toon.stylize(blade, {"outline": 0.01, "rim": 0.5, "rim_tint": 0.4})
+		blade.material_overlay = _energy_material(0.35)
+	_spinner.add_child(blade)
+	_blade = blade
 	var light := OmniLight3D.new()
-	light.light_color = mat.albedo_color
+	light.light_color = ENERGY
 	light.light_energy = 1.2
 	light.omni_range = 3.0
 	add_child(light)
+
+
+func _process(delta: float) -> void:
+	# Traînée : copies figées de la lame qui s'éteignent (présentation seulement)
+	_trail_timer -= delta
+	if _trail_timer > 0.0 or _blade == null or not is_inside_tree():
+		return
+	_trail_timer = 0.025
+	var ghost := MeshInstance3D.new()
+	ghost.mesh = _blade.mesh
+	var mat := _energy_material(0.55 if not from_ult else 0.4)
+	ghost.material_override = mat
+	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	get_parent().add_child(ghost)
+	ghost.global_transform = _blade.global_transform
+	var tw := ghost.create_tween()
+	tw.tween_method(func(a: float) -> void: mat.set_shader_parameter("alpha", a), 0.55, 0.0, 0.18)
+	tw.tween_callback(ghost.queue_free)
+
+
+static func _blade_mesh() -> Mesh:
+	if _cached_mesh == null:
+		var scene := (load(BLADES_SCENE) as PackedScene).instantiate()
+		var mi := scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		_cached_mesh = mi.mesh
+		scene.free()
+	return _cached_mesh
+
+
+static func _energy_material(alpha: float) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = GHOST_SHADER
+	mat.set_shader_parameter("energy", ENERGY)
+	mat.set_shader_parameter("alpha", alpha)
+	return mat
 
 
 func recall() -> void:

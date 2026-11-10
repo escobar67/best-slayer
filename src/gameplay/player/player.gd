@@ -34,6 +34,9 @@ signal died
 signal respawned
 signal ultimate_changed(value: float, maximum: float)
 signal ultimate_used
+
+## Couleur d'énergie du Fantassin (bible §5 : fissures turquoise)
+const HERO_ENERGY := Color(0.25, 0.95, 0.85)
 ## Attaques spéciales : "dash" (attaque en dash), "plunge" (attaque sautée plongeante)
 signal special_attack(kind: String)
 signal plunge_landed(hits: int)
@@ -664,7 +667,18 @@ func _spawn_boomerang(dir: Vector3, primary: bool) -> void:
 	boomerang.global_position = global_position + Vector3(0.0, 1.1, 0.0) + dir * 0.8
 	if primary:
 		boomerang.connect("caught", _on_boomerang_caught)
+		# La croix quitte le dos du Fantassin pendant le vol (bible §5)
+		_set_back_blades_visible(false)
+		boomerang.tree_exited.connect(func() -> void: _set_back_blades_visible(true))
 	_boomerangs.append(boomerang)
+
+
+func _set_back_blades_visible(on: bool) -> void:
+	if not is_inside_tree():
+		return
+	var blades := get_node_or_null("Body/Model/Fantassin_Rig/Skeleton3D/mixamorig_Spine2/Lames") as Node3D
+	if blades:
+		blades.visible = on
 
 
 func _has_boomerang_out() -> bool:
@@ -677,7 +691,7 @@ func _has_boomerang_out() -> bool:
 func _on_boomerang_caught() -> void:
 	Audio.play("blade_catch", global_position)
 	_skill_cooldown_left *= 1.0 - skill_catch_refund
-	_flash(Color(1.0, 0.7, 0.2))
+	_flash(HERO_ENERGY)
 
 
 func get_dash_cooldown_ratio() -> float:
@@ -1086,7 +1100,9 @@ func _use_ultimate() -> void:
 	Audio.play("ultimate", global_position)
 	velocity.y = 5.0
 	_squash(Vector3(0.8, 1.3, 0.8))
-	_flash(Color(1.0, 0.6, 0.15))
+	_flash(HERO_ENERGY)
+	# Montée en charge : les fissures turquoise s'embrasent, colonne d'énergie autour du héros
+	Fx.ring(get_parent(), global_position, 1.6, Color(HERO_ENERGY, 0.9), float(u.get("windup", 0.3)))
 
 
 func _release_ultimate() -> void:
@@ -1104,7 +1120,8 @@ func _release_ultimate() -> void:
 		blade.set("from_ult", true)
 		get_parent().add_child(blade)
 		blade.global_position = global_position + Vector3(0.0, 1.1, 0.0) + dir * 0.8
-	Fx.ring(get_parent(), global_position, 4.0, Color(1.0, 0.6, 0.15, 0.95))
+	Fx.ring(get_parent(), global_position, 4.0, Color(HERO_ENERGY, 0.95))
+	Fx.ring(get_parent(), global_position, 7.0, Color(1.0, 0.55, 0.2, 0.6), 0.45)   # onde de rouille arrachée
 	add_shake(0.6)
 	_hit_stop(Feedback.ms("ultimate"))
 	ultimate_used.emit()
