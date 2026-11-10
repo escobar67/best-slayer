@@ -36,7 +36,8 @@
 		},
 		"enemies": {
 			"types": "dictionary",
-			"elite": "dictionary"
+			"elite": "dictionary",
+			"ai": "dictionary"
 		},
 		"bosses": {
 			"stagger": "dictionary",

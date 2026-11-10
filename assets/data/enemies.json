@@ -2,6 +2,12 @@
 	"schema_version": 1,
 	"min_telegraph": 0.4,
 	"prep_jitter": 0.15,
+	"ai": {
+		"spawn_time": 0.3,
+		"decision_interval": 3,
+		"out_of_arena_y": -5.0,
+		"out_of_arena_delay": 1.0
+	},
 	"elite": {
 		"health_mult": 5.0,
 		"damage_mult": 1.5,
@@ -18,16 +24,18 @@
 	"types": {
 		"rouillard": {
 			"health": 30, "speed": 4.0, "damage": 15, "armor": 0, "knockback_resist": 0.0, "xp": 2, "cost": 1.0,
-			"attack_trigger_range": 3.2, "windup": 0.55, "lunge_speed": 14.0, "lunge_time": 0.2, "recover": 0.7, "hit_radius": 1.3
+			"attack_trigger_range": 3.2, "windup": 0.55, "lunge_speed": 14.0, "lunge_time": 0.2, "recover": 0.7, "hit_radius": 1.3,
+			"stop_distance": 1.2, "knockback": 9.0
 		},
 		"cracheur": {
 			"health": 20, "speed": 3.5, "damage": 10, "armor": 0, "knockback_resist": 0.0, "xp": 2, "cost": 1.5,
-			"min_distance": 7.0, "max_distance": 12.0, "fire_interval": 2.4, "windup": 0.6, "projectile_speed": 11.0
+			"min_distance": 7.0, "max_distance": 12.0, "fire_interval": 2.4, "windup": 0.6, "projectile_speed": 11.0,
+			"recover": 0.4, "first_shot_delay": [1.0, 2.0], "fire_jitter": 0.2, "strafe_flip_chance": 0.3
 		},
 		"bastion": {
 			"health": 70, "speed": 2.8, "damage": 20, "armor": 40, "knockback_resist": 0.5, "xp": 5, "cost": 3.0,
 			"trigger_range": 2.6, "windup": 0.8, "slam_range": 2.2, "slam_half_angle": 45, "slam_knockback": 14.0,
-			"recover": 1.0, "shield_half_angle": 60, "shield_reduction": 0.8
+			"recover": 1.0, "slam_time": 0.15, "shield_half_angle": 60, "shield_reduction": 0.8
 		},
 		"petard": {
 			"health": 12, "speed": 6.0, "damage": 30, "armor": 0, "knockback_resist": 0.0, "xp": 1, "cost": 1.0,

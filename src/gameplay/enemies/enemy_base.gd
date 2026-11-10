@@ -2,6 +2,8 @@ extends CharacterBody3D
 ## Base commune à tous les ennemis (GDD IA ennemie) : vie, armure, recul, flash, barre de vie,
 ## Élites et affixes, ciblage, préparations télégraphiées, mort.
 ## Chaque type hérite de ce script et remplit _setup() et _think(). Valeurs : assets/data/enemies.json.
+## Squelette commun (story ia-001) : phases Apparition → Déplacement → Préparation → Active → Récupération,
+## Étourdi et Mort à tout moment (table : enemy_phases.gd). L'IA ne tourne que sur le serveur (ADR-0006).
 
 const Rng := preload("res://src/core/rng.gd")
 const Fx := preload("res://src/core/fx.gd")
@@ -11,8 +13,13 @@ const HazardScript := preload("res://src/gameplay/enemies/hazard.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
+const EnemyPhases := preload("res://src/gameplay/enemies/enemy_phases.gd")
+const Phase := EnemyPhases.Phase
 
 signal died(enemy: Node3D)
+## Changement de phase du squelette commun, avec le tick de début (envoyé aux clients pour synchroniser les télégraphes).
+## (Le GDD l'appelle `phase_changed` ; ce nom est déjà pris par les phases de PV des boss.)
+signal ai_phase_changed(phase: int, tick: int)
 
 ## Identifiant dans enemies.json
 @export var enemy_id := "rouillard"
@@ -55,12 +62,24 @@ var _base_color := Color.WHITE
 var prev_pos := Vector3.ZERO
 var _player: Node3D
 var _all_data := {}
+## Réglages communs de l'IA (enemies.json → "ai")
+var ai_cfg := {}
+
+## Phase courante du squelette commun, temps passé dedans, tick (moteur) de son début
+var ai_phase: int = Phase.SPAWN
+var phase_time := 0.0
+var phase_start_tick := 0
+## Ticks de simulation vécus depuis l'apparition (rythme de décision, déterministe)
+var ticks_alive := 0
+var _stun_left := 0.0
+var _below_arena_time := 0.0
 
 
 func _ready() -> void:
 	add_to_group("enemy")
 	_all_data = GameData.get_domain("enemies")
 	data = (_all_data.get("types", {}) as Dictionary).get(enemy_id, {})
+	ai_cfg = _all_data.get("ai", {})
 	max_health = float(data.get("health", 30.0))
 	move_speed = float(data.get("speed", 4.0))
 	damage = float(data.get("damage", 10.0))
@@ -79,6 +98,9 @@ func _ready() -> void:
 	health = max_health
 	_player = _find_target()
 	_setup()
+	phase_start_tick = Engine.get_physics_frames()
+	if not _uses_skeleton():
+		ai_phase = Phase.MOVE  # les boss ont leur propre machine (INTRO, CHOOSE…) : pas d'Apparition commune
 	# Apparition : petit "pop"
 	body.scale = Vector3.ONE * 0.1 * _visual_scale
 	create_tween().tween_property(body, "scale", Vector3.ONE * _visual_scale, 0.3) \
@@ -147,19 +169,78 @@ func _affix_color() -> Color:
 func _physics_process(delta: float) -> void:
 	if is_dead:
 		return
+	if not Rng.is_authority():
+		return  # ADR-0006 : un client ne décide rien ; il affiche l'état reçu du serveur
 	if not is_on_floor():
 		velocity.y -= gravity * 2.0 * delta
+	phase_time += delta
 	if not is_instance_valid(_player) or bool(_player.get("_dead")):
 		_player = _find_target()
 	_knockback = _knockback.move_toward(Vector3.ZERO, 30.0 * delta)
-	var desired := _think(delta)
+	var desired := Vector3.ZERO
+	match ai_phase:
+		Phase.SPAWN:
+			if phase_time >= float(ai_cfg.get("spawn_time", 0.3)):
+				set_phase(Phase.MOVE)
+		Phase.STUNNED:
+			_stun_left -= delta
+			if _stun_left <= 0.0:
+				set_phase(Phase.MOVE)
+		_:
+			desired = _think(delta)
 	velocity.x = desired.x + _knockback.x
 	velocity.z = desired.z + _knockback.z
 	var before := global_position
 	move_and_slide()
 	prev_pos = before
-	if global_position.y < -5.0:
-		_die(false)
+	ticks_alive += 1
+	_check_out_of_arena(delta)
+
+
+## Tué sans gemme après `out_of_arena_delay` s sous la limite (GDD, Edge Cases).
+func _check_out_of_arena(delta: float) -> void:
+	if global_position.y < float(ai_cfg.get("out_of_arena_y", -5.0)):
+		_below_arena_time += delta
+		if _below_arena_time >= float(ai_cfg.get("out_of_arena_delay", 1.0)):
+			_die(false)
+	else:
+		_below_arena_time = 0.0
+
+
+# --- Squelette commun ----------------------------------------------------------
+
+## Passe dans la phase `p` si la table le permet. Renvoie false (et ne change rien) sinon.
+func set_phase(p: int) -> bool:
+	if p != Phase.STUNNED and p == ai_phase:
+		return true
+	if not EnemyPhases.can_transition(ai_phase, p):
+		push_warning("%s : transition refusée %s → %s" % [enemy_id, EnemyPhases.name_of(ai_phase), EnemyPhases.name_of(p)])
+		return false
+	ai_phase = p
+	phase_time = 0.0
+	phase_start_tick = Engine.get_physics_frames()
+	_on_phase_entered(p)
+	ai_phase_changed.emit(p, phase_start_tick)
+	return true
+
+
+## Étourdit l'ennemi `duration` s (effet de Combat) : immobile, sans attaque, puis retour en Déplacement.
+func stun(duration: float) -> void:
+	if is_dead or duration <= 0.0 or not _uses_skeleton():
+		return
+	var already := ai_phase == Phase.STUNNED
+	if set_phase(Phase.STUNNED):
+		_stun_left = maxf(_stun_left, duration) if already else duration
+
+
+## Vrai un tick sur `decision_interval` (R11 : décisions à 20 Hz, mouvement à 60 Hz).
+func is_decision_tick() -> bool:
+	return EnemyPhases.is_decision_tick(ticks_alive, int(ai_cfg.get("decision_interval", 3)))
+
+
+## Les boss gardent leur propre machine à états (GDD Boss scriptés) : pas d'Apparition ni d'Étourdi communs.
+func _uses_skeleton() -> bool:
+	return not is_in_group("boss")
 
 
 # --- À remplir par chaque type d'ennemi ---------------------------------------
@@ -171,6 +252,13 @@ func _setup() -> void:
 ## Renvoie la vitesse horizontale voulue pour cette frame
 func _think(_delta: float) -> Vector3:
 	return Vector3.ZERO
+
+
+## Appelé à chaque entrée dans une phase. Par défaut, efface le télégraphe (lueur, gonflement) hors Préparation.
+func _on_phase_entered(p: int) -> void:
+	if p != Phase.WINDUP and p != Phase.DEAD and _mat != null:
+		set_glow(0.0)
+		body.scale = Vector3.ONE * _visual_scale
 
 
 ## Appelé quand un coup ne tue pas. effective_knockback = recul après résistance.
@@ -324,6 +412,8 @@ func _die(killed_by_hero := true) -> void:
 	if is_dead:
 		return
 	is_dead = true
+	if _uses_skeleton():
+		set_phase(Phase.DEAD)
 	remove_from_group("enemy")
 	collision_layer = 0
 	collision_mask = 0
