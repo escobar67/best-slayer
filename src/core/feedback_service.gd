@@ -4,6 +4,8 @@ extends Node
 ## flux de hasard de gameplay. Les décisions (cumul des arrêts, trauma) vivent dans des modèles purs testés :
 ##   - HitstopModel (R6, F3) : arrêts prolongés au plus long, plafond glissant 120 ms/s ;
 ##   - ShakeModel (R7, F2)   : trauma plafonné à 1, s'atténue au carré, roulis ≤ 2°.
+##   - DamageNumberModel (R2, R5) : couleurs par type, regroupement des chiffres.
+##   - ReadabilityModel (R3, R4, F1) : budget de lisibilité par priorité (P1 jamais réduit).
 ##
 ## Exemple :
 ##   Feedback.hitstop(Feedback.ms("heavy"), [hero_body, camera, enemy_body])
@@ -13,6 +15,7 @@ const GameData := preload("res://src/core/game_data.gd")
 const HitstopModel := preload("res://src/core/feedback/hitstop_model.gd")
 const ShakeModel := preload("res://src/core/feedback/shake_model.gd")
 const DamageNumberModel := preload("res://src/core/feedback/damage_number_model.gd")
+const ReadabilityModel := preload("res://src/core/feedback/readability_model.gd")
 
 ## Contenu de assets/data/feedback.json (lecture seule).
 var cfg := {}
@@ -26,6 +29,7 @@ var _roll_camera: Camera3D = null
 var _numbers: RefCounted
 ## target_id -> Label3D du chiffre ouvert (regroupement R5)
 var _labels := {}
+var _readability: RefCounted
 
 
 func _ready() -> void:
@@ -35,6 +39,21 @@ func _ready() -> void:
 	_roll = ShakeModel.new(float(cfg.get("shake_max_offset", 0.35)), float(cfg.get("shake_max_roll_deg", 2.0)),
 			float(cfg.get("shake_decay_per_s", 2.5)))
 	_numbers = DamageNumberModel.new(float(_ncfg().get("merge_window_s", 0.25)))
+	_readability = ReadabilityModel.new(cfg.get("readability", {}))
+
+
+## Déclare un effet visuel de priorité `priority` (1 télégraphe … 4 ambiance) qui vivra `duration_s` ; renvoie
+## l'échelle à lui appliquer (1 normal, 0,5 réduit, 0 = ne pas l'afficher). F1 : P1 jamais réduit.
+##   var s := Feedback.register_effect(3, 0.3)
+func register_effect(priority: int, duration_s: float) -> float:
+	if _readability == null:
+		return 1.0
+	return _readability.register(priority, Time.get_ticks_msec() / 1000.0, duration_s)
+
+
+## Niveau de réduction courant (0 normal, 1 ambiance réduite, 2 surcharge).
+func readability_level() -> int:
+	return _readability.update(Time.get_ticks_msec() / 1000.0) if _readability != null else 0
 
 
 ## Durée d'arrêt (ms) d'un type de coup : "hit", "heavy", "hurt", "ultimate".
@@ -98,7 +117,10 @@ func _ncfg() -> Dictionary:
 
 ## Fenêtre de regroupement courante (R5 ; élargie quand l'écran est surchargé, F1).
 func merge_window() -> float:
-	return float(_ncfg().get("merge_window_s", 0.25))
+	var normal := float(_ncfg().get("merge_window_s", 0.25))
+	if _readability == null:
+		return normal
+	return _readability.merge_window(normal, float(_ncfg().get("merge_window_overload_s", 0.5)))
 
 
 ## Chiffre de dégâts au-dessus de `target` (R2, R5). `type` : physique/feu/foudre/faille ; `raw` = dégâts bruts
@@ -124,6 +146,8 @@ func number(target: Node3D, pos: Vector3, amount: float, type := "physique", cri
 		var grow := minf(1.0 + float(n.get("merge_grow_per_hit", 0.08)) * (int(r["hits"]) - 1),
 				float(n.get("merge_grow_max", 1.6)))
 		_animate_number(label, grow, true)
+		return
+	if register_effect(3, float(n.get("life_s", 0.6))) <= 0.0:
 		return
 	label = Label3D.new()
 	label.text = text
