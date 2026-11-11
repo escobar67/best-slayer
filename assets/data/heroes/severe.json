@@ -64,5 +64,22 @@
   },
   "passive": {
     "name": "Braise royale"
+  },
+  "levitation": {
+    "_doc": "Sévère flotte : pas de marche ni de saut. hover_height = hauteur du modèle au-dessus du sol (visuel). Élévation : vitesse initiale et gravité propres (même hauteur qu'un saut, montée plus lente), chute plafonnée. air_cast = attaque aérienne (durées en ticks à 60 Hz).",
+    "hover_height": 0.22,
+    "bob_height": 0.035,
+    "rise_velocity": 5.4,
+    "gravity_multiplier": 1.0,
+    "fall_speed_max": 3.4,
+    "air_cast": {
+      "hover_ticks": 26,
+      "impact_tick": 13,
+      "damage": 28.0,
+      "knockback": 14.0,
+      "radius": 3.4,
+      "descent_speed": 1.2,
+      "shake": 0.45
+    }
   }
 }

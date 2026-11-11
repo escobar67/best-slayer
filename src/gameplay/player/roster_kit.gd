@@ -206,14 +206,25 @@ func on_melee_hit(target: Node3D, finisher: bool) -> void:
 		Fx.ring(player.get_parent(), target.global_position, 0.8, Color(accent, 0.78), 0.3)
 
 
+## Début de l'attaque aérienne de Sévère : les croissants plongent vers le sol sous elle en `impact_time` s.
+func severe_air_cast_begin(impact_time: float) -> void:
+	crescents.slam(_floor_point(player.global_position), impact_time)
+	Audio.play("severe_outils", player.global_position)
+
+
+## Onde de choc de l'attaque aérienne de Sévère, centrée au sol sous elle. Renvoie le nombre d'ennemis touchés.
 func severe_plunge() -> int:
-	var center: Vector3 = player.global_position
-	var radius := 3.4
-	Fx.ring(player.get_parent(), center, radius, Color(1.0, 0.34, 0.10, 0.95), 0.35)
-	Fx.ring(player.get_parent(), center, radius * 0.55, Color(1.0, 0.68, 0.19, 0.9), 0.20)
+	var cfg: Dictionary = Roster.data(id).get("levitation", {}).get("air_cast", {})
+	var center := _floor_point(player.global_position)
+	var radius := float(cfg.get("radius", 3.4))
+	Fx.ring(player.get_parent(), center, radius * 0.45, Color(1.0, 0.80, 0.30, 0.95), 0.16)
+	Fx.ring(player.get_parent(), center, radius * 0.75, Color(1.0, 0.55, 0.16, 0.9), 0.26)
+	Fx.ring(player.get_parent(), center, radius, Color(1.0, 0.34, 0.10, 0.95), 0.38)
+	Audio.play("severe_onde", center)
 	var hits := 0
 	for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
-		if Combat.hit(enemy, 28.0, center, 14.0, player._hero_opts({"tag": "plunge", "type": "feu", "area": true})) > 0:
+		if Combat.hit(enemy, float(cfg.get("damage", 28.0)), center, float(cfg.get("knockback", 14.0)),
+				player._hero_opts({"tag": "plunge", "type": "feu", "area": true})) > 0:
 			hits += 1
 	_detonate_braise_at(center)
 	return hits

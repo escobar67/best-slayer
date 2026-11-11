@@ -8,7 +8,7 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const ULTIMATE_HIT := 3
 const FINISHER_DAMAGE_PER_EXTRA := 8.0
 
-enum Phase { ORBIT, OUTBOUND, PARKED, SPLIT, CHARGING, ULTIMATE, RETURNING }
+enum Phase { ORBIT, OUTBOUND, PARKED, SPLIT, CHARGING, ULTIMATE, RETURNING, SLAM }
 
 class Fragment:
 	var mesh: Node3D
@@ -42,6 +42,7 @@ var _cone_direction := Vector3.FORWARD
 var _cone_config: Dictionary
 var _cone_elapsed := 0.0
 var _cone_hits := HitRegistry.new()
+var _slam_time := 0.2
 
 
 func setup(player: CharacterBody3D, model: Node3D, attack: Dictionary,
@@ -52,7 +53,7 @@ func setup(player: CharacterBody3D, model: Node3D, attack: Dictionary,
 	_clip_path = clip_path
 	_on_hit = on_hit
 	_on_split = on_split
-	var original := model.get_node("Croissant") as Node3D
+	var original := model.find_child("Croissant", true, false) as Node3D
 	_pieces = original.find_children("Fragment*", "MeshInstance3D", false, false)
 	set_extra_fragments(0)
 	original.hide()
@@ -129,6 +130,19 @@ func cast(step: int, direction: Vector3) -> void:
 	reserve(fragment.hold - 0.10)
 
 
+## Attaque aérienne : les croissants disponibles (en orbite) piquent vers `ground` en `duration` secondes,
+## puis reviennent. Purement visuel : les dégâts de l'onde sont appliqués par le kit.
+func slam(ground: Vector3, duration: float) -> void:
+	_slam_time = maxf(duration, 0.05)
+	var right := _body.global_basis.x.normalized()
+	for fragment in _fragments:
+		if fragment.phase != Phase.ORBIT:
+			continue
+		var start := fragment.mesh.global_position
+		var finish := ground + right * fragment.side * (0.55 + 0.35 * fragment.orbit_offset) + Vector3.UP * 0.12
+		_trajectory(fragment, Phase.SLAM, start, start + Vector3.UP * 1.1 + right * fragment.side * 0.5, finish)
+
+
 func tick(delta: float) -> void:
 	_clock += delta
 	if is_instance_valid(_cone):
@@ -137,7 +151,7 @@ func tick(delta: float) -> void:
 		_start_split()
 	for i in _fragments.size():
 		var fragment := _fragments[i]
-		var moving := fragment.phase in [Phase.OUTBOUND, Phase.SPLIT, Phase.CHARGING, Phase.ULTIMATE]
+		var moving := fragment.phase in [Phase.OUTBOUND, Phase.SPLIT, Phase.CHARGING, Phase.ULTIMATE, Phase.SLAM]
 		fragment.mesh.show()
 		fragment.mesh.rotate_object_local(Vector3.FORWARD, delta * (4.0 if fragment.phase == Phase.PARKED else 11.0))
 		fragment.elapsed += delta
@@ -163,6 +177,12 @@ func tick(delta: float) -> void:
 			Phase.ULTIMATE:
 				var progress := clampf(fragment.elapsed / float(_cone_config["travel_time"]), 0.0, 1.0)
 				fragment.mesh.global_position = _curve(fragment.start, fragment.control, fragment.end, progress)
+				if progress >= 1.0:
+					_begin_return(fragment)
+			Phase.SLAM:
+				var progress := clampf(fragment.elapsed / _slam_time, 0.0, 1.0)
+				# départ retenu puis piqué : les outils s'arment au-dessus d'elle avant de frapper le sol
+				fragment.mesh.global_position = _curve(fragment.start, fragment.control, fragment.end, progress * progress)
 				if progress >= 1.0:
 					_begin_return(fragment)
 			Phase.RETURNING:
