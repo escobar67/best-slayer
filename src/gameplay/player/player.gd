@@ -17,9 +17,14 @@ const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
+const Roster := preload("res://src/gameplay/player/hero_roster.gd")
+const RosterKit := preload("res://src/gameplay/player/roster_kit.gd")
+const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
 
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
 @export var hero_id := "fantassin"
+@export var use_roster_selection := false
+var _roster_kit: RefCounted
 
 signal dashed(direction: Vector3)
 signal jumped
@@ -33,6 +38,7 @@ signal item_added(item: Dictionary)
 signal died
 signal respawned
 signal ultimate_changed(value: float, maximum: float)
+signal ultimate_windup(duration: float)
 signal ultimate_used
 
 ## Couleur d'énergie du Fantassin (bible §5 : fissures turquoise)
@@ -40,6 +46,7 @@ const HERO_ENERGY := Color(0.25, 0.95, 0.85)
 ## Attaques spéciales : "dash" (attaque en dash), "plunge" (attaque sautée plongeante)
 signal special_attack(kind: String)
 signal plunge_landed(hits: int)
+signal combo_cue(kind: String)
 
 @export_group("Vie")
 @export var max_health := 100.0
@@ -111,6 +118,8 @@ var _dead := false
 var _hurt_ticks := 0
 var _stagger_ticks := 0
 var _dash_ticks_left := 0
+var _ram_armed := false
+var _ram_cfg: Dictionary = {}
 ## GDD Contrôleur : dash en ticks (9 par défaut), un seul dash aérien rechargé à l'atterrissage, coyote time
 @export var dash_ticks := 9
 var _air_dash_used := false
@@ -127,6 +136,12 @@ var _dash_cooldown_left := 0.0
 var _dash_direction := Vector3.FORWARD
 var _attack_dir := Vector3.FORWARD
 var _attack_buffered := false
+var _dash_strike_connected := false
+var _manual_recall := false
+var _return_cut_ticks := 0
+var _return_cut := false
+var _pending_combo_link := ""
+var _combo_link := ""
 var _combo_step := -1
 ## Déroulé de l'attaque en ticks (GDD Combat F3/F4)
 var _attack_runner: RefCounted = AttackRunner.new()
@@ -138,6 +153,9 @@ var _shake := 0.0
 var _body_mat: StandardMaterial3D
 var _slash_side := 1.0
 const SwordArc := preload("res://src/vfx/sword_arc.gd")
+const FantassinSword := preload("res://src/gameplay/player/fantassin_sword.gd")
+var _sword_energy: StandardMaterial3D
+var _sword_pulse: Tween
 ## Attaque en dash (« percée ») : le héros garde l'élan du dash et traverse les ennemis
 var _strike_ticks_left := 0
 var _strike_recover := 0
@@ -156,15 +174,48 @@ var _damage_taken_acc := 0.0
 func _ready() -> void:
 	add_to_group("player")
 	_setup_input_map()
+	hero_id = Roster.valid_id(MatchSettings.hero if use_roster_selection else hero_id)
+	_load_hero()
+	match hero_id:
+		"breche":
+			_ram_cfg = hero.get("dash", {})
+			dash_speed = float(_ram_cfg["speed"])
+			dash_ticks = int(_ram_cfg["ticks"])
+		"severe":
+			dash_speed = 21.0
+			dash_ticks = 9
+			_dash_attack_cfg.merge({"damage": 20.0, "knockback": 7.0, "strike_speed": 20.0, "strike_ticks": 9, "hit_radius": 1.6, "recover_ticks": 7}, true)
+		"demain_9":
+			dash_speed = 30.0
+			dash_ticks = 10
+			_dash_attack_cfg.merge({"knockback": 4.0, "strike_speed": 34.0, "strike_ticks": 10, "hit_radius": 0.9, "recover_ticks": 4}, true)
 	var model := get_node_or_null("Body/Model")
-	if model != null:
+	if hero_id != "fantassin":
+		_roster_kit = RosterKit.new(self, hero_id, hero)
+		var scene: PackedScene = Roster.MODELS[hero_id]
+		var visual := scene.instantiate() as Node3D
+		if model != null:
+			body.remove_child(model)
+			model.queue_free()
+		visual.name = "Model"
+		body.add_child(visual)
+		_model_mats = Toon.stylize(visual, {"outline": 0.009, "rim": 0.38})
+		if hero_id == "severe":
+			_roster_kit.setup_crescents(visual)
+		$DashTrail.set_model(visual, Roster.COLORS[hero_id])
+		var roster_animator := RosterAnimator.new()
+		add_child(roster_animator)
+		roster_animator.setup(self, visual, _roster_kit)
+	elif model != null:
 		_model_mats = Toon.stylize(model, {"outline": 0.012, "brightness": 1.45, "rim": 0.6, "rim_tint": 0.25})
-		_tone_sword(model)
+		_fit_sword(model)
 		var animator := preload("res://src/gameplay/player/hero_animator.gd").new()
 		animator.name = "HeroAnimator"
 		add_child(animator)
 		animator.setup(self, model)
 	Combat.events().killed.connect(_on_combat_killed)
+	if hero_id == "demain_9":
+		Combat.events().hit_landed.connect(_on_runner_hit)
 	if is_local:
 		_local_input = LocalInputScript.new()
 		_local_input.name = "LocalInput"
@@ -172,14 +223,14 @@ func _ready() -> void:
 		add_child(_local_input)
 	shake_strength = 0.35 * float(_setting_gameplay("screen_shake", 1.0))
 	_progression = GameData.get_domain("progression")
-	_load_hero()
 	_build_stat_block()
 	health = max_health
+	if hub_mode:
+		ult_charge = ult_max()
 	spring_arm.add_excluded_object(get_rid())
 	spring_arm.rotation.x = deg_to_rad(start_pitch_deg)
 	_base_fov = camera.fov
 	_body_mat = ($Body/Mesh as MeshInstance3D).get_surface_override_material(0) as StandardMaterial3D
-	_build_slash()
 
 
 ## Entrées (ADR-0010)
@@ -209,7 +260,11 @@ func stat(key: String) -> float:
 
 func _build_stat_block() -> void:
 	var st: Dictionary = hero.get("stats", {})
-	stat_block = StatCatalog.create_block({"max_health": max_health, "armor": float(st.get("armor", 0.0))})
+	var base := {"max_health": max_health, "armor": float(st.get("armor", 0.0))}
+	for key in ["crit_chance", "knockback_resist"]:
+		if st.has(key):
+			base[key] = float(st[key])
+	stat_block = StatCatalog.create_block(base)
 	stat_block.stat_changed.connect(_on_stat_changed)
 
 
@@ -270,10 +325,13 @@ func _physics_process(delta: float) -> void:
 		return
 
 	stat_block.tick()
+	if _roster_kit:
+		_roster_kit.tick(delta)
 	_dash_cooldown_left = maxf(_dash_cooldown_left - delta, 0.0)
 	_hurt_ticks = maxi(_hurt_ticks - 1, 0)
 	_stagger_ticks = maxi(_stagger_ticks - 1, 0)
 	_plunge_recover = maxi(_plunge_recover - 1, 0)
+	_return_cut_ticks = maxi(_return_cut_ticks - 1, 0)
 	if not is_dashing:
 		_ticks_since_dash += 1
 	_skill_cooldown_left = maxf(_skill_cooldown_left - delta, 0.0)
@@ -281,7 +339,10 @@ func _physics_process(delta: float) -> void:
 		_ult_windup_left -= delta
 		if _ult_windup_left < 0.0:
 			_release_ultimate()
-	if frame.has(InputFrame.ATTACK):
+	var ram_input: bool = (hero_id == "breche" and not is_dashing and frame.has(InputFrame.DASH)
+		and _dash_cooldown_left <= 0.0 and _stagger_ticks <= 0 and not _breche_locked()
+		and (is_on_floor() or not _air_dash_used))
+	if frame.has(InputFrame.ATTACK) and not ram_input:
 		_request_attack()
 	if frame.has(InputFrame.SKILL):
 		_use_skill()
@@ -292,7 +353,7 @@ func _physics_process(delta: float) -> void:
 	if _strike_ticks_left > 0:
 		_process_dash_strike()
 	elif is_dashing:
-		if frame.has(InputFrame.JUMP) and _can_jump():
+		if frame.has(InputFrame.JUMP) and _can_jump() and not _ram_armed:
 			_end_dash()          # saut pendant le dash : le dash s'arrête, l'élan horizontal est gardé
 			_do_jump()
 		else:
@@ -304,11 +365,16 @@ func _physics_process(delta: float) -> void:
 		if _plunging:
 			velocity.y = -float(_plunge_cfg["fall_speed"])
 		if frame.has(InputFrame.DASH) and _dash_cooldown_left <= 0.0 and _stagger_ticks <= 0 \
-				and (is_on_floor() or not _air_dash_used):
+				and (is_on_floor() or not _air_dash_used) and not _breche_locked() and not _runner_locked() and not _severe_casting():
 			_cancel_attack()  # dash-cancel : on garde le combo en cours (technique avancée)
 			_start_dash(input_dir)
+			if ram_input and frame.has(InputFrame.ATTACK):
+				_request_attack()
 
+	var dash_start := global_position
 	move_and_slide()
+	if is_dashing and hero_id == "breche":
+		_finish_ram_tick(dash_start)
 
 	if _plunging and is_on_floor():
 		_plunge_land()
@@ -335,7 +401,7 @@ func _physics_process(delta: float) -> void:
 ## Saut (règle « à la Smash ») : au sol, ou en l'air tant que le saut n'a pas été consommé depuis le dernier
 ## contact avec le sol — tomber d'une plateforme sans sauter garde le saut, même après un dash.
 func _can_jump() -> bool:
-	return _stagger_ticks <= 0 and not _plunging and _plunge_recover <= 0 and (is_on_floor() or not _jumped_since_floor)
+	return _stagger_ticks <= 0 and not _breche_locked() and not _runner_locked() and not _severe_casting() and not _plunging and _plunge_recover <= 0 and (is_on_floor() or not _jumped_since_floor)
 
 
 func _do_jump() -> void:
@@ -352,7 +418,7 @@ func _process_movement(delta: float, input_dir: Vector3, jump_pressed := false) 
 		velocity.y -= gravity * gravity_multiplier * delta
 
 	var speed := move_speed * stat("move_speed_mult") * (attack_move_factor if is_attacking else 1.0)
-	if _plunge_recover > 0 or _strike_recover > 0:
+	if _plunge_recover > 0 or _strike_recover > 0 or _breche_locked() or _severe_casting():
 		speed = 0.0
 	var target := input_dir * speed
 	var accel := acceleration if is_on_floor() else acceleration * air_control
@@ -370,14 +436,24 @@ func _dash_cooldown_total() -> float:
 	return dash_cooldown * stat("dash_cooldown_mult")
 
 
+func refund_dash_cooldown(fraction: float) -> void:
+	_dash_cooldown_left = maxf(0.0, _dash_cooldown_left - _dash_cooldown_total() * fraction)
+
+
 func _start_dash(input_dir: Vector3) -> void:
 	_dash_direction = input_dir if input_dir.length() > 0.1 else -body.global_basis.z
 	_dash_direction.y = 0.0
 	_dash_direction = _dash_direction.normalized()
 	is_dashing = true
 	Audio.play("dash", global_position)
+	if hero_id != "fantassin":
+		Fx.ring(get_parent(), global_position, 1.4 if hero_id == "breche" else 0.65, Color(Roster.COLORS[hero_id], 0.8))
 	_plunging = false
 	_dash_ticks_left = dash_ticks
+	if hero_id == "breche":
+		_ram_armed = false
+		_roster_kit.begin_ram()
+		velocity = _dash_direction * dash_speed
 	if not is_on_floor():
 		_air_dash_used = true
 	_dash_cooldown_left = _dash_cooldown_total()
@@ -391,11 +467,40 @@ func _start_dash(input_dir: Vector3) -> void:
 	dashed.emit(_dash_direction)
 
 
-func _process_dash(delta: float) -> void:
-	_dash_ticks_left -= 1
+func _process_dash(_delta: float) -> void:
 	velocity = _dash_direction * dash_speed
+	if hero_id == "breche":
+		return
+	_dash_ticks_left -= 1
 	if _dash_ticks_left <= 0:
 		_end_dash()
+
+
+func _finish_ram_tick(start: Vector3) -> void:
+	_roster_kit.ram_segment(start, global_position, _ram_cfg)
+	_dash_ticks_left -= 1
+	if _dash_ticks_left > 0 and not is_on_wall():
+		return
+	_end_dash()
+	if _ram_armed:
+		_ram_armed = false
+		_plunge_recover = int(_dash_attack_cfg["recover_ticks"])
+		velocity.x = 0.0
+		velocity.z = 0.0
+		special_attack.emit("ram_impact")
+		_roster_kit.ram_burst(_dash_attack_cfg)
+
+
+func _breche_locked() -> bool:
+	return hero_id == "breche" and (_plunge_recover > 0 or _ult_windup_left >= 0.0)
+
+
+func _severe_casting() -> bool:
+	return hero_id == "severe" and _ult_windup_left >= 0.0
+
+
+func _runner_locked() -> bool:
+	return hero_id == "demain_9" and _strike_recover > 0 and not _dash_strike_connected
 
 
 func _end_dash() -> void:
@@ -408,14 +513,20 @@ func _end_dash() -> void:
 # --- Attaque ------------------------------------------------------------------
 
 func _request_attack() -> void:
-	if _dead or _stagger_ticks > 0 or _plunging or _plunge_recover > 0:
+	if _dead or _stagger_ticks > 0 or _plunging or _plunge_recover > 0 or _breche_locked() or _severe_casting():
+		return
+	if hero_id == "breche" and is_dashing:
+		if not _ram_armed:
+			_ram_armed = true
+			special_attack.emit("dash")
 		return
 	# Attaque en dash : pendant le dash, ou juste après (fenêtre courte) au sol
-	if is_dashing or (_ticks_since_dash <= int(_dash_attack_cfg["window_ticks"]) and not is_attacking):
+	if is_dashing or (hero_id != "breche" and _ticks_since_dash <= int(_dash_attack_cfg["window_ticks"]) and not is_attacking):
 		_start_dash_attack()
 		return
 	# Attaque sautée : en l'air, le héros plonge et frappe la zone à l'atterrissage
-	if not is_on_floor() and _ticks_since_floor >= 4 and not is_attacking:   # vraiment en l'air (pas une petite marche)
+	var airborne_ticks := 1 if hero_id == "severe" and _jumped_since_floor else 4
+	if not is_on_floor() and _ticks_since_floor >= airborne_ticks and not is_attacking:
 		_start_plunge()
 		return
 	if is_attacking:
@@ -433,6 +544,9 @@ func _start_dash_attack() -> void:
 	_ticks_since_dash = 999   # une seule attaque en dash par dash
 	_attack_buffered = false
 	_special_kind = "dash"
+	_dash_strike_connected = false
+	_pending_combo_link = ""
+	_consume_return_cut()
 	_combo_step = -1
 	_attack_runner.close_combo()
 	is_attacking = true
@@ -460,27 +574,34 @@ func _process_dash_strike() -> void:
 	var hit_count := 0
 	var hit_bodies: Array = []
 	var any_crit := false
+	var damage := float(_dash_attack_cfg["damage"]) + _return_cut_bonus()
 	for node in HitQuery.sweep(get_world_3d(), from, to, float(_dash_attack_cfg.get("hit_radius", 1.3)), HitQuery.LAYER_ENEMY, [self]):
 		if not _swing_hits.try_register(node):
 			continue
 		var crit := Combat.roll_crit(stat("crit_chance"))
 		any_crit = any_crit or crit
-		var landed := Combat.hit(node, float(_dash_attack_cfg["damage"]), global_position - _attack_dir,
-				float(_dash_attack_cfg["knockback"]), _hero_opts({"is_crit": crit, "tag": "dash_attack"}))
+		var landed := Combat.hit(node, damage, global_position - _attack_dir,
+				float(_dash_attack_cfg["knockback"]),
+				_hero_opts({"is_crit": crit, "tag": "dash_attack", "recall_charged": _return_cut}))
 		if landed <= 0:
 			continue
+		if _roster_kit:
+			_roster_kit.on_dash_hit(node)
 		_add_rust(node)
 		var eb := node.get_node_or_null("Body")
 		if eb:
 			hit_bodies.append(eb)
 		hit_count += 1
 	if hit_count > 0:
+		_dash_strike_connected = true
 		add_ult_charge(float(hero.get("ultimate", {}).get("gain_hit", 1.0)) * hit_count)
 		Audio.play("hit", global_position)
 		_hit_stop(Feedback.ms("heavy") if any_crit else Feedback.ms("hit"), hit_bodies)
 		add_shake(0.3)
 	if _strike_ticks_left <= 0:
 		_strike_recover = int(_dash_attack_cfg.get("recover_ticks", 8))
+		if hero_id == "demain_9" and not _dash_strike_connected:
+			_strike_recover = int(_dash_attack_cfg["miss_recover_ticks"])
 		velocity.x = _attack_dir.x * move_speed * 0.5
 		velocity.z = _attack_dir.z * move_speed * 0.5
 
@@ -492,6 +613,12 @@ func _process_strike_recover() -> void:
 	if _strike_recover <= 0 and _special_kind == "dash":
 		is_attacking = false
 		_special_kind = ""
+		_return_cut = false
+		if _dash_strike_connected:
+			_combo_step = 0
+			_attack_runner.cancel(true)
+			_pending_combo_link = "dash"
+			combo_cue.emit("dash_followup")
 		if _attack_buffered:
 			_attack_buffered = false
 			_start_attack()
@@ -511,11 +638,27 @@ func _plunge_land() -> void:
 	_plunging = false
 	_plunge_recover = int(_plunge_cfg["recover_ticks"])
 	var radius := float(_plunge_cfg["radius"])
-	var hits := _damage_area(global_position, radius, float(_plunge_cfg["damage"]), float(_plunge_cfg["knockback"]), "plunge")
-	Fx.ring(get_parent(), global_position, radius, Color(0.2, 1.0, 0.85, 0.9))
+	var hits: int = _roster_kit.severe_plunge() if hero_id == "severe" else \
+		_damage_area(global_position, radius, float(_plunge_cfg["damage"]), float(_plunge_cfg["knockback"]), "plunge")
+	if hero_id == "breche":
+		_roster_kit.show_plunge(radius)
+	elif hero_id == "demain_9":
+		Fx.ring(get_parent(), global_position, radius, Color(0.74, 0.96, 0.30, 0.9), 0.22)
+		if hits == 0:
+			_plunge_recover += 6
+	elif hero_id != "severe":
+		Fx.ring(get_parent(), global_position, radius, Color(0.2, 1.0, 0.85, 0.9))
+		_pulse_sword(4.2)
 	add_shake(0.6)
 	Audio.play("finisher" if hits > 0 else "boss_slam", global_position)
 	if hits > 0:
+		# Une plongée réussie ouvre le dernier coup du combo après l'atterrissage.
+		if hero_id != "severe":
+			_combo_step = combo_damage.size() - 2
+			_attack_runner.cancel(true)
+			_attack_runner.combo_window_left = maxi(_attack_runner.combo_window_left, _plunge_recover + 14)
+			_pending_combo_link = "plunge"
+			combo_cue.emit("plunge_followup")
 		add_ult_charge(float(hero.get("ultimate", {}).get("gain_hit", 1.0)) * hits)
 		_hit_stop(Feedback.ms("heavy"))
 	velocity.x = 0.0
@@ -525,10 +668,19 @@ func _plunge_land() -> void:
 
 func _start_attack() -> void:
 	_attack_buffered = false
-	if _attack_runner.combo_window_left > 0:
-		_combo_step = (_combo_step + 1) % combo_damage.size()
-	else:
-		_combo_step = 0
+	if hero_id == "severe":
+		var crescent_step: int = _roster_kit.crescents.next_step()
+		if crescent_step < 0:
+			return
+		_combo_step = crescent_step
+	_consume_return_cut()
+	_combo_link = _pending_combo_link if _attack_runner.combo_window_left > 0 else ""
+	_pending_combo_link = ""
+	if hero_id != "severe":
+		if _attack_runner.combo_window_left > 0:
+			_combo_step = (_combo_step + 1) % combo_damage.size()
+		else:
+			_combo_step = 0
 	_attack_runner.close_combo()
 	is_attacking = true
 	var finisher := _is_finisher()
@@ -536,8 +688,14 @@ func _start_attack() -> void:
 	# On frappe là où regarde la caméra
 	_attack_dir = Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
 	body.rotation.y = pivot.rotation.y
-	velocity += _attack_dir * (5.0 if finisher else 2.5)  # petit pas en avant
-	_play_slash()
+	if hero_id == "severe":
+		_roster_kit.crescents.reserve(float(_attack_runner.phases[0]) / float(Engine.physics_ticks_per_second))
+	elif hero_id != "breche":
+		if hero_id == "demain_9":
+			velocity += _attack_dir * (4.5 if finisher else 3.4)
+		else:
+			velocity += _attack_dir * (5.0 if finisher else 2.5)
+		_play_slash()
 	_swing_hits.reset()
 	Combat.events().attack_started.emit(self, _combo_step)
 	attacked.emit(_combo_step)
@@ -554,9 +712,16 @@ func _process_attack(_delta: float) -> void:
 			_start_attack()
 		return
 	if ev == "active":
-		if _attack_runner.active_index == 1:   # premier tick actif = impact
-			_show_sword_arc()
-		_deal_attack_hits(_attack_runner.active_index, int(_attack_runner.phases[1]))
+		if hero_id == "breche":
+			if _attack_runner.active_index == 1:
+				_fire_rempart_combo()
+		elif hero_id == "severe":
+			if _attack_runner.active_index == 1:
+				_roster_kit.crescents.cast(_combo_step, _attack_dir)
+		else:
+			if _attack_runner.active_index == 1:
+				_show_sword_arc()
+			_deal_attack_hits(_attack_runner.active_index, int(_attack_runner.phases[1]))
 	elif ev == "done":
 		is_attacking = false
 		_special_kind = ""
@@ -566,8 +731,37 @@ func _process_attack(_delta: float) -> void:
 			_start_attack()
 
 
+func _fire_rempart_combo() -> void:
+	var hit := _current_hit()
+	_roster_kit.rempart_combo(_attack_dir, _combo_step, attack_range, hero["attack"], {
+		"damage": hit[0], "knockback": hit[1], "tag": hit[2], "combo_link": _combo_link,
+	})
+	if _is_finisher():
+		trigger_ranged_finisher(global_position + _attack_dir * 1.5)
+
+
+func trigger_ranged_finisher(center: Vector3) -> void:
+	if special_count("finisher_blast") > 0:
+		var radius := ItemDB.special_param("finisher_blast", "radius", 3.5)
+		var damage := ItemDB.special_param("finisher_blast", "damage", 22.0) * special_count("finisher_blast")
+		_damage_area(center, radius, damage, 8.0, "finisher_blast")
+		Fx.ring(get_parent(), center, radius, Color(1.0, 0.55, 0.15, 0.9))
+
+
+func ranged_attack_connected(enemy: Node3D) -> void:
+	_add_rust(enemy)
+	add_ult_charge(float(hero.get("ultimate", {}).get("gain_hit", 1.0)))
+	if special_count("overcharge_chain") > 0:
+		_hits_for_chain += 1
+		if _hits_for_chain >= int(ItemDB.special_param("overcharge_chain", "hits_needed", 5.0)):
+			_hits_for_chain = 0
+			_trigger_chain()
+
+
 func _cancel_attack() -> void:
 	_strike_recover = 0
+	_return_cut = false
+	_pending_combo_link = ""
 	_attack_runner.cancel(is_attacking and not _is_finisher() and _special_kind == "")
 	is_attacking = false
 	_special_kind = ""
@@ -581,8 +775,19 @@ func _is_finisher() -> bool:
 ## [dégâts, recul, étiquette] du coup en cours
 func _current_hit() -> Array:
 	if _special_kind == "dash":
-		return [float(_dash_attack_cfg["damage"]), float(_dash_attack_cfg["knockback"]), "dash_attack"]
-	return [combo_damage[_combo_step], combo_knockback[_combo_step], "finisher" if _is_finisher() else "combo"]
+		return [float(_dash_attack_cfg["damage"]) + _return_cut_bonus(), float(_dash_attack_cfg["knockback"]), "dash_attack"]
+	return [combo_damage[_combo_step] + _return_cut_bonus(), combo_knockback[_combo_step], "finisher" if _is_finisher() else "combo"]
+
+
+func _consume_return_cut() -> void:
+	_return_cut = _return_cut_ticks > 0
+	_return_cut_ticks = 0
+	if _return_cut:
+		combo_cue.emit("return_cut_spent")
+
+
+func _return_cut_bonus() -> float:
+	return float(hero.get("skill", {}).get("return_cut_bonus", 6.0)) * stat("recall_cut_mult") if _return_cut else 0.0
 
 
 ## Tick actif k sur n (GDD Combat F4) : secteur balayé de droite à gauche (inversé au coup 2) ;
@@ -593,10 +798,16 @@ func _deal_attack_hits(k: int, n: int) -> void:
 	var hit_bodies: Array = []
 	var any_crit := false
 	var world := get_world_3d()
-	var sec: Vector2 = AttackRunner.sector(k, n, attack_half_angle_deg, _combo_step == 1)
+	var hero_angle := attack_half_angle_deg
+	var hero_range := attack_range
+	match hero_id:
+		"demain_9":
+			hero_angle = [24.0, 41.0, 61.0][_combo_step]
+			hero_range *= 0.90 if _combo_step == 1 else 1.0
+	var sec: Vector2 = AttackRunner.sector(k, n, hero_angle, _combo_step == 1)
 	var sec_dir := _attack_dir.rotated(Vector3.UP, -deg_to_rad((sec.x + sec.y) * 0.5))
 	var sec_half := absf(sec.y - sec.x) * 0.5 + 2.0
-	var targets: Array = HitQuery.wedge(world, global_position, sec_dir, attack_range, sec_half, HitQuery.LAYER_ENEMY, [self])
+	var targets: Array = HitQuery.wedge(world, global_position, sec_dir, hero_range, sec_half, HitQuery.LAYER_ENEMY, [self])
 	if k == 1:
 		targets.append_array(HitQuery.disc(world, global_position, 0.4, HitQuery.LAYER_ENEMY, [self]))
 	for node: Node3D in targets:
@@ -605,9 +816,14 @@ func _deal_attack_hits(k: int, n: int) -> void:
 		var crit := Combat.roll_crit(stat("crit_chance"))
 		any_crit = any_crit or crit
 		var cur := _current_hit()
-		var landed := Combat.hit(node, cur[0], global_position, cur[1], _hero_opts({"is_crit": crit, "tag": cur[2]}))
+		var landed := Combat.hit(node, cur[0], global_position, cur[1], _hero_opts({
+			"is_crit": crit, "tag": cur[2], "combo_link": _combo_link, "recall_charged": _return_cut,
+			"type": "feu" if hero_id == "severe" else "physique",
+		}))
 		if landed <= 0:
 			continue
+		if _roster_kit:
+			_roster_kit.on_melee_hit(node, finisher)
 		_add_rust(node)
 		var eb := node.get_node_or_null("Body")
 		if eb:
@@ -638,7 +854,7 @@ func _deal_attack_hits(k: int, n: int) -> void:
 	if hit_count > 0:
 		add_ult_charge(float(hero.get("ultimate", {}).get("gain_hit", 1.0)) * hit_count)
 	if hit_count > 0:
-		Audio.play("finisher" if finisher else "hit", global_position)
+		Audio.play(str(Roster.HIT_SOUNDS.get(hero_id, "finisher" if finisher else "hit")), global_position)
 	if orb_count > 0:
 		Audio.play("reflect", global_position)
 	if hit_count + orb_count > 0:
@@ -647,8 +863,19 @@ func _deal_attack_hits(k: int, n: int) -> void:
 
 
 ## Options communes des coups du héros (équipe, source, stats d'attaque).
+func damage_multiplier() -> float:
+	var multiplier := stat("damage_mult")
+	if hero_id != "breche":
+		return multiplier
+	var passive: Dictionary = hero.get("passive", {})
+	var bonus_armor := maxf(0.0, stat("armor") - float(hero["stats"].get("armor", 0.0)))
+	var gain := minf(bonus_armor * float(passive.get("armor_damage_per_point", 0.0)),
+		float(passive.get("armor_damage_cap", 0.0)))
+	return multiplier * (1.0 + gain)
+
+
 func _hero_opts(extra: Dictionary = {}) -> Dictionary:
-	var o := {"source": self, "team": "hero", "damage_stat": stat("damage_mult"), "crit_damage": stat("crit_damage")}
+	var o := {"source": self, "team": "hero", "damage_stat": damage_multiplier(), "crit_damage": stat("crit_damage")}
 	o.merge(extra, true)
 	return o
 
@@ -686,16 +913,30 @@ func _skill_cooldown_total() -> float:
 
 
 func _use_skill() -> void:
-	if _dead or _stagger_ticks > 0:
+	if _dead or _stagger_ticks > 0 or _breche_locked() or _severe_casting() or (hero_id == "breche" and is_dashing):
+		return
+	if _roster_kit:
+		var recast: bool = _roster_kit.has_recast()
+		if not recast and _skill_cooldown_left > 0.0:
+			return
+		var aim := Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
+		_roster_kit.use_skill(aim)
+		if not recast:
+			_skill_cooldown_left = _skill_cooldown_total()
+		skill_used.emit()
 		return
 	if _has_boomerang_out():
-		for b in _boomerangs:
+		for i in _boomerangs.size():
+			var b = _boomerangs[i]
 			if is_instance_valid(b):
-				b.call("recall")  # re-clic droit : rappel immédiat
+				var recalled: bool = b.call("recall")
+				if i == 0 and recalled:
+					_manual_recall = true
 		return
 	if _skill_cooldown_left > 0.0:
 		return
 	var dir := Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
+	_manual_recall = false
 	body.rotation.y = pivot.rotation.y
 	_boomerangs.clear()
 	# Objet « Boomerang Jumeau » : lames supplémentaires en éventail
@@ -717,7 +958,8 @@ func _spawn_boomerang(dir: Vector3, primary: bool) -> void:
 	boomerang.set("thrower", self)
 	boomerang.set("direction", dir)
 	boomerang.set("damage", skill_damage * stat("skill_damage_mult"))
-	boomerang.set("max_distance", skill_range)
+	boomerang.set("max_distance", skill_range * stat("blade_range_mult"))
+	boomerang.set("return_damage_mult", stat("blade_return_mult"))
 	get_parent().add_child(boomerang)
 	boomerang.global_position = global_position + Vector3(0.0, 1.1, 0.0) + dir * 0.8
 	if primary:
@@ -747,6 +989,11 @@ func _on_boomerang_caught() -> void:
 	Audio.play("blade_catch", global_position)
 	_skill_cooldown_left *= 1.0 - skill_catch_refund
 	_flash(HERO_ENERGY)
+	if _manual_recall and not _dead:
+		_return_cut_ticks = int(hero.get("skill", {}).get("return_cut_ticks", 18))
+		_pulse_sword(3.5)
+		combo_cue.emit("return_cut_ready")
+	_manual_recall = false
 
 
 func get_dash_cooldown_ratio() -> float:
@@ -759,12 +1006,50 @@ func get_skill_cooldown_ratio() -> float:
 	return _skill_cooldown_left / _skill_cooldown_total()
 
 
+func skill_prompt() -> String:
+	if _roster_kit and _roster_kit.has_recast():
+		return "Lancer les remparts" if hero_id == "breche" else "Retour"
+	if hero_id == "fantassin" and _has_boomerang_out():
+		return "Rappeler la lame"
+	return str(hero.get("skill", {}).get("name", "Lame"))
+
+
+func crescent_prompt() -> String:
+	return _roster_kit.crescents.attack_hint() if hero_id == "severe" and _roster_kit.crescents else ""
+
+
+func set_forged_crescents(extra: int) -> void:
+	if hero_id == "severe" and _roster_kit.crescents:
+		_roster_kit.crescents.set_extra_fragments(extra)
+
+
+func sync_crescents() -> void:
+	if hero_id == "severe":
+		set_forged_crescents(roundi(stat("crescent_count_add")))
+
+
+func skill_recast_ratio() -> float:
+	return _roster_kit.recast_ratio() if _roster_kit else -1.0
+
+
+func practice_guard_impact() -> bool:
+	if not hub_mode or hero_id != "breche" or _roster_kit.guard_left <= 0.0:
+		return false
+	_roster_kit.store_impact(8.0)
+	Audio.play("shield_block", global_position)
+	return true
+
+
 # --- Dégâts reçus -------------------------------------------------------------
 
 ## Profil lu par Combat.apply (armure en points, résistances par type, invulnérabilités).
 func combat_profile() -> Dictionary:
 	return {"armor": stat("armor"), "resist": StatCatalog.resistances(stat_block),
 			"invulnerable": is_invulnerable(), "dead": _dead, "team": "hero"}
+
+
+func incoming_multiplier(_packet: RefCounted) -> float:
+	return _roster_kit.guard_multiplier() if _roster_kit else 1.0
 
 
 ## Appelé par Combat.apply avec les dégâts finaux (entiers) : PV, recul, réactions.
@@ -789,6 +1074,12 @@ func on_damage(final: int, packet: RefCounted) -> void:
 		return
 	health = maxf(health - dmg, 0.0)
 	health_changed.emit(health, max_health)
+	if _roster_kit and _roster_kit.guard_left > 0.0:
+		_roster_kit.store_impact(dmg)
+		Audio.play("shield_block", global_position)
+		if health <= 0.0:
+			_die()
+		return
 	if soft:
 		_flash(Color(1.0, 0.5, 0.1))
 		if health <= 0.0:
@@ -846,6 +1137,14 @@ static func _sec_to_ticks(seconds: float) -> int:
 
 func _die() -> void:
 	_dead = true
+	if hero_id == "breche":
+		is_dashing = false
+		_ram_armed = false
+		_plunging = false
+		_plunge_recover = 0
+		_cancel_attack()
+	if _roster_kit:
+		_roster_kit.reset()
 	_ult_windup_left = -1.0
 	for b in _boomerangs:
 		if is_instance_valid(b):
@@ -857,6 +1156,11 @@ func _die() -> void:
 
 
 ## Écouteur Objets/ultime : un ennemi tué par ce héros (ou ses lames) — Combat.events().killed.
+func _on_runner_hit(packet: RefCounted, target: Object) -> void:
+	if packet.source == self and not _dead and target is Node3D and is_instance_valid(target):
+		_roster_kit.runner_heal(packet, target)
+
+
 func _on_combat_killed(victim: Object, killer: Object) -> void:
 	if killer == self and victim != self and is_instance_valid(victim) and victim is Node3D:
 		on_enemy_killed(victim as Node3D)
@@ -915,6 +1219,7 @@ func add_item(item: Dictionary) -> void:
 	var id := str(item.get("id", ""))
 	inventory[id] = int(inventory.get(id, 0)) + 1
 	StatCatalog.apply_item(stat_block, item)
+	sync_crescents()
 	var special := str(item.get("special", ""))
 	if special != "":
 		specials[special] = special_count(special) + 1
@@ -924,24 +1229,26 @@ func add_item(item: Dictionary) -> void:
 
 # --- Feedback ("juice") --------------------------------------------------------
 
-## Épée : métal sombre patiné (bible §5) — le rendu peint l'éclaircissait jusqu'au blanc (effet « sabre laser »).
-## Seule la fissure turquoise brille.
-func _tone_sword(model: Node) -> void:
+## Conserve l'attache de la main et la garde du modèle animé.
+func _fit_sword(model: Node) -> void:
 	for mi: MeshInstance3D in model.find_children("Epee*", "MeshInstance3D", true, false):
-		for i in mi.get_surface_override_material_count():
-			var m := mi.get_active_material(i) as StandardMaterial3D
-			if m == null:
-				continue
-			if m.resource_name.begins_with("Lame"):
-				m.albedo_color = Color(0.2, 0.21, 0.23)
-				m.metallic = 0.45
-				m.roughness = 0.5
-			elif m.resource_name.begins_with("Fissure"):
-				m.emission_energy_multiplier = 1.6
+		var source := mi.mesh as ArrayMesh
+		if source == null or source.get_surface_count() < 4:
+			continue
+		mi.mesh = FantassinSword.build(source)
+		mi.set_surface_override_material(0, null)
+		mi.set_surface_override_material(1, null)
+		_sword_energy = mi.get_active_material(1) as StandardMaterial3D
 
 
-func _build_slash() -> void:
-	pass   # ancien trait de débogage retiré : la trace d'épée (SwordArc) apparaît à l'impact
+func _pulse_sword(strength: float) -> void:
+	if _sword_energy == null:
+		return
+	if _sword_pulse:
+		_sword_pulse.kill()
+	_sword_energy.emission_energy_multiplier = strength
+	_sword_pulse = create_tween()
+	_sword_pulse.tween_property(_sword_energy, "emission_energy_multiplier", 1.9, 0.26)
 
 
 ## Mémorise le sens du coup ; l'arc est affiché au premier tick actif (synchro avec l'impact de l'animation).
@@ -951,15 +1258,41 @@ func _play_slash() -> void:
 
 func _show_sword_arc() -> void:
 	var origin := global_position + Vector3(0.0, 1.0, 0.0)
+	var accent: Color = Roster.COLORS[hero_id]
+	if hero_id != "fantassin":
+		var side := Vector3(_attack_dir.z, 0.0, -_attack_dir.x)
+		match hero_id:
+			"breche":
+				for sign_side in [-1.0, 1.0]:
+					Fx.beam(get_parent(), origin + side * sign_side * 0.8, origin + _attack_dir * 2.0 + side * sign_side * 0.5, Color(accent, 0.9), 0.24)
+				Fx.ring(get_parent(), global_position + _attack_dir * 1.5, 1.5 if _is_finisher() else 0.85, Color(accent, 0.8))
+			"severe":
+				Fx.beam(get_parent(), origin, origin + _attack_dir * (2.6 if _is_finisher() else 1.8), Color(accent, 0.9), 0.2)
+				Fx.ring(get_parent(), global_position + _attack_dir * 1.8, 1.3 if _is_finisher() else 0.7, Color(1.0, 0.25, 0.06, 0.9))
+			"demain_9":
+				var shoe_light := Color(0.74, 0.96, 0.30)
+				if _is_finisher() or _combo_step == 1:
+					SwordArc.spawn(get_parent(), origin - Vector3.UP * 0.28, _attack_dir,
+						1.85, 62.0 if _is_finisher() else 41.0, _slash_side, -12.0, 0.22, 0.17, shoe_light)
+				else:
+					Fx.beam(get_parent(), origin - Vector3.UP * 0.58 + side * 0.22,
+						origin + _attack_dir * 1.65 - Vector3.UP * 0.25, Color(shoe_light, 0.82), 0.13)
+		return
+	_pulse_sword(5.8 if _return_cut else (4.8 if _is_finisher() else 3.7))
 	if _special_kind == "dash":
-		SwordArc.spawn(get_parent(), origin, _attack_dir, 2.4, 55.0, 1.0, -8.0, 0.7, 0.22)
+		SwordArc.spawn(get_parent(), origin, _attack_dir, 2.4, 55.0, 1.0, -8.0,
+				1.08 if _return_cut else 0.7, 0.32 if _return_cut else 0.22, accent)
 	elif _is_finisher():
-		SwordArc.spawn(get_parent(), origin + Vector3(0, 0.2, 0), _attack_dir, attack_range + 0.6, 75.0, 1.0, 30.0, 1.3, 0.32)
+		SwordArc.spawn(get_parent(), origin + Vector3(0, 0.2, 0), _attack_dir, attack_range + 0.6, 75.0, 1.0, 30.0, 1.3, 0.32, accent)
 	else:
-		SwordArc.spawn(get_parent(), origin, _attack_dir, attack_range, attack_half_angle_deg, _slash_side, 24.0 * _slash_side, 0.9, 0.2)
+		SwordArc.spawn(get_parent(), origin, _attack_dir, attack_range, attack_half_angle_deg, _slash_side,
+				24.0 * _slash_side, 1.14 if _return_cut else 0.9, 0.32 if _return_cut else 0.27, accent)
 
 
 func _update_body_rotation(delta: float, input_dir: Vector3) -> void:
+	if _severe_casting():
+		body.rotation.y = pivot.rotation.y
+		return
 	var look_dir := input_dir
 	if is_dashing:
 		look_dir = _dash_direction
@@ -1097,7 +1430,7 @@ func _rust_label(enemy: Node3D, create: bool) -> Label3D:
 
 func _add_rust(enemy: Node3D) -> void:
 	# Marques de rouille : uniquement sur de vrais ennemis (pas le mannequin du hub)
-	if not is_instance_valid(enemy) or not enemy.is_in_group("enemy") or enemy.get("is_dead") == true:
+	if hero_id != "fantassin" or not is_instance_valid(enemy) or not enemy.is_in_group("enemy") or enemy.get("is_dead") == true:
 		return
 	var label := _rust_label(enemy, true)
 	label.call("add_mark", int(hero.get("passive", {}).get("max_marks", 3)))
@@ -1149,24 +1482,43 @@ func add_ult_charge(amount: float) -> void:
 
 
 func _use_ultimate() -> void:
-	if _dead or _stagger_ticks > 0 or _ult_windup_left >= 0.0 or ult_charge < ult_max():
+	if _dead or _stagger_ticks > 0 or _ult_windup_left >= 0.0 or ult_charge < ult_max() \
+			or _breche_locked() or (hero_id in ["breche", "severe"] and (is_dashing or _plunging or _strike_ticks_left > 0)):
 		return
 	var u: Dictionary = hero.get("ultimate", {})
 	ult_charge = 0.0
 	ultimate_changed.emit(ult_charge, ult_max())
 	_ult_windup_left = float(u.get("windup", 0.3))
+	ultimate_windup.emit(_ult_windup_left)
 	_cancel_attack()
 	Audio.play("ultimate", global_position)
-	velocity.y = 5.0
-	_squash(Vector3(0.8, 1.3, 0.8))
-	_flash(HERO_ENERGY)
+	if hero_id == "severe":
+		velocity.x = 0.0
+		velocity.z = 0.0
+		_roster_kit.crescents.charge_ultimate()
+	elif hero_id == "breche":
+		velocity.x = 0.0
+		velocity.z = 0.0
+		_squash(Vector3(1.12, 0.84, 1.12))
+	else:
+		velocity.y = 5.0
+		_squash(Vector3(0.8, 1.3, 0.8))
+	_flash(Roster.COLORS[hero_id])
 	# Montée en charge : les fissures turquoise s'embrasent, colonne d'énergie autour du héros
-	Fx.ring(get_parent(), global_position, 1.6, Color(HERO_ENERGY, 0.9), float(u.get("windup", 0.3)))
+	if hero_id != "severe":
+		Fx.ring(get_parent(), global_position, 1.6, Color(Roster.COLORS[hero_id], 0.9), float(u.get("windup", 0.3)))
 
 
 func _release_ultimate() -> void:
 	var u: Dictionary = hero.get("ultimate", {})
 	_hurt_ticks = maxi(_hurt_ticks, _sec_to_ticks(float(u.get("invulnerability", 0.5)) - float(u.get("windup", 0.3))))
+	if _roster_kit:
+		_roster_kit.ultimate(Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y))
+		add_shake(0.6)
+		ultimate_used.emit()
+		if hub_mode:
+			add_ult_charge(ult_max())
+		return
 	var count := int(u.get("blades", 8))
 	for i in count:
 		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * float(i) / float(count))
@@ -1184,6 +1536,8 @@ func _release_ultimate() -> void:
 	add_shake(0.6)
 	_hit_stop(Feedback.ms("ultimate"))
 	ultimate_used.emit()
+	if hub_mode:
+		add_ult_charge(ult_max())
 
 
 func get_ultimate_ratio() -> float:

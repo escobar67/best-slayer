@@ -13,8 +13,6 @@ enum State { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED }
 
 ## Clé dans assets/data/bosses.json
 @export var boss_id := "contremaitre"
-## 1 pour le 1er boss de mi-parcours (40 XP), 2 pour le 2e (80 XP)…
-var xp_scale := 1
 
 var boss := {}
 var stagger_cfg := {}
@@ -30,6 +28,7 @@ var _windup := 0.8
 var _recover_override := -1.0
 ## Multiplicateur de dégâts du créneau (boss de 20:00 : ×1,4)
 var damage_scale := 1.0
+var arena_edge := 30.0
 var _waves: Array = []
 
 
@@ -115,7 +114,7 @@ func _think(delta: float) -> Vector3:
 	_state_time += delta
 	for k: String in _cooldowns.keys():
 		_cooldowns[k] = maxf(float(_cooldowns[k]) - delta, 0.0)
-	if state != State.STUNNED:
+	if state not in [State.STUNNED, State.WINDUP, State.ACTIVE]:
 		_set_stagger(stagger - float(stagger_cfg.get("decay_per_s", 5.0)) * delta)
 	_boss_tick(delta)
 	_update_shockwaves(delta)
@@ -133,7 +132,8 @@ func _think(delta: float) -> Vector3:
 			if _state_time >= float(stagger_cfg.get("stun_time", 3.0)):
 				body.rotation.z = 0.0
 				_set_stagger(0.0)
-				_enter(State.CHOOSE)
+				if not _advance_phase_if_ready():
+					_enter(State.CHOOSE)
 		State.CHOOSE:
 			if not has_target():
 				return Vector3.ZERO
@@ -187,7 +187,12 @@ func _choose_attack(dist: float) -> void:
 	if options.is_empty():
 		_attack = ""
 		return
-	_attack = str(Rng.stream("boss").pick_weighted_values(options, weights))
+	_begin_attack(str(Rng.stream("boss").pick_weighted_values(options, weights)))
+
+
+func _begin_attack(attack_id: String) -> void:
+	var attacks: Dictionary = boss.get("attacks", {})
+	_attack = attack_id
 	_attack_cfg = attacks[_attack]
 	_last_attacks.append(_attack)
 	if _last_attacks.size() > 3:
@@ -227,26 +232,42 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 		# Pas de saut de phase : les PV s'arrêtent au seuil
 		dmg = minf(dmg, maxf(health - next_t, 0.0))
 	super._take_damage(dmg, packet)
-	if next_t >= 0.0 and health <= next_t + 0.001 and not is_dead:
-		health = next_t
-		phase += 1
-		_cleanup_effects()
-		_enter(State.TRANSITION)
-		add_shake_to_heroes(0.8)
-		_on_phase_changed(phase)
-		phase_changed.emit(phase)
 	boss_health_changed.emit(maxf(health, 0.0), max_health)
-	if state != State.STUNNED:
+	if is_dead or state == State.STUNNED or _advance_phase_if_ready():
+		return
+	if state != State.TRANSITION:
 		var gain := float(stagger_cfg.get("gain_normal", 1.0))
 		match packet.tag:
 			"finisher": gain = float(stagger_cfg.get("gain_finisher", 8.0))
 			"reflect": gain = float(stagger_cfg.get("gain_reflect", 25.0))
-			"blade": gain = float(stagger_cfg.get("gain_blade", 3.0))
+			"giant_reflect": gain = float(stagger_cfg.get("gain_giant_reflect", 35.0))
+			"blade":
+				var offset: Vector3 = packet.origin - global_position
+				offset.y = 0.0
+				var rear := forward().normalized().dot(offset.normalized()) < -0.5
+				gain = float(stagger_cfg.get("gain_blade_rear", 6.0)) if rear else float(stagger_cfg.get("gain_blade", 3.0))
 		_set_stagger(stagger + gain)
 		if stagger >= float(stagger_cfg.get("threshold", 100.0)):
 			_cleanup_effects()
 			_enter(State.STUNNED)
 			Fx.ring(get_parent(), global_position, 3.0, Color(1.0, 0.85, 0.3, 0.9))
+
+
+func _advance_phase_if_ready() -> bool:
+	var thresholds := phase_thresholds()
+	if phase - 1 >= thresholds.size():
+		return false
+	var threshold := max_health * float(thresholds[phase - 1])
+	if health > threshold + 0.001:
+		return false
+	health = threshold
+	phase += 1
+	_cleanup_effects()
+	_enter(State.TRANSITION)
+	add_shake_to_heroes(0.8)
+	_on_phase_changed(phase)
+	phase_changed.emit(phase)
+	return true
 
 
 func _die(killed_by_hero := true) -> void:

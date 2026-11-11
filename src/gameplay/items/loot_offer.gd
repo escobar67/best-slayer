@@ -21,9 +21,14 @@ static func rarity_weights(rarities: Dictionary, luck: float) -> Dictionary:
 ## Objets encore proposables : pas déjà dans l'offre et exemplaires possédés < max_stacks (si borné).
 static func available_items(items: Array, owned: Dictionary, in_offer: Array) -> Array:
 	var out: Array = []
+	var offered_families := {}
+	if not in_offer.is_empty():
+		for item: Dictionary in items:
+			if item.has("family") and item["id"] in in_offer:
+				offered_families[item["family"]] = true
 	for item: Dictionary in items:
 		var id := str(item.get("id", ""))
-		if id in in_offer:
+		if id in in_offer or offered_families.has(item.get("family", "")):
 			continue
 		var max_stacks := int(item.get("max_stacks", 0))
 		if max_stacks > 0 and int(owned.get(id, 0)) >= max_stacks:

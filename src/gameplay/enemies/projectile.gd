@@ -7,6 +7,7 @@ const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 var direction := Vector3.FORWARD
 var speed := 11.0
 var damage := 10.0
+var damage_type := "physique"
 var lifetime := 4.0
 var reflected := false
 ## Taille (rayon visuel) ; les zones de touche suivent
@@ -15,12 +16,16 @@ var size := 0.28
 var hits_to_reflect := 1
 ## Dégâts du renvoi (0 = dégâts × 2)
 var reflect_damage := 0.0
+var reflect_target: Node3D
 var knockback_on_player := 5.0
 var _hits := 0
 
 var _player: Node3D
 var _mat: StandardMaterial3D
 var _light: OmniLight3D
+var _reflect_meter: Node3D
+var _reflect_pips: Array[MeshInstance3D] = []
+var _pip_active: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -54,6 +59,8 @@ func _ready() -> void:
 	_light.light_energy = 1.5
 	_light.omni_range = 3.0 * maxf(size / 0.28, 1.0)
 	add_child(_light)
+	if hits_to_reflect > 1:
+		_make_reflect_meter()
 
 
 func _physics_process(delta: float) -> void:
@@ -68,6 +75,10 @@ func _physics_process(delta: float) -> void:
 		_pop()
 		return
 	global_position = to
+	if is_instance_valid(_reflect_meter) and _reflect_meter.visible:
+		var camera := get_viewport().get_camera_3d()
+		if camera:
+			_reflect_meter.global_basis = camera.global_basis.orthonormalized()
 	if reflected:
 		_check_enemies(from, to)
 	else:
@@ -77,17 +88,20 @@ func _physics_process(delta: float) -> void:
 func _check_player(from: Vector3, to: Vector3) -> void:
 	# Capsule balayée : un dash bien placé traverse l'orbe (Combat ignore le héros invulnérable)
 	for hero in HitQuery.sweep(get_world_3d(), from, to, size + 0.1, HitQuery.LAYER_HERO):
-		if Combat.hit(hero, damage, global_position, knockback_on_player, {"team": "enemy", "tag": "projectile"}) > 0:
+		if Combat.hit(hero, damage, global_position, knockback_on_player,
+				{"type": damage_type, "team": "enemy", "tag": "projectile"}) > 0:
 			_pop()
 			return
 
 
 func _check_enemies(from: Vector3, to: Vector3) -> void:
 	var stat := 1.0
-	if is_instance_valid(_player) and _player.has_method("stat"):
+	var tag := "giant_reflect" if hits_to_reflect > 1 else "reflect"
+	if reflect_damage <= 0.0 and is_instance_valid(_player) and _player.has_method("stat"):
 		stat = float(_player.call("stat", "damage_mult"))
 	for enemy in HitQuery.sweep(get_world_3d(), from, to, size + 0.2, HitQuery.LAYER_ENEMY):
-		if Combat.hit(enemy, damage, global_position, 6.0, {"team": "hero", "tag": "reflect", "damage_stat": stat}) > 0:
+		if Combat.hit(enemy, damage, global_position, 6.0,
+				{"type": damage_type, "team": "hero", "tag": tag, "damage_stat": stat}) > 0:
 			_pop()
 			return
 
@@ -97,6 +111,8 @@ func reflect(new_direction: Vector3) -> void:
 		return
 	_hits += 1
 	if _hits < hits_to_reflect:
+		if _hits <= _reflect_pips.size():
+			_reflect_pips[_hits - 1].material_override = _pip_active
 		# Pas encore : l'orbe tremble et ralentit un peu
 		speed *= 0.85
 		scale = Vector3.ONE * (1.0 + 0.15 * _hits)
@@ -104,13 +120,42 @@ func reflect(new_direction: Vector3) -> void:
 		return
 	Audio.play("reflect", global_position)
 	reflected = true
+	if is_instance_valid(_reflect_meter):
+		_reflect_meter.hide()
 	remove_from_group("enemy_projectile")
 	direction = new_direction.normalized()
+	if is_instance_valid(reflect_target):
+		var to_target := reflect_target.global_position - global_position
+		to_target.y = 0.0
+		if not to_target.is_zero_approx():
+			direction = to_target.normalized()
 	speed *= 1.8
 	damage = reflect_damage if reflect_damage > 0.0 else damage * 2.0
 	lifetime = 3.0
 	_mat.albedo_color = Color(1.0, 0.85, 0.3)
 	_light.light_color = _mat.albedo_color
+
+
+func _make_reflect_meter() -> void:
+	_reflect_meter = Node3D.new()
+	_reflect_meter.position.y = size + 0.24
+	add_child(_reflect_meter)
+	var pip_mesh := SphereMesh.new()
+	pip_mesh.radius = 0.08
+	pip_mesh.height = 0.16
+	var inactive := StandardMaterial3D.new()
+	inactive.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	inactive.albedo_color = Color(0.43, 0.52, 0.46)
+	_pip_active = inactive.duplicate()
+	_pip_active.albedo_color = Color(1.0, 0.85, 0.3)
+	for i in hits_to_reflect:
+		var pip := MeshInstance3D.new()
+		pip.mesh = pip_mesh
+		pip.position.x = (float(i) - float(hits_to_reflect - 1) * 0.5) * 0.25
+		pip.material_override = inactive
+		pip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_reflect_meter.add_child(pip)
+		_reflect_pips.append(pip)
 
 
 func _pop() -> void:

@@ -4,8 +4,9 @@ extends Node
 ## Clips attendus (Mixamo) : idle, run, attack_1..3, throw, dash, jump, hit, death.
 
 const BLEND := 0.1
+const EXTRA_MOTION := preload("res://assets/animations/fantassin_quaternius.res")
 ## Durée visée à l'écran pour chaque action ponctuelle (s) : les clips Mixamo sont accélérés pour tenir dedans.
-const ACTION_TIME := {"attack_1": 0.42, "attack_2": 0.42, "attack_3": 0.65, "throw": 0.45, "dash": 0.22, "hit": 0.3}
+const ACTION_TIME := {"attack_1": 0.42, "attack_2": 0.42, "attack_3": 0.65, "throw": 0.45, "dash": 0.22, "hit": 0.3, "quaternius/ultimate": 0.56}
 ## Moment de l'impact dans chaque clip d'attaque (fraction de sa durée, mesuré dans Blender) :
 ## le clip démarre à un décalage tel que l'impact visuel tombe pile au premier tick actif du coup.
 const IMPACT := {"attack_1": 0.406, "attack_2": 0.568, "attack_3": 0.62}
@@ -22,6 +23,7 @@ func setup(p_hero: CharacterBody3D, model: Node) -> void:
 	player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if player == null:
 		return
+	player.add_animation_library("quaternius", EXTRA_MOTION)
 	for loop_name in ["idle", "run"]:
 		if player.has_animation(loop_name):
 			player.get_animation(loop_name).loop_mode = Animation.LOOP_LINEAR
@@ -29,6 +31,7 @@ func setup(p_hero: CharacterBody3D, model: Node) -> void:
 	hero.connect("special_attack", _on_special)
 	hero.connect("plunge_landed", _on_plunge_landed)
 	hero.connect("skill_used", func() -> void: _action("throw"))
+	hero.connect("ultimate_used", func() -> void: _action("quaternius/ultimate"))
 	hero.connect("dashed", func(_d: Vector3) -> void: _action("dash"))
 	hero.connect("jumped", func() -> void: _play("jump", 1.2))
 	hero.connect("died", func() -> void: _lock_left = INF; _play("death", 1.0))

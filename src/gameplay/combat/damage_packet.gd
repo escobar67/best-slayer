@@ -24,6 +24,9 @@ var area := false
 var soft := false
 ## Étiquette libre pour les réactions (« finisher », « reflect », « blade », « chain »…)
 var tag := ""
+## Provenance du coup, utilisée par les exercices du hub.
+var combo_link := ""
+var recall_charged := false
 ## Rempli par Combat.apply : dégâts réellement infligés
 var final_damage := 0
 

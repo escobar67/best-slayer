@@ -162,7 +162,9 @@ Couche `mult` : points = `1,5 × |facteur − 1| / unité`. Malus comptés à 50
 - Plages résultantes : dégâts ×1,20 – 1,50 ; vitesse ×1,13 – 1,33 ; recharge du dash ×0,67 – 0,87.
 - Nom : préfixe × propriétaire (64 combinaisons) tiré **sans remise** pour toute la partie (suffixe « II » au-delà) ; id `unique:<slot>:<n>`.
 
-**F5 — Catalogue migré** (format `{stat, layer, value}`, valeur `mult` = facteur)
+**F5 — Catalogue de la migration initiale**
+
+Le catalogue courant est dans `assets/data/loot_items.json`. Une offre contient au plus une variante de chaque famille. Les variantes de Puissance brute donnent +10, +20, +30, +40 et +50 % de dégâts du commun au légendaire. Leur courbe est fixée séparément du budget standard. Les augments exclusifs et les effets spéciaux des Uniques sont filtrés selon le héros joué. Le Boomerang Jumeau est réservé au Fantassin.
 
 | Objet | Rareté | Modificateurs / effet | `max_stacks` | Points |
 |---|---|---|---|---|

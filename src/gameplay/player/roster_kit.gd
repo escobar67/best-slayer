@@ -1,0 +1,599 @@
+extends RefCounted
+## Compétences du roster. Les déplacements passent par la collision du héros.
+
+const Combat := preload("res://src/gameplay/combat/combat.gd")
+const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
+const SevereCrescents := preload("res://src/gameplay/player/severe_crescents.gd")
+const Fx := preload("res://src/core/fx.gd")
+const FAULT_SHADER := preload("res://assets/shaders/breche_fault_wave.gdshader")
+const OUTBOUND := 0.16
+const VOLLEY_TIME := 0.44
+const Roster := preload("res://src/gameplay/player/hero_roster.gd")
+
+var player: CharacterBody3D
+var id: String
+var skill_data: Dictionary
+var ultimate_data: Dictionary
+var accent: Color
+var guard_left := 0.0
+var stored_impact := 0.0
+var _volleys: Array[Dictionary] = []
+var _waves: Array[Dictionary] = []
+var _dash_hits: Dictionary = {}
+var return_left := 0.0
+var _anchor := Vector3.ZERO
+var _anchor_fx: MeshInstance3D
+var _zone := Vector3.ZERO
+var _zone_fx: MeshInstance3D
+var _zone_left := 0
+var _pulse_in := 0.0
+var _marks: Dictionary = {}
+var _clock := 0.0
+var _mark_sweep_in := 1.0
+var _steps: Array[Vector3] = []
+var _step_in := 0.0
+var _echoes: Array[Vector3] = []
+var _echo_left := 0.0
+var _echo_damage := 0.0
+var _runner_passive: Dictionary
+var _heal_reserve := 0.0
+var _severe_attack: Dictionary
+var crescents: SevereCrescents
+
+
+func _init(owner: CharacterBody3D, hero_id: String, data: Dictionary) -> void:
+	player = owner
+	id = hero_id
+	skill_data = data.get("skill", {})
+	ultimate_data = data.get("ultimate", {})
+	accent = Roster.COLORS[id]
+	_runner_passive = data.get("passive", {})
+	_heal_reserve = float(_runner_passive.get("heal_capacity", 0.0))
+	_severe_attack = data.get("attack", {})
+
+
+func setup_crescents(model: Node3D) -> void:
+	crescents = SevereCrescents.new()
+	crescents.setup(player, model, _severe_attack, _clip_path, _crescent_hit, _crescent_split)
+
+
+func _crescent_hit(enemy: Node3D, step: int, origin: Vector3) -> void:
+	if step == SevereCrescents.ULTIMATE_HIT:
+		Combat.hit(enemy, float(ultimate_data["damage"]) * player.stat("skill_damage_mult"), origin,
+			float(ultimate_data["knockback"]), player._hero_opts({"tag": "couronne", "type": "feu", "area": true}))
+		return
+	var damage := float(_severe_attack["combo_damage"][step])
+	if step == 2:
+		damage += crescents.finisher_bonus()
+	var landed := Combat.hit(enemy, damage, origin,
+		float(_severe_attack["combo_knockback"][step]), player._hero_opts({
+			"tag": "finisher" if step == 2 else "combo", "type": "feu",
+			"is_crit": Combat.roll_crit(player.stat("crit_chance")),
+		}))
+	if landed > 0:
+		on_melee_hit(enemy, step == 2)
+		player.ranged_attack_connected(enemy)
+		Audio.play("severe_coup", enemy.global_position)
+
+
+func _crescent_split(center: Vector3) -> void:
+	player.trigger_ranged_finisher(_floor_point(center))
+	player.add_shake(0.42)
+	Audio.play("severe_couronne", center)
+
+
+func has_recast() -> bool:
+	return guard_left > 0.0 or return_left > 0.0
+
+
+func recast_ratio() -> float:
+	if guard_left > 0.0:
+		return clampf(guard_left / float(skill_data.get("guard_time", 1.35)), 0.0, 1.0)
+	if return_left > 0.0:
+		return clampf(return_left / _anchor_duration(), 0.0, 1.0)
+	return -1.0
+
+
+func _anchor_duration() -> float:
+	return float(skill_data.get("return_time", 1.35)) * player.stat("anchor_time_mult")
+
+
+func _braise_radius() -> float:
+	return float(skill_data.get("radius", 2.5)) * player.stat("braise_radius_mult")
+
+
+func guard_multiplier() -> float:
+	return float(skill_data.get("guard_damage_mult", 0.25)) if guard_left > 0.0 else 1.0
+
+
+func store_impact(damage: float) -> void:
+	stored_impact = minf(stored_impact + damage * float(skill_data.get("impact_conversion", 2.0)),
+			float(skill_data.get("impact_cap", 32.0)) * player.stat("rempart_guard_mult"))
+
+
+func use_skill(direction: Vector3) -> void:
+	match id:
+		"breche":
+			if guard_left > 0.0:
+				guard_left = 0.0
+				var reach := float(skill_data.get("range", 6.4))
+				var origin := player.global_position
+				var tag := "remparts_charges" if stored_impact > 0.0 else "remparts"
+				_launch_remparts(direction, reach, [0, 1], {
+					"damage": float(skill_data.get("damage", 26.0)) + stored_impact,
+					"tag": tag, "knockback": 5.0, "skill": true,
+				})
+				stored_impact = 0.0
+				Audio.play("breche_lance", origin)
+			else:
+				stored_impact = 0.0
+				guard_left = float(skill_data.get("guard_time", 1.35))
+				Fx.ring(player.get_parent(), player.global_position, 1.55, Color(accent, 0.8))
+				Audio.play("breche_garde", player.global_position)
+		"severe":
+			_zone = _ground_ahead(direction * float(skill_data.get("range", 4.7)))
+			_zone_left = int(skill_data.get("pulses", 3))
+			_pulse_in = 0.0
+			_show_seal()
+			Audio.play("severe_braise", player.global_position)
+		"demain_9":
+			if return_left > 0.0:
+				_return_to_anchor()
+			else:
+				_anchor = player.global_position
+				return_left = _anchor_duration()
+				_show_anchor()
+				_step(direction * float(skill_data.get("range", 4.8)))
+				Audio.play("demain_dash", player.global_position)
+
+
+func tick(delta: float) -> void:
+	_clock += delta
+	if crescents:
+		crescents.tick(delta)
+	if id == "demain_9":
+		_heal_reserve = minf(float(_runner_passive["heal_capacity"]), _heal_reserve + delta * float(_runner_passive["heal_regen"]))
+	_mark_sweep_in -= delta
+	if _mark_sweep_in <= 0.0:
+		_mark_sweep_in = 1.0
+		for key in _marks.keys():
+			if float(_marks[key]) < _clock:
+				_marks.erase(key)
+	if id == "breche":
+		_tick_volley(delta)
+		_tick_waves(delta)
+	if guard_left > 0.0:
+		guard_left = maxf(guard_left - delta, 0.0)
+		if guard_left <= 0.0:
+			stored_impact = 0.0
+	if return_left > 0.0:
+		return_left = maxf(return_left - delta, 0.0)
+		if return_left <= 0.0:
+			_clear_anchor()
+	if _zone_left > 0:
+		_pulse_in -= delta
+		if _pulse_in <= 0.0:
+			_pulse_in = float(skill_data.get("pulse_interval", 0.35)) * player.stat("braise_interval_mult")
+			_zone_left -= 1
+			_area(_zone, _braise_radius(), float(skill_data.get("damage", 12.0)), "braise")
+			if _zone_left == 0:
+				_clear_seal()
+	if not _steps.is_empty():
+		_step_in -= delta
+		if _step_in <= 0.0:
+			_step_in = float(ultimate_data.get("step_interval", 0.095))
+			var stride: Vector3 = _steps.pop_front()
+			player.face_direction(stride)
+			_step(stride)
+			player.special_attack.emit("echo_step")
+			_echoes.append(player.global_position)
+			_area(player.global_position, float(ultimate_data.get("radius", 1.65)), _echo_damage, "appui")
+	elif not _echoes.is_empty():
+		_echo_left -= delta
+		if _echo_left <= 0.0:
+			_echo_left = float(ultimate_data.get("echo_interval", 0.16))
+			var echo: Vector3 = _echoes.pop_front()
+			_area(echo, float(ultimate_data.get("radius", 1.65)), _echo_damage * player.stat("echo_damage_mult"), "echo")
+
+
+func on_melee_hit(target: Node3D, finisher: bool) -> void:
+	if not finisher:
+		return
+	if id == "severe":
+		_detonate_braise_at(target.global_position)
+	elif id == "demain_9":
+		_marks[target.get_instance_id()] = _clock + float(skill_data.get("mark_time", 3.0))
+		Fx.ring(player.get_parent(), target.global_position, 0.8, Color(accent, 0.78), 0.3)
+
+
+func severe_plunge() -> int:
+	var center: Vector3 = player.global_position
+	var radius := 3.4
+	Fx.ring(player.get_parent(), center, radius, Color(1.0, 0.34, 0.10, 0.95), 0.35)
+	Fx.ring(player.get_parent(), center, radius * 0.55, Color(1.0, 0.68, 0.19, 0.9), 0.20)
+	var hits := 0
+	for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
+		if Combat.hit(enemy, 28.0, center, 14.0, player._hero_opts({"tag": "plunge", "type": "feu", "area": true})) > 0:
+			hits += 1
+	_detonate_braise_at(center)
+	return hits
+
+
+func _detonate_braise_at(point: Vector3) -> void:
+	if _zone_left <= 0 or point.distance_to(_zone) > _braise_radius():
+		return
+	_zone_left = 0
+	_clear_seal()
+	_area(_zone, _braise_radius() + float(skill_data.get("detonation_radius_bonus", 0.5)),
+		float(skill_data.get("detonation_damage", 26.0)) * player.stat("braise_detonation_mult"), "detonation_braise")
+	Audio.play("severe_couronne", _zone)
+
+
+func on_dash_hit(target: Node3D) -> void:
+	match id:
+		"severe":
+			_area(target.global_position, 1.4, 7.0, "braise_dash")
+		"demain_9":
+			_marks[target.get_instance_id()] = _clock + float(skill_data.get("mark_time", 3.0))
+			Fx.ring(player.get_parent(), target.global_position, 0.55, Color(accent, 0.85), 0.2)
+
+
+func ultimate(direction: Vector3) -> void:
+	var damage := float(ultimate_data.get("damage", 24.0))
+	var reach := float(ultimate_data.get("distance", 6.0))
+	match id:
+		"breche":
+			guard_left = 0.0
+			stored_impact = 0.0
+			_start_wave(_floor_point(player.global_position), reach * player.stat("seisme_radius_mult"),
+				float(ultimate_data["wave_time"]), {
+					"damage": damage, "knockback": float(ultimate_data["knockback"]),
+					"tag": "citadelle", "skill": true,
+				}, 1.0)
+			Audio.play("boss_slam", player.global_position)
+			Audio.play("breche_lance", player.global_position)
+			player.add_shake(1.0)
+		"severe":
+			crescents.release_ultimate(direction, ultimate_data, _floor_point(player.global_position))
+			Audio.play("severe_couronne", player.global_position)
+		"demain_9":
+			_steps.clear()
+			_echoes.clear()
+			for i in 3:
+				_steps.append(direction.rotated(Vector3.UP, float(i) * TAU / 3.0) * reach)
+			_echo_damage = damage
+			_echo_left = float(ultimate_data.get("echo_delay", 0.35))
+			_step_in = 0.0
+			Audio.play("demain_echo", player.global_position)
+
+
+func runner_heal(packet: RefCounted, target: Node3D) -> void:
+	var reach := float(_runner_passive["omnivamp_range"])
+	var contact_on_return: bool = packet.tag in ["retour", "retour_marque"]
+	if not target.is_in_group("enemy") or (not contact_on_return
+			and target.global_position.distance_squared_to(player.global_position) > reach * reach):
+		return
+	var rate: float = float(_runner_passive["area_omnivamp" if packet.area else "omnivamp"]) * player.stat("runner_heal_mult")
+	var missing: float = player.max_health - player.health
+	var amount := minf(minf(float(packet.final_damage) * rate, _heal_reserve), missing)
+	if amount <= 0.0:
+		return
+	_heal_reserve -= amount
+	player.health += amount
+	player.health_changed.emit(player.health, player.max_health)
+
+
+func reset() -> void:
+	if crescents:
+		crescents.reset()
+	_heal_reserve = float(_runner_passive.get("heal_capacity", 0.0))
+	guard_left = 0.0
+	stored_impact = 0.0
+	return_left = 0.0
+	_zone_left = 0
+	_echoes.clear()
+	_steps.clear()
+	for volley in _volleys:
+		for path: Dictionary in volley.paths:
+			path.wall.queue_free()
+	_volleys.clear()
+	for wave in _waves:
+		if is_instance_valid(wave.visual):
+			wave.visual.queue_free()
+	_waves.clear()
+	_dash_hits.clear()
+	_marks.clear()
+	_clear_anchor()
+	_clear_seal()
+
+
+func _return_to_anchor() -> void:
+	var start := player.global_position
+	var offset := _anchor - start
+	offset.y = 0.0
+	player.face_direction(offset)
+	_step(offset)
+	var finish := player.global_position
+	return_left = 0.0
+	_clear_anchor()
+	Audio.play("demain_echo", finish)
+	if start.distance_squared_to(finish) <= 0.01:
+		return
+	var marked_hit := false
+	for enemy in HitQuery.sweep(player.get_world_3d(), start + Vector3.UP * 0.9,
+			finish + Vector3.UP * 0.9, 0.85, HitQuery.LAYER_ENEMY, [player]):
+		var key := enemy.get_instance_id()
+		var bonus := float(skill_data.get("mark_bonus", 12.0)) if float(_marks.get(key, -1.0)) >= _clock else 0.0
+		var landed := _hit(enemy, float(skill_data.get("damage", 23.0)) + bonus, start,
+			"retour_marque" if bonus > 0.0 else "retour")
+		if landed > 0 and bonus > 0.0:
+			_marks.erase(key)
+			marked_hit = true
+	if marked_hit:
+		player.refund_dash_cooldown(player.stat("runner_dash_refund"))
+
+
+func _step(offset: Vector3) -> void:
+	var start := player.global_position
+	player.move_and_collide(offset)
+	player.velocity.x = 0.0
+	player.velocity.z = 0.0
+	Fx.beam(player.get_parent(), start + Vector3.UP * 0.3, player.global_position + Vector3.UP * 0.3, accent, 0.22)
+
+
+func rempart_in_flight(original: Node3D) -> bool:
+	for volley in _volleys:
+		for path: Dictionary in volley.paths:
+			if path.original == original:
+				return true
+	return false
+
+
+func rempart_combo(direction: Vector3, step: int, reach: float, attack: Dictionary, impact: Dictionary) -> void:
+	var sides := [1] if step == 0 else [0]
+	if step == 2:
+		sides = [0, 1]
+		impact["convergence"] = float(attack["convergence"]) * player.stat("rempart_range_mult")
+		impact["radius"] = float(attack["shock_radius"])
+	_launch_remparts(direction, reach * player.stat("rempart_range_mult"), sides, impact)
+	Audio.play("breche_lance" if step == 2 else "breche_coup", player.global_position)
+
+
+func begin_ram() -> void:
+	_dash_hits.clear()
+
+
+func ram_segment(start: Vector3, end: Vector3, config: Dictionary) -> void:
+	for enemy in HitQuery.sweep(player.get_world_3d(), start + Vector3.UP * 0.85,
+			end + Vector3.UP * 0.85, float(config["hit_radius"]), HitQuery.LAYER_ENEMY, [player]):
+		if _dash_hits.has(enemy.get_instance_id()):
+			continue
+		_dash_hits[enemy.get_instance_id()] = true
+		if _breche_hit(enemy, {"damage": config["damage"], "knockback": config["knockback"],
+				"tag": "breche_belier"}, start - (end - start).normalized() * 0.25) > 0:
+			Fx.ring(player.get_parent(), _floor_point(enemy.global_position), 1.0, Color(accent, 0.85), 0.18)
+			Audio.play("breche_coup", enemy.global_position)
+			player.add_shake(0.28)
+
+
+func ram_burst(config: Dictionary) -> void:
+	_start_wave(_floor_point(player.global_position), float(config["radius"]) * player.stat("ram_wave_mult"), 0.20, {
+		"damage": config["damage"], "knockback": config["knockback"], "tag": "dash_attack",
+	}, 0.35)
+	Audio.play("breche_coup", player.global_position)
+	player.add_shake(0.62)
+
+
+func show_plunge(radius: float) -> void:
+	_fault_visual(_floor_point(player.global_position), radius, 0.28, 0.68)
+
+
+func _launch_remparts(direction: Vector3, reach: float, sides: Array, impact: Dictionary) -> void:
+	var model := player.get_node("Body/Model")
+	var paths: Array[Dictionary] = []
+	var converges := impact.has("convergence")
+	var center := _clip_path(player.global_position + Vector3.UP * 0.9,
+		player.global_position + Vector3.UP * 0.9 + direction * float(impact.get("convergence", reach)))
+	for side: int in sides:
+		var original := model.find_child("RempartL" if side == 0 else "RempartR", true, false) as Node3D
+		if original == null:
+			continue
+		var wall := original.duplicate() as Node3D
+		player.add_child(wall)
+		wall.top_level = true
+		wall.global_transform = original.global_transform
+		wall.visible = true
+		var start := wall.global_position
+		var edge := direction.rotated(Vector3.UP, -0.21 if side == 0 else 0.21) if impact.get("skill", false) else direction
+		var end := _clip_path(start, center if converges else start + edge * reach)
+		paths.append({"start": start, "end": end, "previous": start, "wall": wall, "original": original})
+	_volleys.append({"paths": paths, "elapsed": 0.0, "hits": {}, "impact": impact, "center": center})
+
+
+func _clip_path(start: Vector3, end: Vector3) -> Vector3:
+	var ray := PhysicsRayQueryParameters3D.create(start, end, 1, [player.get_rid()])
+	var obstacle := player.get_world_3d().direct_space_state.intersect_ray(ray)
+	return end if obstacle.is_empty() else obstacle["position"] - (end - start).normalized() * 0.08
+
+
+func _tick_volley(delta: float) -> void:
+	for index in range(_volleys.size() - 1, -1, -1):
+		var volley := _volleys[index]
+		var previous: float = volley.elapsed
+		volley.elapsed = previous + delta
+		var progress := clampf(float(volley.elapsed) / OUTBOUND, 0.0, 1.0)
+		for path: Dictionary in volley.paths:
+			var start: Vector3 = path.start
+			var end: Vector3 = path.end
+			var wall: Node3D = path.wall
+			if previous < OUTBOUND:
+				var next := start.lerp(end, progress)
+				var width := 1.15 if volley.impact.get("skill", false) else 0.76
+				for enemy in HitQuery.sweep(player.get_world_3d(), path.previous, next, width,
+						HitQuery.LAYER_ENEMY, [player]):
+					if _clear_to_enemy(start, enemy):
+						_hit_once(enemy, volley.hits, volley.impact, start)
+				path.previous = next
+			var original: Node3D = path.original
+			var back := clampf((float(volley.elapsed) - OUTBOUND) / (VOLLEY_TIME - OUTBOUND), 0.0, 1.0)
+			wall.global_position = start.lerp(end, progress).lerp(original.global_position, back)
+			wall.global_basis = original.global_basis.rotated(Vector3.UP, sin(progress * PI) * (0.28 if original.name == "RempartL" else -0.28))
+		if previous < OUTBOUND and progress >= 1.0 and volley.impact.has("convergence"):
+			var center := _floor_point(volley.center)
+			_start_wave(center, float(volley.impact.radius), 0.19, volley.impact, 0.30, volley.hits)
+			player.add_shake(0.48)
+		if volley.elapsed >= VOLLEY_TIME:
+			for path: Dictionary in volley.paths:
+				path.wall.queue_free()
+			_volleys.remove_at(index)
+
+
+func _start_wave(center: Vector3, radius: float, duration: float, impact: Dictionary,
+		fractures: float, hits: Dictionary = {}) -> void:
+	var visual := _fault_visual(center, radius, duration, fractures)
+	_waves.append({"center": center, "radius": radius, "duration": duration, "elapsed": 0.0,
+		"impact": impact, "hits": hits, "visual": visual})
+
+
+func _tick_waves(delta: float) -> void:
+	for index in range(_waves.size() - 1, -1, -1):
+		var wave := _waves[index]
+		wave.elapsed = minf(float(wave.elapsed) + delta, float(wave.duration))
+		var progress := float(wave.elapsed) / float(wave.duration)
+		var radius := float(wave.radius) * progress
+		var center: Vector3 = wave.center
+		for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
+			if wave.hits.has(enemy.get_instance_id()):
+				continue
+			if _clear_to_enemy(center + Vector3.UP * 0.65, enemy):
+				_hit_once(enemy, wave.hits, wave.impact, center)
+		if progress >= 1.0:
+			_waves.remove_at(index)
+
+
+func _hit_once(enemy: Node3D, hits: Dictionary, impact: Dictionary, origin: Vector3) -> void:
+	var key := enemy.get_instance_id()
+	if hits.has(key):
+		return
+	hits[key] = true
+	_breche_hit(enemy, impact, origin)
+
+
+func _clear_to_enemy(origin: Vector3, enemy: Node3D) -> bool:
+	var target := enemy.global_position + Vector3.UP * 0.65
+	return _clip_path(origin, target).is_equal_approx(target)
+
+
+func _breche_hit(enemy: Node3D, impact: Dictionary, origin: Vector3) -> int:
+	var skill: bool = impact.get("skill", false)
+	var damage := float(impact.damage) * (float(player.stat("skill_damage_mult")) if skill else 1.0)
+	var opts: Dictionary = player._hero_opts({
+		"tag": impact.tag, "type": "faille", "area": skill or impact.has("convergence") or impact.tag == "dash_attack",
+		"combo_link": impact.get("combo_link", ""), "is_crit": not skill and Combat.roll_crit(player.stat("crit_chance")),
+	})
+	var landed := Combat.hit(enemy, damage, origin, float(impact.knockback), opts)
+	if landed > 0 and not skill:
+		player.ranged_attack_connected(enemy)
+	return landed
+
+
+func _fault_visual(center: Vector3, radius: float, duration: float, fractures: float) -> MeshInstance3D:
+	var visual := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * radius * 2.13
+	var material := ShaderMaterial.new()
+	material.shader = FAULT_SHADER
+	material.set_shader_parameter("violet", accent)
+	material.set_shader_parameter("fractures", fractures)
+	visual.mesh = plane
+	visual.material_override = material
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var light: OmniLight3D
+	if fractures >= 1.0:
+		light = OmniLight3D.new()
+		light.light_color = accent
+		light.light_energy = 2.0
+		light.omni_range = radius * 0.85
+		visual.add_child(light)
+		light.position.y = 0.65
+	player.get_parent().add_child(visual)
+	visual.global_position = center + Vector3.UP * 0.065
+	var tween := visual.create_tween()
+	tween.tween_method(func(progress: float) -> void:
+		material.set_shader_parameter("progress", progress)
+		if light != null:
+			light.light_energy = lerpf(2.0, 0.0, progress)
+	, 0.0, 1.0, duration)
+	tween.tween_callback(visual.queue_free)
+	return visual
+
+
+func _ground_ahead(offset: Vector3) -> Vector3:
+	var start := player.global_position + Vector3.UP
+	var ray := PhysicsRayQueryParameters3D.create(start, start + offset, 1, [player.get_rid()])
+	var collision := player.get_world_3d().direct_space_state.intersect_ray(ray)
+	var center: Vector3 = collision.get("position", start + offset)
+	return _floor_point(center)
+
+
+func _floor_point(point: Vector3) -> Vector3:
+	var ray := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 0.5, point + Vector3.DOWN * 6.0,
+			1, [player.get_rid()])
+	return player.get_world_3d().direct_space_state.intersect_ray(ray).get("position", point)
+
+
+func _area(center: Vector3, radius: float, damage: float, tag: String) -> void:
+	Fx.ring(player.get_parent(), center, radius, Color(accent, 0.85), 0.42)
+	for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
+		_hit(enemy, damage, center, tag)
+
+
+func _hit(enemy: Node3D, damage: float, origin: Vector3, tag: String) -> int:
+	return Combat.hit(enemy, damage * float(player.call("stat", "skill_damage_mult")), origin, 5.0, {
+		"team": "hero", "source": player, "tag": tag, "type": "feu" if id == "severe" else "faille", "area": tag not in ["retour", "retour_marque"],
+		"damage_stat": float(player.call("stat", "damage_mult")),
+	})
+
+
+func _show_anchor() -> void:
+	_clear_anchor()
+	_anchor_fx = MeshInstance3D.new()
+	var shape := CapsuleMesh.new()
+	shape.radius = 0.105
+	shape.height = 0.38
+	shape.radial_segments = 12
+	_anchor_fx.mesh = shape
+	_anchor_fx.material_override = Fx.glow_material(Color(accent, 0.84))
+	player.add_child(_anchor_fx)
+	_anchor_fx.top_level = true
+	_anchor_fx.global_position = _floor_point(_anchor) + Vector3.UP * 0.045
+	_anchor_fx.global_rotation = Vector3(PI * 0.5, player.rotation.y, 0)
+	_anchor_fx.scale.z = 0.17
+
+
+func _clear_anchor() -> void:
+	if is_instance_valid(_anchor_fx):
+		_anchor_fx.queue_free()
+	_anchor_fx = null
+
+
+func _show_seal() -> void:
+	_clear_seal()
+	var radius := _braise_radius()
+	var ring := TorusMesh.new()
+	ring.inner_radius = radius - 0.075
+	ring.outer_radius = radius
+	_zone_fx = MeshInstance3D.new()
+	_zone_fx.mesh = ring
+	_zone_fx.material_override = Fx.glow_material(Color(accent, 0.65))
+	_zone_fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	player.add_child(_zone_fx)
+	_zone_fx.top_level = true
+	_zone_fx.global_position = _zone + Vector3.UP * 0.07
+	_zone_fx.scale.y = 0.12
+
+
+func _clear_seal() -> void:
+	if is_instance_valid(_zone_fx):
+		_zone_fx.queue_free()
+	_zone_fx = null

@@ -38,6 +38,7 @@ func _on_windup_start(attack_id: String) -> void:
 			zone.set("radius", float(_attack_cfg.get("radius", 1.6)))
 			zone.set("warn_time", _windup)
 			zone.set("burst_damage", boss_damage(float(_attack_cfg.get("damage", 20.0))))
+			zone.set("damage_type", "faille")
 			zone.set("color", Color(0.45, 1.0, 0.35))
 			get_parent().add_child(zone)
 			var p := center + off
@@ -58,7 +59,8 @@ func _on_release(attack_id: String) -> bool:
 		"giant_orb":
 			_fire_giant()
 			if phase >= 2:
-				_pending_orb = float(_attack_cfg.get("second_delay", 0.6))
+				_pending_orb = _second_orb_windup()
+				Audio.play("telegraph", global_position)
 		"spiral":
 			_spiral_timer = 0.0
 			_gap_index = 0
@@ -91,8 +93,17 @@ func _active_tick(delta: float) -> Vector3:
 func _boss_tick(delta: float) -> void:
 	if _pending_orb >= 0.0:
 		_pending_orb -= delta
-		if _pending_orb < 0.0 and not is_dead and state != State.STUNNED:
+		if _pending_orb >= 0.0:
+			var progress := 1.0 - _pending_orb / _second_orb_windup()
+			body.scale = Vector3.ONE * (1.0 + 0.25 * progress)
+		else:
+			body.scale = Vector3.ONE
 			_fire_giant()
+
+
+func _second_orb_windup() -> float:
+	return maxf(float(_attack_cfg.get("second_delay", 0.6)),
+			float(GameData.get_domain("bosses").get("min_telegraph", 0.5)))
 
 
 func _fire_giant() -> void:
@@ -110,9 +121,12 @@ func _shoot(dir: Vector3, speed: float, dmg: float, size: float, hits: int, refl
 	orb.set("direction", dir)
 	orb.set("speed", speed)
 	orb.set("damage", dmg)
+	orb.set("damage_type", "faille")
 	orb.set("size", size)
 	orb.set("hits_to_reflect", hits)
 	orb.set("reflect_damage", reflect_dmg)
+	if hits > 1:
+		orb.set("reflect_target", self)
 	orb.set("lifetime", life)
 	orb.set("knockback_on_player", 9.0 if size > 0.5 else 4.0)
 	get_parent().add_child(orb)

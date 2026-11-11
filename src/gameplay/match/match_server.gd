@@ -8,6 +8,7 @@ extends Node
 const MatchMath := preload("res://src/gameplay/match/match_math.gd")
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const RunForge := preload("res://src/gameplay/match/run_forge.gd")
 
 signal phase_changed(phase: int)
 signal kills_changed(kills: int)
@@ -17,6 +18,7 @@ signal hero_respawning(seconds: float, respawns_left: int)
 signal hero_respawned(hero: Node3D)
 signal respawns_changed(respawns_left: int)
 signal match_ended(outcome: int, result: String, reason: String)
+signal forge_changed
 
 enum Phase { PREP, WAVE, BREAK, BOSS, OVER }
 
@@ -50,6 +52,7 @@ var _respawn_ticks := -1
 var _respawn_hero: Node3D
 var _last_kill_clock := -100.0
 var _final_boss_dead := false
+var _forge: RunForge
 
 
 # --- Démarrage ----------------------------------------------------------------------------
@@ -58,6 +61,7 @@ var _final_boss_dead := false
 func start(game_mode: String, arena_cfg: Dictionary, seed_value: int) -> void:
 	cfg = arena_cfg
 	mode = game_mode
+	_forge = RunForge.new() if mode in ["complete", "tranche"] else null
 	mode_cfg = (cfg.get("modes", {}) as Dictionary).get(mode, {})
 	master_seed = seed_value if seed_value != 0 else Rng.random_master_seed()
 	Rng.begin_match(master_seed)
@@ -77,7 +81,8 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int) -> void:
 	set_phase(Phase.PREP)
 	_heroes.clear()
 	for h in get_tree().get_nodes_in_group("player"):
-		register_hero(h as Node3D)
+		if get_parent().is_ancestor_of(h):
+			register_hero(h as Node3D)
 	var hero_id := str(_heroes[0].get("hero_id")) if not _heroes.is_empty() else ""
 	ProfileService.begin_match(master_seed, "arena_solo_" + mode, hero_id)
 
@@ -306,10 +311,79 @@ static func reroll_stream(slot: int = 1) -> String:
 	return "loot_reroll:%d" % slot
 
 
+# --- Boutique de Vulcain ---------------------------------------------------------------------------
+
+func forge_state() -> Dictionary:
+	return _forge.snapshot() if _forge != null else {}
+
+
+func can_use_forge() -> bool:
+	return _forge != null and Rng.is_authority() and not is_over() and not offer_open \
+		and (phase == Phase.PREP or phase == Phase.BREAK) and _heroes.size() == 1 \
+		and is_instance_valid(_heroes[0]) and not bool(_heroes[0].get("_dead"))
+
+
+func forge_refusal(action: String) -> String:
+	if not can_use_forge():
+		return "Le forgeron est disponible entre les vagues"
+	if action == "augment" and forge_augment().is_empty():
+		return "Aucune augmentation disponible"
+	if action == "augment" and _heroes[0].get("hero_id") == "severe" \
+			and _heroes[0].call("stat", "crescent_count_add") >= 2.0:
+		return "Limite de quatre croissants atteinte"
+	return _forge.refusal(action)
+
+
+func forge_augment() -> Dictionary:
+	if _heroes.size() != 1 or not is_instance_valid(_heroes[0]):
+		return {}
+	return RunForge.AUGMENTS.get(str(_heroes[0].get("hero_id")), {})
+
+
+func forge_upgrade_cost() -> int:
+	return _forge.upgrade_cost() if _forge != null else 0
+
+
+func buy_at_forge(action: String) -> String:
+	var reason := forge_refusal(action)
+	if reason != "":
+		return reason
+	_forge.purchase(action)
+	_apply_forge()
+	forge_changed.emit()
+	return ""
+
+
+func _apply_forge() -> void:
+	var hero := _heroes[0]
+	var hero_id := str(hero.get("hero_id"))
+	_forge.apply(hero.get("stat_block"), hero_id)
+	if hero_id == "severe":
+		hero.call("sync_crescents")
+
+
+func reward_short_wave(wave: int) -> void:
+	if mode == "tranche" and phase == Phase.WAVE and wave in [2, 4, 6, 8] \
+			and _forge != null and not is_over() and Rng.is_authority():
+		_forge.reward_short_wave(wave)
+		forge_changed.emit()
+
+
+func reward_forge(wave: int, elite: bool, boss := false) -> void:
+	if _forge == null or is_over() or not Rng.is_authority():
+		return
+	if boss:
+		_forge.reward_boss()
+	else:
+		_forge.reward(wave, elite)
+	forge_changed.emit()
+
+
 # --- Suspension ---------------------------------------------------------------------------------------
 
 func snapshot() -> Dictionary:
-	return {"tick": tick, "kills": kills, "respawns_used": respawns_used, "rerolls_used": rerolls_used}
+	return {"tick": tick, "kills": kills, "respawns_used": respawns_used,
+		"rerolls_used": rerolls_used, "forge": forge_state()}
 
 
 func restore(data: Dictionary) -> void:
@@ -318,5 +392,10 @@ func restore(data: Dictionary) -> void:
 	kills = int(data.get("kills", 0))
 	respawns_used = int(data.get("respawns_used", 0))
 	rerolls_used = int(data.get("rerolls_used", rerolls_used))
+	if _forge != null:
+		_forge.restore(data.get("forge", {}))
+		if not _heroes.is_empty() and is_instance_valid(_heroes[0]):
+			_apply_forge()
+		forge_changed.emit()
 	kills_changed.emit(kills)
 	respawns_changed.emit(respawns_left())

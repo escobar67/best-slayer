@@ -19,6 +19,7 @@ var thrower: Node3D
 var direction := Vector3.FORWARD
 var speed := 22.0
 var return_speed := 26.0
+var return_damage_mult := 1.0
 var max_distance := 13.0
 var damage := 12.0
 var hit_radius := 1.4
@@ -96,9 +97,11 @@ static func _energy_material(alpha: float) -> ShaderMaterial:
 	return mat
 
 
-func recall() -> void:
-	if not _returning:
-		_start_return()
+func recall() -> bool:
+	if _returning:
+		return false
+	_start_return()
+	return true
 
 
 func _start_return() -> void:
@@ -150,7 +153,7 @@ func _hit_enemies(prev: Vector3) -> void:
 		if not _hits.try_register(enemy):
 			continue
 		var bonus := float(thrower.call("rust_rip", enemy, not from_ult)) if thrower.has_method("rust_rip") else 0.0
-		var landed := Combat.hit(enemy, damage + bonus, global_position, knockback,
+		var landed := Combat.hit(enemy, damage * (return_damage_mult if _returning else 1.0) + bonus, global_position, knockback,
 				{"source": thrower, "team": "hero", "damage_stat": stat, "tag": "blade_ult" if from_ult else "blade"})
 		if landed > 0:
 			if thrower.has_method("on_blade_hit"):

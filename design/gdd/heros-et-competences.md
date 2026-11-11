@@ -162,9 +162,24 @@ ennemi d'origine.
   que ses dégâts de base.
 - **Plusieurs Fantassins en coop** : les marques sont **par héros** (chacun arrache seulement les siennes).
 - **PVP** : la jauge d'ultime se remplit aussi sur les héros adverses ; marques visibles par l'adversaire.
-- **Écarts avec le code actuel** : pas de passif, pas d'ultime, pas d'action E ; valeurs dans `player.gd` au lieu de
-  `heroes/fantassin.json` ; un seul héros codé en dur (pas de `HeroBase` ni de composants de kit) ; la lame ne renvoie pas
-  les orbes ; dégâts sans le pipeline de Combat.
+
+## Roster jouable en prototype
+
+Le menu principal propose quatre héros. La sélection s’applique à l’arène, au hub et à la Cour des Astres Morts.
+La garde-robe affiche les caractéristiques et le guide près du mannequin permet de pratiquer chaque kit.
+
+| Héros | Attaque | Compétence et passif | Ultime |
+|---|---|---|---|
+| Brèche | Droite, gauche, rupture. Projette chaque rempart à mi-distance, puis les fait converger pour déclencher une onde | Referme les arches. Les dégâts subis en garde alimentent le lancer, déclenché par une seconde pression | Citadelle de Faille. Un séisme violet s’étend depuis Brèche et repousse les ennemis sur son passage |
+| Sévère | Lance le Croissant gauche puis le droit en arc. Les fragments restent en place brièvement. Le troisième clic les écarte et inflige davantage de dégâts | Pose un Sceau de braise à trois pulsations. Une séparation qui touche dans le sceau déclenche sa détonation | Couronne ardente. Les fragments tournent une seconde devant Sévère avant de projeter un cône qui blesse et repousse |
+| Demain-9 | Trois coups de pied rapides. Le dernier marque la cible | Bondit et pose un appui. Une seconde pression la ramène et frappe sur le retour, avec un bonus sur les cibles marquées | Trois secondes d’avance, trois appuis frappés puis trois échos aux mêmes positions |
+
+Le dash de Brèche est court et invulnérable. Le Bélier percute les ennemis sur sa trajectoire. Une attaque pendant le dash déclenche une onde à l’arrivée, suivie d’une brève récupération. Une attaque en l’air fend le sol à l’atterrissage, repousse les ennemis et ouvre directement la Rupture si elle touche.
+
+Demain-9 enchaîne un coup de pied frontal, un crochet et un talon retourné. Elle conserve son élan pendant le combo. Son coup de pied en dash et son talon plongeant ont une récupération plus longue s’ils ratent. Temps volé rend 12 % des dégâts directs et 4,5 % des dégâts de zone au contact. La réserve de soin de 8 PV se recharge à raison de 6 PV par seconde.
+
+Les maquettes GLB articulées servent aux essais de jeu. Les valeurs initiales sont dans `assets/data/heroes/`.
+La validation d’équilibre des rotations, les animations finales et le rendu fidèle aux planches restent à faire.
 
 ## Dependencies
 

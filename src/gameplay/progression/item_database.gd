@@ -30,7 +30,8 @@ static func special_param(special: String, key: String, default_value: float) ->
 ## Tire `count` objets différents (GDD Objets & raretés F1, F2) via LootOffer : raretés pondérées et décalées
 ## par la Chance (`luck`), limites d'exemplaires respectées. min_rarity : rareté minimale (récompense de boss = "epique").
 ## Les Uniques sont générés au moment où leur rareté est tirée.
-static func roll_choices(count: int, inventory: Dictionary, stream_name := "loot:1", min_rarity := "", luck := 0.0) -> Array:
+static func roll_choices(count: int, inventory: Dictionary, stream_name := "loot:1", min_rarity := "", luck := 0.0,
+		hero_id := "fantassin", excluded_stats: Array = []) -> Array:
 	var rng = Rng.stream(stream_name)
 	var all: Dictionary = data()
 	var rarities: Dictionary = (all.get("rarities", {}) as Dictionary).duplicate(true)
@@ -38,7 +39,10 @@ static func roll_choices(count: int, inventory: Dictionary, stream_name := "loot
 	var start := maxi(keys.find(min_rarity), 0) if min_rarity != "" else 0
 	for i in start:
 		(rarities[keys[i]] as Dictionary)["weight"] = 0
-	var items: Array = (all.get("items", []) as Array).duplicate()
+	var items := items_for_hero(all, hero_id)
+	if not excluded_stats.is_empty():
+		items = items.filter(func(item: Dictionary) -> bool:
+			return not excluded_stats.any(func(key): return item.get("stats", {}).has(key)))
 	items.append({"id": UNIQUE_SLOT, "rarity": "unique"})
 	var ids := LootOffer.generate(rng, rarities, items, inventory, luck, "", count)
 	var result: Array = []
@@ -46,10 +50,20 @@ static func roll_choices(count: int, inventory: Dictionary, stream_name := "loot
 	for item: Dictionary in all.get("items", []):
 		by_id[str(item["id"])] = item
 	for id in ids:
-		result.append(generate_unique() if id == UNIQUE_SLOT else by_id[id])
+		result.append(generate_unique("uniques:1", hero_id) if id == UNIQUE_SLOT else by_id[id])
 	while result.size() < count:
-		result.append(generate_unique())
+		result.append(generate_unique("uniques:1", hero_id))
 	return result
+
+
+static func items_for_hero(catalog: Dictionary, hero_id: String) -> Array:
+	var restrictions: Dictionary = catalog.get("special_heroes", {})
+	return (catalog.get("items", []) as Array).filter(func(item: Dictionary) -> bool:
+		return str(item.get("hero", hero_id)) == hero_id and _allows_effect(restrictions, str(item.get("special", "")), hero_id))
+
+
+static func _allows_effect(restrictions: Dictionary, effect: String, hero_id: String) -> bool:
+	return str(restrictions.get(effect, hero_id)) == hero_id
 
 
 static func _roll_rarity(rng, min_rarity := "") -> String:
@@ -70,7 +84,7 @@ static func _roll_rarity(rng, min_rarity := "") -> String:
 ## Objet UNIQUE : assemblé au hasard (2-3 stats boostées + 1 effet spécial + nom généré).
 ## GDD Objets F4 : budget B ∈ [6, 8], effet de ≤ 3 points, stat principale en couche mult (60 % du reste),
 ## stat secondaire en add/flat. Un Unique ne dépasse jamais le budget d'un légendaire.
-static func generate_unique(stream_name := "uniques:1") -> Dictionary:
+static func generate_unique(stream_name := "uniques:1", hero_id := "fantassin") -> Dictionary:
 	var rng = Rng.stream(stream_name)
 	var all := data()
 	var gen: Dictionary = all.get("unique_generator", {})
@@ -81,7 +95,7 @@ static func generate_unique(stream_name := "uniques:1") -> Dictionary:
 	var b := rng.int_range(int(br[0]), int(br[1]))
 	var effects: Array = []
 	for e: String in gen.get("special_pool", []):
-		if float(effect_points.get(e, 99.0)) <= float(gen.get("max_effect_points", 3)):
+		if _allows_effect(all.get("special_heroes", {}), e, hero_id) and float(effect_points.get(e, 99.0)) <= float(gen.get("max_effect_points", 3)):
 			effects.append(e)
 	var special := str(rng.pick(effects)) if not effects.is_empty() else ""
 	var e_cost := float(effect_points.get(special, 0.0))
@@ -120,6 +134,8 @@ static func describe(item_stats: Dictionary, special: String) -> String:
 	for key: String in item_stats:
 		var value := float(item_stats[key])
 		var label := str(labels.get(key, key))
+		if key in ["skill_cooldown_mult", "skill_cooldown_mult_x"]:
+			label = "de temps de recharge de la compétence" if key == "skill_cooldown_mult" else "temps de recharge de la compétence"
 		if key.ends_with("_x"):
 			lines.append("×%s %s" % [String.num(value, 2).replace(".", ","), label])
 		elif key.ends_with("_mult") or key == "crit_chance" or key == "crit_damage":

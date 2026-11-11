@@ -20,7 +20,7 @@ const ACTIONS: Array[Dictionary] = [
 	{"id": "skill", "label": "Compétence (lame)", "group": "Combat", "kb": {"t": "mouse", "c": MOUSE_BUTTON_RIGHT}, "pad": {"t": "axis", "c": JOY_AXIS_TRIGGER_LEFT, "v": 1}},
 	{"id": "ultimate", "label": "Ultime", "group": "Combat", "kb": {"t": "key", "c": KEY_E}, "pad": {"t": "pad", "c": JOY_BUTTON_Y}},
 	{"id": "sheet", "label": "Tableau de bord (maintenir)", "group": "Interface", "kb": {"t": "key", "c": KEY_TAB}, "pad": {"t": "pad", "c": JOY_BUTTON_BACK}},
-	{"id": "interact", "label": "Interagir (hub)", "group": "Interface", "kb": {"t": "key", "c": KEY_F}, "pad": {"t": "pad", "c": JOY_BUTTON_X}},
+	{"id": "interact", "label": "Interagir (hub, forgeron)", "group": "Interface", "kb": {"t": "key", "c": KEY_F}, "pad": {"t": "pad", "c": JOY_BUTTON_X}},
 	{"id": "look_left", "label": "Caméra gauche (manette)", "group": "Caméra", "pad": {"t": "axis", "c": JOY_AXIS_RIGHT_X, "v": -1}},
 	{"id": "look_right", "label": "Caméra droite (manette)", "group": "Caméra", "pad": {"t": "axis", "c": JOY_AXIS_RIGHT_X, "v": 1}},
 	{"id": "look_up", "label": "Caméra haut (manette)", "group": "Caméra", "pad": {"t": "axis", "c": JOY_AXIS_RIGHT_Y, "v": -1}},

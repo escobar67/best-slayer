@@ -22,6 +22,8 @@ var _override: AudioStreamPlayer
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(true)
+	if DisplayServer.get_name() == "headless":
+		return
 	if ResourceLoader.exists(LOCAL_OVERRIDE):
 		var stream := load(LOCAL_OVERRIDE) as AudioStreamMP3
 		if stream != null:
@@ -120,6 +122,8 @@ func _ensure_theme(theme: String) -> void:
 
 ## Les 3 couches démarrent ensemble (même instant) pour rester synchronisées.
 func _start_if_stopped(theme: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	for p: AudioStreamPlayer in _players[theme]:
 		if p.stream != null and not p.playing:
 			p.play()

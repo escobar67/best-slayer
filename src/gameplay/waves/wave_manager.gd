@@ -64,7 +64,7 @@ var boss: Node3D
 var _phase_time := 0.0
 var _queue: Array = []
 var _group_timer := 0.0
-var _pending_spawns := 0
+var _spawn_markers: Array[MeshInstance3D] = []
 var _normal_streak := 0
 var _last_special := false
 var _player: Node3D
@@ -74,6 +74,7 @@ var _mid_index := 0
 var _boss_is_final := false
 var _final_started := false
 var _used_mid_bosses: Array = []
+var _next_wave_after_boss := false
 
 
 func _ready() -> void:
@@ -94,7 +95,7 @@ func _ready() -> void:
 	server.respawns_changed.connect(func(n: int) -> void: lives_changed.emit(n))
 	server.hero_respawning.connect(func(s: float, n: int) -> void: hero_respawning.emit(s, n))
 	server.match_ended.connect(_on_match_ended)
-	_player = get_tree().get_first_node_in_group("player") as Node3D
+	_player = get_parent().get_node_or_null("Player") as Node3D
 	if not (MatchSettings.resume as Dictionary).is_empty():
 		call_deferred("_restore", MatchSettings.resume)
 		MatchSettings.resume = {}
@@ -102,6 +103,7 @@ func _ready() -> void:
 
 
 func _on_match_ended(_outcome: int, result: String, _reason: String) -> void:
+	_cancel_spawns()
 	if result == "won":
 		victory.emit(elapsed, kills)
 	else:
@@ -110,6 +112,12 @@ func _on_match_ended(_outcome: int, result: String, _reason: String) -> void:
 
 func total_waves() -> int:
 	return int(mode_cfg.get("final_wave", 8))
+
+
+func final_boss_in() -> float:
+	if phase != Phase.BREAK or current_wave < total_waves():
+		return -1.0
+	return maxf(0.0, float(cfg.get("break_time", 6.0)) - _phase_time)
 
 
 func _enter(p: int) -> void:
@@ -128,18 +136,19 @@ func _physics_process(delta: float) -> void:
 			if _phase_time >= float(cfg.get("prep_time", 5.0)):
 				_start_next_wave()
 		Phase.WAVE:
-			_process_spawning(delta)
-			var cleared := _queue.is_empty() and _pending_spawns == 0 and _alive_count() == 0
+			var cleared := _queue.is_empty() and _spawn_markers.is_empty() and _alive_count() == 0
 			if cleared or _phase_time >= float(cfg.get("wave_duration", 65.0)):
 				_end_wave()
+			else:
+				_process_spawning(delta)
 		Phase.BREAK:
 			if _phase_time >= float(cfg.get("break_time", 6.0)):
 				var after: Array = mode_cfg.get("mid_boss_after_waves", [])
-				if _mid_index < after.size() and current_wave >= int(after[_mid_index]):
+				if current_wave >= total_waves():
+					_start_final_boss()
+				elif _mid_index < after.size() and current_wave >= int(after[_mid_index]):
 					# Boss de mi-parcours : après la vague prévue OU à l'heure prévue (le premier des deux)
 					_start_mid_boss()
-				elif current_wave >= total_waves():
-					_start_final_boss()
 				else:
 					_start_next_wave()
 		Phase.BOSS:
@@ -151,6 +160,7 @@ func _physics_process(delta: float) -> void:
 func _start_next_wave() -> void:
 	current_wave += 1
 	current_special = _pick_special(current_wave)
+	_next_wave_after_boss = false
 	_queue = compose_wave(current_wave, current_special, _hero_count())
 	_group_timer = 0.0
 	_enter(Phase.WAVE)
@@ -162,7 +172,8 @@ func _start_next_wave() -> void:
 
 
 func _end_wave() -> void:
-	_queue.clear()
+	_cancel_spawns()
+	server.reward_short_wave(current_wave)
 	wave_cleared.emit(current_wave)
 	for gem in get_tree().get_nodes_in_group("xp_gem"):
 		gem.set("magnetized", true)  # fin de vague : toute l'XP vient à toi
@@ -180,7 +191,7 @@ func coop_scale(n: int) -> float:
 ## F4 — type de vague : 25 % à partir de la vague 4, jamais deux d'affilée, garantie après 5 normales.
 func _pick_special(w: int) -> String:
 	var rng := Rng.stream("waves")
-	if w < int(cfg.get("special_from_wave", 4)) or _last_special:
+	if _next_wave_after_boss or w < int(cfg.get("special_from_wave", 4)) or _last_special:
 		_last_special = false
 		_normal_streak += 1
 		return ""
@@ -291,7 +302,7 @@ func _process_spawning(delta: float) -> void:
 	_group_timer -= delta
 	if _group_timer > 0.0:
 		return
-	var room := max_alive() - _alive_count() - _pending_spawns
+	var room := max_alive() - _alive_count() - _spawn_markers.size()
 	if room <= 0:
 		return
 	_group_timer = float(cfg.get("group_interval", 0.7))
@@ -314,8 +325,7 @@ func _process_spawning(delta: float) -> void:
 		placed += 1
 
 
-func _spawn_with_marker(entry: Dictionary, pos: Vector3) -> void:
-	_pending_spawns += 1
+func _spawn_with_marker(entry: Dictionary, pos: Vector3, spawn_phase := Phase.WAVE) -> void:
 	var marker := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.top_radius = 0.9
@@ -329,15 +339,31 @@ func _spawn_with_marker(entry: Dictionary, pos: Vector3) -> void:
 	marker.material_override = mat
 	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(marker)
+	_spawn_markers.append(marker)
 	marker.position = pos + Vector3(0.0, 0.03, 0.0)
 	marker.scale = Vector3(0.1, 1.0, 0.1)
 	var size := 1.8 if bool(entry["elite"]) else 1.0
 	var tween := marker.create_tween()
 	tween.tween_property(marker, "scale", Vector3(size, 1.0, size), float(cfg.get("marker_time", 0.6)))
 	tween.tween_callback(func() -> void:
+		if marker.is_queued_for_deletion():
+			return
+		_spawn_markers.erase(marker)
 		marker.queue_free()
-		_pending_spawns -= 1
-		_spawn_enemy(entry, pos))
+		if phase == spawn_phase and not game_over:
+			_spawn_enemy(entry, pos))
+
+
+func spawn_boss_add(type: String, pos: Vector3) -> void:
+	_spawn_with_marker({"type": type, "elite": false, "affix": ""}, _clamp_to_arena(pos), Phase.BOSS)
+
+
+func _cancel_spawns() -> void:
+	_queue.clear()
+	for marker in _spawn_markers:
+		marker.hide()
+		marker.queue_free()
+	_spawn_markers.clear()
 
 
 func _marker_color(type_id: String) -> Color:
@@ -363,12 +389,17 @@ func _spawn_enemy(entry: Dictionary, pos: Vector3) -> void:
 
 
 ## F6 — anneau autour d'un héros, jamais à moins de 8 m d'un héros, dans l'arène, sur sol libre.
-func _pick_spawn_position() -> Vector3:
+func _pick_spawn_position(prefer_front := false) -> Vector3:
 	var spawns := Rng.stream("spawns")
 	var heroes := _living_heroes()
 	var anchor := Vector3.ZERO
+	var forward := Vector3.FORWARD
 	if not heroes.is_empty():
-		anchor = (spawns.pick(heroes) as Node3D).global_position
+		var hero := spawns.pick(heroes) as Node3D
+		anchor = hero.global_position
+		var pivot := hero.get_node_or_null("CameraPivot") as Node3D
+		if pivot:
+			forward = Vector3.FORWARD.rotated(Vector3.UP, pivot.global_rotation.y)
 	var space := get_world_3d().direct_space_state
 	var best := Vector3.ZERO
 	var best_d := -1.0
@@ -376,7 +407,9 @@ func _pick_spawn_position() -> Vector3:
 	var rmax := float(cfg.get("spawn_ring_max", 22.0))
 	var min_d := float(cfg.get("spawn_min_distance", 8.0))
 	for attempt in 25:
-		var angle := spawns.range_f(0.0, TAU)
+		var front_attempt := prefer_front and attempt < 10 and not heroes.is_empty()
+		var angle := atan2(forward.z, forward.x) + spawns.range_f(-0.42, 0.42) if front_attempt \
+			else spawns.range_f(0.0, TAU)
 		var radius := spawns.range_f(rmin, rmax)
 		var pos := _clamp_to_arena(Vector3(anchor.x + cos(angle) * radius, 0.0, anchor.z + sin(angle) * radius))
 		var nearest := INF
@@ -386,6 +419,11 @@ func _pick_spawn_position() -> Vector3:
 		query.position = pos + Vector3(0.0, 1.0, 0.0)
 		query.collision_mask = 1
 		var free := space.intersect_point(query, 1).is_empty()
+		if free and front_attempt:
+			var view_height := Vector3.UP * 1.5
+			var ray := PhysicsRayQueryParameters3D.create(anchor + view_height, pos + view_height, 1)
+			if not space.intersect_ray(ray).is_empty():
+				continue
 		if free and nearest >= min_d:
 			return pos
 		if free and nearest > best_d:
@@ -426,8 +464,10 @@ func _check_schedule() -> bool:
 		return true
 	if phase == Phase.BOSS or phase == Phase.OVER or phase == Phase.PREP:
 		return false
+	if final_boss_in() >= 0.0:
+		return false # La pause finale réserve sa place au boss final.
 	var times: Array = mode_cfg.get("mid_boss_times", [])
-	if _mid_index < times.size() and elapsed >= float(times[_mid_index]):
+	if current_wave < total_waves() and _mid_index < times.size() and elapsed >= float(times[_mid_index]):
 		_start_mid_boss()
 		return true
 	var deadline := float(mode_cfg.get("final_boss_deadline", 0))
@@ -456,14 +496,12 @@ func _start_mid_boss() -> void:
 	var hp_mult := float(healths[_mid_index]) / base_hp if _mid_index < healths.size() else 1.0
 	var dmg_mult := float(dmgs[_mid_index]) if _mid_index < dmgs.size() else 1.0
 	_mid_index += 1
-	_queue.clear()
 	_boss_is_final = false
 	_spawn_boss(boss_id, hp_mult, dmg_mult, _mid_index)
 
 
 func _start_final_boss() -> void:
 	_final_started = true
-	_queue.clear()
 	_boss_is_final = true
 	var boss_id := str(mode_cfg.get("final_boss", ""))
 	if boss_id == "random":
@@ -475,16 +513,19 @@ func _start_final_boss() -> void:
 
 func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1) -> void:
 	if not BOSSES.has(boss_id) or not ResourceLoader.exists(BOSSES[boss_id]):
+		push_error("Scène de boss introuvable : " + boss_id)
 		if _boss_is_final:
-			server.win()
+			server.lose("boss_missing")
 		return
+	_cancel_spawns()
 	_enter(Phase.BOSS)
 	var scene := load(BOSSES[boss_id]) as PackedScene
 	boss = scene.instantiate() as Node3D
 	boss.set("xp_scale", xp_scale)
 	boss.set("health_multiplier", hp_mult)
 	boss.set("damage_scale", dmg_mult)
-	var pos := _pick_spawn_position()
+	boss.set("arena_edge", float(cfg.get("arena_half_size", 27.0)) + 3.0)
+	var pos := _pick_spawn_position(_boss_is_final)
 	boss.position = pos + Vector3(0.0, 0.3, 0.0)
 	add_child(boss)
 	boss.connect("died", _on_boss_died)
@@ -492,11 +533,14 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1
 
 
 func _on_boss_died(_b: Node3D) -> void:
+	_cancel_spawns()
 	server.register_kill(_boss_is_final)
 	if _boss_is_final:
 		server.win()
 		return
 	# Boss de mi-parcours : récompense épique, puis la partie reprend
+	server.reward_forge(current_wave, false, true)
+	_next_wave_after_boss = true
 	for gem in get_tree().get_nodes_in_group("xp_gem"):
 		gem.set("magnetized", true)
 	var ui := get_parent().get_node_or_null("LevelUpUI")
@@ -511,6 +555,8 @@ func _on_boss_died(_b: Node3D) -> void:
 func _on_combat_killed(victim: Object, _killer: Object) -> void:
 	if Rng.is_authority() and is_instance_valid(victim) and victim.has_method("drop_xp"):
 		victim.call("drop_xp")
+		if victim is Node3D and victim.get_parent() == self and not victim.is_in_group("boss"):
+			server.reward_forge(current_wave, bool(victim.get("is_elite")))
 
 
 func _on_enemy_died(enemy: Node3D) -> void:
@@ -526,8 +572,8 @@ func abandon() -> void:
 # --- Suspension (solo, entre deux vagues) — GDD Profil R10 – R12, F4 ----------------------------------
 
 func can_suspend() -> bool:
-	return not game_over and (phase == Phase.BREAK or phase == Phase.PREP) and not server.respawn_pending() \
-		and get_tree().get_nodes_in_group("player").size() == 1
+	return server != null and not game_over and (phase == Phase.BREAK or phase == Phase.PREP) \
+		and not server.respawn_pending() and not server.offer_open and server.heroes().size() == 1
 
 
 func suspend() -> bool:
@@ -539,12 +585,16 @@ func suspend() -> bool:
 		"rng": Rng.snapshot(), "wave": current_wave, "elapsed": elapsed, "kills": kills,
 		"lives": lives_left, "mid_index": _mid_index, "used_mid": _used_mid_bosses,
 		"final_started": _final_started, "normal_streak": _normal_streak, "last_special": _last_special,
+		"next_wave_after_boss": _next_wave_after_boss,
 		"rerolls_used": server.rerolls_used,
+		"forge": server.forge_state(),
 		"player": _player.call("save_state"),
 		"saved_at": Time.get_datetime_string_from_system(true),
 	}
+	if not ProfileService.save_suspend(data):
+		return false
 	server.freeze_for_suspend()
-	return ProfileService.save_suspend(data)
+	return true
 
 
 func _restore(data: Dictionary) -> void:
@@ -552,13 +602,18 @@ func _restore(data: Dictionary) -> void:
 	current_wave = int(data.get("wave", 0))
 	server.restore({"tick": int(float(data.get("elapsed", 0.0)) * MatchServerScript.TICKS_PER_SECOND),
 			"kills": int(data.get("kills", 0)), "respawns_used": server.respawns_total() - int(data.get("lives", 2)),
-			"rerolls_used": int(data.get("rerolls_used", server.rerolls_total() - int(data.get("rerolls", server.rerolls_total()))))})
+			"rerolls_used": int(data.get("rerolls_used", server.rerolls_total() - int(data.get("rerolls", server.rerolls_total())))),
+			"forge": data.get("forge", {})})
 	_mid_index = int(data.get("mid_index", 0))
 	_used_mid_bosses = (data.get("used_mid", []) as Array).duplicate()
 	_final_started = bool(data.get("final_started", false))
 	_normal_streak = int(data.get("normal_streak", 0))
 	_last_special = bool(data.get("last_special", false))
+	_next_wave_after_boss = bool(data.get("next_wave_after_boss", false))
 	_player.call("load_state", data.get("player", {}))
+	if current_wave == 0:
+		_enter(Phase.PREP)
+		return
 	wave_started.emit(current_wave, total_waves())
 	# La partie reprend sur une pause, puis la vague suivante (ou le boss prévu)
 	_enter(Phase.BREAK)

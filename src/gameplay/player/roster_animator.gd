@@ -1,0 +1,202 @@
+extends Node
+## Anime les maquettes articulées sans déplacer le corps de collision.
+
+const MOTION := preload("res://assets/animations/roster_quaternius.res")
+const PROFILES := {
+	"breche": {
+		"idle": "Idle_Shield_Loop", "run": "Walk_Loop", "stride": 3.5,
+		"combo": ["Punch_Cross", "Punch_Jab", "Shield_OneShot"],
+		"dash": "Shield_Dash", "jump": "Jump_Start", "plunge": "Shield_OneShot",
+		"skill": "OverhandThrow", "charge": "Idle_Shield_Loop", "ultimate": "Shield_OneShot",
+	},
+	"severe": {
+		"idle": "Idle_Loop", "run": "Jog_Fwd_Loop", "stride": 5.5,
+		"combo": ["Spell_Simple_Shoot", "OverhandThrow", "Spell_Simple_Enter"],
+		"dash": "Sword_Dash", "jump": "Jump_Start", "plunge": "Sword_Attack",
+		"skill": "Spell_Simple_Shoot", "charge": "Spell_Simple_Enter", "ultimate": "Spell_Simple_Shoot",
+	},
+	"demain_9": {
+		"idle": "Idle_FoldArms_Loop", "run": "Sprint_Loop", "stride": 8.0,
+		"combo": ["kick_jab", "kick_hook", "kick_heel"],
+		"dash": "Slide_Start", "jump": "NinjaJump_Start", "plunge": "kick_drop",
+		"skill": "Slide_Start", "charge": "Crouch_Idle_Loop", "ultimate": "kick_skate",
+	},
+}
+const BLEND := 0.09
+
+var player: CharacterBody3D
+var kit: RefCounted
+var _visual: Node3D
+var _profile: Dictionary
+var _playback: AnimationPlayer
+var _left_wall: Node3D
+var _right_wall: Node3D
+var _clock := 0.0
+var _attack := 0.0
+var _last_health := -1.0
+var _lock_left := 0.0
+var _priority := 0
+
+
+func setup(owner: CharacterBody3D, visual: Node3D, owner_kit: RefCounted) -> void:
+	player = owner
+	kit = owner_kit
+	_visual = visual
+	_profile = PROFILES[kit.id]
+	_left_wall = visual.find_child("RempartL", true, false) as Node3D
+	_right_wall = visual.find_child("RempartR", true, false) as Node3D
+	_playback = visual.get_node_or_null("Rig/RosterMotion") as AnimationPlayer
+	if _playback == null:
+		_playback = prepare_visual(visual)
+	if kit.id == "demain_9":
+		player.connect("plunge_landed", _on_demain_land)
+	_playback.play(_profile.idle)
+	player.connect("attacked", _on_attacked)
+	player.connect("special_attack", _on_special)
+	if kit.id == "breche":
+		player.connect("plunge_landed", func(_hits: int) -> void: _slam_pose())
+	player.connect("skill_used", _on_skill)
+	player.connect("ultimate_windup", func(duration: float) -> void: _action(_profile.charge, duration, 3))
+	player.connect("ultimate_used", _on_ultimate)
+	player.connect("dashed", func(_direction: Vector3) -> void: _action(_profile.dash, 0.23, 1))
+	player.connect("jumped", func() -> void: _action(_profile.jump, 0.35, 1))
+	player.connect("health_changed", _on_health)
+	player.connect("died", func() -> void: _action("Death01", 0.85, 4))
+	player.connect("respawned", func() -> void:
+		_lock_left = 0.0
+		_priority = 0
+		_attack = 0.0
+		_playback.stop())
+
+
+static func prepare_visual(visual: Node3D) -> AnimationPlayer:
+	# Les maquettes ont des pièces distinctes. Ajouter des coudes et des genoux
+	# permet de les animer sans régénérer leurs matériaux ou leurs équipements.
+	var motion := _pivot(visual, "Motion", Vector3.ZERO)
+	for part in ["Torso", "LegL", "LegR"]:
+		visual.get_node(part).reparent(motion, false)
+	for side in ["L", "R"]:
+		var arm := motion.get_node("Torso/Arm" + side) as Node3D
+		var elbow := _pivot(arm, "Joint", Vector3(0, -0.25, 0))
+		_move_parts(arm, elbow, ["Forearm", "Hand", "Cuff"])
+		var leg := motion.get_node("Leg" + side) as Node3D
+		var knee := _pivot(leg, "Joint", Vector3(0, -0.46, 0))
+		_move_parts(leg, knee, ["Shin", "ShinFin", "Knee"])
+		var ankle := _pivot(knee, "Ankle", Vector3(0, -0.39, 0))
+		_move_parts(leg, ankle, ["Foot", "Sole", "HeelCore", "Lace"])
+	var playback := AnimationPlayer.new()
+	playback.name = "RosterMotion"
+	visual.add_child(playback)
+	playback.add_animation_library("", MOTION)
+	return playback
+
+
+static func _pivot(parent: Node3D, label: String, position: Vector3) -> Node3D:
+	var node := Node3D.new()
+	node.name = label
+	node.position = position
+	parent.add_child(node)
+	return node
+
+
+static func _move_parts(source: Node3D, target: Node3D, prefixes: Array) -> void:
+	for child in source.get_children():
+		for prefix: String in prefixes:
+			if str(child.name).begins_with(prefix):
+				child.reparent(target)
+				break
+
+
+func _on_attacked(step: int) -> void:
+	var phases: Array = player.get("_attack_runner").phases
+	var duration := maxf(0.12, float(int(phases[0]) + int(phases[1]) + int(phases[2])) / 60.0)
+	_action(_profile.combo[clampi(step, 0, 2)], duration, 2)
+	_attack = 1.0
+
+
+func _on_special(kind: String) -> void:
+	if kit.id == "demain_9":
+		match kind:
+			"dash": _action("kick_skate", 0.26, 2)
+			"plunge": _action("kick_drop", 0.40, 2)
+			"echo_step":
+				_action("kick_skate", 0.14, 3)
+				_playback.seek(0.20)
+		return
+	if kind == "ram_impact":
+		_slam_pose()
+		return
+	_action(_profile.plunge if kind == "plunge" else _profile.dash, 0.42, 2)
+	_attack = 1.0
+
+
+func _on_demain_land(_hits: int) -> void:
+	_action("kick_drop", 0.20, 2)
+	if _playback.current_animation == "kick_drop":
+		_playback.seek(0.38)
+
+
+func _slam_pose() -> void:
+	_action("Shield_OneShot", 0.28, 2)
+	_playback.seek(_playback.current_animation_length * 0.34)
+	_attack = 1.0
+
+
+func _on_skill() -> void:
+	var clip: String = _profile.skill
+	if kit.id == "breche" and kit.guard_left > 0.0:
+		clip = "Idle_Shield_Loop"
+	elif kit.id == "demain_9" and kit.return_left <= 0.0:
+		clip = "kick_skate"
+	_action(clip, 0.38, 2)
+	_attack = 1.0 if clip != "Idle_Shield_Loop" else 0.0
+
+
+func _on_ultimate() -> void:
+	_action(_profile.ultimate, 0.72 if kit.id != "demain_9" else 0.48, 3)
+	_attack = 1.0
+
+
+func _on_health(current: float, _maximum: float) -> void:
+	if _last_health >= 0.0 and current < _last_health and current > 0.0:
+		_action("Hit_Chest", 0.26, 1)
+	_last_health = current
+
+
+func _action(clip: String, duration: float, priority: int) -> void:
+	if priority < _priority:
+		return
+	_priority = priority
+	_lock_left = INF if priority == 4 else duration
+	_playback.speed_scale = _playback.get_animation(clip).length / maxf(duration, 0.01)
+	_playback.play(clip, BLEND)
+	_playback.seek(0.0)
+
+
+func _process(delta: float) -> void:
+	_lock_left = maxf(0.0, _lock_left - delta)
+	var speed := Vector2(player.velocity.x, player.velocity.z).length()
+	_clock += delta * lerpf(1.5, 10.0, clampf(speed / 5.0, 0.0, 1.0))
+	_attack = move_toward(_attack, 0.0, delta * 4.6)
+	var hit_pose := sin(_attack * PI)
+	var guard: bool = kit.guard_left > 0.0
+	if _lock_left <= 0.0:
+		_priority = 0
+		var moving := speed > 0.6 and player.is_on_floor()
+		var clip: String = _profile.run if moving else _profile.idle
+		if not player.is_on_floor() and absf(player.velocity.y) > 0.5:
+			clip = "Jump_Loop"
+		if guard:
+			clip = "Walk_Carry_Loop" if moving else "Idle_Shield_Loop"
+		_playback.speed_scale = clampf(speed / float(_profile.stride), 0.55, 1.65) if moving else 1.0
+		if _playback.assigned_animation != clip or not _playback.is_playing():
+			_playback.play(clip, BLEND)
+	if _left_wall and _right_wall:
+		for wall: Node3D in [_left_wall, _right_wall]:
+			wall.visible = not kit.rempart_in_flight(wall)
+			var side := -1.0 if wall == _left_wall else 1.0
+			var x := side * (0.37 if guard else 0.69 + hit_pose * 0.24)
+			var z := -0.42 if guard else 0.18 - hit_pose * 0.8
+			var destination := _visual.to_global(Vector3(x, 1.31 + sin(_clock * 1.7) * 0.04, z))
+			wall.position = wall.position.lerp(wall.get_parent_node_3d().to_local(destination), 1.0 - exp(-16.0 * delta))
+			wall.rotation.y = side * (0.38 if guard else 0.08)

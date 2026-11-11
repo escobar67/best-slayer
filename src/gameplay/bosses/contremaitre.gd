@@ -3,7 +3,7 @@ extends "res://src/gameplay/bosses/boss_base.gd"
 ##  - Charge sur rail : ligne rouge au sol, puis il fonce ; s'il percute un mur, il est sonné.
 ##  - Coup de marteau : onde de choc en anneau qui s'étend — SAUTE par-dessus ou dashe au travers.
 ##  - Appel au turbin : fait venir des Rouillards.
-## Phase 2 à 50 % : double onde, plus de renforts.
+## Phase 2 à 50 % : double onde, charge suivie d'un coup de marteau, plus de renforts.
 
 var _charge_dir := Vector3.FORWARD
 var _charge_hit := false
@@ -76,7 +76,10 @@ func _active_tick(_delta: float) -> Vector3:
 			finish_active(float(_attack_cfg.get("wall_stun", 1.0)) + 0.6)
 			return Vector3.ZERO
 	if _state_time >= float(_attack_cfg.get("duration", 1.2)):
-		finish_active()
+		if phase >= 2 and has_target():
+			_begin_attack("hammer")
+		else:
+			finish_active()
 		return Vector3.ZERO
 	body.rotation.y = atan2(-_charge_dir.x, -_charge_dir.z)
 	return _charge_dir * float(_attack_cfg.get("speed", 16.0))
@@ -100,7 +103,8 @@ func _show_telegraph_line(dir: Vector3) -> void:
 	_clear_telegraph()
 	_telegraph = MeshInstance3D.new()
 	var box := BoxMesh.new()
-	box.size = Vector3(2.0, 0.03, 18.0)
+	var length := float(_attack_cfg.get("speed", 16.0)) * float(_attack_cfg.get("duration", 1.2))
+	box.size = Vector3(2.0, 0.03, length)
 	_telegraph.mesh = box
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -109,7 +113,7 @@ func _show_telegraph_line(dir: Vector3) -> void:
 	_telegraph.material_override = mat
 	_telegraph.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	get_parent().add_child(_telegraph)
-	_telegraph.global_position = Vector3(global_position.x, 0.05, global_position.z) + dir * 9.0
+	_telegraph.global_position = Vector3(global_position.x, 0.05, global_position.z) + dir * length * 0.5
 	_telegraph.rotation.y = atan2(-dir.x, -dir.z)
 
 

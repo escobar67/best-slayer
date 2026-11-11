@@ -47,7 +47,7 @@ func _on_killed(victim: Object, _killer: Object) -> void:
 
 
 func play(event_id: String, at: Variant = null) -> void:
-	if not _streams.has(event_id):
+	if DisplayServer.get_name() == "headless" or not _streams.has(event_id):
 		return
 	var ev: Dictionary = cfg["events"][event_id]
 	var priority := int(ev.get("priority", 3))

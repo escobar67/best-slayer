@@ -10,6 +10,7 @@ var warn_time := 0.3
 var duration := 3.0
 var dps := 6.0
 var burst_damage := 0.0
+var damage_type := "feu"
 var color := Color(1.0, 0.5, 0.1)
 var sound := ""
 
@@ -60,7 +61,7 @@ func _physics_process(delta: float) -> void:
 func _hurt(amount: float) -> void:
 	for hero in HitQuery.disc(get_world_3d(), global_position, radius, HitQuery.LAYER_HERO):
 		Combat.hit(hero, amount, global_position, 0.0 if burst_damage <= 0.0 else 8.0,
-				{"type": "feu", "team": "enemy", "area": true, "soft": burst_damage <= 0.0, "tag": "hazard"})
+				{"type": damage_type, "team": "enemy", "area": true, "soft": burst_damage <= 0.0, "tag": "hazard"})
 
 
 func Fx_ring() -> void:

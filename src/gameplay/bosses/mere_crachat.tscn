@@ -7,13 +7,12 @@
 height = 3.2
 radius = 1.7
 
-[sub_resource type="CylinderMesh" id="body_mesh"]
-top_radius = 1.4
-bottom_radius = 1.8
-height = 3.2
+[sub_resource type="SphereMesh" id="body_mesh"]
+radius = 1.5
+height = 3.0
 
 [sub_resource type="StandardMaterial3D" id="body_mat"]
-albedo_color = Color(0.32, 0.42, 0.3, 1)
+albedo_color = Color(0.20, 0.24, 0.29, 1)
 metallic = 0.5
 roughness = 0.5
 emission_enabled = true
@@ -40,6 +39,11 @@ albedo_color = Color(0.55, 0.32, 0.18, 1)
 metallic = 0.7
 roughness = 0.45
 
+[sub_resource type="CylinderMesh" id="pipe_mesh"]
+top_radius = 0.21
+bottom_radius = 0.34
+height = 1.55
+
 [node name="MereCrachat" type="CharacterBody3D"]
 collision_layer = 4
 collision_mask = 5
@@ -54,23 +58,50 @@ shape = SubResource("shape")
 [node name="Body" type="Node3D" parent="."]
 
 [node name="Mesh" type="MeshInstance3D" parent="Body"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.92, 0)
 mesh = SubResource("body_mesh")
 surface_material_override/0 = SubResource("body_mat")
 
 [node name="Mouth" type="MeshInstance3D" parent="Body"]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 2.0, -1.45)
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 1.92, -1.49)
+scale = Vector3(1.42, 0.88, 0.58)
 mesh = SubResource("mouth_mesh")
 surface_material_override/0 = SubResource("mouth_mat")
 
 [node name="BandLow" type="MeshInstance3D" parent="Body"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.16, 0)
+scale = Vector3(0.76, 1, 0.76)
 mesh = SubResource("band_mesh")
 surface_material_override/0 = SubResource("band_mat")
 
 [node name="BandHigh" type="MeshInstance3D" parent="Body"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.64, 0)
+scale = Vector3(0.76, 1, 0.76)
 mesh = SubResource("band_mesh")
+surface_material_override/0 = SubResource("band_mat")
+
+[node name="LeftFrontSupport" type="MeshInstance3D" parent="Body"]
+position = Vector3(-1.23, 0.78, -0.78)
+rotation = Vector3(-0.2808, 0, -0.58)
+mesh = SubResource("pipe_mesh")
+surface_material_override/0 = SubResource("band_mat")
+
+[node name="LeftRearSupport" type="MeshInstance3D" parent="Body"]
+position = Vector3(-1.23, 0.78, 0.8)
+rotation = Vector3(0.288, 0, -0.58)
+mesh = SubResource("pipe_mesh")
+surface_material_override/0 = SubResource("band_mat")
+
+[node name="RightFrontSupport" type="MeshInstance3D" parent="Body"]
+position = Vector3(1.23, 0.78, -0.78)
+rotation = Vector3(-0.2808, 0, 0.58)
+mesh = SubResource("pipe_mesh")
+surface_material_override/0 = SubResource("band_mat")
+
+[node name="RightRearSupport" type="MeshInstance3D" parent="Body"]
+position = Vector3(1.23, 0.78, 0.8)
+rotation = Vector3(0.288, 0, 0.58)
+mesh = SubResource("pipe_mesh")
 surface_material_override/0 = SubResource("band_mat")
 
 [node name="HealthBar3D" parent="." instance=ExtResource("2_bar")]

@@ -14,6 +14,12 @@ var _pull_left := -1.0
 var _edge_tick := 0.0
 var _adds_left := 0.0
 var _edges: Array = []
+var _cone_warning: MeshInstance3D
+
+@onready var _jaw: MeshInstance3D = $Body/Jaw
+@onready var _arm_left: MeshInstance3D = $Body/ArmL
+@onready var _arm_right: MeshInstance3D = $Body/ArmR
+@onready var _jaw_rest_height := _jaw.position.y
 
 
 func _can_use(attack_id: String, dist: float) -> bool:
@@ -33,8 +39,8 @@ func _idle_move(to_player: Vector3, dist: float) -> Vector3:
 
 func _on_windup_start(attack_id: String) -> void:
 	match attack_id:
-		"sweep":
-			_ground_marker(float(_attack_cfg.get("radius", 6.5)), Color(1.0, 0.2, 0.1, 0.35), _windup)
+		"sweep", "bite":
+			_show_cone_warning(_cone_dimensions(attack_id))
 		"conveyor":
 			_make_bands()
 		"laser":
@@ -45,20 +51,31 @@ func _on_windup_start(attack_id: String) -> void:
 func _windup_visual(t: float, delta: float, to_player: Vector3) -> void:
 	if _attack in ["sweep", "bite"]:
 		face(to_player, delta)
+		_place_cone_warning()
+	match _attack:
+		"bite":
+			_jaw.position.y = _jaw_rest_height - 0.55 * t
+		"sweep":
+			_arm_left.rotation.y = t * 0.65
+			_arm_right.rotation.y = -t * 0.65
 	body.scale = Vector3.ONE * (1.0 + 0.06 * t)
 
 
 func _on_release(attack_id: String) -> bool:
+	_clear_cone_warning()
 	var fwd := forward()
 	fwd.y = 0.0
 	fwd = fwd.normalized()
 	match attack_id:
 		"sweep":
-			_cone_hit(float(_attack_cfg.get("radius", 6.5)), float(_attack_cfg.get("half_angle", 90)), fwd)
+			_arm_left.rotation.y = -0.4
+			_arm_right.rotation.y = 0.4
+			_cone_hit(_cone_dimensions(attack_id), fwd)
 			Audio.play("boss_slam", global_position)
 			add_shake_to_heroes(0.5)
 		"bite":
-			_cone_hit(float(_attack_cfg.get("range", 4.5)), float(_attack_cfg.get("half_angle", 35)), fwd)
+			_jaw.position.y = _jaw_rest_height + 0.38
+			_cone_hit(_cone_dimensions(attack_id), fwd)
 			Audio.play("hit", global_position)
 		"reject":
 			var director := get_parent()
@@ -66,8 +83,8 @@ func _on_release(attack_id: String) -> bool:
 			for i in n:
 				var a := TAU * float(i) / float(n) + _state_time
 				var pos := global_position + Vector3(cos(a), 0.0, sin(a)) * 5.0
-				if director.has_method("_spawn_with_marker"):
-					director.call("_spawn_with_marker", {"type": "petard", "elite": false, "affix": ""}, director.call("_clamp_to_arena", pos))
+				if director.has_method("spawn_boss_add"):
+					director.call("spawn_boss_add", "petard", pos)
 		"conveyor":
 			_band_left = float(_attack_cfg.get("duration", 3.0))
 			for b: Dictionary in _bands:
@@ -114,6 +131,10 @@ func _active_tick(delta: float) -> Vector3:
 
 
 func _boss_tick(delta: float) -> void:
+	if state != State.WINDUP:
+		_jaw.position.y = move_toward(_jaw.position.y, _jaw_rest_height, delta * 2.0)
+		_arm_left.rotation.y = move_toward(_arm_left.rotation.y, 0.0, delta * 3.0)
+		_arm_right.rotation.y = move_toward(_arm_right.rotation.y, 0.0, delta * 3.0)
 	# Tapis roulants
 	if _band_left > 0.0:
 		_band_left -= delta
@@ -134,8 +155,7 @@ func _boss_tick(delta: float) -> void:
 		_edge_tick -= delta
 		if _edge_tick <= 0.0:
 			_edge_tick = 0.5
-			var h := float(get_parent().get("cfg").get("arena_half_size", 27.0)) if get_parent().get("cfg") != null else 27.0
-			var limit := h + 3.0 - float(boss.get("edge_margin", 4.0))
+			var limit := _grinder_inner_edge()
 			for hero_node in get_tree().get_nodes_in_group("player"):
 				var hero := hero_node as Node3D
 				if absf(hero.global_position.x) > limit or absf(hero.global_position.z) > limit:
@@ -149,8 +169,8 @@ func _boss_tick(delta: float) -> void:
 			var director := get_parent()
 			for i in int(boss.get("adds_count", 2)):
 				var pos := global_position + Vector3(6.0 if i == 0 else -6.0, 0.0, 3.0)
-				if director.has_method("_spawn_with_marker"):
-					director.call("_spawn_with_marker", {"type": "rouillard", "elite": false, "affix": ""}, director.call("_clamp_to_arena", pos))
+				if director.has_method("spawn_boss_add"):
+					director.call("spawn_boss_add", "rouillard", pos)
 
 
 func _on_phase_changed(new_phase: int) -> void:
@@ -159,43 +179,77 @@ func _on_phase_changed(new_phase: int) -> void:
 
 
 func _cleanup_effects() -> void:
+	_clear_cone_warning()
 	_clear_bands()
 	_clear_laser()
 	_pull_left = -1.0
 	body.scale = Vector3.ONE
-	if is_dead:
-		for e in _edges:
-			if is_instance_valid(e):
-				(e as Node).queue_free()
-		_edges.clear()
+	_jaw.position.y = _jaw_rest_height
+	_arm_left.rotation.y = 0.0
+	_arm_right.rotation.y = 0.0
+
+
+func _on_death(_killed_by_hero: bool) -> void:
+	for edge in _edges:
+		if is_instance_valid(edge):
+			(edge as Node).queue_free()
+	_edges.clear()
 
 
 # --- Outils ---------------------------------------------------------------------------------------------
 
-func _cone_hit(radius: float, half_angle: float, fwd: Vector3) -> void:
-	for hero in HitQuery.wedge(get_world_3d(), global_position, fwd, radius + 1.0, half_angle, HitQuery.LAYER_HERO, [self]):
+func _cone_dimensions(attack_id: String) -> Vector2:
+	if attack_id == "bite":
+		return Vector2(float(_attack_cfg.get("range", 4.5)) + 1.0, float(_attack_cfg.get("half_angle", 35)))
+	return Vector2(float(_attack_cfg.get("radius", 6.5)) + 1.0, float(_attack_cfg.get("half_angle", 90)))
+
+
+func _cone_hit(dimensions: Vector2, fwd: Vector3) -> void:
+	for hero in HitQuery.wedge(get_world_3d(), global_position, fwd, dimensions.x, dimensions.y, HitQuery.LAYER_HERO, [self]):
 		Combat.hit(hero, boss_damage(float(_attack_cfg.get("damage", 30.0))), global_position,
 				float(_attack_cfg.get("knockback", 10.0)), enemy_opts({"tag": "cone"}))
+	var radius := dimensions.x - 1.0
 	Fx.ring(get_parent(), global_position + fwd * radius * 0.5, radius * 0.6, Color(1.0, 0.3, 0.15, 0.8))
 	on_attack_performed(global_position + fwd * 2.0)
 
 
-func _ground_marker(radius: float, color: Color, life: float) -> void:
-	var m := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = radius
-	cyl.bottom_radius = radius
-	cyl.height = 0.03
-	m.mesh = cyl
+func _show_cone_warning(dimensions: Vector2) -> void:
+	_clear_cone_warning()
+	var shape := HitQuery.wedge_shape(dimensions.x, minf(dimensions.y, 89.0), 2.6)
+	var points := shape.points
+	var floor_count := points.size() / 2
+	var fan := ImmediateMesh.new()
+	fan.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(1, floor_count - 1):
+		fan.surface_add_vertex(points[0])
+		fan.surface_add_vertex(points[i])
+		fan.surface_add_vertex(points[i + 1])
+	fan.surface_end()
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = color
-	m.material_override = mat
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	get_parent().add_child(m)
-	m.global_position = Vector3(global_position.x, 0.05, global_position.z)
-	get_tree().create_timer(life).timeout.connect(m.queue_free)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color(1.0, 0.2, 0.1, 0.35)
+	_cone_warning = MeshInstance3D.new()
+	_cone_warning.mesh = fan
+	_cone_warning.material_override = mat
+	_cone_warning.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_cone_warning)
+	_place_cone_warning()
+
+
+func _place_cone_warning() -> void:
+	if is_instance_valid(_cone_warning):
+		var direction := forward()
+		var basis := Basis.looking_at(Vector3(direction.x, 0.0, direction.z), Vector3.UP)
+		_cone_warning.global_transform = Transform3D(basis, Vector3(global_position.x, 0.05, global_position.z))
+
+
+func _clear_cone_warning() -> void:
+	if is_instance_valid(_cone_warning):
+		_cone_warning.hide()
+		_cone_warning.queue_free()
+	_cone_warning = null
 
 
 func _make_bands() -> void:
@@ -290,13 +344,13 @@ func _clear_laser() -> void:
 
 ## Bandes rouges le long des murs : la zone des broyeurs (phase 2+)
 func _make_edges() -> void:
-	var h := 27.0
 	var margin := float(boss.get("edge_margin", 4.0))
-	var inner := h + 3.0 - margin
-	for side in [[Vector3(0, 0.05, inner + margin * 0.5), Vector3(60, 0.03, margin)],
-			[Vector3(0, 0.05, -inner - margin * 0.5), Vector3(60, 0.03, margin)],
-			[Vector3(inner + margin * 0.5, 0.05, 0), Vector3(margin, 0.03, 60)],
-			[Vector3(-inner - margin * 0.5, 0.05, 0), Vector3(margin, 0.03, 60)]]:
+	var center := _grinder_inner_edge() + margin * 0.5
+	var span := arena_edge * 2.0
+	for side in [[Vector3(0, 0.05, center), Vector3(span, 0.03, margin)],
+			[Vector3(0, 0.05, -center), Vector3(span, 0.03, margin)],
+			[Vector3(center, 0.05, 0), Vector3(margin, 0.03, span)],
+			[Vector3(-center, 0.05, 0), Vector3(margin, 0.03, span)]]:
 		var m := MeshInstance3D.new()
 		var box := BoxMesh.new()
 		box.size = side[1]
@@ -310,3 +364,7 @@ func _make_edges() -> void:
 		get_parent().add_child(m)
 		m.global_position = side[0]
 		_edges.append(m)
+
+
+func _grinder_inner_edge() -> float:
+	return arena_edge - float(boss.get("edge_margin", 4.0))

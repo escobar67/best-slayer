@@ -269,4 +269,8 @@ Valeurs actuelles (code), à déplacer dans `assets/data/hero_controller.json` (
 - **Dash aérien** : un dash par passage en l'air (inchangé) ; il annule l'attaque plongeante.
 - **Attaque en dash (« percée »)** : Attaque pendant un dash (ou dans les 6 ticks qui suivent) → le héros garde l'élan et fonce 10 ticks à 26 m/s (≈ 4,3 m), invulnérable, en traversant les ennemis ; chaque ennemi croisé (rayon 1,3 m) prend 20 dégâts, recul 10, une seule fois ; 8 ticks de récupération immobile ensuite ; une par dash ; remet le combo à zéro. (Retour de test 2026-11-10 : l'ancien estoc freinait le dash et donnait l'impression d'un arrêt.)
 - **Attaque sautée (plongeante)** : Attaque en l'air (au moins 4 ticks après avoir quitté le sol) → plongée à 24 m/s, puis à l'atterrissage zone de 2,6 m : 20 dégâts, recul 10 ; 14 ticks d'immobilité ensuite (punissable).
+- **Percée enchaînée** : dash → attaque → attaque. Si la percée touche, le clic suivant reprend au deuxième coup du combo. Il peut être mis en mémoire pendant la percée ou sa récupération.
+- **Tranche de rappel** : lancer → rappeler manuellement → attaque dans les 18 ticks suivant la réception. Le prochain coup d'épée gagne 6 dégâts de base. La lame pulse à la réception pour indiquer la fenêtre.
+- **Percée de rappel** : lancer → rappel manuel → dash et attaque au moment de la réception. La percée consomme le bonus de rappel. Si elle touche, elle ouvre le deuxième coup du combo.
+- **Plongée enchaînée** : une plongée qui touche ouvre le finisher après la récupération. Une plongée ratée laisse le combo au premier coup.
 - Réglages dans `assets/data/heroes/fantassin.json` (`dash_attack`, `plunge`). Tests : `tests/integration/controller/advanced_moves_test.gd`.

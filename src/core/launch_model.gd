@@ -5,7 +5,7 @@ extends RefCounted
 const SeedCode := preload("res://src/core/seed_code.gd")
 
 const MODES := {
-	"complete": "Partie complète  —  20 vagues, 3 boss (~27 min)",
+	"complete": "Partie complète  —  20 vagues, 3 boss",
 	"tranche": "Tranche rapide  —  8 vagues + 1 boss (~5 min)",
 }
 
@@ -51,12 +51,14 @@ static func hero_lines(hero: Dictionary) -> Array[String]:
 	var skill: Dictionary = hero.get("skill", {})
 	var ult: Dictionary = hero.get("ultimate", {})
 	var combo: Array = atk.get("combo_damage", [])
+	var skill_name := str(skill.get("name", "Lame boomerang"))
+	var ultimate_text := str(ult.get("name", "%d lames, %d dégâts chacune" % [int(ult.get("blades", 0)), int(ult.get("damage", 0))]))
 	return [
 		"%s  —  %s" % [str(hero.get("name", "?")), str(hero.get("role", ""))],
 		"PV %d   ·   Armure %d   ·   Vitesse %.1f m/s" % [int(st.get("max_health", 0)), int(st.get("armor", 0)), float(st.get("move_speed", 0))],
 		"Attaque : combo de %d coups (%s dégâts), portée %.1f m" % [combo.size(), "/".join(combo.map(func(d): return str(int(d)))), float(atk.get("range", 0))],
-		"Compétence : lame boomerang, %d dégâts, recharge %.0f s" % [int(skill.get("damage", 0)), float(skill.get("cooldown", 0))],
-		"Ultime : %d lames, %d dégâts chacune" % [int(ult.get("blades", 0)), int(ult.get("damage", 0))],
+		"Compétence : %s, %d dégâts de base, recharge %.1f s" % [skill_name, int(skill.get("damage", 0)), float(skill.get("cooldown", 0))],
+		"Ultime : %s" % ultimate_text,
 	]
 
 
