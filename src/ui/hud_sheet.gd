@@ -97,7 +97,7 @@ func _refresh() -> void:
 		_line(_items_box, "%s%s" % [it["name"], ("  ×%d" % it["count"]) if it["count"] > 1 else ""], 20, c)
 		_line(_items_box, str(it["description"]), 14, Color(0.72, 0.72, 0.78))
 	var block: Object = _player.get("stat_block")
-	for row: Dictionary in HudModel.stat_rows(block, _item_names):
+	for row: Dictionary in HudModel.stat_rows(block, _item_names, HudModel.stat_context(_player)):
 		_line(_stats_box, "%s :  %s%s" % [row["label"], row["text"], "  (plafond)" if row["at_cap"] else ""], 20, Color.WHITE)
 		var shown := 0
 		for ln: Dictionary in row["lines"]:

@@ -15,6 +15,7 @@ const RUST := Color(1.0, 0.45, 0.15)
 
 var _player: Node3D
 var _model: Node3D
+var _energy := ENERGY
 var _tick := 0
 var _was_dashing := false
 var _burst := 0
@@ -28,6 +29,11 @@ func _ready() -> void:
 	global_transform = Transform3D.IDENTITY
 	if _player.has_signal("dashed"):
 		_player.connect("dashed", _on_dashed)
+
+
+func set_model(model: Node3D, energy: Color) -> void:
+	_model = model
+	_energy = energy
 
 
 func _on_dashed(direction: Vector3) -> void:
@@ -80,17 +86,23 @@ func _spawn_ghost() -> void:
 		if not src.visible or src.mesh == null:
 			continue
 		var g := MeshInstance3D.new()
-		var baked: Mesh = src.bake_mesh_from_current_skeleton_pose() if src.skin != null else src.mesh
+		var skel := src.get_node_or_null(src.skeleton) as Skeleton3D if src.skin != null else null
+		var baked := src.mesh
+		var baked_pose := false
+		if skel != null and DisplayServer.get_name() != "headless":
+			var posed_mesh := src.bake_mesh_from_current_skeleton_pose()
+			if posed_mesh != null:
+				baked = posed_mesh
+				baked_pose = true
 		g.mesh = baked
 		var mat := ShaderMaterial.new()
 		mat.shader = GHOST_SHADER
-		mat.set_shader_parameter("energy", ENERGY)
+		mat.set_shader_parameter("energy", _energy)
 		g.material_override = mat
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(g)
 		# Une pose figée est exprimée dans l'espace du squelette, pas dans celui du nœud du maillage
-		var skel := src.get_node_or_null(src.skeleton) as Node3D if src.skin != null else null
-		g.global_transform = skel.global_transform if skel != null else src.global_transform
+		g.global_transform = skel.global_transform if baked_pose else src.global_transform
 	_fx.append([root, 0.0, ghost_life, "ghost"])
 
 
@@ -104,7 +116,7 @@ func _spawn_streak_segment() -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.albedo_color = Color(ENERGY, 0.8)
+	m.albedo_color = Color(_energy, 0.8)
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	seg.material_override = m
 	seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

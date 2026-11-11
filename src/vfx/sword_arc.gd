@@ -10,9 +10,9 @@ static var _mat_cache: StandardMaterial3D
 ## parent : nœud monde ; origin : centre du coup ; dir : direction horizontale ; half_angle_deg : ouverture ;
 ## side : sens du balayage (+1 droite→gauche, −1 gauche→droite) ; tilt_deg : inclinaison (coup vertical du finisher).
 static func spawn(parent: Node, origin: Vector3, dir: Vector3, radius: float, half_angle_deg: float, side: float,
-		tilt_deg := 0.0, width := 0.55, life := 0.2) -> void:
+		tilt_deg := 0.0, width := 0.55, life := 0.2, color := ENERGY) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = _arc_mesh(radius, deg_to_rad(half_angle_deg), width, side)
+	mi.mesh = _arc_mesh(radius, deg_to_rad(half_angle_deg), width, side, color)
 	var mat := _material().duplicate() as StandardMaterial3D
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -43,20 +43,21 @@ static func _material() -> StandardMaterial3D:
 
 ## Croissant dans le plan XZ, centré sur −Z. Le bord d'attaque (côté d'arrivée du coup) est épais et brillant,
 ## la queue s'amincit et devient transparente.
-static func _arc_mesh(radius: float, half: float, width: float, side: float) -> ArrayMesh:
+static func _arc_mesh(radius: float, half: float, width: float, side: float, color := ENERGY) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 24
-	var core := Color(1, 1, 1).lerp(ENERGY, 0.3)
+	var core := Color(1, 1, 1).lerp(color, 0.3)
 	# Trois rangées : bord extérieur net et brillant, cœur, intérieur qui s'efface
-	var rows := [[0.0, 1.0, core], [0.35, 0.75, ENERGY], [1.0, 0.0, ENERGY]]
+	var rows := [[0.0, 0.0, color], [0.08, 1.0, core], [0.2, 0.93, color],
+			[0.45, 0.70, color], [1.0, 0.0, color]]
 	var grid: Array = []
 	for i in n + 1:
 		var t := float(i) / n                       # 0 = queue, 1 = bord d'attaque
 		var a := lerpf(half, -half, t) * side
 		var d := Vector3(-sin(a), 0.0, -cos(a))
 		var w := width * (0.3 + 0.7 * t)
-		var fade := 0.1 + 0.9 * t * t
+		var fade := 0.24 + 0.76 * t * t
 		var col: Array = []
 		for r in rows:
 			var c: Color = r[2]

@@ -3,6 +3,7 @@ extends RefCounted
 ## flèche de danger hors écran. Sans nœud : testable.
 
 const RARITY_ORDER := ["unique", "legendaire", "epique", "super_rare", "rare", "commun"]
+const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 
 ## key, libellé, format : "mult" (×1,23), "pct" (12 %), "int", "num", "armor" (points + % de réduction)
 const STAT_ROWS: Array[Dictionary] = [
@@ -13,15 +14,68 @@ const STAT_ROWS: Array[Dictionary] = [
 	{"key": "crit_chance", "label": "Chance de critique", "fmt": "pct"},
 	{"key": "crit_damage", "label": "Dégâts critiques", "fmt": "mult"},
 	{"key": "armor", "label": "Armure", "fmt": "armor"},
-	{"key": "skill_damage_mult", "label": "Dégâts de la lame", "fmt": "mult"},
-	{"key": "skill_cooldown_mult", "label": "Recharge de la lame", "fmt": "mult"},
+	{"key": "pickup_radius_add", "label": "Rayon de ramassage de l’XP", "fmt": "m"},
+	{"key": "skill_damage_mult", "label": "Dégâts de compétence", "fmt": "mult"},
+	{"key": "skill_cooldown_mult", "label": "Recharge de compétence", "fmt": "mult"},
 	{"key": "dash_cooldown_mult", "label": "Recharge du dash", "fmt": "mult"},
 	{"key": "luck", "label": "Chance", "fmt": "num"},
 	{"key": "knockback_resist", "label": "Résistance au recul", "fmt": "pct"},
+	{"key": "resist_physique", "label": "Résistance physique", "fmt": "pct"},
 	{"key": "resist_feu", "label": "Résistance feu", "fmt": "pct"},
 	{"key": "resist_foudre", "label": "Résistance foudre", "fmt": "pct"},
 	{"key": "resist_faille", "label": "Résistance faille", "fmt": "pct"},
 ]
+
+const AUGMENT_ROWS: Array[Dictionary] = [
+	{"key": "rempart_range_mult", "label": "Portée des remparts", "fmt": "mult", "hero": "breche"},
+	{"key": "seisme_radius_mult", "label": "Portée du séisme", "fmt": "mult", "hero": "breche"},
+	{"key": "rempart_guard_mult", "label": "Impact maximal stocké", "fmt": "mult", "hero": "breche"},
+	{"key": "blade_range_mult", "label": "Portée de la lame", "fmt": "mult", "hero": "fantassin"},
+	{"key": "blade_return_mult", "label": "Dégâts de retour de la lame", "fmt": "mult", "hero": "fantassin"},
+	{"key": "braise_radius_mult", "label": "Rayon du Sceau de braise", "fmt": "mult", "hero": "severe"},
+	{"key": "braise_detonation_mult", "label": "Dégâts de base de la détonation", "fmt": "mult", "hero": "severe"},
+	{"key": "crescent_count_add", "label": "Croissants par enchaînement", "fmt": "int", "hero": "severe"},
+	{"key": "anchor_time_mult", "label": "Fenêtre de retour", "fmt": "mult", "hero": "demain_9"},
+	{"key": "echo_damage_mult", "label": "Dégâts des échos", "fmt": "mult", "hero": "demain_9"},
+	{"key": "runner_heal_mult", "label": "Soin de Temps volé", "fmt": "mult", "hero": "demain_9"},
+	{"key": "runner_dash_refund", "label": "Recharge de dash récupérée au retour", "fmt": "pct", "hero": "demain_9"},
+	{"key": "ram_wave_mult", "label": "Rayon de l’onde du Bélier", "fmt": "mult", "hero": "breche"},
+	{"key": "braise_interval_mult", "label": "Intervalle entre les pulsations", "fmt": "mult", "hero": "severe", "lower_is_better": true},
+	{"key": "recall_cut_mult", "label": "Dégâts bonus de base du coup de rappel", "fmt": "mult", "hero": "fantassin"},
+]
+
+
+static func stat_context(player: Node) -> Dictionary:
+	var hero: Dictionary = player.get("hero")
+	var skill: Dictionary = hero.get("skill", {})
+	var ultimate: Dictionary = hero.get("ultimate", {})
+	var dash_attack: Dictionary = player.get("_dash_attack_cfg")
+	return {
+		"hero_id": player.get("hero_id"),
+		"move_speed_mult": [player.get("move_speed"), 0.0, "m/s"],
+		"skill_cooldown_mult": [player.get("skill_cooldown"), 0.0, "s"],
+		"dash_cooldown_mult": [player.get("dash_cooldown"), 0.0, "s"],
+		"pickup_radius_add": [1.0, float(player.call("get_pickup_radius")) - float(player.call("stat", "pickup_radius_add")), "m"],
+		"braise_interval_mult": [skill.get("pulse_interval", 0.35), 0.0, "s"],
+		"braise_radius_mult": [skill.get("radius", 2.5), 0.0, "m"],
+		"braise_detonation_mult": [skill.get("detonation_damage", 26.0), 0.0, "PV"],
+		"crescent_count_add": [1.0, 2.0, "int"],
+		"blade_range_mult": [player.get("skill_range"), 0.0, "m"],
+		"rempart_range_mult": [player.get("attack_range"), 0.0, "m"],
+		"rempart_guard_mult": [skill.get("impact_cap", 32.0), 0.0, "pts"],
+		"ram_wave_mult": [dash_attack.get("radius", 0.0), 0.0, "m"],
+		"seisme_radius_mult": [ultimate.get("distance", 6.0), 0.0, "m"],
+		"anchor_time_mult": [skill.get("return_time", 1.35), 0.0, "s"],
+		"recall_cut_mult": [skill.get("return_cut_bonus", 6.0), 0.0, "PV"],
+	}
+
+
+static func format_stat(key: String, fmt: String, value: float, context: Dictionary) -> String:
+	var measure: Array = context.get(key, [])
+	if measure.is_empty():
+		return format_value(fmt, value)
+	var total := value * float(measure[0]) + float(measure[1])
+	return format_value(str(measure[2]), total)
 
 
 static func rarity_rank(rarity: String) -> int:
@@ -53,9 +107,10 @@ static func group_items(picked: Array) -> Array:
 
 static func format_value(fmt: String, value: float) -> String:
 	match fmt:
-		"mult": return "×%.2f" % value
-		"pct": return "%.0f %%" % (value * 100.0)
+		"mult": return "×" + ("%.2f" % value).replace(".", ",")
+		"pct": return String.num(value * 100.0, 2).replace(".", ",") + " %"
 		"int": return "%d" % roundi(value)
+		"s", "m", "m/s", "PV", "pts": return ("%.2f" % value).replace(".", ",") + " " + fmt
 		"armor":
 			var red := minf(value / (value + 100.0), 0.6) if value > 0.0 else 0.0
 			return "%d  (−%.0f %% dégâts physiques)" % [roundi(value), red * 100.0]
@@ -70,6 +125,7 @@ static func source_label(source: String, item_names: Dictionary = {}) -> String:
 	if source.begins_with("level:"):
 		return "Niveau %s" % source.substr(6)
 	match source:
+		"forge:arme": return "Forge"
 		"streak": return "Série de kills"
 		"wave", "growth": return "Croissance"
 		"hero", "base": return "Héros"
@@ -83,8 +139,12 @@ static func breakdown_lines(breakdown: Dictionary, item_names: Dictionary = {}) 
 		var label := source_label(str(m.get("source", "")), item_names)
 		var key := "%s|%s" % [label, m.get("layer", "")]
 		if not agg.has(key):
-			agg[key] = {"source": label, "layer": str(m.get("layer", "")), "value": 0.0}
-		agg[key]["value"] += float(m.get("value", 0.0))
+			agg[key] = {"source": label, "layer": str(m.get("layer", "")),
+				"value": 1.0 if m["layer"] == "mult" else 0.0}
+		if m["layer"] == "mult":
+			agg[key]["value"] *= float(m["value"])
+		else:
+			agg[key]["value"] += float(m["value"])
 	var out: Array = agg.values()
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absf(a["value"]) > absf(b["value"]))
 	return out
@@ -94,23 +154,28 @@ static func format_modifier(layer: String, value: float, fmt: String) -> String:
 	var sign := "+" if value >= 0.0 else "−"
 	var v := absf(value)
 	if layer == "mult":
-		return "×%.2f" % value   # couche mult : la valeur est le facteur
+		return format_value("mult", value)
+	if layer == "add":
+		return "%s%.0f %% de base" % [sign, v * 100.0]
 	match fmt:
 		"pct", "mult": return "%s%.0f %%" % [sign, v * 100.0]
 		"int": return "%s%d" % [sign, roundi(v)]
+		"m": return sign + format_value("m", v)
 	return "%s%.1f" % [sign, v]
 
 
 ## Ligne de stats complète : [{key, label, fmt, text, at_cap, lines}] pour toutes les stats connues du bloc.
-static func stat_rows(block: Object, item_names: Dictionary = {}) -> Array:
+static func stat_rows(block: Object, item_names: Dictionary = {}, context: Dictionary = {}) -> Array:
 	var out: Array = []
-	for row in STAT_ROWS:
+	for row in STAT_ROWS + AUGMENT_ROWS:
+		if row.has("hero") and row["hero"] != context.get("hero_id", ""):
+			continue
 		var key: StringName = StringName(row["key"])
 		if not block.has_stat(key):
 			continue
 		var bd: Dictionary = block.get_breakdown(key)
 		out.append({"key": row["key"], "label": row["label"], "fmt": row["fmt"],
-			"text": format_value(row["fmt"], float(bd["value"])), "at_cap": bool(bd["at_cap"]),
+			"text": format_stat(row["key"], row["fmt"], float(bd["value"]), context), "at_cap": bool(bd["at_cap"]),
 			"lines": breakdown_lines(bd, item_names)})
 	return out
 
@@ -155,22 +220,28 @@ static func streak_text(streak: int, bonus: float) -> String:
 
 ## Stats qui changeraient si `item` était pris : [{label, before, after, better}] (texte formaté).
 ## `apply_item` : Callable(block, item) — injecté pour ne pas dépendre du catalogue ici.
-static func item_preview(block: Object, item: Dictionary, apply_item: Callable) -> Array:
+static func item_preview(block: Object, item: Dictionary, apply_item: Callable, context: Dictionary = {}) -> Array:
 	var copy: Object = block.duplicate_block()
 	apply_item.call(copy, item)
+	var affected := {}
+	for item_key: String in item.get("stats", {}):
+		var target := StatCatalog.item_target(item_key)
+		if not target.is_empty():
+			affected[target["stat"]] = true
 	var out: Array = []
-	for row in STAT_ROWS:
+	for row in STAT_ROWS + AUGMENT_ROWS:
 		var key: StringName = StringName(row["key"])
 		if not block.has_stat(key):
 			continue
 		var before: float = block.get_stat(key)
 		var after: float = copy.get_stat(key)
-		if is_equal_approx(before, after):
+		var unchanged := is_equal_approx(before, after)
+		if unchanged and not affected.has(str(key)):
 			continue
-		var is_cd: bool = str(row["key"]).ends_with("cooldown_mult")
-		var better: bool = after < before if is_cd else after > before
-		out.append({"label": row["label"], "before": format_value(row["fmt"], before),
-			"after": format_value(row["fmt"], after), "better": better})
+		var lower_is_better: bool = row.get("lower_is_better", str(row["key"]).ends_with("cooldown_mult"))
+		var better: bool = after < before if lower_is_better else after > before
+		out.append({"label": row["label"], "before": format_stat(str(key), row["fmt"], before, context),
+			"after": format_stat(str(key), row["fmt"], after, context), "better": better, "unchanged": unchanged})
 	return out
 
 

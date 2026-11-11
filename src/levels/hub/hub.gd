@@ -10,9 +10,23 @@ const LaunchModel := preload("res://src/core/launch_model.gd")
 const OptionsMenu := preload("res://src/ui/options_menu.gd")
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const Roster := preload("res://src/gameplay/player/hero_roster.gd")
+const Fx := preload("res://src/core/fx.gd")
 const ARENA := "res://src/levels/arena/arena.tscn"
 
 const SIZE := Vector2(30.0, 20.0)
+const COMBO_GOALS := {
+	"finisher": "Toucher avec un finisher",
+	"dash": "Toucher avec la reprise après une percée",
+	"plunge": "Toucher avec le finisher après une plongée",
+	"return_cut": "Toucher avec une tranche chargée au rappel",
+	"return_dash": "Toucher avec une percée chargée au rappel",
+}
+const ROSTER_GOALS := {
+	"breche": {"finisher": "Toucher avec un finisher", "remparts_charges": "Bloquer l’onde puis toucher au lancer", "citadelle": "Toucher avec la Citadelle de Faille"},
+	"severe": {"braise": "Toucher avec le Sceau de braise", "detonation_braise": "Faire détoner le sceau avec un finisher", "couronne": "Toucher avec la Couronne ardente"},
+	"demain_9": {"retour_marque": "Revenir en frappant une cible marquée", "appui": "Toucher avec un appui de l’ultime", "echo": "Toucher avec un écho retardé"},
+}
 
 var player: CharacterBody3D
 var _ui: CanvasLayer
@@ -21,6 +35,14 @@ var _seed_edit: LineEdit
 var _seed_error: Label
 var _open_panel := ""
 var _options_menu: VBoxContainer
+var _combo_cue: Label
+var _combo_cue_tween: Tween
+var _training_card: PanelContainer
+var _training_text: Label
+var _completed_combos: Dictionary = {}
+var _dummy: Node3D
+var _practice_next := 0.0
+var _practice_windup := 0.0
 
 
 func _ready() -> void:
@@ -95,6 +117,7 @@ func _box(size: Vector3, pos: Vector3, color: Color, collide: bool, override: Ma
 func _spawn_player() -> void:
 	player = PlayerScene.instantiate()
 	player.set("hub_mode", true)
+	player.set("use_roster_selection", true)
 	player.position = Vector3(0, 0.5, 6.0)
 	add_child(player)
 
@@ -104,9 +127,14 @@ func _build_stations() -> void:
 	_station("wardrobe", "GARDE-ROBE", Vector3(-11.0, 0, 3.0), Color(0.4, 0.8, 1.0))
 	_station("records", "TABLEAU DES RECORDS", Vector3(11.0, 0, 3.0), Color(1.0, 0.85, 0.3))
 	_station("options", "ÉTABLI (OPTIONS)", Vector3(11.0, 0, -6.0), Color(0.6, 1.0, 0.6))
+	var hero_id := str(player.get("hero_id"))
+	_station("combos", "GUIDE DU FANTASSIN" if hero_id == "fantassin" else "GUIDE DE COMBAT",
+			Vector3(-11.5, 0, -7.8), Roster.COLORS[hero_id])
 	var dummy := Dummy.new()
 	dummy.position = Vector3(-9.0, 0.0, -5.0)
+	dummy.struck.connect(_record_training_hit)
 	add_child(dummy)
+	_dummy = dummy
 
 
 func _station(id: String, title: String, pos: Vector3, color: Color) -> void:
@@ -130,6 +158,7 @@ func _build_ui() -> void:
 	_panels["wardrobe"] = _make_text_panel("GARDE-ROBE", LaunchModel.hero_lines(_hero_data()))
 	_panels["records"] = _make_text_panel("TABLEAU DES RECORDS", LaunchModel.records_lines((ProfileService.profile as Dictionary).get("stats", {})))
 	_panels["options"] = _make_options_panel()
+	_panels["combos"] = _make_text_panel(str(_hero_data().get("name", "Guide de combat")), _combo_lines(), _start_combo_training)
 	for p: Control in _panels.values():
 		p.visible = false
 	var hint := Label.new()
@@ -138,11 +167,177 @@ func _build_ui() -> void:
 	hint.add_theme_color_override("font_outline_color", Color.BLACK)
 	hint.add_theme_constant_override("outline_size", 6)
 	_ui.add_child(hint)
+	_combo_cue = Label.new()
+	_combo_cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_combo_cue.add_theme_font_size_override("font_size", 22)
+	_combo_cue.add_theme_color_override("font_color", Color(0.35, 1.0, 0.9))
+	_combo_cue.add_theme_color_override("font_outline_color", Color.BLACK)
+	_combo_cue.add_theme_constant_override("outline_size", 7)
+	_combo_cue.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(_combo_cue)
+	_combo_cue.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_combo_cue.offset_top = -105.0
+	_combo_cue.offset_bottom = -65.0
+	_combo_cue.hide()
+	player.connect("combo_cue", _show_combo_cue)
+	_build_training_card()
+
+
+func _build_training_card() -> void:
+	_training_card = PanelContainer.new()
+	_training_card.position = Vector2(20, 53)
+	_training_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var background := StyleBoxFlat.new()
+	background.bg_color = Color(0.03, 0.055, 0.06, 0.87)
+	background.border_color = Color(0.21, 0.64, 0.58)
+	background.border_width_left = 3
+	background.content_margin_left = 14
+	background.content_margin_right = 16
+	background.content_margin_top = 10
+	background.content_margin_bottom = 10
+	_training_card.add_theme_stylebox_override("panel", background)
+	_ui.add_child(_training_card)
+	_training_text = Label.new()
+	_training_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_training_text.add_theme_font_size_override("font_size", 16)
+	_training_text.add_theme_color_override("font_color", Color(0.87, 1.0, 0.96))
+	_training_card.add_child(_training_text)
+	_training_card.hide()
+
+
+func _start_combo_training() -> void:
+	_completed_combos.clear()
+	_refresh_training_card()
+	_training_card.show()
+	_practice_next = 1.8
+	_practice_windup = 0.0
+	if player.get("hero_id") != "fantassin":
+		player.call("add_ult_charge", player.call("ult_max"))
+	_close_panel()
+
+
+func _physics_process(delta: float) -> void:
+	if player.get("hero_id") != "breche" or not _training_card.visible:
+		return
+	var near := player.global_position.distance_squared_to(_dummy.global_position) <= 16.0
+	if _practice_windup > 0.0:
+		_practice_windup -= delta
+		if _practice_windup <= 0.0:
+			if near and player.call("practice_guard_impact"):
+				_show_combo_cue("practice_block")
+			_practice_next = 2.6
+	elif near:
+		_practice_next -= delta
+		if _practice_next <= 0.0:
+			_practice_windup = 0.85
+			Fx.ring(self, _dummy.global_position, 4.0, Color(0.8, 0.28, 0.14, 0.7), _practice_windup)
+			_show_combo_cue("practice_windup")
+
+
+func _record_training_hit(packet: RefCounted) -> void:
+	if not _training_card.visible or packet.source != player:
+		return
+	var previous_count := _completed_combos.size()
+	var goals := _training_goals()
+	if player.get("hero_id") != "fantassin":
+		if goals.has(packet.tag):
+			_completed_combos[packet.tag] = true
+			_refresh_training_card()
+		return
+	if packet.tag == "finisher":
+		_completed_combos["finisher"] = true
+	if packet.combo_link == "dash" or (packet.combo_link == "plunge" and packet.tag == "finisher"):
+		_completed_combos[packet.combo_link] = true
+	if packet.recall_charged:
+		var goal := "return_dash" if packet.tag == "dash_attack" else "return_cut"
+		_completed_combos[goal] = true
+	if _completed_combos.size() != previous_count:
+		_refresh_training_card()
+
+
+func _refresh_training_card() -> void:
+	var goals := _training_goals()
+	var complete := _completed_combos.size() == goals.size()
+	var title := "ATELIER TERMINÉ" if complete else "ATELIER DE COMBOS"
+	var lines := PackedStringArray(["%s  ·  %d/%d" % [title, _completed_combos.size(), goals.size()]])
+	for goal: String in goals:
+		var mark := "✓" if _completed_combos.has(goal) else "○"
+		lines.append("%s  %s" % [mark, goals[goal]])
+	_training_text.text = "\n".join(lines)
+
+
+func _training_goals() -> Dictionary:
+	return ROSTER_GOALS.get(str(player.get("hero_id")), COMBO_GOALS)
+
+
+func _show_combo_cue(kind: String) -> void:
+	var attack := Settings.binding_label("attack", "kb")
+	match kind:
+		"dash_followup":
+			_combo_cue.text = "PERCÉE TOUCHÉE  ·  [%s] pour enchaîner" % attack
+		"plunge_followup":
+			_combo_cue.text = "PLONGÉE TOUCHÉE  ·  [%s] après la réception pour le finisher" % attack
+		"return_cut_ready":
+			_combo_cue.text = "LAME RÉCEPTIONNÉE  ·  [%s] maintenant" % attack
+		"return_cut_spent":
+			_combo_cue.text = "CHARGE DE RAPPEL UTILISÉE"
+		"practice_windup":
+			_combo_cue.text = "ONDE D’ENTRAÎNEMENT  ·  [%s] pour lever la garde" % Settings.binding_label("skill", "kb")
+		"practice_block":
+			_combo_cue.text = "ONDE BLOQUÉE  ·  [%s] pour relancer les remparts" % Settings.binding_label("skill", "kb")
+	if _combo_cue_tween:
+		_combo_cue_tween.kill()
+	_combo_cue.show()
+	_combo_cue.modulate.a = 1.0
+	_combo_cue_tween = create_tween()
+	var hold := 0.1 if kind == "return_cut_ready" else 0.62
+	_combo_cue_tween.tween_interval(hold)
+	_combo_cue_tween.tween_property(_combo_cue, "modulate:a", 0.0, 0.2)
+	_combo_cue_tween.tween_callback(_combo_cue.hide)
 
 
 func _hero_data() -> Dictionary:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/heroes/fantassin.json"))
-	return parsed if parsed is Dictionary else {}
+	return Roster.data(str(player.get("hero_id")))
+
+
+func _combo_lines() -> Array[String]:
+	var attack := Settings.binding_label("attack", "kb")
+	var skill := Settings.binding_label("skill", "kb")
+	var dash := Settings.binding_label("dash", "kb")
+	var jump := Settings.binding_label("jump", "kb")
+	var ultimate := Settings.binding_label("ultimate", "kb")
+	match player.get("hero_id"):
+		"breche":
+			return [
+				"Acier résonant · Chaque point d’armure gagné donne +0,5 %% de dégâts (max. +40 %%). [%s] referme les arches." % skill,
+				"Lancer · [%s] à nouveau avant la fin de la garde. Vise la cible pour que les arches la traversent." % skill,
+				"Rupture · Trois [%s] lancent droite, gauche, puis les deux arches. Leur rencontre déclenche une onde." % attack,
+				"Bélier · [%s] traverse en frappant. [%s] pendant le dash déclenche une onde à l’arrêt." % [dash, attack],
+				"Faille · [%s] puis [%s] pour fracasser le sol. [%s] déclenche un séisme violet." % [jump, attack, ultimate],
+			]
+		"severe":
+			return [
+				"Croissant · [%s] lance à gauche, puis à droite. Un troisième clic écarte les deux fragments." % attack,
+				"Sceau de braise · [%s] pour placer trois pulsations de feu devant toi." % skill,
+				"Détonation · Fais toucher la séparation à une cible dans le sceau.",
+				"Couronne ardente · [%s] charge une seconde, puis frappe et repousse en cône devant toi." % ultimate,
+			]
+		"demain_9":
+			return [
+				"Aller-retour · [%s] laisse un appui. Rejoue [%s] pour revenir en frappant sur le trajet." % [skill, skill],
+				"Contretemps · Trois [%s] enchaînent coup de pied frontal, crochet et talon retourné. Le talon marque la cible pour le retour." % attack,
+				"Temps volé · Les dégâts au contact te soignent. Un coup de pied en dash raté te laisse exposée plus longtemps.",
+				"Trois secondes d’avance · [%s] déclenche trois appuis puis rejoue leurs coups. Ajuste l’angle pour toucher avec un appui et son écho." % ultimate,
+			]
+	var skill_data: Dictionary = _hero_data().get("skill", {})
+	var window_ms := roundi(float(skill_data.get("return_cut_ticks", 18)) * 1000.0 / Engine.physics_ticks_per_second)
+	return [
+		"Combo de base · [%s] × 3. Le troisième coup est le finisher." % attack,
+		"Percée enchaînée · [%s] → [%s] → [%s]. Si la percée touche, la reprise commence au deuxième coup." % [dash, attack, attack],
+		"Plongée · [%s] → [%s] en l’air. Si l’impact touche, attaque après l’atterrissage pour placer le finisher." % [jump, attack],
+		"Tranche de rappel · [%s] pour lancer, puis [%s] pour rappeler. À la réception, l’épée pulse. Attaque dans les %d ms." % [skill, skill, window_ms],
+		"Percée de rappel · Au même signal, [%s] → [%s] pour dépenser la charge en te déplaçant." % [dash, attack],
+	]
 
 
 func _shell(title: String) -> Array:
@@ -180,7 +375,7 @@ func _button(parent: Control, text: String, action: Callable) -> Button:
 	return b
 
 
-func _make_text_panel(title: String, lines: Array) -> Control:
+func _make_text_panel(title: String, lines: Array, training_action := Callable()) -> Control:
 	var s := _shell(title)
 	var box: VBoxContainer = s[1]
 	for ln in lines:
@@ -189,6 +384,8 @@ func _make_text_panel(title: String, lines: Array) -> Control:
 		l.add_theme_font_size_override("font_size", 20)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(l)
+	if training_action.is_valid():
+		_button(box, "Commencer / recommencer l’atelier", training_action)
 	_button(box, "Fermer", _close_panel)
 	return s[0]
 
@@ -283,6 +480,7 @@ func _resume() -> void:
 		return
 	MatchSettings.mode = str(data.get("mode", "complete"))
 	MatchSettings.seed = int(data.get("seed", 0))
+	MatchSettings.hero = Roster.valid_id(str(data.get("hero", "fantassin")))
 	MatchSettings.resume = data
 	get_tree().paused = false
 	get_tree().change_scene_to_file(ARENA)

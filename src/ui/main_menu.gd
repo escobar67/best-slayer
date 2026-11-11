@@ -7,12 +7,33 @@ const SeedCode := preload("res://src/core/seed_code.gd")
 const ARENA := "res://src/levels/arena/arena.tscn"
 const GameData := preload("res://src/core/game_data.gd")
 const OptionsMenu := preload("res://src/ui/options_menu.gd")
+const Roster := preload("res://src/gameplay/player/hero_roster.gd")
+const ROSTER_CONCEPT := preload("res://assets/ui/roster/roster_eres_faille.png")
+const FANTASSIN_CONCEPT := preload("res://assets/ui/roster/fantassin_turnaround.png")
+const CONCEPT_REGIONS := {
+	"fantassin": Rect2(36, 6, 777, 790),
+	"breche": Rect2(0, 65, 506, 903),
+	"severe": Rect2(507, 10, 544, 965),
+	"demain_9": Rect2(1010, 103, 525, 872),
+}
 
 var _seed_edit: LineEdit
 var _seed_error: Label
 var _stats: Label
 var _main_box: VBoxContainer
 var _options: VBoxContainer
+var _roster_panel: VBoxContainer
+var _hero_button: Button
+var _roster_choices: VBoxContainer
+var _preview_stage: Node3D
+var _preview_info: Label
+var _preview_model: Node3D
+var _preview_id := "fantassin"
+var _preview_angle := 0.0
+var _preview_yaw := 0.0
+var _confirm_hero: Button
+var _preview_frame: SubViewportContainer
+var _preview_art: TextureRect
 
 
 func _ready() -> void:
@@ -36,6 +57,7 @@ func _ready() -> void:
 	_options.closed.connect(func() -> void:
 		_options.visible = false
 		_main_box.visible = true)
+	_build_roster_panel(center)
 	var title := _label("BEST SLAYER", 84, Color(1.0, 0.62, 0.2))
 	box.add_child(title)
 	box.add_child(_label("Ferraille, rouille et mauvaises décisions.", 20, Color(0.8, 0.78, 0.85)))
@@ -44,9 +66,17 @@ func _ready() -> void:
 		var info: Dictionary = ProfileService.suspend_info()
 		var e := float(info.get("elapsed", 0.0))
 		box.add_child(_button("Reprendre la partie  —  vague %d, %d:%02d" % [int(info.get("wave", 0)), int(e) / 60, int(e) % 60], _resume))
+	_hero_button = _button(_hero_button_text(), func() -> void:
+		_main_box.hide()
+		_roster_panel.show()
+		_preview_hero(MatchSettings.hero)
+		_roster_choices.get_child(Roster.IDS.find(MatchSettings.hero)).grab_focus())
+	box.add_child(_hero_button)
 	box.add_child(_button("Entrer dans le hub", func() -> void: get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")))
-	box.add_child(_button("Partie complète  —  20 vagues, 3 boss (~27 min)", func() -> void: _play("complete")))
+	box.add_child(_button("Partie complète  —  20 vagues, 3 boss", func() -> void: _play("complete")))
 	box.add_child(_button("Tranche rapide  —  8 vagues + 1 boss (~5 min)", func() -> void: _play("tranche")))
+	box.add_child(_button("Explorer la Cour des Astres Morts", func() -> void:
+		get_tree().change_scene_to_file("res://src/levels/astres_morts/cour_des_astres_morts.tscn")))
 	var seed_row := HBoxContainer.new()
 	seed_row.add_child(_label("Graine :", 18, Color.WHITE))
 	_seed_edit = LineEdit.new()
@@ -67,6 +97,149 @@ func _ready() -> void:
 	_show_stats()
 
 
+func _build_roster_panel(center: CenterContainer) -> void:
+	_roster_panel = VBoxContainer.new()
+	_roster_panel.add_theme_constant_override("separation", 12)
+	center.add_child(_roster_panel)
+	_roster_panel.add_child(_label("CHOISIR UN HÉROS", 42, Color(0.92, 0.92, 0.96)))
+	var content := HBoxContainer.new()
+	content.add_theme_constant_override("separation", 20)
+	_roster_panel.add_child(content)
+	_roster_choices = VBoxContainer.new()
+	_roster_choices.add_theme_constant_override("separation", 8)
+	content.add_child(_roster_choices)
+	for id: String in Roster.IDS:
+		var data := Roster.data(id)
+		var title := "%s\n%s" % [data.get("name", id), data.get("role", "")]
+		var button := _button(title, _preview_hero.bind(id))
+		button.custom_minimum_size = Vector2(240, 63)
+		button.add_theme_color_override("font_color", Roster.COLORS[id])
+		_roster_choices.add_child(button)
+	_build_preview(content)
+	var concept_toggle := CheckButton.new()
+	concept_toggle.text = "Voir la planche 2D"
+	concept_toggle.toggled.connect(func(show_art: bool) -> void:
+		_preview_frame.visible = not show_art
+		_preview_art.visible = show_art)
+	_roster_panel.add_child(concept_toggle)
+	_preview_info = _label("", 17, Color(0.85, 0.88, 0.94))
+	_roster_panel.add_child(_preview_info)
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 10)
+	_roster_panel.add_child(actions)
+	_confirm_hero = _button("Choisir", func() -> void: _choose_hero(_preview_id))
+	_confirm_hero.custom_minimum_size.x = 350
+	actions.add_child(_confirm_hero)
+	var back := _button("Retour", _close_roster)
+	back.custom_minimum_size.x = 130
+	actions.add_child(back)
+	_roster_panel.hide()
+
+
+func _build_preview(parent: HBoxContainer) -> void:
+	var stage := Control.new()
+	stage.custom_minimum_size = Vector2(315, 300)
+	parent.add_child(stage)
+	_preview_frame = SubViewportContainer.new()
+	_preview_frame.stretch = true
+	_preview_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(_preview_frame)
+	_preview_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_preview_art = TextureRect.new()
+	_preview_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_preview_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_preview_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(_preview_art)
+	_preview_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_preview_art.hide()
+	var viewport := SubViewport.new()
+	viewport.own_world_3d = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_preview_frame.add_child(viewport)
+	_preview_stage = Node3D.new()
+	viewport.add_child(_preview_stage)
+	var environment := WorldEnvironment.new()
+	environment.environment = Environment.new()
+	environment.environment.background_mode = Environment.BG_COLOR
+	environment.environment.background_color = Color(0.045, 0.052, 0.073)
+	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.environment.ambient_light_color = Color(0.76, 0.80, 0.93)
+	environment.environment.ambient_light_energy = 0.65
+	_preview_stage.add_child(environment)
+	var key := DirectionalLight3D.new()
+	key.rotation_degrees = Vector3(-37, 146, 0)
+	key.light_energy = 1.25
+	_preview_stage.add_child(key)
+	var pedestal := MeshInstance3D.new()
+	var base_mesh := CylinderMesh.new()
+	base_mesh.top_radius = 0.81
+	base_mesh.bottom_radius = 0.87
+	base_mesh.height = 0.16
+	pedestal.mesh = base_mesh
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Color(0.14, 0.16, 0.23)
+	pedestal.material_override = stone
+	pedestal.position.y = -0.08
+	_preview_stage.add_child(pedestal)
+	var camera := Camera3D.new()
+	camera.position = Vector3(0, 1.18, -4.1)
+	camera.fov = 36.0
+	_preview_stage.add_child(camera)
+	camera.look_at(Vector3(0, 1.01, 0))
+	camera.current = true
+
+
+func _preview_hero(id: String) -> void:
+	_preview_id = Roster.valid_id(id)
+	if is_instance_valid(_preview_model):
+		_preview_model.free()
+	var scene: PackedScene = Roster.MODELS.get(_preview_id, preload("res://assets/models/characters/chr_fantassin_anim.glb"))
+	_preview_model = scene.instantiate() as Node3D
+	_preview_stage.add_child(_preview_model)
+	_preview_yaw = PI if _preview_id == "fantassin" else 0.0
+	_preview_angle = 0.0
+	_preview_model.rotation.y = _preview_yaw
+	var portrait := AtlasTexture.new()
+	portrait.atlas = FANTASSIN_CONCEPT if _preview_id == "fantassin" else ROSTER_CONCEPT
+	portrait.region = CONCEPT_REGIONS[_preview_id]
+	_preview_art.texture = portrait
+	var data := Roster.data(_preview_id)
+	var stats: Dictionary = data.get("stats", {})
+	var skill: Dictionary = data.get("skill", {})
+	_preview_info.text = "%s  ·  %d PV  ·  %.1f m/s\n%s" % [data.get("name", id),
+			int(stats.get("max_health", 0)), float(stats.get("move_speed", 0)), skill.get("name", "Lame boomerang")]
+	_confirm_hero.text = "Choisir %s" % data.get("name", id)
+
+
+func _process(delta: float) -> void:
+	if _roster_panel.visible and is_instance_valid(_preview_model):
+		_preview_angle += delta
+		_preview_model.rotation.y = _preview_yaw + sin(_preview_angle) * 0.52
+
+
+func _hero_button_text() -> String:
+	return "Choisir un héros  —  %s" % Roster.data(MatchSettings.hero).get("name", "Le Fantassin Rouillé")
+
+
+func _choose_hero(id: String) -> void:
+	MatchSettings.hero = Roster.valid_id(id)
+	_hero_button.text = _hero_button_text()
+	_close_roster()
+
+
+func _close_roster() -> void:
+	_roster_panel.hide()
+	_main_box.show()
+	_hero_button.grab_focus()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _roster_panel.visible and event.is_action_pressed("ui_cancel"):
+		_close_roster()
+		get_viewport().set_input_as_handled()
+
+
 func _resume() -> void:
 	var data: Dictionary = ProfileService.take_suspend(GameData.data_version, GameData.content_hash)
 	if data.is_empty():
@@ -74,6 +247,7 @@ func _resume() -> void:
 		return
 	MatchSettings.mode = str(data.get("mode", "complete"))
 	MatchSettings.seed = int(data.get("seed", 0))
+	MatchSettings.hero = Roster.valid_id(str(data.get("hero", "fantassin")))
 	MatchSettings.resume = data
 	get_tree().change_scene_to_file(ARENA)
 

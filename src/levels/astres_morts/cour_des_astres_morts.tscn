@@ -1,0 +1,75 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/levels/fonderie/fonderie_test.tscn" id="1_layout"]
+[ext_resource type="Script" path="res://src/levels/astres_morts/observatoire_decor.gd" id="2_decor"]
+[ext_resource type="Shader" path="res://src/levels/astres_morts/nebuleuse.gdshader" id="3_sky"]
+[ext_resource type="Shader" path="res://assets/shaders/fonderie_floor.gdshader" id="4_floor"]
+[ext_resource type="Script" path="res://src/levels/astres_morts/cour_des_astres_morts.gd" id="5_cour"]
+
+[sub_resource type="ShaderMaterial" id="sky_mat"]
+shader = ExtResource("3_sky")
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+process_mode = 1
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.55, 0.54, 0.69, 1)
+ambient_light_energy = 0.65
+tonemap_mode = 3
+tonemap_exposure = 1.05
+ssao_enabled = true
+glow_enabled = true
+fog_enabled = true
+fog_light_color = Color(0.28, 0.28, 0.38, 1)
+fog_density = 0.006
+fog_sky_affect = 0.1
+
+[sub_resource type="ShaderMaterial" id="floor_mat"]
+shader = ExtResource("4_floor")
+shader_parameter/stone_a = Color(0.11, 0.105, 0.12, 1)
+shader_parameter/stone_b = Color(0.18, 0.17, 0.19, 1)
+shader_parameter/grout = Color(0.07, 0.065, 0.08, 1)
+shader_parameter/moss = Color(0.074, 0.068, 0.078, 1)
+shader_parameter/tile_size = 2.0
+shader_parameter/grate_chance = 0.0
+
+[node name="CourDesAstresMorts" instance=ExtResource("1_layout")]
+script = ExtResource("5_cour")
+spawn_bastion = false
+hero_invulnerable = false
+return_to_menu = true
+
+[node name="WorldEnvironment" parent="." index="0"]
+environment = SubResource("env")
+
+[node name="Sun" parent="." index="1"]
+light_color = Color(0.84, 0.83, 1, 1)
+light_energy = 0.9
+
+[node name="Mesh" parent="Geometry/Floor" index="1"]
+material_override = SubResource("floor_mat")
+
+[node name="Hero1" parent="Markers/HeroSpawns" index="0"]
+position = Vector3(0, 0, 13)
+
+[node name="Player" parent="." index="4"]
+start_pitch_deg = -6.0
+use_roster_selection = true
+
+[node name="Decor" parent="." index="5"]
+script = ExtResource("2_decor")
+
+[node name="Controls" parent="TestUI" index="0"]
+text = "COUR DES ASTRES MORTS  ·  ZQSD : bouger  ·  Souris : caméra  ·  R : rejouer  ·  Échap deux fois : menu"
+
+[node name="Encounter" type="Label" parent="TestUI" index="1"]
+offset_left = 16.0
+offset_top = 46.0
+theme_override_colors/font_color = Color(0.93, 0.84, 1, 1)
+theme_override_colors/font_outline_color = Color(0.04, 0.03, 0.06, 1)
+theme_override_constants/outline_size = 6
+text = "F6 : défier l’Astrarique"

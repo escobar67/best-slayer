@@ -98,4 +98,4 @@ func test_zero_base_emits_nothing_and_minimum_is_one() -> void:
 
 func test_invalid_target_is_safe() -> void:
 	assert_int(Combat.hit(null, 10.0, Vector3.ZERO)).is_equal(0)
-	assert_int(Combat.hit(Node.new(), 10.0, Vector3.ZERO)).is_equal(0)
+	assert_int(Combat.hit(auto_free(Node.new()), 10.0, Vector3.ZERO)).is_equal(0)

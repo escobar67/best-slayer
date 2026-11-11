@@ -27,7 +27,7 @@ func test_stations_exist() -> void:
 	for n in hub.get_children():
 		if "station_id" in n:
 			ids.append(n.station_id)
-	assert_array(ids).contains_exactly_in_any_order(["arena_door", "wardrobe", "records", "options"])
+	assert_array(ids).contains_exactly_in_any_order(["arena_door", "wardrobe", "records", "options", "combos"])
 
 
 func test_hero_takes_no_damage_in_hub() -> void:
@@ -47,3 +47,16 @@ func test_dummy_absorbs_and_reports_dps() -> void:
 	assert_float(dummy.call("dps")).is_greater(0.0)
 	Combat.hit(dummy, 100000.0, Vector3.ZERO, 0.0, {"team": "hero"})
 	assert_bool(is_instance_valid(dummy)).is_true()
+
+
+func test_workshop_records_confirmed_hero_hits_only_once() -> void:
+	hub._start_combo_training()
+	var dummy := get_tree().get_first_node_in_group("training_dummy")
+	var hero := get_tree().get_first_node_in_group("player")
+	var options := {"team": "hero", "source": hero, "tag": "dash_attack", "recall_charged": true}
+	Combat.hit(dummy, 20.0, Vector3.ZERO, 0.0, options)
+	Combat.hit(dummy, 20.0, Vector3.ZERO, 0.0, options)
+	assert_int(hub._completed_combos.size()).is_equal(1)
+	assert_bool(hub._completed_combos.has("return_dash")).is_true()
+	hub._start_combo_training()
+	assert_bool(hub._completed_combos.is_empty()).is_true()

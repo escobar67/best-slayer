@@ -3,6 +3,7 @@ extends GdUnitTestSuite
 ## Modèle : DPS de rotation du héros (données) × build moyen simulé (niveau + objets tirés avec les poids de rareté,
 ## un joueur sur deux choisit l'objet le plus offensif) × 60 % de temps de frappe effectif.
 
+const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const Rng := preload("res://src/core/rng.gd")
 const WaveScript := preload("res://src/gameplay/waves/wave_manager.gd")
 const GameData := preload("res://src/core/game_data.gd")
@@ -33,50 +34,29 @@ func _rotation_dps(hero: Dictionary, block: RefCounted) -> float:
 		total += float(hits[i])
 	var melee: float = total / time * block.get_stat(&"damage_mult")
 	var skill: Dictionary = hero["skill"]
-	var blade: float = float(skill["damage"]) * block.get_stat(&"skill_damage_mult") * block.get_stat(&"damage_mult") \
-			/ (float(skill["cooldown"]) * block.get_stat(&"skill_cooldown_mult"))
+	# Le lancer touche à l'aller. On compte un retour réussi et un coup armé sur deux lancers.
+	var blade_hit: float = float(skill["damage"]) * block.get_stat(&"skill_damage_mult")
+	var recall_hit: float = float(skill.get("return_cut_bonus", 0.0)) * block.get_stat(&"recall_cut_mult")
+	var per_cast: float = blade_hit * (1.0 + 0.5 * block.get_stat(&"blade_return_mult")) + 0.5 * recall_hit
+	var blade: float = per_cast * block.get_stat(&"damage_mult") / (float(skill["cooldown"]) * block.get_stat(&"skill_cooldown_mult"))
 	var crit: float = 1.0 + clampf(block.get_stat(&"crit_chance"), 0.0, 1.0) * (block.get_stat(&"crit_damage") - 1.0)
 	return (melee + blade) * crit
 
 
-func _weighted_item(rng: RandomNumberGenerator, loot: Dictionary, owned: Dictionary = {}) -> Dictionary:
-	var rarities: Dictionary = loot["rarities"]
-	# Comme LootOffer : un objet au maximum d'exemplaires (`max_stacks`) n'est plus proposé
-	var pool: Array = (loot["items"] as Array).filter(func(i): return i.has("stats") and str(i.get("rarity", "")) != "unique" \
-			and int(owned.get(i["id"], 0)) < int(i.get("max_stacks", 999)))
-	var total := 0.0
-	for it: Dictionary in pool:
-		total += float(rarities[it["rarity"]]["weight"]) / maxf(1.0, _count_rarity(pool, it["rarity"]))
-	var roll := rng.randf() * total
-	for it: Dictionary in pool:
-		roll -= float(rarities[it["rarity"]]["weight"]) / maxf(1.0, _count_rarity(pool, it["rarity"]))
-		if roll <= 0.0:
-			return it
-	return pool[0]
-
-
-func _count_rarity(pool: Array, rarity: String) -> int:
-	var n := 0
-	for it: Dictionary in pool:
-		if it["rarity"] == rarity:
-			n += 1
-	return n
-
-
-func _offense(block: RefCounted, item: Dictionary) -> float:
+func _offense(hero: Dictionary, block: RefCounted, item: Dictionary) -> float:
 	var copy: RefCounted = block.duplicate_block()
 	StatCatalog.apply_item(copy, item)
-	return copy.get_stat(&"damage_mult") * copy.get_stat(&"attack_speed_mult") - block.get_stat(&"damage_mult") * block.get_stat(&"attack_speed_mult")
+	return _rotation_dps(hero, copy)
 
 
 func _average_dps(slot: Dictionary) -> float:
 	var hero: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/heroes/fantassin.json"))
-	var loot := GameData.get_domain("loot_items")
 	var prog := GameData.get_domain("progression")
 	var total := 0.0
 	for b in BUILDS:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 7000 + b
+		Rng.begin_match(7000 + b)
 		var block := StatCatalog.create_block({})
 		var owned := {}
 		var level: int = slot["level"]
@@ -85,11 +65,11 @@ func _average_dps(slot: Dictionary) -> float:
 			block.add_modifier(&"max_health", "flat", float(bonus["max_health_flat"]), "level:%d" % l)
 			block.add_modifier(&"damage_mult", "add", float(bonus["damage_add"]), "level:%d" % l)
 		for i in (level - 1) + int(slot["extra_items"]):
-			var offers: Array = [_weighted_item(rng, loot, owned), _weighted_item(rng, loot, owned), _weighted_item(rng, loot, owned)]
+			var offers := ItemDB.roll_choices(3, owned, "loot:1", "epique" if i >= level - 1 else "", 0.0, "fantassin")
 			var pick: Dictionary = offers[0]
 			if rng.randf() < 0.5:
 				for o: Dictionary in offers:
-					if _offense(block, o) > _offense(block, pick):
+					if _offense(hero, block, o) > _offense(hero, block, pick):
 						pick = o
 			StatCatalog.apply_item(block, pick)
 			owned[pick["id"]] = int(owned.get(pick["id"], 0)) + 1
@@ -128,8 +108,11 @@ func test_enemy_growth_keeps_waves_clearable() -> void:
 	var growth := float(cfg["health_growth_per_wave"])
 	var worst_lo := 9.0
 	var worst_hi := 0.0
+	var queues := {}
 	for w in range(1, 21):
-		var queue: Array = director.call("compose_wave", w, "", 1)
+		queues[w] = director.call("compose_wave", w, "", 1)
+	for w in range(1, 21):
+		var queue: Array = queues[w]
 		var hp := 0.0
 		for e: Dictionary in queue:
 			var base := float((ecfg["types"][e["type"]] as Dictionary)["health"])

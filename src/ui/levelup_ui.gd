@@ -20,7 +20,7 @@ var rerolls_left: int:
 		var srv := _server()
 		return srv.rerolls_left() if srv else _local_rerolls
 
-var _player: Node
+@onready var _player: Node = $"../Player"
 var _choices_count := 3
 var _pending := 0
 ## Offres de boss en attente (rareté minimale épique)
@@ -50,7 +50,6 @@ func _ready() -> void:
 	LOCK_MAX = float(progression.get("offer_lock_max", LOCK_MAX))
 	_build_ui()
 	_root.visible = false
-	_player = get_tree().get_first_node_in_group("player")
 	if _player:
 		_player.connect("leveled_up", _on_leveled_up)
 
@@ -67,7 +66,7 @@ func _build_ui() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(center)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 22)
+	column.add_theme_constant_override("separation", 14)
 	center.add_child(column)
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -202,7 +201,9 @@ func _set_offer_open(value: bool) -> void:
 
 
 func _roll(stream_name := "loot:1") -> void:
-	_choices = ItemDB.roll_choices(_choices_count, _player.get("inventory"), stream_name, "epique" if _boss_offer else "", float(_player.call("stat", "luck")))
+	var hero_id := str(_player.get("hero_id"))
+	var excluded_stats := ["crescent_count_add"] if hero_id == "severe" and float(_player.call("stat", "crescent_count_add")) >= 2.0 else []
+	_choices = ItemDB.roll_choices(_choices_count, _player.get("inventory"), stream_name, "epique" if _boss_offer else "", float(_player.call("stat", "luck")), hero_id, excluded_stats)
 	for child in _cards.get_children():
 		child.queue_free()
 	for i in _choices.size():
@@ -279,12 +280,20 @@ func _make_card(item: Dictionary, index: int) -> Button:
 	box.add_child(description)
 	var block: Object = _player.get("stat_block")
 	if block != null and item.has("stats"):
-		for p: Dictionary in HudModel.item_preview(block, item, StatCatalog.apply_item):
+		for p: Dictionary in HudModel.item_preview(block, item, StatCatalog.apply_item, HudModel.stat_context(_player)):
 			var col := Color(0.55, 1.0, 0.6) if p["better"] else Color(1.0, 0.5, 0.45)
-			box.add_child(_label("%s : %s → %s" % [p["label"], p["before"], p["after"]], 15, col))
+			var change := "%s → %s" % [p["before"], p["after"]]
+			if p["unchanged"]:
+				col = Color(0.76, 0.76, 0.80)
+				change = "%s · valeur inchangée" % p["after"]
+			box.add_child(_label("%s\n%s" % [p["label"], change], 15, col))
 	var owned := int((_player.get("inventory") as Dictionary).get(str(item.get("id", "")), 0))
 	if owned > 0:
 		box.add_child(_label("Possédé : x%d" % owned, 15, Color(0.6, 0.9, 1.0)))
+	var fit_content := func() -> void:
+		button.custom_minimum_size.y = maxf(340.0, box.get_combined_minimum_size().y + 36.0)
+	box.minimum_size_changed.connect(fit_content, CONNECT_DEFERRED)
+	fit_content.call_deferred()
 	return button
 
 
@@ -293,6 +302,7 @@ func _label(text: String, size: int, color: Color) -> Label:
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size = Vector2(234, 0)
+	label.size.x = 234
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE

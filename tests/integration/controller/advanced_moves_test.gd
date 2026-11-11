@@ -95,6 +95,23 @@ func test_dash_attack_hits_once() -> void:
 	assert_bool(p.get("is_attacking")).is_false()     # récupération terminée
 
 
+func test_recall_charge_can_be_spent_on_dash_attack() -> void:
+	var dummy: Node = Dummy.new()
+	dummy.position = Vector3(0, 0, -3.2)
+	_box(Vector3(3, 1, 6), Vector3(0, -0.5, -3))
+	root.add_child(dummy)
+	await get_tree().physics_frame
+	p.set("_return_cut_ticks", 18)
+	await _press(F.DASH, Vector2(0, -1))
+	await _ticks(2, Vector2(0, -1))
+	await _press(F.ATTACK, Vector2(0, -1))
+	assert_int(p.get("_return_cut_ticks")).is_equal(0)
+	assert_bool(p.get("_return_cut")).is_true()
+	await _ticks(20)
+	assert_int(int(dummy.get("_last"))).is_in([26, 52])
+	assert_bool(p.get("_return_cut")).is_false()
+
+
 func test_plunge_attack_hits_area_on_landing() -> void:
 	var d: Node = Dummy.new()
 	d.position = Vector3(1.4, 0, 0)

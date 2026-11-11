@@ -50,6 +50,25 @@ func test_uniques_are_seeded() -> void:
 	assert_str(a["special"]).is_equal(c["special"])
 
 
+func test_offers_filter_hero_effects_and_keep_families_distinct() -> void:
+	for hero in ["fantassin", "breche", "severe", "demain_9"]:
+		Rng.begin_match(83)
+		var has_exclusive := false
+		for i in 40:
+			var families := {}
+			for item: Dictionary in ItemDB.roll_choices(3, {}, "loot:1", "", 0.6, hero):
+				assert_str(str(item.get("hero", hero))).is_equal(hero)
+				assert_bool(hero == "fantassin" or item.get("special") != "twin_boomerang").is_true()
+				has_exclusive = has_exclusive or item.has("hero")
+				if item.has("family"):
+					assert_bool(families.has(item["family"])).is_false()
+					families[item["family"]] = true
+		assert_bool(has_exclusive).is_true()
+		for i in 30:
+			var unique := ItemDB.generate_unique("uniques:1", hero)
+			assert_bool(hero == "fantassin" or unique["special"] != "twin_boomerang").is_true()
+
+
 func test_mult_item_applies_as_factor() -> void:
 	var block := StatCatalog.create_block({})
 	StatCatalog.apply_item(block, {"id": "x", "stats": {"damage_mult_x": 1.5}})

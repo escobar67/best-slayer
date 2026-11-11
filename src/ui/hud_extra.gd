@@ -187,8 +187,9 @@ func _on_respawning(seconds: float, lives: int) -> void:
 
 
 func _on_special(label: String, sub: String) -> void:
-	if hud and hud.has_method("_show_banner"):
-		await get_tree().create_timer(1.6).timeout
+	var wave: int = wave_manager.current_wave
+	await get_tree().create_timer(1.6, false).timeout
+	if hud and wave_manager.phase == wave_manager.Phase.WAVE and wave_manager.current_wave == wave:
 		hud.call("_show_banner", label, sub, false)
 
 
@@ -207,5 +208,8 @@ func _on_boss(boss: Node) -> void:
 	boss.connect("died", func(_b: Node) -> void: _boss_box.visible = false)
 	_boss_bar.max_value = float(boss.get("max_health"))
 	_boss_bar.value = float(boss.get("health"))
+	var stagger_config: Dictionary = boss.get("stagger_cfg")
+	_stagger_bar.max_value = float(stagger_config.get("threshold", 100.0))
+	_stagger_bar.value = float(boss.get("stagger"))
 	if hud:
 		hud.call("_show_banner", str(data.get("name", "BOSS")), str(data.get("sub", "")), false)

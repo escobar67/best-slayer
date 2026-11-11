@@ -5,10 +5,16 @@ extends Node3D
 ## et le plus gros ennemi circulent partout (GDD Arène procédurale, règle 4b : passages ≥ 3 m).
 ##
 ## Touches de test : B = faire apparaître un Bastion de plus · R = replacer le héros au point d'apparition ·
+## F6 = Contremaître · F7 = Mère-Crachat · F8 = Grand Recycleur.
 ## Échap = libérer la souris (un clic la reprend).
 
 const Rng := preload("res://src/core/rng.gd")
 const BastionScene := preload("res://src/gameplay/enemies/bastion.tscn")
+const BOSSES := {
+	KEY_F6: preload("res://src/gameplay/bosses/contremaitre.tscn"),
+	KEY_F7: preload("res://src/gameplay/bosses/mere_crachat.tscn"),
+	KEY_F8: preload("res://src/gameplay/bosses/grand_recycleur.tscn"),
+}
 
 ## Demi-côté de la cour jouable (face intérieure du muret). 48 × 48 m = 2 304 m² bruts (GDD F1 : 1 400–2 400).
 const HALF := 24.0
@@ -21,8 +27,10 @@ const MAX_OBSTACLE_HEIGHT := 2.5
 @export var hero_invulnerable := true
 ## Fait apparaître un Bastion au démarrage, au point d'apparition le plus éloigné du héros.
 @export var spawn_bastion := true
+@export var return_to_menu := false
 
 @onready var player: CharacterBody3D = $Player
+var _boss_encounter: Node3D
 
 
 func _ready() -> void:
@@ -36,10 +44,16 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
+		if return_to_menu and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
+			get_tree().change_scene_to_file("res://src/ui/main_menu.tscn")
+			return
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # un clic dans la fenêtre reprend la souris
 		return
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
+		return
+	if BOSSES.has(key.physical_keycode):
+		_spawn_test_boss(BOSSES[key.physical_keycode])
 		return
 	match key.physical_keycode:
 		KEY_B:
@@ -71,6 +85,18 @@ func _reset_hero() -> void:
 
 
 func _spawn_bastion() -> void:
+	_spawn_at_far_marker(BastionScene, self)
+
+
+func _spawn_test_boss(scene: PackedScene) -> void:
+	if is_instance_valid(_boss_encounter):
+		_boss_encounter.free()
+	_boss_encounter = Node3D.new()
+	add_child(_boss_encounter)
+	_spawn_at_far_marker(scene, _boss_encounter)
+
+
+func _spawn_at_far_marker(scene: PackedScene, host: Node3D) -> void:
 	var far: Marker3D = null
 	var best := -1.0
 	for m in enemy_spawns():
@@ -78,6 +104,8 @@ func _spawn_bastion() -> void:
 		if d > best:
 			best = d
 			far = m
-	var b := BastionScene.instantiate()
-	add_child(b)
-	b.global_position = far.global_position + Vector3(0, 0.1, 0)
+	var actor := scene.instantiate() as Node3D
+	if host == _boss_encounter:
+		actor.set("arena_edge", HALF)
+	actor.position = host.to_local(far.global_position + Vector3.UP * 0.1)
+	host.add_child(actor)

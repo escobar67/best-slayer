@@ -13,6 +13,7 @@ const HUB_SCENE := "res://src/levels/hub/hub.tscn"
 @onready var subtitle: Label = $Subtitle
 @onready var dash_bar: ProgressBar = $DashBar
 @onready var skill_bar: ProgressBar = $SkillBar
+@onready var skill_label: Label = $SkillLabel
 @onready var level_label: Label = $Level
 @onready var xp_bar: ProgressBar = $XpBar
 @onready var items_label: Label = $Items
@@ -22,6 +23,7 @@ var _game_over := false
 var _banner_tween: Tween
 var _item_counts := {}
 var _item_order: Array[String] = []
+var _crescent_label: Label
 
 
 func _ready() -> void:
@@ -32,6 +34,17 @@ func _ready() -> void:
 		_player.connect("xp_changed", _on_xp_changed)
 		_player.connect("item_added", _on_item_added)
 		_on_xp_changed(0, int(_player.call("xp_needed")), 1)
+		if _player.get("hero_id") == "severe":
+			_crescent_label = Label.new()
+			add_child(_crescent_label)
+			_crescent_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+			_crescent_label.offset_left = -220
+			_crescent_label.offset_right = 220
+			_crescent_label.offset_top = -121
+			_crescent_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_crescent_label.add_theme_color_override("font_color", Color(1.0, 0.79, 0.56))
+			_crescent_label.add_theme_color_override("font_outline_color", Color.BLACK)
+			_crescent_label.add_theme_constant_override("outline_size", 5)
 	if wave_manager:
 		wave_manager.connect("kills_changed", _on_kills_changed)
 		wave_manager.connect("wave_started", _on_wave_started)
@@ -45,15 +58,32 @@ func _ready() -> void:
 	var pause_menu := preload("res://src/ui/pause_menu.gd").new()
 	pause_menu.wave_manager = wave_manager
 	add_child(pause_menu)
+	if wave_manager and wave_manager.server and not wave_manager.server.forge_state().is_empty():
+		var forge := preload("res://src/ui/forge_shop.gd").new()
+		forge.name = "ForgeShop"
+		forge.server = wave_manager.server
+		add_child(forge)
 	wave_label.text = "Prépare-toi…"
 	banner.modulate.a = 0.0
 	subtitle.modulate.a = 0.0
 
 
 func _process(_delta: float) -> void:
+	if wave_manager and not _game_over:
+		var final_in: float = wave_manager.final_boss_in()
+		if final_in >= 0.0:
+			wave_label.text = "Boss final dans %d s" % ceili(final_in)
+		elif wave_manager.phase == wave_manager.Phase.BOSS:
+			wave_label.text = "Boss final" if wave_manager._boss_is_final else "Boss intermédiaire"
+		elif wave_manager.phase == wave_manager.Phase.BREAK:
+			wave_label.text = "Entre les vagues"
 	if _player:
 		dash_bar.value = 1.0 - float(_player.call("get_dash_cooldown_ratio"))
-		skill_bar.value = 1.0 - float(_player.call("get_skill_cooldown_ratio"))
+		var recast: float = _player.call("skill_recast_ratio")
+		skill_bar.value = recast if recast >= 0.0 else 1.0 - float(_player.call("get_skill_cooldown_ratio"))
+		skill_label.text = str(_player.call("skill_prompt"))
+		if _crescent_label:
+			_crescent_label.text = str(_player.call("crescent_prompt"))
 
 
 func _unhandled_input(event: InputEvent) -> void:

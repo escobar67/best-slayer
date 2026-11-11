@@ -1,0 +1,381 @@
+extends GdUnitTestSuite
+
+const Combat := preload("res://src/gameplay/combat/combat.gd")
+const Hub := preload("res://src/levels/hub/hub.tscn")
+const Menu := preload("res://src/ui/main_menu.tscn")
+const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
+
+var _root: Node3D
+var _previous_hero: String
+
+
+func before_test() -> void:
+	_previous_hero = MatchSettings.hero
+	_root = Node3D.new()
+	add_child(_root)
+
+
+func after_test() -> void:
+	MatchSettings.hero = _previous_hero
+	_root.queue_free()
+	await get_tree().process_frame
+
+
+func _practice(id: String, distance: float) -> Array:
+	var menu := Menu.instantiate()
+	_root.add_child(menu)
+	menu._preview_hero(id)
+	menu._confirm_hero.pressed.emit()
+	var hub := Hub.instantiate()
+	_root.add_child(hub)
+	var hero: CharacterBody3D = hub.player
+	hero.set_physics_process(false)
+	var dummy := get_tree().get_first_node_in_group("training_dummy") as Node3D
+	dummy.global_position = hero.global_position + Vector3.FORWARD * distance
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	assert_str(hero.get("hero_id")).is_equal(id)
+	var model := hero.get_node("Body/Model")
+	if id in ["breche", "demain_9"]:
+		assert_str(model.get_node("Rig").scene_file_path).is_equal("res://assets/models/characters/chr_%s_rig.glb" % id)
+		assert_bool(not model.find_children("*", "Skeleton3D", true, false).is_empty()).is_true()
+	else:
+		assert_bool(model.find_child("ArmL", true, false) != null).is_true()
+	return [hero, dummy]
+
+
+func test_breche_blocks_and_a_thrown_rempart_spends_stored_impact() -> void:
+	var scene := await _practice("breche", 2.5)
+	var hero = scene[0]
+	var dummy = scene[1]
+	hero.hub_mode = false
+	hero._use_skill()
+	var kit = hero._roster_kit
+	var damage := Combat.hit(hero, 40.0, hero.global_position + Vector3.FORWARD, 0.0, {"team": "enemy"})
+	assert_int(damage).is_less(40)
+	assert_float(kit.stored_impact).is_greater(0.0)
+	hero._use_skill()
+	assert_float(kit.stored_impact).is_equal(0.0)
+	assert_int(dummy._last).is_equal(0)
+	for i in 11:
+		kit.tick(1.0 / 60.0)
+	assert_int(dummy._last).is_greater(26)
+	assert_int(dummy._events.size()).is_equal(1)
+
+
+func test_breche_guard_and_throw_animate_the_new_skeleton() -> void:
+	var scene := await _practice("breche", 2.5)
+	var hero = scene[0]
+	var rig: Node = hero.get_node("Body/Model/Rig")
+	var playback := rig.get_node("RosterMotion") as AnimationPlayer
+	var skeleton := rig.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var arm := skeleton.find_bone("RightArm")
+	hero._use_skill()
+	assert_str(str(playback.current_animation)).is_equal("Idle_Shield_Loop")
+	hero._use_skill()
+	assert_str(str(playback.current_animation)).is_equal("OverhandThrow")
+	playback.advance(0.12)
+	playback.seek(0.1, true)
+	var windup := skeleton.get_bone_pose_rotation(arm)
+	playback.seek(playback.current_animation_length * 0.65, true)
+	assert_float(windup.angle_to(skeleton.get_bone_pose_rotation(arm))).is_greater(0.1)
+
+
+func test_breche_armor_and_seismic_augments_change_combat() -> void:
+	var scene := await _practice("breche", 9.6)
+	var hero = scene[0]
+	var dummy = scene[1]
+	var starting_damage: float = hero.damage_multiplier()
+	hero.add_item({"id": "test_armor", "stats": {"armor": 40.0}})
+	assert_float(hero.damage_multiplier()).is_equal_approx(starting_damage * 1.2, 0.001)
+	hero._release_ultimate()
+	_tick_hero(hero, 0, 32)
+	assert_int(dummy._events.size()).is_equal(0)
+	hero.add_item({"id": "test_seisme", "stats": {"seisme_radius_mult": 0.24}})
+	hero._release_ultimate()
+	_tick_hero(hero, 0, 32)
+	assert_int(dummy._events.size()).is_equal(1)
+
+
+func _tick_hero(hero: Node, buttons := 0, count := 1) -> void:
+	for i in count:
+		hero.submit_frame(InputFrame.make(0, Vector2.ZERO, 0.0, buttons if i == 0 else 0))
+		hero._physics_process(1.0 / 60.0)
+
+
+func test_breche_remparts_alternate_at_range_and_finisher_hits_once() -> void:
+	var scene := await _practice("breche", 4.8)
+	var hero = scene[0]
+	var dummy = scene[1]
+	var model: Node = hero.get_node("Body/Model")
+	var right := model.find_child("RempartR", true, false) as Node3D
+	var left := model.find_child("RempartL", true, false) as Node3D
+	_tick_hero(hero, 0, 24)
+	_tick_hero(hero, InputFrame.ATTACK, 10)
+	assert_bool(hero._roster_kit.rempart_in_flight(right)).is_true()
+	assert_bool(hero._roster_kit.rempart_in_flight(left)).is_false()
+	_tick_hero(hero, 0, 16)
+	assert_int(dummy._events.size()).is_equal(1)
+	_tick_hero(hero, InputFrame.ATTACK, 10)
+	assert_bool(hero._roster_kit.rempart_in_flight(left)).is_true()
+	_tick_hero(hero, 0, 16)
+	assert_int(dummy._events.size()).is_equal(2)
+	_tick_hero(hero, InputFrame.ATTACK, 17)
+	assert_bool(hero._roster_kit.rempart_in_flight(left)).is_true()
+	assert_bool(hero._roster_kit.rempart_in_flight(right)).is_true()
+	_tick_hero(hero, 0, 24)
+	assert_int(dummy._events.size()).is_equal(3)
+
+
+func test_breche_ram_protects_and_attack_on_last_tick_triggers_one_burst() -> void:
+	var scene := await _practice("breche", 1.25)
+	var hero = scene[0]
+	var dummy = scene[1]
+	hero.hub_mode = false
+	var tags: Array[String] = []
+	dummy.struck.connect(func(packet: RefCounted) -> void: tags.append(packet.tag))
+	_tick_hero(hero, 0, 24)
+	var start: Vector3 = hero.global_position
+	_tick_hero(hero, InputFrame.DASH, 5)
+	assert_bool(hero.is_dashing).is_true()
+	assert_bool(hero.is_invulnerable()).is_true()
+	assert_array(tags).is_equal(["breche_belier"])
+	_tick_hero(hero, InputFrame.ATTACK)
+	assert_bool(hero.is_dashing).is_false()
+	assert_bool(hero.is_invulnerable()).is_false()
+	assert_float(hero.global_position.distance_to(start)).is_less(2.1)
+	assert_bool(hero._can_jump()).is_false()
+	_tick_hero(hero, InputFrame.ATTACK, 14)
+	assert_array(tags).is_equal(["breche_belier", "dash_attack"])
+	assert_bool(hero._can_jump()).is_true()
+
+
+func test_breche_plunge_and_ultimate_deliver_strong_knockback() -> void:
+	var scene := await _practice("breche", 3.9)
+	var hero = scene[0]
+	var dummy = scene[1]
+	var impacts: Array[RefCounted] = []
+	dummy.struck.connect(func(packet: RefCounted) -> void: impacts.append(packet))
+	_tick_hero(hero, 0, 24)
+	_tick_hero(hero, InputFrame.JUMP, 6)
+	_tick_hero(hero, InputFrame.ATTACK, 3)
+	for i in 30:
+		if not impacts.is_empty():
+			break
+		_tick_hero(hero)
+	assert_int(impacts.size()).is_equal(1)
+	if impacts.is_empty():
+		return
+	assert_str(impacts[0].tag).is_equal("plunge")
+	assert_float(impacts[0].knockback).is_greater_equal(25.0)
+	assert_bool(hero._can_jump()).is_false()
+	_tick_hero(hero, 0, 11)
+	_tick_hero(hero, InputFrame.ULTIMATE, 30)
+	assert_int(impacts.size()).is_equal(1)
+	_tick_hero(hero, 0, 34)
+	assert_int(impacts.size()).is_equal(2)
+	if impacts.size() < 2:
+		return
+	assert_str(impacts[1].tag).is_equal("citadelle")
+	assert_float(impacts[1].knockback).is_greater(impacts[0].knockback)
+
+
+func test_severe_crescents_park_return_and_split_once_per_target() -> void:
+	var scene := await _practice("severe", 6.4)
+	var hero = scene[0]
+	var dummy = scene[1]
+	var moves = hero._roster_kit.crescents
+	_tick_hero(hero, 0, 24)
+	_tick_hero(hero, InputFrame.ATTACK, 24)
+	var parked: Vector3 = moves._fragments[0].mesh.global_position
+	assert_float(parked.distance_to(hero.global_position)).is_greater(5.8)
+	assert_int(moves.next_step()).is_equal(1)
+	_tick_hero(hero, 0, 10)
+	assert_bool(parked.is_equal_approx(moves._fragments[0].mesh.global_position)).is_true()
+	_tick_hero(hero, 0, 60)
+	assert_int(moves.next_step()).is_equal(0)
+	var count: int = dummy._events.size()
+	_tick_hero(hero, InputFrame.ATTACK, 17)
+	_tick_hero(hero, InputFrame.ATTACK, 17)
+	_tick_hero(hero, InputFrame.ATTACK, 42)
+	assert_int(dummy._events.size() - count).is_equal(3)
+	assert_int(dummy._last).is_equal(34)
+	assert_int(moves.next_step()).is_equal(0)
+
+
+func test_severe_ultimate_charges_before_hitting_the_forward_cone() -> void:
+	var scene := await _practice("severe", 8.0)
+	var hero = scene[0]
+	var front = scene[1]
+	var rear = front.duplicate()
+	_root.add_child(rear)
+	rear.global_position = hero.global_position + Vector3.BACK * 3.0
+	var packets: Array[RefCounted] = []
+	front.struck.connect(func(packet: RefCounted) -> void: packets.append(packet))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_tick_hero(hero, 0, 24)
+	_tick_hero(hero, InputFrame.ULTIMATE, 59)
+	assert_bool(hero._severe_casting()).is_true()
+	assert_int(front._events.size()).is_equal(0)
+	_tick_hero(hero, 0, 25)
+	assert_bool(hero._severe_casting()).is_false()
+	assert_int(front._events.size()).is_equal(1)
+	assert_int(front._last).is_equal(82)
+	assert_int(rear._events.size()).is_equal(0)
+	if not packets.is_empty():
+		assert_float(packets[0].knockback).is_equal(24.0)
+
+
+func test_severe_finisher_consumes_her_braise_zone() -> void:
+	var scene := await _practice("severe", 4.7)
+	var hero = scene[0]
+	var dummy = scene[1]
+	hero._use_skill()
+	var kit = hero._roster_kit
+	kit.tick(0.02)
+	assert_int(dummy._last).is_equal(12)
+	kit.on_melee_hit(dummy, true)
+	assert_int(dummy._last).is_equal(26)
+	assert_int(kit._zone_left).is_equal(0)
+
+
+func test_severe_extra_crescents_require_one_cast_each_before_the_finisher() -> void:
+	var scene := await _practice("severe", 6.4)
+	var hero = scene[0]
+	var moves = hero._roster_kit.crescents
+	hero.set_forged_crescents(2)
+	assert_int(moves._fragments.size()).is_equal(4)
+	_tick_hero(hero, 0, 24)
+	for i in 4:
+		assert_int(moves.next_step()).is_equal(0 if i == 0 else 1)
+		_tick_hero(hero, InputFrame.ATTACK, 17)
+	assert_int(moves.next_step()).is_equal(2)
+	_tick_hero(hero, InputFrame.ATTACK, 42)
+	assert_int(scene[1]._last).is_equal(50)
+	assert_int(moves.next_step()).is_equal(0)
+
+
+func test_severe_jump_attack_explodes_the_braise_seal() -> void:
+	var scene := await _practice("severe", 2.2)
+	var hero = scene[0]
+	var dummy = scene[1]
+	var packets: Array[RefCounted] = []
+	dummy.struck.connect(func(packet: RefCounted) -> void: packets.append(packet))
+	_tick_hero(hero, 0, 24)
+	hero._use_skill()
+	var kit = hero._roster_kit
+	kit._zone = hero.global_position
+	_tick_hero(hero, InputFrame.JUMP, 8)
+	_tick_hero(hero, InputFrame.ATTACK, 25)
+	assert_bool(packets.any(func(packet): return packet.tag == "plunge" and packet.type == "feu")).is_true()
+	assert_bool(packets.any(func(packet): return packet.tag == "detonation_braise")).is_true()
+	assert_int(kit._zone_left).is_equal(0)
+
+
+func test_breche_workshop_pulse_validates_a_charged_throw_without_health_loss() -> void:
+	var scene := await _practice("breche", 2.5)
+	var hero = scene[0]
+	var hub = hero.get_parent()
+	var health: float = hero.health
+	hub._start_combo_training()
+	hub._physics_process(1.9)
+	hero._use_skill()
+	hub._physics_process(0.9)
+	assert_float(hero.health).is_equal(health)
+	assert_float(hero._roster_kit.stored_impact).is_greater(0.0)
+	hero._use_skill()
+	for i in 11:
+		hero._roster_kit.tick(1.0 / 60.0)
+	assert_bool(hub._completed_combos.has("remparts_charges")).is_true()
+
+
+func test_demain_return_consumes_mark_and_ultimate_replays_three_appuis() -> void:
+	var scene := await _practice("demain_9", 2.5)
+	var hero = scene[0]
+	var dummy = scene[1]
+	var at: Vector3 = hero.global_position
+	var kit = hero._roster_kit
+	hero.add_item({"id": "test_refund", "stats": {"runner_dash_refund": 0.27}})
+	hero._dash_cooldown_left = hero._dash_cooldown_total()
+	hero._use_skill()
+	assert_float(at.distance_to(hero.global_position)).is_greater(3.0)
+	assert_float(hero.get_dash_cooldown_ratio()).is_equal_approx(1.0, 0.01)
+	kit.on_melee_hit(dummy, true)
+	hero._use_skill()
+	assert_float(at.distance_to(hero.global_position)).is_less(0.1)
+	assert_int(dummy._last).is_equal(35)
+	assert_bool(kit._marks.is_empty()).is_true()
+	assert_float(hero.get_dash_cooldown_ratio()).is_equal_approx(0.73, 0.01)
+	hero._release_ultimate()
+	assert_int(kit._steps.size()).is_equal(3)
+	for i in 3:
+		kit.tick(0.11)
+	assert_int(kit._echoes.size()).is_equal(3)
+	for i in 3:
+		kit.tick(0.4)
+	assert_bool(kit._echoes.is_empty()).is_true()
+
+func test_demain_uses_a_kick_clip_and_recovers_slowly_on_a_missed_dash_attack() -> void:
+	var scene := await _practice("demain_9", 14.0)
+	var hero = scene[0]
+	var playback := hero.get_node("Body/Model/Rig/RosterMotion") as AnimationPlayer
+	_tick_hero(hero, 0, 24)
+	_tick_hero(hero, InputFrame.ATTACK)
+	assert_str(str(playback.current_animation)).is_equal("kick_jab")
+	var skeleton := hero.get_node("Body/Model/Rig").find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var leg := skeleton.find_bone("RightUpLeg")
+	playback.advance(0.12)
+	playback.seek(0.0, true)
+	var windup := skeleton.get_bone_pose_rotation(leg)
+	playback.seek(0.38, true)
+	assert_float(windup.angle_to(skeleton.get_bone_pose_rotation(leg))).is_greater(0.7)
+	_tick_hero(hero, InputFrame.DASH, 2)
+	_tick_hero(hero, InputFrame.ATTACK, 10)
+	assert_str(str(playback.current_animation)).is_equal("kick_skate")
+	assert_int(hero._strike_recover).is_equal(16)
+	assert_bool(hero._can_jump()).is_false()
+	hero.hub_mode = false
+	assert_bool(hero.is_invulnerable()).is_false()
+
+
+func test_demain_omnivamp_rewards_contact_and_caps_burst_healing() -> void:
+	var scene := await _practice("demain_9", 2.0)
+	var hero = scene[0]
+	var dummy = scene[1]
+	hero.health = 20.0
+	var opts := {"source": hero, "team": "hero"}
+	Combat.hit(dummy, 50.0, hero.global_position, 0.0, opts)
+	assert_float(hero.health).is_equal(20.0)
+	dummy.add_to_group("enemy")
+	Combat.hit(dummy, 50.0, hero.global_position, 0.0, opts)
+	assert_float(hero.health).is_equal_approx(26.0, 0.01)
+	Combat.hit(dummy, 50.0, hero.global_position, 0.0, opts)
+	assert_float(hero.health).is_equal_approx(28.0, 0.01)
+	hero._roster_kit.tick(1.0)
+	dummy.global_position = hero.global_position + Vector3.FORWARD * 8.0
+	Combat.hit(dummy, 50.0, hero.global_position, 0.0, opts)
+	assert_float(hero.health).is_equal_approx(28.0, 0.01)
+	dummy.global_position = hero.global_position + Vector3.FORWARD * 2.0
+	hero.add_item({"id": "test_runner_heal", "stats": {"runner_heal_mult": 0.16}})
+	opts["area"] = true
+	Combat.hit(dummy, 50.0, hero.global_position, 0.0, opts)
+	assert_float(hero.health).is_equal_approx(30.61, 0.01)
+
+
+func test_training_ultimate_is_ready_and_refills_after_use() -> void:
+	var scene := await _practice("severe", 2.5)
+	var hero = scene[0]
+	assert_float(hero.ult_charge).is_equal(hero.ult_max())
+	hero._use_ultimate()
+	assert_float(hero.ult_charge).is_equal(0.0)
+	hero._release_ultimate()
+	assert_float(hero.ult_charge).is_equal(hero.ult_max())
+
+
+func test_hero_dash_profiles_are_distinct() -> void:
+	var scene := await _practice("demain_9", 2.5)
+	var hero = scene[0]
+	assert_float(hero.dash_speed).is_equal(30.0)
+	assert_float(hero._dash_attack_cfg.hit_radius).is_equal(0.9)
+	assert_int(hero._dash_attack_cfg.recover_ticks).is_equal(4)

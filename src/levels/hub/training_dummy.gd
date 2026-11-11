@@ -3,12 +3,14 @@ extends StaticBody3D
 
 const LaunchModel := preload("res://src/core/launch_model.gd")
 const WINDOW := 5.0
+signal struck(packet: RefCounted)
 
 var _events: Array = []
 var _label: Label3D
 var _last := 0
+var _last_move := ""
 var _flash := 0.0
-var _mesh: MeshInstance3D
+var _target_material: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -22,16 +24,7 @@ func _ready() -> void:
 	shape.shape = cap
 	shape.position.y = 0.95
 	add_child(shape)
-	_mesh = MeshInstance3D.new()
-	var m := CapsuleMesh.new()
-	m.radius = 0.5
-	m.height = 1.9
-	_mesh.mesh = m
-	_mesh.position.y = 0.95
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.75, 0.55, 0.3)
-	_mesh.material_override = mat
-	add_child(_mesh)
+	_build_visual()
 	_label = Label3D.new()
 	_label.position.y = 2.6
 	_label.font_size = 48
@@ -50,11 +43,13 @@ func damage_number_anchor() -> Vector3:
 	return global_position + Vector3(0.0, 3.4, 0.0)
 
 
-func on_damage(final: int, _packet: RefCounted) -> void:
+func on_damage(final: int, packet: RefCounted) -> void:
 	_last = final
+	_last_move = _move_name(packet)
 	_events.append([_now(), float(final)])
 	_flash = 0.12
 	_refresh()
+	struck.emit(packet)
 
 
 func dps() -> float:
@@ -69,9 +64,67 @@ func _process(delta: float) -> void:
 	var now := _now()
 	_events = _events.filter(func(e: Array) -> bool: return now - float(e[0]) <= WINDOW)
 	_flash = maxf(_flash - delta, 0.0)
-	(_mesh.material_override as StandardMaterial3D).albedo_color = Color(1, 0.9, 0.6) if _flash > 0.0 else Color(0.75, 0.55, 0.3)
+	_target_material.albedo_color = Color(1.0, 0.91, 0.62) if _flash > 0.0 else Color(0.75, 0.53, 0.27)
 	_refresh()
 
 
 func _refresh() -> void:
-	_label.text = "MANNEQUIN\nDernier coup : %d\nDPS (%d s) : %.0f" % [_last, int(WINDOW), dps()]
+	var detail := "  ·  " + _last_move if not _last_move.is_empty() else ""
+	_label.text = "MANNEQUIN\nDernier coup : %d%s\nDPS (%d s) : %.0f" % [_last, detail, int(WINDOW), dps()]
+
+
+func _move_name(packet: RefCounted) -> String:
+	if packet.recall_charged:
+		return "Percée de rappel" if packet.tag == "dash_attack" else "Tranche de rappel"
+	match packet.combo_link:
+		"dash": return "Reprise de percée"
+		"plunge": return "Finisher de plongée"
+	match packet.tag:
+		"finisher": return "Finisher"
+		"dash_attack": return "Percée"
+		"plunge": return "Plongée"
+		"blade": return "Lame boomerang"
+		"remparts": return "Remparts"
+		"remparts_charges": return "Remparts chargés"
+		"breche_belier": return "Bélier"
+		"citadelle": return "Séisme de Faille"
+		"braise": return "Sceau de braise"
+		"detonation_braise": return "Détonation"
+		"retour_marque": return "Retour sur cible marquée"
+		"appui": return "Appui de l’ultime"
+		"echo": return "Écho retardé"
+	return ""
+
+
+func _build_visual() -> void:
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.28, 0.16, 0.09)
+	wood.roughness = 0.92
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.16, 0.18, 0.20)
+	iron.metallic = 0.45
+	_target_material = StandardMaterial3D.new()
+	_target_material.albedo_color = Color(0.75, 0.53, 0.27)
+	_target_material.roughness = 0.68
+	_disc(0.53, 0.16, Vector3(0, 0.08, 0), iron)
+	_disc(0.11, 1.35, Vector3(0, 0.76, 0), wood)
+	_disc(0.20, 0.36, Vector3(0, 1.75, 0), wood)
+	_disc(0.49, 0.20, Vector3(0, 1.12, 0), wood, PI * 0.5)
+	_disc(0.38, 0.05, Vector3(0, 1.12, 0.12), iron, PI * 0.5)
+	_disc(0.29, 0.04, Vector3(0, 1.12, 0.15), _target_material, PI * 0.5)
+	_disc(0.13, 0.04, Vector3(0, 1.12, 0.18), iron, PI * 0.5)
+	_disc(0.29, 0.04, Vector3(0, 1.12, -0.15), _target_material, PI * 0.5)
+
+
+func _disc(radius: float, height: float, at: Vector3, material: Material, pitch := 0.0) -> void:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = 12
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position = at
+	part.rotation.x = pitch
+	part.material_override = material
+	add_child(part)

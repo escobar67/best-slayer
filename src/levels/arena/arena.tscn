@@ -161,6 +161,7 @@ mesh = SubResource("step_mesh")
 material_override = SubResource("block_mat")
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
+use_roster_selection = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
 
 [node name="WallN" type="StaticBody3D" parent="."]
@@ -221,7 +222,7 @@ offset_top = 16.0
 offset_right = 1100.0
 offset_bottom = 40.0
 modulate = Color(1, 1, 1, 0.7)
-text = "ZQSD : bouger  ·  Souris : caméra  ·  Clic G : combo x3  ·  Clic D : lame boomerang (re-clic = rappel)  ·  Espace : saut  ·  Shift : dash  ·  E : ultime  ·  Échap : pause"
+text = "ZQSD : bouger  ·  Souris : caméra  ·  Clic G : combo  ·  Clic D : compétence  ·  Espace : saut  ·  Shift : dash  ·  E : ultime  ·  Échap : pause"
 
 [node name="HealthBar" type="ProgressBar" parent="HUD"]
 offset_left = 16.0
