@@ -43,7 +43,8 @@ const VIDEO_DEFAULTS := {
 }
 ## Volumes linéaires 0..1 (compatibles avec l'ancien user://settings.cfg)
 const AUDIO_DEFAULTS := {"master": 1.0, "music": 0.7, "sfx": 1.0, "ui": 0.8}
-const GAMEPLAY_DEFAULTS := {"mouse_sensitivity": 0.0025, "gamepad_sensitivity": 2.6, "invert_y": false, "screen_shake": 1.0, "hitstop": true}
+const GAMEPLAY_DEFAULTS := {"mouse_sensitivity": 0.0025, "gamepad_sensitivity": 2.6, "invert_y": false, "screen_shake": 1.0,
+	"hitstop": true, "photosensitive": false, "number_size": 1.0}
 
 
 static func action_ids() -> Array[String]:

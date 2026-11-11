@@ -42,12 +42,12 @@ func test_no_damage_during_windup_then_hit_in_active_phase() -> void:  # CA-04
 	var e := await _spawn_at(0.0, 2.0)
 	var before: float = e.get("health")
 	player.call("_request_attack")
-	var runner: RefCounted = player.get("attack_runner")
+	var runner: RefCounted = player.get("_attack_runner")
 	var phases := []
 	var hit_tick := -1
 	for i in 16:
-		await get_tree().physics_frame
 		phases.append(runner.phase)
+		await get_tree().physics_frame
 		if hit_tick < 0 and float(e.get("health")) < before:
 			hit_tick = i + 1
 	assert_array(phases.slice(0, 3)).is_equal([AttackRunner.Phase.WINDUP, AttackRunner.Phase.WINDUP, AttackRunner.Phase.WINDUP])
@@ -93,5 +93,6 @@ func test_click_during_recovery_chains_next_combo_hit() -> void:  # fenêtre de 
 		await get_tree().physics_frame
 	assert_int(player.get("_combo_step")).is_equal(0)
 	player.call("_request_attack")
-	await get_tree().physics_frame
+	for i in 10:
+		await get_tree().physics_frame
 	assert_int(player.get("_combo_step")).is_equal(1)

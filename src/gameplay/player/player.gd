@@ -1006,6 +1006,10 @@ func get_skill_cooldown_ratio() -> float:
 	return _skill_cooldown_left / _skill_cooldown_total()
 
 
+func is_skill_in_flight() -> bool:
+	return hero_id == "fantassin" and _has_boomerang_out()
+
+
 func skill_prompt() -> String:
 	if _roster_kit and _roster_kit.has_recast():
 		return "Lancer les remparts" if hero_id == "breche" else "Retour"
@@ -1326,14 +1330,17 @@ func _hit_stop(duration_ms: int, extra_nodes: Array = []) -> void:
 
 
 func _flash(color: Color) -> void:
+	var intensity := Feedback.flash_strength(false)
+	if intensity <= 0.0:
+		return
 	if not _model_mats.is_empty():
-		Toon.flash(self, _model_mats, color)
+		Toon.flash(self, _model_mats, color, Feedback.enemy_flash_time(), 1.6 * intensity)
 		return
 	if _body_mat == null:
 		return
 	_body_mat.emission_enabled = true
 	_body_mat.emission = color
-	_body_mat.emission_energy_multiplier = 3.0
+	_body_mat.emission_energy_multiplier = 3.0 * intensity
 	create_tween().tween_property(_body_mat, "emission_energy_multiplier", 0.0, 0.25)
 
 

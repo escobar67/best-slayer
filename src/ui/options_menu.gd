@@ -179,6 +179,8 @@ func _build_gameplay() -> void:
 	_check(page, "Inverser l'axe vertical", bool(Settings.gameplay["invert_y"]), func(on: bool) -> void: Settings.set_gameplay("invert_y", on))
 	_slider(page, "Secousse de l'écran", 0.0, 1.0, 0.05, float(Settings.gameplay["screen_shake"]), func(v: float) -> void: Settings.set_gameplay("screen_shake", v))
 	_check(page, "Arrêt sur image à l'impact", bool(Settings.gameplay["hitstop"]), func(on: bool) -> void: Settings.set_gameplay("hitstop", on))
+	_check(page, "Atténuer les flashs", bool(Settings.gameplay["photosensitive"]), func(on: bool) -> void: Settings.set_gameplay("photosensitive", on))
+	_slider(page, "Taille des chiffres de dégâts", 0.5, 2.0, 0.1, float(Settings.gameplay["number_size"]), func(v: float) -> void: Settings.set_gameplay("number_size", v))
 
 
 # --- Widgets ---------------------------------------------------------------------

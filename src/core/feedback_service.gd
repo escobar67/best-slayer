@@ -58,7 +58,8 @@ func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 	if not is_instance_valid(target) or not target.has_method("damage_number_anchor"):
 		return
 	# Chiffres colorés par type et regroupés (story feedback-002) ; « raw » = dégâts avant armure pour le gris « réduit »
-	var raw := float(packet.base) * float(packet.damage_stat)
+	var raw := DamageNumberModel.raw_damage(float(packet.base), float(packet.damage_stat),
+		bool(packet.is_crit), float(packet.crit_damage))
 	number(target as Node3D, target.call("damage_number_anchor"), float(packet.final_damage), str(packet.type), bool(packet.is_crit), raw)
 
 
