@@ -1,0 +1,192 @@
+extends RefCounted
+## Logique pure du HUD de combat (GDD HUD de combat) : couleurs de vie (F1), état des icônes de recharge (F2),
+## libellés de touches, textes de vague / chrono / vies / relances, alertes, visibilité des barres ennemies,
+## bilan de fin de partie, échelle du HUD. Aucun nœud : tout est testable sans scène.
+## Les seuils et durées viennent de `assets/data/hud.json` (passés en paramètres).
+
+## Couleurs (art bible §4) : la vie basse reprend le rouge « danger corps à corps ».
+const HP_HIGH_COLOR := Color("#5ccf4f")
+const HP_MID_COLOR := Color("#f2c230")
+const HP_LOW_COLOR := Color("#e0331f")
+
+
+## Texte localisable (ADR-0014) : msgid français, traduit si une traduction est chargée, sinon tel quel.
+static func _t(msgid: String) -> String:
+	return TranslationServer.translate(msgid)
+
+
+# --- Vie (F1) ------------------------------------------------------------------------
+
+## Bande de vie : "high" si r > mid, "mid" si low < r ≤ mid, "low" si r ≤ low.
+static func hp_band(ratio: float, low: float = 0.3, mid: float = 0.6) -> String:
+	if ratio > mid:
+		return "high"
+	if ratio > low:
+		return "mid"
+	return "low"
+
+
+static func hp_color(ratio: float, low: float = 0.3, mid: float = 0.6) -> Color:
+	match hp_band(ratio, low, mid):
+		"high": return HP_HIGH_COLOR
+		"mid": return HP_MID_COLOR
+	return HP_LOW_COLOR
+
+
+## Alerte de vie basse (bord rouge qui pulse) : vivant et ratio ≤ seuil.
+static func low_health_alert(ratio: float, low: float = 0.3) -> bool:
+	return ratio > 0.0 and ratio <= low
+
+
+## Texte de la valeur de vie (toujours affiché : jamais l'information par la couleur seule).
+static func hp_text(current: float, maximum: float) -> String:
+	return "%d / %d" % [ceili(maxf(current, 0.0)), ceili(maximum)]
+
+
+# --- Icônes de recharge (F2) -----------------------------------------------------------
+
+## État d'une icône. `remaining_ratio` = restant / total (0 = prête). Compétence « en vol » (lame lancée) :
+## icône pleine et barrée tant qu'elle n'est pas revenue.
+## Renvoie {fill: 0..1, barred: bool, ready: bool}.
+static func ability_state(remaining_ratio: float, in_flight: bool = false) -> Dictionary:
+	if in_flight:
+		return {"fill": 1.0, "barred": true, "ready": false}
+	var fill := clampf(1.0 - remaining_ratio, 0.0, 1.0)
+	return {"fill": fill, "barred": false, "ready": fill >= 1.0}
+
+
+## Jauge d'ultime : {fill, ready}.
+static func ult_state(value: float, maximum: float) -> Dictionary:
+	if maximum <= 0.0:
+		return {"fill": 0.0, "ready": false}
+	var fill := clampf(value / maximum, 0.0, 1.0)
+	return {"fill": fill, "ready": fill >= 1.0}
+
+
+## Vrai au moment précis où une recharge devient prête (front montant) : un seul flash par recharge.
+static func just_ready(was_ready: bool, is_ready: bool) -> bool:
+	return is_ready and not was_ready
+
+
+## Libellé court d'une touche (sous les icônes). Les libellés viennent des liaisons (suivent le remappage).
+static func short_key(label: String) -> String:
+	match label:
+		"Clic gauche": return "Clic G"
+		"Clic droit": return "Clic D"
+		"Clic molette": return "Molette"
+		"", "—": return "—"
+	return label
+
+
+# --- Textes du haut et des coins --------------------------------------------------------
+
+static func format_clock(seconds: float) -> String:
+	var s := maxi(int(seconds), 0)
+	return "%d:%02d" % [s / 60, s % 60]
+
+
+## Ligne de vague : « Vague 3 / 20 » (+ type de vague spéciale s'il y en a une).
+static func wave_text(wave: int, total: int, special_label: String = "") -> String:
+	if wave <= 0:
+		return _t("Prépare-toi…")
+	var base := _t("Vague %d / %d") % [wave, total]
+	return base if special_label == "" else "%s  ·  %s" % [base, special_label]
+
+
+## Temps restant de la vague (« ⏱ 0:42 ») ; vide hors vague.
+static func wave_time_text(seconds_left: float) -> String:
+	if seconds_left < 0.0:
+		return ""
+	return _t("reste %s") % format_clock(ceilf(seconds_left))
+
+
+static func kills_text(kills: int) -> String:
+	return _t("Kills : %d") % kills
+
+
+static func lives_text(lives: int) -> String:
+	return "♥ ×%d" % maxi(lives, 0)
+
+
+static func rerolls_text(rerolls: int) -> String:
+	return _t("Relances : %d") % maxi(rerolls, 0)
+
+
+## Offres en attente (multijoueur) : « Offre ×2 [Tab] » ; vide si aucune.
+static func pending_offers_text(count: int, key: String = "Tab") -> String:
+	if count <= 0:
+		return ""
+	return _t("Offre ×%d [%s]") % [count, key]
+
+
+# --- Lecture des changements -----------------------------------------------------------
+
+## Traînée blanche de la vie perdue : reste `hold` s puis rejoint la valeur actuelle en `fade` s.
+## `gap` = écart au moment du coup ; `held` = temps écoulé depuis le coup. Renvoie la nouvelle valeur de traînée.
+static func trail_step(trail: float, current: float, gap: float, held: float, delta: float,
+		hold: float = 0.15, fade: float = 0.4) -> float:
+	if trail <= current:
+		return current
+	if held < hold:
+		return trail
+	var speed := maxf(gap, 0.0001) / maxf(fade, 0.0001)
+	return maxf(current, trail - speed * delta)
+
+
+## Opacité de la pulsation du bord rouge (0..max_alpha), sinusoïde de période `period`.
+static func pulse_alpha(t: float, period: float = 0.9, min_alpha: float = 0.25, max_alpha: float = 0.6) -> float:
+	var phase := 0.5 - 0.5 * cos(TAU * t / maxf(period, 0.01))
+	return lerpf(min_alpha, max_alpha, phase)
+
+
+## Éclat d'un flash qui décroît linéairement sur `duration` s (1 → 0).
+static func flash_alpha(age: float, duration: float) -> float:
+	if age < 0.0 or duration <= 0.0:
+		return 0.0
+	return clampf(1.0 - age / duration, 0.0, 1.0)
+
+
+# --- Barres ennemies (R3) ----------------------------------------------------------------
+
+## Barre au-dessus d'un ennemi : jamais touché → cachée (mode "after_hit") ; touchée ou Élite → visible ; morte → cachée.
+static func enemy_bar_visible(ratio: float, touched: bool, elite: bool, mode: String = "after_hit") -> bool:
+	if ratio <= 0.0:
+		return false
+	if mode == "always" or elite:
+		return true
+	return touched
+
+
+# --- Écrans de fin (R7) -------------------------------------------------------------------
+
+## Bilan de fin : {title, cause, lines: [String]}.
+## reason : "time" (temps écoulé), "lives" / "" (plus de réapparitions), "abandon".
+static func end_summary(won: bool, reason: String, time_s: float, kills: int, level: int, wave: int) -> Dictionary:
+	var title := _t("VICTOIRE") if won else _t("DÉFAITE")
+	var cause := ""
+	if not won:
+		match reason:
+			"time": cause = _t("Temps écoulé")
+			"abandon": cause = _t("Partie abandonnée")
+			_: cause = _t("Plus de réapparition")
+	var lines: Array[String] = [
+		_t("Temps : %s") % format_clock(time_s),
+		_t("Kills : %d") % kills,
+		_t("Niveau : %d") % level,
+		_t("Vague atteinte : %d") % wave,
+	]
+	return {"title": title, "cause": cause, "lines": lines}
+
+
+# --- Taille et opacité (R8) ---------------------------------------------------------------
+
+## Réglage borné (taille 0,75 – 1,25 ; opacité 0,5 – 1,0).
+static func clamp_setting(value: float, lo: float, hi: float) -> float:
+	return clampf(value, lo, hi)
+
+
+## Racine du HUD mise à l'échelle autour des coins : taille = viewport / échelle, scale = échelle.
+## Les ancrages restent ainsi collés aux bords de l'écran à toutes les tailles.
+static func scaled_root(viewport: Vector2, scale: float) -> Dictionary:
+	var s := maxf(scale, 0.01)
+	return {"size": viewport / s, "scale": Vector2(s, s)}

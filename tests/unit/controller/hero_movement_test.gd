@@ -45,3 +45,46 @@ func test_coyote_window() -> void:  # CA-06
 	assert_bool(HeroMovement.coyote_allows_jump(0.10)).is_true()
 	assert_bool(HeroMovement.coyote_allows_jump(0.11)).is_false()
 	assert_bool(HeroMovement.coyote_allows_jump(-1.0)).is_false()
+
+
+# --- Alignement sur le GDD (décision de Juan David, 2026-11-10) -------------------------
+
+const GameData := preload("res://src/core/game_data.gd")
+
+
+func test_target_speed_clamps_speed_mult_low_and_high() -> void:  # CA-02
+	assert_float(HeroMovement.target_speed(7.0, 0.1)).is_equal_approx(3.5, 0.0001)
+	assert_float(HeroMovement.target_speed(7.0, 9.0)).is_equal_approx(17.5, 0.0001)
+	assert_float(HeroMovement.target_speed(7.0, 1.0, 0.35)).is_equal_approx(2.45, 0.0001)
+
+
+func test_target_speed_boundaries_are_kept() -> void:  # CA-02, bornes exactes
+	assert_float(HeroMovement.target_speed(7.0, 0.5)).is_equal_approx(3.5, 0.0001)
+	assert_float(HeroMovement.target_speed(7.0, 2.5)).is_equal_approx(17.5, 0.0001)
+
+
+func test_can_jump_on_floor() -> void:
+	assert_bool(HeroMovement.can_jump(true, 0, 6, false)).is_true()
+
+
+func test_can_jump_inside_coyote_window_ticks() -> void:  # CA-06 : 6 ticks = 0,10 s
+	assert_bool(HeroMovement.can_jump(false, 1, 6, false)).is_true()
+	assert_bool(HeroMovement.can_jump(false, 6, 6, false)).is_true()
+
+
+func test_cannot_jump_after_coyote_window() -> void:  # CA-06
+	assert_bool(HeroMovement.can_jump(false, 7, 6, false)).is_false()
+
+
+func test_coyote_does_not_allow_double_jump() -> void:  # saut déjà utilisé depuis le dernier contact
+	assert_bool(HeroMovement.can_jump(false, 2, 6, true)).is_false()
+
+
+func test_controller_data_matches_gdd() -> void:  # CA-03 et F7 depuis assets/data/hero_controller.json
+	var c := GameData.get_domain("hero_controller")
+	var g: float = 9.8 * float(c["jump"]["gravity_multiplier"])
+	assert_float(HeroMovement.jump_height(float(c["jump"]["velocity"]), g)).is_equal_approx(1.48, 0.01)
+	assert_float(HeroMovement.air_time(float(c["jump"]["velocity"]), g)).is_equal_approx(0.74, 0.01)
+	assert_float(HeroMovement.ticks_to_seconds(int(c["jump"]["coyote_ticks"]))).is_equal_approx(0.10, 0.0001)
+	assert_float(float(c["movement"]["speed_mult_min"])).is_equal(0.5)
+	assert_float(float(c["movement"]["speed_mult_max"])).is_equal(2.5)

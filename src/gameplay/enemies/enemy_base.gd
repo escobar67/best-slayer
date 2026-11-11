@@ -15,6 +15,7 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const EnemyPhases := preload("res://src/gameplay/enemies/enemy_phases.gd")
 const Telegraph := preload("res://src/gameplay/enemies/telegraph.gd")
+const DamageNumberModel := preload("res://src/core/feedback/damage_number_model.gd")
 const TargetSelector := preload("res://src/gameplay/enemies/target_selector.gd")
 const EliteRules := preload("res://src/gameplay/enemies/elite_rules.gd")
 const Separation := preload("res://src/gameplay/enemies/separation.gd")
@@ -188,6 +189,8 @@ func _make_elite() -> void:
 	shape_node.position.y *= _visual_scale
 	health_bar.position.y *= _visual_scale
 	health_bar.scale = Vector3.ONE * 1.6
+	if health_bar.has_method("set_elite"):
+		health_bar.call("set_elite", true)  # GDD HUD R3 : un Élite a toujours sa barre
 	_apply_affix()
 
 
@@ -594,7 +597,8 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 			last_pusher = src as Node3D
 			last_push_at = ai_clock()
 	health -= dmg
-	Fx.damage_number(get_parent(), global_position + Vector3(0.0, 2.0 * _visual_scale + 0.4, 0.0), dmg, packet.is_crit)
+	Feedback.number(self, global_position + Vector3(0.0, 2.0 * _visual_scale + 0.4, 0.0), dmg, packet.type, packet.is_crit,
+			DamageNumberModel.raw_damage(packet.base, packet.damage_stat, packet.is_crit, packet.crit_damage))
 	health_bar.call("set_ratio", health / max_health)
 	var origin: Vector3 = packet.origin
 	var dir := global_position - origin
@@ -613,9 +617,13 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 	_on_hit(effective)
 
 
+## Flash blanc de confirmation (Feedback R2) ; atténué/limité en mode photosensibilité (R8).
 func _flash() -> void:
-	_mat.albedo_color = Color.WHITE
-	create_tween().tween_property(_mat, "albedo_color", _base_color, 0.15)
+	var k: float = Feedback.flash_strength(false)
+	if k <= 0.0:
+		return
+	_mat.albedo_color = _base_color.lerp(Color.WHITE, k)
+	create_tween().tween_property(_mat, "albedo_color", _base_color, Feedback.enemy_flash_time())
 
 
 func _die(killed_by_hero := true) -> void:

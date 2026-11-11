@@ -4,21 +4,50 @@ extends Node
 ## Écriture atomique (.tmp → vérification → rotation de 3 secours → renommage) et lecture robuste.
 ## Un marqueur « partie en cours » permet de compter un abandon (quitter / planter) comme une défaite.
 
+const GameData := preload("res://src/core/game_data.gd")
+
 signal profile_loaded
 signal save_failed(reason: String)
+## Écriture réussie du profil (icône de sauvegarde, GDD R13).
+signal saved(reason: String)
+## Message non technique pour le joueur : profil restauré depuis un secours, recréé, ouvert en lecture seule…
+signal load_notice(message: String)
 
-const SCHEMA_VERSION := 1
-const BACKUPS := 3
-const HISTORY_SIZE := 20
+const SCHEMA_VERSION := 2
+## Migrations en chaîne (ADR-0009) : version de départ → fonction pure qui renvoie le profil migré.
+const MIGRATIONS := {1: "migrate_v1_to_v2"}
+const DEFAULT_BACKUPS := 3
+const DEFAULT_HISTORY_SIZE := 20
+## Préfixe des modes qui comptent dans le profil (les parties multijoueur n'écrivent rien, GDD R8).
+const SOLO_MODE_PREFIX := "arena_solo"
 
 var dir := "user://"
 var profile := {}
 var read_only := false
+## Nombre de secours et taille de l'historique (assets/data/progression.json, bloc « profile »).
+var backup_count := DEFAULT_BACKUPS
+var history_size := DEFAULT_HISTORY_SIZE
+## Identifiant de la partie en cours (graine + horodatage du marqueur) : une partie n'est comptée qu'une fois (CA-05).
+var _current_match_id := ""
+var _current_mode := SOLO_MODE_PREFIX
+var _owns_lock := false
 
 
 func _ready() -> void:
+	_read_config()
 	load_profile()
 	_check_abandon()
+
+
+func _exit_tree() -> void:
+	release_lock()
+
+
+func _read_config() -> void:
+	var prog: Dictionary = GameData.get_domain("progression")
+	var cfg: Dictionary = prog.get("profile", {}) if typeof(prog.get("profile", {})) == TYPE_DICTIONARY else {}
+	backup_count = clampi(int(cfg.get("backup_count", DEFAULT_BACKUPS)), 1, 9)
+	history_size = clampi(int(cfg.get("history_size", DEFAULT_HISTORY_SIZE)), 1, 200)
 
 
 func path(name: String) -> String:
@@ -35,26 +64,109 @@ func new_profile() -> Dictionary:
 		"cosmetics": [],
 		"titles": [],
 		"stats": {"played": 0, "won": 0, "lost": 0, "abandoned": 0, "kills": 0, "time_played": 0.0,
-			"best_time": 0.0, "best_level": 0},
+			"best_time": 0.0, "best_level": 0, "damage_dealt": 0},
 		"history": [],
+		"last_match_id": "",
+		"save_count": 0,
 	}
 
 
+## Migration v1 → v2 : dégâts cumulés, mode et version des données dans l'historique (GDD F3). Pure.
+static func migrate_v1_to_v2(p: Dictionary) -> Dictionary:
+	var out := p.duplicate(true)
+	var st: Dictionary = out.get("stats", {})
+	if not st.has("damage_dealt"):
+		st["damage_dealt"] = 0
+	out["stats"] = st
+	for entry: Variant in out.get("history", []):
+		if typeof(entry) == TYPE_DICTIONARY:
+			(entry as Dictionary).merge({"mode": SOLO_MODE_PREFIX, "data_version": 0, "damage_dealt": 0})
+	if not out.has("last_match_id"):
+		out["last_match_id"] = ""
+	if not out.has("save_count"):
+		out["save_count"] = 0
+	out["schema_version"] = 2
+	return out
+
+
+## Applique les migrations en chaîne jusqu'au schéma courant. Un schéma plus récent est renvoyé tel quel.
+static func migrate(p: Dictionary) -> Dictionary:
+	var out := p
+	var v := int(out.get("schema_version", 1))
+	while v < SCHEMA_VERSION and MIGRATIONS.has(v):
+		match v:
+			1:
+				out = migrate_v1_to_v2(out)
+			_:
+				break
+		v = int(out.get("schema_version", v + 1))
+	return out
+
+
+func unlock(id: String) -> void:
+	var list: Array = profile.get("unlocks", [])
+	if not list.has(id):
+		list.append(id)
+		profile["unlocks"] = list
+		save("unlock")
+
+
+func is_unlocked(id: String) -> bool:
+	return (profile.get("unlocks", []) as Array).has(id)
+
+
+# --- Verrou (une seule instance écrit le profil) ----------------------------------------------
+
+func _acquire_lock() -> bool:
+	var lock := path("profile.lock")
+	var me := OS.get_process_id()
+	if FileAccess.file_exists(lock):
+		var other := int(FileAccess.get_file_as_string(lock).strip_edges())
+		if other > 0 and other != me and OS.is_process_running(other):
+			return false
+	var f := FileAccess.open(lock, FileAccess.WRITE)
+	if f:
+		f.store_string(str(me))
+		f.close()
+	_owns_lock = true
+	return true
+
+
+func release_lock() -> void:
+	if _owns_lock and FileAccess.file_exists(path("profile.lock")):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path("profile.lock")))
+	_owns_lock = false
+
+
 func load_profile() -> void:
-	read_only = false
-	for candidate in ["profile.json", "profile.json.bak1", "profile.json.bak2", "profile.json.bak3"]:
+	read_only = not _acquire_lock()
+	if read_only:
+		load_notice.emit("Le jeu est déjà ouvert : ce profil est en lecture seule.")
+	var candidates: Array[String] = ["profile.json"]
+	for k in range(1, backup_count + 1):
+		candidates.append("profile.json.bak%d" % k)
+	for candidate in candidates:
 		var data := _read_valid(path(candidate))
 		if not data.is_empty():
-			profile = data
-			if int(profile.get("schema_version", 0)) > SCHEMA_VERSION:
+			if int(data.get("schema_version", 0)) > SCHEMA_VERSION:
 				read_only = true
+				profile = data
+				load_notice.emit("Ce profil vient d'une version plus récente du jeu : il est ouvert en lecture seule.")
+			else:
+				var before := int(data.get("schema_version", 1))
+				profile = migrate(data)
+				if before < SCHEMA_VERSION:
+					save("migration")
+			if candidate != "profile.json":
+				load_notice.emit("Ta sauvegarde était abîmée : la copie de secours la plus récente a été restaurée.")
 			profile_loaded.emit()
 			return
 	if FileAccess.file_exists(path("profile.json")):
 		var corrupt := path("profile.corrupt-%d.json" % Time.get_unix_time_from_system())
 		DirAccess.copy_absolute(ProjectSettings.globalize_path(path("profile.json")), ProjectSettings.globalize_path(corrupt))
+		load_notice.emit("Ta sauvegarde était illisible : un nouveau profil a été créé (l'ancien fichier est conservé).")
 	profile = new_profile()
-	save()
+	save("new_profile")
 	profile_loaded.emit()
 
 
@@ -78,10 +190,11 @@ static func checksum(data: Dictionary) -> String:
 	return JSON.stringify(data, "", true).sha256_text()
 
 
-func save() -> bool:
+func save(reason: String = "") -> bool:
 	if read_only:
 		return false
 	profile["saved_at"] = Time.get_datetime_string_from_system(true)
+	profile["save_count"] = int(profile.get("save_count", 0)) + 1
 	# Normalise les nombres (un JSON relu donne des flottants) pour une somme de contrôle stable
 	profile = JSON.parse_string(JSON.stringify(profile))
 	var out := profile.duplicate(true)
@@ -97,12 +210,13 @@ func save() -> bool:
 		save_failed.emit("Sauvegarde illisible après écriture")
 		return false
 	var d := DirAccess.open(dir)
-	for k in range(BACKUPS, 1, -1):
+	for k in range(backup_count, 1, -1):
 		if d.file_exists("profile.json.bak%d" % (k - 1)):
 			d.rename("profile.json.bak%d" % (k - 1), "profile.json.bak%d" % k)
 	if d.file_exists("profile.json"):
 		d.rename("profile.json", "profile.json.bak1")
 	d.rename("profile.json.tmp", "profile.json")
+	saved.emit(reason)
 	return true
 
 
@@ -122,12 +236,21 @@ func suspend_info() -> Dictionary:
 func save_suspend(data: Dictionary) -> bool:
 	var normal: Dictionary = JSON.parse_string(JSON.stringify(data))
 	normal["checksum"] = checksum(normal)
-	var f := FileAccess.open(path("suspend.json"), FileAccess.WRITE)
+	# Écriture atomique sans secours : .tmp → relecture → renommage (ADR-0009)
+	var tmp := path("suspend.json.tmp")
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		save_failed.emit("Impossible d'écrire la partie suspendue")
 		return false
 	f.store_string(JSON.stringify(normal))
 	f.close()
+	if _read_valid(tmp).is_empty():
+		save_failed.emit("Partie suspendue illisible après écriture")
+		return false
+	var d := DirAccess.open(dir)
+	if d.file_exists("suspend.json"):
+		d.remove("suspend.json")
+	d.rename("suspend.json.tmp", "suspend.json")
 	_clear_marker()  # une partie suspendue n'est pas un abandon
 	return true
 
@@ -137,26 +260,54 @@ func save_suspend(data: Dictionary) -> bool:
 ## comme une défaite (abandon).
 func take_suspend(current_data_version: int, current_hash: String) -> Dictionary:
 	var data := _read_valid(path("suspend.json"))
+	var raw := suspend_info()
 	if FileAccess.file_exists(path("suspend.json")):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path("suspend.json")))
 	if data.is_empty() or int(data.get("data_version", -1)) != current_data_version \
 			or str(data.get("content_hash", "")) != current_hash:
-		record_match("abandoned", 0.0, 0, 0, int(data.get("seed", 0)), str(data.get("hero", "")))
+		# CA-11 : défaite enregistrée avec la graine et le héros du fichier, même abîmé
+		var src: Dictionary = data if not data.is_empty() else raw
+		_current_match_id = ""
+		_current_mode = str(src.get("mode", SOLO_MODE_PREFIX))
+		if not is_solo_mode(_current_mode):
+			_current_mode = SOLO_MODE_PREFIX
+		record_match("abandoned", 0.0, 0, 0, int(src.get("seed", 0)), str(src.get("hero", "")))
+		if current_data_version >= 0:
+			load_notice.emit("La partie suspendue ne peut pas être reprise (fichier modifié ou autre version du jeu) : elle compte comme une défaite.")
 		return {}
+	# La partie reprise est de nouveau « en cours » : un plantage la comptera comme un abandon (CA-10)
+	begin_match(int(data.get("seed", 0)), str(data.get("mode", SOLO_MODE_PREFIX)), str(data.get("hero", "")))
 	return data
 
 
 # --- Parties -----------------------------------------------------------------------------
 
 func begin_match(seed: int, mode: String, hero: String) -> void:
+	_current_mode = mode
+	if not is_solo_mode(mode):
+		_current_match_id = ""
+		return   # multijoueur : ni marqueur ni statistique (GDD R8)
+	var started := Time.get_datetime_string_from_system(true)
+	_current_match_id = "%d@%s" % [seed, started]
 	var f := FileAccess.open(path("match_in_progress.json"), FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"seed": seed, "mode": mode, "hero": hero,
-			"started": Time.get_datetime_string_from_system(true)}))
+		f.store_string(JSON.stringify({"seed": seed, "mode": mode, "hero": hero, "started": started,
+			"match_id": _current_match_id}))
 
 
-## result : "won", "lost" ou "abandoned". Enregistré une seule fois par partie.
-func record_match(result: String, duration: float, kills: int, level: int, seed: int, hero: String) -> void:
+static func is_solo_mode(mode: String) -> bool:
+	return mode.begins_with(SOLO_MODE_PREFIX)
+
+
+## result : "won", "lost" ou "abandoned". Enregistré une seule fois par partie (même `match_id`, CA-05).
+func record_match(result: String, duration: float, kills: int, level: int, seed: int, hero: String,
+		damage_dealt: int = 0) -> void:
+	if not is_solo_mode(_current_mode):
+		return
+	if _current_match_id != "" and str(profile.get("last_match_id", "")) == _current_match_id:
+		return
+	if profile.is_empty():
+		return
 	var st: Dictionary = profile["stats"]
 	st["played"] = int(st["played"]) + 1
 	match result:
@@ -172,13 +323,18 @@ func record_match(result: String, duration: float, kills: int, level: int, seed:
 	st["kills"] = int(st["kills"]) + kills
 	st["time_played"] = float(st["time_played"]) + duration
 	st["best_level"] = maxi(int(st["best_level"]), level)
+	st["damage_dealt"] = int(st.get("damage_dealt", 0)) + maxi(damage_dealt, 0)
 	var history: Array = profile["history"]
 	history.push_front({"seed": seed, "hero": hero, "result": result, "duration": snappedf(duration, 0.1),
-		"kills": kills, "level": level, "date": Time.get_datetime_string_from_system(true)})
-	while history.size() > HISTORY_SIZE:
+		"kills": kills, "level": level, "mode": _current_mode, "damage_dealt": maxi(damage_dealt, 0),
+		"data_version": GameData.data_version,
+		"date": Time.get_datetime_string_from_system(true)})
+	while history.size() > history_size:
 		history.pop_back()
+	if _current_match_id != "":
+		profile["last_match_id"] = _current_match_id
 	_clear_marker()
-	save()
+	save("match_" + result)
 
 
 func _clear_marker() -> void:
@@ -193,4 +349,6 @@ func _check_abandon() -> void:
 		return
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(marker))
 	var info: Dictionary = data if typeof(data) == TYPE_DICTIONARY else {}
+	_current_mode = str(info.get("mode", SOLO_MODE_PREFIX))
+	_current_match_id = str(info.get("match_id", ""))
 	record_match("abandoned", 0.0, 0, 0, int(info.get("seed", 0)), str(info.get("hero", "")))

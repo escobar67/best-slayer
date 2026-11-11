@@ -3,6 +3,21 @@ extends RefCounted
 
 const Rng := preload("res://src/core/rng.gd")
 
+## Priorités du GDD Feedback R3 : P1 télégraphes, P2 coups reçus/danger au sol, P3 coups portés/objets, P4 ambiance.
+const P1 := 1
+const P2 := 2
+const P3 := 3
+const P4 := 4
+
+
+## Échelle accordée par le budget de lisibilité (autoload Feedback) ; 1 si absent (tests, outils).
+static func budget_scale(priority: int, duration: float) -> float:
+	var tree := Engine.get_main_loop() as SceneTree
+	var fb := tree.root.get_node_or_null("Feedback") if tree != null else null
+	if fb == null or not fb.has_method("register_effect"):
+		return 1.0
+	return float(fb.call("register_effect", priority, duration))
+
 static func glow_material(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -12,13 +27,22 @@ static func glow_material(color: Color) -> StandardMaterial3D:
 
 
 ## Anneau qui s'élargit au sol (explosions, écho de dash, montée de niveau…)
-static func ring(parent: Node, pos: Vector3, radius: float, color: Color, duration := 0.3) -> void:
+## `priority` (P1..P4) : soumis au budget de lisibilité ; un P1 est dessiné au-dessus des autres effets.
+static func ring(parent: Node, pos: Vector3, radius: float, color: Color, duration := 0.3, priority := P3) -> void:
+	var k := budget_scale(priority, duration)
+	if k <= 0.0:
+		return
+	color.a *= k
+	duration *= lerpf(0.5, 1.0, k)
 	var ring_mesh := MeshInstance3D.new()
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.88
 	torus.outer_radius = 1.0
 	ring_mesh.mesh = torus
 	var mat := glow_material(color)
+	if priority <= P1:
+		mat.render_priority = 30
+		mat.no_depth_test = true
 	ring_mesh.material_override = mat
 	ring_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(ring_mesh)
@@ -32,10 +56,14 @@ static func ring(parent: Node, pos: Vector3, radius: float, color: Color, durati
 
 
 ## Rayon lumineux bref entre deux points (éclairs)
-static func beam(parent: Node, from: Vector3, to: Vector3, color: Color, duration := 0.18) -> void:
+static func beam(parent: Node, from: Vector3, to: Vector3, color: Color, duration := 0.18, priority := P3) -> void:
 	var length := from.distance_to(to)
 	if length < 0.05:
 		return
+	var k := budget_scale(priority, duration)
+	if k <= 0.0:
+		return
+	color.a *= k
 	var beam_mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(0.14, 0.14, 1.0)

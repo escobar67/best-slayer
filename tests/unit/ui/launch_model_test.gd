@@ -29,3 +29,45 @@ func test_hero_lines() -> void:
 func test_rolling_dps() -> void:
 	var ev := [[0.0, 100.0], [4.0, 50.0], [9.0, 25.0]]
 	assert_float(L.rolling_dps(ev, 10.0, 5.0)).is_equal_approx(5.0, 0.001)  # seul le coup à t=9
+
+
+# --- Menus & hub (stories menus-001 à 004) ---------------------------------------------------
+
+func test_history_lines_show_result_and_canonical_seed_code() -> void:
+	var lines := L.history_lines([{"date": "2026-11-10T22:00:00", "hero": "fantassin", "result": "won",
+		"duration": 1450.0, "level": 18, "seed": 12345}])
+	assert_int(lines.size()).is_equal(1)
+	assert_str(lines[0]).contains("Victoire")
+	assert_str(lines[0]).contains("24:10")
+	assert_str(lines[0]).contains("niv. 18")
+	assert_str(lines[0]).contains(L.seed_code_of({"seed": 12345}))
+	assert_str(L.seed_code_of({"seed": 12345})).starts_with("BS")
+
+
+func test_history_lines_ignore_garbage_entries() -> void:
+	assert_int(L.history_lines([1, "x", {"result": "abandoned"}]).size()).is_equal(1)
+
+
+func test_resume_label_has_hero_wave_and_time() -> void:   # CA-02
+	assert_str(L.resume_label({"hero": "fantassin", "wave": 7, "elapsed": 754.0})).contains("Fantassin · vague 7 · 12:34")
+
+
+func test_locked_hero_cannot_be_picked() -> void:   # CA-04
+	var heroes := {"fantassin": {"name": "Fantassin"}, "lame": {"name": "Lame", "unlock_condition": "Gagner une partie"}}
+	var entries := L.locker_entries(heroes, func(id: String) -> bool: return id == "fantassin")
+	assert_bool(entries[1]["unlocked"]).is_false()
+	assert_str(entries[1]["condition"]).is_equal("Gagner une partie")
+	assert_str(L.pick_hero(entries, "lame", "fantassin")).is_equal("fantassin")
+	assert_str(L.pick_hero(entries, "fantassin", "x")).is_equal("fantassin")
+
+
+func test_suspend_hint_uses_gdd_text() -> void:   # CA-06
+	assert_str(L.suspend_hint(false)).contains("Disponible à la fin de la vague")
+	assert_str(L.suspend_hint(true)).is_equal("Suspendre et quitter")
+
+
+func test_records_lines_include_abandons_and_damage() -> void:
+	var lines := L.records_lines({"played": 4, "won": 1, "lost": 3, "abandoned": 1, "kills": 10,
+		"damage_dealt": 999, "time_played": 125.0, "best_time": 60.0, "best_level": 5})
+	assert_str(" ".join(lines)).contains("Abandons : 1")
+	assert_str(" ".join(lines)).contains("Dégâts infligés : 999")

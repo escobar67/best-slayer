@@ -9,12 +9,20 @@ var test_dir := "user://test_profile"
 
 
 func before_test() -> void:
+	test_dir = "user://test_profile_%s" % Crypto.new().generate_random_bytes(8).hex_encode()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(test_dir))
 	for f in DirAccess.get_files_at(test_dir):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_dir.path_join(f)))
 	svc = auto_free(ProfileScript.new())
 	svc.set("dir", test_dir)
 	svc.call("load_profile")
+
+
+func after_test() -> void:
+	svc.call("release_lock")
+	for f in DirAccess.get_files_at(test_dir):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_dir.path_join(f)))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_dir))
 
 
 func test_new_profile_has_zero_stats() -> void:

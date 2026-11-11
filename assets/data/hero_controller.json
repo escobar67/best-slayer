@@ -1,0 +1,28 @@
+{
+	"schema_version": 1,
+	"_doc": "Réglages communs du contrôleur du héros (GDD Contrôleur du héros, Tuning Knobs, F1 à F7). Durées de gameplay en ticks à 60 Hz. La vitesse de base et la recharge du dash propres à chaque héros restent dans heroes/<id>.json.",
+	"movement": {
+		"acceleration": 60.0,
+		"air_control": 0.4,
+		"turn_speed": 14.0,
+		"speed_mult_min": 0.5,
+		"speed_mult_max": 2.5,
+		"stagger_accel_factor": 0.25
+	},
+	"jump": {
+		"velocity": 8.0,
+		"gravity_multiplier": 2.2,
+		"coyote_ticks": 6
+	},
+	"dash": {
+		"speed": 24.0,
+		"duration_ticks": 9,
+		"cooldown_mult_floor": 0.3,
+		"air_dashes": 1,
+		"fov_kick_deg": 12.0,
+		"fov_lerp_k": 20.0
+	},
+	"input": {
+		"buffer_seconds": 0.12
+	}
+}
