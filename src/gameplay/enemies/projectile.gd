@@ -7,7 +7,9 @@ const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 var direction := Vector3.FORWARD
 var speed := 11.0
 var damage := 10.0
-var damage_type := "physique"
+var damage_type := "faille"
+var reflect_speed_mult := 1.8
+var reflect_damage_mult := 2.0
 var lifetime := 4.0
 var reflected := false
 ## Taille (rayon visuel) ; les zones de touche suivent
@@ -101,7 +103,7 @@ func _check_enemies(from: Vector3, to: Vector3) -> void:
 		stat = float(_player.call("stat", "damage_mult"))
 	for enemy in HitQuery.sweep(get_world_3d(), from, to, size + 0.2, HitQuery.LAYER_ENEMY):
 		if Combat.hit(enemy, damage, global_position, 6.0,
-				{"type": damage_type, "team": "hero", "tag": tag, "damage_stat": stat}) > 0:
+				{"type": damage_type, "team": "hero", "tag": tag, "damage_stat": stat, "source": _player}) > 0:
 			_pop()
 			return
 
@@ -129,8 +131,8 @@ func reflect(new_direction: Vector3) -> void:
 		to_target.y = 0.0
 		if not to_target.is_zero_approx():
 			direction = to_target.normalized()
-	speed *= 1.8
-	damage = reflect_damage if reflect_damage > 0.0 else damage * 2.0
+	speed *= reflect_speed_mult
+	damage = reflect_damage if reflect_damage > 0.0 else damage * reflect_damage_mult
 	lifetime = 3.0
 	_mat.albedo_color = Color(1.0, 0.85, 0.3)
 	_light.light_color = _mat.albedo_color
