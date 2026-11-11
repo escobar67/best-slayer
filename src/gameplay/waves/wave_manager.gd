@@ -444,11 +444,7 @@ func rage_mult() -> float:
 
 func _start_mid_boss() -> void:
 	var pool: Array = (mode_cfg.get("mid_boss_pool", ["contremaitre"]) as Array).duplicate()
-	for used in _used_mid_bosses:
-		pool.erase(used)
-	if pool.is_empty():
-		pool = (mode_cfg.get("mid_boss_pool", ["contremaitre"]) as Array).duplicate()
-	var boss_id := str(Rng.stream("boss").pick(pool))
+	var boss_id := BossRules.pick_mid_boss(pool, _used_mid_bosses, Rng.stream("boss"))
 	_used_mid_bosses.append(boss_id)
 	var healths: Array = mode_cfg.get("mid_boss_health", [])
 	var dmgs: Array = mode_cfg.get("mid_boss_damage_mult", [])
