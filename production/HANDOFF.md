@@ -28,7 +28,15 @@
   nouvelle épée (`tools/blender/build_fantassin.py`), arène La Fonderie d'après le moodboard (`src/levels/arena/`),
   4 modèles 3D d'ennemis TRELLIS décimés (`assets/models/enemies/enm_*.glb`, `enemy_shapes.gd`, `enemy_motion.gd`),
   musique locale de test (`music_service.gd`, fichier ignoré par git, ne jamais publier).
-  Reste à valider en jeu par Juan David. À faire : renommer Rouillard→Faucheur, Cracheur→Tireur, Bastion→Tank ?
+  Reste à valider en jeu par Juan David.
+- 2026-11-11 (Claude, branche `claude/2026-11-11-impacts`, **commits locaux non poussés**) :
+  étincelles d'impact (`src/vfx/impact_sparks.gd`, `feedback.json` > `sparks`) ;
+  thème d'interface « métal peint » (autoload `UiTheme` = `src/ui/ui_theme.gd`, plaques générées par
+  `tools/ui/gen_ui_plates.py`, polices OFL dans `assets/ui/fonts/`) appliqué au HUD, menu principal, pause, options,
+  forge et cartes d'objet ; ennemis renommés partout : Rouillard → Faucheur, Cracheur → Tireur, Bastion → Tank
+  (`bastion.*` → `tank.*`, anciens identifiants acceptés à la reprise via `wave_manager.LEGACY_TYPES`).
+  613 tests verts. Prochaine étape : Juan David pousse la branche et la fusionne dans `main` ; écrans restants à habiller
+  (hub 3D, sélection de héros, tableau de bord Tab, boîte de confirmation).
 
 ## En cours
 - Aucune tâche réservée.
