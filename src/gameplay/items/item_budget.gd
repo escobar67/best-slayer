@@ -14,7 +14,7 @@ static func stat_points(key: String, value: float, units: Dictionary) -> float:
 		base = "max_health_add"
 	if not units.has(base):
 		return 0.0
-	var unit := float(units[base])
+	var unit := float(units.get(key, units[base]))
 	var p: float
 	if key.ends_with("_x"):
 		var gain := (value - 1.0) * signf(unit)   # recharge ×0,8 = gain
@@ -61,7 +61,7 @@ static func mult_for_points(key: String, pts: float, units: Dictionary) -> float
 	var base := _base_stat(key)
 	if base == "max_health":
 		base = "max_health_add"
-	var unit := float(units.get(base, 0.15))
+	var unit := float(units.get(key, units.get(base, 0.15)))
 	return 1.0 + signf(unit) * pts * absf(unit) / 1.5
 
 

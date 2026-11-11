@@ -1003,6 +1003,7 @@
 			"dash_cooldown_mult": -0.1,
 			"skill_cooldown_mult": -0.15,
 			"max_health": 20,
+			"max_health_x": 0.2,
 			"max_health_add": 20,
 			"armor": 15,
 			"pickup_radius_add": 2,

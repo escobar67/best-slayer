@@ -2,6 +2,7 @@
 extends GdUnitTestSuite
 
 const UniqueGenerator := preload("res://src/gameplay/items/unique_generator.gd")
+const ItemBudget := preload("res://src/gameplay/items/item_budget.gd")
 const PowerBudget := preload("res://src/gameplay/items/power_budget.gd")
 const GameRngScript := preload("res://src/core/game_rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
@@ -102,5 +103,31 @@ func test_item_db_generate_unique_within_budget() -> void:
 	Rng.begin_match(9001)
 	for n in 30:
 		var item := ItemDB.generate_unique()
-		assert_float(_points(item)).is_less_equal(LEGENDARY_POINTS + 0.0001)
+		assert_float(ItemBudget.points(item, GameData.get_domain("loot_items")["budget"])).is_less_equal(LEGENDARY_POINTS + 0.0001)
 		assert_str(str(item["description"])).not_contains("_factor")
+
+
+func test_unique_sequence_survives_suspension() -> void:
+	Rng.begin_match(451)
+	ItemDB.generate_unique()
+	var saved := Rng.snapshot()
+	var expected := ItemDB.generate_unique()
+	Rng.restore(saved)
+	assert_dict(ItemDB.generate_unique()).is_equal(expected)
+	assert_str(expected["id"]).is_equal("unique:1:2")
+
+
+func test_unique_names_and_identifiers_reset_each_match() -> void:
+	Rng.begin_match(451)
+	var expected := ItemDB.generate_unique()
+	ItemDB.generate_unique()
+	Rng.end_match()
+	Rng.begin_match(451)
+	assert_dict(ItemDB.generate_unique()).is_equal(expected)
+
+
+func test_health_multiplier_stays_proportional() -> void:
+	var units: Dictionary = GameData.get_domain("loot_items")["budget"]["unit"]
+	var factor := ItemBudget.mult_for_points("max_health_x", 3.0, units)
+	assert_float(factor).is_equal_approx(1.4, 0.001)
+	assert_float(ItemBudget.stat_points("max_health_x", factor, units)).is_equal_approx(3.0, 0.001)

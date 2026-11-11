@@ -4,9 +4,6 @@ extends GdUnitTestSuite
 const PowerBudget := preload("res://src/gameplay/items/power_budget.gd")
 const GameData := preload("res://src/core/game_data.gd")
 
-## Objets hors budget F3 après la migration F5 : seules les Plaques (Open Question 1 du GDD, à trancher en test de jeu).
-## Si cette liste change, c'est qu'un objet a été rééquilibré : mettre à jour la liste en connaissance de cause.
-const KNOWN_OUT_OF_BUDGET: Array[String] = ["plaques_blindage"]
 
 
 func before_test() -> void:
@@ -74,10 +71,15 @@ func test_power_budget_unique_capped_at_legendary() -> void:
 	assert_bool(PowerBudget.within_budget(6.0, "unique", _budget())).is_true()
 
 
-## Observation sur le catalogue : seuls les objets connus (en attente de la migration F5) sont hors budget.
-func test_power_budget_catalog_only_known_items_out_of_budget() -> void:
-	var items: Array = GameData.get_domain("loot_items")["items"]
-	var ids: Array = PowerBudget.out_of_budget(items, _budget(), _map(), _stats()).map(
-			func(o: Dictionary) -> String: return str(o["id"]))
-	ids.sort()
-	assert_array(ids).is_equal(KNOWN_OUT_OF_BUDGET)
+## Le catalogue actuel est contrôlé avec ItemBudget dans progression/item_budget_test.gd.
+## Le diagnostic historique doit conserver les identifiants et les cibles des seuls objets hors budget.
+func test_power_budget_reports_only_out_of_budget_items() -> void:
+	var items := [
+		{"id": "juste", "rarity": "commun", "stats": {"damage_mult": 0.15}},
+		{"id": "excessif", "rarity": "commun", "stats": {"damage_mult": 0.45}},
+	]
+	var result := PowerBudget.out_of_budget(items, _budget(), _map(), _stats())
+	assert_int(result.size()).is_equal(1)
+	assert_str(result[0]["id"]).is_equal("excessif")
+	assert_float(float(result[0]["points"])).is_equal_approx(3.0, 0.001)
+	assert_float(float(result[0]["target"])).is_equal(1.0)

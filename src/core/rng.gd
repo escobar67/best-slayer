@@ -15,6 +15,7 @@ const MAX_SLOT := 10
 static var _state: State = State.UNSEEDED
 static var _master: int = 0
 static var _streams := {}
+static var _unique_state := {}
 ## Tests : -1 = automatique (multiplayer.is_server()), 0 = forcer « client », 1 = forcer « serveur »
 static var authority_override := -1
 
@@ -52,11 +53,13 @@ static func random_master_seed() -> int:
 static func begin_match(master_seed: int) -> void:
 	_master = master_seed
 	_streams = {}
+	_unique_state = {}
 	_state = State.SEEDED
 
 
 static func end_match() -> void:
 	_streams = {}
+	_unique_state = {}
 	_state = State.ENDED
 
 
@@ -99,7 +102,7 @@ static func snapshot() -> Dictionary:
 	var states := {}
 	for key: String in _streams:
 		states[key] = (_streams[key] as GameRng).get_state()
-	return {"master": _master, "streams": states}
+	return {"master": _master, "streams": states, "uniques": _unique_state.duplicate(true)}
 
 
 static func restore(data: Dictionary) -> void:
@@ -108,6 +111,14 @@ static func restore(data: Dictionary) -> void:
 		var rng := stream(key)
 		if rng != null:
 			rng.set_state(int(data["streams"][key]))
+	_unique_state = (data.get("uniques", {}) as Dictionary).duplicate(true)
+
+
+## Noms et numéro des Uniques, remis à zéro à chaque partie et conservés à la suspension.
+static func unique_state(stream_name: String) -> Dictionary:
+	if not _unique_state.has(stream_name):
+		_unique_state[stream_name] = {"count": 0, "names": {}}
+	return _unique_state[stream_name]
 
 
 ## Hasard visuel et sonore : non semé, jamais synchronisé, sans effet sur le gameplay.
