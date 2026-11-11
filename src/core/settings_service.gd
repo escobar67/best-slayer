@@ -37,7 +37,10 @@ func load_settings(path: String = "") -> void:
 	audio = Model.AUDIO_DEFAULTS.duplicate()
 	for k: String in audio:
 		if ok and cfg.has_section_key("audio", k):
-			audio[k] = clampf(float(cfg.get_value("audio", k)), 0.0, 1.0)
+			var av: Variant = cfg.get_value("audio", k)
+			# CA-12 : une valeur invalide (texte, NaN) reprend la valeur par défaut au lieu de couper le bus.
+			if (typeof(av) == TYPE_FLOAT or typeof(av) == TYPE_INT) and not is_nan(float(av)):
+				audio[k] = clampf(float(av), 0.0, 1.0)
 	gameplay = Model.GAMEPLAY_DEFAULTS.duplicate()
 	for k: String in gameplay:
 		if ok and cfg.has_section_key("gameplay", k):

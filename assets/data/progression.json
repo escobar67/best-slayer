@@ -13,5 +13,6 @@
 	"level_bonus_health": 3.0,
 	"level_bonus_damage_add": 0.015,
 	"xp_share_distance": 15.0,
-	"xp_share_fraction": 1.0
+	"xp_share_fraction": 1.0,
+	"profile": {"backup_count": 3, "history_size": 20}
 }
