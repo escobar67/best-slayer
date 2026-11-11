@@ -69,14 +69,17 @@ func _draw() -> void:
 	# Secteur de recharge restant (assombri), dans le sens horaire depuis le haut
 	var lit := accent if is_ready or barred else accent.lerp(Color(0.45, 0.45, 0.5), 0.55)
 	_draw_glyph(c, r * 0.55, lit)
-	if fill < 1.0 and not barred:
-		var start := -PI * 0.5 + TAU * fill
-		var pts := PackedVector2Array([c])
-		var steps := 32
-		for i in steps + 1:
-			var a := lerpf(start, -PI * 0.5 + TAU, float(i) / steps)
-			pts.append(c + Vector2.from_angle(a) * (r - 1.0))
-		if pts.size() >= 3:
+	var remaining := 1.0 - fill
+	if remaining > 0.02 and not barred:
+		if remaining > 0.98:
+			draw_circle(c, r - 1.0, Color(0.0, 0.0, 0.0, 0.55))
+		else:
+			var start := -PI * 0.5 + TAU * fill
+			var pts := PackedVector2Array([c])
+			var steps := maxi(int(32.0 * remaining), 3)
+			for i in steps + 1:
+				var a := lerpf(start, -PI * 0.5 + TAU, float(i) / steps)
+				pts.append(c + Vector2.from_angle(a) * (r - 1.0))
 			draw_colored_polygon(pts, Color(0.0, 0.0, 0.0, 0.55))
 	# Anneau de progression
 	draw_arc(c, r - 2.0, 0.0, TAU, 40, Color(0.25, 0.25, 0.3, 0.9), 2.0, true)

@@ -128,6 +128,9 @@ func _layout_scene_nodes() -> void:
 	level_label.add_theme_font_size_override("font_size", 14)
 	level_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	level_label.add_theme_constant_override("outline_size", 4)
+	# Haut centre : numéro de vague (temps restant et chrono dessous, voir hud_extra.gd)
+	place(wave_label, Control.PRESET_CENTER_TOP, -260.0, 6.0, 260.0, 40.0)
+	wave_label.add_theme_font_size_override("font_size", 24)
 	# Haut gauche : kills
 	place(kills_label, Control.PRESET_TOP_LEFT, 16.0, 12.0, 320.0, 36.0)
 	kills_label.add_theme_font_size_override("font_size", 18)
@@ -241,6 +244,12 @@ func _on_kills_changed(kills: int) -> void:
 
 func _on_wave_started(wave: int, total: int) -> void:
 	wave_label.text = Model.wave_text(wave, total)
+	# Centre et haut dégagés en combat (CA-02) : l'aide des touches s'efface à la première vague
+	var hint := root.get_node_or_null("Controls") as CanvasItem
+	if hint and hint.visible:
+		var tw := create_tween()
+		tw.tween_property(hint, "modulate:a", 0.0, 0.6)
+		tw.tween_callback(func() -> void: hint.visible = false)
 	var sub := tr("Dernière vague avant le boss !") if wave == total else ""
 	_show_banner(tr("VAGUE %d") % wave, sub, false)
 

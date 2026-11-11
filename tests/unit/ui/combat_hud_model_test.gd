@@ -66,3 +66,25 @@ func test_just_ready_is_a_rising_edge() -> void:
 	assert_bool(M.just_ready(false, true)).is_true()
 	assert_bool(M.just_ready(true, true)).is_false()
 	assert_bool(M.just_ready(true, false)).is_false()
+
+
+# --- Story hud-002 -------------------------------------------------------------------------
+
+func test_wave_text_shows_number_and_special_type() -> void:
+	assert_str(M.wave_text(3, 20)).is_equal("Vague 3 / 20")
+	assert_str(M.wave_text(3, 20, "Essaim")).is_equal("Vague 3 / 20  ·  Essaim")
+	assert_str(M.wave_text(0, 20)).is_equal("Prépare-toi…")
+
+
+func test_wave_time_text_is_empty_outside_waves_and_rounds_up() -> void:
+	assert_str(M.wave_time_text(-1.0)).is_empty()
+	assert_str(M.wave_time_text(41.2)).is_equal("reste 0:42")
+	assert_str(M.format_clock(125.9)).is_equal("2:05")
+
+
+func test_corner_counters_texts() -> void:
+	assert_str(M.lives_text(2)).is_equal("♥ ×2")
+	assert_str(M.lives_text(-1)).is_equal("♥ ×0")
+	assert_str(M.rerolls_text(3)).is_equal("Relances : 3")
+	assert_str(M.pending_offers_text(0)).is_empty()
+	assert_str(M.pending_offers_text(2)).is_equal("Offre ×2 [Tab]")

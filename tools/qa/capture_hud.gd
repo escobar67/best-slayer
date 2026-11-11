@@ -63,3 +63,22 @@ func _scenario_layout() -> void:
 	player.call("_use_skill")
 	await _wait(2)
 	await _shot("hud-layout-%s.png" % DATE)
+
+
+func _scenario_corners() -> void:
+	wm.call("_start_next_wave")
+	await _wait(60)
+	_keep_alive()
+	_set_health(0.8)
+	(wm.get("server") as Node).get("rerolls").call("consume", 1)
+	await _shot("hud-top-and-corners-%s.png" % DATE)
+
+
+func _scenario_boss() -> void:
+	wm.set("_boss_is_final", false)
+	wm.call("_spawn_boss", "contremaitre", 1.0, 1.0, 1)
+	var boss := wm.get("boss") as Node3D
+	boss.global_position = (player as Node3D).global_position + Vector3(0.0, 0.3, -9.0)
+	await _wait(90)
+	_keep_alive()
+	await _shot("hud-boss-zone-%s.png" % DATE)
