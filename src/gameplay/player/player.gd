@@ -42,6 +42,7 @@ signal ultimate_windup(duration: float)
 signal ultimate_used
 
 ## Couleur d'énergie du Fantassin (bible §5 : fissures turquoise)
+const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
 const HERO_ENERGY := Color(0.25, 0.95, 0.85)
 ## Attaques spéciales : "dash" (attaque en dash), "plunge" (attaque sautée plongeante)
 signal special_attack(kind: String)
@@ -448,6 +449,7 @@ func _start_dash(input_dir: Vector3) -> void:
 	Audio.play("dash", global_position)
 	if hero_id != "fantassin":
 		Fx.ring(get_parent(), global_position, 1.4 if hero_id == "breche" else 0.65, Color(Roster.COLORS[hero_id], 0.8))
+		ImpactSparks.spawn(get_parent(), global_position + Vector3(0.0, 0.4, 0.0), -_dash_direction, Roster.COLORS[hero_id], 7, 6.0, 0.3)
 	_plunging = false
 	_dash_ticks_left = dash_ticks
 	if hero_id == "breche":
@@ -1074,6 +1076,7 @@ func on_damage(final: int, packet: RefCounted) -> void:
 		_hurt_ticks = _sec_to_ticks(ItemDB.special_param("last_breath", "invuln", 3.0))
 		_flash(Color(1.0, 0.85, 0.3))
 		Fx.ring(get_parent(), global_position, 4.0, Color(1.0, 0.85, 0.3, 0.9))
+		Fx.pillar(get_parent(), global_position, Color(1.0, 0.85, 0.3), 1.6, 9.0, 0.8)
 		add_shake(0.8)
 		return
 	health = maxf(health - dmg, 0.0)
@@ -1206,6 +1209,7 @@ func add_xp(amount: int) -> void:
 		_apply_level_bonus(level)
 		Audio.play("level_up")
 		Fx.ring(get_parent(), global_position, 3.0, Color(0.4, 0.9, 1.0, 0.9))
+		Fx.pillar(get_parent(), global_position, Color(0.45, 0.92, 1.0), 0.8, 6.0, 0.6)
 		leveled_up.emit(level)
 	xp_changed.emit(xp, xp_needed(), level)
 
@@ -1514,6 +1518,7 @@ func _use_ultimate() -> void:
 	# Montée en charge : les fissures turquoise s'embrasent, colonne d'énergie autour du héros
 	if hero_id != "severe":
 		Fx.ring(get_parent(), global_position, 1.6, Color(Roster.COLORS[hero_id], 0.9), float(u.get("windup", 0.3)))
+	Fx.pillar(get_parent(), global_position, Color(Roster.COLORS[hero_id], 0.7), 0.6, 4.5, float(u.get("windup", 0.3)) + 0.15)
 
 
 func _release_ultimate() -> void:
@@ -1521,6 +1526,8 @@ func _release_ultimate() -> void:
 	_hurt_ticks = maxi(_hurt_ticks, _sec_to_ticks(float(u.get("invulnerability", 0.5)) - float(u.get("windup", 0.3))))
 	if _roster_kit:
 		_roster_kit.ultimate(Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y))
+		Fx.pillar(get_parent(), global_position, Roster.COLORS[hero_id], 0.9, 8.0, 0.6)
+		Fx.nova(get_parent(), global_position, 4.5, Roster.COLORS[hero_id], 8)
 		add_shake(0.6)
 		ultimate_used.emit()
 		if hub_mode:
@@ -1539,7 +1546,9 @@ func _release_ultimate() -> void:
 		get_parent().add_child(blade)
 		blade.global_position = global_position + Vector3(0.0, 1.1, 0.0) + dir * 0.8
 	Fx.ring(get_parent(), global_position, 4.0, Color(HERO_ENERGY, 0.95))
-	Fx.ring(get_parent(), global_position, 7.0, Color(1.0, 0.55, 0.2, 0.6), 0.45)   # onde de rouille arrachée
+	Fx.ring(get_parent(), global_position, 7.0, Color(0.75, 0.96, 1.0, 0.5), 0.45)   # onde de choc pâle
+	Fx.pillar(get_parent(), global_position, HERO_ENERGY, 0.9, 8.0, 0.6)
+	Fx.nova(get_parent(), global_position, 5.0, HERO_ENERGY, 8)
 	add_shake(0.6)
 	_hit_stop(Feedback.ms("ultimate"))
 	ultimate_used.emit()
@@ -1566,6 +1575,7 @@ func respawn(at: Vector3, invulnerability: float) -> void:
 	body.visible = true
 	health_changed.emit(health, max_health)
 	Fx.ring(get_parent(), global_position, 3.0, Color(0.6, 0.9, 1.0, 0.9))
+	Fx.pillar(get_parent(), global_position, Color(0.6, 0.9, 1.0), 1.4, 9.0, 0.7)
 	respawned.emit()
 
 

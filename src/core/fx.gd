@@ -2,6 +2,7 @@ extends RefCounted
 ## Effets visuels réutilisables : anneaux, éclairs, chiffres de dégâts.
 
 const Rng := preload("res://src/core/rng.gd")
+const PILLAR_SHADER := preload("res://assets/shaders/fx_pillar.gdshader")
 
 static func glow_material(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -29,28 +30,197 @@ static func ring(parent: Node, pos: Vector3, radius: float, color: Color, durati
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.tween_property(mat, "albedo_color:a", 0.0, duration)
 	tween.chain().tween_callback(ring_mesh.queue_free)
+	# Anneau bref = impact (les anneaux longs sont des télégraphes et restent sobres) : éclat au sol et fissures
+	if duration <= 0.36 and radius >= 0.5:
+		impact(parent, pos, radius, color, duration)
 
 
-## Rayon lumineux bref entre deux points (éclairs)
+## Éclair bref entre deux points : trait brisé à cœur blanc et halo coloré, visible sous tous les angles.
 static func beam(parent: Node, from: Vector3, to: Vector3, color: Color, duration := 0.18) -> void:
 	var length := from.distance_to(to)
-	if length < 0.05:
+	if length < 0.05 or parent == null or not parent.is_inside_tree():
 		return
-	var beam_mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.14, 0.14, 1.0)
-	beam_mesh.mesh = box
-	beam_mesh.material_override = glow_material(color)
-	beam_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(beam_mesh)
-	beam_mesh.global_position = (from + to) * 0.5
+	_n += 1
 	var dir := (to - from) / length
-	var up := Vector3.UP if absf(dir.y) < 0.99 else Vector3.FORWARD
-	beam_mesh.look_at(to, up)
-	beam_mesh.scale = Vector3(1.0, 1.0, length)
-	var tween := beam_mesh.create_tween()
-	tween.tween_property(beam_mesh, "scale", Vector3(0.0, 0.0, length), duration)
-	tween.tween_callback(beam_mesh.queue_free)
+	var a := dir.cross(Vector3.UP if absf(dir.y) < 0.99 else Vector3.FORWARD).normalized()
+	var b := dir.cross(a).normalized()
+	var steps := clampi(roundi(length * 2.5), 3, 16)
+	var amp := 0.11 * sqrt(length)
+	var pts := PackedVector3Array()
+	for i in steps + 1:
+		var t := float(i) / float(steps)
+		var env := sin(t * PI)
+		pts.append(from.lerp(to, t) + (a * (_h(i, 0) - 0.5) + b * (_h(i, 1) - 0.5)) * 2.0 * amp * env)
+	var im := ImmediateMesh.new()
+	for layer: Array in [[0.15, Color(color.r, color.g, color.b, 0.45 * color.a)],
+			[0.045, Color(1.0, 1.0, 1.0, color.a).lerp(color, 0.25)]]:
+		for axis: Vector3 in [a, b]:
+			im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+			for i in pts.size():
+				var w: float = float(layer[0]) * (0.45 + 0.55 * sin(float(i) / float(steps) * PI))
+				im.surface_set_color(layer[1])
+				im.surface_add_vertex(pts[i] - axis * w)
+				im.surface_set_color(layer[1])
+				im.surface_add_vertex(pts[i] + axis * w)
+			im.surface_end()
+	var node := _additive_node(parent, im)
+	var mat := node.material_override as StandardMaterial3D
+	var tween := node.create_tween()
+	tween.tween_property(mat, "albedo_color:a", 0.0, duration).set_ease(Tween.EASE_IN)
+	tween.tween_callback(node.queue_free)
+
+
+## Éclat d'impact au sol : halo bref + fissures lumineuses qui s'attardent (direction « Cour des Astres Morts »).
+## Effet d'ambiance (priorité 4) : réduit ou coupé par le budget de lisibilité.
+static func impact(parent: Node, pos: Vector3, radius: float, color: Color, duration := 0.3) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var scale := _budget(parent, duration * 2.0)
+	if scale <= 0.0:
+		return
+	_n += 1
+	# Halo
+	var glow := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.orientation = PlaneMesh.FACE_Y
+	glow.mesh = quad
+	var gm := _additive_material()
+	gm.albedo_texture = _radial_texture()
+	gm.albedo_color = Color(color.r, color.g, color.b, 0.55 * scale)
+	glow.material_override = gm
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(glow)
+	glow.global_position = pos + Vector3(0.0, 0.07, 0.0)
+	glow.scale = Vector3.ONE * radius * 1.2
+	var gt := glow.create_tween().set_parallel()
+	gt.tween_property(glow, "scale", Vector3.ONE * radius * 2.6, duration * 0.7).set_ease(Tween.EASE_OUT)
+	gt.tween_property(gm, "albedo_color:a", 0.0, duration * 0.7)
+	gt.chain().tween_callback(glow.queue_free)
+	# Fissures rayonnantes
+	var im := ImmediateMesh.new()
+	var count := maxi(roundi((5.0 + radius) * scale), 3)
+	var hot := Color(1.0, 1.0, 1.0, 0.9).lerp(Color(color.r, color.g, color.b, 0.9), 0.55)
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for c in count:
+		var angle := TAU * (float(c) + _h(c, 2)) / float(count)
+		var reach := radius * lerpf(0.7, 1.15, _h(c, 3))
+		var prev := Vector3(cos(angle), 0.0, sin(angle)) * radius * 0.18
+		var segs := 4
+		for k in segs:
+			var t := float(k + 1) / float(segs)
+			angle += (_h(c * 7 + k, 4) - 0.5) * 0.55
+			var next := prev + Vector3(cos(angle), 0.0, sin(angle)) * (reach - radius * 0.18) / float(segs)
+			var side := (next - prev).cross(Vector3.UP).normalized()
+			var w0 := 0.05 * (1.0 - float(k) / float(segs)) + 0.012
+			var w1 := 0.05 * (1.0 - t) + 0.012
+			var c0 := Color(hot, hot.a * (1.0 - 0.6 * float(k) / float(segs)))
+			var c1 := Color(hot, hot.a * (1.0 - 0.6 * t))
+			for v: Array in [[prev - side * w0, c0], [prev + side * w0, c0], [next + side * w1, c1],
+					[prev - side * w0, c0], [next + side * w1, c1], [next - side * w1, c1]]:
+				im.surface_set_color(v[1])
+				im.surface_add_vertex(v[0])
+			prev = next
+	im.surface_end()
+	var cracks := _additive_node(parent, im)
+	cracks.global_position = pos + Vector3(0.0, 0.05, 0.0)
+	var cm := cracks.material_override as StandardMaterial3D
+	var ct := cracks.create_tween()
+	ct.tween_interval(duration * 0.8)
+	ct.tween_property(cm, "albedo_color:a", 0.0, duration * 1.8)
+	ct.tween_callback(cracks.queue_free)
+
+
+## Colonne de lumière (ultimes, montée de niveau, réapparition) : jaillit, s'affine et s'éteint.
+static func pillar(parent: Node, pos: Vector3, color: Color, radius := 1.0, height := 7.0, duration := 0.55) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var node := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.85
+	cyl.bottom_radius = 1.0
+	cyl.height = 1.0
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	cyl.radial_segments = 20
+	node.mesh = cyl
+	var mat := ShaderMaterial.new()
+	mat.shader = PILLAR_SHADER
+	mat.set_shader_parameter("color", Color(color.r, color.g, color.b, 0.6 * color.a))
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node)
+	node.global_position = pos + Vector3(0.0, height * 0.5, 0.0)
+	node.scale = Vector3(radius * 0.3, height, radius * 0.3)
+	var tween := node.create_tween().set_parallel()
+	tween.tween_property(node, "scale", Vector3(radius, height, radius), duration * 0.25).set_ease(Tween.EASE_OUT)
+	tween.tween_property(node, "scale", Vector3(radius * 0.15, height * 1.25, radius * 0.15), duration * 0.75) \
+		.set_delay(duration * 0.25).set_ease(Tween.EASE_IN)
+	tween.tween_method(func(v: float) -> void: mat.set_shader_parameter("fade", v), 1.0, 0.0, duration * 0.6) \
+		.set_delay(duration * 0.4)
+	tween.chain().tween_callback(node.queue_free)
+
+
+## Éclairs rayonnants au sol autour d'un point (libération d'ultime, explosion d'énergie).
+static func nova(parent: Node, pos: Vector3, radius: float, color: Color, bolts := 7, duration := 0.28) -> void:
+	for i in bolts:
+		var angle := TAU * (float(i) + 0.5 * _h(i, 5)) / float(bolts)
+		var dir := Vector3(cos(angle), 0.0, sin(angle))
+		beam(parent, pos + Vector3(0.0, 0.25, 0.0) + dir * 0.4, pos + Vector3(0.0, 0.15, 0.0) + dir * radius, color, duration)
+
+
+# --- Outils internes ----------------------------------------------------------------------
+
+static var _n := 0
+static var _radial: GradientTexture2D
+
+
+## Valeur pseudo-aléatoire stable dans [0, 1[ (hachage : aucun flux de hasard, ADR-0007).
+static func _h(i: int, k: int) -> float:
+	return fposmod(sin(float(_n * 131 + i * 17 + k * 7)) * 43758.5453, 1.0)
+
+
+static func _additive_material() -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.vertex_color_use_as_albedo = true
+	return mat
+
+
+static func _additive_node(parent: Node, mesh: Mesh) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = _additive_material()
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.top_level = true
+	parent.add_child(node)
+	node.global_transform = Transform3D.IDENTITY
+	return node
+
+
+static func _radial_texture() -> GradientTexture2D:
+	if _radial == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		_radial = GradientTexture2D.new()
+		_radial.gradient = g
+		_radial.fill = GradientTexture2D.FILL_RADIAL
+		_radial.fill_from = Vector2(0.5, 0.5)
+		_radial.fill_to = Vector2(1.0, 0.5)
+		_radial.width = 128
+		_radial.height = 128
+	return _radial
+
+
+## Échelle accordée par le budget de lisibilité (1, 0,5 ou 0) ; 1 si le service Feedback est absent (tests).
+static func _budget(parent: Node, duration: float) -> float:
+	var feedback := parent.get_tree().root.get_node_or_null("Feedback")
+	if feedback != null and feedback.has_method("register_effect"):
+		return float(feedback.call("register_effect", 4, duration))
+	return 1.0
 
 
 ## Chiffre de dégâts qui saute au-dessus de la cible (jaune et plus gros en critique)
