@@ -39,7 +39,7 @@ shader_parameter/grate_chance = 0.0
 
 [node name="CourDesAstresMorts" instance=ExtResource("1_layout")]
 script = ExtResource("5_cour")
-spawn_bastion = false
+spawn_tank = false
 hero_invulnerable = false
 return_to_menu = true
 

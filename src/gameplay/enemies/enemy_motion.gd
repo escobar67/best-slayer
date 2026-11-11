@@ -5,9 +5,9 @@ extends Node3D
 
 ## [penchée max (rad), dandinement (rad), fréquence (Hz·2π), rebond (m), gonflement à l'alerte, torsion du coup]
 const PROFILES := {
-	"rouillard": [0.32, 0.06, 11.0, 0.05, 0.05, 0.9],
-	"cracheur": [0.10, 0.12, 9.0, 0.06, 0.10, 0.0],
-	"bastion": [0.10, 0.05, 5.5, 0.04, 0.03, 0.0],
+	"faucheur": [0.32, 0.06, 11.0, 0.05, 0.05, 0.9],
+	"tireur": [0.10, 0.12, 9.0, 0.06, 0.10, 0.0],
+	"tank": [0.10, 0.05, 5.5, 0.04, 0.03, 0.0],
 	"petard": [0.12, 0.28, 15.0, 0.10, 0.22, 0.0],
 }
 

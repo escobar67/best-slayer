@@ -131,7 +131,7 @@ Phase Active (par tick) : forme(t-1 → t) --query--> candidats --filtre calque/
 - **Network** : aucun (serveur seul).
 
 ## Migration Plan
-1. Créer `AttackRunner` avec requêtes. 2. Migrer le combo du héros, puis le bond du Rouillard, puis la lame et les orbes. 3. Supprimer les détections par distance.
+1. Créer `AttackRunner` avec requêtes. 2. Migrer le combo du héros, puis le bond du Faucheur, puis la lame et les orbes. 3. Supprimer les détections par distance.
 
 **Rollback plan** : conserver l'ancien calcul derrière un drapeau de débogage le temps de comparer.
 

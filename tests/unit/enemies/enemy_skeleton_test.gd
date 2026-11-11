@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 const Rng := preload("res://src/core/rng.gd")
 const EnemyPhases := preload("res://src/gameplay/enemies/enemy_phases.gd")
 const P := EnemyPhases.Phase
-const ROUILLARD := "res://src/gameplay/enemies/enemy.tscn"
+const FAUCHEUR := "res://src/gameplay/enemies/enemy.tscn"
 
 var _changes: Array = []
 
@@ -21,7 +21,7 @@ func after_test() -> void:
 
 
 func _spawn() -> Node3D:
-	var e: Node3D = auto_free((load(ROUILLARD) as PackedScene).instantiate())
+	var e: Node3D = auto_free((load(FAUCHEUR) as PackedScene).instantiate())
 	add_child(e)
 	e.connect("ai_phase_changed", func(p: int, tick: int) -> void: _changes.append([p, tick]))
 	return e

@@ -2,7 +2,7 @@ extends "res://src/gameplay/bosses/boss_base.gd"
 ## Boss « Le Contremaître » (GDD Boss scriptés) — chef de chantier rouillé, énorme marteau.
 ##  - Charge sur rail : ligne rouge au sol, puis il fonce ; s'il percute un mur, il est sonné.
 ##  - Coup de marteau : onde de choc en anneau qui s'étend — SAUTE par-dessus ou dashe au travers.
-##  - Appel au turbin : fait venir des Rouillards.
+##  - Appel au turbin : fait venir des Faucheurs.
 ## Phase 2 à 50 % : double onde, charge suivie d'un coup de marteau, plus de renforts.
 
 var _charge_dir := Vector3.FORWARD
@@ -57,7 +57,7 @@ func _on_release(attack_id: String) -> bool:
 				var a := TAU * float(i) / float(n)
 				var pos := global_position + Vector3(cos(a), 0.0, sin(a)) * 5.0
 				if director.has_method("_spawn_with_marker"):
-					director.call("_spawn_with_marker", {"type": "rouillard", "elite": false, "affix": ""}, director.call("_clamp_to_arena", pos))
+					director.call("_spawn_with_marker", {"type": "faucheur", "elite": false, "affix": ""}, director.call("_clamp_to_arena", pos))
 	return false
 
 

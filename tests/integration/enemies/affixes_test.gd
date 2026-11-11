@@ -28,7 +28,7 @@ func _hazards() -> Array:
 
 
 func test_incendiaire_attack_leaves_marked_fire_pool() -> void:
-	var e: Node3D = arena.spawn("rouillard", Vector3(0, 0, -3.0), true, "incendiaire")
+	var e: Node3D = arena.spawn("faucheur", Vector3(0, 0, -3.0), true, "incendiaire")
 	var attacked := [false]
 	e.connect("ai_phase_changed", func(p: int, _t: int) -> void:
 		if p == P.RECOVER:
@@ -63,7 +63,7 @@ func test_fire_pool_burns_only_after_warning() -> void:
 
 
 func test_instable_death_lightning_arrives_after_08_s() -> void:
-	var e: Node3D = arena.spawn("bastion", Vector3(0, 0, -6.0), true, "instable")
+	var e: Node3D = arena.spawn("tank", Vector3(0, 0, -6.0), true, "instable")
 	await arena.ticks(2)
 	Combat.hit(e, 100000.0, e.global_position + Vector3(0, 0, -2), 0.0, {"team": "hero", "source": arena.hero, "area": true})
 	# Le héros se place dans le cercle bleu (3,5 m) juste après la mort

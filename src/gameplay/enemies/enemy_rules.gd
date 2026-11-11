@@ -2,8 +2,8 @@ extends RefCounted
 ## Règles propres aux types d'ennemis (GDD IA ennemie, F4, F5) : logique pure, sans nœud ni physique.
 
 
-## F4 — bouclier du Bastion. Multiplicateur du dégât brut : (1 − reduction) si le coup vient « de face » (angle entre
-## l'avant du Bastion et la direction vers la source ≤ half_angle_deg), n'est pas un dégât de zone et que le bouclier
+## F4 — bouclier du Tank. Multiplicateur du dégât brut : (1 − reduction) si le coup vient « de face » (angle entre
+## l'avant du Tank et la direction vers la source ≤ half_angle_deg), n'est pas un dégât de zone et que le bouclier
 ## n'est pas baissé (récupération) ; sinon 1. Les vecteurs sont projetés au sol.
 static func shield_multiplier(forward: Vector3, to_source: Vector3, is_area: bool, lowered: bool,
 		half_angle_deg: float, reduction: float) -> float:

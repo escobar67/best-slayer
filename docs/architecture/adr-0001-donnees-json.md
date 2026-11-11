@@ -67,7 +67,7 @@ Le GDD Données d'équilibrage impose une règle « data-driven » ; les GDD sui
 
 ## Decision
 
-Un autoload `GameData` charge au démarrage les fichiers listés dans `assets/data/data_manifest.json`, vérifie le `schema_version` de chacun, calcule `content_hash` (SHA-256 du contenu canonique) et expose des dictionnaires **en lecture seule**. Les scripts ne contiennent **aucune** valeur d'équilibrage : ils lisent `GameData.get_domain("enemies")["rouillard"]`, etc. Un validateur (test unitaire + outil en ligne de commande) vérifie les schémas.
+Un autoload `GameData` charge au démarrage les fichiers listés dans `assets/data/data_manifest.json`, vérifie le `schema_version` de chacun, calcule `content_hash` (SHA-256 du contenu canonique) et expose des dictionnaires **en lecture seule**. Les scripts ne contiennent **aucune** valeur d'équilibrage : ils lisent `GameData.get_domain("enemies")["faucheur"]`, etc. Un validateur (test unitaire + outil en ligne de commande) vérifie les schémas.
 
 ### Architecture Diagram
 ```

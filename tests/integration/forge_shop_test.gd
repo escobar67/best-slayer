@@ -90,7 +90,7 @@ func test_regular_kills_guarantee_ferrite_across_a_restore() -> void:
 func test_combat_kill_credits_gold_once_and_wave_blocks_purchases() -> void:
 	director.current_wave = 1
 	director._enter(director.Phase.WAVE)
-	var entry := {"type": "rouillard", "elite": true, "affix": ""}
+	var entry := {"type": "faucheur", "elite": true, "affix": ""}
 	director._spawn_enemy(entry, Vector3(10, 0, 10))
 	var enemy := director.get_child(director.get_child_count() - 1) as Node3D
 	var attack := {"team": "hero", "source": hero}

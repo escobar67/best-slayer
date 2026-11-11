@@ -512,7 +512,7 @@
 		},
 		{
 			"id": "rempart_guard_mult_rare",
-			"name": "Bastion résonant",
+			"name": "Tank résonant",
 			"rarity": "rare",
 			"description": "+30 % de capacité à stocker les impacts en garde.",
 			"stats": {
@@ -524,7 +524,7 @@
 		},
 		{
 			"id": "rempart_guard_mult_epique",
-			"name": "Bastion résonant",
+			"name": "Tank résonant",
 			"rarity": "epique",
 			"description": "+65 % de capacité à stocker les impacts en garde.",
 			"stats": {

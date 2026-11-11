@@ -59,12 +59,12 @@ var _below_arena_time := 0.0
 signal died(enemy: Node3D)
 
 ## Identifiant dans enemies.json
-@export var enemy_id := "rouillard"
+@export var enemy_id := "faucheur"
 const Toon := preload("res://src/core/toon.gd")
 ## Teintes de corps : la couleur rappelle la famille de danger, la forme dit le rôle
 const BODY_COLORS := {
-	"rouillard": Color(0.40, 0.13, 0.10), "cracheur": Color(0.22, 0.38, 0.15),
-	"petard": Color(0.55, 0.28, 0.08), "bastion": Color(0.20, 0.23, 0.29),
+	"faucheur": Color(0.40, 0.13, 0.10), "tireur": Color(0.22, 0.38, 0.15),
+	"petard": Color(0.55, 0.28, 0.08), "tank": Color(0.20, 0.23, 0.29),
 }
 @export var turn_speed := 10.0
 
@@ -407,7 +407,7 @@ func is_invulnerable_now() -> bool:
 	return false
 
 
-## Multiplicateur appliqué au dégât brut avant armure (bouclier du Bastion, étourdissement des boss).
+## Multiplicateur appliqué au dégât brut avant armure (bouclier du Tank, étourdissement des boss).
 func incoming_multiplier(_packet: RefCounted) -> float:
 	return 1.0
 

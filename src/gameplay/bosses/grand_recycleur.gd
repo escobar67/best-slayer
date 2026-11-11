@@ -3,7 +3,7 @@ extends "res://src/gameplay/bosses/boss_base.gd"
 ## Phase 1 : Balayage de bras (arc 180°, dos exposé après), Mâchoire (morsure frontale), Rejet (Pétards).
 ## Phase 2 : + Tapis roulants (bandes au sol qui poussent vers lui), Laser de tri (ligne qui tourne, à sauter),
 ##           et des broyeurs au bord de l'arène (rester au centre).
-## Phase 3 : + Grand broyage (aspiration puis onde à sauter) et des Rouillards toutes les 10 s.
+## Phase 3 : + Grand broyage (aspiration puis onde à sauter) et des Faucheurs toutes les 10 s.
 
 var _bands: Array = []
 var _band_left := 0.0
@@ -170,7 +170,7 @@ func _boss_tick(delta: float) -> void:
 			for i in int(boss.get("adds_count", 2)):
 				var pos := global_position + Vector3(6.0 if i == 0 else -6.0, 0.0, 3.0)
 				if director.has_method("spawn_boss_add"):
-					director.call("spawn_boss_add", "rouillard", pos)
+					director.call("spawn_boss_add", "faucheur", pos)
 
 
 func _on_phase_changed(new_phase: int) -> void:

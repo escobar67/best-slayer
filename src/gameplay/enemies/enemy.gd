@@ -1,5 +1,5 @@
 extends "res://src/gameplay/enemies/enemy_base.gd"
-## « Rouillard » : ennemi de corps à corps.
+## « Faucheur » : ennemi de corps à corps.
 ## Il poursuit, PRÉVIENT avant de frapper (il rougit et gonfle), puis bondit.
 ## Contre : esquiver au dash, ou l'interrompre avec le 3e coup du combo (sauf Élite).
 
@@ -29,7 +29,7 @@ func _setup() -> void:
 	hit_radius = float(data.get("hit_radius", 1.3))
 	stop_distance = float(data.get("stop_distance", 1.2))
 	lunge_knockback = float(data.get("knockback", 9.0))
-	# Rouillard Élite (F3) : modificateurs propres au type, dans enemies.json → elite_mods
+	# Faucheur Élite (F3) : modificateurs propres au type, dans enemies.json → elite_mods
 	windup_base *= elite_mod("windup_mult")
 	attack_trigger_range *= elite_mod("trigger_range_mult")
 	hit_radius *= elite_mod("hit_radius_mult")

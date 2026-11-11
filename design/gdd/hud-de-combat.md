@@ -138,7 +138,7 @@ Ce document est lui-même l'exigence d'UI ; maquettes à produire avant impléme
 | CA-06 | R4 | **Étant donné** 12 objets, **quand** on maintient Tab en solo, **alors** le tableau de bord les liste par rareté avec les exemplaires, et le jeu n'est pas en pause. | Intégration — `test_dashboard.gd` |
 | CA-07 | R1 boss | **Étant donné** l'arrivée d'un boss, **quand** il apparaît, **alors** la barre de boss remplace la zone de vague et affiche les marqueurs de phase et la jauge de déséquilibre. | Visuel — capture |
 | CA-08 | R7 | **Étant donné** une défaite par temps écoulé, **quand** l'écran de fin s'affiche, **alors** il indique « Temps écoulé », temps, kills, niveau, vague, et Entrée relance une partie. | Intégration — `test_end_screen.gd` |
-| CA-09 | R3 | **Étant donné** un Rouillard jamais touché, **quand** on le regarde, **alors** pas de barre ; après un coup, sa barre apparaît ; un Élite a toujours sa barre et son affixe. | Logique — `test_enemy_bar_visibility.gd` |
+| CA-09 | R3 | **Étant donné** un Faucheur jamais touché, **quand** on le regarde, **alors** pas de barre ; après un coup, sa barre apparaît ; un Élite a toujours sa barre et son affixe. | Logique — `test_enemy_bar_visibility.gd` |
 
 ## Open Questions
 

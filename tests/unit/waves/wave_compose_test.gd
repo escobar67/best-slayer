@@ -40,17 +40,17 @@ func test_composition_spends_budget_and_respects_shares() -> void:
 		var b: float = director.call("budget", 10)
 		assert_float(total).is_less_equal(b + 0.001)
 		assert_float(total).is_greater(b - 1.5)
-		assert_float(float(by_type.get("cracheur", 0.0))).is_less_equal(0.35 * b + 0.001)
-		assert_float(float(by_type.get("bastion", 0.0))).is_less_equal(0.25 * b + 0.001)
+		assert_float(float(by_type.get("tireur", 0.0))).is_less_equal(0.35 * b + 0.001)
+		assert_float(float(by_type.get("tank", 0.0))).is_less_equal(0.25 * b + 0.001)
 		assert_float(float(by_type.get("petard", 0.0))).is_less_equal(0.25 * b + 0.001)
 
 
 func test_type_unlocks() -> void:
 	for i in 100:
 		for e: Dictionary in director.call("compose_wave", 1, "", 1):
-			assert_str(str(e["type"])).is_equal("rouillard")
+			assert_str(str(e["type"])).is_equal("faucheur")
 		for e: Dictionary in director.call("compose_wave", 5, "", 1):
-			assert_str(str(e["type"])).is_not_equal("bastion")
+			assert_str(str(e["type"])).is_not_equal("tank")
 
 
 func test_no_elites_before_wave_3() -> void:

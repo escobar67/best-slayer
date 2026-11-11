@@ -98,7 +98,7 @@ read its ADR.
 
 ### Forbidden Approaches
 - **Never réimplémenter la vie, le recul ou la mort dans un type d'ennemi** — source: ADR-0003
-- **Never créer une classe par variation (`EliteRouillard`…)** — explosion combinatoire avec les affixes — source: ADR-0003
+- **Never créer une classe par variation (`EliteFaucheur`…)** — explosion combinatoire avec les affixes — source: ADR-0003
 - **Never construire les entités en ECS pur sans base** — trop abstrait pour le besoin — source: ADR-0003
 - **Never détecter un coup par simple distance dans un script d'entité** — source: ADR-0004
 - **Never utiliser des `Area3D` permanentes pour les coups** — signaux en retard d'une image, pas de balayage — source: ADR-0004

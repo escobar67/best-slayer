@@ -8,7 +8,7 @@ verified-by: Juan David
 # IA ennemie
 
 > **Reverse-documented from implementation**, puis étendu : généré par `/design-system` (rétro-documentation) à partir de
-> `enemy_base.gd`, `enemy.gd` (Rouillard), `enemy_ranged.gd` (Cracheur) et `projectile.gd`, le 2026-11-08, complété par les
+> `enemy_base.gd`, `enemy.gd` (Faucheur), `enemy_ranged.gd` (Tireur) et `projectile.gd`, le 2026-11-08, complété par les
 > décisions de l'auteur du même jour (cible par menace, 4 types au MVP, Élites avec un affixe, pas de jetons d'attaque).
 > Quand ce document et le code ne sont pas d'accord, ne pas supposer que le document est l'exigence.
 
@@ -23,7 +23,7 @@ verified-by: Juan David
 
 L'IA ennemie fait vivre les monstres de l'arène : chaque type a un rôle clair, **prévient toujours avant de frapper**
 (préparation visible) et offre au moins un contre de maîtrise (esquive au dash, interruption au finisher, renvoi, contournement).
-MVP : 4 types (Rouillard, Cracheur, Bastion, Pétard) + des Élites plus gros avec **un affixe aléatoire**. En coop,
+MVP : 4 types (Faucheur, Tireur, Tank, Pétard) + des Élites plus gros avec **un affixe aléatoire**. En coop,
 chaque ennemi choisit sa cible par une **menace simple** (le plus proche, avec un bonus pour qui l'a frappé). Tourne
 uniquement sur le serveur.
 
@@ -37,8 +37,8 @@ ressort de Vagues & apparitions (11).
 
 ## Player Fantasy
 
-« Je lis le combat. » Le joueur voit un Rouillard rougir et gonfler, sait qu'il va bondir, l'esquive au dernier moment ou
-le coupe net d'un finisher. Il renvoie l'orbe d'un Cracheur dans un groupe, contourne un Bastion pour le frapper dans le
+« Je lis le combat. » Le joueur voit un Faucheur rougir et gonfler, sait qu'il va bondir, l'esquive au dernier moment ou
+le coupe net d'un finisher. Il renvoie l'orbe d'un Tireur dans un groupe, contourne un Tank pour le frapper dans le
 dos, envoie un Pétard exploser chez ses copains. Quand il encaisse, il sait ce qu'il a raté.
 
 ## Detailed Design
@@ -74,13 +74,13 @@ dos, envoie un Pétard exploser chez ses copains. Quand il encaisse, il sait ce 
 
 | Type | Rôle | Comportement | Attaque (préparation → active → récupération) | Contre de maîtrise |
 |---|---|---|---|---|
-| **Rouillard** (existe) | Corps à corps de base | Poursuit, s'arrête à 1,2 m | Rougit et gonfle 0,55 s → bond à 14 m/s pendant 0,2 s, 15 phys. → 0,7 s | Dash au moment du bond ; finisher pendant la préparation |
-| **Cracheur** (existe) | Tireur | Reste entre 7 et 12 m, tourne autour du héros | S'illumine en vert 0,6 s → orbe lent (11 m/s, 4 s), 10 faille → 0,4 s ; tir toutes les 2,4 s (±20 %) | Se décaler ; traverser au dash ; **renvoyer** l'orbe d'un coup (×1,8 vitesse, ×2 dégâts sur les ennemis) |
-| **Bastion** (nouveau) | Tank à bouclier | Avance lentement face au héros ; bouclier frontal (120°) qui réduit de 80 % les dégâts venant de face | Lève le bouclier 0,8 s → coup de bouclier en cône 90°, 2,2 m, 20 phys., gros recul → **1,0 s dos exposé** | Le contourner ; frapper pendant la récupération ; la **lame boomerang au retour** le touche dans le dos |
+| **Faucheur** (existe) | Corps à corps de base | Poursuit, s'arrête à 1,2 m | Rougit et gonfle 0,55 s → bond à 14 m/s pendant 0,2 s, 15 phys. → 0,7 s | Dash au moment du bond ; finisher pendant la préparation |
+| **Tireur** (existe) | Tireur | Reste entre 7 et 12 m, tourne autour du héros | S'illumine en vert 0,6 s → orbe lent (11 m/s, 4 s), 10 faille → 0,4 s ; tir toutes les 2,4 s (±20 %) | Se décaler ; traverser au dash ; **renvoyer** l'orbe d'un coup (×1,8 vitesse, ×2 dégâts sur les ennemis) |
+| **Tank** (nouveau) | Tank à bouclier | Avance lentement face au héros ; bouclier frontal (120°) qui réduit de 80 % les dégâts venant de face | Lève le bouclier 0,8 s → coup de bouclier en cône 90°, 2,2 m, 20 phys., gros recul → **1,0 s dos exposé** | Le contourner ; frapper pendant la récupération ; la **lame boomerang au retour** le touche dans le dos |
 | **Pétard** (nouveau) | Kamikaze | Fonce (6 m/s) ; à 2,5 m, s'arrête et allume sa mèche | Clignote de plus en plus vite 1,0 s → explosion 3 m, 30 feu, touche **héros et ennemis** → meurt | Le tuer avant la mèche (12 PV) ; s'éloigner au dash ; le **repousser** au finisher dans un groupe d'ennemis |
 
 Précisions : un Pétard tué **pendant** sa mèche explose immédiatement à sa position ; tué avant, il n'explose pas. Le
-bouclier du Bastion ne bloque pas le dos ni les dégâts de zone (explosions, sol en feu).
+bouclier du Tank ne bloque pas le dos ni les dégâts de zone (explosions, sol en feu).
 
 ### Affixes d'Élite (1 tiré parmi 4)
 
@@ -127,13 +127,13 @@ changement date d'au moins **2 s**, sauf si la cible actuelle n'est plus ciblabl
 
 **F2 — Durée de préparation** : `prep = max(base × m_affixe × (1 + u), 0,4 s)`, avec `u` tiré uniformément dans
 [−0,15 ; +0,15] (flux `enemy_ai`) à chaque attaque, `m_affixe = 0,85` pour Rapide (sinon 1). Arrondi au tick.
-*Exemple* : Rouillard Élite Rapide, base 0,55 × 1,4 (Élite) = 0,77 s → × 0,85 = 0,65 s → entre 0,56 et 0,75 s.
+*Exemple* : Faucheur Élite Rapide, base 0,55 × 1,4 (Élite) = 0,77 s → × 0,85 = 0,65 s → entre 0,56 et 0,75 s.
 
 **F3 — Élite** : `PV = PV_type × mult_vague × 5`, `dégâts × 1,5`, `XP × 8`, `kr = 0,7`, taille × 1,6 ; modifs propres au
-Rouillard Élite (existantes) : préparation ×1,4, portée de déclenchement ×1,4, zone ×1,6, bond ×1,1, vitesse ×0,85.
+Faucheur Élite (existantes) : préparation ×1,4, portée de déclenchement ×1,4, zone ×1,6, bond ×1,1, vitesse ×0,85.
 Affixe : `pick` uniforme parmi les 4 dans le flux `spawns`.
 
-**F4 — Bouclier du Bastion** : un dégât est « de face » si l'angle entre l'avant du Bastion et la direction vers la source
+**F4 — Bouclier du Tank** : un dégât est « de face » si l'angle entre l'avant du Tank et la direction vers la source
 est ≤ 60°. Dégât de face, non-zone : `D × 0,2` ; sinon `D` (puis résistances et armure normales, Combat F1).
 
 **F5 — Explosion (Pétard, Instable)** : dégâts pleins dans le rayon, sans atténuation ; l'explosion du Pétard touche aussi
@@ -144,9 +144,9 @@ ou l'a repoussé dans les 2 dernières secondes (pour les effets d'objets et les
 
 | Type | PV | Vitesse (m/s) | Dégâts | Armure | Résistances notables | `kr` | XP |
 |---|---|---|---|---|---|---|---|
-| Rouillard | 30 | 4,0 | 15 phys. | 0 | feu −20 % | 0 | 1 |
-| Cracheur | 20 | 3,5 | 10 faille | 0 | foudre −25 % | 0 | 1 |
-| Bastion | 70 | 2,8 | 20 phys. | 40 | physique +25 % | 0,5 | 3 |
+| Faucheur | 30 | 4,0 | 15 phys. | 0 | feu −20 % | 0 | 1 |
+| Tireur | 20 | 3,5 | 10 faille | 0 | foudre −25 % | 0 | 1 |
+| Tank | 70 | 2,8 | 20 phys. | 40 | physique +25 % | 0,5 | 3 |
 | Pétard | 12 | 6,0 | 30 feu | 0 | feu +50 % | 0 | 1 |
 
 ## Edge Cases
@@ -154,16 +154,16 @@ ou l'a repoussé dans les 2 dernières secondes (pour les effets d'objets et les
 - **Aucun héros ciblable** (tous morts / en réapparition) : les ennemis reviennent vers le centre de l'arène et
   n'attaquent pas ; ils reprennent au retour d'un héros.
 - **Héros invulnérable à l'apparition** : il reste ciblable (pas de « camping »), mais ne prend pas de dégâts.
-- **Cracheur bloqué sans ligne de vue** pendant 3 s : il se déplace vers le point le plus proche qui a une ligne de vue.
+- **Tireur bloqué sans ligne de vue** pendant 3 s : il se déplace vers le point le plus proche qui a une ligne de vue.
 - **Ennemi poussé hors de l'arène** (sous le sol) : tué sans gemme au bout de 1 s sous la limite.
 - **Pétard qui explose sur un Pétard** : réaction en chaîne autorisée, chaque explosion au tick suivant (pas de boucle dans un tick).
 - **Interruption d'un Élite** : jamais (règle 8), même avec un recul énorme.
-- **Orbe renvoyé sur le Cracheur qui l'a tiré** : autorisé, ×2 dégâts.
+- **Orbe renvoyé sur le Tireur qui l'a tiré** : autorisé, ×2 dégâts.
 - **Trop d'ennemis** : au-delà de 60 ennemis vivants, Vagues retarde les apparitions (budget de performance).
 - **Écarts avec le code actuel** : un seul joueur (`get_first_node_in_group("player")`) ; le bond touche par distance,
   pas par zone balayée ; dégâts infligés par `take_hit` sans le pipeline de Combat (types, armure) ; `randf()` global dans
-  le Cracheur ; pas de ligne de vue ; pas de séparation ; Élites sans affixe ; valeurs dans les scripts, pas dans le JSON ;
-  Bastion et Pétard à créer.
+  le Tireur ; pas de ligne de vue ; pas de séparation ; Élites sans affixe ; valeurs dans les scripts, pas dans le JSON ;
+  Tank et Pétard à créer.
 
 ## Dependencies
 
@@ -185,14 +185,14 @@ récupération, zone, dégâts, type) ; signaux `died(enemy, killer)`, `phase_ch
 | Bonus de menace / durée | 6 m / 3 s | 3 – 10 / 2 – 5 | « Celui qui frappe attire » |
 | Hystérésis de cible | 2 m / 2 s | 1 – 4 / 1 – 3 | Stabilité des cibles |
 | Distance de séparation | 1,2 m | 0,8 – 1,6 | Lisibilité des groupes |
-| Bouclier du Bastion | 80 %, 120° | 50 – 90 %, 90 – 150° | Importance du contournement |
+| Bouclier du Tank | 80 %, 120° | 50 – 90 %, 90 – 150° | Importance du contournement |
 | Mèche du Pétard | 1,0 s | 0,7 – 1,4 | Temps pour réagir |
 | Multiplicateurs d'Élite | ×5 / ×1,5 / ×8 | — | Menace et récompense |
 | Plafond d'ennemis vivants | 60 | 40 – 100 | Performance |
 
 ## Visual/Audio Requirements
 
-- Chaque type a une **silhouette** reconnaissable de loin (Bastion large avec bouclier, Pétard petit et rond avec mèche).
+- Chaque type a une **silhouette** reconnaissable de loin (Tank large avec bouclier, Pétard petit et rond avec mèche).
 - Couleur de télégraphe par famille : rouge (corps à corps), vert (tir), orange (feu, explosion), bleu (foudre).
 - Chaque préparation a un son court, distinct par type, audible même dans le chaos.
 - Affixe d'Élite : icône + nom au-dessus de la barre de vie.
@@ -221,18 +221,18 @@ repoussé dans un groupe est un moment « troll » à rendre jouissif.
 | # | Couvre | Critère (**Étant donné** / **Quand** / **Alors**) | Type de test |
 |---|---|---|---|
 | CA-01 | R2, F2 | **Étant donné** 1 000 préparations de chaque type, avec et sans Rapide, **quand** on mesure leur durée, **alors** aucune n'est sous 24 ticks et toutes restent dans base × (1 ± 0,15). | Logique — `test_telegraph.gd` |
-| CA-02 | R3 | **Étant donné** un Rouillard qui bondit à travers un héros, **quand** la phase Active se termine, **alors** le héros a reçu exactement 1 coup ; s'il dashe pendant le bond, 0. | Intégration — `test_melee_hit_once.gd` |
-| CA-03 | R7 | **Étant donné** un Rouillard en préparation, **quand** il reçoit un finisher (K = 12), **alors** il passe en Récupération ; un coup 1 ou 2 ne l'interrompt pas ; un Élite n'est jamais interrompu. | Logique — `test_enemy_interrupt.gd` |
+| CA-02 | R3 | **Étant donné** un Faucheur qui bondit à travers un héros, **quand** la phase Active se termine, **alors** le héros a reçu exactement 1 coup ; s'il dashe pendant le bond, 0. | Intégration — `test_melee_hit_once.gd` |
+| CA-03 | R7 | **Étant donné** un Faucheur en préparation, **quand** il reçoit un finisher (K = 12), **alors** il passe en Récupération ; un coup 1 ou 2 ne l'interrompt pas ; un Élite n'est jamais interrompu. | Logique — `test_enemy_interrupt.gd` |
 | CA-04 | F1 | **Étant donné** A à 5 m et B à 9 m qui a frappé l'ennemi il y a 1 s, **quand** la cible est choisie, **alors** c'est B ; 1 s plus tard A frappe aussi → la cible ne change pas avant 2 s. | Logique — `test_target_threat.gd` |
 | CA-05 | R4 | **Étant donné** la cible en *Réapparition*, **quand** l'ennemi pense, **alors** il change de cible immédiatement ; sans héros ciblable, il revient au centre sans attaquer. | Logique — `test_target_valid.gd` |
-| CA-06 | R5 | **Étant donné** un Cracheur sans ligne de vue, **quand** sa recharge est prête, **alors** il ne tire pas et se repositionne ; avec ligne de vue, il tire. | Intégration — `test_spitter_los.gd` |
-| CA-07 | Cracheur | **Étant donné** un orbe renvoyé, **quand** il touche un ennemi, **alors** dégâts ×2 et vitesse ×1,8 ; il ne touche plus aucun héros. | Logique — `test_reflect.gd` |
-| CA-08 | F4 | **Étant donné** un Bastion, **quand** il reçoit 10 dégâts de face, de dos, puis par une explosion de face, **alors** il subit 2, 10 et 10 (avant armure et résistances). | Logique — `test_bastion_shield.gd` |
+| CA-06 | R5 | **Étant donné** un Tireur sans ligne de vue, **quand** sa recharge est prête, **alors** il ne tire pas et se repositionne ; avec ligne de vue, il tire. | Intégration — `test_spitter_los.gd` |
+| CA-07 | Tireur | **Étant donné** un orbe renvoyé, **quand** il touche un ennemi, **alors** dégâts ×2 et vitesse ×1,8 ; il ne touche plus aucun héros. | Logique — `test_reflect.gd` |
+| CA-08 | F4 | **Étant donné** un Tank, **quand** il reçoit 10 dégâts de face, de dos, puis par une explosion de face, **alors** il subit 2, 10 et 10 (avant armure et résistances). | Logique — `test_tank_shield.gd` |
 | CA-09 | Pétard, F5 | **Étant donné** un Pétard, **quand** il est tué avant sa mèche, **alors** pas d'explosion ; tué pendant, explosion immédiate qui touche héros et ennemis à 3 m (30 feu) et crédite le tueur. | Logique — `test_petard.gd` |
-| CA-10 | R8, F3 | **Étant donné** un Rouillard Élite à la vague 1, **quand** il apparaît, **alors** 150 PV, 22,5 dégâts, 8 XP, taille ×1,6 et exactement 1 affixe affiché. | Logique — `test_elite.gd` |
+| CA-10 | R8, F3 | **Étant donné** un Faucheur Élite à la vague 1, **quand** il apparaît, **alors** 150 PV, 22,5 dégâts, 8 XP, taille ×1,6 et exactement 1 affixe affiché. | Logique — `test_elite.gd` |
 | CA-11 | Affixes | **Étant donné** un Élite Incendiaire puis Instable, **quand** il attaque puis meurt, **alors** un sol en feu de 3 s apparaît (marqué 0,3 s avant) ; l'explosion de foudre arrive 0,8 s après le cercle bleu. | Intégration — `test_affixes.gd` |
 | CA-12 | R9 | **Étant donné** la même graine, **quand** on rejoue 3 vagues avec les mêmes entrées, **alors** les décisions de l'IA (cibles, délais, sens de contournement, affixes) sont identiques ; le lint ne trouve aucun `randf()` dans `src/gameplay/enemies/`. | Intégration — `test_ai_determinism.gd` |
-| CA-13 | R6 | **Étant donné** 20 Rouillards autour d'un héros, **quand** ils poursuivent, **alors** aucune paire de centres n'est à moins de 1,2 m (tolérance 0,1 m) après 1 s. | Intégration — `test_separation.gd` |
+| CA-13 | R6 | **Étant donné** 20 Faucheurs autour d'un héros, **quand** ils poursuivent, **alors** aucune paire de centres n'est à moins de 1,2 m (tolérance 0,1 m) après 1 s. | Intégration — `test_separation.gd` |
 | CA-14 | R11, perf | **Étant donné** 60 ennemis vivants, **quand** on mesure 600 ticks, **alors** l'IA coûte en moyenne < 2 ms par tick sur la machine cible. | Intégration — mesure de performance |
 
 **Classement** : 8 **Logique** et 6 **Intégration**, tous bloquants pour le MVP. Silhouettes, couleurs et sons des
@@ -244,4 +244,4 @@ télégraphes : captures et test de jeu.
    réintroduire une limite (ex. 3 corps-à-corps en préparation par héros).
 2. Indicateur de cible en coop (savoir qui un Élite vise) : utile ou trop chargé ?
 3. Le Pétard repoussé crédite-t-il les kills au héros en PVP (troll de l'équipe adverse) ? À trancher avec Objectifs PVP (23).
-4. Noms définitifs du Bastion et du Pétard (ton sarcastique du jeu).
+4. Noms définitifs du Tank et du Pétard (ton sarcastique du jeu).

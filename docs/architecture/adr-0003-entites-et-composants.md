@@ -69,7 +69,7 @@ Ennemis : `EnemyBase` (vie, recul, états communs, ciblage, mort) avec `_choose_
 
 ### Architecture Diagram
 ```
-EnemyBase ─┬─ Rouillard / Cracheur / Bastion / Pétard
+EnemyBase ─┬─ Faucheur / Tireur / Tank / Pétard
            ├─ BossBase ─ Contremaître / Mère-Crachat / Grand Recycleur
            └─ [composants] AttackRunner, Health, Affix*
 HeroBase = Controller + Health + Stats + Attack/Skill/Ultimate/PassiveComponent
@@ -87,7 +87,7 @@ HeroBase = Controller + Health + Stats + Attack/Skill/Ultimate/PassiveComponent
 ## Alternatives Considered
 
 ### Alternative 1: Héritage profond
-- **Description**: Une classe par variation (EliteRouillard, FastRouillard…)
+- **Description**: Une classe par variation (EliteFaucheur, FastFaucheur…)
 - **Pros**: Familier
 - **Cons**: Explosion combinatoire avec les affixes
 - **Estimated Effort**: Plus élevé
@@ -130,7 +130,7 @@ HeroBase = Controller + Health + Stats + Attack/Skill/Ultimate/PassiveComponent
 - **Network** : aucun impact direct.
 
 ## Migration Plan
-1. Extraire `AttackRunner` et `EnemyAttack` des scripts Rouillard/Cracheur. 2. Découper `player.gd` (contrôleur, santé, kit). 3. Ajouter Bastion et Pétard avec la nouvelle structure.
+1. Extraire `AttackRunner` et `EnemyAttack` des scripts Faucheur/Tireur. 2. Découper `player.gd` (contrôleur, santé, kit). 3. Ajouter Tank et Pétard avec la nouvelle structure.
 
 **Rollback plan** : le découpage se fait composant par composant, chaque étape testée.
 

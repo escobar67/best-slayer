@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## Couvre : GDD IA ennemie CA-02 (R3) — le bond du Rouillard touche 1 fois, 0 si le héros dashe. Story ia-004.
+## Couvre : GDD IA ennemie CA-02 (R3) — le bond du Faucheur touche 1 fois, 0 si le héros dashe. Story ia-004.
 
 const Rng := preload("res://src/core/rng.gd")
 const EnemyTestArena := preload("res://tests/integration/enemies/fixtures/enemy_test_arena.gd")
@@ -21,9 +21,9 @@ func after_test() -> void:
 	Rng.end_match()
 
 
-## Fait bondir un Rouillard placé à 2,5 m et renvoie le nombre de coups reçus par le héros pendant ce bond.
+## Fait bondir un Faucheur placé à 2,5 m et renvoie le nombre de coups reçus par le héros pendant ce bond.
 func _one_lunge(dash: bool) -> int:
-	var e: Node3D = arena.spawn("rouillard", Vector3(0, 0, -2.5))
+	var e: Node3D = arena.spawn("faucheur", Vector3(0, 0, -2.5))
 	var lunges := [0]
 	e.connect("ai_phase_changed", func(p: int, _t: int) -> void:
 		if p == P.ACTIVE:

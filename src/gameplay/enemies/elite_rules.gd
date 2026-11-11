@@ -17,7 +17,7 @@ static func elite_stats(type_data: Dictionary, elite: Dictionary, wave_mult: flo
 	}
 
 
-## Multiplicateur propre au type pour un Élite (ex. "windup_mult" du Rouillard) ; 1 pour un ennemi normal.
+## Multiplicateur propre au type pour un Élite (ex. "windup_mult" du Faucheur) ; 1 pour un ennemi normal.
 static func type_mod(type_data: Dictionary, key: String, is_elite: bool) -> float:
 	if not is_elite:
 		return 1.0

@@ -33,8 +33,8 @@ func _affix_labels(e: Node) -> Array:
 	return e.get_children().filter(func(c: Node) -> bool: return c is Label3D)
 
 
-func test_rule_gives_150_hp_22_5_damage_xp_times_8_for_wave_1_rouillard() -> void:
-	var t: Dictionary = _cfg["types"]["rouillard"]
+func test_rule_gives_150_hp_22_5_damage_xp_times_8_for_wave_1_faucheur() -> void:
+	var t: Dictionary = _cfg["types"]["faucheur"]
 	var s := EliteRules.elite_stats(t, _cfg["elite"], 1.0)
 	assert_float(float(s["health"])).is_equal_approx(150.0, 0.001)
 	assert_float(float(s["damage"])).is_equal_approx(22.5, 0.001)
@@ -43,9 +43,9 @@ func test_rule_gives_150_hp_22_5_damage_xp_times_8_for_wave_1_rouillard() -> voi
 	assert_float(float(s["scale"])).is_equal_approx(1.6, 0.001)
 
 
-func test_spawned_elite_rouillard_matches_ca10() -> void:
+func test_spawned_elite_faucheur_matches_ca10() -> void:
 	var e := _spawn_elite("blinde")
-	var t: Dictionary = _cfg["types"]["rouillard"]
+	var t: Dictionary = _cfg["types"]["faucheur"]
 	assert_float(float(e.get("max_health"))).is_equal_approx(150.0, 0.001)
 	assert_float(float(e.get("health"))).is_equal_approx(150.0, 0.001)
 	assert_float(float(e.get("damage"))).is_equal_approx(22.5, 0.001)
@@ -74,18 +74,18 @@ func test_fallback_affix_is_deterministic_for_same_seed() -> void:
 	assert_str(a).is_equal(b)
 
 
-func test_rouillard_elite_mods_come_from_data() -> void:
+func test_faucheur_elite_mods_come_from_data() -> void:
 	var e := _spawn_elite("blinde")
-	var mods: Dictionary = _cfg["types"]["rouillard"]["elite_mods"]
-	var base: Dictionary = _cfg["types"]["rouillard"]
+	var mods: Dictionary = _cfg["types"]["faucheur"]["elite_mods"]
+	var base: Dictionary = _cfg["types"]["faucheur"]
 	assert_float(float(e.get("windup_base"))).is_equal_approx(float(base["windup"]) * float(mods["windup_mult"]), 0.0001)
 	assert_float(float(e.get("hit_radius"))).is_equal_approx(float(base["hit_radius"]) * float(mods["hit_radius_mult"]), 0.0001)
 
 
 func test_rapide_and_blinde_apply_their_effects() -> void:
 	var r := _spawn_elite("rapide")
-	var mods: Dictionary = _cfg["types"]["rouillard"]["elite_mods"]
-	var expected_speed := float(_cfg["types"]["rouillard"]["speed"]) * 1.35 * float(mods["speed_mult"])
+	var mods: Dictionary = _cfg["types"]["faucheur"]["elite_mods"]
+	var expected_speed := float(_cfg["types"]["faucheur"]["speed"]) * 1.35 * float(mods["speed_mult"])
 	assert_float(float(r.get("move_speed"))).is_equal_approx(expected_speed, 0.0001)
 	assert_float(float(r.get("_prep_mult"))).is_equal_approx(0.85, 0.0001)
 	var b := _spawn_elite("blinde")

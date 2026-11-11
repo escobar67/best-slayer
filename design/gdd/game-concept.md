@@ -70,7 +70,7 @@ connaissance du jeu. Les objets Uniques générés à chaque partie rendent chaq
 - Construire un build autour d'un effet spécial (éclair en chaîne, explosion du finisher, écho de dash…).
 
 ### Core Mechanics (Systems we build)
-Implémentés (`src/`) : déplacement/saut/dash, combo x3, lame boomerang, ennemis télégraphiés (Rouillard, Cracheur,
+Implémentés (`src/`) : déplacement/saut/dash, combo x3, lame boomerang, ennemis télégraphiés (Faucheur, Tireur,
 Élite), vagues, XP et niveaux, choix de 3 objets avec relances, 17 objets + Uniques, interface, effets de feedback.
 Prévus (vision) : hub, plusieurs personnages, boss qui apprennent, mutateurs, événements aléatoires, forge/fusion/
 enchantement/mutation d'objets, monnaies et matériaux, arène procédurale avec seed, coop, PVP par équipes.

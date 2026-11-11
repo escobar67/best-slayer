@@ -65,40 +65,40 @@ func test_compose_1000_waves_10_spends_budget_within_shares() -> void:
 func test_compose_early_waves_respects_unlock_waves() -> void:
 	for i in 200:
 		for e: Dictionary in _compose(1, "", i):
-			assert_str(str(e["type"])).is_equal("rouillard")
+			assert_str(str(e["type"])).is_equal("faucheur")
 		for e: Dictionary in _compose(3, "", i):
 			assert_str(str(e["type"])).is_not_equal("petard")
-			assert_str(str(e["type"])).is_not_equal("bastion")
+			assert_str(str(e["type"])).is_not_equal("tank")
 		for e: Dictionary in _compose(5, "", i):
-			assert_str(str(e["type"])).is_not_equal("bastion")
+			assert_str(str(e["type"])).is_not_equal("tank")
 
 
-func test_horde_only_rouillards_and_petards_with_bigger_budget() -> void:
+func test_horde_only_faucheurs_and_petards_with_bigger_budget() -> void:
 	var b := WaveComposer.budget(8, cfg) * 1.3
 	for i in 200:
 		var spent := _spent(_compose(8, "horde", i))
 		for t in spent:
-			assert_array(["rouillard", "petard"]).contains([t])
+			assert_array(["faucheur", "petard"]).contains([t])
 		assert_float(_sum(spent)).is_between(b - 1.0 + 0.001, b + 0.001)
 
 
-func test_fireworks_puts_sixty_percent_in_petards_rest_rouillards() -> void:
+func test_fireworks_puts_sixty_percent_in_petards_rest_faucheurs() -> void:
 	var b := WaveComposer.budget(8, cfg)
 	for i in 100:
 		var spent := _spent(_compose(8, "feu_artifice", i))
 		assert_float(float(spent.get("petard", 0.0))).is_between(0.6 * b - 1.0, 0.6 * b + 0.001)
-		assert_float(float(spent.get("rouillard", 0.0)) + float(spent.get("petard", 0.0))).is_greater(b - 1.0)
+		assert_float(float(spent.get("faucheur", 0.0)) + float(spent.get("petard", 0.0))).is_greater(b - 1.0)
 		assert_int(spent.size()).is_less_equal(2)
 
 
-func test_guard_half_bastions_rest_cracheurs_budget_09() -> void:
+func test_guard_half_tanks_rest_tireurs_budget_09() -> void:
 	var b := WaveComposer.budget(10, cfg) * 0.9
 	for i in 100:
 		var spent := _spent(_compose(10, "garde", i))
-		assert_float(float(spent.get("bastion", 0.0))).is_between(0.5 * b - 3.0, 0.5 * b + 0.001)
-		assert_float(float(spent.get("cracheur", 0.0))).is_greater(0.0)
+		assert_float(float(spent.get("tank", 0.0))).is_between(0.5 * b - 3.0, 0.5 * b + 0.001)
+		assert_float(float(spent.get("tireur", 0.0))).is_greater(0.0)
 		for t in spent:
-			assert_array(["bastion", "cracheur"]).contains([t])
+			assert_array(["tank", "tireur"]).contains([t])
 		assert_float(_sum(spent)).is_between(b - 1.5, b + 0.001)
 
 

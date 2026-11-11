@@ -1,5 +1,5 @@
 extends "res://src/gameplay/enemies/enemy_base.gd"
-## « Cracheur » : ennemi à distance.
+## « Tireur » : ennemi à distance.
 ## Garde ses distances, s'illumine en vert, puis crache un orbe lent.
 ## Contre : se décaler, traverser l'orbe en dash, ou le RENVOYER d'un coup d'épée
 ## (il fait alors double dégâts aux ennemis).

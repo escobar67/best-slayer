@@ -30,8 +30,8 @@ fichiers dans `assets/audio/`.
 
 ## Player Fantasy
 
-« Je ressens chaque coup et j'entends le danger arriver. » Le « clang » du finisher, le sifflement aigu du Rouillard qui se
-prépare, le « gloup » du Cracheur, la mèche du Pétard qui grésille plus vite ; et l'orchestre qui monte quand l'arène se
+« Je ressens chaque coup et j'entends le danger arriver. » Le « clang » du finisher, le sifflement aigu du Faucheur qui se
+prépare, le « gloup » du Tireur, la mèche du Pétard qui grésille plus vite ; et l'orchestre qui monte quand l'arène se
 remplit.
 
 ## Detailed Design

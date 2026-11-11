@@ -27,7 +27,7 @@
 - [x] CA-05 : sur 10 000 parties simulées (boss après les vagues 8 et 16), jamais deux spéciales d'affilée
 - [x] CA-05 : jamais 6 normales d'affilée à partir de la vague 4 (hors vague d'après-boss, forcée normale)
 - [x] CA-05 : jamais de spéciale avant la vague 4 ni juste après un boss
-- [x] Le type est tiré uniformément parmi les spéciales dont la condition est remplie (Horde ≥ 4, Feu d'artifice = Pétards débloqués, Garde = Bastions débloqués, Chasse ≥ 6)
+- [x] Le type est tiré uniformément parmi les spéciales dont la condition est remplie (Horde ≥ 4, Feu d'artifice = Pétards débloqués, Garde = Tanks débloqués, Chasse ≥ 6)
 - [x] La vague qui suit un boss de mi-parcours est signalée au tirage (`after_boss`)
 
 ---

@@ -48,9 +48,9 @@
 	"telegraph": {
 		"ring_alpha": 0.9,
 		"colors": {
-			"rouillard": "#E0331F",
-			"cracheur": "#6CFF4F",
-			"bastion": "#E0331F",
+			"faucheur": "#E0331F",
+			"tireur": "#6CFF4F",
+			"tank": "#E0331F",
 			"petard": "#FF8A1F",
 			"boss": "#E0331F"
 		},

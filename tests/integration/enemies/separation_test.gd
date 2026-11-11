@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## Couvre : GDD IA ennemie CA-13 (R6) — 20 Rouillards autour d'un héros ne se superposent pas. Story ia-006.
+## Couvre : GDD IA ennemie CA-13 (R6) — 20 Faucheurs autour d'un héros ne se superposent pas. Story ia-006.
 
 const Rng := preload("res://src/core/rng.gd")
 const EnemyTestArena := preload("res://tests/integration/enemies/fixtures/enemy_test_arena.gd")
@@ -26,13 +26,13 @@ func after_test() -> void:
 	Rng.end_match()
 
 
-func test_twenty_rouillards_keep_min_center_distance_after_one_second() -> void:
+func test_twenty_faucheurs_keep_min_center_distance_after_one_second() -> void:
 	var min_dist := float(GameData.load_json("res://assets/data/enemies.json")["ai"]["separation_distance"])
 	var enemies: Array[Node3D] = []
 	for i in 20:
 		var r := 3.0 if i < 10 else 5.0
 		var a := TAU * float(i % 10) / 10.0 + (0.31 if i >= 10 else 0.0)
-		enemies.append(arena.spawn("rouillard", Vector3(cos(a) * r, 0.0, sin(a) * r)))
+		enemies.append(arena.spawn("faucheur", Vector3(cos(a) * r, 0.0, sin(a) * r)))
 	await arena.ticks(TICKS)
 	var pts := PackedVector3Array()
 	for e in enemies:

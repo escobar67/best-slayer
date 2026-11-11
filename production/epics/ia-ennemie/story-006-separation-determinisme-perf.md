@@ -24,7 +24,7 @@
 
 ## Acceptance Criteria
 
-- [x] **CA-13** — 20 Rouillards autour d'un héros : après 1 s de poursuite, aucune paire de centres à moins de
+- [x] **CA-13** — 20 Faucheurs autour d'un héros : après 1 s de poursuite, aucune paire de centres à moins de
       `separation_distance` (1,2 m, tolérance 0,1 m).
 - [x] **CA-12** — même graine, mêmes entrées → mêmes décisions de l'IA (phases et ticks, durées de préparation, sens
       d'orbite, affixes) ; aucun `randf()` / `randi()` / `RandomNumberGenerator.new` dans `src/gameplay/enemies/`.
@@ -81,7 +81,7 @@
   aucun voisin trouvé ; le test d'intégration CA-13 l'a montré (0,80 m) et la mesure de perf était faussement basse.
   Corrigé (tableaux non typés), le test passe (≥ 1,1 m).
 - **Mesure CA-14** (VM Linux de l'agent, Godot 4.7.2 headless en mode debug `-d`, d'autres agents tournant en
-  parallèle) : 60 ennemis **vivants pendant toute la mesure** (Rouillards, Cracheurs, Bastions — sans Pétard, dont les
+  parallèle) : 60 ennemis **vivants pendant toute la mesure** (Faucheurs, Tireurs, Tanks — sans Pétard, dont les
   explosions vident l'arène), 600 ticks en 6 fenêtres : **médiane 1,31 à 1,41 ms/tick** selon les passages (seuil 2 ms ;
   le test retient la médiane des fenêtres pour ne pas échouer sur un pic de charge externe). Première version mesurée
   à 1,89 ms : optimisations faites — contacts de séparation recalculés à 20 Hz (aux ticks de décision) et réappliqués
@@ -91,7 +91,7 @@
   journal identique (phases et ticks, affixes, sens d'orbite, état final du flux `enemy_ai`) ; le dossier
   `src/gameplay/enemies/` ne contient aucun appel de hasard global (vérifié par le test, en plus du lint global
   `tests/unit/rng/rng_lint_test.gd`).
-- **Décisions** : (1) la séparation s'applique aussi pendant le bond (Active) : un Rouillard ne bondit pas à travers un
+- **Décisions** : (1) la séparation s'applique aussi pendant le bond (Active) : un Faucheur ne bondit pas à travers un
   congénère — lisibilité d'abord ; (2) la distance mini est multipliée par la taille de l'Élite (1,92 m autour d'un
   Élite) ; l'anticipation autour d'un Élite est partiellement tronquée par la cellule de 2 m (acceptable) ; (3) la
   graine de 3 vagues complètes du critère est ramenée à une composition fixe de 7 ennemis sur 4 s : les Vagues sont

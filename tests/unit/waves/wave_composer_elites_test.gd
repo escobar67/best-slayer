@@ -77,7 +77,7 @@ func test_elites_have_unlocked_type_and_affix() -> void:
 func test_health_wave_11_gdd_value_gives_66_and_330() -> void:
 	# Valeur du GDD (0,12) : cas limite où le nombre exact est le sujet du test (CA-11)
 	var gdd_cfg := {"health_growth_per_wave": 0.12}
-	var base := float(ecfg["types"]["rouillard"]["health"])
+	var base := float(ecfg["types"]["faucheur"]["health"])
 	var hp := base * WaveComposer.health_multiplier(11, gdd_cfg)
 	assert_float(hp).is_equal_approx(66.0, 0.001)
 	assert_float(hp * float(ecfg["elite"]["health_mult"])).is_equal_approx(330.0, 0.001)

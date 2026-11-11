@@ -36,7 +36,7 @@ d'effets réutilisables (anneau, rayon, chiffre, flash, secousse, arrêt sur ima
 ## Player Fantasy
 
 « Chaque coup claque. » Le finisher fige l'image une fraction de seconde, l'écran tremble, l'ennemi blanchit et vole ; un
-critique affiche un gros chiffre jaune avec un « ! ». Et pourtant, au milieu de tout ça, on voit toujours le Rouillard
+critique affiche un gros chiffre jaune avec un « ! ». Et pourtant, au milieu de tout ça, on voit toujours le Faucheur
 rougir avant de bondir.
 
 ## Detailed Design
@@ -159,7 +159,7 @@ C'est le cœur du « juicy ». Référence : impacts de *Super Smash Bros. Ultim
 | CA-03 | R7, F2 | **Étant donné** 5 coups reçus d'affilée, **quand** on lit le trauma, **alors** il ne dépasse pas 1,0 et revient à 0 en ≤ 0,4 s sans nouveau coup ; avec le réglage à 0 %, le décalage de caméra est nul. | Logique — `test_shake.gd` |
 | CA-04 | R2 | **Étant donné** un coup de feu, de foudre, de faille et un critique physique, **quand** les chiffres apparaissent, **alors** ils sont orange, bleu, violet, et jaune avec « ! ». | Visuel — capture d'écran |
 | CA-05 | R5 | **Étant donné** 8 coups sur la même cible en 0,2 s, **quand** on compte les chiffres, **alors** un seul chiffre affiche la somme. | Logique — `test_number_merge.gd` |
-| CA-06 | R4, F1 | **Étant donné** 40 ennemis, l'ultime et 3 explosions à l'écran, **quand** un Rouillard entre en préparation, **alors** son télégraphe est affiché à 100 % et au-dessus des autres effets, et la charge redescend sous 90 grâce aux réductions. | Visuel — capture + `test_readability_budget.gd` |
+| CA-06 | R4, F1 | **Étant donné** 40 ennemis, l'ultime et 3 explosions à l'écran, **quand** un Faucheur entre en préparation, **alors** son télégraphe est affiché à 100 % et au-dessus des autres effets, et la charge redescend sous 90 grâce aux réductions. | Visuel — capture + `test_readability_budget.gd` |
 | CA-07 | R8 | **Étant donné** le mode photosensibilité, **quand** 10 flashs sont demandés en 1 s, **alors** au plus 3 sont affichés et aucun en plein écran. | Logique — `test_photosensitive.gd` |
 | CA-08 | R9 | **Étant donné** un coéquipier qui frappe à côté de moi, **quand** son finisher touche, **alors** mon écran ne tremble pas. | Intégration — `test_feedback_local.gd` (Alpha) |
 | CA-09 | Edge | **Étant donné** une attaque de boss qui me vise hors champ, **quand** elle se prépare, **alors** une flèche apparaît au bord de l'écran du côté de l'attaque. | Visuel — capture |

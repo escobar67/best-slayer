@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## Couvre : GDD IA ennemie CA-08 (F4) — bouclier du Bastion, avant armure et résistances. Story ia-004.
+## Couvre : GDD IA ennemie CA-08 (F4) — bouclier du Tank, avant armure et résistances. Story ia-004.
 
 const EnemyRules := preload("res://src/gameplay/enemies/enemy_rules.gd")
 const GameData := preload("res://src/core/game_data.gd")
@@ -12,7 +12,7 @@ var _red := 0.8
 
 
 func before_test() -> void:
-	var b: Dictionary = GameData.load_json("res://assets/data/enemies.json")["types"]["bastion"]
+	var b: Dictionary = GameData.load_json("res://assets/data/enemies.json")["types"]["tank"]
 	_half = float(b["shield_half_angle"])
 	_red = float(b["shield_reduction"])
 

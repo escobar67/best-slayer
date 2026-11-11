@@ -46,11 +46,11 @@ ennemi n'apparaisse : s'il se fait encercler, c'est qu'il s'est mal placé.
 
 1. **Une vague = une composition tirée au début.** Au début de la vague `w`, le système calcule son budget `B(w)` (F1), son
    type (normale ou spéciale, F4), puis achète des ennemis avec ce budget (F2). La liste est figée pour la vague.
-2. **Coûts en points** : Rouillard 1, Pétard 1, Cracheur 1,5, Bastion 3. Un point vaut à peu près une gemme d'XP de base,
+2. **Coûts en points** : Faucheur 1, Pétard 1, Tireur 1,5, Tank 3. Un point vaut à peu près une gemme d'XP de base,
    pour rester cohérent avec XP & niveaux (F1 de ce GDD).
-3. **Arrivée progressive des types** : Rouillard dès la vague 1, Cracheur dès la 2, Pétard dès la 4, Bastion dès la 6.
-4. **Règles de mélange** (vagues normales) : au plus 35 % du budget en tireurs (Cracheurs), 25 % en Bastions, 25 % en
-   Pétards ; le reste en Rouillards.
+3. **Arrivée progressive des types** : Faucheur dès la vague 1, Tireur dès la 2, Pétard dès la 4, Tank dès la 6.
+4. **Règles de mélange** (vagues normales) : au plus 35 % du budget en tireurs (Tireurs), 25 % en Tanks, 25 % en
+   Pétards ; le reste en Faucheurs.
 5. **Élites en plus du budget** (F3) : à partir de la vague 3. Elles arrivent dans les **40 derniers pourcents** de la
    file. Leur type (parmi les types débloqués) et leur affixe sont tirés dans `spawns`.
 6. **Plafond d'ennemis vivants** `max_alive(t)` (F5) : passe de 6 à 30 entre 0 et 20 min. Les ennemis restants d'une vague
@@ -76,9 +76,9 @@ ennemi n'apparaisse : s'il se fait encercler, c'est qu'il s'est mal placé.
 
 | Nom (bannière) | Condition | Composition | Particularité |
 |---|---|---|---|
-| **Horde** | dès la vague 4 | Budget ×1,3, uniquement Rouillards et Pétards | Plafond d'ennemis vivants ×1,5 |
-| **Feu d'artifice** | Pétards débloqués | 60 % du budget en Pétards, le reste en Rouillards | Les explosions en chaîne sont la fête |
-| **Garde** | Bastions débloqués | Budget ×0,9 : 50 % Bastions, 50 % Cracheurs | Les tireurs restent derrière les boucliers |
+| **Horde** | dès la vague 4 | Budget ×1,3, uniquement Faucheurs et Pétards | Plafond d'ennemis vivants ×1,5 |
+| **Feu d'artifice** | Pétards débloqués | 60 % du budget en Pétards, le reste en Faucheurs | Les explosions en chaîne sont la fête |
+| **Garde** | Tanks débloqués | Budget ×0,9 : 50 % Tanks, 50 % Tireurs | Les tireurs restent derrière les boucliers |
 | **Chasse à l'Élite** | dès la vague 6 | Budget ×0,5 + 2 Élites en plus | Les Élites arrivent en premier |
 
 ### States and Transitions
@@ -114,7 +114,7 @@ w = 1 → 12 ; w = 8 → 21,1 ; w = 16 → 31,5 ; w = 20 → 36,7.
 par minute. À vérifier par simulation (écart toléré : ±15 % sur `X(t)`).
 
 **F2 — Achat des ennemis** : tant qu'il reste du budget, on tire un type parmi ceux débloqués et autorisés (flux `waves`,
-poids : Rouillard 4, Cracheur 2, Pétard 2, Bastion 1) ; si son coût dépasse le budget restant ou sa part maximale
+poids : Faucheur 4, Tireur 2, Pétard 2, Tank 1) ; si son coût dépasse le budget restant ou sa part maximale
 (règle 4), on le retire du tirage. Quand plus rien n'est achetable, le reste (< 1 point) est perdu. La file est ensuite
 mélangée (`shuffle` du flux `waves`), puis les Élites sont insérées (règle 5).
 
@@ -172,7 +172,7 @@ Dans `assets/data/arena_waves.json` (nouveau schéma) :
 | `budget_base`, `budget_growth` | 12 / 1,3 | 8 – 16 / 0,8 – 2 | Densité et montée |
 | Coûts des types | 1 / 1,5 / 1 / 3 | — | Mélange et XP |
 | Poids des types | 4 / 2 / 2 / 1 | — | Variété |
-| Parts max (tireurs / Bastions / Pétards) | 35 / 25 / 25 % | — | Lisibilité |
+| Parts max (tireurs / Tanks / Pétards) | 35 / 25 / 25 % | — | Lisibilité |
 | Vague de déblocage des types | 1 / 2 / 4 / 6 | — | Apprentissage progressif |
 | Élites `e(w)` | 0,45 + 0,03 w | — | Pics de menace |
 | `max_alive` | 6 → 30 en 20 min | 20 – 40 en fin | Chaos maximal |
@@ -212,7 +212,7 @@ plafond de 60), `design/gdd/xp-et-niveaux.md` (F1 revenu, division par `M(N)`), 
 |---|---|---|---|
 | CA-01 | F1 | **Étant donné** w = 1, 8, 20 en solo, **quand** on calcule le budget, **alors** 12 ; 21,1 ; 36,7. | Logique — `test_budget.gd` |
 | CA-02 | F2, R4 | **Étant donné** 1 000 compositions de la vague 10 (graines différentes), **quand** on les analyse, **alors** coût total ≤ budget et > budget − 1, aucune part ne dépasse sa limite, et chaque type débloqué apparaît au moins une fois sur l'ensemble. | Logique — `test_composition.gd` |
-| CA-03 | R3 | **Étant donné** les vagues 1, 3 et 5, **quand** on compose, **alors** aucune Bastion avant la vague 6, aucun Pétard avant la 4, aucun Cracheur à la vague 1. | Logique — `test_unlocks.gd` |
+| CA-03 | R3 | **Étant donné** les vagues 1, 3 et 5, **quand** on compose, **alors** aucun Tank avant la vague 6, aucun Pétard avant la 4, aucun Tireur à la vague 1. | Logique — `test_unlocks.gd` |
 | CA-04 | F3, R5 | **Étant donné** 10 000 vagues 10 en solo, **quand** on compte les Élites, **alors** moyenne 0,72 ± 0,02, aucune aux vagues 1 et 2, et chaque Élite se trouve dans les 40 derniers pourcents de la file (sauf Chasse à l'Élite). | Logique — `test_elites.gd` |
 | CA-05 | F4 | **Étant donné** 10 000 parties simulées, **quand** on regarde la suite des types, **alors** jamais deux spéciales d'affilée, jamais 6 normales d'affilée à partir de la vague 4, jamais de spéciale avant la vague 4 ni juste après un boss. | Logique — `test_special_waves.gd` |
 | CA-06 | F5, R15 | **Étant donné** t = 0, 10, 20 min en solo puis N = 4 à 20 min, **quand** on calcule le plafond, **alors** 6, 18, 30 puis 60 (plafond global) ; le nombre d'ennemis vivants ne le dépasse jamais. | Logique — `test_max_alive.gd` |
@@ -220,8 +220,8 @@ plafond de 60), `design/gdd/xp-et-niveaux.md` (F1 revenu, division par `M(N)`), 
 | CA-08 | R8 | **Étant donné** une vague complète, **quand** on compte les apparitions, **alors** chaque ennemi a été précédé d'un cercle de 36 ticks à sa position. | Intégration — `test_spawn_marker.gd` |
 | CA-09 | R10, R6 | **Étant donné** une vague dont 5 ennemis restent vivants à 65 s, **quand** la vague suivante commence, **alors** la file restante est annulée, les 5 restent, et les nouvelles apparitions respectent le plafond en les comptant. | Intégration — `test_wave_timeout.gd` |
 | CA-10 | R11 | **Étant donné** l'horloge qui atteint 10:00 en pleine vague, **quand** le boss arrive, **alors** plus aucune apparition jusqu'à sa mort, puis 6 s de pause et la vague suivante. | Intégration — `test_boss_pause.gd` |
-| CA-11 | R12 | **Étant donné** un Rouillard à la vague 11, **quand** il apparaît, **alors** 30 × 2,2 = 66 PV ; en Élite, 330 PV. | Logique — `test_wave_health.gd` |
-| CA-12 | F7 | **Étant donné** N = 3 à la vague 1, **quand** on compose, **alors** budget 26,4 et plafond 13 (round(6 × 2,2)) ; la valeur d'une gemme de Rouillard vaut 1/2,2. | Logique — `test_coop_scaling.gd` |
+| CA-11 | R12 | **Étant donné** un Faucheur à la vague 11, **quand** il apparaît, **alors** 30 × 2,2 = 66 PV ; en Élite, 330 PV. | Logique — `test_wave_health.gd` |
+| CA-12 | F7 | **Étant donné** N = 3 à la vague 1, **quand** on compose, **alors** budget 26,4 et plafond 13 (round(6 × 2,2)) ; la valeur d'une gemme de Faucheur vaut 1/2,2. | Logique — `test_coop_scaling.gd` |
 | CA-13 | R14 | **Étant donné** la même graine, **quand** on joue 10 vagues deux fois avec les mêmes entrées, **alors** compositions, types de vague, Élites, affixes et positions sont identiques ; le lint ne trouve aucun `randf()`/`shuffle()` global dans `src/gameplay/waves/`. | Intégration — `test_wave_determinism.gd` |
 | CA-14 | F1 ↔ XP | **Étant donné** une simulation d'un joueur qui nettoie chaque vague à 80 % de sa durée, **quand** on mesure l'XP cumulée à 3, 10 et 25 min, **alors** elle reste à ±15 % de `X(t)` (XP & niveaux F1). | Intégration — simulation d'équilibrage |
 

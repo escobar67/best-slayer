@@ -37,7 +37,7 @@ func test_killed_before_fuse_does_not_explode() -> void:
 
 func test_killed_during_fuse_explodes_on_heroes_and_enemies_with_credit() -> void:
 	var petard: Node3D = arena.spawn("petard", Vector3(0, 0, -2.0))
-	var neighbour: Node3D = arena.spawn("bastion", Vector3(1.5, 0, -2.0))
+	var neighbour: Node3D = arena.spawn("tank", Vector3(1.5, 0, -2.0))
 	await arena.ticks(2)
 	petard.call("set_phase", P.MOVE)
 	petard.call("set_phase", P.WINDUP)
@@ -48,18 +48,18 @@ func test_killed_during_fuse_explodes_on_heroes_and_enemies_with_credit() -> voi
 	assert_int(arena.hero.hits.size()).is_equal(1)
 	assert_int(int(arena.hero.hits[0]["amount"])).is_equal(30)
 	assert_str(str(arena.hero.hits[0]["type"])).is_equal("feu")
-	# Bastion : dégât de zone (le bouclier ne compte pas), feu non réduit par l'armure → 30
+	# Tank : dégât de zone (le bouclier ne compte pas), feu non réduit par l'armure → 30
 	assert_float(hp_before - float(neighbour.get("health"))).is_equal_approx(30.0, 0.01)
 	assert_object(neighbour.get("killer")).is_same(arena.hero)
 
 
 func test_fuse_runs_out_and_petard_dies_exploding_without_credit() -> void:
 	var petard: Node3D = arena.spawn("petard", Vector3(0, 0, -2.0))
-	var neighbour: Node3D = arena.spawn("bastion", Vector3(1.5, 0, -2.0))
+	var neighbour: Node3D = arena.spawn("tank", Vector3(1.5, 0, -2.0))
 	await arena.ticks(60)  # apparition 0,3 s puis mèche ~1 s
 	await arena.ticks(60)
 	assert_bool(not is_instance_valid(petard) or bool(petard.get("is_dead"))).is_true()
-	# Le Bastion voisin peut aussi frapper le héros (physique) : on ne compte que l'explosion
+	# Le Tank voisin peut aussi frapper le héros (physique) : on ne compte que l'explosion
 	var fire_hits: Array = arena.hero.hits.filter(func(h: Dictionary) -> bool: return h["type"] == "feu")
 	assert_int(fire_hits.size()).is_equal(1)
 	assert_object(neighbour.get("killer")).is_null()

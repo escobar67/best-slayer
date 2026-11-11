@@ -36,9 +36,9 @@ Règle : plus la partie avance, plus **le décor se désature** pour que les eff
   (Fantassin Rouillé : épaulière asymétrique + lame boomerang en croix dans le dos). Proportions stylisées LoL : mains,
   armes et épaules légèrement exagérées, tête un peu plus grande que réaliste.
 - **Ennemis** : la forme dit le rôle.
-  - Corps à corps : formes **pointues / en avant** (Rouillard : dos voûté, bras en lame).
-  - Tireurs : formes **rondes / gonflées** avec un orifice visible (Cracheur : cuve à bouche).
-  - Tanks : formes **carrées / larges** (Bastion : bouclier rectangulaire plus large que lui).
+  - Corps à corps : formes **pointues / en avant** (Faucheur : dos voûté, bras en lame).
+  - Tireurs : formes **rondes / gonflées** avec un orifice visible (Tireur : cuve à bouche).
+  - Tanks : formes **carrées / larges** (Tank : bouclier rectangulaire plus large que lui).
   - Kamikazes : petits, **ronds**, avec un élément qui grésille (Pétard : mèche sur la tête).
 - **Boss** : 3 à 5 fois la taille d'un héros, silhouette en **triangle** stable avec un point faible lumineux.
 - **Décors** : formes **cassées et diagonales** (ruines, poutres tordues), mais un **sol plat et dégagé** au centre de
@@ -50,7 +50,7 @@ Règle : plus la partie avance, plus **le décor se désature** pour que les eff
 | Rôle | Couleur | Hex indicatif | Usage |
 |---|---|---|---|
 | Danger corps à corps | Rouge | `#E0331F` | Télégraphes, cercles d'apparition mêlée, vie basse |
-| Danger à distance | Vert acide | `#6CFF4F` | Orbes, cercles de tireurs, Cracheur |
+| Danger à distance | Vert acide | `#6CFF4F` | Orbes, cercles de tireurs, Tireur |
 | Feu / explosion | Orange | `#FF8A1F` | Pétard, sol en feu, Rouille mordante, ultime du Fantassin |
 | Foudre | Bleu électrique | `#3FA8FF` | Dégâts foudre, affixe Instable |
 | Faille | Violet | `#9B4DFF` | Dégâts faille |
@@ -112,7 +112,7 @@ Règles : les couleurs de danger ne dépassent jamais 5 % de la surface du déco
 | Effets | Particules GPU Godot ; textures d'effets en niveaux de gris teintées par code (couleurs de la section 4) |
 | Interface | PNG/SVG, conçue pour 1920×1080, mise à l'échelle |
 | Audio (rappel) | OGG Vorbis (voir GDD Sons) |
-| Nommage | `snake_case` : `chr_fantassin_rouille.glb`, `enm_rouillard.glb`, `bos_contremaitre.glb`, `env_fonderie_rempart_01.glb`, `vfx_ring.png`, `ui_icon_skill_boomerang.png` |
+| Nommage | `snake_case` : `chr_fantassin_rouille.glb`, `enm_faucheur.glb`, `bos_contremaitre.glb`, `env_fonderie_rempart_01.glb`, `vfx_ring.png`, `ui_icon_skill_boomerang.png` |
 | Dossiers | `assets/models/{characters,enemies,bosses,environment}/`, `assets/textures/`, `assets/vfx/`, `assets/ui/`, `assets/audio/` |
 | Visuels générés par IA | Utilisés comme **concepts et bases** ; chaque asset final est retouché pour respecter silhouette, palette et normes ci-dessus ; outil et droits d'usage commercial notés dans `assets/CREDITS.md` |
 | Performance | 60 i/s sur RTX 4060 en 1080p avec 60 ennemis + effets ; ombres dynamiques limitées à la lumière principale |

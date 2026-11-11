@@ -18,7 +18,7 @@ var source: Node = null
 var team := ""
 ## Touche aussi les alliés (explosion du Pétard)
 var friendly_fire := false
-## Dégâts de zone (ignorés par le bouclier du Bastion)
+## Dégâts de zone (ignorés par le bouclier du Tank)
 var area := false
 ## « Doux » : ni recul, ni invulnérabilité après coup (brûlures, zones persistantes)
 var soft := false

@@ -34,11 +34,13 @@ signal defeat(wave: int, kills: int)
 @export var seed_override := 0
 
 const SCENES := {
-	"rouillard": preload("res://src/gameplay/enemies/enemy.tscn"),
-	"cracheur": preload("res://src/gameplay/enemies/enemy_ranged.tscn"),
-	"bastion": preload("res://src/gameplay/enemies/bastion.tscn"),
+	"faucheur": preload("res://src/gameplay/enemies/enemy.tscn"),
+	"tireur": preload("res://src/gameplay/enemies/enemy_ranged.tscn"),
+	"tank": preload("res://src/gameplay/enemies/tank.tscn"),
 	"petard": preload("res://src/gameplay/enemies/petard.tscn"),
 }
+## Anciens identifiants (avant le 2026-11-11) encore présents dans les parties suspendues.
+const LEGACY_TYPES := {"rouillard": "faucheur", "cracheur": "tireur", "bastion": "tank"}
 const BOSSES := {
 	"contremaitre": "res://src/gameplay/bosses/contremaitre.tscn",
 	"mere_crachat": "res://src/gameplay/bosses/mere_crachat.tscn",
@@ -308,7 +310,7 @@ func _cancel_spawns() -> void:
 
 func _marker_color(type_id: String) -> Color:
 	match type_id:
-		"cracheur": return Color(0.4, 1.0, 0.3, 0.6)
+		"tireur": return Color(0.4, 1.0, 0.3, 0.6)
 		"petard": return Color(1.0, 0.55, 0.1, 0.6)
 	return Color(1.0, 0.2, 0.1, 0.6)
 
@@ -316,7 +318,8 @@ func _marker_color(type_id: String) -> Color:
 func _spawn_enemy(entry: Dictionary, pos: Vector3) -> void:
 	if game_over:
 		return
-	var scene: PackedScene = SCENES.get(str(entry["type"]), SCENES["rouillard"])
+	var type := str(entry["type"])
+	var scene: PackedScene = SCENES.get(LEGACY_TYPES.get(type, type), SCENES["faucheur"])
 	var enemy := scene.instantiate() as Node3D
 	enemy.set("health_multiplier", WaveComposer.health_multiplier(current_wave, cfg))
 	enemy.set("xp_scale", WaveSchedule.xp_scale(XpMath.value_tier(elapsed / 60.0, GameData.get_domain("progression")), _hero_count(), cfg))

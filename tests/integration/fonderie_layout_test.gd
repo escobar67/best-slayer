@@ -13,7 +13,7 @@ var scene: Node3D
 func before_test() -> void:
 	Rng.authority_override = -1
 	scene = (load(SCENE) as PackedScene).instantiate()
-	scene.set("spawn_bastion", false)
+	scene.set("spawn_tank", false)
 	add_child(scene)
 	await get_tree().physics_frame
 	await get_tree().physics_frame

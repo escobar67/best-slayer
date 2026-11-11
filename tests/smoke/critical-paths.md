@@ -13,7 +13,7 @@
 ## Core Mechanic (update per sprint)
 
 4. Le héros se déplace (ZQSD), saute, dashe ; la caméra suit à la souris
-5. Le combo d'épée touche et repousse ; le 3ᵉ coup interrompt un Rouillard en préparation
+5. Le combo d'épée touche et repousse ; le 3ᵉ coup interrompt un Faucheur en préparation
 6. La Lame boomerang touche à l'aller et au retour ; re-clic droit la rappelle
 7. Une montée de niveau ouvre l'offre de 3 objets ; 1/2/3 choisit, R relance
 

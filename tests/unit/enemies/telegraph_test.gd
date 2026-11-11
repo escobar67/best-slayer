@@ -13,7 +13,7 @@ func _cfg() -> Dictionary:
 	return GameData.load_json("res://assets/data/enemies.json")
 
 
-## Base de préparation de chaque type, Élite comprise (préparation ×1,4 du Rouillard Élite).
+## Base de préparation de chaque type, Élite comprise (préparation ×1,4 du Faucheur Élite).
 func _bases(cfg: Dictionary) -> Array:
 	var types: Dictionary = cfg["types"]
 	var out: Array = []
@@ -60,7 +60,7 @@ func test_rounded_to_tick() -> void:
 	assert_float(p * 60.0).is_equal_approx(float(roundi(p * 60.0)), 0.0001)
 
 
-func test_gdd_example_elite_rapide_rouillard_in_range() -> void:
+func test_gdd_example_elite_rapide_faucheur_in_range() -> void:
 	# GDD F2 : 0,55 × 1,4 × 0,85 = 0,65 s → entre 0,56 et 0,75 s
 	var lo := Telegraph.prep_duration(0.55 * 1.4, 0.85, -0.15, 0.4)
 	var hi := Telegraph.prep_duration(0.55 * 1.4, 0.85, 0.15, 0.4)

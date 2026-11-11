@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## Couvre : GDD IA ennemie CA-06 (R5) — le Cracheur ne tire qu'avec une ligne de vue ; CA-07 — orbe renvoyé.
+## Couvre : GDD IA ennemie CA-06 (R5) — le Tireur ne tire qu'avec une ligne de vue ; CA-07 — orbe renvoyé.
 ## Story ia-004.
 
 const Rng := preload("res://src/core/rng.gd")
@@ -32,15 +32,15 @@ func _count_windups(e: Node3D) -> Array:
 
 
 func test_with_line_of_sight_it_fires() -> void:
-	var e: Node3D = arena.spawn("cracheur", Vector3(0, 0, -9))
+	var e: Node3D = arena.spawn("tireur", Vector3(0, 0, -9))
 	var windups := _count_windups(e)
 	await arena.ticks(200)  # premier tir entre 1 et 2 s, préparation ~0,6 s
 	assert_int(windups[0]).is_greater(0)
 
 
 func test_without_line_of_sight_it_holds_fire_and_repositions() -> void:
-	arena.add_box(Vector3(0, 2, -4.5), Vector3(30, 4, 0.6))  # mur entre le Cracheur et le héros
-	var e: Node3D = arena.spawn("cracheur", Vector3(0, 0, -9))
+	arena.add_box(Vector3(0, 2, -4.5), Vector3(30, 4, 0.6))  # mur entre le Tireur et le héros
+	var e: Node3D = arena.spawn("tireur", Vector3(0, 0, -9))
 	var windups := _count_windups(e)
 	await arena.ticks(200)
 	assert_int(windups[0]).is_equal(0)
@@ -80,10 +80,10 @@ func test_reflected_orb_never_hits_a_hero() -> void:
 
 
 func test_reflected_orb_deals_double_damage_to_enemy() -> void:
-	var target: Node3D = arena.spawn("rouillard", Vector3(0, 0, 3))
+	var target: Node3D = arena.spawn("faucheur", Vector3(0, 0, 3))
 	await arena.ticks(2)
 	var before: float = target.get("health")
 	_orb_towards_hero(true)
 	await arena.ticks(40)
-	# 10 × 2 = 20 faille, Rouillard sans résistance à la faille
+	# 10 × 2 = 20 faille, Faucheur sans résistance à la faille
 	assert_float(before - float(target.get("health"))).is_equal_approx(20.0, 0.01)

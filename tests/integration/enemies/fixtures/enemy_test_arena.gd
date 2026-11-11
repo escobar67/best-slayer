@@ -5,9 +5,9 @@ extends Node3D
 const DummyHero := preload("res://tests/integration/enemies/fixtures/dummy_hero.gd")
 
 const SCENES := {
-	"rouillard": "res://src/gameplay/enemies/enemy.tscn",
-	"cracheur": "res://src/gameplay/enemies/enemy_ranged.tscn",
-	"bastion": "res://src/gameplay/enemies/bastion.tscn",
+	"faucheur": "res://src/gameplay/enemies/enemy.tscn",
+	"tireur": "res://src/gameplay/enemies/enemy_ranged.tscn",
+	"tank": "res://src/gameplay/enemies/tank.tscn",
 	"petard": "res://src/gameplay/enemies/petard.tscn",
 }
 

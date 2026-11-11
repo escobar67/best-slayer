@@ -238,4 +238,4 @@ modulate = Color(1, 1, 1, 0.75)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 text = "LA FONDERIE — scène de test  ·  ZQSD : bouger  ·  Souris : caméra  ·  Espace : saut  ·  Shift : dash  ·  Clic G : combo
-B : faire apparaître un Bastion  ·  R : replacer le héros  ·  Échap : libérer la souris"
+B : faire apparaître un Tank  ·  R : replacer le héros  ·  Échap : libérer la souris"

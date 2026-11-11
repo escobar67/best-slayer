@@ -23,7 +23,8 @@ func after_test() -> void:
 	await get_tree().process_frame
 
 
-## Boîtes englobantes (plan XZ) des obstacles de l'arène, sol et murs exclus.
+## Emprises au sol (plan XZ) des obstacles de l'arène, sol et murs exclus : boîte englobante, ou disque pour les
+## plateformes cylindriques (leur boîte déborde aux coins, où l'apparition est pourtant libre).
 func _obstacles() -> Array:
 	var out: Array = []
 	for body in arena.get_children():
@@ -31,14 +32,25 @@ func _obstacles() -> Array:
 			continue
 		for shape_node in body.get_children():
 			if shape_node is CollisionShape3D:
-				var aabb: AABB = (shape_node as CollisionShape3D).shape.get_debug_mesh().get_aabb()
-				aabb.position += (shape_node as Node3D).global_position
+				var shape := (shape_node as CollisionShape3D).shape
+				var at := (shape_node as Node3D).global_position
+				if shape is CylinderShape3D:
+					out.append({"center": at, "radius": (shape as CylinderShape3D).radius})
+					continue
+				var aabb: AABB = shape.get_debug_mesh().get_aabb()
+				aabb.position += at
 				out.append(aabb)
 	return out
 
 
 func _inside_obstacle(p: Vector3, boxes: Array) -> bool:
-	for box: AABB in boxes:
+	for o: Variant in boxes:
+		if o is Dictionary:
+			var c: Vector3 = o["center"]
+			if Vector2(p.x - c.x, p.z - c.z).length() < float(o["radius"]):
+				return true
+			continue
+		var box: AABB = o
 		if p.x > box.position.x and p.x < box.end.x and p.z > box.position.z and p.z < box.end.z:
 			return true
 	return false

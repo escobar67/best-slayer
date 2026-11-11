@@ -31,7 +31,7 @@ jamais laisser un client décider d'un comportement de gameplay ; jamais réimpl
 - [x] Une table de transitions explicite et testée décrit les phases communes *Apparition → Déplacement → Préparation →
       Active → Récupération*, avec *Étourdi* et *Mort* possibles depuis toute phase vivante ; toute transition hors table
       est refusée.
-- [x] Les 4 types (Rouillard, Cracheur, Bastion, Pétard) utilisent ces phases communes au lieu de leurs états propres ;
+- [x] Les 4 types (Faucheur, Tireur, Tank, Pétard) utilisent ces phases communes au lieu de leurs états propres ;
       chaque changement émet `ai_phase_changed(phase, tick)` et mémorise `phase_start_tick`.
 - [x] *Apparition* dure `spawn_time` (0,3 s) sans aucune attaque ni déplacement.
 - [x] `stun(durée)` met un ennemi en *Étourdi* (immobile, sans attaque), puis il revient en *Déplacement*.
@@ -56,7 +56,7 @@ jamais laisser un client décider d'un comportement de gameplay ; jamais réimpl
 ## Files
 
 - src/gameplay/enemies/enemy_phases.gd (nouveau)
-- src/gameplay/enemies/enemy_base.gd, enemy.gd, enemy_ranged.gd, bastion.gd, petard.gd
+- src/gameplay/enemies/enemy_base.gd, enemy.gd, enemy_ranged.gd, tank.gd, petard.gd
 - assets/data/enemies.json
 - tests/unit/enemies/enemy_phases_test.gd (nouveau)
 
@@ -83,11 +83,11 @@ jamais laisser un client décider d'un comportement de gameplay ; jamais réimpl
 - `enemy_base.gd` : `ai_phase`, `phase_time`, `phase_start_tick`, `ticks_alive`, `set_phase()` (refuse et avertit hors
   table), `stun()`, `is_decision_tick()`, crochet `_on_phase_entered()` (efface le télégraphe), garde
   `Rng.is_authority()` en tête de `_physics_process`, sortie d'arène après 1 s sous `out_of_arena_y`.
-- Les 4 types n'ont plus d'enum propre : Rouillard (bond = Active), Cracheur (tir = Active d'un tick), Bastion (coup de
+- Les 4 types n'ont plus d'enum propre : Faucheur (bond = Active), Tireur (tir = Active d'un tick), Tank (coup de
   bouclier = Active de `slam_time`), Pétard (mèche = Préparation, explosion = Active → Mort).
 - Données : `enemies.json` → bloc `ai` (`spawn_time`, `decision_interval`, `out_of_arena_y`, `out_of_arena_delay`) ;
-  valeurs sorties du code : `stop_distance`, `knockback` (Rouillard), `recover`, `first_shot_delay`, `fire_jitter`,
-  `strafe_flip_chance` (Cracheur), `slam_time` (Bastion). `data_manifest.json` exige désormais `enemies.ai`.
+  valeurs sorties du code : `stop_distance`, `knockback` (Faucheur), `recover`, `first_shot_delay`, `fire_jitter`,
+  `strafe_flip_chance` (Tireur), `slam_time` (Tank). `data_manifest.json` exige désormais `enemies.ai`.
 - **Décisions** : (1) signal nommé `ai_phase_changed(phase, tick)` et méthode `set_phase` car `phase_changed`, `state`
   et `_enter` existent déjà dans `boss_base.gd` ; (2) les boss n'utilisent pas l'Apparition/Étourdi communs
   (`_uses_skeleton()` = pas dans le groupe `boss`) pour ne pas décaler leur INTRO ; (3) le rythme de décision compte les

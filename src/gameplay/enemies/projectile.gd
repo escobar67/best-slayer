@@ -2,7 +2,7 @@ extends Node3D
 
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
-## Orbe tiré par un Cracheur. Un coup d'épée du joueur le RENVOIE (vitesse x1,8, dégâts x2).
+## Orbe tiré par un Tireur. Un coup d'épée du joueur le RENVOIE (vitesse x1,8, dégâts x2).
 
 var direction := Vector3.FORWARD
 var speed := 11.0

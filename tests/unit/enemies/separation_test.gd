@@ -5,7 +5,7 @@ const Separation := preload("res://src/gameplay/enemies/separation.gd")
 const GameData := preload("res://src/core/game_data.gd")
 
 const DT := 1.0 / 60.0
-const SPEED := 4.0      # vitesse du Rouillard (m/s)
+const SPEED := 4.0      # vitesse du Faucheur (m/s)
 const STOP := 1.2       # il s'arrête à 1,2 m du héros
 
 

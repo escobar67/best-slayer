@@ -28,7 +28,7 @@ art bible §4 (orange `#FF8A1F`, bleu `#3FA8FF`, violet `#9B4DFF`).
 ## Acceptance Criteria
 
 - [x] CA-04 : feu orange, foudre bleu, faille violet, critique physique jaune avec « ! » ; physique blanc ; gris
-      (`#9AA0A6`) si les dégâts finaux sont < 50 % des dégâts bruts (armure, bouclier du Bastion).
+      (`#9AA0A6`) si les dégâts finaux sont < 50 % des dégâts bruts (armure, bouclier du Tank).
 - [x] CA-05 : 8 coups sur la même cible en 0,2 s → un seul chiffre affichant la somme ; il grossit à chaque coup ajouté
       (+8 %/coup, plafond ×1,6) et repousse sa disparition.
 - [x] Les ennemis (`enemy_base.gd`) passent par `Feedback.number(...)` avec le type et les dégâts bruts du paquet.
@@ -79,4 +79,4 @@ art bible §4 (orange `#FF8A1F`, bleu `#3FA8FF`, violet `#9B4DFF`).
 - **Décisions** : (1) critique prioritaire sur « réduit », lui-même prioritaire sur le type ; (2) un chiffre regroupé
   reste « critique » si l'un des coups l'était ; (3) seuil « fortement réduit » = 50 % (`numbers.reduced_ratio`).
 - À regarder en jeu (Juan David) : arène, frapper un groupe avec le combo puis la lame — un chiffre par ennemi qui
-  grossit, pas de pluie de chiffres ; les coups sur le bouclier du Bastion en gris.
+  grossit, pas de pluie de chiffres ; les coups sur le bouclier du Tank en gris.

@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## Story hud-004 (GDD HUD de combat R3, CA-09) : barre d'un Rouillard jamais touché cachée, visible après un coup ;
+## Story hud-004 (GDD HUD de combat R3, CA-09) : barre d'un Faucheur jamais touché cachée, visible après un coup ;
 ## un Élite a toujours sa barre.
 
 const Rng := preload("res://src/core/rng.gd")
@@ -23,9 +23,9 @@ func after_test() -> void:
 	Rng.end_match()
 
 
-func test_untouched_rouillard_has_no_bar_until_hit() -> void:
+func test_untouched_faucheur_has_no_bar_until_hit() -> void:
 	# Arrange
-	var e: Node3D = arena.spawn("rouillard", Vector3(0, 0, -6.0))
+	var e: Node3D = arena.spawn("faucheur", Vector3(0, 0, -6.0))
 	await arena.ticks(1)
 	var bar: Node3D = e.get("health_bar")
 	assert_bool(bar.visible).is_false()
@@ -38,7 +38,7 @@ func test_untouched_rouillard_has_no_bar_until_hit() -> void:
 
 func test_elite_always_shows_its_bar() -> void:
 	# Arrange / Act
-	var e: Node3D = arena.spawn("rouillard", Vector3(0, 0, -6.0), true, "incendiaire")
+	var e: Node3D = arena.spawn("faucheur", Vector3(0, 0, -6.0), true, "incendiaire")
 	await arena.ticks(1)
 	# Assert
 	assert_bool((e.get("health_bar") as Node3D).visible).is_true()

@@ -20,7 +20,7 @@ func test_crit_uses_crit_damage_stat() -> void:  # CA-09 Stats
 	assert_int(C.resolve_damage(10, 1.0, true, 2.5, 0.0, 0.0, true)).is_equal(25)
 
 
-func test_rouillard_physical_resistance() -> void:  # CA-03
+func test_faucheur_physical_resistance() -> void:  # CA-03
 	assert_int(C.resolve_damage(20, 1.0, false, 2.0, 0.15, 0.0, true)).is_equal(17)
 
 

@@ -65,4 +65,4 @@ Modifie le gameplay (courbe de niveaux). À faire seulement après décision du 
 - Palier de valeur des gemmes (F1) implémenté ; le rythme d'XP suit la table du GDD à ±15 % (test d'équilibrage).
 
 **Écarts / points à suivre :**
-- Paliers de valeur 1 / 1,5 / 2 (au lieu de 1 / 2 / 3 du GDD) et XP de base des ennemis relevée (Rouillard/Cracheur 2, Bastion 5, Pétard 1) pour tenir la courbe ; GDD à aligner.
+- Paliers de valeur 1 / 1,5 / 2 (au lieu de 1 / 2 / 3 du GDD) et XP de base des ennemis relevée (Faucheur/Tireur 2, Tank 5, Pétard 1) pour tenir la courbe ; GDD à aligner.

@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 const Arena := preload("res://src/levels/arena/arena.tscn")
 const Director := preload("res://src/gameplay/waves/wave_manager.gd")
 const Enemy := preload("res://src/gameplay/enemies/enemy.tscn")
-const ENTRY := {"type": "rouillard", "elite": false}
+const ENTRY := {"type": "faucheur", "elite": false}
 const SPAWN_POINT := Vector3(10.0, 0.0, 10.0)
 
 var arena: Node3D
@@ -109,6 +109,6 @@ func test_wave_twenty_leads_to_recycleur_even_before_the_deadline() -> void:
 	assert_int(director.phase).is_equal(Director.Phase.BOSS)
 	assert_str(director.boss.scene_file_path.get_file()).is_equal("grand_recycleur.tscn")
 	assert_str(director.server.result).is_empty()
-	director.spawn_boss_add("rouillard", Vector3(10, 0, 10))
+	director.spawn_boss_add("faucheur", Vector3(10, 0, 10))
 	await get_tree().create_timer(0.2).timeout
 	assert_int(get_tree().get_nodes_in_group("enemy").size()).is_equal(2)

@@ -66,16 +66,16 @@
 ## Completion Notes (2026-11-10, session autonome de Claude)
 
 - `src/gameplay/enemies/telegraph.gd` : `prep_duration()` (F2, arrondi au tick, plancher en ticks entiers) et
-  `interrupts()` (R7). `enemy_base.prep_time()` délègue ; l'interruption est passée du Rouillard à la base
+  `interrupts()` (R7). `enemy_base.prep_time()` délègue ; l'interruption est passée du Faucheur à la base
   (`_take_damage`) et émet `interrupted(enemy)`.
 - Données : `ai.interrupt_threshold` = 10, `petard.interruptible` = false.
-- **Bug trouvé et corrigé** : `bastion.tscn` et `petard.tscn` n'avaient pas d'`enemy_id` → en jeu, Bastions et Pétards
-  prenaient les valeurs du Rouillard (30 PV, 15 dégâts, 0 armure, `kr` 0, mèche = rien de spécifique côté données).
-  Ils ont maintenant leurs valeurs du GDD (Bastion 70 PV / 40 armure / `kr` 0,5 ; Pétard 12 PV / 30 dégâts / 6 m/s).
-  **Effet visible** : Bastions nettement plus résistants, Pétards plus fragiles et plus rapides. Test de régression vu
+- **Bug trouvé et corrigé** : `tank.tscn` et `petard.tscn` n'avaient pas d'`enemy_id` → en jeu, Tanks et Pétards
+  prenaient les valeurs du Faucheur (30 PV, 15 dégâts, 0 armure, `kr` 0, mèche = rien de spécifique côté données).
+  Ils ont maintenant leurs valeurs du GDD (Tank 70 PV / 40 armure / `kr` 0,5 ; Pétard 12 PV / 30 dégâts / 6 m/s).
+  **Effet visible** : Tanks nettement plus résistants, Pétards plus fragiles et plus rapides. Test de régression vu
   en échec avant correction.
 - **Décisions** : (1) la mèche du Pétard n'est pas interruptible : le GDD fait du finisher un moyen de le *repousser*
-  dans un groupe, pas de désamorcer la mèche ; (2) un coup entièrement absorbé par le bouclier du Bastion (0 dégât)
+  dans un groupe, pas de désamorcer la mèche ; (2) un coup entièrement absorbé par le bouclier du Tank (0 dégât)
   n'interrompt pas — Combat ignore les coups à 0 ; il faut frapper de dos ou de côté ; (3) la tolérance d'arrondi au
   tick (±½ tick) est acceptée dans la borne « base × (1 ± 0,15) » de CA-01 ; avec Rapide, la borne vaut
   base × 0,85 × (1 ± 0,15).

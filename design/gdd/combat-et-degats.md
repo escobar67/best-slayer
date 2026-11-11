@@ -174,8 +174,8 @@ reste une compétence).
 | Combattant | Physique | Feu | Foudre | Faille | Armure | `kr` |
 |---|---|---|---|---|---|---|
 | Fantassin Rouillé (héros) | — | 0 | 0 | 0 | 0 | 0 |
-| Rouillard | +0,15 | 0 | −0,25 | 0 | 0 | 0 |
-| Cracheur | 0 | −0,25 | 0 | +0,25 | 0 | 0 |
+| Faucheur | +0,15 | 0 | −0,25 | 0 | 0 | 0 |
+| Tireur | 0 | −0,25 | 0 | +0,25 | 0 | 0 |
 | Élite | profil de base +0,10 partout | | | | 20 | 0,7 |
 
 ## Edge Cases
@@ -266,7 +266,7 @@ Dans `assets/data/` (`combat_attacks.json` pour les attaques, `combat_rules.json
 |---|---|---|
 | CA-01 | F1 | **Étant donné** une base de 10, `damage` 1,0, sans critique, résistance 0 et armure 0, **quand** le coup touche, **alors** le dégât final est 10 ; avec une base à 0, aucun événement n'est émis ; avec un résultat arrondi à 0, le dégât final est 1. |
 | CA-02 | F1 étape 0 | **Étant donné** une cible en dash, en récupération, morte ou alliée, **quand** un coup la croise, **alors** il est ignoré et aucun événement `damage_taken` n'est émis. |
-| CA-03 | F1 étapes 3-4 | **Étant donné** un Rouillard (résistance physique +0,15), **quand** il reçoit 20 dégâts physiques, **alors** le dégât est 17 ; la réduction d'armure ne dépasse jamais 60 %. |
+| CA-03 | F1 étapes 3-4 | **Étant donné** un Faucheur (résistance physique +0,15), **quand** il reçoit 20 dégâts physiques, **alors** le dégât est 17 ; la réduction d'armure ne dépasse jamais 60 %. |
 | CA-04 | F3 | **Étant donné** `attack_speed` 1,0, **quand** le héros enchaîne les coups 1 et 2, **alors** chaque coup dure 14 ticks (3 préparation, 3 active, 8 récupération) ; le finisher dure 40 ticks (22, 4, 14). |
 | CA-05 | F3, F4 | **Étant donné** une attaque active sur 3 ticks, **quand** la zone balaie un arc de 140° sur 2,8 m, **alors** chaque cible est touchée au plus une fois par coup. |
 | CA-06 | F5, F7 | **Étant donné** un ennemi non Élite en préparation, **quand** `K × (1 − kr) ≥ 10`, **alors** sa préparation est interrompue ; un Élite n'est jamais interrompu. |

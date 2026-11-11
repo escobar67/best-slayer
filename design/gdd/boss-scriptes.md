@@ -65,7 +65,7 @@ partie est un vrai combat de fin, pas une vague de plus.
 |---|---|---|---|
 | Charge sur rail | Ligne rouge au sol 0,8 s | Fonce en ligne droite (16 m/s), 30 phys., gros recul ; s'étourdit 1 s s'il heurte un mur | Pas de côté ; l'attirer vers un mur |
 | Coup de marteau | Lève le marteau 0,7 s | Onde de choc en anneau qui s'étend (rayon 2 → 10 m, hauteur 0,5 m), 25 phys. | **Sauter** par-dessus l'anneau ou dasher au travers |
-| Appel au turbin | Siffle 0,6 s | Fait venir 4 Rouillards (6 en phase 2) avec cercles d'apparition | Les nettoyer au combo, marquer pour la lame |
+| Appel au turbin | Siffle 0,6 s | Fait venir 4 Faucheurs (6 en phase 2) avec cercles d'apparition | Les nettoyer au combo, marquer pour la lame |
 | *Phase 2 (≤ 50 %)* | — | Double onde (2 anneaux espacés de 0,5 s), charge suivie d'un coup de marteau | Rythme saut-saut |
 
 **La Mère-Crachat** (mi-parcours, distance) — une cuve vivante qui crache de la faille.

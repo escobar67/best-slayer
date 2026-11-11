@@ -9,12 +9,12 @@ const SEED := 20261110
 const TICKS := 240
 ## Composition fixe : types, positions, Élites (l'Élite sans affixe en reçoit un tiré dans « spawns »)
 const ROSTER := [
-	["rouillard", Vector3(0, 0, -4), false],
-	["rouillard", Vector3(3, 0, -3), false],
-	["rouillard", Vector3(-3, 0, -3), true],
-	["cracheur", Vector3(0, 0, -10), false],
-	["cracheur", Vector3(8, 0, -6), false],
-	["bastion", Vector3(-5, 0, 2), false],
+	["faucheur", Vector3(0, 0, -4), false],
+	["faucheur", Vector3(3, 0, -3), false],
+	["faucheur", Vector3(-3, 0, -3), true],
+	["tireur", Vector3(0, 0, -10), false],
+	["tireur", Vector3(8, 0, -6), false],
+	["tank", Vector3(-5, 0, 2), false],
 	["petard", Vector3(6, 0, 4), false],
 ]
 

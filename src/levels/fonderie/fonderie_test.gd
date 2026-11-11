@@ -1,15 +1,15 @@
 extends Node3D
 ## Scène de test de « La Fonderie », premier biome (moodboard « Arène industrielle »).
 ## Géométrie jouable dans la scène (Geometry), habillage en périphérie (Decor, fonderie_decor.gd).
-## Même héros, même contrôleur et même caméra qu'en partie ; un Bastion sert à vérifier que le héros
+## Même héros, même contrôleur et même caméra qu'en partie ; un Tank sert à vérifier que le héros
 ## et le plus gros ennemi circulent partout (GDD Arène procédurale, règle 4b : passages ≥ 3 m).
 ##
-## Touches de test : B = faire apparaître un Bastion de plus · R = replacer le héros au point d'apparition ·
+## Touches de test : B = faire apparaître un Tank de plus · R = replacer le héros au point d'apparition ·
 ## F6 = Contremaître · F7 = Mère-Crachat · F8 = Grand Recycleur.
 ## Échap = libérer la souris (un clic la reprend).
 
 const Rng := preload("res://src/core/rng.gd")
-const BastionScene := preload("res://src/gameplay/enemies/bastion.tscn")
+const TankScene := preload("res://src/gameplay/enemies/tank.tscn")
 const BOSSES := {
 	KEY_F6: preload("res://src/gameplay/bosses/contremaitre.tscn"),
 	KEY_F7: preload("res://src/gameplay/bosses/mere_crachat.tscn"),
@@ -18,15 +18,15 @@ const BOSSES := {
 
 ## Demi-côté de la cour jouable (face intérieure du muret). 48 × 48 m = 2 304 m² bruts (GDD F1 : 1 400–2 400).
 const HALF := 24.0
-## Largeur minimale d'un passage jouable (héros + Bastion), GDD Arène procédurale règle 4b.
+## Largeur minimale d'un passage jouable (héros + Tank), GDD Arène procédurale règle 4b.
 const MIN_PASSAGE := 3.0
 ## Hauteur maximale d'un obstacle dans la cour (GDD règle 7 : visibilité caméra).
 const MAX_OBSTACLE_HEIGHT := 2.5
 
 ## Le héros ne subit aucun dégât (test de géométrie, pas d'équilibrage).
 @export var hero_invulnerable := true
-## Fait apparaître un Bastion au démarrage, au point d'apparition le plus éloigné du héros.
-@export var spawn_bastion := true
+## Fait apparaître un Tank au démarrage, au point d'apparition le plus éloigné du héros.
+@export var spawn_tank := true
 @export var return_to_menu := false
 
 @onready var player: CharacterBody3D = $Player
@@ -38,8 +38,8 @@ func _ready() -> void:
 	get_tree().paused = false
 	player.set("hub_mode", hero_invulnerable)
 	_reset_hero()
-	if spawn_bastion:
-		get_tree().create_timer(1.0).timeout.connect(_spawn_bastion)
+	if spawn_tank:
+		get_tree().create_timer(1.0).timeout.connect(_spawn_tank)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -57,7 +57,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match key.physical_keycode:
 		KEY_B:
-			_spawn_bastion()
+			_spawn_tank()
 		KEY_R:
 			_reset_hero()
 
@@ -84,8 +84,8 @@ func _reset_hero() -> void:
 	player.velocity = Vector3.ZERO
 
 
-func _spawn_bastion() -> void:
-	_spawn_at_far_marker(BastionScene, self)
+func _spawn_tank() -> void:
+	_spawn_at_far_marker(TankScene, self)
 
 
 func _spawn_test_boss(scene: PackedScene) -> void:

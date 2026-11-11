@@ -1,5 +1,5 @@
 extends "res://src/gameplay/enemies/enemy_base.gd"
-## « Bastion » : tank à bouclier (GDD IA ennemie).
+## « Tank » : tank à bouclier (GDD IA ennemie).
 ## Avance lentement face au héros ; son bouclier frontal réduit fortement les coups venant de face.
 ## Il lève le bouclier puis frappe en cône ; après le coup, il est vulnérable 1 s (bouclier baissé).
 ## Contre : le contourner, frapper pendant sa récupération, la lame boomerang au retour (dans le dos).

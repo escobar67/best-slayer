@@ -34,12 +34,12 @@ func _in_windup(scene: String, elite := false) -> Node3D:
 	return e
 
 
-## Coup venant de derrière (+Z) : le bouclier frontal du Bastion ne l'absorbe pas (un coup absorbé n'interrompt rien).
+## Coup venant de derrière (+Z) : le bouclier frontal du Tank ne l'absorbe pas (un coup absorbé n'interrompt rien).
 func _hit(e: Node3D, kb: float) -> void:
 	Combat.hit(e, 10.0, e.global_position + Vector3(0, 0, 2), kb, {"team": "hero"})
 
 
-func test_finisher_interrupts_rouillard_windup_into_recover() -> void:
+func test_finisher_interrupts_faucheur_windup_into_recover() -> void:
 	var e := _in_windup("res://src/gameplay/enemies/enemy.tscn")
 	_hit(e, FINISHER_KB)
 	assert_int(e.get("ai_phase")).is_equal(P.RECOVER)
@@ -60,9 +60,9 @@ func test_elite_is_never_interrupted() -> void:
 	assert_int(e.get("ai_phase")).is_equal(P.WINDUP)
 
 
-func test_bastion_resists_finisher_but_not_huge_knockback() -> void:
+func test_tank_resists_finisher_but_not_huge_knockback() -> void:
 	# kr 0,5 : 12 × 0,5 = 6 < 10 ; 20 × 0,5 = 10 ≥ 10
-	var e := _in_windup("res://src/gameplay/enemies/bastion.tscn")
+	var e := _in_windup("res://src/gameplay/enemies/tank.tscn")
 	_hit(e, FINISHER_KB)
 	assert_int(e.get("ai_phase")).is_equal(P.WINDUP)
 	_hit(e, 20.0)

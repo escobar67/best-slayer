@@ -10,7 +10,7 @@ var arena: Node3D
 
 func before_test() -> void:
 	arena = Fonderie.instantiate()
-	arena.set("spawn_bastion", false)
+	arena.set("spawn_tank", false)
 	add_child(arena)
 
 

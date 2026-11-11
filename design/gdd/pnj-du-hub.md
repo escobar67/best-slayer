@@ -27,7 +27,7 @@ Chaque PNJ est une station du hub (comme la Garde-robe) avec une **réplique d'a
 1. **Vulcain 2.0** : explique chaque action d'artisanat (forge, fusion, enchantement) avec un exemple chiffré ; ne vend rien.
 2. **Madame Rancune** : cosmétiques et titres (déblocages de la Méta-progression, 18) ; aucune monnaie de jeu n'y est dépensée ; les cosmétiques se débloquent par objectifs.
 3. **Coach Bot-7** : lance le **terrain d'entraînement** : mannequin (déjà au hub), ennemis à la demande (un type à la fois, sans XP ni butin), chrono d'entraînement, aucun effet sur le profil.
-4. **Le Chroniqueur** : lit le profil (parties, victoires, meilleur temps) et commente avec cynisme ; propose le conseil du jour tiré des statistiques (« tu meurs 60 % du temps contre le Bastion »).
+4. **Le Chroniqueur** : lit le profil (parties, victoires, meilleur temps) et commente avec cynisme ; propose le conseil du jour tiré des statistiques (« tu meurs 60 % du temps contre le Tank »).
 5. **Répliques** : 6 à 12 lignes par PNJ et par contexte, jamais deux fois la même d'affilée ; ton sarcastique mais jamais humiliant envers le joueur ou un groupe ; aucune réplique n'est obligatoire (touche pour passer).
 6. **Aucune puissance** : aucun PNJ ne vend, ne donne ni ne conditionne une stat, un objet ou un avantage de partie.
 7. **Interaction** : touche `interact` ; dialogue en bulle courte (≤ 140 caractères par ligne) ; navigation manette.
