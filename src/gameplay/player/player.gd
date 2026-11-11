@@ -9,6 +9,9 @@ const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const Fx := preload("res://src/core/fx.gd")
 const HeroMovement := preload("res://src/gameplay/player/hero_movement.gd")
+const HeroDash := preload("res://src/gameplay/player/hero_dash.gd")
+const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
+const LocalInputScript := preload("res://src/gameplay/player/local_input.gd")
 const RustMarksScript := preload("res://src/gameplay/player/rust_marks.gd")
 const Rng := preload("res://src/core/rng.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
@@ -17,11 +20,14 @@ const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
+const AttackRunner := preload("res://src/gameplay/combat/attack_runner.gd")
+const CombatMath := preload("res://src/gameplay/combat/combat_math.gd")
 
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
 @export var hero_id := "fantassin"
 
-signal dashed
+## Télémétrie (GDD Contrôleur R9) : direction horizontale normalisée du dash
+signal dashed(direction: Vector3)
 signal jumped
 signal landed
 signal attacked(combo_step: int)
@@ -48,8 +54,8 @@ signal ultimate_used
 @export var turn_speed := 14.0
 
 @export_group("Dash")
+## Repli si hero_controller.json est absent ; la durée du dash est en ticks dans les données (dash.duration_ticks)
 @export var dash_speed := 24.0
-@export var dash_duration := 0.16
 @export var dash_cooldown := 0.7
 @export var dash_fov_kick := 12.0
 
@@ -58,8 +64,6 @@ signal ultimate_used
 @export var combo_knockback: Array[float] = [4.0, 4.0, 12.0]
 @export var attack_range := 2.8
 @export var attack_half_angle_deg := 70.0
-@export var attack_duration := 0.24
-@export var combo_window := 0.4
 @export var attack_move_factor := 0.35
 
 @export_group("Compétence : Lame boomerang (clic droit)")
@@ -91,8 +95,19 @@ var inventory := {}
 var specials := {}
 ## Bloc de stats (ADR-0008) : seul point d'entrée pour modifier une stat (objets, niveaux, séries, mutateurs…)
 var stat_block: RefCounted
-## Registre « déjà touché » de l'attaque en cours (ADR-0004)
-var _swing_hits: RefCounted = HitRegistry.new()
+## Coup du combo en cours : phases en ticks et balayage (GDD Combat R4, F3, F4 ; ADR-0004)
+var attack_runner: RefCounted = AttackRunner.new()
+## Orbes déjà renvoyés par le coup en cours
+var _swing_orbs: RefCounted = HitRegistry.new()
+## Phases de base [préparation, active, récupération] (ticks), mises à l'échelle par attack_speed
+var _attack_phases: Array[int] = [3, 3, 8]
+var _finisher_phases: Array[int] = [6, 4, 10]
+var _combo_window_ticks := 24
+var _close_range := 0.4
+var _step_forward := 2.5
+var _finisher_step_forward := 5.0
+## Le retour (son, micro-pause, tremblement) d'un coup n'est joué qu'une fois, au premier tick qui touche
+var _swing_feedback_done := false
 var is_dashing := false
 var is_attacking := false
 
@@ -100,16 +115,35 @@ var _progression: Dictionary
 var _dead := false
 var _hurt_left := 0.0
 var _stagger_left := 0.0
-var _dash_time_left := 0.0
-var _dash_cooldown_left := 0.0
+## Dash en ticks (GDD Contrôleur F4) : durée, recharge, dash aérien unique
+var dash := HeroDash.new()
 var _dash_direction := Vector3.FORWARD
-var _attack_time_left := 0.0
 var _attack_dir := Vector3.FORWARD
 var _attack_buffered := false
 var _combo_step := -1
-var _combo_window_left := 0.0
+## Ticks restants de la fenêtre de combo (ouverte au début de la récupération, F3)
+var _combo_window_left := 0
 var _base_fov := 75.0
 var _was_on_floor := true
+## Coyote time (GDD Contrôleur F7) : ticks depuis la sortie du sol, saut déjà utilisé depuis le dernier contact
+var _air_ticks := 0
+var _jump_spent := false
+var _coyote_ticks := HeroMovement.COYOTE_TICKS
+var _speed_mult_min := HeroMovement.SPEED_MULT_MIN
+var _speed_mult_max := HeroMovement.SPEED_MULT_MAX
+var _stagger_accel_factor := 0.25
+var _fov_lerp_k := 20.0
+var _dash_cfg := {}
+## Entrées (ADR-0010) : la simulation ne lit que des InputFrame. `local_input` n'existe que pour le héros local ;
+## un serveur ou un test pousse des paquets par `push_input_frame`.
+var local_input: Node
+var _input_queue: Array = []
+var _frame: RefCounted = InputFrame.make(0)
+var _tick := 0
+## Mémoire d'entrée (GDD F7) en ticks : un saut ou un dash pressé un peu trop tôt n'est pas perdu
+var _input_buffer_ticks := 7
+var _jump_buffer := 0
+var _dash_buffer := 0
 var _shake := 0.0
 var _body_mat: StandardMaterial3D
 var _slash_pivot: Node3D
@@ -129,9 +163,14 @@ var _damage_taken_acc := 0.0
 
 func _ready() -> void:
 	add_to_group("player")
+	process_physics_priority = -10  # GDD Contrôleur : le héros est traité avant les zones de coup ennemies
 	_setup_input_map()
+	local_input = LocalInputScript.new()
+	local_input.name = "LocalInput"
+	add_child(local_input)
 	shake_strength = 0.35 * float(_setting_gameplay("screen_shake", 1.0))
 	_progression = GameData.get_domain("progression")
+	_load_controller()
 	_load_hero()
 	_build_stat_block()
 	health = max_health
@@ -140,7 +179,7 @@ func _ready() -> void:
 	_base_fov = camera.fov
 	_body_mat = ($Body/Mesh as MeshInstance3D).get_surface_override_material(0) as StandardMaterial3D
 	_build_slash()
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	local_input.call("capture_mouse")
 
 
 ## Hub : aucun dégât subi (GDD Menus & hub R2)
@@ -163,6 +202,9 @@ func _build_stat_block() -> void:
 
 ## F5 (Stats) : les PV actuels suivent le changement de PV max ; un changement de stat ne tue jamais.
 func _on_stat_changed(stat_name: StringName, old_value: float, new_value: float) -> void:
+	if stat_name == &"dash_cooldown_mult":
+		dash.rescale_cooldown(new_value)  # GDD Contrôleur : restant ajusté proportionnellement
+		return
 	if stat_name != &"max_health":
 		return
 	var r := StatFormulas.apply_max_health_change(health, old_value, new_value)
@@ -175,20 +217,37 @@ func special_count(special: String) -> int:
 	return int(specials.get(special, 0))
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	var motion := event as InputEventMouseMotion
-	if motion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var sens: float = _setting_gameplay("mouse_sensitivity", mouse_sensitivity)
-		_rotate_camera(-motion.relative.x * sens, -motion.relative.y * sens)
-	elif event is InputEventMouseButton and event.is_pressed() \
-			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED  # le clic sert juste à reprendre la souris
-	elif event.is_action_pressed("attack"):
+## Pousse un paquet d'entrées (serveur, rejeu, test). Prioritaire sur `local_input` pour le tick suivant.
+func push_input_frame(frame: RefCounted) -> void:
+	_input_queue.append(frame)
+
+
+## Paquet du tick : file injectée d'abord, sinon le héros local.
+func _next_frame() -> RefCounted:
+	if not _input_queue.is_empty():
+		return _input_queue.pop_front()
+	if local_input != null:
+		return local_input.call("build_frame", _tick, pivot.rotation.y)
+	return InputFrame.make(_tick, Vector2.ZERO, pivot.rotation.y)
+
+
+## Applique les boutons du paquet : mémoire d'entrée pour saut et dash, actions de combat.
+func _consume_frame_buttons(frame: RefCounted) -> void:
+	if frame.jump:
+		_jump_buffer = _input_buffer_ticks
+	if frame.dash:
+		_dash_buffer = _input_buffer_ticks
+	if frame.attack:
 		_request_attack()
-	elif event.is_action_pressed("skill"):
+	if frame.skill:
 		_use_skill()
-	elif event.is_action_pressed("ultimate"):
+	if frame.ultimate:
 		_use_ultimate()
+
+
+## Appelé par LocalInput (souris) : rotation de la caméra, locale.
+func rotate_camera(yaw_delta: float, pitch_delta: float) -> void:
+	_rotate_camera(yaw_delta, pitch_delta)
 
 
 func _setting_gameplay(key: String, fallback: Variant) -> Variant:
@@ -208,9 +267,9 @@ func _rotate_camera(yaw_delta: float, pitch_delta: float) -> void:
 
 ## Caméra à la manette (stick droit).
 func _gamepad_look(delta: float) -> void:
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if local_input == null:
 		return
-	var v := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	var v: Vector2 = local_input.call("look_vector")
 	if v.length_squared() < 0.0001:
 		return
 	var sens := float(_setting_gameplay("gamepad_sensitivity", 2.6))
@@ -219,6 +278,10 @@ func _gamepad_look(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_gamepad_look(delta)
+	_tick += 1
+	_frame = _next_frame()
+	_jump_buffer = maxi(_jump_buffer - 1, 0)
+	_dash_buffer = maxi(_dash_buffer - 1, 0)
 	if _dead:
 		velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
@@ -228,28 +291,38 @@ func _physics_process(delta: float) -> void:
 		return
 
 	stat_block.tick()
-	_dash_cooldown_left = maxf(_dash_cooldown_left - delta, 0.0)
+	var dash_ended: bool = dash.tick()
 	_hurt_left = maxf(_hurt_left - delta, 0.0)
 	_stagger_left = maxf(_stagger_left - delta, 0.0)
-	_combo_window_left = maxf(_combo_window_left - delta, 0.0)
+	_combo_window_left = maxi(_combo_window_left - 1, 0)
 	_skill_cooldown_left = maxf(_skill_cooldown_left - delta, 0.0)
 	if _ult_windup_left >= 0.0:
 		_ult_windup_left -= delta
 		if _ult_windup_left < 0.0:
 			_release_ultimate()
+	_consume_frame_buttons(_frame)
 	var input_dir := _get_move_direction()
 
+	if dash_ended:
+		_end_dash()
 	if is_dashing:
-		_process_dash(delta)
+		_process_dash()
 	else:
 		_process_attack(delta)
 		_process_movement(delta, input_dir)
-		if Input.is_action_just_pressed("dash") and _dash_cooldown_left <= 0.0 and _stagger_left <= 0.0:
+		if _dash_buffer > 0 and dash.can_start(is_on_floor(), _stagger_left > 0.0):
+			_dash_buffer = 0
 			_cancel_attack()  # dash-cancel : on garde le combo en cours (technique avancée)
 			_start_dash(input_dir)
 
 	move_and_slide()
 
+	if is_on_floor():
+		_air_ticks = 0
+		_jump_spent = false
+		dash.on_floor_contact()
+	else:
+		_air_ticks += 1
 	if is_on_floor() and not _was_on_floor:
 		_squash(Vector3(1.2, 0.8, 1.2))
 		landed.emit()
@@ -265,24 +338,29 @@ func _physics_process(delta: float) -> void:
 # --- Déplacement --------------------------------------------------------------
 
 func _get_move_direction() -> Vector3:
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	return HeroMovement.camera_relative_direction(input, pivot.rotation.y)
+	return HeroMovement.camera_relative_direction(_frame.move, _frame.camera_yaw)
 
 
 func _process_movement(delta: float, input_dir: Vector3) -> void:
-	if not is_on_floor():
+	var grounded := is_on_floor()
+	if not grounded:
 		velocity.y -= gravity * gravity_multiplier * delta
-	elif Input.is_action_just_pressed("jump") and _stagger_left <= 0.0:
+	# F7 : saut au sol ou dans le coyote time (une seule fois par séquence en l'air)
+	if _jump_buffer > 0 and _stagger_left <= 0.0 \
+			and HeroMovement.can_jump(grounded, _air_ticks, _coyote_ticks, _jump_spent):
 		velocity.y = jump_velocity
+		_jump_spent = true
+		_jump_buffer = 0
 		_squash(Vector3(0.85, 1.2, 0.85))
 		jumped.emit()
 
-	var speed := move_speed * stat("move_speed_mult") * (attack_move_factor if is_attacking else 1.0)
+	var speed := HeroMovement.target_speed(move_speed, stat("move_speed_mult"),
+			attack_move_factor if is_attacking else 1.0, _speed_mult_min, _speed_mult_max)
 	var target := input_dir * speed
-	var accel := acceleration if is_on_floor() else acceleration * air_control
+	var accel := acceleration if grounded else acceleration * air_control
 	if _stagger_left > 0.0:
 		target = Vector3.ZERO
-		accel *= 0.25
+		accel *= _stagger_accel_factor
 	var horizontal := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, accel * delta)
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
@@ -290,18 +368,15 @@ func _process_movement(delta: float, input_dir: Vector3) -> void:
 
 # --- Dash ---------------------------------------------------------------------
 
-func _dash_cooldown_total() -> float:
-	return dash_cooldown * stat("dash_cooldown_mult")
-
-
+## F4 : démarre le dash (le tick de départ compte : 9 ticks à vitesse de dash en tout).
 func _start_dash(input_dir: Vector3) -> void:
-	_dash_direction = input_dir if input_dir.length() > 0.1 else -body.global_basis.z
-	_dash_direction.y = 0.0
-	_dash_direction = _dash_direction.normalized()
+	var dir := input_dir if input_dir.length() > 0.1 else -body.global_basis.z
+	if not dash.try_start(dir, is_on_floor(), _stagger_left > 0.0, stat("dash_cooldown_mult")):
+		return
+	_dash_direction = dash.direction
 	is_dashing = true
+	velocity = dash.dash_velocity()
 	Audio.play("dash", global_position)
-	_dash_time_left = dash_duration
-	_dash_cooldown_left = _dash_cooldown_total()
 	_squash(Vector3(1.25, 0.8, 1.25))
 	# Objet « Dague Phase » : écho qui frappe au point de départ
 	var echo := special_count("dash_echo")
@@ -309,68 +384,89 @@ func _start_dash(input_dir: Vector3) -> void:
 		var radius := ItemDB.special_param("dash_echo", "radius", 2.8)
 		_damage_area(global_position, radius, ItemDB.special_param("dash_echo", "damage", 10.0) * echo, 4.0, "dash_echo")
 		Fx.ring(get_parent(), global_position, radius, Color(0.6, 0.8, 1.0, 0.9))
-	dashed.emit()
+	dashed.emit(_dash_direction)
 
 
-func _process_dash(delta: float) -> void:
-	_dash_time_left -= delta
-	velocity = _dash_direction * dash_speed
-	if _dash_time_left <= 0.0:
-		is_dashing = false
-		velocity = _dash_direction * move_speed * stat("move_speed_mult")
+## Pendant le dash : vitesse fixe, horizontale, sans gravité ni contrôle.
+func _process_dash() -> void:
+	velocity = dash.dash_velocity()
 
 
-# --- Attaque ------------------------------------------------------------------
+## Fin du dash : la vitesse retombe à la vitesse de course dans la direction du dash (pas d'arrêt sec).
+func _end_dash() -> void:
+	is_dashing = false
+	velocity = _dash_direction * HeroMovement.target_speed(move_speed, stat("move_speed_mult"), 1.0,
+			_speed_mult_min, _speed_mult_max)
+
+
+# --- Attaque (combo par phases : GDD Combat R4/R5, F3, F4) ----------------------
 
 func _request_attack() -> void:
 	if _dead or _stagger_left > 0.0:
 		return
-	if is_attacking or is_dashing:
-		_attack_buffered = true  # le clic est gardé en mémoire : l'enchaînement reste fluide
+	# Préparation et phase active : le clic est mémorisé ; en récupération, le coup suivant part tout de suite.
+	if is_dashing or attack_runner.phase == AttackRunner.Phase.WINDUP or attack_runner.phase == AttackRunner.Phase.ACTIVE:
+		_attack_buffered = true
 		return
 	_start_attack()
 
 
 func _start_attack() -> void:
 	_attack_buffered = false
-	if _combo_window_left > 0.0:
+	if _combo_window_left > 0:
 		_combo_step = (_combo_step + 1) % combo_damage.size()
 	else:
 		_combo_step = 0
-	_combo_window_left = 0.0
-	is_attacking = true
+	_combo_window_left = 0
 	var finisher := _is_finisher()
-	_attack_time_left = _attack_duration_now() * (1.4 if finisher else 1.0)
+	# Valeurs figées au début de l'attaque (GDD Combat R6) : durées mises à l'échelle par attack_speed
+	var asp := stat("attack_speed_mult")
+	var phases: Array[int] = []
+	for t in (_finisher_phases if finisher else _attack_phases):
+		phases.append(CombatMath.phase_ticks(t, asp))
+	attack_runner.start(phases, attack_half_angle_deg * 2.0, _combo_step % 2 == 1)
+	_swing_orbs.reset()
+	_swing_feedback_done = false
+	is_attacking = true
 	# On frappe là où regarde la caméra
 	_attack_dir = Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
 	body.rotation.y = pivot.rotation.y
-	velocity += _attack_dir * (5.0 if finisher else 2.5)  # petit pas en avant
+	velocity += _attack_dir * (_finisher_step_forward if finisher else _step_forward)  # petit pas en avant
 	_play_slash()
-	_swing_hits.reset()
-	_deal_attack_hits()
 	attacked.emit(_combo_step)
 
 
+## Durée totale du coup en cours (secondes), pour l'affichage.
 func _attack_duration_now() -> float:
-	return attack_duration / stat("attack_speed_mult")
+	return attack_runner.total_ticks() / 60.0
 
 
-func _process_attack(delta: float) -> void:
-	if not is_attacking:
+func _process_attack(_delta: float) -> void:
+	if not attack_runner.is_busy():
+		is_attacking = false
 		if _attack_buffered:
 			_start_attack()
-		return
-	_attack_time_left -= delta
-	if _attack_time_left <= 0.0:
+		else:
+			return
+	var before: int = attack_runner.phase
+	var ph: int = attack_runner.step()
+	if ph == AttackRunner.Phase.ACTIVE:
+		_deal_attack_hits()
+	elif ph == AttackRunner.Phase.RECOVERY and before != AttackRunner.Phase.RECOVERY:
+		# Début de la récupération : la fenêtre de combo s'ouvre (fermée après le finisher)
+		_combo_window_left = 0 if _is_finisher() else _combo_window_ticks
+		if _attack_buffered:
+			_start_attack()
+	elif ph == AttackRunner.Phase.IDLE:
 		is_attacking = false
-		_combo_window_left = 0.0 if _is_finisher() else combo_window
 		if _attack_buffered:
 			_start_attack()
 
 
 func _cancel_attack() -> void:
-	if is_attacking and not _is_finisher():
-		_combo_window_left = combo_window
+	if attack_runner.is_busy() and not _is_finisher():
+		_combo_window_left = _combo_window_ticks
+	attack_runner.cancel()
 	is_attacking = false
 	_attack_buffered = false
 	if _slash_tween and _slash_tween.is_valid():
@@ -382,14 +478,24 @@ func _is_finisher() -> bool:
 	return _combo_step == combo_damage.size() - 1
 
 
+## Un tick de la phase active : le secteur F4 de ce tick est interrogé (requête de forme), une touche par cible.
 func _deal_attack_hits() -> void:
 	var finisher := _is_finisher()
 	var hit_count := 0
 	var hit_bodies: Array = []
 	var any_crit := false
 	var world := get_world_3d()
-	for node in HitQuery.wedge(world, global_position, _attack_dir, attack_range, attack_half_angle_deg, HitQuery.LAYER_ENEMY, [self]):
-		if not _swing_hits.try_register(node):
+	var sector: Vector2 = attack_runner.current_sector()
+	var half := absf(sector.y - sector.x) * 0.5
+	var sweep_dir := _attack_dir.rotated(Vector3.UP, deg_to_rad((sector.x + sector.y) * 0.5))
+	var candidates: Array = HitQuery.wedge(world, global_position, sweep_dir, attack_range, half, HitQuery.LAYER_ENEMY, [self])
+	if attack_runner.is_first_active_tick():
+		# F4 : une cible collée au héros est touchée dès le premier tick actif
+		candidates.append_array(HitQuery.wedge(world, global_position, _attack_dir, _close_range + 0.4,
+				attack_half_angle_deg, HitQuery.LAYER_ENEMY, [self]))
+	var registry: RefCounted = attack_runner.registry
+	for node: Node3D in candidates:
+		if not registry.try_register(node):
 			continue
 		var crit := Combat.roll_crit(stat("crit_chance"))
 		any_crit = any_crit or crit
@@ -404,14 +510,14 @@ func _deal_attack_hits() -> void:
 		hit_count += 1
 	# Renvoyer les orbes ennemis d'un coup d'épée (zones de détection « orbe » : calque 8)
 	var orb_count := 0
-	for area in HitQuery.wedge(world, global_position, _attack_dir, attack_range + 0.5, minf(attack_half_angle_deg + 15.0, 89.0), HitQuery.LAYER_PROJECTILE, [self]):
+	for area in HitQuery.wedge(world, global_position, sweep_dir, attack_range + 0.5, minf(half + 10.0, 89.0), HitQuery.LAYER_PROJECTILE, [self]):
 		var orb := area.get_parent() as Node3D
-		if orb != null and orb.is_in_group("enemy_projectile"):
+		if orb != null and orb.is_in_group("enemy_projectile") and _swing_orbs.try_register(orb):
 			orb.call("reflect", _attack_dir)
 			orb_count += 1
 	# Objet « Finisher Explosif »
 	var blast := special_count("finisher_blast")
-	if finisher and blast > 0:
+	if finisher and blast > 0 and attack_runner.is_first_active_tick():
 		var center := global_position + _attack_dir * 1.5
 		var radius := ItemDB.special_param("finisher_blast", "radius", 3.5)
 		hit_count += _damage_area(center, radius, ItemDB.special_param("finisher_blast", "damage", 22.0) * blast, 8.0, "finisher_blast")
@@ -425,13 +531,16 @@ func _deal_attack_hits() -> void:
 			_trigger_chain()
 	if hit_count > 0:
 		add_ult_charge(float(hero.get("ultimate", {}).get("gain_hit", 1.0)) * hit_count)
-	if hit_count > 0:
-		Audio.play("finisher" if finisher else "hit", global_position)
 	if orb_count > 0:
 		Audio.play("reflect", global_position)
+	if hit_count > 0 and not _swing_feedback_done:
+		Audio.play("finisher" if finisher else "hit", global_position)
 	if hit_count + orb_count > 0:
+		# Micro-pause à chaque tick qui touche : Feedback prolonge au plus long (F9), sans cumul
 		_hit_stop(Feedback.ms("heavy") if finisher or any_crit else Feedback.ms("hit"), hit_bodies)
-		add_shake(0.5 if finisher else 0.25)
+		if not _swing_feedback_done:
+			add_shake(0.5 if finisher else 0.25)
+		_swing_feedback_done = true
 
 
 ## Options communes des coups du héros (équipe, source, stats d'attaque).
@@ -527,7 +636,7 @@ func _on_boomerang_caught() -> void:
 
 
 func get_dash_cooldown_ratio() -> float:
-	return _dash_cooldown_left / _dash_cooldown_total()
+	return dash.cooldown_ratio()
 
 
 func get_skill_cooldown_ratio() -> float:
@@ -609,7 +718,7 @@ func on_enemy_killed(_enemy: Node3D) -> void:
 	var hourglass := special_count("hourglass")
 	if hourglass > 0:
 		var cut := ItemDB.special_param("hourglass", "cooldown_cut", 0.5) * hourglass
-		_dash_cooldown_left = maxf(_dash_cooldown_left - cut, 0.0)
+		dash.reduce_cooldown(cut)
 		_skill_cooldown_left = maxf(_skill_cooldown_left - cut, 0.0)
 
 
@@ -679,14 +788,18 @@ func _build_slash() -> void:
 func _play_slash() -> void:
 	if _slash_tween and _slash_tween.is_valid():
 		_slash_tween.kill()
-	var side := 1.0 if _combo_step % 2 == 0 else -1.0
+	# Le trait suit le balayage F4 : de droite à gauche (coup 2 inversé), pendant la phase active.
+	var side := -1.0 if _combo_step % 2 == 0 else 1.0
 	var arc := deg_to_rad(attack_half_angle_deg)
+	var ph: Array[int] = attack_runner.phases
 	_slash.scale = Vector3(3.0, 3.0, 1.0) if _is_finisher() else Vector3.ONE
 	_slash_pivot.rotation = Vector3(0.0, arc * side, 0.0)
 	_slash_pivot.visible = true
 	_slash_tween = create_tween()
-	_slash_tween.tween_property(_slash_pivot, "rotation:y", -arc * side, _attack_duration_now() * 0.6) \
+	_slash_tween.tween_interval(ph[0] / 60.0)
+	_slash_tween.tween_property(_slash_pivot, "rotation:y", -arc * side, maxf(ph[1], 2) / 60.0) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_slash_tween.tween_interval(0.05)
 	_slash_tween.tween_callback(func() -> void: _slash_pivot.visible = false)
 
 
@@ -703,7 +816,7 @@ func _update_body_rotation(delta: float, input_dir: Vector3) -> void:
 
 func _update_camera(delta: float) -> void:
 	var target_fov := _base_fov + (dash_fov_kick if is_dashing else 0.0)
-	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-12.0 * delta))
+	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-_fov_lerp_k * delta))
 	_shake = maxf(_shake - delta * 2.5, 0.0)
 	var s := _shake * _shake * shake_strength
 	var cr := Rng.cosmetic()
@@ -777,6 +890,31 @@ func _add_mouse_action(action: StringName, button: MouseButton) -> void:
 	InputMap.action_add_event(action, ev)
 
 
+# --- Réglages communs du contrôleur (assets/data/hero_controller.json) -------------
+
+func _load_controller() -> void:
+	var c := GameData.get_domain("hero_controller")
+	if c.is_empty():
+		return
+	var mv: Dictionary = c.get("movement", {})
+	acceleration = float(mv.get("acceleration", acceleration))
+	air_control = float(mv.get("air_control", air_control))
+	turn_speed = float(mv.get("turn_speed", turn_speed))
+	_speed_mult_min = float(mv.get("speed_mult_min", _speed_mult_min))
+	_speed_mult_max = float(mv.get("speed_mult_max", _speed_mult_max))
+	_stagger_accel_factor = float(mv.get("stagger_accel_factor", _stagger_accel_factor))
+	_input_buffer_ticks = roundi(float((c.get("input", {}) as Dictionary).get("buffer_seconds", 0.12)) * 60.0)
+	var jp: Dictionary = c.get("jump", {})
+	jump_velocity = float(jp.get("velocity", jump_velocity))
+	gravity_multiplier = float(jp.get("gravity_multiplier", gravity_multiplier))
+	_coyote_ticks = int(jp.get("coyote_ticks", _coyote_ticks))
+	var ds: Dictionary = c.get("dash", {})
+	_dash_cfg = ds
+	dash_speed = float(ds.get("speed", dash_speed))
+	dash_fov_kick = float(ds.get("fov_kick_deg", dash_fov_kick))
+	_fov_lerp_k = float(ds.get("fov_lerp_k", _fov_lerp_k))
+
+
 # --- Fiche du héros ---------------------------------------------------------------
 
 func _load_hero() -> void:
@@ -787,6 +925,7 @@ func _load_hero() -> void:
 	max_health = float(st.get("max_health", max_health))
 	move_speed = float(st.get("move_speed", move_speed))
 	dash_cooldown = float(st.get("dash_cooldown", dash_cooldown))
+	dash.configure(_dash_cfg, dash_cooldown)
 	var atk: Dictionary = hero.get("attack", {})
 	if atk.has("combo_damage"):
 		combo_damage.assign(atk["combo_damage"])
@@ -794,14 +933,28 @@ func _load_hero() -> void:
 		combo_knockback.assign(atk["combo_knockback"])
 	attack_range = float(atk.get("range", attack_range))
 	attack_half_angle_deg = float(atk.get("half_angle_deg", attack_half_angle_deg))
-	attack_duration = float(atk.get("duration", attack_duration))
-	combo_window = float(atk.get("combo_window", combo_window))
 	attack_move_factor = float(atk.get("move_factor", attack_move_factor))
+	if atk.has("phases"):
+		_attack_phases = _ticks_array(atk["phases"])
+	if atk.has("finisher_phases"):
+		_finisher_phases = _ticks_array(atk["finisher_phases"])
+	_combo_window_ticks = int(atk.get("combo_window_ticks", _combo_window_ticks))
+	_close_range = float(atk.get("close_range", _close_range))
+	_step_forward = float(atk.get("step_forward", _step_forward))
+	_finisher_step_forward = float(atk.get("finisher_step_forward", _finisher_step_forward))
 	var sk: Dictionary = hero.get("skill", {})
 	skill_cooldown = float(sk.get("cooldown", skill_cooldown))
 	skill_catch_refund = float(sk.get("catch_refund", skill_catch_refund))
 	skill_damage = float(sk.get("damage", skill_damage))
 	skill_range = float(sk.get("range", skill_range))
+
+
+## Tableau JSON (nombres flottants) → durées en ticks entiers.
+static func _ticks_array(values: Array) -> Array[int]:
+	var out: Array[int] = []
+	for v: Variant in values:
+		out.append(int(v))
+	return out
 
 
 # --- Passif : Rouille mordante ---------------------------------------------------------
@@ -916,7 +1069,8 @@ func respawn(at: Vector3, invulnerability: float) -> void:
 	global_position = at
 	velocity = Vector3.ZERO
 	health = max_health
-	_dash_cooldown_left = 0.0
+	dash.reset()
+	is_dashing = false
 	_skill_cooldown_left = 0.0
 	_stagger_left = 0.0
 	_hurt_left = invulnerability

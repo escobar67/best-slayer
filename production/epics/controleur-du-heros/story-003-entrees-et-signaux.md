@@ -1,12 +1,12 @@
 # Story 003: InputFrame, LocalInput et signaux de mouvement
 
 > **Epic**: Contrôleur du héros
-> **Status**: In Progress
+> **Status**: Complete
 > **Layer**: Foundation
 > **Type**: Integration
 > **Estimate**: M (≈ 4 h)
 > **Manifest Version**: 2026-11-08
-> **Last Updated**: 2026-11-08
+> **Last Updated**: 2026-11-11
 
 ## Context
 
@@ -32,8 +32,8 @@
 
 *From GDD `design/gdd/controleur-du-heros.md`, scoped to this story:*
 
-- [ ] Les signaux `jumped`, `dashed(direction)` et `landed` sont émis (CA-09).
-- [ ] `LocalInput` produit un `InputFrame` par tick pour le héros local ; la simulation ne lit jamais `Input.*` (CA-08, partie locale).
+- [x] Les signaux `jumped`, `dashed(direction)` et `landed` sont émis (CA-09).
+- [x] `LocalInput` produit un `InputFrame` par tick pour le héros local ; la simulation ne lit jamais `Input.*` (CA-08, partie locale).
 
 ---
 
@@ -83,7 +83,7 @@ N/A — no qa-lead specs at this tier (lean review mode); implement against the 
 **Required evidence**:
 - Integration: `tests/integration/controller/input_frame_test.gd` OU document de playtest
 
-**Status**: [ ] Not yet created
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-11) — tests/integration/controller/input_frame_test.gd, tests/unit/controller/hero_signals_test.gd
 
 ---
 
@@ -97,3 +97,19 @@ N/A — no qa-lead specs at this tier (lean review mode); implement against the 
 ## Implementation Status
 
 **Fait (2026-11-08)** : les signaux `jumped`, `dashed`, `landed` existent (testé). **Reste** : `dashed(direction)` sans paramètre aujourd'hui ; `InputFrame` / `LocalInput` (ADR-0010) non créés, à faire avec le `MatchServer`.
+
+## Completion Notes (2026-11-11, session autonome de Claude)
+
+- `InputFrame` (`src/gameplay/player/input_frame.gd`) : tick, direction (≤ 1), lacet de caméra, fronts de boutons
+  (saut, dash, attaque, compétence, ultime) ; `to_dict` / `from_dict` compacts (boutons en bits) pour le réseau et le rejeu.
+- `LocalInput` (`src/gameplay/player/local_input.gd`, enfant créé par le héros) : **seul script du gameplay qui lit `Input`**
+  (test-lint `test_simulation_never_reads_input_singleton`). Il mémorise les appuis entre deux ticks, gère la capture de
+  la souris (le clic de recapture ne déclenche pas d'attaque) et la caméra (souris, stick droit).
+- `player.gd` : un paquet par tick (`_next_frame`) ; `push_input_frame(frame)` permet au serveur, aux rejeux et aux tests
+  d'injecter des entrées. Attaque, compétence et ultime passent aussi par le paquet (≤ 1 tick de décalage).
+- **Mémoire d'entrée (F7)** pour le saut et le dash : 7 ticks (0,12 s, `hero_controller.json` → `input.buffer_seconds`).
+  **Écart assumé** : le GDD parle de « temps réel » parce que l'ancien hit-stop ralentissait `Engine.time_scale` ;
+  depuis l'ADR-0005 le hit-stop ne ralentit plus la simulation, la mémoire en ticks est donc équivalente et rejouable.
+- `dashed(direction: Vector3)` émis avec la direction normalisée du dash.
+- Priorité physique du héros `-10` (GDD, cas « dash au même tick qu'un coup ennemi »).
+- **Reste (Alpha)** : `MatchServer.submit_input` et la prédiction / réconciliation à 2 joueurs (hors périmètre de la story).

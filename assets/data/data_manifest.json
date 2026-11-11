@@ -9,6 +9,7 @@
 		"enemies": "enemies.json",
 		"bosses": "bosses.json",
 		"hero_fantassin": "heroes/fantassin.json",
+		"hero_controller": "hero_controller.json",
 		"audio": "audio.json",
 		"feedback": "feedback.json"
 	},
@@ -49,6 +50,12 @@
 			"skill": "dictionary",
 			"passive": "dictionary",
 			"ultimate": "dictionary"
+		},
+		"hero_controller": {
+			"movement": "dictionary",
+			"jump": "dictionary",
+			"dash": "dictionary",
+			"input": "dictionary"
 		},
 		"audio": {
 			"events": "dictionary",
