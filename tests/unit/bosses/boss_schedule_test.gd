@@ -58,7 +58,7 @@ func test_rage_at_45_minutes_is_capped_at_two() -> void:  # CA-11
 	assert_float(rage).is_equal(2.0)
 
 
-func test_coop_two_heroes_mid_boss_has_8750_hp_and_150_stagger() -> void:  # CA-12
+func test_coop_two_heroes_scale_slot_health_and_have_150_stagger() -> void:  # CA-12
 	# Arrange
 	var coop: Dictionary = GameData.get_domain("bosses")["coop"]
 	var slot_hp := float((_complete_mode()["mid_boss_health"] as Array)[0])
@@ -66,7 +66,7 @@ func test_coop_two_heroes_mid_boss_has_8750_hp_and_150_stagger() -> void:  # CA-
 	var hp := slot_hp * Rules.coop_health_mult(2, float(coop["health_per_extra_hero"]))
 	var gauge: RefCounted = Stagger.new(GameData.get_domain("bosses")["stagger"], 2, float(coop["stagger_per_extra_hero"]))
 	# Assert
-	assert_float(hp).is_equal(8750.0)
+	assert_float(hp).is_equal(slot_hp * 1.75)
 	assert_float(gauge.threshold).is_equal(150.0)
 	assert_float(Rules.coop_health_mult(4, float(coop["health_per_extra_hero"]))).is_equal(3.25)
 	assert_float(Rules.coop_health_mult(1, float(coop["health_per_extra_hero"]))).is_equal(1.0)

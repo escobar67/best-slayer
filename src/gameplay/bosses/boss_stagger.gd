@@ -39,9 +39,9 @@ func _init(cfg: Dictionary = {}, heroes: int = 1, per_extra_hero: float = 0.5) -
 		"normal": float(cfg.get("gain_normal", 1.0)),
 		"finisher": float(cfg.get("gain_finisher", 8.0)),
 		"blade": float(cfg.get("gain_blade", 3.0)),
-		"blade_back": float(cfg.get("gain_blade_back", 6.0)),
+		"blade_back": float(cfg.get("gain_blade_back", cfg.get("gain_blade_rear", 6.0))),
 		"reflect": float(cfg.get("gain_reflect", 25.0)),
-		"reflect_giant": float(cfg.get("gain_reflect_giant", 35.0)),
+		"reflect_giant": float(cfg.get("gain_reflect_giant", cfg.get("gain_giant_reflect", 35.0))),
 	}
 
 
@@ -70,7 +70,7 @@ func gain_for(tag: String, from_back: bool) -> float:
 			return gains["blade_back"] if from_back else gains["blade"]
 		"reflect":
 			return gains["reflect"]
-		"reflect_giant":
+		"reflect_giant", "giant_reflect":
 			return gains["reflect_giant"]
 	return gains["normal"]
 
@@ -97,7 +97,7 @@ func add_hit(tag: String, from_back: bool = false) -> bool:
 
 
 ## Avance d'un tick. Renvoie true au tick où l'Étourdi se termine (la jauge revient alors à 0).
-func tick() -> bool:
+func tick(allow_decay := true) -> bool:
 	if is_stunned():
 		stun_left -= 1
 		if stun_left <= 0:
@@ -106,6 +106,6 @@ func tick() -> bool:
 			return true
 		return false
 	_ticks_since_hit += 1
-	if _ticks_since_hit > decay_delay_ticks:
+	if allow_decay and _ticks_since_hit > decay_delay_ticks:
 		value = maxf(value - decay_per_tick, 0.0)
 	return false

@@ -9,7 +9,26 @@ signal boss_health_changed(current: float, maximum: float)
 signal stagger_changed(value: float, maximum: float)
 signal phase_changed(phase: int)
 
-enum State { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED }
+enum State { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED, REPOSITION }
+
+signal staggered
+
+const BossRules := preload("res://src/gameplay/bosses/boss_rules.gd")
+const BossAttackSelector := preload("res://src/gameplay/bosses/boss_attack_selector.gd")
+const BossPhases := preload("res://src/gameplay/bosses/boss_phases.gd")
+const BossStagger := preload("res://src/gameplay/bosses/boss_stagger.gd")
+
+var phases: RefCounted
+var stagger_gauge: RefCounted
+var selector: RefCounted
+var phase_change_cfg := {}
+var coop_cfg := {}
+var selection_cfg := {}
+var _last_stagger_sent := -1.0
+var _state_ticks := 0
+var _windup_ticks := 30
+var _recover_override_ticks := -1
+var _push_ticks_left := 0
 
 ## Clé dans assets/data/bosses.json
 @export var boss_id := "contremaitre"
@@ -17,15 +36,18 @@ enum State { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED }
 var boss := {}
 var stagger_cfg := {}
 var state := State.INTRO
-var phase := 1
-var stagger := 0.0
-var _state_time := 0.0
+var phase: int:
+	get: return int(phases.get("phase")) if phases else 1
+	set(value):
+		if phases:
+			phases.set("phase", clampi(value, 1, phases.phase_count()))
+var stagger: float:
+	get: return float(stagger_gauge.get("value")) if stagger_gauge else 0.0
+var _state_time: float:
+	get: return float(_state_ticks) / float(BossRules.TICKS_PER_SECOND)
 var _attack := ""
 var _attack_cfg := {}
-var _last_attacks: Array[String] = []
-var _cooldowns := {}
 var _windup := 0.8
-var _recover_override := -1.0
 ## Multiplicateur de dégâts du créneau (boss de 20:00 : ×1,4)
 var damage_scale := 1.0
 var arena_edge := 30.0
@@ -36,7 +58,15 @@ func _setup() -> void:
 	var all := GameData.get_domain("bosses")
 	boss = all.get(boss_id, {})
 	stagger_cfg = all.get("stagger", {})
-	max_health = float(boss.get("health", 4000.0)) * health_multiplier
+	selection_cfg = all.get("selection", {})
+	selector = BossAttackSelector.new(boss.get("attacks", {}), selection_cfg)
+	phase_change_cfg = all.get("phase_change", {})
+	coop_cfg = all.get("coop", {})
+	phases = BossPhases.new(phase_thresholds())
+	stagger_gauge = BossStagger.new(stagger_cfg, hero_count(), float(coop_cfg.get("stagger_per_extra_hero", 0.5)))
+	# F1 (créneau, via health_multiplier) × F4 (coop : +75 % par héros en plus)
+	max_health = float(boss.get("health", 4000.0)) * health_multiplier \
+			* BossRules.coop_health_mult(hero_count(), float(coop_cfg.get("health_per_extra_hero", 0.75)))
 	health = max_health
 	move_speed = float(boss.get("speed", 3.0))
 	xp_value = roundi(float(boss.get("xp", 40)) * xp_scale)
@@ -111,96 +141,34 @@ func phase_thresholds() -> Array:
 # --- Boucle ---------------------------------------------------------------------------------------
 
 func _think(delta: float) -> Vector3:
-	_state_time += delta
-	for k: String in _cooldowns.keys():
-		_cooldowns[k] = maxf(float(_cooldowns[k]) - delta, 0.0)
-	if state not in [State.STUNNED, State.WINDUP, State.ACTIVE]:
-		_set_stagger(stagger - float(stagger_cfg.get("decay_per_s", 5.0)) * delta)
-	_boss_tick(delta)
-	_update_shockwaves(delta)
-	var to_player := player_offset()
-	var dist := to_player.length()
-	match state:
-		State.INTRO:
-			if _state_time >= float(boss.get("intro_time", 2.0)):
-				_enter(State.CHOOSE)
-		State.TRANSITION:
-			if _state_time >= float(boss.get("phase_transition", 1.5)):
-				_enter(State.CHOOSE)
-		State.STUNNED:
-			body.rotation.z = sin(_state_time * 12.0) * 0.08
-			if _state_time >= float(stagger_cfg.get("stun_time", 3.0)):
-				body.rotation.z = 0.0
-				_set_stagger(0.0)
-				if not _advance_phase_if_ready():
-					_enter(State.CHOOSE)
-		State.CHOOSE:
-			if not has_target():
-				return Vector3.ZERO
-			face(to_player, delta)
-			_choose_attack(dist)
-			if _attack == "":
-				return _idle_move(to_player, dist)
-		State.WINDUP:
-			var t := clampf(_state_time / _windup, 0.0, 1.0)
-			set_glow(t * 4.0)
-			_windup_visual(t, delta, to_player)
-			if _state_time >= _windup:
-				set_glow(0.0)
-				body.scale = Vector3.ONE
-				_recover_override = -1.0
-				if _on_release(_attack):
-					_enter(State.ACTIVE)
-				else:
-					_enter(State.RECOVER)
-		State.ACTIVE:
-			return _active_tick(delta)
-		State.RECOVER:
-			var rec := _recover_override if _recover_override >= 0.0 else float(_attack_cfg.get("recover", 1.0))
-			if _state_time >= rec * pow(0.8, phase - 1):
-				_enter(State.CHOOSE)
-	return Vector3.ZERO
+	var desired := Vector3.ZERO
+	for tick in maxi(BossRules.to_ticks(delta), 1):
+		desired = _tick_boss(1.0 / float(BossRules.TICKS_PER_SECOND))
+	return desired
 
 
 func finish_active(recover_override := -1.0) -> void:
-	_recover_override = recover_override
-	_enter(State.RECOVER)
+	_recover_override_ticks = BossRules.to_ticks(recover_override) if recover_override >= 0.0 else -1
+	_end_attack()
 
 
 ## F3 — tirage pondéré, poids ×0,5 pour la dernière attaque, jamais 3 fois de suite.
 func _choose_attack(dist: float) -> void:
-	var attacks: Dictionary = boss.get("attacks", {})
-	var options: Array = []
-	var weights: Array = []
-	for key: String in attacks:
-		if int((attacks[key] as Dictionary).get("min_phase", 1)) > phase:
-			continue
-		if float(_cooldowns.get(key, 0.0)) > 0.0 or not _can_use(key, dist):
-			continue
-		if _last_attacks.size() >= 2 and _last_attacks[-1] == key and _last_attacks[-2] == key:
-			continue
-		var w := float((attacks[key] as Dictionary).get("weight", 1))
-		if not _last_attacks.is_empty() and _last_attacks[-1] == key:
-			w *= 0.5
-		options.append(key)
-		weights.append(w)
+	var options: Array = selector.ready_attacks(phase, dist).filter(func(id: String) -> bool: return _can_use(id, dist))
 	if options.is_empty():
 		_attack = ""
 		return
+	var weights: Array = options.map(func(id: String) -> float: return selector.weight_of(id))
 	_begin_attack(str(Rng.stream("boss").pick_weighted_values(options, weights)))
 
 
-func _begin_attack(attack_id: String) -> void:
-	var attacks: Dictionary = boss.get("attacks", {})
-	_attack = attack_id
-	_attack_cfg = attacks[_attack]
-	_last_attacks.append(_attack)
-	if _last_attacks.size() > 3:
-		_last_attacks.pop_front()
-	if _attack_cfg.has("cooldown"):
-		_cooldowns[_attack] = float(_attack_cfg["cooldown"])
-	var min_t := float(GameData.get_domain("bosses").get("min_telegraph", 0.5))
-	_windup = maxf(float(_attack_cfg.get("windup", 0.7)), min_t)
+func _begin_attack(id: String) -> void:
+	selector.record(id)
+	_attack = id
+	_attack_cfg = (boss.get("attacks", {}) as Dictionary)[id]
+	_windup_ticks = BossRules.telegraph_ticks(float(_attack_cfg.get("windup", 0.7)),
+			float(GameData.get_domain("bosses").get("min_telegraph", 0.5)))
+	_windup = float(_windup_ticks) / float(BossRules.TICKS_PER_SECOND)
 	Audio.play("telegraph", global_position)
 	_on_windup_start(_attack)
 	_enter(State.WINDUP)
@@ -208,7 +176,7 @@ func _begin_attack(attack_id: String) -> void:
 
 func boss_damage(base: float) -> float:
 	var rage := float(get_parent().call("rage_mult")) if get_parent().has_method("rage_mult") else 1.0
-	return base * float(boss.get("damage_mult", 1.0)) * damage_scale * rage
+	return BossRules.scaled_damage(base, float(boss.get("damage_mult", 1.0)), damage_scale, rage)
 
 
 # --- Dégâts reçus, phases, déséquilibre ------------------------------------------------------------
@@ -219,55 +187,35 @@ func is_invulnerable_now() -> bool:
 
 ## Étourdi : dégâts subis ×1,25 (appliqué avant l'armure par Combat.apply).
 func incoming_multiplier(_packet: RefCounted) -> float:
-	return float(stagger_cfg.get("damage_taken_mult", 1.25)) if state == State.STUNNED else 1.0
+	return float(stagger_gauge.call("taken_mult"))
 
 
 func _take_damage(dmg: float, packet: RefCounted) -> void:
 	if is_dead:
 		return
-	var thresholds := phase_thresholds()
-	var next_t := -1.0
-	if phase - 1 < thresholds.size():
-		next_t = max_health * float(thresholds[phase - 1])
-		# Pas de saut de phase : les PV s'arrêtent au seuil
-		dmg = minf(dmg, maxf(health - next_t, 0.0))
-	super._take_damage(dmg, packet)
+	# Déséquilibre d'abord : un coup qui remplit la jauge ET atteint un seuil étourdit, puis la phase change après
+	var back := BossStagger.is_back_hit(forward(), global_position, packet.origin, float(stagger_gauge.get("back_angle_deg")))
+	if bool(stagger_gauge.call("add_hit", str(packet.tag), back)):
+		_cleanup_effects()
+		_enter(State.STUNNED)
+		Fx.ring(get_parent(), global_position, 3.0, Color(1.0, 0.85, 0.3, 0.9))
+		staggered.emit()
+	_emit_stagger()
+	# Pas de saut de phase : les PV s'arrêtent au seuil, le reste est perdu
+	var next_t: float = phases.call("next_threshold_hp", max_health)
+	dmg = float(phases.call("clamp_damage", health, max_health, dmg))
+	if dmg > 0.0:
+		super._take_damage(dmg, packet)
+		health_bar.visible = false  # la vie du boss est affichée en haut de l'écran (HUD), pas au-dessus de lui
+	if not is_dead and bool(phases.call("reached", health, max_health)):
+		health = next_t
+		if state == State.STUNNED:
+			phases.set("pending", true)
+		elif state != State.TRANSITION:
+			_start_phase_change()
 	boss_health_changed.emit(maxf(health, 0.0), max_health)
-	if is_dead or state == State.STUNNED or _advance_phase_if_ready():
-		return
-	if state != State.TRANSITION:
-		var gain := float(stagger_cfg.get("gain_normal", 1.0))
-		match packet.tag:
-			"finisher": gain = float(stagger_cfg.get("gain_finisher", 8.0))
-			"reflect": gain = float(stagger_cfg.get("gain_reflect", 25.0))
-			"giant_reflect": gain = float(stagger_cfg.get("gain_giant_reflect", 35.0))
-			"blade":
-				var offset: Vector3 = packet.origin - global_position
-				offset.y = 0.0
-				var rear := forward().normalized().dot(offset.normalized()) < -0.5
-				gain = float(stagger_cfg.get("gain_blade_rear", 6.0)) if rear else float(stagger_cfg.get("gain_blade", 3.0))
-		_set_stagger(stagger + gain)
-		if stagger >= float(stagger_cfg.get("threshold", 100.0)):
-			_cleanup_effects()
-			_enter(State.STUNNED)
-			Fx.ring(get_parent(), global_position, 3.0, Color(1.0, 0.85, 0.3, 0.9))
 
 
-func _advance_phase_if_ready() -> bool:
-	var thresholds := phase_thresholds()
-	if phase - 1 >= thresholds.size():
-		return false
-	var threshold := max_health * float(thresholds[phase - 1])
-	if health > threshold + 0.001:
-		return false
-	health = threshold
-	phase += 1
-	_cleanup_effects()
-	_enter(State.TRANSITION)
-	add_shake_to_heroes(0.8)
-	_on_phase_changed(phase)
-	phase_changed.emit(phase)
-	return true
 
 
 func _die(killed_by_hero := true) -> void:
@@ -279,17 +227,13 @@ func _die(killed_by_hero := true) -> void:
 	super._die(killed_by_hero)
 
 
-func _set_stagger(v: float) -> void:
-	var cap := float(stagger_cfg.get("threshold", 100.0))
-	var nv := clampf(v, 0.0, cap)
-	if not is_equal_approx(nv, stagger):
-		stagger = nv
-		stagger_changed.emit(stagger, cap)
 
 
 func _enter(s: State) -> void:
 	state = s
-	_state_time = 0.0
+	_state_ticks = 0
+	if s == State.STUNNED and stagger_gauge and not stagger_gauge.is_stunned():
+		stagger_gauge.stun_left = stagger_gauge.stun_ticks
 	if s != State.WINDUP:
 		set_glow(0.0)
 
@@ -338,9 +282,131 @@ func _update_shockwaves(delta: float) -> void:
 				continue
 			var off: Vector3 = hero.global_position - (w["center"] as Vector3)
 			var flat := Vector2(off.x, off.z).length()
-			if absf(flat - radius) <= half_w and hero.global_position.y < float(w["jump"]):
+			if BossRules.ring_hits(flat, radius, half_w, hero.global_position.y, float(w["jump"])):
 				if Combat.hit(hero, float(w["dmg"]), w["center"], 9.0, enemy_opts({"area": true, "tag": "shockwave"})) > 0:
 					(w["hit"] as Dictionary)[hero.get_instance_id()] = true
 		if t >= float(w["dur"]):
 			node.queue_free()
 			_waves.erase(w)
+
+
+func _end_attack() -> void:
+	var chain: Dictionary = _attack_cfg.get("chain", {})
+	if not chain.is_empty() and phase >= int(chain.get("min_phase", 1)) and _recover_override_ticks < 0 \
+			and (boss.get("attacks", {}) as Dictionary).has(str(chain.get("attack", ""))):
+		var next_id := str(chain["attack"])
+		_begin_attack(next_id)
+		return
+	_enter(State.RECOVER)
+
+
+func hero_count() -> int:
+	if is_instance_valid(match_context) and match_context.has_method("heroes"):
+		return maxi((match_context.call("heroes") as Array).size(), 1)
+	return maxi(living_heroes().size(), 1) if is_inside_tree() else 1
+
+
+func _start_phase_change() -> void:
+	phases.call("advance")
+	_cleanup_effects()
+	_enter(State.TRANSITION)
+	add_shake_to_heroes(0.8)
+	_push_ticks_left = BossRules.to_ticks(float(phase_change_cfg.get("push_time", 0.3)))
+	Fx.ring(get_parent(), global_position, float(phase_change_cfg.get("push_radius", 8.0)), Color(1.0, 0.85, 0.6, 0.8))
+	_on_phase_changed(phase)
+	phase_changed.emit(phase)
+
+
+func _update_phase_push(delta: float) -> void:
+	if _push_ticks_left <= 0:
+		return
+	_push_ticks_left -= 1
+	var radius := float(phase_change_cfg.get("push_radius", 8.0))
+	var speed := float(phase_change_cfg.get("push_speed", 14.0))
+	for hero_node in living_heroes():
+		var hero := hero_node as Node3D
+		var away := hero.global_position - global_position
+		away.y = 0.0
+		if away.length() <= radius and away.length() > 0.01:
+			var motion := away.normalized() * speed * delta
+			if hero is CharacterBody3D:
+				(hero as CharacterBody3D).move_and_collide(motion)
+			else:
+				hero.global_position += motion
+
+
+func _emit_stagger() -> void:
+	var v := stagger
+	if not is_equal_approx(v, _last_stagger_sent):
+		_last_stagger_sent = v
+		stagger_changed.emit(v, float(stagger_gauge.get("threshold")))
+
+
+func _tick_boss(delta: float) -> Vector3:
+	# Autorité serveur (ADR-0006) : un client ne décide rien et ne tire aucun hasard de boss
+	if not Rng.is_authority():
+		return Vector3.ZERO
+	_state_ticks += 1
+	selector.tick()
+	var stun_over := bool(stagger_gauge.call("tick", state not in [State.WINDUP, State.ACTIVE]))
+	_emit_stagger()
+	_boss_tick(delta)
+	_update_shockwaves(delta)
+	_update_phase_push(delta)
+	var to_player := player_offset()
+	var dist := to_player.length()
+	match state:
+		State.INTRO:
+			# Cas limite : héros tous morts ou en réapparition → l'entrée attend le retour d'un héros
+			if not has_target():
+				_state_ticks = 0
+			if _state_ticks >= BossRules.to_ticks(float(boss.get("intro_time", 2.0))):
+				_enter(State.CHOOSE)
+		State.TRANSITION:
+			if _state_ticks >= BossRules.to_ticks(float(boss.get("phase_transition", 1.5))):
+				_enter(State.CHOOSE)
+		State.STUNNED:
+			body.rotation.z = sin(_state_time * 12.0) * 0.08
+			if stun_over or not bool(stagger_gauge.call("is_stunned")):
+				body.rotation.z = 0.0
+				# Seuil atteint pendant l'Étourdi : l'Étourdi se termine d'abord, puis la phase change
+				if bool(phases.get("pending")):
+					_start_phase_change()
+				else:
+					_enter(State.CHOOSE)
+		State.CHOOSE:
+			if not has_target():
+				return Vector3.ZERO
+			face(to_player, delta)
+			_choose_attack(dist)
+			if _attack == "":
+				_enter(State.REPOSITION)
+				return _idle_move(to_player, dist)
+		State.REPOSITION:
+			if _state_ticks >= BossRules.to_ticks(float(selection_cfg.get("reposition_time", 0.5))):
+				_enter(State.CHOOSE)
+			if has_target():
+				face(to_player, delta)
+				return _idle_move(to_player, dist)
+		State.WINDUP:
+			var t := clampf(float(_state_ticks) / float(_windup_ticks), 0.0, 1.0)
+			set_glow(t * 4.0)
+			_windup_visual(t, delta, to_player)
+			if _state_ticks >= _windup_ticks:
+				set_glow(0.0)
+				body.scale = Vector3.ONE
+				_recover_override_ticks = -1
+				if _on_release(_attack):
+					_enter(State.ACTIVE)
+				else:
+					_end_attack()
+		State.ACTIVE:
+			return _active_tick(delta)
+		State.RECOVER:
+			var rec := _recover_override_ticks
+			if rec < 0:
+				rec = BossRules.recover_ticks(float(_attack_cfg.get("recover", 1.0)), phase,
+						float(selection_cfg.get("phase_recover_mult", 0.8)))
+			if _state_ticks >= rec:
+				_enter(State.CHOOSE)
+	return Vector3.ZERO

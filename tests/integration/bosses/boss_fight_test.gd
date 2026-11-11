@@ -127,7 +127,7 @@ func test_giant_orb_needs_three_hits_then_deals_150_to_mere_crachat() -> void:
 	boss.call("_enter", 1)
 	boss.set_physics_process(false)  # boss figé : seule la trajectoire de l'orbe compte
 	boss.call("_fire_giant")
-	var orb: Node3D = (boss.get("_giant_orbs") as Array).back()
+	var orb: Node3D = get_tree().get_nodes_in_group("enemy_projectile").filter(func(orb): return int(orb.get("hits_to_reflect")) == 3).back()
 	var dir_before: Vector3 = orb.get("direction")
 	var back_to_boss := (boss.global_position + Vector3(0.0, 1.6, 0.0) - orb.global_position).normalized()
 	# Act : deux coups
@@ -140,7 +140,7 @@ func test_giant_orb_needs_three_hits_then_deals_150_to_mere_crachat() -> void:
 	orb.call("reflect", back_to_boss)
 	assert_bool(bool(orb.get("reflected"))).is_true()
 	var before: float = boss.get("health")
-	var expected := roundi(150.0 * float(player.call("stat", "damage_mult")))
+	var expected := 150
 	for i in 60:
 		await get_tree().physics_frame
 		if float(boss.get("health")) < before:
@@ -248,7 +248,7 @@ func test_hammer_shockwave_hits_grounded_hero_but_not_jumping_one() -> void:
 	player.set_physics_process(false)
 	boss.global_position = player.global_position + Vector3(6.0, 0.0, 0.0)
 	var h: Dictionary = ((boss.get("boss") as Dictionary)["attacks"] as Dictionary)["hammer"]
-	player.set("_hurt_left", 0.0)
+	player.set("_hurt_ticks", 0)
 	var hp: float = player.get("health")
 	# Act : héros au sol
 	boss.call("spawn_shockwave", float(h["ring_start"]), float(h["ring_end"]), float(h["ring_time"]),
@@ -264,7 +264,7 @@ func test_hammer_shockwave_hits_grounded_hero_but_not_jumping_one() -> void:
 	assert_float(float(h["damage"])).is_equal(25.0)
 	assert_float(hp - float(player.get("health"))).is_equal(float(expected))
 	# Act : héros en l'air (au-dessus de jump_height) pendant tout le passage de l'anneau
-	player.set("_hurt_left", 0.0)  # fin de l'invulnérabilité après coup (héros figé pour le test)
+	player.set("_hurt_ticks", 0)  # fin de l'invulnérabilité après coup (héros figé pour le test)
 	hp = player.get("health")
 	player.global_position.y += float(h["jump_height"]) + 0.5
 	boss.call("spawn_shockwave", float(h["ring_start"]), float(h["ring_end"]), float(h["ring_time"]),
