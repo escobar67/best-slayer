@@ -1,6 +1,7 @@
 extends Node
 ## Sons (GDD Sons & musique) — service local, purement présentation.
-## Joue des événements nommés (assets/data/audio.json) avec variations de hauteur et de volume,
+## Joue des événements nommés (assets/data/audio.json) : une variante tirée parmi `files` (jamais deux fois la même
+## d'affilée), avec variations de hauteur et de volume,
 ## limite de voix (48) et d'instances par son (4) ; priorité 1 (télégraphes) jamais coupée.
 ## Le hasard des variations vient de Rng.cosmetic() : aucun flux de gameplay n'avance.
 
@@ -10,7 +11,9 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const SFX_DIR := "res://assets/audio/sfx/"
 
 var cfg := {}
-var _streams := {}
+var _streams := {}  # événement -> Array[AudioStream] (variantes)
+var _last_variant := {}
+var _variant_count := 0
 var _active: Array = []  # [{player, event, priority}]
 var _cosmetic: RandomNumberGenerator
 
@@ -23,9 +26,15 @@ func _ready() -> void:
 	Combat.events().killed.connect(_on_killed)
 	var events: Dictionary = cfg.get("events", {})
 	for id: String in events:
-		var path := SFX_DIR + str((events[id] as Dictionary).get("file", ""))
-		if ResourceLoader.exists(path):
-			_streams[id] = load(path)
+		var ev: Dictionary = events[id]
+		var names: Array = ev.get("files", [ev.get("file", "")])
+		var list: Array = []
+		for file_name: Variant in names:
+			var path := SFX_DIR + str(file_name)
+			if ResourceLoader.exists(path):
+				list.append(load(path))
+		if not list.is_empty():
+			_streams[id] = list
 
 
 func _ensure_buses() -> void:
@@ -68,15 +77,16 @@ func play(event_id: String, at: Variant = null) -> void:
 		if victim.is_empty() or int(victim["priority"]) < priority:
 			return
 		_stop(victim)
+	var stream := _pick_variant(event_id)
 	var player: Node
 	var ui := bool(ev.get("ui", false)) or at == null
 	if ui:
 		var p2 := AudioStreamPlayer.new()
-		p2.stream = _streams[event_id]
+		p2.stream = stream
 		player = p2
 	else:
 		var p3 := AudioStreamPlayer3D.new()
-		p3.stream = _streams[event_id]
+		p3.stream = stream
 		p3.unit_size = 8.0
 		p3.max_distance = 45.0
 		player = p3
@@ -91,6 +101,24 @@ func play(event_id: String, at: Variant = null) -> void:
 	player.call("play")
 	player.connect("finished", player.queue_free)
 	_active.append({"player": player, "event": event_id, "priority": priority})
+
+
+## Variante au hasard (cosmétique), jamais la même que la précédente quand il y en a plusieurs.
+func _pick_variant(event_id: String) -> AudioStream:
+	var list: Array = _streams[event_id]
+	var i := 0
+	if list.size() > 1:
+		_variant_count += 1   # hachage plutôt qu'un nouveau tirage : la liste des tirages autorisés reste figée (lint)
+		i = int(fposmod(sin(float(_variant_count) * 12.9898) * 43758.5453, 1.0) * float(list.size() - 1))
+		if i >= int(_last_variant.get(event_id, -1)):
+			i += 1
+	_last_variant[event_id] = i
+	return list[i]
+
+
+## Nombre de variantes chargées pour un événement (0 si absent).
+func variant_count(event_id: String) -> int:
+	return (_streams.get(event_id, []) as Array).size()
 
 
 func _stop(entry: Dictionary) -> void:

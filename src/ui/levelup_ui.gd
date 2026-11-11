@@ -69,11 +69,14 @@ func _prewarm() -> void:
 	_cards.add_child(card)
 	_root.modulate.a = 0.01
 	_root.visible = true
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if _open:
-		return  # une offre s'est ouverte entre-temps : on ne touche plus à l'écran
-	card.queue_free()
+	var tree := get_tree()
+	await tree.process_frame
+	await tree.process_frame
+	# Scène quittée pendant l'attente (tests, retour au hub) ou offre ouverte entre-temps : on ne touche plus à rien
+	if not is_instance_valid(self) or not is_inside_tree() or _open:
+		return
+	if is_instance_valid(card):
+		card.queue_free()
 	_root.visible = false
 	_root.modulate.a = 1.0
 

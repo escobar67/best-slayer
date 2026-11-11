@@ -1,0 +1,106 @@
+{
+ "blade_catch": [
+  "blade_catch_1.wav",
+  "blade_catch_2.wav"
+ ],
+ "blade_throw": [
+  "blade_throw_1.wav",
+  "blade_throw_2.wav"
+ ],
+ "boss_slam": [
+  "boss_slam_1.wav"
+ ],
+ "breche_coup": [
+  "breche_coup_1.wav",
+  "breche_coup_2.wav",
+  "breche_coup_3.wav"
+ ],
+ "breche_garde": [
+  "breche_garde_1.wav"
+ ],
+ "breche_lance": [
+  "breche_lance_1.wav"
+ ],
+ "card_pick": [
+  "card_pick_1.wav"
+ ],
+ "dash": [
+  "dash_1.wav",
+  "dash_2.wav",
+  "dash_3.wav"
+ ],
+ "demain_coup": [
+  "demain_coup_1.wav",
+  "demain_coup_2.wav",
+  "demain_coup_3.wav"
+ ],
+ "demain_dash": [
+  "demain_dash_1.wav",
+  "demain_dash_2.wav",
+  "demain_dash_3.wav"
+ ],
+ "demain_echo": [
+  "demain_echo_1.wav"
+ ],
+ "enemy_die": [
+  "enemy_die_1.wav",
+  "enemy_die_2.wav",
+  "enemy_die_3.wav"
+ ],
+ "explosion": [
+  "explosion_1.wav",
+  "explosion_2.wav",
+  "explosion_3.wav"
+ ],
+ "finisher": [
+  "finisher_1.wav",
+  "finisher_2.wav",
+  "finisher_3.wav"
+ ],
+ "fuse_beep": [
+  "fuse_beep_1.wav"
+ ],
+ "gem": [
+  "gem_1.wav"
+ ],
+ "hit": [
+  "hit_1.wav",
+  "hit_2.wav",
+  "hit_3.wav",
+  "hit_4.wav"
+ ],
+ "hurt": [
+  "hurt_1.wav",
+  "hurt_2.wav"
+ ],
+ "level_up": [
+  "level_up_1.wav"
+ ],
+ "reflect": [
+  "reflect_1.wav"
+ ],
+ "severe_braise": [
+  "severe_braise_1.wav"
+ ],
+ "severe_coup": [
+  "severe_coup_1.wav",
+  "severe_coup_2.wav",
+  "severe_coup_3.wav"
+ ],
+ "severe_couronne": [
+  "severe_couronne_1.wav"
+ ],
+ "shield_block": [
+  "shield_block_1.wav",
+  "shield_block_2.wav"
+ ],
+ "telegraph": [
+  "telegraph_1.wav"
+ ],
+ "ultimate": [
+  "ultimate_1.wav"
+ ],
+ "wave_start": [
+  "wave_start_1.wav"
+ ]
+}

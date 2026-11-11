@@ -54,6 +54,13 @@
   dernier souffle, étincelles au dash. Marques de Rouille en losanges compacts (◆◇◇) au lieu de « ROUILLE III ».
   613 tests verts. Reste : effets propres à Brèche, Sévère et Demain-9 (seules les couleurs suivent la direction).
 
+- 2026-11-11 (Claude, branche `claude/2026-11-11-vfx-heros`, **commits locaux non poussés**) : sound design refait.
+  Les 27 événements sont montés par `tools/audio/build_sfx.py` (recettes : couches, filtres, transposition, réverbération
+  de cour) à partir des banques Sonniss GDC 2026 et Flame Sound (zips dans Téléchargements, jamais dans le dépôt) ;
+  50 variantes dans `assets/audio/sfx/<événement>_<n>.wav`, `audio.json` > `files`, AudioService tire une variante sans
+  répétition. Niveaux réglés au calcul (RMS) : à valider à l'oreille par Juan David. Dépôt à garder privé (licence Flame
+  Sound). Correctif : `levelup_ui._prewarm` ne plante plus si la scène est quittée pendant le préchauffage.
+
 ## En cours
 - Aucune tâche réservée.
 
