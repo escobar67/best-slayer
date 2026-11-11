@@ -50,7 +50,7 @@ var _banner_tween: Tween
 var _item_counts := {}
 var _item_order: Array[String] = []
 var _crescent_label: Label
-var _hp_fill: StyleBoxTexture
+var _hp_fill: StyleBoxFlat
 var _ready_state := {}
 ## Bord rouge de vie basse (story hud-003)
 var alerts: Control
@@ -84,7 +84,7 @@ func _ready() -> void:
 			_crescent_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 			_crescent_label.offset_left = -220
 			_crescent_label.offset_right = 220
-			_crescent_label.offset_top = -121
+			_crescent_label.offset_top = -216
 			_crescent_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_crescent_label.add_theme_color_override("font_color", Color(1.0, 0.79, 0.56))
 			_crescent_label.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -150,15 +150,14 @@ func _build_alerts() -> void:
 
 
 func _layout_scene_nodes() -> void:
-	# Bas centre : vie (avec valeur), XP dessous, niveau sous l'XP
-	# Plaque de métal peint derrière le bloc vie / XP / niveau (art bible §7)
+	# Bas centre (maquette design/art/PNG) : éclat sombre, vie en haut, puis niveau à gauche de la barre d'XP
 	var plate := PanelContainer.new()
 	plate.name = "VitalsPlate"
 	plate.theme_type_variation = &"PlatePanel"
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(plate)
-	place(plate, Control.PRESET_CENTER_BOTTOM, -216.0, -84.0, 216.0, -8.0)
-	place(health_bar, Control.PRESET_CENTER_BOTTOM, -200.0, -74.0, 200.0, -48.0)
+	place(plate, Control.PRESET_CENTER_BOTTOM, -330.0, -92.0, 330.0, -6.0)
+	place(health_bar, Control.PRESET_CENTER_BOTTOM, -250.0, -74.0, 250.0, -52.0)
 	_hp_fill = UiTheme.bar_fill(Model.HP_HIGH_COLOR)
 	health_bar.add_theme_stylebox_override("fill", _hp_fill)
 	health_bar.add_theme_stylebox_override("background", UiTheme.bar_background())
@@ -177,34 +176,40 @@ func _layout_scene_nodes() -> void:
 	_trail_rect.offset_bottom = -1.0
 	_trail_rect.visible = false
 	health_label.add_theme_font_override("font", UiTheme.display_font())
-	health_label.add_theme_font_size_override("font_size", 22)
+	health_label.add_theme_font_size_override("font_size", 15)
 	health_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	health_label.add_theme_constant_override("outline_size", 5)
-	place(xp_bar, Control.PRESET_CENTER_BOTTOM, -200.0, -45.0, 200.0, -36.0)
-	place(level_label, Control.PRESET_CENTER_BOTTOM, -200.0, -36.0, 200.0, -12.0)
-	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	place(xp_bar, Control.PRESET_CENTER_BOTTOM, -150.0, -36.0, 250.0, -30.0)
+	place(level_label, Control.PRESET_CENTER_BOTTOM, -250.0, -46.0, -160.0, -20.0)
+	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	level_label.add_theme_color_override("font_color", UiTheme.TEXT)
 	level_label.add_theme_font_override("font", UiTheme.display_font())
-	level_label.add_theme_font_size_override("font_size", 20)
+	level_label.add_theme_font_size_override("font_size", 15)
 	level_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	level_label.add_theme_constant_override("outline_size", 4)
 	# Haut centre : numéro de vague (temps restant et chrono dessous, voir hud_extra.gd)
-	place(wave_label, Control.PRESET_CENTER_TOP, -260.0, 6.0, 260.0, 40.0)
+	_plate_behind("WavePlate", Control.PRESET_CENTER_TOP, -250.0, 4.0, 250.0, 72.0)
+	place(wave_label, Control.PRESET_CENTER_TOP, -260.0, 10.0, 260.0, 40.0)
 	wave_label.theme_type_variation = &"HeaderLabel"
-	wave_label.add_theme_font_size_override("font_size", 34)
+	wave_label.add_theme_font_size_override("font_size", 22)
 	banner.theme_type_variation = &"TitleLabel"
-	banner.add_theme_font_size_override("font_size", 104)
+	banner.add_theme_font_size_override("font_size", 84)
+	banner.add_theme_color_override("font_color", UiTheme.TEXT)
 	# Aide des touches : sous les compteurs du coin haut gauche, pour ne plus chevaucher la vague et les kills
 	var hint := get_node_or_null("Controls") as Label
 	if hint:
-		place(hint, Control.PRESET_TOP_LEFT, 16.0, 64.0, 560.0, 120.0)
+		place(hint, Control.PRESET_TOP_LEFT, 20.0, 78.0, 560.0, 130.0)
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hint.add_theme_font_size_override("font_size", 14)
 		hint.add_theme_constant_override("outline_size", 4)
 		hint.add_theme_color_override("font_outline_color", Color.BLACK)
 	# Haut gauche : kills
-	place(kills_label, Control.PRESET_TOP_LEFT, 16.0, 12.0, 320.0, 36.0)
+	_plate_behind("KillsPlate", Control.PRESET_TOP_LEFT, 8.0, 4.0, 230.0, 60.0)
+	place(kills_label, Control.PRESET_TOP_LEFT, 40.0, 16.0, 220.0, 48.0)
+	kills_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	kills_label.add_theme_font_override("font", UiTheme.display_font())
-	kills_label.add_theme_font_size_override("font_size", 26)
+	kills_label.add_theme_font_size_override("font_size", 20)
 	kills_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	kills_label.add_theme_constant_override("outline_size", 5)
 	# Barres de recharge et liste d'objets en texte : remplacées par les icônes et le tableau de bord (Tab)
@@ -214,9 +219,20 @@ func _layout_scene_nodes() -> void:
 			c.visible = false
 	items_label.visible = false
 	# Texte de compétence du héros (rappel, relance, garde…) au-dessus des icônes
-	place(skill_label, Control.PRESET_CENTER_BOTTOM, 222.0, -110.0, 620.0, -84.0)
+	place(skill_label, Control.PRESET_CENTER_BOTTOM, -300.0, -190.0, 300.0, -166.0)
+	skill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	skill_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	skill_label.add_theme_constant_override("outline_size", 5)
+
+
+## Petit éclat sombre derrière un groupe de textes du HUD.
+func _plate_behind(node_name: String, preset: Control.LayoutPreset, l: float, t: float, r: float, b: float) -> void:
+	var p := PanelContainer.new()
+	p.name = node_name
+	p.theme_type_variation = &"PlatePanel"
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(p)
+	place(p, preset, l, t, r, b)
 
 
 func _build_icons() -> void:
@@ -225,7 +241,8 @@ func _build_icons() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 14)
 	root.add_child(row)
-	place(row, Control.PRESET_CENTER_BOTTOM, 222.0, -80.0, 420.0, -16.0)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	place(row, Control.PRESET_CENTER_BOTTOM, -160.0, -162.0, 160.0, -98.0)
 	for slot: Dictionary in ABILITY_SLOTS:
 		var icon: Control = AbilityIcon.new()
 		icon.name = "Icon_%s" % slot["id"]
@@ -347,7 +364,7 @@ func _on_health_changed(current: float, maximum: float) -> void:
 	health_label.text = Model.hp_text(current, maximum)
 	var ratio := clampf(current / maxf(maximum, 1.0), 0.0, 1.0)
 	var low := float(cfg.get("low_health_threshold", 0.3))
-	_hp_fill.modulate_color = Model.hp_color(ratio, low, float(cfg.get("mid_health_threshold", 0.6)))
+	_hp_fill.bg_color = Model.hp_color(ratio, low, float(cfg.get("mid_health_threshold", 0.6)))
 	if ratio < _hp_ratio:
 		# Coup reçu : la traînée garde l'ancienne valeur, puis fond (perte en deux temps)
 		trail_ratio = maxf(trail_ratio, _hp_ratio)
@@ -378,13 +395,26 @@ func _on_wave_started(wave: int, total: int) -> void:
 
 func _on_victory(time: float, kills: int) -> void:
 	_game_over = true
+	_end_backdrop("bg_victoire")
 	_show_banner(tr("VICTOIRE"), tr("Temps : %d:%02d   ·   Kills : %d\nEntrée : rejouer   ·   Échap : retour au hub") % [int(time) / 60, int(time) % 60, kills], true)
 
 
 func _on_defeat(wave: int, kills: int) -> void:
 	_game_over = true
+	_end_backdrop("bg_defaite")
 	var title := "TEMPS ÉCOULÉ" if wave_manager and str(wave_manager.get("defeat_reason")) == "time" else "K.O."
 	_show_banner(title, "Tombé à la vague %d   ·   Kills : %d\nEntrée : rejouer   ·   Échap : retour au hub" % [wave, kills], true)
+
+
+## Illustration de fin de partie, en fondu derrière la bannière (le HUD de combat passe dessous).
+func _end_backdrop(texture_name: String) -> void:
+	var bg := UiTheme.backdrop(texture_name)
+	bg.name = "EndBackdrop"
+	bg.modulate.a = 0.0
+	root.add_child(bg)
+	create_tween().tween_property(bg, "modulate:a", 0.92, 0.8)
+	for c: CanvasItem in [health_bar, xp_bar, level_label, kills_label, wave_label, skill_label]:
+		c.visible = false
 
 
 func _show_banner(title: String, sub: String, persistent: bool) -> void:

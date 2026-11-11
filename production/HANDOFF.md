@@ -38,6 +38,14 @@
   613 tests verts. Prochaine étape : Juan David pousse la branche et la fusionne dans `main` ; écrans restants à habiller
   (hub 3D, sélection de héros, tableau de bord Tab, boîte de confirmation).
 
+- 2026-11-11 (Claude, branche `claude/2026-11-11-ui-astrale`, **commits locaux non poussés**) : nouvelle direction
+  visuelle décidée par Juan David = `design/art/PNG/` (« Cour des Astres Morts »). Interface refaite avec ces visuels :
+  thème `src/ui/ui_theme.gd` (éclats de verre sombre, Cinzel), textures préparées par `tools/ui/import_astral_ui.py`
+  dans `assets/ui/astral/`, logo et fond sur le menu, HUD selon la maquette (kills, vague, ressources en icônes, vie/XP),
+  fonds sur montée de niveau, forge, victoire, défaite, choix du héros. L'ancien thème « métal peint » est retiré.
+  613 tests verts. Reste : décor 3D de l'arène et du hub, héros et ennemis à rapprocher de cette direction ; réécrire
+  l'art bible (note ajoutée en section 7) ; icônes de compétences du HUD.
+
 ## En cours
 - Aucune tâche réservée.
 

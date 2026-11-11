@@ -64,6 +64,7 @@ func _build_ui() -> void:
 	dim.color = Color(0.0, 0.0, 0.0, 0.7)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(dim)
+	_root.add_child(UiTheme.backdrop("bg_selection_augments", 0.9))
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(center)
@@ -73,8 +74,8 @@ func _build_ui() -> void:
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.theme_type_variation = &"TitleLabel"
-	_title.add_theme_font_size_override("font_size", 76)
-	_title.add_theme_color_override("font_color", Color(0.5, 0.95, 1.0))
+	_title.add_theme_font_size_override("font_size", 54)
+	_title.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_title.add_theme_color_override("font_outline_color", Color.BLACK)
 	column.add_child(_title)
 	_cards = HBoxContainer.new()
@@ -250,28 +251,21 @@ func _make_card(item: Dictionary, index: int) -> Button:
 	var info := ItemDB.rarity_info(rarity)
 	var color := Color(str(info.get("color", "#ffffff")))
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(270, 340)
-	# Plaque de métal peint + cadre aux couleurs de la rareté, plus vif au survol
-	var style := UiTheme.card_style()
-	var hover := UiTheme.card_style(true)
+	button.custom_minimum_size = Vector2(270, 440)
+	# Éclat de verre dont les fissures prennent la couleur de la rareté (libellé de rareté en doublon), plus vif au survol
+	var style := UiTheme.card_style(color)
+	var hover := UiTheme.card_style(color, true)
 	button.add_theme_stylebox_override("normal", style)
 	button.add_theme_stylebox_override("disabled", style)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", hover)
 	button.add_theme_stylebox_override("focus", hover)
-	var frame := UiTheme.card_frame(Color(color, 0.85))
-	button.add_child(frame)
-	var lit := func(on: bool) -> void: frame.modulate = Color(color.lightened(0.25), 1.0) if on else Color(color, 0.85)
-	button.mouse_entered.connect(lit.bind(true))
-	button.mouse_exited.connect(lit.bind(false))
-	button.focus_entered.connect(lit.bind(true))
-	button.focus_exited.connect(lit.bind(false))
 	button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS  # un clic commencé pendant le verrou ne valide jamais au relâchement
 	button.disabled = true
 	button.pressed.connect(_pick.bind(index))
 
 	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 18)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 36)
 	box.add_theme_constant_override("separation", 10)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(box)
@@ -279,7 +273,7 @@ func _make_card(item: Dictionary, index: int) -> Button:
 	var key_label := _label("[%d]" % (index + 1), 16, Color(1, 1, 1, 0.5))
 	box.add_child(key_label)
 	box.add_child(_label(str(info.get("label", rarity)).to_upper(), 16, color))
-	var item_name := _label(str(item.get("name", "?")), 30, Color.WHITE)
+	var item_name := _label(str(item.get("name", "?")), 22, Color.WHITE)
 	item_name.add_theme_font_override("font", UiTheme.display_font())
 	box.add_child(item_name)
 	var description := _label(str(item.get("description", "")), 17, Color(0.85, 0.85, 0.9))
@@ -298,7 +292,7 @@ func _make_card(item: Dictionary, index: int) -> Button:
 	if owned > 0:
 		box.add_child(_label("Possédé : x%d" % owned, 15, Color(0.6, 0.9, 1.0)))
 	var fit_content := func() -> void:
-		button.custom_minimum_size.y = maxf(340.0, box.get_combined_minimum_size().y + 36.0)
+		button.custom_minimum_size.y = maxf(440.0, box.get_combined_minimum_size().y + 72.0)
 	box.minimum_size_changed.connect(fit_content, CONNECT_DEFERRED)
 	fit_content.call_deferred()
 	return button

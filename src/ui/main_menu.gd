@@ -3,6 +3,7 @@ extends Control
 ## Partie complète (20 vagues, boss à 10 et 20 min, boss final) · Tranche rapide (8 vagues + boss) ·
 ## graine facultative (code BS-… ou texte libre) · statistiques du profil · options (remapping, vidéo, audio) · quitter.
 
+const UiTheme := preload("res://src/ui/ui_theme.gd")
 const SeedCode := preload("res://src/core/seed_code.gd")
 const ARENA := "res://src/levels/arena/arena.tscn"
 const GameData := preload("res://src/core/game_data.gd")
@@ -22,6 +23,7 @@ const CONCEPT_REGIONS := {
 }
 
 var _seed_edit: LineEdit
+var _backdrop: TextureRect
 var _seed_error: Label
 var _stats: Label
 var _main_box: VBoxContainer
@@ -48,12 +50,15 @@ func _ready() -> void:
 	bg.color = Color(0.07, 0.06, 0.09)
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(_backdrop_glow())
+	_backdrop = UiTheme.backdrop("bg_accueil")
+	add_child(_backdrop)
+	# Menu dans la moitié gauche, sombre sur l'illustration ; le héros et l'orage restent visibles à droite
 	var center := CenterContainer.new()
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.anchor_right = 0.43
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 6)
 	center.add_child(box)
 	_main_box = box
 	_options = OptionsMenu.new()
@@ -63,12 +68,14 @@ func _ready() -> void:
 		_options.visible = false
 		_main_box.visible = true)
 	_build_roster_panel(center)
-	var title := _label("BEST SLAYER", 84, Color(1.0, 0.62, 0.2))
-	title.theme_type_variation = &"TitleLabel"
-	title.add_theme_font_size_override("font_size", 104)
+	var title := TextureRect.new()
+	title.name = "Logo"
+	title.texture = UiTheme.texture("title")
+	title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	title.custom_minimum_size = Vector2(440, 147)
 	box.add_child(title)
-	box.add_child(_label("Ferraille, rouille et mauvaises décisions.", 20, Color(0.8, 0.78, 0.85)))
-	box.add_child(_spacer(8))
+	box.add_child(_spacer(2))
 	if ProfileService.has_suspend():
 		var info: Dictionary = ProfileService.suspend_info()
 		_resume_button = _button(LaunchModel.resume_label(info), _resume)
@@ -81,14 +88,15 @@ func _ready() -> void:
 	box.add_child(_hero_button)
 	box.add_child(_button("Entrer dans le hub", func() -> void: get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")))
 	box.add_child(_button("Partie complète  —  20 vagues, 3 boss", func() -> void: _play("complete")))
-	box.add_child(_button("Tranche rapide  —  8 vagues + 1 boss (~5 min)", func() -> void: _play("tranche")))
+	box.add_child(_button("Tranche rapide  —  8 vagues, 1 boss", func() -> void: _play("tranche")))
 	box.add_child(_button("Explorer la Cour des Astres Morts", func() -> void:
 		get_tree().change_scene_to_file("res://src/levels/astres_morts/cour_des_astres_morts.tscn")))
 	var seed_row := HBoxContainer.new()
 	seed_row.add_child(_label("Graine :", 18, Color.WHITE))
 	_seed_edit = LineEdit.new()
-	_seed_edit.placeholder_text = "vide = au hasard  (code BS-… ou n'importe quel mot)"
-	_seed_edit.custom_minimum_size = Vector2(480, 40)
+	_seed_edit.placeholder_text = "vide = au hasard (code BS-… ou un mot)"
+	_seed_edit.custom_minimum_size = Vector2(260, 38)
+	_seed_edit.add_theme_font_size_override("font_size", 14)
 	_seed_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	seed_row.add_child(_seed_edit)
 	box.add_child(seed_row)
@@ -107,9 +115,19 @@ func _ready() -> void:
 		bottom_row.add_child(b)
 	box.add_child(bottom_row)
 	box.add_child(_spacer(4))
-	_stats = _label("", 16, Color(0.75, 0.75, 0.8))
+	_stats = _label("", 14, Color(0.75, 0.78, 0.84))
+	_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_stats.custom_minimum_size = Vector2(440, 0)
 	box.add_child(_stats)
 	_show_stats()
+	# Les écrans larges (choix du héros, options) reprennent toute la largeur, avec leur propre fond
+	var relayout := func() -> void:
+		center.anchor_right = 0.43 if _main_box.visible else 1.0
+		var roster_open := _roster_panel != null and _roster_panel.visible
+		_backdrop.texture = UiTheme.texture("bg_selection_heros" if roster_open else "bg_accueil")
+		_backdrop.modulate = Color(0.55, 0.55, 0.6) if not _main_box.visible else Color.WHITE
+	_main_box.visibility_changed.connect(relayout)
+	_roster_panel.visibility_changed.connect(relayout)
 
 
 func _build_roster_panel(center: CenterContainer) -> void:
@@ -328,29 +346,10 @@ func _label(text: String, size: int, color: Color) -> Label:
 func _button(text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(560, 48)
+	b.custom_minimum_size = Vector2(440, 46)
+	b.add_theme_font_size_override("font_size", 17)
 	b.pressed.connect(action)
 	return b
-
-
-## Lueur de forge derrière le menu : orange sourd au centre bas, bords noirs (art bible : effets saturés, fond désaturé).
-func _backdrop_glow() -> TextureRect:
-	var g := Gradient.new()
-	g.set_color(0, Color(0.55, 0.22, 0.06, 0.38))
-	g.set_color(1, Color(0.0, 0.0, 0.0, 0.0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = g
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.95)
-	tex.fill_to = Vector2(0.5, 0.05)
-	tex.width = 256
-	tex.height = 256
-	var r := TextureRect.new()
-	r.texture = tex
-	r.stretch_mode = TextureRect.STRETCH_SCALE
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	return r
 
 
 func _spacer(h: int) -> Control:
