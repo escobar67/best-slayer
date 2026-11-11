@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Touches 1 / 2 / 3 (ou clic) pour choisir, R pour relancer (nombre limité par partie).
 
 const UiTheme := preload("res://src/ui/ui_theme.gd")
+const Fx := preload("res://src/core/fx.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const HudModel := preload("res://src/ui/hud_model.gd")
@@ -54,6 +55,27 @@ func _ready() -> void:
 	_root.visible = false
 	if _player:
 		_player.connect("leveled_up", _on_leveled_up)
+		_prewarm.call_deferred()
+
+
+## Préchauffage au lancement : la première montée de niveau compilait le shader du pilier de lumière, rasterisait la police
+## des cartes et envoyait la texture au GPU en plein jeu (freeze). On le fait ici, une fois, de façon invisible.
+## Aucun tirage de hasard : la carte de test est fixe (le flux « loot » reste déterministe).
+func _prewarm() -> void:
+	if _player == null or not is_inside_tree():
+		return
+	Fx.pillar(get_parent(), (_player as Node3D).global_position, Color(0.45, 0.92, 1.0, 0.0), 0.05, 0.05, 0.1)
+	var card := _make_card({"name": "Échauffement 0123456789", "rarity": "commun", "description": "Texte de préchauffage."}, 0)
+	_cards.add_child(card)
+	_root.modulate.a = 0.01
+	_root.visible = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _open:
+		return  # une offre s'est ouverte entre-temps : on ne touche plus à l'écran
+	card.queue_free()
+	_root.visible = false
+	_root.modulate.a = 1.0
 
 
 func _build_ui() -> void:
@@ -146,6 +168,10 @@ static func _is_press(event: InputEvent) -> bool:
 
 ## Affichage du verrou : cartes grisées et non cliquables tant que c'est verrouillé.
 func _process(_delta: float) -> void:
+	if _prof_frames > 0:
+		_prof_frames -= 1
+		print("[LVLUP] frame delta %.1f ms (process %.1f ms, physics %.1f ms)" % [_delta * 1000.0,
+			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
 	if not _open:
 		return
 	var locked := not _unlocked()
@@ -158,7 +184,20 @@ func _process(_delta: float) -> void:
 	_hint.text = "Arrête de cliquer pour choisir…" if locked else HINT_TEXT
 
 
+# --- PROFILAGE TEMPORAIRE (à retirer une fois le freeze trouvé) ---
+var _prof_t := 0
+var _prof_frames := 0
+
+func _prof(label: String) -> void:
+	var now := Time.get_ticks_usec()
+	print("[LVLUP] %-24s +%.1f ms" % [label, float(now - _prof_t) / 1000.0])
+	_prof_t = now
+
+
 func _on_leveled_up(_level: int) -> void:
+	_prof_t = Time.get_ticks_usec()
+	_prof_frames = 12
+	print("[LVLUP] --- montée de niveau (frame précédente : %.1f ms) ---" % (Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0))
 	_pending += 1
 	if not _open:
 		_open_next()
@@ -177,18 +216,24 @@ func _open_next() -> void:
 		_boss_pending -= 1
 	else:
 		_pending -= 1
+	_prof("début _open_next")
 	_open = true
 	_set_offer_open(true)
+	_prof("set_offer_open")
 	get_tree().paused = true
+	_prof("paused = true")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_prof("mouse_mode")
 	_title.text = "RÉCOMPENSE DU BOSS !" if _boss_offer else "NIVEAU %d !" % (int(_player.get("level")) - _pending)
 	_opened_ms = Time.get_ticks_msec()
 	_last_press_ms = _opened_ms
 	_is_unlocked = false
 	_roll()
+	_prof("_roll total")
 	_root.visible = true
 	_root.modulate.a = 0.0
 	create_tween().tween_property(_root, "modulate:a", 1.0, 0.15)
+	_prof("visible + tween")
 
 
 func _server() -> Node:
@@ -206,10 +251,12 @@ func _roll(stream_name := "loot:1") -> void:
 	var hero_id := str(_player.get("hero_id"))
 	var excluded_stats := ["crescent_count_add"] if hero_id == "severe" and float(_player.call("stat", "crescent_count_add")) >= 2.0 else []
 	_choices = ItemDB.roll_choices(_choices_count, _player.get("inventory"), stream_name, "epique" if _boss_offer else "", float(_player.call("stat", "luck")), hero_id, excluded_stats)
+	_prof("  roll_choices")
 	for child in _cards.get_children():
 		child.queue_free()
 	for i in _choices.size():
 		_cards.add_child(_make_card(_choices[i], i))
+	_prof("  build 3 cartes")
 	if _cards.get_child_count() > 0:
 		(_cards.get_child(0) as Control).call_deferred("grab_focus")  # navigation manette
 	_reroll_button.text = "Relancer [R]  —  %d restante%s" % [rerolls_left, "s" if rerolls_left > 1 else ""]

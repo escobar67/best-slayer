@@ -9,6 +9,8 @@ extends Node
 ##   panel.theme_type_variation = &"PlatePanel"    # petite plaque (HUD, infobulles)
 
 const DIR := "res://assets/ui/astral/"
+## Texture des cartes d'objet : préchargée au lancement pour ne pas bloquer le jeu à la première montée de niveau.
+const CARD_TEXTURE := preload("res://assets/ui/astral/card.png")
 const TEXT := Color("#DCE4EA")
 const TEXT_DIM := Color("#8D99A6")
 const ACCENT := Color("#5FE3F2")
@@ -177,7 +179,7 @@ static func bar_background() -> StyleBoxFlat:
 ## Style d'une carte d'objet : éclat de verre entier (non découpé) teinté par la couleur de rareté ; `hover` = plus vif.
 static func card_style(rarity := Color.WHITE, hover := false) -> StyleBoxTexture:
 	var sb := StyleBoxTexture.new()
-	sb.texture = load(DIR + "card.png")
+	sb.texture = CARD_TEXTURE
 	var tint := Color.WHITE.lerp(rarity, 0.6)
 	sb.modulate_color = Color(tint.r * 1.6, tint.g * 1.6, tint.b * 1.6) if hover else tint
 	return sb
