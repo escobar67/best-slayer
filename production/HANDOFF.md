@@ -46,6 +46,14 @@
   613 tests verts. Reste : décor 3D de l'arène et du hub, héros et ennemis à rapprocher de cette direction ; réécrire
   l'art bible (note ajoutée en section 7) ; icônes de compétences du HUD.
 
+- 2026-11-11 (Claude, branche `claude/2026-11-11-vfx-heros`, **commits locaux non poussés**, issue de
+  `claude/2026-11-11-ui-astrale`) : effets des héros dans la direction « Cour des Astres Morts ». `src/core/fx.gd` :
+  éclairs brisés (`beam`, paramètre `jag`), éclat d'impact au sol avec fissures lumineuses (`impact`, appelé par les
+  anneaux brefs, soumis au budget de lisibilité), colonne de lumière (`pillar`, shader `assets/shaders/fx_pillar.gdshader`),
+  éclairs rayonnants (`nova`). Ultimes des 4 héros (colonne + éclairs), charge d'ultime, montée de niveau, réapparition,
+  dernier souffle, étincelles au dash. Marques de Rouille en losanges compacts (◆◇◇) au lieu de « ROUILLE III ».
+  613 tests verts. Reste : effets propres à Brèche, Sévère et Demain-9 (seules les couleurs suivent la direction).
+
 ## En cours
 - Aucune tâche réservée.
 
