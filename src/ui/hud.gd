@@ -410,14 +410,18 @@ func _on_defeat(wave: int, kills: int) -> void:
 func _end_backdrop(texture_name: String) -> void:
 	var bg := UiTheme.backdrop(texture_name)
 	bg.name = "EndBackdrop"
-	bg.modulate.a = 0.0
 	root.add_child(bg)
-	create_tween().tween_property(bg, "modulate:a", 0.92, 0.8)
-	for c: CanvasItem in [health_bar, xp_bar, level_label, kills_label, wave_label, skill_label]:
-		c.visible = false
+	bg.modulate = Color(0.8, 0.8, 0.85, 0.0)   # légèrement assombrie pour que la bannière reste lisible
+	create_tween().tween_property(bg, "modulate:a", 1.0, 0.8)
+	for c: CanvasItem in [health_bar, xp_bar, level_label, kills_label, wave_label, skill_label, get_node_or_null("Controls")]:
+		if c:
+			c.visible = false
 
 
 func _show_banner(title: String, sub: String, persistent: bool) -> void:
+	# Une annonce passagère (vague, K.O., vague spéciale) ne doit jamais effacer l'écran de fin de partie
+	if _game_over and not persistent:
+		return
 	if _banner_tween and _banner_tween.is_valid():
 		_banner_tween.kill()
 	banner.text = title

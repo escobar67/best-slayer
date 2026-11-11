@@ -190,14 +190,14 @@ func _build_preview(parent: HBoxContainer) -> void:
 	_preview_art.hide()
 	var viewport := SubViewport.new()
 	viewport.own_world_3d = true
+	viewport.transparent_bg = true   # le héros se détache sur l'illustration, sans cadre opaque
 	viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	_preview_frame.add_child(viewport)
 	_preview_stage = Node3D.new()
 	viewport.add_child(_preview_stage)
 	var environment := WorldEnvironment.new()
 	environment.environment = Environment.new()
-	environment.environment.background_mode = Environment.BG_COLOR
-	environment.environment.background_color = Color(0.045, 0.052, 0.073)
+	environment.environment.background_mode = Environment.BG_CLEAR_COLOR
 	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.environment.ambient_light_color = Color(0.76, 0.80, 0.93)
 	environment.environment.ambient_light_energy = 0.65
@@ -213,7 +213,7 @@ func _build_preview(parent: HBoxContainer) -> void:
 	base_mesh.height = 0.16
 	pedestal.mesh = base_mesh
 	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color(0.14, 0.16, 0.23)
+	stone.albedo_color = Color(0.20, 0.22, 0.27)
 	pedestal.material_override = stone
 	pedestal.position.y = -0.08
 	_preview_stage.add_child(pedestal)
@@ -235,6 +235,13 @@ func _preview_hero(id: String) -> void:
 	_preview_yaw = PI if _preview_id == "fantassin" else 0.0
 	_preview_angle = 0.0
 	_preview_model.rotation.y = _preview_yaw
+	# Pose de repos animée plutôt que la pose en T du modèle
+	for player: AnimationPlayer in _preview_model.find_children("*", "AnimationPlayer", true, false):
+		for anim_name: StringName in player.get_animation_list():
+			if str(anim_name).to_lower().contains("idle"):
+				player.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
+				player.play(anim_name)
+				break
 	var portrait := AtlasTexture.new()
 	portrait.atlas = FANTASSIN_CONCEPT if _preview_id == "fantassin" else ROSTER_CONCEPT
 	portrait.region = CONCEPT_REGIONS[_preview_id]

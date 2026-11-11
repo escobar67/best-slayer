@@ -69,12 +69,12 @@ func _build_ui() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(center)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
+	column.add_theme_constant_override("separation", 8)
 	center.add_child(column)
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.theme_type_variation = &"TitleLabel"
-	_title.add_theme_font_size_override("font_size", 54)
+	_title.add_theme_font_size_override("font_size", 44)
 	_title.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_title.add_theme_color_override("font_outline_color", Color.BLACK)
 	column.add_child(_title)
@@ -251,7 +251,7 @@ func _make_card(item: Dictionary, index: int) -> Button:
 	var info := ItemDB.rarity_info(rarity)
 	var color := Color(str(info.get("color", "#ffffff")))
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(270, 440)
+	button.custom_minimum_size = Vector2(280, 430)
 	# Éclat de verre dont les fissures prennent la couleur de la rareté (libellé de rareté en doublon), plus vif au survol
 	var style := UiTheme.card_style(color)
 	var hover := UiTheme.card_style(color, true)
@@ -265,18 +265,18 @@ func _make_card(item: Dictionary, index: int) -> Button:
 	button.pressed.connect(_pick.bind(index))
 
 	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 36)
-	box.add_theme_constant_override("separation", 10)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 44)
+	box.add_theme_constant_override("separation", 6)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(box)
 
 	var key_label := _label("[%d]" % (index + 1), 16, Color(1, 1, 1, 0.5))
 	box.add_child(key_label)
 	box.add_child(_label(str(info.get("label", rarity)).to_upper(), 16, color))
-	var item_name := _label(str(item.get("name", "?")), 22, Color.WHITE)
+	var item_name := _label(str(item.get("name", "?")), 20, Color.WHITE)
 	item_name.add_theme_font_override("font", UiTheme.display_font())
 	box.add_child(item_name)
-	var description := _label(str(item.get("description", "")), 17, Color(0.85, 0.85, 0.9))
+	var description := _label(str(item.get("description", "")), 16, Color(0.85, 0.85, 0.9))
 	description.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(description)
 	var block: Object = _player.get("stat_block")
@@ -292,7 +292,7 @@ func _make_card(item: Dictionary, index: int) -> Button:
 	if owned > 0:
 		box.add_child(_label("Possédé : x%d" % owned, 15, Color(0.6, 0.9, 1.0)))
 	var fit_content := func() -> void:
-		button.custom_minimum_size.y = maxf(440.0, box.get_combined_minimum_size().y + 72.0)
+		button.custom_minimum_size.y = maxf(430.0, box.get_combined_minimum_size().y + 88.0)
 	box.minimum_size_changed.connect(fit_content, CONNECT_DEFERRED)
 	fit_content.call_deferred()
 	return button
@@ -302,8 +302,8 @@ func _label(text: String, size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(234, 0)
-	label.size.x = 234
+	label.custom_minimum_size = Vector2(192, 0)
+	label.size.x = 192
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE

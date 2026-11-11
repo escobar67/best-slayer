@@ -16,6 +16,7 @@ var _item_names := {}
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	z_index = 50   # au-dessus de tout le HUD de combat (barres, plaques, aide des touches)
 	_player = get_tree().get_first_node_in_group("player")
 	var loot: Dictionary = GameData.get_domain("loot_items")
 	for r: String in loot.get("rarities", {}):
@@ -28,7 +29,7 @@ func _ready() -> void:
 
 func _build() -> void:
 	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.02, 0.04, 0.72)
+	shade.color = Color(0.02, 0.02, 0.04, 0.86)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -48,7 +49,7 @@ func _build() -> void:
 
 func _column(parent: Control, title: String, width: int) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(width, 560)
+	scroll.custom_minimum_size = Vector2(width, 520)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(scroll)
@@ -58,8 +59,8 @@ func _column(parent: Control, title: String, width: int) -> VBoxContainer:
 	scroll.add_child(box)
 	var t := Label.new()
 	t.text = title
-	t.add_theme_font_size_override("font_size", 28)
-	t.add_theme_color_override("font_color", Color(1.0, 0.75, 0.3))
+	t.theme_type_variation = &"HeaderLabel"
+	t.add_theme_font_size_override("font_size", 26)
 	box.add_child(t)
 	return box
 
