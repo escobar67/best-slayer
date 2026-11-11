@@ -1,6 +1,11 @@
 {
 	"schema_version": 2,
 	"prep_time": 5.0,
+	"boss_front_attempts": 10,
+	"boss_front_half_angle": 0.42,
+	"spawn_view_height": 1.5,
+	"spawn_clearance_radius": 0.5,
+	"spawn_clearance_height": 1.8,
 	"wave_duration": 65.0,
 	"break_time": 6.0,
 	"budget_base": 12.0,

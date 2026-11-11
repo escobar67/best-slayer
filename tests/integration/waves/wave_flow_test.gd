@@ -109,10 +109,14 @@ func test_boss_cancels_queue_and_circles_until_death_then_break_and_normal_wave(
 	assert_int(spawned.size()).is_equal(spawned_at_boss)
 	var boss: Node3D = wm.get("boss")
 	assert_object(boss).is_not_null()
-	wm.call("_on_boss_died", boss)
+	boss.call("_die", true)
+	await get_tree().process_frame
+	var offer := arena.get_node("LevelUpUI")
+	offer.set("_is_unlocked", true)
+	offer.call("_pick", 0)
 	get_tree().paused = false  # l'offre de boss met le jeu en pause : on la ferme pour la suite du test
 	assert_int(int(server.phase)).is_equal(2)  # BREAK
-	assert_bool(bool(wm.get("_after_boss"))).is_true()
+	assert_bool(bool(wm.get("_next_wave_after_boss"))).is_true()
 	var wave_before: int = wm.get("current_wave")
 	wm.set("_phase_time", float((wm.get("cfg") as Dictionary)["break_time"]))
 	await _frames(2)
