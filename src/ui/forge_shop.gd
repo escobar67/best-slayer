@@ -23,6 +23,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 12
 	_wallet = _label("", 18, ACCENT)
+	_wallet.add_theme_font_override("font", preload("res://src/ui/ui_theme.gd").display_font())
+	_wallet.add_theme_font_size_override("font_size", 24)
 	add_child(_wallet)
 	_wallet.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_wallet.offset_left = -420
@@ -77,10 +79,14 @@ func _build() -> void:
 	var center := CenterContainer.new()
 	_panel.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var plate := PanelContainer.new()
+	center.add_child(plate)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
-	center.add_child(box)
-	box.add_child(_label("VULCAIN 2.0", 34, ACCENT))
+	plate.add_child(box)
+	var title := _label("VULCAIN 2.0", 52, ACCENT)
+	title.theme_type_variation = &"HeaderLabel"
+	box.add_child(title)
 	_balance = _label("", 20, ACCENT)
 	box.add_child(_balance)
 	_weapon = _label("", 18)

@@ -48,11 +48,12 @@ func _ready() -> void:
 	bg.color = Color(0.07, 0.06, 0.09)
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_backdrop_glow())
 	var center := CenterContainer.new()
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 8)
 	center.add_child(box)
 	_main_box = box
 	_options = OptionsMenu.new()
@@ -63,9 +64,11 @@ func _ready() -> void:
 		_main_box.visible = true)
 	_build_roster_panel(center)
 	var title := _label("BEST SLAYER", 84, Color(1.0, 0.62, 0.2))
+	title.theme_type_variation = &"TitleLabel"
+	title.add_theme_font_size_override("font_size", 104)
 	box.add_child(title)
 	box.add_child(_label("Ferraille, rouille et mauvaises décisions.", 20, Color(0.8, 0.78, 0.85)))
-	box.add_child(_spacer(18))
+	box.add_child(_spacer(8))
 	if ProfileService.has_suspend():
 		var info: Dictionary = ProfileService.suspend_info()
 		_resume_button = _button(LaunchModel.resume_label(info), _resume)
@@ -85,17 +88,25 @@ func _ready() -> void:
 	seed_row.add_child(_label("Graine :", 18, Color.WHITE))
 	_seed_edit = LineEdit.new()
 	_seed_edit.placeholder_text = "vide = au hasard  (code BS-… ou n'importe quel mot)"
-	_seed_edit.custom_minimum_size = Vector2(440, 40)
+	_seed_edit.custom_minimum_size = Vector2(480, 40)
+	_seed_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	seed_row.add_child(_seed_edit)
 	box.add_child(seed_row)
 	_seed_error = _label("", 16, Color(1, 0.4, 0.35))
+	_seed_error.visible = false
 	box.add_child(_seed_error)
-	box.add_child(_button("Options", func() -> void:
-		_main_box.visible = false
-		_options.visible = true
-		_options.focus_first()))
-	box.add_child(_button("Quitter", func() -> void: get_tree().quit()))
-	box.add_child(_spacer(10))
+	var bottom_row := HBoxContainer.new()
+	bottom_row.add_theme_constant_override("separation", 8)
+	for b: Button in [_button("Options", func() -> void:
+			_main_box.visible = false
+			_options.visible = true
+			_options.focus_first()),
+			_button("Quitter", func() -> void: get_tree().quit())]:
+		b.custom_minimum_size.x = 0
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bottom_row.add_child(b)
+	box.add_child(bottom_row)
+	box.add_child(_spacer(4))
 	_stats = _label("", 16, Color(0.75, 0.75, 0.8))
 	box.add_child(_stats)
 	_show_stats()
@@ -105,7 +116,9 @@ func _build_roster_panel(center: CenterContainer) -> void:
 	_roster_panel = VBoxContainer.new()
 	_roster_panel.add_theme_constant_override("separation", 12)
 	center.add_child(_roster_panel)
-	_roster_panel.add_child(_label("CHOISIR UN HÉROS", 42, Color(0.92, 0.92, 0.96)))
+	var roster_title := _label("CHOISIR UN HÉROS", 56, Color(0.92, 0.92, 0.96))
+	roster_title.theme_type_variation = &"HeaderLabel"
+	_roster_panel.add_child(roster_title)
 	var content := HBoxContainer.new()
 	content.add_theme_constant_override("separation", 20)
 	_roster_panel.add_child(content)
@@ -248,6 +261,7 @@ func _resume() -> void:
 	var data: Dictionary = ProfileService.take_suspend(GameData.data_version, GameData.content_hash)
 	if data.is_empty():
 		_seed_error.text = "Partie suspendue illisible ou d'une autre version : comptée comme une défaite."
+		_seed_error.visible = true
 		if _resume_button:
 			_resume_button.queue_free()
 		return
@@ -266,6 +280,7 @@ func _play(mode: String) -> void:
 			var parsed := SeedCode.parse(text)
 			if not bool(parsed["ok"]):
 				_seed_error.text = "Code incomplet ou mal recopié."
+				_seed_error.visible = true
 				return
 			seed = int(parsed["master"])
 		else:
@@ -313,10 +328,29 @@ func _label(text: String, size: int, color: Color) -> Label:
 func _button(text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(560, 56)
-	b.add_theme_font_size_override("font_size", 22)
+	b.custom_minimum_size = Vector2(560, 48)
 	b.pressed.connect(action)
 	return b
+
+
+## Lueur de forge derrière le menu : orange sourd au centre bas, bords noirs (art bible : effets saturés, fond désaturé).
+func _backdrop_glow() -> TextureRect:
+	var g := Gradient.new()
+	g.set_color(0, Color(0.55, 0.22, 0.06, 0.38))
+	g.set_color(1, Color(0.0, 0.0, 0.0, 0.0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.95)
+	tex.fill_to = Vector2(0.5, 0.05)
+	tex.width = 256
+	tex.height = 256
+	var r := TextureRect.new()
+	r.texture = tex
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return r
 
 
 func _spacer(h: int) -> Control:

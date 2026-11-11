@@ -80,13 +80,15 @@ func _build() -> void:
 	var center := CenterContainer.new()
 	_root.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var plate := PanelContainer.new()
+	center.add_child(plate)
 	var stack := VBoxContainer.new()
-	center.add_child(stack)
+	plate.add_child(stack)
 	_main = _panel(stack, "PAUSE")
 	_button(_main, "Reprendre", close)
 	_suspend_button = Button.new()
 	_suspend_button.custom_minimum_size = Vector2(420, 52)
-	_suspend_button.add_theme_font_size_override("font_size", 22)
+	_suspend_button.add_theme_font_size_override("font_size", 28)
 	_suspend_button.pressed.connect(_suspend)
 	_main.add_child(_suspend_button)
 	_button(_main, "Options", func() -> void: _show(_options))
@@ -116,9 +118,8 @@ func _panel(parent: Control, title: String) -> VBoxContainer:
 	var t := Label.new()
 	t.text = title
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.add_theme_font_size_override("font_size", 44)
-	t.add_theme_color_override("font_outline_color", Color.BLACK)
-	t.add_theme_constant_override("outline_size", 8)
+	t.theme_type_variation = &"HeaderLabel"
+	t.add_theme_font_size_override("font_size", 60)
 	box.add_child(t)
 	return box
 
@@ -127,7 +128,7 @@ func _button(parent: Control, text: String, action: Callable) -> void:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(420, 52)
-	b.add_theme_font_size_override("font_size", 22)
+	b.add_theme_font_size_override("font_size", 28)
 	b.pressed.connect(action)
 	parent.add_child(b)
 

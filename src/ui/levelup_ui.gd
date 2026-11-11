@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Écran de montée de niveau : met le jeu en pause et propose 3 objets.
 ## Touches 1 / 2 / 3 (ou clic) pour choisir, R pour relancer (nombre limité par partie).
 
+const UiTheme := preload("res://src/ui/ui_theme.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const HudModel := preload("res://src/ui/hud_model.gd")
@@ -71,8 +72,8 @@ func _build_ui() -> void:
 	center.add_child(column)
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 52)
-	_title.add_theme_constant_override("outline_size", 14)
+	_title.theme_type_variation = &"TitleLabel"
+	_title.add_theme_font_size_override("font_size", 76)
 	_title.add_theme_color_override("font_color", Color(0.5, 0.95, 1.0))
 	_title.add_theme_color_override("font_outline_color", Color.BLACK)
 	column.add_child(_title)
@@ -250,18 +251,21 @@ func _make_card(item: Dictionary, index: int) -> Button:
 	var color := Color(str(info.get("color", "#ffffff")))
 	var button := Button.new()
 	button.custom_minimum_size = Vector2(270, 340)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.06, 0.09, 0.96)
-	style.border_color = color
-	style.set_border_width_all(4)
-	style.set_corner_radius_all(12)
-	var hover := style.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.15, 0.13, 0.19, 0.98)
-	hover.set_border_width_all(7)
+	# Plaque de métal peint + cadre aux couleurs de la rareté, plus vif au survol
+	var style := UiTheme.card_style()
+	var hover := UiTheme.card_style(true)
 	button.add_theme_stylebox_override("normal", style)
+	button.add_theme_stylebox_override("disabled", style)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", hover)
 	button.add_theme_stylebox_override("focus", hover)
+	var frame := UiTheme.card_frame(Color(color, 0.85))
+	button.add_child(frame)
+	var lit := func(on: bool) -> void: frame.modulate = Color(color.lightened(0.25), 1.0) if on else Color(color, 0.85)
+	button.mouse_entered.connect(lit.bind(true))
+	button.mouse_exited.connect(lit.bind(false))
+	button.focus_entered.connect(lit.bind(true))
+	button.focus_exited.connect(lit.bind(false))
 	button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS  # un clic commencé pendant le verrou ne valide jamais au relâchement
 	button.disabled = true
 	button.pressed.connect(_pick.bind(index))
@@ -275,7 +279,9 @@ func _make_card(item: Dictionary, index: int) -> Button:
 	var key_label := _label("[%d]" % (index + 1), 16, Color(1, 1, 1, 0.5))
 	box.add_child(key_label)
 	box.add_child(_label(str(info.get("label", rarity)).to_upper(), 16, color))
-	box.add_child(_label(str(item.get("name", "?")), 26, Color.WHITE))
+	var item_name := _label(str(item.get("name", "?")), 30, Color.WHITE)
+	item_name.add_theme_font_override("font", UiTheme.display_font())
+	box.add_child(item_name)
 	var description := _label(str(item.get("description", "")), 17, Color(0.85, 0.85, 0.9))
 	description.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(description)

@@ -5,6 +5,7 @@ extends CanvasLayer
 ## Les nœuds de la scène de l'arène sont conservés et repositionnés en code à côté d'une racine `HudRoot`
 ## (mise à l'échelle du HUD, story hud-007).
 
+const UiTheme := preload("res://src/ui/ui_theme.gd")
 const Model := preload("res://src/ui/combat_hud_model.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const AbilityIcon := preload("res://src/ui/hud_ability_icon.gd")
@@ -49,7 +50,7 @@ var _banner_tween: Tween
 var _item_counts := {}
 var _item_order: Array[String] = []
 var _crescent_label: Label
-var _hp_fill: StyleBoxFlat
+var _hp_fill: StyleBoxTexture
 var _ready_state := {}
 ## Bord rouge de vie basse (story hud-003)
 var alerts: Control
@@ -150,17 +151,19 @@ func _build_alerts() -> void:
 
 func _layout_scene_nodes() -> void:
 	# Bas centre : vie (avec valeur), XP dessous, niveau sous l'XP
-	place(health_bar, Control.PRESET_CENTER_BOTTOM, -200.0, -74.0, 200.0, -50.0)
-	_hp_fill = StyleBoxFlat.new()
-	_hp_fill.bg_color = Model.HP_HIGH_COLOR
-	_hp_fill.set_corner_radius_all(3)
+	# Plaque de métal peint derrière le bloc vie / XP / niveau (art bible §7)
+	var plate := PanelContainer.new()
+	plate.name = "VitalsPlate"
+	plate.theme_type_variation = &"PlatePanel"
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(plate)
+	place(plate, Control.PRESET_CENTER_BOTTOM, -216.0, -84.0, 216.0, -8.0)
+	place(health_bar, Control.PRESET_CENTER_BOTTOM, -200.0, -74.0, 200.0, -48.0)
+	_hp_fill = UiTheme.bar_fill(Model.HP_HIGH_COLOR)
 	health_bar.add_theme_stylebox_override("fill", _hp_fill)
-	var hp_bg := StyleBoxFlat.new()
-	hp_bg.bg_color = Color(0.06, 0.06, 0.08, 0.78)
-	hp_bg.border_color = Color(0.55, 0.55, 0.6, 0.8)
-	hp_bg.set_border_width_all(1)
-	hp_bg.set_corner_radius_all(3)
-	health_bar.add_theme_stylebox_override("background", hp_bg)
+	health_bar.add_theme_stylebox_override("background", UiTheme.bar_background())
+	xp_bar.add_theme_stylebox_override("fill", UiTheme.bar_fill(Color(0.3, 0.85, 1.0)))
+	xp_bar.add_theme_stylebox_override("background", UiTheme.bar_background())
 	# Traînée blanche (vie perdue) : dans la partie vide de la barre, entre la vie actuelle et l'ancienne
 	_trail_rect = ColorRect.new()
 	_trail_rect.name = "DamageTrail"
@@ -173,21 +176,35 @@ func _layout_scene_nodes() -> void:
 	_trail_rect.offset_top = 1.0
 	_trail_rect.offset_bottom = -1.0
 	_trail_rect.visible = false
-	health_label.add_theme_font_size_override("font_size", 15)
+	health_label.add_theme_font_override("font", UiTheme.display_font())
+	health_label.add_theme_font_size_override("font_size", 22)
 	health_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	health_label.add_theme_constant_override("outline_size", 5)
-	place(xp_bar, Control.PRESET_CENTER_BOTTOM, -200.0, -46.0, 200.0, -38.0)
-	place(level_label, Control.PRESET_CENTER_BOTTOM, -200.0, -36.0, 200.0, -14.0)
+	place(xp_bar, Control.PRESET_CENTER_BOTTOM, -200.0, -45.0, 200.0, -36.0)
+	place(level_label, Control.PRESET_CENTER_BOTTOM, -200.0, -36.0, 200.0, -12.0)
 	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	level_label.add_theme_font_size_override("font_size", 14)
+	level_label.add_theme_font_override("font", UiTheme.display_font())
+	level_label.add_theme_font_size_override("font_size", 20)
 	level_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	level_label.add_theme_constant_override("outline_size", 4)
 	# Haut centre : numéro de vague (temps restant et chrono dessous, voir hud_extra.gd)
 	place(wave_label, Control.PRESET_CENTER_TOP, -260.0, 6.0, 260.0, 40.0)
-	wave_label.add_theme_font_size_override("font_size", 24)
+	wave_label.theme_type_variation = &"HeaderLabel"
+	wave_label.add_theme_font_size_override("font_size", 34)
+	banner.theme_type_variation = &"TitleLabel"
+	banner.add_theme_font_size_override("font_size", 104)
+	# Aide des touches : sous les compteurs du coin haut gauche, pour ne plus chevaucher la vague et les kills
+	var hint := get_node_or_null("Controls") as Label
+	if hint:
+		place(hint, Control.PRESET_TOP_LEFT, 16.0, 64.0, 560.0, 120.0)
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint.add_theme_font_size_override("font_size", 14)
+		hint.add_theme_constant_override("outline_size", 4)
+		hint.add_theme_color_override("font_outline_color", Color.BLACK)
 	# Haut gauche : kills
 	place(kills_label, Control.PRESET_TOP_LEFT, 16.0, 12.0, 320.0, 36.0)
-	kills_label.add_theme_font_size_override("font_size", 18)
+	kills_label.add_theme_font_override("font", UiTheme.display_font())
+	kills_label.add_theme_font_size_override("font_size", 26)
 	kills_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	kills_label.add_theme_constant_override("outline_size", 5)
 	# Barres de recharge et liste d'objets en texte : remplacées par les icônes et le tableau de bord (Tab)
@@ -330,7 +347,7 @@ func _on_health_changed(current: float, maximum: float) -> void:
 	health_label.text = Model.hp_text(current, maximum)
 	var ratio := clampf(current / maxf(maximum, 1.0), 0.0, 1.0)
 	var low := float(cfg.get("low_health_threshold", 0.3))
-	_hp_fill.bg_color = Model.hp_color(ratio, low, float(cfg.get("mid_health_threshold", 0.6)))
+	_hp_fill.modulate_color = Model.hp_color(ratio, low, float(cfg.get("mid_health_threshold", 0.6)))
 	if ratio < _hp_ratio:
 		# Coup reçu : la traînée garde l'ancienne valeur, puis fond (perte en deux temps)
 		trail_ratio = maxf(trail_ratio, _hp_ratio)

@@ -24,7 +24,8 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "OPTIONS"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 44)
+	title.theme_type_variation = &"HeaderLabel"
+	title.add_theme_font_size_override("font_size", 60)
 	title.add_theme_color_override("font_outline_color", Color.BLACK)
 	title.add_theme_constant_override("outline_size", 8)
 	add_child(title)
@@ -41,7 +42,7 @@ func _ready() -> void:
 	var back := Button.new()
 	back.text = "Retour"
 	back.custom_minimum_size = Vector2(420, 52)
-	back.add_theme_font_size_override("font_size", 22)
+	back.add_theme_font_size_override("font_size", 28)
 	back.pressed.connect(func() -> void: _cancel_capture(); closed.emit())
 	add_child(back)
 	Settings.bindings_changed.connect(_refresh_labels)

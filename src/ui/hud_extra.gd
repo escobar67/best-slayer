@@ -8,6 +8,7 @@ const Rng := preload("res://src/core/rng.gd")
 const HudModel := preload("res://src/ui/hud_model.gd")
 const BossBarModel := preload("res://src/ui/boss_bar_model.gd")
 const Model := preload("res://src/ui/combat_hud_model.gd")
+const UiTheme := preload("res://src/ui/ui_theme.gd")
 
 ## Couleurs de la jauge de déséquilibre : en charge, puis Étourdi (éclatante)
 const STAGGER_COLOR := Color(1.0, 0.85, 0.3)
@@ -137,18 +138,18 @@ func _bar(color: Color) -> ProgressBar:
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
 	bar.max_value = 1.0
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.1, 0.08, 0.1, 0.8)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = color
-	bar.add_theme_stylebox_override("background", bg)
-	bar.add_theme_stylebox_override("fill", fill)
+	bar.add_theme_stylebox_override("background", UiTheme.bar_background())
+	bar.add_theme_stylebox_override("fill", UiTheme.bar_fill(color))
 	return bar
 
 
 func _label(text: String, size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.text = text
+	# Gros libellés (vies, boss, alertes) en police d'affichage, petits textes en police de lecture
+	if size >= 20:
+		l.add_theme_font_override("font", UiTheme.display_font())
+		size = roundi(size * 1.25)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -266,8 +267,8 @@ func _build_phase_markers(thresholds: Array) -> void:
 func _set_stun_display(on: bool) -> void:
 	_showing_stun = on
 	_stun_label.visible = on
-	var fill := _stagger_bar.get_theme_stylebox("fill") as StyleBoxFlat
+	var fill := _stagger_bar.get_theme_stylebox("fill") as StyleBoxTexture
 	if fill:
-		fill.bg_color = STUNNED_COLOR if on else STAGGER_COLOR
+		fill.modulate_color = STUNNED_COLOR if on else STAGGER_COLOR
 	if on:
 		_stagger_bar.value = _stagger_bar.max_value
