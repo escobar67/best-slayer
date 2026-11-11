@@ -42,6 +42,14 @@ func _frames(n: int) -> void:
 		await get_tree().physics_frame
 
 
+func test_boss_keeps_its_silhouette_and_weapon() -> void:
+	var boss := await _spawn("contremaitre")
+	assert_bool(boss.is_in_group("boss")).is_true()
+	assert_bool(boss.has_node("Body/Model")).is_false()
+	assert_bool(boss.get_node("Body/Mesh").visible).is_true()
+	assert_bool(boss.get_node("Body/Hammer").visible).is_true()
+
+
 ## Story boss-001 : le boss sort de l'entrée, tire des attaques prêtes de sa phase et les prépare ≥ 30 ticks.
 func test_contremaitre_leaves_intro_and_starts_telegraphed_attack() -> void:
 	# Arrange

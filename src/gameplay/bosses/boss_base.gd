@@ -73,11 +73,11 @@ func _setup() -> void:
 	stat_block.add_modifier(&"knockback_resist", "flat", 1.0, "boss")
 	health_bar.visible = false
 	health_bar.set_process(false)
-	add_to_group("boss")
 	_boss_setup()
 
 
 func _ready() -> void:
+	add_to_group("boss")
 	super._ready()
 	health_bar.visible = false
 	boss_health_changed.emit(health, max_health)

@@ -137,7 +137,8 @@ func _ready() -> void:
 	_mat = (mesh.get_surface_override_material(0) as StandardMaterial3D).duplicate()
 	mesh.set_surface_override_material(0, _mat)
 	# Couleur de corps par type (bible artistique §3, §4) + rendu « peint » avec contour
-	_mat.albedo_color = BODY_COLORS.get(enemy_id, _mat.albedo_color)
+	if not is_in_group("boss"):
+		_mat.albedo_color = BODY_COLORS.get(enemy_id, _mat.albedo_color)
 	Toon.stylize_material(_mat, {"outline": 0.03, "rim": 0.3, "rim_tint": 0.2})
 	_base_color = _mat.albedo_color
 	if not is_in_group("boss"):
