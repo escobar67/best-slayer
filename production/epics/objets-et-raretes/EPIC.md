@@ -47,6 +47,6 @@ Objets & raretés gère **ce que le joueur gagne pendant une partie** : un catal
 | # | Story | Type | Estimate | Status |
 |---|-------|------|----------|--------|
 | 001 | [Offres d'objets et Chance (calcul pur)](story-001-offres-et-chance.md) | Logic | 4h | Complete |
-| 002 | [Relances de l'offre (3 par partie)](story-002-relances.md) | Logic | 3h | Ready |
-| 003 | [Budget de puissance et générateur d'Uniques](story-003-budget-et-unique.md) | Logic | 5h | Ready |
+| 002 | [Relances de l'offre (3 par partie)](story-002-relances.md) | Logic | 3h | Complete |
+| 003 | [Budget de puissance et générateur d'Uniques](story-003-budget-et-unique.md) | Logic | 5h | Complete |
 | 004 | [Brancher les offres dans l'écran de montée de niveau](story-004-integration-ui.md) | Integration | 4h | Ready |

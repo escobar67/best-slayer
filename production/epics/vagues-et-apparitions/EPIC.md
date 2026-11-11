@@ -4,7 +4,7 @@
 > **GDD**: design/gdd/vagues-et-apparitions.md
 > **Architecture Module**: WaveDirector + SpawnPlacer
 > **Status**: Ready
-> **Stories**: Not yet created — run `/create-stories vagues-et-apparitions`
+> **Stories**: 6 stories créées — voir le tableau ci-dessous
 
 ## Overview
 
@@ -29,6 +29,20 @@ Le système suit le déroulé fixé par Gestion de partie (vagues de 65 s au plu
 ## Untraced Requirements
 
 - TR-vagues-002 : couverture partielle, détail à fixer dans une story
+
+## Stories
+
+| # | Story | Type | Estimate | Status |
+|---|-------|------|----------|--------|
+| 001 | [Composition par budget de points](story-001-composition-par-budget.md) | Logic | 4h | Complete |
+| 002 | [Élites, affixes et montée des PV](story-002-elites-et-pv.md) | Logic | 3h | Complete |
+| 003 | [Tirage du type de vague](story-003-vagues-speciales.md) | Logic | 3h | Complete |
+| 004 | [Plafond d'ennemis vivants et coop](story-004-plafond-et-coop.md) | Logic | 2h | Complete |
+| 005 | [Points d'apparition en anneau et groupes](story-005-anneau-d-apparition.md) | Integration | 4h | Complete |
+| 006 | [Déroulé de vague : annonces, fin, boss, déterminisme](story-006-deroule-de-vague.md) | Integration | 5h | Complete |
+
+CA-14 (XP cumulée à ±15 % de `X(t)`) est déjà couvert par `tests/balance/xp_pacing_test.gd`, qui compose les vagues avec le
+vrai directeur ; aucune story dédiée. Bannières et couleurs des cercles : capture en jeu (hors de ces stories).
 
 ## Definition of Done
 

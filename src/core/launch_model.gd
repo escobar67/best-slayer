@@ -30,21 +30,75 @@ static func format_time(seconds: float) -> String:
 
 ## Lignes du Tableau des records à partir de profile.stats.
 static func records_lines(stats: Dictionary) -> Array[String]:
-	if stats.is_empty():
+	if stats.is_empty() or int(stats.get("played", 0)) == 0:
 		return ["Aucune partie jouée pour l'instant.", "Franchis la Porte de l'Arène !"]
 	var played := int(stats.get("played", 0))
 	var won := int(stats.get("won", 0))
 	var rate := "%d %%" % roundi(100.0 * won / played) if played > 0 else "—"
 	return [
 		"Parties jouées : %d" % played,
-		"Victoires : %d  (%s)" % [won, rate],
-		"Ennemis abattus : %d" % int(stats.get("kills", 0)),
-		"Meilleur temps : %s" % format_time(float(stats.get("best_time", 0.0))),
+		"Victoires : %d  (%s)   ·   Défaites : %d   ·   Abandons : %d" % [won, rate, int(stats.get("lost", 0)), int(stats.get("abandoned", 0))],
+		"Ennemis abattus : %d   ·   Dégâts infligés : %d" % [int(stats.get("kills", 0)), int(stats.get("damage_dealt", 0))],
+		"Temps de jeu : %s   ·   Meilleur temps : %s" % [format_time(float(stats.get("time_played", 0.0))), format_time(float(stats.get("best_time", 0.0)))],
 		"Meilleur niveau : %d" % int(stats.get("best_level", 0)),
 	]
 
 
-## Fiche du héros pour la Garde-robe.
+const RESULT_LABELS := {"won": "Victoire", "lost": "Défaite", "abandoned": "Abandon"}
+
+
+## Une ligne par partie de l'historique : date, héros, résultat, durée, niveau, code de graine canonique.
+static func history_lines(history: Array) -> Array[String]:
+	var out: Array[String] = []
+	for e: Variant in history:
+		if typeof(e) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = e
+		out.append("%s  ·  %s  ·  %s  ·  %s  ·  niv. %d  ·  %s" % [
+			str(d.get("date", "")).left(10), str(d.get("hero", "?")).capitalize(),
+			RESULT_LABELS.get(str(d.get("result", "")), "?"), format_time(float(d.get("duration", 0.0))),
+			int(d.get("level", 0)), seed_code_of(d)])
+	return out
+
+
+## Code de graine canonique (BS-…) d'une entrée d'historique.
+static func seed_code_of(entry: Dictionary) -> String:
+	return SeedCode.encode(int(entry.get("seed", 0)))
+
+
+## Texte du bouton « Reprendre la partie » : « Fantassin · vague 7 · 12:34 ».
+static func resume_label(info: Dictionary) -> String:
+	return "Reprendre la partie  —  %s · vague %d · %s" % [str(info.get("hero", "fantassin")).capitalize(),
+		int(info.get("wave", 0)), format_time(float(info.get("elapsed", 0.0)))]
+
+
+## Entrées du Vestiaire : [{id, name, unlocked, condition}] ; `heroes` = {id: données}, `is_unlocked` = Callable(id) -> bool.
+static func locker_entries(heroes: Dictionary, is_unlocked: Callable) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var ids: Array = heroes.keys()
+	ids.sort()
+	for id: Variant in ids:
+		var h: Dictionary = heroes[id]
+		var open: bool = bool(is_unlocked.call(str(id)))
+		out.append({"id": str(id), "name": str(h.get("name", id)), "unlocked": open,
+			"condition": "" if open else str(h.get("unlock_condition", "Condition de déblocage à découvrir."))})
+	return out
+
+
+## Un héros verrouillé ne peut pas être choisi (CA-04) ; renvoie l'id retenu ou l'ancien choix.
+static func pick_hero(entries: Array, wanted: String, current: String) -> String:
+	for e: Variant in entries:
+		if str((e as Dictionary)["id"]) == wanted and bool((e as Dictionary)["unlocked"]):
+			return wanted
+	return current
+
+
+## Texte du bouton Suspendre dans la pause (texte du GDD).
+static func suspend_hint(can_suspend: bool) -> String:
+	return "Suspendre et quitter" if can_suspend else "Suspendre — Disponible à la fin de la vague"
+
+
+## Fiche du héros pour la Vestiaire.
 static func hero_lines(hero: Dictionary) -> Array[String]:
 	var st: Dictionary = hero.get("stats", {})
 	var atk: Dictionary = hero.get("attack", {})

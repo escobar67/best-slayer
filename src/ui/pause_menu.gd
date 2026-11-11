@@ -5,6 +5,8 @@ extends CanvasLayer
 
 const OptionsMenu := preload("res://src/ui/options_menu.gd")
 
+const LaunchModel := preload("res://src/core/launch_model.gd")
+
 var wave_manager: Node
 var _root: Control
 var _main: VBoxContainer
@@ -47,7 +49,7 @@ func open() -> void:
 	_show(_main)
 	var can := wave_manager != null and bool(wave_manager.call("can_suspend"))
 	_suspend_button.disabled = not can
-	_suspend_button.text = "Suspendre et quitter" if can else "Suspendre : possible à la fin de la vague"
+	_suspend_button.text = LaunchModel.suspend_hint(can)
 	_paused_by_me = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

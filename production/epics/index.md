@@ -1,6 +1,6 @@
 # Epics Index
 
-Last Updated: 2026-11-08
+Last Updated: 2026-11-10
 Engine: Godot 4.7
 
 | Epic | Layer | System | GDD | Stories | Status |
@@ -11,8 +11,8 @@ Engine: Godot 4.7
 | Stats & modificateurs | Core | Stats & modificateurs | stats-et-modificateurs.md | 4 stories (3 complètes) | Ready |
 | Combat & dégâts | Core | Combat & dégâts | combat-et-degats.md | 5 stories (1 complète) | Ready |
 | Gestion de partie | Core | Gestion de partie | gestion-de-partie.md | 3 stories (1 complète) | Ready |
-| XP & niveaux | Core | XP & niveaux | xp-et-niveaux.md | 3 stories (1 complète) | Ready |
-| Objets & raretés | Core | Objets & raretés | objets-et-raretes.md | 4 stories (1 complète) | Ready |
+| XP & niveaux | Core | XP & niveaux | xp-et-niveaux.md | 3 stories (3 complètes) | Ready |
+| Objets & raretés | Core | Objets & raretés | objets-et-raretes.md | 4 stories (4 complètes) | Ready |
 | Profil & sauvegarde | Core | Profil & sauvegarde | profil-et-sauvegarde.md | Not yet created | Ready |
 | Héros & compétences | Feature | Héros & compétences | heros-et-competences.md | Not yet created | Ready |
 | IA ennemie | Feature | IA ennemie | ia-ennemie.md | Not yet created | Ready |

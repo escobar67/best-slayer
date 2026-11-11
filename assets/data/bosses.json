@@ -1,9 +1,21 @@
 {
 	"schema_version": 1,
 	"min_telegraph": 0.5,
+	"selection": {
+		"repeat_weight_mult": 0.5,
+		"max_repeats": 2,
+		"reposition_time": 0.5,
+		"phase_recover_mult": 0.8
+	},
+	"phase_change": {
+		"push_radius": 8.0,
+		"push_speed": 14.0,
+		"push_time": 0.3
+	},
 	"stagger": {
 		"threshold": 100.0,
 		"decay_per_s": 5.0,
+		"decay_delay": 1.0,
 		"stun_time": 3.0,
 		"damage_taken_mult": 1.25,
 		"gain_normal": 1.0,
