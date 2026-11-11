@@ -4,14 +4,21 @@
 
 ## Version de référence
 - `main` = la version la plus avancée (4 héros, modèles/animations, forge, augments, arène La Fonderie).
-  Depuis 2026-11-11 : `main` pointe sur l'ancienne `claude/fusion-2026-11-11` (cf61ee8).
+  Depuis 2026-11-11 : la fusion Claude/Codex est la base commune ; intégration gameplay Codex issue de `5d291cc`.
   L'ancien `main` est gardé dans `backup/main-avant-fusion` (f33f8ad) : ne pas l'utiliser pour travailler.
-- **État du dépôt distant** : le push de `main` (force-with-lease) et de `backup/main-avant-fusion` doit être fait
-  par Juan David tant que ce n'est pas écrit « poussé » ici. Vérifier avec `git status -sb` avant de travailler.
+- **État du dépôt distant** : `origin/main` vérifié à `5d291cc` ; commits d'intégration encore locaux, publication normale en cours après validation, sans réécriture d'historique.
 - Ne plus travailler sur `claude/dev-2026-11-10*`, `claude/dev-2026-11-11`, `claude/reprise-2026-11-09` :
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-11 (Codex) : modules de composition, rythme et placement des vagues branchés dans `wave_manager.gd`, annonces déclenchées en ticks, survivants et plafonds suivis par vague, état d'ancrage conservé à la suspension.
+- 2026-11-11 (Codex) : IA commune à phases, ciblage par menace, séparation, interruptions, Élites et affixes intégrés dans `enemy_base.gd` et les quatre types ; identifiants Bastion/Pétard corrigés dans leurs scènes.
+- 2026-11-11 (Codex) : sélection d'attaques, transitions et déséquilibre des boss raccordés aux modèles dans `boss_base.gd`, tirage intermédiaire stabilisé, silhouette et arme des boss préservées dès l'initialisation.
+- 2026-11-11 (Codex) : HUD de compétence en vol et durée de vague raccordés, flashs du joueur et des ennemis reliés aux réglages, options de photosensibilité et taille des chiffres exposées, affichage des critiques corrigé.
+- 2026-11-11 (Codex) : générateur d'Uniques commun utilisé par `item_database.gd`, noms et compteur sauvegardés via `rng.gd`, bonus multiplicatif de vie corrigé dans le budget de `loot_items.json`.
+- 2026-11-11 (Codex) : tous les tests de `production/port-pending/tests/` réactivés ; 610 tests / 98 suites verts (rapport local 73), captures OpenGL inspectées dans `production/qa/evidence/integration-2026-11-11-*.png`, détails dans `production/qa/integration-gameplay-2026-11-11.md`.
+- 2026-11-11 (Codex) : commits d'intégration validés localement sur `codex/2026-11-11-integration-gameplay`, fusion et publication normales sur `main` en cours ; prochaine étape : parties complètes pour le ressenti et l'équilibrage.
+
 - 2026-11-11 (Claude) : HUD de combat (bas centre, icônes, haut/coins, alerte de vie basse), chiffres de dégâts
   colorés, Tableau des records avec historique et graines, confirmation avant d'écraser une partie suspendue,
   profil v2 (migrations, verrou, secours, suspension atomique).
@@ -24,15 +31,11 @@
   Reste à valider en jeu par Juan David. À faire : renommer Rouillard→Faucheur, Cracheur→Tireur, Bastion→Tank ?
 
 ## En cours
-- (rien)
+- Aucune tâche réservée.
 
-## À reporter depuis l'ancienne ligne (Claude, 2026-11-10/11) — pas encore dans la version de référence
-- Vagues : composition par budget, vagues spéciales, anneau d'apparition (`wave_composer`, `wave_schedule`, `spawn_placer`
-  existent déjà comme modules mais ne sont pas branchés dans `wave_manager.gd`).
-- IA ennemie : squelette à phases, télégraphes, ciblage par menace, Élites/affixes.
-- Boss scriptés : jauge de déséquilibre, phases sans saut de seuil, sélection d'attaques en ticks.
-- Arrêt sur image, secousse de caméra, mode photosensibilité.
-- Les tests d'intégration correspondants sont rangés dans `production/port-pending/` (à remettre dans `tests/`).
+## Prochaine étape
+- Tester une partie complète avec chacun des quatre héros pour ajuster le rythme, les ressources de forge et la difficulté des boss après cette intégration.
+- Les anciens tests en attente sont tous réactivés dans `tests/` ; détails et captures dans `production/qa/integration-gameplay-2026-11-11.md`.
 
 ## Ne pas toucher sans en parler
 - `assets/models/`, `assets/animations/`, `design/art/animation-workshop/` (travail visuel et d'animation de Codex).
