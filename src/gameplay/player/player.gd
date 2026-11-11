@@ -10,6 +10,8 @@ const GameData := preload("res://src/core/game_data.gd")
 const Fx := preload("res://src/core/fx.gd")
 const HeroMovement := preload("res://src/gameplay/player/hero_movement.gd")
 const HeroDash := preload("res://src/gameplay/player/hero_dash.gd")
+const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
+const LocalInputScript := preload("res://src/gameplay/player/local_input.gd")
 const RustMarksScript := preload("res://src/gameplay/player/rust_marks.gd")
 const Rng := preload("res://src/core/rng.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
@@ -22,7 +24,8 @@ const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
 @export var hero_id := "fantassin"
 
-signal dashed
+## Télémétrie (GDD Contrôleur R9) : direction horizontale normalisée du dash
+signal dashed(direction: Vector3)
 signal jumped
 signal landed
 signal attacked(combo_step: int)
@@ -120,6 +123,16 @@ var _speed_mult_max := HeroMovement.SPEED_MULT_MAX
 var _stagger_accel_factor := 0.25
 var _fov_lerp_k := 20.0
 var _dash_cfg := {}
+## Entrées (ADR-0010) : la simulation ne lit que des InputFrame. `local_input` n'existe que pour le héros local ;
+## un serveur ou un test pousse des paquets par `push_input_frame`.
+var local_input: Node
+var _input_queue: Array = []
+var _frame: RefCounted = InputFrame.make(0)
+var _tick := 0
+## Mémoire d'entrée (GDD F7) en ticks : un saut ou un dash pressé un peu trop tôt n'est pas perdu
+var _input_buffer_ticks := 7
+var _jump_buffer := 0
+var _dash_buffer := 0
 var _shake := 0.0
 var _body_mat: StandardMaterial3D
 var _slash_pivot: Node3D
@@ -139,7 +152,11 @@ var _damage_taken_acc := 0.0
 
 func _ready() -> void:
 	add_to_group("player")
+	process_physics_priority = -10  # GDD Contrôleur : le héros est traité avant les zones de coup ennemies
 	_setup_input_map()
+	local_input = LocalInputScript.new()
+	local_input.name = "LocalInput"
+	add_child(local_input)
 	shake_strength = 0.35 * float(_setting_gameplay("screen_shake", 1.0))
 	_progression = GameData.get_domain("progression")
 	_load_controller()
@@ -151,7 +168,7 @@ func _ready() -> void:
 	_base_fov = camera.fov
 	_body_mat = ($Body/Mesh as MeshInstance3D).get_surface_override_material(0) as StandardMaterial3D
 	_build_slash()
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	local_input.call("capture_mouse")
 
 
 ## Hub : aucun dégât subi (GDD Menus & hub R2)
@@ -189,20 +206,37 @@ func special_count(special: String) -> int:
 	return int(specials.get(special, 0))
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	var motion := event as InputEventMouseMotion
-	if motion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var sens: float = _setting_gameplay("mouse_sensitivity", mouse_sensitivity)
-		_rotate_camera(-motion.relative.x * sens, -motion.relative.y * sens)
-	elif event is InputEventMouseButton and event.is_pressed() \
-			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED  # le clic sert juste à reprendre la souris
-	elif event.is_action_pressed("attack"):
+## Pousse un paquet d'entrées (serveur, rejeu, test). Prioritaire sur `local_input` pour le tick suivant.
+func push_input_frame(frame: RefCounted) -> void:
+	_input_queue.append(frame)
+
+
+## Paquet du tick : file injectée d'abord, sinon le héros local.
+func _next_frame() -> RefCounted:
+	if not _input_queue.is_empty():
+		return _input_queue.pop_front()
+	if local_input != null:
+		return local_input.call("build_frame", _tick, pivot.rotation.y)
+	return InputFrame.make(_tick, Vector2.ZERO, pivot.rotation.y)
+
+
+## Applique les boutons du paquet : mémoire d'entrée pour saut et dash, actions de combat.
+func _consume_frame_buttons(frame: RefCounted) -> void:
+	if frame.jump:
+		_jump_buffer = _input_buffer_ticks
+	if frame.dash:
+		_dash_buffer = _input_buffer_ticks
+	if frame.attack:
 		_request_attack()
-	elif event.is_action_pressed("skill"):
+	if frame.skill:
 		_use_skill()
-	elif event.is_action_pressed("ultimate"):
+	if frame.ultimate:
 		_use_ultimate()
+
+
+## Appelé par LocalInput (souris) : rotation de la caméra, locale.
+func rotate_camera(yaw_delta: float, pitch_delta: float) -> void:
+	_rotate_camera(yaw_delta, pitch_delta)
 
 
 func _setting_gameplay(key: String, fallback: Variant) -> Variant:
@@ -222,9 +256,9 @@ func _rotate_camera(yaw_delta: float, pitch_delta: float) -> void:
 
 ## Caméra à la manette (stick droit).
 func _gamepad_look(delta: float) -> void:
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if local_input == null:
 		return
-	var v := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	var v: Vector2 = local_input.call("look_vector")
 	if v.length_squared() < 0.0001:
 		return
 	var sens := float(_setting_gameplay("gamepad_sensitivity", 2.6))
@@ -233,6 +267,10 @@ func _gamepad_look(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_gamepad_look(delta)
+	_tick += 1
+	_frame = _next_frame()
+	_jump_buffer = maxi(_jump_buffer - 1, 0)
+	_dash_buffer = maxi(_dash_buffer - 1, 0)
 	if _dead:
 		velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
@@ -251,6 +289,7 @@ func _physics_process(delta: float) -> void:
 		_ult_windup_left -= delta
 		if _ult_windup_left < 0.0:
 			_release_ultimate()
+	_consume_frame_buttons(_frame)
 	var input_dir := _get_move_direction()
 
 	if dash_ended:
@@ -260,7 +299,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		_process_attack(delta)
 		_process_movement(delta, input_dir)
-		if Input.is_action_just_pressed("dash") and dash.can_start(is_on_floor(), _stagger_left > 0.0):
+		if _dash_buffer > 0 and dash.can_start(is_on_floor(), _stagger_left > 0.0):
+			_dash_buffer = 0
 			_cancel_attack()  # dash-cancel : on garde le combo en cours (technique avancée)
 			_start_dash(input_dir)
 
@@ -287,8 +327,7 @@ func _physics_process(delta: float) -> void:
 # --- Déplacement --------------------------------------------------------------
 
 func _get_move_direction() -> Vector3:
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	return HeroMovement.camera_relative_direction(input, pivot.rotation.y)
+	return HeroMovement.camera_relative_direction(_frame.move, _frame.camera_yaw)
 
 
 func _process_movement(delta: float, input_dir: Vector3) -> void:
@@ -296,10 +335,11 @@ func _process_movement(delta: float, input_dir: Vector3) -> void:
 	if not grounded:
 		velocity.y -= gravity * gravity_multiplier * delta
 	# F7 : saut au sol ou dans le coyote time (une seule fois par séquence en l'air)
-	if Input.is_action_just_pressed("jump") and _stagger_left <= 0.0 \
+	if _jump_buffer > 0 and _stagger_left <= 0.0 \
 			and HeroMovement.can_jump(grounded, _air_ticks, _coyote_ticks, _jump_spent):
 		velocity.y = jump_velocity
 		_jump_spent = true
+		_jump_buffer = 0
 		_squash(Vector3(0.85, 1.2, 0.85))
 		jumped.emit()
 
@@ -333,7 +373,7 @@ func _start_dash(input_dir: Vector3) -> void:
 		var radius := ItemDB.special_param("dash_echo", "radius", 2.8)
 		_damage_area(global_position, radius, ItemDB.special_param("dash_echo", "damage", 10.0) * echo, 4.0, "dash_echo")
 		Fx.ring(get_parent(), global_position, radius, Color(0.6, 0.8, 1.0, 0.9))
-	dashed.emit()
+	dashed.emit(_dash_direction)
 
 
 ## Pendant le dash : vitesse fixe, horizontale, sans gravité ni contrôle.
@@ -818,6 +858,7 @@ func _load_controller() -> void:
 	_speed_mult_min = float(mv.get("speed_mult_min", _speed_mult_min))
 	_speed_mult_max = float(mv.get("speed_mult_max", _speed_mult_max))
 	_stagger_accel_factor = float(mv.get("stagger_accel_factor", _stagger_accel_factor))
+	_input_buffer_ticks = roundi(float((c.get("input", {}) as Dictionary).get("buffer_seconds", 0.12)) * 60.0)
 	var jp: Dictionary = c.get("jump", {})
 	jump_velocity = float(jp.get("velocity", jump_velocity))
 	gravity_multiplier = float(jp.get("gravity_multiplier", gravity_multiplier))
