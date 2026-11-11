@@ -18,7 +18,7 @@ const PROFILES := {
 	"demain_9": {
 		"idle": "Idle_FoldArms_Loop", "run": "Sprint_Loop", "stride": 8.0,
 		"combo": ["kick_jab", "kick_hook", "kick_heel"],
-		"dash": "Slide_Start", "jump": "NinjaJump_Start", "plunge": "kick_drop",
+		"dash": "Slide_Start", "jump": "flip_jump", "plunge": "kick_drop",
 		"skill": "Slide_Start", "charge": "Crouch_Idle_Loop", "ultimate": "kick_skate",
 	},
 }
@@ -120,7 +120,7 @@ func _on_special(kind: String) -> void:
 			"dash": _action("kick_skate", 0.26, 2)
 			"plunge": _action("kick_drop", 0.40, 2)
 			"echo_step":
-				_action("kick_skate", 0.14, 3)
+				_action("kick_mma", 0.14, 3)
 				_playback.seek(0.20)
 		return
 	if kind == "ram_impact":

@@ -316,6 +316,29 @@ func test_demain_return_consumes_mark_and_ultimate_replays_three_appuis() -> voi
 		kit.tick(0.4)
 	assert_bool(kit._echoes.is_empty()).is_true()
 
+func test_dash_trail_shares_meshes_and_freezes_only_the_skeleton() -> void:
+	var scene := await _practice("demain_9", 14.0)
+	var hero = scene[0]
+	await get_tree().process_frame
+	var trail: Node = hero.get_node("DashTrail")
+	trail._spawn_ghost()
+	var ghost: Dictionary = trail._ghosts[0]
+	assert_int(trail._ghosts.size()).is_equal(8)
+	assert_int(ghost.skeletons.size()).is_greater(0)
+	for pair: Dictionary in ghost.meshes:
+		assert_object(pair.mesh.mesh).is_same(pair.source.mesh)
+		assert_object(pair.mesh.skin).is_same(pair.source.skin)
+	for source: Skeleton3D in ghost.skeletons:
+		var frozen: Skeleton3D = ghost.skeletons[source]
+		var bone := source.find_bone("RightUpLeg")
+		var snapshot := frozen.get_bone_pose_rotation(bone)
+		source.set_bone_pose_rotation(bone, Quaternion(Vector3.RIGHT, 1.1))
+		assert_bool(frozen.get_bone_pose_rotation(bone).is_equal_approx(snapshot)).is_true()
+	for i in 20:
+		trail._spawn_ghost()
+	assert_int(trail._ghosts.size()).is_equal(8)
+
+
 func test_demain_uses_a_kick_clip_and_recovers_slowly_on_a_missed_dash_attack() -> void:
 	var scene := await _practice("demain_9", 14.0)
 	var hero = scene[0]

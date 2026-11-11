@@ -1,11 +1,12 @@
 extends Node3D
 ## Traînée du dash du Fantassin (bible §5 : énergie turquoise fissurée, armure rouillée).
-## - Images rémanentes : la pose courante du modèle est figée (bake_mesh_from_current_skeleton_pose) et rendue en énergie.
+## - Images rémanentes : squelette figé, maillage partagé et déformation sur le GPU.
 ## - Sillon au sol turquoise qui s'éteint.
 ## - Quelques étincelles de rouille/laiton arrachées au départ.
 ## Présentation seulement, aucun effet sur la simulation. Enfant du joueur ; travaille en coordonnées monde.
 
 const GHOST_SHADER := preload("res://assets/shaders/hero_ghost.gdshader")
+const GHOST_COUNT := 8
 const ENERGY := Color(0.25, 0.95, 0.85)
 const RUST := Color(1.0, 0.45, 0.15)
 
@@ -17,8 +18,10 @@ var _player: Node3D
 var _model: Node3D
 var _energy := ENERGY
 var _tick := 0
-var _was_dashing := false
 var _burst := 0
+var _ghosts: Array[Dictionary] = []
+var _next_ghost := 0
+var _prepared_model: Node3D
 var _fx: Array = []   # [node, age, life, kind]
 
 
@@ -27,6 +30,7 @@ func _ready() -> void:
 	_model = _player.get_node_or_null("Body/Model") as Node3D
 	top_level = true
 	global_transform = Transform3D.IDENTITY
+	_prepare_ghosts.call_deferred()
 	if _player.has_signal("dashed"):
 		_player.connect("dashed", _on_dashed)
 
@@ -34,6 +38,9 @@ func _ready() -> void:
 func set_model(model: Node3D, energy: Color) -> void:
 	_model = model
 	_energy = energy
+	for ghost in _ghosts:
+		ghost.material.set_shader_parameter("energy", energy)
+	_prepare_ghosts.call_deferred()
 
 
 func _on_dashed(direction: Vector3) -> void:
@@ -49,20 +56,24 @@ func _physics_process(_delta: float) -> void:
 		if _tick % ghost_every_ticks == 0:
 			_spawn_ghost()
 		_spawn_streak_segment()
-	_was_dashing = dashing
 
 
 func _process(delta: float) -> void:
+	for ghost in _ghosts:
+		if ghost.warming or not ghost.root.visible:
+			continue
+		ghost.age = float(ghost.age) + delta
+		var progress := clampf(float(ghost.age) / ghost_life, 0.0, 1.0)
+		ghost.material.set_shader_parameter("alpha", (1.0 - progress) * 0.7)
+		ghost.root.scale = ghost.base_scale * (1.0 + progress * 0.06)
+		if progress >= 1.0:
+			ghost.root.hide()
 	for i in range(_fx.size() - 1, -1, -1):
 		var e: Array = _fx[i]
 		e[1] += delta
 		var t: float = clampf(e[1] / e[2], 0.0, 1.0)
 		var n: Node3D = e[0]
 		match e[3]:
-			"ghost":
-				for mi: MeshInstance3D in n.get_children():
-					(mi.material_override as ShaderMaterial).set_shader_parameter("alpha", (1.0 - t) * 0.7)
-				n.scale = Vector3.ONE * (1.0 + t * 0.06)
 			"streak":
 				var m := (n as MeshInstance3D).material_override as StandardMaterial3D
 				m.albedo_color.a = (1.0 - t) * 0.55
@@ -76,34 +87,84 @@ func _process(delta: float) -> void:
 			_fx.remove_at(i)
 
 
-func _spawn_ghost() -> void:
-	if _model == null:
+func _prepare_ghosts() -> void:
+	if not is_instance_valid(_model) or _prepared_model == _model:
 		return
-	var root := Node3D.new()
-	add_child(root)
-	for mi in _model.find_children("*", "MeshInstance3D", true, false):
-		var src := mi as MeshInstance3D
-		if not src.visible or src.mesh == null:
-			continue
-		var g := MeshInstance3D.new()
-		var skel := src.get_node_or_null(src.skeleton) as Skeleton3D if src.skin != null else null
-		var baked := src.mesh
-		var baked_pose := false
-		if skel != null and DisplayServer.get_name() != "headless":
-			var posed_mesh := src.bake_mesh_from_current_skeleton_pose()
-			if posed_mesh != null:
-				baked = posed_mesh
-				baked_pose = true
-		g.mesh = baked
-		var mat := ShaderMaterial.new()
-		mat.shader = GHOST_SHADER
-		mat.set_shader_parameter("energy", _energy)
-		g.material_override = mat
-		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(g)
-		# Une pose figée est exprimée dans l'espace du squelette, pas dans celui du nœud du maillage
-		g.global_transform = skel.global_transform if baked_pose else src.global_transform
-	_fx.append([root, 0.0, ghost_life, "ghost"])
+	for ghost in _ghosts:
+		ghost.root.queue_free()
+	_ghosts.clear()
+	_prepared_model = _model
+	var sources := _model.find_children("*", "MeshInstance3D", true, false)
+	for i in GHOST_COUNT:
+		var holder := Node3D.new()
+		add_child(holder)
+		holder.global_transform = _model.global_transform
+		var material := ShaderMaterial.new()
+		material.shader = GHOST_SHADER
+		material.set_shader_parameter("energy", _energy)
+		material.set_shader_parameter("alpha", 0.0)
+		var ghost := {"root": holder, "material": material, "meshes": [], "skeletons": {},
+			"age": ghost_life, "base_scale": holder.scale, "warming": true}
+		for node in sources:
+			var source := node as MeshInstance3D
+			if source.mesh == null:
+				continue
+			var mesh := MeshInstance3D.new()
+			mesh.mesh = source.mesh
+			mesh.material_override = material
+			mesh.lod_bias = 0.08
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.add_child(mesh)
+			mesh.global_transform = source.global_transform
+			var skeleton := source.get_node_or_null(source.skeleton) as Skeleton3D if source.skin != null else null
+			if skeleton != null:
+				if not ghost.skeletons.has(skeleton):
+					var frozen := Skeleton3D.new()
+					holder.add_child(frozen)
+					frozen.global_transform = skeleton.global_transform
+					for bone in skeleton.get_bone_count():
+						frozen.add_bone(skeleton.get_bone_name(bone))
+						frozen.set_bone_parent(bone, skeleton.get_bone_parent(bone))
+						frozen.set_bone_rest(bone, skeleton.get_bone_rest(bone))
+					ghost.skeletons[skeleton] = frozen
+				mesh.skin = source.skin
+				mesh.skeleton = mesh.get_path_to(ghost.skeletons[skeleton])
+			ghost.meshes.append({"source": source, "mesh": mesh})
+		_ghosts.append(ghost)
+	var prepared_model := _prepared_model
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+	if prepared_model != _prepared_model:
+		return
+	for ghost in _ghosts:
+		if ghost.warming:
+			ghost.warming = false
+			ghost.root.hide()
+
+
+func _spawn_ghost() -> void:
+	if not is_instance_valid(_model) or _prepared_model != _model or _ghosts.is_empty():
+		return
+	var ghost := _ghosts[_next_ghost]
+	_next_ghost = (_next_ghost + 1) % _ghosts.size()
+	ghost.root.global_transform = _model.global_transform
+	ghost.base_scale = ghost.root.scale
+	ghost.root.show()
+	ghost.warming = false
+	ghost.age = 0.0
+	ghost.material.set_shader_parameter("alpha", 0.7)
+	for pair: Dictionary in ghost.meshes:
+		var source: MeshInstance3D = pair.source
+		var mesh: MeshInstance3D = pair.mesh
+		mesh.visible = source.is_visible_in_tree()
+		mesh.global_transform = source.global_transform
+	for source: Skeleton3D in ghost.skeletons:
+		var frozen: Skeleton3D = ghost.skeletons[source]
+		frozen.global_transform = source.global_transform
+		for bone in source.get_bone_count():
+			frozen.set_bone_pose_position(bone, source.get_bone_pose_position(bone))
+			frozen.set_bone_pose_rotation(bone, source.get_bone_pose_rotation(bone))
+			frozen.set_bone_pose_scale(bone, source.get_bone_pose_scale(bone))
 
 
 func _spawn_streak_segment() -> void:

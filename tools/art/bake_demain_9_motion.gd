@@ -7,6 +7,14 @@ const RIG := "res://assets/models/characters/chr_demain_9_rig.glb"
 const OUTPUT := "res://assets/animations/demain_9_motion.res"
 const BASE_CLIPS := ["Idle_FoldArms_Loop", "Sprint_Loop", "Slide_Start", "NinjaJump_Start",
 	"Jump_Loop", "Crouch_Idle_Loop", "Hit_Chest", "Death01"]
+const MIXAMO := {
+	"kick_jab": ["quick_kick", 0.55],
+	"kick_hook": ["side_kick", 0.533333],
+	"kick_heel": ["high_kick", 0.666667],
+	"kick_skate": ["after_dash", 0.733333],
+	"kick_mma": ["mma_kick", 0.533333],
+	"flip_jump": ["flip_kick", 0.716667],
+}
 const FACING := Quaternion(Vector3.UP, PI)
 const BONE_PATHS := {
 	"Hips": "Motion/Torso", "Spine": "Motion/Torso", "Spine2": "Motion/Torso",
@@ -38,7 +46,14 @@ func _bake() -> void:
 		library.add_animation(label, _transfer(model, skeleton, Motions.get_animation(label)))
 	var kicks := Kicks.library()
 	for label in kicks.get_animation_list():
-		library.add_animation("kick_" + label, _transfer(model, skeleton, kicks.get_animation(label)))
+		if not MIXAMO.has("kick_" + label):
+			library.add_animation("kick_" + label, _transfer(model, skeleton, kicks.get_animation(label)))
+	for label: String in MIXAMO:
+		var input: Array = MIXAMO[label]
+		var source := (load("res://assets/models/characters/source/mixamo/demain_9/%s.fbx" % input[0]) as PackedScene).instantiate()
+		root.add_child(source)
+		library.add_animation(label, _mixamo(model, skeleton, source, float(input[1]), label == "flip_jump"))
+		source.free()
 	print("Demain-9 : ", library.get_animation_list().size(), " clips adaptés")
 	quit(ResourceSaver.save(library, OUTPUT))
 
@@ -101,3 +116,46 @@ func _source_rotation(source: Animation, path: String, time: float, cache: Dicti
 	if parent == "Motion" or parent.is_empty():
 		return local
 	return (_source_rotation(source, parent, time, cache) * local).normalized()
+
+
+func _mixamo(model: Node3D, target: Skeleton3D, source: Node3D, contact: float, full_jump: bool) -> Animation:
+	var skeleton := source.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var player := source.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	var source_clip := player.get_animation("mixamo_com")
+	var start := 0.0 if full_jump else maxf(0.0, contact - 0.18)
+	var finish := source_clip.length if full_jump else minf(source_clip.length, contact + 0.28)
+	var clip := Animation.new()
+	clip.length = finish - start if full_jump else 1.0
+	var tracks := {}
+	var to_target := target.global_basis.orthonormalized().get_rotation_quaternion().inverse() * skeleton.global_basis.orthonormalized().get_rotation_quaternion()
+	for bone in target.get_bone_count():
+		var name := target.get_bone_name(bone)
+		if skeleton.find_bone("mixamorig_" + name) < 0:
+			continue
+		var track := clip.add_track(Animation.TYPE_ROTATION_3D)
+		clip.track_set_path(track, NodePath(str(model.get_path_to(target)) + ":" + name))
+		tracks[bone] = track
+	var hips := target.find_bone("Hips")
+	var source_hips := skeleton.find_bone("mixamorig_Hips")
+	var height_track := clip.add_track(Animation.TYPE_POSITION_3D)
+	clip.track_set_path(height_track, NodePath(str(model.get_path_to(target)) + ":Hips"))
+	player.play("mixamo_com")
+	var samples := ceili(clip.length * 60.0)
+	for frame in samples + 1:
+		var t := float(frame) / samples
+		player.seek(lerpf(start, finish, t), true)
+		var poses: Array[Quaternion] = []
+		for bone in target.get_bone_count():
+			var parent := target.get_bone_parent(bone)
+			var parent_pose := poses[parent] if parent >= 0 else Quaternion.IDENTITY
+			var pose := parent_pose * target.get_bone_rest(bone).basis.get_rotation_quaternion()
+			if tracks.has(bone):
+				var source_bone := skeleton.find_bone("mixamorig_" + target.get_bone_name(bone))
+				var rest := skeleton.get_bone_global_rest(source_bone).basis.get_rotation_quaternion()
+				var motion := skeleton.get_bone_global_pose(source_bone).basis.orthonormalized().get_rotation_quaternion() * rest.inverse()
+				pose = (to_target * motion * to_target.inverse() * target.get_bone_global_rest(bone).basis.get_rotation_quaternion()).normalized()
+				clip.rotation_track_insert_key(tracks[bone], clip.length * t, (parent_pose.inverse() * pose).normalized())
+			poses.append(pose)
+		var height := skeleton.get_bone_global_pose(source_hips).origin.y - skeleton.get_bone_global_rest(source_hips).origin.y
+		clip.position_track_insert_key(height_track, clip.length * t, target.get_bone_rest(hips).origin + Vector3.UP * clampf(height, -0.55, 0.75))
+	return clip
