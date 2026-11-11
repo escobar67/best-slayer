@@ -10,7 +10,10 @@
 		"bosses": "bosses.json",
 		"hero_fantassin": "heroes/fantassin.json",
 		"audio": "audio.json",
-		"feedback": "feedback.json"
+		"feedback": "feedback.json",
+		"hero_breche": "heroes/breche.json",
+		"hero_severe": "heroes/severe.json",
+		"hero_demain_9": "heroes/demain_9.json"
 	},
 	"required": {
 		"arena_waves": {
@@ -55,6 +58,27 @@
 		},
 		"feedback": {
 			"hitstop_ms": "dictionary"
+		},
+		"hero_breche": {
+			"stats": "dictionary",
+			"attack": "dictionary",
+			"skill": "dictionary",
+			"passive": "dictionary",
+			"ultimate": "dictionary"
+		},
+		"hero_severe": {
+			"stats": "dictionary",
+			"attack": "dictionary",
+			"skill": "dictionary",
+			"passive": "dictionary",
+			"ultimate": "dictionary"
+		},
+		"hero_demain_9": {
+			"stats": "dictionary",
+			"attack": "dictionary",
+			"skill": "dictionary",
+			"passive": "dictionary",
+			"ultimate": "dictionary"
 		}
 	}
 }

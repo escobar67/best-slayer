@@ -23,6 +23,15 @@
 		"boss_slam": { "file": "boss_slam.wav", "volume_db": 0.0, "bus": "Effets", "priority": 1 },
 		"shield_block": { "file": "shield_block.wav", "volume_db": -6.0, "bus": "Effets", "priority": 3 },
 		"reflect": { "file": "reflect.wav", "volume_db": -6.0, "bus": "Effets", "priority": 3 },
-		"wave_start": { "file": "wave_start.wav", "volume_db": -6.0, "bus": "Interface", "priority": 2, "ui": true }
+		"wave_start": { "file": "wave_start.wav", "volume_db": -6.0, "bus": "Interface", "priority": 2, "ui": true },
+		"breche_garde": { "file": "breche_garde.wav", "volume_db": -6.0, "bus": "Effets", "priority": 2 },
+		"breche_lance": { "file": "breche_lance.wav", "volume_db": -4.0, "bus": "Effets", "priority": 2 },
+		"breche_coup": { "file": "breche_coup.wav", "volume_db": -7.0, "bus": "Effets", "priority": 3 },
+		"severe_braise": { "file": "severe_braise.wav", "volume_db": -7.0, "bus": "Effets", "priority": 2 },
+		"severe_couronne": { "file": "severe_couronne.wav", "volume_db": -5.0, "bus": "Effets", "priority": 2 },
+		"severe_coup": { "file": "severe_coup.wav", "volume_db": -7.0, "bus": "Effets", "priority": 3 },
+		"demain_dash": { "file": "demain_dash.wav", "volume_db": -7.0, "bus": "Effets", "priority": 2 },
+		"demain_echo": { "file": "demain_echo.wav", "volume_db": -6.0, "bus": "Effets", "priority": 2 },
+		"demain_coup": { "file": "demain_coup.wav", "volume_db": -7.0, "bus": "Effets", "priority": 3 }
 	}
 }

@@ -1,0 +1,87 @@
+{
+	"schema_version": 1,
+	"id": "breche",
+	"name": "Brèche",
+	"role": "Rempart",
+	"stats": {
+		"max_health": 165.0,
+		"move_speed": 5.9,
+		"armor": 32.0,
+		"dash_cooldown": 1.0,
+		"knockback_resist": 0.4
+	},
+	"attack": {
+		"combo_damage": [
+			15.0,
+			18.0,
+			34.0
+		],
+		"combo_knockback": [
+			7.0,
+			9.0,
+			20.0
+		],
+		"range": 5.8,
+		"half_angle_deg": 67.0,
+		"phases": [
+			7,
+			3,
+			11
+		],
+		"finisher_phases": [
+			15,
+			4,
+			15
+		],
+		"combo_window_ticks": 28,
+		"move_factor": 0.64,
+		"name": "Droite, gauche, rupture",
+		"convergence": 3.1,
+		"shock_radius": 2.8
+	},
+	"skill": {
+		"name": "Remparts impériaux",
+		"damage": 26.0,
+		"range": 6.4,
+		"cooldown": 5.0,
+		"guard_time": 1.35,
+		"guard_damage_mult": 0.25,
+		"impact_conversion": 2.0,
+		"impact_cap": 32.0
+	},
+	"ultimate": {
+		"name": "Citadelle de Faille",
+		"damage": 76.0,
+		"distance": 8.3,
+		"charge_max": 100.0,
+		"windup": 0.48,
+		"guard_time": 0.0,
+		"knockback": 36.0,
+		"wave_time": 0.48
+	},
+	"passive": {
+		"name": "Acier résonant",
+		"armor_damage_per_point": 0.005,
+		"armor_damage_cap": 0.4
+	},
+	"dash": {
+		"speed": 19.0,
+		"ticks": 6,
+		"damage": 16.0,
+		"knockback": 8.0,
+		"hit_radius": 0.92
+	},
+	"dash_attack": {
+		"damage": 29.0,
+		"knockback": 20.0,
+		"radius": 3.1,
+		"recover_ticks": 9
+	},
+	"plunge": {
+		"damage": 35.0,
+		"knockback": 25.0,
+		"radius": 4.3,
+		"fall_speed": 29.0,
+		"recover_ticks": 10
+	}
+}

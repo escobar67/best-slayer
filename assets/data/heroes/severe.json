@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "severe",
+  "name": "Sévère",
+  "role": "Arcaniste",
+  "stats": {
+    "max_health": 83.0,
+    "move_speed": 6.5,
+    "armor": 0.0,
+    "dash_cooldown": 0.8
+  },
+  "attack": {
+    "combo_damage": [
+      12.0,
+      15.0,
+      34.0
+    ],
+    "combo_knockback": [
+      3.0,
+      4.0,
+      10.0
+    ],
+    "range": 6.4,
+    "half_angle_deg": 62.0,
+    "phases": [
+      5,
+      3,
+      8
+    ],
+    "finisher_phases": [
+      8,
+      4,
+      12
+    ],
+    "combo_window_ticks": 26,
+    "move_factor": 0.76,
+    "name": "Croissant d’obsidienne",
+    "hold_time": 0.55,
+    "outbound_time": 0.27,
+    "split_time": 0.24,
+    "split_width": 2.6,
+    "return_time": 0.25
+  },
+  "skill": {
+    "name": "Sceau de braise",
+    "damage": 12.0,
+    "range": 4.7,
+    "cooldown": 4.8,
+    "radius": 2.5,
+    "pulses": 3,
+    "pulse_interval": 0.35,
+    "detonation_damage": 26.0,
+    "detonation_radius_bonus": 0.5
+  },
+  "ultimate": {
+    "name": "Couronne ardente",
+    "damage": 82.0,
+    "distance": 10.5,
+    "charge_max": 100.0,
+    "windup": 1.0,
+    "knockback": 24.0,
+    "half_angle_deg": 33.0,
+    "travel_time": 0.34
+  },
+  "passive": {
+    "name": "Braise royale"
+  }
+}

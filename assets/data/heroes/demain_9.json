@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "id": "demain_9",
+  "name": "Demain-9",
+  "role": "Assassine",
+  "stats": {
+    "max_health": 76.0,
+    "move_speed": 8.35,
+    "armor": 0.0,
+    "dash_cooldown": 0.5,
+    "crit_chance": 0.15
+  },
+  "attack": {
+    "combo_damage": [
+      10,
+      12,
+      26
+    ],
+    "combo_knockback": [
+      1.2,
+      1.8,
+      5.5
+    ],
+    "range": 2.15,
+    "half_angle_deg": 65.0,
+    "phases": [
+      4,
+      3,
+      6
+    ],
+    "finisher_phases": [
+      9,
+      4,
+      12
+    ],
+    "combo_window_ticks": 26,
+    "move_factor": 0.76,
+    "name": "Contretemps"
+  },
+  "skill": {
+    "name": "Aller-retour",
+    "damage": 23.0,
+    "range": 4.8,
+    "cooldown": 3.6,
+    "return_time": 1.35,
+    "mark_time": 3.0,
+    "mark_bonus": 12.0
+  },
+  "ultimate": {
+    "name": "Trois secondes d’avance",
+    "damage": 18.0,
+    "distance": 3.4,
+    "charge_max": 100.0,
+    "windup": 0.25,
+    "echo_delay": 0.35,
+    "step_interval": 0.095,
+    "echo_interval": 0.16,
+    "radius": 1.65
+  },
+  "passive": {
+    "name": "Temps volé",
+    "omnivamp": 0.12,
+    "area_omnivamp": 0.045,
+    "omnivamp_range": 3.0,
+    "heal_capacity": 8.0,
+    "heal_regen": 6.0
+  },
+  "dash_attack": {
+    "damage": 24.0,
+    "miss_recover_ticks": 16
+  },
+  "plunge": {
+    "damage": 23.0,
+    "radius": 1.75,
+    "knockback": 5.0,
+    "fall_speed": 30.0,
+    "recover_ticks": 8
+  }
+}

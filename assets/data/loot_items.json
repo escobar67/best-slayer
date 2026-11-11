@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"version": 1,
+	"version": 3,
 	"rarities": {
 		"commun": {
 			"label": "Commun",
@@ -36,12 +36,13 @@
 	"items": [
 		{
 			"id": "lame_aiguisee",
-			"name": "Lame Aiguisée",
+			"name": "Puissance brute",
 			"rarity": "commun",
-			"description": "+15 % de dégâts.",
+			"description": "+10 % de dégâts.",
 			"stats": {
-				"damage_mult": 0.15
-			}
+				"damage_mult": 0.1
+			},
+			"family": "puissance"
 		},
 		{
 			"id": "bottes_legeres",
@@ -54,12 +55,13 @@
 		},
 		{
 			"id": "coeur_robuste",
-			"name": "Cœur Robuste",
+			"name": "Réserve vitale",
 			"rarity": "commun",
-			"description": "+20 PV max, et te soigne d'autant.",
+			"description": "+20 PV max.",
 			"stats": {
 				"max_health_add": 20
-			}
+			},
+			"family": "vitalite"
 		},
 		{
 			"id": "aimant_rouille",
@@ -108,7 +110,8 @@
 			"description": "+25 % de vitesse d'attaque.",
 			"stats": {
 				"attack_speed_mult": 0.25
-			}
+			},
+			"family": "cadence"
 		},
 		{
 			"id": "plaques_blindage",
@@ -118,17 +121,19 @@
 			"stats": {
 				"armor": 10
 			},
-			"max_stacks": 6
+			"max_stacks": 6,
+			"family": "armure"
 		},
 		{
 			"id": "lame_affutee",
-			"name": "Lame Boomerang Affûtée",
+			"name": "Catalyseur",
 			"rarity": "rare",
-			"description": "+30 % de dégâts de la lame, -10 % de recharge.",
+			"description": "+30 % de dégâts de compétence, −10 % de temps de recharge.",
 			"stats": {
 				"skill_damage_mult": 0.3,
 				"skill_cooldown_mult": -0.1
-			}
+			},
+			"family": "canalisation"
 		},
 		{
 			"id": "oeil_chasseur",
@@ -146,7 +151,8 @@
 			"rarity": "super_rare",
 			"description": "Lance une lame de plus, en éventail.",
 			"special": "twin_boomerang",
-			"max_stacks": 3
+			"max_stacks": 3,
+			"hero": "fantassin"
 		},
 		{
 			"id": "finisher_explosif",
@@ -181,6 +187,626 @@
 			"description": "Chaque kill réduit la recharge du dash et de la lame de 0,5 s.",
 			"special": "hourglass",
 			"max_stacks": 1
+		},
+		{
+			"id": "cadence_commun",
+			"name": "Cadence de combat",
+			"rarity": "commun",
+			"description": "+15 % de vitesse d’attaque.",
+			"stats": {
+				"attack_speed_mult": 0.15
+			},
+			"family": "cadence"
+		},
+		{
+			"id": "canalisation_commun",
+			"name": "Canalisation",
+			"rarity": "commun",
+			"description": "+25 % de dégâts de compétence.",
+			"stats": {
+				"skill_damage_mult": 0.25
+			},
+			"family": "canalisation"
+		},
+		{
+			"id": "armure_commun",
+			"name": "Plaques de blindage",
+			"rarity": "commun",
+			"description": "+15 d’armure.",
+			"stats": {
+				"armor": 15
+			},
+			"family": "armure"
+		},
+		{
+			"id": "recharge_commun",
+			"name": "Recharge tactique",
+			"rarity": "commun",
+			"description": "-12 % de temps de recharge de la compétence.",
+			"stats": {
+				"skill_cooldown_mult": -0.12
+			},
+			"family": "recharge"
+		},
+		{
+			"id": "puissance_rare",
+			"name": "Puissance brute",
+			"rarity": "rare",
+			"description": "+20 % de dégâts.",
+			"stats": {
+				"damage_mult": 0.2
+			},
+			"family": "puissance"
+		},
+		{
+			"id": "vitalite_rare",
+			"name": "Réserve vitale",
+			"rarity": "rare",
+			"description": "+40 PV max.",
+			"stats": {
+				"max_health_add": 40
+			},
+			"family": "vitalite"
+		},
+		{
+			"id": "canalisation_rare",
+			"name": "Canalisation",
+			"rarity": "rare",
+			"description": "+50 % de dégâts de compétence.",
+			"stats": {
+				"skill_damage_mult": 0.5
+			},
+			"family": "canalisation"
+		},
+		{
+			"id": "armure_rare",
+			"name": "Plaques de blindage",
+			"rarity": "rare",
+			"description": "+24 d’armure.",
+			"stats": {
+				"armor": 24
+			},
+			"family": "armure"
+		},
+		{
+			"id": "recharge_rare",
+			"name": "Recharge tactique",
+			"rarity": "rare",
+			"description": "-22 % de temps de recharge de la compétence. −2 % de recharge du dash.",
+			"stats": {
+				"skill_cooldown_mult": -0.22,
+				"dash_cooldown_mult": -0.02
+			},
+			"family": "recharge"
+		},
+		{
+			"id": "puissance_super_rare",
+			"name": "Puissance brute",
+			"rarity": "super_rare",
+			"description": "+30 % de dégâts.",
+			"stats": {
+				"damage_mult": 0.3
+			},
+			"family": "puissance"
+		},
+		{
+			"id": "vitalite_super_rare",
+			"name": "Réserve vitale",
+			"rarity": "super_rare",
+			"description": "+60 PV max.",
+			"stats": {
+				"max_health_add": 60
+			},
+			"family": "vitalite"
+		},
+		{
+			"id": "cadence_super_rare",
+			"name": "Cadence de combat",
+			"rarity": "super_rare",
+			"description": "+40 % de vitesse d’attaque.",
+			"stats": {
+				"attack_speed_mult": 0.4
+			},
+			"family": "cadence"
+		},
+		{
+			"id": "canalisation_super_rare",
+			"name": "Canalisation",
+			"rarity": "super_rare",
+			"description": "+75 % de dégâts de compétence.",
+			"stats": {
+				"skill_damage_mult": 0.75
+			},
+			"family": "canalisation"
+		},
+		{
+			"id": "armure_super_rare",
+			"name": "Plaques de blindage",
+			"rarity": "super_rare",
+			"description": "+36 d’armure.",
+			"stats": {
+				"armor": 36
+			},
+			"family": "armure"
+		},
+		{
+			"id": "recharge_super_rare",
+			"name": "Recharge tactique",
+			"rarity": "super_rare",
+			"description": "-32 % de temps de recharge de la compétence. −4 % de recharge du dash.",
+			"stats": {
+				"skill_cooldown_mult": -0.32,
+				"dash_cooldown_mult": -0.04
+			},
+			"family": "recharge"
+		},
+		{
+			"id": "puissance_epique",
+			"name": "Puissance brute",
+			"rarity": "epique",
+			"description": "+40 % de dégâts.",
+			"stats": {
+				"damage_mult": 0.4
+			},
+			"family": "puissance"
+		},
+		{
+			"id": "vitalite_epique",
+			"name": "Réserve vitale",
+			"rarity": "epique",
+			"description": "+100 PV max.",
+			"stats": {
+				"max_health_add": 100
+			},
+			"family": "vitalite"
+		},
+		{
+			"id": "cadence_epique",
+			"name": "Cadence de combat",
+			"rarity": "epique",
+			"description": "+65 % de vitesse d’attaque.",
+			"stats": {
+				"attack_speed_mult": 0.65
+			},
+			"family": "cadence"
+		},
+		{
+			"id": "canalisation_epique",
+			"name": "Canalisation",
+			"rarity": "epique",
+			"description": "+120 % de dégâts de compétence.",
+			"stats": {
+				"skill_damage_mult": 1.2
+			},
+			"family": "canalisation"
+		},
+		{
+			"id": "armure_epique",
+			"name": "Plaques de blindage",
+			"rarity": "epique",
+			"description": "+60 d’armure.",
+			"stats": {
+				"armor": 60
+			},
+			"family": "armure"
+		},
+		{
+			"id": "recharge_epique",
+			"name": "Recharge tactique",
+			"rarity": "epique",
+			"description": "-48 % de temps de recharge de la compétence. −9 % de recharge du dash.",
+			"stats": {
+				"skill_cooldown_mult": -0.48,
+				"dash_cooldown_mult": -0.09
+			},
+			"family": "recharge"
+		},
+		{
+			"id": "puissance_legendaire",
+			"name": "Puissance brute",
+			"rarity": "legendaire",
+			"description": "+50 % de dégâts.",
+			"stats": {
+				"damage_mult": 0.5
+			},
+			"family": "puissance"
+		},
+		{
+			"id": "vitalite_legendaire",
+			"name": "Réserve vitale",
+			"rarity": "legendaire",
+			"description": "+150 PV max.",
+			"stats": {
+				"max_health_add": 150
+			},
+			"family": "vitalite"
+		},
+		{
+			"id": "cadence_legendaire",
+			"name": "Cadence de combat",
+			"rarity": "legendaire",
+			"description": "+100 % de vitesse d’attaque.",
+			"stats": {
+				"attack_speed_mult": 1.0
+			},
+			"family": "cadence"
+		},
+		{
+			"id": "canalisation_legendaire",
+			"name": "Canalisation",
+			"rarity": "legendaire",
+			"description": "+180 % de dégâts de compétence.",
+			"stats": {
+				"skill_damage_mult": 1.8
+			},
+			"family": "canalisation"
+		},
+		{
+			"id": "armure_legendaire",
+			"name": "Plaques de blindage",
+			"rarity": "legendaire",
+			"description": "+95 d’armure.",
+			"stats": {
+				"armor": 95
+			},
+			"family": "armure"
+		},
+		{
+			"id": "recharge_legendaire",
+			"name": "Recharge tactique",
+			"rarity": "legendaire",
+			"description": "-62 % de temps de recharge de la compétence. −20 % de recharge du dash.",
+			"stats": {
+				"skill_cooldown_mult": -0.62,
+				"dash_cooldown_mult": -0.2
+			},
+			"family": "recharge"
+		},
+		{
+			"id": "rempart_range_mult_rare",
+			"name": "Arches télescopiques",
+			"rarity": "rare",
+			"description": "+20 % de portée des attaques de remparts.",
+			"stats": {
+				"rempart_range_mult": 0.2
+			},
+			"family": "rempart_range_mult",
+			"hero": "breche",
+			"max_stacks": 2
+		},
+		{
+			"id": "rempart_range_mult_epique",
+			"name": "Arches télescopiques",
+			"rarity": "epique",
+			"description": "+45 % de portée des attaques de remparts.",
+			"stats": {
+				"rempart_range_mult": 0.45
+			},
+			"family": "rempart_range_mult",
+			"hero": "breche",
+			"max_stacks": 2
+		},
+		{
+			"id": "seisme_radius_mult_super_rare",
+			"name": "Faille profonde",
+			"rarity": "super_rare",
+			"description": "+24 % de rayon pour la Citadelle.",
+			"stats": {
+				"seisme_radius_mult": 0.24
+			},
+			"family": "seisme_radius_mult",
+			"hero": "breche",
+			"max_stacks": 2
+		},
+		{
+			"id": "seisme_radius_mult_legendaire",
+			"name": "Faille profonde",
+			"rarity": "legendaire",
+			"description": "+55 % de rayon pour la Citadelle.",
+			"stats": {
+				"seisme_radius_mult": 0.55
+			},
+			"family": "seisme_radius_mult",
+			"hero": "breche",
+			"max_stacks": 2
+		},
+		{
+			"id": "rempart_guard_mult_rare",
+			"name": "Bastion résonant",
+			"rarity": "rare",
+			"description": "+30 % de capacité à stocker les impacts en garde.",
+			"stats": {
+				"rempart_guard_mult": 0.3
+			},
+			"family": "rempart_guard_mult",
+			"hero": "breche",
+			"max_stacks": 2
+		},
+		{
+			"id": "rempart_guard_mult_epique",
+			"name": "Bastion résonant",
+			"rarity": "epique",
+			"description": "+65 % de capacité à stocker les impacts en garde.",
+			"stats": {
+				"rempart_guard_mult": 0.65
+			},
+			"family": "rempart_guard_mult",
+			"hero": "breche",
+			"max_stacks": 2
+		},
+		{
+			"id": "blade_range_mult_rare",
+			"name": "Lame voyageuse",
+			"rarity": "rare",
+			"description": "+18 % de portée du boomerang.",
+			"stats": {
+				"blade_range_mult": 0.18
+			},
+			"family": "blade_range_mult",
+			"hero": "fantassin",
+			"max_stacks": 2
+		},
+		{
+			"id": "blade_range_mult_epique",
+			"name": "Lame voyageuse",
+			"rarity": "epique",
+			"description": "+40 % de portée du boomerang.",
+			"stats": {
+				"blade_range_mult": 0.4
+			},
+			"family": "blade_range_mult",
+			"hero": "fantassin",
+			"max_stacks": 2
+		},
+		{
+			"id": "blade_return_mult_rare",
+			"name": "Rappel fulgurant",
+			"rarity": "rare",
+			"description": "+20 % de dégâts au retour du boomerang.",
+			"stats": {
+				"blade_return_mult": 0.2
+			},
+			"family": "blade_return_mult",
+			"hero": "fantassin",
+			"max_stacks": 2
+		},
+		{
+			"id": "blade_return_mult_epique",
+			"name": "Rappel fulgurant",
+			"rarity": "epique",
+			"description": "+45 % de dégâts au retour du boomerang.",
+			"stats": {
+				"blade_return_mult": 0.45
+			},
+			"family": "blade_return_mult",
+			"hero": "fantassin",
+			"max_stacks": 2
+		},
+		{
+			"id": "braise_radius_mult_rare",
+			"name": "Braises rampantes",
+			"rarity": "rare",
+			"description": "+16 % de rayon pour le sceau de braise.",
+			"stats": {
+				"braise_radius_mult": 0.16
+			},
+			"family": "braise_radius_mult",
+			"hero": "severe",
+			"max_stacks": 2
+		},
+		{
+			"id": "braise_radius_mult_epique",
+			"name": "Braises rampantes",
+			"rarity": "epique",
+			"description": "+36 % de rayon pour le sceau de braise.",
+			"stats": {
+				"braise_radius_mult": 0.36
+			},
+			"family": "braise_radius_mult",
+			"hero": "severe",
+			"max_stacks": 2
+		},
+		{
+			"id": "braise_detonation_mult_super_rare",
+			"name": "Cœur de fournaise",
+			"rarity": "super_rare",
+			"description": "+45 % de dégâts pour la détonation du sceau.",
+			"stats": {
+				"braise_detonation_mult": 0.45
+			},
+			"family": "braise_detonation_mult",
+			"hero": "severe",
+			"max_stacks": 2
+		},
+		{
+			"id": "braise_detonation_mult_legendaire",
+			"name": "Cœur de fournaise",
+			"rarity": "legendaire",
+			"description": "+95 % de dégâts pour la détonation du sceau.",
+			"stats": {
+				"braise_detonation_mult": 0.95
+			},
+			"family": "braise_detonation_mult",
+			"hero": "severe",
+			"max_stacks": 2
+		},
+		{
+			"id": "anchor_time_mult_rare",
+			"name": "Seconde suspendue",
+			"rarity": "rare",
+			"description": "+28 % de durée pour rappeler son appui.",
+			"stats": {
+				"anchor_time_mult": 0.28
+			},
+			"family": "anchor_time_mult",
+			"hero": "demain_9",
+			"max_stacks": 2
+		},
+		{
+			"id": "anchor_time_mult_epique",
+			"name": "Seconde suspendue",
+			"rarity": "epique",
+			"description": "+60 % de durée pour rappeler son appui.",
+			"stats": {
+				"anchor_time_mult": 0.6
+			},
+			"family": "anchor_time_mult",
+			"hero": "demain_9",
+			"max_stacks": 2
+		},
+		{
+			"id": "echo_damage_mult_super_rare",
+			"name": "Paradoxe amplifié",
+			"rarity": "super_rare",
+			"description": "+42 % de dégâts pour les échos de l’ultime.",
+			"stats": {
+				"echo_damage_mult": 0.42
+			},
+			"family": "echo_damage_mult",
+			"hero": "demain_9",
+			"max_stacks": 2
+		},
+		{
+			"id": "echo_damage_mult_legendaire",
+			"name": "Paradoxe amplifié",
+			"rarity": "legendaire",
+			"description": "+90 % de dégâts pour les échos de l’ultime.",
+			"stats": {
+				"echo_damage_mult": 0.9
+			},
+			"family": "echo_damage_mult",
+			"hero": "demain_9",
+			"max_stacks": 2
+		},
+		{
+			"id": "runner_heal_mult_rare",
+			"name": "Rythme vital",
+			"rarity": "rare",
+			"description": "+16 % de soin pour Temps volé.",
+			"stats": {
+				"runner_heal_mult": 0.16
+			},
+			"family": "runner_heal_mult",
+			"hero": "demain_9",
+			"max_stacks": 2
+		},
+		{
+			"id": "runner_heal_mult_epique",
+			"name": "Rythme vital",
+			"rarity": "epique",
+			"description": "+38 % de soin pour Temps volé.",
+			"stats": {
+				"runner_heal_mult": 0.38
+			},
+			"family": "runner_heal_mult",
+			"hero": "demain_9",
+			"max_stacks": 2
+		},
+		{
+			"id": "runner_dash_refund_super_rare",
+			"name": "Nouvel appui",
+			"rarity": "super_rare",
+			"description": "+27 % de la recharge totale du dash récupérée si le retour touche une cible marquée.",
+			"stats": {
+				"runner_dash_refund": 0.27
+			},
+			"family": "runner_dash_refund",
+			"hero": "demain_9",
+			"max_stacks": 2
+		},
+		{
+			"id": "runner_dash_refund_legendaire",
+			"name": "Nouvel appui",
+			"rarity": "legendaire",
+			"description": "+60 % de la recharge totale du dash récupérée si le retour touche une cible marquée.",
+			"stats": {
+				"runner_dash_refund": 0.6
+			},
+			"family": "runner_dash_refund",
+			"hero": "demain_9",
+			"max_stacks": 2
+		},
+		{
+			"id": "ram_wave_mult_rare",
+			"name": "Bélier résonant",
+			"rarity": "rare",
+			"description": "+18 % de rayon pour l’onde déclenchée par l’attaque en dash.",
+			"stats": {
+				"ram_wave_mult": 0.18
+			},
+			"family": "ram_wave_mult",
+			"hero": "breche",
+			"max_stacks": 2
+		},
+		{
+			"id": "ram_wave_mult_epique",
+			"name": "Bélier résonant",
+			"rarity": "epique",
+			"description": "+42 % de rayon pour l’onde déclenchée par l’attaque en dash.",
+			"stats": {
+				"ram_wave_mult": 0.42
+			},
+			"family": "ram_wave_mult",
+			"hero": "breche",
+			"max_stacks": 2
+		},
+		{
+			"id": "crescent_count_epique",
+			"name": "Éclat d’obsidienne",
+			"rarity": "epique",
+			"description": "Ajoute un croissant à lancer avant le finisher. Maximum : quatre croissants.",
+			"stats": {"crescent_count_add": 1},
+			"family": "crescent_count",
+			"hero": "severe",
+			"max_stacks": 2
+		},
+		{
+			"id": "braise_interval_mult_rare",
+			"name": "Soufflet ardent",
+			"rarity": "rare",
+			"description": "-16 % d’intervalle entre les pulsations du sceau.",
+			"stats": {
+				"braise_interval_mult": -0.16
+			},
+			"family": "braise_interval_mult",
+			"hero": "severe",
+			"max_stacks": 2
+		},
+		{
+			"id": "braise_interval_mult_epique",
+			"name": "Soufflet ardent",
+			"rarity": "epique",
+			"description": "-36 % d’intervalle entre les pulsations du sceau.",
+			"stats": {
+				"braise_interval_mult": -0.36
+			},
+			"family": "braise_interval_mult",
+			"hero": "severe",
+			"max_stacks": 2
+		},
+		{
+			"id": "recall_cut_mult_rare",
+			"name": "Lame en résonance",
+			"rarity": "rare",
+			"description": "+36 % au bonus de dégâts du coup armé par le rappel manuel.",
+			"stats": {
+				"recall_cut_mult": 0.36
+			},
+			"family": "recall_cut_mult",
+			"hero": "fantassin",
+			"max_stacks": 2
+		},
+		{
+			"id": "recall_cut_mult_epique",
+			"name": "Lame en résonance",
+			"rarity": "epique",
+			"description": "+80 % au bonus de dégâts du coup armé par le rappel manuel.",
+			"stats": {
+				"recall_cut_mult": 0.8
+			},
+			"family": "recall_cut_mult",
+			"hero": "fantassin",
+			"max_stacks": 2
 		}
 	],
 	"special_params": {
@@ -360,8 +986,23 @@
 			"skill_cooldown_mult": -0.15,
 			"max_health": 20,
 			"max_health_add": 20,
-			"armor": 20,
-			"pickup_radius_add": 2
+			"armor": 15,
+			"pickup_radius_add": 2,
+			"rempart_range_mult": 0.1,
+			"seisme_radius_mult": 0.08,
+			"rempart_guard_mult": 0.15,
+			"blade_range_mult": 0.09,
+			"blade_return_mult": 0.1,
+			"braise_radius_mult": 0.08,
+			"braise_detonation_mult": 0.15,
+			"anchor_time_mult": 0.14,
+			"echo_damage_mult": 0.14,
+			"runner_heal_mult": 0.08,
+			"runner_dash_refund": 0.09,
+			"ram_wave_mult": 0.09,
+			"braise_interval_mult": -0.08,
+			"crescent_count_add": 0.2,
+			"recall_cut_mult": 0.18
 		},
 		"effect_points": {
 			"dash_echo": 1,
@@ -373,8 +1014,16 @@
 			"hourglass": 8
 		},
 		"exempt": [
-			"plaques_blindage"
+			"plaques_blindage",
+			"lame_aiguisee",
+			"puissance_rare",
+			"puissance_super_rare",
+			"puissance_epique",
+			"puissance_legendaire"
 		],
 		"fallback_item": "lame_aiguisee"
+	},
+	"special_heroes": {
+		"twin_boomerang": "fantassin"
 	}
 }

@@ -9,7 +9,36 @@
 		"gain_normal": 1.0,
 		"gain_finisher": 8.0,
 		"gain_blade": 3.0,
-		"gain_reflect": 25.0
+		"gain_blade_rear": 6.0,
+		"gain_reflect": 25.0,
+		"gain_giant_reflect": 35.0
+	},
+	"astrarique": {
+		"name": "L’ASTRARIQUE",
+		"health": 850.0,
+		"intro_time": 2.0,
+		"phase2_at": 0.5,
+		"phase_transition": 1.5,
+		"speed": 2.8,
+		"xp": 40,
+		"attacks": {
+			"eclipse": {
+				"weight": 3,
+				"windup": 0.95,
+				"radius": 3.2,
+				"radius_phase2": 4.4,
+				"damage": 24.0,
+				"recover": 3.0
+			},
+			"retombee": {
+				"weight": 2,
+				"windup": 1.15,
+				"radius": 5.8,
+				"radius_phase2": 7.0,
+				"damage": 30.0,
+				"recover": 3.4
+			}
+		}
 	},
 	"contremaitre": {
 		"name": "LE CONTREMAÎTRE",

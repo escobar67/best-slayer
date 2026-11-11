@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/characters/chr_demain_9_rig.glb" id="1_rig"]
+[ext_resource type="AnimationLibrary" path="res://assets/animations/demain_9_motion.res" id="2_motion"]
+
+[node name="Demain9" type="Node3D"]
+
+[node name="Rig" parent="." instance=ExtResource("1_rig")]
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="RosterMotion" type="AnimationPlayer" parent="Rig"]
+libraries = {&"": ExtResource("2_motion")}
+autoplay = "Idle_FoldArms_Loop"

@@ -1,0 +1,17 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/characters/chr_breche_rig.glb" id="1_rig"]
+[ext_resource type="PackedScene" path="res://assets/models/weapons/wpn_remparts_breche_prototype.glb" id="2_remparts"]
+[ext_resource type="AnimationLibrary" path="res://assets/animations/breche_quaternius.res" id="3_motion"]
+
+[node name="Breche" type="Node3D"]
+
+[node name="Rig" parent="." instance=ExtResource("1_rig")]
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="RosterMotion" type="AnimationPlayer" parent="Rig"]
+libraries = {&"": ExtResource("3_motion")}
+autoplay = "Idle_Shield_Loop"
+
+[node name="Remparts" parent="." instance=ExtResource("2_remparts")]
+position = Vector3(0, 0.68, 0.18)

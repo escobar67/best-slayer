@@ -83,6 +83,81 @@
 			"base": 0.0,
 			"min": -1.0,
 			"max": 0.75
+		},
+		"rempart_range_mult": {
+			"base": 1.0,
+			"min": 1.0,
+			"max": 3.0
+		},
+		"seisme_radius_mult": {
+			"base": 1.0,
+			"min": 1.0,
+			"max": 3.0
+		},
+		"rempart_guard_mult": {
+			"base": 1.0,
+			"min": 1.0,
+			"max": 3.0
+		},
+		"blade_range_mult": {
+			"base": 1.0,
+			"min": 1.0,
+			"max": 3.0
+		},
+		"blade_return_mult": {
+			"base": 1.0,
+			"min": 1.0,
+			"max": 3.0
+		},
+		"braise_radius_mult": {
+			"base": 1.0,
+			"min": 1.0,
+			"max": 3.0
+		},
+		"braise_detonation_mult": {
+			"base": 1.0,
+			"min": 1.0,
+			"max": 3.0
+		},
+		"anchor_time_mult": {
+			"base": 1.0,
+			"min": 1.0,
+			"max": 3.0
+		},
+		"echo_damage_mult": {
+			"base": 1.0,
+			"min": 1.0,
+			"max": 3.0
+		},
+		"runner_heal_mult": {
+			"base": 1,
+			"min": 1,
+			"max": 1.6
+		},
+		"runner_dash_refund": {
+			"base": 0,
+			"min": 0,
+			"max": 0.75
+		},
+		"ram_wave_mult": {
+			"base": 1,
+			"min": 1,
+			"max": 2
+		},
+		"braise_interval_mult": {
+			"base": 1,
+			"min": 0.45,
+			"max": 1
+		},
+		"crescent_count_add": {
+			"base": 0,
+			"min": 0,
+			"max": 2
+		},
+		"recall_cut_mult": {
+			"base": 1,
+			"min": 1,
+			"max": 3
 		}
 	},
 	"item_stat_map": {
@@ -165,6 +240,66 @@
 		"max_health_x": {
 			"stat": "max_health",
 			"layer": "mult"
+		},
+		"rempart_range_mult": {
+			"stat": "rempart_range_mult",
+			"layer": "add"
+		},
+		"seisme_radius_mult": {
+			"stat": "seisme_radius_mult",
+			"layer": "add"
+		},
+		"rempart_guard_mult": {
+			"stat": "rempart_guard_mult",
+			"layer": "add"
+		},
+		"blade_range_mult": {
+			"stat": "blade_range_mult",
+			"layer": "add"
+		},
+		"blade_return_mult": {
+			"stat": "blade_return_mult",
+			"layer": "add"
+		},
+		"braise_radius_mult": {
+			"stat": "braise_radius_mult",
+			"layer": "add"
+		},
+		"braise_detonation_mult": {
+			"stat": "braise_detonation_mult",
+			"layer": "add"
+		},
+		"anchor_time_mult": {
+			"stat": "anchor_time_mult",
+			"layer": "add"
+		},
+		"echo_damage_mult": {
+			"stat": "echo_damage_mult",
+			"layer": "add"
+		},
+		"runner_heal_mult": {
+			"stat": "runner_heal_mult",
+			"layer": "add"
+		},
+		"runner_dash_refund": {
+			"stat": "runner_dash_refund",
+			"layer": "flat"
+		},
+		"ram_wave_mult": {
+			"stat": "ram_wave_mult",
+			"layer": "add"
+		},
+		"braise_interval_mult": {
+			"stat": "braise_interval_mult",
+			"layer": "add"
+		},
+		"crescent_count_add": {
+			"stat": "crescent_count_add",
+			"layer": "flat"
+		},
+		"recall_cut_mult": {
+			"stat": "recall_cut_mult",
+			"layer": "add"
 		}
 	}
 }

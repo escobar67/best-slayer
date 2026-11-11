@@ -12,7 +12,7 @@
 	},
 	"dash_attack": { "damage": 20.0, "knockback": 10.0, "strike_ticks": 10, "strike_speed": 26.0, "hit_radius": 1.3, "recover_ticks": 8, "window_ticks": 6 },
 	"plunge": { "damage": 20.0, "knockback": 10.0, "radius": 2.6, "fall_speed": 24.0, "recover_ticks": 14 },
-	"skill": { "cooldown": 4.0, "catch_refund": 0.5, "damage": 12.0, "range": 13.0 },
+	"skill": { "cooldown": 4.0, "catch_refund": 0.5, "damage": 12.0, "range": 13.0, "return_cut_ticks": 18, "return_cut_bonus": 6.0 },
 	"passive": {
 		"max_marks": 3, "mark_duration": 4.0, "rip_damage_per_mark": 8.0, "cooldown_cut_per_mark": 0.3,
 		"burst_damage": 10.0, "burst_radius": 2.0
