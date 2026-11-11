@@ -19,6 +19,8 @@ const ShakeModel := preload("res://src/core/feedback/shake_model.gd")
 const DamageNumberModel := preload("res://src/core/feedback/damage_number_model.gd")
 const ReadabilityModel := preload("res://src/core/feedback/readability_model.gd")
 const FlashGate := preload("res://src/core/feedback/flash_gate.gd")
+const SparkModel := preload("res://src/core/feedback/spark_model.gd")
+const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
 
 ## Contenu de assets/data/feedback.json (lecture seule).
 var cfg := {}
@@ -61,6 +63,22 @@ func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 	var raw := DamageNumberModel.raw_damage(float(packet.base), float(packet.damage_stat),
 		bool(packet.is_crit), float(packet.crit_damage))
 	number(target as Node3D, target.call("damage_number_anchor"), float(packet.final_damage), str(packet.type), bool(packet.is_crit), raw)
+	_sparks(packet, target as Node3D)
+
+
+## Étincelles d'impact (P4, coupées par le budget de lisibilité) : jaillissent du corps touché, dans le sens du coup.
+func _sparks(packet: RefCounted, target: Node3D) -> void:
+	var s: Dictionary = cfg.get("sparks", {})
+	if s.is_empty() or target == null or not target.is_inside_tree() or bool(packet.soft) or int(packet.final_damage) <= 0:
+		return
+	var scale := register_effect(ReadabilityModel.P4, float(s.get("life_s", 0.26)))
+	var plan := SparkModel.plan(s, str(packet.type), bool(packet.is_crit), str(packet.tag), target.is_in_group("player"), scale)
+	if int(plan["count"]) <= 0:
+		return
+	var dir := SparkModel.direction(packet.origin, target.global_position)
+	var at := SparkModel.impact_point(target.global_position, target.call("damage_number_anchor"), dir)
+	ImpactSparks.spawn(target.get_parent(), at, dir, plan["color"], int(plan["count"]), float(plan["speed"]),
+		float(plan["life"]), float(plan["size"]))
 
 
 func _connect_settings() -> void:

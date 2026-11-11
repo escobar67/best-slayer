@@ -57,5 +57,19 @@
 		"offscreen_arrow_px": 34,
 		"offscreen_margin_px": 48
 	},
+	"sparks": {
+		"count": 9,
+		"speed": 10.0,
+		"life_s": 0.32,
+		"crit_mult": 1.6,
+		"finisher_mult": 1.8,
+		"colors": {
+			"physique": "#FFE9C4",
+			"feu": "#FF8A1F",
+			"foudre": "#3FA8FF",
+			"faille": "#9B4DFF",
+			"hero_hurt": "#E0331F"
+		}
+	},
 	"death_pop": { "radius": 1.2, "duration_s": 0.25, "color": "#FFFFFF" }
 }
