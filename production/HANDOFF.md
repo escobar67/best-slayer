@@ -38,6 +38,12 @@
   613 tests verts. Prochaine étape : Juan David pousse la branche et la fusionne dans `main` ; écrans restants à habiller
   (hub 3D, sélection de héros, tableau de bord Tab, boîte de confirmation).
 
+- 2026-11-11 (Claude, branche `claude/2026-11-11-habillage-ui`, **commit local + branche poussée, non fusionnée**) : plaque « métal peint »
+  sur les panneaux du hub (`_shell` de `hub.gd` : records, vestiaire, porte, combos), la carte d'atelier (`PlatePanel`) et la boîte de
+  confirmation (`confirm_dialog.gd`) ; titres en `HeaderLabel`. 617 tests verts (Godot 4.7.2 Linux), captures
+  `production/qa/evidence/*-habillage-2026-11-11.png`. Index des epics remis à jour d'après les statuts réels des stories.
+  Prochaine étape : fusionner dans `main`, puis story `hud-de-combat/story-005` (tableau de bord Tab).
+
 ## En cours
 - Aucune tâche réservée.
 

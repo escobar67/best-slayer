@@ -188,15 +188,7 @@ func _build_training_card() -> void:
 	_training_card = PanelContainer.new()
 	_training_card.position = Vector2(20, 53)
 	_training_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var background := StyleBoxFlat.new()
-	background.bg_color = Color(0.03, 0.055, 0.06, 0.87)
-	background.border_color = Color(0.21, 0.64, 0.58)
-	background.border_width_left = 3
-	background.content_margin_left = 14
-	background.content_margin_right = 16
-	background.content_margin_top = 10
-	background.content_margin_bottom = 10
-	_training_card.add_theme_stylebox_override("panel", background)
+	_training_card.theme_type_variation = &"PlatePanel"
 	_ui.add_child(_training_card)
 	_training_text = Label.new()
 	_training_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -355,7 +347,7 @@ func _make_records_panel() -> Control:
 	var history: Array = profile.get("history", [])
 	var lines := LaunchModel.history_lines(history)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 260)
+	scroll.custom_minimum_size = Vector2(0, 220)
 	box.add_child(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -395,16 +387,17 @@ func _shell(title: String) -> Array:
 	var center := CenterContainer.new()
 	root.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Plaque « métal peint » du thème (PanelContainer par défaut) : même habillage que le menu de pause.
+	var plate := PanelContainer.new()
+	center.add_child(plate)
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(620, 0)
 	box.add_theme_constant_override("separation", 12)
-	center.add_child(box)
+	plate.add_child(box)
 	var t := Label.new()
 	t.text = title
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.add_theme_font_size_override("font_size", 40)
-	t.add_theme_color_override("font_outline_color", Color.BLACK)
-	t.add_theme_constant_override("outline_size", 8)
+	t.theme_type_variation = &"HeaderLabel"
 	box.add_child(t)
 	return [root, box]
 

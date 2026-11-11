@@ -27,10 +27,12 @@ func _build(message: String, confirm_text: String, cancel_text: String) -> void:
 	var center := CenterContainer.new()
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var plate := PanelContainer.new()  # plaque « métal peint » du thème, comme le menu de pause
+	center.add_child(plate)
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(560, 0)
 	box.add_theme_constant_override("separation", 14)
-	center.add_child(box)
+	plate.add_child(box)
 	var l := Label.new()
 	l.text = message
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
