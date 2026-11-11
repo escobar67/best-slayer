@@ -313,7 +313,7 @@ func _draw_trail(fragment: Fragment, delta: float) -> void:
 	if fragment.trail_time < 0.045:
 		return
 	var tip := fragment.mesh.global_position
-	Fx.beam(_player.get_parent(), fragment.trail_start, tip, Color(1.0, 0.31, 0.075, 0.75), 0.12)
+	Fx.beam(_player.get_parent(), fragment.trail_start, tip, Color(1.0, 0.31, 0.075, 0.75), 0.12, 0.1)
 	fragment.trail_time = 0.0
 	fragment.trail_start = tip
 

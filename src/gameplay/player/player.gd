@@ -1275,7 +1275,7 @@ func _show_sword_arc() -> void:
 					Fx.beam(get_parent(), origin + side * sign_side * 0.8, origin + _attack_dir * 2.0 + side * sign_side * 0.5, Color(accent, 0.9), 0.24)
 				Fx.ring(get_parent(), global_position + _attack_dir * 1.5, 1.5 if _is_finisher() else 0.85, Color(accent, 0.8))
 			"severe":
-				Fx.beam(get_parent(), origin, origin + _attack_dir * (2.6 if _is_finisher() else 1.8), Color(accent, 0.9), 0.2)
+				Fx.beam(get_parent(), origin, origin + _attack_dir * (2.6 if _is_finisher() else 1.8), Color(accent, 0.9), 0.2, 0.25)
 				Fx.ring(get_parent(), global_position + _attack_dir * 1.8, 1.3 if _is_finisher() else 0.7, Color(1.0, 0.25, 0.06, 0.9))
 			"demain_9":
 				var shoe_light := Color(0.74, 0.96, 0.30)
@@ -1284,7 +1284,7 @@ func _show_sword_arc() -> void:
 						1.85, 62.0 if _is_finisher() else 41.0, _slash_side, -12.0, 0.22, 0.17, shoe_light)
 				else:
 					Fx.beam(get_parent(), origin - Vector3.UP * 0.58 + side * 0.22,
-						origin + _attack_dir * 1.65 - Vector3.UP * 0.25, Color(shoe_light, 0.82), 0.13)
+						origin + _attack_dir * 1.65 - Vector3.UP * 0.25, Color(shoe_light, 0.82), 0.13, 0.15)
 		return
 	_pulse_sword(5.8 if _return_cut else (4.8 if _is_finisher() else 3.7))
 	if _special_kind == "dash":
@@ -1434,7 +1434,7 @@ func _rust_label(enemy: Node3D, create: bool) -> Label3D:
 		label.name = "RustMarks"
 		label.set("duration", float(hero.get("passive", {}).get("mark_duration", 4.0)))
 		var bar := enemy.get_node_or_null("HealthBar3D") as Node3D
-		label.position = Vector3(0.0, (bar.position.y if bar else 2.0) - 0.35, 0.0)
+		label.position = Vector3(0.0, (bar.position.y if bar else 2.0) + 0.2, 0.0)
 		enemy.add_child(label)
 	return label
 

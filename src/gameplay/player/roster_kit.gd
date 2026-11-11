@@ -338,7 +338,7 @@ func _step(offset: Vector3) -> void:
 	player.move_and_collide(offset)
 	player.velocity.x = 0.0
 	player.velocity.z = 0.0
-	Fx.beam(player.get_parent(), start + Vector3.UP * 0.3, player.global_position + Vector3.UP * 0.3, accent, 0.22)
+	Fx.beam(player.get_parent(), start + Vector3.UP * 0.3, player.global_position + Vector3.UP * 0.3, accent, 0.22, 0.2)
 
 
 func rempart_in_flight(original: Node3D) -> bool:

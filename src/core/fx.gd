@@ -36,7 +36,8 @@ static func ring(parent: Node, pos: Vector3, radius: float, color: Color, durati
 
 
 ## Éclair bref entre deux points : trait brisé à cœur blanc et halo coloré, visible sous tous les angles.
-static func beam(parent: Node, from: Vector3, to: Vector3, color: Color, duration := 0.18) -> void:
+## `jag` règle la brisure : 1 = éclair (énergie, Faille), proche de 0 = trait de braise ou de lumière.
+static func beam(parent: Node, from: Vector3, to: Vector3, color: Color, duration := 0.18, jag := 1.0) -> void:
 	var length := from.distance_to(to)
 	if length < 0.05 or parent == null or not parent.is_inside_tree():
 		return
@@ -45,7 +46,7 @@ static func beam(parent: Node, from: Vector3, to: Vector3, color: Color, duratio
 	var a := dir.cross(Vector3.UP if absf(dir.y) < 0.99 else Vector3.FORWARD).normalized()
 	var b := dir.cross(a).normalized()
 	var steps := clampi(roundi(length * 2.5), 3, 16)
-	var amp := 0.11 * sqrt(length)
+	var amp := 0.11 * sqrt(length) * jag
 	var pts := PackedVector3Array()
 	for i in steps + 1:
 		var t := float(i) / float(steps)
