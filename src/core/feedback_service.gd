@@ -1,86 +1,294 @@
 extends Node
-## Feedback visuel local (ADR-0005, GDD Feedback & juice).
-## Arrêt sur image : fige l'AFFICHAGE des nœuds visuels donnés (corps, caméra) pendant la durée —
-## la simulation continue (aucun Engine.time_scale). Les arrêts se prolongent au plus long, sans
-## s'additionner, et ne dépassent pas 120 ms gelées par seconde. Désactivable dans les options.
+## Feedback visuel local (autoload « Feedback », ADR-0005, GDD Feedback & juice).
+## Purement présentation : n'écrit JAMAIS dans la simulation, ne touche pas Engine.time_scale et ne consomme aucun
+## flux de hasard de gameplay. Les décisions (cumul des arrêts, trauma) vivent dans des modèles purs testés :
+##   - HitstopModel (R6, F3) : arrêts prolongés au plus long, plafond glissant 120 ms/s ;
+##   - ShakeModel (R7, F2)   : trauma plafonné à 1, s'atténue au carré, roulis ≤ 2°.
+##   - DamageNumberModel (R2, R5) : couleurs par type, regroupement des chiffres.
+##   - ReadabilityModel (R3, R4, F1) : budget de lisibilité par priorité (P1 jamais réduit).
+##
+## Exemple :
+##   Feedback.hitstop(Feedback.ms("heavy"), [hero_body, camera, enemy_body])
+##   Feedback.shake(Feedback.trauma("explosion"), self)   # ignoré si `self` est un héros non local (R9)
 
 const GameData := preload("res://src/core/game_data.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const Fx := preload("res://src/core/fx.gd")
+const HitstopModel := preload("res://src/core/feedback/hitstop_model.gd")
+const ShakeModel := preload("res://src/core/feedback/shake_model.gd")
+const DamageNumberModel := preload("res://src/core/feedback/damage_number_model.gd")
+const ReadabilityModel := preload("res://src/core/feedback/readability_model.gd")
+const FlashGate := preload("res://src/core/feedback/flash_gate.gd")
 
+## Contenu de assets/data/feedback.json (lecture seule).
 var cfg := {}
+## Arrêt sur image actif (réglage « Arrêt sur image », options > jeu).
 var enabled := true
-## node_id -> {node, local: Transform3D, end_ms}
+var _hitstop: RefCounted
+var _roll: RefCounted
+## node_id -> {node, local: Transform3D}
 var _frozen := {}
-var _history: Array = []  # [start_ms, duration_ms]
+var _roll_camera: Camera3D = null
+var _numbers: RefCounted
+## target_id -> Label3D du chiffre ouvert (regroupement R5)
+var _labels := {}
+var _readability: RefCounted
+var _flash_gate: RefCounted
+## Réglages d'accessibilité lus dans Settings.gameplay (clés facultatives : « photosensitive », « number_size »).
+var photosensitive := false
+var number_size := 1.0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	cfg = GameData.get_domain("feedback")
 	Combat.events().damage_taken.connect(_on_damage_taken)
+	_hitstop = HitstopModel.new(int(cfg.get("hitstop_budget_ms_per_s", 120)))
+	_roll = ShakeModel.new(float(cfg.get("shake_max_offset", 0.35)), float(cfg.get("shake_max_roll_deg", 2.0)),
+			float(cfg.get("shake_decay_per_s", 2.5)))
+	_numbers = DamageNumberModel.new(float(_ncfg().get("merge_window_s", 0.25)))
+	_readability = ReadabilityModel.new(cfg.get("readability", {}))
+	var f: Dictionary = cfg.get("flash", {})
+	_flash_gate = FlashGate.new(false, int(f.get("photosensitive_max_per_s", 3)), float(f.get("photosensitive_enemy_mix", 0.45)))
+	_connect_settings.call_deferred()
 
 
 ## Écouteur Feedback (GDD Combat R11) : chiffre de dégâts au-dessus de toute cible qui expose un ancrage.
 func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 	if not is_instance_valid(target) or not target.has_method("damage_number_anchor"):
 		return
-	var parent: Node = (target as Node).get_parent()
-	if parent != null:
-		Fx.damage_number(parent, target.call("damage_number_anchor"), float(packet.final_damage), packet.is_crit)
+	# Chiffres colorés par type et regroupés (story feedback-002) ; « raw » = dégâts avant armure pour le gris « réduit »
+	var raw := float(packet.base) * float(packet.damage_stat)
+	number(target as Node3D, target.call("damage_number_anchor"), float(packet.final_damage), str(packet.type), bool(packet.is_crit), raw)
 
 
+func _connect_settings() -> void:
+	var settings := get_node_or_null("/root/Settings")
+	if settings == null:
+		return
+	if settings.has_signal("gameplay_changed") and not settings.is_connected("gameplay_changed", apply_settings):
+		settings.connect("gameplay_changed", apply_settings)
+	apply_settings()
+
+
+## Relit les réglages d'accessibilité (R8). Les clés absentes gardent leur valeur par défaut.
+func apply_settings() -> void:
+	var settings := get_node_or_null("/root/Settings")
+	var g: Dictionary = settings.get("gameplay") if settings != null and settings.get("gameplay") is Dictionary else {}
+	set_accessibility(bool(g.get("photosensitive", false)), float(g.get("number_size", 1.0)))
+	if g.has("hitstop"):
+		enabled = bool(g["hitstop"])
+
+
+## Applique les options d'accessibilité : mode photosensibilité, taille des chiffres (0,5 – 2,0).
+func set_accessibility(photo: bool, size: float) -> void:
+	photosensitive = photo
+	number_size = clampf(size, 0.5, 2.0)
+	_flash_gate.photosensitive = photo
+
+
+## Intensité (0..1) d'un flash demandé maintenant ; 0 = ne pas flasher (mode photosensibilité : ≤ 3/s, jamais
+## plein écran). Exemple : `var k := Feedback.flash_strength(); if k > 0.0: mat.albedo_color = base.lerp(blanc, k)`
+func flash_strength(fullscreen := false) -> float:
+	return _flash_gate.request(Time.get_ticks_msec() / 1000.0, fullscreen)
+
+
+## Durée du flash blanc d'un ennemi touché (s).
+func enemy_flash_time() -> float:
+	return float((cfg.get("flash", {}) as Dictionary).get("enemy_s", 0.15))
+
+
+## Déclare un effet visuel de priorité `priority` (1 télégraphe … 4 ambiance) qui vivra `duration_s` ; renvoie
+## l'échelle à lui appliquer (1 normal, 0,5 réduit, 0 = ne pas l'afficher). F1 : P1 jamais réduit.
+##   var s := Feedback.register_effect(3, 0.3)
+func register_effect(priority: int, duration_s: float) -> float:
+	if _readability == null:
+		return 1.0
+	return _readability.register(priority, Time.get_ticks_msec() / 1000.0, duration_s)
+
+
+## Niveau de réduction courant (0 normal, 1 ambiance réduite, 2 surcharge).
+func readability_level() -> int:
+	return _readability.update(Time.get_ticks_msec() / 1000.0) if _readability != null else 0
+
+
+## Durée d'arrêt (ms) d'un type de coup : "hit", "heavy", "hurt", "ultimate".
 func ms(kind: String) -> int:
 	return int((cfg.get("hitstop_ms", {}) as Dictionary).get(kind, 45))
 
 
-## Fige l'affichage de `nodes` pendant `duration_ms`.
+## Trauma d'un type d'événement : "hit", "finisher", "explosion", "hurt", "save".
+func trauma(kind: String) -> float:
+	return float((cfg.get("shake", {}) as Dictionary).get(kind, 0.25))
+
+
+## Fige l'affichage de `nodes` (Node3D visuels : corps, caméra) pendant `duration_ms`. La simulation continue :
+## seuls les transforms affichés sont gelés (top_level), puis restaurés.
 func hitstop(duration_ms: int, nodes: Array) -> void:
 	if not enabled or duration_ms <= 0:
 		return
 	var now := Time.get_ticks_msec()
-	# Budget glissant : au plus N ms gelées par fenêtre de 1 s
-	_history = _history.filter(func(h: Array) -> bool: return int(h[0]) > now - 1000)
-	var used := 0
-	for h: Array in _history:
-		used += int(h[1])
-	var budget := int(cfg.get("hitstop_budget_ms_per_s", 120))
-	var allowed := mini(duration_ms, budget - used)
-	if allowed <= 0:
-		return
-	_history.append([now, allowed])
+	_hitstop.request(now, duration_ms)
+	if not _hitstop.is_frozen(now):
+		return  # budget épuisé et aucun gel en cours
 	for n in nodes:
 		var node := n as Node3D
-		if node == null or not is_instance_valid(node):
-			continue
-		var id := node.get_instance_id()
-		if _frozen.has(id):
-			_frozen[id]["end"] = maxi(int(_frozen[id]["end"]), now + allowed)
+		if node == null or not is_instance_valid(node) or _frozen.has(node.get_instance_id()):
 			continue
 		var local := node.transform
 		var glob := node.global_transform
 		node.top_level = true
 		node.global_transform = glob
-		_frozen[id] = {"node": node, "local": local, "end": now + allowed}
+		_frozen[node.get_instance_id()] = {"node": node, "local": local}
+
+
+## Variante en ticks de simulation (Combat F9) : convertie à 60 Hz.
+func hitstop_ticks(ticks: int, nodes: Array) -> void:
+	hitstop(int(round(ticks * 1000.0 / 60.0)), nodes)
+
+
+## Ajoute du trauma à l'écran LOCAL. `source` = nœud qui cause l'effet : si c'est un héros qui n'est pas le
+## héros local (coéquipier), mon écran ne tremble pas (R9).
+func shake(amount: float, source: Node = null) -> void:
+	var hero := local_hero()
+	if hero == null or amount <= 0.0:
+		return
+	if source != null and source != hero and source.is_in_group("player"):
+		return
+	if hero.has_method("add_shake"):
+		hero.call("add_shake", amount)
+
+
+## Héros contrôlé sur cette machine (le premier du groupe « player » en solo).
+func local_hero() -> Node3D:
+	for h in get_tree().get_nodes_in_group("player"):
+		if not h.has_method("is_local") or bool(h.call("is_local")):
+			return h as Node3D
+	return null
+
+
+func _ncfg() -> Dictionary:
+	return cfg.get("numbers", {})
+
+
+## Fenêtre de regroupement courante (R5 ; élargie quand l'écran est surchargé, F1).
+func merge_window() -> float:
+	var normal := float(_ncfg().get("merge_window_s", 0.25))
+	if _readability == null:
+		return normal
+	return _readability.merge_window(normal, float(_ncfg().get("merge_window_overload_s", 0.5)))
+
+
+## Chiffre de dégâts au-dessus de `target` (R2, R5). `type` : physique/feu/foudre/faille ; `raw` = dégâts bruts
+## avant armure et résistances (0 = inconnu) pour griser les coups fortement réduits. Plusieurs coups sur la même cible
+## en moins de `merge_window()` s'additionnent dans un seul chiffre qui grossit.
+##   Feedback.number(enemy, enemy.global_position + Vector3.UP * 2.0, 22.0, "feu", false, 30.0)
+func number(target: Node3D, pos: Vector3, amount: float, type := "physique", crit := false, raw := 0.0) -> void:
+	if target == null or not is_instance_valid(target) or not target.is_inside_tree():
+		return
+	var n := _ncfg()
+	var now_s := Time.get_ticks_msec() / 1000.0
+	_numbers.window_s = merge_window()
+	var id := target.get_instance_id()
+	var r: Dictionary = _numbers.add(id, now_s, amount, crit)
+	var reduced := DamageNumberModel.is_reduced(amount, raw, float(n.get("reduced_ratio", 0.5)))
+	var color := DamageNumberModel.color_for(type, bool(r["crit"]), reduced, n.get("colors", {}))
+	var text := DamageNumberModel.text_for(float(r["total"]), bool(r["crit"]))
+	var label: Label3D = _labels.get(id) as Label3D if _labels.has(id) and is_instance_valid(_labels[id]) else null
+	if bool(r["merge"]) and label != null:
+		label.text = text
+		label.modulate = color
+		label.font_size = _font_size(bool(r["crit"]))
+		var grow := minf(1.0 + float(n.get("merge_grow_per_hit", 0.08)) * (int(r["hits"]) - 1),
+				float(n.get("merge_grow_max", 1.6)))
+		_animate_number(label, grow, true)
+		return
+	if register_effect(3, float(n.get("life_s", 0.6))) <= 0.0:
+		return
+	label = Label3D.new()
+	label.text = text
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.pixel_size = 0.012
+	label.font_size = _font_size(bool(r["crit"]))
+	label.outline_size = 14
+	label.modulate = color
+	label.outline_modulate = Color(0.0, 0.0, 0.0)
+	label.render_priority = 20
+	label.outline_render_priority = 19
+	var parent := target.get_parent() if target.get_parent() != null else get_tree().current_scene
+	parent.add_child(label)
+	# Décalage déterministe par cible (aucun tirage) pour que deux chiffres voisins ne se superposent pas.
+	var j := float(id % 7 - 3) * 0.09
+	label.global_position = pos + Vector3(j, 0.0, -j * 0.5)
+	label.set_meta("base_y", label.position.y)
+	_labels[id] = label
+	_animate_number(label, 1.0, false)
+	_numbers.prune(now_s)
+	if _labels.size() > 64:
+		for k in _labels.keys():
+			if not is_instance_valid(_labels[k]):
+				_labels.erase(k)
+
+
+func _font_size(crit: bool) -> int:
+	var n := _ncfg()
+	return int(round(float(n.get("crit_font" if crit else "font", 64 if crit else 42)) * number_scale()))
+
+
+## Facteur de taille des chiffres (réglage d'accessibilité, 1,0 par défaut).
+func number_scale() -> float:
+	return number_size
+
+
+func _animate_number(label: Label3D, grow: float, merged: bool) -> void:
+	var n := _ncfg()
+	var life := float(n.get("life_s", 0.6))
+	if label.has_meta("tween"):
+		var old: Tween = label.get_meta("tween")
+		if old != null and old.is_valid():
+			old.kill()
+	label.modulate.a = 1.0
+	label.outline_modulate.a = 1.0
+	var tween := label.create_tween().set_parallel()
+	label.set_meta("tween", tween)
+	if merged:
+		label.scale = Vector3.ONE * grow * 1.25
+		tween.tween_property(label, "scale", Vector3.ONE * grow, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
+		tween.tween_property(label, "position:y", float(label.get_meta("base_y")) + float(n.get("rise_m", 1.0)), life) \
+				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(label, "modulate:a", 0.0, life * 0.5).set_delay(life * 0.5)
+	tween.tween_property(label, "outline_modulate:a", 0.0, life * 0.5).set_delay(life * 0.5)
+	tween.chain().tween_callback(label.queue_free)
+
+
+func is_frozen() -> bool:
+	return _hitstop.is_frozen(Time.get_ticks_msec())
 
 
 func _process(_delta: float) -> void:
-	if _frozen.is_empty():
-		return
 	var now := Time.get_ticks_msec()
-	for id in _frozen.keys():
-		var entry: Dictionary = _frozen[id]
-		if not is_instance_valid(entry["node"]):
-			_frozen.erase(id)
-			continue
-		var node := entry["node"] as Node3D
-		if now >= int(entry["end"]):
-			node.top_level = false
-			node.transform = entry["local"]
-			_frozen.erase(id)
+	if not _frozen.is_empty() and not _hitstop.is_frozen(now):
+		release_all()
+	_apply_roll(now)
 
 
-## Libère tout (changement de scène)
+## Roulis de caméra (F2, ≤ 2°) dérivé du trauma du héros local ; le héros garde les décalages h/v.
+func _apply_roll(now: int) -> void:
+	var hero := local_hero()
+	if hero == null or not ("_shake" in hero) or not ("camera" in hero):
+		return
+	var cam := hero.get("camera") as Camera3D
+	if cam == null or not is_instance_valid(cam) or _frozen.has(cam.get_instance_id()):
+		return
+	_roll_camera = cam
+	_roll.trauma = clampf(float(hero.get("_shake")), 0.0, 1.0)
+	var strength := float(hero.get("shake_strength")) / maxf(float(cfg.get("shake_max_offset", 0.35)), 0.001)
+	cam.rotation_degrees.z = _roll.offset(now / 1000.0, strength).z
+
+
+## Libère tout (changement de scène, fin d'un arrêt).
 func release_all() -> void:
 	for id in _frozen.keys():
 		var entry: Dictionary = _frozen[id]

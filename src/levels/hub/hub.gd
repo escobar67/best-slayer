@@ -1,6 +1,6 @@
 extends Node3D
 ## Hub 3D (GDD Menus & hub) : atelier fermé d'environ 30 × 20 m, même héros et mêmes contrôles qu'en partie, aucun dégât subi.
-## Stations : Porte de l'Arène (mode, graine, lancer), Garde-robe (fiche du héros), Tableau des records, mannequin.
+## Stations : Porte de l'Arène (mode, graine, lancer), Vestiaire (choix du héros), Tableau des records, mannequin.
 ## Géométrie construite en code (blocs provisoires — habillage = direction artistique).
 
 const PlayerScene := preload("res://src/gameplay/player/player.tscn")
@@ -12,6 +12,7 @@ const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const Fx := preload("res://src/core/fx.gd")
+const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
 const ARENA := "res://src/levels/arena/arena.tscn"
 
 const SIZE := Vector2(30.0, 20.0)
@@ -156,7 +157,7 @@ func _build_ui() -> void:
 	add_child(_ui)
 	_panels["arena_door"] = _make_door_panel()
 	_panels["wardrobe"] = _make_text_panel("GARDE-ROBE", LaunchModel.hero_lines(_hero_data()))
-	_panels["records"] = _make_text_panel("TABLEAU DES RECORDS", LaunchModel.records_lines((ProfileService.profile as Dictionary).get("stats", {})))
+	_panels["records"] = _make_records_panel()
 	_panels["options"] = _make_options_panel()
 	_panels["combos"] = _make_text_panel(str(_hero_data().get("name", "Guide de combat")), _combo_lines(), _start_combo_training)
 	for p: Control in _panels.values():
@@ -340,6 +341,49 @@ func _combo_lines() -> Array[String]:
 	]
 
 
+## Tableau des records : statistiques puis historique des 20 dernières parties avec « Copier la graine ».
+func _make_records_panel() -> Control:
+	var s := _shell("TABLEAU DES RECORDS")
+	var box: VBoxContainer = s[1]
+	box.custom_minimum_size.x = 900.0
+	var profile: Dictionary = ProfileService.profile
+	for ln in LaunchModel.records_lines(profile.get("stats", {})):
+		var l := Label.new()
+		l.text = ln
+		l.add_theme_font_size_override("font_size", 20)
+		box.add_child(l)
+	var history: Array = profile.get("history", [])
+	var lines := LaunchModel.history_lines(history)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 260)
+	box.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	for i in lines.size():
+		var row := HBoxContainer.new()
+		var l := Label.new()
+		l.text = lines[i]
+		l.add_theme_font_size_override("font_size", 15)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		var code := LaunchModel.seed_code_of(history[i])
+		var copy := Button.new()
+		copy.text = "Copier"
+		copy.pressed.connect(func() -> void: DisplayServer.clipboard_set(code))
+		row.add_child(copy)
+		var replay := Button.new()
+		replay.text = "Rejouer"
+		replay.pressed.connect(func() -> void:
+			_close_panel()
+			_on_station_used("arena_door")
+			_seed_edit.text = code)
+		row.add_child(replay)
+		list.add_child(row)
+	_button(box, "Fermer", _close_panel)
+	return s[0]
+
+
 func _shell(title: String) -> Array:
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -395,8 +439,7 @@ func _make_door_panel() -> Control:
 	var box: VBoxContainer = s[1]
 	if ProfileService.has_suspend():
 		var info: Dictionary = ProfileService.suspend_info()
-		var e := float(info.get("elapsed", 0.0))
-		_button(box, "Reprendre la partie  —  vague %d, %s" % [int(info.get("wave", 0)), LaunchModel.format_time(e)], _resume)
+		_button(box, LaunchModel.resume_label(info), _resume)
 	for mode: String in LaunchModel.MODES:
 		_button(box, LaunchModel.MODES[mode], _launch.bind(mode))
 	var row := HBoxContainer.new()
@@ -466,9 +509,18 @@ func _launch(mode: String) -> void:
 		_seed_error.text = str(parsed["error"])
 		return
 	if ProfileService.has_suspend():
-		ProfileService.take_suspend(-1, "")   # R12 : une nouvelle partie abandonne la partie suspendue
+		# R12 : une nouvelle partie abandonne la partie suspendue — après confirmation
+		var d: Control = ConfirmDialog.ask(_ui, "La partie suspendue sera comptée comme une défaite.", "Lancer quand même", "Annuler")
+		d.connect("confirmed", func() -> void:
+			ProfileService.take_suspend(-1, "")
+			_start(mode, int(parsed["seed"])))
+		return
+	_start(mode, int(parsed["seed"]))
+
+
+func _start(mode: String, seed: int) -> void:
 	MatchSettings.mode = mode
-	MatchSettings.seed = int(parsed["seed"])
+	MatchSettings.seed = seed
 	get_tree().paused = false
 	get_tree().change_scene_to_file(ARENA)
 

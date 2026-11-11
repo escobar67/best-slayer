@@ -6,6 +6,10 @@ extends Control
 const SeedCode := preload("res://src/core/seed_code.gd")
 const ARENA := "res://src/levels/arena/arena.tscn"
 const GameData := preload("res://src/core/game_data.gd")
+const LaunchModel := preload("res://src/core/launch_model.gd")
+const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
+
+var _resume_button: Button
 const OptionsMenu := preload("res://src/ui/options_menu.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const ROSTER_CONCEPT := preload("res://assets/ui/roster/roster_eres_faille.png")
@@ -64,8 +68,8 @@ func _ready() -> void:
 	box.add_child(_spacer(18))
 	if ProfileService.has_suspend():
 		var info: Dictionary = ProfileService.suspend_info()
-		var e := float(info.get("elapsed", 0.0))
-		box.add_child(_button("Reprendre la partie  —  vague %d, %d:%02d" % [int(info.get("wave", 0)), int(e) / 60, int(e) % 60], _resume))
+		_resume_button = _button(LaunchModel.resume_label(info), _resume)
+		box.add_child(_resume_button)
 	_hero_button = _button(_hero_button_text(), func() -> void:
 		_main_box.hide()
 		_roster_panel.show()
@@ -243,7 +247,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _resume() -> void:
 	var data: Dictionary = ProfileService.take_suspend(GameData.data_version, GameData.content_hash)
 	if data.is_empty():
-		_seed_error.text = "Partie suspendue illisible ou d'une autre version : comptée comme abandon."
+		_seed_error.text = "Partie suspendue illisible ou d'une autre version : comptée comme une défaite."
+		if _resume_button:
+			_resume_button.queue_free()
 		return
 	MatchSettings.mode = str(data.get("mode", "complete"))
 	MatchSettings.seed = int(data.get("seed", 0))
@@ -268,8 +274,16 @@ func _play(mode: String) -> void:
 			if seed == 0:
 				seed = 1
 	if ProfileService.has_suspend():
-		# R12 : lancer une nouvelle partie abandonne la partie suspendue
-		ProfileService.take_suspend(-1, "")
+		# R12 : lancer une nouvelle partie abandonne la partie suspendue — après confirmation
+		var d: Control = ConfirmDialog.ask(self, "La partie suspendue sera comptée comme une défaite.", "Lancer quand même", "Annuler")
+		d.connect("confirmed", func() -> void:
+			ProfileService.take_suspend(-1, "")
+			_start(mode, seed))
+		return
+	_start(mode, seed)
+
+
+func _start(mode: String, seed: int) -> void:
 	MatchSettings.mode = mode
 	MatchSettings.seed = seed
 	get_tree().change_scene_to_file(ARENA)
