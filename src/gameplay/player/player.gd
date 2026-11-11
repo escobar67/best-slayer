@@ -110,6 +110,14 @@ var _combo_step := -1
 var _combo_window_left := 0.0
 var _base_fov := 75.0
 var _was_on_floor := true
+## Coyote time (GDD Contrôleur F7) : ticks depuis la sortie du sol, saut déjà utilisé depuis le dernier contact
+var _air_ticks := 0
+var _jump_spent := false
+var _coyote_ticks := HeroMovement.COYOTE_TICKS
+var _speed_mult_min := HeroMovement.SPEED_MULT_MIN
+var _speed_mult_max := HeroMovement.SPEED_MULT_MAX
+var _stagger_accel_factor := 0.25
+var _fov_lerp_k := 20.0
 var _shake := 0.0
 var _body_mat: StandardMaterial3D
 var _slash_pivot: Node3D
@@ -132,6 +140,7 @@ func _ready() -> void:
 	_setup_input_map()
 	shake_strength = 0.35 * float(_setting_gameplay("screen_shake", 1.0))
 	_progression = GameData.get_domain("progression")
+	_load_controller()
 	_load_hero()
 	_build_stat_block()
 	health = max_health
@@ -250,6 +259,11 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
+	if is_on_floor():
+		_air_ticks = 0
+		_jump_spent = false
+	else:
+		_air_ticks += 1
 	if is_on_floor() and not _was_on_floor:
 		_squash(Vector3(1.2, 0.8, 1.2))
 		landed.emit()
@@ -270,19 +284,24 @@ func _get_move_direction() -> Vector3:
 
 
 func _process_movement(delta: float, input_dir: Vector3) -> void:
-	if not is_on_floor():
+	var grounded := is_on_floor()
+	if not grounded:
 		velocity.y -= gravity * gravity_multiplier * delta
-	elif Input.is_action_just_pressed("jump") and _stagger_left <= 0.0:
+	# F7 : saut au sol ou dans le coyote time (une seule fois par séquence en l'air)
+	if Input.is_action_just_pressed("jump") and _stagger_left <= 0.0 \
+			and HeroMovement.can_jump(grounded, _air_ticks, _coyote_ticks, _jump_spent):
 		velocity.y = jump_velocity
+		_jump_spent = true
 		_squash(Vector3(0.85, 1.2, 0.85))
 		jumped.emit()
 
-	var speed := move_speed * stat("move_speed_mult") * (attack_move_factor if is_attacking else 1.0)
+	var speed := HeroMovement.target_speed(move_speed, stat("move_speed_mult"),
+			attack_move_factor if is_attacking else 1.0, _speed_mult_min, _speed_mult_max)
 	var target := input_dir * speed
-	var accel := acceleration if is_on_floor() else acceleration * air_control
+	var accel := acceleration if grounded else acceleration * air_control
 	if _stagger_left > 0.0:
 		target = Vector3.ZERO
-		accel *= 0.25
+		accel *= _stagger_accel_factor
 	var horizontal := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, accel * delta)
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
@@ -317,7 +336,8 @@ func _process_dash(delta: float) -> void:
 	velocity = _dash_direction * dash_speed
 	if _dash_time_left <= 0.0:
 		is_dashing = false
-		velocity = _dash_direction * move_speed * stat("move_speed_mult")
+		velocity = _dash_direction * HeroMovement.target_speed(move_speed, stat("move_speed_mult"), 1.0,
+				_speed_mult_min, _speed_mult_max)
 
 
 # --- Attaque ------------------------------------------------------------------
@@ -703,7 +723,7 @@ func _update_body_rotation(delta: float, input_dir: Vector3) -> void:
 
 func _update_camera(delta: float) -> void:
 	var target_fov := _base_fov + (dash_fov_kick if is_dashing else 0.0)
-	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-12.0 * delta))
+	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-_fov_lerp_k * delta))
 	_shake = maxf(_shake - delta * 2.5, 0.0)
 	var s := _shake * _shake * shake_strength
 	var cr := Rng.cosmetic()
@@ -775,6 +795,29 @@ func _add_mouse_action(action: StringName, button: MouseButton) -> void:
 	var ev := InputEventMouseButton.new()
 	ev.button_index = button
 	InputMap.action_add_event(action, ev)
+
+
+# --- Réglages communs du contrôleur (assets/data/hero_controller.json) -------------
+
+func _load_controller() -> void:
+	var c := GameData.get_domain("hero_controller")
+	if c.is_empty():
+		return
+	var mv: Dictionary = c.get("movement", {})
+	acceleration = float(mv.get("acceleration", acceleration))
+	air_control = float(mv.get("air_control", air_control))
+	turn_speed = float(mv.get("turn_speed", turn_speed))
+	_speed_mult_min = float(mv.get("speed_mult_min", _speed_mult_min))
+	_speed_mult_max = float(mv.get("speed_mult_max", _speed_mult_max))
+	_stagger_accel_factor = float(mv.get("stagger_accel_factor", _stagger_accel_factor))
+	var jp: Dictionary = c.get("jump", {})
+	jump_velocity = float(jp.get("velocity", jump_velocity))
+	gravity_multiplier = float(jp.get("gravity_multiplier", gravity_multiplier))
+	_coyote_ticks = int(jp.get("coyote_ticks", _coyote_ticks))
+	var ds: Dictionary = c.get("dash", {})
+	dash_speed = float(ds.get("speed", dash_speed))
+	dash_fov_kick = float(ds.get("fov_kick_deg", dash_fov_kick))
+	_fov_lerp_k = float(ds.get("fov_lerp_k", _fov_lerp_k))
 
 
 # --- Fiche du héros ---------------------------------------------------------------

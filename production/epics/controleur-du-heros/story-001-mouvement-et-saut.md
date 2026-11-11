@@ -1,12 +1,12 @@
 # Story 001: Mouvement relatif à la caméra et saut
 
 > **Epic**: Contrôleur du héros
-> **Status**: In Progress
+> **Status**: Complete
 > **Layer**: Foundation
 > **Type**: Logic
 > **Estimate**: M (≈ 4 h)
 > **Manifest Version**: 2026-11-08
-> **Last Updated**: 2026-11-08
+> **Last Updated**: 2026-11-11
 
 ## Context
 
@@ -32,10 +32,10 @@
 
 *From GDD `design/gdd/controleur-du-heros.md`, scoped to this story:*
 
-- [ ] Entrée (1, 0) et lacet de caméra de 90° : la direction tourne de 90° autour de Y (CA-01).
-- [ ] `move_speed_mult` est borné à [0,5 ; 2,5] (CA-02).
-- [ ] Saut de 8 m/s, gravité 21,56 : hauteur ≈ 1,48 m, temps en l'air ≈ 0,74 s (CA-03).
-- [ ] Saut accepté dans les 0,10 s après avoir quitté un rebord (coyote time) (CA-06).
+- [x] Entrée (1, 0) et lacet de caméra de 90° : la direction tourne de 90° autour de Y (CA-01).
+- [x] `move_speed_mult` est borné à [0,5 ; 2,5] (CA-02).
+- [x] Saut de 8 m/s, gravité 21,56 : hauteur ≈ 1,48 m, temps en l'air ≈ 0,74 s (CA-03).
+- [x] Saut accepté dans les 0,10 s après avoir quitté un rebord (coyote time) (CA-06).
 
 ---
 
@@ -94,7 +94,7 @@ N/A — no qa-lead specs at this tier (lean review mode); implement against the 
 **Required evidence**:
 - Logic: `tests/unit/controller/hero_movement_test.gd` — must exist and pass
 
-**Status**: [ ] Not yet created
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-11) — tests/unit/controller/hero_movement_test.gd
 
 ---
 
@@ -108,3 +108,13 @@ N/A — no qa-lead specs at this tier (lean review mode); implement against the 
 ## Implementation Status
 
 **Fait (2026-11-08)** : `src/gameplay/player/hero_movement.gd` (F1, F2, F3, F7 en fonctions pures, testées : CA-01, CA-02, CA-03). `player.gd` utilise `camera_relative_direction` (comportement identique). **Écarts avec le GDD, volontairement non modifiés pour ne pas changer la sensation de jeu** : pas de coyote time (CA-06) ; `move_speed_mult` n'est pas encore borné dans `player.gd` (CA-02) ; durées en secondes et non en ticks. À trancher avec Juan David avant de les corriger.
+
+## Completion Notes (2026-11-11, session autonome de Claude)
+
+- **Aligné sur le GDD** (décision de Juan David du 2026-11-10, `production/daily-reports/REPONSES.md` §2) :
+  - coyote time de **6 ticks (0,10 s)** : `HeroMovement.can_jump(grounded, air_ticks, coyote_ticks, jump_spent)` ; un seul saut par séquence en l'air (le coyote time ne donne pas de double saut) ;
+  - `move_speed_mult` **borné à [0,5 ; 2,5]** côté contrôleur (`HeroMovement.target_speed`), aussi pour la vitesse de sortie du dash ;
+  - F6 : lissage du champ de vision avec **k = 20** (au lieu de 12).
+- **Nouvelles données** : `assets/data/hero_controller.json` (domaine `hero_controller`, ajouté au manifeste) : accélération, contrôle en l'air, rotation, bornes de vitesse, saut, gravité, coyote time, dash (vitesse, ticks, recharge plancher, dashs aériens, FOV), mémoire d'entrée. Les `@export` de `player.gd` ne servent plus que de valeurs de repli.
+- Vitesse de base et recharge du dash restent par héros (`heroes/<id>.json`).
+- À valider en jeu par Juan David : la sensation du coyote time (GDD Open Question 1).
