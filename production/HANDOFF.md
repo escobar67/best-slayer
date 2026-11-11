@@ -42,7 +42,10 @@
   sur les panneaux du hub (`_shell` de `hub.gd` : records, vestiaire, porte, combos), la carte d'atelier (`PlatePanel`) et la boîte de
   confirmation (`confirm_dialog.gd`) ; titres en `HeaderLabel`. 617 tests verts (Godot 4.7.2 Linux), captures
   `production/qa/evidence/*-habillage-2026-11-11.png`. Index des epics remis à jour d'après les statuts réels des stories.
-  Prochaine étape : fusionner dans `main`, puis story `hud-de-combat/story-005` (tableau de bord Tab).
+- 2026-11-11 (Claude, même branche) : story `hud-de-combat/story-005` terminée — tableau de bord Tab avec en-têtes par rareté, graine fixe
+  en bas (`src/ui/hud_sheet.gd`, `hud_model.gd` > `rarity_sections`, `seed_line`), tableau dessiné par-dessus le HUD (`z_index`).
+  622 tests verts, capture `production/qa/evidence/hud-dashboard-2026-11-11.png`. Prochaine étape : fusionner dans `main` ;
+  puis `hud-de-combat/story-006` (écrans de fin) et `story-007` (échelle et opacité du HUD).
 
 ## En cours
 - Aucune tâche réservée.

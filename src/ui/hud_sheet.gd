@@ -4,22 +4,27 @@ extends Control
 
 const HudModel := preload("res://src/ui/hud_model.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const Rng := preload("res://src/core/rng.gd")
 
 var _player: Node
 var _items_box: VBoxContainer
 var _stats_box: VBoxContainer
 var _panel: PanelContainer
+var _seed_label: Label
 var _rarity_colors := {}
+var _rarity_labels := {}
 var _item_names := {}
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	z_index = 50  # par-dessus les éléments du HUD (sinon leurs textes transparaissent à travers la plaque)
 	_player = get_tree().get_first_node_in_group("player")
 	var loot: Dictionary = GameData.get_domain("loot_items")
 	for r: String in loot.get("rarities", {}):
 		_rarity_colors[r] = Color(str(loot["rarities"][r].get("color", "#ffffff")))
+		_rarity_labels[r] = str(loot["rarities"][r].get("label", r))
 	for it: Dictionary in loot.get("items", []):
 		_item_names[str(it["id"])] = str(it.get("name", it["id"]))
 	_build()
@@ -39,16 +44,27 @@ func _build() -> void:
 	_panel = PanelContainer.new()
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(_panel)
+	var page := VBoxContainer.new()
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(page)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 40)
-	_panel.add_child(cols)
+	page.add_child(cols)
 	_items_box = _column(cols, "OBJETS", 380)
 	_stats_box = _column(cols, "STATISTIQUES", 520)
+	# Graine de la partie : hors du défilement pour rester toujours visible (GDD HUD R4)
+	_seed_label = Label.new()
+	_seed_label.name = "SeedLabel"
+	_seed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_seed_label.add_theme_font_size_override("font_size", 18)
+	_seed_label.add_theme_color_override("font_color", Color(0.8, 0.8, 0.85))
+	_seed_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(_seed_label)
 
 
 func _column(parent: Control, title: String, width: int) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(width, 560)
+	scroll.custom_minimum_size = Vector2(width, 510)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(scroll)
@@ -92,10 +108,13 @@ func _refresh() -> void:
 	var items := HudModel.group_items(_player.get("picked_items"))
 	if items.is_empty():
 		_line(_items_box, "Aucun objet pour l'instant.", 18, Color(0.7, 0.7, 0.75))
-	for it: Dictionary in items:
-		var c: Color = _rarity_colors.get(it["rarity"], Color.WHITE)
-		_line(_items_box, "%s%s" % [it["name"], ("  ×%d" % it["count"]) if it["count"] > 1 else ""], 20, c)
-		_line(_items_box, str(it["description"]), 14, Color(0.72, 0.72, 0.78))
+	for section: Dictionary in HudModel.rarity_sections(items):
+		var rarity := str(section["rarity"])
+		var c: Color = _rarity_colors.get(rarity, Color.WHITE)
+		_line(_items_box, "—  %s  (%d)" % [str(_rarity_labels.get(rarity, rarity)).to_upper(), int(section["count"])], 16, c.darkened(0.15))
+		for it: Dictionary in section["items"]:
+			_line(_items_box, "%s%s" % [it["name"], ("  ×%d" % it["count"]) if it["count"] > 1 else ""], 20, c)
+			_line(_items_box, str(it["description"]), 14, Color(0.72, 0.72, 0.78))
 	var block: Object = _player.get("stat_block")
 	for row: Dictionary in HudModel.stat_rows(block, _item_names, HudModel.stat_context(_player)):
 		_line(_stats_box, "%s :  %s%s" % [row["label"], row["text"], "  (plafond)" if row["at_cap"] else ""], 20, Color.WHITE)
@@ -105,3 +124,4 @@ func _refresh() -> void:
 				break
 			shown += 1
 			_line(_stats_box, "      %s  %s" % [HudModel.format_modifier(ln["layer"], ln["value"], row["fmt"]), ln["source"]], 14, Color(0.62, 0.66, 0.75))
+	_seed_label.text = HudModel.seed_line(int(Rng.master_seed()))
