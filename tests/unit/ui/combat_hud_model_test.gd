@@ -88,3 +88,46 @@ func test_corner_counters_texts() -> void:
 	assert_str(M.rerolls_text(3)).is_equal("Relances : 3")
 	assert_str(M.pending_offers_text(0)).is_empty()
 	assert_str(M.pending_offers_text(2)).is_equal("Offre ×2 [Tab]")
+
+
+# --- Story hud-003 -------------------------------------------------------------------------
+
+## CA-03 : pulsation du bord à 25 %, pas à 45 % ; jamais quand le héros est à 0.
+func test_low_health_alert_below_threshold_only() -> void:
+	assert_bool(M.low_health_alert(0.25, 0.3)).is_true()
+	assert_bool(M.low_health_alert(0.45, 0.3)).is_false()
+	assert_bool(M.low_health_alert(0.0, 0.3)).is_false()
+
+
+## Perte en deux temps : la traînée tient `hold`, puis rejoint la vie actuelle en `fade` secondes.
+func test_damage_trail_holds_then_fades_in_fade_time() -> void:
+	# Arrange : coup de 1,0 → 0,6
+	var trail := 1.0
+	var held := 0.0
+	var dt := 1.0 / 60.0
+	# Act / Assert : pendant le maintien, rien ne bouge
+	trail = M.trail_step(trail, 0.6, 0.4, 0.1, dt, 0.15, 0.4)
+	assert_float(trail).is_equal(1.0)
+	# Act : 0,4 s de fonte
+	held = 0.15
+	for i in 24:
+		trail = M.trail_step(trail, 0.6, 0.4, held, dt, 0.15, 0.4)
+		held += dt
+	# Assert
+	assert_float(trail).is_equal_approx(0.6, 0.001)
+
+
+func test_trail_never_below_current_health() -> void:
+	assert_float(M.trail_step(0.5, 0.7, 0.2, 1.0, 0.016)).is_equal(0.7)
+
+
+func test_pulse_alpha_stays_in_range_and_cycles() -> void:
+	assert_float(M.pulse_alpha(0.0, 0.9, 0.25, 0.6)).is_equal_approx(0.25, 0.0001)
+	assert_float(M.pulse_alpha(0.45, 0.9, 0.25, 0.6)).is_equal_approx(0.6, 0.0001)
+	assert_float(M.pulse_alpha(0.9, 0.9, 0.25, 0.6)).is_equal_approx(0.25, 0.0001)
+
+
+func test_flash_alpha_decays_to_zero() -> void:
+	assert_float(M.flash_alpha(0.0, 0.3)).is_equal(1.0)
+	assert_float(M.flash_alpha(0.15, 0.3)).is_equal_approx(0.5, 0.0001)
+	assert_float(M.flash_alpha(0.4, 0.3)).is_equal(0.0)

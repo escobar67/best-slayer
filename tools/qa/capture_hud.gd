@@ -82,3 +82,11 @@ func _scenario_boss() -> void:
 	await _wait(90)
 	_keep_alive()
 	await _shot("hud-boss-zone-%s.png" % DATE)
+
+
+func _scenario_lowhp() -> void:
+	_set_health(0.6)
+	await _wait(2)
+	_set_health(0.22)
+	await _wait(2)
+	await _shot("hud-low-health-%s.png" % DATE)

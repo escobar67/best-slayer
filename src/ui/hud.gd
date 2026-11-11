@@ -8,6 +8,7 @@ extends CanvasLayer
 const Model := preload("res://src/ui/combat_hud_model.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const AbilityIcon := preload("res://src/ui/hud_ability_icon.gd")
+const Alerts := preload("res://src/ui/hud_alerts.gd")
 
 ## Emplacements de capacités (bas centre, à droite de la vie). `ratio` : méthode du héros qui renvoie
 ## restant / total ; `flight` : méthode optionnelle « compétence en vol » ; `signal` : jauge pilotée par signal
@@ -46,11 +47,23 @@ var _item_counts := {}
 var _item_order: Array[String] = []
 var _hp_fill: StyleBoxFlat
 var _ready_state := {}
+## Bord rouge de vie basse (story hud-003)
+var alerts: Control
+## Traînée blanche de la vie perdue : ratio affiché, écart au moment du coup, temps depuis le coup
+var trail_ratio := 1.0
+var _hp_ratio := 1.0
+var _trail_gap := 0.0
+var _trail_held := 0.0
+var _trail_rect: ColorRect
+var _flash_age := {}
+var _xp_glow_left := 0.0
+var _last_xp := -1
 
 
 func _ready() -> void:
 	cfg = GameData.get_domain("hud")
 	_build_root()
+	_build_alerts()
 	_layout_scene_nodes()
 	_build_icons()
 	_player = get_tree().get_first_node_in_group("player")
@@ -106,6 +119,16 @@ static func place(c: Control, preset: Control.LayoutPreset, l: float, t: float, 
 	c.offset_bottom = b
 
 
+func _build_alerts() -> void:
+	alerts = Alerts.new()
+	alerts.name = "LowHealthAlert"
+	alerts.set("period", float(cfg.get("low_health_pulse_period", 0.9)))
+	alerts.set("min_alpha", float(cfg.get("low_health_pulse_min", 0.25)))
+	alerts.set("max_alpha", float(cfg.get("low_health_pulse_max", 0.6)))
+	root.add_child(alerts)
+	root.move_child(alerts, 0)
+
+
 func _layout_scene_nodes() -> void:
 	# Bas centre : vie (avec valeur), XP dessous, niveau sous l'XP
 	place(health_bar, Control.PRESET_CENTER_BOTTOM, -200.0, -74.0, 200.0, -50.0)
@@ -119,6 +142,18 @@ func _layout_scene_nodes() -> void:
 	hp_bg.set_border_width_all(1)
 	hp_bg.set_corner_radius_all(3)
 	health_bar.add_theme_stylebox_override("background", hp_bg)
+	# Traînée blanche (vie perdue) : dans la partie vide de la barre, entre la vie actuelle et l'ancienne
+	_trail_rect = ColorRect.new()
+	_trail_rect.name = "DamageTrail"
+	_trail_rect.color = Color(1.0, 1.0, 1.0, 0.85)
+	_trail_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	health_bar.add_child(_trail_rect)
+	health_bar.move_child(_trail_rect, 0)
+	_trail_rect.anchor_top = 0.0
+	_trail_rect.anchor_bottom = 1.0
+	_trail_rect.offset_top = 1.0
+	_trail_rect.offset_bottom = -1.0
+	_trail_rect.visible = false
 	health_label.add_theme_font_size_override("font_size", 15)
 	health_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	health_label.add_theme_constant_override("outline_size", 5)
@@ -188,7 +223,8 @@ func _refresh_keys() -> void:
 
 # --- Mise à jour ----------------------------------------------------------------------------
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_update_feedback(delta)
 	if not _player:
 		return
 	for slot: Dictionary in ABILITY_SLOTS:
@@ -207,9 +243,33 @@ func _apply_icon(id: String, st: Dictionary) -> void:
 	_ready_state[id] = st["ready"]
 
 
-## Une capacité vient d'être prête (front montant). Le flash est ajouté par la story hud-003.
-func on_ability_ready(_id: String) -> void:
-	pass
+## Une capacité vient d'être prête (front montant) : petit flash de l'icône, une seule fois.
+func on_ability_ready(id: String) -> void:
+	_flash_age[id] = 0.0
+
+
+## Lecture des changements (GDD R6) : traînée de vie, flash des icônes, éclat de l'XP.
+func _update_feedback(delta: float) -> void:
+	_trail_held += delta
+	trail_ratio = Model.trail_step(trail_ratio, _hp_ratio, _trail_gap, _trail_held, delta,
+		float(cfg.get("damage_trail_hold", 0.15)), float(cfg.get("damage_trail_fade", 0.4)))
+	_trail_rect.visible = trail_ratio > _hp_ratio + 0.001
+	if _trail_rect.visible:
+		_trail_rect.anchor_left = _hp_ratio
+		_trail_rect.anchor_right = trail_ratio
+		_trail_rect.offset_left = 0.0
+		_trail_rect.offset_right = 0.0
+	var flash_time := float(cfg.get("ready_flash_time", 0.3))
+	for id: String in _flash_age.keys():
+		_flash_age[id] = float(_flash_age[id]) + delta
+		var f := Model.flash_alpha(float(_flash_age[id]), flash_time)
+		(icons[id] as Control).set("flash", f)
+		if f <= 0.0:
+			_flash_age.erase(id)
+	if _xp_glow_left > 0.0:
+		_xp_glow_left = maxf(_xp_glow_left - delta, 0.0)
+		var g := Model.flash_alpha(float(cfg.get("xp_glow_time", 0.35)) - _xp_glow_left, float(cfg.get("xp_glow_time", 0.35)))
+		xp_bar.modulate = Color(1.0 + 0.8 * g, 1.0 + 0.8 * g, 1.0 + 0.8 * g)
 
 
 func _on_gauge(id: String, value: float, maximum: float) -> void:
@@ -233,9 +293,19 @@ func _on_health_changed(current: float, maximum: float) -> void:
 	health_bar.max_value = maximum
 	health_bar.value = current
 	health_label.text = Model.hp_text(current, maximum)
-	var ratio := current / maxf(maximum, 1.0)
-	_hp_fill.bg_color = Model.hp_color(ratio, float(cfg.get("low_health_threshold", 0.3)),
-		float(cfg.get("mid_health_threshold", 0.6)))
+	var ratio := clampf(current / maxf(maximum, 1.0), 0.0, 1.0)
+	var low := float(cfg.get("low_health_threshold", 0.3))
+	_hp_fill.bg_color = Model.hp_color(ratio, low, float(cfg.get("mid_health_threshold", 0.6)))
+	if ratio < _hp_ratio:
+		# Coup reçu : la traînée garde l'ancienne valeur, puis fond (perte en deux temps)
+		trail_ratio = maxf(trail_ratio, _hp_ratio)
+		_trail_gap = trail_ratio - ratio
+		_trail_held = 0.0
+	else:
+		trail_ratio = ratio
+	_hp_ratio = ratio
+	if alerts:
+		alerts.call("set_active", Model.low_health_alert(ratio, low))
 
 
 func _on_kills_changed(kills: int) -> void:
@@ -285,6 +355,10 @@ func _show_banner(title: String, sub: String, persistent: bool) -> void:
 
 func _on_xp_changed(xp: int, needed: int, level: int) -> void:
 	level_label.text = tr("Niveau %d") % level
+	if _last_xp >= 0 and (xp > _last_xp or level > int(level_label.get_meta("level", level))):
+		_xp_glow_left = float(cfg.get("xp_glow_time", 0.35))
+	_last_xp = xp
+	level_label.set_meta("level", level)
 	xp_bar.max_value = needed
 	xp_bar.value = xp
 

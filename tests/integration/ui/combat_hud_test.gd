@@ -105,3 +105,36 @@ func test_boss_bar_replaces_wave_zone() -> void:
 	(wm.get("boss") as Node).call("_die", true)
 	await get_tree().physics_frame
 	assert_bool((hud.get("wave_label") as Control).visible).is_true()
+
+
+## Story hud-003 (CA-03) : à 25 % la barre est rouge et le bord pulse ; la vie perdue reste en blanc puis fond.
+func test_low_health_shows_red_bar_edge_alert_and_trail() -> void:
+	# Arrange
+	var m := float(player.get("max_health"))
+	# Act
+	player.emit_signal("health_changed", m * 0.25, m)
+	await get_tree().process_frame
+	# Assert
+	var alerts: Control = hud.get("alerts")
+	assert_bool(bool(alerts.get("active"))).is_true()
+	assert_float(float(hud.get("trail_ratio"))).is_greater(0.25)
+	# Act : la traînée fond (maintien 0,15 s + fonte 0,4 s)
+	await get_tree().create_timer(0.8).timeout
+	# Assert
+	assert_float(float(hud.get("trail_ratio"))).is_equal_approx(0.25, 0.01)
+	player.emit_signal("health_changed", m * 0.8, m)
+	assert_bool(bool(alerts.get("active"))).is_false()
+
+
+## Story hud-003 : recharge prête → un seul flash.
+func test_ability_ready_flashes_once() -> void:
+	# Arrange
+	var flashes: Dictionary = hud.get("_flash_age")
+	# Act
+	hud.call("_apply_icon", "dash", {"fill": 0.5, "barred": false, "ready": false})
+	hud.call("_apply_icon", "dash", {"fill": 1.0, "barred": false, "ready": true})
+	# Assert
+	assert_bool(flashes.has("dash")).is_true()
+	flashes.erase("dash")
+	hud.call("_apply_icon", "dash", {"fill": 1.0, "barred": false, "ready": true})
+	assert_bool(flashes.has("dash")).is_false()

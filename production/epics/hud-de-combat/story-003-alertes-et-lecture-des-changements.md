@@ -1,7 +1,7 @@
 # Story 003: Alertes et lecture des changements (vie basse, perte en deux temps, recharge prête, gain d'XP)
 
 > **Epic**: HUD de combat
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Presentation
 > **Type**: UI
 > **Estimate**: 2h
@@ -24,11 +24,11 @@
 
 ## Acceptance Criteria
 
-- [ ] Vie < seuil (30 %, données) : bord de l'écran rouge qui pulse ; rien d'opaque au centre (CA-03)
-- [ ] Perte de vie en deux temps : la part perdue reste en blanc puis fond en 0,4 s (données)
-- [ ] Recharge prête : petit flash de l'icône, **une seule fois** par recharge
-- [ ] Gain d'XP : la barre brille brièvement
-- [ ] Capture retenue (vie basse)
+- [x] Vie < seuil (30 %, données) : bord de l'écran rouge qui pulse ; rien d'opaque au centre (CA-03)
+- [x] Perte de vie en deux temps : la part perdue reste en blanc puis fond en 0,4 s (données)
+- [x] Recharge prête : petit flash de l'icône, **une seule fois** par recharge
+- [x] Gain d'XP : la barre brille brièvement
+- [x] Capture retenue (vie basse)
 
 ---
 
@@ -48,7 +48,7 @@ Détection « vient d'être prête » (front montant) et alpha de pulsation dans
 ## Test Evidence
 
 **Story Type**: UI
-**Status**: [ ] À faire
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-11) — tests/unit/ui/combat_hud_model_test.gd, tests/integration/ui/combat_hud_test.gd (suite complète : 446 tests, 0 échec) ; capture retenue production/qa/evidence/hud-low-health-2026-11-11.png
 
 ---
 
@@ -56,3 +56,15 @@ Détection « vient d'être prête » (front montant) et alpha de pulsation dans
 
 - Depends on: 001
 - Unlocks: —
+
+---
+
+## Completion Notes (2026-11-11, session autonome de Claude)
+
+- `src/ui/hud_alerts.gd` : sous 30 % de vie (seuil `low_health_threshold`), un bord rouge `#E0331F` en dégradé pulse sur les bords de l'écran seulement (période 0,9 s, opacité 0,25 – 0,6, données `hud.json`) ; le centre reste libre.
+- Perte en deux temps : une traînée blanche occupe la part perdue de la barre de vie, tient 0,15 s puis fond en 0,4 s (`damage_trail_hold` / `damage_trail_fade`).
+- Recharge prête : flash blanc de l'icône sur 0,3 s, déclenché sur le front montant (une seule fois par recharge).
+- Gain d'XP / montée de niveau : la barre d'XP s'éclaircit 0,35 s.
+- Tests : unités (seuil, traînée, pulsation, flash) et intégration (25 % → alerte + traînée qui fond ; flash unique).
+- Capture : `production/qa/evidence/hud-low-health-2026-11-11.png` (22 %, barre rouge, bord rouge). La traînée blanche n'apparaît pas sur la capture : le rendu logiciel est plus lent que la fonte de 0,4 s — à regarder en jeu (se faire toucher par un Faucheur).
+- Écart : pas de sons « recharge prête » / « ultime prêt » (événements audio à créer par l'équipe Sons dans `audio.json` ; le HUD expose `on_ability_ready(id)` pour les brancher). Pas de réglage « réduire les animations » : la pulsation reste lente et ne clignote pas.
