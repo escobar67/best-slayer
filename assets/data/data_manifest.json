@@ -13,7 +13,9 @@
 		"feedback": "feedback.json",
 		"hero_breche": "heroes/breche.json",
 		"hero_severe": "heroes/severe.json",
-		"hero_demain_9": "heroes/demain_9.json"
+		"hero_demain_9": "heroes/demain_9.json",
+		"hero_controller": "hero_controller.json",
+		"hud": "hud.json"
 	},
 	"required": {
 		"arena_waves": {
@@ -39,7 +41,8 @@
 		},
 		"enemies": {
 			"types": "dictionary",
-			"elite": "dictionary"
+			"elite": "dictionary",
+			"ai": "dictionary"
 		},
 		"bosses": {
 			"stagger": "dictionary",
@@ -79,6 +82,17 @@
 			"skill": "dictionary",
 			"passive": "dictionary",
 			"ultimate": "dictionary"
+		},
+		"hero_controller": {
+			"movement": "dictionary",
+			"jump": "dictionary",
+			"dash": "dictionary",
+			"input": "dictionary"
+		},
+		"hud": {
+			"low_health_threshold": "number",
+			"damage_trail_fade": "number",
+			"enemy_bars": "string"
 		}
 	}
 }

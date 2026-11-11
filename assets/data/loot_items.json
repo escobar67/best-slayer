@@ -755,7 +755,9 @@
 			"name": "Éclat d’obsidienne",
 			"rarity": "epique",
 			"description": "Ajoute un croissant à lancer avant le finisher. Maximum : quatre croissants.",
-			"stats": {"crescent_count_add": 1},
+			"stats": {
+				"crescent_count_add": 1
+			},
 			"family": "crescent_count",
 			"hero": "severe",
 			"max_stacks": 2
@@ -962,6 +964,22 @@
 			"armor",
 			"max_health_add",
 			"pickup_radius_add"
+		],
+		"_doc": "GDD Objets & raretés F4 : budget int_range(budget), effet de ≤ effect_max_points, stat principale ceil(primary_share × (B − e)) points en couche mult (clés *_factor), le reste en add/flat. Nom tiré sans remise (préfixe × propriétaire). stat_pool et special_pool : ancien générateur, conservés pour référence.",
+		"budget": [
+			6,
+			8
+		],
+		"effect_max_points": 3,
+		"primary_share": 0.6,
+		"primary_pool": [
+			"damage_factor",
+			"attack_speed_factor",
+			"move_speed_factor",
+			"dash_cooldown_factor",
+			"skill_cooldown_factor",
+			"skill_damage_factor",
+			"max_health_factor"
 		]
 	},
 	"budget": {
@@ -1025,5 +1043,45 @@
 	},
 	"special_heroes": {
 		"twin_boomerang": "fantassin"
+	},
+	"fallback_item": "coeur_robuste",
+	"power_budget": {
+		"_doc": "GDD Objets & raretés F3 : budget de puissance par rareté (tolérance ±25 %), valeur d'un point par clé de stat d'objet. Couche mult : points = mult_weight × |facteur − 1| / (unité / base de la stat). Malus comptés à malus_weight et soustraits.",
+		"rarity_points": {
+			"commun": 1,
+			"rare": 2,
+			"super_rare": 3,
+			"epique": 5,
+			"legendaire": 8
+		},
+		"unique_points": [
+			6,
+			8
+		],
+		"tolerance": 0.25,
+		"mult_weight": 1.5,
+		"malus_weight": 0.5,
+		"stat_units": {
+			"damage_mult": 0.15,
+			"attack_speed_mult": 0.15,
+			"crit_chance": 0.15,
+			"crit_damage": 0.5,
+			"skill_damage_mult": 0.3,
+			"move_speed_mult": 0.1,
+			"dash_cooldown_mult": -0.1,
+			"skill_cooldown_mult": -0.15,
+			"max_health_add": 20,
+			"armor": 20,
+			"pickup_radius_add": 2
+		},
+		"effect_points": {
+			"dash_echo": 1,
+			"overcharge_chain": 2,
+			"vampire_kill": 2,
+			"twin_boomerang": 3,
+			"finisher_blast": 5,
+			"last_breath": 8,
+			"hourglass": 8
+		}
 	}
 }

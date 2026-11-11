@@ -11,7 +11,11 @@
 		"gain_blade": 3.0,
 		"gain_blade_rear": 6.0,
 		"gain_reflect": 25.0,
-		"gain_giant_reflect": 35.0
+		"gain_giant_reflect": 35.0,
+		"decay_delay": 1.0,
+		"gain_blade_back": 6.0,
+		"gain_reflect_giant": 35.0,
+		"back_angle_deg": 120.0
 	},
 	"astrarique": {
 		"name": "L’ASTRARIQUE",
@@ -59,7 +63,11 @@
 				"damage": 30.0,
 				"knockback": 14.0,
 				"wall_stun": 1.0,
-				"recover": 0.9
+				"recover": 0.9,
+				"chain": {
+					"attack": "hammer",
+					"min_phase": 2
+				}
 			},
 			"hammer": {
 				"weight": 3,
@@ -70,7 +78,8 @@
 				"ring_time": 0.8,
 				"ring_width": 1.0,
 				"jump_height": 0.6,
-				"recover": 1.0
+				"recover": 1.0,
+				"max_range": 9.0
 			},
 			"call": {
 				"weight": 1,
@@ -129,7 +138,8 @@
 				"damage": 12.0,
 				"recover": 0.8
 			}
-		}
+		},
+		"giant_match_dist": 0.5
 	},
 	"final_boss_pool": [
 		"contremaitre",
@@ -160,7 +170,8 @@
 				"half_angle": 90,
 				"damage": 30.0,
 				"knockback": 12.0,
-				"recover": 1.5
+				"recover": 1.5,
+				"max_range": 8.5
 			},
 			"bite": {
 				"weight": 2,
@@ -169,7 +180,8 @@
 				"half_angle": 35,
 				"damage": 40.0,
 				"knockback": 10.0,
-				"recover": 1.0
+				"recover": 1.0,
+				"max_range": 6.5
 			},
 			"reject": {
 				"weight": 1,
@@ -216,6 +228,22 @@
 				"cooldown": 14.0,
 				"recover": 1.0
 			}
-		}
+		},
+		"idle_min_dist": 3.0
+	},
+	"selection": {
+		"repeat_weight_mult": 0.5,
+		"max_repeats": 2,
+		"reposition_time": 0.5,
+		"phase_recover_mult": 0.8
+	},
+	"phase_change": {
+		"push_radius": 8.0,
+		"push_speed": 14.0,
+		"push_time": 0.3
+	},
+	"coop": {
+		"health_per_extra_hero": 0.75,
+		"stagger_per_extra_hero": 0.5
 	}
 }

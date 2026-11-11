@@ -1,0 +1,70 @@
+extends RefCounted
+## Chiffres de dégâts — logique pure (GDD Feedback & juice R2, R5).
+##   - couleur par type : blanc physique, orange feu, bleu foudre, violet faille ; jaune + « ! » en critique ;
+##     gris si fortement réduit (armure, bouclier : dégâts finaux < reduced_ratio × dégâts bruts) ;
+##   - regroupement : plusieurs coups sur la même cible en moins de `window_s` s'additionnent dans un seul chiffre.
+##
+## Exemple :
+##   var m := DamageNumberModel.new(0.25)
+##   m.add(cible_id, 1.00, 12.0)  # -> {"merge": false, "total": 12, "hits": 1}
+##   m.add(cible_id, 1.10, 8.0)   # -> {"merge": true,  "total": 20, "hits": 2}
+
+const DEFAULT_COLORS := {
+	"physique": "#FFFFFF", "feu": "#FF8A1F", "foudre": "#3FA8FF", "faille": "#9B4DFF",
+	"crit": "#FFD933", "reduced": "#9AA0A6",
+}
+
+var window_s := 0.25
+## target_id -> {"total": float, "hits": int, "last": float, "crit": bool}
+var _open := {}
+
+
+func _init(window := 0.25) -> void:
+	window_s = window
+
+
+## Enregistre un coup ; renvoie {"merge": bool, "total": float, "hits": int, "crit": bool}.
+## « merge » = vrai si le coup s'ajoute au chiffre déjà affiché de cette cible.
+func add(target_id: int, now_s: float, amount: float, crit := false) -> Dictionary:
+	var e: Dictionary = _open.get(target_id, {})
+	if not e.is_empty() and now_s - float(e["last"]) < window_s:
+		e["total"] = float(e["total"]) + amount
+		e["hits"] = int(e["hits"]) + 1
+		e["last"] = now_s
+		e["crit"] = bool(e["crit"]) or crit
+		return {"merge": true, "total": e["total"], "hits": e["hits"], "crit": e["crit"]}
+	_open[target_id] = {"total": amount, "hits": 1, "last": now_s, "crit": crit}
+	return {"merge": false, "total": amount, "hits": 1, "crit": crit}
+
+
+## Oublie les chiffres fermés (appel périodique, évite la croissance du dictionnaire).
+func prune(now_s: float) -> void:
+	for id in _open.keys():
+		if now_s - float(_open[id]["last"]) >= window_s:
+			_open.erase(id)
+
+
+func open_count() -> int:
+	return _open.size()
+
+
+## Dégâts bruts avant résistance et armure (mêmes étapes que CombatMath F1).
+static func raw_damage(base: float, damage_stat: float, crit: bool, crit_damage: float) -> float:
+	return base * damage_stat * (crit_damage if crit else 1.0)
+
+
+## Vrai si les dégâts finaux sont « fortement réduits » (< ratio × bruts).
+static func is_reduced(final: float, raw: float, ratio := 0.5) -> bool:
+	return raw > 0.0 and final < raw * ratio
+
+
+## Couleur d'un chiffre. Priorité : critique > réduit > type. `colors` = feedback.json → numbers.colors.
+static func color_for(type: String, crit: bool, reduced: bool, colors: Dictionary = {}) -> Color:
+	var key := "crit" if crit else ("reduced" if reduced else type)
+	var hex := str(colors.get(key, DEFAULT_COLORS.get(key, DEFAULT_COLORS["physique"])))
+	return Color.html(hex)
+
+
+## Texte affiché : « 22 », critique « 44! ».
+static func text_for(total: float, crit: bool) -> String:
+	return ("%d!" if crit else "%d") % roundi(total)

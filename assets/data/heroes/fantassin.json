@@ -3,22 +3,86 @@
 	"id": "fantassin",
 	"name": "Le Fantassin Rouillé",
 	"role": "combattant",
-	"stats": { "max_health": 100.0, "move_speed": 7.0, "armor": 10.0, "dash_cooldown": 0.7 },
-	"attack": {
-		"combo_damage": [10.0, 10.0, 34.0],
-		"combo_knockback": [4.0, 4.0, 14.0],
-		"range": 2.8, "half_angle_deg": 70.0, "duration": 0.24, "combo_window": 0.4, "move_factor": 0.35,
-		"phases": [3, 3, 8], "finisher_phases": [22, 4, 14], "combo_window_ticks": 24
+	"stats": {
+		"max_health": 100.0,
+		"move_speed": 7.0,
+		"armor": 10.0,
+		"dash_cooldown": 0.7
 	},
-	"dash_attack": { "damage": 20.0, "knockback": 10.0, "strike_ticks": 10, "strike_speed": 26.0, "hit_radius": 1.3, "recover_ticks": 8, "window_ticks": 6 },
-	"plunge": { "damage": 20.0, "knockback": 10.0, "radius": 2.6, "fall_speed": 24.0, "recover_ticks": 14 },
-	"skill": { "cooldown": 4.0, "catch_refund": 0.5, "damage": 12.0, "range": 13.0, "return_cut_ticks": 18, "return_cut_bonus": 6.0 },
+	"attack": {
+		"combo_damage": [
+			10.0,
+			10.0,
+			34.0
+		],
+		"combo_knockback": [
+			4.0,
+			4.0,
+			14.0
+		],
+		"range": 2.8,
+		"half_angle_deg": 70.0,
+		"duration": 0.24,
+		"combo_window": 0.4,
+		"move_factor": 0.35,
+		"phases": [
+			3,
+			3,
+			8
+		],
+		"finisher_phases": [
+			22,
+			4,
+			14
+		],
+		"combo_window_ticks": 24,
+		"close_range": 0.4,
+		"step_forward": 2.5,
+		"finisher_step_forward": 5.0
+	},
+	"dash_attack": {
+		"damage": 20.0,
+		"knockback": 10.0,
+		"strike_ticks": 10,
+		"strike_speed": 26.0,
+		"hit_radius": 1.3,
+		"recover_ticks": 8,
+		"window_ticks": 6
+	},
+	"plunge": {
+		"damage": 20.0,
+		"knockback": 10.0,
+		"radius": 2.6,
+		"fall_speed": 24.0,
+		"recover_ticks": 14
+	},
+	"skill": {
+		"cooldown": 4.0,
+		"catch_refund": 0.5,
+		"damage": 12.0,
+		"range": 13.0,
+		"return_cut_ticks": 18,
+		"return_cut_bonus": 6.0
+	},
 	"passive": {
-		"max_marks": 3, "mark_duration": 4.0, "rip_damage_per_mark": 8.0, "cooldown_cut_per_mark": 0.3,
-		"burst_damage": 10.0, "burst_radius": 2.0
+		"max_marks": 3,
+		"mark_duration": 4.0,
+		"rip_damage_per_mark": 8.0,
+		"cooldown_cut_per_mark": 0.3,
+		"burst_damage": 10.0,
+		"burst_radius": 2.0
 	},
 	"ultimate": {
-		"charge_max": 100.0, "gain_hit": 0.5, "gain_kill": 1.0, "gain_burst": 5.0, "gain_per_5_damage_taken": 1.0,
-		"windup": 0.3, "invulnerability": 0.5, "blades": 8, "distance": 9.0, "damage": 18.0, "knockback": 5.0
+		"charge_max": 100.0,
+		"gain_hit": 0.5,
+		"gain_kill": 1.0,
+		"gain_burst": 5.0,
+		"gain_per_5_damage_taken": 1.0,
+		"windup": 0.3,
+		"invulnerability": 0.5,
+		"blades": 8,
+		"distance": 9.0,
+		"damage": 18.0,
+		"knockback": 5.0
 	}
 }

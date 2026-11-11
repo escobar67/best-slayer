@@ -1,0 +1,106 @@
+# Epic Objets & raretés, story 003 : générateur d'Uniques (GDD F4, R9, CA-06)
+extends GdUnitTestSuite
+
+const UniqueGenerator := preload("res://src/gameplay/items/unique_generator.gd")
+const PowerBudget := preload("res://src/gameplay/items/power_budget.gd")
+const GameRngScript := preload("res://src/core/game_rng.gd")
+const GameData := preload("res://src/core/game_data.gd")
+const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
+const Rng := preload("res://src/core/rng.gd")
+
+const SAMPLES := 500
+const LEGENDARY_POINTS := 8.0
+
+
+func before_test() -> void:
+	GameData.reset()
+
+
+func after_test() -> void:
+	Rng.end_match()
+	Rng.authority_override = -1
+
+
+func _gen(rng: GameRngScript, n: int, used: Dictionary, blocked: Array = []) -> Dictionary:
+	var loot := GameData.get_domain("loot_items")
+	var stats := GameData.get_domain("stats")
+	return UniqueGenerator.generate(rng, loot["unique_generator"], loot["power_budget"], stats["item_stat_map"],
+			stats["stats"], 1, n, used, blocked)
+
+
+func _points(item: Dictionary) -> float:
+	var stats := GameData.get_domain("stats")
+	return PowerBudget.item_points(item, GameData.get_domain("loot_items")["power_budget"], stats["item_stat_map"],
+			stats["stats"])
+
+
+## CA-06 : sur 500 tirages, aucun Unique ne dépasse le budget d'un légendaire ; tous restent dans le budget Unique.
+func test_unique_never_exceeds_legendary() -> void:
+	var rng: GameRngScript = GameRngScript.new(2026)
+	var used := {}
+	for n in SAMPLES:
+		var item := _gen(rng, n + 1, used)
+		var pts := _points(item)
+		assert_float(pts).is_less_equal(LEGENDARY_POINTS + 0.0001)
+		assert_bool(PowerBudget.within_budget(pts, "unique", GameData.get_domain("loot_items")["power_budget"])).is_true()
+
+
+func test_unique_budget_is_six_to_eight() -> void:
+	var rng: GameRngScript = GameRngScript.new(11)
+	var seen := {}
+	for n in 200:
+		seen[int(_gen(rng, n + 1, {})["budget"])] = true
+	var keys := seen.keys()
+	keys.sort()
+	assert_array(keys).is_equal([6, 7, 8])
+
+
+func test_unique_effect_excludes_legendary_effects() -> void:
+	var rng: GameRngScript = GameRngScript.new(5)
+	for n in 300:
+		var effect := str(_gen(rng, n + 1, {})["special"])
+		assert_array(["last_breath", "hourglass", "finisher_blast"]).not_contains([effect])
+
+
+func test_unique_blocked_effect_never_drawn() -> void:
+	var rng: GameRngScript = GameRngScript.new(8)
+	for n in 200:
+		assert_str(str(_gen(rng, n + 1, {}, ["twin_boomerang"])["special"])).is_not_equal("twin_boomerang")
+
+
+## GDD F4 : dégâts ×1,20 – 1,50 ; recharge du dash ×0,67 – 0,87.
+func test_unique_primary_factor_ranges() -> void:
+	var rng: GameRngScript = GameRngScript.new(77)
+	for n in SAMPLES:
+		var item_stats: Dictionary = _gen(rng, n + 1, {})["stats"]
+		if item_stats.has("damage_factor"):
+			assert_float(float(item_stats["damage_factor"])).is_between(1.19, 1.5)
+		if item_stats.has("dash_cooldown_factor"):
+			assert_float(float(item_stats["dash_cooldown_factor"])).is_between(0.66, 0.87)
+
+
+func test_unique_names_without_replacement_then_suffix() -> void:
+	var rng: GameRngScript = GameRngScript.new(3)
+	var used := {}
+	var names := {}
+	for n in 64:
+		names[str(_gen(rng, n + 1, used)["name"])] = true
+	assert_int(names.size()).is_equal(64)
+	assert_str(str(_gen(rng, 65, used)["name"])).ends_with(" II")
+
+
+func test_unique_same_seed_same_unique() -> void:
+	var a := _gen(GameRngScript.new(42), 1, {})
+	var b := _gen(GameRngScript.new(42), 1, {})
+	assert_dict(a).is_equal(b)
+	assert_str(str(a["id"])).is_equal("unique:1:1")
+
+
+## Intégration ItemDB : l'Unique tiré en partie respecte le budget et se décrit sans clé brute.
+func test_item_db_generate_unique_within_budget() -> void:
+	Rng.authority_override = 1
+	Rng.begin_match(9001)
+	for n in 30:
+		var item := ItemDB.generate_unique()
+		assert_float(_points(item)).is_less_equal(LEGENDARY_POINTS + 0.0001)
+		assert_str(str(item["description"])).not_contains("_factor")

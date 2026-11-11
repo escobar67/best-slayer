@@ -2,5 +2,60 @@
 	"schema_version": 1,
 	"hitstop_ms": { "hit": 45, "heavy": 90, "hurt": 80, "ultimate": 60 },
 	"hitstop_budget_ms_per_s": 120,
-	"shake": { "hit": 0.25, "finisher": 0.5, "explosion": 0.4, "hurt": 0.7, "save": 0.8 }
+	"shake": { "hit": 0.25, "finisher": 0.5, "explosion": 0.4, "hurt": 0.7, "save": 0.8 },
+	"shake_max_offset": 0.35,
+	"shake_max_roll_deg": 2.0,
+	"shake_decay_per_s": 2.5,
+	"dash_fov_kick": 12.0,
+	"flash": {
+		"enemy_s": 0.15,
+		"hero_hurt": "#E0331F",
+		"save": "#FFC93C",
+		"catch": "#FF8A1F",
+		"photosensitive_max_per_s": 3,
+		"photosensitive_enemy_mix": 0.45
+	},
+	"numbers": {
+		"merge_window_s": 0.25,
+		"merge_window_overload_s": 0.5,
+		"reduced_ratio": 0.5,
+		"font": 42,
+		"crit_font": 64,
+		"merge_grow_per_hit": 0.08,
+		"merge_grow_max": 1.6,
+		"rise_m": 1.0,
+		"life_s": 0.6,
+		"colors": {
+			"physique": "#FFFFFF",
+			"feu": "#FF8A1F",
+			"foudre": "#3FA8FF",
+			"faille": "#9B4DFF",
+			"crit": "#FFD933",
+			"reduced": "#9AA0A6"
+		}
+	},
+	"readability": {
+		"weights": { "2": 2.0, "3": 1.0, "4": 0.5 },
+		"reduce_above": 60.0,
+		"cut_above": 90.0,
+		"recover_below": 50.0
+	},
+	"screen": {
+		"hurt_vignette_alpha": 0.35,
+		"hurt_vignette_s": 0.3,
+		"save_vignette_alpha": 0.3
+	},
+	"telegraph": {
+		"ring_alpha": 0.9,
+		"colors": {
+			"rouillard": "#E0331F",
+			"cracheur": "#6CFF4F",
+			"bastion": "#E0331F",
+			"petard": "#FF8A1F",
+			"boss": "#E0331F"
+		},
+		"offscreen_arrow_px": 34,
+		"offscreen_margin_px": 48
+	},
+	"death_pop": { "radius": 1.2, "duration_s": 0.25, "color": "#FFFFFF" }
 }
