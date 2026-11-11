@@ -178,6 +178,15 @@ Le dash de Brèche est court et invulnérable. Le Bélier percute les ennemis su
 
 Demain-9 enchaîne un coup de pied frontal, un crochet et un talon retourné. Elle conserve son élan pendant le combo. Son coup de pied en dash et son talon plongeant ont une récupération plus longue s’ils ratent. Temps volé rend 12 % des dégâts directs et 4,5 % des dégâts de zone au contact. La réserve de soin de 8 PV se recharge à raison de 6 PV par seconde.
 
+Sévère lévite : elle n'a ni cycle de marche ni saut. Elle flotte à 0,22 m du sol, la robe traînant derrière elle quand elle
+se déplace. La touche de saut déclenche une **élévation** : même hauteur qu'un saut (environ 1,5 m), montée plus lente
+(5,4 m/s, gravité ×1 au lieu de ×2,2) et chute plafonnée à 3,4 m/s. Son attaque en l'air ne plonge pas : elle reste
+suspendue 26 ticks, ses croissants piquent vers le sol et déclenchent au 13ᵉ tick une onde de choc de feu sous elle
+(28 dégâts, rayon 3,4 m, recul 14) qui fait aussi détoner le Sceau de braise ; puis elle redescend doucement et se pose
+sans impact. Une seule attaque aérienne par envol. Valeurs dans `assets/data/heroes/severe.json` > `levitation`.
+Sons propres : envol, pose, glissement (dash), outils lancés, onde de choc (`tools/audio/gen_severe_sfx.py`).
+Son modèle 3D (`chr_severe_rig.glb`) et ses 15 animations sont produits par `tools/blender/build_severe.py`.
+
 Les maquettes GLB articulées servent aux essais de jeu. Les valeurs initiales sont dans `assets/data/heroes/`.
 La validation d’équilibre des rotations, les animations finales et le rendu fidèle aux planches restent à faire.
 

@@ -232,6 +232,10 @@ func _preview_hero(id: String) -> void:
 	var scene: PackedScene = Roster.MODELS.get(_preview_id, preload("res://assets/models/characters/chr_fantassin_anim.glb"))
 	_preview_model = scene.instantiate() as Node3D
 	_preview_stage.add_child(_preview_model)
+	# Modèle livré avec ses propres animations (Sévère) : pose de repos animée dans l'aperçu
+	var motion := _preview_model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if motion != null and motion.has_animation("Idle") and not motion.is_playing():
+		motion.play("Idle")
 	_preview_yaw = PI if _preview_id == "fantassin" else 0.0
 	_preview_angle = 0.0
 	_preview_model.rotation.y = _preview_yaw

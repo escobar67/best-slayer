@@ -10,7 +10,7 @@ const COLORS := {
 const GameData := preload("res://src/core/game_data.gd")
 const MODELS := {
 	"breche": preload("res://assets/models/characters/chr_breche.tscn"),
-	"severe": preload("res://assets/models/characters/chr_severe_prototype.glb"),
+	"severe": preload("res://assets/models/characters/chr_severe.tscn"),
 	"demain_9": preload("res://assets/models/characters/chr_demain_9.tscn"),
 }
 const HIT_SOUNDS := {"breche": "breche_coup", "severe": "severe_coup", "demain_9": "demain_coup"}

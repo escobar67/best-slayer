@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/characters/chr_severe_rig.glb" id="1_rig"]
+[ext_resource type="PackedScene" path="res://assets/models/weapons/wpn_croissant_severe_prototype.glb" id="2_croissant"]
+
+[node name="Severe" type="Node3D"]
+
+[node name="Rig" parent="." instance=ExtResource("1_rig")]
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Outils" parent="." instance=ExtResource("2_croissant")]
+position = Vector3(0.57, 0.83, -0.22)

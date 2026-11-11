@@ -251,6 +251,46 @@
 				"demain_coup_2.wav",
 				"demain_coup_3.wav"
 			]
+		},
+		"severe_envol": {
+			"volume_db": -14.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"severe_envol_1.wav"
+			]
+		},
+		"severe_pose": {
+			"volume_db": -13.0,
+			"bus": "Effets",
+			"priority": 4,
+			"files": [
+				"severe_pose_1.wav"
+			]
+		},
+		"severe_glisse": {
+			"volume_db": -11.5,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"severe_glisse_1.wav"
+			]
+		},
+		"severe_outils": {
+			"volume_db": -11.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"severe_outils_1.wav"
+			]
+		},
+		"severe_onde": {
+			"volume_db": -6.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"severe_onde_1.wav"
+			]
 		}
 	},
 	"source": "tools/audio/build_sfx.py (Sonniss GDC 2026 + Flame Sound Free Cinematic SFX)"

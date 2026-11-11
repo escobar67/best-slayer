@@ -4,6 +4,7 @@ extends RefCounted
 
 const RARITY_ORDER := ["unique", "legendaire", "epique", "super_rare", "rare", "commun"]
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
+const SeedCode := preload("res://src/core/seed_code.gd")
 
 ## key, libellé, format : "mult" (×1,23), "pct" (12 %), "int", "num", "armor" (points + % de réduction)
 const STAT_ROWS: Array[Dictionary] = [
@@ -103,6 +104,23 @@ static func group_items(picked: Array) -> Array:
 			return a["count"] > b["count"]
 		return str(a["name"]) < str(b["name"]))
 	return out
+
+
+## Découpe la liste de `group_items` en sections par rareté, dans l'ordre d'affichage (GDD HUD R4) :
+## [{rarity, count (exemplaires au total), items}]. Les raretés sans objet n'ont pas de section.
+static func rarity_sections(grouped: Array) -> Array:
+	var out: Array = []
+	for it: Dictionary in grouped:
+		if out.is_empty() or out[-1]["rarity"] != it["rarity"]:
+			out.append({"rarity": it["rarity"], "count": 0, "items": []})
+		out[-1]["items"].append(it)
+		out[-1]["count"] += int(it["count"])
+	return out
+
+
+## Ligne « Graine : BS-… » du tableau de bord (GDD HUD R4) : le code partageable de la partie en cours.
+static func seed_line(master_seed: int) -> String:
+	return "Graine : %s" % SeedCode.encode(master_seed)
 
 
 static func format_value(fmt: String, value: float) -> String:

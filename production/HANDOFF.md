@@ -61,6 +61,34 @@
   répétition. Niveaux réglés au calcul (RMS) : à valider à l'oreille par Juan David. Dépôt à garder privé (licence Flame
   Sound). Correctif : `levelup_ui._prewarm` ne plante plus si la scène est quittée pendant le préchauffage.
 
+- 2026-11-11 (Claude, branche `claude/2026-11-11-habillage-ui`, **commit local + branche poussée, non fusionnée**) : plaque du thème (« métal peint » à l'époque, reprise par le thème « Cour des Astres Morts » à la fusion)
+  sur les panneaux du hub (`_shell` de `hub.gd` : records, vestiaire, porte, combos), la carte d'atelier (`PlatePanel`) et la boîte de
+  confirmation (`confirm_dialog.gd`) ; titres en `HeaderLabel`. 617 tests verts (Godot 4.7.2 Linux), captures
+  `production/qa/evidence/*-habillage-2026-11-11.png`. Index des epics remis à jour d'après les statuts réels des stories.
+- 2026-11-11 (Claude, même branche) : story `hud-de-combat/story-005` terminée — tableau de bord Tab avec en-têtes par rareté, graine fixe
+  en bas (`src/ui/hud_sheet.gd`, `hud_model.gd` > `rarity_sections`, `seed_line`), tableau dessiné par-dessus le HUD (`z_index`).
+  622 tests verts, capture `production/qa/evidence/hud-dashboard-2026-11-11.png`. Prochaine étape : fusionner dans `main` ;
+  puis `hud-de-combat/story-006` (écrans de fin) et `story-007` (échelle et opacité du HUD).
+
+- 2026-11-11 (Claude, branche `claude/2026-11-11-severe-vol`, partie de `claude/2026-11-11-habillage-ui`, **poussée, non fusionnée**) :
+  nouveau modèle 3D de Sévère à la demande de Juan David (`assets/models/characters/chr_severe_rig.glb` + `chr_severe.tscn`,
+  construit par `tools/blender/build_severe.py` depuis `source/severe_raw.glb` : décimation 131 000 → 30 000 triangles, matériau
+  non métallique double face, squelette 13 os, 15 animations). Sévère lévite (`heroes/severe.json` > `levitation`) : élévation à la
+  place du saut, chute plafonnée, attaque aérienne suspendue avec onde de choc au sol (`player.gd` > `_start_air_cast`,
+  `roster_kit.gd` > `severe_plunge`, `severe_crescents.gd` > `slam`), animateur (`roster_animator.gd`), 5 sons
+  (`tools/audio/gen_severe_sfx.py`). 624 tests verts, captures `production/qa/evidence/severe-*-2026-11-11.png`
+  (outil `tools/qa/capture_severe.gd`). L'ancien `chr_severe_prototype.glb` reste dans le dépôt mais n'est plus utilisé en jeu.
+  À valider en jeu par Juan David : ressenti de l'élévation, lisibilité de l'onde, sons.
+
+- 2026-11-12 (Claude, branche `claude/2026-11-12-severe-astrale` = `claude/2026-11-11-vfx-heros` + `claude/2026-11-11-severe-vol`,
+  **poussée, non fusionnée**) : réunit la nouvelle DA (interface, effets, sound design) et le travail sur Sévère. Conflits résolus en
+  faveur de la nouvelle DA (`confirm_dialog.gd`, `hud_sheet.gd` garde les en-têtes de rareté et la graine) ; les 5 sons de Sévère
+  passent au format des variantes (`severe_<événement>_1.wav`, `audio.json` > `files`, niveaux calés au RMS sur `build_sfx.py`).
+  Effets de Sévère refaits dans la direction « Cour des Astres Morts » : zone annoncée pendant qu'elle arme, impact avec fissures
+  de braise, éclairs rasants et colonne reliant Sévère au sol ; lueur discrète quand elle s'élève et se pose
+  (`roster_kit.gd` > `severe_air_cast_begin`, `severe_plunge`, `severe_lift_fx`). Robe moins éclaircie (×1,1).
+  627 tests verts, captures `production/qa/evidence/severe-arene-*-2026-11-12.png`.
+
 ## En cours
 - Aucune tâche réservée.
 
