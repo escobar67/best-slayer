@@ -188,6 +188,8 @@ func _make_elite() -> void:
 	shape_node.position.y *= _visual_scale
 	health_bar.position.y *= _visual_scale
 	health_bar.scale = Vector3.ONE * 1.6
+	if health_bar.has_method("set_elite"):
+		health_bar.call("set_elite", true)  # GDD HUD R3 : un Élite a toujours sa barre
 	_apply_affix()
 
 
