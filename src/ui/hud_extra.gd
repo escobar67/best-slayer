@@ -1,5 +1,5 @@
 extends Control
-## Compléments du HUD (GDD HUD de combat) : jauge d'ultime [E], vies restantes, compte à rebours de
+## Compléments du HUD (GDD HUD de combat) : vies restantes, compte à rebours de
 ## réapparition, bannières des vagues spéciales, barre du boss (marqueurs de phase) avec jauge de déséquilibre
 ## et état « Étourdi » (GDD Boss scriptés, UI Requirements).
 ## Construit en code pour ne pas toucher à la scène de l'arène.
@@ -16,8 +16,6 @@ var hud: Node
 var wave_manager: Node
 var _player: Node
 
-var _ult_bar: ProgressBar
-var _ult_label: Label
 var _lives_label: Label
 var _respawn_label: Label
 var _boss_box: VBoxContainer
@@ -41,9 +39,7 @@ func _ready() -> void:
 	add_child(preload("res://src/ui/hud_sheet.gd").new())
 	_player = get_tree().get_first_node_in_group("player")
 	if _player:
-		_player.connect("ultimate_changed", _on_ult_changed)
 		_player.connect("respawned", func() -> void: _respawn_left = -1.0; _respawn_label.visible = false)
-		_on_ult_changed(0.0, float(_player.call("ult_max")))
 	if wave_manager:
 		wave_manager.connect("lives_changed", _on_lives)
 		wave_manager.connect("hero_respawning", _on_respawning)
@@ -65,21 +61,6 @@ func _build() -> void:
 	_streak_label.offset_bottom = 104.0
 	_streak_label.visible = false
 	add_child(_streak_label)
-	# Jauge d'ultime, en bas au centre à droite des barres existantes
-	_ult_bar = _bar(Color(1.0, 0.55, 0.12))
-	_ult_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_ult_bar.offset_left = 190.0
-	_ult_bar.offset_right = 330.0
-	_ult_bar.offset_top = -64.0
-	_ult_bar.offset_bottom = -44.0
-	add_child(_ult_bar)
-	_ult_label = _label("ULTIME [E]", 16, Color(1, 0.8, 0.5))
-	_ult_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_ult_label.offset_left = 190.0
-	_ult_label.offset_right = 330.0
-	_ult_label.offset_top = -90.0
-	_ult_label.offset_bottom = -66.0
-	add_child(_ult_label)
 	# Vies (réapparitions restantes), en bas à droite
 	_lives_label = _label("", 26, Color(1, 0.45, 0.45))
 	_lives_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -177,14 +158,6 @@ func _process(delta: float) -> void:
 func _on_streak(streak: int, bonus: float) -> void:
 	_streak_label.text = HudModel.streak_text(streak, bonus)
 	_streak_label.visible = streak > 0
-
-
-func _on_ult_changed(value: float, maximum: float) -> void:
-	_ult_bar.max_value = maximum
-	_ult_bar.value = value
-	var ready := value >= maximum
-	_ult_label.text = "ULTIME PRÊT [E] !" if ready else "ULTIME [E]  %d %%" % roundi(100.0 * value / maxf(maximum, 1.0))
-	_ult_label.add_theme_color_override("font_color", Color(1, 0.6, 0.1) if ready else Color(1, 0.8, 0.5))
 
 
 func _on_lives(lives: int) -> void:

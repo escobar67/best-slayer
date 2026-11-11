@@ -1,5 +1,23 @@
 extends CanvasLayer
-## Interface en jeu : vie, kills, vague, recharges, annonces et écrans de fin.
+## HUD de combat (GDD HUD de combat) : vie, XP, niveau et icônes de capacités en bas au centre, vague et chrono
+## en haut, kills en haut à gauche, bannières et écrans de fin. Il écoute les signaux du héros local et du
+## WaveManager et n'écrit jamais l'état du jeu (ADR-0002).
+## Les nœuds de la scène de l'arène sont conservés et repositionnés en code sous une racine `HudRoot`
+## (mise à l'échelle du HUD, story hud-007).
+
+const Model := preload("res://src/ui/combat_hud_model.gd")
+const GameData := preload("res://src/core/game_data.gd")
+const AbilityIcon := preload("res://src/ui/hud_ability_icon.gd")
+
+## Emplacements de capacités (bas centre, à droite de la vie). `ratio` : méthode du héros qui renvoie
+## restant / total ; `flight` : méthode optionnelle « compétence en vol » ; `signal` : jauge pilotée par signal
+## (value, max). Une autre capacité (héros futurs) s'ajoute ici sans toucher au reste du HUD.
+const ABILITY_SLOTS: Array[Dictionary] = [
+	{"id": "dash", "action": "dash", "glyph": "dash", "color": Color("#c8d6e5"), "ratio": "get_dash_cooldown_ratio"},
+	{"id": "skill", "action": "skill", "glyph": "skill", "color": Color("#ff8a1f"), "ratio": "get_skill_cooldown_ratio",
+		"flight": "is_skill_in_flight"},
+	{"id": "ult", "action": "ultimate", "glyph": "ult", "color": Color("#ff8a1f"), "signal": "ultimate_changed"},
+]
 
 @export var wave_manager: Node
 
@@ -15,14 +33,26 @@ extends CanvasLayer
 @onready var xp_bar: ProgressBar = $XpBar
 @onready var items_label: Label = $Items
 
+## Racine plein écran de tous les éléments du HUD (échelle / opacité)
+var root: Control
+## Icônes par id d'emplacement
+var icons := {}
+var cfg := {}
+
 var _player: Node
 var _game_over := false
 var _banner_tween: Tween
 var _item_counts := {}
 var _item_order: Array[String] = []
+var _hp_fill: StyleBoxFlat
+var _ready_state := {}
 
 
 func _ready() -> void:
+	cfg = GameData.get_domain("hud")
+	_build_root()
+	_layout_scene_nodes()
+	_build_icons()
 	_player = get_tree().get_first_node_in_group("player")
 	if _player:
 		_player.connect("health_changed", _on_health_changed)
@@ -30,6 +60,7 @@ func _ready() -> void:
 		_player.connect("xp_changed", _on_xp_changed)
 		_player.connect("item_added", _on_item_added)
 		_on_xp_changed(0, int(_player.call("xp_needed")), 1)
+		_connect_signal_slots()
 	if wave_manager:
 		wave_manager.connect("kills_changed", _on_kills_changed)
 		wave_manager.connect("wave_started", _on_wave_started)
@@ -39,19 +70,150 @@ func _ready() -> void:
 	var extra := preload("res://src/ui/hud_extra.gd").new()
 	extra.hud = self
 	extra.wave_manager = wave_manager
-	add_child(extra)
+	root.add_child(extra)
 	var pause_menu := preload("res://src/ui/pause_menu.gd").new()
 	pause_menu.wave_manager = wave_manager
 	add_child(pause_menu)
-	wave_label.text = "Prépare-toi…"
+	var settings := get_node_or_null("/root/Settings")
+	if settings != null and settings.has_signal("bindings_changed"):
+		settings.connect("bindings_changed", _refresh_keys)
+	_refresh_keys()
+	wave_label.text = Model.wave_text(0, 0)
 	banner.modulate.a = 0.0
 	subtitle.modulate.a = 0.0
 
 
+# --- Construction ---------------------------------------------------------------------
+
+func _build_root() -> void:
+	root = Control.new()
+	root.name = "HudRoot"
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	move_child(root, 0)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for child in get_children():
+		if child is Control and child != root:
+			child.reparent(root, false)
+
+
+## Place un contrôle : ancrage `preset` puis décalages (gauche, haut, droite, bas).
+static func place(c: Control, preset: Control.LayoutPreset, l: float, t: float, r: float, b: float) -> void:
+	c.set_anchors_preset(preset)
+	c.offset_left = l
+	c.offset_top = t
+	c.offset_right = r
+	c.offset_bottom = b
+
+
+func _layout_scene_nodes() -> void:
+	# Bas centre : vie (avec valeur), XP dessous, niveau sous l'XP
+	place(health_bar, Control.PRESET_CENTER_BOTTOM, -200.0, -74.0, 200.0, -50.0)
+	_hp_fill = StyleBoxFlat.new()
+	_hp_fill.bg_color = Model.HP_HIGH_COLOR
+	_hp_fill.set_corner_radius_all(3)
+	health_bar.add_theme_stylebox_override("fill", _hp_fill)
+	var hp_bg := StyleBoxFlat.new()
+	hp_bg.bg_color = Color(0.06, 0.06, 0.08, 0.78)
+	hp_bg.border_color = Color(0.55, 0.55, 0.6, 0.8)
+	hp_bg.set_border_width_all(1)
+	hp_bg.set_corner_radius_all(3)
+	health_bar.add_theme_stylebox_override("background", hp_bg)
+	health_label.add_theme_font_size_override("font_size", 15)
+	health_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	health_label.add_theme_constant_override("outline_size", 5)
+	place(xp_bar, Control.PRESET_CENTER_BOTTOM, -200.0, -46.0, 200.0, -38.0)
+	place(level_label, Control.PRESET_CENTER_BOTTOM, -200.0, -36.0, 200.0, -14.0)
+	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	level_label.add_theme_font_size_override("font_size", 14)
+	level_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	level_label.add_theme_constant_override("outline_size", 4)
+	# Haut gauche : kills
+	place(kills_label, Control.PRESET_TOP_LEFT, 16.0, 12.0, 320.0, 36.0)
+	kills_label.add_theme_font_size_override("font_size", 18)
+	kills_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	kills_label.add_theme_constant_override("outline_size", 5)
+	# Barres de recharge et liste d'objets en texte : remplacées par les icônes et le tableau de bord (Tab)
+	for n in ["DashLabel", "DashBar", "SkillLabel", "SkillBar"]:
+		var c := root.get_node_or_null(n) as CanvasItem
+		if c:
+			c.visible = false
+	items_label.visible = false
+
+
+func _build_icons() -> void:
+	var row := HBoxContainer.new()
+	row.name = "Abilities"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 14)
+	root.add_child(row)
+	place(row, Control.PRESET_CENTER_BOTTOM, 222.0, -80.0, 420.0, -16.0)
+	for slot: Dictionary in ABILITY_SLOTS:
+		var icon: Control = AbilityIcon.new()
+		icon.name = "Icon_%s" % slot["id"]
+		icon.set("glyph", slot["glyph"])
+		icon.set("accent", slot["color"])
+		row.add_child(icon)
+		icons[slot["id"]] = icon
+		_ready_state[slot["id"]] = true
+
+
+## Emplacements pilotés par signal (jauge d'ultime) : si le héros n'a pas le signal, l'icône est masquée.
+func _connect_signal_slots() -> void:
+	for slot: Dictionary in ABILITY_SLOTS:
+		if not slot.has("signal"):
+			continue
+		var icon: Control = icons[slot["id"]]
+		var sig := str(slot["signal"])
+		icon.visible = _player.has_signal(sig)
+		if icon.visible:
+			var id := str(slot["id"])
+			_player.connect(sig, func(v: float, m: float) -> void: _on_gauge(id, v, m))
+			var max_v: float = float(_player.call("ult_max")) if _player.has_method("ult_max") else 1.0
+			_on_gauge(id, float(_player.get("ult_charge")) if "ult_charge" in _player else 0.0, max_v)
+
+
+## Touches affichées sous les icônes : lues dans les liaisons (suivent le remappage, CA-05).
+func _refresh_keys() -> void:
+	var settings := get_node_or_null("/root/Settings")
+	for slot: Dictionary in ABILITY_SLOTS:
+		var label := "—"
+		if settings != null and settings.has_method("binding_label"):
+			label = str(settings.call("binding_label", slot["action"], "kb"))
+		(icons[slot["id"]] as Control).call("set_key", Model.short_key(label))
+
+
+# --- Mise à jour ----------------------------------------------------------------------------
+
 func _process(_delta: float) -> void:
-	if _player:
-		dash_bar.value = 1.0 - float(_player.call("get_dash_cooldown_ratio"))
-		skill_bar.value = 1.0 - float(_player.call("get_skill_cooldown_ratio"))
+	if not _player:
+		return
+	for slot: Dictionary in ABILITY_SLOTS:
+		if not slot.has("ratio") or not _player.has_method(slot["ratio"]):
+			continue
+		var in_flight := slot.has("flight") and _player.has_method(slot["flight"]) and bool(_player.call(slot["flight"]))
+		var st := Model.ability_state(float(_player.call(slot["ratio"])), in_flight)
+		_apply_icon(str(slot["id"]), st)
+
+
+func _apply_icon(id: String, st: Dictionary) -> void:
+	var icon: Control = icons[id]
+	icon.call("set_state", st["fill"], st["barred"], st["ready"])
+	if Model.just_ready(bool(_ready_state.get(id, true)), bool(st["ready"])):
+		on_ability_ready(id)
+	_ready_state[id] = st["ready"]
+
+
+## Une capacité vient d'être prête (front montant). Le flash est ajouté par la story hud-003.
+func on_ability_ready(_id: String) -> void:
+	pass
+
+
+func _on_gauge(id: String, value: float, maximum: float) -> void:
+	var st := Model.ult_state(value, maximum)
+	var icon: Control = icons[id]
+	icon.set("glow", st["ready"])
+	_apply_icon(id, {"fill": st["fill"], "barred": false, "ready": st["ready"]})
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -67,28 +229,31 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_health_changed(current: float, maximum: float) -> void:
 	health_bar.max_value = maximum
 	health_bar.value = current
-	health_label.text = "%d / %d" % [ceili(current), ceili(maximum)]
+	health_label.text = Model.hp_text(current, maximum)
+	var ratio := current / maxf(maximum, 1.0)
+	_hp_fill.bg_color = Model.hp_color(ratio, float(cfg.get("low_health_threshold", 0.3)),
+		float(cfg.get("mid_health_threshold", 0.6)))
 
 
 func _on_kills_changed(kills: int) -> void:
-	kills_label.text = "Kills : %d" % kills
+	kills_label.text = Model.kills_text(kills)
 
 
 func _on_wave_started(wave: int, total: int) -> void:
-	wave_label.text = "Vague %d / %d" % [wave, total]
-	var sub := "Dernière vague avant le boss !" if wave == total else ""
-	_show_banner("VAGUE %d" % wave, sub, false)
+	wave_label.text = Model.wave_text(wave, total)
+	var sub := tr("Dernière vague avant le boss !") if wave == total else ""
+	_show_banner(tr("VAGUE %d") % wave, sub, false)
 
 
 func _on_victory(time: float, kills: int) -> void:
 	_game_over = true
-	_show_banner("VICTOIRE", "Temps : %d:%02d   ·   Kills : %d\nEntrée : rejouer   ·   Échap : menu" % [int(time) / 60, int(time) % 60, kills], true)
+	_show_banner(tr("VICTOIRE"), tr("Temps : %d:%02d   ·   Kills : %d\nEntrée : rejouer   ·   Échap : menu") % [int(time) / 60, int(time) % 60, kills], true)
 
 
 func _on_defeat(wave: int, kills: int) -> void:
 	_game_over = true
-	var title := "TEMPS ÉCOULÉ" if wave_manager and str(wave_manager.get("defeat_reason")) == "time" else "K.O."
-	_show_banner(title, "Tombé à la vague %d   ·   Kills : %d\nEntrée : rejouer   ·   Échap : menu" % [wave, kills], true)
+	var title := tr("TEMPS ÉCOULÉ") if wave_manager and str(wave_manager.get("defeat_reason")) == "time" else tr("K.O.")
+	_show_banner(title, tr("Tombé à la vague %d   ·   Kills : %d\nEntrée : rejouer   ·   Échap : menu") % [wave, kills], true)
 
 
 func _show_banner(title: String, sub: String, persistent: bool) -> void:
@@ -104,13 +269,13 @@ func _show_banner(title: String, sub: String, persistent: bool) -> void:
 	_banner_tween.tween_property(banner, "scale", Vector2.ONE, 0.25) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if not persistent:
-		_banner_tween.tween_interval(1.4)
+		_banner_tween.tween_interval(maxf(float(cfg.get("banner_seconds", 2.0)) - 0.6, 0.2))
 		_banner_tween.tween_property(banner, "modulate:a", 0.0, 0.4)
 		_banner_tween.parallel().tween_property(subtitle, "modulate:a", 0.0, 0.4)
 
 
 func _on_xp_changed(xp: int, needed: int, level: int) -> void:
-	level_label.text = "Niveau %d" % level
+	level_label.text = tr("Niveau %d") % level
 	xp_bar.max_value = needed
 	xp_bar.value = xp
 
@@ -120,7 +285,7 @@ func _on_item_added(item: Dictionary) -> void:
 	if not _item_counts.has(item_name):
 		_item_order.append(item_name)
 	_item_counts[item_name] = int(_item_counts.get(item_name, 0)) + 1
-	var lines: Array[String] = ["Objets :"]
+	var lines: Array[String] = [tr("Objets :")]
 	for n in _item_order:
 		var count := int(_item_counts[n])
 		lines.append(n + (" x%d" % count if count > 1 else ""))

@@ -1,0 +1,65 @@
+extends SceneTree
+## Captures du HUD de combat depuis la caméra de jeu (preuves UI, epic HUD de combat).
+## Linux : xvfb-run -a -s "-screen 0 1920x1080x24" <godot> --path . --rendering-driver opengl3 --resolution 1920x1080 -s res://tools/qa/capture_hud.gd -- <scénario>
+## Windows : "<Godot_v4.7.2-stable_win64_console.exe>" --path . --resolution 1920x1080 -s res://tools/qa/capture_hud.gd -- <scénario>
+## Scénarios : layout (défaut), lowhp, dashboard, end, scale75, scale125. Fichiers : production/qa/evidence/hud-<scénario>-<date>.png
+
+const OUT := "res://production/qa/evidence/"
+const DATE := "2026-11-11"
+
+var player: Node
+var arena: Node
+var wm: Node
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _wait(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _shot(name: String) -> void:
+	await _wait(4)
+	var img := root.get_viewport().get_texture().get_image()
+	var err := img.save_png(ProjectSettings.globalize_path(OUT + name))
+	print("SHOT ", name, " ", err, " ", img.get_size())
+
+
+## Héros invulnérable pendant la capture (le temps de rendu logiciel est lent, les ennemis arrivent vite).
+func _keep_alive() -> void:
+	player.set("_hurt_left", 9999.0)
+
+
+func _set_health(ratio: float) -> void:
+	var m := float(player.get("max_health"))
+	player.set("health", m * ratio)
+	player.emit_signal("health_changed", m * ratio, m)
+
+
+func _run() -> void:
+	var scenario := "layout"
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		scenario = args[0]
+	change_scene_to_file("res://src/levels/arena/arena.tscn")
+	await _wait(2)
+	arena = current_scene
+	wm = arena.get_node("WaveManager")
+	player = get_first_node_in_group("player")
+	_keep_alive()
+	await _wait(120)
+	_keep_alive()
+	await call("_scenario_" + scenario)
+	quit()
+
+
+func _scenario_layout() -> void:
+	_set_health(0.45)
+	player.call("add_ult_charge", float(player.call("ult_max")) * 0.6)
+	player.set("_dash_cooldown_left", float(player.call("_dash_cooldown_total")) * 0.4)
+	player.call("_use_skill")
+	await _wait(2)
+	await _shot("hud-layout-%s.png" % DATE)
