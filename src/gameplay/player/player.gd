@@ -9,6 +9,7 @@ const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const Fx := preload("res://src/core/fx.gd")
 const HeroMovement := preload("res://src/gameplay/player/hero_movement.gd")
+const HeroDash := preload("res://src/gameplay/player/hero_dash.gd")
 const RustMarksScript := preload("res://src/gameplay/player/rust_marks.gd")
 const Rng := preload("res://src/core/rng.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
@@ -48,8 +49,8 @@ signal ultimate_used
 @export var turn_speed := 14.0
 
 @export_group("Dash")
+## Repli si hero_controller.json est absent ; la durée du dash est en ticks dans les données (dash.duration_ticks)
 @export var dash_speed := 24.0
-@export var dash_duration := 0.16
 @export var dash_cooldown := 0.7
 @export var dash_fov_kick := 12.0
 
@@ -100,8 +101,8 @@ var _progression: Dictionary
 var _dead := false
 var _hurt_left := 0.0
 var _stagger_left := 0.0
-var _dash_time_left := 0.0
-var _dash_cooldown_left := 0.0
+## Dash en ticks (GDD Contrôleur F4) : durée, recharge, dash aérien unique
+var dash := HeroDash.new()
 var _dash_direction := Vector3.FORWARD
 var _attack_time_left := 0.0
 var _attack_dir := Vector3.FORWARD
@@ -118,6 +119,7 @@ var _speed_mult_min := HeroMovement.SPEED_MULT_MIN
 var _speed_mult_max := HeroMovement.SPEED_MULT_MAX
 var _stagger_accel_factor := 0.25
 var _fov_lerp_k := 20.0
+var _dash_cfg := {}
 var _shake := 0.0
 var _body_mat: StandardMaterial3D
 var _slash_pivot: Node3D
@@ -172,6 +174,9 @@ func _build_stat_block() -> void:
 
 ## F5 (Stats) : les PV actuels suivent le changement de PV max ; un changement de stat ne tue jamais.
 func _on_stat_changed(stat_name: StringName, old_value: float, new_value: float) -> void:
+	if stat_name == &"dash_cooldown_mult":
+		dash.rescale_cooldown(new_value)  # GDD Contrôleur : restant ajusté proportionnellement
+		return
 	if stat_name != &"max_health":
 		return
 	var r := StatFormulas.apply_max_health_change(health, old_value, new_value)
@@ -237,7 +242,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	stat_block.tick()
-	_dash_cooldown_left = maxf(_dash_cooldown_left - delta, 0.0)
+	var dash_ended: bool = dash.tick()
 	_hurt_left = maxf(_hurt_left - delta, 0.0)
 	_stagger_left = maxf(_stagger_left - delta, 0.0)
 	_combo_window_left = maxf(_combo_window_left - delta, 0.0)
@@ -248,12 +253,14 @@ func _physics_process(delta: float) -> void:
 			_release_ultimate()
 	var input_dir := _get_move_direction()
 
+	if dash_ended:
+		_end_dash()
 	if is_dashing:
-		_process_dash(delta)
+		_process_dash()
 	else:
 		_process_attack(delta)
 		_process_movement(delta, input_dir)
-		if Input.is_action_just_pressed("dash") and _dash_cooldown_left <= 0.0 and _stagger_left <= 0.0:
+		if Input.is_action_just_pressed("dash") and dash.can_start(is_on_floor(), _stagger_left > 0.0):
 			_cancel_attack()  # dash-cancel : on garde le combo en cours (technique avancée)
 			_start_dash(input_dir)
 
@@ -262,6 +269,7 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor():
 		_air_ticks = 0
 		_jump_spent = false
+		dash.on_floor_contact()
 	else:
 		_air_ticks += 1
 	if is_on_floor() and not _was_on_floor:
@@ -309,18 +317,15 @@ func _process_movement(delta: float, input_dir: Vector3) -> void:
 
 # --- Dash ---------------------------------------------------------------------
 
-func _dash_cooldown_total() -> float:
-	return dash_cooldown * stat("dash_cooldown_mult")
-
-
+## F4 : démarre le dash (le tick de départ compte : 9 ticks à vitesse de dash en tout).
 func _start_dash(input_dir: Vector3) -> void:
-	_dash_direction = input_dir if input_dir.length() > 0.1 else -body.global_basis.z
-	_dash_direction.y = 0.0
-	_dash_direction = _dash_direction.normalized()
+	var dir := input_dir if input_dir.length() > 0.1 else -body.global_basis.z
+	if not dash.try_start(dir, is_on_floor(), _stagger_left > 0.0, stat("dash_cooldown_mult")):
+		return
+	_dash_direction = dash.direction
 	is_dashing = true
+	velocity = dash.dash_velocity()
 	Audio.play("dash", global_position)
-	_dash_time_left = dash_duration
-	_dash_cooldown_left = _dash_cooldown_total()
 	_squash(Vector3(1.25, 0.8, 1.25))
 	# Objet « Dague Phase » : écho qui frappe au point de départ
 	var echo := special_count("dash_echo")
@@ -331,13 +336,16 @@ func _start_dash(input_dir: Vector3) -> void:
 	dashed.emit()
 
 
-func _process_dash(delta: float) -> void:
-	_dash_time_left -= delta
-	velocity = _dash_direction * dash_speed
-	if _dash_time_left <= 0.0:
-		is_dashing = false
-		velocity = _dash_direction * HeroMovement.target_speed(move_speed, stat("move_speed_mult"), 1.0,
-				_speed_mult_min, _speed_mult_max)
+## Pendant le dash : vitesse fixe, horizontale, sans gravité ni contrôle.
+func _process_dash() -> void:
+	velocity = dash.dash_velocity()
+
+
+## Fin du dash : la vitesse retombe à la vitesse de course dans la direction du dash (pas d'arrêt sec).
+func _end_dash() -> void:
+	is_dashing = false
+	velocity = _dash_direction * HeroMovement.target_speed(move_speed, stat("move_speed_mult"), 1.0,
+			_speed_mult_min, _speed_mult_max)
 
 
 # --- Attaque ------------------------------------------------------------------
@@ -547,7 +555,7 @@ func _on_boomerang_caught() -> void:
 
 
 func get_dash_cooldown_ratio() -> float:
-	return _dash_cooldown_left / _dash_cooldown_total()
+	return dash.cooldown_ratio()
 
 
 func get_skill_cooldown_ratio() -> float:
@@ -629,7 +637,7 @@ func on_enemy_killed(_enemy: Node3D) -> void:
 	var hourglass := special_count("hourglass")
 	if hourglass > 0:
 		var cut := ItemDB.special_param("hourglass", "cooldown_cut", 0.5) * hourglass
-		_dash_cooldown_left = maxf(_dash_cooldown_left - cut, 0.0)
+		dash.reduce_cooldown(cut)
 		_skill_cooldown_left = maxf(_skill_cooldown_left - cut, 0.0)
 
 
@@ -815,6 +823,7 @@ func _load_controller() -> void:
 	gravity_multiplier = float(jp.get("gravity_multiplier", gravity_multiplier))
 	_coyote_ticks = int(jp.get("coyote_ticks", _coyote_ticks))
 	var ds: Dictionary = c.get("dash", {})
+	_dash_cfg = ds
 	dash_speed = float(ds.get("speed", dash_speed))
 	dash_fov_kick = float(ds.get("fov_kick_deg", dash_fov_kick))
 	_fov_lerp_k = float(ds.get("fov_lerp_k", _fov_lerp_k))
@@ -830,6 +839,7 @@ func _load_hero() -> void:
 	max_health = float(st.get("max_health", max_health))
 	move_speed = float(st.get("move_speed", move_speed))
 	dash_cooldown = float(st.get("dash_cooldown", dash_cooldown))
+	dash.configure(_dash_cfg, dash_cooldown)
 	var atk: Dictionary = hero.get("attack", {})
 	if atk.has("combo_damage"):
 		combo_damage.assign(atk["combo_damage"])
@@ -959,7 +969,8 @@ func respawn(at: Vector3, invulnerability: float) -> void:
 	global_position = at
 	velocity = Vector3.ZERO
 	health = max_health
-	_dash_cooldown_left = 0.0
+	dash.reset()
+	is_dashing = false
 	_skill_cooldown_left = 0.0
 	_stagger_left = 0.0
 	_hurt_left = invulnerability

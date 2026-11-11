@@ -1,12 +1,12 @@
 # Story 002: Dash : durée, invulnérabilité et recharge
 
 > **Epic**: Contrôleur du héros
-> **Status**: In Progress
+> **Status**: Complete
 > **Layer**: Foundation
 > **Type**: Logic
 > **Estimate**: S (≈ 2 h)
 > **Manifest Version**: 2026-11-08
-> **Last Updated**: 2026-11-08
+> **Last Updated**: 2026-11-11
 
 ## Context
 
@@ -32,8 +32,8 @@
 
 *From GDD `design/gdd/controleur-du-heros.md`, scoped to this story:*
 
-- [ ] Dash par défaut : 9 ticks à 24 m/s (≈ 3,6 m), invulnérable pendant le dash, recharge démarrée au début (CA-04).
-- [ ] Un dash aérien déjà utilisé est refusé en l'air et rechargé à l'atterrissage (CA-05).
+- [x] Dash par défaut : 9 ticks à 24 m/s (≈ 3,6 m), invulnérable pendant le dash, recharge démarrée au début (CA-04).
+- [x] Un dash aérien déjà utilisé est refusé en l'air et rechargé à l'atterrissage (CA-05).
 
 ---
 
@@ -81,7 +81,7 @@ N/A — no qa-lead specs at this tier (lean review mode); implement against the 
 **Required evidence**:
 - Logic: `tests/unit/controller/hero_dash_test.gd` — must exist and pass
 
-**Status**: [ ] Not yet created
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-11) — tests/unit/controller/hero_dash_test.gd
 
 ---
 
@@ -95,3 +95,16 @@ N/A — no qa-lead specs at this tier (lean review mode); implement against the 
 ## Implementation Status
 
 **Fait (2026-11-08)** : formules du dash testées (CA-04, valeurs du GDD). **Écarts** : le code a `dash_duration` = 0,16 s (≈ 9,6 ticks, 3,84 m) contre 9 ticks (0,15 s, 3,6 m) au GDD ; pas de limite « un dash en l'air » (CA-05) ; la recharge démarre bien au début du dash. À trancher avant de modifier.
+
+## Completion Notes (2026-11-11, session autonome de Claude)
+
+- `HeroDash` (`src/gameplay/player/hero_dash.gd`) : machine d'états en ticks (tableau en tête de fichier), sans `Timer`.
+  **9 ticks à 24 m/s = 3,6 m** (le tick de départ compte), recharge démarrée au début du dash
+  (`dash_cooldown × max(mult, 0,3)`, en ticks), **1 dash aérien par séquence en l'air**, rechargé au contact du sol.
+  Un dash lancé depuis le sol ne consomme pas le dash aérien (sortie de rebord pendant le dash).
+- Edge case du GDD « recharge modifiée en cours » : `rescale_cooldown` (restant × nouveau / ancien), branché sur
+  `stat_changed(dash_cooldown_mult)` ; ratio d'interface borné à [0, 1].
+- `player.gd` : `dash` (instance de `HeroDash`) remplace `_dash_time_left` / `_dash_cooldown_left` ; `is_dashing` reste
+  la propriété lue par le Combat (invulnérabilité). Le Sablier réduit la recharge via `dash.reduce_cooldown`.
+- `dash_duration` (0,16 s) supprimé du code : la durée vit dans `hero_controller.json` (`dash.duration_ticks` = 9).
+- À ressentir en jeu (GDD Open Question 1) : dash un peu plus court (3,6 m au lieu de 3,84 m) et dash aérien unique.
