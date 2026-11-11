@@ -1,7 +1,7 @@
 # Story 004: SettingsService robuste et retour visuel de sauvegarde
 
 > **Epic**: Profil & sauvegarde
-> **Status**: [x] Tests passés (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-11) — tests/unit/profile/profile_v2_test.gd, tests/unit/settings/settings_load_test.gd
+> **Status**: In Progress — CA-12 et API faits (2026-11-11) ; reste l'icône de sauvegarde et l'écriture à la fermeture des options
 > **Layer**: Core
 > **Type**: Logic (+ UI pour l'icône)
 > **Estimate**: 3h

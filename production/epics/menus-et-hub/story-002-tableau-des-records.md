@@ -1,7 +1,7 @@
 # Story 002: Tableau des records — statistiques complètes et historique avec graine copiable
 
 > **Epic**: Menus & interface du hub
-> **Status**: Ready — implémentation en attente de l'accord de Juan David (modifie `hub.gd`, `launch_model.gd`)
+> **Status**: [x] Tests passés + captures retenues (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-11) — tests/unit/ui/launch_model_test.gd, tests/integration/menus/menus_smoke_test.gd ; production/qa/evidence/*-2026-11-11.png
 > **Layer**: Presentation
 > **Type**: UI
 > **Estimate**: 3h
@@ -19,12 +19,12 @@
 
 ## Acceptance Criteria
 
-- [ ] Le panneau montre les stats globales (parties, victoires et taux, défaites, abandons, kills, dégâts, temps de jeu,
+- [x] Le panneau montre les stats globales (parties, victoires et taux, défaites, abandons, kills, dégâts, temps de jeu,
       meilleur temps, meilleur niveau) et par héros.
-- [ ] Historique des 20 dernières parties : date, héros, résultat, durée, niveau, code de graine canonique (`SeedCode`).
-- [ ] Un bouton « Copier » par ligne copie le code de graine ; « Rejouer cette graine » le colle dans la Porte de l'Arène.
-- [ ] Les lignes sont produites par `LaunchModel.history_lines(history)` (logique pure, testée).
-- [ ] Capture retenue `production/qa/evidence/records-board-2026-11-11.png`.
+- [x] Historique des 20 dernières parties : date, héros, résultat, durée, niveau, code de graine canonique (`SeedCode`).
+- [x] Un bouton « Copier » par ligne copie le code de graine ; « Rejouer cette graine » le colle dans la Porte de l'Arène.
+- [x] Les lignes sont produites par `LaunchModel.history_lines(history)` (logique pure, testée).
+- [x] Capture retenue `production/qa/evidence/records-board-2026-11-11.png`.
 
 ---
 

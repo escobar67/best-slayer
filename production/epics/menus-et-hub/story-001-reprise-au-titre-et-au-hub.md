@@ -1,7 +1,7 @@
 # Story 001: « Reprendre la partie » en tête du titre et à la Porte de l'Arène
 
 > **Epic**: Menus & interface du hub
-> **Status**: Ready — implémentation en attente de l'accord de Juan David (modifie `src/ui/main_menu.gd`, `src/levels/hub/hub.gd`)
+> **Status**: [x] Tests passés + captures retenues (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-11) — tests/unit/ui/launch_model_test.gd, tests/integration/menus/menus_smoke_test.gd ; production/qa/evidence/*-2026-11-11.png
 > **Layer**: Presentation
 > **Type**: UI (+ Integration)
 > **Estimate**: 3h
@@ -23,13 +23,13 @@
 
 ## Acceptance Criteria
 
-- [ ] CA-02 — Partie suspendue → au titre, « Reprendre la partie » est le **premier** bouton et a le focus, avec héros,
+- [x] CA-02 — Partie suspendue → au titre, « Reprendre la partie » est le **premier** bouton et a le focus, avec héros,
       vague et durée (« Fantassin · vague 7 · 12:34 »).
-- [ ] Profil R12 — « Jouer » / « Lancer » avec une partie suspendue ouvre une confirmation « La partie suspendue sera
+- [x] Profil R12 — « Jouer » / « Lancer » avec une partie suspendue ouvre une confirmation « La partie suspendue sera
       comptée comme une défaite » ; « Annuler » ne touche à rien. **Écart actuel** : `main_menu._play` et `hub._launch`
       abandonnent la partie suspendue sans confirmation.
-- [ ] Reprise refusée (fichier abîmé / autre version) → message clair, et le bouton disparaît.
-- [ ] Captures retenues : `production/qa/evidence/title-resume-2026-11-11.png`, `hub-resume-confirm-2026-11-11.png`.
+- [x] Reprise refusée (fichier abîmé / autre version) → message clair, et le bouton disparaît.
+- [x] Captures retenues : `production/qa/evidence/title-resume-2026-11-11.png`, `hub-resume-confirm-2026-11-11.png`.
 
 ---
 

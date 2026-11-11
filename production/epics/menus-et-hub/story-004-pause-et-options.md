@@ -1,7 +1,7 @@
 # Story 004: Menu pause conforme et options enregistrées à la fermeture
 
 > **Epic**: Menus & interface du hub
-> **Status**: Ready — implémentation en attente de l'accord de Juan David (modifie `pause_menu.gd`, `options_menu.gd`)
+> **Status**: In Review — texte de pause du GDD fait et testé ; reste à valider en jeu : échange de touches (CA-07) et écriture des options à la fermeture
 > **Layer**: Presentation
 > **Type**: Integration + UI
 > **Estimate**: 3h

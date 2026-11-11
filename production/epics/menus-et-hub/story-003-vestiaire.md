@@ -1,7 +1,7 @@
 # Story 003: Vestiaire — héros débloqués et verrouillés
 
 > **Epic**: Menus & interface du hub
-> **Status**: Ready — implémentation en attente de l'accord de Juan David (modifie `hub.gd`, `launch_model.gd`)
+> **Status**: [x] Tests passés + captures retenues (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-11) — tests/unit/ui/launch_model_test.gd, tests/integration/menus/menus_smoke_test.gd ; production/qa/evidence/*-2026-11-11.png
 > **Layer**: Presentation
 > **Type**: Logic + UI
 > **Estimate**: 3h
@@ -18,11 +18,11 @@
 
 ## Acceptance Criteria
 
-- [ ] CA-04 — Un héros verrouillé sélectionné affiche sa condition de déblocage et ne peut pas être choisi.
-- [ ] La liste vient de `assets/data/heroes/` ; l'état débloqué vient de `ProfileService.is_unlocked(id)`.
-- [ ] Le héros choisi devient le héros du hub et de la prochaine partie (mémorisé dans le profil, pas une puissance).
-- [ ] La station s'appelle « Vestiaire » (le prototype affiche « GARDE-ROBE »).
-- [ ] Capture retenue `production/qa/evidence/locker-2026-11-11.png`.
+- [x] CA-04 — Un héros verrouillé sélectionné affiche sa condition de déblocage et ne peut pas être choisi.
+- [x] La liste vient de `assets/data/heroes/` ; l'état débloqué vient de `ProfileService.is_unlocked(id)`.
+- [x] Le héros choisi devient le héros du hub et de la prochaine partie (mémorisé dans le profil, pas une puissance).
+- [x] La station s'appelle « Vestiaire » (le prototype affiche « GARDE-ROBE »).
+- [x] Capture retenue `production/qa/evidence/locker-2026-11-11.png`.
 
 ---
 
