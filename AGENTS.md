@@ -36,3 +36,14 @@
 
 ## 5. Fin de session : toujours laisser le journal à jour
 Une phrase par ligne dans `production/HANDOFF.md` : quoi, où (fichiers), état, et la prochaine étape logique.
+
+## 6. Garde-fous Git (leçons du 2026-11-11)
+- Avant de commencer : `git status -sb` et `git branch -vv`. Si `main` local diverge de `origin/main`, ne rien coder :
+  le dire à Juan David.
+- Jamais de `push --force`, `reset --hard`, suppression de branche ou réécriture d'historique sans demande explicite.
+  Pour remplacer `main`, garder d'abord l'ancien dans une branche `backup/...`.
+- Jamais de copie de dossier ni de ZIP du projet comme « nouvelle base » : toujours une branche issue de `main`.
+- Ne pas commiter `design/art/animation-workshop/*.blend` sans git-lfs actif (sinon on pousse un pointeur cassé).
+  La VM de Claude n'a ni git-lfs ni accès GitHub : Juan David pousse depuis son PC.
+- Fichiers locaux jamais publiés : `assets/audio/music/_local/` (musique sous droits).
+- Quand un outil termine, il écrit dans `production/HANDOFF.md` si ses commits sont poussés ou seulement locaux.
