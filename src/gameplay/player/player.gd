@@ -20,6 +20,8 @@ const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
+const AttackRunner := preload("res://src/gameplay/combat/attack_runner.gd")
+const CombatMath := preload("res://src/gameplay/combat/combat_math.gd")
 
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
 @export var hero_id := "fantassin"
@@ -62,8 +64,6 @@ signal ultimate_used
 @export var combo_knockback: Array[float] = [4.0, 4.0, 12.0]
 @export var attack_range := 2.8
 @export var attack_half_angle_deg := 70.0
-@export var attack_duration := 0.24
-@export var combo_window := 0.4
 @export var attack_move_factor := 0.35
 
 @export_group("Compétence : Lame boomerang (clic droit)")
@@ -95,8 +95,19 @@ var inventory := {}
 var specials := {}
 ## Bloc de stats (ADR-0008) : seul point d'entrée pour modifier une stat (objets, niveaux, séries, mutateurs…)
 var stat_block: RefCounted
-## Registre « déjà touché » de l'attaque en cours (ADR-0004)
-var _swing_hits: RefCounted = HitRegistry.new()
+## Coup du combo en cours : phases en ticks et balayage (GDD Combat R4, F3, F4 ; ADR-0004)
+var attack_runner: RefCounted = AttackRunner.new()
+## Orbes déjà renvoyés par le coup en cours
+var _swing_orbs: RefCounted = HitRegistry.new()
+## Phases de base [préparation, active, récupération] (ticks), mises à l'échelle par attack_speed
+var _attack_phases: Array[int] = [3, 3, 8]
+var _finisher_phases: Array[int] = [6, 4, 10]
+var _combo_window_ticks := 24
+var _close_range := 0.4
+var _step_forward := 2.5
+var _finisher_step_forward := 5.0
+## Le retour (son, micro-pause, tremblement) d'un coup n'est joué qu'une fois, au premier tick qui touche
+var _swing_feedback_done := false
 var is_dashing := false
 var is_attacking := false
 
@@ -107,11 +118,11 @@ var _stagger_left := 0.0
 ## Dash en ticks (GDD Contrôleur F4) : durée, recharge, dash aérien unique
 var dash := HeroDash.new()
 var _dash_direction := Vector3.FORWARD
-var _attack_time_left := 0.0
 var _attack_dir := Vector3.FORWARD
 var _attack_buffered := false
 var _combo_step := -1
-var _combo_window_left := 0.0
+## Ticks restants de la fenêtre de combo (ouverte au début de la récupération, F3)
+var _combo_window_left := 0
 var _base_fov := 75.0
 var _was_on_floor := true
 ## Coyote time (GDD Contrôleur F7) : ticks depuis la sortie du sol, saut déjà utilisé depuis le dernier contact
@@ -283,7 +294,7 @@ func _physics_process(delta: float) -> void:
 	var dash_ended: bool = dash.tick()
 	_hurt_left = maxf(_hurt_left - delta, 0.0)
 	_stagger_left = maxf(_stagger_left - delta, 0.0)
-	_combo_window_left = maxf(_combo_window_left - delta, 0.0)
+	_combo_window_left = maxi(_combo_window_left - 1, 0)
 	_skill_cooldown_left = maxf(_skill_cooldown_left - delta, 0.0)
 	if _ult_windup_left >= 0.0:
 		_ult_windup_left -= delta
@@ -388,57 +399,74 @@ func _end_dash() -> void:
 			_speed_mult_min, _speed_mult_max)
 
 
-# --- Attaque ------------------------------------------------------------------
+# --- Attaque (combo par phases : GDD Combat R4/R5, F3, F4) ----------------------
 
 func _request_attack() -> void:
 	if _dead or _stagger_left > 0.0:
 		return
-	if is_attacking or is_dashing:
-		_attack_buffered = true  # le clic est gardé en mémoire : l'enchaînement reste fluide
+	# Préparation et phase active : le clic est mémorisé ; en récupération, le coup suivant part tout de suite.
+	if is_dashing or attack_runner.phase == AttackRunner.Phase.WINDUP or attack_runner.phase == AttackRunner.Phase.ACTIVE:
+		_attack_buffered = true
 		return
 	_start_attack()
 
 
 func _start_attack() -> void:
 	_attack_buffered = false
-	if _combo_window_left > 0.0:
+	if _combo_window_left > 0:
 		_combo_step = (_combo_step + 1) % combo_damage.size()
 	else:
 		_combo_step = 0
-	_combo_window_left = 0.0
-	is_attacking = true
+	_combo_window_left = 0
 	var finisher := _is_finisher()
-	_attack_time_left = _attack_duration_now() * (1.4 if finisher else 1.0)
+	# Valeurs figées au début de l'attaque (GDD Combat R6) : durées mises à l'échelle par attack_speed
+	var asp := stat("attack_speed_mult")
+	var phases: Array[int] = []
+	for t in (_finisher_phases if finisher else _attack_phases):
+		phases.append(CombatMath.phase_ticks(t, asp))
+	attack_runner.start(phases, attack_half_angle_deg * 2.0, _combo_step % 2 == 1)
+	_swing_orbs.reset()
+	_swing_feedback_done = false
+	is_attacking = true
 	# On frappe là où regarde la caméra
 	_attack_dir = Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
 	body.rotation.y = pivot.rotation.y
-	velocity += _attack_dir * (5.0 if finisher else 2.5)  # petit pas en avant
+	velocity += _attack_dir * (_finisher_step_forward if finisher else _step_forward)  # petit pas en avant
 	_play_slash()
-	_swing_hits.reset()
-	_deal_attack_hits()
 	attacked.emit(_combo_step)
 
 
+## Durée totale du coup en cours (secondes), pour l'affichage.
 func _attack_duration_now() -> float:
-	return attack_duration / stat("attack_speed_mult")
+	return attack_runner.total_ticks() / 60.0
 
 
-func _process_attack(delta: float) -> void:
-	if not is_attacking:
+func _process_attack(_delta: float) -> void:
+	if not attack_runner.is_busy():
+		is_attacking = false
 		if _attack_buffered:
 			_start_attack()
-		return
-	_attack_time_left -= delta
-	if _attack_time_left <= 0.0:
+		else:
+			return
+	var before: int = attack_runner.phase
+	var ph: int = attack_runner.step()
+	if ph == AttackRunner.Phase.ACTIVE:
+		_deal_attack_hits()
+	elif ph == AttackRunner.Phase.RECOVERY and before != AttackRunner.Phase.RECOVERY:
+		# Début de la récupération : la fenêtre de combo s'ouvre (fermée après le finisher)
+		_combo_window_left = 0 if _is_finisher() else _combo_window_ticks
+		if _attack_buffered:
+			_start_attack()
+	elif ph == AttackRunner.Phase.IDLE:
 		is_attacking = false
-		_combo_window_left = 0.0 if _is_finisher() else combo_window
 		if _attack_buffered:
 			_start_attack()
 
 
 func _cancel_attack() -> void:
-	if is_attacking and not _is_finisher():
-		_combo_window_left = combo_window
+	if attack_runner.is_busy() and not _is_finisher():
+		_combo_window_left = _combo_window_ticks
+	attack_runner.cancel()
 	is_attacking = false
 	_attack_buffered = false
 	if _slash_tween and _slash_tween.is_valid():
@@ -450,14 +478,24 @@ func _is_finisher() -> bool:
 	return _combo_step == combo_damage.size() - 1
 
 
+## Un tick de la phase active : le secteur F4 de ce tick est interrogé (requête de forme), une touche par cible.
 func _deal_attack_hits() -> void:
 	var finisher := _is_finisher()
 	var hit_count := 0
 	var hit_bodies: Array = []
 	var any_crit := false
 	var world := get_world_3d()
-	for node in HitQuery.wedge(world, global_position, _attack_dir, attack_range, attack_half_angle_deg, HitQuery.LAYER_ENEMY, [self]):
-		if not _swing_hits.try_register(node):
+	var sector: Vector2 = attack_runner.current_sector()
+	var half := absf(sector.y - sector.x) * 0.5
+	var sweep_dir := _attack_dir.rotated(Vector3.UP, deg_to_rad((sector.x + sector.y) * 0.5))
+	var candidates: Array = HitQuery.wedge(world, global_position, sweep_dir, attack_range, half, HitQuery.LAYER_ENEMY, [self])
+	if attack_runner.is_first_active_tick():
+		# F4 : une cible collée au héros est touchée dès le premier tick actif
+		candidates.append_array(HitQuery.wedge(world, global_position, _attack_dir, _close_range + 0.4,
+				attack_half_angle_deg, HitQuery.LAYER_ENEMY, [self]))
+	var registry: RefCounted = attack_runner.registry
+	for node: Node3D in candidates:
+		if not registry.try_register(node):
 			continue
 		var crit := Combat.roll_crit(stat("crit_chance"))
 		any_crit = any_crit or crit
@@ -472,14 +510,14 @@ func _deal_attack_hits() -> void:
 		hit_count += 1
 	# Renvoyer les orbes ennemis d'un coup d'épée (zones de détection « orbe » : calque 8)
 	var orb_count := 0
-	for area in HitQuery.wedge(world, global_position, _attack_dir, attack_range + 0.5, minf(attack_half_angle_deg + 15.0, 89.0), HitQuery.LAYER_PROJECTILE, [self]):
+	for area in HitQuery.wedge(world, global_position, sweep_dir, attack_range + 0.5, minf(half + 10.0, 89.0), HitQuery.LAYER_PROJECTILE, [self]):
 		var orb := area.get_parent() as Node3D
-		if orb != null and orb.is_in_group("enemy_projectile"):
+		if orb != null and orb.is_in_group("enemy_projectile") and _swing_orbs.try_register(orb):
 			orb.call("reflect", _attack_dir)
 			orb_count += 1
 	# Objet « Finisher Explosif »
 	var blast := special_count("finisher_blast")
-	if finisher and blast > 0:
+	if finisher and blast > 0 and attack_runner.is_first_active_tick():
 		var center := global_position + _attack_dir * 1.5
 		var radius := ItemDB.special_param("finisher_blast", "radius", 3.5)
 		hit_count += _damage_area(center, radius, ItemDB.special_param("finisher_blast", "damage", 22.0) * blast, 8.0, "finisher_blast")
@@ -493,13 +531,16 @@ func _deal_attack_hits() -> void:
 			_trigger_chain()
 	if hit_count > 0:
 		add_ult_charge(float(hero.get("ultimate", {}).get("gain_hit", 1.0)) * hit_count)
-	if hit_count > 0:
-		Audio.play("finisher" if finisher else "hit", global_position)
 	if orb_count > 0:
 		Audio.play("reflect", global_position)
+	if hit_count > 0 and not _swing_feedback_done:
+		Audio.play("finisher" if finisher else "hit", global_position)
 	if hit_count + orb_count > 0:
+		# Micro-pause à chaque tick qui touche : Feedback prolonge au plus long (F9), sans cumul
 		_hit_stop(Feedback.ms("heavy") if finisher or any_crit else Feedback.ms("hit"), hit_bodies)
-		add_shake(0.5 if finisher else 0.25)
+		if not _swing_feedback_done:
+			add_shake(0.5 if finisher else 0.25)
+		_swing_feedback_done = true
 
 
 ## Options communes des coups du héros (équipe, source, stats d'attaque).
@@ -747,14 +788,18 @@ func _build_slash() -> void:
 func _play_slash() -> void:
 	if _slash_tween and _slash_tween.is_valid():
 		_slash_tween.kill()
-	var side := 1.0 if _combo_step % 2 == 0 else -1.0
+	# Le trait suit le balayage F4 : de droite à gauche (coup 2 inversé), pendant la phase active.
+	var side := -1.0 if _combo_step % 2 == 0 else 1.0
 	var arc := deg_to_rad(attack_half_angle_deg)
+	var ph: Array[int] = attack_runner.phases
 	_slash.scale = Vector3(3.0, 3.0, 1.0) if _is_finisher() else Vector3.ONE
 	_slash_pivot.rotation = Vector3(0.0, arc * side, 0.0)
 	_slash_pivot.visible = true
 	_slash_tween = create_tween()
-	_slash_tween.tween_property(_slash_pivot, "rotation:y", -arc * side, _attack_duration_now() * 0.6) \
+	_slash_tween.tween_interval(ph[0] / 60.0)
+	_slash_tween.tween_property(_slash_pivot, "rotation:y", -arc * side, maxf(ph[1], 2) / 60.0) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_slash_tween.tween_interval(0.05)
 	_slash_tween.tween_callback(func() -> void: _slash_pivot.visible = false)
 
 
@@ -888,14 +933,28 @@ func _load_hero() -> void:
 		combo_knockback.assign(atk["combo_knockback"])
 	attack_range = float(atk.get("range", attack_range))
 	attack_half_angle_deg = float(atk.get("half_angle_deg", attack_half_angle_deg))
-	attack_duration = float(atk.get("duration", attack_duration))
-	combo_window = float(atk.get("combo_window", combo_window))
 	attack_move_factor = float(atk.get("move_factor", attack_move_factor))
+	if atk.has("phases"):
+		_attack_phases = _ticks_array(atk["phases"])
+	if atk.has("finisher_phases"):
+		_finisher_phases = _ticks_array(atk["finisher_phases"])
+	_combo_window_ticks = int(atk.get("combo_window_ticks", _combo_window_ticks))
+	_close_range = float(atk.get("close_range", _close_range))
+	_step_forward = float(atk.get("step_forward", _step_forward))
+	_finisher_step_forward = float(atk.get("finisher_step_forward", _finisher_step_forward))
 	var sk: Dictionary = hero.get("skill", {})
 	skill_cooldown = float(sk.get("cooldown", skill_cooldown))
 	skill_catch_refund = float(sk.get("catch_refund", skill_catch_refund))
 	skill_damage = float(sk.get("damage", skill_damage))
 	skill_range = float(sk.get("range", skill_range))
+
+
+## Tableau JSON (nombres flottants) → durées en ticks entiers.
+static func _ticks_array(values: Array) -> Array[int]:
+	var out: Array[int] = []
+	for v: Variant in values:
+		out.append(int(v))
+	return out
 
 
 # --- Passif : Rouille mordante ---------------------------------------------------------
