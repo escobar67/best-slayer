@@ -615,9 +615,13 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 	_on_hit(effective)
 
 
+## Flash blanc de confirmation (Feedback R2) ; atténué/limité en mode photosensibilité (R8).
 func _flash() -> void:
-	_mat.albedo_color = Color.WHITE
-	create_tween().tween_property(_mat, "albedo_color", _base_color, 0.15)
+	var k: float = Feedback.flash_strength(false)
+	if k <= 0.0:
+		return
+	_mat.albedo_color = _base_color.lerp(Color.WHITE, k)
+	create_tween().tween_property(_mat, "albedo_color", _base_color, Feedback.enemy_flash_time())
 
 
 func _die(killed_by_hero := true) -> void:

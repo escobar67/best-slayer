@@ -16,6 +16,7 @@ const HitstopModel := preload("res://src/core/feedback/hitstop_model.gd")
 const ShakeModel := preload("res://src/core/feedback/shake_model.gd")
 const DamageNumberModel := preload("res://src/core/feedback/damage_number_model.gd")
 const ReadabilityModel := preload("res://src/core/feedback/readability_model.gd")
+const FlashGate := preload("res://src/core/feedback/flash_gate.gd")
 
 ## Contenu de assets/data/feedback.json (lecture seule).
 var cfg := {}
@@ -30,6 +31,10 @@ var _numbers: RefCounted
 ## target_id -> Label3D du chiffre ouvert (regroupement R5)
 var _labels := {}
 var _readability: RefCounted
+var _flash_gate: RefCounted
+## Réglages d'accessibilité lus dans Settings.gameplay (clés facultatives : « photosensitive », « number_size »).
+var photosensitive := false
+var number_size := 1.0
 
 
 func _ready() -> void:
@@ -40,6 +45,45 @@ func _ready() -> void:
 			float(cfg.get("shake_decay_per_s", 2.5)))
 	_numbers = DamageNumberModel.new(float(_ncfg().get("merge_window_s", 0.25)))
 	_readability = ReadabilityModel.new(cfg.get("readability", {}))
+	var f: Dictionary = cfg.get("flash", {})
+	_flash_gate = FlashGate.new(false, int(f.get("photosensitive_max_per_s", 3)), float(f.get("photosensitive_enemy_mix", 0.45)))
+	_connect_settings.call_deferred()
+
+
+func _connect_settings() -> void:
+	var settings := get_node_or_null("/root/Settings")
+	if settings == null:
+		return
+	if settings.has_signal("gameplay_changed") and not settings.is_connected("gameplay_changed", apply_settings):
+		settings.connect("gameplay_changed", apply_settings)
+	apply_settings()
+
+
+## Relit les réglages d'accessibilité (R8). Les clés absentes gardent leur valeur par défaut.
+func apply_settings() -> void:
+	var settings := get_node_or_null("/root/Settings")
+	var g: Dictionary = settings.get("gameplay") if settings != null and settings.get("gameplay") is Dictionary else {}
+	set_accessibility(bool(g.get("photosensitive", false)), float(g.get("number_size", 1.0)))
+	if g.has("hitstop"):
+		enabled = bool(g["hitstop"])
+
+
+## Applique les options d'accessibilité : mode photosensibilité, taille des chiffres (0,5 – 2,0).
+func set_accessibility(photo: bool, size: float) -> void:
+	photosensitive = photo
+	number_size = clampf(size, 0.5, 2.0)
+	_flash_gate.photosensitive = photo
+
+
+## Intensité (0..1) d'un flash demandé maintenant ; 0 = ne pas flasher (mode photosensibilité : ≤ 3/s, jamais
+## plein écran). Exemple : `var k := Feedback.flash_strength(); if k > 0.0: mat.albedo_color = base.lerp(blanc, k)`
+func flash_strength(fullscreen := false) -> float:
+	return _flash_gate.request(Time.get_ticks_msec() / 1000.0, fullscreen)
+
+
+## Durée du flash blanc d'un ennemi touché (s).
+func enemy_flash_time() -> float:
+	return float((cfg.get("flash", {}) as Dictionary).get("enemy_s", 0.15))
 
 
 ## Déclare un effet visuel de priorité `priority` (1 télégraphe … 4 ambiance) qui vivra `duration_s` ; renvoie
@@ -182,7 +226,7 @@ func _font_size(crit: bool) -> int:
 
 ## Facteur de taille des chiffres (réglage d'accessibilité, 1,0 par défaut).
 func number_scale() -> float:
-	return 1.0
+	return number_size
 
 
 func _animate_number(label: Label3D, grow: float, merged: bool) -> void:
