@@ -12,6 +12,7 @@ extends Node
 const GameData := preload("res://src/core/game_data.gd")
 const HitstopModel := preload("res://src/core/feedback/hitstop_model.gd")
 const ShakeModel := preload("res://src/core/feedback/shake_model.gd")
+const DamageNumberModel := preload("res://src/core/feedback/damage_number_model.gd")
 
 ## Contenu de assets/data/feedback.json (lecture seule).
 var cfg := {}
@@ -22,6 +23,9 @@ var _roll: RefCounted
 ## node_id -> {node, local: Transform3D}
 var _frozen := {}
 var _roll_camera: Camera3D = null
+var _numbers: RefCounted
+## target_id -> Label3D du chiffre ouvert (regroupement R5)
+var _labels := {}
 
 
 func _ready() -> void:
@@ -30,6 +34,7 @@ func _ready() -> void:
 	_hitstop = HitstopModel.new(int(cfg.get("hitstop_budget_ms_per_s", 120)))
 	_roll = ShakeModel.new(float(cfg.get("shake_max_offset", 0.35)), float(cfg.get("shake_max_roll_deg", 2.0)),
 			float(cfg.get("shake_decay_per_s", 2.5)))
+	_numbers = DamageNumberModel.new(float(_ncfg().get("merge_window_s", 0.25)))
 
 
 ## Durée d'arrêt (ms) d'un type de coup : "hit", "heavy", "hurt", "ultimate".
@@ -85,6 +90,97 @@ func local_hero() -> Node3D:
 		if not h.has_method("is_local") or bool(h.call("is_local")):
 			return h as Node3D
 	return null
+
+
+func _ncfg() -> Dictionary:
+	return cfg.get("numbers", {})
+
+
+## Fenêtre de regroupement courante (R5 ; élargie quand l'écran est surchargé, F1).
+func merge_window() -> float:
+	return float(_ncfg().get("merge_window_s", 0.25))
+
+
+## Chiffre de dégâts au-dessus de `target` (R2, R5). `type` : physique/feu/foudre/faille ; `raw` = dégâts bruts
+## avant armure et résistances (0 = inconnu) pour griser les coups fortement réduits. Plusieurs coups sur la même cible
+## en moins de `merge_window()` s'additionnent dans un seul chiffre qui grossit.
+##   Feedback.number(enemy, enemy.global_position + Vector3.UP * 2.0, 22.0, "feu", false, 30.0)
+func number(target: Node3D, pos: Vector3, amount: float, type := "physique", crit := false, raw := 0.0) -> void:
+	if target == null or not is_instance_valid(target) or not target.is_inside_tree():
+		return
+	var n := _ncfg()
+	var now_s := Time.get_ticks_msec() / 1000.0
+	_numbers.window_s = merge_window()
+	var id := target.get_instance_id()
+	var r: Dictionary = _numbers.add(id, now_s, amount, crit)
+	var reduced := DamageNumberModel.is_reduced(amount, raw, float(n.get("reduced_ratio", 0.5)))
+	var color := DamageNumberModel.color_for(type, bool(r["crit"]), reduced, n.get("colors", {}))
+	var text := DamageNumberModel.text_for(float(r["total"]), bool(r["crit"]))
+	var label: Label3D = _labels.get(id) as Label3D if _labels.has(id) and is_instance_valid(_labels[id]) else null
+	if bool(r["merge"]) and label != null:
+		label.text = text
+		label.modulate = color
+		label.font_size = _font_size(bool(r["crit"]))
+		var grow := minf(1.0 + float(n.get("merge_grow_per_hit", 0.08)) * (int(r["hits"]) - 1),
+				float(n.get("merge_grow_max", 1.6)))
+		_animate_number(label, grow, true)
+		return
+	label = Label3D.new()
+	label.text = text
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.pixel_size = 0.012
+	label.font_size = _font_size(bool(r["crit"]))
+	label.outline_size = 14
+	label.modulate = color
+	label.outline_modulate = Color(0.0, 0.0, 0.0)
+	label.render_priority = 20
+	label.outline_render_priority = 19
+	var parent := target.get_parent() if target.get_parent() != null else get_tree().current_scene
+	parent.add_child(label)
+	# Décalage déterministe par cible (aucun tirage) pour que deux chiffres voisins ne se superposent pas.
+	var j := float(id % 7 - 3) * 0.09
+	label.global_position = pos + Vector3(j, 0.0, -j * 0.5)
+	label.set_meta("base_y", label.position.y)
+	_labels[id] = label
+	_animate_number(label, 1.0, false)
+	_numbers.prune(now_s)
+	if _labels.size() > 64:
+		for k in _labels.keys():
+			if not is_instance_valid(_labels[k]):
+				_labels.erase(k)
+
+
+func _font_size(crit: bool) -> int:
+	var n := _ncfg()
+	return int(round(float(n.get("crit_font" if crit else "font", 64 if crit else 42)) * number_scale()))
+
+
+## Facteur de taille des chiffres (réglage d'accessibilité, 1,0 par défaut).
+func number_scale() -> float:
+	return 1.0
+
+
+func _animate_number(label: Label3D, grow: float, merged: bool) -> void:
+	var n := _ncfg()
+	var life := float(n.get("life_s", 0.6))
+	if label.has_meta("tween"):
+		var old: Tween = label.get_meta("tween")
+		if old != null and old.is_valid():
+			old.kill()
+	label.modulate.a = 1.0
+	label.outline_modulate.a = 1.0
+	var tween := label.create_tween().set_parallel()
+	label.set_meta("tween", tween)
+	if merged:
+		label.scale = Vector3.ONE * grow * 1.25
+		tween.tween_property(label, "scale", Vector3.ONE * grow, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
+		tween.tween_property(label, "position:y", float(label.get_meta("base_y")) + float(n.get("rise_m", 1.0)), life) \
+				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(label, "modulate:a", 0.0, life * 0.5).set_delay(life * 0.5)
+	tween.tween_property(label, "outline_modulate:a", 0.0, life * 0.5).set_delay(life * 0.5)
+	tween.chain().tween_callback(label.queue_free)
 
 
 func is_frozen() -> bool:

@@ -15,6 +15,7 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const EnemyPhases := preload("res://src/gameplay/enemies/enemy_phases.gd")
 const Telegraph := preload("res://src/gameplay/enemies/telegraph.gd")
+const DamageNumberModel := preload("res://src/core/feedback/damage_number_model.gd")
 const TargetSelector := preload("res://src/gameplay/enemies/target_selector.gd")
 const EliteRules := preload("res://src/gameplay/enemies/elite_rules.gd")
 const Separation := preload("res://src/gameplay/enemies/separation.gd")
@@ -594,7 +595,8 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 			last_pusher = src as Node3D
 			last_push_at = ai_clock()
 	health -= dmg
-	Fx.damage_number(get_parent(), global_position + Vector3(0.0, 2.0 * _visual_scale + 0.4, 0.0), dmg, packet.is_crit)
+	Feedback.number(self, global_position + Vector3(0.0, 2.0 * _visual_scale + 0.4, 0.0), dmg, packet.type, packet.is_crit,
+			DamageNumberModel.raw_damage(packet.base, packet.damage_stat, packet.is_crit, packet.crit_damage))
 	health_bar.call("set_ratio", health / max_health)
 	var origin: Vector3 = packet.origin
 	var dir := global_position - origin
