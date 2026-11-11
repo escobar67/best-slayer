@@ -124,6 +124,13 @@ func total_waves() -> int:
 	return int(mode_cfg.get("final_wave", 8))
 
 
+## Lecture seule pour le HUD (GDD HUD R1) : secondes restantes de la vague en cours, -1 hors vague.
+func wave_time_left() -> float:
+	if phase != Phase.WAVE:
+		return -1.0
+	return maxf(float(cfg.get("wave_duration", 65.0)) - _phase_time, 0.0)
+
+
 func _enter(p: int) -> void:
 	server.set_phase(p)
 	_phase_time = 0.0

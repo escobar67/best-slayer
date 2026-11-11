@@ -622,6 +622,11 @@ func _spawn_boomerang(dir: Vector3, primary: bool) -> void:
 	_boomerangs.append(boomerang)
 
 
+## Lecture seule pour le HUD (GDD HUD F2) : vrai tant qu'une lame lancée n'est pas revenue.
+func is_skill_in_flight() -> bool:
+	return _has_boomerang_out()
+
+
 func _has_boomerang_out() -> bool:
 	for b in _boomerangs:
 		if is_instance_valid(b):

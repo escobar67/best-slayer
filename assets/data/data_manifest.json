@@ -11,7 +11,8 @@
 		"hero_fantassin": "heroes/fantassin.json",
 		"hero_controller": "hero_controller.json",
 		"audio": "audio.json",
-		"feedback": "feedback.json"
+		"feedback": "feedback.json",
+		"hud": "hud.json"
 	},
 	"required": {
 		"arena_waves": {
@@ -63,6 +64,11 @@
 		},
 		"feedback": {
 			"hitstop_ms": "dictionary"
+		},
+		"hud": {
+			"low_health_threshold": "number",
+			"damage_trail_fade": "number",
+			"enemy_bars": "string"
 		}
 	}
 }

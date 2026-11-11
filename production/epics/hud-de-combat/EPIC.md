@@ -4,7 +4,7 @@
 > **GDD**: design/gdd/hud-de-combat.md
 > **Architecture Module**: CombatHUD
 > **Status**: Ready
-> **Stories**: Not yet created — run `/create-stories hud-de-combat`
+> **Stories**: 7 stories (story-001 à story-007), créées le 2026-11-11
 
 ## Overview
 

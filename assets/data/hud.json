@@ -1,0 +1,20 @@
+{
+	"schema_version": 1,
+	"low_health_threshold": 0.3,
+	"mid_health_threshold": 0.6,
+	"damage_trail_hold": 0.15,
+	"damage_trail_fade": 0.4,
+	"low_health_pulse_period": 0.9,
+	"low_health_pulse_min": 0.25,
+	"low_health_pulse_max": 0.6,
+	"ready_flash_time": 0.3,
+	"xp_glow_time": 0.35,
+	"hud_scale_default": 1.0,
+	"hud_scale_min": 0.75,
+	"hud_scale_max": 1.25,
+	"hud_opacity_default": 1.0,
+	"hud_opacity_min": 0.5,
+	"hud_opacity_max": 1.0,
+	"enemy_bars": "after_hit",
+	"banner_seconds": 2.0
+}
