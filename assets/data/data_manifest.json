@@ -19,7 +19,8 @@
 		"hero_controller": "hero_controller.json",
 		"hud": "hud.json",
 		"meta": "meta.json",
-		"currencies": "currencies.json"
+		"currencies": "currencies.json",
+		"mutators": "mutators.json"
 	},
 	"required": {
 		"arena_waves": {
@@ -126,6 +127,13 @@
 			"sources": "dictionary",
 			"pickup": "dictionary",
 			"feedback": "dictionary"
+		},
+		"mutators": {
+			"threat_min": "number",
+			"threat_max": "number",
+			"max_attempts": "integer",
+			"count_by_mode": "dictionary",
+			"mutators": "dictionary"
 		}
 	}
 }
