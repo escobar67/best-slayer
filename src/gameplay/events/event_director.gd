@@ -151,6 +151,7 @@ func pacts_of(hero: Node3D) -> int:
 
 
 ## Raison du refus d'un pacte pour ce héros ("" = accepté) : mort, partie finie, plancher de PV max.
+## Aucune limite de nombre : seul le plancher (PV max actuels après sacrifice ≥ moitié des PV max de base) bloque.
 func pact_refusal(hero: Node3D) -> String:
 	if active_kind != "altar" or not is_instance_valid(_altar):
 		return "no_altar"
@@ -159,8 +160,13 @@ func pact_refusal(hero: Node3D) -> String:
 	if not is_instance_valid(hero) or bool(hero.get("_dead")):
 		return "dead"
 	var altar_cfg := _altar_cfg()
-	var done := pacts_of(hero)
-	if not EventRules.pact_allowed(EventRules.kept_after(done, altar_cfg), EventRules.pact_cost(done, altar_cfg), altar_cfg):
+	var cost := EventRules.pact_cost(pacts_of(hero), altar_cfg)
+	var block: RefCounted = hero.get("stat_block")
+	if block != null:
+		var base_max := float((block.call("get_breakdown", &"max_health") as Dictionary).get("base", 0.0))
+		if not EventRules.pact_allowed_hp(float(block.call("get_stat", &"max_health")), base_max, cost, altar_cfg):
+			return "floor"
+	elif not EventRules.pact_allowed(EventRules.kept_after(pacts_of(hero), altar_cfg), cost, altar_cfg):
 		return "floor"
 	return ""
 

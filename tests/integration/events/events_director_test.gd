@@ -128,9 +128,10 @@ func test_pact_lowers_max_health_and_opens_an_epic_offer() -> void:
 
 ## CA-05 : au plancher de PV max, le pacte est refusé et rien ne change.
 func test_pact_refused_at_the_health_floor() -> void:
-	# Arrange : trois pactes déjà conclus (il reste 50,4 % des PV max)
+	# Arrange : trois pactes conclus (il reste 50,4 % des PV max de base)
 	director.call("start_event", "autel_pacte")
-	(director.get("pacts") as Dictionary)[1] = 3
+	for i in 3:
+		assert_bool(bool((director.call("request_pact", player) as Dictionary)["ok"])).is_true()
 	var before := float(player.get("max_health"))
 	# Act
 	var answer: Dictionary = director.call("request_pact", player)
@@ -138,6 +139,22 @@ func test_pact_refused_at_the_health_floor() -> void:
 	assert_bool(bool(answer["ok"])).is_false()
 	assert_str(str(answer["reason"])).is_equal("floor")
 	assert_float(float(player.get("max_health"))).is_equal(before)
+
+
+## Aucune limite de nombre : des PV max regagnés en cours de partie rouvrent l'autel après le plancher.
+func test_regained_max_health_allows_more_pacts() -> void:
+	# Arrange : trois pactes, l'autel refuse le quatrième
+	director.call("start_event", "autel_pacte")
+	for i in 3:
+		director.call("request_pact", player)
+	assert_str(str(director.call("pact_refusal", player))).is_equal("floor")
+	var base := float(player.call("stat", "max_health")) / 0.504
+	# Act : le héros regagne des PV max (objet)
+	player.call("add_item", {"id": "test_coeur", "stats": {"max_health_add": base * 0.5}})
+	var answer: Dictionary = director.call("request_pact", player)
+	# Assert
+	assert_bool(bool(answer["ok"])).is_true()
+	assert_int(int(director.call("pacts_of", player))).is_equal(4)
 
 
 ## R3 / CA-04 : un autel ignoré disparaît à la fin de son temps, sans aucun coût.

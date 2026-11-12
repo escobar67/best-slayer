@@ -87,7 +87,10 @@ Décisions prises :
 - **Autel** : pas de panneau ; l'invite au contact affiche le coût (« [F] −10 % PV max → objet épique ») et Interagir conclut
   le pacte. L'offre reçue est celle d'un boss de mi-parcours (toutes les cartes au moins épiques). Chaque joueur décide pour
   lui ; l'autel reste en place après un pacte (un 2e pacte coûte 20 %, comme en F2).
-- **Plancher** : interprété comme « les PV max gardent au moins 50 % de leur valeur sans pacte » (le 4e pacte est refusé).
+- **Plancher** *(révisé 2026-11-12, retour de jeu : on regagne des PV max en partie, l'autel devait suivre)* : **aucune
+  limite de nombre de pactes** ; un pacte est permis tant que les PV max **actuels**, après sacrifice, restent ≥ 50 % des
+  PV max **de base** du héros. Sans PV max regagnés, le 4e pacte est refusé comme avant ; avec des objets ou des niveaux
+  qui remontent les PV max, l'autel se rouvre (coût toujours plafonné à 30 % par pacte).
 - **Anomalies** : règles posées sur les héros seulement (source `event:<id>`) ; les ennemis ne lisent pas encore leurs stats
   en direct, donc pas d'anomalie côté ennemis pour l'instant.
 - **Suspension** : les pactes sont sauvegardés et reposés à la reprise ; l'événement en cours est retiré.
