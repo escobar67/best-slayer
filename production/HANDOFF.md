@@ -90,6 +90,11 @@
   627 tests verts, captures `production/qa/evidence/severe-arene-*-2026-11-12.png`.
 
 ## En cours
+- 2026-11-12 soir (Claude, branche `claude/2026-11-12-augments-par-kit`, PR brouillon `[En cours]`) : **audit des 4 héros**
+  (jeu, visuels, sons, combos) dans `design/audits/heros-2026-11-12/` puis **augments par kit** (projectiles pour Sévère,
+  armure → puissance pour Brèche, une carte par pièce de kit et par héros, carte de kit dans les offres). Combos, sons et
+  effets suivent dans des PR séparées. Ne pas prendre ces sujets en parallèle.
+
 - 2026-11-12 nuit (Claude, branche `claude/dev-2026-11-12`, partie de `claude/2026-11-12-severe-astrale`) : fin des epics MVP
   (Héros & compétences, Écran d'amélioration, Sons & musique, Profil, Menus & hub, HUD 006-007) puis systèmes Vertical Slice
   (mutateurs, événements, monnaies/méta, boss adaptatifs, tutoriel, arène procédurale).
