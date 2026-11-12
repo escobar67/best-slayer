@@ -1,12 +1,12 @@
 # Story 001: « Reprendre la partie » en tête du titre et à la Porte de l'Arène
 
 > **Epic**: Menus & interface du hub
-> **Status**: [x] Tests passés + captures retenues (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-11) — tests/unit/ui/launch_model_test.gd, tests/integration/menus/menus_smoke_test.gd ; production/qa/evidence/*-2026-11-11.png
+> **Status**: [x] Tests passés + captures retenues (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-12) — tests/integration/menus/title_resume_test.gd, tests/unit/ui/launch_model_test.gd ; production/qa/evidence/title-resume-2026-11-11.png, hub-resume-confirm-habillage-2026-11-11.png
 > **Layer**: Presentation
 > **Type**: UI (+ Integration)
 > **Estimate**: 3h
 > **Manifest Version**: 2026-11-08
-> **Last Updated**: 2026-11-11
+> **Last Updated**: 2026-11-12
 
 ## Context
 
@@ -51,10 +51,25 @@
 ## Test Evidence
 
 **Story Type**: UI
-**Status**: [ ] Tests ; [ ] captures
+**Status**: [x] Tests passés + captures retenues (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-12) — tests/integration/menus/title_resume_test.gd, tests/unit/ui/launch_model_test.gd ; production/qa/evidence/title-resume-2026-11-11.png, hub-resume-confirm-habillage-2026-11-11.png
 
 ---
 
 ## Dependencies
 
 - Depends on: profil-et-sauvegarde story-003
+
+---
+
+## Completion Notes
+
+- Vérification 2026-11-12 du code livré le 2026-11-11 (commit d166771) : bouton « Reprendre la partie » en tête du titre et
+  de la Porte de l'Arène, confirmation `ConfirmDialog` avant « Jouer » / « Lancer », message en cas de refus.
+- Écarts corrigés :
+  - CA-02 « a le focus » : aucun bouton du titre ne prenait le focus → `main_menu.gd` donne le focus à « Reprendre la
+    partie » (sinon « Choisir un héros ») à l'ouverture.
+  - Au hub, une reprise refusée laissait le bouton en place → il est retiré (`hub._resume_button`).
+- Nouveau test : `tests/integration/menus/title_resume_test.gd` (premier bouton + focus, reprise refusée au hub,
+  confirmation avant lancement — « Annuler » ne touche pas la suspension).
+- Captures retenues du 2026-11-11 toujours valables (`title-resume-2026-11-11.png`, `hub-resume-confirm-habillage-2026-11-11.png`) :
+  la modification du focus n'est visible qu'au contour du bouton.

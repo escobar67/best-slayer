@@ -128,6 +128,8 @@ func _ready() -> void:
 		_backdrop.modulate = Color(0.55, 0.55, 0.6) if not _main_box.visible else Color.WHITE
 	_main_box.visibility_changed.connect(relayout)
 	_roster_panel.visibility_changed.connect(relayout)
+	# CA-02 : « Reprendre la partie » (s'il existe) a le focus à l'ouverture (navigation manette)
+	(_resume_button if _resume_button != null else _hero_button).grab_focus.call_deferred()
 
 
 func _build_roster_panel(center: CenterContainer) -> void:

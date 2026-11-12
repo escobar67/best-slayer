@@ -34,6 +34,7 @@ var _ui: CanvasLayer
 var _panels: Dictionary = {}
 var _seed_edit: LineEdit
 var _seed_error: Label
+var _resume_button: Button
 var _open_panel := ""
 var _options_menu: VBoxContainer
 var _combo_cue: Label
@@ -432,7 +433,7 @@ func _make_door_panel() -> Control:
 	var box: VBoxContainer = s[1]
 	if ProfileService.has_suspend():
 		var info: Dictionary = ProfileService.suspend_info()
-		_button(box, LaunchModel.resume_label(info), _resume)
+		_resume_button = _button(box, LaunchModel.resume_label(info), _resume)
 	for mode: String in LaunchModel.MODES:
 		_button(box, LaunchModel.MODES[mode], _launch.bind(mode))
 	var row := HBoxContainer.new()
@@ -522,6 +523,9 @@ func _resume() -> void:
 	var data: Dictionary = ProfileService.take_suspend(GameData.data_version, GameData.content_hash)
 	if data.is_empty():
 		_seed_error.text = "Partie suspendue illisible ou d'une autre version : comptée comme abandon."
+		if _resume_button != null:
+			_resume_button.queue_free()   # la reprise refusée disparaît (story menus-001)
+			_resume_button = null
 		return
 	MatchSettings.mode = str(data.get("mode", "complete"))
 	MatchSettings.seed = int(data.get("seed", 0))
