@@ -37,6 +37,9 @@ func _ready() -> void:
 			_streams[id] = list
 
 
+## Les bus viennent de `res://default_bus_layout.tres` (Général ← Musique, Effets, Voix, Interface ; limiteur sur
+## Général). Repli : un bus déclaré dans `audio.json` mais absent du fichier est créé ici, envoyé vers Master.
+## Le volume des bus appartient aux réglages du joueur (Settings.apply_audio) : il n'est jamais écrit ici.
 func _ensure_buses() -> void:
 	var buses: Dictionary = cfg.get("buses", {})
 	for bus_name: String in buses:
@@ -45,7 +48,12 @@ func _ensure_buses() -> void:
 			var idx := AudioServer.bus_count - 1
 			AudioServer.set_bus_name(idx, bus_name)
 			AudioServer.set_bus_send(idx, "Master")
-		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(bus_name), float(buses[bus_name]))
+
+
+## Compensation de mixage d'un bus en dB (`audio.json` → `buses`), ajoutée au volume de chaque son qui y joue.
+## Exemple : `Audio.bus_trim_db("Musique")` → −6.0. Avant, elle était écrite sur le bus puis écrasée par les réglages.
+func bus_trim_db(bus_name: String) -> float:
+	return float((cfg.get("buses", {}) as Dictionary).get(bus_name, 0.0))
 
 
 ## Joue un événement. `at` = position 3D (ignorée pour les sons d'interface ou si null).
@@ -93,7 +101,7 @@ func play(event_id: String, at: Variant = null) -> void:
 	var pv := float(cfg.get("pitch_variation", 0.05))
 	var vv := float(cfg.get("volume_variation_db", 2.0))
 	player.set("pitch_scale", 1.0 + _cosmetic.randf_range(-pv, pv))
-	player.set("volume_db", float(ev.get("volume_db", 0.0)) + _cosmetic.randf_range(-vv, vv) * 0.5)
+	player.set("volume_db", float(ev.get("volume_db", 0.0)) + bus_trim_db(str(ev.get("bus", ""))) + _cosmetic.randf_range(-vv, vv) * 0.5)
 	player.set("bus", str(ev.get("bus", "Master")) if AudioServer.get_bus_index(str(ev.get("bus", ""))) != -1 else "Master")
 	add_child(player)
 	if not ui:

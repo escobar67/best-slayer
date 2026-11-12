@@ -7,6 +7,7 @@
 	"buses": {
 		"Musique": -6.0,
 		"Effets": 0.0,
+		"Voix": 0.0,
 		"Interface": -3.0
 	},
 	"events": {

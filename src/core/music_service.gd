@@ -64,7 +64,7 @@ func _process(delta: float) -> void:
 			var target := float(_target_layers[i]) if theme == _current_theme else 0.0
 			vols[i] = Model.step_volume(float(vols[i]), target, delta)
 			var p: AudioStreamPlayer = _players[theme][i]
-			p.volume_db = SILENT_DB if vols[i] <= 0.001 else linear_to_db(float(vols[i]))
+			p.volume_db = SILENT_DB if vols[i] <= 0.001 else linear_to_db(float(vols[i])) + Audio.bus_trim_db(BUS)
 			any_audible = any_audible or vols[i] > 0.001
 		if not any_audible and theme != _current_theme:
 			for p: AudioStreamPlayer in _players[theme]:
