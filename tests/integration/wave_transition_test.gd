@@ -92,7 +92,10 @@ func test_final_boss_and_victory_cancel_pending_wave_announcements() -> void:
 	director.boss.call("_die")
 	await get_tree().create_timer(1.6).timeout
 	assert_str(director.server.result).is_equal("won")
-	assert_str(arena.get_node("HUD/Banner").text).is_equal("VICTOIRE")
+	# Le titre est porté par l'écran de fin (story hud-006) ; aucune annonce en attente ne revient par-dessus.
+	var end_screen: Control = arena.get_node("HUD").get("end_screen")
+	assert_str((end_screen.get("title_label") as Label).text).is_equal("VICTOIRE")
+	assert_float((arena.get_node("HUD/Banner") as Label).modulate.a).is_equal(0.0)
 
 
 func test_wave_twenty_leads_to_recycleur_even_before_the_deadline() -> void:

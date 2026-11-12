@@ -197,7 +197,16 @@ func _prof(label: String) -> void:
 	_prof_t = now
 
 
+## Vrai une fois la partie terminée : plus aucune offre ne s'ouvre (elle mettrait le jeu en pause, recouvrirait
+## l'écran de fin et reprendrait la souris au moment où le joueur lit son bilan).
+func _match_over() -> bool:
+	var srv := _server()
+	return srv != null and bool(srv.call("is_over"))
+
+
 func _on_leveled_up(_level: int) -> void:
+	if _match_over():
+		return
 	_prof_t = Time.get_ticks_usec()
 	_prof_frames = 12
 	print("[LVLUP] --- montée de niveau (frame précédente : %.1f ms) ---" % (Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0))
@@ -208,6 +217,8 @@ func _on_leveled_up(_level: int) -> void:
 
 ## Récompense d'un boss de mi-parcours : une offre dont toutes les cartes sont au moins épiques.
 func open_boss_offer() -> void:
+	if _match_over():
+		return
 	_boss_pending += 1
 	if not _open:
 		_open_next()
