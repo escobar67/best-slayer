@@ -23,7 +23,7 @@ La progression entre les parties ne donne **jamais de puissance** : des points d
 | # | Story | Type | Status |
 |---|---|---|---|
 | 001 | [Données, PM et rang](story-001-donnees-pm-et-rang.md) | Logic | Complete |
-| 002 | [Objectifs, rotation, déblocages et contrat](story-002-objectifs-rotation-deblocages.md) | Logic | Not Started |
+| 002 | [Objectifs, rotation, déblocages et contrat](story-002-objectifs-rotation-deblocages.md) | Logic | Complete |
 | 003 | [Profil v3 et enregistrement de fin de partie](story-003-profil-v3-et-fin-de-partie.md) | Integration | Not Started |
 | 004 | [Écran de fin, hub et Vestiaire](story-004-ecran-de-fin-hub-vestiaire.md) | UI | Not Started |
 
