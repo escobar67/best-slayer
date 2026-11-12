@@ -187,6 +187,14 @@ sans impact. Une seule attaque aérienne par envol. Valeurs dans `assets/data/he
 Sons propres : envol, pose, glissement (dash), outils lancés, onde de choc (`tools/audio/gen_severe_sfx.py`).
 Son modèle 3D (`chr_severe_rig.glb`) et ses 15 animations sont produits par `tools/blender/build_severe.py`.
 
+**Armes (2026-11-12).** Les trois armes viennent d'un GLB fourni par le créateur, séparé et retouché par
+`tools/blender/build_weapons.py` : épée d'énergie bleue du Fantassin (`wpn_epee_fantassin.glb`, tenue en main droite),
+remparts d'ivoire à gemmes violettes de Brèche (`wpn_remparts_breche.glb`), croissant de braise de Sévère
+(`wpn_croissant_severe.glb`, un exemplaire par croissant de son kit : 2 de base, jusqu'à 4). Chaque arme porte une aura
+(`src/vfx/weapon_aura.gd`) : bleue le long de la lame, violette sur les remparts, flammes sur les croissants ; l'aura
+flambe à chaque coup. La trace des coups du Fantassin est bleue, avec un voile dressé sur le bord d'attaque pour rester
+lisible depuis la caméra de jeu ; les croissants en vol laissent une traînée de flammes. Aucune valeur de jeu ne change.
+
 Les maquettes GLB articulées servent aux essais de jeu. Les valeurs initiales sont dans `assets/data/heroes/`.
 La validation d’équilibre des rotations, les animations finales et le rendu fidèle aux planches restent à faire.
 

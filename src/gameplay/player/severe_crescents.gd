@@ -334,6 +334,8 @@ func _draw_trail(fragment: Fragment, delta: float) -> void:
 		return
 	var tip := fragment.mesh.global_position
 	Fx.beam(_player.get_parent(), fragment.trail_start, tip, Color(1.0, 0.31, 0.075, 0.75), 0.12, 0.1)
+	Fx.flame(_player.get_parent(), tip, Color(1.0, 0.48, 0.12, 0.85), 0.55, 0.34)
+	Fx.flame(_player.get_parent(), fragment.trail_start.lerp(tip, 0.5), Color(1.0, 0.75, 0.3, 0.6), 0.3, 0.24)
 	fragment.trail_time = 0.0
 	fragment.trail_start = tip
 

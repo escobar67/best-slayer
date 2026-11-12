@@ -1,10 +1,14 @@
 extends RefCounted
-## Trace d'épée du Fantassin (bible §5) : croissant d'énergie turquoise au cœur blanc, plus intense sur le bord
-## d'attaque, qui s'efface en tournant dans le sens du coup. Présentation seulement.
+## Trace d'épée du Fantassin : croissant d'énergie bleue au fil blanc, strié, plus intense sur le bord d'attaque,
+## dont la queue se dissout par lambeaux (`assets/shaders/slash_arc.gdshader`). Présentation seulement.
 
-const ENERGY := Color(0.25, 0.95, 0.85)
+const ENERGY := Color(0.22, 0.72, 1.0)
+const SHADER := preload("res://assets/shaders/slash_arc.gdshader")
 
-static var _mat_cache: StandardMaterial3D
+## Hauteur de l'aileron vertical, en proportion de la largeur de la trace
+const FIN_HEIGHT := 0.62
+
+static var _count := 0
 
 
 ## parent : nœud monde ; origin : centre du coup ; dir : direction horizontale ; half_angle_deg : ouverture ;
@@ -13,7 +17,11 @@ static func spawn(parent: Node, origin: Vector3, dir: Vector3, radius: float, ha
 		tilt_deg := 0.0, width := 0.55, life := 0.2, color := ENERGY) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _arc_mesh(radius, deg_to_rad(half_angle_deg), width, side, color)
-	var mat := _material().duplicate() as StandardMaterial3D
+	_count += 1
+	var mat := ShaderMaterial.new()
+	mat.shader = SHADER
+	mat.set_shader_parameter("color", color)
+	mat.set_shader_parameter("seed", float(_count % 17) * 3.7)  # variété sans flux de hasard (ADR-0007)
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
@@ -22,23 +30,9 @@ static func spawn(parent: Node, origin: Vector3, dir: Vector3, radius: float, ha
 	mi.global_rotation = Vector3(0.0, yaw, 0.0)
 	mi.rotate_object_local(Vector3.FORWARD, deg_to_rad(tilt_deg))
 	var tw := mi.create_tween().set_parallel()
-	tw.tween_property(mat, "albedo_color:a", 0.0, life).set_ease(Tween.EASE_IN)
+	tw.tween_method(func(value: float) -> void: mat.set_shader_parameter("life", value), 0.0, 1.0, life)
 	tw.tween_property(mi, "scale", Vector3(1.12, 1.0, 1.12), life).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.chain().tween_callback(mi.queue_free)
-
-
-static func _material() -> StandardMaterial3D:
-	if _mat_cache == null:
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.vertex_color_use_as_albedo = true
-		m.no_depth_test = false
-		m.albedo_color = Color(1, 1, 1, 1)
-		_mat_cache = m
-	return _mat_cache
 
 
 ## Croissant dans le plan XZ, centré sur −Z. Le bord d'attaque (côté d'arrivée du coup) est épais et brillant,
@@ -61,12 +55,26 @@ static func _arc_mesh(radius: float, half: float, width: float, side: float, col
 		var col: Array = []
 		for r in rows:
 			var c: Color = r[2]
-			col.append([d * maxf(radius - w * float(r[0]), 0.1), Color(c, float(r[1]) * fade)])
+			col.append([d * maxf(radius - w * float(r[0]), 0.1), Color(c, float(r[1]) * fade), Vector2(t, float(r[0]))])
 		grid.append(col)
 	for i in n:
 		for r in rows.size() - 1:
 			var q := [grid[i][r], grid[i + 1][r], grid[i + 1][r + 1], grid[i][r + 1]]
 			for k in [0, 1, 2, 0, 2, 3]:
 				st.set_color(q[k][1])
+				st.set_uv(q[k][2])
 				st.add_vertex(q[k][0])
+		# Aileron : voile d'énergie dressé sur le bord extérieur, qui s'efface vers le haut. Vue de dos et en
+		# plongée, la trace à plat seule se réduit à un trait ; l'aileron lui donne du volume sous tous les angles.
+		var fin: Array = []
+		for j in [i, i + 1]:
+			var base: Vector3 = grid[j][0][0]
+			var t := float(j) / n
+			var rise := Vector3.UP * FIN_HEIGHT * width * (0.25 + 0.75 * t)
+			fin.append([base - rise * 0.35, Vector2(t, 0.05)])
+			fin.append([base + rise, Vector2(t, 1.0)])
+		for k in [0, 1, 3, 0, 3, 2]:
+			st.set_color(color)
+			st.set_uv(fin[k][1])
+			st.add_vertex(fin[k][0])
 	return st.commit()
