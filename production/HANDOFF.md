@@ -90,7 +90,9 @@
   627 tests verts, captures `production/qa/evidence/severe-arene-*-2026-11-12.png`.
 
 ## En cours
-- Aucune tâche réservée.
+- 2026-11-12 nuit (Claude, branche `claude/dev-2026-11-12`, partie de `claude/2026-11-12-severe-astrale`) : fin des epics MVP
+  (Héros & compétences, Écran d'amélioration, Sons & musique, Profil, Menus & hub, HUD 006-007) puis systèmes Vertical Slice
+  (mutateurs, événements, monnaies/méta, boss adaptatifs, tutoriel, arène procédurale).
 
 ## Prochaine étape
 - Tester une partie complète avec chacun des quatre héros pour ajuster le rythme, les ressources de forge et la difficulté des boss après cette intégration.
