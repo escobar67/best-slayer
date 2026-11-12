@@ -131,3 +131,24 @@ func test_flash_alpha_decays_to_zero() -> void:
 	assert_float(M.flash_alpha(0.0, 0.3)).is_equal(1.0)
 	assert_float(M.flash_alpha(0.15, 0.3)).is_equal_approx(0.5, 0.0001)
 	assert_float(M.flash_alpha(0.4, 0.3)).is_equal(0.0)
+
+
+## Story hud-006 (R7, CA-08) : bilan de fin.
+func test_end_summary_time_defeat_lists_cause_and_stats() -> void:
+	var s := M.end_summary(false, "time", 754.0, 120, 9, 7, 4321)
+	assert_str(s["title"]).is_equal("DÉFAITE")
+	assert_str(s["cause"]).is_equal("Temps écoulé")
+	assert_array(s["lines"]).is_equal(["Temps : 12:34", "Kills : 120", "Niveau : 9", "Vague atteinte : 7",
+		"Dégâts infligés : 4321"])
+
+
+func test_end_summary_victory_has_no_cause_and_damage_is_optional() -> void:
+	var s := M.end_summary(true, "", 600.0, 10, 3, 8)
+	assert_str(s["title"]).is_equal("VICTOIRE")
+	assert_str(s["cause"]).is_empty()
+	assert_int((s["lines"] as Array).size()).is_equal(4)
+
+
+func test_end_summary_maps_server_reasons() -> void:
+	assert_str(M.end_summary(false, "abandoned", 1.0, 0, 1, 1)["cause"]).is_equal("Partie abandonnée")
+	assert_str(M.end_summary(false, "no_lives", 1.0, 0, 1, 1)["cause"]).is_equal("Plus de réapparition")

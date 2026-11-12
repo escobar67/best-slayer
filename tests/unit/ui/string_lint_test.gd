@@ -40,7 +40,7 @@ static func displayable_literals(source: String) -> Array[String]:
 			if not (text.contains(" ") or accent.search(text) != null or shouting.search(text) != null):
 				continue
 			var before := raw_line.substr(0, m.get_start()).strip_edges()
-			if before.ends_with("tr(") or before.ends_with("tr_n("):
+			if before.ends_with("tr(") or before.ends_with("tr_n(") or before.ends_with("_t("):
 				continue
 			out.append(text)
 	return out

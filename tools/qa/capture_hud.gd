@@ -97,6 +97,17 @@ func _pause_menu() -> Node:
 		return n.get_script() != null and str(n.get_script().resource_path).ends_with("pause_menu.gd"))[0]
 
 
+## Écran de fin (story hud-006, CA-08) : défaite par temps écoulé à la vague 7.
+func _scenario_end() -> void:
+	wm.call("_start_next_wave")
+	await _wait(20)
+	_keep_alive()
+	wm.set("current_wave", 7)
+	(wm.get("server") as Node).call("lose", "time")
+	await _wait(60)   # fondu de l'illustration de fin
+	await _shot("hud-end-%s.png" % DATE)
+
+
 ## Pause en pleine vague (story menus-et-hub-004, CA-06) : « Suspendre » grisé.
 func _scenario_pause() -> void:
 	wm.call("_start_next_wave")
