@@ -1,6 +1,6 @@
 # Epics Index
 
-Last Updated: 2026-11-11
+Last Updated: 2026-11-12
 Engine: Godot 4.7
 
 | Epic | Layer | System | GDD | Stories | Status |
@@ -19,7 +19,7 @@ Engine: Godot 4.7
 | Vagues & apparitions | Feature | Vagues & apparitions | vagues-et-apparitions.md | 6 stories (6 complètes) | Ready |
 | Boss scriptés | Feature | Boss scriptés | boss-scriptes.md | 6 stories (6 complètes) | Ready |
 | Feedback & juice | Presentation | Feedback & juice | feedback-et-juice.md | 4 stories (4 complètes) | Ready |
-| HUD de combat | Presentation | HUD de combat | hud-de-combat.md | 7 stories (5 complètes ; 006 écrans de fin, 007 échelle/opacité à faire) | Ready |
+| HUD de combat | Presentation | HUD de combat | hud-de-combat.md | 7 stories (6 complètes ; 007 échelle/opacité à faire) | Ready |
 | Écran d'amélioration | Presentation | Écran d'amélioration | ecran-d-amelioration.md | Not yet created (code livré : `levelup_ui.gd`) | Ready |
 | Menus & interface du hub | Presentation | Menus & interface du hub | menus-et-hub.md | 5 stories (4 livrées ; 004 à valider en jeu ; 005 bloquée, TR-menus-002 sans ADR) | Ready |
 | Sons & musique | Presentation | Sons & musique | sons-et-musique.md | Not yet created (musique locale de test seulement) | Ready |

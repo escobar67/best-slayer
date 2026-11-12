@@ -88,6 +88,18 @@
   de braise, éclairs rasants et colonne reliant Sévère au sol ; lueur discrète quand elle s'élève et se pose
   (`roster_kit.gd` > `severe_air_cast_begin`, `severe_plunge`, `severe_lift_fx`). Robe moins éclaircie (×1,1).
   627 tests verts, captures `production/qa/evidence/severe-arene-*-2026-11-12.png`.
+- 2026-11-12 (Claude, branche `claude/2026-11-12-ecrans-de-fin`, **commits poussés, PR ouverte, non fusionnée**) : story
+  `hud-de-combat/story-006` terminée — écrans de fin Victoire / Défaite (`src/ui/hud_end_screen.gd`, branché dans `hud.gd`) :
+  illustration, titre, cause (« Temps écoulé », « Plus de réapparition », « Partie abandonnée »), bilan en colonnes
+  (temps, kills, niveau, vague atteinte), boutons Rejouer (Entrée) et Retour au hub (Échap), clavier / manette / souris.
+  Décisions prises seul, à valider : verrou des boutons (`hud.json` > `end_screen_lock*` : 0,8 s puis calme de 0,35 s,
+  2,5 s au plus) parce que saut et « valider » partagent Espace / A ; plus aucune offre d'amélioration après la fin
+  (`levelup_ui.gd` > `_match_over`) ; `data_version` 2 → 3. Test de Codex adapté sans en changer l'intention :
+  `wave_transition_test.gd` lit « VICTOIRE » sur l'écran de fin et vérifie que la bannière reste éteinte.
+  643 tests verts (Godot 4.7.2 Linux, dans la session cloud), captures `production/qa/evidence/hud-end-*-2026-11-12.png`
+  (`tools/qa/capture_hud.gd -- end_victory | end_defeat`). À valider en jeu : durée du verrou, lisibilité, manette.
+  Constats hors lot : les tests d'intégration qui terminent une partie écrivent dans le vrai profil du joueur quand on
+  les lance sur le PC (parties fictives, meilleur temps) ; focus et survol des boutons ont le même cadre dans tout le thème.
 
 ## En cours
 - Aucune tâche réservée.
@@ -95,6 +107,8 @@
 ## Prochaine étape
 - Tester une partie complète avec chacun des quatre héros pour ajuster le rythme, les ressources de forge et la difficulté des boss après cette intégration.
 - Les anciens tests en attente sont tous réactivés dans `tests/` ; détails et captures dans `production/qa/integration-gameplay-2026-11-11.md`.
+- Suite côté Claude : `hud-de-combat/story-007` (taille et opacité du HUD, avec les curseurs dans les Options), puis effets
+  propres à Brèche et Demain-9, puis décor 3D de l'arène dans la direction « Cour des Astres Morts ».
 
 ## Ne pas toucher sans en parler
 - `assets/models/`, `assets/animations/`, `design/art/animation-workshop/` (travail visuel et d'animation de Codex).

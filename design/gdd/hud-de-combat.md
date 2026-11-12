@@ -14,7 +14,7 @@ verified-by: Juan David
 
 > **Status**: Approved
 > **Author**: Juan David + Claude (mode lean)
-> **Last Updated**: 2026-11-08
+> **Last Updated**: 2026-11-12 (R7 : verrou des écrans de fin, décision prise par Claude en session autonome, à valider)
 > **Last Verified**: 2026-11-08
 > **Implements Pillar**: Pilier 1 — Facile à prendre en main (l'essentiel se lit d'un coup d'œil)
 
@@ -58,7 +58,10 @@ ultime presque plein.
 6. **Lecture des changements** : la barre de vie montre la perte en deux temps (partie perdue en blanc qui fond en 0,4 s) ;
    les gains d'XP font briller la barre.
 7. **Écrans de fin** (existe) : *Victoire* / *Défaite* avec temps, kills, niveau, vague atteinte, cause (ex. « Temps écoulé »),
-   boutons **Rejouer** (Entrée) et **Hub**.
+   boutons **Rejouer** (Entrée) et **Hub** (Échap). Les boutons ne répondent qu'après un court **verrou** pendant lequel
+   l'écran apparaît en fondu : saut et « valider » partagent la même touche (Espace, bouton A), un appui lancé en combat
+   ne doit pas relancer la partie avant qu'on ait vu le bilan (tant que le joueur martèle une touche, le verrou tient,
+   avec un plafond). Le focus part sur Rejouer. Aucune offre d'amélioration ne s'ouvre après la fin.
 8. **Mise à l'échelle et options** : taille du HUD 75 – 125 %, opacité 50 – 100 % ; textes lisibles à 1080p sur un écran de 24".
 9. **Lisibilité des couleurs** : vie verte → jaune → rouge ; jamais l'information par la couleur seule (formes, icônes, chiffres).
 
@@ -107,6 +110,8 @@ l'icône pleine et barrée tant qu'elle n'est pas revenue.
 | Fonte de la vie perdue | 0,4 s | 0,2 – 0,8 |
 | Taille / opacité du HUD | 100 % / 100 % | 75 – 125 / 50 – 100 |
 | Affichage des barres ennemies | après coup ou Élite | toujours / après coup |
+| Verrou des écrans de fin (`hud.json` > `end_screen_lock`) | 0,8 s | 0,3 – 1,5 (plus court : relances accidentelles ; plus long : attente ressentie) |
+| Calme exigé après un appui / verrou maximal (`end_screen_lock_quiet`, `end_screen_lock_max`) | 0,35 s / 2,5 s | 0,2 – 0,6 / 1,5 – 4 |
 
 ## Visual/Audio Requirements
 
