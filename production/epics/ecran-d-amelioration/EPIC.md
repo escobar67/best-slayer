@@ -3,8 +3,8 @@
 > **Layer**: Presentation
 > **GDD**: design/gdd/ecran-d-amelioration.md
 > **Architecture Module**: Écran d'amélioration (UI)
-> **Status**: Ready
-> **Stories**: Not yet created — run `/create-stories ecran-d-amelioration`
+> **Status**: In Progress
+> **Stories**: 4 (voir ci-dessous)
 
 ## Overview
 
@@ -23,6 +23,15 @@ C'est la vitrine du système Objets & raretés : il affiche l'offre, envoie le c
 |-------|-------------|--------------|
 | TR-amelioration-001 | Choix et relance envoyés comme requêtes serveur ; confirmation attendue (≤ 100 ms visée) | ADR-0006 ✅ |
 | TR-amelioration-002 | Pause à l'ouverture en solo ; offre en attente sans pause en multijoueur | ADR-0011 ✅ |
+
+## Stories
+
+| # | Story | Type | Status |
+|---|---|---|---|
+| 001 | [Modèle pur de l'écran](story-001-modele-de-l-ecran.md) | Logic | Complete |
+| 002 | [Demandes au serveur, pause solo, file](story-002-demandes-serveur-et-pause.md) | Integration | Ready |
+| 003 | [Cartes : Uniques, étiquettes, manette](story-003-cartes-uniques-et-manette.md) | UI | Ready |
+| 004 | [Offres en attente (multijoueur)](story-004-offres-en-attente.md) | Integration | Ready |
 
 ## Definition of Done
 
