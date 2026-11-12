@@ -2,7 +2,8 @@
 	"schema_version": 1,
 	"id": "fantassin",
 	"name": "Le Fantassin Rouillé",
-	"role": "combattant",
+	"role": "Combattant",
+	"role_id": "combattant",
 	"stats": {
 		"max_health": 100.0,
 		"move_speed": 7.0,
@@ -10,6 +11,7 @@
 		"dash_cooldown": 0.7
 	},
 	"attack": {
+		"name": "Combo d'épée",
 		"combo_damage": [
 			10.0,
 			10.0,
@@ -57,6 +59,7 @@
 		"recover_ticks": 14
 	},
 	"skill": {
+		"name": "Lame boomerang",
 		"cooldown": 4.0,
 		"catch_refund": 0.5,
 		"damage": 12.0,
@@ -65,6 +68,7 @@
 		"return_cut_bonus": 6.0
 	},
 	"passive": {
+		"name": "Rouille mordante",
 		"max_marks": 3,
 		"mark_duration": 4.0,
 		"rip_damage_per_mark": 8.0,
@@ -73,6 +77,7 @@
 		"burst_radius": 2.0
 	},
 	"ultimate": {
+		"name": "Tempête de ferraille",
 		"charge_max": 100.0,
 		"gain_hit": 0.5,
 		"gain_kill": 1.0,

@@ -21,6 +21,7 @@ const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const RosterKit := preload("res://src/gameplay/player/roster_kit.gd")
 const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
 const UltimateGauge := preload("res://src/gameplay/player/ultimate_gauge.gd")
+const HeroKit := preload("res://src/gameplay/player/hero_kit.gd")
 
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
 @export var hero_id := "fantassin"
@@ -982,31 +983,35 @@ func _trigger_chain() -> void:
 # --- Compétence : Lame boomerang ----------------------------------------------
 
 func _skill_cooldown_total() -> float:
-	return skill_cooldown * stat("skill_cooldown_mult")
+	return HeroKit.skill_cooldown(skill_cooldown, stat("skill_cooldown_mult"))
+
+
+## État commun soumis aux règles de lancer (HeroKit) : le serveur décide, un client ne consomme rien (TR-heros-002).
+func _kit_state(extra: Dictionary) -> Dictionary:
+	var state := {"authority": Rng.is_authority(), "dead": _dead, "stunned": _stagger_ticks > 0}
+	state.merge(extra, true)
+	return state
 
 
 func _use_skill() -> void:
-	if _dead or _stagger_ticks > 0 or _breche_locked() or _severe_casting() or (hero_id == "breche" and is_dashing):
+	var recast: bool = _roster_kit.has_recast() if _roster_kit else _has_boomerang_out()
+	if HeroKit.skill_refusal(_kit_state({"cooldown_left": _skill_cooldown_left, "recast": recast,
+			"locked": _breche_locked() or _severe_casting() or (hero_id == "breche" and is_dashing)})) != HeroKit.OK:
 		return
 	if _roster_kit:
-		var recast: bool = _roster_kit.has_recast()
-		if not recast and _skill_cooldown_left > 0.0:
-			return
 		var aim := Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
 		_roster_kit.use_skill(aim)
 		if not recast:
 			_skill_cooldown_left = _skill_cooldown_total()
 		skill_used.emit()
 		return
-	if _has_boomerang_out():
+	if recast:
 		for i in _boomerangs.size():
 			var b = _boomerangs[i]
 			if is_instance_valid(b):
 				var recalled: bool = b.call("recall")
 				if i == 0 and recalled:
 					_manual_recall = true
-		return
-	if _skill_cooldown_left > 0.0:
 		return
 	var dir := Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
 	_manual_recall = false
@@ -1572,8 +1577,8 @@ func _on_combat_interrupted(_target: Object, source: Object) -> void:
 
 
 func _use_ultimate() -> void:
-	if _dead or _stagger_ticks > 0 or _ult_windup_left >= 0.0 or not _ult.is_full() \
-			or _breche_locked() or (hero_id in ["breche", "severe"] and (is_dashing or _plunging or _strike_ticks_left > 0)):
+	if HeroKit.ultimate_refusal(_kit_state({"gauge_full": _ult.is_full(), "casting": _ult_windup_left >= 0.0,
+			"locked": _breche_locked() or (hero_id in ["breche", "severe"] and (is_dashing or _plunging or _strike_ticks_left > 0))})) != HeroKit.OK:
 		return
 	var u: Dictionary = hero.get("ultimate", {})
 	_ult.consume()

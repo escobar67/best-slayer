@@ -3,6 +3,7 @@
   "id": "severe",
   "name": "Sévère",
   "role": "Arcaniste",
+  "role_id": "arcaniste",
   "stats": {
     "max_health": 83.0,
     "move_speed": 6.5,

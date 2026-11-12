@@ -3,6 +3,7 @@
 	"id": "breche",
 	"name": "Brèche",
 	"role": "Rempart",
+	"role_id": "rempart",
 	"stats": {
 		"max_health": 165.0,
 		"move_speed": 5.9,

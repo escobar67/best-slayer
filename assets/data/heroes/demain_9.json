@@ -3,6 +3,7 @@
   "id": "demain_9",
   "name": "Demain-9",
   "role": "Assassine",
+  "role_id": "assassin",
   "stats": {
     "max_health": 76.0,
     "move_speed": 8.35,
