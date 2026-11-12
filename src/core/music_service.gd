@@ -1,16 +1,25 @@
 extends Node
-## Musique adaptative (autoload « Music ») : 3 couches synchronisées par thème, volumes pilotés par MusicModel.
-## Purement présentation : lit l'état de la partie (MatchServer), n'écrit rien dans le gameplay.
+## Musique adaptative (autoload « Music », GDD Sons & musique R9, F1 ; ADR-0013) : 3 couches synchronisées par thème,
+## volumes pilotés par MusicModel (pur, testé) à partir de l'intensité F1 lissée.
+## Purement présentation : lit l'état de la partie (MatchServer, WaveManager, héros), n'écrit rien dans le gameplay.
+## Repli : un thème sans ses 3 couches joue sa piste unique `<thème>.ogg|wav` ; sans rien, on se replie sur
+## l'arène (hub, boss) ou on se tait proprement.
 
 const Model := preload("res://src/core/music_model.gd")
+const GameData := preload("res://src/core/game_data.gd")
 const BUS := "Musique"
 const SILENT_DB := -80.0
 
-var _players: Dictionary = {}   # theme -> Array[AudioStreamPlayer] (3)
-var _vol: Dictionary = {}       # theme -> Array[float] volume linéaire courant
+## theme -> {"mode": "layers"|"single"|"none", "players": Array[AudioStreamPlayer], "vol": Array[float]}
+var _themes: Dictionary = {}
 var _current_theme := ""
 var _target_layers: Array = [0.0, 0.0, 0.0]
+## Intensité F1 lissée (0..1) et brute (dernière mesure)
+var intensity := 0.0
+var raw_intensity := 0.0
 var enabled := true
+## Forçage par set_target(…, true) (tests, cinématiques) : la partie n'est plus suivie tant qu'il est actif
+var _manual := false
 
 
 ## Musique temporaire locale : si ce fichier existe (dossier ignoré par Git), il remplace toute la musique
@@ -21,6 +30,7 @@ var _override: AudioStreamPlayer
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Model.configure(GameData.get_domain("audio").get("music", {}))
 	set_process(true)
 	if DisplayServer.get_name() == "headless":
 		return
@@ -36,19 +46,32 @@ func _ready() -> void:
 			_override.play()
 
 
-## Force un thème et des couches (hub, menus, tests).
-func set_target(theme: String, layers: Array) -> void:
-	_ensure_theme(theme)
-	_current_theme = theme
+## Fixe un thème et des couches pour l'image en cours (hub, tests). Le suivi de la partie reprend la main à l'image
+## suivante, sauf si `manual` est vrai (tests, cinématiques) : alors jusqu'à `follow_match()`.
+func set_target(theme: String, layers: Array, manual := false) -> void:
+	_manual = manual
+	_current_theme = _playable_theme(theme)
 	_target_layers = layers.duplicate()
+
+
+func follow_match() -> void:
+	_manual = false
 
 
 func current_theme() -> String:
 	return _current_theme
 
 
+## Volume linéaire courant d'une couche (0 si le thème n'est pas chargé).
 func volume_of(theme: String, layer: int) -> float:
-	return float((_vol.get(theme, [0.0, 0.0, 0.0]) as Array)[layer])
+	if not _themes.has(theme):
+		return 0.0
+	return float((_themes[theme]["vol"] as Array)[layer])
+
+
+## Mode de lecture d'un thème : "layers", "single" ou "none".
+func mode_of(theme: String) -> String:
+	return str(_themes[theme]["mode"]) if _themes.has(theme) else ""
 
 
 func _process(delta: float) -> void:
@@ -56,29 +79,59 @@ func _process(delta: float) -> void:
 		return
 	if _override != null:
 		return   # morceau local en boucle : la musique adaptative reste muette
-	_follow_match()
-	for theme: String in _players.keys():
-		var vols: Array = _vol[theme]
+	if not _manual:
+		_follow_match(delta)
+	_apply_pause_filter(get_tree().paused)
+	var fade_theme := float(Model.setting("theme_fade_s"))
+	for theme: String in _themes.keys():
+		var t: Dictionary = _themes[theme]
+		var vols: Array = t["vol"]
 		var any_audible := false
 		for i in Model.LAYER_COUNT:
 			var target := float(_target_layers[i]) if theme == _current_theme else 0.0
-			vols[i] = Model.step_volume(float(vols[i]), target, delta)
-			var p: AudioStreamPlayer = _players[theme][i]
-			p.volume_db = SILENT_DB if vols[i] <= 0.001 else linear_to_db(float(vols[i]))
+			vols[i] = Model.step_volume(float(vols[i]), target, delta, -1.0 if theme == _current_theme else fade_theme)
 			any_audible = any_audible or vols[i] > 0.001
+		_apply_volumes(t)
 		if not any_audible and theme != _current_theme:
-			for p: AudioStreamPlayer in _players[theme]:
+			for p: AudioStreamPlayer in t["players"]:
 				p.stop()
 
 
-func _follow_match() -> void:
-	var server := get_tree().current_scene.get_node_or_null("MatchServer") if get_tree().current_scene else null
+## Pause solo (Edge Cases) : la musique continue, étouffée par le passe-bas du bus Musique (default_bus_layout.tres)
+## plutôt que coupée. Renvoie l'état appliqué.
+func _apply_pause_filter(paused: bool) -> bool:
+	var bus := AudioServer.get_bus_index(BUS)
+	if bus < 0:
+		return false
+	for i in AudioServer.get_bus_effect_count(bus):
+		if AudioServer.get_bus_effect(bus, i) is AudioEffectLowPassFilter:
+			if AudioServer.is_bus_effect_enabled(bus, i) != paused:
+				AudioServer.set_bus_effect_enabled(bus, i, paused)
+			return paused
+	return false
+
+
+func _apply_volumes(t: Dictionary) -> void:
+	var vols: Array = t["vol"]
+	var players: Array = t["players"]
+	# Compensation du bus + ducking pendant un télégraphe de boss (R2, CA-03)
+	var trim := (Audio.bus_trim_db(BUS) + Audio.duck_db()) if Audio != null else 0.0
+	if str(t["mode"]) == "single":
+		var v := Model.single_volume(vols)
+		(players[0] as AudioStreamPlayer).volume_db = SILENT_DB if v <= 0.001 else linear_to_db(v) + trim
+		return
+	for i in players.size():
+		var p: AudioStreamPlayer = players[i]
+		p.volume_db = SILENT_DB if vols[i] <= 0.001 else linear_to_db(float(vols[i])) + trim
+
+
+func _follow_match(delta: float) -> void:
+	var scene := get_tree().current_scene
+	var server := scene.get_node_or_null("MatchServer") if scene else null
 	if server == null:
-		# Menus / hub : ambiance seule
-		if _current_theme != Model.ARENA_THEME:
-			_ensure_theme(Model.ARENA_THEME)
-		_current_theme = Model.ARENA_THEME
-		_target_layers = [0.8, 0.0, 0.0]
+		var menu := Model.targets("MENU", 0.0)
+		_current_theme = _playable_theme(menu["theme"])
+		_target_layers = menu["layers"]
 		return
 	var phase_names: Array = server.get_script().get_script_constant_map()["Phase"].keys()
 	var phase: String = phase_names[int(server.get("phase"))]
@@ -88,42 +141,69 @@ func _follow_match() -> void:
 		boss_id = str(boss.get("boss_id"))
 	var hero := get_tree().get_first_node_in_group("player")
 	var dead: bool = hero != null and bool(hero.get("_dead"))
-	var t := Model.targets(phase, get_tree().get_nodes_in_group("enemy").size(), boss_id, dead)
-	if t["theme"] != _current_theme:
-		_ensure_theme(t["theme"])
-	_current_theme = t["theme"]
+	var hp_ratio := 1.0
+	if hero != null and float(hero.get("max_health")) > 0.0:
+		hp_ratio = float(hero.get("health")) / float(hero.get("max_health"))
+	var wm := scene.get_node_or_null("WaveManager")
+	var max_alive := int(wm.call("max_alive")) if wm != null and wm.has_method("max_alive") else 30
+	var wave := int(wm.get("current_wave")) if wm != null else 0
+	raw_intensity = Model.intensity(get_tree().get_nodes_in_group("enemy").size(), max_alive, hp_ratio, wave)
+	intensity = Model.smooth(intensity, raw_intensity, delta)
+	var t := Model.targets(phase, intensity, boss_id, dead)
+	_current_theme = _playable_theme(t["theme"])
 	_target_layers = t["layers"]
 
 
+## Thème réellement jouable : lui-même s'il a des fichiers, sinon l'arène, sinon "" (silence propre).
+func _playable_theme(theme: String) -> String:
+	_ensure_theme(theme)
+	if mode_of(theme) != "none":
+		return theme
+	if theme != Model.ARENA_THEME:
+		_ensure_theme(Model.ARENA_THEME)
+		if mode_of(Model.ARENA_THEME) != "none":
+			return Model.ARENA_THEME
+	return ""
+
+
 func _ensure_theme(theme: String) -> void:
-	if _players.has(theme):
+	if theme == "":
+		return
+	if _themes.has(theme):
 		_start_if_stopped(theme)
 		return
+	var res := Model.resolve_files(theme, func(p: String) -> bool: return ResourceLoader.exists(p))
 	var list: Array = []
-	for i in Model.LAYER_COUNT:
+	for path: String in res["files"]:
 		var p := AudioStreamPlayer.new()
 		p.bus = BUS if AudioServer.get_bus_index(BUS) >= 0 else "Master"
 		p.volume_db = SILENT_DB
-		var path := Model.layer_path(theme, i)
-		if ResourceLoader.exists(path):
-			var wav := load(path) as AudioStreamWAV
-			if wav != null:
-				wav = wav.duplicate() as AudioStreamWAV
-				wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-				wav.loop_begin = 0
-				wav.loop_end = int(wav.get_length() * wav.mix_rate)
-				p.stream = wav
+		p.stream = _looped(load(path))
 		add_child(p)
 		list.append(p)
-	_players[theme] = list
-	_vol[theme] = [0.0, 0.0, 0.0]
+	_themes[theme] = {"mode": res["mode"], "players": list, "vol": [0.0, 0.0, 0.0]}
 	_start_if_stopped(theme)
 
 
-## Les 3 couches démarrent ensemble (même instant) pour rester synchronisées.
+## Copie du flux réglée pour boucler (WAV : boucle avant sur toute la durée ; OGG / MP3 : `loop`).
+static func _looped(stream: AudioStream) -> AudioStream:
+	if stream is AudioStreamWAV:
+		var wav := (stream as AudioStreamWAV).duplicate() as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = int(wav.get_length() * wav.mix_rate)
+		return wav
+	if stream != null and "loop" in stream:
+		var copy := stream.duplicate()
+		copy.set("loop", true)
+		return copy
+	return stream
+
+
+## Les couches d'un thème démarrent ensemble (même instant) pour rester synchronisées.
 func _start_if_stopped(theme: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	for p: AudioStreamPlayer in _players[theme]:
+	for p: AudioStreamPlayer in _themes[theme]["players"]:
 		if p.stream != null and not p.playing:
 			p.play()

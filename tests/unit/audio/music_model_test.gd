@@ -1,41 +1,93 @@
+# Musique adaptative (GDD Sons & musique R9, F1, CA-05 ; story sons-et-musique-004).
 extends GdUnitTestSuite
 
 const M := preload("res://src/core/music_model.gd")
 
 
-func test_arena_layers_follow_enemy_count() -> void:
-	var calm := M.targets("WAVE", 0)
-	assert_array(calm["layers"]).is_equal([1.0, 0.0, 0.0])
-	var busy := M.targets("WAVE", 40)
-	assert_array(busy["layers"]).is_equal([1.0, 1.0, 1.0])
-	assert_str(busy["theme"]).is_equal("arena")
-	var mid := M.targets("WAVE", 5)
-	assert_float(mid["layers"][1]).is_equal_approx(0.5, 0.001)
-	assert_float(mid["layers"][2]).is_equal(0.0)
+func before_test() -> void:
+	M.configure({})
 
 
-func test_each_boss_has_its_theme() -> void:
+func after() -> void:
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/audio.json"))
+	M.configure(cfg.get("music", {}))
+
+
+func test_ca05_intensity_20_of_30_half_hp_wave_10_is_058_with_base_and_drums() -> void:
+	var i := M.intensity(20, 30, 0.5, 10)
+	assert_float(i).is_equal_approx(0.583, 0.001)
+	assert_array(M.layers_for(i)).is_equal([1.0, 1.0, 0.0])
+	assert_array(M.targets("WAVE", i)["layers"]).is_equal([1.0, 1.0, 0.0])
+
+
+func test_intensity_is_clamped_and_thresholds_open_layers() -> void:
+	assert_float(M.intensity(0, 30, 1.0, 0)).is_equal(0.0)
+	assert_float(M.intensity(90, 30, 0.0, 99)).is_equal(1.0)
+	assert_float(M.intensity(5, 0, 1.0, 0)).is_equal(0.0)
+	assert_array(M.layers_for(0.34)).is_equal([1.0, 0.0, 0.0])
+	assert_array(M.layers_for(0.35)).is_equal([1.0, 1.0, 0.0])
+	assert_array(M.layers_for(0.7)).is_equal([1.0, 1.0, 1.0])
+
+
+func test_intensity_smoothing_takes_about_two_seconds() -> void:
+	var i := 0.0
+	for f in 60:
+		i = M.smooth(i, 1.0, 1.0 / 60.0)
+	assert_float(i).is_between(0.35, 0.45)  # 1 s ≈ 1 − e^(−0,5)
+	for f in 300:
+		i = M.smooth(i, 1.0, 1.0 / 60.0)
+	assert_float(i).is_greater(0.9)
+
+
+func test_each_boss_has_its_theme_and_menu_uses_hub_base_only() -> void:
 	for id in ["contremaitre", "grand_recycleur", "mere_crachat"]:
-		var t := M.targets("BOSS", 3, id)
+		var t := M.targets("BOSS", 0.0, id)
 		assert_str(t["theme"]).is_equal("boss_" + id)
 		assert_array(t["layers"]).is_equal([1.0, 1.0, 1.0])
-	assert_str(M.targets("BOSS", 0, "inconnu")["theme"]).is_equal("arena")
+	assert_str(M.targets("BOSS", 0.0, "inconnu")["theme"]).is_equal("arena")
+	var menu := M.targets("MENU", 1.0)
+	assert_str(menu["theme"]).is_equal("hub")
+	assert_array(menu["layers"]).is_equal([0.8, 0.0, 0.0])
 
 
-func test_over_is_silent_and_dead_hero_drops_combat() -> void:
-	assert_array(M.targets("OVER", 50)["layers"]).is_equal([0.0, 0.0, 0.0])
-	var d := M.targets("WAVE", 40, "", true)
+func test_over_is_silent_and_dead_hero_drops_brass() -> void:
+	assert_array(M.targets("OVER", 1.0)["layers"]).is_equal([0.0, 0.0, 0.0])
+	var d := M.targets("WAVE", 1.0, "", true)
 	assert_float(d["layers"][2]).is_equal(0.0)
 	assert_float(d["layers"][1]).is_less_equal(0.4)
 
 
-func test_step_volume_asymmetric() -> void:
-	assert_float(M.step_volume(0.0, 1.0, 0.5)).is_equal_approx(0.4, 0.001)
-	assert_float(M.step_volume(1.0, 0.0, 0.5)).is_equal_approx(0.75, 0.001)
+func test_layer_fade_lasts_one_and_a_half_seconds_and_theme_fade_two() -> void:
+	assert_float(M.step_volume(0.0, 1.0, 0.75)).is_equal_approx(0.5, 0.001)
+	assert_float(M.step_volume(1.0, 0.0, 1.5)).is_equal(0.0)
+	assert_float(M.step_volume(1.0, 0.0, 1.0, 2.0)).is_equal_approx(0.5, 0.001)
 	assert_float(M.step_volume(0.95, 1.0, 1.0)).is_equal(1.0)
 
 
-func test_all_theme_files_exist() -> void:
+func test_resolve_prefers_three_layers_then_single_track_then_none() -> void:
+	var have := {}
+	var exists := func(p: String) -> bool: return have.has(p)
+	assert_str(M.resolve_files("hub", exists)["mode"]).is_equal("none")
+	have[M.MUSIC_DIR + "hub.ogg"] = true
+	var single := M.resolve_files("hub", exists)
+	assert_str(single["mode"]).is_equal("single")
+	assert_array(single["files"]).is_equal([M.MUSIC_DIR + "hub.ogg"])
+	for i in 3:
+		have[M.layer_path("hub", i, "ogg" if i == 0 else "wav")] = true
+	var layers := M.resolve_files("hub", exists)
+	assert_str(layers["mode"]).is_equal("layers")
+	assert_str(str(layers["files"][0])).ends_with("hub_0.ogg")
+	assert_float(M.single_volume([0.2, 0.9, 0.0])).is_equal(0.9)
+
+
+func test_configuration_comes_from_audio_json() -> void:
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/audio.json"))
+	M.configure(cfg["music"])
+	assert_array(M.setting("thresholds")).is_equal([0.35, 0.7])
+	assert_float(float(M.setting("layer_fade_s"))).is_equal(1.5)
+
+
+func test_all_shipped_themes_have_their_three_layers() -> void:
 	for theme in M.all_themes():
-		for i in M.LAYER_COUNT:
-			assert_bool(FileAccess.file_exists(M.layer_path(theme, i))).is_true()
+		var res := M.resolve_files(theme, func(p: String) -> bool: return FileAccess.file_exists(p))
+		assert_str(res["mode"]).override_failure_message(theme).is_equal("layers")

@@ -3,8 +3,8 @@
 > **Layer**: Presentation
 > **GDD**: design/gdd/sons-et-musique.md
 > **Architecture Module**: Audio (autoload)
-> **Status**: Ready
-> **Stories**: Not yet created — run `/create-stories sons-et-musique`
+> **Status**: Complete
+> **Stories**: 5 (voir ci-dessous)
 
 ## Overview
 
@@ -29,6 +29,16 @@ Le système fournit : des **bus** de mixage (Général, Musique, Effets, Voix, I
 
 - TR-sons-001 : couverture partielle, détail à fixer dans une story
 - TR-sons-002 : aucun ADR (voir `architecture.md`, Required ADRs)
+
+## Stories
+
+| # | Story | Type | Status |
+|---|---|---|---|
+| 001 | [Bus de mixage](story-001-bus-de-mixage.md) | Integration | Complete |
+| 002 | [Gestionnaire de voix](story-002-gestionnaire-de-voix.md) | Logic | Complete |
+| 003 | [Événements reliés au Feedback](story-003-evenements-et-feedback.md) | Integration | Complete |
+| 004 | [Musique adaptative](story-004-musique-adaptative.md) | Logic | Complete |
+| 005 | [Ducking et pause](story-005-ducking-et-pause.md) | Integration | Complete |
 
 ## Definition of Done
 

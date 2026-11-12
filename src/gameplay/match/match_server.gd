@@ -10,6 +10,9 @@ const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const RunForge := preload("res://src/gameplay/match/run_forge.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
+const RerollState := preload("res://src/gameplay/items/reroll_state.gd")
+const OfferLedger := preload("res://src/gameplay/items/offer_ledger.gd")
+const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 
 signal phase_changed(phase: int)
 signal kills_changed(kills: int)
@@ -20,6 +23,8 @@ signal hero_respawned(hero: Node3D)
 signal respawns_changed(respawns_left: int)
 signal match_ended(outcome: int, result: String, reason: String)
 signal forge_changed
+## Réponse à une demande d'offre (choix ou relance) : `accepted` faux = refus (`reason`).
+signal offer_request_resolved(slot: int, offer_id: int, kind: String, accepted: bool, reason: String)
 
 enum Phase { PREP, WAVE, BREAK, BOSS, OVER }
 
@@ -43,8 +48,16 @@ var result := ""          # "won" | "lost" | "abandoned"
 var defeat_reason := ""
 ## Vrai tant qu'une offre d'objets est ouverte : le délai de réapparition est alors gelé (F2)
 var offer_open := false
-## Relances d'offres d'objets (GDD Objets R3) : compteur côté serveur, flux loot_reroll:<emplacement>
-var rerolls_used := 0
+## Relances d'offres d'objets (GDD Objets R3) : compteur par joueur côté serveur (RerollState), flux loot_reroll:<emplacement>
+var rerolls := RerollState.new(int(GameData.get_domain("progression").get("rerolls_per_game", 3)))
+## Relances consommées par le joueur 1 (compatibilité : suspension, vagues)
+var rerolls_used: int:
+	get:
+		return rerolls.per_game - rerolls.remaining(1)
+	set(value):
+		rerolls.set_remaining(1, rerolls.per_game - value)
+## Offres d'objets tirées par le serveur (GDD Écran d'amélioration R10) : id, objets, résolue ou non
+var offers := OfferLedger.new()
 ## Partie suspendue (solo, entre deux vagues) : plus rien n'avance, rien n'est enregistré
 var suspended := false
 ## Dégâts infligés par les héros pendant la partie (GDD Profil F3 : statistique cumulée et écran de fin)
@@ -68,7 +81,8 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int) -> void:
 	mode_cfg = (cfg.get("modes", {}) as Dictionary).get(mode, {})
 	master_seed = seed_value if seed_value != 0 else Rng.random_master_seed()
 	Rng.begin_match(master_seed)
-	rerolls_used = 0
+	rerolls.reset(rerolls_total())
+	offers = OfferLedger.new()
 	data_version = GameData.data_version
 	content_hash = GameData.content_hash
 	tick = 0
@@ -279,6 +293,7 @@ func end_match(new_outcome: int, new_result: String, reason := "") -> void:
 	result = new_result
 	defeat_reason = reason
 	set_phase(Phase.OVER)
+	offers.cancel_all()
 	var level := 0
 	var hero_id := ""
 	if not _heroes.is_empty() and is_instance_valid(_heroes[0]):
@@ -314,15 +329,84 @@ func rerolls_total() -> int:
 
 
 func rerolls_left() -> int:
-	return maxi(0, rerolls_total() - rerolls_used)
+	return rerolls.remaining(1)
 
 
 ## Consomme une relance. Refusée hors serveur ou à 0 restante.
 func try_reroll() -> bool:
-	if not Rng.is_authority() or rerolls_left() <= 0:
+	if not Rng.is_authority():
 		return false
-	rerolls_used += 1
-	return true
+	return rerolls.consume(1)
+
+
+# --- Offres d'objets (GDD Écran d'amélioration R1, R10 ; ADR-0006, ADR-0011) ------------------------
+
+## Solo = un seul héros (la pause n'existe qu'en solo).
+func is_solo() -> bool:
+	return _heroes.size() <= 1
+
+
+## Pause de la simulation (ADR-0011) : seulement en solo ; en multijoueur la demande est ignorée.
+func set_paused(on: bool) -> void:
+	if on and not is_solo():
+		return
+	get_tree().paused = on
+
+
+func _hero_for(slot: int) -> Node:
+	if slot >= 1 and slot <= _heroes.size() and is_instance_valid(_heroes[slot - 1]):
+		return _heroes[slot - 1]
+	for h in get_tree().get_nodes_in_group("player"):
+		if get_parent() != null and get_parent().is_ancestor_of(h):
+			return h
+	return null
+
+
+## Tire une offre pour le joueur `slot` (flux loot:<slot>, ou loot_reroll:<slot> pour une relance).
+func _roll_offer(slot: int, boss: bool, stream: String) -> Array:
+	var hero := _hero_for(slot)
+	if hero == null:
+		return []
+	var hero_id := str(hero.get("hero_id"))
+	var excluded: Array = ["crescent_count_add"] if hero_id == "severe" and float(hero.call("stat", "crescent_count_add")) >= 2.0 else []
+	var count := int(GameData.get_domain("progression").get("choices_per_level", 3))
+	return ItemDB.roll_choices(count, hero.get("inventory"), stream, "epique" if boss else "",
+		float(hero.call("stat", "luck")), hero_id, excluded)
+
+
+## Ouvre une offre : le serveur tire les objets et les enregistre. Renvoie {"id": int, "items": Array} (id −1 si refus).
+func open_offer(slot: int = 1, boss: bool = false) -> Dictionary:
+	if not Rng.is_authority() or outcome != MatchMath.Outcome.NONE:
+		return {"id": -1, "items": []}
+	var items := _roll_offer(slot, boss, "loot:%d" % slot)
+	return {"id": offers.register(slot, items, boss), "items": items}
+
+
+## Demande de choix (ADR-0006) : validée puis appliquée au héros. Renvoie {"ok", "reason", "item"} et émet la réponse.
+func request_offer_choice(slot: int, offer_id: int, index: int) -> Dictionary:
+	var answer := {"ok": false, "reason": "not_authority", "item": {}}
+	if Rng.is_authority() and outcome == MatchMath.Outcome.NONE:
+		answer = offers.choose(slot, offer_id, index)
+	if answer["ok"]:
+		var hero := _hero_for(slot)
+		if hero != null:
+			hero.call("add_item", answer["item"])
+	offer_request_resolved.emit(slot, offer_id, "choice", bool(answer["ok"]), str(answer["reason"]))
+	return answer
+
+
+## Demande de relance : consomme une relance et remplace les objets de l'offre. Renvoie {"ok", "reason", "items"}.
+func request_reroll(slot: int, offer_id: int) -> Dictionary:
+	var reason := "not_authority" if not Rng.is_authority() else offers.refusal(slot, offer_id)
+	if reason == "" and not rerolls.can_reroll(slot):
+		reason = "no_rerolls"
+	var items: Array = []
+	if reason == "":
+		rerolls.consume(slot)
+		items = _roll_offer(slot, offers.is_boss(offer_id), RerollState.stream_key(slot))
+		offers.replace(slot, offer_id, items)
+	offer_request_resolved.emit(slot, offer_id, "reroll", reason == "", reason)
+	return {"ok": reason == "", "reason": reason, "items": items}
 
 
 static func reroll_stream(slot: int = 1) -> String:
