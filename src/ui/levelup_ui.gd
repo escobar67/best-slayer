@@ -1,6 +1,10 @@
 extends CanvasLayer
-## Écran de montée de niveau : met le jeu en pause et propose 3 objets.
-## Touches 1 / 2 / 3 (ou clic) pour choisir, R pour relancer (nombre limité par partie).
+## Écran d'amélioration (GDD Écran d'amélioration) : présente l'offre de 3 objets à chaque montée de niveau.
+## Affichage seulement (ADR-0006) : le serveur de partie (`MatchServer`) tire l'offre, valide le choix et la relance ;
+## l'écran envoie des DEMANDES et attend la confirmation (un seul envoi à la fois). La file, le titre « (1/2) »,
+## la sélection et les textes viennent du modèle pur `levelup_model.gd`.
+## Solo : ouverture immédiate et pause par `MatchServer.set_paused` (ADR-0011). Touches 1 / 2 / 3 (ou clic) pour
+## choisir, R pour relancer (nombre limité par partie).
 
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const Fx := preload("res://src/core/fx.gd")
@@ -8,7 +12,12 @@ const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const HudModel := preload("res://src/ui/hud_model.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
-const RerollState := preload("res://src/gameplay/items/reroll_state.gd")
+const LevelupModel := preload("res://src/ui/levelup_model.gd")
+
+## Emplacement du joueur local (solo : 1)
+const SLOT := 1
+## Mesures de temps de l'écran dans la console (diagnostic du gel à l'ouverture, désactivé par défaut)
+const PROFILE := false
 
 ## Verrou anti-clic (GDD Écran d'amélioration R4) : au moins LOCK_MIN s, puis tant que le joueur clique encore
 ## (il faut LOCK_QUIET s sans appui), au plus LOCK_MAX s. Valeurs dans progression.json (offer_lock_*).
@@ -16,21 +25,28 @@ var LOCK_MIN := 0.5
 var LOCK_QUIET := 0.35
 var LOCK_MAX := 1.5
 
-## Relances : le compteur vit dans le MatchServer (autorité) ; repli local si absent (tests)
-var _local_rerolls := 3
+## Relances restantes : lues dans le MatchServer (autorité), jamais décomptées ici
 var rerolls_left: int:
 	get:
 		var srv := _server()
-		return srv.rerolls_left() if srv else _local_rerolls
+		return srv.rerolls_left() if srv else 0
+
+## État de l'écran (file, offre courante, demande en vol, sélection)
+var model := LevelupModel.new()
+
+## Compatibilité (tests, autres écrans) : offre de boss affichée et objets de l'offre courante
+var _boss_offer: bool:
+	get:
+		return model.is_open() and str(model.current.get("kind", "")) == LevelupModel.KIND_BOSS
+var _choices: Array:
+	get:
+		return model.current.get("items", []) if model.is_open() else []
+var _open: bool:
+	get:
+		return model.is_open()
 
 @onready var _player: Node = $"../Player"
-var _choices_count := 3
-var _pending := 0
-## Offres de boss en attente (rareté minimale épique)
-var _boss_pending := 0
-var _boss_offer := false
-var _open := false
-var _choices: Array = []
+var _paused_by_me := false
 var _root: Control
 var _title: Label
 var _cards: HBoxContainer
@@ -46,8 +62,6 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 10
 	var progression := GameData.get_domain("progression")
-	_local_rerolls = int(progression.get("rerolls_per_game", 3))
-	_choices_count = int(progression.get("choices_per_level", 3))
 	LOCK_MIN = float(progression.get("offer_lock_min", LOCK_MIN))
 	LOCK_QUIET = float(progression.get("offer_lock_quiet", LOCK_QUIET))
 	LOCK_MAX = float(progression.get("offer_lock_max", LOCK_MAX))
@@ -56,6 +70,13 @@ func _ready() -> void:
 	if _player:
 		_player.connect("leveled_up", _on_leveled_up)
 		_prewarm.call_deferred()
+	_connect_server.call_deferred()
+
+
+func _connect_server() -> void:
+	var srv := _server()
+	if srv != null and not srv.is_connected("match_ended", _on_match_ended):
+		srv.connect("match_ended", _on_match_ended)
 
 
 ## Préchauffage au lancement : la première montée de niveau compilait le shader du pilier de lumière, rasterisait la police
@@ -129,15 +150,11 @@ func _input(event: InputEvent) -> void:
 		return
 	var pad := event as InputEventJoypadButton
 	if pad != null and pad.pressed and pad.button_index == JOY_BUTTON_Y:
-		if _unlocked():
-			_reroll()
-			get_viewport().set_input_as_handled()
+		_reroll()
+		get_viewport().set_input_as_handled()
 		return
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
-		return
-	if not _unlocked():
-		get_viewport().set_input_as_handled()
 		return
 	match key.physical_keycode:
 		KEY_1, KEY_KP_1:
@@ -169,74 +186,97 @@ static func _is_press(event: InputEvent) -> bool:
 	return false
 
 
-## Affichage du verrou : cartes grisées et non cliquables tant que c'est verrouillé.
+## Affichage du verrou et de la demande en vol : cartes grisées et non cliquables tant que c'est verrouillé.
 func _process(_delta: float) -> void:
-	if _prof_frames > 0:
-		_prof_frames -= 1
-		print("[LVLUP] frame delta %.1f ms (process %.1f ms, physics %.1f ms)" % [_delta * 1000.0,
-			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
 	if not _open:
 		return
-	var locked := not _unlocked()
+	var locked := not _unlocked() or model.pending_request != ""
 	for c in _cards.get_children():
 		var b := c as Button
 		if b != null:
 			b.disabled = locked
 			b.modulate.a = 0.45 if locked else 1.0
 	_reroll_button.disabled = locked or rerolls_left <= 0
-	_hint.text = "Arrête de cliquer pour choisir…" if locked else HINT_TEXT
+	_hint.text = "Arrête de cliquer pour choisir…" if not _unlocked() else HINT_TEXT
 
 
-# --- PROFILAGE TEMPORAIRE (à retirer une fois le freeze trouvé) ---
 var _prof_t := 0
-var _prof_frames := 0
 
 func _prof(label: String) -> void:
+	if not PROFILE:
+		return
 	var now := Time.get_ticks_usec()
 	print("[LVLUP] %-24s +%.1f ms" % [label, float(now - _prof_t) / 1000.0])
 	_prof_t = now
 
 
-func _on_leveled_up(_level: int) -> void:
+# --- File d'offres et ouverture ---------------------------------------------------------------
+
+func _on_leveled_up(level: int) -> void:
 	_prof_t = Time.get_ticks_usec()
-	_prof_frames = 12
-	print("[LVLUP] --- montée de niveau (frame précédente : %.1f ms) ---" % (Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0))
-	_pending += 1
-	if not _open:
-		_open_next()
+	model.enqueue(LevelupModel.KIND_LEVEL, level)
+	_open_if_allowed()
 
 
 ## Récompense d'un boss de mi-parcours : une offre dont toutes les cartes sont au moins épiques.
 func open_boss_offer() -> void:
-	_boss_pending += 1
-	if not _open:
+	model.enqueue(LevelupModel.KIND_BOSS)
+	_open_if_allowed()
+
+
+## Offres en attente (HUD) : celles qui ne sont pas affichées.
+func pending_count() -> int:
+	return 0 if _open else model.pending_count()
+
+
+func _solo() -> bool:
+	var srv := _server()
+	return srv == null or bool(srv.call("is_solo"))
+
+
+func _hero_dead() -> bool:
+	return _player != null and bool(_player.get("_dead"))
+
+
+func _open_if_allowed() -> void:
+	if _open:
+		_title.text = model.title()  # « (1/2) » dès qu'une seconde offre arrive pendant la première
+		return
+	if model.pending_count() <= 0:
+		return
+	if LevelupModel.should_auto_open(_solo(), _hero_dead()):
 		_open_next()
 
 
 func _open_next() -> void:
-	_boss_offer = _boss_pending > 0
-	if _boss_offer:
-		_boss_pending -= 1
-	else:
-		_pending -= 1
-	_prof("début _open_next")
-	_open = true
+	var srv := _server()
+	if srv == null:
+		push_warning("Écran d'amélioration : aucun MatchServer, offre ignorée")
+		model.clear()
+		return
+	var entry := model.open_next(Time.get_ticks_msec())
+	if entry.is_empty():
+		return
+	var offer: Dictionary = srv.call("open_offer", SLOT, str(entry["kind"]) == LevelupModel.KIND_BOSS)
+	if int(offer.get("id", -1)) < 0:
+		model.clear()
+		return
+	model.set_items(int(offer["id"]), offer["items"])
+	_prof("open_offer (serveur)")
 	_set_offer_open(true)
-	_prof("set_offer_open")
-	get_tree().paused = true
-	_prof("paused = true")
+	if LevelupModel.should_pause(_solo()) and not get_tree().paused:
+		srv.call("set_paused", true)
+		_paused_by_me = get_tree().paused
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_prof("mouse_mode")
-	_title.text = "RÉCOMPENSE DU BOSS !" if _boss_offer else "NIVEAU %d !" % (int(_player.get("level")) - _pending)
+	_title.text = model.title()
 	_opened_ms = Time.get_ticks_msec()
 	_last_press_ms = _opened_ms
 	_is_unlocked = false
-	_roll()
-	_prof("_roll total")
+	_show_cards()
+	_prof("cartes")
 	_root.visible = true
 	_root.modulate.a = 0.0
 	create_tween().tween_property(_root, "modulate:a", 1.0, 0.15)
-	_prof("visible + tween")
 
 
 func _server() -> Node:
@@ -245,54 +285,75 @@ func _server() -> Node:
 
 ## Le délai de réapparition est gelé tant qu'une offre est ouverte (Gestion de partie F2).
 func _set_offer_open(value: bool) -> void:
-	var server := get_parent().get_node_or_null("MatchServer")
+	var server := _server()
 	if server:
 		server.set("offer_open", value)
 
 
-func _roll(stream_name := "loot:1") -> void:
-	var hero_id := str(_player.get("hero_id"))
-	var excluded_stats := ["crescent_count_add"] if hero_id == "severe" and float(_player.call("stat", "crescent_count_add")) >= 2.0 else []
-	_choices = ItemDB.roll_choices(_choices_count, _player.get("inventory"), stream_name, "epique" if _boss_offer else "", float(_player.call("stat", "luck")), hero_id, excluded_stats)
-	_prof("  roll_choices")
+func _show_cards() -> void:
 	for child in _cards.get_children():
 		child.queue_free()
-	for i in _choices.size():
-		_cards.add_child(_make_card(_choices[i], i))
-	_prof("  build 3 cartes")
+	var items: Array = _choices
+	for i in items.size():
+		_cards.add_child(_make_card(items[i], i))
 	if _cards.get_child_count() > 0:
 		(_cards.get_child(0) as Control).call_deferred("grab_focus")  # navigation manette
 	_reroll_button.text = "Relancer [R]  —  %d restante%s" % [rerolls_left, "s" if rerolls_left > 1 else ""]
 	_reroll_button.disabled = rerolls_left <= 0
 
 
+# --- Demandes au serveur (R10) ----------------------------------------------------------------
+
 func _reroll() -> void:
-	if not _unlocked():
+	if not _open or not _unlocked() or not model.begin_request("reroll", Time.get_ticks_msec()):
 		return
-	var srv := _server()
-	if srv != null:
-		if not srv.try_reroll():
-			return
-	elif _local_rerolls <= 0:
+	var answer: Dictionary = _server().call("request_reroll", SLOT, int(model.current["id"]))
+	model.end_request(Time.get_ticks_msec())
+	if not bool(answer.get("ok", false)):
 		return
-	else:
-		_local_rerolls -= 1
-	_roll("loot_reroll:1")
+	model.set_items(int(model.current["id"]), answer["items"])
+	_show_cards()
 
 
 func _pick(index: int) -> void:
 	if not _open or index >= _choices.size() or not _unlocked():
 		return
+	if not model.begin_request("choice", Time.get_ticks_msec()):
+		return  # une demande attend déjà sa confirmation : le second envoi est bloqué
+	var answer: Dictionary = _server().call("request_offer_choice", SLOT, int(model.current["id"]), index)
+	model.end_request(Time.get_ticks_msec())
+	if not bool(answer.get("ok", false)):
+		return
 	Audio.play("card_pick")
-	_player.call("add_item", _choices[index])
-	if _pending > 0 or _boss_pending > 0:
+	var more := model.close_current(Time.get_ticks_msec())
+	if more and LevelupModel.should_auto_open(_solo(), _hero_dead()):
 		_open_next()
 		return
-	_open = false
+	_close()
+
+
+func _close() -> void:
 	_set_offer_open(false)
 	_root.visible = false
-	get_tree().paused = false
+	if _paused_by_me:
+		var srv := _server()
+		if srv != null:
+			srv.call("set_paused", false)
+		else:
+			get_tree().paused = false
+	_paused_by_me = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Fin de partie pendant une offre : l'écran se ferme sans appliquer de choix (Edge Cases).
+func _on_match_ended(_outcome: int, _result: String, _reason: String) -> void:
+	var was_open := _open
+	model.clear()
+	if was_open:
+		_set_offer_open(false)
+		_root.visible = false
+		_paused_by_me = false
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _make_card(item: Dictionary, index: int) -> Button:

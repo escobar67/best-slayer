@@ -29,7 +29,7 @@ C'est la vitrine du système Objets & raretés : il affiche l'offre, envoie le c
 | # | Story | Type | Status |
 |---|---|---|---|
 | 001 | [Modèle pur de l'écran](story-001-modele-de-l-ecran.md) | Logic | Complete |
-| 002 | [Demandes au serveur, pause solo, file](story-002-demandes-serveur-et-pause.md) | Integration | Ready |
+| 002 | [Demandes au serveur, pause solo, file](story-002-demandes-serveur-et-pause.md) | Integration | Complete |
 | 003 | [Cartes : Uniques, étiquettes, manette](story-003-cartes-uniques-et-manette.md) | UI | Ready |
 | 004 | [Offres en attente (multijoueur)](story-004-offres-en-attente.md) | Integration | Ready |
 
