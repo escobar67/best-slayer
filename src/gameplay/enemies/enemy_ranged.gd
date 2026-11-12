@@ -92,7 +92,7 @@ func _fire(dir: Vector3) -> void:
 	var projectile := ProjectileScript.new() as Node3D
 	projectile.set("direction", dir)
 	projectile.set("speed", projectile_speed)
-	projectile.set("damage", damage)
+	projectile.set("damage", damage * wave_damage_scale)
 	projectile.set("damage_type", damage_type)
 	projectile.set("lifetime", float(data.get("projectile_lifetime", 4.0)))
 	projectile.set("reflect_speed_mult", float(data.get("reflect_speed_mult", 1.8)))

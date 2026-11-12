@@ -23,8 +23,8 @@ func _cost(entry: Dictionary) -> float:
 
 func test_budget_formula() -> void:
 	assert_float(director.call("budget", 1)).is_equal_approx(12.0, 0.001)
-	assert_float(director.call("budget", 8)).is_equal_approx(21.1, 0.001)
-	assert_float(director.call("budget", 20)).is_equal_approx(36.7, 0.001)
+	assert_float(director.call("budget", 8)).is_equal_approx(21.3, 0.001)   # F1b dès la vague 6
+	assert_float(director.call("budget", 20)).is_equal_approx(46.5, 0.001)
 
 
 func test_composition_spends_budget_and_respects_shares() -> void:

@@ -38,6 +38,10 @@ pousse la porte de l'arène. Pas de menus empilés : on se promène.
 
 1. **Écran titre** : Jouer (→ hub, ou « Reprendre la partie » mis en avant si une partie solo est suspendue), Options,
    Quitter. Un appui sur une touche passe l'écran de logo.
+1b. **Lancer une partie** *(implémenté 2026-11-12)* : depuis le titre, « Lancer une partie » ouvre un seul écran où l'on
+   choisit **dans l'ordre visuel** le héros (liste + aperçu 3D), le mode, la **difficulté** (Normal · Difficile ·
+   Cauchemar, avec sa phrase d'effet) et la graine facultative, puis « Lancer — <héros> · <difficulté> ». Le choix retenu
+   est marqué d'un losange et d'un texte doré (pas la couleur seule). La Porte de l'Arène du hub propose aussi la difficulté.
 2. **Hub 3D** : petite zone fermée (≈ 30 × 20 m), même Contrôleur qu'en partie (déplacement, saut, dash), **pas de dégâts
    subis**. Les stations s'utilisent avec `interact` (E par défaut en hub — en partie E reste l'ultime ; touche à confirmer)
    quand on est à moins de 2 m (bulle « [E] Porte de l'Arène »).

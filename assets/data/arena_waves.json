@@ -11,6 +11,11 @@
 	"budget_base": 12.0,
 	"budget_growth": 1.3,
 	"health_growth_per_wave": 0.58,
+	"_doc_late": "Montée de fin de partie (F1b, F8) : à partir de la vague late_from_wave, budget et PV gagnent un terme quadratique (budget_growth_late × d², health_growth_late × d², d = w − late_from_wave) ; les dégâts des ennemis (hors boss) croissent de damage_growth_per_wave par vague.",
+	"late_from_wave": 6,
+	"budget_growth_late": 0.05,
+	"health_growth_late": 0.02,
+	"damage_growth_per_wave": 0.04,
 	"type_weights": {
 		"faucheur": 4,
 		"tireur": 2,
@@ -145,6 +150,37 @@
 		}
 	},
 	"default_mode": "complete",
+	"default_difficulty": "normal",
+	"difficulties": {
+		"_doc": "Choisie au lancement (menu principal). Multiplie le budget des vagues (nombre d'ennemis), le plafond d'ennemis vivants (borné par max_alive_cap), les PV et les dégâts des ennemis hors boss ; respawns = réapparitions en solo (0 = une seule vie). Les boss ne changent pas.",
+		"normal": {
+			"label": "Normal",
+			"sub": "Deux réapparitions. La partie telle qu'elle est réglée.",
+			"respawns": 2,
+			"budget_mult": 1.0,
+			"alive_mult": 1.0,
+			"enemy_health_mult": 1.0,
+			"enemy_damage_mult": 1.0
+		},
+		"difficile": {
+			"label": "Difficile",
+			"sub": "Une réapparition. Plus d'ennemis, plus solides, qui frappent plus fort.",
+			"respawns": 1,
+			"budget_mult": 1.4,
+			"alive_mult": 1.35,
+			"enemy_health_mult": 1.15,
+			"enemy_damage_mult": 1.2
+		},
+		"cauchemar": {
+			"label": "Cauchemar",
+			"sub": "Une seule vie. Une marée d'ennemis dès la première vague.",
+			"respawns": 0,
+			"budget_mult": 2.0,
+			"alive_mult": 1.8,
+			"enemy_health_mult": 1.25,
+			"enemy_damage_mult": 1.35
+		}
+	},
 	"elite_tail_share": 0.4,
 	"spawn_hazard_distance": 4.0,
 	"spawn_attempts": 25,

@@ -10,6 +10,7 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
 const WaveSchedule := preload("res://src/gameplay/waves/wave_schedule.gd")
+const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
 const BossRules := preload("res://src/gameplay/bosses/boss_rules.gd")
 const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
@@ -93,7 +94,10 @@ var _next_wave_after_boss := false
 
 func _ready() -> void:
 	Combat.events().killed.connect(_on_combat_killed)
-	cfg = GameData.get_domain("arena_waves")
+	var resume_data: Dictionary = MatchSettings.resume
+	if resume_data.has("difficulty"):
+		MatchSettings.difficulty = str(resume_data["difficulty"])   # reprise : la difficulté de la partie suspendue
+	cfg = DifficultyRules.apply(GameData.get_domain("arena_waves"), str(MatchSettings.difficulty))
 	enemy_cfg = GameData.get_domain("enemies")
 	mode = str(MatchSettings.mode) if MatchSettings.mode != "" else str(cfg.get("default_mode", "complete"))
 	mode_cfg = (cfg.get("modes", {}) as Dictionary).get(mode, {})
@@ -356,6 +360,7 @@ func _spawn_enemy(entry: Dictionary, pos: Vector3) -> void:
 	var scene: PackedScene = SCENES.get(LEGACY_TYPES.get(type, type), SCENES["faucheur"])
 	var enemy := scene.instantiate() as Node3D
 	enemy.set("health_multiplier", WaveComposer.health_multiplier(current_wave, cfg))
+	enemy.set("wave_damage_scale", WaveComposer.damage_multiplier(current_wave, cfg))
 	enemy.set("xp_scale", WaveSchedule.xp_scale(XpMath.value_tier(elapsed / 60.0, GameData.get_domain("progression")), _hero_count(), cfg))
 	enemy.set("is_elite", bool(entry["elite"]))
 	enemy.set("affix", str(entry.get("affix", "")))
@@ -586,6 +591,7 @@ func suspend() -> bool:
 	var data := {
 		"data_version": GameData.data_version, "content_hash": GameData.content_hash,
 		"seed": Rng.master_seed(), "mode": mode, "hero": str(_player.get("hero_id")),
+		"difficulty": str(cfg.get("difficulty", "normal")),
 		"rng": Rng.snapshot(), "wave": current_wave, "elapsed": elapsed, "kills": kills,
 		"lives": lives_left, "mid_index": _mid_index, "used_mid": _used_mid_bosses,
 		"final_started": _final_started, "normal_streak": _normal_streak, "last_special": _last_special,

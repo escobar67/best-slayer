@@ -70,6 +70,9 @@ const BODY_COLORS := {
 
 ## Réglés par le gestionnaire de vagues AVANT l'apparition
 var health_multiplier := 1.0
+## Multiplicateur des dégâts infligés (montée par vague F8 × difficulté), posé par le directeur de vagues.
+## Il passe dans `damage_stat` de chaque coup : les boss, apparus hors vague, restent à 1.
+var wave_damage_scale := 1.0
 var is_elite := false
 var affix := ""
 
@@ -295,7 +298,7 @@ func on_attack_performed(at: Vector3) -> void:
 	pool.set("radius", float(a.get("pool_radius", 1.5)))
 	pool.set("warn_time", float(a.get("pool_warn", 0.3)))
 	pool.set("duration", float(a.get("pool_duration", 3.0)))
-	pool.set("dps", float(a.get("pool_dps", 6.0)))
+	pool.set("dps", float(a.get("pool_dps", 6.0)) * wave_damage_scale)
 	pool.set("tick_interval", float(a.get("pool_tick", 0.5)))
 	pool.set("damage_type", str(a.get("damage_type", "feu")))
 	pool.set("color", Color(1.0, 0.5, 0.1))
@@ -356,7 +359,7 @@ func forward() -> Vector3:
 
 ## Options communes des coups ennemis.
 func enemy_opts(extra: Dictionary = {}) -> Dictionary:
-	var o := {"source": self, "team": "enemy", "type": damage_type}
+	var o := {"source": self, "team": "enemy", "type": damage_type, "damage_stat": wave_damage_scale}
 	o.merge(extra, true)
 	return o
 
@@ -387,7 +390,8 @@ func blast(center: Vector3, radius: float, amount: float, hurt_enemies: bool, kn
 		var src: Node = credit if is_instance_valid(credit) else self
 		for enemy in HitQuery.disc(world, center, radius, HitQuery.LAYER_ENEMY, [self]):
 			Combat.hit(enemy, amount, center, knockback,
-					enemy_opts({"area": true, "friendly_fire": true, "type": t, "source": src, "tag": "blast"}))
+					enemy_opts({"area": true, "friendly_fire": true, "type": t, "source": src, "tag": "blast",
+					"damage_stat": 1.0}))  # la montée des dégâts ne vise que les héros
 
 
 func set_glow(amount: float) -> void:
@@ -494,7 +498,7 @@ func _die(killed_by_hero := true) -> void:
 		var burst := HazardScript.new() as Node3D
 		burst.set("radius", float(a.get("radius", 3.5)))
 		burst.set("warn_time", float(a.get("delay", 0.8)))
-		burst.set("burst_damage", float(a.get("damage", 25)))
+		burst.set("burst_damage", float(a.get("damage", 25)) * wave_damage_scale)
 		burst.set("burst_knockback", float(a.get("knockback", 8.0)))
 		burst.set("damage_type", str(a.get("damage_type", "foudre")))
 		burst.set("color", Color(0.35, 0.7, 1.0))

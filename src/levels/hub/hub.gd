@@ -15,6 +15,7 @@ const Fx := preload("res://src/core/fx.gd")
 const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
 const MetaModel := preload("res://src/core/meta_model.gd")
 const MetaHubSection := preload("res://src/ui/meta_hub_section.gd")
+const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const ARENA := "res://src/levels/arena/arena.tscn"
 
 const SIZE := Vector2(30.0, 20.0)
@@ -523,6 +524,7 @@ func _make_door_panel() -> Control:
 	if ProfileService.has_suspend():
 		var info: Dictionary = ProfileService.suspend_info()
 		_resume_button = _button(box, LaunchModel.resume_label(info), _resume)
+	box.add_child(_difficulty_row())
 	for mode: String in LaunchModel.MODES:
 		_button(box, LaunchModel.MODES[mode], _launch.bind(mode))
 	var row := HBoxContainer.new()
@@ -539,6 +541,32 @@ func _make_door_panel() -> Control:
 	box.add_child(_seed_error)
 	_button(box, "Retour au hub", _close_panel)
 	return s[0]
+
+
+## Choix de la difficulté avant de franchir la porte (mêmes niveaux que l'écran de lancement du titre).
+func _difficulty_row() -> HBoxContainer:
+	var waves: Dictionary = GameData.get_domain("arena_waves")
+	MatchSettings.difficulty = DifficultyRules.resolve(waves, str(MatchSettings.difficulty))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var title := Label.new()
+	title.text = tr("hub.difficulty")
+	row.add_child(title)
+	var group := ButtonGroup.new()
+	for id: String in DifficultyRules.ids(waves):
+		var level := DifficultyRules.level(waves, id)
+		var b := Button.new()
+		b.text = str(level.get("label", id))
+		b.tooltip_text = str(level.get("sub", ""))
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = id == MatchSettings.difficulty
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 44
+		b.add_theme_font_size_override("font_size", 20)
+		b.pressed.connect(func() -> void: MatchSettings.difficulty = id)
+		row.add_child(b)
+	return row
 
 
 func _make_options_panel() -> Control:

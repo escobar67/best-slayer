@@ -1,8 +1,10 @@
 extends GdUnitTestSuite
+
 ## Équilibrage des boss : durée de combat d'un joueur réel (GDD Boss scriptés F1).
 ## Modèle : DPS de rotation du héros (données) × build moyen simulé (niveau + objets tirés avec les poids de rareté,
 ## un joueur sur deux choisit l'objet le plus offensif) × 60 % de temps de frappe effectif.
 
+const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const Rng := preload("res://src/core/rng.gd")
 const WaveScript := preload("res://src/gameplay/waves/wave_manager.gd")
@@ -105,7 +107,6 @@ func test_enemy_growth_keeps_waves_clearable() -> void:
 	director.set("cfg", cfg)
 	director.set("enemy_cfg", ecfg)
 	Rng.begin_match(4242)
-	var growth := float(cfg["health_growth_per_wave"])
 	var worst_lo := 9.0
 	var worst_hi := 0.0
 	var queues := {}
@@ -116,7 +117,7 @@ func test_enemy_growth_keeps_waves_clearable() -> void:
 		var hp := 0.0
 		for e: Dictionary in queue:
 			var base := float((ecfg["types"][e["type"]] as Dictionary)["health"])
-			var mult := 1.0 + growth * float(w - 1)
+			var mult := WaveComposer.health_multiplier(w, cfg)   # F1b : montée de fin de partie comprise
 			if bool(e["elite"]):
 				mult *= float(ecfg["elite"]["health_mult"])
 			hp += base * mult

@@ -113,6 +113,16 @@ w = 1 → 12 ; w = 8 → 21,1 ; w = 16 → 31,5 ; w = 20 → 36,7.
 *Cohérence avec XP & niveaux* : pour une vague de ~65 s vers la minute `t`, cela donne environ `K(t) = 13 + 0,9·t` morts
 par minute. À vérifier par simulation (écart toléré : ±15 % sur `X(t)`).
 
+**F1b — Montée de fin de partie** *(décision 2026-11-12, retour de jeu : une fois le héros fort, les vagues tardives
+devenaient trop faciles, les boss restaient bien réglés)* : au-delà de la vague `late_from_wave` = 6, budget et PV gagnent
+un terme quadratique. `d = max(w − 6, 0)` ; `B(w) = 12 + 1,3 × (w − 1) + 0,05 × d²` ; PV (R12) :
+`1 + 0,58 × (w − 1) + 0,02 × d²`. w = 8 → 21,3 ; w = 20 → 46,5 (au lieu de 36,7). Simulation (`tests/balance`) : le
+nettoyage d'une vague par un joueur moyen passe de 31 % à 49 % de la vague 20 (vague 10 : 28 % → 30 %), boss inchangés.
+
+**F8 — Dégâts des ennemis par vague** : un ennemi apparu à la vague `w` frappe avec
+`(1 + 0,04 × (w − 1)) × multiplicateur de difficulté` (vague 20 : ×1,76 en Normal) ; projectiles et flaques d'Élites
+compris, explosions entre ennemis et boss exclus.
+
 **F2 — Achat des ennemis** : tant qu'il reste du budget, on tire un type parmi ceux débloqués et autorisés (flux `waves`,
 poids : Faucheur 4, Tireur 2, Pétard 2, Tank 1) ; si son coût dépasse le budget restant ou sa part maximale
 (règle 4), on le retire du tirage. Quand plus rien n'est achetable, le reste (< 1 point) est perdu. La file est ensuite

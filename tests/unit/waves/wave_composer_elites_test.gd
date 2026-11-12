@@ -86,4 +86,5 @@ func test_health_wave_11_gdd_value_gives_66_and_330() -> void:
 func test_health_multiplier_follows_data_growth() -> void:
 	var g := float(cfg["health_growth_per_wave"])
 	assert_float(WaveComposer.health_multiplier(1, cfg)).is_equal(1.0)
-	assert_float(WaveComposer.health_multiplier(11, cfg)).is_equal_approx(1.0 + 10.0 * g, 0.0001)
+	var late := float(cfg["health_growth_late"]) * pow(11.0 - float(cfg["late_from_wave"]), 2.0)
+	assert_float(WaveComposer.health_multiplier(11, cfg)).is_equal_approx(1.0 + 10.0 * g + late, 0.0001)
