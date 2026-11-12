@@ -235,6 +235,8 @@ func _build_gameplay() -> void:
 	_check(page, "Atténuer les flashs", bool(Settings.gameplay["photosensitive"]), func(on: bool) -> void: Settings.set_gameplay("photosensitive", on))
 	_slider(page, "Taille des chiffres de dégâts", 0.5, 2.0, 0.1, float(Settings.gameplay["number_size"]), func(v: float) -> void: Settings.set_gameplay("number_size", v))
 	var hud_cfg: Dictionary = GameData.get_domain("hud")
+	_slider(page, tr("options.ui_scale"), float(hud_cfg.get("ui_scale_min", 0.9)), float(hud_cfg.get("ui_scale_max", 1.6)), 0.05,
+			float(Settings.gameplay["ui_scale"]), func(v: float) -> void: Settings.set_gameplay("ui_scale", v))
 	_slider(page, tr("options.hud_scale"), float(hud_cfg.get("hud_scale_min", 0.75)), float(hud_cfg.get("hud_scale_max", 1.25)), 0.05,
 			float(Settings.gameplay["hud_scale"]), func(v: float) -> void: Settings.set_gameplay("hud_scale", v))
 	_slider(page, tr("options.hud_opacity"), float(hud_cfg.get("hud_opacity_min", 0.5)), float(hud_cfg.get("hud_opacity_max", 1.0)), 0.05,

@@ -3,6 +3,7 @@ extends Node
 ## persistés dans user://settings.cfg. La logique pure est dans settings_model.gd.
 
 const Model := preload("res://src/core/settings_model.gd")
+const GameData := preload("res://src/core/game_data.gd")
 const PATH := "user://settings.cfg"
 const DEADZONE := 0.25
 
@@ -39,6 +40,9 @@ func load_settings(path: String = "") -> void:
 		if ok and cfg.has_section_key("video", k):
 			saved_video[k] = cfg.get_value("video", k)
 	bindings = Model.merge_bindings(saved_bind)
+	var version := int(cfg.get_value("meta", "version", 1)) if ok else Model.SETTINGS_VERSION
+	if version < 2 and is_equal_approx(float(saved_video.get("fov", 0.0)), float(Model.FOV_MIGRATION["from"])):
+		saved_video["fov"] = float(Model.FOV_MIGRATION["to"])
 	video = Model.clamp_video(saved_video)
 	audio = Model.AUDIO_DEFAULTS.duplicate()
 	for k: String in audio:
@@ -84,6 +88,7 @@ func save_settings() -> void:
 	_dirty = false
 	write_count += 1
 	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "version", Model.SETTINGS_VERSION)
 	cfg.set_value("input", "bindings", bindings)
 	for k: String in video:
 		cfg.set_value("video", k, video[k])
@@ -239,9 +244,18 @@ func set_gameplay(key: String, value: Variant) -> void:
 
 func apply_gameplay() -> void:
 	Feedback.enabled = bool(gameplay["hitstop"])
+	apply_ui_scale()
 	for hero in get_tree().get_nodes_in_group("player"):
 		hero.set("shake_strength", 0.35 * float(gameplay["screen_shake"]))
 	gameplay_changed.emit()
+
+
+## Échelle de toute l'interface (ADR-0014) : facteur du contenu 2D de la fenêtre, base 1920×1080, borné par hud.json.
+func apply_ui_scale() -> void:
+	var hud: Dictionary = GameData.get_domain("hud")
+	var scale := clampf(float(gameplay.get("ui_scale", 1.25)), float(hud.get("ui_scale_min", 0.9)), float(hud.get("ui_scale_max", 1.6)))
+	if get_tree() != null and get_tree().root != null:
+		get_tree().root.content_scale_factor = scale
 
 
 ## Applique les réglages d'environnement/caméra à une scène 3D (FOV, SSAO, glow, ombres).

@@ -293,3 +293,6 @@ msgstr "Lancer  —  %s · %s"
 
 msgid "hub.difficulty"
 msgstr "Difficulté :"
+
+msgid "options.ui_scale"
+msgstr "Taille de l'interface"

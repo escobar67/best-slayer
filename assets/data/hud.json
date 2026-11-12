@@ -9,6 +9,8 @@
 	"low_health_pulse_max": 0.6,
 	"ready_flash_time": 0.3,
 	"xp_glow_time": 0.35,
+	"ui_scale_min": 0.9,
+	"ui_scale_max": 1.6,
 	"hud_scale_default": 1.0,
 	"hud_scale_min": 0.75,
 	"hud_scale_max": 1.25,
