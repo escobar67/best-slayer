@@ -183,6 +183,10 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **À faire en priorité par la tâche de dev quotidienne (demande de Juan David, 2026-11-13)** : retravailler l'objet légendaire
+  « Cape du Dernier Souffle » (`loot_items.json`, effet `last_breath` : une fois par partie, un coup mortel laisse à 1 PV
+  avec 3 s d'invulnérabilité). Jugée « pas ouf » pour un légendaire : la rendre plus forte ou plus intéressante en jeu
+  (ex. plusieurs déclenchements, onde de choc ou soin au déclenchement), en restant dans le budget légendaire (8 points).
 - Tester une partie complète avec chacun des quatre héros pour ajuster le rythme, les ressources de forge et la difficulté des boss après cette intégration.
 - Les anciens tests en attente sont tous réactivés dans `tests/` ; détails et captures dans `production/qa/integration-gameplay-2026-11-11.md`.
 
