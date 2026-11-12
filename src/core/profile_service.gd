@@ -57,7 +57,7 @@ func path(name: String) -> String:
 func new_profile() -> Dictionary:
 	return {
 		"schema_version": SCHEMA_VERSION,
-		"profile_id": Crypto.new().generate_random_bytes(8).hex_encode(),
+		"profile_id": uuid_v4(),
 		"created_at": Time.get_datetime_string_from_system(true),
 		"saved_at": "",
 		"unlocks": ["fantassin"],
@@ -69,6 +69,16 @@ func new_profile() -> Dictionary:
 		"last_match_id": "",
 		"save_count": 0,
 	}
+
+
+## Identifiant de profil au format UUID v4 texte (CA-01) : 16 octets aléatoires, bits de version et de variante.
+## Exemple : `ProfileService.uuid_v4()` → "3f2b6c1e-9a4d-4e7b-8c21-0d5e6f7a8b9c".
+static func uuid_v4() -> String:
+	var b := Crypto.new().generate_random_bytes(16)
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	var h := b.hex_encode()
+	return "%s-%s-%s-%s-%s" % [h.substr(0, 8), h.substr(8, 4), h.substr(12, 4), h.substr(16, 4), h.substr(20, 12)]
 
 
 ## Migration v1 → v2 : dégâts cumulés, mode et version des données dans l'historique (GDD F3). Pure.
@@ -122,7 +132,7 @@ func _acquire_lock() -> bool:
 	var me := OS.get_process_id()
 	if FileAccess.file_exists(lock):
 		var other := int(FileAccess.get_file_as_string(lock).strip_edges())
-		if other > 0 and other != me and OS.is_process_running(other):
+		if other > 0 and other != me and pid_alive(other):
 			return false
 	var f := FileAccess.open(lock, FileAccess.WRITE)
 	if f:
@@ -130,6 +140,16 @@ func _acquire_lock() -> bool:
 		f.close()
 	_owns_lock = true
 	return true
+
+
+## Vrai si le processus `pid` tourne encore. Sous Linux, `OS.is_process_running` ne voit que les processus
+## enfants (Godot 4.7 : « not a child of the calling process ») : on lit /proc à la place.
+static func pid_alive(pid: int) -> bool:
+	if pid <= 0:
+		return false
+	if DirAccess.dir_exists_absolute("/proc/self"):
+		return DirAccess.dir_exists_absolute("/proc/%d" % pid)
+	return OS.is_process_running(pid)
 
 
 func release_lock() -> void:

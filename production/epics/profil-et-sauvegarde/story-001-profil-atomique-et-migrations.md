@@ -1,12 +1,12 @@
 # Story 001: Profil — création, écriture atomique, secours, migrations et lecture seule
 
 > **Epic**: Profil & sauvegarde
-> **Status**: [x] Tests passés (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-11) — tests/unit/profile/profile_v2_test.gd, tests/unit/settings/settings_load_test.gd
+> **Status**: [x] Tests passés (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-12) — tests/unit/profile/profile_v2_test.gd, profile_save_test.gd, profile_lock_and_config_test.gd
 > **Layer**: Core
 > **Type**: Logic
 > **Estimate**: 4h
 > **Manifest Version**: 2026-11-08
-> **Last Updated**: 2026-11-11
+> **Last Updated**: 2026-11-12
 
 ## Context
 
@@ -66,7 +66,24 @@ aucune puissance dans le profil.
 ## Test Evidence
 
 **Story Type**: Logic
-**Status**: [ ] Tests à écrire puis passer — `tests/unit/profile/`
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-12) — `tests/unit/profile/` (31 cas)
+
+---
+
+## Completion Notes
+
+- Vérification 2026-11-12 de chaque critère contre `src/core/profile_service.gd` (livré le 2026-11-11, commit d54ddfc).
+- Deux écarts corrigés :
+  - CA-01 : `profile_id` était 8 octets hexadécimaux, pas un UUID v4 → `ProfileService.uuid_v4()` (format 8-4-4-4-12,
+    bits de version 4 et de variante).
+  - Verrou : sous Linux, `OS.is_process_running()` de Godot 4.7 ne voit que les processus **enfants** — une seconde
+    instance n'était donc jamais détectée. Nouvelle `pid_alive(pid)` : lit `/proc/<pid>` quand `/proc` existe, sinon
+    `OS.is_process_running` (Windows). Test de régression vu en échec avant correction.
+- Nouveaux tests : `tests/unit/profile/profile_lock_and_config_test.gd` (UUID v4, verrou tenu / verrou périmé /
+  libération, `backup_count` et `history_size` lus dans `progression.json`, plafond d'historique).
+- Les fichiers de test listés dans « Files » (profile_create_test…) ont été regroupés dans `profile_v2_test.gd` et
+  `profile_lock_and_config_test.gd`.
+- À vérifier sur le PC Windows : un second lancement du jeu doit afficher « profil en lecture seule ».
 
 ---
 
