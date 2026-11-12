@@ -103,6 +103,13 @@ func apply_to_enemy(enemy: Object) -> void:
 			enemy.set(prop, float(enemy.get(prop)) * cooldown)
 
 
+## Crochet « on_kill_heal_pct » : PV après un kill (`pct` des PV max, jamais au-delà du maximum, jamais sur un mort).
+static func kill_heal(current: float, max_health: float, pct: float) -> float:
+	if current <= 0.0 or pct <= 0.0:
+		return current
+	return minf(current + max_health * pct, max_health)
+
+
 ## Lignes pour l'interface : [{id, label, desc, threat}] dans l'ordre du tirage.
 func lines() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []

@@ -143,6 +143,8 @@ func _on_hit_landed(packet: RefCounted, _target: Object) -> void:
 func _exit_tree() -> void:
 	if Combat.events().hit_landed.is_connected(_on_hit_landed):
 		Combat.events().hit_landed.disconnect(_on_hit_landed)
+	if Combat.events().killed.is_connected(_on_mutator_kill):
+		Combat.events().killed.disconnect(_on_mutator_kill)
 
 
 func register_hero(hero: Node3D) -> void:
@@ -643,7 +645,24 @@ func _set_mutators(ids: Array) -> void:
 	for h in _heroes:
 		if is_instance_valid(h):
 			mutators.apply_to(h.get("stat_block"), "players")
+	if not Combat.events().killed.is_connected(_on_mutator_kill):
+		Combat.events().killed.connect(_on_mutator_kill)
 	mutators_changed.emit()
+
+
+## Crochet « on_kill_heal_pct » (Sang Chaud, F3) : le héros qui tue reprend une part de ses PV max.
+## Seuls les héros de la partie sont soignés : un ennemi qui tue ne se soigne jamais (CA-03).
+func _on_mutator_kill(victim: Object, killer: Object) -> void:
+	if is_over() or not Rng.is_authority():
+		return
+	var pct := mutators.hook("on_kill_heal_pct")
+	if pct <= 0.0 or victim == killer or not (killer is Node3D) or not _heroes.has(killer as Node3D) \
+			or bool(killer.get("_dead")):
+		return
+	var max_hp := float(killer.get("max_health"))
+	var healed := MutatorSet.kill_heal(float(killer.get("health")), max_hp, pct)
+	killer.set("health", healed)
+	killer.emit_signal("health_changed", healed, max_hp)
 
 
 ## Ennemi qui apparaît (R4) : appelé par l'ennemi lui-même, une fois ses stats de base posées.

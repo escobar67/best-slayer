@@ -121,3 +121,10 @@ func test_empty_set_is_harmless() -> void:
 	assert_int(s.apply_to(block, "players")).is_equal(0)
 	assert_bool(s.is_empty()).is_true()
 	assert_array(s.lines()).is_empty()
+
+
+func test_kill_heal_is_a_share_of_max_health_capped_at_max() -> void:  # F3
+	assert_float(MutatorSet.kill_heal(50.0, 200.0, 0.02)).is_equal_approx(54.0, 0.0001)
+	assert_float(MutatorSet.kill_heal(199.0, 200.0, 0.02)).is_equal(200.0)
+	assert_float(MutatorSet.kill_heal(0.0, 200.0, 0.02)).is_equal(0.0)
+	assert_float(MutatorSet.kill_heal(50.0, 200.0, 0.0)).is_equal(50.0)
