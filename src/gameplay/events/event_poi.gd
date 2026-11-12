@@ -1,12 +1,16 @@
 extends Area3D
-## Autel du Pacte (GDD Événements aléatoires, R2, F2) : point d'intérêt posé par l'EventDirector. Colonne de lumière
-## dorée visible de loin (or = récompense, art bible), invite « [F] … » au contact. Affichage et entrée seulement :
-## la décision appartient au directeur (`request_pact`), qui valide côté serveur.
+## Point d'intérêt d'un événement (GDD Événements aléatoires, R2, R3) : Autel du Pacte, Marchand Louche. Posé par
+## l'EventDirector. Colonne de lumière dorée visible de loin (or = récompense, art bible), invite « [F] … » au
+## contact. Affichage et entrée seulement : la décision appartient au directeur, qui valide côté serveur.
 
-## Directeur qui a posé l'autel (seul à décider du pacte).
+## Directeur qui a posé le point d'intérêt (seul à décider).
 var director: Node
-## Texte de l'invite au contact, fourni par le directeur selon le héros présent (coût ou raison du refus).
-var prompt := ""
+## Nom affiché au-dessus du point d'intérêt.
+var title := "Autel du Pacte"
+## Méthode du directeur qui renvoie l'invite pour le héros présent (coût, ou raison du refus).
+var prompt_method := "altar_prompt"
+## Méthode du directeur appelée avec le héros quand il appuie sur Interagir.
+var interact_method := "request_pact"
 
 var _label: Label3D
 var _hero: Node3D
@@ -72,12 +76,12 @@ func hero_inside() -> Node3D:
 func refresh_prompt() -> void:
 	if _label == null:
 		return
-	var title := tr("Autel du Pacte")
+	var shown := tr(title)
 	if hero_inside() == null or director == null:
-		_label.text = title
+		_label.text = shown
 		return
-	var text := str(director.call("altar_prompt", _hero))
-	_label.text = "%s\n%s" % [title, text]
+	var text := str(director.call(prompt_method, _hero))
+	_label.text = "%s\n%s" % [shown, text]
 
 
 func _set_hero(body: Node3D, inside: bool) -> void:
@@ -92,5 +96,5 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("interact"):
 		get_viewport().set_input_as_handled()
-		director.call("request_pact", _hero)
+		director.call(interact_method, _hero)
 		refresh_prompt()

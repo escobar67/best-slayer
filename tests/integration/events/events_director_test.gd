@@ -200,3 +200,114 @@ func test_banner_announces_only_the_event_still_active() -> void:
 	assert_str(banner.text).is_not_equal("Autel du Pacte")
 	await get_tree().create_timer(delay * 0.5).timeout
 	assert_str(banner.text).is_equal("Anomalie : Rage du Sang")
+
+
+# --- Marchand Louche (F1, R6, CA-03) -------------------------------------------------------------
+
+func _gold() -> int:
+	return int((wm.get("server").call("wallet", 1) as RefCounted).call("amount", "gold"))
+
+
+## Trois objets à l'étal, chacun avec un prix remisé ; le point d'intérêt du marchand est posé.
+func test_merchant_sets_up_a_discounted_stall() -> void:
+	# Act
+	director.call("start_event", "marchand_louche")
+	# Assert
+	var stock: Array = director.get("stock")
+	assert_int(stock.size()).is_equal(3)
+	assert_object(arena.get_node_or_null("EventMerchant")).is_not_null()
+	var merchant: Dictionary = GameData.get_domain("events")["events"]["marchand_louche"]
+	for entry: Dictionary in stock:
+		assert_bool(str(entry["item"]["rarity"]) in ["rare", "super_rare", "epique", "legendaire"]).is_true()
+		var base := float(merchant["base_price"][str(entry["item"]["rarity"])])
+		assert_int(int(entry["price"])).is_between(roundi(base * 0.4) - 1, roundi(base * 0.7) + 1)
+
+
+## Achat : l'or est débité du prix, l'objet rejoint l'inventaire, l'article ne se revend pas.
+func test_buying_spends_gold_and_gives_the_item_once() -> void:
+	# Arrange
+	director.call("start_event", "marchand_louche")
+	wm.get("server").call("grant", 1, {"gold": 500})
+	var entry: Dictionary = (director.get("stock") as Array)[0]
+	var id := str(entry["item"]["id"])
+	var gold_before := _gold()
+	var owned_before := int((player.get("inventory") as Dictionary).get(id, 0))
+	# Act
+	var answer: Dictionary = director.call("request_buy", player, 0)
+	var second: Dictionary = director.call("request_buy", player, 0)
+	# Assert
+	assert_bool(bool(answer["ok"])).is_true()
+	assert_int(_gold()).is_equal(gold_before - int(entry["price"]))
+	assert_int(int((player.get("inventory") as Dictionary).get(id, 0))).is_equal(owned_before + 1)
+	assert_bool(bool(second["ok"])).is_false()
+	assert_int(_gold()).is_equal(gold_before - int(entry["price"]))
+
+
+## Sans assez d'or : refus avec le manque annoncé, rien n'est débité ni donné.
+func test_buying_without_enough_gold_is_refused() -> void:
+	# Arrange
+	director.call("start_event", "marchand_louche")
+	(wm.get("server").call("wallet", 1) as RefCounted).call("set_amount", "gold", 0)
+	var items_before := (player.get("picked_items") as Array).size()
+	# Act
+	var answer: Dictionary = director.call("request_buy", player, 0)
+	# Assert
+	assert_bool(bool(answer["ok"])).is_false()
+	assert_str(str(answer["reason"])).contains("Il manque")
+	assert_int(_gold()).is_equal(0)
+	assert_int((player.get("picked_items") as Array).size()).is_equal(items_before)
+
+
+## R6 : un objet maudit applique vraiment son inconvénient au héros qui l'achète.
+func test_cursed_item_applies_its_drawback() -> void:
+	# Arrange : un étal dont le premier article est maudit (−20 PV max), sans autre effet sur les PV
+	director.call("start_event", "marchand_louche")
+	var stock: Array = director.get("stock")
+	stock[0] = {"item": {"id": "test_maudit", "name": "Babiole", "rarity": "commun", "description": "",
+		"stats": {"max_health_add": -20}, "curse": "−20 PV max"}, "price": 1, "discount": 0.5, "cursed": true,
+		"curse": "−20 PV max", "pitch": "", "sold": false}
+	wm.get("server").call("grant", 1, {"gold": 50})
+	var before := float(player.get("max_health"))
+	# Act
+	director.call("request_buy", player, 0)
+	# Assert
+	assert_float(float(player.get("max_health"))).is_equal_approx(before - 20.0, 0.01)
+
+
+## CA-03 : la boutique écrit l'inconvénient d'un objet maudit avant l'achat ; Interagir ouvre l'étal et met en pause.
+func test_shop_shows_the_curse_before_purchase() -> void:
+	# Arrange
+	director.call("start_event", "marchand_louche")
+	var stock: Array = director.get("stock")
+	(stock[1] as Dictionary)["cursed"] = true
+	(stock[1] as Dictionary)["curse"] = "−20 PV max"
+	var shop: Node = arena.get_node("HUD/MerchantShop")
+	# Act
+	director.call("open_merchant", player)
+	await get_tree().process_frame
+	# Assert
+	assert_bool(bool(shop.call("is_open"))).is_true()
+	assert_bool(get_tree().paused).is_true()
+	var curses := shop.find_children("Curse", "Label", true, false)
+	var texts := curses.map(func(l: Node) -> String: return (l as Label).text)
+	assert_bool(texts.has("Maudit : −20 PV max")).is_true()
+	assert_int(shop.find_children("Pitch", "Label", true, false).size()).is_equal(3)
+
+
+## Le marchand part à la fin de son temps : l'étal se ferme, la partie reprend, rien n'est débité.
+func test_merchant_leaves_and_closes_the_shop() -> void:
+	# Arrange
+	director.call("start_event", "marchand_louche")
+	var shop: Node = arena.get_node("HUD/MerchantShop")
+	director.call("open_merchant", player)
+	await get_tree().process_frame
+	var gold_before := _gold()
+	# Act
+	director.call("clear", "expired")
+	await get_tree().process_frame
+	# Assert
+	assert_bool(bool(shop.call("is_open"))).is_false()
+	assert_bool(get_tree().paused).is_false()
+	assert_int((director.get("stock") as Array).size()).is_equal(0)
+	assert_int(_gold()).is_equal(gold_before)
+

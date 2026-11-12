@@ -1,6 +1,6 @@
 extends SceneTree
 ## Captures des événements aléatoires (GDD Événements aléatoires) : Autel du Pacte vu de loin avec son bandeau,
-## invite au contact, puis bandeau d'une Anomalie.
+## invite au contact, bandeau d'une Anomalie, puis étal du Marchand Louche.
 ## Linux : xvfb-run -a -s "-screen 0 1280x720x24" <godot> --path . --rendering-driver opengl3 --resolution 1280x720 -s res://tools/qa/capture_events.gd
 ## Windows : "<Godot_v4.7.2-stable_win64_console.exe>" --path . -s res://tools/qa/capture_events.gd
 
@@ -71,4 +71,16 @@ func _run() -> void:
 	director.call("start_event", "anomalie_rage")
 	await _wait_banner("Anomalie : Rage du Sang")
 	await _shot("evenement-anomalie-%s.png" % DATE)
+	# 4. Marchand Louche : étal ouvert, avec un article maudit (forcé pour la capture) et son inconvénient affiché
+	director.call("start_event", "marchand_louche")
+	(current_scene.get_node("WaveManager").get("server") as Node).call("grant", 1, {"gold": 60})
+	var stock: Array = director.get("stock")
+	var merchant: Dictionary = (director.get("cfg") as Dictionary)["events"]["marchand_louche"]
+	var curse: Dictionary = (merchant["curses"] as Array)[0]
+	stock[1]["item"] = preload("res://src/gameplay/events/event_rules.gd").cursed(stock[1]["item"], curse)
+	stock[1]["cursed"] = true
+	stock[1]["curse"] = str(curse["label"])
+	director.call("open_merchant", player)
+	await _wait_s(1.0)
+	await _shot("evenement-marchand-etal-%s.png" % DATE)
 	quit()

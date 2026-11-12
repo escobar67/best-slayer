@@ -62,3 +62,49 @@ static func kept_after(pacts_done: int, altar: Dictionary) -> float:
 ## Source des modificateurs d'un événement (« event:anomalie_rage », « event:autel_pacte:2 »).
 static func source(id: String, index: int = -1) -> String:
 	return SOURCE_PREFIX + id + (":%d" % index if index >= 0 else "")
+
+
+# --- Marchand Louche (F1) ------------------------------------------------------------------------------
+
+## F1 — prix en or : prix de base de la rareté × (1 − remise), arrondi, jamais sous 1.
+static func merchant_price(rarity: String, discount: float, merchant: Dictionary) -> int:
+	var base := float((merchant.get("base_price", {}) as Dictionary).get(rarity, 0.0))
+	return maxi(roundi(base * (1.0 - clampf(discount, 0.0, 1.0))), 1)
+
+
+## Objet maudit (R6) : copie de l'objet dont les stats reçoivent l'inconvénient (toujours sous la source
+## `item:<id>`), avec le libellé de la malédiction, affiché avant l'achat (CA-03).
+static func cursed(item: Dictionary, curse: Dictionary) -> Dictionary:
+	var out := item.duplicate(true)
+	var stats: Dictionary = out.get("stats", {})
+	for key: String in curse.get("stats", {}):
+		stats[key] = float(stats.get(key, 0.0)) + float(curse["stats"][key])
+	out["stats"] = stats
+	out["curse"] = str(curse.get("label", ""))
+	out["curse_id"] = str(curse.get("id", ""))
+	return out
+
+
+## Étal du marchand : une entrée par objet tiré, dans l'ordre fourni —
+## {item, price, discount, cursed, curse, pitch, sold}. Tout le hasard vient de `rng` (flux `events`) :
+## remise dans [discount_min, discount_max], malédiction avec la probabilité `curse_chance`, boniment au hasard.
+static func merchant_stock(items: Array, merchant: Dictionary, rng: RefCounted) -> Array:
+	var stock: Array = []
+	var curses: Array = merchant.get("curses", [])
+	var pitches: Array = merchant.get("pitches", [])
+	for item: Dictionary in items:
+		var discount: float = rng.range_f(float(merchant.get("discount_min", 0.3)), float(merchant.get("discount_max", 0.6)))
+		var is_cursed: bool = not curses.is_empty() and rng.chance(float(merchant.get("curse_chance", 0.25)))
+		var curse: Dictionary = rng.pick_weighted(curses) if is_cursed else {}
+		var pitch := str(pitches[int(rng.range_f(0.0, float(pitches.size()))) % pitches.size()]) if not pitches.is_empty() else ""
+		stock.append({
+			"item": cursed(item, curse) if is_cursed else item.duplicate(true),
+			"price": merchant_price(str(item.get("rarity", "commun")), discount, merchant),
+			"discount": discount,
+			"cursed": is_cursed,
+			"curse": str(curse.get("label", "")),
+			"pitch": pitch,
+			"sold": false,
+		})
+	return stock
+

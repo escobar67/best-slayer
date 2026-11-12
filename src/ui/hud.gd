@@ -115,6 +115,11 @@ func _ready() -> void:
 		forge.name = "ForgeShop"
 		forge.server = wave_manager.server
 		add_child(forge)
+	if wave_manager:
+		var merchant := preload("res://src/ui/merchant_shop.gd").new()
+		merchant.name = "MerchantShop"
+		merchant.wave_manager = wave_manager
+		add_child(merchant)
 	var settings := get_node_or_null("/root/Settings")
 	if settings != null and settings.has_signal("bindings_changed"):
 		settings.connect("bindings_changed", _refresh_keys)

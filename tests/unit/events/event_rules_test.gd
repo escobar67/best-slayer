@@ -61,3 +61,52 @@ func test_pact_refused_under_health_floor() -> void:
 func test_sources_are_namespaced_per_event_and_per_pact() -> void:
 	assert_str(EventRules.source("anomalie_rage")).is_equal("event:anomalie_rage")
 	assert_str(EventRules.source("autel_pacte", 2)).is_equal("event:autel_pacte:2")
+
+
+# --- Marchand Louche (F1, R6, CA-03) -------------------------------------------------------------
+
+const MERCHANT := {
+	"discount_min": 0.3, "discount_max": 0.6, "curse_chance": 0.25,
+	"base_price": {"commun": 30, "epique": 110},
+	"curses": [{"id": "fragile", "label": "−20 PV max", "weight": 1, "stats": {"max_health_add": -20}}],
+	"pitches": ["Pas une égratignure. Juré."],
+}
+const BLADE := {"id": "lame", "name": "Lame", "rarity": "epique", "stats": {"damage_mult": 0.2, "max_health_add": 10}}
+
+
+## F1 : prix = prix de base de la rareté × (1 − remise).
+func test_merchant_price_applies_discount_to_rarity_base() -> void:
+	assert_int(EventRules.merchant_price("epique", 0.3, MERCHANT)).is_equal(77)
+	assert_int(EventRules.merchant_price("epique", 0.6, MERCHANT)).is_equal(44)
+	assert_int(EventRules.merchant_price("commun", 0.5, MERCHANT)).is_equal(15)
+	assert_int(EventRules.merchant_price("inconnue", 0.5, MERCHANT)).is_equal(1)
+
+
+## R6 : la malédiction s'ajoute aux stats de l'objet (même source item:<id>) et porte son libellé ; l'original est intact.
+func test_cursed_item_carries_the_drawback_in_its_stats_and_label() -> void:
+	var out := EventRules.cursed(BLADE, MERCHANT["curses"][0])
+	assert_float(float(out["stats"]["max_health_add"])).is_equal(-10.0)
+	assert_float(float(out["stats"]["damage_mult"])).is_equal(0.2)
+	assert_str(str(out["curse"])).is_equal("−20 PV max")
+	assert_float(float(BLADE["stats"]["max_health_add"])).is_equal(10.0)
+
+
+## Remises dans la fourchette, prix cohérents, environ un objet maudit sur quatre, même graine ⇒ même étal.
+func test_merchant_stock_respects_ranges_and_is_seeded() -> void:
+	var items: Array = []
+	for i in 400:
+		items.append(BLADE)
+	var stock := EventRules.merchant_stock(items, MERCHANT, GameRng.new(99))
+	var again := EventRules.merchant_stock(items, MERCHANT, GameRng.new(99))
+	var cursed_count := 0
+	for i in stock.size():
+		var entry: Dictionary = stock[i]
+		assert_float(float(entry["discount"])).is_between(0.3, 0.6)
+		assert_int(int(entry["price"])).is_equal(EventRules.merchant_price("epique", float(entry["discount"]), MERCHANT))
+		assert_bool(bool(entry["cursed"])).is_equal(str(entry["curse"]) != "")
+		assert_int(int(again[i]["price"])).is_equal(int(entry["price"]))
+		assert_bool(bool(again[i]["cursed"])).is_equal(bool(entry["cursed"]))
+		if entry["cursed"]:
+			cursed_count += 1
+	assert_int(cursed_count).is_between(70, 130)
+

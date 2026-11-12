@@ -2,6 +2,7 @@ extends Node
 ## Directeur des événements aléatoires (GDD Événements aléatoires, n° 15) — côté serveur.
 ## Après les vagues listées dans `events.json` (`windows_after_waves`), il tire UN événement dans le flux `events` :
 ##   - `altar` : un Autel du Pacte apparaît dans l'arène pour `poi_seconds`, puis disparaît (l'ignorer ne coûte rien) ;
+##   - `merchant` : le Marchand Louche vend quelques objets à prix cassé contre de l'or, parfois maudits ;
 ##   - `anomaly` : une règle temporaire est posée sur tous les héros (source `event:<id>`) pendant `anomaly_seconds`.
 ## Jamais pendant un boss : pas de fenêtre si le boss arrive après la pause, et tout est retiré à l'arrivée d'un boss.
 ## Aucune référence à l'interface : `event_announced` (bandeau) et `pact_made` (offre épique) sont des signaux.
@@ -13,7 +14,9 @@ extends Node
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const EventRules := preload("res://src/gameplay/events/event_rules.gd")
-const EventAltar := preload("res://src/gameplay/events/event_altar.gd")
+const EventPoi := preload("res://src/gameplay/events/event_poi.gd")
+const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
+const LootOffer := preload("res://src/gameplay/items/loot_offer.gd")
 
 ## Un événement apparaît (bandeau du HUD) : libellé et sous-titre viennent des données.
 signal event_announced(event_id: String, label: String, sub: String)
@@ -21,6 +24,10 @@ signal event_announced(event_id: String, label: String, sub: String)
 signal event_ended(event_id: String, why: String)
 ## Un héros a conclu un pacte : le joueur `slot` reçoit une offre d'objets au moins épique.
 signal pact_made(slot: int, pacts_done: int)
+## Un héros ouvre l'étal du marchand (Interagir au contact) : l'interface du joueur `slot` affiche la boutique.
+signal merchant_requested(slot: int)
+## L'étal a changé (achat) : l'interface se rafraîchit.
+signal merchant_changed
 
 var cfg := {}
 var mode := "complete"
@@ -32,6 +39,9 @@ var active_kind := ""
 var time_left := 0.0
 ## Pactes conclus par emplacement de joueur pendant la partie (sauvegardés à la suspension).
 var pacts := {}
+
+## Étal du Marchand Louche : [{item, price, discount, cursed, curse, pitch, sold}] (vide hors marchand).
+var stock: Array = []
 
 var _altar: Area3D
 var _is_free: Callable
@@ -71,7 +81,11 @@ func start_event(id: String) -> bool:
 	match active_kind:
 		"altar":
 			time_left = float(cfg.get("poi_seconds", 60.0))
-			_spawn_altar()
+			_spawn_poi("EventAltar", "Autel du Pacte", "altar_prompt", "request_pact")
+		"merchant":
+			time_left = float(cfg.get("poi_seconds", 60.0))
+			stock = _roll_stock(e)
+			_spawn_poi("EventMerchant", str(e.get("label", "Marchand Louche")), "merchant_prompt", "open_merchant")
 		"anomaly":
 			time_left = float(cfg.get("anomaly_seconds", 60.0))
 			_apply_anomaly(e)
@@ -90,6 +104,7 @@ func clear(why: String = "removed") -> void:
 	if is_instance_valid(_altar):
 		_altar.queue_free()
 	_altar = null
+	stock = []
 	_remove_anomaly()
 	active_id = ""
 	active_kind = ""
@@ -110,9 +125,14 @@ func _physics_process(delta: float) -> void:
 
 # --- Autel du Pacte (F2) ------------------------------------------------------------------------------
 
+## Point d'intérêt posé (autel ou marchand ; null sinon).
+func poi() -> Area3D:
+	return _altar if is_instance_valid(_altar) else null
+
+
 ## Autel posé (null sinon).
 func altar() -> Area3D:
-	return _altar if is_instance_valid(_altar) else null
+	return poi() if active_kind == "altar" else null
 
 
 func _altar_cfg() -> Dictionary:
@@ -180,13 +200,16 @@ func _apply_pact(hero: Node3D, index: int) -> void:
 	block.add_modifier(&"max_health", "mult", 1.0 - cost, EventRules.source("autel_pacte", index))
 
 
-func _spawn_altar() -> void:
+func _spawn_poi(node_name: String, title: String, prompt_method: String, interact_method: String) -> void:
 	var parent := get_parent()
 	if parent == null:
 		return
-	_altar = EventAltar.new()
-	_altar.name = "EventAltar"
+	_altar = EventPoi.new()
+	_altar.name = node_name
 	_altar.director = self
+	_altar.title = title
+	_altar.prompt_method = prompt_method
+	_altar.interact_method = interact_method
 	_altar.position = _altar_position()
 	parent.add_child(_altar)
 
@@ -214,6 +237,86 @@ func _altar_position() -> Vector3:
 			continue
 		return pos
 	return fallback
+
+
+# --- Marchand Louche (F1, R6) --------------------------------------------------------------------------
+
+func _merchant_cfg() -> Dictionary:
+	return (cfg.get("events", {}) as Dictionary).get("marchand_louche", {})
+
+
+## Tire l'étal (flux `events`) : objets proposables au premier héros (limites d'exemplaires respectées, pas
+## d'Unique), puis remise, malédiction éventuelle et boniment pour chacun.
+func _roll_stock(e: Dictionary) -> Array:
+	var rng: RefCounted = Rng.stream("events")
+	var heroes: Array = server.call("heroes") if server != null else []
+	var hero: Node3D = heroes[0] if not heroes.is_empty() and is_instance_valid(heroes[0]) else null
+	var owned: Dictionary = hero.get("inventory") if hero != null else {}
+	var hero_id := str(hero.get("hero_id")) if hero != null else "fantassin"
+	var luck := float(hero.call("stat", "luck")) if hero != null and hero.has_method("stat") else 0.0
+	var catalog: Dictionary = ItemDB.data()
+	var items := ItemDB.items_for_hero(catalog, hero_id)
+	# Rareté minimale de l'étal : les raretés inférieures ne sont pas tirées (même procédé que l'offre d'un boss)
+	var rarities: Dictionary = (catalog.get("rarities", {}) as Dictionary).duplicate(true)
+	var first := maxi(LootOffer.RARITIES.find(str(e.get("min_rarity", ""))), 0)
+	for i in first:
+		(rarities[LootOffer.RARITIES[i]] as Dictionary)["weight"] = 0
+	items = items.filter(func(item: Dictionary) -> bool: return str(item.get("rarity", "")) != "unique")
+	var ids := LootOffer.generate(rng, rarities, items, owned, luck, "", int(e.get("offer_count", 3)))
+	var by_id := {}
+	for item: Dictionary in items:
+		by_id[str(item["id"])] = item
+	var picked: Array = []
+	for id in ids:
+		if by_id.has(id):
+			picked.append(by_id[id])
+	return EventRules.merchant_stock(picked, e, rng)
+
+
+## Invite du marchand au contact.
+func merchant_prompt(_hero: Node3D) -> String:
+	return tr("[%s]  Voir l'étal") % Settings.binding_label("interact", "kb")
+
+
+## Le héros demande à voir l'étal : l'interface de son joueur ouvre la boutique.
+func open_merchant(hero: Node3D) -> void:
+	if active_kind != "merchant" or not is_instance_valid(hero) or bool(hero.get("_dead")):
+		return
+	merchant_requested.emit(slot_of(hero))
+
+
+## Raison du refus d'un achat ("" = accepté) : plus de marchand, déjà vendu, héros mort, or insuffisant.
+func buy_refusal(hero: Node3D, index: int) -> String:
+	if active_kind != "merchant":
+		return tr("Le marchand est parti")
+	if index < 0 or index >= stock.size():
+		return tr("Objet introuvable")
+	if bool((stock[index] as Dictionary)["sold"]):
+		return tr("Déjà vendu")
+	if server == null or bool(server.call("is_over")):
+		return tr("La partie est terminée")
+	if not is_instance_valid(hero) or bool(hero.get("_dead")):
+		return tr("Impossible pendant un K.O.")
+	var purse: RefCounted = server.call("wallet", slot_of(hero))
+	return str(purse.call("refusal", {"gold": int((stock[index] as Dictionary)["price"])}))
+
+
+## Achat (serveur seul) : l'or est dépensé par le serveur de partie, puis l'objet rejoint l'inventaire du héros
+## (l'inconvénient d'un objet maudit fait partie de ses stats). Renvoie {ok, reason}.
+func request_buy(hero: Node3D, index: int) -> Dictionary:
+	if not Rng.is_authority():
+		return {"ok": false, "reason": tr("Seul le serveur valide les transactions")}
+	var refusal := buy_refusal(hero, index)
+	if refusal != "":
+		return {"ok": false, "reason": refusal}
+	var entry: Dictionary = stock[index]
+	var answer: Dictionary = server.call("request_spend", slot_of(hero), {"gold": int(entry["price"])})
+	if not bool(answer.get("ok", false)):
+		return {"ok": false, "reason": str(answer.get("reason", ""))}
+	entry["sold"] = true
+	hero.call("add_item", entry["item"])
+	merchant_changed.emit()
+	return {"ok": true, "reason": ""}
 
 
 # --- Anomalie (F4) ------------------------------------------------------------------------------------
