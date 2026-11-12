@@ -122,6 +122,13 @@
   capture `production/qa/evidence/evenement-marchand-etal-2026-11-12.png`. Reste : Faille Instable, Convoi Écrasé,
   flèche d'intérêt, son d'apparition, équilibrage des prix en jeu.
 
+- 2026-11-12 soir (Claude, branche `claude/2026-11-12-armes-heros`, partie de `main` à `cfe5fec` après fusion de la PR #4) :
+  **armes des héros** d'après le GLB fourni par Juan David (épée du Fantassin, deux remparts de Brèche, croissant de Sévère),
+  puis effets (aura bleue de l'épée, aura violette des remparts, projectiles de flamme), animations de coups et sons associés.
+  Fichiers : `assets/models/weapons/`, `tools/blender/build_weapons.py`, `assets/models/characters/chr_*.tscn`,
+  `src/gameplay/player/{player,roster_kit,roster_animator,severe_crescents,hero_animator}.gd`, `src/core/fx.gd`, `src/vfx/`,
+  `assets/data/audio.json`, `assets/audio/sfx/`, `tools/audio/`.
+
 ## Prochaine étape
 - Tester une partie complète avec chacun des quatre héros pour ajuster le rythme, les ressources de forge et la difficulté des boss après cette intégration.
 - Les anciens tests en attente sont tous réactivés dans `tests/` ; détails et captures dans `production/qa/integration-gameplay-2026-11-11.md`.
