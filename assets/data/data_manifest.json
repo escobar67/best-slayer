@@ -17,7 +17,8 @@
 		"hero_demain_9": "heroes/demain_9.json",
 		"hero_roles": "heroes/roles.json",
 		"hero_controller": "hero_controller.json",
-		"hud": "hud.json"
+		"hud": "hud.json",
+		"meta": "meta.json"
 	},
 	"required": {
 		"arena_waves": {
@@ -105,6 +106,15 @@
 			"low_health_threshold": "number",
 			"damage_trail_fade": "number",
 			"enemy_bars": "string"
+		},
+		"meta": {
+			"pm_max": "integer",
+			"victory_bonus": "integer",
+			"rank": "dictionary",
+			"active_objectives": "integer",
+			"objectives": "array",
+			"unlocks": "array",
+			"unlock_all_heroes": "bool"
 		}
 	}
 }
