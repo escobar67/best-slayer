@@ -81,6 +81,24 @@ static func ultimate_refusal(state: Dictionary) -> String:
 	return OK
 
 
+## R8 / TR-heros-004 : un objet qui vise un héros (`hero`) déclare la pièce du kit qu'il modifie (`kit`).
+## Le héros n'est pas modifié : la pièce lit l'effet de l'objet (stat ou effet spécial) au moment où elle agit.
+## Renvoie les erreurs (objet sans étiquette, étiquette inconnue, héros inconnu).
+static func item_kit_errors(items: Array, hero_ids: Array) -> Array[String]:
+	var errors: Array[String] = []
+	for item: Dictionary in items:
+		var id := str(item.get("id", "?"))
+		var piece := str(item.get("kit", ""))
+		if item.has("hero"):
+			if not str(item["hero"]) in hero_ids:
+				errors.append("%s : héros « %s » inconnu" % [id, item["hero"]])
+			if piece == "":
+				errors.append("%s : objet de héros sans étiquette de pièce « kit »" % id)
+		if piece != "" and not piece in PIECES:
+			errors.append("%s : pièce « %s » inconnue" % [id, piece])
+	return errors
+
+
 ## F4 : recharge de la compétence = base × `skill_cooldown_mult` (le plancher est appliqué par Stats).
 static func skill_cooldown(base: float, cooldown_mult: float) -> float:
 	return maxf(base * cooldown_mult, 0.0)

@@ -1616,7 +1616,8 @@ func _release_ultimate() -> void:
 		if hub_mode:
 			add_ult_charge(ult_max())
 		return
-	var count := int(u.get("blades", 8))
+	# Objet « Tempête élargie » (pièce `ultimate` du Fantassin, GDD R8) : lames supplémentaires
+	var count := int(u.get("blades", 8)) + special_count("storm_blades") * int(ItemDB.special_param("storm_blades", "blades_add", 4.0))
 	for i in count:
 		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * float(i) / float(count))
 		var blade := BoomerangScript.new() as Node3D
