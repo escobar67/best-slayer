@@ -5,6 +5,7 @@ extends Node
 ## Un marqueur « partie en cours » permet de compter un abandon (quitter / planter) comme une défaite.
 
 const GameData := preload("res://src/core/game_data.gd")
+const MetaModel := preload("res://src/core/meta_model.gd")
 
 signal profile_loaded
 signal save_failed(reason: String)
@@ -13,9 +14,9 @@ signal saved(reason: String)
 ## Message non technique pour le joueur : profil restauré depuis un secours, recréé, ouvert en lecture seule…
 signal load_notice(message: String)
 
-const SCHEMA_VERSION := 2
+const SCHEMA_VERSION := 3
 ## Migrations en chaîne (ADR-0009) : version de départ → fonction pure qui renvoie le profil migré.
-const MIGRATIONS := {1: "migrate_v1_to_v2"}
+const MIGRATIONS := {1: "migrate_v1_to_v2", 2: "migrate_v2_to_v3"}
 const DEFAULT_BACKUPS := 3
 const DEFAULT_HISTORY_SIZE := 20
 ## Préfixe des modes qui comptent dans le profil (les parties multijoueur n'écrivent rien, GDD R8).
@@ -31,6 +32,9 @@ var history_size := DEFAULT_HISTORY_SIZE
 var _current_match_id := ""
 var _current_mode := SOLO_MODE_PREFIX
 var _owns_lock := false
+## Bilan de méta-progression de la dernière partie enregistrée (PM, objectifs, rang, déblocages) : lu par
+## l'écran de fin. Vide tant qu'aucune partie solo n'est terminée (GDD Méta-progression, UI Requirements).
+var last_meta_report := {}
 
 
 ## Messages `load_notice` émis avant que l'interface n'existe (chargement au démarrage) : l'indicateur de
@@ -71,6 +75,12 @@ func path(name: String) -> String:
 
 
 func new_profile() -> Dictionary:
+	var p := _blank_profile()
+	p["meta"] = MetaModel.new_block(str(p["profile_id"]), GameData.get_domain("meta"))
+	return p
+
+
+func _blank_profile() -> Dictionary:
 	return {
 		"schema_version": SCHEMA_VERSION,
 		"profile_id": uuid_v4(),
@@ -115,6 +125,13 @@ static func migrate_v1_to_v2(p: Dictionary) -> Dictionary:
 	return out
 
 
+## Migration v2 → v3 : bloc `meta` (GDD Méta-progression). Un profil qui a déjà joué garde tous les héros.
+static func migrate_v2_to_v3(p: Dictionary) -> Dictionary:
+	var out := MetaModel.migrate_profile(p, GameData.get_domain("meta"))
+	out["schema_version"] = 3
+	return out
+
+
 ## Applique les migrations en chaîne jusqu'au schéma courant. Un schéma plus récent est renvoyé tel quel.
 static func migrate(p: Dictionary) -> Dictionary:
 	var out := p
@@ -123,6 +140,8 @@ static func migrate(p: Dictionary) -> Dictionary:
 		match v:
 			1:
 				out = migrate_v1_to_v2(out)
+			2:
+				out = migrate_v2_to_v3(out)
 			_:
 				break
 		v = int(out.get("schema_version", v + 1))
@@ -380,6 +399,7 @@ func take_suspend(current_data_version: int, current_hash: String) -> Dictionary
 
 func begin_match(seed: int, mode: String, hero: String) -> void:
 	_current_mode = mode
+	last_meta_report = {}
 	if not is_solo_mode(mode):
 		_current_match_id = ""
 		return   # multijoueur : ni marqueur ni statistique (GDD R8)
@@ -396,8 +416,10 @@ static func is_solo_mode(mode: String) -> bool:
 
 
 ## result : "won", "lost" ou "abandoned". Enregistré une seule fois par partie (même `match_id`, CA-05).
+## `extra` : mesures de la partie pour la méta-progression (wave, max_streak, bosses_killed, best_boss_time,
+## respawns_used…) ; les clés inconnues sont ignorées.
 func record_match(result: String, duration: float, kills: int, level: int, seed: int, hero: String,
-		damage_dealt: int = 0) -> void:
+		damage_dealt: int = 0, extra: Dictionary = {}) -> void:
 	if not is_solo_mode(_current_mode):
 		return
 	if _current_match_id != "" and str(profile.get("last_match_id", "")) == _current_match_id:
@@ -430,6 +452,12 @@ func record_match(result: String, duration: float, kills: int, level: int, seed:
 		history.pop_back()
 	if _current_match_id != "":
 		profile["last_match_id"] = _current_match_id
+	# Méta-progression : PM, objectifs, rang, déblocages (aucune puissance — GDD Méta-progression F1, F2)
+	var run := extra.duplicate()
+	run.merge({"result": result, "hero": hero, "duration": duration, "kills": kills, "level": level,
+		"damage_dealt": damage_dealt}, true)
+	last_meta_report = MetaModel.apply_match(profile, run, GameData.get_domain("meta"))
+	history[0]["pm"] = int(last_meta_report["pm_gained"])
 	_clear_marker()
 	save("match_" + result)
 

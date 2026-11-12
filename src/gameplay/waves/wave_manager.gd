@@ -175,6 +175,7 @@ func _physics_process(delta: float) -> void:
 
 func _start_next_wave() -> void:
 	current_wave += 1
+	server.run_stats.note_wave(current_wave)
 	current_special = _pick_special(current_wave)
 	_next_wave_after_boss = false
 	_queue = compose_wave(current_wave, current_special, _hero_count())
@@ -488,11 +489,13 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1
 	boss.position = pos + Vector3(0.0, 0.3, 0.0)
 	add_child(boss)
 	boss.connect("died", _on_boss_died)
+	server.run_stats.note_boss_spawn(server.clock())
 	boss_spawned.emit(boss)
 
 
 func _on_boss_died(_b: Node3D) -> void:
 	_cancel_spawns()
+	server.run_stats.note_boss_kill(server.clock())
 	server.register_kill(_boss_is_final)
 	if _boss_is_final:
 		server.win()
@@ -550,6 +553,7 @@ func suspend() -> bool:
 		"player": _player.call("save_state"),
 		"saved_at": Time.get_datetime_string_from_system(true),
 	}
+	data["run_stats"] = server.run_stats.to_dict()   # mesures des objectifs de maîtrise (Méta-progression)
 	if not ProfileService.save_suspend(data):
 		return false
 	server.freeze_for_suspend()
@@ -559,6 +563,8 @@ func suspend() -> bool:
 func _restore(data: Dictionary) -> void:
 	Rng.restore(data["rng"])
 	current_wave = int(data.get("wave", 0))
+	server.run_stats.from_dict(data.get("run_stats", {}))
+	server.run_stats.note_wave(current_wave)
 	server.restore({"tick": int(float(data.get("elapsed", 0.0)) * MatchServerScript.TICKS_PER_SECOND),
 			"kills": int(data.get("kills", 0)), "damage_dealt": int(data.get("damage_dealt", 0)), "respawns_used": server.respawns_total() - int(data.get("lives", 2)),
 			"rerolls_used": int(data.get("rerolls_used", server.rerolls_total() - int(data.get("rerolls", server.rerolls_total())))),

@@ -13,6 +13,7 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const RerollState := preload("res://src/gameplay/items/reroll_state.gd")
 const OfferLedger := preload("res://src/gameplay/items/offer_ledger.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
+const RunStats := preload("res://src/gameplay/match/match_run_stats.gd")
 
 signal phase_changed(phase: int)
 signal kills_changed(kills: int)
@@ -62,6 +63,8 @@ var offers := OfferLedger.new()
 var suspended := false
 ## Dégâts infligés par les héros pendant la partie (GDD Profil F3 : statistique cumulée et écran de fin)
 var damage_dealt := 0
+## Mesures pour les objectifs de maîtrise (vague, série maximale, boss) — GDD Méta-progression ; sans effet sur le jeu
+var run_stats := RunStats.new()
 
 var _heroes: Array[Node3D] = []
 var _respawn_ticks := -1
@@ -92,6 +95,7 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int) -> void:
 		Combat.events().hit_landed.connect(_on_hit_landed)
 	streak = 0
 	respawns_used = 0
+	run_stats = RunStats.new()
 	outcome = MatchMath.Outcome.NONE
 	result = ""
 	defeat_reason = ""
@@ -202,6 +206,7 @@ func register_kill(is_final_boss := false) -> void:
 	kills_changed.emit(kills)
 	streak = MatchMath.next_streak(streak, _last_kill_clock, clock())
 	_last_kill_clock = clock()
+	run_stats.note_streak(streak)
 	_apply_streak()
 	if is_final_boss:
 		_final_boss_dead = true
@@ -299,7 +304,9 @@ func end_match(new_outcome: int, new_result: String, reason := "") -> void:
 	if not _heroes.is_empty() and is_instance_valid(_heroes[0]):
 		level = int(_heroes[0].get("level"))
 		hero_id = str(_heroes[0].get("hero_id"))
-	ProfileService.record_match(result, clock(), kills, level, master_seed, hero_id, damage_dealt)
+	var meta_extra := run_stats.to_dict()
+	meta_extra["respawns_used"] = respawns_used
+	ProfileService.record_match(result, clock(), kills, level, master_seed, hero_id, damage_dealt, meta_extra)
 	match_ended.emit(outcome, result, reason)
 
 
@@ -485,7 +492,7 @@ func reward_forge(wave: int, elite: bool, boss := false) -> void:
 
 func snapshot() -> Dictionary:
 	return {"tick": tick, "kills": kills, "respawns_used": respawns_used,
-		"rerolls_used": rerolls_used, "forge": forge_state()}
+		"rerolls_used": rerolls_used, "forge": forge_state(), "run_stats": run_stats.to_dict()}
 
 
 func restore(data: Dictionary) -> void:
@@ -494,6 +501,7 @@ func restore(data: Dictionary) -> void:
 	kills = int(data.get("kills", 0))
 	damage_dealt = int(data.get("damage_dealt", damage_dealt))
 	respawns_used = int(data.get("respawns_used", 0))
+	run_stats.from_dict(data.get("run_stats", {}))
 	rerolls_used = int(data.get("rerolls_used", rerolls_used))
 	if _forge != null:
 		_forge.restore(data.get("forge", {}))
