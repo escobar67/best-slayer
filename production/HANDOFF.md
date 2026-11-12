@@ -105,6 +105,15 @@
   d'amélioration après la fin, focus visible. `end_screen_test.gd` isole le profil (sinon les fins de partie des tests
   ajoutent de la Maîtrise au profil). Suite complète 982 / 982 (Godot 4.7.2 Linux, session cloud) ; `main` seul : 972 / 972.
 
+- 2026-11-12 après-midi (Claude, branche `claude/2026-11-12-evenements`, PR vers `claude/2026-11-12-ecrans-de-fin`) :
+  **Événements aléatoires**, premier lot jouable. `src/gameplay/events/` (règles pures, directeur serveur, autel),
+  `assets/data/events.json` (`data_version` 4). Après les vagues 3, 6, 9, 12, 15, 18 : un Autel du Pacte (−10 / 20 / 30 %
+  PV max contre une offre épique, plancher 50 %) ou une Anomalie de 60 s (Apesanteur, Rage du Sang). Jamais avec un boss.
+  Bandeau d'annonce (seulement pour l'événement encore actif). Décisions notées dans le GDD (section Implémentation).
+  Test GitHub : limite portée à 30 min (la suite dépassait 10 min). Suite complète 1 000 / 1 000 ; captures
+  `production/qa/evidence/evenement-*-2026-11-12.png` (`tools/qa/capture_events.gd`).
+  Reste : Marchand Louche, Faille Instable, Convoi Écrasé, flèche d'intérêt, son d'apparition.
+
 ## Prochaine étape
 - Tester une partie complète avec chacun des quatre héros pour ajuster le rythme, les ressources de forge et la difficulté des boss après cette intégration.
 - Les anciens tests en attente sont tous réactivés dans `tests/` ; détails et captures dans `production/qa/integration-gameplay-2026-11-11.md`.
