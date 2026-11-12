@@ -296,3 +296,6 @@ msgstr "Difficulté :"
 
 msgid "options.ui_scale"
 msgstr "Taille de l'interface"
+
+msgid "forge.no_effect"
+msgstr "Sans effet : déjà au maximum"

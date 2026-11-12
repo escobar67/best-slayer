@@ -19,6 +19,7 @@ const MatchMath := preload("res://src/gameplay/match/match_math.gd")
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const RunForge := preload("res://src/gameplay/match/run_forge.gd")
+const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const RerollState := preload("res://src/gameplay/items/reroll_state.gd")
 const OfferLedger := preload("res://src/gameplay/items/offer_ledger.gd")
@@ -461,7 +462,37 @@ func can_use_forge() -> bool:
 func forge_refusal(action: String) -> String:
 	if not can_use_forge():
 		return "Le forgeron est disponible entre les vagues"
-	return _forge.refusal(action, forge_hero_id())
+	var reason: String = _forge.refusal(action, forge_hero_id())
+	if reason == "" and not forge_changes_something(action):
+		return tr("forge.no_effect")
+	return reason
+
+
+## Vrai si l'achat `action` change au moins une stat du héros servi. Faux quand toutes ses stats sont déjà à leur
+## plafond ou à leur plancher (ex. vitesse d'attaque ×3, recharge au plancher) : la forge ne vend rien d'inutile.
+func forge_changes_something(action: String) -> bool:
+	var hero := forge_hero()
+	if hero == null or hero.get("stat_block") == null:
+		return true
+	var item_stats: Dictionary = {}
+	if action.begins_with(RunForge.TRACK_PREFIX):
+		item_stats = RunForge.track_def(forge_hero_id(), action.trim_prefix(RunForge.TRACK_PREFIX)).get("stats", {})
+	else:
+		item_stats = ((RunForge.config().get("mutations", {}) as Dictionary).get("list", {}) as Dictionary) \
+			.get(action, {}).get("stats", {})
+	if item_stats.is_empty():
+		return true
+	var block: RefCounted = hero.get("stat_block")
+	var copy: RefCounted = block.duplicate_block()
+	StatCatalog.apply_item(copy, {"id": "forge_preview", "stats": item_stats})
+	for key: String in item_stats:
+		var target := StatCatalog.item_target(key)
+		if target.is_empty():
+			return true
+		var stat := StringName(str(target["stat"]))
+		if not is_equal_approx(float(block.get_stat(stat)), float(copy.get_stat(stat))):
+			return true
+	return false
 
 
 ## Héros servi par la forge (solo : le seul héros), ou null.
