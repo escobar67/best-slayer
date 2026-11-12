@@ -3,13 +3,25 @@ extends GdUnitTestSuite
 ## temps, kills, niveau, vague ; « Rejouer » a le focus (Entrée) et relance la partie, « Hub » ramène au hub.
 
 const Rng := preload("res://src/core/rng.gd")
+const GameData := preload("res://src/core/game_data.gd")
 
 var arena: Node
 var wm: Node
 var hud: CanvasLayer
+var _saved_dir := ""
+var _saved_profile := {}
+var _dir := ""
 
 
+## Ces tests terminent des parties : chaque fin enregistre la méta-progression. Le profil réel n'est jamais touché
+## (dossier de test injecté, profil neuf), sinon les points gagnés ici faussent les suites suivantes.
 func before_test() -> void:
+	_saved_dir = ProfileService.dir
+	_saved_profile = ProfileService.profile
+	_dir = "user://test_end_screen_%s" % Crypto.new().generate_random_bytes(8).hex_encode()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
+	ProfileService.dir = _dir
+	ProfileService.profile = ProfileService.new_profile()
 	arena = (load("res://src/levels/arena/arena.tscn") as PackedScene).instantiate()
 	add_child(arena)
 	await get_tree().physics_frame
@@ -25,6 +37,11 @@ func after_test() -> void:
 	if is_instance_valid(arena):
 		arena.queue_free()
 	await get_tree().process_frame
+	ProfileService.dir = _saved_dir
+	ProfileService.profile = _saved_profile
+	for f in DirAccess.get_files_at(_dir):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_dir.path_join(f)))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_dir))
 
 
 func test_time_defeat_shows_cause_stats_and_focuses_replay() -> void:
@@ -33,9 +50,11 @@ func test_time_defeat_shows_cause_stats_and_focuses_replay() -> void:
 	# Act
 	(wm.get("server") as Node).call("lose", "time")
 	await get_tree().process_frame
-	# Assert
 	var screen: Control = hud.get("end_screen")
 	assert_object(screen).is_not_null()
+	screen.set("lock", 0.0)   # verrou levé pour lire le focus sans attendre
+	await get_tree().process_frame
+	# Assert
 	assert_bool(screen.visible).is_true()
 	assert_str((screen.get("cause_label") as Label).text).is_equal("Temps écoulé")
 	var lines := (screen.get("lines_label") as Label).text
@@ -53,3 +72,150 @@ func test_victory_shows_title_without_cause() -> void:
 	var screen: Control = hud.get("end_screen")
 	assert_str((screen.get("title_label") as Label).text).is_equal("VICTOIRE")
 	assert_bool((screen.get("cause_label") as Label).visible).is_false()
+
+
+# --- Verrou, réponse unique, une seule fin (report de la branche claude/2026-11-12-ecrans-de-fin) -------------
+
+## Écran de fin détaché des changements de scène (un test ne doit ni recharger ni quitter l'arène), verrou posé.
+func _detached_screen(lock: float, quiet := 0.0, max_lock := 120.0) -> Control:
+	var screen: Control = hud.get("end_screen")
+	screen.disconnect("replay_requested", Callable(hud, "_replay"))
+	screen.disconnect("hub_requested", Callable(hud, "_go_hub"))
+	screen.set("lock", lock)
+	screen.set("lock_quiet", quiet)
+	screen.set("lock_max", max_lock)
+	return screen
+
+
+func _count_requests(screen: Control) -> Dictionary:
+	var counts := {"replay": 0, "hub": 0}
+	screen.connect("replay_requested", func() -> void: counts["replay"] += 1)
+	screen.connect("hub_requested", func() -> void: counts["hub"] += 1)
+	return counts
+
+
+## Appui puis relâchement d'une action, comme une vraie touche (un bouton valide au relâchement).
+func _tap(action: String) -> void:
+	for pressed: bool in [true, false]:
+		var ev := InputEventAction.new()
+		ev.action = action
+		ev.pressed = pressed
+		Input.parse_input_event(ev)
+		Input.flush_buffered_events()
+		await get_tree().process_frame
+
+
+## Le verrou vient de `hud.json` (réglable sans toucher au code).
+func test_end_screen_lock_values_come_from_hud_data() -> void:
+	# Act
+	(wm.get("server") as Node).call("lose", "time")
+	await get_tree().process_frame
+	# Assert
+	var screen: Control = hud.get("end_screen")
+	var data: Dictionary = GameData.get_domain("hud")
+	assert_float(float(screen.get("lock"))).is_equal(float(data["end_screen_lock"]))
+	assert_float(float(screen.get("lock_quiet"))).is_equal(float(data["end_screen_lock_quiet"]))
+	assert_float(float(screen.get("lock_max"))).is_equal(float(data["end_screen_lock_max"]))
+	assert_bool((screen.get("replay_button") as Button).disabled).is_true()
+
+
+## Saut (= valider) et Échap pendant le verrou : aucune relance, aucun retour au hub.
+func test_presses_during_the_lock_do_nothing() -> void:
+	# Arrange
+	(wm.get("server") as Node).call("lose", "no_lives")
+	await get_tree().process_frame
+	var screen := _detached_screen(60.0)
+	var counts := _count_requests(screen)
+	# Act
+	await _tap("ui_accept")
+	await _tap("ui_cancel")
+	# Assert
+	assert_bool(bool(screen.get("unlocked"))).is_false()
+	assert_int(counts["replay"]).is_equal(0)
+	assert_int(counts["hub"]).is_equal(0)
+
+
+## Un joueur qui martèle une touche garde le verrou fermé jusqu'au calme, sans rien déclencher.
+func test_repeated_presses_keep_the_lock_closed_until_quiet() -> void:
+	# Arrange : durée minimale nulle, calme exigé très long
+	(wm.get("server") as Node).call("lose", "time")
+	await get_tree().process_frame
+	var screen := _detached_screen(0.0, 60.0)
+	var counts := _count_requests(screen)
+	# Act
+	await _tap("ui_accept")
+	await get_tree().process_frame
+	# Assert
+	assert_bool(bool(screen.get("unlocked"))).is_false()
+	# Act : calme atteint
+	screen.set("lock_quiet", 0.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	# Assert
+	assert_bool(bool(screen.get("unlocked"))).is_true()
+	assert_bool((screen.get("replay_button") as Button).has_focus()).is_true()
+	assert_int(counts["replay"]).is_equal(0)
+
+
+## Après le verrou : Entrée sur « Rejouer » = une seule demande, même si on insiste ; droite puis Entrée = Hub.
+func test_accept_requests_one_replay_and_right_then_accept_requests_hub() -> void:
+	# Arrange
+	(wm.get("server") as Node).call("lose", "time")
+	await get_tree().process_frame
+	var screen := _detached_screen(0.0)
+	var counts := _count_requests(screen)
+	await get_tree().process_frame
+	# Act
+	await _tap("ui_accept")
+	await _tap("ui_accept")
+	# Assert
+	assert_int(counts["replay"]).is_equal(1)
+	assert_int(counts["hub"]).is_equal(0)
+
+
+func test_right_then_accept_requests_hub() -> void:
+	# Arrange
+	(wm.get("server") as Node).call("lose", "time")
+	await get_tree().process_frame
+	var screen := _detached_screen(0.0)
+	var counts := _count_requests(screen)
+	await get_tree().process_frame
+	# Act
+	await _tap("ui_right")
+	await _tap("ui_accept")
+	# Assert
+	assert_bool((screen.get("hub_button") as Button).has_focus()).is_true()
+	assert_int(counts["hub"]).is_equal(1)
+	assert_int(counts["replay"]).is_equal(0)
+
+
+## Une seule fin par partie : une défaite signalée après la victoire ne crée pas un second écran.
+func test_first_result_stays_on_screen() -> void:
+	# Arrange
+	(wm.get("server") as Node).call("win")
+	await get_tree().process_frame
+	var first: Control = hud.get("end_screen")
+	# Act
+	hud.call("_on_defeat", 1, 0)
+	await get_tree().process_frame
+	# Assert
+	assert_object(hud.get("end_screen")).is_same(first)
+	var screens := hud.get_children().filter(func(c: Node) -> bool: return c.has_method("show_summary"))
+	assert_int(screens.size()).is_equal(1)
+	assert_int(hud.find_children("EndBackdrop*", "", true, false).size()).is_equal(1)
+
+
+## Après la fin, une montée de niveau n'ouvre plus d'offre (elle mettait le jeu en pause par-dessus le bilan).
+func test_level_up_after_the_end_opens_no_offer() -> void:
+	# Arrange
+	(wm.get("server") as Node).call("win")
+	await get_tree().process_frame
+	var player := get_tree().get_first_node_in_group("player")
+	# Act
+	player.emit_signal("leveled_up", 2)
+	await get_tree().process_frame
+	# Assert
+	var offers: Node = arena.get_node("LevelUpUI")
+	assert_bool(bool(offers.get("_open"))).is_false()
+	assert_int(int(offers.call("pending_count"))).is_equal(0)
+	assert_bool(get_tree().paused).is_false()

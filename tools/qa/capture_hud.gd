@@ -131,6 +131,10 @@ func _scenario_end() -> void:
 	wm.set("current_wave", 7)
 	(wm.get("server") as Node).call("lose", "time")
 	await _wait(60)   # fondu de l'illustration de fin
+	var screen := (arena.get_node("HUD") as Node).get("end_screen") as Control
+	while screen != null and not bool(screen.get("unlocked")):   # verrou levé : boutons actifs, focus visible
+		await process_frame
+	await _wait(2)
 	await _shot("hud-end-%s.png" % DATE)
 
 

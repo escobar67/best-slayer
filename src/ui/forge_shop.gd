@@ -60,9 +60,18 @@ func _input(event: InputEvent) -> void:
 	if _panel.visible and (toggle or event.is_action_pressed("ui_cancel")):
 		get_viewport().set_input_as_handled()
 		_close()
-	elif toggle and not get_tree().paused and server.can_use_forge():
+	elif toggle and not get_tree().paused and server.can_use_forge() and not _hero_at_event():
 		get_viewport().set_input_as_handled()
 		open()
+
+
+## Vrai si un héros se tient dans un point d'intérêt d'événement (autel, marchand) : Interagir lui revient,
+## le Forgeron ne doit pas intercepter la touche.
+func _hero_at_event() -> bool:
+	for poi in get_tree().get_nodes_in_group("event_poi"):
+		if poi.has_method("hero_inside") and poi.call("hero_inside") != null:
+			return true
+	return false
 
 
 func open() -> void:

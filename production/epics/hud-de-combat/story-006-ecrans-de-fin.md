@@ -72,3 +72,15 @@ Le texte du bilan est produit par le modèle pur (`end_summary`). Le HUD ne rela
   dégâts, focus sur Rejouer, branchements ; victoire sans cause), 3 tests de `end_summary` dans `combat_hud_model_test.gd`.
 - Capture : `production/qa/evidence/hud-end-2026-11-12.png` (`tools/qa/capture_hud.gd -- end`).
 - À voir en jeu : finir une partie (ou se laisser tuer 3 fois) puis Entrée → nouvelle partie, Échap → hub.
+
+### Ajout du 2026-11-12 (Claude, branche `claude/2026-11-12-ecrans-de-fin`, après intégration du dev quotidien)
+Deux versions de cette story ont été faites en parallèle ; celle de `main` est gardée (bloc Maîtrise, dégâts), avec ces corrections :
+- **Raccourcis du HUD retirés** : `hud.gd` relançait la partie sur Entrée et ramenait au hub sur Échap dès la fin, par-dessus
+  l'écran de fin. Un saut au moment de la victoire relançait donc la partie sans montrer le bilan.
+- **Verrou des boutons** (`hud.json` > `end_screen_lock` 0,8 s, `end_screen_lock_quiet` 0,35 s, `end_screen_lock_max` 2,5 s) :
+  fondu d'apparition, puis boutons actifs quand le joueur a cessé d'appuyer ; une seule demande par écran. `data_version` 2 → 3.
+- **Une seule fin par partie** : une défaite signalée après la victoire ne crée plus un second écran ni une seconde illustration.
+- **Plus d'offre d'amélioration après la fin** (`levelup_ui.gd`) : elle mettait le jeu en pause par-dessus le bilan.
+- **Focus lisible** : liseré clair sur le bouton qui a le focus, distinct du survol de la souris.
+Preuves : 7 tests ajoutés à `end_screen_test.gd` (profil de test isolé), 3 au modèle ; suite complète 982 / 982 ;
+capture `production/qa/evidence/hud-end-2026-11-12.png` (verrou levé, focus sur Rejouer).

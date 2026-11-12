@@ -78,6 +78,31 @@ Indicateur au bord de l'écran (flèche de danger réutilisée en couleur « int
 | CA-04 | Ignorer un événement ne coûte rien. | Intégration |
 | CA-05 | Autel : refus sous le plancher de PV. | Logique |
 
+## Implémentation (2026-11-12, Claude, session autonome — décisions à valider)
+Premier lot jouable : `EventDirector` (serveur, flux `events`), données `assets/data/events.json`, **Autel du Pacte** et
+**Anomalie** (deux règles : *Apesanteur*, *Rage du Sang*), puis **Marchand Louche**. Faille Instable et Convoi Écrasé restent à faire.
+Décisions prises :
+- **Question 1** : les événements **s'ajoutent** à la pause entre vagues ; l'autel reste 60 s et peut donc déborder sur la
+  vague suivante (« parfois pendant »).
+- **Autel** : pas de panneau ; l'invite au contact affiche le coût (« [F] −10 % PV max → objet épique ») et Interagir conclut
+  le pacte. L'offre reçue est celle d'un boss de mi-parcours (toutes les cartes au moins épiques). Chaque joueur décide pour
+  lui ; l'autel reste en place après un pacte (un 2e pacte coûte 20 %, comme en F2).
+- **Plancher** : interprété comme « les PV max gardent au moins 50 % de leur valeur sans pacte » (le 4e pacte est refusé).
+- **Anomalies** : règles posées sur les héros seulement (source `event:<id>`) ; les ennemis ne lisent pas encore leurs stats
+  en direct, donc pas d'anomalie côté ennemis pour l'instant.
+- **Suspension** : les pactes sont sauvegardés et reposés à la reprise ; l'événement en cours est retiré.
+- Pas encore fait : flèche « intérêt » au bord de l'écran, son d'apparition, teinte d'écran de l'anomalie.
+
+**Marchand Louche (2026-11-12, même session)** — `events.json` > `marchand_louche`, `src/ui/merchant_shop.gd`. Décisions :
+- Étal de 3 objets, **rares au minimum** (les communs s'obtiennent déjà aux montées de niveau), sans Unique.
+- Prix de base en or par rareté : 50 (rare), 75 (super rare), 110 (épique), 160 (légendaire), puis remise F1 de 30 à 60 %.
+  Repère : on démarre avec 40 or et une vague rapporte environ 60 or.
+- Malédiction (25 %) : un inconvénient tiré parmi trois (−20 PV max, vitesse −10 %, recharge du dash +25 %), ajouté aux
+  stats de l'objet et écrit « Maudit : … » avant l'achat (CA-03). Les boniments mentent, jamais les chiffres.
+- **Question 3** : le marchand ne propose pas un objet dont le héros a déjà le nombre maximal d'exemplaires.
+- En solo, l'étal met la partie en pause (comme le Forgeron). Un article acheté ne se revend pas.
+- Interagir près d'un point d'intérêt d'événement lui revient : le Forgeron n'intercepte plus la touche.
+
 ## Open Questions
 1. Les événements remplacent-ils la pause entre vagues ou s'y ajoutent-ils ?
 2. Faut-il un événement « soin » pour les parties difficiles, ou le comeback (17) s'en charge-t-il ?

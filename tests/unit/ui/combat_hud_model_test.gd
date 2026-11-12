@@ -152,3 +152,26 @@ func test_end_summary_victory_has_no_cause_and_damage_is_optional() -> void:
 func test_end_summary_maps_server_reasons() -> void:
 	assert_str(M.end_summary(false, "abandoned", 1.0, 0, 1, 1)["cause"]).is_equal("Partie abandonnée")
 	assert_str(M.end_summary(false, "no_lives", 1.0, 0, 1, 1)["cause"]).is_equal("Plus de réapparition")
+
+
+# --- Verrou des écrans de fin ------------------------------------------------------------------
+
+func test_end_buttons_stay_locked_until_the_lock_time() -> void:
+	assert_bool(M.end_buttons_unlocked(0.0, INF, 0.8, 0.35, 2.5)).is_false()
+	assert_bool(M.end_buttons_unlocked(0.79, INF, 0.8, 0.35, 2.5)).is_false()
+	assert_bool(M.end_buttons_unlocked(0.8, INF, 0.8, 0.35, 2.5)).is_true()
+	assert_bool(M.end_buttons_unlocked(0.0, INF, 0.0, 0.35, 2.5)).is_true()
+
+
+func test_end_buttons_wait_for_quiet_after_presses_but_never_past_the_maximum() -> void:
+	assert_bool(M.end_buttons_unlocked(1.0, 0.1, 0.8, 0.35, 2.5)).is_false()
+	assert_bool(M.end_buttons_unlocked(1.0, 0.35, 0.8, 0.35, 2.5)).is_true()
+	assert_bool(M.end_buttons_unlocked(2.4, 0.0, 0.8, 0.35, 2.5)).is_false()
+	assert_bool(M.end_buttons_unlocked(2.5, 0.0, 0.8, 0.35, 2.5)).is_true()
+
+
+func test_end_reveal_grows_from_zero_to_one_during_the_lock() -> void:
+	assert_float(M.end_reveal(0.0, 0.8)).is_equal(0.0)
+	assert_float(M.end_reveal(0.4, 0.8)).is_equal_approx(0.5, 0.0001)
+	assert_float(M.end_reveal(5.0, 0.8)).is_equal(1.0)
+	assert_float(M.end_reveal(0.0, 0.0)).is_equal(1.0)

@@ -4,6 +4,7 @@ extends Control
 ## et état « Étourdi » (GDD Boss scriptés, UI Requirements).
 ## Construit en code pour ne pas toucher à la scène de l'arène.
 
+const GameData := preload("res://src/core/game_data.gd")
 const Rng := preload("res://src/core/rng.gd")
 const HudModel := preload("res://src/ui/hud_model.gd")
 const BossBarModel := preload("res://src/ui/boss_bar_model.gd")
@@ -60,6 +61,7 @@ func _ready() -> void:
 			_on_lives(int(wave_manager.get("lives_left"))))
 		# Le serveur de partie peut être créé après le HUD : relire les vies au tick suivant
 		(func() -> void: _on_lives(int(wave_manager.get("lives_left")))).call_deferred()
+		_connect_events.call_deferred()
 		_seed_label.text = tr("Graine : %d") % int(Rng.master_seed())
 
 
@@ -206,6 +208,23 @@ func _on_respawning(seconds: float, lives: int) -> void:
 	_on_lives(lives)
 	if hud and hud.has_method("_show_banner"):
 		hud.call("_show_banner", "K.O. !", "Encore %d réapparition%s" % [lives, "s" if lives > 1 else ""], false)
+
+
+## Événements aléatoires (GDD Événements aléatoires, UI) : bandeau à l'apparition, après un court délai pour ne pas
+## couvrir l'annonce de fin de vague. Le directeur est créé par le directeur de vagues, parfois après ce HUD.
+func _connect_events() -> void:
+	var director: Node = wave_manager.get("events") if wave_manager else null
+	if director != null and not director.is_connected("event_announced", _on_event):
+		director.connect("event_announced", _on_event)
+
+
+func _on_event(id: String, label: String, sub: String) -> void:
+	var delay := float(GameData.get_domain("events").get("announce_delay", 1.2))
+	await get_tree().create_timer(delay, false).timeout
+	var director: Node = wave_manager.get("events") if wave_manager else null
+	# Un événement remplacé ou retiré (boss, fin) pendant le délai n'est plus annoncé
+	if hud and director != null and str(director.get("active_id")) == id and not bool(wave_manager.get("game_over")):
+		hud.call("_show_banner", label, sub, false)
 
 
 func _on_special(label: String, sub: String) -> void:

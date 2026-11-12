@@ -47,3 +47,20 @@ Une phrase par ligne dans `production/HANDOFF.md` : quoi, où (fichiers), état,
   La VM de Claude n'a ni git-lfs ni accès GitHub : Juan David pousse depuis son PC.
 - Fichiers locaux jamais publiés : `assets/audio/music/_local/` (musique sous droits).
 - Quand un outil termine, il écrit dans `production/HANDOFF.md` si ses commits sont poussés ou seulement locaux.
+
+## 7. Coordination entre sessions : pas de doublon (leçon du 2026-11-12)
+Le 2026-11-12, la tâche de nuit et une session de jour ont fait la même story (écrans de fin) chacune de son côté :
+la réservation n'était écrite que dans le `HANDOFF.md` d'une branche, invisible depuis `main`.
+- **Réserver = ouvrir une PR brouillon tout de suite.** Dès qu'une tâche est choisie, et avant d'écrire du code : créer la
+  branche, y ajouter la ligne « En cours » du `HANDOFF.md`, pousser, puis ouvrir une PR **brouillon** vers `main` dont le
+  titre commence par `[En cours]` et nomme la tâche (ex. `[En cours] hud-006 écrans de fin`). La PR brouillon est le
+  registre visible par tous ; on retire `[En cours]` et le statut brouillon à la livraison.
+- **Avant de choisir une tâche, lire ce qui n'est pas encore dans `main`** :
+  `gh pr list --state open` (titre + branche), `git ls-remote --heads origin` (branches `claude/*` et `codex/*` récentes),
+  et le `HANDOFF.md` de chaque PR ouverte (`git show origin/<branche>:production/HANDOFF.md`). Une story, un système ou un
+  fichier déjà présent dans une PR ouverte est **pris** : ne pas le refaire, choisir autre chose.
+- **Partir du travail le plus récent.** S'il existe des PR ouvertes de Claude (`claude/*`) dont la suite de tests est
+  verte, les fusionner dans `main` en premier (fusion classique, jamais de force push), puis partir de `main`. Si l'une
+  est rouge ou en conflit, ne pas la fusionner : partir de `main`, ne pas toucher à ses fichiers, et le signaler.
+- **Pour vérifier ce qui existe déjà, chercher dans le code**, pas seulement dans les stories : `git grep` du nom du
+  système ou du fichier visé, sur `main` et sur les branches des PR ouvertes.

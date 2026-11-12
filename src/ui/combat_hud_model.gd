@@ -183,6 +183,22 @@ static func end_summary(won: bool, reason: String, time_s: float, kills: int, le
 	return {"title": title, "cause": cause, "lines": lines}
 
 
+## Verrou des écrans de fin (même principe que l'écran d'amélioration) : boutons fermés au moins `lock` secondes après
+## l'affichage, PUIS tant que le joueur appuie encore (il faut `quiet` secondes sans appui), jamais plus de `max_lock`
+## secondes au total. `since_press` : secondes depuis le dernier appui (INF si aucun).
+static func end_buttons_unlocked(age: float, since_press: float, lock: float, quiet: float, max_lock: float) -> bool:
+	if age < maxf(lock, 0.0):
+		return false
+	if age >= max_lock:
+		return true
+	return since_press >= quiet
+
+
+## Avancement du fondu d'apparition de l'écran de fin (0 → 1) pendant `lock` ; 1 tout de suite si `lock` est nul.
+static func end_reveal(age: float, lock: float) -> float:
+	return 1.0 if lock <= 0.0 else clampf(age / lock, 0.0, 1.0)
+
+
 # --- Taille et opacité (R8) ---------------------------------------------------------------
 
 ## Réglage borné (taille 0,75 – 1,25 ; opacité 0,5 – 1,0).

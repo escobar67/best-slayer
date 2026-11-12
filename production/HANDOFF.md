@@ -98,6 +98,30 @@
   clos ; systèmes Vertical Slice en cours par agents parallèles : mutateurs de partie, monnaies & matériaux, méta-progression,
   puis événements aléatoires, boss adaptatifs, tutoriel, artisanat, arène procédurale, PNJ du hub.
 
+- 2026-11-12 matin (Claude, branche `claude/2026-11-12-ecrans-de-fin`, PR #2) : intégration du dev quotidien. La story
+  `hud-006` avait été faite deux fois en parallèle ; la version de `main` est gardée, avec les corrections de la branche :
+  raccourcis Entrée / Échap du HUD retirés (ils relançaient la partie par-dessus l'écran de fin, y compris sur un saut),
+  verrou des boutons (`hud.json` > `end_screen_lock*`, `data_version` 3), une seule fin par partie, plus d'offre
+  d'amélioration après la fin, focus visible. `end_screen_test.gd` isole le profil (sinon les fins de partie des tests
+  ajoutent de la Maîtrise au profil). Suite complète 982 / 982 (Godot 4.7.2 Linux, session cloud) ; `main` seul : 972 / 972.
+
+- 2026-11-12 après-midi (Claude, branche `claude/2026-11-12-evenements`, PR #3 qui contient aussi la PR #2, non fusionnée) :
+  **Événements aléatoires**, premier lot jouable. `src/gameplay/events/` (règles pures, directeur serveur, autel),
+  `assets/data/events.json` (`data_version` 4). Après les vagues 3, 6, 9, 12, 15, 18 : un Autel du Pacte (−10 / 20 / 30 %
+  PV max contre une offre épique, plancher 50 %) ou une Anomalie de 60 s (Apesanteur, Rage du Sang). Jamais avec un boss.
+  Bandeau d'annonce (seulement pour l'événement encore actif). Décisions notées dans le GDD (section Implémentation).
+  Test GitHub : limite portée à 30 min (la suite dépassait 10 min). Suite complète 1 000 / 1 000 ; captures
+  `production/qa/evidence/evenement-*-2026-11-12.png` (`tools/qa/capture_events.gd`).
+  Reste : Marchand Louche, Faille Instable, Convoi Écrasé, flèche d'intérêt, son d'apparition.
+
+- 2026-11-12 fin d'après-midi (Claude, branche `claude/2026-11-12-marchand-louche`, PR #4 qui contient aussi les PR #2 et #3,
+  non fusionnée) : **Marchand Louche** (3e événement). `event_poi.gd` (ex-`event_altar.gd`, point d'intérêt paramétrable),
+  règles F1 dans `event_rules.gd`, étal et achats validés par `EventDirector` (`request_buy`), écran
+  `src/ui/merchant_shop.gd`, données `events.json` > `marchand_louche` (`data_version` 5). Correctif : Interagir près d'un
+  autel ou du marchand ne ouvre plus le Forgeron (`forge_shop.gd` > `_hero_at_event`). Suite complète 1 010 / 1 010 ;
+  capture `production/qa/evidence/evenement-marchand-etal-2026-11-12.png`. Reste : Faille Instable, Convoi Écrasé,
+  flèche d'intérêt, son d'apparition, équilibrage des prix en jeu.
+
 ## Prochaine étape
 - Tester une partie complète avec chacun des quatre héros pour ajuster le rythme, les ressources de forge et la difficulté des boss après cette intégration.
 - Les anciens tests en attente sont tous réactivés dans `tests/` ; détails et captures dans `production/qa/integration-gameplay-2026-11-11.md`.

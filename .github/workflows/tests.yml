@@ -29,6 +29,7 @@ jobs:
             tests/unit
             tests/integration
           report-name: test-results
+          timeout: 30
 
       - name: Upload Test Results
         if: always()

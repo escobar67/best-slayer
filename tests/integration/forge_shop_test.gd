@@ -79,8 +79,10 @@ func test_elite_reward_guarantees_ferrite_and_wallet_survives_a_restore() -> voi
 	server.reward_forge(3, false)
 	assert_int(server.forge_state()["gold"]).is_equal(42)
 	var saved: Dictionary = server.snapshot()
+	# L'ennemi normal lâche parfois une ferrite (4,2 %, selon la graine) : on compare à la ferrite détenue avant l'Élite
+	var ferrite_before := int(server.forge_state()["ferrite"])
 	server.reward_forge(3, true)
-	assert_int(server.forge_state()["ferrite"]).is_equal(2)
+	assert_int(server.forge_state()["ferrite"]).is_equal(ferrite_before + 1)
 	assert_int(server.forge_state()["gold"]).is_equal(56)
 	server.restore(saved)
 	assert_int(server.forge_state()["ferrite"]).is_greater_equal(1)
@@ -222,3 +224,25 @@ func test_suspended_match_restores_shop_balance_and_weapon() -> void:
 	assert_int(director.phase).is_equal(director.Phase.PREP)
 	assert_str(arena.get_node("HUD/Wave").text).is_equal("Prépare-toi…")
 	assert_float(hero.call("stat", "damage_mult")).is_equal_approx(1.1, 0.001)
+
+
+## Près d'un point d'intérêt d'événement (Autel du Pacte), Interagir sert l'événement et n'ouvre pas le Forgeron.
+func test_interact_near_an_event_altar_makes_the_pact_instead_of_opening_the_forge() -> void:
+	# Arrange : un autel sous les pieds du héros
+	await get_tree().physics_frame
+	var events: Node = director.get("events")
+	events.call("start_event", "autel_pacte")
+	var altar := events.call("altar") as Node3D
+	altar.global_position = hero.global_position
+	for i in 4:
+		await get_tree().physics_frame
+	var before := float(hero.get("max_health"))
+	# Act
+	var interact := InputEventJoypadButton.new()
+	interact.button_index = JOY_BUTTON_X
+	interact.pressed = true
+	get_viewport().push_input(interact)
+	await get_tree().process_frame
+	# Assert
+	assert_bool((arena.get_node("HUD/ForgeShop").get("_panel") as Control).visible).is_false()
+	assert_float(float(hero.get("max_health"))).is_equal_approx(before * 0.9, 0.01)
