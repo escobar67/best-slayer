@@ -33,6 +33,22 @@ var _current_mode := SOLO_MODE_PREFIX
 var _owns_lock := false
 
 
+## Messages `load_notice` émis avant que l'interface n'existe (chargement au démarrage) : l'indicateur de
+## sauvegarde les lit puis vide la liste (`take_pending_notices()`).
+var pending_notices: Array[String] = []
+
+
+func _init() -> void:
+	load_notice.connect(func(m: String) -> void: pending_notices.append(m))
+
+
+## Renvoie et vide les messages en attente.
+func take_pending_notices() -> Array[String]:
+	var out := pending_notices.duplicate()
+	pending_notices.clear()
+	return out
+
+
 func _ready() -> void:
 	_read_config()
 	load_profile()

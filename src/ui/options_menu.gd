@@ -47,6 +47,28 @@ func _ready() -> void:
 	add_child(back)
 	Settings.bindings_changed.connect(_refresh_labels)
 	_refresh_labels()
+	# GDD Profil R4 : settings.cfg écrit une fois à la fermeture du menu, pas à chaque mouvement de curseur
+	visibility_changed.connect(_sync_edit_session)
+	_sync_edit_session()
+
+
+var _editing := false
+
+
+func _sync_edit_session() -> void:
+	var shown := is_inside_tree() and is_visible_in_tree()
+	if shown and not _editing:
+		_editing = true
+		Settings.begin_edit()
+	elif not shown and _editing:
+		_editing = false
+		Settings.end_edit()
+
+
+func _exit_tree() -> void:
+	if _editing:
+		_editing = false
+		Settings.end_edit()
 
 
 ## Donne le focus au premier contrôle (navigation manette).

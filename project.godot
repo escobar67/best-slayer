@@ -24,6 +24,7 @@ Feedback="*res://src/core/feedback_service.gd"
 Settings="*res://src/core/settings_service.gd"
 Music="*res://src/core/music_service.gd"
 UiTheme="*res://src/ui/ui_theme.gd"
+SaveIndicator="*res://src/ui/save_indicator.gd"
 
 [display]
 
