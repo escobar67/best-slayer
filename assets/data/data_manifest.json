@@ -18,7 +18,8 @@
 		"hero_roles": "heroes/roles.json",
 		"hero_controller": "hero_controller.json",
 		"hud": "hud.json",
-		"meta": "meta.json"
+		"meta": "meta.json",
+		"currencies": "currencies.json"
 	},
 	"required": {
 		"arena_waves": {
@@ -115,6 +116,16 @@
 			"objectives": "array",
 			"unlocks": "array",
 			"unlock_all_heroes": "bool"
+		},
+		"currencies": {
+			"order": "array",
+			"resources": "dictionary",
+			"start": "dictionary",
+			"gold_wave_growth": "number",
+			"luck_factor": "number",
+			"sources": "dictionary",
+			"pickup": "dictionary",
+			"feedback": "dictionary"
 		}
 	}
 }

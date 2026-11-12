@@ -158,8 +158,7 @@ func _refresh() -> void:
 		mutation += "  ·  " + ("Tranchant" if branch == "tranchant" else "Résonance")
 	_weapon.text = "Arme +%d  ·  +%d %% de dégâts de base%s" % [rank, roundi(rank * RunForge.DAMAGE_PER_RANK * 100), mutation]
 	var bones_source := "vagues 4 et 6" if server.mode == "tranche" else "boss intermédiaires"
-	_materials.text = "Ferrite  %d/%d éliminations normales  ·  Os de rouille : %s" % [
-		state["ferrite_progress"], RunForge.KILLS_PER_FERRITE, bones_source]
+	_materials.text = "Ferrite : Élites, boss et parfois les ennemis  ·  Os de rouille : %s" % bones_source
 	_upgrade.text = "Forger +%d  ·  +%d %% de dégâts de base  ·  %d or + %d ferrite" % [
 		rank + 1, roundi((rank + 1) * RunForge.DAMAGE_PER_RANK * 100), server.forge_upgrade_cost(), rank + 1] \
 		if rank < RunForge.MAX_RANK else "Arme au rang maximal"

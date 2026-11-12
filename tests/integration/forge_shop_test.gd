@@ -74,17 +74,17 @@ func test_forge_uses_interact_instead_of_the_ultimate_button() -> void:
 	assert_bool(get_tree().paused).is_false()
 
 
-func test_regular_kills_guarantee_ferrite_across_a_restore() -> void:
-	for i in range(RunForge.KILLS_PER_FERRITE - 1):
-		server.reward_forge(3, false)
-	assert_int(server.forge_state()["ferrite"]).is_equal(1)
+func test_elite_reward_guarantees_ferrite_and_wallet_survives_a_restore() -> void:
+	# GDD Monnaies & matériaux : l'Élite garantit sa ferrite (table `elite`), l'ennemi normal donne de l'or (F1)
+	server.reward_forge(3, false)
+	assert_int(server.forge_state()["gold"]).is_equal(42)
 	var saved: Dictionary = server.snapshot()
 	server.reward_forge(3, true)
-	assert_int(server.forge_state()["ferrite_progress"]).is_equal(RunForge.KILLS_PER_FERRITE - 1)
-	server.restore(saved)
-	server.reward_forge(3, false)
 	assert_int(server.forge_state()["ferrite"]).is_equal(2)
-	assert_int(server.forge_state()["ferrite_progress"]).is_equal(0)
+	assert_int(server.forge_state()["gold"]).is_equal(56)
+	server.restore(saved)
+	assert_int(server.forge_state()["ferrite"]).is_greater_equal(1)
+	assert_int(server.forge_state()["gold"]).is_equal(42)
 
 
 func test_combat_kill_credits_gold_once_and_wave_blocks_purchases() -> void:
