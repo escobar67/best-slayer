@@ -96,6 +96,11 @@ func test_combat_kill_credits_gold_once_and_wave_blocks_purchases() -> void:
 	var attack := {"team": "hero", "source": hero}
 	Combat.hit(enemy, 10000.0, hero.global_position, 0.0, attack)
 	Combat.hit(enemy, 10000.0, hero.global_position, 0.0, attack)
+	# Le butin tombe au sol : rien n'est crédité avant le ramassage (GDD Monnaies & matériaux, règle 3)
+	assert_int(server.forge_state()["gold"]).is_equal(40)
+	for pickup in get_tree().get_nodes_in_group("loot_pickup"):
+		pickup.call("collect")
+		pickup.call("collect")
 	assert_int(server.forge_state()["gold"]).is_equal(53)
 	assert_int(server.forge_state()["ferrite"]).is_equal(2)
 	assert_str(server.buy_at_forge("upgrade")).is_not_empty()

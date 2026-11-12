@@ -16,6 +16,7 @@
 		"rift_dust": { "label": "Poussière de Faille", "short": "poussière", "color": "#a45cff", "cap": 99, "icon": "", "rare": true, "overflow_xp": 12,
 			"usage": "Événements et pactes. Rare : tombe des boss." }
 	},
+	"hud_always": ["gold", "ferrite", "bones"],
 	"start": { "gold": 40, "ferrite": 1 },
 	"gold_wave_growth": 0.04,
 	"luck_factor": 0.01,
@@ -43,11 +44,11 @@
 		"magnet_accel": 45.0,
 		"max_speed": 32.0,
 		"collect_distance": 0.6,
-		"gold_size": 0.13,
+		"gold_size": 0.16,
 		"gold_size_per_10": 0.02,
-		"gold_size_max": 0.3,
-		"material_size": 0.2,
-		"rare_size": 0.27
+		"gold_size_max": 0.34,
+		"material_size": 0.24,
+		"rare_size": 0.32
 	},
 	"feedback": {
 		"sound_gold": "gem",

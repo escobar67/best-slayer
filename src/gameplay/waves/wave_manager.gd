@@ -13,6 +13,7 @@ const WaveSchedule := preload("res://src/gameplay/waves/wave_schedule.gd")
 const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
 const BossRules := preload("res://src/gameplay/bosses/boss_rules.gd")
 const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
+const LootPickup := preload("res://src/gameplay/economy/loot_pickup.gd")
 
 signal wave_started(wave: int, total: int)
 signal special_wave(label: String, sub: String)
@@ -501,7 +502,7 @@ func _on_boss_died(_b: Node3D) -> void:
 		server.win()
 		return
 	# Boss de mi-parcours : récompense épique, puis la partie reprend
-	server.reward_forge(current_wave, false, true)
+	LootPickup.drop_for_boss(self, server, _b, current_wave)   # butin au sol, attiré tout de suite
 	_next_wave_after_boss = true
 	for gem in get_tree().get_nodes_in_group("xp_gem"):
 		gem.set("magnetized", true)
@@ -518,7 +519,7 @@ func _on_combat_killed(victim: Object, _killer: Object) -> void:
 	if Rng.is_authority() and is_instance_valid(victim) and victim.has_method("drop_xp"):
 		victim.call("drop_xp")
 		if victim is Node3D and victim.get_parent() == self and not victim.is_in_group("boss"):
-			server.reward_forge(current_wave, bool(victim.get("is_elite")))
+			LootPickup.drop_for_kill(self, server, victim as Node3D, current_wave)   # crédité au ramassage
 
 
 func _on_enemy_died(enemy: Node3D) -> void:
