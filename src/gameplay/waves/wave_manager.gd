@@ -14,6 +14,7 @@ const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
 const BossRules := preload("res://src/gameplay/bosses/boss_rules.gd")
 const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
 const LootPickup := preload("res://src/gameplay/economy/loot_pickup.gd")
+const EventDirector := preload("res://src/gameplay/events/event_director.gd")
 
 signal wave_started(wave: int, total: int)
 signal special_wave(label: String, sub: String)
@@ -54,6 +55,8 @@ var cfg := {}
 var enemy_cfg := {}
 ## État de partie : propriété exclusive de MatchServer (ADR-0011). Ici, lecture seule.
 var server: Node
+## Événements aléatoires entre les vagues (GDD Événements aléatoires) : créé au démarrage de la partie
+var events: Node
 var phase: int:
 	get: return server.phase if server else Phase.PREP
 var kills: int:
@@ -106,6 +109,7 @@ func _ready() -> void:
 	server.respawns_changed.connect(func(n: int) -> void: lives_changed.emit(n))
 	server.hero_respawning.connect(func(s: float, n: int) -> void: hero_respawning.emit(s, n))
 	server.match_ended.connect(_on_match_ended)
+	_setup_events()
 	_player = get_parent().get_node_or_null("Player") as Node3D
 	if not (MatchSettings.resume as Dictionary).is_empty():
 		call_deferred("_restore", MatchSettings.resume)
@@ -113,7 +117,33 @@ func _ready() -> void:
 	_enter(Phase.PREP)
 
 
+## Directeur d'événements : nœud frère du serveur de partie. Le pacte d'un joueur ouvre son offre épique
+## (même chemin que la récompense d'un boss de mi-parcours).
+func _setup_events() -> void:
+	events = EventDirector.new()
+	events.name = "EventDirector"
+	events.call("setup", server, mode, _spawn_floor_free)
+	get_parent().add_child.call_deferred(events)
+	events.connect("pact_made", _on_pact_made)
+
+
+func _on_pact_made(slot: int, _pacts_done: int) -> void:
+	var ui := get_parent().get_node_or_null("LevelUpUI")
+	if slot == 1 and ui and ui.has_method("open_boss_offer"):   # l'écran d'amélioration local sert l'emplacement 1
+		ui.call_deferred("open_boss_offer")
+
+
+## Vrai si la pause qui commence débouche sur un boss (de mi-parcours ou final) : pas de fenêtre d'événement.
+func _boss_after_break() -> bool:
+	if current_wave >= total_waves():
+		return true
+	var after: Array = mode_cfg.get("mid_boss_after_waves", [])
+	return _mid_index < after.size() and current_wave >= int(after[_mid_index])
+
+
 func _on_match_ended(_outcome: int, result: String, _reason: String) -> void:
+	if events:
+		events.call("clear", "match_over")
 	_cancel_spawns()
 	if result == "won":
 		victory.emit(elapsed, kills)
@@ -196,6 +226,8 @@ func _end_wave() -> void:
 	for gem in get_tree().get_nodes_in_group("xp_gem"):
 		gem.set("magnetized", true)  # fin de vague : toute l'XP vient à toi
 	_enter(Phase.BREAK)
+	if events:
+		events.call("on_wave_cleared", current_wave, _boss_after_break())
 
 
 func budget(w: int) -> float:
@@ -478,6 +510,8 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1
 		if _boss_is_final:
 			server.lose("boss_missing")
 		return
+	if events:
+		events.call("clear", "boss")   # jamais d'événement pendant un boss (R4, CA-02)
 	_cancel_spawns()
 	_enter(Phase.BOSS)
 	var scene := load(BOSSES[boss_id]) as PackedScene
@@ -559,6 +593,7 @@ func suspend() -> bool:
 		"rerolls_used": server.rerolls_used, "damage_dealt": server.damage_dealt,
 		"forge": server.forge_state(), "mutators": server.mutators.snapshot(),
 		"player": _player.call("save_state"),
+		"events": events.call("snapshot") if events else {},
 		"saved_at": Time.get_datetime_string_from_system(true),
 	}
 	data["run_stats"] = server.run_stats.to_dict()   # mesures des objectifs de maîtrise (Méta-progression)
@@ -584,6 +619,8 @@ func _restore(data: Dictionary) -> void:
 	_last_special = bool(data.get("last_special", false))
 	_next_wave_after_boss = bool(data.get("next_wave_after_boss", false))
 	_anchor_cursor = int(data.get("anchor_cursor", 0))
+	if events:
+		events.call("restore", data.get("events", {}))   # pactes reposés avant les PV sauvegardés
 	_player.call("load_state", data.get("player", {}))
 	if current_wave == 0:
 		_enter(Phase.PREP)

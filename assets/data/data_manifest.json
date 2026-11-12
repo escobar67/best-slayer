@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"data_version": 3,
+	"data_version": 4,
 	"files": {
 		"arena_waves": "arena_waves.json",
 		"loot_items": "loot_items.json",
@@ -20,7 +20,8 @@
 		"hud": "hud.json",
 		"meta": "meta.json",
 		"currencies": "currencies.json",
-		"mutators": "mutators.json"
+		"mutators": "mutators.json",
+		"events": "events.json"
 	},
 	"required": {
 		"arena_waves": {
@@ -134,6 +135,13 @@
 			"max_attempts": "integer",
 			"count_by_mode": "dictionary",
 			"mutators": "dictionary"
+		},
+		"events": {
+			"modes": "array",
+			"windows_after_waves": "array",
+			"poi_seconds": "number",
+			"anomaly_seconds": "number",
+			"events": "dictionary"
 		}
 	}
 }

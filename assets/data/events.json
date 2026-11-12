@@ -1,0 +1,47 @@
+{
+	"schema_version": 1,
+	"_doc": "Événements aléatoires (GDD Événements aléatoires, n° 15). windows_after_waves : vagues après lesquelles une fenêtre tire UN événement (poids, min_wave). kind : altar (point d'intérêt où l'on sacrifie des PV max contre une offre d'objets au moins épique) ou anomaly (règle temporaire posée sur les héros sous la source event:<id>). Les modificateurs suivent le format des mutateurs (stat, layer, value). Durées en secondes.",
+	"modes": ["complete", "tranche"],
+	"windows_after_waves": [3, 6, 9, 12, 15, 18],
+	"announce_delay": 1.2,
+	"poi_seconds": 60.0,
+	"poi_ring_min": 5.0,
+	"poi_ring_max": 12.0,
+	"poi_hero_distance": 3.5,
+	"poi_attempts": 20,
+	"anomaly_seconds": 60.0,
+	"events": {
+		"autel_pacte": {
+			"kind": "altar",
+			"label": "Autel du Pacte",
+			"sub": "Sacrifiez des PV max contre un objet épique",
+			"weight": 10,
+			"min_wave": 3,
+			"sacrifice_base": 0.10,
+			"sacrifice_max": 0.30,
+			"health_floor": 0.5
+		},
+		"anomalie_apesanteur": {
+			"kind": "anomaly",
+			"label": "Anomalie : Apesanteur",
+			"sub": "60 s : sauts plus hauts, chutes lentes",
+			"weight": 6,
+			"min_wave": 3,
+			"modifiers": [
+				{"stat": "gravity_mult", "layer": "mult", "value": 0.55},
+				{"stat": "jump_velocity_mult", "layer": "mult", "value": 1.2}
+			]
+		},
+		"anomalie_rage": {
+			"kind": "anomaly",
+			"label": "Anomalie : Rage du Sang",
+			"sub": "60 s : dégâts +40 %, dégâts subis +50 %",
+			"weight": 6,
+			"min_wave": 6,
+			"modifiers": [
+				{"stat": "damage_mult", "layer": "add", "value": 0.4},
+				{"stat": "damage_taken_mult", "layer": "add", "value": 0.5}
+			]
+		}
+	}
+}
