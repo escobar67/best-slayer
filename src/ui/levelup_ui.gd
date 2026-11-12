@@ -8,11 +8,10 @@ extends CanvasLayer
 
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const Fx := preload("res://src/core/fx.gd")
-const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const HudModel := preload("res://src/ui/hud_model.gd")
-const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const LevelupModel := preload("res://src/ui/levelup_model.gd")
+const LevelupCard := preload("res://src/ui/levelup_card.gd")
 
 ## Emplacement du joueur local (solo : 1)
 const SLOT := 1
@@ -56,6 +55,9 @@ var _opened_ms := 0
 var _last_press_ms := 0
 var _is_unlocked := false
 var _hint: Label
+var _compare: Label
+## Dernier état de verrou affiché (−1 inconnu, 0 libre, 1 verrouillé)
+var _shown_locked := -1
 
 
 func _ready() -> void:
@@ -107,7 +109,7 @@ func _build_ui() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 	var dim := ColorRect.new()
-	dim.color = Color(0.0, 0.0, 0.0, 0.55)
+	dim.color = Color(0.0, 0.0, 0.0, 0.72)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(dim)
 	var center := CenterContainer.new()
@@ -119,7 +121,7 @@ func _build_ui() -> void:
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.theme_type_variation = &"TitleLabel"
-	_title.add_theme_font_size_override("font_size", 44)
+	_title.add_theme_font_size_override("font_size", 38)
 	_title.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_title.add_theme_color_override("font_outline_color", Color.BLACK)
 	column.add_child(_title)
@@ -127,6 +129,13 @@ func _build_ui() -> void:
 	_cards.add_theme_constant_override("separation", 22)
 	_cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(_cards)
+	# Comparaison (R8) : stats du héros qui changent avec la carte survolée / sélectionnée
+	_compare = Label.new()
+	_compare.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_compare.add_theme_font_size_override("font_size", 14)
+	_compare.add_theme_color_override("font_color", UiTheme.TEXT)
+	_compare.custom_minimum_size = Vector2(0, 24)
+	column.add_child(_compare)
 	_hint = Label.new()
 	_hint.text = HINT_TEXT
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -151,6 +160,15 @@ func _input(event: InputEvent) -> void:
 	var pad := event as InputEventJoypadButton
 	if pad != null and pad.pressed and pad.button_index == JOY_BUTTON_Y:
 		_reroll()
+		get_viewport().set_input_as_handled()
+		return
+	# Navigation clavier / manette (R9) : gauche/droite déplace la sélection, valider choisit la carte sélectionnée
+	if event.is_action_pressed("ui_left", false, true) or event.is_action_pressed("ui_right", false, true):
+		_select(model.move_selection(-1 if event.is_action_pressed("ui_left", false, true) else 1))
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_accept", false, true):
+		_pick(model.selected)
 		get_viewport().set_input_as_handled()
 		return
 	var key := event as InputEventKey
@@ -191,11 +209,19 @@ func _process(_delta: float) -> void:
 	if not _open:
 		return
 	var locked := not _unlocked() or model.pending_request != ""
+	var changed := int(locked) != _shown_locked
+	_shown_locked = int(locked)
 	for c in _cards.get_children():
 		var b := c as Button
 		if b != null:
 			b.disabled = locked
-			b.modulate.a = 0.45 if locked else 1.0
+			if changed:  # seulement au changement ; l'animation d'apparition en cours est relancée vers la nouvelle opacité
+				var tw: Tween = b.get_meta("fade") if b.has_meta("fade") else null
+				if tw != null and tw.is_valid() and tw.is_running():
+					tw.kill()
+					b.create_tween().tween_property(b, "modulate:a", _card_alpha(), 0.1)
+				else:
+					b.modulate.a = _card_alpha()
 	_reroll_button.disabled = locked or rerolls_left <= 0
 	_hint.text = "Arrête de cliquer pour choisir…" if not _unlocked() else HINT_TEXT
 
@@ -272,11 +298,13 @@ func _open_next() -> void:
 	_opened_ms = Time.get_ticks_msec()
 	_last_press_ms = _opened_ms
 	_is_unlocked = false
+	_shown_locked = 1
 	_show_cards()
 	_prof("cartes")
 	_root.visible = true
 	_root.modulate.a = 0.0
 	create_tween().tween_property(_root, "modulate:a", 1.0, 0.15)
+	Audio.play("offer_open")
 
 
 func _server() -> Node:
@@ -292,14 +320,65 @@ func _set_offer_open(value: bool) -> void:
 
 func _show_cards() -> void:
 	for child in _cards.get_children():
+		_cards.remove_child(child)
 		child.queue_free()
 	var items: Array = _choices
 	for i in items.size():
-		_cards.add_child(_make_card(items[i], i))
-	if _cards.get_child_count() > 0:
-		(_cards.get_child(0) as Control).call_deferred("grab_focus")  # navigation manette
-	_reroll_button.text = "Relancer [R]  —  %d restante%s" % [rerolls_left, "s" if rerolls_left > 1 else ""]
+		var card := _make_card(items[i], i)
+		_cards.add_child(card)
+		# Apparition : les cartes arrivent l'une après l'autre (0,15 s chacune, GDD Tuning Knobs)
+		card.modulate.a = 0.0
+		var tw := card.create_tween()
+		tw.tween_interval(0.05 * float(i))
+		tw.tween_property(card, "modulate:a", _card_alpha(), 0.15)
+		card.set_meta("fade", tw)
+	_select(clampi(model.selected, 0, maxi(items.size() - 1, 0)))
+	_reroll_button.text = "Relancer [R / Y]  —  %d restante%s" % [rerolls_left, "s" if rerolls_left > 1 else ""]
 	_reroll_button.disabled = rerolls_left <= 0
+	# Éclat de rareté : la meilleure carte « sonne » (épique et au-dessus)
+	var best := LevelupModel.best_rarity_rank(items)
+	if best >= 3:
+		Audio.play("rarity_flash_high" if best >= 4 else "rarity_flash")
+
+
+## Opacité des cartes : grisées tant que le verrou anti-clic ou une demande est en cours.
+func _card_alpha() -> float:
+	return 0.45 if _shown_locked != 0 else 1.0
+
+
+## Sélection clavier / manette : met la carte en avant (focus) et affiche sa comparaison.
+func _select(index: int) -> void:
+	model.selected = index
+	if index < _cards.get_child_count():
+		var card := _cards.get_child(index) as Control
+		if card.is_inside_tree():
+			card.grab_focus()
+	_show_compare(index)
+
+
+func _on_card_focused(index: int) -> void:
+	if model.selected != index:
+		model.selected = index
+		Audio.play("card_hover")
+	_show_compare(index)
+
+
+func _on_card_hovered(index: int) -> void:
+	if _cards.get_child_count() > index and model.selected != index:
+		(_cards.get_child(index) as Control).grab_focus()
+
+
+## Comparaison (R8) : les stats du héros qui changent si l'on prend la carte `index`.
+func _show_compare(index: int) -> void:
+	var items: Array = _choices
+	if index >= items.size():
+		_compare.text = ""
+		return
+	var lines: Array[String] = []
+	for p: Dictionary in LevelupCard.preview_lines(_player, items[index]):
+		lines.append(str(p["text"]))
+	var name_text := str((items[index] as Dictionary).get("name", ""))
+	_compare.text = "%s — %s" % [name_text, "   ·   ".join(lines)] if not lines.is_empty() else name_text
 
 
 # --- Demandes au serveur (R10) ----------------------------------------------------------------
@@ -357,64 +436,7 @@ func _on_match_ended(_outcome: int, _result: String, _reason: String) -> void:
 
 
 func _make_card(item: Dictionary, index: int) -> Button:
-	var rarity := str(item.get("rarity", "commun"))
-	var info := ItemDB.rarity_info(rarity)
-	var color := Color(str(info.get("color", "#ffffff")))
-	var button := Button.new()
-	button.custom_minimum_size = Vector2(280, 430)
-	# Éclat de verre dont les fissures prennent la couleur de la rareté (libellé de rareté en doublon), plus vif au survol
-	var style := UiTheme.card_style(color)
-	var hover := UiTheme.card_style(color, true)
-	button.add_theme_stylebox_override("normal", style)
-	button.add_theme_stylebox_override("disabled", style)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", hover)
-	button.add_theme_stylebox_override("focus", hover)
-	button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS  # un clic commencé pendant le verrou ne valide jamais au relâchement
-	button.disabled = true
-	button.pressed.connect(_pick.bind(index))
-
-	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 44)
-	box.add_theme_constant_override("separation", 6)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(box)
-
-	var key_label := _label("[%d]" % (index + 1), 16, Color(1, 1, 1, 0.5))
-	box.add_child(key_label)
-	box.add_child(_label(str(info.get("label", rarity)).to_upper(), 16, color))
-	var item_name := _label(str(item.get("name", "?")), 20, Color.WHITE)
-	item_name.add_theme_font_override("font", UiTheme.display_font())
-	box.add_child(item_name)
-	var description := _label(str(item.get("description", "")), 16, Color(0.85, 0.85, 0.9))
-	description.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(description)
-	var block: Object = _player.get("stat_block")
-	if block != null and item.has("stats"):
-		for p: Dictionary in HudModel.item_preview(block, item, StatCatalog.apply_item, HudModel.stat_context(_player)):
-			var col := Color(0.55, 1.0, 0.6) if p["better"] else Color(1.0, 0.5, 0.45)
-			var change := "%s → %s" % [p["before"], p["after"]]
-			if p["unchanged"]:
-				col = Color(0.76, 0.76, 0.80)
-				change = "%s · valeur inchangée" % p["after"]
-			box.add_child(_label("%s\n%s" % [p["label"], change], 15, col))
-	var owned := int((_player.get("inventory") as Dictionary).get(str(item.get("id", "")), 0))
-	if owned > 0:
-		box.add_child(_label("Possédé : x%d" % owned, 15, Color(0.6, 0.9, 1.0)))
-	var fit_content := func() -> void:
-		button.custom_minimum_size.y = maxf(430.0, box.get_combined_minimum_size().y + 88.0)
-	box.minimum_size_changed.connect(fit_content, CONNECT_DEFERRED)
-	fit_content.call_deferred()
-	return button
-
-
-func _label(text: String, size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(192, 0)
-	label.size.x = 192
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label
+	var card := LevelupCard.build(item, index, _player, _pick)
+	card.focus_entered.connect(_on_card_focused.bind(index))
+	card.mouse_entered.connect(_on_card_hovered.bind(index))
+	return card

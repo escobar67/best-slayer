@@ -291,6 +291,42 @@
 			"files": [
 				"severe_onde_1.wav"
 			]
+		},
+		"offer_open": {
+			"volume_db": -9.0,
+			"bus": "Interface",
+			"priority": 3,
+			"ui": true,
+			"files": [
+				"card_pick_1.wav"
+			]
+		},
+		"card_hover": {
+			"volume_db": -16.0,
+			"bus": "Interface",
+			"priority": 4,
+			"ui": true,
+			"files": [
+				"card_pick_1.wav"
+			]
+		},
+		"rarity_flash": {
+			"volume_db": -8.0,
+			"bus": "Interface",
+			"priority": 3,
+			"ui": true,
+			"files": [
+				"level_up_1.wav"
+			]
+		},
+		"rarity_flash_high": {
+			"volume_db": -3.0,
+			"bus": "Interface",
+			"priority": 2,
+			"ui": true,
+			"files": [
+				"level_up_1.wav"
+			]
 		}
 	},
 	"source": "tools/audio/build_sfx.py (Sonniss GDC 2026 + Flame Sound Free Cinematic SFX)"
