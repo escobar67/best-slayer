@@ -35,7 +35,7 @@ Le système fournit : des **bus** de mixage (Général, Musique, Effets, Voix, I
 | # | Story | Type | Status |
 |---|---|---|---|
 | 001 | [Bus de mixage](story-001-bus-de-mixage.md) | Integration | Complete |
-| 002 | [Gestionnaire de voix](story-002-gestionnaire-de-voix.md) | Logic | Ready |
+| 002 | [Gestionnaire de voix](story-002-gestionnaire-de-voix.md) | Logic | Complete |
 | 003 | [Événements reliés au Feedback](story-003-evenements-et-feedback.md) | Integration | Ready |
 | 004 | [Musique adaptative](story-004-musique-adaptative.md) | Logic | Ready |
 | 005 | [Ducking et pause](story-005-ducking-et-pause.md) | Integration | Ready |
