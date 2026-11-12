@@ -599,8 +599,8 @@ func _expire_wallets(new_phase: int) -> void:
 
 func snapshot() -> Dictionary:
 	return {"tick": tick, "kills": kills, "respawns_used": respawns_used,
-		"rerolls_used": rerolls_used, "forge": forge_state(), "run_stats": run_stats.to_dict()}
-		"rerolls_used": rerolls_used, "forge": forge_state(), "mutators": mutators.snapshot()}
+		"rerolls_used": rerolls_used, "forge": forge_state(), "run_stats": run_stats.to_dict(),
+		"mutators": mutators.snapshot()}
 
 
 func restore(data: Dictionary) -> void:
