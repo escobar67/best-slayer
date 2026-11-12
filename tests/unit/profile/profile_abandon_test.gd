@@ -71,6 +71,17 @@ func test_damage_dealt_accumulates_across_matches() -> void:  # F3
 	assert_float(float(_stats()["best_time"])).is_equal(900.0)
 
 
+func test_hero_stats_are_kept_per_hero() -> void:  # menus-002 : records par héros
+	svc.call("record_match", "won", 700.0, 40, 15, 1, "lame", 0)
+	svc.call("record_match", "lost", 100.0, 4, 3, 2, "lame", 0)
+	svc.call("record_match", "lost", 50.0, 2, 2, 3, "fantassin", 0)
+	var hs: Dictionary = (svc.get("profile") as Dictionary)["hero_stats"]
+	assert_int(int(hs["lame"]["played"])).is_equal(2)
+	assert_int(int(hs["lame"]["won"])).is_equal(1)
+	assert_float(float(hs["lame"]["best_time"])).is_equal(700.0)
+	assert_int(int(hs["fantassin"]["played"])).is_equal(1)
+
+
 func test_64_bit_seed_survives_save_and_reload() -> void:  # F3 : graine exacte dans l'historique
 	var big := 8593334250505234209
 	svc.call("record_match", "lost", 30.0, 3, 2, big, "lame")

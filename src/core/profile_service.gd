@@ -137,6 +137,19 @@ func unlock(id: String) -> void:
 		save("unlock")
 
 
+## Mémorise le héros choisi au Vestiaire (préférence d'affichage, pas une puissance — GDD Menus & hub R4).
+func select_hero(id: String) -> void:
+	if str(profile.get("selected_hero", "")) == id:
+		return
+	profile["selected_hero"] = id
+	save("select_hero")
+
+
+func selected_hero(fallback: String = "fantassin") -> String:
+	var id := str(profile.get("selected_hero", ""))
+	return id if id != "" else fallback
+
+
 func is_unlocked(id: String) -> bool:
 	return (profile.get("unlocks", []) as Array).has(id)
 
@@ -407,6 +420,7 @@ func record_match(result: String, duration: float, kills: int, level: int, seed:
 	st["time_played"] = float(st["time_played"]) + duration
 	st["best_level"] = maxi(int(st["best_level"]), level)
 	st["damage_dealt"] = int(st.get("damage_dealt", 0)) + maxi(damage_dealt, 0)
+	_record_hero_stats(hero, result, duration, kills, level)
 	var history: Array = profile["history"]
 	history.push_front({"seed": seed, "hero": hero, "result": result, "duration": snappedf(duration, 0.1),
 		"kills": kills, "level": level, "mode": _current_mode, "damage_dealt": maxi(damage_dealt, 0),
@@ -418,6 +432,24 @@ func record_match(result: String, duration: float, kills: int, level: int, seed:
 		profile["last_match_id"] = _current_match_id
 	_clear_marker()
 	save("match_" + result)
+
+
+## Statistiques par héros (Tableau des records, GDD Menus & hub R5) : clé optionnelle `hero_stats`, absente des
+## profils plus anciens (lue comme vide, pas de migration nécessaire). Le taux de victoire est calculé à l'affichage.
+func _record_hero_stats(hero: String, result: String, duration: float, kills: int, level: int) -> void:
+	if hero == "":
+		return
+	var all: Dictionary = profile.get("hero_stats", {}) if typeof(profile.get("hero_stats")) == TYPE_DICTIONARY else {}
+	var h: Dictionary = all.get(hero, {"played": 0, "won": 0, "kills": 0, "best_time": 0.0, "best_level": 0})
+	h["played"] = int(h.get("played", 0)) + 1
+	h["kills"] = int(h.get("kills", 0)) + kills
+	h["best_level"] = maxi(int(h.get("best_level", 0)), level)
+	if result == "won":
+		h["won"] = int(h.get("won", 0)) + 1
+		if float(h.get("best_time", 0.0)) <= 0.0 or duration < float(h.get("best_time", 0.0)):
+			h["best_time"] = duration
+	all[hero] = h
+	profile["hero_stats"] = all
 
 
 func _clear_marker() -> void:

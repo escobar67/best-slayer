@@ -66,6 +66,18 @@ func test_suspend_hint_uses_gdd_text() -> void:   # CA-06
 	assert_str(L.suspend_hint(true)).is_equal("Suspendre et quitter")
 
 
+func test_hero_records_lines_sorted_with_win_rate() -> void:   # menus-002 : stats par héros
+	var lines := L.hero_records_lines({
+		"lame": {"played": 4, "won": 1, "best_time": 0.0, "best_level": 7},
+		"fantassin": {"played": 10, "won": 5, "best_time": 610.0, "best_level": 18},
+		"severe": {"played": 0}}, {"fantassin": "Le Fantassin"})
+	assert_int(lines.size()).is_equal(2)
+	assert_str(lines[0]).starts_with("Le Fantassin : 10 parties")
+	assert_str(lines[0]).contains("5 victoires (50 %)")
+	assert_str(lines[0]).contains("10:10")
+	assert_str(lines[1]).contains("Lame : 4 parties  ·  1 victoire (25 %)")
+
+
 func test_records_lines_include_abandons_and_damage() -> void:
 	var lines := L.records_lines({"played": 4, "won": 1, "lost": 3, "abandoned": 1, "kills": 10,
 		"damage_dealt": 999, "time_played": 125.0, "best_time": 60.0, "best_level": 5})

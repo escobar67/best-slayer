@@ -126,7 +126,7 @@ func _spawn_player() -> void:
 
 func _build_stations() -> void:
 	_station("arena_door", "PORTE DE L'ARÈNE", Vector3(0, 0, -8.0), Color(1.0, 0.4, 0.2))
-	_station("wardrobe", "GARDE-ROBE", Vector3(-11.0, 0, 3.0), Color(0.4, 0.8, 1.0))
+	_station("wardrobe", "VESTIAIRE",Vector3(-11.0, 0, 3.0), Color(0.4, 0.8, 1.0))
 	_station("records", "TABLEAU DES RECORDS", Vector3(11.0, 0, 3.0), Color(1.0, 0.85, 0.3))
 	_station("options", "ÉTABLI (OPTIONS)", Vector3(11.0, 0, -6.0), Color(0.6, 1.0, 0.6))
 	var hero_id := str(player.get("hero_id"))
@@ -157,7 +157,7 @@ func _build_ui() -> void:
 	_ui.layer = 15
 	add_child(_ui)
 	_panels["arena_door"] = _make_door_panel()
-	_panels["wardrobe"] = _make_text_panel("GARDE-ROBE", LaunchModel.hero_lines(_hero_data()))
+	_panels["wardrobe"] = _make_locker_panel()
 	_panels["records"] = _make_records_panel()
 	_panels["options"] = _make_options_panel()
 	_panels["combos"] = _make_text_panel(str(_hero_data().get("name", "Guide de combat")), _combo_lines(), _start_combo_training)
@@ -345,6 +345,17 @@ func _make_records_panel() -> Control:
 		l.text = ln
 		l.add_theme_font_size_override("font_size", 20)
 		box.add_child(l)
+	# Par héros (GDD Menus & hub R5)
+	var names := {}
+	for id: String in Roster.IDS:
+		names[id] = str(Roster.data(id).get("name", id.capitalize()))
+	var hero_stats: Variant = profile.get("hero_stats", {})
+	for ln in LaunchModel.hero_records_lines(hero_stats if typeof(hero_stats) == TYPE_DICTIONARY else {}, names):
+		var hl := Label.new()
+		hl.text = ln
+		hl.add_theme_font_size_override("font_size", 17)
+		hl.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+		box.add_child(hl)
 	var history: Array = profile.get("history", [])
 	var lines := LaunchModel.history_lines(history)
 	var scroll := ScrollContainer.new()
@@ -426,6 +437,56 @@ func _make_text_panel(title: String, lines: Array, training_action := Callable()
 		_button(box, "Commencer / recommencer l’atelier", training_action)
 	_button(box, "Fermer", _close_panel)
 	return s[0]
+
+
+## Entrées du Vestiaire (GDD Menus & hub R4, CA-04) : héros des données, état débloqué lu dans le profil.
+func locker_entries() -> Array[Dictionary]:
+	var heroes := {}
+	for id: String in Roster.IDS:
+		heroes[id] = Roster.data(id)
+	return LaunchModel.locker_entries(heroes, func(id: String) -> bool:
+		return LaunchModel.hero_available(heroes[id], ProfileService.is_unlocked(id)))
+
+
+## Vestiaire : un bouton par héros ; un héros verrouillé montre sa condition et ne peut pas être choisi.
+func _make_locker_panel() -> Control:
+	var s := _shell("VESTIAIRE")
+	var box: VBoxContainer = s[1]
+	var current := str(player.get("hero_id"))
+	for e: Dictionary in locker_entries():
+		var id := str(e["id"])
+		var text := str(e["name"])
+		if id == current:
+			text += "   ·   choisi"
+		elif not bool(e["unlocked"]):
+			text += "   ·   verrouillé : " + str(e["condition"])
+		var b := _button(box, text, choose_hero.bind(id))
+		b.disabled = not bool(e["unlocked"])
+		b.add_theme_color_override("font_color", Roster.COLORS.get(id, Color.WHITE) if id == current else UiTheme.TEXT)
+	for ln in LaunchModel.hero_lines(_hero_data()):
+		var l := Label.new()
+		l.text = str(ln)
+		l.add_theme_font_size_override("font_size", 18)
+		l.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(l)
+	_button(box, "Fermer", _close_panel)
+	return s[0]
+
+
+## Choisit un héros au Vestiaire : refusé s'il est verrouillé ; sinon mémorisé dans le profil, retenu pour la
+## prochaine partie, et le hub se recharge avec ce héros. Renvoie l'id retenu.
+func choose_hero(id: String) -> String:
+	var current := str(player.get("hero_id"))
+	var picked := LaunchModel.pick_hero(locker_entries(), id, current)
+	if picked == current:
+		return current
+	MatchSettings.hero = picked
+	ProfileService.select_hero(picked)
+	if is_inside_tree() and get_tree().current_scene == self:
+		get_tree().paused = false
+		get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")
+	return picked
 
 
 func _make_door_panel() -> Control:

@@ -272,6 +272,7 @@ func _hero_button_text() -> String:
 
 func _choose_hero(id: String) -> void:
 	MatchSettings.hero = Roster.valid_id(id)
+	ProfileService.select_hero(MatchSettings.hero)   # même mémoire que le Vestiaire du hub
 	_hero_button.text = _hero_button_text()
 	_close_roster()
 
