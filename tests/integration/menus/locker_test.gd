@@ -6,21 +6,29 @@ const L := preload("res://src/core/launch_model.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 
 var _saved_hero := ""
-var _saved_selected: Variant = null
+var _saved_dir := ""
+var _saved_profile := {}
+var _dir := ""
 
 
+## Le profil réel (user://, partagé par toutes les sessions) n'est jamais écrit : dossier de test injecté.
 func before_test() -> void:
 	_saved_hero = MatchSettings.hero
-	_saved_selected = ProfileService.profile.get("selected_hero")
+	_saved_dir = ProfileService.dir
+	_saved_profile = ProfileService.profile
+	_dir = "user://test_locker_%s" % Crypto.new().generate_random_bytes(8).hex_encode()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
+	ProfileService.dir = _dir
+	ProfileService.profile = ProfileService.new_profile()
 
 
 func after_test() -> void:
 	MatchSettings.hero = _saved_hero
-	if _saved_selected == null:
-		ProfileService.profile.erase("selected_hero")
-	else:
-		ProfileService.profile["selected_hero"] = _saved_selected
-	ProfileService.save("test_restore")
+	ProfileService.dir = _saved_dir
+	ProfileService.profile = _saved_profile
+	for f in DirAccess.get_files_at(_dir):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_dir.path_join(f)))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_dir))
 	get_tree().paused = false
 
 

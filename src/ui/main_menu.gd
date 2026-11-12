@@ -43,6 +43,10 @@ var _preview_art: TextureRect
 
 
 func _ready() -> void:
+	# Héros choisi au Vestiaire / à l'écran titre lors d'une session précédente (GDD Menus & hub R4, profil).
+	# Seulement quand le titre est la scène courante (le jeu), jamais quand un test l'instancie.
+	if get_tree().current_scene == self:
+		MatchSettings.hero = Roster.valid_id(ProfileService.selected_hero(MatchSettings.hero))
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = false

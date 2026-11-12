@@ -62,7 +62,8 @@
     le héros actuel marqué « choisi » dans sa couleur, un héros verrouillé désactivé avec sa condition ;
   - `hub.choose_hero(id)` : refus si verrouillé, sinon `MatchSettings.hero`, `ProfileService.select_hero(id)` (clé
     `selected_hero`, préférence d'affichage, pas une puissance) puis rechargement du hub avec ce héros ;
-  - `MatchSettings._ready()` relit `selected_hero` au lancement ; le choix du héros de l'écran titre l'enregistre aussi.
+  - l'écran titre relit `selected_hero` quand il est la scène courante (lancement du jeu — jamais quand un test
+    l'instancie, pour ne pas changer le héros des autres tests) ; le choix du héros de l'écran titre l'enregistre aussi.
 - **Décision** : `LaunchModel.hero_available(data, unlocked)` — un héros sans `unlock_condition` dans ses données est
   jouable d'emblée (les 4 héros actuels, déjà jouables depuis l'écran titre). Le verrouillage s'active dès qu'une
   condition est écrite dans le fichier du héros et que le profil ne l'a pas débloqué. Pour revenir à « seul le fantassin
