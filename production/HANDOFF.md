@@ -90,6 +90,7 @@
   627 tests verts, captures `production/qa/evidence/severe-arene-*-2026-11-12.png`.
 
 ## En cours
+- 2026-11-12 après-midi (Claude, branche `claude/2026-11-12-marchand-louche`, PR brouillon) : événement **Marchand Louche** (GDD Événements aléatoires F1, CA-03) + correctif « F ouvre le Forgeron près d'un autel ».
 - 2026-11-12 nuit (Claude, branche `claude/dev-2026-11-12`, partie de `claude/2026-11-12-severe-astrale`) : fin des epics MVP
   (Héros & compétences, Écran d'amélioration, Sons & musique, Profil, Menus & hub, HUD 006-007) puis systèmes Vertical Slice
   (mutateurs, événements, monnaies/méta, boss adaptatifs, tutoriel, arène procédurale).
