@@ -105,7 +105,7 @@
   d'amélioration après la fin, focus visible. `end_screen_test.gd` isole le profil (sinon les fins de partie des tests
   ajoutent de la Maîtrise au profil). Suite complète 982 / 982 (Godot 4.7.2 Linux, session cloud) ; `main` seul : 972 / 972.
 
-- 2026-11-12 après-midi (Claude, branche `claude/2026-11-12-evenements`, PR vers `claude/2026-11-12-ecrans-de-fin`) :
+- 2026-11-12 après-midi (Claude, branche `claude/2026-11-12-evenements`, PR #3 qui contient aussi la PR #2, non fusionnée) :
   **Événements aléatoires**, premier lot jouable. `src/gameplay/events/` (règles pures, directeur serveur, autel),
   `assets/data/events.json` (`data_version` 4). Après les vagues 3, 6, 9, 12, 15, 18 : un Autel du Pacte (−10 / 20 / 30 %
   PV max contre une offre épique, plancher 50 %) ou une Anomalie de 60 s (Apesanteur, Rage du Sang). Jamais avec un boss.
