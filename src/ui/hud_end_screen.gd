@@ -9,12 +9,15 @@ signal replay_requested
 signal hub_requested
 
 const UiThemeScript := preload("res://src/ui/ui_theme.gd")
+const MetaEndPanel := preload("res://src/ui/meta_end_panel.gd")
 ## Rouge de la cause d'une défaite (art bible : rouge = danger corps à corps / défaite), or d'une victoire.
 const DEFEAT_COLOR := Color("#e0331f")
 
 var title_label: Label
 var cause_label: Label
 var lines_label: Label
+## Bloc « Maîtrise » (PM, objectifs, rang, déblocages — GDD Méta-progression) ; caché sans bilan.
+var meta_panel: VBoxContainer
 var replay_button: Button
 var hub_button: Button
 
@@ -47,6 +50,8 @@ func _ready() -> void:
 	title_label.theme_type_variation = &"TitleLabel"
 	cause_label = _label(box, 30, DEFEAT_COLOR)
 	lines_label = _label(box, 24, UiThemeScript.TEXT)
+	meta_panel = MetaEndPanel.new()
+	box.add_child(meta_panel)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 18)
@@ -92,6 +97,11 @@ func show_summary(summary: Dictionary) -> void:
 	visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	replay_button.grab_focus()
+
+
+## Affiche le bilan de méta-progression de la partie (`ProfileService.last_meta_report`) sous le bilan de combat.
+func show_meta(report: Dictionary) -> void:
+	meta_panel.call("show_report", report)
 
 
 func _unhandled_input(event: InputEvent) -> void:

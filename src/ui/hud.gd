@@ -447,6 +447,7 @@ func _show_end_screen(won: bool, reason: String, time: float, kills: int, wave: 
 	screen.replay_requested.connect(_replay)
 	screen.hub_requested.connect(_go_hub)
 	screen.show_summary(Model.end_summary(won, reason, time, kills, level, wave, damage))
+	screen.show_meta(ProfileService.last_meta_report)   # PM, objectifs, rang, déblocages (Méta-progression)
 	end_screen = screen
 	apply_hud_settings()   # l'illustration de fin reste opaque quel que soit le réglage d'opacité
 

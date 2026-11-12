@@ -67,3 +67,79 @@ msgstr "Taille du HUD"
 
 msgid "options.hud_opacity"
 msgstr "Opacité du HUD"
+
+# Méta-progression (GDD design/gdd/meta-progression.md) : écran de fin et Tableau des records.
+msgid "meta.pm_gained"
+msgstr "Maîtrise : +%d PM"
+
+msgid "meta.pm_capped"
+msgstr "Maîtrise : +%d PM (plafond de la partie atteint)"
+
+msgid "meta.objective_done"
+msgstr "◆ %s  (+%d PM)"
+
+msgid "meta.victory_bonus"
+msgstr "◆ Victoire  (+%d PM)"
+
+msgid "meta.no_objective"
+msgstr "Aucun objectif de maîtrise accompli cette fois."
+
+msgid "meta.unlocked"
+msgstr "Débloqué : %s"
+
+msgid "meta.kind_hero"
+msgstr "héros %s"
+
+msgid "meta.kind_title"
+msgstr "titre « %s »"
+
+msgid "meta.rank"
+msgstr "Rang %d"
+
+msgid "meta.rank_up"
+msgstr "Rang %d  →  Rang %d"
+
+msgid "meta.rank_progress"
+msgstr "%d / %d PM"
+
+msgid "meta.rank_max"
+msgstr "Rang maximal"
+
+msgid "meta.hub_rank"
+msgstr "Rang de maîtrise %d   ·   %d / %d PM"
+
+msgid "meta.hub_rank_max"
+msgstr "Rang de maîtrise %d (maximal)   ·   %d PM"
+
+msgid "meta.hub_objectives"
+msgstr "Objectifs de maîtrise actifs"
+
+msgid "meta.hub_objective"
+msgstr "◇ %s  (+%d PM)"
+
+msgid "meta.hub_recent"
+msgstr "Déblocages récents : %s"
+
+msgid "meta.hub_no_recent"
+msgstr "Aucun déblocage pour l'instant."
+
+msgid "meta.hub_title_equipped"
+msgstr "Titre : %s"
+
+msgid "meta.hub_title_none"
+msgstr "aucun"
+
+msgid "meta.hub_title_button"
+msgstr "Changer de titre"
+
+msgid "meta.locked"
+msgstr "Verrouillé — %s"
+
+msgid "meta.hub_title"
+msgstr "MAÎTRISE"
+
+msgid "meta.hub_open"
+msgstr "Objectifs et déblocages"
+
+msgid "meta.close"
+msgstr "Fermer"

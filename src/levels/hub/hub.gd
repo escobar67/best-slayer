@@ -13,6 +13,8 @@ const GameData := preload("res://src/core/game_data.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const Fx := preload("res://src/core/fx.gd")
 const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
+const MetaModel := preload("res://src/core/meta_model.gd")
+const MetaHubSection := preload("res://src/ui/meta_hub_section.gd")
 const ARENA := "res://src/levels/arena/arena.tscn"
 
 const SIZE := Vector2(30.0, 20.0)
@@ -117,6 +119,7 @@ func _box(size: Vector3, pos: Vector3, color: Color, collide: bool, override: Ma
 
 
 func _spawn_player() -> void:
+	MatchSettings.hero = MetaModel.allowed_hero(MatchSettings.hero, ProfileService.profile.get("unlocks", []), GameData.get_domain("meta"))
 	player = PlayerScene.instantiate()
 	player.set("hub_mode", true)
 	player.set("use_roster_selection", true)
@@ -159,6 +162,7 @@ func _build_ui() -> void:
 	_panels["arena_door"] = _make_door_panel()
 	_panels["wardrobe"] = _make_locker_panel()
 	_panels["records"] = _make_records_panel()
+	_panels["mastery"] = _make_mastery_panel()
 	_panels["options"] = _make_options_panel()
 	_panels["combos"] = _make_text_panel(str(_hero_data().get("name", "Guide de combat")), _combo_lines(), _start_combo_training)
 	for p: Control in _panels.values():
@@ -340,6 +344,12 @@ func _make_records_panel() -> Control:
 	var box: VBoxContainer = s[1]
 	box.custom_minimum_size.x = 900.0
 	var profile: Dictionary = ProfileService.profile
+	# Maîtrise (GDD Méta-progression) : rang résumé ici, détail (objectifs, déblocages, titre) dans le panneau voisin
+	var mastery_row := MetaHubSection.summary_row(profile, GameData.get_domain("meta"))
+	box.add_child(mastery_row)
+	(mastery_row.get_node("Open") as Button).pressed.connect(func() -> void:
+		_close_panel()
+		_on_station_used("mastery"))
 	for ln in LaunchModel.records_lines(profile.get("stats", {})):
 		var l := Label.new()
 		l.text = ln
@@ -359,7 +369,7 @@ func _make_records_panel() -> Control:
 	var history: Array = profile.get("history", [])
 	var lines := LaunchModel.history_lines(history)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 220)
+	scroll.custom_minimum_size = Vector2(0, 170)   # 220 avant la ligne Maîtrise : garde la hauteur du panneau
 	box.add_child(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -385,6 +395,23 @@ func _make_records_panel() -> Control:
 		row.add_child(replay)
 		list.add_child(row)
 	_button(box, "Fermer", _close_panel)
+	return s[0]
+
+
+## Panneau « Maîtrise » (GDD Méta-progression Core Rule 5) : rang, objectifs actifs, déblocages récents, titre.
+## Ouvert depuis le Tableau des records ; le titre équipé est mémorisé dans le profil (affichage seul).
+func _make_mastery_panel() -> Control:
+	var s := _shell(tr("meta.hub_title"))
+	var box: VBoxContainer = s[1]
+	box.custom_minimum_size.x = 900.0
+	var mastery := MetaHubSection.new()
+	box.add_child(mastery)
+	mastery.refresh(ProfileService.profile, GameData.get_domain("meta"))
+	mastery.title_change_requested.connect(func() -> void:
+		var cfg := GameData.get_domain("meta")
+		ProfileService.equip_title(MetaModel.next_title(str(MetaModel.block(ProfileService.profile, cfg)["title"]), ProfileService.profile.get("titles", []), cfg))
+		mastery.refresh(ProfileService.profile, cfg))
+	_button(box, tr("meta.close"), _close_panel)
 	return s[0]
 
 
@@ -443,7 +470,8 @@ func _make_text_panel(title: String, lines: Array, training_action := Callable()
 func locker_entries() -> Array[Dictionary]:
 	var heroes := {}
 	for id: String in Roster.IDS:
-		heroes[id] = Roster.data(id)
+		# Verrou de la méta-progression (meta.json > unlock_all_heroes = false) : le défi devient la condition affichée
+		heroes[id] = MetaModel.with_hero_lock(Roster.data(id), id, ProfileService.profile.get("unlocks", []), GameData.get_domain("meta"))
 	return LaunchModel.locker_entries(heroes, func(id: String) -> bool:
 		return LaunchModel.hero_available(heroes[id], ProfileService.is_unlocked(id)))
 

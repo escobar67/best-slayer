@@ -8,6 +8,7 @@ const SeedCode := preload("res://src/core/seed_code.gd")
 const ARENA := "res://src/levels/arena/arena.tscn"
 const GameData := preload("res://src/core/game_data.gd")
 const LaunchModel := preload("res://src/core/launch_model.gd")
+const MetaModel := preload("res://src/core/meta_model.gd")
 const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
 
 var _resume_button: Button
@@ -47,6 +48,7 @@ func _ready() -> void:
 	# Seulement quand le titre est la scène courante (le jeu), jamais quand un test l'instancie.
 	if get_tree().current_scene == self:
 		MatchSettings.hero = Roster.valid_id(ProfileService.selected_hero(MatchSettings.hero))
+		MatchSettings.hero = MetaModel.allowed_hero(MatchSettings.hero, ProfileService.profile.get("unlocks", []), GameData.get_domain("meta"))
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = false
@@ -262,6 +264,10 @@ func _preview_hero(id: String) -> void:
 	_preview_info.text = "%s  ·  %d PV  ·  %.1f m/s\n%s" % [data.get("name", id),
 			int(stats.get("max_health", 0)), float(stats.get("move_speed", 0)), skill.get("name", "Lame boomerang")]
 	_confirm_hero.text = "Choisir %s" % data.get("name", id)
+	# Méta-progression : un héros verrouillé (meta.json > unlock_all_heroes = false) montre son défi
+	_confirm_hero.disabled = _hero_locked(id)
+	if _confirm_hero.disabled:
+		_confirm_hero.text = tr("meta.locked") % MetaModel.hero_challenge_label(id, GameData.get_domain("meta"))
 
 
 func _process(delta: float) -> void:
@@ -274,7 +280,13 @@ func _hero_button_text() -> String:
 	return "Choisir un héros  —  %s" % Roster.data(MatchSettings.hero).get("name", "Le Fantassin Rouillé")
 
 
+func _hero_locked(id: String) -> bool:
+	return MetaModel.hero_locked(id, ProfileService.profile.get("unlocks", []), GameData.get_domain("meta"))
+
+
 func _choose_hero(id: String) -> void:
+	if _hero_locked(id):
+		return
 	MatchSettings.hero = Roster.valid_id(id)
 	ProfileService.select_hero(MatchSettings.hero)   # même mémoire que le Vestiaire du hub
 	_hero_button.text = _hero_button_text()

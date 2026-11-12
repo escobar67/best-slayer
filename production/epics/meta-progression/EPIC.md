@@ -3,7 +3,7 @@
 > **Layer**: Feature
 > **GDD**: design/gdd/meta-progression.md
 > **Architecture Module**: MetaModel (logique pure) + ProfileService (stockage)
-> **Status**: In Progress
+> **Status**: Complete
 > **Stories**: 4 (voir ci-dessous)
 
 ## Overview
@@ -25,7 +25,7 @@ La progression entre les parties ne donne **jamais de puissance** : des points d
 | 001 | [Données, PM et rang](story-001-donnees-pm-et-rang.md) | Logic | Complete |
 | 002 | [Objectifs, rotation, déblocages et contrat](story-002-objectifs-rotation-deblocages.md) | Logic | Complete |
 | 003 | [Profil v3 et enregistrement de fin de partie](story-003-profil-v3-et-fin-de-partie.md) | Integration | Complete |
-| 004 | [Écran de fin, hub et Vestiaire](story-004-ecran-de-fin-hub-vestiaire.md) | UI | Not Started |
+| 004 | [Écran de fin, hub et Vestiaire](story-004-ecran-de-fin-hub-vestiaire.md) | UI | Complete |
 
 ## Definition of Done
 

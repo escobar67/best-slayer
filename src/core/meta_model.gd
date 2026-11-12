@@ -254,6 +254,26 @@ static func hero_challenge_label(hero_id: String, cfg: Dictionary) -> String:
 	return str(unlock_entry(hero_id, cfg).get("label", ""))
 
 
+## Données du héros pour le Vestiaire : si le héros est verrouillé, une copie portant `unlock_condition` (le texte
+## du défi), que `LaunchModel.hero_available` / `locker_entries` savent déjà afficher ; sinon `hero_data` tel quel.
+static func with_hero_lock(hero_data: Dictionary, hero_id: String, profile_unlocks: Array, cfg: Dictionary) -> Dictionary:
+	if not hero_locked(hero_id, profile_unlocks, cfg):
+		return hero_data
+	var out := hero_data.duplicate()
+	out["unlock_condition"] = hero_challenge_label(hero_id, cfg)
+	return out
+
+
+## `hero_id` s'il est jouable, sinon le premier héros acquis d'office (un héros verrouillé n'est jamais lancé).
+static func allowed_hero(hero_id: String, profile_unlocks: Array, cfg: Dictionary) -> String:
+	if not hero_locked(hero_id, profile_unlocks, cfg):
+		return hero_id
+	for u in unlocks_of("hero", cfg):
+		if bool(u.get("default", false)):
+			return str(u["id"])
+	return hero_id
+
+
 ## Titre suivant dans le cycle « aucun → titres possédés (ordre des données) → aucun ».
 static func next_title(current: String, owned: Array, cfg: Dictionary) -> String:
 	var cycle: Array[String] = [""]

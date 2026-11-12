@@ -169,6 +169,18 @@ func selected_hero(fallback: String = "fantassin") -> String:
 	return id if id != "" else fallback
 
 
+## Équipe un titre possédé ("" = aucun) : affichage seul, aucune puissance (GDD Méta-progression Core Rule 2).
+func equip_title(id: String) -> void:
+	if id != "" and not (profile.get("titles", []) as Array).has(id):
+		return
+	var meta := MetaModel.block(profile, GameData.get_domain("meta"))
+	if str(meta.get("title", "")) == id:
+		return
+	meta["title"] = id
+	profile["meta"] = meta
+	save("title")
+
+
 func is_unlocked(id: String) -> bool:
 	return (profile.get("unlocks", []) as Array).has(id)
 
