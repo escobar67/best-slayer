@@ -60,7 +60,14 @@
     "windup": 1.0,
     "knockback": 24.0,
     "half_angle_deg": 33.0,
-    "travel_time": 0.34
+    "travel_time": 0.34,
+    "gain_hit": 0.5,
+    "gain_kill": 1.0,
+    "gain_interrupt": 10.0,
+    "gain_per_5_damage_taken": 1.0,
+    "tags": [
+      "couronne"
+    ]
   },
   "passive": {
     "name": "Braise royale"

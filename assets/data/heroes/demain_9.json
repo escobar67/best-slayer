@@ -55,7 +55,15 @@
     "echo_delay": 0.35,
     "step_interval": 0.095,
     "echo_interval": 0.16,
-    "radius": 1.65
+    "radius": 1.65,
+    "gain_hit": 0.5,
+    "gain_kill": 1.0,
+    "gain_interrupt": 10.0,
+    "gain_per_5_damage_taken": 1.0,
+    "tags": [
+      "appui",
+      "echo"
+    ]
   },
   "passive": {
     "name": "Temps volé",

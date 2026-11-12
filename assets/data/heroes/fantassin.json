@@ -83,6 +83,10 @@
 		"blades": 8,
 		"distance": 9.0,
 		"damage": 18.0,
-		"knockback": 5.0
+		"knockback": 5.0,
+		"gain_interrupt": 10.0,
+		"tags": [
+			"blade_ult"
+		]
 	}
 }

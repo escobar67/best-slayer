@@ -20,6 +20,7 @@ const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const RosterKit := preload("res://src/gameplay/player/roster_kit.gd")
 const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
+const UltimateGauge := preload("res://src/gameplay/player/ultimate_gauge.gd")
 
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
 @export var hero_id := "fantassin"
@@ -172,9 +173,14 @@ var _last_breath_used := false
 var hero := {}
 ## Objets choisis, dans l'ordre (pour la suspension)
 var picked_items: Array = []
-var ult_charge := 0.0
+## Jauge d'ultime (modèle pur, GDD F2) ; `ult_charge` reste la valeur lue par le HUD et la suspension.
+var _ult: RefCounted = UltimateGauge.new()
+var ult_charge: float:
+	get:
+		return _ult.charge
+	set(value):
+		_ult.set_charge(value)
 var _ult_windup_left := -1.0
-var _damage_taken_acc := 0.0
 
 
 func _ready() -> void:
@@ -182,6 +188,8 @@ func _ready() -> void:
 	_setup_input_map()
 	hero_id = Roster.valid_id(MatchSettings.hero if use_roster_selection else hero_id)
 	_load_hero()
+	_ult.changed.connect(func(value: float, maximum: float) -> void: ultimate_changed.emit(value, maximum))
+	_ult.filled.connect(func() -> void: _flash(Color(1.0, 0.6, 0.15)))
 	match hero_id:
 		"breche":
 			_ram_cfg = hero.get("dash", {})
@@ -220,6 +228,8 @@ func _ready() -> void:
 		add_child(animator)
 		animator.setup(self, model)
 	Combat.events().killed.connect(_on_combat_killed)
+	Combat.events().hit_landed.connect(_on_hit_landed_for_ult)
+	Combat.events().interrupted.connect(_on_combat_interrupted)
 	if hero_id == "demain_9":
 		Combat.events().hit_landed.connect(_on_runner_hit)
 	if is_local:
@@ -633,7 +643,6 @@ func _process_dash_strike() -> void:
 		hit_count += 1
 	if hit_count > 0:
 		_dash_strike_connected = true
-		add_ult_charge(float(hero.get("ultimate", {}).get("gain_hit", 1.0)) * hit_count)
 		Audio.play("hit", global_position)
 		_hit_stop(Feedback.ms("heavy") if any_crit else Feedback.ms("hit"), hit_bodies)
 		add_shake(0.3)
@@ -696,7 +705,6 @@ func _process_air_cast() -> void:
 		var hits: int = _roster_kit.severe_plunge()
 		add_shake(float(cfg.get("shake", 0.45)))
 		if hits > 0:
-			add_ult_charge(float(hero.get("ultimate", {}).get("gain_hit", 1.0)) * hits)
 			_hit_stop(Feedback.ms("heavy"))
 		plunge_landed.emit(hits)
 	if _air_cast_left <= 0:
@@ -728,7 +736,6 @@ func _plunge_land() -> void:
 			_attack_runner.combo_window_left = maxi(_attack_runner.combo_window_left, _plunge_recover + 14)
 			_pending_combo_link = "plunge"
 			combo_cue.emit("plunge_followup")
-		add_ult_charge(float(hero.get("ultimate", {}).get("gain_hit", 1.0)) * hits)
 		_hit_stop(Feedback.ms("heavy"))
 	velocity.x = 0.0
 	velocity.z = 0.0
@@ -819,7 +826,6 @@ func trigger_ranged_finisher(center: Vector3) -> void:
 
 func ranged_attack_connected(enemy: Node3D) -> void:
 	_add_rust(enemy)
-	add_ult_charge(float(hero.get("ultimate", {}).get("gain_hit", 1.0)))
 	if special_count("overcharge_chain") > 0:
 		_hits_for_chain += 1
 		if _hits_for_chain >= int(ItemDB.special_param("overcharge_chain", "hits_needed", 5.0)):
@@ -920,8 +926,6 @@ func _deal_attack_hits(k: int, n: int) -> void:
 		if _hits_for_chain >= int(ItemDB.special_param("overcharge_chain", "hits_needed", 5.0)):
 			_hits_for_chain = 0
 			_trigger_chain()
-	if hit_count > 0:
-		add_ult_charge(float(hero.get("ultimate", {}).get("gain_hit", 1.0)) * hit_count)
 	if hit_count > 0:
 		Audio.play(str(Roster.HIT_SOUNDS.get(hero_id, "finisher" if finisher else "hit")), global_position)
 	if orb_count > 0:
@@ -1131,10 +1135,7 @@ func on_damage(final: int, packet: RefCounted) -> void:
 	var from: Vector3 = packet.origin
 	var knockback: float = packet.knockback
 	var soft: bool = packet.soft
-	_damage_taken_acc += dmg
-	while _damage_taken_acc >= 5.0:
-		_damage_taken_acc -= 5.0
-		add_ult_charge(float(hero.get("ultimate", {}).get("gain_per_5_damage_taken", 1.0)))
+	_ult.take_damage(dmg)
 	# Objet « Cape du Dernier Souffle »
 	if health - dmg <= 0.0 and special_count("last_breath") > 0 and not _last_breath_used:
 		_last_breath_used = true
@@ -1245,7 +1246,7 @@ func _on_combat_killed(victim: Object, killer: Object) -> void:
 func on_enemy_killed(_enemy: Node3D) -> void:
 	if _dead:
 		return
-	add_ult_charge(float(hero.get("ultimate", {}).get("gain_kill", 3.0)))
+	_ult.gain("kill")
 	var vampire := special_count("vampire_kill")
 	if vampire > 0:
 		health = minf(health + ItemDB.special_param("vampire_kill", "heal", 2.0) * vampire, max_health)
@@ -1487,6 +1488,7 @@ func _load_hero() -> void:
 	_finisher_phases = atk.get("finisher_phases", AttackRunner.DEFAULT_FINISHER_PHASES)
 	_attack_runner.combo_window_ticks = int(atk.get("combo_window_ticks", roundi(combo_window * 60.0)))
 	attack_move_factor = float(atk.get("move_factor", attack_move_factor))
+	_ult.configure(hero.get("ultimate", {}))
 	var sk: Dictionary = hero.get("skill", {})
 	skill_cooldown = float(sk.get("cooldown", skill_cooldown))
 	skill_catch_refund = float(sk.get("catch_refund", skill_catch_refund))
@@ -1536,38 +1538,45 @@ func rust_rip(enemy: Node3D, reduce_cooldown: bool) -> float:
 			Combat.hit(other, burst, enemy.global_position, 4.0, _hero_opts({"area": true, "tag": "rust_burst"}))
 		Fx.ring(get_parent(), enemy.global_position, radius, Color(1.0, 0.7, 0.2, 0.95))
 		add_shake(0.3)
-		add_ult_charge(float(hero.get("ultimate", {}).get("gain_burst", 5.0)))
+		_ult.gain("burst")
 	return float(p.get("rip_damage_per_mark", 8.0)) * marks * stat("skill_damage_mult")
 
 
-## La lame (ou l'ultime) a touché un ennemi
-func on_blade_hit(from_ult: bool) -> void:
-	if not from_ult:
-		add_ult_charge(float(hero.get("ultimate", {}).get("gain_hit", 1.0)))
+## La lame (ou l'ultime) a touché un ennemi. La jauge est remplie par `_on_hit_landed_for_ult` (tous les coups).
+func on_blade_hit(_from_ult: bool) -> void:
+	pass
 
 
 # --- Ultime : Tempête de ferraille ----------------------------------------------------------
 
 func ult_max() -> float:
-	return float(hero.get("ultimate", {}).get("charge_max", 100.0))
+	return _ult.max_charge
 
 
+## Ajout brut à la jauge (hub, outils) ; les gains de combat passent par les écouteurs ci-dessous.
 func add_ult_charge(amount: float) -> void:
-	var before := ult_charge
-	ult_charge = minf(ult_charge + amount, ult_max())
-	if ult_charge != before:
-		ultimate_changed.emit(ult_charge, ult_max())
-		if ult_charge >= ult_max() and before < ult_max():
-			_flash(Color(1.0, 0.6, 0.15))
+	_ult.add(amount)
+
+
+## F2 : +gain_hit par ennemi touché par ce héros (combo, compétence, zones), sauf les coups de l'ultime.
+## Combat n'émet `hit_landed` que sur le serveur : la jauge est tenue par l'autorité (TR-heros-002).
+func _on_hit_landed_for_ult(packet: RefCounted, target: Object) -> void:
+	if packet.source == self and not _dead and target != self:
+		_ult.gain_hit(packet.tag)
+
+
+## F2 : +gain_interrupt quand un coup de ce héros interrompt une préparation ennemie.
+func _on_combat_interrupted(_target: Object, source: Object) -> void:
+	if source == self and not _dead:
+		_ult.gain("interrupt")
 
 
 func _use_ultimate() -> void:
-	if _dead or _stagger_ticks > 0 or _ult_windup_left >= 0.0 or ult_charge < ult_max() \
+	if _dead or _stagger_ticks > 0 or _ult_windup_left >= 0.0 or not _ult.is_full() \
 			or _breche_locked() or (hero_id in ["breche", "severe"] and (is_dashing or _plunging or _strike_ticks_left > 0)):
 		return
 	var u: Dictionary = hero.get("ultimate", {})
-	ult_charge = 0.0
-	ultimate_changed.emit(ult_charge, ult_max())
+	_ult.consume()
 	_ult_windup_left = float(u.get("windup", 0.3))
 	ultimate_windup.emit(_ult_windup_left)
 	_cancel_attack()
@@ -1626,7 +1635,7 @@ func _release_ultimate() -> void:
 
 
 func get_ultimate_ratio() -> float:
-	return ult_charge / ult_max()
+	return _ult.ratio()
 
 
 # --- Réapparition (solo) ------------------------------------------------------------------
@@ -1664,8 +1673,7 @@ func load_state(state: Dictionary) -> void:
 		_apply_level_bonus(l)
 	xp = int(state.get("xp", 0))
 	health = clampf(float(state.get("health", max_health)), 1.0, max_health)
-	ult_charge = float(state.get("ult", 0.0))
+	_ult.set_charge(float(state.get("ult", 0.0)))
 	_last_breath_used = bool(state.get("last_breath_used", false))
 	health_changed.emit(health, max_health)
 	xp_changed.emit(xp, xp_needed(), level)
-	ultimate_changed.emit(ult_charge, ult_max())

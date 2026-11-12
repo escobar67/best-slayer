@@ -57,7 +57,14 @@
 		"windup": 0.48,
 		"guard_time": 0.0,
 		"knockback": 36.0,
-		"wave_time": 0.48
+		"wave_time": 0.48,
+		"gain_hit": 0.5,
+		"gain_kill": 1.0,
+		"gain_interrupt": 10.0,
+		"gain_per_5_damage_taken": 1.0,
+		"tags": [
+			"citadelle"
+		]
 	},
 	"passive": {
 		"name": "Acier résonant",

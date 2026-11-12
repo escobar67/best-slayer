@@ -443,6 +443,7 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 			bool(data.get("interruptible", true)), float(ai_cfg.get("interrupt_threshold", 10.0))):
 		set_phase(Phase.RECOVER)
 		interrupted.emit(self)
+		Combat.events().interrupted.emit(self, packet.source)
 	_on_hit(effective)
 
 

@@ -7,5 +7,6 @@ signal hit_landed(packet: RefCounted, target: Object)
 signal damage_taken(packet: RefCounted, target: Object)
 signal crit(packet: RefCounted, target: Object)
 signal killed(victim: Object, killer: Object)
-signal interrupted(target: Object)
+## `source` : l'auteur du coup qui a interrompu la préparation (jauge d'ultime, GDD Héros F2).
+signal interrupted(target: Object, source: Object)
 signal projectile_reflected(projectile: Object, by: Object)
