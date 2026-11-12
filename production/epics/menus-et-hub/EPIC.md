@@ -3,8 +3,8 @@
 > **Layer**: Presentation
 > **GDD**: design/gdd/menus-et-hub.md
 > **Architecture Module**: Menus / hub (UI)
-> **Status**: Ready
-> **Stories**: Not yet created — run `/create-stories menus-et-hub`
+> **Status**: In Progress — reste la story 005 (traductions)
+> **Stories**: 001 – 004 closes (2026-11-12) ; 005 bloquée en partie (ADR-0014 « Proposed »)
 
 ## Overview
 

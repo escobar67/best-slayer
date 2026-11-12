@@ -10,6 +10,8 @@ const Model := preload("res://src/ui/combat_hud_model.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const AbilityIcon := preload("res://src/ui/hud_ability_icon.gd")
 const Alerts := preload("res://src/ui/hud_alerts.gd")
+const EndScreen := preload("res://src/ui/hud_end_screen.gd")
+const HudScaler := preload("res://src/ui/hud_scaler.gd")
 
 ## Emplacements de capacités (bas centre, à droite de la vie). `ratio` : méthode du héros qui renvoie
 ## restant / total ; `flight` : méthode optionnelle « compétence en vol » ; `signal` : jauge pilotée par signal
@@ -54,6 +56,8 @@ var _hp_fill: StyleBoxFlat
 var _ready_state := {}
 ## Bord rouge de vie basse (story hud-003)
 var alerts: Control
+## Écran de fin affiché (story hud-006), null pendant la partie
+var end_screen: Control
 ## Traînée blanche de la vie perdue : ratio affiché, écart au moment du coup, temps depuis le coup
 var trail_ratio := 1.0
 var _hp_ratio := 1.0
@@ -115,6 +119,28 @@ func _ready() -> void:
 	wave_label.text = Model.wave_text(0, 0)
 	banner.modulate.a = 0.0
 	subtitle.modulate.a = 0.0
+	# Taille et opacité du HUD (story hud-007) : au démarrage, à chaque réglage et si la fenêtre change
+	banner.set_meta(HudScaler.FIXED_META, true)   # annonces plein écran : taille et fondu propres
+	subtitle.set_meta(HudScaler.FIXED_META, true)
+	if settings != null and settings.has_signal("gameplay_changed"):
+		settings.connect("gameplay_changed", apply_hud_settings)
+	get_viewport().size_changed.connect(apply_hud_settings)
+	apply_hud_settings.call_deferred()
+
+
+## Applique `hud_scale` / `hud_opacity` des réglages joueur (bornés par hud.json) ; pleine opacité en fin de partie.
+func apply_hud_settings() -> void:
+	if not is_inside_tree():
+		return
+	var settings := get_node_or_null("/root/Settings")
+	var values := HudScaler.read(settings.get("gameplay") if settings != null else {}, cfg)
+	if _game_over:
+		values["opacity"] = 1.0
+	HudScaler.apply(self, root, values)
+	# Compteurs de la forge (coin haut droit) : même taille ; opacité pleine (la boutique est un menu)
+	var forge := get_node_or_null("ForgeShop") as CanvasLayer
+	if forge != null:
+		HudScaler.apply(forge, null, {"scale": values["scale"], "opacity": 1.0})
 
 
 # --- Construction ---------------------------------------------------------------------
@@ -338,7 +364,7 @@ func _update_feedback(delta: float) -> void:
 	if _xp_glow_left > 0.0:
 		_xp_glow_left = maxf(_xp_glow_left - delta, 0.0)
 		var g := Model.flash_alpha(float(cfg.get("xp_glow_time", 0.35)) - _xp_glow_left, float(cfg.get("xp_glow_time", 0.35)))
-		xp_bar.modulate = Color(1.0 + 0.8 * g, 1.0 + 0.8 * g, 1.0 + 0.8 * g)
+		xp_bar.modulate = Color(1.0 + 0.8 * g, 1.0 + 0.8 * g, 1.0 + 0.8 * g, xp_bar.modulate.a)
 
 
 func _on_gauge(id: String, value: float, maximum: float) -> void:
@@ -350,12 +376,10 @@ func _on_gauge(id: String, value: float, maximum: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _game_over and event.is_action_pressed("ui_cancel"):
-		Engine.time_scale = 1.0
-		get_tree().change_scene_to_file(HUB_SCENE)
+		_go_hub()
 		return
 	if _game_over and event.is_action_pressed("ui_accept"):
-		Engine.time_scale = 1.0
-		get_tree().reload_current_scene()
+		_replay()
 
 
 func _on_health_changed(current: float, maximum: float) -> void:
@@ -396,14 +420,47 @@ func _on_wave_started(wave: int, total: int) -> void:
 func _on_victory(time: float, kills: int) -> void:
 	_game_over = true
 	_end_backdrop("bg_victoire")
-	_show_banner(tr("VICTOIRE"), tr("Temps : %d:%02d   ·   Kills : %d\nEntrée : rejouer   ·   Échap : retour au hub") % [int(time) / 60, int(time) % 60, kills], true)
+	_show_end_screen(true, "", time, kills, int(wave_manager.get("current_wave")) if wave_manager else 0)
 
 
 func _on_defeat(wave: int, kills: int) -> void:
 	_game_over = true
 	_end_backdrop("bg_defaite")
-	var title := "TEMPS ÉCOULÉ" if wave_manager and str(wave_manager.get("defeat_reason")) == "time" else "K.O."
-	_show_banner(title, "Tombé à la vague %d   ·   Kills : %d\nEntrée : rejouer   ·   Échap : retour au hub" % [wave, kills], true)
+	var reason := str(wave_manager.get("defeat_reason")) if wave_manager else ""
+	var time := float(wave_manager.get("elapsed")) if wave_manager else 0.0
+	_show_end_screen(false, reason, time, kills, wave)
+
+
+## Écran de fin (story hud-006) : bilan du modèle pur, « Rejouer » / « Hub ».
+func _show_end_screen(won: bool, reason: String, time: float, kills: int, wave: int) -> void:
+	var level := int(_player.get("level")) if _player else 0
+	var server: Node = wave_manager.get("server") if wave_manager else null
+	var damage := int(server.get("damage_dealt")) if server != null else -1
+	# Les annonces en cours (vague, boss) s'effacent : l'écran de fin les remplace
+	if _banner_tween and _banner_tween.is_valid():
+		_banner_tween.kill()
+	banner.modulate.a = 0.0
+	subtitle.modulate.a = 0.0
+	var screen := EndScreen.new()
+	screen.set_meta("hud_fixed", true)   # ni mise à l'échelle ni opacité du HUD (story hud-007)
+	add_child(screen)
+	screen.replay_requested.connect(_replay)
+	screen.hub_requested.connect(_go_hub)
+	screen.show_summary(Model.end_summary(won, reason, time, kills, level, wave, damage))
+	end_screen = screen
+	apply_hud_settings()   # l'illustration de fin reste opaque quel que soit le réglage d'opacité
+
+
+func _replay() -> void:
+	Engine.time_scale = 1.0
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+func _go_hub() -> void:
+	Engine.time_scale = 1.0
+	get_tree().paused = false
+	get_tree().change_scene_to_file(HUB_SCENE)
 
 
 ## Illustration de fin de partie, en fondu derrière la bannière (le HUD de combat passe dessous).

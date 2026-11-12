@@ -160,14 +160,17 @@ static func enemy_bar_visible(ratio: float, touched: bool, elite: bool, mode: St
 # --- Écrans de fin (R7) -------------------------------------------------------------------
 
 ## Bilan de fin : {title, cause, lines: [String]}.
-## reason : "time" (temps écoulé), "lives" / "" (plus de réapparitions), "abandon".
-static func end_summary(won: bool, reason: String, time_s: float, kills: int, level: int, wave: int) -> Dictionary:
+## reason : "time" (temps écoulé), "lives" / "no_lives" / "" (plus de réapparitions), "abandon" / "abandoned".
+## `damage` < 0 : ligne des dégâts omise.
+static func end_summary(won: bool, reason: String, time_s: float, kills: int, level: int, wave: int,
+		damage: int = -1) -> Dictionary:
 	var title := _t("VICTOIRE") if won else _t("DÉFAITE")
 	var cause := ""
 	if not won:
 		match reason:
 			"time": cause = _t("Temps écoulé")
-			"abandon": cause = _t("Partie abandonnée")
+			"abandon", "abandoned": cause = _t("Partie abandonnée")
+			"boss_missing": cause = _t("Le boss n'a pas pu apparaître")
 			_: cause = _t("Plus de réapparition")
 	var lines: Array[String] = [
 		_t("Temps : %s") % format_clock(time_s),
@@ -175,6 +178,8 @@ static func end_summary(won: bool, reason: String, time_s: float, kills: int, le
 		_t("Niveau : %d") % level,
 		_t("Vague atteinte : %d") % wave,
 	]
+	if damage >= 0:
+		lines.append(_t("Dégâts infligés : %d") % damage)
 	return {"title": title, "cause": cause, "lines": lines}
 
 

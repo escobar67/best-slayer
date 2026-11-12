@@ -15,6 +15,12 @@ var video: Dictionary = {}
 var audio: Dictionary = {}
 var gameplay: Dictionary = {}
 var save_path: String = PATH
+## Vrai pendant que le menu d'options est ouvert : les changements sont appliqués tout de suite mais écrits
+## une seule fois à la fermeture (GDD Profil R4 — pas d'écriture à chaque mouvement de curseur).
+var hold_writes := false
+var _dirty := false
+## Nombre d'écritures de settings.cfg (tests et diagnostic).
+var write_count := 0
 
 
 func _ready() -> void:
@@ -54,7 +60,29 @@ func load_settings(path: String = "") -> void:
 		gameplay["hitstop"] = bool(cfg.get_value("feedback", "hitstop"))
 
 
+## Écrit settings.cfg tout de suite, ou le marque à écrire si `hold_writes` est vrai.
+func persist() -> void:
+	if hold_writes:
+		_dirty = true
+		return
+	save_settings()
+
+
+## Suspend les écritures (ouverture du menu d'options). Exemple : `Settings.begin_edit()` … `Settings.end_edit()`.
+func begin_edit() -> void:
+	hold_writes = true
+
+
+## Reprend les écritures et écrit une seule fois ce qui a changé (fermeture du menu d'options).
+func end_edit() -> void:
+	hold_writes = false
+	if _dirty:
+		save_settings()
+
+
 func save_settings() -> void:
+	_dirty = false
+	write_count += 1
 	var cfg := ConfigFile.new()
 	cfg.set_value("input", "bindings", bindings)
 	for k: String in video:
@@ -71,6 +99,55 @@ func apply_all() -> void:
 	apply_video()
 	apply_audio()
 	apply_gameplay()
+
+
+# --- API ADR-0009 : clés « section/nom » ------------------------------------------------
+
+## Valeur d'un réglage. Exemple : `Settings.get_setting("audio/music")` → 0.8 ; clé inconnue → `fallback`.
+func get_setting(key: String, fallback: Variant = null) -> Variant:
+	var parts := key.split("/")
+	if parts.size() != 2:
+		return fallback
+	var section: Variant = _section(parts[0])
+	if section == null:
+		return fallback
+	return (section as Dictionary).get(parts[1], fallback)
+
+
+## Change un réglage, l'applique et le persiste. Exemple : `Settings.set_setting("video/fov", 90.0)`.
+## Renvoie faux si la clé n'existe pas (aucune clé inventée n'est écrite).
+func set_setting(key: String, value: Variant) -> bool:
+	var parts := key.split("/")
+	if parts.size() != 2 or _section(parts[0]) == null or not (_section(parts[0]) as Dictionary).has(parts[1]):
+		return false
+	match parts[0]:
+		"video":
+			set_video(parts[1], value)
+		"audio":
+			set_audio(parts[1], float(value))
+		"gameplay":
+			set_gameplay(parts[1], value)
+		_:
+			return false
+	return true
+
+
+## Applique tous les réglages (alias ADR de `apply_all`).
+func apply() -> void:
+	apply_all()
+
+
+func _section(name: String) -> Variant:
+	match name:
+		"video":
+			return video
+		"audio":
+			return audio
+		"gameplay":
+			return gameplay
+		"input":
+			return bindings
+	return null
 
 
 # --- Entrées ---------------------------------------------------------------------
@@ -93,14 +170,14 @@ func apply_input() -> void:
 func rebind(action_id: String, d: Dictionary) -> String:
 	var swapped := Model.assign(bindings, action_id, d)
 	apply_input()
-	save_settings()
+	persist()
 	return swapped
 
 
 func reset_bindings() -> void:
 	bindings = Model.default_bindings()
 	apply_input()
-	save_settings()
+	persist()
 
 
 func binding_label(action_id: String, slot: String) -> String:
@@ -113,7 +190,7 @@ func set_video(key: String, value: Variant) -> void:
 	video[key] = value
 	video = Model.clamp_video(video)
 	apply_video()
-	save_settings()
+	persist()
 
 
 func apply_video() -> void:
@@ -141,7 +218,7 @@ func apply_video() -> void:
 func set_audio(key: String, linear: float) -> void:
 	audio[key] = clampf(linear, 0.0, 1.0)
 	apply_audio()
-	save_settings()
+	persist()
 
 
 func apply_audio() -> void:
@@ -157,7 +234,7 @@ func apply_audio() -> void:
 func set_gameplay(key: String, value: Variant) -> void:
 	gameplay[key] = value
 	apply_gameplay()
-	save_settings()
+	persist()
 
 
 func apply_gameplay() -> void:

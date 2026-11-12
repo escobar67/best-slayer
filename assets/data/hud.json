@@ -16,5 +16,8 @@
 	"hud_opacity_min": 0.5,
 	"hud_opacity_max": 1.0,
 	"enemy_bars": "after_hit",
-	"banner_seconds": 2.0
+	"banner_seconds": 2.0,
+	"save_icon_seconds": 1.0,
+	"save_notice_seconds": 5.0,
+	"save_fade_seconds": 0.25
 }

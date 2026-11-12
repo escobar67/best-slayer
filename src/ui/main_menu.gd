@@ -43,6 +43,10 @@ var _preview_art: TextureRect
 
 
 func _ready() -> void:
+	# Héros choisi au Vestiaire / à l'écran titre lors d'une session précédente (GDD Menus & hub R4, profil).
+	# Seulement quand le titre est la scène courante (le jeu), jamais quand un test l'instancie.
+	if get_tree().current_scene == self:
+		MatchSettings.hero = Roster.valid_id(ProfileService.selected_hero(MatchSettings.hero))
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = false
@@ -128,6 +132,8 @@ func _ready() -> void:
 		_backdrop.modulate = Color(0.55, 0.55, 0.6) if not _main_box.visible else Color.WHITE
 	_main_box.visibility_changed.connect(relayout)
 	_roster_panel.visibility_changed.connect(relayout)
+	# CA-02 : « Reprendre la partie » (s'il existe) a le focus à l'ouverture (navigation manette)
+	(_resume_button if _resume_button != null else _hero_button).grab_focus.call_deferred()
 
 
 func _build_roster_panel(center: CenterContainer) -> void:
@@ -270,6 +276,7 @@ func _hero_button_text() -> String:
 
 func _choose_hero(id: String) -> void:
 	MatchSettings.hero = Roster.valid_id(id)
+	ProfileService.select_hero(MatchSettings.hero)   # même mémoire que le Vestiaire du hub
 	_hero_button.text = _hero_button_text()
 	_close_roster()
 

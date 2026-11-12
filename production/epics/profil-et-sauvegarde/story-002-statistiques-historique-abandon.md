@@ -1,12 +1,12 @@
 # Story 002: Statistiques, historique et abandon = défaite
 
 > **Epic**: Profil & sauvegarde
-> **Status**: [x] Tests passés (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-11) — tests/unit/profile/profile_v2_test.gd, tests/unit/settings/settings_load_test.gd
+> **Status**: [x] Tests passés (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-12) — tests/unit/profile/, tests/integration/profile/profile_match_stats_test.gd
 > **Layer**: Core
 > **Type**: Logic
 > **Estimate**: 3h
 > **Manifest Version**: 2026-11-08
-> **Last Updated**: 2026-11-11
+> **Last Updated**: 2026-11-12
 
 ## Context
 
@@ -57,7 +57,7 @@ lancement, un marqueur sans `suspend.json` valide = défaite (abandon). Une seul
 ## Test Evidence
 
 **Story Type**: Logic
-**Status**: [ ] Tests à écrire puis passer
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-12) — tests/unit/profile/, tests/integration/profile/profile_match_stats_test.gd
 
 ---
 
@@ -65,3 +65,22 @@ lancement, un marqueur sans `suspend.json` valide = défaite (abandon). Une seul
 
 - Depends on: story-001
 - Unlocks: story-003, menus-et-hub story-003
+
+---
+
+## Completion Notes
+
+- Vérification 2026-11-12 contre `src/core/profile_service.gd` (commit d54ddfc) : CA-05, CA-06, multijoueur sans écriture
+  déjà couverts par `profile_v2_test.gd` / `profile_save_test.gd`.
+- Écarts corrigés :
+  - **Graines 64 bits tronquées** : le profil passait par `JSON.parse_string` qui relit tout nombre en flottant (53 bits) —
+    une graine 8593334250505234209 revenait 8593334250505234432 (mauvais code BS-… dans les records). Nouveau codec pur
+    `encode_big_ints` / `decode_big_ints` (préfixe `#i64:`), appliqué au profil et à `suspend.json`. Test vu en échec avant.
+  - **F3 dégâts infligés** : rien ne les comptait. `MatchServer.damage_dealt` cumule `final_damage` des coups de l'équipe
+    `hero` (`Combat.events().hit_landed`), est transmis à `record_match`, et survit à la suspension (2 lignes dans
+    `wave_manager.gd`).
+  - **R9** : `_check_abandon` ne compte plus d'abandon si un `suspend.json` **valide** existe (arrêt entre écriture de la
+    suspension et effacement du marqueur) ; une suspension abîmée compte toujours comme abandon.
+- Décision : `record_match` garde sa signature positionnelle (+ `damage_dealt` optionnel) plutôt qu'un dictionnaire ADR —
+  un seul appelant, changement non nécessaire au résultat.
+- Tests : `tests/unit/profile/profile_abandon_test.gd` (7), `tests/integration/profile/profile_match_stats_test.gd` (2).
