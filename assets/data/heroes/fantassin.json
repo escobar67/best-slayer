@@ -93,5 +93,11 @@
 		"tags": [
 			"blade_ult"
 		]
+	},
+	"balance": {
+		"_doc": "Rotation de référence F1 (GDD Héros & compétences) : touches de la compétence sur une cible par lancer et dégâts fixes en plus. Estimation à partir du kit, à remplacer par une mesure en jeu. Lame : aller + retour.",
+		"skill_hits_per_cast": 2,
+		"skill_bonus_per_cast": 0.0,
+		"control_bonus": 0.0
 	}
 }

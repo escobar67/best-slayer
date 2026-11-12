@@ -1,0 +1,53 @@
+{
+	"schema_version": 1,
+	"_doc": "GDD Héros & compétences : bandes de stats par rôle (R6, tableau « Bandes de stats par rôle ») et réglages du score de puissance (R7, F1). Chaque bande est [min, max] ; une stat absente de la fiche vaut 0.",
+	"roles": {
+		"rempart": {
+			"max_health": [160, 200],
+			"move_speed": [5.5, 6.0],
+			"armor": [30, 40],
+			"dash_cooldown": [1.0, 1.0],
+			"knockback_resist": [0.4, 0.4]
+		},
+		"combattant": {
+			"max_health": [100, 130],
+			"move_speed": [6.8, 7.2],
+			"armor": [10, 20],
+			"dash_cooldown": [0.7, 0.7]
+		},
+		"assassin": {
+			"max_health": [70, 80],
+			"move_speed": [8.0, 8.5],
+			"armor": [0, 0],
+			"dash_cooldown": [0.5, 0.5],
+			"crit_chance": [0.15, 0.15]
+		},
+		"tireur": {
+			"max_health": [80, 90],
+			"move_speed": [6.8, 7.0],
+			"armor": [0, 5],
+			"dash_cooldown": [0.7, 0.7]
+		},
+		"arcaniste": {
+			"max_health": [75, 85],
+			"move_speed": [6.3, 6.6],
+			"armor": [0, 0],
+			"dash_cooldown": [0.8, 0.8]
+		},
+		"soutien": {
+			"max_health": [95, 110],
+			"move_speed": [6.8, 7.0],
+			"armor": [5, 15],
+			"dash_cooldown": [0.7, 0.7]
+		}
+	},
+	"power": {
+		"_doc": "F1 : P = (EHP / EHP_ref)^ehp_weight × (DPS / DPS_ref)^dps_weight × (vitesse / reference_speed)^speed_weight × (1 + C). EHP suit Combat F1 (armure). DPS = combo enchaîné sans pause + compétence (balance.skill_hits_per_cast × dégâts + balance.skill_bonus_per_cast) / recharge, critique moyen inclus.",
+		"reference_hero": "fantassin",
+		"band": [0.95, 1.05],
+		"ehp_weight": 0.4,
+		"dps_weight": 0.4,
+		"speed_weight": 0.2,
+		"reference_speed": 7.0
+	}
+}

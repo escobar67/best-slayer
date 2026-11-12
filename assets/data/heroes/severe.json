@@ -89,5 +89,11 @@
       "descent_speed": 1.2,
       "shake": 0.45
     }
+  },
+  "balance": {
+    "_doc": "Rotation de référence F1 (GDD Héros & compétences) : touches de la compétence sur une cible par lancer et dégâts fixes en plus. Estimation à partir du kit, à remplacer par une mesure en jeu. Trois pulsations puis détonation (detonation_damage).",
+    "skill_hits_per_cast": 3,
+    "skill_bonus_per_cast": 26.0,
+    "control_bonus": 0.0
   }
 }

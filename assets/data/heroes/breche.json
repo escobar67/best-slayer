@@ -91,5 +91,11 @@
 		"radius": 4.3,
 		"fall_speed": 29.0,
 		"recover_ticks": 10
+	},
+	"balance": {
+		"_doc": "Rotation de référence F1 (GDD Héros & compétences) : touches de la compétence sur une cible par lancer et dégâts fixes en plus. Estimation à partir du kit, à remplacer par une mesure en jeu. Deux remparts qui convergent.",
+		"skill_hits_per_cast": 2,
+		"skill_bonus_per_cast": 0.0,
+		"control_bonus": 0.0
 	}
 }

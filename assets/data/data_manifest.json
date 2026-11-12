@@ -15,6 +15,7 @@
 		"hero_breche": "heroes/breche.json",
 		"hero_severe": "heroes/severe.json",
 		"hero_demain_9": "heroes/demain_9.json",
+		"hero_roles": "heroes/roles.json",
 		"hero_controller": "hero_controller.json",
 		"hud": "hud.json"
 	},
@@ -95,6 +96,10 @@
 			"jump": "dictionary",
 			"dash": "dictionary",
 			"input": "dictionary"
+		},
+		"hero_roles": {
+			"roles": "dictionary",
+			"power": "dictionary"
 		},
 		"hud": {
 			"low_health_threshold": "number",
