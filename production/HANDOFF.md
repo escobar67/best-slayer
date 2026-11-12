@@ -90,7 +90,6 @@
   627 tests verts, captures `production/qa/evidence/severe-arene-*-2026-11-12.png`.
 
 ## En cours
-- 2026-11-12 après-midi (Claude, branche `claude/2026-11-12-marchand-louche`, PR brouillon) : événement **Marchand Louche** (GDD Événements aléatoires F1, CA-03) + correctif « F ouvre le Forgeron près d'un autel ».
 - 2026-11-12 nuit (Claude, branche `claude/dev-2026-11-12`, partie de `claude/2026-11-12-severe-astrale`) : fin des epics MVP
   (Héros & compétences, Écran d'amélioration, Sons & musique, Profil, Menus & hub, HUD 006-007) puis systèmes Vertical Slice
   (mutateurs, événements, monnaies/méta, boss adaptatifs, tutoriel, arène procédurale).
@@ -114,6 +113,14 @@
   Test GitHub : limite portée à 30 min (la suite dépassait 10 min). Suite complète 1 000 / 1 000 ; captures
   `production/qa/evidence/evenement-*-2026-11-12.png` (`tools/qa/capture_events.gd`).
   Reste : Marchand Louche, Faille Instable, Convoi Écrasé, flèche d'intérêt, son d'apparition.
+
+- 2026-11-12 fin d'après-midi (Claude, branche `claude/2026-11-12-marchand-louche`, PR #4 qui contient aussi les PR #2 et #3,
+  non fusionnée) : **Marchand Louche** (3e événement). `event_poi.gd` (ex-`event_altar.gd`, point d'intérêt paramétrable),
+  règles F1 dans `event_rules.gd`, étal et achats validés par `EventDirector` (`request_buy`), écran
+  `src/ui/merchant_shop.gd`, données `events.json` > `marchand_louche` (`data_version` 5). Correctif : Interagir près d'un
+  autel ou du marchand ne ouvre plus le Forgeron (`forge_shop.gd` > `_hero_at_event`). Suite complète 1 010 / 1 010 ;
+  capture `production/qa/evidence/evenement-marchand-etal-2026-11-12.png`. Reste : Faille Instable, Convoi Écrasé,
+  flèche d'intérêt, son d'apparition, équilibrage des prix en jeu.
 
 ## Prochaine étape
 - Tester une partie complète avec chacun des quatre héros pour ajuster le rythme, les ressources de forge et la difficulté des boss après cette intégration.
