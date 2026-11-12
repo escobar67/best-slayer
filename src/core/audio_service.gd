@@ -106,7 +106,14 @@ func play(event_id: String, at: Variant = null) -> void:
 	for id: int in decision["stop"]:
 		_stop(id)
 	voices.note_started(event_id, at, now)
-	var player := _make_player(ev, _pick_variant(event_id), at)
+	var stream := _pick_variant(event_id)
+	# Ducking (R2) : un télégraphe de boss baisse la musique et les P4 pendant sa durée
+	if VoiceModel.ducks(ev.get("duck", false), get_tree().get_first_node_in_group("boss") != null):
+		var hold := maxf(stream.get_length(), float(cfg.get("duck_hold_s", 1.0)))
+		voices.start_duck(now, int(hold * 1000.0))
+	var player := _make_player(ev, stream, at)
+	if int(ev.get("priority", 3)) >= 4:
+		player.set("volume_db", float(player.get("volume_db")) + duck_db())
 	var id := int(decision["id"])
 	_players[id] = player
 	player.connect("finished", _on_finished.bind(id))
@@ -126,6 +133,7 @@ func _make_player(ev: Dictionary, stream: AudioStream, at: Variant) -> Node:
 		var p3 := AudioStreamPlayer3D.new()
 		p3.stream = stream
 		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+		p3.process_mode = Node.PROCESS_MODE_PAUSABLE  # pause solo : les effets du monde se figent (Edge Cases)
 		player = p3
 	var v: Dictionary = VoiceModel.variation(_u(), _u(), float(cfg.get("pitch_variation", 0.05)),
 		float(cfg.get("volume_variation_db", 2.0)))
@@ -138,6 +146,12 @@ func _make_player(ev: Dictionary, stream: AudioStream, at: Variant) -> Node:
 	if not ui:
 		(player as Node3D).global_position = at
 	return player
+
+
+## Atténuation de ducking en cours (dB, ≤ 0) : appliquée par MusicService à la musique et ici aux sons P4.
+## Exemple : `Music` ajoute `Audio.duck_db()` au volume de ses couches.
+func duck_db() -> float:
+	return voices.duck_db(Time.get_ticks_msec(), float(cfg.get("duck_db", -4.0))) if voices != null else 0.0
 
 
 ## Atténuation F2 selon la distance à l'auditeur (la caméra de jeu ; 0 m s'il n'y en a pas).

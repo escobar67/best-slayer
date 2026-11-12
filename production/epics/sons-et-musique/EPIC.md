@@ -3,7 +3,7 @@
 > **Layer**: Presentation
 > **GDD**: design/gdd/sons-et-musique.md
 > **Architecture Module**: Audio (autoload)
-> **Status**: In Progress
+> **Status**: Complete
 > **Stories**: 5 (voir ci-dessous)
 
 ## Overview
@@ -38,7 +38,7 @@ Le système fournit : des **bus** de mixage (Général, Musique, Effets, Voix, I
 | 002 | [Gestionnaire de voix](story-002-gestionnaire-de-voix.md) | Logic | Complete |
 | 003 | [Événements reliés au Feedback](story-003-evenements-et-feedback.md) | Integration | Complete |
 | 004 | [Musique adaptative](story-004-musique-adaptative.md) | Logic | Complete |
-| 005 | [Ducking et pause](story-005-ducking-et-pause.md) | Integration | Ready |
+| 005 | [Ducking et pause](story-005-ducking-et-pause.md) | Integration | Complete |
 
 ## Definition of Done
 

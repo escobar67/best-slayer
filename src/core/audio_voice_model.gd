@@ -136,6 +136,30 @@ func note_started(event: String, pos: Variant, now_ms: int) -> void:
 	_recent[event] = {"t": now_ms, "pos": pos}
 
 
+# --- Ducking (R2, CA-03) ----------------------------------------------------------------------------
+
+## Fin du ducking en cours (ms) : la musique et les sons P4 baissent tant que `now < _duck_until`.
+var _duck_until := -1
+
+
+## Un télégraphe de boss commence : ducking pendant `duration_ms` (prolongé si un autre est déjà en cours).
+func start_duck(now_ms: int, duration_ms: int) -> void:
+	_duck_until = maxi(_duck_until, now_ms + maxi(duration_ms, 0))
+
+
+## Atténuation à appliquer maintenant : `depth_db` (négatif, −4 par défaut) pendant le ducking, 0 sinon.
+func duck_db(now_ms: int, depth_db: float = -4.0) -> float:
+	return depth_db if now_ms < _duck_until else 0.0
+
+
+## Le son `event` déclenche-t-il le ducking ? `rule` vient de `audio.json` : true, "boss" (seulement si un boss est là)
+## ou absent / false.
+static func ducks(rule: Variant, boss_present: bool) -> bool:
+	if rule is bool:
+		return rule
+	return str(rule) == "boss" and boss_present
+
+
 # --- Atténuation 3D (F2) ---------------------------------------------------------------------------
 
 ## F2 : volume plein jusqu'à `full_m`, décroissance (amplitude linéaire) jusqu'à `silent_m`, silence au-delà ;

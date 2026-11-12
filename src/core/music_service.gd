@@ -81,6 +81,7 @@ func _process(delta: float) -> void:
 		return   # morceau local en boucle : la musique adaptative reste muette
 	if not _manual:
 		_follow_match(delta)
+	_apply_pause_filter(get_tree().paused)
 	var fade_theme := float(Model.setting("theme_fade_s"))
 	for theme: String in _themes.keys():
 		var t: Dictionary = _themes[theme]
@@ -96,10 +97,25 @@ func _process(delta: float) -> void:
 				p.stop()
 
 
+## Pause solo (Edge Cases) : la musique continue, étouffée par le passe-bas du bus Musique (default_bus_layout.tres)
+## plutôt que coupée. Renvoie l'état appliqué.
+func _apply_pause_filter(paused: bool) -> bool:
+	var bus := AudioServer.get_bus_index(BUS)
+	if bus < 0:
+		return false
+	for i in AudioServer.get_bus_effect_count(bus):
+		if AudioServer.get_bus_effect(bus, i) is AudioEffectLowPassFilter:
+			if AudioServer.is_bus_effect_enabled(bus, i) != paused:
+				AudioServer.set_bus_effect_enabled(bus, i, paused)
+			return paused
+	return false
+
+
 func _apply_volumes(t: Dictionary) -> void:
 	var vols: Array = t["vol"]
 	var players: Array = t["players"]
-	var trim := Audio.bus_trim_db(BUS) if Audio != null else 0.0
+	# Compensation du bus + ducking pendant un télégraphe de boss (R2, CA-03)
+	var trim := (Audio.bus_trim_db(BUS) + Audio.duck_db()) if Audio != null else 0.0
 	if str(t["mode"]) == "single":
 		var v := Model.single_volume(vols)
 		(players[0] as AudioStreamPlayer).volume_db = SILENT_DB if v <= 0.001 else linear_to_db(v) + trim

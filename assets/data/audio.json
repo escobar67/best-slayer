@@ -103,7 +103,8 @@
 			"priority": 1,
 			"files": [
 				"telegraph_1.wav"
-			]
+			],
+			"duck": "boss"
 		},
 		"level_up": {
 			"volume_db": -0.2,
@@ -145,7 +146,8 @@
 			"priority": 1,
 			"files": [
 				"boss_slam_1.wav"
-			]
+			],
+			"duck": true
 		},
 		"shield_block": {
 			"volume_db": -5.6,
@@ -372,5 +374,7 @@
 			0.25,
 			0.0
 		]
-	}
+	},
+	"duck_db": -4.0,
+	"duck_hold_s": 1.0
 }
