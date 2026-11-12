@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"version": 3,
+	"version": 4,
 	"rarities": {
 		"commun": {
 			"label": "Commun",
@@ -849,6 +849,201 @@
 			"max_stacks": 1,
 			"hero": "fantassin",
 			"kit": "ultimate"
+		},
+		{
+			"id": "ember_count_add_rare",
+			"name": "Flammèches",
+			"rarity": "rare",
+			"description": "Chaque pulsation du Sceau de braise projette 1 flammèche vers un ennemi proche, d’abord hors du sceau.",
+			"stats": {
+				"ember_count_add": 1
+			},
+			"family": "ember_count_add",
+			"hero": "severe",
+			"max_stacks": 1,
+			"kit": "skill"
+		},
+		{
+			"id": "ember_count_add_epique",
+			"name": "Flammèches",
+			"rarity": "epique",
+			"description": "Chaque pulsation du Sceau de braise projette 2 flammèches vers les ennemis proches, d’abord hors du sceau.",
+			"stats": {
+				"ember_count_add": 2
+			},
+			"family": "ember_count_add",
+			"hero": "severe",
+			"max_stacks": 1,
+			"kit": "skill"
+		},
+		{
+			"id": "shard_count_add_rare",
+			"name": "Gerbe de tessons",
+			"rarity": "rare",
+			"description": "Le finisher des croissants projette 2 tessons enflammés en éventail.",
+			"stats": {
+				"shard_count_add": 2
+			},
+			"family": "shard_count_add",
+			"hero": "severe",
+			"max_stacks": 2,
+			"kit": "attack"
+		},
+		{
+			"id": "shard_count_add_epique",
+			"name": "Gerbe de tessons",
+			"rarity": "epique",
+			"description": "Le finisher des croissants projette 5 tessons enflammés en éventail.",
+			"stats": {
+				"shard_count_add": 5
+			},
+			"family": "shard_count_add",
+			"hero": "severe",
+			"max_stacks": 1,
+			"kit": "attack"
+		},
+		{
+			"id": "couronne_echo_mult_super_rare",
+			"name": "Double couronne",
+			"rarity": "super_rare",
+			"description": "La Couronne ardente frappe une seconde fois, à 30 % de ses dégâts.",
+			"stats": {
+				"couronne_echo_mult": 0.3
+			},
+			"family": "couronne_echo_mult",
+			"hero": "severe",
+			"max_stacks": 1,
+			"kit": "ultimate"
+		},
+		{
+			"id": "couronne_echo_mult_legendaire",
+			"name": "Double couronne",
+			"rarity": "legendaire",
+			"description": "La Couronne ardente frappe une seconde fois, à 80 % de ses dégâts.",
+			"stats": {
+				"couronne_echo_mult": 0.8
+			},
+			"family": "couronne_echo_mult",
+			"hero": "severe",
+			"max_stacks": 1,
+			"kit": "ultimate"
+		},
+		{
+			"id": "armor_power_mult_rare",
+			"name": "Acier vivant",
+			"rarity": "rare",
+			"description": "+30 % d’effet pour Acier résonant : l’armure gagnée donne plus de dégâts, plafond relevé d’autant.",
+			"stats": {
+				"armor_power_mult": 0.3
+			},
+			"family": "armor_power_mult",
+			"hero": "breche",
+			"max_stacks": 1,
+			"kit": "passive"
+		},
+		{
+			"id": "armor_power_mult_epique",
+			"name": "Acier vivant",
+			"rarity": "epique",
+			"description": "+70 % d’effet pour Acier résonant : l’armure gagnée donne plus de dégâts, plafond relevé d’autant.",
+			"stats": {
+				"armor_power_mult": 0.7
+			},
+			"family": "armor_power_mult",
+			"hero": "breche",
+			"max_stacks": 1,
+			"kit": "passive"
+		},
+		{
+			"id": "guard_armor_add_rare",
+			"name": "Blindage réactif",
+			"rarity": "rare",
+			"description": "Chaque coup encaissé en garde donne +2 d’armure pour le reste de la partie (maximum +20).",
+			"stats": {
+				"guard_armor_add": 1
+			},
+			"family": "guard_armor_add",
+			"hero": "breche",
+			"max_stacks": 1,
+			"kit": "skill"
+		},
+		{
+			"id": "guard_armor_add_epique",
+			"name": "Blindage réactif",
+			"rarity": "epique",
+			"description": "Chaque coup encaissé en garde donne +4 d’armure pour le reste de la partie (maximum +40).",
+			"stats": {
+				"guard_armor_add": 2
+			},
+			"family": "guard_armor_add",
+			"hero": "breche",
+			"max_stacks": 1,
+			"kit": "skill"
+		},
+		{
+			"id": "rust_marks_add_super_rare",
+			"name": "Rouille profonde",
+			"rarity": "super_rare",
+			"description": "+1 marque de rouille par ennemi : la lame arrache plus de dégâts et de recharge.",
+			"stats": {
+				"rust_marks_add": 1
+			},
+			"family": "rust_marks_add",
+			"hero": "fantassin",
+			"max_stacks": 2,
+			"kit": "passive"
+		},
+		{
+			"id": "sword_reach_mult_rare",
+			"name": "Allonge du vétéran",
+			"rarity": "rare",
+			"description": "+15 % de portée du combo d’épée.",
+			"stats": {
+				"sword_reach_mult": 0.15
+			},
+			"family": "sword_reach_mult",
+			"hero": "fantassin",
+			"max_stacks": 2,
+			"kit": "attack"
+		},
+		{
+			"id": "sword_reach_mult_epique",
+			"name": "Allonge du vétéran",
+			"rarity": "epique",
+			"description": "+35 % de portée du combo d’épée.",
+			"stats": {
+				"sword_reach_mult": 0.35
+			},
+			"family": "sword_reach_mult",
+			"hero": "fantassin",
+			"max_stacks": 1,
+			"kit": "attack"
+		},
+		{
+			"id": "kick_cooldown_cut_rare",
+			"name": "Mesure d’avance",
+			"rarity": "rare",
+			"description": "Chaque coup de Contretemps qui touche réduit la recharge de l’Aller-retour de 0,2 s.",
+			"stats": {
+				"kick_cooldown_cut": 0.2
+			},
+			"family": "kick_cooldown_cut",
+			"hero": "demain_9",
+			"max_stacks": 2,
+			"kit": "attack"
+		},
+		{
+			"id": "kick_cooldown_cut_epique",
+			"name": "Mesure d’avance",
+			"rarity": "epique",
+			"description": "Chaque coup de Contretemps qui touche réduit la recharge de l’Aller-retour de 0,45 s.",
+			"stats": {
+				"kick_cooldown_cut": 0.45
+			},
+			"family": "kick_cooldown_cut",
+			"hero": "demain_9",
+			"max_stacks": 1,
+			"kit": "attack"
 		}
 	],
 	"special_params": {
@@ -1065,7 +1260,15 @@
 			"ram_wave_mult": 0.09,
 			"braise_interval_mult": -0.08,
 			"crescent_count_add": 0.2,
-			"recall_cut_mult": 0.18
+			"recall_cut_mult": 0.18,
+			"ember_count_add": 0.5,
+			"shard_count_add": 1.0,
+			"couronne_echo_mult": 0.1,
+			"armor_power_mult": 0.15,
+			"guard_armor_add": 0.5,
+			"rust_marks_add": 0.33,
+			"sword_reach_mult": 0.075,
+			"kick_cooldown_cut": 0.1
 		},
 		"effect_points": {
 			"dash_echo": 1,

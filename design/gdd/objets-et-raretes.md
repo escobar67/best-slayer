@@ -130,6 +130,16 @@ w'_i = int( w_i × (1 + luck × i) + 0,5 )      i = 0 (commun) … 5 (unique)
 2. Tirer la rareté (tirage pondéré entier de Hasard à graine), puis l'objet uniformément (trié par `id`).
 3. Recommencer jusqu'à 3 objets distincts ; garde-fou : 12 essais ou W = 0 → compléter avec `fallback_item` (données, illimité).
 
+**F2 bis — Carte de kit** *(implémenté le 2026-11-12, `LootOffer.ensure_kit_card`)*. Un *augment de kit* est un objet
+qui porte `hero` et `kit` (GDD Héros R8). Après F2, si l'offre n'en contient aucun, on tire `kit_offer_chance`
+(`progression.json`, 0,3) dans le flux de l'offre. En cas de succès, une carte dont la rareté possède un augment de kit
+disponible est remplacée par cet augment (place et augment tirés dans le même flux, candidats triés par `id`).
+La rareté ne change jamais : la puissance moyenne d'une offre reste celle de F1. Règles liées :
+- un augment dont la stat est déjà à sa borne n'est plus proposé (`ItemDB.capped_kit_stats`) ;
+- la carte d'un augment porte pour étiquette la pièce de kit modifiée (Attaque, Compétence, Ultime, Passif) ;
+- à 0,6, le modèle de durée des boss (`tests/balance/boss_ttk_test.gd`) sortait de sa cible de 18 % : les cartes de
+  kit prenaient la place de cartes de dégâts bruts. 0,3 garde les durées dans la cible. Valeur à régler au ressenti.
+
 Rythme : XP cumulée pour `n` niveaux = `n² + 3n` → **5 montées de niveau** dans la tranche verticale actuelle
 (~50 XP) ; cible de la partie de 30 min : **20 à 25 montées** (une offre toutes les 70 – 90 s), soit ≈ 6,5 cartes
 épique+ vues par partie avec les relances. *(Durée de la tranche estimée, à chronométrer.)*
@@ -227,6 +237,7 @@ Stats & modificateurs (4 — couches, stat `luck`), Combat & dégâts (5 — év
 | Poids des raretés | 550 / 280 / 100 / 50 / 20 / 15 | Fréquence de chaque rareté |
 | Plafond de `luck` | 1,0 | Puissance maximale de la Chance |
 | Choix par offre / relances par partie | 3 / 3 | Agentivité du joueur face au hasard |
+| `kit_offer_chance` | 0,3 | Part des offres sans augment de kit qui en reçoivent un (F2 bis) |
 | Budgets de puissance | 1 / 2 / 3 / 5 / 8, Unique 6 – 8 | Équilibre entre raretés |
 | Valeur d'un point par stat | table F3 | Conversion stats ↔ puissance |
 | Seuil anti-malus | `max_health` ≥ 50 | Empêche les builds injouables |

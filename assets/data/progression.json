@@ -4,6 +4,7 @@
 	"xp_growth": 2,
 	"rerolls_per_game": 3,
 	"choices_per_level": 3,
+	"kit_offer_chance": 0.3,
 	"offer_lock_min": 0.5,
 	"offer_lock_quiet": 0.35,
 	"offer_lock_max": 1.5,

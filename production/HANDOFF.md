@@ -11,6 +11,21 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+
+- 2026-11-12 soir (Claude, branche `claude/2026-11-12-augments-par-kit`, PR #6, commits poussés) : **audit des 4 héros** et
+  **augments par kit**. Audit par trois agents (jeu, visuels, sons) + relectures cohérence et équilibrage :
+  `design/audits/heros-2026-11-12/` (lire `README.md`). Augments : 15 cartes (`loot_items.json`), 8 stats (`stats.json`),
+  projectiles de Sévère (`src/gameplay/player/kit_bolts.gd` : flammèches du sceau, tessons du finisher, Double couronne),
+  Brèche (Acier vivant, Blindage réactif, gain d'armure affiché sur la fiche Tab et les cartes ; taux d'Acier résonant
+  0,005 → 0,0034), Fantassin (Allonge, Rouille profonde), Demain-9 (Mesure d'avance, plancher de recharge 1 s).
+  Offres : carte de kit (`LootOffer.ensure_kit_card`, `progression.json` > `kit_offer_chance` 0,3), augment au plafond
+  plus proposé, étiquette de pièce de kit sur la carte. `data_version` 6. Captures `production/qa/evidence/augment-*`.
+  Décisions notées dans les GDD Héros (« Augments par kit ») et Objets (F2 bis).
+  Reste (PR séparées, ordre du README de l'audit) : combos (signaler en arène les 6 combos existants, un combo par
+  héros, mémoire d'entrée 0,12 s), sons (5 correctifs du service + 20 câblages avec la banque), effets (impact des
+  coups à distance, arrêt sur image, couleurs propres aux héros). Arbitrages en attente : dégâts de base de Brèche,
+  finisher du Fantassin (34 ou 22), passif de Sévère.
+
 - 2026-11-11 (Codex) : modules de composition, rythme et placement des vagues branchés dans `wave_manager.gd`, annonces déclenchées en ticks, survivants et plafonds suivis par vague, état d'ancrage conservé à la suspension.
 - 2026-11-11 (Codex) : IA commune à phases, ciblage par menace, séparation, interruptions, Élites et affixes intégrés dans `enemy_base.gd` et les quatre types ; identifiants Bastion/Pétard corrigés dans leurs scènes.
 - 2026-11-11 (Codex) : sélection d'attaques, transitions et déséquilibre des boss raccordés aux modèles dans `boss_base.gd`, tirage intermédiaire stabilisé, silhouette et arme des boss préservées dès l'initialisation.

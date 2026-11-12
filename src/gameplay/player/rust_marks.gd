@@ -6,6 +6,8 @@ extends Label3D
 var count := 0
 var max_marks := 3
 var duration := 4.0
+## Nombre de marques à partir duquel la lame déclenche l'éclat de ferraille (le signe passe au blanc chaud).
+var burst_at := 3
 var _left := 0.0
 
 
@@ -19,8 +21,9 @@ func _ready() -> void:
 	_refresh()
 
 
-func add_mark(limit: int) -> void:
+func add_mark(limit: int, burst_threshold: int = -1) -> void:
 	max_marks = maxi(limit, 1)
+	burst_at = burst_threshold if burst_threshold > 0 else max_marks
 	count = mini(count + 1, max_marks)
 	_left = duration
 	_refresh()
@@ -45,5 +48,5 @@ func _process(delta: float) -> void:
 func _refresh() -> void:
 	text = "◆".repeat(count) + "◇".repeat(maxi(max_marks - count, 0))
 	# Marques au complet : la prochaine lame déclenche l'éclat de ferraille, le signe passe au blanc chaud
-	modulate = Color(1.0, 0.85, 0.55) if count >= max_marks else Color(1.0, 0.55, 0.15)
+	modulate = Color(1.0, 0.85, 0.55) if count >= burst_at else Color(1.0, 0.55, 0.15)
 	visible = count > 0

@@ -48,7 +48,9 @@
 		"guard_time": 1.35,
 		"guard_damage_mult": 0.25,
 		"impact_conversion": 2.0,
-		"impact_cap": 32.0
+		"impact_cap": 32.0,
+		"guard_armor_step": 2.0,
+		"guard_armor_cap": 20.0
 	},
 	"ultimate": {
 		"name": "Citadelle de Faille",
@@ -69,7 +71,7 @@
 	},
 	"passive": {
 		"name": "Acier résonant",
-		"armor_damage_per_point": 0.005,
+		"armor_damage_per_point": 0.0034,
 		"armor_damage_cap": 0.4
 	},
 	"dash": {

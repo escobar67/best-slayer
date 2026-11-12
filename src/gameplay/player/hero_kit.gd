@@ -99,6 +99,33 @@ static func item_kit_errors(items: Array, hero_ids: Array) -> Array[String]:
 	return errors
 
 
+## Passif « armure → puissance » (Brèche, « Acier résonant ») : part de dégâts gagnée pour `bonus_armor` points
+## d'armure au-dessus de la base. `scale` (augment « Acier vivant », ≥ 1) multiplie le taux ET le plafond.
+## Exemple : `armor_power(40.0, 0.005, 0.4, 1.0)` → 0,2 ; `armor_power(200.0, 0.005, 0.4, 1.3)` → 0,52 (plafond).
+static func armor_power(bonus_armor: float, per_point: float, cap: float, scale: float = 1.0) -> float:
+	var factor := maxf(scale, 1.0)
+	return minf(maxf(bonus_armor, 0.0) * per_point * factor, cap * factor)
+
+
+## Recharge restante après un raccourci (augment « Mesure d'avance ») : on retire `cut` secondes sans jamais
+## descendre sous `floor` ; une recharge déjà sous le plancher n'est pas touchée.
+## Exemple : `cooldown_after_cut(3.0, 0.45, 1.0)` → 2,55 ; `cooldown_after_cut(1.2, 0.45, 1.0)` → 1,0 ;
+## `cooldown_after_cut(0.6, 0.45, 1.0)` → 0,6.
+static func cooldown_after_cut(left: float, cut: float, floor_left: float) -> float:
+	if cut <= 0.0:
+		return left
+	return maxf(left - cut, minf(left, maxf(floor_left, 0.0)))
+
+
+## Armure gagnée en garde (augment « Blindage réactif ») après un coup encaissé : +`step` × `level`, plafonnée à
+## `cap` × `level`. `level` = stat `guard_armor_add` (0 = augment absent → 0).
+## Exemple : `guard_armor_after(18.0, 2.0, 20.0, 1.0)` → 20 ; `guard_armor_after(0.0, 2.0, 20.0, 0.0)` → 0.
+static func guard_armor_after(current: float, step: float, cap: float, level: float) -> float:
+	if level <= 0.0:
+		return current
+	return maxf(current, minf(current + step * level, cap * level))
+
+
 ## F4 : recharge de la compétence = base × `skill_cooldown_mult` (le plancher est appliqué par Stats).
 static func skill_cooldown(base: float, cooldown_mult: float) -> float:
 	return maxf(base * cooldown_mult, 0.0)

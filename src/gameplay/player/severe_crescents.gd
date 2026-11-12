@@ -215,17 +215,23 @@ func charge_ultimate() -> void:
 
 
 func release_ultimate(direction: Vector3, config: Dictionary, origin: Vector3) -> void:
+	release_cone(direction, config, origin)
+	for fragment in _fragments:
+		var start := fragment.mesh.global_position
+		var spread := direction.rotated(Vector3.UP, -fragment.side * deg_to_rad(float(config["half_angle_deg"]) * 0.78))
+		var finish: Vector3 = _clip_path.call(start, origin + Vector3.UP * 1.1 + spread * float(config["distance"]))
+		_trajectory(fragment, Phase.ULTIMATE, start, start.lerp(finish, 0.5) + Vector3.UP * 0.30, finish)
+
+
+## Lance une vague en cône seule (sans les croissants) : même zone et mêmes touches que l'ultime.
+## Sert à la seconde vague de l'augment « Double couronne ».
+func release_cone(direction: Vector3, config: Dictionary, origin: Vector3) -> void:
 	_cone_config = config
 	_cone_origin = origin
 	_cone_direction = direction
 	_cone_elapsed = 0.0
 	_cone_hits.reset()
 	_show_cone()
-	for fragment in _fragments:
-		var start := fragment.mesh.global_position
-		var spread := direction.rotated(Vector3.UP, -fragment.side * deg_to_rad(float(config["half_angle_deg"]) * 0.78))
-		var finish: Vector3 = _clip_path.call(start, origin + Vector3.UP * 1.1 + spread * float(config["distance"]))
-		_trajectory(fragment, Phase.ULTIMATE, start, start.lerp(finish, 0.5) + Vector3.UP * 0.30, finish)
 
 
 func _tick_cone(delta: float) -> void:

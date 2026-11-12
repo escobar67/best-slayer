@@ -195,6 +195,31 @@ remparts d'ivoire à gemmes violettes de Brèche (`wpn_remparts_breche.glb`), cr
 flambe à chaque coup. La trace des coups du Fantassin est bleue, avec un voile dressé sur le bord d'attaque pour rester
 lisible depuis la caméra de jeu ; les croissants en vol laissent une traînée de flammes. Aucune valeur de jeu ne change.
 
+**Augments par kit (2026-11-12).** Chaque héros a au moins un augment par pièce de son kit (règle 8), sauf le passif
+de Sévère, qui n'existe pas encore. Audit et relectures : `design/audits/heros-2026-11-12/`. Les valeurs sont dans
+`assets/data/loot_items.json` (cartes), `stats.json` (bornes) et la fiche du héros (effets).
+
+| Héros | Pièce | Augment (stat) | Effet |
+|---|---|---|---|
+| Sévère | Compétence | Flammèches (`ember_count_add`, rare +1, épique +2, borne 3) | Chaque pulsation du Sceau de braise projette des flammèches à tête chercheuse, d'abord vers les ennemis hors du sceau (`skill.ember_*` : 9 dégâts de compétence, portée 10 m, sans recul) |
+| Sévère | Attaque | Gerbe de tessons (`shard_count_add`, rare +2, épique +5, borne 9) | La séparation des croissants projette des tessons en éventail depuis le point de séparation (`attack.shard_*` : 8 dégâts d'attaque, 7 m, 12° entre deux tessons, 50° au plus) |
+| Sévère | Ultime | Double couronne (`couronne_echo_mult`, super rare 0,3, légendaire 0,8, borne 1) | Seconde vague 0,5 s après la Couronne, à cette part des dégâts, portée ×1,4 pour rattraper les cibles repoussées |
+| Brèche | Passif | Acier vivant (`armor_power_mult`, rare +0,3, épique +0,7, borne 2) | Multiplie le taux et le plafond d'Acier résonant |
+| Brèche | Compétence | Blindage réactif (`guard_armor_add`, rare 1, épique 2, borne 3) | Chaque coup encaissé en garde donne +2 d'armure × niveau pour toute la partie, plafond 20 × niveau ; conservé à la mort et à la reprise |
+| Fantassin | Attaque | Allonge du vétéran (`sword_reach_mult`, rare +15 %, épique +35 %) | Portée du combo d'épée, du renvoi d'orbes et de l'arc affiché |
+| Fantassin | Passif | Rouille profonde (`rust_marks_add`, super rare +1, 2 exemplaires) | Une marque de rouille de plus par ennemi ; l'éclat part toujours à 3 marques |
+| Demain-9 | Attaque | Mesure d'avance (`kick_cooldown_cut`, rare 0,2 s, épique 0,45 s) | Chaque coup de Contretemps qui touche raccourcit la recharge de l'Aller-retour, une fois par coup, jamais sous `skill.cooldown_cut_floor` (1 s) |
+
+Décisions prises avec ce lot (à valider au ressenti) :
+- **Acier résonant étalé** : `passive.armor_damage_per_point` passe de 0,005 à 0,0034, plafond inchangé (+40 %). Le
+  plafond est atteint à +118 d'armure, soit la borne de la stat : chaque point d'armure compte jusqu'au bout. Une carte
+  d'armure donne moins qu'avant (Plaques épique : +20 % au lieu de +30 %). Le gain s'affiche sur la fiche Tab et sur
+  les cartes d'armure (« Dégâts gagnés grâce à l'armure »).
+- **Les tessons et les flammèches ne remplissent pas la jauge d'ultime** (`ultimate.tags`) : sinon un ultime toutes
+  les 21 s avec 8 tessons.
+- **Brèche reste au-dessus de la bande de puissance** (≈ 1,36 sans objet, ≈ 1,49 à cartes égales). La contrepartie
+  (baisser ses dégâts de base) est chiffrée dans `augments-equilibrage.md` §5 et attend l'arbitrage du créateur.
+
 Les maquettes GLB articulées servent aux essais de jeu. Les valeurs initiales sont dans `assets/data/heroes/`.
 La validation d’équilibre des rotations, les animations finales et le rendu fidèle aux planches restent à faire.
 

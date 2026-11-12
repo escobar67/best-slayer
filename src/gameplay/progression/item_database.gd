@@ -6,6 +6,7 @@ const UniqueGenerator := preload("res://src/gameplay/items/unique_generator.gd")
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const LootOffer := preload("res://src/gameplay/items/loot_offer.gd")
+const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const ITEMS_PATH := "res://assets/data/loot_items.json"
 const UNIQUE_SLOT := "__unique__"
 
@@ -44,6 +45,8 @@ static func roll_choices(count: int, inventory: Dictionary, stream_name := "loot
 			return not excluded_stats.any(func(key): return item.get("stats", {}).has(key)))
 	items.append({"id": UNIQUE_SLOT, "rarity": "unique"})
 	var ids := LootOffer.generate(rng, rarities, items, inventory, luck, "", count)
+	ids = LootOffer.ensure_kit_card(rng, ids, items, inventory,
+		float(GameData.get_domain("progression").get("kit_offer_chance", 0.0)))
 	var result: Array = []
 	var by_id := {}
 	for item: Dictionary in all.get("items", []):
@@ -53,6 +56,27 @@ static func roll_choices(count: int, inventory: Dictionary, stream_name := "loot
 	while result.size() < count:
 		result.append(generate_unique("uniques:1", hero_id))
 	return result
+
+
+## Clés de stats des augments de kit de `hero_id` qui ne peuvent plus rien apporter : la stat visée est déjà à sa
+## borne (plafond pour un bonus, plancher pour une réduction). Sert à ne pas proposer une carte sans effet.
+## Exemple : Sévère avec 2 croissants en plus (borne 2) → ["crescent_count_add"].
+static func capped_kit_stats(catalog: Dictionary, hero_id: String, block: RefCounted) -> Array:
+	var out: Array = []
+	if block == null:
+		return out
+	for item: Dictionary in items_for_hero(catalog, hero_id):
+		if not LootOffer.is_kit_item(item):
+			continue
+		var item_stats: Dictionary = item.get("stats", {})
+		for key: String in item_stats:
+			var target := StatCatalog.item_target(key)
+			if target.is_empty() or out.has(key) or not block.has_stat(StringName(str(target["stat"]))):
+				continue
+			var bd: Dictionary = block.get_breakdown(StringName(str(target["stat"])))
+			if bool(bd["at_floor"]) if float(item_stats[key]) < 0.0 else bool(bd["at_cap"]):
+				out.append(key)
+	return out
 
 
 static func items_for_hero(catalog: Dictionary, hero_id: String) -> Array:

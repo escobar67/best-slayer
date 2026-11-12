@@ -13,6 +13,9 @@ const RARITY_ORDER: Array[String] = ["commun", "rare", "super_rare", "epique", "
 ## Étiquettes de carte (GDD R2) déduites des stats et de l'effet spécial de l'objet (mots entiers séparés par « _ »).
 ## Ordre = ordre d'affichage.
 ## Textes d'interface seulement (aucune valeur d'équilibrage).
+## Clés de traduction des étiquettes de pièce de kit (assets/i18n/fr.po).
+const KIT_TAG_KEYS := {"attack": "tag.kit_attack", "skill": "tag.kit_skill", "ultimate": "tag.kit_ultimate",
+	"passive": "tag.kit_passive"}
 const TAG_RULES: Array[Dictionary] = [
 	{"tag": "Feu", "match": ["burn", "fire", "braise", "blast"]},
 	{"tag": "Foudre", "match": ["lightning", "shock", "chain", "overcharge"]},
@@ -207,6 +210,11 @@ static func is_unique(item: Dictionary) -> bool:
 
 ## Étiquettes d'un objet (au plus `max_tags`), dans l'ordre de TAG_RULES.
 static func tags_for(item: Dictionary, max_tags: int = 3) -> Array[String]:
+	# Augment de kit : la carte nomme la pièce du kit qu'elle modifie (GDD Héros R8), rien d'autre
+	var piece := str(item.get("kit", ""))
+	if item.has("hero") and KIT_TAG_KEYS.has(piece):
+		var kit_tags: Array[String] = [str(TranslationServer.translate(KIT_TAG_KEYS[piece]))]
+		return kit_tags
 	var keys: Array[String] = []
 	for key: String in (item.get("stats", {}) as Dictionary):
 		keys.append(key.to_lower())

@@ -182,6 +182,46 @@
 		"attack_cooldown_mult": {
 			"base": 1,
 			"kind": "cooldown"
+		},
+		"ember_count_add": {
+			"base": 0,
+			"min": 0,
+			"max": 3
+		},
+		"shard_count_add": {
+			"base": 0,
+			"min": 0,
+			"max": 9
+		},
+		"couronne_echo_mult": {
+			"base": 0,
+			"min": 0,
+			"max": 1
+		},
+		"armor_power_mult": {
+			"base": 1,
+			"min": 1,
+			"max": 2.0
+		},
+		"guard_armor_add": {
+			"base": 0,
+			"min": 0,
+			"max": 3
+		},
+		"rust_marks_add": {
+			"base": 0,
+			"min": 0,
+			"max": 2
+		},
+		"sword_reach_mult": {
+			"base": 1,
+			"min": 1,
+			"max": 1.6
+		},
+		"kick_cooldown_cut": {
+			"base": 0,
+			"min": 0,
+			"max": 1
 		}
 	},
 	"item_stat_map": {
@@ -352,6 +392,38 @@
 		"max_health_factor": {
 			"stat": "max_health",
 			"layer": "mult"
+		},
+		"ember_count_add": {
+			"stat": "ember_count_add",
+			"layer": "flat"
+		},
+		"shard_count_add": {
+			"stat": "shard_count_add",
+			"layer": "flat"
+		},
+		"couronne_echo_mult": {
+			"stat": "couronne_echo_mult",
+			"layer": "flat"
+		},
+		"armor_power_mult": {
+			"stat": "armor_power_mult",
+			"layer": "add"
+		},
+		"guard_armor_add": {
+			"stat": "guard_armor_add",
+			"layer": "flat"
+		},
+		"rust_marks_add": {
+			"stat": "rust_marks_add",
+			"layer": "flat"
+		},
+		"sword_reach_mult": {
+			"stat": "sword_reach_mult",
+			"layer": "add"
+		},
+		"kick_cooldown_cut": {
+			"stat": "kick_cooldown_cut",
+			"layer": "flat"
 		}
 	}
 }

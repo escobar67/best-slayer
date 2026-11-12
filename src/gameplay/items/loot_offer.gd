@@ -65,3 +65,49 @@ static func generate(rng: GameRngScript, rarities: Dictionary, items: Array, own
 	while offer.size() < count and fallback_id != "":
 		offer.append(fallback_id)
 	return offer
+
+
+## Carte de kit (GDD Objets & raretés, F2 bis) : garantit qu'une offre montre plus souvent un augment propre au
+## héros. Si l'offre n'en contient aucun, avec la probabilité `chance`, une carte dont la rareté possède un augment
+## de kit disponible (place tirée au sort) est remplacée par cet augment. La rareté ne change pas : la puissance de l'offre non plus.
+## `items` : catalogue déjà filtré pour le héros (un augment de kit porte les clés `hero` et `kit`).
+## Exemple : offre [commun, rare, commun], un augment de kit rare disponible, `chance` = 1 → la carte rare est remplacée.
+static func ensure_kit_card(rng: GameRngScript, offer: Array[String], items: Array, owned: Dictionary,
+		chance: float) -> Array[String]:
+	var by_id := {}
+	for item: Dictionary in items:
+		by_id[str(item.get("id", ""))] = item
+	for id in offer:
+		if is_kit_item(by_id.get(id, {})):
+			return offer
+	if chance <= 0.0 or not rng.chance(chance):
+		return offer
+	# Cartes remplaçables : celles dont la rareté possède un augment de kit disponible. La place est tirée au sort
+	# (flux de l'offre) pour que l'augment n'apparaisse pas toujours en première position.
+	var slots: Array = []
+	for i in offer.size():
+		if not by_id.has(offer[i]):
+			continue
+		var candidates := _kit_candidates(items, owned, offer, i, str((by_id[offer[i]] as Dictionary).get("rarity", "")))
+		if not candidates.is_empty():
+			slots.append({"index": i, "candidates": candidates})
+	if slots.is_empty():
+		return offer
+	var slot: Dictionary = rng.pick(slots)
+	var out: Array[String] = offer.duplicate()
+	out[int(slot["index"])] = str((rng.pick(slot["candidates"]) as Dictionary)["id"])
+	return out
+
+
+static func _kit_candidates(items: Array, owned: Dictionary, offer: Array[String], index: int, rarity: String) -> Array:
+	var others: Array[String] = offer.duplicate()
+	others.remove_at(index)
+	var candidates: Array = available_items(items, owned, others).filter(func(it: Dictionary) -> bool:
+		return is_kit_item(it) and str(it.get("rarity", "")) == rarity)
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a["id"]) < str(b["id"]))
+	return candidates
+
+
+## Vrai pour un augment de kit : un objet réservé à un héros qui déclare la pièce du kit qu'il modifie.
+static func is_kit_item(item: Dictionary) -> bool:
+	return item.has("hero") and str(item.get("kit", "")) != ""
