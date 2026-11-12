@@ -105,6 +105,10 @@
   627 tests verts, captures `production/qa/evidence/severe-arene-*-2026-11-12.png`.
 
 ## En cours
+- 2026-11-12 nuit (Claude, branche `claude/2026-11-12-forge-et-armes`, PR brouillon `[En cours]`, partie de la PR #6) :
+  **Sévère sans limite de croissants** qui tournent autour d'elle en chaîne (façon Irelia), **épée du Fantassin** plus fine
+  qui brille + **rallonge d'énergie** (carte et forge), **refonte de la forge** pour les 4 héros. Ne pas prendre en parallèle.
+
 - 2026-11-12 nuit (Claude, branche `claude/dev-2026-11-12`, partie de `claude/2026-11-12-severe-astrale`) : fin des epics MVP
   (Héros & compétences, Écran d'amélioration, Sons & musique, Profil, Menus & hub, HUD 006-007) puis systèmes Vertical Slice
   (mutateurs, événements, monnaies/méta, boss adaptatifs, tutoriel, arène procédurale).
