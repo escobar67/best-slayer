@@ -1,6 +1,9 @@
 ---
 name: "bs-team-narratif"
 description: "Équipe Narratif Best Slayer : noms, textes de cartes, dialogues de PNJ, lore et ton (sérieux et sarcastique), prêts pour la localisation. À utiliser pour « nomme X », « texte de l'objet », « dialogue du forgeron », « lore », « ton du jeu »."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # Équipe Narratif — Best Slayer
@@ -36,3 +39,6 @@ Longueur dans la carte réelle (capture via `bs-team-interface`), cohérence du 
 
 ## Rapport final
 Rapport standard de `bs-studio` (section 6), avec la liste des textes ajoutés et leurs clés.
+
+## Suite
+Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

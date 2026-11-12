@@ -1,6 +1,9 @@
 ---
 name: "bs-team-interface"
 description: "Équipe Interface Best Slayer : conçoit et implémente HUD, menus, hub et écran d'amélioration, lisibles à la manette et accessibles. À utiliser pour « HUD », « menu », « écran d'amélioration », « hub », « interface », « options »."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # Équipe Interface — Best Slayer
@@ -34,3 +37,6 @@ Captures obligatoires pour toute modification d'interface ; tests GdUnit4 de la 
 
 ## Rapport final
 Rapport standard de `bs-studio` (section 6), avec les captures.
+
+## Suite
+Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

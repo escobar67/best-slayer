@@ -1,6 +1,9 @@
 ---
 name: "bs-team-economie-meta"
 description: "Équipe Économie et Méta Best Slayer : monnaies, matériaux, artisanat, méta-progression, mutateurs de partie et événements aléatoires. À utiliser pour « économie », « craft », « forge », « méta-progression », « mutateur », « événement aléatoire »."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # Équipe Économie et Méta — Best Slayer
@@ -35,3 +38,6 @@ Tests GdUnit4 : formules, garde-fou F4 en lot, déterminisme par graine, refus s
 
 ## Rapport final
 Rapport standard de `bs-studio` (section 6), avec les sources et puits de chaque monnaie avant/après.
+
+## Suite
+Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

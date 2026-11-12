@@ -1,6 +1,9 @@
 ---
 name: "bs-team-competence"
 description: "Équipe Compétences Best Slayer : crée ou modifie une pièce du kit d'un héros (attaque, compétence, ultime, passif) ou un héros entier. À utiliser pour « nouvelle compétence », « nouvel ultime », « nouveau héros », « passif »."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # Équipe Compétences — Best Slayer
@@ -36,3 +39,6 @@ Tests GdUnit4 (recharge, jauge, phases en ticks, déterminisme), vérification e
 
 ## Rapport final
 Pièce(s) créée(s), score F1, fichiers touchés, résultats réels des tests, points à valider au ressenti, commande ou scène pour reproduire.
+
+## Suite
+Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

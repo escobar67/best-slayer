@@ -1,6 +1,9 @@
 ---
 name: "bs-team-vfx"
 description: "Équipe VFX Best Slayer, appelée à la demande : crée ou ajuste un effet visuel (impact, télégraphe, aura, trail, explosion) en respectant la lisibilité et le budget. À utiliser pour « ajoute un effet », « VFX de X », « le télégraphe est illisible »."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # Équipe VFX — Best Slayer
@@ -39,3 +42,6 @@ Précise : déclencheur (signal de Combat/IA/Objets), priorité P1-P4, couleur s
 
 ## Rapport final
 Effets créés ou modifiés, fichiers touchés, captures avant/après, résultats réels des vérifications, points à valider au ressenti, et le son jumeau à demander à l'équipe son si nécessaire.
+
+## Suite
+Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

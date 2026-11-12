@@ -1,6 +1,9 @@
 ---
 name: "bs-team-performance"
 description: "Équipe Performance Best Slayer : mesure et optimise (60 fps, 16,6 ms, 60 ennemis, 48 voix, 2 000 appels de dessin) sans optimiser à l'aveugle. À utiliser pour « ça rame », « profile le jeu », « budget de perf », « trop d'effets », « fps »."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # Équipe Performance — Best Slayer
@@ -33,3 +36,6 @@ Même scénario, même graine : avant/après chiffré. Tests GdUnit4 verts. G1 r
 
 ## Rapport final
 Rapport standard de `bs-studio` (section 6), avec le tableau avant/après et ce qui n'a pas pu être mesuré.
+
+## Suite
+Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

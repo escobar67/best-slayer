@@ -1,6 +1,9 @@
 ---
 name: "bs-team-asset"
 description: "Pipeline concept → visuel → modèle 3D (GLB) → vérification technique pour un asset Best Slayer. À utiliser pour « génère un concept », « crée l'asset », « importe ce GLB »."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # Équipe Asset — Best Slayer

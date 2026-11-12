@@ -1,6 +1,9 @@
 ---
 name: "bs-team-equilibrage"
 description: "Équipe d'équilibrage Best Slayer : analyse les données JSON, simule les builds, corrige les valeurs et verrouille par tests. À utiliser pour « équilibre », « trop facile/dur », « rééquilibre X », « TTK », « courbe de puissance »."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # Équipe Équilibrage — Best Slayer
@@ -35,3 +38,6 @@ Relance les tests d'équilibrage et les tests unitaires du système. Confirme qu
 
 ## Rapport final
 Tableau avant/après, fichiers et clés modifiés, `data_version`, résultats réels des tests, points laissés à valider en jeu (ressenti), et suggestion d'un test d'équilibrage à ajouter si une régression est possible.
+
+## Suite
+Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

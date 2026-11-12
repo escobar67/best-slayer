@@ -1,6 +1,9 @@
 ---
 name: "bs-team-boss"
 description: "Équipe Boss Best Slayer : conçoit et implémente un boss (phases, patterns, télégraphes, durée de combat cible, thème musical). À utiliser pour « nouveau boss », « refais le Contremaître », « pattern de boss », « phase 2 »."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # Équipe Boss — Best Slayer
@@ -36,3 +39,6 @@ Tests GdUnit4 ; combat complet en jeu depuis la caméra de jeu avec des ennemis 
 
 ## Rapport final
 Rapport standard de `bs-studio` (section 6), avec la durée de combat mesurée par rapport à la cible.
+
+## Suite
+Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

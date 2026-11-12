@@ -1,6 +1,9 @@
 ---
 name: "bs-studio"
 description: "Chef d'orchestre de Best Slayer : à charger avant toute équipe bs-team-*, ou quand une demande de dev du jeu ne dit pas quelle équipe (« je veux ajouter… », « par où commencer », « qui peut s'en occuper »). Route, applique le protocole et les portes de contrôle."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # Best Slayer — Chef d'orchestre
@@ -73,3 +76,6 @@ Fichiers modifiés ; vérifications réellement effectuées avec leurs résultat
 ## 7. Installation
 
 Ces skills sont enregistrés sur le compte de Juan David. Pour qu'ils soient aussi visibles de Claude Code dans le dépôt, les copier dans `.claude/skills/` (puis `/skill-test`).
+
+## Suite
+Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

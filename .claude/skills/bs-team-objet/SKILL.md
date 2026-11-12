@@ -1,6 +1,9 @@
 ---
 name: "bs-team-objet"
 description: "Équipe Objets Best Slayer : crée un objet (commun à légendaire, effet spécial, Unique) avec budget de puissance, données, effet, carte d'offre et tests. À utiliser pour « crée un objet », « nouvel item », « ajoute un légendaire »."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # Équipe Objets — Best Slayer
@@ -34,3 +37,6 @@ Tests GdUnit4 : budget du catalogue, empilement, déterminisme des offres par gr
 
 ## Rapport final
 Objet créé (rareté, points), fichiers et clés touchés, `data_version`, résultats réels des tests, points à valider au ressenti, commande ou scène pour reproduire.
+
+## Suite
+Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

@@ -1,6 +1,9 @@
 ---
 name: bs-avance
 description: "Point d'entrée unique Best Slayer : « avance », « continue », « fais avancer le jeu ». Lit l'état, choisit la prochaine étape, appelle la bonne équipe bs-team-*, puis livre sur GitHub sans questions inutiles."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # bs-avance — un seul appel, le jeu avance

@@ -1,6 +1,9 @@
 ---
 name: "bs-team-ennemi"
 description: "Crée un nouvel ennemi Best Slayer de bout en bout avec des agents spécialisés : design, silhouette, IA, VFX, tests. À utiliser pour « ajoute un ennemi », « nouvel élite », « nouveau type d'ennemi »."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # Équipe Ennemi — Best Slayer
@@ -39,3 +42,6 @@ Branche l'ennemi dans les vagues par budget. Vérifie qu'aucun système ne suppo
 
 ## Rapport final
 Fichiers modifiés, vérifications réellement effectuées avec leurs résultats, points à valider, commande exacte ou chemin de scène pour reproduire le test.
+
+## Suite
+Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

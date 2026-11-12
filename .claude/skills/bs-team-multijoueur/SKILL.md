@@ -1,6 +1,9 @@
 ---
 name: "bs-team-multijoueur"
 description: "Équipe Multijoueur Best Slayer : avance le réseau par étapes (prototype 2 joueurs, poignée de main, instantanés, prédiction, compensation) sur le serveur autoritaire. À utiliser pour « multijoueur », « coop », « réseau », « PVP », « lobby »."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # Équipe Multijoueur — Best Slayer
@@ -34,3 +37,6 @@ Le serveur ne fait jamais confiance à une valeur du client ; aucun flux `Rng.st
 
 ## Rapport final
 Rapport standard de `bs-studio` (section 6), avec l'étape traitée, les mesures réseau relevées et ce qui reste à décider.
+
+## Suite
+Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

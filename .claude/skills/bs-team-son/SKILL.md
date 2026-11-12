@@ -1,6 +1,9 @@
 ---
 name: "bs-team-son"
 description: "Équipe Sound Design Best Slayer : câble les événements sonores et la musique adaptative à partir de la banque de sons disponible, sans inventer de fichiers. À utiliser pour « ajoute des sons », « sons de X », « mixage », « musique du boss »."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # Équipe Sound Design — Best Slayer
@@ -39,3 +42,6 @@ Présente la matrice événements/sons à Juan David avec une proposition de map
 
 ## Rapport final
 Sons câblés (événement → fichier), manques restants à créer ou acheter, fichiers modifiés, vérifications réellement effectuées, points à valider à l'oreille, commande ou scène pour reproduire le test.
+
+## Suite
+Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

@@ -1,6 +1,9 @@
 ---
 name: "bs-team-arene"
 description: "Crée une nouvelle arène Best Slayer avec des agents spécialisés : scène de test, collisions, circulation, décor, validation. À utiliser pour « nouvelle arène », « nouveau niveau », « refais le décor »."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # Équipe Arène — Best Slayer
@@ -28,3 +31,6 @@ Au minimum : déplacement, dash, contournement des obstacles, une vague d'ennemi
 
 ## Rapport final
 Fichiers modifiés, vérifications réelles et résultats, points à valider, chemin de la scène de test ou commande pour la lancer.
+
+## Suite
+Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

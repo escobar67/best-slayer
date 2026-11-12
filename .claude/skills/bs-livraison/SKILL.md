@@ -1,6 +1,9 @@
 ---
 name: bs-livraison
 description: "Protocole de sauvegarde Best Slayer : branche, commits Conventional en français, push, PR GitHub et mise à jour de HANDOFF.md. À charger en fin de tâche (appelé par bs-avance) ou pour « commit et pousse »."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # bs-livraison — enregistrer proprement, sans clic

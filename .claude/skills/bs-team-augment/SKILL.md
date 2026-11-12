@@ -1,6 +1,9 @@
 ---
 name: "bs-team-augment"
 description: "Équipe Augments Best Slayer : conçoit et implémente des augments qui modifient une pièce du kit d'un héros ou un objet (enchantements, mutations de compétence). À utiliser pour « crée un augment », « amélioration de compétence », « enchantement »."
+argument-hint: "[sujet]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 ---
 
 # Équipe Augments — Best Slayer
@@ -36,3 +39,6 @@ Tests GdUnit4 de logique (budget, garde-fou, déterminisme par graine), test d'i
 
 ## Rapport final
 Fichiers et clés modifiés, `data_version`, résultats réels des tests, points à valider au ressenti, commande ou scène pour reproduire.
+
+## Suite
+Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.
