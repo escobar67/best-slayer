@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://g8r5w48rl3vt"
-path="res://.godot/imported/wpn_remparts_breche_rempart_r_emission.webp-d3691bc06f2b2f0f354641a3c199e75b.ctex"
+path.s3tc="res://.godot/imported/wpn_remparts_breche_rempart_r_emission.webp-d3691bc06f2b2f0f354641a3c199e75b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4736818115220f53a6db56904952820b"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/wpn_remparts_breche_rempart_r_emission.webp"
-dest_files=["res://.godot/imported/wpn_remparts_breche_rempart_r_emission.webp-d3691bc06f2b2f0f354641a3c199e75b.ctex"]
+dest_files=["res://.godot/imported/wpn_remparts_breche_rempart_r_emission.webp-d3691bc06f2b2f0f354641a3c199e75b.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
