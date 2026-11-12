@@ -98,6 +98,13 @@
   clos ; systèmes Vertical Slice en cours par agents parallèles : mutateurs de partie, monnaies & matériaux, méta-progression,
   puis événements aléatoires, boss adaptatifs, tutoriel, artisanat, arène procédurale, PNJ du hub.
 
+- 2026-11-12 matin (Claude, branche `claude/2026-11-12-ecrans-de-fin`, PR #2) : intégration du dev quotidien. La story
+  `hud-006` avait été faite deux fois en parallèle ; la version de `main` est gardée, avec les corrections de la branche :
+  raccourcis Entrée / Échap du HUD retirés (ils relançaient la partie par-dessus l'écran de fin, y compris sur un saut),
+  verrou des boutons (`hud.json` > `end_screen_lock*`, `data_version` 3), une seule fin par partie, plus d'offre
+  d'amélioration après la fin, focus visible. `end_screen_test.gd` isole le profil (sinon les fins de partie des tests
+  ajoutent de la Maîtrise au profil). Suite complète 982 / 982 (Godot 4.7.2 Linux, session cloud) ; `main` seul : 972 / 972.
+
 ## Prochaine étape
 - Tester une partie complète avec chacun des quatre héros pour ajuster le rythme, les ressources de forge et la difficulté des boss après cette intégration.
 - Les anciens tests en attente sont tous réactivés dans `tests/` ; détails et captures dans `production/qa/integration-gameplay-2026-11-11.md`.
