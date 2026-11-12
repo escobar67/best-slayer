@@ -26,6 +26,8 @@ const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const RunStats := preload("res://src/gameplay/match/match_run_stats.gd")
 const Wallet := preload("res://src/gameplay/economy/wallet.gd")
 const DropTables := preload("res://src/gameplay/economy/drop_tables.gd")
+const MutatorDraw := preload("res://src/gameplay/mutators/mutator_draw.gd")
+const MutatorSet := preload("res://src/gameplay/mutators/mutator_set.gd")
 
 signal phase_changed(phase: int)
 signal kills_changed(kills: int)
@@ -81,6 +83,8 @@ var suspended := false
 var damage_dealt := 0
 ## Mesures pour les objectifs de maîtrise (vague, série maximale, boss) — GDD Méta-progression ; sans effet sur le jeu
 var run_stats := RunStats.new()
+## Mutateurs de la partie (GDD Mutateurs de partie) : tirés dans start(), restaurés par restore()
+var mutators := MutatorSet.new()
 
 var _heroes: Array[Node3D] = []
 var _respawn_ticks := -1
@@ -124,6 +128,7 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int) -> void:
 	for h in get_tree().get_nodes_in_group("player"):
 		if get_parent().is_ancestor_of(h):
 			register_hero(h as Node3D)
+	_draw_mutators()
 	var hero_id := str(_heroes[0].get("hero_id")) if not _heroes.is_empty() else ""
 	ProfileService.begin_match(master_seed, "arena_solo_" + mode, hero_id)
 
@@ -145,6 +150,7 @@ func register_hero(hero: Node3D) -> void:
 		return
 	_heroes.append(hero)
 	hero.connect("died", _on_hero_died.bind(hero))
+	mutators.apply_to(hero.get("stat_block"), "players")
 
 
 # --- Lecture (MatchContext) -----------------------------------------------------------------
@@ -609,3 +615,42 @@ func restore(data: Dictionary) -> void:
 		forge_changed.emit()
 	kills_changed.emit(kills)
 	respawns_changed.emit(respawns_left())
+
+
+# --- Mutateurs de partie (GDD Mutateurs de partie R1 à R5) --------------------------------------------
+
+signal mutators_changed
+
+## Tirage serveur au début de la partie (flux « mutators ») puis pose des modificateurs sur les héros.
+## MatchSettings.mutators : "auto" = tirage, "off" = aucun, sinon liste forcée d'identifiants.
+func _draw_mutators() -> void:
+	var data: Dictionary = GameData.get_domain("mutators")
+	var wanted := str(MatchSettings.mutators)
+	var ids: Array = []
+	if wanted == "auto":
+		if Rng.is_authority():
+			ids = MutatorDraw.draw(data, mode, Rng.stream("mutators"))
+	elif wanted != "off" and wanted != "":
+		ids = Array(wanted.split(",", false))
+	_set_mutators(ids)
+
+
+func _set_mutators(ids: Array) -> void:
+	for h in _heroes:
+		if is_instance_valid(h):
+			mutators.remove_from(h.get("stat_block"))
+	mutators = MutatorSet.new(GameData.get_domain("mutators"), ids)
+	for h in _heroes:
+		if is_instance_valid(h):
+			mutators.apply_to(h.get("stat_block"), "players")
+	mutators_changed.emit()
+
+
+## Ennemi qui apparaît (R4) : appelé par l'ennemi lui-même, une fois ses stats de base posées.
+func apply_mutators_to_enemy(enemy: Object) -> void:
+	mutators.apply_to_enemy(enemy)
+
+
+## Valeur d'un crochet nommé des mutateurs actifs (R5), ou `default` si aucun ne le porte.
+func mutator_hook(hook_name: String, default: float = 0.0) -> float:
+	return mutators.hook(hook_name, default)

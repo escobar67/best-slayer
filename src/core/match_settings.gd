@@ -8,3 +8,7 @@ var seed := 0
 var hero := "fantassin"
 ## Partie suspendue à reprendre (rempli par le menu principal)
 var resume := {}
+## Mutateurs de la prochaine partie (GDD Mutateurs de partie) : "auto" = tirage à la graine selon
+## mutators.json ; "off" = aucun (scène lancée seule, tests) ; sinon une liste forcée "sang_chaud,nuit_neon"
+## (essais, captures). Les lancements depuis le menu et le hub passent à "auto".
+var mutators := "off"

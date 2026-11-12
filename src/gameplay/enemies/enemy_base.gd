@@ -151,6 +151,9 @@ func _ready() -> void:
 	health = max_health
 	_player = _find_target()
 	_setup()
+	# Mutateurs de partie (GDD Mutateurs R4) : modificateurs posés à l'apparition par le serveur
+	if match_context != null and match_context.has_method("apply_mutators_to_enemy"):
+		match_context.call("apply_mutators_to_enemy", self)
 	phase_start_tick = Engine.get_physics_frames()
 	if not _uses_skeleton():
 		ai_phase = Phase.MOVE

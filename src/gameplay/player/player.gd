@@ -336,7 +336,7 @@ func _physics_process(delta: float) -> void:
 	if _dead:
 		velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
-		velocity.y -= gravity * gravity_multiplier * delta
+		velocity.y -= gravity * gravity_multiplier * stat("gravity_mult") * delta
 		move_and_slide()
 		_update_camera(delta)
 		return
@@ -436,7 +436,7 @@ func _do_jump() -> void:
 		Audio.play("severe_envol", global_position)
 		_roster_kit.severe_lift_fx(false)
 	else:
-		velocity.y = jump_velocity
+		velocity.y = jump_velocity * stat("jump_velocity_mult")
 		_squash(Vector3(0.85, 1.2, 0.85))
 	jumped.emit()
 
@@ -459,7 +459,7 @@ func _process_movement(delta: float, input_dir: Vector3, jump_pressed := false) 
 			velocity.y = maxf(velocity.y - gravity * float(_levitation["gravity_multiplier"]) * delta,
 					-float(_levitation["fall_speed_max"]))
 		else:
-			velocity.y -= gravity * gravity_multiplier * delta
+			velocity.y -= gravity * gravity_multiplier * stat("gravity_mult") * delta
 
 	var speed := move_speed * stat("move_speed_mult") * (attack_move_factor if is_attacking else 1.0)
 	if _plunge_recover > 0 or _strike_recover > 0 or _breche_locked() or _severe_casting():
@@ -498,7 +498,7 @@ func _start_dash(input_dir: Vector3) -> void:
 	if hero_id == "breche":
 		_ram_armed = false
 		_roster_kit.begin_ram()
-		velocity = _dash_direction * dash_speed
+		velocity = _dash_direction * dash_speed * stat("dash_speed_mult")
 	if not is_on_floor():
 		_air_dash_used = true
 	_dash_cooldown_left = _dash_cooldown_total()
@@ -513,7 +513,7 @@ func _start_dash(input_dir: Vector3) -> void:
 
 
 func _process_dash(_delta: float) -> void:
-	velocity = _dash_direction * dash_speed
+	velocity = _dash_direction * dash_speed * stat("dash_speed_mult")
 	if hero_id == "breche":
 		return
 	_dash_ticks_left -= 1
@@ -1131,7 +1131,8 @@ func combat_profile() -> Dictionary:
 
 
 func incoming_multiplier(_packet: RefCounted) -> float:
-	return _roster_kit.guard_multiplier() if _roster_kit else 1.0
+	# « damage_taken_mult » : dégâts subis (mutateur Sang Chaud, GDD Mutateurs F3)
+	return (_roster_kit.guard_multiplier() if _roster_kit else 1.0) * stat("damage_taken_mult")
 
 
 ## Appelé par Combat.apply avec les dégâts finaux (entiers) : PV, recul, réactions.
