@@ -38,6 +38,11 @@
   613 tests verts. Prochaine étape : Juan David pousse la branche et la fusionne dans `main` ; écrans restants à habiller
   (hub 3D, sélection de héros, tableau de bord Tab, boîte de confirmation).
 
+- 2026-11-12 (Claude, branche `claude/2026-11-12-workflow-bs-skills`) : workflow multi-agents « bs-* » ajouté dans `.claude/skills/`
+  (`bs-avance` = point d'entrée « avance », `bs-livraison` = branche/commits/PR, `bs-studio` + 14 équipes `bs-team-*`) ;
+  autorisations git/gh non destructives ajoutées dans `.claude/settings.json`. Livraison par PR (pas de push direct sur `main`).
+  Aucun code de jeu modifié. Prochaine étape : fusionner la PR, lancer `/skill-test`, puis dire « avance ».
+
 ## En cours
 - Aucune tâche réservée.
 
