@@ -94,6 +94,10 @@
   (Héros & compétences, Écran d'amélioration, Sons & musique, Profil, Menus & hub, HUD 006-007) puis systèmes Vertical Slice
   (mutateurs, événements, monnaies/méta, boss adaptatifs, tutoriel, arène procédurale).
 
+- 2026-11-12 nuit, 2e session (Claude, branche `claude/dev-2026-11-12`, repartie de `main` à `3d8202b`) : tous les epics MVP sont
+  clos ; systèmes Vertical Slice en cours par agents parallèles : mutateurs de partie, monnaies & matériaux, méta-progression,
+  puis événements aléatoires, boss adaptatifs, tutoriel, artisanat, arène procédurale, PNJ du hub.
+
 ## Prochaine étape
 - Tester une partie complète avec chacun des quatre héros pour ajuster le rythme, les ressources de forge et la difficulté des boss après cette intégration.
 - Les anciens tests en attente sont tous réactivés dans `tests/` ; détails et captures dans `production/qa/integration-gameplay-2026-11-11.md`.
