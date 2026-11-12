@@ -5,6 +5,8 @@ extends VBoxContainer
 signal closed
 
 const Model := preload("res://src/core/settings_model.gd")
+const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
+const GameData := preload("res://src/core/game_data.gd")
 const WINDOW_MODES := ["Fenêtré", "Plein écran", "Sans bordure"]
 const MSAA := ["Désactivé", "2x", "4x", "8x"]
 const SHADOWS := ["Désactivées", "Moyennes", "Élevées"]
@@ -47,6 +49,28 @@ func _ready() -> void:
 	add_child(back)
 	Settings.bindings_changed.connect(_refresh_labels)
 	_refresh_labels()
+	# GDD Profil R4 : settings.cfg écrit une fois à la fermeture du menu, pas à chaque mouvement de curseur
+	visibility_changed.connect(_sync_edit_session)
+	_sync_edit_session()
+
+
+var _editing := false
+
+
+func _sync_edit_session() -> void:
+	var shown := is_inside_tree() and is_visible_in_tree()
+	if shown and not _editing:
+		_editing = true
+		Settings.begin_edit()
+	elif not shown and _editing:
+		_editing = false
+		Settings.end_edit()
+
+
+func _exit_tree() -> void:
+	if _editing:
+		_editing = false
+		Settings.end_edit()
 
 
 ## Donne le focus au premier contrôle (navigation manette).
@@ -70,10 +94,38 @@ func _input(event: InputEvent) -> void:
 	var d := Model.event_to_dict(event)
 	if d.is_empty() or Model.slot_of(d) != _capturing_slot:
 		return  # un bouton de manette ne remplit pas l'emplacement clavier, et inversement
-	var swapped: String = Settings.rebind(_capturing_action, d)
-	_hint.text = "" if swapped == "" else "Échangé avec « %s »" % str(Model.action_info(swapped).get("label", swapped))
+	var action := _capturing_action
 	_cancel_capture(false)
 	get_viewport().set_input_as_handled()
+	request_rebind(action, d)
+
+
+## Remappe `action_id` sur la touche `d` (GDD Menus & hub R9, CA-07). Sans conflit : appliqué tout de suite.
+## En conflit : l'échange est PROPOSÉ ; accepté, les deux touches s'échangent ; refusé, rien ne change.
+## Renvoie la boîte de confirmation ouverte (ou null sans conflit).
+func request_rebind(action_id: String, d: Dictionary) -> Control:
+	var conflict := Model.find_conflict(Settings.bindings, action_id, d)
+	if conflict == "":
+		Settings.rebind(action_id, d)
+		_hint.text = ""
+		return null
+	var label_of := func(id: String) -> String: return str(Model.action_info(id).get("label", id))
+	var dialog: Control = ConfirmDialog.ask(_dialog_host(),
+			"« %s » est déjà utilisé par « %s ».\nÉchanger les touches de « %s » et « %s » ?" % [
+			Model.label_of(d), label_of.call(conflict), label_of.call(action_id), label_of.call(conflict)],
+			"Échanger", "Annuler")
+	dialog.connect("confirmed", func() -> void:
+		Settings.rebind(action_id, d)
+		_hint.text = "Échangé avec « %s »" % label_of.call(conflict))
+	dialog.connect("cancelled", func() -> void: _hint.text = "Remappage annulé.")
+	return dialog
+
+
+func _dialog_host() -> Node:
+	var n: Node = get_parent()
+	while n != null and not (n is CanvasLayer):
+		n = n.get_parent()
+	return n if n != null else get_tree().root
 
 
 func _cancel_capture(clear_hint := true) -> void:
@@ -182,6 +234,11 @@ func _build_gameplay() -> void:
 	_check(page, "Arrêt sur image à l'impact", bool(Settings.gameplay["hitstop"]), func(on: bool) -> void: Settings.set_gameplay("hitstop", on))
 	_check(page, "Atténuer les flashs", bool(Settings.gameplay["photosensitive"]), func(on: bool) -> void: Settings.set_gameplay("photosensitive", on))
 	_slider(page, "Taille des chiffres de dégâts", 0.5, 2.0, 0.1, float(Settings.gameplay["number_size"]), func(v: float) -> void: Settings.set_gameplay("number_size", v))
+	var hud_cfg: Dictionary = GameData.get_domain("hud")
+	_slider(page, tr("options.hud_scale"), float(hud_cfg.get("hud_scale_min", 0.75)), float(hud_cfg.get("hud_scale_max", 1.25)), 0.05,
+			float(Settings.gameplay["hud_scale"]), func(v: float) -> void: Settings.set_gameplay("hud_scale", v))
+	_slider(page, tr("options.hud_opacity"), float(hud_cfg.get("hud_opacity_min", 0.5)), float(hud_cfg.get("hud_opacity_max", 1.0)), 0.05,
+			float(Settings.gameplay["hud_opacity"]), func(v: float) -> void: Settings.set_gameplay("hud_opacity", v))
 
 
 # --- Widgets ---------------------------------------------------------------------

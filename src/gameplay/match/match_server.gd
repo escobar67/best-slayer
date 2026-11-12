@@ -4,11 +4,30 @@ extends Node
 ## Les autres systèmes (directeur de vagues, interface, boss) lisent cet état et demandent des changements
 ## par les méthodes ci-dessous ; ils ne le modifient jamais directement.
 ## Logique pure : voir match_math.gd (GDD Gestion de partie F1 à F7).
+##
+## Monnaies & matériaux (GDD n° 20, règle 7 : toute transaction passe par ici). API pour l'Artisanat, les
+## Événements et les boutiques — `slot` = emplacement du joueur (1 en solo), ressources de currencies.json
+## ("gold", "ferrite", "ash", "sap", "bones", "rift_dust") :
+##   server.wallet(slot)                          → Wallet en lecture (amount, can_afford, refusal, ids…)
+##   server.request_spend(slot, {"gold": 50, "ash": 2}) → {"ok": bool, "reason": String} ; tout ou rien
+##   server.grant(slot, {"rift_dust": 1})         → {"ok", "reason", "surplus", "xp"} ; surplus au plafond → XP
+##   server.roll_drops("elite", wave, affix, slot) → gains tirés dans le flux `drops:<slot>` (non crédités)
+## Signaux : `wallet_changed(slot)` après chaque transaction, `resource_gained(slot, gains, overflow_xp)`.
+## Ne modifiez jamais un Wallet directement : un client n'a pas l'autorité et son changement serait perdu.
 
 const MatchMath := preload("res://src/gameplay/match/match_math.gd")
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const RunForge := preload("res://src/gameplay/match/run_forge.gd")
+const Combat := preload("res://src/gameplay/combat/combat.gd")
+const RerollState := preload("res://src/gameplay/items/reroll_state.gd")
+const OfferLedger := preload("res://src/gameplay/items/offer_ledger.gd")
+const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
+const RunStats := preload("res://src/gameplay/match/match_run_stats.gd")
+const Wallet := preload("res://src/gameplay/economy/wallet.gd")
+const DropTables := preload("res://src/gameplay/economy/drop_tables.gd")
+const MutatorDraw := preload("res://src/gameplay/mutators/mutator_draw.gd")
+const MutatorSet := preload("res://src/gameplay/mutators/mutator_set.gd")
 
 signal phase_changed(phase: int)
 signal kills_changed(kills: int)
@@ -19,6 +38,12 @@ signal hero_respawned(hero: Node3D)
 signal respawns_changed(respawns_left: int)
 signal match_ended(outcome: int, result: String, reason: String)
 signal forge_changed
+## Monnaies & matériaux : le portefeuille du joueur `slot` a changé (gain, dépense, restauration, fin de partie).
+signal wallet_changed(slot: int)
+## Gains crédités au joueur `slot` ; `overflow_xp` > 0 si un plafond a converti du surplus en XP (CA-04).
+signal resource_gained(slot: int, gains: Dictionary, overflow_xp: int)
+## Réponse à une demande d'offre (choix ou relance) : `accepted` faux = refus (`reason`).
+signal offer_request_resolved(slot: int, offer_id: int, kind: String, accepted: bool, reason: String)
 
 enum Phase { PREP, WAVE, BREAK, BOSS, OVER }
 
@@ -42,10 +67,24 @@ var result := ""          # "won" | "lost" | "abandoned"
 var defeat_reason := ""
 ## Vrai tant qu'une offre d'objets est ouverte : le délai de réapparition est alors gelé (F2)
 var offer_open := false
-## Relances d'offres d'objets (GDD Objets R3) : compteur côté serveur, flux loot_reroll:<emplacement>
-var rerolls_used := 0
+## Relances d'offres d'objets (GDD Objets R3) : compteur par joueur côté serveur (RerollState), flux loot_reroll:<emplacement>
+var rerolls := RerollState.new(int(GameData.get_domain("progression").get("rerolls_per_game", 3)))
+## Relances consommées par le joueur 1 (compatibilité : suspension, vagues)
+var rerolls_used: int:
+	get:
+		return rerolls.per_game - rerolls.remaining(1)
+	set(value):
+		rerolls.set_remaining(1, rerolls.per_game - value)
+## Offres d'objets tirées par le serveur (GDD Écran d'amélioration R10) : id, objets, résolue ou non
+var offers := OfferLedger.new()
 ## Partie suspendue (solo, entre deux vagues) : plus rien n'avance, rien n'est enregistré
 var suspended := false
+## Dégâts infligés par les héros pendant la partie (GDD Profil F3 : statistique cumulée et écran de fin)
+var damage_dealt := 0
+## Mesures pour les objectifs de maîtrise (vague, série maximale, boss) — GDD Méta-progression ; sans effet sur le jeu
+var run_stats := RunStats.new()
+## Mutateurs de la partie (GDD Mutateurs de partie) : tirés dans start(), restaurés par restore()
+var mutators := MutatorSet.new()
 
 var _heroes: Array[Node3D] = []
 var _respawn_ticks := -1
@@ -53,6 +92,7 @@ var _respawn_hero: Node3D
 var _last_kill_clock := -100.0
 var _final_boss_dead := false
 var _forge: RunForge
+var _wallets := {}
 
 
 # --- Démarrage ----------------------------------------------------------------------------
@@ -61,17 +101,22 @@ var _forge: RunForge
 func start(game_mode: String, arena_cfg: Dictionary, seed_value: int) -> void:
 	cfg = arena_cfg
 	mode = game_mode
-	_forge = RunForge.new() if mode in ["complete", "tranche"] else null
+	_begin_economy()
 	mode_cfg = (cfg.get("modes", {}) as Dictionary).get(mode, {})
 	master_seed = seed_value if seed_value != 0 else Rng.random_master_seed()
 	Rng.begin_match(master_seed)
-	rerolls_used = 0
+	rerolls.reset(rerolls_total())
+	offers = OfferLedger.new()
 	data_version = GameData.data_version
 	content_hash = GameData.content_hash
 	tick = 0
 	kills = 0
+	damage_dealt = 0
+	if not Combat.events().hit_landed.is_connected(_on_hit_landed):
+		Combat.events().hit_landed.connect(_on_hit_landed)
 	streak = 0
 	respawns_used = 0
+	run_stats = RunStats.new()
 	outcome = MatchMath.Outcome.NONE
 	result = ""
 	defeat_reason = ""
@@ -83,8 +128,23 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int) -> void:
 	for h in get_tree().get_nodes_in_group("player"):
 		if get_parent().is_ancestor_of(h):
 			register_hero(h as Node3D)
+	_draw_mutators()
 	var hero_id := str(_heroes[0].get("hero_id")) if not _heroes.is_empty() else ""
 	ProfileService.begin_match(master_seed, "arena_solo_" + mode, hero_id)
+
+
+## Cumule les dégâts finaux des coups portés par l'équipe des héros (GDD Profil F3).
+func _on_hit_landed(packet: RefCounted, _target: Object) -> void:
+	if suspended or is_over() or str(packet.get("team")) != "hero":
+		return
+	damage_dealt += maxi(int(packet.get("final_damage")), 0)
+
+
+func _exit_tree() -> void:
+	if Combat.events().hit_landed.is_connected(_on_hit_landed):
+		Combat.events().hit_landed.disconnect(_on_hit_landed)
+	if Combat.events().killed.is_connected(_on_mutator_kill):
+		Combat.events().killed.disconnect(_on_mutator_kill)
 
 
 func register_hero(hero: Node3D) -> void:
@@ -92,6 +152,7 @@ func register_hero(hero: Node3D) -> void:
 		return
 	_heroes.append(hero)
 	hero.connect("died", _on_hero_died.bind(hero))
+	mutators.apply_to(hero.get("stat_block"), "players")
 
 
 # --- Lecture (MatchContext) -----------------------------------------------------------------
@@ -170,6 +231,7 @@ func register_kill(is_final_boss := false) -> void:
 	kills_changed.emit(kills)
 	streak = MatchMath.next_streak(streak, _last_kill_clock, clock())
 	_last_kill_clock = clock()
+	run_stats.note_streak(streak)
 	_apply_streak()
 	if is_final_boss:
 		_final_boss_dead = true
@@ -261,12 +323,15 @@ func end_match(new_outcome: int, new_result: String, reason := "") -> void:
 	result = new_result
 	defeat_reason = reason
 	set_phase(Phase.OVER)
+	offers.cancel_all()
 	var level := 0
 	var hero_id := ""
 	if not _heroes.is_empty() and is_instance_valid(_heroes[0]):
 		level = int(_heroes[0].get("level"))
 		hero_id = str(_heroes[0].get("hero_id"))
-	ProfileService.record_match(result, clock(), kills, level, master_seed, hero_id)
+	var meta_extra := run_stats.to_dict()
+	meta_extra["respawns_used"] = respawns_used
+	ProfileService.record_match(result, clock(), kills, level, master_seed, hero_id, damage_dealt, meta_extra)
 	match_ended.emit(outcome, result, reason)
 
 
@@ -296,15 +361,84 @@ func rerolls_total() -> int:
 
 
 func rerolls_left() -> int:
-	return maxi(0, rerolls_total() - rerolls_used)
+	return rerolls.remaining(1)
 
 
 ## Consomme une relance. Refusée hors serveur ou à 0 restante.
 func try_reroll() -> bool:
-	if not Rng.is_authority() or rerolls_left() <= 0:
+	if not Rng.is_authority():
 		return false
-	rerolls_used += 1
-	return true
+	return rerolls.consume(1)
+
+
+# --- Offres d'objets (GDD Écran d'amélioration R1, R10 ; ADR-0006, ADR-0011) ------------------------
+
+## Solo = un seul héros (la pause n'existe qu'en solo).
+func is_solo() -> bool:
+	return _heroes.size() <= 1
+
+
+## Pause de la simulation (ADR-0011) : seulement en solo ; en multijoueur la demande est ignorée.
+func set_paused(on: bool) -> void:
+	if on and not is_solo():
+		return
+	get_tree().paused = on
+
+
+func _hero_for(slot: int) -> Node:
+	if slot >= 1 and slot <= _heroes.size() and is_instance_valid(_heroes[slot - 1]):
+		return _heroes[slot - 1]
+	for h in get_tree().get_nodes_in_group("player"):
+		if get_parent() != null and get_parent().is_ancestor_of(h):
+			return h
+	return null
+
+
+## Tire une offre pour le joueur `slot` (flux loot:<slot>, ou loot_reroll:<slot> pour une relance).
+func _roll_offer(slot: int, boss: bool, stream: String) -> Array:
+	var hero := _hero_for(slot)
+	if hero == null:
+		return []
+	var hero_id := str(hero.get("hero_id"))
+	var excluded: Array = ["crescent_count_add"] if hero_id == "severe" and float(hero.call("stat", "crescent_count_add")) >= 2.0 else []
+	var count := int(GameData.get_domain("progression").get("choices_per_level", 3))
+	return ItemDB.roll_choices(count, hero.get("inventory"), stream, "epique" if boss else "",
+		float(hero.call("stat", "luck")), hero_id, excluded)
+
+
+## Ouvre une offre : le serveur tire les objets et les enregistre. Renvoie {"id": int, "items": Array} (id −1 si refus).
+func open_offer(slot: int = 1, boss: bool = false) -> Dictionary:
+	if not Rng.is_authority() or outcome != MatchMath.Outcome.NONE:
+		return {"id": -1, "items": []}
+	var items := _roll_offer(slot, boss, "loot:%d" % slot)
+	return {"id": offers.register(slot, items, boss), "items": items}
+
+
+## Demande de choix (ADR-0006) : validée puis appliquée au héros. Renvoie {"ok", "reason", "item"} et émet la réponse.
+func request_offer_choice(slot: int, offer_id: int, index: int) -> Dictionary:
+	var answer := {"ok": false, "reason": "not_authority", "item": {}}
+	if Rng.is_authority() and outcome == MatchMath.Outcome.NONE:
+		answer = offers.choose(slot, offer_id, index)
+	if answer["ok"]:
+		var hero := _hero_for(slot)
+		if hero != null:
+			hero.call("add_item", answer["item"])
+	offer_request_resolved.emit(slot, offer_id, "choice", bool(answer["ok"]), str(answer["reason"]))
+	return answer
+
+
+## Demande de relance : consomme une relance et remplace les objets de l'offre. Renvoie {"ok", "reason", "items"}.
+func request_reroll(slot: int, offer_id: int) -> Dictionary:
+	var reason := "not_authority" if not Rng.is_authority() else offers.refusal(slot, offer_id)
+	if reason == "" and not rerolls.can_reroll(slot):
+		reason = "no_rerolls"
+	var items: Array = []
+	if reason == "":
+		rerolls.consume(slot)
+		items = _roll_offer(slot, offers.is_boss(offer_id), RerollState.stream_key(slot))
+		offers.replace(slot, offer_id, items)
+	offer_request_resolved.emit(slot, offer_id, "reroll", reason == "", reason)
+	return {"ok": reason == "", "reason": reason, "items": items}
 
 
 static func reroll_stream(slot: int = 1) -> String:
@@ -362,36 +496,123 @@ func _apply_forge() -> void:
 		hero.call("sync_crescents")
 
 
+## Prime de fin de vague du mode tranche (table `short_wave`), créditée directement.
 func reward_short_wave(wave: int) -> void:
-	if mode == "tranche" and phase == Phase.WAVE and wave in [2, 4, 6, 8] \
-			and _forge != null and not is_over() and Rng.is_authority():
-		_forge.reward_short_wave(wave)
+	var currencies := GameData.get_domain("currencies")
+	if mode == "tranche" and phase == Phase.WAVE and DropTables.short_wave_rewarded(wave, currencies) \
+			and _forge != null:
+		grant(1, DropTables.roll(currencies, "short_wave", {"wave": wave}, null))
+
+
+## Crédit direct des gains d'un ennemi, d'un Élite ou d'un boss (sans butin au sol : tests, outils).
+func reward_forge(wave: int, elite: bool, boss := false) -> void:
+	grant(1, roll_drops("boss" if boss else ("elite" if elite else "normal"), wave))
+
+
+# --- Monnaies & matériaux (GDD n° 20 ; API décrite en tête de fichier) ---------------------------------
+
+## Portefeuille du joueur `slot` (créé à la demande). Lecture seule pour les appelants : passer par
+## `request_spend` et `grant` pour toute transaction.
+func wallet(slot: int = 1) -> Wallet:
+	if not _wallets.has(slot):
+		_wallets[slot] = Wallet.new(GameData.get_domain("currencies"))
+	return _wallets[slot]
+
+
+## Vrai si la partie distribue des ressources (modes avec forgeron).
+func economy_enabled() -> bool:
+	return _forge != null
+
+
+## Demande de dépense (règles 7 et 8, CA-02, CA-05) : validée par le serveur, tout ou rien.
+## Renvoie {"ok": bool, "reason": String} — `reason` est un motif lisible par le joueur.
+func request_spend(slot: int, costs: Dictionary) -> Dictionary:
+	var reason := _transaction_refusal()
+	if reason != "":
+		return {"ok": false, "reason": reason}
+	var answer := wallet(slot).spend(costs)
+	if answer["ok"]:
+		_economy_changed(slot)
+	return answer
+
+
+## Crédite des gains (ramassage, événement, récompense). Le surplus au plafond est converti en XP (CA-04).
+## Renvoie {"ok": bool, "reason": String, "surplus": Dictionary, "xp": int}.
+func grant(slot: int, gains: Dictionary) -> Dictionary:
+	var reason := _transaction_refusal()
+	if reason != "" or gains.is_empty():
+		return {"ok": reason == "", "reason": reason, "surplus": {}, "xp": 0}
+	var purse := wallet(slot)
+	var surplus := purse.earn(gains)
+	var xp := purse.overflow_xp(surplus)
+	var hero := _hero_for(slot)
+	if xp > 0 and hero != null and hero.has_method("add_xp"):
+		hero.call("add_xp", xp)
+	_economy_changed(slot)
+	resource_gained.emit(slot, gains, xp)
+	return {"ok": true, "reason": "", "surplus": surplus, "xp": xp}
+
+
+## Tire les gains d'une source ("normal", "elite", "boss", "chest") pour le joueur `slot`, sans les créditer
+## (flux `drops:<slot>`, CA-03). La Chance du héros augmente la probabilité des matériaux (F2).
+func roll_drops(source: String, wave: int, affix := "", slot: int = 1) -> Dictionary:
+	if not economy_enabled() or is_over() or not Rng.is_authority():
+		return {}
+	var hero := _hero_for(slot)
+	var luck := float(hero.call("stat", "luck")) if hero != null and hero.has_method("stat") else 0.0
+	return DropTables.roll(GameData.get_domain("currencies"), source,
+		{"wave": wave, "affix": affix, "luck": luck}, Rng.stream("drops:%d" % slot))
+
+
+func _transaction_refusal() -> String:
+	if not Rng.is_authority():
+		return "Seul le serveur valide les transactions"
+	if is_over():
+		return "La partie est terminée"
+	return ""
+
+
+func _economy_changed(slot: int) -> void:
+	wallet_changed.emit(slot)
+	if slot == 1 and _forge != null:
 		forge_changed.emit()
 
 
-func reward_forge(wave: int, elite: bool, boss := false) -> void:
-	if _forge == null or is_over() or not Rng.is_authority():
+func _begin_economy() -> void:
+	_wallets = {}
+	_forge = RunForge.new(wallet(1)) if mode in ["complete", "tranche"] else null
+	if not phase_changed.is_connected(_expire_wallets):
+		phase_changed.connect(_expire_wallets)
+
+
+## Fin de partie (règle 6, CA-01) : « Or gagné » part au profil, puis toutes les ressources expirent.
+func _expire_wallets(new_phase: int) -> void:
+	if new_phase != Phase.OVER or not Rng.is_authority():
 		return
-	if boss:
-		_forge.reward_boss()
-	else:
-		_forge.reward(wave, elite)
-	forge_changed.emit()
+	ProfileService.note_gold_earned(wallet(1).earned("gold"))
+	for slot: int in _wallets:
+		(_wallets[slot] as Wallet).clear()
+		_economy_changed(slot)
 
 
 # --- Suspension ---------------------------------------------------------------------------------------
 
 func snapshot() -> Dictionary:
 	return {"tick": tick, "kills": kills, "respawns_used": respawns_used,
-		"rerolls_used": rerolls_used, "forge": forge_state()}
+		"rerolls_used": rerolls_used, "forge": forge_state(), "run_stats": run_stats.to_dict(),
+		"mutators": mutators.snapshot()}
 
 
 func restore(data: Dictionary) -> void:
 	tick = int(data.get("tick", 0))
 	suspended = false
 	kills = int(data.get("kills", 0))
+	damage_dealt = int(data.get("damage_dealt", damage_dealt))
 	respawns_used = int(data.get("respawns_used", 0))
+	run_stats.from_dict(data.get("run_stats", {}))
 	rerolls_used = int(data.get("rerolls_used", rerolls_used))
+	if data.has("mutators") and (data["mutators"] as Array) != mutators.ids:
+		_set_mutators(data["mutators"])   # reprise : les mutateurs sauvegardés, jamais un nouveau tirage
 	if _forge != null:
 		_forge.restore(data.get("forge", {}))
 		if not _heroes.is_empty() and is_instance_valid(_heroes[0]):
@@ -399,3 +620,60 @@ func restore(data: Dictionary) -> void:
 		forge_changed.emit()
 	kills_changed.emit(kills)
 	respawns_changed.emit(respawns_left())
+
+
+# --- Mutateurs de partie (GDD Mutateurs de partie R1 à R5) --------------------------------------------
+
+signal mutators_changed
+
+## Tirage serveur au début de la partie (flux « mutators ») puis pose des modificateurs sur les héros.
+## MatchSettings.mutators : "auto" = tirage, "off" = aucun, sinon liste forcée d'identifiants.
+func _draw_mutators() -> void:
+	var data: Dictionary = GameData.get_domain("mutators")
+	var wanted := str(MatchSettings.mutators)
+	var ids: Array = []
+	if wanted == "auto":
+		if Rng.is_authority():
+			ids = MutatorDraw.draw(data, mode, Rng.stream("mutators"))
+	elif wanted != "off" and wanted != "":
+		ids = Array(wanted.split(",", false))
+	_set_mutators(ids)
+
+
+func _set_mutators(ids: Array) -> void:
+	for h in _heroes:
+		if is_instance_valid(h):
+			mutators.remove_from(h.get("stat_block"))
+	mutators = MutatorSet.new(GameData.get_domain("mutators"), ids)
+	for h in _heroes:
+		if is_instance_valid(h):
+			mutators.apply_to(h.get("stat_block"), "players")
+	if not Combat.events().killed.is_connected(_on_mutator_kill):
+		Combat.events().killed.connect(_on_mutator_kill)
+	ProfileService.set_match_mutators(mutators.snapshot())
+	mutators_changed.emit()
+
+
+## Crochet « on_kill_heal_pct » (Sang Chaud, F3) : le héros qui tue reprend une part de ses PV max.
+## Seuls les héros de la partie sont soignés : un ennemi qui tue ne se soigne jamais (CA-03).
+func _on_mutator_kill(victim: Object, killer: Object) -> void:
+	if is_over() or not Rng.is_authority():
+		return
+	var pct := mutators.hook("on_kill_heal_pct")
+	if pct <= 0.0 or victim == killer or not (killer is Node3D) or not _heroes.has(killer as Node3D) \
+			or bool(killer.get("_dead")):
+		return
+	var max_hp := float(killer.get("max_health"))
+	var healed := MutatorSet.kill_heal(float(killer.get("health")), max_hp, pct)
+	killer.set("health", healed)
+	killer.emit_signal("health_changed", healed, max_hp)
+
+
+## Ennemi qui apparaît (R4) : appelé par l'ennemi lui-même, une fois ses stats de base posées.
+func apply_mutators_to_enemy(enemy: Object) -> void:
+	mutators.apply_to_enemy(enemy)
+
+
+## Valeur d'un crochet nommé des mutateurs actifs (R5), ou `default` si aucun ne le porte.
+func mutator_hook(hook_name: String, default: float = 0.0) -> float:
+	return mutators.hook(hook_name, default)

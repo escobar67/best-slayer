@@ -7,6 +7,7 @@
 	"buses": {
 		"Musique": -6.0,
 		"Effets": 0.0,
+		"Voix": 0.0,
 		"Interface": -3.0
 	},
 	"events": {
@@ -102,7 +103,8 @@
 			"priority": 1,
 			"files": [
 				"telegraph_1.wav"
-			]
+			],
+			"duck": "boss"
 		},
 		"level_up": {
 			"volume_db": -0.2,
@@ -144,7 +146,8 @@
 			"priority": 1,
 			"files": [
 				"boss_slam_1.wav"
-			]
+			],
+			"duck": true
 		},
 		"shield_block": {
 			"volume_db": -5.6,
@@ -291,7 +294,87 @@
 			"files": [
 				"severe_onde_1.wav"
 			]
+		},
+		"offer_open": {
+			"volume_db": -9.0,
+			"bus": "Interface",
+			"priority": 3,
+			"ui": true,
+			"files": [
+				"card_pick_1.wav"
+			]
+		},
+		"card_hover": {
+			"volume_db": -16.0,
+			"bus": "Interface",
+			"priority": 4,
+			"ui": true,
+			"files": [
+				"card_pick_1.wav"
+			]
+		},
+		"rarity_flash": {
+			"volume_db": -8.0,
+			"bus": "Interface",
+			"priority": 3,
+			"ui": true,
+			"files": [
+				"level_up_1.wav"
+			]
+		},
+		"rarity_flash_high": {
+			"volume_db": -3.0,
+			"bus": "Interface",
+			"priority": 2,
+			"ui": true,
+			"files": [
+				"level_up_1.wav"
+			]
 		}
 	},
-	"source": "tools/audio/build_sfx.py (Sonniss GDC 2026 + Flame Sound Free Cinematic SFX)"
+	"source": "tools/audio/build_sfx.py (Sonniss GDC 2026 + Flame Sound Free Cinematic SFX)",
+	"combat_events": {
+		"killed": "enemy_die",
+		"projectile_reflected": "reflect",
+		"crit": ""
+	},
+	"damage_types": {
+		"feu": "",
+		"foudre": "",
+		"faille": ""
+	},
+	"dedup_ms": 40,
+	"dedup_radius_m": 1.5,
+	"spatial": {
+		"full_m": 5.0,
+		"silent_m": 40.0,
+		"p1_floor_db": -18.0
+	},
+	"music": {
+		"weights": [
+			0.5,
+			0.3,
+			0.2
+		],
+		"wave_full": 20,
+		"thresholds": [
+			0.35,
+			0.7
+		],
+		"smoothing_s": 2.0,
+		"layer_fade_s": 1.5,
+		"theme_fade_s": 2.0,
+		"menu_layers": [
+			0.8,
+			0.0,
+			0.0
+		],
+		"break_layers": [
+			1.0,
+			0.25,
+			0.0
+		]
+	},
+	"duck_db": -4.0,
+	"duck_hold_s": 1.0
 }

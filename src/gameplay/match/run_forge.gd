@@ -1,5 +1,13 @@
 extends RefCounted
 ## Économie du forgeron, limitée à la partie en cours.
+## Le solde vit dans un `Wallet` (GDD Monnaies & matériaux n° 20) : `gold`, `ferrite` et `bones` restent des
+## accesseurs vers ce portefeuille. Les gains (drops) sont décrits dans `currencies.json` et tirés par
+## `DropTables` ; ce fichier ne garde que les services du forgeron (coûts, rangs, mutations).
+
+const Wallet := preload("res://src/gameplay/economy/wallet.gd")
+const DropTables := preload("res://src/gameplay/economy/drop_tables.gd")
+const GameData := preload("res://src/core/game_data.gd")
+const GameRng := preload("res://src/core/game_rng.gd")
 
 const MAX_RANK := 5
 const MUTATION_RANK := 2
@@ -15,47 +23,51 @@ const AUGMENTS := {
 	"demain_9": {"label": "Aller-retour", "effect": "+15 % de recharge du dash récupérée par cran",
 		"stat": &"runner_dash_refund", "layer": "flat", "step": 0.15},
 }
-const KILLS_PER_FERRITE := 24
 const DAMAGE_PER_RANK := 0.10
 const SPEED_BONUS := 0.20
 const SKILL_COOLDOWN := 0.80
 const MUTATIONS := ["tranchant", "resonance"]
 const SOURCE := "forge:arme"
-const START_GOLD := 40
-const START_FERRITE := 1
 
-var gold := START_GOLD
-var ferrite := START_FERRITE
-var bones := 0
+## Portefeuille du héros (partagé avec `MatchServer.wallet(slot)`).
+var wallet: Wallet
+var gold: int:
+	get:
+		return wallet.amount("gold")
+	set(value):
+		wallet.set_amount("gold", value)
+var ferrite: int:
+	get:
+		return wallet.amount("ferrite")
+	set(value):
+		wallet.set_amount("ferrite", value)
+var bones: int:
+	get:
+		return wallet.amount("bones")
+	set(value):
+		wallet.set_amount("bones", value)
 var rank := 0
 var mutations: Array[String] = []
 var augment_rank := 0
-var ferrite_progress := 0
 
 
-func reward(wave: int, elite: bool) -> void:
-	var base := 12 if elite else 1
-	gold = mini(9999, gold + ceili(base * (1.0 + 0.04 * wave)))
-	if elite:
-		ferrite = mini(99, ferrite + 1)
-	else:
-		ferrite_progress += 1
-		if ferrite_progress >= KILLS_PER_FERRITE:
-			ferrite = mini(99, ferrite + 1)
-			ferrite_progress = 0
+func _init(shared_wallet: Wallet = null) -> void:
+	wallet = shared_wallet if shared_wallet != null else Wallet.new(GameData.get_domain("currencies"))
 
 
-func reward_boss() -> void:
-	gold = mini(9999, gold + 60)
-	ferrite = mini(99, ferrite + 2)
-	bones = mini(99, bones + 1)
+## Crédite directement les gains d'un ennemi (tables `normal` / `elite` de currencies.json). `rng` : flux
+## `drops:<slot>` ; sans flux, seuls l'or et les gains garantis sont crédités. Renvoie le surplus au plafond.
+func reward(wave: int, elite: bool, rng: GameRng = null, affix := "", luck := 0.0) -> Dictionary:
+	return wallet.earn(DropTables.roll(GameData.get_domain("currencies"), "elite" if elite else "normal",
+		{"wave": wave, "affix": affix, "luck": luck}, rng))
 
 
-func reward_short_wave(wave: int) -> void:
-	gold = mini(9999, gold + 60)
-	ferrite = mini(99, ferrite + 2)
-	if wave in [4, 6]:
-		bones = mini(99, bones + 1)
+func reward_boss(rng: GameRng = null, luck := 0.0) -> Dictionary:
+	return wallet.earn(DropTables.roll(GameData.get_domain("currencies"), "boss", {"luck": luck}, rng))
+
+
+func reward_short_wave(wave: int) -> Dictionary:
+	return wallet.earn(DropTables.roll(GameData.get_domain("currencies"), "short_wave", {"wave": wave}, null))
 
 
 func upgrade_cost() -> int:
@@ -84,13 +96,8 @@ func refusal(action: String) -> String:
 	return _missing_resources(MUTATION_GOLD, 1, bones, "os de rouille")
 
 
-func _missing_resources(gold_cost: int, material_cost: int, balance: int, material: String) -> String:
-	var missing: PackedStringArray = []
-	if gold < gold_cost:
-		missing.append("%d or" % (gold_cost - gold))
-	if balance < material_cost:
-		missing.append("%d %s" % [material_cost - balance, material])
-	return "Il manque " + " et ".join(missing) if not missing.is_empty() else ""
+func _missing_resources(gold_cost: int, material_cost: int, _balance: int, material: String) -> String:
+	return wallet.refusal({"gold": gold_cost, ("bones" if material == "os de rouille" else "ferrite"): material_cost})
 
 
 func purchase(action: String) -> String:
@@ -127,15 +134,18 @@ func apply(block: RefCounted, hero_id: String) -> void:
 
 func snapshot() -> Dictionary:
 	return {"gold": gold, "ferrite": ferrite, "bones": bones, "rank": rank, "mutations": mutations.duplicate(),
-		"ferrite_progress": ferrite_progress, "augment_rank": augment_rank}
+		"augment_rank": augment_rank, "wallet": wallet.snapshot()}
 
 
 func restore(data: Dictionary) -> void:
-	gold = clampi(int(data.get("gold", START_GOLD)), 0, 9999)
-	ferrite = clampi(int(data.get("ferrite", START_FERRITE)), 0, 99)
-	bones = clampi(int(data.get("bones", bones)), 0, 99)
+	# Les autres matériaux viennent du portefeuille complet ; or, ferrite et os gardent leurs clés historiques.
+	if data.has("wallet"):
+		wallet.restore(data["wallet"])
+	var start: Dictionary = GameData.get_domain("currencies").get("start", {})
+	gold = int(data.get("gold", start.get("gold", 0)))
+	ferrite = int(data.get("ferrite", start.get("ferrite", 0)))
+	bones = int(data.get("bones", bones))
 	rank = clampi(int(data.get("rank", 0)), 0, MAX_RANK)
-	ferrite_progress = clampi(int(data.get("ferrite_progress", 0)), 0, KILLS_PER_FERRITE - 1)
 	augment_rank = clampi(int(data.get("augment_rank", data.get("crescent_rank", 0))), 0, mini(rank / 2, AUGMENT_GOLD.size()))
 	mutations.clear()
 	for branch in data.get("mutations", [data.get("mutation", "")]):

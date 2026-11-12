@@ -82,7 +82,7 @@ func test_v1_profile_migrates_to_v2() -> void:  # CA-04
 	_write_json("profile.json", v1)
 	svc.call("load_profile")
 	var p: Dictionary = svc.get("profile")
-	assert_int(int(p["schema_version"])).is_equal(2)
+	assert_int(int(p["schema_version"])).is_equal(ProfileScript.SCHEMA_VERSION)   # chaîne v1 → v2 → v3
 	assert_int(int(p["stats"]["played"])).is_equal(3)
 	assert_int(int(p["stats"]["damage_dealt"])).is_equal(0)
 	assert_str(str(p["history"][0]["mode"])).is_equal("arena_solo")

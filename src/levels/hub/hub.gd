@@ -13,6 +13,8 @@ const GameData := preload("res://src/core/game_data.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const Fx := preload("res://src/core/fx.gd")
 const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
+const MetaModel := preload("res://src/core/meta_model.gd")
+const MetaHubSection := preload("res://src/ui/meta_hub_section.gd")
 const ARENA := "res://src/levels/arena/arena.tscn"
 
 const SIZE := Vector2(30.0, 20.0)
@@ -34,6 +36,7 @@ var _ui: CanvasLayer
 var _panels: Dictionary = {}
 var _seed_edit: LineEdit
 var _seed_error: Label
+var _resume_button: Button
 var _open_panel := ""
 var _options_menu: VBoxContainer
 var _combo_cue: Label
@@ -116,6 +119,7 @@ func _box(size: Vector3, pos: Vector3, color: Color, collide: bool, override: Ma
 
 
 func _spawn_player() -> void:
+	MatchSettings.hero = MetaModel.allowed_hero(MatchSettings.hero, ProfileService.profile.get("unlocks", []), GameData.get_domain("meta"))
 	player = PlayerScene.instantiate()
 	player.set("hub_mode", true)
 	player.set("use_roster_selection", true)
@@ -125,7 +129,7 @@ func _spawn_player() -> void:
 
 func _build_stations() -> void:
 	_station("arena_door", "PORTE DE L'ARÈNE", Vector3(0, 0, -8.0), Color(1.0, 0.4, 0.2))
-	_station("wardrobe", "GARDE-ROBE", Vector3(-11.0, 0, 3.0), Color(0.4, 0.8, 1.0))
+	_station("wardrobe", "VESTIAIRE",Vector3(-11.0, 0, 3.0), Color(0.4, 0.8, 1.0))
 	_station("records", "TABLEAU DES RECORDS", Vector3(11.0, 0, 3.0), Color(1.0, 0.85, 0.3))
 	_station("options", "ÉTABLI (OPTIONS)", Vector3(11.0, 0, -6.0), Color(0.6, 1.0, 0.6))
 	var hero_id := str(player.get("hero_id"))
@@ -156,8 +160,9 @@ func _build_ui() -> void:
 	_ui.layer = 15
 	add_child(_ui)
 	_panels["arena_door"] = _make_door_panel()
-	_panels["wardrobe"] = _make_text_panel("GARDE-ROBE", LaunchModel.hero_lines(_hero_data()))
+	_panels["wardrobe"] = _make_locker_panel()
 	_panels["records"] = _make_records_panel()
+	_panels["mastery"] = _make_mastery_panel()
 	_panels["options"] = _make_options_panel()
 	_panels["combos"] = _make_text_panel(str(_hero_data().get("name", "Guide de combat")), _combo_lines(), _start_combo_training)
 	for p: Control in _panels.values():
@@ -339,15 +344,32 @@ func _make_records_panel() -> Control:
 	var box: VBoxContainer = s[1]
 	box.custom_minimum_size.x = 900.0
 	var profile: Dictionary = ProfileService.profile
+	# Maîtrise (GDD Méta-progression) : rang résumé ici, détail (objectifs, déblocages, titre) dans le panneau voisin
+	var mastery_row := MetaHubSection.summary_row(profile, GameData.get_domain("meta"))
+	box.add_child(mastery_row)
+	(mastery_row.get_node("Open") as Button).pressed.connect(func() -> void:
+		_close_panel()
+		_on_station_used("mastery"))
 	for ln in LaunchModel.records_lines(profile.get("stats", {})):
 		var l := Label.new()
 		l.text = ln
 		l.add_theme_font_size_override("font_size", 20)
 		box.add_child(l)
+	# Par héros (GDD Menus & hub R5)
+	var names := {}
+	for id: String in Roster.IDS:
+		names[id] = str(Roster.data(id).get("name", id.capitalize()))
+	var hero_stats: Variant = profile.get("hero_stats", {})
+	for ln in LaunchModel.hero_records_lines(hero_stats if typeof(hero_stats) == TYPE_DICTIONARY else {}, names):
+		var hl := Label.new()
+		hl.text = ln
+		hl.add_theme_font_size_override("font_size", 17)
+		hl.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+		box.add_child(hl)
 	var history: Array = profile.get("history", [])
 	var lines := LaunchModel.history_lines(history)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 220)
+	scroll.custom_minimum_size = Vector2(0, 170)   # 220 avant la ligne Maîtrise : garde la hauteur du panneau
 	box.add_child(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -373,6 +395,23 @@ func _make_records_panel() -> Control:
 		row.add_child(replay)
 		list.add_child(row)
 	_button(box, "Fermer", _close_panel)
+	return s[0]
+
+
+## Panneau « Maîtrise » (GDD Méta-progression Core Rule 5) : rang, objectifs actifs, déblocages récents, titre.
+## Ouvert depuis le Tableau des records ; le titre équipé est mémorisé dans le profil (affichage seul).
+func _make_mastery_panel() -> Control:
+	var s := _shell(tr("meta.hub_title"))
+	var box: VBoxContainer = s[1]
+	box.custom_minimum_size.x = 900.0
+	var mastery := MetaHubSection.new()
+	box.add_child(mastery)
+	mastery.refresh(ProfileService.profile, GameData.get_domain("meta"))
+	mastery.title_change_requested.connect(func() -> void:
+		var cfg := GameData.get_domain("meta")
+		ProfileService.equip_title(MetaModel.next_title(str(MetaModel.block(ProfileService.profile, cfg)["title"]), ProfileService.profile.get("titles", []), cfg))
+		mastery.refresh(ProfileService.profile, cfg))
+	_button(box, tr("meta.close"), _close_panel)
 	return s[0]
 
 
@@ -427,12 +466,63 @@ func _make_text_panel(title: String, lines: Array, training_action := Callable()
 	return s[0]
 
 
+## Entrées du Vestiaire (GDD Menus & hub R4, CA-04) : héros des données, état débloqué lu dans le profil.
+func locker_entries() -> Array[Dictionary]:
+	var heroes := {}
+	for id: String in Roster.IDS:
+		# Verrou de la méta-progression (meta.json > unlock_all_heroes = false) : le défi devient la condition affichée
+		heroes[id] = MetaModel.with_hero_lock(Roster.data(id), id, ProfileService.profile.get("unlocks", []), GameData.get_domain("meta"))
+	return LaunchModel.locker_entries(heroes, func(id: String) -> bool:
+		return LaunchModel.hero_available(heroes[id], ProfileService.is_unlocked(id)))
+
+
+## Vestiaire : un bouton par héros ; un héros verrouillé montre sa condition et ne peut pas être choisi.
+func _make_locker_panel() -> Control:
+	var s := _shell("VESTIAIRE")
+	var box: VBoxContainer = s[1]
+	var current := str(player.get("hero_id"))
+	for e: Dictionary in locker_entries():
+		var id := str(e["id"])
+		var text := str(e["name"])
+		if id == current:
+			text += "   ·   choisi"
+		elif not bool(e["unlocked"]):
+			text += "   ·   verrouillé : " + str(e["condition"])
+		var b := _button(box, text, choose_hero.bind(id))
+		b.disabled = not bool(e["unlocked"])
+		b.add_theme_color_override("font_color", Roster.COLORS.get(id, Color.WHITE) if id == current else UiTheme.TEXT)
+	for ln in LaunchModel.hero_lines(_hero_data()):
+		var l := Label.new()
+		l.text = str(ln)
+		l.add_theme_font_size_override("font_size", 18)
+		l.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(l)
+	_button(box, "Fermer", _close_panel)
+	return s[0]
+
+
+## Choisit un héros au Vestiaire : refusé s'il est verrouillé ; sinon mémorisé dans le profil, retenu pour la
+## prochaine partie, et le hub se recharge avec ce héros. Renvoie l'id retenu.
+func choose_hero(id: String) -> String:
+	var current := str(player.get("hero_id"))
+	var picked := LaunchModel.pick_hero(locker_entries(), id, current)
+	if picked == current:
+		return current
+	MatchSettings.hero = picked
+	ProfileService.select_hero(picked)
+	if is_inside_tree() and get_tree().current_scene == self:
+		get_tree().paused = false
+		get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")
+	return picked
+
+
 func _make_door_panel() -> Control:
 	var s := _shell("PORTE DE L'ARÈNE")
 	var box: VBoxContainer = s[1]
 	if ProfileService.has_suspend():
 		var info: Dictionary = ProfileService.suspend_info()
-		_button(box, LaunchModel.resume_label(info), _resume)
+		_resume_button = _button(box, LaunchModel.resume_label(info), _resume)
 	for mode: String in LaunchModel.MODES:
 		_button(box, LaunchModel.MODES[mode], _launch.bind(mode))
 	var row := HBoxContainer.new()
@@ -514,6 +604,7 @@ func _launch(mode: String) -> void:
 func _start(mode: String, seed: int) -> void:
 	MatchSettings.mode = mode
 	MatchSettings.seed = seed
+	MatchSettings.mutators = "auto"   # mutateurs tirés à la graine (GDD Mutateurs de partie)
 	get_tree().paused = false
 	get_tree().change_scene_to_file(ARENA)
 
@@ -522,6 +613,9 @@ func _resume() -> void:
 	var data: Dictionary = ProfileService.take_suspend(GameData.data_version, GameData.content_hash)
 	if data.is_empty():
 		_seed_error.text = "Partie suspendue illisible ou d'une autre version : comptée comme abandon."
+		if _resume_button != null:
+			_resume_button.queue_free()   # la reprise refusée disparaît (story menus-001)
+			_resume_button = null
 		return
 	MatchSettings.mode = str(data.get("mode", "complete"))
 	MatchSettings.seed = int(data.get("seed", 0))

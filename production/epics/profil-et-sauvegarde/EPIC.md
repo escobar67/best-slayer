@@ -3,8 +3,8 @@
 > **Layer**: Core
 > **GDD**: design/gdd/profil-et-sauvegarde.md
 > **Architecture Module**: ProfileService / SettingsService / SuspendService
-> **Status**: Ready
-> **Stories**: Not yet created — run `/create-stories profil-et-sauvegarde`
+> **Status**: Done (2026-11-12)
+> **Stories**: 001 – 004, toutes closes le 2026-11-12
 
 ## Overview
 

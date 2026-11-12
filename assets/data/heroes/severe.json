@@ -3,6 +3,7 @@
   "id": "severe",
   "name": "Sévère",
   "role": "Arcaniste",
+  "role_id": "arcaniste",
   "stats": {
     "max_health": 83.0,
     "move_speed": 6.5,
@@ -60,7 +61,14 @@
     "windup": 1.0,
     "knockback": 24.0,
     "half_angle_deg": 33.0,
-    "travel_time": 0.34
+    "travel_time": 0.34,
+    "gain_hit": 0.5,
+    "gain_kill": 1.0,
+    "gain_interrupt": 10.0,
+    "gain_per_5_damage_taken": 1.0,
+    "tags": [
+      "couronne"
+    ]
   },
   "passive": {
     "name": "Braise royale"
@@ -81,5 +89,11 @@
       "descent_speed": 1.2,
       "shake": 0.45
     }
+  },
+  "balance": {
+    "_doc": "Rotation de référence F1 (GDD Héros & compétences) : touches de la compétence sur une cible par lancer et dégâts fixes en plus. Estimation à partir du kit, à remplacer par une mesure en jeu. Trois pulsations puis détonation (detonation_damage).",
+    "skill_hits_per_cast": 3,
+    "skill_bonus_per_cast": 26.0,
+    "control_bonus": 0.0
   }
 }

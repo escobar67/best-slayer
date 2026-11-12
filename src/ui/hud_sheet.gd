@@ -5,12 +5,14 @@ extends Control
 const HudModel := preload("res://src/ui/hud_model.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const Rng := preload("res://src/core/rng.gd")
+const WalletModel := preload("res://src/ui/wallet_model.gd")
 
 var _player: Node
 var _items_box: VBoxContainer
 var _stats_box: VBoxContainer
 var _panel: PanelContainer
 var _seed_label: Label
+var _mutators_label: Label
 var _rarity_colors := {}
 var _rarity_labels := {}
 var _item_names := {}
@@ -27,6 +29,10 @@ func _ready() -> void:
 		_rarity_labels[r] = str(loot["rarities"][r].get("label", r))
 	for it: Dictionary in loot.get("items", []):
 		_item_names[str(it["id"])] = str(it.get("name", it["id"]))
+	# Sources « mutator:<id> » du détail des stats : nom lisible du mutateur
+	var mutator_catalog: Dictionary = GameData.get_domain("mutators").get("mutators", {})
+	for id: String in mutator_catalog:
+		_item_names["mutator:" + id] = str(mutator_catalog[id].get("label", id))
 	_build()
 	visible = false
 
@@ -60,6 +66,14 @@ func _build() -> void:
 	_seed_label.add_theme_color_override("font_color", Color(0.8, 0.8, 0.85))
 	_seed_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(_seed_label)
+	# Mutateurs de la partie (GDD Mutateurs de partie R7) : toujours visibles, sous la graine
+	_mutators_label = Label.new()
+	_mutators_label.name = "MutatorsLabel"
+	_mutators_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mutators_label.add_theme_font_size_override("font_size", 18)
+	_mutators_label.add_theme_color_override("font_color", UiTheme.TEXT)
+	_mutators_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(_mutators_label)
 
 
 func _column(parent: Control, title: String, width: int) -> VBoxContainer:
@@ -115,6 +129,13 @@ func _refresh() -> void:
 		for it: Dictionary in section["items"]:
 			_line(_items_box, "%s%s" % [it["name"], ("  ×%d" % it["count"]) if it["count"] > 1 else ""], 20, c)
 			_line(_items_box, str(it["description"]), 14, Color(0.72, 0.72, 0.78))
+	# Ressources de la partie (GDD Monnaies & matériaux) : solde, plafond et usage de chacune
+	var match_server := _player.get_parent().get_node_or_null("MatchServer") if _player.get_parent() != null else null
+	if match_server != null and match_server.has_method("wallet") and bool(match_server.call("economy_enabled")):
+		_line(_items_box, tr("wallet.sheet_title"), 16, Color(0.9, 0.78, 0.4))
+		for res: Dictionary in WalletModel.rows(GameData.get_domain("currencies"), match_server.call("wallet", 1).call("amounts")):
+			_line(_items_box, tr("wallet.sheet_line") % [res["label"], res["amount"], res["cap"]], 18, res["color"])
+			_line(_items_box, str(res["usage"]), 14, Color(0.72, 0.72, 0.78))
 	var block: Object = _player.get("stat_block")
 	for row: Dictionary in HudModel.stat_rows(block, _item_names, HudModel.stat_context(_player)):
 		_line(_stats_box, "%s :  %s%s" % [row["label"], row["text"], "  (plafond)" if row["at_cap"] else ""], 20, Color.WHITE)
@@ -125,3 +146,16 @@ func _refresh() -> void:
 			shown += 1
 			_line(_stats_box, "      %s  %s" % [HudModel.format_modifier(ln["layer"], ln["value"], row["fmt"]), ln["source"]], 14, Color(0.62, 0.66, 0.75))
 	_seed_label.text = HudModel.seed_line(int(Rng.master_seed()))
+	_mutators_label.text = "\n".join(_mutator_lines())
+
+
+## Lignes « Mutateurs » : une par mutateur actif, ou la mention qu'il n'y en a pas.
+func _mutator_lines() -> PackedStringArray:
+	var out := PackedStringArray()
+	var server: Node = _player.get_parent().get_node_or_null("MatchServer") if _player.get_parent() != null else null
+	var lines: Array = server.get("mutators").call("lines") if server != null and server.get("mutators") != null else []
+	for line: Dictionary in lines:
+		out.append(HudModel.mutator_line(tr("mutators.banner_line"), line))
+	if out.is_empty():
+		out.append(tr("mutators.sheet_none"))
+	return out

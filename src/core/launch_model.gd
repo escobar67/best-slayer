@@ -44,7 +44,29 @@ static func records_lines(stats: Dictionary) -> Array[String]:
 	]
 
 
-const RESULT_LABELS := {"won": "Victoire", "lost": "Défaite", "abandoned": "Abandon"}
+## Une ligne par héros joué (Tableau des records, GDD Menus & hub R5) : parties, victoires (taux), meilleur temps,
+## meilleur niveau. `names` = {id: nom affiché}. Héros triés par parties jouées puis par id.
+## Exemple : `hero_records_lines({"lame": {"played": 4, "won": 1}}, {"lame": "Lame"})`
+##   → ["Lame : 4 parties  ·  1 victoire (25 %)  ·  meilleur temps —  ·  niv. max 0"]
+static func hero_records_lines(hero_stats: Dictionary, names: Dictionary = {}) -> Array[String]:
+	var ids: Array = hero_stats.keys().filter(func(k: Variant) -> bool:
+		return typeof(hero_stats[k]) == TYPE_DICTIONARY and int((hero_stats[k] as Dictionary).get("played", 0)) > 0)
+	ids.sort_custom(func(a: Variant, b: Variant) -> bool:
+		var pa := int(hero_stats[a].get("played", 0))
+		var pb := int(hero_stats[b].get("played", 0))
+		return pa > pb if pa != pb else str(a) < str(b))
+	var out: Array[String] = []
+	for id: Variant in ids:
+		var h: Dictionary = hero_stats[id]
+		var played := int(h.get("played", 0))
+		var won := int(h.get("won", 0))
+		out.append("%s : %d partie%s  ·  %d victoire%s (%d %%)  ·  meilleur temps %s  ·  niv. max %d" % [
+			str(names.get(id, str(id).capitalize())), played, "s" if played > 1 else "", won, "s" if won > 1 else "",
+			roundi(100.0 * won / played), format_time(float(h.get("best_time", 0.0))), int(h.get("best_level", 0))])
+	return out
+
+
+const RESULT_LABELS :={"won": "Victoire", "lost": "Défaite", "abandoned": "Abandon"}
 
 
 ## Une ligne par partie de l'historique : date, héros, résultat, durée, niveau, code de graine canonique.
@@ -70,6 +92,12 @@ static func seed_code_of(entry: Dictionary) -> String:
 static func resume_label(info: Dictionary) -> String:
 	return "Reprendre la partie  —  %s · vague %d · %s" % [str(info.get("hero", "fantassin")).capitalize(),
 		int(info.get("wave", 0)), format_time(float(info.get("elapsed", 0.0)))]
+
+
+## Un héros est jouable s'il est débloqué dans le profil, ou si ses données n'ont pas de `unlock_condition`
+## (héros du MVP, disponibles d'emblée tant que la Méta-progression n'a pas fixé de condition).
+static func hero_available(hero_data: Dictionary, unlocked_in_profile: bool) -> bool:
+	return unlocked_in_profile or not hero_data.has("unlock_condition")
 
 
 ## Entrées du Vestiaire : [{id, name, unlocked, condition}] ; `heroes` = {id: données}, `is_unlocked` = Callable(id) -> bool.

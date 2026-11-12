@@ -3,6 +3,7 @@
   "id": "demain_9",
   "name": "Demain-9",
   "role": "Assassine",
+  "role_id": "assassin",
   "stats": {
     "max_health": 76.0,
     "move_speed": 8.35,
@@ -55,7 +56,15 @@
     "echo_delay": 0.35,
     "step_interval": 0.095,
     "echo_interval": 0.16,
-    "radius": 1.65
+    "radius": 1.65,
+    "gain_hit": 0.5,
+    "gain_kill": 1.0,
+    "gain_interrupt": 10.0,
+    "gain_per_5_damage_taken": 1.0,
+    "tags": [
+      "appui",
+      "echo"
+    ]
   },
   "passive": {
     "name": "Temps volé",
@@ -75,5 +84,11 @@
     "knockback": 5.0,
     "fall_speed": 30.0,
     "recover_ticks": 8
+  },
+  "balance": {
+    "_doc": "Rotation de référence F1 (GDD Héros & compétences) : touches de la compétence sur une cible par lancer et dégâts fixes en plus. Estimation à partir du kit, à remplacer par une mesure en jeu. Retour sur une cible marquée (mark_bonus).",
+    "skill_hits_per_cast": 1,
+    "skill_bonus_per_cast": 12.0,
+    "control_bonus": 0.0
   }
 }

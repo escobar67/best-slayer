@@ -4,11 +4,12 @@ extends CanvasLayer
 const RunForge := preload("res://src/gameplay/match/run_forge.gd")
 const ACCENT := Color(1.0, 0.73, 0.31)
 const UiTheme := preload("res://src/ui/ui_theme.gd")
+const WalletBar := preload("res://src/ui/wallet_bar.gd")
 
 var server: Node
 var _wallet: Label
 var _purse: PanelContainer
-var _counts := {}
+var _bar: WalletBar
 var _panel: ColorRect
 var _balance: Label
 var _weapon: Label
@@ -32,23 +33,11 @@ func _ready() -> void:
 	add_child(_purse)
 	_purse.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_purse.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 6)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_purse.add_child(row)
-	for res: Array in [["gold", "res_or"], ["ferrite", "res_ferrite"], ["bones", "res_os"]]:
-		var icon := TextureRect.new()
-		icon.texture = UiTheme.texture(res[1])
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.custom_minimum_size = Vector2(30, 34)
-		row.add_child(icon)
-		var count := _label("0", 20, UiTheme.TEXT)
-		count.add_theme_font_override("font", UiTheme.display_font())
-		count.custom_minimum_size = Vector2(44, 0)
-		count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		row.add_child(count)
-		_counts[res[0]] = count
+	# Une icône et un nombre par ressource détenue (GDD Monnaies & matériaux) : voir wallet_bar.gd
+	_bar = WalletBar.new()
+	_bar.name = "WalletBar"
+	_bar.server = server
+	_purse.add_child(_bar)
 	_wallet = _label("", 15, UiTheme.TEXT)
 	add_child(_wallet)
 	_wallet.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -145,8 +134,8 @@ func _refresh() -> void:
 	if pad == "Manette %d" % JOY_BUTTON_X:
 		pad = "X"
 	_purse.visible = _wallet.visible
-	for key: String in _counts:
-		(_counts[key] as Label).text = str(state[key])
+	_bar.refresh()
+	_wallet.offset_top = _purse.get_combined_minimum_size().y + 6.0   # sous la bourse, même à deux lignes
 	_wallet.text = "[%s / %s] Forgeron" % [kb, pad] if available else ""
 	if not _panel.visible:
 		return
@@ -158,8 +147,7 @@ func _refresh() -> void:
 		mutation += "  ·  " + ("Tranchant" if branch == "tranchant" else "Résonance")
 	_weapon.text = "Arme +%d  ·  +%d %% de dégâts de base%s" % [rank, roundi(rank * RunForge.DAMAGE_PER_RANK * 100), mutation]
 	var bones_source := "vagues 4 et 6" if server.mode == "tranche" else "boss intermédiaires"
-	_materials.text = "Ferrite  %d/%d éliminations normales  ·  Os de rouille : %s" % [
-		state["ferrite_progress"], RunForge.KILLS_PER_FERRITE, bones_source]
+	_materials.text = "Ferrite : Élites, boss et parfois les ennemis  ·  Os de rouille : %s" % bones_source
 	_upgrade.text = "Forger +%d  ·  +%d %% de dégâts de base  ·  %d or + %d ferrite" % [
 		rank + 1, roundi((rank + 1) * RunForge.DAMAGE_PER_RANK * 100), server.forge_upgrade_cost(), rank + 1] \
 		if rank < RunForge.MAX_RANK else "Arme au rang maximal"

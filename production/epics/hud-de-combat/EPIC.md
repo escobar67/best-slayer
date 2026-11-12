@@ -3,7 +3,7 @@
 > **Layer**: Presentation
 > **GDD**: design/gdd/hud-de-combat.md
 > **Architecture Module**: CombatHUD
-> **Status**: Ready
+> **Status**: Done (2026-11-12) — stories 001 à 007 closes
 > **Stories**: 7 stories (story-001 à story-007), créées le 2026-11-11
 
 ## Overview

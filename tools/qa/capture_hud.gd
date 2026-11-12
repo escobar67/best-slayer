@@ -2,12 +2,10 @@ extends SceneTree
 ## Captures du HUD de combat depuis la caméra de jeu (preuves UI, epic HUD de combat).
 ## Linux : xvfb-run -a -s "-screen 0 1920x1080x24" <godot> --path . --rendering-driver opengl3 --resolution 1920x1080 -s res://tools/qa/capture_hud.gd -- <scénario>
 ## Windows : "<Godot_v4.7.2-stable_win64_console.exe>" --path . --resolution 1920x1080 -s res://tools/qa/capture_hud.gd -- <scénario>
-## Scénarios : layout (défaut), corners, boss, lowhp, end_victory, end_defeat (écrans de fin, story hud-006 ; un 2e
-## argument facultatif s'ajoute au nom du fichier, ex. « -- end_victory 1920 »). À faire : scale75, scale125.
-## Fichiers : production/qa/evidence/hud-<scénario>-<date>.png
+## Scénarios : layout (défaut), corners, boss, lowhp, pause, end, scale75, scale125. Fichiers : production/qa/evidence/hud-<scénario>-<date>.png
 
 const OUT := "res://production/qa/evidence/"
-const DATE := "2026-11-11"
+const DATE := "2026-11-12"
 
 var player: Node
 var arena: Node
@@ -94,34 +92,52 @@ func _scenario_lowhp() -> void:
 	await _shot("hud-low-health-%s.png" % DATE)
 
 
-# --- Écrans de fin (story hud-006) -----------------------------------------------------------
-
-const END_DATE := "2026-11-12"
-
-
-## Pose une partie crédible (niveau, kills, vague, chrono) puis attend que l'écran de fin soit déverrouillé.
-func _end_shot(label: String, level: int, kills: int, wave: int, clock_s: float, finish: Callable) -> void:
-	var server := wm.get("server") as Node
-	player.set("level", level)
-	for i in kills:
-		server.call("register_kill")
-	wm.set("current_wave", wave)
-	server.set("tick", int(clock_s * 60.0))
-	finish.call(server)
-	await _wait(4)
-	var screen := (arena.get_node("HUD") as Node).get("end_screen") as Control
-	while screen != null and not bool(screen.get("unlocked")):
-		await process_frame
-	var args := OS.get_cmdline_user_args()
-	var suffix := "-%s" % args[1] if args.size() > 1 else ""
-	await _shot("hud-end-%s%s-%s.png" % [label, suffix, END_DATE])
+func _pause_menu() -> Node:
+	return arena.find_children("*", "CanvasLayer", true, false).filter(func(n: Node) -> bool:
+		return n.get_script() != null and str(n.get_script().resource_path).ends_with("pause_menu.gd"))[0]
 
 
-func _scenario_end_victory() -> void:
-	await _end_shot("victory", 14, 214, 20, 1575.0, func(server: Node) -> void: server.call("win"))
+## Taille du HUD (story hud-007, R8) : réglage appliqué comme par le curseur des options (sans écrire settings.cfg).
+func _scaled(scale: float, opacity: float, file: String) -> void:
+	var settings := root.get_node("Settings")
+	(settings.get("gameplay") as Dictionary)["hud_scale"] = scale
+	(settings.get("gameplay") as Dictionary)["hud_opacity"] = opacity
+	wm.call("_start_next_wave")
+	await _wait(40)
+	_keep_alive()
+	_set_health(0.55)
+	player.call("add_ult_charge", float(player.call("ult_max")) * 0.6)
+	settings.emit_signal("gameplay_changed")
+	await _shot(file)
 
 
-## Défaite par temps écoulé (CA-08) : le chrono est posé sur le plafond de durée, le serveur conclut au tick suivant.
-func _scenario_end_defeat() -> void:
-	var cap := float(((wm.get("server") as Node).get("mode_cfg") as Dictionary).get("hard_cap", 2400))
-	await _end_shot("defeat-time", 11, 163, 17, cap, func(_server: Node) -> void: pass)
+func _scenario_scale75() -> void:
+	await _scaled(0.75, 1.0, "hud-scale75-%s.png" % DATE)
+
+
+func _scenario_scale125() -> void:
+	await _scaled(1.25, 1.0, "hud-scale125-%s.png" % DATE)
+
+
+func _scenario_opacity50() -> void:
+	await _scaled(1.0, 0.5, "hud-opacity50-%s.png" % DATE)
+
+
+## Écran de fin (story hud-006, CA-08) : défaite par temps écoulé à la vague 7.
+func _scenario_end() -> void:
+	wm.call("_start_next_wave")
+	await _wait(20)
+	_keep_alive()
+	wm.set("current_wave", 7)
+	(wm.get("server") as Node).call("lose", "time")
+	await _wait(60)   # fondu de l'illustration de fin
+	await _shot("hud-end-%s.png" % DATE)
+
+
+## Pause en pleine vague (story menus-et-hub-004, CA-06) : « Suspendre » grisé.
+func _scenario_pause() -> void:
+	wm.call("_start_next_wave")
+	await _wait(30)
+	_keep_alive()
+	_pause_menu().call("open")
+	await _shot("pause-mid-wave-%s.png" % DATE)

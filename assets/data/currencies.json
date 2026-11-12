@@ -1,0 +1,61 @@
+{
+	"schema_version": 1,
+	"_doc": "Monnaies & matériaux (GDD n° 20). Ressources de partie, plafonds, tables de drop par source, formule F1 (or), F2 (probabilité × Chance), conversion du surplus en XP, dotation de départ, réglages du butin au sol.",
+	"order": ["gold", "ferrite", "ash", "sap", "bones", "rift_dust"],
+	"resources": {
+		"gold": { "label": "Or", "short": "or", "color": "#ffc94d", "cap": 9999, "icon": "res_or", "rare": false, "overflow_xp": 0.05,
+			"usage": "Boutiques, coffres et relances de boutique. Paie aussi la forge." },
+		"ferrite": { "label": "Ferrite d'Écho", "short": "ferrite", "color": "#9fb4c8", "cap": 99, "icon": "res_ferrite", "rare": false, "overflow_xp": 3,
+			"usage": "Forge : améliore les stats de l'arme." },
+		"ash": { "label": "Cendre d'Étoile Morte", "short": "cendre", "color": "#c9c2d6", "cap": 99, "icon": "", "rare": false, "overflow_xp": 4,
+			"usage": "Fusion d'objets." },
+		"sap": { "label": "Sève de Néon", "short": "sève", "color": "#39e6c8", "cap": 99, "icon": "", "rare": false, "overflow_xp": 4,
+			"usage": "Enchantements d'objets." },
+		"bones": { "label": "Os de Rouille", "short": "os de rouille", "color": "#c87d4a", "cap": 99, "icon": "res_os", "rare": true, "overflow_xp": 8,
+			"usage": "Mutations de l'arme à la forge." },
+		"rift_dust": { "label": "Poussière de Faille", "short": "poussière", "color": "#a45cff", "cap": 99, "icon": "", "rare": true, "overflow_xp": 12,
+			"usage": "Événements et pactes. Rare : tombe des boss." }
+	},
+	"hud_always": ["gold", "ferrite", "bones"],
+	"start": { "gold": 40, "ferrite": 1 },
+	"gold_wave_growth": 0.04,
+	"luck_factor": 0.01,
+	"sources": {
+		"normal": { "gold_base": 1, "chances": { "ferrite": 0.042 } },
+		"elite": {
+			"gold_base": 12,
+			"guaranteed": { "ferrite": 1 },
+			"by_affix": {
+				"rapide": { "sap": 1 },
+				"blinde": { "ash": 1 },
+				"incendiaire": { "ash": 1 },
+				"instable": { "sap": 1 }
+			}
+		},
+		"boss": { "gold_flat": 60, "guaranteed": { "ferrite": 2, "bones": 1, "rift_dust": 1 }, "chances": { "ash": 0.5, "sap": 0.5 } },
+		"short_wave": { "waves": [2, 4, 6, 8], "gold_flat": 60, "guaranteed": { "ferrite": 2 }, "by_wave": { "4": { "bones": 1 }, "6": { "bones": 1 } } },
+		"chest": { "gold_flat": 40, "chances": { "ferrite": 0.5, "ash": 0.2, "sap": 0.2 } }
+	},
+	"pickup": {
+		"merge_radius": 2.5,
+		"max_on_ground": 60,
+		"scatter": 0.9,
+		"height": 0.5,
+		"magnet_accel": 45.0,
+		"max_speed": 32.0,
+		"collect_distance": 0.6,
+		"gold_size": 0.16,
+		"gold_size_per_10": 0.02,
+		"gold_size_max": 0.34,
+		"material_size": 0.24,
+		"rare_size": 0.32
+	},
+	"feedback": {
+		"sound_gold": "gem",
+		"sound_material": "card_pick",
+		"sound_rare": "rarity_flash",
+		"rare_pulse_scale": 1.5,
+		"rare_pulse_time": 0.35,
+		"overflow_message_time": 2.0
+	}
+}

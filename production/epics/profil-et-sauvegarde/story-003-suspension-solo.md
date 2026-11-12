@@ -1,12 +1,12 @@
 # Story 003: Suspension solo entre deux vagues et reprise
 
 > **Epic**: Profil & sauvegarde
-> **Status**: [x] Tests passés (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-11) — tests/unit/profile/profile_v2_test.gd, tests/unit/settings/settings_load_test.gd
+> **Status**: [x] Tests passés (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-12) — tests/integration/profile/profile_suspend_resume_test.gd, tests/unit/profile/
 > **Layer**: Core
 > **Type**: Integration
 > **Estimate**: 4h
 > **Manifest Version**: 2026-11-08
-> **Last Updated**: 2026-11-11
+> **Last Updated**: 2026-11-12
 
 ## Context
 
@@ -60,7 +60,7 @@
 ## Test Evidence
 
 **Story Type**: Integration
-**Status**: [ ] Tests à écrire puis passer
+**Status**: [x] Tests passés (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-12) — tests/integration/profile/profile_suspend_resume_test.gd, tests/unit/profile/
 
 ---
 
@@ -68,3 +68,19 @@
 
 - Depends on: story-001, story-002
 - Unlocks: menus-et-hub story-001
+
+---
+
+## Completion Notes
+
+- Vérification 2026-11-12 : `wave_manager.can_suspend/suspend/_restore` et `ProfileService.save_suspend/take_suspend`
+  (commit d54ddfc) ; l'écriture atomique `.tmp` → relecture → renommage et la lecture de l'en-tête brut (CA-11) étaient en place.
+- **CA-09 était faux avant ce passage** : les états des flux de hasard (entiers 64 bits de `RandomNumberGenerator.state`) et
+  la graine maître perdaient leur précision dans `suspend.json` (JSON relu en flottant) → la vague 7 reprise différait de
+  la vague 7 continue. Corrigé par le codec `encode_big_ints` (commit de la story 002) ; le test d'intégration ci-dessous
+  échoue sans ce codec (vérifié) et passe avec.
+- Nouveau test : `tests/integration/profile/profile_suspend_resume_test.gd` — CA-08 (suspension refusée en vague, permise
+  en préparation/pause), CA-09 (graine 64 bits, flux consommés, niveau 9 + 4 objets, même tirage spécial + même composition
+  de la vague 7 que la partie non suspendue, série remise à zéro), CA-10 (partie reprise = de nouveau « en cours »).
+- Limite : CA-09 compare le plan de la vague 7 (spécial + composition), pas la position tick par tick des apparitions
+  (`_pick_spawn_position` lit le même flux `spawns`, restauré à l'identique).

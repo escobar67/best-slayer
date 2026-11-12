@@ -5,6 +5,7 @@ extends Node
 ## Un marqueur « partie en cours » permet de compter un abandon (quitter / planter) comme une défaite.
 
 const GameData := preload("res://src/core/game_data.gd")
+const MetaModel := preload("res://src/core/meta_model.gd")
 
 signal profile_loaded
 signal save_failed(reason: String)
@@ -13,9 +14,9 @@ signal saved(reason: String)
 ## Message non technique pour le joueur : profil restauré depuis un secours, recréé, ouvert en lecture seule…
 signal load_notice(message: String)
 
-const SCHEMA_VERSION := 2
+const SCHEMA_VERSION := 3
 ## Migrations en chaîne (ADR-0009) : version de départ → fonction pure qui renvoie le profil migré.
-const MIGRATIONS := {1: "migrate_v1_to_v2"}
+const MIGRATIONS := {1: "migrate_v1_to_v2", 2: "migrate_v2_to_v3"}
 const DEFAULT_BACKUPS := 3
 const DEFAULT_HISTORY_SIZE := 20
 ## Préfixe des modes qui comptent dans le profil (les parties multijoueur n'écrivent rien, GDD R8).
@@ -30,7 +31,29 @@ var history_size := DEFAULT_HISTORY_SIZE
 ## Identifiant de la partie en cours (graine + horodatage du marqueur) : une partie n'est comptée qu'une fois (CA-05).
 var _current_match_id := ""
 var _current_mode := SOLO_MODE_PREFIX
+var _pending_gold := 0
+## Mutateurs de la partie en cours (historique, GDD Mutateurs de partie R8)
+var _current_mutators: Array = []
 var _owns_lock := false
+## Bilan de méta-progression de la dernière partie enregistrée (PM, objectifs, rang, déblocages) : lu par
+## l'écran de fin. Vide tant qu'aucune partie solo n'est terminée (GDD Méta-progression, UI Requirements).
+var last_meta_report := {}
+
+
+## Messages `load_notice` émis avant que l'interface n'existe (chargement au démarrage) : l'indicateur de
+## sauvegarde les lit puis vide la liste (`take_pending_notices()`).
+var pending_notices: Array[String] = []
+
+
+func _init() -> void:
+	load_notice.connect(func(m: String) -> void: pending_notices.append(m))
+
+
+## Renvoie et vide les messages en attente.
+func take_pending_notices() -> Array[String]:
+	var out := pending_notices.duplicate()
+	pending_notices.clear()
+	return out
 
 
 func _ready() -> void:
@@ -55,9 +78,15 @@ func path(name: String) -> String:
 
 
 func new_profile() -> Dictionary:
+	var p := _blank_profile()
+	p["meta"] = MetaModel.new_block(str(p["profile_id"]), GameData.get_domain("meta"))
+	return p
+
+
+func _blank_profile() -> Dictionary:
 	return {
 		"schema_version": SCHEMA_VERSION,
-		"profile_id": Crypto.new().generate_random_bytes(8).hex_encode(),
+		"profile_id": uuid_v4(),
 		"created_at": Time.get_datetime_string_from_system(true),
 		"saved_at": "",
 		"unlocks": ["fantassin"],
@@ -69,6 +98,16 @@ func new_profile() -> Dictionary:
 		"last_match_id": "",
 		"save_count": 0,
 	}
+
+
+## Identifiant de profil au format UUID v4 texte (CA-01) : 16 octets aléatoires, bits de version et de variante.
+## Exemple : `ProfileService.uuid_v4()` → "3f2b6c1e-9a4d-4e7b-8c21-0d5e6f7a8b9c".
+static func uuid_v4() -> String:
+	var b := Crypto.new().generate_random_bytes(16)
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	var h := b.hex_encode()
+	return "%s-%s-%s-%s-%s" % [h.substr(0, 8), h.substr(8, 4), h.substr(12, 4), h.substr(16, 4), h.substr(20, 12)]
 
 
 ## Migration v1 → v2 : dégâts cumulés, mode et version des données dans l'historique (GDD F3). Pure.
@@ -89,6 +128,13 @@ static func migrate_v1_to_v2(p: Dictionary) -> Dictionary:
 	return out
 
 
+## Migration v2 → v3 : bloc `meta` (GDD Méta-progression). Un profil qui a déjà joué garde tous les héros.
+static func migrate_v2_to_v3(p: Dictionary) -> Dictionary:
+	var out := MetaModel.migrate_profile(p, GameData.get_domain("meta"))
+	out["schema_version"] = 3
+	return out
+
+
 ## Applique les migrations en chaîne jusqu'au schéma courant. Un schéma plus récent est renvoyé tel quel.
 static func migrate(p: Dictionary) -> Dictionary:
 	var out := p
@@ -97,6 +143,8 @@ static func migrate(p: Dictionary) -> Dictionary:
 		match v:
 			1:
 				out = migrate_v1_to_v2(out)
+			2:
+				out = migrate_v2_to_v3(out)
 			_:
 				break
 		v = int(out.get("schema_version", v + 1))
@@ -111,6 +159,31 @@ func unlock(id: String) -> void:
 		save("unlock")
 
 
+## Mémorise le héros choisi au Vestiaire (préférence d'affichage, pas une puissance — GDD Menus & hub R4).
+func select_hero(id: String) -> void:
+	if str(profile.get("selected_hero", "")) == id:
+		return
+	profile["selected_hero"] = id
+	save("select_hero")
+
+
+func selected_hero(fallback: String = "fantassin") -> String:
+	var id := str(profile.get("selected_hero", ""))
+	return id if id != "" else fallback
+
+
+## Équipe un titre possédé ("" = aucun) : affichage seul, aucune puissance (GDD Méta-progression Core Rule 2).
+func equip_title(id: String) -> void:
+	if id != "" and not (profile.get("titles", []) as Array).has(id):
+		return
+	var meta := MetaModel.block(profile, GameData.get_domain("meta"))
+	if str(meta.get("title", "")) == id:
+		return
+	meta["title"] = id
+	profile["meta"] = meta
+	save("title")
+
+
 func is_unlocked(id: String) -> bool:
 	return (profile.get("unlocks", []) as Array).has(id)
 
@@ -122,7 +195,7 @@ func _acquire_lock() -> bool:
 	var me := OS.get_process_id()
 	if FileAccess.file_exists(lock):
 		var other := int(FileAccess.get_file_as_string(lock).strip_edges())
-		if other > 0 and other != me and OS.is_process_running(other):
+		if other > 0 and other != me and pid_alive(other):
 			return false
 	var f := FileAccess.open(lock, FileAccess.WRITE)
 	if f:
@@ -130,6 +203,16 @@ func _acquire_lock() -> bool:
 		f.close()
 	_owns_lock = true
 	return true
+
+
+## Vrai si le processus `pid` tourne encore. Sous Linux, `OS.is_process_running` ne voit que les processus
+## enfants (Godot 4.7 : « not a child of the calling process ») : on lit /proc à la place.
+static func pid_alive(pid: int) -> bool:
+	if pid <= 0:
+		return false
+	if DirAccess.dir_exists_absolute("/proc/self"):
+		return DirAccess.dir_exists_absolute("/proc/%d" % pid)
+	return OS.is_process_running(pid)
 
 
 func release_lock() -> void:
@@ -183,7 +266,52 @@ func _read_valid(file_path: String) -> Dictionary:
 	data.erase("checksum")
 	if stored != checksum(data):
 		return {}
-	return data
+	return decode_big_ints(data)
+
+
+## Préfixe des entiers 64 bits écrits en texte (JSON ne garde que 53 bits exacts : une graine
+## 8593334250505234209 relue deviendrait 8593334250505234432 — mauvais code de graine, reprise faussée).
+const BIG_INT_PREFIX := "#i64:"
+const _MAX_SAFE_INT := 9007199254740992
+
+
+## Remplace récursivement les entiers au-delà de 2^53 par « #i64:<valeur> ». Pur.
+## Exemple : `encode_big_ints({"seed": -4611686018427387904})` → `{"seed": "#i64:-4611686018427387904"}`.
+static func encode_big_ints(v: Variant) -> Variant:
+	match typeof(v):
+		TYPE_INT:
+			return BIG_INT_PREFIX + str(v) if v > _MAX_SAFE_INT or v < -_MAX_SAFE_INT else v
+		TYPE_DICTIONARY:
+			var d := {}
+			for k: Variant in v:
+				d[k] = encode_big_ints(v[k])
+			return d
+		TYPE_ARRAY:
+			var a := []
+			for e: Variant in v:
+				a.append(encode_big_ints(e))
+			return a
+	return v
+
+
+## Inverse de `encode_big_ints`. Pur.
+static func decode_big_ints(v: Variant) -> Variant:
+	match typeof(v):
+		TYPE_STRING:
+			var s: String = v
+			if s.begins_with(BIG_INT_PREFIX) and s.substr(BIG_INT_PREFIX.length()).is_valid_int():
+				return s.substr(BIG_INT_PREFIX.length()).to_int()
+		TYPE_DICTIONARY:
+			var d := {}
+			for k: Variant in v:
+				d[k] = decode_big_ints(v[k])
+			return d
+		TYPE_ARRAY:
+			var a := []
+			for e: Variant in v:
+				a.append(decode_big_ints(e))
+			return a
+	return v
 
 
 static func checksum(data: Dictionary) -> String:
@@ -195,10 +323,12 @@ func save(reason: String = "") -> bool:
 		return false
 	profile["saved_at"] = Time.get_datetime_string_from_system(true)
 	profile["save_count"] = int(profile.get("save_count", 0)) + 1
-	# Normalise les nombres (un JSON relu donne des flottants) pour une somme de contrôle stable
-	profile = JSON.parse_string(JSON.stringify(profile))
-	var out := profile.duplicate(true)
-	out["checksum"] = checksum(profile)
+	# Normalise les nombres (un JSON relu donne des flottants) pour une somme de contrôle stable ;
+	# les entiers 64 bits (graines) passent en texte pour ne pas perdre de précision.
+	var normal: Dictionary = JSON.parse_string(JSON.stringify(encode_big_ints(profile)))
+	profile = decode_big_ints(normal)
+	var out := normal.duplicate(true)
+	out["checksum"] = checksum(normal)
 	var tmp := path("profile.json.tmp")
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
@@ -230,11 +360,11 @@ func suspend_info() -> Dictionary:
 	if not has_suspend():
 		return {}
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path("suspend.json")))
-	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+	return decode_big_ints(parsed) if typeof(parsed) == TYPE_DICTIONARY else {}
 
 
 func save_suspend(data: Dictionary) -> bool:
-	var normal: Dictionary = JSON.parse_string(JSON.stringify(data))
+	var normal: Dictionary = JSON.parse_string(JSON.stringify(encode_big_ints(data)))
 	normal["checksum"] = checksum(normal)
 	# Écriture atomique sans secours : .tmp → relecture → renommage (ADR-0009)
 	var tmp := path("suspend.json.tmp")
@@ -282,8 +412,14 @@ func take_suspend(current_data_version: int, current_hash: String) -> Dictionary
 
 # --- Parties -----------------------------------------------------------------------------
 
+## Mutateurs de la partie en cours, gardés dans l'historique (GDD Mutateurs de partie R8). Aucune récompense liée.
+func set_match_mutators(ids: Array) -> void:
+	_current_mutators = ids.duplicate()
+
+
 func begin_match(seed: int, mode: String, hero: String) -> void:
 	_current_mode = mode
+	last_meta_report = {}
 	if not is_solo_mode(mode):
 		_current_match_id = ""
 		return   # multijoueur : ni marqueur ni statistique (GDD R8)
@@ -299,9 +435,17 @@ static func is_solo_mode(mode: String) -> bool:
 	return mode.begins_with(SOLO_MODE_PREFIX)
 
 
+## « Or gagné » de la partie qui se termine (GDD Monnaies & matériaux, règle 6) : annoncé par le MatchServer
+## juste avant `record_match`, qui l'ajoute à la statistique cumulée `stats.gold_earned`.
+func note_gold_earned(amount: int) -> void:
+	_pending_gold = maxi(amount, 0)
+
+
 ## result : "won", "lost" ou "abandoned". Enregistré une seule fois par partie (même `match_id`, CA-05).
+## `extra` : mesures de la partie pour la méta-progression (wave, max_streak, bosses_killed, best_boss_time,
+## respawns_used…) ; les clés inconnues sont ignorées.
 func record_match(result: String, duration: float, kills: int, level: int, seed: int, hero: String,
-		damage_dealt: int = 0) -> void:
+		damage_dealt: int = 0, extra: Dictionary = {}) -> void:
 	if not is_solo_mode(_current_mode):
 		return
 	if _current_match_id != "" and str(profile.get("last_match_id", "")) == _current_match_id:
@@ -324,17 +468,44 @@ func record_match(result: String, duration: float, kills: int, level: int, seed:
 	st["time_played"] = float(st["time_played"]) + duration
 	st["best_level"] = maxi(int(st["best_level"]), level)
 	st["damage_dealt"] = int(st.get("damage_dealt", 0)) + maxi(damage_dealt, 0)
+	st["gold_earned"] = int(st.get("gold_earned", 0)) + _pending_gold   # clé optionnelle, absente des anciens profils
+	_pending_gold = 0
+	_record_hero_stats(hero, result, duration, kills, level)
 	var history: Array = profile["history"]
 	history.push_front({"seed": seed, "hero": hero, "result": result, "duration": snappedf(duration, 0.1),
 		"kills": kills, "level": level, "mode": _current_mode, "damage_dealt": maxi(damage_dealt, 0),
-		"data_version": GameData.data_version,
+		"data_version": GameData.data_version, "mutators": _current_mutators.duplicate(),
 		"date": Time.get_datetime_string_from_system(true)})
 	while history.size() > history_size:
 		history.pop_back()
 	if _current_match_id != "":
 		profile["last_match_id"] = _current_match_id
+	# Méta-progression : PM, objectifs, rang, déblocages (aucune puissance — GDD Méta-progression F1, F2)
+	var run := extra.duplicate()
+	run.merge({"result": result, "hero": hero, "duration": duration, "kills": kills, "level": level,
+		"damage_dealt": damage_dealt}, true)
+	last_meta_report = MetaModel.apply_match(profile, run, GameData.get_domain("meta"))
+	history[0]["pm"] = int(last_meta_report["pm_gained"])
 	_clear_marker()
 	save("match_" + result)
+
+
+## Statistiques par héros (Tableau des records, GDD Menus & hub R5) : clé optionnelle `hero_stats`, absente des
+## profils plus anciens (lue comme vide, pas de migration nécessaire). Le taux de victoire est calculé à l'affichage.
+func _record_hero_stats(hero: String, result: String, duration: float, kills: int, level: int) -> void:
+	if hero == "":
+		return
+	var all: Dictionary = profile.get("hero_stats", {}) if typeof(profile.get("hero_stats")) == TYPE_DICTIONARY else {}
+	var h: Dictionary = all.get(hero, {"played": 0, "won": 0, "kills": 0, "best_time": 0.0, "best_level": 0})
+	h["played"] = int(h.get("played", 0)) + 1
+	h["kills"] = int(h.get("kills", 0)) + kills
+	h["best_level"] = maxi(int(h.get("best_level", 0)), level)
+	if result == "won":
+		h["won"] = int(h.get("won", 0)) + 1
+		if float(h.get("best_time", 0.0)) <= 0.0 or duration < float(h.get("best_time", 0.0)):
+			h["best_time"] = duration
+	all[hero] = h
+	profile["hero_stats"] = all
 
 
 func _clear_marker() -> void:
@@ -346,6 +517,11 @@ func _clear_marker() -> void:
 func _check_abandon() -> void:
 	var marker := path("match_in_progress.json")
 	if not FileAccess.file_exists(marker):
+		return
+	# R9 : seulement si aucune suspension VALIDE n'existe (arrêt entre l'écriture de suspend.json et
+	# l'effacement du marqueur) ; la reprise ou son refus décidera alors du sort de la partie.
+	if not _read_valid(path("suspend.json")).is_empty():
+		_clear_marker()
 		return
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(marker))
 	var info: Dictionary = data if typeof(data) == TYPE_DICTIONARY else {}

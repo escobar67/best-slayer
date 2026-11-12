@@ -1,0 +1,89 @@
+{
+	"schema_version": 1,
+	"_doc": "Mutateurs de partie (GDD Mutateurs de partie, n° 14). count_by_mode : [min, max] de mutateurs tirés par mode ([0, 0] = aucun). threat : menace de -2 à +2 ; la somme d'une partie reste dans [threat_min, threat_max]. scope : players | enemies | both (un modificateur peut porter son propre scope). hooks : crochets nommés lus par MatchServer, le directeur de vagues et l'habillage d'arène.",
+	"threat_min": -2,
+	"threat_max": 2,
+	"max_attempts": 8,
+	"count_by_mode": {
+		"complete": [1, 2],
+		"tranche": [1, 1]
+	},
+	"banner_delay": 0.6,
+	"banner_seconds": 6.0,
+	"neon_night": {
+		"ambient_mult": 0.75,
+		"sun_mult": 0.4,
+		"sky_mult": 0.25,
+		"exposure_mult": 0.9,
+		"fog_density_mult": 1.2,
+		"fog_darken": 0.45,
+		"visibility_floor": 0.3,
+		"hero_glow_energy": 1.4,
+		"hero_glow_range": 9.0,
+		"enemy_glow_energy": 1.6,
+		"enemy_glow_idle": 0.35,
+		"enemy_glow_range": 5.0
+	},
+	"mutators": {
+		"gravite_lunaire": {
+			"label": "Gravité Lunaire",
+			"desc": "Sauts et dash plus longs, chutes lentes.",
+			"weight": 10,
+			"threat": -1,
+			"incompatible": [],
+			"scope": "players",
+			"modifiers": [
+				{"stat": "gravity_mult", "layer": "mult", "value": 0.5},
+				{"stat": "jump_velocity_mult", "layer": "mult", "value": 1.2},
+				{"stat": "dash_speed_mult", "layer": "mult", "value": 1.25}
+			],
+			"hooks": {}
+		},
+		"sang_chaud": {
+			"label": "Sang Chaud",
+			"desc": "Chaque kill vous soigne de 2 % ; dégâts subis ×1,5.",
+			"weight": 10,
+			"threat": 1,
+			"incompatible": ["double_boss"],
+			"scope": "players",
+			"modifiers": [
+				{"stat": "damage_taken_mult", "layer": "add", "value": 0.5}
+			],
+			"hooks": {"on_kill_heal_pct": 0.02}
+		},
+		"nuit_neon": {
+			"label": "Nuit Néon",
+			"desc": "L'arène plonge dans le noir ; les ennemis luisent.",
+			"weight": 8,
+			"threat": 1,
+			"incompatible": [],
+			"scope": "both",
+			"modifiers": [],
+			"hooks": {"neon_night": 1}
+		},
+		"cadence_folle": {
+			"label": "Cadence Folle",
+			"desc": "Recharges −40 % pour tous, ennemis compris.",
+			"weight": 10,
+			"threat": 0,
+			"incompatible": [],
+			"scope": "both",
+			"modifiers": [
+				{"stat": "dash_cooldown_mult", "layer": "mult", "value": 0.6, "scope": "players"},
+				{"stat": "skill_cooldown_mult", "layer": "mult", "value": 0.6, "scope": "players"},
+				{"stat": "attack_cooldown_mult", "layer": "mult", "value": 0.6, "scope": "enemies"}
+			],
+			"hooks": {}
+		},
+		"double_boss": {
+			"label": "Double Boss",
+			"desc": "Deux boss à la fois, chacun à PV réduits.",
+			"weight": 6,
+			"threat": 2,
+			"incompatible": ["sang_chaud"],
+			"scope": "enemies",
+			"modifiers": [],
+			"hooks": {"boss_count": 2, "boss_health_mult": 0.6}
+		}
+	}
+}

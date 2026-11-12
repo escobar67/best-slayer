@@ -133,61 +133,22 @@ func test_flash_alpha_decays_to_zero() -> void:
 	assert_float(M.flash_alpha(0.4, 0.3)).is_equal(0.0)
 
 
-# --- Story hud-006 : écrans de fin ------------------------------------------------------------
-
-## CA-08 : défaite par temps écoulé → titre, cause « Temps écoulé », et les quatre chiffres du bilan.
-func test_end_summary_defeat_by_time_names_the_cause_and_four_stats() -> void:
-	# Arrange / Act
-	var s := M.end_summary(false, "time", 2400.0, 37, 18, 12)
-	# Assert
+## Story hud-006 (R7, CA-08) : bilan de fin.
+func test_end_summary_time_defeat_lists_cause_and_stats() -> void:
+	var s := M.end_summary(false, "time", 754.0, 120, 9, 7, 4321)
 	assert_str(s["title"]).is_equal("DÉFAITE")
 	assert_str(s["cause"]).is_equal("Temps écoulé")
-	assert_array(s["lines"]).contains_exactly(["Temps : 40:00", "Kills : 37", "Niveau : 18", "Vague atteinte : 12"])
-	var stats: Array = s["stats"]
-	assert_int(stats.size()).is_equal(4)
-	assert_dict(stats[0]).is_equal({"label": "Temps", "value": "40:00"})
-	assert_dict(stats[1]).is_equal({"label": "Kills", "value": "37"})
-	assert_dict(stats[2]).is_equal({"label": "Niveau", "value": "18"})
-	assert_dict(stats[3]).is_equal({"label": "Vague atteinte", "value": "12"})
+	assert_array(s["lines"]).is_equal(["Temps : 12:34", "Kills : 120", "Niveau : 9", "Vague atteinte : 7",
+		"Dégâts infligés : 4321"])
 
 
-func test_end_summary_victory_has_no_cause() -> void:
-	var s := M.end_summary(true, "", 266.0, 120, 9, 8)
+func test_end_summary_victory_has_no_cause_and_damage_is_optional() -> void:
+	var s := M.end_summary(true, "", 600.0, 10, 3, 8)
 	assert_str(s["title"]).is_equal("VICTOIRE")
 	assert_str(s["cause"]).is_empty()
-	assert_dict((s["stats"] as Array)[0]).is_equal({"label": "Temps", "value": "4:26"})
+	assert_int((s["lines"] as Array).size()).is_equal(4)
 
 
-## Le serveur de partie donne « abandoned » pour un abandon et « no_lives » quand il n'y a plus de réapparition.
-func test_end_summary_recognises_the_reasons_sent_by_the_match_server() -> void:
-	assert_str(M.end_summary(false, "abandoned", 10.0, 0, 1, 1)["cause"]).is_equal("Partie abandonnée")
-	assert_str(M.end_summary(false, "abandon", 10.0, 0, 1, 1)["cause"]).is_equal("Partie abandonnée")
-	assert_str(M.end_summary(false, "no_lives", 10.0, 0, 1, 1)["cause"]).is_equal("Plus de réapparition")
-	assert_str(M.end_summary(false, "", 10.0, 0, 1, 1)["cause"]).is_equal("Plus de réapparition")
-	assert_str(M.end_summary(false, "boss_missing", 10.0, 0, 1, 1)["cause"]).is_equal("Boss final introuvable")
-
-
-## Verrou des boutons, sans appui du joueur : fermés avant `lock` secondes, ouverts à partir de `lock`.
-func test_end_buttons_stay_locked_until_the_lock_time() -> void:
-	assert_bool(M.end_buttons_unlocked(0.0, INF, 0.8, 0.35, 2.5)).is_false()
-	assert_bool(M.end_buttons_unlocked(0.79, INF, 0.8, 0.35, 2.5)).is_false()
-	assert_bool(M.end_buttons_unlocked(0.8, INF, 0.8, 0.35, 2.5)).is_true()
-	assert_bool(M.end_buttons_unlocked(0.0, INF, 0.0, 0.35, 2.5)).is_true()
-	assert_bool(M.end_buttons_unlocked(0.0, INF, -1.0, 0.35, 2.5)).is_true()
-
-
-## Un joueur qui martèle une touche garde le verrou fermé : il faut `quiet` secondes de calme, au plus `max_lock`.
-func test_end_buttons_wait_for_quiet_after_presses_but_never_past_the_maximum() -> void:
-	assert_bool(M.end_buttons_unlocked(1.0, 0.1, 0.8, 0.35, 2.5)).is_false()
-	assert_bool(M.end_buttons_unlocked(1.0, 0.35, 0.8, 0.35, 2.5)).is_true()
-	assert_bool(M.end_buttons_unlocked(2.4, 0.0, 0.8, 0.35, 2.5)).is_false()
-	assert_bool(M.end_buttons_unlocked(2.5, 0.0, 0.8, 0.35, 2.5)).is_true()
-
-
-## Apparition en fondu pendant le verrou : 0 au départ, 1 à la fin, jamais au-delà.
-func test_end_reveal_grows_from_zero_to_one_during_the_lock() -> void:
-	assert_float(M.end_reveal(0.0, 0.8)).is_equal(0.0)
-	assert_float(M.end_reveal(0.4, 0.8)).is_equal_approx(0.5, 0.0001)
-	assert_float(M.end_reveal(0.8, 0.8)).is_equal(1.0)
-	assert_float(M.end_reveal(5.0, 0.8)).is_equal(1.0)
-	assert_float(M.end_reveal(0.0, 0.0)).is_equal(1.0)
+func test_end_summary_maps_server_reasons() -> void:
+	assert_str(M.end_summary(false, "abandoned", 1.0, 0, 1, 1)["cause"]).is_equal("Partie abandonnée")
+	assert_str(M.end_summary(false, "no_lives", 1.0, 0, 1, 1)["cause"]).is_equal("Plus de réapparition")

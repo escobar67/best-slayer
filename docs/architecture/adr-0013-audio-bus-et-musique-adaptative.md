@@ -90,6 +90,19 @@ SettingsService --> volumes linéaires par bus --> AudioServer
 - Toute nouvelle musique respecte `<thème>_<couche>` et la durée commune des couches (must).
 - Les fichiers `.import` restent versionnés avec les WAV (should).
 
+### Amendement du 2026-11-12 (epic Sons & musique, stories 001 à 005)
+- **Bus** : définis dans `res://default_bus_layout.tres` (généré par `tools/audio/make_bus_layout.gd`) : Master ← Musique,
+  Effets, **Voix**, Interface ; limiteur (`AudioEffectHardLimiter`) sur Master ; passe-bas sur Musique activé seulement
+  en pause. La création à l'exécution reste un repli. Les compensations `audio.json → buses` s'appliquent au volume des
+  sons (elles étaient écrasées par `Settings.apply_audio()`).
+- **Voix** : décisions dans le modèle pur `src/core/audio_voice_model.gd` (limites, vol de voix, variantes, anti-doublon,
+  atténuation F2, ducking).
+- **Musique** : `MusicModel.targets(phase, intensité, boss_id, héros_mort)` — l'intensité suit la formule F1 du GDD
+  (lissée sur 2 s) au lieu du seul nombre d'ennemis ; couches par seuils 0,35 / 0,7 ; fondus 1,5 s (couche) et 2 s
+  (thème). Fichiers `<thème>_<couche>.ogg|wav`, repli sur une piste unique `<thème>.ogg|wav`, puis sur l'arène.
+- **Ducking** : un événement marqué `duck` (`true` ou `"boss"`) baisse musique et P4 de `duck_db` (−4 dB) pendant sa durée.
+- Le point 8 (« effets non spatialisés ») est dépassé : les effets ont un panoramique 3D et une atténuation F2 calculée.
+
 ## Alternatives Considered
 
 ### Alternative 1: Une piste de musique par état

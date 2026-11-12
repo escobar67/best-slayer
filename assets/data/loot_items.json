@@ -152,7 +152,8 @@
 			"description": "Lance une lame de plus, en éventail.",
 			"special": "twin_boomerang",
 			"max_stacks": 3,
-			"hero": "fantassin"
+			"hero": "fantassin",
+			"kit": "skill"
 		},
 		{
 			"id": "finisher_explosif",
@@ -472,7 +473,8 @@
 			},
 			"family": "rempart_range_mult",
 			"hero": "breche",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "attack"
 		},
 		{
 			"id": "rempart_range_mult_epique",
@@ -484,7 +486,8 @@
 			},
 			"family": "rempart_range_mult",
 			"hero": "breche",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "attack"
 		},
 		{
 			"id": "seisme_radius_mult_super_rare",
@@ -496,7 +499,8 @@
 			},
 			"family": "seisme_radius_mult",
 			"hero": "breche",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "ultimate"
 		},
 		{
 			"id": "seisme_radius_mult_legendaire",
@@ -508,7 +512,8 @@
 			},
 			"family": "seisme_radius_mult",
 			"hero": "breche",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "ultimate"
 		},
 		{
 			"id": "rempart_guard_mult_rare",
@@ -520,7 +525,8 @@
 			},
 			"family": "rempart_guard_mult",
 			"hero": "breche",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
 		},
 		{
 			"id": "rempart_guard_mult_epique",
@@ -532,7 +538,8 @@
 			},
 			"family": "rempart_guard_mult",
 			"hero": "breche",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
 		},
 		{
 			"id": "blade_range_mult_rare",
@@ -544,7 +551,8 @@
 			},
 			"family": "blade_range_mult",
 			"hero": "fantassin",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
 		},
 		{
 			"id": "blade_range_mult_epique",
@@ -556,7 +564,8 @@
 			},
 			"family": "blade_range_mult",
 			"hero": "fantassin",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
 		},
 		{
 			"id": "blade_return_mult_rare",
@@ -568,7 +577,8 @@
 			},
 			"family": "blade_return_mult",
 			"hero": "fantassin",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
 		},
 		{
 			"id": "blade_return_mult_epique",
@@ -580,7 +590,8 @@
 			},
 			"family": "blade_return_mult",
 			"hero": "fantassin",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
 		},
 		{
 			"id": "braise_radius_mult_rare",
@@ -592,7 +603,8 @@
 			},
 			"family": "braise_radius_mult",
 			"hero": "severe",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
 		},
 		{
 			"id": "braise_radius_mult_epique",
@@ -604,7 +616,8 @@
 			},
 			"family": "braise_radius_mult",
 			"hero": "severe",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
 		},
 		{
 			"id": "braise_detonation_mult_super_rare",
@@ -616,7 +629,8 @@
 			},
 			"family": "braise_detonation_mult",
 			"hero": "severe",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
 		},
 		{
 			"id": "braise_detonation_mult_legendaire",
@@ -628,7 +642,8 @@
 			},
 			"family": "braise_detonation_mult",
 			"hero": "severe",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
 		},
 		{
 			"id": "anchor_time_mult_rare",
@@ -640,7 +655,8 @@
 			},
 			"family": "anchor_time_mult",
 			"hero": "demain_9",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
 		},
 		{
 			"id": "anchor_time_mult_epique",
@@ -652,7 +668,8 @@
 			},
 			"family": "anchor_time_mult",
 			"hero": "demain_9",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
 		},
 		{
 			"id": "echo_damage_mult_super_rare",
@@ -664,7 +681,8 @@
 			},
 			"family": "echo_damage_mult",
 			"hero": "demain_9",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "ultimate"
 		},
 		{
 			"id": "echo_damage_mult_legendaire",
@@ -676,7 +694,8 @@
 			},
 			"family": "echo_damage_mult",
 			"hero": "demain_9",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "ultimate"
 		},
 		{
 			"id": "runner_heal_mult_rare",
@@ -688,7 +707,8 @@
 			},
 			"family": "runner_heal_mult",
 			"hero": "demain_9",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "passive"
 		},
 		{
 			"id": "runner_heal_mult_epique",
@@ -700,7 +720,8 @@
 			},
 			"family": "runner_heal_mult",
 			"hero": "demain_9",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "passive"
 		},
 		{
 			"id": "runner_dash_refund_super_rare",
@@ -712,7 +733,8 @@
 			},
 			"family": "runner_dash_refund",
 			"hero": "demain_9",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
 		},
 		{
 			"id": "runner_dash_refund_legendaire",
@@ -724,7 +746,8 @@
 			},
 			"family": "runner_dash_refund",
 			"hero": "demain_9",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
 		},
 		{
 			"id": "ram_wave_mult_rare",
@@ -736,7 +759,8 @@
 			},
 			"family": "ram_wave_mult",
 			"hero": "breche",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "attack"
 		},
 		{
 			"id": "ram_wave_mult_epique",
@@ -748,7 +772,8 @@
 			},
 			"family": "ram_wave_mult",
 			"hero": "breche",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "attack"
 		},
 		{
 			"id": "crescent_count_epique",
@@ -760,7 +785,8 @@
 			},
 			"family": "crescent_count",
 			"hero": "severe",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "attack"
 		},
 		{
 			"id": "braise_interval_mult_rare",
@@ -772,7 +798,8 @@
 			},
 			"family": "braise_interval_mult",
 			"hero": "severe",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
 		},
 		{
 			"id": "braise_interval_mult_epique",
@@ -784,7 +811,8 @@
 			},
 			"family": "braise_interval_mult",
 			"hero": "severe",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
 		},
 		{
 			"id": "recall_cut_mult_rare",
@@ -796,7 +824,8 @@
 			},
 			"family": "recall_cut_mult",
 			"hero": "fantassin",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
 		},
 		{
 			"id": "recall_cut_mult_epique",
@@ -808,7 +837,18 @@
 			},
 			"family": "recall_cut_mult",
 			"hero": "fantassin",
-			"max_stacks": 2
+			"max_stacks": 2,
+			"kit": "skill"
+		},
+		{
+			"id": "tempete_elargie",
+			"name": "Tempête élargie",
+			"rarity": "epique",
+			"description": "La Tempête de ferraille projette 4 lames de plus (12 au lieu de 8).",
+			"special": "storm_blades",
+			"max_stacks": 1,
+			"hero": "fantassin",
+			"kit": "ultimate"
 		}
 	],
 	"special_params": {
@@ -837,6 +877,9 @@
 		},
 		"hourglass": {
 			"cooldown_cut": 0.5
+		},
+		"storm_blades": {
+			"blades_add": 4
 		}
 	},
 	"stat_labels": {
@@ -865,7 +908,8 @@
 		"vampire_kill": "Chaque kill te soigne.",
 		"twin_boomerang": "Une lame boomerang de plus.",
 		"finisher_blast": "Le 3e coup du combo explose.",
-		"hourglass": "Chaque kill réduit tes recharges."
+		"hourglass": "Chaque kill réduit tes recharges.",
+		"storm_blades": "La Tempête de ferraille projette plus de lames."
 	},
 	"unique_generator": {
 		"prefixes": [
@@ -1030,7 +1074,8 @@
 			"twin_boomerang": 3,
 			"finisher_blast": 5,
 			"last_breath": 8,
-			"hourglass": 8
+			"hourglass": 8,
+			"storm_blades": 5
 		},
 		"exempt": [
 			"plaques_blindage",
@@ -1043,7 +1088,8 @@
 		"fallback_item": "lame_aiguisee"
 	},
 	"special_heroes": {
-		"twin_boomerang": "fantassin"
+		"twin_boomerang": "fantassin",
+		"storm_blades": "fantassin"
 	},
 	"fallback_item": "coeur_robuste",
 	"power_budget": {
@@ -1082,7 +1128,8 @@
 			"twin_boomerang": 3,
 			"finisher_blast": 5,
 			"last_breath": 8,
-			"hourglass": 8
+			"hourglass": 8,
+			"storm_blades": 5
 		}
 	}
 }

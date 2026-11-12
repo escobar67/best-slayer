@@ -3,6 +3,7 @@
 	"id": "breche",
 	"name": "Brèche",
 	"role": "Rempart",
+	"role_id": "rempart",
 	"stats": {
 		"max_health": 165.0,
 		"move_speed": 5.9,
@@ -57,7 +58,14 @@
 		"windup": 0.48,
 		"guard_time": 0.0,
 		"knockback": 36.0,
-		"wave_time": 0.48
+		"wave_time": 0.48,
+		"gain_hit": 0.5,
+		"gain_kill": 1.0,
+		"gain_interrupt": 10.0,
+		"gain_per_5_damage_taken": 1.0,
+		"tags": [
+			"citadelle"
+		]
 	},
 	"passive": {
 		"name": "Acier résonant",
@@ -83,5 +91,11 @@
 		"radius": 4.3,
 		"fall_speed": 29.0,
 		"recover_ticks": 10
+	},
+	"balance": {
+		"_doc": "Rotation de référence F1 (GDD Héros & compétences) : touches de la compétence sur une cible par lancer et dégâts fixes en plus. Estimation à partir du kit, à remplacer par une mesure en jeu. Deux remparts qui convergent.",
+		"skill_hits_per_cast": 2,
+		"skill_bonus_per_cast": 0.0,
+		"control_bonus": 0.0
 	}
 }

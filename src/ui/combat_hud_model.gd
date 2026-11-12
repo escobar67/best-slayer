@@ -159,19 +159,18 @@ static func enemy_bar_visible(ratio: float, touched: bool, elite: bool, mode: St
 
 # --- Écrans de fin (R7) -------------------------------------------------------------------
 
-## Bilan de fin : {title, cause, lines: [String], stats: [{label, value}]}.
-## reason (motif du serveur de partie) : "time" (temps écoulé), "abandoned" / "abandon" (abandon volontaire),
-## "boss_missing" (scène du boss final absente : erreur de contenu), tout autre motif ("no_lives", "") = plus de
-## réapparition.
-## `stats` porte les mêmes informations que `lines`, séparées en libellé et valeur pour une mise en page en colonnes.
-static func end_summary(won: bool, reason: String, time_s: float, kills: int, level: int, wave: int) -> Dictionary:
+## Bilan de fin : {title, cause, lines: [String]}.
+## reason : "time" (temps écoulé), "lives" / "no_lives" / "" (plus de réapparitions), "abandon" / "abandoned".
+## `damage` < 0 : ligne des dégâts omise.
+static func end_summary(won: bool, reason: String, time_s: float, kills: int, level: int, wave: int,
+		damage: int = -1) -> Dictionary:
 	var title := _t("VICTOIRE") if won else _t("DÉFAITE")
 	var cause := ""
 	if not won:
 		match reason:
 			"time": cause = _t("Temps écoulé")
 			"abandon", "abandoned": cause = _t("Partie abandonnée")
-			"boss_missing": cause = _t("Boss final introuvable")
+			"boss_missing": cause = _t("Le boss n'a pas pu apparaître")
 			_: cause = _t("Plus de réapparition")
 	var lines: Array[String] = [
 		_t("Temps : %s") % format_clock(time_s),
@@ -179,32 +178,9 @@ static func end_summary(won: bool, reason: String, time_s: float, kills: int, le
 		_t("Niveau : %d") % level,
 		_t("Vague atteinte : %d") % wave,
 	]
-	var stats: Array[Dictionary] = [
-		{"label": _t("Temps"), "value": format_clock(time_s)},
-		{"label": _t("Kills"), "value": str(kills)},
-		{"label": _t("Niveau"), "value": str(level)},
-		{"label": _t("Vague atteinte"), "value": str(wave)},
-	]
-	return {"title": title, "cause": cause, "lines": lines, "stats": stats}
-
-
-## Verrou des écrans de fin (même principe que l'écran d'amélioration) : les boutons restent fermés au moins `lock`
-## secondes après l'affichage, PUIS tant que le joueur appuie encore (il faut `quiet` secondes sans appui), et jamais
-## plus de `max_lock` secondes au total. Un joueur qui martèle le saut ou l'attaque au moment de la fin ne relance
-## donc pas la partie avant d'avoir vu le bilan. `since_press` : secondes depuis le dernier appui (INF si aucun).
-static func end_buttons_unlocked(age: float, since_press: float, lock: float, quiet: float, max_lock: float) -> bool:
-	if age < maxf(lock, 0.0):
-		return false
-	if age >= max_lock:
-		return true
-	return since_press >= quiet
-
-
-## Avancement de l'apparition de l'écran de fin (0 → 1) pendant le verrou ; 1 tout de suite si le verrou est nul.
-static func end_reveal(age: float, lock: float) -> float:
-	if lock <= 0.0:
-		return 1.0
-	return clampf(age / lock, 0.0, 1.0)
+	if damage >= 0:
+		lines.append(_t("Dégâts infligés : %d") % damage)
+	return {"title": title, "cause": cause, "lines": lines}
 
 
 # --- Taille et opacité (R8) ---------------------------------------------------------------

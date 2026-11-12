@@ -1,0 +1,161 @@
+# Best Slayer — textes d'interface, français (langue de référence). ADR-0014 §3.
+# Clés stables « domaine.sens » ; paramètres positionnels %s / %d.
+# Première étape (2026-11-12) : menu pause, boîte de confirmation, indicateur de sauvegarde.
+msgid ""
+msgstr ""
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8-bit\n"
+
+msgid "pause.title"
+msgstr "PAUSE"
+
+msgid "pause.resume"
+msgstr "Reprendre"
+
+msgid "pause.options"
+msgstr "Options"
+
+msgid "pause.abandon"
+msgstr "Abandonner la partie"
+
+msgid "pause.back_to_hub"
+msgstr "Retour au hub (abandonne)"
+
+msgid "pause.quit"
+msgstr "Quitter le jeu"
+
+msgid "pause.abandon_title"
+msgstr "ABANDONNER ?"
+
+msgid "pause.abandon_warning"
+msgstr "La partie comptera comme une défaite."
+
+msgid "pause.abandon_yes"
+msgstr "Oui, abandonner"
+
+msgid "pause.abandon_no"
+msgstr "Non, continuer"
+
+msgid "pause.hub_confirm"
+msgstr "Retourner au hub ? La partie comptera comme une défaite."
+
+msgid "pause.hub_yes"
+msgstr "Oui, retour au hub"
+
+msgid "pause.suspend"
+msgstr "Suspendre et quitter"
+
+msgid "pause.suspend_later"
+msgstr "Suspendre — Disponible à la fin de la vague"
+
+msgid "confirm.ok"
+msgstr "Confirmer"
+
+msgid "confirm.cancel"
+msgstr "Annuler"
+
+msgid "save.icon_label"
+msgstr "Sauvegarde"
+
+msgid "save.failed"
+msgstr "La sauvegarde n'a pas pu être écrite (%s). Ta progression précédente est intacte ; le jeu réessaiera à la prochaine étape."
+
+msgid "options.hud_scale"
+msgstr "Taille du HUD"
+
+msgid "options.hud_opacity"
+msgstr "Opacité du HUD"
+
+# Méta-progression (GDD design/gdd/meta-progression.md) : écran de fin et Tableau des records.
+msgid "meta.pm_gained"
+msgstr "Maîtrise : +%d PM"
+
+msgid "meta.pm_capped"
+msgstr "Maîtrise : +%d PM (plafond de la partie atteint)"
+
+msgid "meta.objective_done"
+msgstr "◆ %s  (+%d PM)"
+
+msgid "meta.victory_bonus"
+msgstr "◆ Victoire  (+%d PM)"
+
+msgid "meta.no_objective"
+msgstr "Aucun objectif de maîtrise accompli cette fois."
+
+msgid "meta.unlocked"
+msgstr "Débloqué : %s"
+
+msgid "meta.kind_hero"
+msgstr "héros %s"
+
+msgid "meta.kind_title"
+msgstr "titre « %s »"
+
+msgid "meta.rank"
+msgstr "Rang %d"
+
+msgid "meta.rank_up"
+msgstr "Rang %d  →  Rang %d"
+
+msgid "meta.rank_progress"
+msgstr "%d / %d PM"
+
+msgid "meta.rank_max"
+msgstr "Rang maximal"
+
+msgid "meta.hub_rank"
+msgstr "Rang de maîtrise %d   ·   %d / %d PM"
+
+msgid "meta.hub_rank_max"
+msgstr "Rang de maîtrise %d (maximal)   ·   %d PM"
+
+msgid "meta.hub_objectives"
+msgstr "Objectifs de maîtrise actifs"
+
+msgid "meta.hub_objective"
+msgstr "◇ %s  (+%d PM)"
+
+msgid "meta.hub_recent"
+msgstr "Déblocages récents : %s"
+
+msgid "meta.hub_no_recent"
+msgstr "Aucun déblocage pour l'instant."
+
+msgid "meta.hub_title_equipped"
+msgstr "Titre : %s"
+
+msgid "meta.hub_title_none"
+msgstr "aucun"
+
+msgid "meta.hub_title_button"
+msgstr "Changer de titre"
+
+msgid "meta.locked"
+msgstr "Verrouillé — %s"
+
+msgid "meta.hub_title"
+msgstr "MAÎTRISE"
+
+msgid "meta.hub_open"
+msgstr "Objectifs et déblocages"
+
+msgid "meta.close"
+msgstr "Fermer"
+msgid "wallet.overflow"
+msgstr "Plafond atteint : +%d XP"
+
+msgid "wallet.sheet_title"
+msgstr "RESSOURCES"
+
+msgid "wallet.sheet_line"
+msgstr "%s :  %d / %d"
+
+msgid "wallet.tooltip"
+msgstr "%s — %s"
+msgid "mutators.banner_line"
+msgstr "Mutateur : %s — %s"
+
+msgid "mutators.sheet_none"
+msgstr "Mutateurs : aucun"
