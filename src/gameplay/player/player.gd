@@ -161,8 +161,12 @@ var _shake := 0.0
 var _body_mat: StandardMaterial3D
 var _slash_side := 1.0
 const SwordArc := preload("res://src/vfx/sword_arc.gd")
-const FantassinSword := preload("res://src/gameplay/player/fantassin_sword.gd")
+const WeaponAura := preload("res://src/vfx/weapon_aura.gd")
+const SWORD_MODEL := preload("res://assets/models/weapons/wpn_epee_fantassin.glb")
+## Énergie bleue de l'épée du Fantassin (trace des coups, aura de la lame)
+const SWORD_ENERGY := Color(0.22, 0.72, 1.0)
 var _sword_energy: StandardMaterial3D
+var _weapon_aura: ShaderMaterial
 var _sword_pulse: Tween
 ## Attaque en dash (« percée ») : le héros garde l'élan du dash et traverse les ennemis
 var _strike_ticks_left := 0
@@ -215,6 +219,7 @@ func _ready() -> void:
 		visual.name = "Model"
 		body.add_child(visual)
 		_model_mats = Toon.stylize(visual, {"outline": 0.006 if hero_id == "severe" else 0.009, "rim": 0.38, "brightness": 1.1 if hero_id == "severe" else 1.0})
+		_attach_weapon_auras(visual)
 		if hero_id == "severe":
 			_roster_kit.setup_crescents(visual)
 		$DashTrail.set_model(visual, Roster.COLORS[hero_id])
@@ -1312,26 +1317,62 @@ func add_item(item: Dictionary) -> void:
 
 # --- Feedback ("juice") --------------------------------------------------------
 
-## Conserve l'attache de la main et la garde du modèle animé.
+## Remplace la lame du modèle animé par l'épée d'énergie (`wpn_epee_fantassin.glb`, même attache de main droite :
+## +Y vers la pointe, poignée à l'origine) et lui ajoute son aura bleue.
 func _fit_sword(model: Node) -> void:
+	var source := SWORD_MODEL.instantiate()
+	var blade := source.find_child("Epee", true, false) as MeshInstance3D
+	if blade == null and source is MeshInstance3D:
+		blade = source as MeshInstance3D
 	for mi: MeshInstance3D in model.find_children("Epee*", "MeshInstance3D", true, false):
-		var source := mi.mesh as ArrayMesh
-		if source == null or source.get_surface_count() < 4:
-			continue
-		mi.mesh = FantassinSword.build(source)
-		mi.set_surface_override_material(0, null)
-		mi.set_surface_override_material(1, null)
-		_sword_energy = mi.get_active_material(1) as StandardMaterial3D
+		if blade == null:
+			break
+		mi.mesh = blade.mesh
+		for surface in mi.get_surface_override_material_count():
+			mi.set_surface_override_material(surface, null)
+		_sword_energy = (blade.mesh.surface_get_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
+		_sword_energy.emission_energy_multiplier = SWORD_GLOW_REST
+		mi.set_surface_override_material(0, _sword_energy)
+		_weapon_aura = WeaponAura.attach(mi, WeaponAura.BLADE)
+	source.free()
+
+
+## Auras des armes des héros du roster : voile violet des remparts de Brèche, flammes des croissants de Sévère.
+func _attach_weapon_auras(visual: Node3D) -> void:
+	match hero_id:
+		"breche":
+			for wall_name in ["RempartL", "RempartR"]:
+				var wall := visual.find_child(wall_name, true, false) as MeshInstance3D
+				if wall != null:
+					var stone := wall.get_surface_override_material(0) as BaseMaterial3D
+					if stone != null:
+						stone.albedo_color = Color(0.8, 0.78, 0.76)  # l'ivoire garde son relief sous l'éclairage de l'arène
+					var aura := WeaponAura.attach(wall, WeaponAura.RAMPART)
+					if _weapon_aura == null:
+						_weapon_aura = aura
+					else:
+						wall.get_node("Aura").material_override = _weapon_aura
+		"severe":
+			for piece: MeshInstance3D in visual.find_children("Fragment*", "MeshInstance3D", true, false):
+				var flame := WeaponAura.attach(piece, WeaponAura.FLAME)
+				if _weapon_aura == null:
+					_weapon_aura = flame
+				else:
+					piece.get_node("Aura").material_override = _weapon_aura
+
+
+const SWORD_GLOW_REST := 1.5
 
 
 func _pulse_sword(strength: float) -> void:
+	WeaponAura.pulse(self, _weapon_aura, 0.6 + strength * 0.42, 0.34)
 	if _sword_energy == null:
 		return
 	if _sword_pulse:
 		_sword_pulse.kill()
 	_sword_energy.emission_energy_multiplier = strength
 	_sword_pulse = create_tween()
-	_sword_pulse.tween_property(_sword_energy, "emission_energy_multiplier", 1.9, 0.26)
+	_sword_pulse.tween_property(_sword_energy, "emission_energy_multiplier", SWORD_GLOW_REST, 0.3)
 
 
 ## Mémorise le sens du coup ; l'arc est affiché au premier tick actif (synchro avec l'impact de l'animation).
@@ -1344,6 +1385,7 @@ func _show_sword_arc() -> void:
 	var accent: Color = Roster.COLORS[hero_id]
 	if hero_id != "fantassin":
 		var side := Vector3(_attack_dir.z, 0.0, -_attack_dir.x)
+		WeaponAura.pulse(self, _weapon_aura, 2.6 if _is_finisher() else 1.9, 0.4)
 		match hero_id:
 			"breche":
 				for sign_side in [-1.0, 1.0]:
@@ -1362,14 +1404,18 @@ func _show_sword_arc() -> void:
 						origin + _attack_dir * 1.65 - Vector3.UP * 0.25, Color(shoe_light, 0.82), 0.13, 0.15)
 		return
 	_pulse_sword(5.8 if _return_cut else (4.8 if _is_finisher() else 3.7))
+	# Éclats d'énergie arrachés à la lame dans le sens du coup
+	var sweep := Vector3(_attack_dir.z, 0.0, -_attack_dir.x) * _slash_side
+	ImpactSparks.spawn(get_parent(), origin + _attack_dir * attack_range * 0.7 + Vector3.UP * 0.1,
+			(_attack_dir + sweep * 0.8).normalized(), SWORD_ENERGY.lightened(0.35), 9 if _is_finisher() else 5, 6.5, 0.24, 0.8)
 	if _special_kind == "dash":
 		SwordArc.spawn(get_parent(), origin, _attack_dir, 2.4, 55.0, 1.0, -8.0,
-				1.08 if _return_cut else 0.7, 0.32 if _return_cut else 0.22, accent)
+				1.08 if _return_cut else 0.7, 0.32 if _return_cut else 0.22, SWORD_ENERGY)
 	elif _is_finisher():
-		SwordArc.spawn(get_parent(), origin + Vector3(0, 0.2, 0), _attack_dir, attack_range + 0.6, 75.0, 1.0, 30.0, 1.3, 0.32, accent)
+		SwordArc.spawn(get_parent(), origin + Vector3(0, 0.2, 0), _attack_dir, attack_range + 0.6, 75.0, 1.0, 30.0, 1.3, 0.32, SWORD_ENERGY)
 	else:
 		SwordArc.spawn(get_parent(), origin, _attack_dir, attack_range, attack_half_angle_deg, _slash_side,
-				24.0 * _slash_side, 1.14 if _return_cut else 0.9, 0.32 if _return_cut else 0.27, accent)
+				24.0 * _slash_side, 1.14 if _return_cut else 0.9, 0.32 if _return_cut else 0.27, SWORD_ENERGY)
 
 
 func _update_body_rotation(delta: float, input_dir: Vector3) -> void:

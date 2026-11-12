@@ -169,6 +169,29 @@ static func nova(parent: Node, pos: Vector3, radius: float, color: Color, bolts 
 		beam(parent, pos + Vector3(0.0, 0.25, 0.0) + dir * 0.4, pos + Vector3(0.0, 0.15, 0.0) + dir * radius, color, duration)
 
 
+## Bouffée de flamme : halo additif qui monte, rétrécit et s'éteint (traînée des croissants de Sévère).
+static func flame(parent: Node, pos: Vector3, color: Color, size := 0.4, duration := 0.32) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	_n += 1
+	var puff := MeshInstance3D.new()
+	puff.mesh = QuadMesh.new()
+	var mat := _additive_material()
+	mat.albedo_texture = _radial_texture()
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.albedo_color = color
+	puff.material_override = mat
+	puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(puff)
+	puff.global_position = pos + Vector3((_h(_n, 6) - 0.5) * 0.12, 0.0, (_h(_n, 7) - 0.5) * 0.12)
+	puff.scale = Vector3.ONE * size * (0.8 + 0.5 * _h(_n, 8))
+	var tween := puff.create_tween().set_parallel()
+	tween.tween_property(puff, "global_position:y", puff.global_position.y + 0.35 + 0.25 * _h(_n, 9), duration)
+	tween.tween_property(puff, "scale", Vector3.ONE * size * 0.15, duration).set_ease(Tween.EASE_IN)
+	tween.tween_property(mat, "albedo_color:a", 0.0, duration).set_ease(Tween.EASE_IN)
+	tween.chain().tween_callback(puff.queue_free)
+
+
 # --- Outils internes ----------------------------------------------------------------------
 
 static var _n := 0

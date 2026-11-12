@@ -122,6 +122,19 @@
   capture `production/qa/evidence/evenement-marchand-etal-2026-11-12.png`. Reste : Faille Instable, Convoi Écrasé,
   flèche d'intérêt, son d'apparition, équilibrage des prix en jeu.
 
+- 2026-11-12 soir (Claude, branche `claude/2026-11-12-armes-heros`, PR #5, partie de `main` à `cfe5fec` après fusion de la PR #4) :
+  **armes des héros** d'après le GLB fourni par Juan David (`assets/models/weapons/source/armes_raw.glb` : un seul maillage de
+  290 000 triangles). `tools/blender/build_weapons.py` sépare les quatre objets, recolore la texture par zone (cyan du croissant →
+  flamme, gemmes des remparts → violet, épée inchangée), calcule une carte d'émission, décime et recuit une texture 1024 par arme :
+  `wpn_epee_fantassin.glb` (7 000 triangles), `wpn_remparts_breche.glb` (2 × 8 000), `wpn_croissant_severe.glb` (3 200).
+  Intégration : `player.gd` > `_fit_sword` (remplace la lame procédurale, `fantassin_sword.gd` supprimé), `chr_breche.tscn`,
+  `chr_severe.tscn`. Effets : `src/vfx/weapon_aura.gd` + `assets/shaders/weapon_aura.gdshader` (aura bleue de la lame, violette des
+  remparts, flammes des croissants, flambée à chaque coup), `src/vfx/sword_arc.gd` + `assets/shaders/slash_arc.gdshader` (trace
+  bleue striée avec aileron vertical), `fx.gd` > `flame` (traînée des croissants). Aucune donnée d'équilibrage modifiée.
+  Captures `production/qa/evidence/arme-*-2026-11-12.png` (`tools/qa/capture_weapons.gd`). Les sons n'ont pas été touchés
+  (les banques Sonniss ne sont pas dans le dépôt). Les prototypes `wpn_*_prototype.glb` restent mais ne sont plus utilisés.
+  À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
+
 ## Prochaine étape
 - Tester une partie complète avec chacun des quatre héros pour ajuster le rythme, les ressources de forge et la difficulté des boss après cette intégration.
 - Les anciens tests en attente sont tous réactivés dans `tests/` ; détails et captures dans `production/qa/integration-gameplay-2026-11-11.md`.
