@@ -79,8 +79,10 @@ func test_elite_reward_guarantees_ferrite_and_wallet_survives_a_restore() -> voi
 	server.reward_forge(3, false)
 	assert_int(server.forge_state()["gold"]).is_equal(42)
 	var saved: Dictionary = server.snapshot()
+	# L'ennemi normal lâche parfois une ferrite (4,2 %, selon la graine) : on compare à la ferrite détenue avant l'Élite
+	var ferrite_before := int(server.forge_state()["ferrite"])
 	server.reward_forge(3, true)
-	assert_int(server.forge_state()["ferrite"]).is_equal(2)
+	assert_int(server.forge_state()["ferrite"]).is_equal(ferrite_before + 1)
 	assert_int(server.forge_state()["gold"]).is_equal(56)
 	server.restore(saved)
 	assert_int(server.forge_state()["ferrite"]).is_greater_equal(1)
