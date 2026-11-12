@@ -51,6 +51,15 @@ static func pact_allowed(kept: float, cost: float, altar: Dictionary) -> bool:
 	return kept * (1.0 - cost) >= float(altar.get("health_floor", 0.5)) - 0.0001
 
 
+## Plancher sans limite de nombre de pactes : le pacte est permis tant que les PV max ACTUELS, après le sacrifice,
+## restent au moins à `health_floor` × PV max de base du héros. Les PV max regagnés en cours de partie (objets,
+## niveaux) rouvrent donc d'autres pactes.
+## Exemple (plancher 0,5, base 100) : 50,4 PV max, pacte de 30 % → 35,3 < 50, refusé ;
+## avec +40 PV max d'objets (90,4) → 63,3 ≥ 50, accepté.
+static func pact_allowed_hp(current_max: float, base_max: float, cost: float, altar: Dictionary) -> bool:
+	return current_max * (1.0 - cost) >= float(altar.get("health_floor", 0.5)) * base_max - 0.0001
+
+
 ## Part des PV max gardée après `pacts_done` pactes (produit des 1 − coût successifs).
 static func kept_after(pacts_done: int, altar: Dictionary) -> float:
 	var kept := 1.0

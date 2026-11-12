@@ -61,6 +61,11 @@ victoire méritée ou une défaite dont on comprend la cause, et l'envie immédi
    préférence ; alternative écartée : survivre jusqu'à un chrono)*.
 5. **Mort en solo : vies limitées.** Le joueur dispose de **2 réapparitions** par partie (données). À la mort, il
    réapparaît après un court délai à un point sûr ; à la mort suivant la dernière réapparition, **défaite**.
+5b. **Difficulté choisie au lancement** *(décision 2026-11-12)* : Normal (2 réapparitions, réglage de référence),
+   Difficile (1 réapparition, budget ×1,4, plafond d'ennemis vivants ×1,35, PV ×1,15, dégâts ×1,2) et Cauchemar
+   (**une seule vie**, budget ×2, plafond ×1,8 — toujours ≤ 60 —, PV ×1,25, dégâts ×1,35, donc une marée d'ennemis dès
+   la vague 1). Les boss ne changent pas. Données : `arena_waves.json` → `difficulties` ; la difficulté est sauvegardée
+   avec une partie suspendue.
 6. **Mort en coop : temps de réapparition, sans vies.** Un héros mort réapparaît après un délai qui augmente avec le
    temps de partie ; **défaite si toute l'équipe est morte en même temps**.
 7. **Mort en PVP : temps de réapparition croissant** (comme dans LoL), sans vies ; la partie se joue sur les objectifs.

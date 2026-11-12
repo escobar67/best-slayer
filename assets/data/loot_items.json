@@ -156,6 +156,19 @@
 			"kit": "skill"
 		},
 		{
+			"id": "blade_count_epique",
+			"name": "Lame de renfort",
+			"rarity": "epique",
+			"description": "Le Fantassin lance une lame boomerang de plus, en éventail. Sans limite.",
+			"stats": {
+				"blade_count_add": 1
+			},
+			"family": "blade_count",
+			"hero": "fantassin",
+			"max_stacks": 0,
+			"kit": "skill"
+		},
+		{
 			"id": "finisher_explosif",
 			"name": "Finisher Explosif",
 			"rarity": "epique",
@@ -1260,6 +1273,7 @@
 			"ram_wave_mult": 0.09,
 			"braise_interval_mult": -0.08,
 			"crescent_count_add": 0.2,
+			"blade_count_add": 0.2,
 			"recall_cut_mult": 0.18,
 			"ember_count_add": 0.5,
 			"shard_count_add": 1.0,

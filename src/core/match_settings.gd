@@ -6,6 +6,8 @@ var mode := "complete"
 ## 0 = graine aléatoire
 var seed := 0
 var hero := "fantassin"
+## Niveau de difficulté (arena_waves.json → difficulties) : "normal", "difficile" ou "cauchemar".
+var difficulty := "normal"
 ## Partie suspendue à reprendre (rempli par le menu principal)
 var resume := {}
 ## Mutateurs de la prochaine partie (GDD Mutateurs de partie) : "auto" = tirage à la graine selon

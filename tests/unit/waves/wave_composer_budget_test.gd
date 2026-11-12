@@ -37,10 +37,12 @@ func _sum(d: Dictionary) -> float:
 	return t
 
 
+## F1 + F1b : 12 + 1,3 × (w − 1) + 0,05 × max(w − 6, 0)².
 func test_budget_waves_1_8_20_solo_matches_f1() -> void:
 	assert_float(WaveComposer.budget(1, cfg)).is_equal_approx(12.0, 0.001)
-	assert_float(WaveComposer.budget(8, cfg)).is_equal_approx(21.1, 0.001)
-	assert_float(WaveComposer.budget(20, cfg)).is_equal_approx(36.7, 0.001)
+	assert_float(WaveComposer.budget(6, cfg)).is_equal_approx(18.5, 0.001)
+	assert_float(WaveComposer.budget(8, cfg)).is_equal_approx(21.3, 0.001)
+	assert_float(WaveComposer.budget(20, cfg)).is_equal_approx(46.5, 0.001)
 
 
 func test_compose_1000_waves_10_spends_budget_within_shares() -> void:

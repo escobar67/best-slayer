@@ -9,9 +9,18 @@ const GameRng := preload("res://src/core/game_rng.gd")
 const EPS := 0.0001
 
 
-## F1 — budget de la vague `w` avant multiplicateurs (vague spéciale, coop).
+## F1 — budget de la vague `w` avant multiplicateurs (vague spéciale, coop), avec la montée de fin de partie
+## F1b : + `budget_growth_late` × d², d = w − `late_from_wave` (0 avant). Exemple (12 ; 1,3 ; 0,05 ; dès 6) :
+## vague 8 → 21,3 ; vague 20 → 46,5.
 static func budget(w: int, cfg: Dictionary) -> float:
-	return float(cfg.get("budget_base", 12.0)) + float(cfg.get("budget_growth", 1.3)) * float(w - 1)
+	return float(cfg.get("budget_base", 12.0)) + float(cfg.get("budget_growth", 1.3)) * float(w - 1) \
+			+ float(cfg.get("budget_growth_late", 0.0)) * late_square(w, cfg)
+
+
+## d² de la montée de fin de partie : d = vagues au-delà de `late_from_wave` (0 avant).
+static func late_square(w: int, cfg: Dictionary) -> float:
+	var d := maxi(w - int(cfg.get("late_from_wave", 999)), 0)
+	return float(d * d)
 
 
 ## F7 — M(N) = 1 + k × (N − 1), N borné à 1 au minimum.
@@ -39,9 +48,19 @@ static func cost_of(type_id: String, types_cfg: Dictionary) -> float:
 	return float((types_cfg.get(type_id, {}) as Dictionary).get("cost", 1.0))
 
 
-## R12 — multiplicateur de PV d'un ennemi apparu à la vague `w` (Élites comprises, avant leur propre ×).
+## R12 — multiplicateur de PV d'un ennemi apparu à la vague `w` (Élites comprises, avant leur propre ×) :
+## 1 + croissance × (w − 1) + `health_growth_late` × d² (F1b), puis × `enemy_health_mult` de la difficulté.
 static func health_multiplier(w: int, cfg: Dictionary) -> float:
-	return 1.0 + float(cfg.get("health_growth_per_wave", 0.12)) * float(maxi(w, 1) - 1)
+	var growth := 1.0 + float(cfg.get("health_growth_per_wave", 0.12)) * float(maxi(w, 1) - 1) \
+			+ float(cfg.get("health_growth_late", 0.0)) * late_square(w, cfg)
+	return growth * float(cfg.get("enemy_health_mult", 1.0))
+
+
+## F8 — multiplicateur des dégâts d'un ennemi (hors boss) apparu à la vague `w` :
+## (1 + `damage_growth_per_wave` × (w − 1)) × `enemy_damage_mult` de la difficulté. Exemple (0,04) : vague 20 → 1,76.
+static func damage_multiplier(w: int, cfg: Dictionary) -> float:
+	return (1.0 + float(cfg.get("damage_growth_per_wave", 0.0)) * float(maxi(w, 1) - 1)) \
+			* float(cfg.get("enemy_damage_mult", 1.0))
 
 
 ## F3 — espérance d'Élites (hors bonus des vagues spéciales) ; 0 avant `elite_from_wave`.

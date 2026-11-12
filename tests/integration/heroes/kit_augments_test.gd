@@ -32,8 +32,7 @@ func after_test() -> void:
 func _practice(id: String, distance: float) -> Array:
 	var menu := Menu.instantiate()
 	_root.add_child(menu)
-	menu._preview_hero(id)
-	menu._confirm_hero.pressed.emit()
+	menu._select_hero(id)
 	var hub := Hub.instantiate()
 	_root.add_child(hub)
 	var hero: CharacterBody3D = hub.player

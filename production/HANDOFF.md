@@ -12,6 +12,19 @@
 
 ## Fait
 
+- 2026-11-12 nuit, suite (Claude, branche `claude/2026-11-12-difficulte-et-lancement`, PR #8, partie de la PR #7 qui
+  contient la #6, commits poussés) : **éclats d'obsidienne de Sévère** (maillage procédural fin et facetté,
+  `src/vfx/obsidian_shard.gd`, `severe.json` > `crescent_shape` ; lueur de braise `WeaponAura.OBSIDIAN` ; plus de fumée :
+  traînes en filets `Fx.streak`). **Fantassin** : carte épique « Lame de renfort » (`blade_count_add`, sans limite),
+  éventail borné à ±75° (`HeroKit.blade_fan_*`). **Autel du Pacte sans limite de nombre** : plancher jugé sur les PV max
+  actuels face aux PV max de base (`EventRules.pact_allowed_hp`). **Difficulté** : montée de fin de partie F1b (budget et
+  PV quadratiques dès la vague 6) et F8 (dégâts des ennemis +4 %/vague, boss exclus) ; niveaux Normal / Difficile /
+  Cauchemar (`arena_waves.json` > `difficulties`, `difficulty_rules.gd`, Cauchemar = une seule vie, ×2 ennemis).
+  **Lancement** : « Lancer une partie » ouvre un écran héros + mode + difficulté + graine (`main_menu.gd`) ; la Porte de
+  l'Arène du hub propose aussi la difficulté. `data_version` 8. Captures `production/qa/evidence/lancement-*`
+  (`tools/qa/capture_difficulte_lancement.gd`). À regarder en jeu : ressenti des vagues 12-20 et du Cauchemar, lisibilité
+  des éclats depuis la caméra de jeu.
+
 - 2026-11-12 nuit (Claude, branche `claude/2026-11-12-forge-et-armes`, PR #7, contient la PR #6, commits poussés) :
   **Sévère sans limite de projectiles** (croissants, flammèches, tessons) ; croissants en orbite autour d'elle en chaîne
   façon Irelia (`severe_crescents.gd` > `orbit_point`, `severe.json` > `orbit`), combo en deux volées + finisher quel

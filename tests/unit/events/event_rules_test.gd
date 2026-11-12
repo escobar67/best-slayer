@@ -110,3 +110,12 @@ func test_merchant_stock_respects_ranges_and_is_seeded() -> void:
 			cursed_count += 1
 	assert_int(cursed_count).is_between(70, 130)
 
+
+
+## Pactes sans limite de nombre : le plancher se juge sur les PV max actuels, face aux PV max de base du héros.
+func test_pact_floor_follows_current_max_health() -> void:
+	# 3 pactes sur 100 PV : 50,4 PV max ; un 4e pacte (30 %) descendrait à 35,3 < 50
+	assert_bool(EventRules.pact_allowed_hp(50.4, 100.0, 0.30, ALTAR)).is_false()
+	# des PV max regagnés en cours de partie rouvrent l'autel
+	assert_bool(EventRules.pact_allowed_hp(90.4, 100.0, 0.30, ALTAR)).is_true()
+	assert_bool(EventRules.pact_allowed_hp(100.0, 100.0, 0.10, ALTAR)).is_true()

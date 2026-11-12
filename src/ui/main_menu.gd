@@ -1,7 +1,8 @@
 extends Control
 ## Menu principal (GDD Menus & hub — première version 2D, le hub 3D viendra ensuite).
-## Partie complète (20 vagues, boss à 10 et 20 min, boss final) · Tranche rapide (8 vagues + boss) ·
-## graine facultative (code BS-… ou texte libre) · statistiques du profil · options (remapping, vidéo, audio) · quitter.
+## « Lancer une partie » ouvre l'écran de lancement : héros, mode (Partie complète · Tranche rapide), difficulté
+## (Normal · Difficile · Cauchemar, `arena_waves.json` → difficulties) et graine facultative (code BS-… ou texte libre),
+## puis « Lancer ». Aussi : reprise d'une partie suspendue, hub, statistiques du profil, options, quitter.
 
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const SeedCode := preload("res://src/core/seed_code.gd")
@@ -10,6 +11,8 @@ const GameData := preload("res://src/core/game_data.gd")
 const LaunchModel := preload("res://src/core/launch_model.gd")
 const MetaModel := preload("res://src/core/meta_model.gd")
 const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
+const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
+const ObsidianShard := preload("res://src/vfx/obsidian_shard.gd")
 
 var _resume_button: Button
 const OptionsMenu := preload("res://src/ui/options_menu.gd")
@@ -38,7 +41,11 @@ var _preview_model: Node3D
 var _preview_id := "fantassin"
 var _preview_angle := 0.0
 var _preview_yaw := 0.0
-var _confirm_hero: Button
+var _launch_button: Button
+var _launch_mode := "complete"
+var _mode_buttons := {}
+var _difficulty_buttons := {}
+var _difficulty_info: Label
 var _preview_frame: SubViewportContainer
 var _preview_art: TextureRect
 
@@ -86,29 +93,12 @@ func _ready() -> void:
 		var info: Dictionary = ProfileService.suspend_info()
 		_resume_button = _button(LaunchModel.resume_label(info), _resume)
 		box.add_child(_resume_button)
-	_hero_button = _button(_hero_button_text(), func() -> void:
-		_main_box.hide()
-		_roster_panel.show()
-		_preview_hero(MatchSettings.hero)
-		_roster_choices.get_child(Roster.IDS.find(MatchSettings.hero)).grab_focus())
+	# « Lancer une partie » : le héros, le mode et la difficulté se choisissent ensuite, sur un seul écran
+	_hero_button = _button(tr("menu.new_game"), _open_launch)
 	box.add_child(_hero_button)
 	box.add_child(_button("Entrer dans le hub", func() -> void: get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")))
-	box.add_child(_button("Partie complète  —  20 vagues, 3 boss", func() -> void: _play("complete")))
-	box.add_child(_button("Tranche rapide  —  8 vagues, 1 boss", func() -> void: _play("tranche")))
 	box.add_child(_button("Explorer la Cour des Astres Morts", func() -> void:
 		get_tree().change_scene_to_file("res://src/levels/astres_morts/cour_des_astres_morts.tscn")))
-	var seed_row := HBoxContainer.new()
-	seed_row.add_child(_label("Graine :", 18, Color.WHITE))
-	_seed_edit = LineEdit.new()
-	_seed_edit.placeholder_text = "vide = au hasard (code BS-… ou un mot)"
-	_seed_edit.custom_minimum_size = Vector2(260, 38)
-	_seed_edit.add_theme_font_size_override("font_size", 14)
-	_seed_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	seed_row.add_child(_seed_edit)
-	box.add_child(seed_row)
-	_seed_error = _label("", 16, Color(1, 0.4, 0.35))
-	_seed_error.visible = false
-	box.add_child(_seed_error)
 	var bottom_row := HBoxContainer.new()
 	bottom_row.add_theme_constant_override("separation", 8)
 	for b: Button in [_button("Options", func() -> void:
@@ -140,49 +130,103 @@ func _ready() -> void:
 
 func _build_roster_panel(center: CenterContainer) -> void:
 	_roster_panel = VBoxContainer.new()
-	_roster_panel.add_theme_constant_override("separation", 12)
+	_roster_panel.add_theme_constant_override("separation", 8)
 	center.add_child(_roster_panel)
-	var roster_title := _label("CHOISIR UN HÉROS", 56, Color(0.92, 0.92, 0.96))
+	var roster_title := _label(tr("menu.launch_title"), 40, Color(0.92, 0.92, 0.96))
 	roster_title.theme_type_variation = &"HeaderLabel"
 	_roster_panel.add_child(roster_title)
 	var content := HBoxContainer.new()
-	content.add_theme_constant_override("separation", 20)
+	content.add_theme_constant_override("separation", 18)
 	_roster_panel.add_child(content)
 	_roster_choices = VBoxContainer.new()
 	_roster_choices.add_theme_constant_override("separation", 8)
 	content.add_child(_roster_choices)
+	var hero_group := ButtonGroup.new()
 	for id: String in Roster.IDS:
 		var data := Roster.data(id)
 		var title := "%s\n%s" % [data.get("name", id), data.get("role", "")]
-		var button := _button(title, _preview_hero.bind(id))
+		var button := _button(title, _select_hero.bind(id))
 		button.custom_minimum_size = Vector2(240, 63)
+		button.toggle_mode = true
+		button.button_group = hero_group
 		button.add_theme_color_override("font_color", Roster.COLORS[id])
 		_roster_choices.add_child(button)
-	_build_preview(content)
+	var middle := VBoxContainer.new()
+	content.add_child(middle)
+	_build_preview(middle)
+	_preview_info = _label("", 15, Color(0.85, 0.88, 0.94))
+	middle.add_child(_preview_info)
 	var concept_toggle := CheckButton.new()
 	concept_toggle.text = "Voir la planche 2D"
 	concept_toggle.toggled.connect(func(show_art: bool) -> void:
 		_preview_frame.visible = not show_art
 		_preview_art.visible = show_art)
-	_roster_panel.add_child(concept_toggle)
-	_preview_info = _label("", 17, Color(0.85, 0.88, 0.94))
-	_roster_panel.add_child(_preview_info)
+	middle.add_child(concept_toggle)
+	content.add_child(_build_launch_settings())
 	var actions := HBoxContainer.new()
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	actions.add_theme_constant_override("separation", 10)
 	_roster_panel.add_child(actions)
-	_confirm_hero = _button("Choisir", func() -> void: _choose_hero(_preview_id))
-	_confirm_hero.custom_minimum_size.x = 350
-	actions.add_child(_confirm_hero)
-	var back := _button("Retour", _close_roster)
+	_launch_button = _button("", func() -> void: _play(_launch_mode))
+	_launch_button.custom_minimum_size.x = 520
+	actions.add_child(_launch_button)
+	var back := _button(tr("menu.back"), _close_roster)
 	back.custom_minimum_size.x = 130
 	actions.add_child(back)
 	_roster_panel.hide()
 
 
-func _build_preview(parent: HBoxContainer) -> void:
+## Colonne de droite de l'écran de lancement : mode, difficulté (avec sa description) et graine.
+func _build_launch_settings() -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	column.custom_minimum_size.x = 340
+	column.add_child(_label(tr("menu.mode"), 18, Color(0.95, 0.85, 0.6)))
+	var mode_group := ButtonGroup.new()
+	for mode: String in LaunchModel.MODES:
+		var b := _button(LaunchModel.MODES[mode], _set_mode.bind(mode))
+		b.custom_minimum_size = Vector2(340, 40)
+		b.add_theme_font_size_override("font_size", 15)
+		b.toggle_mode = true
+		b.button_group = mode_group
+		column.add_child(b)
+		_mode_buttons[mode] = b
+	column.add_child(_label(tr("menu.difficulty"), 18, Color(0.95, 0.85, 0.6)))
+	var waves: Dictionary = GameData.get_domain("arena_waves")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	column.add_child(row)
+	var difficulty_group := ButtonGroup.new()
+	for id: String in DifficultyRules.ids(waves):
+		var b := _button(str(DifficultyRules.level(waves, id).get("label", id)), _set_difficulty.bind(id))
+		b.custom_minimum_size = Vector2(0, 40)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 15)
+		b.toggle_mode = true
+		b.button_group = difficulty_group
+		row.add_child(b)
+		_difficulty_buttons[id] = b
+	_difficulty_info = _label("", 14, Color(0.82, 0.84, 0.9))
+	_difficulty_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_difficulty_info.custom_minimum_size = Vector2(340, 40)
+	column.add_child(_difficulty_info)
+	column.add_child(_label(tr("menu.seed"), 16, Color.WHITE))
+	_seed_edit = LineEdit.new()
+	_seed_edit.placeholder_text = tr("menu.seed_hint")
+	_seed_edit.custom_minimum_size = Vector2(340, 36)
+	_seed_edit.add_theme_font_size_override("font_size", 14)
+	column.add_child(_seed_edit)
+	_seed_error = _label("", 15, Color(1, 0.4, 0.35))
+	_seed_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_seed_error.custom_minimum_size.x = 340
+	_seed_error.visible = false
+	column.add_child(_seed_error)
+	return column
+
+
+func _build_preview(parent: BoxContainer) -> void:
 	var stage := Control.new()
-	stage.custom_minimum_size = Vector2(315, 300)
+	stage.custom_minimum_size = Vector2(300, 270)
 	parent.add_child(stage)
 	_preview_frame = SubViewportContainer.new()
 	_preview_frame.stretch = true
@@ -244,6 +288,10 @@ func _preview_hero(id: String) -> void:
 	var motion := _preview_model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if motion != null and motion.has_animation("Idle") and not motion.is_playing():
 		motion.play("Idle")
+	if _preview_id == "severe":   # mêmes éclats d'obsidienne qu'en jeu, à la place des cornes du modèle
+		var pieces := _preview_model.find_children("Fragment*", "MeshInstance3D", true, false)
+		for i in pieces.size():
+			(pieces[i] as MeshInstance3D).mesh = ObsidianShard.build(i, Roster.data("severe").get("crescent_shape", {}))
 	_preview_yaw = PI if _preview_id == "fantassin" else 0.0
 	_preview_angle = 0.0
 	_preview_model.rotation.y = _preview_yaw
@@ -263,11 +311,7 @@ func _preview_hero(id: String) -> void:
 	var skill: Dictionary = data.get("skill", {})
 	_preview_info.text = "%s  ·  %d PV  ·  %.1f m/s\n%s" % [data.get("name", id),
 			int(stats.get("max_health", 0)), float(stats.get("move_speed", 0)), skill.get("name", "Lame boomerang")]
-	_confirm_hero.text = "Choisir %s" % data.get("name", id)
-	# Méta-progression : un héros verrouillé (meta.json > unlock_all_heroes = false) montre son défi
-	_confirm_hero.disabled = _hero_locked(id)
-	if _confirm_hero.disabled:
-		_confirm_hero.text = tr("meta.locked") % MetaModel.hero_challenge_label(id, GameData.get_domain("meta"))
+	_refresh_launch()
 
 
 func _process(delta: float) -> void:
@@ -276,21 +320,75 @@ func _process(delta: float) -> void:
 		_preview_model.rotation.y = _preview_yaw + sin(_preview_angle) * 0.52
 
 
-func _hero_button_text() -> String:
-	return "Choisir un héros  —  %s" % Roster.data(MatchSettings.hero).get("name", "Le Fantassin Rouillé")
+## Ouvre l'écran de lancement sur le héros, le mode et la difficulté de la dernière partie.
+func _open_launch() -> void:
+	_main_box.hide()
+	_roster_panel.show()
+	_set_mode(_launch_mode)
+	_set_difficulty(DifficultyRules.resolve(GameData.get_domain("arena_waves"), str(MatchSettings.difficulty)))
+	_select_hero(MatchSettings.hero)
+	_roster_choices.get_child(Roster.IDS.find(_preview_id)).grab_focus()
 
 
 func _hero_locked(id: String) -> bool:
 	return MetaModel.hero_locked(id, ProfileService.profile.get("unlocks", []), GameData.get_domain("meta"))
 
 
-func _choose_hero(id: String) -> void:
-	if _hero_locked(id):
+## Montre le héros et, s'il est débloqué, le retient pour la partie (même mémoire que le Vestiaire du hub).
+func _select_hero(id: String) -> void:
+	_preview_hero(id)
+	(_roster_choices.get_child(Roster.IDS.find(_preview_id)) as Button).set_pressed_no_signal(true)
+	var hero_buttons := {}
+	for i in Roster.IDS.size():
+		hero_buttons[Roster.IDS[i]] = _roster_choices.get_child(i)
+	_mark(hero_buttons, _preview_id)
+	if _hero_locked(_preview_id):
 		return
-	MatchSettings.hero = Roster.valid_id(id)
-	ProfileService.select_hero(MatchSettings.hero)   # même mémoire que le Vestiaire du hub
-	_hero_button.text = _hero_button_text()
-	_close_roster()
+	MatchSettings.hero = _preview_id
+	ProfileService.select_hero(MatchSettings.hero)
+	_refresh_launch()
+
+
+func _set_mode(mode: String) -> void:
+	_launch_mode = mode if LaunchModel.MODES.has(mode) else "complete"
+	(_mode_buttons[_launch_mode] as Button).set_pressed_no_signal(true)
+	_mark(_mode_buttons, _launch_mode)
+	_refresh_launch()
+
+
+func _set_difficulty(id: String) -> void:
+	var waves: Dictionary = GameData.get_domain("arena_waves")
+	MatchSettings.difficulty = DifficultyRules.resolve(waves, id)
+	if _difficulty_buttons.has(MatchSettings.difficulty):
+		(_difficulty_buttons[MatchSettings.difficulty] as Button).set_pressed_no_signal(true)
+	_mark(_difficulty_buttons, MatchSettings.difficulty)
+	_difficulty_info.text = str(DifficultyRules.level(waves, MatchSettings.difficulty).get("sub", ""))
+	_refresh_launch()
+
+
+## Bouton « Lancer » : héros, mode et difficulté retenus ; désactivé (avec le défi) pour un héros verrouillé.
+func _refresh_launch() -> void:
+	if _launch_button == null:
+		return
+	if _hero_locked(_preview_id):
+		_launch_button.disabled = true
+		_launch_button.text = tr("meta.locked") % MetaModel.hero_challenge_label(_preview_id, GameData.get_domain("meta"))
+		return
+	var waves: Dictionary = GameData.get_domain("arena_waves")
+	_launch_button.disabled = false
+	_launch_button.text = tr("menu.launch") % [Roster.data(_preview_id).get("name", _preview_id),
+			str(DifficultyRules.level(waves, str(MatchSettings.difficulty)).get("label", ""))]
+
+
+## Sélection lisible sans la couleur seule : losange devant le choix retenu, texte doré.
+func _mark(buttons: Dictionary, selected: String) -> void:
+	for id: String in buttons:
+		var b: Button = buttons[id]
+		var base := str(b.get_meta("label", b.text))
+		b.set_meta("label", base)
+		b.text = ("◆  " + base) if id == selected else base
+		for key in ["font_pressed_color", "font_hover_pressed_color"]:
+			b.add_theme_color_override(key, Color(1.0, 0.86, 0.5))
 
 
 func _close_roster() -> void:

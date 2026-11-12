@@ -179,6 +179,9 @@ msgstr "Armure par coup encaissé en garde"
 msgid "sheet.shards"
 msgstr "Tessons projetés par le finisher"
 
+msgid "sheet.blades"
+msgstr "Lames boomerang lancées"
+
 msgid "sheet.embers"
 msgstr "Flammèches par pulsation du sceau"
 
@@ -263,3 +266,30 @@ msgstr "Mutation appliquée."
 
 msgid "forge.resume"
 msgstr "Reprendre la partie"
+
+msgid "menu.new_game"
+msgstr "Lancer une partie"
+
+msgid "menu.launch_title"
+msgstr "NOUVELLE PARTIE"
+
+msgid "menu.back"
+msgstr "Retour"
+
+msgid "menu.mode"
+msgstr "Mode"
+
+msgid "menu.difficulty"
+msgstr "Difficulté"
+
+msgid "menu.seed"
+msgstr "Graine (facultative)"
+
+msgid "menu.seed_hint"
+msgstr "vide = au hasard (code BS-… ou un mot)"
+
+msgid "menu.launch"
+msgstr "Lancer  —  %s · %s"
+
+msgid "hub.difficulty"
+msgstr "Difficulté :"
