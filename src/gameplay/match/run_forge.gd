@@ -9,25 +9,13 @@ const DropTables := preload("res://src/gameplay/economy/drop_tables.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const GameRng := preload("res://src/core/game_rng.gd")
 
-const MAX_RANK := 5
-const MUTATION_RANK := 2
-const SECOND_MUTATION_RANK := 4
-const MUTATION_GOLD := 75
-const AUGMENT_GOLD := [100, 150]
-const AUGMENT_FERRITE := [3, 5]
-const AUGMENTS := {
-	"fantassin": {"label": "Coup de rappel", "effect": "+30 % de bonus par cran", "stat": &"recall_cut_mult", "layer": "add", "step": 0.30},
-	"breche": {"label": "Portée des remparts", "effect": "+15 % par cran", "stat": &"rempart_range_mult", "layer": "add", "step": 0.15},
-	"severe": {"label": "Croissant supplémentaire", "effect": "+1 lancer par cran · limite totale de 4",
-		"stat": &"crescent_count_add", "layer": "flat", "step": 1.0},
-	"demain_9": {"label": "Aller-retour", "effect": "+15 % de recharge du dash récupérée par cran",
-		"stat": &"runner_dash_refund", "layer": "flat", "step": 0.15},
-}
-const DAMAGE_PER_RANK := 0.10
-const SPEED_BONUS := 0.20
-const SKILL_COOLDOWN := 0.80
-const MUTATIONS := ["tranchant", "resonance"]
+const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
+
+## Forge de l'arme (GDD Monnaies & matériaux, « Forge de l'arme ») : chaque héros a ses voies (`forge.json`), chaque
+## achat monte une voie d'un rang et le rang de l'arme est leur somme. Les mutations (or + os) restent communes.
+## Actions : "track:<id>" (voie du héros) ou le nom d'une mutation ("tranchant", "resonance").
 const SOURCE := "forge:arme"
+const TRACK_PREFIX := "track:"
 
 ## Portefeuille du héros (partagé avec `MatchServer.wallet(slot)`).
 var wallet: Wallet
@@ -46,9 +34,15 @@ var bones: int:
 		return wallet.amount("bones")
 	set(value):
 		wallet.set_amount("bones", value)
-var rank := 0
+## Rang par voie : {"rallonge": 2, ...}. Le rang de l'arme est leur somme.
+var tracks: Dictionary = {}
 var mutations: Array[String] = []
-var augment_rank := 0
+var rank: int:
+	get:
+		var total := 0
+		for id: String in tracks:
+			total += int(tracks[id])
+		return total
 
 
 func _init(shared_wallet: Wallet = null) -> void:
@@ -70,71 +64,110 @@ func reward_short_wave(wave: int) -> Dictionary:
 	return wallet.earn(DropTables.roll(GameData.get_domain("currencies"), "short_wave", {"wave": wave}, null))
 
 
-func upgrade_cost() -> int:
-	return ceili(40.0 * pow(1.6, rank))
+static func config() -> Dictionary:
+	return GameData.get_domain("forge")
 
 
-func refusal(action: String) -> String:
-	if action == "upgrade":
-		if rank >= MAX_RANK:
-			return "Rang maximal"
-		return _missing_resources(upgrade_cost(), rank + 1, ferrite, "ferrite")
-	if action == "augment":
-		if augment_rank >= AUGMENT_GOLD.size():
-			return "Augmentations achetées"
-		var required_rank := 2 + 2 * augment_rank
-		if rank < required_rank:
-			return "Arme +%d requise" % required_rank
-		return _missing_resources(AUGMENT_GOLD[augment_rank], AUGMENT_FERRITE[augment_rank], ferrite, "ferrite")
-	if not MUTATIONS.has(action):
+static func max_rank() -> int:
+	return int(config().get("max_rank", 7))
+
+
+## Arme et voies d'un héros : {"weapon": nom, "tracks": [{id, label, desc, stats, max}]} ({} si inconnu).
+static func hero_forge(hero_id: String) -> Dictionary:
+	return (config().get("heroes", {}) as Dictionary).get(hero_id, {})
+
+
+static func track_def(hero_id: String, track_id: String) -> Dictionary:
+	for track: Dictionary in hero_forge(hero_id).get("tracks", []):
+		if str(track.get("id", "")) == track_id:
+			return track
+	return {}
+
+
+## Coût du rang suivant de l'arme (le premier achat est le rang 0) : or = ceil(base × croissance^r), ferrite = r + 1.
+## Exemple avec les valeurs livrées (40, ×1,4) : rang 0 → 40 or + 1 ferrite ; rang 2 → 79 or + 3 ferrite.
+static func cost_at(next_rank: int) -> Dictionary:
+	var cost: Dictionary = config().get("cost", {})
+	return {"gold": ceili(float(cost.get("gold_base", 40)) * pow(float(cost.get("gold_growth", 1.4)), next_rank)),
+		"ferrite": next_rank + 1}
+
+
+func next_cost() -> Dictionary:
+	return cost_at(rank)
+
+
+func track_rank(track_id: String) -> int:
+	return int(tracks.get(track_id, 0))
+
+
+## Raison du refus d'une action pour `hero_id` ("" = possible).
+func refusal(action: String, hero_id: String = "") -> String:
+	if action.begins_with(TRACK_PREFIX):
+		var track := track_def(hero_id, action.trim_prefix(TRACK_PREFIX))
+		if track.is_empty():
+			return "Service inconnu"
+		if rank >= max_rank():
+			return "Arme au rang maximal"
+		if track_rank(str(track["id"])) >= int(track.get("max", 3)):
+			return "Voie au maximum"
+		var cost := next_cost()
+		return wallet.refusal({"gold": int(cost["gold"]), "ferrite": int(cost["ferrite"])})
+	var mutation_cfg: Dictionary = config().get("mutations", {})
+	if not (mutation_cfg.get("list", {}) as Dictionary).has(action):
 		return "Service inconnu"
 	if mutations.has(action):
 		return "Mutation active"
-	var required_rank := MUTATION_RANK if mutations.is_empty() else SECOND_MUTATION_RANK
+	var ranks: Array = mutation_cfg.get("ranks", [2, 4])
+	var required_rank := int(ranks[mini(mutations.size(), ranks.size() - 1)])
 	if rank < required_rank:
 		return "Arme +%d requise" % required_rank
-	return _missing_resources(MUTATION_GOLD, 1, bones, "os de rouille")
+	return wallet.refusal({"gold": int(mutation_cfg.get("gold", 75)), "bones": int(mutation_cfg.get("bones", 1))})
 
 
-func _missing_resources(gold_cost: int, material_cost: int, _balance: int, material: String) -> String:
-	return wallet.refusal({"gold": gold_cost, ("bones" if material == "os de rouille" else "ferrite"): material_cost})
-
-
-func purchase(action: String) -> String:
-	var reason := refusal(action)
+func purchase(action: String, hero_id: String = "") -> String:
+	var reason := refusal(action, hero_id)
 	if reason != "":
 		return reason
-	if action == "upgrade":
-		gold -= upgrade_cost()
-		ferrite -= rank + 1
-		rank += 1
-	elif action == "augment":
-		gold -= AUGMENT_GOLD[augment_rank]
-		ferrite -= AUGMENT_FERRITE[augment_rank]
-		augment_rank += 1
+	if action.begins_with(TRACK_PREFIX):
+		var cost := next_cost()
+		gold -= int(cost["gold"])
+		ferrite -= int(cost["ferrite"])
+		var id := action.trim_prefix(TRACK_PREFIX)
+		tracks[id] = track_rank(id) + 1
 	else:
-		gold -= MUTATION_GOLD
-		bones -= 1
+		var mutation_cfg: Dictionary = config().get("mutations", {})
+		gold -= int(mutation_cfg.get("gold", 75))
+		bones -= int(mutation_cfg.get("bones", 1))
 		mutations.append(action)
 	return ""
 
 
+## Applique la forge au bloc de stats du héros (source unique `forge:arme`, remplacée à chaque appel).
 func apply(block: RefCounted, hero_id: String) -> void:
 	block.remove_source(SOURCE)
-	if rank > 0:
-		block.add_modifier(&"damage_mult", "add", rank * DAMAGE_PER_RANK, SOURCE)
-	if mutations.has("tranchant"):
-		block.add_modifier(&"attack_speed_mult", "add", SPEED_BONUS, SOURCE)
-	if mutations.has("resonance"):
-		block.add_modifier(&"skill_cooldown_mult", "mult", SKILL_COOLDOWN, SOURCE)
-	var augment: Dictionary = AUGMENTS.get(hero_id, {})
-	if augment_rank > 0 and augment.has("stat"):
-		block.add_modifier(augment["stat"], augment["layer"], augment["step"] * augment_rank, SOURCE)
+	for track: Dictionary in hero_forge(hero_id).get("tracks", []):
+		var ranks := track_rank(str(track["id"]))
+		if ranks > 0:
+			add_stats(block, track.get("stats", {}), ranks)
+	var listed: Dictionary = (config().get("mutations", {}) as Dictionary).get("list", {})
+	for branch in mutations:
+		add_stats(block, (listed.get(branch, {}) as Dictionary).get("stats", {}), 1)
+
+
+## Ajoute `times` fois des stats exprimées en clés d'objet (couche add/flat : valeur × fois ; mult : valeur^fois).
+static func add_stats(block: RefCounted, item_stats: Dictionary, times: int) -> void:
+	for key: String in item_stats:
+		var target := StatCatalog.item_target(key)
+		if target.is_empty():
+			continue
+		var value := float(item_stats[key])
+		var total := pow(value, times) if str(target["layer"]) == "mult" else value * times
+		block.add_modifier(StringName(str(target["stat"])), str(target["layer"]), total, SOURCE)
 
 
 func snapshot() -> Dictionary:
-	return {"gold": gold, "ferrite": ferrite, "bones": bones, "rank": rank, "mutations": mutations.duplicate(),
-		"augment_rank": augment_rank, "wallet": wallet.snapshot()}
+	return {"gold": gold, "ferrite": ferrite, "bones": bones, "rank": rank, "tracks": tracks.duplicate(),
+		"mutations": mutations.duplicate(), "wallet": wallet.snapshot()}
 
 
 func restore(data: Dictionary) -> void:
@@ -145,10 +178,21 @@ func restore(data: Dictionary) -> void:
 	gold = int(data.get("gold", start.get("gold", 0)))
 	ferrite = int(data.get("ferrite", start.get("ferrite", 0)))
 	bones = int(data.get("bones", bones))
-	rank = clampi(int(data.get("rank", 0)), 0, MAX_RANK)
-	augment_rank = clampi(int(data.get("augment_rank", data.get("crescent_rank", 0))), 0, mini(rank / 2, AUGMENT_GOLD.size()))
+	tracks.clear()
+	var budget := max_rank()
+	var saved: Dictionary = data.get("tracks", {})
+	var ids: Array = saved.keys()
+	ids.sort()
+	for id in ids:
+		var ranks := clampi(int(saved[id]), 0, budget)
+		if ranks > 0:
+			tracks[str(id)] = ranks
+			budget -= ranks
 	mutations.clear()
+	var mutation_cfg: Dictionary = config().get("mutations", {})
+	var listed: Dictionary = mutation_cfg.get("list", {})
+	var required: Array = mutation_cfg.get("ranks", [2, 4])
 	for branch in data.get("mutations", [data.get("mutation", "")]):
-		if MUTATIONS.has(branch) and not mutations.has(branch) \
-				and rank >= (MUTATION_RANK if mutations.is_empty() else SECOND_MUTATION_RANK):
+		if listed.has(branch) and not mutations.has(branch) \
+				and rank >= int(required[mini(mutations.size(), required.size() - 1)]):
 			mutations.append(branch)

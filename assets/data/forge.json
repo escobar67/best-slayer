@@ -1,0 +1,161 @@
+{
+	"schema_version": 1,
+	"_doc": "Forge de l'arme (Vulcain 2.0), par héros. Chaque achat monte une voie d'un rang ; le rang de l'arme est la somme des voies. Coût du prochain rang r (0 = premier) : or = ceil(gold_base × gold_growth^r), ferrite = r + 1. Les stats d'une voie utilisent les clés d'objet (item_stat_map de stats.json) et se cumulent par rang. Mutations : or + os de rouille, débloquées aux rangs d'arme `ranks`.",
+	"max_rank": 7,
+	"cost": {
+		"gold_base": 40,
+		"gold_growth": 1.4
+	},
+	"mutations": {
+		"gold": 75,
+		"bones": 1,
+		"ranks": [
+			2,
+			4
+		],
+		"list": {
+			"tranchant": {
+				"label": "Tranchant",
+				"stats": {
+					"attack_speed_mult": 0.2
+				}
+			},
+			"resonance": {
+				"label": "Résonance",
+				"stats": {
+					"skill_cooldown_mult_x": 0.8
+				}
+			}
+		}
+	},
+	"heroes": {
+		"fantassin": {
+			"weapon": "Épée d’énergie",
+			"tracks": [
+				{
+					"id": "rallonge",
+					"label": "Rallonge d’énergie",
+					"desc": "Une lame d’énergie prolonge l’épée : le combo porte plus loin.",
+					"stats": {
+						"sword_reach_mult": 0.1
+					},
+					"max": 3
+				},
+				{
+					"id": "lame",
+					"label": "Lame boomerang affûtée",
+					"desc": "La lame boomerang frappe plus fort.",
+					"stats": {
+						"skill_damage_mult": 0.25
+					},
+					"max": 3
+				},
+				{
+					"id": "rappel",
+					"label": "Coup de rappel",
+					"desc": "Le coup armé par le rappel de la lame frappe plus fort.",
+					"stats": {
+						"recall_cut_mult": 0.3
+					},
+					"max": 3
+				}
+			]
+		},
+		"breche": {
+			"weapon": "Remparts impériaux",
+			"tracks": [
+				{
+					"id": "blindage",
+					"label": "Blindage des remparts",
+					"desc": "Plus d’armure : Brèche encaisse mieux et, par Acier résonant, frappe plus fort.",
+					"stats": {
+						"armor": 10
+					},
+					"max": 3
+				},
+				{
+					"id": "arches",
+					"label": "Arches télescopiques",
+					"desc": "Les remparts lancés vont plus loin.",
+					"stats": {
+						"rempart_range_mult": 0.12
+					},
+					"max": 3
+				},
+				{
+					"id": "garde",
+					"label": "Garde résonante",
+					"desc": "La garde stocke plus d’impact pour le lancer suivant.",
+					"stats": {
+						"rempart_guard_mult": 0.25
+					},
+					"max": 3
+				}
+			]
+		},
+		"severe": {
+			"weapon": "Croissants d’obsidienne",
+			"tracks": [
+				{
+					"id": "croissant",
+					"label": "Croissant supplémentaire",
+					"desc": "Un croissant de plus tourne autour de Sévère et part avec ses volées.",
+					"stats": {
+						"crescent_count_add": 1
+					},
+					"max": 7
+				},
+				{
+					"id": "tessons",
+					"label": "Gerbe de tessons",
+					"desc": "Le finisher projette un tesson de plus.",
+					"stats": {
+						"shard_count_add": 1
+					},
+					"max": 4
+				},
+				{
+					"id": "braise",
+					"label": "Cœur de braise",
+					"desc": "La détonation du Sceau de braise frappe plus fort.",
+					"stats": {
+						"braise_detonation_mult": 0.25
+					},
+					"max": 3
+				}
+			]
+		},
+		"demain_9": {
+			"weapon": "Talons temporels",
+			"tracks": [
+				{
+					"id": "appui",
+					"label": "Nouvel appui",
+					"desc": "Le retour sur une cible marquée rend une part de la recharge du dash.",
+					"stats": {
+						"runner_dash_refund": 0.15
+					},
+					"max": 3
+				},
+				{
+					"id": "echo",
+					"label": "Écho prolongé",
+					"desc": "Les échos de l’ultime frappent plus fort.",
+					"stats": {
+						"echo_damage_mult": 0.2
+					},
+					"max": 3
+				},
+				{
+					"id": "tempo",
+					"label": "Mesure d’avance",
+					"desc": "Chaque coup de Contretemps qui touche raccourcit la recharge de l’Aller-retour.",
+					"stats": {
+						"kick_cooldown_cut": 0.1
+					},
+					"max": 3
+				}
+			]
+		}
+	}
+}
