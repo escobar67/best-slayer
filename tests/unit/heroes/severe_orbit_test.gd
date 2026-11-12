@@ -10,10 +10,12 @@ func _orbit() -> Dictionary:
 	return Roster.data("severe")["orbit"]
 
 
-func test_volleys_split_any_number_of_crescents_in_two() -> void:
-	assert_array(SevereCrescents.volley_split(2)).is_equal([1, 1])
-	assert_array(SevereCrescents.volley_split(5)).is_equal([3, 2])
-	assert_array(SevereCrescents.volley_split(40)).is_equal([20, 20])
+## Un clic = un croissant : ils partent dans l'ordre de la chaîne, à gauche puis à droite en alternance.
+func test_crescents_alternate_left_and_right() -> void:
+	var sides: Array = []
+	for slot in 5:
+		sides.append(SevereCrescents.throw_side(slot))
+	assert_array(sides).is_equal([0, 1, 0, 1, 0])
 
 
 func test_orbit_is_deterministic() -> void:

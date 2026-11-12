@@ -223,9 +223,11 @@ Décisions prises avec ce lot (à valider au ressenti) :
 **Sévère : croissants sans limite, en orbite (décision du créateur, 2026-11-12).** Aucune limite de projectiles :
 croissants, flammèches et tessons s'empilent sans plafond (cartes, forge). Au repos, les croissants tournent autour
 d'elle en chaîne, les uns derrière les autres, sur des motifs qui s'enchaînent toutes les 3,4 s : au-dessus des
-épaules, autour de la taille, en vague (inspiration : les lames d'Irelia). Le combo garde trois clics quel que soit
-leur nombre : 1re moitié, 2e moitié (chaque volée part en file, 0,045 s entre deux croissants), puis l'écart du
-finisher (+8 dégâts par croissant au-delà de deux). Les traînées s'espacent quand ils sont nombreux, pour garder un
+épaules, autour de la taille, en vague (inspiration : les lames d'Irelia). **Un clic gauche lance un croissant**
+(révisé le 2026-11-12, demande du créateur ; avant : deux volées de la moitié chacune), dans l'ordre de la chaîne, à
+gauche puis à droite en alternance, chaque paire un peu plus écartée ; quand tous sont partis, le clic suivant les
+écarte (finisher, +8 dégâts par croissant au-delà de deux). Ceux déjà lancés restent en place tant qu'on continue de
+cliquer. Les traînées s'espacent quand ils sont nombreux, pour garder un
 coût d'affichage borné. Valeurs : `severe.json` > `orbit`, `attack.volley_stagger`, `attack.finisher_bonus_per_extra`.
 
 **Sévère : éclats d'obsidienne (décision du créateur, 2026-11-12).** Les croissants ne sont plus de grosses cornes

@@ -239,39 +239,38 @@ func test_severe_finisher_consumes_her_braise_zone() -> void:
 	assert_int(kit._zone_left).is_equal(0)
 
 
-## 2026-11-12 : nombre de croissants sans limite. Le combo garde trois clics : 1re moitié, 2e moitié, finisher.
-func test_severe_extra_crescents_leave_in_two_volleys_before_the_finisher() -> void:
+## 2026-11-12 : un clic gauche lance UN croissant ; le finisher vient quand tous sont partis.
+func test_severe_each_click_throws_one_crescent_before_the_finisher() -> void:
 	var scene := await _practice("severe", 6.4)
 	var hero = scene[0]
 	var moves = hero._roster_kit.crescents
 	hero.set_forged_crescents(2)
 	assert_int(moves._fragments.size()).is_equal(4)
 	_tick_hero(hero, 0, 24)
-	for i in 2:
-		assert_int(moves.next_step()).is_equal(i)
+	for i in 4:
+		assert_int(moves.next_step()).is_equal(i % 2)
 		_tick_hero(hero, InputFrame.ATTACK, 17)
+		var out := 0
+		for f in moves._fragments:
+			if f.phase != 0:  # Phase.ORBIT
+				out += 1
+		assert_int(out).is_equal(i + 1)
 	assert_int(moves.next_step()).is_equal(2)
 	_tick_hero(hero, InputFrame.ATTACK, 42)
 	assert_int(scene[1]._last).is_equal(50)
 	assert_int(moves.next_step()).is_equal(0)
 
 
-func test_severe_ten_crescents_still_take_three_clicks_and_leave_one_after_the_other() -> void:
+func test_severe_ten_crescents_take_ten_clicks_then_the_finisher() -> void:
 	var scene := await _practice("severe", 6.4)
 	var hero = scene[0]
 	var moves = hero._roster_kit.crescents
 	hero.set_forged_crescents(8)
 	assert_int(moves.count()).is_equal(10)
 	_tick_hero(hero, 0, 24)
-	_tick_hero(hero, InputFrame.ATTACK, 1)
-	_tick_hero(hero, 0, 13)
-	# la volée part en file : le 1er croissant est déjà loin, le 5e attend encore son tour dans la chaîne
-	var first: Vector3 = moves._fragments[0].mesh.global_position - hero.global_position
-	assert_float(Vector2(first.x, first.z).length()).is_greater(1.6)
-	assert_float(moves._fragments[4].elapsed).is_less(0.0)
-	_tick_hero(hero, 0, 16)
-	assert_int(moves.next_step()).is_equal(1)
-	_tick_hero(hero, InputFrame.ATTACK, 24)
+	for i in 10:
+		assert_int(moves.next_step()).is_equal(i % 2)
+		_tick_hero(hero, InputFrame.ATTACK, 17)
 	assert_int(moves.next_step()).is_equal(2)
 	_tick_hero(hero, InputFrame.ATTACK, 60)
 	assert_int(scene[1]._last).is_equal(34 + 8 * 8)
