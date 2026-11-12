@@ -42,3 +42,8 @@ enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg")
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+
+[internationalization]
+
+locale/translations=PackedStringArray("res://assets/i18n/fr.po")
+locale/fallback="fr"

@@ -49,7 +49,7 @@ func _build() -> void:
 	_icon_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_icon_box)
 	var label := Label.new()
-	label.text = "Sauvegarde"
+	label.text = tr("save.icon_label")
 	label.add_theme_color_override("font_color", UiThemeScript.TEXT_DIM)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 6)

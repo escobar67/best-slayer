@@ -6,7 +6,8 @@ extends RefCounted
 ##   var m := SaveIndicatorModel.new(); m.configure(GameData.get_domain("hud"))
 ##   m.on_saved("match_won"); m.tick(0.5); m.icon_alpha()  # → 1.0
 
-const FAILED_TEXT := "La sauvegarde n'a pas pu être écrite (%s). Ta progression précédente est intacte ; le jeu réessaiera à la prochaine étape."
+## Clé de traduction du message d'échec (assets/i18n/fr.po), paramètre %s = raison.
+const FAILED_KEY := "save.failed"
 
 var icon_seconds := 1.0
 var notice_seconds := 5.0
@@ -28,7 +29,7 @@ func on_saved(_reason: String) -> void:
 
 
 func on_failed(reason: String) -> void:
-	_push(FAILED_TEXT % reason.strip_edges().trim_suffix(".").to_lower())
+	_push(tr(FAILED_KEY) % reason.strip_edges().trim_suffix(".").to_lower())
 
 
 func on_notice(text: String) -> void:

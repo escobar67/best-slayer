@@ -1,0 +1,15 @@
+{
+	"res://src/levels/hub/hub.gd": 62,
+	"res://src/levels/hub/hub_station.gd": 1,
+	"res://src/levels/hub/training_dummy.gd": 16,
+	"res://src/ui/combat_hud_model.gd": 23,
+	"res://src/ui/forge_shop.gd": 20,
+	"res://src/ui/hud.gd": 7,
+	"res://src/ui/hud_extra.gd": 7,
+	"res://src/ui/hud_model.gd": 39,
+	"res://src/ui/hud_sheet.gd": 8,
+	"res://src/ui/levelup_ui.gd": 19,
+	"res://src/ui/main_menu.gd": 18,
+	"res://src/ui/options_menu.gd": 32,
+	"res://src/ui/ui_theme.gd": 2
+}

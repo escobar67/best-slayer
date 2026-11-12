@@ -5,7 +5,6 @@ extends CanvasLayer
 
 const OptionsMenu := preload("res://src/ui/options_menu.gd")
 
-const LaunchModel := preload("res://src/core/launch_model.gd")
 const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
 
 var wave_manager: Node
@@ -50,7 +49,7 @@ func open() -> void:
 	_show(_main)
 	var can := wave_manager != null and bool(wave_manager.call("can_suspend"))
 	_suspend_button.disabled = not can
-	_suspend_button.text = LaunchModel.suspend_hint(can)
+	_suspend_button.text = tr("pause.suspend") if can else tr("pause.suspend_later")
 	_paused_by_me = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -85,34 +84,34 @@ func _build() -> void:
 	center.add_child(plate)
 	var stack := VBoxContainer.new()
 	plate.add_child(stack)
-	_main = _panel(stack, "PAUSE")
-	_button(_main, "Reprendre", close)
+	_main = _panel(stack, tr("pause.title"))
+	_button(_main, tr("pause.resume"), close)
 	_suspend_button = Button.new()
 	_suspend_button.custom_minimum_size = Vector2(420, 52)
 	_suspend_button.add_theme_font_size_override("font_size", 28)
 	_suspend_button.pressed.connect(_suspend)
 	_main.add_child(_suspend_button)
-	_button(_main, "Options", func() -> void: _show(_options))
-	_button(_main, "Abandonner la partie", func() -> void: _show(_confirm))
+	_button(_main, tr("pause.options"), func() -> void: _show(_options))
+	_button(_main, tr("pause.abandon"), func() -> void: _show(_confirm))
 	# CA-06 : tout abandon demande confirmation, y compris le retour au hub
-	_button(_main, "Retour au hub (abandonne)", func() -> void:
-		var d: Control = ConfirmDialog.ask(_root, "Retourner au hub ? La partie comptera comme une défaite.",
-				"Oui, retour au hub", "Non, continuer")
+	_button(_main, tr("pause.back_to_hub"), func() -> void:
+		var d: Control = ConfirmDialog.ask(_root, tr("pause.hub_confirm"),
+				tr("pause.hub_yes"), tr("pause.abandon_no"))
 		d.connect("confirmed", func() -> void:
 			_abandon()
 			get_tree().paused = false
 			get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")))
-	_button(_main, "Quitter le jeu", func() -> void: get_tree().quit())
+	_button(_main, tr("pause.quit"), func() -> void: get_tree().quit())
 	_options = OptionsMenu.new()
 	stack.add_child(_options)
 	_options.closed.connect(func() -> void: _show(_main))
-	_confirm = _panel(stack, "ABANDONNER ?")
+	_confirm = _panel(stack, tr("pause.abandon_title"))
 	var warn := Label.new()
-	warn.text = "La partie comptera comme une défaite."
+	warn.text = tr("pause.abandon_warning")
 	warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_confirm.add_child(warn)
-	_button(_confirm, "Oui, abandonner", _abandon)
-	_button(_confirm, "Non, continuer", func() -> void: _show(_main))
+	_button(_confirm, tr("pause.abandon_yes"), _abandon)
+	_button(_confirm, tr("pause.abandon_no"), func() -> void: _show(_main))
 
 
 func _panel(parent: Control, title: String) -> VBoxContainer:
