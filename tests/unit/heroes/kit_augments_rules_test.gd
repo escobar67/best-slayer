@@ -265,3 +265,18 @@ func test_energy_extension_grows_with_combo_reach() -> void:
 	assert_float(HeroKit.energy_extension_length(1.0, 2.8, 0.6)).is_equal(0.0)
 	assert_float(HeroKit.energy_extension_length(1.35, 2.8, 0.6)).is_equal_approx(0.588, 0.0001)
 	assert_float(HeroKit.energy_extension_length(0.8, 2.8, 0.6)).is_equal(0.0)
+
+
+## Lame de renfort : les lames partent en éventail centré, écart réduit pour ne jamais dépasser ±max_side.
+func test_blade_fan_spreads_alternately_and_stays_bounded() -> void:
+	var step := HeroKit.blade_fan_step(3, 22.0, 75.0)
+	assert_float(rad_to_deg(step)).is_equal_approx(22.0, 0.001)
+	assert_float(HeroKit.blade_fan_offset(0, step)).is_equal(0.0)
+	assert_float(HeroKit.blade_fan_offset(1, step)).is_equal_approx(step, 0.0001)
+	assert_float(HeroKit.blade_fan_offset(2, step)).is_equal_approx(-step, 0.0001)
+	for total in [1, 2, 5, 11, 40]:
+		var s := HeroKit.blade_fan_step(total, 22.0, 75.0)
+		var widest := 0.0
+		for i in total:
+			widest = maxf(widest, absf(HeroKit.blade_fan_offset(i, s)))
+		assert_float(rad_to_deg(widest)).is_less_equal(75.0 + 0.001)

@@ -410,9 +410,9 @@ func _draw_trail(fragment: Fragment, delta: float, interval: float = DEFAULT_TRA
 	if fragment.trail_time < interval:
 		return
 	var tip := fragment.mesh.global_position
-	Fx.beam(_player.get_parent(), fragment.trail_start, tip, Color(1.0, 0.31, 0.075, 0.75), 0.12, 0.1)
-	Fx.flame(_player.get_parent(), tip, Color(1.0, 0.48, 0.12, 0.85), 0.55, 0.34)
-	Fx.flame(_player.get_parent(), fragment.trail_start.lerp(tip, 0.5), Color(1.0, 0.75, 0.3, 0.6), 0.3, 0.24)
+	# traîne fine de braise, sans fumée : l'éclat reste lisible devant
+	Fx.streak(_player.get_parent(), fragment.trail_start, tip, Color(1.0, 0.45, 0.14, 0.8),
+		float(_attack.get("trail_width", 0.028)), float(_attack.get("trail_fade", 0.16)))
 	fragment.trail_time = 0.0
 	fragment.trail_start = tip
 
@@ -431,12 +431,16 @@ func _glide(fragment: Fragment, delta: float) -> void:
 	fragment.trail_time += delta
 
 
-## Traînée légère au repos : elle dessine la chaîne que suivent les croissants.
+## Traînée légère au repos : un filet de braise qui dessine la chaîne que suivent les éclats (pas de fumée).
 func _draw_orbit_trail(fragment: Fragment) -> void:
 	if fragment.trail_time < float(_orbit["trail_interval"]) * maxf(1.0, _fragments.size() / 4.0):
 		return
 	fragment.trail_time = 0.0
-	Fx.flame(_player.get_parent(), fragment.mesh.global_position, Color(1.0, 0.45, 0.12, 0.55), 0.22, 0.22)
+	var tip := fragment.mesh.global_position
+	if fragment.trail_start.distance_squared_to(tip) < 0.36:  # au retour en orbite, pas de trait depuis l'ancien point
+		Fx.streak(_player.get_parent(), fragment.trail_start, tip, Color(1.0, 0.5, 0.18, 0.45),
+			float(_orbit.get("trail_width", 0.014)), float(_orbit.get("trail_fade", 0.22)))
+	fragment.trail_start = tip
 
 
 ## Position du croissant dans la chaîne, `ahead` secondes plus tard (pour l'orienter).

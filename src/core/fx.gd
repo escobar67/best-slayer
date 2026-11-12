@@ -71,6 +71,34 @@ static func beam(parent: Node, from: Vector3, to: Vector3, color: Color, duratio
 	tween.tween_callback(node.queue_free)
 
 
+## Filet de lumière droit et fin entre `from` et `to` (traîne d'un projectile), effilé aux deux bouts.
+## Croix de deux rubans : lisible sous tous les angles de caméra.
+static func streak(parent: Node, from: Vector3, to: Vector3, color: Color, width := 0.03, duration := 0.16) -> void:
+	var length := from.distance_to(to)
+	if length < 0.02 or parent == null or not parent.is_inside_tree():
+		return
+	_n += 1
+	var dir := (to - from) / length
+	var a := dir.cross(Vector3.UP if absf(dir.y) < 0.99 else Vector3.FORWARD).normalized()
+	var b := dir.cross(a).normalized()
+	var im := ImmediateMesh.new()
+	for axis: Vector3 in [a, b]:
+		im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for t: float in [0.0, 0.5, 1.0]:
+			var w := width * sin(t * PI) + width * 0.15
+			var c := Color(1.0, 1.0, 1.0, color.a).lerp(color, 0.35 + 0.65 * absf(t - 0.5) * 2.0)
+			im.surface_set_color(c)
+			im.surface_add_vertex(from.lerp(to, t) - axis * w)
+			im.surface_set_color(c)
+			im.surface_add_vertex(from.lerp(to, t) + axis * w)
+		im.surface_end()
+	var node := _additive_node(parent, im)
+	var mat := node.material_override as StandardMaterial3D
+	var tween := node.create_tween()
+	tween.tween_property(mat, "albedo_color:a", 0.0, duration).set_ease(Tween.EASE_IN)
+	tween.tween_callback(node.queue_free)
+
+
 ## Éclat d'impact au sol : halo bref + fissures lumineuses qui s'attardent (direction « Cour des Astres Morts »).
 ## Effet d'ambiance (priorité 4) : réduit ou coupé par le budget de lisibilité.
 static func impact(parent: Node, pos: Vector3, radius: float, color: Color, duration := 0.3) -> void:

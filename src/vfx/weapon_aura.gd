@@ -25,10 +25,11 @@ const RAMPART := {
 	"color": Color(0.58, 0.26, 1.0), "core": Color(0.93, 0.80, 1.0), "width": 0.03, "intensity": 0.8,
 	"speed": 0.7, "density": 4.5, "flow": Vector3.UP, "world": true,
 }
-## Croissants de Sévère : flammes qui montent, quel que soit le sens de rotation du croissant.
-const FLAME := {
-	"color": Color(1.0, 0.36, 0.07), "core": Color(1.0, 0.88, 0.45), "width": 0.034, "intensity": 1.1,
-	"speed": 2.6, "density": 9.0, "flow": Vector3.UP, "world": true,
+## Éclats d'obsidienne de Sévère : lueur de braise collée à la pierre (pas de halo), reflet qui file vers la pointe.
+const OBSIDIAN := {
+	"color": Color(1.0, 0.42, 0.12), "core": Color(1.0, 0.86, 0.55), "width": 0.012, "intensity": 1.15,
+	"speed": 1.4, "density": 14.0, "flow": Vector3.FORWARD, "swell": 0.35,
+	"glint": 1.8, "glint_range": Vector2(-0.28, 0.28), "glint_speed": 0.85, "glint_width": 0.06,
 }
 
 

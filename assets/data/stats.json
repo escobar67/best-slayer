@@ -154,6 +154,11 @@
 			"min": 0,
 			"max": 99
 		},
+		"blade_count_add": {
+			"base": 0,
+			"min": 0,
+			"max": 99
+		},
 		"recall_cut_mult": {
 			"base": 1,
 			"min": 1,
@@ -359,6 +364,10 @@
 		},
 		"crescent_count_add": {
 			"stat": "crescent_count_add",
+			"layer": "flat"
+		},
+		"blade_count_add": {
+			"stat": "blade_count_add",
 			"layer": "flat"
 		},
 		"recall_cut_mult": {

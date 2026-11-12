@@ -191,7 +191,7 @@ Son modèle 3D (`chr_severe_rig.glb`) et ses 15 animations sont produits par `to
 `tools/blender/build_weapons.py` : épée d'énergie bleue du Fantassin (`wpn_epee_fantassin.glb`, tenue en main droite),
 remparts d'ivoire à gemmes violettes de Brèche (`wpn_remparts_breche.glb`), croissant de braise de Sévère
 (`wpn_croissant_severe.glb`, un exemplaire par croissant de son kit : 2 de base, sans limite haute). Chaque arme porte une aura
-(`src/vfx/weapon_aura.gd`) : bleue le long de la lame, violette sur les remparts, flammes sur les croissants ; l'aura
+(`src/vfx/weapon_aura.gd`) : bleue le long de la lame, violette sur les remparts, lueur de braise sur les éclats de Sévère ; l'aura
 flambe à chaque coup. La trace des coups du Fantassin est bleue, avec un voile dressé sur le bord d'attaque pour rester
 lisible depuis la caméra de jeu ; les croissants en vol laissent une traînée de flammes. Aucune valeur de jeu ne change.
 
@@ -227,6 +227,18 @@ d'elle en chaîne, les uns derrière les autres, sur des motifs qui s'enchaînen
 leur nombre : 1re moitié, 2e moitié (chaque volée part en file, 0,045 s entre deux croissants), puis l'écart du
 finisher (+8 dégâts par croissant au-delà de deux). Les traînées s'espacent quand ils sont nombreux, pour garder un
 coût d'affichage borné. Valeurs : `severe.json` > `orbit`, `attack.volley_stagger`, `attack.finisher_bonus_per_extra`.
+
+**Sévère : éclats d'obsidienne (décision du créateur, 2026-11-12).** Les croissants ne sont plus de grosses cornes
+enflammées : chaque projectile est un **éclat d'obsidienne fin, arraché**, à facettes (verre noir), avec une lueur de
+braise collée à la pierre, une fissure de magma sur l'arête et un reflet qui file vers la pointe. Plus aucune fumée ni
+flamme autour : en vol comme au repos, la traîne est un filet de lumière fin. Maillage procédural
+(`src/vfx/obsidian_shard.gd`), forme dans `severe.json` > `crescent_shape` ; le modèle `wpn_croissant_severe.glb`
+n'est plus affiché. Présentation seulement.
+
+**Fantassin : lames supplémentaires (décision du créateur, 2026-11-12).** Carte épique « Lame de renfort »
+(`blade_count_add` +1, sans limite, cumulable avec le Boomerang Jumeau) : chaque exemplaire ajoute une lame au lancer,
+en éventail centré ; l'écart entre lames (22°) se resserre pour que l'éventail ne dépasse jamais ±75°
+(`fantassin.json` > `skill.max_fan_deg`). Le rappel ramène toutes les lames.
 
 **Fantassin : épée d'énergie affinée (décision du créateur, 2026-11-12).** L'épée est plus fine et plus courte
 (`fantassin.json` > `weapon.scale`, environ 1 m au lieu de 1,47 m) ; la lame brille d'elle-même avec un liseré collé

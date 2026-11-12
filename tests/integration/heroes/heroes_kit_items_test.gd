@@ -108,3 +108,14 @@ func test_wide_storm_item_adds_four_ultimate_blades() -> void:
 		return n.get_script() == BoomerangScript and bool(n.get("from_ult")))
 	assert_int(blades.size()).is_equal(base_blades + int(ItemDB.special_param("storm_blades", "blades_add", 0.0)))
 	assert_int(int(Roster.data("fantassin")["ultimate"]["blades"])).is_equal(base_blades)
+
+
+## « Lame de renfort » : chaque exemplaire ajoute une lame au lancer, cumulable avec le Boomerang Jumeau, sans limite.
+func test_reinforcement_blades_stack_with_twin_boomerang() -> void:
+	player.call("add_item", _item("boomerang_jumeau"))
+	for i in 4:
+		player.call("add_item", _item("blade_count_epique"))
+	player.call("_use_skill")
+	var blades: Array = player.get("_boomerangs")
+	assert_int(blades.size()).is_equal(6)
+	await _wait_blades()

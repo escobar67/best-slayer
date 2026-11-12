@@ -147,3 +147,21 @@ static func _common_refusal(state: Dictionary) -> String:
 	if bool(state.get("locked", false)):
 		return REFUSED_LOCKED
 	return OK
+
+
+## Écart angulaire (radians) entre deux lames boomerang voisines quand le Fantassin en lance `total`.
+## L'écart vaut `step_deg`, réduit pour que l'éventail ne dépasse jamais ±`max_side_deg` de chaque côté.
+## Exemple : `blade_fan_step(3, 22, 75)` → 22° ; `blade_fan_step(11, 22, 75)` → 15° (5 lames par côté).
+static func blade_fan_step(total: int, step_deg: float, max_side_deg: float) -> float:
+	var per_side := ceili(maxi(total - 1, 0) / 2.0)
+	if per_side == 0:
+		return 0.0
+	return deg_to_rad(minf(step_deg, max_side_deg / per_side))
+
+
+## Décalage angulaire de la lame `index` : 0 au centre, puis alternance droite, gauche, en s'écartant.
+## Exemple avec un écart `step` : 0 → 0 ; 1 → +step ; 2 → −step ; 3 → +2·step.
+static func blade_fan_offset(index: int, step: float) -> float:
+	if index <= 0:
+		return 0.0
+	return step * ceilf(index / 2.0) * (1.0 if index % 2 == 1 else -1.0)

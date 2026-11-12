@@ -5,6 +5,7 @@ extends CharacterBody3D
 ## Réglages de base : Inspecteur de Godot. Objets et progression : dossier data/.
 
 const BoomerangScript := preload("res://src/gameplay/player/boomerang.gd")
+const ObsidianShard := preload("res://src/vfx/obsidian_shard.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const Fx := preload("res://src/core/fx.gd")
@@ -1053,14 +1054,12 @@ func _use_skill() -> void:
 	_manual_recall = false
 	body.rotation.y = pivot.rotation.y
 	_boomerangs.clear()
-	# Objet « Boomerang Jumeau » : lames supplémentaires en éventail
-	var extra := special_count("twin_boomerang")
-	var spread := deg_to_rad(ItemDB.special_param("twin_boomerang", "angle_deg", 22.0))
-	for i in extra + 1:
-		var offset := 0.0
-		if i > 0:
-			offset = spread * ceilf(i / 2.0) * (1.0 if i % 2 == 1 else -1.0)
-		_spawn_boomerang(dir.rotated(Vector3.UP, offset), i == 0)
+	# « Boomerang Jumeau » et « Lame de renfort » : lames supplémentaires en éventail, sans limite de nombre
+	var total := 1 + special_count("twin_boomerang") + roundi(stat("blade_count_add"))
+	var spread := HeroKit.blade_fan_step(total, ItemDB.special_param("twin_boomerang", "angle_deg", 22.0),
+			float(hero.get("skill", {}).get("max_fan_deg", 75.0)))
+	for i in total:
+		_spawn_boomerang(dir.rotated(Vector3.UP, HeroKit.blade_fan_offset(i, spread)), i == 0)
 	_skill_cooldown_left = _skill_cooldown_total()
 	Audio.play("blade_throw", global_position)
 	_squash(Vector3(1.15, 0.9, 1.15))
@@ -1429,10 +1428,18 @@ func _attach_weapon_auras(visual: Node3D) -> void:
 					else:
 						wall.get_node("Aura").material_override = _weapon_aura
 		"severe":
-			for piece: MeshInstance3D in visual.find_children("Fragment*", "MeshInstance3D", true, false):
-				var flame := WeaponAura.attach(piece, WeaponAura.FLAME)
+			# éclats d'obsidienne fins à la place des cornes du modèle ; lueur de braise collée à la pierre
+			var shape: Dictionary = hero.get("crescent_shape", {})
+			var pieces := visual.find_children("Fragment*", "MeshInstance3D", true, false)
+			for i in pieces.size():
+				var piece := pieces[i] as MeshInstance3D
+				piece.mesh = ObsidianShard.build(i, shape)
+				piece.material_override = null
+				for surface in piece.get_surface_override_material_count():
+					piece.set_surface_override_material(surface, null)
+				var glow := WeaponAura.attach(piece, WeaponAura.OBSIDIAN)
 				if _weapon_aura == null:
-					_weapon_aura = flame
+					_weapon_aura = glow
 				else:
 					piece.get_node("Aura").material_override = _weapon_aura
 
