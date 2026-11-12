@@ -436,6 +436,11 @@ func _show_end_screen(won: bool, reason: String, time: float, kills: int, wave: 
 	var level := int(_player.get("level")) if _player else 0
 	var server: Node = wave_manager.get("server") if wave_manager else null
 	var damage := int(server.get("damage_dealt")) if server != null else -1
+	# Les annonces en cours (vague, boss) s'effacent : l'écran de fin les remplace
+	if _banner_tween and _banner_tween.is_valid():
+		_banner_tween.kill()
+	banner.modulate.a = 0.0
+	subtitle.modulate.a = 0.0
 	var screen := EndScreen.new()
 	screen.set_meta("hud_fixed", true)   # ni mise à l'échelle ni opacité du HUD (story hud-007)
 	add_child(screen)
