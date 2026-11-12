@@ -183,6 +183,16 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **CONSIGNE DE JUAN DAVID POUR LA PROCHAINE TÂCHE QUOTIDIENNE (2026-11-13) — FOCUS UNIQUE, rien d'autre sauf contre-ordre :**
+  1. **Augments de tous les héros** : revoir chaque augment existant (`loot_items.json`, cartes `hero` / `kit`), évaluer son
+     utilité réelle en jeu, retirer ou refaire les faibles (ex. « Cape du Dernier Souffle », légendaire jugée « pas ouf »),
+     créer de nouveaux augments qui ont du sens pour le kit et le style de chaque héros (Fantassin, Brèche, Sévère, Demain-9).
+  2. **Forge (écran de Vulcain 2.0, le Forgeron)** : la refaire visuellement et en clarté. Retour de Juan David : « pas très
+     belle », « on comprend rien, saturé d'informations », textes devenus illisibles car trop petits, le nom « Vulcain 2.0 »
+     n'est pas expliqué. Attendus : vrai travail de design graphique (hiérarchie, lisibilité, aération, gros textes lisibles
+     en 1080p, moins d'infos à la fois, explication simple de comment l'utiliser), en GARDANT les PNG actuels de l'interface
+     (`assets/ui/`, cadres et fonds). Présenter le Forgeron (qui il est, ce qu'il fait) en une phrase.
+  Captures obligatoires avant / après depuis le jeu en 1600×900 et 1920×1080.
 - **À faire en priorité par la tâche de dev quotidienne (demande de Juan David, 2026-11-13)** : retravailler l'objet légendaire
   « Cape du Dernier Souffle » (`loot_items.json`, effet `last_breath` : une fois par partie, un coup mortel laisse à 1 PV
   avec 3 s d'invulnérabilité). Jugée « pas ouf » pour un légendaire : la rendre plus forte ou plus intéressante en jeu
