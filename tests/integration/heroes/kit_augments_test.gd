@@ -261,16 +261,23 @@ func test_breche_passive_card_without_bonus_armor_says_it_changes_nothing_yet() 
 	assert_bool(bool(line[0]["unchanged"])).is_true()
 
 
-func test_severe_offer_drops_the_ember_cards_once_the_stat_is_capped() -> void:
-	var scene := await _practice("severe", 9.0)
+func test_fantassin_offer_drops_the_rust_card_once_the_stat_is_capped() -> void:
+	var scene := await _practice("fantassin", 9.0)
 	var hero = scene[0]
-	hero.add_item({"id": "test_ember", "stats": {"ember_count_add": 3}})
-	var excluded := ItemDB.capped_kit_stats(ItemDB.data(), "severe", hero.stat_block)
-	assert_array(excluded).contains(["ember_count_add"])
+	hero.add_item({"id": "test_rust", "stats": {"rust_marks_add": 2}})
+	var excluded := ItemDB.capped_kit_stats(ItemDB.data(), "fantassin", hero.stat_block)
+	assert_array(excluded).contains(["rust_marks_add"])
 	for seed_value in 20:
 		Rng.begin_match(900 + seed_value)
-		for item: Dictionary in ItemDB.roll_choices(3, hero.inventory, "loot:1", "", 0.0, "severe", excluded):
-			assert_bool((item.get("stats", {}) as Dictionary).has("ember_count_add")).is_false()
+		for item: Dictionary in ItemDB.roll_choices(3, hero.inventory, "loot:1", "", 0.0, "fantassin", excluded):
+			assert_bool((item.get("stats", {}) as Dictionary).has("rust_marks_add")).is_false()
+
+
+func test_severe_projectile_cards_are_never_capped() -> void:
+	var scene := await _practice("severe", 9.0)
+	var hero = scene[0]
+	hero.add_item({"id": "test_many", "stats": {"ember_count_add": 6, "shard_count_add": 12, "crescent_count_add": 8}})
+	assert_array(ItemDB.capped_kit_stats(ItemDB.data(), "severe", hero.stat_block)).is_empty()
 
 
 func test_other_heroes_have_no_armor_power_line() -> void:
@@ -356,3 +363,17 @@ func test_demain_kick_without_augment_leaves_the_skill_cooldown_alone() -> void:
 	hero._skill_cooldown_left = 3.0
 	_tick_hero(hero, InputFrame.ATTACK, 16)
 	assert_float(hero._skill_cooldown_left).is_greater(3.0 - 16.0 * STEP - 0.001)
+
+
+func test_fantassin_sword_is_slimmer_and_grows_an_energy_extension_with_reach() -> void:
+	var scene := await _practice("fantassin", 9.0)
+	var hero = scene[0]
+	var sword: MeshInstance3D = hero._sword_mesh
+	assert_object(sword).is_not_null()
+	var size: Array = hero.hero["weapon"]["scale"]
+	assert_bool(sword.scale.is_equal_approx(Vector3(size[0], size[1], size[2]))).is_true()
+	assert_bool(hero._sword_extension.visible).is_false()
+	hero.add_item({"id": "test_reach", "stats": {"sword_reach_mult": 0.35}})
+	assert_bool(hero._sword_extension.visible).is_true()
+	var world_length: float = hero._sword_extension.scale.y * sword.global_basis.get_scale().y
+	assert_float(world_length).is_equal_approx(0.35 * hero.attack_range * float(hero.hero["weapon"]["extension_per_reach"]), 0.01)

@@ -16,6 +16,14 @@ uniform bool world_flow = false;
 // Fondu d'entrée le long de `flow`, dans le repère de l'arme (ex. la lame seule, pas la garde).
 uniform float mask_from = -1000.0;
 uniform float mask_to = -999.0;
+// Gonflement de la coque (1 = aura épaisse ; proche de 0 = liseré collé à l'arme).
+uniform float swell = 1.0;
+// Reflet qui court le long de `flow` entre glint_from et glint_to (repère de l'arme), glint = force (0 = aucun).
+uniform float glint = 0.0;
+uniform float glint_from = 0.0;
+uniform float glint_to = 1.0;
+uniform float glint_speed = 0.6;
+uniform float glint_width = 0.08;
 
 varying vec3 local_pos;
 varying vec3 noise_pos;
@@ -38,8 +46,8 @@ void vertex() {
 	local_pos = VERTEX;
 	vec3 p = world_flow ? (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz : VERTEX;
 	noise_pos = p * density - flow * TIME * speed;
-	float swell = noise(noise_pos * 0.7);
-	VERTEX += NORMAL * width * (0.35 + 1.1 * swell) * clamp(intensity, 0.4, 1.8);
+	float bulge = noise(noise_pos * 0.7);
+	VERTEX += NORMAL * width * (0.35 + 1.1 * bulge) * swell * clamp(intensity, 0.4, 1.8);
 }
 
 void fragment() {
@@ -49,6 +57,10 @@ void fragment() {
 	float mask = smoothstep(mask_from, mask_to, dot(local_pos, flow));
 	// Surtout sur la silhouette et par filets : la matière de l'arme reste lisible au travers
 	float a = (0.04 + 0.96 * rim) * (0.10 + 1.0 * wisps) * intensity * mask;
-	ALBEDO = mix(color.rgb, core.rgb, clamp(wisps * rim * 1.4, 0.0, 1.0)) * energy;
+	float along = dot(local_pos, flow);
+	float sweep = mix(glint_from, glint_to, fract(TIME * glint_speed));
+	float band = glint * exp(-pow((along - sweep) / max(glint_width, 0.001), 2.0)) * mask;
+	a += band * (0.35 + 0.65 * rim);
+	ALBEDO = mix(color.rgb, core.rgb, clamp(wisps * rim * 1.4 + band, 0.0, 1.0)) * energy;
 	ALPHA = clamp(a * color.a, 0.0, 1.0);
 }

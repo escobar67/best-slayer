@@ -190,8 +190,8 @@ func test_new_kit_augments_respect_the_rarity_budget() -> void:
 func test_capped_kit_stat_is_no_longer_offered() -> void:
 	var block = StatCatalog.create_block({})
 	assert_array(ItemDB.capped_kit_stats(ItemDB.data(), "severe", block)).is_empty()
-	block.add_modifier(&"ember_count_add", "flat", 3.0, "test")
-	assert_array(ItemDB.capped_kit_stats(ItemDB.data(), "severe", block)).contains_exactly(["ember_count_add"])
+	block.add_modifier(&"rust_marks_add", "flat", 2.0, "test")
+	assert_array(ItemDB.capped_kit_stats(ItemDB.data(), "fantassin", block)).contains_exactly(["rust_marks_add"])
 
 
 func test_capped_reduction_stat_counts_its_floor() -> void:
@@ -202,7 +202,7 @@ func test_capped_reduction_stat_counts_its_floor() -> void:
 
 func test_capped_stats_of_another_hero_are_ignored() -> void:
 	var block = StatCatalog.create_block({})
-	block.add_modifier(&"ember_count_add", "flat", 3.0, "test")
+	block.add_modifier(&"rust_marks_add", "flat", 2.0, "test")
 	assert_array(ItemDB.capped_kit_stats(ItemDB.data(), "breche", block)).is_empty()
 
 
@@ -259,3 +259,9 @@ func test_kit_augment_copies_fit_inside_the_stat_bounds() -> void:
 		if float(totals[key]) - room > float(smallest[key]) + 0.0001:
 			over.append("%s : %.2f cumulable pour %.2f de marge" % [key, totals[key], room])
 	assert_array(over).override_failure_message("\n".join(over)).is_empty()
+
+
+func test_energy_extension_grows_with_combo_reach() -> void:
+	assert_float(HeroKit.energy_extension_length(1.0, 2.8, 0.6)).is_equal(0.0)
+	assert_float(HeroKit.energy_extension_length(1.35, 2.8, 0.6)).is_equal_approx(0.588, 0.0001)
+	assert_float(HeroKit.energy_extension_length(0.8, 2.8, 0.6)).is_equal(0.0)

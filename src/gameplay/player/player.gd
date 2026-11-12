@@ -169,6 +169,11 @@ const SWORD_ENERGY := Color(0.22, 0.72, 1.0)
 var _sword_energy: StandardMaterial3D
 var _weapon_aura: ShaderMaterial
 var _sword_pulse: Tween
+var _sword_glow_rest := 0.7
+var _sword_mesh: MeshInstance3D
+## Rallonge d'énergie au bout de l'épée (augment et forge « Rallonge d'énergie »).
+var _sword_extension: MeshInstance3D
+var _extension_aura: ShaderMaterial
 ## Attaque en dash (« percée ») : le héros garde l'élan du dash et traverse les ennemis
 var _strike_ticks_left := 0
 var _strike_recover := 0
@@ -293,6 +298,8 @@ func _build_stat_block() -> void:
 
 ## F5 (Stats) : les PV actuels suivent le changement de PV max ; un changement de stat ne tue jamais.
 func _on_stat_changed(stat_name: StringName, old_value: float, new_value: float) -> void:
+	if stat_name == &"sword_reach_mult":
+		_update_sword_extension()
 	if stat_name != &"max_health":
 		return
 	var r := StatFormulas.apply_max_health_change(health, old_value, new_value)
@@ -972,7 +979,7 @@ func armor_power_bonus() -> float:
 		float(passive.get("armor_damage_cap", 0.0)), stat("armor_power_mult"))
 
 
-## Portée du combo au corps à corps (augment « Allonge du vétéran » pour le Fantassin).
+## Portée du combo au corps à corps (augment « Rallonge d'énergie » pour le Fantassin).
 func melee_reach() -> float:
 	return attack_range * (stat("sword_reach_mult") if hero_id == "fantassin" else 1.0)
 
@@ -1342,8 +1349,12 @@ func add_item(item: Dictionary) -> void:
 # --- Feedback ("juice") --------------------------------------------------------
 
 ## Remplace la lame du modèle animé par l'épée d'énergie (`wpn_epee_fantassin.glb`, même attache de main droite :
-## +Y vers la pointe, poignée à l'origine) et lui ajoute son aura bleue.
+## +Y vers la pointe, poignée à l'origine), à l'échelle de `weapon.scale` (plus fine que le modèle source), avec un
+## liseré et un reflet bleus, et la rallonge d'énergie qui suit `sword_reach_mult`.
 func _fit_sword(model: Node) -> void:
+	var weapon: Dictionary = hero.get("weapon", {})
+	var size: Array = weapon.get("scale", [1.0, 1.0, 1.0])
+	_sword_glow_rest = float(weapon.get("glow_rest", _sword_glow_rest))
 	var source := SWORD_MODEL.instantiate()
 	var blade := source.find_child("Epee", true, false) as MeshInstance3D
 	if blade == null and source is MeshInstance3D:
@@ -1352,13 +1363,54 @@ func _fit_sword(model: Node) -> void:
 		if blade == null:
 			break
 		mi.mesh = blade.mesh
+		mi.scale = Vector3(float(size[0]), float(size[1]), float(size[2]))
 		for surface in mi.get_surface_override_material_count():
 			mi.set_surface_override_material(surface, null)
 		_sword_energy = (blade.mesh.surface_get_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
-		_sword_energy.emission_energy_multiplier = SWORD_GLOW_REST
+		_sword_energy.emission_energy_multiplier = _sword_glow_rest
 		mi.set_surface_override_material(0, _sword_energy)
 		_weapon_aura = WeaponAura.attach(mi, WeaponAura.BLADE)
+		_sword_mesh = mi
 	source.free()
+	_update_sword_extension()
+
+
+## Rallonge d'énergie : lame de lumière posée au bout de l'épée, d'autant plus longue que la portée du combo a
+## augmenté (`sword_reach_mult`). Invisible sans bonus de portée. Présentation seulement.
+func _update_sword_extension() -> void:
+	if _sword_mesh == null or not is_instance_valid(_sword_mesh):
+		return
+	var weapon: Dictionary = hero.get("weapon", {})
+	var reach_mult := stat("sword_reach_mult") if stat_block != null else 1.0
+	var world_length := HeroKit.energy_extension_length(reach_mult, attack_range,
+		float(weapon.get("extension_per_reach", 0.6)))
+	if _sword_extension == null:
+		_sword_extension = MeshInstance3D.new()
+		_sword_extension.name = "RallongeEnergie"
+		var spike := CylinderMesh.new()
+		spike.top_radius = 0.0
+		spike.bottom_radius = 0.5
+		spike.height = 1.0
+		spike.radial_segments = 4
+		spike.rings = 1
+		_sword_extension.mesh = spike
+		var core := StandardMaterial3D.new()
+		core.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		core.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		core.albedo_color = Color(SWORD_ENERGY, 0.55)
+		core.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_sword_extension.material_override = core
+		_sword_extension.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_sword_mesh.add_child(_sword_extension)
+		_extension_aura = WeaponAura.attach(_sword_extension, WeaponAura.ENERGY_EDGE)
+	var parent_scale := _sword_mesh.global_basis.get_scale()
+	var local_length := world_length / maxf(parent_scale.y, 0.001)
+	var width := float(weapon.get("extension_width", 0.07))
+	var tip := _sword_mesh.mesh.get_aabb().end.y
+	_sword_extension.visible = world_length > 0.01
+	_sword_extension.scale = Vector3(width / maxf(parent_scale.x, 0.001), maxf(local_length, 0.001),
+		width * 0.3 / maxf(parent_scale.z, 0.001))
+	_sword_extension.position = Vector3(0.0, tip + local_length * 0.5, 0.0)
 
 
 ## Auras des armes des héros du roster : voile violet des remparts de Brèche, flammes des croissants de Sévère.
@@ -1385,18 +1437,19 @@ func _attach_weapon_auras(visual: Node3D) -> void:
 					piece.get_node("Aura").material_override = _weapon_aura
 
 
-const SWORD_GLOW_REST := 1.5
 
 
 func _pulse_sword(strength: float) -> void:
 	WeaponAura.pulse(self, _weapon_aura, 0.6 + strength * 0.42, 0.34)
+	if _sword_extension != null and _sword_extension.visible:
+		WeaponAura.pulse(self, _extension_aura, 0.6 + strength * 0.42, 0.34)
 	if _sword_energy == null:
 		return
 	if _sword_pulse:
 		_sword_pulse.kill()
 	_sword_energy.emission_energy_multiplier = strength
 	_sword_pulse = create_tween()
-	_sword_pulse.tween_property(_sword_energy, "emission_energy_multiplier", SWORD_GLOW_REST, 0.3)
+	_sword_pulse.tween_property(_sword_energy, "emission_energy_multiplier", _sword_glow_rest, 0.3)
 
 
 ## Mémorise le sens du coup ; l'arc est affiché au premier tick actif (synchro avec l'impact de l'animation).
