@@ -88,7 +88,7 @@
   de braise, éclairs rasants et colonne reliant Sévère au sol ; lueur discrète quand elle s'élève et se pose
   (`roster_kit.gd` > `severe_air_cast_begin`, `severe_plunge`, `severe_lift_fx`). Robe moins éclaircie (×1,1).
   627 tests verts, captures `production/qa/evidence/severe-arene-*-2026-11-12.png`.
-- 2026-11-12 (Claude, branche `claude/2026-11-12-ecrans-de-fin`, **commits poussés, PR ouverte, non fusionnée**) : story
+- 2026-11-12 (Claude, branche `claude/2026-11-12-ecrans-de-fin`, **commits poussés, PR #2, non fusionnée**) : story
   `hud-de-combat/story-006` terminée — écrans de fin Victoire / Défaite (`src/ui/hud_end_screen.gd`, branché dans `hud.gd`) :
   illustration, titre, cause (« Temps écoulé », « Plus de réapparition », « Partie abandonnée »), bilan en colonnes
   (temps, kills, niveau, vague atteinte), boutons Rejouer (Entrée) et Retour au hub (Échap), clavier / manette / souris.
