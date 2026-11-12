@@ -5,6 +5,7 @@ extends Control
 const HudModel := preload("res://src/ui/hud_model.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const Rng := preload("res://src/core/rng.gd")
+const WalletModel := preload("res://src/ui/wallet_model.gd")
 
 var _player: Node
 var _items_box: VBoxContainer
@@ -115,6 +116,13 @@ func _refresh() -> void:
 		for it: Dictionary in section["items"]:
 			_line(_items_box, "%s%s" % [it["name"], ("  ×%d" % it["count"]) if it["count"] > 1 else ""], 20, c)
 			_line(_items_box, str(it["description"]), 14, Color(0.72, 0.72, 0.78))
+	# Ressources de la partie (GDD Monnaies & matériaux) : solde, plafond et usage de chacune
+	var match_server := _player.get_parent().get_node_or_null("MatchServer") if _player.get_parent() != null else null
+	if match_server != null and match_server.has_method("wallet") and bool(match_server.call("economy_enabled")):
+		_line(_items_box, tr("wallet.sheet_title"), 16, Color(0.9, 0.78, 0.4))
+		for res: Dictionary in WalletModel.rows(GameData.get_domain("currencies"), match_server.call("wallet", 1).call("amounts")):
+			_line(_items_box, tr("wallet.sheet_line") % [res["label"], res["amount"], res["cap"]], 18, res["color"])
+			_line(_items_box, str(res["usage"]), 14, Color(0.72, 0.72, 0.78))
 	var block: Object = _player.get("stat_block")
 	for row: Dictionary in HudModel.stat_rows(block, _item_names, HudModel.stat_context(_player)):
 		_line(_stats_box, "%s :  %s%s" % [row["label"], row["text"], "  (plafond)" if row["at_cap"] else ""], 20, Color.WHITE)

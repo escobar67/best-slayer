@@ -31,6 +31,7 @@ var history_size := DEFAULT_HISTORY_SIZE
 ## Identifiant de la partie en cours (graine + horodatage du marqueur) : une partie n'est comptée qu'une fois (CA-05).
 var _current_match_id := ""
 var _current_mode := SOLO_MODE_PREFIX
+var _pending_gold := 0
 var _owns_lock := false
 ## Bilan de méta-progression de la dernière partie enregistrée (PM, objectifs, rang, déblocages) : lu par
 ## l'écran de fin. Vide tant qu'aucune partie solo n'est terminée (GDD Méta-progression, UI Requirements).
@@ -427,6 +428,12 @@ static func is_solo_mode(mode: String) -> bool:
 	return mode.begins_with(SOLO_MODE_PREFIX)
 
 
+## « Or gagné » de la partie qui se termine (GDD Monnaies & matériaux, règle 6) : annoncé par le MatchServer
+## juste avant `record_match`, qui l'ajoute à la statistique cumulée `stats.gold_earned`.
+func note_gold_earned(amount: int) -> void:
+	_pending_gold = maxi(amount, 0)
+
+
 ## result : "won", "lost" ou "abandoned". Enregistré une seule fois par partie (même `match_id`, CA-05).
 ## `extra` : mesures de la partie pour la méta-progression (wave, max_streak, bosses_killed, best_boss_time,
 ## respawns_used…) ; les clés inconnues sont ignorées.
@@ -454,6 +461,8 @@ func record_match(result: String, duration: float, kills: int, level: int, seed:
 	st["time_played"] = float(st["time_played"]) + duration
 	st["best_level"] = maxi(int(st["best_level"]), level)
 	st["damage_dealt"] = int(st.get("damage_dealt", 0)) + maxi(damage_dealt, 0)
+	st["gold_earned"] = int(st.get("gold_earned", 0)) + _pending_gold   # clé optionnelle, absente des anciens profils
+	_pending_gold = 0
 	_record_hero_stats(hero, result, duration, kills, level)
 	var history: Array = profile["history"]
 	history.push_front({"seed": seed, "hero": hero, "result": result, "duration": snappedf(duration, 0.1),

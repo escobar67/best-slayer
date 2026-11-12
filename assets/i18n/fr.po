@@ -143,3 +143,14 @@ msgstr "Objectifs et déblocages"
 
 msgid "meta.close"
 msgstr "Fermer"
+msgid "wallet.overflow"
+msgstr "Plafond atteint : +%d XP"
+
+msgid "wallet.sheet_title"
+msgstr "RESSOURCES"
+
+msgid "wallet.sheet_line"
+msgstr "%s :  %d / %d"
+
+msgid "wallet.tooltip"
+msgstr "%s — %s"

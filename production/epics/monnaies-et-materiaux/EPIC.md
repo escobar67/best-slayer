@@ -37,5 +37,5 @@ API serveur pour les systèmes Artisanat (19) et Événements (15) : `MatchServe
 |---|---|---|---|
 | 001 | [Données et Wallet](story-001-donnees-et-wallet.md) | Logic | Complete |
 | 002 | [Drops à la graine et autorité serveur](story-002-drops-et-autorite-serveur.md) | Integration | Complete |
-| 003 | [Butin au sol et ramassage](story-003-butin-au-sol.md) | Visual/Feel | Ready |
-| 004 | [Compteurs du HUD, fiche Tab et profil](story-004-hud-et-profil.md) | UI | Ready |
+| 003 | [Butin au sol et ramassage](story-003-butin-au-sol.md) | Visual/Feel | Complete |
+| 004 | [Compteurs du HUD, fiche Tab et profil](story-004-hud-et-profil.md) | UI | Complete |

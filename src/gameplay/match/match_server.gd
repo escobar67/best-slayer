@@ -581,8 +581,7 @@ func _begin_economy() -> void:
 func _expire_wallets(new_phase: int) -> void:
 	if new_phase != Phase.OVER or not Rng.is_authority():
 		return
-	if ProfileService.has_method("note_gold_earned"):
-		ProfileService.call("note_gold_earned", wallet(1).earned("gold"))
+	ProfileService.note_gold_earned(wallet(1).earned("gold"))
 	for slot: int in _wallets:
 		(_wallets[slot] as Wallet).clear()
 		_economy_changed(slot)
