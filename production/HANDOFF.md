@@ -92,7 +92,7 @@
 - 2026-11-12 (Claude, branche `claude/2026-11-12-workflow-bs-skills`) : workflow multi-agents « bs-* » ajouté dans `.claude/skills/`
   (`bs-avance` = point d'entrée « avance », `bs-livraison` = branche/commits/PR, `bs-studio` + 15 équipes `bs-team-*`) ;
   autorisations git/gh non destructives ajoutées dans `.claude/settings.json`. Livraison par PR (pas de push direct sur `main`).
-  `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Aucun code de jeu modifié. Prochaine étape : fusionner la PR, lancer `/skill-test`, puis dire « avance ».
+  `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
 - Aucune tâche réservée.
