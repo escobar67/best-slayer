@@ -1,8 +1,14 @@
 extends CanvasLayer
-## Boutique de Vulcain 2.0. Les achats sont validés par le serveur de partie.
+## Boutique de Vulcain 2.0 : forge de l'arme du héros (voies propres à chaque héros, `forge.json`) et mutations.
+## Chaque offre montre ce qu'elle change en clair (« Portée du combo d'épée : 3,08 m → 3,36 m »).
+## Les achats sont validés par le serveur de partie ; l'écran ne fait que lire l'état.
 
 const RunForge := preload("res://src/gameplay/match/run_forge.gd")
+const HudModel := preload("res://src/ui/hud_model.gd")
+const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const ACCENT := Color(1.0, 0.73, 0.31)
+const BETTER := Color(0.55, 0.95, 0.6)
+const MUTED := Color(0.81, 0.79, 0.85)
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const WalletBar := preload("res://src/ui/wallet_bar.gd")
 
@@ -15,10 +21,12 @@ var _balance: Label
 var _weapon: Label
 var _materials: Label
 var _status: Label
-var _upgrade: Button
+## Bouton de chaque voie de l'arme (id de voie → Button) et ligne « avant → après » associée.
+var _track_buttons: Dictionary = {}
+var _track_previews: Dictionary = {}
 var _edge: Button
 var _echo: Button
-var _augment: Button
+var _mutation_previews: Dictionary = {}
 var _close_button: Button
 var _reasons: Dictionary = {}
 
@@ -106,36 +114,56 @@ func _build() -> void:
 	var plate := PanelContainer.new()
 	center.add_child(plate)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 5)
 	plate.add_child(box)
-	var title := _label("VULCAIN 2.0", 40, ACCENT)
+	var title := _label(tr("forge.title"), 32, ACCENT)
 	title.theme_type_variation = &"HeaderLabel"
 	box.add_child(title)
-	_balance = _label("", 20, ACCENT)
+	_balance = _label("", 18, ACCENT)
 	box.add_child(_balance)
-	_weapon = _label("", 18)
+	_weapon = _label("", 20)
 	box.add_child(_weapon)
-	_materials = _label("", 15, Color(0.81, 0.79, 0.85))
+	_materials = _label("", 15, MUTED)
 	box.add_child(_materials)
-	_upgrade = _offer(box, "", "upgrade")
-	var price := "%d or + 1 os" % RunForge.MUTATION_GOLD
-	_edge = _offer(box, "Tranchant · +%d %% de cadence de base · %s" % [
-		roundi(RunForge.SPEED_BONUS * 100), price], "tranchant")
-	_echo = _offer(box, "Résonance · recharge de compétence ×%s · %s" % [
-		String.num(RunForge.SKILL_COOLDOWN, 2).replace(".", ","), price], "resonance")
-	var hero_augment: Dictionary = server.forge_augment()
-	if not hero_augment.is_empty():
-		box.add_child(_label(str(hero_augment["effect"]), 15, Color(0.81, 0.79, 0.85)))
-		_augment = _offer(box, "", "augment")
+	box.add_child(_label(tr("forge.tracks_title"), 16, ACCENT))
+	for track: Dictionary in server.forge_offer().get("tracks", []):
+		var id := str(track["id"])
+		var button := _offer(box, "", RunForge.TRACK_PREFIX + id)
+		var row := button.get_parent() as VBoxContainer
+		var desc := _label(str(track.get("desc", "")), 13, MUTED)
+		row.add_child(desc)
+		row.move_child(desc, 1)
+		var preview := _label("", 15, BETTER)
+		row.add_child(preview)
+		row.move_child(preview, 2)
+		_track_buttons[id] = button
+		_track_previews[id] = preview
+	box.add_child(_label(tr("forge.mutations_title"), 16, ACCENT))
+	# Les deux mutations côte à côte : l'écran tient en 1280 × 720
+	var pair_row := HBoxContainer.new()
+	pair_row.add_theme_constant_override("separation", 12)
+	box.add_child(pair_row)
+	var left := VBoxContainer.new()
+	var right := VBoxContainer.new()
+	for column in [left, right]:
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pair_row.add_child(column)
+	_edge = _offer(left, "", "tranchant")
+	_echo = _offer(right, "", "resonance")
+	for pair in [[_edge, "tranchant"], [_echo, "resonance"]]:
+		var row := (pair[0] as Button).get_parent() as VBoxContainer
+		var preview := _label("", 15, BETTER)
+		row.add_child(preview)
+		row.move_child(preview, 1)
+		_mutation_previews[pair[1]] = preview
 	_status = _label("", 18)
 	box.add_child(_status)
-	_close_button = _button(box, "Reprendre la partie", _close)
+	_close_button = _button(box, tr("forge.resume"), _close)
 	_panel.hide()
 
 
 func _refresh() -> void:
 	var state: Dictionary = server.forge_state()
-	var balance := "%d or  ·  %d ferrite  ·  %d os" % [state["gold"], state["ferrite"], state["bones"]]
 	var available: bool = server.can_use_forge()
 	_wallet.visible = not server.is_over() and not _panel.visible
 	var kb := Settings.binding_label("interact", "kb")
@@ -145,31 +173,52 @@ func _refresh() -> void:
 	_purse.visible = _wallet.visible
 	_bar.refresh()
 	_wallet.offset_top = _purse.get_combined_minimum_size().y + 6.0   # sous la bourse, même à deux lignes
-	_wallet.text = "[%s / %s] Forgeron" % [kb, pad] if available else ""
+	_wallet.text = tr("forge.prompt") % [kb, pad] if available else ""
 	if not _panel.visible:
 		return
-	_balance.text = balance
-	var rank := int(state["rank"])
-	var branches: Array = state["mutations"]
-	var mutation := ""
-	for branch in branches:
-		mutation += "  ·  " + ("Tranchant" if branch == "tranchant" else "Résonance")
-	_weapon.text = "Arme +%d  ·  +%d %% de dégâts de base%s" % [rank, roundi(rank * RunForge.DAMAGE_PER_RANK * 100), mutation]
-	var bones_source := "vagues 4 et 6" if server.mode == "tranche" else "boss intermédiaires"
-	_materials.text = "Ferrite : Élites, boss et parfois les ennemis  ·  Os de rouille : %s" % bones_source
-	_upgrade.text = "Forger +%d  ·  +%d %% de dégâts de base  ·  %d or + %d ferrite" % [
-		rank + 1, roundi((rank + 1) * RunForge.DAMAGE_PER_RANK * 100), server.forge_upgrade_cost(), rank + 1] \
-		if rank < RunForge.MAX_RANK else "Arme au rang maximal"
-	_set_availability(_upgrade, "upgrade")
-	_set_availability(_edge, "tranchant")
-	_set_availability(_echo, "resonance")
-	if _augment:
-		var extra := int(state["augment_rank"])
-		var label: String = server.forge_augment()["label"]
-		_augment.text = "%s (%d/2) · %d or + %d ferrite" % [
-			label, extra + 1, RunForge.AUGMENT_GOLD[extra], RunForge.AUGMENT_FERRITE[extra]] \
-			if extra < RunForge.AUGMENT_GOLD.size() else "%s · 2/2" % label
-		_set_availability(_augment, "augment")
+	_balance.text = tr("forge.balance") % [state["gold"], state["ferrite"], state["bones"]]
+	var offer: Dictionary = server.forge_offer()
+	var mutation_cfg: Dictionary = RunForge.config().get("mutations", {})
+	var listed: Dictionary = mutation_cfg.get("list", {})
+	var weapon := tr("forge.weapon") % [str(offer.get("weapon", "")), int(state["rank"]), RunForge.max_rank()]
+	for branch in state["mutations"]:
+		weapon += "  ·  " + str((listed.get(branch, {}) as Dictionary).get("label", branch))
+	_weapon.text = weapon
+	var bones_source := tr("forge.bones_tranche") if server.mode == "tranche" else tr("forge.bones_complete")
+	_materials.text = tr("forge.materials") % bones_source
+	var cost: Dictionary = server.forge_cost()
+	for track: Dictionary in offer.get("tracks", []):
+		var id := str(track["id"])
+		if not _track_buttons.has(id):
+			continue
+		var button: Button = _track_buttons[id]
+		var full := int(track["rank"]) >= int(track.get("max", 3)) or int(state["rank"]) >= RunForge.max_rank()
+		button.text = (tr("forge.track_max") % [str(track["label"]), int(track["rank"]), int(track.get("max", 3))]) if full \
+			else tr("forge.track") % [str(track["label"]), int(track["rank"]), int(track.get("max", 3)),
+				int(cost.get("gold", 0)), int(cost.get("ferrite", 0))]
+		(_track_previews[id] as Label).text = "" if full else _preview_text(track.get("stats", {}))
+		_set_availability(button, RunForge.TRACK_PREFIX + id)
+	for pair in [[_edge, "tranchant"], [_echo, "resonance"]]:
+		var branch: String = pair[1]
+		var entry: Dictionary = listed.get(branch, {})
+		var active: bool = (state["mutations"] as Array).has(branch)
+		(pair[0] as Button).text = (tr("forge.mutation_active") % str(entry.get("label", branch))) if active \
+			else tr("forge.mutation") % [str(entry.get("label", branch)), int(mutation_cfg.get("gold", 75)),
+				int(mutation_cfg.get("bones", 1))]
+		(_mutation_previews[branch] as Label).text = "" if active else _preview_text(entry.get("stats", {}))
+		_set_availability(pair[0], branch)
+
+
+## Ligne « libellé : avant → après » (une par stat touchée) calculée sur une copie des stats du héros.
+func _preview_text(item_stats: Dictionary) -> String:
+	var hero: Node = server.forge_hero()
+	if hero == null or item_stats.is_empty():
+		return ""
+	var lines: Array[String] = []
+	for p: Dictionary in HudModel.item_preview(hero.get("stat_block"), {"id": "forge", "stats": item_stats},
+			StatCatalog.apply_item, HudModel.stat_context(hero)):
+		lines.append(tr("forge.preview") % [p["label"], p["before"], p["after"]])
+	return "\n".join(lines)
 
 
 func _set_availability(button: Button, action: String) -> void:
@@ -182,9 +231,7 @@ func _set_availability(button: Button, action: String) -> void:
 
 func _buy(action: String) -> void:
 	var reason: String = server.buy_at_forge(action)
-	_status.text = "Arme améliorée." if action == "upgrade" else "Mutation appliquée."
-	if action == "augment":
-		_status.text = "Augmentation appliquée."
+	_status.text = tr("forge.bought") if action.begins_with(RunForge.TRACK_PREFIX) else tr("forge.mutated")
 	if reason != "":
 		_status.text = reason
 	var focused := get_viewport().gui_get_focus_owner() as Button
@@ -193,7 +240,9 @@ func _buy(action: String) -> void:
 
 
 func _focus_available() -> void:
-	for button: Button in [_upgrade, _edge, _echo, _augment, _close_button]:
+	var order: Array = _track_buttons.values()
+	order.append_array([_edge, _echo, _close_button])
+	for button: Button in order:
 		if button and not button.disabled:
 			button.grab_focus()
 			return
@@ -204,7 +253,7 @@ func _offer(box: VBoxContainer, content: String, action: String) -> Button:
 	row.add_theme_constant_override("separation", 3)
 	box.add_child(row)
 	var button := _button(row, content, _buy.bind(action))
-	var note := _label("", 15, Color(0.81, 0.79, 0.85))
+	var note := _label("", 15, MUTED)
 	row.add_child(note)
 	_reasons[button] = note
 	return button
@@ -223,7 +272,7 @@ func _label(content: String, size: int, color := Color.WHITE) -> Label:
 func _button(box: VBoxContainer, content: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = content
-	button.custom_minimum_size.y = 42
+	button.custom_minimum_size.y = 38
 	button.add_theme_font_size_override("font_size", 17)
 	button.pressed.connect(action)
 	box.add_child(button)

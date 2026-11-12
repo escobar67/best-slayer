@@ -461,29 +461,43 @@ func can_use_forge() -> bool:
 func forge_refusal(action: String) -> String:
 	if not can_use_forge():
 		return "Le forgeron est disponible entre les vagues"
-	if action == "augment" and forge_augment().is_empty():
-		return "Aucune augmentation disponible"
-	if action == "augment" and _heroes[0].get("hero_id") == "severe" \
-			and _heroes[0].call("stat", "crescent_count_add") >= 2.0:
-		return "Limite de quatre croissants atteinte"
-	return _forge.refusal(action)
+	return _forge.refusal(action, forge_hero_id())
 
 
-func forge_augment() -> Dictionary:
+## Héros servi par la forge (solo : le seul héros), ou null.
+func forge_hero() -> Node:
 	if _heroes.size() != 1 or not is_instance_valid(_heroes[0]):
+		return null
+	return _heroes[0]
+
+
+func forge_hero_id() -> String:
+	var hero := forge_hero()
+	return str(hero.get("hero_id")) if hero != null else ""
+
+
+## Arme et voies du héros servi, avec le rang acheté de chaque voie :
+## {"weapon": nom, "tracks": [{id, label, desc, stats, max, rank}]}. Lecture seule pour l'interface.
+func forge_offer() -> Dictionary:
+	var hero_id := forge_hero_id()
+	var data: Dictionary = RunForge.hero_forge(hero_id).duplicate(true)
+	if data.is_empty() or _forge == null:
 		return {}
-	return RunForge.AUGMENTS.get(str(_heroes[0].get("hero_id")), {})
+	for track: Dictionary in data.get("tracks", []):
+		track["rank"] = _forge.track_rank(str(track["id"]))
+	return data
 
 
-func forge_upgrade_cost() -> int:
-	return _forge.upgrade_cost() if _forge != null else 0
+## Coût du prochain rang de l'arme : {"gold", "ferrite"}.
+func forge_cost() -> Dictionary:
+	return _forge.next_cost() if _forge != null else {}
 
 
 func buy_at_forge(action: String) -> String:
 	var reason := forge_refusal(action)
 	if reason != "":
 		return reason
-	_forge.purchase(action)
+	_forge.purchase(action, forge_hero_id())
 	_apply_forge()
 	forge_changed.emit()
 	return ""

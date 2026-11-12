@@ -64,7 +64,8 @@ func _init(owner: CharacterBody3D, hero_id: String, data: Dictionary) -> void:
 
 func setup_crescents(model: Node3D) -> void:
 	crescents = SevereCrescents.new()
-	crescents.setup(player, model, _severe_attack, _clip_path, _crescent_hit, _crescent_split)
+	crescents.setup(player, model, _severe_attack, _clip_path, _crescent_hit, _crescent_split,
+		Roster.data(id).get("orbit", {}))
 
 
 func _crescent_hit(enemy: Node3D, step: int, origin: Vector3) -> void:

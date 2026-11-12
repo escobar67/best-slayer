@@ -8,10 +8,17 @@ extends RefCounted
 
 const SHADER := preload("res://assets/shaders/weapon_aura.gdshader")
 
-## Lame du Fantassin : énergie bleue qui file vers la pointe, sur la lame seule (pas la garde ni la poignée).
+## Lame du Fantassin : liseré d'énergie collé au tranchant et reflet qui court vers la pointe (la lame brille,
+## sans halo autour). Sur la lame seule, pas la garde ni la poignée.
 const BLADE := {
-	"color": Color(0.16, 0.62, 1.0), "core": Color(0.82, 0.97, 1.0), "width": 0.04, "intensity": 1.15,
-	"speed": 2.2, "density": 7.0, "flow": Vector3.UP, "mask": Vector2(0.14, 0.34),
+	"color": Color(0.16, 0.62, 1.0), "core": Color(0.86, 0.98, 1.0), "width": 0.012, "intensity": 0.8,
+	"speed": 2.2, "density": 9.0, "flow": Vector3.UP, "mask": Vector2(0.14, 0.34), "swell": 0.2,
+	"glint": 1.6, "glint_range": Vector2(0.32, 1.17), "glint_speed": 0.55, "glint_width": 0.07,
+}
+## Rallonge d'énergie au bout de l'épée : lame de lumière pleine, filets rapides vers la pointe.
+const ENERGY_EDGE := {
+	"color": Color(0.22, 0.72, 1.0), "core": Color(0.9, 0.99, 1.0), "width": 0.0, "intensity": 1.3,
+	"speed": 3.4, "density": 12.0, "flow": Vector3.UP, "swell": 0.0,
 }
 ## Remparts de Brèche : voile violet lent, discret au repos.
 const RAMPART := {
@@ -40,6 +47,13 @@ static func attach(weapon: MeshInstance3D, config: Dictionary) -> ShaderMaterial
 	if config.has("mask"):
 		material.set_shader_parameter("mask_from", (config["mask"] as Vector2).x)
 		material.set_shader_parameter("mask_to", (config["mask"] as Vector2).y)
+	material.set_shader_parameter("swell", float(config.get("swell", 1.0)))
+	if config.has("glint"):
+		material.set_shader_parameter("glint", float(config["glint"]))
+		material.set_shader_parameter("glint_from", (config["glint_range"] as Vector2).x)
+		material.set_shader_parameter("glint_to", (config["glint_range"] as Vector2).y)
+		material.set_shader_parameter("glint_speed", float(config.get("glint_speed", 0.6)))
+		material.set_shader_parameter("glint_width", float(config.get("glint_width", 0.08)))
 	material.set_meta("rest", float(config["intensity"]))
 	var shell := MeshInstance3D.new()
 	shell.name = "Aura"

@@ -152,7 +152,7 @@
 		"crescent_count_add": {
 			"base": 0,
 			"min": 0,
-			"max": 2
+			"max": 99
 		},
 		"recall_cut_mult": {
 			"base": 1,
@@ -186,12 +186,12 @@
 		"ember_count_add": {
 			"base": 0,
 			"min": 0,
-			"max": 3
+			"max": 99
 		},
 		"shard_count_add": {
 			"base": 0,
 			"min": 0,
-			"max": 9
+			"max": 99
 		},
 		"couronne_echo_mult": {
 			"base": 0,
@@ -216,7 +216,7 @@
 		"sword_reach_mult": {
 			"base": 1,
 			"min": 1,
-			"max": 1.6
+			"max": 1.9
 		},
 		"kick_cooldown_cut": {
 			"base": 0,

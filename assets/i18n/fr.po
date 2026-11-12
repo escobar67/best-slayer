@@ -211,3 +211,55 @@ msgstr "Ultime"
 
 msgid "tag.kit_passive"
 msgstr "Passif"
+
+# Forge de l'arme (refonte 2026-11-12) : voies par héros, effets « avant → après ».
+msgid "forge.title"
+msgstr "VULCAIN 2.0"
+
+msgid "forge.balance"
+msgstr "%d or  ·  %d ferrite  ·  %d os"
+
+msgid "forge.weapon"
+msgstr "%s  ·  rang %d / %d"
+
+msgid "forge.materials"
+msgstr "Ferrite : Élites, boss et parfois les ennemis  ·  Os de rouille : %s"
+
+msgid "forge.bones_tranche"
+msgstr "vagues 4 et 6"
+
+msgid "forge.bones_complete"
+msgstr "boss intermédiaires"
+
+msgid "forge.tracks_title"
+msgstr "Forger l’arme — chaque achat monte une voie d’un rang"
+
+msgid "forge.track"
+msgstr "%s  ·  rang %d / %d  ·  %d or + %d ferrite"
+
+msgid "forge.track_max"
+msgstr "%s  ·  rang %d / %d  ·  maximum"
+
+msgid "forge.preview"
+msgstr "%s : %s → %s"
+
+msgid "forge.mutations_title"
+msgstr "Mutations (or + os de rouille)"
+
+msgid "forge.mutation"
+msgstr "%s  ·  %d or + %d os"
+
+msgid "forge.mutation_active"
+msgstr "%s  ·  active"
+
+msgid "forge.prompt"
+msgstr "[%s / %s] Forgeron"
+
+msgid "forge.bought"
+msgstr "Arme améliorée."
+
+msgid "forge.mutated"
+msgstr "Mutation appliquée."
+
+msgid "forge.resume"
+msgstr "Reprendre la partie"

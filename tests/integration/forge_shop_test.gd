@@ -6,6 +6,7 @@ const GameData := preload("res://src/core/game_data.gd")
 const Rng := preload("res://src/core/rng.gd")
 const RunForge := preload("res://src/gameplay/match/run_forge.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
+const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 
 var arena: Node3D
 var server: Node
@@ -38,24 +39,64 @@ func after_test() -> void:
 	await get_tree().process_frame
 
 
-func test_shop_can_be_used_in_prep_and_buys_first_upgrade() -> void:
+func test_shop_can_be_used_in_prep_and_buys_a_rank_in_a_hero_track() -> void:
 	var shop := arena.get_node("HUD/ForgeShop")
-	var damage: float = hero.call("stat", "damage_mult")
+	var reach: float = hero.call("stat", "sword_reach_mult")
 	assert_int(server.forge_state()["gold"]).is_equal(40)
 	shop.call("open")
 	assert_bool(get_tree().paused).is_true()
-	var upgrade: Button = shop.get("_upgrade")
-	assert_bool(upgrade.disabled).is_false()
-	assert_object(get_viewport().gui_get_focus_owner()).is_same(upgrade)
-	upgrade.pressed.emit()
+	var buttons: Dictionary = shop.get("_track_buttons")
+	assert_array(buttons.keys()).contains_exactly(["rallonge", "lame", "rappel"])
+	var rallonge: Button = buttons["rallonge"]
+	assert_bool(rallonge.disabled).is_false()
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(rallonge)
+	# chaque voie dit ce qu'elle change, en unités du jeu
+	assert_str((shop.get("_track_previews")["rallonge"] as Label).text).contains("Portée du combo d’épée : 2,80 m → 3,08 m")
+	rallonge.pressed.emit()
 	assert_int(server.forge_state()["gold"]).is_equal(0)
 	assert_int(server.forge_state()["ferrite"]).is_equal(0)
 	assert_int(server.forge_state()["rank"]).is_equal(1)
-	assert_float(hero.call("stat", "damage_mult")).is_equal_approx(damage + 0.1, 0.001)
-	assert_bool(upgrade.disabled).is_true()
-	assert_str(server.forge_refusal("upgrade")).is_equal("Il manque 64 or et 2 ferrite")
+	assert_dict(server.forge_state()["tracks"]).is_equal({"rallonge": 1})
+	assert_float(hero.call("stat", "sword_reach_mult")).is_equal_approx(reach + 0.1, 0.001)
+	assert_bool(rallonge.disabled).is_true()
+	assert_str(server.forge_refusal("track:lame")).is_equal("Il manque 56 or et 2 ferrite")
 	shop.call("_close")
 	assert_bool(get_tree().paused).is_false()
+
+
+func test_forge_no_longer_sells_raw_damage() -> void:
+	var damage: float = hero.call("stat", "damage_mult")
+	server.restore({"forge": {"gold": 999, "ferrite": 99}})
+	for track in ["rallonge", "lame", "rappel"]:
+		assert_str(server.buy_at_forge("track:" + track)).is_empty()
+	assert_float(hero.call("stat", "damage_mult")).is_equal_approx(damage, 0.001)
+	assert_str(server.buy_at_forge("upgrade")).is_equal("Service inconnu")
+
+
+func test_track_and_weapon_rank_caps() -> void:
+	server.restore({"forge": {"gold": 9999, "ferrite": 99}})
+	for i in 3:
+		assert_str(server.buy_at_forge("track:rallonge")).is_empty()
+	assert_str(server.buy_at_forge("track:rallonge")).is_equal("Voie au maximum")
+	for i in 3:
+		assert_str(server.buy_at_forge("track:lame")).is_empty()
+	assert_str(server.buy_at_forge("track:rappel")).is_empty()
+	assert_int(server.forge_state()["rank"]).is_equal(7)
+	assert_str(server.buy_at_forge("track:rappel")).is_equal("Arme au rang maximal")
+	assert_str(server.buy_at_forge("track:inconnue")).is_equal("Service inconnu")
+
+
+func test_each_hero_has_three_tracks_with_a_visible_effect() -> void:
+	for hero_id: String in ["fantassin", "breche", "severe", "demain_9"]:
+		var forge: Dictionary = RunForge.hero_forge(hero_id)
+		assert_str(str(forge.get("weapon", ""))).is_not_empty()
+		var tracks: Array = forge.get("tracks", [])
+		assert_int(tracks.size()).is_equal(3)
+		for track: Dictionary in tracks:
+			for key: String in track["stats"]:
+				assert_bool(StatCatalog.item_target(key).is_empty()).override_failure_message(
+					"%s / %s : clé %s inconnue" % [hero_id, track["id"], key]).is_false()
+				assert_bool(key in ["damage_mult", "damage_mult_x"]).is_false()
 
 
 func test_forge_uses_interact_instead_of_the_ultimate_button() -> void:
@@ -105,17 +146,17 @@ func test_combat_kill_credits_gold_once_and_wave_blocks_purchases() -> void:
 		pickup.call("collect")
 	assert_int(server.forge_state()["gold"]).is_equal(53)
 	assert_int(server.forge_state()["ferrite"]).is_equal(2)
-	assert_str(server.buy_at_forge("upgrade")).is_not_empty()
+	assert_str(server.buy_at_forge("track:rallonge")).is_not_empty()
 	assert_int(server.forge_state()["rank"]).is_equal(0)
 	director._enter(director.Phase.BREAK)
 	Rng.authority_override = 0
-	assert_str(server.buy_at_forge("upgrade")).is_not_empty()
+	assert_str(server.buy_at_forge("track:rallonge")).is_not_empty()
 	assert_int(server.forge_state()["gold"]).is_equal(53)
 
 
 func test_second_mutation_unlocks_at_rank_four_and_survives_restore() -> void:
 	assert_str(server.buy_at_forge("resonance")).is_not_empty()
-	var prepared := {"gold": 250, "ferrite": 4, "bones": 1, "rank": 2}
+	var prepared := {"gold": 250, "ferrite": 4, "bones": 1, "tracks": {"rallonge": 2}}
 	server.restore({"forge": prepared})
 	var cooldown: float = hero.call("stat", "skill_cooldown_mult")
 	assert_str(server.buy_at_forge("resonance")).is_empty()
@@ -129,49 +170,53 @@ func test_second_mutation_unlocks_at_rank_four_and_survives_restore() -> void:
 	server.restore(saved)
 	assert_array(server.forge_state()["mutations"]).is_equal(["resonance"])
 	assert_float(hero.call("stat", "skill_cooldown_mult")).is_equal_approx(cooldown * 0.8, 0.001)
-	assert_float(hero.call("stat", "damage_mult")).is_equal_approx(1.2, 0.001)
-	server.restore({"forge": {"gold": 180, "ferrite": 4, "bones": 1, "rank": 4, "mutation": "resonance"}})
+	assert_float(hero.call("stat", "sword_reach_mult")).is_equal_approx(1.2, 0.001)
+	server.restore({"forge": {"gold": 180, "ferrite": 4, "bones": 1, "tracks": {"rallonge": 2, "lame": 2},
+		"mutation": "resonance"}})
 	assert_str(server.buy_at_forge("tranchant")).is_empty()
 	assert_str(server.buy_at_forge("tranchant")).is_not_empty()
 	assert_array(server.forge_state()["mutations"]).is_equal(["resonance", "tranchant"])
 	assert_float(hero.call("stat", "attack_speed_mult")).is_equal_approx(1.2, 0.001)
 
 
-func test_severe_can_spend_the_late_game_surplus_on_all_remaining_upgrades() -> void:
+func test_severe_crescent_track_has_no_four_crescent_limit() -> void:
 	arena.queue_free()
 	await get_tree().process_frame
 	_start_arena("severe")
-	server.restore({"forge": {"gold": 451, "ferrite": 17, "bones": 1, "rank": 5, "mutation": "tranchant"}})
-	assert_str(server.buy_at_forge("augment")).is_empty()
-	assert_str(server.buy_at_forge("augment")).is_empty()
-	assert_str(server.buy_at_forge("resonance")).is_empty()
-	assert_int(server.forge_state()["gold"]).is_equal(126)
-	assert_str(hero.call("crescent_prompt")).contains("4 / 4")
-	assert_str(server.buy_at_forge("augment")).is_not_empty()
-	server.restore({"forge": {"rank": 5, "crescent_rank": 2}})
-	assert_str(hero.call("crescent_prompt")).contains("4 / 4")
+	server.restore({"forge": {"gold": 9999, "ferrite": 99}})
+	for i in 5:
+		assert_str(server.buy_at_forge("track:croissant")).is_empty()
+	assert_str(hero.call("crescent_prompt")).contains("7 / 7")
+	var items := ItemDB.items_for_hero(ItemDB.data(), "severe")
+	var shard: Dictionary = items.filter(func(item): return item["id"] == "crescent_count_epique")[0]
+	hero.call("add_item", shard)
+	hero.call("add_item", shard)
+	hero.call("add_item", shard)
+	assert_str(hero.call("crescent_prompt")).contains("10 / 10")
 
 
-func test_each_hero_can_buy_their_augment_in_the_shop() -> void:
+func test_each_hero_buys_their_own_tracks_in_the_shop() -> void:
 	var cases := {
-		"fantassin": ["recall_cut_mult", 1.6],
-		"breche": ["rempart_range_mult", 1.3],
-		"demain_9": ["runner_dash_refund", 0.30],
+		"breche": ["blindage", "armor", 10.0],
+		"severe": ["braise", "braise_detonation_mult", 0.25],
+		"demain_9": ["appui", "runner_dash_refund", 0.15],
 	}
 	for hero_id: String in cases:
 		arena.queue_free()
 		await get_tree().process_frame
 		_start_arena(hero_id)
-		server.restore({"forge": {"gold": 250, "ferrite": 8, "rank": 4}})
+		server.restore({"forge": {"gold": 250, "ferrite": 8}})
+		var case: Array = cases[hero_id]
+		var before: float = hero.call("stat", case[1])
 		var shop := arena.get_node("HUD/ForgeShop")
 		shop.call("open")
-		var button: Button = shop.get("_augment")
+		var button: Button = shop.get("_track_buttons")[case[0]]
 		assert_bool(button.disabled).is_false()
+		assert_str((shop.get("_track_previews")[case[0]] as Label).text).contains("→")
 		button.pressed.emit()
 		button.pressed.emit()
-		assert_int(server.forge_state()["gold"]).is_equal(0)
-		assert_int(server.forge_state()["augment_rank"]).is_equal(2)
-		assert_float(hero.call("stat", cases[hero_id][0])).is_equal_approx(cases[hero_id][1], 0.001)
+		assert_int(server.forge_state()["rank"]).is_equal(2)
+		assert_float(hero.call("stat", case[1])).is_equal_approx(before + 2.0 * float(case[2]), 0.001)
 		shop.call("_close")
 
 
@@ -192,23 +237,8 @@ func test_short_match_opens_forge_and_earns_mutation_materials() -> void:
 	assert_int(server.forge_state()["gold"]).is_equal(280)
 
 
-func test_severe_loot_combines_with_forge_and_shares_the_limit() -> void:
-	arena.queue_free()
-	await get_tree().process_frame
-	_start_arena("severe", "tranche")
-	var items := ItemDB.items_for_hero(ItemDB.data(), "severe")
-	var shard: Dictionary = items.filter(func(item): return item["id"] == "crescent_count_epique")[0]
-	server.restore({"forge": {"rank": 4, "gold": 400, "ferrite": 10}})
-	hero.call("add_item", shard)
-	assert_str(hero.call("crescent_prompt")).contains("3 / 3")
-	assert_str(server.buy_at_forge("augment")).is_empty()
-	assert_str(hero.call("crescent_prompt")).contains("4 / 4")
-	assert_str(server.buy_at_forge("augment")).contains("Limite")
-	assert_int(server.forge_state()["gold"]).is_equal(300)
-
-
 func test_suspended_match_restores_shop_balance_and_weapon() -> void:
-	assert_str(server.buy_at_forge("upgrade")).is_empty()
+	assert_str(server.buy_at_forge("track:rallonge")).is_empty()
 	var expected: Dictionary = server.forge_state()
 	assert_bool(director.suspend()).is_true()
 	var saved: Dictionary = ProfileService.take_suspend(GameData.data_version, GameData.content_hash)
@@ -223,7 +253,7 @@ func test_suspended_match_restores_shop_balance_and_weapon() -> void:
 	assert_dict(server.forge_state()).is_equal(expected)
 	assert_int(director.phase).is_equal(director.Phase.PREP)
 	assert_str(arena.get_node("HUD/Wave").text).is_equal("Prépare-toi…")
-	assert_float(hero.call("stat", "damage_mult")).is_equal_approx(1.1, 0.001)
+	assert_float(hero.call("stat", "sword_reach_mult")).is_equal_approx(1.1, 0.001)
 
 
 ## Près d'un point d'intérêt d'événement (Autel du Pacte), Interagir sert l'événement et n'ouvre pas le Forgeron.

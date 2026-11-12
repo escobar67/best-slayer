@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"data_version": 6,
+	"data_version": 7,
 	"files": {
 		"arena_waves": "arena_waves.json",
 		"loot_items": "loot_items.json",
@@ -21,7 +21,8 @@
 		"meta": "meta.json",
 		"currencies": "currencies.json",
 		"mutators": "mutators.json",
-		"events": "events.json"
+		"events": "events.json",
+		"forge": "forge.json"
 	},
 	"required": {
 		"arena_waves": {
@@ -44,6 +45,12 @@
 		},
 		"stats": {
 			"stats": "dictionary"
+		},
+		"forge": {
+			"max_rank": "integer",
+			"cost": "dictionary",
+			"mutations": "dictionary",
+			"heroes": "dictionary"
 		},
 		"enemies": {
 			"types": "dictionary",

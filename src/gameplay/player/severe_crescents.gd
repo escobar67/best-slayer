@@ -1,19 +1,33 @@
 extends RefCounted
-## Les fragments visibles suivent les mêmes trajectoires que les requêtes de collision.
+## Croissants de Sévère. Les fragments visibles suivent les mêmes trajectoires que les requêtes de collision.
+##
+## Nombre sans limite (2 + `crescent_count_add`). Au repos, ils tournent autour d'elle en chaîne, les uns derrière
+## les autres, sur des motifs qui s'enchaînent (au-dessus des épaules, autour de la taille, en huit) : bloc
+## `orbit` de `assets/data/heroes/severe.json`. Le combo garde trois clics quel que soit leur nombre : le 1er lance
+## la première moitié, le 2e la seconde, le 3e les écarte (finisher). Une volée part en file, un croissant après
+## l'autre (`attack.volley_stagger`).
 
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
 const Fx := preload("res://src/core/fx.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const ULTIMATE_HIT := 3
-const FINISHER_DAMAGE_PER_EXTRA := 8.0
+## Valeurs de repli si `severe.json` ne les fournit pas (les données font foi).
+const DEFAULT_FINISHER_PER_EXTRA := 8.0
+const DEFAULT_TRAIL_INTERVAL := 0.045
 
 enum Phase { ORBIT, OUTBOUND, PARKED, SPLIT, CHARGING, ULTIMATE, RETURNING, SLAM }
 
 class Fragment:
 	var mesh: Node3D
+	## Rang dans la chaîne (0 = tête) et volée (0 = 1er clic, 1 = 2e clic).
+	var slot := 0
+	var volley := 0
+	## Rang dans sa volée et taille de la volée : place dans l'éventail du lancer.
+	var rank := 0
+	var volley_size := 1
 	var side: float
-	var orbit_offset: float
+	var step := 0
 	var phase := Phase.ORBIT
 	var elapsed := 0.0
 	var hold := 0.0
@@ -43,13 +57,15 @@ var _cone_config: Dictionary
 var _cone_elapsed := 0.0
 var _cone_hits := HitRegistry.new()
 var _slam_time := 0.2
+var _orbit: Dictionary = {}
 
 
 func setup(player: CharacterBody3D, model: Node3D, attack: Dictionary,
-		clip_path: Callable, on_hit: Callable, on_split: Callable) -> void:
+		clip_path: Callable, on_hit: Callable, on_split: Callable, orbit: Dictionary = {}) -> void:
 	_player = player
 	_body = model
 	_attack = attack
+	_orbit = orbit
 	_clip_path = clip_path
 	_on_hit = on_hit
 	_on_split = on_split
@@ -59,8 +75,9 @@ func setup(player: CharacterBody3D, model: Node3D, attack: Dictionary,
 	original.hide()
 
 
+## Nombre de croissants = 2 + `extra` (aucune limite haute). Un changement de nombre les rappelle tous en orbite.
 func set_extra_fragments(extra: int) -> void:
-	var count := 2 + clampi(extra, 0, 2)
+	var count := 2 + maxi(extra, 0)
 	if count != _fragments.size():
 		reset()
 	while _fragments.size() > count:
@@ -69,32 +86,61 @@ func set_extra_fragments(extra: int) -> void:
 	while _fragments.size() < count:
 		var i := _fragments.size()
 		var fragment := Fragment.new()
-		fragment.side = -1.0 if i % 2 == 0 else 1.0
-		fragment.orbit_offset = 0.0 if i < 2 else 1.0
+		fragment.slot = i
 		fragment.mesh = _pieces[i % 2].duplicate() as Node3D
 		_player.add_child(fragment.mesh)
 		fragment.mesh.top_level = true
-		fragment.mesh.scale = Vector3.ONE * (1.65 if i < 2 else 1.25)
-		fragment.mesh.global_position = _orbit_position(fragment)
+		fragment.mesh.scale = Vector3.ONE * float(_orbit.get("size_first" if i < 2 else "size_extra", 1.65 if i < 2 else 1.25))
 		_fragments.append(fragment)
+	_assign_volleys()
+	for fragment in _fragments:
+		fragment.mesh.global_position = _orbit_position(fragment)
+
+
+## Volée de chaque croissant : la première moitié (arrondie au-dessus) part au 1er clic, le reste au 2e.
+## Exemple : 5 croissants → tailles de volée [3, 2].
+static func volley_split(total: int) -> Array[int]:
+	var first := ceili(total / 2.0)
+	return [first, total - first]
+
+
+func _assign_volleys() -> void:
+	var sizes := volley_split(_fragments.size())
+	for fragment in _fragments:
+		fragment.volley = 0 if fragment.slot < sizes[0] else 1
+		fragment.rank = fragment.slot if fragment.volley == 0 else fragment.slot - sizes[0]
+		fragment.volley_size = sizes[fragment.volley]
+		fragment.side = -1.0 if fragment.volley == 0 else 1.0
+
+
+## Nombre de croissants de Sévère.
+func count() -> int:
+	return _fragments.size()
 
 
 func finisher_bonus() -> float:
-	return maxi(0, _fragments.size() - 2) * FINISHER_DAMAGE_PER_EXTRA
+	return maxi(0, _fragments.size() - 2) * float(_attack.get("finisher_bonus_per_extra", DEFAULT_FINISHER_PER_EXTRA))
 
 
+## Prochain coup du combo : 0 (1re volée), 1 (2e volée), 2 (finisher) ou −1 (croissants en retour).
 func next_step() -> int:
 	if _split_pending:
 		return -1
-	for i in _fragments.size():
-		var phase := _fragments[i].phase
-		if phase == Phase.ORBIT:
-			if i == 0 and not _fragments.all(func(f: Fragment) -> bool: return f.phase == Phase.ORBIT):
-				return -1
-			return mini(i, 1)
-		if phase not in [Phase.OUTBOUND, Phase.PARKED]:
+	var out := [true, true]
+	var home := [true, true]
+	for fragment in _fragments:
+		var flying := fragment.phase in [Phase.OUTBOUND, Phase.PARKED]
+		if not flying and fragment.phase != Phase.ORBIT:
 			return -1
-	return 2
+		out[fragment.volley] = out[fragment.volley] and flying
+		home[fragment.volley] = home[fragment.volley] and fragment.phase == Phase.ORBIT
+	if home[0] and home[1]:
+		return 0
+	if out[0] and home[1]:
+		return 1
+	if out[0] and out[1]:
+		return 2
+	return -1
 
 
 func attack_hint() -> String:
@@ -111,23 +157,33 @@ func reserve(duration: float) -> void:
 			fragment.hold = maxf(fragment.hold, duration + 0.10)
 
 
+## Lance la volée `step` (0 ou 1) vers `direction`, ou arme le finisher (2). Les croissants d'une volée s'ouvrent
+## en éventail de leur côté et partent en file, `volley_stagger` secondes l'un après l'autre.
 func cast(step: int, direction: Vector3) -> void:
 	if step != next_step():
 		return
 	if step == 2:
 		_split_pending = true
 		return
-	var fragment: Fragment = _fragments.filter(func(f: Fragment) -> bool: return f.phase == Phase.ORBIT)[0]
-	var start := fragment.mesh.global_position
-	var lateral := direction.cross(Vector3.UP) * fragment.side
 	var aim_origin := _player.global_position + Vector3.UP * 1.05
-	var finish := aim_origin + direction * float(_attack["range"]) + lateral * (0.55 + 0.45 * fragment.orbit_offset)
-	_trajectory(fragment, Phase.OUTBOUND, start,
-		aim_origin + direction * 2.0 + lateral * 3.05, finish)
-	fragment.direction = direction
-	fragment.hold = float(_attack["hold_time"])
-	fragment.hits.reset()
-	reserve(fragment.hold - 0.10)
+	var reach := float(_attack["range"])
+	var stagger := float(_attack.get("volley_stagger", 0.04))
+	var hold := float(_attack["hold_time"])
+	for fragment in _fragments:
+		if fragment.volley != step or fragment.phase != Phase.ORBIT:
+			continue
+		var lateral := direction.cross(Vector3.UP) * fragment.side
+		var spread := 0.55 + 0.45 * float(fragment.rank)
+		var finish := aim_origin + direction * (reach - 0.25 * float(fragment.rank)) + lateral * spread
+		var start := fragment.mesh.global_position
+		_trajectory(fragment, Phase.OUTBOUND, start,
+			aim_origin + direction * 2.0 + lateral * (3.05 + 0.3 * float(fragment.rank)), finish)
+		fragment.elapsed = -stagger * float(fragment.rank)
+		fragment.step = step
+		fragment.direction = direction
+		fragment.hold = hold + stagger * float(fragment.rank)
+		fragment.hits.reset()
+	reserve(hold - 0.10)
 
 
 ## Attaque aérienne : les croissants disponibles (en orbite) piquent vers `ground` en `duration` secondes,
@@ -139,7 +195,7 @@ func slam(ground: Vector3, duration: float) -> void:
 		if fragment.phase != Phase.ORBIT:
 			continue
 		var start := fragment.mesh.global_position
-		var finish := ground + right * fragment.side * (0.55 + 0.35 * fragment.orbit_offset) + Vector3.UP * 0.12
+		var finish := ground + right * fragment.side * (0.55 + 0.35 * float(fragment.rank)) + Vector3.UP * 0.12
 		_trajectory(fragment, Phase.SLAM, start, start + Vector3.UP * 1.1 + right * fragment.side * 0.5, finish)
 
 
@@ -153,13 +209,18 @@ func tick(delta: float) -> void:
 		var fragment := _fragments[i]
 		var moving := fragment.phase in [Phase.OUTBOUND, Phase.SPLIT, Phase.CHARGING, Phase.ULTIMATE, Phase.SLAM]
 		fragment.mesh.show()
-		fragment.mesh.rotate_object_local(Vector3.FORWARD, delta * (4.0 if fragment.phase == Phase.PARKED else 11.0))
+		if fragment.phase != Phase.ORBIT:
+			fragment.mesh.rotate_object_local(Vector3.FORWARD, delta * (4.0 if fragment.phase == Phase.PARKED else 11.0))
 		fragment.elapsed += delta
 		match fragment.phase:
 			Phase.ORBIT:
-				fragment.mesh.global_position = _orbit_position(fragment)
+				_glide(fragment, delta)
 			Phase.OUTBOUND:
-				if _advance(fragment, float(_attack["outbound_time"]), mini(i, 1), fragment.hits):
+				if fragment.elapsed < 0.0:
+					# en file : il suit encore la chaîne jusqu'à son tour de départ
+					fragment.start = _orbit_position(fragment)
+					fragment.mesh.global_position = fragment.start
+				elif _advance(fragment, float(_attack["outbound_time"]), fragment.step, fragment.hits):
 					fragment.phase = Phase.PARKED
 			Phase.PARKED:
 				if not _split_pending:
@@ -191,7 +252,9 @@ func tick(delta: float) -> void:
 				if progress >= 1.0:
 					fragment.phase = Phase.ORBIT
 		if moving:
-			_draw_trail(fragment, delta)
+			_draw_trail(fragment, delta, _trail_interval())
+		elif fragment.phase == Phase.ORBIT and float(_orbit.get("trail_interval", 0.0)) > 0.0:
+			_draw_orbit_trail(fragment)
 
 
 func reset() -> void:
@@ -216,9 +279,11 @@ func charge_ultimate() -> void:
 
 func release_ultimate(direction: Vector3, config: Dictionary, origin: Vector3) -> void:
 	release_cone(direction, config, origin)
+	var last := maxf(float(_fragments.size() - 1), 1.0)
 	for fragment in _fragments:
 		var start := fragment.mesh.global_position
-		var spread := direction.rotated(Vector3.UP, -fragment.side * deg_to_rad(float(config["half_angle_deg"]) * 0.78))
+		var fan := lerpf(-0.78, 0.78, float(fragment.slot) / last)
+		var spread := direction.rotated(Vector3.UP, -fan * deg_to_rad(float(config["half_angle_deg"])))
 		var finish: Vector3 = _clip_path.call(start, origin + Vector3.UP * 1.1 + spread * float(config["distance"]))
 		_trajectory(fragment, Phase.ULTIMATE, start, start.lerp(finish, 0.5) + Vector3.UP * 0.30, finish)
 
@@ -334,9 +399,15 @@ func _trajectory(fragment: Fragment, phase: Phase, start: Vector3, control: Vect
 	fragment.trail_start = start
 
 
-func _draw_trail(fragment: Fragment, delta: float) -> void:
+## Intervalle entre deux traces de flammes : il s'allonge avec le nombre de croissants pour garder un coût
+## d'affichage borné (4 croissants ou moins : `trail_interval` ; 8 : le double…).
+func _trail_interval() -> float:
+	return float(_attack.get("trail_interval", DEFAULT_TRAIL_INTERVAL)) * maxf(1.0, _fragments.size() / 4.0)
+
+
+func _draw_trail(fragment: Fragment, delta: float, interval: float = DEFAULT_TRAIL_INTERVAL) -> void:
 	fragment.trail_time += delta
-	if fragment.trail_time < 0.045:
+	if fragment.trail_time < interval:
 		return
 	var tip := fragment.mesh.global_position
 	Fx.beam(_player.get_parent(), fragment.trail_start, tip, Color(1.0, 0.31, 0.075, 0.75), 0.12, 0.1)
@@ -346,10 +417,66 @@ func _draw_trail(fragment: Fragment, delta: float) -> void:
 	fragment.trail_start = tip
 
 
-func _orbit_position(fragment: Fragment) -> Vector3:
-	var phase := _clock * 3.1 + (PI if fragment.side < 0.0 else 0.0)
-	return _body.to_global(Vector3(fragment.side * (0.80 + 0.32 * fragment.orbit_offset) + cos(phase) * 0.24,
-		1.22 + sin(phase) * 0.17 + 0.27 * fragment.orbit_offset, sin(phase) * 0.36 - 0.18))
+## Au repos, le croissant glisse sur la chaîne et pointe dans son sens de déplacement (lames d'Irelia).
+func _glide(fragment: Fragment, delta: float) -> void:
+	var here := _orbit_position(fragment)
+	var ahead := _orbit_position(fragment, 0.06)
+	fragment.mesh.global_position = here
+	var tangent := ahead - here
+	if tangent.length_squared() > 0.000001:
+		var size := fragment.mesh.global_basis.get_scale()
+		var up := Vector3.UP if absf(tangent.normalized().dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
+		var roll := _clock * float(_orbit.get("roll_speed", 1.5)) + float(fragment.slot)
+		fragment.mesh.global_basis = (Basis.looking_at(tangent, up) * Basis(Vector3.FORWARD, roll)) * Basis.from_scale(size)
+	fragment.trail_time += delta
+
+
+## Traînée légère au repos : elle dessine la chaîne que suivent les croissants.
+func _draw_orbit_trail(fragment: Fragment) -> void:
+	if fragment.trail_time < float(_orbit["trail_interval"]) * maxf(1.0, _fragments.size() / 4.0):
+		return
+	fragment.trail_time = 0.0
+	Fx.flame(_player.get_parent(), fragment.mesh.global_position, Color(1.0, 0.45, 0.12, 0.55), 0.22, 0.22)
+
+
+## Position du croissant dans la chaîne, `ahead` secondes plus tard (pour l'orienter).
+func _orbit_position(fragment: Fragment, ahead := 0.0) -> Vector3:
+	return _body.to_global(orbit_point(_orbit, _clock + ahead, fragment.slot, _fragments.size()))
+
+
+## Point de la chaîne (repère du modèle, origine aux pieds, −Z devant) au temps `time` pour le croissant `slot`
+## sur `total`. Les croissants se suivent à `gap` radians (resserré si la boucle est pleine) sur un motif qui
+## change toutes les `pattern_time` s, avec un fondu de `blend_time` s ; l'ensemble tourne à `spin` rad/s.
+## Sans données : anneau aux épaules.
+## Exemple : `orbit_point({}, 0.0, 0, 2)` → (0,9 ; 1,3 ; 0) : sur le côté, à hauteur d'épaule.
+static func orbit_point(orbit: Dictionary, time: float, slot: int, total: int) -> Vector3:
+	var patterns: Array = orbit.get("patterns", [{}])
+	if patterns.is_empty():
+		patterns = [{}]
+	var speed := float(orbit.get("speed", 2.4))
+	var gap := minf(float(orbit.get("gap", 0.55)), TAU / float(maxi(total, 1)))
+	var angle := time * speed - float(slot) * gap
+	var period := maxf(float(orbit.get("pattern_time", 3.0)), 0.01)
+	var index := int(floor(time / period))
+	var current: Dictionary = patterns[posmod(index, patterns.size())]
+	var previous: Dictionary = patterns[posmod(index - 1, patterns.size())]
+	var blend := smoothstep(0.0, maxf(float(orbit.get("blend_time", 0.8)), 0.001), fposmod(time, period))
+	var point := _pattern_point(previous, angle).lerp(_pattern_point(current, angle), blend)
+	# Rotation lente commune à tous les motifs : le fondu ne croise jamais le corps
+	return point.rotated(Vector3.UP, float(orbit.get("spin", 0.0)) * time)
+
+
+## Un motif : ellipse `radius` [x, z] à `height`, ondulation verticale `wave` [amplitude, fréquence], `lobes`
+## (2 = huit), inclinée de `tilt_deg` autour de l'axe gauche-droite.
+static func _pattern_point(pattern: Dictionary, angle: float) -> Vector3:
+	var radius: Array = pattern.get("radius", [0.9, 0.8])
+	var wave: Array = pattern.get("wave", [0.0, 1.0])
+	var height := float(pattern.get("height", 1.3))
+	var lobes := float(pattern.get("lobes", 1.0))
+	var offset := Vector3(float(radius[0]) * cos(angle), float(wave[0]) * sin(float(wave[1]) * angle),
+		float(radius[1]) * sin(lobes * angle))
+	offset = offset.rotated(Vector3.RIGHT, deg_to_rad(float(pattern.get("tilt_deg", 0.0))))
+	return Vector3(0.0, height, 0.0) + offset
 
 
 func _curve(start: Vector3, control: Vector3, finish: Vector3, t: float) -> Vector3:

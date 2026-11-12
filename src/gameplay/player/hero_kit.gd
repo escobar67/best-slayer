@@ -107,6 +107,12 @@ static func armor_power(bonus_armor: float, per_point: float, cap: float, scale:
 	return minf(maxf(bonus_armor, 0.0) * per_point * factor, cap * factor)
 
 
+## Longueur visible (m) de la rallonge d'énergie de l'épée : le bonus de portée du combo, ramené à l'échelle de
+## l'arme par `per_reach`. Exemple : `energy_extension_length(1.35, 2.8, 0.6)` → 0,588 ; sans bonus → 0.
+static func energy_extension_length(reach_mult: float, attack_range: float, per_reach: float) -> float:
+	return maxf(reach_mult - 1.0, 0.0) * attack_range * per_reach
+
+
 ## Recharge restante après un raccourci (augment « Mesure d'avance ») : on retire `cut` secondes sans jamais
 ## descendre sous `floor` ; une recharge déjà sous le plancher n'est pas touchée.
 ## Exemple : `cooldown_after_cut(3.0, 0.45, 1.0)` → 2,55 ; `cooldown_after_cut(1.2, 0.45, 1.0)` → 1,0 ;

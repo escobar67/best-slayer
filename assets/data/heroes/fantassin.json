@@ -99,5 +99,16 @@
 		"skill_hits_per_cast": 2,
 		"skill_bonus_per_cast": 0.0,
 		"control_bonus": 0.0
+	},
+	"weapon": {
+		"_doc": "Épée d'énergie (présentation seulement, la portée de jeu est attack.range). scale : [largeur, longueur, épaisseur] appliquée au modèle wpn_epee_fantassin.glb (1,47 m à l'échelle 1). glow_rest : émission de la lame au repos. Rallonge d'énergie : longueur visible = (sword_reach_mult − 1) × attack.range × extension_per_reach (m), base extension_width m.",
+		"scale": [
+			0.46,
+			0.7,
+			0.5
+		],
+		"glow_rest": 1.15,
+		"extension_per_reach": 0.45,
+		"extension_width": 0.13
 	}
 }

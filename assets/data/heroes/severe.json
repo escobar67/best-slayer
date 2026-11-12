@@ -47,7 +47,10 @@
     "shard_spread_deg": 50.0,
     "shard_step_deg": 12.0,
     "shard_hit_radius": 0.45,
-    "shard_knockback": 2.0
+    "shard_knockback": 2.0,
+    "volley_stagger": 0.045,
+    "finisher_bonus_per_extra": 8.0,
+    "trail_interval": 0.045
   },
   "skill": {
     "name": "Sceau de braise",
@@ -112,5 +115,61 @@
     "skill_hits_per_cast": 3,
     "skill_bonus_per_cast": 26.0,
     "control_bonus": 0.0
+  },
+  "orbit": {
+    "_doc": "Croissants au repos (inspiration : lames d'Irelia). Ils se suivent en chaîne à `gap` radians sur un motif qui change toutes les `pattern_time` s (fondu `blend_time`). Motif : ellipse `radius` [côté, avant] à `height` m, ondulation `wave` [amplitude, fréquence], `lobes` 2 = huit, inclinaison `tilt_deg`. L'ensemble tourne lentement à `spin` rad/s. Repère du modèle : origine aux pieds. Taille des croissants : size_first (les deux premiers), size_extra (les suivants).",
+    "speed": 2.6,
+    "gap": 0.62,
+    "pattern_time": 3.4,
+    "blend_time": 0.9,
+    "roll_speed": 1.6,
+    "trail_interval": 0.09,
+    "patterns": [
+      {
+        "name": "epaules",
+        "radius": [
+          0.95,
+          0.85
+        ],
+        "height": 1.45,
+        "wave": [
+          0.22,
+          1.0
+        ],
+        "lobes": 1,
+        "tilt_deg": 20
+      },
+      {
+        "name": "taille",
+        "radius": [
+          1.05,
+          0.95
+        ],
+        "height": 0.98,
+        "wave": [
+          0.08,
+          3.0
+        ],
+        "lobes": 1,
+        "tilt_deg": 0
+      },
+      {
+        "name": "vague",
+        "radius": [
+          1.0,
+          0.9
+        ],
+        "height": 1.22,
+        "wave": [
+          0.42,
+          2.0
+        ],
+        "lobes": 1,
+        "tilt_deg": 8
+      }
+    ],
+    "spin": 0.45,
+    "size_first": 1.25,
+    "size_extra": 0.9
   }
 }
