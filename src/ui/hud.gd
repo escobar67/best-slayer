@@ -11,6 +11,7 @@ const GameData := preload("res://src/core/game_data.gd")
 const AbilityIcon := preload("res://src/ui/hud_ability_icon.gd")
 const Alerts := preload("res://src/ui/hud_alerts.gd")
 const EndScreen := preload("res://src/ui/hud_end_screen.gd")
+const HudScaler := preload("res://src/ui/hud_scaler.gd")
 
 ## Emplacements de capacités (bas centre, à droite de la vie). `ratio` : méthode du héros qui renvoie
 ## restant / total ; `flight` : méthode optionnelle « compétence en vol » ; `signal` : jauge pilotée par signal
@@ -118,6 +119,28 @@ func _ready() -> void:
 	wave_label.text = Model.wave_text(0, 0)
 	banner.modulate.a = 0.0
 	subtitle.modulate.a = 0.0
+	# Taille et opacité du HUD (story hud-007) : au démarrage, à chaque réglage et si la fenêtre change
+	banner.set_meta(HudScaler.FIXED_META, true)   # annonces plein écran : taille et fondu propres
+	subtitle.set_meta(HudScaler.FIXED_META, true)
+	if settings != null and settings.has_signal("gameplay_changed"):
+		settings.connect("gameplay_changed", apply_hud_settings)
+	get_viewport().size_changed.connect(apply_hud_settings)
+	apply_hud_settings.call_deferred()
+
+
+## Applique `hud_scale` / `hud_opacity` des réglages joueur (bornés par hud.json) ; pleine opacité en fin de partie.
+func apply_hud_settings() -> void:
+	if not is_inside_tree():
+		return
+	var settings := get_node_or_null("/root/Settings")
+	var values := HudScaler.read(settings.get("gameplay") if settings != null else {}, cfg)
+	if _game_over:
+		values["opacity"] = 1.0
+	HudScaler.apply(self, root, values)
+	# Compteurs de la forge (coin haut droit) : même taille ; opacité pleine (la boutique est un menu)
+	var forge := get_node_or_null("ForgeShop") as CanvasLayer
+	if forge != null:
+		HudScaler.apply(forge, null, {"scale": values["scale"], "opacity": 1.0})
 
 
 # --- Construction ---------------------------------------------------------------------
@@ -341,7 +364,7 @@ func _update_feedback(delta: float) -> void:
 	if _xp_glow_left > 0.0:
 		_xp_glow_left = maxf(_xp_glow_left - delta, 0.0)
 		var g := Model.flash_alpha(float(cfg.get("xp_glow_time", 0.35)) - _xp_glow_left, float(cfg.get("xp_glow_time", 0.35)))
-		xp_bar.modulate = Color(1.0 + 0.8 * g, 1.0 + 0.8 * g, 1.0 + 0.8 * g)
+		xp_bar.modulate = Color(1.0 + 0.8 * g, 1.0 + 0.8 * g, 1.0 + 0.8 * g, xp_bar.modulate.a)
 
 
 func _on_gauge(id: String, value: float, maximum: float) -> void:
@@ -420,6 +443,7 @@ func _show_end_screen(won: bool, reason: String, time: float, kills: int, wave: 
 	screen.hub_requested.connect(_go_hub)
 	screen.show_summary(Model.end_summary(won, reason, time, kills, level, wave, damage))
 	end_screen = screen
+	apply_hud_settings()   # l'illustration de fin reste opaque quel que soit le réglage d'opacité
 
 
 func _replay() -> void:

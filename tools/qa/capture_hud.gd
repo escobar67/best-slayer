@@ -97,6 +97,32 @@ func _pause_menu() -> Node:
 		return n.get_script() != null and str(n.get_script().resource_path).ends_with("pause_menu.gd"))[0]
 
 
+## Taille du HUD (story hud-007, R8) : réglage appliqué comme par le curseur des options (sans écrire settings.cfg).
+func _scaled(scale: float, opacity: float, file: String) -> void:
+	var settings := root.get_node("Settings")
+	(settings.get("gameplay") as Dictionary)["hud_scale"] = scale
+	(settings.get("gameplay") as Dictionary)["hud_opacity"] = opacity
+	wm.call("_start_next_wave")
+	await _wait(40)
+	_keep_alive()
+	_set_health(0.55)
+	player.call("add_ult_charge", float(player.call("ult_max")) * 0.6)
+	settings.emit_signal("gameplay_changed")
+	await _shot(file)
+
+
+func _scenario_scale75() -> void:
+	await _scaled(0.75, 1.0, "hud-scale75-%s.png" % DATE)
+
+
+func _scenario_scale125() -> void:
+	await _scaled(1.25, 1.0, "hud-scale125-%s.png" % DATE)
+
+
+func _scenario_opacity50() -> void:
+	await _scaled(1.0, 0.5, "hud-opacity50-%s.png" % DATE)
+
+
 ## Écran de fin (story hud-006, CA-08) : défaite par temps écoulé à la vague 7.
 func _scenario_end() -> void:
 	wm.call("_start_next_wave")

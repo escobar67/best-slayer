@@ -61,3 +61,9 @@ msgstr "Sauvegarde"
 
 msgid "save.failed"
 msgstr "La sauvegarde n'a pas pu être écrite (%s). Ta progression précédente est intacte ; le jeu réessaiera à la prochaine étape."
+
+msgid "options.hud_scale"
+msgstr "Taille du HUD"
+
+msgid "options.hud_opacity"
+msgstr "Opacité du HUD"

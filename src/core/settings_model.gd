@@ -44,7 +44,9 @@ const VIDEO_DEFAULTS := {
 ## Volumes linéaires 0..1 (compatibles avec l'ancien user://settings.cfg)
 const AUDIO_DEFAULTS := {"master": 1.0, "music": 0.7, "sfx": 1.0, "ui": 0.8}
 const GAMEPLAY_DEFAULTS := {"mouse_sensitivity": 0.0025, "gamepad_sensitivity": 2.6, "invert_y": false, "screen_shake": 1.0,
-	"hitstop": true, "photosensitive": false, "number_size": 1.0}
+	"hitstop": true, "photosensitive": false, "number_size": 1.0,
+	# HUD de combat (story hud-007) : bornes 0,75 – 1,25 et 0,5 – 1,0 dans assets/data/hud.json
+	"hud_scale": 1.0, "hud_opacity": 1.0}
 
 
 static func action_ids() -> Array[String]:
