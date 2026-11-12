@@ -2,10 +2,10 @@ extends SceneTree
 ## Captures du HUD de combat depuis la caméra de jeu (preuves UI, epic HUD de combat).
 ## Linux : xvfb-run -a -s "-screen 0 1920x1080x24" <godot> --path . --rendering-driver opengl3 --resolution 1920x1080 -s res://tools/qa/capture_hud.gd -- <scénario>
 ## Windows : "<Godot_v4.7.2-stable_win64_console.exe>" --path . --resolution 1920x1080 -s res://tools/qa/capture_hud.gd -- <scénario>
-## Scénarios : layout (défaut), lowhp, dashboard, end, scale75, scale125. Fichiers : production/qa/evidence/hud-<scénario>-<date>.png
+## Scénarios : layout (défaut), corners, boss, lowhp, pause, end, scale75, scale125. Fichiers : production/qa/evidence/hud-<scénario>-<date>.png
 
 const OUT := "res://production/qa/evidence/"
-const DATE := "2026-11-11"
+const DATE := "2026-11-12"
 
 var player: Node
 var arena: Node
@@ -90,3 +90,17 @@ func _scenario_lowhp() -> void:
 	_set_health(0.22)
 	await _wait(2)
 	await _shot("hud-low-health-%s.png" % DATE)
+
+
+func _pause_menu() -> Node:
+	return arena.find_children("*", "CanvasLayer", true, false).filter(func(n: Node) -> bool:
+		return n.get_script() != null and str(n.get_script().resource_path).ends_with("pause_menu.gd"))[0]
+
+
+## Pause en pleine vague (story menus-et-hub-004, CA-06) : « Suspendre » grisé.
+func _scenario_pause() -> void:
+	wm.call("_start_next_wave")
+	await _wait(30)
+	_keep_alive()
+	_pause_menu().call("open")
+	await _shot("pause-mid-wave-%s.png" % DATE)

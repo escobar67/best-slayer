@@ -6,6 +6,7 @@ extends CanvasLayer
 const OptionsMenu := preload("res://src/ui/options_menu.gd")
 
 const LaunchModel := preload("res://src/core/launch_model.gd")
+const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
 
 var wave_manager: Node
 var _root: Control
@@ -93,10 +94,14 @@ func _build() -> void:
 	_main.add_child(_suspend_button)
 	_button(_main, "Options", func() -> void: _show(_options))
 	_button(_main, "Abandonner la partie", func() -> void: _show(_confirm))
+	# CA-06 : tout abandon demande confirmation, y compris le retour au hub
 	_button(_main, "Retour au hub (abandonne)", func() -> void:
-		_abandon()
-		get_tree().paused = false
-		get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn"))
+		var d: Control = ConfirmDialog.ask(_root, "Retourner au hub ? La partie comptera comme une défaite.",
+				"Oui, retour au hub", "Non, continuer")
+		d.connect("confirmed", func() -> void:
+			_abandon()
+			get_tree().paused = false
+			get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")))
 	_button(_main, "Quitter le jeu", func() -> void: get_tree().quit())
 	_options = OptionsMenu.new()
 	stack.add_child(_options)

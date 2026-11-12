@@ -5,6 +5,7 @@ extends VBoxContainer
 signal closed
 
 const Model := preload("res://src/core/settings_model.gd")
+const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
 const WINDOW_MODES := ["Fenêtré", "Plein écran", "Sans bordure"]
 const MSAA := ["Désactivé", "2x", "4x", "8x"]
 const SHADOWS := ["Désactivées", "Moyennes", "Élevées"]
@@ -92,10 +93,38 @@ func _input(event: InputEvent) -> void:
 	var d := Model.event_to_dict(event)
 	if d.is_empty() or Model.slot_of(d) != _capturing_slot:
 		return  # un bouton de manette ne remplit pas l'emplacement clavier, et inversement
-	var swapped: String = Settings.rebind(_capturing_action, d)
-	_hint.text = "" if swapped == "" else "Échangé avec « %s »" % str(Model.action_info(swapped).get("label", swapped))
+	var action := _capturing_action
 	_cancel_capture(false)
 	get_viewport().set_input_as_handled()
+	request_rebind(action, d)
+
+
+## Remappe `action_id` sur la touche `d` (GDD Menus & hub R9, CA-07). Sans conflit : appliqué tout de suite.
+## En conflit : l'échange est PROPOSÉ ; accepté, les deux touches s'échangent ; refusé, rien ne change.
+## Renvoie la boîte de confirmation ouverte (ou null sans conflit).
+func request_rebind(action_id: String, d: Dictionary) -> Control:
+	var conflict := Model.find_conflict(Settings.bindings, action_id, d)
+	if conflict == "":
+		Settings.rebind(action_id, d)
+		_hint.text = ""
+		return null
+	var label_of := func(id: String) -> String: return str(Model.action_info(id).get("label", id))
+	var dialog: Control = ConfirmDialog.ask(_dialog_host(),
+			"« %s » est déjà utilisé par « %s ».\nÉchanger les touches de « %s » et « %s » ?" % [
+			Model.label_of(d), label_of.call(conflict), label_of.call(action_id), label_of.call(conflict)],
+			"Échanger", "Annuler")
+	dialog.connect("confirmed", func() -> void:
+		Settings.rebind(action_id, d)
+		_hint.text = "Échangé avec « %s »" % label_of.call(conflict))
+	dialog.connect("cancelled", func() -> void: _hint.text = "Remappage annulé.")
+	return dialog
+
+
+func _dialog_host() -> Node:
+	var n: Node = get_parent()
+	while n != null and not (n is CanvasLayer):
+		n = n.get_parent()
+	return n if n != null else get_tree().root
 
 
 func _cancel_capture(clear_hint := true) -> void:
