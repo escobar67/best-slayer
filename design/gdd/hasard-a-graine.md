@@ -45,8 +45,9 @@ tirage différent parce que son ordinateur a calculé autrement.
    la génère ou la reçoit.
 2. **Flux nommés et indépendants.** Chaque consommateur demande un flux par son nom ; la graine du flux est dérivée
    de (graine maître, nom du flux, emplacement du joueur le cas échéant). Liste initiale :
-   `arena`, `waves`, `spawns`, `enemy_ai`, `boss`, `mutators`, `events`, `combat`, `loot:<slot>`, `loot_reroll:<slot>`, `uniques:<slot>`
+   `arena`, `waves`, `spawns`, `enemy_ai`, `boss`, `mutators`, `events`, `combat`, `loot:<slot>`, `loot_reroll:<slot>`, `uniques:<slot>`, `drops:<slot>`
    (`loot_reroll` ajouté par le GDD Objets & raretés : relances et remplacements, pour que le moment d'une relance ne change pas les offres déjà tirées).
+   (`drops` ajouté par le GDD Monnaies & matériaux : ressources lâchées par les ennemis, pour qu'un ennemi tué ne décale pas les offres d'objets du flux `loot`).
    Un tirage ajouté ou retiré dans un flux **ne décale jamais** les autres.
 3. **Le butin est par joueur.** `loot:<slot>` et `uniques:<slot>` sont propres à chaque emplacement de joueur
    (1 à 10), indexés par emplacement — jamais par identifiant réseau — pour qu'une seed reproduise les mêmes offres.
@@ -85,6 +86,7 @@ jamais de l'ordre de création.
 |---------|-----------------|------|
 | Gestion de partie (6) | — | Fixe la graine maître au début de partie, la détruit à la fin, l'affiche (code de seed) |
 | Objets & raretés (8) | `loot:<slot>`, `uniques:<slot>` | Tirage des offres, relances, génération des Uniques |
+| Monnaies & matériaux (20) | `drops:<slot>` | Drops de matériaux des ennemis, Élites et boss (F2) |
 | Combat & dégâts (5) | `combat` | Coups critiques et autres jets de combat (serveur) |
 | IA ennemie (10) | `enemy_ai` | Variations de comportement (direction d'esquive, délais) |
 | Vagues & apparitions (11) | `waves`, `spawns` | Ordre des ennemis, positions d'apparition |

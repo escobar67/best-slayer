@@ -4,6 +4,16 @@ extends Node
 ## Les autres systèmes (directeur de vagues, interface, boss) lisent cet état et demandent des changements
 ## par les méthodes ci-dessous ; ils ne le modifient jamais directement.
 ## Logique pure : voir match_math.gd (GDD Gestion de partie F1 à F7).
+##
+## Monnaies & matériaux (GDD n° 20, règle 7 : toute transaction passe par ici). API pour l'Artisanat, les
+## Événements et les boutiques — `slot` = emplacement du joueur (1 en solo), ressources de currencies.json
+## ("gold", "ferrite", "ash", "sap", "bones", "rift_dust") :
+##   server.wallet(slot)                          → Wallet en lecture (amount, can_afford, refusal, ids…)
+##   server.request_spend(slot, {"gold": 50, "ash": 2}) → {"ok": bool, "reason": String} ; tout ou rien
+##   server.grant(slot, {"rift_dust": 1})         → {"ok", "reason", "surplus", "xp"} ; surplus au plafond → XP
+##   server.roll_drops("elite", wave, affix, slot) → gains tirés dans le flux `drops:<slot>` (non crédités)
+## Signaux : `wallet_changed(slot)` après chaque transaction, `resource_gained(slot, gains, overflow_xp)`.
+## Ne modifiez jamais un Wallet directement : un client n'a pas l'autorité et son changement serait perdu.
 
 const MatchMath := preload("res://src/gameplay/match/match_math.gd")
 const Rng := preload("res://src/core/rng.gd")
@@ -14,6 +24,8 @@ const RerollState := preload("res://src/gameplay/items/reroll_state.gd")
 const OfferLedger := preload("res://src/gameplay/items/offer_ledger.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const RunStats := preload("res://src/gameplay/match/match_run_stats.gd")
+const Wallet := preload("res://src/gameplay/economy/wallet.gd")
+const DropTables := preload("res://src/gameplay/economy/drop_tables.gd")
 
 signal phase_changed(phase: int)
 signal kills_changed(kills: int)
@@ -24,6 +36,10 @@ signal hero_respawned(hero: Node3D)
 signal respawns_changed(respawns_left: int)
 signal match_ended(outcome: int, result: String, reason: String)
 signal forge_changed
+## Monnaies & matériaux : le portefeuille du joueur `slot` a changé (gain, dépense, restauration, fin de partie).
+signal wallet_changed(slot: int)
+## Gains crédités au joueur `slot` ; `overflow_xp` > 0 si un plafond a converti du surplus en XP (CA-04).
+signal resource_gained(slot: int, gains: Dictionary, overflow_xp: int)
 ## Réponse à une demande d'offre (choix ou relance) : `accepted` faux = refus (`reason`).
 signal offer_request_resolved(slot: int, offer_id: int, kind: String, accepted: bool, reason: String)
 
@@ -72,6 +88,7 @@ var _respawn_hero: Node3D
 var _last_kill_clock := -100.0
 var _final_boss_dead := false
 var _forge: RunForge
+var _wallets := {}
 
 
 # --- Démarrage ----------------------------------------------------------------------------
@@ -80,7 +97,7 @@ var _forge: RunForge
 func start(game_mode: String, arena_cfg: Dictionary, seed_value: int) -> void:
 	cfg = arena_cfg
 	mode = game_mode
-	_forge = RunForge.new() if mode in ["complete", "tranche"] else null
+	_begin_economy()
 	mode_cfg = (cfg.get("modes", {}) as Dictionary).get(mode, {})
 	master_seed = seed_value if seed_value != 0 else Rng.random_master_seed()
 	Rng.begin_match(master_seed)
@@ -471,21 +488,104 @@ func _apply_forge() -> void:
 		hero.call("sync_crescents")
 
 
+## Prime de fin de vague du mode tranche (table `short_wave`), créditée directement.
 func reward_short_wave(wave: int) -> void:
-	if mode == "tranche" and phase == Phase.WAVE and wave in [2, 4, 6, 8] \
-			and _forge != null and not is_over() and Rng.is_authority():
-		_forge.reward_short_wave(wave)
+	var currencies := GameData.get_domain("currencies")
+	if mode == "tranche" and phase == Phase.WAVE and DropTables.short_wave_rewarded(wave, currencies) \
+			and _forge != null:
+		grant(1, DropTables.roll(currencies, "short_wave", {"wave": wave}, null))
+
+
+## Crédit direct des gains d'un ennemi, d'un Élite ou d'un boss (sans butin au sol : tests, outils).
+func reward_forge(wave: int, elite: bool, boss := false) -> void:
+	grant(1, roll_drops("boss" if boss else ("elite" if elite else "normal"), wave))
+
+
+# --- Monnaies & matériaux (GDD n° 20 ; API décrite en tête de fichier) ---------------------------------
+
+## Portefeuille du joueur `slot` (créé à la demande). Lecture seule pour les appelants : passer par
+## `request_spend` et `grant` pour toute transaction.
+func wallet(slot: int = 1) -> Wallet:
+	if not _wallets.has(slot):
+		_wallets[slot] = Wallet.new(GameData.get_domain("currencies"))
+	return _wallets[slot]
+
+
+## Vrai si la partie distribue des ressources (modes avec forgeron).
+func economy_enabled() -> bool:
+	return _forge != null
+
+
+## Demande de dépense (règles 7 et 8, CA-02, CA-05) : validée par le serveur, tout ou rien.
+## Renvoie {"ok": bool, "reason": String} — `reason` est un motif lisible par le joueur.
+func request_spend(slot: int, costs: Dictionary) -> Dictionary:
+	var reason := _transaction_refusal()
+	if reason != "":
+		return {"ok": false, "reason": reason}
+	var answer := wallet(slot).spend(costs)
+	if answer["ok"]:
+		_economy_changed(slot)
+	return answer
+
+
+## Crédite des gains (ramassage, événement, récompense). Le surplus au plafond est converti en XP (CA-04).
+## Renvoie {"ok": bool, "reason": String, "surplus": Dictionary, "xp": int}.
+func grant(slot: int, gains: Dictionary) -> Dictionary:
+	var reason := _transaction_refusal()
+	if reason != "" or gains.is_empty():
+		return {"ok": reason == "", "reason": reason, "surplus": {}, "xp": 0}
+	var purse := wallet(slot)
+	var surplus := purse.earn(gains)
+	var xp := purse.overflow_xp(surplus)
+	var hero := _hero_for(slot)
+	if xp > 0 and hero != null and hero.has_method("add_xp"):
+		hero.call("add_xp", xp)
+	_economy_changed(slot)
+	resource_gained.emit(slot, gains, xp)
+	return {"ok": true, "reason": "", "surplus": surplus, "xp": xp}
+
+
+## Tire les gains d'une source ("normal", "elite", "boss", "chest") pour le joueur `slot`, sans les créditer
+## (flux `drops:<slot>`, CA-03). La Chance du héros augmente la probabilité des matériaux (F2).
+func roll_drops(source: String, wave: int, affix := "", slot: int = 1) -> Dictionary:
+	if not economy_enabled() or is_over() or not Rng.is_authority():
+		return {}
+	var hero := _hero_for(slot)
+	var luck := float(hero.call("stat", "luck")) if hero != null and hero.has_method("stat") else 0.0
+	return DropTables.roll(GameData.get_domain("currencies"), source,
+		{"wave": wave, "affix": affix, "luck": luck}, Rng.stream("drops:%d" % slot))
+
+
+func _transaction_refusal() -> String:
+	if not Rng.is_authority():
+		return "Seul le serveur valide les transactions"
+	if is_over():
+		return "La partie est terminée"
+	return ""
+
+
+func _economy_changed(slot: int) -> void:
+	wallet_changed.emit(slot)
+	if slot == 1 and _forge != null:
 		forge_changed.emit()
 
 
-func reward_forge(wave: int, elite: bool, boss := false) -> void:
-	if _forge == null or is_over() or not Rng.is_authority():
+func _begin_economy() -> void:
+	_wallets = {}
+	_forge = RunForge.new(wallet(1)) if mode in ["complete", "tranche"] else null
+	if not phase_changed.is_connected(_expire_wallets):
+		phase_changed.connect(_expire_wallets)
+
+
+## Fin de partie (règle 6, CA-01) : « Or gagné » part au profil, puis toutes les ressources expirent.
+func _expire_wallets(new_phase: int) -> void:
+	if new_phase != Phase.OVER or not Rng.is_authority():
 		return
-	if boss:
-		_forge.reward_boss()
-	else:
-		_forge.reward(wave, elite)
-	forge_changed.emit()
+	if ProfileService.has_method("note_gold_earned"):
+		ProfileService.call("note_gold_earned", wallet(1).earned("gold"))
+	for slot: int in _wallets:
+		(_wallets[slot] as Wallet).clear()
+		_economy_changed(slot)
 
 
 # --- Suspension ---------------------------------------------------------------------------------------
