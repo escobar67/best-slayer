@@ -400,7 +400,8 @@ func _roll_offer(slot: int, boss: bool, stream: String) -> Array:
 	if hero == null:
 		return []
 	var hero_id := str(hero.get("hero_id"))
-	var excluded: Array = ["crescent_count_add"] if hero_id == "severe" and float(hero.call("stat", "crescent_count_add")) >= 2.0 else []
+	# Un augment de kit dont la stat est déjà à sa borne ne ferait plus rien : il n'est pas proposé
+	var excluded: Array = ItemDB.capped_kit_stats(ItemDB.data(), hero_id, hero.get("stat_block"))
 	var count := int(GameData.get_domain("progression").get("choices_per_level", 3))
 	return ItemDB.roll_choices(count, hero.get("inventory"), stream, "epique" if boss else "",
 		float(hero.call("stat", "luck")), hero_id, excluded)

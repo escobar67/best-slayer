@@ -159,3 +159,55 @@ msgstr "Mutateur : %s — %s"
 
 msgid "mutators.sheet_none"
 msgstr "Mutateurs : aucun"
+
+# Augments par kit (2026-11-12) : lignes de la fiche Tab et noms de coups du mannequin.
+msgid "sheet.sword_reach"
+msgstr "Portée du combo d’épée"
+
+msgid "sheet.rust_marks"
+msgstr "Marques de rouille par ennemi"
+
+msgid "sheet.armor_power_cap"
+msgstr "Plafond de dégâts d’Acier résonant"
+
+msgid "sheet.armor_power"
+msgstr "Dégâts gagnés grâce à l’armure"
+
+msgid "sheet.guard_armor"
+msgstr "Armure par coup encaissé en garde"
+
+msgid "sheet.shards"
+msgstr "Tessons projetés par le finisher"
+
+msgid "sheet.embers"
+msgstr "Flammèches par pulsation du sceau"
+
+msgid "sheet.crown_echo"
+msgstr "Dégâts de la seconde Couronne"
+
+msgid "sheet.kick_cooldown"
+msgstr "Recharge gagnée par coup de Contretemps"
+
+msgid "move.flammeche"
+msgstr "Flammèche"
+
+msgid "move.tesson"
+msgstr "Tesson"
+
+msgid "move.couronne"
+msgstr "Couronne ardente"
+
+msgid "sheet.source_guard_armor"
+msgstr "Blindage réactif"
+
+msgid "tag.kit_attack"
+msgstr "Attaque"
+
+msgid "tag.kit_skill"
+msgstr "Compétence"
+
+msgid "tag.kit_ultimate"
+msgstr "Ultime"
+
+msgid "tag.kit_passive"
+msgstr "Passif"

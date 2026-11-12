@@ -87,7 +87,7 @@ func test_breche_armor_and_seismic_augments_change_combat() -> void:
 	var dummy = scene[1]
 	var starting_damage: float = hero.damage_multiplier()
 	hero.add_item({"id": "test_armor", "stats": {"armor": 40.0}})
-	assert_float(hero.damage_multiplier()).is_equal_approx(starting_damage * 1.2, 0.001)
+	assert_float(hero.damage_multiplier()).is_equal_approx(starting_damage * 1.136, 0.001)
 	hero._release_ultimate()
 	_tick_hero(hero, 0, 32)
 	assert_int(dummy._events.size()).is_equal(0)

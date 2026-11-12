@@ -90,6 +90,9 @@ func _move_name(packet: RefCounted) -> String:
 		"citadelle": return "Séisme de Faille"
 		"braise": return "Sceau de braise"
 		"detonation_braise": return "Détonation"
+		"flammeche": return tr("move.flammeche")
+		"tesson": return tr("move.tesson")
+		"couronne": return tr("move.couronne")
 		"retour_marque": return "Retour sur cible marquée"
 		"appui": return "Appui de l’ultime"
 		"echo": return "Écho retardé"

@@ -9,6 +9,9 @@ const FAULT_SHADER := preload("res://assets/shaders/breche_fault_wave.gdshader")
 const OUTBOUND := 0.16
 const VOLLEY_TIME := 0.44
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
+const HeroKit := preload("res://src/gameplay/player/hero_kit.gd")
+const KitBolts := preload("res://src/gameplay/player/kit_bolts.gd")
+const GUARD_ARMOR_SOURCE := "kit:blindage_reactif"
 
 var player: CharacterBody3D
 var id: String
@@ -39,6 +42,13 @@ var _runner_passive: Dictionary
 var _heal_reserve := 0.0
 var _severe_attack: Dictionary
 var crescents: SevereCrescents
+## Projectiles ajoutés par les augments de Sévère (flammèches du sceau, tessons du finisher).
+var bolts := KitBolts.new()
+## Armure gagnée en garde pendant la partie (augment « Blindage réactif » de Brèche).
+var guard_armor := 0.0
+var _crown_echo_in := -1.0
+var _crown_echo_dir := Vector3.FORWARD
+var _crown_scale := 1.0
 
 
 func _init(owner: CharacterBody3D, hero_id: String, data: Dictionary) -> void:
@@ -59,7 +69,7 @@ func setup_crescents(model: Node3D) -> void:
 
 func _crescent_hit(enemy: Node3D, step: int, origin: Vector3) -> void:
 	if step == SevereCrescents.ULTIMATE_HIT:
-		Combat.hit(enemy, float(ultimate_data["damage"]) * player.stat("skill_damage_mult"), origin,
+		Combat.hit(enemy, float(ultimate_data["damage"]) * _crown_scale * player.stat("skill_damage_mult"), origin,
 			float(ultimate_data["knockback"]), player._hero_opts({"tag": "couronne", "type": "feu", "area": true}))
 		return
 	var damage := float(_severe_attack["combo_damage"][step])
@@ -77,6 +87,7 @@ func _crescent_hit(enemy: Node3D, step: int, origin: Vector3) -> void:
 
 
 func _crescent_split(center: Vector3) -> void:
+	_launch_shards(center)
 	player.trigger_ranged_finisher(_floor_point(center))
 	player.add_shake(0.42)
 	Audio.play("severe_couronne", center)
@@ -109,6 +120,20 @@ func guard_multiplier() -> float:
 func store_impact(damage: float) -> void:
 	stored_impact = minf(stored_impact + damage * float(skill_data.get("impact_conversion", 2.0)),
 			float(skill_data.get("impact_cap", 32.0)) * player.stat("rempart_guard_mult"))
+	var gained := HeroKit.guard_armor_after(guard_armor, float(skill_data.get("guard_armor_step", 0.0)),
+			float(skill_data.get("guard_armor_cap", 0.0)), player.stat("guard_armor_add"))
+	if gained > guard_armor:
+		set_guard_armor(gained)
+		Fx.ring(player.get_parent(), player.global_position, 1.1, Color(accent, 0.9), 0.25)
+
+
+## Fixe l'armure gagnée en garde (augment « Blindage réactif ») : un seul modificateur, remplacé à chaque gain.
+## Elle dure toute la partie et alimente le passif « Acier résonant ».
+func set_guard_armor(value: float) -> void:
+	guard_armor = maxf(value, 0.0)
+	player.stat_block.remove_source(GUARD_ARMOR_SOURCE)
+	if guard_armor > 0.0:
+		player.stat_block.add_modifier(&"armor", "flat", guard_armor, GUARD_ARMOR_SOURCE)
 
 
 func use_skill(direction: Vector3) -> void:
@@ -151,6 +176,11 @@ func tick(delta: float) -> void:
 	_clock += delta
 	if crescents:
 		crescents.tick(delta)
+	bolts.tick(delta, player, _clip_path, _bolt_hit)
+	if _crown_echo_in >= 0.0:
+		_crown_echo_in -= delta
+		if _crown_echo_in < 0.0:
+			_release_crown_echo()
 	if id == "demain_9":
 		_heal_reserve = minf(float(_runner_passive["heal_capacity"]), _heal_reserve + delta * float(_runner_passive["heal_regen"]))
 	_mark_sweep_in -= delta
@@ -176,6 +206,7 @@ func tick(delta: float) -> void:
 			_pulse_in = float(skill_data.get("pulse_interval", 0.35)) * player.stat("braise_interval_mult")
 			_zone_left -= 1
 			_area(_zone, _braise_radius(), float(skill_data.get("damage", 12.0)), "braise")
+			_launch_embers()
 			if _zone_left == 0:
 				_clear_seal()
 	if not _steps.is_empty():
@@ -279,8 +310,12 @@ func ultimate(direction: Vector3) -> void:
 			Audio.play("breche_lance", player.global_position)
 			player.add_shake(1.0)
 		"severe":
+			_crown_scale = 1.0
 			crescents.release_ultimate(direction, ultimate_data, _floor_point(player.global_position))
 			Audio.play("severe_couronne", player.global_position)
+			if player.stat("couronne_echo_mult") > 0.0:
+				_crown_echo_in = float(ultimate_data.get("echo_wave_delay", 0.5))
+				_crown_echo_dir = direction
 		"demain_9":
 			_steps.clear()
 			_echoes.clear()
@@ -308,9 +343,75 @@ func runner_heal(packet: RefCounted, target: Node3D) -> void:
 	player.health_changed.emit(player.health, player.max_health)
 
 
+## Augment « Flammèches » : chaque pulsation du sceau projette `ember_count_add` flammèches à tête chercheuse,
+## d'abord vers les ennemis hors du sceau (les plus proches), sinon vers ceux qui s'y trouvent.
+func _launch_embers() -> void:
+	var count := int(player.stat("ember_count_add"))
+	if count <= 0:
+		return
+	var reach := float(skill_data.get("ember_range", 10.0))
+	var origin := _zone + Vector3.UP * 0.7
+	var targets := KitBolts.ember_targets(HitQuery.disc(player.get_world_3d(), _zone, reach, HitQuery.LAYER_ENEMY, [player]),
+		_zone, _braise_radius(), count)
+	for target: Node3D in targets:
+		var away := Vector3(target.global_position.x - _zone.x, 0.0, target.global_position.z - _zone.z)
+		bolts.spawn(player.get_parent(), origin, away.normalized() if away.length() > 0.1 else Vector3.UP, {
+			"target": target, "range": float(skill_data.get("ember_flight", 15.0)),
+			"speed": float(skill_data.get("ember_speed", 18.0)), "radius": float(skill_data.get("ember_hit_radius", 0.45)),
+			"damage": float(skill_data.get("ember_damage", 9.0)), "knockback": float(skill_data.get("ember_knockback", 0.0)),
+			"tag": "flammeche", "skill": true})
+
+
+## Augment « Gerbe de tessons » : le finisher des croissants projette `shard_count_add` tessons en éventail,
+## droit devant, depuis le point où les croissants se séparent.
+func _launch_shards(center: Vector3) -> void:
+	var count := int(player.stat("shard_count_add"))
+	if count <= 0:
+		return
+	var forward: Vector3 = player.get("_attack_dir")
+	if forward.length_squared() < 0.01:
+		forward = -player.global_basis.z
+	var spread := KitBolts.fan_spread(count, float(_severe_attack.get("shard_step_deg", 12.0)),
+		float(_severe_attack.get("shard_spread_deg", 50.0)))
+	for direction: Vector3 in KitBolts.fan(forward, count, spread):
+		bolts.spawn(player.get_parent(), center, direction, {
+			"range": float(_severe_attack.get("shard_range", 7.0)), "speed": float(_severe_attack.get("shard_speed", 22.0)),
+			"radius": float(_severe_attack.get("shard_hit_radius", 0.45)),
+			"damage": float(_severe_attack.get("shard_damage", 8.0)),
+			"knockback": float(_severe_attack.get("shard_knockback", 2.0)), "tag": "tesson", "skill": false})
+
+
+## Touche d'un projectile d'augment : dégâts de compétence (flammèche) ou d'attaque (tesson), recul lu dans les données.
+func _bolt_hit(enemy: Node3D, bolt: Dictionary, origin: Vector3) -> void:
+	var damage := float(bolt["damage"])
+	if bool(bolt.get("skill", false)):
+		damage *= player.stat("skill_damage_mult")
+	Combat.hit(enemy, damage, origin, float(bolt.get("knockback", 0.0)),
+		player._hero_opts({"tag": str(bolt["tag"]), "type": "feu"}))
+	Fx.flame(player.get_parent(), enemy.global_position + Vector3.UP * 0.7, Color(1.0, 0.5, 0.14, 0.9), 0.7, 0.3)
+
+
+## Augment « Double couronne » : seconde vague de la Couronne ardente, à `couronne_echo_mult` des dégâts.
+func _release_crown_echo() -> void:
+	_crown_echo_in = -1.0
+	_crown_scale = player.stat("couronne_echo_mult")
+	if _crown_scale <= 0.0 or bool(player.get("_dead")):
+		_crown_scale = 1.0
+		return
+	# La première vague repousse ses cibles : la seconde porte plus loin (`echo_wave_reach`) pour les rattraper
+	var config := ultimate_data.duplicate()
+	config["distance"] = float(ultimate_data.get("distance", 6.0)) * float(ultimate_data.get("echo_wave_reach", 1.0))
+	crescents.release_cone(_crown_echo_dir, config, _floor_point(player.global_position))
+	Audio.play("severe_couronne", player.global_position)
+	player.add_shake(0.35)
+
+
 func reset() -> void:
 	if crescents:
 		crescents.reset()
+	bolts.clear()
+	_crown_echo_in = -1.0
+	_crown_scale = 1.0
 	_heal_reserve = float(_runner_passive.get("heal_capacity", 0.0))
 	guard_left = 0.0
 	stored_impact = 0.0

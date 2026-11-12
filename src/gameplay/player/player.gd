@@ -113,6 +113,7 @@ var specials := {}
 var stat_block: RefCounted
 ## Registre « déjà touché » de l'attaque en cours (ADR-0004)
 var _swing_hits: RefCounted = HitRegistry.new()
+var _swing_cut_done := false
 var is_dashing := false
 var is_attacking := false
 
@@ -779,6 +780,7 @@ func _start_attack() -> void:
 			velocity += _attack_dir * (5.0 if finisher else 2.5)
 		_play_slash()
 	_swing_hits.reset()
+	_swing_cut_done = false
 	Combat.events().attack_started.emit(self, _combo_step)
 	attacked.emit(_combo_step)
 
@@ -882,6 +884,8 @@ func _deal_attack_hits(k: int, n: int) -> void:
 	var hero_angle := attack_half_angle_deg
 	var hero_range := attack_range
 	match hero_id:
+		"fantassin":
+			hero_range = melee_reach()
 		"demain_9":
 			hero_angle = [24.0, 41.0, 61.0][_combo_step]
 			hero_range *= 0.90 if _combo_step == 1 else 1.0
@@ -910,9 +914,19 @@ func _deal_attack_hits(k: int, n: int) -> void:
 		if eb:
 			hit_bodies.append(eb)
 		hit_count += 1
+	if hit_count > 0 and not _swing_cut_done:
+		# Augment « Mesure d'avance » (Demain-9) : une seule réduction par coup, quel que soit le nombre de cibles
+		_swing_cut_done = true
+		var cut := stat("kick_cooldown_cut")
+		var shortened := HeroKit.cooldown_after_cut(_skill_cooldown_left, cut,
+			float(hero.get("skill", {}).get("cooldown_cut_floor", 0.0)))
+		if shortened < _skill_cooldown_left:
+			_skill_cooldown_left = shortened
+			combo_cue.emit("tempo_cut")
+			Fx.ring(get_parent(), global_position + Vector3.UP * 0.1, 0.8, Color(Roster.COLORS.get(hero_id, Color.WHITE), 0.7), 0.16)
 	# Renvoyer les orbes ennemis d'un coup d'épée (zones de détection « orbe » : calque 8)
 	var orb_count := 0
-	for area in HitQuery.wedge(world, global_position, _attack_dir, attack_range + 0.5, minf(attack_half_angle_deg + 15.0, 89.0), HitQuery.LAYER_PROJECTILE, [self]):
+	for area in HitQuery.wedge(world, global_position, _attack_dir, melee_reach() + 0.5, minf(attack_half_angle_deg + 15.0, 89.0), HitQuery.LAYER_PROJECTILE, [self]):
 		var orb := area.get_parent() as Node3D
 		if orb != null and orb.is_in_group("enemy_projectile") and _swing_hits.try_register(orb):
 			orb.call("reflect", _attack_dir)
@@ -943,14 +957,24 @@ func _deal_attack_hits(k: int, n: int) -> void:
 
 ## Options communes des coups du héros (équipe, source, stats d'attaque).
 func damage_multiplier() -> float:
-	var multiplier := stat("damage_mult")
+	return stat("damage_mult") * (1.0 + armor_power_bonus())
+
+
+## Passif « Acier résonant » (Brèche) : part de dégâts gagnée grâce à l'armure au-dessus de la base du héros.
+## L'augment « Acier vivant » (`armor_power_mult`) relève le taux et le plafond. 0 pour les autres héros.
+## Exemple : 40 d'armure gagnée, 0,005 par point, plafond 0,4 → 0,2 (+20 % de dégâts).
+func armor_power_bonus() -> float:
 	if hero_id != "breche":
-		return multiplier
+		return 0.0
 	var passive: Dictionary = hero.get("passive", {})
 	var bonus_armor := maxf(0.0, stat("armor") - float(hero["stats"].get("armor", 0.0)))
-	var gain := minf(bonus_armor * float(passive.get("armor_damage_per_point", 0.0)),
-		float(passive.get("armor_damage_cap", 0.0)))
-	return multiplier * (1.0 + gain)
+	return HeroKit.armor_power(bonus_armor, float(passive.get("armor_damage_per_point", 0.0)),
+		float(passive.get("armor_damage_cap", 0.0)), stat("armor_power_mult"))
+
+
+## Portée du combo au corps à corps (augment « Allonge du vétéran » pour le Fantassin).
+func melee_reach() -> float:
+	return attack_range * (stat("sword_reach_mult") if hero_id == "fantassin" else 1.0)
 
 
 func _hero_opts(extra: Dictionary = {}) -> Dictionary:
@@ -1412,9 +1436,9 @@ func _show_sword_arc() -> void:
 		SwordArc.spawn(get_parent(), origin, _attack_dir, 2.4, 55.0, 1.0, -8.0,
 				1.08 if _return_cut else 0.7, 0.32 if _return_cut else 0.22, SWORD_ENERGY)
 	elif _is_finisher():
-		SwordArc.spawn(get_parent(), origin + Vector3(0, 0.2, 0), _attack_dir, attack_range + 0.6, 75.0, 1.0, 30.0, 1.3, 0.32, SWORD_ENERGY)
+		SwordArc.spawn(get_parent(), origin + Vector3(0, 0.2, 0), _attack_dir, melee_reach() + 0.6, 75.0, 1.0, 30.0, 1.3, 0.32, SWORD_ENERGY)
 	else:
-		SwordArc.spawn(get_parent(), origin, _attack_dir, attack_range, attack_half_angle_deg, _slash_side,
+		SwordArc.spawn(get_parent(), origin, _attack_dir, melee_reach(), attack_half_angle_deg, _slash_side,
 				24.0 * _slash_side, 1.14 if _return_cut else 0.9, 0.32 if _return_cut else 0.27, SWORD_ENERGY)
 
 
@@ -1567,7 +1591,8 @@ func _add_rust(enemy: Node3D) -> void:
 	if hero_id != "fantassin" or not is_instance_valid(enemy) or not enemy.is_in_group("enemy") or enemy.get("is_dead") == true:
 		return
 	var label := _rust_label(enemy, true)
-	label.call("add_mark", int(hero.get("passive", {}).get("max_marks", 3)))
+	var base_marks := int(hero.get("passive", {}).get("max_marks", 3))
+	label.call("add_mark", base_marks + int(stat("rust_marks_add")), base_marks)
 
 
 ## Appelé par la lame quand elle touche : arrache les marques et renvoie les dégâts bonus.
@@ -1714,7 +1739,8 @@ func respawn(at: Vector3, invulnerability: float) -> void:
 
 func save_state() -> Dictionary:
 	return {"health": health, "level": level, "xp": xp, "items": picked_items, "ult": ult_charge,
-		"skill_cd": _skill_cooldown_left, "last_breath_used": _last_breath_used}
+		"skill_cd": _skill_cooldown_left, "last_breath_used": _last_breath_used,
+		"guard_armor": _roster_kit.guard_armor if _roster_kit else 0.0}
 
 
 ## Rejoue les objets dans l'ordre (les stats se recalculent), puis remet niveau, XP, PV et jauge.
@@ -1728,5 +1754,7 @@ func load_state(state: Dictionary) -> void:
 	health = clampf(float(state.get("health", max_health)), 1.0, max_health)
 	_ult.set_charge(float(state.get("ult", 0.0)))
 	_last_breath_used = bool(state.get("last_breath_used", false))
+	if _roster_kit:
+		_roster_kit.set_guard_armor(float(state.get("guard_armor", 0.0)))
 	health_changed.emit(health, max_health)
 	xp_changed.emit(xp, xp_needed(), level)

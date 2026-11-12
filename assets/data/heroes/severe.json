@@ -40,7 +40,14 @@
     "outbound_time": 0.27,
     "split_time": 0.24,
     "split_width": 2.6,
-    "return_time": 0.25
+    "return_time": 0.25,
+    "shard_damage": 8.0,
+    "shard_range": 7.0,
+    "shard_speed": 22.0,
+    "shard_spread_deg": 50.0,
+    "shard_step_deg": 12.0,
+    "shard_hit_radius": 0.45,
+    "shard_knockback": 2.0
   },
   "skill": {
     "name": "Sceau de braise",
@@ -51,7 +58,13 @@
     "pulses": 3,
     "pulse_interval": 0.35,
     "detonation_damage": 26.0,
-    "detonation_radius_bonus": 0.5
+    "detonation_radius_bonus": 0.5,
+    "ember_damage": 9.0,
+    "ember_range": 10.0,
+    "ember_speed": 18.0,
+    "ember_flight": 15.0,
+    "ember_hit_radius": 0.45,
+    "ember_knockback": 0.0
   },
   "ultimate": {
     "name": "Couronne ardente",
@@ -67,8 +80,12 @@
     "gain_interrupt": 10.0,
     "gain_per_5_damage_taken": 1.0,
     "tags": [
-      "couronne"
-    ]
+      "couronne",
+      "tesson",
+      "flammeche"
+    ],
+    "echo_wave_delay": 0.5,
+    "echo_wave_reach": 1.4
   },
   "passive": {
     "name": "Braise royale"

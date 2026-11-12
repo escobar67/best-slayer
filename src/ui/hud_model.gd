@@ -5,6 +5,7 @@ extends RefCounted
 const RARITY_ORDER := ["unique", "legendaire", "epique", "super_rare", "rare", "commun"]
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const SeedCode := preload("res://src/core/seed_code.gd")
+const HeroKit := preload("res://src/gameplay/player/hero_kit.gd")
 
 ## key, libellé, format : "mult" (×1,23), "pct" (12 %), "int", "num", "armor" (points + % de réduction)
 const STAT_ROWS: Array[Dictionary] = [
@@ -27,6 +28,9 @@ const STAT_ROWS: Array[Dictionary] = [
 	{"key": "resist_faille", "label": "Résistance faille", "fmt": "pct"},
 ]
 
+## Clé de traduction (assets/i18n/fr.po) de la ligne « dégâts gagnés grâce à l'armure ».
+const ARMOR_POWER_LABEL := "sheet.armor_power"
+
 const AUGMENT_ROWS: Array[Dictionary] = [
 	{"key": "rempart_range_mult", "label": "Portée des remparts", "fmt": "mult", "hero": "breche"},
 	{"key": "seisme_radius_mult", "label": "Portée du séisme", "fmt": "mult", "hero": "breche"},
@@ -43,7 +47,20 @@ const AUGMENT_ROWS: Array[Dictionary] = [
 	{"key": "ram_wave_mult", "label": "Rayon de l’onde du Bélier", "fmt": "mult", "hero": "breche"},
 	{"key": "braise_interval_mult", "label": "Intervalle entre les pulsations", "fmt": "mult", "hero": "severe", "lower_is_better": true},
 	{"key": "recall_cut_mult", "label": "Dégâts bonus de base du coup de rappel", "fmt": "mult", "hero": "fantassin"},
+	{"key": "sword_reach_mult", "label": "sheet.sword_reach", "fmt": "mult", "hero": "fantassin"},
+	{"key": "rust_marks_add", "label": "sheet.rust_marks", "fmt": "int", "hero": "fantassin"},
+	{"key": "armor_power_mult", "label": "sheet.armor_power_cap", "fmt": "pct", "hero": "breche"},
+	{"key": "guard_armor_add", "label": "sheet.guard_armor", "fmt": "int", "hero": "breche"},
+	{"key": "shard_count_add", "label": "sheet.shards", "fmt": "int", "hero": "severe"},
+	{"key": "ember_count_add", "label": "sheet.embers", "fmt": "int", "hero": "severe"},
+	{"key": "couronne_echo_mult", "label": "sheet.crown_echo", "fmt": "pct", "hero": "severe"},
+	{"key": "kick_cooldown_cut", "label": "sheet.kick_cooldown", "fmt": "s", "hero": "demain_9"},
 ]
+
+
+## Texte traduit d'un libellé de ligne (ADR-0014). Une clé absente du catalogue est renvoyée telle quelle.
+static func _t(msgid: String) -> String:
+	return str(TranslationServer.translate(msgid))
 
 
 static func stat_context(player: Node) -> Dictionary:
@@ -68,7 +85,35 @@ static func stat_context(player: Node) -> Dictionary:
 		"seisme_radius_mult": [ultimate.get("distance", 6.0), 0.0, "m"],
 		"anchor_time_mult": [skill.get("return_time", 1.35), 0.0, "s"],
 		"recall_cut_mult": [skill.get("return_cut_bonus", 6.0), 0.0, "PV"],
+		"sword_reach_mult": [player.get("attack_range"), 0.0, "m"],
+		"rust_marks_add": [1.0, float(hero.get("passive", {}).get("max_marks", 3)), "int"],
+		"armor_power_mult": [float(hero.get("passive", {}).get("armor_damage_cap", 0.0)), 0.0, "pct"],
+		# Acier résonant (Brèche) : gain de dégâts actuel, affiché sous la ligne Armure ; absent pour les autres héros
+		"armor_power": armor_power_context(player),
+		"guard_armor_add": [float(skill.get("guard_armor_step", 0.0)), 0.0, "int"],
+		"kick_cooldown_cut": [1.0, 0.0, "s"],
 	}
+
+
+## Données du passif « armure → puissance » pour la fiche et les cartes : {} si le héros n'en a pas, sinon
+## {base_armor, per_point, cap}. Le gain se calcule avec `armor_power_gain`.
+static func armor_power_context(player: Node) -> Dictionary:
+	var hero: Dictionary = player.get("hero")
+	var passive: Dictionary = hero.get("passive", {})
+	if not passive.has("armor_damage_per_point"):
+		return {}
+	return {"base_armor": float(hero.get("stats", {}).get("armor", 0.0)),
+		"per_point": float(passive["armor_damage_per_point"]), "cap": float(passive.get("armor_damage_cap", 0.0))}
+
+
+## Gain de dégâts du passif « armure → puissance » pour un bloc de stats donné (0 si `power` est vide).
+## Exemple : armure 72, base 32, 0,005 par point, plafond 0,4 → 0,2.
+static func armor_power_gain(block: Object, power: Dictionary) -> float:
+	if power.is_empty():
+		return 0.0
+	var scale: float = block.get_stat(&"armor_power_mult") if block.has_stat(&"armor_power_mult") else 1.0
+	return HeroKit.armor_power(block.get_stat(&"armor") - float(power["base_armor"]), float(power["per_point"]),
+		float(power["cap"]), scale)
 
 
 static func format_stat(key: String, fmt: String, value: float, context: Dictionary) -> String:
@@ -150,6 +195,7 @@ static func source_label(source: String, item_names: Dictionary = {}) -> String:
 	if source.begins_with("level:"):
 		return "Niveau %s" % source.substr(6)
 	match source:
+		"kit:blindage_reactif": return _t("sheet.source_guard_armor")
 		"forge:arme": return "Forge"
 		"streak": return "Série de kills"
 		"wave", "growth": return "Croissance"
@@ -199,9 +245,15 @@ static func stat_rows(block: Object, item_names: Dictionary = {}, context: Dicti
 		if not block.has_stat(key):
 			continue
 		var bd: Dictionary = block.get_breakdown(key)
-		out.append({"key": row["key"], "label": row["label"], "fmt": row["fmt"],
+		out.append({"key": row["key"], "label": _t(str(row["label"])), "fmt": row["fmt"],
 			"text": format_stat(row["key"], row["fmt"], float(bd["value"]), context), "at_cap": bool(bd["at_cap"]),
 			"lines": breakdown_lines(bd, item_names)})
+		var power: Dictionary = context.get("armor_power", {})
+		if row["key"] == "armor" and not power.is_empty():
+			var gain := armor_power_gain(block, power)
+			var scale: float = block.get_stat(&"armor_power_mult") if block.has_stat(&"armor_power_mult") else 1.0
+			out.append({"key": "armor_power", "label": _t(ARMOR_POWER_LABEL), "fmt": "pct",
+				"text": "+" + format_value("pct", gain), "at_cap": gain >= float(power["cap"]) * scale - 0.0001, "lines": []})
 	return out
 
 
@@ -265,8 +317,18 @@ static func item_preview(block: Object, item: Dictionary, apply_item: Callable, 
 			continue
 		var lower_is_better: bool = row.get("lower_is_better", str(row["key"]).ends_with("cooldown_mult"))
 		var better: bool = after < before if lower_is_better else after > before
-		out.append({"label": row["label"], "before": format_stat(str(key), row["fmt"], before, context),
+		out.append({"label": _t(str(row["label"])), "before": format_stat(str(key), row["fmt"], before, context),
 			"after": format_stat(str(key), row["fmt"], after, context), "better": better, "unchanged": unchanged})
+	# Passif « armure → puissance » : une carte qui change l'armure (ou le passif) montre aussi le gain de dégâts
+	var power: Dictionary = context.get("armor_power", {})
+	if not power.is_empty():
+		var gain_before := armor_power_gain(block, power)
+		var gain_after := armor_power_gain(copy, power)
+		var same := is_equal_approx(gain_before, gain_after)
+		# Toujours montrée pour une carte d'armure ou de passif : « inchangé » dit que la carte n'apporte rien pour l'instant
+		if not same or affected.has("armor") or affected.has("armor_power_mult"):
+			out.append({"label": _t(ARMOR_POWER_LABEL), "before": "+" + format_value("pct", gain_before),
+				"after": "+" + format_value("pct", gain_after), "better": gain_after > gain_before, "unchanged": same})
 	return out
 
 
