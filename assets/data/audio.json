@@ -347,5 +347,30 @@
 		"full_m": 5.0,
 		"silent_m": 40.0,
 		"p1_floor_db": -18.0
+	},
+	"music": {
+		"weights": [
+			0.5,
+			0.3,
+			0.2
+		],
+		"wave_full": 20,
+		"thresholds": [
+			0.35,
+			0.7
+		],
+		"smoothing_s": 2.0,
+		"layer_fade_s": 1.5,
+		"theme_fade_s": 2.0,
+		"menu_layers": [
+			0.8,
+			0.0,
+			0.0
+		],
+		"break_layers": [
+			1.0,
+			0.25,
+			0.0
+		]
 	}
 }
