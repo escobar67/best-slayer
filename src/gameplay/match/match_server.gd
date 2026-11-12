@@ -600,6 +600,7 @@ func _expire_wallets(new_phase: int) -> void:
 func snapshot() -> Dictionary:
 	return {"tick": tick, "kills": kills, "respawns_used": respawns_used,
 		"rerolls_used": rerolls_used, "forge": forge_state(), "run_stats": run_stats.to_dict()}
+		"rerolls_used": rerolls_used, "forge": forge_state(), "mutators": mutators.snapshot()}
 
 
 func restore(data: Dictionary) -> void:
@@ -610,6 +611,8 @@ func restore(data: Dictionary) -> void:
 	respawns_used = int(data.get("respawns_used", 0))
 	run_stats.from_dict(data.get("run_stats", {}))
 	rerolls_used = int(data.get("rerolls_used", rerolls_used))
+	if data.has("mutators") and (data["mutators"] as Array) != mutators.ids:
+		_set_mutators(data["mutators"])   # reprise : les mutateurs sauvegardés, jamais un nouveau tirage
 	if _forge != null:
 		_forge.restore(data.get("forge", {}))
 		if not _heroes.is_empty() and is_instance_valid(_heroes[0]):
@@ -647,6 +650,7 @@ func _set_mutators(ids: Array) -> void:
 			mutators.apply_to(h.get("stat_block"), "players")
 	if not Combat.events().killed.is_connected(_on_mutator_kill):
 		Combat.events().killed.connect(_on_mutator_kill)
+	ProfileService.set_match_mutators(mutators.snapshot())
 	mutators_changed.emit()
 
 

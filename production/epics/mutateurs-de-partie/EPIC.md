@@ -3,7 +3,7 @@
 > **Layer**: Feature
 > **GDD**: design/gdd/mutateurs-de-partie.md
 > **Architecture Module**: Gameplay (`src/gameplay/mutators/`, crochets du `MatchServer`)
-> **Status**: In Progress
+> **Status**: Complete (story 004 à valider en jeu)
 > **Stories**: 5 (voir ci-dessous)
 
 ## Overview
@@ -24,10 +24,10 @@ Au début de chaque partie, le serveur tire 1 à 2 mutateurs (règles globales) 
 | # | Story | Type | Status |
 |---|---|---|---|
 | 001 | [Données et tirage](story-001-donnees-et-tirage.md) | Logic | Complete |
-| 002 | [Application des modificateurs de stats](story-002-application-des-stats.md) | Integration | Ready |
-| 003 | [Crochets Sang Chaud et Cadence Folle](story-003-crochets-sang-chaud-cadence.md) | Integration | Ready |
-| 004 | [Double Boss et Nuit Néon](story-004-double-boss-et-nuit-neon.md) | Integration | Ready |
-| 005 | [Bandeau, fiche Tab, suspension, historique](story-005-interface-et-suspension.md) | UI | Ready |
+| 002 | [Application des modificateurs de stats](story-002-application-des-stats.md) | Integration | Complete |
+| 003 | [Crochets Sang Chaud et Cadence Folle](story-003-crochets-sang-chaud-cadence.md) | Integration | Complete |
+| 004 | [Double Boss et Nuit Néon](story-004-double-boss-et-nuit-neon.md) | Integration | In Review — à valider en jeu |
+| 005 | [Bandeau, fiche Tab, suspension, historique](story-005-interface-et-suspension.md) | UI | Complete |
 
 ## Décisions de design prises en session autonome (2026-11-12)
 

@@ -32,6 +32,8 @@ var history_size := DEFAULT_HISTORY_SIZE
 var _current_match_id := ""
 var _current_mode := SOLO_MODE_PREFIX
 var _pending_gold := 0
+## Mutateurs de la partie en cours (historique, GDD Mutateurs de partie R8)
+var _current_mutators: Array = []
 var _owns_lock := false
 ## Bilan de méta-progression de la dernière partie enregistrée (PM, objectifs, rang, déblocages) : lu par
 ## l'écran de fin. Vide tant qu'aucune partie solo n'est terminée (GDD Méta-progression, UI Requirements).
@@ -410,6 +412,11 @@ func take_suspend(current_data_version: int, current_hash: String) -> Dictionary
 
 # --- Parties -----------------------------------------------------------------------------
 
+## Mutateurs de la partie en cours, gardés dans l'historique (GDD Mutateurs de partie R8). Aucune récompense liée.
+func set_match_mutators(ids: Array) -> void:
+	_current_mutators = ids.duplicate()
+
+
 func begin_match(seed: int, mode: String, hero: String) -> void:
 	_current_mode = mode
 	last_meta_report = {}
@@ -467,7 +474,7 @@ func record_match(result: String, duration: float, kills: int, level: int, seed:
 	var history: Array = profile["history"]
 	history.push_front({"seed": seed, "hero": hero, "result": result, "duration": snappedf(duration, 0.1),
 		"kills": kills, "level": level, "mode": _current_mode, "damage_dealt": maxi(damage_dealt, 0),
-		"data_version": GameData.data_version,
+		"data_version": GameData.data_version, "mutators": _current_mutators.duplicate(),
 		"date": Time.get_datetime_string_from_system(true)})
 	while history.size() > history_size:
 		history.pop_back()

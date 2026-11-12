@@ -123,6 +123,11 @@ static func seed_line(master_seed: int) -> String:
 	return "Graine : %s" % SeedCode.encode(master_seed)
 
 
+## Ligne d'un mutateur (bandeau, fiche Tab) : `fmt` attend le nom puis la description (« Mutateur : %s — %s »).
+static func mutator_line(fmt: String, line: Dictionary) -> String:
+	return fmt % [str(line.get("label", "")), str(line.get("desc", ""))]
+
+
 static func format_value(fmt: String, value: float) -> String:
 	match fmt:
 		"mult": return "×" + ("%.2f" % value).replace(".", ",")
@@ -140,6 +145,8 @@ static func source_label(source: String, item_names: Dictionary = {}) -> String:
 	if source.begins_with("item:"):
 		var id := source.substr(5)
 		return str(item_names.get(id, id))
+	if source.begins_with("mutator:"):
+		return str(item_names.get(source, source.substr(8)))
 	if source.begins_with("level:"):
 		return "Niveau %s" % source.substr(6)
 	match source:

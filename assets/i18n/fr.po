@@ -154,3 +154,8 @@ msgstr "%s :  %d / %d"
 
 msgid "wallet.tooltip"
 msgstr "%s — %s"
+msgid "mutators.banner_line"
+msgstr "Mutateur : %s — %s"
+
+msgid "mutators.sheet_none"
+msgstr "Mutateurs : aucun"
