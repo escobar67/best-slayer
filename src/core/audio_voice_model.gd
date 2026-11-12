@@ -111,3 +111,43 @@ static func pick_variant(variants: int, last: int, u: float) -> int:
 static func variation(u_pitch: float, u_volume: float, pitch_var: float, volume_var_db: float) -> Dictionary:
 	return {"pitch": 1.0 + clampf(u_pitch, -1.0, 1.0) * pitch_var,
 		"volume_db": clampf(u_volume, -1.0, 1.0) * volume_var_db * 0.5}
+
+
+# --- Doublons (un même déclencheur entendu par deux chemins) -------------------------------------
+
+## Dernier départ de chaque son : événement -> {"t": ms, "pos": Variant (Vector3 ou null)}
+var _recent := {}
+
+
+## Vrai si `event` a déjà démarré il y a moins de `window_ms`, au même endroit (≤ `radius` m) ou sans position.
+## Sert quand un appel direct et un écouteur de signal de combat jouent le même son pour le même coup.
+func is_duplicate(event: String, pos: Variant, now_ms: int, window_ms: int, radius: float) -> bool:
+	if not _recent.has(event):
+		return false
+	var last: Dictionary = _recent[event]
+	if now_ms - int(last["t"]) >= window_ms:
+		return false
+	if pos == null or last["pos"] == null:
+		return pos == null and last["pos"] == null
+	return (pos as Vector3).distance_to(last["pos"] as Vector3) <= radius
+
+
+func note_started(event: String, pos: Variant, now_ms: int) -> void:
+	_recent[event] = {"t": now_ms, "pos": pos}
+
+
+# --- Atténuation 3D (F2) ---------------------------------------------------------------------------
+
+## F2 : volume plein jusqu'à `full_m`, décroissance (amplitude linéaire) jusqu'à `silent_m`, silence au-delà ;
+## un P1 ne descend jamais sous `p1_floor_db` (il reste audible hors champ et indique la direction).
+## Renvoie l'atténuation en dB (0 = plein, −80 = silence).
+static func attenuation_db(distance: float, priority: int, full_m: float, silent_m: float, p1_floor_db: float) -> float:
+	var db := 0.0
+	if distance >= silent_m:
+		db = -80.0
+	elif distance > full_m:
+		var amp := 1.0 - (distance - full_m) / maxf(silent_m - full_m, 0.001)
+		db = maxf(linear_to_db(maxf(amp, 0.0001)), -80.0)
+	if priority <= P1:
+		db = maxf(db, p1_floor_db)
+	return db

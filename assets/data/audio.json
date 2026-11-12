@@ -330,5 +330,22 @@
 			]
 		}
 	},
-	"source": "tools/audio/build_sfx.py (Sonniss GDC 2026 + Flame Sound Free Cinematic SFX)"
+	"source": "tools/audio/build_sfx.py (Sonniss GDC 2026 + Flame Sound Free Cinematic SFX)",
+	"combat_events": {
+		"killed": "enemy_die",
+		"projectile_reflected": "reflect",
+		"crit": ""
+	},
+	"damage_types": {
+		"feu": "",
+		"foudre": "",
+		"faille": ""
+	},
+	"dedup_ms": 40,
+	"dedup_radius_m": 1.5,
+	"spatial": {
+		"full_m": 5.0,
+		"silent_m": 40.0,
+		"p1_floor_db": -18.0
+	}
 }

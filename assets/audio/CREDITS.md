@@ -10,3 +10,18 @@ versionnées : le dépôt doit rester **privé** tant qu'il contient ces sons mo
 
 ## Musique (assets/audio/music)
 Boucles PROVISOIRES générées par `tools/gen_music_placeholders.py` (synthèse maison, aucun droit tiers). À remplacer lors de la direction artistique ; les noms `<thème>_<couche>.wav` restent le contrat.
+
+## Fichiers attendus (à produire) — epic Sons & musique, 2026-11-12
+
+Le code est prêt : il suffit de déposer le fichier et de remplir le nom d'événement dans `assets/data/audio.json`.
+
+| Fichier(s) | Événement / table | Usage (GDD Sons & musique) |
+|---|---|---|
+| `sfx/telegraph_faucheur_N.wav`, `telegraph_tireur_N.wav`, `telegraph_tank_N.wav`, `telegraph_boss_N.wav` | à déclarer, puis à appeler à la place de `telegraph` | R6, CA-06 : une préparation distincte par type (aujourd'hui les 4 partagent `telegraph_1.wav`, figé par `audio_coverage_test.gd`) |
+| `sfx/impact_feu_N.wav`, `impact_foudre_N.wav`, `impact_faille_N.wav` | `damage_types.feu / foudre / faille` | R6 : « couleur » sonore par type de dégâts à l'impact |
+| `sfx/crit_N.wav` | `combat_events.crit` | coup critique |
+| `sfx/offer_open_1.wav`, `card_hover_1.wav`, `rarity_flash_1.wav`, `rarity_flash_high_1.wav` | événements du même nom (réutilisent `card_pick_1.wav` / `level_up_1.wav`) | R8 : écran d'amélioration, éclat de rareté croissant |
+| `music/<thème>_0|1|2.ogg` (base, percussions, cuivres/chœurs ; même durée) | thèmes `arena`, `hub`, `boss_<id>` | R9, F1 : remplace les boucles provisoires `.wav` |
+| `music/<thème>.ogg` (piste unique) | repli si les 3 couches manquent | voir `music_model.gd` (`resolve_files`) |
+
+Ne jamais publier `music/_local/` (musique sous droits, ignorée par Git).

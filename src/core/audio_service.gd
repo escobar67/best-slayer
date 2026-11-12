@@ -28,7 +28,7 @@ func _ready() -> void:
 	_cosmetic = Rng.cosmetic()
 	voices = VoiceModel.new(int(cfg.get("max_voices", 48)), int(cfg.get("max_per_sound", 4)))
 	_ensure_buses()
-	Combat.events().killed.connect(_on_killed)
+	_connect_combat_events()
 	var events: Dictionary = cfg.get("events", {})
 	for id: String in events:
 		var ev: Dictionary = events[id]
@@ -61,22 +61,51 @@ func bus_trim_db(bus_name: String) -> float:
 	return float((cfg.get("buses", {}) as Dictionary).get(bus_name, 0.0))
 
 
-## Écouteur Sons (GDD Combat R11) : son de mort de tout ennemi tué.
-func _on_killed(victim: Object, _killer: Object) -> void:
-	if is_instance_valid(victim) and victim is Node3D and not (victim as Node).is_in_group("player"):
-		play("enemy_die", (victim as Node3D).global_position)
+## Écouteurs Sons (GDD Combat R11, Sons R5 « mêmes déclencheurs que le Feedback ») : la table `combat_events` de
+## audio.json relie un signal de `Combat.events()` à un son ; `damage_types` donne la « couleur » d'un type de dégâts
+## (feu, foudre, faille) à l'impact sur un ennemi. Un nom vide = pas de son (fichier encore à produire).
+func _connect_combat_events() -> void:
+	var bus: RefCounted = Combat.events()
+	bus.killed.connect(func(victim: Object, _killer: Object) -> void: _on_combat("killed", victim))
+	bus.projectile_reflected.connect(func(projectile: Object, _by: Object) -> void: _on_combat("projectile_reflected", projectile))
+	bus.crit.connect(func(_packet: RefCounted, target: Object) -> void: _on_combat("crit", target))
+	bus.damage_taken.connect(_on_damage_taken)
+
+
+## Son associé à un signal de combat (`audio.json` → `combat_events`), joué à la position de `subject`.
+## Les héros n'ont pas de son de mort d'ennemi.
+func _on_combat(signal_name: String, subject: Object) -> void:
+	var event := str((cfg.get("combat_events", {}) as Dictionary).get(signal_name, ""))
+	if event == "" or not is_instance_valid(subject) or not subject is Node3D:
+		return
+	if signal_name == "killed" and (subject as Node).is_in_group("player"):
+		return
+	play(event, (subject as Node3D).global_position)
+
+
+func _on_damage_taken(packet: RefCounted, target: Object) -> void:
+	if not is_instance_valid(target) or not target is Node3D or (target as Node).is_in_group("player"):
+		return
+	var event := str((cfg.get("damage_types", {}) as Dictionary).get(str(packet.type), ""))
+	if event != "" and int(packet.final_damage) > 0:
+		play(event, (target as Node3D).global_position)
 
 
 ## Joue un événement. `at` = position 3D (ignorée pour les sons d'interface ou si null).
+## Un même son déclenché deux fois pour le même coup (appel direct + écouteur) n'est joué qu'une fois (`dedup_ms`).
 func play(event_id: String, at: Variant = null) -> void:
 	if DisplayServer.get_name() == "headless" or not _streams.has(event_id):
 		return
 	var ev: Dictionary = cfg["events"][event_id]
-	var decision: Dictionary = voices.request(event_id, int(ev.get("priority", 3)), Time.get_ticks_msec())
+	var now := Time.get_ticks_msec()
+	if voices.is_duplicate(event_id, at, now, int(cfg.get("dedup_ms", 40)), float(cfg.get("dedup_radius_m", 1.5))):
+		return
+	var decision: Dictionary = voices.request(event_id, int(ev.get("priority", 3)), now)
 	if not decision["ok"]:
 		return
 	for id: int in decision["stop"]:
 		_stop(id)
+	voices.note_started(event_id, at, now)
 	var player := _make_player(ev, _pick_variant(event_id), at)
 	var id := int(decision["id"])
 	_players[id] = player
@@ -92,21 +121,32 @@ func _make_player(ev: Dictionary, stream: AudioStream, at: Variant) -> Node:
 		p2.stream = stream
 		player = p2
 	else:
+		# F2 : atténuation calculée au départ du son par le modèle (plein ≤ 5 m, silence ≥ 40 m, plancher P1) ;
+		# le lecteur 3D garde la direction (panoramique) sans ajouter sa propre atténuation.
 		var p3 := AudioStreamPlayer3D.new()
 		p3.stream = stream
-		p3.unit_size = 8.0
-		p3.max_distance = 45.0
+		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
 		player = p3
 	var v: Dictionary = VoiceModel.variation(_u(), _u(), float(cfg.get("pitch_variation", 0.05)),
 		float(cfg.get("volume_variation_db", 2.0)))
 	var bus := str(ev.get("bus", ""))
+	var distance_db := 0.0 if ui else _distance_db(at as Vector3, int(ev.get("priority", 3)))
 	player.set("pitch_scale", float(v["pitch"]))
-	player.set("volume_db", float(ev.get("volume_db", 0.0)) + bus_trim_db(bus) + float(v["volume_db"]))
+	player.set("volume_db", float(ev.get("volume_db", 0.0)) + bus_trim_db(bus) + float(v["volume_db"]) + distance_db)
 	player.set("bus", bus if AudioServer.get_bus_index(bus) != -1 else "Master")
 	add_child(player)
 	if not ui:
 		(player as Node3D).global_position = at
 	return player
+
+
+## Atténuation F2 selon la distance à l'auditeur (la caméra de jeu ; 0 m s'il n'y en a pas).
+func _distance_db(at: Vector3, priority: int) -> float:
+	var cam := get_viewport().get_camera_3d() if get_viewport() else null
+	var d := cam.global_position.distance_to(at) if cam != null else 0.0
+	var s: Dictionary = cfg.get("spatial", {})
+	return VoiceModel.attenuation_db(d, priority, float(s.get("full_m", 5.0)), float(s.get("silent_m", 40.0)),
+		float(s.get("p1_floor_db", -18.0)))
 
 
 ## Tirage cosmétique dans [−1, 1] (seul point de hasard du service).
