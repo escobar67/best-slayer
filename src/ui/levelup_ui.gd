@@ -314,6 +314,10 @@ func _open_next() -> void:
 		push_warning("Écran d'amélioration : aucun MatchServer, offre ignorée")
 		model.clear()
 		return
+	if bool(srv.call("is_over")):
+		# Partie finie : une offre mettrait le jeu en pause, recouvrirait l'écran de fin et reprendrait la souris.
+		model.clear()
+		return
 	var entry := model.open_next(Time.get_ticks_msec())
 	if entry.is_empty():
 		return

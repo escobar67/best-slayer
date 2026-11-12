@@ -377,12 +377,8 @@ func _on_gauge(id: String, value: float, maximum: float) -> void:
 	_apply_icon(id, {"fill": st["fill"], "barred": false, "ready": st["ready"]})
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if _game_over and event.is_action_pressed("ui_cancel"):
-		_go_hub()
-		return
-	if _game_over and event.is_action_pressed("ui_accept"):
-		_replay()
+## Fin de partie : Entrée / Échap sont gérés par l'écran de fin seul (`hud_end_screen.gd`), derrière son verrou.
+## Un raccourci ici passait par-dessus : un saut (même touche que « valider ») relançait la partie à la victoire.
 
 
 func _on_health_changed(current: float, maximum: float) -> void:
@@ -421,12 +417,16 @@ func _on_wave_started(wave: int, total: int) -> void:
 
 
 func _on_victory(time: float, kills: int) -> void:
+	if end_screen != null:
+		return   # une seule fin par partie : la première affichée reste
 	_game_over = true
 	_end_backdrop("bg_victoire")
 	_show_end_screen(true, "", time, kills, int(wave_manager.get("current_wave")) if wave_manager else 0)
 
 
 func _on_defeat(wave: int, kills: int) -> void:
+	if end_screen != null:
+		return
 	_game_over = true
 	_end_backdrop("bg_defaite")
 	var reason := str(wave_manager.get("defeat_reason")) if wave_manager else ""
@@ -446,6 +446,9 @@ func _show_end_screen(won: bool, reason: String, time: float, kills: int, wave: 
 	subtitle.modulate.a = 0.0
 	var screen := EndScreen.new()
 	screen.set_meta("hud_fixed", true)   # ni mise à l'échelle ni opacité du HUD (story hud-007)
+	screen.lock = float(cfg.get("end_screen_lock", 0.8))
+	screen.lock_quiet = float(cfg.get("end_screen_lock_quiet", 0.35))
+	screen.lock_max = float(cfg.get("end_screen_lock_max", 2.5))
 	add_child(screen)
 	screen.replay_requested.connect(_replay)
 	screen.hub_requested.connect(_go_hub)

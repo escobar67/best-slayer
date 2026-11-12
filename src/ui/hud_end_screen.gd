@@ -4,11 +4,17 @@ extends Control
 ## Panneau semi-transparent construit en code ; le texte vient de `combat_hud_model.end_summary()`.
 ## Il n'agit sur le jeu que par ses deux signaux (le HUD relance la scène ou retourne au hub).
 ## Exemple : `var s := HudEndScreen.new(); hud.add_child(s); s.show_summary(Model.end_summary(false, "time", 754.0, 120, 9, 7))`
+##
+## Verrou : les boutons ne répondent qu'après `lock` secondes (le temps du fondu), puis seulement quand le joueur a cessé
+## d'appuyer pendant `lock_quiet` secondes, et au plus tard après `lock_max` secondes (`hud.json` > `end_screen_lock*`).
+## Saut et « valider » partagent la même touche (Espace, bouton A) : sans ce verrou, un appui lancé en plein combat
+## relançait la partie avant qu'on ait vu le bilan.
 
 signal replay_requested
 signal hub_requested
 
 const UiThemeScript := preload("res://src/ui/ui_theme.gd")
+const Model := preload("res://src/ui/combat_hud_model.gd")
 const MetaEndPanel := preload("res://src/ui/meta_end_panel.gd")
 ## Rouge de la cause d'une défaite (art bible : rouge = danger corps à corps / défaite), or d'une victoire.
 const DEFEAT_COLOR := Color("#e0331f")
@@ -20,6 +26,18 @@ var lines_label: Label
 var meta_panel: VBoxContainer
 var replay_button: Button
 var hub_button: Button
+
+## Verrou, en secondes : durée minimale, calme exigé après le dernier appui, durée maximale (posés par le HUD).
+var lock := 0.8
+var lock_quiet := 0.35
+var lock_max := 2.5
+## Vrai dès que les boutons répondent.
+var unlocked := false
+## Vrai dès qu'une demande est partie : une seule par écran, les appuis suivants sont ignorés.
+var answered := false
+
+var _shown_ms := -1
+var _last_press_ms := -1
 
 
 func _ready() -> void:
@@ -57,9 +75,9 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 18)
 	box.add_child(row)
 	replay_button = _button(row, tr("Rejouer  (Entrée)"))
-	replay_button.pressed.connect(func() -> void: replay_requested.emit())
+	replay_button.pressed.connect(_request_replay)
 	hub_button = _button(row, tr("Hub  (Échap)"))
-	hub_button.pressed.connect(func() -> void: hub_requested.emit())
+	hub_button.pressed.connect(_request_hub)
 	replay_button.focus_neighbor_right = replay_button.get_path_to(hub_button)
 	hub_button.focus_neighbor_left = hub_button.get_path_to(replay_button)
 	visible = false
@@ -81,8 +99,22 @@ func _button(parent: Control, text: String) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(260, 56)
 	b.add_theme_font_size_override("font_size", 24)
+	b.disabled = true   # verrou : activé par `_refresh` une fois l'écran apparu et le joueur calme
+	# Focus clavier / manette : liseré clair propre à ces boutons, distinct du survol de la souris (le thème donne
+	# le même cadre aux deux) et lisible sans la couleur.
+	b.add_theme_stylebox_override("focus", _focus_box())
 	parent.add_child(b)
 	return b
+
+
+static func _focus_box() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.draw_center = false
+	sb.border_color = UiThemeScript.TEXT
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.set_expand_margin_all(4.0)
+	return sb
 
 
 ## Affiche le bilan `summary` = {title, cause, lines} et donne le focus à « Rejouer ».
@@ -96,7 +128,8 @@ func show_summary(summary: Dictionary) -> void:
 	lines_label.text = "\n".join(summary.get("lines", []))
 	visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	replay_button.grab_focus()
+	_shown_ms = Time.get_ticks_msec()
+	_refresh()
 
 
 ## Affiche le bilan de méta-progression de la partie (`ProfileService.last_meta_report`) sous le bilan de combat.
@@ -104,7 +137,57 @@ func show_meta(report: Dictionary) -> void:
 	meta_panel.call("show_report", report)
 
 
+## Secondes écoulées depuis l'affichage, en temps réel (insensible à la pause et au ralenti).
+func age() -> float:
+	return 0.0 if _shown_ms < 0 else float(Time.get_ticks_msec() - _shown_ms) / 1000.0
+
+
+## Secondes depuis le dernier appui reçu pendant le verrou (INF si aucun).
+func since_press() -> float:
+	return INF if _last_press_ms < 0 else float(Time.get_ticks_msec() - _last_press_ms) / 1000.0
+
+
+func _process(_delta: float) -> void:
+	if _shown_ms >= 0 and not unlocked:
+		_refresh()
+
+
+## Fondu d'apparition pendant le verrou, puis déverrouillage : boutons actifs, focus sur « Rejouer ».
+func _refresh() -> void:
+	modulate.a = Model.end_reveal(age(), lock)
+	if not Model.end_buttons_unlocked(age(), since_press(), lock, lock_quiet, lock_max):
+		return
+	unlocked = true
+	replay_button.disabled = false
+	hub_button.disabled = false
+	replay_button.grab_focus()
+
+
+## Pendant le verrou, chaque appui (touche, bouton de manette, clic) le prolonge, sans être absorbé.
+func _input(event: InputEvent) -> void:
+	if _shown_ms < 0 or unlocked or not event.is_pressed() or event.is_echo():
+		return
+	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton \
+			or event is InputEventAction:
+		_last_press_ms = Time.get_ticks_msec()
+
+
+## Échap = Hub, une fois le verrou levé. Entrée est laissée au bouton qui a le focus.
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("ui_cancel"):
+	if visible and unlocked and not answered and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		hub_requested.emit()
+		_request_hub()
+
+
+func _request_replay() -> void:
+	if not unlocked or answered:
+		return
+	answered = true
+	replay_requested.emit()
+
+
+func _request_hub() -> void:
+	if not unlocked or answered:
+		return
+	answered = true
+	hub_requested.emit()
