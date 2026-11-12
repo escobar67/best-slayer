@@ -79,6 +79,21 @@ func test_shelve_puts_offer_back_in_front() -> void:
 	assert_int(int(m.current["level"])).is_equal(8)
 
 
+func test_shelved_offer_reopens_with_same_items_and_no_new_draw() -> void:
+	var m := Model.new()
+	m.enqueue(Model.KIND_LEVEL, 4)
+	m.open_next(0)
+	m.set_items(12, _items(3))
+	m.begin_request("choice", 5)
+	assert_bool(m.shelve_current()).is_false()  # demande en vol : on ne range pas
+	m.end_request(6)
+	assert_bool(m.shelve_current()).is_true()
+	m.open_next(100)
+	assert_bool(m.has_items()).is_true()
+	assert_int(int(m.current["id"])).is_equal(12)
+	assert_array(m.current["items"]).has_size(3)
+
+
 func test_clear_drops_everything_without_choice() -> void:
 	var m := Model.new()
 	m.enqueue(Model.KIND_LEVEL, 2)

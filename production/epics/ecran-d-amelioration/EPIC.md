@@ -3,7 +3,7 @@
 > **Layer**: Presentation
 > **GDD**: design/gdd/ecran-d-amelioration.md
 > **Architecture Module**: Écran d'amélioration (UI)
-> **Status**: In Progress
+> **Status**: Complete
 > **Stories**: 4 (voir ci-dessous)
 
 ## Overview
@@ -31,7 +31,7 @@ C'est la vitrine du système Objets & raretés : il affiche l'offre, envoie le c
 | 001 | [Modèle pur de l'écran](story-001-modele-de-l-ecran.md) | Logic | Complete |
 | 002 | [Demandes au serveur, pause solo, file](story-002-demandes-serveur-et-pause.md) | Integration | Complete |
 | 003 | [Cartes : Uniques, étiquettes, manette](story-003-cartes-uniques-et-manette.md) | UI | Complete |
-| 004 | [Offres en attente (multijoueur)](story-004-offres-en-attente.md) | Integration | Ready |
+| 004 | [Offres en attente (multijoueur)](story-004-offres-en-attente.md) | Integration | Complete |
 
 ## Definition of Done
 

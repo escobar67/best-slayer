@@ -76,8 +76,10 @@ func open_next(now_ms: int) -> Dictionary:
 	if _queue.is_empty():
 		return {}
 	current = _queue.pop_front()
-	current["items"] = []
-	current["id"] = -1
+	# Une offre remise en attente garde son id et ses objets (déjà tirés par le serveur : pas de nouveau tirage)
+	if not current.has("id"):
+		current["items"] = []
+		current["id"] = -1
 	selected = 0
 	pending_request = ""
 	_opened_ms = now_ms
@@ -108,13 +110,19 @@ func close_current(now_ms: int, chosen: bool = true) -> bool:
 	return not _queue.is_empty()
 
 
-## Multijoueur : fermer sans choisir remet l'offre en tête de file (R6 : pas de refus, l'offre reste due).
-func shelve_current() -> void:
-	if current.is_empty():
-		return
-	_queue.push_front({"kind": current["kind"], "level": current["level"]})
+## Multijoueur : fermer sans choisir remet l'offre en tête de file (R6 : pas de refus, l'offre reste due), avec son id
+## et ses objets : la rouvrir montre les mêmes cartes. Refusé pendant qu'une demande attend sa confirmation.
+func shelve_current() -> bool:
+	if current.is_empty() or pending_request != "":
+		return false
+	_queue.push_front(current.duplicate())
 	current = {}
-	pending_request = ""
+	return true
+
+
+## L'offre courante a-t-elle déjà ses objets (tirés par le serveur) ?
+func has_items() -> bool:
+	return is_open() and int(current.get("id", -1)) >= 0
 
 
 ## Fin de partie pendant une offre (Edge Cases) : tout est abandonné sans choix.

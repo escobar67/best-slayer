@@ -56,6 +56,9 @@ var _last_press_ms := 0
 var _is_unlocked := false
 var _hint: Label
 var _compare: Label
+var _queue_label: Label
+## Tests / préparation du multijoueur : force le comportement « offres en attente, sans pause »
+var force_multiplayer := false
 ## Dernier état de verrou affiché (−1 inconnu, 0 libre, 1 verrouillé)
 var _shown_locked := -1
 
@@ -79,6 +82,14 @@ func _connect_server() -> void:
 	var srv := _server()
 	if srv != null and not srv.is_connected("match_ended", _on_match_ended):
 		srv.connect("match_ended", _on_match_ended)
+	# Multijoueur : à la mort du héros, l'offre en attente s'ouvre d'elle-même (R1)
+	if srv != null and not srv.is_connected("hero_died", _on_hero_died):
+		srv.connect("hero_died", _on_hero_died)
+
+
+func _on_hero_died(hero: Node3D) -> void:
+	if hero == _player:
+		_open_if_allowed.call_deferred()
 
 
 ## Préchauffage au lancement : la première montée de niveau compilait le shader du pilier de lumière, rasterisait la police
@@ -125,6 +136,12 @@ func _build_ui() -> void:
 	_title.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_title.add_theme_color_override("font_outline_color", Color.BLACK)
 	column.add_child(_title)
+	# File (R7) : compteur des offres qui suivent celle-ci
+	_queue_label = Label.new()
+	_queue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_queue_label.add_theme_font_size_override("font_size", 14)
+	_queue_label.add_theme_color_override("font_color", UiTheme.GOLD)
+	column.add_child(_queue_label)
 	_cards = HBoxContainer.new()
 	_cards.add_theme_constant_override("separation", 22)
 	_cards.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -148,8 +165,23 @@ func _build_ui() -> void:
 	column.add_child(_reroll_button)
 
 
+## Action qui ouvre une offre en attente (multijoueur) : `open_offer` si elle existe dans l'InputMap, sinon la touche du
+## tableau de bord (`sheet`, Tab / Retour) — GDD Open Question 1 : Tab ouvre l'offre s'il y en a une, sinon le tableau.
+static func open_action() -> StringName:
+	return &"open_offer" if InputMap.has_action(&"open_offer") else &"sheet"
+
+
 func _input(event: InputEvent) -> void:
 	if not _open:
+		if model.pending_count() > 0 and InputMap.has_action(open_action()) \
+				and event.is_action_pressed(open_action(), false, true):
+			_open_next()
+			get_viewport().set_input_as_handled()
+		return
+	# Multijoueur : Échap remet l'offre en attente (pas de refus : elle reste due, R6)
+	if not _solo() and event.is_action_pressed("ui_cancel", false, true):
+		shelve()
+		get_viewport().set_input_as_handled()
 		return
 	# Tant que c'est verrouillé, tout appui (clic, touche, bouton manette) prolonge le verrou et est absorbé
 	if not _unlocked():
@@ -256,6 +288,8 @@ func pending_count() -> int:
 
 
 func _solo() -> bool:
+	if force_multiplayer:
+		return false
 	var srv := _server()
 	return srv == null or bool(srv.call("is_solo"))
 
@@ -266,7 +300,7 @@ func _hero_dead() -> bool:
 
 func _open_if_allowed() -> void:
 	if _open:
-		_title.text = model.title()  # « (1/2) » dès qu'une seconde offre arrive pendant la première
+		_refresh_header()  # « (1/2) » dès qu'une seconde offre arrive pendant la première
 		return
 	if model.pending_count() <= 0:
 		return
@@ -283,18 +317,19 @@ func _open_next() -> void:
 	var entry := model.open_next(Time.get_ticks_msec())
 	if entry.is_empty():
 		return
-	var offer: Dictionary = srv.call("open_offer", SLOT, str(entry["kind"]) == LevelupModel.KIND_BOSS)
-	if int(offer.get("id", -1)) < 0:
-		model.clear()
-		return
-	model.set_items(int(offer["id"]), offer["items"])
+	if not model.has_items():  # une offre remise en attente garde ses cartes ; sinon le serveur la tire
+		var offer: Dictionary = srv.call("open_offer", SLOT, str(entry["kind"]) == LevelupModel.KIND_BOSS)
+		if int(offer.get("id", -1)) < 0:
+			model.clear()
+			return
+		model.set_items(int(offer["id"]), offer["items"])
 	_prof("open_offer (serveur)")
 	_set_offer_open(true)
 	if LevelupModel.should_pause(_solo()) and not get_tree().paused:
 		srv.call("set_paused", true)
 		_paused_by_me = get_tree().paused
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_title.text = model.title()
+	_refresh_header()
 	_opened_ms = Time.get_ticks_msec()
 	_last_press_ms = _opened_ms
 	_is_unlocked = false
@@ -305,6 +340,25 @@ func _open_next() -> void:
 	_root.modulate.a = 0.0
 	create_tween().tween_property(_root, "modulate:a", 1.0, 0.15)
 	Audio.play("offer_open")
+
+
+## Titre « NIVEAU 7 !  (1/2) » et compteur des offres qui suivent (R7) ; rappel « Échap : plus tard » en multijoueur.
+func _refresh_header() -> void:
+	_title.text = model.title()
+	var waiting := model.pending_count()
+	var parts: Array[String] = []
+	if waiting > 0:
+		parts.append("Offres en attente : %d" % waiting)
+	if not _solo():
+		parts.append("Échap : plus tard")
+	_queue_label.text = "   ·   ".join(parts)
+
+
+## Multijoueur : referme l'écran sans choisir ; l'offre reste en attente avec les mêmes cartes (R6).
+func shelve() -> void:
+	if not _open or _solo() or not model.shelve_current():
+		return
+	_close()
 
 
 func _server() -> Node:
