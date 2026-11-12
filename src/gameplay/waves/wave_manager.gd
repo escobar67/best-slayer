@@ -545,7 +545,7 @@ func suspend() -> bool:
 		"lives": lives_left, "mid_index": _mid_index, "used_mid": _used_mid_bosses,
 		"final_started": _final_started, "normal_streak": _normal_streak, "last_special": _last_special,
 		"next_wave_after_boss": _next_wave_after_boss, "anchor_cursor": _anchor_cursor,
-		"rerolls_used": server.rerolls_used,
+		"rerolls_used": server.rerolls_used, "damage_dealt": server.damage_dealt,
 		"forge": server.forge_state(),
 		"player": _player.call("save_state"),
 		"saved_at": Time.get_datetime_string_from_system(true),
@@ -560,7 +560,7 @@ func _restore(data: Dictionary) -> void:
 	Rng.restore(data["rng"])
 	current_wave = int(data.get("wave", 0))
 	server.restore({"tick": int(float(data.get("elapsed", 0.0)) * MatchServerScript.TICKS_PER_SECOND),
-			"kills": int(data.get("kills", 0)), "respawns_used": server.respawns_total() - int(data.get("lives", 2)),
+			"kills": int(data.get("kills", 0)), "damage_dealt": int(data.get("damage_dealt", 0)), "respawns_used": server.respawns_total() - int(data.get("lives", 2)),
 			"rerolls_used": int(data.get("rerolls_used", server.rerolls_total() - int(data.get("rerolls", server.rerolls_total())))),
 			"forge": data.get("forge", {})})
 	_mid_index = int(data.get("mid_index", 0))

@@ -203,7 +203,52 @@ func _read_valid(file_path: String) -> Dictionary:
 	data.erase("checksum")
 	if stored != checksum(data):
 		return {}
-	return data
+	return decode_big_ints(data)
+
+
+## Préfixe des entiers 64 bits écrits en texte (JSON ne garde que 53 bits exacts : une graine
+## 8593334250505234209 relue deviendrait 8593334250505234432 — mauvais code de graine, reprise faussée).
+const BIG_INT_PREFIX := "#i64:"
+const _MAX_SAFE_INT := 9007199254740992
+
+
+## Remplace récursivement les entiers au-delà de 2^53 par « #i64:<valeur> ». Pur.
+## Exemple : `encode_big_ints({"seed": -4611686018427387904})` → `{"seed": "#i64:-4611686018427387904"}`.
+static func encode_big_ints(v: Variant) -> Variant:
+	match typeof(v):
+		TYPE_INT:
+			return BIG_INT_PREFIX + str(v) if v > _MAX_SAFE_INT or v < -_MAX_SAFE_INT else v
+		TYPE_DICTIONARY:
+			var d := {}
+			for k: Variant in v:
+				d[k] = encode_big_ints(v[k])
+			return d
+		TYPE_ARRAY:
+			var a := []
+			for e: Variant in v:
+				a.append(encode_big_ints(e))
+			return a
+	return v
+
+
+## Inverse de `encode_big_ints`. Pur.
+static func decode_big_ints(v: Variant) -> Variant:
+	match typeof(v):
+		TYPE_STRING:
+			var s: String = v
+			if s.begins_with(BIG_INT_PREFIX) and s.substr(BIG_INT_PREFIX.length()).is_valid_int():
+				return s.substr(BIG_INT_PREFIX.length()).to_int()
+		TYPE_DICTIONARY:
+			var d := {}
+			for k: Variant in v:
+				d[k] = decode_big_ints(v[k])
+			return d
+		TYPE_ARRAY:
+			var a := []
+			for e: Variant in v:
+				a.append(decode_big_ints(e))
+			return a
+	return v
 
 
 static func checksum(data: Dictionary) -> String:
@@ -215,10 +260,12 @@ func save(reason: String = "") -> bool:
 		return false
 	profile["saved_at"] = Time.get_datetime_string_from_system(true)
 	profile["save_count"] = int(profile.get("save_count", 0)) + 1
-	# Normalise les nombres (un JSON relu donne des flottants) pour une somme de contrôle stable
-	profile = JSON.parse_string(JSON.stringify(profile))
-	var out := profile.duplicate(true)
-	out["checksum"] = checksum(profile)
+	# Normalise les nombres (un JSON relu donne des flottants) pour une somme de contrôle stable ;
+	# les entiers 64 bits (graines) passent en texte pour ne pas perdre de précision.
+	var normal: Dictionary = JSON.parse_string(JSON.stringify(encode_big_ints(profile)))
+	profile = decode_big_ints(normal)
+	var out := normal.duplicate(true)
+	out["checksum"] = checksum(normal)
 	var tmp := path("profile.json.tmp")
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
@@ -250,11 +297,11 @@ func suspend_info() -> Dictionary:
 	if not has_suspend():
 		return {}
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path("suspend.json")))
-	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+	return decode_big_ints(parsed) if typeof(parsed) == TYPE_DICTIONARY else {}
 
 
 func save_suspend(data: Dictionary) -> bool:
-	var normal: Dictionary = JSON.parse_string(JSON.stringify(data))
+	var normal: Dictionary = JSON.parse_string(JSON.stringify(encode_big_ints(data)))
 	normal["checksum"] = checksum(normal)
 	# Écriture atomique sans secours : .tmp → relecture → renommage (ADR-0009)
 	var tmp := path("suspend.json.tmp")
@@ -366,6 +413,11 @@ func _clear_marker() -> void:
 func _check_abandon() -> void:
 	var marker := path("match_in_progress.json")
 	if not FileAccess.file_exists(marker):
+		return
+	# R9 : seulement si aucune suspension VALIDE n'existe (arrêt entre l'écriture de suspend.json et
+	# l'effacement du marqueur) ; la reprise ou son refus décidera alors du sort de la partie.
+	if not _read_valid(path("suspend.json")).is_empty():
+		_clear_marker()
 		return
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(marker))
 	var info: Dictionary = data if typeof(data) == TYPE_DICTIONARY else {}

@@ -9,6 +9,7 @@ const MatchMath := preload("res://src/gameplay/match/match_math.gd")
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const RunForge := preload("res://src/gameplay/match/run_forge.gd")
+const Combat := preload("res://src/gameplay/combat/combat.gd")
 
 signal phase_changed(phase: int)
 signal kills_changed(kills: int)
@@ -46,6 +47,8 @@ var offer_open := false
 var rerolls_used := 0
 ## Partie suspendue (solo, entre deux vagues) : plus rien n'avance, rien n'est enregistré
 var suspended := false
+## Dégâts infligés par les héros pendant la partie (GDD Profil F3 : statistique cumulée et écran de fin)
+var damage_dealt := 0
 
 var _heroes: Array[Node3D] = []
 var _respawn_ticks := -1
@@ -70,6 +73,9 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int) -> void:
 	content_hash = GameData.content_hash
 	tick = 0
 	kills = 0
+	damage_dealt = 0
+	if not Combat.events().hit_landed.is_connected(_on_hit_landed):
+		Combat.events().hit_landed.connect(_on_hit_landed)
 	streak = 0
 	respawns_used = 0
 	outcome = MatchMath.Outcome.NONE
@@ -85,6 +91,18 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int) -> void:
 			register_hero(h as Node3D)
 	var hero_id := str(_heroes[0].get("hero_id")) if not _heroes.is_empty() else ""
 	ProfileService.begin_match(master_seed, "arena_solo_" + mode, hero_id)
+
+
+## Cumule les dégâts finaux des coups portés par l'équipe des héros (GDD Profil F3).
+func _on_hit_landed(packet: RefCounted, _target: Object) -> void:
+	if suspended or is_over() or str(packet.get("team")) != "hero":
+		return
+	damage_dealt += maxi(int(packet.get("final_damage")), 0)
+
+
+func _exit_tree() -> void:
+	if Combat.events().hit_landed.is_connected(_on_hit_landed):
+		Combat.events().hit_landed.disconnect(_on_hit_landed)
 
 
 func register_hero(hero: Node3D) -> void:
@@ -266,7 +284,7 @@ func end_match(new_outcome: int, new_result: String, reason := "") -> void:
 	if not _heroes.is_empty() and is_instance_valid(_heroes[0]):
 		level = int(_heroes[0].get("level"))
 		hero_id = str(_heroes[0].get("hero_id"))
-	ProfileService.record_match(result, clock(), kills, level, master_seed, hero_id)
+	ProfileService.record_match(result, clock(), kills, level, master_seed, hero_id, damage_dealt)
 	match_ended.emit(outcome, result, reason)
 
 
@@ -390,6 +408,7 @@ func restore(data: Dictionary) -> void:
 	tick = int(data.get("tick", 0))
 	suspended = false
 	kills = int(data.get("kills", 0))
+	damage_dealt = int(data.get("damage_dealt", damage_dealt))
 	respawns_used = int(data.get("respawns_used", 0))
 	rerolls_used = int(data.get("rerolls_used", rerolls_used))
 	if _forge != null:
