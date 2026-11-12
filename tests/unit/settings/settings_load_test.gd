@@ -66,3 +66,24 @@ func test_out_of_range_volume_is_clamped() -> void:
 	var svc: Node = auto_free(ServiceScript.new())
 	svc.call("load_settings", p)
 	assert_float(float((svc.get("audio") as Dictionary)["master"])).is_equal(1.0)
+
+
+## 2026-11-12 : un ancien fichier qui garde l'ancien champ de vision par défaut (75°) passe au nouveau (80°) ;
+## un choix différent du joueur est conservé ; un fichier déjà à la version 2 n'est pas touché.
+func test_old_default_fov_is_migrated_but_a_player_choice_is_kept() -> void:
+	var p := _dir.path_join("settings.cfg")
+	for case: Array in [[75.0, 1, 80.0], [92.0, 1, 92.0], [75.0, 2, 75.0]]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("video", "fov", case[0])
+		if int(case[1]) >= 2:
+			cfg.set_value("meta", "version", case[1])
+		cfg.save(p)
+		var svc: Node = auto_free(ServiceScript.new())
+		svc.call("load_settings", p)
+		assert_float(float((svc.get("video") as Dictionary)["fov"])).is_equal(float(case[2]))
+
+
+func test_interface_scale_defaults_to_a_readable_size_on_the_1080p_base() -> void:
+	assert_float(float(Model.GAMEPLAY_DEFAULTS["ui_scale"])).is_equal(1.25)
+	assert_int(int(ProjectSettings.get_setting("display/window/size/viewport_width"))).is_equal(1920)
+	assert_int(int(ProjectSettings.get_setting("display/window/size/viewport_height"))).is_equal(1080)

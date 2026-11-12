@@ -12,6 +12,15 @@
 
 ## Fait
 
+- 2026-11-12 nuit, fin (Claude, branche `claude/2026-11-12-camera-et-volees`, PR #9, commits poussés) : **Sévère : un
+  clic gauche = un croissant** (`severe_crescents.gd` > `next_step`, `cast`, `throw_side` ; finisher quand tous sont
+  partis). **Base d'écran 1920×1080** (`project.godot`, fenêtre 1600×900) et réglage **Taille de l'interface**
+  (`Settings.apply_ui_scale`, `content_scale_factor`, défaut 1,25, bornes `hud.json`). **Caméra** : `hero_controller.json`
+  > `camera` (6,2 m, pivot 1,75 m) ; le champ de vision des Options est enfin appliqué au héros (80° par défaut, migration
+  des anciens fichiers à 75°, `settings.cfg` > `meta/version` 2). `data_version` 9. Captures avant / après en 1920×1080 :
+  `production/qa/evidence/camera-ui-*` (`tools/qa/capture_camera_ui.gd`). À regarder : lisibilité des petits textes du
+  HUD en 1600×900, ressenti de la caméra en combat.
+
 - 2026-11-12 nuit, suite (Claude, branche `claude/2026-11-12-difficulte-et-lancement`, PR #8, partie de la PR #7 qui
   contient la #6, commits poussés) : **éclats d'obsidienne de Sévère** (maillage procédural fin et facetté,
   `src/vfx/obsidian_shard.gd`, `severe.json` > `crescent_shape` ; lueur de braise `WeaponAura.OBSIDIAN` ; plus de fumée :

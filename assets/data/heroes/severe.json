@@ -48,7 +48,6 @@
     "shard_step_deg": 12.0,
     "shard_hit_radius": 0.45,
     "shard_knockback": 2.0,
-    "volley_stagger": 0.045,
     "finisher_bonus_per_extra": 8.0,
     "trail_interval": 0.045,
     "trail_width": 0.028,

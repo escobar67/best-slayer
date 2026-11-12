@@ -114,50 +114,57 @@ func _build() -> void:
 	var plate := PanelContainer.new()
 	center.add_child(plate)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 5)
+	box.add_theme_constant_override("separation", 4)
 	plate.add_child(box)
-	var title := _label(tr("forge.title"), 32, ACCENT)
+	var title := _label(tr("forge.title"), 30, ACCENT)
 	title.theme_type_variation = &"HeaderLabel"
 	box.add_child(title)
 	_balance = _label("", 18, ACCENT)
 	box.add_child(_balance)
-	_weapon = _label("", 20)
+	_weapon = _label("", 19)
 	box.add_child(_weapon)
-	_materials = _label("", 15, MUTED)
+	_materials = _label("", 14, MUTED)
 	box.add_child(_materials)
-	box.add_child(_label(tr("forge.tracks_title"), 16, ACCENT))
+	# Deux colonnes (voies à gauche, mutations à droite) : l'écran tient en hauteur à toutes les tailles d'interface
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 24)
+	box.add_child(columns)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 4)
+	left.custom_minimum_size.x = 560
+	columns.add_child(left)
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 4)
+	right.custom_minimum_size.x = 340
+	columns.add_child(right)
+	left.add_child(_label(tr("forge.tracks_title"), 16, ACCENT))
 	for track: Dictionary in server.forge_offer().get("tracks", []):
 		var id := str(track["id"])
-		var button := _offer(box, "", RunForge.TRACK_PREFIX + id)
+		var button := _offer(left, "", RunForge.TRACK_PREFIX + id)
 		var row := button.get_parent() as VBoxContainer
 		var desc := _label(str(track.get("desc", "")), 13, MUTED)
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(desc)
 		row.move_child(desc, 1)
 		var preview := _label("", 15, BETTER)
+		preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(preview)
 		row.move_child(preview, 2)
 		_track_buttons[id] = button
 		_track_previews[id] = preview
-	box.add_child(_label(tr("forge.mutations_title"), 16, ACCENT))
-	# Les deux mutations côte à côte : l'écran tient en 1280 × 720
-	var pair_row := HBoxContainer.new()
-	pair_row.add_theme_constant_override("separation", 12)
-	box.add_child(pair_row)
-	var left := VBoxContainer.new()
-	var right := VBoxContainer.new()
-	for column in [left, right]:
-		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pair_row.add_child(column)
-	_edge = _offer(left, "", "tranchant")
+	right.add_child(_label(tr("forge.mutations_title"), 16, ACCENT))
+	_edge = _offer(right, "", "tranchant")
 	_echo = _offer(right, "", "resonance")
 	for pair in [[_edge, "tranchant"], [_echo, "resonance"]]:
 		var row := (pair[0] as Button).get_parent() as VBoxContainer
 		var preview := _label("", 15, BETTER)
+		preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(preview)
 		row.move_child(preview, 1)
 		_mutation_previews[pair[1]] = preview
-	_status = _label("", 18)
-	box.add_child(_status)
+	_status = _label("", 17)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(_status)
 	_close_button = _button(box, tr("forge.resume"), _close)
 	_panel.hide()
 
@@ -253,7 +260,8 @@ func _offer(box: VBoxContainer, content: String, action: String) -> Button:
 	row.add_theme_constant_override("separation", 3)
 	box.add_child(row)
 	var button := _button(row, content, _buy.bind(action))
-	var note := _label("", 15, MUTED)
+	var note := _label("", 14, MUTED)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(note)
 	_reasons[button] = note
 	return button

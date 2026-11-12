@@ -108,6 +108,7 @@ func _ready() -> void:
 	mutator_banner.wave_manager = wave_manager
 	root.add_child(mutator_banner)
 	var pause_menu := preload("res://src/ui/pause_menu.gd").new()
+	pause_menu.name = "PauseMenu"
 	pause_menu.wave_manager = wave_manager
 	add_child(pause_menu)
 	if wave_manager and wave_manager.server and not wave_manager.server.forge_state().is_empty():

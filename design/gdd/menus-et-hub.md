@@ -42,6 +42,11 @@ pousse la porte de l'arène. Pas de menus empilés : on se promène.
    choisit **dans l'ordre visuel** le héros (liste + aperçu 3D), le mode, la **difficulté** (Normal · Difficile ·
    Cauchemar, avec sa phrase d'effet) et la graine facultative, puis « Lancer — <héros> · <difficulté> ». Le choix retenu
    est marqué d'un losange et d'un texte doré (pas la couleur seule). La Porte de l'Arène du hub propose aussi la difficulté.
+1c. **Base d'écran et taille de l'interface** *(2026-11-12, demande du créateur)* : l'interface est conçue sur une base
+   **1920×1080** (avant : 1152×648, valeur par défaut de Godot, d'où des boutons énormes en plein écran), la fenêtre
+   s'ouvre en 1600×900. Le réglage « Taille de l'interface » (Options > Jeu, 90 à 160 %, défaut 125 %, ADR-0014)
+   agrandit ou réduit tout le 2D. Caméra de jeu plus reculée (6,2 m, `hero_controller.json` > `camera`) et champ de
+   vision appliqué depuis Options > Vidéo (80° par défaut ; un ancien réglage resté à 75° passe à 80°).
 2. **Hub 3D** : petite zone fermée (≈ 30 × 20 m), même Contrôleur qu'en partie (déplacement, saut, dash), **pas de dégâts
    subis**. Les stations s'utilisent avec `interact` (E par défaut en hub — en partie E reste l'ultime ; touche à confirmer)
    quand on est à moins de 2 m (bulle « [E] Porte de l'Arène »).

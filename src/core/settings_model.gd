@@ -36,7 +36,7 @@ const VIDEO_DEFAULTS := {
 	"msaa_3d": 1,            # 0 off, 1 2x, 2 4x, 3 8x
 	"scale_3d": 1.0,         # 0,5 à 1,0
 	"fps_cap": 0,            # 0 = illimité
-	"fov": 75.0,
+	"fov": 80.0,             # vertical ; 75 avant le 2026-11-12 (voir FOV_MIGRATION)
 	"ssao": true,
 	"glow": true,
 	"shadows": 2,            # 0 off, 1 moyen, 2 élevé
@@ -46,7 +46,13 @@ const AUDIO_DEFAULTS := {"master": 1.0, "music": 0.7, "sfx": 1.0, "ui": 0.8}
 const GAMEPLAY_DEFAULTS := {"mouse_sensitivity": 0.0025, "gamepad_sensitivity": 2.6, "invert_y": false, "screen_shake": 1.0,
 	"hitstop": true, "photosensitive": false, "number_size": 1.0,
 	# HUD de combat (story hud-007) : bornes 0,75 – 1,25 et 0,5 – 1,0 dans assets/data/hud.json
-	"hud_scale": 1.0, "hud_opacity": 1.0}
+	"hud_scale": 1.0, "hud_opacity": 1.0,
+	# Échelle de toute l'interface (ADR-0014) sur la base 1920×1080 : bornes ui_scale_min / ui_scale_max de hud.json
+	"ui_scale": 1.25}
+## Version du fichier de réglages. 2 (2026-11-12) : le champ de vision par défaut passe de 75 à 80 ; un ancien
+## fichier qui garde l'ancien défaut prend le nouveau (un choix différent du joueur est conservé).
+const SETTINGS_VERSION := 2
+const FOV_MIGRATION := {"from": 75.0, "to": 80.0}
 
 
 static func action_ids() -> Array[String]:

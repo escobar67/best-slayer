@@ -316,7 +316,7 @@ func _combo_lines() -> Array[String]:
 			]
 		"severe":
 			return [
-				"Croissant · [%s] lance à gauche, puis à droite. Un troisième clic écarte les deux fragments." % attack,
+				"Croissants · chaque [%s] en lance un, à gauche puis à droite. Quand tous sont partis, un clic de plus les écarte." % attack,
 				"Sceau de braise · [%s] pour placer trois pulsations de feu devant toi." % skill,
 				"Détonation · Fais toucher la séparation à une cible dans le sceau.",
 				"Couronne ardente · [%s] charge une seconde, puis frappe et repousse en cône devant toi." % ultimate,

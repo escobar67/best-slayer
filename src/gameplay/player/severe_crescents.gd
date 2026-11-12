@@ -3,9 +3,8 @@ extends RefCounted
 ##
 ## Nombre sans limite (2 + `crescent_count_add`). Au repos, ils tournent autour d'elle en chaîne, les uns derrière
 ## les autres, sur des motifs qui s'enchaînent (au-dessus des épaules, autour de la taille, en huit) : bloc
-## `orbit` de `assets/data/heroes/severe.json`. Le combo garde trois clics quel que soit leur nombre : le 1er lance
-## la première moitié, le 2e la seconde, le 3e les écarte (finisher). Une volée part en file, un croissant après
-## l'autre (`attack.volley_stagger`).
+## `orbit` de `assets/data/heroes/severe.json`. Un clic gauche lance UN croissant (décision du créateur, 2026-11-12),
+## à gauche puis à droite en alternance, en s'écartant ; quand tous sont partis, le clic suivant les écarte (finisher).
 
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
@@ -20,12 +19,11 @@ enum Phase { ORBIT, OUTBOUND, PARKED, SPLIT, CHARGING, ULTIMATE, RETURNING, SLAM
 
 class Fragment:
 	var mesh: Node3D
-	## Rang dans la chaîne (0 = tête) et volée (0 = 1er clic, 1 = 2e clic).
+	## Rang dans la chaîne (0 = tête) = ordre de lancer ; côté du lancer (0 = gauche, 1 = droite) = coup du combo.
 	var slot := 0
 	var volley := 0
-	## Rang dans sa volée et taille de la volée : place dans l'éventail du lancer.
+	## Rang de son côté (0 = le plus proche de l'axe) : place dans l'éventail du lancer.
 	var rank := 0
-	var volley_size := 1
 	var side: float
 	var step := 0
 	var phase := Phase.ORBIT
@@ -97,19 +95,16 @@ func set_extra_fragments(extra: int) -> void:
 		fragment.mesh.global_position = _orbit_position(fragment)
 
 
-## Volée de chaque croissant : la première moitié (arrondie au-dessus) part au 1er clic, le reste au 2e.
-## Exemple : 5 croissants → tailles de volée [3, 2].
-static func volley_split(total: int) -> Array[int]:
-	var first := ceili(total / 2.0)
-	return [first, total - first]
+## Côté et rang de chaque croissant : ils partent un par un dans l'ordre de la chaîne, à gauche puis à droite.
+## Exemple : 5 croissants → côtés [G, D, G, D, G], rangs [0, 0, 1, 1, 2].
+static func throw_side(slot: int) -> int:
+	return slot % 2
 
 
 func _assign_volleys() -> void:
-	var sizes := volley_split(_fragments.size())
 	for fragment in _fragments:
-		fragment.volley = 0 if fragment.slot < sizes[0] else 1
-		fragment.rank = fragment.slot if fragment.volley == 0 else fragment.slot - sizes[0]
-		fragment.volley_size = sizes[fragment.volley]
+		fragment.volley = throw_side(fragment.slot)
+		fragment.rank = fragment.slot / 2
 		fragment.side = -1.0 if fragment.volley == 0 else 1.0
 
 
@@ -122,25 +117,24 @@ func finisher_bonus() -> float:
 	return maxi(0, _fragments.size() - 2) * float(_attack.get("finisher_bonus_per_extra", DEFAULT_FINISHER_PER_EXTRA))
 
 
-## Prochain coup du combo : 0 (1re volée), 1 (2e volée), 2 (finisher) ou −1 (croissants en retour).
+## Prochain coup du combo : 0 ou 1 (lance le prochain croissant, à gauche ou à droite), 2 (finisher : tous sont
+## partis) ou −1 (un croissant revient ou s'écarte encore).
 func next_step() -> int:
 	if _split_pending:
 		return -1
-	var out := [true, true]
-	var home := [true, true]
 	for fragment in _fragments:
-		var flying := fragment.phase in [Phase.OUTBOUND, Phase.PARKED]
-		if not flying and fragment.phase != Phase.ORBIT:
+		if not fragment.phase in [Phase.ORBIT, Phase.OUTBOUND, Phase.PARKED]:
 			return -1
-		out[fragment.volley] = out[fragment.volley] and flying
-		home[fragment.volley] = home[fragment.volley] and fragment.phase == Phase.ORBIT
-	if home[0] and home[1]:
-		return 0
-	if out[0] and home[1]:
-		return 1
-	if out[0] and out[1]:
-		return 2
-	return -1
+	var next := _next_to_throw()
+	return next.volley if next != null else 2
+
+
+## Premier croissant encore en orbite dans l'ordre de la chaîne, ou null si tous sont partis.
+func _next_to_throw() -> Fragment:
+	for fragment in _fragments:
+		if fragment.phase == Phase.ORBIT:
+			return fragment
+	return null
 
 
 func attack_hint() -> String:
@@ -157,33 +151,27 @@ func reserve(duration: float) -> void:
 			fragment.hold = maxf(fragment.hold, duration + 0.10)
 
 
-## Lance la volée `step` (0 ou 1) vers `direction`, ou arme le finisher (2). Les croissants d'une volée s'ouvrent
-## en éventail de leur côté et partent en file, `volley_stagger` secondes l'un après l'autre.
+## Lance le prochain croissant (`step` 0 ou 1, son côté) vers `direction`, ou arme le finisher (2). Il s'ouvre
+## de son côté, d'autant plus large que son rang est élevé.
 func cast(step: int, direction: Vector3) -> void:
 	if step != next_step():
 		return
 	if step == 2:
 		_split_pending = true
 		return
+	var fragment := _next_to_throw()
 	var aim_origin := _player.global_position + Vector3.UP * 1.05
 	var reach := float(_attack["range"])
-	var stagger := float(_attack.get("volley_stagger", 0.04))
-	var hold := float(_attack["hold_time"])
-	for fragment in _fragments:
-		if fragment.volley != step or fragment.phase != Phase.ORBIT:
-			continue
-		var lateral := direction.cross(Vector3.UP) * fragment.side
-		var spread := 0.55 + 0.45 * float(fragment.rank)
-		var finish := aim_origin + direction * (reach - 0.25 * float(fragment.rank)) + lateral * spread
-		var start := fragment.mesh.global_position
-		_trajectory(fragment, Phase.OUTBOUND, start,
-			aim_origin + direction * 2.0 + lateral * (3.05 + 0.3 * float(fragment.rank)), finish)
-		fragment.elapsed = -stagger * float(fragment.rank)
-		fragment.step = step
-		fragment.direction = direction
-		fragment.hold = hold + stagger * float(fragment.rank)
-		fragment.hits.reset()
-	reserve(hold - 0.10)
+	var lateral := direction.cross(Vector3.UP) * fragment.side
+	var spread := 0.55 + 0.45 * float(fragment.rank)
+	var finish := aim_origin + direction * (reach - 0.25 * float(fragment.rank)) + lateral * spread
+	_trajectory(fragment, Phase.OUTBOUND, fragment.mesh.global_position,
+		aim_origin + direction * 2.0 + lateral * (3.05 + 0.3 * float(fragment.rank)), finish)
+	fragment.step = step
+	fragment.direction = direction
+	fragment.hold = float(_attack["hold_time"])
+	fragment.hits.reset()
+	reserve(fragment.hold - 0.10)
 
 
 ## Attaque aérienne : les croissants disponibles (en orbite) piquent vers `ground` en `duration` secondes,

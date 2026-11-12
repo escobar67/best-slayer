@@ -258,7 +258,10 @@ func _ready() -> void:
 		ult_charge = ult_max()
 	spring_arm.add_excluded_object(get_rid())
 	spring_arm.rotation.x = deg_to_rad(start_pitch_deg)
-	_base_fov = camera.fov
+	_apply_camera_settings()
+	var settings := get_node_or_null("/root/Settings")
+	if settings != null:
+		settings.video_changed.connect(_apply_camera_settings)
 	_body_mat = ($Body/Mesh as MeshInstance3D).get_surface_override_material(0) as StandardMaterial3D
 
 
@@ -311,6 +314,16 @@ func _on_stat_changed(stat_name: StringName, old_value: float, new_value: float)
 
 func special_count(special: String) -> int:
 	return int(specials.get(special, 0))
+
+
+## Caméra : distance et hauteur depuis hero_controller.json > camera, champ de vision depuis Options > Vidéo.
+func _apply_camera_settings() -> void:
+	var cam_cfg: Dictionary = GameData.get_domain("hero_controller").get("camera", {})
+	spring_arm.spring_length = float(cam_cfg.get("distance", spring_arm.spring_length))
+	pivot.position.y = float(cam_cfg.get("pivot_height", pivot.position.y))
+	var settings := get_node_or_null("/root/Settings")
+	_base_fov = float(settings.video.get("fov", camera.fov)) if settings != null else camera.fov
+	camera.fov = _base_fov
 
 
 func _setting_gameplay(key: String, fallback: Variant) -> Variant:
