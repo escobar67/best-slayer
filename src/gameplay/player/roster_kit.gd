@@ -206,14 +206,39 @@ func on_melee_hit(target: Node3D, finisher: bool) -> void:
 		Fx.ring(player.get_parent(), target.global_position, 0.8, Color(accent, 0.78), 0.3)
 
 
+## Début de l'attaque aérienne de Sévère : les croissants plongent vers le sol sous elle en `impact_time` s.
+func severe_air_cast_begin(impact_time: float) -> void:
+	var ground := _floor_point(player.global_position)
+	var radius := float(Roster.data(id).get("levitation", {}).get("air_cast", {}).get("radius", 3.4))
+	crescents.slam(ground, impact_time)
+	# Zone d'impact annoncée au sol pendant qu'elle arme (anneau long = télégraphe sobre, sans fissures)
+	Fx.ring(player.get_parent(), ground, radius, Color(1.0, 0.42, 0.14, 0.38), impact_time + 0.12)
+	Audio.play("severe_outils", player.global_position)
+
+
+## Lévitation de Sévère : souffle de braise au sol quand elle s'élève ou se pose (direction « Cour des Astres Morts » :
+## lueur sobre, pas de fissures — réservées aux impacts).
+func severe_lift_fx(landing: bool) -> void:
+	var ground := _floor_point(player.global_position)
+	Fx.ring(player.get_parent(), ground, 0.75 if landing else 1.0, Color(1.0, 0.5, 0.22, 0.42 if landing else 0.5), 0.5)
+
+
+## Onde de choc de l'attaque aérienne de Sévère, centrée au sol sous elle. Renvoie le nombre d'ennemis touchés.
 func severe_plunge() -> int:
-	var center: Vector3 = player.global_position
-	var radius := 3.4
-	Fx.ring(player.get_parent(), center, radius, Color(1.0, 0.34, 0.10, 0.95), 0.35)
-	Fx.ring(player.get_parent(), center, radius * 0.55, Color(1.0, 0.68, 0.19, 0.9), 0.20)
+	var cfg: Dictionary = Roster.data(id).get("levitation", {}).get("air_cast", {})
+	var center := _floor_point(player.global_position)
+	var radius := float(cfg.get("radius", 3.4))
+	# Onde de choc : sol fendu de braise, éclairs rasants, colonne qui relie Sévère à l'impact, bord de zone lisible
+	var ember := Color(1.0, 0.40, 0.12)
+	Fx.impact(player.get_parent(), center, radius * 0.8, ember, 0.42)
+	Fx.nova(player.get_parent(), center, radius * 0.95, Color(1.0, 0.62, 0.25), 9, 0.24)
+	Fx.pillar(player.get_parent(), center, Color(ember, 0.75), 0.45, maxf(player.global_position.y - center.y, 0.5) + 1.4, 0.32)
+	Fx.ring(player.get_parent(), center, radius, Color(ember, 0.95), 0.4)
+	Audio.play("severe_onde", center)
 	var hits := 0
 	for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
-		if Combat.hit(enemy, 28.0, center, 14.0, player._hero_opts({"tag": "plunge", "type": "feu", "area": true})) > 0:
+		if Combat.hit(enemy, float(cfg.get("damage", 28.0)), center, float(cfg.get("knockback", 14.0)),
+				player._hero_opts({"tag": "plunge", "type": "feu", "area": true})) > 0:
 			hits += 1
 	_detonate_braise_at(center)
 	return hits
@@ -338,7 +363,7 @@ func _step(offset: Vector3) -> void:
 	player.move_and_collide(offset)
 	player.velocity.x = 0.0
 	player.velocity.z = 0.0
-	Fx.beam(player.get_parent(), start + Vector3.UP * 0.3, player.global_position + Vector3.UP * 0.3, accent, 0.22)
+	Fx.beam(player.get_parent(), start + Vector3.UP * 0.3, player.global_position + Vector3.UP * 0.3, accent, 0.22, 0.2)
 
 
 func rempart_in_flight(original: Node3D) -> bool:

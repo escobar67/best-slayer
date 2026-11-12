@@ -94,6 +94,12 @@ Règles : les couleurs de danger ne dépassent jamais 5 % de la surface du déco
 
 ## 7. UI/HUD Visual Direction
 
+> **Décision du créateur (2026-11-11)** : la référence visuelle du jeu devient le dossier `design/art/PNG/`
+> (« Cour des Astres Morts » : cour gothique sous l'orage, pierre pâle, tentures rouge sombre, fissures cyan, panneaux de
+> verre sombre aux bords brisés, logo en métal gravé, titres en capitales à empattements). L'interface suit déjà cette
+> direction (`src/ui/ui_theme.gd`, `assets/ui/astral/`). Les points ci-dessous et les sections 1 à 6 décrivent l'ancienne
+> direction « ferraille » et restent à réécrire ; les codes couleur de danger (section 4) restent valables.
+
 - **HUD en écran** (pas diégétique) : plaques de métal peint aux coins biseautés, semi-transparentes ; centre de l'écran vide.
 - **Typographie** : titres en capitales larges et anguleuses (gratuite, ex. famille « Bebas Neue » ou équivalent libre
   OFL) ; textes en sans-serif lisible (ex. « Inter » ou « Noto Sans », OFL) ; chiffres de dégâts en gras avec contour noir.

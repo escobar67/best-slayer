@@ -36,7 +36,7 @@ func _practice(id: String, distance: float) -> Array:
 	await get_tree().physics_frame
 	assert_str(hero.get("hero_id")).is_equal(id)
 	var model := hero.get_node("Body/Model")
-	if id in ["breche", "demain_9"]:
+	if id in ["breche", "severe", "demain_9"]:
 		assert_str(model.get_node("Rig").scene_file_path).is_equal("res://assets/models/characters/chr_%s_rig.glb" % id)
 		assert_bool(not model.find_children("*", "Skeleton3D", true, false).is_empty()).is_true()
 	else:
@@ -402,3 +402,56 @@ func test_hero_dash_profiles_are_distinct() -> void:
 	assert_float(hero.dash_speed).is_equal(30.0)
 	assert_float(hero._dash_attack_cfg.hit_radius).is_equal(0.9)
 	assert_int(hero._dash_attack_cfg.recover_ticks).is_equal(4)
+
+
+## Sévère lévite : l'élévation monte moins vite qu'un saut et la chute est plafonnée (données `levitation`).
+func test_severe_rises_slowly_and_falls_at_a_capped_speed() -> void:
+	var scene := await _practice("severe", 6.0)
+	var hero = scene[0]
+	var levitation: Dictionary = hero.hero["levitation"]
+	_tick_hero(hero, 0, 24)
+	var ground: float = hero.global_position.y
+	_tick_hero(hero, InputFrame.JUMP, 1)
+	assert_float(hero.velocity.y).is_less(hero.jump_velocity)
+	assert_float(hero.velocity.y).is_equal_approx(float(levitation["rise_velocity"]), 0.3)
+	var peak := ground
+	var fastest_fall := 0.0
+	for i in 200:
+		_tick_hero(hero, 0, 1)
+		peak = maxf(peak, hero.global_position.y)
+		fastest_fall = minf(fastest_fall, hero.velocity.y)
+		if hero.is_on_floor() and i > 10:
+			break
+	assert_float(peak - ground).is_greater(1.0)
+	assert_float(fastest_fall).is_greater_equal(-float(levitation["fall_speed_max"]) - 0.01)
+	assert_bool(hero.is_on_floor()).is_true()
+
+
+## Attaque aérienne : elle reste suspendue, l'onde part du sol sous elle, puis elle redescend doucement.
+func test_severe_air_attack_hovers_then_shocks_the_ground_below() -> void:
+	var scene := await _practice("severe", 2.2)
+	var hero = scene[0]
+	var dummy = scene[1]
+	var cast: Dictionary = hero.hero["levitation"]["air_cast"]
+	var packets: Array[RefCounted] = []
+	dummy.struck.connect(func(packet: RefCounted) -> void: packets.append(packet))
+	var landings: Array[int] = []
+	hero.plunge_landed.connect(func(hits: int) -> void: landings.append(hits))
+	_tick_hero(hero, 0, 24)
+	_tick_hero(hero, InputFrame.JUMP, 14)
+	_tick_hero(hero, InputFrame.ATTACK, 1)
+	assert_bool(hero.is_air_casting()).is_true()
+	var height: float = hero.global_position.y
+	_tick_hero(hero, 0, int(cast["impact_tick"]) - 2)
+	assert_bool(packets.is_empty()).is_true()
+	assert_float(hero.global_position.y).is_equal_approx(height, 0.01)
+	_tick_hero(hero, 0, 2)
+	assert_bool(packets.any(func(packet): return packet.tag == "plunge" and packet.type == "feu")).is_true()
+	assert_array(landings).is_equal([1])
+	assert_bool(hero.is_on_floor()).is_false()
+	# une seule attaque aérienne par envol, et la descente reste lente
+	_tick_hero(hero, 0, int(cast["hover_ticks"]))
+	assert_bool(hero.is_air_casting()).is_false()
+	_tick_hero(hero, InputFrame.ATTACK, 1)
+	assert_bool(hero.is_air_casting()).is_false()
+	assert_float(hero.velocity.y).is_greater_equal(-float(hero.hero["levitation"]["fall_speed_max"]) - 0.01)

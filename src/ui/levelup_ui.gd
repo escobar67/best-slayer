@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Touches 1 / 2 / 3 (ou clic) pour choisir, R pour relancer (nombre limité par partie).
 
 const UiTheme := preload("res://src/ui/ui_theme.gd")
+const Fx := preload("res://src/core/fx.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const HudModel := preload("res://src/ui/hud_model.gd")
@@ -54,6 +55,30 @@ func _ready() -> void:
 	_root.visible = false
 	if _player:
 		_player.connect("leveled_up", _on_leveled_up)
+		_prewarm.call_deferred()
+
+
+## Préchauffage au lancement : la première montée de niveau compilait le shader du pilier de lumière, rasterisait la police
+## des cartes et envoyait la texture au GPU en plein jeu (freeze). On le fait ici, une fois, de façon invisible.
+## Aucun tirage de hasard : la carte de test est fixe (le flux « loot » reste déterministe).
+func _prewarm() -> void:
+	if _player == null or not is_inside_tree():
+		return
+	Fx.pillar(get_parent(), (_player as Node3D).global_position, Color(0.45, 0.92, 1.0, 0.0), 0.05, 0.05, 0.1)
+	var card := _make_card({"name": "Échauffement 0123456789", "rarity": "commun", "description": "Texte de préchauffage."}, 0)
+	_cards.add_child(card)
+	_root.modulate.a = 0.01
+	_root.visible = true
+	var tree := get_tree()
+	await tree.process_frame
+	await tree.process_frame
+	# Scène quittée pendant l'attente (tests, retour au hub) ou offre ouverte entre-temps : on ne touche plus à rien
+	if not is_instance_valid(self) or not is_inside_tree() or _open:
+		return
+	if is_instance_valid(card):
+		card.queue_free()
+	_root.visible = false
+	_root.modulate.a = 1.0
 
 
 func _build_ui() -> void:
@@ -61,20 +86,20 @@ func _build_ui() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 	var dim := ColorRect.new()
-	dim.color = Color(0.0, 0.0, 0.0, 0.7)
+	dim.color = Color(0.0, 0.0, 0.0, 0.55)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(dim)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(center)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
+	column.add_theme_constant_override("separation", 8)
 	center.add_child(column)
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.theme_type_variation = &"TitleLabel"
-	_title.add_theme_font_size_override("font_size", 76)
-	_title.add_theme_color_override("font_color", Color(0.5, 0.95, 1.0))
+	_title.add_theme_font_size_override("font_size", 44)
+	_title.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_title.add_theme_color_override("font_outline_color", Color.BLACK)
 	column.add_child(_title)
 	_cards = HBoxContainer.new()
@@ -146,6 +171,10 @@ static func _is_press(event: InputEvent) -> bool:
 
 ## Affichage du verrou : cartes grisées et non cliquables tant que c'est verrouillé.
 func _process(_delta: float) -> void:
+	if _prof_frames > 0:
+		_prof_frames -= 1
+		print("[LVLUP] frame delta %.1f ms (process %.1f ms, physics %.1f ms)" % [_delta * 1000.0,
+			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
 	if not _open:
 		return
 	var locked := not _unlocked()
@@ -158,7 +187,20 @@ func _process(_delta: float) -> void:
 	_hint.text = "Arrête de cliquer pour choisir…" if locked else HINT_TEXT
 
 
+# --- PROFILAGE TEMPORAIRE (à retirer une fois le freeze trouvé) ---
+var _prof_t := 0
+var _prof_frames := 0
+
+func _prof(label: String) -> void:
+	var now := Time.get_ticks_usec()
+	print("[LVLUP] %-24s +%.1f ms" % [label, float(now - _prof_t) / 1000.0])
+	_prof_t = now
+
+
 func _on_leveled_up(_level: int) -> void:
+	_prof_t = Time.get_ticks_usec()
+	_prof_frames = 12
+	print("[LVLUP] --- montée de niveau (frame précédente : %.1f ms) ---" % (Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0))
 	_pending += 1
 	if not _open:
 		_open_next()
@@ -177,18 +219,24 @@ func _open_next() -> void:
 		_boss_pending -= 1
 	else:
 		_pending -= 1
+	_prof("début _open_next")
 	_open = true
 	_set_offer_open(true)
+	_prof("set_offer_open")
 	get_tree().paused = true
+	_prof("paused = true")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_prof("mouse_mode")
 	_title.text = "RÉCOMPENSE DU BOSS !" if _boss_offer else "NIVEAU %d !" % (int(_player.get("level")) - _pending)
 	_opened_ms = Time.get_ticks_msec()
 	_last_press_ms = _opened_ms
 	_is_unlocked = false
 	_roll()
+	_prof("_roll total")
 	_root.visible = true
 	_root.modulate.a = 0.0
 	create_tween().tween_property(_root, "modulate:a", 1.0, 0.15)
+	_prof("visible + tween")
 
 
 func _server() -> Node:
@@ -206,10 +254,12 @@ func _roll(stream_name := "loot:1") -> void:
 	var hero_id := str(_player.get("hero_id"))
 	var excluded_stats := ["crescent_count_add"] if hero_id == "severe" and float(_player.call("stat", "crescent_count_add")) >= 2.0 else []
 	_choices = ItemDB.roll_choices(_choices_count, _player.get("inventory"), stream_name, "epique" if _boss_offer else "", float(_player.call("stat", "luck")), hero_id, excluded_stats)
+	_prof("  roll_choices")
 	for child in _cards.get_children():
 		child.queue_free()
 	for i in _choices.size():
 		_cards.add_child(_make_card(_choices[i], i))
+	_prof("  build 3 cartes")
 	if _cards.get_child_count() > 0:
 		(_cards.get_child(0) as Control).call_deferred("grab_focus")  # navigation manette
 	_reroll_button.text = "Relancer [R]  —  %d restante%s" % [rerolls_left, "s" if rerolls_left > 1 else ""]
@@ -250,39 +300,32 @@ func _make_card(item: Dictionary, index: int) -> Button:
 	var info := ItemDB.rarity_info(rarity)
 	var color := Color(str(info.get("color", "#ffffff")))
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(270, 340)
-	# Plaque de métal peint + cadre aux couleurs de la rareté, plus vif au survol
-	var style := UiTheme.card_style()
-	var hover := UiTheme.card_style(true)
+	button.custom_minimum_size = Vector2(280, 430)
+	# Éclat de verre dont les fissures prennent la couleur de la rareté (libellé de rareté en doublon), plus vif au survol
+	var style := UiTheme.card_style(color)
+	var hover := UiTheme.card_style(color, true)
 	button.add_theme_stylebox_override("normal", style)
 	button.add_theme_stylebox_override("disabled", style)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", hover)
 	button.add_theme_stylebox_override("focus", hover)
-	var frame := UiTheme.card_frame(Color(color, 0.85))
-	button.add_child(frame)
-	var lit := func(on: bool) -> void: frame.modulate = Color(color.lightened(0.25), 1.0) if on else Color(color, 0.85)
-	button.mouse_entered.connect(lit.bind(true))
-	button.mouse_exited.connect(lit.bind(false))
-	button.focus_entered.connect(lit.bind(true))
-	button.focus_exited.connect(lit.bind(false))
 	button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS  # un clic commencé pendant le verrou ne valide jamais au relâchement
 	button.disabled = true
 	button.pressed.connect(_pick.bind(index))
 
 	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 18)
-	box.add_theme_constant_override("separation", 10)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 44)
+	box.add_theme_constant_override("separation", 6)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(box)
 
 	var key_label := _label("[%d]" % (index + 1), 16, Color(1, 1, 1, 0.5))
 	box.add_child(key_label)
 	box.add_child(_label(str(info.get("label", rarity)).to_upper(), 16, color))
-	var item_name := _label(str(item.get("name", "?")), 30, Color.WHITE)
+	var item_name := _label(str(item.get("name", "?")), 20, Color.WHITE)
 	item_name.add_theme_font_override("font", UiTheme.display_font())
 	box.add_child(item_name)
-	var description := _label(str(item.get("description", "")), 17, Color(0.85, 0.85, 0.9))
+	var description := _label(str(item.get("description", "")), 16, Color(0.85, 0.85, 0.9))
 	description.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(description)
 	var block: Object = _player.get("stat_block")
@@ -298,7 +341,7 @@ func _make_card(item: Dictionary, index: int) -> Button:
 	if owned > 0:
 		box.add_child(_label("Possédé : x%d" % owned, 15, Color(0.6, 0.9, 1.0)))
 	var fit_content := func() -> void:
-		button.custom_minimum_size.y = maxf(340.0, box.get_combined_minimum_size().y + 36.0)
+		button.custom_minimum_size.y = maxf(430.0, box.get_combined_minimum_size().y + 88.0)
 	box.minimum_size_changed.connect(fit_content, CONNECT_DEFERRED)
 	fit_content.call_deferred()
 	return button
@@ -308,8 +351,8 @@ func _label(text: String, size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(234, 0)
-	label.size.x = 234
+	label.custom_minimum_size = Vector2(192, 0)
+	label.size.x = 192
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE

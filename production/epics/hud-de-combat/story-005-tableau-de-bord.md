@@ -1,7 +1,7 @@
 # Story 005: Tableau de bord (Tab maintenu) : objets par rareté, stats, graine
 
 > **Epic**: HUD de combat
-> **Status**: Ready
+> **Status**: Complete — tests passés + capture retenue (gdUnit4, Godot 4.7.2 headless Linux, 2026-11-11)
 > **Layer**: Presentation
 > **Type**: Integration
 > **Estimate**: 2h
@@ -24,17 +24,18 @@
 
 ## Acceptance Criteria
 
-- [ ] Tab maintenu : objets regroupés **par rareté** (en-têtes), exemplaires, stats finales, graine de la partie (CA-06)
-- [ ] En solo le jeu n'est pas en pause
-- [ ] Défile quand la liste est longue
-- [ ] Test d'intégration avec 12 objets
-- [ ] Capture retenue
+- [x] Tab maintenu : objets regroupés **par rareté** (en-têtes), exemplaires, stats finales, graine de la partie (CA-06)
+- [x] En solo le jeu n'est pas en pause
+- [x] Défile quand la liste est longue
+- [x] Test d'intégration avec 12 objets
+- [x] Capture retenue
 
 ---
 
 ## Implementation Notes
 
-La graine passe du coin de l'écran au tableau de bord (moins d'encombrement en combat).
+La graine passe du coin de l'écran au tableau de bord (moins d'encombrement en combat) : ligne fixe sous les deux colonnes, hors défilement.
+Le tableau est dessiné avec `z_index = 50` pour passer au-dessus des éléments du HUD (ils transparaissaient à travers la plaque).
 
 ---
 
@@ -48,7 +49,7 @@ La graine passe du coin de l'écran au tableau de bord (moins d'encombrement en 
 ## Test Evidence
 
 **Story Type**: Integration
-**Status**: [ ] À faire
+**Status**: [x] Tests passés — `tests/integration/ui/dashboard_test.gd` (12 objets, Tab, graine, pas de pause), `tests/unit/ui/hud_sections_test.gd` ; capture `production/qa/evidence/hud-dashboard-2026-11-11.png` (`tools/qa/capture_dashboard.gd`)
 
 ---
 

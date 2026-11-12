@@ -38,10 +38,61 @@
   613 tests verts. Prochaine étape : Juan David pousse la branche et la fusionne dans `main` ; écrans restants à habiller
   (hub 3D, sélection de héros, tableau de bord Tab, boîte de confirmation).
 
+- 2026-11-11 (Claude, branche `claude/2026-11-11-ui-astrale`, **commits locaux non poussés**) : nouvelle direction
+  visuelle décidée par Juan David = `design/art/PNG/` (« Cour des Astres Morts »). Interface refaite avec ces visuels :
+  thème `src/ui/ui_theme.gd` (éclats de verre sombre, Cinzel), textures préparées par `tools/ui/import_astral_ui.py`
+  dans `assets/ui/astral/`, logo et fond sur le menu, HUD selon la maquette (kills, vague, ressources en icônes, vie/XP),
+  fonds sur montée de niveau, forge, victoire, défaite, choix du héros. L'ancien thème « métal peint » est retiré.
+  613 tests verts. Reste : décor 3D de l'arène et du hub, héros et ennemis à rapprocher de cette direction ; réécrire
+  l'art bible (note ajoutée en section 7) ; icônes de compétences du HUD.
+
+- 2026-11-11 (Claude, branche `claude/2026-11-11-vfx-heros`, **commits locaux non poussés**, issue de
+  `claude/2026-11-11-ui-astrale`) : effets des héros dans la direction « Cour des Astres Morts ». `src/core/fx.gd` :
+  éclairs brisés (`beam`, paramètre `jag`), éclat d'impact au sol avec fissures lumineuses (`impact`, appelé par les
+  anneaux brefs, soumis au budget de lisibilité), colonne de lumière (`pillar`, shader `assets/shaders/fx_pillar.gdshader`),
+  éclairs rayonnants (`nova`). Ultimes des 4 héros (colonne + éclairs), charge d'ultime, montée de niveau, réapparition,
+  dernier souffle, étincelles au dash. Marques de Rouille en losanges compacts (◆◇◇) au lieu de « ROUILLE III ».
+  613 tests verts. Reste : effets propres à Brèche, Sévère et Demain-9 (seules les couleurs suivent la direction).
+
+- 2026-11-11 (Claude, branche `claude/2026-11-11-vfx-heros`, **commits locaux non poussés**) : sound design refait.
+  Les 27 événements sont montés par `tools/audio/build_sfx.py` (recettes : couches, filtres, transposition, réverbération
+  de cour) à partir des banques Sonniss GDC 2026 et Flame Sound (zips dans Téléchargements, jamais dans le dépôt) ;
+  50 variantes dans `assets/audio/sfx/<événement>_<n>.wav`, `audio.json` > `files`, AudioService tire une variante sans
+  répétition. Niveaux réglés au calcul (RMS) : à valider à l'oreille par Juan David. Dépôt à garder privé (licence Flame
+  Sound). Correctif : `levelup_ui._prewarm` ne plante plus si la scène est quittée pendant le préchauffage.
+
+- 2026-11-11 (Claude, branche `claude/2026-11-11-habillage-ui`, **commit local + branche poussée, non fusionnée**) : plaque du thème (« métal peint » à l'époque, reprise par le thème « Cour des Astres Morts » à la fusion)
+  sur les panneaux du hub (`_shell` de `hub.gd` : records, vestiaire, porte, combos), la carte d'atelier (`PlatePanel`) et la boîte de
+  confirmation (`confirm_dialog.gd`) ; titres en `HeaderLabel`. 617 tests verts (Godot 4.7.2 Linux), captures
+  `production/qa/evidence/*-habillage-2026-11-11.png`. Index des epics remis à jour d'après les statuts réels des stories.
+- 2026-11-11 (Claude, même branche) : story `hud-de-combat/story-005` terminée — tableau de bord Tab avec en-têtes par rareté, graine fixe
+  en bas (`src/ui/hud_sheet.gd`, `hud_model.gd` > `rarity_sections`, `seed_line`), tableau dessiné par-dessus le HUD (`z_index`).
+  622 tests verts, capture `production/qa/evidence/hud-dashboard-2026-11-11.png`. Prochaine étape : fusionner dans `main` ;
+  puis `hud-de-combat/story-006` (écrans de fin) et `story-007` (échelle et opacité du HUD).
+
+- 2026-11-11 (Claude, branche `claude/2026-11-11-severe-vol`, partie de `claude/2026-11-11-habillage-ui`, **poussée, non fusionnée**) :
+  nouveau modèle 3D de Sévère à la demande de Juan David (`assets/models/characters/chr_severe_rig.glb` + `chr_severe.tscn`,
+  construit par `tools/blender/build_severe.py` depuis `source/severe_raw.glb` : décimation 131 000 → 30 000 triangles, matériau
+  non métallique double face, squelette 13 os, 15 animations). Sévère lévite (`heroes/severe.json` > `levitation`) : élévation à la
+  place du saut, chute plafonnée, attaque aérienne suspendue avec onde de choc au sol (`player.gd` > `_start_air_cast`,
+  `roster_kit.gd` > `severe_plunge`, `severe_crescents.gd` > `slam`), animateur (`roster_animator.gd`), 5 sons
+  (`tools/audio/gen_severe_sfx.py`). 624 tests verts, captures `production/qa/evidence/severe-*-2026-11-11.png`
+  (outil `tools/qa/capture_severe.gd`). L'ancien `chr_severe_prototype.glb` reste dans le dépôt mais n'est plus utilisé en jeu.
+  À valider en jeu par Juan David : ressenti de l'élévation, lisibilité de l'onde, sons.
+
+- 2026-11-12 (Claude, branche `claude/2026-11-12-severe-astrale` = `claude/2026-11-11-vfx-heros` + `claude/2026-11-11-severe-vol`,
+  **poussée, non fusionnée**) : réunit la nouvelle DA (interface, effets, sound design) et le travail sur Sévère. Conflits résolus en
+  faveur de la nouvelle DA (`confirm_dialog.gd`, `hud_sheet.gd` garde les en-têtes de rareté et la graine) ; les 5 sons de Sévère
+  passent au format des variantes (`severe_<événement>_1.wav`, `audio.json` > `files`, niveaux calés au RMS sur `build_sfx.py`).
+  Effets de Sévère refaits dans la direction « Cour des Astres Morts » : zone annoncée pendant qu'elle arme, impact avec fissures
+  de braise, éclairs rasants et colonne reliant Sévère au sol ; lueur discrète quand elle s'élève et se pose
+  (`roster_kit.gd` > `severe_air_cast_begin`, `severe_plunge`, `severe_lift_fx`). Robe moins éclaircie (×1,1).
+  627 tests verts, captures `production/qa/evidence/severe-arene-*-2026-11-12.png`.
+
 - 2026-11-12 (Claude, branche `claude/2026-11-12-workflow-bs-skills`) : workflow multi-agents « bs-* » ajouté dans `.claude/skills/`
-  (`bs-avance` = point d'entrée « avance », `bs-livraison` = branche/commits/PR, `bs-studio` + 14 équipes `bs-team-*`) ;
+  (`bs-avance` = point d'entrée « avance », `bs-livraison` = branche/commits/PR, `bs-studio` + 15 équipes `bs-team-*`) ;
   autorisations git/gh non destructives ajoutées dans `.claude/settings.json`. Livraison par PR (pas de push direct sur `main`).
-  Aucun code de jeu modifié. Prochaine étape : fusionner la PR, lancer `/skill-test`, puis dire « avance ».
+  `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Aucun code de jeu modifié. Prochaine étape : fusionner la PR, lancer `/skill-test`, puis dire « avance ».
 
 ## En cours
 - Aucune tâche réservée.

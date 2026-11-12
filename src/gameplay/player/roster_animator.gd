@@ -9,11 +9,12 @@ const PROFILES := {
 		"dash": "Shield_Dash", "jump": "Jump_Start", "plunge": "Shield_OneShot",
 		"skill": "OverhandThrow", "charge": "Idle_Shield_Loop", "ultimate": "Shield_OneShot",
 	},
+	# Sévère lévite : animations propres au modèle (tools/blender/build_severe.py), pas de cycle de marche.
 	"severe": {
-		"idle": "Idle_Loop", "run": "Jog_Fwd_Loop", "stride": 5.5,
-		"combo": ["Spell_Simple_Shoot", "OverhandThrow", "Spell_Simple_Enter"],
-		"dash": "Sword_Dash", "jump": "Jump_Start", "plunge": "Sword_Attack",
-		"skill": "Spell_Simple_Shoot", "charge": "Spell_Simple_Enter", "ultimate": "Spell_Simple_Shoot",
+		"idle": "Idle", "run": "Float", "stride": 6.5, "air": "Hover", "land": "Land",
+		"combo": ["Cast_Left", "Cast_Right", "Cast_Split"],
+		"dash": "Dash", "jump": "Rise", "jump_time": 0.45, "plunge": "Air_Cast",
+		"skill": "Seal", "charge": "Charge", "ultimate": "Crown",
 	},
 	"demain_9": {
 		"idle": "Idle_FoldArms_Loop", "run": "Sprint_Loop", "stride": 8.0,
@@ -36,6 +37,8 @@ var _attack := 0.0
 var _last_health := -1.0
 var _lock_left := 0.0
 var _priority := 0
+var _hover := {}
+var _hover_clock := 0.0
 
 
 func setup(owner: CharacterBody3D, visual: Node3D, owner_kit: RefCounted) -> void:
@@ -46,8 +49,15 @@ func setup(owner: CharacterBody3D, visual: Node3D, owner_kit: RefCounted) -> voi
 	_left_wall = visual.find_child("RempartL", true, false) as Node3D
 	_right_wall = visual.find_child("RempartR", true, false) as Node3D
 	_playback = visual.get_node_or_null("Rig/RosterMotion") as AnimationPlayer
+	if _playback == null and visual.has_node("Rig"):
+		# Modèle livré avec ses propres animations (Sévère) : on utilise le lecteur importé du GLB.
+		# À l'import, Godot retire le suffixe « _Loop » des clips et les met en boucle.
+		_playback = visual.get_node("Rig").find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if _playback == null:
 		_playback = prepare_visual(visual)
+	_hover = player.get("hero").get("levitation", {})
+	if _profile.has("land"):
+		player.connect("landed", func() -> void: _action(_profile.land, 0.34, 1))
 	if kit.id == "demain_9":
 		player.connect("plunge_landed", _on_demain_land)
 	_playback.play(_profile.idle)
@@ -59,7 +69,7 @@ func setup(owner: CharacterBody3D, visual: Node3D, owner_kit: RefCounted) -> voi
 	player.connect("ultimate_windup", func(duration: float) -> void: _action(_profile.charge, duration, 3))
 	player.connect("ultimate_used", _on_ultimate)
 	player.connect("dashed", func(_direction: Vector3) -> void: _action(_profile.dash, 0.23, 1))
-	player.connect("jumped", func() -> void: _action(_profile.jump, 0.35, 1))
+	player.connect("jumped", func() -> void: _action(_profile.jump, float(_profile.get("jump_time", 0.35)), 1))
 	player.connect("health_changed", _on_health)
 	player.connect("died", func() -> void: _action("Death01", 0.85, 4))
 	player.connect("respawned", func() -> void:
@@ -126,7 +136,10 @@ func _on_special(kind: String) -> void:
 	if kind == "ram_impact":
 		_slam_pose()
 		return
-	_action(_profile.plunge if kind == "plunge" else _profile.dash, 0.42, 2)
+	var duration := 0.42
+	if kind == "plunge" and not _hover.is_empty():
+		duration = float(_hover["air_cast"]["hover_ticks"]) / float(Engine.physics_ticks_per_second)
+	_action(_profile.plunge if kind == "plunge" else _profile.dash, duration, 2)
 	_attack = 1.0
 
 
@@ -185,12 +198,19 @@ func _process(delta: float) -> void:
 		var moving := speed > 0.6 and player.is_on_floor()
 		var clip: String = _profile.run if moving else _profile.idle
 		if not player.is_on_floor() and absf(player.velocity.y) > 0.5:
-			clip = "Jump_Loop"
+			clip = _profile.get("air", "Jump_Loop")
 		if guard:
 			clip = "Walk_Carry_Loop" if moving else "Idle_Shield_Loop"
 		_playback.speed_scale = clampf(speed / float(_profile.stride), 0.55, 1.65) if moving else 1.0
 		if _playback.assigned_animation != clip or not _playback.is_playing():
 			_playback.play(clip, BLEND)
+	if not _hover.is_empty():
+		# Lévitation : le modèle reste au-dessus du sol avec un léger balancement ; il se pose à la mort.
+		_hover_clock += delta
+		var height := float(_hover["hover_height"]) + sin(_hover_clock * 2.4) * float(_hover["bob_height"])
+		if _priority == 4:
+			height = 0.0
+		_visual.position.y = lerpf(_visual.position.y, height, 1.0 - exp(-8.0 * delta))
 	if _left_wall and _right_wall:
 		for wall: Node3D in [_left_wall, _right_wall]:
 			wall.visible = not kit.rempart_in_flight(wall)

@@ -42,6 +42,7 @@ signal ultimate_windup(duration: float)
 signal ultimate_used
 
 ## Couleur d'énergie du Fantassin (bible §5 : fissures turquoise)
+const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
 const HERO_ENERGY := Color(0.25, 0.95, 0.85)
 ## Attaques spéciales : "dash" (attaque en dash), "plunge" (attaque sautée plongeante)
 signal special_attack(kind: String)
@@ -132,6 +133,11 @@ var _plunge_recover := 0
 var _dash_attack_cfg := {"damage": 20.0, "knockback": 10.0, "strike_ticks": 10, "strike_speed": 26.0, "hit_radius": 1.3, "recover_ticks": 8, "window_ticks": 6}
 var _plunge_cfg := {"damage": 20.0, "knockback": 10.0, "radius": 2.6, "fall_speed": 24.0, "recover_ticks": 14}
 var _jumped_since_floor := false
+## Lévitation (héros qui flottent, ex. Sévère) : réglages `levitation` du héros ; vide pour les autres.
+var _levitation := {}
+var _air_cast_left := 0
+var _air_cast_tick := 0
+var _air_cast_used := false
 var _dash_cooldown_left := 0.0
 var _dash_direction := Vector3.FORWARD
 var _attack_dir := Vector3.FORWARD
@@ -199,7 +205,7 @@ func _ready() -> void:
 			model.queue_free()
 		visual.name = "Model"
 		body.add_child(visual)
-		_model_mats = Toon.stylize(visual, {"outline": 0.009, "rim": 0.38})
+		_model_mats = Toon.stylize(visual, {"outline": 0.006 if hero_id == "severe" else 0.009, "rim": 0.38, "brightness": 1.1 if hero_id == "severe" else 1.0})
 		if hero_id == "severe":
 			_roster_kit.setup_crescents(visual)
 		$DashTrail.set_model(visual, Roster.COLORS[hero_id])
@@ -364,6 +370,8 @@ func _physics_process(delta: float) -> void:
 		_process_movement(delta, input_dir, frame.has(InputFrame.JUMP))
 		if _plunging:
 			velocity.y = -float(_plunge_cfg["fall_speed"])
+		if _air_cast_left > 0:
+			_process_air_cast()
 		if frame.has(InputFrame.DASH) and _dash_cooldown_left <= 0.0 and _stagger_ticks <= 0 \
 				and (is_on_floor() or not _air_dash_used) and not _breche_locked() and not _runner_locked() and not _severe_casting():
 			_cancel_attack()  # dash-cancel : on garde le combo en cours (technique avancée)
@@ -382,10 +390,15 @@ func _physics_process(delta: float) -> void:
 		_ticks_since_floor = 0
 		_jumped_since_floor = false
 		_air_dash_used = false
+		_air_cast_used = false
 	else:
 		_ticks_since_floor += 1
 	if is_on_floor() and not _was_on_floor:
-		_squash(Vector3(1.2, 0.8, 1.2))
+		if levitates():
+			Audio.play("severe_pose", global_position)  # elle se pose : pas d'écrasement
+			_roster_kit.severe_lift_fx(true)
+		else:
+			_squash(Vector3(1.2, 0.8, 1.2))
 		landed.emit()
 	_was_on_floor = is_on_floor()
 
@@ -406,16 +419,36 @@ func _can_jump() -> bool:
 
 func _do_jump() -> void:
 	_jumped_since_floor = true
-	velocity.y = jump_velocity
-	_squash(Vector3(0.85, 1.2, 0.85))
+	if levitates():
+		# Élévation : montée lente et régulière, sans impulsion ni déformation de saut
+		velocity.y = float(_levitation["rise_velocity"])
+		Audio.play("severe_envol", global_position)
+		_roster_kit.severe_lift_fx(false)
+	else:
+		velocity.y = jump_velocity
+		_squash(Vector3(0.85, 1.2, 0.85))
 	jumped.emit()
+
+
+## Vrai pour un héros qui flotte au lieu de marcher et de sauter (réglages `levitation` dans ses données).
+func levitates() -> bool:
+	return not _levitation.is_empty()
+
+
+## Vrai pendant l'attaque aérienne d'un héros qui lévite : il reste suspendu le temps de frapper le sol.
+func is_air_casting() -> bool:
+	return _air_cast_left > 0
 
 
 func _process_movement(delta: float, input_dir: Vector3, jump_pressed := false) -> void:
 	if jump_pressed and _can_jump():
 		_do_jump()
 	elif not is_on_floor():
-		velocity.y -= gravity * gravity_multiplier * delta
+		if levitates():
+			velocity.y = maxf(velocity.y - gravity * float(_levitation["gravity_multiplier"]) * delta,
+					-float(_levitation["fall_speed_max"]))
+		else:
+			velocity.y -= gravity * gravity_multiplier * delta
 
 	var speed := move_speed * stat("move_speed_mult") * (attack_move_factor if is_attacking else 1.0)
 	if _plunge_recover > 0 or _strike_recover > 0 or _breche_locked() or _severe_casting():
@@ -445,9 +478,10 @@ func _start_dash(input_dir: Vector3) -> void:
 	_dash_direction.y = 0.0
 	_dash_direction = _dash_direction.normalized()
 	is_dashing = true
-	Audio.play("dash", global_position)
+	Audio.play("severe_glisse" if levitates() else "dash", global_position)
 	if hero_id != "fantassin":
 		Fx.ring(get_parent(), global_position, 1.4 if hero_id == "breche" else 0.65, Color(Roster.COLORS[hero_id], 0.8))
+		ImpactSparks.spawn(get_parent(), global_position + Vector3(0.0, 0.4, 0.0), -_dash_direction, Roster.COLORS[hero_id], 7, 6.0, 0.3)
 	_plunging = false
 	_dash_ticks_left = dash_ticks
 	if hero_id == "breche":
@@ -496,7 +530,7 @@ func _breche_locked() -> bool:
 
 
 func _severe_casting() -> bool:
-	return hero_id == "severe" and _ult_windup_left >= 0.0
+	return hero_id == "severe" and (_ult_windup_left >= 0.0 or _air_cast_left > 0)
 
 
 func _runner_locked() -> bool:
@@ -527,7 +561,11 @@ func _request_attack() -> void:
 	# Attaque sautée : en l'air, le héros plonge et frappe la zone à l'atterrissage
 	var airborne_ticks := 1 if hero_id == "severe" and _jumped_since_floor else 4
 	if not is_on_floor() and _ticks_since_floor >= airborne_ticks and not is_attacking:
-		_start_plunge()
+		if levitates():
+			if not _air_cast_used:
+				_start_air_cast()
+		else:
+			_start_plunge()
 		return
 	if is_attacking:
 		_attack_buffered = true  # le clic est gardé en mémoire : l'enchaînement reste fluide
@@ -556,8 +594,9 @@ func _start_dash_attack() -> void:
 	_strike_recover = 0
 	_swing_hits.reset()
 	_show_sword_arc()
-	_squash(Vector3(1.3, 0.8, 1.3))
-	Audio.play("dash", global_position)
+	if not levitates():
+		_squash(Vector3(1.3, 0.8, 1.3))
+	Audio.play("severe_glisse" if levitates() else "dash", global_position)
 	Combat.events().attack_started.emit(self, -1)
 	special_attack.emit("dash")
 
@@ -632,6 +671,36 @@ func _start_plunge() -> void:
 	velocity.y = -float(_plunge_cfg["fall_speed"])
 	_squash(Vector3(0.8, 1.25, 0.8))
 	special_attack.emit("plunge")
+
+
+## Attaque aérienne d'un héros qui lévite : il reste suspendu, envoie ses outils au sol (onde de choc à
+## `impact_tick`), puis redescend doucement. Une seule fois par envol.
+func _start_air_cast() -> void:
+	var cfg: Dictionary = _levitation["air_cast"]
+	_cancel_attack()
+	_air_cast_used = true
+	_air_cast_left = int(cfg["hover_ticks"])
+	_air_cast_tick = 0
+	velocity = Vector3.ZERO
+	body.rotation.y = pivot.rotation.y
+	_roster_kit.severe_air_cast_begin(float(cfg["impact_tick"]) / float(Engine.physics_ticks_per_second))
+	special_attack.emit("plunge")
+
+
+func _process_air_cast() -> void:
+	var cfg: Dictionary = _levitation["air_cast"]
+	velocity = Vector3.ZERO
+	_air_cast_tick += 1
+	_air_cast_left -= 1
+	if _air_cast_tick == int(cfg["impact_tick"]):
+		var hits: int = _roster_kit.severe_plunge()
+		add_shake(float(cfg.get("shake", 0.45)))
+		if hits > 0:
+			add_ult_charge(float(hero.get("ultimate", {}).get("gain_hit", 1.0)) * hits)
+			_hit_stop(Feedback.ms("heavy"))
+		plunge_landed.emit(hits)
+	if _air_cast_left <= 0:
+		velocity.y = -float(cfg["descent_speed"])  # la descente repart en douceur
 
 
 func _plunge_land() -> void:
@@ -1074,6 +1143,7 @@ func on_damage(final: int, packet: RefCounted) -> void:
 		_hurt_ticks = _sec_to_ticks(ItemDB.special_param("last_breath", "invuln", 3.0))
 		_flash(Color(1.0, 0.85, 0.3))
 		Fx.ring(get_parent(), global_position, 4.0, Color(1.0, 0.85, 0.3, 0.9))
+		Fx.pillar(get_parent(), global_position, Color(1.0, 0.85, 0.3), 1.6, 9.0, 0.8)
 		add_shake(0.8)
 		return
 	health = maxf(health - dmg, 0.0)
@@ -1141,6 +1211,7 @@ static func _sec_to_ticks(seconds: float) -> int:
 
 func _die() -> void:
 	_dead = true
+	_air_cast_left = 0
 	if hero_id == "breche":
 		is_dashing = false
 		_ram_armed = false
@@ -1206,6 +1277,7 @@ func add_xp(amount: int) -> void:
 		_apply_level_bonus(level)
 		Audio.play("level_up")
 		Fx.ring(get_parent(), global_position, 3.0, Color(0.4, 0.9, 1.0, 0.9))
+		Fx.pillar(get_parent(), global_position, Color(0.45, 0.92, 1.0), 0.8, 6.0, 0.6)
 		leveled_up.emit(level)
 	xp_changed.emit(xp, xp_needed(), level)
 
@@ -1271,7 +1343,7 @@ func _show_sword_arc() -> void:
 					Fx.beam(get_parent(), origin + side * sign_side * 0.8, origin + _attack_dir * 2.0 + side * sign_side * 0.5, Color(accent, 0.9), 0.24)
 				Fx.ring(get_parent(), global_position + _attack_dir * 1.5, 1.5 if _is_finisher() else 0.85, Color(accent, 0.8))
 			"severe":
-				Fx.beam(get_parent(), origin, origin + _attack_dir * (2.6 if _is_finisher() else 1.8), Color(accent, 0.9), 0.2)
+				Fx.beam(get_parent(), origin, origin + _attack_dir * (2.6 if _is_finisher() else 1.8), Color(accent, 0.9), 0.2, 0.25)
 				Fx.ring(get_parent(), global_position + _attack_dir * 1.8, 1.3 if _is_finisher() else 0.7, Color(1.0, 0.25, 0.06, 0.9))
 			"demain_9":
 				var shoe_light := Color(0.74, 0.96, 0.30)
@@ -1280,7 +1352,7 @@ func _show_sword_arc() -> void:
 						1.85, 62.0 if _is_finisher() else 41.0, _slash_side, -12.0, 0.22, 0.17, shoe_light)
 				else:
 					Fx.beam(get_parent(), origin - Vector3.UP * 0.58 + side * 0.22,
-						origin + _attack_dir * 1.65 - Vector3.UP * 0.25, Color(shoe_light, 0.82), 0.13)
+						origin + _attack_dir * 1.65 - Vector3.UP * 0.25, Color(shoe_light, 0.82), 0.13, 0.15)
 		return
 	_pulse_sword(5.8 if _return_cut else (4.8 if _is_finisher() else 3.7))
 	if _special_kind == "dash":
@@ -1411,6 +1483,7 @@ func _load_hero() -> void:
 	_attack_phases = atk.get("phases", AttackRunner.DEFAULT_PHASES)
 	_dash_attack_cfg.merge(hero.get("dash_attack", {}), true)
 	_plunge_cfg.merge(hero.get("plunge", {}), true)
+	_levitation = hero.get("levitation", {})
 	_finisher_phases = atk.get("finisher_phases", AttackRunner.DEFAULT_FINISHER_PHASES)
 	_attack_runner.combo_window_ticks = int(atk.get("combo_window_ticks", roundi(combo_window * 60.0)))
 	attack_move_factor = float(atk.get("move_factor", attack_move_factor))
@@ -1430,7 +1503,7 @@ func _rust_label(enemy: Node3D, create: bool) -> Label3D:
 		label.name = "RustMarks"
 		label.set("duration", float(hero.get("passive", {}).get("mark_duration", 4.0)))
 		var bar := enemy.get_node_or_null("HealthBar3D") as Node3D
-		label.position = Vector3(0.0, (bar.position.y if bar else 2.0) - 0.35, 0.0)
+		label.position = Vector3(0.0, (bar.position.y if bar else 2.0) + 0.2, 0.0)
 		enemy.add_child(label)
 	return label
 
@@ -1514,6 +1587,7 @@ func _use_ultimate() -> void:
 	# Montée en charge : les fissures turquoise s'embrasent, colonne d'énergie autour du héros
 	if hero_id != "severe":
 		Fx.ring(get_parent(), global_position, 1.6, Color(Roster.COLORS[hero_id], 0.9), float(u.get("windup", 0.3)))
+	Fx.pillar(get_parent(), global_position, Color(Roster.COLORS[hero_id], 0.7), 0.6, 4.5, float(u.get("windup", 0.3)) + 0.15)
 
 
 func _release_ultimate() -> void:
@@ -1521,6 +1595,8 @@ func _release_ultimate() -> void:
 	_hurt_ticks = maxi(_hurt_ticks, _sec_to_ticks(float(u.get("invulnerability", 0.5)) - float(u.get("windup", 0.3))))
 	if _roster_kit:
 		_roster_kit.ultimate(Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y))
+		Fx.pillar(get_parent(), global_position, Roster.COLORS[hero_id], 0.9, 8.0, 0.6)
+		Fx.nova(get_parent(), global_position, 4.5, Roster.COLORS[hero_id], 8)
 		add_shake(0.6)
 		ultimate_used.emit()
 		if hub_mode:
@@ -1539,7 +1615,9 @@ func _release_ultimate() -> void:
 		get_parent().add_child(blade)
 		blade.global_position = global_position + Vector3(0.0, 1.1, 0.0) + dir * 0.8
 	Fx.ring(get_parent(), global_position, 4.0, Color(HERO_ENERGY, 0.95))
-	Fx.ring(get_parent(), global_position, 7.0, Color(1.0, 0.55, 0.2, 0.6), 0.45)   # onde de rouille arrachée
+	Fx.ring(get_parent(), global_position, 7.0, Color(0.75, 0.96, 1.0, 0.5), 0.45)   # onde de choc pâle
+	Fx.pillar(get_parent(), global_position, HERO_ENERGY, 0.9, 8.0, 0.6)
+	Fx.nova(get_parent(), global_position, 5.0, HERO_ENERGY, 8)
 	add_shake(0.6)
 	_hit_stop(Feedback.ms("ultimate"))
 	ultimate_used.emit()
@@ -1566,6 +1644,7 @@ func respawn(at: Vector3, invulnerability: float) -> void:
 	body.visible = true
 	health_changed.emit(health, max_health)
 	Fx.ring(get_parent(), global_position, 3.0, Color(0.6, 0.9, 1.0, 0.9))
+	Fx.pillar(get_parent(), global_position, Color(0.6, 0.9, 1.0), 1.4, 9.0, 0.7)
 	respawned.emit()
 
 

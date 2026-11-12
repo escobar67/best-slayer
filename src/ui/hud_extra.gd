@@ -66,12 +66,12 @@ func _ready() -> void:
 func _build() -> void:
 	# Haut gauche : série de kills, sous le compteur de kills (nœud de la scène, placé par hud.gd)
 	_streak_label = _label("", 16, Color("#ffc93c"))
-	_place(_streak_label, Control.PRESET_TOP_LEFT, 16.0, 36.0, 360.0, 58.0)
+	_place(_streak_label, Control.PRESET_TOP_LEFT, 240.0, 20.0, 560.0, 44.0)
 	_streak_label.visible = false
 	add_child(_streak_label)
 	# Haut centre, sous le numéro de vague : temps restant de la vague · chrono de partie
 	_clock = _label("0:00", 16, Color(0.9, 0.9, 0.95))
-	_place(_clock, Control.PRESET_CENTER_TOP, -200.0, 40.0, 200.0, 62.0)
+	_place(_clock, Control.PRESET_CENTER_TOP, -200.0, 42.0, 200.0, 64.0)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_clock)
 	# Bas droite : réapparitions restantes (♥ ×N)
@@ -149,7 +149,7 @@ func _label(text: String, size: int, color: Color) -> Label:
 	# Gros libellés (vies, boss, alertes) en police d'affichage, petits textes en police de lecture
 	if size >= 20:
 		l.add_theme_font_override("font", UiTheme.display_font())
-		size = roundi(size * 1.25)
+		size = roundi(size * 0.95)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -267,8 +267,8 @@ func _build_phase_markers(thresholds: Array) -> void:
 func _set_stun_display(on: bool) -> void:
 	_showing_stun = on
 	_stun_label.visible = on
-	var fill := _stagger_bar.get_theme_stylebox("fill") as StyleBoxTexture
+	var fill := _stagger_bar.get_theme_stylebox("fill") as StyleBoxFlat
 	if fill:
-		fill.modulate_color = STUNNED_COLOR if on else STAGGER_COLOR
+		fill.bg_color = STUNNED_COLOR if on else STAGGER_COLOR
 	if on:
 		_stagger_bar.value = _stagger_bar.max_value
