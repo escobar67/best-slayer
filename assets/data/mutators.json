@@ -11,12 +11,17 @@
 	"banner_delay": 0.6,
 	"banner_seconds": 6.0,
 	"neon_night": {
-		"ambient_mult": 0.3,
-		"sun_mult": 0.25,
-		"exposure_mult": 0.8,
-		"fog_density_mult": 2.2,
-		"visibility_floor": 0.25,
+		"ambient_mult": 0.75,
+		"sun_mult": 0.4,
+		"sky_mult": 0.25,
+		"exposure_mult": 0.9,
+		"fog_density_mult": 1.2,
+		"fog_darken": 0.45,
+		"visibility_floor": 0.3,
+		"hero_glow_energy": 1.4,
+		"hero_glow_range": 9.0,
 		"enemy_glow_energy": 1.6,
+		"enemy_glow_idle": 0.35,
 		"enemy_glow_range": 5.0
 	},
 	"mutators": {

@@ -481,6 +481,10 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1
 	_cancel_spawns()
 	_enter(Phase.BOSS)
 	var scene := load(BOSSES[boss_id]) as PackedScene
+	# Mutateur Double Boss : plusieurs boss, chacun à PV réduits (crochets boss_count, boss_health_mult)
+	var twins := maxi(int(server.mutator_hook("boss_count", 1.0)), 1) - 1
+	if twins > 0:
+		hp_mult *= server.mutator_hook("boss_health_mult", 1.0)
 	boss = scene.instantiate() as Node3D
 	boss.set("xp_scale", xp_scale)
 	boss.set("health_multiplier", hp_mult)
@@ -492,9 +496,12 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1
 	boss.connect("died", _on_boss_died)
 	server.run_stats.note_boss_spawn(server.clock())
 	boss_spawned.emit(boss)
+	_spawn_twin_bosses(scene, twins, hp_mult, dmg_mult, xp_scale)
 
 
 func _on_boss_died(_b: Node3D) -> void:
+	if _boss_fight_continues(_b):
+		return   # Double Boss : il reste un boss en vie
 	_cancel_spawns()
 	server.run_stats.note_boss_kill(server.clock())
 	server.register_kill(_boss_is_final)
@@ -550,7 +557,7 @@ func suspend() -> bool:
 		"final_started": _final_started, "normal_streak": _normal_streak, "last_special": _last_special,
 		"next_wave_after_boss": _next_wave_after_boss, "anchor_cursor": _anchor_cursor,
 		"rerolls_used": server.rerolls_used, "damage_dealt": server.damage_dealt,
-		"forge": server.forge_state(),
+		"forge": server.forge_state(), "mutators": server.mutators.snapshot(),
 		"player": _player.call("save_state"),
 		"saved_at": Time.get_datetime_string_from_system(true),
 	}
@@ -569,7 +576,7 @@ func _restore(data: Dictionary) -> void:
 	server.restore({"tick": int(float(data.get("elapsed", 0.0)) * MatchServerScript.TICKS_PER_SECOND),
 			"kills": int(data.get("kills", 0)), "damage_dealt": int(data.get("damage_dealt", 0)), "respawns_used": server.respawns_total() - int(data.get("lives", 2)),
 			"rerolls_used": int(data.get("rerolls_used", server.rerolls_total() - int(data.get("rerolls", server.rerolls_total())))),
-			"forge": data.get("forge", {})})
+			"forge": data.get("forge", {}), "mutators": data.get("mutators", server.mutators.snapshot())})
 	_mid_index = int(data.get("mid_index", 0))
 	_used_mid_bosses = (data.get("used_mid", []) as Array).duplicate()
 	_final_started = bool(data.get("final_started", false))
@@ -584,3 +591,39 @@ func _restore(data: Dictionary) -> void:
 	wave_started.emit(current_wave, total_waves())
 	# La partie reprend sur une pause, puis la vague suivante (ou le boss prévu)
 	_enter(Phase.BREAK)
+
+
+# --- Mutateur Double Boss (GDD Mutateurs de partie R3, Edge Case coop) ---------------------------------
+
+## Boss encore en vie du combat en cours (un seul hors Double Boss)
+var _fight_bosses: Array[Node3D] = []
+
+
+## Fait apparaître `count` boss jumeaux du boss courant, avec les mêmes réglages (PV déjà réduits).
+## L'échelle coop est appliquée une seule fois, par chaque boss, sur ses propres PV.
+func _spawn_twin_bosses(scene: PackedScene, count: int, hp_mult: float, dmg_mult: float, xp_scale: int) -> void:
+	_fight_bosses = [boss]
+	for i in count:
+		var twin := scene.instantiate() as Node3D
+		twin.set("xp_scale", xp_scale)
+		twin.set("health_multiplier", hp_mult)
+		twin.set("damage_scale", dmg_mult)
+		twin.set("arena_edge", float(cfg.get("arena_half_size", 27.0)) + 3.0)
+		twin.position = _pick_spawn_position(false) + Vector3(0.0, 0.3, 0.0)
+		add_child(twin)
+		twin.connect("died", _on_boss_died)
+		_fight_bosses.append(twin)
+
+
+## Vrai tant qu'un autre boss du combat est en vie : la mort de `dead` compte comme un kill mais ne
+## conclut pas le combat. La barre de boss passe au survivant.
+func _boss_fight_continues(dead: Node3D) -> bool:
+	_fight_bosses = _fight_bosses.filter(func(b: Node3D) -> bool:
+		return b != dead and is_instance_valid(b) and not bool(b.get("is_dead")))
+	if _fight_bosses.is_empty():
+		return false
+	server.register_kill(false)
+	if dead == boss:
+		boss = _fight_bosses[0]
+		boss_spawned.emit.call_deferred(boss)
+	return true

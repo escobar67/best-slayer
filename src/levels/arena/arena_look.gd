@@ -24,6 +24,10 @@ func _ready() -> void:
 	_dress_walls(arena)
 	_dress_obstacles(arena)
 	ArenaSet.new().build(arena)
+	# Mutateur « Nuit Néon » : assombrit l'ambiance quand le crochet est actif (GDD Mutateurs de partie)
+	var night := preload("res://src/levels/arena/neon_night.gd").new()
+	night.name = "NeonNight"
+	add_child(night)
 
 
 func _dress_environment(arena: Node) -> void:
