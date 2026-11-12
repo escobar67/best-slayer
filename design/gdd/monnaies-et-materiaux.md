@@ -33,6 +33,30 @@ Le `Wallet` du héros est un dictionnaire `{ressource: quantité}` géré côté
 7. **Autorité** : toute transaction (gain, dépense) passe par le `MatchServer` ; le client demande, le serveur valide (pas de duplication).
 8. **Transparence** : coût et solde toujours affichés ; une dépense refusée dit pourquoi.
 
+### Forge de l'arme chez Vulcain 2.0 (refonte du 2026-11-12)
+
+Décision du créateur : la forge ne vend plus de « % de dégâts » génériques ; chaque héros améliore **son arme**, et
+chaque offre dit en clair ce qu'elle change. Données : `assets/data/forge.json`.
+
+- **Voies** : trois par héros, chacune liée à une pièce de son kit. Un achat monte une voie d'un rang ; le **rang de
+  l'arme** est la somme des voies (7 au plus). Chaque voie a son propre maximum (3, sauf les croissants de Sévère : 7,
+  et ses tessons : 4).
+
+| Héros (arme) | Voies (effet par rang) |
+|---|---|
+| Fantassin (Épée d'énergie) | Rallonge d'énergie (+10 % de portée du combo, lame d'énergie visible) · Lame boomerang affûtée (+25 % de dégâts de compétence) · Coup de rappel (+30 % au bonus du coup armé) |
+| Brèche (Remparts impériaux) | Blindage des remparts (+10 d'armure, donc plus de dégâts par Acier résonant) · Arches télescopiques (+12 % de portée des remparts) · Garde résonante (+25 % d'impact stocké) |
+| Sévère (Croissants d'obsidienne) | Croissant supplémentaire (+1 croissant, sans limite) · Gerbe de tessons (+1 tesson au finisher) · Cœur de braise (+25 % à la détonation du sceau) |
+| Demain-9 (Talons temporels) | Nouvel appui (+15 % de recharge du dash rendue) · Écho prolongé (+20 % aux échos de l'ultime) · Mesure d'avance (−0,1 s de recharge de l'Aller-retour par coup qui touche) |
+
+- **Coût** du rang suivant r (0 pour le premier achat) : or = ⌈40 × 1,4^r⌉, ferrite = r + 1. Les 7 rangs coûtent
+  957 or et 28 ferrite (l'ancienne forge : 884 or et 23 ferrite pour 5 rangs + 2 augmentations).
+- **Mutations** inchangées : Tranchant (+20 % de vitesse d'attaque de base), Résonance (recharge de compétence ×0,8),
+  75 or + 1 os chacune, débloquées aux rangs d'arme 2 et 4.
+- **Écran** : chaque voie et chaque mutation affiche « avant → après » dans les unités du jeu (mètres, PV, secondes,
+  points d'armure), calculé sur une copie des stats du héros.
+- Les voies se cumulent avec les cartes d'augment de la même stat (bornes de `stats.json`).
+
 ### States and Transitions
 `Gagnée` → `Détenue` → `Dépensée` ou `Expirée` (fin de partie).
 

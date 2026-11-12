@@ -12,6 +12,16 @@
 
 ## Fait
 
+- 2026-11-12 nuit (Claude, branche `claude/2026-11-12-forge-et-armes`, PR #7, contient la PR #6, commits poussés) :
+  **Sévère sans limite de projectiles** (croissants, flammèches, tessons) ; croissants en orbite autour d'elle en chaîne
+  façon Irelia (`severe_crescents.gd` > `orbit_point`, `severe.json` > `orbit`), combo en deux volées + finisher quel
+  que soit leur nombre. **Épée du Fantassin** plus fine (`fantassin.json` > `weapon`), lame qui brille (liseré + reflet,
+  `weapon_aura.gdshader` : `swell`, `glint`), **rallonge d'énergie** visible liée à `sword_reach_mult` (carte renommée
+  « Rallonge d'énergie », voie de forge). **Forge refaite** : `assets/data/forge.json`, 3 voies par héros, effet
+  « avant → après » affiché, plus de % de dégâts génériques (`run_forge.gd`, `forge_shop.gd`, `match_server.gd` >
+  `forge_offer`). `data_version` 7. Captures `production/qa/evidence/forge-armes-*` (`tools/qa/capture_forge_armes.gd`).
+  À regarder en jeu : lisibilité avec 10+ croissants au milieu d'une vague, coût en fps, prix de la forge.
+
 - 2026-11-12 soir (Claude, branche `claude/2026-11-12-augments-par-kit`, PR #6, commits poussés) : **audit des 4 héros** et
   **augments par kit**. Audit par trois agents (jeu, visuels, sons) + relectures cohérence et équilibrage :
   `design/audits/heros-2026-11-12/` (lire `README.md`). Augments : 15 cartes (`loot_items.json`), 8 stats (`stats.json`),
@@ -105,10 +115,6 @@
   627 tests verts, captures `production/qa/evidence/severe-arene-*-2026-11-12.png`.
 
 ## En cours
-- 2026-11-12 nuit (Claude, branche `claude/2026-11-12-forge-et-armes`, PR brouillon `[En cours]`, partie de la PR #6) :
-  **Sévère sans limite de croissants** qui tournent autour d'elle en chaîne (façon Irelia), **épée du Fantassin** plus fine
-  qui brille + **rallonge d'énergie** (carte et forge), **refonte de la forge** pour les 4 héros. Ne pas prendre en parallèle.
-
 - 2026-11-12 nuit (Claude, branche `claude/dev-2026-11-12`, partie de `claude/2026-11-12-severe-astrale`) : fin des epics MVP
   (Héros & compétences, Écran d'amélioration, Sons & musique, Profil, Menus & hub, HUD 006-007) puis systèmes Vertical Slice
   (mutateurs, événements, monnaies/méta, boss adaptatifs, tutoriel, arène procédurale).

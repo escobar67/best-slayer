@@ -171,7 +171,7 @@ La garde-robe affiche les caractéristiques et le guide près du mannequin perme
 | Héros | Attaque | Compétence et passif | Ultime |
 |---|---|---|---|
 | Brèche | Droite, gauche, rupture. Projette chaque rempart à mi-distance, puis les fait converger pour déclencher une onde | Referme les arches. Les dégâts subis en garde alimentent le lancer, déclenché par une seconde pression | Citadelle de Faille. Un séisme violet s’étend depuis Brèche et repousse les ennemis sur son passage |
-| Sévère | Lance le Croissant gauche puis le droit en arc. Les fragments restent en place brièvement. Le troisième clic les écarte et inflige davantage de dégâts | Pose un Sceau de braise à trois pulsations. Une séparation qui touche dans le sceau déclenche sa détonation | Couronne ardente. Les fragments tournent une seconde devant Sévère avant de projeter un cône qui blesse et repousse |
+| Sévère | Lance la première moitié de ses croissants, puis la seconde, en arc et en file. Les croissants restent en place brièvement. Le troisième clic les écarte et inflige davantage de dégâts | Pose un Sceau de braise à trois pulsations. Une séparation qui touche dans le sceau déclenche sa détonation | Couronne ardente. Les fragments tournent une seconde devant Sévère avant de projeter un cône qui blesse et repousse |
 | Demain-9 | Trois coups de pied rapides. Le dernier marque la cible | Bondit et pose un appui. Une seconde pression la ramène et frappe sur le retour, avec un bonus sur les cibles marquées | Trois secondes d’avance, trois appuis frappés puis trois échos aux mêmes positions |
 
 Le dash de Brèche est court et invulnérable. Le Bélier percute les ennemis sur sa trajectoire. Une attaque pendant le dash déclenche une onde à l’arrivée, suivie d’une brève récupération. Une attaque en l’air fend le sol à l’atterrissage, repousse les ennemis et ouvre directement la Rupture si elle touche.
@@ -190,7 +190,7 @@ Son modèle 3D (`chr_severe_rig.glb`) et ses 15 animations sont produits par `to
 **Armes (2026-11-12).** Les trois armes viennent d'un GLB fourni par le créateur, séparé et retouché par
 `tools/blender/build_weapons.py` : épée d'énergie bleue du Fantassin (`wpn_epee_fantassin.glb`, tenue en main droite),
 remparts d'ivoire à gemmes violettes de Brèche (`wpn_remparts_breche.glb`), croissant de braise de Sévère
-(`wpn_croissant_severe.glb`, un exemplaire par croissant de son kit : 2 de base, jusqu'à 4). Chaque arme porte une aura
+(`wpn_croissant_severe.glb`, un exemplaire par croissant de son kit : 2 de base, sans limite haute). Chaque arme porte une aura
 (`src/vfx/weapon_aura.gd`) : bleue le long de la lame, violette sur les remparts, flammes sur les croissants ; l'aura
 flambe à chaque coup. La trace des coups du Fantassin est bleue, avec un voile dressé sur le bord d'attaque pour rester
 lisible depuis la caméra de jeu ; les croissants en vol laissent une traînée de flammes. Aucune valeur de jeu ne change.
@@ -201,12 +201,12 @@ de Sévère, qui n'existe pas encore. Audit et relectures : `design/audits/heros
 
 | Héros | Pièce | Augment (stat) | Effet |
 |---|---|---|---|
-| Sévère | Compétence | Flammèches (`ember_count_add`, rare +1, épique +2, borne 3) | Chaque pulsation du Sceau de braise projette des flammèches à tête chercheuse, d'abord vers les ennemis hors du sceau (`skill.ember_*` : 9 dégâts de compétence, portée 10 m, sans recul) |
-| Sévère | Attaque | Gerbe de tessons (`shard_count_add`, rare +2, épique +5, borne 9) | La séparation des croissants projette des tessons en éventail depuis le point de séparation (`attack.shard_*` : 8 dégâts d'attaque, 7 m, 12° entre deux tessons, 50° au plus) |
+| Sévère | Compétence | Flammèches (`ember_count_add`, rare +1, épique +2, sans limite) | Chaque pulsation du Sceau de braise projette des flammèches à tête chercheuse, d'abord vers les ennemis hors du sceau (`skill.ember_*` : 9 dégâts de compétence, portée 10 m, sans recul) |
+| Sévère | Attaque | Gerbe de tessons (`shard_count_add`, rare +2, épique +5, sans limite) | La séparation des croissants projette des tessons en éventail depuis le point de séparation (`attack.shard_*` : 8 dégâts d'attaque, 7 m, 12° entre deux tessons, 50° au plus) |
 | Sévère | Ultime | Double couronne (`couronne_echo_mult`, super rare 0,3, légendaire 0,8, borne 1) | Seconde vague 0,5 s après la Couronne, à cette part des dégâts, portée ×1,4 pour rattraper les cibles repoussées |
 | Brèche | Passif | Acier vivant (`armor_power_mult`, rare +0,3, épique +0,7, borne 2) | Multiplie le taux et le plafond d'Acier résonant |
 | Brèche | Compétence | Blindage réactif (`guard_armor_add`, rare 1, épique 2, borne 3) | Chaque coup encaissé en garde donne +2 d'armure × niveau pour toute la partie, plafond 20 × niveau ; conservé à la mort et à la reprise |
-| Fantassin | Attaque | Allonge du vétéran (`sword_reach_mult`, rare +15 %, épique +35 %) | Portée du combo d'épée, du renvoi d'orbes et de l'arc affiché |
+| Fantassin | Attaque | Rallonge d'énergie (`sword_reach_mult`, rare +15 %, épique +35 %, borne +90 % avec la forge) | Une lame d'énergie prolonge l'épée ; portée du combo, du renvoi d'orbes et de l'arc affiché |
 | Fantassin | Passif | Rouille profonde (`rust_marks_add`, super rare +1, 2 exemplaires) | Une marque de rouille de plus par ennemi ; l'éclat part toujours à 3 marques |
 | Demain-9 | Attaque | Mesure d'avance (`kick_cooldown_cut`, rare 0,2 s, épique 0,45 s) | Chaque coup de Contretemps qui touche raccourcit la recharge de l'Aller-retour, une fois par coup, jamais sous `skill.cooldown_cut_floor` (1 s) |
 
@@ -219,6 +219,20 @@ Décisions prises avec ce lot (à valider au ressenti) :
   les 21 s avec 8 tessons.
 - **Brèche reste au-dessus de la bande de puissance** (≈ 1,36 sans objet, ≈ 1,49 à cartes égales). La contrepartie
   (baisser ses dégâts de base) est chiffrée dans `augments-equilibrage.md` §5 et attend l'arbitrage du créateur.
+
+**Sévère : croissants sans limite, en orbite (décision du créateur, 2026-11-12).** Aucune limite de projectiles :
+croissants, flammèches et tessons s'empilent sans plafond (cartes, forge). Au repos, les croissants tournent autour
+d'elle en chaîne, les uns derrière les autres, sur des motifs qui s'enchaînent toutes les 3,4 s : au-dessus des
+épaules, autour de la taille, en vague (inspiration : les lames d'Irelia). Le combo garde trois clics quel que soit
+leur nombre : 1re moitié, 2e moitié (chaque volée part en file, 0,045 s entre deux croissants), puis l'écart du
+finisher (+8 dégâts par croissant au-delà de deux). Les traînées s'espacent quand ils sont nombreux, pour garder un
+coût d'affichage borné. Valeurs : `severe.json` > `orbit`, `attack.volley_stagger`, `attack.finisher_bonus_per_extra`.
+
+**Fantassin : épée d'énergie affinée (décision du créateur, 2026-11-12).** L'épée est plus fine et plus courte
+(`fantassin.json` > `weapon.scale`, environ 1 m au lieu de 1,47 m) ; la lame brille d'elle-même avec un liseré collé
+au tranchant et un reflet qui court vers la pointe, au lieu d'un halo épais. La **rallonge d'énergie** (carte et forge,
+stat `sword_reach_mult`) ajoute une lame de lumière au bout de l'épée, d'autant plus longue que la portée a augmenté.
+Présentation seulement : la portée de jeu reste `attack.range` × `sword_reach_mult`.
 
 Les maquettes GLB articulées servent aux essais de jeu. Les valeurs initiales sont dans `assets/data/heroes/`.
 La validation d’équilibre des rotations, les animations finales et le rendu fidèle aux planches restent à faire.
