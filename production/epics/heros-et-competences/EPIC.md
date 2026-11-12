@@ -12,7 +12,7 @@
 |---|---|---|---|---|
 | 001 | [Jauge d'ultime fidèle à F2](story-001-jauge-d-ultime.md) | Logic | R4, F2, CA-05, TR-heros-002 | Complete |
 | 002 | [Cadre du kit piloté par les données, lancers validés par le serveur](story-002-cadre-du-kit-et-lancers.md) | Logic | R1, R3, R11, R12, CA-01, CA-08, TR-heros-001/002 | Complete |
-| 003 | [Lame boomerang, Rouille mordante et Tempête de ferraille](story-003-lame-marques-et-ultime.md) | Integration | CA-02, CA-03, CA-04, CA-06, TR-heros-003 | Ready |
+| 003 | [Lame boomerang, Rouille mordante et Tempête de ferraille](story-003-lame-marques-et-ultime.md) | Integration | CA-02, CA-03, CA-04, CA-06, TR-heros-003 | Complete |
 | 004 | [Bandes de stats par rôle et score de puissance](story-004-roles-et-puissance.md) | Logic | R6, R7, F1, CA-09, CA-10 | Ready |
 | 005 | [Objets qui modifient une pièce du kit](story-005-objets-qui-modifient-le-kit.md) | Integration | R8, CA-11, TR-heros-004 | Ready |
 
