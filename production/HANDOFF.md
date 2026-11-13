@@ -12,6 +12,15 @@
 
 ## Fait
 
+- 2026-11-13 après-midi (Claude, branche `claude/2026-11-13-skills-savoir`) : **skills `bs-*` du dépôt alignés
+  sur ceux du compte** (`.claude/skills/bs-avance`, `bs-livraison`, `bs-studio`, `bs-team-arene`, `bs-team-asset`,
+  `bs-team-ennemi`, `bs-team-narratif`) : fusion faite par Claude seulement si la suite est verte, pauses non
+  bloquantes sous `bs-avance`, sections Pièges, porte G9 dans le tableau. **Références visuelles** (décision de
+  Juan David) : les PNG validés de `design/art/PNG/` font foi pour ce qu'ils montrent (arène de combat =
+  `Image ChatGPT 11 nov. 2026, 17_21_47.png`, hub, écrans, interface) ; le `moodboard/` reste la direction
+  artistique générale pour toute nouvelle création. Les 23 skills de savoir Godot (`awesome-gamedev-agent-skills`)
+  ne sont **pas encore installés** dans `.claude/skills/` : en attente de l'accord de Juan David.
+
 - 2026-11-13 journée (Claude, branche `claude/2026-11-13-audit`, PR #14) : **audit du projet**
   (`production/qa/audit-2026-11-13/README.md`). Décor de l'arène regroupé (`src/core/static_batch.gd` : 1 115 objets
   → 60, appels de dessin 2 166 → 514 avec 60 ennemis) ; saccades de chargement supprimées (modèles d'ennemis gardés,

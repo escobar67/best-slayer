@@ -13,7 +13,7 @@ Sépare strictement la création de l'asset et son intégration. Réponds en fra
 Charge d'abord le skill `bs-studio` (protocole commun, roster) ; ici seules s'appliquent G2 (poids et polygones vs ADR-0012) et G6 (`art-director` ; `creative-director` pour un héros ou un boss).
 
 ## Étapes
-1. **Cadrage** : lis `design/art/art-bible.md` et le moodboard concerné (`moodboard/`). Identifie l'objet (ennemi, arme, décor, héros) et sa silhouette cible.
+1. **Cadrage** : lis `design/art/art-bible.md`, le `moodboard/` (direction artistique générale, indispensable pour un nouveau personnage, ennemi, décor ou scénario), les planches de `design/art/concepts/` et les visuels validés de `design/art/PNG/`, qui font foi pour ce qu'ils montrent. Identifie l'objet (ennemi, arme, décor, héros) et sa silhouette cible.
 2. **Concept** (agent art-director / art) : produit le visuel demandé en respectant la palette sémantique du jeu. **Pause : approbation du concept.**
 3. **Modèle 3D** : génère le GLB à partir de l'image approuvée si l'outil est disponible (connecteur de génération 3D). Rappelle que c'est une base de travail, pas un asset définitif.
 4. **Contrôle technique** (agent technical-artist, indépendant) : échelle réelle par rapport au héros, position du pivot, textures, séparation des pièces à animer, nombre de polygones vs budget (ADR-0012). Sortie : checklist OK / à corriger.

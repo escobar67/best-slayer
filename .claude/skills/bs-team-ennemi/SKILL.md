@@ -37,7 +37,7 @@ Branche l'ennemi dans les vagues par budget. Vérifie qu'aucun système ne suppo
 ## Phase 5 — Validation (agent qa-tester, indépendant)
 - Tests GdUnit4 concernés (commande `commands.test` de `project.yaml`).
 - Scénario dans le jeu : déplacement, dash, plusieurs ennemis à l'écran, lisibilité de l'attaque depuis la caméra de jeu.
-- Capture comparée à la référence moodboard.
+- Capture comparée au visuel validé de `design/art/PNG/` s'il couvre l'ennemi, sinon à sa planche de `design/art/concepts/` et au `moodboard/` (direction artistique générale).
 - Portes de `bs-studio` : G1 relecture par `lead-programmer`, G2 `performance-analyst` (l'ennemi à 60 exemplaires reste dans le budget de 16,6 ms), G4 aucun joueur unique supposé, G5 `data_version`, G6 `creative-director` pour un nouveau type ou un nouvel Élite si le mode de revue l'exige, G7 story.
 
 ## Rapport final
