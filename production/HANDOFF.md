@@ -12,6 +12,15 @@
 
 ## Fait
 
+- 2026-11-13 après-midi (Claude, branche `claude/2026-11-13-skills-savoir`) : **skills `bs-*` du dépôt alignés
+  sur ceux du compte** (`.claude/skills/bs-avance`, `bs-livraison`, `bs-studio`, `bs-team-arene`, `bs-team-asset`,
+  `bs-team-ennemi`, `bs-team-narratif`) : fusion faite par Claude seulement si la suite est verte, pauses non
+  bloquantes sous `bs-avance`, sections Pièges, porte G9 dans le tableau. **Références visuelles** (décision de
+  Juan David) : les PNG validés de `design/art/PNG/` font foi pour ce qu'ils montrent (arène de combat =
+  `Image ChatGPT 11 nov. 2026, 17_21_47.png`, hub, écrans, interface) ; le `moodboard/` reste la direction
+  artistique générale pour toute nouvelle création. Les 23 skills de savoir Godot (`awesome-gamedev-agent-skills`)
+  ne sont **pas encore installés** dans `.claude/skills/` : en attente de l'accord de Juan David.
+
 - 2026-11-13 après-midi (Claude, branche `claude/2026-11-13-modeles-heros`, PR #15, à la demande de Juan David, qui a levé
   « ne pas toucher » pour `assets/models/characters/`) : **modèles 3D des quatre héros rendus fidèles aux planches**.
   Textures repeintes depuis les références (`tools/blender/reproject_reference.py`, réglages dans

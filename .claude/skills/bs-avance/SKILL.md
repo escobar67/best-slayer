@@ -1,6 +1,6 @@
 ---
 name: "bs-avance"
-description: "Avancer le jeu Best Slayer en un appel : choisir la tâche, réserver, coder, livrer, résumer."
+description: "Avancer le jeu Best Slayer en un appel : choisir la tâche, réserver, coder, livrer, résumer. À utiliser quand Juan David dit « avance », « avance sur un sujet », « continue le jeu », « bosse sur Best Slayer », et pour la tâche planifiée du matin."
 argument-hint: "[sujet]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
@@ -46,6 +46,11 @@ Termine chaque déroulé par ce résumé, en langage de joueur d'abord :
 - **Vérifié / non vérifié** : ce qui a réellement tourné et son résultat ; ce qui reste à lancer sur le PC.
 - **À regarder par toi** : la scène ou la commande exacte, et quoi observer.
 - Lien de la PR, puis la prochaine étape en une ligne.
+
+## Pièges
+- Le dépôt bouge entre deux sessions (Codex, tâche de nuit). Ce que tu crois savoir de l'état du jeu peut être faux : seuls `git fetch` et le HANDOFF de l'instant font foi.
+- Une session qui finit sur « commits locaux, non poussés » est un échec silencieux : Juan David allume son PC et ne voit rien. Si le push ou la fusion échoue, c'est la première ligne du résumé.
+- Une tâche qui grossit en cours de route (plus de 500 lignes) se coupe : livre la tranche jouable, et inscris le reste en « Prochaine étape » du HANDOFF.
 
 ## Ne jamais
 force push, reset --hard, supprimer une branche, committer `assets/audio/music/_local/` ou des `.blend` sans git-lfs, pousser un secret, inventer des fichiers audio, déclarer vert un test qui n'a pas tourné.

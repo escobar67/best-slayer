@@ -13,8 +13,8 @@ Orchestre des sous-agents pour construire une arène en commençant par le jouab
 Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le.
 
 ## Préparation
-1. Lis `project.yaml`, `design/gdd/arene-procedurale.md`, `design/art/art-bible.md` et ouvre les références visuelles du moodboard (La Fonderie : `moodboard/arene-industrielle.png`).
-2. Rappelle les règles : périphérie = forteresse gothique + machines ; centre sombre, mat, dégagé, obstacles bas ; grandes surfaces désaturées.
+1. Lis `project.yaml`, `design/gdd/arene-procedurale.md`, `design/art/art-bible.md` et ouvre les visuels validés de `design/art/PNG/`, qui font foi : arène de combat = `design/art/PNG/Image ChatGPT 11 nov. 2026, 17_21_47.png` (cour gothique céleste, astrolabe et anneaux en périphérie, sol central sombre et mat, obstacles bas), hub = `design/art/PNG/hub_concept.png`. Le `moodboard/` reste la direction artistique générale (ambiance, matières, nouvelle arène) : consulte-le aussi. En cas d'écart sur ce que montre un PNG validé, le PNG l'emporte.
+2. Rappelle les règles : périphérie = forteresse gothique + machines célestes (astrolabe, anneaux) ; centre sombre, mat, dégagé, obstacles bas ; grandes surfaces désaturées.
 3. Repère les agents disponibles dans `.claude/agents/` (level-designer, art/technical-artist, godot-specialist, qa-tester…) et prends le plus proche pour chaque rôle.
 
 ## Phase 1 — Blockout (agent level-designer)
@@ -27,7 +27,7 @@ Collisions Jolt, navigation, budget de performance (ADR-0012), points d'appariti
 Seulement après validation du blockout. Respecte la palette de couleurs sémantiques (rouge corps à corps, vert acide tirs, orange feu, bleu foudre, violet Faille, or récompenses) en gardant le décor désaturé. Les GLB générés sont des bases de travail : vérifie échelle, pivot, textures, séparation des pièces animées avant de les garder.
 
 ## Phase 4 — Validation (agent qa-tester, indépendant)
-Au minimum : déplacement, dash, contournement des obstacles, une vague d'ennemis. Capture depuis la caméra de jeu comparée à la référence. Tests GdUnit4 concernés. Portes de `bs-studio` : G1 `lead-programmer` (collisions, navigation), G2 `performance-analyst` avec 60 ennemis dans l'arène (2 000 appels de dessin au plus, 16,6 ms par image), G4 multijoueur (même graine, même arène, `gen_version`), G6 `creative-director` pour une arène nouvelle si le mode de revue l'exige.
+Au minimum : déplacement, dash, contournement des obstacles, une vague d'ennemis. Capture depuis la caméra de jeu comparée à la référence PNG validée. Tests GdUnit4 concernés. Portes de `bs-studio` : G1 `lead-programmer` (collisions, navigation), G2 `performance-analyst` avec 60 ennemis dans l'arène (2 000 appels de dessin au plus, 16,6 ms par image), G4 multijoueur (même graine, même arène, `gen_version`), G6 `creative-director` pour une arène nouvelle si le mode de revue l'exige.
 
 ## Rapport final
 Fichiers modifiés, vérifications réelles et résultats, points à valider, chemin de la scène de test ou commande pour la lancer.

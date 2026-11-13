@@ -14,7 +14,7 @@ Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et 
 - Univers : dark fantasy, sci-fi et post-apo mélangés ; ton sérieux et sarcastique (GDD v0, section Direction artistique et son).
 - PNJ du hub **proposés dans le GDD v0 (idées, non validées)** : Vulcain 2.0 (forgeron sarcastique qui explique les crafts), Madame Rancune (cosmétiques et titres, vend les moqueries), Coach Bot-7 (terrain d'entraînement), Le Chroniqueur (commente stats et rang avec cynisme). Ne les traite pas comme validés.
 - Noms d'Uniques : préfixe × propriétaire (64 combinaisons), tirés sans remise pour toute la partie, suffixe « II » au-delà. Enrichir les listes agrandit le pool.
-- Noms d'ennemis et de héros : vérifie `design/registry/entities.yaml` et le GDD concerné avant de nommer. Les noms du code et ceux du moodboard peuvent différer : signale l'écart plutôt que de trancher.
+- Noms d'ennemis et de héros : vérifie `design/registry/entities.yaml` et le GDD concerné avant de nommer. Les noms du code et ceux des visuels de référence peuvent différer : signale l'écart plutôt que de trancher.
 
 ## Règles d'écriture
 - Texte court : une carte se lit en 2 à 5 secondes. D'abord la clarté de l'effet, ensuite le sarcasme.

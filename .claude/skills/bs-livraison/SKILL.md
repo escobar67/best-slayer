@@ -1,6 +1,6 @@
 ---
 name: "bs-livraison"
-description: "Enregistrer proprement le travail sur Best Slayer : branche, commits, push, PR, journal, sans clic."
+description: "Enregistrer proprement le travail sur Best Slayer : branche, commits, push, PR, fusion, journal, sans clic. À utiliser quand Juan David dit « commit », « pousse », « ouvre la PR », « fusionne », « enregistre sur GitHub », ou en fin de déroulé de bs-avance."
 argument-hint: "[sujet]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
@@ -30,11 +30,17 @@ Mettre à jour `production/HANDOFF.md` dans le même lot : déplacer la tâche d
 ## 5. Pousser et ouvrir la PR
 1. `git fetch origin`. Si `origin/main` a avancé : `git rebase origin/main` ou `git merge origin/main` sur la branche de travail (pas de force). En cas de conflit : s'arrêter, lister les fichiers, laisser la branche locale intacte et le dire.
 2. `git push -u origin <branche>` (jamais `--force`).
-3. Si une PR brouillon `[En cours] …` a été ouverte pour réserver la tâche : la mettre à jour (titre Conventional sans `[En cours]`, description complète) et la passer en prête, au lieu d'en créer une autre. Sinon, `gh pr create` (ou l'API REST si `gh` échoue) : titre Conventional, description en français = résumé, fichiers, vérifications faites (et celles NON faites : tests GdUnit4 et captures à lancer sur le PC), points à valider. Terminer la description par la ligne d'attribution PR de la session.
+3. Si une PR brouillon `[En cours] …` a été ouverte pour réserver la tâche : la mettre à jour (titre Conventional sans `[En cours]`, description complète) et la passer en prête, au lieu d'en créer une autre. Sinon, `gh pr create` (ou l'API REST si `gh` échoue) : titre Conventional, description en français = résumé, fichiers, vérifications faites (et celles NON faites, avec la raison), points à valider. Terminer la description par la ligne d'attribution PR de la session.
 
 ## 6. Fusion dans `main`
-- Défaut : **Juan David clique « Merge »** sur la PR après ses tests (AGENTS.md exige des tests verts avant fusion, et ils ne tournent pas dans le cloud).
-- Option « tout automatique » seulement si Juan David l'a demandé et que les tests ont réellement été exécutés et sont verts : `gh pr merge --squash`. Sinon, ne pas fusionner.
+- Défaut (demande explicite de Juan David : il ne gère pas les fusions lui-même) : **Claude fusionne sa PR** avec `gh pr merge --squash` dès que la suite GdUnit4 complète a réellement tourné et qu'elle est verte (AGENTS.md exige des tests verts avant fusion ; Godot tourne dans le cloud, voir `bs-avance`). Squash : un commit par fonctionnalité, retour arrière facile.
+- Après la fusion : `git checkout main && git pull` dans la copie de travail. Si son PC est connecté, mettre aussi à jour sa copie locale ; sinon, lui donner la commande `git checkout main && git pull` dans le compte rendu.
+- Ne pas fusionner si la suite n'a pas tourné, si elle a échoué, si la PR touche un dossier « Ne pas toucher » sans accord, ou en cas de conflit. Dans ces cas, le dire **en première ligne** du compte rendu, avec ce qui bloque.
 
 ## 7. Compte rendu
 Branche, commits (hash court + titre), lien de la PR, état de la fusion, ce qui reste à tester localement.
+
+## Pièges
+- La connexion GitHub de Claude peut ne pas voir le dépôt. Le push échoue alors, et les commits restent locaux sans que personne le remarque (c'est arrivé le 9 nov.). Si le push échoue, le dire en première ligne avec la solution : autoriser `escobar67/best-slayer` dans les connecteurs GitHub de claude.ai. Ne jamais le reléguer en fin de rapport.
+- Une PR fusionnée alors que le HANDOFF indique encore la tâche « En cours » trompe la tâche de nuit et Codex. Vérifier le HANDOFF avant de fusionner.
+- Codex pousse aussi sur le dépôt : refaire un `git fetch origin` juste avant le push et avant la fusion, pas seulement en début de session.
