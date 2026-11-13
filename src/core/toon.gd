@@ -1,33 +1,36 @@
 extends RefCounted
-## Rendu « peint » des personnages (bible artistique §1, §5) : diffusion et reflets en aplats (toon),
-## lumière de bord pour détacher la silhouette du décor, contour sombre en passe suivante.
+## Rendu « peint » façon League of Legends (décision de Juan David, 2026-11-13) : le détail vient des textures
+## peintes ; éclairage doux qui enveloppe les formes (Lambert enveloppé), reflets discrets, léger liseré de lumière
+## pour détacher la silhouette du décor. Ni aplats toon, ni contour noir : la coque de contour traversait les
+## maillages générés et dessinait de grosses zones noires sur les héros. L'option `outline` est ignorée.
 ## Travaille sur les StandardMaterial3D existants : le code de jeu (flash, télégraphes) continue de fonctionner.
 
-const OUTLINE := preload("res://assets/shaders/outline.gdshader")
 ## Métadonnée d'un matériau : énergie d'émission au repos de sa texture de détails lumineux.
 const GLOW_META := &"toon_glow"
+## Réglages du rendu peint (peu de reflets : la lumière est déjà peinte dans les textures)
+const ROUGHNESS_MIN := 0.75
+const METALLIC_MAX := 0.15
+const SPECULAR := 0.3
+const RIM := 0.3
+const RIM_TINT := 0.5
 
 
 ## Stylise un matériau (modifié sur place). Renvoie le matériau.
 static func stylize_material(mat: BaseMaterial3D, opts: Dictionary = {}) -> BaseMaterial3D:
-	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-	mat.specular_mode = BaseMaterial3D.SPECULAR_TOON
-	mat.roughness = maxf(mat.roughness, 0.55)
-	mat.metallic = minf(mat.metallic, 0.4)
+	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+	mat.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	mat.roughness = maxf(mat.roughness, ROUGHNESS_MIN)
+	mat.metallic = minf(mat.metallic, METALLIC_MAX)
+	mat.metallic_specular = minf(mat.metallic_specular, SPECULAR)
 	mat.rim_enabled = true
-	mat.rim = float(opts.get("rim", 0.55))
-	mat.rim_tint = float(opts.get("rim_tint", 0.35))
+	mat.rim = float(opts.get("rim", RIM))
+	mat.rim_tint = float(opts.get("rim_tint", RIM_TINT))
 	var bright := float(opts.get("brightness", 1.0))
 	if bright != 1.0:
 		var c := mat.albedo_color
 		mat.albedo_color = Color(c.r * bright, c.g * bright, c.b * bright, c.a)
-	var width := float(opts.get("outline", 0.015))
-	if width > 0.0:
-		var o := ShaderMaterial.new()
-		o.shader = OUTLINE
-		o.set_shader_parameter("width", width)
-		o.set_shader_parameter("color", opts.get("outline_color", Color(0.04, 0.03, 0.05)))
-		mat.next_pass = o
+	# Plus de contour : on retire aussi une éventuelle passe héritée d'un ancien matériau
+	mat.next_pass = null
 	return mat
 
 

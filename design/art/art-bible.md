@@ -114,7 +114,7 @@ Règles : les couleurs de danger ne dépassent jamais 5 % de la surface du déco
 | Modèles 3D | glTF 2.0 (`.glb`), échelle 1 unité = 1 m, origine aux pieds, axe avant −Z (convention Godot) |
 | Budget de polygones | Héros 15 – 25 k tris ; ennemi 5 – 10 k ; boss 30 – 50 k ; élément de décor 0,5 – 5 k |
 | Textures | Peintes à la main (albédo dominant, peu de spéculaire), PNG source → import VRAM compressé ; 2048 px héros/boss, 1024 px ennemis, 512 – 1024 px décor ; texel density ~512 px/m |
-| Matériaux | `StandardMaterial3D` ou shader toon commun du projet ; émissif réservé aux points faibles et effets |
+| Matériaux | `StandardMaterial3D` en rendu peint façon League of Legends (décision de Juan David, 2026-11-13) : textures peintes, éclairage doux, léger liseré de lumière, **ni aplats toon ni contour noir** ; émissif réservé aux points faibles et effets |
 | Effets | Particules GPU Godot ; textures d'effets en niveaux de gris teintées par code (couleurs de la section 4) |
 | Interface | PNG/SVG, conçue pour 1920×1080, mise à l'échelle |
 | Audio (rappel) | OGG Vorbis (voir GDD Sons) |
