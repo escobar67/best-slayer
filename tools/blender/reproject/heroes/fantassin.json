@@ -1,0 +1,88 @@
+{
+  "_doc": "Fantassin : planche face / dos et planche de profils. Les profils ne servent que pour les jambes et la tête : le buste du modèle (cape, épaulière) n'a pas la même profondeur que sur la planche.",
+  "glb": "assets/models/characters/chr_fantassin_anim.glb",
+  "subject": "Fantassin",
+  "occluders": [
+    "Lames"
+  ],
+  "old_texture": "assets/models/characters/chr_fantassin_rouille_Image_0.png",
+  "size": 4096,
+  "views": [
+    {
+      "name": "face",
+      "image": "design/art/concepts/chr_fantassin_turnaround_face_dos.png",
+      "x": [
+        0,
+        845
+      ],
+      "power": 2.0,
+      "priority": 1.0
+    },
+    {
+      "name": "dos",
+      "image": "design/art/concepts/chr_fantassin_turnaround_face_dos.png",
+      "x": [
+        845,
+        1680
+      ],
+      "power": 2.0,
+      "priority": 1.0
+    },
+    {
+      "name": "profil_gauche",
+      "image": "design/art/concepts/chr_fantassin_turnaround_profils.png",
+      "x": [
+        0,
+        960
+      ],
+      "power": 3.0,
+      "priority": 0.7,
+      "z_ranges": [
+        [
+          -0.1,
+          0.92
+        ],
+        [
+          1.56,
+          2.2
+        ]
+      ]
+    },
+    {
+      "name": "profil_droit",
+      "image": "design/art/concepts/chr_fantassin_turnaround_profils.png",
+      "x": [
+        960,
+        1920
+      ],
+      "power": 3.0,
+      "priority": 0.7,
+      "z_ranges": [
+        [
+          -0.1,
+          0.92
+        ],
+        [
+          1.56,
+          2.2
+        ]
+      ]
+    }
+  ],
+  "emission": {
+    "hue": [
+      82,
+      100
+    ],
+    "min_saturation": 110,
+    "min_value": 150,
+    "fill": 0.3
+  },
+  "apply": {
+    "material": "Material_0",
+    "roughness": 0.75,
+    "metallic": 0.0,
+    "opaque": true,
+    "emission_strength": 1.4
+  }
+}

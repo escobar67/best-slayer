@@ -1,0 +1,30 @@
+{
+  "_doc": "Demain-9 : face haute définition et dos de la planche de poses. Les côtés gardent l'ancien dessin, recoloré.",
+  "glb": "assets/models/characters/chr_demain_9_rig.glb",
+  "subject": "Demain9",
+  "old_texture": "assets/models/characters/source/demain_9_raw_0.webp",
+  "size": 4096,
+  "fill": "recolor",
+  "views": [
+    {
+      "name": "face",
+      "image": "design/art/trellis/demain9_tpose_face.png",
+      "power": 2.0,
+      "priority": 1.0
+    },
+    {
+      "name": "dos",
+      "image": "design/art/concepts/chr_demain_9_poses_v1.png",
+      "x": [
+        617,
+        1204
+      ],
+      "power": 2.0,
+      "priority": 1.0
+    }
+  ],
+  "apply": {
+    "material": 0
+  },
+  "confidence_floor": 0.16
+}
