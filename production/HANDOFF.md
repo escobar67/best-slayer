@@ -12,7 +12,7 @@
 
 ## Fait
 
-- 2026-11-13 après-midi (Claude, branche `claude/2026-11-13-modeles-heros`, à la demande de Juan David, qui a levé
+- 2026-11-13 après-midi (Claude, branche `claude/2026-11-13-modeles-heros`, PR #15, à la demande de Juan David, qui a levé
   « ne pas toucher » pour `assets/models/characters/`) : **modèles 3D des quatre héros rendus fidèles aux planches**.
   Textures repeintes depuis les références (`tools/blender/reproject_reference.py`, réglages dans
   `tools/blender/reproject/heroes/*.json`) sans toucher maillage, UV, squelette ni animations ; GLB retouchés par
