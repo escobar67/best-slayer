@@ -12,6 +12,17 @@
 
 ## Fait
 
+- 2026-11-13 après-midi (Claude, branche `claude/2026-11-13-modeles-heros`, à la demande de Juan David, qui a levé
+  « ne pas toucher » pour `assets/models/characters/`) : **modèles 3D des quatre héros rendus fidèles aux planches**.
+  Textures repeintes depuis les références (`tools/blender/reproject_reference.py`, réglages dans
+  `tools/blender/reproject/heroes/*.json`) sans toucher maillage, UV, squelette ni animations ; GLB retouchés par
+  `tools/blender/glb_edit.py` (pas d'export Blender). Fantassin : cuir rouillé, cape bleu-vert fissurée, fissures cyan
+  lumineuses (texture d'émission), croix de lames du dos reconstruite (`build_fantassin_lames.py`, sert aussi à la lame
+  boomerang). Brèche : combinaison bleu denim à passepoil, visage. Sévère : visage, broderies d'or, épines noires de
+  l'épaule (`build_severe_epines.py`). Demain-9 : jaune olive, sangles du dos, voile irisé. `Toon.stylize` gère les
+  textures d'émission (`glow`) ; bloc `look` dans les données des héros ; `data_version` 11. Captures avant / après :
+  `production/qa/evidence/modeles-*.png`. Limites connues : flancs et dessus (aucune planche de profil sauf Fantassin)
+  gardent l'ancien dessin recoloré ; les formes des maillages (carrure de Demain-9, drapé de Sévère) ne changent pas.
 - 2026-11-13 journée (Claude, branche `claude/2026-11-13-audit`, PR #14) : **audit du projet**
   (`production/qa/audit-2026-11-13/README.md`). Décor de l'arène regroupé (`src/core/static_batch.gd` : 1 115 objets
   → 60, appels de dessin 2 166 → 514 avec 60 ennemis) ; saccades de chargement supprimées (modèles d'ennemis gardés,
