@@ -1,0 +1,78 @@
+extends GdUnitTestSuite
+## Rendu « peint » des héros : détails lumineux portés par une texture d'émission (fissures du Fantassin) et
+## réglages de rendu lus dans le bloc `look` des données du héros.
+
+const Toon := preload("res://src/core/toon.gd")
+const GameData := preload("res://src/core/game_data.gd")
+const Roster := preload("res://src/gameplay/player/hero_roster.gd")
+
+const GLOW := 1.7
+const REST_ENERGY := 1.4
+const LOOK_KEYS := ["outline", "rim", "rim_tint", "brightness", "glow"]
+
+
+func _mesh_with(mat: StandardMaterial3D) -> Node3D:
+	var root: Node3D = auto_free(Node3D.new())
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.material = mat
+	mi.mesh = box
+	root.add_child(mi)
+	return root
+
+
+func _glow_material() -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.emission_enabled = true
+	mat.emission = Color.WHITE
+	mat.emission_energy_multiplier = REST_ENERGY
+	mat.emission_texture = ImageTexture.create_from_image(Image.create(2, 2, false, Image.FORMAT_RGB8))
+	return mat
+
+
+func test_painted_glow_keeps_outline_and_lights_only_the_texture() -> void:
+	var mats := Toon.stylize(_mesh_with(_glow_material()), {"outline": 0.01, "glow": GLOW})
+	assert_int(mats.size()).is_equal(1)
+	var mat: BaseMaterial3D = mats[0]
+	assert_object(mat.next_pass).is_not_null()
+	assert_bool(mat.emission == Color.BLACK).is_true()
+	assert_int(mat.emission_operator).is_equal(BaseMaterial3D.EMISSION_OP_ADD)
+	assert_float(mat.emission_energy_multiplier).is_equal_approx(REST_ENERGY * GLOW, 0.001)
+	assert_float(float(mat.get_meta(Toon.GLOW_META))).is_equal_approx(REST_ENERGY * GLOW, 0.001)
+
+
+func test_flash_on_painted_glow_never_drops_below_rest_energy() -> void:
+	var root := _mesh_with(_glow_material())
+	add_child(root)
+	var mats := Toon.stylize(root, {"glow": GLOW})
+	Toon.flash(root, mats, Color.RED, 0.05, 0.5)
+	var mat: BaseMaterial3D = mats[0]
+	assert_bool(mat.emission == Color.RED).is_true()
+	assert_float(mat.emission_energy_multiplier).is_equal_approx(REST_ENERGY * GLOW, 0.001)
+	remove_child(root)
+
+
+func test_plain_material_still_flashes_from_dark() -> void:
+	var root := _mesh_with(StandardMaterial3D.new())
+	add_child(root)
+	var mats := Toon.stylize(root, {})
+	assert_bool(mats[0].has_meta(Toon.GLOW_META)).is_false()
+	assert_float(mats[0].emission_energy_multiplier).is_equal(0.0)
+	Toon.flash(root, mats, Color.RED, 0.05, 2.5)
+	assert_float(mats[0].emission_energy_multiplier).is_equal(2.5)
+	remove_child(root)
+
+
+func test_look_options_override_defaults_and_skip_notes() -> void:
+	var out := Toon.look_options({"outline": 0.009, "rim": 0.38}, {"_doc": "note", "outline": 0.006, "glow": GLOW})
+	assert_dict(out).is_equal({"outline": 0.006, "rim": 0.38, "glow": GLOW})
+
+
+func test_hero_look_blocks_only_use_known_positive_numbers() -> void:
+	for id: String in Roster.IDS:
+		var look: Dictionary = GameData.load_json("res://assets/data/heroes/%s.json" % id).get("look", {})
+		for key: String in look:
+			if key.begins_with("_"):
+				continue
+			assert_bool(LOOK_KEYS.has(key)).override_failure_message("%s : clé de rendu inconnue « %s »" % [id, key]).is_true()
+			assert_float(float(look[key])).is_greater(0.0)

@@ -227,7 +227,7 @@ func _ready() -> void:
 			model.queue_free()
 		visual.name = "Model"
 		body.add_child(visual)
-		_model_mats = Toon.stylize(visual, {"outline": 0.006 if hero_id == "severe" else 0.009, "rim": 0.38, "brightness": 1.1 if hero_id == "severe" else 1.0})
+		_model_mats = Toon.stylize(visual, _look({"outline": 0.009, "rim": 0.38}))
 		_attach_weapon_auras(visual)
 		if hero_id == "severe":
 			_roster_kit.setup_crescents(visual)
@@ -236,7 +236,7 @@ func _ready() -> void:
 		add_child(roster_animator)
 		roster_animator.setup(self, visual, _roster_kit)
 	elif model != null:
-		_model_mats = Toon.stylize(model, {"outline": 0.012, "brightness": 1.45, "rim": 0.6, "rim_tint": 0.25})
+		_model_mats = Toon.stylize(model, _look({"outline": 0.012, "rim": 0.6, "rim_tint": 0.25}))
 		_fit_sword(model)
 		var animator := preload("res://src/gameplay/player/hero_animator.gd").new()
 		animator.name = "HeroAnimator"
@@ -326,6 +326,12 @@ func _apply_camera_settings() -> void:
 	var settings := get_node_or_null("/root/Settings")
 	_base_fov = float(settings.video.get("fov", camera.fov)) if settings != null else camera.fov
 	camera.fov = _base_fov
+
+
+## Options de rendu « peint » du modèle : valeurs par défaut du code, remplacées par le bloc `look` des données du
+## héros (outline, rim, rim_tint, brightness, glow). Exemple : `{"brightness": 1.0, "glow": 1.2}`.
+func _look(defaults: Dictionary) -> Dictionary:
+	return Toon.look_options(defaults, hero.get("look", {}) as Dictionary)
 
 
 func _setting_gameplay(key: String, fallback: Variant) -> Variant:

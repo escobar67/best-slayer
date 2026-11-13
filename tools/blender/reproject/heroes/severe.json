@@ -1,0 +1,30 @@
+{
+  "_doc": "Sévère : face haute définition et dos de la planche de poses. Les côtés gardent l'ancien dessin, recoloré.",
+  "glb": "assets/models/characters/chr_severe_rig.glb",
+  "subject": "Severe",
+  "old_texture": "assets/models/characters/source/textures/severe_trellis_albedo.webp",
+  "size": 4096,
+  "fill": "recolor",
+  "views": [
+    {
+      "name": "face",
+      "image": "design/art/trellis/severe_tpose_face.png",
+      "power": 2.0,
+      "priority": 1.0
+    },
+    {
+      "name": "dos",
+      "image": "design/art/concepts/chr_severe_poses_v1.png",
+      "x": [
+        594,
+        1148
+      ],
+      "power": 2.0,
+      "priority": 1.0
+    }
+  ],
+  "apply": {
+    "material": "Severe"
+  },
+  "confidence_floor": 0.16
+}

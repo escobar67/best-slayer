@@ -4,6 +4,8 @@ extends RefCounted
 ## Travaille sur les StandardMaterial3D existants : le code de jeu (flash, télégraphes) continue de fonctionner.
 
 const OUTLINE := preload("res://assets/shaders/outline.gdshader")
+## Métadonnée d'un matériau : énergie d'émission au repos de sa texture de détails lumineux.
+const GLOW_META := &"toon_glow"
 
 
 ## Stylise un matériau (modifié sur place). Renvoie le matériau.
@@ -30,6 +32,7 @@ static func stylize_material(mat: BaseMaterial3D, opts: Dictionary = {}) -> Base
 
 
 ## Stylise tous les maillages sous `root` (matériaux dupliqués : propres à cette instance).
+## Options : outline, rim, rim_tint, brightness, et glow (multiplicateur de l'éclat des textures d'émission).
 ## Renvoie les matériaux, pour les effets (flash de dégâts).
 static func stylize(root: Node, opts: Dictionary = {}) -> Array[BaseMaterial3D]:
 	var out: Array[BaseMaterial3D] = []
@@ -42,11 +45,20 @@ static func stylize(root: Node, opts: Dictionary = {}) -> Array[BaseMaterial3D]:
 			if not (m is BaseMaterial3D):
 				continue
 			var mat := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
+			# Détails lumineux peints dans une texture d'émission (fissures, gemmes des modèles de héros) : la matière
+			# garde contour, teinte et flash de dégâts ; la texture reste allumée au niveau `glow`
+			var painted_glow := mat.emission_enabled and mat.emission_texture != null
 			# Les surfaces lumineuses (fissures d'énergie) gardent leur éclat, sans contour
-			var emissive := mat.emission_enabled and mat.emission.get_luminance() > 0.2
+			var emissive := mat.emission_enabled and not painted_glow and mat.emission.get_luminance() > 0.2
 			stylize_material(mat, opts if not emissive else _merge(opts, {"outline": 0.0, "brightness": 1.0}))
 			mi.set_surface_override_material(i, mat)
-			if not emissive:
+			if painted_glow:
+				mat.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+				mat.emission = Color.BLACK
+				mat.emission_energy_multiplier *= float(opts.get("glow", 1.0))
+				mat.set_meta(GLOW_META, mat.emission_energy_multiplier)
+				out.append(mat)
+			elif not emissive:
 				# Émission activée dès maintenant, éteinte (audit 2026-11-13) : le premier flash de dégâts ne change
 				# plus la variante du shader, donc plus de compilation au premier coup reçu
 				if not mat.emission_enabled:
@@ -60,10 +72,26 @@ static func stylize(root: Node, opts: Dictionary = {}) -> Array[BaseMaterial3D]:
 ## Flash coloré bref sur une liste de matériaux (dégâts reçus, soin…).
 static func flash(host: Node, mats: Array, color: Color, duration := 0.25, energy := 2.5) -> void:
 	for m: BaseMaterial3D in mats:
+		# une matière à détails lumineux revient à son éclat de repos (texture seule), les autres s'éteignent
+		var rest := float(m.get_meta(GLOW_META, 0.0))
 		m.emission_enabled = true
 		m.emission = color
-		m.emission_energy_multiplier = energy
-		host.create_tween().tween_property(m, "emission_energy_multiplier", 0.0, duration)
+		m.emission_energy_multiplier = maxf(energy, rest)
+		var tween := host.create_tween()
+		tween.tween_property(m, "emission_energy_multiplier", rest, duration)
+		if rest > 0.0:
+			tween.parallel().tween_property(m, "emission", Color.BLACK, duration)
+
+
+## Options de `stylize` d'un héros : `defaults` du code, remplacés clé par clé par le bloc `look` de ses données
+## (les clés commençant par « _ », comme `_doc`, sont des notes et sont ignorées).
+## Exemple : `look_options({"outline": 0.009}, {"brightness": 1.35, "glow": 1.7})`.
+static func look_options(defaults: Dictionary, look: Dictionary) -> Dictionary:
+	var out := defaults.duplicate()
+	for key: String in look:
+		if not key.begins_with("_"):
+			out[key] = look[key]
+	return out
 
 
 static func _merge(a: Dictionary, b: Dictionary) -> Dictionary:
