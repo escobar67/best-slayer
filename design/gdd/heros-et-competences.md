@@ -195,6 +195,34 @@ remparts d'ivoire à gemmes violettes de Brèche (`wpn_remparts_breche.glb`), cr
 flambe à chaque coup. La trace des coups du Fantassin est bleue, avec un voile dressé sur le bord d'attaque pour rester
 lisible depuis la caméra de jeu ; les croissants en vol laissent une traînée de flammes. Aucune valeur de jeu ne change.
 
+**Revue des augments (2026-11-13).** Demande de Juan David : revoir chaque augment, retirer ou refaire les faibles,
+en créer qui servent le kit et le style de chaque héros. Revue et équilibrage : `design/audits/augments-2026-11-13/`
+(`revue.md`, `equilibrage.md`). Statut : **implémenté**, à valider au ressenti.
+
+- **Retirées** (rayon ou portée seuls, sans décision de jeu, ou sans effet mesurable) : Lame voyageuse, Rappel fulgurant,
+  Arches télescopiques, Braises rampantes, Faille profonde SR, Paradoxe amplifié SR, Double couronne SR, Cœur de
+  fournaise L, Acier vivant R. Les stats restent dans `stats.json` (forge, anciennes sauvegardes).
+- **Refaites** : Lame en résonance → Tranche rouillée ; Tank résonant → Parade parfaite ; Faille profonde L → Citadelle
+  chargée ; Soufflet ardent (intervalle → pulsations en plus) ; Seconde suspendue → Premier pas ; Nouvel appui → Boucle
+  temporelle (rend l'Aller-retour, plus le dash de 0,5 s) ; Rythme vital → Temps rendu ; Paradoxe amplifié L → Trois temps.
+
+| Héros | Pièce | Augment (stat ou effet) | Effet |
+|---|---|---|---|
+| Fantassin | Compétence | Tranche rouillée (`recall_rust_marks` R 2, É 2 + `recall_cut_mult` +1) | Le coup armé par le rappel pose des marques de rouille en plus ; l'épique double son bonus (+6 → +12) |
+| Fantassin | Ultime | Tempête de rouille (L, effet `storm_rust`) | Lames d'ultime +50 % ; elles arrachent la rouille puis la reposent (3 marques) ; lame rechargée ; les éclats ne remplissent pas la jauge pendant 5 s (`burst_gain_lock`) |
+| Fantassin | Passif (règle) | Plafond par lancer (`passive.cooldown_cut_max_per_throw` 2,4 s) | Un arrachement ne rend plus de recharge au-delà de 2,4 s par lancer |
+| Brèche | Compétence | Parade parfaite (`perfect_guard_time` R 0,17 s, É 0,27 s + stock ×1,3) | Un vrai coup (pas un tick de zone) encaissé juste après la pose de la garde remplit le stock |
+| Brèche | Ultime | Citadelle chargée (L, `citadel_stock_mult` 3) | Le stock de garde ×3 s'ajoute à la vague, puis 1,2 s de garde (`ultimate.charged_guard_time`) |
+| Sévère | Compétence | Soufflet ardent (`braise_pulses_add` R +1, É +2, borne 3) | Pulsations du sceau en plus, flammèches comprises |
+| Sévère | Compétence | Braise contenue (`seal_contained_mult` R 1, É 2) | Détoner le sceau ajoute ses pulsations restantes × facteur et lance leurs flammèches : détoner tôt ne fait plus perdre de dégâts |
+| Sévère | Attaque | Chute ardente (`air_detonate` R) | L'onde de l'attaque aérienne fait détoner le sceau à toute distance et rend 1 s de recharge (`levitation.air_cast.seal_refund`) |
+| Demain-9 | Compétence | Premier pas (`outbound_mark` R 1, É 2) | L'aller marque les ennemis traversés ; épique : + 50 % des dégâts du retour (`skill.outbound_damage_ratio`) |
+| Demain-9 | Compétence | Boucle temporelle (`return_skill_refund` SR 0,35, L 0,7) | Un retour marqué rend cette part de la recharge de l'Aller-retour, jamais sous le plancher de 1 s |
+| Demain-9 | Passif | Temps rendu (`return_reserve` R 1, É 2) | Un retour marqué remplit la réserve de Temps volé (épique : réserve ×1,5), au plus toutes les 3,6 s (`passive.return_reserve_icd`) |
+| Demain-9 | Ultime | Trois temps (L, effet `echo_marks`) | Échos +50 %, ils marquent leurs cibles ; le dernier recharge l'Aller-retour |
+
+Correctif : le Sablier Fêlé respecte le plancher de recharge du héros (Demain-9 : 1 s).
+
 **Augments par kit (2026-11-12).** Chaque héros a au moins un augment par pièce de son kit (règle 8), sauf le passif
 de Sévère, qui n'existe pas encore. Audit et relectures : `design/audits/heros-2026-11-12/`. Les valeurs sont dans
 `assets/data/loot_items.json` (cartes), `stats.json` (bornes) et la fiche du héros (effets).

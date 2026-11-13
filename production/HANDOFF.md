@@ -12,6 +12,17 @@
 
 ## Fait
 
+- 2026-11-13 nuit (Claude, branche `claude/dev-2026-11-13`, PR #12 fusionnée dans `main`, contient la PR #1) :
+  **augments des 4 héros revus** (`design/audits/augments-2026-11-13/` : `revue.md`, `equilibrage.md`) : 9 cartes
+  retirées, 8 refaites, nouvelles cartes par kit (Tranche rouillée, Tempête de rouille L, Parade parfaite, Citadelle
+  chargée L, Braise contenue, Soufflet ardent, Chute ardente, Premier pas, Boucle temporelle, Temps rendu, Trois temps L) ;
+  **Cape du Dernier Souffle = Second souffle** (`special_params.last_breath`, recharge 30 kills) ; Sablier sous le
+  plancher de Demain-9 corrigé ; Dague Phase max 3. Code : `player.gd`, `roster_kit.gd`, `hero_kit.gd`, `boomerang.gd`.
+  **Écran du Forgeron refait** (`src/ui/forge_shop.gd`, `forge_shop_model.gd`, captures `forge-ecran-avant/apres-*`).
+  Modèle de durée des boss : rouille du Fantassin comptée. `data_version` 10. 1 131 tests verts.
+  À valider en jeu : Boucle temporelle L (forte), légendaires d'ultime (faibles ?), lisibilité du Second souffle,
+  textes de combo seulement dans le hub.
+
 - 2026-11-12 nuit, fin (Claude, branche `claude/2026-11-12-camera-et-volees`, PR #9, commits poussés) : **Sévère : un
   clic gauche = un croissant** (`severe_crescents.gd` > `next_step`, `cast`, `throw_side` ; finisher quand tous sont
   partis). **Base d'écran 1920×1080** (`project.godot`, fenêtre 1600×900) et réglage **Taille de l'interface**
@@ -136,6 +147,11 @@
   (`roster_kit.gd` > `severe_air_cast_begin`, `severe_plunge`, `severe_lift_fx`). Robe moins éclaircie (×1,1).
   627 tests verts, captures `production/qa/evidence/severe-arene-*-2026-11-12.png`.
 
+- 2026-11-12 (Claude, branche `claude/2026-11-12-workflow-bs-skills`) : workflow multi-agents « bs-* » ajouté dans `.claude/skills/`
+  (`bs-avance` = point d'entrée « avance », `bs-livraison` = branche/commits/PR, `bs-studio` + 15 équipes `bs-team-*`) ;
+  autorisations git/gh non destructives ajoutées dans `.claude/settings.json`. Livraison par PR (pas de push direct sur `main`).
+  `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
+
 ## En cours
 - 2026-11-12 nuit (Claude, branche `claude/dev-2026-11-12`, partie de `claude/2026-11-12-severe-astrale`) : fin des epics MVP
   (Héros & compétences, Écran d'amélioration, Sons & musique, Profil, Menus & hub, HUD 006-007) puis systèmes Vertical Slice
@@ -183,6 +199,8 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- 2026-11-13 (Claude, tâche de nuit) : le focus ci-dessous a été livré (voir « Fait » et
+  `production/daily-reports/2026-11-13.md`). Il reste en vigueur jusqu'au retour de Juan David en jeu.
 - **CONSIGNE DE JUAN DAVID POUR LA PROCHAINE TÂCHE QUOTIDIENNE (2026-11-13) — FOCUS UNIQUE, rien d'autre sauf contre-ordre :**
   1. **Augments de tous les héros** : revoir chaque augment existant (`loot_items.json`, cartes `hero` / `kit`), évaluer son
      utilité réelle en jeu, retirer ou refaire les faibles (ex. « Cape du Dernier Souffle », légendaire jugée « pas ouf »),
@@ -193,7 +211,7 @@
      en 1080p, moins d'infos à la fois, explication simple de comment l'utiliser), en GARDANT les PNG actuels de l'interface
      (`assets/ui/`, cadres et fonds). Présenter le Forgeron (qui il est, ce qu'il fait) en une phrase.
   Captures obligatoires avant / après depuis le jeu en 1600×900 et 1920×1080.
-- **À faire en priorité par la tâche de dev quotidienne (demande de Juan David, 2026-11-13)** : retravailler l'objet légendaire
+- **Fait le 2026-11-13 (Second souffle)** — ancienne demande : retravailler l'objet légendaire
   « Cape du Dernier Souffle » (`loot_items.json`, effet `last_breath` : une fois par partie, un coup mortel laisse à 1 PV
   avec 3 s d'invulnérabilité). Jugée « pas ouf » pour un légendaire : la rendre plus forte ou plus intéressante en jeu
   (ex. plusieurs déclenchements, onde de choc ou soin au déclenchement), en restant dans le budget légendaire (8 points).

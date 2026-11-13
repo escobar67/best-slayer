@@ -12,6 +12,7 @@ const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const HeroKit := preload("res://src/gameplay/player/hero_kit.gd")
 const KitBolts := preload("res://src/gameplay/player/kit_bolts.gd")
 const GUARD_ARMOR_SOURCE := "kit:blindage_reactif"
+const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 
 var player: CharacterBody3D
 var id: String
@@ -49,6 +50,10 @@ var guard_armor := 0.0
 var _crown_echo_in := -1.0
 var _crown_echo_dir := Vector3.FORWARD
 var _crown_scale := 1.0
+## Instant (horloge du kit) où Brèche a posé sa garde : fenêtre de l'augment « Parade parfaite ».
+var _guard_posed_at := -100.0
+## Instant à partir duquel « Temps rendu » peut de nouveau remplir la réserve de Temps volé.
+var _reserve_ready_at := 0.0
 
 
 func _init(owner: CharacterBody3D, hero_id: String, data: Dictionary) -> void:
@@ -118,9 +123,17 @@ func guard_multiplier() -> float:
 	return float(skill_data.get("guard_damage_mult", 0.25)) if guard_left > 0.0 else 1.0
 
 
-func store_impact(damage: float) -> void:
-	stored_impact = minf(stored_impact + damage * float(skill_data.get("impact_conversion", 2.0)),
-			float(skill_data.get("impact_cap", 32.0)) * player.stat("rempart_guard_mult"))
+func store_impact(damage: float, soft := false) -> void:
+	var cap: float = float(skill_data.get("impact_cap", 32.0)) * player.stat("rempart_guard_mult")
+	stored_impact = minf(stored_impact + damage * float(skill_data.get("impact_conversion", 2.0)), cap)
+	# Augment « Parade parfaite » : un vrai coup encaissé juste après la pose de la garde remplit le stock
+	if HeroKit.is_perfect_guard(_clock - _guard_posed_at, player.stat("perfect_guard_time"), soft) and stored_impact < cap:
+		stored_impact = cap
+		_guard_posed_at = -100.0
+		Fx.ring(player.get_parent(), player.global_position, 2.2, Color(1.0, 0.93, 0.7, 0.95), 0.3)
+		Fx.nova(player.get_parent(), player.global_position, 2.0, Color(accent, 0.9), 6, 0.2)
+		player.add_shake(0.35)
+		player.combo_cue.emit("perfect_guard")
 	var gained := HeroKit.guard_armor_after(guard_armor, float(skill_data.get("guard_armor_step", 0.0)),
 			float(skill_data.get("guard_armor_cap", 0.0)), player.stat("guard_armor_add"))
 	if gained > guard_armor:
@@ -154,11 +167,13 @@ func use_skill(direction: Vector3) -> void:
 			else:
 				stored_impact = 0.0
 				guard_left = float(skill_data.get("guard_time", 1.35))
+				_guard_posed_at = _clock
 				Fx.ring(player.get_parent(), player.global_position, 1.55, Color(accent, 0.8))
 				Audio.play("breche_garde", player.global_position)
 		"severe":
 			_zone = _ground_ahead(direction * float(skill_data.get("range", 4.7)))
-			_zone_left = int(skill_data.get("pulses", 3))
+			# Augment « Soufflet ardent » : pulsations en plus
+			_zone_left = int(skill_data.get("pulses", 3)) + roundi(player.stat("braise_pulses_add"))
 			_pulse_in = 0.0
 			_show_seal()
 			Audio.play("severe_braise", player.global_position)
@@ -169,7 +184,9 @@ func use_skill(direction: Vector3) -> void:
 				_anchor = player.global_position
 				return_left = _anchor_duration()
 				_show_anchor()
+				var outbound_from := player.global_position
 				_step(direction * float(skill_data.get("range", 4.8)))
+				_mark_outbound(outbound_from, player.global_position)
 				Audio.play("demain_dash", player.global_position)
 
 
@@ -183,7 +200,7 @@ func tick(delta: float) -> void:
 		if _crown_echo_in < 0.0:
 			_release_crown_echo()
 	if id == "demain_9":
-		_heal_reserve = minf(float(_runner_passive["heal_capacity"]), _heal_reserve + delta * float(_runner_passive["heal_regen"]))
+		_heal_reserve = minf(_heal_capacity(), _heal_reserve + delta * float(_runner_passive["heal_regen"]))
 	_mark_sweep_in -= delta
 	if _mark_sweep_in <= 0.0:
 		_mark_sweep_in = 1.0
@@ -225,7 +242,18 @@ func tick(delta: float) -> void:
 		if _echo_left <= 0.0:
 			_echo_left = float(ultimate_data.get("echo_interval", 0.16))
 			var echo: Vector3 = _echoes.pop_front()
-			_area(echo, float(ultimate_data.get("radius", 1.65)), _echo_damage * player.stat("echo_damage_mult"), "echo")
+			var echo_marks: bool = player.special_count("echo_marks") > 0
+			var echo_damage: float = _echo_damage * player.stat("echo_damage_mult")
+			if echo_marks:
+				echo_damage *= 1.0 + ItemDB.special_param("echo_marks", "damage_bonus", 0.5)
+			var touched := _area(echo, float(ultimate_data.get("radius", 1.65)), echo_damage, "echo")
+			# Légendaire « Trois temps » : chaque écho marque ses cibles ; le dernier recharge l'Aller-retour
+			if echo_marks:
+				for enemy: Node3D in touched:
+					_mark(enemy)
+				if _echoes.is_empty():
+					player.reset_skill_cooldown()
+					Fx.ring(player.get_parent(), player.global_position, 1.2, Color(accent, 0.9), 0.25)
 
 
 func on_melee_hit(target: Node3D, finisher: bool) -> void:
@@ -272,17 +300,29 @@ func severe_plunge() -> int:
 		if Combat.hit(enemy, float(cfg.get("damage", 28.0)), center, float(cfg.get("knockback", 14.0)),
 				player._hero_opts({"tag": "plunge", "type": "feu", "area": true})) > 0:
 			hits += 1
-	_detonate_braise_at(center)
+	# Augment « Chute ardente » : l'onde aérienne fait détoner le sceau à toute distance et rend de la recharge
+	var air_detonate: bool = player.stat("air_detonate") > 0.0
+	if air_detonate and _zone_left > 0:
+		player.cut_skill_cooldown(float(cfg.get("seal_refund", 1.0)))
+		Fx.beam(player.get_parent(), center + Vector3.UP * 0.3, _zone + Vector3.UP * 0.3, Color(1.0, 0.5, 0.15), 0.3, 0.25)
+	_detonate_braise_at(center, air_detonate)
 	return hits
 
 
-func _detonate_braise_at(point: Vector3) -> void:
-	if _zone_left <= 0 or point.distance_to(_zone) > _braise_radius():
+func _detonate_braise_at(point: Vector3, any_range := false) -> void:
+	if _zone_left <= 0 or (not any_range and point.distance_to(_zone) > _braise_radius()):
 		return
+	var pulses_left := _zone_left
 	_zone_left = 0
 	_clear_seal()
+	# Augment « Braise contenue » : les pulsations restantes ne sont plus perdues, elles s'ajoutent à la détonation
+	var contained: float = player.stat("seal_contained_mult")
+	var bonus := HeroKit.contained_seal_bonus(pulses_left, float(skill_data.get("damage", 12.0)), contained)
 	_area(_zone, _braise_radius() + float(skill_data.get("detonation_radius_bonus", 0.5)),
-		float(skill_data.get("detonation_damage", 26.0)) * player.stat("braise_detonation_mult"), "detonation_braise")
+		float(skill_data.get("detonation_damage", 26.0)) * player.stat("braise_detonation_mult") + bonus, "detonation_braise")
+	if contained > 0.0:
+		for i in pulses_left:
+			_launch_embers()
 	Audio.play("severe_couronne", _zone)
 
 
@@ -300,6 +340,10 @@ func ultimate(direction: Vector3) -> void:
 	var reach := float(ultimate_data.get("distance", 6.0))
 	match id:
 		"breche":
+			# Légendaire « Citadelle chargée » : le stock de garde s'ajoute à la vague (× `citadel_stock_mult`),
+			# puis Brèche reste en garde un instant pour encaisser la riposte (stock du prochain lancer)
+			var charged: float = player.stat("citadel_stock_mult")
+			damage += stored_impact * charged
 			guard_left = 0.0
 			stored_impact = 0.0
 			_start_wave(_floor_point(player.global_position), reach * player.stat("seisme_radius_mult"),
@@ -307,6 +351,10 @@ func ultimate(direction: Vector3) -> void:
 					"damage": damage, "knockback": float(ultimate_data["knockback"]),
 					"tag": "citadelle", "skill": true,
 				}, 1.0)
+			if charged > 0.0:
+				guard_left = float(ultimate_data.get("charged_guard_time", 1.2))
+				_guard_posed_at = _clock
+				Fx.ring(player.get_parent(), player.global_position, 1.55, Color(accent, 0.8))
 			Audio.play("boss_slam", player.global_position)
 			Audio.play("breche_lance", player.global_position)
 			player.add_shake(1.0)
@@ -326,6 +374,33 @@ func ultimate(direction: Vector3) -> void:
 			_echo_left = float(ultimate_data.get("echo_delay", 0.35))
 			_step_in = 0.0
 			Audio.play("demain_echo", player.global_position)
+
+
+## Réserve de soin de Temps volé : capacité de base, +`reserve_bonus_per_level` par niveau de « Temps rendu » au-delà
+## du premier (épique : réserve ×1,5).
+func _heal_capacity() -> float:
+	var level: float = player.stat("return_reserve")
+	var bonus := maxf(level - 1.0, 0.0) * float(_runner_passive.get("reserve_bonus_per_level", 0.5))
+	return float(_runner_passive.get("heal_capacity", 0.0)) * (1.0 + bonus)
+
+
+## Pose la marque de Demain-9 (bonus du retour) sur `enemy`, pour `skill.mark_time` s.
+func _mark(enemy: Node3D) -> void:
+	_marks[enemy.get_instance_id()] = _clock + float(skill_data.get("mark_time", 3.0))
+	Fx.ring(player.get_parent(), enemy.global_position, 0.55, Color(accent, 0.85), 0.2)
+
+
+## Augment « Premier pas » : l'aller marque les ennemis traversés ; niveau 2 (épique) leur inflige aussi
+## `skill.outbound_damage_ratio` des dégâts du retour.
+func _mark_outbound(start: Vector3, finish: Vector3) -> void:
+	var level: int = roundi(player.stat("outbound_mark"))
+	if level <= 0 or start.distance_squared_to(finish) <= 0.01:
+		return
+	for enemy in HitQuery.sweep(player.get_world_3d(), start + Vector3.UP * 0.9,
+			finish + Vector3.UP * 0.9, 0.85, HitQuery.LAYER_ENEMY, [player]):
+		_mark(enemy)
+		if level >= 2:
+			_hit(enemy, float(skill_data.get("damage", 23.0)) * float(skill_data.get("outbound_damage_ratio", 0.5)), start, "aller")
 
 
 func runner_heal(packet: RefCounted, target: Node3D) -> void:
@@ -413,7 +488,8 @@ func reset() -> void:
 	bolts.clear()
 	_crown_echo_in = -1.0
 	_crown_scale = 1.0
-	_heal_reserve = float(_runner_passive.get("heal_capacity", 0.0))
+	_heal_reserve = _heal_capacity()
+	_reserve_ready_at = 0.0
 	guard_left = 0.0
 	stored_impact = 0.0
 	return_left = 0.0
@@ -458,6 +534,16 @@ func _return_to_anchor() -> void:
 			marked_hit = true
 	if marked_hit:
 		player.refund_dash_cooldown(player.stat("runner_dash_refund"))
+		# Augment « Boucle temporelle » : le retour marqué rend une part de la recharge de l'Aller-retour
+		var loop: float = player.stat("return_skill_refund")
+		if loop > 0.0:
+			player.refund_skill_cooldown(loop)
+		# Augment « Temps rendu » : le retour marqué remplit la réserve de Temps volé
+		# (au plus une fois toutes les `passive.return_reserve_icd` s : pas de soin sans fin avec Boucle temporelle)
+		if player.stat("return_reserve") > 0.0 and _clock >= _reserve_ready_at:
+			_heal_reserve = _heal_capacity()
+			_reserve_ready_at = _clock + float(_runner_passive.get("return_reserve_icd", 3.6))
+			Fx.ring(player.get_parent(), finish, 1.0, Color(accent, 0.85), 0.25)
 
 
 func _step(offset: Vector3) -> void:
@@ -669,10 +755,14 @@ func _floor_point(point: Vector3) -> Vector3:
 	return player.get_world_3d().direct_space_state.intersect_ray(ray).get("position", point)
 
 
-func _area(center: Vector3, radius: float, damage: float, tag: String) -> void:
+## Zone de compétence : renvoie les ennemis effectivement touchés.
+func _area(center: Vector3, radius: float, damage: float, tag: String) -> Array[Node3D]:
 	Fx.ring(player.get_parent(), center, radius, Color(accent, 0.85), 0.42)
+	var touched: Array[Node3D] = []
 	for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
-		_hit(enemy, damage, center, tag)
+		if _hit(enemy, damage, center, tag) > 0:
+			touched.append(enemy)
+	return touched
 
 
 func _hit(enemy: Node3D, damage: float, origin: Vector3, tag: String) -> int:

@@ -215,45 +215,15 @@ msgstr "Ultime"
 msgid "tag.kit_passive"
 msgstr "Passif"
 
-# Forge de l'arme (refonte 2026-11-12) : voies par héros, effets « avant → après ».
-msgid "forge.title"
-msgstr "VULCAIN 2.0"
-
-msgid "forge.balance"
-msgstr "%d or  ·  %d ferrite  ·  %d os"
-
-msgid "forge.weapon"
-msgstr "%s  ·  rang %d / %d"
-
+# Forge de l'arme (refonte 2026-11-12) : textes encore utilisés par l'écran du Forgeron.
 msgid "forge.materials"
-msgstr "Ferrite : Élites, boss et parfois les ennemis  ·  Os de rouille : %s"
+msgstr "Ferrite : élites, boss, parfois les ennemis  ·  Os de rouille : %s"
 
 msgid "forge.bones_tranche"
 msgstr "vagues 4 et 6"
 
 msgid "forge.bones_complete"
 msgstr "boss intermédiaires"
-
-msgid "forge.tracks_title"
-msgstr "Forger l’arme — chaque achat monte une voie d’un rang"
-
-msgid "forge.track"
-msgstr "%s  ·  rang %d / %d  ·  %d or + %d ferrite"
-
-msgid "forge.track_max"
-msgstr "%s  ·  rang %d / %d  ·  maximum"
-
-msgid "forge.preview"
-msgstr "%s : %s → %s"
-
-msgid "forge.mutations_title"
-msgstr "Mutations (or + os de rouille)"
-
-msgid "forge.mutation"
-msgstr "%s  ·  %d or + %d os"
-
-msgid "forge.mutation_active"
-msgstr "%s  ·  active"
 
 msgid "forge.prompt"
 msgstr "[%s / %s] Forgeron"
@@ -264,8 +234,75 @@ msgstr "Arme améliorée."
 msgid "forge.mutated"
 msgstr "Mutation appliquée."
 
+# Forgeron (refonte 2026-11-13) : écran présenté, mode d'emploi, cartes de voie, mutations secondaires.
+msgid "forge.screen_title"
+msgstr "Le Forgeron"
+
+msgid "forge.intro"
+msgstr "Vulcain 2.0, l’automate forgeron de la Cour, renforce ton arme. La version 1 a fondu."
+
+msgid "forge.step_choose"
+msgstr "Choisis une amélioration"
+
+msgid "forge.step_pay"
+msgstr "Paie en or et en ferrite"
+
+msgid "forge.step_apply"
+msgstr "Elle s’applique tout de suite"
+
+msgid "forge.weapon_rank"
+msgstr "%s — rang %d / %d"
+
+msgid "forge.track_rank"
+msgstr "Rang %d / %d"
+
+msgid "forge.forge_button"
+msgstr "Forger  ·  %s"
+
+msgid "forge.mutate_button"
+msgstr "Muter  ·  %s"
+
+msgid "forge.cost_gold"
+msgstr "%d or"
+
+msgid "forge.cost_ferrite"
+msgstr "%d ferrite"
+
+msgid "forge.cost_bones"
+msgstr "%d os"
+
+msgid "forge.cost_separator"
+msgstr "  ·  "
+
+msgid "forge.mastered"
+msgstr "Maîtrisée"
+
+msgid "forge.mutations_header"
+msgstr "Mutations"
+
+msgid "forge.mutations_locked"
+msgstr "Se débloquent au rang %d de l’arme (ton arme est au rang %d)."
+
+msgid "forge.mutations_next"
+msgstr "La suivante se débloque au rang %d de l’arme (rang actuel : %d)."
+
+msgid "forge.mutations_open"
+msgstr "Un bonus permanent de plus, payé en or et en os de rouille."
+
+msgid "forge.mutations_done"
+msgstr "Toutes les mutations sont actives."
+
+msgid "forge.mutation_on"
+msgstr "Active"
+
+msgid "forge.mutation_requires"
+msgstr "Rang %d de l’arme requis"
+
 msgid "forge.resume"
 msgstr "Reprendre la partie"
+
+msgid "forge.resume_hint"
+msgstr "Échap ou %s"
 
 msgid "menu.new_game"
 msgstr "Lancer une partie"
@@ -299,3 +336,32 @@ msgstr "Taille de l'interface"
 
 msgid "forge.no_effect"
 msgstr "Sans effet : déjà au maximum"
+
+# Augments revus (2026-11-13)
+msgid "sheet.recall_marks"
+msgstr "Marques posées par le coup armé"
+
+msgid "sheet.perfect_guard"
+msgstr "Fenêtre de parade parfaite"
+
+msgid "sheet.citadel_stock"
+msgstr "Stock de garde ajouté à la Citadelle"
+
+msgid "sheet.seal_pulses"
+msgstr "Pulsations du Sceau de braise"
+
+msgid "sheet.seal_contained"
+msgstr "Pulsations gardées à la détonation"
+
+msgid "sheet.loop_refund"
+msgstr "Recharge de l'Aller-retour rendue au retour marqué"
+
+msgid "cue.perfect_guard"
+msgstr "PARADE PARFAITE  ·  stock plein"
+
+msgid "cue.second_wind"
+msgstr "SECOND SOUFFLE  ·  frappe pour te soigner"
+
+msgid "cue.second_wind_ready"
+msgstr "CAPE DU DERNIER SOUFFLE PRÊTE"
+

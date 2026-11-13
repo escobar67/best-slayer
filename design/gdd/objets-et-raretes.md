@@ -193,10 +193,19 @@ Le catalogue courant est dans `assets/data/loot_items.json`. Une offre contient 
 | Boomerang Jumeau | super rare | effet `twin_boomerang` | 3 | 3 |
 | Finisher Explosif | épique | effet `finisher_blast` | — | 5 |
 | Cœur de Réacteur Maudit | épique | `damage` **mult ×1,5** ; `max_health` flat −30 | 1 | 4,25 |
-| Cape du Dernier Souffle | légendaire | effet `last_breath` | 1 | 8 |
+| Cape du Dernier Souffle | légendaire | effet `last_breath` (« Second souffle », refait le 2026-11-13) | 1 | 8 |
 | Sablier Fêlé | légendaire | effet `hourglass` | **1** (était 2) | 8 |
 
 Le champ `special` devient `effect` ; les paramètres restent dans `special_params`.
+
+**Cape du Dernier Souffle — Second souffle (2026-11-13, demande de Juan David : « pas ouf »).** Avant : une fois par
+partie, 1 PV et 3 s d'invulnérabilité. Maintenant (`special_params.last_breath`) : un coup mortel laisse à 1 PV,
+`invuln` 1,5 s, une onde repousse les ennemis à `burst_radius` 4 m (`burst_damage` 15, `burst_knockback` 16), puis
+`riposte_time` 4 s pendant lesquelles chaque coup porté soigne `riposte_heal` 60 % des dégâts infligés, plafond
+`riposte_heal_cap` 50 % des PV max. La cape se réarme après `recharge_kills` 30 kills (l'éclair doré et le texte
+« Cape prête » le signalent). Décision créée : au moment critique, fuir à 1 PV ou plonger dans la mêlée pour remonter.
+Une ancienne suspension « cape utilisée » reprend avec 30 kills à faire. Revue : `design/audits/augments-2026-11-13/`.
+Dague Phase : `max_stacks` 3 (s'empilait sans limite).
 
 > **Implémenté le 2026-11-09** : valeurs F5 appliquées (Frénésie, Œil du Chasseur, Cœur de Réacteur en couche `mult` via la clé `damage_mult_x`, Sablier `max_stacks` 1) ; budget F3 et générateur F4 dans `src/gameplay/items/item_budget.gd` et `item_database.gd` (`tests/unit/progression/item_budget_test.gd`). Plaques de Blindage exemptée du budget en attendant la décision (Open Questions 1). Écarts : le champ reste `special` ; l'id des Uniques reste `unique_<n>` et les noms ne sont pas encore tirés sans remise.
 

@@ -67,7 +67,8 @@
 		"gain_per_5_damage_taken": 1.0,
 		"tags": [
 			"citadelle"
-		]
+		],
+		"charged_guard_time": 1.2
 	},
 	"passive": {
 		"name": "Acier résonant",
