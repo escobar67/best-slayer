@@ -2,6 +2,12 @@ extends Node3D
 
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
+const GameData := preload("res://src/core/game_data.gd")
+## Audit 2026-11-13 : une lumière dynamique par orbe coûtait cher quand plusieurs Tireurs tirent ensemble ; seules
+## les `projectile_lights_max` premières orbes en portent une (`feedback.json` > `readability`), et les sphères de
+## même taille partagent leur maillage.
+static var _lights_alive := 0
+static var _spheres := {}
 ## Orbe tiré par un Tireur. Un coup d'épée du joueur le RENVOIE (vitesse x1,8, dégâts x2).
 
 var direction := Vector3.FORWARD
@@ -34,10 +40,7 @@ func _ready() -> void:
 	add_to_group("enemy_projectile")
 	_player = get_tree().get_first_node_in_group("player") as Node3D
 	var mesh_instance := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = size
-	sphere.height = size * 2.0
-	mesh_instance.mesh = sphere
+	mesh_instance.mesh = _sphere(size)
 	_mat = StandardMaterial3D.new()
 	_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_mat.albedo_color = Color(0.45, 1.0, 0.35)
@@ -56,13 +59,30 @@ func _ready() -> void:
 	hb_shape.shape = hb_sphere
 	hurtbox.add_child(hb_shape)
 	add_child(hurtbox)
-	_light = OmniLight3D.new()
-	_light.light_color = _mat.albedo_color
-	_light.light_energy = 1.5
-	_light.omni_range = 3.0 * maxf(size / 0.28, 1.0)
-	add_child(_light)
+	if _lights_alive < _lights_max():
+		_light = OmniLight3D.new()
+		_light.light_color = _mat.albedo_color
+		_light.light_energy = 1.5
+		_light.omni_range = 3.0 * maxf(size / 0.28, 1.0)
+		add_child(_light)
+		_lights_alive += 1
+		_light.tree_exited.connect(func() -> void: _lights_alive = maxi(_lights_alive - 1, 0), CONNECT_ONE_SHOT)
 	if hits_to_reflect > 1:
 		_make_reflect_meter()
+
+
+static func _lights_max() -> int:
+	return int((GameData.get_domain("feedback").get("readability", {}) as Dictionary).get("projectile_lights_max", 8))
+
+
+static func _sphere(radius: float) -> SphereMesh:
+	var key := snappedf(radius, 0.01)
+	if not _spheres.has(key):
+		var sphere := SphereMesh.new()
+		sphere.radius = radius
+		sphere.height = radius * 2.0
+		_spheres[key] = sphere
+	return _spheres[key]
 
 
 func _physics_process(delta: float) -> void:
@@ -135,7 +155,8 @@ func reflect(new_direction: Vector3) -> void:
 	damage = reflect_damage if reflect_damage > 0.0 else damage * reflect_damage_mult
 	lifetime = 3.0
 	_mat.albedo_color = Color(1.0, 0.85, 0.3)
-	_light.light_color = _mat.albedo_color
+	if _light != null:
+		_light.light_color = _mat.albedo_color
 
 
 func _make_reflect_meter() -> void:

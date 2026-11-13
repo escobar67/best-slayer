@@ -36,7 +36,9 @@ func take_all() -> int:
 	return n
 
 
-func _process(delta: float) -> void:
+## Durée des marques comptée au tick de simulation (60 Hz), pas à l'image affichée (audit 2026-11-13) : l'arrachement
+## par la lame en dépend, il ne doit pas changer avec la fréquence d'images.
+func _physics_process(delta: float) -> void:
 	if count <= 0:
 		return
 	_left -= delta

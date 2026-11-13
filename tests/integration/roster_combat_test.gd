@@ -421,7 +421,7 @@ func test_hero_dash_profiles_are_distinct() -> void:
 	var hero = scene[0]
 	assert_float(hero.dash_speed).is_equal(30.0)
 	assert_float(hero._dash_attack_cfg.hit_radius).is_equal(0.9)
-	assert_int(hero._dash_attack_cfg.recover_ticks).is_equal(4)
+	assert_int(int(hero._dash_attack_cfg.recover_ticks)).is_equal(4)   # lu dans demain_9.json (nombres JSON = flottants)
 
 
 ## Sévère lévite : l'élévation monte moins vite qu'un saut et la chute est plafonnée (données `levitation`).

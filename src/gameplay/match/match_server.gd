@@ -264,7 +264,8 @@ func _on_hero_died(hero: Node3D) -> void:
 	if is_over():
 		return
 	hero_died.emit(hero)
-	if MatchMath.can_respawn_solo(respawns_used) and respawns_used < respawns_total():
+	# Le nombre de vies vient de la difficulté (`solo_respawns`) ; plus de plafond fixe à 2 (audit 2026-11-13)
+	if respawns_used < respawns_total():
 		respawns_used += 1
 		_respawn_hero = hero
 		_respawn_ticks = int(round(float(cfg.get("respawn_delay", 3.0)) * TICKS_PER_SECOND))

@@ -5,6 +5,7 @@ extends RefCounted
 ## (les murs invisibles de la scène gardent les joueurs dans l'aire de jeu).
 
 const Toon := preload("res://src/core/toon.gd")
+const StaticBatch := preload("res://src/core/static_batch.gd")
 
 const HALF := 30.5          # demi-côté de l'aire de jeu (murs de collision)
 const BAY := 7.625          # largeur d'une travée (8 travées par côté)
@@ -40,6 +41,8 @@ func build(arena: Node) -> void:
 	for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		_corner(Vector3(c.x * (HALF + 1.5), 0.0, c.y * (HALF + 1.5)))
 	_castle()
+	# Un maillage par matériau et par côté au lieu de ~1 100 boîtes et cylindres (appels de dessin, ADR-0012)
+	StaticBatch.merge(root)
 
 
 func _mat(col: Color, metal: float, rough: float) -> StandardMaterial3D:

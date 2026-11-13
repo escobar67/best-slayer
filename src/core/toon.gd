@@ -47,6 +47,12 @@ static func stylize(root: Node, opts: Dictionary = {}) -> Array[BaseMaterial3D]:
 			stylize_material(mat, opts if not emissive else _merge(opts, {"outline": 0.0, "brightness": 1.0}))
 			mi.set_surface_override_material(i, mat)
 			if not emissive:
+				# Émission activée dès maintenant, éteinte (audit 2026-11-13) : le premier flash de dégâts ne change
+				# plus la variante du shader, donc plus de compilation au premier coup reçu
+				if not mat.emission_enabled:
+					mat.emission_enabled = true
+					mat.emission = Color.BLACK
+					mat.emission_energy_multiplier = 0.0
 				out.append(mat)
 	return out
 

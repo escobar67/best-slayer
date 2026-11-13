@@ -210,19 +210,13 @@ func _ready() -> void:
 	_load_hero()
 	_ult.changed.connect(func(value: float, maximum: float) -> void: ultimate_changed.emit(value, maximum))
 	_ult.filled.connect(func() -> void: _flash(Color(1.0, 0.6, 0.15)))
-	match hero_id:
-		"breche":
-			_ram_cfg = hero.get("dash", {})
-			dash_speed = float(_ram_cfg["speed"])
-			dash_ticks = int(_ram_cfg["ticks"])
-		"severe":
-			dash_speed = 21.0
-			dash_ticks = 9
-			_dash_attack_cfg.merge({"damage": 20.0, "knockback": 7.0, "strike_speed": 20.0, "strike_ticks": 9, "hit_radius": 1.6, "recover_ticks": 7}, true)
-		"demain_9":
-			dash_speed = 30.0
-			dash_ticks = 10
-			_dash_attack_cfg.merge({"knockback": 4.0, "strike_speed": 34.0, "strike_ticks": 10, "hit_radius": 0.9, "recover_ticks": 4}, true)
+	# Dash propre au héros (fiche JSON > dash) ; l'attaque en dash vient de la fiche (> dash_attack, fusionnée au chargement)
+	var hero_dash: Dictionary = hero.get("dash", {})
+	if hero_dash.has("speed"):
+		dash_speed = float(hero_dash["speed"])
+		dash_ticks = int(hero_dash.get("ticks", dash_ticks))
+	if hero_id == "breche":
+		_ram_cfg = hero_dash
 	var model := get_node_or_null("Body/Model")
 	if hero_id != "fantassin":
 		_roster_kit = RosterKit.new(self, hero_id, hero)
@@ -1289,11 +1283,12 @@ static func _sec_to_ticks(seconds: float) -> int:
 func _die() -> void:
 	_dead = true
 	_air_cast_left = 0
+	# Tous les héros (audit 2026-11-13) : tué en pleine plongée, le héros réapparaissait en frappant le sol
+	_plunging = false
+	_plunge_recover = 0
 	if hero_id == "breche":
 		is_dashing = false
 		_ram_armed = false
-		_plunging = false
-		_plunge_recover = 0
 		_cancel_attack()
 	if _roster_kit:
 		_roster_kit.reset()
@@ -1685,6 +1680,8 @@ func _load_hero() -> void:
 	hero = GameData.get_domain("hero_%s" % hero_id)
 	if hero.is_empty():
 		return
+	if hero_id == "fantassin":
+		BoomerangScript.prewarm()   # audit 2026-11-13 : le premier lancer lisait le modèle des lames (≈ 29 ms)
 	var st: Dictionary = hero.get("stats", {})
 	max_health = float(st.get("max_health", max_health))
 	move_speed = float(st.get("move_speed", move_speed))

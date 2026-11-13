@@ -183,5 +183,18 @@
     "thickness": 0.026,
     "curve": 0.045,
     "jag": 0.35
+  },
+  "dash": {
+    "_doc": "Glissade de Sévère (valeurs sorties du code par l'audit du 2026-11-13, inchangées).",
+    "speed": 21.0,
+    "ticks": 9
+  },
+  "dash_attack": {
+    "damage": 20.0,
+    "knockback": 7.0,
+    "strike_speed": 20.0,
+    "strike_ticks": 9,
+    "hit_radius": 1.6,
+    "recover_ticks": 7
   }
 }

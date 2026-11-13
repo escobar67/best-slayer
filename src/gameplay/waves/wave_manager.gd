@@ -14,6 +14,7 @@ const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
 const BossRules := preload("res://src/gameplay/bosses/boss_rules.gd")
 const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
+const EnemyShapes := preload("res://src/gameplay/enemies/enemy_shapes.gd")
 const LootPickup := preload("res://src/gameplay/economy/loot_pickup.gd")
 const EventDirector := preload("res://src/gameplay/events/event_director.gd")
 
@@ -73,6 +74,8 @@ var defeat_reason: String:
 var current_wave := 0
 var current_special := ""
 var boss: Node3D
+## Scènes de boss déjà obtenues (gardées pour les boss suivants de la partie).
+var _boss_scenes := {}
 
 var _phase_time := 0.0
 var _queue: Array = []
@@ -94,6 +97,12 @@ var _next_wave_after_boss := false
 
 func _ready() -> void:
 	Combat.events().killed.connect(_on_combat_killed)
+	# Audit 2026-11-13 : modèles des ennemis chargés une fois au début, scènes des boss chargées en tâche de fond
+	# (le chargement d'un boss au moment où il apparaît figeait le jeu une fraction de seconde)
+	EnemyShapes.preload_models()
+	for path: String in BOSSES.values():
+		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_request(path)
 	var resume_data: Dictionary = MatchSettings.resume
 	if resume_data.has("difficulty"):
 		MatchSettings.difficulty = str(resume_data["difficulty"])   # reprise : la difficulté de la partie suspendue
@@ -108,6 +117,8 @@ func _ready() -> void:
 		server.name = "MatchServer"
 		get_parent().add_child.call_deferred(server)
 		await get_tree().process_frame
+		if not is_inside_tree():
+			return   # arène quittée pendant l'attente (retour au menu immédiat, tests)
 	server.start(mode, cfg, chosen_seed)
 	server.kills_changed.connect(func(k: int) -> void: kills_changed.emit(k))
 	server.respawns_changed.connect(func(n: int) -> void: lives_changed.emit(n))
@@ -509,6 +520,16 @@ func _start_final_boss() -> void:
 	_spawn_boss(boss_id, 1.0, 1.0)
 
 
+## Scène d'un boss : celle chargée en tâche de fond depuis le début de la partie si elle existe, sinon chargement direct.
+func _boss_scene(path: String) -> PackedScene:
+	if not _boss_scenes.has(path):
+		var scene: PackedScene = null
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			scene = ResourceLoader.load_threaded_get(path) as PackedScene
+		_boss_scenes[path] = scene if scene != null else load(path) as PackedScene
+	return _boss_scenes[path]
+
+
 func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1) -> void:
 	if not BOSSES.has(boss_id) or not ResourceLoader.exists(BOSSES[boss_id]):
 		push_error("Scène de boss introuvable : " + boss_id)
@@ -519,7 +540,7 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1
 		events.call("clear", "boss")   # jamais d'événement pendant un boss (R4, CA-02)
 	_cancel_spawns()
 	_enter(Phase.BOSS)
-	var scene := load(BOSSES[boss_id]) as PackedScene
+	var scene := _boss_scene(BOSSES[boss_id])
 	# Mutateur Double Boss : plusieurs boss, chacun à PV réduits (crochets boss_count, boss_health_mult)
 	var twins := maxi(int(server.mutator_hook("boss_count", 1.0)), 1) - 1
 	if twins > 0:

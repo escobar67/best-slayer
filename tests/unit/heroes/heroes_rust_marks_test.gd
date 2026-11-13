@@ -24,9 +24,9 @@ func test_fourth_hit_does_not_exceed_three_marks() -> void:
 func test_one_mark_expires_after_four_seconds_without_hit() -> void:
 	var m := _marks()
 	m.add_mark(3)
-	m._process(3.9)
+	m._physics_process(3.9)
 	assert_int(m.count).is_equal(1)
-	m._process(0.2)
+	m._physics_process(0.2)
 	assert_int(m.count).is_equal(0)
 	assert_bool(m.visible).is_false()
 
@@ -34,9 +34,9 @@ func test_one_mark_expires_after_four_seconds_without_hit() -> void:
 func test_new_hit_refreshes_duration() -> void:
 	var m := _marks()
 	m.add_mark(3)
-	m._process(3.0)
+	m._physics_process(3.0)
 	m.add_mark(3)
-	m._process(3.0)
+	m._physics_process(3.0)
 	assert_int(m.count).is_equal(2)
 
 

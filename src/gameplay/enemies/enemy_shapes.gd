@@ -18,6 +18,22 @@ const MODELS := {
 	"petard": "res://assets/models/enemies/enm_petard.glb",
 }
 const Motion := preload("res://src/gameplay/enemies/enemy_motion.gd")
+## Scènes des modèles gardées en mémoire (audit du 2026-11-13) : sans référence, Godot libère le GLB dès qu'il est
+## instancié et le relit à chaque apparition (2 à 11 ms par ennemi, une vague en fait apparaître plusieurs à la fois).
+static var _scenes := {}
+
+
+## Scène du modèle de `id` (chargée une fois), ou null si absente.
+static func model_scene(id: String) -> PackedScene:
+	if not _scenes.has(id):
+		_scenes[id] = load(MODELS[id]) as PackedScene if MODELS.has(id) and ResourceLoader.exists(MODELS[id]) else null
+	return _scenes[id]
+
+
+## Charge à l'avance les quatre modèles (début de partie), pour que la première vague ne saccade pas.
+static func preload_models() -> void:
+	for id: String in MODELS:
+		model_scene(id)
 
 
 ## Habille l'ennemi. Renvoie les matériaux du modèle 3D (flash, alerte, Élite), vide si silhouette en primitives.
@@ -26,7 +42,7 @@ static func decorate(enemy: Node3D, body_mat: BaseMaterial3D) -> Array:
 	if body == null:
 		return []
 	var id := str(enemy.get("enemy_id"))
-	if MODELS.has(id) and ResourceLoader.exists(MODELS[id]):
+	if model_scene(id) != null:
 		return _use_model(enemy, body, id)
 	var accent := StandardMaterial3D.new()
 	accent.albedo_color = Color(0.13, 0.12, 0.14)
@@ -57,7 +73,7 @@ static func _use_model(enemy: Node3D, body: Node3D, id: String) -> Array:
 	var motion := Motion.new()
 	motion.name = "Model"
 	body.add_child(motion)
-	var model := (load(MODELS[id]) as PackedScene).instantiate() as Node3D
+	var model := model_scene(id).instantiate() as Node3D
 	motion.add_child(model)
 	model.rotation.y = PI   # les modèles exportés regardent +Z ; l'avant des ennemis est −Z
 	motion.setup(enemy, id)

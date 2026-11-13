@@ -3,6 +3,7 @@ extends RefCounted
 
 const Rng := preload("res://src/core/rng.gd")
 const PILLAR_SHADER := preload("res://assets/shaders/fx_pillar.gdshader")
+const GameData := preload("res://src/core/game_data.gd")
 
 static func glow_material(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -14,15 +15,16 @@ static func glow_material(color: Color) -> StandardMaterial3D:
 
 ## Anneau qui s'élargit au sol (explosions, écho de dash, montée de niveau…)
 static func ring(parent: Node, pos: Vector3, radius: float, color: Color, duration := 0.3) -> void:
+	# Anneau bref = effet d'ambiance (coupé au-delà du plafond) ; anneau long = télégraphe, toujours affiché
+	if duration <= 0.36 and _over_cap():
+		return
 	var ring_mesh := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.88
-	torus.outer_radius = 1.0
-	ring_mesh.mesh = torus
+	ring_mesh.mesh = _shared_torus()
 	var mat := glow_material(color)
 	ring_mesh.material_override = mat
 	ring_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(ring_mesh)
+	_track(ring_mesh)
 	ring_mesh.global_position = pos + Vector3(0.0, 0.15, 0.0)
 	ring_mesh.scale = Vector3(0.2, 0.3, 0.2) * radius
 	var tween := ring_mesh.create_tween().set_parallel()
@@ -39,7 +41,7 @@ static func ring(parent: Node, pos: Vector3, radius: float, color: Color, durati
 ## `jag` règle la brisure : 1 = éclair (énergie, Faille), proche de 0 = trait de braise ou de lumière.
 static func beam(parent: Node, from: Vector3, to: Vector3, color: Color, duration := 0.18, jag := 1.0) -> void:
 	var length := from.distance_to(to)
-	if length < 0.05 or parent == null or not parent.is_inside_tree():
+	if length < 0.05 or parent == null or not parent.is_inside_tree() or _over_cap():
 		return
 	_n += 1
 	var dir := (to - from) / length
@@ -75,7 +77,7 @@ static func beam(parent: Node, from: Vector3, to: Vector3, color: Color, duratio
 ## Croix de deux rubans : lisible sous tous les angles de caméra.
 static func streak(parent: Node, from: Vector3, to: Vector3, color: Color, width := 0.03, duration := 0.16) -> void:
 	var length := from.distance_to(to)
-	if length < 0.02 or parent == null or not parent.is_inside_tree():
+	if length < 0.02 or parent == null or not parent.is_inside_tree() or _over_cap():
 		return
 	_n += 1
 	var dir := (to - from) / length
@@ -102,7 +104,7 @@ static func streak(parent: Node, from: Vector3, to: Vector3, color: Color, width
 ## Éclat d'impact au sol : halo bref + fissures lumineuses qui s'attardent (direction « Cour des Astres Morts »).
 ## Effet d'ambiance (priorité 4) : réduit ou coupé par le budget de lisibilité.
 static func impact(parent: Node, pos: Vector3, radius: float, color: Color, duration := 0.3) -> void:
-	if parent == null or not parent.is_inside_tree():
+	if parent == null or not parent.is_inside_tree() or _over_cap():
 		return
 	var scale := _budget(parent, duration * 2.0)
 	if scale <= 0.0:
@@ -110,15 +112,14 @@ static func impact(parent: Node, pos: Vector3, radius: float, color: Color, dura
 	_n += 1
 	# Halo
 	var glow := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.orientation = PlaneMesh.FACE_Y
-	glow.mesh = quad
+	glow.mesh = _shared_ground_quad()
 	var gm := _additive_material()
 	gm.albedo_texture = _radial_texture()
 	gm.albedo_color = Color(color.r, color.g, color.b, 0.55 * scale)
 	glow.material_override = gm
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(glow)
+	_track(glow)
 	glow.global_position = pos + Vector3(0.0, 0.07, 0.0)
 	glow.scale = Vector3.ONE * radius * 1.2
 	var gt := glow.create_tween().set_parallel()
@@ -164,14 +165,7 @@ static func pillar(parent: Node, pos: Vector3, color: Color, radius := 1.0, heig
 	if parent == null or not parent.is_inside_tree():
 		return
 	var node := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.85
-	cyl.bottom_radius = 1.0
-	cyl.height = 1.0
-	cyl.cap_top = false
-	cyl.cap_bottom = false
-	cyl.radial_segments = 20
-	node.mesh = cyl
+	node.mesh = _shared_pillar()
 	var mat := ShaderMaterial.new()
 	mat.shader = PILLAR_SHADER
 	mat.set_shader_parameter("color", Color(color.r, color.g, color.b, 0.6 * color.a))
@@ -199,11 +193,11 @@ static func nova(parent: Node, pos: Vector3, radius: float, color: Color, bolts 
 
 ## Bouffée de flamme : halo additif qui monte, rétrécit et s'éteint (traînée des croissants de Sévère).
 static func flame(parent: Node, pos: Vector3, color: Color, size := 0.4, duration := 0.32) -> void:
-	if parent == null or not parent.is_inside_tree():
+	if parent == null or not parent.is_inside_tree() or _over_cap():
 		return
 	_n += 1
 	var puff := MeshInstance3D.new()
-	puff.mesh = QuadMesh.new()
+	puff.mesh = _shared_quad()
 	var mat := _additive_material()
 	mat.albedo_texture = _radial_texture()
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
@@ -211,6 +205,7 @@ static func flame(parent: Node, pos: Vector3, color: Color, size := 0.4, duratio
 	puff.material_override = mat
 	puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(puff)
+	_track(puff)
 	puff.global_position = pos + Vector3((_h(_n, 6) - 0.5) * 0.12, 0.0, (_h(_n, 7) - 0.5) * 0.12)
 	puff.scale = Vector3.ONE * size * (0.8 + 0.5 * _h(_n, 8))
 	var tween := puff.create_tween().set_parallel()
@@ -224,6 +219,68 @@ static func flame(parent: Node, pos: Vector3, color: Color, size := 0.4, duratio
 
 static var _n := 0
 static var _radial: GradientTexture2D
+## Effets d'ambiance vivants et plafond (`feedback.json` > `readability.fx_max_alive`), audit du 2026-11-13 : sans
+## plafond, une grosse mêlée empilait des centaines de nœuds transparents (coût GPU et lisibilité).
+static var _alive := 0
+static var _cap := -1
+## Maillages partagés : la forme ne change jamais, seule l'échelle du nœud varie (avant : un maillage neuf par effet).
+static var _torus: TorusMesh
+static var _ground_quad: QuadMesh
+static var _quad: QuadMesh
+static var _pillar_mesh: CylinderMesh
+
+
+## Nombre d'effets d'ambiance vivants (tests, banc de mesure).
+static func alive_count() -> int:
+	return _alive
+
+
+static func _max_alive() -> int:
+	if _cap < 0:
+		_cap = int((GameData.get_domain("feedback").get("readability", {}) as Dictionary).get("fx_max_alive", 240))
+	return _cap
+
+
+static func _over_cap() -> bool:
+	return _alive >= _max_alive()
+
+
+static func _track(node: Node) -> void:
+	_alive += 1
+	node.tree_exited.connect(func() -> void: _alive = maxi(_alive - 1, 0), CONNECT_ONE_SHOT)
+
+
+static func _shared_torus() -> TorusMesh:
+	if _torus == null:
+		_torus = TorusMesh.new()
+		_torus.inner_radius = 0.88
+		_torus.outer_radius = 1.0
+	return _torus
+
+
+static func _shared_ground_quad() -> QuadMesh:
+	if _ground_quad == null:
+		_ground_quad = QuadMesh.new()
+		_ground_quad.orientation = PlaneMesh.FACE_Y
+	return _ground_quad
+
+
+static func _shared_quad() -> QuadMesh:
+	if _quad == null:
+		_quad = QuadMesh.new()
+	return _quad
+
+
+static func _shared_pillar() -> CylinderMesh:
+	if _pillar_mesh == null:
+		_pillar_mesh = CylinderMesh.new()
+		_pillar_mesh.top_radius = 0.85
+		_pillar_mesh.bottom_radius = 1.0
+		_pillar_mesh.height = 1.0
+		_pillar_mesh.cap_top = false
+		_pillar_mesh.cap_bottom = false
+		_pillar_mesh.radial_segments = 20
+	return _pillar_mesh
 
 
 ## Valeur pseudo-aléatoire stable dans [0, 1[ (hachage : aucun flux de hasard, ADR-0007).
@@ -248,6 +305,7 @@ static func _additive_node(parent: Node, mesh: Mesh) -> MeshInstance3D:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.top_level = true
 	parent.add_child(node)
+	_track(node)
 	node.global_transform = Transform3D.IDENTITY
 	return node
 

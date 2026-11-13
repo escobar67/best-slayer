@@ -67,4 +67,6 @@ static func hit(target: Object, base: float, from: Vector3, knockback := 0.0, op
 static func roll_crit(chance: float) -> bool:
 	if chance <= 0.0:
 		return false
-	return Rng.stream("combat").chance(chance)
+	# Hors partie (hub, Cour) ou hors serveur, il n'y a pas de flux : pas de critique plutôt qu'une erreur
+	var stream := Rng.stream("combat") if Rng.is_authority() and Rng.get_state() == Rng.State.SEEDED else null
+	return stream != null and stream.chance(chance)
