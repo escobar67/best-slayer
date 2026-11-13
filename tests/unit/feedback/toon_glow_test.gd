@@ -30,11 +30,10 @@ func _glow_material() -> StandardMaterial3D:
 	return mat
 
 
-func test_painted_glow_keeps_outline_and_lights_only_the_texture() -> void:
+func test_painted_glow_lights_only_the_texture() -> void:
 	var mats := Toon.stylize(_mesh_with(_glow_material()), {"outline": 0.01, "glow": GLOW})
 	assert_int(mats.size()).is_equal(1)
 	var mat: BaseMaterial3D = mats[0]
-	assert_object(mat.next_pass).is_not_null()
 	assert_bool(mat.emission == Color.BLACK).is_true()
 	assert_int(mat.emission_operator).is_equal(BaseMaterial3D.EMISSION_OP_ADD)
 	assert_float(mat.emission_energy_multiplier).is_equal_approx(REST_ENERGY * GLOW, 0.001)
@@ -76,3 +75,26 @@ func test_hero_look_blocks_only_use_known_positive_numbers() -> void:
 				continue
 			assert_bool(LOOK_KEYS.has(key)).override_failure_message("%s : clé de rendu inconnue « %s »" % [id, key]).is_true()
 			assert_float(float(look[key])).is_greater(0.0)
+
+
+## Régression (2026-11-13) : la coque de contour traversait les maillages des héros et dessinait des zones noires.
+## Rendu peint façon LoL voulu par Juan David : ni contour, ni aplats toon, même si l'option `outline` est demandée.
+func test_stylize_with_outline_option_adds_no_outline_and_no_toon_shading() -> void:
+	# Arrange
+	var mat := StandardMaterial3D.new()
+	# Act
+	Toon.stylize_material(mat, {"outline": 0.02})
+	# Assert
+	assert_object(mat.next_pass).is_null()
+	assert_int(mat.diffuse_mode).is_not_equal(BaseMaterial3D.DIFFUSE_TOON)
+	assert_int(mat.specular_mode).is_not_equal(BaseMaterial3D.SPECULAR_TOON)
+
+
+func test_stylize_removes_an_inherited_outline_pass() -> void:
+	# Arrange
+	var mat := StandardMaterial3D.new()
+	mat.next_pass = ShaderMaterial.new()
+	# Act
+	Toon.stylize_material(mat, {})
+	# Assert
+	assert_object(mat.next_pass).is_null()

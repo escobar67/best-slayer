@@ -114,8 +114,8 @@
 		"extension_width": 0.13
 	},
 	"look": {
-		"_doc": "Rendu du modèle (src/core/toon.gd) : brightness multiplie la texture, glow l'éclat des détails lumineux peints (texture d'émission), outline l'épaisseur du contour (m).",
-		"brightness": 1.35,
+		"_doc": "Rendu du modèle (src/core/toon.gd, rendu peint façon LoL, sans contour) : brightness multiplie la texture, glow l'éclat des détails lumineux peints (texture d'émission).",
+		"brightness": 1.15,
 		"glow": 1.7
 	}
 }

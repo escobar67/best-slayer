@@ -12,6 +12,14 @@
 
 ## Fait
 
+- 2026-11-13 soir (Claude, branche `claude/2026-11-13-rendu-heros`, PR #17) : **rendu des personnages façon League of
+  Legends** (décision de Juan David : il ne veut pas de rendu toon). `src/core/toon.gd` : Lambert enveloppé, reflets
+  discrets, léger liseré ; plus d'aplats toon ni de contour (l'option `outline` est ignorée, une passe héritée est retirée).
+  Les grosses zones noires des héros venaient de la coque de contour qui traversait les maillages générés. S'applique aussi
+  aux ennemis et au décor (même module). Fantassin `brightness` 1,35 → 1,15 ; `data_version` 12. Art bible §Matériaux à
+  jour. Captures avant / après : `production/qa/evidence/rendu-<héros>-{avant,apres}.png`
+  (`tools/qa/capture_rendu_heros.gd`). Suite 1143 / 1143 (Godot 4.7.2 Linux, cloud).
+
 - 2026-11-13 après-midi (Claude, branche `claude/2026-11-13-skills-savoir`) : **skills `bs-*` du dépôt alignés
   sur ceux du compte** (`.claude/skills/bs-avance`, `bs-livraison`, `bs-studio`, `bs-team-arene`, `bs-team-asset`,
   `bs-team-ennemi`, `bs-team-narratif`) : fusion faite par Claude seulement si la suite est verte, pauses non
@@ -233,6 +241,10 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **Sévère, suite du rendu** (diagnostic du 2026-11-13) : (1) ses animations (`build_severe.py`) ne baissent les bras
+  que de 36° à « Idle » → air de T-pose ; à refaire (bras le long du corps, mains devant) ; (2) les épines d'épaule
+  (`Epines`, PR #15) ne sont pas liées au squelette : à rattacher à l'os `Spine2` ; (3) marque et couture sur la joue
+  gauche venant de la texture repeinte (`reproject_reference.py`). Demander l'accord avant de toucher `assets/models/`.
 - 2026-11-13 (Claude, tâche de nuit) : le focus ci-dessous a été livré (voir « Fait » et
   `production/daily-reports/2026-11-13.md`). Il reste en vigueur jusqu'au retour de Juan David en jeu.
 - **CONSIGNE DE JUAN DAVID POUR LA PROCHAINE TÂCHE QUOTIDIENNE (2026-11-13) — FOCUS UNIQUE, rien d'autre sauf contre-ordre :**
