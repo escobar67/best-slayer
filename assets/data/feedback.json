@@ -35,6 +35,10 @@
 		}
 	},
 	"readability": {
+		"_fx_max_alive": "Plafond dur d'effets d'ambiance vivants (anneaux brefs, éclairs, traînées, flammes, éclats) : au-delà, les nouveaux sont ignorés. Les télégraphes et les colonnes ne sont jamais coupés. Audit du 2026-11-13.",
+		"fx_max_alive": 240,
+		"_projectile_lights_max": "Orbes ennemies qui portent une lumière dynamique en même temps (les autres restent visibles, sans halo projeté).",
+		"projectile_lights_max": 8,
 		"weights": { "2": 2.0, "3": 1.0, "4": 0.5 },
 		"reduce_above": 60.0,
 		"cut_above": 90.0,

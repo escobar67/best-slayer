@@ -9,6 +9,10 @@ const SHADER := preload("res://assets/shaders/slash_arc.gdshader")
 const FIN_HEIGHT := 0.62
 
 static var _count := 0
+## Maillages déjà construits, par paramètres (audit du 2026-11-13) : le croissant (~700 sommets en GDScript) était
+## reconstruit à chaque coup d'épée ; les paramètres ne prennent que quelques valeurs (portée, angle, côté).
+static var _meshes := {}
+const _MESH_CACHE_MAX := 48
 
 
 ## parent : nœud monde ; origin : centre du coup ; dir : direction horizontale ; half_angle_deg : ouverture ;
@@ -16,7 +20,7 @@ static var _count := 0
 static func spawn(parent: Node, origin: Vector3, dir: Vector3, radius: float, half_angle_deg: float, side: float,
 		tilt_deg := 0.0, width := 0.55, life := 0.2, color := ENERGY) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = _arc_mesh(radius, deg_to_rad(half_angle_deg), width, side, color)
+	mi.mesh = _cached_arc(radius, half_angle_deg, width, side, color)
 	_count += 1
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
@@ -33,6 +37,16 @@ static func spawn(parent: Node, origin: Vector3, dir: Vector3, radius: float, ha
 	tw.tween_method(func(value: float) -> void: mat.set_shader_parameter("life", value), 0.0, 1.0, life)
 	tw.tween_property(mi, "scale", Vector3(1.12, 1.0, 1.12), life).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.chain().tween_callback(mi.queue_free)
+
+
+## Maillage du croissant pour ces paramètres, construit une fois (valeurs arrondies au centième).
+static func _cached_arc(radius: float, half_angle_deg: float, width: float, side: float, color: Color) -> ArrayMesh:
+	var key := "%.2f|%.1f|%.2f|%d|%s" % [radius, half_angle_deg, width, signi(roundi(side)), color.to_html()]
+	if not _meshes.has(key):
+		if _meshes.size() >= _MESH_CACHE_MAX:
+			_meshes.clear()   # garde-fou : une portée qui varie sans cesse (forge, objets) ne fait pas grossir le cache
+		_meshes[key] = _arc_mesh(radius, deg_to_rad(half_angle_deg), width, side, color)
+	return _meshes[key]
 
 
 ## Croissant dans le plan XZ, centré sur −Z. Le bord d'attaque (côté d'arrivée du coup) est épais et brillant,

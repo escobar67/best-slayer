@@ -80,7 +80,12 @@
   },
   "dash_attack": {
     "damage": 24.0,
-    "miss_recover_ticks": 16
+    "miss_recover_ticks": 16,
+    "knockback": 4.0,
+    "strike_speed": 34.0,
+    "strike_ticks": 10,
+    "hit_radius": 0.9,
+    "recover_ticks": 4
   },
   "plunge": {
     "damage": 23.0,
@@ -94,5 +99,10 @@
     "skill_hits_per_cast": 1,
     "skill_bonus_per_cast": 12.0,
     "control_bonus": 0.0
+  },
+  "dash": {
+    "_doc": "Dash de Demain-9 (valeurs sorties du code par l'audit du 2026-11-13, inchangées).",
+    "speed": 30.0,
+    "ticks": 10
   }
 }

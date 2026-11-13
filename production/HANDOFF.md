@@ -12,6 +12,15 @@
 
 ## Fait
 
+- 2026-11-13 journée (Claude, branche `claude/2026-11-13-audit`, PR #14) : **audit du projet**
+  (`production/qa/audit-2026-11-13/README.md`). Décor de l'arène regroupé (`src/core/static_batch.gd` : 1 115 objets
+  → 60, appels de dessin 2 166 → 514 avec 60 ennemis) ; saccades de chargement supprimées (modèles d'ennemis gardés,
+  boss chargés en tâche de fond, lames du Fantassin préchargées, trace d'épée en cache, émission préactivée) ;
+  plafond d'effets (`feedback.json` > `readability.fx_max_alive`, `projectile_lights_max`) ; dash de Sévère et
+  Demain-9 dans les données ; plongée remise à zéro à la mort ; vies selon la difficulté seulement ; marques de
+  rouille au tick. Bancs : `tools/qa/bench_arena.gd`, `bench_hitch.gd`. 1 136 tests verts.
+  Décisions pour Juan David : série de kills à la mort (GDD R8), événement perdu quand le boss coupe une vague.
+
 - 2026-11-13 matin (Claude) : la CI GitHub dépassait sa limite de 30 min sans aucun test en échec (suite ≈ 30 min
   sur les machines GitHub, 4 min en local) ; même un commit de documentation échouait. Limite portée à 50 min
   (`.github/workflows/tests.yml` > `timeout`). À terme : découper la suite ou accélérer les tests d'intégration lents

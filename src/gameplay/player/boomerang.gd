@@ -12,6 +12,10 @@ const BLADES_SCENE := "res://assets/models/characters/chr_fantassin_lames.glb"
 const ENERGY := Color(0.25, 0.95, 0.85)
 const VISUAL_SCALE := 1.35
 static var _cached_mesh: Mesh
+## Traînée : un fantôme toutes les TRAIL_STEP s, qui s'éteint en TRAIL_FADE s ; TRAIL_GHOSTS copies suffisent.
+const TRAIL_STEP := 0.025
+const TRAIL_FADE := 0.18
+const TRAIL_GHOSTS := 8
 
 signal caught
 
@@ -34,6 +38,8 @@ var _hits: RefCounted = HitRegistry.new()
 var _spinner: Node3D
 var _blade: MeshInstance3D
 var _trail_timer := 0.0
+var _ghosts: Array[MeshInstance3D] = []
+var _ghost_next := 0
 
 
 func _ready() -> void:
@@ -63,21 +69,50 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	# Traînée : copies figées de la lame qui s'éteignent (présentation seulement)
+	# Traînée : copies figées de la lame qui s'éteignent (présentation seulement). Les copies sont réutilisées en
+	# anneau (audit du 2026-11-13) : avant, chaque lame créait un nœud et un matériau toutes les 25 ms.
 	_trail_timer -= delta
 	if _trail_timer > 0.0 or _blade == null or not is_inside_tree():
 		return
-	_trail_timer = 0.025
-	var ghost := MeshInstance3D.new()
-	ghost.mesh = _blade.mesh
-	var mat := _energy_material(0.55 if not from_ult else 0.4)
-	ghost.material_override = mat
-	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	get_parent().add_child(ghost)
+	_trail_timer = TRAIL_STEP
+	var alpha := 0.55 if not from_ult else 0.4
+	var ghost: MeshInstance3D
+	var mat: ShaderMaterial
+	if _ghosts.size() < TRAIL_GHOSTS:
+		ghost = MeshInstance3D.new()
+		ghost.mesh = _blade.mesh
+		mat = _energy_material(alpha)
+		ghost.material_override = mat
+		ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		get_parent().add_child(ghost)
+		_ghosts.append(ghost)
+	else:
+		ghost = _ghosts[_ghost_next]
+		_ghost_next = (_ghost_next + 1) % TRAIL_GHOSTS
+		if not is_instance_valid(ghost):
+			return
+		mat = ghost.material_override as ShaderMaterial
+	ghost.visible = true
 	ghost.global_transform = _blade.global_transform
+	var old: Tween = ghost.get_meta("fade") if ghost.has_meta("fade") else null
+	if old != null and old.is_valid():
+		old.kill()
 	var tw := ghost.create_tween()
-	tw.tween_method(func(a: float) -> void: mat.set_shader_parameter("alpha", a), 0.55, 0.0, 0.18)
-	tw.tween_callback(ghost.queue_free)
+	tw.tween_method(func(a: float) -> void: mat.set_shader_parameter("alpha", a), alpha, 0.0, TRAIL_FADE)
+	tw.tween_callback(ghost.hide)
+	ghost.set_meta("fade", tw)
+
+
+func _exit_tree() -> void:
+	for ghost in _ghosts:
+		if is_instance_valid(ghost):
+			ghost.queue_free()
+	_ghosts.clear()
+
+
+## Charge le modèle des lames à l'avance (héros Fantassin en jeu) : sinon le premier lancer le lit en plein combat.
+static func prewarm() -> void:
+	_blade_mesh()
 
 
 static func _blade_mesh() -> Mesh:
