@@ -21,3 +21,6 @@ tools/_shots/
 assets/audio/music/_local/
 # Banques de sons brutes (licences : jamais dans le dépôt)
 design/audio/sources/
+
+# Caches Python des outils
+__pycache__/

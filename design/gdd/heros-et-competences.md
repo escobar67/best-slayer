@@ -195,6 +195,17 @@ remparts d'ivoire à gemmes violettes de Brèche (`wpn_remparts_breche.glb`), cr
 flambe à chaque coup. La trace des coups du Fantassin est bleue, avec un voile dressé sur le bord d'attaque pour rester
 lisible depuis la caméra de jeu ; les croissants en vol laissent une traînée de flammes. Aucune valeur de jeu ne change.
 
+**Fidélité des modèles aux planches (2026-11-13).** Les textures des quatre héros sont repeintes à partir de leurs
+planches de référence (`design/art/concepts/chr_*`, `design/art/trellis/*_tpose_face.png`) par
+`tools/blender/reproject_reference.py <héros> <dossier> --apply` : maillage, UV, squelette et animations ne changent pas.
+Le Fantassin porte en plus une texture de détails lumineux (fissures cyan du visage, des bras et de la cape) et sa croix de
+lames du dos est reconstruite d'après la planche (`build_fantassin_lames.py`) ; Sévère retrouve les épines noires de son
+épaule droite (`build_severe_epines.py`, accrochées à l'os du buste). Après un nouveau `build_severe.py`, relancer ces deux
+scripts pour Sévère. Les réglages de rendu d'un héros (contour, luminosité, éclat des détails lumineux) sont dans le bloc
+`look` de `assets/data/heroes/<héros>.json` ; sans bloc, les valeurs par défaut du code s'appliquent. Aucune valeur de jeu
+ne change. Captures avant / après : `production/qa/evidence/modeles-*.png` (`tools/qa/capture_modeles.gd`,
+`capture_modeles_jeu.gd`).
+
 **Revue des augments (2026-11-13).** Demande de Juan David : revoir chaque augment, retirer ou refaire les faibles,
 en créer qui servent le kit et le style de chaque héros. Revue et équilibrage : `design/audits/augments-2026-11-13/`
 (`revue.md`, `equilibrage.md`). Statut : **implémenté**, à valider au ressenti.

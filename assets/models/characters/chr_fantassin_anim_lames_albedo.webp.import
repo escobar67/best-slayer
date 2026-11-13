@@ -2,24 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://p4w4dt1yi1ob"
-path.s3tc="res://.godot/imported/chr_fantassin_lames_Image_1.png-da2829708afa9a9bbdb0a7fe9c586c4c.s3tc.ctex"
+uid="uid://bj2wvxe2bwt8c"
+path="res://.godot/imported/chr_fantassin_anim_lames_albedo.webp-6492c70e63d759fdfa677d5f172ec0a7.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "d1bb7844b1c5bbb3658284dca55a4503"
+"md5": "308499f2b5c68a0abe53192df3d62794"
 }
 
 [deps]
 
-source_file="res://assets/models/characters/chr_fantassin_lames_Image_1.png"
-dest_files=["res://.godot/imported/chr_fantassin_lames_Image_1.png-da2829708afa9a9bbdb0a7fe9c586c4c.s3tc.ctex"]
+source_file="res://assets/models/characters/chr_fantassin_anim_lames_albedo.webp"
+dest_files=["res://.godot/imported/chr_fantassin_anim_lames_albedo.webp-6492c70e63d759fdfa677d5f172ec0a7.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -41,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1
