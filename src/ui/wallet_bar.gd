@@ -14,6 +14,10 @@ var slot := 1
 
 const PER_ROW := 3
 
+## Taille des nombres et des icônes (à régler avant l'ajout à l'arbre). HUD : 20 px ; écran du Forgeron : plus grand.
+var count_font_size := 20
+var icon_size := Vector2(30, 34)
+
 var _entries := {}
 var _grid: GridContainer
 var _notice: Label
@@ -76,17 +80,17 @@ func _entry(row: Dictionary) -> Dictionary:
 		gem.color = row["color"]
 		gem.size = Vector2(14, 14)
 		gem.pivot_offset = Vector2(7, 7)
-		gem.position = Vector2(8, 10)
+		gem.position = icon_size / 2.0 - Vector2(7, 7)
 		gem.rotation = PI / 4.0
 		gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.add_child(gem)
-	icon.custom_minimum_size = Vector2(30, 34)
+	icon.custom_minimum_size = icon_size
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.tooltip_text = tr("wallet.tooltip") % [row["label"], row["usage"]]
 	_grid.add_child(icon)
-	var count := _text("0", 20, UiTheme.TEXT)
+	var count := _text("0", count_font_size, UiTheme.TEXT)
 	count.add_theme_font_override("font", UiTheme.display_font())
-	count.custom_minimum_size = Vector2(44, 0)
+	count.custom_minimum_size = Vector2(count_font_size * 2.2, 0)
 	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_grid.add_child(count)
 	return {"icon": icon, "count": count, "color": row["color"]}
