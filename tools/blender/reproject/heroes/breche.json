@@ -1,0 +1,30 @@
+{
+  "_doc": "Brèche : face haute définition (image donnée au générateur 3D) et dos de la planche de poses. Les côtés gardent l'ancien dessin, recoloré.",
+  "glb": "assets/models/characters/chr_breche_rig.glb",
+  "subject": "Breche",
+  "old_texture": "assets/models/characters/source/breche_raw_0.webp",
+  "size": 4096,
+  "fill": "recolor",
+  "views": [
+    {
+      "name": "face",
+      "image": "design/art/trellis/breche_tpose_face.png",
+      "power": 2.0,
+      "priority": 1.0
+    },
+    {
+      "name": "dos",
+      "image": "design/art/concepts/chr_breche_temporel_poses_v1.png",
+      "x": [
+        599,
+        1173
+      ],
+      "power": 2.0,
+      "priority": 1.0
+    }
+  ],
+  "apply": {
+    "material": "Material_0.003"
+  },
+  "confidence_floor": 0.16
+}

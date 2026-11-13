@@ -1,0 +1,341 @@
+{
+  "_doc": "Croix de lames du dos du Fantassin, relevée sur la vue de dos de la planche (pixels de l'image entière). Chaque lame : bord extérieur de la pointe au coin du dos, talon du coin au collier, puis tranchant du collier à la pointe. La lame basse côté cape est cachée sur la planche : c'est le miroir de l'autre lame basse, décalé pour que sa pointe tombe sur la pointe visible.",
+  "image": "design/art/concepts/chr_fantassin_turnaround_face_dos.png",
+  "view": {
+    "name": "dos",
+    "x": [
+      845,
+      1680
+    ]
+  },
+  "texture": {
+    "crop": [
+      1030,
+      45,
+      1430,
+      360
+    ],
+    "scale": 5,
+    "size": 2048
+  },
+  "center": [
+    1228,
+    200.5
+  ],
+  "blades": {
+    "haut_gauche": {
+      "outer": [
+        [
+          1040.7,
+          62.7
+        ],
+        [
+          1052,
+          57.5
+        ],
+        [
+          1066,
+          54
+        ],
+        [
+          1083,
+          53
+        ],
+        [
+          1097,
+          55.5
+        ],
+        [
+          1113,
+          61.5
+        ],
+        [
+          1127,
+          70
+        ],
+        [
+          1138.5,
+          78.5
+        ]
+      ],
+      "heel": [
+        [
+          1138.5,
+          78.5
+        ],
+        [
+          1139.5,
+          92
+        ],
+        [
+          1143,
+          103
+        ],
+        [
+          1151,
+          110
+        ]
+      ],
+      "edge": [
+        [
+          1138,
+          128
+        ],
+        [
+          1128,
+          125
+        ],
+        [
+          1118,
+          119
+        ],
+        [
+          1111,
+          110
+        ],
+        [
+          1103,
+          98
+        ],
+        [
+          1093,
+          87.5
+        ],
+        [
+          1081,
+          78.5
+        ],
+        [
+          1066,
+          71
+        ],
+        [
+          1052,
+          65.5
+        ],
+        [
+          1040.7,
+          62.7
+        ]
+      ]
+    },
+    "haut_droit": {
+      "outer": [
+        [
+          1418.3,
+          62.7
+        ],
+        [
+          1407,
+          57.5
+        ],
+        [
+          1393,
+          54
+        ],
+        [
+          1380,
+          53
+        ],
+        [
+          1362,
+          56
+        ],
+        [
+          1345,
+          63
+        ],
+        [
+          1330,
+          72
+        ],
+        [
+          1316,
+          81
+        ]
+      ],
+      "heel": [
+        [
+          1316,
+          81
+        ],
+        [
+          1316,
+          95
+        ],
+        [
+          1314,
+          106
+        ],
+        [
+          1304.5,
+          114
+        ]
+      ],
+      "edge": [
+        [
+          1319.5,
+          134
+        ],
+        [
+          1330,
+          127
+        ],
+        [
+          1339,
+          120
+        ],
+        [
+          1345,
+          110
+        ],
+        [
+          1353,
+          98
+        ],
+        [
+          1363,
+          87
+        ],
+        [
+          1375,
+          78
+        ],
+        [
+          1391,
+          70
+        ],
+        [
+          1407,
+          63.5
+        ],
+        [
+          1418.3,
+          62.7
+        ]
+      ]
+    },
+    "bas_droit": {
+      "outer": [
+        [
+          1354.3,
+          345
+        ],
+        [
+          1349,
+          325
+        ],
+        [
+          1343,
+          307
+        ],
+        [
+          1335,
+          291
+        ],
+        [
+          1323,
+          277
+        ],
+        [
+          1310,
+          268
+        ]
+      ],
+      "heel": [
+        [
+          1310,
+          268
+        ],
+        [
+          1300,
+          261
+        ],
+        [
+          1292,
+          255
+        ]
+      ],
+      "edge": [
+        [
+          1280,
+          267
+        ],
+        [
+          1292,
+          279
+        ],
+        [
+          1300,
+          286
+        ],
+        [
+          1313,
+          294
+        ],
+        [
+          1325,
+          302
+        ],
+        [
+          1337,
+          314
+        ],
+        [
+          1347,
+          334
+        ],
+        [
+          1354.3,
+          345
+        ]
+      ]
+    }
+  },
+  "mirror": {
+    "from": "bas_droit",
+    "to": "bas_gauche",
+    "axis_x": 1228,
+    "shift": [
+      -53,
+      3.4
+    ]
+  },
+  "shaft_half_width": 9.5,
+  "buckle": {
+    "half_diagonal": 21,
+    "arm_length": 44,
+    "arm_half_width": 12.5
+  },
+  "thickness": {
+    "blade": 0.022,
+    "shaft": 0.036,
+    "buckle": 0.03
+  },
+  "bevel_px": {
+    "blade": 5.0,
+    "shaft": 4.0,
+    "buckle": 3.0
+  },
+  "layers": {
+    "barre_a": 0.0,
+    "barre_b": 0.014,
+    "buckle": 0.024
+  },
+  "clearance": 0.012,
+  "material": {
+    "name": "Lames",
+    "roughness": 0.5,
+    "metallic": 0.35,
+    "emission_strength": 1.6
+  },
+  "emission": {
+    "hue": [
+      82,
+      100
+    ],
+    "min_saturation": 110,
+    "min_value": 150,
+    "fill": 0.3
+  }
+}
