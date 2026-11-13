@@ -12,6 +12,11 @@
 
 ## Fait
 
+- 2026-11-13 matin (Claude) : la CI GitHub dépassait sa limite de 30 min sans aucun test en échec (suite ≈ 30 min
+  sur les machines GitHub, 4 min en local) ; même un commit de documentation échouait. Limite portée à 50 min
+  (`.github/workflows/tests.yml` > `timeout`). À terme : découper la suite ou accélérer les tests d'intégration lents
+  (`wave_flow_test.gd`, ~1 min par cas).
+
 - 2026-11-13 nuit (Claude, branche `claude/dev-2026-11-13`, PR #12 fusionnée dans `main`, contient la PR #1) :
   **augments des 4 héros revus** (`design/audits/augments-2026-11-13/` : `revue.md`, `equilibrage.md`) : 9 cartes
   retirées, 8 refaites, nouvelles cartes par kit (Tranche rouillée, Tempête de rouille L, Parade parfaite, Citadelle
