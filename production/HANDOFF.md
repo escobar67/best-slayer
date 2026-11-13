@@ -142,6 +142,10 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-13 nuit, **En cours (tâche de nuit)** (Claude, branche `claude/dev-2026-11-13`, PR brouillon `[En cours] augments
+  des héros et écran de la forge`) : focus unique demandé par Juan David — revue et nouveaux augments des 4 héros (dont
+  « Cape du Dernier Souffle ») et refonte visuelle et de clarté de l'écran du Forgeron (Vulcain 2.0). Contient la PR #1.
+
 - 2026-11-12 nuit (Claude, branche `claude/dev-2026-11-12`, partie de `claude/2026-11-12-severe-astrale`) : fin des epics MVP
   (Héros & compétences, Écran d'amélioration, Sons & musique, Profil, Menus & hub, HUD 006-007) puis systèmes Vertical Slice
   (mutateurs, événements, monnaies/méta, boss adaptatifs, tutoriel, arène procédurale).
