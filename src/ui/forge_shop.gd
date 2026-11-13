@@ -1,34 +1,72 @@
 extends CanvasLayer
-## Boutique de Vulcain 2.0 : forge de l'arme du héros (voies propres à chaque héros, `forge.json`) et mutations.
-## Chaque offre montre ce qu'elle change en clair (« Portée du combo d'épée : 3,08 m → 3,36 m »).
-## Les achats sont validés par le serveur de partie ; l'écran ne fait que lire l'état.
+## Écran du Forgeron (Vulcain 2.0) : forge de l'arme du héros (voies propres à chaque héros, `forge.json`) et mutations.
+## Refonte du 2026-11-13 : présentation du Forgeron en une phrase, mode d'emploi en trois étapes, une carte par voie
+## (rang en pastilles, effet « avant → après » en grand, bouton « Forger » avec son coût), monnaies en icônes
+## (`WalletBar`), mutations en section secondaire (une phrase tant qu'elles sont verrouillées).
+## Les achats sont validés par le serveur de partie ; l'écran ne fait que lire l'état et envoyer des requêtes.
+## Logique d'affichage testable : `forge_shop_model.gd`. GDD : design/gdd/artisanat-d-objets.md.
 
 const RunForge := preload("res://src/gameplay/match/run_forge.gd")
 const HudModel := preload("res://src/ui/hud_model.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
-const ACCENT := Color(1.0, 0.73, 0.31)
-const BETTER := Color(0.55, 0.95, 0.6)
-const MUTED := Color(0.81, 0.79, 0.85)
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const WalletBar := preload("res://src/ui/wallet_bar.gd")
+const Model := preload("res://src/ui/forge_shop_model.gd")
+
+## Valeur « après » d'une amélioration (même vert que les aperçus des cartes d'objet).
+const BETTER := Color(0.55, 0.95, 0.6)
+## Motif d'un refus (« Il manque 20 or ») : rose pâle discret (l'orange est réservé au feu, le rouge au corps à corps).
+const WARN := Color(0.91, 0.81, 0.85)
+## Fond intérieur des cartes : verre assombri pour que le texte se lise sur la plaque claire.
+const CARD_INK := Color(0.02, 0.04, 0.07, 0.62)
+## Marge intérieure des cartes (de part et d'autre) et marge du thème `PlatePanel`.
+const CARD_PAD := 24
+const PLATE_PAD := 26
+## Tailles en pixels de la base 1920×1080 (ADR-0014). Aucun texte sous 20 px.
+const SIZE_TITLE := 42
+const SIZE_INTRO := 22
+const SIZE_WEAPON := 24
+const SIZE_STEP := 21
+const SIZE_TRACK_NAME := 26
+const SIZE_EFFECT := 26
+const SIZE_SMALL := 20
+const SIZE_BUTTON := 22
+const SIZE_SECTION := 26
+## Largeur de la plaque (l'espace logique vaut 1536 × 864 à l'échelle d'interface 1,25).
+const PLATE_WIDTH := 1440.0
+## Au-delà de ce nombre de caractères (avant + après), la ligne d'effet passe en 22 px.
+const LONG_VALUE := 24
 
 var server: Node
 var _wallet: Label
 var _purse: PanelContainer
 var _bar: WalletBar
 var _panel: ColorRect
-var _balance: Label
+## Bourse de l'écran ouvert (icônes + nombres), distincte de celle du HUD.
+var _screen_bar: WalletBar
 var _weapon: Label
 var _materials: Label
 var _status: Label
-## Bouton de chaque voie de l'arme (id de voie → Button) et ligne « avant → après » associée.
+## Par voie (id → nœud) : bouton « Forger », boîte des effets « avant → après », pastilles, carte, mention « Maîtrisée ».
 var _track_buttons: Dictionary = {}
 var _track_previews: Dictionary = {}
+var _track_pips: Dictionary = {}
+var _track_rank_labels: Dictionary = {}
+var _track_cards: Dictionary = {}
+var _track_mastered: Dictionary = {}
+var _track_descs: Dictionary = {}
 var _edge: Button
 var _echo: Button
+## Par mutation (id → nœud) : boîte des effets, carte, mention « Active ».
 var _mutation_previews: Dictionary = {}
+var _mutation_cards: Dictionary = {}
+var _mutation_active: Dictionary = {}
+var _mutation_lock: Label
+var _mutation_row: HBoxContainer
 var _close_button: Button
+var _resume_hint: Label
 var _reasons: Dictionary = {}
+var _strong_font: FontVariation
 
 
 func _ready() -> void:
@@ -82,6 +120,7 @@ func _hero_at_event() -> bool:
 	return false
 
 
+## Ouvre l'écran (met le jeu en pause) si le Forgeron est disponible.
 func open() -> void:
 	if get_tree().paused or not server.can_use_forge():
 		return
@@ -102,130 +141,489 @@ func _close() -> void:
 	_refresh()
 
 
+# --- Construction ---------------------------------------------------------------------------------------------------
+
 func _build() -> void:
+	_strong_font = FontVariation.new()
+	_strong_font.base_font = UiTheme.build().default_font
+	_strong_font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 650}
 	_panel = ColorRect.new()
 	_panel.color = Color(0.04, 0.03, 0.05, 0.92)
 	add_child(_panel)
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_panel.add_child(UiTheme.backdrop("bg_forge", 0.95))
+	# Voile sombre : le fond reste une ambiance, la plaque porte la lecture
+	var veil := ColorRect.new()
+	veil.color = Color(0.0, 0.0, 0.0, 0.35)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(veil)
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
 	_panel.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var plate := PanelContainer.new()
+	plate.name = "Plate"
+	plate.custom_minimum_size.x = PLATE_WIDTH
 	center.add_child(plate)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
+	box.add_theme_constant_override("separation", 10)
 	plate.add_child(box)
-	var title := _label(tr("forge.title"), 30, ACCENT)
-	title.theme_type_variation = &"HeaderLabel"
-	box.add_child(title)
-	_balance = _label("", 18, ACCENT)
-	box.add_child(_balance)
-	_weapon = _label("", 19)
-	box.add_child(_weapon)
-	_materials = _label("", 14, MUTED)
-	box.add_child(_materials)
-	# Deux colonnes (voies à gauche, mutations à droite) : l'écran tient en hauteur à toutes les tailles d'interface
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 24)
-	box.add_child(columns)
-	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 4)
-	left.custom_minimum_size.x = 560
-	columns.add_child(left)
-	var right := VBoxContainer.new()
-	right.add_theme_constant_override("separation", 4)
-	right.custom_minimum_size.x = 340
-	columns.add_child(right)
-	left.add_child(_label(tr("forge.tracks_title"), 16, ACCENT))
+	_build_header(box)
+	var cards := HBoxContainer.new()
+	cards.name = "Tracks"
+	cards.add_theme_constant_override("separation", 24)
+	box.add_child(cards)
+	var names: Array[Label] = []
 	for track: Dictionary in server.forge_offer().get("tracks", []):
-		var id := str(track["id"])
-		var button := _offer(left, "", RunForge.TRACK_PREFIX + id)
-		var row := button.get_parent() as VBoxContainer
-		var desc := _label(str(track.get("desc", "")), 13, MUTED)
-		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		row.add_child(desc)
-		row.move_child(desc, 1)
-		var preview := _label("", 15, BETTER)
-		preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		row.add_child(preview)
-		row.move_child(preview, 2)
-		_track_buttons[id] = button
-		_track_previews[id] = preview
-	right.add_child(_label(tr("forge.mutations_title"), 16, ACCENT))
-	_edge = _offer(right, "", "tranchant")
-	_echo = _offer(right, "", "resonance")
-	for pair in [[_edge, "tranchant"], [_echo, "resonance"]]:
-		var row := (pair[0] as Button).get_parent() as VBoxContainer
-		var preview := _label("", 15, BETTER)
-		preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		row.add_child(preview)
-		row.move_child(preview, 1)
-		_mutation_previews[pair[1]] = preview
-	_status = _label("", 17)
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	right.add_child(_status)
-	_close_button = _button(box, tr("forge.resume"), _close)
+		names.append(_build_track_card(cards, track))
+	# Largeur utile d'une carte : plaque − marges de la plaque (2 × 40) − écarts (2 × 24), moins les marges de carte
+	_align_names(names, (PLATE_WIDTH - 80.0 - 48.0) / maxf(names.size(), 1.0) - 2.0 * (PLATE_PAD + CARD_PAD))
+	_build_mutations(box)
+	_build_footer(box)
 	_panel.hide()
 
+
+## En-tête : titre et présentation de Vulcain 2.0 à gauche, bourse et arme à droite.
+func _build_header(box: VBoxContainer) -> void:
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 32)
+	box.add_child(header)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 2)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(left)
+	var title := _label(tr("forge.screen_title"), SIZE_TITLE, UiTheme.TEXT)
+	title.name = "Title"
+	title.theme_type_variation = &"HeaderLabel"
+	left.add_child(title)
+	var intro := _label(tr("forge.intro"), SIZE_INTRO, UiTheme.TEXT_DIM)
+	intro.name = "Intro"
+	left.add_child(intro)
+	_build_steps(left)
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 6)
+	right.alignment = BoxContainer.ALIGNMENT_CENTER
+	header.add_child(right)
+	_screen_bar = WalletBar.new()
+	_screen_bar.name = "ForgeWalletBar"
+	_screen_bar.server = server
+	_screen_bar.count_font_size = 28
+	_screen_bar.icon_size = Vector2(40, 44)
+	_screen_bar.size_flags_horizontal = Control.SIZE_SHRINK_END
+	right.add_child(_screen_bar)
+	_weapon = _label("", SIZE_WEAPON, UiTheme.ACCENT)
+	_weapon.name = "Weapon"
+	_weapon.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	right.add_child(_weapon)
+	box.add_child(_rule())
+
+
+## Mode d'emploi en une ligne : trois étapes numérotées.
+func _build_steps(box: VBoxContainer) -> void:
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 4
+	box.add_child(gap)
+	var steps := HBoxContainer.new()
+	steps.name = "Steps"
+	steps.add_theme_constant_override("separation", 40)
+	box.add_child(steps)
+	var keys := ["forge.step_choose", "forge.step_pay", "forge.step_apply"]
+	for i in keys.size():
+		var step := HBoxContainer.new()
+		step.add_theme_constant_override("separation", 10)
+		steps.add_child(step)
+		var number := _label(str(i + 1), SIZE_STEP + 4, UiTheme.ACCENT)
+		number.add_theme_font_override("font", UiTheme.display_font())
+		step.add_child(number)
+		step.add_child(_label(tr(keys[i]), SIZE_STEP, UiTheme.TEXT))
+
+
+## Carte d'une voie : nom, pastilles de rang, effet « avant → après », description, motif de refus, bouton « Forger ».
+func _build_track_card(row: HBoxContainer, track: Dictionary) -> Label:
+	var id := str(track["id"])
+	var card := _card(row, "Track_" + id, 14)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_stretch_ratio = 1.0
+	card.custom_minimum_size.x = 0
+	var content := card.get_child(0).get_child(0) as VBoxContainer
+	content.add_theme_constant_override("separation", 6)
+	var name_label := _label(str(track.get("label", id)), SIZE_TRACK_NAME, UiTheme.TEXT)
+	name_label.add_theme_font_override("font", UiTheme.display_font())
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(name_label)
+	var rank_row := HBoxContainer.new()
+	rank_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	rank_row.add_theme_constant_override("separation", 14)
+	content.add_child(rank_row)
+	var pips := HBoxContainer.new()
+	pips.add_theme_constant_override("separation", 4)
+	rank_row.add_child(pips)
+	var rank_label := _label("", SIZE_SMALL, UiTheme.TEXT_DIM)
+	rank_row.add_child(rank_label)
+	var effects := VBoxContainer.new()
+	effects.name = "Effects"
+	effects.add_theme_constant_override("separation", 8)
+	content.add_child(effects)
+	var desc := _label(str(track.get("desc", "")), SIZE_SMALL, UiTheme.TEXT_DIM)
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size.y = _lines_height(SIZE_SMALL, 2)
+	content.add_child(desc)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content.add_child(spacer)
+	var reason := _label("", SIZE_SMALL, WARN)
+	reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	reason.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(reason)
+	var button := _action_button(content, _buy.bind(RunForge.TRACK_PREFIX + id))
+	_reasons[button] = reason
+	var mastered := CenterContainer.new()
+	mastered.name = "Mastered"
+	mastered.custom_minimum_size.y = button.custom_minimum_size.y
+	mastered.add_child(_badge(tr("forge.mastered")))
+	mastered.visible = false
+	content.add_child(mastered)
+	_highlight_on_focus(button, card)
+	_track_buttons[id] = button
+	_track_previews[id] = effects
+	_track_pips[id] = pips
+	_track_rank_labels[id] = rank_label
+	_track_cards[id] = card
+	_track_mastered[id] = mastered
+	_track_descs[id] = desc
+	return name_label
+
+
+## Noms de voie sur une ligne quand c'est possible : taille commune réduite au besoin (26 → 22 px), sinon deux
+## lignes pour les trois cartes. Les effets restent ainsi alignés d'une carte à l'autre.
+func _align_names(names: Array[Label], width: float) -> void:
+	var font := UiTheme.display_font()
+	var size := SIZE_TRACK_NAME
+	var lines := 1
+	while true:
+		var widest := 0.0
+		for label in names:
+			widest = maxf(widest, font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+		if widest <= width * 0.88:
+			break
+		if size <= SIZE_SMALL + 2:
+			size = SIZE_TRACK_NAME
+			lines = 2
+			break
+		size -= 1
+	for label in names:
+		label.add_theme_font_size_override("font_size", size)
+		label.custom_minimum_size.y = font.get_height(size) * lines
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+
+## Section secondaire des mutations : une phrase tant qu'elles sont verrouillées, sinon deux cartes compactes.
+func _build_mutations(box: VBoxContainer) -> void:
+	var section := VBoxContainer.new()
+	section.name = "Mutations"
+	section.add_theme_constant_override("separation", 10)
+	box.add_child(section)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 18)
+	section.add_child(head)
+	var title := _label(tr("forge.mutations_header"), SIZE_SECTION, UiTheme.TEXT)
+	title.add_theme_font_override("font", UiTheme.display_font())
+	head.add_child(title)
+	_mutation_lock = _label("", SIZE_SMALL + 1, UiTheme.TEXT_DIM)
+	_mutation_lock.name = "MutationLock"
+	_mutation_lock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mutation_lock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.add_child(_mutation_lock)
+	_mutation_row = HBoxContainer.new()
+	_mutation_row.name = "MutationCards"
+	_mutation_row.add_theme_constant_override("separation", 24)
+	section.add_child(_mutation_row)
+	_edge = _mutation_card("tranchant")
+	_echo = _mutation_card("resonance")
+
+
+func _mutation_card(branch: String) -> Button:
+	var card := _card(_mutation_row, "Mutation_" + branch, 8)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var content := card.get_child(0).get_child(0) as VBoxContainer
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 20)
+	content.add_child(line)
+	var text := VBoxContainer.new()
+	text.add_theme_constant_override("separation", 2)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(text)
+	var entry: Dictionary = ((RunForge.config().get("mutations", {}) as Dictionary).get("list", {}) as Dictionary) \
+		.get(branch, {})
+	var name_label := _label(str(entry.get("label", branch)), SIZE_SECTION - 2, UiTheme.TEXT)
+	name_label.add_theme_font_override("font", UiTheme.display_font())
+	text.add_child(name_label)
+	var effects := VBoxContainer.new()
+	effects.name = "Effects"
+	effects.add_theme_constant_override("separation", 0)
+	text.add_child(effects)
+	var actions := VBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 4)
+	actions.custom_minimum_size.x = 250
+	line.add_child(actions)
+	var button := _action_button(actions, _buy.bind(branch))
+	var reason := _label("", SIZE_SMALL, WARN)
+	reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	actions.add_child(reason)
+	_reasons[button] = reason
+	var active := CenterContainer.new()
+	active.name = "Active"
+	active.add_child(_badge(tr("forge.mutation_on")))
+	active.visible = false
+	actions.add_child(active)
+	_highlight_on_focus(button, card)
+	_mutation_previews[branch] = effects
+	_mutation_cards[branch] = card
+	_mutation_active[branch] = active
+	return button
+
+
+## Pied : retour d'achat et provenance des matériaux à gauche, « Reprendre la partie » à droite.
+func _build_footer(box: VBoxContainer) -> void:
+	box.add_child(_rule())
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 32)
+	box.add_child(footer)
+	var notes := VBoxContainer.new()
+	notes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	notes.alignment = BoxContainer.ALIGNMENT_CENTER
+	notes.add_theme_constant_override("separation", 2)
+	footer.add_child(notes)
+	_status = _label("", SIZE_SMALL + 2, BETTER)
+	_status.name = "Status"
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notes.add_child(_status)
+	_materials = _label("", SIZE_SMALL, UiTheme.TEXT_DIM)
+	_materials.name = "Help"
+	_materials.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notes.add_child(_materials)
+	_resume_hint = _label("", SIZE_SMALL, UiTheme.TEXT_DIM)
+	_resume_hint.name = "ResumeHint"
+	_resume_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	footer.add_child(_resume_hint)
+	_close_button = Button.new()
+	_close_button.name = "Resume"
+	_close_button.custom_minimum_size = Vector2(320, 52)
+	_close_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_close_button.add_theme_font_size_override("font_size", SIZE_BUTTON)
+	_close_button.pressed.connect(_close)
+	footer.add_child(_close_button)
+
+
+# --- Mise à jour ----------------------------------------------------------------------------------------------------
 
 func _refresh() -> void:
 	var state: Dictionary = server.forge_state()
 	var available: bool = server.can_use_forge()
 	_wallet.visible = not server.is_over() and not _panel.visible
 	var kb := Settings.binding_label("interact", "kb")
-	var pad := Settings.binding_label("interact", "pad")
-	if pad == "Manette %d" % JOY_BUTTON_X:
-		pad = "X"
+	var pad := _pad_label(Settings.binding_label("interact", "pad"))
 	_purse.visible = _wallet.visible
 	_bar.refresh()
 	_wallet.offset_top = _purse.get_combined_minimum_size().y + 6.0   # sous la bourse, même à deux lignes
 	_wallet.text = tr("forge.prompt") % [kb, pad] if available else ""
 	if not _panel.visible:
 		return
-	_balance.text = tr("forge.balance") % [state["gold"], state["ferrite"], state["bones"]]
+	_screen_bar.refresh()
 	var offer: Dictionary = server.forge_offer()
-	var mutation_cfg: Dictionary = RunForge.config().get("mutations", {})
-	var listed: Dictionary = mutation_cfg.get("list", {})
-	var weapon := tr("forge.weapon") % [str(offer.get("weapon", "")), int(state["rank"]), RunForge.max_rank()]
-	for branch in state["mutations"]:
-		weapon += "  ·  " + str((listed.get(branch, {}) as Dictionary).get("label", branch))
-	_weapon.text = weapon
+	var weapon_rank := int(state["rank"])
+	_weapon.text = tr("forge.weapon_rank") % [str(offer.get("weapon", "")), weapon_rank, RunForge.max_rank()]
 	var bones_source := tr("forge.bones_tranche") if server.mode == "tranche" else tr("forge.bones_complete")
 	_materials.text = tr("forge.materials") % bones_source
-	var cost: Dictionary = server.forge_cost()
+	_close_button.text = tr("forge.resume")
+	_resume_hint.text = tr("forge.resume_hint") % pad
+	var cost_text := _cost_text(server.forge_cost())
 	for track: Dictionary in offer.get("tracks", []):
 		var id := str(track["id"])
 		if not _track_buttons.has(id):
 			continue
+		var status := Model.track_status(track, weapon_rank, RunForge.max_rank())
 		var button: Button = _track_buttons[id]
-		var full := int(track["rank"]) >= int(track.get("max", 3)) or int(state["rank"]) >= RunForge.max_rank()
-		button.text = (tr("forge.track_max") % [str(track["label"]), int(track["rank"]), int(track.get("max", 3))]) if full \
-			else tr("forge.track") % [str(track["label"]), int(track["rank"]), int(track.get("max", 3)),
-				int(cost.get("gold", 0)), int(cost.get("ferrite", 0))]
-		(_track_previews[id] as Label).text = "" if full else _preview_text(track.get("stats", {}))
+		var max_rank := int(track.get("max", 3))
+		_fill_pips(_track_pips[id], Model.pips(int(track["rank"]), max_rank))
+		(_track_rank_labels[id] as Label).text = tr("forge.track_rank") % [int(track["rank"]), max_rank]
+		var mastered := status == Model.TRACK_MASTERED
+		var shown := _fill_effects(_track_previews[id], {} if mastered else track.get("stats", {}), true)
+		# Deux effets ou plus (ex. armure de Brèche) : ils suffisent, la description cède sa place
+		(_track_descs[id] as Label).visible = shown < 2
+		button.text = tr("forge.forge_button") % cost_text
+		button.visible = not mastered
+		(_track_mastered[id] as Control).visible = mastered
 		_set_availability(button, RunForge.TRACK_PREFIX + id)
+	_refresh_mutations(state)
+
+
+func _refresh_mutations(state: Dictionary) -> void:
+	var mutation_cfg: Dictionary = RunForge.config().get("mutations", {})
+	var listed: Dictionary = mutation_cfg.get("list", {})
+	var gate := Model.mutation_gate(state, mutation_cfg)
+	var rank := int(state["rank"])
+	_mutation_row.visible = not bool(gate["collapsed"])
+	if bool(gate["collapsed"]):
+		_mutation_lock.text = tr("forge.mutations_locked") % [int(gate["required"]), rank]
+	elif bool(gate["complete"]):
+		_mutation_lock.text = tr("forge.mutations_done")
+	elif bool(gate["locked"]):
+		_mutation_lock.text = tr("forge.mutations_next") % [int(gate["required"]), rank]
+	else:
+		_mutation_lock.text = tr("forge.mutations_open")
+	var cost := _cost_text({"gold": int(mutation_cfg.get("gold", 75)), "bones": int(mutation_cfg.get("bones", 1))})
 	for pair in [[_edge, "tranchant"], [_echo, "resonance"]]:
+		var button: Button = pair[0]
 		var branch: String = pair[1]
-		var entry: Dictionary = listed.get(branch, {})
 		var active: bool = (state["mutations"] as Array).has(branch)
-		(pair[0] as Button).text = (tr("forge.mutation_active") % str(entry.get("label", branch))) if active \
-			else tr("forge.mutation") % [str(entry.get("label", branch)), int(mutation_cfg.get("gold", 75)),
-				int(mutation_cfg.get("bones", 1))]
-		(_mutation_previews[branch] as Label).text = "" if active else _preview_text(entry.get("stats", {}))
-		_set_availability(pair[0], branch)
+		var entry: Dictionary = listed.get(branch, {})
+		_fill_effects(_mutation_previews[branch], entry.get("stats", {}), false, active)
+		button.text = tr("forge.mutate_button") % cost
+		button.visible = not active
+		(_mutation_active[branch] as Control).visible = active
+		_set_availability(button, branch)
+		# Verrou de rang : une phrase claire plutôt que le code du serveur (« Arme +2 requise »)
+		if not active and bool(gate["locked"]):
+			var note: Label = _reasons[button]
+			note.text = tr("forge.mutation_requires") % int(gate["required"])
+			note.visible = true
 
 
-## Ligne « libellé : avant → après » (une par stat touchée) calculée sur une copie des stats du héros.
-func _preview_text(item_stats: Dictionary) -> String:
+## Pastilles de rang : losanges pleins (acquis) ou creux (à forger), doublés du texte « Rang 1 / 3 ».
+func _fill_pips(box: HBoxContainer, filled: Array[bool]) -> void:
+	if box.get_child_count() != filled.size():
+		for child in box.get_children():
+			box.remove_child(child)
+			child.queue_free()
+		for i in filled.size():
+			var holder := Control.new()
+			holder.custom_minimum_size = Vector2(22, 26)
+			holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var gem := Panel.new()
+			gem.size = Vector2(12, 12)
+			gem.pivot_offset = Vector2(6, 6)
+			gem.position = Vector2(5, 7)
+			gem.rotation = PI / 4.0
+			gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			holder.add_child(gem)
+			box.add_child(holder)
+	for i in filled.size():
+		var gem := box.get_child(i).get_child(0) as Panel
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = UiTheme.ACCENT if filled[i] else Color(UiTheme.INK, 0.9)
+		sb.border_color = UiTheme.ACCENT if filled[i] else Color(UiTheme.TEXT_DIM, 0.8)
+		sb.set_border_width_all(2)
+		gem.add_theme_stylebox_override("panel", sb)
+
+
+## Une ligne par stat touchée : libellé discret, puis « avant → après » en grand (après en vert), sur une seule ligne ;
+## le détail entre parenthèses (« −34 % → −38 % dégâts physiques ») passe en petit dessous. Calculé sur une copie des
+## stats du héros (`HudModel.item_preview`). `current_only` (mutation active) : seulement la valeur actuelle.
+## Renvoie le nombre de stats affichées.
+func _fill_effects(box: VBoxContainer, item_stats: Dictionary, centered: bool, current_only := false) -> int:
+	for child in box.get_children():
+		box.remove_child(child)
+		child.queue_free()
 	var hero: Node = server.forge_hero()
 	if hero == null or item_stats.is_empty():
-		return ""
-	var lines: Array[String] = []
+		return 0
+	var shown := 0
 	for p: Dictionary in HudModel.item_preview(hero.get("stat_block"), {"id": "forge", "stats": item_stats},
 			StatCatalog.apply_item, HudModel.stat_context(hero)):
-		lines.append(tr("forge.preview") % [p["label"], p["before"], p["after"]])
-	return "\n".join(lines)
+		var parts := Model.split_detail(str(p["before"]), str(p["after"]))
+		var stat := _label(str(p["label"]), SIZE_SMALL, UiTheme.TEXT_DIM)
+		stat.name = "Stat"
+		stat.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if centered:
+			stat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			if shown == 0:
+				# Deux lignes réservées : les lignes « avant → après » s'alignent d'une carte à l'autre
+				stat.custom_minimum_size.y = _lines_height(SIZE_SMALL, 2)
+				stat.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		box.add_child(stat)
+		var values := RichTextLabel.new()
+		values.name = "Values"
+		values.bbcode_enabled = true
+		values.fit_content = true
+		values.scroll_active = false
+		values.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		values.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		values.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var size := SIZE_EFFECT if centered else SIZE_EFFECT - 2
+		if (str(parts["before"]) + str(parts["after"])).length() > LONG_VALUE:
+			size = SIZE_SMALL + 2
+		values.add_theme_font_size_override("normal_font_size", size)
+		values.add_theme_font_size_override("bold_font_size", size)
+		values.add_theme_font_override("bold_font", _strong_font)
+		values.add_theme_color_override("default_color", UiTheme.TEXT)
+		values.add_theme_color_override("font_outline_color", Color.BLACK)
+		values.add_theme_constant_override("outline_size", 5)
+		var gap := "  "
+		var after := "[b][color=#" + BETTER.to_html(false) + "]" + _bb(str(parts["after"])) + "[/color][/b]"
+		var line := _bb(str(parts["before"])) + gap + "[color=#" + UiTheme.TEXT_DIM.to_html(false) + "]→[/color]" \
+			+ gap + after
+		if current_only:
+			line = "[b][color=#" + BETTER.to_html(false) + "]" + _bb(str(parts["before"])) + "[/color][/b]"
+		values.text = "[center]" + line + "[/center]" if centered else line
+		box.add_child(values)
+		var detail_text := str(parts["detail"])
+		if current_only:
+			detail_text = str(parts["detail_before"])
+		if detail_text != "":
+			var detail := _label(detail_text, SIZE_SMALL, UiTheme.TEXT_DIM)
+			detail.name = "Detail"
+			detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			if centered:
+				detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			box.add_child(detail)
+		shown += 1
+	return shown
+
+
+## Hauteur de `lines` lignes de texte du corps à la taille `size`.
+func _lines_height(size: int, lines: int) -> float:
+	return UiTheme.build().default_font.get_height(size) * lines
+
+
+## Pastille dorée en casse normale (« Active », « Maîtrisée ») : or = récompense acquise (art bible).
+func _badge(text: String) -> PanelContainer:
+	var badge := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(UiTheme.GOLD, 0.12)
+	sb.border_color = Color(UiTheme.GOLD, 0.8)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	badge.add_theme_stylebox_override("panel", sb)
+	var label := _label(text, SIZE_BUTTON, UiTheme.GOLD)
+	label.add_theme_font_override("font", _strong_font)
+	badge.add_child(label)
+	return badge
+
+
+## Échappe les crochets d'une valeur affichée en BBCode.
+static func _bb(text: String) -> String:
+	return text.replace("[", "[lb]")
+
+
+## Coût lisible : « 56 or · 2 ferrite ».
+func _cost_text(cost: Dictionary) -> String:
+	var keys := {"gold": "forge.cost_gold", "ferrite": "forge.cost_ferrite", "bones": "forge.cost_bones"}
+	var parts: PackedStringArray = []
+	for part: Array in Model.cost_parts(cost):
+		parts.append(tr(keys[part[1]]) % int(part[0]))
+	return tr("forge.cost_separator").join(parts)
+
+
+func _pad_label(pad: String) -> String:
+	return "X" if pad == "Manette %d" % JOY_BUTTON_X else pad
 
 
 func _set_availability(button: Button, action: String) -> void:
@@ -233,16 +631,17 @@ func _set_availability(button: Button, action: String) -> void:
 	button.disabled = reason != ""
 	var note: Label = _reasons[button]
 	note.text = reason
-	note.visible = button.disabled and not reason.is_empty()
+	note.visible = button.visible and button.disabled and not reason.is_empty()
 
 
 func _buy(action: String) -> void:
 	var reason: String = server.buy_at_forge(action)
 	_status.text = tr("forge.bought") if action.begins_with(RunForge.TRACK_PREFIX) else tr("forge.mutated")
+	_status.add_theme_color_override("font_color", BETTER if reason == "" else WARN)
 	if reason != "":
 		_status.text = reason
 	var focused := get_viewport().gui_get_focus_owner() as Button
-	if focused == null or focused.disabled:
+	if focused == null or focused.disabled or not focused.is_visible_in_tree():
 		_focus_available()
 
 
@@ -250,21 +649,59 @@ func _focus_available() -> void:
 	var order: Array = _track_buttons.values()
 	order.append_array([_edge, _echo, _close_button])
 	for button: Button in order:
-		if button and not button.disabled:
+		if button and not button.disabled and button.is_visible_in_tree():
 			button.grab_focus()
 			return
 
 
-func _offer(box: VBoxContainer, content: String, action: String) -> Button:
-	var row := VBoxContainer.new()
-	row.add_theme_constant_override("separation", 3)
-	box.add_child(row)
-	var button := _button(row, content, _buy.bind(action))
-	var note := _label("", 14, MUTED)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	row.add_child(note)
-	_reasons[button] = note
+# --- Briques ---------------------------------------------------------------------------------------------------------
+
+## Carte en éclat de verre (`PlatePanel`, PNG conservé) avec un fond intérieur sombre pour la lecture ;
+## contenu = VBox (enfant 0 → 0).
+func _card(parent: Control, card_name: String, pad_y := 14) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.name = card_name
+	card.theme_type_variation = &"PlatePanel"
+	parent.add_child(card)
+	var inner := PanelContainer.new()
+	inner.name = "Inner"
+	var ink := StyleBoxFlat.new()
+	ink.bg_color = CARD_INK
+	ink.set_corner_radius_all(6)
+	ink.content_margin_left = CARD_PAD
+	ink.content_margin_right = CARD_PAD
+	ink.content_margin_top = pad_y
+	ink.content_margin_bottom = pad_y
+	inner.add_theme_stylebox_override("panel", ink)
+	card.add_child(inner)
+	inner.add_child(VBoxContainer.new())
+	return card
+
+
+## Bouton d'achat : texte du corps (pas de petites capitales), demi-gras, assez haut pour la manette.
+func _action_button(parent: VBoxContainer, action: Callable) -> Button:
+	var button := Button.new()
+	button.custom_minimum_size.y = 50
+	button.add_theme_font_override("font", _strong_font)
+	button.add_theme_font_size_override("font_size", SIZE_BUTTON)
+	button.add_theme_color_override("font_disabled_color", Color(UiTheme.TEXT_DIM, 0.85))
+	button.pressed.connect(action)
+	parent.add_child(button)
 	return button
+
+
+## La carte s'éclaire quand son bouton a le focus clavier / manette.
+func _highlight_on_focus(button: Button, card: Control) -> void:
+	button.focus_entered.connect(func() -> void: card.self_modulate = Color(1.12, 1.2, 1.25))
+	button.focus_exited.connect(func() -> void: card.self_modulate = Color.WHITE)
+
+
+func _rule() -> ColorRect:
+	var line := ColorRect.new()
+	line.color = Color(UiTheme.ACCENT, 0.25)
+	line.custom_minimum_size.y = 1
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return line
 
 
 func _label(content: String, size: int, color := Color.WHITE) -> Label:
@@ -275,13 +712,3 @@ func _label(content: String, size: int, color := Color.WHITE) -> Label:
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 5)
 	return label
-
-
-func _button(box: VBoxContainer, content: String, action: Callable) -> Button:
-	var button := Button.new()
-	button.text = content
-	button.custom_minimum_size.y = 38
-	button.add_theme_font_size_override("font_size", 17)
-	button.pressed.connect(action)
-	box.add_child(button)
-	return button

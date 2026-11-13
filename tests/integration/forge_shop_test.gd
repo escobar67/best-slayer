@@ -32,6 +32,22 @@ func _start_arena(hero_id := "fantassin", mode := "complete") -> void:
 	hero = arena.get_node("Player")
 
 
+## Texte de l'effet affiché sur la carte d'une voie : « libellé : avant → après » (une ligne par stat touchée).
+func _effect_text(shop: Node, track_id: String) -> String:
+	var box := shop.get("_track_previews")[track_id] as VBoxContainer
+	var lines: Array[String] = []
+	var label := ""
+	for child in box.get_children():
+		if child is Label and child.name != "Detail":
+			label = (child as Label).text
+		elif child is RichTextLabel:
+			var values := (child as RichTextLabel).get_parsed_text().strip_edges()
+			while values.contains("  "):
+				values = values.replace("  ", " ")
+			lines.append("%s : %s" % [label, values])
+	return "\n".join(lines)
+
+
 func after_test() -> void:
 	Rng.authority_override = -1
 	get_tree().paused = false
@@ -51,7 +67,7 @@ func test_shop_can_be_used_in_prep_and_buys_a_rank_in_a_hero_track() -> void:
 	assert_bool(rallonge.disabled).is_false()
 	assert_object(get_viewport().gui_get_focus_owner()).is_same(rallonge)
 	# chaque voie dit ce qu'elle change, en unités du jeu
-	assert_str((shop.get("_track_previews")["rallonge"] as Label).text).contains("Portée du combo d’épée : 2,80 m → 3,08 m")
+	assert_str(_effect_text(shop, "rallonge")).contains("Portée du combo d’épée : 2,8 m → 3,08 m")
 	rallonge.pressed.emit()
 	assert_int(server.forge_state()["gold"]).is_equal(0)
 	assert_int(server.forge_state()["ferrite"]).is_equal(0)
@@ -212,7 +228,7 @@ func test_each_hero_buys_their_own_tracks_in_the_shop() -> void:
 		shop.call("open")
 		var button: Button = shop.get("_track_buttons")[case[0]]
 		assert_bool(button.disabled).is_false()
-		assert_str((shop.get("_track_previews")[case[0]] as Label).text).contains("→")
+		assert_str(_effect_text(shop, case[0])).contains("→")
 		button.pressed.emit()
 		button.pressed.emit()
 		assert_int(server.forge_state()["rank"]).is_equal(2)
@@ -276,3 +292,116 @@ func test_interact_near_an_event_altar_makes_the_pact_instead_of_opening_the_for
 	# Assert
 	assert_bool((arena.get_node("HUD/ForgeShop").get("_panel") as Control).visible).is_false()
 	assert_float(float(hero.get("max_health"))).is_equal_approx(before * 0.9, 0.01)
+
+
+# --- Écran du Forgeron (refonte 2026-11-13) ---------------------------------------------------------------------
+
+func test_screen_introduces_vulcain_and_explains_how_to_use_it() -> void:
+	# Arrange
+	var shop := arena.get_node("HUD/ForgeShop")
+	# Act
+	shop.call("open")
+	# Assert : titre clair, Vulcain 2.0 présenté, mode d'emploi en trois étapes, arme et rang total, coût lisible
+	var panel := shop.get("_panel") as Control
+	var intro := panel.find_child("Intro", true, false) as Label
+	assert_str((panel.find_child("Title", true, false) as Label).text).is_equal("Le Forgeron")
+	assert_str(intro.text).contains("Vulcain 2.0")
+	assert_int(intro.text.length()).is_less_equal(90)
+	assert_int((panel.find_child("Steps", true, false) as Control).get_child_count()).is_equal(3)
+	assert_str((shop.get("_weapon") as Label).text).is_equal("Épée d’énergie — rang 0 / 7")
+	assert_str((shop.get("_track_buttons")["rallonge"] as Button).text).is_equal("Forger  ·  40 or  ·  1 ferrite")
+
+
+func test_screen_wallet_shows_icons_and_amounts_of_the_open_shop() -> void:
+	# Arrange
+	server.restore({"forge": {"gold": 123, "ferrite": 4, "bones": 1}})
+	var shop := arena.get_node("HUD/ForgeShop")
+	# Act
+	shop.call("open")
+	# Assert : la bourse de l'écran (icônes + nombres, pas une ligne de texte) suit le portefeuille
+	var bar := (shop.get("_panel") as Control).find_child("ForgeWalletBar", true, false)
+	assert_object(bar).is_not_null()
+	assert_str(bar.call("count_label", "gold").text).is_equal("123")
+	assert_str(bar.call("count_label", "ferrite").text).is_equal("4")
+
+
+func test_mutations_are_one_sentence_until_weapon_rank_two_then_cards() -> void:
+	# Arrange : arme au rang 0
+	var shop := arena.get_node("HUD/ForgeShop")
+	shop.call("open")
+	# Assert : une phrase, pas de boutons grisés
+	assert_bool((shop.get("_mutation_row") as Control).visible).is_false()
+	assert_str((shop.get("_mutation_lock") as Label).text).is_equal(
+		"Se débloquent au rang 2 de l’arme (ton arme est au rang 0).")
+	# Act : arme au rang 2
+	server.restore({"forge": {"gold": 400, "ferrite": 12, "bones": 1, "tracks": {"rallonge": 2}}})
+	shop.call("_refresh")
+	# Assert : deux cartes lisibles, achetables, avec leur effet « avant → après »
+	assert_bool((shop.get("_mutation_row") as Control).visible).is_true()
+	var edge := shop.get("_edge") as Button
+	assert_bool(edge.disabled).is_false()
+	assert_str(edge.text).is_equal("Muter  ·  75 or  ·  1 os")
+	var preview := shop.get("_mutation_previews")["tranchant"] as VBoxContainer
+	assert_str((preview.get_child(1) as RichTextLabel).get_parsed_text()).contains("→")
+	# Act : une mutation achetée, la suivante attend le rang 4
+	edge.pressed.emit()
+	# Assert
+	var echo := shop.get("_echo") as Button
+	assert_bool((shop.get("_mutation_active")["tranchant"] as Control).visible).is_true()
+	# La carte active garde son effet (valeur actuelle) au lieu d'être vide
+	var active_effect := (shop.get("_mutation_previews")["tranchant"] as Node).get_child(1) as RichTextLabel
+	assert_str(active_effect.get_parsed_text()).contains("×1,2")
+	assert_bool(edge.visible).is_false()
+	assert_bool(echo.disabled).is_true()
+	assert_str((shop.get("_reasons")[echo] as Label).text).is_equal("Rang 4 de l’arme requis")
+	assert_str((shop.get("_mutation_lock") as Label).text).contains("rang 4")
+
+
+func test_unaffordable_track_is_disabled_with_a_short_reason() -> void:
+	# Arrange
+	server.restore({"forge": {"gold": 20, "ferrite": 0, "bones": 0}})
+	var shop := arena.get_node("HUD/ForgeShop")
+	# Act
+	shop.call("open")
+	# Assert
+	var button := shop.get("_track_buttons")["lame"] as Button
+	var reason := shop.get("_reasons")[button] as Label
+	assert_bool(button.disabled).is_true()
+	assert_bool(reason.visible).is_true()
+	assert_str(reason.text).is_equal("Il manque 20 or et 1 ferrite")
+	# Rien d'achetable : le focus va au bouton « Reprendre la partie »
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(shop.get("_close_button"))
+
+
+func test_mastered_track_shows_mastered_instead_of_a_button() -> void:
+	# Arrange
+	server.restore({"forge": {"gold": 999, "ferrite": 30, "tracks": {"rallonge": 3}}})
+	var shop := arena.get_node("HUD/ForgeShop")
+	# Act
+	shop.call("open")
+	# Assert
+	assert_bool((shop.get("_track_buttons")["rallonge"] as Button).visible).is_false()
+	assert_bool((shop.get("_track_mastered")["rallonge"] as Control).visible).is_true()
+	assert_int((shop.get("_track_previews")["rallonge"] as Node).get_child_count()).is_equal(0)
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(shop.get("_track_buttons")["lame"])
+
+
+func test_no_visible_text_of_the_screen_is_below_20_px() -> void:
+	# Arrange
+	server.restore({"forge": {"gold": 400, "ferrite": 12, "bones": 1, "tracks": {"rallonge": 2}}})
+	var shop := arena.get_node("HUD/ForgeShop")
+	# Act
+	shop.call("open")
+	# Assert : base 1920×1080 (ADR-0014), aucun texte sous 20 px
+	var small: Array[String] = []
+	for node in (shop.get("_panel") as Node).find_children("*", "Control", true, false):
+		var size := 0
+		if node is Label or node is Button:
+			size = (node as Control).get_theme_font_size("font_size")
+		elif node is RichTextLabel:
+			size = (node as Control).get_theme_font_size("normal_font_size")
+		else:
+			continue
+		if (node as Control).is_visible_in_tree() and size < 20:
+			small.append("%s (%d px)" % [node.name, size])
+	assert_array(small).is_empty()
