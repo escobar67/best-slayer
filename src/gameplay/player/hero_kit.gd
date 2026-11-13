@@ -132,6 +132,42 @@ static func guard_armor_after(current: float, step: float, cap: float, level: fl
 	return maxf(current, minf(current + step * level, cap * level))
 
 
+## Augment « Parade parfaite » (Brèche) : un coup encaissé dans les `window` s qui suivent la pose de la garde
+## remplit le stock d'un coup. Les ticks de zone (`soft`) ne comptent jamais : la parade se gagne sur un vrai coup.
+## Exemple : `is_perfect_guard(0.1, 0.17, false)` → vrai ; `is_perfect_guard(0.2, 0.17, false)` → faux.
+static func is_perfect_guard(elapsed: float, window: float, soft: bool) -> bool:
+	return window > 0.0 and not soft and elapsed >= 0.0 and elapsed <= window
+
+
+## Augment « Braise contenue » (Sévère) : dégâts ajoutés à la détonation = pulsations restantes × dégâts d'une
+## pulsation × `mult` (0 = augment absent). Détoner tôt ne fait plus perdre de dégâts.
+## Exemple : `contained_seal_bonus(2, 12.0, 1.5)` → 36 ; `contained_seal_bonus(2, 12.0, 0.0)` → 0.
+static func contained_seal_bonus(pulses_left: int, pulse_damage: float, mult: float) -> float:
+	return maxf(float(pulses_left), 0.0) * maxf(pulse_damage, 0.0) * maxf(mult, 0.0)
+
+
+## Réduction de recharge accordée par un arrachement de rouille, bornée par ce qui reste du plafond du lancer
+## (augment « Tranche rouillée » : sans plafond, quatre cibles à 3 marques rendraient la lame prête aussitôt).
+## Exemple : `capped_cut(0.9, 1.5)` → 0,9 ; `capped_cut(0.9, 0.4)` → 0,4 ; plafond < 0 = pas de plafond.
+static func capped_cut(requested: float, budget_left: float) -> float:
+	if budget_left < 0.0:
+		return maxf(requested, 0.0)
+	return clampf(requested, 0.0, budget_left)
+
+
+## Légendaire « Cape du Dernier Souffle » (Second souffle) : soin d'un coup pendant la riposte = `ratio` × dégâts
+## infligés, sans dépasser ce qu'il reste du plafond `cap_left` ni les PV manquants.
+## Exemple : `riposte_heal(40.0, 0.6, 50.0, 100.0)` → 24 ; `riposte_heal(40.0, 0.6, 10.0, 100.0)` → 10.
+static func riposte_heal(damage: float, ratio: float, cap_left: float, missing: float) -> float:
+	return maxf(minf(minf(damage * ratio, cap_left), missing), 0.0)
+
+
+## Recharge du Second souffle : kills restants avant de se réarmer après un déclenchement.
+## Exemple : `breath_kills_after(30, 1)` → 29 ; `breath_kills_after(0, 1)` → 0 (déjà prête).
+static func breath_kills_after(left: int, kills: int) -> int:
+	return maxi(left - maxi(kills, 0), 0)
+
+
 ## F4 : recharge de la compétence = base × `skill_cooldown_mult` (le plancher est appliqué par Stats).
 static func skill_cooldown(base: float, cooldown_mult: float) -> float:
 	return maxf(base * cooldown_mult, 0.0)

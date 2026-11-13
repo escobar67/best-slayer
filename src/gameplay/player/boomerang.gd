@@ -152,7 +152,7 @@ func _hit_enemies(prev: Vector3) -> void:
 	for enemy in HitQuery.sweep(world, prev, global_position, hit_radius, HitQuery.LAYER_ENEMY, [thrower]):
 		if not _hits.try_register(enemy):
 			continue
-		var bonus := float(thrower.call("rust_rip", enemy, not from_ult)) if thrower.has_method("rust_rip") else 0.0
+		var bonus := float(thrower.call("blade_rust", enemy, from_ult)) if thrower.has_method("blade_rust") else 0.0
 		var landed := Combat.hit(enemy, damage * (return_damage_mult if _returning else 1.0) + bonus, global_position, knockback,
 				{"source": thrower, "team": "hero", "damage_stat": stat, "tag": "blade_ult" if from_ult else "blade"})
 		if landed > 0:

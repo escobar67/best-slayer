@@ -227,6 +227,51 @@
 			"base": 0,
 			"min": 0,
 			"max": 1
+		},
+		"recall_rust_marks": {
+			"base": 0,
+			"min": 0,
+			"max": 3
+		},
+		"perfect_guard_time": {
+			"base": 0,
+			"min": 0,
+			"max": 0.3
+		},
+		"citadel_stock_mult": {
+			"base": 0,
+			"min": 0,
+			"max": 3
+		},
+		"braise_pulses_add": {
+			"base": 0,
+			"min": 0,
+			"max": 3
+		},
+		"seal_contained_mult": {
+			"base": 0,
+			"min": 0,
+			"max": 2
+		},
+		"air_detonate": {
+			"base": 0,
+			"min": 0,
+			"max": 1
+		},
+		"outbound_mark": {
+			"base": 0,
+			"min": 0,
+			"max": 2
+		},
+		"return_skill_refund": {
+			"base": 0,
+			"min": 0,
+			"max": 0.7
+		},
+		"return_reserve": {
+			"base": 0,
+			"min": 0,
+			"max": 2
 		}
 	},
 	"item_stat_map": {
@@ -432,6 +477,42 @@
 		},
 		"kick_cooldown_cut": {
 			"stat": "kick_cooldown_cut",
+			"layer": "flat"
+		},
+		"recall_rust_marks": {
+			"stat": "recall_rust_marks",
+			"layer": "flat"
+		},
+		"perfect_guard_time": {
+			"stat": "perfect_guard_time",
+			"layer": "flat"
+		},
+		"citadel_stock_mult": {
+			"stat": "citadel_stock_mult",
+			"layer": "flat"
+		},
+		"braise_pulses_add": {
+			"stat": "braise_pulses_add",
+			"layer": "flat"
+		},
+		"seal_contained_mult": {
+			"stat": "seal_contained_mult",
+			"layer": "flat"
+		},
+		"air_detonate": {
+			"stat": "air_detonate",
+			"layer": "flat"
+		},
+		"outbound_mark": {
+			"stat": "outbound_mark",
+			"layer": "flat"
+		},
+		"return_skill_refund": {
+			"stat": "return_skill_refund",
+			"layer": "flat"
+		},
+		"return_reserve": {
+			"stat": "return_reserve",
 			"layer": "flat"
 		}
 	}

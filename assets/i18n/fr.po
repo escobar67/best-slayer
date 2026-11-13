@@ -336,3 +336,32 @@ msgstr "Taille de l'interface"
 
 msgid "forge.no_effect"
 msgstr "Sans effet : déjà au maximum"
+
+# Augments revus (2026-11-13)
+msgid "sheet.recall_marks"
+msgstr "Marques posées par le coup armé"
+
+msgid "sheet.perfect_guard"
+msgstr "Fenêtre de parade parfaite"
+
+msgid "sheet.citadel_stock"
+msgstr "Stock de garde ajouté à la Citadelle"
+
+msgid "sheet.seal_pulses"
+msgstr "Pulsations du Sceau de braise"
+
+msgid "sheet.seal_contained"
+msgstr "Pulsations gardées à la détonation"
+
+msgid "sheet.loop_refund"
+msgstr "Recharge de l'Aller-retour rendue au retour marqué"
+
+msgid "cue.perfect_guard"
+msgstr "PARADE PARFAITE  ·  stock plein"
+
+msgid "cue.second_wind"
+msgstr "SECOND SOUFFLE  ·  frappe pour te soigner"
+
+msgid "cue.second_wind_ready"
+msgstr "CAPE DU DERNIER SOUFFLE PRÊTE"
+

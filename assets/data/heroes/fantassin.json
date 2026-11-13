@@ -75,7 +75,8 @@
 		"rip_damage_per_mark": 8.0,
 		"cooldown_cut_per_mark": 0.3,
 		"burst_damage": 10.0,
-		"burst_radius": 2.0
+		"burst_radius": 2.0,
+		"cooldown_cut_max_per_throw": 2.4
 	},
 	"ultimate": {
 		"name": "Tempête de ferraille",

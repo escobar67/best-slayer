@@ -108,7 +108,8 @@
       "knockback": 14.0,
       "radius": 3.4,
       "descent_speed": 1.2,
-      "shake": 0.45
+      "shake": 0.45,
+      "seal_refund": 1.0
     }
   },
   "balance": {

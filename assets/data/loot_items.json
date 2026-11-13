@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"version": 4,
+	"version": 5,
 	"rarities": {
 		"commun": {
 			"label": "Commun",
@@ -77,7 +77,8 @@
 			"name": "Dague Phase",
 			"rarity": "commun",
 			"description": "Ton dash laisse un écho qui frappe autour de son point de départ.",
-			"special": "dash_echo"
+			"special": "dash_echo",
+			"max_stacks": 3
 		},
 		{
 			"id": "gant_surcharge",
@@ -190,7 +191,7 @@
 			"id": "cape_dernier_souffle",
 			"name": "Cape du Dernier Souffle",
 			"rarity": "legendaire",
-			"description": "Une fois par partie, un coup mortel te laisse à 1 PV avec 3 s d'invulnérabilité.",
+			"description": "Un coup mortel te laisse à 1 PV et repousse tout ; 4 s où tes coups te soignent. Se recharge en 30 kills.",
 			"special": "last_breath",
 			"max_stacks": 1
 		},
@@ -477,162 +478,6 @@
 			"family": "recharge"
 		},
 		{
-			"id": "rempart_range_mult_rare",
-			"name": "Arches télescopiques",
-			"rarity": "rare",
-			"description": "+20 % de portée des attaques de remparts.",
-			"stats": {
-				"rempart_range_mult": 0.2
-			},
-			"family": "rempart_range_mult",
-			"hero": "breche",
-			"max_stacks": 2,
-			"kit": "attack"
-		},
-		{
-			"id": "rempart_range_mult_epique",
-			"name": "Arches télescopiques",
-			"rarity": "epique",
-			"description": "+45 % de portée des attaques de remparts.",
-			"stats": {
-				"rempart_range_mult": 0.45
-			},
-			"family": "rempart_range_mult",
-			"hero": "breche",
-			"max_stacks": 2,
-			"kit": "attack"
-		},
-		{
-			"id": "seisme_radius_mult_super_rare",
-			"name": "Faille profonde",
-			"rarity": "super_rare",
-			"description": "+24 % de rayon pour la Citadelle.",
-			"stats": {
-				"seisme_radius_mult": 0.24
-			},
-			"family": "seisme_radius_mult",
-			"hero": "breche",
-			"max_stacks": 2,
-			"kit": "ultimate"
-		},
-		{
-			"id": "seisme_radius_mult_legendaire",
-			"name": "Faille profonde",
-			"rarity": "legendaire",
-			"description": "+55 % de rayon pour la Citadelle.",
-			"stats": {
-				"seisme_radius_mult": 0.55
-			},
-			"family": "seisme_radius_mult",
-			"hero": "breche",
-			"max_stacks": 2,
-			"kit": "ultimate"
-		},
-		{
-			"id": "rempart_guard_mult_rare",
-			"name": "Tank résonant",
-			"rarity": "rare",
-			"description": "+30 % de capacité à stocker les impacts en garde.",
-			"stats": {
-				"rempart_guard_mult": 0.3
-			},
-			"family": "rempart_guard_mult",
-			"hero": "breche",
-			"max_stacks": 2,
-			"kit": "skill"
-		},
-		{
-			"id": "rempart_guard_mult_epique",
-			"name": "Tank résonant",
-			"rarity": "epique",
-			"description": "+65 % de capacité à stocker les impacts en garde.",
-			"stats": {
-				"rempart_guard_mult": 0.65
-			},
-			"family": "rempart_guard_mult",
-			"hero": "breche",
-			"max_stacks": 2,
-			"kit": "skill"
-		},
-		{
-			"id": "blade_range_mult_rare",
-			"name": "Lame voyageuse",
-			"rarity": "rare",
-			"description": "+18 % de portée du boomerang.",
-			"stats": {
-				"blade_range_mult": 0.18
-			},
-			"family": "blade_range_mult",
-			"hero": "fantassin",
-			"max_stacks": 2,
-			"kit": "skill"
-		},
-		{
-			"id": "blade_range_mult_epique",
-			"name": "Lame voyageuse",
-			"rarity": "epique",
-			"description": "+40 % de portée du boomerang.",
-			"stats": {
-				"blade_range_mult": 0.4
-			},
-			"family": "blade_range_mult",
-			"hero": "fantassin",
-			"max_stacks": 2,
-			"kit": "skill"
-		},
-		{
-			"id": "blade_return_mult_rare",
-			"name": "Rappel fulgurant",
-			"rarity": "rare",
-			"description": "+20 % de dégâts au retour du boomerang.",
-			"stats": {
-				"blade_return_mult": 0.2
-			},
-			"family": "blade_return_mult",
-			"hero": "fantassin",
-			"max_stacks": 2,
-			"kit": "skill"
-		},
-		{
-			"id": "blade_return_mult_epique",
-			"name": "Rappel fulgurant",
-			"rarity": "epique",
-			"description": "+45 % de dégâts au retour du boomerang.",
-			"stats": {
-				"blade_return_mult": 0.45
-			},
-			"family": "blade_return_mult",
-			"hero": "fantassin",
-			"max_stacks": 2,
-			"kit": "skill"
-		},
-		{
-			"id": "braise_radius_mult_rare",
-			"name": "Braises rampantes",
-			"rarity": "rare",
-			"description": "+16 % de rayon pour le sceau de braise.",
-			"stats": {
-				"braise_radius_mult": 0.16
-			},
-			"family": "braise_radius_mult",
-			"hero": "severe",
-			"max_stacks": 2,
-			"kit": "skill"
-		},
-		{
-			"id": "braise_radius_mult_epique",
-			"name": "Braises rampantes",
-			"rarity": "epique",
-			"description": "+36 % de rayon pour le sceau de braise.",
-			"stats": {
-				"braise_radius_mult": 0.36
-			},
-			"family": "braise_radius_mult",
-			"hero": "severe",
-			"max_stacks": 2,
-			"kit": "skill"
-		},
-		{
 			"id": "braise_detonation_mult_super_rare",
 			"name": "Cœur de fournaise",
 			"rarity": "super_rare",
@@ -642,123 +487,6 @@
 			},
 			"family": "braise_detonation_mult",
 			"hero": "severe",
-			"max_stacks": 2,
-			"kit": "skill"
-		},
-		{
-			"id": "braise_detonation_mult_legendaire",
-			"name": "Cœur de fournaise",
-			"rarity": "legendaire",
-			"description": "+95 % de dégâts pour la détonation du sceau.",
-			"stats": {
-				"braise_detonation_mult": 0.95
-			},
-			"family": "braise_detonation_mult",
-			"hero": "severe",
-			"max_stacks": 2,
-			"kit": "skill"
-		},
-		{
-			"id": "anchor_time_mult_rare",
-			"name": "Seconde suspendue",
-			"rarity": "rare",
-			"description": "+28 % de durée pour rappeler son appui.",
-			"stats": {
-				"anchor_time_mult": 0.28
-			},
-			"family": "anchor_time_mult",
-			"hero": "demain_9",
-			"max_stacks": 2,
-			"kit": "skill"
-		},
-		{
-			"id": "anchor_time_mult_epique",
-			"name": "Seconde suspendue",
-			"rarity": "epique",
-			"description": "+60 % de durée pour rappeler son appui.",
-			"stats": {
-				"anchor_time_mult": 0.6
-			},
-			"family": "anchor_time_mult",
-			"hero": "demain_9",
-			"max_stacks": 2,
-			"kit": "skill"
-		},
-		{
-			"id": "echo_damage_mult_super_rare",
-			"name": "Paradoxe amplifié",
-			"rarity": "super_rare",
-			"description": "+42 % de dégâts pour les échos de l’ultime.",
-			"stats": {
-				"echo_damage_mult": 0.42
-			},
-			"family": "echo_damage_mult",
-			"hero": "demain_9",
-			"max_stacks": 2,
-			"kit": "ultimate"
-		},
-		{
-			"id": "echo_damage_mult_legendaire",
-			"name": "Paradoxe amplifié",
-			"rarity": "legendaire",
-			"description": "+90 % de dégâts pour les échos de l’ultime.",
-			"stats": {
-				"echo_damage_mult": 0.9
-			},
-			"family": "echo_damage_mult",
-			"hero": "demain_9",
-			"max_stacks": 2,
-			"kit": "ultimate"
-		},
-		{
-			"id": "runner_heal_mult_rare",
-			"name": "Rythme vital",
-			"rarity": "rare",
-			"description": "+16 % de soin pour Temps volé.",
-			"stats": {
-				"runner_heal_mult": 0.16
-			},
-			"family": "runner_heal_mult",
-			"hero": "demain_9",
-			"max_stacks": 2,
-			"kit": "passive"
-		},
-		{
-			"id": "runner_heal_mult_epique",
-			"name": "Rythme vital",
-			"rarity": "epique",
-			"description": "+38 % de soin pour Temps volé.",
-			"stats": {
-				"runner_heal_mult": 0.38
-			},
-			"family": "runner_heal_mult",
-			"hero": "demain_9",
-			"max_stacks": 2,
-			"kit": "passive"
-		},
-		{
-			"id": "runner_dash_refund_super_rare",
-			"name": "Nouvel appui",
-			"rarity": "super_rare",
-			"description": "+27 % de la recharge totale du dash récupérée si le retour touche une cible marquée.",
-			"stats": {
-				"runner_dash_refund": 0.27
-			},
-			"family": "runner_dash_refund",
-			"hero": "demain_9",
-			"max_stacks": 2,
-			"kit": "skill"
-		},
-		{
-			"id": "runner_dash_refund_legendaire",
-			"name": "Nouvel appui",
-			"rarity": "legendaire",
-			"description": "+60 % de la recharge totale du dash récupérée si le retour touche une cible marquée.",
-			"stats": {
-				"runner_dash_refund": 0.6
-			},
-			"family": "runner_dash_refund",
-			"hero": "demain_9",
 			"max_stacks": 2,
 			"kit": "skill"
 		},
@@ -800,58 +528,6 @@
 			"hero": "severe",
 			"max_stacks": 0,
 			"kit": "attack"
-		},
-		{
-			"id": "braise_interval_mult_rare",
-			"name": "Soufflet ardent",
-			"rarity": "rare",
-			"description": "-16 % d’intervalle entre les pulsations du sceau.",
-			"stats": {
-				"braise_interval_mult": -0.16
-			},
-			"family": "braise_interval_mult",
-			"hero": "severe",
-			"max_stacks": 2,
-			"kit": "skill"
-		},
-		{
-			"id": "braise_interval_mult_epique",
-			"name": "Soufflet ardent",
-			"rarity": "epique",
-			"description": "-36 % d’intervalle entre les pulsations du sceau.",
-			"stats": {
-				"braise_interval_mult": -0.36
-			},
-			"family": "braise_interval_mult",
-			"hero": "severe",
-			"max_stacks": 2,
-			"kit": "skill"
-		},
-		{
-			"id": "recall_cut_mult_rare",
-			"name": "Lame en résonance",
-			"rarity": "rare",
-			"description": "+36 % au bonus de dégâts du coup armé par le rappel manuel.",
-			"stats": {
-				"recall_cut_mult": 0.36
-			},
-			"family": "recall_cut_mult",
-			"hero": "fantassin",
-			"max_stacks": 2,
-			"kit": "skill"
-		},
-		{
-			"id": "recall_cut_mult_epique",
-			"name": "Lame en résonance",
-			"rarity": "epique",
-			"description": "+80 % au bonus de dégâts du coup armé par le rappel manuel.",
-			"stats": {
-				"recall_cut_mult": 0.8
-			},
-			"family": "recall_cut_mult",
-			"hero": "fantassin",
-			"max_stacks": 2,
-			"kit": "skill"
 		},
 		{
 			"id": "tempete_elargie",
@@ -916,19 +592,6 @@
 			"kit": "attack"
 		},
 		{
-			"id": "couronne_echo_mult_super_rare",
-			"name": "Double couronne",
-			"rarity": "super_rare",
-			"description": "La Couronne ardente frappe une seconde fois, à 30 % de ses dégâts.",
-			"stats": {
-				"couronne_echo_mult": 0.3
-			},
-			"family": "couronne_echo_mult",
-			"hero": "severe",
-			"max_stacks": 1,
-			"kit": "ultimate"
-		},
-		{
 			"id": "couronne_echo_mult_legendaire",
 			"name": "Double couronne",
 			"rarity": "legendaire",
@@ -940,19 +603,6 @@
 			"hero": "severe",
 			"max_stacks": 1,
 			"kit": "ultimate"
-		},
-		{
-			"id": "armor_power_mult_rare",
-			"name": "Acier vivant",
-			"rarity": "rare",
-			"description": "+30 % d’effet pour Acier résonant : l’armure gagnée donne plus de dégâts, plafond relevé d’autant.",
-			"stats": {
-				"armor_power_mult": 0.3
-			},
-			"family": "armor_power_mult",
-			"hero": "breche",
-			"max_stacks": 1,
-			"kit": "passive"
 		},
 		{
 			"id": "armor_power_mult_epique",
@@ -1057,6 +707,238 @@
 			"hero": "demain_9",
 			"max_stacks": 1,
 			"kit": "attack"
+		},
+		{
+			"id": "recall_rust_marks_rare",
+			"name": "Tranche rouillée",
+			"rarity": "rare",
+			"description": "Le coup armé par le rappel de la lame pose 2 marques de rouille de plus.",
+			"stats": {
+				"recall_rust_marks": 2
+			},
+			"family": "recall_rust_marks",
+			"hero": "fantassin",
+			"max_stacks": 1,
+			"kit": "skill"
+		},
+		{
+			"id": "recall_rust_marks_epique",
+			"name": "Tranche rouillée",
+			"rarity": "epique",
+			"description": "Le coup armé par le rappel pose 2 marques de rouille de plus et son bonus passe de +6 à +12 dégâts.",
+			"stats": {
+				"recall_rust_marks": 2,
+				"recall_cut_mult": 1.0
+			},
+			"family": "recall_rust_marks",
+			"hero": "fantassin",
+			"max_stacks": 1,
+			"kit": "skill"
+		},
+		{
+			"id": "storm_rust_legendaire",
+			"name": "Tempête de rouille",
+			"rarity": "legendaire",
+			"description": "Les lames de la Tempête frappent 50 % plus fort, arrachent la rouille puis la reposent ; ta lame se recharge.",
+			"special": "storm_rust",
+			"family": "storm_rust",
+			"hero": "fantassin",
+			"max_stacks": 1,
+			"kit": "ultimate"
+		},
+		{
+			"id": "perfect_guard_rare",
+			"name": "Parade parfaite",
+			"rarity": "rare",
+			"description": "Un coup encaissé moins de 0,17 s après avoir levé la garde remplit le stock d'un coup.",
+			"stats": {
+				"perfect_guard_time": 0.17
+			},
+			"family": "perfect_guard_time",
+			"hero": "breche",
+			"max_stacks": 1,
+			"kit": "skill"
+		},
+		{
+			"id": "perfect_guard_epique",
+			"name": "Parade parfaite",
+			"rarity": "epique",
+			"description": "Un coup encaissé moins de 0,27 s après avoir levé la garde remplit le stock, 30 % plus grand.",
+			"stats": {
+				"perfect_guard_time": 0.27,
+				"rempart_guard_mult": 0.3
+			},
+			"family": "perfect_guard_time",
+			"hero": "breche",
+			"max_stacks": 1,
+			"kit": "skill"
+		},
+		{
+			"id": "citadel_charged_legendaire",
+			"name": "Citadelle chargée",
+			"rarity": "legendaire",
+			"description": "La Citadelle ajoute 3 fois ton stock de garde à ses dégâts, puis te laisse 1,2 s en garde.",
+			"stats": {
+				"citadel_stock_mult": 3
+			},
+			"family": "citadel_stock_mult",
+			"hero": "breche",
+			"max_stacks": 1,
+			"kit": "ultimate"
+		},
+		{
+			"id": "braise_pulses_add_rare",
+			"name": "Soufflet ardent",
+			"rarity": "rare",
+			"description": "Le Sceau de braise pulse une fois de plus (flammèches comprises).",
+			"stats": {
+				"braise_pulses_add": 1
+			},
+			"family": "braise_pulses_add",
+			"hero": "severe",
+			"max_stacks": 1,
+			"kit": "skill"
+		},
+		{
+			"id": "braise_pulses_add_epique",
+			"name": "Soufflet ardent",
+			"rarity": "epique",
+			"description": "Le Sceau de braise pulse deux fois de plus (flammèches comprises).",
+			"stats": {
+				"braise_pulses_add": 2
+			},
+			"family": "braise_pulses_add",
+			"hero": "severe",
+			"max_stacks": 1,
+			"kit": "skill"
+		},
+		{
+			"id": "seal_contained_rare",
+			"name": "Braise contenue",
+			"rarity": "rare",
+			"description": "Faire détoner le sceau ajoute ses pulsations restantes à l'explosion, flammèches comprises.",
+			"stats": {
+				"seal_contained_mult": 1.0
+			},
+			"family": "seal_contained_mult",
+			"hero": "severe",
+			"max_stacks": 1,
+			"kit": "skill"
+		},
+		{
+			"id": "seal_contained_epique",
+			"name": "Braise contenue",
+			"rarity": "epique",
+			"description": "Détoner le sceau ajoute deux fois les dégâts de ses pulsations restantes et lance leurs flammèches.",
+			"stats": {
+				"seal_contained_mult": 2.0
+			},
+			"family": "seal_contained_mult",
+			"hero": "severe",
+			"max_stacks": 1,
+			"kit": "skill"
+		},
+		{
+			"id": "air_detonate_rare",
+			"name": "Chute ardente",
+			"rarity": "rare",
+			"description": "L'onde de l'attaque aérienne fait détoner ton sceau à toute distance et rend 1 s de recharge.",
+			"stats": {
+				"air_detonate": 1
+			},
+			"family": "air_detonate",
+			"hero": "severe",
+			"max_stacks": 1,
+			"kit": "attack"
+		},
+		{
+			"id": "outbound_mark_rare",
+			"name": "Premier pas",
+			"rarity": "rare",
+			"description": "L'aller de l'Aller-retour marque les ennemis traversés.",
+			"stats": {
+				"outbound_mark": 1
+			},
+			"family": "outbound_mark",
+			"hero": "demain_9",
+			"max_stacks": 1,
+			"kit": "skill"
+		},
+		{
+			"id": "outbound_mark_epique",
+			"name": "Premier pas",
+			"rarity": "epique",
+			"description": "L'aller de l'Aller-retour marque les ennemis traversés et leur inflige la moitié des dégâts du retour.",
+			"stats": {
+				"outbound_mark": 2
+			},
+			"family": "outbound_mark",
+			"hero": "demain_9",
+			"max_stacks": 1,
+			"kit": "skill"
+		},
+		{
+			"id": "return_skill_refund_super_rare",
+			"name": "Boucle temporelle",
+			"rarity": "super_rare",
+			"description": "Un retour sur une cible marquée rend 35 % de la recharge de l'Aller-retour.",
+			"stats": {
+				"return_skill_refund": 0.35
+			},
+			"family": "return_skill_refund",
+			"hero": "demain_9",
+			"max_stacks": 1,
+			"kit": "skill"
+		},
+		{
+			"id": "return_skill_refund_legendaire",
+			"name": "Boucle temporelle",
+			"rarity": "legendaire",
+			"description": "Un retour sur une cible marquée rend 70 % de la recharge de l'Aller-retour.",
+			"stats": {
+				"return_skill_refund": 0.7
+			},
+			"family": "return_skill_refund",
+			"hero": "demain_9",
+			"max_stacks": 1,
+			"kit": "skill"
+		},
+		{
+			"id": "return_reserve_rare",
+			"name": "Temps rendu",
+			"rarity": "rare",
+			"description": "Un retour sur une cible marquée remplit la réserve de soin de Temps volé.",
+			"stats": {
+				"return_reserve": 1
+			},
+			"family": "return_reserve",
+			"hero": "demain_9",
+			"max_stacks": 1,
+			"kit": "passive"
+		},
+		{
+			"id": "return_reserve_epique",
+			"name": "Temps rendu",
+			"rarity": "epique",
+			"description": "Un retour sur une cible marquée remplit la réserve de Temps volé, 50 % plus grande.",
+			"stats": {
+				"return_reserve": 2
+			},
+			"family": "return_reserve",
+			"hero": "demain_9",
+			"max_stacks": 1,
+			"kit": "passive"
+		},
+		{
+			"id": "echo_marks_legendaire",
+			"name": "Trois temps",
+			"rarity": "legendaire",
+			"description": "Les échos de l'ultime frappent 50 % plus fort et marquent leurs cibles ; le dernier recharge l'Aller-retour.",
+			"special": "echo_marks",
+			"family": "echo_marks",
+			"hero": "demain_9",
+			"max_stacks": 1,
+			"kit": "ultimate"
 		}
 	],
 	"special_params": {
@@ -1081,13 +963,28 @@
 			"radius": 3.5
 		},
 		"last_breath": {
-			"invuln": 3
+			"invuln": 1.5,
+			"riposte_time": 4.0,
+			"riposte_heal": 0.6,
+			"riposte_heal_cap": 0.5,
+			"recharge_kills": 30,
+			"burst_radius": 4.0,
+			"burst_damage": 15.0,
+			"burst_knockback": 16.0
 		},
 		"hourglass": {
 			"cooldown_cut": 0.5
 		},
 		"storm_blades": {
 			"blades_add": 4
+		},
+		"storm_rust": {
+			"marks": 3,
+			"burst_gain_lock": 5.0,
+			"damage_bonus": 0.5
+		},
+		"echo_marks": {
+			"damage_bonus": 0.5
 		}
 	},
 	"stat_labels": {
@@ -1117,7 +1014,10 @@
 		"twin_boomerang": "Une lame boomerang de plus.",
 		"finisher_blast": "Le 3e coup du combo explose.",
 		"hourglass": "Chaque kill réduit tes recharges.",
-		"storm_blades": "La Tempête de ferraille projette plus de lames."
+		"storm_blades": "La Tempête de ferraille projette plus de lames.",
+		"last_breath": "Un coup mortel te laisse debout ; tes coups te soignent un moment.",
+		"storm_rust": "La Tempête de ferraille pose la rouille.",
+		"echo_marks": "Les échos de l'ultime marquent leurs cibles."
 	},
 	"unique_generator": {
 		"prefixes": [
@@ -1274,7 +1174,7 @@
 			"braise_interval_mult": -0.08,
 			"crescent_count_add": 0.2,
 			"blade_count_add": 0.2,
-			"recall_cut_mult": 0.18,
+			"recall_cut_mult": 0.33,
 			"ember_count_add": 0.5,
 			"shard_count_add": 1.0,
 			"couronne_echo_mult": 0.1,
@@ -1282,7 +1182,16 @@
 			"guard_armor_add": 0.5,
 			"rust_marks_add": 0.33,
 			"sword_reach_mult": 0.075,
-			"kick_cooldown_cut": 0.1
+			"kick_cooldown_cut": 0.1,
+			"recall_rust_marks": 1.0,
+			"perfect_guard_time": 0.07,
+			"citadel_stock_mult": 0.375,
+			"braise_pulses_add": 0.5,
+			"seal_contained_mult": 0.5,
+			"air_detonate": 0.5,
+			"outbound_mark": 0.5,
+			"return_skill_refund": 0.1,
+			"return_reserve": 0.5
 		},
 		"effect_points": {
 			"dash_echo": 1,
@@ -1292,7 +1201,9 @@
 			"finisher_blast": 5,
 			"last_breath": 8,
 			"hourglass": 8,
-			"storm_blades": 5
+			"storm_blades": 5,
+			"storm_rust": 8,
+			"echo_marks": 8
 		},
 		"exempt": [
 			"plaques_blindage",
@@ -1306,7 +1217,9 @@
 	},
 	"special_heroes": {
 		"twin_boomerang": "fantassin",
-		"storm_blades": "fantassin"
+		"storm_blades": "fantassin",
+		"storm_rust": "fantassin",
+		"echo_marks": "demain_9"
 	},
 	"fallback_item": "coeur_robuste",
 	"power_budget": {
@@ -1346,7 +1259,9 @@
 			"finisher_blast": 5,
 			"last_breath": 8,
 			"hourglass": 8,
-			"storm_blades": 5
+			"storm_blades": 5,
+			"storm_rust": 8,
+			"echo_marks": 8
 		}
 	}
 }

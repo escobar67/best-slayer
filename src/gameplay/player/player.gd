@@ -181,7 +181,15 @@ var _strike_recover := 0
 var _skill_cooldown_left := 0.0
 var _boomerangs: Array[Node3D] = []
 var _hits_for_chain := 0
-var _last_breath_used := false
+## Légendaire « Cape du Dernier Souffle » (Second souffle) : kills restants avant que la cape se réarme (0 = prête),
+## temps de riposte restant et soin déjà rendu pendant la riposte en cours.
+var _breath_kills_left := 0
+var _riposte_left := 0.0
+var _riposte_healed := 0.0
+## Légendaire « Tempête de rouille » : ticks pendant lesquels les éclats de rouille ne remplissent pas la jauge.
+var _burst_gain_lock_ticks := 0
+## Plafond de réduction de recharge qu'il reste au lancer de lame en cours (< 0 = pas de plafond).
+var _rust_cut_left := -1.0
 var hero := {}
 ## Objets choisis, dans l'ordre (pour la suspension)
 var picked_items: Array = []
@@ -376,6 +384,9 @@ func _physics_process(delta: float) -> void:
 	_stagger_ticks = maxi(_stagger_ticks - 1, 0)
 	_plunge_recover = maxi(_plunge_recover - 1, 0)
 	_return_cut_ticks = maxi(_return_cut_ticks - 1, 0)
+	_burst_gain_lock_ticks = maxi(_burst_gain_lock_ticks - 1, 0)
+	if _riposte_left > 0.0:
+		_riposte_left = maxf(_riposte_left - delta, 0.0)
 	if not is_dashing:
 		_ticks_since_dash += 1
 	_skill_cooldown_left = maxf(_skill_cooldown_left - delta, 0.0)
@@ -509,6 +520,23 @@ func _dash_cooldown_total() -> float:
 
 func refund_dash_cooldown(fraction: float) -> void:
 	_dash_cooldown_left = maxf(0.0, _dash_cooldown_left - _dash_cooldown_total() * fraction)
+
+
+## Rend `fraction` de la recharge totale de la compétence, sans descendre sous le plancher du héros
+## (`skill.cooldown_cut_floor`, Demain-9 : 1 s). Augments « Boucle temporelle », « Chute ardente ».
+func refund_skill_cooldown(fraction: float) -> void:
+	cut_skill_cooldown(_skill_cooldown_total() * maxf(fraction, 0.0))
+
+
+## Retire `seconds` à la recharge de la compétence en cours, plancher du héros respecté.
+func cut_skill_cooldown(seconds: float) -> void:
+	_skill_cooldown_left = HeroKit.cooldown_after_cut(_skill_cooldown_left, seconds,
+		float(hero.get("skill", {}).get("cooldown_cut_floor", 0.0)))
+
+
+## Remet la recharge de la compétence à zéro (augment « Trois temps » de Demain-9).
+func reset_skill_cooldown() -> void:
+	_skill_cooldown_left = 0.0
 
 
 func _start_dash(input_dir: Vector3) -> void:
@@ -664,7 +692,7 @@ func _process_dash_strike() -> void:
 			continue
 		if _roster_kit:
 			_roster_kit.on_dash_hit(node)
-		_add_rust(node)
+		_add_rust(node, 1 + _recall_rust_extra())
 		var eb := node.get_node_or_null("Body")
 		if eb:
 			hit_bodies.append(eb)
@@ -930,7 +958,7 @@ func _deal_attack_hits(k: int, n: int) -> void:
 			continue
 		if _roster_kit:
 			_roster_kit.on_melee_hit(node, finisher)
-		_add_rust(node)
+		_add_rust(node, 1 + _recall_rust_extra())
 		var eb := node.get_node_or_null("Body")
 		if eb:
 			hit_bodies.append(eb)
@@ -1074,6 +1102,7 @@ func _use_skill() -> void:
 	for i in total:
 		_spawn_boomerang(dir.rotated(Vector3.UP, HeroKit.blade_fan_offset(i, spread)), i == 0)
 	_skill_cooldown_left = _skill_cooldown_total()
+	_rust_cut_left = float(hero.get("passive", {}).get("cooldown_cut_max_per_throw", -1.0))
 	Audio.play("blade_throw", global_position)
 	_squash(Vector3(1.15, 0.9, 1.15))
 	skill_used.emit()
@@ -1190,21 +1219,14 @@ func on_damage(final: int, packet: RefCounted) -> void:
 	var knockback: float = packet.knockback
 	var soft: bool = packet.soft
 	_ult.take_damage(dmg)
-	# Objet « Cape du Dernier Souffle »
-	if health - dmg <= 0.0 and special_count("last_breath") > 0 and not _last_breath_used:
-		_last_breath_used = true
-		health = 1.0
-		health_changed.emit(health, max_health)
-		_hurt_ticks = _sec_to_ticks(ItemDB.special_param("last_breath", "invuln", 3.0))
-		_flash(Color(1.0, 0.85, 0.3))
-		Fx.ring(get_parent(), global_position, 4.0, Color(1.0, 0.85, 0.3, 0.9))
-		Fx.pillar(get_parent(), global_position, Color(1.0, 0.85, 0.3), 1.6, 9.0, 0.8)
-		add_shake(0.8)
+	# Légendaire « Cape du Dernier Souffle » (Second souffle) : le coup mortel laisse à 1 PV et ouvre une riposte
+	if health - dmg <= 0.0 and special_count("last_breath") > 0 and _breath_kills_left <= 0:
+		_second_wind()
 		return
 	health = maxf(health - dmg, 0.0)
 	health_changed.emit(health, max_health)
 	if _roster_kit and _roster_kit.guard_left > 0.0:
-		_roster_kit.store_impact(dmg)
+		_roster_kit.store_impact(dmg, soft)
 		Audio.play("shield_block", global_position)
 		if health <= 0.0:
 			_die()
@@ -1309,7 +1331,53 @@ func on_enemy_killed(_enemy: Node3D) -> void:
 	if hourglass > 0:
 		var cut := ItemDB.special_param("hourglass", "cooldown_cut", 0.5) * hourglass
 		_dash_cooldown_left = maxf(_dash_cooldown_left - cut, 0.0)
-		_skill_cooldown_left = maxf(_skill_cooldown_left - cut, 0.0)
+		# Le plancher de recharge du héros (Demain-9 : 1 s) vaut aussi pour le Sablier
+		_skill_cooldown_left = HeroKit.cooldown_after_cut(_skill_cooldown_left, cut,
+			float(hero.get("skill", {}).get("cooldown_cut_floor", 0.0)))
+	if _breath_kills_left > 0:
+		_breath_kills_left = HeroKit.breath_kills_after(_breath_kills_left, 1)
+		if _breath_kills_left == 0:
+			# La cape se réarme : éclair doré bref, le joueur sait qu'il a de nouveau un filet
+			_flash(Color(1.0, 0.85, 0.3))
+			Fx.ring(get_parent(), global_position, 1.4, Color(1.0, 0.85, 0.3, 0.85), 0.3)
+			combo_cue.emit("second_wind_ready")
+
+
+## Second souffle (Cape du Dernier Souffle) : 1 PV, invulnérabilité courte, onde qui repousse, puis riposte
+## pendant laquelle chaque coup porté soigne. La cape se réarme après `recharge_kills` kills (special_params).
+func _second_wind() -> void:
+	health = 1.0
+	health_changed.emit(health, max_health)
+	_hurt_ticks = _sec_to_ticks(ItemDB.special_param("last_breath", "invuln", 1.5))
+	_riposte_left = ItemDB.special_param("last_breath", "riposte_time", 4.0)
+	_riposte_healed = 0.0
+	_breath_kills_left = int(ItemDB.special_param("last_breath", "recharge_kills", 30.0))
+	var radius := ItemDB.special_param("last_breath", "burst_radius", 4.0)
+	for enemy in HitQuery.disc(get_world_3d(), global_position, radius, HitQuery.LAYER_ENEMY, [self]):
+		Combat.hit(enemy, ItemDB.special_param("last_breath", "burst_damage", 15.0), global_position,
+			ItemDB.special_param("last_breath", "burst_knockback", 16.0), _hero_opts({"area": true, "tag": "second_souffle"}))
+	_flash(Color(1.0, 0.85, 0.3))
+	Fx.ring(get_parent(), global_position, radius, Color(1.0, 0.85, 0.3, 0.9))
+	Fx.pillar(get_parent(), global_position, Color(1.0, 0.85, 0.3), 1.6, 9.0, 0.8)
+	add_shake(0.8)
+	combo_cue.emit("second_wind")
+
+
+## Soin de riposte : une part des dégâts infligés, plafonnée par riposte à `riposte_heal_cap` × PV max.
+func _riposte_heal(dealt: float) -> void:
+	var cap := ItemDB.special_param("last_breath", "riposte_heal_cap", 0.5) * max_health
+	var amount := HeroKit.riposte_heal(dealt, ItemDB.special_param("last_breath", "riposte_heal", 0.6),
+		cap - _riposte_healed, max_health - health)
+	if amount <= 0.0:
+		return
+	_riposte_healed += amount
+	health += amount
+	health_changed.emit(health, max_health)
+
+
+## Second souffle prêt (aucun kill restant à faire) et kills restants : lu par le HUD et les tests.
+func second_wind_kills_left() -> int:
+	return _breath_kills_left
 
 
 # --- Expérience et objets -----------------------------------------------------
@@ -1659,13 +1727,29 @@ func _rust_label(enemy: Node3D, create: bool) -> Label3D:
 	return label
 
 
-func _add_rust(enemy: Node3D) -> void:
+func _add_rust(enemy: Node3D, count := 1) -> void:
 	# Marques de rouille : uniquement sur de vrais ennemis (pas le mannequin du hub)
 	if hero_id != "fantassin" or not is_instance_valid(enemy) or not enemy.is_in_group("enemy") or enemy.get("is_dead") == true:
 		return
 	var label := _rust_label(enemy, true)
 	var base_marks := int(hero.get("passive", {}).get("max_marks", 3))
-	label.call("add_mark", base_marks + int(stat("rust_marks_add")), base_marks)
+	for i in maxi(count, 1):
+		label.call("add_mark", base_marks + int(stat("rust_marks_add")), base_marks)
+
+
+## Augment « Tranche rouillée » : marques en plus posées par un coup armé par le rappel de la lame.
+func _recall_rust_extra() -> int:
+	return roundi(stat("recall_rust_marks")) if _return_cut else 0
+
+
+## Touche de lame (boomerang) : arrache la rouille ; pendant la Tempête de ferraille, le légendaire « Tempête de
+## rouille » les arrache puis les repose (`special_params.storm_rust.marks`).
+func blade_rust(enemy: Node3D, from_ult: bool) -> float:
+	if from_ult and special_count("storm_rust") > 0:
+		var bonus := rust_rip(enemy, false)
+		_add_rust(enemy, int(ItemDB.special_param("storm_rust", "marks", 3.0)))
+		return bonus
+	return rust_rip(enemy, not from_ult)
 
 
 ## Appelé par la lame quand elle touche : arrache les marques et renvoie les dégâts bonus.
@@ -1678,7 +1762,11 @@ func rust_rip(enemy: Node3D, reduce_cooldown: bool) -> float:
 		return 0.0
 	var p: Dictionary = hero.get("passive", {})
 	if reduce_cooldown:
-		_skill_cooldown_left = maxf(_skill_cooldown_left - float(p.get("cooldown_cut_per_mark", 0.3)) * marks, 0.0)
+		# Plafond par lancer (`passive.cooldown_cut_max_per_throw`) : un groupe très marqué ne rend pas la lame aussitôt
+		var cut := HeroKit.capped_cut(float(p.get("cooldown_cut_per_mark", 0.3)) * marks, _rust_cut_left)
+		if _rust_cut_left >= 0.0:
+			_rust_cut_left -= cut
+		_skill_cooldown_left = maxf(_skill_cooldown_left - cut, 0.0)
 	Fx.ring(get_parent(), enemy.global_position + Vector3(0, 0.1, 0), 0.6 + 0.3 * marks, Color(1.0, 0.55, 0.15, 0.9), 0.2)
 	if marks >= int(p.get("max_marks", 3)):
 		# Éclat de ferraille autour de l'ennemi
@@ -1688,7 +1776,8 @@ func rust_rip(enemy: Node3D, reduce_cooldown: bool) -> float:
 			Combat.hit(other, burst, enemy.global_position, 4.0, _hero_opts({"area": true, "tag": "rust_burst"}))
 		Fx.ring(get_parent(), enemy.global_position, radius, Color(1.0, 0.7, 0.2, 0.95))
 		add_shake(0.3)
-		_ult.gain("burst")
+		if _burst_gain_lock_ticks <= 0:
+			_ult.gain("burst")
 	return float(p.get("rip_damage_per_mark", 8.0)) * marks * stat("skill_damage_mult")
 
 
@@ -1713,6 +1802,8 @@ func add_ult_charge(amount: float) -> void:
 func _on_hit_landed_for_ult(packet: RefCounted, target: Object) -> void:
 	if packet.source == self and not _dead and target != self:
 		_ult.gain_hit(packet.tag)
+		if _riposte_left > 0.0:
+			_riposte_heal(float(packet.final_damage))
 
 
 ## F2 : +gain_interrupt quand un coup de ce héros interrompt une préparation ennemie.
@@ -1762,18 +1853,23 @@ func _release_ultimate() -> void:
 			add_ult_charge(ult_max())
 		return
 	# Objet « Tempête élargie » (pièce `ultimate` du Fantassin, GDD R8) : lames supplémentaires
+	var storm_bonus := 1.0 + (ItemDB.special_param("storm_rust", "damage_bonus", 0.5) if special_count("storm_rust") > 0 else 0.0)
 	var count := int(u.get("blades", 8)) + special_count("storm_blades") * int(ItemDB.special_param("storm_blades", "blades_add", 4.0))
 	for i in count:
 		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * float(i) / float(count))
 		var blade := BoomerangScript.new() as Node3D
 		blade.set("thrower", self)
 		blade.set("direction", dir)
-		blade.set("damage", float(u.get("damage", 18.0)) * stat("skill_damage_mult"))
+		blade.set("damage", float(u.get("damage", 18.0)) * stat("skill_damage_mult") * storm_bonus)
 		blade.set("max_distance", float(u.get("distance", 9.0)))
 		blade.set("knockback", float(u.get("knockback", 5.0)))
 		blade.set("from_ult", true)
 		get_parent().add_child(blade)
 		blade.global_position = global_position + Vector3(0.0, 1.1, 0.0) + dir * 0.8
+	# Légendaire « Tempête de rouille » : la lame est prête aussitôt, et les éclats ne rechargent pas la jauge un moment
+	if special_count("storm_rust") > 0:
+		_skill_cooldown_left = 0.0
+		_burst_gain_lock_ticks = _sec_to_ticks(ItemDB.special_param("storm_rust", "burst_gain_lock", 5.0))
 	Fx.ring(get_parent(), global_position, 4.0, Color(HERO_ENERGY, 0.95))
 	Fx.ring(get_parent(), global_position, 7.0, Color(0.75, 0.96, 1.0, 0.5), 0.45)   # onde de choc pâle
 	Fx.pillar(get_parent(), global_position, HERO_ENERGY, 0.9, 8.0, 0.6)
@@ -1812,7 +1908,7 @@ func respawn(at: Vector3, invulnerability: float) -> void:
 
 func save_state() -> Dictionary:
 	return {"health": health, "level": level, "xp": xp, "items": picked_items, "ult": ult_charge,
-		"skill_cd": _skill_cooldown_left, "last_breath_used": _last_breath_used,
+		"skill_cd": _skill_cooldown_left, "breath_kills_left": _breath_kills_left,
 		"guard_armor": _roster_kit.guard_armor if _roster_kit else 0.0}
 
 
@@ -1826,7 +1922,10 @@ func load_state(state: Dictionary) -> void:
 	xp = int(state.get("xp", 0))
 	health = clampf(float(state.get("health", max_health)), 1.0, max_health)
 	_ult.set_charge(float(state.get("ult", 0.0)))
-	_last_breath_used = bool(state.get("last_breath_used", false))
+	# Anciennes suspensions : « cape utilisée » = cape à recharger entièrement
+	var legacy_used := bool(state.get("last_breath_used", false))
+	_breath_kills_left = int(state.get("breath_kills_left",
+		ItemDB.special_param("last_breath", "recharge_kills", 30.0) if legacy_used else 0.0))
 	if _roster_kit:
 		_roster_kit.set_guard_armor(float(state.get("guard_armor", 0.0)))
 	health_changed.emit(health, max_health)

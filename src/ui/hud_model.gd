@@ -56,6 +56,13 @@ const AUGMENT_ROWS: Array[Dictionary] = [
 	{"key": "ember_count_add", "label": "sheet.embers", "fmt": "int", "hero": "severe"},
 	{"key": "couronne_echo_mult", "label": "sheet.crown_echo", "fmt": "pct", "hero": "severe"},
 	{"key": "kick_cooldown_cut", "label": "sheet.kick_cooldown", "fmt": "s", "hero": "demain_9"},
+	# Augments revus le 2026-11-13 (design/audits/augments-2026-11-13/revue.md)
+	{"key": "recall_rust_marks", "label": "sheet.recall_marks", "fmt": "int", "hero": "fantassin"},
+	{"key": "perfect_guard_time", "label": "sheet.perfect_guard", "fmt": "s", "hero": "breche"},
+	{"key": "citadel_stock_mult", "label": "sheet.citadel_stock", "fmt": "mult", "hero": "breche"},
+	{"key": "braise_pulses_add", "label": "sheet.seal_pulses", "fmt": "int", "hero": "severe"},
+	{"key": "seal_contained_mult", "label": "sheet.seal_contained", "fmt": "pct", "hero": "severe"},
+	{"key": "return_skill_refund", "label": "sheet.loop_refund", "fmt": "pct", "hero": "demain_9"},
 ]
 
 
@@ -94,6 +101,8 @@ static func stat_context(player: Node) -> Dictionary:
 		"armor_power": armor_power_context(player),
 		"guard_armor_add": [float(skill.get("guard_armor_step", 0.0)), 0.0, "int"],
 		"kick_cooldown_cut": [1.0, 0.0, "s"],
+		"recall_rust_marks": [1.0, 1.0, "int"],
+		"braise_pulses_add": [1.0, float(skill.get("pulses", 3)), "int"],
 	}
 
 

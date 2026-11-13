@@ -197,7 +197,12 @@ func test_capped_kit_stat_is_no_longer_offered() -> void:
 func test_capped_reduction_stat_counts_its_floor() -> void:
 	var block = StatCatalog.create_block({})
 	block.add_modifier(&"braise_interval_mult", "add", -5.0, "test")
-	assert_array(ItemDB.capped_kit_stats(ItemDB.data(), "severe", block)).contains(["braise_interval_mult"])
+	# Plus aucune carte du catalogue n'utilise une stat de réduction depuis la revue du 2026-11-13 (Soufflet ardent
+	# ajoute des pulsations) : la règle se vérifie sur un catalogue d'essai avec une telle carte.
+	var catalog: Dictionary = ItemDB.data().duplicate(true)
+	(catalog["items"] as Array).append({"id": "test_soufflet", "rarity": "rare", "hero": "severe", "kit": "skill",
+		"stats": {"braise_interval_mult": -0.16}})
+	assert_array(ItemDB.capped_kit_stats(catalog, "severe", block)).contains(["braise_interval_mult"])
 
 
 func test_capped_stats_of_another_hero_are_ignored() -> void:

@@ -46,7 +46,8 @@
     "return_time": 1.35,
     "mark_time": 3.0,
     "mark_bonus": 12.0,
-    "cooldown_cut_floor": 1.0
+    "cooldown_cut_floor": 1.0,
+    "outbound_damage_ratio": 0.5
   },
   "ultimate": {
     "name": "Trois secondes d’avance",
@@ -73,7 +74,9 @@
     "area_omnivamp": 0.045,
     "omnivamp_range": 3.0,
     "heal_capacity": 8.0,
-    "heal_regen": 6.0
+    "heal_regen": 6.0,
+    "reserve_bonus_per_level": 0.5,
+    "return_reserve_icd": 3.6
   },
   "dash_attack": {
     "damage": 24.0,

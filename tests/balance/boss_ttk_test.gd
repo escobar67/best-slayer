@@ -39,7 +39,13 @@ func _rotation_dps(hero: Dictionary, block: RefCounted) -> float:
 	# Le lancer touche à l'aller. On compte un retour réussi et un coup armé sur deux lancers.
 	var blade_hit: float = float(skill["damage"]) * block.get_stat(&"skill_damage_mult")
 	var recall_hit: float = float(skill.get("return_cut_bonus", 0.0)) * block.get_stat(&"recall_cut_mult")
-	var per_cast: float = blade_hit * (1.0 + 0.5 * block.get_stat(&"blade_return_mult")) + 0.5 * recall_hit
+	# Passif « Rouille mordante » sur un boss : le combo remplit les marques (max_marks + Rouille profonde) entre deux
+	# lancers, la lame les arrache (rip_damage_per_mark chacune). Modèle ajouté le 2026-11-13 : les augments de rouille
+	# (Rouille profonde, Tranche rouillée) ont une valeur réelle contre un boss que l'ancien modèle ignorait.
+	var passive: Dictionary = hero.get("passive", {})
+	var marks: float = float(passive.get("max_marks", 0)) + (block.get_stat(&"rust_marks_add") if block.has_stat(&"rust_marks_add") else 0.0)
+	var rip: float = marks * float(passive.get("rip_damage_per_mark", 0.0)) * block.get_stat(&"skill_damage_mult")
+	var per_cast: float = blade_hit * (1.0 + 0.5 * block.get_stat(&"blade_return_mult")) + 0.5 * recall_hit + rip
 	var blade: float = per_cast * block.get_stat(&"damage_mult") / (float(skill["cooldown"]) * block.get_stat(&"skill_cooldown_mult"))
 	var crit: float = 1.0 + clampf(block.get_stat(&"crit_chance"), 0.0, 1.0) * (block.get_stat(&"crit_damage") - 1.0)
 	return (melee + blade) * crit
