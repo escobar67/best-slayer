@@ -91,6 +91,21 @@ func test_breche_neck_and_head_never_tilt_beyond_the_cap() -> void:
 				assert_float(tilt).override_failure_message("%s, %s : %.0f°" % [clip_name, bone, tilt]).is_less(23.0)
 
 
+func test_breche_stays_upright_when_guarding_on_the_move_and_when_hit() -> void:
+	# fix_breche_motion.gd > TORSO_FROM_HIPS : le buste ne suit plus toute la bascule du bassin (regard vers le ciel)
+	var model := _model("breche")
+	var player := _playback(model)
+	var skeleton := _skeleton(model)
+	for clip in ["Walk_Carry_Loop", "Hit_Chest"]:
+		var length := player.get_animation(clip).length
+		for step in 6:
+			_pose_at(player, clip, length * float(step) / 6.0)
+			var torso := _bone_world(skeleton, "Neck") - _bone_world(skeleton, "Hips")
+			var lean := rad_to_deg(torso.angle_to(Vector3.UP))
+			assert_float(lean).override_failure_message("%s %.2fs : buste à %.0f° de la verticale" % [
+				clip, length * float(step) / 6.0, lean]).is_less(15.0)
+
+
 func _lowest_foot(skeleton: Skeleton3D, rest := false) -> float:
 	var lowest := INF
 	for names in [["LeftToeBase", "LeftFoot"], ["RightToeBase", "RightFoot"]]:
