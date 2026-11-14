@@ -67,6 +67,10 @@ func _run() -> void:
 					break
 		for i in 12:
 			await process_frame
+		# toutes les animations figées (le lecteur RosterMotion des héros du roster joue en autoplay)
+		for ap: AnimationPlayer in model.find_children("*", "AnimationPlayer", true, false):
+			ap.pause()
+		await process_frame
 		var head := _head(model)
 		for col in VIEWS.size():
 			var a := deg_to_rad(float(VIEWS[col]))
