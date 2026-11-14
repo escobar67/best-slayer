@@ -9,6 +9,9 @@ const SKY_SHADER := preload("res://assets/shaders/arena_ciel.gdshader")
 const ArenaCour := preload("res://src/levels/arena/arena_cour.gd")
 const ArenaMaterials := preload("res://src/levels/arena/arena_materials.gd")
 
+## Énergie de la lumière ambiante de nuit (sans mutateur) : les zones à l'ombre de la lune restent lisibles
+const AMBIENT_ENERGY := 0.55
+
 ## Saturation du décor : 1,0 au début, SAT_END à SAT_TIME secondes
 const SAT_END := 0.72
 const SAT_TIME := 1500.0
@@ -49,7 +52,7 @@ func _dress_environment(arena: Node) -> void:
 	_env.background_mode = Environment.BG_SKY
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.ambient_light_color = Color(0.5, 0.51, 0.57)
-	_env.ambient_light_energy = 0.55
+	_env.ambient_light_energy = AMBIENT_ENERGY
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	_env.tonemap_exposure = 1.05

@@ -513,13 +513,13 @@ func _flames_multimesh() -> void:
 
 ## Poussière en suspension dans la cour et voiles de brume au bord du vide (hasard cosmétique).
 func _particles() -> void:
-	var dust := _particle_system(220, 14.0, Vector3(30, 5, 30), Vector3(0, 4, 0), 0.05,
+	var dust := _particle_system(140, 14.0, Vector3(30, 5, 30), Vector3(0, 4, 0), 0.05,
 		Color(0.75, 0.8, 0.9, 0.35), Vector3(0.08, 0.02, -0.05))
 	dust.name = "Poussiere"
-	var mist := _particle_system(26, 20.0, Vector3(45, 3, 6), Vector3(0, -3, -40), 14.0,
+	var mist := _particle_system(18, 20.0, Vector3(45, 3, 6), Vector3(0, -3, -40), 14.0,
 		Color(0.55, 0.6, 0.72, 0.10), Vector3(0.4, 0.05, 0))
 	mist.name = "Brume"
-	var embers := _particle_system(40, 6.0, Vector3(36, 1, 36), Vector3(0, 2.5, 0), 0.04,
+	var embers := _particle_system(28, 6.0, Vector3(36, 1, 36), Vector3(0, 2.5, 0), 0.04,
 		Color(1.0, 0.7, 0.45, 0.5), Vector3(0, 0.25, 0))
 	embers.name = "Escarbilles"
 	embers.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS

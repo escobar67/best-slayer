@@ -102,7 +102,22 @@ func _build_floor(block: Node3D) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for j in n:
-		for i in n:
+		var run_start := -1   # début d'une suite de cases plates (collision : un seul quadrilatère par suite)
+		for i in n + 1:
+			var flat := i < n and heights[j * (n + 1) + i] == 0.0 and heights[j * (n + 1) + i + 1] == 0.0 \
+				and heights[(j + 1) * (n + 1) + i] == 0.0 and heights[(j + 1) * (n + 1) + i + 1] == 0.0
+			if flat and run_start < 0:
+				run_start = i
+			if not flat and run_start >= 0:
+				var z0r := -half + j * step
+				var xa := -half + run_start * step
+				var xb := -half + i * step
+				for v in [Vector3(xa, 0, z0r), Vector3(xb, 0, z0r), Vector3(xb, 0, z0r + step),
+						Vector3(xa, 0, z0r), Vector3(xb, 0, z0r + step), Vector3(xa, 0, z0r + step)]:
+					faces.append(v)
+				run_start = -1
+			if i == n:
+				break
 			var x0 := -half + i * step
 			var z0 := -half + j * step
 			var a := Vector3(x0, heights[j * (n + 1) + i], z0)
@@ -111,7 +126,8 @@ func _build_floor(block: Node3D) -> void:
 			var d := Vector3(x0, heights[(j + 1) * (n + 1) + i], z0 + step)
 			# deux triangles, face vers le haut (Godot : sens horaire vu du dessus = a, b, c avec z vers le bas)
 			for v in [a, b, c, a, c, d]:
-				faces.append(v)
+				if not flat:
+					faces.append(v)
 				st.set_uv(Vector2.ZERO)
 				st.add_vertex(v)
 	# couronne plate sous les galeries (visuel seulement)
