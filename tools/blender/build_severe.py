@@ -8,12 +8,13 @@ Reconstruction complète (texture repeinte et épines conservées) :
     python3 tools/blender/build_severe.py assets/models/characters/source/severe_raw.glb \
         assets/models/characters/chr_severe_rig.glb --texture-from /tmp/severe_peint.glb
     python3 tools/blender/build_severe_epines.py
-    python3 tools/blender/fix_severe_joue.py
+    python3 tools/blender/align_faces.py severe /tmp/visages --apply   # visage recalé sur le relief
 La décimation est déterministe (mêmes sommets, mêmes UV) : la texture repeinte par `reproject_reference.py` se
 recopie telle quelle (`--texture-from`), sans relancer la reprojection.
 
 Étapes :
-  1. nettoyage : soudure des sommets dédoublés, normales recalculées, décimation (~30 000 triangles) ;
+  1. nettoyage : soudure des sommets dédoublés, normales recalculées, décimation (~30 000 triangles), trous bouchés,
+     UV aberrantes neutralisées, couche intérieure des plis retirée (triangle sombre sur le front) ;
   2. matériau : le brut sort en métal à 100 % (noir en jeu) -> non métallique, double face (cape), texture 2048 ;
   3. mise à l'échelle (1,95 m), pieds à y = 0 ;
   4. squelette simple (bassin, buste, tête, bras, deux os de robe) et poids calculés par zones ;
@@ -26,8 +27,10 @@ import math
 import sys
 
 import bpy
+import bmesh  # noqa: E402 (module de Blender, disponible après bpy)
 import numpy as np
 from mathutils import Euler, Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 TEXTURE_FROM = sys.argv[sys.argv.index("--texture-from") + 1] if "--texture-from" in sys.argv else None
 ARGS = [a for a in sys.argv[1:] if a.endswith(".glb") and a != TEXTURE_FROM]
@@ -81,6 +84,10 @@ bpy.ops.mesh.select_non_manifold(extend=False, use_wire=False, use_boundary=True
                                  use_non_contiguous=False, use_verts=False)
 bpy.ops.mesh.fill_holes(sides=8)
 bpy.ops.mesh.quads_convert_to_tris()
+# les faces ajoutées et quelques faces de la décimation sortaient retournées (triangle sombre sur le front, vu en jeu
+# le 2026-11-14) : on remet toutes les normales vers l'extérieur
+bpy.ops.mesh.select_all(action="SELECT")
+bpy.ops.mesh.normals_make_consistent(inside=False)
 bpy.ops.object.mode_set(mode="OBJECT")
 mesh_data = body.data
 uv_layer = mesh_data.uv_layers.active.data
@@ -128,6 +135,51 @@ for poly in mesh_data.polygons:
         uv_layer[li].uv = corner
     fixed_faces += 1
 print("UV aberrantes neutralisées :", fixed_faces, "faces")
+# Plis (2026-11-14) : par endroits, le maillage généré se replie sur lui-même ; une seconde couche, de sens opposé,
+# double la peau à quelques millimètres et la traverse (triangle sombre sur le front : le matériau est double face, la
+# seconde couche ressort par plaques avec la texture d'une autre île d'UV). L'orientation des faces n'est pas fiable sur
+# ce maillage (l'arrière du crâne est lui aussi retourné) : on compare plutôt l'ouverture des deux couches, la part de
+# rayons qui partent de la face et s'échappent sans rien toucher. Celle qui regarde l'intérieur du corps (rayons
+# arrêtés par l'autre côté du crâne) est retirée ; l'autre couche reste visible des deux côtés (double face), ce qui
+# ne laisse aucun trou. Les deux faces d'une étoffe fine regardent l'extérieur et s'ouvrent autant : elles restent.
+FOLD = 0.004   # écart maximal entre les deux couches d'un pli (unités du brut, ~8 mm une fois à l'échelle)
+RAYS = [Vector((math.sin(t) * math.cos(a), math.sin(t) * math.sin(a), math.cos(t)))
+        for t, a in [(0.0, 0.0)] + [(0.45, k * 2.0944) for k in range(3)] + [(0.9, 1.0472 + k * 1.2566) for k in range(5)]]
+bm = bmesh.new()
+bm.from_mesh(mesh_data)
+bm.faces.ensure_lookup_table()
+bm.normal_update()
+tree = BVHTree.FromBMesh(bm)
+_open = {}
+
+
+def openness(index):
+    """Part des rayons (cône de 50° autour de la normale) qui quittent le modèle sans rien toucher."""
+    if index not in _open:
+        face = bm.faces[index]
+        n = face.normal
+        start = face.calc_center_median() + n * FOLD
+        basis = n.to_track_quat("Z", "Y").to_matrix()
+        _open[index] = sum(tree.ray_cast(start, basis @ r, 4.0)[0] is None for r in RAYS) / len(RAYS)
+    return _open[index]
+
+
+inner = []
+for face in bm.faces:
+    n = face.normal
+    if n.length < 0.5:
+        continue
+    c = face.calc_center_median()
+    for d in (n, -n):
+        hit, hit_n, idx, _ = tree.ray_cast(c + d * 1e-5, d, FOLD)
+        if hit is not None and idx != face.index and hit_n.dot(n) < -0.5:
+            if openness(face.index) + 0.25 < openness(idx):
+                inner.append(face)
+            break
+bmesh.ops.delete(bm, geom=inner, context="FACES")
+bm.to_mesh(mesh_data)
+bm.free()
+print("PLIS retirés :", len(inner), "faces (couche intérieure d'un pli)")
 bpy.ops.object.shade_smooth()
 
 # --- 2. matériau ---------------------------------------------------------------------
@@ -275,13 +327,22 @@ def arms(down=76.0, forward=14.0, elbow=24.0, twist=0.0, left=None, right=None):
     return pose
 
 
+## Sens du tangage des os du corps (2026-11-14) : vu de profil en jeu, `robe` < 0 portait les jambes VERS L'AVANT
+## (genoux qui semblaient pliés à l'envers en déplacement) et `lean` / `spine` < 0 renversaient le buste vers
+## l'arrière pendant le dash, à l'opposé des intentions écrites ici. On inverse le tangage des os du buste, de la
+## tête et de la robe pour que les valeurs gardent leur sens documenté (les bras ne sont pas concernés).
+PITCH = -1.0
+
+
 def pose(spine=0.0, head=0.0, robe=0.0, robe_tip=None, lift=0.0, lean=0.0, yaw=0.0, back=0.0, **arm_args):
-    """Pose complète. `spine` < 0 = buste penché en avant ; `robe` < 0 = robe qui traîne vers l'arrière."""
+    """Pose complète. `spine` < 0 = buste penché en avant ; `robe` < 0 = robe (et jambes) qui traînent vers
+    l'arrière ; `lean` < 0 = tout le corps incliné vers l'avant."""
     out = arms(**arm_args)
+    tip = robe * 1.3 if robe_tip is None else robe_tip
     out.update({
-        "Hips": (lean, 0, yaw), "Spine": (spine * 0.5, 0, 0), "Spine2": (spine * 0.5, 0, 0),
-        "Neck": (head * 0.4, 0, 0), "Head": (head * 0.6, 0, 0),
-        "Robe1": (robe, 0, 0), "Robe2": (robe * 1.3 if robe_tip is None else robe_tip, 0, 0),
+        "Hips": (PITCH * lean, 0, yaw), "Spine": (PITCH * spine * 0.5, 0, 0), "Spine2": (PITCH * spine * 0.5, 0, 0),
+        "Neck": (PITCH * head * 0.4, 0, 0), "Head": (PITCH * head * 0.6, 0, 0),
+        "Robe1": (PITCH * robe, 0, 0), "Robe2": (PITCH * tip, 0, 0),
         "Hips_loc": (0, back, lift),
     })
     return out

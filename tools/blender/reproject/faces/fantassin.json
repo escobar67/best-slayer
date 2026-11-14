@@ -1,0 +1,28 @@
+{
+  "_doc": "Recalage du visage peint sur le relief (tools/blender/align_faces.py) : planche de face, hauteur de la tête (m) depuis le sommet du modèle, matériau de la peau.",
+  "glb": "assets/models/characters/chr_fantassin_anim.glb",
+  "subject": "Fantassin",
+  "reference": "design/art/concepts/chr_fantassin_face_trellis.png",
+  "head_height": 0.34,
+  "material": 0,
+  "emission": {
+    "hue": [
+      82,
+      100
+    ],
+    "min_saturation": 110,
+    "min_value": 150,
+    "fill": 0.3
+  },
+  "reference_face_box": [
+    370,
+    40,
+    560,
+    220
+  ],
+  "facing": [
+    0.05,
+    0.35
+  ],
+  "fix_triangles": true
+}

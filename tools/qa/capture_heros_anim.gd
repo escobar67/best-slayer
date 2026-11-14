@@ -35,6 +35,7 @@ func _run() -> void:
 	if not args.is_empty() and args[0] in ["planche", "jeu", "visage"]:
 		parts = [args.pop_front()]
 	args.erase("uv")
+	args.erase("profil")   # planche vue de profil (jambes de Sévère, 2026-11-14)
 	var heroes: Array = args if not args.is_empty() else Roster.IDS
 	if "visage" in parts:
 		for hero: String in heroes:
@@ -203,6 +204,8 @@ func _sheet(hero: String, tag: String) -> void:
 	var pages := ceili(float(clips.size()) / ROWS)
 	var sheet: Image
 	cam.position = Vector3(1.5, 1.45, 3.4)
+	if OS.get_cmdline_user_args().has("profil"):
+		cam.position = Vector3(3.7, 1.0, 0.2)
 	cam.look_at(Vector3(0.0, 0.92, 0.0))
 	for row in clips.size():
 		var clip: String = clips[row]

@@ -144,7 +144,7 @@
 		"control_bonus": 0.0
 	},
 	"weapon": {
-		"_doc": "Épée d'énergie (présentation seulement, la portée de jeu est attack.range). scale : [largeur, longueur, épaisseur] appliquée au modèle wpn_epee_fantassin.glb (1,47 m à l'échelle 1). glow_rest : émission de la lame au repos. Rallonge d'énergie : longueur visible = (sword_reach_mult − 1) × attack.range × extension_per_reach (m), base extension_width m.",
+		"_doc": "Épée d'énergie (présentation seulement, la portée de jeu est attack.range). scale : [largeur, longueur, épaisseur] appliquée au modèle wpn_epee_fantassin.glb (1,47 m à l'échelle 1). glow_rest : émission de la lame au repos. Rallonge d'énergie (lame de lumière qui prolonge la lame) : longueur au-delà de la pointe = (sword_reach_mult − 1) × attack.range × extension_per_reach (m) ; elle part à extension_from de la hauteur du modèle (0 = bas de la poignée, 1 = pointe : là où la pointe commence à s'effiler) avec la largeur de la lame à cet endroit × extension_width_ratio.",
 		"scale": [
 			0.46,
 			0.7,
@@ -152,7 +152,8 @@
 		],
 		"glow_rest": 1.15,
 		"extension_per_reach": 0.45,
-		"extension_width": 0.13
+		"extension_from": 0.8,
+		"extension_width_ratio": 1.0
 	},
 	"look": {
 		"_doc": "Rendu du modèle (src/core/toon.gd, rendu peint façon LoL, sans contour) : brightness multiplie la texture, glow l'éclat des détails lumineux peints (texture d'émission).",

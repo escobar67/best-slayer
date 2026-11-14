@@ -1,0 +1,27 @@
+{
+  "_doc": "Recalage du visage peint sur le relief (tools/blender/align_faces.py) : planche de face, hauteur de la tête (m) depuis le sommet du modèle, matériau de la peau.",
+  "glb": "assets/models/characters/chr_severe_rig.glb",
+  "subject": "Severe",
+  "reference": "design/art/trellis/severe_tpose_face.png",
+  "head_height": 0.32,
+  "material": 0,
+  "reference_face_box": [
+    460,
+    0,
+    690,
+    200
+  ],
+  "forehead": 0.9,
+  "hull_scale": 1.6,
+  "facing": [
+    -0.05,
+    0.25
+  ],
+  "depth_tolerance": 0.012,
+  "fill_outside": true,
+  "chin_cut": 0.02,
+  "collapsed_fill": true,
+  "skin_height": 0.27,
+  "fix_triangles": true,
+  "mask_erode": 11
+}

@@ -181,6 +181,7 @@ var _slash_side := 1.0
 const SwordArc := preload("res://src/vfx/sword_arc.gd")
 const WeaponAura := preload("res://src/vfx/weapon_aura.gd")
 const SWORD_MODEL := preload("res://assets/models/weapons/wpn_epee_fantassin.glb")
+const ENERGY_BLADE_SHADER := preload("res://assets/shaders/energy_blade.gdshader")
 ## Énergie bleue de l'épée du Fantassin (trace des coups, aura de la lame)
 const SWORD_ENERGY := Color(0.22, 0.72, 1.0)
 var _sword_energy: StandardMaterial3D
@@ -191,6 +192,8 @@ var _sword_mesh: MeshInstance3D
 ## Rallonge d'énergie au bout de l'épée (augment et forge « Rallonge d'énergie »).
 var _sword_extension: MeshInstance3D
 var _extension_aura: ShaderMaterial
+## Largeur de la rallonge à sa base (repère de l'épée) : largeur de la lame là où sa pointe commence.
+var _extension_width := 0.0
 ## Attaque en dash (« percée ») : le héros garde l'élan du dash et traverse les ennemis
 var _strike_ticks_left := 0
 var _strike_recover := 0
@@ -1588,42 +1591,74 @@ func _fit_sword(model: Node) -> void:
 	_update_sword_extension()
 
 
-## Rallonge d'énergie : lame de lumière posée au bout de l'épée, d'autant plus longue que la portée du combo a
-## augmenté (`sword_reach_mult`). Invisible sans bonus de portée. Présentation seulement.
+## Rallonge d'énergie : lame de lumière fine qui prolonge la lame d'acier, d'autant plus longue que la portée du
+## combo a augmenté (`sword_reach_mult`). Elle part de l'endroit où la pointe d'acier commence à s'effiler, avec la
+## largeur et l'épaisseur de la lame à cet endroit, et s'effile jusqu'au nouveau bout : la silhouette de l'épée
+## s'allonge, sans marche d'épaisseur (avant le 2026-11-14 : pyramide plus large que la pointe, « flèche »).
+## Invisible sans bonus de portée. Présentation seulement.
 func _update_sword_extension() -> void:
 	if _sword_mesh == null or not is_instance_valid(_sword_mesh):
 		return
 	var weapon: Dictionary = hero.get("weapon", {})
 	var reach_mult := stat("sword_reach_mult") if stat_block != null else 1.0
 	var world_length := HeroKit.energy_extension_length(reach_mult, attack_range,
-		float(weapon.get("extension_per_reach", 0.6)))
+		float(weapon.get("extension_per_reach", 0.45)))
+	var box := _sword_mesh.mesh.get_aabb()
+	# borné sous la pointe : la rallonge garde une base posée sur l'acier (fondu d'entrée du shader)
+	var base := lerpf(box.position.y, box.end.y, clampf(float(weapon.get("extension_from", 0.8)), 0.0, 0.98))
 	if _sword_extension == null:
+		var section := _blade_section(_sword_mesh.mesh, base, box.size.y * 0.02)
 		_sword_extension = MeshInstance3D.new()
 		_sword_extension.name = "RallongeEnergie"
-		var spike := CylinderMesh.new()
-		spike.top_radius = 0.0
-		spike.bottom_radius = 0.5
-		spike.height = 1.0
-		spike.radial_segments = 4
-		spike.rings = 1
-		_sword_extension.mesh = spike
-		var core := StandardMaterial3D.new()
-		core.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		core.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		core.albedo_color = Color(SWORD_ENERGY, 0.55)
-		core.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_sword_extension.material_override = core
+		_sword_extension.mesh = _energy_blade_mesh(section.y / maxf(section.x, 0.001))
+		_extension_aura = ShaderMaterial.new()
+		_extension_aura.shader = ENERGY_BLADE_SHADER
+		_extension_aura.set_shader_parameter("color", SWORD_ENERGY)
+		_extension_aura.set_meta("rest", 1.0)
+		_sword_extension.material_override = _extension_aura
 		_sword_extension.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_extension_width = section.x * float(weapon.get("extension_width_ratio", 1.0))
 		_sword_mesh.add_child(_sword_extension)
-		_extension_aura = WeaponAura.attach(_sword_extension, WeaponAura.ENERGY_EDGE)
-	var parent_scale := _sword_mesh.global_basis.get_scale()
-	var local_length := world_length / maxf(parent_scale.y, 0.001)
-	var width := float(weapon.get("extension_width", 0.07))
-	var tip := _sword_mesh.mesh.get_aabb().end.y
+	var local_length := world_length / maxf(_sword_mesh.global_basis.get_scale().y, 0.001)
+	var overlap := box.end.y - base
 	_sword_extension.visible = world_length > 0.01
-	_sword_extension.scale = Vector3(width / maxf(parent_scale.x, 0.001), maxf(local_length, 0.001),
-		width * 0.3 / maxf(parent_scale.z, 0.001))
-	_sword_extension.position = Vector3(0.0, tip + local_length * 0.5, 0.0)
+	_sword_extension.scale = Vector3(_extension_width, overlap + maxf(local_length, 0.001), _extension_width)
+	_sword_extension.position = Vector3(0.0, base, 0.0)
+	_extension_aura.set_shader_parameter("overlap", overlap / (overlap + maxf(local_length, 0.001)))
+
+
+## Largeur (x) et épaisseur (z) de la lame à la hauteur `y` du maillage de l'épée (repère local), mesurées sur les
+## sommets à ± `band` de cette hauteur.
+static func _blade_section(mesh: Mesh, y: float, band: float) -> Vector2:
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		if arrays.size() <= Mesh.ARRAY_VERTEX or not (arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array):
+			continue
+		for v: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+			if absf(v.y - y) <= band:
+				lo = Vector2(minf(lo.x, v.x), minf(lo.y, v.z))
+				hi = Vector2(maxf(hi.x, v.x), maxf(hi.y, v.z))
+	return (hi - lo) if hi.x > lo.x else Vector2(0.1, 0.03)
+
+
+## Deux rubans croisés de hauteur 1 (base en y = 0) : le large dans le plan de la lame, l'étroit dans son épaisseur
+## (`thickness` = épaisseur / largeur). UV.x en travers, UV.y de la base au bout (energy_blade.gdshader).
+static func _energy_blade_mesh(thickness: float) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	for side: Vector3 in [Vector3(0.5, 0.0, 0.0), Vector3(0.0, 0.0, 0.5 * thickness)]:
+		for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+			verts.append(side * (corner.x * 2.0 - 1.0) + Vector3(0.0, corner.y, 0.0))
+			uvs.append(corner)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 ## Auras des armes des héros du roster : voile violet des remparts de Brèche, flammes des croissants de Sévère.

@@ -15,11 +15,6 @@ const BLADE := {
 	"speed": 2.2, "density": 9.0, "flow": Vector3.UP, "mask": Vector2(0.14, 0.34), "swell": 0.2,
 	"glint": 1.6, "glint_range": Vector2(0.32, 1.17), "glint_speed": 0.55, "glint_width": 0.07,
 }
-## Rallonge d'énergie au bout de l'épée : lame de lumière pleine, filets rapides vers la pointe.
-const ENERGY_EDGE := {
-	"color": Color(0.22, 0.72, 1.0), "core": Color(0.9, 0.99, 1.0), "width": 0.0, "intensity": 1.3,
-	"speed": 3.4, "density": 12.0, "flow": Vector3.UP, "swell": 0.0,
-}
 ## Remparts de Brèche : voile violet lent, discret au repos.
 const RAMPART := {
 	"color": Color(0.58, 0.26, 1.0), "core": Color(0.93, 0.80, 1.0), "width": 0.03, "intensity": 0.8,
