@@ -91,6 +91,47 @@ func test_breche_neck_and_head_never_tilt_beyond_the_cap() -> void:
 				assert_float(tilt).override_failure_message("%s, %s : %.0f°" % [clip_name, bone, tilt]).is_less(23.0)
 
 
+func _lowest_foot(skeleton: Skeleton3D, rest := false) -> float:
+	var lowest := INF
+	for names in [["LeftToeBase", "LeftFoot"], ["RightToeBase", "RightFoot"]]:
+		for bone_name: String in names:
+			var bone := skeleton.find_bone(bone_name)
+			if bone >= 0:
+				var pose := skeleton.get_bone_global_rest(bone) if rest else skeleton.get_bone_global_pose(bone)
+				lowest = minf(lowest, (skeleton.global_transform * pose).origin.y)
+				break
+	return lowest
+
+
+func test_demain_feet_never_sink_below_the_floor() -> void:
+	# tools/art/fix_demain_motion.gd remonte le bassin quand un pied passerait sous le sol (glissade, accroupi…)
+	var model := _model("demain_9")
+	var player := _playback(model)
+	var skeleton := _skeleton(model)
+	var floor_height := _lowest_foot(skeleton, true)
+	for clip_name in player.get_animation_list():
+		var length := player.get_animation(clip_name).length
+		for step in 9:
+			_pose_at(player, clip_name, length * float(step) / 8.0)
+			var lowest := _lowest_foot(skeleton)
+			assert_float(lowest).override_failure_message("%s %.2fs : pied à %.3f m sous le sol" % [
+				clip_name, length * float(step) / 8.0, floor_height - lowest]).is_greater(floor_height - 0.01)
+
+
+func test_demain_drop_kick_raises_a_leg() -> void:
+	# kick_drop (attaque plongeante) était une pose debout presque immobile
+	var model := _model("demain_9")
+	var player := _playback(model)
+	var skeleton := _skeleton(model)
+	var highest := 0.0
+	for step in 11:
+		_pose_at(player, "kick_drop", player.get_animation("kick_drop").length * float(step) / 10.0)
+		for side in ["Left", "Right"]:
+			var thigh := _bone_world(skeleton, side + "Leg") - _bone_world(skeleton, side + "UpLeg")
+			highest = maxf(highest, rad_to_deg(thigh.angle_to(Vector3.DOWN)))
+	assert_float(highest).is_greater(45.0)
+
+
 func test_each_roster_hero_keeps_the_clips_its_animator_plays() -> void:
 	for hero: String in RosterAnimator.PROFILES:
 		var model := _model(hero)

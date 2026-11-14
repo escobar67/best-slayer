@@ -239,7 +239,15 @@ func _ticks(count: int, buttons := 0, move := Vector2.ZERO) -> void:
 		await physics_frame
 
 
+func _clear_enemies() -> void:
+	for group in ["enemy", "enemy_projectile"]:
+		for node in get_nodes_in_group(group):
+			node.queue_free()
+
+
 func _grab() -> Image:
+	_clear_enemies()
+	await process_frame
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var img := root.get_viewport().get_texture().get_image()
@@ -258,10 +266,19 @@ func _game_shots(hero: String, tag: String) -> void:
 	change_scene_to_file(ARENA)
 	for i in 120:
 		await process_frame
+		# vagues coupées dès le chargement, ennemis retirés à chaque image pendant l'attente
+		if current_scene and current_scene.has_node("WaveManager"):
+			current_scene.get_node("WaveManager").process_mode = Node.PROCESS_MODE_DISABLED
+		_clear_enemies()
 	_player = get_first_node_in_group("player") as CharacterBody3D
 	if _player == null:
 		push_error("pas de héros dans l'arène")
 		return
+	# Vagues coupées et ennemis retirés : le héros doit rester visible (repos, course, attaque).
+	var waves := current_scene.get_node_or_null("WaveManager")
+	if waves:
+		waves.process_mode = Node.PROCESS_MODE_DISABLED
+	_clear_enemies()
 	_player.camera.fov = 80.0
 	_player.set("_base_fov", 80.0)
 	_player.spring_arm.rotation.x = deg_to_rad(-25.0)
