@@ -25,11 +25,17 @@ const COMBO_GOALS := {
 	"plunge": "Toucher avec le finisher après une plongée",
 	"return_cut": "Toucher avec une tranche chargée au rappel",
 	"return_dash": "Toucher avec une percée chargée au rappel",
+	"lame_montante": "goal.lame_montante",
+	"estoc_charge": "goal.estoc_charge",
+	"moulinet": "goal.moulinet",
 }
 const ROSTER_GOALS := {
-	"breche": {"finisher": "Toucher avec un finisher", "remparts_charges": "Bloquer l’onde puis toucher au lancer", "citadelle": "Toucher avec la Citadelle de Faille"},
-	"severe": {"braise": "Toucher avec le Sceau de braise", "detonation_braise": "Faire détoner le sceau avec un finisher", "couronne": "Toucher avec la Couronne ardente"},
-	"demain_9": {"retour_marque": "Revenir en frappant une cible marquée", "appui": "Toucher avec un appui de l’ultime", "echo": "Toucher avec un écho retardé"},
+	"breche": {"finisher": "Toucher avec un finisher", "remparts_charges": "Bloquer l’onde puis toucher au lancer", "citadelle": "Toucher avec la Citadelle de Faille",
+		"faille_ligne": "goal.faille_ligne", "poussee": "goal.poussee"},
+	"severe": {"braise": "Toucher avec le Sceau de braise", "detonation_braise": "Faire détoner le sceau avec un finisher", "couronne": "Toucher avec la Couronne ardente",
+		"eventail": "goal.eventail", "envol_braise": "goal.envol_braise"},
+	"demain_9": {"retour_marque": "Revenir en frappant une cible marquée", "appui": "Toucher avec un appui de l’ultime", "echo": "Toucher avec un écho retardé",
+		"pique": "goal.pique", "elan": "goal.elan", "talon_echo": "goal.talon_echo"},
 }
 
 var player: CharacterBody3D
@@ -245,6 +251,8 @@ func _record_training_hit(packet: RefCounted) -> void:
 		return
 	if packet.tag == "finisher":
 		_completed_combos["finisher"] = true
+	if packet.tag in ["lame_montante", "estoc_charge", "moulinet"]:
+		_completed_combos[packet.tag] = true
 	if packet.combo_link == "dash" or (packet.combo_link == "plunge" and packet.tag == "finisher"):
 		_completed_combos[packet.combo_link] = true
 	if packet.recall_charged:
@@ -261,7 +269,7 @@ func _refresh_training_card() -> void:
 	var lines := PackedStringArray(["%s  ·  %d/%d" % [title, _completed_combos.size(), goals.size()]])
 	for goal: String in goals:
 		var mark := "✓" if _completed_combos.has(goal) else "○"
-		lines.append("%s  %s" % [mark, goals[goal]])
+		lines.append("%s  %s" % [mark, tr(goals[goal])])
 	_training_text.text = "\n".join(lines)
 
 
@@ -280,6 +288,12 @@ func _show_combo_cue(kind: String) -> void:
 			_combo_cue.text = "LAME RÉCEPTIONNÉE  ·  [%s] maintenant" % attack
 		"return_cut_spent":
 			_combo_cue.text = "CHARGE DE RAPPEL UTILISÉE"
+		"charge_ready":
+			_combo_cue.text = tr("cue.charge_ready") % attack
+		"charge_full":
+			_combo_cue.text = tr("cue.charge_full")
+		"charge_followup":
+			_combo_cue.text = tr("cue.charge_followup") % attack
 		"practice_windup":
 			_combo_cue.text = "ONDE D’ENTRAÎNEMENT  ·  [%s] pour lever la garde" % Settings.binding_label("skill", "kb")
 		"practice_block":
@@ -303,6 +317,11 @@ func _show_combo_cue(kind: String) -> void:
 	_combo_cue_tween.tween_callback(_combo_cue.hide)
 
 
+## Bloc `key` des combos avancés du héros courant (vide s'il n'existe pas).
+func _combo_cfg(key: String) -> Dictionary:
+	return (_hero_data().get("combos", {}) as Dictionary).get(key, {})
+
+
 func _hero_data() -> Dictionary:
 	return Roster.data(str(player.get("hero_id")))
 
@@ -320,11 +339,17 @@ func _combo_lines() -> Array[String]:
 				"Lancer · [%s] à nouveau avant la fin de la garde. Vise la cible pour que les arches la traversent." % skill,
 				"Rupture · Trois [%s] lancent droite, gauche, puis les deux arches. Leur rencontre déclenche une onde." % attack,
 				"Bélier · [%s] traverse en frappant. [%s] pendant le dash déclenche une onde à l’arrêt." % [dash, attack],
-				"Faille · [%s] puis [%s] pour fracasser le sol. [%s] déclenche un séisme violet." % [jump, attack, ultimate],
+				tr("guide.breche.chute") % [jump, attack],
+				tr("guide.breche.bond") % [attack, jump],
+				tr("guide.breche.mur") % attack,
+				tr("guide.breche.citadelle") % ultimate,
 			]
 		"severe":
 			return [
 				"Croissants · chaque [%s] en lance un, à gauche puis à droite. Quand tous sont partis, un clic de plus les écarte." % attack,
+				tr("guide.severe.frappe") % [jump, attack],
+				tr("guide.severe.envol") % [attack, jump],
+				tr("guide.severe.eventail") % [attack, int(_combo_cfg("charge").get("count", [3, 7])[0]), int(_combo_cfg("charge").get("count", [3, 7])[1])],
 				"Sceau de braise · [%s] pour placer trois pulsations de feu devant toi." % skill,
 				"Détonation · Fais toucher la séparation à une cible dans le sceau.",
 				"Couronne ardente · [%s] charge une seconde, puis frappe et repousse en cône devant toi." % ultimate,
@@ -333,6 +358,9 @@ func _combo_lines() -> Array[String]:
 			return [
 				"Aller-retour · [%s] laisse un appui. Rejoue [%s] pour revenir en frappant sur le trajet." % [skill, skill],
 				"Contretemps · Trois [%s] enchaînent coup de pied frontal, crochet et talon retourné. Le talon marque la cible pour le retour." % attack,
+				tr("guide.demain.talon") % [attack, attack, attack],
+				tr("guide.demain.pique") % [jump, attack, int(_combo_cfg("dive").get("max_bounces", 3))],
+				tr("guide.demain.elan") % attack,
 				"Temps volé · Les dégâts au contact te soignent. Un coup de pied en dash raté te laisse exposée plus longtemps.",
 				"Trois secondes d’avance · [%s] déclenche trois appuis puis rejoue leurs coups. Ajuste l’angle pour toucher avec un appui et son écho." % ultimate,
 			]
@@ -342,6 +370,9 @@ func _combo_lines() -> Array[String]:
 		"Combo de base · [%s] × 3. Le troisième coup est le finisher." % attack,
 		"Percée enchaînée · [%s] → [%s] → [%s]. Si la percée touche, la reprise commence au deuxième coup." % [dash, attack, attack],
 		"Plongée · [%s] → [%s] en l’air. Si l’impact touche, attaque après l’atterrissage pour placer le finisher." % [jump, attack],
+		tr("guide.fantassin.lame_montante") % [attack, jump, attack],
+		tr("guide.fantassin.estoc") % [attack, attack],
+		tr("guide.fantassin.moulinet") % [attack, attack, attack],
 		"Tranche de rappel · [%s] pour lancer, puis [%s] pour rappeler. À la réception, l’épée pulse. Attaque dans les %d ms." % [skill, skill, window_ms],
 		"Percée de rappel · Au même signal, [%s] → [%s] pour dépenser la charge en te déplaçant." % [dash, attack],
 	]

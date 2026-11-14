@@ -79,6 +79,7 @@ func _move_name(packet: RefCounted) -> String:
 	match packet.combo_link:
 		"dash": return "Reprise de percée"
 		"plunge": return "Finisher de plongée"
+		"charge": return tr("move.charge_finisher")
 	match packet.tag:
 		"finisher": return "Finisher"
 		"dash_attack": return "Percée"
@@ -96,6 +97,17 @@ func _move_name(packet: RefCounted) -> String:
 		"retour_marque": return "Retour sur cible marquée"
 		"appui": return "Appui de l’ultime"
 		"echo": return "Écho retardé"
+		"lame_montante": return tr("move.lame_montante")
+		"estoc_charge": return tr("move.estoc_charge")
+		"moulinet": return tr("move.moulinet")
+		"faille_ligne": return tr("move.faille_ligne")
+		"poussee": return tr("move.poussee")
+		"eventail": return tr("move.eventail")
+		"envol_braise": return tr("move.envol_braise")
+		"pique": return tr("move.pique")
+		"elan": return tr("move.elan")
+		"elan_echo": return tr("move.elan_echo")
+		"talon_echo": return tr("move.talon_echo")
 	return ""
 
 
