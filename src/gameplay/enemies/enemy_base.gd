@@ -267,7 +267,11 @@ func _physics_process(delta: float) -> void:
 				desired = _think(delta)
 	if _uses_skeleton():
 		desired = _separate(desired)
-		desired = _skirt_obstacles(desired)
+		# Contournement seulement en déplacement : un bond ou une charge doit suivre l'axe annoncé par le télégraphe
+		if ai_phase == Phase.MOVE:
+			desired = _skirt_obstacles(desired)
+		else:
+			_skirt_left = 0
 	velocity.x = desired.x + _knockback.x
 	velocity.z = desired.z + _knockback.z
 	if profile_ai:

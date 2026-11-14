@@ -139,3 +139,22 @@ func test_enemy_goes_around_a_plinth() -> void:
 		best_d = minf(best_d, Vector2(enemy.global_position.x - player.global_position.x,
 			enemy.global_position.z - player.global_position.z).length())
 	assert_float(best_d).override_failure_message("ennemi bloqué derrière le socle (%.2f m du héros)" % best_d).is_less(2.5)
+
+
+## Relecture du 2026-11-14 : un contournement armé ne doit pas dévier un bond ou une charge (axe du télégraphe).
+func test_skirt_memory_is_dropped_outside_move_phase() -> void:
+	player.global_position = Vector3(0, 0.1, 6)
+	await _steps(5)
+	wm.call("_spawn_enemy", {"type": "faucheur", "elite": false, "affix": ""}, Vector3(0, 0.1, -6))
+	var enemy := (get_tree().get_nodes_in_group("enemy").filter(func(e: Node) -> bool: return arena.is_ancestor_of(e)))[0] as Node3D
+	for i in 30:
+		await get_tree().physics_frame
+	# Arrange : contournement armé alors que l'ennemi prépare son attaque
+	enemy.set("_skirt_normal", Vector3(0, 0, 1))
+	enemy.set("_skirt_side", 1.0)
+	enemy.set("_skirt_left", 20)
+	enemy.call("set_phase", enemy.Phase.WINDUP)
+	# Act
+	await get_tree().physics_frame
+	# Assert
+	assert_int(int(enemy.get("_skirt_left"))).override_failure_message("contournement encore armé hors déplacement").is_equal(0)
