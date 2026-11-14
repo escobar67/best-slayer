@@ -36,7 +36,7 @@ func _init() -> void:
 	floor_mat.set_shader_parameter("rough_tex", DALLES_ROUGH)
 	floor_mat.set_shader_parameter("macro_tex", MACRO)
 	stone_pale = stone(Color(0.86, 0.84, 0.82), 0.0)
-	stone_mid = stone(Color(0.74, 0.73, 0.74), 0.0)
+	stone_mid = stone(Color(0.8, 0.79, 0.8), 0.0)
 	stone_far = StandardMaterial3D.new()
 	stone_far.albedo_color = Color(0.12, 0.122, 0.13)
 	stone_far.roughness = 1.0
