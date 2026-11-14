@@ -323,6 +323,27 @@ def align(hero, out_dir, apply=False):
         spots = cv2.dilate(small[labels].astype(np.uint8), np.ones((3, 3), np.uint8))
         atlas = cv2.inpaint(np.clip(atlas, 0, 255).astype(np.uint8), spots, 3, cv2.INPAINT_TELEA).astype(np.float32)
         print("%s : %d taches bouchées sur les flancs du visage" % (hero, int(small[1:].sum())))
+    if "side_tone" in cfg:
+        # flancs de la mâchoire (Demain-9) : l'ancienne texture y a une traînée rouge orangé qui n'existe pas sur la
+        # planche. La teinte (a*, b* de Lab) des texels de peau trop rouges est ramenée vers celle de la peau recalée ;
+        # la luminosité ne bouge pas (l'ombre sous la mâchoire reste). Les rouges francs (sangles, accessoires)
+        # dépassent `max_shift` et ne sont pas touchés, les cheveux et le col ne sont pas assez rouges pour l'être.
+        t = cfg["side_tone"]
+        side = on & (w < t.get("max_weight", 0.8))
+        u8 = np.clip(atlas, 0, 255).astype(np.uint8)
+        lab = cv2.cvtColor(u8, cv2.COLOR_BGR2LAB).astype(np.float32)
+        core_lab = lab[texels.ys[core], texels.xs[core]]
+        ref_a, ref_b = float(np.median(core_lab[:, 1])), float(np.median(core_lab[:, 2]))
+        px = lab[texels.ys[side], texels.xs[side]]
+        excess = px[:, 1] - ref_a
+        lo, hi = t.get("min_shift", 4.0), t.get("max_shift", 26.0)
+        k = np.clip((excess - lo) / 4.0, 0.0, 1.0) * (excess <= hi) * t.get("strength", 0.85)
+        px[:, 1] += (ref_a - px[:, 1]) * k
+        px[:, 2] += (ref_b - px[:, 2]) * k
+        moved = k > 0
+        bgr = cv2.cvtColor(np.clip(px[moved], 0, 255).astype(np.uint8).reshape(-1, 1, 3), cv2.COLOR_LAB2BGR)
+        atlas[texels.ys[side][moved], texels.xs[side][moved]] = bgr.reshape(-1, 3).astype(np.float32)
+        print("%s : %d texels des flancs ramenés à la teinte de la peau" % (hero, int((k > 0).sum())))
     result = pad_islands(np.clip(atlas, 0, 255).astype(np.uint8), texels, cfg.get("padding_px", 8))
     print("%s : %d texels du visage recalés (poids > 0,5 : %d)" % (hero, int((w > 0).sum()), int((w > 0.5).sum())))
     if apply:
