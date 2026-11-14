@@ -12,6 +12,22 @@
 
 ## Fait
 
+- 2026-11-14 nuit (Claude, tâche de nuit, PR #19, #20, #21 fusionnées dans `main`, PR #18 = rapport) : mission de Juan
+  David du 2026-11-13. Juan David a levé pour cette mission la règle « Ne pas toucher » sur `assets/models/`,
+  `assets/animations/`, `design/art/animation-workshop/`. **Arène** (#20) : Cour des Astres Morts (`src/levels/arena/`
+  `arena_cour.gd`, `arena_terrain.gd`, `arena_layout.gd`, `assets/data/arena_layout.json`, textures
+  `tools/textures/gen_arena_textures.py`, shaders `assets/shaders/arena_*`), relief à graine (estrades, bassins, socles,
+  fûts, terrasses), astrolabe, ciel, brouillard, bougies ; apparitions sur sol plat (`arena_waves.json` >
+  `spawn_ground_*`) ; contournement des obstacles bas en déplacement seulement (`enemy_base.gd` > `_skirt_obstacles`) ;
+  `data_version` 13 ; `arena_set.gd` remplacé. **Monstres** (#19) : `tools/blender/build_enemies.py` →
+  `assets/models/enemies/enm_<id>_rig.glb` (6 clips), `src/gameplay/enemies/enemy_animator.gd` (présentation seule,
+  dépouilles dans `WaveManager/Depouilles`) ; anciens `enm_<id>.glb` et `enemy_motion.gd` gardés en repli.
+  **Héros** (#21) : Sévère bras baissés (`build_severe.py --texture-from`), Brèche (`reweight_breche.py`,
+  `tools/art/fix_breche_motion.gd`), Demain-9 (`tools/art/fix_demain_motion.gd`). Comptes rendus :
+  `production/qa/{arene,monstres-3d,heros}-2026-11-14.md` ; rapport `production/daily-reports/2026-11-14.md`.
+  Suite 1 177 / 1 177 (Godot 4.7.2 Linux, cloud). Relu par un agent indépendant (correctifs appliqués : bond dévié par
+  le contournement, dépouilles mêlées aux ennemis).
+
 - 2026-11-13 soir (Claude, branche `claude/2026-11-13-rendu-heros`, PR #17) : **rendu des personnages façon League of
   Legends** (décision de Juan David : il ne veut pas de rendu toon). `src/core/toon.gd` : Lambert enveloppé, reflets
   discrets, léger liseré ; plus d'aplats toon ni de contour (l'option `outline` est ignorée, une passe héritée est retirée).
@@ -195,10 +211,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-11-14 nuit (Claude, tâche de nuit, branche `claude/dev-2026-11-14`, PR brouillon `[En cours] rendu héros, arène, monstres 3D`) :
-  mission de Juan David du 2026-11-13 au soir : (1) héros sans défauts de rendu ni poses grotesques, (2) vraie arène
-  (matériaux, dénivelés, décor, ambiance), (3) ennemis en vrais modèles 3D riggés et animés. Juan David a levé pour cette
-  mission la règle « Ne pas toucher » sur `assets/models/`, `assets/animations/`, `design/art/animation-workshop/`.
 - 2026-11-12 nuit (Claude, branche `claude/dev-2026-11-12`, partie de `claude/2026-11-12-severe-astrale`) : fin des epics MVP
   (Héros & compétences, Écran d'amélioration, Sons & musique, Profil, Menus & hub, HUD 006-007) puis systèmes Vertical Slice
   (mutateurs, événements, monnaies/méta, boss adaptatifs, tutoriel, arène procédurale).
@@ -245,10 +257,11 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
-- **Sévère, suite du rendu** (diagnostic du 2026-11-13) : (1) ses animations (`build_severe.py`) ne baissent les bras
-  que de 36° à « Idle » → air de T-pose ; à refaire (bras le long du corps, mains devant) ; (2) les épines d'épaule
-  (`Epines`, PR #15) ne sont pas liées au squelette : à rattacher à l'os `Spine2` ; (3) marque et couture sur la joue
-  gauche venant de la texture repeinte (`reproject_reference.py`). Demander l'accord avant de toucher `assets/models/`.
+- **Après la nuit du 2026-11-14** (voir `production/daily-reports/2026-11-14.md` > Prochaine étape) : marque des joues de
+  Sévère (gros plan), dosage du rouge d'alerte sur les modèles d'ennemis, arène à vérifier en Forward+ et FPS sur GPU avec
+  60 ennemis, quelques poses de Brèche / Demain-9, ultime du Fantassin figé ; seuils codés en dur de `_skirt_obstacles`
+  à passer dans `enemies.json` ; `arena_cour.gd` duplique `terraces.height` et `half_size` (à lire dans
+  `arena_layout.json`). Quand Juan David valide les monstres en jeu : retirer `enm_<id>.glb` TRELLIS et `enemy_motion.gd`.
 - 2026-11-13 (Claude, tâche de nuit) : le focus ci-dessous a été livré (voir « Fait » et
   `production/daily-reports/2026-11-13.md`). Il reste en vigueur jusqu'au retour de Juan David en jeu.
 - **CONSIGNE DE JUAN DAVID POUR LA PROCHAINE TÂCHE QUOTIDIENNE (2026-11-13) — FOCUS UNIQUE, rien d'autre sauf contre-ordre :**
@@ -270,3 +283,4 @@
 
 ## Ne pas toucher sans en parler
 - `assets/models/`, `assets/animations/`, `design/art/animation-workshop/` (travail visuel et d'animation de Codex).
+  Levée ponctuellement par Juan David pour la tâche de nuit du 2026-11-14 (modèles des héros et des ennemis).
