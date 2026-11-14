@@ -195,6 +195,10 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-14 nuit (Claude, tâche de nuit, branche `claude/dev-2026-11-14`, PR brouillon `[En cours] rendu héros, arène, monstres 3D`) :
+  mission de Juan David du 2026-11-13 au soir : (1) héros sans défauts de rendu ni poses grotesques, (2) vraie arène
+  (matériaux, dénivelés, décor, ambiance), (3) ennemis en vrais modèles 3D riggés et animés. Juan David a levé pour cette
+  mission la règle « Ne pas toucher » sur `assets/models/`, `assets/animations/`, `design/art/animation-workshop/`.
 - 2026-11-12 nuit (Claude, branche `claude/dev-2026-11-12`, partie de `claude/2026-11-12-severe-astrale`) : fin des epics MVP
   (Héros & compétences, Écran d'amélioration, Sons & musique, Profil, Menus & hub, HUD 006-007) puis systèmes Vertical Slice
   (mutateurs, événements, monnaies/méta, boss adaptatifs, tutoriel, arène procédurale).

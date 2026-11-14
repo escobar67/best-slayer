@@ -10,7 +10,15 @@ extends RefCounted
 const Toon := preload("res://src/core/toon.gd")
 
 
-## Modèles 3D d'après les concepts du moodboard (TRELLIS, allégés) : Faucheur, Tireur, Tank, Pétard.
+## Modèles riggés et animés (Chantier 3, 2026-11-14 ; tools/blender/build_enemies.py) : pièces dures sur squelette,
+## clips idle / move / attack_windup / attack / hit / death joués par enemy_animator.gd. Prioritaires sur MODELS.
+const RIGGED_MODELS := {
+	"faucheur": "res://assets/models/enemies/enm_faucheur_rig.glb",
+	"tireur": "res://assets/models/enemies/enm_tireur_rig.glb",
+	"tank": "res://assets/models/enemies/enm_tank_rig.glb",
+	"petard": "res://assets/models/enemies/enm_petard_rig.glb",
+}
+## Repli : modèles statiques d'après les concepts du moodboard (TRELLIS, allégés), bougés par enemy_motion.gd.
 const MODELS := {
 	"faucheur": "res://assets/models/enemies/enm_faucheur.glb",
 	"tireur": "res://assets/models/enemies/enm_tireur.glb",
@@ -18,15 +26,20 @@ const MODELS := {
 	"petard": "res://assets/models/enemies/enm_petard.glb",
 }
 const Motion := preload("res://src/gameplay/enemies/enemy_motion.gd")
+const Animator := preload("res://src/gameplay/enemies/enemy_animator.gd")
 ## Scènes des modèles gardées en mémoire (audit du 2026-11-13) : sans référence, Godot libère le GLB dès qu'il est
 ## instancié et le relit à chaque apparition (2 à 11 ms par ennemi, une vague en fait apparaître plusieurs à la fois).
 static var _scenes := {}
 
 
-## Scène du modèle de `id` (chargée une fois), ou null si absente.
+## Scène du modèle de `id` (chargée une fois) : le modèle riggé s'il existe, sinon le statique, sinon null.
 static func model_scene(id: String) -> PackedScene:
 	if not _scenes.has(id):
-		_scenes[id] = load(MODELS[id]) as PackedScene if MODELS.has(id) and ResourceLoader.exists(MODELS[id]) else null
+		var scene: PackedScene = null
+		for table: Dictionary in [RIGGED_MODELS, MODELS]:
+			if scene == null and table.has(id) and ResourceLoader.exists(table[id]):
+				scene = load(table[id]) as PackedScene
+		_scenes[id] = scene
 	return _scenes[id]
 
 
@@ -70,13 +83,18 @@ static func _use_model(enemy: Node3D, body: Node3D, id: String) -> Array:
 	for c in body.get_children():
 		if c is Node3D:
 			(c as Node3D).visible = false
-	var motion := Motion.new()
-	motion.name = "Model"
-	body.add_child(motion)
 	var model := model_scene(id).instantiate() as Node3D
-	motion.add_child(model)
+	# Modèle riggé (AnimationPlayer) : animateur de clips ; modèle statique : mouvements procéduraux
+	var rigged := model.find_child("AnimationPlayer", true, false) != null
+	var holder: Node3D = Animator.new() if rigged else Motion.new()
+	holder.name = "Model"
+	body.add_child(holder)
+	holder.add_child(model)
 	model.rotation.y = PI   # les modèles exportés regardent +Z ; l'avant des ennemis est −Z
-	motion.setup(enemy, id)
+	if rigged:
+		holder.call("setup", enemy, model, id)
+	else:
+		holder.call("setup", enemy, id)
 	# Pas de contour : sur un maillage généré et allégé, la coque inversée crée des points noirs
 	var mats: Array = Toon.stylize(model, {"outline": 0.0, "brightness": 1.0, "rim": 0.3, "rim_tint": 0.2})
 	for m: BaseMaterial3D in mats:
