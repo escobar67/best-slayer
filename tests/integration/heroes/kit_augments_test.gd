@@ -374,5 +374,13 @@ func test_fantassin_sword_is_slimmer_and_grows_an_energy_extension_with_reach() 
 	assert_bool(hero._sword_extension.visible).is_false()
 	hero.add_item({"id": "test_reach", "stats": {"sword_reach_mult": 0.35}})
 	assert_bool(hero._sword_extension.visible).is_true()
-	var world_length: float = hero._sword_extension.scale.y * sword.global_basis.get_scale().y
+	# la lame de lumière part du début de la pointe d'acier : on mesure ce qui dépasse la pointe
+	var extension: MeshInstance3D = hero._sword_extension
+	var beyond_tip: float = extension.position.y + extension.scale.y - sword.mesh.get_aabb().end.y
+	var world_length: float = beyond_tip * sword.global_basis.get_scale().y
 	assert_float(world_length).is_equal_approx(0.35 * hero.attack_range * float(hero.hero["weapon"]["extension_per_reach"]), 0.01)
+	# même largeur que la lame à sa base (pas de marche d'épaisseur), et pas plus large que la lame
+	assert_float(extension.position.y).is_less(sword.mesh.get_aabb().end.y)
+	assert_float(extension.scale.x).is_less_equal(sword.mesh.get_aabb().size.x)
+	# largeur mesurée sur la lame (pas la valeur de repli de _blade_section)
+	assert_float(extension.scale.x).is_greater(sword.mesh.get_aabb().size.x * 0.5)

@@ -12,6 +12,28 @@
 
 ## Fait
 
+- 2026-11-14 soir (Claude, branche `claude/2026-11-14-visages-jambes`, demande de Juan David avant l'alpha entre amis) :
+  **visages recalés sur le relief** des 4 héros (les nez, yeux et bouches peints tombaient à côté du relief).
+  `tools/blender/align_faces.py` (nouveau, + `glb_mesh.py`, réglages `tools/blender/reproject/faces/<héros>.json`) :
+  68 repères OpenCV LBF sur un rendu « argile » de la tête et sur la planche, déformation par triangles de la planche,
+  texels du visage repeints en fondu ; maillage, UV, os et clips intacts. **Sévère** : sens du tangage inversé dans
+  `build_severe.py` > `pose()` (`PITCH = -1` : la robe et les jambes traînent derrière elle en déplacement et en dash
+  au lieu de partir devant) ; plis du maillage retirés (la couche intérieure d'un pli ressortait en triangle sombre sur
+  le front, le matériau étant double face : 6 547 faces, la couche qui reste se voit des deux côtés). Modèle reconstruit
+  par la chaîne en tête de `build_severe.py`. **Rallonge d'énergie** du Fantassin refaite : lumière fine qui prolonge
+  la silhouette de la lame (même largeur là où la pointe commence, effilée jusqu'au nouveau bout) au lieu d'une
+  pyramide plus large que la pointe (`player.gd` > `_update_sword_extension`, `assets/shaders/energy_blade.gdshader`,
+  `fantassin.json` > `weapon.extension_from` / `extension_width_ratio`, `data_version` 15). Captures :
+  `production/qa/evidence/visages-{avant,apres}-2026-11-14.png`, `visages-severe-apres-*`,
+  `heros-severe-planche*-profil-{avant,apres}-*` et `-visages-jambes-*` (trois quarts), `rallonge-apres-*` (`tools/qa/capture_visages.gd`, `capture_rallonge.gd`,
+  `capture_heros_anim.gd -- <tag> planche profil severe`). Taches brunes près du nez de Demain-9 (ancien dessin sur
+  les flancs du visage) bouchées par l'étape `despeckle` d'`align_faces.py`. Recul de `Hit_Chest` de Sévère vérifié
+  (vers l'arrière). Traînée rouge orangé sous la mâchoire de Demain-9 (texture d'origine) ramenée à la teinte de la
+  peau par l'étape `side_tone` d'`align_faces.py` (PR suivante, après la #23).
+  Suite complète 1 202 / 1 202 ; relu par un agent indépendant (3 points mineurs corrigés : `extension_from` borné,
+  largeur gardée dans un champ, lecture des sommets protégée). `assets/models/` touché à la demande explicite de
+  Juan David (« retravaille les modèles 3D »).
+
 - 2026-11-14 matin (Claude, branche `claude/2026-11-14-combos`, demande de Juan David) : **combos avancés des 4 héros**
   (GDD Héros & compétences > « Combos avancés »). Clic maintenu (charge) : Estoc chargé (Fantassin), Mur d'acier puis
   Poussée des remparts (Brèche, garde frontale pendant la charge), Éventail d'éclats (Sévère), Élan et son écho
