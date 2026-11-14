@@ -19,10 +19,17 @@ def smooth(low, high, value):
     return t * t * (3.0 - 2.0 * t)
 
 
+def arm_floor(x):
+    """Bas de la zone du bras (2026-11-14). Contre le buste, le bras commence au-dessus de l'aisselle (0,24) ; hors
+    du buste (|x| > 0,17), tout le bas de la manche bouffante descend jusqu'à 0,17 et suit le bras. Avant, ce bas de
+    manche restait au buste : quand le bras s'abaissait, il formait un aileron sombre à l'horizontale."""
+    return 0.24 - 0.07 * smooth(0.14, 0.17, x)
+
+
 def weights(x, y, z):
     side = "Left" if x >= 0.0 else "Right"
     x = abs(x)
-    if y > 0.24 and x > 0.10:
+    if y > arm_floor(x) and x > 0.10:
         shoulder = smooth(0.105, 0.17, x)
         elbow = smooth(0.203, 0.264, x)
         wrist = smooth(0.331, 0.370, x)

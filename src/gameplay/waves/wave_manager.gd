@@ -432,7 +432,17 @@ func _spawn_floor_free(pos: Vector3) -> bool:
 	query.shape = capsule
 	query.transform.origin = pos + Vector3.UP * (capsule.height * 0.5 + 0.05)
 	query.collision_mask = 1
-	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+	var space := get_world_3d().direct_space_state
+	if not space.intersect_shape(query, 1).is_empty():
+		return false
+	# Sol plat au niveau de la cour (chantier arène 2026-11-14) : ni bassin, ni pente d'estrade ; sans sol, on accepte
+	var probe := float(cfg.get("spawn_free_probe_height", 0.5))
+	var tolerance := float(cfg.get("spawn_ground_tolerance", 0.15))
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(pos + Vector3.UP * probe, pos + Vector3.DOWN * 3.0, 1))
+	if hit.is_empty():
+		return true
+	return absf((hit["position"] as Vector3).y - pos.y) <= tolerance \
+		and (hit["normal"] as Vector3).y >= float(cfg.get("spawn_ground_min_normal_y", 0.98))
 
 
 func wave_time_left() -> float:

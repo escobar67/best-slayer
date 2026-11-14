@@ -78,6 +78,20 @@ Lisibilité d'abord : jamais d'obstacle qui piège la caméra ; les passages ét
 | CA-04 | `gen_version` différent ⇒ graine refusée avec motif. | Logique |
 | CA-05 | Aucune case d'obstacle sur un point d'apparition héros. | Logique |
 
+## Implémentation (2026-11-14, tâche de nuit, à valider par Juan David)
+> **Écart avec ce GDD, signalé** : ce qui suit est une **première étape** et non le générateur à gabarits décrit plus
+> haut. Le plan de l'arène reste le carré de 60 × 60 m ; seul le **relief** est tiré de la graine.
+- `src/levels/arena/arena_layout.gd` (logique pure) : graine du relief = `derive(master, "arena")` (ADR-0007, sans
+  consommer le flux partagé) ; 2–3 estrades à degrés, 1–2 bassins peu profonds, 2 socles drapés face à face, 2–4 fûts
+  de colonnes brisées ; deux terrasses fixes (est, ouest). Même graine ⇒ même disposition (CA-01, testé).
+- Règles appliquées : centre plat et dégagé sur 12 m de rayon ; passages ≥ 3 m entre éléments (règle 4 b) ; pentes
+  ≤ 30° (estrades, terrasses et bords de bassin se gravissent à pied par le héros et les ennemis) ; obstacles à flanc
+  droit ≤ 1,1 m (sautables, longés par les ennemis) ; ≥ 12 points d'apparition libres dans l'anneau 9–22 m (règle 4 d).
+- Apparitions : seulement sur un sol plat au niveau de la cour (ni bassin, ni pente) — `arena_waves.json` >
+  `spawn_ground_*`. Réglages du relief : `assets/data/arena_layout.json`.
+- Non fait : gabarits (anneau, croix, deux salles), validateur de connexité et retirage, `gen_version`, graphe de
+  navigation, coffres et points d'intérêt placés par le générateur.
+
 ## Open Questions
 1. Minicarte en VS ou en Alpha ?
 2. Arène unique par partie, ou transformations en cours de partie (murs qui s'ouvrent après un boss) ?

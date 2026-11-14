@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"data_version": 12,
+	"data_version": 13,
 	"files": {
 		"arena_waves": "arena_waves.json",
 		"loot_items": "loot_items.json",
@@ -22,7 +22,8 @@
 		"currencies": "currencies.json",
 		"mutators": "mutators.json",
 		"events": "events.json",
-		"forge": "forge.json"
+		"forge": "forge.json",
+		"arena_layout": "arena_layout.json"
 	},
 	"required": {
 		"arena_waves": {
@@ -142,6 +143,17 @@
 			"max_attempts": "integer",
 			"count_by_mode": "dictionary",
 			"mutators": "dictionary"
+		},
+		"arena_layout": {
+			"schema_version": "integer",
+			"half_size": "number",
+			"center_clear_radius": "number",
+			"max_slope_deg": "number",
+			"daises": "dictionary",
+			"pits": "dictionary",
+			"plinths": "dictionary",
+			"stumps": "dictionary",
+			"terraces": "dictionary"
 		},
 		"events": {
 			"modes": "array",

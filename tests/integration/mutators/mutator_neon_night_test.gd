@@ -5,6 +5,7 @@ extends GdUnitTestSuite
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const NeonNight := preload("res://src/levels/arena/neon_night.gd")
+const ArenaLook := preload("res://src/levels/arena/arena_look.gd")
 
 var arena: Node
 var waves: Node
@@ -41,14 +42,14 @@ func test_darkened_never_goes_below_floor_nor_above_base() -> void:
 func test_arena_keeps_daylight_without_the_mutator() -> void:
 	await _open("off")
 	assert_bool(arena.get_node("ArenaLook/NeonNight").get("active")).is_false()
-	assert_float(_env().ambient_light_energy).is_equal_approx(0.45, 0.001)
+	assert_float(_env().ambient_light_energy).is_equal_approx(ArenaLook.AMBIENT_ENERGY, 0.001)
 
 
 func test_neon_night_darkens_arena_above_visibility_floor() -> void:
 	await _open("nuit_neon")
 	var cfg: Dictionary = GameData.get_domain("mutators")["neon_night"]
 	assert_bool(arena.get_node("ArenaLook/NeonNight").get("active")).is_true()
-	assert_float(_env().ambient_light_energy).is_less(0.45)
+	assert_float(_env().ambient_light_energy).is_less(ArenaLook.AMBIENT_ENERGY)
 	assert_float(_env().ambient_light_energy).is_greater_equal(float(cfg["visibility_floor"]))
 	assert_float((arena.get_node("Sun") as DirectionalLight3D).light_energy).is_less(0.75)
 

@@ -1,12 +1,16 @@
 extends Node
-## Habillage de l'arène « La Fonderie » (bible artistique §2, §6) — présentation seulement.
-## D'après le moodboard « Arène industrielle » : cour de dalles gris-bleu et grilles, arcades gothiques
-## (ArenaSet), ciel couvert froid, néons, plateformes octogonales cerclées de rouille, et désaturation
-## progressive du décor au fil de la partie pour faire ressortir les effets.
+## Habillage de l'arène « Cour des Astres Morts » (chantier « vraie arène » du 2026-11-14 ; bible artistique §2, §6)
+## — présentation seulement. Référence : `design/art/PNG/Image ChatGPT 11 nov. 2026, 17_21_47.png`.
+## Nuit froide (ciel d'ardoise, clair de lune bleuté, brume de profondeur et brouillard bas dans le vide), bougies
+## chaudes en périphérie, décor gothique (ArenaCour) ; le relief et le sol viennent du nœud Terrain.
+## Désaturation progressive du décor au fil de la partie pour faire ressortir les effets.
 
-const Toon := preload("res://src/core/toon.gd")
-const FLOOR_SHADER := preload("res://assets/shaders/fonderie_floor.gdshader")
-const ArenaSet := preload("res://src/levels/arena/arena_set.gd")
+const SKY_SHADER := preload("res://assets/shaders/arena_ciel.gdshader")
+const ArenaCour := preload("res://src/levels/arena/arena_cour.gd")
+const ArenaMaterials := preload("res://src/levels/arena/arena_materials.gd")
+
+## Énergie de la lumière ambiante de nuit (sans mutateur) : les zones à l'ombre de la lune restent lisibles
+const AMBIENT_ENERGY := 0.55
 
 ## Saturation du décor : 1,0 au début, SAT_END à SAT_TIME secondes
 const SAT_END := 0.72
@@ -20,10 +24,13 @@ func _ready() -> void:
 	var arena := get_parent()
 	_waves = arena.get_node_or_null("WaveManager")
 	_dress_environment(arena)
-	_dress_floor(arena)
 	_dress_walls(arena)
-	_dress_obstacles(arena)
-	ArenaSet.new().build(arena)
+	var terrain := arena.get_node_or_null("Terrain")
+	var mats: ArenaMaterials = terrain.get("materials") if terrain != null else null
+	var cour := ArenaCour.new()
+	cour.name = "Cour"
+	cour.build(mats)
+	arena.add_child.call_deferred(cour)
 	# Mutateur « Nuit Néon » : assombrit l'ambiance quand le crochet est actif (GDD Mutateurs de partie)
 	var night := preload("res://src/levels/arena/neon_night.gd").new()
 	night.name = "NeonNight"
@@ -36,101 +43,52 @@ func _dress_environment(arena: Node) -> void:
 		return
 	_env = we.environment.duplicate() as Environment
 	we.environment = _env
-	var sky := ProceduralSkyMaterial.new()
-	sky.sky_top_color = Color(0.22, 0.25, 0.30)
-	sky.sky_horizon_color = Color(0.44, 0.47, 0.52)
-	sky.ground_horizon_color = Color(0.40, 0.42, 0.46)
-	sky.ground_bottom_color = Color(0.10, 0.11, 0.12)
-	sky.sky_curve = 0.12
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = SKY_SHADER
 	var s := Sky.new()
-	s.sky_material = sky
+	s.sky_material = sky_mat
+	s.process_mode = Sky.PROCESS_MODE_QUALITY
 	_env.sky = s
+	_env.background_mode = Environment.BG_SKY
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.58, 0.63, 0.72)
-	_env.ambient_light_energy = 0.45
+	_env.ambient_light_color = Color(0.5, 0.51, 0.57)
+	_env.ambient_light_energy = AMBIENT_ENERGY
+	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 0.95
+	_env.tonemap_exposure = 1.05
 	_env.glow_enabled = true
-	_env.glow_intensity = 0.6
-	_env.glow_bloom = 0.04
+	_env.glow_intensity = 0.55
+	_env.glow_bloom = 0.0
+	_env.glow_hdr_threshold = 1.1
 	_env.fog_enabled = true
-	_env.fog_light_color = Color(0.33, 0.36, 0.41)
-	_env.fog_density = 0.008
-	_env.fog_sky_affect = 0.5
+	_env.fog_light_color = Color(0.19, 0.2, 0.24)
+	_env.fog_light_energy = 1.0
+	_env.fog_density = 0.0065
+	_env.fog_sky_affect = 0.35
+	_env.fog_aerial_perspective = 0.4
+	# brouillard bas : remplit le vide sous la cour (falaise nord), sans voiler l'aire de jeu
+	_env.fog_height = -1.5
+	_env.fog_height_density = 0.12
+	_env.ssao_enabled = true
+	_env.ssao_intensity = 1.6
 	_env.adjustment_enabled = true
 	_env.adjustment_saturation = 1.0
-	_env.adjustment_contrast = 1.05
+	_env.adjustment_contrast = 1.06
 	var sun := arena.get_node_or_null("Sun") as DirectionalLight3D
 	if sun:
-		sun.light_color = Color(0.82, 0.87, 0.95)   # jour couvert : lumière froide et diffuse
-		sun.light_energy = 0.75
-
-
-func _dress_floor(arena: Node) -> void:
-	var mi := arena.get_node_or_null("Floor/Mesh") as MeshInstance3D
-	if mi:
-		var m := ShaderMaterial.new()
-		m.shader = FLOOR_SHADER
-		mi.material_override = m
+		# clair de lune froid venu du sud-est (côté caméra au départ) : héros et ennemis éclairés de face, ombres vers le nord
+		sun.light_color = Color(0.8, 0.83, 0.92)
+		sun.light_energy = 1.0
+		sun.shadow_enabled = true
+		sun.rotation_degrees = Vector3(-60.0, 25.0, 0.0)
+		sun.directional_shadow_max_distance = 70.0
 
 
 func _dress_walls(arena: Node) -> void:
 	for n in ["WallN", "WallS", "WallE", "WallW"]:
 		var mi := arena.get_node_or_null(n + "/Mesh") as MeshInstance3D
 		if mi:
-			mi.visible = false   # collision gardée ; le décor (arcades, muret) vient d'ArenaSet
-
-
-## Plateformes octogonales (pierre cerclée de rouille, moodboard) ; presse et socle en métal.
-func _dress_obstacles(arena: Node) -> void:
-	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color(0.21, 0.22, 0.24)
-	stone.roughness = 0.95
-	Toon.stylize_material(stone, {"outline": 0.02, "rim": 0.2})
-	var rust := StandardMaterial3D.new()
-	rust.albedo_color = Color(0.36, 0.2, 0.13)
-	rust.metallic = 0.55
-	rust.roughness = 0.7
-	Toon.stylize_material(rust, {"outline": 0.0, "rim": 0.2})
-	var metal := StandardMaterial3D.new()
-	metal.albedo_color = Color(0.2, 0.21, 0.23)
-	metal.metallic = 0.5
-	metal.roughness = 0.6
-	Toon.stylize_material(metal, {"outline": 0.02, "rim": 0.3})
-	for n in ["Block1", "Block3"]:
-		var mi := arena.get_node_or_null(n + "/Mesh") as MeshInstance3D
-		if mi == null:
-			continue
-		mi.material_override = stone
-		var cm := mi.mesh as CylinderMesh
-		if cm == null:
-			continue
-		# 8 équerres rouillées sur le pourtour
-		for k in 8:
-			var a := TAU * (k + 0.5) / 8.0
-			var b := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(0.55, cm.height + 0.06, 0.18)
-			b.mesh = bm
-			b.material_override = rust
-			mi.add_child(b)
-			b.position = Vector3(sin(a), 0.0, cos(a)) * (cm.bottom_radius * 0.93)
-			b.rotation.y = a
-		# marche basse autour
-		var step := MeshInstance3D.new()
-		var sm := CylinderMesh.new()
-		sm.top_radius = cm.bottom_radius + 0.35
-		sm.bottom_radius = cm.bottom_radius + 0.4
-		sm.height = 0.18
-		sm.radial_segments = 8
-		step.mesh = sm
-		step.material_override = stone
-		mi.add_child(step)
-		step.position.y = -cm.height * 0.5 + 0.09
-	for n in ["Block2", "Pillar", "Step"]:
-		var mi := arena.get_node_or_null(n + "/Mesh") as MeshInstance3D
-		if mi:
-			mi.material_override = metal
+			mi.visible = false   # collision gardée ; le décor (galeries, balustrade) vient d'ArenaCour
 
 
 func _process(_delta: float) -> void:
