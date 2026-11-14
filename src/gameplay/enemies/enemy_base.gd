@@ -51,6 +51,11 @@ var _sep_look := 1.25
 var _sep_aways := PackedVector3Array()
 var _sep_push := Vector3.ZERO
 var _sep_ready := false
+## Contournement d'un obstacle (voir _skirt_obstacles) : côté (−1, +1), normale de la face longée, ticks restants
+var _skirt_side := 1.0
+var _skirt_normal := Vector3.ZERO
+var _skirt_left := 0
+var _skirt_quiet := 1000
 var _sep_cell := 2.4
 var _out_y := -5.0
 var _out_delay := 1.0
@@ -262,6 +267,7 @@ func _physics_process(delta: float) -> void:
 				desired = _think(delta)
 	if _uses_skeleton():
 		desired = _separate(desired)
+		desired = _skirt_obstacles(desired)
 	velocity.x = desired.x + _knockback.x
 	velocity.z = desired.z + _knockback.z
 	if profile_ai:
@@ -529,6 +535,70 @@ func _separate(desired: Vector3) -> Vector3:
 	if _sep_aways.is_empty():
 		return desired
 	return Separation.apply_packed(desired, _sep_aways, _sep_push, _sep_gain)
+
+
+## Contournement des obstacles bas de l'arène (chantier arène du 2026-11-14) : quand l'ennemi bute contre un décor
+## statique à flanc raide (socle, fût), la part du mouvement qui rentre dans l'obstacle devient une glissade le long
+## de sa face, à vitesse conservée, pendant `skirt_memory_ticks` ticks après le dernier contact (sinon il repart
+## droit sur la cible, recogne et oscille sur place). Le côté est choisi au premier contact (vers la cible, sinon
+## d'après la position : déterministe) et gardé tant que l'ennemi longe la même face.
+## Les pentes gravissables (estrades, terrasses) ne comptent pas : l'ennemi les monte.
+func _skirt_obstacles(desired: Vector3) -> Vector3:
+	var speed := Vector2(desired.x, desired.z).length()
+	if speed < 0.01:
+		return desired
+	if is_on_wall():
+		for i in get_slide_collision_count():
+			var col := get_slide_collision(i)
+			if not (col.get_collider() is StaticBody3D):
+				continue
+			var n := col.get_normal()
+			if n.y > 0.5:
+				continue
+			n.y = 0.0
+			if n.length_squared() < 0.01:
+				continue
+			n = n.normalized()
+			if desired.x * n.x + desired.z * n.z >= 0.0:
+				continue
+			if not _is_low_obstacle(col.get_position(), n):
+				continue
+			var memory := int(ai_cfg.get("skirt_memory_ticks", 20))
+			# nouvelle face, ou contact perdu depuis longtemps : on choisit un côté ; sinon on garde le même
+			if _skirt_quiet > memory * 3 or n.dot(_skirt_normal) < 0.7:
+				var along := -n.z * desired.x + n.x * desired.z
+				if absf(along) > speed * 0.1:
+					_skirt_side = signf(along)
+				else:
+					_skirt_side = 1.0 if posmod(int(floor(global_position.x * 3.0 + global_position.z * 7.0)), 2) == 0 else -1.0
+			_skirt_normal = n
+			_skirt_left = memory
+			_skirt_quiet = 0
+			break
+	_skirt_quiet += 1
+	if _skirt_left <= 0:
+		return desired
+	_skirt_left -= 1
+	if desired.x * _skirt_normal.x + desired.z * _skirt_normal.z >= 0.0:
+		_skirt_left = 0   # la cible n'est plus derrière l'obstacle
+		return desired
+	var slide := Vector3(-_skirt_normal.z, 0.0, _skirt_normal.x) * _skirt_side * speed
+	return Vector3(slide.x, desired.y, slide.z)
+
+
+## Vrai si l'obstacle touché en `at` (normale `n`) est bas : son sommet, juste derrière le point de contact, est à
+## moins de `skirt_max_height` au-dessus des pieds de l'ennemi. Les grands murs ne sont pas longés (l'IA de chaque
+## type garde son comportement face à un mur, ex. le Tireur qui se replace).
+func _is_low_obstacle(at: Vector3, n: Vector3) -> bool:
+	var limit := float(ai_cfg.get("skirt_max_height", 1.6))
+	var probe := Vector3(at.x - n.x * 0.1, global_position.y + limit + 0.5, at.z - n.z * 0.1)
+	var ray := PhysicsRayQueryParameters3D.create(probe, Vector3(probe.x, global_position.y - 0.2, probe.z), 1)
+	ray.hit_from_inside = true   # un mur plus haut que la sonde est touché dès son départ : il compte comme haut
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty():
+		return false
+	var top := (hit["position"] as Vector3).y - global_position.y
+	return top > 0.2 and top < limit
 
 
 func _neighbor_positions() -> PackedVector3Array:

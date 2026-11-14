@@ -14,6 +14,9 @@
 		"separation_gain": 12.0,
 		"separation_lookahead": 1.25,
 		"separation_cell": 2.0,
+		"_doc_skirt": "Contournement des obstacles bas (chantier arène 2026-11-14) : après avoir buté contre un socle ou un fût, l'ennemi longe sa face pendant skirt_memory_ticks ticks (60 par seconde) avant de repartir droit sur sa cible. Seuls les obstacles plus bas que skirt_max_height (m) sont longés : face à un grand mur, chaque type garde son comportement.",
+		"skirt_memory_ticks": 20,
+		"skirt_max_height": 1.6,
 		"targeting": { "threat_bonus": 6.0, "threat_window": 3.0, "switch_margin": 2.0, "switch_cooldown": 2.0 }
 	},
 	"elite": {
