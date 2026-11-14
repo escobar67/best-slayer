@@ -10,8 +10,8 @@ L'ancienne tête du générateur (relief cabossé, cheveux en éclats, texture m
   3. des globes oculaires ;
   4. une texture à elle : la planche projetée de face sur les UV propres de la tête, le reste (tempes, nuque) prolongé
      depuis les bords peints ; la corruption lumineuse est reprise en émission ;
-  5. des cheveux modélisés mèche par mèche (rubans effilés qui partent du cuir chevelu et suivent un champ de
-     coiffure : épis, frange, nuque), d'après la coupe du splash art, avec une texture de mèches brun foncé ;
+  5. une coiffure en grosses mèches peignées d'après le splash art (hair_locks.py : frange, couronne, côtés, nuque,
+     épis, sur un volume de chevelure continu), avec sa texture de mèches ; aperçu rapide : preview_hair.py ;
   6. des poids de peau : la tête suit l'os de la tête, le cou reprend les poids de l'ancien cou.
 Le squelette et les animations ne changent pas (glb_edit.py, sans export Blender).
 
@@ -32,6 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from align_faces import Front, landmarks  # noqa: E402
 from glb_edit import Glb, webp_bytes  # noqa: E402
 from glb_mesh import joint_weight  # noqa: E402
+import hair_locks  # noqa: E402
 from mh_head import load_head  # noqa: E402
 from rebuild_head import FRONT, Skinned, from_blender, to_blender  # noqa: E402
 from reproject import bake, geometry  # noqa: E402
@@ -71,209 +72,12 @@ def px_to_world(f, pts):
     return from_blender(np.stack([x, f.depth[yi, xi], z], 1))
 
 
-# --- cheveux ------------------------------------------------------------------------------------------------------
-def _rot(v, axis, angle):
-    axis = axis / (np.linalg.norm(axis) + 1e-12)
-    return v * np.cos(angle) + np.cross(axis, v) * np.sin(angle) + axis * (axis @ v) * (1 - np.cos(angle))
-
-
 class HeadSurface:
-    """Surface de la tête pour la pousse des mèches : point le plus proche et normale."""
+    """Surface de la tête : point le plus proche et normale (retrait de l'ancien crâne sous la nouvelle tête)."""
 
     def __init__(self, pos, nrm):
         self.pos, self.nrm = pos, nrm
         self.tree = cKDTree(pos)
-
-    def push_out(self, p, clearance):
-        d, i = self.tree.query(p)
-        q, n = self.pos[i], self.nrm[i]
-        depth = (p - q) @ n
-        if depth < clearance:
-            p = p + n * (clearance - depth)
-        return p, n
-
-
-def _region_params(hc, azim, elev):
-    """Réglages de coiffure d'une racine : la région (frange, dessus, côtés, nuque) la plus proche, en fondu."""
-    regions = hc["regions"]
-    weights = []
-    for r in regions:
-        da = (abs(azim) - r["azimuth"]) / r.get("azimuth_width", 45)
-        de = (elev - r["elevation"]) / r.get("elevation_width", 30)
-        weights.append(np.exp(-(da * da + de * de)))
-    weights = np.array(weights) / (np.sum(weights) + 1e-12)
-    keys = ["away", "normal", "up", "gravity", "side", "lift", "tip_up", "tip_out", "curl_start"]
-    out = {k: float(sum(w * r.get(k, 0.0) for w, r in zip(weights, regions))) for k in keys}
-    # direction propre à la région (x retourné du côté gauche si `mirror` : les deux côtés partent vers l'extérieur)
-    out["dir"] = sum(w * np.array(r.get("dir", [0.0, 0.0, 0.0]), float) for w, r in zip(weights, regions))
-    out["mirror"] = float(sum(w * r.get("mirror", 0.0) for w, r in zip(weights, regions)))
-    lo = sum(w * r["length"][0] for w, r in zip(weights, regions))
-    hi = sum(w * r["length"][1] for w, r in zip(weights, regions))
-    out["length"] = (lo, hi)
-    return out
-
-
-def hair_strands(cfg, head, surface, rng):
-    """Mèches en épis, d'après la coupe du splash art : elles partent du cuir chevelu en se décollant (volume),
-    suivent la direction de la région (dessus : vers l'arrière et le haut ; côtés : vers l'extérieur ; frange : courte,
-    vers l'avant et le côté ; nuque : vers le bas) et leur pointe rebique vers le haut et l'extérieur.
-    Renvoie une liste de (points (K, 3), normales (K, 3), largeurs (K,))."""
-    hc = cfg["hair"]
-    center = np.array(hc["center"], float)            # centre du crâne (repère du héros)
-    crown = np.array(hc["crown"], float)              # épi du sommet
-    d = head.pos - center
-    u = d / np.linalg.norm(d, axis=1, keepdims=True)
-    azim = np.degrees(np.arctan2(u[:, 0], u[:, 2]))            # 0 = face, ±180 = nuque
-    elev = np.degrees(np.arcsin(np.clip(u[:, 1], -1, 1)))
-    hairline = np.interp(np.abs(azim), [0, 40, 75, 110, 180], hc["hairline_elev"])
-    scalp = np.flatnonzero(elev > hairline)
-    spacing = hc.get("root_spacing", 0.014)
-    roots, chosen = [], []
-    for i in rng.permutation(scalp):
-        p = head.pos[i]
-        if chosen and np.min(np.linalg.norm(np.array(chosen) - p, axis=1)) < spacing:
-            continue
-        chosen.append(p)
-        roots.append(i)
-        if len(roots) >= hc.get("max_strands", 400):
-            break
-    up = np.array([0.0, 1.0, 0.0])
-    side_sign = np.array([hc.get("side_sweep", -1.0), 0.0, 0.0])     # balayage de la frange (−x : droite du héros)
-    strands = []
-    for i in roots:
-        p0, n0 = head.pos[i], head.nrm[i]
-        rp = _region_params(hc, azim[i], elev[i])
-        away = p0 - crown
-        away -= n0 * (away @ n0)
-        away /= np.linalg.norm(away) + 1e-9
-        dvec = rp["dir"].copy()
-        if rp["mirror"] > 0.5:
-            dvec[0] = abs(dvec[0]) * np.sign(p0[0] - center[0])
-        want = rp["away"] * away + rp["normal"] * n0 + rp["up"] * up + rp["gravity"] * -up + rp["side"] * side_sign + dvec
-        want /= np.linalg.norm(want) + 1e-9
-        want = _rot(want, n0, rng.normal(0, np.radians(hc.get("messiness_deg", 25))))
-        length = rng.uniform(*rp["length"])
-        steps = hc.get("segments", 10)
-        width0 = rng.uniform(*hc["width"])
-        pts, nrms, wid = [], [], []
-        p, n = p0 - n0 * 0.003, n0
-        direction = want
-        tip_target = rp["tip_up"] * up + rp["tip_out"] * n0
-        tip_norm = np.linalg.norm(tip_target)
-        for k in range(steps + 1):
-            t = k / steps
-            pts.append(p.copy())
-            nrms.append(n.copy())
-            wid.append(width0 * (1 - t ** hc.get("taper", 1.6)) * (0.7 + 0.3 * min(1.0, t * 4)) + width0 * 0.03)
-            if k == steps:
-                break
-            out = n * rp["lift"] * max(0.0, 1 - t * 1.5)
-            if tip_norm > 1e-6 and t > rp["curl_start"]:
-                pull = (t - rp["curl_start"]) / max(1e-3, 1 - rp["curl_start"])
-                direction = direction + (tip_target / tip_norm - direction) * min(1.0, pull * hc.get("curl", 0.5))
-            step_dir = direction + out
-            step_dir /= np.linalg.norm(step_dir) + 1e-9
-            p = p + step_dir * (length / steps)
-            p, n_surf = surface.push_out(p, hc.get("clearance", 0.004) + wid[-1] * 0.3 + t * hc.get("volume", 0.015))
-            n = n_surf
-            direction /= np.linalg.norm(direction) + 1e-9
-        strands.append((np.array(pts), np.array(nrms), np.array(wid)))
-    return strands
-
-
-def strand_mesh(strands, ring=6, flat=0.4):
-    """Rubans effilés (section ellipse aplatie le long de la normale du crâne) ; UV : u en travers, v le long."""
-    pos, nrm, uv, tris = [], [], [], []
-    for pts, ns, wid in strands:
-        k = len(pts)
-        tan = np.gradient(pts, axis=0)
-        tan /= np.linalg.norm(tan, axis=1, keepdims=True) + 1e-12
-        side = np.cross(tan, ns)
-        side /= np.linalg.norm(side, axis=1, keepdims=True) + 1e-12
-        up = np.cross(side, tan)
-        base = len(pos)
-        for i in range(k):
-            for j in range(ring):
-                a = 2 * np.pi * j / ring
-                off = side[i] * np.cos(a) * wid[i] * 0.5 + up[i] * np.sin(a) * wid[i] * 0.5 * flat
-                pos.append(pts[i] + off)
-                nn = side[i] * np.cos(a) + up[i] * np.sin(a) / max(flat, 1e-3)
-                nrm.append(nn / (np.linalg.norm(nn) + 1e-12))
-                uv.append((j / ring, i / (k - 1)))
-        for i in range(k - 1):
-            for j in range(ring):
-                a0 = base + i * ring + j
-                a1 = base + i * ring + (j + 1) % ring
-                b0, b1 = a0 + ring, a1 + ring
-                tris.append((a0, b0, a1))
-                tris.append((a1, b0, b1))
-    return np.array(pos), np.array(nrm), np.array(uv), np.array(tris, np.int64)
-
-
-def hair_cap(cfg, pos, nrm, tris, rng):
-    """Calotte de cheveux : le cuir chevelu décollé de `cap_offset`, texturé en mèches peignées depuis le sommet.
-    Elle donne la masse de la chevelure ; les mèches dessinent les épis par-dessus."""
-    hc = cfg["hair"]
-    center = np.array(hc["center"], float)
-    d = pos - center
-    u = d / np.linalg.norm(d, axis=1, keepdims=True)
-    azim = np.degrees(np.arctan2(u[:, 0], u[:, 2]))
-    elev = np.degrees(np.arcsin(np.clip(u[:, 1], -1, 1)))
-    hairline = np.interp(np.abs(azim), [0, 40, 75, 110, 180], hc["hairline_elev"]) + hc.get("cap_inset_deg", 4)
-    inside = elev > hairline
-    sel = inside[tris].all(1)
-    used = np.unique(tris[sel])
-    remap = np.full(len(pos), -1, np.int64)
-    remap[used] = np.arange(len(used))
-    # masse de la chevelure : plus épaisse sur le dessus (volume du splash art), plus fine sur les côtés et la nuque
-    top = np.clip((elev[used] - hc.get("cap_top_from", 20)) / max(1.0, 90 - hc.get("cap_top_from", 20)), 0, 1)
-    offset = (hc.get("cap_offset", 0.009) + hc.get("cap_top_extra", 0.0) * top ** 0.8) \
-        * (1 + hc.get("cap_noise", 0.0) * (rng.random(len(used)) - 0.5))
-    # bord de la calotte rentré dans le crâne (pas de marche à la naissance des cheveux)
-    edge = np.clip((elev[used] - hairline[used]) / hc.get("cap_edge_deg", 8), 0, 1)
-    cap_pos = pos[used] + nrm[used] * (offset * edge)[:, None]
-    cap_uv = np.stack([(azim[used] / 360.0 + 0.5) * hc.get("cap_repeat", 8), (90 - elev[used]) / 90 * 0.7], 1)
-    return cap_pos, nrm[used], cap_uv, remap[tris[sel]]
-
-
-def build_hair(cfg, pos, nrm, tris, rng):
-    """Chevelure : la masse (calotte épaisse) et les mèches posées dessus, qui en suivent la forme et dont les
-    pointes dépassent en rebiquant. Renvoie le maillage (positions, normales, UV, triangles) et les mèches."""
-    hc = cfg["hair"]
-    cap = hair_cap(cfg, pos, nrm, tris, rng)
-    cap_nrm = vertex_normals(cap[0], cap[3])
-    cap = (cap[0], cap_nrm, cap[2], cap[3])
-    if hc.get("locks_on_cap", True):
-        surface = HeadSurface(cap[0], cap_nrm)
-        roots = type("H", (), {"pos": cap[0], "nrm": cap_nrm})()
-    else:
-        surface = HeadSurface(pos, nrm)
-        roots = type("H", (), {"pos": pos, "nrm": nrm})()
-    strands = hair_strands(cfg, roots, surface, rng)
-    locks = strand_mesh(strands, ring=hc.get("ring", 6), flat=hc.get("flat", 0.45))
-    return merge_meshes(locks, cap), strands
-
-
-def merge_meshes(a, b):
-    return (np.vstack([a[0], b[0]]), np.vstack([a[1], b[1]]), np.vstack([a[2], b[2]]), np.vstack([a[3], b[3] + len(a[0])]))
-
-
-def hair_texture(cfg, size=(256, 512)):
-    """Texture des mèches : racine sombre, pointe plus claire, reflet au milieu de la mèche, bords sombres."""
-    hc = cfg["hair"]
-    w, h = size
-    v = np.linspace(0, 1, h)[:, None]
-    u = np.linspace(0, 1, w)[None, :]
-    root = np.array(hc["color_root"], float)[::-1]
-    mid = np.array(hc["color_mid"], float)[::-1]
-    tip = np.array(hc["color_tip"], float)[::-1]
-    along = np.where(v[..., None] < 0.5, root + (mid - root) * (v[..., None] / 0.5),
-                     mid + (tip - mid) * ((v[..., None] - 0.5) / 0.5))
-    across = 0.75 + 0.35 * np.cos((u[..., None] - 0.25) * 2 * np.pi) ** 2      # reflet sur le dessus de la mèche
-    rng = np.random.default_rng(7)
-    streaks = cv2.GaussianBlur(rng.normal(0, 1, (h, w)).astype(np.float32), (0, 0), sigmaX=1.2, sigmaY=40)
-    tex = along * across * (1 + 0.12 * streaks[..., None])
-    return np.clip(tex, 0, 255).astype(np.uint8)
 
 
 def build(hero, out_dir, source, apply=False):
@@ -463,9 +267,11 @@ def build(hero, out_dir, source, apply=False):
     hair = None
     if "hair" in cfg:
         rng = np.random.default_rng(cfg["hair"].get("seed", 1))
-        hair, strands = build_hair(cfg, pos, nrm, tris, rng)
+        hair, strands, _ = hair_locks.build(cfg["hair"], pos, nrm, tris, rng)
         print("%s : %d mèches, %d triangles de cheveux" % (hero, len(strands), len(hair[3])))
-    np.savez(os.path.join(out_dir, hero + "_tete.npz"), pos=pos, tris=tris, eye_pos=eye_pos, eye_tris=eye_tris,
+    # tête seule (repère du héros) : sert à travailler la coiffure sans tout reconstruire (preview_hair.py)
+    np.savez(os.path.join(out_dir, hero + "_tete.npz"), pos=pos, nrm=nrm, tris=tris, all_pos=all_pos, all_nrm=all_nrm,
+             all_uv=all_uv, all_tris=all_tris, eye_pos=eye_pos, eye_tris=eye_tris,
              hair_pos=hair[0] if hair else np.zeros((0, 3)), hair_tris=hair[3] if hair else np.zeros((0, 3), np.int64))
     if not apply:
         return
@@ -558,7 +364,7 @@ def build(hero, out_dir, source, apply=False):
                         webp_bytes(emission, 92) if emission is not None else None)
     add_primitive(all_pos, all_nrm, all_uv, all_tris, tete, head_only=False)
     if hair is not None:
-        cheveux = add_material("Cheveux", webp_bytes(hair_texture(cfg), 92), double=True)
+        cheveux = add_material("Cheveux", webp_bytes(hair_locks.texture(cfg["hair"]), 92), double=True)
         add_primitive(hair[0], hair[1], hair[2], hair[3], cheveux, head_only=True)
     glb.save(glb_path)
     print("%s : %d triangles de l'ancienne tête retirés ; ÉCRIT %s" % (hero, int(remove.sum()), cfg["glb"]))
