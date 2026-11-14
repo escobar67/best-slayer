@@ -246,6 +246,18 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-14 soir (Claude, branche `claude/2026-11-14-tetes-blender`, TRAVAIL EN COURS, non fusionné) : demande de Juan
+  David « remodélise les modèles 3D sur Blender, regarde le splash art », sans IA payante. **Fantassin seulement** pour
+  l'instant : nouvelle tête `tools/blender/build_hero_head.py` (tête MakeHuman CC0 copiée dans
+  `tools/blender/makehuman/`, posée sur l'os de la tête, visage de `chr_fantassin_face_trellis.png` projeté et recalé
+  trait par trait, globes oculaires, corruption assombrie, cheveux modélisés par régions d'après
+  `design/art/f4-le-deserteur-v3-corruption.png`, réglages `tools/blender/reproject/hero_heads/fantassin.json`).
+  Reconstruire : `python3 tools/blender/build_hero_head.py fantassin <dossier> --source <GLB de main> --apply`
+  (partir du GLB de `main`, sinon la tête est ajoutée deux fois). Validé par Juan David : le visage (« beaucoup mieux »).
+  À valider : la coiffure (dernière version envoyée), mèches des côtés plus longues, arrière en écailles. Pas encore
+  fait : suite de tests et planche d'animations sur cette dernière version, Brèche / Demain-9 / Sévère, corps du
+  Fantassin. `tools/blender/rebuild_head.py` (masque du visage sur l'ancienne tête) est l'essai précédent, gardé car
+  `build_hero_head.py` réutilise ses fonctions. Captures : `production/qa/evidence/fantassin-tete-blender-*`.
 - 2026-11-12 nuit (Claude, branche `claude/dev-2026-11-12`, partie de `claude/2026-11-12-severe-astrale`) : fin des epics MVP
   (Héros & compétences, Écran d'amélioration, Sons & musique, Profil, Menus & hub, HUD 006-007) puis systèmes Vertical Slice
   (mutateurs, événements, monnaies/méta, boss adaptatifs, tutoriel, arène procédurale).
