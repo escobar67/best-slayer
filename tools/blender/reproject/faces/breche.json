@@ -1,0 +1,21 @@
+{
+  "_doc": "Recalage du visage peint sur le relief (tools/blender/align_faces.py) : planche de face, hauteur de la tête (m) depuis le sommet du modèle, matériau de la peau.",
+  "glb": "assets/models/characters/chr_breche_rig.glb",
+  "subject": "Breche",
+  "reference": "design/art/trellis/breche_tpose_face.png",
+  "head_height": 0.32,
+  "material": 0,
+  "reference_face_box": [
+    400,
+    120,
+    640,
+    340
+  ],
+  "forehead": 0.45,
+  "hull_scale": 1.3,
+  "facing": [
+    0.05,
+    0.35
+  ],
+  "fix_triangles": true
+}
