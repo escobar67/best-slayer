@@ -1,0 +1,55 @@
+{
+	"schema_version": 1,
+	"_doc": "Relief de l'arène « Cour des Astres Morts » (GDD Arène procédurale, chantier 2026-11-14). Disposition tirée de la graine de la partie (flux dérivé « arena », sans consommer le flux partagé) : même graine = même arène. Distances en mètres, angles en degrés. Le centre (center_clear_radius) reste plat et dégagé ; tout relief se franchit à pied (pentes ≤ max_slope_deg) ou en sautant (obstacles bas).",
+	"half_size": 30.0,
+	"grid_step": 0.5,
+	"center_clear_radius": 12.0,
+	"feature_ring_max": 24.0,
+	"min_gap": 3.0,
+	"max_slope_deg": 30.0,
+	"attempts": 60,
+	"daises": {
+		"_doc": "Estrades à degrés (octogonales ou carrées) : hauteur, nombre de marches et giron de chaque marche (la rampe de collision suit le nez des marches).",
+		"count_min": 2,
+		"count_max": 3,
+		"top_min": 3.6,
+		"top_max": 5.6,
+		"height_min": 0.45,
+		"height_max": 0.7,
+		"steps": 3,
+		"tread": 0.45
+	},
+	"pits": {
+		"_doc": "Bassins effondrés peu profonds : fond plat, bord en pente douce (largeur rim).",
+		"count_min": 1,
+		"count_max": 2,
+		"radius_min": 2.4,
+		"radius_max": 3.4,
+		"depth_min": 0.3,
+		"depth_max": 0.45,
+		"rim": 1.4
+	},
+	"plinths": {
+		"_doc": "Socles drapés (obstacles bas, couvert contre les tirs), face à face de part et d'autre du centre.",
+		"count": 2,
+		"size": [3.4, 0.9, 1.6],
+		"radius_min": 13.5,
+		"radius_max": 17.0
+	},
+	"stumps": {
+		"_doc": "Fûts de colonnes brisées (obstacles bas).",
+		"count_min": 2,
+		"count_max": 4,
+		"radius": 0.55,
+		"height_min": 0.5,
+		"height_max": 1.1
+	},
+	"terraces": {
+		"_doc": "Terrasses latérales (est et ouest) au pied des galeries : marches sur l'avant et aux extrémités.",
+		"height": 0.8,
+		"steps": 4,
+		"tread": 0.42,
+		"inner_edge": 26.2,
+		"half_length": 21.0
+	}
+}

@@ -23,35 +23,49 @@ func after_test() -> void:
 	await get_tree().process_frame
 
 
-## Emprises au sol (plan XZ) des obstacles de l'arène, sol et murs exclus : boîte englobante, ou disque pour les
-## plateformes cylindriques (leur boîte déborde aux coins, où l'apparition est pourtant libre).
+## Emprises au sol (plan XZ) des obstacles de l'arène, sol et murs exclus : disque pour les cylindres, polygone
+## (enveloppe convexe des sommets, rotation comprise) pour les boîtes et les troncs de pyramide du relief (estrades,
+## terrasses : chantier arène du 2026-11-14).
 func _obstacles() -> Array:
 	var out: Array = []
-	for body in arena.get_children():
-		if not body is StaticBody3D or body.name == "Floor" or str(body.name).begins_with("Wall"):
+	for body in arena.find_children("*", "StaticBody3D", true, false):
+		if body.name == "Floor" or str(body.name).begins_with("Wall"):
 			continue
 		for shape_node in body.get_children():
-			if shape_node is CollisionShape3D:
-				var shape := (shape_node as CollisionShape3D).shape
-				var at := (shape_node as Node3D).global_position
-				if shape is CylinderShape3D:
-					out.append({"center": at, "radius": (shape as CylinderShape3D).radius})
-					continue
-				var aabb: AABB = shape.get_debug_mesh().get_aabb()
-				aabb.position += at
-				out.append(aabb)
+			if not shape_node is CollisionShape3D:
+				continue
+			var cs := shape_node as CollisionShape3D
+			var shape := cs.shape
+			var xf := cs.global_transform
+			if shape is CylinderShape3D:
+				out.append({"center": xf.origin, "radius": (shape as CylinderShape3D).radius})
+				continue
+			var pts := PackedVector3Array()
+			if shape is BoxShape3D:
+				var h := (shape as BoxShape3D).size * 0.5
+				for c: Vector3 in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1)]:
+					pts.append(c * h)
+			elif shape is ConvexPolygonShape3D:
+				pts = (shape as ConvexPolygonShape3D).points
+			var flat := PackedVector2Array()
+			for p in pts:
+				var w := xf * p
+				flat.append(Vector2(w.x, w.z))
+			# 15 cm de tolérance : le pied des rampes d'estrade est enterré de 5 cm sous le sol (aucune gêne)
+			var shrunk := Geometry2D.offset_polygon(Geometry2D.convex_hull(flat), -0.15)
+			if not shrunk.is_empty():
+				out.append(shrunk[0])
 	return out
 
 
-func _inside_obstacle(p: Vector3, boxes: Array) -> bool:
-	for o: Variant in boxes:
+func _inside_obstacle(p: Vector3, obstacles: Array) -> bool:
+	for o: Variant in obstacles:
 		if o is Dictionary:
 			var c: Vector3 = o["center"]
 			if Vector2(p.x - c.x, p.z - c.z).length() < float(o["radius"]):
 				return true
 			continue
-		var box: AABB = o
-		if p.x > box.position.x and p.x < box.end.x and p.z > box.position.z and p.z < box.end.z:
+		if Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), o as PackedVector2Array):
 			return true
 	return false
 
