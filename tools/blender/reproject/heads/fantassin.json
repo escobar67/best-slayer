@@ -1,0 +1,52 @@
+{
+  "_doc": "Tête refaite (tools/blender/rebuild_head.py) : planche de face, os de la tête, texture d'origine du générateur (reconnaissance des cheveux), réglages du déplacement du relief et du matériau Visage.",
+  "glb": "assets/models/characters/chr_fantassin_anim.glb",
+  "mesh": "Fantassin",
+  "head_bones": [
+    "Head"
+  ],
+  "reference": "design/art/concepts/chr_fantassin_face_trellis.png",
+  "reference_face_box": [
+    370,
+    40,
+    560,
+    220
+  ],
+  "class_texture": "assets/models/characters/chr_fantassin_rouille_Image_0.png",
+  "hair": {
+    "max_lightness": 90,
+    "max_chroma": 28,
+    "min_b": 127,
+    "contrast": 0.7,
+    "tint_variation": 0.2,
+    "target_lab": [
+      22,
+      134,
+      135
+    ]
+  },
+  "face_texture": 2048,
+  "facing": [
+    0.05,
+    0.35
+  ],
+  "emission": {
+    "hue": [
+      82,
+      100
+    ],
+    "min_saturation": 110,
+    "min_value": 150,
+    "fill": 0.3
+  },
+  "reference_hair": {
+    "max_lightness": 80,
+    "max_chroma": 25
+  },
+  "grid_px": 10,
+  "mask_ring": 1.08,
+  "remove_inset_px": 24,
+  "tuck_m": 0.003,
+  "border_px": 36,
+  "open_iod": 0.35
+}
