@@ -74,6 +74,23 @@ func test_severe_spines_follow_the_spine2_bone() -> void:
 	assert_float(follow.origin.distance_to(offset.origin)).is_less(0.01)
 
 
+func test_breche_neck_and_head_never_tilt_beyond_the_cap() -> void:
+	# tools/art/fix_breche_motion.gd plafonne la bascule du cou et de la tête (avant : tête renversée vers le ciel)
+	var model := _model("breche")
+	var player := _playback(model)
+	var skeleton := _skeleton(model)
+	for clip_name in player.get_animation_list():
+		var clip := player.get_animation(clip_name)
+		for track in clip.get_track_count():
+			var bone := str(clip.track_get_path(track).get_concatenated_subnames())
+			if clip.track_get_type(track) != Animation.TYPE_ROTATION_3D or not bone in ["Neck", "Head"]:
+				continue
+			var rest := skeleton.get_bone_rest(skeleton.find_bone(bone)).basis.get_rotation_quaternion()
+			for key in clip.track_get_key_count(track):
+				var tilt := rad_to_deg((rest.inverse() * clip.track_get_key_value(track, key)).get_angle())
+				assert_float(tilt).override_failure_message("%s, %s : %.0f°" % [clip_name, bone, tilt]).is_less(23.0)
+
+
 func test_each_roster_hero_keeps_the_clips_its_animator_plays() -> void:
 	for hero: String in RosterAnimator.PROFILES:
 		var model := _model(hero)
