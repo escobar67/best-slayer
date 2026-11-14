@@ -167,9 +167,17 @@ func _make_corpse(xf: Transform3D) -> void:
 	var world := enemy.get_parent() if is_instance_valid(enemy) else null
 	if world == null or not world.is_inside_tree():
 		return
+	# Les dépouilles vont dans un nœud dédié, pas parmi les ennemis : le code et les tests qui lisent les enfants
+	# du gestionnaire de vagues ne doivent jamais tomber sur une dépouille
+	var holder := world.get_node_or_null("Depouilles")
+	if holder == null:
+		holder = Node3D.new()
+		holder.name = "Depouilles"
+		world.add_child(holder)
+		world.move_child(holder, 0)   # premier enfant : jamais pris pour « le dernier ennemi apparu »
 	var corpse := Node3D.new()
 	corpse.name = "Depouille"
-	world.add_child(corpse)
+	holder.add_child(corpse)
 	reparent(corpse, false)
 	transform = Transform3D.IDENTITY
 	corpse.global_transform = xf

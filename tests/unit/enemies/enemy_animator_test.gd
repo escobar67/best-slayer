@@ -111,8 +111,8 @@ func test_enemy_still_dies_and_is_freed_and_corpse_cleans_up() -> void:
 	assert_bool(e.is_in_group("enemy")).is_false()
 	await get_tree().create_timer(0.45).timeout
 	assert_bool(is_instance_valid(e)).override_failure_message("l'ennemi doit être libéré comme avant").is_false()
-	var corpse := world.get_node_or_null("Depouille")
+	var corpse := world.get_node_or_null("Depouilles/Depouille")
 	assert_object(corpse).override_failure_message("la dépouille joue la mort").is_not_null()
 	assert_int(corpse.find_children("*", "CollisionObject3D", true, false).size()).is_equal(0)
 	await get_tree().create_timer(2.6).timeout
-	assert_object(world.get_node_or_null("Depouille")).override_failure_message("dépouille non libérée").is_null()
+	assert_object(world.get_node_or_null("Depouilles/Depouille")).override_failure_message("dépouille non libérée").is_null()
