@@ -26,8 +26,9 @@
   `fantassin.json` > `weapon.extension_from` / `extension_width_ratio`, `data_version` 15). Captures :
   `production/qa/evidence/visages-{avant,apres}-2026-11-14.png`, `visages-severe-apres-*`,
   `heros-severe-planche*-profil-{avant,apres}-*` et `-visages-jambes-*` (trois quarts), `rallonge-apres-*` (`tools/qa/capture_visages.gd`, `capture_rallonge.gd`,
-  `capture_heros_anim.gd -- <tag> planche profil severe`). Reste à voir en jeu : petites taches résiduelles
-  (narine de Demain-9 de profil, oreille de Sévère un peu floue), recul de `Hit_Chest` de Sévère.
+  `capture_heros_anim.gd -- <tag> planche profil severe`). Taches brunes près du nez de Demain-9 (ancien dessin sur
+  les flancs du visage) bouchées par l'étape `despeckle` d'`align_faces.py`. Recul de `Hit_Chest` de Sévère vérifié
+  (vers l'arrière). Reste, déjà là avant : traînée rougeâtre sous la mâchoire de Demain-9 (texture d'origine).
   Suite complète 1 202 / 1 202 ; relu par un agent indépendant (3 points mineurs corrigés : `extension_from` borné,
   largeur gardée dans un champ, lecture des sommets protégée). `assets/models/` touché à la demande explicite de
   Juan David (« retravaille les modèles 3D »).

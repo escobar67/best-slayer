@@ -304,6 +304,25 @@ def align(hero, out_dir, apply=False):
             cv2.fillConvexPoly(atlas, pts, expected[i].tolist(), shift=4)
             cv2.polylines(atlas, [pts], True, expected[i].tolist(), 3, shift=4)
         print("%s : %d triangles du visage repeints (UV partagées)" % (hero, int(bad.sum())))
+    if "despeckle" in cfg:
+        # flancs du visage (aile du nez, joue de profil) : tournés de côté, ils gardent en partie l'ancienne texture,
+        # dont les taches sombres de l'ancien dessin décalé (points bruns près du nez de Demain-9). Les petites taches
+        # nettement plus sombres que la peau autour sont bouchées (inpainting) ; les grands traits (narines, oreilles,
+        # sourcils) dépassent `max_area` et restent.
+        d = cfg["despeckle"]
+        side = on & (zone[yi, xi] > d.get("min_zone", 0.2)) & (w < d.get("max_weight", 0.8))
+        skin = np.zeros(atlas.shape[:2], np.float32)
+        skin[texels.ys[side], texels.xs[side]] = 1.0
+        lum = atlas.mean(2)
+        k = int(d.get("kernel_px", 15))
+        local = cv2.blur(lum * skin, (k, k)) / np.maximum(cv2.blur(skin, (k, k)), 1e-3)
+        spots = ((skin > 0) & (lum < local - d.get("contrast", 22))).astype(np.uint8)
+        count, labels, stats, _ = cv2.connectedComponentsWithStats(spots, connectivity=8)
+        small = np.zeros(count, bool)
+        small[1:] = stats[1:, cv2.CC_STAT_AREA] <= d.get("max_area_px", 40)
+        spots = cv2.dilate(small[labels].astype(np.uint8), np.ones((3, 3), np.uint8))
+        atlas = cv2.inpaint(np.clip(atlas, 0, 255).astype(np.uint8), spots, 3, cv2.INPAINT_TELEA).astype(np.float32)
+        print("%s : %d taches bouchées sur les flancs du visage" % (hero, int(small[1:].sum())))
     result = pad_islands(np.clip(atlas, 0, 255).astype(np.uint8), texels, cfg.get("padding_px", 8))
     print("%s : %d texels du visage recalés (poids > 0,5 : %d)" % (hero, int((w > 0).sum()), int((w > 0.5).sum())))
     if apply:

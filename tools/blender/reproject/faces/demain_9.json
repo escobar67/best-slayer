@@ -16,5 +16,12 @@
     0.02,
     0.3
   ],
-  "fix_triangles": true
+  "fix_triangles": true,
+  "despeckle": {
+    "min_zone": 0.2,
+    "max_weight": 0.8,
+    "kernel_px": 15,
+    "contrast": 15,
+    "max_area_px": 60
+  }
 }
