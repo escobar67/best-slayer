@@ -58,8 +58,6 @@ func setup(owner: CharacterBody3D, visual: Node3D, owner_kit: RefCounted) -> voi
 	_hover = player.get("hero").get("levitation", {})
 	if _profile.has("land"):
 		player.connect("landed", func() -> void: _action(_profile.land, 0.34, 1))
-	if kit.id == "demain_9":
-		player.connect("plunge_landed", _on_demain_land)
 	_playback.play(_profile.idle)
 	player.connect("attacked", _on_attacked)
 	player.connect("special_attack", _on_special)
@@ -124,11 +122,46 @@ func _on_attacked(step: int) -> void:
 	_attack = 1.0
 
 
+## Clips des combos avancés (2026-11-14) : pose de charge, coup au relâchement.
+const CHARGE_CLIPS := {"breche": "Idle_Shield_Loop", "severe": "Charge", "demain_9": "Crouch_Idle_Loop"}
+const RELEASE_CLIPS := {"breche": ["Shield_OneShot", 0.4], "severe": ["Cast_Split", 0.4], "demain_9": ["kick_mma", 0.32]}
+
+
 func _on_special(kind: String) -> void:
+	match kind:
+		"charge":
+			# Pose tenue tant que le clic est maintenu (vitesse normale, le relâchement ou l'annulation la libère)
+			_priority = 2
+			_lock_left = 30.0
+			_playback.speed_scale = 1.0
+			_playback.play(CHARGE_CLIPS[kit.id], BLEND)
+			return
+		"charge_cancel":
+			_lock_left = 0.0
+			_priority = 0
+			return
+		"charge_release":
+			_priority = 0
+			_action(RELEASE_CLIPS[kit.id][0], float(RELEASE_CLIPS[kit.id][1]), 2)
+			_attack = 1.0
+			return
+		"leap", "ember_rise", "echo", "heel_echo", "spin", "rising":
+			return
 	if kit.id == "demain_9":
 		match kind:
 			"dash": _action("kick_skate", 0.26, 2)
-			"plunge": _action("kick_drop", 0.40, 2)
+			"dive":
+				# Piqué : jambe tendue figée pendant la descente (image d'impact du coup plongeant)
+				_action("kick_drop", 0.5, 2)
+				_playback.seek(_playback.current_animation_length * 0.38, true)
+				_playback.speed_scale = 0.0
+			"dive_bounce":
+				_priority = 0
+				_action("flip_jump", 0.4, 2)            # rebond : salto arrière
+			"dive_land":
+				_priority = 0
+				_action("kick_drop", 0.20, 2)
+				_playback.seek(_playback.current_animation_length * 0.38)
 			"echo_step":
 				_action("kick_mma", 0.14, 3)
 				_playback.seek(0.20)
@@ -141,12 +174,6 @@ func _on_special(kind: String) -> void:
 		duration = float(_hover["air_cast"]["hover_ticks"]) / float(Engine.physics_ticks_per_second)
 	_action(_profile.plunge if kind == "plunge" else _profile.dash, duration, 2)
 	_attack = 1.0
-
-
-func _on_demain_land(_hits: int) -> void:
-	_action("kick_drop", 0.20, 2)
-	if _playback.current_animation == "kick_drop":
-		_playback.seek(0.38)
 
 
 func _slam_pose() -> void:
@@ -192,7 +219,7 @@ func _process(delta: float) -> void:
 	_clock += delta * lerpf(1.5, 10.0, clampf(speed / 5.0, 0.0, 1.0))
 	_attack = move_toward(_attack, 0.0, delta * 4.6)
 	var hit_pose := sin(_attack * PI)
-	var guard: bool = kit.guard_left > 0.0
+	var guard: bool = kit.guard_left > 0.0 or (kit.id == "breche" and player.call("is_charging"))
 	if _lock_left <= 0.0:
 		_priority = 0
 		var moving := speed > 0.6 and player.is_on_floor()

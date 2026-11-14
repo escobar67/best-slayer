@@ -7,6 +7,8 @@ const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 
 var hero: Node   # le héros (player.gd) : caméra et réglages
 var _pending := 0
+## Clic d'attaque vu enfoncé par ce lecteur (un clic qui sert à reprendre la souris ne compte pas)
+var _attack_down := false
 
 
 func _ready() -> void:
@@ -27,6 +29,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			["jump", InputFrame.JUMP], ["dash", InputFrame.DASH]]:
 		if event.is_action_pressed(pair[0]):
 			_pending |= int(pair[1])
+			if pair[0] == "attack":
+				_attack_down = true
+	if event.is_action_released("attack"):
+		_attack_down = false
 
 
 ## Caméra au stick droit (présentation locale, pas de simulation).
@@ -45,4 +51,6 @@ func build_frame(tick: int, yaw: float) -> RefCounted:
 	var buttons := _pending
 	_pending = 0
 	var move := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	return InputFrame.make(tick, move, yaw, buttons)
+	_attack_down = _attack_down and Input.is_action_pressed("attack")
+	var held := InputFrame.ATTACK if _attack_down else 0
+	return InputFrame.make(tick, move, yaw, buttons, held)

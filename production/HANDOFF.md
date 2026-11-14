@@ -12,6 +12,19 @@
 
 ## Fait
 
+- 2026-11-14 matin (Claude, branche `claude/2026-11-14-combos`, demande de Juan David) : **combos avancés des 4 héros**
+  (GDD Héros & compétences > « Combos avancés »). Clic maintenu (charge) : Estoc chargé (Fantassin), Mur d'acier puis
+  Poussée des remparts (Brèche, garde frontale pendant la charge), Éventail d'éclats (Sévère), Élan et son écho
+  (Demain-9). Clic puis saut : Lame montante, Bond du bélier, Envol de braise. Finisher « pause » (clic, clic, pause,
+  clic) : Moulinet, Talon à retardement. Saut-clic propre à chacun : Plongée (Fantassin, inchangée), Chute du rempart
+  avec faille en ligne (Brèche), Frappe céleste 3,2 m devant Sévère, Piqué qui rebondit (Demain-9, remplace sa plongée).
+  Code : `src/gameplay/player/hero_moves.gd` (nouveau), `player.gd`, `roster_kit.gd`, animateurs ; entrées :
+  `InputFrame.held` (état tenu du clic, sérialisé). Données : bloc `combos` des fiches héros, `data_version` 14.
+  Hub : guide et atelier de combos à jour (textes dans `assets/i18n/fr.po`). Relu par un agent indépendant (10 points
+  corrigés, tests de régression vus en échec). Suite 1 202 / 1 202. Captures : `production/qa/evidence/combos-*-apres-*`,
+  `guide-combos-*` (`tools/qa/capture_combos.gd`, `capture_guide_combos.gd`). À régler en jeu : seuils de charge
+  (0,27 s avant la charge), fenêtre de la pause, dégâts des coups chargés, angle et rebond du Piqué.
+
 - 2026-11-14 nuit (Claude, tâche de nuit, PR #19, #20, #21 fusionnées dans `main`, PR #18 = rapport) : mission de Juan
   David du 2026-11-13. Juan David a levé pour cette mission la règle « Ne pas toucher » sur `assets/models/`,
   `assets/animations/`, `design/art/animation-workshop/`. **Arène** (#20) : Cour des Astres Morts (`src/levels/arena/`

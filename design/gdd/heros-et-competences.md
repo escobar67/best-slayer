@@ -290,6 +290,59 @@ Présentation seulement : la portée de jeu reste `attack.range` × `sword_reach
 Les maquettes GLB articulées servent aux essais de jeu. Les valeurs initiales sont dans `assets/data/heroes/`.
 La validation d’équilibre des rotations, les animations finales et le rendu fidèle aux planches restent à faire.
 
+## Combos avancés (2026-11-14)
+
+> Demande de Juan David (2026-11-14) : de nouveaux combos pour chaque héros (autre ordre de clics, saut puis
+> clic ou l'inverse, clics maintenus) ; un saut-clic propre à chaque héros (trois faisaient la même plongée) ;
+> Sévère frappe légèrement devant elle au lieu de sous elle. Code : `src/gameplay/player/hero_moves.gd`
+> (règles pures testées) et `player.gd` ; réglages : bloc `combos` de chaque fiche `assets/data/heroes/*.json`
+> (`data_version` 14). Le clic simple reste instantané : la charge ne commence qu'après `hold_ticks` d'appui continu.
+
+### Règles communes
+
+- **Clic maintenu (charge)** : après `hold_ticks` (16 ticks, 0,27 s) d'appui continu au sol, le coup en cours est
+  annulé et la charge commence ; le héros se déplace à `move_factor` de sa vitesse et vise où regarde la caméra.
+  Relâché avant `min_ticks` de charge : rien. Relâché après : le coup part, ses valeurs `[min, max]` interpolées par la
+  part de charge `r = clamp((t − min_ticks) / (full_ticks − min_ticks), 0, 1)`. Un coup reçu qui étourdit, un dash, un
+  saut, la compétence ou l'ultime (quand ils partent vraiment) annulent la charge. La charge n'interrompt jamais un coup
+  avant qu'il ait frappé (elle attend sa récupération) et un appui qui a servi à un coup spécial (plongée, piqué,
+  percée, bélier) ne devient pas une charge. Les coups chargés en ruée (Estoc, Élan) ne rendent pas invulnérable,
+  contrairement à la percée du dash. Repères visuels : anneau au seuil, pulsations au sol, éclair et son
+  à la pleine charge ; au hub, bandeaux « CHARGE PRÊTE » et « CHARGE PLEINE ».
+- **Clic puis saut** (`jump_cancel`) : un saut au sol pendant un coup du combo de base ou la fenêtre qu'il ouvre joue le
+  coup du héros (pas après une percée, une plongée ou un coup chargé). Un clic en l'air pendant la récupération du coup
+  part en attaque sautée (clic, saut, clic = Lame montante puis Plongée, Bond puis Chute du rempart…).
+- **Finisher « pause »** (`pause_finisher`) : clic, clic au sol, puis un clic une fois la fenêtre de combo normale
+  refermée et au plus `pause_max` ticks (40) après la fin du 2e coup. Un rythme régulier garde le finisher normal ;
+  une plongée, un dash, une ruée ou une mort entre les deux annulent la variante.
+- **Entrées** : l'état « tenu » du clic voyage dans le paquet d'entrées (`InputFrame.held`, ADR-0010) ; la simulation
+  reste déterministe et rejouable.
+
+### Par héros
+
+| Héros | Entrée | Coup | Effet |
+|---|---|---|---|
+| Fantassin | saut + clic | Plongée (inchangée) | Zone à la réception ; ouvre le finisher. |
+| Fantassin | clic puis saut | **Lame montante** | Taille ascendante devant lui (14), saut ×1,15 : enchaîne sur la Plongée. |
+| Fantassin | clic maintenu | **Estoc chargé** | Ruée de 8 à 13 ticks à 30 m/s, 22 à 48 dégâts, 2 marques de Rouille ; s'il touche, le clic suivant est le finisher. |
+| Fantassin | clic, clic, pause, clic | **Moulinet** | Finisher en tour complet : tout ce qui est à portée autour de lui (0,85 × finisher). |
+| Brèche | saut + clic | **Chute du rempart** | Cercle d'impact (inchangé) puis faille en ligne devant lui sur 4,5 m de plus (26 dégâts, recul 18) ; un ennemi pris dans le cercle n'est pas retouché par la faille. |
+| Brèche | clic puis saut | **Bond du bélier** | Bond (11 m/s) dans la direction voulue, vers l'avant sans direction ; un saut de repli vers l'arrière reste un saut. |
+| Brèche | clic maintenu | **Mur d'acier → Poussée des remparts** | Pendant la charge, coups d'ennemis venus de face (±70°) : −60 % et ni recul ni étourdissement (pas les dégâts sur la durée ni les pièges). Relâché : cône de 3 à 5 m, 18 à 40 dégâts, recul 16 à 32. |
+| Sévère | saut + clic | **Frappe céleste** | L'onde des croissants tombe à `forward_offset` (3,2 m) devant elle, dans l'axe de la caméra. |
+| Sévère | clic puis saut (élévation) | **Envol de braise** | Couronne de braise sous elle (r 2,6 m, 10 dégâts, recul 10) : outil pour se dégager. |
+| Sévère | clic maintenu | **Éventail d'éclats** | De 3 à 7 éclats d'obsidienne en éventail (30° à 70°), 10 dégâts chacun. |
+| Demain-9 | saut + clic | **Piqué** (remplace sa plongée, retirée des données) | Coup de pied en diagonale (18 m/s devant, 12 m/s vers le bas). À la touche : rebond, elle peut repiquer (3 fois avant de toucher le sol), +4 dégâts par rebond. Raté : petite récupération. |
+| Demain-9 | clic maintenu | **Élan** | Genou volant de 6 à 11 ticks à 28 m/s, 16 à 34 dégâts ; pleine charge : un écho rejoue le trajet 0,4 s plus tard (0,6 × dégâts). |
+| Demain-9 | clic, clic, pause, clic | **Talon à retardement** | Le talon frappe puis son écho refrappe la même zone 0,35 s plus tard (0,7 × dégâts). |
+
+### Critères d'acceptation
+
+- Un clic bref ne déclenche jamais de charge ; une charge relâchée avant son seuil ne frappe pas.
+- Chaque héros a un saut-clic différent (Plongée, Chute du rempart et sa faille, Frappe céleste devant Sévère, Piqué).
+- Tests : `tests/unit/heroes/hero_moves_rules_test.gd`, `tests/integration/heroes/hero_advanced_combos_test.gd`.
+- Captures : `production/qa/evidence/combos-<héros>-*-2026-11-14.png` (`tools/qa/capture_combos.gd`).
+
 ## Dependencies
 
 **Amont (GDD écrits)** : Contrôleur du héros (3), Combat & dégâts (5), Stats & modificateurs (4), Objets & raretés (8),

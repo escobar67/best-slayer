@@ -365,3 +365,118 @@ msgstr "SECOND SOUFFLE  ·  frappe pour te soigner"
 msgid "cue.second_wind_ready"
 msgstr "CAPE DU DERNIER SOUFFLE PRÊTE"
 
+# Combos avancés des héros (2026-11-14)
+
+msgid "goal.lame_montante"
+msgstr "Toucher avec la Lame montante (clic puis saut)"
+
+msgid "goal.estoc_charge"
+msgstr "Toucher avec l’Estoc chargé (clic maintenu)"
+
+msgid "goal.moulinet"
+msgstr "Toucher avec le Moulinet (clic, clic, pause, clic)"
+
+msgid "goal.faille_ligne"
+msgstr "Toucher avec la faille de la Chute du rempart"
+
+msgid "goal.poussee"
+msgstr "Toucher avec la Poussée des remparts (clic maintenu)"
+
+msgid "goal.eventail"
+msgstr "Toucher avec l’Éventail d’éclats (clic maintenu)"
+
+msgid "goal.envol_braise"
+msgstr "Toucher avec l’Envol de braise (clic puis saut)"
+
+msgid "goal.pique"
+msgstr "Toucher avec le Piqué (saut puis clic)"
+
+msgid "goal.elan"
+msgstr "Toucher avec l’Élan (clic maintenu)"
+
+msgid "goal.talon_echo"
+msgstr "Toucher avec l’écho du Talon à retardement"
+
+msgid "cue.charge_ready"
+msgstr "CHARGE PRÊTE  ·  relâche [%s] pour frapper"
+
+msgid "cue.charge_full"
+msgstr "CHARGE PLEINE"
+
+msgid "cue.charge_followup"
+msgstr "COUP CHARGÉ TOUCHÉ  ·  [%s] pour le finisher"
+
+msgid "guide.breche.chute"
+msgstr "Chute du rempart · [%s] puis [%s] : il écrase le sol et une faille court devant lui."
+
+msgid "guide.breche.bond"
+msgstr "Bond du bélier · [%s] puis [%s] pendant le combo : bond vers l’avant, parfait pour placer la chute."
+
+msgid "guide.breche.mur"
+msgstr "Mur d’acier · Maintiens [%s] : remparts levés, les coups de face ne te font plus reculer. Relâche : Poussée des remparts."
+
+msgid "guide.breche.citadelle"
+msgstr "Citadelle · [%s] déclenche un séisme violet."
+
+msgid "guide.severe.frappe"
+msgstr "Frappe céleste · [%s] puis [%s] : les croissants frappent le sol devant toi."
+
+msgid "guide.severe.envol"
+msgstr "Envol de braise · [%s] puis [%s] : une couronne de braise repousse ceux qui t’entourent."
+
+msgid "guide.severe.eventail"
+msgstr "Éventail d’éclats · Maintiens [%s] puis relâche : de %d à %d éclats selon la charge."
+
+msgid "guide.demain.talon"
+msgstr "Talon à retardement · [%s], [%s], une courte pause, [%s] : l’écho du talon refrappe."
+
+msgid "guide.demain.pique"
+msgstr "Piqué · [%s] puis [%s] : coup de pied en diagonale. Touche et tu rebondis : repique jusqu’à %d fois."
+
+msgid "guide.demain.elan"
+msgstr "Élan · Maintiens [%s] puis relâche : genou volant. Charge pleine : son écho rejoue le trajet."
+
+msgid "guide.fantassin.lame_montante"
+msgstr "Lame montante · [%s] → [%s] pendant le combo : taille ascendante, puis [%s] en l’air pour plonger."
+
+msgid "guide.fantassin.estoc"
+msgstr "Estoc chargé · Maintiens [%s] puis relâche : ruée plus longue et plus forte selon la charge. S’il touche, [%s] = finisher."
+
+msgid "guide.fantassin.moulinet"
+msgstr "Moulinet · [%s], [%s], une courte pause, [%s] : le finisher tourne et touche tout autour."
+
+msgid "move.lame_montante"
+msgstr "Lame montante"
+
+msgid "move.estoc_charge"
+msgstr "Estoc chargé"
+
+msgid "move.moulinet"
+msgstr "Moulinet"
+
+msgid "move.faille_ligne"
+msgstr "Faille de la Chute du rempart"
+
+msgid "move.poussee"
+msgstr "Poussée des remparts"
+
+msgid "move.eventail"
+msgstr "Éventail d’éclats"
+
+msgid "move.envol_braise"
+msgstr "Envol de braise"
+
+msgid "move.pique"
+msgstr "Piqué"
+
+msgid "move.elan"
+msgstr "Élan"
+
+msgid "move.elan_echo"
+msgstr "Écho de l’Élan"
+
+msgid "move.talon_echo"
+msgstr "Écho du talon"
+
+msgid "move.charge_finisher"
+msgstr "Finisher après coup chargé"
