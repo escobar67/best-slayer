@@ -17,6 +17,11 @@ uniform float grate_clear_half = 0.0;
 uniform float edge_half = 0.0;
 uniform float edge_width = 6.0;
 uniform float edge_dark = 0.7;
+// Rugosité des dalles et écart d'une dalle à l'autre (dalles humides des Astres morts : 0,55 et 0,25)
+uniform float base_roughness = 0.92;
+uniform float roughness_spread = 0.0;
+// Forme des dalles : rapport longueur / largeur (1,6 et 0,8 : dalles deux fois plus longues que larges)
+uniform vec2 tile_ratio = vec2(1.6, 0.8);
 
 varying vec3 wpos;
 
@@ -30,7 +35,7 @@ void vertex() {
 
 void fragment() {
 	// dalles 2:1 à joints décalés d'une rangée sur l'autre
-	vec2 uv = wpos.xz / vec2(tile_size * 1.6, tile_size * 0.8);
+	vec2 uv = wpos.xz / (tile_size * tile_ratio);
 	uv.x += 0.5 * mod(floor(uv.y), 2.0);
 	vec2 cell = floor(uv);
 	vec2 f = fract(uv);
@@ -39,7 +44,7 @@ void fragment() {
 	float metal = 0.0;
 	float edge_d = max(abs(wpos.x), abs(wpos.z));
 	// centre de la dalle (monde) : une dalle est entièrement grille ou entièrement pierre
-	vec2 cc = vec2((cell.x + 0.5 - 0.5 * mod(cell.y, 2.0)) * tile_size * 1.6, (cell.y + 0.5) * tile_size * 0.8);
+	vec2 cc = vec2((cell.x + 0.5 - 0.5 * mod(cell.y, 2.0)) * tile_size * tile_ratio.x, (cell.y + 0.5) * tile_size * tile_ratio.y);
 	float cell_d = max(abs(cc.x), abs(cc.y));
 	if (h > 1.0 - grate_chance && cell_d > grate_clear_half) {
 		// grille : barreaux
@@ -57,6 +62,6 @@ void fragment() {
 		col *= mix(1.0, edge_dark, smoothstep(edge_half - edge_width, edge_half, edge_d));
 	}
 	ALBEDO = col;
-	ROUGHNESS = 0.92 - metal * 0.4;
+	ROUGHNESS = clamp(base_roughness - roughness_spread * hash(cell + 11.7) - metal * 0.4, 0.05, 1.0);
 	METALLIC = metal;
 }

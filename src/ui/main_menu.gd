@@ -415,6 +415,7 @@ func _resume() -> void:
 	MatchSettings.seed = int(data.get("seed", 0))
 	MatchSettings.hero = Roster.valid_id(str(data.get("hero", "fantassin")))
 	MatchSettings.resume = data
+	MatchSettings.arena = str(data.get("arena", "off"))   # une partie suspendue avant le générateur garde son arène
 	get_tree().change_scene_to_file(ARENA)
 
 
@@ -448,6 +449,7 @@ func _start(mode: String, seed: int) -> void:
 	MatchSettings.mode = mode
 	MatchSettings.seed = seed
 	MatchSettings.mutators = "auto"   # mutateurs tirés à la graine (GDD Mutateurs de partie)
+	MatchSettings.arena = "auto"      # plan et univers de l'arène tirés à la graine (GDD Arène procédurale)
 	get_tree().change_scene_to_file(ARENA)
 
 

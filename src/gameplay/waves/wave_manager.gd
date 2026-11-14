@@ -611,7 +611,7 @@ func suspend() -> bool:
 		return false
 	var data := {
 		"data_version": GameData.data_version, "content_hash": GameData.content_hash,
-		"seed": Rng.master_seed(), "mode": mode, "hero": str(_player.get("hero_id")),
+		"seed": Rng.master_seed(), "mode": mode, "hero": str(_player.get("hero_id")), "arena": str(MatchSettings.arena),
 		"difficulty": str(cfg.get("difficulty", "normal")),
 		"rng": Rng.snapshot(), "wave": current_wave, "elapsed": elapsed, "kills": kills,
 		"lives": lives_left, "mid_index": _mid_index, "used_mid": _used_mid_bosses,

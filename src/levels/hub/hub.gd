@@ -641,6 +641,7 @@ func _start(mode: String, seed: int) -> void:
 	MatchSettings.mode = mode
 	MatchSettings.seed = seed
 	MatchSettings.mutators = "auto"   # mutateurs tirés à la graine (GDD Mutateurs de partie)
+	MatchSettings.arena = "auto"      # plan et univers de l'arène tirés à la graine (GDD Arène procédurale)
 	get_tree().paused = false
 	get_tree().change_scene_to_file(ARENA)
 

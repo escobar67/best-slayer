@@ -110,6 +110,9 @@ var _glow := 0.0
 ## Position au début du tick précédent (pour les capsules balayées : bond, charge)
 var prev_pos := Vector3.ZERO
 var _player: Node3D
+## Navigation sur l'arène générée (GDD Arène procédurale, règle 6) ; null avec l'arène d'origine.
+var _arena_nav: RefCounted
+var _arena_nav_checked := false
 var _all_data := {}
 
 
@@ -260,6 +263,12 @@ func _physics_process(delta: float) -> void:
 				desired = _no_target(delta)
 			else:
 				desired = _think(delta)
+	if not _arena_nav_checked:
+		_arena_nav_checked = true
+		var context := _find_match_context()
+		_arena_nav = context.get("arena_nav") as RefCounted if context != null else null
+	if _arena_nav != null and has_target():
+		desired = _arena_nav.call("steer", global_position, desired, _player.global_position)
 	if _uses_skeleton():
 		desired = _separate(desired)
 	velocity.x = desired.x + _knockback.x

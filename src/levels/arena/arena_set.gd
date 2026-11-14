@@ -14,7 +14,7 @@ const SPRING := 6.0         # hauteur de naissance de l'ogive
 const WALL_TOP := 12.5
 const DEPTH := 5.0          # profondeur des alcôves
 
-var stone: StandardMaterial3D
+var stone: Material
 var stone_dark: StandardMaterial3D
 var rust: StandardMaterial3D
 var iron: StandardMaterial3D
@@ -26,7 +26,12 @@ func build(arena: Node) -> void:
 	root = Node3D.new()
 	root.name = "ArenaSet"
 	arena.add_child.call_deferred(root)
-	stone = _mat(Color(0.20, 0.21, 0.23), 0.0, 0.95)
+	# pierre appareillée (joints, grain, suie au pied, coulures de mousse) plutôt qu'un aplat
+	var masonry := ShaderMaterial.new()
+	masonry.shader = preload("res://assets/shaders/fonderie_stone.gdshader")
+	masonry.set_shader_parameter("block_a", Color(0.20, 0.21, 0.235))
+	masonry.set_shader_parameter("block_b", Color(0.27, 0.28, 0.305))
+	stone = masonry
 	stone_dark = _mat(Color(0.05, 0.055, 0.065), 0.0, 1.0)
 	rust = _mat(Color(0.30, 0.13, 0.07), 0.5, 0.7)
 	iron = _mat(Color(0.2, 0.21, 0.23), 0.6, 0.55)

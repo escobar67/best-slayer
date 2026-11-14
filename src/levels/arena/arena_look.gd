@@ -7,6 +7,8 @@ extends Node
 const Toon := preload("res://src/core/toon.gd")
 const FLOOR_SHADER := preload("res://assets/shaders/fonderie_floor.gdshader")
 const ArenaSet := preload("res://src/levels/arena/arena_set.gd")
+const ArenaBuilder := preload("res://src/levels/arena/arena_builder.gd")
+const GameData := preload("res://src/core/game_data.gd")
 
 ## Saturation du décor : 1,0 au début, SAT_END à SAT_TIME secondes
 const SAT_END := 0.72
@@ -20,10 +22,21 @@ func _ready() -> void:
 	var arena := get_parent()
 	_waves = arena.get_node_or_null("WaveManager")
 	_dress_environment(arena)
-	_dress_floor(arena)
 	_dress_walls(arena)
-	_dress_obstacles(arena)
-	ArenaSet.new().build(arena)
+	# Arène générée (GDD Arène procédurale) : le serveur a tiré le plan ; on l'instancie avec le décor de son univers
+	var server := arena.get_node_or_null("MatchServer")
+	var layout: Variant = server.get("arena_layout") if server != null else null
+	if layout != null:
+		var theme := ArenaBuilder.theme_for(layout)
+		ArenaBuilder.build(arena, layout, GameData.get_domain("arena_gen"), theme)
+		theme.apply_environment(_env, arena.get_node_or_null("Sun") as DirectionalLight3D)
+		var floor_mesh := arena.get_node_or_null("Floor/Mesh") as MeshInstance3D
+		if floor_mesh:
+			floor_mesh.material_override = theme.floor_material()
+	else:
+		_dress_floor(arena)
+		_dress_obstacles(arena)
+		ArenaSet.new().build(arena)
 	# Mutateur « Nuit Néon » : assombrit l'ambiance quand le crochet est actif (GDD Mutateurs de partie)
 	var night := preload("res://src/levels/arena/neon_night.gd").new()
 	night.name = "NeonNight"

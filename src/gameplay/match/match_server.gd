@@ -15,6 +15,9 @@ extends Node
 ## Signaux : `wallet_changed(slot)` après chaque transaction, `resource_gained(slot, gains, overflow_xp)`.
 ## Ne modifiez jamais un Wallet directement : un client n'a pas l'autorité et son changement serait perdu.
 
+const ArenaGenerator := preload("res://src/gameplay/arena/arena_generator.gd")
+const ArenaLayout := preload("res://src/gameplay/arena/arena_layout.gd")
+const ArenaNav := preload("res://src/gameplay/arena/arena_nav.gd")
 const MatchMath := preload("res://src/gameplay/match/match_math.gd")
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
@@ -84,6 +87,10 @@ var suspended := false
 var damage_dealt := 0
 ## Mesures pour les objectifs de maîtrise (vague, série maximale, boss) — GDD Méta-progression ; sans effet sur le jeu
 var run_stats := RunStats.new()
+## Plan de l'arène (GDD Arène procédurale), tiré dans start() à partir de la graine ; null = arène d'origine.
+var arena_layout: ArenaLayout
+## Navigation des ennemis sur ce plan ; null avec l'arène d'origine.
+var arena_nav: ArenaNav
 ## Mutateurs de la partie (GDD Mutateurs de partie) : tirés dans start(), restaurés par restore()
 var mutators := MutatorSet.new()
 
@@ -129,6 +136,7 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int) -> void:
 	for h in get_tree().get_nodes_in_group("player"):
 		if get_parent().is_ancestor_of(h):
 			register_hero(h as Node3D)
+	_draw_arena()
 	_draw_mutators()
 	var hero_id := str(_heroes[0].get("hero_id")) if not _heroes.is_empty() else ""
 	ProfileService.begin_match(master_seed, "arena_solo_" + mode, hero_id)
@@ -300,7 +308,8 @@ func safe_point() -> Vector3:
 	var index := 0
 	for x in [-h, -h / 2.0, 0.0, h / 2.0, h]:
 		for z in [-h, -h / 2.0, 0.0, h / 2.0, h]:
-			candidates.append({"index": index, "pos": Vector3(x, 0.1, z)})
+			if arena_floor_free(Vector3(x, 0.1, z)):
+				candidates.append({"index": index, "pos": Vector3(x, 0.1, z)})
 			index += 1
 	var enemies: Array = []
 	for e in get_tree().get_nodes_in_group("enemy"):
@@ -667,6 +676,37 @@ func restore(data: Dictionary) -> void:
 		forge_changed.emit()
 	kills_changed.emit(kills)
 	respawns_changed.emit(respawns_left())
+
+
+# --- Arène procédurale (GDD Arène procédurale) ---------------------------------------------------------
+
+## Tire le plan de l'arène à partir de la graine maître (flux « arena ») : même graine ⇒ même arène, chez tous.
+## MatchSettings.arena : "auto" = tirage, "off" = arène d'origine, sinon choix forcé "univers,contour,gabarit".
+func _draw_arena() -> void:
+	arena_layout = null
+	arena_nav = null
+	var wanted := str(MatchSettings.arena)
+	if wanted == "off" or wanted == "":
+		return
+	var forced := {}
+	if wanted != "auto":
+		var parts := wanted.split(",")
+		var keys := ["biome", "shape", "template"]
+		for k in mini(parts.size(), keys.size()):
+			if parts[k].strip_edges() != "":
+				forced[keys[k]] = parts[k].strip_edges()
+	arena_layout = ArenaGenerator.generate(Rng.derive_stream_seed(master_seed, "arena"), GameData.get_domain("arena_gen"), forced)
+	arena_nav = ArenaNav.new(arena_layout)
+
+
+## Vrai si un personnage tient debout à cet endroit du plan (sol libre, à l'écart des obstacles).
+func arena_floor_free(pos: Vector3, margin := 1.0) -> bool:
+	if arena_layout == null:
+		return true
+	for offset: Vector3 in [Vector3.ZERO, Vector3(margin, 0, 0), Vector3(-margin, 0, 0), Vector3(0, 0, margin), Vector3(0, 0, -margin)]:
+		if not arena_layout.is_floor_at(pos + offset):
+			return false
+	return true
 
 
 # --- Mutateurs de partie (GDD Mutateurs de partie R1 à R5) --------------------------------------------

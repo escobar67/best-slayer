@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"data_version": 11,
+	"data_version": 12,
 	"files": {
 		"arena_waves": "arena_waves.json",
 		"loot_items": "loot_items.json",
@@ -22,7 +22,8 @@
 		"currencies": "currencies.json",
 		"mutators": "mutators.json",
 		"events": "events.json",
-		"forge": "forge.json"
+		"forge": "forge.json",
+		"arena_gen": "arena_gen.json"
 	},
 	"required": {
 		"arena_waves": {
