@@ -15,14 +15,17 @@ var move := Vector2.ZERO
 var yaw := 0.0
 ## Fronts montants des boutons (bits JUMP…ULTIMATE)
 var buttons := 0
+## Boutons tenus enfoncés à ce tick (mêmes bits) : clics maintenus des combos chargés (2026-11-14)
+var held := 0
 
 
-static func make(p_tick: int, p_move: Vector2, p_yaw: float, p_buttons: int) -> RefCounted:
+static func make(p_tick: int, p_move: Vector2, p_yaw: float, p_buttons: int, p_held := 0) -> RefCounted:
 	var f: RefCounted = load("res://src/gameplay/player/input_frame.gd").new()
 	f.tick = p_tick
 	f.move = p_move.limit_length(1.0)
 	f.yaw = p_yaw
 	f.buttons = p_buttons
+	f.held = p_held
 	return f
 
 
@@ -30,10 +33,15 @@ func has(button: int) -> bool:
 	return buttons & button != 0
 
 
+## Vrai si `button` est tenu enfoncé à ce tick.
+func is_held(button: int) -> bool:
+	return held & button != 0
+
+
 func to_dict() -> Dictionary:
-	return {"t": tick, "mx": move.x, "my": move.y, "yaw": yaw, "b": buttons}
+	return {"t": tick, "mx": move.x, "my": move.y, "yaw": yaw, "b": buttons, "h": held}
 
 
 static func from_dict(d: Dictionary) -> RefCounted:
 	return make(int(d.get("t", 0)), Vector2(float(d.get("mx", 0.0)), float(d.get("my", 0.0))),
-		float(d.get("yaw", 0.0)), int(d.get("b", 0)))
+		float(d.get("yaw", 0.0)), int(d.get("b", 0)), int(d.get("h", 0)))
