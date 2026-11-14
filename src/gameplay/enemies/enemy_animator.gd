@@ -1,0 +1,189 @@
+extends Node3D
+## Animations des ennemis riggés (présentation locale, ADR-0005 ; GDD IA ennemie, « States and Transitions ») :
+## choisit le clip du modèle selon la phase d'IA (`ai_phase`), la vitesse (`velocity`) et la santé de l'ennemi.
+## Ne modifie JAMAIS l'ennemi : il lit son état et ses signaux (`ai_phase_changed`, `died`).
+## Clips attendus dans le GLB (tools/blender/build_enemies.py) : idle, move, attack_windup, attack, hit, death.
+##
+## À la mort, l'ennemi est libéré par son propre code (~0,23 s, inchangé) : le modèle passe alors dans une
+## « dépouille » posée dans le monde, qui joue `death` puis s'enfonce dans le sol et disparaît (présentation seule :
+## ni collision, ni groupe, ni signal). Le Pétard qui explose n'en laisse pas : l'explosion le remplace.
+
+const Phase := preload("res://src/gameplay/enemies/enemy_phases.gd").Phase
+
+## Clips obligatoires d'un modèle d'ennemi riggé.
+const CLIPS: Array[String] = ["idle", "move", "attack_windup", "attack", "hit", "death"]
+## Fondu entre deux clips (s). Réglage visuel.
+const BLEND := 0.12
+## Vitesse horizontale (m/s) au-delà de laquelle l'ennemi est « en marche ».
+const MOVE_THRESHOLD := 0.35
+## Bornes de la vitesse de lecture de `move` (rapport vitesse réelle / vitesse de base de l'ennemi).
+const MOVE_RATE_MIN := 0.6
+const MOVE_RATE_MAX := 1.6
+## Dépouille : temps où le corps reste au sol après la fin de `death`, puis durée et profondeur de l'enfoncement (s, m).
+const CORPSE_HOLD := 0.35
+const CORPSE_SINK_TIME := 0.45
+const CORPSE_SINK_DEPTH := 0.9
+## Propriétés lues (dans cet ordre) pour connaître la durée de préparation de l'attaque en cours.
+const WINDUP_PROPS: Array[StringName] = [&"windup_time", &"_windup", &"_fuse"]
+
+var enemy: Node3D
+var player: AnimationPlayer
+var enemy_id := ""
+var current := ""
+var _lock_left := 0.0
+var _last_health := -1.0
+var _last_live_phase := -1
+var _dead := false
+
+
+## Branche l'animateur sur `p_enemy` ; `model` est le GLB instancié (enfant de ce nœud).
+func setup(p_enemy: Node3D, model: Node, p_enemy_id: String) -> void:
+	enemy = p_enemy
+	enemy_id = p_enemy_id
+	player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if player == null:
+		return
+	prepare_player(player)
+	_last_health = float(enemy.get("health"))
+	if enemy.has_signal("ai_phase_changed"):
+		enemy.connect("ai_phase_changed", _on_phase_changed)
+	if enemy.has_signal("died"):
+		enemy.connect("died", _on_died)
+	_play("idle")
+	# désynchronise les ennemis apparus ensemble
+	if player.has_animation("idle"):
+		player.seek(fmod(float(enemy.get_instance_id() % 997) * 0.37, player.get_animation("idle").length), true)
+
+
+## Boucles : idle et move (réglé sur les animations partagées du GLB, identique pour toutes les instances).
+static func prepare_player(p: AnimationPlayer) -> void:
+	for clip: String in CLIPS:
+		if p.has_animation(clip):
+			p.get_animation(clip).loop_mode = Animation.LOOP_LINEAR if clip in ["idle", "move"] else Animation.LOOP_NONE
+
+
+## Clip voulu pour une phase d'IA (logique pure, testée). `speed` : vitesse horizontale ; `playing` : clip en cours.
+## L'attaque reste jouée pendant la récupération (elle contient son retour au repos, et le bouclier baissé du Tank).
+static func clip_for(phase: int, speed: float, playing: String) -> String:
+	match phase:
+		Phase.MOVE:
+			return "move" if speed > MOVE_THRESHOLD else "idle"
+		Phase.WINDUP:
+			return "attack_windup"
+		Phase.ACTIVE:
+			return "attack"
+		Phase.RECOVER:
+			return "attack" if playing == "attack" else "idle"
+		Phase.STUNNED:
+			return "hit" if playing == "hit" else "idle"
+		Phase.DEAD:
+			return "death"
+	return "idle"
+
+
+## Vrai si un coup reçu dans cette phase joue `hit` : jamais pendant la préparation ni le coup, pour garder le
+## télégraphe lisible (le flash de dégâts suffit alors).
+static func hit_allowed(phase: int) -> bool:
+	return phase == Phase.SPAWN or phase == Phase.MOVE or phase == Phase.RECOVER or phase == Phase.STUNNED
+
+
+func _process(delta: float) -> void:
+	if _dead or player == null or not is_instance_valid(enemy):
+		return
+	_lock_left -= delta
+	var phase := int(enemy.get("ai_phase"))
+	var health := float(enemy.get("health"))
+	if health < _last_health and health > 0.0 and hit_allowed(phase):
+		_play("hit", 1.0, true)
+		_lock_left = player.current_animation_length
+	_last_health = health
+	if _lock_left > 0.0:
+		return
+	var v: Vector3 = enemy.get("velocity")
+	var speed := Vector2(v.x, v.z).length()
+	var want := clip_for(phase, speed, current if player.is_playing() else "")
+	if want == "move":
+		var base := maxf(float(enemy.get("move_speed")), 0.1)
+		_play(want, clampf(speed / base, MOVE_RATE_MIN, MOVE_RATE_MAX))
+	elif want != current:
+		_play(want)
+
+
+func _on_phase_changed(phase: int, _tick: int) -> void:
+	if _dead or player == null:
+		return
+	if phase != Phase.DEAD:
+		_last_live_phase = phase
+	match phase:
+		Phase.WINDUP:
+			# La pose maximale tombe à la fin de la préparation, quelle que soit sa durée (graine, Élite, affixe)
+			var length := player.get_animation("attack_windup").length if player.has_animation("attack_windup") else 0.5
+			_play("attack_windup", length / maxf(_windup_time(), 0.2), true)
+			_lock_left = 0.0
+		Phase.ACTIVE:
+			_play("attack", 1.0, true)
+			_lock_left = player.current_animation_length * 0.5
+		Phase.STUNNED:
+			_play("hit", 1.0, true)
+			_lock_left = player.current_animation_length
+
+
+func _windup_time() -> float:
+	for prop in WINDUP_PROPS:
+		var value: Variant = enemy.get(prop)
+		if value != null:
+			return float(value)
+	return 0.5
+
+
+func _play(clip: String, rate := 1.0, restart := false) -> void:
+	if not player.has_animation(clip):
+		return
+	if clip == current and not restart:
+		player.speed_scale = rate
+		return
+	player.play(clip, BLEND)
+	if restart:
+		player.seek(0.0, true)
+	player.speed_scale = rate
+	current = clip
+
+
+## Vrai si cette mort laisse une dépouille animée (le Pétard qui explose n'en laisse pas).
+static func leaves_corpse(id: String, last_live_phase: int) -> bool:
+	return not (id == "petard" and (last_live_phase == Phase.WINDUP or last_live_phase == Phase.ACTIVE))
+
+
+func _on_died(_enemy: Node3D) -> void:
+	if _dead or player == null:
+		return
+	_dead = true
+	if not leaves_corpse(enemy_id, _last_live_phase):
+		return
+	_make_corpse.call_deferred(global_transform)
+
+
+func _make_corpse(xf: Transform3D) -> void:
+	var world := enemy.get_parent() if is_instance_valid(enemy) else null
+	if world == null or not world.is_inside_tree():
+		return
+	var corpse := Node3D.new()
+	corpse.name = "Depouille"
+	world.add_child(corpse)
+	reparent(corpse, false)
+	transform = Transform3D.IDENTITY
+	corpse.global_transform = xf
+	scale = Vector3.ONE
+	# l'alerte et le flash s'éteignent (leurs tweens appartenaient à l'ennemi, libéré)
+	var mats: Array = enemy.get("_model_mats") if is_instance_valid(enemy) else []
+	var tween := corpse.create_tween()
+	for m: BaseMaterial3D in mats:
+		tween.parallel().tween_property(m, "emission_energy_multiplier", 0.0, 0.15)
+	player.speed_scale = 1.0
+	player.play("death", 0.05)
+	current = "death"
+	var length := player.get_animation("death").length if player.has_animation("death") else 0.5
+	tween.tween_interval(length + CORPSE_HOLD)
+	tween.tween_property(corpse, "position:y", corpse.position.y - CORPSE_SINK_DEPTH, CORPSE_SINK_TIME) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_callback(corpse.queue_free)
