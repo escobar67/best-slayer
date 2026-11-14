@@ -246,6 +246,23 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-14 soir → 15 (Claude, branche `claude/2026-11-14-tetes-blender`) : têtes des héros refaites dans Blender
+  d'après les splash arts, sans IA payante. **Fantassin fait** (fusionné dans `main`) : tête MakeHuman (CC0, données dans
+  `tools/blender/makehuman/`, exclues de l'import Godot par `.gdignore`), visage de `chr_fantassin_face_trellis.png`
+  recalé trait par trait (validé par Juan David), globes oculaires, et **nouvelle coiffure** en grosses mèches peignées
+  (`tools/blender/hair_locks.py`) : frange balayée vers sa droite, couronne, côtés relevés, nuque, épis, sur un volume
+  de chevelure continu, d'après `design/art/f4-le-deserteur-v3-corruption.png` et les planches de dos et de profil
+  (l'essai précédent, ~280 petites mèches plantées au hasard, donnait un hérisson). Réglages :
+  `tools/blender/reproject/hero_heads/fantassin.json` (`hair.groups`). Aperçu des cheveux en 3 s sans le jeu :
+  `python3 tools/blender/preview_hair.py fantassin <dossier>` (après une construction ; rendu `gl_preview.py`, moderngl).
+  Reconstruire : `python3 tools/blender/build_hero_head.py fantassin <dossier> --source <GLB de main> --apply`
+  (partir du GLB de `main` d'avant la nouvelle tête, sinon la tête est ajoutée deux fois ; modèles de repères LBF et
+  Haar à télécharger dans `/tmp/sp/`, voir `align_faces.py`). Captures : `tools/qa/capture_tete.gd` →
+  `production/qa/evidence/tete-fantassin-coiffure.png`, planches d'animations `heros-fantassin-planche*-coiffure-*`.
+  **Reste à faire** : Brèche (cheveux blancs courts plaqués en arrière), Sévère (crâne rasé : visage seulement),
+  Demain-9 (carré noir court en désordre, marques blanches sur les joues) ; il faudra copier des cibles MakeHuman
+  féminines et âgées depuis MPFB2 (voir `tools/blender/makehuman/README.md`). Ensuite le corps du Fantassin (épaulière,
+  cape). `tools/blender/rebuild_head.py` est l'essai précédent, gardé car `build_hero_head.py` réutilise ses fonctions.
 - 2026-11-12 nuit (Claude, branche `claude/dev-2026-11-12`, partie de `claude/2026-11-12-severe-astrale`) : fin des epics MVP
   (Héros & compétences, Écran d'amélioration, Sons & musique, Profil, Menus & hub, HUD 006-007) puis systèmes Vertical Slice
   (mutateurs, événements, monnaies/méta, boss adaptatifs, tutoriel, arène procédurale).
