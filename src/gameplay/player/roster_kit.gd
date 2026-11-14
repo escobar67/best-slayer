@@ -266,10 +266,18 @@ func on_melee_hit(target: Node3D, finisher: bool) -> void:
 		Fx.ring(player.get_parent(), target.global_position, 0.8, Color(accent, 0.78), 0.3)
 
 
-## Début de l'attaque aérienne de Sévère : les croissants plongent vers le sol sous elle en `impact_time` s.
+## Point d'impact de la Frappe céleste (attaque aérienne de Sévère), fixé au début de l'attaque.
+var _air_target := Vector3.INF
+
+
+## Début de l'attaque aérienne de Sévère : les croissants plongent vers le sol légèrement devant elle
+## (`air_cast.forward_offset` m dans l'axe de la caméra, 2026-11-14) en `impact_time` s.
 func severe_air_cast_begin(impact_time: float) -> void:
-	var ground := _floor_point(player.global_position)
-	var radius := float(Roster.data(id).get("levitation", {}).get("air_cast", {}).get("radius", 3.4))
+	var cast: Dictionary = Roster.data(id).get("levitation", {}).get("air_cast", {})
+	var forward := Vector3.FORWARD.rotated(Vector3.UP, (player.get("pivot") as Node3D).rotation.y)
+	var ground := _ground_ahead(forward * float(cast.get("forward_offset", 0.0)))
+	_air_target = ground
+	var radius := float(cast.get("radius", 3.4))
 	crescents.slam(ground, impact_time)
 	# Zone d'impact annoncée au sol pendant qu'elle arme (anneau long = télégraphe sobre, sans fissures)
 	Fx.ring(player.get_parent(), ground, radius, Color(1.0, 0.42, 0.14, 0.38), impact_time + 0.12)
@@ -283,16 +291,19 @@ func severe_lift_fx(landing: bool) -> void:
 	Fx.ring(player.get_parent(), ground, 0.75 if landing else 1.0, Color(1.0, 0.5, 0.22, 0.42 if landing else 0.5), 0.5)
 
 
-## Onde de choc de l'attaque aérienne de Sévère, centrée au sol sous elle. Renvoie le nombre d'ennemis touchés.
+## Onde de choc de l'attaque aérienne de Sévère, centrée sur le point visé au début de l'attaque (devant elle).
+## Renvoie le nombre d'ennemis touchés.
 func severe_plunge() -> int:
 	var cfg: Dictionary = Roster.data(id).get("levitation", {}).get("air_cast", {})
-	var center := _floor_point(player.global_position)
+	var center := _air_target if _air_target != Vector3.INF else _floor_point(player.global_position)
+	_air_target = Vector3.INF
 	var radius := float(cfg.get("radius", 3.4))
 	# Onde de choc : sol fendu de braise, éclairs rasants, colonne qui relie Sévère à l'impact, bord de zone lisible
 	var ember := Color(1.0, 0.40, 0.12)
 	Fx.impact(player.get_parent(), center, radius * 0.8, ember, 0.42)
 	Fx.nova(player.get_parent(), center, radius * 0.95, Color(1.0, 0.62, 0.25), 9, 0.24)
-	Fx.pillar(player.get_parent(), center, Color(ember, 0.75), 0.45, maxf(player.global_position.y - center.y, 0.5) + 1.4, 0.32)
+	# Éclair qui relie ses mains à l'impact, devant elle (2026-11-14 : la frappe n'est plus sous ses pieds)
+	Fx.beam(player.get_parent(), player.global_position + Vector3.UP * 1.3, center + Vector3.UP * 0.2, Color(ember, 0.85), 0.3, 0.6)
 	Fx.ring(player.get_parent(), center, radius, Color(ember, 0.95), 0.4)
 	Audio.play("severe_onde", center)
 	var hits := 0

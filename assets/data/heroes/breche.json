@@ -95,6 +95,46 @@
 		"fall_speed": 29.0,
 		"recover_ticks": 10
 	},
+	"combos": {
+		"_doc": "Combos avancés (2026-11-14, GDD Héros & compétences > Combos avancés). Durées en ticks (60 par seconde). charge = clic maintenu : la charge commence après hold_ticks d'appui, le coup part au relâchement après au moins min_ticks de charge (sinon rien), pleine charge à full_ticks ; une paire [min, max] s'interpole selon la charge. jump_cancel = saut pendant le combo (coup en cours ou fenêtre de combo ouverte). pause_finisher = clic, clic, puis un clic entre pause_min et pause_max ticks après la fin du 2e coup. plunge_line = faille en ligne devant lui à la réception de la Chute du rempart, de la limite du cercle de plongée jusqu'à length m plus loin. front_block = part des dégâts frontaux retirée pendant la charge.",
+		"charge": {
+			"name": "Mur d'acier",
+			"release_name": "Poussée des remparts",
+			"hold_ticks": 16,
+			"min_ticks": 18,
+			"full_ticks": 60,
+			"move_factor": 0.35,
+			"front_block": 0.6,
+			"front_half_angle_deg": 70.0,
+			"reach": [
+				3.0,
+				5.0
+			],
+			"half_angle_deg": 55.0,
+			"damage": [
+				18.0,
+				40.0
+			],
+			"knockback": [
+				16.0,
+				32.0
+			],
+			"recover_ticks": 12,
+			"full_sound": "shield_block"
+		},
+		"jump_cancel": {
+			"name": "Bond du bélier",
+			"leap_speed": 11.0,
+			"min_forward_dot": -0.2
+		},
+		"plunge_line": {
+			"name": "Chute du rempart",
+			"length": 4.5,
+			"half_width": 1.2,
+			"damage": 26.0,
+			"knockback": 18.0
+		}
+	},
 	"balance": {
 		"_doc": "Rotation de référence F1 (GDD Héros & compétences) : touches de la compétence sur une cible par lancer et dégâts fixes en plus. Estimation à partir du kit, à remplacer par une mesure en jeu. Deux remparts qui convergent.",
 		"skill_hits_per_cast": 2,

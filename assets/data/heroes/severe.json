@@ -107,9 +107,41 @@
       "damage": 28.0,
       "knockback": 14.0,
       "radius": 3.4,
+      "forward_offset": 3.2,
       "descent_speed": 1.2,
       "shake": 0.45,
       "seal_refund": 1.0
+    }
+  },
+  "combos": {
+    "_doc": "Combos avancés (2026-11-14, GDD Héros & compétences > Combos avancés). Durées en ticks (60 par seconde). charge = clic maintenu : la charge commence après hold_ticks d'appui, le coup part au relâchement après au moins min_ticks de charge (sinon rien), pleine charge à full_ticks ; une paire [min, max] s'interpole selon la charge. jump_cancel = saut pendant le combo (coup en cours ou fenêtre de combo ouverte). pause_finisher = clic, clic, puis un clic entre pause_min et pause_max ticks après la fin du 2e coup.",
+    "charge": {
+      "name": "Éventail d'éclats",
+      "hold_ticks": 16,
+      "min_ticks": 18,
+      "full_ticks": 60,
+      "move_factor": 0.5,
+      "count": [
+        3,
+        7
+      ],
+      "spread_deg": [
+        30.0,
+        70.0
+      ],
+      "damage": 10.0,
+      "range": 9.0,
+      "speed": 24.0,
+      "hit_radius": 0.5,
+      "knockback": 3.0,
+      "recover_ticks": 8,
+      "full_sound": "severe_braise"
+    },
+    "jump_cancel": {
+      "name": "Envol de braise",
+      "radius": 2.6,
+      "damage": 10.0,
+      "knockback": 10.0
     }
   },
   "balance": {

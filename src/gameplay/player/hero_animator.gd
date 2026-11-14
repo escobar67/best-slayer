@@ -16,10 +16,13 @@ var player: AnimationPlayer
 var _lock_left := 0.0
 var _current := ""
 var _last_health := -1.0
+var _model: Node3D
+var _spin: Tween
 
 
 func setup(p_hero: CharacterBody3D, model: Node) -> void:
 	hero = p_hero
+	_model = model as Node3D
 	player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if player == null:
 		return
@@ -52,6 +55,22 @@ func _on_attacked(step: int) -> void:
 ## Attaque en dash : coup d'estoc rapide (clip 1, calé sur l'impact) ; attaque plongeante : clip 3 ralenti
 ## pendant la chute, accéléré à l'atterrissage.
 func _on_special(kind: String) -> void:
+	match kind:
+		"charge":
+			_hold_pose("attack_1", 0.3)   # Estoc chargé : la lame reste armée tant que le clic est maintenu
+			return
+		"charge_cancel":
+			_lock_left = 0.0
+			return
+		"charge_release":
+			_play_synced("attack_1", 0.3)
+			return
+		"rising":
+			_play_synced("attack_2", 0.32)   # Lame montante
+			return
+		"spin":
+			_spin_model()                   # Moulinet : tour complet du modèle pendant le coup
+			return
 	if kind == "dash":
 		_play_synced("attack_1", 0.32)
 	elif kind == "plunge" and player != null and player.has_animation("attack_3"):
@@ -61,6 +80,29 @@ func _on_special(kind: String) -> void:
 		player.play("attack_3", BLEND)
 		player.seek(length * 0.42, true)
 		player.speed_scale = 0.35
+
+
+## Fige le clip `clip` à la fraction `at` de sa durée (pose de charge), jusqu'au prochain coup.
+func _hold_pose(clip: String, at: float) -> void:
+	if player == null or not player.has_animation(clip):
+		return
+	_lock_left = INF
+	_current = clip
+	player.play(clip, BLEND)
+	player.seek(player.get_animation(clip).length * at, true)
+	player.speed_scale = 0.0
+
+
+## Moulinet : le modèle fait un tour complet sur lui-même pendant le finisher (présentation seulement).
+func _spin_model() -> void:
+	if _model == null:
+		return
+	if _spin and _spin.is_valid():
+		_spin.kill()
+	var base := _model.rotation.y
+	_spin = _model.create_tween()
+	_spin.tween_property(_model, "rotation:y", base - TAU, 0.3).set_delay(0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_spin.tween_callback(func() -> void: _model.rotation.y = base)
 
 
 func _on_plunge_landed(_hits: int) -> void:

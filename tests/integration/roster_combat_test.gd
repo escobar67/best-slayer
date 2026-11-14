@@ -285,7 +285,9 @@ func test_severe_jump_attack_explodes_the_braise_seal() -> void:
 	_tick_hero(hero, 0, 24)
 	hero._use_skill()
 	var kit = hero._roster_kit
-	kit._zone = hero.global_position
+	# La Frappe céleste tombe devant elle (2026-11-14) : le sceau est posé au point d'impact
+	var offset := float(hero.hero["levitation"]["air_cast"]["forward_offset"])
+	kit._zone = hero.global_position + Vector3.FORWARD.rotated(Vector3.UP, hero.pivot.rotation.y) * offset
 	_tick_hero(hero, InputFrame.JUMP, 8)
 	_tick_hero(hero, InputFrame.ATTACK, 25)
 	assert_bool(packets.any(func(packet): return packet.tag == "plunge" and packet.type == "feu")).is_true()
@@ -448,7 +450,7 @@ func test_severe_rises_slowly_and_falls_at_a_capped_speed() -> void:
 
 
 ## Attaque aérienne : elle reste suspendue, l'onde part du sol sous elle, puis elle redescend doucement.
-func test_severe_air_attack_hovers_then_shocks_the_ground_below() -> void:
+func test_severe_air_attack_hovers_then_shocks_the_ground_ahead() -> void:
 	var scene := await _practice("severe", 2.2)
 	var hero = scene[0]
 	var dummy = scene[1]
