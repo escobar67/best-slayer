@@ -1,0 +1,90 @@
+extends GdUnitTestSuite
+## Couvre : GDD Héros & compétences (présentation des héros) — Chantier 1 du 2026-11-14 : les modèles animés des
+## héros ne prennent plus de poses aberrantes. Verrouille : Sévère au repos a les bras le long du corps (plus d'air
+## de T-pose), ses épines suivent le buste, chaque héros garde les clips appelés par le code, et les clips corrigés
+## de Brèche et de Demain-9 restent dans des angles d'articulation humains.
+
+const Roster := preload("res://src/gameplay/player/hero_roster.gd")
+const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
+## Écart maximal du bras à la verticale au repos et en lévitation (degrés).
+const ARM_FROM_VERTICAL_MAX := 30.0
+
+
+func _model(hero: String) -> Node3D:
+	var model := (Roster.MODELS[hero] as PackedScene).instantiate() as Node3D
+	add_child(model)
+	return auto_free(model)
+
+
+func _playback(model: Node3D) -> AnimationPlayer:
+	var player := model.get_node_or_null("Rig/RosterMotion") as AnimationPlayer
+	if player == null:
+		player = model.get_node("Rig").find_child("AnimationPlayer", true, false) as AnimationPlayer
+	return player
+
+
+func _skeleton(model: Node3D) -> Skeleton3D:
+	return model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+
+
+func _bone_world(skeleton: Skeleton3D, bone: String) -> Vector3:
+	return (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone))).origin
+
+
+func _pose_at(player: AnimationPlayer, clip: String, time: float) -> void:
+	player.play(clip)
+	player.seek(time, true)
+	player.advance(0.0)
+
+
+func test_severe_rest_and_levitation_hang_arms_close_to_vertical() -> void:
+	var model := _model("severe")
+	var player := _playback(model)
+	var skeleton := _skeleton(model)
+	for clip in ["Idle", "Float", "Hover"]:
+		var length := player.get_animation(clip).length
+		for step in 4:
+			_pose_at(player, clip, length * float(step) / 4.0)
+			for side in ["Left", "Right"]:
+				var arm := _bone_world(skeleton, side + "ForeArm") - _bone_world(skeleton, side + "Arm")
+				var angle := rad_to_deg(arm.angle_to(Vector3.DOWN))
+				assert_float(angle).override_failure_message(
+					"%s, %s %.2fs : bras à %.0f° de la verticale" % [clip, side, player.current_animation_position, angle]
+				).is_less(ARM_FROM_VERTICAL_MAX)
+
+
+func test_severe_spines_follow_the_spine2_bone() -> void:
+	var model := _model("severe")
+	var player := _playback(model)
+	var skeleton := _skeleton(model)
+	var spines := model.find_child("Epines", true, false) as Node3D
+	assert_object(spines).is_not_null()
+	var attachment := spines.get_parent() as BoneAttachment3D
+	assert_object(attachment).is_not_null()
+	assert_str(attachment.bone_name).is_equal("Spine2")
+	# Le buste penche pendant la couronne : les épines gardent la même place par rapport à l'os.
+	_pose_at(player, "Idle", 0.0)
+	var chest := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Spine2"))
+	var offset := chest.affine_inverse() * spines.global_transform
+	_pose_at(player, "Crown", player.get_animation("Crown").length * 0.25)
+	attachment.on_skeleton_update()
+	var bent := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Spine2"))
+	assert_float(bent.basis.get_rotation_quaternion().angle_to(chest.basis.get_rotation_quaternion())).is_greater(0.1)
+	var follow := bent.affine_inverse() * spines.global_transform
+	assert_float(follow.origin.distance_to(offset.origin)).is_less(0.01)
+
+
+func test_each_roster_hero_keeps_the_clips_its_animator_plays() -> void:
+	for hero: String in RosterAnimator.PROFILES:
+		var model := _model(hero)
+		var player := _playback(model)
+		var profile: Dictionary = RosterAnimator.PROFILES[hero]
+		var clips: Array = [profile.idle, profile.run, profile.dash, profile.jump, profile.plunge, profile.skill,
+			profile.charge, profile.ultimate, "Hit_Chest", "Death01"]
+		clips.append_array(profile.combo)
+		for key in ["air", "land"]:
+			if profile.has(key):
+				clips.append(profile[key])
+		for clip: String in clips:
+			assert_bool(player.has_animation(clip)).override_failure_message(
+				"%s : clip « %s » absent" % [hero, clip]).is_true()
