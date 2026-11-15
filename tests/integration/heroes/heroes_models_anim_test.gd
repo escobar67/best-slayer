@@ -64,6 +64,9 @@ func test_severe_spines_follow_the_spine2_bone() -> void:
 	assert_str(attachment.bone_name).is_equal("Spine2")
 	# Le buste penche pendant la couronne : les épines gardent la même place par rapport à l'os.
 	_pose_at(player, "Idle", 0.0)
+	# l'attache se recale à la mise à jour du squelette : sans cet appel elle restait sur la pose de repos du GLB,
+	# ce qui ne se voyait pas tant que le repos animé était identique à la pose de repos (avant le 2026-11-15)
+	attachment.on_skeleton_update()
 	var chest := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Spine2"))
 	var offset := chest.affine_inverse() * spines.global_transform
 	_pose_at(player, "Crown", player.get_animation("Crown").length * 0.25)
