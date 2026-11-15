@@ -477,9 +477,10 @@ func _refresh() -> void:
 	_wallet.offset_top = _purse.get_combined_minimum_size().y + 6.0   # sous la bourse, même à deux lignes
 	_notice_key.text = tr("forge.available_key") % [kb, pad]
 	_wallet.visible = _wallet.visible and available
-	if _wallet.visible and not _was_available:
+	# Éclat seulement à l'ouverture de la forge (pas à chaque fermeture de l'écran pendant la même pause)
+	if available and not _was_available:
 		_pulse_notice()
-	_was_available = _wallet.visible
+	_was_available = available
 	if not _panel.visible:
 		return
 	_screen_bar.refresh()

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Checklist du tutoriel (GDD Tutoriel & accessibilité R1, `assets/data/tutorial.json`) : logique pure, testable.
-## Les mêmes actions pour tous les héros ; changer de héros repart d'une checklist vide (`reset`).
+## Les mêmes actions pour tous les héros ; changer de héros recharge la scène du tutoriel, donc un modèle neuf.
 ## Exemple :
 ##   var m := TutorialModel.new(GameData.get_domain("tutorial"))
 ##   m.record("move", 1.5)       # mètres parcourus
@@ -49,12 +49,6 @@ func total() -> int:
 
 func is_complete() -> bool:
 	return total() > 0 and done_count() == total()
-
-
-## Repart de zéro (changement de héros).
-func reset() -> void:
-	_progress.clear()
-	_done.clear()
 
 
 ## Lignes affichées : « ✓ » ou « ○ » puis le libellé (traduit par `translate`, ex. `tr`).

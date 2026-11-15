@@ -63,6 +63,12 @@ func _ready() -> void:
 	_spawn_player()
 	_build_stations()
 	_build_ui()
+	# Échap doit fermer un panneau même quand l'arbre est en pause (un panneau ouvert met le jeu en pause et ce nœud,
+	# en traitement hérité, ne reçoit alors plus `_input`) : un capteur toujours actif s'en charge.
+	var catcher := EscapeCatcher.new()
+	catcher.name = "EscapeCatcher"
+	catcher.on_cancel = _on_cancel
+	add_child(catcher)
 	Music.set_target("arena", [0.8, 0.0, 0.0])
 
 
@@ -643,15 +649,28 @@ func _close_panel() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _input(event: InputEvent) -> void:
-	if _open_panel != "" and event.is_action_pressed("ui_cancel"):
+## Échap (appelé par `EscapeCatcher`, actif même en pause) : ferme le panneau ouvert, sinon revient au titre.
+## Renvoie vrai si la touche a été utilisée.
+func _on_cancel() -> bool:
+	if _open_panel != "":
 		if _open_panel == "options" and _options_menu.is_capturing():
-			return
+			return false
 		_close_panel()
-		get_viewport().set_input_as_handled()
-	elif _open_panel == "" and event.is_action_pressed("ui_cancel"):
-		get_tree().change_scene_to_file("res://src/ui/main_menu.tscn")
-		get_viewport().set_input_as_handled()
+		return true
+	get_tree().change_scene_to_file("res://src/ui/main_menu.tscn")
+	return true
+
+
+## Reçoit Échap même quand l'arbre est en pause et le transmet à `on_cancel` (qui dit s'il l'a utilisé).
+class EscapeCatcher extends Node:
+	var on_cancel: Callable
+
+	func _ready() -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+
+	func _input(event: InputEvent) -> void:
+		if event.is_action_pressed("ui_cancel") and bool(on_cancel.call()):
+			get_viewport().set_input_as_handled()
 
 
 func _launch(mode: String) -> void:

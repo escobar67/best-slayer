@@ -79,13 +79,60 @@ func test_hero_signals_tick_jump_dash_skill_and_ult() -> void:
 	p.emit_signal("dashed", Vector3.FORWARD)
 	p.emit_signal("skill_used")
 	p.emit_signal("ultimate_used")
-	p.emit_signal("attacked", 0)   # premier coup : pas encore le combo
 	var m: RefCounted = t.get("model")
 	for id in ["jump", "dash", "skill", "ult"]:
 		assert_bool(m.is_done(id)).is_true()
+
+
+func test_combo_validates_only_when_a_finisher_lands_on_a_dummy() -> void:
+	var t := await _tutorial()
+	var p: Node = t.get("player")
+	var dummy: Node = (t.get("dummies") as Array)[1]
+	p.emit_signal("attacked", (p.get("combo_damage") as Array).size() - 1)   # finisher dans le vide
+	var m: RefCounted = t.get("model")
 	assert_bool(m.is_done("combo")).is_false()
-	p.emit_signal("attacked", (p.get("combo_damage") as Array).size() - 1)
+	var hit: RefCounted = load("res://src/gameplay/combat/damage_packet.gd").new()
+	hit.source = p
+	hit.tag = "combo"
+	dummy.emit_signal("struck", hit)
+	assert_bool(m.is_done("combo")).is_false()
+	hit.tag = "finisher"
+	dummy.emit_signal("struck", hit)
 	assert_bool(m.is_done("combo")).is_true()
+
+
+func _press(action: StringName) -> void:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+	await await_idle_frame()
+	var up := InputEventAction.new()
+	up.action = action
+	up.pressed = false
+	Input.parse_input_event(up)
+	Input.flush_buffered_events()
+
+
+func test_escape_closes_an_open_panel_without_opening_the_pause_menu() -> void:
+	var t := await _tutorial()
+	t.call("_on_station_used", "forge")
+	assert_bool(get_tree().paused).is_true()
+	await _press(&"ui_cancel")
+	assert_str(str(t.get("_open_panel"))).is_empty()
+	assert_bool(get_tree().paused).is_false()
+	assert_bool((t.get("pause_menu") as CanvasLayer).get("_open")).is_false()
+
+
+func test_escape_opens_the_tutorial_menu_then_closes_it() -> void:
+	var t := await _tutorial()
+	await _press(&"ui_cancel")
+	var pause: CanvasLayer = t.get("pause_menu")
+	assert_bool(pause.get("_open")).is_true()
+	assert_bool(get_tree().paused).is_true()
+	await _press(&"ui_cancel")
+	assert_bool(pause.get("_open")).is_false()
 
 
 func test_escape_menu_in_tutorial_offers_home_but_no_abandon() -> void:
@@ -112,3 +159,16 @@ func test_back_home_asks_for_confirmation() -> void:
 		return c.has_signal("confirmed"))
 	assert_int(dialogs.size()).is_equal(1)
 	pause.call("close")
+
+
+func test_changing_hero_reloads_the_tutorial_with_an_empty_checklist() -> void:
+	var t := await _tutorial()
+	t.call("_record", "jumped")
+	assert_int(t.get("model").done_count()).is_equal(1)
+	# `choose_hero` recharge la scène courante : ici le tutoriel (et non le hub), donc une checklist neuve
+	assert_str(t.scene_file_path).is_equal(TUTORIAL)
+	var fresh := (load(TUTORIAL) as PackedScene).instantiate()
+	add_child(fresh)
+	await await_idle_frame()
+	assert_int(fresh.get("model").done_count()).is_equal(0)
+	fresh.queue_free()

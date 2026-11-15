@@ -49,15 +49,6 @@ func test_checklist_completes_when_every_goal_is_done() -> void:
 	assert_bool(m.is_complete()).is_true()
 
 
-func test_reset_clears_progress_for_a_new_hero() -> void:
-	var m := TutorialModel.new(CONFIG)
-	m.record("move", 3.0)
-	m.record("jumped")
-	m.reset()
-	assert_int(m.done_count()).is_equal(0)
-	assert_bool(m.record("move", 1.0)).is_false()   # la distance repart de zéro
-
-
 func test_lines_mark_done_goals() -> void:
 	var m := TutorialModel.new(CONFIG)
 	m.record("jumped")

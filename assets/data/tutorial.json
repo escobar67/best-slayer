@@ -20,6 +20,6 @@
 		{"label": "tuto.key.interact", "actions": ["interact"]},
 		{"label": "tuto.key.pause", "fixed": "Échap"}
 	],
-	"dummies": [[-5.0, -4.0], [0.0, -6.0], [5.0, -4.0], [-2.5, -1.5], [2.5, -1.5]],
+	"dummies": [[-7.5, -5.5], [-2.5, -6.5], [2.5, -6.5], [7.5, -5.5]],
 	"forge": ["tuto.forge.what", "tuto.forge.when", "tuto.forge.how", "tuto.forge.cost"]
 }

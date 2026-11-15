@@ -518,7 +518,7 @@ msgid "tuto.goal.hit"
 msgstr "Frapper un mannequin"
 
 msgid "tuto.goal.combo"
-msgstr "Finir un combo (dernier coup de l'enchaînement)"
+msgstr "Finir un combo sur un mannequin"
 
 msgid "tuto.goal.skill"
 msgstr "Utiliser la compétence"

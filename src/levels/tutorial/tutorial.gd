@@ -33,9 +33,6 @@ func _ready() -> void:
 	player.dashed.connect(func(_dir: Vector3) -> void: _record("dashed"))
 	player.skill_used.connect(func() -> void: _record("skill_used"))
 	player.ultimate_used.connect(func() -> void: _record("ultimate_used"))
-	player.attacked.connect(func(step: int) -> void:
-		if step == (player.get("combo_damage") as Array).size() - 1:
-			_record("combo_finisher"))
 	Settings.bindings_changed.connect(_refresh_keys)
 
 
@@ -70,6 +67,7 @@ func _build_ui() -> void:
 	_ui.add_child(left)
 	var menu_hint := _plate_label(tr("tuto.menu_hint"), 22, UiTheme.GOLD)
 	menu_hint.name = "MenuHint"
+	menu_hint.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # plaque à la taille du texte, pas de la checklist
 	left.add_child(menu_hint)
 	var card := PanelContainer.new()
 	card.theme_type_variation = &"PlatePanel"
@@ -179,6 +177,11 @@ func _plate_label(text: String, size: int, color: Color) -> PanelContainer:
 
 
 func _refresh_keys() -> void:
+	# Le texte de l'Enclume cite la touche d'interaction : reconstruit pour suivre le remappage
+	if _panels.has("forge") and _open_panel != "forge":
+		(_panels["forge"] as Control).queue_free()
+		_panels["forge"] = _make_forge_panel()
+		(_panels["forge"] as Control).visible = false
 	for c in _keys_box.get_children():
 		c.queue_free()
 	var rows := TutorialModel.key_rows(_config, func(k: String) -> String: return tr(k),
@@ -214,9 +217,14 @@ func _record(event: String, amount := 1.0) -> void:
 		t.tween_callback(_done_banner.hide)
 
 
+## Coup reçu par un mannequin : « frapper » et « finir un combo » ne se valident que sur un mannequin
+## (le finisher, dernier coup de l'enchaînement, porte l'étiquette « finisher » pour tous les héros).
 func _on_dummy_struck(packet: RefCounted) -> void:
-	if packet.source == player:
-		_record("dummy_hit")
+	if packet.source != player:
+		return
+	_record("dummy_hit")
+	if packet.tag in ["finisher", "moulinet"]:   # finisher normal ou « pause » (Moulinet)
+		_record("combo_finisher")
 
 
 func _physics_process(_delta: float) -> void:
@@ -229,8 +237,10 @@ func _physics_process(_delta: float) -> void:
 	_last_pos = here
 
 
-func _input(event: InputEvent) -> void:
-	# Échap ferme un panneau ouvert ; sinon il revient au menu Échap (pause_menu.gd), jamais à l'écran titre.
-	if _open_panel != "" and event.is_action_pressed("ui_cancel"):
-		_close_panel()
-		get_viewport().set_input_as_handled()
+## Échap ferme un panneau ouvert (Vestiaire, Enclume) ; sinon il revient au menu Échap (`pause_menu.gd`), jamais
+## directement à l'écran titre.
+func _on_cancel() -> bool:
+	if _open_panel == "":
+		return false
+	_close_panel()
+	return true
