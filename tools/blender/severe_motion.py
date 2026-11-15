@@ -23,26 +23,29 @@ FPS = 30
 SHOULDER_SHARE = 0.22  # part de l'abaissement (ou de l'élévation) du bras prise par l'épaule
 
 
-def _arm(sign, down, forward, elbow, twist):
-    """Un bras : l'épaule prend SHOULDER_SHARE de `down`, le bras le reste (angles monde, miroir pour la droite)."""
+def _arm(sign, down, forward, elbow, twist, turn=0.0):
+    """Un bras : l'épaule prend SHOULDER_SHARE de `down`, le bras le reste (angles monde, miroir pour la droite).
+    `turn` (2026-11-15) tourne la paume autour de l'axe de l'avant-bras (négatif : paume vers le haut pour le bras
+    droit levé) ; la rotation est partagée entre le coude et le poignet, faute d'os de torsion, pour ne pas pincer
+    la peau à un seul endroit."""
     shoulder = down * SHOULDER_SHARE
     side = "Left" if sign > 0 else "Right"
     return {
         side + "Shoulder": (0, sign * shoulder, 0),
         side + "Arm": (twist, sign * (down - shoulder), -sign * forward),
-        side + "ForeArm": (0, 0, -sign * elbow),
+        side + "ForeArm": (turn * 0.5, 0, -sign * elbow),
+        side + "Hand": (turn * 0.5, 0, 0),
     }
 
 
 def arms(down=76.0, forward=14.0, elbow=24.0, twist=0.0, left=None, right=None):
     """Bras : `down` degrés sous l'horizontale (90 = le long du corps), `forward` vers l'avant, coude plié vers
-    l'avant. `left` / `right` = (down, forward, elbow[, twist]) pour un seul bras."""
+    l'avant. `left` / `right` = (down, forward, elbow[, twist[, turn]]) pour un seul bras."""
     pose = _arm(1.0, down, forward, elbow, twist)
     pose.update(_arm(-1.0, down, forward, elbow, twist))
-    if left:
-        pose.update(_arm(1.0, left[0], left[1], left[2], left[3] if len(left) > 3 else 0))
-    if right:
-        pose.update(_arm(-1.0, right[0], right[1], right[2], right[3] if len(right) > 3 else 0))
+    for sign, one in ((1.0, left), (-1.0, right)):
+        if one:
+            pose.update(_arm(sign, one[0], one[1], one[2], one[3] if len(one) > 3 else 0, one[4] if len(one) > 4 else 0))
     return pose
 
 
@@ -68,33 +71,37 @@ def pose(spine=0.0, head=0.0, robe=0.0, robe_tip=None, lift=0.0, lean=0.0, yaw=0
 
 
 # Repos (2026-11-15, demande de Juan David : « pas naturelle à se tenir en A », « l'allure d'une monarque, elle lève
-# une main et l'autre non ») : port de tête altier, buste droit un peu cambré, la main droite levée devant la poitrine
+# une main et l'autre non ») : port de tête altier, buste droit un peu cambré, la main droite levée devant elle
 # comme si elle tenait une braise, la gauche basse le long de la robe, légèrement en arrière. Avant (2026-11-14) : les
 # deux bras relâchés, symétriques (REST_ARMS), d'où l'air de pose en A.
+# 2e version du même jour (« il y a un pb avec les bras ») : l'avant-bras remontait vers l'épaule (coude 102°) et la
+# paume regardait en avant, poignet cassé. Maintenant coude contre la taille, avant-bras à l'horizontale vers l'avant
+# (coude 84°, cherché par cinématique directe : tools/blender/severe_motion.py n'écrit que les angles), paume tournée
+# vers le ciel. Valeurs vérifiées depuis la caméra du hub (production/qa/evidence/heros-face-*-2026-11-15.png).
 REST_ARMS = dict(down=76, forward=14, elbow=24)
-RAISED = (80, 50, 102, -20)  # bras droit : coude près du corps, avant-bras relevé, main devant la poitrine
+RAISED = (90, 34, 84, -15, -90)  # bras droit : coude à la taille, avant-bras horizontal, paume vers le haut
 LOWERED = (88, -14, 12)      # bras gauche le long de la robe, un peu en arrière, à peine fléchi
 MONARCH = dict(spine=3, head=6, left=LOWERED, right=RAISED)
 IDLE = pose(**MONARCH)
 # lévitation : la main levée s'ouvre un peu, l'autre s'écarte vers le bas, portée par l'air
-AIR = pose(spine=4, head=5, robe=3, robe_tip=-4, left=(80, -12, 18), right=(80, 46, 96, -20))
+AIR = pose(spine=4, head=5, robe=3, robe_tip=-4, left=(80, -12, 18), right=(86, 36, 80, -15, -90))
 REST_L = (74, 12, 26)   # bras qui ne lance pas : reste bas pendant les attaques
 CLIPS = {
     # boucles
     "Idle_Loop": (2.6, True, [
         (0.0, IDLE),
         # respiration : le buste monte à peine, la main levée suit, la robe ondule
-        (0.5, pose(spine=3.8, head=6.6, robe=1.5, lift=0.035, left=(87, -16, 14), right=(77, 52, 106, -20))),
+        (0.5, pose(spine=3.8, head=6.6, robe=1.5, lift=0.035, left=(87, -16, 14), right=(88, 36, 88, -15, -90))),
         (1.0, IDLE)]),
     # déplacement : elle glisse sans se presser, buste droit à peine penché, menton haut ; la main levée reste devant
     # elle, l'autre traîne en arrière avec la robe
     "Float_Loop": (1.4, True, [
-        (0.0, pose(spine=-3, head=6, robe=-12, lift=0.0, left=(86, -28, 12), right=(82, 42, 92, -18))),
-        (0.5, pose(spine=-4, head=6, robe=-15, robe_tip=-24, lift=0.03, left=(85, -32, 14), right=(80, 44, 96, -18))),
-        (1.0, pose(spine=-3, head=6, robe=-12, lift=0.0, left=(86, -28, 12), right=(82, 42, 92, -18)))]),
+        (0.0, pose(spine=-3, head=6, robe=-12, lift=0.0, left=(86, -28, 12), right=(88, 30, 82, -15, -90))),
+        (0.5, pose(spine=-4, head=6, robe=-15, robe_tip=-24, lift=0.03, left=(85, -32, 14), right=(86, 32, 86, -15, -90))),
+        (1.0, pose(spine=-3, head=6, robe=-12, lift=0.0, left=(86, -28, 12), right=(88, 30, 82, -15, -90)))]),
     "Hover_Loop": (1.8, True, [
         (0.0, AIR),
-        (0.5, pose(spine=5, head=4, robe=-3, robe_tip=5, lift=0.03, left=(77, -8, 22), right=(78, 48, 100, -20))),
+        (0.5, pose(spine=5, head=4, robe=-3, robe_tip=5, lift=0.03, left=(77, -8, 22), right=(84, 38, 84, -15, -90))),
         (1.0, AIR)]),
     # élévation (remplace le saut) : les bras s'ouvrent un peu vers le bas, le buste se cambre
     "Rise": (0.45, False, [
@@ -136,7 +143,7 @@ CLIPS = {
         (0.0, pose(lean=-6, spine=-8, head=7, robe=-8, down=70, forward=-12, elbow=14)),
         (0.35, pose(lean=-13, spine=-11, head=13, robe=-14, robe_tip=-20, down=74, forward=-34, elbow=10)),
         (0.80, pose(lean=-11, spine=-9, head=11, robe=-12, robe_tip=-17, down=73, forward=-28, elbow=12)),
-        (1.0, pose(spine=-1, head=3, robe=4, robe_tip=8, left=LOWERED, right=(80, 46, 96, -20)))]),
+        (1.0, pose(spine=-1, head=3, robe=4, robe_tip=8, left=LOWERED, right=RAISED))]),
     # sceau de braise : une main se lève, l'autre désigne le sol devant elle
     "Seal": (0.50, False, [
         (0.0, IDLE),
