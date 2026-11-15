@@ -17,7 +17,7 @@ const PROFILES := {
 		"skill": "Seal", "charge": "Charge", "ultimate": "Crown",
 	},
 	"demain_9": {
-		"idle": "Idle_FoldArms_Loop", "run": "Sprint_Loop", "stride": 8.0,
+		"idle": "Idle_Loop", "run": "Sprint_Loop", "stride": 8.0,
 		"combo": ["kick_jab", "kick_hook", "kick_heel"],
 		"dash": "Slide_Start", "jump": "flip_jump", "plunge": "kick_drop",
 		"skill": "Slide_Start", "charge": "Crouch_Idle_Loop", "ultimate": "kick_skate",

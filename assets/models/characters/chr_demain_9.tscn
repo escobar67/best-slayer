@@ -10,4 +10,4 @@ rotation = Vector3(0, 3.1415927, 0)
 
 [node name="RosterMotion" type="AnimationPlayer" parent="Rig"]
 libraries = {&"": ExtResource("2_motion")}
-autoplay = "Idle_FoldArms_Loop"
+autoplay = "Idle_Loop"

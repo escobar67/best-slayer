@@ -59,7 +59,7 @@ func _run() -> void:
 		Toon.stylize(model, Toon.look_options(defaults, _hero_look(hero)))
 		var anim := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		if anim:
-			for clip in ["Idle", "idle", "Idle_Shield_Loop", "Idle_FoldArms_Loop"]:
+			for clip in ["Idle", "idle", "Idle_Shield_Loop", "Idle_Loop", "Idle_FoldArms_Loop"]:
 				if anim.has_animation(clip):
 					anim.play(clip)
 					anim.seek(0.4, true)
