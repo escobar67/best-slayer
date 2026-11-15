@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://b2p3pp55b7p4h"
-path="res://.godot/imported/Cinzel-Variable.ttf-8f1784909f56515b2dbc89ff90efadef.fontdata"
+uid="uid://b2e6pv8csic3e"
+path="res://.godot/imported/PirataOne-Regular.ttf-aeab46159fb148c1b75a52c849a272af.fontdata"
 
 [deps]
 
-source_file="res://assets/ui/fonts/Cinzel-Variable.ttf"
-dest_files=["res://.godot/imported/Cinzel-Variable.ttf-8f1784909f56515b2dbc89ff90efadef.fontdata"]
+source_file="res://assets/ui/fonts/PirataOne-Regular.ttf"
+dest_files=["res://.godot/imported/PirataOne-Regular.ttf-aeab46159fb148c1b75a52c849a272af.fontdata"]
 
 [params]
 

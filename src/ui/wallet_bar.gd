@@ -89,7 +89,7 @@ func _entry(row: Dictionary) -> Dictionary:
 	icon.tooltip_text = tr("wallet.tooltip") % [row["label"], row["usage"]]
 	_grid.add_child(icon)
 	var count := _text("0", count_font_size, UiTheme.TEXT)
-	count.add_theme_font_override("font", UiTheme.display_font())
+	count.add_theme_font_override("font", UiTheme.number_font())
 	count.custom_minimum_size = Vector2(count_font_size * 2.2, 0)
 	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_grid.add_child(count)

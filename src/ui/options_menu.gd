@@ -29,7 +29,7 @@ func _ready() -> void:
 	title.theme_type_variation = &"HeaderLabel"
 	title.add_theme_font_size_override("font_size", 60)
 	title.add_theme_color_override("font_outline_color", Color.BLACK)
-	title.add_theme_constant_override("outline_size", 8)
+	title.add_theme_constant_override("outline_size", 3)
 	add_child(title)
 	_tabs = TabContainer.new()
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL

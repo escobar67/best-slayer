@@ -1,14 +1,22 @@
 extends Node
 ## Thème d'interface « Cour des Astres Morts » (référence : `design/art/PNG/`), appliqué à tout le jeu au démarrage
 ## (autoload `UiTheme`). Panneaux de verre sombre aux bords fissurés de cyan (`assets/ui/astral/*.png`, préparés par
-## `tools/ui/import_astral_ui.py`), titres en Cinzel, textes en Inter (polices OFL dans `assets/ui/fonts/`).
+## `tools/ui/import_astral_ui.py`). Typographie « occulte futuriste » (2026-11-15), trois familles OFL au plus
+## (`assets/ui/fonts/`, licences et crédits dans `CREDITS.md`) :
+##   Pirata One : titres, grands titres, noms de boss, annonces (`title_font()`, `TitleLabel`, `HeaderLabel`) ;
+##   Oxanium    : boutons, onglets, libellés courts, compteurs (`tech_font()`, `TechLabel`) et chiffres stables
+##                (`number_font()`, `NumberLabel` : dégâts, ressources, chronomètre ; chiffres tabulaires d'origine) ;
+##   Inter      : descriptions, aides, statistiques détaillées (police par défaut, chiffres tabulaires activés).
 ##
 ## Variations de type disponibles pour les écrans :
 ##   label.theme_type_variation = &"TitleLabel"    # grand titre (bannières)
 ##   label.theme_type_variation = &"HeaderLabel"   # titre de section
+##   label.theme_type_variation = &"TechLabel"     # libellé court technique (Oxanium)
+##   label.theme_type_variation = &"NumberLabel"   # compteur, chronomètre, ressource (Oxanium gras)
 ##   panel.theme_type_variation = &"PlatePanel"    # petite plaque (HUD, infobulles)
 
 const DIR := "res://assets/ui/astral/"
+const UiFonts := preload("res://src/core/ui_fonts.gd")
 ## Texture des cartes d'objet : préchargée au lancement pour ne pas bloquer le jeu à la première montée de niveau.
 const CARD_TEXTURE := preload("res://assets/ui/astral/card.png")
 const TEXT := Color("#DCE4EA")
@@ -33,31 +41,33 @@ static func build() -> Theme:
 	if _theme != null:
 		return _theme
 	var t := Theme.new()
-	var wght := TextServerManager.get_primary_interface().name_to_tag("wght")
-	var body := FontVariation.new()
-	body.base_font = load("res://assets/ui/fonts/Inter-Variable.ttf")
-	body.variation_opentype = {wght: 500}
-	var display := FontVariation.new()
-	display.base_font = load("res://assets/ui/fonts/Cinzel-Variable.ttf")
-	display.variation_opentype = {wght: 600}
-	display.spacing_glyph = 1
-	t.default_font = body
+	var title := title_font()
+	var tech := tech_font()
+	var number := number_font()
+	t.default_font = body_font()
 	t.default_font_size = 18
 
-	# Textes
+	# Textes (contours fins : un contour épais bouche les lettres de Pirata One et d'Oxanium)
 	t.set_color("font_color", "Label", TEXT)
 	t.set_color("font_outline_color", "Label", Color.BLACK)
 	t.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.6))
 	t.set_constant("shadow_offset_y", "Label", 2)
 	_variation(t, "TitleLabel", "Label")
-	t.set_font("font", "TitleLabel", display)
-	t.set_font_size("font_size", "TitleLabel", 80)
+	t.set_font("font", "TitleLabel", title)
+	t.set_font_size("font_size", "TitleLabel", 84)
 	t.set_color("font_color", "TitleLabel", TEXT)
-	t.set_constant("outline_size", "TitleLabel", 8)
+	t.set_constant("outline_size", "TitleLabel", 4)
+	t.set_constant("shadow_offset_y", "TitleLabel", 3)
 	_variation(t, "HeaderLabel", "Label")
-	t.set_font("font", "HeaderLabel", display)
-	t.set_font_size("font_size", "HeaderLabel", 34)
-	t.set_constant("outline_size", "HeaderLabel", 5)
+	t.set_font("font", "HeaderLabel", title)
+	t.set_font_size("font_size", "HeaderLabel", 40)
+	t.set_constant("outline_size", "HeaderLabel", 3)
+	_variation(t, "TechLabel", "Label")
+	t.set_font("font", "TechLabel", tech)
+	t.set_constant("outline_size", "TechLabel", 3)
+	_variation(t, "NumberLabel", "Label")
+	t.set_font("font", "NumberLabel", number)
+	t.set_constant("outline_size", "NumberLabel", 4)
 
 	# Boutons (éclats de verre sombre ; fissures cyan au survol)
 	for type in ["Button", "OptionButton", "MenuButton"]:
@@ -69,7 +79,7 @@ static func build() -> Theme:
 		off.modulate_color = Color(1, 1, 1, 0.45)
 		t.set_stylebox("disabled", type, off)
 		t.set_stylebox("focus", type, _plate("btn_hover", 46, 20, 30, 10))
-		t.set_font("font", type, display)
+		t.set_font("font", type, tech)
 		t.set_font_size("font_size", type, 21)
 		t.set_color("font_color", type, TEXT)
 		t.set_color("font_hover_color", type, Color.WHITE)
@@ -78,8 +88,9 @@ static func build() -> Theme:
 		t.set_color("font_focus_color", type, Color.WHITE)
 		t.set_color("font_disabled_color", type, Color(TEXT_DIM, 0.6))
 		t.set_color("font_outline_color", type, Color.BLACK)
-		t.set_constant("outline_size", type, 4)
+		t.set_constant("outline_size", type, 2)
 	for type in ["CheckBox", "CheckButton"]:
+		t.set_font("font", type, tech)
 		t.set_color("font_color", type, TEXT)
 		t.set_color("font_hover_color", type, Color.WHITE)
 		t.set_color("font_pressed_color", type, TEXT)
@@ -101,14 +112,14 @@ static func build() -> Theme:
 
 	# Onglets (options)
 	t.set_stylebox("panel", "TabContainer", _line_box(Color(INK, 0.55), Color(ACCENT, 0.25), 14))
-	t.set_stylebox("tab_selected", "TabContainer", _plate("btn_hover", 46, 20, 22, 8))
-	t.set_stylebox("tab_unselected", "TabContainer", _plate("btn_normal", 46, 20, 22, 8))
-	t.set_stylebox("tab_hovered", "TabContainer", _plate("btn_hover", 46, 20, 22, 8))
+	t.set_stylebox("tab_selected", "TabContainer", _plate("btn_hover", 46, 20, 40, 8))
+	t.set_stylebox("tab_unselected", "TabContainer", _plate("btn_normal", 46, 20, 40, 8))
+	t.set_stylebox("tab_hovered", "TabContainer", _plate("btn_hover", 46, 20, 40, 8))
 	t.set_stylebox("tab_focus", "TabContainer", StyleBoxEmpty.new())
-	t.set_font("font", "TabContainer", display)
-	t.set_font_size("font_size", "TabContainer", 18)
+	t.set_font("font", "TabContainer", tech)
+	t.set_font_size("font_size", "TabContainer", 19)
 	t.set_color("font_selected_color", "TabContainer", Color.WHITE)
-	t.set_color("font_unselected_color", "TabContainer", TEXT_DIM)
+	t.set_color("font_unselected_color", "TabContainer", TEXT.lerp(TEXT_DIM, 0.5))
 	t.set_color("font_hovered_color", "TabContainer", TEXT)
 
 	# Champs de saisie
@@ -123,6 +134,7 @@ static func build() -> Theme:
 	# Barres et curseurs
 	t.set_stylebox("background", "ProgressBar", bar_background())
 	t.set_stylebox("fill", "ProgressBar", bar_fill(ACCENT))
+	t.set_font("font", "ProgressBar", number)
 	t.set_color("font_color", "ProgressBar", TEXT)
 	t.set_color("font_outline_color", "ProgressBar", Color.BLACK)
 	t.set_constant("outline_size", "ProgressBar", 4)
@@ -185,9 +197,27 @@ static func card_style(rarity := Color.WHITE, hover := false) -> StyleBoxTexture
 	return sb
 
 
-## Police d'affichage (titres, chiffres du HUD).
-static func display_font() -> Font:
-	return build().get_font("font", "TitleLabel")
+## Police des titres (Pirata One) : grands titres, noms de boss, annonces. Ex. `l.add_theme_font_override("font",
+## UiTheme.title_font())`. À garder au-dessus de 22 px : en dessous, les lettres brisées se lisent mal.
+static func title_font() -> Font:
+	return UiFonts.title()
+
+
+## Police technique (Oxanium demi-gras) : boutons, onglets, libellés courts.
+## Ex. `button.add_theme_font_override("font", UiTheme.tech_font())`.
+static func tech_font() -> Font:
+	return UiFonts.tech()
+
+
+## Police des chiffres (Oxanium gras, chiffres tous de même largeur) : dégâts, ressources, chronomètre, compteurs.
+## Ex. `label.add_theme_font_override("font", UiTheme.number_font())` : le nombre ne « danse » pas quand il change.
+static func number_font() -> Font:
+	return UiFonts.number()
+
+
+## Police de lecture (Inter, chiffres tabulaires) : descriptions, aides, statistiques détaillées. Police par défaut.
+static func body_font() -> Font:
+	return UiFonts.body()
 
 
 ## Texture d'interface par nom (logo `title`, icônes `res_or`, `res_ferrite`, `res_os`, `icon_upgrade`, fonds `bg_*`).

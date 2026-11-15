@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bwk6xiadnc6w6"
-path="res://.godot/imported/BebasNeue-Regular.ttf-88fc442d9d934fcde0bd3c9ea80787cb.fontdata"
+uid="uid://25movxrl6rlp"
+path="res://.godot/imported/Oxanium-Variable.ttf-f132c77e77297cba265523ffbde19a53.fontdata"
 
 [deps]
 
-source_file="res://assets/ui/fonts/BebasNeue-Regular.ttf"
-dest_files=["res://.godot/imported/BebasNeue-Regular.ttf-88fc442d9d934fcde0bd3c9ea80787cb.fontdata"]
+source_file="res://assets/ui/fonts/Oxanium-Variable.ttf"
+dest_files=["res://.godot/imported/Oxanium-Variable.ttf-f132c77e77297cba265523ffbde19a53.fontdata"]
 
 [params]
 

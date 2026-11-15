@@ -132,7 +132,7 @@ func _build_roster_panel(center: CenterContainer) -> void:
 	_roster_panel = VBoxContainer.new()
 	_roster_panel.add_theme_constant_override("separation", 8)
 	center.add_child(_roster_panel)
-	var roster_title := _label(tr("menu.launch_title"), 40, Color(0.92, 0.92, 0.96))
+	var roster_title := _label(tr("menu.launch_title"), 56, Color(0.92, 0.92, 0.96))
 	roster_title.theme_type_variation = &"HeaderLabel"
 	_roster_panel.add_child(roster_title)
 	var content := HBoxContainer.new()
@@ -181,17 +181,17 @@ func _build_launch_settings() -> VBoxContainer:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	column.custom_minimum_size.x = 340
-	column.add_child(_label(tr("menu.mode"), 18, Color(0.95, 0.85, 0.6)))
+	column.add_child(_tech(_label(tr("menu.mode"), 19, Color(0.95, 0.85, 0.6))))
 	var mode_group := ButtonGroup.new()
 	for mode: String in LaunchModel.MODES:
 		var b := _button(LaunchModel.MODES[mode], _set_mode.bind(mode))
 		b.custom_minimum_size = Vector2(340, 40)
-		b.add_theme_font_size_override("font_size", 15)
+		b.add_theme_font_size_override("font_size", 16)
 		b.toggle_mode = true
 		b.button_group = mode_group
 		column.add_child(b)
 		_mode_buttons[mode] = b
-	column.add_child(_label(tr("menu.difficulty"), 18, Color(0.95, 0.85, 0.6)))
+	column.add_child(_tech(_label(tr("menu.difficulty"), 19, Color(0.95, 0.85, 0.6))))
 	var waves: Dictionary = GameData.get_domain("arena_waves")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -201,7 +201,7 @@ func _build_launch_settings() -> VBoxContainer:
 		var b := _button(str(DifficultyRules.level(waves, id).get("label", id)), _set_difficulty.bind(id))
 		b.custom_minimum_size = Vector2(0, 40)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 15)
+		b.add_theme_font_size_override("font_size", 16)
 		b.toggle_mode = true
 		b.button_group = difficulty_group
 		row.add_child(b)
@@ -210,7 +210,7 @@ func _build_launch_settings() -> VBoxContainer:
 	_difficulty_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_difficulty_info.custom_minimum_size = Vector2(340, 40)
 	column.add_child(_difficulty_info)
-	column.add_child(_label(tr("menu.seed"), 16, Color.WHITE))
+	column.add_child(_tech(_label(tr("menu.seed"), 17, Color.WHITE)))
 	_seed_edit = LineEdit.new()
 	_seed_edit.placeholder_text = tr("menu.seed_hint")
 	_seed_edit.custom_minimum_size = Vector2(340, 36)
@@ -468,7 +468,13 @@ func _label(text: String, size: int, color: Color) -> Label:
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 8)
+	l.add_theme_constant_override("outline_size", 4)
+	return l
+
+
+## Libellé court (titre de réglage) en police technique Oxanium.
+func _tech(l: Label) -> Label:
+	l.theme_type_variation = &"TechLabel"
 	return l
 
 
@@ -476,7 +482,7 @@ func _button(text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(440, 46)
-	b.add_theme_font_size_override("font_size", 17)
+	b.add_theme_font_size_override("font_size", 19)
 	b.pressed.connect(action)
 	return b
 

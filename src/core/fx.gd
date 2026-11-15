@@ -2,6 +2,7 @@ extends RefCounted
 ## Effets visuels réutilisables : anneaux, éclairs, chiffres de dégâts.
 
 const Rng := preload("res://src/core/rng.gd")
+const UiFonts := preload("res://src/core/ui_fonts.gd")
 const PILLAR_SHADER := preload("res://assets/shaders/fx_pillar.gdshader")
 const GameData := preload("res://src/core/game_data.gd")
 
@@ -336,12 +337,13 @@ static func _budget(parent: Node, duration: float) -> float:
 ## Chiffre de dégâts qui saute au-dessus de la cible (jaune et plus gros en critique)
 static func damage_number(parent: Node, pos: Vector3, amount: float, crit: bool) -> void:
 	var label := Label3D.new()
+	label.font = UiFonts.number()
 	label.text = ("%d!" if crit else "%d") % roundi(amount)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.pixel_size = 0.012
 	label.font_size = 64 if crit else 42
-	label.outline_size = 14
+	label.outline_size = 10
 	label.modulate = Color(1.0, 0.85, 0.2) if crit else Color(1.0, 1.0, 1.0)
 	label.outline_modulate = Color(0.0, 0.0, 0.0)
 	label.render_priority = 20
