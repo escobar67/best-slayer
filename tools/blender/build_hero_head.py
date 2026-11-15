@@ -9,9 +9,12 @@ L'ancienne tête du générateur (relief cabossé, cheveux en éclats, texture m
      (plaque mince, dans le plan de face, lissée) : le nez, les yeux et la bouche du relief sont sous ceux du dessin ;
   3. des globes oculaires ;
   4. une texture à elle : la planche projetée de face sur les UV propres de la tête, le reste (tempes, nuque) prolongé
-     depuis les bords peints ; la corruption lumineuse est reprise en émission ;
+     depuis les bords peints ; la corruption lumineuse est reprise en émission ; options (2026-11-15) : crâne nu
+     d'une seule teinte de peau (`smooth_fill`), oreilles dans leurs propres cases UV (`ear_islands`), cheveux du
+     dessin effacés des tempes (`drop_dark`), crâne tassé (`crown_squash`) ;
   5. une coiffure en grosses mèches peignées d'après le splash art (hair_locks.py : frange, couronne, côtés, nuque,
-     épis, sur un volume de chevelure continu), avec sa texture de mèches ; aperçu rapide : preview_hair.py ;
+     épis, sur un volume de chevelure continu), avec sa texture de mèches ; ou une coupe courte en touffes peintes sur
+     le cuir chevelu, portée par une calotte décollée (`hair.cap_uv` = "head", `hair.tufts`) ; aperçu : preview_hair.py ;
   6. des poids de peau : la tête suit l'os de la tête, le cou reprend les poids de l'ancien cou.
 Le squelette et les animations ne changent pas (glb_edit.py, sans export Blender).
 
@@ -101,6 +104,15 @@ def build(hero, out_dir, source, apply=False):
     pos = mh.pos * s + offset
     eyes = mh.eyes * s + offset
     tris = mh.tris
+    if "crown_squash" in cfg:
+        # crâne moins haut (tête trapue du dessin) : au-dessus du front, la hauteur est tassée progressivement
+        # (pente 1 à la limite, le visage ne bouge pas) ; le sommet descend de `amount` × (sommet − limite)
+        cs = cfg["crown_squash"]
+        y0 = eyes[:, 1].mean() + cs.get("from_above_eyes", 0.035)
+        span = pos[:, 1].max() - y0
+        t = np.clip((pos[:, 1] - y0) / span, 0, 1)
+        pos = pos.copy()
+        pos[:, 1] -= cs["amount"] * t * t * span
     nrm = vertex_normals(pos, tris)
 
     # --- 2. visage ajusté au dessin -----------------------------------------------------------------------------
@@ -185,14 +197,47 @@ def build(hero, out_dir, source, apply=False):
     v = (elev + np.pi / 2) / np.pi
     wrap = (u[tris].max(1) - u[tris].min(1)) > 0.5
     pos_x, nrm_x, u_x, v_x, tris = list(pos), list(nrm), list(u), list(v), tris.copy()
+    src = list(range(len(pos)))                  # sommet MakeHuman d'origine de chaque sommet (doublons compris)
     for t in np.flatnonzero(wrap):
+        tu = u[tris[t]]
+        shifted = np.where(tu < 0.5, tu + 1.0, tu)
+        narrow = shifted.max() - shifted.min() < 0.1   # près des pôles (sous le cou) : écrasé contre le bord, caché
         for c in range(3):
             i = tris[t, c]
             if u[i] < 0.5:
-                pos_x.append(pos[i]); nrm_x.append(nrm[i]); u_x.append(0.999); v_x.append(v[i])
+                pos_x.append(pos[i]); nrm_x.append(nrm[i]); u_x.append(u[i] + 1.0 if narrow else 0.999); v_x.append(v[i])
+                src.append(i)
                 tris[t, c] = len(pos_x) - 1
     pos, nrm = np.array(pos_x), np.array(nrm_x)
-    uv = np.stack([np.array(u_x), eye_band + 0.005 + np.array(v_x) * (1 - eye_band - 0.01)], 1)
+    # les triangles de la couture débordent un peu au-delà de u = 1 (au lieu d'être écrasés contre le bord, ce qui
+    # étirait la texture en bande dans la nuque) : tout u est ramené dans [0, 1]
+    u_x = np.array(u_x) / max(1.0, max(u_x))
+    uv = np.stack([u_x, eye_band + 0.005 + np.array(v_x) * (1 - eye_band - 0.01)], 1)
+    if cfg.get("ear_islands"):
+        # oreilles dans leurs propres cases (bande du bas, à droite des yeux) : en UV sphériques elles recouvrent
+        # l'arrière du crâne, qui prenait leurs couleurs (arcs sombres sur un crâne nu). Repérées par leur île dans
+        # les UV de MakeHuman ; projetées de côté, face externe et face interne dans deux cases par oreille
+        ear = (mh.uv[src, 0] < 0.16) & (mh.uv[src, 1] > 0.5) & (mh.uv[src, 1] < 0.7)
+        tri_ear = ear[tris].all(1)
+        tri_x = pos[tris].mean(1)[:, 0]
+        tri_n = np.cross(pos[tris[:, 1]] - pos[tris[:, 0]], pos[tris[:, 2]] - pos[tris[:, 0]])
+        outward = tri_n[:, 0] * np.sign(tri_x) > 0
+        pos_l, nrm_l, uv_l = list(pos), list(nrm), list(uv)
+        for g, (left, outer) in enumerate([(True, True), (True, False), (False, True), (False, False)]):
+            sel = np.flatnonzero(tri_ear & ((tri_x > 0) == left) & (outward == outer))
+            if not len(sel):
+                continue
+            ids = np.unique(tris[sel])
+            yz = pos[ids][:, [1, 2]]
+            lo_, span = yz.min(0), np.ptp(yz, 0) + 1e-6
+            k = min(0.17 / span[0], 0.1 / span[1])
+            new = {}
+            for j, i in enumerate(ids):
+                new[i] = len(pos_l)
+                pos_l.append(pos[i]); nrm_l.append(nrm[i])
+                uv_l.append([0.265 + g * 0.185 + (yz[j, 0] - lo_[0]) * k, 0.008 + (yz[j, 1] - lo_[1]) * k])
+            tris[sel] = np.vectorize(new.get)(tris[sel])
+        pos, nrm, uv = np.array(pos_l), np.array(nrm_l), np.array(uv_l)
     eye_uv = np.array(eye_uv)
     n_eye = len(eye_uv) // 2
     eye_uv = np.vstack([eye_uv[:n_eye] * [0.1, 0.1] + [0.02, 0.01], eye_uv[n_eye:] * [0.1, 0.1] + [0.14, 0.01]])
@@ -244,8 +289,65 @@ def build(hero, out_dir, source, apply=False):
     chin_y = px_to_world(f1, geo1[8:9])[0, 1]
     above = np.clip((from_blender(texels.pos)[:, 1] - (chin_y - cfg.get("below_chin", 0.01))) / 0.015, 0, 1)
     conf = np.where(seen & inside, facing * in_fig * above, 0.0).astype(np.float32)
-    filled = bake.fill_from_neighbours(texels, color.astype(np.float32), conf, np.zeros_like(color, np.float32),
-                                       floor=cfg.get("confidence_floor", 0.5), k=16)
+    if "drop_dark" in cfg:
+        # cheveux du dessin qui tombent sur les tempes et les joues : sans mèche 3D à cet endroit, ils se peignaient en
+        # traînées sur la peau. Les texels sombres hors du milieu du visage (yeux, sourcils) sont refaits en peau
+        dd = cfg["drop_dark"]
+        tw_ = from_blender(texels.pos)
+        eye_y = eyes[:, 1].mean()
+        value = color.max(1)
+        # seulement la bande des tempes et des joues (le dessus du crâne garde ses cheveux peints : sans eux, les
+        # texels de la nuque n'ont plus de voisin sûr proche et le remplissage devient très lent)
+        outer = ((np.abs(tw_[:, 0] - eyes[:, 0].mean()) > dd.get("inner_x", 0.045))
+                 & (tw_[:, 1] < eye_y + dd.get("brow_above", 0.035)) & (tw_[:, 1] > eye_y - dd.get("below", 0.09)))
+        sat = (value - color.min(1)) / (value + 1e-6)          # fond gris de la planche entre les mèches
+        drop = ((value < dd.get("value", 70)) | (sat < dd.get("gray_saturation", 0.0))) & outer
+        conf = np.where(drop, 0.0, conf).astype(np.float32)
+    filled, nearest = bake.fill_from_neighbours(texels, color.astype(np.float32), conf, np.zeros_like(color, np.float32),
+                                                floor=cfg.get("confidence_floor", 0.5), k=16, with_distance=True)
+    if "smooth_fill" in cfg:
+        # arrière d'un crâne nu : la planche ne le montre pas ; les quelques texels sûrs les plus proches (16) donnaient
+        # des plaques de teintes différentes. Moyenne large de la peau vue (tempes, front, oreilles), en dégradé
+        sf = cfg["smooth_fill"]
+        floor = cfg.get("confidence_floor", 0.5)
+        tw = from_blender(texels.pos)
+        good = conf >= floor
+        # teinte du front (au-dessus des sourcils, au milieu) : la peau la mieux éclairée et la plus sûre du dessin ;
+        # `sample` choisit une autre zone de peau quand des cheveux tombent sur le front
+        eye_y = eyes[:, 1].mean()
+        x0, x1, y0, y1 = sf.get("sample", [0.0, 0.035, 0.035, 1.0])   # |x| et hauteur (par rapport aux yeux)
+        brow = good & (tw[:, 1] > eye_y + y0) & (tw[:, 1] < eye_y + y1) & (np.abs(tw[:, 0]) >= x0) & (np.abs(tw[:, 0]) < x1)
+        skin = np.median(filled[brow], axis=0) * sf.get("tone", 1.0)   # un peu plus sombre : le front est en pleine lumière
+        bad = np.flatnonzero(~good)
+        t = np.clip(nearest[bad] / sf.get("blend", 0.03), 0, 1)[:, None]  # loin de la partie vue : teinte du front
+        filled[bad] = filled[bad] * (1 - t) + skin * t
+    if "hair" in cfg and "scalp_paint" in cfg["hair"]:
+        # cuir chevelu peint de la couleur des cheveux sous la calotte (comme dans les jeux) : un bord de calotte en
+        # escalier ou un jour entre deux mèches montre des cheveux, pas de la peau ni le dessin des cheveux de la planche
+        hc = cfg["hair"]
+        tw = from_blender(texels.pos)
+        rel = tw - np.array(hc["center"], float)
+        rel /= np.linalg.norm(rel, axis=1, keepdims=True) + 1e-12
+        t_azim = np.degrees(np.arctan2(rel[:, 0], rel[:, 2]))
+        t_elev = np.degrees(np.arcsin(np.clip(rel[:, 1], -1, 1)))
+        line = np.interp(np.abs(t_azim), [0, 40, 75, 110, 180], hc["hairline_elev"])
+        sp = hc["scalp_paint"]
+        w = np.clip((t_elev - line + sp.get("below_deg", 2.0)) / sp.get("fade_deg", 5.0), 0, 1)[:, None]
+        if "tufts" in hc:
+            # coupe courte : touffes peintes (la calotte reprend cette texture, décollée du crâne)
+            skull = hair_locks.Skull(pos, nrm, np.array(hc["center"], float), hc["hairline_elev"])
+            # pas sur les oreilles (elles dépassent du crâne)
+            w = w * (skull.height(tw) < hc.get("cap_max_height", 0.012))[:, None]
+            paint = np.zeros_like(filled)
+            on = w[:, 0] > 0
+            paint[on] = hair_locks.paint_tufts(hc, skull, tw[on], from_blender(texels.nrm)[on], seed=hc.get("seed", 5))
+        else:
+            n = hair_locks.streaks(t_azim, t_elev, sp.get("across_deg", 2.5), sp.get("along_deg", 18.0))[:, None]
+            base = np.array(sp["color"], float)[::-1]
+            light, dark = np.array(hc["color_light"], float)[::-1], np.array(hc["color_root"], float)[::-1]
+            paint = (base + (light - base) * np.clip(n, 0, 1) * sp.get("light", 0.6)
+                     + (dark - base) * np.clip(-n, 0, 1) * sp.get("dark", 0.45))
+        filled = filled * (1 - w) + paint * w
     atlas, _ = bake.write_atlas(texels, filled, padding=16)
     if "darken_hue" in cfg:
         # corruption : la peau bleu-vert du dessin est assombrie, seules les fissures et l'œil restent clairs (splash)
@@ -267,11 +369,14 @@ def build(hero, out_dir, source, apply=False):
     hair = None
     if "hair" in cfg:
         rng = np.random.default_rng(cfg["hair"].get("seed", 1))
-        hair, strands, _ = hair_locks.build(cfg["hair"], pos, nrm, tris, rng)
+        hair_parts, strands, _ = hair_locks.layers(cfg["hair"], pos, nrm, tris, rng, uv)
+        hair = hair_parts[0][1]
+        for _, m, _ in hair_parts[1:]:
+            hair = hair_locks.merge(hair, m)
         print("%s : %d mèches, %d triangles de cheveux" % (hero, len(strands), len(hair[3])))
     # tête seule (repère du héros) : sert à travailler la coiffure sans tout reconstruire (preview_hair.py)
     np.savez(os.path.join(out_dir, hero + "_tete.npz"), pos=pos, nrm=nrm, tris=tris, all_pos=all_pos, all_nrm=all_nrm,
-             all_uv=all_uv, all_tris=all_tris, eye_pos=eye_pos, eye_tris=eye_tris,
+             all_uv=all_uv, all_tris=all_tris, uv=uv, eye_pos=eye_pos, eye_tris=eye_tris,
              hair_pos=hair[0] if hair else np.zeros((0, 3)), hair_tris=hair[3] if hair else np.zeros((0, 3), np.int64))
     if not apply:
         return
@@ -364,8 +469,9 @@ def build(hero, out_dir, source, apply=False):
                         webp_bytes(emission, 92) if emission is not None else None)
     add_primitive(all_pos, all_nrm, all_uv, all_tris, tete, head_only=False)
     if hair is not None:
-        cheveux = add_material("Cheveux", webp_bytes(hair_locks.texture(cfg["hair"]), 92), double=True)
-        add_primitive(hair[0], hair[1], hair[2], hair[3], cheveux, head_only=True)
+        for name, m, tex in hair_parts:
+            mat = tete if tex is None else add_material(name, webp_bytes(tex, 92), double=True)
+            add_primitive(m[0], m[1], m[2], m[3], mat, head_only=True)
     glb.save(glb_path)
     print("%s : %d triangles de l'ancienne tête retirés ; ÉCRIT %s" % (hero, int(remove.sum()), cfg["glb"]))
 
