@@ -12,9 +12,8 @@
 
 ## Fait
 
-- 2026-11-15 soir (Claude, branche `claude/2026-11-15-objets-transformations-faille`, **commits locaux seulement** : la
-  session n'avait pas le droit de pousser ; Juan David applique le correctif fourni ou repousse depuis une session
-  autorisée) : **objets ressentis, objets par héros, transformations de build, La Faille** (demande de Juan David :
+- 2026-11-15 soir (Claude, branche `claude/2026-11-15-objets-transformations-faille`, commits poussés, PR #35 fusionnée
+  dans `main`) : **objets ressentis, objets par héros, transformations de build, La Faille** (demande de Juan David :
   « on ne ressent pas du tout les objets en jeu », points 1 et 2 de l'avis extérieur ; le point 3 — ralenti sur
   esquive parfaite — est écarté à cause du multijoueur).
   - Prise d'objet : anneau, colonne et texte flottant à la couleur de la rareté, son (`src/vfx/item_pickup_fx.gd`,
