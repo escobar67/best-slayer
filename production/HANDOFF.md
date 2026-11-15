@@ -12,6 +12,14 @@
 
 ## Fait
 
+- 2026-11-15 (Claude, branche `claude/2026-11-15-severe-posture`) : **Sévère se tient en monarque** (demande de Juan
+  David : plus de pose en A ; une main levée, l'autre non). Repos : menton haut, main droite levée devant la poitrine,
+  main gauche basse le long de la robe ; déplacement et lévitation avec la même asymétrie ; fin du dash et respiration
+  accordées. Poses extraites de `build_severe.py` dans `tools/blender/severe_motion.py`, qui recalcule les clips et ne
+  remplace que les animations de `chr_severe_rig.glb` (`--apply` ; `--check` compare au GLB : écart 0,035 sur les
+  anciens clips, la chaîne reproduit fidèlement l'export Blender). `build_severe.py` lit désormais ses clips là. Captures :
+  `production/qa/evidence/heros-severe-planche*-posture-*`, `selection-severe-posture-*`, `tete-severe-posture.png`.
+
 - 2026-11-15 (Claude, branche `claude/2026-11-15-selection-heros`) : **écran de sélection des héros refait** (demande
   de Juan David : voir les nouveaux modèles 3D en grand, avec une description du combattant). Écran « Lancer une
   partie » (`src/ui/main_menu.gd`) en trois zones : héros puis mode, difficulté et graine à gauche ; **modèle 3D en pied,

@@ -18,7 +18,7 @@ recopie telle quelle (`--texture-from`), sans relancer la reprojection.
   2. matériau : le brut sort en métal à 100 % (noir en jeu) -> non métallique, double face (cape), texture 2048 ;
   3. mise à l'échelle (1,95 m), pieds à y = 0 ;
   4. squelette simple (bassin, buste, tête, bras, deux os de robe) et poids calculés par zones ;
-  5. animations de lévitation écrites à la main (Sévère flotte : pas de cycle de marche).
+  5. animations de lévitation écrites à la main (Sévère flotte : pas de cycle de marche), dans `severe_motion.py`.
 
 Tous les os sont verticaux au repos : leurs axes locaux suivent les axes du monde, ce qui permet d'écrire les poses
 en angles « monde » (X = tangage, Y = roulis, Z = lacet). Le personnage regarde vers -Y (Blender), sa gauche est +X.
@@ -301,144 +301,10 @@ def local_quat(rx, ry, rz):
     return (BASIS.inverted() @ world @ BASIS).to_quaternion()
 
 
-SHOULDER_SHARE = 0.22  # part de l'abaissement (ou de l'élévation) du bras prise par l'épaule
-
-
-def _arm(sign, down, forward, elbow, twist):
-    """Un bras : l'épaule prend SHOULDER_SHARE de `down`, le bras le reste (angles monde, miroir pour la droite)."""
-    shoulder = down * SHOULDER_SHARE
-    side = "Left" if sign > 0 else "Right"
-    return {
-        side + "Shoulder": (0, sign * shoulder, 0),
-        side + "Arm": (twist, sign * (down - shoulder), -sign * forward),
-        side + "ForeArm": (0, 0, -sign * elbow),
-    }
-
-
-def arms(down=76.0, forward=14.0, elbow=24.0, twist=0.0, left=None, right=None):
-    """Bras : `down` degrés sous l'horizontale (90 = le long du corps), `forward` vers l'avant, coude plié vers
-    l'avant. `left` / `right` = (down, forward, elbow[, twist]) pour un seul bras."""
-    pose = _arm(1.0, down, forward, elbow, twist)
-    pose.update(_arm(-1.0, down, forward, elbow, twist))
-    if left:
-        pose.update(_arm(1.0, left[0], left[1], left[2], left[3] if len(left) > 3 else 0))
-    if right:
-        pose.update(_arm(-1.0, right[0], right[1], right[2], right[3] if len(right) > 3 else 0))
-    return pose
-
-
-## Sens du tangage des os du corps (2026-11-14) : vu de profil en jeu, `robe` < 0 portait les jambes VERS L'AVANT
-## (genoux qui semblaient pliés à l'envers en déplacement) et `lean` / `spine` < 0 renversaient le buste vers
-## l'arrière pendant le dash, à l'opposé des intentions écrites ici. On inverse le tangage des os du buste, de la
-## tête et de la robe pour que les valeurs gardent leur sens documenté (les bras ne sont pas concernés).
-PITCH = -1.0
-
-
-def pose(spine=0.0, head=0.0, robe=0.0, robe_tip=None, lift=0.0, lean=0.0, yaw=0.0, back=0.0, **arm_args):
-    """Pose complète. `spine` < 0 = buste penché en avant ; `robe` < 0 = robe (et jambes) qui traînent vers
-    l'arrière ; `lean` < 0 = tout le corps incliné vers l'avant."""
-    out = arms(**arm_args)
-    tip = robe * 1.3 if robe_tip is None else robe_tip
-    out.update({
-        "Hips": (PITCH * lean, 0, yaw), "Spine": (PITCH * spine * 0.5, 0, 0), "Spine2": (PITCH * spine * 0.5, 0, 0),
-        "Neck": (PITCH * head * 0.4, 0, 0), "Head": (PITCH * head * 0.6, 0, 0),
-        "Robe1": (PITCH * robe, 0, 0), "Robe2": (PITCH * tip, 0, 0),
-        "Hips_loc": (0, back, lift),
-    })
-    return out
-
-
-# Repos (2026-11-14) : bras relâchés le long du corps (76° sous l'horizontale, ~14° de la verticale), avant-bras
-# un peu fléchis, mains devant, épaules basses. Avant : 38°, d'où l'air de T-pose. Durées des clips inchangées
-# (le code règle la vitesse de lecture sur la durée de chaque clip).
-REST_ARMS = dict(down=76, forward=14, elbow=24)
-IDLE = pose(**REST_ARMS)
-# lévitation : bras un peu écartés et en arrière, paumes vers le sol, comme portée par l'air
-AIR = pose(spine=4, head=5, robe=3, robe_tip=-4, down=68, forward=-6, elbow=20)
-REST_L = (74, 12, 26)   # bras qui ne lance pas : reste bas pendant les attaques
-CLIPS = {
-    # boucles
-    "Idle_Loop": (2.6, True, [
-        (0.0, IDLE),
-        (0.5, pose(spine=1.5, head=1, robe=1.5, lift=0.035, down=73, forward=16, elbow=28)),
-        (1.0, IDLE)]),
-    # déplacement : elle glisse, buste un peu en avant, bras bas et en arrière, robe qui traîne
-    "Float_Loop": (1.4, True, [
-        (0.0, pose(spine=-7, head=6, robe=-12, lift=0.0, down=72, forward=-16, elbow=18)),
-        (0.5, pose(spine=-8, head=6, robe=-15, robe_tip=-24, lift=0.03, down=70, forward=-20, elbow=22)),
-        (1.0, pose(spine=-7, head=6, robe=-12, lift=0.0, down=72, forward=-16, elbow=18))]),
-    "Hover_Loop": (1.8, True, [
-        (0.0, AIR),
-        (0.5, pose(spine=5, head=4, robe=-3, robe_tip=5, lift=0.03, down=64, forward=-2, elbow=24)),
-        (1.0, AIR)]),
-    # élévation (remplace le saut) : les bras s'ouvrent un peu vers le bas, le buste se cambre
-    "Rise": (0.45, False, [
-        (0.0, pose(spine=-4, head=-4, robe=2, lift=-0.05, down=74, forward=16, elbow=28)),
-        (0.45, pose(spine=7, head=8, robe=-6, robe_tip=-12, lift=0.05, down=56, forward=-10, elbow=14)),
-        (1.0, AIR)]),
-    # attaque aérienne : bras levés (armement), puis rabattus vers le sol, buste penché
-    "Air_Cast": (0.60, False, [
-        (0.0, AIR),
-        (0.30, pose(spine=10, head=10, robe=-5, lift=0.06, down=-55, forward=12, elbow=24)),
-        (0.48, pose(spine=-16, head=-12, robe=8, robe_tip=12, lift=-0.04, down=62, forward=58, elbow=10)),
-        (0.75, pose(spine=-13, head=-10, robe=5, robe_tip=9, lift=-0.02, down=66, forward=48, elbow=14)),
-        (1.0, AIR)]),
-    # atterrissage doux : la robe se pose et gonfle, les bras freinent
-    "Land": (0.50, False, [
-        (0.0, pose(spine=3, head=-4, robe=5, robe_tip=10, lift=0.0, down=60, forward=8, elbow=18)),
-        (0.35, pose(spine=-4, head=-6, robe=-4, robe_tip=-9, lift=-0.05, down=66, forward=18, elbow=28)),
-        (1.0, IDLE)]),
-    # combo : croissant gauche, croissant droit, séparation (le bras qui lance balaie à l'horizontale)
-    "Cast_Left": (0.40, False, [
-        (0.0, pose(yaw=12, spine=2, left=(40, -28, 44), right=REST_L)),
-        (0.40, pose(yaw=-14, spine=-5, head=-3, robe=-5, left=(10, 80, 6), right=(72, -10, 24))),
-        (0.70, pose(yaw=-10, spine=-4, robe=-3, left=(24, 70, 12), right=(73, -6, 24))),
-        (1.0, IDLE)]),
-    "Cast_Right": (0.40, False, [
-        (0.0, pose(yaw=-12, spine=2, right=(40, -28, 44), left=REST_L)),
-        (0.40, pose(yaw=14, spine=-5, head=-3, robe=-5, right=(10, 80, 6), left=(72, -10, 24))),
-        (0.70, pose(yaw=10, spine=-4, robe=-3, right=(24, 70, 12), left=(73, -6, 24))),
-        (1.0, IDLE)]),
-    "Cast_Split": (0.60, False, [
-        # armement : avant-bras croisés devant le buste, sans traverser la robe
-        (0.0, pose(spine=-7, head=-5, down=44, forward=62, elbow=44)),
-        (0.30, pose(spine=-9, head=-7, robe=4, down=40, forward=68, elbow=50)),
-        (0.50, pose(spine=8, head=6, robe=-8, lift=0.05, down=8, forward=-6, elbow=8)),
-        (0.78, pose(spine=6, head=5, robe=-5, lift=0.03, down=20, forward=-4, elbow=12)),
-        (1.0, IDLE)]),
-    # dash : elle file, buste incliné vers l'avant (sans se coucher), bras et robe en arrière
-    "Dash": (0.30, False, [
-        (0.0, pose(lean=-6, spine=-8, head=7, robe=-8, down=70, forward=-12, elbow=14)),
-        (0.35, pose(lean=-13, spine=-11, head=13, robe=-14, robe_tip=-20, down=74, forward=-34, elbow=10)),
-        (0.80, pose(lean=-11, spine=-9, head=11, robe=-12, robe_tip=-17, down=73, forward=-28, elbow=12)),
-        (1.0, pose(spine=-4, robe=4, robe_tip=8, **REST_ARMS))]),
-    # sceau de braise : une main se lève, l'autre désigne le sol devant elle
-    "Seal": (0.50, False, [
-        (0.0, IDLE),
-        (0.30, pose(spine=4, head=-4, left=(-40, 22, 34), right=(70, 18, 30))),
-        (0.55, pose(spine=-9, head=-9, robe=-4, left=(58, 56, 8), right=(74, -10, 18))),
-        (0.80, pose(spine=-7, head=-7, left=(60, 50, 12), right=(74, -6, 20))),
-        (1.0, IDLE)]),
-    # couronne ardente : montée des bras pendant la charge, puis projection vers l'avant
-    "Charge": (1.0, False, [
-        (0.0, IDLE),
-        (0.35, pose(spine=4, head=3, robe=-3, lift=0.03, down=40, forward=16, elbow=34)),
-        (1.0, pose(spine=10, head=7, robe=-8, robe_tip=-14, lift=0.09, down=-44, forward=16, elbow=34))]),
-    "Crown": (0.72, False, [
-        (0.0, pose(spine=10, head=7, robe=-8, lift=0.09, down=-44, forward=16, elbow=34)),
-        (0.22, pose(spine=-14, head=-7, robe=9, robe_tip=16, lift=0.02, back=0.05, down=14, forward=80, elbow=4)),
-        (0.70, pose(spine=-11, head=-5, robe=6, robe_tip=11, lift=0.02, down=20, forward=74, elbow=8)),
-        (1.0, IDLE)]),
-    # réactions
-    "Hit_Chest": (0.26, False, [
-        (0.0, IDLE),
-        (0.30, pose(spine=11, head=-9, robe=-8, back=0.06, down=58, forward=30, elbow=40)),
-        (1.0, IDLE)]),
-    "Death01": (0.85, False, [
-        (0.0, IDLE),
-        (0.30, pose(spine=12, head=14, robe=-6, lift=0.08, down=50, forward=-6, elbow=14)),
-        (1.0, pose(lean=-30, spine=-40, head=-26, robe=26, robe_tip=34, lift=-0.62, down=80, forward=22, elbow=30))]),
-}
+# Poses et clips : tools/blender/severe_motion.py (aussi utilisé seul pour refaire les animations sans reconstruire
+# le modèle : `python3 tools/blender/severe_motion.py --apply`).
+sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
+from severe_motion import CLIPS  # noqa: E402
 
 rig.animation_data_create()
 bpy.context.view_layer.objects.active = rig
