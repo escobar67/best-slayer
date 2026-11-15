@@ -1,0 +1,554 @@
+{
+ "_doc": "Nouvelle tête de Demain-9 (tools/blender/build_hero_head.py) : tête MakeHuman de jeune femme, visage de design/art/trellis/demain9_tpose_face.png, cheveux noirs courts en bataille (planche design/art/concepts/chr_demain_9_poses_v1.png).",
+ "glb": "assets/models/characters/chr_demain_9_rig.glb",
+ "mesh": "geometry_0",
+ "head_bones": [
+  "Head"
+ ],
+ "neck_bone": "Neck",
+ "head_joint": "Head",
+ "eye_height": 1.806,
+ "scale": 0.96,
+ "neck_forward": 0.0451,
+ "makehuman": {
+  "targets": {
+   "asian-female-young": 0.55,
+   "caucasian-female-young": 0.45,
+   "universal-female-young-averagemuscle-minweight": 0.3
+  },
+  "cut_below_neck": 0.1
+ },
+ "reference": "design/art/trellis/demain9_tpose_face.png",
+ "reference_face_box": [
+  420,
+  160,
+  600,
+  340
+ ],
+ "fit_smoothing": 30.0,
+ "fit": 0.5,
+ "eye_radius": 0.0112,
+ "eye_back": 0.0015,
+ "ear_islands": true,
+ "hair": {
+  "_doc": "Coiffure en grosses mèches peignées (tools/blender/hair_locks.py) d'après design/art/f4-le-deserteur-v3-corruption.png et les planches de dos et de profil. Azimut : 0 face, +90 sa gauche (côté corrompu), ±180 nuque ; élévation depuis le centre du crâne. Mesures en mètres. Aperçu : python3 tools/blender/preview_hair.py fantassin <dossier>.",
+  "style": "locks",
+  "seed": 9,
+  "center": [
+   0.0,
+   1.806,
+   0.027
+  ],
+  "hairline_elev": [
+   32,
+   24,
+   4,
+   -10,
+   -35
+  ],
+  "whorl": [
+   -175.0,
+   68.0
+  ],
+  "sweep": [
+   1,
+   0,
+   0
+  ],
+  "sweep_front": 0.55,
+  "across": 6,
+  "bulge": 0.16,
+  "shell_normal": 0.6,
+  "cap_offset": 0.006,
+  "cap_inset_deg": 3,
+  "color_root": [
+   10,
+   9,
+   10
+  ],
+  "color_mid": [
+   28,
+   24,
+   24
+  ],
+  "color_light": [
+   86,
+   76,
+   74
+  ],
+  "color_tip": [
+   40,
+   35,
+   34
+  ],
+  "shine_at": 0.4,
+  "shine_width": 0.11,
+  "shine": 0.7,
+  "preview_extent": 0.34,
+  "groups": [
+   {
+    "name": "nuque",
+    "count": 12,
+    "azimuth": [
+     -260,
+     -100
+    ],
+    "elevation": [
+     8,
+     24
+    ],
+    "length": [
+     0.095,
+     0.119
+    ],
+    "width": [
+     0.034,
+     0.044
+    ],
+    "height": 0.0,
+    "gravity": 0.6,
+    "leave": [
+     0.4,
+     0.8
+    ],
+    "lift": 0.85,
+    "curl_up": 0.6,
+    "thickness": 0.006,
+    "messiness_deg": 7,
+    "twist_deg": 10
+   },
+   {
+    "name": "cote_gauche",
+    "count": 4,
+    "azimuth": [
+     -105,
+     -50
+    ],
+    "elevation": [
+     24,
+     40
+    ],
+    "length": [
+     0.101,
+     0.125
+    ],
+    "width": [
+     0.032,
+     0.04
+    ],
+    "height": 0.002,
+    "gravity": 0.55,
+    "leave": [
+     0.35,
+     0.7
+    ],
+    "lift": 1.0,
+    "curl_up": 0.6,
+    "thickness": 0.006,
+    "messiness_deg": 7,
+    "twist_deg": 10
+   },
+   {
+    "name": "cote_droit",
+    "count": 4,
+    "azimuth": [
+     50,
+     105
+    ],
+    "elevation": [
+     24,
+     40
+    ],
+    "length": [
+     0.101,
+     0.125
+    ],
+    "width": [
+     0.032,
+     0.04
+    ],
+    "height": 0.002,
+    "gravity": 0.55,
+    "leave": [
+     0.35,
+     0.7
+    ],
+    "lift": 1.0,
+    "curl_up": 0.6,
+    "thickness": 0.006,
+    "messiness_deg": 7,
+    "twist_deg": 10
+   },
+   {
+    "name": "arriere",
+    "count": 9,
+    "azimuth": [
+     -255,
+     -105
+    ],
+    "elevation": [
+     32,
+     46
+    ],
+    "length": [
+     0.081,
+     0.1
+    ],
+    "width": [
+     0.038,
+     0.048
+    ],
+    "height": 0.001,
+    "gravity": 0.7,
+    "leave": [
+     0.65,
+     1.0
+    ],
+    "lift": 0.6,
+    "curl_up": 0.3,
+    "thickness": 0.006,
+    "messiness_deg": 7,
+    "twist_deg": 10
+   },
+   {
+    "name": "couronne",
+    "count": 14,
+    "azimuth": [
+     -295,
+     -65
+    ],
+    "elevation": [
+     50,
+     62
+    ],
+    "length": [
+     0.104,
+     0.123
+    ],
+    "width": [
+     0.04,
+     0.049
+    ],
+    "height": 0.003,
+    "gravity": 0.6,
+    "leave": [
+     0.7,
+     1.0
+    ],
+    "lift": 0.55,
+    "curl_up": 0.3,
+    "thickness": 0.007,
+    "messiness_deg": 7,
+    "twist_deg": 10
+   },
+   {
+    "name": "frange",
+    "count": 5,
+    "azimuth": [
+     -12,
+     50
+    ],
+    "elevation": [
+     58,
+     70
+    ],
+    "length": [
+     0.114,
+     0.142
+    ],
+    "width": [
+     0.04,
+     0.052
+    ],
+    "height": 0.004,
+    "gravity": 0.45,
+    "leave": [
+     0.55,
+     0.9
+    ],
+    "lift": 0.3,
+    "thickness": 0.007,
+    "messiness_deg": 7,
+    "twist_deg": 10
+   },
+   {
+    "name": "tempe_droite",
+    "count": 2,
+    "azimuth": [
+     -52,
+     -28
+    ],
+    "elevation": [
+     52,
+     62
+    ],
+    "length": [
+     0.085,
+     0.104
+    ],
+    "width": [
+     0.034,
+     0.042
+    ],
+    "height": 0.004,
+    "gravity": 1.0,
+    "leave": [
+     0.7,
+     1.0
+    ],
+    "lift": 0.3,
+    "curl_up": 0.2,
+    "thickness": 0.006,
+    "twist_deg": 10,
+    "messiness_deg": 7
+   },
+   {
+    "name": "dessus",
+    "count": 9,
+    "azimuth": [
+     -150,
+     150
+    ],
+    "elevation": [
+     66,
+     86
+    ],
+    "length": [
+     0.109,
+     0.133
+    ],
+    "width": [
+     0.04,
+     0.049
+    ],
+    "height": 0.005,
+    "gravity": 0.0,
+    "leave": [
+     0.62,
+     0.95
+    ],
+    "lift": 0.5,
+    "rise": 0.0,
+    "curl_up": 0.25,
+    "thickness": 0.007,
+    "messiness_deg": 7,
+    "twist_deg": 10,
+    "flow": [
+     0.6,
+     0.25,
+     -0.7
+    ],
+    "spread": 0.2,
+    "comb": 0.25
+   },
+   {
+    "name": "pointes",
+    "count": 4,
+    "azimuth": [
+     -320,
+     -40
+    ],
+    "elevation": [
+     35,
+     65
+    ],
+    "length": [
+     0.05,
+     0.065
+    ],
+    "width": [
+     0.012,
+     0.018
+    ],
+    "height": 0.008,
+    "gravity": 0.2,
+    "leave": [
+     0.15,
+     0.45
+    ],
+    "lift": 1.2,
+    "curl_up": 0.8,
+    "thickness": 0.004,
+    "messiness_deg": 7,
+    "twist_deg": 10,
+    "embed": 0.6
+   },
+   {
+    "name": "avant",
+    "count": 8,
+    "azimuth": [
+     -65,
+     65
+    ],
+    "elevation": [
+     36,
+     50
+    ],
+    "length": [
+     0.1,
+     0.12
+    ],
+    "width": [
+     0.04,
+     0.05
+    ],
+    "height": 0.003,
+    "gravity": 0.2,
+    "leave": [
+     0.5,
+     0.9
+    ],
+    "lift": 0.6,
+    "thickness": 0.007,
+    "messiness_deg": 7,
+    "twist_deg": 10,
+    "rise": 0.3,
+    "flow": [
+     0.6,
+     0.7,
+     -0.5
+    ],
+    "comb": 0.3
+   },
+   {
+    "name": "meche_front",
+    "count": 2,
+    "azimuth": [
+     -34,
+     -14
+    ],
+    "elevation": [
+     44,
+     52
+    ],
+    "length": [
+     0.1,
+     0.115
+    ],
+    "width": [
+     0.03,
+     0.036
+    ],
+    "height": 0.005,
+    "gravity": 0.9,
+    "leave": [
+     0.3,
+     0.7
+    ],
+    "lift": 0.3,
+    "thickness": 0.007,
+    "messiness_deg": 7,
+    "twist_deg": 10,
+    "rise": 0.1,
+    "flow": [
+     -0.4,
+     -1.0,
+     0.4
+    ],
+    "comb": 0.1,
+    "curl_up": 0.3
+   }
+  ],
+  "streaks": 0.04,
+  "edge_dark": 0.3,
+  "stack_step": 0.0012,
+  "groove_dark": 0.35,
+  "volume": [
+   [
+    -40,
+    0.005
+   ],
+   [
+    0,
+    0.008
+   ],
+   [
+    30,
+    0.012
+   ],
+   [
+    55,
+    0.017
+   ],
+   [
+    75,
+    0.021
+   ],
+   [
+    90,
+    0.023
+   ]
+  ],
+  "cap_ratio": 0.65,
+  "scalp_paint": {
+   "color": [
+    24,
+    21,
+    21
+   ],
+   "below_deg": 2.0,
+   "fade_deg": 4.0,
+   "light": 0.5,
+   "dark": 0.3
+  },
+  "compare": [
+   {
+    "image": "design/art/trellis/demain9_tpose_face.png",
+    "box": [
+     400,
+     150,
+     620,
+     370
+    ],
+    "yaw": 0
+   },
+   {
+    "image": "design/art/concepts/chr_demain_9_poses_v1.png",
+    "box": [
+     1345,
+     5,
+     1445,
+     105
+    ],
+    "yaw": -60
+   },
+   {
+    "image": "design/art/concepts/chr_demain_9_poses_v1.png",
+    "box": [
+     835,
+     5,
+     935,
+     105
+    ],
+    "yaw": 180
+   },
+   {
+    "image": "design/art/concepts/chr_demain_9_poses_v1.png",
+    "box": [
+     1830,
+     5,
+     1930,
+     105
+    ],
+    "yaw": 150
+   }
+  ]
+ },
+ "smooth_fill": {
+  "blend": 0.03,
+  "tone": 0.92,
+  "sample": [
+   0.02,
+   0.035,
+   -0.06,
+   -0.04
+  ]
+ },
+ "drop_dark": {
+  "value": 100,
+  "inner_x": 0.05,
+  "brow_above": 0.035,
+  "below": 0.09,
+  "gray_saturation": 0.15
+ }
+}

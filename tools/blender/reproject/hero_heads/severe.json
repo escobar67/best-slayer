@@ -1,0 +1,84 @@
+{
+ "_doc": "Nouvelle tête de Sévère (tools/blender/build_hero_head.py) : tête MakeHuman de femme jeune et mince, crâne rasé, visage de design/art/trellis/severe_tpose_face.png (planche design/art/concepts/chr_severe_poses_v1.png).",
+ "glb": "assets/models/characters/chr_severe_rig.glb",
+ "mesh": "Severe",
+ "head_bones": [
+  "Head"
+ ],
+ "neck_bone": "Neck",
+ "head_joint": "Head",
+ "eye_height": 1.851,
+ "scale": 0.98,
+ "neck_forward": 0.0926,
+ "makehuman": {
+  "targets": {
+   "caucasian-female-young": 1.0,
+   "universal-female-young-averagemuscle-minweight": 0.5,
+   "l-cheek-volume-decr": 0.4,
+   "r-cheek-volume-decr": 0.4,
+   "l-cheek-bones-incr": 0.4,
+   "r-cheek-bones-incr": 0.4,
+   "head-oval": 0.3
+  },
+  "cut_below_neck": 0.2
+ },
+ "reference": "design/art/trellis/severe_tpose_face.png",
+ "reference_face_box": [
+  470,
+  0,
+  650,
+  190
+ ],
+ "fit_smoothing": 30.0,
+ "fit": 0.5,
+ "eye_radius": 0.0112,
+ "eye_back": 0.0015,
+ "compare": [
+  {
+   "image": "design/art/trellis/severe_tpose_face.png",
+   "box": [
+    470,
+    0,
+    650,
+    190
+   ],
+   "yaw": 0
+  },
+  {
+   "image": "design/art/concepts/chr_severe_poses_v1.png",
+   "box": [
+    1335,
+    30,
+    1430,
+    125
+   ],
+   "yaw": -20
+  },
+  {
+   "image": "design/art/concepts/chr_severe_poses_v1.png",
+   "box": [
+    812,
+    30,
+    907,
+    125
+   ],
+   "yaw": 180
+  },
+  {
+   "image": "design/art/concepts/chr_severe_poses_v1.png",
+   "box": [
+    258,
+    30,
+    353,
+    125
+   ],
+   "yaw": 0
+  }
+ ],
+ "preview_extent": 0.32,
+ "smooth_fill": {
+  "blend": 0.03,
+  "tone": 0.8
+ },
+ "ear_islands": true
+}

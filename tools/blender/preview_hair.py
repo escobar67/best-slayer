@@ -41,20 +41,33 @@ def references(hc):
 
 def main(hero, folder):
     cfg = json.load(open(os.path.join(ROOT, "tools/blender/reproject/hero_heads", hero + ".json"), encoding="utf-8"))
-    hc = cfg["hair"]
+    hc = cfg.get("hair")              # tête sans cheveux (crâne rasé) : réglages d'aperçu au premier niveau
+    view = hc or cfg
     d = np.load(os.path.join(folder, hero + "_tete.npz"))
     atlas = cv2.imread(os.path.join(folder, hero + "_tete_albedo.png"))
     t0 = time.time()
+    if not hc:
+        renderer = Renderer(TILE)
+        renderer.load([(d["all_pos"], d["all_nrm"], d["all_uv"], d["all_tris"], atlas, {"spec": 0.08})])
+        focus = d["eye_pos"].mean(0) + np.array(view.get("preview_offset", [0.0, 0.02, -0.06]))
+        return finish(hero, folder, view, renderer, focus)
     rng = np.random.default_rng(hc.get("seed", 1))
-    (hp, hn, huv, ht), locks, skull = hair_locks.build(hc, d["pos"], d["nrm"], d["tris"], rng)
-    tex = hair_locks.texture(hc)
-    cv2.imwrite(os.path.join(folder, hero + "_cheveux_texture.png"), tex)
+    parts, locks, skull = hair_locks.layers(hc, d["pos"], d["nrm"], d["tris"], rng, d["uv"] if "uv" in d else None)
+    parts = [(name, m, atlas if tex is None else tex) for name, m, tex in parts]
+    for name, _, tex in parts:
+        if name != "Tete":
+            cv2.imwrite(os.path.join(folder, "%s_%s_texture.png" % (hero, name.lower())), tex)
     print("%s : %d mèches, %d triangles, %.1f s ; crâne : centre %s, rayons %s, bosse %.1f mm" % (
-        hero, len(locks), len(ht), time.time() - t0, np.round(skull.center, 3), np.round(skull.radii, 3), skull.bump * 1000))
+        hero, len(locks), sum(len(m[3]) for _, m, _ in parts), time.time() - t0, np.round(skull.center, 3),
+        np.round(skull.radii, 3), skull.bump * 1000))
     renderer = Renderer(TILE)
-    renderer.load([(d["all_pos"], d["all_nrm"], d["all_uv"], d["all_tris"], atlas, {"spec": 0.08}),
-                   (hp, hn, huv, ht, tex, {"spec": hc.get("preview_spec", 0.18), "spec_power": 18.0})])
+    renderer.load([(d["all_pos"], d["all_nrm"], d["all_uv"], d["all_tris"], atlas, {"spec": 0.08})]
+                  + [(*m, tex, {"spec": hc.get("preview_spec", 0.18), "spec_power": 18.0}) for _, m, tex in parts])
     focus = skull.center + np.array([0.0, hc.get("preview_lift", 0.01), 0.0])
+    finish(hero, folder, hc, renderer, focus)
+
+
+def finish(hero, folder, hc, renderer, focus):
     refs = references(hc)
     yaws = [y for y, _ in refs] or [0.0, 90.0, 180.0, -35.0]
     top = [t for _, t in refs]

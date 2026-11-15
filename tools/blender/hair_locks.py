@@ -231,10 +231,12 @@ def lock_mesh(locks, across=6, bulge=0.22, shell_normal=0.55, rng=None):
                 b0, b1 = a0 + ring, a1 + ring
                 tris.append((a0, b0, a1))
                 tris.append((a1, b0, b1))
+    if not pos:
+        return np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 2)), np.zeros((0, 3), np.int64)
     return np.array(pos), np.array(nrm), np.array(uv), np.array(tris, np.int64)
 
 
-def build(hc, head_pos, head_nrm, head_tris, rng):
+def build(hc, head_pos, head_nrm, head_tris, rng, with_cap=True):
     """Coiffure complète : (positions, normales, UV, triangles) et la liste des mèches."""
     center = np.array(hc["center"], float)
     skull = Skull(head_pos, head_nrm, center, hc["hairline_elev"])
@@ -254,34 +256,170 @@ def build(hc, head_pos, head_nrm, head_tris, rng):
             locks.append(grow(skull, comb, azim, elev, g, rng))
     mesh = lock_mesh(locks, across=hc.get("across", 6), bulge=hc.get("bulge", 0.22),
                      shell_normal=hc.get("shell_normal", 0.55), rng=rng)
+    if not with_cap:
+        return mesh, locks, skull
     cap = scalp_cap(hc, skull, head_pos, head_nrm, head_tris)
     return merge(mesh, cap), locks, skull
 
 
-def scalp_cap(hc, skull, pos, nrm, tris):
+def scalp_cap(hc, skull, pos, nrm, tris, uv=None):
     """Sous-couche sombre : le cuir chevelu décollé (rien de la peau ne se voit entre les mèches). UV dans la bande
-    sombre de la texture (v proche de la racine)."""
-    d = pos - skull.center
+    sombre de la texture (v proche de la racine). Naissance des cheveux mesurée depuis le centre de l'ellipsoïde, ou
+    depuis `center` du JSON si `cap_from_center` (comme la peinture du cuir chevelu : bords confondus)."""
+    origin = np.array(hc["center"], float) if hc.get("cap_from_center") else skull.center
+    d = pos - origin
     u = _unit(d)
     azim = np.degrees(np.arctan2(u[:, 0], u[:, 2]))
     elev = np.degrees(np.arcsin(np.clip(u[:, 1], -1, 1)))
     hairline = np.interp(np.abs(azim), [0, 40, 75, 110, 180], hc["hairline_elev"]) + hc.get("cap_inset_deg", 3)
-    inside = elev > hairline
-    sel = inside[tris].all(1)
+    inside = (elev > hairline) & (skull.height(pos) < hc.get("cap_max_height", 1.0))   # pas les oreilles
+    sel = inside[tris].any(1) if hc.get("cap_edge_any", False) else inside[tris].all(1)
     used = np.unique(tris[sel])
     remap = np.full(len(pos), -1, np.int64)
     remap[used] = np.arange(len(used))
-    edge = smoothstep(0, hc.get("cap_edge_deg", 8), elev[used] - hairline[used])
+    pos, nrm, tris = pos[used], nrm[used], remap[tris[sel]]
+    uv = uv[used] if uv is not None else np.zeros((len(pos), 2))
+    for _ in range(hc.get("cap_subdiv", 0)):      # silhouette lisse (le maillage de la tête est grossier là-haut)
+        pos, nrm, uv, tris = _subdivide(pos, nrm, uv, tris)
+    u = _unit(pos - origin)
+    azim = np.degrees(np.arctan2(u[:, 0], u[:, 2]))
+    elev = np.degrees(np.arcsin(np.clip(u[:, 1], -1, 1)))
+    hairline = np.interp(np.abs(azim), [0, 40, 75, 110, 180], hc["hairline_elev"]) + hc.get("cap_inset_deg", 3)
+    edge = smoothstep(0, hc.get("cap_edge_deg", 8), elev - hairline)
     # la sous-couche suit le volume (les creux entre les mèches restent peu profonds)
-    depth = np.maximum(hc.get("cap_offset", 0.006), skull.volume(pos[used]) * hc.get("cap_ratio", 0.6))
-    cap_pos = pos[used] + nrm[used] * (depth * edge)[:, None]
-    cap_uv = np.stack([(azim[used] / 360.0 + 0.5) * 6, np.full(len(used), 0.04)], 1)
-    return cap_pos, nrm[used], cap_uv, remap[tris[sel]]
+    depth = np.maximum(hc.get("cap_offset", 0.006), skull.volume(pos) * hc.get("cap_ratio", 0.6))
+    if hc.get("cap_bumps", 0.0):                   # touffes : la silhouette ondule un peu (pas une coque lisse)
+        depth = depth * (1 + hc["cap_bumps"] * np.tanh(streaks(azim, elev, *hc.get("cap_bump_cells", [9.0, 14.0]), seed=8)))
+    cap_pos = pos + nrm * (depth * edge)[:, None]
+    if hc.get("cap_uv") == "head":
+        # coupe courte peinte : la calotte reprend les UV de la tête et sa texture (touffes peintes par paint_tufts)
+        return cap_pos, nrm, uv, tris
+    used = np.arange(len(pos))
+    if hc.get("cap_uv") == "combed_back":
+        # coupe courte peignée en arrière : les stries de la texture suivent les méridiens qui vont du front à la
+        # nuque en passant par le sommet (pôles devant et derrière) ; v reste au milieu de la mèche (teinte égale)
+        rel = _unit(cap_pos - skull.center)
+        axis = _unit(np.array(hc.get("cap_axis", [0.0, 0.7, 1.0]), float))   # pôle avant (front, vers le haut)
+        side = _unit(np.cross([0.0, 1.0, 0.0], axis))
+        up = np.cross(axis, side)
+        around = np.arctan2(rel @ side, rel @ up)
+        along = np.arccos(np.clip(rel @ axis, -1, 1)) / np.pi
+        lo, hi = hc.get("cap_v", [0.48, 0.56])
+        cap_uv = np.stack([around / (2 * np.pi) * hc.get("cap_repeat", 10), lo + (hi - lo) * along], 1)
+        # couture de u (around = ±π) sous le crâne, pôle arrière sous la nuque : hors de la calotte
+    else:
+        cap_uv = np.stack([(azim / 360.0 + 0.5) * 6, np.full(len(pos), 0.04)], 1)
+    return cap_pos, nrm, cap_uv, tris
+
+
+def _subdivide(pos, nrm, uv, tris):
+    """Découpe chaque triangle en quatre (milieux des arêtes ; normales et UV interpolées)."""
+    edges = np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), 1)
+    uniq, inv = np.unique(edges, axis=0, return_inverse=True)
+    inv = inv.reshape(-1)
+    mid = len(pos) + inv.reshape(3, -1).T                  # milieux des arêtes 01, 12, 20 de chaque triangle
+    pos = np.vstack([pos, (pos[uniq[:, 0]] + pos[uniq[:, 1]]) / 2])
+    nrm = np.vstack([nrm, _unit(nrm[uniq[:, 0]] + nrm[uniq[:, 1]])])
+    uv = np.vstack([uv, (uv[uniq[:, 0]] + uv[uniq[:, 1]]) / 2])
+    a, b, c = tris.T
+    m01, m12, m20 = mid.T
+    tris = np.concatenate([np.stack([a, m01, m20], 1), np.stack([m01, b, m12], 1),
+                           np.stack([m20, m12, c], 1), np.stack([m01, m12, m20], 1)])
+    return pos, nrm, uv, tris
 
 
 def merge(a, b):
     return (np.vstack([a[0], b[0]]), np.vstack([a[1], b[1]]), np.vstack([a[2], b[2]]),
             np.vstack([a[3], b[3] + len(a[0])]))
+
+
+def streaks(azim_deg, elev_deg, across=2.5, along=18.0, seed=3):
+    """Bruit étiré le long des méridiens (cheveux courts peints sur le cuir chevelu, peignés vers l'arrière) : une
+    cellule fait `across` degrés d'azimut sur `along` degrés d'élévation. Deux octaves, valeurs centrées réduites."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros(len(azim_deg))
+    for octave, amp in [(1.0, 1.0), (0.45, 0.6)]:
+        ca, ce = across * octave, along * octave
+        na, ne = int(np.ceil(360 / ca)), int(np.ceil(200 / ce)) + 1
+        grid = rng.normal(0, 1, (na + 1, ne + 1))
+        grid[-1] = grid[0]
+        a = (np.asarray(azim_deg) + 180.0) / ca
+        e = np.clip((np.asarray(elev_deg) + 100.0) / ce, 0, ne - 1e-6)
+        i, j = np.floor(a).astype(int) % na, np.floor(e).astype(int)
+        fa, fe = a - np.floor(a), e - j
+        fa, fe = fa * fa * (3 - 2 * fa), fe * fe * (3 - 2 * fe)
+        top = grid[i, j] * (1 - fa) + grid[i + 1, j] * fa
+        bot = grid[i, j + 1] * (1 - fa) + grid[i + 1, j + 1] * fa
+        out += amp * (top * (1 - fe) + bot * fe)
+    return out / (out.std() + 1e-6)
+
+
+def layers(hc, head_pos, head_nrm, head_tris, rng, head_uv=None):
+    """Maillages de la coiffure avec leur texture : [(nom du matériau, (pos, nrm, uv, tris), image BGR ou None)].
+    Une seule couche (mèches + calotte) d'ordinaire ; coupe courte peinte (`cap_uv` = "head") : la calotte est une
+    couche à part qui prend la texture de la tête (image None)."""
+    painted = hc.get("cap_uv") == "head"
+    mesh, locks, skull = build(hc, head_pos, head_nrm, head_tris, rng, with_cap=not painted)
+    out = [("Cheveux", mesh, texture(hc))] if len(mesh[3]) else []
+    if painted:
+        out.append(("Tete", scalp_cap(hc, skull, head_pos, head_nrm, head_tris, head_uv), None))
+    return out, locks, skull
+
+
+def paint_tufts(hc, skull, p, n, seed=5):
+    """Couleurs BGR de cheveux courts en touffes peintes sur le cuir chevelu, aux points p (normales n) : des touffes
+    effilées semées sur le crâne (une tous les `spacing` m), chacune couchée dans le sens du peignage (s'éloigner de
+    l'épi, gravité plus forte vers le bas), racine sombre, milieu clair, stries fines ; les touffes proches de l'épi
+    recouvrent les suivantes (comme des cheveux peignés)."""
+    tc = hc["tufts"]
+    rng = np.random.default_rng(seed)
+    pal = {k: np.array(hc[k], np.float32)[::-1] for k in ["color_root", "color_mid", "color_light", "color_tip"]}
+    whorl = skull.at(*hc.get("whorl", [180.0, 70.0]))
+    # semis : un point au hasard par case d'une grille de pas `spacing` (bruit bleu grossier)
+    order = rng.permutation(len(p))
+    cell = np.floor(p[order] / tc.get("spacing", 0.011)).astype(np.int64)
+    _, first = np.unique(cell, axis=0, return_index=True)
+    pick = order[first]
+    c, cn = p[pick], _unit(n[pick])
+    rel = _unit(c - skull.center)
+    elev = np.degrees(np.arcsin(np.clip(rel[:, 1], -1, 1)))
+    g = np.interp(elev, *np.array(tc.get("gravity", [[-40, 0.9], [10, 0.6], [40, 0.2], [70, 0.0]]), float).T)
+    want = _unit(c - whorl) - UP * g[:, None]
+    f = _unit(want - cn * (want * cn).sum(1, keepdims=True))
+    tilt = np.radians(rng.normal(0, tc.get("tilt_deg", 10), len(c)))
+    f = _unit(f * np.cos(tilt)[:, None] + np.cross(cn, f) * np.sin(tilt)[:, None])
+    side = np.cross(cn, f)
+    m = len(c)
+    L = rng.uniform(*tc.get("length", [0.026, 0.034]), m).astype(np.float32)
+    W = rng.uniform(*tc.get("width", [0.014, 0.019]), m).astype(np.float32)
+    bright = rng.uniform(0.9, 1.08, m).astype(np.float32)
+    phase, freq = rng.uniform(0, 6.3, m), rng.uniform(7, 11, m)
+    key = np.linalg.norm(c - whorl, axis=1)             # loin de l'épi d'abord : les touffes d'amont recouvrent
+    k = tc.get("neighbours", 24)
+    dist, idx = cKDTree(c).query(p, k=k, distance_upper_bound=float(L.max() + W.max()))
+    valid = np.isfinite(dist)
+    idx = np.where(valid, idx, 0)
+    srt = np.argsort(-np.where(valid, key[idx], -1.0), axis=1)          # absents (clé −1) en dernier, alpha nul
+    idx, valid = np.take_along_axis(idx, srt, 1), np.take_along_axis(valid, srt, 1)
+    base = pal["color_root"] + (pal["color_mid"] - pal["color_root"]) * tc.get("gap", 0.35)
+    col = np.broadcast_to(base, p.shape).astype(np.float32).copy()
+    soft = tc.get("soft", 0.0006)
+    for j in range(k):
+        t_i = idx[:, j]
+        d = p - c[t_i]
+        a = (d * f[t_i]).sum(1) / L[t_i]
+        half = 0.5 * W[t_i] * (0.75 + 0.25 * smoothstep(0.0, 0.3, a)) * np.clip(1 - a, 0, 1) ** 0.6 + 1e-5
+        sx = (d * side[t_i]).sum(1) / half
+        alpha = np.clip((1 - np.abs(sx)) * half / soft, 0, 1) * (a > 0) * (a < 1) * smoothstep(0.0, 0.06, a) * valid[:, j]
+        t = np.clip(a, 0, 1)[:, None]
+        tone = pal["color_mid"] + (pal["color_light"] - pal["color_mid"]) * smoothstep(0.25, 0.7, t) * 0.8
+        tone = tone + (pal["color_tip"] - tone) * smoothstep(0.8, 1.0, t)
+        tone = tone * (0.72 + 0.28 * smoothstep(0.0, 0.35, t))          # racine dans l'ombre de la touffe d'amont
+        strands = 0.5 + 0.5 * np.sin(sx * freq[t_i] + phase[t_i] + 2 * t[:, 0])
+        tone = tone * (1 - tc.get("strands", 0.12) * strands[:, None])
+        tone = tone * (1 - tc.get("edge_dark", 0.3) * smoothstep(0.55, 1.0, np.abs(sx))[:, None]) * bright[t_i, None]
+        col += (tone - col) * alpha[:, None]
+    return col
 
 
 def texture(hc, size=(512, 1024)):

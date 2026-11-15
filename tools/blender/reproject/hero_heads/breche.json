@@ -1,0 +1,219 @@
+{
+ "_doc": "Nouvelle tête de Brèche (tools/blender/build_hero_head.py) : tête MakeHuman d'homme âgé, visage de design/art/trellis/breche_tpose_face.png, cheveux blancs très courts peignés en arrière (planche design/art/concepts/chr_breche_temporel_poses_v1.png).",
+ "glb": "assets/models/characters/chr_breche_rig.glb",
+ "mesh": "geometry_0.002",
+ "head_bones": [
+  "Head"
+ ],
+ "neck_bone": "Neck",
+ "head_joint": "Head",
+ "eye_height": 1.78,
+ "scale": 1.12,
+ "makehuman": {
+  "targets": {
+   "african-male-old": 0.55,
+   "caucasian-male-old": 0.45,
+   "chin-width-decr": -0.0
+  },
+  "cut_below_neck": 0.6
+ },
+ "reference": "design/art/trellis/breche_tpose_face.png",
+ "reference_face_box": [
+  420,
+  120,
+  620,
+  330
+ ],
+ "fit_smoothing": 30.0,
+ "fit": 0.5,
+ "eye_radius": 0.0121,
+ "eye_back": 0.0017,
+ "hair": {
+  "_doc": "Coupe militaire très courte, blanche, peignée en arrière (tools/blender/hair_locks.py). Azimut : 0 face, +90 sa gauche, ±180 nuque.",
+  "style": "locks",
+  "seed": 7,
+  "center": [
+   0.0,
+   1.79,
+   -0.01
+  ],
+  "hairline_elev": [
+   7,
+   0,
+   -6,
+   -16,
+   -44
+  ],
+  "whorl": [
+   0,
+   -15
+  ],
+  "sweep": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "sweep_front": 0.0,
+  "across": 6,
+  "bulge": 0.1,
+  "shell_normal": 0.85,
+  "cap_offset": 0.004,
+  "cap_inset_deg": 0,
+  "cap_ratio": 1.0,
+  "volume": [
+   [
+    -60,
+    0.002
+   ],
+   [
+    -20,
+    0.003
+   ],
+   [
+    10,
+    0.004
+   ],
+   [
+    40,
+    0.006
+   ],
+   [
+    70,
+    0.009
+   ],
+   [
+    90,
+    0.01
+   ]
+  ],
+  "stack_step": 0.0003,
+  "color_root": [
+   110,
+   100,
+   90
+  ],
+  "color_mid": [
+   196,
+   188,
+   176
+  ],
+  "color_light": [
+   240,
+   234,
+   222
+  ],
+  "color_tip": [
+   214,
+   207,
+   195
+  ],
+  "shine_at": 0.62,
+  "shine_width": 0.1,
+  "shine": 0.5,
+  "streaks": 0.06,
+  "edge_dark": 0.2,
+  "groove_dark": 0.3,
+  "preview_extent": 0.36,
+  "preview_lift": 0.0,
+  "groups": [],
+  "compare": [
+   {
+    "image": "design/art/trellis/breche_tpose_face.png",
+    "box": [
+     410,
+     110,
+     630,
+     330
+    ],
+    "yaw": 0
+   },
+   {
+    "image": "design/art/concepts/chr_breche_temporel_poses_v1.png",
+    "box": [
+     262,
+     25,
+     362,
+     125
+    ],
+    "yaw": -20
+   },
+   {
+    "image": "design/art/concepts/chr_breche_temporel_poses_v1.png",
+    "box": [
+     837,
+     25,
+     937,
+     125
+    ],
+    "yaw": 180
+   },
+   {
+    "image": "design/art/concepts/chr_breche_temporel_poses_v1.png",
+    "box": [
+     837,
+     25,
+     937,
+     125
+    ],
+    "yaw": 140
+   }
+  ],
+  "cap_uv": "head",
+  "cap_edge_deg": 5,
+  "cap_edge_any": false,
+  "scalp_paint": {
+   "color": [
+    150,
+    148,
+    144
+   ],
+   "below_deg": 1.5,
+   "fade_deg": 3.0
+  },
+  "cap_subdiv": 2,
+  "cap_bumps": 0.3,
+  "cap_bump_cells": [
+   9,
+   14
+  ],
+  "tufts": {
+   "spacing": 0.011,
+   "length": [
+    0.03,
+    0.04
+   ],
+   "width": [
+    0.016,
+    0.022
+   ],
+   "tilt_deg": 10,
+   "gap": 0.22,
+   "strands": 0.12,
+   "edge_dark": 0.45,
+   "gravity": [
+    [
+     -40,
+     0.9
+    ],
+    [
+     10,
+     0.6
+    ],
+    [
+     40,
+     0.2
+    ],
+    [
+     70,
+     0.0
+    ]
+   ]
+  },
+  "cap_from_center": true,
+  "cap_max_height": 0.012
+ },
+ "crown_squash": {
+  "amount": 0.14,
+  "from_above_eyes": 0.035
+ }
+}
