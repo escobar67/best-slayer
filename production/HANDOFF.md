@@ -12,6 +12,45 @@
 
 ## Fait
 
+- 2026-11-15 (Claude, branche `claude/2026-11-15-tete-breche`) : **têtes de Brèche, Sévère et Demain-9 refaites**
+  comme celle du Fantassin (tête MakeHuman CC0, visage de la planche `design/art/trellis/<héros>_tpose_face.png` recalé
+  trait par trait, globes oculaires), réglages `tools/blender/reproject/hero_heads/{breche,severe,demain_9}.json`.
+  **Brèche** : homme âgé (cibles `african-male-old` + `caucasian-male-old`, copiées de MPFB2 avec deux cibles
+  féminines dans `tools/blender/makehuman/targets/macrodetails/`), crâne tassé (`crown_squash`), **coupe courte en
+  touffes peintes** : `hair_locks.paint_tufts` sème des touffes effilées sur le cuir chevelu dans le sens du peignage
+  (vers l'arrière) et les peint dans la texture de la tête ; une calotte décollée (subdivisée, légèrement bosselée)
+  reprend cette texture (`hair.cap_uv` = "head", `tufts`). **Sévère** : crâne rasé, femme jeune et mince, arrière du
+  crâne d'une seule teinte de peau (`smooth_fill`) et **oreilles dans leurs propres cases UV** (`ear_islands` : en UV
+  sphériques elles recouvraient l'arrière du crâne, qui prenait leurs couleurs), cou raccourci sous le haut col
+  (`cut_below_neck` 0,2 : sinon une bavette rose sortait du col). Si `build_severe.py` est relancé, relancer ensuite
+  `build_hero_head.py severe`. **Demain-9** : jeune femme, cheveux noirs en mèches (réglages du Fantassin en miroir,
+  côtés plus longs, mèches avant et mèche sur le front), cheveux du dessin effacés des tempes (`drop_dark`).
+  Corrigé pour tous : couture UV de la nuque (les triangles à cheval étaient écrasés contre le bord : bande étirée).
+  Aperçu sans le jeu aussi pour une tête sans cheveux (`preview_hair.py severe <dossier>`). Captures :
+  `production/qa/evidence/tete-{breche-coiffure,severe-tete,demain_9-tete}.png`, planches
+  `heros-breche-planche*-coiffure-*`, `heros-{severe,demain_9}-planche*-tete-*`. Suite GdUnit4 verte (voir PR).
+  **Reste à voir** : crâne de Sévère un peu clair en jeu face au visage (`smooth_fill.tone`), petite tache sombre sous
+  l'oreille droite de Demain-9, coiffure de Demain-9 plus hirsute que le dessin ; ensuite le corps du Fantassin
+  (épaulière, cape).
+
+- 2026-11-14 soir (Claude, branche `claude/2026-11-14-tetes-blender`, PR #25 fusionnée) : têtes des héros refaites dans Blender
+  d'après les splash arts, sans IA payante. **Fantassin fait** (fusionné dans `main`) : tête MakeHuman (CC0, données dans
+  `tools/blender/makehuman/`, exclues de l'import Godot par `.gdignore`), visage de `chr_fantassin_face_trellis.png`
+  recalé trait par trait (validé par Juan David), globes oculaires, et **nouvelle coiffure** en grosses mèches peignées
+  (`tools/blender/hair_locks.py`) : frange balayée vers sa droite, couronne, côtés relevés, nuque, épis, sur un volume
+  de chevelure continu, d'après `design/art/f4-le-deserteur-v3-corruption.png` et les planches de dos et de profil
+  (l'essai précédent, ~280 petites mèches plantées au hasard, donnait un hérisson). Réglages :
+  `tools/blender/reproject/hero_heads/fantassin.json` (`hair.groups`). Aperçu des cheveux en 3 s sans le jeu :
+  `python3 tools/blender/preview_hair.py fantassin <dossier>` (après une construction ; rendu `gl_preview.py`, moderngl).
+  Reconstruire : `python3 tools/blender/build_hero_head.py fantassin <dossier> --source <GLB de main> --apply`
+  (partir du GLB de `main` d'avant la nouvelle tête, sinon la tête est ajoutée deux fois ; modèles de repères LBF et
+  Haar à télécharger dans `/tmp/sp/`, voir `align_faces.py`). Captures : `tools/qa/capture_tete.gd` →
+  `production/qa/evidence/tete-fantassin-coiffure.png`, planches d'animations `heros-fantassin-planche*-coiffure-*`.
+  **Reste à faire** : Brèche (cheveux blancs courts plaqués en arrière), Sévère (crâne rasé : visage seulement),
+  Demain-9 (carré noir court en désordre, marques blanches sur les joues) ; il faudra copier des cibles MakeHuman
+  féminines et âgées depuis MPFB2 (voir `tools/blender/makehuman/README.md`). Ensuite le corps du Fantassin (épaulière,
+  cape). `tools/blender/rebuild_head.py` est l'essai précédent, gardé car `build_hero_head.py` réutilise ses fonctions.
+
 - 2026-11-14 soir (Claude, branche `claude/2026-11-14-visages-jambes`, demande de Juan David avant l'alpha entre amis) :
   **visages recalés sur le relief** des 4 héros (les nez, yeux et bouches peints tombaient à côté du relief).
   `tools/blender/align_faces.py` (nouveau, + `glb_mesh.py`, réglages `tools/blender/reproject/faces/<héros>.json`) :
@@ -246,23 +285,13 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-11-14 soir → 15 (Claude, branche `claude/2026-11-14-tetes-blender`) : têtes des héros refaites dans Blender
-  d'après les splash arts, sans IA payante. **Fantassin fait** (fusionné dans `main`) : tête MakeHuman (CC0, données dans
-  `tools/blender/makehuman/`, exclues de l'import Godot par `.gdignore`), visage de `chr_fantassin_face_trellis.png`
-  recalé trait par trait (validé par Juan David), globes oculaires, et **nouvelle coiffure** en grosses mèches peignées
-  (`tools/blender/hair_locks.py`) : frange balayée vers sa droite, couronne, côtés relevés, nuque, épis, sur un volume
-  de chevelure continu, d'après `design/art/f4-le-deserteur-v3-corruption.png` et les planches de dos et de profil
-  (l'essai précédent, ~280 petites mèches plantées au hasard, donnait un hérisson). Réglages :
-  `tools/blender/reproject/hero_heads/fantassin.json` (`hair.groups`). Aperçu des cheveux en 3 s sans le jeu :
-  `python3 tools/blender/preview_hair.py fantassin <dossier>` (après une construction ; rendu `gl_preview.py`, moderngl).
-  Reconstruire : `python3 tools/blender/build_hero_head.py fantassin <dossier> --source <GLB de main> --apply`
+- Têtes des héros (Claude) : les quatre sont faites (voir « Fait », 2026-11-14 soir et 2026-11-15). Méthode pour
+  reconstruire une tête : `python3 tools/blender/build_hero_head.py <héros> <dossier> --source <GLB de main> --apply`
   (partir du GLB de `main` d'avant la nouvelle tête, sinon la tête est ajoutée deux fois ; modèles de repères LBF et
-  Haar à télécharger dans `/tmp/sp/`, voir `align_faces.py`). Captures : `tools/qa/capture_tete.gd` →
-  `production/qa/evidence/tete-fantassin-coiffure.png`, planches d'animations `heros-fantassin-planche*-coiffure-*`.
-  **Reste à faire** : Brèche (cheveux blancs courts plaqués en arrière), Sévère (crâne rasé : visage seulement),
-  Demain-9 (carré noir court en désordre, marques blanches sur les joues) ; il faudra copier des cibles MakeHuman
-  féminines et âgées depuis MPFB2 (voir `tools/blender/makehuman/README.md`). Ensuite le corps du Fantassin (épaulière,
-  cape). `tools/blender/rebuild_head.py` est l'essai précédent, gardé car `build_hero_head.py` réutilise ses fonctions.
+  Haar à télécharger dans `/tmp/sp/`, voir `align_faces.py`) ; aperçu en 3 s : `python3 tools/blender/preview_hair.py
+  <héros> <dossier>` ; capture en jeu : `tools/qa/capture_tete.gd -- <suffixe> <héros>`. Prochaine étape : le corps du
+  Fantassin (épaulière, cape). `tools/blender/rebuild_head.py` est l'essai précédent, gardé car `build_hero_head.py`
+  réutilise ses fonctions.
 - 2026-11-12 nuit (Claude, branche `claude/dev-2026-11-12`, partie de `claude/2026-11-12-severe-astrale`) : fin des epics MVP
   (Héros & compétences, Écran d'amélioration, Sons & musique, Profil, Menus & hub, HUD 006-007) puis systèmes Vertical Slice
   (mutateurs, événements, monnaies/méta, boss adaptatifs, tutoriel, arène procédurale).
