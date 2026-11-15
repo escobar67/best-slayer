@@ -2,6 +2,8 @@ extends CanvasLayer
 ## Menu pause (GDD Menus & hub R7, R8) : Échap ouvre/ferme.
 ## Solo : le jeu est figé. Reprendre · Options (volumes, secousse) · Abandonner (= défaite) · Quitter.
 ## Les options sont gardées dans user://settings.cfg.
+## Tutoriel (`tutorial_mode`, 2026-11-15) : Reprendre · Retour à l'accueil (avec confirmation) · Options ; ni
+## suspension, ni abandon, ni retour au hub.
 
 const OptionsMenu := preload("res://src/ui/options_menu.gd")
 
@@ -15,6 +17,11 @@ var _confirm: VBoxContainer
 var _open := false
 var _paused_by_me := false
 var _suspend_button: Button
+## Vrai dans le tutoriel : le menu n'offre que Reprendre, Retour à l'accueil et Options.
+var tutorial_mode := false
+## Boutons propres à une partie (masqués dans le tutoriel) et bouton « Retour à l'accueil » (tutoriel seulement).
+var _match_buttons: Array[Button] = []
+var _home_button: Button
 
 
 func _ready() -> void:
@@ -50,6 +57,9 @@ func open() -> void:
 	var can := wave_manager != null and bool(wave_manager.call("can_suspend"))
 	_suspend_button.disabled = not can
 	_suspend_button.text = tr("pause.suspend") if can else tr("pause.suspend_later")
+	for b in _match_buttons:
+		b.visible = not tutorial_mode
+	_home_button.visible = tutorial_mode
 	_paused_by_me = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -91,17 +101,26 @@ func _build() -> void:
 	_suspend_button.add_theme_font_size_override("font_size", 28)
 	_suspend_button.pressed.connect(_suspend)
 	_main.add_child(_suspend_button)
+	_match_buttons.append(_suspend_button)
+	# Tutoriel : retour à l'écran d'accueil, après confirmation (rien n'est perdu, mais on quitte l'entraînement)
+	_home_button = _button(_main, tr("pause.back_home"), func() -> void:
+		var d: Control = ConfirmDialog.ask(_root, tr("pause.home_confirm"), tr("pause.home_yes"), tr("pause.abandon_no"))
+		d.connect("confirmed", func() -> void:
+			close()
+			get_tree().paused = false
+			get_tree().change_scene_to_file("res://src/ui/main_menu.tscn")))
+	_home_button.visible = false
 	_button(_main, tr("pause.options"), func() -> void: _show(_options))
-	_button(_main, tr("pause.abandon"), func() -> void: _show(_confirm))
+	_match_buttons.append(_button(_main, tr("pause.abandon"), func() -> void: _show(_confirm)))
 	# CA-06 : tout abandon demande confirmation, y compris le retour au hub
-	_button(_main, tr("pause.back_to_hub"), func() -> void:
+	_match_buttons.append(_button(_main, tr("pause.back_to_hub"), func() -> void:
 		var d: Control = ConfirmDialog.ask(_root, tr("pause.hub_confirm"),
 				tr("pause.hub_yes"), tr("pause.abandon_no"))
 		d.connect("confirmed", func() -> void:
 			_abandon()
 			get_tree().paused = false
-			get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")))
-	_button(_main, tr("pause.quit"), func() -> void: get_tree().quit())
+			get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn"))))
+	_match_buttons.append(_button(_main, tr("pause.quit"), func() -> void: get_tree().quit()))
 	_options = OptionsMenu.new()
 	stack.add_child(_options)
 	_options.closed.connect(func() -> void: _show(_main))
@@ -128,13 +147,14 @@ func _panel(parent: Control, title: String) -> VBoxContainer:
 	return box
 
 
-func _button(parent: Control, text: String, action: Callable) -> void:
+func _button(parent: Control, text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(420, 52)
 	b.add_theme_font_size_override("font_size", 28)
 	b.pressed.connect(action)
 	parent.add_child(b)
+	return b
 
 
 func _abandon() -> void:

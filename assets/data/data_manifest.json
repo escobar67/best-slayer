@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"data_version": 15,
+	"data_version": 16,
 	"files": {
 		"arena_waves": "arena_waves.json",
 		"loot_items": "loot_items.json",
@@ -23,7 +23,8 @@
 		"mutators": "mutators.json",
 		"events": "events.json",
 		"forge": "forge.json",
-		"arena_layout": "arena_layout.json"
+		"arena_layout": "arena_layout.json",
+		"tutorial": "tutorial.json"
 	},
 	"required": {
 		"arena_waves": {
@@ -46,6 +47,12 @@
 		},
 		"stats": {
 			"stats": "dictionary"
+		},
+		"tutorial": {
+			"checklist": "array",
+			"keys": "array",
+			"dummies": "array",
+			"forge": "array"
 		},
 		"forge": {
 			"max_rank": "integer",

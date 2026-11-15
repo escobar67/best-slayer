@@ -2,11 +2,14 @@ extends Control
 ## Menu principal (GDD Menus & hub — première version 2D, le hub 3D viendra ensuite).
 ## « Lancer une partie » ouvre l'écran de lancement : héros, mode (Partie complète · Tranche rapide), difficulté
 ## (Normal · Difficile · Cauchemar, `arena_waves.json` → difficulties) et graine facultative (code BS-… ou texte libre),
-## puis « Lancer ». Aussi : reprise d'une partie suspendue, hub, statistiques du profil, options, quitter.
+## puis « Lancer ». Écran d'accueil (2026-11-15) : « Reprendre la partie » en tête s'il y a une partie suspendue
+## (ADR-0009, ADR-0011), puis Tutoriel, Lancer une partie, Options, Quitter ; le hub et la Cour des Astres Morts
+## restent accessibles par une ligne secondaire plus discrète.
 
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const SeedCode := preload("res://src/core/seed_code.gd")
 const ARENA := "res://src/levels/arena/arena.tscn"
+const TUTORIAL := "res://src/levels/tutorial/tutorial.tscn"
 const GameData := preload("res://src/core/game_data.gd")
 const LaunchModel := preload("res://src/core/launch_model.gd")
 const MetaModel := preload("res://src/core/meta_model.gd")
@@ -15,6 +18,7 @@ const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const ObsidianShard := preload("res://src/vfx/obsidian_shard.gd")
 
 var _resume_button: Button
+var _tutorial_button: Button
 const OptionsMenu := preload("res://src/ui/options_menu.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const ROSTER_CONCEPT := preload("res://assets/ui/roster/roster_eres_faille.png")
@@ -93,23 +97,30 @@ func _ready() -> void:
 		var info: Dictionary = ProfileService.suspend_info()
 		_resume_button = _button(LaunchModel.resume_label(info), _resume)
 		box.add_child(_resume_button)
+	_tutorial_button = _button(tr("menu.tutorial"), func() -> void: get_tree().change_scene_to_file(TUTORIAL))
+	_tutorial_button.name = "TutorialButton"
+	box.add_child(_tutorial_button)
 	# « Lancer une partie » : le héros, le mode et la difficulté se choisissent ensuite, sur un seul écran
 	_hero_button = _button(tr("menu.new_game"), _open_launch)
 	box.add_child(_hero_button)
-	box.add_child(_button("Entrer dans le hub", func() -> void: get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")))
-	box.add_child(_button("Explorer la Cour des Astres Morts", func() -> void:
-		get_tree().change_scene_to_file("res://src/levels/astres_morts/cour_des_astres_morts.tscn")))
-	var bottom_row := HBoxContainer.new()
-	bottom_row.add_theme_constant_override("separation", 8)
-	for b: Button in [_button("Options", func() -> void:
+	box.add_child(_button(tr("pause.options"), func() -> void:
 			_main_box.visible = false
 			_options.visible = true
-			_options.focus_first()),
-			_button("Quitter", func() -> void: get_tree().quit())]:
-		b.custom_minimum_size.x = 0
+			_options.focus_first()))
+	box.add_child(_button(tr("pause.quit"), func() -> void: get_tree().quit()))
+	# Ligne secondaire : le hub (records, vestiaire, maîtrise) et la Cour des Astres Morts, plus discrets
+	var extra_row := HBoxContainer.new()
+	extra_row.name = "ExtraRow"
+	extra_row.add_theme_constant_override("separation", 8)
+	for b: Button in [_button(tr("menu.hub"), func() -> void: get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")),
+			_button(tr("menu.court"), func() -> void:
+				get_tree().change_scene_to_file("res://src/levels/astres_morts/cour_des_astres_morts.tscn"))]:
+		b.custom_minimum_size = Vector2(0, 38)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bottom_row.add_child(b)
-	box.add_child(bottom_row)
+		b.add_theme_font_size_override("font_size", 15)
+		b.modulate = Color(1, 1, 1, 0.8)
+		extra_row.add_child(b)
+	box.add_child(extra_row)
 	box.add_child(_spacer(4))
 	_stats = _label("", 14, Color(0.75, 0.78, 0.84))
 	_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -125,7 +136,7 @@ func _ready() -> void:
 	_main_box.visibility_changed.connect(relayout)
 	_roster_panel.visibility_changed.connect(relayout)
 	# CA-02 : « Reprendre la partie » (s'il existe) a le focus à l'ouverture (navigation manette)
-	(_resume_button if _resume_button != null else _hero_button).grab_focus.call_deferred()
+	(_resume_button if _resume_button != null else _tutorial_button).grab_focus.call_deferred()
 
 
 func _build_roster_panel(center: CenterContainer) -> void:

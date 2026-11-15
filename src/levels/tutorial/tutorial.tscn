@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/levels/tutorial/tutorial.gd" id="1_tuto"]
+
+[node name="Tutorial" type="Node3D"]
+script = ExtResource("1_tuto")

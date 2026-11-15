@@ -81,3 +81,13 @@ Checklist en coin du hub ; bulles en bas d'écran ; échelle de texte dans Optio
 2. Quelle part de l'accessibilité complète avancer dans la VS (taille de texte, daltonisme) ?
 3. Assistance à la visée : compatible avec le pilier « skill décide » ?
 4. Langues cibles de la localisation (au-delà du français) ?
+
+## Implémentation (2026-11-15, tâche de nuit)
+- Scène `src/levels/tutorial/tutorial.tscn` (hérite du hub : même atelier, même héros, aucun dégât subi), ouverte
+  par « Tutoriel » sur l'écran d'accueil. Écart assumé avec R1 : sept actions au lieu de cinq (se déplacer, sauter,
+  dash, frapper un mannequin, finir un combo sur un mannequin, compétence, ultime), communes à tous les héros ;
+  réglages dans `assets/data/tutorial.json`, logique dans `tutorial_model.gd`.
+- Panneau de touches (suit le remappage, R3), « Échap : menu » permanent, menu Échap sans abandon (Reprendre,
+  Retour à l'accueil avec confirmation, Options), Vestiaire (changer de héros recharge la checklist), Enclume
+  (explication de la forge).
+- Pas encore fait : état `Terminé` stocké au profil, Coach Bot-7, bulles de première partie (R4).

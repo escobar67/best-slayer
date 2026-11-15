@@ -38,7 +38,11 @@ const PLATE_WIDTH := 1440.0
 const LONG_VALUE := 24
 
 var server: Node
-var _wallet: Label
+## Bandeau « Forge ouverte entre les vagues » sous la bourse (2026-11-15 : l'ancien rappel gris clair de 15 px
+## passait inaperçu). Visible seulement quand le Forgeron peut être utilisé.
+var _wallet: PanelContainer
+var _notice_key: Label
+var _was_available := false
 var _purse: PanelContainer
 var _bar: WalletBar
 var _panel: ColorRect
@@ -84,14 +88,13 @@ func _ready() -> void:
 	_bar.name = "WalletBar"
 	_bar.server = server
 	_purse.add_child(_bar)
-	_wallet = _label("", 15, UiTheme.TEXT)
+	_wallet = _build_notice()
 	add_child(_wallet)
+	_wallet.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_wallet.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_wallet.offset_left = -420
+	_wallet.offset_left = -24
 	_wallet.offset_right = -24
 	_wallet.offset_top = 66
-	_wallet.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
 	server.forge_changed.connect(_refresh)
 	server.phase_changed.connect(func(_phase: int) -> void: _refresh())
@@ -417,6 +420,50 @@ func _build_footer(box: VBoxContainer) -> void:
 	footer.add_child(_close_button)
 
 
+## Bandeau compact et contrasté : plaque sombre liserée d'or, titre en Oxanium doré, touche en blanc.
+func _build_notice() -> PanelContainer:
+	var plate := PanelContainer.new()
+	plate.name = "ForgeNotice"
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(UiTheme.INK, 0.88)
+	sb.border_color = Color(UiTheme.GOLD, 0.9)
+	sb.set_border_width_all(2)
+	sb.border_width_left = 5
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 8
+	plate.add_theme_stylebox_override("panel", sb)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_child(box)
+	var title := _label(tr("forge.available"), 20, UiTheme.GOLD)
+	title.name = "NoticeTitle"
+	title.add_theme_font_override("font", UiTheme.tech_font())
+	title.add_theme_constant_override("outline_size", 3)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	box.add_child(title)
+	_notice_key = _label("", 20, Color.WHITE)
+	_notice_key.name = "NoticeKey"
+	_notice_key.add_theme_font_override("font", UiTheme.number_font())
+	_notice_key.add_theme_constant_override("outline_size", 3)
+	_notice_key.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	box.add_child(_notice_key)
+	return plate
+
+
+## Le bandeau s'allume (bref éclat) quand la forge ouvre : on le remarque sans qu'il clignote ensuite.
+func _pulse_notice() -> void:
+	if not is_inside_tree():
+		return
+	_wallet.modulate = Color(1.8, 1.6, 1.1)
+	var t := create_tween()
+	t.tween_property(_wallet, "modulate", Color.WHITE, 0.6)
+
+
 # --- Mise à jour ----------------------------------------------------------------------------------------------------
 
 func _refresh() -> void:
@@ -428,7 +475,12 @@ func _refresh() -> void:
 	_purse.visible = _wallet.visible
 	_bar.refresh()
 	_wallet.offset_top = _purse.get_combined_minimum_size().y + 6.0   # sous la bourse, même à deux lignes
-	_wallet.text = tr("forge.prompt") % [kb, pad] if available else ""
+	_notice_key.text = tr("forge.available_key") % [kb, pad]
+	_wallet.visible = _wallet.visible and available
+	# Éclat seulement à l'ouverture de la forge (pas à chaque fermeture de l'écran pendant la même pause)
+	if available and not _was_available:
+		_pulse_notice()
+	_was_available = available
 	if not _panel.visible:
 		return
 	_screen_bar.refresh()
