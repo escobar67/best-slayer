@@ -669,8 +669,13 @@ class EscapeCatcher extends Node:
 		process_mode = Node.PROCESS_MODE_ALWAYS
 
 	func _input(event: InputEvent) -> void:
-		if event.is_action_pressed("ui_cancel") and bool(on_cancel.call()):
-			get_viewport().set_input_as_handled()
+		if not event.is_action_pressed("ui_cancel"):
+			return
+		# fenêtre lue avant l'appel : revenir au titre retire le hub de l'arbre (audit 2026-11-15 : erreur de script
+		# « set_input_as_handled on a null value » à chaque retour au titre par Échap)
+		var viewport := get_viewport()
+		if bool(on_cancel.call()) and viewport != null:
+			viewport.set_input_as_handled()
 
 
 func _launch(mode: String) -> void:
