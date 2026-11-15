@@ -54,10 +54,6 @@ func _build_ui() -> void:
 	_ui.process_mode = Node.PROCESS_MODE_ALWAYS
 	_ui.layer = 15
 	add_child(_ui)
-	_panels["wardrobe"] = _make_locker_panel()
-	_panels["forge"] = _make_forge_panel()
-	for p: Control in _panels.values():
-		p.visible = false
 	# Haut gauche : indication permanente, puis la checklist
 	var left := VBoxContainer.new()
 	left.name = "TutorialLeft"
@@ -143,6 +139,11 @@ func _build_ui() -> void:
 	_done_banner.offset_top = 150.0
 	_done_banner.offset_bottom = 240.0
 	_done_banner.hide()
+	# Panneaux des stations, ajoutés en dernier : ils passent devant la checklist et le panneau de touches
+	_panels["wardrobe"] = _make_locker_panel()
+	_panels["forge"] = _make_forge_panel()
+	for p: Control in _panels.values():
+		p.visible = false
 	# Menu Échap (mode tutoriel)
 	pause_menu = PauseMenu.new()
 	pause_menu.name = "PauseMenu"
