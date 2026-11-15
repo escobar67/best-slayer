@@ -26,10 +26,11 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_key_label = Label.new()
 	_key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_key_label.add_theme_font_size_override("font_size", 12)
+	_key_label.theme_type_variation = &"TechLabel"   # touche : libellé court technique (Oxanium)
+	_key_label.add_theme_font_size_override("font_size", 13)
 	_key_label.add_theme_color_override("font_color", Color(0.92, 0.92, 0.95))
 	_key_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	_key_label.add_theme_constant_override("outline_size", 4)
+	_key_label.add_theme_constant_override("outline_size", 3)
 	_key_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_key_label.position = Vector2(-14.0, SIZE)
 	_key_label.size = Vector2(SIZE + 28.0, 18.0)

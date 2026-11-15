@@ -14,7 +14,7 @@ const CARD_SIZE := Vector2(330, 380)
 const TEXT_WIDTH := 262.0
 ## Tailles en pixels de la fenêtre de base 1152×648 (étirée ×1,67 à 1080p) : 13 → ~22 px, 17 → ~28 px à 1080p (R9 : ≥ 18 px)
 const BODY := 13
-const NAME_SIZE := 17
+const NAME_SIZE := 24
 const BETTER := Color(0.55, 1.0, 0.6)
 const WORSE := Color(1.0, 0.5, 0.45)
 const NEUTRAL := Color(0.76, 0.76, 0.80)
@@ -136,10 +136,11 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable)
 
 	var rarity_line := label("[%d]  %s  %s" % [index + 1, rank_pips(rank), str(info.get("label", rarity)).to_upper()], BODY, color)
 	rarity_line.name = "Rarity"
+	rarity_line.add_theme_font_override("font", UiTheme.tech_font())
 	box.add_child(rarity_line)
 	var item_name := label(str(item.get("name", "?")), NAME_SIZE, Color.WHITE)
 	item_name.name = "Name"
-	item_name.add_theme_font_override("font", UiTheme.display_font())
+	item_name.add_theme_font_override("font", UiTheme.title_font())
 	box.add_child(item_name)
 	if unique:
 		box.add_child(label("Objet généré", BODY, UiTheme.GOLD))

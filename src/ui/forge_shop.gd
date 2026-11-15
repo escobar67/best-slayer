@@ -144,9 +144,8 @@ func _close() -> void:
 # --- Construction ---------------------------------------------------------------------------------------------------
 
 func _build() -> void:
-	_strong_font = FontVariation.new()
-	_strong_font.base_font = UiTheme.build().default_font
-	_strong_font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 650}
+	# Boutons, badges et valeurs « avant → après » : chiffres Oxanium gras, de même largeur (typographie 2026-11-15)
+	_strong_font = UiTheme.number_font() as FontVariation
 	_panel = ColorRect.new()
 	_panel.color = Color(0.04, 0.03, 0.05, 0.92)
 	add_child(_panel)
@@ -233,7 +232,7 @@ func _build_steps(box: VBoxContainer) -> void:
 		step.add_theme_constant_override("separation", 10)
 		steps.add_child(step)
 		var number := _label(str(i + 1), SIZE_STEP + 4, UiTheme.ACCENT)
-		number.add_theme_font_override("font", UiTheme.display_font())
+		number.add_theme_font_override("font", UiTheme.number_font())
 		step.add_child(number)
 		step.add_child(_label(tr(keys[i]), SIZE_STEP, UiTheme.TEXT))
 
@@ -248,7 +247,7 @@ func _build_track_card(row: HBoxContainer, track: Dictionary) -> Label:
 	var content := card.get_child(0).get_child(0) as VBoxContainer
 	content.add_theme_constant_override("separation", 6)
 	var name_label := _label(str(track.get("label", id)), SIZE_TRACK_NAME, UiTheme.TEXT)
-	name_label.add_theme_font_override("font", UiTheme.display_font())
+	name_label.add_theme_font_override("font", UiTheme.tech_font())
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(name_label)
@@ -299,7 +298,7 @@ func _build_track_card(row: HBoxContainer, track: Dictionary) -> Label:
 ## Noms de voie sur une ligne quand c'est possible : taille commune réduite au besoin (26 → 22 px), sinon deux
 ## lignes pour les trois cartes. Les effets restent ainsi alignés d'une carte à l'autre.
 func _align_names(names: Array[Label], width: float) -> void:
-	var font := UiTheme.display_font()
+	var font := UiTheme.tech_font()
 	var size := SIZE_TRACK_NAME
 	var lines := 1
 	while true:
@@ -329,7 +328,7 @@ func _build_mutations(box: VBoxContainer) -> void:
 	head.add_theme_constant_override("separation", 18)
 	section.add_child(head)
 	var title := _label(tr("forge.mutations_header"), SIZE_SECTION, UiTheme.TEXT)
-	title.add_theme_font_override("font", UiTheme.display_font())
+	title.add_theme_font_override("font", UiTheme.title_font())
 	head.add_child(title)
 	_mutation_lock = _label("", SIZE_SMALL + 1, UiTheme.TEXT_DIM)
 	_mutation_lock.name = "MutationLock"
@@ -358,7 +357,7 @@ func _mutation_card(branch: String) -> Button:
 	var entry: Dictionary = ((RunForge.config().get("mutations", {}) as Dictionary).get("list", {}) as Dictionary) \
 		.get(branch, {})
 	var name_label := _label(str(entry.get("label", branch)), SIZE_SECTION - 2, UiTheme.TEXT)
-	name_label.add_theme_font_override("font", UiTheme.display_font())
+	name_label.add_theme_font_override("font", UiTheme.tech_font())
 	text.add_child(name_label)
 	var effects := VBoxContainer.new()
 	effects.name = "Effects"
@@ -558,10 +557,11 @@ func _fill_effects(box: VBoxContainer, item_stats: Dictionary, centered: bool, c
 			size = SIZE_SMALL + 2
 		values.add_theme_font_size_override("normal_font_size", size)
 		values.add_theme_font_size_override("bold_font_size", size)
+		values.add_theme_font_override("normal_font", UiTheme.tech_font())
 		values.add_theme_font_override("bold_font", _strong_font)
 		values.add_theme_color_override("default_color", UiTheme.TEXT)
 		values.add_theme_color_override("font_outline_color", Color.BLACK)
-		values.add_theme_constant_override("outline_size", 5)
+		values.add_theme_constant_override("outline_size", 3)
 		var gap := "  "
 		var after := "[b][color=#" + BETTER.to_html(false) + "]" + _bb(str(parts["after"])) + "[/color][/b]"
 		var line := _bb(str(parts["before"])) + gap + "[color=#" + UiTheme.TEXT_DIM.to_html(false) + "]→[/color]" \
@@ -678,7 +678,7 @@ func _card(parent: Control, card_name: String, pad_y := 14) -> PanelContainer:
 	return card
 
 
-## Bouton d'achat : texte du corps (pas de petites capitales), demi-gras, assez haut pour la manette.
+## Bouton d'achat : Oxanium gras (chiffres du prix stables), assez haut pour la manette.
 func _action_button(parent: VBoxContainer, action: Callable) -> Button:
 	var button := Button.new()
 	button.custom_minimum_size.y = 50

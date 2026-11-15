@@ -210,23 +210,23 @@ func _layout_scene_nodes() -> void:
 	_trail_rect.offset_top = 1.0
 	_trail_rect.offset_bottom = -1.0
 	_trail_rect.visible = false
-	health_label.add_theme_font_override("font", UiTheme.display_font())
-	health_label.add_theme_font_size_override("font_size", 15)
+	health_label.add_theme_font_override("font", UiTheme.number_font())
+	health_label.add_theme_font_size_override("font_size", 16)
 	health_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	health_label.add_theme_constant_override("outline_size", 5)
+	health_label.add_theme_constant_override("outline_size", 4)
 	place(xp_bar, Control.PRESET_CENTER_BOTTOM, -150.0, -36.0, 250.0, -30.0)
 	place(level_label, Control.PRESET_CENTER_BOTTOM, -250.0, -46.0, -160.0, -20.0)
 	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	level_label.add_theme_color_override("font_color", UiTheme.TEXT)
-	level_label.add_theme_font_override("font", UiTheme.display_font())
+	level_label.add_theme_font_override("font", UiTheme.tech_font())
 	level_label.add_theme_font_size_override("font_size", 15)
 	level_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	level_label.add_theme_constant_override("outline_size", 4)
 	# Haut centre : numéro de vague (temps restant et chrono dessous, voir hud_extra.gd)
 	_plate_behind("WavePlate", Control.PRESET_CENTER_TOP, -250.0, 4.0, 250.0, 72.0)
 	place(wave_label, Control.PRESET_CENTER_TOP, -260.0, 10.0, 260.0, 40.0)
-	wave_label.theme_type_variation = &"HeaderLabel"
+	wave_label.theme_type_variation = &"TechLabel"
 	wave_label.add_theme_font_size_override("font_size", 22)
 	banner.theme_type_variation = &"TitleLabel"
 	banner.add_theme_font_size_override("font_size", 84)
@@ -243,10 +243,10 @@ func _layout_scene_nodes() -> void:
 	_plate_behind("KillsPlate", Control.PRESET_TOP_LEFT, 8.0, 4.0, 230.0, 60.0)
 	place(kills_label, Control.PRESET_TOP_LEFT, 40.0, 16.0, 220.0, 48.0)
 	kills_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	kills_label.add_theme_font_override("font", UiTheme.display_font())
+	kills_label.add_theme_font_override("font", UiTheme.number_font())
 	kills_label.add_theme_font_size_override("font_size", 20)
 	kills_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	kills_label.add_theme_constant_override("outline_size", 5)
+	kills_label.add_theme_constant_override("outline_size", 4)
 	# Barres de recharge et liste d'objets en texte : remplacées par les icônes et le tableau de bord (Tab)
 	for n in ["DashLabel", "DashBar", "SkillBar"]:
 		var c := get_node_or_null(n) as CanvasItem

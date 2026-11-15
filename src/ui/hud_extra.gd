@@ -73,6 +73,7 @@ func _build() -> void:
 	add_child(_streak_label)
 	# Haut centre, sous le numéro de vague : temps restant de la vague · chrono de partie
 	_clock = _label("0:00", 16, Color(0.9, 0.9, 0.95))
+	_clock.add_theme_font_override("font", UiTheme.number_font())   # chronomètre : chiffres de même largeur
 	_place(_clock, Control.PRESET_CENTER_TOP, -200.0, 42.0, 200.0, 64.0)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_clock)
@@ -102,10 +103,11 @@ func _build() -> void:
 	_boss_box = VBoxContainer.new()
 	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_box.add_theme_constant_override("separation", 3)
-	_place(_boss_box, Control.PRESET_CENTER_TOP, -300.0, 8.0, 300.0, 90.0)
+	_place(_boss_box, Control.PRESET_CENTER_TOP, -300.0, 8.0, 300.0, 100.0)
 	_boss_box.visible = false
 	add_child(_boss_box)
-	_boss_name = _label("", 22, Color(1, 0.85, 0.6))
+	_boss_name = _label("", 30, Color(1, 0.85, 0.6))
+	_boss_name.add_theme_font_override("font", UiTheme.title_font())   # nom de boss : caractère occulte
 	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_box.add_child(_boss_name)
 	_boss_bar = _bar(Color(0.85, 0.15, 0.12))
@@ -148,14 +150,13 @@ func _bar(color: Color) -> ProgressBar:
 func _label(text: String, size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.text = text
-	# Gros libellés (vies, boss, alertes) en police d'affichage, petits textes en police de lecture
+	# Gros libellés (vies, alertes) en chiffres Oxanium, stables en mouvement ; petits textes en police de lecture
 	if size >= 20:
-		l.add_theme_font_override("font", UiTheme.display_font())
-		size = roundi(size * 0.95)
+		l.add_theme_font_override("font", UiTheme.number_font())
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_constant_override("outline_size", 4)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 

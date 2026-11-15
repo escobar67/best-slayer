@@ -12,6 +12,17 @@
 
 ## Fait
 
+- 2026-11-15 nuit (Claude, branche `claude/dev-2026-11-15-typographie`, mission 1) : **typographie « occulte futuriste »**.
+  Pirata One (titres, noms de boss, annonces), Oxanium (boutons, onglets, libellés courts, chiffres de dégâts, ressources,
+  chronomètre, compteurs), Inter (descriptions, statistiques ; chiffres tabulaires). Polices : `src/core/ui_fonts.gd`,
+  réparties par `src/ui/ui_theme.gd` (`title_font()`, `tech_font()`, `number_font()`, variations `TechLabel`,
+  `NumberLabel`) ; `display_font()` supprimé. Cinzel et Bebas Neue retirées (plus aucune référence). Licences OFL dans
+  `assets/ui/fonts/*-OFL.txt`, crédits `assets/ui/fonts/CREDITS.md`, art bible mise à jour. Écrans touchés : accueil,
+  sélection des héros, augments, forge, pause, options, fins, HUD (barre de boss, chronomètre, compteurs), chiffres de
+  dégâts 3D. Captures `production/qa/evidence/typo-*-{avant,apres}-{1920x1080,1600x900}.png`
+  (`tools/qa/capture_typographie.gd -- <étiquette>`). Test `tests/unit/ui/ui_theme_fonts_test.gd`. Suite 1 212 / 1 212.
+  Prochaine étape : avis de Juan David sur Pirata One en majuscules (titres « NOUVELLE PARTIE », « PAUSE »).
+
 - 2026-11-15 (Claude, branche `claude/2026-11-15-tete-breche`) : **têtes de Brèche, Sévère et Demain-9 refaites**
   comme celle du Fantassin (tête MakeHuman CC0, visage de la planche `design/art/trellis/<héros>_tpose_face.png` recalé
   trait par trait, globes oculaires), réglages `tools/blender/reproject/hero_heads/{breche,severe,demain_9}.json`.
@@ -285,6 +296,7 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- **En cours (tâche de nuit, Claude, 2026-11-15)** : mission 1 typographie (Pirata One / Oxanium / Inter, `src/ui/ui_theme.gd`, `assets/ui/fonts/`), branche `claude/dev-2026-11-15-typographie` ; puis mission 2 accueil, tutoriel, menu Échap et bandeau de forge (`src/levels/hub/`, `src/ui/`), branche `claude/dev-2026-11-15-accueil-tutoriel`. Ne pas toucher à ces fichiers en parallèle.
 - Têtes des héros (Claude) : les quatre sont faites (voir « Fait », 2026-11-14 soir et 2026-11-15). Méthode pour
   reconstruire une tête : `python3 tools/blender/build_hero_head.py <héros> <dossier> --source <GLB de main> --apply`
   (partir du GLB de `main` d'avant la nouvelle tête, sinon la tête est ajoutée deux fois ; modèles de repères LBF et
