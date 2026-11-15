@@ -176,6 +176,19 @@ static func bar_fill(color: Color) -> StyleBoxFlat:
 	return sb
 
 
+## Bouton étroit (plusieurs côte à côte dans une colonne) : mêmes éclats que les autres boutons, marges du texte
+## réduites à `pad_x` pour que « Cauchemar » tienne dans un tiers de colonne.
+static func compact_button(b: Button, pad_x := 10) -> void:
+	b.add_theme_stylebox_override("normal", _plate("btn_normal", 46, 20, pad_x, 6))
+	b.add_theme_stylebox_override("hover", _plate("btn_hover", 46, 20, pad_x, 6))
+	b.add_theme_stylebox_override("pressed", _plate("btn_pressed", 46, 20, pad_x, 6, 1))
+	b.add_theme_stylebox_override("hover_pressed", _plate("btn_pressed", 46, 20, pad_x, 6, 1))
+	b.add_theme_stylebox_override("focus", _plate("btn_hover", 46, 20, pad_x, 6))
+	var off := _plate("btn_normal", 46, 20, pad_x, 6)
+	off.modulate_color = Color(1, 1, 1, 0.5)
+	b.add_theme_stylebox_override("disabled", off)
+
+
 ## Fond de barre sombre, mêmes extrémités en pointe.
 static func bar_background() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()

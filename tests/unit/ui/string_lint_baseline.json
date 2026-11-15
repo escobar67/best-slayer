@@ -11,7 +11,7 @@
   "res://src/ui/levelup_card.gd": 4,
   "res://src/ui/levelup_model.gd": 7,
   "res://src/ui/levelup_ui.gd": 11,
-  "res://src/ui/main_menu.gd": 10,
+  "res://src/ui/main_menu.gd": 5,
   "res://src/ui/options_menu.gd": 32,
   "res://src/ui/ui_theme.gd": 2
 }

@@ -12,6 +12,19 @@
 
 ## Fait
 
+- 2026-11-15 (Claude, branche `claude/2026-11-15-selection-heros`) : **écran de sélection des héros refait** (demande
+  de Juan David : voir les nouveaux modèles 3D en grand, avec une description du combattant). Écran « Lancer une
+  partie » (`src/ui/main_menu.gd`) en trois zones : héros puis mode, difficulté et graine à gauche ; **modèle 3D en pied,
+  en grand** au centre (pose de repos du jeu tirée de `roster_animator.gd` > PROFILES, épée d'énergie du Fantassin
+  comme en jeu, socle et liseré à la couleur du héros, glisser pour tourner, planche 2D en option) ; **fiche** à droite :
+  nom, rôle, style de combat, prise en main (`selection.difficulty` 1-3 dans `assets/data/heroes/*.json`,
+  `data_version` 17), présentation, barres PV / vitesse / armure relatives au roster, kit en une phrase par pièce
+  (`src/ui/hero_sheet_model.gd`, textes `hero.<id>.*` dans `assets/i18n/fr.po`). Colonnes qui défilent et textes à la
+  ligne à grande taille d'interface (`UiTheme.compact_button`). Passif de Sévère affiché « À venir » (Braise royale n'a
+  pas encore d'effet en jeu). Tests : `tests/unit/ui/hero_sheet_model_test.gd`,
+  `tests/integration/menus/hero_selection_test.gd` ; captures `production/qa/evidence/selection-*-{avant,apres}-*.png`
+  (`tools/qa/capture_selection_heros.gd -- <étiquette> [scale=1.6] [héros…]`).
+
 - 2026-11-15 nuit (Claude, branche `claude/dev-2026-11-15-accueil-tutoriel`, mission 2, PR #28) : **accueil, tutoriel,
   menu Échap, bandeau de forge**. Accueil (`src/ui/main_menu.gd`) : Reprendre (si suspendue), Tutoriel, Lancer une
   partie, Options, Quitter ; hub et Cour en ligne secondaire. Tutoriel `src/levels/tutorial/` (hérite de `hub.gd`) :

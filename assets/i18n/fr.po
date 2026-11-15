@@ -585,3 +585,121 @@ msgstr "Forge ouverte entre les vagues"
 
 msgid "forge.available_key"
 msgstr "[%s / %s]  Forgeron"
+
+# Écran de lancement : fiche du héros (2026-11-15)
+msgid "menu.concept_art"
+msgstr "Voir la planche 2D"
+
+msgid "menu.rotate_hint"
+msgstr "Glisser pour faire tourner"
+
+msgid "hero.sheet.difficulty"
+msgstr "Prise en main"
+
+msgid "hero.sheet.kit"
+msgstr "Kit"
+
+msgid "hero.difficulty.1"
+msgstr "Accessible"
+
+msgid "hero.difficulty.2"
+msgstr "Intermédiaire"
+
+msgid "hero.difficulty.3"
+msgstr "Exigeante"
+
+msgid "hero.stat.max_health"
+msgstr "Points de vie"
+
+msgid "hero.stat.move_speed"
+msgstr "Vitesse"
+
+msgid "hero.stat.armor"
+msgstr "Armure"
+
+msgid "hero.stat.move_speed.value"
+msgstr "%.1f m/s"
+
+msgid "hero.kit.attack"
+msgstr "Attaque"
+
+msgid "hero.kit.skill"
+msgstr "Compétence"
+
+msgid "hero.kit.passive"
+msgstr "Passif"
+
+msgid "hero.kit.ultimate"
+msgstr "Ultime"
+
+msgid "hero.fantassin.style"
+msgstr "Bretteur polyvalent · mêlée et lancer"
+
+msgid "hero.fantassin.pitch"
+msgstr "Le soldat de référence : solide, rapide et simple à prendre en main. Il marque les ennemis à l'épée, puis les arrache d'un lancer de lame qui touche à l'aller comme au retour."
+
+msgid "hero.fantassin.attack"
+msgstr "Trois coups en arc. Le dernier, plus large, interrompt les préparations ennemies."
+
+msgid "hero.fantassin.skill"
+msgstr "Lancée tout droit, la lame touche à l'aller et au retour. La rattraper rend la moitié de la recharge."
+
+msgid "hero.fantassin.passive"
+msgstr "Chaque coup d'épée pose une marque ; la lame les arrache pour des dégâts en plus. Trois d'un coup : éclat de ferraille."
+
+msgid "hero.fantassin.ultimate"
+msgstr "Huit lames partent en étoile autour de lui et reviennent, en arrachant les marques."
+
+msgid "hero.breche.style"
+msgstr "Rempart · corps à corps, encaisse et renvoie"
+
+msgid "hero.breche.pitch"
+msgstr "Un vétéran massif qui avance derrière ses remparts : beaucoup de vie et d'armure, peu de vitesse. Il encaisse en garde, puis rend les coups d'une onde ou d'une charge qui percute tout sur son passage."
+
+msgid "hero.breche.attack"
+msgstr "Projette ses remparts à mi-distance puis les fait converger : l'impact déclenche une onde."
+
+msgid "hero.breche.skill"
+msgstr "Referme les arches en garde. Les dégâts encaissés chargent un lancer, déclenché par une seconde pression."
+
+msgid "hero.breche.passive"
+msgstr "Chaque point d'armure augmente ses dégâts, jusqu'à +40 %."
+
+msgid "hero.breche.ultimate"
+msgstr "Un séisme violet s'étend depuis Brèche et repousse les ennemis sur son passage."
+
+msgid "hero.severe.style"
+msgstr "Arcaniste · tirs à distance et zones de feu"
+
+msgid "hero.severe.pitch"
+msgstr "Une souveraine qui lévite au-dessus de la mêlée. Fragile, elle tient l'espace à distance avec ses éclats d'obsidienne et ses sceaux de braise : son placement fait toute la différence."
+
+msgid "hero.severe.attack"
+msgstr "Chaque clic lance un éclat. Quand tous sont partis, le clic suivant les écarte pour des dégâts en plus."
+
+msgid "hero.severe.skill"
+msgstr "Pose un sceau à trois pulsations ; écarter ses éclats dans le sceau le fait détoner."
+
+msgid "hero.severe.passive"
+msgstr "À venir : pas encore actif en jeu."
+
+msgid "hero.severe.ultimate"
+msgstr "Ses éclats tournent une seconde devant elle, puis partent en cône qui blesse et repousse."
+
+msgid "hero.demain_9.style"
+msgstr "Assassine · mêlée rapide et va-et-vient"
+
+msgid "hero.demain_9.pitch"
+msgstr "La plus rapide du roster, et la plus fragile. Elle frappe du pied, marque sa cible, bondit et revient frapper sur le retour : tout est dans le timing."
+
+msgid "hero.demain_9.attack"
+msgstr "Trois coups de pied rapides sans perdre son élan ; le dernier marque la cible."
+
+msgid "hero.demain_9.skill"
+msgstr "Bondit et pose un appui ; une seconde pression la ramène et frappe au retour, plus fort sur les cibles marquées."
+
+msgid "hero.demain_9.passive"
+msgstr "Une part des dégâts qu'elle inflige au contact la soigne, puisée dans une petite réserve qui se recharge."
+
+msgid "hero.demain_9.ultimate"
+msgstr "Trois appuis frappés, puis trois échos aux mêmes positions."
