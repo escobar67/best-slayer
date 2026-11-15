@@ -60,3 +60,47 @@ func test_workshop_records_confirmed_hero_hits_only_once() -> void:
 	assert_bool(hub._completed_combos.has("return_dash")).is_true()
 	hub._start_combo_training()
 	assert_bool(hub._completed_combos.is_empty()).is_true()
+
+
+# --- Parvis des Astres (décor refait le 2026-11-15) -----------------------------------------------
+
+## Boîtes de collision du décor en coordonnées du hub (le décor n'a ni rotation ni échelle sur ses meubles).
+func _decor_boxes() -> Array[AABB]:
+	var boxes: Array[AABB] = []
+	for body in hub.get_node("Decor").find_children("*", "StaticBody3D", true, false):
+		var shape := ((body as Node).get_child(0) as CollisionShape3D).shape as BoxShape3D
+		var centre := (body as Node3D).global_position
+		boxes.append(AABB(centre - shape.size * 0.5, shape.size))
+	return boxes
+
+
+func test_hub_decor_has_portal_galleries_and_training_corner() -> void:
+	for path in ["Decor/Portail", "Decor/GalerieEst", "Decor/GalerieOuest", "Decor/GalerieSud", "Decor/Terrasse",
+			"Decor/Entrainement"]:
+		assert_object(hub.get_node_or_null(path)).override_failure_message("manque " + path).is_not_null()
+
+
+func test_stations_show_a_ground_ring_instead_of_a_post() -> void:
+	for n in hub.get_children():
+		if "station_id" in n:
+			assert_object(n.get_node_or_null("Cercle")).override_failure_message(str(n.station_id)).is_not_null()
+
+
+func test_station_centres_spawn_and_dummy_are_clear_of_decor_collisions() -> void:
+	# le héros (rayon ~0,4 m) doit pouvoir se tenir au centre de chaque station, au départ et devant le mannequin
+	var spots: Array[Vector3] = [Vector3(0, 1, 6), Vector3(-9, 1, -3.5)]
+	for n in hub.get_children():
+		if "station_id" in n:
+			spots.append((n as Node3D).global_position + Vector3(0, 1, 0))
+	var boxes := _decor_boxes()
+	assert_int(boxes.size()).is_greater_equal(12)
+	for spot in spots:
+		for box in boxes:
+			assert_bool(box.grow(0.4).has_point(spot)).override_failure_message("%s bloqué par %s" % [spot, box]).is_false()
+
+
+func test_decor_collisions_stay_near_the_edges_of_the_play_area() -> void:
+	# les meubles bordent le parvis : le centre (12 × 10 m devant la porte) reste libre pour bouger et dasher
+	var centre := AABB(Vector3(-6, 0, -8), Vector3(12, 3, 16))
+	for box in _decor_boxes():
+		assert_bool(centre.intersects(box)).override_failure_message(str(box)).is_false()
