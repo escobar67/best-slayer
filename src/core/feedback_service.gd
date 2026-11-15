@@ -46,6 +46,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	cfg = GameData.get_domain("feedback")
 	Combat.events().damage_taken.connect(_on_damage_taken)
+	Combat.events().killed.connect(_on_killed)
 	_hitstop = HitstopModel.new(int(cfg.get("hitstop_budget_ms_per_s", 120)))
 	_roll = ShakeModel.new(float(cfg.get("shake_max_offset", 0.35)), float(cfg.get("shake_max_roll_deg", 2.0)),
 			float(cfg.get("shake_decay_per_s", 2.5)))
@@ -65,6 +66,61 @@ func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 		bool(packet.is_crit), float(packet.crit_damage))
 	number(target as Node3D, target.call("damage_number_anchor"), float(packet.final_damage), str(packet.type), bool(packet.is_crit), raw)
 	_sparks(packet, target as Node3D)
+	_slash(packet, target as Node3D)
+
+
+## Entaille d'impact (visuels du combat 2026-11-15, P3) : trait chauffé à blanc qui barre le point d'impact d'un coup
+## direct du héros (pas les zones ni les dégâts sur la durée), plus long et plus large en critique. Réglages :
+## feedback.json > slash. Donne une forme au coup, là où il n'y avait que des étincelles.
+func _slash(packet: RefCounted, target: Node3D) -> void:
+	var c: Dictionary = cfg.get("slash", {})
+	if c.is_empty() or target == null or not target.is_inside_tree() or target.is_in_group("player"):
+		return
+	if bool(packet.area) or bool(packet.soft) or str(packet.team) != "hero" or int(packet.final_damage) <= 0:
+		return
+	var life := float(c.get("life_s", 0.12))
+	var scale := register_effect(ReadabilityModel.P3, life)
+	if scale <= 0.0:
+		return
+	var crit := float(c.get("crit_mult", 1.5)) if bool(packet.is_crit) else 1.0
+	var dir := SparkModel.direction(packet.origin, target.global_position)
+	var at := SparkModel.impact_point(target.global_position, target.call("damage_number_anchor"), dir)
+	var side := dir.cross(Vector3.UP)
+	side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
+	# Légère diagonale (coup porté de haut en bas), sens alterné d'un coup à l'autre (hachage, pas de hasard de jeu)
+	var tilt := float(c.get("tilt", 0.45)) * (1.0 if (int(packet.final_damage) + Engine.get_physics_frames()) % 2 == 0 else -1.0)
+	var half := (side + Vector3.UP * tilt).normalized() * float(c.get("length", 0.9)) * 0.5 * crit * scale
+	var colors: Dictionary = (cfg.get("sparks", {}) as Dictionary).get("colors", {})
+	var color := Color(str(colors.get(str(packet.type), c.get("color", "#FFE9C4"))))
+	Fx.streak(target.get_parent(), at - half, at + half, color, float(c.get("width", 0.07)) * crit, life * crit)
+
+
+## Mort d'un ennemi (visuels du combat 2026-11-15, P3) : gerbe d'étincelles vers le haut à la couleur du corps, éclat
+## au sol et anneau blanc bref. Avant, le corps se contentait de rétrécir. Réglages : feedback.json > death_burst.
+func _on_killed(victim: Object, _killer: Object) -> void:
+	var c: Dictionary = cfg.get("death_burst", {})
+	if c.is_empty() or not (victim is Node3D) or not (victim as Node3D).is_inside_tree():
+		return
+	var v := victim as Node3D
+	if v.is_in_group("player") or v.is_in_group("boss"):
+		return
+	var life := float(c.get("life_s", 0.45))
+	var scale := register_effect(ReadabilityModel.P3, life)
+	if scale <= 0.0:
+		return
+	var parent := v.get_parent()
+	var pos := v.global_position
+	var body: Variant = v.get("_base_color")
+	var tint := Color(str(c.get("color", "#FFE9C4")))
+	if body is Color:
+		tint = (body as Color).lerp(Color.WHITE, float(c.get("white_mix", 0.45)))
+	var size := float(v.get("_visual_scale")) if v.get("_visual_scale") != null else 1.0
+	var elite := bool(v.get("is_elite"))
+	var mult := float(c.get("elite_mult", 1.6)) if elite else 1.0
+	ImpactSparks.spawn(parent, pos + Vector3(0.0, 0.9 * size, 0.0), Vector3.UP, tint,
+		roundi(float(c.get("sparks", 16)) * mult * scale), float(c.get("speed", 7.5)), life, float(c.get("spark_size", 1.3)))
+	Fx.impact(parent, pos, float(c.get("radius", 1.1)) * size * mult, tint, float(c.get("ground_s", 0.35)))
+	Fx.ring(parent, pos, float(c.get("ring", 1.6)) * size * mult, Color(1.0, 1.0, 1.0, 0.75), 0.25)
 
 
 ## Étincelles d'impact (P4, coupées par le budget de lisibilité) : jaillissent du corps touché, dans le sens du coup.

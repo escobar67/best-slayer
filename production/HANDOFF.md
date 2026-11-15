@@ -12,6 +12,15 @@
 
 ## Fait
 
+- 2026-11-15 nuit (Claude, branche `claude/2026-11-15-visuels-combat`, partie de la branche de la PR #35) : **visuels du
+  combat** (demande de Juan David : « améliore les visuels », choix « combat en général »). Liseré lumineux des
+  ennemis à la place de l'aplat de couleur (préparation d'attaque à la couleur du télégraphe, coup reçu en blanc) :
+  `src/vfx/rim_flash.gd`, `assets/shaders/rim_flash.gdshader`, `enemy_base.gd` (`set_glow`, `_flash`, `_die`) ;
+  entaille d'impact et éclat de mort dans `src/core/feedback_service.gd` ; réglages `feedback.json` > `rim`, `slash`,
+  `death_burst` (`data_version` 19). GDD `feedback-et-juice.md` (section « Visuels du combat »). Captures
+  `production/qa/evidence/combat-*-2026-11-15.png`. Reste : boss non concernés (leur flash reste l'ancien), ressenti à
+  valider sur le PC de Juan David.
+
 - 2026-11-15 soir (Claude, branche `claude/2026-11-15-objets-transformations-faille`, commits poussés, PR #35 ouverte
   (fusion dans `main` à faire, refusée à Claude par la sécurité de la session) : **objets ressentis, objets par héros, transformations de build, La Faille** (demande de Juan David :
   « on ne ressent pas du tout les objets en jeu », points 1 et 2 de l'avis extérieur ; le point 3 — ralenti sur

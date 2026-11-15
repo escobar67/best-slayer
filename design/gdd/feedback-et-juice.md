@@ -164,6 +164,25 @@ C'est le cœur du « juicy ». Référence : impacts de *Super Smash Bros. Ultim
 | CA-08 | R9 | **Étant donné** un coéquipier qui frappe à côté de moi, **quand** son finisher touche, **alors** mon écran ne tremble pas. | Intégration — `test_feedback_local.gd` (Alpha) |
 | CA-09 | Edge | **Étant donné** une attaque de boss qui me vise hors champ, **quand** elle se prépare, **alors** une flèche apparaît au bord de l'écran du côté de l'attaque. | Visuel — capture |
 
+## Visuels du combat (2026-11-15, Claude — à valider par Juan David)
+
+> Demande de Juan David : « améliore les visuels », priorité au combat. Réglages : `assets/data/feedback.json` >
+> `rim`, `slash`, `death_burst`. Tout est local et visuel (ADR-0005) ; rien ne touche la simulation.
+
+- **Liseré des ennemis** (`src/vfx/rim_flash.gd`, `assets/shaders/rim_flash.gdshader`) : la préparation d'une attaque
+  n'allume plus tout le modèle en aplat (qui effaçait la silhouette peinte et donnait des couleurs fausses : le Tireur
+  devenait jaune pâle) ; seuls les bords s'allument, à la couleur sémantique du télégraphe (rouge corps à corps, vert
+  acide tirs, orange Pétard). Un coup reçu fait briller les bords en blanc chaud au lieu de délaver le modèle. La passe
+  n'existe que pendant l'effet (aucun coût au repos) et disparaît à la mort.
+- **Entaille d'impact** (P3) : trait chauffé à blanc qui barre le point d'impact d'un coup direct du héros, à la
+  couleur du type de dégât, plus long en critique.
+- **Mort d'un ennemi** (P3, hors boss) : gerbe d'étincelles à la couleur du corps, éclat fissuré au sol et anneau
+  blanc ; plus grand pour un Élite. Avant, le corps rétrécissait sans rien d'autre.
+- Accessibilité : le flash de coup suit `flash_strength` (photosensibilité) ; les télégraphes (P1) ne sont jamais
+  réduits ; entaille et mort passent par le budget de lisibilité.
+- Captures : `production/qa/evidence/combat-etats-*` (gros plans avant / après) et `combat-fantassin-*` (combat réel) ;
+  outils `tools/qa/capture_combat_etats.gd`, `tools/qa/capture_combat.gd`.
+
 ## Open Questions
 
 1. Faut-il un léger **ralenti** (pas un arrêt) au kill d'un boss et à la victoire ? (visuel local uniquement)
