@@ -60,6 +60,13 @@ func _ready() -> void:
 	_read_config()
 	load_profile()
 	_check_abandon()
+	var heartbeat := Timer.new()
+	heartbeat.name = "LockHeartbeat"
+	heartbeat.wait_time = LOCK_HEARTBEAT
+	heartbeat.process_mode = Node.PROCESS_MODE_ALWAYS   # aussi pendant une pause ou un écran de cartes
+	heartbeat.timeout.connect(_touch_lock)
+	add_child(heartbeat)
+	heartbeat.start()
 
 
 func _exit_tree() -> void:
@@ -190,19 +197,50 @@ func is_unlocked(id: String) -> bool:
 
 # --- Verrou (une seule instance écrit le profil) ----------------------------------------------
 
+## Le jeu ouvert réécrit son verrou toutes les LOCK_HEARTBEAT s ; un verrou plus vieux que LOCK_STALE s est
+## abandonné même si son numéro de processus existe (audit 2026-11-15 : après un plantage ou un redémarrage, Windows
+## peut redonner ce numéro à un autre programme, et le profil restait en lecture seule, sans plus rien enregistrer).
+const LOCK_HEARTBEAT := 60.0
+const LOCK_STALE := 180.0
+
+
 func _acquire_lock() -> bool:
 	var lock := path("profile.lock")
 	var me := OS.get_process_id()
 	if FileAccess.file_exists(lock):
-		var other := int(FileAccess.get_file_as_string(lock).strip_edges())
-		if other > 0 and other != me and pid_alive(other):
+		var parts := FileAccess.get_file_as_string(lock).strip_edges().split(" ", false)
+		var other := int(parts[0]) if parts.size() > 0 else 0
+		var stamp := float(parts[1]) if parts.size() > 1 else float(FileAccess.get_modified_time(lock))
+		var fresh := Time.get_unix_time_from_system() - stamp < LOCK_STALE
+		if other > 0 and other != me and fresh and pid_alive(other):
 			return false
-	var f := FileAccess.open(lock, FileAccess.WRITE)
-	if f:
-		f.store_string(str(me))
-		f.close()
 	_owns_lock = true
+	_write_lock()
 	return true
+
+
+## Réécrit le verrou (numéro de processus et heure) : le profil est toujours tenu par ce jeu.
+func _touch_lock() -> void:
+	if not _owns_lock:
+		return
+	# Un autre jeu a repris le verrou (ce jeu est resté figé plus de LOCK_STALE s, par exemple en veille) :
+	# on lui laisse le profil plutôt que d'écrire à deux.
+	if FileAccess.file_exists(path("profile.lock")):
+		var parts := FileAccess.get_file_as_string(path("profile.lock")).strip_edges().split(" ", false)
+		var holder := int(parts[0]) if parts.size() > 0 else 0
+		if holder > 0 and holder != OS.get_process_id():
+			_owns_lock = false
+			read_only = true
+			load_notice.emit("Le jeu a été ouvert ailleurs : ce profil passe en lecture seule.")
+			return
+	_write_lock()
+
+
+func _write_lock() -> void:
+	var f := FileAccess.open(path("profile.lock"), FileAccess.WRITE)
+	if f:
+		f.store_string("%d %d" % [OS.get_process_id(), int(Time.get_unix_time_from_system())])
+		f.close()
 
 
 ## Vrai si le processus `pid` tourne encore. Sous Linux, `OS.is_process_running` ne voit que les processus

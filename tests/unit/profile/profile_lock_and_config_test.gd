@@ -59,8 +59,49 @@ func test_stale_lock_of_dead_process_is_taken_over() -> void:
 	_write_lock(999999)   # aucun processus
 	svc.call("load_profile")
 	assert_bool(bool(svc.get("read_only"))).is_false()
-	assert_str(FileAccess.get_file_as_string(test_dir.path_join("profile.lock")).strip_edges()) \
+	assert_str(FileAccess.get_file_as_string(test_dir.path_join("profile.lock")).strip_edges().split(" ")[0]) \
 		.is_equal(str(OS.get_process_id()))
+
+
+func test_old_lock_is_taken_over_even_if_its_process_number_exists() -> void:
+	# Audit 2026-11-15 : après un plantage, le numéro peut appartenir à un autre programme (PID 1 tourne toujours)
+	var f := FileAccess.open(test_dir.path_join("profile.lock"), FileAccess.WRITE)
+	f.store_string("1 %d" % int(Time.get_unix_time_from_system() - ProfileScript.LOCK_STALE - 60.0))
+	f.close()
+	svc.call("load_profile")
+	assert_bool(bool(svc.get("read_only"))).is_false()
+	var parts := FileAccess.get_file_as_string(test_dir.path_join("profile.lock")).strip_edges().split(" ")
+	assert_str(parts[0]).is_equal(str(OS.get_process_id()))
+
+
+func test_lock_taken_by_another_game_switches_this_one_to_read_only() -> void:
+	# Ce jeu est resté figé (veille) ; un autre a repris le verrou : on cesse d'écrire le profil.
+	svc.call("load_profile")
+	assert_bool(bool(svc.get("read_only"))).is_false()
+	var f := FileAccess.open(test_dir.path_join("profile.lock"), FileAccess.WRITE)
+	f.store_string("1 %d" % int(Time.get_unix_time_from_system()))
+	f.close()
+	svc.call("_touch_lock")
+	assert_bool(bool(svc.get("read_only"))).is_true()
+	assert_str(FileAccess.get_file_as_string(test_dir.path_join("profile.lock")).strip_edges()).starts_with("1 ")
+
+
+func test_heartbeat_rewrites_own_lock_with_current_time() -> void:
+	svc.call("load_profile")
+	var f := FileAccess.open(test_dir.path_join("profile.lock"), FileAccess.WRITE)
+	f.store_string("%d 0" % OS.get_process_id())
+	f.close()
+	svc.call("_touch_lock")
+	var parts := FileAccess.get_file_as_string(test_dir.path_join("profile.lock")).strip_edges().split(" ")
+	assert_int(int(parts[1])).is_greater(0)
+
+
+func test_recent_lock_with_time_of_a_running_process_stays_read_only() -> void:
+	var f := FileAccess.open(test_dir.path_join("profile.lock"), FileAccess.WRITE)
+	f.store_string("1 %d" % int(Time.get_unix_time_from_system()))
+	f.close()
+	svc.call("load_profile")
+	assert_bool(bool(svc.get("read_only"))).is_true()
 
 
 func test_release_lock_removes_lock_file() -> void:
