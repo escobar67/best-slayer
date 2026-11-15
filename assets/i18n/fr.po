@@ -480,3 +480,108 @@ msgstr "Écho du talon"
 
 msgid "move.charge_finisher"
 msgstr "Finisher après coup chargé"
+
+msgid "menu.tutorial"
+msgstr "Tutoriel"
+
+msgid "menu.hub"
+msgstr "Hub"
+
+msgid "menu.court"
+msgstr "Cour des Astres Morts"
+
+msgid "pause.back_home"
+msgstr "Retour à l'accueil"
+
+msgid "pause.home_confirm"
+msgstr "Quitter l'entraînement et revenir à l'écran d'accueil ?"
+
+msgid "pause.home_yes"
+msgstr "Revenir à l'accueil"
+
+msgid "tuto.menu_hint"
+msgstr "Échap : menu"
+
+msgid "tuto.checklist_title"
+msgstr "Entraînement · %s   %d / %d"
+
+msgid "tuto.goal.move"
+msgstr "Se déplacer"
+
+msgid "tuto.goal.jump"
+msgstr "Sauter"
+
+msgid "tuto.goal.dash"
+msgstr "Faire un dash"
+
+msgid "tuto.goal.hit"
+msgstr "Frapper un mannequin"
+
+msgid "tuto.goal.combo"
+msgstr "Finir un combo (dernier coup de l'enchaînement)"
+
+msgid "tuto.goal.skill"
+msgstr "Utiliser la compétence"
+
+msgid "tuto.goal.ult"
+msgstr "Lancer l'ultime"
+
+msgid "tuto.where"
+msgstr "Vestiaire (à gauche) : changer de héros   ·   Enclume (à droite) : la forge"
+
+msgid "tuto.keys_title"
+msgstr "Touches"
+
+msgid "tuto.key.move"
+msgstr "Se déplacer"
+
+msgid "tuto.key.jump"
+msgstr "Sauter"
+
+msgid "tuto.key.dash"
+msgstr "Dash"
+
+msgid "tuto.key.attack"
+msgstr "Attaque (combo)"
+
+msgid "tuto.key.skill"
+msgstr "Compétence"
+
+msgid "tuto.key.ult"
+msgstr "Ultime"
+
+msgid "tuto.key.interact"
+msgstr "Interagir"
+
+msgid "tuto.key.pause"
+msgstr "Menu"
+
+msgid "tuto.station.wardrobe"
+msgstr "VESTIAIRE · CHANGER DE HÉROS"
+
+msgid "tuto.station.forge"
+msgstr "ENCLUME · LA FORGE"
+
+msgid "tuto.forge_title"
+msgstr "La forge"
+
+msgid "tuto.forge.what"
+msgstr "Vulcain 2.0, le forgeron automate, renforce ton arme pendant la partie : plus de dégâts, plus de projectiles, de nouveaux effets."
+
+msgid "tuto.forge.when"
+msgstr "Il n'ouvre qu'entre deux vagues : un bandeau doré l'annonce en haut à droite de l'écran."
+
+msgid "tuto.forge.how"
+msgstr "Appuie alors sur [%s], choisis une amélioration et paie-la : elle s'applique tout de suite."
+
+msgid "tuto.forge.cost"
+msgstr "Elle coûte de l'or et de la ferrite (élites, boss, parfois les ennemis). Au rang 2, ton arme débloque des mutations."
+
+msgid "tuto.done"
+msgstr "Entraînement réussi !"
+
+msgid "forge.available"
+msgstr "Forge ouverte entre les vagues"
+
+msgid "forge.available_key"
+msgstr "[%s / %s]  Forgeron"

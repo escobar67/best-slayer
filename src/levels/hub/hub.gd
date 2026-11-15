@@ -543,7 +543,7 @@ func _make_locker_panel() -> Control:
 
 
 ## Choisit un héros au Vestiaire : refusé s'il est verrouillé ; sinon mémorisé dans le profil, retenu pour la
-## prochaine partie, et le hub se recharge avec ce héros. Renvoie l'id retenu.
+## prochaine partie, et la scène (hub ou tutoriel) se recharge avec ce héros. Renvoie l'id retenu.
 func choose_hero(id: String) -> String:
 	var current := str(player.get("hero_id"))
 	var picked := LaunchModel.pick_hero(locker_entries(), id, current)
@@ -553,7 +553,8 @@ func choose_hero(id: String) -> String:
 	ProfileService.select_hero(picked)
 	if is_inside_tree() and get_tree().current_scene == self:
 		get_tree().paused = false
-		get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")
+		# Recharge la scène courante (le hub, ou le tutoriel qui hérite de ce script)
+		get_tree().change_scene_to_file(scene_file_path if not scene_file_path.is_empty() else "res://src/levels/hub/hub.tscn")
 	return picked
 
 

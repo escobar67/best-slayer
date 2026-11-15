@@ -1,0 +1,25 @@
+{
+	"schema_version": 1,
+	"_doc": "Tutoriel (GDD Tutoriel & accessibilité, tâche de nuit du 2026-11-15). checklist : actions communes à tous les héros, dans l'ordre affiché ; event = signal suivi (move : mètres parcourus, amount = seuil). keys : panneau de touches (actions de settings_model.gd). dummies : positions des mannequins (x, z). forge : lignes d'explication (clés de traduction).",
+	"checklist": [
+		{"id": "move", "label": "tuto.goal.move", "event": "move", "amount": 4.0},
+		{"id": "jump", "label": "tuto.goal.jump", "event": "jumped", "amount": 1},
+		{"id": "dash", "label": "tuto.goal.dash", "event": "dashed", "amount": 1},
+		{"id": "hit", "label": "tuto.goal.hit", "event": "dummy_hit", "amount": 1},
+		{"id": "combo", "label": "tuto.goal.combo", "event": "combo_finisher", "amount": 1},
+		{"id": "skill", "label": "tuto.goal.skill", "event": "skill_used", "amount": 1},
+		{"id": "ult", "label": "tuto.goal.ult", "event": "ultimate_used", "amount": 1}
+	],
+	"keys": [
+		{"label": "tuto.key.move", "actions": ["move_forward", "move_left", "move_back", "move_right"]},
+		{"label": "tuto.key.jump", "actions": ["jump"]},
+		{"label": "tuto.key.dash", "actions": ["dash"]},
+		{"label": "tuto.key.attack", "actions": ["attack"]},
+		{"label": "tuto.key.skill", "actions": ["skill"]},
+		{"label": "tuto.key.ult", "actions": ["ultimate"]},
+		{"label": "tuto.key.interact", "actions": ["interact"]},
+		{"label": "tuto.key.pause", "fixed": "Échap"}
+	],
+	"dummies": [[-5.0, -4.0], [0.0, -6.0], [5.0, -4.0], [-2.5, -1.5], [2.5, -1.5]],
+	"forge": ["tuto.forge.what", "tuto.forge.when", "tuto.forge.how", "tuto.forge.cost"]
+}
