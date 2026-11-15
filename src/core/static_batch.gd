@@ -28,7 +28,7 @@ static func merge(root: Node3D) -> int:
 			continue
 		var st := SurfaceTool.new()
 		for part: Array in parts:
-			st.append_from((part[0] as MeshInstance3D).mesh, 0, part[1])
+			st.append_from(_unindexed((part[0] as MeshInstance3D).mesh), 0, part[1])
 		var merged := MeshInstance3D.new()
 		merged.name = "Lot%d" % order.find(key)
 		merged.mesh = st.commit()
@@ -41,6 +41,19 @@ static func merge(root: Node3D) -> int:
 			mi.free()
 			replaced += 1
 	return replaced
+
+
+## Copie sans index d'un maillage indexé (BoxMesh, CylinderMesh…). Les maillages faits au SurfaceTool (arcs,
+## balustres, draperies, îles) n'ont pas d'index ; or `SurfaceTool.append_from` perd les triangles sans index dès
+## qu'un maillage indexé passe dans le même lot (audit 2026-11-15 : arcs, balustres et îles de la Cour invisibles).
+## Tout passer sans index garde chaque triangle ; le nombre d'appels de dessin ne change pas.
+static func _unindexed(mesh: Mesh) -> Mesh:
+	if mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX] == null:
+		return mesh
+	var tool := SurfaceTool.new()
+	tool.create_from(mesh, 0)
+	tool.deindex()
+	return tool.commit()
 
 
 ## Formats pris en compte pour décider si deux surfaces peuvent partager un maillage.
