@@ -33,8 +33,11 @@ func load_settings(path: String = "") -> void:
 	if path != "":
 		save_path = path
 	var cfg := ConfigFile.new()
-	var ok := cfg.load(save_path) == OK
-	var saved_bind: Dictionary = cfg.get_value("input", "bindings", {}) if ok else {}
+	var ok := _is_plain_config(save_path) and cfg.load(save_path) == OK
+	# Audit 2026-11-15 : un settings.cfg abîmé ou modifié à la main (touches qui ne sont pas un dictionnaire, nombres
+	# NaN, textes) ne doit jamais interrompre le chargement : chaque valeur au mauvais type reprend sa valeur par défaut
+	var bind_value: Variant = cfg.get_value("input", "bindings", {}) if ok else {}
+	var saved_bind: Dictionary = bind_value if typeof(bind_value) == TYPE_DICTIONARY else {}
 	var saved_video: Dictionary = {}
 	for k: String in Model.VIDEO_DEFAULTS:
 		if ok and cfg.has_section_key("video", k):
@@ -55,13 +58,21 @@ func load_settings(path: String = "") -> void:
 	for k: String in gameplay:
 		if ok and cfg.has_section_key("gameplay", k):
 			var v: Variant = cfg.get_value("gameplay", k)
+			if typeof(v) == TYPE_FLOAT and (is_nan(v) or is_inf(v)):
+				continue
 			if typeof(v) == typeof(gameplay[k]):
 				gameplay[k] = v
+			elif typeof(gameplay[k]) == TYPE_FLOAT and typeof(v) == TYPE_INT:
+				gameplay[k] = float(v)
 	# Ancien format du menu pause : section « feedback »
 	if ok and cfg.has_section_key("feedback", "shake") and not cfg.has_section_key("gameplay", "screen_shake"):
-		gameplay["screen_shake"] = float(cfg.get_value("feedback", "shake"))
+		var shake: Variant = cfg.get_value("feedback", "shake")
+		if (typeof(shake) == TYPE_FLOAT or typeof(shake) == TYPE_INT) and is_finite(float(shake)):
+			gameplay["screen_shake"] = float(shake)
 	if ok and cfg.has_section_key("feedback", "hitstop") and not cfg.has_section_key("gameplay", "hitstop"):
-		gameplay["hitstop"] = bool(cfg.get_value("feedback", "hitstop"))
+		var hitstop: Variant = cfg.get_value("feedback", "hitstop")
+		if typeof(hitstop) == TYPE_BOOL:
+			gameplay["hitstop"] = hitstop
 
 
 ## Écrit settings.cfg tout de suite, ou le marque à écrire si `hold_writes` est vrai.
@@ -82,6 +93,21 @@ func end_edit() -> void:
 	hold_writes = false
 	if _dirty:
 		save_settings()
+
+
+## Vrai si `file` ne contient que des valeurs simples. ConfigFile sait recréer des objets et charger des ressources
+## (`Object(…)`, `Resource(…)`) : un settings.cfg piégé partagé en ligne pourrait ainsi faire charger un script.
+## Le jeu n'écrit jamais ces formes ; un fichier qui en contient est ignoré (options par défaut). Audit 2026-11-15.
+## Exemple : `_is_plain_config("user://settings.cfg")` → false si le fichier contient `Object(Node, …)`.
+static func _is_plain_config(file: String) -> bool:
+	if not FileAccess.file_exists(file):
+		return false
+	var text := FileAccess.get_file_as_string(file)
+	for form: String in ["Object(", "Resource(", "Callable(", "Signal("]:
+		if text.contains(form):
+			push_warning("settings.cfg contient « %s » : fichier ignoré, options par défaut." % form)
+			return false
+	return true
 
 
 func save_settings() -> void:

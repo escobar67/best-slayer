@@ -12,6 +12,14 @@
 
 ## Fait
 
+- 2026-11-15 (Claude, branche `claude/2026-11-15-audit`) : **audit avant publication** (demande de Juan David :
+  bugs, plantages, failles de sécurité). Rapport : `production/qa/audit-2026-11-15.md`. Parcours automatique du jeu
+  `tools/qa/audit_parcours.gd` (titre, hub, tutoriel, Cour, une partie de 11 min par héros, suspension, reprise,
+  défaite, retour au hub) : plus aucune erreur de script. Corrigés : erreur à chaque retour au titre par Échap depuis
+  le hub ; options abîmées (mauvais types, NaN) ; **profil bloqué en lecture seule après un plantage** (verrou avec
+  battement de cœur, repris après 3 min) ; `settings.cfg` piégé (formes `Object(`/`Resource(` refusées) ; dossiers
+  de développement exclus de l'export. Restent : chiffrement du `.pck` (à décider), 3 objets non libérés à la sortie.
+
 - 2026-11-15 (Claude, branche `claude/2026-11-15-severe-posture`) : **Sévère se tient en monarque** (demande de Juan
   David : plus de pose en A ; une main levée, l'autre non). Repos : menton haut, main droite levée devant la poitrine,
   main gauche basse le long de la robe ; déplacement et lévitation avec la même asymétrie ; fin du dash et respiration
