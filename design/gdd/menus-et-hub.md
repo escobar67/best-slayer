@@ -55,6 +55,12 @@ pousse la porte de l'arène. Pas de menus empilés : on se promène.
    s'ouvre en 1600×900. Le réglage « Taille de l'interface » (Options > Jeu, 90 à 160 %, défaut 125 %, ADR-0014)
    agrandit ou réduit tout le 2D. Caméra de jeu plus reculée (6,2 m, `hero_controller.json` > `camera`) et champ de
    vision appliqué depuis Options > Vidéo (80° par défaut ; un ancien réglage resté à 75° passe à 80°).
+1d. **Plein écran Full HD** *(2026-11-15, demande du créateur pour les testeurs)* : le jeu démarre **en plein écran**
+   (Options > Vidéo > Mode d'affichage : Fenêtré / Plein écran / Plein écran fenêtré ; un ancien réglage resté en
+   fenêtre passe en plein écran). **F11 ou Alt+Entrée** bascule plein écran ⇄ fenêtre (F11 n'est pas assignable). La
+   3D est calculée en **1920×1080 au plus** : sur un écran 1440p ou 4K elle est agrandie (FSR en Forward+), l'interface
+   reste nette à la taille de l'écran ; l'« Échelle 3D » des options se cumule. Code : `settings_model.gd`
+   (`RENDER_HEIGHT`, `effective_scale_3d`), `settings_service.gd`.
 2. **Hub 3D** : petite zone fermée (≈ 30 × 20 m), même Contrôleur qu'en partie (déplacement, saut, dash), **pas de dégâts
    subis**. Les stations s'utilisent avec `interact` (E par défaut en hub — en partie E reste l'ultime ; touche à confirmer)
    quand on est à moins de 2 m (bulle « [E] Porte de l'Arène »).

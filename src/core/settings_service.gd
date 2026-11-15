@@ -25,8 +25,22 @@ var write_count := 0
 
 
 func _ready() -> void:
+	# F11 doit marcher aussi dans un menu en pause
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	load_settings()
 	apply_all()
+	if DisplayServer.get_name() != "headless":
+		get_tree().root.size_changed.connect(_apply_render_scale)
+
+
+## F11 ou Alt+Entrée : bascule plein écran ⇄ fenêtre (les testeurs n'ont pas à chercher dans les options).
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	if key.physical_keycode == KEY_F11 or (key.physical_keycode == KEY_ENTER and key.alt_pressed):
+		set_video("window_mode", 0 if int(video["window_mode"]) != 0 else 1)
+		get_viewport().set_input_as_handled()
 
 
 func load_settings(path: String = "") -> void:
@@ -46,6 +60,8 @@ func load_settings(path: String = "") -> void:
 	var version := int(cfg.get_value("meta", "version", 1)) if ok else Model.SETTINGS_VERSION
 	if version < 2 and is_equal_approx(float(saved_video.get("fov", 0.0)), float(Model.FOV_MIGRATION["from"])):
 		saved_video["fov"] = float(Model.FOV_MIGRATION["to"])
+	if version < 3 and int(saved_video.get("window_mode", -1)) == int(Model.WINDOW_MIGRATION["from"]):
+		saved_video["window_mode"] = int(Model.WINDOW_MIGRATION["to"])
 	video = Model.clamp_video(saved_video)
 	audio = Model.AUDIO_DEFAULTS.duplicate()
 	for k: String in audio:
@@ -235,14 +251,15 @@ func apply_video() -> void:
 		1:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
 		2:
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
+			# plein écran fenêtré : couvre l'écran sans le prendre en exclusivité (Alt+Tab plus rapide)
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if video["vsync"] else DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = int(video["fps_cap"])
 	var vp := get_viewport()
 	if vp:
 		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_8X][int(video["msaa_3d"])]
-		vp.scaling_3d_scale = float(video["scale_3d"])
+		_apply_render_scale()
 	video_changed.emit()
 
 
@@ -274,6 +291,18 @@ func apply_gameplay() -> void:
 	for hero in get_tree().get_nodes_in_group("player"):
 		hero.set("shake_strength", 0.35 * float(gameplay["screen_shake"]))
 	gameplay_changed.emit()
+
+
+## 3D calculée en 1920×1080 au plus (Model.RENDER_HEIGHT) puis agrandie, avec FSR quand le moteur le permet ;
+## rappelée quand la fenêtre change de taille (passage en plein écran, autre écran).
+func _apply_render_scale() -> void:
+	var vp := get_viewport()
+	if vp == null or DisplayServer.get_name() == "headless":
+		return
+	var scale := Model.effective_scale_3d(DisplayServer.window_get_size().y, float(video["scale_3d"]))
+	vp.scaling_3d_scale = scale
+	var fsr := scale < 1.0 and RenderingServer.get_current_rendering_method() != "gl_compatibility"
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if fsr else Viewport.SCALING_3D_MODE_BILINEAR
 
 
 ## Échelle de toute l'interface (ADR-0014) : facteur du contenu 2D de la fenêtre, base 1920×1080, borné par hud.json.

@@ -65,3 +65,25 @@ func test_clamp_video() -> void:
 	assert_int(v["msaa_3d"]).is_equal(3)
 	assert_int(v["fps_cap"]).is_equal(0)
 	assert_bool(v["vsync"]).is_true()
+
+
+# --- Plein écran pour les testeurs (2026-11-15) ----------------------------------------------------
+
+func test_game_opens_in_fullscreen_by_default() -> void:
+	assert_int(int(M.VIDEO_DEFAULTS["window_mode"])).is_equal(1)
+	assert_int(int(M.clamp_video({})["window_mode"])).is_equal(1)
+
+
+func test_3d_is_rendered_at_1080p_at_most() -> void:
+	assert_float(M.effective_scale_3d(1080, 1.0)).is_equal(1.0)        # écran Full HD : rendu natif
+	assert_float(M.effective_scale_3d(900, 0.8)).is_equal(0.8)         # fenêtre plus petite : choix du joueur
+	assert_float(M.effective_scale_3d(2160, 1.0)).is_equal_approx(0.5, 0.0001)    # 4K → 1080p
+	assert_float(M.effective_scale_3d(1440, 1.0)).is_equal_approx(0.75, 0.0001)   # 1440p → 1080p
+	assert_float(M.effective_scale_3d(2160, 0.5)).is_equal_approx(0.25, 0.0001)   # le choix du joueur se cumule
+
+
+func test_f11_is_reserved_for_fullscreen() -> void:
+	var f11 := InputEventKey.new()
+	f11.physical_keycode = KEY_F11
+	f11.pressed = true
+	assert_bool(M.is_capturable(f11)).is_false()

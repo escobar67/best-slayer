@@ -7,7 +7,7 @@ signal closed
 const Model := preload("res://src/core/settings_model.gd")
 const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
 const GameData := preload("res://src/core/game_data.gd")
-const WINDOW_MODES := ["Fenêtré", "Plein écran", "Sans bordure"]
+const WINDOW_MODES := ["Fenêtré", "Plein écran", "Plein écran fenêtré"]
 const MSAA := ["Désactivé", "2x", "4x", "8x"]
 const SHADOWS := ["Désactivées", "Moyennes", "Élevées"]
 const FPS_CAPS := [0, 30, 60, 120, 144, 240]

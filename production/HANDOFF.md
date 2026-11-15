@@ -12,6 +12,13 @@
 
 ## Fait
 
+- 2026-11-15 (Claude, branche `claude/2026-11-15-plein-ecran`) : **jeu en plein écran Full HD pour les testeurs**.
+  Démarre en plein écran (`project.godot` > `window/size/mode=4` et défaut des options ; ancien réglage fenêtré migré,
+  `SETTINGS_VERSION` 3) ; F11 / Alt+Entrée basculent plein écran ⇄ fenêtre ; « Sans bordure » devient « Plein écran
+  fenêtré » ; 3D plafonnée à 1920×1080 sur les grands écrans (FSR). Vérifié sous écran virtuel 1920×1080 (fenêtre =
+  écran, rendu natif) et 2560×1440 (fenêtre = écran, échelle 3D 0,75). Captures `plein-ecran-{menu,hub}-1920x1080.png` ;
+  outil `tools/qa/capture_plein_ecran.gd`. GDD `menus-et-hub.md` règle 1d.
+
 - 2026-11-15 (Claude, branche `claude/2026-11-15-hub`) : **hub refait en « Parvis des Astres »** (demande de Juan
   David : plus d'espace en briques). D'après `design/art/PNG/hub_concept.png` : parvis gothique de nuit (ciel, brume,
   lune et ambiance de la Cour), dalles mouillées et fêlures froides, cercle gravé, galeries à arcades est/ouest/sud,
