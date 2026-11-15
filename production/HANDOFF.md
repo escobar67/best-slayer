@@ -12,6 +12,19 @@
 
 ## Fait
 
+- 2026-11-15 (Claude, branche `claude/2026-11-15-hub`) : **hub refait en « Parvis des Astres »** (demande de Juan
+  David : plus d'espace en briques). D'après `design/art/PNG/hub_concept.png` : parvis gothique de nuit (ciel, brume,
+  lune et ambiance de la Cour), dalles mouillées et fêlures froides, cercle gravé, galeries à arcades est/ouest/sud,
+  grand escalier vers un **portail circulaire brisé** (claveaux, voile qui tourne : `assets/shaders/hub_portal.gdshader`),
+  coin d'entraînement sous auvent rouge (mannequins de paille, cibles, râtelier, lutrin du guide), armoire du
+  vestiaire, stèle des records, établi, lanternes. `src/levels/hub/hub_decor.gd` étend le kit `arena_cour.gd` ;
+  `hub.gd` garde l'aire de jeu (30 × 20 m, murs invisibles), les stations et le mannequin aux mêmes places ; les
+  stations montrent un cercle au sol au lieu du cube (`hub_station.gd` > `show_post`). 310 appels de dessin.
+  **Bug trouvé au passage** : `static_batch.gd` perdait les pièces faites au SurfaceTool fusionnées avec une boîte →
+  arcs, balustres et îles de la Cour invisibles depuis le 2026-11-14 ; corrigé (ils apparaissent dans l'arène).
+  GDD `menus-et-hub.md` (direction visuelle du hub) mis à jour. Captures : `production/qa/evidence/hub-*-avant/apres-2026-11-15.png`,
+  `arene-*-lots{avant,apres}-2026-11-15.png` ; outil `tools/qa/capture_hub.gd`.
+
 - 2026-11-15 (Claude, branche `claude/2026-11-15-audit`) : **audit avant publication** (demande de Juan David :
   bugs, plantages, failles de sécurité). Rapport : `production/qa/audit-2026-11-15.md`. Parcours automatique du jeu
   `tools/qa/audit_parcours.gd` (titre, hub, tutoriel, Cour, une partie de 11 min par héros, suspension, reprise,

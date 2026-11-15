@@ -6,6 +6,7 @@ extends Node3D
 const PlayerScene := preload("res://src/gameplay/player/player.tscn")
 const Station := preload("res://src/levels/hub/hub_station.gd")
 const Dummy := preload("res://src/levels/hub/training_dummy.gd")
+const HubDecor := preload("res://src/levels/hub/hub_decor.gd")
 const LaunchModel := preload("res://src/core/launch_model.gd")
 const OptionsMenu := preload("res://src/ui/options_menu.gd")
 const Rng := preload("res://src/core/rng.gd")
@@ -72,62 +73,42 @@ func _ready() -> void:
 	Music.set_target("arena", [0.8, 0.0, 0.0])
 
 
+## Parvis des Astres (refonte du 2026-11-15, référence `design/art/PNG/hub_concept.png`) : décor de nuit construit
+## par `hub_decor.gd` avec le kit de la Cour des Astres Morts. L'aire de jeu ne change pas (30 × 20 m, murs de
+## collision invisibles) : stations, mannequin et héros gardent leurs positions.
 func _build_world() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.1, 0.07, 0.06)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.9, 0.55, 0.3)
-	env.ambient_light_energy = 0.6
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new()
-	we.environment = env
+	we.environment = HubDecor.night_environment()
 	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55, 30, 0)
-	sun.light_color = Color(1.0, 0.75, 0.5)
-	add_child(sun)
-	var floor_mat := ShaderMaterial.new()
-	floor_mat.shader = preload("res://assets/shaders/fonderie_floor.gdshader")
-	floor_mat.set_shader_parameter("stone_a", Color(0.20, 0.15, 0.11))   # parquet / dalles chaudes de l'atelier
-	floor_mat.set_shader_parameter("stone_b", Color(0.24, 0.18, 0.13))
-	floor_mat.set_shader_parameter("grout", Color(0.09, 0.07, 0.06))
-	floor_mat.set_shader_parameter("tile_size", 1.4)
-	_box(Vector3(SIZE.x, 1.0, SIZE.y), Vector3(0, -0.5, 0), Color(0.28, 0.24, 0.22), true, floor_mat)
+	var moon := DirectionalLight3D.new()
+	moon.name = "Lune"
+	# clair de lune froid venu du sud-est, comme dans l'arène : le héros vu de dos est éclairé, ombres vers le portail
+	moon.light_color = Color(0.8, 0.83, 0.92)
+	moon.light_energy = 1.0
+	moon.shadow_enabled = true
+	moon.rotation_degrees = Vector3(-60.0, 25.0, 0.0)
+	moon.directional_shadow_max_distance = 45.0
+	add_child(moon)
+	var decor := HubDecor.new()
+	decor.name = "Decor"
+	decor.build_hub()
+	add_child(decor)
+	_collider(Vector3(SIZE.x + 10.0, 1.0, SIZE.y + 10.0), Vector3(0, -0.5, 0))
 	var h := 4.0
-	var wall_mat := ShaderMaterial.new()
-	wall_mat.shader = preload("res://assets/shaders/fonderie_wall.gdshader")
-	wall_mat.set_shader_parameter("brick_a", Color(0.30, 0.20, 0.16))
-	wall_mat.set_shader_parameter("brick_b", Color(0.36, 0.24, 0.18))
 	for side in [-1, 1]:
-		_box(Vector3(SIZE.x + 1.0, h, 1.0), Vector3(0, h * 0.5, side * (SIZE.y * 0.5 + 0.5)), Color(0.22, 0.18, 0.17), true, wall_mat)
-		_box(Vector3(1.0, h, SIZE.y), Vector3(side * (SIZE.x * 0.5 + 0.5), h * 0.5, 0), Color(0.22, 0.18, 0.17), true, wall_mat)
-	for p in [Vector3(-10, 3, -6), Vector3(10, 3, -6), Vector3(-10, 3, 6), Vector3(10, 3, 6), Vector3(0, 3, 0)]:
-		var l := OmniLight3D.new()
-		l.position = p
-		l.light_color = Color(1.0, 0.65, 0.35)
-		l.omni_range = 11.0
-		l.light_energy = 1.3
-		add_child(l)
+		_collider(Vector3(SIZE.x + 1.0, h, 1.0), Vector3(0, h * 0.5, side * (SIZE.y * 0.5 + 0.5)))
+		_collider(Vector3(1.0, h, SIZE.y), Vector3(side * (SIZE.x * 0.5 + 0.5), h * 0.5, 0))
 
 
-func _box(size: Vector3, pos: Vector3, color: Color, collide: bool, override: Material = null) -> void:
+## Corps de collision sans maillage (sol et murs de l'aire de jeu ; le décor les habille).
+func _collider(size: Vector3, pos: Vector3) -> void:
 	var body := StaticBody3D.new()
 	body.position = pos
-	var mesh := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mesh.mesh = bm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mesh.material_override = override if override != null else mat
-	body.add_child(mesh)
-	if collide:
-		var cs := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = size
-		cs.shape = shape
-		body.add_child(cs)
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	cs.shape = shape
+	body.add_child(cs)
 	add_child(body)
 
 
@@ -160,6 +141,7 @@ func _station(id: String, title: String, pos: Vector3, color: Color) -> void:
 	s.station_id = id
 	s.title = title
 	s.color = color
+	s.show_post = false   # le décor pose le meuble de la station (portail, armoire, stèle, établi, lutrin)
 	s.position = pos
 	s.used.connect(_on_station_used)
 	add_child(s)

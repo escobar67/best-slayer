@@ -45,6 +45,32 @@ func test_static_batch_merges_one_mesh_per_material_and_block() -> void:
 	assert_float(aabb.end.x).is_equal_approx(6.5, 0.001)
 
 
+func test_static_batch_keeps_unindexed_meshes_merged_after_a_primitive() -> void:
+	# Audit 2026-11-15 : une boîte (indexée) suivie d'un arc fait au SurfaceTool (sans index) : les triangles de l'arc
+	# disparaissaient du lot (arcs, balustres, îles et auvent invisibles dans la Cour et le hub)
+	var root: Node3D = auto_free(Node3D.new())
+	var block := Node3D.new()
+	root.add_child(block)
+	var stone := StandardMaterial3D.new()
+	_box(block, Vector3.ZERO, stone)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v: Vector3 in [Vector3(5, 0, 0), Vector3(5, 2, 0), Vector3(6, 0, 0)]:
+		st.set_normal(Vector3.BACK)
+		st.set_tangent(Plane(Vector3.RIGHT, 1.0))
+		st.set_uv(Vector2.ZERO)
+		st.add_vertex(v)
+	var tri := MeshInstance3D.new()
+	tri.mesh = st.commit()
+	tri.material_override = stone
+	block.add_child(tri)
+	assert_int(StaticBatch.merge(root)).is_equal(2)
+	var lot := block.get_child(0) as MeshInstance3D
+	var faces := lot.mesh.get_faces()
+	assert_int(faces.size()).is_equal(12 * 3 + 3)   # 12 triangles de la boîte + celui de l'arc
+	assert_float(lot.mesh.get_aabb().end.x).is_equal_approx(6.0, 0.001)
+
+
 func test_static_batch_keeps_scripted_and_lonely_meshes() -> void:
 	var root: Node3D = auto_free(Node3D.new())
 	var mat := StandardMaterial3D.new()

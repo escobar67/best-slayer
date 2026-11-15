@@ -124,8 +124,14 @@ canonique.
 
 ## Visual/Audio Requirements
 
-Hub : atelier post-apocalyptique chaleureux (lumière orangée, ferraille, néons sci-fi cassés), contraste avec l'arène.
-Musique du hub orchestrale calme. Menus : panneaux de métal peint, typographie forte et lisible.
+Hub : **Parvis des Astres** (décision de Juan David du 2026-11-15, « le jeu commence à être beau et on a encore cet
+espace en briques » ; référence qui fait foi : `design/art/PNG/hub_concept.png`, qui remplace l'ancienne direction
+« atelier post-apocalyptique orangé »). Parvis gothique de nuit, même monde que la Cour des Astres Morts : dalles
+sombres et mouillées parcourues de fêlures froides, galeries à arcades, grand escalier vers un portail circulaire
+brisé (la Porte de l'Arène), bannières rouge sombre, lanternes et bougies chaudes, coin d'entraînement sous un auvent
+(mannequins, cibles, râtelier), astrolabe et îles flottantes au loin. Chaque station a son meuble (portail, armoire,
+stèle des records, établi, lutrin) et un cercle discret au sol à sa couleur. Code : `src/levels/hub/hub_decor.gd`
+(kit de la Cour) ; l'aire de jeu et les positions des stations ne changent pas. Musique du hub orchestrale calme. Menus : panneaux de métal peint, typographie forte et lisible.
 
 ## Game Feel
 
