@@ -129,3 +129,37 @@ func test_file_written_by_the_game_is_plain() -> void:
 	svc.set("save_path", p)
 	svc.call("save_settings")
 	assert_bool(ServiceScript._is_plain_config(p)).is_true()
+
+
+## 2026-11-15 : un ancien fichier resté en fenêtre (ancien défaut) passe en plein écran ; un fichier à la version 3 garde
+## le choix du joueur ; sans fichier, plein écran.
+func test_old_windowed_default_is_migrated_to_fullscreen() -> void:
+	var p := _dir.path_join("settings.cfg")
+	for case: Array in [[0, 2, 1], [2, 2, 2], [0, 3, 0]]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("video", "window_mode", case[0])
+		cfg.set_value("meta", "version", case[1])
+		cfg.save(p)
+		var svc: Node = auto_free(ServiceScript.new())
+		svc.call("load_settings", p)
+		assert_int(int((svc.get("video") as Dictionary)["window_mode"])).is_equal(int(case[2]))
+	var fresh: Node = auto_free(ServiceScript.new())
+	fresh.call("load_settings", _dir.path_join("absent.cfg"))
+	assert_int(int((fresh.get("video") as Dictionary)["window_mode"])).is_equal(1)
+
+
+func test_f11_and_alt_enter_toggle_fullscreen_and_window() -> void:
+	var svc: Node = auto_free(ServiceScript.new())
+	svc.call("load_settings", _dir.path_join("settings.cfg"))
+	add_child(svc)
+	var f11 := InputEventKey.new()
+	f11.physical_keycode = KEY_F11
+	f11.pressed = true
+	svc.call("_input", f11)
+	assert_int(int((svc.get("video") as Dictionary)["window_mode"])).is_equal(0)
+	var alt_enter := InputEventKey.new()
+	alt_enter.physical_keycode = KEY_ENTER
+	alt_enter.alt_pressed = true
+	alt_enter.pressed = true
+	svc.call("_input", alt_enter)
+	assert_int(int((svc.get("video") as Dictionary)["window_mode"])).is_equal(1)

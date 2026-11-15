@@ -27,11 +27,11 @@ const ACTIONS: Array[Dictionary] = [
 	{"id": "look_down", "label": "Caméra bas (manette)", "group": "Caméra", "pad": {"t": "axis", "c": JOY_AXIS_RIGHT_Y, "v": 1}},
 ]
 
-## Touches réservées : jamais assignables (pause, retour).
-const RESERVED_KEYS: Array[int] = [KEY_ESCAPE]
+## Touches réservées : jamais assignables (pause et retour ; F11 bascule plein écran / fenêtre).
+const RESERVED_KEYS: Array[int] = [KEY_ESCAPE, KEY_F11]
 
 const VIDEO_DEFAULTS := {
-	"window_mode": 0,        # 0 fenêtre, 1 plein écran, 2 sans bordure
+	"window_mode": 1,        # 0 fenêtre, 1 plein écran (défaut depuis le 2026-11-15), 2 plein écran fenêtré
 	"vsync": true,
 	"msaa_3d": 1,            # 0 off, 1 2x, 2 4x, 3 8x
 	"scale_3d": 1.0,         # 0,5 à 1,0
@@ -51,8 +51,13 @@ const GAMEPLAY_DEFAULTS := {"mouse_sensitivity": 0.0025, "gamepad_sensitivity": 
 	"ui_scale": 1.25}
 ## Version du fichier de réglages. 2 (2026-11-12) : le champ de vision par défaut passe de 75 à 80 ; un ancien
 ## fichier qui garde l'ancien défaut prend le nouveau (un choix différent du joueur est conservé).
-const SETTINGS_VERSION := 2
+const SETTINGS_VERSION := 3
 const FOV_MIGRATION := {"from": 75.0, "to": 80.0}
+## Version 3 (2026-11-15, jeu remis aux testeurs) : la fenêtre, ancien défaut, passe en plein écran.
+const WINDOW_MIGRATION := {"from": 0, "to": 1}
+## Hauteur de rendu de la 3D : Full HD. Sur un écran plus grand (1440p, 4K), la 3D est calculée en 1920×1080 puis
+## agrandie ; l'interface reste nette à la taille de l'écran. Même image et même coût pour tous les testeurs.
+const RENDER_HEIGHT := 1080
 
 
 static func action_ids() -> Array[String]:
@@ -215,6 +220,14 @@ static func merge_bindings(saved: Dictionary) -> Dictionary:
 			if other != "":
 				(out[other] as Dictionary)[slot] = (default_bindings()[other] as Dictionary).get(slot, {})
 	return out
+
+
+## Échelle 3D réellement appliquée : celle des options, réduite pour que la 3D ne dépasse pas RENDER_HEIGHT lignes.
+## Exemple : `effective_scale_3d(2160, 1.0)` → 0.5 (4K rendu en 1080p) ; `effective_scale_3d(1080, 0.8)` → 0.8.
+static func effective_scale_3d(window_height: int, user_scale: float) -> float:
+	if window_height <= RENDER_HEIGHT:
+		return user_scale
+	return clampf(user_scale * float(RENDER_HEIGHT) / float(window_height), 0.25, 1.0)
 
 
 static func clamp_video(v: Dictionary) -> Dictionary:
