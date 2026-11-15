@@ -12,6 +12,19 @@
 
 ## Fait
 
+- 2026-11-15 nuit (Claude, branche `claude/dev-2026-11-15-accueil-tutoriel`, mission 2, PR #28) : **accueil, tutoriel,
+  menu Échap, bandeau de forge**. Accueil (`src/ui/main_menu.gd`) : Reprendre (si suspendue), Tutoriel, Lancer une
+  partie, Options, Quitter ; hub et Cour en ligne secondaire. Tutoriel `src/levels/tutorial/` (hérite de `hub.gd`) :
+  4 mannequins, panneau de touches, checklist commune de 7 actions (`tutorial_model.gd`, `assets/data/tutorial.json`,
+  `data_version` 16), Vestiaire (changer de héros recharge la scène et la checklist), Enclume (explication de la forge),
+  « Échap : menu ». `pause_menu.gd` > `tutorial_mode` : Reprendre, Retour à l'accueil (confirmation), Options. Échap
+  ferme un panneau ouvert même en pause (`hub.gd` > `EscapeCatcher`, corrige aussi le hub). Forge en partie : bandeau
+  doré « Forge ouverte entre les vagues » (`forge_shop.gd` > `_build_notice`). Textes dans `assets/i18n/fr.po`.
+  Captures `production/qa/evidence/m2-*-{avant,apres}-{1920x1080,1600x900}.png`
+  (`tools/qa/capture_accueil_tutoriel.gd -- <étiquette>`). Suite complète 1 232 / 1 232. Rapport :
+  `production/daily-reports/2026-11-15.md`. Prochaine étape : retours de Juan David (capitales des titres, textes du
+  tutoriel), puis réussite du tutoriel stockée au profil et proposée au premier lancement.
+
 - 2026-11-15 nuit (Claude, branche `claude/dev-2026-11-15-typographie`, mission 1) : **typographie « occulte futuriste »**.
   Pirata One (titres, noms de boss, annonces), Oxanium (boutons, onglets, libellés courts, chiffres de dégâts, ressources,
   chronomètre, compteurs), Inter (descriptions, statistiques ; chiffres tabulaires). Polices : `src/core/ui_fonts.gd`,
@@ -296,7 +309,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- **En cours (tâche de nuit, Claude, 2026-11-15)** : mission 1 typographie livrée (PR #27, voir « Fait ») ; mission 2 accueil, tutoriel, menu Échap et bandeau de forge (`src/levels/hub/`, `src/ui/`), branche `claude/dev-2026-11-15-accueil-tutoriel`. Ne pas toucher à ces fichiers en parallèle.
 - Têtes des héros (Claude) : les quatre sont faites (voir « Fait », 2026-11-14 soir et 2026-11-15). Méthode pour
   reconstruire une tête : `python3 tools/blender/build_hero_head.py <héros> <dossier> --source <GLB de main> --apply`
   (partir du GLB de `main` d'avant la nouvelle tête, sinon la tête est ajoutée deux fois ; modèles de repères LBF et
@@ -350,6 +362,8 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **Après la nuit du 2026-11-15** : voir `production/daily-reports/2026-11-15.md` > Points à valider. La mission 3D
+  (modèles des héros, arène, monstres) reste suspendue par Juan David ; ne pas la reprendre sans contre-ordre.
 - **Après la nuit du 2026-11-14** (voir `production/daily-reports/2026-11-14.md` > Prochaine étape) : marque des joues de
   Sévère (gros plan), dosage du rouge d'alerte sur les modèles d'ennemis, arène à vérifier en Forward+ et FPS sur GPU avec
   60 ennemis, quelques poses de Brèche / Demain-9, ultime du Fantassin figé ; seuils codés en dur de `_skirt_obstacles`
