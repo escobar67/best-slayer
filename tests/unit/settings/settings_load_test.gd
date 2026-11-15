@@ -87,3 +87,45 @@ func test_interface_scale_defaults_to_a_readable_size_on_the_1080p_base() -> voi
 	assert_float(float(Model.GAMEPLAY_DEFAULTS["ui_scale"])).is_equal(1.25)
 	assert_int(int(ProjectSettings.get_setting("display/window/size/viewport_width"))).is_equal(1920)
 	assert_int(int(ProjectSettings.get_setting("display/window/size/viewport_height"))).is_equal(1080)
+
+
+func test_damaged_file_with_wrong_types_loads_defaults_without_error() -> void:
+	# Audit 2026-11-15 : touches qui ne sont pas un dictionnaire, nombres NaN et infinis, textes à la place des nombres
+	var cfg := ConfigFile.new()
+	cfg.set_value("input", "bindings", "pas un dictionnaire")
+	cfg.set_value("video", "fov", NAN)
+	cfg.set_value("video", "scale_3d", INF)
+	cfg.set_value("gameplay", "ui_scale", NAN)
+	cfg.set_value("gameplay", "screen_shake", "fort")
+	cfg.set_value("feedback", "shake", [1, 2])
+	var p := _dir.path_join("settings.cfg")
+	cfg.save(p)
+	var svc: Node = auto_free(ServiceScript.new())
+	svc.call("load_settings", p)
+	assert_dict(svc.get("bindings") as Dictionary).is_equal(Model.merge_bindings({}))
+	assert_float(float((svc.get("video") as Dictionary)["fov"])).is_equal(float(Model.VIDEO_DEFAULTS["fov"]))
+	assert_float(float((svc.get("video") as Dictionary)["scale_3d"])).is_equal(float(Model.VIDEO_DEFAULTS["scale_3d"]))
+	var gameplay: Dictionary = svc.get("gameplay")
+	assert_float(float(gameplay["ui_scale"])).is_equal(float(Model.GAMEPLAY_DEFAULTS["ui_scale"]))
+	assert_float(float(gameplay["screen_shake"])).is_equal(float(Model.GAMEPLAY_DEFAULTS["screen_shake"]))
+
+
+func test_file_with_object_or_resource_forms_is_ignored_entirely() -> void:
+	# Audit 2026-11-15 : ConfigFile recrée des objets et charge des ressources ; un settings.cfg piégé ne doit rien créer
+	var p := _dir.path_join("settings.cfg")
+	var f := FileAccess.open(p, FileAccess.WRITE)
+	f.store_string("[video]\n\nfov=100.0\n\n[gameplay]\n\nui_scale=Object(RefCounted,\"script\":null)\n")
+	f.close()
+	var svc: Node = auto_free(ServiceScript.new())
+	svc.call("load_settings", p)
+	assert_float(float((svc.get("video") as Dictionary)["fov"])).is_equal(float(Model.VIDEO_DEFAULTS["fov"]))
+	var gameplay: Dictionary = svc.get("gameplay")
+	assert_float(float(gameplay["ui_scale"])).is_equal(float(Model.GAMEPLAY_DEFAULTS["ui_scale"]))
+
+
+func test_file_written_by_the_game_is_plain() -> void:
+	var p := _dir.path_join("settings.cfg")
+	var svc: Node = auto_free(ServiceScript.new())
+	svc.set("save_path", p)
+	svc.call("save_settings")
+	assert_bool(ServiceScript._is_plain_config(p)).is_true()

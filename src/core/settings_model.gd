@@ -220,6 +220,8 @@ static func merge_bindings(saved: Dictionary) -> Dictionary:
 static func clamp_video(v: Dictionary) -> Dictionary:
 	var out := VIDEO_DEFAULTS.duplicate()
 	for key: String in out:
+		if v.has(key) and typeof(v[key]) == TYPE_FLOAT and not is_finite(float(v[key])):
+			continue   # NaN ou infini dans un fichier abîmé : valeur par défaut
 		if v.has(key) and typeof(v[key]) == typeof(out[key]):
 			out[key] = v[key]
 		elif v.has(key) and typeof(out[key]) == TYPE_FLOAT and typeof(v[key]) == TYPE_INT:
