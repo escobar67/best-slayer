@@ -25,9 +25,10 @@ static func item_target(key: String, catalog_data: Dictionary = {}) -> Dictionar
 
 
 ## Pose les modificateurs d'un objet sous la source « item:<id> ». Renvoie le nombre de modificateurs posés.
-static func apply_item(block: RefCounted, item: Dictionary, catalog_data: Dictionary = {}) -> int:
+## `source_override` : source des modificateurs à la place de `item:<id>` (ex. `transfo:bourreau`).
+static func apply_item(block: RefCounted, item: Dictionary, catalog_data: Dictionary = {}, source_override := "") -> int:
 	var count := 0
-	var source := "item:%s" % str(item.get("id", "?"))
+	var source := source_override if source_override != "" else "item:%s" % str(item.get("id", "?"))
 	var stats: Dictionary = item.get("stats", {})
 	for key: String in stats:
 		var target := item_target(key, catalog_data)

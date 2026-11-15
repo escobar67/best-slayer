@@ -11,6 +11,7 @@ const WaveScript := preload("res://src/gameplay/waves/wave_manager.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
+const Transformations := preload("res://src/gameplay/items/transformations.gd")
 
 const UPTIME := 0.6
 const BUILDS := 40
@@ -67,6 +68,8 @@ func _average_dps(slot: Dictionary) -> float:
 		Rng.begin_match(7000 + b)
 		var block := StatCatalog.create_block({})
 		var owned := {}
+		var picked: Array = []
+		var gained: Array = []
 		var level: int = slot["level"]
 		var bonus := XpMath.level_bonus(prog)
 		for l in range(2, level + 1):
@@ -81,6 +84,11 @@ func _average_dps(slot: Dictionary) -> float:
 						pick = o
 			StatCatalog.apply_item(block, pick)
 			owned[pick["id"]] = int(owned.get(pick["id"], 0)) + 1
+			# Transformations de build (GDD Objets & raretés R14, R15) : leurs stats comptent dans le build moyen
+			picked.append(pick)
+			for t: Dictionary in Transformations.newly_reached(picked, "fantassin", ItemDB.data(), gained):
+				gained.append(str(t["id"]))
+				StatCatalog.apply_item(block, t, {}, Transformations.source(t))
 		total += _rotation_dps(hero, block)
 	return total / BUILDS
 

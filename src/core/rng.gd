@@ -8,7 +8,7 @@ const GameRng := preload("res://src/core/game_rng.gd")
 enum State { UNSEEDED, SEEDED, ENDED }
 
 const PREFIX := "BSRNG1"
-const FIXED_STREAMS: Array[String] = ["arena", "waves", "spawns", "enemy_ai", "boss", "mutators", "events", "combat"]
+const FIXED_STREAMS: Array[String] = ["arena", "waves", "spawns", "enemy_ai", "boss", "mutators", "events", "combat", "rift"]
 ## `drops` : ressources lâchées par les ennemis (GDD Monnaies & matériaux), séparé de `loot` pour ne pas décaler les offres.
 const SLOTTED_STREAMS: Array[String] = ["loot", "loot_reroll", "uniques", "drops"]
 const MAX_SLOT := 10

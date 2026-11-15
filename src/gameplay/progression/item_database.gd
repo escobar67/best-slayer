@@ -44,7 +44,8 @@ static func roll_choices(count: int, inventory: Dictionary, stream_name := "loot
 		items = items.filter(func(item: Dictionary) -> bool:
 			return not excluded_stats.any(func(key): return item.get("stats", {}).has(key)))
 	items.append({"id": UNIQUE_SLOT, "rarity": "unique"})
-	var ids := LootOffer.generate(rng, rarities, items, inventory, luck, "", count)
+	var affinity: Dictionary = (all.get("hero_affinity", {}) as Dictionary).get(hero_id, {})
+	var ids := LootOffer.generate(rng, rarities, items, inventory, luck, "", count, affinity)
 	ids = LootOffer.ensure_kit_card(rng, ids, items, inventory,
 		float(GameData.get_domain("progression").get("kit_offer_chance", 0.0)))
 	var result: Array = []

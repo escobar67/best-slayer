@@ -17,6 +17,8 @@ const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
 const EnemyShapes := preload("res://src/gameplay/enemies/enemy_shapes.gd")
 const LootPickup := preload("res://src/gameplay/economy/loot_pickup.gd")
 const EventDirector := preload("res://src/gameplay/events/event_director.gd")
+const RiftDirector := preload("res://src/gameplay/events/rift_director.gd")
+const RiftRules := preload("res://src/gameplay/events/rift_rules.gd")
 
 signal wave_started(wave: int, total: int)
 signal special_wave(label: String, sub: String)
@@ -59,6 +61,8 @@ var enemy_cfg := {}
 var server: Node
 ## Événements aléatoires entre les vagues (GDD Événements aléatoires) : créé au démarrage de la partie
 var events: Node
+## La Faille entre les vagues (GDD Événements aléatoires, « La Faille ») : créée au démarrage de la partie
+var rift: Node
 var phase: int:
 	get: return server.phase if server else Phase.PREP
 var kills: int:
@@ -93,6 +97,8 @@ var _boss_is_final := false
 var _final_started := false
 var _used_mid_bosses: Array = []
 var _next_wave_after_boss := false
+## Vrai pendant une vague de Faille (renforts, repères violets, récompense à la fin)
+var _rift_wave := false
 
 
 func _ready() -> void:
@@ -140,6 +146,18 @@ func _setup_events() -> void:
 	events.call("setup", server, mode, _spawn_floor_free)
 	get_parent().add_child.call_deferred(events)
 	events.connect("pact_made", _on_pact_made)
+	rift = RiftDirector.new()
+	rift.name = "RiftDirector"
+	rift.call("setup", server, mode, _spawn_floor_free)
+	get_parent().add_child.call_deferred(rift)
+	rift.connect("rift_rewarded", _on_rift_rewarded)
+
+
+## Récompense de la Faille : l'offre du joueur local (emplacement 1) passe par l'écran d'amélioration.
+func _on_rift_rewarded(slot: int, _gains: Dictionary, _min_rarity: String) -> void:
+	var ui := get_parent().get_node_or_null("LevelUpUI")
+	if slot == 1 and ui and ui.has_method("open_boss_offer"):
+		ui.call_deferred("open_boss_offer")
 
 
 func _on_pact_made(slot: int, _pacts_done: int) -> void:
@@ -159,6 +177,8 @@ func _boss_after_break() -> bool:
 func _on_match_ended(_outcome: int, result: String, _reason: String) -> void:
 	if events:
 		events.call("clear", "match_over")
+	if rift:
+		rift.call("clear")
 	_cancel_spawns()
 	if result == "won":
 		victory.emit(elapsed, kills)
@@ -204,7 +224,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				_process_spawning(delta)
 		Phase.BREAK:
-			if _phase_time >= float(cfg.get("break_time", 6.0)):
+			if _phase_time >= _break_time():
 				var after: Array = mode_cfg.get("mid_boss_after_waves", [])
 				if current_wave >= total_waves():
 					_start_final_boss()
@@ -224,6 +244,9 @@ func _start_next_wave() -> void:
 	server.run_stats.note_wave(current_wave)
 	current_special = _pick_special(current_wave)
 	_next_wave_after_boss = false
+	_rift_wave = rift != null and bool(rift.call("on_wave_starting"))
+	if _rift_wave:
+		current_special = ""   # une vague de Faille n'est pas aussi une vague spéciale (une seule annonce)
 	_queue = compose_wave(current_wave, current_special, _hero_count())
 	_group_timer = 0.0
 	_enter(Phase.WAVE)
@@ -232,6 +255,9 @@ func _start_next_wave() -> void:
 	if current_special != "":
 		var sp: Dictionary = cfg["specials"][current_special]
 		special_wave.emit(str(sp.get("label", "")), str(sp.get("sub", "")))
+	elif _rift_wave:
+		var rc: Dictionary = rift.get("cfg")
+		special_wave.emit(tr(str(rc.get("wave_label", "VAGUE DE FAILLE"))), tr(str(rc.get("wave_sub", ""))))
 
 
 func _end_wave() -> void:
@@ -241,8 +267,20 @@ func _end_wave() -> void:
 	for gem in get_tree().get_nodes_in_group("xp_gem"):
 		gem.set("magnetized", true)  # fin de vague : toute l'XP vient à toi
 	_enter(Phase.BREAK)
+	if rift:
+		rift.call("on_wave_cleared")
+	_rift_wave = false
 	if events:
 		events.call("on_wave_cleared", current_wave, _boss_after_break())
+	if rift:
+		var busy: bool = events != null and events.call("poi") != null
+		rift.call("on_break_started", current_wave, _boss_after_break(), busy)
+
+
+## Durée de la pause en cours : allongée tant qu'une Faille attend une décision (R-F2).
+func _break_time() -> float:
+	var base := float(cfg.get("break_time", 6.0))
+	return float(rift.call("break_time", base)) if rift else base
 
 
 func budget(w: int) -> float:
@@ -267,8 +305,10 @@ func _is_unlocked(type_id: String, w: int) -> bool:
 
 
 ## F1 + F2 + F3 : renvoie la file d'apparition [{type, elite, affix}], tirée dans le flux « waves ».
+## Vague de Faille : budget et Élites renforcés (RiftRules.wave_cfg).
 func compose_wave(w: int, special: String, heroes: int) -> Array:
-	return WaveComposer.compose(w, special, heroes, cfg, enemy_cfg, Rng.stream("waves"), Rng.stream("spawns"))
+	var wave_cfg := RiftRules.wave_cfg(cfg, rift.get("cfg")) if _rift_wave and rift else cfg
+	return WaveComposer.compose(w, special, heroes, wave_cfg, enemy_cfg, Rng.stream("waves"), Rng.stream("spawns"))
 
 
 ## F5 — plafond d'ennemis vivants selon le temps de partie.
@@ -358,6 +398,9 @@ func _cancel_spawns() -> void:
 
 
 func _marker_color(type_id: String) -> Color:
+	if _rift_wave and rift:
+		var c: Color = rift.call("color")
+		return Color(c, 0.6)   # vague de Faille : repères violets
 	match type_id:
 		"tireur": return Color(0.4, 1.0, 0.3, 0.6)
 		"petard": return Color(1.0, 0.55, 0.1, 0.6)
@@ -370,8 +413,9 @@ func _spawn_enemy(entry: Dictionary, pos: Vector3) -> void:
 	var type := str(entry["type"])
 	var scene: PackedScene = SCENES.get(LEGACY_TYPES.get(type, type), SCENES["faucheur"])
 	var enemy := scene.instantiate() as Node3D
-	enemy.set("health_multiplier", WaveComposer.health_multiplier(current_wave, cfg))
-	enemy.set("wave_damage_scale", WaveComposer.damage_multiplier(current_wave, cfg))
+	var rift_mult: Dictionary = rift.call("spawn_mults") if rift and _rift_wave else {"health": 1.0, "damage": 1.0}
+	enemy.set("health_multiplier", WaveComposer.health_multiplier(current_wave, cfg) * float(rift_mult["health"]))
+	enemy.set("wave_damage_scale", WaveComposer.damage_multiplier(current_wave, cfg) * float(rift_mult["damage"]))
 	enemy.set("xp_scale", WaveSchedule.xp_scale(XpMath.value_tier(elapsed / 60.0, GameData.get_domain("progression")), _hero_count(), cfg))
 	enemy.set("is_elite", bool(entry["elite"]))
 	enemy.set("affix", str(entry.get("affix", "")))
@@ -548,6 +592,9 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1
 		return
 	if events:
 		events.call("clear", "boss")   # jamais d'événement pendant un boss (R4, CA-02)
+	if rift:
+		rift.call("clear")   # ni Faille (portail en attente, vague de Faille interrompue par un boss à l'heure)
+	_rift_wave = false
 	_cancel_spawns()
 	_enter(Phase.BOSS)
 	var scene := _boss_scene(BOSSES[boss_id])
@@ -631,6 +678,7 @@ func suspend() -> bool:
 		"forge": server.forge_state(), "mutators": server.mutators.snapshot(),
 		"player": _player.call("save_state"),
 		"events": events.call("snapshot") if events else {},
+		"rift": rift.call("snapshot") if rift else {},
 		"saved_at": Time.get_datetime_string_from_system(true),
 	}
 	data["run_stats"] = server.run_stats.to_dict()   # mesures des objectifs de maîtrise (Méta-progression)
@@ -658,6 +706,8 @@ func _restore(data: Dictionary) -> void:
 	_anchor_cursor = int(data.get("anchor_cursor", 0))
 	if events:
 		events.call("restore", data.get("events", {}))   # pactes reposés avant les PV sauvegardés
+	if rift:
+		rift.call("restore", data.get("rift", {}))
 	_player.call("load_state", data.get("player", {}))
 	if current_wave == 0:
 		_enter(Phase.PREP)

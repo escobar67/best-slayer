@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"version": 5,
+	"version": 6,
 	"rarities": {
 		"commun": {
 			"label": "Commun",
@@ -78,21 +78,24 @@
 			"rarity": "commun",
 			"description": "Ton dash laisse un écho qui frappe autour de son point de départ.",
 			"special": "dash_echo",
-			"max_stacks": 3
+			"max_stacks": 3,
+			"family": "recharge"
 		},
 		{
 			"id": "gant_surcharge",
 			"name": "Gant de Surcharge",
 			"rarity": "rare",
 			"description": "Tous les 5 coups portés, un éclair rebondit entre les ennemis proches.",
-			"special": "overcharge_chain"
+			"special": "overcharge_chain",
+			"family": "cadence"
 		},
 		{
 			"id": "vampirisme_rouille",
 			"name": "Vampirisme Rouillé",
 			"rarity": "rare",
 			"description": "Chaque kill te rend 2 PV.",
-			"special": "vampire_kill"
+			"special": "vampire_kill",
+			"family": "vitalite"
 		},
 		{
 			"id": "reflexes_vifs",
@@ -102,7 +105,8 @@
 			"stats": {
 				"dash_cooldown_mult": -0.2
 			},
-			"max_stacks": 3
+			"max_stacks": 3,
+			"family": "recharge"
 		},
 		{
 			"id": "frenesie",
@@ -144,7 +148,8 @@
 			"stats": {
 				"crit_chance": 0.2,
 				"crit_damage": 0.5
-			}
+			},
+			"family": "puissance"
 		},
 		{
 			"id": "boomerang_jumeau",
@@ -174,7 +179,8 @@
 			"name": "Finisher Explosif",
 			"rarity": "epique",
 			"description": "Le 3e coup du combo provoque une explosion.",
-			"special": "finisher_blast"
+			"special": "finisher_blast",
+			"family": "puissance"
 		},
 		{
 			"id": "coeur_reacteur_maudit",
@@ -185,7 +191,8 @@
 				"damage_mult_x": 1.5,
 				"max_health_add": -30
 			},
-			"max_stacks": 1
+			"max_stacks": 1,
+			"family": "puissance"
 		},
 		{
 			"id": "cape_dernier_souffle",
@@ -217,9 +224,9 @@
 			"id": "canalisation_commun",
 			"name": "Canalisation",
 			"rarity": "commun",
-			"description": "+25 % de dégâts de compétence.",
+			"description": "+30 % de dégâts de compétence.",
 			"stats": {
-				"skill_damage_mult": 0.25
+				"skill_damage_mult": 0.3
 			},
 			"family": "canalisation"
 		},
@@ -237,9 +244,9 @@
 			"id": "recharge_commun",
 			"name": "Recharge tactique",
 			"rarity": "commun",
-			"description": "-12 % de temps de recharge de la compétence.",
+			"description": "-15 % de temps de recharge de la compétence.",
 			"stats": {
-				"skill_cooldown_mult": -0.12
+				"skill_cooldown_mult": -0.15
 			},
 			"family": "recharge"
 		},
@@ -277,9 +284,9 @@
 			"id": "armure_rare",
 			"name": "Plaques de blindage",
 			"rarity": "rare",
-			"description": "+24 d’armure.",
+			"description": "+27 d’armure.",
 			"stats": {
-				"armor": 24
+				"armor": 27
 			},
 			"family": "armure"
 		},
@@ -338,9 +345,9 @@
 			"id": "armure_super_rare",
 			"name": "Plaques de blindage",
 			"rarity": "super_rare",
-			"description": "+36 d’armure.",
+			"description": "+40 d’armure.",
 			"stats": {
-				"armor": 36
+				"armor": 40
 			},
 			"family": "armure"
 		},
@@ -379,9 +386,9 @@
 			"id": "cadence_epique",
 			"name": "Cadence de combat",
 			"rarity": "epique",
-			"description": "+65 % de vitesse d’attaque.",
+			"description": "+70 % de vitesse d’attaque.",
 			"stats": {
-				"attack_speed_mult": 0.65
+				"attack_speed_mult": 0.7
 			},
 			"family": "cadence"
 		},
@@ -389,9 +396,9 @@
 			"id": "canalisation_epique",
 			"name": "Canalisation",
 			"rarity": "epique",
-			"description": "+120 % de dégâts de compétence.",
+			"description": "+140 % de dégâts de compétence.",
 			"stats": {
-				"skill_damage_mult": 1.2
+				"skill_damage_mult": 1.4
 			},
 			"family": "canalisation"
 		},
@@ -399,9 +406,9 @@
 			"id": "armure_epique",
 			"name": "Plaques de blindage",
 			"rarity": "epique",
-			"description": "+60 d’armure.",
+			"description": "+68 d’armure.",
 			"stats": {
-				"armor": 60
+				"armor": 68
 			},
 			"family": "armure"
 		},
@@ -450,9 +457,9 @@
 			"id": "canalisation_legendaire",
 			"name": "Canalisation",
 			"rarity": "legendaire",
-			"description": "+180 % de dégâts de compétence.",
+			"description": "+220 % de dégâts de compétence.",
 			"stats": {
-				"skill_damage_mult": 1.8
+				"skill_damage_mult": 2.2
 			},
 			"family": "canalisation"
 		},
@@ -460,9 +467,9 @@
 			"id": "armure_legendaire",
 			"name": "Plaques de blindage",
 			"rarity": "legendaire",
-			"description": "+95 d’armure.",
+			"description": "+110 d’armure.",
 			"stats": {
-				"armor": 95
+				"armor": 110
 			},
 			"family": "armure"
 		},
@@ -985,6 +992,13 @@
 		},
 		"echo_marks": {
 			"damage_bonus": 0.5
+		},
+		"bulwark_pulse": {
+			"damage": 18,
+			"armor_ratio": 0.25,
+			"radius": 3.2,
+			"knockback": 10,
+			"cooldown": 1.5
 		}
 	},
 	"stat_labels": {
@@ -1017,7 +1031,8 @@
 		"storm_blades": "La Tempête de ferraille projette plus de lames.",
 		"last_breath": "Un coup mortel te laisse debout ; tes coups te soignent un moment.",
 		"storm_rust": "La Tempête de ferraille pose la rouille.",
-		"echo_marks": "Les échos de l'ultime marquent leurs cibles."
+		"echo_marks": "Les échos de l'ultime marquent leurs cibles.",
+		"bulwark_pulse": "Un coup reçu libère une onde de choc."
 	},
 	"unique_generator": {
 		"prefixes": [
@@ -1203,7 +1218,8 @@
 			"hourglass": 8,
 			"storm_blades": 5,
 			"storm_rust": 8,
-			"echo_marks": 8
+			"echo_marks": 8,
+			"bulwark_pulse": 3
 		},
 		"exempt": [
 			"plaques_blindage",
@@ -1261,7 +1277,206 @@
 			"hourglass": 8,
 			"storm_blades": 5,
 			"storm_rust": 8,
-			"echo_marks": 8
+			"echo_marks": 8,
+			"bulwark_pulse": 3
 		}
+	},
+	"family_labels": {
+		"_doc": "Nom affiché des familles d'objets (cartes d'offre, progression des transformations).",
+		"puissance": "Puissance",
+		"cadence": "Cadence",
+		"vitalite": "Vitalité",
+		"armure": "Armure",
+		"canalisation": "Canalisation",
+		"recharge": "Recharge"
+	},
+	"hero_affinity": {
+		"_doc": "GDD Objets & raretés R13, F6 : poids d'une famille dans le tirage d'un objet d'une rareté donnée, par héros (1 par défaut, borné à [0,25 ; 3]). Ne change pas la rareté de l'offre.",
+		"fantassin": {
+			"puissance": 1.0,
+			"cadence": 1.0,
+			"vitalite": 1.1,
+			"armure": 1.0,
+			"canalisation": 1.0,
+			"recharge": 1.0
+		},
+		"severe": {
+			"puissance": 1.0,
+			"cadence": 0.8,
+			"vitalite": 0.8,
+			"armure": 0.5,
+			"canalisation": 1.8,
+			"recharge": 1.5
+		},
+		"breche": {
+			"puissance": 0.8,
+			"cadence": 0.7,
+			"vitalite": 1.6,
+			"armure": 2.0,
+			"canalisation": 0.9,
+			"recharge": 1.0
+		},
+		"demain_9": {
+			"puissance": 1.4,
+			"cadence": 1.6,
+			"vitalite": 0.7,
+			"armure": 0.4,
+			"canalisation": 1.0,
+			"recharge": 1.3
+		}
+	},
+	"transformations": {
+		"_doc": "GDD Objets & raretés R14, R15, F5 : `threshold` exemplaires d'une famille (ou `awakening_threshold` augments de kit du héros) transforment le héros une fois par partie. stats : même format qu'un objet (source transfo:<id>) ; special : +1 au compteur de l'effet. color : aura et bannière. Budget : entre un super rare et un épique (F5 : [3 × 0,75 ; 5 × 1,25] points). scale : taille du modèle (présentation).",
+		"threshold": 3,
+		"awakening_threshold": 3,
+		"families": {
+			"puissance": {
+				"id": "bourreau",
+				"name": "Bourreau",
+				"sub": "Le 3e coup du combo explose.",
+				"color": "#ff3b2f",
+				"stats": {},
+				"special": "finisher_blast"
+			},
+			"cadence": {
+				"id": "orage",
+				"name": "Orage",
+				"sub": "La foudre suit tes coups ; +10 % vitesse d'attaque.",
+				"color": "#4aa8ff",
+				"stats": {
+					"attack_speed_mult": 0.1
+				},
+				"special": "overcharge_chain"
+			},
+			"vitalite": {
+				"id": "colosse",
+				"name": "Colosse",
+				"sub": "+30 PV max ; chaque kill te soigne.",
+				"color": "#efe3c2",
+				"stats": {
+					"max_health_add": 30
+				},
+				"special": "vampire_kill",
+				"scale": 1.06
+			},
+			"armure": {
+				"id": "bastion",
+				"name": "Bastion",
+				"sub": "Chaque coup reçu libère une onde de choc.",
+				"color": "#b9c6d8",
+				"stats": {
+					"armor": 10
+				},
+				"special": "bulwark_pulse"
+			},
+			"canalisation": {
+				"id": "arcaniste",
+				"name": "Arcaniste",
+				"sub": "Compétence +45 % dégâts, −15 % recharge.",
+				"color": "#35e0c8",
+				"stats": {
+					"skill_damage_mult": 0.45,
+					"skill_cooldown_mult": -0.15
+				},
+				"special": ""
+			},
+			"recharge": {
+				"id": "horloger",
+				"name": "Horloger",
+				"sub": "Dash plus fréquent, et il laisse un écho.",
+				"color": "#9ff0ff",
+				"stats": {
+					"dash_cooldown_mult": -0.2
+				},
+				"special": "dash_echo"
+			}
+		},
+		"awakenings": {
+			"fantassin": {
+				"id": "lame_de_l_aube",
+				"name": "Lame de l'Aube",
+				"sub": "L'épée s'allonge et la Lame boomerang frappe plus fort.",
+				"color": "#5ab8ff",
+				"stats": {
+					"sword_reach_mult": 0.15,
+					"skill_damage_mult": 0.15
+				},
+				"special": ""
+			},
+			"severe": {
+				"id": "reine_des_braises",
+				"name": "Reine des Braises",
+				"sub": "Une braise de plus, des détonations plus fortes.",
+				"color": "#ff6a2a",
+				"stats": {
+					"ember_count_add": 1,
+					"braise_detonation_mult": 0.15
+				},
+				"special": ""
+			},
+			"breche": {
+				"id": "citadelle_vivante",
+				"name": "Citadelle vivante",
+				"sub": "Ton armure frappe encore plus fort.",
+				"color": "#9a6bff",
+				"stats": {
+					"armor_power_mult": 0.2,
+					"armor": 20
+				},
+				"special": ""
+			},
+			"demain_9": {
+				"id": "spectre_de_demain",
+				"name": "Spectre de Demain",
+				"sub": "Coups de pied plus fréquents, critiques plus sûrs.",
+				"color": "#dff8ff",
+				"stats": {
+					"kick_cooldown_cut": 0.2,
+					"crit_chance": 0.1
+				},
+				"special": ""
+			}
+		}
+	},
+	"pickup_fx": {
+		"_doc": "GDD Objets & raretés R12 : retour visuel et sonore à la prise d'un objet (présentation locale, aucune pause). ring : rayon de l'anneau au sol (m) ; pillar : hauteur de la colonne (m, 0 = aucune) ; seconds : durée ; sound : événement audio.",
+		"commun": {
+			"ring": 1.4,
+			"pillar": 0.0,
+			"seconds": 0.45,
+			"sound": "item_gain"
+		},
+		"rare": {
+			"ring": 1.8,
+			"pillar": 3.0,
+			"seconds": 0.55,
+			"sound": "item_gain"
+		},
+		"super_rare": {
+			"ring": 2.1,
+			"pillar": 4.0,
+			"seconds": 0.6,
+			"sound": "item_gain"
+		},
+		"epique": {
+			"ring": 2.6,
+			"pillar": 6.0,
+			"seconds": 0.75,
+			"sound": "item_gain_high"
+		},
+		"legendaire": {
+			"ring": 3.2,
+			"pillar": 8.0,
+			"seconds": 0.9,
+			"sound": "item_gain_high"
+		},
+		"unique": {
+			"ring": 3.4,
+			"pillar": 9.0,
+			"seconds": 1.0,
+			"sound": "item_gain_high"
+		},
+		"text_seconds": 1.6,
+		"text_rise": 0.6
 	}
 }

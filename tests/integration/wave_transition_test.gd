@@ -20,6 +20,8 @@ func before_test() -> void:
 	director.cfg = director.cfg.duplicate()
 	director.cfg["marker_time"] = 0.08
 	await get_tree().physics_frame
+	if director.rift:
+		director.rift.cfg = {}   # pas de Faille ici : elle allongerait la pause selon la graine (testée à part)
 
 
 func after_test() -> void:

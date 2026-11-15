@@ -11,6 +11,10 @@ var title := "Autel du Pacte"
 var prompt_method := "altar_prompt"
 ## Méthode du directeur appelée avec le héros quand il appuie sur Interagir.
 var interact_method := "request_pact"
+## Couleur de la colonne et du nom (or = récompense ; violet = Faille).
+var accent := Color("#ffc93c")
+## Bloc de pierre au pied de la colonne (autel, étal) ; la Faille n'en a pas.
+var pedestal := true
 
 var _label: Label3D
 var _hero: Node3D
@@ -28,7 +32,7 @@ func _ready() -> void:
 	shape.shape = s
 	shape.position.y = 1.5
 	add_child(shape)
-	var gold := Color("#ffc93c")
+	var gold := accent
 	var stone := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(1.4, 1.0, 1.0)
@@ -38,6 +42,7 @@ func _ready() -> void:
 	stone_mat.albedo_color = Color(0.16, 0.15, 0.17)
 	stone_mat.roughness = 0.9
 	stone.material_override = stone_mat
+	stone.visible = pedestal
 	add_child(stone)
 	var column := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()

@@ -330,6 +330,58 @@
 			"files": [
 				"level_up_1.wav"
 			]
+		},
+		"item_gain": {
+			"volume_db": -4.0,
+			"bus": "Interface",
+			"priority": 2,
+			"ui": true,
+			"files": [
+				"gem_1.wav",
+				"card_pick_1.wav"
+			]
+		},
+		"item_gain_high": {
+			"volume_db": -2.0,
+			"bus": "Interface",
+			"priority": 2,
+			"ui": true,
+			"files": [
+				"level_up_1.wav"
+			]
+		},
+		"transformation": {
+			"volume_db": -1.5,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"ultimate_1.wav"
+			]
+		},
+		"bulwark_pulse": {
+			"volume_db": -4.5,
+			"bus": "Effets",
+			"priority": 1,
+			"files": [
+				"shield_block_1.wav",
+				"shield_block_2.wav"
+			]
+		},
+		"rift_open": {
+			"volume_db": -3.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"severe_couronne_1.wav"
+			]
+		},
+		"rift_enter": {
+			"volume_db": -2.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"boss_slam_1.wav"
+			]
 		}
 	},
 	"source": "tools/audio/build_sfx.py (Sonniss GDC 2026 + Flame Sound Free Cinematic SFX)",

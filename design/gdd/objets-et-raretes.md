@@ -292,6 +292,72 @@ Stats & modificateurs (4 — couches, stat `luck`), Combat & dégâts (5 — év
 | CA-08 | R8 | **Étant donné** l'objet Dague Phase, **quand** le héros dashe, **alors** l'effet `dash_echo` se déclenche via le signal de Combat ou du contrôleur. |
 | CA-09 | R10, R11 | **Étant donné** la fin d'une partie, **quand** elle se termine, **alors** inventaire, offres en attente et relances disparaissent ; en multijoueur, seul le serveur tire les offres et valide le choix. |
 
+## Ressenti, affinités et transformations (2026-11-15, Claude — à valider par Juan David)
+
+> Demande de Juan David (2026-11-15) : « on ne ressent pas du tout les objets en jeu » ; équilibrer les objets
+> en fonction de chaque personnage ; ajouter des transformations de build. Toutes les valeurs sont dans
+> `assets/data/loot_items.json` (blocs `hero_affinity`, `transformations`, `pickup_fx`).
+
+### R12 — Le moment de la prise (présentation, locale)
+À chaque objet pris, le héros reçoit un retour visible depuis la caméra de jeu, même au milieu d'une vague :
+anneau au sol et colonne de lumière à la couleur de la rareté, texte flottant (nom de l'objet et première ligne de
+l'effet) au-dessus du héros, son (`item_gain`, `item_gain_high` à partir d'épique). La taille de l'anneau et la
+durée grandissent avec la rareté (`pickup_fx`). Aucune pause, aucun ralenti : rien qui gêne un autre joueur (G4).
+
+### R13 — Affinité par héros (offres)
+Dans une rareté tirée (F2), l'objet n'est plus tiré uniformément : chaque famille reçoit le poids
+`hero_affinity[<héros>][<famille>]` (1 par défaut). Brèche voit plus d'armure et de vitalité, Sévère plus de
+canalisation et de recharge, Demain-9 plus de cadence et de puissance. Le Fantassin, héros polyvalent, garde un tirage presque neutre (vitalité ×1,1) : avec des affinités offensives, le build moyen tuait les boss en 43 à 57 s (cible 60-90 s, `tests/balance/boss_ttk_test.gd`).
+La rareté de l'offre ne change pas : seule la répartition entre familles d'une même rareté bouge.
+
+### R14 — Transformations de famille
+Posséder `threshold` (3) exemplaires d'objets d'une même famille transforme le héros, une fois par famille et par
+partie. La transformation ajoute ses stats (source `transfo:<id>`) et, si elle en a un, un effet spécial (+1 au
+compteur de l'effet, comme un objet). Elle se voit : bannière « TRANSFORMATION », éclat à la couleur de la
+transformation, puis aura permanente au sol (un anneau par transformation, empilés). Sur les cartes d'offre, une
+ligne indique la progression (« Puissance 2/3 → Bourreau »).
+
+| Famille | Transformation | Effet | Couleur |
+|---|---|---|---|
+| puissance | Bourreau | Le 3e coup du combo explose (`finisher_blast`) | rouge (corps à corps) |
+| cadence | Orage | +10 % vitesse d'attaque, éclair tous les 5 coups (`overcharge_chain`) | bleu électrique |
+| vitalité | Colosse | +30 PV max, chaque kill soigne (`vampire_kill`), silhouette +6 % | ivoire |
+| armure | Bastion | +10 armure ; un coup reçu libère une onde de choc (`bulwark_pulse`, recharge 1,5 s) | acier |
+| canalisation | Arcaniste | +45 % dégâts de compétence, −15 % recharge de compétence | turquoise |
+| recharge | Horloger | −20 % recharge du dash, écho de dash (`dash_echo`) | cyan pâle |
+
+### R15 — Éveil du héros
+Posséder `awakening_threshold` (3) augments de kit **différents** du héros (objets `hero` + `kit`) déclenche son Éveil, une
+transformation propre au personnage, sur le même modèle que R14 :
+Fantassin « Lame de l'Aube », Sévère « Reine des Braises », Brèche « Citadelle vivante », Demain-9 « Spectre de
+Demain ». Les valeurs sont dans `transformations.awakenings`.
+
+### F5 — Budget d'une transformation
+Une transformation vaut entre un super rare et un épique : `points(transformation) ∈ [3 × 0,75 ; 5 × 1,25]` avec
+la méthode F3 (effet `bulwark_pulse` : 3 points). Elle se sent d'abord par son effet visible (explosion, éclair,
+onde de choc, aura) plutôt que par de gros chiffres. Calibrage du 2026-11-15 : une version « un épique chacune »
+faisait tomber les boss en 43 à 85 s ; les PV des boss de 20:00 et final passent aussi à 22 000 et 60 000
+(GDD Boss scriptés), le modèle d'équilibrage comptant désormais les transformations.
+
+### F6 — Poids d'affinité
+`poids(objet) = hero_affinity[héros][famille(objet)]`, borné à [0,25 ; 3] ; tirage pondéré dans le flux de
+l'offre (déterminisme ADR-0007 conservé). Exemple : rareté rare tirée pour Brèche, candidats armure (×2),
+puissance (×0,8), cadence (×0,7) → probabilité armure 2 / 3,5 = 57 %.
+
+### Edge Cases (ajouts)
+- Une suspension rejoue les objets : les transformations reviennent, sans bannière ni son.
+- Un objet de la forge ou du marchand compte comme un objet pris (même chemin `add_item`).
+- Les Uniques n'ont pas de famille : ils ne comptent pour aucune transformation.
+
+### Acceptance Criteria (ajouts)
+| # | Source | Critère |
+|---|---|---|
+| CA-10 | R14 | 3 objets de la famille puissance → transformation `bourreau` active une seule fois, `finisher_blast` +1. |
+| CA-11 | R15 | 3 augments de kit de Sévère → Éveil `reine_des_braises` ; ceux d'un autre héros ne comptent pas. |
+| CA-12 | F5 | Chaque transformation et chaque Éveil valent entre 2,25 et 6,25 points (F5). |
+| CA-13 | R13 | Même graine ⇒ mêmes offres ; sur 20 000 tirages, Brèche reçoit plus d'armure que Sévère. |
+| CA-14 | R12 | La prise d'un objet crée l'effet visuel sur le héros (capture `production/qa/evidence/objets-*`). |
+
 ## Open Questions
 
 1. **Plaques de Blindage** : l'auteur a validé +10 points d'armure (Stats & modificateurs) ; avec F3, l'objet vaut 0,5 point, soit la moitié du budget d'un commun, alors qu'il est rare. `economy-designer` proposait +30 points (5 exemplaires max). À trancher en test de jeu.
