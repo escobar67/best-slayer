@@ -75,5 +75,36 @@
 			"hero_hurt": "#E0331F"
 		}
 	},
-	"death_pop": { "radius": 1.2, "duration_s": 0.25, "color": "#FFFFFF" }
+	"death_pop": { "radius": 1.2, "duration_s": 0.25, "color": "#FFFFFF" },
+	"rim": {
+		"_doc": "Liseré lumineux des ennemis (visuels du combat 2026-11-15, src/vfx/rim_flash.gd). Coup reçu : liseré hit_color à hit_strength qui retombe en durée du flash × hit_time_mult, et léger éclat blanc du corps (hit_emission). Préparation d'attaque : liseré à la couleur du télégraphe, intensité = éclat × telegraph_per_glow ; le corps ne garde que telegraph_body_mix de l'ancien éclat.",
+		"hit_color": "#FFF3DD",
+		"hit_strength": 2.5,
+		"hit_time_mult": 1.4,
+		"hit_emission": 0.3,
+		"telegraph_per_glow": 0.6,
+		"telegraph_body_mix": 0.04
+	},
+	"slash": {
+		"_doc": "Entaille d'impact (P3) : trait chauffé à blanc qui barre le point d'impact d'un coup direct du héros. length et width en mètres, tilt = pente de la diagonale, couleur = sparks.colors du type de dégât.",
+		"length": 1.0,
+		"width": 0.07,
+		"tilt": 0.45,
+		"life_s": 0.13,
+		"crit_mult": 1.5,
+		"color": "#FFE9C4"
+	},
+	"death_burst": {
+		"_doc": "Mort d'un ennemi (P3, hors boss) : gerbe d'étincelles vers le haut à la couleur du corps mêlée de blanc (white_mix), éclat au sol (radius × taille) et anneau blanc (ring). Élite : × elite_mult.",
+		"sparks": 16,
+		"speed": 7.5,
+		"life_s": 0.45,
+		"spark_size": 1.3,
+		"radius": 1.1,
+		"ground_s": 0.35,
+		"ring": 1.6,
+		"white_mix": 0.45,
+		"elite_mult": 1.6,
+		"color": "#FFE9C4"
+	}
 }

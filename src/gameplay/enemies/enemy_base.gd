@@ -14,6 +14,7 @@ const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 
 const EnemyPhases := preload("res://src/gameplay/enemies/enemy_phases.gd")
 const Telegraph := preload("res://src/gameplay/enemies/telegraph.gd")
+const RimFlash := preload("res://src/vfx/rim_flash.gd")
 const TargetSelector := preload("res://src/gameplay/enemies/target_selector.gd")
 const EliteRules := preload("res://src/gameplay/enemies/elite_rules.gd")
 const Separation := preload("res://src/gameplay/enemies/separation.gd")
@@ -112,6 +113,8 @@ var _base_color := Color.WHITE
 ## Matériaux du modèle 3D (vide tant que l'ennemi est en primitives) et intensité d'alerte courante
 var _model_mats: Array = []
 var _glow := 0.0
+## Liseré lumineux du modèle (coup reçu, préparation d'attaque) : présentation seulement (visuels du combat 2026-11-15)
+var _rim: RefCounted
 ## Position au début du tick précédent (pour les capsules balayées : bond, charge)
 var prev_pos := Vector3.ZERO
 var _player: Node3D
@@ -151,6 +154,8 @@ func _ready() -> void:
 	_base_color = _mat.albedo_color
 	if not is_in_group("boss"):
 		_model_mats = preload("res://src/gameplay/enemies/enemy_shapes.gd").decorate(self, _mat)
+		if not _model_mats.is_empty():
+			_rim = RimFlash.new(self, _model_mats)
 	if is_elite:
 		_make_elite()
 	# Croissance par vague et Élite : un modificateur multiplicatif étiqueté, comme les autres
@@ -407,10 +412,27 @@ func blast(center: Vector3, radius: float, amount: float, hurt_enemies: bool, kn
 func set_glow(amount: float) -> void:
 	_glow = amount
 	_mat.emission_energy_multiplier = amount
+	# Préparation d'attaque : le liseré prend la couleur du télégraphe et le corps ne s'allume presque plus (avant le
+	# 2026-11-15, tout le modèle devenait un aplat rouge qui effaçait sa silhouette peinte)
+	var rim: Dictionary = _rim_cfg()
+	var body_mix := float(rim.get("telegraph_body_mix", 0.35)) if _rim != null else 0.35
 	for m: BaseMaterial3D in _model_mats:
 		m.emission_enabled = true
 		m.emission = _mat.emission
-		m.emission_energy_multiplier = amount * 0.35
+		m.emission_energy_multiplier = amount * body_mix
+	if _rim != null:
+		_rim.call("hold", _telegraph_color(), amount * float(rim.get("telegraph_per_glow", 0.45)))
+
+
+## Réglages du liseré (feedback.json > rim).
+func _rim_cfg() -> Dictionary:
+	return GameData.get_domain("feedback").get("rim", {})
+
+
+## Couleur sémantique du télégraphe de ce type (feedback.json > telegraph > colors).
+func _telegraph_color() -> Color:
+	var colors: Dictionary = (GameData.get_domain("feedback").get("telegraph", {}) as Dictionary).get("colors", {})
+	return Color(str(colors.get(enemy_id, "#E0331F")))
 
 
 ## Profil lu par Combat.apply (armure en points, résistances par type).
@@ -486,7 +508,13 @@ func _flash() -> void:
 	var duration := Feedback.enemy_flash_time()
 	_mat.albedo_color = _base_color.lerp(Color.WHITE, intensity)
 	create_tween().tween_property(_mat, "albedo_color", _base_color, duration)
-	if not _model_mats.is_empty():
+	if _rim != null:
+		# Coup reçu : liseré blanc chaud qui retombe et un léger éclat du corps ; le détail peint reste lisible
+		var rim := _rim_cfg()
+		_rim.call("pulse", Color(str(rim.get("hit_color", "#FFF3DD"))), float(rim.get("hit_strength", 1.8)) * intensity,
+			duration * float(rim.get("hit_time_mult", 1.4)))
+		Toon.flash(self, _model_mats, Color.WHITE, duration, float(rim.get("hit_emission", 0.45)) * intensity)
+	elif not _model_mats.is_empty():
 		Toon.flash(self, _model_mats, _base_color.lerp(Color.WHITE, intensity), duration, 1.6)
 
 
@@ -494,6 +522,8 @@ func _die(killed_by_hero := true) -> void:
 	if is_dead:
 		return
 	is_dead = true
+	if _rim != null:
+		_rim.call("clear")   # le corps survit à l'ennemi : pas de liseré figé sur le cadavre
 	if _uses_skeleton():
 		set_phase(Phase.DEAD)
 	remove_from_group("enemy")
