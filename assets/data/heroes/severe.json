@@ -4,6 +4,7 @@
   "name": "Sévère",
   "role": "Arcaniste",
   "role_id": "arcaniste",
+  "selection": {"_doc": "Écran de lancement : prise en main affichée (1 accessible, 2 intermédiaire, 3 exigeante). Présentation seulement.", "difficulty": 3},
   "stats": {
     "max_health": 83.0,
     "move_speed": 6.5,

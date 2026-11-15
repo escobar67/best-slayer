@@ -4,6 +4,7 @@
 	"name": "Brèche",
 	"role": "Rempart",
 	"role_id": "rempart",
+	"selection": {"_doc": "Écran de lancement : prise en main affichée (1 accessible, 2 intermédiaire, 3 exigeante). Présentation seulement.", "difficulty": 2},
 	"stats": {
 		"max_health": 165.0,
 		"move_speed": 5.9,

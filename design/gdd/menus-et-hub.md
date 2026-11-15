@@ -42,6 +42,14 @@ pousse la porte de l'arène. Pas de menus empilés : on se promène.
    choisit **dans l'ordre visuel** le héros (liste + aperçu 3D), le mode, la **difficulté** (Normal · Difficile ·
    Cauchemar, avec sa phrase d'effet) et la graine facultative, puis « Lancer — <héros> · <difficulté> ». Le choix retenu
    est marqué d'un losange et d'un texte doré (pas la couleur seule). La Porte de l'Arène du hub propose aussi la difficulté.
+   **Refait le 2026-11-15** (demande du créateur : « voir en plus grand les persos pour mieux apprécier les chara
+   design », « une légère description, quel genre de combattant c'est ») : à gauche les héros puis le mode, la
+   difficulté et la graine ; **au centre le modèle 3D du héros en pied, en grand** (pose de repos du jeu, socle à sa
+   couleur, glisser pour le tourner, planche 2D en option) ; **à droite sa fiche** : nom, rôle, style de combat, prise en
+   main (1 à 3 losanges, `selection.difficulty` de la fiche JSON), présentation en deux phrases, barres PV / vitesse /
+   armure rapportées au héros le mieux doté du roster, et les 4 pièces du kit avec une phrase chacune (textes
+   `hero.<id>.*` de `assets/i18n/fr.po`, `src/ui/hero_sheet_model.gd`). « Lancer » en bas, sous le héros. À grande
+   taille d'interface, les colonnes défilent et les textes passent à la ligne. Statut : implémenté, à valider.
 1c. **Base d'écran et taille de l'interface** *(2026-11-12, demande du créateur)* : l'interface est conçue sur une base
    **1920×1080** (avant : 1152×648, valeur par défaut de Godot, d'où des boutons énormes en plein écran), la fenêtre
    s'ouvre en 1600×900. Le réglage « Taille de l'interface » (Options > Jeu, 90 à 160 %, défaut 125 %, ADR-0014)
