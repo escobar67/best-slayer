@@ -38,8 +38,9 @@ static func available_items(items: Array, owned: Dictionary, in_offer: Array) ->
 
 
 ## F2 : tire `count` objets distincts. Renvoie un Array d'ids ; complète avec `fallback_id` si besoin.
+## `affinity` (GDD R13, F6) : poids par famille pour le héros ({} = tirage uniforme dans la rareté).
 static func generate(rng: GameRngScript, rarities: Dictionary, items: Array, owned: Dictionary,
-		luck: float, fallback_id: String = "", count: int = 3) -> Array[String]:
+		luck: float, fallback_id: String = "", count: int = 3, affinity: Dictionary = {}) -> Array[String]:
 	var offer: Array[String] = []
 	var tries := 0
 	while offer.size() < count and tries < MAX_TRIES:
@@ -59,12 +60,33 @@ static func generate(rng: GameRngScript, rarities: Dictionary, items: Array, own
 			break
 		var of_rarity: Array = pool.filter(func(it: Dictionary) -> bool: return str(it.get("rarity", "")) == str((chosen as Dictionary)["id"]))
 		of_rarity.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a["id"]) < str(b["id"]))
-		var picked: Variant = rng.pick(of_rarity)
+		var picked: Variant = rng.pick(of_rarity) if affinity.is_empty() else _pick_by_affinity(rng, of_rarity, affinity)
 		if picked != null:
 			offer.append(str((picked as Dictionary)["id"]))
 	while offer.size() < count and fallback_id != "":
 		offer.append(fallback_id)
 	return offer
+
+
+const AFFINITY_MIN := 0.25
+const AFFINITY_MAX := 3.0
+
+
+## F6 : poids d'affinité d'un objet pour le héros (famille absente ou objet sans famille : 1), borné.
+static func affinity_weight(item: Dictionary, affinity: Dictionary) -> float:
+	var family := str(item.get("family", ""))
+	if family == "" or not affinity.has(family):
+		return 1.0
+	return clampf(float(affinity[family]), AFFINITY_MIN, AFFINITY_MAX)
+
+
+## Tirage pondéré par l'affinité parmi des objets d'une même rareté (déjà triés par id : déterministe).
+static func _pick_by_affinity(rng: GameRngScript, of_rarity: Array, affinity: Dictionary) -> Variant:
+	var entries: Array = []
+	for item: Dictionary in of_rarity:
+		entries.append({"id": str(item["id"]), "weight": roundi(affinity_weight(item, affinity) * 100.0), "item": item})
+	var chosen: Variant = rng.pick_weighted(entries)
+	return (chosen as Dictionary)["item"] if chosen != null else null
 
 
 ## Carte de kit (GDD Objets & raretés, F2 bis) : garantit qu'une offre montre plus souvent un augment propre au

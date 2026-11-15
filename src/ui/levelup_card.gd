@@ -9,6 +9,7 @@ const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const HudModel := preload("res://src/ui/hud_model.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const LevelupModel := preload("res://src/ui/levelup_model.gd")
+const Transformations := preload("res://src/gameplay/items/transformations.gd")
 
 const CARD_SIZE := Vector2(330, 380)
 const TEXT_WIDTH := 262.0
@@ -167,6 +168,15 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable)
 	var owned_label := label(LevelupModel.owned_text(owned), BODY, Color(0.6, 0.9, 1.0))
 	owned_label.name = "Owned"
 	box.add_child(owned_label)
+	# Progression vers une transformation (GDD Objets & raretés R14, R15) : « Puissance 2/3 → Bourreau »
+	if player != null and not unique:
+		var progress := Transformations.card_progress(player.get("picked_items"), str(player.get("hero_id")), item, ItemDB.data())
+		if not progress.is_empty():
+			var transfo := label(str(progress["text"]), BODY, progress["color"])
+			transfo.name = "Transfo"
+			if bool(progress["completes"]):
+				transfo.add_theme_font_override("font", UiTheme.tech_font())
+			box.add_child(transfo)
 	var fit_content := func() -> void:
 		if is_instance_valid(button) and is_instance_valid(box):
 			button.custom_minimum_size.y = maxf(CARD_SIZE.y, box.get_combined_minimum_size().y + 68.0)

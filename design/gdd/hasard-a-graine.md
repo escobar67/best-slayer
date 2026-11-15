@@ -45,7 +45,7 @@ tirage différent parce que son ordinateur a calculé autrement.
    la génère ou la reçoit.
 2. **Flux nommés et indépendants.** Chaque consommateur demande un flux par son nom ; la graine du flux est dérivée
    de (graine maître, nom du flux, emplacement du joueur le cas échéant). Liste initiale :
-   `arena`, `waves`, `spawns`, `enemy_ai`, `boss`, `mutators`, `events`, `combat`, `loot:<slot>`, `loot_reroll:<slot>`, `uniques:<slot>`, `drops:<slot>`
+   `arena`, `waves`, `spawns`, `enemy_ai`, `boss`, `mutators`, `events`, `combat`, `rift`, `loot:<slot>`, `loot_reroll:<slot>`, `uniques:<slot>`, `drops:<slot>`
    (`loot_reroll` ajouté par le GDD Objets & raretés : relances et remplacements, pour que le moment d'une relance ne change pas les offres déjà tirées).
    (`drops` ajouté par le GDD Monnaies & matériaux : ressources lâchées par les ennemis, pour qu'un ennemi tué ne décale pas les offres d'objets du flux `loot`).
    Un tirage ajouté ou retiré dans un flux **ne décale jamais** les autres.
@@ -92,6 +92,7 @@ jamais de l'ordre de création.
 | Vagues & apparitions (11) | `waves`, `spawns` | Ordre des ennemis, positions d'apparition |
 | Boss scriptés / adaptatifs (12, 13) | `boss` | Variantes de phases et d'attaques |
 | Mutateurs (14), Événements (15) | `mutators`, `events` | Sélection et paramètres |
+| La Faille (15, 2026-11-15) | `rift` | Ouverture de la Faille et place du portail |
 | Arène procédurale (16) | `arena` | Génération de l'arène |
 | Réseau multijoueur (22) | — | Serveur seul détenteur des flux ; diffuse les résultats |
 | Feedback & juice (24) | hasard cosmétique | Jitter visuel, jamais semé |

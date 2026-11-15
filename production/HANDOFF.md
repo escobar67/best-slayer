@@ -12,6 +12,29 @@
 
 ## Fait
 
+- 2026-11-15 soir (Claude, branche `claude/2026-11-15-objets-transformations-faille`, **commits locaux seulement** : la
+  session n'avait pas le droit de pousser ; Juan David applique le correctif fourni ou repousse depuis une session
+  autorisée) : **objets ressentis, objets par héros, transformations de build, La Faille** (demande de Juan David :
+  « on ne ressent pas du tout les objets en jeu », points 1 et 2 de l'avis extérieur ; le point 3 — ralenti sur
+  esquive parfaite — est écarté à cause du multijoueur).
+  - Prise d'objet : anneau, colonne et texte flottant à la couleur de la rareté, son (`src/vfx/item_pickup_fx.gd`,
+    `loot_items.json` > `pickup_fx`) ; rien ne met en pause.
+  - Offres par héros : `hero_affinity` (poids par famille dans une rareté, `LootOffer._pick_by_affinity`) : Brèche
+    armure/vitalité, Sévère canalisation/recharge, Demain-9 cadence/puissance, Fantassin presque neutre (équilibrage).
+  - Transformations : 3 objets d'une famille → Bourreau, Orage, Colosse, Bastion (nouvel effet `bulwark_pulse`),
+    Arcaniste, Horloger ; 3 augments de kit différents → Éveil du héros (`src/gameplay/items/transformations.gd`,
+    `player.gd` > `_check_transformations`, aura `src/vfx/transformation_aura.gd` + `assets/shaders/transfo_ring.gdshader`,
+    bannière colorée `hud.gd`, ligne « Puissance 2/3 → Bourreau » sur les cartes `levelup_card.gd`).
+  - Rééquilibrage : objets génériques épiques/légendaires remontés vers leur budget ; familles données à 7 objets à
+    effet ; PV des boss 20:00 et final 22 000 / 60 000 (le modèle `boss_ttk_test.gd` compte les transformations).
+  - La Faille : portail violet en pause (dès la vague 2, 35 %, garantie après 3 pauses, jamais avant un boss), vague
+    renforcée (budget ×1,4, PV ×1,25, dégâts ×1,15), récompense 40 or + 1 poussière + offre épique
+    (`src/gameplay/events/rift_rules.gd`, `rift_director.gd`, `wave_manager.gd`, `arena_waves.json` > `rift`, flux `rift`).
+  - GDD : `objets-et-raretes.md` (R12-R15, F5, F6), `evenements-aleatoires.md` (La Faille), `boss-scriptes.md`,
+    `hasard-a-graine.md`. `data_version` 18. Captures `production/qa/evidence/objets-*` et `faille-*` (2026-11-15,
+    outil `tools/qa/capture_objets_faille.gd`). Reste : offre de Faille seulement pour l'emplacement 1 (coop), portail
+    côté serveur seulement (comme l'autel), à valider en jeu par Juan David.
+
 - 2026-11-15 soir (Claude, branche `claude/2026-11-15-bras`) : **bras et pieds des héros** (retour de Juan David avec
   3 captures du hub : « il y a un pb avec les bras », « les pieds s'enfoncent dans le sol »).
   - Sévère : main levée refaite (avant-bras à l'horizontale vers l'avant, paume vers le haut, torsion partagée coude /

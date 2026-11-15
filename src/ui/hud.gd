@@ -49,6 +49,8 @@ var cfg := {}
 var _player: Node
 var _game_over := false
 var _banner_tween: Tween
+## Transformations gagnées (noms, ordre d'obtention), en tête de la liste des objets.
+var _transfo_names: Array[String] = []
 var _item_counts := {}
 var _item_order: Array[String] = []
 var _crescent_label: Label
@@ -81,6 +83,8 @@ func _ready() -> void:
 		_on_health_changed(_player.get("health"), _player.get("max_health"))
 		_player.connect("xp_changed", _on_xp_changed)
 		_player.connect("item_added", _on_item_added)
+		if _player.has_signal("transformation_gained"):
+			_player.connect("transformation_gained", _on_transformation_gained)
 		_on_xp_changed(0, int(_player.call("xp_needed")), 1)
 		if _player.get("hero_id") == "severe":
 			_crescent_label = Label.new()
@@ -492,6 +496,7 @@ func _show_banner(title: String, sub: String, persistent: bool) -> void:
 	# Une annonce passagère (vague, K.O., vague spéciale) ne doit jamais effacer l'écran de fin de partie
 	if _game_over and not persistent:
 		return
+	banner.add_theme_color_override("font_color", UiTheme.TEXT)   # la couleur d'une transformation ne vaut que pour sa bannière
 	if _banner_tween and _banner_tween.is_valid():
 		_banner_tween.kill()
 	banner.text = title
@@ -524,7 +529,26 @@ func _on_item_added(item: Dictionary) -> void:
 	if not _item_counts.has(item_name):
 		_item_order.append(item_name)
 	_item_counts[item_name] = int(_item_counts.get(item_name, 0)) + 1
-	var lines: Array[String] = [tr("Objets :")]
+	_refresh_items_label()
+
+
+## Transformation de build (GDD Objets & raretés R14, R15) : bannière à sa couleur et ligne en tête de la liste.
+## Rien pendant la reprise d'une partie suspendue (le héros rejoue ses objets) : seule la liste est remise.
+func _on_transformation_gained(info: Dictionary) -> void:
+	_transfo_names.append(str(info.get("name", "?")))
+	_refresh_items_label()
+	if _player != null and bool(_player.get("_replaying_items")):
+		return
+	var kind := tr("ÉVEIL") if str(info.get("kind", "")) == "awakening" else tr("TRANSFORMATION")
+	_show_banner(tr("%s : %s") % [kind, str(info.get("name", "")).to_upper()], tr(str(info.get("sub", ""))), false)
+	banner.add_theme_color_override("font_color", Color(str(info.get("color", "#ffffff"))))
+
+
+func _refresh_items_label() -> void:
+	var lines: Array[String] = []
+	for n in _transfo_names:
+		lines.append(tr("✦ %s") % n)
+	lines.append(tr("Objets :"))
 	for n in _item_order:
 		var count := int(_item_counts[n])
 		lines.append(n + (" x%d" % count if count > 1 else ""))

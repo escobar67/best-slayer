@@ -217,6 +217,31 @@ func _connect_events() -> void:
 	var director: Node = wave_manager.get("events") if wave_manager else null
 	if director != null and not director.is_connected("event_announced", _on_event):
 		director.connect("event_announced", _on_event)
+	var rift: Node = wave_manager.get("rift") if wave_manager else null
+	if rift != null and not rift.is_connected("rift_announced", _on_rift):
+		rift.connect("rift_announced", _on_rift)
+		rift.connect("rift_rewarded", _on_rift_reward)
+
+
+## La Faille s'ouvre (GDD Événements aléatoires, « La Faille ») : bandeau après l'annonce de fin de vague.
+func _on_rift(label: String, sub: String) -> void:
+	await get_tree().create_timer(float(GameData.get_domain("events").get("announce_delay", 1.2)), false).timeout
+	var rift: Node = wave_manager.get("rift") if wave_manager else null
+	if hud and rift != null and bool(rift.call("portal_open")) and not bool(wave_manager.get("game_over")):
+		hud.call("_show_banner", label, sub, false)
+
+
+## Récompense de la Faille pour le joueur local : bandeau avec les gains.
+func _on_rift_reward(slot: int, gains: Dictionary, _min_rarity: String) -> void:
+	if slot != 1 or hud == null or bool(wave_manager.get("game_over")):
+		return
+	var rift: Node = wave_manager.get("rift")
+	var parts: Array[String] = []
+	for id: String in gains:
+		var res: Dictionary = (GameData.get_domain("currencies").get("resources", {}) as Dictionary).get(id, {})
+		parts.append(tr("+%d %s") % [int(gains[id]), tr(str(res.get("short", id)))])
+	var label := str((rift.get("cfg") as Dictionary).get("reward_label", "")) if rift else ""
+	hud.call("_show_banner", tr(label), tr("  ·  ").join(parts), false)
 
 
 func _on_event(id: String, label: String, sub: String) -> void:

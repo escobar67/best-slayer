@@ -24,6 +24,9 @@ const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
 const UltimateGauge := preload("res://src/gameplay/player/ultimate_gauge.gd")
 const HeroKit := preload("res://src/gameplay/player/hero_kit.gd")
 const HeroMoves := preload("res://src/gameplay/player/hero_moves.gd")
+const Transformations := preload("res://src/gameplay/items/transformations.gd")
+const ItemPickupFx := preload("res://src/vfx/item_pickup_fx.gd")
+const TransformationAura := preload("res://src/vfx/transformation_aura.gd")
 
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
 @export var hero_id := "fantassin"
@@ -39,6 +42,8 @@ signal health_changed(current: float, maximum: float)
 signal xp_changed(xp: int, needed: int, level: int)
 signal leveled_up(level: int)
 signal item_added(item: Dictionary)
+## Transformation de build gagnée (GDD Objets & raretés R14, R15) : {id, kind, name, sub, color, stats, special}.
+signal transformation_gained(info: Dictionary)
 signal died
 signal respawned
 signal ultimate_changed(value: float, maximum: float)
@@ -212,6 +217,15 @@ var _rust_cut_left := -1.0
 var hero := {}
 ## Objets choisis, dans l'ordre (pour la suspension)
 var picked_items: Array = []
+## Transformations gagnées pendant la partie (identifiants, ordre d'obtention).
+var transformations: Array = []
+var _transfo_aura: Node3D
+## Vrai pendant la reprise d'une partie suspendue : les objets sont rejoués sans effet ni son.
+var _replaying_items := false
+## Bastion (`bulwark_pulse`) : tick de simulation à partir duquel l'onde peut repartir.
+var _bulwark_ready_tick := 0
+## Instants (ms) des textes de prise d'objet encore visibles : présentation seulement, pour les empiler.
+var _pickup_text_ms: Array[int] = []
 ## Jauge d'ultime (modèle pur, GDD F2) ; `ult_charge` reste la valeur lue par le HUD et la suspension.
 var _ult: RefCounted = UltimateGauge.new()
 var ult_charge: float:
@@ -1350,6 +1364,8 @@ func on_damage(final: int, packet: RefCounted) -> void:
 		return
 	health = maxf(health - dmg, 0.0)
 	health_changed.emit(health, max_health)
+	if not soft and health > 0.0:
+		_try_bulwark_pulse()
 	if _roster_kit and _roster_kit.guard_left > 0.0:
 		_roster_kit.store_impact(dmg, soft)
 		Audio.play("shield_block", global_position)
@@ -1558,8 +1574,71 @@ func add_item(item: Dictionary) -> void:
 	var special := str(item.get("special", ""))
 	if special != "":
 		specials[special] = special_count(special) + 1
-	_flash(Color(0.4, 0.9, 1.0))
+	if not _replaying_items:
+		_flash(Color(str(ItemDB.rarity_info(str(item.get("rarity", "commun"))).get("color", "#66e6ff"))))
+		if is_inside_tree() and get_parent() != null:
+			var now := Time.get_ticks_msec()
+			var text_ms := int(float((ItemDB.data().get("pickup_fx", {}) as Dictionary).get("text_seconds", 1.6)) * 1000.0)
+			_pickup_text_ms = _pickup_text_ms.filter(func(t: int) -> bool: return now - t < text_ms)
+			ItemPickupFx.play(get_parent(), self, item, ItemDB.data(), _pickup_text_ms.size())
+			_pickup_text_ms.append(now)
+			if _is_local_hero():
+				var fx := ItemPickupFx.rarity_fx(ItemDB.data(), str(item.get("rarity", "commun")))
+				Audio.play(str(fx.get("sound", "item_gain")))
 	item_added.emit(item)
+	_check_transformations()
+
+
+## Vrai si ce héros est celui du joueur local (sons d'interface, secousses) ; vrai hors partie (tests).
+func _is_local_hero() -> bool:
+	var local: Variant = Feedback.local_hero() if Feedback.has_method("local_hero") else null
+	return local == null or local == self
+
+
+## R14, R15 : applique les transformations nouvellement atteintes (stats sous `transfo:<id>`, +1 à l'effet),
+## une seule fois par partie, puis aura, éclat, son et signal (sans éclat ni son pendant une reprise).
+func _check_transformations() -> void:
+	for t: Dictionary in Transformations.newly_reached(picked_items, hero_id, ItemDB.data(), transformations):
+		var id := str(t.get("id", ""))
+		transformations.append(id)
+		StatCatalog.apply_item(stat_block, t, {}, Transformations.source(t))
+		var special := str(t.get("special", ""))
+		if special != "":
+			specials[special] = special_count(special) + 1
+		var scale_mult := float(t.get("scale", 1.0))
+		if scale_mult != 1.0 and body != null:
+			body.scale *= scale_mult
+		var color := Color(str(t.get("color", "#ffffff")))
+		if _transfo_aura == null:
+			_transfo_aura = TransformationAura.new()
+			_transfo_aura.name = "AuraTransformations"
+			add_child(_transfo_aura)
+		_transfo_aura.call("add_transformation", color)
+		if not _replaying_items:
+			_flash(color)
+			if is_inside_tree() and get_parent() != null:
+				ItemPickupFx.transformation(get_parent(), self, t)
+			if _is_local_hero():
+				Audio.play("transformation", global_position)
+				add_shake(0.5)
+		transformation_gained.emit(t)
+	sync_crescents()
+
+
+## Bastion (`bulwark_pulse`) : un coup reçu libère une onde de choc autour du héros (dégâts de base + part de
+## l'armure), au plus une fois par `cooldown` secondes de simulation.
+func _try_bulwark_pulse() -> void:
+	var stacks := special_count("bulwark_pulse")
+	if stacks <= 0 or _sim_tick < _bulwark_ready_tick or not is_inside_tree():
+		return
+	var cooldown := ItemDB.special_param("bulwark_pulse", "cooldown", 1.5)
+	_bulwark_ready_tick = _sim_tick + roundi(cooldown * Engine.physics_ticks_per_second)
+	var damage := (ItemDB.special_param("bulwark_pulse", "damage", 18.0)
+		+ stat("armor") * ItemDB.special_param("bulwark_pulse", "armor_ratio", 0.25)) * stacks
+	var radius := ItemDB.special_param("bulwark_pulse", "radius", 3.2)
+	_damage_area(global_position, radius, damage, ItemDB.special_param("bulwark_pulse", "knockback", 10.0), "bulwark_pulse")
+	Fx.ring(get_parent(), global_position, radius, Color(0.73, 0.78, 0.85), 0.32)
+	Audio.play("bulwark_pulse", global_position)
 
 
 # --- Feedback ("juice") --------------------------------------------------------
@@ -2092,8 +2171,10 @@ func save_state() -> Dictionary:
 
 ## Rejoue les objets dans l'ordre (les stats se recalculent), puis remet niveau, XP, PV et jauge.
 func load_state(state: Dictionary) -> void:
+	_replaying_items = true
 	for item: Dictionary in state.get("items", []):
 		add_item(item)
+	_replaying_items = false
 	level = int(state.get("level", 1))
 	for l in range(2, level + 1):
 		_apply_level_bonus(l)

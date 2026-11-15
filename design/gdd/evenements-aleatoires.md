@@ -106,6 +106,47 @@ Décisions prises :
 - En solo, l'étal met la partie en pause (comme le Forgeron). Un article acheté ne se revend pas.
 - Interagir près d'un point d'intérêt d'événement lui revient : le Forgeron n'intercepte plus la touche.
 
+## La Faille (2026-11-15, Claude — à valider par Juan David)
+
+> Demande de Juan David (2026-11-15) : un vrai choix risque / récompense entre les vagues. Valeurs dans
+> `assets/data/arena_waves.json` > `rift`. Violet = Faille (art bible).
+
+### Règles
+- **R-F1 Apparition** : au début d'une pause entre deux vagues (à partir de `from_wave`), une Faille s'ouvre avec la
+  probabilité `chance` (flux `rift`), garantie après `pity` pauses sans Faille. Jamais si un boss arrive après la
+  pause, jamais deux pauses de suite, au plus `max_per_match` par partie.
+- **R-F2 Décision** : un portail violet apparaît dans l'arène ; la pause dure alors au moins `decision_time`
+  secondes. Au contact, [Interagir] l'ouvre. L'ignorer ne coûte rien : il se referme au début de la vague.
+- **R-F3 Vague de Faille** : la vague suivante est renforcée : budget ×`budget_mult`, PV ×`health_mult`, dégâts
+  ×`damage_mult`, Élites +`elite_bonus`. Bannière « VAGUE DE FAILLE » et repères d'apparition violets.
+- **R-F4 Récompense** : quand la vague de Faille est terminée (tous les ennemis tués ou temps écoulé), chaque
+  héros vivant reçoit `reward` (or + poussière de Faille) et une offre d'objets au moins `reward_min_rarity`.
+- **R-F5 Multijoueur** : un seul joueur ouvre la Faille pour toute l'équipe (décision serveur) ; la récompense est
+  donnée à chaque joueur.
+
+### Formules
+`budget = budget_vague × budget_mult` ; `PV = PV_vague × health_mult` ; `p(Élite) = p_vague + elite_bonus`.
+Valeurs de départ : budget ×1,4, PV ×1,25, dégâts ×1,15, Élites +0,2 ; récompense 40 or + 1 poussière + offre épique.
+
+### Edge Cases
+- Suspension (possible seulement pendant une pause) : une Faille non ouverte est perdue ; les compteurs (Failles
+  ouvertes, pauses sans Faille) sont conservés.
+- Boss de mi-parcours déclenché à l'heure pendant une vague de Faille : la vague s'arrête, sans récompense.
+- Fin de partie pendant la vague de Faille : pas de récompense.
+- Autel du Pacte ou Marchand déjà présents : la Faille ne s'ouvre pas pendant cette pause.
+- Vague spéciale tirée pour la vague de Faille (Horde, Feu d'artifice…) : elle est remplacée par la vague de
+  Faille (une seule annonce) ; le tirage a quand même lieu, pour garder le déterminisme.
+- Coop (à faire avec le réseau, ADR-0015) : seul le joueur local (emplacement 1) voit l'offre ; or et poussière vont
+  à chaque joueur. Le portail n'existe que côté serveur, comme l'Autel du Pacte.
+
+### Acceptance Criteria
+| # | Critère |
+|---|---|
+| CA-F1 | Même graine ⇒ mêmes pauses avec Faille. |
+| CA-F2 | Pas de Faille avant `from_wave`, ni avant un boss, ni deux pauses de suite. |
+| CA-F3 | Faille ouverte ⇒ vague suivante : budget ×1,4 et PV ×1,25 ; vague d'après normale. |
+| CA-F4 | Vague de Faille finie ⇒ +40 or, +1 poussière et une offre épique par héros. |
+
 ## Open Questions
 1. Les événements remplacent-ils la pause entre vagues ou s'y ajoutent-ils ?
 2. Faut-il un événement « soin » pour les parties difficiles, ou le comeback (17) s'en charge-t-il ?
