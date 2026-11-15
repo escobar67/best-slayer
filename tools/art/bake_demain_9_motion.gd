@@ -5,7 +5,7 @@ const Motions := preload("res://assets/animations/roster_quaternius.res")
 const Kicks := preload("res://src/gameplay/player/demain_kicks.gd")
 const RIG := "res://assets/models/characters/chr_demain_9_rig.glb"
 const OUTPUT := "res://assets/animations/demain_9_motion.res"
-const BASE_CLIPS := ["Idle_FoldArms_Loop", "Sprint_Loop", "Slide_Start", "NinjaJump_Start",
+const BASE_CLIPS := ["Idle_Loop", "Idle_FoldArms_Loop", "Sprint_Loop", "Slide_Start", "NinjaJump_Start",
 	"Jump_Loop", "Crouch_Idle_Loop", "Hit_Chest", "Death01"]
 const MIXAMO := {
 	"kick_jab": ["quick_kick", 0.55],

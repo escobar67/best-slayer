@@ -12,6 +12,21 @@
 
 ## Fait
 
+- 2026-11-15 soir (Claude, branche `claude/2026-11-15-bras`) : **bras et pieds des héros** (retour de Juan David avec
+  3 captures du hub : « il y a un pb avec les bras », « les pieds s'enfoncent dans le sol »).
+  - Sévère : main levée refaite (avant-bras à l'horizontale vers l'avant, paume vers le haut, torsion partagée coude /
+    poignet) dans `tools/blender/severe_motion.py` (nouvel argument `turn`), appliquée au GLB par `--apply`.
+  - Fantassin : l'épaulière de pierre suit le bras gauche (`tools/blender/reweight_fantassin_epauliere.py`, poids
+    seulement) au lieu de rester à l'horizontale quand le bras descend (plaque blanche étirée, peau déchirée).
+  - Demain-9 : repos `Idle_Loop` (bras le long du corps) au lieu des bras croisés qui se traversaient
+    (`bake_demain_9_motion.gd`, `roster_animator.gd`, `chr_demain_9.tscn`).
+  - Pieds : nouvel outil `tools/art/ancrer_pieds.gd` qui pose les **semelles** (sommets déformés, pas les os) sur le
+    sol à chaque clé du bassin ; mesure `tools/qa/mesure_pieds.gd` : Demain-9 au repos −9 cm → 0, Brèche en marche
+    −8,5 / −2 cm → 0, Fantassin et Sévère inchangés (Sévère lévite volontairement à 25 cm).
+  - Captures : `production/qa/evidence/heros-face-{avant,apres}-2026-11-15.png` (outil `tools/qa/capture_heros_face.gd`),
+    planches `heros-fantassin-planche{1,2}-epaule-*.png`. Reste : main droite du Fantassin peu refermée sur la
+    poignée (doigts du maillage), épaule gauche de Demain-9 claire (texture).
+
 - 2026-11-15 (Claude, branche `claude/2026-11-15-plein-ecran`) : **jeu en plein écran Full HD pour les testeurs**.
   Démarre en plein écran (`project.godot` > `window/size/mode=4` et défaut des options ; ancien réglage fenêtré migré,
   `SETTINGS_VERSION` 3) ; F11 / Alt+Entrée basculent plein écran ⇄ fenêtre ; « Sans bordure » devient « Plein écran

@@ -187,8 +187,10 @@ sans impact. Une seule attaque aérienne par envol. Valeurs dans `assets/data/he
 Sons propres : envol, pose, glissement (dash), outils lancés, onde de choc (`tools/audio/gen_severe_sfx.py`).
 Son modèle 3D (`chr_severe_rig.glb`) et ses 15 animations sont produits par `tools/blender/build_severe.py`.
 **Posture de monarque (2026-11-15, demande du créateur : « pas naturelle à se tenir en A », inspiration : un
-souverain qui commande d'une main).** Au repos, menton haut et buste droit, la main droite levée devant la poitrine,
-la gauche basse le long de la robe ; en déplacement elle glisse buste droit, la main levée devant elle et l'autre qui
+souverain qui commande d'une main).** Au repos, menton haut et buste droit, la main droite tendue devant elle à
+hauteur de taille, avant-bras à l'horizontale et paume vers le ciel, comme si elle tenait une braise (corrigé le même
+jour : « il y a un pb avec les bras », l'avant-bras remontait vers l'épaule et le poignet paraissait cassé), la gauche
+basse le long de la robe ; en déplacement elle glisse buste droit, la main levée devant elle et l'autre qui
 traîne avec la robe ; en lévitation, même asymétrie, bras un peu plus ouverts. Les poses sont dans
 `tools/blender/severe_motion.py`, qui réécrit seulement les animations du GLB (`--apply`) sans toucher au maillage, à
 la tête ni à la texture. Présentation seulement.
