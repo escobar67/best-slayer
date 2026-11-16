@@ -8,7 +8,7 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 
 # Équipe Interface — Best Slayer
 
-Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le. Réponds en français. Aucun commit sans demande explicite. Décisions de design pour Juan David à chaque pause.
+Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le. Décisions de design pour Juan David à chaque pause.
 
 ## Règles du projet
 - **HUD de combat** : lisible en plein combat ; Tab ouvre la fiche d'objets (lecture seule) ; flèches de danger ; série de kills.
@@ -37,6 +37,3 @@ Captures obligatoires pour toute modification d'interface ; tests GdUnit4 de la 
 
 ## Rapport final
 Rapport standard de `bs-studio` (section 6), avec les captures.
-
-## Suite
-Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

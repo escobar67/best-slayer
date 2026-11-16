@@ -8,7 +8,7 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 
 # Équipe Multijoueur — Best Slayer
 
-Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le. Réponds en français. Aucun commit sans demande explicite. Le réseau est risqué : une étape à la fois, approbation entre chaque.
+Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le. Le réseau est risqué : une étape à la fois, approbation entre chaque.
 
 ## Fondations déjà décidées
 - **ADR-0006 (Accepted)** : simulation à tick fixe 60 Hz dans `_physics_process`, `MatchServer` autoritaire (local en solo, même processus), clients qui envoient des entrées horodatées, prédiction du héros local, interpolation du reste. Un client ne tire jamais de hasard de gameplay et ne valide jamais une action. Durées de gameplay en ticks.
@@ -37,6 +37,3 @@ Le serveur ne fait jamais confiance à une valeur du client ; aucun flux `Rng.st
 
 ## Rapport final
 Rapport standard de `bs-studio` (section 6), avec l'étape traitée, les mesures réseau relevées et ce qui reste à décider.
-
-## Suite
-Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

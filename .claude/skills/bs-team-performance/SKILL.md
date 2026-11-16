@@ -8,7 +8,7 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 
 # Équipe Performance — Best Slayer
 
-Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le. Réponds en français. Aucun commit sans demande explicite. On mesure d'abord, on optimise ensuite, on remesure.
+Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le. On mesure d'abord, on optimise ensuite, on remesure.
 
 ## Budget du projet (ADR-0012)
 60 fps, soit 16,6 ms par image, répartis entre simulation, IA, physique, rendu, interface et audio. Plafonds de contenu : 60 ennemis vivants, 48 voix audio, 2 000 appels de dessin. Les mesures obligatoires de l'ADR-0012 passent avant toute optimisation. La simulation tourne à 60 Hz et l'IA décide à 20 Hz.
@@ -36,6 +36,3 @@ Même scénario, même graine : avant/après chiffré. Tests GdUnit4 verts. G1 r
 
 ## Rapport final
 Rapport standard de `bs-studio` (section 6), avec le tableau avant/après et ce qui n'a pas pu être mesuré.
-
-## Suite
-Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

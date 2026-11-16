@@ -8,7 +8,7 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion, Skil
 
 # Équipe Asset — Best Slayer
 
-Sépare strictement la création de l'asset et son intégration. Réponds en français. Une demande de concept ou d'asset = livrer d'abord le visuel ou le fichier. L'intégration dans une scène est une tâche distincte, à ne lancer que sur demande.
+Sépare strictement la création de l'asset et son intégration. Une demande de concept ou d'asset = livrer d'abord le visuel ou le fichier. L'intégration dans une scène est une tâche distincte, à ne lancer que sur demande.
 
 Charge d'abord le skill `bs-studio` (protocole commun, roster ; modules de savoir `create-game-assets` et `godot-3d-essentials` du hub `bs-savoir`) ; ici seules s'appliquent G2 (poids et polygones vs ADR-0012) et G6 (`art-director` ; `creative-director` pour un héros ou un boss).
 

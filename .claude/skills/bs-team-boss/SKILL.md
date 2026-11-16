@@ -8,7 +8,7 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 
 # Équipe Boss — Best Slayer
 
-Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le. Réponds en français. Aucun commit sans demande explicite. Décisions de design pour Juan David à chaque pause.
+Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le. Décisions de design pour Juan David à chaque pause.
 
 ## Contexte du projet
 - Boss existants : Le Contremaître, Mère-Crachat, Grand Recycleur. `BossBase extends EnemyBase` + phases ; signal `phase_changed(state, tick)` ; les attaques passent par `AttackRunner` (préparation → active → récupération, en ticks).
@@ -39,6 +39,3 @@ Tests GdUnit4 ; combat complet en jeu depuis la caméra de jeu avec des ennemis 
 
 ## Rapport final
 Rapport standard de `bs-studio` (section 6), avec la durée de combat mesurée par rapport à la cible.
-
-## Suite
-Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.
