@@ -404,6 +404,9 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-16 nuit (Claude, branche `claude/dev-2026-11-16-alpha`) : **build alpha Windows pour testeurs** (icône,
+  export, version dans le menu titre, bouton « Signaler un bug », README testeurs). Ne pas toucher à
+  `export_presets.cfg`, `src/ui/main_menu.*`, au menu pause ni à `assets/data/alpha.json` pendant ce travail.
 - Têtes des héros (Claude) : les quatre sont faites (voir « Fait », 2026-11-14 soir et 2026-11-15). Méthode pour
   reconstruire une tête : `python3 tools/blender/build_hero_head.py <héros> <dossier> --source <GLB de main> --apply`
   (partir du GLB de `main` d'avant la nouvelle tête, sinon la tête est ajoutée deux fois ; modèles de repères LBF et
