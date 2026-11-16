@@ -496,6 +496,9 @@ msgstr "Retour à l'accueil"
 msgid "pause.home_confirm"
 msgstr "Quitter l'entraînement et revenir à l'écran d'accueil ?"
 
+msgid "pause.home_confirm_match"
+msgstr "Revenir à l'écran d'accueil ? La partie comptera comme une défaite."
+
 msgid "pause.home_yes"
 msgstr "Revenir à l'accueil"
 
@@ -703,3 +706,9 @@ msgstr "Une part des dégâts qu'elle inflige au contact la soigne, puisée dans
 
 msgid "hero.demain_9.ultimate"
 msgstr "Trois appuis frappés, puis trois échos aux mêmes positions."
+
+msgid "menu.report_bug"
+msgstr "Signaler un bug"
+
+msgid "menu.version_label"
+msgstr "Alpha %s · build %d · données v%d"

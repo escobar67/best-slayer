@@ -76,3 +76,19 @@ func test_suspend_enabled_between_waves() -> void:
 	pause.open()
 	assert_bool((pause.get("_suspend_button") as Button).disabled).is_false()
 	assert_str((pause.get("_suspend_button") as Button).text).is_equal("Suspendre et quitter")
+
+
+## Build alpha (2026-11-16) : en partie aussi, « Retour à l'accueil » est proposé et demande confirmation
+## (la partie compte comme une défaite) ; rien ne change tant qu'on n'a pas confirmé.
+func test_back_home_in_match_asks_confirmation_first() -> void:
+	pause.open()
+	var home := _button(pause, "Retour à l'accueil")
+	assert_object(home).is_not_null()
+	assert_object(_button(pause, "Reprendre")).is_not_null()
+	assert_object(_button(pause, "Options")).is_not_null()
+	assert_object(_button(pause, "Quitter le jeu")).is_not_null()
+	home.pressed.emit()
+	var dialogs := pause.find_children("*", "Control", true, false).filter(func(c: Node) -> bool:
+		return c.has_signal("confirmed"))
+	assert_int(dialogs.size()).is_equal(1)
+	assert_str(server.result).is_empty()

@@ -61,6 +61,13 @@ pousse la porte de l'arène. Pas de menus empilés : on se promène.
    3D est calculée en **1920×1080 au plus** : sur un écran 1440p ou 4K elle est agrandie (FSR en Forward+), l'interface
    reste nette à la taille de l'écran ; l'« Échelle 3D » des options se cumule. Code : `settings_model.gd`
    (`RENDER_HEIGHT`, `effective_scale_3d`), `settings_service.gd`.
+1e. **Build alpha testeurs** *(2026-11-16)* : l'écran titre affiche en bas à gauche « Alpha <version> · build <n> ·
+   données v<data_version> » (`assets/data/alpha.json` > `version`, `build` ; `data_manifest.json` > `data_version`).
+   Un bouton **« Signaler un bug »** (titre et menu Échap) ouvre `alpha.json` > `bug_report_url` dans le navigateur,
+   avec l'identifiant `<version>-b<build>-d<data_version>` en paramètre (`bug_report_version_param`, `version` par
+   défaut, `entry.XXXX` pour un Google Form prérempli) ; **URL vide = bouton absent**. En partie, le menu Échap propose
+   aussi **« Retour à l'accueil »** (confirmation ; la partie compte comme une défaite, comme « Retour au hub »).
+   Code : `src/core/build_info.gd`, `main_menu.gd`, `pause_menu.gd` ; build : `tools/release/build_alpha.sh`.
 2. **Hub 3D** : petite zone fermée (≈ 30 × 20 m), même Contrôleur qu'en partie (déplacement, saut, dash), **pas de dégâts
    subis**. Les stations s'utilisent avec `interact` (E par défaut en hub — en partie E reste l'ultime ; touche à confirmer)
    quand on est à moins de 2 m (bulle « [E] Porte de l'Arène »).

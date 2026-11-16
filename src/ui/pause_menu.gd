@@ -1,10 +1,13 @@
 extends CanvasLayer
 ## Menu pause (GDD Menus & hub R7, R8) : Échap ouvre/ferme.
-## Solo : le jeu est figé. Reprendre · Options (volumes, secousse) · Abandonner (= défaite) · Quitter.
+## Solo : le jeu est figé. Reprendre · Suspendre · Retour à l'accueil (= défaite) · Options · Signaler un bug (si
+## alpha.json a une URL) · Abandonner (= défaite) · Retour au hub · Quitter.
 ## Les options sont gardées dans user://settings.cfg.
 ## Tutoriel (`tutorial_mode`, 2026-11-15) : Reprendre · Retour à l'accueil (avec confirmation) · Options ; ni
 ## suspension, ni abandon, ni retour au hub.
 
+const BuildInfo := preload("res://src/core/build_info.gd")
+const GameData := preload("res://src/core/game_data.gd")
 const OptionsMenu := preload("res://src/ui/options_menu.gd")
 
 const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
@@ -59,7 +62,6 @@ func open() -> void:
 	_suspend_button.text = tr("pause.suspend") if can else tr("pause.suspend_later")
 	for b in _match_buttons:
 		b.visible = not tutorial_mode
-	_home_button.visible = tutorial_mode
 	_paused_by_me = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -102,15 +104,23 @@ func _build() -> void:
 	_suspend_button.pressed.connect(_suspend)
 	_main.add_child(_suspend_button)
 	_match_buttons.append(_suspend_button)
-	# Tutoriel : retour à l'écran d'accueil, après confirmation (rien n'est perdu, mais on quitte l'entraînement)
+	# Retour à l'écran d'accueil, après confirmation. Tutoriel : rien n'est perdu. Partie (build alpha testeurs,
+	# 2026-11-16) : la partie est abandonnée (défaite), comme pour le retour au hub.
 	_home_button = _button(_main, tr("pause.back_home"), func() -> void:
-		var d: Control = ConfirmDialog.ask(_root, tr("pause.home_confirm"), tr("pause.home_yes"), tr("pause.abandon_no"))
+		var question := tr("pause.home_confirm") if tutorial_mode else tr("pause.home_confirm_match")
+		var d: Control = ConfirmDialog.ask(_root, question, tr("pause.home_yes"), tr("pause.abandon_no"))
 		d.connect("confirmed", func() -> void:
-			close()
+			if tutorial_mode:
+				close()
+			else:
+				_abandon()
 			get_tree().paused = false
 			get_tree().change_scene_to_file("res://src/ui/main_menu.tscn")))
-	_home_button.visible = false
 	_button(_main, tr("pause.options"), func() -> void: _show(_options))
+	# Build alpha : « Signaler un bug » (alpha.json, version en paramètre) ; absent si l'URL est vide
+	var bug_url := BuildInfo.bug_url(BuildInfo.load_info(), GameData.data_version)
+	if not bug_url.is_empty():
+		_button(_main, tr("menu.report_bug"), func() -> void: OS.shell_open(bug_url)).name = "BugReportButton"
 	_match_buttons.append(_button(_main, tr("pause.abandon"), func() -> void: _show(_confirm)))
 	# CA-06 : tout abandon demande confirmation, y compris le retour au hub
 	_match_buttons.append(_button(_main, tr("pause.back_to_hub"), func() -> void:

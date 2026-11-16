@@ -12,6 +12,17 @@
 
 ## Fait
 
+- 2026-11-16 nuit (Claude, branche `claude/dev-2026-11-16-alpha`, PR #38) : **build alpha Windows pour testeurs**
+  (alpha 0.1.0 · build 1 · données v19). Icône tirée du logo (anneau, croissant, « S ») : `assets/ui/icon/`,
+  `tools/art/make_icon.py`, branchée dans `project.godot` et `export_presets.cfg` ; version en bas à gauche du titre
+  et bouton « Signaler un bug » (titre + pause, masqué si `assets/data/alpha.json` > `bug_report_url` est vide) :
+  `src/core/build_info.gd`, `main_menu.gd`, `pause_menu.gd` ; « Retour à l'accueil » aussi en partie dans la pause
+  (confirmation, défaite). Export : `tools/release/build_alpha.sh` → `build/alpha-0.1.0-b1.zip` (non commité) avec
+  `README-testeurs.txt`. Tests 1301/1301, parcours `tools/qa/capture_alpha.gd` 15/15 en 1920×1080 et 1600×900
+  (`production/qa/evidence/alpha-*`). Rapport : `production/daily-reports/2026-11-16.md`. Commits poussés.
+  Reste (Juan David) : tester l'exe sur un PC Windows vierge, mettre le lien du formulaire dans `alpha.json`,
+  déposer le zip sur Drive, valider le picto.
+
 - 2026-11-15 nuit (Claude, branche `claude/2026-11-15-visuels-combat`, PR #36) : **visuels du
   combat** (demande de Juan David : « améliore les visuels », choix « combat en général »). Liseré lumineux des
   ennemis à la place de l'aplat de couleur (préparation d'attaque à la couleur du télégraphe, coup reçu en blanc) :
@@ -404,6 +415,7 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- À reprendre plus tard (hors périmètre du build alpha du 2026-11-16) : **typographie** et **tutoriel**.
 - Têtes des héros (Claude) : les quatre sont faites (voir « Fait », 2026-11-14 soir et 2026-11-15). Méthode pour
   reconstruire une tête : `python3 tools/blender/build_hero_head.py <héros> <dossier> --source <GLB de main> --apply`
   (partir du GLB de `main` d'avant la nouvelle tête, sinon la tête est ajoutée deux fois ; modèles de repères LBF et
