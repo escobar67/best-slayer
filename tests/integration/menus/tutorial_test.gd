@@ -25,6 +25,12 @@ func _main_buttons(menu: Node) -> Array[String]:
 	return out
 
 
+## Vrai quand assets/data/alpha.json configure un formulaire de bug (le titre montre alors le bouton).
+func _bug_button_expected() -> bool:
+	var info: Dictionary = preload("res://src/core/build_info.gd").load_info()
+	return not str(info.get("bug_report_url", "")).strip_edges().is_empty()
+
+
 func _tutorial() -> Node3D:
 	tuto = (load(TUTORIAL) as PackedScene).instantiate()
 	add_child(tuto)
@@ -36,8 +42,11 @@ func test_home_lists_tutorial_launch_options_quit_in_order() -> void:
 	var menu: Control = auto_free((load("res://src/ui/main_menu.tscn") as PackedScene).instantiate())
 	add_child(menu)
 	await await_idle_frame()
-	assert_array(_main_buttons(menu)).contains_exactly([tr("menu.tutorial"), tr("menu.new_game"), tr("pause.options"),
-		tr("pause.quit")])
+	var expected: Array[String] = [tr("menu.tutorial"), tr("menu.new_game"), tr("pause.options")]
+	if _bug_button_expected():
+		expected.append(tr("menu.report_bug"))   # build alpha : « Signaler un bug » quand alpha.json a une URL
+	expected.append(tr("pause.quit"))
+	assert_array(_main_buttons(menu)).contains_exactly(expected)
 
 
 func test_home_puts_resume_first_when_a_run_is_suspended() -> void:
@@ -47,7 +56,7 @@ func test_home_puts_resume_first_when_a_run_is_suspended() -> void:
 	add_child(menu)
 	await await_idle_frame()
 	var names := _main_buttons(menu)
-	assert_int(names.size()).is_equal(5)
+	assert_int(names.size()).is_equal(6 if _bug_button_expected() else 5)
 	assert_str(names[0]).contains("vague 3")
 	assert_str(names[1]).is_equal(tr("menu.tutorial"))
 
