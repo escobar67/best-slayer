@@ -3,7 +3,7 @@ name: "bs-studio"
 description: "Chef d'orchestre de Best Slayer : à charger avant toute équipe bs-team-*, ou quand une demande de dev du jeu ne dit pas quelle équipe (« je veux ajouter… », « par où commencer », « qui peut s'en occuper »). Route, applique le protocole et les portes de contrôle."
 argument-hint: "[sujet]"
 user-invocable: true
-allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion, Skill
 ---
 
 # Best Slayer — Chef d'orchestre
@@ -48,20 +48,20 @@ Si une équipe n'est pas installée, appelle directement l'agent concerné (sect
 4. Distingue comportement actuel, décision validée et idée à explorer. Si code et GDD divergent sur un point qui change le résultat, signale l'écart avant de trancher.
 5. Valeurs d'équilibrage dans `assets/data/*.json` ; déterminisme des parties et autorité serveur préservés ; réutilise les scènes, contrôleurs et composants existants.
 6. Écris les documents section par section ; tiens `production/session-state/active.md` à jour après chaque jalon.
-7. Skills de savoir : avant d'implémenter, charge les 2 ou 3 skills de la section 5 bis qui correspondent à la tâche (si installés). Ils expliquent comment faire dans Godot 4.7 ; ils ne remplacent ni `docs/engine-reference/godot/`, ni les ADR, ni les GDD, qui l'emportent en cas de désaccord.
+7. Savoir moteur : avant d'implémenter, charge `bs-savoir` (un seul skill) puis lis 2 ou 3 de ses modules, ceux de la section 5 bis qui correspondent à la tâche (si le hub est installé). Ces modules expliquent comment faire dans Godot 4.7 ; ils ne remplacent ni `docs/engine-reference/godot/`, ni les ADR, ni les GDD, qui l'emportent en cas de désaccord.
 
 ## 4. Portes de contrôle de fin (à exécuter selon le type de travail)
 
 | Porte | Quand | Qui / comment |
 |---|---|---|
 | G1 Relecture de code | tout code de gameplay ou d'architecture | `lead-programmer` (`/code-review`) |
-| G2 Performance | ennemis, boss, arène, vfx, sons, particules | `performance-analyst` vs ADR-0012 : 60 fps, 16,6 ms par image, 60 ennemis, 48 voix, 2 000 appels de dessin ; méthode de mesure : skill `performance-optimization` (mesurer avant d'optimiser) |
+| G2 Performance | ennemis, boss, arène, vfx, sons, particules | `performance-analyst` vs ADR-0012 : 60 fps, 16,6 ms par image, 60 ennemis, 48 voix, 2 000 appels de dessin ; méthode de mesure : module `performance-optimization` de `bs-savoir` (mesurer avant d'optimiser) |
 | G3 Accessibilité | UI, flashs, secousses, couleurs, textes | `accessibility-specialist` (photosensibilité, curseurs d'options, lisibilité manette) |
-| G4 Multijoueur | tout ce qui touche l'état de partie ou l'affichage | aucune hypothèse de joueur unique, effets locaux, serveur valide ; `network-programmer` si le réseau est touché ; skill `godot-multiplayer` pour les RPC, le spawner et la synchronisation |
+| G4 Multijoueur | tout ce qui touche l'état de partie ou l'affichage | aucune hypothèse de joueur unique, effets locaux, serveur valide ; `network-programmer` si le réseau est touché ; module `godot-multiplayer` de `bs-savoir` pour les RPC, le spawner et la synchronisation |
 | G5 Données | toute valeur modifiée | `data_version` incrémentée dans `data_manifest.json`, tests de données verts |
 | G6 Directeurs | selon le mode de revue effectif (`/settings` ; `full` = tous les points, `lean` = changements de phase, `solo` = aucun ; `--review` pour forcer) | `creative-director` : héros, boss, direction artistique, piliers ; `technical-director` : ADR, architecture, réseau ; `producer` : périmètre. Un ADR ne passe `Accepted` que par l'utilisateur ou `technical-director` sur sa confirmation explicite |
 | G7 Stories et GDD | si le travail correspond à une story ou change un GDD | `/story-done` ; `/propagate-design-change` si un GDD change ; nouvelle exigence → registre TR |
-| G8 Validation | toujours | tests GdUnit4 (`commands.test` de `project.yaml`) ; scénario en jeu depuis la caméra de jeu, en mouvement, avec plusieurs ennemis ; captures comparées à la référence pour le visuel ; validation par un agent qui n'a pas produit le travail ; skills `godot-gdscript-headless-testing` (exécution headless, code de sortie non nul en cas d'échec) et `godot-gdscript` (vérification de compilation des scripts) |
+| G8 Validation | toujours | tests GdUnit4 (`commands.test` de `project.yaml`) ; scénario en jeu depuis la caméra de jeu, en mouvement, avec plusieurs ennemis ; captures comparées à la référence pour le visuel ; validation par un agent qui n'a pas produit le travail ; modules `godot-gdscript-headless-testing` (exécution headless, code de sortie non nul en cas d'échec) et `godot-gdscript` (vérification de compilation des scripts) de `bs-savoir` |
 | G9 Livraison | sous `bs-avance` ou `bs-livraison` | `bs-livraison` : branche `claude/<date>-<sujet>`, commits Conventional en français avec `Story:`/`GDD:`, HANDOFF à jour, PR, fusion seulement si la suite a réellement tourné et qu'elle est verte, vérifications non faites signalées |
 
 ## 5. Chaînage entre équipes (propose, ne lance pas seul)
@@ -71,11 +71,11 @@ Si une équipe n'est pas installée, appelle directement l'agent concerné (sect
 - interface ou nouveau texte → `bs-team-narratif` pour les noms et le ton ; asset → intégration seulement sur demande.
 - multijoueur → `bs-team-interface` (lobby) et `security-engineer` avant toute ouverture réseau.
 
-## 5 bis. Skills de savoir (comment bien faire dans Godot 4.7)
+## 5 bis. Savoir moteur : hub `bs-savoir` (comment bien faire dans Godot 4.7)
 
-Pack de 23 skills issus d'`awesome-gamedev-agent-skills` (Apache-2.0), vérifiés sur Godot 4.7. Chaque équipe charge 2 ou 3 skills, pas plus, selon la tâche, avant d'implémenter :
+Hub `bs-savoir` : 24 modules (fichiers `modules/<nom>/MODULE.md`, pas des skills listés) issus d'`awesome-gamedev-agent-skills` (Apache-2.0), vérifiés sur Godot 4.7. Chaque équipe lit 2 ou 3 modules, pas plus, selon la tâche, avant d'implémenter :
 
-| Équipe | Skills de savoir |
+| Équipe | Modules de savoir |
 |---|---|
 | `bs-team-ennemi` | `godot-gdscript`, `ai-behavior-trees-utility-ai`, `godot-animation`, `godot-physics`, `roguelike` |
 | `bs-team-boss` | `ai-behavior-trees-utility-ai`, `godot-animation`, `camera-systems`, `game-feel` |
@@ -91,11 +91,15 @@ Pack de 23 skills issus d'`awesome-gamedev-agent-skills` (Apache-2.0), vérifié
 | `bs-team-economie-meta` | `save-systems`, `roguelike`, `godot-resources` |
 | `bs-team-narratif` | aucun skill de savoir (voir `bs-team-narratif`) |
 
-Règles : le projet l'emporte (`docs/engine-reference/godot/`, ADR, GDD) ; ne charge un skill que s'il apporte quelque chose à la tâche ; un skill non installé est ignoré sans bloquer l'équipe. Les chaînes du bloc 5 s'appliquent : chaque équipe suivante charge ses propres skills de savoir.
+Règles : le projet l'emporte (`docs/engine-reference/godot/`, ADR, GDD) ; ne charge un skill que s'il apporte quelque chose à la tâche ; un hub non installé est ignoré sans bloquer l'équipe. Les chaînes du bloc 5 s'appliquent : chaque équipe suivante lit ses propres modules de savoir.
+
+## 5 ter. Blender : hub `blender-hub`
+
+Quand une équipe (surtout `bs-team-asset`, parfois `bs-team-arene`, `bs-team-ennemi`, `bs-team-boss`) doit retoucher un modèle dans Blender (retopologie, UV, rig, animation, LOD, collisions, optimisation, export GLB vers Godot), elle charge `blender-hub` (outil Skill, ou lecture de `.claude/skills/blender-hub/SKILL.md`), lit 1 à 3 modules et passe par BlenderMCP. Règles : jamais en dehors d'un appel d'équipe ; réutiliser d'abord les scripts de `tools/blender/` ; sans BlenderMCP connecté, livrer le plan et le script `bpy` à lancer par Juan David, sans prétendre avoir lancé Blender ; l'intégration en scène reste une tâche distincte.
 
 ## 6. Rapport final (toujours)
 
-Fichiers modifiés ; vérifications réellement effectuées avec leurs résultats ; portes G1-G8 exécutées ou non applicables (avec la raison) ; skills de savoir chargés ; points qui restent à valider par Juan David ; chemin de la scène ou commande exacte pour reproduire le test ; prochaine équipe suggérée.
+Fichiers modifiés ; vérifications réellement effectuées avec leurs résultats ; portes G1-G8 exécutées ou non applicables (avec la raison) ; modules chargés (`bs-savoir`, `blender-hub`) ; points qui restent à valider par Juan David ; chemin de la scène ou commande exacte pour reproduire le test ; prochaine équipe suggérée.
 
 ## 7. Pièges connus (toutes équipes)
 
