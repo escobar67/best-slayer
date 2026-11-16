@@ -5,6 +5,7 @@ argument-hint: "[engine] | [engine version] | refresh | upgrade [old-version] [n
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Edit, WebSearch, WebFetch, Agent, AskUserQuestion, Bash(bash "*/.claude/skills/setup-engine/../../hooks/yaml-helper.sh" resolve_config *), Bash(godot --version), Bash(godot --headless --path . --import), Bash(command -v godot), Bash(uname -s), Bash(bash .claude/scripts/project-coherence.sh*)
 model: sonnet
+disable-model-invocation: true
 ---
 
 # Engine Setup
