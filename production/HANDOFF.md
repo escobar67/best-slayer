@@ -12,6 +12,12 @@
 
 ## Fait
 
+- 2026-11-16 (Claude, branche `claude/2026-11-16-alpha-b2`) : **alpha build 2** à la demande de Juan David.
+  Icône refaite en monogramme « BS » tiré du logo (`tools/art/make_icon.py`) ; écran de démarrage = logo sur fond
+  sombre au lieu de l'écran gris « Godot » (`assets/ui/splash/boot_splash.png`, `tools/art/make_splash.py`,
+  `project.godot` > `boot_splash/*`) ; `alpha.json` > `build` 2. Zip `build/alpha-0.1.0-b2.zip` envoyé à Juan David.
+  Captures `production/qa/evidence/alpha-icone-bs-2026-11-16.png`, `alpha-demarrage-b2-2026-11-16.png`.
+
 - 2026-11-16 nuit (Claude, branche `claude/dev-2026-11-16-alpha`, PR #38) : **build alpha Windows pour testeurs**
   (alpha 0.1.0 · build 1 · données v19). Icône tirée du logo (anneau, croissant, « S ») : `assets/ui/icon/`,
   `tools/art/make_icon.py`, branchée dans `project.godot` et `export_presets.cfg` ; version en bas à gauche du titre
