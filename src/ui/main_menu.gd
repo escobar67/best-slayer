@@ -6,6 +6,7 @@ extends Control
 ## (ADR-0009, ADR-0011), puis Tutoriel, Lancer une partie, Options, Quitter ; le hub et la Cour des Astres Morts
 ## restent accessibles par une ligne secondaire plus discrète.
 
+const BuildInfo := preload("res://src/core/build_info.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const SeedCode := preload("res://src/core/seed_code.gd")
 const ARENA := "res://src/levels/arena/arena.tscn"
@@ -114,6 +115,15 @@ func _ready() -> void:
 			_main_box.visible = false
 			_options.visible = true
 			_options.focus_first()))
+	# Build alpha : « Signaler un bug » ouvre le formulaire (alpha.json) avec la version ; masqué sans URL
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		GameData.load_all()
+	var build_info := BuildInfo.load_info()
+	var bug_url := BuildInfo.bug_url(build_info, GameData.data_version)
+	if not bug_url.is_empty():
+		var bug := _button(tr("menu.report_bug"), func() -> void: OS.shell_open(bug_url))
+		bug.name = "BugReportButton"
+		box.add_child(bug)
 	box.add_child(_button(tr("pause.quit"), func() -> void: get_tree().quit()))
 	# Ligne secondaire : le hub (records, vestiaire, maîtrise) et la Cour des Astres Morts, plus discrets
 	var extra_row := HBoxContainer.new()
@@ -134,6 +144,18 @@ func _ready() -> void:
 	_stats.custom_minimum_size = Vector2(440, 0)
 	box.add_child(_stats)
 	_show_stats()
+	# Version du build (testeurs) en bas à gauche : version, build et data_version
+	var version := _label(BuildInfo.label(build_info, GameData.data_version, tr("menu.version_label")), 14, Color(0.7, 0.72, 0.78, 0.85))
+	version.name = "VersionLabel"
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	add_child(version)
+	version.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	version.offset_left = 16.0
+	version.offset_right = 616.0
+	version.offset_top = -40.0
+	version.offset_bottom = -14.0
+	_main_box.visibility_changed.connect(func() -> void: version.visible = _main_box.visible)
 	# Les écrans larges (choix du héros, options) reprennent toute la largeur, avec leur propre fond
 	var relayout := func() -> void:
 		center.anchor_right = 0.43 if _main_box.visible else 1.0

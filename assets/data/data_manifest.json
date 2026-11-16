@@ -24,9 +24,15 @@
 		"events": "events.json",
 		"forge": "forge.json",
 		"arena_layout": "arena_layout.json",
-		"tutorial": "tutorial.json"
+		"tutorial": "tutorial.json",
+		"alpha": "alpha.json"
 	},
 	"required": {
+		"alpha": {
+			"version": "string",
+			"build": "integer",
+			"bug_report_url": "string"
+		},
 		"arena_waves": {
 			"schema_version": "integer",
 			"budget_base": "number",

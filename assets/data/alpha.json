@@ -1,0 +1,8 @@
+{
+	"schema_version": 1,
+	"_doc": "Build alpha testeurs. version + build s'affichent au menu titre avec data_version (data_manifest.json). bug_report_url vide = bouton « Signaler un bug » masqué. La version est ajoutée à l'URL sous le nom bug_report_version_param (pour un Google Form prérempli : entry.XXXXXXX).",
+	"version": "0.1.0",
+	"build": 1,
+	"bug_report_url": "",
+	"bug_report_version_param": "version"
+}
