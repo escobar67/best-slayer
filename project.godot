@@ -11,9 +11,9 @@ config_version=5
 [application]
 
 config/name="BestSlayer"
+config/version="0.1.0"
 run/main_scene="res://src/ui/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
-config/version="0.1.0"
 config/icon="res://assets/ui/icon/best_slayer_icon.png"
 config/windows_native_icon="res://assets/ui/icon/best_slayer_icon.ico"
 
@@ -32,9 +32,9 @@ SaveIndicator="*res://src/ui/save_indicator.gd"
 
 window/size/viewport_width=1920
 window/size/viewport_height=1080
+window/size/mode=4
 window/size/window_width_override=1600
 window/size/window_height_override=900
-window/size/mode=4
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
