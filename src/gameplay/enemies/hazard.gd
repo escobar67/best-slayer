@@ -14,6 +14,8 @@ var damage_type := "feu"
 var tick_interval := 0.5
 var burst_knockback := 8.0
 var color := Color(1.0, 0.5, 0.1)
+## Opacité de la zone active (flaque, brûlure). Plus bas quand beaucoup de zones se chevauchent.
+var active_alpha := 0.65
 var sound := ""
 
 var _t := 0.0
@@ -51,7 +53,7 @@ func _physics_process(delta: float) -> void:
 		Fx_ring()
 		queue_free()
 		return
-	_mat.albedo_color = Color(color.r, color.g, color.b, 0.65)
+	_mat.albedo_color = Color(color.r, color.g, color.b, active_alpha)
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = tick_interval

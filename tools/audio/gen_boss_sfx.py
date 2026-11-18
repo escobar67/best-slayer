@@ -218,13 +218,13 @@ def contremaitre():
     ), 0.5, 0.3))
     save(b, "step", mix(0.28, (0.0, thud(0.28, 80, 36, 14.0), 1.0), (0.01, clank(0.2, 420, 30.0), 0.18)), peak=0.7)
     d = 0.7
-    save(b, "windup_hammer", mix(
+    save(b, "windup_pilon", mix(
         d,
         (0.0, sweep(d, 300, 2000, 0.35) * rise(d, 1.6), 0.8),
         (0.0, tone(d, 180, 420, "saw", 0.01, 31.0) * rise(d, 2.2), 0.18),
         (0.05, ratchet(d - 0.05, 14, 40, 900) * rise(d - 0.05, 1.2), 0.3),
     ), peak=0.75)
-    save(b, "attack_hammer", reverb(mix(
+    save(b, "attack_pilon", reverb(mix(
         0.7,
         (0.0, sweep(0.14, 2400, 300, 0.5, 8) * env(0.14, 0.02, 0.1), 0.6),
         (0.1, clank(0.6, 96, 5.0, detune=0.04), 1.0),
@@ -232,7 +232,7 @@ def contremaitre():
         (0.12, band(noise(0.3), 1500, 6000) * env(0.3, 0.002, 0.28, 3.0), 0.35),
     ), 0.45, 0.3))
     d = 0.8
-    save(b, "windup_charge", mix(
+    save(b, "windup_chain", mix(
         d,
         (0.0, sweep(d, 500, 4200, 0.4) * rise(d, 2.0), 0.6),
         (0.0, low(tone(d, 38, 96, "saw"), 700) * rise(d, 1.3), 0.8),
@@ -240,20 +240,20 @@ def contremaitre():
     ), peak=0.78)
     d = 1.2
     gallop = [(0.12 * i, thud(0.2, 90, 40, 16.0), 0.9) for i in range(9)]
-    save(b, "attack_charge", mix(
+    save(b, "attack_chain", mix(
         d,
         (0.0, rumble(d, 40, 260, 11.0) * env(d, 0.05, 0.3), 1.0),
         (0.0, sweep(d, 900, 2600, 0.5) * env(d, 0.08, 0.4), 0.3),
         *gallop,
     ))
     d = 0.6
-    save(b, "windup_call", mix(
+    save(b, "windup_furnace", mix(
         d,
         (0.0, horn(d, 55.0) * rise(d, 1.5), 0.8),
         (0.0, sweep(d, 300, 1500) * rise(d, 2.0), 0.3),
     ), peak=0.72)
     d = 0.95
-    save(b, "attack_call", reverb(mix(
+    save(b, "attack_furnace", reverb(mix(
         d,
         (0.0, horn(d, 110.0, 0.012) * env(d, 0.04, 0.3), 1.0),
         (0.0, low(tone(d, 164.8, 164.8, "saw", 0.01, 5.0), 1400) * env(d, 0.06, 0.3), 0.5),
@@ -298,6 +298,7 @@ def squeal(duration, f_start, f_end):
     return band(tone(duration, f_start, f_end, "saw", 0.015, 41.0), f_start * 0.7, f_end * 2.2)
 
 
+
 def mere_crachat():
     b = "mere_crachat"
     d = 2.0
@@ -314,22 +315,22 @@ def mere_crachat():
         (0.01, band(noise(0.18), 300, 1400) * env(0.18, 0.004, 0.17, 2.5), 0.7),
     ), peak=0.6)
     d = 0.9
-    save(b, "windup_rain", mix(
+    save(b, "windup_mortar", mix(
         d,
         (0.0, bubbles(d, 60, 250, 1400, 3.0) * (0.3 + 0.7 * rise(d, 1.0)), 1.0),
         (0.0, sweep(d, 700, 4400, 0.4) * rise(d, 2.2), 0.45),
         (0.0, gurgle(d, 70, 150) * rise(d, 1.4), 0.5),
     ), peak=0.75)
     shots = [(0.09 * i, spit(0.15, 1300 + 200 * rng.random(), 280 + 80 * rng.random()), 0.9) for i in range(6)]
-    save(b, "attack_rain", mix(0.72, *shots, (0.0, sweep(0.5, 3000, 900) * env(0.5, 0.01, 0.45), 0.25)))
+    save(b, "attack_mortar", mix(0.72, *shots, (0.0, sweep(0.5, 3000, 900) * env(0.5, 0.01, 0.45), 0.25)))
     d = 1.0
-    save(b, "windup_giant_orb", mix(
+    save(b, "windup_gulp", mix(
         d,
         (0.0, gurgle(d, 48, 140) * rise(d, 1.2), 1.0),
         (0.0, bubbles(d, 45, 120, 600, 2.5) * (0.3 + 0.7 * rise(d, 1.0)), 0.7),
         (0.3, squeal(0.7, 600, 1900) * rise(0.7, 2.5), 0.12),
     ), peak=0.78)
-    save(b, "attack_giant_orb", reverb(mix(
+    save(b, "attack_gulp", reverb(mix(
         0.7,
         (0.0, gurgle(0.5, 170, 46) * env(0.5, 0.01, 0.42), 1.0),
         (0.0, sweep(0.4, 1800, 260, 0.5, 12) * env(0.4, 0.01, 0.36), 0.7),
@@ -337,7 +338,7 @@ def mere_crachat():
         (0.3, bubbles(0.4, 14, 200, 700), 0.5),
     ), 0.35, 0.25))
     d = 0.6
-    save(b, "windup_spiral", mix(
+    save(b, "windup_jet", mix(
         d,
         (0.0, ratchet(d, 10, 46, 2300, 300.0) * (0.4 + 0.6 * rise(d, 1.0)), 0.7),
         (0.0, squeal(d, 700, 2400) * rise(d, 2.0), 0.16),
@@ -345,7 +346,7 @@ def mere_crachat():
     ), peak=0.72)
     d = 1.6
     volley = [(0.12 * i, spit(0.11, 1500 + 500 * np.sin(i * 0.8), 420 + 120 * np.sin(i * 0.8)), 0.8) for i in range(13)]
-    save(b, "attack_spiral", mix(
+    save(b, "attack_jet", mix(
         d,
         *volley,
         (0.0, ratchet(d, 26, 26, 2100, 320.0) * env(d, 0.05, 0.3), 0.25),
@@ -408,6 +409,7 @@ def stone(duration, f_low=90.0, f_high=700.0):
     return band(noise(duration), f_low, f_high) * grain
 
 
+
 def astrarique():
     b = "astrarique"
     d = 2.0
@@ -420,27 +422,27 @@ def astrarique():
         (1.2, choir(0.8, (392, 466.2, 587.3)) * env(0.8, 0.05, 0.6), 0.3),
     ), 0.7, 0.4))
     d = 0.95
-    save(b, "windup_eclipse", mix(
+    save(b, "windup_alignment", mix(
         d,
         (0.0, drone(d, 55.0) * rise(d, 1.3), 0.9),
         (0.0, choir(d, (220, 261.6, 329.6)) * rise(d, 2.0), 0.5),
         (0.0, sweep(d, 2500, 7000, 0.25) * rise(d, 2.5), 0.18),
     ), peak=0.75)
-    save(b, "attack_eclipse", reverb(mix(
+    save(b, "attack_alignment", reverb(mix(
         0.8,
         (0.0, clank(0.8, 110, 3.2, BELL), 1.0),
         (0.0, thud(0.6, 90, 28, 5.0), 1.0),
         (0.0, choir(0.6, (110, 164.8)) * env(0.6, 0.01, 0.5), 0.5),
     ), 0.7, 0.4))
     d = 1.15
-    save(b, "windup_retombee", mix(
+    save(b, "windup_pendulum", mix(
         d,
         (0.0, tone(d, 300, 1500, "sine", 0.01, 7.0) * rise(d, 1.5), 0.35),
         (0.0, tone(d, 450, 2250, "sine") * rise(d, 2.0), 0.2),
         (0.0, ratchet(d, 6, 22, 2600, 180.0) * (0.4 + 0.6 * rise(d, 1.0)), 0.35),
         (0.0, drone(d, 65.4) * rise(d, 1.2), 0.6),
     ), peak=0.75)
-    save(b, "attack_retombee", reverb(mix(
+    save(b, "attack_pendulum", reverb(mix(
         0.9,
         (0.0, tone(0.3, 1700, 180) * env(0.3, 0.01, 0.1), 0.4),
         (0.0, sweep(0.3, 5000, 400, 0.4, 10) * env(0.3, 0.02, 0.08), 0.5),
@@ -507,6 +509,7 @@ def crunch(duration):
     return band(noise(duration), 500, 5000) * np.clip(gate, 0, 1.5) + 0.6 * clank(duration, 230, 9.0, detune=0.2)
 
 
+
 def grand_recycleur():
     b = "grand_recycleur"
     d = 2.5
@@ -523,26 +526,26 @@ def grand_recycleur():
         (0.0, thud(0.24, 70, 38, 16.0), 0.7),
     ), peak=0.6)
     d = 0.8
-    save(b, "windup_sweep", mix(
+    save(b, "windup_claws", mix(
         d,
         (0.0, servo(d, 180, 640) * rise(d, 1.4), 0.3),
         (0.0, engine(d, 40, 78) * rise(d, 1.0), 0.8),
         (0.0, sweep(d, 500, 2600, 0.4) * rise(d, 2.2), 0.3),
     ), peak=0.76)
-    save(b, "attack_sweep", reverb(mix(
+    save(b, "attack_claws", reverb(mix(
         0.65,
         (0.0, sweep(0.4, 300, 2600, 0.6, 14) * env(0.4, 0.12, 0.25), 1.0),
         (0.05, rumble(0.5, 50, 300, 15.0) * env(0.5, 0.05, 0.4), 0.8),
         (0.22, crunch(0.4) * env(0.4, 0.005, 0.35, 2.0), 0.6),
     ), 0.35, 0.25))
     d = 0.6
-    save(b, "windup_bite", mix(
+    save(b, "windup_press", mix(
         d,
         (0.0, ratchet(d, 12, 34, 760, 140.0) * (0.4 + 0.6 * rise(d, 1.0)), 0.7),
         (0.0, low(tone(d, 90, 210, "saw", 0.02, 27.0), 1200) * rise(d, 1.6), 0.5),
         (0.0, servo(d, 300, 520) * rise(d, 2.0), 0.14),
     ), peak=0.74)
-    save(b, "attack_bite", reverb(mix(
+    save(b, "attack_press", reverb(mix(
         0.45,
         (0.0, clank(0.45, 190, 9.0, detune=0.1), 1.0),
         (0.0, thud(0.3, 130, 44, 12.0), 0.9),
@@ -550,13 +553,13 @@ def grand_recycleur():
     ), 0.3, 0.22))
     d = 0.7
     rattle = [(0.7 * rng.random() ** 0.6, clank(0.15, 380 + 500 * rng.random(), 30.0, detune=0.2), 0.5) for _ in range(12)]
-    save(b, "windup_reject", mix(
+    save(b, "windup_cubes", mix(
         d,
         *rattle,
         (0.0, engine(d, 36, 60) * rise(d, 1.0), 0.8),
         (0.0, sweep(d, 300, 1200, 0.5) * rise(d, 2.0), 0.4),
     ), peak=0.74)
-    save(b, "attack_reject", reverb(mix(
+    save(b, "attack_cubes", reverb(mix(
         0.6,
         (0.0, thud(0.35, 160, 50, 10.0), 1.1),
         (0.0, sweep(0.25, 700, 3600, 0.5, 10) * env(0.25, 0.005, 0.22), 0.8),
@@ -564,14 +567,14 @@ def grand_recycleur():
         (0.24, clank(0.3, 410, 16.0, detune=0.2), 0.3),
     ), 0.3, 0.22))
     d = 1.0
-    save(b, "windup_conveyor", mix(
+    save(b, "windup_saws", mix(
         d,
         (0.0, ratchet(d, 6, 30, 1300, 220.0) * (0.4 + 0.6 * rise(d, 1.0)), 0.7),
         (0.0, engine(d, 30, 72, 0.3) * rise(d, 1.2), 0.8),
         (0.0, servo(d, 150, 380) * rise(d, 2.0), 0.14),
     ), peak=0.74)
     d = 3.0
-    save(b, "attack_conveyor", mix(
+    save(b, "attack_saws", mix(
         d,
         (0.0, ratchet(d, 30, 30, 1300, 220.0) * env(d, 0.1, 0.6), 0.5),
         (0.0, rumble(d, 45, 320, 15.0) * env(d, 0.15, 0.7), 1.0),
@@ -579,7 +582,7 @@ def grand_recycleur():
     ), peak=0.72)
     d = 0.8
     x = t(d)
-    save(b, "windup_laser", mix(
+    save(b, "windup_magnet", mix(
         d,
         (0.0, tone(d, 260, 1900, "saw") * rise(d, 1.6) * (0.6 + 0.4 * np.sin(2 * np.pi * (8 + 30 * x / d) * x)), 0.22),
         (0.0, tone(d, 130, 950) * rise(d, 1.2), 0.4),
@@ -589,7 +592,7 @@ def grand_recycleur():
     x = t(d)
     crackle = (rng.random(len(x)) > 0.985) * rng.standard_normal(len(x))
     beam = low(tone(d, 110, 112, "saw") + tone(d, 164.5, 166, "saw") + 0.5 * tone(d, 331, 329, "saw"), 2400)
-    save(b, "attack_laser", mix(
+    save(b, "attack_magnet", mix(
         d,
         (0.0, beam * (0.8 + 0.2 * np.sin(2 * np.pi * 37.0 * x)) * env(d, 0.03, 0.35), 0.6),
         (0.0, band(crackle, 2000, 9000) * env(d, 0.02, 0.4), 1.2),
@@ -597,13 +600,13 @@ def grand_recycleur():
         (0.0, thud(0.4, 180, 60, 9.0), 0.6),
     ), peak=0.74)
     d = 0.6
-    save(b, "windup_crush", mix(
+    save(b, "windup_meltdown", mix(
         d,
         (0.0, crunch(d) * rise(d, 1.2), 0.6),
         (0.0, engine(d, 44, 110) * rise(d, 1.2), 0.9),
         (0.0, ratchet(d, 16, 60, 900, 150.0) * rise(d, 1.0), 0.4),
     ), peak=0.76)
-    save(b, "attack_crush", reverb(mix(
+    save(b, "attack_meltdown", reverb(mix(
         1.0,
         (0.0, crunch(0.7) * env(0.7, 0.01, 0.5), 0.8),
         (0.0, engine(0.7, 110, 50) * env(0.7, 0.01, 0.5), 0.8),
@@ -645,11 +648,77 @@ def grand_recycleur():
     ), 0.5, 0.28), peak=0.88)
 
 
+def extras():
+    """Sons des attaques ajoutées à la refonte (grappin, couvée, orbites, cadran)."""
+    b = "contremaitre"
+    # Grappin : la chaîne se dévide, le crochet claque au bout
+    d = 0.7
+    save(b, "windup_hook", mix(
+        d,
+        (0.0, ratchet(d, 10, 44, 700, 150.0) * (0.3 + 0.7 * rise(d, 1.0)), 0.7),
+        (0.0, tone(d, 120, 300, "saw", 0.01, 29.0) * rise(d, 2.0), 0.16),
+        (0.0, sweep(d, 400, 1800, 0.4) * rise(d, 2.0), 0.4),
+    ), peak=0.74)
+    save(b, "attack_hook", reverb(mix(
+        0.9,
+        (0.0, sweep(0.3, 600, 3200, 0.5, 10) * env(0.3, 0.02, 0.2), 0.8),
+        (0.0, ratchet(0.45, 60, 30, 1500, 260.0) * env(0.45, 0.01, 0.3), 0.5),
+        (0.42, clank(0.45, 210, 9.0, detune=0.08), 1.0),
+        (0.42, thud(0.3, 120, 50, 12.0), 0.7),
+    ), 0.4, 0.28))
+    b = "mere_crachat"
+    # Couvée : elle pousse, trois œufs tombent
+    d = 0.7
+    save(b, "windup_brood", mix(
+        d,
+        (0.0, gurgle(d, 44, 96) * rise(d, 1.2), 1.0),
+        (0.0, bubbles(d, 30, 110, 480, 2.5) * (0.3 + 0.7 * rise(d, 1.0)), 0.6),
+    ), peak=0.74)
+    plops = [(0.26 * i, thud(0.22, 150, 60, 14.0) + 0.6 * spit(0.22, 900, 240), 0.9) for i in range(3)]
+    save(b, "attack_brood", reverb(mix(0.9, *plops, (0.0, clank(0.3, 520, 18.0, (1.0, 1.59, 2.14)), 0.25)), 0.3, 0.22))
+    b = "astrarique"
+    # Orbites : les anneaux s'emballent
+    d = 0.8
+    save(b, "windup_orbits", mix(
+        d,
+        (0.0, choir(d, (196, 246.9, 293.7)) * rise(d, 1.6), 0.6),
+        (0.0, ratchet(d, 5, 26, 3000, 200.0) * (0.3 + 0.7 * rise(d, 1.0)), 0.3),
+        (0.0, drone(d, 61.7) * rise(d, 1.2), 0.7),
+    ), peak=0.74)
+    d = 1.6
+    save(b, "attack_orbits", reverb(mix(
+        d,
+        (0.0, drone(d, 61.7) * env(d, 0.1, 0.6), 0.8),
+        (0.0, ratchet(d, 26, 26, 3000, 200.0) * env(d, 0.05, 0.6), 0.22),
+        (0.0, clank(0.8, 587.3, 4.0, BELL), 0.35),
+        (0.7, clank(0.8, 784, 4.5, BELL), 0.25),
+    ), 0.6, 0.35), peak=0.74)
+    # Cadran : tic-tac qui s'accélère, puis deux coups d'horloge
+    d = 1.0
+    save(b, "windup_dial", mix(
+        d,
+        (0.0, ratchet(d, 3, 14, 2400, 140.0) * (0.5 + 0.5 * rise(d, 1.0)), 0.6),
+        (0.0, drone(d, 49.0) * rise(d, 1.3), 0.7),
+        (0.0, choir(d, (146.8, 220)) * rise(d, 2.0), 0.4),
+    ), peak=0.74)
+    save(b, "attack_dial", reverb(mix(
+        1.7,
+        (0.1, clank(0.9, 130.8, 2.8, BELL), 1.0), (0.1, thud(0.6, 90, 28, 5.0), 0.9),
+        (0.95, clank(0.75, 98, 2.8, BELL), 1.0), (0.95, thud(0.6, 80, 24, 5.0), 1.0),
+    ), 0.7, 0.4))
+
+
 def update_audio_json():
     """Ajoute ou met à jour les événements bos_* ; le reste du fichier garde son contenu et son format (tabulations)."""
     with open(AUDIO_JSON, encoding="utf-8") as f:
         data = json.load(f)
     events = data["events"]
+    keep = {name for name, _clip in written}
+    for stale in [key for key in events if key.startswith("bos_") and key not in keep]:
+        del events[stale]   # clips d'attaques retirées
+        for ext in ("_1.wav", "_1.wav.import"):
+            if os.path.exists(os.path.join(OUT, stale + ext)):
+                os.remove(os.path.join(OUT, stale + ext))
     for name, clip in written:
         family = clip.split("_")[0]
         volume, priority = LEVELS[family]
@@ -665,5 +734,6 @@ if __name__ == "__main__":
     mere_crachat()
     astrarique()
     grand_recycleur()
+    extras()
     if WRITE_JSON:
         update_audio_json()

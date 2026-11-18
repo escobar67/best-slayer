@@ -14,16 +14,17 @@ func _new(heroes := 1) -> RefCounted:
 	return Stagger.new(_cfg(), heroes, float(coop["stagger_per_extra_hero"]))
 
 
-func test_two_giant_reflects_and_four_finishers_in_5s_stun_for_three_seconds() -> void:  # CA-06
+func test_three_broken_eggs_and_five_finishers_in_5s_stun_for_three_seconds() -> void:  # CA-06
 	# Arrange
 	var st: RefCounted = _new()
 	var stunned := false
-	# Act : 2 orbes géants renvoyés (70) + 4 finishers (32), un coup toutes les 0,8 s (≈ 5 s au total) ;
-	# pas de baisse pendant l'assaut (« hors attaque », R6)
-	for tag: String in ["reflect_giant", "finisher", "finisher", "reflect_giant", "finisher", "finisher"]:
-		for t in 48:
+	var egg := float((GameData.get_domain("bosses")["mere_crachat"]["attacks"]["brood"] as Dictionary)["egg_stagger"])
+	# Act : 3 œufs brisés (60) + 5 finishers (40) = 100, un événement toutes les 0,5 s (≈ 4 s au total) ;
+	# pas de baisse pendant l'assaut : un œuf brisé compte comme un coup pour le délai de décroissance
+	for tag: String in ["egg", "finisher", "finisher", "egg", "finisher", "finisher", "finisher", "egg"]:
+		for t in 32:
 			st.tick()
-		stunned = st.add_hit(tag, false)
+		stunned = st.add_amount(egg) if tag == "egg" else st.add_hit(tag, false)
 	# Assert
 	assert_bool(stunned).is_true()
 	assert_bool(st.is_stunned()).is_true()
@@ -90,3 +91,18 @@ func test_back_hit_needs_more_than_120_degrees() -> void:
 	assert_bool(Stagger.is_back_hit(fwd, Vector3.ZERO, Vector3(0, 0, -3), 120.0)).is_false()   # 0°
 	var at_130 := Vector3(sin(deg_to_rad(130.0)), 0, -cos(deg_to_rad(130.0))) * 2.0
 	assert_bool(Stagger.is_back_hit(fwd, Vector3.ZERO, at_130, 120.0)).is_true()
+
+
+func test_direct_gain_is_ignored_while_stunned_and_delays_the_decay() -> void:
+	# Arrange
+	var st: RefCounted = _new()
+	# Act : un gain direct, puis moins que le délai de décroissance
+	st.add_amount(20.0)
+	for t in 30:
+		st.tick()
+	# Assert : pas encore de baisse
+	assert_float(st.value).is_equal(20.0)
+	# Act : étourdi, un nouveau gain ne compte pas
+	st.add_amount(1000.0)
+	assert_bool(st.is_stunned()).is_true()
+	assert_bool(st.add_amount(50.0)).is_false()

@@ -240,6 +240,18 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 
 
 
+## Ajoute du déséquilibre hors coup direct (œuf brisé de la Mère-Crachat…). Remplit la jauge : Étourdi.
+func add_stagger(amount: float) -> void:
+	if is_dead or amount <= 0.0 or bool(stagger_gauge.call("is_stunned")) or is_invulnerable_now():
+		return
+	if bool(stagger_gauge.call("add_amount", amount)):
+		_cleanup_effects()
+		_enter(State.STUNNED)
+		Fx.ring(get_parent(), global_position, 3.0, Color(1.0, 0.85, 0.3, 0.9))
+		staggered.emit()
+	_emit_stagger()
+
+
 func _die(killed_by_hero := true) -> void:
 	_cleanup_effects()
 	for w: Dictionary in _waves:

@@ -15,7 +15,7 @@ const SCENES := {
 	"grand_recycleur": "res://src/gameplay/bosses/grand_recycleur.tscn",
 }
 ## Distance du boss devant le héros (m) : le boss entier tient dans le cadre.
-const DISTANCE := 10.0
+const DISTANCE := 14.0
 
 var _suffix := "apres"
 var _ids: Array = []
