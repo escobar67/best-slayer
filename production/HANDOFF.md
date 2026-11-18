@@ -12,7 +12,7 @@
 
 ## Fait
 
-- 2026-11-18 (Claude, branche `claude/2026-11-18-modeles-boss`, PR #PRNUM) : **modèles 3D riggés, animés et sonorisés
+- 2026-11-18 (Claude, branche `claude/2026-11-18-modeles-boss`, PR #44) : **modèles 3D riggés, animés et sonorisés
   des quatre boss** à la demande de Juan David (« retravaille les modèles 3D des boss […] avec des animations, sfx et
   sound design » : la règle « Ne pas toucher » sur `assets/models/` est levée pour le nouveau dossier
   `assets/models/bosses/`, aucun modèle existant n'est modifié).
