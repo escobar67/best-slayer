@@ -166,6 +166,44 @@ Hasard à graine (2), XP (7), Objets (8).
 - Chaque boss a un thème musical orchestral qui monte d'intensité à chaque phase.
 - Étourdi : boss à genoux, étoiles/étincelles, son grave ; c'est le moment de tout lâcher.
 
+### Modèles, animations et sons (comportement actuel, 2026-11-18)
+
+Chaque boss porte un modèle 3D riggé et animé à la place des formes simples de sa scène. Rien ne change dans les
+règles : le modèle lit l'état du boss et ne décide rien (ADR-0005, ADR-0006). Les formes simples restent dans la scène
+pour le code de jeu, elles ne sont plus dessinées.
+
+- **Fabrication** : `tools/blender/build_bosses.py` (même atelier que les ennemis : pièces dures, une pièce = un os,
+  texture peinte cuite, matériau lumineux à part). Sortie : `assets/models/bosses/bos_<id>_rig.glb`. Aperçu rapide :
+  `python3 tools/blender/build_bosses.py <id> --preview face@ dos@ face@<clip>:<t>`.
+- **Réglages** : `bosses.json` > `<boss>` > `model` (scène, échelle, clips en boucle, cadence des pas, couleur du
+  liseré de préparation, éclat au repos et en fin de préparation, luminosité). Un boss sans bloc `model` garde ses formes simples.
+- **Clips joués d'après l'état** (`src/gameplay/bosses/boss_model.gd`) :
+
+| État du boss | Clip | Détail |
+|---|---|---|
+| Entrée en scène | `intro` | étiré sur `intro_time` |
+| Choix, repositionnement | `idle` ou `move` | `move` au-dessus de 0,4 m/s, vitesse du clip suivant la vitesse du boss |
+| Préparation | `windup_<attaque>` | étiré sur la durée réelle de la préparation : la pose maximale tombe au moment du coup |
+| Coup et récupération | `attack_<attaque>` | puis `recover` s'il existe (Astrarique ouverte), sinon `idle` |
+| Changement de phase | `phase` | |
+| Étourdi | `stunned` | l'éclat des yeux, de la gueule ou du cœur tombe à 35 % |
+| Coup reçu | `hit` | seulement hors préparation et hors coup : un télégraphe n'est jamais masqué |
+| Mort | `death` | la dépouille reste 3 s, puis s'enfonce dans le sol |
+
+- **Lisibilité** : l'éclat du matériau lumineux (yeux, gueule, cœur) monte pendant toute la préparation (jusqu'à
+  ×2,5) ; le gonflement ou le tremblement du corps que posent déjà les scripts des boss (Mère-Crachat qui gonfle avant
+  l'orbe géant) s'applique au modèle ; le liseré de
+  préparation prend la couleur du danger du boss (rouge Contremaître, vert acide Mère-Crachat, violet Astrarique,
+  orange Grand Recycleur).
+- **Sons** : un son par clip, `bos_<id>_<clip>`, plus `bos_<id>_step` pendant la marche. Ils sont générés par synthèse
+  (`tools/audio/gen_boss_sfx.py`, aucun échantillon tiers) et s'ajoutent au signal générique `telegraph`, qui reste
+  l'alerte commune. Palettes : fer, vapeur et corne d'usine (Contremaître) ; cuve qui bout, crachats, valve
+  (Mère-Crachat) ; cloches de verre, bourdon, pierre (Astrarique) ; moteur, engrenages, tôle broyée (Grand Recycleur).
+  Les sons de préparation durent le temps de la préparation et montent jusqu'au coup.
+- **Budget** : 7 000 à 13 000 triangles par boss, une texture 2048, deux matériaux (ADR-0012).
+- **À valider par Juan David** : le mixage et le caractère des sons à l'oreille (ils n'ont pas pu être écoutés dans le
+  cloud), le rythme des animations manette en main.
+
 ## Game Feel
 
 Chaque attaque doit avoir **un contre clair** et une fenêtre de punition après. Mourir face à un boss doit être « ma faute ».

@@ -1,0 +1,270 @@
+extends Node3D
+## Modèle 3D riggé d'un boss (modèles des boss, 2026-11-18 ; tools/blender/build_bosses.py) — présentation seulement.
+## Posé sous `Body` par boss_base.gd quand `bosses.json` > <boss> > `model` existe : cache les primitives de la scène
+## (elles restent là pour le code de jeu qui les lit), instancie le GLB et joue ses clips d'après l'état du boss :
+##   INTRO → intro ; CHOOSE / REPOSITION → idle ou move ; WINDUP → windup_<attaque>, étiré sur la durée de la
+##   préparation (la pose maximale tombe pile à la fin) ; ACTIVE et RECOVER → attack_<attaque>, puis `recover` s'il
+##   existe (Astrarique ouverte) ; TRANSITION → phase ; STUNNED → stunned ; mort → death (la dépouille survit au boss).
+## Sons : à chaque clip lancé, l'événement `bos_<boss>_<clip>` s'il existe dans audio.json ; pas pendant `move`, qui
+## joue `bos_<boss>_step` à intervalle `model.step_interval`.
+## Ne lit que l'état public du boss ; ne décide rien (ADR-0005, ADR-0006).
+
+const Toon := preload("res://src/core/toon.gd")
+const RimFlash := preload("res://src/vfx/rim_flash.gd")
+const GameData := preload("res://src/core/game_data.gd")
+
+## États de boss_base.gd (State).
+enum { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED, REPOSITION }
+## Fondu entre deux clips (s), vitesse au-dessus de laquelle le boss « marche » (m/s).
+const BLEND := 0.15
+const MOVE_THRESHOLD := 0.4
+## Délai minimal entre la fin d'une réaction `hit` et la suivante (s) : un combo ne fait pas bégayer le boss.
+const HIT_COOLDOWN := 0.6
+## Dépouille : attente après le clip de mort, puis enfoncement dans le sol (s, m par unité d'échelle).
+const CORPSE_LINGER := 3.0
+const CORPSE_SINK_TIME := 1.6
+const CORPSE_SINK_DEPTH := 3.0
+
+var boss: Node3D
+var boss_id := ""
+var cfg := {}
+var player: AnimationPlayer
+var current := ""
+var _last_state := -1
+var _last_attack := ""
+var _last_health := -1.0
+var _hit_lock := 0.0
+var _step_left := 0.0
+var _dead := false
+var _glow_mats: Array = []
+var _glow_rest: Array = []
+
+
+## Scène du modèle déclarée pour ce boss (null s'il n'en a pas ou si le fichier manque).
+static func scene_for(model_cfg: Dictionary) -> PackedScene:
+	var path := str(model_cfg.get("scene", ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	return load(path) as PackedScene
+
+
+## Clip voulu (logique pure, testée). `has` : noms des clips du modèle ; `attack_done` : le clip d'attaque est fini.
+## En récupération, le clip d'attaque va au bout avant de céder la place à `recover` ou `idle`.
+## Renvoie "" seulement si le modèle n'a aucun clip utilisable (pas même `idle`) : l'appelant ne change alors rien.
+static func clip_for(state: int, attack: String, speed: float, has: Array, playing: String, attack_done: bool) -> String:
+	match state:
+		INTRO:
+			return _first(has, ["intro", "idle"])
+		CHOOSE, REPOSITION:
+			return _first(has, ["move", "idle"]) if speed > MOVE_THRESHOLD else "idle"
+		WINDUP:
+			return _first(has, ["windup_" + attack, "windup", "idle"])
+		ACTIVE:
+			return _first(has, ["attack_" + attack, "attack", "idle"])
+		RECOVER:
+			var atk := _first(has, ["attack_" + attack, "attack"])
+			if atk != "" and (playing.begins_with("windup") or (playing == atk and not attack_done)):
+				return atk
+			return _first(has, ["recover", "idle"])
+		TRANSITION:
+			return _first(has, ["phase", "idle"])
+		STUNNED:
+			return _first(has, ["stunned", "idle"])
+	return "idle"
+
+
+static func _first(has: Array, wanted: Array) -> String:
+	for clip: String in wanted:
+		if has.has(clip):
+			return clip
+	return ""
+
+
+## Vrai si un coup reçu dans cet état joue `hit` (jamais pendant une préparation ou un coup : télégraphe lisible).
+static func hit_allowed(state: int) -> bool:
+	return state == CHOOSE or state == REPOSITION
+
+
+## Branche le modèle sur `p_boss`. Renvoie les matériaux peints du modèle (flash de dégâts, liseré).
+func setup(p_boss: Node3D, model_cfg: Dictionary) -> Array:
+	boss = p_boss
+	boss_id = str(boss.get("boss_id"))
+	cfg = model_cfg
+	var scene := scene_for(cfg)
+	if scene == null:
+		return []
+	var body := get_parent()
+	for mesh: Node in body.find_children("*", "MeshInstance3D", true, false):
+		(mesh as MeshInstance3D).layers = 0   # primitives : gardées pour le code de jeu, jamais dessinées
+	var model := scene.instantiate() as Node3D
+	add_child(model)
+	model.rotation.y = PI   # les modèles exportés regardent +Z ; l'avant des boss est −Z
+	model.scale = Vector3.ONE * float(cfg.get("scale", 2.0))
+	model.position.y = float(cfg.get("offset_y", 0.0))
+	var mats: Array = Toon.stylize(model, {"outline": 0.0, "brightness": float(cfg.get("brightness", 1.0)), "rim": 0.3,
+			"rim_tint": 0.2})
+	for m: BaseMaterial3D in mats:
+		m.metallic *= 0.5
+		m.roughness = maxf(m.roughness, 0.7)
+	for mi: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := mi as MeshInstance3D
+		for i in mesh_instance.get_surface_override_material_count():
+			var m := mesh_instance.get_surface_override_material(i) as BaseMaterial3D
+			if m != null and not mats.has(m) and m.emission_enabled:
+				# Éclat au repos réglé dans les données (model.glow), pas dans le GLB
+				m.emission_energy_multiplier = float(cfg.get("glow", m.emission_energy_multiplier))
+				_glow_mats.append(m)
+				_glow_rest.append(m.emission_energy_multiplier)
+	player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if player != null:
+		var loops: Array = cfg.get("loops", [])
+		for clip: String in player.get_animation_list():
+			var looped := clip in ["idle", "move", "stunned", "recover"] or loops.has(clip)
+			player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR if looped else Animation.LOOP_NONE
+		_play("idle")
+	_last_health = float(boss.get("health"))
+	if boss.has_signal("died"):
+		boss.connect("died", _on_died)
+	return mats
+
+
+func _process(delta: float) -> void:
+	if _dead or player == null or not is_instance_valid(boss):
+		return
+	var state := int(boss.get("state"))
+	var attack := str(boss.get("_attack"))
+	var health := float(boss.get("health"))
+	_hit_lock -= delta
+	if health < _last_health and health > 0.0 and hit_allowed(state) and _hit_lock <= -HIT_COOLDOWN \
+			and player.has_animation("hit"):
+		_play("hit", 1.0, true)
+		_hit_lock = player.get_animation("hit").length
+	_last_health = health
+	var changed := state != _last_state or attack != _last_attack
+	_last_state = state
+	_last_attack = attack
+	_pulse_glow(state)
+	if _hit_lock > 0.0 and hit_allowed(state):
+		return
+	var v: Vector3 = boss.get("velocity")
+	var speed := Vector2(v.x, v.z).length()
+	# Un clip d'attaque en boucle (charge, laser, tapis) ne finit jamais seul : la récupération le coupe
+	var looping := current != "" and player.has_animation(current) \
+			and player.get_animation(current).loop_mode != Animation.LOOP_NONE
+	var done := not player.is_playing() or (state == RECOVER and looping)
+	var want := clip_for(state, attack, speed, player.get_animation_list(), current, done)
+	if want == "":
+		return
+	if state == WINDUP:
+		if changed or want != current:
+			# La pose maximale tombe à la fin de la préparation, quelle que soit sa durée (phase, données)
+			var seconds := maxf(float(boss.get("_windup")), 0.2)
+			_play(want, player.get_animation(want).length / seconds, true)
+	elif state == INTRO:
+		if want != current:
+			var intro := maxf(float((boss.get("boss") as Dictionary).get("intro_time", 2.0)), 0.2)
+			_play(want, player.get_animation(want).length / intro, true)
+	elif want != current:
+		_play(want, 1.0, want.begins_with("attack") or want == "phase")
+	elif want == "move":
+		player.speed_scale = clampf(speed / maxf(float(boss.get("move_speed")), 0.1), 0.6, 1.6)
+		_steps(delta)
+
+
+## L'éclat du matériau « lueur » (yeux, gueule, cœur) monte pendant la préparation d'une attaque.
+func _pulse_glow(state: int) -> void:
+	var boost := 1.0
+	if state == WINDUP:
+		var total := maxf(float(boss.get("_windup")), 0.05)
+		boost = 1.0 + float(cfg.get("glow_boost", 1.5)) * clampf(float(boss.get("_state_time")) / total, 0.0, 1.0)
+	elif state == STUNNED:
+		boost = 0.35
+	for i in _glow_mats.size():
+		(_glow_mats[i] as BaseMaterial3D).emission_energy_multiplier = float(_glow_rest[i]) * boost
+
+
+func _steps(delta: float) -> void:
+	var interval := float(cfg.get("step_interval", 0.0))
+	if interval <= 0.0:
+		return
+	_step_left -= delta * player.speed_scale
+	if _step_left <= 0.0:
+		_step_left = interval
+		Audio.play("bos_%s_step" % boss_id, global_position)
+
+
+func _play(clip: String, rate := 1.0, restart := false) -> void:
+	if player == null or not player.has_animation(clip):
+		return
+	if clip == current and not restart:
+		player.speed_scale = rate
+		return
+	player.play(clip, BLEND)
+	if restart:
+		player.seek(0.0, true)
+	player.speed_scale = rate
+	current = clip
+	if clip != "move" and clip != "idle":
+		Audio.play("bos_%s_%s" % [boss_id, clip], global_position)
+
+
+# --- Mort : la dépouille joue `death`, reste un moment, puis s'enfonce ------------------------------------------------
+
+func _on_died(_boss: Node3D) -> void:
+	if _dead or player == null:
+		return
+	_dead = true
+	for i in _glow_mats.size():
+		var m := _glow_mats[i] as BaseMaterial3D
+		create_tween().tween_property(m, "emission_energy_multiplier", 0.0, 1.2)
+	# Transformée sans l'échelle ni le cisaillement du corps : un boss tué en pleine préparation (corps gonflé par son
+	# script) ne laisse pas une dépouille agrandie
+	_make_corpse.call_deferred(Transform3D(global_basis.orthonormalized(), global_position))
+
+
+func _make_corpse(xf: Transform3D) -> void:
+	var world := boss.get_parent() if is_instance_valid(boss) else null
+	if world == null or not world.is_inside_tree():
+		return
+	# Même nœud que les dépouilles des ennemis : jamais parmi les enfants du gestionnaire de vagues
+	var holder := world.get_node_or_null("Depouilles")
+	if holder == null:
+		holder = Node3D.new()
+		holder.name = "Depouilles"
+		world.add_child(holder)
+		world.move_child(holder, 0)
+	reparent(holder, false)
+	global_transform = xf
+	_play("death", 1.0, true)
+	var length := player.get_animation("death").length if player.has_animation("death") else 0.5
+	var tween := create_tween()
+	tween.tween_interval(length + CORPSE_LINGER)
+	tween.tween_property(self, "position:y", position.y - CORPSE_SINK_DEPTH * float(cfg.get("scale", 2.0)),
+			CORPSE_SINK_TIME).set_ease(Tween.EASE_IN)
+	tween.tween_callback(queue_free)
+
+
+# --- Outil de capture (tools/qa/capture_boss_modeles.gd) --------------------------------------------------------------
+
+## Clips à photographier : préparations, coups, étourdi, mort.
+func capture_clips() -> Array:
+	var out: Array = []
+	if player == null:
+		return out
+	for clip: String in player.get_animation_list():
+		if clip.begins_with("windup_") or clip.begins_with("attack_") or clip in ["stunned", "death", "recover"]:
+			out.append(clip)
+	out.sort()
+	return out
+
+
+## Fige le modèle sur la pose clé de `clip` : fin d'une préparation, impact d'un coup, milieu sinon.
+func pose_for_capture(clip: String) -> void:
+	if player == null or not player.has_animation(clip):
+		return
+	set_process(false)
+	var length := player.get_animation(clip).length
+	var at := length if clip.begins_with("windup_") or clip == "death" else length * (0.2 if clip.begins_with("attack_") else 0.5)
+	player.play(clip, 0.0)
+	player.seek(at, true)
+	player.pause()

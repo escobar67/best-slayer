@@ -17,6 +17,7 @@ const BossRules := preload("res://src/gameplay/bosses/boss_rules.gd")
 const BossAttackSelector := preload("res://src/gameplay/bosses/boss_attack_selector.gd")
 const BossPhases := preload("res://src/gameplay/bosses/boss_phases.gd")
 const BossStagger := preload("res://src/gameplay/bosses/boss_stagger.gd")
+const BossModel := preload("res://src/gameplay/bosses/boss_model.gd")
 
 var phases: RefCounted
 var stagger_gauge: RefCounted
@@ -74,6 +75,27 @@ func _setup() -> void:
 	health_bar.visible = false
 	health_bar.set_process(false)
 	_boss_setup()
+	_attach_model()
+
+
+## Modèle 3D riggé et animé (bosses.json > <boss> > model ; modèles des boss, 2026-11-18) : remplace l'affichage des
+## primitives de la scène ; le flash de dégâts et le liseré de préparation passent sur ses matériaux.
+func _attach_model() -> void:
+	var model_cfg: Dictionary = boss.get("model", {})
+	if model_cfg.is_empty() or BossModel.scene_for(model_cfg) == null or body == null:
+		return
+	var holder := BossModel.new()
+	holder.name = "Model"
+	body.add_child(holder)
+	_model_mats = holder.setup(self, model_cfg)
+	if not _model_mats.is_empty():
+		_rim = RimFlash.new(self, _model_mats)
+
+
+## Couleur du liseré de préparation : celle du boss (model.telegraph), sinon celle des ennemis.
+func _telegraph_color() -> Color:
+	var color := str((boss.get("model", {}) as Dictionary).get("telegraph", ""))
+	return Color(color) if color != "" else super._telegraph_color()
 
 
 func _ready() -> void:
@@ -360,6 +382,8 @@ func _tick_boss(delta: float) -> Vector3:
 			# Cas limite : héros tous morts ou en réapparition → l'entrée attend le retour d'un héros
 			if not has_target():
 				_state_ticks = 0
+			else:
+				face(to_player, delta)   # l'entrée en scène se joue face au héros, pas de dos (modèles 2026-11-18)
 			if _state_ticks >= BossRules.to_ticks(float(boss.get("intro_time", 2.0))):
 				_enter(State.CHOOSE)
 		State.TRANSITION:

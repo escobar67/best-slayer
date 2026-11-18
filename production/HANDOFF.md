@@ -12,6 +12,35 @@
 
 ## Fait
 
+- 2026-11-18 (Claude, branche `claude/2026-11-18-modeles-boss`, PR #PRNUM) : **modèles 3D riggés, animés et sonorisés
+  des quatre boss** à la demande de Juan David (« retravaille les modèles 3D des boss […] avec des animations, sfx et
+  sound design » : la règle « Ne pas toucher » sur `assets/models/` est levée pour le nouveau dossier
+  `assets/models/bosses/`, aucun modèle existant n'est modifié).
+  - Modèles : `tools/blender/build_bosses.py` (réutilise l'atelier de `build_enemies.py`, module `bpy` 5.3 installé
+    par `pip`) → `assets/models/bosses/bos_<id>_rig.glb` (Contremaître 8 990 triangles, Mère-Crachat 8 400,
+    Astrarique 7 322, Grand Recycleur 12 564 ; texture peinte 2048 + matériau lumineux). 12 à 20 clips par boss :
+    `idle`, `move`, `intro`, `windup_<attaque>` et `attack_<attaque>` pour chaque attaque de `bosses.json`, `phase`,
+    `stunned`, `hit`, `death` (+ `recover` pour l'Astrarique ouverte).
+  - En jeu : `src/gameplay/bosses/boss_model.gd` (présentation seule, lit l'état du boss) branché par
+    `boss_base.gd` > `_attach_model()` quand `bosses.json` > `<boss>` > `model` existe. Les formes simples des scènes
+    restent pour le code de jeu mais ne sont plus dessinées (`layers = 0`). Préparation étirée sur la durée réelle,
+    éclat des yeux, de la gueule ou du cœur qui monte (`model.glow`, `glow_boost`), liseré à la couleur du boss,
+    dépouille qui reste 3 s puis s'enfonce. Seul changement de comportement : le boss fait face au héros pendant son
+    entrée en scène (avant, il pouvait la jouer de dos).
+  - Correctif d'atelier au passage : `build_enemies.py` > `finish()` perdait le matériau « lueur » à l'export
+    (`materials.clear()` remet l'indice des faces à 0 sous bpy 5.x). Corrigé pour les boss ; les GLB des ennemis déjà
+    livrés n'ont que le matériau peint (lueur cuite dans la texture, sans émission) tant qu'ils ne sont pas reconstruits.
+  - Sons : `tools/audio/gen_boss_sfx.py` (synthèse numpy/scipy, aucun échantillon tiers) → 52 WAV
+    `assets/audio/sfx/bos_<id>_<clip>_1.wav` et 52 événements `bos_*` dans `audio.json` (le script les écrit).
+    **Non écoutés** (pas de sortie audio dans le cloud) : niveaux et caractère à valider à l'oreille par Juan David.
+  - Données : `data_version` 19 → 20. GDD : `design/gdd/boss-scriptes.md` § Modèles, animations et sons.
+  - Tests : `tests/unit/bosses/boss_model_clip_test.gd`, `tests/integration/bosses/boss_models_test.gd` (clip et son
+    pour chaque attaque, budget de triangles, modèle porté, dépouille) ; `boss_fight_test.gd` mis à jour.
+  - Captures : `production/qa/evidence/boss-modele-<id>-{avant-apres,poses,combat}-2026-11-18.png` (planches) ; outil
+    `tools/qa/capture_boss_modeles.gd -- apres` (poses) ou `-- combat` (combat réel, états et clips dans la sortie).
+  - Prochaine étape possible : thème musical par boss (`boss_<id>`), effets de particules propres à chaque attaque
+    (vapeur du Contremaître, bave de la Mère-Crachat), et réglage des sons après écoute.
+
 - 2026-11-16 (Claude, branche `claude/2026-11-16-alpha-b2`) : **alpha build 2** à la demande de Juan David.
   Icône refaite en monogramme « BS » tiré du logo (`tools/art/make_icon.py`) ; écran de démarrage = logo sur fond
   sombre au lieu de l'écran gris « Godot » (`assets/ui/splash/boot_splash.png`, `tools/art/make_splash.py`,
