@@ -12,6 +12,12 @@
 
 ## Fait
 
+- 2026-11-16 (Claude, branche `claude/2026-11-16-alpha-b2`) : **alpha build 2** à la demande de Juan David.
+  Icône refaite en monogramme « BS » tiré du logo (`tools/art/make_icon.py`) ; écran de démarrage = logo sur fond
+  sombre au lieu de l'écran gris « Godot » (`assets/ui/splash/boot_splash.png`, `tools/art/make_splash.py`,
+  `project.godot` > `boot_splash/*`) ; `alpha.json` > `build` 2. Zip `build/alpha-0.1.0-b2.zip` envoyé à Juan David.
+  Captures `production/qa/evidence/alpha-icone-bs-2026-11-16.png`, `alpha-demarrage-b2-2026-11-16.png`.
+
 - 2026-11-16 nuit (Claude, branche `claude/dev-2026-11-16-alpha`, PR #38) : **build alpha Windows pour testeurs**
   (alpha 0.1.0 · build 1 · données v19). Icône tirée du logo (anneau, croissant, « S ») : `assets/ui/icon/`,
   `tools/art/make_icon.py`, branchée dans `project.godot` et `export_presets.cfg` ; version en bas à gauche du titre
@@ -416,6 +422,9 @@
 
 ## En cours
 - À reprendre plus tard (hors périmètre du build alpha du 2026-11-16) : **typographie** et **tutoriel**.
+- CI GitHub (constat du 2026-11-16) : le job « Run GdUnit4 Tests » échoue en 1 à 2 s sans runner attribué, sur `main`
+  comme sur les PR ; cause non établie (onglet Actions, Settings > Billing). La PR #38 a été fusionnée sur la base des
+  tests locaux. Tant que la CI ne tourne pas, lancer la suite en local avant chaque fusion.
 - Têtes des héros (Claude) : les quatre sont faites (voir « Fait », 2026-11-14 soir et 2026-11-15). Méthode pour
   reconstruire une tête : `python3 tools/blender/build_hero_head.py <héros> <dossier> --source <GLB de main> --apply`
   (partir du GLB de `main` d'avant la nouvelle tête, sinon la tête est ajoutée deux fois ; modèles de repères LBF et
