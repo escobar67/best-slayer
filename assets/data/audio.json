@@ -382,6 +382,422 @@
 			"files": [
 				"boss_slam_1.wav"
 			]
+		},
+		"bos_contremaitre_intro": {
+			"volume_db": -3.0,
+			"bus": "Effets",
+			"priority": 1,
+			"files": [
+				"bos_contremaitre_intro_1.wav"
+			]
+		},
+		"bos_contremaitre_step": {
+			"volume_db": -13.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"bos_contremaitre_step_1.wav"
+			]
+		},
+		"bos_contremaitre_windup_hammer": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_contremaitre_windup_hammer_1.wav"
+			]
+		},
+		"bos_contremaitre_attack_hammer": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_contremaitre_attack_hammer_1.wav"
+			]
+		},
+		"bos_contremaitre_windup_charge": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_contremaitre_windup_charge_1.wav"
+			]
+		},
+		"bos_contremaitre_attack_charge": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_contremaitre_attack_charge_1.wav"
+			]
+		},
+		"bos_contremaitre_windup_call": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_contremaitre_windup_call_1.wav"
+			]
+		},
+		"bos_contremaitre_attack_call": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_contremaitre_attack_call_1.wav"
+			]
+		},
+		"bos_contremaitre_hit": {
+			"volume_db": -11.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"bos_contremaitre_hit_1.wav"
+			]
+		},
+		"bos_contremaitre_stunned": {
+			"volume_db": -7.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_contremaitre_stunned_1.wav"
+			]
+		},
+		"bos_contremaitre_phase": {
+			"volume_db": -3.0,
+			"bus": "Effets",
+			"priority": 1,
+			"files": [
+				"bos_contremaitre_phase_1.wav"
+			]
+		},
+		"bos_contremaitre_death": {
+			"volume_db": -2.0,
+			"bus": "Effets",
+			"priority": 1,
+			"files": [
+				"bos_contremaitre_death_1.wav"
+			]
+		},
+		"bos_mere_crachat_intro": {
+			"volume_db": -3.0,
+			"bus": "Effets",
+			"priority": 1,
+			"files": [
+				"bos_mere_crachat_intro_1.wav"
+			]
+		},
+		"bos_mere_crachat_step": {
+			"volume_db": -13.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"bos_mere_crachat_step_1.wav"
+			]
+		},
+		"bos_mere_crachat_windup_rain": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_mere_crachat_windup_rain_1.wav"
+			]
+		},
+		"bos_mere_crachat_attack_rain": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_mere_crachat_attack_rain_1.wav"
+			]
+		},
+		"bos_mere_crachat_windup_giant_orb": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_mere_crachat_windup_giant_orb_1.wav"
+			]
+		},
+		"bos_mere_crachat_attack_giant_orb": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_mere_crachat_attack_giant_orb_1.wav"
+			]
+		},
+		"bos_mere_crachat_windup_spiral": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_mere_crachat_windup_spiral_1.wav"
+			]
+		},
+		"bos_mere_crachat_attack_spiral": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_mere_crachat_attack_spiral_1.wav"
+			]
+		},
+		"bos_mere_crachat_hit": {
+			"volume_db": -11.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"bos_mere_crachat_hit_1.wav"
+			]
+		},
+		"bos_mere_crachat_stunned": {
+			"volume_db": -7.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_mere_crachat_stunned_1.wav"
+			]
+		},
+		"bos_mere_crachat_phase": {
+			"volume_db": -3.0,
+			"bus": "Effets",
+			"priority": 1,
+			"files": [
+				"bos_mere_crachat_phase_1.wav"
+			]
+		},
+		"bos_mere_crachat_death": {
+			"volume_db": -2.0,
+			"bus": "Effets",
+			"priority": 1,
+			"files": [
+				"bos_mere_crachat_death_1.wav"
+			]
+		},
+		"bos_astrarique_intro": {
+			"volume_db": -3.0,
+			"bus": "Effets",
+			"priority": 1,
+			"files": [
+				"bos_astrarique_intro_1.wav"
+			]
+		},
+		"bos_astrarique_windup_eclipse": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_astrarique_windup_eclipse_1.wav"
+			]
+		},
+		"bos_astrarique_attack_eclipse": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_astrarique_attack_eclipse_1.wav"
+			]
+		},
+		"bos_astrarique_windup_retombee": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_astrarique_windup_retombee_1.wav"
+			]
+		},
+		"bos_astrarique_attack_retombee": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_astrarique_attack_retombee_1.wav"
+			]
+		},
+		"bos_astrarique_recover": {
+			"volume_db": -9.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"bos_astrarique_recover_1.wav"
+			]
+		},
+		"bos_astrarique_stunned": {
+			"volume_db": -7.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_astrarique_stunned_1.wav"
+			]
+		},
+		"bos_astrarique_phase": {
+			"volume_db": -3.0,
+			"bus": "Effets",
+			"priority": 1,
+			"files": [
+				"bos_astrarique_phase_1.wav"
+			]
+		},
+		"bos_astrarique_hit": {
+			"volume_db": -11.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"bos_astrarique_hit_1.wav"
+			]
+		},
+		"bos_astrarique_death": {
+			"volume_db": -2.0,
+			"bus": "Effets",
+			"priority": 1,
+			"files": [
+				"bos_astrarique_death_1.wav"
+			]
+		},
+		"bos_grand_recycleur_intro": {
+			"volume_db": -3.0,
+			"bus": "Effets",
+			"priority": 1,
+			"files": [
+				"bos_grand_recycleur_intro_1.wav"
+			]
+		},
+		"bos_grand_recycleur_step": {
+			"volume_db": -13.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"bos_grand_recycleur_step_1.wav"
+			]
+		},
+		"bos_grand_recycleur_windup_sweep": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_grand_recycleur_windup_sweep_1.wav"
+			]
+		},
+		"bos_grand_recycleur_attack_sweep": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_grand_recycleur_attack_sweep_1.wav"
+			]
+		},
+		"bos_grand_recycleur_windup_bite": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_grand_recycleur_windup_bite_1.wav"
+			]
+		},
+		"bos_grand_recycleur_attack_bite": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_grand_recycleur_attack_bite_1.wav"
+			]
+		},
+		"bos_grand_recycleur_windup_reject": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_grand_recycleur_windup_reject_1.wav"
+			]
+		},
+		"bos_grand_recycleur_attack_reject": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_grand_recycleur_attack_reject_1.wav"
+			]
+		},
+		"bos_grand_recycleur_windup_conveyor": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_grand_recycleur_windup_conveyor_1.wav"
+			]
+		},
+		"bos_grand_recycleur_attack_conveyor": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_grand_recycleur_attack_conveyor_1.wav"
+			]
+		},
+		"bos_grand_recycleur_windup_laser": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_grand_recycleur_windup_laser_1.wav"
+			]
+		},
+		"bos_grand_recycleur_attack_laser": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_grand_recycleur_attack_laser_1.wav"
+			]
+		},
+		"bos_grand_recycleur_windup_crush": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_grand_recycleur_windup_crush_1.wav"
+			]
+		},
+		"bos_grand_recycleur_attack_crush": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_grand_recycleur_attack_crush_1.wav"
+			]
+		},
+		"bos_grand_recycleur_hit": {
+			"volume_db": -11.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"bos_grand_recycleur_hit_1.wav"
+			]
+		},
+		"bos_grand_recycleur_stunned": {
+			"volume_db": -7.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_grand_recycleur_stunned_1.wav"
+			]
+		},
+		"bos_grand_recycleur_phase": {
+			"volume_db": -3.0,
+			"bus": "Effets",
+			"priority": 1,
+			"files": [
+				"bos_grand_recycleur_phase_1.wav"
+			]
+		},
+		"bos_grand_recycleur_death": {
+			"volume_db": -2.0,
+			"bus": "Effets",
+			"priority": 1,
+			"files": [
+				"bos_grand_recycleur_death_1.wav"
+			]
 		}
 	},
 	"source": "tools/audio/build_sfx.py (Sonniss GDC 2026 + Flame Sound Free Cinematic SFX)",
