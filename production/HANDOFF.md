@@ -12,6 +12,42 @@
 
 ## Fait
 
+- 2026-11-18 (Claude, même branche `claude/2026-11-18-modeles-boss`, PR #44) : **refonte complète des quatre boss**
+  à la demande de Juan David (« Les boss sont encore trop simplistes, redesign-les complètement, attaques etc. »).
+  Ses réponses : rester sur la direction visuelle du jeu (pas de panthéon ni d'histoire imposée), tout réinventer
+  côté attaques, les quatre d'un coup. Les identifiants et les noms sont conservés. Cette entrée **remplace** les
+  modèles, les attaques et les sons décrits dans l'entrée suivante (même PR) ; `boss_model.gd`, l'outil de capture et
+  le correctif de `finish()` restent valables.
+  - Modèles : `tools/blender/build_bosses.py` appelle `boss_contremaitre.py`, `boss_mere_crachat.py`,
+    `boss_grand_recycleur.py`, `boss_astrarique.py` (+ `boss_astrarique_base.py`) ; formes dans `boss_forge.py`,
+    accessoires dans `boss_props.py`. Sortie : `assets/models/bosses/bos_<id>_rig.glb` (Contremaître 15 348
+    triangles, Mère-Crachat 12 706, Grand Recycleur 14 816, Astrarique 11 174) et
+    `assets/models/bosses/props/bos_prop_{hook,egg,cube,saw,weight}.glb`. Boss 3 à 5 fois plus grands qu'un héros
+    (`model.scale`), collisions des scènes `.tscn` agrandies.
+  - Attaques (toutes nouvelles, anciennes supprimées) : Contremaître `hook`, `pilon`, `chain`, `furnace` ;
+    Mère-Crachat `mortar`, `jet`, `brood`, `gulp` ; Grand Recycleur `claws`, `press`, `cubes`, `saws`, `magnet`,
+    `meltdown` ; Astrarique `orbits`, `pendulum`, `alignment`, `dial`. Scripts réécrits dans
+    `src/gameplay/bosses/<id>.gd` ; nouveaux `boss_zones.gd` (géométrie des zones, marques au sol) et `boss_egg.gd`
+    (œufs et cubes destructibles, jamais comptés comme éliminations) ; `boss_base.gd` > `add_stagger()`.
+    Valeurs dans `bosses.json`, `data_version` 20 → 21. Les PV et les durées de combat ne changent pas.
+  - Sons : `tools/audio/gen_boss_sfx.py` régénéré, 60 WAV et 60 événements `bos_*` (anciens sons retirés).
+    **Toujours non écoutés.**
+  - Tests : `tests/unit/bosses/boss_zones_test.gd`, `tests/integration/bosses/boss_new_attacks_test.gd` (26) ; tests des
+    anciennes attaques (orbe géant renvoyé, marteau, morsure) retirés ou portés.
+  - GDD : `design/gdd/boss-scriptes.md` (tableaux des 4 boss, CA-06 à CA-08, § Modèles). Brief :
+    `design/quick-specs/boss-refonte-2026-11-18.md`.
+  - À valider par Juan David : difficulté des nouvelles attaques manette en main (valeurs posées par calcul), sons,
+    Astrarique dans sa propre arène, taille des cubes du Recycleur près de la caméra.
+  - Relecture indépendante (`lead-programmer`, lecture seule) : aucun bloquant ; corrigés ensuite : impacts de
+    mortier annulés si elle est interrompue pendant la préparation, bond interrompu qui la laissait en l'air, cubes
+    et flaques bornés à l'arène, dernier balayage du Pendule visible, Pendule qui se termine sans cible, œuf brisé qui
+    retarde la baisse de la jauge (`boss_stagger.gd` > `add_amount()`), reculs passés dans `bosses.json`. Ajouts après
+    capture en jeu : flaques plus petites, sombres et translucides (`hazard.gd` > `active_alpha`), Contremaître 2,2
+    fois plus rapide au-delà de 15 m (aucune de ses attaques ne porte plus loin). Non traités, laissés tels quels :
+    renforts de phase 3 du Recycleur sans plafond (comportement d'avant la refonte), scies qui continuent de tourner
+    pendant un étourdissement (voulu), gain `reflect_giant` resté dans les données sans usage.
+  - L'agent `ai-programmer` a refusé d'écrire sans l'accord direct de Juan David : Claude a tout écrit seul.
+
 - 2026-11-18 (Claude, branche `claude/2026-11-18-modeles-boss`, PR #44) : **modèles 3D riggés, animés et sonorisés
   des quatre boss** à la demande de Juan David (« retravaille les modèles 3D des boss […] avec des animations, sfx et
   sound design » : la règle « Ne pas toucher » sur `assets/models/` est levée pour le nouveau dossier
