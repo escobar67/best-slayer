@@ -1,0 +1,69 @@
+# Leçons — Best Slayer
+
+Journal des erreurs déjà faites et des attentes de Juan David. Lu au début de chaque session (`bs-avance`, section 0).
+Répéter une erreur notée ici est la faute la plus grave. Une correction de Juan David s'ajoute ici, dans ses mots.
+Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'empiler.
+
+## Attentes déjà connues
+- Pas de rendu toon ni de contour noir : rendu peint façon League of Legends.
+- Les visuels validés de `design/art/PNG/` font foi pour ce qu'ils montrent ; `moodboard/` donne la direction artistique
+  générale ; les modèles des héros suivent `design/art/concepts/`.
+- Jamais le strict minimum : tout ce qui se voit sur une référence est réellement fait (visage, mains, cape…). Un modèle se juge
+  en le comparant vraiment à sa référence, depuis la caméra de jeu.
+- Juan David ne gère pas les fusions : tout doit être sur `main` quand il teste. Aucun doublon avec les autres sessions.
+- Pas de ralenti propre à un seul joueur (multijoueur).
+
+## Modèles 3D des héros (refonte du 2026-11-17 au 2026-11-20)
+
+### Ce que Juan David a refusé
+- **Fantassin, retouches de l'ancien maillage** : deux versions retouchées ont été refusées. « Par pitié, regarde le splash art.
+  Est-ce que ça y ressemble ? Recommence le modèle 3D pour ne pas te baser sur tes erreurs actuelles. »
+- « C'est horrible mais par pitié regarde ce que tu fais » : jugé sur la seule planche face/dos, sans qu'il ait besoin d'ouvrir
+  le jeu. Une planche de contrôle doit donc déjà être juste.
+- Fantassin, après refonte : « Tu as très bien réussi pour les habits, mais les mains, la cape, l'épaulière et le visage ça va
+  pas du tout. » Cape bleue : « un amas de texture » au lieu d'une cape. Cheveux à retravailler, pieds « un peu tordus ».
+- « Ne t'arrête pas au strict minimum : s'il y a un visage avec un nez, le modèle doit en avoir un ; si tu vois des cheveux,
+  il y a des cheveux à modéliser. »
+- Épée du Fantassin : fine comme sur le splash art de référence, pas énorme comme sur un PNG ; arme et boomerang séparés du
+  personnage (« pour qu'il puisse le lancer sans bugs »).
+- Brèche, Sévère, Demain-9 : « les visages et coupes de cheveux ne ressemblent même pas aux splash arts », « ce ne sont pas les
+  mêmes coupes ». « On est bien d'accord que tu reprends leurs modèles depuis 0 ? Ne repars pas sur tes anciennes erreurs. »
+- Brèche : « un crâne LOOOONG », puis « est-ce que c'est un crâne humain, ça ? », « sa tenue a un problème, elle ne ressemble
+  pas ». Ses cheveux vus de côté : « ça ne ressemble pas à des cheveux, ça ressemble à une proéminence du crâne », puis
+  « ils flottent sur la tête, on dirait un chapeau ».
+- Sévère : « elle a toujours un problème aux oreilles : elles sont super tombantes, parce que sur le splash art elle regarde
+  d'un air hautain […] ses oreilles sont censées être plus hautes ». Pics « plutôt collés à son outfit, pas en lévitation ».
+- Demain-9 : « le cou est retiré quand je regarde le profil, il est mis en arrière » ; cheveux « légèrement plus flottants
+  comme sur le splash art » ; baskets à prendre dans le dossier des concepts.
+- « Donc là, il n'y a aucun problème pour toi ? » : j'avais livré sans voir des défauts évidents. Ne jamais présenter un
+  modèle comme réussi sans l'avoir contrôlé sous tous les angles.
+
+### Pourquoi ces erreurs
+- Je comparais seulement la vue de face au dessin. De face tout collait ; de profil et de dos, rien ne tenait.
+- Les dessins montrent les têtes **menton levé** (Brèche, Sévère). Caler la tête sur ce dessin écrase le crâne, descend les
+  oreilles et aplatit le visage. Il faut caler le visage dans la pose du dessin, puis remettre la tête droite.
+- J'empilais des retouches locales (hauteur du crâne forcée, élargissement par rangées, oreilles déplacées) : chacune
+  déformait un peu plus une tête humaine. Résultat : crâne carré, oreilles tombantes.
+- Je jugeais avec la texture : elle cachait un visage plat comme un masque et des plis entre joue et oreille.
+- Cheveux : épaisseur calculée dans la tête penchée au lieu de la tête droite, bord décollé du crâne de 4 à 6 mm,
+  d'où l'effet « chapeau ».
+
+### Ce qui marche (approuvé : « c'est quasiment parfait »)
+- Repartir de zéro, jamais d'un ancien maillage. Tête MakeHuman (CC0) + 478 repères MediaPipe sur la référence HD
+  (`design/art/trellis/<héros>_tpose_face.png`).
+- Visage calé dans la pose du dessin, tête entière étirée **d'un seul bloc**, puis remise droite. Crâne et oreilles restent
+  ceux d'une tête humaine ; seulement un léger agrandissement des oreilles si le dessin les montre grandes.
+- Cheveux courts : coque qui suit le crâne, épaisseur nulle à la lisière, bord collé à la peau, cheveux courts peints sur la
+  peau sous le bord, matière mate. Cheveux longs : coque + mèches (cartes alpha) arrêtées sur la silhouette du dessin.
+- Corps texturé depuis la référence T-pose HD (recalage SIFT + plaque mince), dos depuis la planche de poses.
+- Chaussures modélisées pour de vrai (semelle, empeigne) d'après les concepts, cape modélisée (pas une texture plaquée).
+- Habits du Fantassin : réussis du premier coup (projection face/dos de la planche sur un corps en anneaux).
+
+### Méthode pour les héros suivants
+1. Lire la planche de poses, la référence HD et les scènes d'attaque (`vfx_*`, `wpn_*`) avant de modéliser.
+2. Repartir de zéro ; réutiliser seulement le squelette et les animations du jeu (mêmes noms de nœuds).
+3. Contrôler à chaque version : planche référence | face | 3/4 | profil | dos, **plus la géométrie sans texture**.
+4. Se poser la question « est-ce une tête humaine ? » de profil et de dos avant d'envoyer quoi que ce soit.
+5. Lister honnêtement ce qui ne va pas encore dans le compte rendu.
+6. Intégration : mêmes noms de nœuds que l'ancien GLB, tests `tests/integration/heroes/` verts, captures depuis la caméra de jeu.
+Outils : `tools/blender/heros_splash/` (voir son README).

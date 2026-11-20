@@ -11,6 +11,187 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-20 (Claude) : **héros refaits d'après les splash arts, intégrés au jeu** — Brèche, Sévère et Demain-9 (v12 + v11 des
+  cheveux de Brèche) remplacent `assets/models/characters/chr_<héros>_rig.glb` ; nouveaux croissants de Sévère dans
+  `assets/models/weapons/wpn_croissant_severe.glb`. Mêmes squelettes et mêmes noms de nœuds que les anciens modèles (animations
+  `breche_quaternius.res` et `demain_9_motion.res` inchangées, épines de Sévère toujours sur `BoneAttachment3D` Spine2).
+  Plaques d'armure allégées (Brèche 213 k → 113 k triangles, Sévère 156 k → 109 k ; Demain-9 188 k, ancien 316 k).
+  Suite GdUnit4 complète verte (1 301 cas) ; captures en jeu `production/qa/evidence/heros-<héros>-jeu-*-splash-2026-11-14.png`.
+  Sources : `tools/blender/heros_splash/` (scripts) et `.scratch/refonte-splash/` sur le PC (pièces, .blend). Détail des étapes
+  ci-dessous (v4 à v12).
+- 2026-11-20 (Claude, sans commit) : **têtes de Brèche, Sévère et Demain-9 refaites d'après les références haute définition**
+  `design/art/trellis/*_tpose_face.png` (retour de Juan David : « les visages et les coupes ne ressemblent pas »). Méthode : 478
+  repères du visage (MediaPipe) détectés sur la référence et sur la tête MakeHuman, pose de la tête dans le dessin estimée
+  (Brèche ~30° menton levé, Sévère ~11°, Demain-9 ~3°), déformation pour que la vue de face recouvre la référence (écart
+  moyen < 0,5 mm), oreilles et crâne recalés, visage de la référence projeté puis tête remise droite. Cheveux : coque
+  dimensionnée sur les silhouettes face/dos, texturée par le dessin ; Demain-9 : ~2 500 mèches (cartes alpha) arrêtées sur
+  la silhouette de la référence. Fichiers : `.scratch/refonte-splash/heros_v4/` (pièces, scripts, repères,
+  `chr_<héros>_rig_v4.glb`, `<héros>_v4.blend`, assemblés sur les squelettes du jeu). **Rien n'est encore dans `assets/`.**
+  Restes : plaques de Brèche trop lourdes (~127 k triangles), mèches de Demain-9 encore plus raides que le dessin,
+  col de Demain-9 noir au lieu du col jaune, budget des cartes de cheveux à vérifier dans Godot.
+
+- 2026-11-20 (Claude, sans commit) : **v5 des héros Brèche, Sévère et Demain-9** (retours de Juan David sur la v4).
+  Brèche : crâne raccourci (pose de tête fixée à −12° au lieu de −30°, arrière du crâne ×0,88, coque de cheveux 9–12 mm),
+  tenue retexturée depuis la référence HD (liseré doré continu, plastron lissé, épaulières et tassettes recollées).
+  Sévère : dôme du crâne arrondi, zone des oreilles nettoyée, pics ancrés sur l'épaule et la cape (plus en lévitation).
+  Demain-9 : cou corrigé (col roulé noir + col jaune ouvert, plus de col projeté sur la peau), mèches plus flottantes.
+  Fichiers : `.scratch/refonte-splash/heros_v5/` (`chr_<héros>_rig_v5.glb`, `<héros>_v5.blend`, scripts, planches
+  `tetes_v5_vs_reference.png` et `corps_v5_vs_reference.png`). Triangles : Brèche 218 k, Sévère 157 k, Demain-9 193 k.
+  **Rien dans `assets/`, aucun commit.** Restes : cheveux de Brèche trop « bosselés », coupe de Demain-9 encore plus courte et
+  moins ondulée que le dessin, cape de Sévère moins ample que la référence, polycount à réduire avant intégration (ADR-0012).
+
+- 2026-11-20 (Claude, sans commit) : **v6 des héros Brèche, Sévère et Demain-9 + croissants de Sévère** (retours de Juan David sur la v5).
+  Têtes recalées de face sur les références HD (`design/art/trellis/`), sans inclinaison : les yeux, la bouche et le menton se
+  superposent au dessin, le crâne n'est plus trop haut. Brèche : cou épais visible, col montant ouvert devant (liseré),
+  cheveux plus bas sur les tempes. Sévère : dôme du crâne recalé rangée par rangée sur la silhouette de la référence,
+  oreilles agrandies et décollées, cou dégagé sous un col plus bas. Demain-9 : col roulé noir + col jaune-vert court,
+  yeux avec paupière et ligne de cils. Corps : mains à plat (Brèche, Sévère), jambes de Demain-9 retracées (cuisses, genoux,
+  mollets, chevilles), lames de cristal devant les tibias, chaussures modélisées (`shoe_fb.py`) : baskets de Demain-9 d'après
+  `wpn_demain_9_sneakers_v1.png`, bottes de Brèche, bottines pointues de Sévère. Cape de Sévère refaite sans simulation :
+  évasée jusqu'au sol, traîne dans le dos, bords en cascade, velours et galon or. Croissants : 2 éclats d'obsidienne facettés
+  avec fissures de lave (`scripts/crescent.py`), même structure de nœuds que `wpn_croissant_severe.glb`
+  (Equipment > Croissant > Fragment, Fragment2), fichier dans `projectiles/` (pas copié dans `assets/models/weapons/`).
+  Fichiers : `.scratch/refonte-splash/heros_v6/` (`chr_<héros>_rig_v6.glb`, `<héros>_v6.blend`, scripts, planches).
+  Triangles : Brèche 209 k, Sévère 156 k, Demain-9 188 k. **Rien dans `assets/`, aucun commit.**
+  Restes : coupe de Demain-9 encore en carré (le dessin est plus volumineux et rejeté sur le côté), cristaux opaques dans
+  l'aperçu (alpha 0,5 dans le GLB, à vérifier dans Godot), polycount à réduire avant intégration (ADR-0012).
+
+- 2026-11-20 (Claude, sans commit) : **v7 des têtes de Brèche, Sévère et Demain-9** (retours de Juan David sur la v6, vues de profil).
+  Brèche : le crâne trop long vers l'arrière est ramené à 198 mm (front → occiput). La coque de cheveux n'a plus de bosses : elle suit
+  le crâne, est plus fine derrière et porte une texture de mèches peignées vers l'arrière. Elle descend sur les tempes sans couvrir
+  les oreilles. Le cou est fermé par une encolure ronde marine et le col monte plus haut derrière. Sévère et Brèche : les oreilles ne
+  suivent plus la hauteur du dessin (tête levée, menton haut) et sont placées à hauteur anatomique (haut au sourcil, lobe à la base
+  du nez). Les oreilles et les bords du visage du dessin sont effacés de la projection, pour qu'aucune oreille ne soit peinte sur la joue.
+  Demain-9 : tête et cols avancés de 25 mm, bas du cou incliné vers l'avant ; le cou est au-dessus du buste vu de profil.
+  Fichiers : `.scratch/refonte-splash/heros_v7/` (`chr_<héros>_rig_v7.glb`, `<héros>_v7.blend`, scripts, planche
+  `planches/tetes_v7_avant_apres.png`). Corps, pieds, cape et croissants inchangés depuis la v6. **Rien dans `assets/`, aucun commit.**
+
+- 2026-11-20 (Claude, sans commit) : **v8 du crâne de Brèche** (« ce n'est pas un crâne humain »). Cause : sur le dessin, il lève le
+  menton, donc le haut du crâne y paraît écrasé. Je calais la hauteur du crâne sur ce dessin : la voûte ne faisait que 9,5 cm
+  au-dessus des yeux, contre 12 cm entre les yeux et le menton, et elle était étroite et plate. Corrigé avec des proportions humaines :
+  voûte de 11,8 cm, front redressé, boîte crânienne en ovale vue de face (17,8 cm de large au-dessus des tempes, arrondie jusqu'au
+  sommet), arrondie aussi de profil, longueur de 19,8 cm. Cheveux : 11 mm sur le dessus, 6 mm sur les côtés et derrière.
+  Fichiers : `.scratch/refonte-splash/heros_v8/breche/` (`chr_breche_rig_v8.glb`, `breche_v8.blend`), planche
+  `heros_v8/planches/breche_crane_v8.png`. Sévère et Demain-9 : inchangés depuis la v7. **Rien dans `assets/`, aucun commit.**
+
+- 2026-11-20 (Claude, sans commit) : **v9 de la tête de Brèche** (« il n'y a aucun problème pour toi ? »). Vérifiée sans texture,
+  la v8 avait un visage plat comme un masque et des plis dans la géométrie entre la joue et l'oreille. Nouvelle méthode : visage calé
+  dans la pose du dessin (menton levé, -15°), puis tête remise droite. Proportions du crâne réglées dans la tête droite (voûte 11,8 cm,
+  dôme, 19,8 cm de longueur, `skull_post`), joues lissées (Taubin, `side_smooth`), oreilles posées à hauteur humaine. Yeux : paupière
+  et cils. Cheveux : gris, racines plus sombres à l'implantation, plus de volume sur le dessus, côtés plus courts, bord avant fondu.
+  Fichiers : `.scratch/refonte-splash/heros_v9/breche/` (`chr_breche_rig_v9.glb`, `breche_v9.blend`), planche
+  `heros_v9/planches/breche_tete_v9.png`. Restes : les cheveux font encore « calotte », moins ondulés que sur le dessin ; Sévère n'a pas
+  encore cette méthode (même dessin menton levé). **Rien dans `assets/`, aucun commit.**
+
+- 2026-11-20 (Claude, sans commit) : **v10 de la tête de Brèche** (« crâne, cheveux et oreilles encore bizarres »). Sans texture,
+  la v9 avait un crâne carré (front haut et plat, dessus aplati). Cause : les retouches successives (hauteur forcée, élargissement par
+  rangées, oreilles déplacées) déformaient une tête humaine. Nouvelle méthode, `aniso` : la tête MakeHuman entière est étirée une
+  seule fois (largeur x1,11, hauteur x0,93) pour que le visage colle au dessin, sans retouche du crâne ni des oreilles.
+  Elle garde donc une boîte crânienne et des oreilles humaines. Oreilles agrandies x1,15 et décollées (`ear_tune`). Cheveux :
+  mèches ondulées peignées vers l'arrière, sculptées dans la coque (relief + texture alignés, `mat_uv="locks"`), bord avant calé
+  sur la ligne d'implantation (`hair_clamp`). Fichiers : `.scratch/refonte-splash/heros_v10/breche/` (`chr_breche_rig_v10.glb`,
+  `breche_v10.blend`), planche `heros_v10/planches/breche_tete_v10.png`. **Rien dans `assets/`, aucun commit.**
+
+- 2026-11-20 (Claude, sans commit) : **v11 des cheveux de Brèche** (« ils flottent, on dirait un chapeau »). Cause : l'épaisseur des
+  cheveux était calculée dans la tête inclinée au lieu de la tête droite, d'où un rebord épais dans la nuque, et le bord restait
+  décollé de 4 à 6 mm du crâne. Corrigé : bord mesuré dans la tête droite, reposé sur la peau, épaisseur qui tombe à zéro sur
+  3–4 cm, implantation abaissée dans la nuque, cheveux courts peints sur la peau sous le bord (`fuzz`, sans toucher aux oreilles),
+  matière mate. Fichiers : `.scratch/refonte-splash/heros_v11/breche/` (`chr_breche_rig_v11.glb`, `breche_v11.blend`), planche
+  `heros_v11/planches/breche_cheveux_v11.png`. **Rien dans `assets/`, aucun commit.**
+
+- 2026-11-20 (Claude, sans commit) : **v12 : nouvelle méthode de tête appliquée à Sévère et Demain-9** (Brèche = v11 inchangée).
+  Visage calé dans la pose du dessin (Sévère -12°, Demain-9 0°), tête humaine étirée d'un seul bloc (`aniso`), oreilles d'origine
+  légèrement agrandies (`ear_tune`) au lieu d'être déplacées à la hauteur du dessin, joues lissées (`side_smooth`), coins de la
+  bouche lissés (`mouth_smooth`, plis du recalage), arrière du crâne de Sévère à la teinte du visage. Vérifié sans texture (géométrie)
+  et sur Sévère animée (Idle_Loop) dans Blender. Fichiers : `.scratch/refonte-splash/heros_v12/` (`chr_<héros>_rig_v12.glb`,
+  `<héros>_v12.blend`, scripts `run9_*.py`, planche `planches/tetes_v12.png`). Corps, pieds, cape et croissants : comme la v6.
+  **Rien dans `assets/`, aucun commit.**
+- 2026-11-18 soir (Claude, Blender via MCP, **rien de commité, jeu non modifié**) : **Brèche, Sévère et Demain-9 refaits
+  de zéro** d'après leurs planches `design/art/concepts/chr_*_poses_v1.png` (consigne de Juan David : même niveau de
+  détail que le Fantassin v7, sans reprendre les anciens maillages). Outils dans `.scratch/refonte-splash/heros/` :
+  `heroes_fb.py` (corps en anneaux texturés face/dos, relief des armures d'après la couleur du dessin, tête MakeHuman CC0
+  ajustée aux yeux et au menton du dessin, mains MakeHuman à doigts), `cloth_fb.py` (tissus simulés), `run_<héros>.py`,
+  `assemble_fb.py` (dans Blender : squelette et animations du GLB du jeu, simulation, export). Seuls le squelette et les
+  animations du jeu sont repris. Livrables (mêmes noms que les assets du jeu, **non installés**) :
+  `heros/breche/chr_breche_rig.glb` (72 000 triangles : armure en relief, tête modelée, cheveux blancs, mains),
+  `heros/severe/chr_severe_rig.glb` (96 000 : cape de velours rouge simulée à galons or, épines noires recourbées en
+  vraie géométrie, crâne rasé, jambières sculptées en relief, 15 animations conservées),
+  `heros/demain_9/chr_demain_9_rig.glb` (87 000 : coupe au carré en mèches modélisées, gants noirs à bouts jaunes, pan
+  holographique translucide, lames de cristal des tibias), + un `.blend` par héros. Armes déjà séparées dans le jeu
+  (`wpn_remparts_breche.glb`, `wpn_croissant_severe.glb`, `demain_kicks.gd`), non touchées. Limites : flancs étirés (pas
+  de vue de profil pour ces trois héros), cou un peu bas sur Sévère, mèches de Demain-9 un peu raides, rendu vérifié en
+  pose en T et une pose d'animation de Sévère seulement, **rien testé dans Godot**.
+
+- 2026-11-18 (Claude, Blender via MCP, **rien de commité, jeu non modifié**) : **refonte du Fantassin d'après le splash art, v1 candidate**
+  (`design/art/f4-le-deserteur-v3-corruption.png`). Fichiers hors dépôt dans `.scratch/refonte-splash/` :
+  `heros_refonte_wip.blend` (les 4 héros importés, Fantassin modifié) et `chr_fantassin_refonte_v1.glb` (même rig 33 os,
+  mêmes 10 animations, mêmes noms de nœuds, plus un nœud `Epauliere`). Fait : jambes ×1,10 et tête ×0,86 (repos du rig
+  et translations des hanches ajustés), épaulière remplacée par une dalle de pierre taillée (152 triangles, texture
+  projetée depuis le splash art, poids 0,7 épaule / 0,3 bras), cape allongée ×1,42 à ourlet déchiqueté, cheveux bruns.
+  Défauts connus : restes de l'ancienne épaulière en manchon sur le bras gauche, trous dans la cape, corps toujours à
+  87 000 triangles. Non fait : remplacement de `chr_fantassin_anim.glb`, tests Godot, `tools/art/ancrer_pieds.gd`,
+  script reproductible (les étapes ont été faites en direct dans Blender), Brèche, Sévère, Demain-9.
+  **v2 le même jour** (retour de Juan David : « pas convaincu, regarde bien le design ») : `chr_fantassin_refonte_v2.glb`.
+  Épaulière refaite en 4 plaques de pierre superposées dont les contours sont tracés sur le splash art (texture = le
+  dessin lui-même, 152 triangles, poids épaule) ; ancienne cape supprimée et remplacée par un pan de dos et un pan avant
+  propres (980 triangles, ourlet déchiqueté, fissures lumineuses du dessin) ; le gabarit `Epee` est remplacé dans la
+  main par l'asset `wpn_epee_fantassin.glb` (nœud toujours nommé `Epee`, matériau `sword` au lieu de Lame/Fissure/
+  Laiton/Cuir : à vérifier côté code avant intégration) ; restes de l'ancienne épaulière passés en cuir sombre
+  (matériau `SousEpaule`). Toujours non testé dans Godot, toujours pas de script reproductible.
+  **v3 le même jour, modèle recommencé de zéro** (retour de Juan David : v1 et v2 ne ressemblent pas au splash art, ne
+  plus partir de l'ancien maillage). `.scratch/refonte-splash/v3/` : `build_parts.py` (détoure le splash art, gonfle
+  chaque silhouette en volume : tête, torse, bras, jambes, 4 plaques d'épaulière, pan avant de cape ; pan de dos
+  généré ; texture = le dessin), `fantassin_v3.blend`, `chr_fantassin_refonte_v3.glb` (77 600 triangles, rig 33 os aux
+  proportions du dessin, 10 animations, nœuds `Fantassin`, `Epee` = asset `wpn_epee_fantassin`, `Lames`). v1 et v2
+  abandonnées. Limites : un seul dessin de face, donc dos du corps = texture de face en miroir, côtés étirés, bras
+  gauche (caché par la cape sur le dessin) sans vraie texture ; poids par chaîne d'os, déformations non vérifiées hors
+  repos ; non testé dans Godot.
+  **v4 le même jour, d'après les planches de `design/art/concepts`** (consigne de Juan David : utiliser ces concepts pour
+  les persos ; épée du Fantassin fine comme sur le splash art, pas l'énorme de la planche). Outils dans
+  `.scratch/refonte-splash/concepts/` : `build_hero.py` (hors Blender : détoure la planche face/dos, gonfle chaque pièce,
+  texture l'avant par la vue de face et l'arrière par la vue de dos ; réglages par héros dans `<héros>/config.json`) et
+  `assemble_hero.py` (dans Blender : squelette et animations du GLB du jeu, proportions de la planche, export).
+  Fantassin fait : `concepts/fantassin/chr_fantassin_concept_v4.glb` (86 000 triangles, 10 animations, nœuds `Fantassin`,
+  `Epee`, `Lames`) ; épée tirée du splash art (0,96 m lame + garde, 0,19 m de large). v1 à v3 abandonnées.
+  Limites : côtés étirés (pas de vue de profil exploitée, `chr_fantassin_turnaround_profils.png` existe), haut du bras
+  gauche texturé en pierre (caché par l'épaulière sur la planche), vérifié en pose de repos seulement, non testé dans
+  Godot. À faire : Brèche, Sévère, Demain-9 avec le même outil (planches `chr_*_poses_v1.png`), puis intégration.
+  **v5 le même jour, vrai volume d'après les 4 vues** (Juan David : v4 « horrible » ; il a fourni face, dos et profils, et
+  demande l'épée et le boomerang dissociés du personnage). `.scratch/refonte-splash/concepts/` : `build_loft.py` (largeur
+  lue sur la face, profondeur sur les profils, texture cuite depuis les 4 vues dans un atlas 2048 ; lames du dos retirées de
+  la texture du dos et construites à part), `assemble_hero.py`. Livrables dans `concepts/fantassin_v5/`, **mêmes noms que
+  les assets du jeu, non installés** : `chr_fantassin_anim.glb` (corps 40 000 triangles, 33 os, 10 animations, nœuds
+  `Fantassin`, `Epee` sur la main droite, `Lames` sur `Spine2`), `chr_fantassin_lames.glb` (boomerang seul, 10 000
+  triangles, maillage debout dans le plan XY comme l'ancien : `boomerang.gd` le couche lui-même), `wpn_epee_fantassin.glb`
+  (épée seule du splash art, 6 000 triangles, +Y vers la pointe, poignée à l'origine, nœud `Epee`), `fantassin_v5.blend`.
+  Avant d'installer : `fantassin.json` > `weapon.scale` vaut [0.46, 0.7, 0.5] pour l'ancienne épée de 1,47 m ; la nouvelle
+  fait déjà 0,95 m de lame, donc passer l'échelle à 1 (et `data_version`), puis vérifier la rallonge d'énergie. Limites :
+  épaulière en bloc facetté et cape en bloc (pas les dalles et pans superposés du concept), mains en moufles, raccords de
+  texture visibles de trois quarts, liseré clair sur la jambe gauche vue de côté, animations vues seulement au repos et
+  au lancer, **rien testé dans Godot**. v1 à v4 abandonnées.
+  **v6 le même jour** (retour de Juan David : « c'est mieux » ; cape = amas de texture, cheveux, pieds tordus). Mêmes
+  fichiers dans `concepts/fantassin_v5/`, régénérés. Cape : nappe de tissu fine et ouverte en 5 pans qui se recouvrent
+  (devant, flanc, dos), plis, ourlet irrégulier, texture dépliée pan par pan depuis la zone de cape de chaque vue (plus de
+  projection mélangée). Cheveux : volume de tête lissé + 4 silhouettes de mèches croisées (face, profil, 2 diagonales),
+  tuiles de texture dédiées et accentuées ; la lame du dos n'est plus prise dans les cheveux. Pieds : axe des bottes
+  redressé, section plus carrée, axe du profil droit recalé (1290 px), liseré clair des jambes retiré. Corps 50 000
+  triangles. Limites : cape rigide avec le torse (pas de simulation), bras gauche qui peut traverser la cape selon la pose,
+  dessus de l'épaulière strié de près, toujours **rien testé dans Godot** ni installé.
+  **v7 le même jour, vraies pièces modélisées** (Juan David : habits réussis, mais mains, cape, épaulière et visage à
+  refaire ; « s'il y a un nez, le modèle doit en avoir un »). Nouveau script `concepts/detail_fantassin.py` (dans Blender,
+  après `assemble_hero.py` lancé avec `DEFER_EXPORT` et `KEEP_HEAD`) et `make_epauliere.py` (textures). Tête : la tête
+  MakeHuman au visage modelé et la coiffure en mèches du GLB du jeu (travail du 14-15 nov.) sont reprises et replacées
+  sur le nouveau corps, cheveux reteints en brun. Mains : mains MakeHuman (CC0) avec doigts, droite refermée sur la
+  poignée, gauche détendue, teinte de peau unie. Épaulière : 6 dalles de pierre taillées superposées (biseaux, tranches,
+  fissures turquoise émissives), rigide sur l'épaule. Cape : tissu drapé par simulation Blender sur le corps (épinglé de
+  la poitrine au dos côté gauche, ourlet déchiré, fentes), épaisseur ajoutée, texture de tissu générée. Épée replacée
+  dans le poing, poignée à tours de cuir et pommeau. Livrables régénérés dans `concepts/fantassin_v5/` (mêmes noms :
+  `chr_fantassin_anim.glb` 80 000 triangles, `chr_fantassin_lames.glb`, `wpn_epee_fantassin.glb`) + `fantassin_v7.blend`.
+  Vu dans Blender : pose en T, repos, une image d'attaque. Limites : cape figée après simulation (suit le torse, ne flotte
+  pas), bras gauche sans relief musculaire, mains d'une teinte unie, mains du rig sans os de doigts (poses fixes),
+  raccord tête/cou visible de profil, **rien testé dans Godot**, non installé ; `weapon.scale` à remettre à 1.
+  Attention outils : `/mnt/user-data/outputs` se synchronise avec retard, envoyer les fichiers sous un nom neuf et
+  comparer les pixels (les PNG sont réencodés au transfert).
 
 - 2026-11-16 (Claude, branche `claude/2026-11-16-alpha-b2`) : **alpha build 2** à la demande de Juan David.
   Icône refaite en monogramme « BS » tiré du logo (`tools/art/make_icon.py`) ; écran de démarrage = logo sur fond
@@ -421,6 +602,8 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-20 (Claude) : refonte 3D des héros (Fantassin à installer, coiffure de Demain-9) — chantier de Claude, ne pas
+  reprendre ailleurs. Fichiers : `assets/models/characters/`, `tools/blender/heros_splash/`, `.scratch/refonte-splash/` (PC).
 - À reprendre plus tard (hors périmètre du build alpha du 2026-11-16) : **typographie** et **tutoriel**.
 - CI GitHub (constat du 2026-11-16) : le job « Run GdUnit4 Tests » échoue en 1 à 2 s sans runner attribué, sur `main`
   comme sur les PR ; cause non établie (onglet Actions, Settings > Billing). La PR #38 a été fusionnée sur la base des
@@ -478,6 +661,18 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **État réel au 2026-11-20 (Claude)** — remplace les consignes plus anciennes ci-dessous (focus augments/forge du 13 nov.,
+  mission 3D « suspendue » : ces points sont livrés ou levés par Juan David, qui a relancé la refonte 3D des héros) :
+  1. **Héros Brèche, Sévère, Demain-9** : refaits d'après les splash arts et intégrés au jeu (voir « Fait » 2026-11-20).
+     Reste : coiffure de Demain-9 (carré au lieu du volume rejeté sur le côté du dessin), à valider en jeu par Juan David.
+  2. **Fantassin** : refonte v7 prête sur le PC (`.scratch/refonte-splash/concepts/fantassin_v5/`), **non installée** ; reprendre
+     les mains, la cape (« un amas de texture ») et le raccord tête/cou avec la méthode de `production/lecons.md`, puis
+     l'installer (`weapon.scale` à remettre à 1). Chantier de Claude : la tâche de nuit n'y touche pas.
+  3. **Boss** (PR #44) et **rangement des skills** (PR #43) : fusionnés le 2026-11-20 si la suite complète est verte (voir « Fait »).
+  4. **Tâche de nuit** : réflexion multijoueur (technique, équilibrage, augments, PVE puis PVP), sans code réseau ; hors de
+     `assets/models/characters/`, `assets/models/bosses/`, `src/gameplay/bosses/`, `tools/blender/`, `.claude/skills/`.
+  5. CI GitHub en panne depuis le 15 nov. : lancer la suite GdUnit4 complète dans la session avant chaque fusion.
+- Lignes plus anciennes, gardées pour l'historique (périmées au 2026-11-20) :
 - **Après la nuit du 2026-11-15** : voir `production/daily-reports/2026-11-15.md` > Points à valider. La mission 3D
   (modèles des héros, arène, monstres) reste suspendue par Juan David ; ne pas la reprendre sans contre-ordre.
 - **Après la nuit du 2026-11-14** (voir `production/daily-reports/2026-11-14.md` > Prochaine étape) : marque des joues de
