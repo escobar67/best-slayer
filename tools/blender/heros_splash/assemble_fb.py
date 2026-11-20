@@ -1,0 +1,100 @@
+"""À exécuter DANS Blender (variables HERO_DIR, SRC_GLB, OUT_GLB) : assemble un héros construit par heroes_fb.py
+sur le squelette et les animations du GLB du jeu, simule les tissus, réunit tout dans un seul maillage et exporte."""
+import bpy, bmesh, json, os, numpy as np
+from mathutils import Matrix
+man = json.load(open(os.path.join(HERO_DIR, "pieces.json"), encoding="utf-8"))
+for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
+for coll in (bpy.data.meshes, bpy.data.armatures, bpy.data.materials, bpy.data.images, bpy.data.actions):
+    for d in list(coll): coll.remove(d)
+bpy.ops.import_scene.gltf(filepath=SRC_GLB)
+arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE'); arm.name = man["rig"]; arm.data.name = man["rig"]
+for o in [o for o in bpy.data.objects if o.type == 'MESH']: bpy.data.objects.remove(o, do_unlink=True)
+arm.data.pose_position = 'REST'
+sun = bpy.data.objects.new("CtrlSun", bpy.data.lights.new("CtrlSun", 'SUN')); sun.data.energy = 3.0; sun.rotation_euler = (0.9, 0, 0.5); bpy.context.scene.collection.objects.link(sun)
+MATS = {}
+def material(key):
+    if key in MATS: return MATS[key]
+    spec = man.get("materials", {}).get(key, {"albedo": key + ".png", "emission": key + "_emission.png"})
+    m = bpy.data.materials.new(key); m.use_nodes = True; nt = m.node_tree; bs = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    sk = lambda *names: next(s for s in bs.inputs if s.name in names or s.identifier in names)
+    if spec.get("albedo"):
+        ta = nt.nodes.new("ShaderNodeTexImage"); ta.image = bpy.data.images.load(os.path.join(HERO_DIR, spec["albedo"])); nt.links.new(ta.outputs[0], sk("Base Color"))
+    else: sk("Base Color").default_value = list(spec["color"]) + [1]
+    if spec.get("emission") and os.path.exists(os.path.join(HERO_DIR, spec["emission"])):
+        te = nt.nodes.new("ShaderNodeTexImage"); te.image = bpy.data.images.load(os.path.join(HERO_DIR, spec["emission"])); nt.links.new(te.outputs[0], sk("Emission Color", "Emission")); sk("Emission Strength").default_value = spec.get("emit", 1.4)
+    elif spec.get("emit_color"):
+        sk("Emission Color", "Emission").default_value = list(spec["emit_color"]) + [1]; sk("Emission Strength").default_value = spec.get("emit", 1.0)
+    if spec.get("normal"):
+        tn = nt.nodes.new("ShaderNodeTexImage"); tn.image = bpy.data.images.load(os.path.join(HERO_DIR, spec["normal"])); tn.image.colorspace_settings.name = "Non-Color"
+        nm = nt.nodes.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = spec.get("normal_strength", 1.0)
+        nt.links.new(tn.outputs[0], nm.inputs["Color"]); nt.links.new(nm.outputs[0], sk("Normal"))
+    if spec.get("alpha_tex") and spec.get("albedo"):      # cartes de cheveux : découpe nette (MASK en glTF)
+        rd = nt.nodes.new("ShaderNodeMath"); rd.operation = 'ROUND'; nt.links.new(ta.outputs["Alpha"], rd.inputs[0]); nt.links.new(rd.outputs[0], sk("Alpha"))
+        try: m.surface_render_method = 'DITHERED'
+        except Exception: m.blend_method = 'CLIP'
+    sk("Roughness").default_value = spec.get("rough", 0.85); sk("Metallic").default_value = spec.get("metal", 0.0)
+    try: sk("Specular IOR Level", "Specular").default_value = spec.get("spec", 0.25)
+    except StopIteration: pass
+    if spec.get("alpha", 1.0) < 1.0:
+        sk("Alpha").default_value = spec["alpha"]
+        try: m.surface_render_method = 'BLENDED'
+        except Exception: m.blend_method = 'BLEND'
+    m.use_backface_culling = False; MATS[key] = m; return m
+OBJ = {}
+def make(piece):
+    d = np.load(os.path.join(HERO_DIR, piece["name"] + ".npz")); V = d["V"]; F = d["F"]; UVc = d["UVc"]; W = d["W"]
+    faces = [[int(i) for i in f if i >= 0] for f in F]; me = bpy.data.meshes.new(piece["name"]); me.from_pydata(V.tolist(), [], faces); me.update()
+    uv = np.concatenate([UVc[i, :len(f)] for i, f in enumerate(faces)]).astype(np.float32); me.uv_layers.new(name="UVMap").data.foreach_set("uv", uv.ravel())
+    me.polygons.foreach_set("use_smooth", [bool(d["smooth"])] * len(me.polygons)); me.materials.append(material(piece["mat"]))
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(piece["name"], me); bpy.context.scene.collection.objects.link(o); o.parent = arm
+    for bi, b in enumerate(man["bones"]):
+        idx = np.where(W[:, bi] > 1e-4)[0]
+        if not len(idx): continue
+        vg = o.vertex_groups.new(name=b)
+        for i, x in zip(idx.tolist(), W[idx, bi].tolist()): vg.add([i], x, 'REPLACE')
+    if "pin" in d.files:
+        vg = o.vertex_groups.new(name="pin"); vg.add([int(i) for i in np.where(d["pin"] > 0.5)[0]], 1.0, 'REPLACE')
+    else: o.modifiers.new("Armature", 'ARMATURE').object = arm
+    OBJ[piece["name"]] = o; return o
+for p in man["pieces"]: make(p)
+body = OBJ["corps"]
+cloths = [p for p in man["pieces"] if p.get("cloth")]
+if cloths:
+    col = body.modifiers.new("Collision", 'COLLISION'); body.collision.thickness_outer = 0.012; body.collision.cloth_friction = 10
+    for p in cloths:
+        o = OBJ[p["name"]]; cl = o.modifiers.new("Cloth", 'CLOTH'); s = cl.settings; c = p["cloth"]
+        s.quality = 8; s.mass = c.get("mass", 0.3); s.tension_stiffness = c.get("tension", 25); s.compression_stiffness = c.get("tension", 25); s.shear_stiffness = 8
+        s.bending_stiffness = c.get("bend", 1.0); s.tension_damping = 8; s.compression_damping = 8; s.shear_damping = 8; s.air_damping = 3.0; s.vertex_group_mass = "pin"
+        cs = cl.collision_settings; cs.use_collision = True; cs.distance_min = 0.008; cs.collision_quality = 3; cs.use_self_collision = False
+        cl.point_cache.frame_start = 1; cl.point_cache.frame_end = 250
+    bpy.context.scene.frame_start = 1; bpy.context.scene.frame_end = 250
+    nfr = max(p["cloth"].get("frames", 60) for p in cloths)
+    for f in range(1, nfr + 1): bpy.context.scene.frame_set(f)
+    dg = bpy.context.evaluated_depsgraph_get()
+    for p in cloths:
+        o = OBJ[p["name"]]; ev = o.evaluated_get(dg); co = np.empty(len(ev.data.vertices) * 3, np.float32); ev.data.vertices.foreach_get("co", co)
+        o.modifiers.clear(); o.data.vertices.foreach_set("co", co); o.data.update()
+        so = o.modifiers.new("Epaisseur", 'SOLIDIFY'); so.thickness = p["cloth"].get("thick", 0.006); so.offset = 1.0; so.use_rim = True
+        bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier="Epaisseur")
+        if "pin" in o.vertex_groups: o.vertex_groups.remove(o.vertex_groups["pin"])
+        o.modifiers.new("Armature", 'ARMATURE').object = arm
+    body.modifiers.remove(body.modifiers["Collision"]); bpy.context.scene.frame_set(0)
+for o in bpy.data.objects: o.select_set(False)
+for o in OBJ.values(): o.select_set(True)
+bpy.context.view_layer.objects.active = body; bpy.ops.object.join(); body.name = man["mesh"]; body.data.name = man["mesh"]
+arm.data.pose_position = 'POSE'
+def do_export():
+    ad = arm.animation_data
+    if ad: ad.action = None
+    bpy.context.scene.frame_set(0)
+    for o in bpy.data.objects: o.select_set(o.type in ('ARMATURE', 'MESH'))
+    bpy.context.view_layer.objects.active = arm
+    anims = bool(ad and len(ad.nla_tracks))
+    bpy.ops.export_scene.gltf(filepath=OUT_GLB, export_format='GLB', use_selection=True, export_animations=anims, export_animation_mode='NLA_TRACKS',
+        export_force_sampling=True, export_image_format='WEBP', export_yup=True, export_skins=True, export_apply=False, export_def_bones=False)
+    print("exporté", OUT_GLB, os.path.getsize(OUT_GLB), "| animations", [t.name for t in ad.nla_tracks] if anims else 0)
+do_export()
+me = body.data; from collections import Counter; c = Counter()
+for p in me.polygons: c[me.materials[p.material_index].name] += len(p.vertices) - 2
+print("triangles par matériau", dict(c), "| total", sum(c.values()))
