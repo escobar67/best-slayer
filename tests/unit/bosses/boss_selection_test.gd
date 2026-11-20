@@ -103,10 +103,10 @@ func test_range_condition_filters_attacks() -> void:
 
 func test_phase_attacks_unlock_for_final_boss() -> void:
 	var sel: RefCounted = _selector("grand_recycleur")
-	assert_bool(sel.ready_attacks(1, 3.0).has("laser")).is_false()
-	assert_bool(sel.ready_attacks(2, 3.0).has("laser")).is_true()
-	assert_bool(sel.ready_attacks(2, 3.0).has("crush")).is_false()
-	assert_bool(sel.ready_attacks(3, 3.0).has("crush")).is_true()
+	assert_bool(sel.ready_attacks(1, 3.0).has("saws")).is_false()
+	assert_bool(sel.ready_attacks(2, 3.0).has("saws")).is_true()
+	assert_bool(sel.ready_attacks(2, 3.0).has("meltdown")).is_false()
+	assert_bool(sel.ready_attacks(3, 3.0).has("meltdown")).is_true()
 
 
 func test_same_seed_same_inputs_gives_same_attack_sequence() -> void:  # CA-13 (logique)

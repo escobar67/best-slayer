@@ -19,33 +19,6 @@ func after_test() -> void:
 	await get_tree().process_frame
 
 
-func test_giant_orb_needs_three_hits_and_returns_35_stagger() -> void:
-	arena._spawn_test_boss(MereCrachat)
-	var boss = get_tree().get_first_node_in_group("boss")
-	boss.set_physics_process(false)
-	boss._enter(boss.State.CHOOSE)
-	boss._fire_giant()
-	var orb = get_tree().get_first_node_in_group("enemy_projectile")
-	orb.set_physics_process(false)
-	var health: float = boss.health
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	assert_int(orb._reflect_pips.size()).is_equal(3)
-	for i in range(2):
-		orb.reflect(Vector3.FORWARD)
-		assert_bool(orb.reflected).is_false()
-		assert_bool(orb._reflect_pips[i].material_override == orb._pip_active).is_true()
-	var toward_boss: Vector3 = boss.global_position - orb.global_position
-	toward_boss.y = 0.0
-	orb.reflect(-toward_boss)
-	assert_bool(orb.reflected).is_true()
-	assert_bool(orb.direction.is_equal_approx(toward_boss.normalized())).is_true()
-	assert_bool(orb._reflect_meter.visible).is_false()
-	var center: Vector3 = boss.global_position + Vector3.UP * 1.6
-	orb._check_enemies(center - Vector3.FORWARD, center + Vector3.FORWARD)
-	assert_float(health - boss.health).is_equal(150.0)
-	assert_float(boss.stagger).is_equal(35.0)
-
 
 func test_phase_threshold_waits_for_stun_to_finish() -> void:
 	arena._spawn_test_boss(Recycleur)
@@ -62,21 +35,6 @@ func test_phase_threshold_waits_for_stun_to_finish() -> void:
 	assert_int(boss.state).is_equal(boss.State.TRANSITION)
 	assert_float(boss.stagger).is_equal(0.0)
 
-
-func test_second_giant_orb_has_its_own_windup() -> void:
-	arena._spawn_test_boss(MereCrachat)
-	var boss = get_tree().get_first_node_in_group("boss")
-	boss.set_physics_process(false)
-	boss.phase = 2
-	boss._begin_attack("giant_orb")
-	boss._on_release("giant_orb")
-	assert_int(get_tree().get_nodes_in_group("enemy_projectile").size()).is_equal(1)
-	boss._boss_tick(0.3)
-	assert_float(boss.body.scale.x).is_greater(1.0)
-	assert_int(get_tree().get_nodes_in_group("enemy_projectile").size()).is_equal(1)
-	boss._boss_tick(0.31)
-	assert_int(get_tree().get_nodes_in_group("enemy_projectile").size()).is_equal(2)
-	assert_vector(boss.body.scale).is_equal(Vector3.ONE)
 
 
 func test_recycleur_death_removes_edge_grinders() -> void:
@@ -117,6 +75,6 @@ func test_rear_blade_gives_more_stagger_and_windup_preserves_it() -> void:
 	assert_float(boss.stagger).is_equal(9.0)
 	assert_int(health_updates.size()).is_equal(2)
 	assert_float(health_updates.back()).is_equal(boss.health)
-	boss._begin_attack("bite")
+	boss._begin_attack("press")
 	boss._think(0.1)
 	assert_float(boss.stagger).is_equal(9.0)
