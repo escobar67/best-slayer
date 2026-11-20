@@ -8,7 +8,7 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 
 # Équipe Compétences — Best Slayer
 
-Orchestre des sous-agents pour créer une pièce de kit ou un héros. Réponds en français. Décisions pour Juan David à chaque pause ; aucun commit sans demande explicite.
+Orchestre des sous-agents pour créer une pièce de kit ou un héros. Décisions pour Juan David à chaque pause ; aucun commit sans demande explicite.
 
 Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le.
 
@@ -38,7 +38,4 @@ Boucle de maîtrise (« facile à prendre en main, difficile à maîtriser »), 
 Tests GdUnit4 (recharge, jauge, phases en ticks, déterminisme), vérification en jeu depuis la caméra de jeu : mouvement, dash, plusieurs ennemis, interruption/étourdissement, et un second héros pour confirmer l'absence d'hypothèse de joueur unique. Propose ensuite `bs-team-equilibrage`. Portes de `bs-studio` : G1 `lead-programmer` (`/code-review`), G2 `performance-analyst`, G5 `data_version`, G7 story.
 
 ## Rapport final
-Pièce(s) créée(s), score F1, fichiers touchés, résultats réels des tests, points à valider au ressenti, commande ou scène pour reproduire.
-
-## Suite
-Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.
+Rapport standard de `bs-studio` (section 6), avec la ou les pièces créées et le score F1.

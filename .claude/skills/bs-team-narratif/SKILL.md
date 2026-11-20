@@ -8,7 +8,7 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 
 # Équipe Narratif — Best Slayer
 
-Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le. Réponds en français. Aucun commit sans demande explicite. Le choix final des noms et du ton appartient à Juan David.
+Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le. Le choix final des noms et du ton appartient à Juan David.
 
 ## Contexte du projet
 - Univers : dark fantasy, sci-fi et post-apo mélangés ; ton sérieux et sarcastique (GDD v0, section Direction artistique et son).
@@ -39,6 +39,3 @@ Longueur dans la carte réelle (capture via `bs-team-interface`), cohérence du 
 
 ## Rapport final
 Rapport standard de `bs-studio` (section 6), avec la liste des textes ajoutés et leurs clés.
-
-## Suite
-Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

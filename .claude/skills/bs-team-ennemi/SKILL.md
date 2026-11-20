@@ -8,7 +8,7 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 
 # Équipe Ennemi — Best Slayer
 
-Orchestre des sous-agents spécialisés pour livrer un ennemi jouable. Réponds en français. Tu coordonnes ; les spécialistes produisent. Les décisions restent à Juan David (protocole : Question → Options → Décision → Brouillon → Approbation). Aucun commit sans demande explicite.
+Orchestre des sous-agents spécialisés pour livrer un ennemi jouable. Tu coordonnes ; les spécialistes produisent. Les décisions restent à Juan David (protocole : Question → Options → Décision → Brouillon → Approbation).
 
 Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le. Pour un boss, utilise `bs-team-boss`.
 
@@ -41,7 +41,4 @@ Branche l'ennemi dans les vagues par budget. Vérifie qu'aucun système ne suppo
 - Portes de `bs-studio` : G1 relecture par `lead-programmer`, G2 `performance-analyst` (l'ennemi à 60 exemplaires reste dans le budget de 16,6 ms), G4 aucun joueur unique supposé, G5 `data_version`, G6 `creative-director` pour un nouveau type ou un nouvel Élite si le mode de revue l'exige, G7 story.
 
 ## Rapport final
-Fichiers modifiés, vérifications réellement effectuées avec leurs résultats, points à valider, commande exacte ou chemin de scène pour reproduire le test.
-
-## Suite
-Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.
+Rapport standard de `bs-studio` (section 6).

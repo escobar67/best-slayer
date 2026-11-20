@@ -17,7 +17,7 @@ Entrée possible : « avance » (tu choisis), ou « avance sur <sujet> » (le su
 2. `git fetch origin`, `git status -sb`, `git branch -vv`. Si `main` local diverge de `origin/main` ou si l'arbre contient des changements non commités qui ne sont pas les tiens : **stop**, le dire en une phrase, ne rien coder (règle AGENTS.md §6).
 3. Lire `AGENTS.md`, `production/HANDOFF.md` (sections Fait, En cours, Prochaine étape, Ne pas toucher), `project.yaml`, et `production/sprint-status.yaml` si présent.
 4. Respecter « Ne pas toucher sans en parler » : `assets/models/`, `assets/animations/`, `design/art/animation-workshop/` ne se modifient pas sans accord.
-5. **Coordination (AGENTS.md §7) — aucun doublon avec la tâche de nuit ou Codex.** Lister ce qui n'est pas encore dans `main` : `gh pr list --state open` (ou l'API REST `repos/escobar67/best-slayer/pulls?state=open`), `git ls-remote --heads origin`, le `HANDOFF.md` de chaque PR ouverte (`git show origin/<branche>:production/HANDOFF.md`), et `git log --since=24.hours origin/main` + le dernier `production/daily-reports/`. Tout sujet présent dans une PR ouverte, une PR brouillon `[En cours]`, ou livré dans les dernières 24 h est **pris** : ne pas le refaire. Avant de coder un système, vérifier aussi dans le code (`git grep -i "<nom>"` sur `main` et sur les branches ouvertes).
+5. **Coordination (AGENTS.md §7) — aucun doublon avec la tâche de nuit.** Lister ce qui n'est pas encore dans `main` : `gh pr list --state open` (ou l'API REST `repos/escobar67/best-slayer/pulls?state=open`), `git ls-remote --heads origin`, le `HANDOFF.md` de chaque PR ouverte (`git show origin/<branche>:production/HANDOFF.md`), et `git log --since=24.hours origin/main` + le dernier `production/daily-reports/`. Tout sujet présent dans une PR ouverte, une PR brouillon `[En cours]`, ou livré dans les dernières 24 h est **pris** : ne pas le refaire. Avant de coder un système, vérifier aussi dans le code (`git grep -i "<nom>"` sur `main` et sur les branches ouvertes).
 6. Partir du travail le plus récent : si une de mes PR `claude/*` est encore ouverte, créer la nouvelle branche à partir d'elle (et non de `main`) pour ne pas diverger.
 
 ## 2. Choisir la tâche
@@ -48,7 +48,7 @@ Termine chaque déroulé par ce résumé, en langage de joueur d'abord :
 - Lien de la PR, puis la prochaine étape en une ligne.
 
 ## Pièges
-- Le dépôt bouge entre deux sessions (Codex, tâche de nuit). Ce que tu crois savoir de l'état du jeu peut être faux : seuls `git fetch` et le HANDOFF de l'instant font foi.
+- Le dépôt bouge entre deux sessions (tâche de nuit). Ce que tu crois savoir de l'état du jeu peut être faux : seuls `git fetch` et le HANDOFF de l'instant font foi.
 - Une session qui finit sur « commits locaux, non poussés » est un échec silencieux : Juan David allume son PC et ne voit rien. Si le push ou la fusion échoue, c'est la première ligne du résumé.
 - Une tâche qui grossit en cours de route (plus de 500 lignes) se coupe : livre la tranche jouable, et inscris le reste en « Prochaine étape » du HANDOFF.
 

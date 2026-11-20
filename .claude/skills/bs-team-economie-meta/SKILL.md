@@ -8,7 +8,7 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 
 # Équipe Économie et Méta — Best Slayer
 
-Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le. Réponds en français. Aucun commit sans demande explicite. Les chiffres et les règles se décident avec Juan David.
+Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le. Les chiffres et les règles se décident avec Juan David.
 
 ## Périmètre
 Monnaies et matériaux, artisanat d'objets (forge, fusion, enchantement), méta-progression et déblocages, mutateurs de partie, événements aléatoires, et ce qui est enregistré dans le profil. Les objets eux-mêmes relèvent de `bs-team-objet`, les chiffres de combat de `bs-team-equilibrage`.
@@ -38,6 +38,3 @@ Tests GdUnit4 : formules, garde-fou F4 en lot, déterminisme par graine, refus s
 
 ## Rapport final
 Rapport standard de `bs-studio` (section 6), avec les sources et puits de chaque monnaie avant/après.
-
-## Suite
-Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.

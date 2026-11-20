@@ -3,10 +3,10 @@
 Indie game development managed through 49 coordinated Claude Code subagents.
 Each agent owns a specific domain, enforcing separation of concerns and quality.
 
-## Travail à deux (Claude + Codex)
+## Règles de travail
 
-**Lire `AGENTS.md` et `production/HANDOFF.md` AVANT toute modification** : mêmes règles pour les deux outils
-(une seule version de référence `main`, on ajoute sans écraser, journal de passation à tenir à jour).
+**Lire `AGENTS.md` et `production/HANDOFF.md` AVANT toute modification** : une seule version de référence `main`,
+on ajoute sans écraser, journal de passation à tenir à jour.
 
 ## Technology Stack
 

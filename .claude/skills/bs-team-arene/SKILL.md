@@ -8,7 +8,7 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 
 # Équipe Arène — Best Slayer
 
-Orchestre des sous-agents pour construire une arène en commençant par le jouable, puis le décor. Réponds en français. Décisions pour Juan David à chaque pause ; aucun commit sans demande explicite.
+Orchestre des sous-agents pour construire une arène en commençant par le jouable, puis le décor. Décisions pour Juan David à chaque pause ; aucun commit sans demande explicite.
 
 Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le.
 
@@ -30,7 +30,4 @@ Seulement après validation du blockout. Respecte la palette de couleurs sémant
 Au minimum : déplacement, dash, contournement des obstacles, une vague d'ennemis. Capture depuis la caméra de jeu comparée à la référence PNG validée. Tests GdUnit4 concernés. Portes de `bs-studio` : G1 `lead-programmer` (collisions, navigation), G2 `performance-analyst` avec 60 ennemis dans l'arène (2 000 appels de dessin au plus, 16,6 ms par image), G4 multijoueur (même graine, même arène, `gen_version`), G6 `creative-director` pour une arène nouvelle si le mode de revue l'exige.
 
 ## Rapport final
-Fichiers modifiés, vérifications réelles et résultats, points à valider, chemin de la scène de test ou commande pour la lancer.
-
-## Suite
-Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.
+Rapport standard de `bs-studio` (section 6).

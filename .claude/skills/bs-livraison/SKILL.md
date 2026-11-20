@@ -42,5 +42,5 @@ Branche, commits (hash court + titre), lien de la PR, état de la fusion, ce qui
 
 ## Pièges
 - La connexion GitHub de Claude peut ne pas voir le dépôt. Le push échoue alors, et les commits restent locaux sans que personne le remarque (c'est arrivé le 9 nov.). Si le push échoue, le dire en première ligne avec la solution : autoriser `escobar67/best-slayer` dans les connecteurs GitHub de claude.ai. Ne jamais le reléguer en fin de rapport.
-- Une PR fusionnée alors que le HANDOFF indique encore la tâche « En cours » trompe la tâche de nuit et Codex. Vérifier le HANDOFF avant de fusionner.
-- Codex pousse aussi sur le dépôt : refaire un `git fetch origin` juste avant le push et avant la fusion, pas seulement en début de session.
+- Une PR fusionnée alors que le HANDOFF indique encore la tâche « En cours » trompe la tâche de nuit. Vérifier le HANDOFF avant de fusionner.
+- La tâche de nuit pousse aussi sur le dépôt : refaire un `git fetch origin` juste avant le push et avant la fusion, pas seulement en début de session.
