@@ -737,7 +737,8 @@
   2. **Fantassin** : refonte v7 prête sur le PC (`.scratch/refonte-splash/concepts/fantassin_v5/`), **non installée** ; reprendre
      les mains, la cape (« un amas de texture ») et le raccord tête/cou avec la méthode de `production/lecons.md`, puis
      l'installer (`weapon.scale` à remettre à 1). Chantier de Claude : la tâche de nuit n'y touche pas.
-  3. **Boss** (PR #44) et **rangement des skills** (PR #43) : fusionnés le 2026-11-20 si la suite complète est verte (voir « Fait »).
+  3. **Boss** (PR #44) et **rangement des skills** (PR #43) : fusionnés dans `main` le 2026-11-20 (PR #46, suite complète
+     verte : 1 344 cas). `bs-avance` du dépôt = version du compte (mémoire `production/lecons.md`, audits `production/audits/`).
   4. **Tâche de nuit** : réflexion multijoueur (technique, équilibrage, augments, PVE puis PVP), sans code réseau ; hors de
      `assets/models/characters/`, `assets/models/bosses/`, `src/gameplay/bosses/`, `tools/blender/`, `.claude/skills/`.
   5. CI GitHub en panne depuis le 15 nov. : lancer la suite GdUnit4 complète dans la session avant chaque fusion.
