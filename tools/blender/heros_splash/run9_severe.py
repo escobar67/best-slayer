@@ -1,0 +1,106 @@
+import os, sys, math, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from heroes_fb import Hero, UP, REP, sstep
+from cloth_fb import sheet, height_weights, velvet_cape
+from PIL import Image
+R_ = "(mx>0.55)&(sat<0.32)&(r>=b)"
+G_ = "(mx>0.40)&(sat<0.45)&(r>=b)"
+cfg = dict(body_ref=UP + "design/art/trellis/severe_tpose_face.png", body_tw=1024, image=UP + "design/art/concepts/chr_severe_poses_v1.png", rig="severe", mesh="Severe", axis=311, feet=660, top=45, height=1.955, back_axis=880,
+    head=dict(neck_rz=0.05, side_smooth=6, mouth_smooth=dict(r=0.016, n=10), ear_tune=dict(k=1.08, flare=1.2, fade=0.016), targets={"caucasian-female-young": 1.0, "universal-female-young-averagemuscle-minweight": 0.6, "head-oval": 0.3}, eyeL=(322, 67.4), eyeR=(300.4, 67), chin=95, bald=True, cut=0.8,
+        ref=dict(path=UP + "design/art/trellis/severe_tpose_face.png", eyeL=(591.0, 82.6), eyeR=(552.8, 82.8), lm=REP + "severe.json", mh=REP + "mh_severe.npz",
+                 pose=(-12, 0, 0), aniso=True, anchor_gap=0.03, front_z0=-0.03, front_fade=0.07, nose=0, mouth=0, chin=135, ears=(95, 127, 520, 623), fit_ears=False),
+        face=dict(delight=0.6, iris_follow=0.6, skin=[0.62, 0.42, 0.33], warm=[1.0, 1.0, 1.0], blush=0.0, detail=0.0, eyes_paint=False, iris=[0.36, 0.38, 0.36],
+                  proj_alpha=1.0, proj_oval=(0.12, 0.16, 0.15), proj_tone=0.0, proj_fz=0.35, lid=-0.12, lash=0.04, back_fill=[0.78, 0.55, 0.46], back_fill_down=0.13, front_min=0.05),
+        inpaint=[([[196,0],[268,0],[268,140],[196,140]], 0.6), ([[880,0],[950,0],[950,140],[880,140]], 0.6)]),
+    hands=dict(wrist_r=(86, 158), tip_r=30, wrist_l=(538, 158), tip_l=583), glow=0.0,
+    relief=[dict(rule=R_, amount=0.002)])
+h = Hero(cfg, sys.argv[1]); J = h.Jpx
+c_ = h.A[150:166, 100:200].reshape(-1, 3); sat_ = (c_.max(1) - c_.min(1)) / np.maximum(c_.max(1), 1e-4); skin = np.median(c_[sat_ > 0.12], 0); print("peau", (skin * 255).round()); h.tile("peau", skin)
+h.loft_y("torse", [[297,116],[325,116],[332,124],[352,134],[388,145],[390,170],[366,185],[362,230],[352,262],[358,300],[262,300],[268,262],[258,230],[254,185],[232,170],[232,145],[270,134],[290,124]],
+         2.6, [[116,0.8],[128,0.66],[150,0.52],[200,0.62],[260,0.66],[300,0.7]], ["Hips","Spine","Spine2","Neck"], J["Head"], k=64, use_fg=False)
+h.loft_x("bras_d", [[236,138],[236,180],[84,172],[84,145]], 86, -1, 0.92, ["RightShoulder","RightArm","RightForeArm","RightHand"], (30,158))
+h.loft_x("bras_g", [[386,138],[386,180],[540,172],[540,145]], 538, 1, 0.92, ["LeftShoulder","LeftArm","LeftForeArm","LeftHand"], (583,158))
+for nm, poly in (("jambe_d", [[262,300],[310,300],[306,400],[298,500],[296,600],[298,622],[246,622],[250,600],[244,500],[246,400]]),
+                 ("jambe_g", [[312,300],[358,300],[376,400],[378,500],[375,600],[378,622],[324,622],[326,600],[322,500],[316,400]])):
+    h.loft_y(nm, poly, 2.4, 0.85, ["Hips","Robe1","Robe2"], (h.AX, 622), k=48, use_fg=False)
+h.build_body()
+h.make_head()
+h.make_hands({1:(3,5,4), 2:(2,4,3), 3:(2,4,3), 4:(3,5,4), 5:(4,6,5)}, tiles={"main": "peau"}, hs=0.9)
+# ---- épines : deux cornes noires recourbées derrière l'épaule droite, avec barbillons
+V = []; F = []
+def horn(root, ctrl, tip, r0, sides=10, segs=18, barbs=()):
+    def bez(s): return (1 - s) ** 2 * root + 2 * s * (1 - s) * ctrl + s * s * tip
+    base = len(V)
+    for i in range(segs + 1):
+        s = i / segs; p = bez(s); d = bez(min(1, s + 1e-3)) - bez(max(0, s - 1e-3)); d /= np.linalg.norm(d)
+        a = np.cross(d, [0, 0, 1.0]); a /= np.linalg.norm(a); b = np.cross(d, a); r = r0 * (1 - s) ** 0.85 + 0.0015
+        for k in range(sides): th = 2 * math.pi * k / sides; V.append(p + r * (math.cos(th) * a + math.sin(th) * b))
+    for i in range(segs):
+        for k in range(sides): F.append([base + i * sides + k, base + i * sides + (k + 1) % sides, base + (i + 1) * sides + (k + 1) % sides, base + (i + 1) * sides + k])
+    top = len(V); V.append(tip + (tip - ctrl) / np.linalg.norm(tip - ctrl) * 0.004)
+    for k in range(sides): F.append([base + segs * sides + k, base + segs * sides + (k + 1) % sides, top, -1])
+    for s, out in barbs:
+        p = bez(s); d = bez(s + 0.01) - p; d /= np.linalg.norm(d); o = np.array(out, float); o /= np.linalg.norm(o)
+        horn(p, p + o * 0.02 + d * 0.01, p + o * 0.045 + d * 0.03, r0 * (1 - s) * 0.45, sides=6, segs=5)
+X, Y = h.X, h.Y
+_allP = np.concatenate([p["P"].reshape(-1, 3) for p in h.parts if p["name"] in ("torse", "bras_d")]); _cz = h.parts[0]["C"][:, 2].mean()
+def anchor(px, inset=0.012):      # racine posée sur le dessus de l'épaule, côté dos (fixée à la tenue, pas en l'air)
+    sel = (np.abs(_allP[:, 0] - X(px)) < 0.012) & (_allP[:, 2] < _cz - 0.01); q = _allP[sel][np.argmax(_allP[sel][:, 1])]
+    return q + np.array([0, -inset, inset])
+r1 = anchor(244); r2 = anchor(262); print("épines : racines", np.round(r1, 3), np.round(r2, 3))
+horn(r1, r1 + np.array([X(205) - X(242), Y(80) - Y(128), -0.035]), r1 + np.array([X(216) - X(242), Y(12) - Y(128), -0.015]), 0.026, barbs=[(0.38, [-1, 0.3, -0.4]), (0.62, [-1, 0.5, 0.2])])
+horn(r2, r2 + np.array([X(232) - X(258), Y(82) - Y(124), -0.03]), r2 + np.array([X(243) - X(258), Y(26) - Y(124), -0.01]), 0.022, barbs=[(0.45, [1, 0.3, -0.5])])
+V = np.array(V); F = np.array(F)
+h.add_piece("epines", V, F, np.zeros((len(F), 4, 2), np.float32), h.wone(len(V), "Spine2"), "noir", smooth=True)
+# ---- cape : velours rouge simulé, ouverte devant (le buste drapé reste visible), fente qui découvre les jambières
+tor = h.parts[0]
+def ring_ab(y):
+    i = int(np.argmin(np.abs(tor["ctr"][:, 1] - y))); ring = tor["P"][i]
+    return tor["C"][i, 0], tor["C"][i, 2], (ring[:, 0].max() - ring[:, 0].min()) / 2, (ring[:, 2].max() - ring[:, 2].min()) / 2
+fgw = {}
+for y in range(170, 656, 2):
+    xs = np.where(h.fg[y, 40:600])[0] + 40; fgw[y] = ((xs[-1] - xs[0]) / 2 * h.S) if len(xs) else 0.2
+gy = [140, 220, 300, 400, 500, 660]; gv = [150, 140, 42, 70, 60, 34]
+rng = np.random.default_rng(4); folds_ph = rng.uniform(0, 6.28, 4)
+def fgw_at(y): return fgw[min(fgw, key=lambda q: abs(q - y))]
+def cape_pt(t, c):
+    """Cape sans simulation : plis qui se creusent vers le bas, bords avant en cascade, traîne posée au sol dans le dos."""
+    g0 = math.radians(150); phi0 = math.pi / 2 + g0 / 2 + (2 * math.pi - g0) * c; back = max(0.0, -math.sin(phi0))
+    ypin = 170 - 34 * back ** 1.5
+    yend = 662 + 70 * back ** 2.2                       # traîne : plus longue dans le dos
+    y = ypin + (yend - ypin) * t; yc = min(y, 658)
+    g = math.radians(np.interp(yc, gy, gv)); phi = math.pi / 2 + g / 2 + (2 * math.pi - g) * c
+    cx, cz, a, b = ring_ab(min(yc, 296)); a += 0.02; b += 0.024
+    if yc > 205:
+        k = min(1.0, (yc - 205) / 70); a = a + (max(a, fgw_at(yc) * 1.02) - a) * k; b = max(b, b + (0.80 * a - b) * k)
+    A1 = 0.10 * sstep((yc - 230) / 320); A2 = 0.035 * sstep((yc - 200) / 220)
+    edge = max(0.0, 1 - min(c, 1 - c) / 0.07) * sstep((yc - 190) / 120)
+    f = 1 + A1 * math.sin(phi * 7 + folds_ph[0]) + A2 * math.sin(phi * 15 + folds_ph[1]) + 0.10 * edge * math.sin(h.Y(yc) * 38 + folds_ph[2])
+    p = np.array([cx + a * f * math.cos(phi), h.Y(y), cz + b * f * math.sin(phi)])
+    if p[1] < 0.006:                                    # au sol : le tissu se couche et s'étale vers l'extérieur
+        ex = 0.006 - p[1]; d = np.array([p[0] - cx, 0, p[2] - cz]); d /= np.linalg.norm(d) + 1e-9; p = p + d * ex * 0.9; p[1] = 0.006 + 0.004 * math.sin(phi * 9 + folds_ph[3]) * min(1, ex / 0.05)
+    return p
+JY = {b: v["head"][2] for b, v in h.rig["bones"].items()}
+RW, CW = 80, 112
+Vc = np.array([cape_pt(r / RW, cc / CW) for r in range(RW + 1) for cc in range(CW + 1)])
+idx = lambda r, cc: r * (CW + 1) + cc
+Fc = np.array([[idx(r, cc), idx(r, cc + 1), idx(r + 1, cc + 1), idx(r + 1, cc)] for r in range(RW) for cc in range(CW)])
+UVg = np.array([[cc / CW, 1 - r / RW] for r in range(RW + 1) for cc in range(CW + 1)], np.float32)
+Wc = height_weights(h, [("Spine2", JY["Spine2"]), ("Spine", JY["Spine"]), ("Hips", JY["Hips"]), ("Robe1", JY["Robe1"]), ("Robe2", JY["Robe2"]), ("Robe2", 0.0)])(Vc)
+h.add_piece("cape", Vc, Fc, UVg[Fc], Wc, "cape", smooth=True)
+from cloth_fb import velvet_cape2
+velvet_cape2(h.out + "/cape.png")
+h.collar(140, 107, (0.080, 0.072), (0.076, 0.066), (0, 9), [0.80, 0.72, 0.60], piping=[0.62, 0.52, 0.40], thick=0.008, zoff=0.02, flare=0.010, noise=0.015, proj=True)
+import plates_fb
+pk = plates_fb.PlateKit(h)
+pk.plate("plastron", "torse", [[260,112],[386,112],[392,182],[256,182]], rule=R_, gap=0.004, thick=0.014, bevel=0.012)
+pk.plate("epaule_tg", "torse", [[326,124],[392,124],[392,172],[326,172]], rule=R_, gap=0.018, thick=0.012, bevel=0.012, up=-0.3)
+pk.plate("jambiere_d", "jambe_d", [[232,402],[304,402],[304,656],[232,656]], rule=G_, gap=0.006, thick=0.012, bevel=0.012, close=6)
+pk.plate("jambiere_g", "jambe_g", [[316,402],[394,402],[394,656],[316,656]], rule=G_, gap=0.006, thick=0.012, bevel=0.012, close=6)
+plaques = pk.bake()
+import shoe_fb
+PB = dict(len=0.28, heel_back=0.05, width=0.09, sole=0.012, collar=0.15, spring=0.016, ivory=[0.76, 0.68, 0.56], sole_w=1.04)
+for sd, nm in (("r", "jambe_d"), ("l", "jambe_g")):
+    leg = [p for p in h.parts if p["name"] == nm][0]; c0 = leg["C"][-1]
+    shoe_fb.build(h, sd, "Robe2", (c0[0], c0[2] + 0.004), "pointed", PB, name="bottine")
+h.write_manifest(dict(materials={"plaques": plaques, "bottine_dessus": {"albedo": "bottine_dessus.png", "rough": 0.45, "spec": 0.4}, "bottine_semelle": {"albedo": "bottine_semelle.png", "rough": 0.6, "spec": 0.3}, "tete": dict(albedo="tete.png", rough=0.5, spec=0.35, sss=0.12),
+    "noir": {"color": [0.025, 0.022, 0.028], "rough": 0.32, "spec": 0.6}, "cape": {"albedo": "cape.png", "emission": None, "rough": 0.8, "spec": 0.2}}))
