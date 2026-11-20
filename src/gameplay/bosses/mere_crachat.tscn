@@ -4,8 +4,8 @@
 [ext_resource type="PackedScene" path="res://src/ui/health_bar_3d.tscn" id="2_bar"]
 
 [sub_resource type="CylinderShape3D" id="shape"]
-height = 3.2
-radius = 1.7
+height = 3.4
+radius = 2.2
 
 [sub_resource type="SphereMesh" id="body_mesh"]
 radius = 1.5
@@ -52,7 +52,7 @@ boss_id = "mere_crachat"
 turn_speed = 3.0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, 0)
 shape = SubResource("shape")
 
 [node name="Body" type="Node3D" parent="."]

@@ -8,7 +8,7 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 
 # Équipe VFX — Best Slayer
 
-Orchestre des sous-agents pour concevoir, implémenter et valider un effet visuel. Réponds en français. Aucun commit sans demande explicite. Décisions artistiques pour Juan David.
+Orchestre des sous-agents pour concevoir, implémenter et valider un effet visuel. Décisions artistiques pour Juan David.
 
 Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le.
 
@@ -41,7 +41,4 @@ Précise : déclencheur (signal de Combat/IA/Objets), priorité P1-P4, couleur s
 - Tests GdUnit4 concernés.
 
 ## Rapport final
-Effets créés ou modifiés, fichiers touchés, captures avant/après, résultats réels des vérifications, points à valider au ressenti, et le son jumeau à demander à l'équipe son si nécessaire.
-
-## Suite
-Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.
+Rapport standard de `bs-studio` (section 6), avec les captures avant/après et, si nécessaire, le son jumeau à demander à l'équipe son.

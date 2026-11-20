@@ -30,7 +30,7 @@ arrêt des vagues pendant le combat (Vagues & apparitions R11). Données : `asse
 ## Player Fantasy
 
 « Un duel que je finis par lire. » Au premier essai, le Contremaître surprend ; au troisième, le joueur saute par-dessus
-l'onde de choc, contourne la charge, renvoie l'orbe géant de la Mère-Crachat dans sa figure et la met à genoux. La fin de
+l'onde de choc, esquive le grappin et le punit pendant qu'il est ancré, casse les œufs de la Mère-Crachat et la met à genoux. La fin de
 partie est un vrai combat de fin, pas une vague de plus.
 
 ## Detailed Design
@@ -58,30 +58,62 @@ partie est un vrai combat de fin, pas une vague de plus.
 11. **Hasard à graine** : choix des boss, tirages d'attaques et variantes dans `boss`. Même graine + mêmes actions →
     même combat.
 
-### Les boss du biome 1 (MVP)
+### Les boss (refonte du 2026-11-18)
 
-**Le Contremaître** (mi-parcours, corps à corps) — un chef de chantier rouillé, énorme marteau.
-| Attaque | Télégraphe | Effet | Contre |
+Décision de Juan David (2026-11-18) : les boss gardent leurs noms et leur famille visuelle (celle des ennemis du jeu :
+fer sombre riveté, laiton, chiffons rouges, lueur à la couleur du danger ; l'Astrarique en pierre pâle et or comme la
+Cour), mais leurs silhouettes sont refaites, ils font 3 à 5 fois la taille d'un héros, et **toutes leurs attaques
+sont nouvelles**. Les valeurs ci-dessous sont celles de `assets/data/bosses.json` au moment de la refonte.
+
+**Le Contremaître** (mi-parcours, corps à corps, rouge) — « le chantier te tombe dessus ». Colosse asymétrique : bras
+droit en pilon de presse, bras gauche en flèche de grue avec chaîne et crochet, poitrine-fourneau grillagée.
+| Attaque (`id`) | Télégraphe | Effet | Contre |
 |---|---|---|---|
-| Charge sur rail | Ligne rouge au sol 0,8 s | Fonce en ligne droite (16 m/s), 30 phys., gros recul ; s'étourdit 1 s s'il heurte un mur | Pas de côté ; l'attirer vers un mur |
-| Coup de marteau | Lève le marteau 0,7 s | Onde de choc en anneau qui s'étend (rayon 2 → 10 m, hauteur 0,5 m), 25 phys. | **Sauter** par-dessus l'anneau ou dasher au travers |
-| Appel au turbin | Siffle 0,6 s | Fait venir 4 Faucheurs (6 en phase 2) avec cercles d'apparition | Les nettoyer au combo, marquer pour la lame |
-| *Phase 2 (≤ 50 %)* | — | Double onde (2 anneaux espacés de 0,5 s), charge suivie d'un coup de marteau | Rythme saut-saut |
+| Grappin (`hook`) | Ligne rouge 14 m, 0,7 s | Le crochet part (30 m/s). Touché : le héros est tiré à 3 m devant lui (12 phys.), puis coup de pilon annoncé 0,5 s. Raté : crochet planté, il reste **ancré 1,6 s** | Pas de côté ; dash pour sortir du cercle ; le punir tant qu'il est ancré |
+| Marche du pilon (`pilon`) | Cercles rouges successifs (rayon 3,5 m, 4 m devant lui), 0,55 s d'écart ; il avance entre chaque | 3 impacts à 26 phys. ; le dernier lance une onde en anneau (2 → 11 m, 24 phys.) | Reculer en diagonale, **sauter** l'onde finale |
+| Moulinet (`chain`) | Couronne rouge de 4 à 9 m, 0,8 s | La chaîne balaie la couronne à ras du sol pendant 2 tours de 0,9 s : 22 phys. et recul, une fois par tour | Se coller à lui (moins de 4 m), sortir, ou sauter |
+| Coulée (`furnace`, phase 2) | 5 couloirs orange en étoile (12 m × 1,8 m), 0,9 s | Les couloirs s'embrasent (30 feu) et brûlent 2 s (16 feu/s) ; puis il est essoufflé 1,5 s, fourneau ouvert : dégâts reçus ×1,5 | Se placer entre deux couloirs, puis le punir |
+| *Hors de portée* | — | Au-delà de 15 m (aucune attaque à portée), il marche 2,2 fois plus vite | On ne le promène pas à distance |
+| *Phase 2 (≤ 50 %)* | — | Siffle 2 Faucheurs au changement de phase ; le pilon frappe 4 fois ; un grappin raté finit en Moulinet une fois sur deux ; la Coulée devient disponible | Garder ses distances après un grappin raté |
 
-**La Mère-Crachat** (mi-parcours, distance) — une cuve vivante qui crache de la faille.
-| Attaque | Télégraphe | Effet | Contre |
+**La Mère-Crachat** (mi-parcours, distance, vert acide) — « elle noie l'arène ». Chaudron sur six pattes, gueule
+dentée géante, œufs-cuves sur le dos, haute cheminée à volant.
+| Attaque (`id`) | Télégraphe | Effet | Contre |
 |---|---|---|---|
-| Pluie d'orbes | 6 cercles verts au sol 0,9 s | Orbes tombent dans les cercles, 20 faille | Sortir des cercles |
-| Orbe géant | Gonfle 1,0 s | Orbe lent (7 m/s), 40 faille ; **renvoyable** : il faut le frapper 3 fois (combo ou lame) | Le renvoyer → 150 dégâts au boss + 35 de déséquilibre |
-| Spirale | Tourne sur elle-même 0,6 s | Spirale d'orbes avec des trous réguliers, 12 faille chacun | Dasher à travers les trous |
-| *Phase 2 (≤ 50 %)* | — | Pluie de 10 cercles, 2 orbes géants à la suite, se déplace entre 3 positions | Choisir lequel renvoyer |
+| Mortier (`mortar`) | 5 cercles verts (rayon 2,2 m) autour d'un héros, 0,9 s + 0,5 s de vol | Les crachats retombent en cloche (22 faille) et laissent des **flaques d'acide** (rayon 1,7 m, vert sombre translucide) 6 s (10 faille/s) ; 10 flaques au plus, les plus vieilles disparaissent | Sortir des cercles ; gérer l'espace qui se réduit |
+| Jet sous pression (`jet`) | Ligne verte + arc au sol, 0,8 s | Jet continu (16 m × 1,6 m) qui balaie 100° en 2,2 s (56 faille/s) ; elle ne peut pas se tourner | Dasher à travers, ou passer dans son dos et la punir |
+| Couvée (`brood`) | 3 petits cercles verts autour d'elle, 0,7 s | Pond 3 œufs (300 PV). Intact après 4 s, un œuf éclot en Tireur ; brisé, il l'éclabousse : +20 de déséquilibre | Casser les œufs vite |
+| Gorgée (`gulp`, phase 2) | Anneau vert qui se resserre, 1,4 s | Aspire les héros 2 s et **ravale toutes les flaques** ; recrache ensuite 1 gros orbe lent par tranche de 3 flaques (1 à 4, 36 faille). Gueule ouverte : les coups venus de face font ×2 | Dasher à contre-courant ou frapper la gueule ; éviter les orbes |
+| *Phase 2 (≤ 50 %)* | — | Mortier de 8 crachats ; après chaque attaque elle bondit vers le point le plus loin du héros parmi 3 positions ; la Gorgée devient disponible | La rejoindre vite après le bond |
 
-**Le Grand Recycleur** (final, 3 phases) — machine-broyeuse qui recrache des morceaux de l'arène.
-| Phase | Attaques principales | Particularité |
-|---|---|---|
-| 1 (100 – 66 %) | Balayage de bras (arc 180°, 0,8 s) ; Mâchoire (morsure frontale, 0,6 s) ; Rejet (3 Pétards) | Fenêtre de dos exposé 1,5 s après le balayage |
-| 2 (66 – 33 %) | + Tapis roulants (bandes au sol marquées 1 s qui poussent vers lui) ; Laser de tri (ligne qui tourne lentement, 0,8 s) | L'arène se rétrécit d'un anneau de broyeurs au bord |
-| 3 (33 – 0 %) | Combinaisons des phases 1 et 2, récupérations plus courtes ; « Grand broyage » (aspiration 2 s puis onde, à sauter) | Ennemis normaux réapparaissent par 2 toutes les 10 s |
+**Le Grand Recycleur** (final, 3 phases, orange) — « l'arène devient sa mâchoire ». Broyeur sur chenilles,
+gueule-presse verticale à tambours incandescents, deux bras de grue à griffes, électro-aimant en couronne.
+| Phase | Attaque (`id`) | Télégraphe | Effet | Contre |
+|---|---|---|---|---|
+| 1+ | Griffes (`claws`) | Deux cercles rouges (avant-gauche, avant-droit, rayon 3,5 m), 0,8 s, puis un cercle central (4,5 m) | Trois impacts à 30 phys. (0 s, 0,45 s, 1,05 s) ; le dernier lance une onde à sauter | Changer de côté, sauter l'onde |
+| 1+ | Presse (`press`) | Rectangle rouge frontal 5 × 9 m, 0,9 s | 45 phys. et gros recul ; la mâchoire reste coincée (récupération 1,9 s) | Sortir par le côté ; punir flancs et dos |
+| 1+ | Compactage (`cubes`) | 3 carrés orange 2 × 2 m, 0,9 s | Recrache 3 cubes de ferraille (25 phys. à l'impact) qui **restent** comme obstacles destructibles (600 PV, 5 au plus) | S'abriter derrière : ils arrêtent les scies |
+| 2+ | Scies (`saws`) | 2 lignes orange courtes, 0,7 s | 2 disques roulent 6 s en rebondissant sur les bords et les cubes (18 phys. au contact, **sautables**) ; un rebond abîme le cube | Sauter, dasher, casser leur trajectoire avec un cube |
+| 2+ | Aimant (`magnet`) | Lignes orange de chaque cube vers lui, 0,8 s (il faut au moins 2 cubes) | Rappelle tous les cubes en ligne droite (30 phys. si l'un percute un héros) ; les cubes sont détruits à l'arrivée | Ne pas rester entre un cube et lui |
+| 3 | Fonte (`meltdown`) | Il se cabre, anneau orange, 1,0 s | 3 ondes de feu à sauter (à 0 s, 0,6 s et 1,5 s, 30 feu) ; puis il évacue la chaleur : exposé 2,5 s, dégâts reçus ×1,5 | Sauter trois fois, puis tout lâcher |
+Phase 2 (≤ 66 %) : broyeurs au bord de l'arène (inchangé). Phase 3 (≤ 33 %) : récupérations plus courtes, 2 Faucheurs
+toutes les 10 s (inchangé).
+
+**L'Astrarique** (rencontre de la Cour des astres morts, Faille violette) — « le ciel a ses horaires ». Coupole de
+pétales de pierre fissurés d'or, masque rayonnant, poids d'astéroïdes, petites lunes en orbite. **Fermée, elle est
+intouchable** ; elle s'ouvre pendant la récupération qui suit chaque attaque (1,2 s après Orbites et Pendule, 3 s
+après Alignement et Cadran).
+| Attaque (`id`) | Télégraphe | Effet | Contre |
+|---|---|---|---|
+| Orbites (`orbits`) | 2 cercles violets fins (rayons 5 et 9 m), 0,8 s | Deux anneaux d'orbes-lunes tournent 5 s en sens opposés, avec des trous (12 faille au contact) ; un troisième anneau à 13 m en phase 2 | Se caler dans un trou et tourner avec, ou dasher entre deux orbes |
+| Pendule (`pendulum`) | Lignes violettes successives (24 × 2,5 m) passant par un héros, 0,7 s chacune, décalées de 0,5 s | Un poids d'astéroïde balaie chaque ligne (20 faille, recul) ; 3 lignes, 4 en phase 2 | Pas de côté à chaque ligne, sans se remettre dans la suivante |
+| Alignement (`alignment`) | 3 marques s'allument une à une sur une droite passant par un héros, 1,2 s | Un rayon traverse toute la droite (30 m, 26 faille) ; puis elle s'ouvre 3 s | Sortir de l'axe ; foncer la punir |
+| Cadran (`dial`) | Le sol est découpé en 4 quartiers (rayon 14 m), 2 opposés s'allument 1,0 s | Les quartiers allumés détonent (24 faille), puis les autres 0,8 s plus tard ; puis elle s'ouvre 3 s ; 6 secteurs en phase 2 | Se placer dans un quartier éteint, puis changer de quartier |
+
+Accessoires des attaques (grappin, œuf, cube, scie, poids) : `assets/models/bosses/props/`, déclarés dans
+`bosses.json > <boss> > props`, avec une primitive de repli si le fichier manque. Géométrie des zones et marques au
+sol : `src/gameplay/bosses/boss_zones.gd` ; œufs et cubes destructibles : `boss_egg.gd` (leur casse ne compte pas comme
+une élimination).
 
 ### States and Transitions
 
@@ -119,7 +151,7 @@ Calibrage (2026-11-08, `tests/balance/boss_ttk_test.gd`) : DPS brut simulé d'un
 **F2 — Déséquilibre** : gains par coup qui touche : coup normal +1, finisher +8, lame boomerang +3 (+6 si elle touche le
 **dos**, angle > 120° avec l'avant du boss), projectile renvoyé +25, interruption impossible. Seuil `100 × (1 + 0,5 (N − 1))`.
 Baisse : −5 par seconde hors *Étourdi*. Étourdi : 3 s, dégâts reçus ×1,25.
-*Exemple* : solo, 2 orbes géants renvoyés (70) + 4 finishers (32) = 102 → étourdi.
+*Exemple* : solo, 3 œufs brisés de la Mère-Crachat (60) + 5 finishers (40) = 100 → étourdie.
 
 **F3 — Sélection** : poids de chaque attaque dans les données ; une attaque utilisée voit son poids × 0,5 pour le tirage
 suivant ; interdiction de 3 répétitions de suite ; si aucune attaque n'est prête, le boss se repositionne 0,5 s.
@@ -131,7 +163,8 @@ suivant ; interdiction de 3 répétitions de suite ; si aucune attaque n'est pr�
 - **Boss qui arrive alors que les héros sont tous morts / en réapparition** : l'entrée est retardée jusqu'au retour d'un héros.
 - **Boss de 10:00 pas encore mort à 20:00** : le boss de 20:00 attend la mort du premier ; l'horloge des vagues est gelée
   pendant tout combat de boss, l'horloge de partie (rage, plafond de 40:00) continue.
-- **Boss poussé contre un mur pendant la charge** : il s'étourdit 1 s (voulu).
+- **Grappin du Contremaître raté** : le crochet se plante au bout de sa course, il reste ancré 1,6 s (voulu : fenêtre de punition).
+- **Œuf ou cube détruit** : ce n'est pas un ennemi, sa casse ne compte ni comme élimination ni pour les effets « à la mort ».
 - **Seuil de phase franchi pendant l'Étourdi** : l'étourdissement se termine d'abord, puis le changement de phase.
 - **Dégâts qui feraient sauter une phase** (gros coup) : les PV s'arrêtent au seuil, le reste est perdu (pas de saut de phase).
 - **Héros qui se cache derrière un obstacle** : les attaques à distance du boss visent le point visible le plus proche ;
@@ -166,6 +199,49 @@ Hasard à graine (2), XP (7), Objets (8).
 - Chaque boss a un thème musical orchestral qui monte d'intensité à chaque phase.
 - Étourdi : boss à genoux, étoiles/étincelles, son grave ; c'est le moment de tout lâcher.
 
+### Modèles, animations et sons (comportement actuel, 2026-11-18)
+
+Chaque boss porte un modèle 3D riggé et animé à la place des formes simples de sa scène. Rien ne change dans les
+règles : le modèle lit l'état du boss et ne décide rien (ADR-0005, ADR-0006). Les formes simples restent dans la scène
+pour le code de jeu, elles ne sont plus dessinées.
+
+- **Fabrication** : `tools/blender/build_bosses.py` appelle un fichier par boss (`boss_<id>.py`) ; les formes courbes,
+  chaînes, engrenages, dents et rivets viennent de `boss_forge.py`, les accessoires d'attaque de `boss_props.py` (même
+  atelier que les ennemis : une pièce = un os, texture peinte cuite, matériau lumineux à part). Sortie :
+  `assets/models/bosses/bos_<id>_rig.glb` et `assets/models/bosses/props/bos_prop_<nom>.glb`. Aperçu rapide :
+  `python3 tools/blender/build_bosses.py <id> --preview face@ dos@ face@<clip>:<t>`.
+- **Réglages** : `bosses.json` > `<boss>` > `model` (scène, échelle, clips en boucle, cadence des pas, couleur du
+  liseré de préparation, éclat au repos et en fin de préparation, luminosité). Un boss sans bloc `model` garde ses formes simples.
+- **Clips joués d'après l'état** (`src/gameplay/bosses/boss_model.gd`) :
+
+| État du boss | Clip | Détail |
+|---|---|---|
+| Entrée en scène | `intro` | étiré sur `intro_time` |
+| Choix, repositionnement | `idle` ou `move` | `move` au-dessus de 0,4 m/s, vitesse du clip suivant la vitesse du boss |
+| Préparation | `windup_<attaque>` | étiré sur la durée réelle de la préparation : la pose maximale tombe au moment du coup |
+| Coup et récupération | `attack_<attaque>` | puis `recover` s'il existe (Astrarique ouverte), sinon `idle` |
+| Changement de phase | `phase` | |
+| Étourdi | `stunned` | l'éclat des yeux, de la gueule ou du cœur tombe à 35 % |
+| Coup reçu | `hit` | seulement hors préparation et hors coup : un télégraphe n'est jamais masqué |
+| Mort | `death` | la dépouille reste 3 s, puis s'enfonce dans le sol |
+
+- **Lisibilité** : l'éclat du matériau lumineux (yeux, gueule, cœur) monte pendant toute la préparation (jusqu'à
+  ×2,5) ; le liseré de
+  préparation prend la couleur du danger du boss (rouge Contremaître, vert acide Mère-Crachat, violet Astrarique,
+  orange Grand Recycleur).
+- **Sons** : un son par clip, `bos_<id>_<clip>`, plus `bos_<id>_step` pendant la marche. Ils sont générés par synthèse
+  (`tools/audio/gen_boss_sfx.py`, aucun échantillon tiers) et s'ajoutent au signal générique `telegraph`, qui reste
+  l'alerte commune. Palettes : fer, chaîne, vapeur et souffle de fourneau (Contremaître) ; cuve qui bout, crachats, ponte, aspiration
+  (Mère-Crachat) ; cloches de verre, bourdon, pierre (Astrarique) ; moteur, engrenages, scies, tôle broyée (Grand
+  Recycleur). 60 sons au total.
+  Les sons de préparation durent le temps de la préparation et montent jusqu'au coup.
+- **Budget** : 11 000 à 16 000 triangles par boss (plafond 50 000), une texture 2048, deux matériaux (ADR-0012).
+- **Taille** : 3 à 5 fois un héros (`model.scale` 1,75 à 2,4) ; les volumes de collision des scènes ont été agrandis
+  en conséquence.
+- **À valider par Juan David** : le mixage et le caractère des sons à l'oreille (ils n'ont pas pu être écoutés dans le
+  cloud), le rythme des animations manette en main, et la difficulté des nouvelles attaques (valeurs posées par
+  calcul, jamais jouées par un humain).
+
 ## Game Feel
 
 Chaque attaque doit avoir **un contre clair** et une fenêtre de punition après. Mourir face à un boss doit être « ma faute ».
@@ -192,9 +268,9 @@ Le déséquilibre transforme la maîtrise (renvois, finishers, dos) en un moment
 | CA-03 | R3 | **Étant donné** 500 attaques de chaque boss, **quand** on mesure les préparations, **alors** aucune n'est sous 30 ticks. | Logique — `test_boss_telegraph.gd` |
 | CA-04 | R4, F3 | **Étant donné** 10 000 tirages d'attaques, **quand** on regarde les suites, **alors** jamais 3 fois la même de suite et seules des attaques prêtes de la phase courante sont tirées. | Logique — `test_boss_selection.gd` |
 | CA-05 | R5 | **Étant donné** le Contremaître à 51 % de PV, **quand** un coup le ferait passer à 30 %, **alors** il s'arrête à 50 %, devient invulnérable 1,5 s, puis utilise les attaques de phase 2. | Logique — `test_boss_phase.gd` |
-| CA-06 | R6, F2 | **Étant donné** un boss solo, **quand** il reçoit 2 orbes renvoyés et 4 finishers en 5 s, **alors** il est étourdi 3 s et subit ×1,25 ; la jauge revient à 0 ; aucun recul ne l'interrompt. | Logique — `test_boss_stagger.gd` |
-| CA-07 | Mère-Crachat | **Étant donné** un orbe géant, **quand** il est frappé 2 fois, **alors** il continue vers le héros ; à la 3ᵉ, il repart vers le boss et lui inflige 150 dégâts. | Intégration — `test_giant_orb.gd` |
-| CA-08 | Contremaître | **Étant donné** une onde de marteau, **quand** le héros saute au bon moment ou dashe au travers, **alors** aucun dégât ; immobile au sol, 25 dégâts. | Intégration — `test_shockwave_jump.gd` |
+| CA-06 | R6, F2 | **Étant donné** un boss solo, **quand** 3 œufs de la Mère-Crachat sont brisés et qu'il reçoit 5 finishers en 5 s, **alors** il est étourdi 3 s et subit ×1,25 ; la jauge revient à 0 ; aucun recul ne l'interrompt. | Logique — `test_boss_stagger.gd` |
+| CA-07 | Mère-Crachat | **Étant donné** un œuf de la Couvée, **quand** il est brisé avant 4 s, **alors** aucun Tireur n'apparaît et la jauge de déséquilibre monte de 20 ; intact à 4 s, il éclot en Tireur. La Gorgée ravale les flaques : 6 flaques → 2 orbes. | Intégration — `boss_new_attacks_test.gd` |
+| CA-08 | Contremaître | **Étant donné** l'onde du dernier coup de pilon, **quand** le héros saute au bon moment ou dashe au travers, **alors** aucun dégât ; immobile au sol, 24 dégâts. Un grappin raté l'ancre 1,6 s. | Intégration — `boss_fight_test.gd`, `boss_new_attacks_test.gd` |
 | CA-09 | R9 | **Étant donné** la mort d'un boss de 10:00, **quand** la récompense est donnée, **alors** chaque héros reçoit une offre dont toutes les cartes sont au moins épiques, puis les vagues reprennent après 6 s. | Intégration — `test_boss_reward.gd` |
 | CA-10 | R1, Gestion | **Étant donné** la mort du Grand Recycleur, **quand** le tick est résolu, **alors** `match_won` est émis une seule fois. | Intégration — `test_final_boss_win.gd` |
 | CA-11 | R8 | **Étant donné** l'horloge à 32:00, **quand** le boss frappe pour 30, **alors** 30 × 1,2 = 36 ; à 45:00 le multiplicateur ne dépasse pas ×2 (si la partie n'est pas déjà finie). | Logique — `test_boss_rage.gd` |

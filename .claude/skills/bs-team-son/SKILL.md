@@ -8,7 +8,7 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 
 # Équipe Sound Design — Best Slayer
 
-Orchestre des sous-agents pour associer des sons aux événements du jeu avec la banque disponible. Réponds en français. Aucun commit sans demande explicite. Les choix esthétiques sont à Juan David.
+Orchestre des sous-agents pour associer des sons aux événements du jeu avec la banque disponible. Les choix esthétiques sont à Juan David.
 
 Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le.
 
@@ -41,7 +41,4 @@ Présente la matrice événements/sons à Juan David avec une proposition de map
 - Portes de `bs-studio` : G2 performance (48 voix, mémoire audio sous 40 Mo), G3 accessibilité (chaque information sonore importante a aussi un signal visuel), G5 si `audio.json` change.
 
 ## Rapport final
-Sons câblés (événement → fichier), manques restants à créer ou acheter, fichiers modifiés, vérifications réellement effectuées, points à valider à l'oreille, commande ou scène pour reproduire le test.
-
-## Suite
-Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.
+Rapport standard de `bs-studio` (section 6), avec les sons câblés (événement → fichier), les manques restants à créer ou acheter et les points à valider à l'oreille.

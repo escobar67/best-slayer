@@ -1,14 +1,13 @@
-# Règles de travail communes — Claude et Codex (Best Slayer)
+# Règles de travail (Best Slayer)
 
-> Ce fichier est lu par Codex (`AGENTS.md`) et pointé par `CLAUDE.md` pour Claude.
-> **Les deux outils suivent exactement les mêmes règles.** Juan David passe de l'un à l'autre
-> (limite de crédits, préférence) : le jeu doit toujours avancer dans la même direction, sans écrasement.
+> Pointé par `CLAUDE.md`. Claude est le seul outil de développement actif (Codex n'est plus utilisé).
+> Le jeu doit toujours avancer dans la même direction, sans écrasement.
 
 ## 1. Une seule version de référence : `main`
 - `main` est TOUJOURS la version la plus avancée du jeu (héros, modèles, forge, augments, arène, HUD…).
 - Tout le monde part de `main`, jamais d'une vieille branche, jamais d'une copie locale ancienne.
 - Début de session : `git fetch origin`, puis `git checkout main && git pull`, puis créer sa branche
-  (`claude/<date>-<sujet>` ou `codex/<date>-<sujet>`).
+  (`claude/<date>-<sujet>`).
 - Fin de session (tests verts) : fusionner dans `main` et pousser. Une branche qui reste ouverte des jours
   est ce qui a causé la divergence du 2026-11-11 (plus de 40 conflits) : à éviter absolument.
 
@@ -56,7 +55,7 @@ la réservation n'était écrite que dans le `HANDOFF.md` d'une branche, invisib
   titre commence par `[En cours]` et nomme la tâche (ex. `[En cours] hud-006 écrans de fin`). La PR brouillon est le
   registre visible par tous ; on retire `[En cours]` et le statut brouillon à la livraison.
 - **Avant de choisir une tâche, lire ce qui n'est pas encore dans `main`** :
-  `gh pr list --state open` (titre + branche), `git ls-remote --heads origin` (branches `claude/*` et `codex/*` récentes),
+  `gh pr list --state open` (titre + branche), `git ls-remote --heads origin` (branches `claude/*` récentes),
   et le `HANDOFF.md` de chaque PR ouverte (`git show origin/<branche>:production/HANDOFF.md`). Une story, un système ou un
   fichier déjà présent dans une PR ouverte est **pris** : ne pas le refaire, choisir autre chose.
 - **Partir du travail le plus récent.** S'il existe des PR ouvertes de Claude (`claude/*`) dont la suite de tests est

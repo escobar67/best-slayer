@@ -4,6 +4,7 @@ description: "Porte d'entrée du studio Best Slayer : lance le workflow complet 
 argument-hint: "[avance | sujet | aide]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion, Skill
+disable-model-invocation: true
 ---
 
 # /claude-code-game-studios — porte d'entrée du studio

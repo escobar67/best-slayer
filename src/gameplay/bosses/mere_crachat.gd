@@ -1,138 +1,357 @@
 extends "res://src/gameplay/bosses/boss_base.gd"
-## Boss « La Mère-Crachat » (GDD Boss scriptés) — cuve vivante qui crache de la faille, garde ses distances.
-##  - Pluie d'orbes : cercles verts au sol, puis les orbes tombent dedans.
-##  - Orbe géant : lent, lourd ; il faut le FRAPPER 3 FOIS (combo ou lame) pour le renvoyer → gros dégâts
-##    et gros déséquilibre pour elle.
-##  - Spirale : gerbe d'orbes qui tourne, avec des trous réguliers — dashe à travers.
-## Phase 2 à 50 % : pluie plus dense, deux orbes géants d'affilée.
+## Boss « La Mère-Crachat » (GDD Boss scriptés, refonte 2026-11-18) : « elle noie l'arène ».
+##  - Mortier (`mortar`) : cercles verts, les crachats retombent en cloche et laissent des flaques d'acide.
+##  - Jet sous pression (`jet`) : un jet continu balaie un arc ; elle ne peut pas se tourner → la contourner.
+##  - Couvée (`brood`) : pond des œufs qui éclosent en Tireurs s'ils ne sont pas cassés ; un œuf brisé la déséquilibre.
+##  - Gorgée (`gulp`, phase 2) : aspire les héros, ravale toutes les flaques et les recrache en gros orbes ; gueule
+##    ouverte, les coups venus de face font plus mal.
+## Phase 2 à 50 % : mortier plus dense, bond entre trois positions après chaque attaque.
+## Toutes les valeurs viennent de `bosses.json > mere_crachat`.
 
+const BossZones := preload("res://src/gameplay/bosses/boss_zones.gd")
 const ProjectileScript := preload("res://src/gameplay/enemies/projectile.gd")
+const EggScript := preload("res://src/gameplay/bosses/boss_egg.gd")
+const GREEN := Color(0.45, 1.0, 0.35, 0.30)
+const PUDDLE_COLOR := Color(0.12, 0.42, 0.12)
 
-var _spiral_angle := 0.0
-var _spiral_timer := 0.0
-var _gap_index := 0
-var _pending_orb := -1.0
+var _marks: Array = []
+var _spots: Array[Vector3] = []
+var _pending: Array = []      # crachats en vol : {"t": secondes restantes, "at": position}
+var _bursts: Array = []       # zones d'impact annoncées du mortier en cours
+var _puddles: Array = []
+var _eggs: Array = []
+# Jet
+var _jet_dir := Vector3.FORWARD
+var _jet_side := 1.0
+var _jet_time := 0.0
+var _jet_tick := 0.0
+var _beam: MeshInstance3D
+# Gorgée
+var _gulp_time := 0.0
+var _gulp_orbs := 0
+# Bond de phase 2
+var _hop_left := 0.0
+var _hop_from := Vector3.ZERO
+var _hop_to := Vector3.ZERO
+var _hop_ready := false
+
+
+func _attack_data(id: String) -> Dictionary:
+	return (boss.get("attacks", {}) as Dictionary).get(id, {})
 
 
 func _idle_move(to_player: Vector3, dist: float) -> Vector3:
 	var dir := to_player / maxf(dist, 0.01)
-	if dist < float(boss.get("keep_min", 8.0)):
+	if dist < float(boss.get("keep_min", 9.0)):
 		return -dir * move_speed
-	if dist > float(boss.get("keep_max", 14.0)):
+	if dist > float(boss.get("keep_max", 16.0)):
 		return dir * move_speed
 	return dir.cross(Vector3.UP) * move_speed * 0.6
 
 
 func _on_windup_start(attack_id: String) -> void:
-	if attack_id == "rain" and has_target():
-		var n := int(_attack_cfg.get("count_phase2" if phase >= 2 else "count", 6))
-		var spread := float(_attack_cfg.get("spread", 6.0))
-		var center := _player.global_position
-		var rng := Rng.stream("boss")
-		for i in n:
-			var off := Vector3.ZERO
-			if i > 0:
-				var a := rng.range_f(0.0, TAU)
-				off = Vector3(cos(a), 0.0, sin(a)) * rng.range_f(1.0, spread)
-			var zone := HazardScript.new() as Node3D
-			zone.set("radius", float(_attack_cfg.get("radius", 1.6)))
-			zone.set("warn_time", _windup)
-			zone.set("burst_damage", boss_damage(float(_attack_cfg.get("damage", 20.0))))
-			zone.set("damage_type", "faille")
-			zone.set("color", Color(0.45, 1.0, 0.35))
-			get_parent().add_child(zone)
-			var p := center + off
-			zone.global_position = Vector3(p.x, 0.05, p.z)
+	BossZones.free_marks(_marks)
+	_spots.clear()
+	_bursts.clear()
+	_hop_ready = true
+	var rng := Rng.stream("boss")
+	match attack_id:
+		"mortar":
+			var count := int(_attack_cfg.get("count_phase2" if phase >= 2 else "count", 5))
+			var center := _player.global_position if has_target() else global_position + forward() * 8.0
+			for i in count:
+				var off := Vector3.ZERO
+				if i > 0:
+					var a := rng.range_f(0.0, TAU)
+					off = Vector3(cos(a), 0.0, sin(a)) * rng.range_f(float(_attack_cfg.get("spread_min", 2.0)),
+							float(_attack_cfg.get("spread", 7.0)))
+				var limit := arena_edge - float(_attack_cfg.get("radius", 2.2))
+				var spot := Vector3(clampf(center.x + off.x, -limit, limit), 0.0, clampf(center.z + off.z, -limit, limit))
+				_spots.append(spot)
+				_bursts.append(_zone(spot, {"warn_time": _windup + float(_attack_cfg.get("flight", 0.5)),
+						"burst_damage": boss_damage(float(_attack_cfg.get("damage", 22.0)))}))
+		"jet":
+			var to_target := player_offset().normalized() if has_target() else forward()
+			_jet_side = BossZones.sweep_side(forward(), to_target)
+			# Le balayage part de l'autre côté de la cible et la traverse à mi-course
+			_jet_dir = to_target.rotated(Vector3.UP, -deg_to_rad(float(_attack_cfg.get("arc_deg", 100.0))) * 0.5 * _jet_side)
+			var a0 := atan2(_jet_dir.z, _jet_dir.x)
+			var arc := deg_to_rad(float(_attack_cfg.get("arc_deg", 100.0)))
+			_marks.append(BossZones.mark_sector(get_parent(), global_position, a0 - arc if _jet_side > 0.0 else a0, arc,
+					float(_attack_cfg.get("start", 2.4)), float(_attack_cfg.get("length", 16.0)), Color(GREEN, 0.16)))
+			_marks.append(BossZones.mark_corridor(get_parent(), global_position, _jet_dir,
+					float(_attack_cfg.get("length", 16.0)), float(_attack_cfg.get("width", 1.6)), GREEN))
+		"brood":
+			var count := int(_attack_cfg.get("eggs", 3))
+			var start := rng.range_f(0.0, TAU)
+			for dir: Vector3 in BossZones.star_dirs(start, count):
+				var spot := global_position + dir * float(_attack_cfg.get("ring", 4.5))
+				spot.y = 0.0
+				_spots.append(spot)
+				_marks.append(BossZones.mark_sector(get_parent(), spot, 0.0, TAU, 0.0,
+						float(_attack_cfg.get("egg_radius", 0.6)) * 2.0, GREEN))
+		"gulp":
+			var reach := float(_attack_cfg.get("pull_radius", 16.0))
+			_marks.append(BossZones.mark_sector(get_parent(), global_position, 0.0, TAU, reach - 0.7, reach, GREEN))
 
 
 func _windup_visual(t: float, delta: float, to_player: Vector3) -> void:
-	face(to_player, delta)
-	match _attack:
-		"giant_orb":
-			body.scale = Vector3.ONE * (1.0 + 0.25 * t)
-		"spiral":
-			body.rotation.y += delta * 10.0 * t
+	face(_jet_dir if _attack == "jet" else to_player, delta * (3.0 if _attack == "jet" else 1.0))
+	for mark: MeshInstance3D in _marks:
+		if _attack == "gulp":   # l'anneau se resserre sur elle
+			mark.scale = Vector3.ONE * lerpf(1.0, 0.25, t)
+		elif mark != _marks[0] or _attack != "jet":
+			BossZones.set_alpha(mark, lerpf(0.30, 0.62, t))
 
 
 func _on_release(attack_id: String) -> bool:
 	match attack_id:
-		"giant_orb":
-			_fire_giant()
-			if phase >= 2:
-				_pending_orb = _second_orb_windup()
-				Audio.play("telegraph", global_position)
-		"spiral":
-			_spiral_timer = 0.0
-			_gap_index = 0
+		"mortar":
+			for spot: Vector3 in _spots:
+				_pending.append({"t": float(_attack_cfg.get("flight", 0.5)), "at": spot})
+				_lob(spot, float(_attack_cfg.get("flight", 0.5)))
+			Audio.play("explosion", global_position)
+		"jet":
+			_jet_time = 0.0
+			_jet_tick = 0.0
+			BossZones.free_marks(_marks)
+			_beam = BossZones.mark_corridor(get_parent(), global_position, _jet_dir, float(_attack_cfg.get("length", 16.0)),
+					float(_attack_cfg.get("width", 1.6)), Color(GREEN, 0.75))
+			return true
+		"brood":
+			BossZones.free_marks(_marks)
+			for spot: Vector3 in _spots:
+				_lay_egg(spot)
+		"gulp":
+			BossZones.free_marks(_marks)
+			_gulp_time = 0.0
+			var swallowed := 0
+			for puddle: Variant in _puddles:
+				if is_instance_valid(puddle):
+					swallowed += 1
+					(puddle as Node).queue_free()
+			_puddles.clear()
+			_pending.clear()
+			_gulp_orbs = BossZones.gulp_orbs(swallowed, int(_attack_cfg.get("puddles_per_orb", 3)),
+					int(_attack_cfg.get("orbs_min", 1)), int(_attack_cfg.get("orbs_max", 4)))
 			return true
 	return false
 
 
 func _active_tick(delta: float) -> Vector3:
-	# Spirale
-	_spiral_timer -= delta
-	if _spiral_timer <= 0.0:
-		_spiral_timer = float(_attack_cfg.get("interval", 0.12))
-		var dirs := int(_attack_cfg.get("directions", 8))
-		var gap := int(_attack_cfg.get("gap", 2))
-		_spiral_angle += deg_to_rad(float(_attack_cfg.get("turn_deg", 11.0)))
-		for i in dirs:
-			# Des trous réguliers qui tournent : on peut passer
-			if (i - _gap_index + dirs) % dirs < gap:
-				continue
-			var a := _spiral_angle + TAU * float(i) / float(dirs)
-			_shoot(Vector3(cos(a), 0.0, sin(a)), float(_attack_cfg.get("speed", 9.0)),
-				boss_damage(float(_attack_cfg.get("damage", 12.0))), 0.28, 1, 0.0, 3.0)
-		_gap_index = (_gap_index + 1) % dirs
-	body.rotation.y += delta * 6.0
-	if _state_time >= float(_attack_cfg.get("duration", 1.6)):
-		finish_active()
+	match _attack:
+		"jet":
+			_tick_jet(delta)
+		"gulp":
+			_tick_gulp(delta)
 	return Vector3.ZERO
 
 
 func _boss_tick(delta: float) -> void:
-	if _pending_orb >= 0.0:
-		_pending_orb -= delta
-		if _pending_orb >= 0.0:
-			var progress := 1.0 - _pending_orb / _second_orb_windup()
-			body.scale = Vector3.ONE * (1.0 + 0.25 * progress)
-		else:
-			body.scale = Vector3.ONE
-			_fire_giant()
+	# Crachats en vol → flaques (elles survivent à l'Étourdi, le plafond retire les plus vieilles)
+	for shot: Dictionary in _pending.duplicate():
+		shot["t"] = float(shot["t"]) - delta
+		if float(shot["t"]) <= 0.0:
+			_pending.erase(shot)
+			_add_puddle(shot["at"])
+	# Bond entre trois positions (phase 2), une fois par attaque, pendant la récupération
+	if _hop_left > 0.0:
+		_hop_left = maxf(_hop_left - delta, 0.0)
+		var k := 1.0 - _hop_left / float(boss.get("hop_time", 0.8))
+		global_position = _hop_from.lerp(_hop_to, k) + Vector3(0.0, sin(k * PI) * float(boss.get("hop_height", 2.5)), 0.0)
+	elif phase >= 2 and state == State.RECOVER and _hop_ready and has_target():
+		_hop_ready = false
+		_hop_from = global_position
+		_hop_to = _far_point()
+		_hop_left = float(boss.get("hop_time", 0.8))
 
 
-func _second_orb_windup() -> float:
-	return maxf(float(_attack_cfg.get("second_delay", 0.6)),
-			float(GameData.get_domain("bosses").get("min_telegraph", 0.5)))
+## Gueule ouverte pendant la Gorgée : les coups venus de face font plus mal.
+func incoming_multiplier(packet: RefCounted) -> float:
+	var mult := super.incoming_multiplier(packet)
+	if _attack == "gulp" and state == State.ACTIVE:
+		var from: Vector3 = packet.origin - global_position
+		from.y = 0.0
+		if from.length() > 0.01 and forward().dot(from.normalized()) > 0.0:
+			mult *= float(_attack_data("gulp").get("front_mult", 2.0))
+	return mult
 
 
-func _fire_giant() -> void:
-	var giant: Dictionary = (boss.get("attacks", {}) as Dictionary).get("giant_orb", {})
-	var dir := player_offset().normalized() if has_target() else forward()
-	_shoot(dir, float(giant.get("speed", 7.0)), boss_damage(float(giant.get("damage", 40.0))),
-		float(giant.get("size", 0.9)), int(giant.get("hits_to_reflect", 3)), float(giant.get("reflect_damage", 150.0)),
-		float(giant.get("lifetime", 7.0)))
-	Audio.play("explosion", global_position)
-	add_shake_to_heroes(0.3)
+func _cleanup_effects() -> void:
+	BossZones.free_marks(_marks)
+	if is_instance_valid(_beam):
+		_beam.queue_free()
+	_beam = null
+	# Interrompue avant d'avoir craché (étourdie, changement de phase) : les impacts annoncés n'ont pas lieu
+	if state == State.WINDUP:
+		_free_bursts()
+	# Bond interrompu : elle retombe à l'arrivée, jamais figée en l'air
+	if _hop_left > 0.0:
+		global_position = Vector3(_hop_to.x, _hop_from.y, _hop_to.z)
+	_hop_left = 0.0
 
 
-func _shoot(dir: Vector3, speed: float, dmg: float, size: float, hits: int, reflect_dmg: float, life: float) -> void:
+func _free_bursts() -> void:
+	for zone: Variant in _bursts:
+		if is_instance_valid(zone):
+			(zone as Node).queue_free()
+	_bursts.clear()
+
+
+func _on_death(_killed_by_hero: bool) -> void:
+	for node: Variant in _puddles + _eggs:
+		if is_instance_valid(node):
+			(node as Node).queue_free()
+	_puddles.clear()
+	_eggs.clear()
+	_pending.clear()
+	_free_bursts()
+
+
+# --- Mortier et flaques -------------------------------------------------------------------------------
+
+func _zone(at: Vector3, values: Dictionary) -> Node3D:
+	var zone := HazardScript.new() as Node3D
+	zone.set("radius", float(_attack_data("mortar").get("radius", 2.2)))
+	zone.set("damage_type", "faille")
+	zone.set("color", Color(0.45, 1.0, 0.35))
+	for key: String in values:
+		zone.set(key, values[key])
+	get_parent().add_child(zone)
+	zone.global_position = Vector3(at.x, 0.05, at.z)
+	return zone
+
+
+func _add_puddle(at: Vector3) -> void:
+	var cfg := _attack_data("mortar")
+	_puddles = _puddles.filter(func(p: Variant) -> bool: return is_instance_valid(p))
+	while _puddles.size() >= int(cfg.get("puddles_max", 10)):
+		(_puddles.pop_front() as Node).queue_free()
+	# Flaque plus sombre que l'annonce d'impact : dix flaques ne doivent pas masquer le sol ni les télégraphes
+	_puddles.append(_zone(at, {"color": PUDDLE_COLOR, "active_alpha": float(cfg.get("puddle_alpha", 0.4)),
+			"radius": float(cfg.get("puddle_radius", cfg.get("radius", 2.2))), "warn_time": 0.0, "burst_damage": 0.0,
+			"duration": float(cfg.get("puddle_time", 6.0)),
+			"dps": boss_damage(float(cfg.get("puddle_dps", 10.0))), "tick_interval": float(cfg.get("puddle_tick", 0.5))}))
+
+
+## Nombre de flaques au sol (tests, Gorgée).
+func puddle_count() -> int:
+	return _puddles.filter(func(p: Variant) -> bool: return is_instance_valid(p)).size()
+
+
+## Crachat qui retombe en cloche sur `at` (visuel local).
+func _lob(at: Vector3, flight: float) -> void:
+	var ball := SphereMesh.new()
+	ball.radius = 0.45
+	ball.height = 0.9
+	var glob := BossZones.primitive(ball, Color(0.45, 1.0, 0.35), 2.0)
+	get_parent().add_child(glob)
+	var from := global_position + Vector3(0.0, 2.6, 0.0) + forward() * 2.4
+	glob.global_position = from
+	var tween := glob.create_tween()
+	tween.tween_method(func(k: float) -> void:
+		glob.global_position = from.lerp(at, k) + Vector3(0.0, sin(k * PI) * 6.0, 0.0), 0.0, 1.0, flight)
+	tween.tween_callback(glob.queue_free)
+
+
+# --- Jet sous pression --------------------------------------------------------------------------------
+
+func _tick_jet(delta: float) -> void:
+	var sweep := float(_attack_cfg.get("sweep_time", 2.2))
+	_jet_time += delta
+	var dir := BossZones.sweep_dir(_jet_dir, float(_attack_cfg.get("arc_deg", 100.0)), _jet_side, _jet_time / sweep)
+	body.rotation.y = atan2(-dir.x, -dir.z)
+	var length := float(_attack_cfg.get("length", 16.0))
+	if is_instance_valid(_beam):
+		_beam.global_position = Vector3(global_position.x, BossZones.MARK_HEIGHT, global_position.z) + dir * length * 0.5
+		_beam.rotation.y = atan2(-dir.x, -dir.z)
+	_jet_tick -= delta
+	if _jet_tick <= 0.0:
+		_jet_tick = float(_attack_cfg.get("tick", 0.25))
+		for hero: Node3D in living_heroes():
+			if BossZones.in_corridor(hero.global_position, global_position, dir, length, float(_attack_cfg.get("width", 1.6)) * 0.5):
+				Combat.hit(hero, boss_damage(float(_attack_cfg.get("dps", 56.0))) * _jet_tick, global_position, 0.0,
+						enemy_opts({"type": "faille", "area": true, "soft": true, "tag": "jet"}))
+	if _jet_time >= sweep:
+		if is_instance_valid(_beam):
+			_beam.queue_free()
+		_beam = null
+		finish_active()
+
+
+# --- Couvée -------------------------------------------------------------------------------------------
+
+func _lay_egg(at: Vector3) -> void:
+	var egg := EggScript.new() as Node3D
+	egg.call("setup", _attack_cfg, BossZones.prop(boss, "egg", func() -> Node3D:
+		var ball := SphereMesh.new()
+		ball.radius = 0.6
+		ball.height = 1.3
+		var node := BossZones.primitive(ball, Color(0.55, 0.32, 0.20))
+		node.position.y = 0.65
+		return node))
+	get_parent().add_child(egg)
+	egg.global_position = at
+	egg.connect("broken", _on_egg_broken)
+	egg.connect("hatched", _on_egg_hatched)
+	_eggs.append(egg)
+
+
+func _on_egg_broken(egg: Node3D) -> void:
+	_eggs.erase(egg)
+	Fx.ring(get_parent(), egg.global_position, 1.6, Color(0.45, 1.0, 0.35, 0.9))
+	add_stagger(float(_attack_data("brood").get("egg_stagger", 20.0)))
+
+
+func _on_egg_hatched(egg: Node3D) -> void:
+	_eggs.erase(egg)
+	if not is_dead and get_parent().has_method("spawn_boss_add"):
+		get_parent().call("spawn_boss_add", str(_attack_data("brood").get("hatch_type", "tireur")), egg.global_position)
+
+
+# --- Gorgée -------------------------------------------------------------------------------------------
+
+func _tick_gulp(delta: float) -> void:
+	_gulp_time += delta
+	var keep := float(_attack_cfg.get("pull_stop", 4.0))
+	for hero: Node3D in living_heroes():
+		var to := global_position - hero.global_position
+		to.y = 0.0
+		if to.length() > keep and to.length() <= float(_attack_cfg.get("pull_radius", 16.0)) and hero is CharacterBody3D:
+			(hero as CharacterBody3D).move_and_collide(to.normalized() * float(_attack_cfg.get("pull_speed", 6.0)) * delta)
+	if _gulp_time >= float(_attack_cfg.get("pull_time", 2.0)):
+		var aim := player_offset().normalized() if has_target() else forward()
+		var spread := deg_to_rad(float(_attack_cfg.get("fan_deg", 24.0)))
+		for i in _gulp_orbs:
+			var dir := aim.rotated(Vector3.UP, spread * (float(i) - float(_gulp_orbs - 1) * 0.5))
+			_shoot(dir, float(_attack_cfg.get("orb_speed", 7.0)), boss_damage(float(_attack_cfg.get("orb_damage", 36.0))),
+					float(_attack_cfg.get("orb_size", 0.9)), float(_attack_cfg.get("orb_life", 6.0)))
+		Audio.play("explosion", global_position)
+		add_shake_to_heroes(0.4)
+		finish_active()
+
+
+func _shoot(dir: Vector3, speed: float, dmg: float, size: float, life: float) -> void:
 	var orb := ProjectileScript.new() as Node3D
 	orb.set("direction", dir)
 	orb.set("speed", speed)
 	orb.set("damage", dmg)
 	orb.set("damage_type", "faille")
 	orb.set("size", size)
-	orb.set("hits_to_reflect", hits)
-	orb.set("reflect_damage", reflect_dmg)
-	if hits > 1:
-		orb.set("reflect_target", self)
 	orb.set("lifetime", life)
-	orb.set("knockback_on_player", 9.0 if size > 0.5 else 4.0)
+	orb.set("knockback_on_player", float(_attack_data("gulp").get("knockback", 9.0)))
 	get_parent().add_child(orb)
-	orb.global_position = global_position + Vector3(0.0, 1.6, 0.0) + dir * 2.4
+	orb.global_position = global_position + Vector3(0.0, 1.8, 0.0) + dir * 3.2
 
 
-func _cleanup_effects() -> void:
-	_pending_orb = -1.0
-	body.scale = Vector3.ONE
+## Point de repli le plus loin de la cible parmi les positions de bond (cercle autour du centre de l'arène).
+func _far_point() -> Vector3:
+	var best := global_position
+	var best_dist := -1.0
+	for dir: Vector3 in BossZones.star_dirs(deg_to_rad(float(boss.get("hop_start_deg", 90.0))), int(boss.get("hop_points", 3))):
+		var point := dir * float(boss.get("hop_radius", 12.0))
+		var d := point.distance_to(_player.global_position) if has_target() else 0.0
+		if d > best_dist:
+			best_dist = d
+			best = point
+	return Vector3(best.x, global_position.y, best.z)

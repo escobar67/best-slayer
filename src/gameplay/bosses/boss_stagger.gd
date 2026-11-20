@@ -96,6 +96,19 @@ func add_hit(tag: String, from_back: bool = false) -> bool:
 	return false
 
 
+## Ajoute un gain direct (œuf brisé…). Compte comme un coup pour le délai de décroissance.
+## Renvoie true si la jauge vient de se remplir (début de l'Étourdi).
+func add_amount(amount: float) -> bool:
+	if is_stunned() or amount <= 0.0:
+		return false
+	_ticks_since_hit = 0
+	value = minf(value + amount, threshold)
+	if value >= threshold:
+		stun_left = stun_ticks
+		return true
+	return false
+
+
 ## Avance d'un tick. Renvoie true au tick où l'Étourdi se termine (la jauge revient alors à 0).
 func tick(allow_decay := true) -> bool:
 	if is_stunned():

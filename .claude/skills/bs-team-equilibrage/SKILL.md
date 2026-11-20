@@ -8,7 +8,7 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 
 # Équipe Équilibrage — Best Slayer
 
-Orchestre des sous-agents pour diagnostiquer et ajuster l'équilibrage. Réponds en français. Les chiffres se décident avec Juan David ; tu proposes, il tranche. Aucun commit sans demande explicite.
+Orchestre des sous-agents pour diagnostiquer et ajuster l'équilibrage. Les chiffres se décident avec Juan David ; tu proposes, il tranche.
 
 Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le. Monnaies, artisanat, méta-progression, mutateurs et événements relèvent de `bs-team-economie-meta`.
 
@@ -37,7 +37,4 @@ Applique uniquement le jeu de changements approuvé, demande « puis-je écrire 
 Relance les tests d'équilibrage et les tests unitaires du système. Confirme que les valeurs sont dans les cibles. Si une cible était fausse (ex. plage de test trop étroite), signale-le plutôt que d'élargir silencieusement la plage. Portes de `bs-studio` : G1 `lead-programmer` si une formule change, G5 `data_version`, G6 `creative-director` si un changement touche l'identité d'un héros ou d'un objet.
 
 ## Rapport final
-Tableau avant/après, fichiers et clés modifiés, `data_version`, résultats réels des tests, points laissés à valider en jeu (ressenti), et suggestion d'un test d'équilibrage à ajouter si une régression est possible.
-
-## Suite
-Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.
+Rapport standard de `bs-studio` (section 6), avec le tableau avant/après, `data_version` et, si une régression est possible, un test d'équilibrage à ajouter.

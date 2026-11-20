@@ -469,7 +469,7 @@ def finish(B, rig, clips, out_path):
     bpy.context.view_layer.objects.active = B.parts[0]
     bpy.ops.object.join()
     body = bpy.context.view_layer.objects.active
-    body.name = "enm_%s" % B.id
+    body.name = "%s_%s" % (getattr(B, "prefix", "enm"), B.id)   # les boss (build_bosses.py) posent prefix = "bos"
     body.data.name = body.name
     # normales : lisses, arêtes vives au-delà de 40°
     body.data.shade_smooth()
@@ -480,7 +480,8 @@ def finish(B, rig, clips, out_path):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.004, scale_to_bounds=False)
     bpy.ops.object.mode_set(mode="OBJECT")
-    image = bpy.data.images.new("%s_peint" % B.id, TEX, TEX, alpha=False)
+    tex_size = getattr(B, "tex", TEX)
+    image = bpy.data.images.new("%s_peint" % B.id, tex_size, tex_size, alpha=False)
     for slot in body.material_slots:
         kind = slot.material.name[2:].split(".")[0]
         bake_material(slot.material, kind, image, B.glow_color)
@@ -507,14 +508,17 @@ def finish(B, rig, clips, out_path):
     lb = lueur.node_tree.nodes["Principled BSDF"]
     lb.inputs["Base Color"].default_value = srgb(B.glow_color)
     lb.inputs["Emission Color"].default_value = srgb(B.glow_color)
-    lb.inputs["Emission Strength"].default_value = 3.0
+    lb.inputs["Emission Strength"].default_value = getattr(B, "glow_strength", 3.0)
     remap = [1 if s.material.name.startswith("k_glow") else 0 for s in body.material_slots]
-    for p in body.data.polygons:
-        p.material_index = remap[p.material_index]
+    # materials.clear() remet l'indice de toutes les faces à 0 (bpy 5.x) : on note les indices voulus avant de vider,
+    # on les repose après. Sans cela le matériau « lueur » n'a aucune face et l'export glTF le supprime.
+    wanted = [remap[p.material_index] for p in body.data.polygons]
     body.data.materials.clear()
     body.data.materials.append(peint)
     if 1 in remap:
         body.data.materials.append(lueur)
+    for p, index in zip(body.data.polygons, wanted):
+        p.material_index = index
     # squelette
     body.parent = rig
     mod = body.modifiers.new("Armature", "ARMATURE")
@@ -523,8 +527,8 @@ def finish(B, rig, clips, out_path):
     dims = body.dimensions
     print("STATS %s tris=%d taille x=%.2f y=%.2f z=%.2f os=%d" % (B.id, tris, dims.x, dims.y, dims.z,
                                                                   len(rig.data.bones)))
-    if tris > MAX_TRIS:
-        print("ATTENTION budget dépassé :", tris, ">", MAX_TRIS)
+    if tris > getattr(B, "max_tris", MAX_TRIS):
+        print("ATTENTION budget dépassé :", tris, ">", getattr(B, "max_tris", MAX_TRIS))
     bpy.ops.object.select_all(action="DESELECT")
     body.select_set(True)
     rig.select_set(True)

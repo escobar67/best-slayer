@@ -8,7 +8,7 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 
 # Équipe Augments — Best Slayer
 
-Orchestre des sous-agents pour créer un augment. Réponds en français. Décisions de design pour Juan David à chaque pause ; aucun commit sans demande explicite.
+Orchestre des sous-agents pour créer un augment. Décisions de design pour Juan David à chaque pause ; aucun commit sans demande explicite.
 
 Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le.
 
@@ -38,7 +38,4 @@ Distingue toujours ce qui est validé, ce qui est implémenté et ce qui reste u
 Tests GdUnit4 de logique (budget, garde-fou, déterminisme par graine), test d'intégration avec l'objet/la pièce visée, scénario en jeu depuis la caméra de jeu avec plusieurs ennemis. Puis propose un passage de `bs-team-equilibrage` si le DPS simulé monte. Portes de `bs-studio` : G1 `lead-programmer` (`/code-review`), G4 aucun joueur unique supposé, G5 `data_version`.
 
 ## Rapport final
-Fichiers et clés modifiés, `data_version`, résultats réels des tests, points à valider au ressenti, commande ou scène pour reproduire.
-
-## Suite
-Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.
+Rapport standard de `bs-studio` (section 6), avec les clés modifiées et `data_version`.

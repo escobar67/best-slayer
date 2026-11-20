@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" path="res://src/ui/health_bar_3d.tscn" id="2"]
 
 [sub_resource type="BoxShape3D" id="shape"]
-size = Vector3(4.0, 5.5, 2.8)
+size = Vector3(4.6, 6.0, 4.4)
 
 [sub_resource type="CylinderMesh" id="plinth"]
 top_radius = 2.16

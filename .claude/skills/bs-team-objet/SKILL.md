@@ -8,7 +8,7 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Agent, AskUserQuestion
 
 # Équipe Objets — Best Slayer
 
-Orchestre des sous-agents pour livrer un objet complet. Réponds en français. Décisions pour Juan David à chaque pause ; aucun commit sans demande explicite.
+Orchestre des sous-agents pour livrer un objet complet. Décisions pour Juan David à chaque pause ; aucun commit sans demande explicite.
 
 Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et applique-le.
 
@@ -36,7 +36,4 @@ Rareté, effet, coût en points avec le calcul détaillé, interaction avec les 
 Tests GdUnit4 : budget du catalogue, empilement, déterminisme des offres par graine, effet sur événement. Scénario en jeu : obtenir l'objet, vérifier l'effet en combat à plusieurs ennemis. Propose ensuite `bs-team-equilibrage` (le DPS simulé peut dériver, voir les recalages de PV de boss passés). Portes de `bs-studio` : G1 `lead-programmer` relit l'effet (`/code-review`), G4 aucun joueur unique supposé, G5 `data_version`, G7 story (`/story-done`).
 
 ## Rapport final
-Objet créé (rareté, points), fichiers et clés touchés, `data_version`, résultats réels des tests, points à valider au ressenti, commande ou scène pour reproduire.
-
-## Suite
-Livre via `bs-livraison` (branche, commits, PR, HANDOFF), puis propose la prochaine étape logique en une ligne.
+Rapport standard de `bs-studio` (section 6), avec l'objet créé (rareté, points), les clés touchées et `data_version`.

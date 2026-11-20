@@ -193,6 +193,75 @@
   Attention outils : `/mnt/user-data/outputs` se synchronise avec retard, envoyer les fichiers sous un nom neuf et
   comparer les pixels (les PNG sont réencodés au transfert).
 
+- 2026-11-18 (Claude, même branche `claude/2026-11-18-modeles-boss`, PR #44) : **refonte complète des quatre boss**
+  à la demande de Juan David (« Les boss sont encore trop simplistes, redesign-les complètement, attaques etc. »).
+  Ses réponses : rester sur la direction visuelle du jeu (pas de panthéon ni d'histoire imposée), tout réinventer
+  côté attaques, les quatre d'un coup. Les identifiants et les noms sont conservés. Cette entrée **remplace** les
+  modèles, les attaques et les sons décrits dans l'entrée suivante (même PR) ; `boss_model.gd`, l'outil de capture et
+  le correctif de `finish()` restent valables.
+  - Modèles : `tools/blender/build_bosses.py` appelle `boss_contremaitre.py`, `boss_mere_crachat.py`,
+    `boss_grand_recycleur.py`, `boss_astrarique.py` (+ `boss_astrarique_base.py`) ; formes dans `boss_forge.py`,
+    accessoires dans `boss_props.py`. Sortie : `assets/models/bosses/bos_<id>_rig.glb` (Contremaître 15 348
+    triangles, Mère-Crachat 12 706, Grand Recycleur 14 816, Astrarique 11 174) et
+    `assets/models/bosses/props/bos_prop_{hook,egg,cube,saw,weight}.glb`. Boss 3 à 5 fois plus grands qu'un héros
+    (`model.scale`), collisions des scènes `.tscn` agrandies.
+  - Attaques (toutes nouvelles, anciennes supprimées) : Contremaître `hook`, `pilon`, `chain`, `furnace` ;
+    Mère-Crachat `mortar`, `jet`, `brood`, `gulp` ; Grand Recycleur `claws`, `press`, `cubes`, `saws`, `magnet`,
+    `meltdown` ; Astrarique `orbits`, `pendulum`, `alignment`, `dial`. Scripts réécrits dans
+    `src/gameplay/bosses/<id>.gd` ; nouveaux `boss_zones.gd` (géométrie des zones, marques au sol) et `boss_egg.gd`
+    (œufs et cubes destructibles, jamais comptés comme éliminations) ; `boss_base.gd` > `add_stagger()`.
+    Valeurs dans `bosses.json`, `data_version` 20 → 21. Les PV et les durées de combat ne changent pas.
+  - Sons : `tools/audio/gen_boss_sfx.py` régénéré, 60 WAV et 60 événements `bos_*` (anciens sons retirés).
+    **Toujours non écoutés.**
+  - Tests : `tests/unit/bosses/boss_zones_test.gd`, `tests/integration/bosses/boss_new_attacks_test.gd` (26) ; tests des
+    anciennes attaques (orbe géant renvoyé, marteau, morsure) retirés ou portés.
+  - GDD : `design/gdd/boss-scriptes.md` (tableaux des 4 boss, CA-06 à CA-08, § Modèles). Brief :
+    `design/quick-specs/boss-refonte-2026-11-18.md`.
+  - À valider par Juan David : difficulté des nouvelles attaques manette en main (valeurs posées par calcul), sons,
+    Astrarique dans sa propre arène, taille des cubes du Recycleur près de la caméra.
+  - Relecture indépendante (`lead-programmer`, lecture seule) : aucun bloquant ; corrigés ensuite : impacts de
+    mortier annulés si elle est interrompue pendant la préparation, bond interrompu qui la laissait en l'air, cubes
+    et flaques bornés à l'arène, dernier balayage du Pendule visible, Pendule qui se termine sans cible, œuf brisé qui
+    retarde la baisse de la jauge (`boss_stagger.gd` > `add_amount()`), reculs passés dans `bosses.json`. Ajouts après
+    capture en jeu : flaques plus petites, sombres et translucides (`hazard.gd` > `active_alpha`), Contremaître 2,2
+    fois plus rapide au-delà de 15 m (aucune de ses attaques ne porte plus loin). Non traités, laissés tels quels :
+    renforts de phase 3 du Recycleur sans plafond (comportement d'avant la refonte), scies qui continuent de tourner
+    pendant un étourdissement (voulu), gain `reflect_giant` resté dans les données sans usage.
+  - L'agent `ai-programmer` a refusé d'écrire sans l'accord direct de Juan David : Claude a tout écrit seul.
+
+- 2026-11-18 (Claude, branche `claude/2026-11-18-modeles-boss`, PR #44) : **modèles 3D riggés, animés et sonorisés
+  des quatre boss** à la demande de Juan David (« retravaille les modèles 3D des boss […] avec des animations, sfx et
+  sound design » : la règle « Ne pas toucher » sur `assets/models/` est levée pour le nouveau dossier
+  `assets/models/bosses/`, aucun modèle existant n'est modifié).
+  - Modèles : `tools/blender/build_bosses.py` (réutilise l'atelier de `build_enemies.py`, module `bpy` 5.3 installé
+    par `pip`) → `assets/models/bosses/bos_<id>_rig.glb` (Contremaître 8 990 triangles, Mère-Crachat 8 400,
+    Astrarique 7 322, Grand Recycleur 12 564 ; texture peinte 2048 + matériau lumineux). 12 à 20 clips par boss :
+    `idle`, `move`, `intro`, `windup_<attaque>` et `attack_<attaque>` pour chaque attaque de `bosses.json`, `phase`,
+    `stunned`, `hit`, `death` (+ `recover` pour l'Astrarique ouverte).
+  - En jeu : `src/gameplay/bosses/boss_model.gd` (présentation seule, lit l'état du boss) branché par
+    `boss_base.gd` > `_attach_model()` quand `bosses.json` > `<boss>` > `model` existe. Les formes simples des scènes
+    restent pour le code de jeu mais ne sont plus dessinées (`layers = 0`). Préparation étirée sur la durée réelle,
+    éclat des yeux, de la gueule ou du cœur qui monte (`model.glow`, `glow_boost`), liseré à la couleur du boss,
+    dépouille qui reste 3 s puis s'enfonce. Seul changement de comportement : le boss fait face au héros pendant son
+    entrée en scène (avant, il pouvait la jouer de dos).
+  - Correctif d'atelier au passage : `build_enemies.py` > `finish()` perdait le matériau « lueur » à l'export
+    (`materials.clear()` remet l'indice des faces à 0 sous bpy 5.x). Corrigé pour les boss ; les GLB des ennemis déjà
+    livrés n'ont que le matériau peint (lueur cuite dans la texture, sans émission) tant qu'ils ne sont pas reconstruits.
+  - Sons : `tools/audio/gen_boss_sfx.py` (synthèse numpy/scipy, aucun échantillon tiers) → 52 WAV
+    `assets/audio/sfx/bos_<id>_<clip>_1.wav` et 52 événements `bos_*` dans `audio.json` (le script les écrit).
+    **Non écoutés** (pas de sortie audio dans le cloud) : niveaux et caractère à valider à l'oreille par Juan David.
+  - Données : `data_version` 19 → 20. GDD : `design/gdd/boss-scriptes.md` § Modèles, animations et sons.
+  - Tests : `tests/unit/bosses/boss_model_clip_test.gd`, `tests/integration/bosses/boss_models_test.gd` (clip et son
+    pour chaque attaque, budget de triangles, modèle porté, dépouille) ; `boss_fight_test.gd` mis à jour.
+  - Captures : `production/qa/evidence/boss-modele-<id>-{avant-apres,poses,combat}-2026-11-18.png` (planches) ; outil
+    `tools/qa/capture_boss_modeles.gd -- apres` (poses) ou `-- combat` (combat réel, états et clips dans la sortie).
+  - Prochaine étape possible : thème musical par boss (`boss_<id>`), effets de particules propres à chaque attaque
+    (vapeur du Contremaître, bave de la Mère-Crachat), et réglage des sons après écoute.
+
+- 2026-11-16 (Claude, branche `claude/2026-11-16-nettoyage-skills`) : **allègement des skills `bs-*`** à la demande de Juan David (moins de répétitions, même comportement). `bs-studio` : tableau équipe → modules retiré (source unique = `bs-savoir/SKILL.md`), roster réduit aux directeurs et leads (les spécialistes se lisent dans `.claude/agents/`), règle de collaboration resserrée ; un hub absent doit désormais être écrit au rapport. Les 15 `bs-team-*` : bloc « Suite » identique retiré (déjà dans `bs-studio`), phrases « Réponds en français » et « Aucun commit sans demande » retirées (déjà dans `bs-studio` §3), « Rapport final » réduit aux éléments propres à l'équipe. Aucune porte G1-G9 ni phase d'équipe retirée. ~4,8 Ko en moins (≈1,2 k tokens au total, ≈0,5 k par déroulé). Retour en arrière = `git revert` du commit. Codex n'est plus utilisé (demande de Juan David, 2026-11-16) : mentions retirées de `CLAUDE.md`, `AGENTS.md` (titre, branches `codex/*`) et des skills `bs-*` ; la coordination avec la tâche de nuit reste.
+
+- 2026-11-16 (Claude, branche `claude/2026-11-16-nettoyage-skills`) : **nettoyage des skills, moins de réflexion et de tokens** à la demande de Juan David. Ajout des hubs `.claude/skills/blender-hub` (94 modules Blender, chargé seulement par les équipes `bs-team-*`) et `.claude/skills/bs-savoir` (24 modules Godot/gamedev) : un seul skill listé chacun, modules lus à la demande (`modules/<nom>/MODULE.md`). `bs-studio` (§3.7, §4, §5 bis, nouveau §5 ter, rapport) et `bs-team-asset` (étape 4 bis) pointent vers les hubs ; `Skill` ajouté à leurs `allowed-tools`. 57 skills du kit passent en `disable-model-invocation: true` (plus listés ni auto-déclenchés, toujours lançables avec `/nom`) : doublons des `bs-team-*` (`team-combat`, `team-audio`, `team-ui`, `team-level`, `team-narrative`, `team-polish`), phases de cadrage et de sortie (`start`, `setup-engine`, `brainstorm`, `art-bible`, `map-systems`, `create-*`, `sprint-plan`, `gate-check`, `release-checklist`, `localize`…), outils de test et de méta (`skill-test`, `skill-improve`, `test-*`…) et `claude-code-game-studios`. Restent auto : `bs-*`, `code-review`, `smoke-check`, `balance-check`, `bug-report`, `quick-design`, `propagate-design-change`, `ux-design`, `ux-review`, `sprint-status`, `perf-profile`, `settings`, `security-audit`, `prototype` (+ les 5 déjà manuels : `dev-story`, `story-done`, `hotfix`, `day-one-patch`, `launch-checklist`). Rien n'est supprimé ; retour en arrière = `git revert`. Aucun fichier de jeu touché.
+
 - 2026-11-16 (Claude, branche `claude/2026-11-16-alpha-b2`) : **alpha build 2** à la demande de Juan David.
   Icône refaite en monogramme « BS » tiré du logo (`tools/art/make_icon.py`) ; écran de démarrage = logo sur fond
   sombre au lieu de l'écran gris « Godot » (`assets/ui/splash/boot_splash.png`, `tools/art/make_splash.py`,
@@ -668,7 +737,8 @@
   2. **Fantassin** : refonte v7 prête sur le PC (`.scratch/refonte-splash/concepts/fantassin_v5/`), **non installée** ; reprendre
      les mains, la cape (« un amas de texture ») et le raccord tête/cou avec la méthode de `production/lecons.md`, puis
      l'installer (`weapon.scale` à remettre à 1). Chantier de Claude : la tâche de nuit n'y touche pas.
-  3. **Boss** (PR #44) et **rangement des skills** (PR #43) : fusionnés le 2026-11-20 si la suite complète est verte (voir « Fait »).
+  3. **Boss** (PR #44) et **rangement des skills** (PR #43) : fusionnés dans `main` le 2026-11-20 (PR #46, suite complète
+     verte : 1 344 cas). `bs-avance` du dépôt = version du compte (mémoire `production/lecons.md`, audits `production/audits/`).
   4. **Tâche de nuit** : réflexion multijoueur (technique, équilibrage, augments, PVE puis PVP), sans code réseau ; hors de
      `assets/models/characters/`, `assets/models/bosses/`, `src/gameplay/bosses/`, `tools/blender/`, `.claude/skills/`.
   5. CI GitHub en panne depuis le 15 nov. : lancer la suite GdUnit4 complète dans la session avant chaque fusion.

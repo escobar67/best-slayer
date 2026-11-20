@@ -31,6 +31,16 @@
 	},
 	"astrarique": {
 		"name": "L’ASTRARIQUE",
+		"model": {
+			"_doc": "Modèle 3D riggé (tools/blender/build_bosses.py, src/gameplay/bosses/boss_model.gd) : scene = GLB ; scale = agrandissement en jeu (le modèle est construit à 2 m environ) ; loops = clips d'attaque joués en boucle pendant la phase active ; step_interval = secondes entre deux pas sonores en marche (0 = aucun) ; telegraph = couleur du liseré de préparation ; glow = éclat au repos du matériau lumineux (yeux, gueule, cœur) ; glow_boost = éclat ajouté en fin de préparation (×(1 + glow_boost)) ; brightness = éclaircissement de la texture peinte (1 = tel quel, absent = 1) ; offset_y = décalage vertical du modèle en mètres (absent = 0).",
+			"scene": "res://assets/models/bosses/bos_astrarique_rig.glb",
+			"scale": 2.4,
+			"loops": ["attack_orbits", "attack_pendulum"],
+			"step_interval": 0.0,
+			"telegraph": "#A45CFF",
+			"glow": 0.7,
+			"glow_boost": 1.5
+		},
 		"health": 850.0,
 		"intro_time": 2.0,
 		"phase2_at": 0.5,
@@ -38,73 +48,196 @@
 		"speed": 2.8,
 		"xp": 40,
 		"attacks": {
-			"eclipse": {
+			"orbits": {
 				"weight": 3,
-				"windup": 0.95,
-				"radius": 3.2,
-				"radius_phase2": 4.4,
-				"damage": 24.0,
+				"windup": 0.8,
+				"knockback": 4.0,
+				"rings": [
+					{
+						"radius": 5.0,
+						"count": 6,
+						"gaps": 2,
+						"speed_deg": 70.0
+					},
+					{
+						"radius": 9.0,
+						"count": 8,
+						"gaps": 2,
+						"speed_deg": -50.0
+					}
+				],
+				"ring_phase2": {
+					"radius": 13.0,
+					"count": 10,
+					"gaps": 3,
+					"speed_deg": 40.0
+				},
+				"duration": 5.0,
+				"orb_radius": 0.7,
+				"orb_height": 1.0,
+				"hero_radius": 0.5,
+				"damage": 12.0,
+				"hit_cooldown": 0.8,
+				"recover": 1.2
+			},
+			"pendulum": {
+				"weight": 3,
+				"windup": 0.7,
+				"lines": 3,
+				"lines_phase2": 4,
+				"gap": 0.5,
+				"line_telegraph": 0.7,
+				"length": 24.0,
+				"width": 2.5,
+				"swing_time": 0.25,
+				"damage": 20.0,
+				"knockback": 10.0,
+				"recover": 1.2
+			},
+			"alignment": {
+				"weight": 2,
+				"windup": 1.2,
+				"marks": 3,
+				"mark_gap": 6.0,
+				"mark_radius": 1.2,
+				"length": 30.0,
+				"width": 2.2,
+				"beam_time": 0.6,
+				"damage": 26.0,
+				"knockback": 6.0,
 				"recover": 3.0
 			},
-			"retombee": {
+			"dial": {
 				"weight": 2,
-				"windup": 1.15,
-				"radius": 5.8,
-				"radius_phase2": 7.0,
-				"damage": 30.0,
-				"recover": 3.4
+				"windup": 1.0,
+				"cooldown": 8.0,
+				"radius": 14.0,
+				"sectors": 4,
+				"sectors_phase2": 6,
+				"second_delay": 0.8,
+				"damage": 24.0,
+				"knockback": 8.0,
+				"recover": 3.0
 			}
+		},
+		"props": {
+			"weight": "res://assets/models/bosses/props/bos_prop_weight.glb"
 		}
 	},
 	"contremaitre": {
 		"name": "LE CONTREMAÎTRE",
+		"model": {
+			"_doc": "Modèle 3D riggé (tools/blender/build_bosses.py, src/gameplay/bosses/boss_model.gd) : scene = GLB ; scale = agrandissement en jeu (le modèle est construit à 2 m environ) ; loops = clips d'attaque joués en boucle pendant la phase active ; step_interval = secondes entre deux pas sonores en marche (0 = aucun) ; telegraph = couleur du liseré de préparation ; glow = éclat au repos du matériau lumineux (yeux, gueule, cœur) ; glow_boost = éclat ajouté en fin de préparation (×(1 + glow_boost)) ; brightness = éclaircissement de la texture peinte (1 = tel quel, absent = 1) ; offset_y = décalage vertical du modèle en mètres (absent = 0).",
+			"scene": "res://assets/models/bosses/bos_contremaitre_rig.glb",
+			"scale": 2.1,
+			"loops": ["attack_pilon", "attack_chain"],
+			"step_interval": 0.55,
+			"telegraph": "#E0331F",
+			"glow": 1.2,
+			"glow_boost": 1.5,
+			"brightness": 1.15
+		},
 		"sub": "« Pause café terminée. »",
 		"health": 6000.0,
 		"damage_mult": 1.0,
 		"intro_time": 2.0,
 		"phase2_at": 0.5,
 		"phase_transition": 1.5,
-		"speed": 3.2,
+		"speed": 2.8,
+		"rush_range": 15.0,
+		"rush_speed_mult": 2.2,
 		"xp": 40,
 		"attacks": {
-			"charge": {
-				"weight": 3,
-				"windup": 0.8,
-				"speed": 16.0,
-				"duration": 1.2,
-				"damage": 30.0,
-				"knockback": 14.0,
-				"wall_stun": 1.0,
-				"recover": 0.9,
-				"chain": {
-					"attack": "hammer",
-					"min_phase": 2
-				}
-			},
-			"hammer": {
+			"hook": {
 				"weight": 3,
 				"windup": 0.7,
-				"damage": 25.0,
-				"ring_start": 2.0,
-				"ring_end": 10.0,
-				"ring_time": 0.8,
-				"ring_width": 1.0,
-				"jump_height": 0.6,
-				"recover": 1.0,
-				"max_range": 9.0
+				"min_range": 5.0,
+				"max_range": 15.0,
+				"range": 14.0,
+				"width": 1.4,
+				"speed": 30.0,
+				"height": 1.4,
+				"damage": 12.0,
+				"pull_to": 3.0,
+				"pull_speed": 22.0,
+				"pull_max_time": 1.0,
+				"slam_windup": 0.5,
+				"anchor_time": 1.6,
+				"chain_chance": 0.5,
+				"recover": 0.6
 			},
-			"call": {
-				"weight": 1,
-				"windup": 0.6,
-				"adds": 4,
-				"adds_phase2": 6,
-				"cooldown": 15.0,
-				"recover": 0.8
+			"pilon": {
+				"weight": 3,
+				"windup": 0.55,
+				"max_range": 11.0,
+				"hits": 3,
+				"hits_phase2": 4,
+				"interval": 0.55,
+				"radius": 3.5,
+				"reach": 4.0,
+				"step_speed": 3.5,
+				"plant_time": 0.25,
+				"damage": 26.0,
+				"knockback": 10.0,
+				"ring_start": 2.0,
+				"ring_end": 11.0,
+				"ring_time": 0.9,
+				"ring_width": 1.0,
+				"ring_damage": 24.0,
+				"jump_height": 0.6,
+				"recover": 1.0
+			},
+			"chain": {
+				"weight": 2,
+				"windup": 0.8,
+				"max_range": 10.0,
+				"inner": 4.0,
+				"outer": 9.0,
+				"turns": 2,
+				"turn_time": 0.9,
+				"damage": 22.0,
+				"knockback": 12.0,
+				"jump_height": 0.6,
+				"recover": 1.1
+			},
+			"furnace": {
+				"weight": 2,
+				"min_phase": 2,
+				"windup": 0.9,
+				"cooldown": 9.0,
+				"lanes": 5,
+				"start": 1.7,
+				"length": 12.0,
+				"width": 1.8,
+				"damage": 30.0,
+				"knockback": 8.0,
+				"burn_time": 2.0,
+				"burn_dps": 16.0,
+				"tick": 0.5,
+				"exhausted": 1.5,
+				"exposed_mult": 1.5,
+				"recover": 0.4
 			}
+		},
+		"phase2_adds": 2,
+		"phase2_add_type": "faucheur",
+		"phase2_add_distance": 6.0,
+		"props": {
+			"hook": "res://assets/models/bosses/props/bos_prop_hook.glb"
 		}
 	},
 	"mere_crachat": {
 		"name": "LA MÈRE-CRACHAT",
+		"model": {
+			"_doc": "Modèle 3D riggé (tools/blender/build_bosses.py, src/gameplay/bosses/boss_model.gd) : scene = GLB ; scale = agrandissement en jeu (le modèle est construit à 2 m environ) ; loops = clips d'attaque joués en boucle pendant la phase active ; step_interval = secondes entre deux pas sonores en marche (0 = aucun) ; telegraph = couleur du liseré de préparation ; glow = éclat au repos du matériau lumineux (yeux, gueule, cœur) ; glow_boost = éclat ajouté en fin de préparation (×(1 + glow_boost)) ; brightness = éclaircissement de la texture peinte (1 = tel quel, absent = 1) ; offset_y = décalage vertical du modèle en mètres (absent = 0).",
+			"scene": "res://assets/models/bosses/bos_mere_crachat_rig.glb",
+			"scale": 1.75,
+			"loops": ["attack_jet", "attack_gulp"],
+			"step_interval": 0.3,
+			"telegraph": "#9BFF3C",
+			"glow": 0.7,
+			"glow_boost": 1.5
+		},
 		"sub": "« Ouvrez grand. »",
 		"health": 5500.0,
 		"damage_mult": 1.0,
@@ -113,45 +246,83 @@
 		"phase_transition": 1.5,
 		"speed": 2.4,
 		"xp": 40,
-		"keep_min": 8.0,
-		"keep_max": 14.0,
+		"keep_min": 9.0,
+		"keep_max": 16.0,
 		"attacks": {
-			"rain": {
+			"mortar": {
 				"weight": 3,
 				"windup": 0.9,
-				"count": 6,
-				"count_phase2": 10,
-				"radius": 1.6,
-				"spread": 6.0,
-				"damage": 20.0,
+				"count": 5,
+				"count_phase2": 8,
+				"spread_min": 2.0,
+				"spread": 7.0,
+				"radius": 2.2,
+				"puddle_radius": 1.7,
+				"puddle_alpha": 0.4,
+				"flight": 0.5,
+				"damage": 22.0,
+				"puddle_time": 6.0,
+				"puddle_dps": 10.0,
+				"puddle_tick": 0.5,
+				"puddles_max": 10,
+				"recover": 0.9
+			},
+			"jet": {
+				"weight": 2,
+				"windup": 0.8,
+				"max_range": 17.0,
+				"arc_deg": 100.0,
+				"sweep_time": 2.2,
+				"start": 2.4,
+				"length": 16.0,
+				"width": 1.6,
+				"dps": 56.0,
+				"tick": 0.25,
+				"recover": 1.4
+			},
+			"brood": {
+				"weight": 1,
+				"windup": 0.7,
+				"cooldown": 14.0,
+				"eggs": 3,
+				"ring": 4.5,
+				"egg_radius": 0.6,
+				"egg_health": 300.0,
+				"hatch_time": 4.0,
+				"hatch_type": "tireur",
+				"egg_stagger": 20.0,
 				"recover": 0.8
 			},
-			"giant_orb": {
+			"gulp": {
 				"weight": 2,
-				"windup": 1.0,
-				"speed": 7.0,
-				"size": 0.9,
-				"damage": 40.0,
-				"hits_to_reflect": 3,
-				"reflect_damage": 150.0,
-				"lifetime": 7.0,
-				"second_delay": 0.6,
-				"recover": 1.0
-			},
-			"spiral": {
-				"weight": 2,
-				"windup": 0.6,
-				"duration": 1.6,
-				"interval": 0.12,
-				"directions": 8,
-				"gap": 2,
-				"turn_deg": 11.0,
-				"speed": 9.0,
-				"damage": 12.0,
-				"recover": 0.8
+				"min_phase": 2,
+				"windup": 1.4,
+				"cooldown": 10.0,
+				"pull_radius": 16.0,
+				"pull_speed": 6.0,
+				"pull_stop": 4.0,
+				"pull_time": 2.0,
+				"front_mult": 2.0,
+				"puddles_per_orb": 3,
+				"orbs_min": 1,
+				"orbs_max": 4,
+				"fan_deg": 24.0,
+				"orb_speed": 7.0,
+				"orb_damage": 36.0,
+				"knockback": 9.0,
+				"orb_size": 0.9,
+				"orb_life": 6.0,
+				"recover": 1.2
 			}
 		},
-		"giant_match_dist": 0.5
+		"hop_time": 0.8,
+		"hop_height": 2.5,
+		"hop_radius": 12.0,
+		"hop_points": 3,
+		"hop_start_deg": 90.0,
+		"props": {
+			"egg": "res://assets/models/bosses/props/bos_prop_egg.glb"
+		}
 	},
 	"final_boss_pool": [
 		"contremaitre",
@@ -159,6 +330,17 @@
 	],
 	"grand_recycleur": {
 		"name": "LE GRAND RECYCLEUR",
+		"model": {
+			"_doc": "Modèle 3D riggé (tools/blender/build_bosses.py, src/gameplay/bosses/boss_model.gd) : scene = GLB ; scale = agrandissement en jeu (le modèle est construit à 2 m environ) ; loops = clips d'attaque joués en boucle pendant la phase active ; step_interval = secondes entre deux pas sonores en marche (0 = aucun) ; telegraph = couleur du liseré de préparation ; glow = éclat au repos du matériau lumineux (yeux, gueule, cœur) ; glow_boost = éclat ajouté en fin de préparation (×(1 + glow_boost)) ; brightness = éclaircissement de la texture peinte (1 = tel quel, absent = 1) ; offset_y = décalage vertical du modèle en mètres (absent = 0).",
+			"scene": "res://assets/models/bosses/bos_grand_recycleur_rig.glb",
+			"scale": 2.1,
+			"loops": [],
+			"step_interval": 0.5,
+			"telegraph": "#FF7A1E",
+			"glow": 1.2,
+			"glow_boost": 1.5,
+			"brightness": 1.15
+		},
 		"sub": "« Tout se recycle. Surtout toi. »",
 		"health": 60000.0,
 		"damage_mult": 1.6,
@@ -175,73 +357,104 @@
 		"adds_interval": 10.0,
 		"adds_count": 2,
 		"attacks": {
-			"sweep": {
+			"claws": {
 				"weight": 3,
 				"windup": 0.8,
-				"radius": 6.5,
-				"half_angle": 90,
+				"max_range": 12.0,
+				"radius": 3.5,
+				"side": 3.2,
+				"reach": 4.5,
+				"gap": 0.45,
+				"final_delay": 0.6,
+				"final_radius": 4.5,
 				"damage": 30.0,
-				"knockback": 12.0,
-				"recover": 1.5,
-				"max_range": 8.5
-			},
-			"bite": {
-				"weight": 2,
-				"windup": 0.6,
-				"range": 4.5,
-				"half_angle": 35,
-				"damage": 40.0,
 				"knockback": 10.0,
-				"recover": 1.0,
-				"max_range": 6.5
-			},
-			"reject": {
-				"weight": 1,
-				"windup": 0.7,
-				"count": 3,
-				"cooldown": 12.0,
-				"recover": 0.8
-			},
-			"conveyor": {
-				"weight": 2,
-				"min_phase": 2,
-				"windup": 1.0,
-				"bands": 3,
-				"band_width": 3.0,
-				"band_length": 26.0,
-				"push_speed": 5.0,
-				"duration": 3.0,
-				"cooldown": 10.0,
-				"recover": 0.6
-			},
-			"laser": {
-				"weight": 2,
-				"min_phase": 2,
-				"windup": 0.8,
-				"length": 15.0,
-				"width": 0.9,
-				"turn_deg_per_s": 100.0,
-				"duration": 2.2,
-				"damage": 15.0,
-				"hit_interval": 0.5,
+				"ring_start": 2.5,
+				"ring_end": 12.0,
+				"ring_time": 0.9,
+				"ring_width": 1.0,
+				"ring_damage": 24.0,
 				"jump_height": 0.6,
+				"recover": 1.2
+			},
+			"press": {
+				"weight": 2,
+				"windup": 0.9,
+				"max_range": 12.0,
+				"start": 2.5,
+				"length": 9.0,
+				"width": 5.0,
+				"damage": 45.0,
+				"knockback": 14.0,
+				"recover": 1.9
+			},
+			"cubes": {
+				"weight": 2,
+				"windup": 0.9,
+				"cooldown": 8.0,
+				"count": 3,
+				"max": 5,
+				"size": 2.0,
+				"spread_min": 5.0,
+				"spread": 11.0,
+				"damage": 25.0,
+				"knockback": 8.0,
+				"health": 600.0,
 				"recover": 0.9
 			},
-			"crush": {
+			"saws": {
+				"weight": 2,
+				"min_phase": 2,
+				"windup": 0.7,
+				"cooldown": 9.0,
+				"count": 2,
+				"angle_deg": 35.0,
+				"mark_length": 5.0,
+				"speed": 9.0,
+				"radius": 1.2,
+				"life": 6.0,
+				"damage": 18.0,
+				"knockback": 8.0,
+				"jump_height": 0.6,
+				"cube_damage": 200.0,
+				"hit_cooldown": 0.6,
+				"recover": 0.9
+			},
+			"magnet": {
+				"weight": 3,
+				"min_phase": 2,
+				"windup": 0.8,
+				"min_cubes": 2,
+				"speed": 16.0,
+				"width": 2.2,
+				"arrive": 3.5,
+				"damage": 30.0,
+				"knockback": 10.0,
+				"recover": 1.0
+			},
+			"meltdown": {
 				"weight": 2,
 				"min_phase": 3,
-				"windup": 0.6,
-				"pull_time": 2.0,
-				"pull_speed": 3.0,
-				"ring_end": 14.0,
-				"ring_time": 1.0,
-				"damage": 35.0,
+				"windup": 1.0,
+				"cooldown": 12.0,
+				"waves": [0.0, 0.6, 1.5],
+				"settle": 0.5,
+				"ring_start": 3.0,
+				"ring_end": 16.0,
+				"ring_time": 1.3,
+				"ring_width": 1.2,
+				"damage": 30.0,
 				"jump_height": 0.6,
-				"cooldown": 14.0,
-				"recover": 1.0
+				"exposed": 2.5,
+				"exposed_mult": 1.5,
+				"recover": 0.4
 			}
 		},
-		"idle_min_dist": 3.0
+		"idle_min_dist": 5.0,
+		"props": {
+			"cube": "res://assets/models/bosses/props/bos_prop_cube.glb",
+			"saw": "res://assets/models/bosses/props/bos_prop_saw.glb"
+		}
 	},
 	"selection": {
 		"repeat_weight_mult": 0.5,

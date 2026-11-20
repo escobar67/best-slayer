@@ -1,153 +1,168 @@
 extends "res://src/gameplay/bosses/boss_base.gd"
-## Boss final « Le Grand Recycleur » (GDD Boss scriptés) — machine-broyeuse, 3 phases (66 % / 33 %).
-## Phase 1 : Balayage de bras (arc 180°, dos exposé après), Mâchoire (morsure frontale), Rejet (Pétards).
-## Phase 2 : + Tapis roulants (bandes au sol qui poussent vers lui), Laser de tri (ligne qui tourne, à sauter),
-##           et des broyeurs au bord de l'arène (rester au centre).
-## Phase 3 : + Grand broyage (aspiration puis onde à sauter) et des Faucheurs toutes les 10 s.
+## Boss final « Le Grand Recycleur » (GDD Boss scriptés, refonte 2026-11-18) : « l'arène devient sa mâchoire ».
+## Phase 1 : Griffes (`claws` : gauche, droite, puis les deux + onde à sauter), Presse (`press` : rectangle frontal,
+##           puis mâchoire coincée), Compactage (`cubes` : recrache des cubes de ferraille qui restent comme obstacles).
+## Phase 2 : + Scies (`saws` : disques qui roulent et rebondissent, sautables, arrêtés par les cubes), Aimant
+##           (`magnet` : rappelle les cubes en ligne droite), et des broyeurs au bord de l'arène.
+## Phase 3 : + Fonte (`meltdown` : trois ondes de feu à sauter, puis il évacue la chaleur, exposé) et des renforts.
+## Toutes les valeurs viennent de `bosses.json > grand_recycleur`.
 
-var _bands: Array = []
-var _band_left := 0.0
-var _laser: MeshInstance3D
-var _laser_angle := 0.0
-var _laser_hit_left := {}
-var _pull_left := -1.0
+const BossZones := preload("res://src/gameplay/bosses/boss_zones.gd")
+const PropScript := preload("res://src/gameplay/bosses/boss_egg.gd")
+const RED := Color(1.0, 0.15, 0.1, 0.30)
+const ORANGE := Color(1.0, 0.54, 0.12, 0.30)
+
+var _marks: Array = []
+var _spots: Array[Vector3] = []
+var _claw_time := 0.0
+var _claw_step := 0
+var _cubes: Array = []
+var _pulled: Array = []       # cubes rappelés par l'aimant : {"node", "hit": {}}
+var _saws: Array = []         # {"node", "dir", "life", "hit": {id: secondes avant de pouvoir retoucher}}
+var _melt_time := 0.0
+var _exposed_left := 0.0
 var _edge_tick := 0.0
 var _adds_left := 0.0
 var _edges: Array = []
-var _cone_warning: MeshInstance3D
-
-@onready var _jaw: MeshInstance3D = $Body/Jaw
-@onready var _arm_left: MeshInstance3D = $Body/ArmL
-@onready var _arm_right: MeshInstance3D = $Body/ArmR
-@onready var _jaw_rest_height := _jaw.position.y
 
 
-func _can_use(attack_id: String, dist: float) -> bool:
-	match attack_id:
-		"bite":
-			return dist <= float((boss["attacks"] as Dictionary)["bite"].get("range", 4.5)) + 2.0
-		"sweep":
-			return dist <= float((boss["attacks"] as Dictionary)["sweep"].get("radius", 6.5)) + 2.0
+func _attack_data(id: String) -> Dictionary:
+	return (boss.get("attacks", {}) as Dictionary).get(id, {})
+
+
+func _can_use(attack_id: String, _dist: float) -> bool:
+	if attack_id == "magnet":
+		return cube_count() >= int(_attack_data("magnet").get("min_cubes", 2))
 	return true
 
 
 func _idle_move(to_player: Vector3, dist: float) -> Vector3:
-	if dist < 3.0:
+	if dist < float(boss.get("idle_min_dist", 5.0)):
 		return Vector3.ZERO
 	return to_player / maxf(dist, 0.01) * move_speed
 
 
 func _on_windup_start(attack_id: String) -> void:
+	BossZones.free_marks(_marks)
+	_spots.clear()
+	var here := global_position
+	var fwd := player_offset().normalized() if has_target() else forward()
+	var right := fwd.cross(Vector3.UP).normalized()
+	var rng := Rng.stream("boss")
 	match attack_id:
-		"sweep", "bite":
-			_show_cone_warning(_cone_dimensions(attack_id))
-		"conveyor":
-			_make_bands()
-		"laser":
-			_laser_angle = atan2(-forward().x, -forward().z)
-			_make_laser(Color(1.0, 0.2, 0.1, 0.35))
+		"claws":
+			var reach := float(_attack_cfg.get("reach", 4.5))
+			var side := float(_attack_cfg.get("side", 3.2))
+			_spots = [here + fwd * reach - right * side, here + fwd * reach + right * side, here + fwd * reach]
+			for i in 2:
+				_marks.append(BossZones.mark_sector(get_parent(), _spots[i], 0.0, TAU, 0.0,
+						float(_attack_cfg.get("radius", 3.5)), RED))
+		"press":
+			_spots = [fwd]
+			_marks.append(BossZones.mark_corridor(get_parent(), here + fwd * float(_attack_cfg.get("start", 2.5)), fwd,
+					float(_attack_cfg.get("length", 9.0)), float(_attack_cfg.get("width", 5.0)), RED))
+		"cubes":
+			var center := _player.global_position if has_target() else here + fwd * 8.0
+			var size := float(_attack_cfg.get("size", 2.0))
+			for i in int(_attack_cfg.get("count", 3)):
+				var a := rng.range_f(0.0, TAU)
+				var d := 0.0 if i == 0 else rng.range_f(float(_attack_cfg.get("spread_min", 5.0)),
+						float(_attack_cfg.get("spread", 11.0)))
+				# Jamais hors de l'arène ni dans les broyeurs : un cube doit rester atteignable
+				var limit := (_grinder_inner_edge() if phase >= 2 else arena_edge) - size
+				var spot := Vector3(clampf(center.x + cos(a) * d, -limit, limit), 0.0, clampf(center.z + sin(a) * d, -limit, limit))
+				_spots.append(spot)
+				_marks.append(BossZones.mark_corridor(get_parent(), spot - Vector3(0.0, 0.0, size * 0.5), Vector3.BACK,
+						size, size, ORANGE))
+		"saws":
+			var angle := deg_to_rad(float(_attack_cfg.get("angle_deg", 35.0)))
+			var count := int(_attack_cfg.get("count", 2))
+			for i in count:
+				var dir := fwd.rotated(Vector3.UP, angle * (float(i) - float(count - 1) * 0.5) * 2.0 / maxf(float(count - 1), 1.0))
+				_spots.append(dir)
+				_marks.append(BossZones.mark_corridor(get_parent(), here + dir * 3.5, dir,
+						float(_attack_cfg.get("mark_length", 5.0)), float(_attack_cfg.get("radius", 1.2)) * 2.0, ORANGE))
+		"magnet":
+			for cube: Node3D in _valid_cubes():
+				var to := here - cube.global_position
+				to.y = 0.0
+				_marks.append(BossZones.mark_corridor(get_parent(), cube.global_position, to.normalized(), to.length(),
+						float(_attack_cfg.get("width", 2.2)), ORANGE))
+		"meltdown":
+			_marks.append(BossZones.mark_sector(get_parent(), here, 0.0, TAU, float(_attack_cfg.get("ring_start", 3.0)),
+					float(_attack_cfg.get("ring_start", 3.0)) + 1.0, ORANGE))
 
 
 func _windup_visual(t: float, delta: float, to_player: Vector3) -> void:
-	if _attack in ["sweep", "bite"]:
+	if _attack != "press":
 		face(to_player, delta)
-		_place_cone_warning()
-	match _attack:
-		"bite":
-			_jaw.position.y = _jaw_rest_height - 0.55 * t
-		"sweep":
-			_arm_left.rotation.y = t * 0.65
-			_arm_right.rotation.y = -t * 0.65
-	body.scale = Vector3.ONE * (1.0 + 0.06 * t)
+	for mark: MeshInstance3D in _marks:
+		BossZones.set_alpha(mark, lerpf(0.30, 0.62, t))
 
 
 func _on_release(attack_id: String) -> bool:
-	_clear_cone_warning()
-	var fwd := forward()
-	fwd.y = 0.0
-	fwd = fwd.normalized()
 	match attack_id:
-		"sweep":
-			_arm_left.rotation.y = -0.4
-			_arm_right.rotation.y = 0.4
-			_cone_hit(_cone_dimensions(attack_id), fwd)
-			Audio.play("boss_slam", global_position)
-			add_shake_to_heroes(0.5)
-		"bite":
-			_jaw.position.y = _jaw_rest_height + 0.38
-			_cone_hit(_cone_dimensions(attack_id), fwd)
-			Audio.play("hit", global_position)
-		"reject":
-			var director := get_parent()
-			var n := int(_attack_cfg.get("count", 3))
-			for i in n:
-				var a := TAU * float(i) / float(n) + _state_time
-				var pos := global_position + Vector3(cos(a), 0.0, sin(a)) * 5.0
-				if director.has_method("spawn_boss_add"):
-					director.call("spawn_boss_add", "petard", pos)
-		"conveyor":
-			_band_left = float(_attack_cfg.get("duration", 3.0))
-			for b: Dictionary in _bands:
-				((b["node"] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.55, 0.1, 0.55)
-		"laser":
-			_laser_hit_left.clear()
-			if is_instance_valid(_laser):
-				(_laser.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.15, 0.1, 0.9)
+		"claws":
+			_claw_time = 0.0
+			_claw_step = 0
 			return true
-		"crush":
-			_pull_left = float(_attack_cfg.get("pull_time", 2.0))
+		"press":
+			BossZones.free_marks(_marks)
+			var fwd: Vector3 = _spots[0]
+			var from := global_position + fwd * float(_attack_cfg.get("start", 2.5))
+			for hero: Node3D in living_heroes():
+				if BossZones.in_corridor(hero.global_position, from, fwd, float(_attack_cfg.get("length", 9.0)),
+						float(_attack_cfg.get("width", 5.0)) * 0.5):
+					Combat.hit(hero, boss_damage(float(_attack_cfg.get("damage", 45.0))), global_position,
+							float(_attack_cfg.get("knockback", 14.0)), enemy_opts({"area": true, "tag": "press"}))
+			Audio.play("boss_slam", from + fwd * 3.0)
+			add_shake_to_heroes(0.7)
+			on_attack_performed(from + fwd * 3.0)
+		"cubes":
+			BossZones.free_marks(_marks)
+			for spot: Vector3 in _spots:
+				_drop_cube(spot)
+			Audio.play("boss_slam", global_position)
+		"saws":
+			BossZones.free_marks(_marks)
+			for dir: Variant in _spots:
+				_launch_saw(dir)
+		"magnet":
+			BossZones.free_marks(_marks)
+			for cube: Node3D in _valid_cubes():
+				_pulled.append({"node": cube, "hit": {}})
+			_cubes.clear()
+		"meltdown":
+			BossZones.free_marks(_marks)
+			_melt_time = 0.0
+			for delay: Variant in _attack_cfg.get("waves", [0.0, 0.6, 1.5]):
+				spawn_shockwave(float(_attack_cfg.get("ring_start", 3.0)), float(_attack_cfg.get("ring_end", 16.0)),
+						float(_attack_cfg.get("ring_time", 1.3)), float(_attack_cfg.get("ring_width", 1.2)),
+						boss_damage(float(_attack_cfg.get("damage", 30.0))), float(_attack_cfg.get("jump_height", 0.6)),
+						float(delay), Color(1.0, 0.54, 0.12))
+			Audio.play("boss_slam", global_position)
+			add_shake_to_heroes(0.8)
 			return true
 	return false
 
 
 func _active_tick(delta: float) -> Vector3:
 	match _attack:
-		"laser":
-			_laser_angle += deg_to_rad(float(_attack_cfg.get("turn_deg_per_s", 100.0))) * delta
-			_place_laser()
-			_laser_damage(delta)
-			if _state_time >= float(_attack_cfg.get("duration", 2.2)):
-				_clear_laser()
-				finish_active()
-		"crush":
-			_pull_left -= delta
-			# Aspiration : les héros glissent vers lui
-			for hero_node in get_tree().get_nodes_in_group("player"):
-				var hero := hero_node as Node3D
-				var to := global_position - hero.global_position
-				to.y = 0.0
-				if to.length() > 2.5:
-					hero.global_position += to.normalized() * float(_attack_cfg.get("pull_speed", 3.0)) * delta
-			body.rotation.y += delta * 4.0
-			if _pull_left <= 0.0:
-				Audio.play("boss_slam", global_position)
-				add_shake_to_heroes(0.8)
-				spawn_shockwave(2.5, float(_attack_cfg.get("ring_end", 14.0)), float(_attack_cfg.get("ring_time", 1.0)),
-					1.2, boss_damage(float(_attack_cfg.get("damage", 35.0))), float(_attack_cfg.get("jump_height", 0.6)))
-				finish_active()
-		_:
-			finish_active()
+		"claws":
+			_tick_claws(delta)
+		"meltdown":
+			_melt_time += delta
+			var waves: Array = _attack_cfg.get("waves", [0.0, 0.6, 1.5])
+			if _melt_time >= float(waves.back()) + float(_attack_cfg.get("settle", 0.5)):
+				_exposed_left = float(_attack_cfg.get("exposed", 2.5))
+				finish_active(_exposed_left)
 	return Vector3.ZERO
 
 
 func _boss_tick(delta: float) -> void:
-	if state != State.WINDUP:
-		_jaw.position.y = move_toward(_jaw.position.y, _jaw_rest_height, delta * 2.0)
-		_arm_left.rotation.y = move_toward(_arm_left.rotation.y, 0.0, delta * 3.0)
-		_arm_right.rotation.y = move_toward(_arm_right.rotation.y, 0.0, delta * 3.0)
-	# Tapis roulants
-	if _band_left > 0.0:
-		_band_left -= delta
-		for b: Dictionary in _bands:
-			for hero_node in get_tree().get_nodes_in_group("player"):
-				var hero := hero_node as Node3D
-				if _in_band(hero.global_position, b):
-					var to := global_position - hero.global_position
-					to.y = 0.0
-					if to.length() > 2.0:
-						hero.global_position += to.normalized() * float((boss["attacks"] as Dictionary)["conveyor"].get("push_speed", 5.0)) * delta
-		if _band_left <= 0.0:
-			_clear_bands()
+	_exposed_left = maxf(_exposed_left - delta, 0.0)
+	_tick_saws(delta)
+	_tick_pulled(delta)
 	if state == State.INTRO or state == State.TRANSITION or is_dead:
 		return
 	# Broyeurs au bord (phase 2+)
@@ -156,8 +171,7 @@ func _boss_tick(delta: float) -> void:
 		if _edge_tick <= 0.0:
 			_edge_tick = 0.5
 			var limit := _grinder_inner_edge()
-			for hero_node in get_tree().get_nodes_in_group("player"):
-				var hero := hero_node as Node3D
+			for hero: Node3D in living_heroes():
 				if absf(hero.global_position.x) > limit or absf(hero.global_position.z) > limit:
 					Combat.hit(hero, float(boss.get("edge_damage_per_s", 10.0)) * 0.5, Vector3.ZERO, 0.0,
 							enemy_opts({"type": "feu", "soft": true, "area": true, "tag": "grinder"}))
@@ -168,9 +182,15 @@ func _boss_tick(delta: float) -> void:
 			_adds_left = float(boss.get("adds_interval", 10.0))
 			var director := get_parent()
 			for i in int(boss.get("adds_count", 2)):
-				var pos := global_position + Vector3(6.0 if i == 0 else -6.0, 0.0, 3.0)
+				var pos := global_position + Vector3(8.0 if i == 0 else -8.0, 0.0, 4.0)
 				if director.has_method("spawn_boss_add"):
 					director.call("spawn_boss_add", "faucheur", pos)
+
+
+## Après la Fonte il évacue la chaleur : cœur à nu, il encaisse davantage.
+func incoming_multiplier(packet: RefCounted) -> float:
+	var exposed := float(_attack_data("meltdown").get("exposed_mult", 1.5)) if _exposed_left > 0.0 else 1.0
+	return super.incoming_multiplier(packet) * exposed
 
 
 func _on_phase_changed(new_phase: int) -> void:
@@ -179,187 +199,187 @@ func _on_phase_changed(new_phase: int) -> void:
 
 
 func _cleanup_effects() -> void:
-	_clear_cone_warning()
-	_clear_bands()
-	_clear_laser()
-	_pull_left = -1.0
-	body.scale = Vector3.ONE
-	_jaw.position.y = _jaw_rest_height
-	_arm_left.rotation.y = 0.0
-	_arm_right.rotation.y = 0.0
+	BossZones.free_marks(_marks)
 
 
 func _on_death(_killed_by_hero: bool) -> void:
-	for edge in _edges:
-		if is_instance_valid(edge):
-			(edge as Node).queue_free()
+	for node: Variant in _edges + _cubes + _saws.map(func(s: Dictionary) -> Variant: return s["node"]) \
+			+ _pulled.map(func(p: Dictionary) -> Variant: return p["node"]):
+		if is_instance_valid(node):
+			(node as Node).queue_free()
 	_edges.clear()
+	_cubes.clear()
+	_saws.clear()
+	_pulled.clear()
 
 
-# --- Outils ---------------------------------------------------------------------------------------------
+# --- Griffes ------------------------------------------------------------------------------------------
 
-func _cone_dimensions(attack_id: String) -> Vector2:
-	if attack_id == "bite":
-		return Vector2(float(_attack_cfg.get("range", 4.5)) + 1.0, float(_attack_cfg.get("half_angle", 35)))
-	return Vector2(float(_attack_cfg.get("radius", 6.5)) + 1.0, float(_attack_cfg.get("half_angle", 90)))
-
-
-func _cone_hit(dimensions: Vector2, fwd: Vector3) -> void:
-	for hero in HitQuery.wedge(get_world_3d(), global_position, fwd, dimensions.x, dimensions.y, HitQuery.LAYER_HERO, [self]):
-		Combat.hit(hero, boss_damage(float(_attack_cfg.get("damage", 30.0))), global_position,
-				float(_attack_cfg.get("knockback", 10.0)), enemy_opts({"tag": "cone"}))
-	var radius := dimensions.x - 1.0
-	Fx.ring(get_parent(), global_position + fwd * radius * 0.5, radius * 0.6, Color(1.0, 0.3, 0.15, 0.8))
-	on_attack_performed(global_position + fwd * 2.0)
-
-
-func _show_cone_warning(dimensions: Vector2) -> void:
-	_clear_cone_warning()
-	var shape := HitQuery.wedge_shape(dimensions.x, minf(dimensions.y, 89.0), 2.6)
-	var points := shape.points
-	var floor_count := points.size() / 2
-	var fan := ImmediateMesh.new()
-	fan.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(1, floor_count - 1):
-		fan.surface_add_vertex(points[0])
-		fan.surface_add_vertex(points[i])
-		fan.surface_add_vertex(points[i + 1])
-	fan.surface_end()
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(1.0, 0.2, 0.1, 0.35)
-	_cone_warning = MeshInstance3D.new()
-	_cone_warning.mesh = fan
-	_cone_warning.material_override = mat
-	_cone_warning.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_cone_warning)
-	_place_cone_warning()
+func _tick_claws(delta: float) -> void:
+	var gap := float(_attack_cfg.get("gap", 0.45))
+	var last := maxf(float(_attack_cfg.get("final_delay", 0.6)), float(GameData.get_domain("bosses").get("min_telegraph", 0.5)))
+	if _claw_step == 0:
+		_claw_hit(_spots[0], float(_attack_cfg.get("radius", 3.5)))
+		_claw_step = 1
+	_claw_time += delta
+	if _claw_step == 1 and _claw_time >= gap:
+		_claw_hit(_spots[1], float(_attack_cfg.get("radius", 3.5)))
+		BossZones.free_marks(_marks)
+		_marks.append(BossZones.mark_sector(get_parent(), _spots[2], 0.0, TAU, 0.0,
+				float(_attack_cfg.get("final_radius", 4.5)), Color(RED, 0.55)))
+		_claw_step = 2
+	elif _claw_step == 2 and _claw_time >= gap + last:
+		_claw_hit(_spots[2], float(_attack_cfg.get("final_radius", 4.5)))
+		BossZones.free_marks(_marks)
+		spawn_shockwave(float(_attack_cfg.get("ring_start", 2.5)), float(_attack_cfg.get("ring_end", 12.0)),
+				float(_attack_cfg.get("ring_time", 0.9)), float(_attack_cfg.get("ring_width", 1.0)),
+				boss_damage(float(_attack_cfg.get("ring_damage", 24.0))), float(_attack_cfg.get("jump_height", 0.6)))
+		finish_active()
 
 
-func _place_cone_warning() -> void:
-	if is_instance_valid(_cone_warning):
-		var direction := forward()
-		var basis := Basis.looking_at(Vector3(direction.x, 0.0, direction.z), Vector3.UP)
-		_cone_warning.global_transform = Transform3D(basis, Vector3(global_position.x, 0.05, global_position.z))
+func _claw_hit(center: Vector3, radius: float) -> void:
+	for hero in HitQuery.disc(get_world_3d(), center, radius, HitQuery.LAYER_HERO, [self]):
+		Combat.hit(hero, boss_damage(float(_attack_cfg.get("damage", 30.0))), center,
+				float(_attack_cfg.get("knockback", 10.0)), enemy_opts({"area": true, "tag": "claws"}))
+	Fx.ring(get_parent(), center, radius, Color(1.0, 0.3, 0.15, 0.9))
+	Audio.play("boss_slam", center)
+	add_shake_to_heroes(0.5)
+	on_attack_performed(center)
 
 
-func _clear_cone_warning() -> void:
-	if is_instance_valid(_cone_warning):
-		_cone_warning.hide()
-		_cone_warning.queue_free()
-	_cone_warning = null
+# --- Compactage : cubes de ferraille ------------------------------------------------------------------
+
+## Nombre de cubes posés dans l'arène (tests, condition de l'Aimant).
+func cube_count() -> int:
+	return _valid_cubes().size()
 
 
-func _make_bands() -> void:
-	_clear_bands()
-	var c: Dictionary = (boss["attacks"] as Dictionary)["conveyor"]
-	var n := int(c.get("bands", 3))
-	var rng := Rng.stream("boss")
-	for i in n:
-		var angle := rng.range_f(0.0, TAU)
-		var dir := Vector3(cos(angle), 0.0, sin(angle))
-		var m := MeshInstance3D.new()
+func _valid_cubes() -> Array:
+	_cubes = _cubes.filter(func(c: Variant) -> bool: return is_instance_valid(c) and not bool(c.get("is_dead")))
+	return _cubes
+
+
+func _drop_cube(at: Vector3) -> void:
+	var cfg := _attack_data("cubes")
+	var size := float(cfg.get("size", 2.0))
+	for hero in HitQuery.disc(get_world_3d(), at, size * 0.75, HitQuery.LAYER_HERO, [self]):
+		Combat.hit(hero, boss_damage(float(cfg.get("damage", 25.0))), at, float(cfg.get("knockback", 8.0)),
+				enemy_opts({"area": true, "tag": "cube"}))
+	while _valid_cubes().size() >= int(cfg.get("max", 5)):
+		(_cubes.pop_front() as Node).queue_free()
+	var cube := PropScript.new() as Node3D
+	cube.call("setup", cfg, BossZones.prop(boss, "cube", func() -> Node3D:
 		var box := BoxMesh.new()
-		box.size = Vector3(float(c.get("band_width", 3.0)), 0.03, float(c.get("band_length", 26.0)))
-		m.mesh = box
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color = Color(1.0, 0.55, 0.1, 0.25)
-		m.material_override = mat
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		get_parent().add_child(m)
-		var center := global_position + dir * float(c.get("band_length", 26.0)) * 0.5
-		m.global_position = Vector3(center.x, 0.06, center.z)
-		m.rotation.y = atan2(-dir.x, -dir.z)
-		_bands.append({"node": m, "dir": dir, "half_w": float(c.get("band_width", 3.0)) * 0.5,
-			"len": float(c.get("band_length", 26.0)), "origin": global_position})
+		box.size = Vector3.ONE * size
+		var node := BossZones.primitive(box, Color(0.36, 0.30, 0.26))
+		node.position.y = size * 0.5
+		return node))
+	get_parent().add_child(cube)
+	cube.global_position = Vector3(at.x, 0.0, at.z)
+	_cubes.append(cube)
+	Fx.ring(get_parent(), at, size, Color(1.0, 0.54, 0.12, 0.9))
 
 
-func _in_band(p: Vector3, b: Dictionary) -> bool:
-	var rel := p - (b["origin"] as Vector3)
-	rel.y = 0.0
-	var dir := b["dir"] as Vector3
-	var along := rel.dot(dir)
-	var across := (rel - dir * along).length()
-	return along >= 0.0 and along <= float(b["len"]) and across <= float(b["half_w"])
+# --- Scies --------------------------------------------------------------------------------------------
+
+func _launch_saw(dir: Vector3) -> void:
+	var cfg := _attack_data("saws")
+	var node := BossZones.prop(boss, "saw", func() -> Node3D:
+		var disc := CylinderMesh.new()
+		disc.top_radius = float(cfg.get("radius", 1.2))
+		disc.bottom_radius = disc.top_radius
+		disc.height = 0.16
+		var mesh := BossZones.primitive(disc, Color(0.62, 0.62, 0.66))
+		mesh.rotation.z = PI * 0.5
+		var holder := Node3D.new()
+		holder.add_child(mesh)
+		return holder)
+	get_parent().add_child(node)
+	node.global_position = global_position + dir * 4.0 + Vector3(0.0, float(cfg.get("radius", 1.2)), 0.0)
+	_saws.append({"node": node, "dir": dir, "life": float(cfg.get("life", 6.0)), "hit": {}})
 
 
-func _clear_bands() -> void:
-	for b: Dictionary in _bands:
-		if is_instance_valid(b["node"]):
-			(b["node"] as Node).queue_free()
-	_bands.clear()
-	_band_left = 0.0
-
-
-func _make_laser(color: Color) -> void:
-	_clear_laser()
-	_laser = MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(float(_attack_cfg.get("width", 0.9)), 0.4, float(_attack_cfg.get("length", 15.0)))
-	_laser.mesh = box
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = color
-	_laser.material_override = mat
-	_laser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	get_parent().add_child(_laser)
-	_place_laser()
-
-
-func _place_laser() -> void:
-	if not is_instance_valid(_laser):
+func _tick_saws(delta: float) -> void:
+	if _saws.is_empty():
 		return
-	var dir := Vector3(-sin(_laser_angle), 0.0, -cos(_laser_angle))
-	var len := float(_attack_cfg.get("length", 15.0))
-	var c := global_position + dir * len * 0.5
-	_laser.global_position = Vector3(c.x, 0.25, c.z)
-	_laser.rotation.y = _laser_angle
-
-
-func _laser_damage(delta: float) -> void:
-	var dir := Vector3(-sin(_laser_angle), 0.0, -cos(_laser_angle))
-	var half_w := float(_attack_cfg.get("width", 0.9)) * 0.5 + 0.4
-	var length := float(_attack_cfg.get("length", 15.0))
-	for hero_node in get_tree().get_nodes_in_group("player"):
-		var id := hero_node.get_instance_id()
-		_laser_hit_left[id] = maxf(float(_laser_hit_left.get(id, 0.0)) - delta, 0.0)
-	for hero in HitQuery.box(get_world_3d(), global_position, dir, length, half_w, HitQuery.LAYER_HERO, [self]):
-		var id := hero.get_instance_id()
-		if float(_laser_hit_left.get(id, 0.0)) > 0.0 or hero.global_position.y >= float(_attack_cfg.get("jump_height", 0.6)):
+	var cfg := _attack_data("saws")
+	var radius := float(cfg.get("radius", 1.2))
+	var half_cube := float(_attack_data("cubes").get("size", 2.0)) * 0.5
+	for saw: Dictionary in _saws.duplicate():
+		var node := saw["node"] as Node3D
+		saw["life"] = float(saw["life"]) - delta
+		if not is_instance_valid(node) or float(saw["life"]) <= 0.0:
+			if is_instance_valid(node):
+				node.queue_free()
+			_saws.erase(saw)
 			continue
-		if Combat.hit(hero, boss_damage(float(_attack_cfg.get("damage", 15.0))), global_position, 6.0, enemy_opts({"tag": "laser"})) > 0:
-			_laser_hit_left[id] = float(_attack_cfg.get("hit_interval", 0.5))
+		var dir: Vector3 = saw["dir"]
+		var pos := node.global_position + dir * float(cfg.get("speed", 9.0)) * delta
+		dir = BossZones.bounce(pos, dir, _grinder_inner_edge() if phase >= 2 else arena_edge - radius)
+		for cube: Node3D in _valid_cubes():   # un cube arrête la scie : elle repart en arrière et l'abîme
+			var rel := pos - cube.global_position
+			if absf(rel.x) < half_cube + radius and absf(rel.z) < half_cube + radius and dir.dot(-rel) > 0.0:
+				dir = dir.bounce(Vector3(rel.x, 0.0, rel.z).normalized()) if absf(rel.x) + absf(rel.z) > 0.01 else -dir
+				Combat.hit(cube, float(cfg.get("cube_damage", 200.0)), pos, 0.0,
+						enemy_opts({"friendly_fire": true, "tag": "saw", "damage_stat": 1.0}))
+		saw["dir"] = dir
+		node.global_position = pos
+		node.rotation.y = atan2(-dir.x, -dir.z)
+		node.rotate_object_local(Vector3.RIGHT, -delta * 14.0)
+		var hits: Dictionary = saw["hit"]
+		for id: int in hits.keys():
+			hits[id] = float(hits[id]) - delta
+		for hero in HitQuery.disc(get_world_3d(), Vector3(pos.x, 0.0, pos.z), radius, HitQuery.LAYER_HERO, [self]):
+			if hero.global_position.y >= float(cfg.get("jump_height", 0.6)) or float(hits.get(hero.get_instance_id(), 0.0)) > 0.0:
+				continue
+			if Combat.hit(hero, boss_damage(float(cfg.get("damage", 18.0))), pos, float(cfg.get("knockback", 8.0)),
+					enemy_opts({"area": true, "tag": "saw"})) > 0:
+				hits[hero.get_instance_id()] = float(cfg.get("hit_cooldown", 0.6))
 
 
-func _clear_laser() -> void:
-	if is_instance_valid(_laser):
-		_laser.queue_free()
-	_laser = null
+# --- Aimant -------------------------------------------------------------------------------------------
+
+func _tick_pulled(delta: float) -> void:
+	if _pulled.is_empty():
+		return
+	var cfg := _attack_data("magnet")
+	for item: Dictionary in _pulled.duplicate():
+		var cube := item["node"] as Node3D
+		if not is_instance_valid(cube):
+			_pulled.erase(item)
+			continue
+		var to := global_position - cube.global_position
+		to.y = 0.0
+		if to.length() <= float(cfg.get("arrive", 3.5)):
+			Fx.ring(get_parent(), cube.global_position, 2.0, Color(1.0, 0.54, 0.12, 0.9))
+			cube.queue_free()
+			_pulled.erase(item)
+			continue
+		cube.global_position += to.normalized() * float(cfg.get("speed", 16.0)) * delta
+		for hero in HitQuery.disc(get_world_3d(), cube.global_position, float(cfg.get("width", 2.2)) * 0.5 + 0.6,
+				HitQuery.LAYER_HERO, [self]):
+			if not (item["hit"] as Dictionary).has(hero.get_instance_id()) and Combat.hit(hero,
+					boss_damage(float(cfg.get("damage", 30.0))), cube.global_position, float(cfg.get("knockback", 10.0)),
+					enemy_opts({"area": true, "tag": "magnet"})) > 0:
+				(item["hit"] as Dictionary)[hero.get_instance_id()] = true
 
 
-## Bandes rouges le long des murs : la zone des broyeurs (phase 2+)
+# --- Broyeurs au bord (phase 2+) ----------------------------------------------------------------------
+
 func _make_edges() -> void:
 	var margin := float(boss.get("edge_margin", 4.0))
 	var center := _grinder_inner_edge() + margin * 0.5
 	var span := arena_edge * 2.0
-	for side in [[Vector3(0, 0.05, center), Vector3(span, 0.03, margin)],
+	for side: Array in [[Vector3(0, 0.05, center), Vector3(span, 0.03, margin)],
 			[Vector3(0, 0.05, -center), Vector3(span, 0.03, margin)],
 			[Vector3(center, 0.05, 0), Vector3(margin, 0.03, span)],
 			[Vector3(-center, 0.05, 0), Vector3(margin, 0.03, span)]]:
-		var m := MeshInstance3D.new()
 		var box := BoxMesh.new()
 		box.size = side[1]
-		m.mesh = box
-		var mat := StandardMaterial3D.new()
+		var m := BossZones.primitive(box, Color(0.9, 0.1, 0.05, 0.4))
+		var mat := m.material_override as StandardMaterial3D
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color = Color(0.9, 0.1, 0.05, 0.4)
-		m.material_override = mat
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		get_parent().add_child(m)
 		m.global_position = side[0]
