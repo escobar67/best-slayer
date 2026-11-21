@@ -390,11 +390,16 @@ func submit_frame(frame: RefCounted) -> void:
 	_frame_queue.append(frame)
 
 
+## Trame du tick : file injectée d'abord (réseau, rejeu, bots, tests), sinon le clavier/la manette du héros local.
+## Sans trame ni entrée locale (paquet perdu, héros distant), la DERNIÈRE trame est répétée — direction, lacet et
+## boutons tenus — sans ses fronts montants, pour ne jamais redéclencher un dash ou un saut (ADR-0015 §4, plan E02a).
 func _next_frame() -> RefCounted:
 	if not _frame_queue.is_empty():
 		return _frame_queue.pop_front()
 	if _local_input != null:
 		return _local_input.build_frame(_sim_tick, pivot.rotation.y)
+	if last_frame != null:
+		return InputFrame.make(_sim_tick, last_frame.move, last_frame.yaw, 0, last_frame.held)
 	return InputFrame.make(_sim_tick, Vector2.ZERO, pivot.rotation.y, 0)
 
 
