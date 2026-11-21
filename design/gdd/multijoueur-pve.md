@@ -70,6 +70,10 @@ pendant qu'un autre choisit son objet.
 
 ### Hypothèses du modèle
 
+Scripts de calcul (Python, lisent `assets/data/` sans rien modifier) : `tools/balance/multijoueur/pve/`
+(`sim.py` = modèle commun ; `run_curves.py`, `boss.py`, `ttk_enemy.py`, `lotA.py`… = tableaux de ce document).
+Lancement : `python3 tools/balance/multijoueur/pve/run_curves.py`.
+
 - **Rotation de DPS** : le modèle de `tests/balance/boss_ttk_test.gd`, généralisé aux quatre héros. Il compte le combo
   (durées en ticks réduites par la vitesse d'attaque), la compétence, le critique moyen et les effets `finisher_blast` et
   `overcharge_chain`. L'ultime, l'écho de dash, les soins et le recul sont ignorés.

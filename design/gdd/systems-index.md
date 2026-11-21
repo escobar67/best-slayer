@@ -65,7 +65,7 @@ Rationale par couche :
 | 20 | Monnaies & matériaux | Economy | Vertical Slice | Draft | design/gdd/monnaies-et-materiaux.md | Objets & raretés |
 | 21 | Profil & sauvegarde | Persistence | MVP | Approved | design/gdd/profil-et-sauvegarde.md | Données d'équilibrage |
 | 22 | Réseau multijoueur | Meta | Alpha | In Design (2026-11-21) | design/gdd/multijoueur-pve.md (règles coop) ; technique : design/multijoueur/technique.md, ADR-0015/0016 (Proposed) | Contrôleur du héros, Combat & dégâts, Gestion de partie, Hasard à graine (RNG) |
-| 23 | Objectifs PVP | Gameplay | Alpha | Not Started | — | Réseau multijoueur, Gestion de partie, Combat & dégâts |
+| 23 | Objectifs PVP | Gameplay | Alpha | In Design (2026-11-21) | design/gdd/multijoueur-pvp.md (mode Débordement proposé) ; plan : design/multijoueur/plan-de-realisation.md | Réseau multijoueur, Gestion de partie, Combat & dégâts |
 | 24 | Feedback & juice | UI | MVP | Approved | design/gdd/feedback-et-juice.md | Combat & dégâts |
 | 25 | HUD de combat | UI | MVP | Approved | design/gdd/hud-de-combat.md | Combat & dégâts, XP & niveaux, Vagues & apparitions |
 | 26 | Écran d'amélioration | UI | MVP | Approved | design/gdd/ecran-d-amelioration.md | Objets & raretés, XP & niveaux |
