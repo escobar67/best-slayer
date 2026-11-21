@@ -477,8 +477,9 @@ déterminisme tient-il avec Jolt sur une même machine ? (Sur deux machines diff
 | **Steam Playtest** | 0 € en plus des 100 $ de l'App ID principal | Moyenne | Une application « enfant » rattachée au jeu principal : **il faut d'abord l'App ID payé** (L). Inscription par un bouton sur la page du jeu, qui n'a pas besoin d'être publique ; testeurs tirés au hasard parmi les demandes, accès limité par défaut ou ouvert (L, première moitié de la page ; le reste à relire) |
 | **Clés Steam / branche bêta** | Inclus dans l'App ID | Moyenne | Pour un cercle fermé d'amis ; mises à jour automatiques par Steam (C) |
 
-Prérequis commun, **pas encore fait** : `project.yaml` > `commands.build` vaut `[TO BE CONFIGURED]` et il n'existe pas
-d'`export_presets.cfg`. Il faut un préréglage d'export Windows (modèles d'export 4.7.2) avant toute distribution.
+Prérequis commun : le préréglage d'export « Windows Desktop » existe (`export_presets.cfg`, utilisé par
+`tools/release/build_alpha.sh` pour l'alpha du 2026-11-16) ; reste à renseigner `project.yaml` > `commands.build`, qui
+vaut encore `[TO BE CONFIGURED]` (correction du 2026-11-21, relevée par le plan de réalisation).
 
 ### Recueillir les bugs
 
