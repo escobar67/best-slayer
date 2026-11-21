@@ -108,6 +108,22 @@ static func lives_text(lives: int) -> String:
 	return "♥ ×%d" % maxi(lives, 0)
 
 
+## Coop (plan multijoueur E04) : compte à rebours du héros local à terre. `seconds_left` < 0 = pas de réapparition
+## automatique (Cauchemar, GDD Multijoueur PVE M7) ; `revive` = part de la réanimation en cours (0 à 1).
+static func coop_respawn_text(seconds_left: float, revive: float) -> String:
+	var line := _t("hud.coop_wait_revive") if seconds_left < 0.0 else _t("hud.coop_respawn_in") % seconds_left
+	if revive > 0.0:
+		line += "\n" + _t("hud.coop_being_revived") % roundi(revive * 100.0)
+	return line
+
+
+## Coop : ligne discrète pour un allié à terre (emplacement `slot`, J1 à J4) ; `seconds_left` < 0 = à relever seulement.
+static func ally_down_text(slot: int, seconds_left: float) -> String:
+	if seconds_left < 0.0:
+		return _t("hud.ally_down_revive_only") % slot
+	return _t("hud.ally_down") % [slot, ceili(seconds_left)]
+
+
 static func rerolls_text(rerolls: int) -> String:
 	return _t("Relances : %d") % maxi(rerolls, 0)
 
@@ -160,7 +176,8 @@ static func enemy_bar_visible(ratio: float, touched: bool, elite: bool, mode: St
 # --- Écrans de fin (R7) -------------------------------------------------------------------
 
 ## Bilan de fin : {title, cause, lines: [String]}.
-## reason : "time" (temps écoulé), "lives" / "no_lives" / "" (plus de réapparitions), "abandon" / "abandoned".
+## reason : "time" (temps écoulé), "lives" / "no_lives" / "" (plus de réapparitions), "abandon" / "abandoned",
+## "team_wiped" (coop : toute l'équipe à terre au même tick, GDD Multijoueur PVE M2).
 ## `damage` < 0 : ligne des dégâts omise.
 static func end_summary(won: bool, reason: String, time_s: float, kills: int, level: int, wave: int,
 		damage: int = -1) -> Dictionary:
@@ -169,6 +186,7 @@ static func end_summary(won: bool, reason: String, time_s: float, kills: int, le
 	if not won:
 		match reason:
 			"time": cause = _t("Temps écoulé")
+			"team_wiped": cause = _t("hud.end_team_wiped")
 			"abandon", "abandoned": cause = _t("Partie abandonnée")
 			"boss_missing": cause = _t("Le boss n'a pas pu apparaître")
 			_: cause = _t("Plus de réapparition")

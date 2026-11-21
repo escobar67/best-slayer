@@ -2167,14 +2167,16 @@ func get_ultimate_ratio() -> float:
 
 # --- Réapparition (solo) ------------------------------------------------------------------
 
-func respawn(at: Vector3, invulnerability: float) -> void:
+## Réapparition (MatchServer) : en `at`, `invulnerability` s d'invulnérabilité, `health_ratio` × PV max
+## (1 = réapparition ; 0,5 = relevé par un allié en coop, GDD Multijoueur PVE M3).
+func respawn(at: Vector3, invulnerability: float, health_ratio := 1.0) -> void:
 	_dead = false
 	_moves.cancel(true)
 	_clear_combo_flags()
 	_combo_step = -1
 	global_position = at
 	velocity = Vector3.ZERO
-	health = max_health
+	health = max_health if health_ratio >= 1.0 else max_health * clampf(health_ratio, 0.01, 1.0)
 	_dash_cooldown_left = 0.0
 	_skill_cooldown_left = 0.0
 	_stagger_ticks = 0

@@ -2,6 +2,7 @@
 extends GdUnitTestSuite
 
 const M := preload("res://src/gameplay/match/match_math.gd")
+const GameData := preload("res://src/core/game_data.gd")
 
 
 func test_wave_ends_on_clear_or_timeout() -> void:  # CA-02
@@ -39,6 +40,23 @@ func test_coop_respawn_formula() -> void:  # CA-08
 	assert_float(M.coop_respawn_seconds(15.0)).is_equal_approx(12.5, 0.001)
 	assert_float(M.coop_respawn_seconds(30.0)).is_equal_approx(20.0, 0.001)
 	assert_float(M.coop_respawn_seconds(40.0)).is_equal_approx(20.0, 0.001)
+
+
+func test_coop_respawn_formula_reads_data_block() -> void:  # CA-08, CA-17 (plan multijoueur E04b)
+	# Arrange : valeurs de arena_waves.json > coop_respawn
+	var c: Dictionary = GameData.get_domain("arena_waves").get("coop_respawn", {})
+	var b := float(c.get("base", -1.0))
+	var k := float(c.get("per_minute", -1.0))
+	var cap := float(c.get("max", -1.0))
+	# Act / Assert : 5 s à t = 0, 12,5 s à 15 min, 20 s au plafond
+	assert_float(M.coop_respawn_seconds(0.0, b, k, cap)).is_equal_approx(5.0, 0.001)
+	assert_float(M.coop_respawn_seconds(15.0, b, k, cap)).is_equal_approx(12.5, 0.001)
+	assert_float(M.coop_respawn_seconds(60.0, b, k, cap)).is_equal_approx(20.0, 0.001)
+
+
+func test_team_wipe_ignores_disconnected_heroes() -> void:  # M2
+	assert_bool(M.team_wiped(["dead", "disconnected", "dead"])).is_true()
+	assert_bool(M.team_wiped(["alive", "dead", "dead", "dead"])).is_false()
 
 
 func test_pvp_respawn_formula() -> void:  # CA-10

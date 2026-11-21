@@ -29,6 +29,8 @@ const Wallet := preload("res://src/gameplay/economy/wallet.gd")
 const DropTables := preload("res://src/gameplay/economy/drop_tables.gd")
 const MutatorDraw := preload("res://src/gameplay/mutators/mutator_draw.gd")
 const MutatorSet := preload("res://src/gameplay/mutators/mutator_set.gd")
+const ReviveRules := preload("res://src/gameplay/match/revive_rules.gd")
+const ReviveMarker := preload("res://src/gameplay/match/revive_marker.gd")
 
 signal phase_changed(phase: int)
 signal kills_changed(kills: int)
@@ -37,6 +39,12 @@ signal hero_died(hero: Node3D)
 signal hero_respawning(seconds: float, respawns_left: int)
 signal hero_respawned(hero: Node3D)
 signal respawns_changed(respawns_left: int)
+## Coop / PVP (plan multijoueur E04) : le héros de l'emplacement `slot` est à terre ; `seconds` = délai de sa
+## réapparition automatique, −1 s'il n'en a pas (Cauchemar en coop : il ne revient que relevé, GDD Multijoueur PVE M7).
+## Le solo garde `hero_respawning` (vies et compte à rebours historiques).
+signal slot_down(slot: int, seconds: float)
+## Coop : `hero` a été relevé par l'allié de l'emplacement `rescuer_slot` (GDD Multijoueur PVE M3). Suivi de hero_respawned.
+signal hero_revived(hero: Node3D, rescuer_slot: int)
 signal match_ended(outcome: int, result: String, reason: String)
 signal forge_changed
 ## Monnaies & matériaux : le portefeuille du joueur `slot` a changé (gain, dépense, restauration, fin de partie).
@@ -95,8 +103,18 @@ var run_stats := RunStats.new()
 var mutators := MutatorSet.new()
 
 var _heroes: Array[Node3D] = []
-var _respawn_ticks := -1
-var _respawn_hero: Node3D
+## Héros à terre, PAR EMPLACEMENT (plan multijoueur E04 ; avant : une seule attente, la 2e mort écrasait la 1re) :
+## slot → {"hero": Node3D, "ticks": int (réapparition automatique, −1 = aucune), "pos": Vector3 (stèle),
+##         "revive": Dictionary (état ReviveRules, vide hors coop), "marker": Node3D (stèle visible, coop)}
+var _downs := {}
+## Réanimations déjà reçues par emplacement (M4 : + 1,5 s chacune).
+var _revives_received := {}
+## Coups reçus par emplacement depuis le tick précédent (pause du compteur de réanimation, M3).
+var _hits_by_slot := {}
+## Ticks restants pendant lesquels aucune réanimation ne progresse (changement de phase de boss, M5).
+var _revive_lock_ticks := 0
+## Réglages de réanimation (arena_waves.json > revive, complétés par ReviveRules.DEFAULTS).
+var _revive_cfg := {}
 var _last_kill_clock := -100.0
 var _final_boss_dead := false
 var _forge: RunForge
@@ -124,13 +142,15 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int, p_team_mod
 	damage_dealt = 0
 	if not Combat.events().hit_landed.is_connected(_on_hit_landed):
 		Combat.events().hit_landed.connect(_on_hit_landed)
+	if not Combat.events().damage_taken.is_connected(_on_damage_taken):
+		Combat.events().damage_taken.connect(_on_damage_taken)
 	streak = 0
 	respawns_used = 0
 	run_stats = RunStats.new()
 	outcome = MatchMath.Outcome.NONE
 	result = ""
 	defeat_reason = ""
-	_respawn_ticks = -1
+	_reset_downs()
 	_final_boss_dead = false
 	suspended = false
 	set_phase(Phase.PREP)
@@ -151,8 +171,11 @@ func _on_hit_landed(packet: RefCounted, _target: Object) -> void:
 
 
 func _exit_tree() -> void:
+	_clear_all_downs()
 	if Combat.events().hit_landed.is_connected(_on_hit_landed):
 		Combat.events().hit_landed.disconnect(_on_hit_landed)
+	if Combat.events().damage_taken.is_connected(_on_damage_taken):
+		Combat.events().damage_taken.disconnect(_on_damage_taken)
 	if Combat.events().killed.is_connected(_on_mutator_kill):
 		Combat.events().killed.disconnect(_on_mutator_kill)
 
@@ -198,8 +221,54 @@ func respawns_left() -> int:
 	return maxi(respawns_total() - respawns_used, 0)
 
 
+## Vrai si au moins un héros attend sa réapparition (solo : le héros ; coop : n'importe quel emplacement).
 func respawn_pending() -> bool:
-	return _respawn_ticks >= 0
+	return not _downs.is_empty()
+
+
+## Vrai si un héros est à terre (lecture sans copie, pour les bots à chaque tick).
+func has_downed() -> bool:
+	return not _downs.is_empty()
+
+
+## Héros à terre, par emplacement croissant (lecture pour le HUD) :
+## [{"slot": int, "seconds_left": float (−1 = pas de réapparition automatique), "revive": float (0 à 1), "pos": Vector3}]
+func downed() -> Array:
+	var out: Array = []
+	var slots := _downs.keys()
+	slots.sort()
+	for slot: int in slots:
+		var e: Dictionary = _downs[slot]
+		var ticks := int(e["ticks"])
+		out.append({"slot": slot, "seconds_left": float(ticks) / TICKS_PER_SECOND if ticks >= 0 else -1.0,
+			"revive": ReviveRules.ratio(e["revive"]) if not (e["revive"] as Dictionary).is_empty() else 0.0,
+			"pos": e["pos"]})
+	return out
+
+
+## Délai de réapparition automatique d'un héros qui meurt maintenant, en secondes ; −1 = aucune.
+## Solo : `respawn_delay` (3 s, GDD Gestion F2). Coop : F3 `min(5 + 0,5 t ; 20)` × difficulté, aucune en Cauchemar
+## (`arena_waves.json > coop_respawn`, GDD Multijoueur PVE M1, M7). PVP : F4 (niveau du héros, t en minutes).
+func respawn_seconds(hero: Node = null) -> float:
+	if is_solo():
+		return float(cfg.get("respawn_delay", 3.0))
+	var minutes := clock() / 60.0
+	if team_mode == "pvp":
+		var lv: Variant = hero.get("level") if is_instance_valid(hero) else null
+		return MatchMath.pvp_respawn_seconds(int(lv) if lv != null else 1, minutes)
+	var c: Dictionary = cfg.get("coop_respawn", {})
+	var diff := str(cfg.get("difficulty", "normal"))
+	if not bool((c.get("auto_respawn", {}) as Dictionary).get(diff, true)):
+		return -1.0
+	var mult := float((c.get("difficulty_mult", {}) as Dictionary).get(diff, 1.0))
+	return MatchMath.coop_respawn_seconds(minutes, float(c.get("base", 5.0)), float(c.get("per_minute", 0.5)),
+		float(c.get("max", 20.0))) * mult
+
+
+## Changement de phase de boss (GDD Multijoueur PVE M5) : aucune réanimation ne progresse pendant `revive.phase_lock` s.
+## Appelé par le directeur de vagues sur le signal `phase_changed` du boss.
+func lock_revives() -> void:
+	_revive_lock_ticks = ReviveRules.to_ticks(float(_revive_cfg.get("phase_lock", 1.5)))
 
 
 ## Rage des boss après 30:00 (F7), plafonnée par le mode.
@@ -226,6 +295,13 @@ func _physics_process(_delta: float) -> void:
 		return
 	tick += 1
 	_tick_respawn()
+	# Coop : défaite si aucun héros connecté n'est vivant après les morts du tick précédent ET les réapparitions de ce
+	# tick, résolues en premier (GDD Multijoueur PVE M2, CA-11 ; GDD Gestion CA-09 : un héros qui revient à ce tick
+	# compte comme vivant), quels que soient les délais et les réanimations en cours. Une victoire (win()) a déjà clos
+	# la partie.
+	if team_mode == "coop" and _team_wiped_now():
+		lose("team_wiped")
+		return
 	_tick_streak()
 	var cap := float(mode_cfg.get("hard_cap", 0))
 	if cap > 0.0 and clock() >= cap:
@@ -285,33 +361,161 @@ func _on_hero_died(hero: Node3D) -> void:
 	if is_over():
 		return
 	hero_died.emit(hero)
-	# Le nombre de vies vient de la difficulté (`solo_respawns`) ; plus de plafond fixe à 2 (audit 2026-11-13)
-	if respawns_used < respawns_total():
-		respawns_used += 1
-		_respawn_hero = hero
-		_respawn_ticks = int(round(float(cfg.get("respawn_delay", 3.0)) * TICKS_PER_SECOND))
-		respawns_changed.emit(respawns_left())
-		hero_respawning.emit(float(_respawn_ticks) / TICKS_PER_SECOND, respawns_left())
+	var slot := slot_of_hero(hero)
+	if is_solo():
+		# Solo strictement inchangé : vies de la difficulté (`solo_respawns`), délai fixe `respawn_delay`
+		if respawns_used < respawns_total():
+			respawns_used += 1
+			var ticks := int(round(float(cfg.get("respawn_delay", 3.0)) * TICKS_PER_SECOND))
+			_downs[slot] = {"hero": hero, "ticks": ticks, "pos": hero.global_position, "revive": {}, "marker": null}
+			respawns_changed.emit(respawns_left())
+			hero_respawning.emit(float(ticks) / TICKS_PER_SECOND, respawns_left())
+			return
+		var states: Array = []
+		for h in _heroes:
+			states.append("dead" if bool(h.get("_dead")) else "alive")
+		if MatchMath.team_wiped(states):
+			end_match(MatchMath.resolve_tick(false, true, clock()), "lost", "no_lives")
 		return
+	# Coop / PVP : une attente par emplacement, sans limite de vies (M1) ; la défaite est jugée en fin de tick (M2)
+	_clear_down(slot)
+	var seconds := respawn_seconds(hero)
+	var entry := {"hero": hero, "ticks": ReviveRules.to_ticks(seconds) if seconds >= 0.0 else -1,
+		"pos": hero.global_position, "revive": {}, "marker": null}
+	if team_mode == "coop":
+		var duration := ReviveRules.duration_seconds(_revive_cfg, int(_revives_received.get(slot, 0)))
+		entry["revive"] = ReviveRules.new_state(ReviveRules.to_ticks(duration))
+		entry["marker"] = _spawn_marker(slot, hero.global_position)
+	_downs[slot] = entry
+	slot_down.emit(slot, seconds)
+
+
+## Réapparitions du tick, par emplacement croissant (déterministe) : réanimation d'abord (coop), puis délai automatique ;
+## le premier des deux l'emporte (M3). Le délai n'est gelé par une offre ouverte qu'en solo (GDD Gestion F2 ; en
+## multijoueur, règle 9 des augments : pas de pause).
+func _tick_respawn() -> void:
+	if not _downs.is_empty():
+		_tick_downs()
+	_hits_by_slot.clear()
+	# Décompté APRÈS les stèles : `phase_lock` s = exactement autant de ticks gelés (M5)
+	if _revive_lock_ticks > 0:
+		_revive_lock_ticks -= 1
+
+
+func _tick_downs() -> void:
+	var slots := _downs.keys()
+	slots.sort()
+	for slot: int in slots:
+		var entry: Dictionary = _downs[slot]
+		# Variant d'abord : un héros libéré pendant son attente (déconnexion, retour au menu) ne se type plus en Node3D
+		var maybe: Variant = entry["hero"]
+		if not is_instance_valid(maybe):
+			_clear_down(slot)
+			continue
+		var hero := maybe as Node3D
+		if not (entry["revive"] as Dictionary).is_empty() and _step_revive(slot, entry):
+			continue
+		var ticks := int(entry["ticks"])
+		if ticks < 0:
+			continue
+		ticks = MatchMath.advance_respawn(ticks, offer_open and is_solo())
+		entry["ticks"] = ticks
+		if ticks > 0:
+			continue
+		_clear_down(slot)
+		var invuln_s := float(cfg.get("respawn_invulnerability", float(MatchMath.SPAWN_INVULN_TICKS) / TICKS_PER_SECOND))
+		hero.call("respawn", safe_point(), invuln_s)
+		hero_respawned.emit(hero)
+
+
+## Avance la stèle de l'emplacement `slot` d'un tick (ReviveRules.step) ; vrai si le héros vient d'être relevé :
+## il revient SUR la stèle avec `revive.health` × PV max et `revive.invuln` s d'invulnérabilité (M3).
+func _step_revive(slot: int, entry: Dictionary) -> bool:
+	var hero := entry["hero"] as Node3D   # validité vérifiée par _tick_downs
+	var pos: Vector3 = entry["pos"]
+	var radius := float(_revive_cfg.get("radius", 2.5))
+	var in_radius: Array = []
+	for h in living_heroes():
+		if h != hero and ReviveRules.in_range(h.global_position, pos, radius):
+			in_radius.append(slot_of_hero(h))
+	var st := ReviveRules.step(entry["revive"], in_radius, _hits_by_slot,
+		ReviveRules.to_ticks(float(_revive_cfg.get("hit_pause", 0.5))), _revive_lock_ticks > 0)
+	entry["revive"] = st
+	var marker: Variant = entry["marker"]
+	if is_instance_valid(marker):
+		(marker as Node).call("set_progress", ReviveRules.ratio(st), int(st["rescuer"]) > 0)
+	if not bool(st["done"]):
+		return false
+	_revives_received[slot] = int(_revives_received.get(slot, 0)) + 1
+	_clear_down(slot)
+	hero.call("respawn", pos, float(_revive_cfg.get("invuln", 2.0)), ReviveRules.health_ratio(_revive_cfg))
+	hero_respawned.emit(hero)
+	hero_revived.emit(hero, int(st["rescuer"]))
+	return true
+
+
+## Coup reçu par un héros (Combat.events().damage_taken) : compté pour la pause de réanimation de son emplacement.
+## Les dégâts sur la durée (`soft`) ne sont pas des coups (GDD Combat) et ne mettent pas le compteur en pause.
+func _on_damage_taken(packet: RefCounted, target: Object) -> void:
+	if team_mode != "coop" or is_over() or _downs.is_empty() or bool(packet.get("soft")):
+		return
+	if not (target is Node3D) or not _heroes.has(target as Node3D):
+		return
+	var slot := slot_of_hero(target as Node)
+	_hits_by_slot[slot] = int(_hits_by_slot.get(slot, 0)) + 1
+
+
+## Défaite d'équipe à la fin d'un tick (M2) : vivant / mort / déconnecté (héros libéré ou `connected` faux).
+func _team_wiped_now() -> bool:
 	var states: Array = []
 	for h in _heroes:
-		states.append("dead" if bool(h.get("_dead")) else "alive")
-	if MatchMath.team_wiped(states):
-		end_match(MatchMath.resolve_tick(false, true, clock()), "lost", "no_lives")
+		var connected: Variant = h.get("connected") if is_instance_valid(h) else false
+		if not is_instance_valid(h) or (connected is bool and not connected):
+			states.append("disconnected")
+		elif bool(h.get("_dead")):
+			states.append("dead")
+		else:
+			states.append("alive")
+	return MatchMath.team_wiped(states)
 
 
-func _tick_respawn() -> void:
-	if _respawn_ticks < 0:
+## Stèle visible au sol à l'endroit de la mort (coop), à la couleur du joueur (GDD Multijoueur PVE L5).
+func _spawn_marker(slot: int, pos: Vector3) -> Node3D:
+	var parent := get_parent()
+	if parent == null or not is_inside_tree():
+		return null
+	var colors: Array = _revive_cfg.get("marker_colors", [])
+	var color := Color(str(colors[(slot - 1) % colors.size()])) if not colors.is_empty() and slot >= 1 else Color.WHITE
+	var marker: Node3D = ReviveMarker.new()
+	marker.name = "ReviveMarker%d" % slot
+	marker.call("setup", color, float(_revive_cfg.get("radius", 2.5)))
+	parent.add_child(marker)
+	marker.global_position = pos
+	return marker
+
+
+func _clear_down(slot: int) -> void:
+	if not _downs.has(slot):
 		return
-	_respawn_ticks = MatchMath.advance_respawn(_respawn_ticks, offer_open)
-	if _respawn_ticks > 0:
-		return
-	_respawn_ticks = -1
-	if is_instance_valid(_respawn_hero):
-		var invuln_s := float(cfg.get("respawn_invulnerability", float(MatchMath.SPAWN_INVULN_TICKS) / TICKS_PER_SECOND))
-		_respawn_hero.call("respawn", safe_point(), invuln_s)
-		hero_respawned.emit(_respawn_hero)
-	_respawn_hero = null
+	var marker: Variant = (_downs[slot] as Dictionary).get("marker")
+	if marker is Node and is_instance_valid(marker):
+		(marker as Node).queue_free()
+	_downs.erase(slot)
+
+
+## Retire toutes les attentes et libère les stèles (fin de partie, sortie de l'arbre, redémarrage).
+func _clear_all_downs() -> void:
+	for slot: int in _downs.keys():
+		_clear_down(slot)
+	_downs.clear()
+
+
+func _reset_downs() -> void:
+	_clear_all_downs()
+	_revives_received.clear()
+	_hits_by_slot.clear()
+	_revive_lock_ticks = 0
+	_revive_cfg = ReviveRules.config(cfg)
 
 
 ## F6 : point de réapparition à ≥ 10 m de tout ennemi et ≥ 4 m de tout danger ; solo : le plus proche du centre.
@@ -346,6 +550,7 @@ func end_match(new_outcome: int, new_result: String, reason := "") -> void:
 	result = new_result
 	defeat_reason = reason
 	set_phase(Phase.OVER)
+	_clear_all_downs()   # plus de réapparition ni de stèle après la fin
 	offers.cancel_all()
 	var level := 0
 	var hero_id := ""

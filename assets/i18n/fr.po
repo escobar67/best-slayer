@@ -712,3 +712,22 @@ msgstr "Signaler un bug"
 
 msgid "menu.version_label"
 msgstr "Alpha %s · build %d · données v%d"
+
+# HUD de combat, coop (plan multijoueur E04 : mort, réapparition par héros, réanimation par un allié).
+msgid "hud.coop_respawn_in"
+msgstr "Réapparition dans %.1f s"
+
+msgid "hud.coop_wait_revive"
+msgstr "À terre : un allié doit vous relever"
+
+msgid "hud.coop_being_revived"
+msgstr "Un allié vous relève : %d %%"
+
+msgid "hud.ally_down"
+msgstr "Allié J%d à terre · %d s"
+
+msgid "hud.ally_down_revive_only"
+msgstr "Allié J%d à terre · à relever"
+
+msgid "hud.end_team_wiped"
+msgstr "Toute l'équipe est tombée"

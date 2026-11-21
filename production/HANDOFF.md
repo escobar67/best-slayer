@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-21 (Claude, branche `claude/2026-11-21-e04-mort-reanimation`, non commitée) : **E04a-b du plan multijoueur —
+  mort par héros et réanimation** (décision de Juan David, option A). `match_server.gd` : une attente par emplacement
+  (`_downs`, la 2e mort n'écrase plus la 1re), délai coop F3 lu dans `arena_waves.json > coop_respawn` (Difficile × 1,5,
+  Cauchemar sans réapparition automatique, M7), défaite d'équipe en fin de tick (M2, raison `team_wiped`), lecture
+  `downed()`, `lock_revives()` branché sur `phase_changed` des boss (M5). Nouveaux `revive_rules.gd` (M3-M4, F10) et
+  `revive_marker.gd` (stèle à la couleur du joueur L5), bloc `revive`. `player.gd::respawn` prend une part de PV.
+  HUD coop (`hud_extra.gd`, textes `hud.*` de `fr.po`), bots qui vont relever (`bot_driver.gd`). Solo inchangé (test
+  d'or vert sans régénération). Données v24. Tests `coop_death_revive_test.gd`, `coop_death_hud_test.gd`,
+  `revive_rules_test.gd`. Capture `production/qa/evidence/coop-reanimation-2026-11-21.png`
+  (`tools/qa/capture_coop_reanimation.gd`). Reste : Juan David relève un bot dans `coop_local_test.tscn`.
 - 2026-11-21 (Claude, branche `claude/2026-11-21-e03-n-heros`) : **E03a-c du plan multijoueur — 1 à 4 héros sur un
   PC**. `MatchSettings.players` / `team_mode` (validés par `normalize_players`, ignorés à la reprise), héros 2-4 créés
   par `wave_manager.gd` (points d'apparition vérifiés contre le décor, `coop_hero_spawn_*` dans `arena_waves.json`),

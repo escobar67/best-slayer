@@ -802,6 +802,7 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1
 	boss.position = pos + Vector3(0.0, 0.3, 0.0)
 	add_child(boss)
 	boss.connect("died", _on_boss_died)
+	lock_revives_on_phase_change(boss, server)
 	server.run_stats.note_boss_spawn(server.clock())
 	boss_spawned.emit(boss)
 	_spawn_twin_bosses(scene, twins, hp_mult, dmg_mult, xp_scale)
@@ -927,7 +928,15 @@ func _spawn_twin_bosses(scene: PackedScene, count: int, hp_mult: float, dmg_mult
 		twin.position = _pick_spawn_position(false) + Vector3(0.0, 0.3, 0.0)
 		add_child(twin)
 		twin.connect("died", _on_boss_died)
+		lock_revives_on_phase_change(twin, server)
 		_fight_bosses.append(twin)
+
+
+## Coop (GDD Multijoueur PVE M5) : pas de réanimation pendant un changement de phase du boss `b`. Callable lié au
+## serveur (connexion retirée d'elle-même quand l'un des deux est libéré).
+static func lock_revives_on_phase_change(b: Node, match_server: Node) -> void:
+	if b.has_signal("phase_changed") and match_server != null:
+		b.connect("phase_changed", Callable(match_server, "lock_revives").unbind(1))
 
 
 ## Vrai tant qu'un autre boss du combat est en vie : la mort de `dead` compte comme un kill mais ne

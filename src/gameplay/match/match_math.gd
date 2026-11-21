@@ -41,9 +41,10 @@ static func advance_respawn(remaining_ticks: int, offer_open: bool) -> int:
 	return remaining_ticks if offer_open else maxi(0, remaining_ticks - 1)
 
 
-## F3 : délai coop, en secondes (t en minutes).
-static func coop_respawn_seconds(minutes: float) -> float:
-	return minf(5.0 + 0.5 * minutes, 20.0)
+## F3 : délai coop, en secondes (t en minutes) : min(base + per_minute × t ; cap). Les valeurs du jeu viennent de
+## `arena_waves.json > coop_respawn` (MatchServer.respawn_seconds) ; les défauts sont ceux du GDD.
+static func coop_respawn_seconds(minutes: float, base := 5.0, per_minute := 0.5, cap := 20.0) -> float:
+	return minf(base + per_minute * maxf(minutes, 0.0), cap)
 
 
 ## F4 : délai PVP, en secondes (niveau, t en minutes).
@@ -70,8 +71,10 @@ static func enrage_multiplier(clock: float) -> float:
 	return 1.0 if clock <= ENRAGE_START else 1.0 + 0.1 * (clock - ENRAGE_START) / 60.0
 
 
-## Défaite d'équipe : aucun héros connecté n'est « alive » ni « respawning ».
-## États : "alive", "respawning", "dead", "disconnected". Si tous sont déconnectés, pas de défaite ici (attente de 60 s).
+## Défaite d'équipe (GDD Multijoueur PVE M2) : à la fin d'un tick, aucun héros connecté n'est vivant.
+## États : "alive" (vivant), "dead" (mort, délai ou stèle en cours : NE compte PAS comme vivant), "disconnected" (ignoré),
+## "respawning" = revient À CE TICK (M2 : compte comme vivant ; MatchServer, lui, résout les réapparitions du tick
+## avant le contrôle et passe donc ce héros comme "alive"). Si tous sont déconnectés, pas de défaite ici (attente de 60 s).
 static func team_wiped(states: Array) -> bool:
 	var connected := 0
 	for s: String in states:
