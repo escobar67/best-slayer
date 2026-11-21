@@ -88,3 +88,13 @@ func test_suspend_from_other_data_is_refused_as_abandon() -> void:  # CA-11
 	var data: Dictionary = svc.call("take_suspend", 2, "new")
 	assert_bool(data.is_empty()).is_true()
 	assert_int(int(svc.get("profile")["stats"]["abandoned"])).is_equal(1)
+
+
+func test_empty_dir_never_writes_in_the_working_directory() -> void:
+	# Arrange : réglage de test mal rendu (dossier vide) : avant le correctif, « profile.json » relatif au dossier courant
+	svc.set("dir", "")
+	# Act
+	var p := str(svc.call("path", "profile.json"))
+	# Assert
+	assert_str(p).is_equal("user://profile.json")
+	svc.set("dir", test_dir)

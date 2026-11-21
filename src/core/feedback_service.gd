@@ -239,10 +239,54 @@ func shake(amount: float, source: Node = null) -> void:
 ## (player.gd), pas une méthode : l'ancien test `has_method("is_local")` renvoyait toujours le premier héros.
 func local_hero() -> Node3D:
 	for h in get_tree().get_nodes_in_group("player"):
+		if not _usable(h):
+			continue
 		var local: Variant = h.get("is_local")
 		if local == null or bool(local):
 			return h as Node3D
 	return null
+
+
+## Héros local de la scène de `node` (HUD, écran d'amélioration…) : parmi les héros locaux, celui qui partage
+## l'ancêtre commun le plus proche avec `node`. Une arène précédente pas encore libérée (tests, rechargement) ne
+## capte donc jamais l'interface de la nouvelle. Sans `node` : `local_hero()`. Appelé à la préparation, pas à chaque image.
+## Exemple : `_player = Feedback.local_hero_near(self)`
+func local_hero_near(node: Node) -> Node3D:
+	var locals: Array[Node3D] = []
+	for h in get_tree().get_nodes_in_group("player"):
+		var local: Variant = h.get("is_local")
+		if _usable(h) and (local == null or bool(local)):
+			locals.append(h as Node3D)
+	if locals.is_empty():
+		return null
+	var scope := node.get_parent() if node != null else null
+	while scope != null:
+		for h in locals:
+			if scope.is_ancestor_of(h):
+				return h
+		scope = scope.get_parent()
+	return locals[0]
+
+
+## Héros encore utilisable : valide et ni lui ni un ancêtre n'est en attente de libération.
+static func _usable(h: Node) -> bool:
+	if not is_instance_valid(h):
+		return false
+	var n := h
+	while n != null:
+		if n.is_queued_for_deletion():
+			return false
+		n = n.get_parent()
+	return true
+
+
+## Emplacement de joueur du héros local (portefeuille, relances, offres affichés par l'interface de ce poste) :
+## sa propriété `slot` attribuée par MatchServer, 1 en solo, avant l'inscription ou sans héros (plan multijoueur E03b).
+## `node` : interface qui demande (voir `local_hero_near`).
+func local_slot(node: Node = null) -> int:
+	var hero := local_hero_near(node) if node != null else local_hero()
+	var own: Variant = hero.get("slot") if hero != null else null
+	return int(own) if own != null and int(own) >= 1 else 1
 
 
 func _ncfg() -> Dictionary:

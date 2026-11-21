@@ -63,6 +63,8 @@
 	"max_alive_ramp_minutes": 20.0,
 	"max_alive_cap": 60,
 	"coop_scale_per_player": 0.6,
+	"coop_hero_spawn_radius": 3.0,
+	"coop_hero_spawn_min_spacing": 2.0,
 	"special_from_wave": 4,
 	"special_chance": 0.25,
 	"special_pity": 5,

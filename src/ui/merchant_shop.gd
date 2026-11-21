@@ -161,7 +161,7 @@ func _refresh() -> void:
 		return
 	var server: Node = wave_manager.get("server")
 	var hero := _hero()
-	_balance.text = tr("%d or") % int((server.call("wallet", 1) as RefCounted).call("amount", "gold"))
+	_balance.text = tr("%d or") % int((server.call("wallet", Feedback.local_slot(self)) as RefCounted).call("amount", "gold"))
 	var stock: Array = _director.get("stock")
 	for i in mini(_buttons.size(), stock.size()):
 		var reason := str(_director.call("buy_refusal", hero, i))

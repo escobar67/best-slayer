@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/levels/arena/arena.tscn" id="1_arena"]
+[ext_resource type="Script" path="res://src/levels/arena/coop_local_test.gd" id="2_coop"]
+
+[node name="Arena" instance=ExtResource("1_arena")]
+script = ExtResource("2_coop")

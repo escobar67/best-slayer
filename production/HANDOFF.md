@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-21 (Claude, branche `claude/2026-11-21-e03-n-heros`) : **E03a-c du plan multijoueur — 1 à 4 héros sur un
+  PC**. `MatchSettings.players` / `team_mode` (validés par `normalize_players`, ignorés à la reprise), héros 2-4 créés
+  par `wave_manager.gd` (points d'apparition vérifiés contre le décor, `coop_hero_spawn_*` dans `arena_waves.json`),
+  caméra du héros local, bots `bot_driver.gd` (passent par `MatchServer.submit_input`), HUD et services sur le héros
+  local (`Feedback.local_hero_near`), gemmes vers le héros vivant le plus proche (cache par tick), butin par
+  emplacement, orbe renvoyé crédité au bon héros, scène `src/levels/arena/coop_local_test.tscn` (1 joueur + 3 bots,
+  F6). Garde `ProfileService.base_dir()` (un dossier vide n'écrit plus à la racine du dépôt). Données v23. Tests
+  `tests/integration/coop/` (22 cas). Suite 1 385 / 1 385, test d'or inchangé. Capture
+  `production/qa/evidence/coop-local-2026-11-21.png`.
+- 2026-11-21 (Claude) : **objectif fixé par Juan David (`/goal`) : terminer le mode coop (équilibré, sans bug), puis
+  une façon gratuite de le distribuer.** Les questions encore ouvertes du rapport du 2026-11-21 sont tranchées par
+  l'option recommandée (A) : Q1 freins de puissance, Q2 PV +20 %/joueur et 2e affixe dès 3, Q3 boss k = 1,0 + attaques
+  de groupe, Q4 délai + réanimation en 3 s, Q5 touche C (+ souris 4) / LB, Q6 pause gardée en solo, Q7 fin propre si
+  l'hôte part, Q8 Steam plus tard, Q9 UPnP + Tailscale/ZeroTier, Q10 60 s de grâce. Révisables par Juan David.
 - 2026-11-21 (Claude, branche `claude/2026-11-21-e02b-emplacement`) : **E02b du plan multijoueur**. Mode d'équipe
   explicite `MatchServer.team_mode` (« solo » / « coop » / « pvp », 4e argument de `start()`, « solo » par défaut ;
   `is_solo()` le lit au lieu de compter les héros) ; **emplacements stables** (`player.gd > slot`, attribué par

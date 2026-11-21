@@ -35,7 +35,7 @@ static func drop_for_kill(parent: Node, match_server: Node, victim: Node3D, wave
 		return
 	var source := "elite" if bool(victim.get("is_elite")) else "normal"
 	var affix := str(victim.get("affix")) if victim.get("affix") != null else ""
-	for player_slot in range(1, maxi((match_server.call("heroes") as Array).size(), 1) + 1):
+	for player_slot in player_slots(match_server):
 		spawn(parent, victim.global_position, match_server.call("roll_drops", source, wave, affix, player_slot),
 			match_server, player_slot)
 
@@ -45,9 +45,26 @@ static func drop_for_boss(parent: Node, match_server: Node, boss: Node3D, wave: 
 	if parent == null or match_server == null:
 		return
 	var origin := boss.global_position if is_instance_valid(boss) else Vector3.ZERO
-	for player_slot in range(1, maxi((match_server.call("heroes") as Array).size(), 1) + 1):
+	for player_slot in player_slots(match_server):
 		spawn(parent, origin, match_server.call("roll_drops", "boss", wave, "", player_slot), match_server,
 			player_slot, true)
+
+
+## Emplacements servis par un butin individuel, dans l'ordre croissant : ceux des héros inscrits (`slot_of_hero`),
+## ou [1] sans héros inscrit (solo avant l'inscription, tests). Un emplacement vide (joueur 2 absent) n'est pas servi.
+static func player_slots(match_server: Node) -> Array[int]:
+	var out: Array[int] = []
+	var heroes: Array = match_server.call("heroes")
+	for h: Variant in heroes:
+		if not is_instance_valid(h):
+			continue
+		var s := int(match_server.call("slot_of_hero", h)) if match_server.has_method("slot_of_hero") else heroes.find(h) + 1
+		if s >= 1 and not out.has(s):
+			out.append(s)
+	out.sort()
+	if out.is_empty():
+		out.append(1)
+	return out
 
 
 ## Pose au sol les gains `{ressource: quantité}` autour de `origin`. Un lot voisin de la même ressource (même
@@ -201,12 +218,20 @@ func collect() -> void:
 	queue_free()
 
 
+## Héros propriétaire : celui qui occupe l'emplacement `slot` (propriété `slot` stable, plan multijoueur E02b/E03c, et
+## non plus la position dans la liste des héros). Emplacement vide en partie (joueur absent ou parti) : null, le lot
+## reste au sol. Sans serveur ou sans héros inscrit (tests, solo avant l'inscription) : le héros local.
+## Le résultat est gardé dans `_player` et recalculé seulement quand ce héros n'est plus valide.
 func _owner_hero() -> Node3D:
-	if server != null and server.has_method("heroes"):
+	if server != null and server.has_method("heroes") and not (server.call("heroes") as Array).is_empty():
+		if server.has_method("hero_in_slot"):
+			var owner_hero: Variant = server.call("hero_in_slot", slot)
+			return owner_hero as Node3D if is_instance_valid(owner_hero) else null
 		var heroes: Array = server.call("heroes")
 		if slot >= 1 and slot <= heroes.size() and is_instance_valid(heroes[slot - 1]):
 			return heroes[slot - 1] as Node3D
-	return get_tree().get_first_node_in_group("player") as Node3D
+		return null
+	return Feedback.local_hero_near(self)
 
 
 func _info() -> Dictionary:

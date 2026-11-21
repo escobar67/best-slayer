@@ -80,8 +80,15 @@ func _read_config() -> void:
 	history_size = clampi(int(cfg.get("history_size", DEFAULT_HISTORY_SIZE)), 1, 200)
 
 
+## Chemin d'un fichier du profil. Un dossier vide (réglage de test mal rendu) retombe sur « user:// » : jamais
+## d'écriture relative dans le dossier courant (le dépôt, en ligne de commande).
 func path(name: String) -> String:
-	return dir.path_join(name)
+	return base_dir().path_join(name)
+
+
+## Dossier du profil réellement utilisé : `dir`, ou « user:// » s'il est vide.
+func base_dir() -> String:
+	return dir if dir != "" else "user://"
 
 
 func new_profile() -> Dictionary:
@@ -377,7 +384,7 @@ func save(reason: String = "") -> bool:
 	if _read_valid(tmp).is_empty():
 		save_failed.emit("Sauvegarde illisible après écriture")
 		return false
-	var d := DirAccess.open(dir)
+	var d := DirAccess.open(base_dir())
 	for k in range(backup_count, 1, -1):
 		if d.file_exists("profile.json.bak%d" % (k - 1)):
 			d.rename("profile.json.bak%d" % (k - 1), "profile.json.bak%d" % k)
@@ -415,7 +422,7 @@ func save_suspend(data: Dictionary) -> bool:
 	if _read_valid(tmp).is_empty():
 		save_failed.emit("Partie suspendue illisible après écriture")
 		return false
-	var d := DirAccess.open(dir)
+	var d := DirAccess.open(base_dir())
 	if d.file_exists("suspend.json"):
 		d.remove("suspend.json")
 	d.rename("suspend.json.tmp", "suspend.json")
