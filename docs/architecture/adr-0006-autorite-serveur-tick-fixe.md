@@ -130,7 +130,9 @@ Solo : Client et Serveur dans le même processus
 ## Performance Implications
 - **CPU** : simulation 60 Hz côté serveur (solo : même machine).
 - **Memory** : faible.
-- **Network** : cible < 64 kbit/s par client en coop à 4 (à mesurer).
+- **Network** : ~~cible < 64 kbit/s par client en coop à 4~~ — **remplacé le 2026-11-21** (ADR-0015/0016 acceptés par
+  Juan David) : < 40 ko/s descendants et < 6 ko/s montants par invité, envoi de l'hôte plafonné à 60 % de son débit
+  montant mesuré ; mesuré au prototype : 22,95 ko/s à 20 instantanés/s (`prototypes/reseau-2-instances/RAPPORT.md`).
 
 ## Migration Plan
 MVP : convertir la logique en ticks et `_physics_process`, introduire `MatchServer` local et `MatchContext` (ADR-0002) ; Alpha : réplication, prédiction, connexion.

@@ -122,6 +122,11 @@ func test_frantic_pace_shortens_hero_cooldowns_within_bounds() -> void:  # CA-04
 	assert_float(player.call("_dash_cooldown_total")).is_equal_approx(base_total * 0.6, 0.0001)
 	(player.get("stat_block") as RefCounted).add_modifier(&"dash_cooldown_mult", "mult", 0.1, "item:test")
 	assert_float(player.call("stat", "dash_cooldown_mult")).is_equal_approx(floor_mult, 0.0001)
+	# Plancher absolu (décision du 2026-11-21) : jamais sous durée du dash + 0,25 s, même au plancher du multiplicateur
+	var extra := float(GameData.get_domain("hero_controller")["dash"]["cooldown_min_extra_seconds"])
+	var min_total := float(player.get("dash_ticks")) / 60.0 + extra
+	assert_float(player.call("_dash_cooldown_total")).is_equal_approx(maxf(base_total * floor_mult, min_total), 0.0001)
+	assert_float(player.call("_dash_cooldown_total")).is_greater_equal(min_total - 0.0001)
 
 
 func test_frantic_pace_speeds_up_ranged_enemies() -> void:

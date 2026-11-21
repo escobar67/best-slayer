@@ -23,6 +23,7 @@
 		"speed": 24.0,
 		"duration_ticks": 9,
 		"cooldown_mult_floor": 0.3,
+		"cooldown_min_extra_seconds": 0.25,
 		"air_dashes": 1,
 		"fov_kick_deg": 12.0,
 		"fov_lerp_k": 20.0

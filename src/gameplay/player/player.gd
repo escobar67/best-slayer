@@ -564,8 +564,18 @@ func _process_movement(delta: float, input_dir: Vector3, jump_pressed := false) 
 
 # --- Dash ---------------------------------------------------------------------
 
+## Recharge totale du dash (GDD Contrôleur F4) : `dash_cooldown × mult`, jamais sous `dash_cooldown_min()`.
 func _dash_cooldown_total() -> float:
-	return dash_cooldown * stat("dash_cooldown_mult")
+	return maxf(dash_cooldown * stat("dash_cooldown_mult"), dash_cooldown_min())
+
+
+## Plancher absolu de la recharge du dash : durée du dash + `hero_controller.json > dash > cooldown_min_extra_seconds`
+## (décision de Juan David du 2026-11-21 : pas de dash enchaîné qui rend invulnérable presque tout le temps).
+## Exemple : Demain-9 (dash de 10 ticks) → 10 / 60 + 0,25 = 0,417 s, même avec la réduction maximale.
+func dash_cooldown_min() -> float:
+	var dash_cfg: Dictionary = GameData.get_domain("hero_controller").get("dash", {})
+	return float(dash_ticks) / float(Engine.physics_ticks_per_second) \
+		+ float(dash_cfg.get("cooldown_min_extra_seconds", 0.25))
 
 
 func refund_dash_cooldown(fraction: float) -> void:

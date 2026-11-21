@@ -2,7 +2,10 @@
 
 ## Status
 
-Proposed
+Accepted
+
+> **Accepté par Juan David le 2026-11-21** (réponse en direct : « Oui, je valide » : hôte-joueur, ENet d'abord derrière
+> une prise interchangeable, Steam ensuite, authentification avant tout échange, 40 ko/s au plus par invité).
 
 > **Who may move this to `Accepted`: the user, or `technical-director` on the
 > user's explicit confirmation. No other agent, and no skill on its own.**
@@ -286,7 +289,9 @@ Noms provisoires : le `lead-programmer` les fixe à l'implémentation dans les l
 8. Reconnexion : secret, `slot_snapshot`, image complète des entités.
 9. UPnP (point 7), puis simulateur intégré (point 10).
 10. Après la coop validée : essai GodotSteam GDExtension avec l'App ID 480 ; après l'achat de l'App ID : `SteamTransport`, `SteamLobby`, `SteamIdentity`.
-11. **Documents à mettre à jour seulement après décision de Juan David** (décision 5 de `design/multijoueur/technique.md`) :
+11. **Fait le 2026-11-21** (Juan David a validé l'architecture et le budget) : ADR-0006, `control-manifest.md` et
+    `architecture.md` mis à jour ; `tr-registry.yaml` à compléter quand les stories réseau seront créées. Texte d'origine :
+    **Documents à mettre à jour seulement après décision de Juan David** (décision 5 de `design/multijoueur/technique.md`) :
     `docs/architecture/adr-0006-autorite-serveur-tick-fixe.md` (Accepted) > Performance Implications « < 64 kbit/s par
     client » → renvoi au budget d'ADR-0015/0016 ; `docs/architecture/control-manifest.md` l. 63 (même chiffre) ;
     puis `architecture.md`, `tr-registry.yaml` à l'acceptation des ADR 0015 et 0016. Non modifiés par cet ADR.

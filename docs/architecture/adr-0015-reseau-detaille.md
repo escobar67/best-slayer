@@ -2,7 +2,10 @@
 
 ## Status
 
-Proposed
+Accepted
+
+> **Accepté par Juan David le 2026-11-21** (réponse en direct : « Oui, je valide » : hôte-joueur, ENet d'abord derrière
+> une prise interchangeable, Steam ensuite, authentification avant tout échange, 40 ko/s au plus par invité).
 
 > **Who may move this to `Accepted`: the user, or `technical-director` on the
 > user's explicit confirmation. No other agent, and no skill on its own.**
@@ -153,7 +156,7 @@ Client local: prédiction du héros <-> réconciliation à chaque instantané
 ## Validation Criteria
 Prototype : 2 clients locaux jouent une tranche rapide avec 100 ms de latence simulée sans désynchronisation visible ; un client de version différente est refusé avec motif ; la bande passante respecte le budget.
 
-## Précisions du 2026-11-21 (Horloge et compensation) — proposées, statut inchangé
+## Précisions du 2026-11-21 (Horloge et compensation) — acceptées avec l'ADR le 2026-11-21
 
 > Ajoutées après la relecture croisée de la conception multijoueur (`design/multijoueur/technique.md` §3.2 ter).
 > Elles complètent les points 4 et 7 ci-dessus ; la sécurité de l'hôte, la reconnexion et le transport sont dans
