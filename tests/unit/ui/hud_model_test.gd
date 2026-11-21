@@ -115,3 +115,10 @@ func test_offer_lock_waits_for_click_spam_to_stop() -> void:
 	assert_bool(H.offer_unlocked(900, 0, 700, 0.5, 0.35, 1.5)).is_false()    # clique encore
 	assert_bool(H.offer_unlocked(1100, 0, 700, 0.5, 0.35, 1.5)).is_true()    # a arrêté 0,4 s
 	assert_bool(H.offer_unlocked(1500, 0, 1490, 0.5, 0.35, 1.5)).is_true()   # plafond 1,5 s
+
+
+## La fiche affiche la vraie recharge du dash : jamais sous le plancher absolu (4e valeur du contexte).
+func test_format_stat_respects_absolute_floor() -> void:
+	var ctx := {"dash_cooldown_mult": [0.5, 0.0, "s", 0.417]}
+	assert_str(H.format_stat("dash_cooldown_mult", "mult", 0.3, ctx)).is_equal(H.format_value("s", 0.417))
+	assert_str(H.format_stat("dash_cooldown_mult", "mult", 1.0, ctx)).is_equal(H.format_value("s", 0.5))

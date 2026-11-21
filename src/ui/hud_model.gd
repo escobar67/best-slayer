@@ -80,7 +80,7 @@ static func stat_context(player: Node) -> Dictionary:
 		"hero_id": player.get("hero_id"),
 		"move_speed_mult": [player.get("move_speed"), 0.0, "m/s"],
 		"skill_cooldown_mult": [player.get("skill_cooldown"), 0.0, "s"],
-		"dash_cooldown_mult": [player.get("dash_cooldown"), 0.0, "s"],
+		"dash_cooldown_mult": [player.get("dash_cooldown"), 0.0, "s", float(player.call("dash_cooldown_min"))],
 		"pickup_radius_add": [1.0, float(player.call("get_pickup_radius")) - float(player.call("stat", "pickup_radius_add")), "m"],
 		"braise_interval_mult": [skill.get("pulse_interval", 0.35), 0.0, "s"],
 		"braise_radius_mult": [skill.get("radius", 2.5), 0.0, "m"],
@@ -132,6 +132,8 @@ static func format_stat(key: String, fmt: String, value: float, context: Diction
 	if measure.is_empty():
 		return format_value(fmt, value)
 	var total := value * float(measure[0]) + float(measure[1])
+	if measure.size() > 3:  # plancher absolu (ex. recharge du dash : durée du dash + 0,25 s)
+		total = maxf(total, float(measure[3]))
 	return format_value(str(measure[2]), total)
 
 

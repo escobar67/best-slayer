@@ -57,8 +57,10 @@ func test_cooldown_starts_at_dash_start() -> void:  # CA-04
 
 func test_cooldown_mult_has_floor() -> void:  # F4 : max(mult, 0,3)
 	var d := _dash()
+	# Recharge longue (2 s) pour isoler le plancher du multiplicateur du plancher absolu (durée + 0,25 s = 24 ticks)
+	d.cooldown_seconds = 2.0
 	assert_int(d.cooldown_ticks_for(0.1)).is_equal(d.cooldown_ticks_for(0.3))
-	assert_int(d.cooldown_ticks_for(0.3)).is_equal(13)  # 0,21 s → 12,6 → 13 ticks
+	assert_int(d.cooldown_ticks_for(0.3)).is_equal(36)  # 2 × 0,3 = 0,6 s → 36 ticks
 
 
 func test_second_air_dash_refused_until_landing() -> void:  # CA-05
@@ -96,8 +98,8 @@ func test_rescale_cooldown_keeps_proportion() -> void:  # edge case : recharge m
 	d.try_start(Vector3.FORWARD, true, false, 1.0)  # 42 ticks
 	for i in 21:
 		d.tick()
-	d.rescale_cooldown(0.5)  # nouveau total 21
-	assert_int(d.cooldown_ticks_left).is_equal(11)  # 21 × 21 / 42 = 10,5 → 11
+	d.rescale_cooldown(0.8)  # nouveau total 34 (0,56 s), au-dessus du plancher absolu de 24 ticks
+	assert_int(d.cooldown_ticks_left).is_equal(17)  # 21 × 34 / 42 = 17
 	assert_float(d.cooldown_ratio()).is_between(0.0, 1.0)
 
 
@@ -106,3 +108,13 @@ func test_reduce_cooldown_never_negative() -> void:
 	d.try_start(Vector3.FORWARD, true, false, 1.0)
 	d.reduce_cooldown(5.0)
 	assert_int(d.cooldown_ticks_left).is_equal(0)
+
+
+## Décision du 2026-11-21 : la recharge ne descend jamais sous la durée du dash + 0,25 s (15 ticks), pour qu'aucun héros
+## n'enchaîne des dashs invulnérables presque sans interruption (Demain-9 passait à 91 % du temps invulnérable).
+func test_cooldown_never_below_dash_duration_plus_quarter_second() -> void:
+	var d := _dash()
+	d.cooldown_seconds = 0.5
+	d.duration_ticks = 10
+	assert_int(d.cooldown_ticks_for(0.3)).is_equal(25)  # 10 + 15 ticks, et non 0,5 × 0,3 × 60 = 9
+	assert_int(d.cooldown_ticks_for(1.0)).is_equal(30)  # au-dessus du plancher : recharge normale

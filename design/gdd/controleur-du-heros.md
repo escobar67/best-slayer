@@ -141,7 +141,7 @@ Sortie : 0 à 17,5 m/s. De 0 à 7 m/s : 0,117 s au sol, 0,29 s en l'air.
 | Grandeur | Formule | Valeur par défaut |
 |---|---|---|
 | Distance | `dash_speed × dash_duration` | 3,84 m théoriques ; **3,6 m + 0,12 m** réels à 60 Hz (9 ticks à 24 m/s, puis vitesse de sortie) |
-| Recharge | `dash_cooldown × max(dash_cooldown_mult, 0,3)`, démarre **au début** du dash | 0,21 s à 0,7 s |
+| Recharge | `max(dash_cooldown × max(dash_cooldown_mult, 0,3) ; durée du dash + 0,25 s)`, démarre **au début** du dash. Plancher absolu décidé par Juan David le 2026-11-21 (`hero_controller.json > dash > cooldown_min_extra_seconds`) : aucun héros n'enchaîne des dashs invulnérables presque sans pause (Demain-9 passait à 91 % du temps invulnérable, 40 % avec le plancher) | 0,40 s à 0,7 s (dash de 9 ticks) |
 | Vitesse de sortie | `dir × move_speed × move_speed_mult`, composante verticale 0 | 7 m/s |
 | Dash aérien | **1 par séquence en l'air**, rechargé à l'atterrissage | — |
 

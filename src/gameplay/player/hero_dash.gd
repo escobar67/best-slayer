@@ -17,6 +17,8 @@ var speed := 24.0
 var duration_ticks := 9
 var cooldown_seconds := 0.7
 var cooldown_mult_floor := 0.3
+## Plancher absolu en secondes ajouté à la durée du dash (hero_controller.json > dash > cooldown_min_extra_seconds).
+var cooldown_min_extra_seconds := 0.25
 var air_dashes := 1
 
 var direction := Vector3.FORWARD
@@ -31,6 +33,7 @@ func configure(dash_cfg: Dictionary, hero_cooldown: float) -> void:
 	speed = float(dash_cfg.get("speed", speed))
 	duration_ticks = int(dash_cfg.get("duration_ticks", duration_ticks))
 	cooldown_mult_floor = float(dash_cfg.get("cooldown_mult_floor", cooldown_mult_floor))
+	cooldown_min_extra_seconds = float(dash_cfg.get("cooldown_min_extra_seconds", cooldown_min_extra_seconds))
 	air_dashes = int(dash_cfg.get("air_dashes", air_dashes))
 	cooldown_seconds = hero_cooldown
 
@@ -39,9 +42,11 @@ func is_dashing() -> bool:
 	return ticks_left > 0
 
 
-## F4 : recharge en ticks = dash_cooldown × max(mult, plancher).
+## F4 : recharge en ticks = dash_cooldown × max(mult, plancher), jamais sous durée du dash + `cooldown_min_extra_seconds`.
 func cooldown_ticks_for(cooldown_mult: float) -> int:
-	return maxi(1, ceili(cooldown_seconds * maxf(cooldown_mult, cooldown_mult_floor) * TICKS_PER_SECOND - 0.0001))
+	var ticks := ceili(cooldown_seconds * maxf(cooldown_mult, cooldown_mult_floor) * TICKS_PER_SECOND - 0.0001)
+	var min_ticks := duration_ticks + ceili(cooldown_min_extra_seconds * TICKS_PER_SECOND - 0.0001)
+	return maxi(1, maxi(ticks, min_ticks))
 
 
 ## Le dash peut-il partir ? (pas pendant un dash, une recharge, un étourdissement ; dash aérien limité)
