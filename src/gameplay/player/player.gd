@@ -286,6 +286,14 @@ func _ready() -> void:
 		_local_input.name = "LocalInput"
 		_local_input.hero = self
 		add_child(_local_input)
+		# Héros local arrivé après un héros distant qui a rendu la caméra (plan multijoueur E03a) : il la reprend.
+		# Sans effet quand une caméra est déjà courante (solo : la sienne ; hub, menus, captures : la leur).
+		if get_viewport() != null and get_viewport().get_camera_3d() == null:
+			camera.make_current()
+	else:
+		# Héros distant ou bot (plan multijoueur E03a) : ni clavier, ni souris capturée, ni caméra courante. S'il est
+		# entré le premier dans l'arbre, sa caméra a pu devenir courante : elle passe la main (au héros local).
+		camera.current = false
 	shake_strength = 0.35 * float(_setting_gameplay("screen_shake", 1.0))
 	_progression = GameData.get_domain("progression")
 	_build_stat_block()
@@ -307,7 +315,8 @@ const Toon := preload("res://src/core/toon.gd")
 var _model_mats: Array[BaseMaterial3D] = []
 const AttackRunner := preload("res://src/gameplay/combat/attack_runner.gd")
 const LocalInputScript := preload("res://src/gameplay/player/local_input.gd")
-## false = héros distant ou piloté par des paquets (réseau, rejeu) : aucune lecture du clavier
+## false = héros distant ou piloté par des paquets (réseau, rejeu, bot) : aucune lecture du clavier, pas de caméra
+## courante. Lu dans `_ready` : à fixer AVANT l'ajout du héros à l'arbre (plan multijoueur E03a).
 @export var is_local := true
 ## Emplacement de joueur (1 à 4), attribué par MatchServer.register_hero ; 0 = pas encore inscrit (plan multijoueur E02b).
 var slot := 0
@@ -1105,7 +1114,7 @@ func _deal_attack_hits(k: int, n: int) -> void:
 	for area in HitQuery.wedge(world, global_position, _attack_dir, melee_reach() + 0.5, minf(attack_half_angle_deg + 15.0, 89.0), HitQuery.LAYER_PROJECTILE, [self]):
 		var orb := area.get_parent() as Node3D
 		if orb != null and orb.is_in_group("enemy_projectile") and _swing_hits.try_register(orb):
-			orb.call("reflect", _attack_dir)
+			orb.call("reflect", _attack_dir, self)
 			Combat.events().projectile_reflected.emit(orb, self)
 			orb_count += 1
 	# Objet « Finisher Explosif »

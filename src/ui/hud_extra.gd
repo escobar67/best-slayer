@@ -44,7 +44,7 @@ func _ready() -> void:
 	_build()
 	add_child(preload("res://src/ui/hud_danger.gd").new())
 	add_child(preload("res://src/ui/hud_sheet.gd").new())
-	_player = get_tree().get_first_node_in_group("player")
+	_player = Feedback.local_hero_near(self)   # héros local (plan multijoueur E03b)
 	if _player:
 		_player.connect("respawned", func() -> void: _respawn_left = -1.0; _respawn_label.visible = false)
 	if wave_manager:
@@ -197,7 +197,7 @@ func _on_lives(lives: int) -> void:
 func _refresh_corner_counters() -> void:
 	var srv: Node = wave_manager.get("server")
 	if srv != null and srv.get("rerolls") != null:
-		_rerolls_label.text = Model.rerolls_text(int((srv.get("rerolls") as RefCounted).call("remaining", 1)))
+		_rerolls_label.text = Model.rerolls_text(int((srv.get("rerolls") as RefCounted).call("remaining", Feedback.local_slot(self))))
 	var ui := get_tree().current_scene.get_node_or_null("LevelUpUI") if get_tree().current_scene else null
 	var pending := int(ui.call("pending_count")) if ui != null and ui.has_method("pending_count") else 0
 	_offers_label.text = Model.pending_offers_text(pending)

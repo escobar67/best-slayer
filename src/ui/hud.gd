@@ -77,7 +77,7 @@ func _ready() -> void:
 	_build_alerts()
 	_layout_scene_nodes()
 	_build_icons()
-	_player = get_tree().get_first_node_in_group("player")
+	_player = Feedback.local_hero_near(self)   # le héros de CE poste, même s'il n'est pas premier du groupe (E03b)
 	if _player:
 		_player.connect("health_changed", _on_health_changed)
 		_on_health_changed(_player.get("health"), _player.get("max_health"))

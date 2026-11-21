@@ -162,7 +162,9 @@ func register_hero(hero: Node3D) -> void:
 		return
 	_heroes.append(hero)
 	_assign_slot(hero)
-	hero.connect("died", _on_hero_died.bind(hero))
+	# start() rappelé sur les mêmes héros (redémarrage, tests) : une seule connexion
+	if not hero.is_connected("died", _on_hero_died.bind(hero)):
+		hero.connect("died", _on_hero_died.bind(hero))
 	mutators.apply_to(hero.get("stat_block"), "players")
 
 

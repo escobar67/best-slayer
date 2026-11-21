@@ -139,7 +139,7 @@ func _follow_match(delta: float) -> void:
 	var boss := get_tree().get_first_node_in_group("boss")
 	if boss != null:
 		boss_id = str(boss.get("boss_id"))
-	var hero := get_tree().get_first_node_in_group("player")
+	var hero := Feedback.local_hero()   # intensité calculée sur le héros de ce poste (plan multijoueur E03b)
 	var dead: bool = hero != null and bool(hero.get("_dead"))
 	var hp_ratio := 1.0
 	if hero != null and float(hero.get("max_health")) > 0.0:

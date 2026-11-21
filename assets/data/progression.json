@@ -9,6 +9,8 @@
 	"offer_lock_quiet": 0.35,
 	"offer_lock_max": 1.5,
 	"pickup_radius": 3.0,
+	"gem_magnet_accel": 45.0,
+	"gem_magnet_max_speed": 32.0,
 	"xp_late_growth": 7,
 	"xp_knee": 5,
 	"max_level": 30,

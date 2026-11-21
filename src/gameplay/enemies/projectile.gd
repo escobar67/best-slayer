@@ -28,6 +28,8 @@ var reflect_target: Node3D
 var knockback_on_player := 5.0
 var _hits := 0
 
+## Héros crédité d'un renvoi (stat de dégâts, source du coup) : celui qui a renvoyé l'orbe (plan multijoueur E03c) ;
+## avant tout renvoi, le héros local (repli des appelants qui ne disent pas qui renvoie).
 var _player: Node3D
 var _mat: StandardMaterial3D
 var _light: OmniLight3D
@@ -38,7 +40,7 @@ var _pip_active: StandardMaterial3D
 
 func _ready() -> void:
 	add_to_group("enemy_projectile")
-	_player = get_tree().get_first_node_in_group("player") as Node3D
+	_player = Feedback.local_hero_near(self)
 	var mesh_instance := MeshInstance3D.new()
 	mesh_instance.mesh = _sphere(size)
 	_mat = StandardMaterial3D.new()
@@ -128,9 +130,13 @@ func _check_enemies(from: Vector3, to: Vector3) -> void:
 			return
 
 
-func reflect(new_direction: Vector3) -> void:
+## Renvoi par un coup de héros. `by` = le héros qui renvoie : il est crédité des dégâts du renvoi (sa stat de dégâts,
+## source du coup) ; null = garder le héros déjà retenu.
+func reflect(new_direction: Vector3, by: Node3D = null) -> void:
 	if reflected:
 		return
+	if is_instance_valid(by):
+		_player = by
 	_hits += 1
 	if _hits < hits_to_reflect:
 		if _hits <= _reflect_pips.size():

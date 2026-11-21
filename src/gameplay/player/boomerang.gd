@@ -182,7 +182,7 @@ func _hit_enemies(prev: Vector3) -> void:
 			continue
 		var travel := direction if not _returning else (orb.global_position - thrower.global_position)
 		travel.y = 0.0
-		orb.call("reflect", travel.normalized())
+		orb.call("reflect", travel.normalized(), thrower)
 	var stat := float(thrower.call("stat", "damage_mult")) if thrower.has_method("stat") else 1.0
 	for enemy in HitQuery.sweep(world, prev, global_position, hit_radius, HitQuery.LAYER_ENEMY, [thrower]):
 		if not _hits.try_register(enemy):

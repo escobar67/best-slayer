@@ -19,6 +19,8 @@ const LootPickup := preload("res://src/gameplay/economy/loot_pickup.gd")
 const EventDirector := preload("res://src/gameplay/events/event_director.gd")
 const RiftDirector := preload("res://src/gameplay/events/rift_director.gd")
 const RiftRules := preload("res://src/gameplay/events/rift_rules.gd")
+const PLAYER_SCENE := preload("res://src/gameplay/player/player.tscn")
+const BotDriver := preload("res://src/gameplay/player/bot_driver.gd")
 
 signal wave_started(wave: int, total: int)
 signal special_wave(label: String, sub: String)
@@ -99,6 +101,8 @@ var _used_mid_bosses: Array = []
 var _next_wave_after_boss := false
 ## Vrai pendant une vague de Faille (renforts, repères violets, récompense à la fin)
 var _rift_wave := false
+## Points d'apparition prévus des héros ajoutés (coop), vérifiés par `_settle_party` puis oubliés.
+var _planned_spawns := {}
 
 
 func _ready() -> void:
@@ -125,17 +129,204 @@ func _ready() -> void:
 		await get_tree().process_frame
 		if not is_inside_tree():
 			return   # arène quittée pendant l'attente (retour au menu immédiat, tests)
-	server.start(mode, cfg, chosen_seed)
+	var team_mode := str(MatchSettings.team_mode)
+	# Une reprise ne décrit qu'un solo (GDD Profil R13) : la liste de joueurs est alors ignorée.
+	var players := party_for(MatchSettings.players, MatchSettings.resume)
+	if players.is_empty() and not (MatchSettings.players as Array).is_empty():
+		team_mode = "solo"   # liste refusée ou reprise : repli sur le solo classique
+	if not players.is_empty():
+		# Plusieurs héros (plan multijoueur E03a) : créés avant l'inscription de start(). L'arène finit de préparer ses
+		# enfants (ajout différé), d'où l'attente d'une image ; le solo ne passe jamais ici.
+		var party := _spawn_party(players)
+		await get_tree().process_frame
+		await get_tree().physics_frame   # décor et obstacles de l'arène enregistrés dans l'espace physique
+		if not is_inside_tree():
+			return
+		_settle_party(party)
+		_focus_local_camera()
+	server.start(mode, cfg, chosen_seed, team_mode)
 	server.kills_changed.connect(func(k: int) -> void: kills_changed.emit(k))
 	server.respawns_changed.connect(func(n: int) -> void: lives_changed.emit(n))
 	server.hero_respawning.connect(func(s: float, n: int) -> void: hero_respawning.emit(s, n))
 	server.match_ended.connect(_on_match_ended)
 	_setup_events()
-	_player = get_parent().get_node_or_null("Player") as Node3D
+	_player = _local_hero()
 	if not (MatchSettings.resume as Dictionary).is_empty():
 		call_deferred("_restore", MatchSettings.resume)
 		MatchSettings.resume = {}
 	_enter(Phase.PREP)
+
+
+## Héros de ce poste : le nœud `Player` de la scène en solo ; en coop, le héros local de l'arène (plan multijoueur E03a).
+func _local_hero() -> Node3D:
+	var scene_player := get_parent().get_node_or_null("Player") as Node3D
+	if scene_player == null or not is_instance_valid(server):
+		return scene_player
+	for h: Variant in server.call("heroes"):
+		if not is_instance_valid(h):
+			continue
+		var local: Variant = (h as Node).get("is_local")
+		if local == null or bool(local):
+			return h as Node3D
+	return scene_player
+
+
+## Joueurs à créer pour cette partie : aucun si une reprise est demandée (la suspension ne décrit qu'un solo, GDD
+## Profil R13), sinon la liste validée par `normalize_players`. Fonction pure.
+static func party_for(players: Array, resume: Dictionary) -> Array:
+	return [] if not resume.is_empty() else normalize_players(players)
+
+
+## Liste de joueurs validée (MatchSettings.players) : au plus MatchServer.MAX_SLOTS entrées, chacune un dictionnaire
+## avec un emplacement unique de 1 à MAX_SLOTS, au plus une entrée locale (non bot). Sinon avertissement et liste vide
+## (repli sur le solo classique). Fonction pure, sans effet sur MatchSettings.
+static func normalize_players(players: Array) -> Array:
+	if players.is_empty():
+		return []
+	var problem := ""
+	var slots: Array[int] = []
+	var locals := 0
+	if players.size() > MatchServerScript.MAX_SLOTS:
+		problem = "plus de %d joueurs" % MatchServerScript.MAX_SLOTS
+	for entry: Variant in players:
+		if problem != "":
+			break
+		if not entry is Dictionary:
+			problem = "entrée qui n'est pas un dictionnaire"
+			break
+		var e: Dictionary = entry
+		var s := int(e.get("slot", 0))
+		if s < 1 or s > MatchServerScript.MAX_SLOTS or slots.has(s):
+			problem = "emplacement %d invalide ou en double" % s
+		slots.append(s)
+		if bool(e.get("is_local", false)) and not bool(e.get("bot", false)):
+			locals += 1
+	if problem == "" and locals > 1:
+		problem = "%d entrées locales (une au plus)" % locals
+	if problem != "":
+		push_warning("MatchSettings.players refusé (%s) : partie solo classique." % problem)
+		return []
+	return players.duplicate(true)
+
+
+## Crée les héros 2 à 4 de `players` (`{slot, hero_id, is_local, bot}`, voir MatchSettings.players) : même scène que le
+## héros de l'arène, héros choisi par l'entrée, jamais local (un seul héros lit ce clavier : le nœud `Player`), placés en
+## anneau autour du héros local (`coop_hero_spawn_radius`, ≥ 2 m entre deux héros : GDD Arène procédurale). Le nœud
+## `Player` prend l'emplacement de la première entrée locale (1 sinon). Un bot reçoit son pilote (`bot_driver.gd`).
+## Renvoie les héros créés (ajoutés à l'arène en différé).
+func _spawn_party(players: Array) -> Array[Node3D]:
+	var made: Array[Node3D] = []
+	var local := get_parent().get_node_or_null("Player") as Node3D
+	var local_entry := {}
+	for entry: Dictionary in players:
+		if bool(entry.get("is_local", false)) and not bool(entry.get("bot", false)):
+			local_entry = entry
+			break
+	var center := Vector3(0.0, 0.1, 0.0)
+	if local != null:
+		local.set("slot", int(local_entry.get("slot", 1)))
+		center = local.global_position if local.is_inside_tree() else local.position
+	var others: Array = players.filter(func(e: Dictionary) -> bool: return e != local_entry)
+	var points := coop_spawn_points(center, others.size(), float(cfg.get("coop_hero_spawn_radius", 3.0)))
+	var markers := get_parent().get_node_or_null("Markers/HeroSpawns")
+	for i in others.size():
+		var entry: Dictionary = others[i]
+		# Repère d'apparition posé dans la scène pour cet emplacement (« HeroN », ex. la Fonderie), sinon l'anneau
+		var marker := markers.get_node_or_null("Hero%d" % int(entry.get("slot", 0))) as Node3D if markers != null else null
+		if marker != null:
+			points[i] = marker.global_position if marker.is_inside_tree() else marker.position
+		var hero := PLAYER_SCENE.instantiate() as Node3D
+		hero.set("use_roster_selection", false)
+		hero.set("hero_id", str(entry.get("hero_id", MatchSettings.hero)))
+		hero.set("is_local", false)
+		hero.set("slot", int(entry.get("slot", 0)))
+		hero.name = "Player%d" % int(entry.get("slot", i + 2))
+		hero.position = points[i]
+		_planned_spawns[hero] = points[i]
+		if bool(entry.get("bot", false)):
+			BotDriver.attach(hero, server, int(entry.get("slot", 0)))
+		get_parent().add_child.call_deferred(hero)
+		made.append(hero)
+	return made
+
+
+## Points d'apparition des `count` héros ajoutés : un anneau de rayon `radius` autour de `center`, un quart de tour entre
+## deux héros (4 héros au plus : centre + 3 points, tous à ≥ radius·√2 les uns des autres). Fonction pure.
+static func coop_spawn_points(center: Vector3, count: int, radius: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for i in count:
+		var angle := TAU * float(i) / 4.0
+		out.append(center + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius))
+	return out
+
+
+## Vérifie les points d'apparition des héros ajoutés une fois l'arène dans l'espace physique : un héros posé dans un
+## obstacle, ou à moins de `coop_hero_spawn_min_spacing` d'un autre héros, est déplacé vers le premier point libre
+## (anneaux de rayon 1, 2 et 3 × `coop_hero_spawn_radius` autour du héros local, 8 directions).
+func _settle_party(party: Array[Node3D]) -> void:
+	var local := _local_hero()
+	if local == null or not local.is_inside_tree():
+		return
+	var radius := float(cfg.get("coop_hero_spawn_radius", 3.0))
+	var spacing := float(cfg.get("coop_hero_spawn_min_spacing", 2.0))
+	var space := local.get_world_3d().direct_space_state
+	var center := local.global_position
+	var taken: Array[Vector3] = [center]
+	for hero in party:
+		if not is_instance_valid(hero) or not hero.is_inside_tree():
+			continue
+		var probe := hero.get_node_or_null("CollisionShape3D") as CollisionShape3D
+		# Le point prévu d'abord (la physique a pu déjà repousser un héros posé dans un obstacle)
+		var candidates: Array[Vector3] = [_planned_spawns.get(hero, hero.global_position)]
+		for ring in [1, 2, 3]:
+			candidates.append_array(coop_spawn_ring(center, 8, radius * float(ring)))
+		var chosen := hero.global_position
+		for p in candidates:
+			if spaced_from(p, taken, spacing) and (probe == null or spawn_point_free(space, p, probe.shape, probe.position)):
+				chosen = p
+				break
+		hero.global_position = chosen
+		hero.set("velocity", Vector3.ZERO)
+		taken.append(chosen)
+	_planned_spawns.clear()
+
+
+## `count` points sur un cercle de rayon `radius` autour de `center`, à angles réguliers. Fonction pure.
+static func coop_spawn_ring(center: Vector3, count: int, radius: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for i in count:
+		var angle := TAU * float(i) / float(maxi(count, 1))
+		out.append(center + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius))
+	return out
+
+
+## Vrai si `p` est à au moins `spacing` mètres (au sol) de chacun des points `taken`. Fonction pure.
+static func spaced_from(p: Vector3, taken: Array[Vector3], spacing: float) -> bool:
+	for q in taken:
+		if Vector2(p.x - q.x, p.z - q.z).length() < spacing:
+			return false
+	return true
+
+
+## Vrai si la forme de collision d'un héros (`shape`, décalée de `offset`), posée en `pos`, ne touche aucun décor
+## (calque 1 : sol, murs, obstacles ; les héros et ennemis n'en font pas partie). Légèrement levée pour ne pas compter
+## le contact avec le sol.
+static func spawn_point_free(space: PhysicsDirectSpaceState3D, pos: Vector3, shape: Shape3D, offset: Vector3) -> bool:
+	if space == null or shape == null:
+		return true
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(Basis(), pos + offset + Vector3(0.0, 0.05, 0.0))
+	query.collision_mask = 1
+	return space.intersect_shape(query, 1).is_empty()
+
+
+## Seule la caméra du héros local est courante (les autres héros ne la prennent pas, voir player.gd > is_local).
+func _focus_local_camera() -> void:
+	var local := _local_hero()
+	var cam := local.get("camera") as Camera3D if local != null else null
+	if cam != null and cam.is_inside_tree():
+		cam.make_current()
 
 
 ## Directeur d'événements : nœud frère du serveur de partie. Le pacte d'un joueur ouvre son offre épique
@@ -660,7 +851,7 @@ func abandon() -> void:
 
 func can_suspend() -> bool:
 	return server != null and not game_over and (phase == Phase.BREAK or phase == Phase.PREP) \
-		and not server.respawn_pending() and not server.offer_open and server.heroes().size() == 1
+		and not server.respawn_pending() and not server.offer_open and server.heroes().size() == 1 and server.is_solo()
 
 
 func suspend() -> bool:

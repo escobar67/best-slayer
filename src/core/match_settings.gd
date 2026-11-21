@@ -14,3 +14,19 @@ var resume := {}
 ## mutators.json ; "off" = aucun (scène lancée seule, tests) ; sinon une liste forcée "sang_chaud,nuit_neon"
 ## (essais, captures). Les lancements depuis le menu et le hub passent à "auto".
 var mutators := "off"
+## Joueurs de la prochaine partie (plan multijoueur E03a) : liste de `{slot, hero_id, is_local, bot}`.
+## Vide = solo classique : un seul héros, le nœud `Player` de la scène, avec le héros `hero` ci-dessus (menus, hub,
+## sauvegarde et reprise ne lisent que `hero`). Non vide : le nœud `Player` reste le héros LOCAL (son héros est
+## toujours `hero` ; il prend l'emplacement de la première entrée `is_local`, 1 sinon) et le directeur de vagues
+## crée un héros par autre entrée (`bot: true` = piloté par le bot d'entrées scripté).
+## Exemple : `[{"slot": 1, "hero_id": "fantassin", "is_local": true, "bot": false},
+##            {"slot": 2, "hero_id": "breche", "is_local": false, "bot": true}]`
+var players: Array = []
+## Mode d'équipe transmis à `MatchServer.start` : "solo" (défaut), "coop" ou "pvp" (plan multijoueur E02b, E03a).
+var team_mode := "solo"
+
+
+## Revient au solo classique (aucun joueur supplémentaire, mode d'équipe « solo »).
+func reset_players() -> void:
+	players = []
+	team_mode = "solo"

@@ -16,7 +16,7 @@ var _arrows: Array = []   # [{pos, angle, alpha, boss}]
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_player = get_tree().get_first_node_in_group("player") as Node3D
+	_player = Feedback.local_hero_near(self)   # héros local (plan multijoueur E03b)
 
 
 func _process(_delta: float) -> void:

@@ -44,7 +44,9 @@ var _open: bool:
 	get:
 		return model.is_open()
 
-@onready var _player: Node = $"../Player"
+## Héros local de CETTE arène (plan multijoueur E03a : en coop, le nœud `Player` n'est pas le seul héros), résolu
+## à la préparation de l'écran ; repli sur le nœud `Player` voisin.
+@onready var _player: Node = _resolve_local_player()
 var _paused_by_me := false
 var _root: Control
 var _title: Label
@@ -76,6 +78,13 @@ func _ready() -> void:
 		_player.connect("leveled_up", _on_leveled_up)
 		_prewarm.call_deferred()
 	_connect_server.call_deferred()
+
+
+func _resolve_local_player() -> Node:
+	var hero := Feedback.local_hero_near(self)
+	if is_instance_valid(hero):
+		return hero
+	return get_node_or_null("../Player")
 
 
 func _connect_server() -> void:

@@ -10,7 +10,9 @@ const WalletModel := preload("res://src/ui/wallet_model.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 
 var server: Node
-var slot := 1
+## Emplacement du portefeuille affiché ; 0 (défaut) = celui du héros local, lu à chaque mise à jour (plan multijoueur
+## E03b : 1 en solo, l'emplacement de ce poste en coop).
+var slot := 0
 
 const PER_ROW := 3
 
@@ -62,7 +64,7 @@ func count_label(id: String) -> Label:
 
 
 func _rows() -> Array[Dictionary]:
-	var amounts: Dictionary = server.call("wallet", slot).call("amounts") if server != null else {}
+	var amounts: Dictionary = server.call("wallet", shown_slot()).call("amounts") if server != null else {}
 	return WalletModel.rows(GameData.get_domain("currencies"), amounts)
 
 
@@ -105,8 +107,13 @@ func _text(text: String, size: int, color: Color) -> Label:
 	return label
 
 
+## Emplacement réellement affiché : `slot` s'il est fixé, sinon celui du héros local.
+func shown_slot() -> int:
+	return slot if slot >= 1 else Feedback.local_slot(self)
+
+
 func _on_gained(gain_slot: int, gains: Dictionary, overflow_xp: int) -> void:
-	if gain_slot != slot:
+	if gain_slot != shown_slot():
 		return
 	var cfg: Dictionary = GameData.get_domain("currencies")
 	var fx: Dictionary = cfg.get("feedback", {})

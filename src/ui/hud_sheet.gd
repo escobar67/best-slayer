@@ -22,7 +22,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_index = 50   # au-dessus de tout le HUD de combat (barres, plaques, aide des touches)
-	_player = get_tree().get_first_node_in_group("player")
+	_player = Feedback.local_hero_near(self)   # héros local (plan multijoueur E03b)
 	var loot: Dictionary = GameData.get_domain("loot_items")
 	for r: String in loot.get("rarities", {}):
 		_rarity_colors[r] = Color(str(loot["rarities"][r].get("color", "#ffffff")))
@@ -133,7 +133,7 @@ func _refresh() -> void:
 	var match_server := _player.get_parent().get_node_or_null("MatchServer") if _player.get_parent() != null else null
 	if match_server != null and match_server.has_method("wallet") and bool(match_server.call("economy_enabled")):
 		_line(_items_box, tr("wallet.sheet_title"), 16, Color(0.9, 0.78, 0.4))
-		for res: Dictionary in WalletModel.rows(GameData.get_domain("currencies"), match_server.call("wallet", 1).call("amounts")):
+		for res: Dictionary in WalletModel.rows(GameData.get_domain("currencies"), match_server.call("wallet", Feedback.local_slot(self)).call("amounts")):
 			_line(_items_box, tr("wallet.sheet_line") % [res["label"], res["amount"], res["cap"]], 18, res["color"])
 			_line(_items_box, str(res["usage"]), 14, Color(0.72, 0.72, 0.78))
 	var block: Object = _player.get("stat_block")

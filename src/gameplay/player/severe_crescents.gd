@@ -366,7 +366,7 @@ func _advance(fragment: Fragment, duration: float, step: int, hits: RefCounted) 
 		for area in HitQuery.sweep(_player.get_world_3d(), previous, next, 0.72, HitQuery.LAYER_PROJECTILE, [_player]):
 			var orb := area.get_parent() as Node3D
 			if orb != null and orb.is_in_group("enemy_projectile") and hits.try_register(orb):
-				orb.call("reflect", (next - previous).normalized())
+				orb.call("reflect", (next - previous).normalized(), _player)
 				Combat.events().projectile_reflected.emit(orb, _player)
 	return progress >= 1.0 or not next.is_equal_approx(desired)
 
