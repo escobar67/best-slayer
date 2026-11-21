@@ -671,6 +671,8 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-21 nuit (Claude, branche `claude/2026-11-21-multijoueur-conception`) : **conception multijoueur** (état des lieux,
+  technique réseau/Steam, équilibrage coop, augments sans pause). Documents seulement, aucun code réseau.
 - 2026-11-20 (Claude) : refonte 3D des héros (Fantassin à installer, coiffure de Demain-9) — chantier de Claude, ne pas
   reprendre ailleurs. Fichiers : `assets/models/characters/`, `tools/blender/heros_splash/`, `.scratch/refonte-splash/` (PC).
 - À reprendre plus tard (hors périmètre du build alpha du 2026-11-16) : **typographie** et **tutoriel**.
@@ -730,6 +732,9 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-11-21 (Claude) — PRIORITÉ fixée par Juan David le 2026-11-20 : multijoueur, PVE coop d'abord, PVP ensuite.**
+  Conception et recherche seulement (pas de code réseau avant validation). Reprendre au dernier rapport de
+  `production/daily-reports/` et aux documents de `design/multijoueur/` et `design/gdd/multijoueur-*.md`.
 - **État réel au 2026-11-20 (Claude)** — remplace les consignes plus anciennes ci-dessous (focus augments/forge du 13 nov.,
   mission 3D « suspendue » : ces points sont livrés ou levés par Juan David, qui a relancé la refonte 3D des héros) :
   1. **Héros Brèche, Sévère, Demain-9** : refaits d'après les splash arts et intégrés au jeu (voir « Fait » 2026-11-20).
