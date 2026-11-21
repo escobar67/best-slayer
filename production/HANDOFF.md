@@ -680,8 +680,9 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-11-21 (Claude) : multijoueur, suite de la conception : **PVP** (`design/gdd/multijoueur-pvp.md`) puis **plan de
-  réalisation chiffré** ; en attente des réponses de Juan David aux questions du rapport du 2026-11-21.
+- 2026-11-21 matin (Claude, branche `claude/2026-11-21-multijoueur-pvp-plan`) : multijoueur, suite de la conception :
+  **PVP** (`design/gdd/multijoueur-pvp.md`) puis **plan de réalisation chiffré** (`design/multijoueur/plan-de-realisation.md`).
+  Documents seulement ; les réponses de Juan David aux questions du 2026-11-21 sont encore attendues.
 - 2026-11-20 (Claude) : refonte 3D des héros (Fantassin à installer, coiffure de Demain-9) — chantier de Claude, ne pas
   reprendre ailleurs. Fichiers : `assets/models/characters/`, `tools/blender/heros_splash/`, `.scratch/refonte-splash/` (PC).
 - À reprendre plus tard (hors périmètre du build alpha du 2026-11-16) : **typographie** et **tutoriel**.
