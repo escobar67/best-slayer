@@ -812,7 +812,7 @@ apporter des effets d'allié (section ci-dessus).
 | L2 | Télégraphes ennemis et de boss (P1) jamais réduits, dessinés au-dessus de tout | GDD Feedback R3, code (`ReadabilityModel`) |
 | L3 | Coups des alliés : ne secouent pas mon écran ; leurs effets P3 à 50 % | GDD Feedback R9 ; code : secousse seulement pour le héros local (`feedback_service.gd`) ; la réduction à 50 % reste à vérifier |
 | L4 | **Effets des alliés désaturés de 40 %, sans aucune forme pleine au sol.** Les formes pleines au sol sont réservées aux télégraphes ennemis | proposition |
-| L5 | **Couleur de joueur** pour le contour, le nom, la stèle et le portrait, prise hors des couleurs réservées : J1 blanc `#f2f2f2`, J2 rose `#ff8ad8`, J3 cyan pâle `#9ff0ff`, J4 sable `#e8d6a8` | proposition |
+| L5 | **Couleur de joueur** pour le contour, le nom, la stèle et le portrait, prise hors des couleurs réservées : J1 blanc cassé `#eeeae0`, J2 vert menthe désaturé `#9fd8bf`, J3 gris-bleu `#8a9fc2`, J4 corail clair `#eda99c` (`arena_waves.json > revive.marker_colors` ; corrigé le 2026-11-21 : l'ancien rose frôlait le violet de la Faille, le cyan pâle le bleu foudre et le sable l'or des récompenses) | code (stèles), proposition (contours, portraits) |
 | L6 | **Croissants visibles plafonnés à 6** par Sévère (au-delà, ils sont fusionnés à l'affichage, sans changer les dégâts) ; éclats et flammèches d'un allié dessinés à 50 % | proposition |
 | L7 | Indicateur de cible d'Élite et de boss : petite flèche au-dessus du héros visé, à la couleur du joueur | proposition (question ouverte du GDD IA) |
 

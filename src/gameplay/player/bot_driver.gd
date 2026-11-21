@@ -10,6 +10,7 @@ extends Node
 ## Exemple : `BotDriver.attach(hero, server, 2)`
 
 const ScriptedInput := preload("res://src/gameplay/player/scripted_input.gd")
+const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const SCRIPT_PATH := "res://src/gameplay/player/bot_driver.gd"
 
 ## Après MatchServer (-100), avant les héros (0).
@@ -20,6 +21,10 @@ const PATTERN_SLOTS := 4
 const PHASE_STEP := 37
 ## Trames d'avance au plus dans la file du héros (jamais d'accumulation pendant une attente).
 const MAX_QUEUED := 1
+## Réanimation (plan multijoueur E04) : un bot vivant à moins de REVIVE_SEEK m (au sol) de la stèle d'un allié y
+## marche, puis reste immobile à moins de REVIVE_STOP m du centre (dans le cercle de réanimation, 2,5 m).
+const REVIVE_SEEK := 12.0
+const REVIVE_STOP := 1.0
 
 ## Serveur de partie qui reçoit les trames.
 var server: Node
@@ -68,4 +73,30 @@ func _physics_process(_delta: float) -> void:
 	var own: Variant = hero.get("slot")
 	if own != null and int(own) >= 1:
 		slot = int(own)   # l'emplacement attribué par le serveur fait foi (il a pu changer à l'inscription)
-	server.call("submit_input", slot, bot.call("next_frame"))
+	var revive: RefCounted = null
+	# Court-circuit sans copie : la liste des héros à terre n'est lue que s'il y en a un
+	if str(server.get("team_mode")) == "coop" and server.has_method("has_downed") and bool(server.call("has_downed")) \
+			and not bool(hero.get("_dead")):
+		revive = revive_frame((hero as Node3D).global_position, server.call("downed"), slot)
+	server.call("submit_input", slot, revive if revive != null else bot.call("next_frame"))
+
+
+## Trame qui mène le bot de l'emplacement `own_slot` (en `pos`) vers la stèle d'allié la plus proche à moins de
+## REVIVE_SEEK m, immobile une fois à REVIVE_STOP m ; null s'il n'y en a pas (le motif habituel reprend).
+## `downs` : MatchServer.downed(). Fonction déterministe des positions seules (lacet 0 : `move` est en axes du monde).
+static func revive_frame(pos: Vector3, downs: Array, own_slot: int) -> RefCounted:
+	var best := INF
+	var target := Vector3.ZERO
+	for d: Dictionary in downs:
+		if int(d.get("slot", 0)) == own_slot:
+			continue
+		var p: Vector3 = d.get("pos", Vector3.ZERO)
+		var dist := Vector2(p.x - pos.x, p.z - pos.z).length()
+		if dist <= REVIVE_SEEK and dist < best:
+			best = dist
+			target = p
+	if best == INF:
+		return null
+	var to := Vector2(target.x - pos.x, target.z - pos.z)
+	var move := Vector2.ZERO if to.length() <= REVIVE_STOP else to.normalized()
+	return InputFrame.make(0, move, 0.0, 0)

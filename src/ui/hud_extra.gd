@@ -22,6 +22,8 @@ var _player: Node
 var _lives_label: Label
 var _shown_lives := -1
 var _respawn_label: Label
+## Coop : alliés à terre (ligne discrète sous le chrono), plan multijoueur E04.
+var _allies_label: Label
 var _boss_box: VBoxContainer
 var _boss_name: Label
 var _boss_bar: ProgressBar
@@ -99,6 +101,12 @@ func _build() -> void:
 	_respawn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_respawn_label.visible = false
 	add_child(_respawn_label)
+	# Coop : alliés à terre, discret, sous le chrono (pas de portraits d'alliés dans ce HUD pour l'instant)
+	_allies_label = _label("", 15, Color(0.86, 0.86, 0.9, 0.9))
+	_place(_allies_label, Control.PRESET_CENTER_TOP, -260.0, 68.0, 260.0, 140.0)
+	_allies_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_allies_label.visible = false
+	add_child(_allies_label)
 	# Barre du boss : remplace la zone de vague en haut au centre (GDD R1, CA-07)
 	_boss_box = VBoxContainer.new()
 	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -178,9 +186,35 @@ func _process(delta: float) -> void:
 		parts.append(Model.format_clock(e))
 		_clock.text = "   ·   ".join(parts)
 		_refresh_corner_counters()
+	_refresh_coop_downs()
 	if _respawn_left >= 0.0 and not get_tree().paused:
 		_respawn_left = maxf(_respawn_left - delta, 0.0)
 		_respawn_label.text = tr("Réapparition dans %.1f s") % _respawn_left
+
+
+## Coop / PVP (plan multijoueur E04) : compte à rebours du héros local en grand, alliés à terre en petit, relus sur le
+## serveur à chaque image (lecture seule). Pas de vies en coop : le compteur ♥ est masqué. Le solo ne passe pas ici.
+func _refresh_coop_downs() -> void:
+	var srv: Node = wave_manager.get("server") if wave_manager else null
+	if srv == null or not srv.has_method("downed") or bool(srv.call("is_solo")):
+		return
+	_lives_label.visible = false
+	var mine := Feedback.local_slot(self)
+	var own := ""
+	var lines: Array[String] = []
+	for d: Dictionary in srv.call("downed"):
+		if int(d["slot"]) == mine:
+			own = Model.coop_respawn_text(float(d["seconds_left"]), float(d["revive"]))
+		else:
+			lines.append(Model.ally_down_text(int(d["slot"]), float(d["seconds_left"])))
+	_respawn_label.offset_bottom = 130.0   # deux lignes : délai puis réanimation en cours
+	if _respawn_label.text != own:   # pas de réécriture (ni de remise en page) tant que le texte ne change pas
+		_respawn_label.text = own
+	_respawn_label.visible = own != ""
+	var allies := "\n".join(lines)
+	if _allies_label.text != allies:
+		_allies_label.text = allies
+	_allies_label.visible = not lines.is_empty()
 
 
 func _on_streak(streak: int, bonus: float) -> void:

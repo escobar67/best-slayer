@@ -87,6 +87,34 @@
 	"solo_respawns": 2,
 	"respawn_delay": 3.0,
 	"respawn_invulnerability": 2.0,
+	"coop_respawn": {
+		"_doc": "Coop (GDD Gestion de partie F3, GDD Multijoueur PVE M1, M7) : délai par héros min(base + per_minute × t ; max) s, t en minutes de partie, sans limite de vies. difficulty_mult multiplie le délai (M7 : Difficile × 1,5) ; auto_respawn faux = aucune réapparition automatique, le héros ne revient que relevé par un allié (M7 : Cauchemar). Le solo garde solo_respawns / respawn_delay.",
+		"base": 5.0,
+		"per_minute": 0.5,
+		"max": 20.0,
+		"difficulty_mult": {
+			"normal": 1.0,
+			"difficile": 1.5,
+			"cauchemar": 1.0
+		},
+		"auto_respawn": {
+			"normal": true,
+			"difficile": true,
+			"cauchemar": false
+		}
+	},
+	"revive": {
+		"_doc": "Réanimation par un allié en coop (GDD Multijoueur PVE M3 à M5, F10) : un allié vivant reste à moins de radius m (au sol) de la stèle pendant min(time + time_growth × r ; time_max) s, r = réanimations déjà reçues par ce héros. Chaque coup reçu par le sauveteur (hors dégâts sur la durée) ajoute hit_pause s de pause ; sortir du rayon remet à zéro ; un seul sauveteur compte. Retour sur la stèle avec health × PV max et invuln s d'invulnérabilité. Pas de progression pendant phase_lock s après un changement de phase de boss (M5). marker_colors : couleur de joueur J1 à J4, blanc cassé, vert menthe désaturé, gris-bleu, corail clair (hors couleurs réservées et loin du violet de la Faille ; remplace la proposition L5 du GDD, relecture G1 du 2026-11-21).",
+		"time": 3.0,
+		"time_growth": 1.5,
+		"time_max": 6.0,
+		"radius": 2.5,
+		"health": 0.5,
+		"invuln": 2.0,
+		"hit_pause": 0.5,
+		"phase_lock": 1.5,
+		"marker_colors": ["#eeeae0", "#9fd8bf", "#8a9fc2", "#eda99c"]
+	},
 	"specials": {
 		"horde": {
 			"label": "HORDE !",
