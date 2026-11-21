@@ -67,3 +67,14 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 5. Lister honnêtement ce qui ne va pas encore dans le compte rendu.
 6. Intégration : mêmes noms de nœuds que l'ancien GLB, tests `tests/integration/heroes/` verts, captures depuis la caméra de jeu.
 Outils : `tools/blender/heros_splash/` (voir son README).
+
+## Sessions de conception (nuit du 2026-11-21, multijoueur)
+- Réussite : agents en parallèle (état des lieux, technique, coop, augments, prototype) puis **relecture croisée par un
+  agent qui n'a rien écrit** : elle a trouvé 4 vrais bloquants (sécurité de l'hôte, jeton de reconnexion, réapparition coop
+  absente du code, stick droit partagé caméra / choix de carte). Garder ce schéma pour tout document de conception.
+- Une estimation ne vaut pas une mesure : le prototype jetable a donné 230 ko/s en « naïf » quand l'estimation disait 148.
+  Pour une question technique chiffrable, mesurer avec un prototype dans `prototypes/` avant d'écrire la recommandation.
+- Coûts évitables : un agent sans terminal avec une consigne trop large a atteint sa limite de tours (cadrer plus serré,
+  donner les fichiers clés) ; un agent isolé dans un worktree a écrit hors du dépôt (recopier puis vérifier) ; captures
+  d'audit en PNG = 16 Mo (demander du JPEG d'emblée) ; la recherche web ne donne que des titres : faire lire les pages
+  importantes par l'agent `web-fetch` et marquer ce qui n'a pas été relu.

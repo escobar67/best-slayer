@@ -1,0 +1,7 @@
+; PROTOTYPE - NOT FOR PRODUCTION (projet Godot séparé, jetable)
+config_version=5
+
+[application]
+
+config/name="reseau-2-instances"
+config/features=PackedStringArray("4.7")
