@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-21 (Claude, branche `claude/2026-11-21-test-or-solo`) : **E00, test d'or du solo** (plan multijoueur, J0).
+  `src/gameplay/player/scripted_input.gd` (bot d'entrées déterministe, fonction du seul numéro de tick ; resservira aux
+  bots locaux puis réseau), `tests/integration/match/solo_golden_test.gd` (vraie arène, graine 20261121, mutateurs
+  coupés, Fantassin scripté, 60 s simulées ≈ 1 min réelle, compare snapshot du serveur, éliminations, offres, niveau,
+  XP, PV, inventaire, position au cm), référence **par système** `tests/integration/match/fixtures/
+  solo_golden_fantassin.linux.json`. Vu échouer avec `budget_base` 12 → 13 (valeur restaurée). **Sur le PC Windows** :
+  la référence Windows n'existe pas encore, le test avertit et passe ; l'enregistrer une fois avec `BS_UPDATE_GOLDEN=1`
+  (voir `tests/README.md`) puis committer le fichier. Prochaine étape du plan : E02a (ordre des ticks, `submit_input`).
+  Suite complète 1 347 / 1 347 au 2e passage. **Test instable repéré (pas lié à ce travail)** :
+  `tests/integration/bosses/boss_models_test.gd > test_model_follows_the_boss_from_intro_to_its_first_telegraph` a
+  échoué 2 fois sur 4 (seul et dans la suite ; boss à graine fixe, donc probablement l'échantillonnage du clip
+  d'animation par tick de physique alors que le modèle change de clip au rythme de l'affichage). Domaine boss : à
+  regarder par la conversation qui s'en occupe, non modifié ici.
 - 2026-11-21 (Claude, branche `claude/2026-11-21-dash-et-adr-reseau`) : **réponses de Juan David appliquées**
   (`production/daily-reports/REPONSES.md`, 2026-11-21). ADR-0015 et ADR-0016 **Accepted** ; budget réseau d'ADR-0006 et
   de `control-manifest.md` remplacé (40 ko/s par invité) ; `architecture.md` à jour. **Plancher absolu de la recharge du
