@@ -9,6 +9,12 @@ const SLOT_KB := "kb"
 const SLOT_PAD := "pad"
 
 ## id, libellé, groupe, liaisons par défaut. L'ordre est celui de l'écran d'options.
+## Champs facultatifs (plan multijoueur E05b ; GDD Multijoueur PVE, Améliorations, « Touche proposée ») :
+## - "extra" : liaisons supplémentaires FIXES (non remappables), ajoutées à l'InputMap tant qu'aucune action remappable
+##   ne les utilise (le choix explicite du joueur l'emporte, voir `effective_extras`). Ex. Souris 4 pour `open_offer`.
+## - "context": "offer" : action qui n'agit que pendant une offre affichée ; elle peut partager une liaison avec une
+##   action suspendue pendant l'offre (OFFER_SUSPENDED : la caméra au stick droit), jamais avec une autre.
+## Les libellés des actions d'offre sont des clés de assets/i18n/fr.po (l'écran d'options les passe par tr()).
 const ACTIONS: Array[Dictionary] = [
 	{"id": "move_forward", "label": "Avancer", "group": "Déplacement", "kb": {"t": "key", "c": KEY_W}, "pad": {"t": "axis", "c": JOY_AXIS_LEFT_Y, "v": -1}},
 	{"id": "move_back", "label": "Reculer", "group": "Déplacement", "kb": {"t": "key", "c": KEY_S}, "pad": {"t": "axis", "c": JOY_AXIS_LEFT_Y, "v": 1}},
@@ -25,7 +31,23 @@ const ACTIONS: Array[Dictionary] = [
 	{"id": "look_right", "label": "Caméra droite (manette)", "group": "Caméra", "pad": {"t": "axis", "c": JOY_AXIS_RIGHT_X, "v": 1}},
 	{"id": "look_up", "label": "Caméra haut (manette)", "group": "Caméra", "pad": {"t": "axis", "c": JOY_AXIS_RIGHT_Y, "v": -1}},
 	{"id": "look_down", "label": "Caméra bas (manette)", "group": "Caméra", "pad": {"t": "axis", "c": JOY_AXIS_RIGHT_Y, "v": 1}},
+	# Offres d'amélioration (coop) : ouvrir la réserve puis prendre la carte (second appui), C / Souris 4 / LB
+	{"id": "open_offer", "label": "input.open_offer", "group": "input.group_offers",
+		"kb": {"t": "key", "c": KEY_C}, "pad": {"t": "pad", "c": JOY_BUTTON_LEFT_SHOULDER},
+		"extra": [{"t": "mouse", "c": MOUSE_BUTTON_XBUTTON1}]},
+	{"id": "offer_prev", "label": "input.offer_prev", "group": "input.group_offers", "context": "offer",
+		"kb": {"t": "mouse", "c": MOUSE_BUTTON_WHEEL_UP}, "pad": {"t": "axis", "c": JOY_AXIS_RIGHT_X, "v": -1},
+		"extra": [{"t": "key", "c": KEY_LEFT}, {"t": "pad", "c": JOY_BUTTON_DPAD_LEFT}]},
+	{"id": "offer_next", "label": "input.offer_next", "group": "input.group_offers", "context": "offer",
+		"kb": {"t": "mouse", "c": MOUSE_BUTTON_WHEEL_DOWN}, "pad": {"t": "axis", "c": JOY_AXIS_RIGHT_X, "v": 1},
+		"extra": [{"t": "key", "c": KEY_RIGHT}, {"t": "pad", "c": JOY_BUTTON_DPAD_RIGHT}]},
+	{"id": "offer_reroll", "label": "input.offer_reroll", "group": "input.group_offers", "context": "offer",
+		"kb": {"t": "key", "c": KEY_R}, "pad": {"t": "pad", "c": JOY_BUTTON_DPAD_UP}},
 ]
+
+## Actions suspendues tant qu'une offre est affichée en coop (le stick droit choisit la carte au lieu de tourner la
+## caméra, GDD Multijoueur PVE, Améliorations, « Touche proposée ») : les seules qu'une action d'offre peut doubler.
+const OFFER_SUSPENDED: Array[String] = ["look_left", "look_right", "look_up", "look_down"]
 
 ## Touches réservées : jamais assignables (pause et retour ; F11 bascule plein écran / fenêtre).
 const RESERVED_KEYS: Array[int] = [KEY_ESCAPE, KEY_F11]
@@ -141,37 +163,86 @@ static func is_capturable(ev: InputEvent) -> bool:
 	return false
 
 
+## Noms des boutons de manette (disposition Xbox), des axes et des boutons de souris, pour les options et l'indicateur
+## d'offre (AM-08) : clés de assets/i18n/fr.po (« input.pad.lb » → « LB », « input.mouse.x1 » → « Souris 4 »).
+const PAD_NAMES := {JOY_BUTTON_A: "input.pad.a", JOY_BUTTON_B: "input.pad.b", JOY_BUTTON_X: "input.pad.x",
+	JOY_BUTTON_Y: "input.pad.y", JOY_BUTTON_BACK: "input.pad.back", JOY_BUTTON_START: "input.pad.start",
+	JOY_BUTTON_LEFT_STICK: "input.pad.l3", JOY_BUTTON_RIGHT_STICK: "input.pad.r3", JOY_BUTTON_LEFT_SHOULDER: "input.pad.lb",
+	JOY_BUTTON_RIGHT_SHOULDER: "input.pad.rb", JOY_BUTTON_DPAD_UP: "input.pad.up", JOY_BUTTON_DPAD_DOWN: "input.pad.down",
+	JOY_BUTTON_DPAD_LEFT: "input.pad.left", JOY_BUTTON_DPAD_RIGHT: "input.pad.right"}
+## Axe → [clé du sens négatif, clé du sens positif].
+const AXIS_NAMES := {JOY_AXIS_LEFT_X: ["input.axis.lx_neg", "input.axis.lx_pos"],
+	JOY_AXIS_LEFT_Y: ["input.axis.ly_neg", "input.axis.ly_pos"], JOY_AXIS_RIGHT_X: ["input.axis.rx_neg", "input.axis.rx_pos"],
+	JOY_AXIS_RIGHT_Y: ["input.axis.ry_neg", "input.axis.ry_pos"], JOY_AXIS_TRIGGER_LEFT: ["input.axis.lt", "input.axis.lt"],
+	JOY_AXIS_TRIGGER_RIGHT: ["input.axis.rt", "input.axis.rt"]}
+const MOUSE_NAMES := {MOUSE_BUTTON_LEFT: "input.mouse.left", MOUSE_BUTTON_RIGHT: "input.mouse.right",
+	MOUSE_BUTTON_MIDDLE: "input.mouse.middle", MOUSE_BUTTON_WHEEL_UP: "input.mouse.wheel_up",
+	MOUSE_BUTTON_WHEEL_DOWN: "input.mouse.wheel_down", MOUSE_BUTTON_XBUTTON1: "input.mouse.x1",
+	MOUSE_BUTTON_XBUTTON2: "input.mouse.x2"}
+
+
+## Nom lisible d'une liaison, traduit. Exemples : {"t": "key", "c": KEY_C} → « C » ;
+## {"t": "pad", "c": JOY_BUTTON_LEFT_SHOULDER} → « LB » ; {"t": "mouse", "c": MOUSE_BUTTON_XBUTTON1} → « Souris 4 » ;
+## {} → « — ».
 static func label_of(d: Dictionary) -> String:
 	if d.is_empty():
 		return "—"
+	var code := int(d.get("c", 0))
 	match str(d.get("t", "")):
 		"key":
-			return OS.get_keycode_string(int(d["c"]) as Key)
+			return OS.get_keycode_string(code as Key)
 		"mouse":
-			match int(d["c"]):
-				MOUSE_BUTTON_LEFT: return "Clic gauche"
-				MOUSE_BUTTON_RIGHT: return "Clic droit"
-				MOUSE_BUTTON_MIDDLE: return "Clic molette"
-				_: return "Souris %d" % int(d["c"])
+			if MOUSE_NAMES.has(code):
+				return _tr(MOUSE_NAMES[code])
+			return _tr("input.mouse.n") % code
 		"pad":
-			return "Manette %d" % int(d["c"])
+			if PAD_NAMES.has(code):
+				return _tr(PAD_NAMES[code])
+			return _tr("input.pad.n") % code
 		"axis":
-			return "Axe %d%s" % [int(d["c"]), "+" if int(d.get("v", 1)) > 0 else "−"]
+			var positive := int(d.get("v", 1)) > 0
+			if AXIS_NAMES.has(code):
+				return _tr((AXIS_NAMES[code] as Array)[1 if positive else 0])
+			return _tr("input.axis.n") % [code, "+" if positive else "−"]
 	return "—"
+
+
+static func _tr(key: String) -> String:
+	return str(TranslationServer.translate(key))
 
 
 # --- Conflits et liaison ---------------------------------------------------------------
 
 ## Renvoie l'action qui utilise déjà cette liaison (dans le même emplacement), ou "" s'il n'y en a pas.
+## Une action d'offre et une action suspendue pendant l'offre peuvent la partager (`can_share`) : pas de conflit.
 static func find_conflict(bindings: Dictionary, action_id: String, d: Dictionary) -> String:
 	var slot := slot_of(d)
 	for other: String in bindings:
-		if other == action_id:
+		if other == action_id or can_share(action_id, other):
 			continue
 		var b: Dictionary = (bindings[other] as Dictionary).get(slot, {})
 		if not b.is_empty() and b == d:
 			return other
 	return ""
+
+
+## Vrai si les actions `a` et `b` peuvent avoir la même liaison : l'une n'agit que pendant une offre affichée
+## ("context": "offer") et l'autre est suspendue pendant ce temps (OFFER_SUSPENDED). Ex. `offer_next` et `look_right`
+## sur le stick droit → vrai ; `offer_next` et `dash` → faux.
+static func can_share(a: String, b: String) -> bool:
+	var a_offer := str(action_info(a).get("context", "")) == "offer"
+	var b_offer := str(action_info(b).get("context", "")) == "offer"
+	return (a_offer and OFFER_SUSPENDED.has(b)) or (b_offer and OFFER_SUSPENDED.has(a))
+
+
+## Liaisons fixes de `action_id` ("extra") vraiment posées dans l'InputMap : celles qu'aucune autre action n'utilise
+## dans `bindings` (un remappage du joueur sur Souris 4 retire Souris 4 de `open_offer`, sans conflit à résoudre).
+static func effective_extras(bindings: Dictionary, action_id: String) -> Array:
+	var out: Array = []
+	for d: Dictionary in action_info(action_id).get("extra", []):
+		if find_conflict(bindings, action_id, d) == "":
+			out.append(d)
+	return out
 
 
 ## Assigne `d` à `action_id`. Si une autre action l'utilisait, les deux liaisons sont ÉCHANGÉES (aucune action ne reste sans touche

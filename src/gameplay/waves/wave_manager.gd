@@ -344,14 +344,23 @@ func _setup_events() -> void:
 	rift.connect("rift_rewarded", _on_rift_rewarded)
 
 
-## Récompense de la Faille : l'offre du joueur local (emplacement 1) passe par l'écran d'amélioration.
+## Récompense de la Faille (R-F4, R-F5 : chaque héros vivant) : une offre pour l'emplacement `slot`.
 func _on_rift_rewarded(slot: int, _gains: Dictionary, _min_rarity: String) -> void:
-	var ui := get_parent().get_node_or_null("LevelUpUI")
-	if slot == 1 and ui and ui.has_method("open_boss_offer"):
-		ui.call_deferred("open_boss_offer")
+	_grant_reward_offer(slot)
 
 
+## Autel du Pacte : l'offre épique revient au joueur qui a conclu le pacte.
 func _on_pact_made(slot: int, _pacts_done: int) -> void:
+	_grant_reward_offer(slot)
+
+
+## Offre de récompense (boss, Faille, Autel) pour le joueur `slot` (plan multijoueur E05a). Solo : l'écran
+## d'amélioration local l'ouvre et la tire à l'ouverture, comme avant (test d'or). Coop / PVP : le serveur la tire
+## tout de suite et la range dans la réserve de ce joueur (GDD Multijoueur PVE, Améliorations, règles 1 à 3).
+func _grant_reward_offer(slot: int) -> void:
+	if server != null and not server.is_solo():
+		server.reserve_offer(slot, true)
+		return
 	var ui := get_parent().get_node_or_null("LevelUpUI")
 	if slot == 1 and ui and ui.has_method("open_boss_offer"):   # l'écran d'amélioration local sert l'emplacement 1
 		ui.call_deferred("open_boss_offer")
@@ -822,9 +831,15 @@ func _on_boss_died(_b: Node3D) -> void:
 	_next_wave_after_boss = true
 	for gem in get_tree().get_nodes_in_group("xp_gem"):
 		gem.set("magnetized", true)
-	var ui := get_parent().get_node_or_null("LevelUpUI")
-	if ui and ui.has_method("open_boss_offer"):
-		ui.call_deferred("open_boss_offer")
+	if not server.is_solo():
+		# Coop / PVP : une récompense pour CHAQUE héros, mort ou vivant (sa réserve s'ouvre seule s'il est à terre)
+		for h in server.heroes():
+			if is_instance_valid(h):
+				server.reserve_offer(server.slot_of_hero(h), true)
+	else:
+		var ui := get_parent().get_node_or_null("LevelUpUI")
+		if ui and ui.has_method("open_boss_offer"):
+			ui.call_deferred("open_boss_offer")
 	_enter(Phase.BREAK)
 
 

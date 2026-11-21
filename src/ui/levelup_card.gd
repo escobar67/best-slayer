@@ -16,6 +16,14 @@ const TEXT_WIDTH := 262.0
 ## Tailles en pixels de la fenêtre de base 1152×648 (étirée ×1,67 à 1080p) : 13 → ~22 px, 17 → ~28 px à 1080p (R9 : ≥ 18 px)
 const BODY := 13
 const NAME_SIZE := 24
+## Bande de cartes en coop (plan multijoueur E05c ; GDD Multijoueur PVE, Améliorations, règle 5) : cartes plus
+## étroites, texte d'au moins 18 px à 1080p (échelle d'interface 1,25) ; seule la carte sélectionnée montre ses détails.
+const BAND_WIDTH := 260.0
+const BAND_TEXT_WIDTH := 216.0
+const BAND_BODY := 15
+const BAND_NAME_SIZE := 20
+## Teinte des cartes non choisies dans la bande (1 = pleine lumière).
+const BAND_DIM := 0.62
 const BETTER := Color(0.55, 1.0, 0.6)
 const WORSE := Color(1.0, 0.5, 0.45)
 const NEUTRAL := Color(0.76, 0.76, 0.80)
@@ -96,7 +104,9 @@ static func preview_lines(player: Node, item: Dictionary) -> Array:
 
 ## Construit la carte d'un objet. `on_pick` est appelé avec l'index à l'appui (déclenchement à l'appui : un clic
 ## commencé pendant le verrou ne valide jamais au relâchement).
-static func build(item: Dictionary, index: int, player: Node, on_pick: Callable) -> Button:
+## `band` (coop) : carte compacte de la bande (rareté, nom, étiquettes, exemplaires), sans focus ni souris (la souris
+## reste capturée pour le combat) ; son texte complet s'affiche à côté de la rangée (`detail_lines`).
+static func build(item: Dictionary, index: int, player: Node, on_pick: Callable, band: bool = false) -> Button:
 	var rarity := str(item.get("rarity", "commun"))
 	var rank := LevelupModel.rarity_rank(rarity)
 	var info := ItemDB.rarity_info(rarity)
@@ -104,9 +114,16 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable)
 	var unique := LevelupModel.is_unique(item)
 	var button := Button.new()
 	button.name = "Card%d" % index
-	button.custom_minimum_size = CARD_SIZE
+	button.custom_minimum_size = Vector2(BAND_WIDTH, 0.0) if band else CARD_SIZE
 	var style := UiTheme.card_style(color)
 	var hover := UiTheme.card_style(color, true)
+	var body := BAND_BODY if band else BODY
+	var width := BAND_TEXT_WIDTH if band else TEXT_WIDTH
+	if band:
+		button.focus_mode = Control.FOCUS_NONE
+		button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.set_meta("style_normal", style)
+		button.set_meta("style_selected", hover)
 	button.add_theme_stylebox_override("normal", style)
 	button.add_theme_stylebox_override("disabled", style)
 	button.add_theme_stylebox_override("hover", hover)
@@ -130,67 +147,103 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable)
 	button.add_child(frame)
 
 	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 34)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 16 if band else 34)
 	box.add_theme_constant_override("separation", 5)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(box)
 
-	var rarity_line := label("[%d]  %s  %s" % [index + 1, rank_pips(rank), str(info.get("label", rarity)).to_upper()], BODY, color)
+	var rarity_line := label("[%d]  %s  %s" % [index + 1, rank_pips(rank), str(info.get("label", rarity)).to_upper()], body, color, width)
 	rarity_line.name = "Rarity"
 	rarity_line.add_theme_font_override("font", UiTheme.tech_font())
 	box.add_child(rarity_line)
-	var item_name := label(str(item.get("name", "?")), NAME_SIZE, Color.WHITE)
+	var item_name := label(str(item.get("name", "?")), BAND_NAME_SIZE if band else NAME_SIZE, Color.WHITE, width)
 	item_name.name = "Name"
 	item_name.add_theme_font_override("font", UiTheme.title_font())
 	box.add_child(item_name)
-	if unique:
-		box.add_child(label("Objet généré", BODY, UiTheme.GOLD))
+	if unique and not band:
+		box.add_child(label("Objet généré", body, UiTheme.GOLD, width))
 	var tags := LevelupModel.tags_for(item)
 	if not tags.is_empty():
-		var tag_label := label(" · ".join(tags), BODY, UiTheme.ACCENT)
+		var tag_label := label(" · ".join(tags), body, UiTheme.ACCENT, width)
 		tag_label.name = "Tags"
 		box.add_child(tag_label)
-	if unique:
-		for line in LevelupModel.effect_lines(item):
-			box.add_child(label("• " + line, BODY, Color(0.92, 0.92, 0.96)))
-	else:
-		var description := label(str(item.get("description", "")), BODY, Color(0.85, 0.85, 0.9))
-		box.add_child(description)
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(spacer)
-	for p: Dictionary in preview_lines(player, item):
-		box.add_child(label(str(p["text"]), BODY, p["color"]))
+	if not band:
+		if unique:
+			for line in LevelupModel.effect_lines(item):
+				box.add_child(label("• " + line, BODY, Color(0.92, 0.92, 0.96)))
+		else:
+			box.add_child(label(str(item.get("description", "")), BODY, Color(0.85, 0.85, 0.9)))
+		var spacer := Control.new()
+		spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(spacer)
+		for p: Dictionary in preview_lines(player, item):
+			box.add_child(label(str(p["text"]), BODY, p["color"]))
 	var owned := 0
 	if player != null:
 		owned = int((player.get("inventory") as Dictionary).get(str(item.get("id", "")), 0))
-	var owned_label := label(LevelupModel.owned_text(owned), BODY, Color(0.6, 0.9, 1.0))
+	var owned_label := label(LevelupModel.owned_text(owned), body, Color(0.6, 0.9, 1.0), width)
 	owned_label.name = "Owned"
 	box.add_child(owned_label)
 	# Progression vers une transformation (GDD Objets & raretés R14, R15) : « Puissance 2/3 → Bourreau »
-	if player != null and not unique:
+	if player != null and not unique and not band:
 		var progress := Transformations.card_progress(player.get("picked_items"), str(player.get("hero_id")), item, ItemDB.data())
 		if not progress.is_empty():
-			var transfo := label(str(progress["text"]), BODY, progress["color"])
+			var transfo := label(str(progress["text"]), body, progress["color"], width)
 			transfo.name = "Transfo"
 			if bool(progress["completes"]):
 				transfo.add_theme_font_override("font", UiTheme.tech_font())
 			box.add_child(transfo)
+	var min_height := 0.0 if band else CARD_SIZE.y
+	var padding := 34.0 if band else 68.0
 	var fit_content := func() -> void:
 		if is_instance_valid(button) and is_instance_valid(box):
-			button.custom_minimum_size.y = maxf(CARD_SIZE.y, box.get_combined_minimum_size().y + 68.0)
+			button.custom_minimum_size.y = maxf(min_height, box.get_combined_minimum_size().y + padding)
 	box.minimum_size_changed.connect(fit_content, CONNECT_DEFERRED)
 	fit_content.call_deferred()
+	if band:
+		set_band_selected(button, false)
 	return button
 
 
+## Bande de cartes : la carte sélectionnée est mise en avant (cadre éclairé) ; toutes restent compactes (rareté, nom,
+## étiquettes, exemplaires) pour ne jamais couvrir le héros ; le texte complet de la carte choisie s'affiche à côté de
+## la rangée (`detail_lines`).
+static func set_band_selected(card: Button, selected: bool) -> void:
+	if not card.has_meta("style_normal"):
+		return
+	var style: StyleBox = card.get_meta("style_selected") if selected else card.get_meta("style_normal")
+	card.add_theme_stylebox_override("normal", style)
+	card.add_theme_stylebox_override("disabled", style)
+	# Les autres cartes sont assombries (teinte seulement : l'opacité reste au verrou anti-clic de l'écran)
+	var tint := 1.0 if selected else BAND_DIM
+	card.modulate = Color(tint, tint, tint, card.modulate.a)
+
+
+## Texte complet d'une carte, une entrée par ligne : effets (ou description), comparaison avant → après, progression
+## vers une transformation. [{"text": String, "color": Color}] — sert au panneau de détail de la bande (coop).
+static func detail_lines(item: Dictionary, player: Node) -> Array:
+	var out: Array = []
+	var unique := LevelupModel.is_unique(item)
+	if unique:
+		for line in LevelupModel.effect_lines(item):
+			out.append({"text": "• " + line, "color": Color(0.92, 0.92, 0.96)})
+	elif str(item.get("description", "")) != "":
+		out.append({"text": str(item.get("description", "")), "color": Color(0.85, 0.85, 0.9)})
+	out.append_array(preview_lines(player, item))
+	if player != null and not unique:
+		var progress := Transformations.card_progress(player.get("picked_items"), str(player.get("hero_id")), item, ItemDB.data())
+		if not progress.is_empty():
+			out.append({"text": str(progress["text"]), "color": progress["color"]})
+	return out
+
+
 ## Libellé de carte : retour à la ligne, ne capte pas la souris. Taille ≥ 18 px à 1080p (R9).
-static func label(text: String, size: int, color: Color) -> Label:
+static func label(text: String, size: int, color: Color, width: float = TEXT_WIDTH) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(TEXT_WIDTH, 0)
+	l.custom_minimum_size = Vector2(width, 0)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE

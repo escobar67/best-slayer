@@ -731,3 +731,168 @@ msgstr "Allié J%d à terre · à relever"
 
 msgid "hud.end_team_wiped"
 msgstr "Toute l'équipe est tombée"
+
+# Offres d'amélioration en coop (plan multijoueur E05b-c ; GDD Multijoueur PVE, Améliorations) : commandes, indicateur
+# du HUD (« ◆ OFFRE ×N [touche liée] ») et bande de cartes en bas de l'écran, sans pause.
+msgid "input.group_offers"
+msgstr "Offres d'amélioration (coop)"
+
+msgid "input.open_offer"
+msgstr "Offres : ouvrir puis prendre"
+
+msgid "input.offer_prev"
+msgstr "Offre : carte précédente"
+
+msgid "input.offer_next"
+msgstr "Offre : carte suivante"
+
+msgid "input.offer_reroll"
+msgstr "Offre : relancer (maintenir)"
+
+msgid "offer.indicator_one"
+msgstr "◆ OFFRE ×%d   [%s]"
+
+msgid "offer.indicator_many"
+msgstr "◆ OFFRES ×%d   [%s]"
+
+msgid "offer.indicator_boss_one"
+msgstr "★ OFFRE ×%d   [%s]   dont %d de boss"
+
+msgid "offer.indicator_boss_many"
+msgstr "★ OFFRES ×%d   [%s]   dont %d de boss"
+
+msgid "offer.band_waiting"
+msgstr "◆ en attente après : %d"
+
+msgid "offer.band_hint_kb"
+msgstr "%s : changer  ·  %s ou %s : prendre  ·  1 / 2 / 3  ·  %s maintenu : relancer (%d)  ·  Échap : plus tard"
+
+msgid "offer.band_hint_pad"
+msgstr "%s : changer  ·  %s : prendre  ·  %s maintenu : relancer (%d)  ·  B : plus tard"
+
+msgid "offer.band_locked"
+msgstr "…"
+
+# Noms des touches (options, indicateur d'offre) et textes de l'écran d'amélioration (plan multijoueur E05, relecture G1).
+msgid "input.mouse.left"
+msgstr "Clic gauche"
+
+msgid "input.mouse.right"
+msgstr "Clic droit"
+
+msgid "input.mouse.middle"
+msgstr "Clic molette"
+
+msgid "input.mouse.wheel_up"
+msgstr "Molette ↑"
+
+msgid "input.mouse.wheel_down"
+msgstr "Molette ↓"
+
+msgid "input.mouse.x1"
+msgstr "Souris 4"
+
+msgid "input.mouse.x2"
+msgstr "Souris 5"
+
+msgid "input.mouse.n"
+msgstr "Souris %d"
+
+msgid "input.pad.a"
+msgstr "A"
+
+msgid "input.pad.b"
+msgstr "B"
+
+msgid "input.pad.x"
+msgstr "X"
+
+msgid "input.pad.y"
+msgstr "Y"
+
+msgid "input.pad.back"
+msgstr "View"
+
+msgid "input.pad.start"
+msgstr "Menu"
+
+msgid "input.pad.l3"
+msgstr "L3"
+
+msgid "input.pad.r3"
+msgstr "R3"
+
+msgid "input.pad.lb"
+msgstr "LB"
+
+msgid "input.pad.rb"
+msgstr "RB"
+
+msgid "input.pad.up"
+msgstr "Croix ↑"
+
+msgid "input.pad.down"
+msgstr "Croix ↓"
+
+msgid "input.pad.left"
+msgstr "Croix ←"
+
+msgid "input.pad.right"
+msgstr "Croix →"
+
+msgid "input.pad.n"
+msgstr "Manette %d"
+
+msgid "input.axis.lx_neg"
+msgstr "Stick G ←"
+
+msgid "input.axis.lx_pos"
+msgstr "Stick G →"
+
+msgid "input.axis.ly_neg"
+msgstr "Stick G ↑"
+
+msgid "input.axis.ly_pos"
+msgstr "Stick G ↓"
+
+msgid "input.axis.rx_neg"
+msgstr "Stick D ←"
+
+msgid "input.axis.rx_pos"
+msgstr "Stick D →"
+
+msgid "input.axis.ry_neg"
+msgstr "Stick D ↑"
+
+msgid "input.axis.ry_pos"
+msgstr "Stick D ↓"
+
+msgid "input.axis.lt"
+msgstr "LT"
+
+msgid "input.axis.rt"
+msgstr "RT"
+
+msgid "input.axis.n"
+msgstr "Axe %d%s"
+
+msgid "levelup.hint"
+msgstr "Clic, touches 1 / 2 / 3 ou manette (gauche/droite + A) pour choisir  ·  Relancer : R / Y"
+
+msgid "levelup.hint_locked"
+msgstr "Arrête de cliquer pour choisir…"
+
+msgid "levelup.waiting"
+msgstr "Offres en attente : %d"
+
+msgid "levelup.later"
+msgstr "Échap : plus tard"
+
+msgid "levelup.reroll_one"
+msgstr "Relancer [R / Y]  —  %d restante"
+
+msgid "levelup.reroll_many"
+msgstr "Relancer [R / Y]  —  %d restantes"
+
+msgid "offer.reroll_denied"
+msgstr "Plus de relance"

@@ -3,17 +3,54 @@ extends RefCounted
 ## Logique pure détenue par MatchServer : chaque offre tirée reçoit un identifiant ; un choix n'est accepté qu'une fois,
 ## pour la bonne offre, le bon joueur et un index de carte valide. Un double envoi est refusé (« already_resolved »).
 
-## offer_id -> {"slot": int, "items": Array, "resolved": bool, "boss": bool}
+## offer_id -> {"slot": int, "items": Array, "resolved": bool, "boss": bool, "level": int}
 var _offers := {}
 var _next_id := 1
+## Offres ouvertes par emplacement (toutes, et récompenses seules) : lues à chaque image par l'interface, tenues à jour
+## à l'enregistrement, au choix et à l'annulation (pas de parcours du registre).
+var _open_by_slot := {}
+var _boss_by_slot := {}
 
 
-## Enregistre une offre tirée pour `slot` ; renvoie son identifiant (> 0).
-func register(slot: int, items: Array, boss: bool = false) -> int:
+## Enregistre une offre tirée pour `slot` ; renvoie son identifiant (> 0). `level` : niveau atteint qui l'a donnée
+## (0 pour une récompense de boss, de Faille ou d'Autel), pour le titre « NIVEAU 7 » d'une offre mise en réserve.
+func register(slot: int, items: Array, boss: bool = false, level: int = 0) -> int:
 	var id := _next_id
 	_next_id += 1
-	_offers[id] = {"slot": slot, "items": items.duplicate(), "resolved": false, "boss": boss}
+	_offers[id] = {"slot": slot, "items": items.duplicate(), "resolved": false, "boss": boss, "level": level}
+	_count(slot, boss, 1)
 	return id
+
+
+func _count(slot: int, boss: bool, step: int) -> void:
+	_open_by_slot[slot] = int(_open_by_slot.get(slot, 0)) + step
+	if boss:
+		_boss_by_slot[slot] = int(_boss_by_slot.get(slot, 0)) + step
+
+
+## Niveau qui a donné l'offre (0 si inconnue ou récompense).
+func level_of(offer_id: int) -> int:
+	return int((_offers.get(offer_id, {}) as Dictionary).get("level", 0))
+
+
+## Réserve d'un joueur (GDD Multijoueur PVE, Améliorations, règle 3) : ses offres ouvertes, récompenses (boss, Faille,
+## Autel) d'abord, puis montées de niveau, chacune dans l'ordre de tirage.
+## Exemple : offres 1 (niveau 2), 2 (boss), 3 (niveau 3) → [2, 1, 3].
+func queue(slot: int) -> Array[int]:
+	var bosses: Array[int] = []
+	var levels: Array[int] = []
+	for id: int in open_offers(slot):
+		if bool(_offers[id]["boss"]):
+			bosses.append(id)
+		else:
+			levels.append(id)
+	bosses.append_array(levels)
+	return bosses
+
+
+## Nombre d'offres ouvertes d'un joueur (compteur tenu à jour : lu à chaque image par l'interface sans parcours).
+func open_count(slot: int, boss_only: bool = false) -> int:
+	return int((_boss_by_slot if boss_only else _open_by_slot).get(slot, 0))
 
 
 func has_offer(offer_id: int) -> bool:
@@ -51,6 +88,7 @@ func choose(slot: int, offer_id: int, index: int) -> Dictionary:
 	if reason != "":
 		return {"ok": false, "reason": reason, "item": {}}
 	_offers[offer_id]["resolved"] = true
+	_count(slot, bool(_offers[offer_id]["boss"]), -1)
 	return {"ok": true, "reason": "", "item": (_offers[offer_id]["items"] as Array)[index]}
 
 
@@ -77,3 +115,5 @@ func open_offers(slot: int) -> Array[int]:
 func cancel_all() -> void:
 	for id: int in _offers:
 		_offers[id]["resolved"] = true
+	_open_by_slot.clear()
+	_boss_by_slot.clear()

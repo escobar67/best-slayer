@@ -634,6 +634,11 @@ solo : Immédiat avec pause (défaut) / En jeu sans pause ». Le second mode rep
 multijoueur, pour ceux qui veulent s'entraîner. En solo, les nouvelles touches (C / LB) restent utiles : elles rouvrent
 une offre remise en attente.
 
+> **Décision appliquée (2026-11-21, plan E05b)** : la touche officielle pour ouvrir des offres en attente est
+> `open_offer` (C, Souris 4 / LB) **partout, solo compris**. Tab redevient le seul tableau de bord : l'ancien repli
+> « Tab ouvre l'offre s'il y en a une » (et l'indicateur « [Tab] ») disparaît. En solo, l'écran s'ouvre toujours seul avec
+> la pause : C ne sert qu'à rouvrir une offre restée en attente, et l'indicateur affiche la touche liée.
+
 #### Cas limites
 
 | Cas | Résolution proposée |

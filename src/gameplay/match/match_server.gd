@@ -31,6 +31,7 @@ const MutatorDraw := preload("res://src/gameplay/mutators/mutator_draw.gd")
 const MutatorSet := preload("res://src/gameplay/mutators/mutator_set.gd")
 const ReviveRules := preload("res://src/gameplay/match/revive_rules.gd")
 const ReviveMarker := preload("res://src/gameplay/match/revive_marker.gd")
+const LootOffer := preload("res://src/gameplay/items/loot_offer.gd")
 
 signal phase_changed(phase: int)
 signal kills_changed(kills: int)
@@ -53,6 +54,9 @@ signal wallet_changed(slot: int)
 signal resource_gained(slot: int, gains: Dictionary, overflow_xp: int)
 ## Réponse à une demande d'offre (choix ou relance) : `accepted` faux = refus (`reason`).
 signal offer_request_resolved(slot: int, offer_id: int, kind: String, accepted: bool, reason: String)
+## Coop / PVP (plan multijoueur E05a ; GDD Multijoueur PVE, Améliorations, règles 1 et 2) : une offre vient d'être
+## tirée et mise dans la réserve du joueur `slot` (montée de niveau, boss, Faille ou Autel). Jamais émis en solo.
+signal offer_reserved(slot: int, offer_id: int)
 
 enum Phase { PREP, WAVE, BREAK, BOSS, OVER }
 
@@ -81,8 +85,11 @@ var respawns_used := 0
 var outcome := MatchMath.Outcome.NONE
 var result := ""          # "won" | "lost" | "abandoned"
 var defeat_reason := ""
-## Vrai tant qu'une offre d'objets est ouverte : le délai de réapparition est alors gelé (F2)
+## Vrai tant qu'une offre d'objets est affichée (un emplacement au moins) : en solo, le délai de réapparition est alors
+## gelé (F2). L'interface le demande par `set_offer_open(slot, on)`.
 var offer_open := false
+## Emplacements dont l'offre est affichée (coop : information seulement, rien n'est gelé — règle 9 des augments).
+var _offer_shown := {}
 ## Relances d'offres d'objets (GDD Objets R3) : compteur par joueur côté serveur (RerollState), flux loot_reroll:<emplacement>
 var rerolls := RerollState.new(int(GameData.get_domain("progression").get("rerolls_per_game", 3)))
 ## Relances consommées par le joueur 1 (compatibilité : suspension, vagues)
@@ -135,6 +142,8 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int, p_team_mod
 	Rng.begin_match(master_seed)
 	rerolls.reset(rerolls_total())
 	offers = OfferLedger.new()
+	_offer_shown.clear()
+	offer_open = false
 	data_version = GameData.data_version
 	content_hash = GameData.content_hash
 	tick = 0
@@ -188,6 +197,8 @@ func register_hero(hero: Node3D) -> void:
 	# start() rappelé sur les mêmes héros (redémarrage, tests) : une seule connexion
 	if not hero.is_connected("died", _on_hero_died.bind(hero)):
 		hero.connect("died", _on_hero_died.bind(hero))
+	if hero.has_signal("leveled_up") and not hero.is_connected("leveled_up", _on_hero_leveled_up.bind(hero)):
+		hero.connect("leveled_up", _on_hero_leveled_up.bind(hero))
 	mutators.apply_to(hero.get("stat_block"), "players")
 
 
@@ -588,15 +599,16 @@ func rerolls_total() -> int:
 	return int(GameData.get_domain("progression").get("rerolls_per_game", 3))
 
 
-func rerolls_left() -> int:
-	return rerolls.remaining(1)
+## Relances restantes du joueur `slot` (une réserve par emplacement, plan multijoueur E05a ; solo : 1).
+func rerolls_left(slot: int = 1) -> int:
+	return rerolls.remaining(slot)
 
 
-## Consomme une relance. Refusée hors serveur ou à 0 restante.
-func try_reroll() -> bool:
+## Consomme une relance du joueur `slot`. Refusée hors serveur ou à 0 restante.
+func try_reroll(slot: int = 1) -> bool:
 	if not Rng.is_authority():
 		return false
-	return rerolls.consume(1)
+	return rerolls.consume(slot)
 
 
 # --- Offres d'objets (GDD Écran d'amélioration R1, R10 ; ADR-0006, ADR-0011) ------------------------
@@ -685,20 +697,23 @@ func _hero_for(slot: int) -> Node:
 	return null
 
 
-## Tire une offre pour le joueur `slot` (flux loot:<slot>, ou loot_reroll:<slot> pour une relance).
-func _roll_offer(slot: int, boss: bool, stream: String) -> Array:
+## Tire une offre pour le joueur `slot` (flux loot:<slot>, ou loot_reroll:<slot> pour une relance). `count` : nombre de
+## cartes (0 = `choices_per_level`).
+func _roll_offer(slot: int, boss: bool, stream: String, count: int = 0) -> Array:
 	var hero := _hero_for(slot)
 	if hero == null:
 		return []
 	var hero_id := str(hero.get("hero_id"))
 	# Un augment de kit dont la stat est déjà à sa borne ne ferait plus rien : il n'est pas proposé
 	var excluded: Array = ItemDB.capped_kit_stats(ItemDB.data(), hero_id, hero.get("stat_block"))
-	var count := int(GameData.get_domain("progression").get("choices_per_level", 3))
+	if count <= 0:
+		count = int(GameData.get_domain("progression").get("choices_per_level", 3))
 	return ItemDB.roll_choices(count, hero.get("inventory"), stream, "epique" if boss else "",
 		float(hero.call("stat", "luck")), hero_id, excluded)
 
 
 ## Ouvre une offre : le serveur tire les objets et les enregistre. Renvoie {"id": int, "items": Array} (id −1 si refus).
+## Solo seulement : l'écran tire à l'ouverture (inchangé, test d'or). En coop, l'offre est déjà tirée : `reserve_offer`.
 func open_offer(slot: int = 1, boss: bool = false) -> Dictionary:
 	if not Rng.is_authority() or outcome != MatchMath.Outcome.NONE:
 		return {"id": -1, "items": []}
@@ -706,22 +721,144 @@ func open_offer(slot: int = 1, boss: bool = false) -> Dictionary:
 	return {"id": offers.register(slot, items, boss), "items": items}
 
 
+## Coop / PVP (plan multijoueur E05a ; GDD Objets R6, GDD Multijoueur PVE, Améliorations, règles 1 à 3) : tire l'offre
+## du joueur `slot` TOUT DE SUITE (flux `loot:<slot>`, Uniques dans `uniques:<slot>`) et la range dans sa réserve.
+## Les cartes ne dépendent donc pas du moment où il l'ouvre (AM-02). `boss` : récompense (boss, Faille, Autel), au
+## moins épique, servie avant les montées de niveau ; `level` : niveau atteint (titre). Renvoie l'id, ou −1 si refus
+## (client, partie finie, emplacement vide). Exemple : `server.reserve_offer(2, true)` à la mort d'un boss.
+func reserve_offer(slot: int, boss: bool = false, level: int = 0) -> int:
+	if not Rng.is_authority() or is_over() or hero_in_slot(slot) == null:
+		return -1
+	var id := offers.register(slot, _roll_offer(slot, boss, "loot:%d" % slot), boss, level)
+	offer_reserved.emit(slot, id)
+	return id
+
+
+## Montée de niveau d'un héros inscrit : en coop / PVP, une offre de plus dans sa réserve (AM-01). Rien en solo (l'écran
+## d'amélioration ouvre et tire tout de suite, comme avant).
+func _on_hero_leveled_up(level: int, hero: Node3D) -> void:
+	if is_solo():
+		return
+	reserve_offer(slot_of_hero(hero), false, level)
+
+
+## Réserve du joueur `slot` dans l'ordre d'affichage (récompenses d'abord, puis niveaux), en lecture.
+func offer_queue(slot: int) -> Array[int]:
+	return offers.queue(slot)
+
+
+## Nombre d'offres en réserve du joueur `slot` (`boss_only` : récompenses seulement), en lecture, sans copie.
+func pending_offers(slot: int, boss_only: bool = false) -> int:
+	return offers.open_count(slot, boss_only)
+
+
+## Description d'une offre pour l'affichage : {"id", "kind": "boss"|"level", "level", "items"} ; {} si inconnue.
+func offer_info(offer_id: int) -> Dictionary:
+	if not offers.has_offer(offer_id):
+		return {}
+	return {"id": offer_id, "kind": "boss" if offers.is_boss(offer_id) else "level", "level": offers.level_of(offer_id),
+		"items": offers.items(offer_id)}
+
+
+## Demande de l'interface : l'offre du joueur `slot` est affichée (`on`) ou fermée (ADR-0006 : l'écran ne modifie pas
+## l'état lui-même). Solo : gèle le délai de réapparition (Gestion F2). Coop : rien n'est gelé (règle 9).
+func set_offer_open(slot: int, on: bool) -> void:
+	if on:
+		_offer_shown[slot] = true
+	else:
+		_offer_shown.erase(slot)
+	offer_open = not _offer_shown.is_empty()
+
+
+## Vrai si l'offre du joueur `slot` est affichée sur son écran.
+func is_offer_shown(slot: int) -> bool:
+	return _offer_shown.has(slot)
+
+
 ## Demande de choix (ADR-0006) : validée puis appliquée au héros. Renvoie {"ok", "reason", "item"} et émet la réponse.
+## Refus (l'offre reste ouverte) : "not_authority", "match_over", "unknown_offer", "wrong_slot", "already_resolved",
+## "no_hero" (aucun héros dans l'emplacement), "bad_index", "maxed" (objet déjà au maximum d'exemplaires : possible
+## quand deux offres en réserve proposent le même objet borné, GDD Objets, cas limites ; voir `refresh_offer`).
+## Réseau (J1) : `slot` devra être déduit de la connexion qui envoie la demande, jamais lu dans la demande elle-même.
 func request_offer_choice(slot: int, offer_id: int, index: int) -> Dictionary:
-	var answer := {"ok": false, "reason": "not_authority", "item": {}}
-	if Rng.is_authority() and outcome == MatchMath.Outcome.NONE:
+	var reason := _offer_refusal(slot, offer_id)
+	# Coop / PVP : emplacement strict (jamais le repli « premier héros de la scène », qui donnerait l'objet à un autre)
+	var hero: Node = null
+	if reason == "":
+		hero = _hero_for(slot) if is_solo() else hero_in_slot(slot)
+	if reason == "" and hero == null:
+		reason = "no_hero"
+	if reason == "":
+		var list := offers.items(offer_id)
+		var owned: Variant = hero.get("inventory")
+		if index >= 0 and index < list.size() and owned is Dictionary and LootOffer.is_maxed(list[index], owned):
+			reason = "maxed"
+	var answer := {"ok": false, "reason": reason, "item": {}}
+	if reason == "":
 		answer = offers.choose(slot, offer_id, index)
 	if answer["ok"]:
-		var hero := _hero_for(slot)
-		if hero != null:
-			hero.call("add_item", answer["item"])
+		hero.call("add_item", answer["item"])
 	offer_request_resolved.emit(slot, offer_id, "choice", bool(answer["ok"]), str(answer["reason"]))
 	return answer
 
 
+## Premier motif de refus commun aux demandes d'offre ("" = recevable) : client, partie finie, puis registre.
+func _offer_refusal(slot: int, offer_id: int) -> String:
+	if not Rng.is_authority():
+		return "not_authority"
+	if outcome != MatchMath.Outcome.NONE:
+		return "match_over"
+	return offers.refusal(slot, offer_id)
+
+
+## Nombre maximal de tirages pour remplacer une carte devenue invalide (technique : évite une boucle sans fin si le
+## catalogue n'a plus rien à proposer ; la carte est alors retirée).
+const REPLACE_TRIES := 8
+
+
+## Coop (GDD Objets & raretés, cas limite « max_stacks atteint entre le tirage et l'ouverture ») : avant d'afficher une
+## offre de la réserve, chaque carte dont l'objet est déjà au maximum d'exemplaires du héros est remplacée par un tirage
+## dans `loot_reroll:<slot>` (déterministe, AUCUNE relance consommée) qui n'est ni invalide ni déjà dans l'offre.
+## Renvoie les objets de l'offre, à jour. Sans effet sur une offre valide (le flux n'est pas touché).
+func refresh_offer(slot: int, offer_id: int) -> Array:
+	var items := offers.items(offer_id)
+	var hero := hero_in_slot(slot)
+	if _offer_refusal(slot, offer_id) != "" or hero == null:
+		return items
+	var owned: Dictionary = hero.get("inventory")
+	var fresh: Array = []
+	var changed := false
+	for item: Dictionary in items:
+		if not LootOffer.is_maxed(item, owned):
+			fresh.append(item)
+			continue
+		changed = true
+		var replacement := _replacement_card(slot, offers.is_boss(offer_id), items + fresh, owned)
+		if not replacement.is_empty():
+			fresh.append(replacement)
+	if changed:
+		offers.replace(slot, offer_id, fresh)
+	return fresh
+
+
+## Une carte de remplacement pour l'emplacement `slot` (flux loot_reroll:<slot>) : ni au maximum, ni déjà dans `taken`.
+func _replacement_card(slot: int, boss: bool, taken: Array, owned: Dictionary) -> Dictionary:
+	var ids: Array = []
+	for item: Dictionary in taken:
+		ids.append(str(item.get("id", "")))
+	for i in REPLACE_TRIES:
+		var drawn := _roll_offer(slot, boss, RerollState.stream_key(slot), 1)
+		if drawn.is_empty():
+			return {}
+		var card: Dictionary = drawn[0]
+		if not ids.has(str(card.get("id", ""))) and not LootOffer.is_maxed(card, owned):
+			return card
+	return {}
+
+
 ## Demande de relance : consomme une relance et remplace les objets de l'offre. Renvoie {"ok", "reason", "items"}.
 func request_reroll(slot: int, offer_id: int) -> Dictionary:
-	var reason := "not_authority" if not Rng.is_authority() else offers.refusal(slot, offer_id)
+	var reason := _offer_refusal(slot, offer_id)
 	if reason == "" and not rerolls.can_reroll(slot):
 		reason = "no_rerolls"
 	var items: Array = []
@@ -743,8 +880,10 @@ func forge_state() -> Dictionary:
 	return _forge.snapshot() if _forge != null else {}
 
 
+## Une offre affichée n'interdit la forge qu'en solo (pause de l'écran) ; en coop, rien ne s'arrête (GDD Multijoueur PVE,
+## Améliorations, règle 13). Le forgeron reste réservé à une partie à un héros (plan multijoueur E06b).
 func can_use_forge() -> bool:
-	return _forge != null and Rng.is_authority() and not is_over() and not offer_open \
+	return _forge != null and Rng.is_authority() and not is_over() and not (offer_open and is_solo()) \
 		and (phase == Phase.PREP or phase == Phase.BREAK) and _heroes.size() == 1 \
 		and is_instance_valid(_heroes[0]) and not bool(_heroes[0].get("_dead"))
 

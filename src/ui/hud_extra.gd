@@ -10,6 +10,7 @@ const HudModel := preload("res://src/ui/hud_model.gd")
 const BossBarModel := preload("res://src/ui/boss_bar_model.gd")
 const Model := preload("res://src/ui/combat_hud_model.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
+const OfferIndicator := preload("res://src/ui/offer_indicator.gd")
 
 ## Couleurs de la jauge de déséquilibre : en charge, puis Étourdi (éclatante)
 const STAGGER_COLOR := Color(1.0, 0.85, 0.3)
@@ -35,7 +36,8 @@ var _seed_label: Label
 var _respawn_left := -1.0
 var _clock: Label
 var _streak_label: Label
-var _offers_label: Label
+## Offres en réserve (« ◆ OFFRE ×N [C] », plan multijoueur E05b).
+var _offers: Control
 var _rerolls_label: Label
 var _special := ""
 
@@ -49,6 +51,8 @@ func _ready() -> void:
 	_player = Feedback.local_hero_near(self)   # héros local (plan multijoueur E03b)
 	if _player:
 		_player.connect("respawned", func() -> void: _respawn_left = -1.0; _respawn_label.visible = false)
+	if wave_manager and wave_manager.get_parent():
+		_offers.set("levelup", wave_manager.get_parent().get_node_or_null(^"LevelUpUI"))
 	if wave_manager:
 		wave_manager.connect("lives_changed", _on_lives)
 		wave_manager.connect("hero_respawning", _on_respawning)
@@ -84,10 +88,12 @@ func _build() -> void:
 	_place(_lives_label, Control.PRESET_BOTTOM_RIGHT, -260.0, -50.0, -20.0, -14.0)
 	_lives_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_lives_label)
-	# Bas gauche : relances restantes et offres en attente
-	_offers_label = _label("", 18, Color("#ffc93c"))
-	_place(_offers_label, Control.PRESET_BOTTOM_LEFT, 16.0, -62.0, 360.0, -38.0)
-	add_child(_offers_label)
+	# Bas gauche : offres en réserve (indicateur, la touche liée à `open_offer`) au-dessus des relances restantes
+	_offers = OfferIndicator.new()
+	_place(_offers, Control.PRESET_BOTTOM_LEFT, 16.0, -40.0, 16.0, -40.0)
+	_offers.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_offers.grow_horizontal = Control.GROW_DIRECTION_END
+	add_child(_offers)
 	_rerolls_label = _label("", 15, Color(0.85, 0.85, 0.9))
 	_place(_rerolls_label, Control.PRESET_BOTTOM_LEFT, 16.0, -36.0, 360.0, -14.0)
 	add_child(_rerolls_label)
@@ -227,14 +233,11 @@ func _on_lives(lives: int) -> void:
 	_lives_label.text = Model.lives_text(lives)
 
 
-## Bas gauche : relances (compteur du serveur) et offres en attente (écran d'amélioration), en lecture seule.
+## Bas gauche : relances (compteur du serveur), en lecture seule ; les offres en attente ont leur indicateur.
 func _refresh_corner_counters() -> void:
 	var srv: Node = wave_manager.get("server")
 	if srv != null and srv.get("rerolls") != null:
 		_rerolls_label.text = Model.rerolls_text(int((srv.get("rerolls") as RefCounted).call("remaining", Feedback.local_slot(self))))
-	var ui := get_tree().current_scene.get_node_or_null("LevelUpUI") if get_tree().current_scene else null
-	var pending := int(ui.call("pending_count")) if ui != null and ui.has_method("pending_count") else 0
-	_offers_label.text = Model.pending_offers_text(pending)
 
 
 func _on_respawning(seconds: float, lives: int) -> void:
@@ -267,7 +270,7 @@ func _on_rift(label: String, sub: String) -> void:
 
 ## Récompense de la Faille pour le joueur local : bandeau avec les gains.
 func _on_rift_reward(slot: int, gains: Dictionary, _min_rarity: String) -> void:
-	if slot != 1 or hud == null or bool(wave_manager.get("game_over")):
+	if slot != Feedback.local_slot(self) or hud == null or bool(wave_manager.get("game_over")):
 		return
 	var rift: Node = wave_manager.get("rift")
 	var parts: Array[String] = []

@@ -128,13 +128,6 @@ static func rerolls_text(rerolls: int) -> String:
 	return _t("Relances : %d") % maxi(rerolls, 0)
 
 
-## Offres en attente (multijoueur) : « Offre ×2 [Tab] » ; vide si aucune.
-static func pending_offers_text(count: int, key: String = "Tab") -> String:
-	if count <= 0:
-		return ""
-	return _t("Offre ×%d [%s]") % [count, key]
-
-
 # --- Lecture des changements -----------------------------------------------------------
 
 ## Traînée blanche de la vie perdue : reste `hold` s puis rejoint la valeur actuelle en `fade` s.

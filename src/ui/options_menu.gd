@@ -21,6 +21,7 @@ var _hint: Label
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group(&"ui_modal")   # options visibles : la bande d'offre (coop) ne prend aucune touche, remappage compris
 	custom_minimum_size = Vector2(760, 520)
 	add_theme_constant_override("separation", 10)
 	var title := Label.new()
@@ -109,7 +110,7 @@ func request_rebind(action_id: String, d: Dictionary) -> Control:
 		Settings.rebind(action_id, d)
 		_hint.text = ""
 		return null
-	var label_of := func(id: String) -> String: return str(Model.action_info(id).get("label", id))
+	var label_of := func(id: String) -> String: return tr(str(Model.action_info(id).get("label", id)))
 	var dialog: Control = ConfirmDialog.ask(_dialog_host(),
 			"« %s » est déjà utilisé par « %s ».\nÉchanger les touches de « %s » et « %s » ?" % [
 			Model.label_of(d), label_of.call(conflict), label_of.call(action_id), label_of.call(conflict)],
@@ -157,12 +158,12 @@ func _build_controls() -> void:
 		if a["group"] != group:
 			group = a["group"]
 			var h := Label.new()
-			h.text = group.to_upper()
+			h.text = tr(group).to_upper()
 			h.add_theme_color_override("font_color", Color(1.0, 0.75, 0.3))
 			page.add_child(h)
 		var row := HBoxContainer.new()
 		var l := Label.new()
-		l.text = a["label"]
+		l.text = tr(str(a["label"]))
 		l.custom_minimum_size = Vector2(300, 0)
 		row.add_child(l)
 		for slot in [Model.SLOT_KB, Model.SLOT_PAD]:

@@ -8,6 +8,17 @@
 	"offer_lock_min": 0.5,
 	"offer_lock_quiet": 0.35,
 	"offer_lock_max": 1.5,
+	"offer_band": {
+		"_doc": "Coop : bande de cartes sans pause (GDD Multijoueur PVE, Améliorations, Touche proposée et règles 11-12). Secondes et fractions de course du stick.",
+		"reroll_hold": 0.5,
+		"stick_deadzone": 0.5,
+		"stick_rearm": 0.3,
+		"stick_repeat_delay": 0.4,
+		"stick_repeat_every": 0.25,
+		"insistent_from": 3,
+		"insistent_pulse_every": 10.0,
+		"denied_feedback": 0.8
+	},
 	"pickup_radius": 3.0,
 	"gem_magnet_accel": 45.0,
 	"gem_magnet_max_speed": 32.0,

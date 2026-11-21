@@ -11,6 +11,32 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-21 (Claude, branche `claude/2026-11-21-e05-offres`, non commitée) : **E05a-c du plan multijoueur — offres
+  d'amélioration par joueur, sans pause en coop** (décisions de Juan David, options A). Serveur : en coop l'offre est
+  tirée À LA MONTÉE DE NIVEAU (`MatchServer.reserve_offer`, flux `loot:<slot>`) et rangée par emplacement
+  (`OfferLedger.queue` : récompenses puis niveaux), relances par emplacement, Uniques dans `uniques:<slot>`
+  (`ItemDB.unique_stream`), récompense de boss pour chaque héros, Faille et Autel pour l'emplacement concerné
+  (`rift_director` payait par rang d'inscription : corrigé). Touches remappables `open_offer` (C + Souris 4 fixe / LB),
+  `offer_prev`/`offer_next` (molette, ←/→ / stick droit, croix), `offer_reroll` (R / croix ↑ maintenus 0,5 s) dans
+  l'écran d'options (`settings_model.gd` : liaisons fixes `extra`, partage du stick droit avec `look_*` seulement).
+  Indicateur `src/ui/offer_indicator.gd` (« ◆ OFFRE ×N [touche liée] », ★ si récompense). `levelup_ui.gd` en mode
+  « bande » : rangée en bas (titre et aide à gauche, cartes compactes, texte complet de la carte choisie à droite), ni
+  voile ni pause, souris capturée, Espace/A/Y/Maj/clics passent au héros, stick droit suspendu pour la caméra, enchaînement
+  après un choix, ouverture seule à la mort. **Solo inchangé** (test d'or vert sans régénération). Bots : prennent la
+  1re carte de leurs offres. Données v25 (`progression.json > offer_band`). Ciblée 336 / 336 (dont test d'or, sans régénération). Tests `coop_offers_test.gd` (24 ; ceux d'un correctif vus
+  échouer sans lui), `item_unique_stream_test.gd`, `offer_band_model_test.gd`,
+  `settings_offer_actions_test.gd` ; `levelup_pending_test.gd` passe en vraie coop (règle 8 : la suivante s'affiche).
+  Captures `production/qa/evidence/coop-offre-*-2026-11-21.png` (`tools/qa/capture_coop_offres.gd`,
+  `capture_options_offres.gd`). Relecture G1 traitée : objet au `max_stacks` refusé au choix (« maxed ») et carte
+  remplacée à l'ouverture (`MatchServer.refresh_offer`, flux `loot_reroll:<slot>`, sans relance consommée), choix
+  refusé sans héros dans l'emplacement (« no_hero ») et après la fin (« match_over »), menus au premier plan (groupe
+  `ui_modal` : pause, options, boutiques) prioritaires sur la bande, stick lu dans l'état de la manette, compteurs
+  d'offres par emplacement, textes et noms de touches dans `fr.po`, forge non bloquée par une offre en coop.
+  **Décision** : `open_offer` (C / LB) est la touche des offres partout, solo compris (Tab = tableau de bord seulement ;
+  noté dans le GDD Multijoueur PVE, « En solo »). **Réseau (J1)** : le serveur devra déduire l'emplacement de la
+  connexion qui envoie une demande d'offre, jamais du paramètre `slot` envoyé par l'interface.
+  Reste : Juan David ouvre ses offres au clavier et à la manette dans `coop_local_test.tscn` ; rappel entre les vagues
+  (règle 10), losange sur les alliés (14), report pendant un hit-stop, bande « en grand » à la mort.
 - 2026-11-21 (Claude, branche `claude/2026-11-21-e04-mort-reanimation`, non commitée) : **E04a-b du plan multijoueur —
   mort par héros et réanimation** (décision de Juan David, option A). `match_server.gd` : une attente par emplacement
   (`_downs`, la 2e mort n'écrase plus la 1re), délai coop F3 lu dans `arena_waves.json > coop_respawn` (Difficile × 1,5,

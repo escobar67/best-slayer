@@ -30,11 +30,17 @@ static func available_items(items: Array, owned: Dictionary, in_offer: Array) ->
 		var id := str(item.get("id", ""))
 		if id in in_offer or offered_families.has(item.get("family", "")):
 			continue
-		var max_stacks := int(item.get("max_stacks", 0))
-		if max_stacks > 0 and int(owned.get(id, 0)) >= max_stacks:
+		if is_maxed(item, owned):
 			continue
 		out.append(item)
 	return out
+
+
+## Vrai si le héros possède déjà le nombre maximal d'exemplaires de `item` (`max_stacks` > 0) : l'objet n'est plus
+## proposable ni prenable (GDD Objets & raretés R4). Exemple : {"id": "x", "max_stacks": 1} avec {"x": 1} → vrai.
+static func is_maxed(item: Dictionary, owned: Dictionary) -> bool:
+	var max_stacks := int(item.get("max_stacks", 0))
+	return max_stacks > 0 and int(owned.get(str(item.get("id", "")), 0)) >= max_stacks
 
 
 ## F2 : tire `count` objets distincts. Renvoie un Array d'ids ; complète avec `fallback_id` si besoin.

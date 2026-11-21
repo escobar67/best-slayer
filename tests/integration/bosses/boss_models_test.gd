@@ -19,7 +19,14 @@ var arena: Node
 var wm: Node
 
 
+var _saved_seed := 0
+
+
 func before_test() -> void:
+	# Graine de partie fixe : sans elle, MatchServer.start() retire une graine au hasard (MatchSettings.seed = 0) et le
+	# Rng.begin_match(11) ci-dessous est écrasé, d'où des déroulés différents d'un lancement à l'autre (2026-11-21).
+	_saved_seed = MatchSettings.seed
+	MatchSettings.seed = 11
 	Rng.begin_match(11)
 	arena = (load("res://src/levels/arena/arena.tscn") as PackedScene).instantiate()
 	add_child(arena)
@@ -29,6 +36,7 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	MatchSettings.seed = _saved_seed
 	Rng.authority_override = -1
 	get_tree().paused = false
 	if is_instance_valid(arena):
@@ -155,8 +163,9 @@ func test_model_follows_the_boss_from_intro_to_its_first_telegraph() -> void:
 			break
 	# Assert
 	assert_array(seen).contains(["intro"])
-	assert_bool(seen.any(func(c: String) -> bool: return c.begins_with("windup_"))).is_true()
-	assert_bool(seen.any(func(c: String) -> bool: return c.begins_with("attack_"))).is_true()
+	var why := "clips vus %s ; état du boss %s ; PV %s" % [seen, boss.get("state"), boss.get("health")]
+	assert_bool(seen.any(func(c: String) -> bool: return c.begins_with("windup_"))).override_failure_message(why).is_true()
+	assert_bool(seen.any(func(c: String) -> bool: return c.begins_with("attack_"))).override_failure_message(why).is_true()
 
 
 func test_corpse_outlives_the_boss_and_plays_death() -> void:

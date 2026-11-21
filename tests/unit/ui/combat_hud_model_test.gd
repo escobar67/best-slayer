@@ -86,8 +86,6 @@ func test_corner_counters_texts() -> void:
 	assert_str(M.lives_text(2)).is_equal("♥ ×2")
 	assert_str(M.lives_text(-1)).is_equal("♥ ×0")
 	assert_str(M.rerolls_text(3)).is_equal("Relances : 3")
-	assert_str(M.pending_offers_text(0)).is_empty()
-	assert_str(M.pending_offers_text(2)).is_equal("Offre ×2 [Tab]")
 
 
 # --- Story hud-003 -------------------------------------------------------------------------
