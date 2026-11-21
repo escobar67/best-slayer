@@ -235,10 +235,12 @@ func shake(amount: float, source: Node = null) -> void:
 		hero.call("add_shake", amount)
 
 
-## Héros contrôlé sur cette machine (le premier du groupe « player » en solo).
+## Héros contrôlé sur cette machine (le premier du groupe « player » en solo). `is_local` est une propriété du héros
+## (player.gd), pas une méthode : l'ancien test `has_method("is_local")` renvoyait toujours le premier héros.
 func local_hero() -> Node3D:
 	for h in get_tree().get_nodes_in_group("player"):
-		if not h.has_method("is_local") or bool(h.call("is_local")):
+		var local: Variant = h.get("is_local")
+		if local == null or bool(local):
 			return h as Node3D
 	return null
 

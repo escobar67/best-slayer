@@ -54,6 +54,12 @@ const STREAK_SOURCE := "streak"
 var cfg := {}
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 var mode := "complete"
+## Mode d'équipe (plan multijoueur E02b) : "solo", "coop" ou "pvp". Décidé au démarrage, jamais déduit du nombre de
+## héros inscrits (un joueur de coop seul dans sa partie n'a pas la pause du solo).
+var team_mode := "solo"
+const TEAM_MODES: Array[String] = ["solo", "coop", "pvp"]
+## Nombre maximal d'emplacements de joueurs (GDD Multijoueur PVE : coop de 2 à 4).
+const MAX_SLOTS := 4
 var mode_cfg := {}
 var master_seed := 0
 ## Données figées à l'entrée en Préparation (GDD Gestion de partie, Données CA-06)
@@ -100,9 +106,11 @@ var _wallets := {}
 # --- Démarrage ----------------------------------------------------------------------------
 
 ## Démarre une partie : graine, mode, héros présents dans la scène.
-func start(game_mode: String, arena_cfg: Dictionary, seed_value: int) -> void:
+## `p_team_mode` : "solo" (défaut, seul cas utilisé aujourd'hui), "coop" ou "pvp".
+func start(game_mode: String, arena_cfg: Dictionary, seed_value: int, p_team_mode := "solo") -> void:
 	cfg = arena_cfg
 	mode = game_mode
+	team_mode = p_team_mode if TEAM_MODES.has(p_team_mode) else "solo"
 	_begin_economy()
 	mode_cfg = (cfg.get("modes", {}) as Dictionary).get(mode, {})
 	master_seed = seed_value if seed_value != 0 else Rng.random_master_seed()
@@ -153,6 +161,7 @@ func register_hero(hero: Node3D) -> void:
 	if hero == null or _heroes.has(hero):
 		return
 	_heroes.append(hero)
+	_assign_slot(hero)
 	hero.connect("died", _on_hero_died.bind(hero))
 	mutators.apply_to(hero.get("stat_block"), "players")
 
@@ -385,9 +394,44 @@ func try_reroll() -> bool:
 
 # --- Offres d'objets (GDD Écran d'amélioration R1, R10 ; ADR-0006, ADR-0011) ------------------------
 
-## Solo = un seul héros (la pause n'existe qu'en solo).
+## Solo = mode d'équipe « solo » décidé au démarrage (la pause n'existe qu'en solo ; plan multijoueur E02b).
 func is_solo() -> bool:
-	return _heroes.size() <= 1
+	return team_mode == "solo"
+
+
+## Emplacement stable d'un héros (1 à MAX_SLOTS) : on garde celui qu'il porte déjà s'il est libre (reconnexion, héros
+## placé par le salon), sinon on prend le plus petit libre. Un emplacement ne change jamais quand un autre héros part.
+func _assign_slot(hero: Node) -> void:
+	var taken: Array[int] = []
+	for h in _heroes:
+		if h != hero and is_instance_valid(h):
+			taken.append(slot_of_hero(h))
+	var own: Variant = hero.get("slot")
+	var wanted := int(own) if own != null else 0
+	if wanted < 1 or wanted > MAX_SLOTS or taken.has(wanted):
+		wanted = 0
+		for s in range(1, MAX_SLOTS + 1):
+			if not taken.has(s):
+				wanted = s
+				break
+	hero.set("slot", wanted)
+
+
+## Emplacement d'un héros inscrit : sa propriété `slot`, ou sa place dans l'ordre d'inscription pour un nœud qui n'a
+## pas cette propriété (doublures de test) ; 0 s'il n'est pas inscrit.
+func slot_of_hero(hero: Node) -> int:
+	var own: Variant = hero.get("slot") if is_instance_valid(hero) else null
+	if own != null and int(own) >= 1:
+		return int(own)
+	return _heroes.find(hero) + 1
+
+
+## Héros inscrit qui occupe l'emplacement `slot`, ou null (lecture stricte, sans repli).
+func hero_in_slot(slot: int) -> Node:
+	for h in _heroes:
+		if is_instance_valid(h) and slot_of_hero(h) == slot:
+			return h
+	return null
 
 
 ## Pause de la simulation (ADR-0011) : seulement en solo ; en multijoueur la demande est ignorée.
@@ -405,8 +449,8 @@ func set_paused(on: bool) -> void:
 ## Exemple : `server.submit_input(1, InputFrame.make(0, Vector2(0, -1), yaw, InputFrame.DASH))`
 func submit_input(slot: int, frame: RefCounted) -> bool:
 	# Emplacement strict : seulement un héros inscrit (pas le repli « premier héros de la scène » de _hero_for)
-	var hero: Node = _heroes[slot - 1] if slot >= 1 and slot <= _heroes.size() else null
-	if hero == null or not is_instance_valid(hero) or frame == null or not hero.has_method("submit_frame"):
+	var hero := hero_in_slot(slot)
+	if hero == null or frame == null or not hero.has_method("submit_frame"):
 		return false
 	hero.call("submit_frame", sanitize_frame(frame, tick + 1))
 	return true
@@ -425,8 +469,9 @@ static func sanitize_frame(frame: RefCounted, at_tick: int) -> RefCounted:
 
 
 func _hero_for(slot: int) -> Node:
-	if slot >= 1 and slot <= _heroes.size() and is_instance_valid(_heroes[slot - 1]):
-		return _heroes[slot - 1]
+	var inscrit := hero_in_slot(slot)
+	if inscrit != null:
+		return inscrit
 	for h in get_tree().get_nodes_in_group("player"):
 		if get_parent() != null and get_parent().is_ancestor_of(h):
 			return h

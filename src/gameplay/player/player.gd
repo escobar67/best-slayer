@@ -309,6 +309,8 @@ const AttackRunner := preload("res://src/gameplay/combat/attack_runner.gd")
 const LocalInputScript := preload("res://src/gameplay/player/local_input.gd")
 ## false = héros distant ou piloté par des paquets (réseau, rejeu) : aucune lecture du clavier
 @export var is_local := true
+## Emplacement de joueur (1 à 4), attribué par MatchServer.register_hero ; 0 = pas encore inscrit (plan multijoueur E02b).
+var slot := 0
 var last_frame: RefCounted
 var _local_input: Node
 var _frame_queue: Array = []

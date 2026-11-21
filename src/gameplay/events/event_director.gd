@@ -141,6 +141,9 @@ func _altar_cfg() -> Dictionary:
 
 ## Emplacement de joueur d'un héros (1 en solo).
 func slot_of(hero: Node3D) -> int:
+	var own: Variant = hero.get("slot") if is_instance_valid(hero) else null
+	if own != null and int(own) >= 1:
+		return int(own)
 	var heroes: Array = server.call("heroes") if server != null else []
 	return maxi(heroes.find(hero), 0) + 1
 

@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-21 (Claude, branche `claude/2026-11-21-e02b-emplacement`) : **E02b du plan multijoueur**. Mode d'équipe
+  explicite `MatchServer.team_mode` (« solo » / « coop » / « pvp », 4e argument de `start()`, « solo » par défaut ;
+  `is_solo()` le lit au lieu de compter les héros) ; **emplacements stables** (`player.gd > slot`, attribué par
+  `register_hero` : le sien s'il est libre, sinon le plus petit libre ; `hero_in_slot`, `slot_of_hero`) utilisés par
+  `submit_input`, `_hero_for`, `event_director.slot_of`, `rift_director._slot_of` ; correction de
+  `Feedback.local_hero()` (testait `has_method("is_local")` alors que c'est une propriété : renvoyait toujours le premier
+  héros). Test `tests/integration/match/slot_and_mode_test.gd` (vu échouer sur l'ancien `local_hero`). Test d'or
+  inchangé. Suite 1 360 / 1 360. Reste à faire par Juan David : une partie solo de contrôle (« rien n'a changé »).
+  Prochaine étape : E03a (plusieurs héros dans la scène, caméra du héros local).
 - 2026-11-21 (Claude, branche `claude/2026-11-21-e02a-submit-input`) : **E02a du plan multijoueur**. `MatchServer`
   avance son horloge avant les héros (`process_physics_priority` = −100, quel que soit l'ordre des nœuds) ; nouveau
   point d'entrée `MatchServer.submit_input(slot, frame)` (emplacement strict, trame recopiée et bornée par
