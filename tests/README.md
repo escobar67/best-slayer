@@ -31,6 +31,23 @@ Depuis le dossier du projet (PowerShell ou terminal) :
 Ou dans l'éditeur : onglet **GdUnit** (en bas) → clic droit sur `tests/` → *Run Tests*.
 Activer le plugin une fois : Projet → Paramètres du projet → Plugins → GdUnit4 ✓.
 
+## Test d'or du solo (E00)
+
+`tests/integration/match/solo_golden_test.gd` joue 60 s simulées (3 600 ticks, ≈ 1 min réelle) d'une partie solo à
+graine fixe, Fantassin piloté par `src/gameplay/player/scripted_input.gd`, et compare le déroulé (snapshot du
+MatchServer, éliminations, offres, niveau, XP, PV, position…) à `tests/integration/match/fixtures/solo_golden_fantassin.<os>.json`.
+Une référence par système (`linux`, `windows`…) : Jolt et les flottants peuvent différer d'un système à l'autre. Sans
+référence pour le système courant, le test avertit et passe sans comparer.
+
+Réécrire la référence (écart **voulu** seulement, commit séparé qui dit pourquoi) :
+
+```
+BS_UPDATE_GOLDEN=1 godot --headless -s -d --remote-debug tcp://127.0.0.1:0 res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://tests/integration/match --ignoreHeadlessMode
+```
+
+PowerShell : `$env:BS_UPDATE_GOLDEN = "1"`, la commande ci-dessus avec l'exécutable `_console.exe`, puis
+`Remove-Item Env:BS_UPDATE_GOLDEN`.
+
 ## Test Naming
 
 - Fichier `[système]_[fonctionnalité]_test.gd`, fonction `test_[scénario]_[attendu]`.
