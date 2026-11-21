@@ -153,6 +153,28 @@ Client local: prédiction du héros <-> réconciliation à chaque instantané
 ## Validation Criteria
 Prototype : 2 clients locaux jouent une tranche rapide avec 100 ms de latence simulée sans désynchronisation visible ; un client de version différente est refusé avec motif ; la bande passante respecte le budget.
 
+## Précisions du 2026-11-21 (Horloge et compensation) — proposées, statut inchangé
+
+> Ajoutées après la relecture croisée de la conception multijoueur (`design/multijoueur/technique.md` §3.2 ter).
+> Elles complètent les points 4 et 7 ci-dessus ; la sécurité de l'hôte, la reconnexion et le transport sont dans
+> ADR-0016. Tant que cet ADR est `Proposed`, ces précisions le sont aussi.
+
+**Horloge** (absente du point 4) : chaque client vit en avance sur l'hôte pour que son entrée du tick N arrive avant
+que l'hôte calcule le tick N.
+- Décalage client/hôte estimé par moyenne glissante (tick des instantanés + RTT mesuré).
+- Avance = `ceil((RTT/2 + gigue) / 16,7 ms) + 1` ticks.
+- Correction douce : horloge du client accélérée ou ralentie de `time_dilation_max` (5 %) au plus, sans saut sauf
+  écart énorme (après une coupure). Jamais par `Engine.time_scale` (ADR-0011, alternative 2).
+- Tampon de gigue de l'hôte : `jitter_buffer_ticks`, **3 par défaut** (les 2 du point 4 sont trop courts en Wi-Fi).
+- Délai d'interpolation : `interp_delay_ms` = 2 périodes d'instantané (100 ms à 20 /s, ≈ 133 ms au repli à 15 /s).
+- Toutes ces valeurs dans `assets/data/net.json`.
+
+**Compensation** (corrige le point 7) : un plafond de 120 ms est plus court que le retard d'affichage du client lui-même
+(`interp_delay_ms` 100 + tampon ≈ 50 + RTT/2), et contredit l'historique de 250 ms du même point. Proposé :
+rembobinage = `RTT/2 + interp_delay_ms + jitter_buffer_ticks × 16,7 ms`, plafonné par `net.json` > `rewind_max_ms`,
+**250 ms en coop PVE** (= l'historique). **Écart signalé** : le GDD `combat-et-degats.md` F10 fixe 150 ms au plus pour le
+PVP au corps à corps, valeur de design maintenue jusqu'à décision de Juan David (décision 6 de `technique.md`).
+
 ## Related
 - design/gdd/gestion-de-partie.md
 - design/gdd/controleur-du-heros.md
