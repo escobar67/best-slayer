@@ -60,7 +60,7 @@ read its ADR.
 
 ### Performance Guardrails
 - **GameData** : chargement au démarrage uniquement, < 50 ms et < 2 Mo — source: ADR-0001
-- **Réseau (coop à 4)** : cible < 64 kbit/s par client, à mesurer — source: ADR-0006
+- **Réseau (coop à 4)** : < 40 ko/s descendants et < 6 ko/s montants par invité, envoi de l'hôte ≤ 60 % de son débit montant mesuré (mesuré : 22,95 ko/s à 20 Hz) — source: ADR-0015, ADR-0016 (remplace la cible de 64 kbit/s d'ADR-0006, 2026-11-21)
 - **Rng** : coût négligeable (SHA-256 une fois par flux) — source: ADR-0007
 - **Budget global** : 60 fps, répartition de l'image dans l'ADR-0012 (cibles à confirmer à la première mesure) ; mémoire provisoire 3 072 Mo RAM / 4 096 Mo VRAM — source: ADR-0012
 ### Engine API Constraints

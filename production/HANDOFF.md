@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-21 (Claude, branche `claude/2026-11-21-dash-et-adr-reseau`) : **réponses de Juan David appliquées**
+  (`production/daily-reports/REPONSES.md`, 2026-11-21). ADR-0015 et ADR-0016 **Accepted** ; budget réseau d'ADR-0006 et
+  de `control-manifest.md` remplacé (40 ko/s par invité) ; `architecture.md` à jour. **Plancher absolu de la recharge du
+  dash** pour tous les héros : durée du dash + 0,25 s (`hero_controller.json > dash > cooldown_min_extra_seconds`,
+  `player.gd > dash_cooldown_min()`, `hero_dash.gd`, affichage de la fiche dans `hud_model.gd`) ; données v22. GDD
+  Contrôleur F4 et GDD PVP (Q1 Débordement, Q6) à jour. Suite complète 1 346 / 1 346.
 - 2026-11-21 matin (Claude, branche `claude/2026-11-21-multijoueur-pvp-plan`, PR #48) : **multijoueur, sujets 5 et 6**.
   `design/gdd/multijoueur-pvp.md` (mode Débordement recommandé pour le 2v2, règles PVP dans un futur `pvp.json`, TTK
   héros contre héros chiffré), `design/multijoueur/plan-de-realisation.md` (jalons J0 → J5, étapes E00-E36 d'une nuit,

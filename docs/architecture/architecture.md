@@ -5,7 +5,7 @@
 - Last Updated: 2026-11-08
 - Engine: Godot 4.7 (installé 4.7.2), GDScript, Forward+, Jolt
 - GDDs Covered: donnees-equilibrage, hasard-a-graine, controleur-du-heros, stats-et-modificateurs, combat-et-degats, gestion-de-partie, xp-et-niveaux, objets-et-raretes, profil-et-sauvegarde, heros-et-competences, ia-ennemie, vagues-et-apparitions, boss-scriptes, feedback-et-juice, hud-de-combat, ecran-d-amelioration, menus-et-hub, sons-et-musique
-- ADRs Referenced: ADR-0001 à ADR-0012 (tous Accepted)
+- ADRs Referenced: ADR-0001 à ADR-0012 (tous Accepted) ; ADR-0015 et ADR-0016 (réseau) Accepted le 2026-11-21
 - TD-ARCHITECTURE: 2026-11-08 — skipped — lean mode
 - LP-FEASIBILITY: 2026-11-08 — skipped — lean mode
 
@@ -158,7 +158,9 @@ Invariants : un appelant n'écrit jamais dans les données renvoyées par `GameD
 | ADR-0003 Entités et composants | ✅ | ✅ | ✅ | Aucun | ✅ |
 | ADR-0004 Détection des coups | ✅ | ✅ | ✅ | Aucun (contrat `Combat.apply`) | ⚠️ requêtes Jolt à vérifier |
 | ADR-0005 Feedback local | ✅ | ✅ | ✅ | Aucun (ticks, plafond dans les données) | ✅ |
-| ADR-0006 Tick fixe et serveur | ✅ | ✅ | ✅ | Aucun | ⚠️ réseau 4.7 à prototyper |
+| ADR-0006 Tick fixe et serveur | ✅ | ✅ | ✅ | Budget réseau remplacé par ADR-0015/0016 (2026-11-21) | ✅ ENet 4.7.2 prototypé (`prototypes/reseau-2-instances/`) |
+| ADR-0015 Réseau détaillé | ✅ | ✅ 4.7.2 | ✅ | Aucun | ⚠️ latence et pertes non mesurées |
+| ADR-0016 Transport et plateforme | ✅ | ✅ 4.7.2 | ✅ | Aucun | ⚠️ GodotSteam v4.24 à essayer (App ID 480) |
 | ADR-0007 Hasard à graine | ✅ | ✅ | ✅ | Aucun | ✅ vecteurs golden requis |
 | ADR-0008 Stats et modificateurs | ✅ | ✅ | ✅ | Aucun | ✅ |
 | ADR-0009 Sauvegarde | ✅ | ✅ | ✅ | Aucun | ⚠️ renommage Windows à vérifier |

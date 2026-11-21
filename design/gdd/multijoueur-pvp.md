@@ -768,7 +768,7 @@ Tests dans `tests/unit/pvp/` (Logique) et `tests/integration/pvp/` (Intégration
 
 ## Open Questions
 
-**Q1. Quel mode pour commencer le 2v2 entre amis ?**
+**Q1. Quel mode pour commencer le 2v2 entre amis ?** — **Tranché par Juan David le 2026-11-21 : A, Débordement.**
 - **A. Débordement** (recommandé) : PVE en parallèle, Rancune (plus pour l'équipe rapide), envois, Brèches toutes les
   3 min dès 2:30. La Foreuse adverse se détruit par les invasions et par le débordement, ce qui répond à Gestion R2
   (« objectifs ennemis à détruire »). Pour le joueur : le build PVE reste le cœur, le trolling est la boucle, les duels
@@ -811,7 +811,7 @@ Tests dans `tests/unit/pvp/` (Logique) et `tests/integration/pvp/` (Intégration
   *1 nuit.*
 - C. Formes seulement : aucune couleur prise, trop faible dans la mêlée. *0,5 nuit.*
 
-**Q6. Faut-il borner l'enchaînement des dashs en PVE aussi ?**
+**Q6. Faut-il borner l'enchaînement des dashs en PVE aussi ?** — **Tranché par Juan David le 2026-11-21 : A, partout** (appliqué le même jour : `hero_controller.json > dash > cooldown_min_extra_seconds` = 0,25 s, données v22).
 - **A. Oui : plancher de recharge = durée du dash + 0,25 s pour tous les héros** (recommandé). Demain-9 au plancher passe
   de 91 % à 40 % du temps invulnérable, le Fantassin de 69 % à 38 % ; un dash normal (recharge au-dessus du plancher)
   ne change pas. Pour le joueur : le dash reste une esquive, plus un bouclier permanent que les boss ne peuvent pas
