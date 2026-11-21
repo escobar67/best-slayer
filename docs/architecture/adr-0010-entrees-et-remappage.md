@@ -70,6 +70,13 @@ Le code lit les entrées directement dans `player.gd`.
 
 Actions déclarées dans la carte d'entrées du projet : `move_left/right/forward/back`, `jump`, `dash`, `attack`, `skill`, `ultimate`, `open_offer`, `interact`, `pause`, avec valeurs par défaut physiques. Un nœud `LocalInput` (héros local uniquement) lit ces actions dans `_physics_process` et construit un `InputFrame` (direction, caméra, boutons, tick) envoyé via `MatchServer.submit_input` ; le contrôleur simulé ne lit jamais `Input` directement. Le remappage passe par `SettingsService` (ADR-0009) et réécrit l'`InputMap` ; un conflit propose d'échanger les touches. Les menus lisent les actions d'interface séparément (`ui_*`). La détection du type de périphérique utilise `InputEventMouse` / `InputEventKey` / `InputEventJoypadButton`, jamais l'identifiant de périphérique.
 
+Mise en œuvre des offres en coop (plan multijoueur E05b, 2026-11-21, `src/core/settings_model.gd`) : `open_offer`
+(C / LB, plus Souris 4 en liaison fixe), `offer_prev` / `offer_next` (molette / stick droit, plus ←/→ et croix ←/→
+fixes), `offer_reroll` (R / croix ↑, maintien 0,5 s). Une action peut porter des liaisons fixes (`extra`, non
+remappables, retirées si le joueur donne la même touche à une autre action) ; une action « contextuelle »
+(`context: offer`, active seulement pendant une offre) peut partager sa liaison avec une action suspendue pendant
+l'offre (`look_*`, la caméra au stick droit), jamais avec une autre (`SettingsModel.can_share`).
+
 ### Architecture Diagram
 ```
 InputMap --> LocalInput (héros local) --InputFrame(tick)--> MatchServer.submit_input --> simulation 60 Hz

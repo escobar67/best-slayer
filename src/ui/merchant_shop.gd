@@ -87,6 +87,7 @@ func _input(event: InputEvent) -> void:
 
 func _build() -> void:
 	_panel = ColorRect.new()
+	_panel.add_to_group(&"ui_modal")   # visible = étal au premier plan (bande d'offre en coop : elle lui laisse les touches)
 	_panel.name = "Panel"
 	_panel.color = Color(0.04, 0.03, 0.05, 0.9)
 	add_child(_panel)

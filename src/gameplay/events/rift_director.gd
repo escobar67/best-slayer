@@ -140,9 +140,12 @@ func on_wave_cleared() -> int:
 		var hero: Variant = heroes[i]
 		if not is_instance_valid(hero) or bool((hero as Node).get("_dead")):
 			continue
+		# Emplacement stable du héros (plan multijoueur E05a ; avant : son rang d'inscription, faux quand le héros
+		# local occupe l'emplacement 2). Solo : 1, inchangé.
+		var slot := _slot_of(hero as Node3D)
 		if not gains.is_empty():
-			server.call("grant", i + 1, gains)
-		rift_rewarded.emit(i + 1, gains, min_rarity)
+			server.call("grant", slot, gains)
+		rift_rewarded.emit(slot, gains, min_rarity)
 		paid += 1
 	return paid
 

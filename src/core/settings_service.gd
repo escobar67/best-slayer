@@ -211,6 +211,11 @@ func apply_input() -> void:
 			var ev := Model.dict_to_event(d)
 			if ev != null:
 				InputMap.action_add_event(id, ev)
+		# Liaisons fixes en plus (ex. Souris 4 pour ouvrir les offres), sauf si le joueur les a données à une autre action
+		for d: Dictionary in Model.effective_extras(bindings, id):
+			var extra := Model.dict_to_event(d)
+			if extra != null:
+				InputMap.action_add_event(id, extra)
 	bindings_changed.emit()
 
 

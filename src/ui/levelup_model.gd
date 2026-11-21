@@ -70,6 +70,15 @@ func pending_count() -> int:
 	return _queue.size()
 
 
+## Récompenses de boss parmi les offres en attente.
+func pending_boss_count() -> int:
+	var n := 0
+	for entry in _queue:
+		if str(entry["kind"]) == KIND_BOSS:
+			n += 1
+	return n
+
+
 func is_open() -> bool:
 	return not current.is_empty()
 
@@ -126,6 +135,22 @@ func shelve_current() -> bool:
 ## L'offre courante a-t-elle déjà ses objets (tirés par le serveur) ?
 func has_items() -> bool:
 	return is_open() and int(current.get("id", -1)) >= 0
+
+
+## Coop / PVP (plan multijoueur E05c) : la file est la réserve tenue par le serveur ; l'écran affiche seulement
+## l'offre `entry` ({"id", "kind", "level", "items"}, voir MatchServer.offer_info). `done` / `total` : rang dans la
+## série en cours, pour le titre « NIVEAU 7 !  (2/3) ».
+func show_reserved(entry: Dictionary, done: int, total: int, now_ms: int) -> void:
+	var keep_selection := not current.is_empty() and int(current.get("id", -1)) == int(entry.get("id", -2))
+	current = {"kind": str(entry.get("kind", KIND_LEVEL)), "level": int(entry.get("level", 0)),
+		"id": int(entry.get("id", -1)), "items": entry.get("items", [])}
+	_batch_done = done
+	_batch_total = total
+	if not keep_selection:
+		selected = 0
+		pending_request = ""
+		_opened_ms = now_ms
+	selected = clampi(selected, 0, maxi((current["items"] as Array).size() - 1, 0))
 
 
 ## Fin de partie pendant une offre (Edge Cases) : tout est abandonné sans choix.
@@ -193,6 +218,43 @@ func move_selection(step: int) -> int:
 	else:
 		selected = clampi(selected + step, 0, n - 1)
 	return selected
+
+
+## Stick droit dans la bande de cartes (GDD Multijoueur PVE, « Touche proposée », AM-06) : un geste au-delà de
+## `stick_deadzone` = une carte ; réarmement quand le stick revient sous `stick_rearm` ; tenu `stick_repeat_delay` s,
+## puis une carte toutes les `stick_repeat_every` s. `state` ({} au départ) est mis à jour ; renvoie −1, 0 ou +1.
+## `value` : position du stick (−1 gauche … +1 droite) ; `cfg` : progression.json > offer_band.
+## Exemple : valeur 0,8 → +1 ; encore 0,8 pendant 0,3 s → 0 ; à 0,4 s → +1 ; puis toutes les 0,25 s → +1.
+static func stick_step(state: Dictionary, value: float, delta: float, cfg: Dictionary) -> int:
+	var dead := float(cfg.get("stick_deadzone", 0.5))
+	var rearm := float(cfg.get("stick_rearm", 0.3))
+	var dir := int(state.get("dir", 0))
+	if absf(value) < rearm or (dir != 0 and signf(value) != float(dir)):
+		state["dir"] = 0
+		state["held"] = 0.0
+		dir = 0
+	if dir == 0:
+		if absf(value) < dead:
+			return 0
+		state["dir"] = 1 if value > 0.0 else -1
+		state["held"] = 0.0
+		state["next"] = float(cfg.get("stick_repeat_delay", 0.4))
+		return int(state["dir"])
+	state["held"] = float(state.get("held", 0.0)) + delta
+	if float(state["held"]) >= float(state.get("next", 0.4)):
+		state["next"] = float(state["next"]) + float(cfg.get("stick_repeat_every", 0.25))
+		return dir
+	return 0
+
+
+## Libellé « changer de carte » à partir des deux touches : « Molette ↑ » + « Molette ↓ » → « Molette ↑/↓ » ;
+## « Stick D ← » + « Stick D → » → « Stick D ←/→ » ; deux touches sans préfixe commun → « Q / E ».
+static func nav_text(prev_label: String, next_label: String) -> String:
+	var a := prev_label.rsplit(" ", true, 1)
+	var b := next_label.rsplit(" ", true, 1)
+	if a.size() == 2 and b.size() == 2 and a[0] == b[0]:
+		return a[0] + " " + a[1] + "/" + b[1]
+	return prev_label + " / " + next_label
 
 
 # --- Textes des cartes (R2, R3) ----------------------------------------------------------------

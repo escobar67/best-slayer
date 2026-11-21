@@ -6,6 +6,9 @@ extends Node
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 
 var hero: Node   # le héros (player.gd) : caméra et réglages
+## Caméra au stick droit suspendue (présentation locale) : vrai pendant la bande de cartes d'une offre en coop, quand le
+## stick droit sert à changer de carte (GDD Multijoueur PVE, « Touche proposée », AM-06). La caméra souris continue.
+var look_suspended := false
 var _pending := 0
 ## Clic d'attaque vu enfoncé par ce lecteur (un clic qui sert à reprendre la souris ne compte pas)
 var _attack_down := false
@@ -37,7 +40,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Caméra au stick droit (présentation locale, pas de simulation).
 func gamepad_look(delta: float) -> void:
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or look_suspended:
 		return
 	var v := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	if v.length_squared() < 0.0001:

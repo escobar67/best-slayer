@@ -52,11 +52,20 @@ static func roll_choices(count: int, inventory: Dictionary, stream_name := "loot
 	var by_id := {}
 	for item: Dictionary in all.get("items", []):
 		by_id[str(item["id"])] = item
+	var uniques := unique_stream(stream_name)
 	for id in ids:
-		result.append(generate_unique("uniques:1", hero_id) if id == UNIQUE_SLOT else by_id[id])
+		result.append(generate_unique(uniques, hero_id) if id == UNIQUE_SLOT else by_id[id])
 	while result.size() < count:
-		result.append(generate_unique("uniques:1", hero_id))
+		result.append(generate_unique(uniques, hero_id))
 	return result
+
+
+## Flux des Uniques qui va avec un flux d'offre : celui du même emplacement (plan multijoueur E05a ; ADR-0007 : un flux
+## par emplacement, les Uniques du joueur 2 ne décalent jamais ceux du joueur 1). Sans emplacement : « uniques:1 ».
+## Exemples : « loot:1 » → « uniques:1 » (solo, inchangé) ; « loot_reroll:3 » → « uniques:3 » ; « test » → « uniques:1 ».
+static func unique_stream(stream_name: String) -> String:
+	var slot := int(stream_name.get_slice(":", 1)) if stream_name.contains(":") else 1
+	return "uniques:%d" % maxi(slot, 1)
 
 
 ## Clés de stats des augments de kit de `hero_id` qui ne peuvent plus rien apporter : la stat visée est déjà à sa

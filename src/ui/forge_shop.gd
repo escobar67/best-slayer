@@ -150,6 +150,7 @@ func _build() -> void:
 	# Boutons, badges et valeurs « avant → après » : chiffres Oxanium gras, de même largeur (typographie 2026-11-15)
 	_strong_font = UiTheme.number_font() as FontVariation
 	_panel = ColorRect.new()
+	_panel.add_to_group(&"ui_modal")   # visible = forge au premier plan (bande d'offre en coop : elle lui laisse les touches)
 	_panel.color = Color(0.04, 0.03, 0.05, 0.92)
 	add_child(_panel)
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

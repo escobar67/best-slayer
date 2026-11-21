@@ -7,6 +7,9 @@ extends Node
 ## Le motif est décalé par emplacement (cap de départ, sens de rotation, phase des attaques) pour que les bots ne se
 ## superposent pas. Ces réglages décrivent un outil de test, pas de l'équilibrage : le jeu en ligne ne les lit jamais.
 ##
+## Offres (plan multijoueur E05a) : le bot prend la première carte de chaque offre mise dans sa réserve, par la même
+## demande que l'écran d'un joueur (`MatchServer.request_offer_choice`) ; sa réserve ne s'accumule donc jamais.
+##
 ## Exemple : `BotDriver.attach(hero, server, 2)`
 
 const ScriptedInput := preload("res://src/gameplay/player/scripted_input.gd")
@@ -60,6 +63,28 @@ func configure(p_slot: int) -> void:
 func _enter_tree() -> void:
 	process_physics_priority = PHYSICS_PRIORITY
 	hero = get_parent()
+
+
+func _ready() -> void:
+	if server != null and server.has_signal("offer_reserved") and not server.is_connected("offer_reserved", _on_offer_reserved):
+		server.connect("offer_reserved", _on_offer_reserved)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(server) and server.is_connected("offer_reserved", _on_offer_reserved):
+		server.disconnect("offer_reserved", _on_offer_reserved)
+
+
+## Une offre vient d'entrer dans la réserve d'un joueur : celle de ce bot est prise (première carte) après le tick.
+func _on_offer_reserved(offer_slot: int, offer_id: int) -> void:
+	var own: Variant = hero.get("slot") if is_instance_valid(hero) else null
+	if own != null and int(own) == offer_slot:
+		_take_offer.call_deferred(offer_slot, offer_id)
+
+
+func _take_offer(offer_slot: int, offer_id: int) -> void:
+	if is_instance_valid(server) and not bool(server.call("is_over")):
+		server.call("request_offer_choice", offer_slot, offer_id, 0)
 
 
 func _physics_process(_delta: float) -> void:

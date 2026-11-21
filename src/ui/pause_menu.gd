@@ -83,6 +83,7 @@ func _show(panel: Control) -> void:
 
 func _build() -> void:
 	_root = Control.new()
+	_root.add_to_group(&"ui_modal")   # visible = menu au premier plan : l'écran d'amélioration en bande lui laisse les touches
 	add_child(_root)
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
