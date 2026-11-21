@@ -143,8 +143,11 @@ func test_model_follows_the_boss_from_intro_to_its_first_telegraph() -> void:
 	var model := boss.get_node("Body/Model")
 	# Act : l'entrée en scène se termine, le boss choisit puis prépare une attaque
 	var seen: Array[String] = []
-	for i in 400:
-		await get_tree().physics_frame
+	# Fenêtre élargie (2026-11-21) : avant sa première attaque, le boss se repositionne parfois (clip « move »), ce qui
+	# retarde le premier télégraphe ; 400 ticks ne suffisaient pas toujours (test instable, 2 échecs sur 4). Le modèle
+	# change de clip dans _process (images affichées) : on l'observe donc à chaque image, jusqu'à ≈ 13 s de jeu.
+	for i in 1200:
+		await get_tree().process_frame
 		var clip := str(model.get("current"))
 		if not seen.has(clip):
 			seen.append(clip)

@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-21 (Claude, branche `claude/2026-11-21-e02a-submit-input`) : **E02a du plan multijoueur**. `MatchServer`
+  avance son horloge avant les héros (`process_physics_priority` = −100, quel que soit l'ordre des nœuds) ; nouveau
+  point d'entrée `MatchServer.submit_input(slot, frame)` (emplacement strict, trame recopiée et bornée par
+  `sanitize_frame`, appliquée au tick suivant sans tampon en solo) ; sans nouvelle trame, un héros répète la dernière
+  direction et les boutons tenus, jamais les fronts montants (`player.gd::_next_frame`). Test d'or régénéré exprès
+  (l'ordre des ticks décale d'un tick une réapparition : 21 éliminations au lieu de 20 sur la minute jouée). Tests :
+  `tests/unit/match/submit_input_sanitize_test.gd`, `tests/integration/match/submit_input_test.gd` (vus échouer sans
+  le correctif). `boss_models_test` stabilisé (fenêtre de 400 ticks trop courte quand le boss se repositionne avant sa
+  première attaque ; à noter : ce repositionnement varie d'une exécution à l'autre malgré la graine fixe). Suite
+  1 355 / 1 355. Prochaine étape : E02b (emplacement stable, mode explicite, `local_hero`).
 - 2026-11-21 (Claude, branche `claude/2026-11-21-test-or-solo`) : **E00, test d'or du solo** (plan multijoueur, J0).
   `src/gameplay/player/scripted_input.gd` (bot d'entrées déterministe, fonction du seul numéro de tick ; resservira aux
   bots locaux puis réseau), `tests/integration/match/solo_golden_test.gd` (vraie arène, graine 20261121, mutateurs

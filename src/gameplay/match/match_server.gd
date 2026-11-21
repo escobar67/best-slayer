@@ -52,6 +52,7 @@ const TICKS_PER_SECOND := 60
 const STREAK_SOURCE := "streak"
 
 var cfg := {}
+const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 var mode := "complete"
 var mode_cfg := {}
 var master_seed := 0
@@ -199,6 +200,15 @@ func enrage_mult() -> float:
 
 
 # --- Boucle à tick fixe ---------------------------------------------------------------------
+
+## Priorité de physique : MatchServer avance son horloge AVANT les héros et le reste de la simulation, quel que soit
+## l'ordre des nœuds dans la scène (plan multijoueur E02a ; ADR-0006 : un seul tick de référence pour tout le monde).
+const PHYSICS_PRIORITY := -100
+
+
+func _enter_tree() -> void:
+	process_physics_priority = PHYSICS_PRIORITY
+
 
 func _physics_process(_delta: float) -> void:
 	if is_over():
@@ -385,6 +395,33 @@ func set_paused(on: bool) -> void:
 	if on and not is_solo():
 		return
 	get_tree().paused = on
+
+
+## Point d'entrée UNIQUE des commandes d'un joueur (ADR-0006, ADR-0015 ; plan multijoueur E02a).
+## Le serveur ne fait jamais confiance à la trame reçue : il la recopie en la bornant (direction ≤ 1, boutons connus,
+## lacet fini) et la numérote au tick serveur. En solo et pour le héros de l'hôte, la trame est appliquée au tick même
+## (aucun tampon de gigue) ; le tampon des invités viendra avec le réseau (J1).
+## Renvoie false si aucun héros n'occupe `slot` ou si la trame est invalide.
+## Exemple : `server.submit_input(1, InputFrame.make(0, Vector2(0, -1), yaw, InputFrame.DASH))`
+func submit_input(slot: int, frame: RefCounted) -> bool:
+	# Emplacement strict : seulement un héros inscrit (pas le repli « premier héros de la scène » de _hero_for)
+	var hero: Node = _heroes[slot - 1] if slot >= 1 and slot <= _heroes.size() else null
+	if hero == null or not is_instance_valid(hero) or frame == null or not hero.has_method("submit_frame"):
+		return false
+	hero.call("submit_frame", sanitize_frame(frame, tick + 1))
+	return true
+
+
+## Copie bornée d'une trame reçue, numérotée `at_tick` (le tick où le héros l'appliquera). Fonction pure, testable.
+static func sanitize_frame(frame: RefCounted, at_tick: int) -> RefCounted:
+	var mask := InputFrame.JUMP | InputFrame.DASH | InputFrame.ATTACK | InputFrame.SKILL | InputFrame.ULTIMATE
+	var mv: Vector2 = frame.get("move")
+	if not (is_finite(mv.x) and is_finite(mv.y)):
+		mv = Vector2.ZERO
+	var yaw := float(frame.get("yaw"))
+	if not is_finite(yaw):
+		yaw = 0.0
+	return InputFrame.make(at_tick, mv, yaw, int(frame.get("buttons")) & mask, int(frame.get("held")) & mask)
 
 
 func _hero_for(slot: int) -> Node:
