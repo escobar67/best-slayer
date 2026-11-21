@@ -1,6 +1,6 @@
 {
-	"damage_dealt": 1015,
-	"enemies_alive": 4,
+	"damage_dealt": 1039,
+	"enemies_alive": 3,
 	"health_x100": 8400,
 	"hero": "fantassin",
 	"inventory": [
@@ -8,7 +8,7 @@
 		"recharge_commun",
 		"rust_marks_add_super_rare"
 	],
-	"kills": 20,
+	"kills": 21,
 	"level": 5,
 	"offers": [
 		{
@@ -58,9 +58,9 @@
 	],
 	"phase": 1,
 	"position_cm": [
-		-1944,
+		-1961,
 		59,
-		829
+		825
 	],
 	"result": "",
 	"seed": 20261121,
@@ -88,7 +88,7 @@
 				}
 			}
 		},
-		"kills": 20,
+		"kills": 21,
 		"mutators": [],
 		"rerolls_used": 0,
 		"respawns_used": 1,
