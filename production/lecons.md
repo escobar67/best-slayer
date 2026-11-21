@@ -78,3 +78,7 @@ Outils : `tools/blender/heros_splash/` (voir son README).
   donner les fichiers clés) ; un agent isolé dans un worktree a écrit hors du dépôt (recopier puis vérifier) ; captures
   d'audit en PNG = 16 Mo (demander du JPEG d'emblée) ; la recherche web ne donne que des titres : faire lire les pages
   importantes par l'agent `web-fetch` et marquer ce qui n'a pas été relu.
+- Les relecteurs indépendants ont aussi trouvé des **erreurs de calcul dans mes propres modèles** (dash « relançable »
+  qui n'existe pas dans le code, recul calculé avec une formule de GDD inexacte) : toute affirmation chiffrée sur le
+  comportement du jeu doit citer la ligne de code qui la prouve, et les scripts de calcul vont dans le dépôt
+  (`tools/balance/`), pas dans le bloc-notes.
