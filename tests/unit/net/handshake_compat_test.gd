@@ -6,7 +6,8 @@ const Handshake := preload("res://src/net/handshake.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const ArenaLayout := preload("res://src/levels/arena/arena_layout.gd")
 
-const HOST := {"protocol": 1, "data_version": 29, "content_hash": "abc", "gen_version": 1, "version_id": "0.1.0-b3-d29"}
+## Hôte au protocole courant (2 depuis le salon et la reconnexion, E23-E26).
+const HOST := {"protocol": Handshake.PROTOCOL_VERSION, "data_version": 29, "content_hash": "abc", "gen_version": 1, "version_id": "0.1.0-b3-d29"}
 
 
 func _guest(changes: Dictionary = {}) -> Dictionary:
@@ -31,11 +32,21 @@ func test_protocol_is_the_first_field_on_two_bytes() -> void:
 
 func test_other_protocol_is_refused_even_if_the_rest_is_unreadable() -> void:
 	# Arrange : un client d'un protocole futur, au format inconnu
-	var bytes := PackedByteArray([2, 0, 0xFF, 0x13, 0x37])
+	var future := Handshake.PROTOCOL_VERSION + 1
+	var bytes := PackedByteArray([future, 0, 0xFF, 0x13, 0x37])
 	# Act
 	var verdict := Handshake.check(Handshake.decode_hello(bytes), HOST)
 	# Assert
-	assert_dict(verdict).is_equal({"ok": false, "code": "protocol", "guest": "2", "host": "1"})
+	assert_dict(verdict).is_equal({"ok": false, "code": "protocol", "guest": str(future),
+		"host": str(Handshake.PROTOCOL_VERSION)})
+
+
+func test_guest_of_the_previous_protocol_is_refused_with_both_versions() -> void:
+	# Un invité d'avant le salon et la reconnexion (protocole 1) : refusé avec un motif clair
+	var old := HOST.duplicate()
+	old["protocol"] = 1
+	var verdict := Handshake.check(Handshake.decode_hello(Handshake.encode_hello(old)), HOST)
+	assert_dict(verdict).is_equal({"ok": false, "code": "protocol", "guest": "1", "host": str(Handshake.PROTOCOL_VERSION)})
 
 
 func test_each_difference_is_refused_with_its_reason_and_values() -> void:
@@ -56,22 +67,23 @@ func test_data_version_is_checked_before_the_content_hash() -> void:
 func test_missing_or_garbage_fields_are_malformed() -> void:
 	assert_str(str(Handshake.check({}, HOST)["code"])).is_equal("malformed")
 	assert_str(str(Handshake.check(Handshake.decode_hello(PackedByteArray([1])), HOST)["code"])).is_equal("malformed")
-	assert_str(str(Handshake.check({"protocol": 1, "data_version": "29"}, HOST)["code"])).is_equal("malformed")
+	assert_str(str(Handshake.check({"protocol": Handshake.PROTOCOL_VERSION, "data_version": "29"}, HOST)["code"])) \
+		.is_equal("malformed")
 	var huge := PackedByteArray()
 	huge.resize(Handshake.MAX_BYTES + 1)
-	huge.encode_u16(0, 1)
+	huge.encode_u16(0, Handshake.PROTOCOL_VERSION)
 	assert_str(str(Handshake.check(Handshake.decode_hello(huge), HOST)["code"])).is_equal("malformed")
 
 
 func test_hello_never_decodes_objects() -> void:
 	# Arrange : un bonjour dont le corps est un objet encodé (refusé : jamais de bytes_to_var_with_objects)
 	var body := var_to_bytes_with_objects(RefCounted.new())
-	var bytes := PackedByteArray([1, 0])
+	var bytes := PackedByteArray([Handshake.PROTOCOL_VERSION, 0])
 	bytes.append_array(body)
 	# Act
 	var hello := Handshake.decode_hello(bytes)
 	# Assert
-	assert_dict(hello).is_equal({"protocol": 1})
+	assert_dict(hello).is_equal({"protocol": Handshake.PROTOCOL_VERSION})
 
 
 func test_accept_reply_carries_slot_and_secret_to_the_guest() -> void:

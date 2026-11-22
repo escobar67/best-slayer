@@ -40,7 +40,10 @@ match_checks = "--match" in args
 # --predict=S : héros de l'invité prédit (E19) sous latence simulée : écart moyen prédit / confirmé < 10 cm, moins d'une
 # correction visible (> 0,5 m, hors recul) par minute, accusés reçus.
 predict_s = next((float(a.split("=", 1)[1]) for a in args if a.startswith("--predict=")), 0.0)
-args = [a for a in args if a != "--match" and not a.startswith("--predict=")]
+# --reconnect : l'invité a coupé sa liaison puis est revenu (E26) : coupure vue par l'hôte, retour au même emplacement
+# dans le délai de grâce (jamais « timeout »), reconnexion terminée chez l'invité
+reconnect_checks = "--reconnect" in args
+args = [a for a in args if a not in ("--match", "--reconnect") and not a.startswith("--predict=")]
 if len(args) < 4 or len(args) % 2:
     print(__doc__ or "usage : verdict.py hôte code invité code …")
     sys.exit(2)
@@ -125,6 +128,21 @@ for n, g, code in guests:
         extra += ", prédiction : %d accusés, écart moyen %.2f cm (max %.1f cm), %d rejeux, %d corrections douces, %d visibles, %d reculs, %d trames manquées chez l'hôte, dilatation %.3f" % (
             p["acks"], p["err_mean_cm"], p["err_max_cm"], p["replays"], p["smooth"], p["snaps"], p.get("knockbacks", 0),
             p["starved"], p["dilation"])
+    if reconnect_checks:
+        if not any(l.startswith("cut for=") for l in g):
+            fail("invité %d : la coupure simulée n'a pas eu lieu" % n)
+        if not any(l == "reconnect active=false" for l in g):
+            fail("invité %d : pas revenu après sa coupure" % n)
+        if not any(l == "peer_left slot=%d reason=disconnected" % slot for l in host):
+            fail("hôte : la coupure de l'invité %d n'a pas été vue" % n)
+        if any(l == "peer_left slot=%d reason=timeout" % slot for l in host):
+            fail("hôte : l'invité %d est parti (délai de grâce dépassé)" % n)
+        if sum(1 for l in host if l == "peer_joined slot=%d" % slot) < 2:
+            fail("hôte : l'invité %d n'est pas revenu à son emplacement" % n)
+        after = [t for t in common if t > 60 * 20]
+        if len(after) < 3:
+            fail("invité %d : trop peu d'états communs après le retour (%d)" % (n, len(after)))
+        extra += ", coupure de 6 s puis retour au même emplacement, %d états comparés après" % len(after)
     summary.append("invité %d → emplacement %d, %d états comparés, déplacé de %.1f m%s" % (n, slot, len(common), moved, extra))
 if host_code != 0:
     fail("l'hôte s'est terminé avec le code %d" % host_code)

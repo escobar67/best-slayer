@@ -60,3 +60,44 @@ static func parse_target(text: String, default_port: int) -> Dictionary:
 	if port < PORT_MIN or port > PORT_MAX:
 		return {"ok": false, "reason": "bad_port"}
 	return {"ok": true, "address": address, "port": port}
+
+
+## Genre d'une adresse IPv4 : "loopback", "link_local", "private" (10/8, 172.16/12, 192.168/16), "cgnat" (100.64/10 :
+## opérateur partagé, ou réseau privé Tailscale), "public", ou "" (pas une IPv4). Pure.
+static func ipv4_kind(address: String) -> String:
+	var parts := address.split(".")
+	if parts.size() != 4:
+		return ""
+	var b: Array[int] = []
+	for p in parts:
+		if not p.is_valid_int() or int(p) < 0 or int(p) > 255:
+			return ""
+		b.append(int(p))
+	if b[0] == 127:
+		return "loopback"
+	if b[0] == 169 and b[1] == 254:
+		return "link_local"
+	if b[0] == 10 or (b[0] == 172 and b[1] >= 16 and b[1] <= 31) or (b[0] == 192 and b[1] == 168):
+		return "private"
+	if b[0] == 100 and b[1] >= 64 and b[1] <= 127:
+		return "cgnat"
+	return "public"
+
+
+## Adresses de ce PC à donner aux amis, parmi `addresses` (IP.get_local_addresses()) : les IPv4 du réseau local, puis
+## celles d'un réseau privé (Tailscale 100.64/10), sans boucle locale ni lien local, sans doublon. Pure.
+static func shareable_addresses(addresses: Array) -> Array[String]:
+	var lan: Array[String] = []
+	var tunnel: Array[String] = []
+	for a: Variant in addresses:
+		var text := str(a)
+		match ipv4_kind(text):
+			"private", "public":
+				if not lan.has(text):
+					lan.append(text)
+			"cgnat":
+				if not tunnel.has(text):
+					tunnel.append(text)
+	lan.sort()
+	tunnel.sort()
+	return lan + tunnel

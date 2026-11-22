@@ -431,6 +431,9 @@ func _apply_event(a: Array) -> void:
 		EventBatch.E_DOWNS:
 			if is_instance_valid(server) and server.has_method("apply_remote_downs"):
 				server.call("apply_remote_downs", a[1])
+		EventBatch.E_TEAM:
+			if is_instance_valid(server) and server.has_method("apply_remote_team"):
+				server.call("apply_remote_team", a[1])
 		EventBatch.E_MARKER:
 			var mk := entity(int(a[1]))
 			if mk == null:
@@ -486,6 +489,18 @@ func _shot(id: int, pos: Vector3, dir: Vector3, speed: float, size: float, type:
 	p.set("speed", speed)
 	p.set("lifetime", life)
 	p.set("reflected", reflected)
+
+
+## Reconnexion (plan multijoueur E26) : retire toutes les répliques d'entités ; l'image complète de l'hôte suit. Les
+## héros restent (leurs nœuds sont ceux de l'arène).
+func reset_entities() -> void:
+	for id: int in _entities.keys():
+		var n: Variant = (_entities[id] as Dictionary)["node"]
+		if is_instance_valid(n):
+			(n as Node).queue_free()
+	_entities.clear()
+	_pending_hash = {}
+	_last_event_tick = -1
 
 
 func _add(id: int, n: Node3D, kind: String, boss := false) -> void:

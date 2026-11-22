@@ -4,6 +4,7 @@ extends Node3D
 ## → boss final → victoire. Réapparitions solo, défaite quand il n'y a plus de vie.
 ## Chaque apparition est annoncée par un cercle au sol. Réglages : assets/data/arena_waves.json.
 
+const LoadPolicy := preload("res://src/core/load_policy.gd")
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
@@ -116,9 +117,9 @@ func _ready() -> void:
 	# Audit 2026-11-13 : modèles des ennemis chargés une fois au début, scènes des boss chargées en tâche de fond
 	# (le chargement d'un boss au moment où il apparaît figeait le jeu une fraction de seconde)
 	EnemyShapes.preload_models()
-	for path: String in BOSSES.values():
-		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_request(path)
+	# Après le décor de l'arène (construit dans les `_ready` qui suivent celui-ci), et jamais sans écran (LoadPolicy :
+	# maillages créés dans deux fils à la fois = plantage du rendu factice)
+	_preload_bosses.call_deferred()
 	var resume_data: Dictionary = MatchSettings.resume
 	if resume_data.has("difficulty"):
 		MatchSettings.difficulty = str(resume_data["difficulty"])   # reprise : la difficulté de la partie suspendue
@@ -827,6 +828,15 @@ func _start_final_boss() -> void:
 		var pool: Array = GameData.get_domain("bosses").get("final_boss_pool", ["contremaitre"])
 		boss_id = str(Rng.stream("boss").pick(pool.duplicate()))
 	_spawn_boss(boss_id, 1.0, 1.0)
+
+
+## Lance le chargement en tâche de fond des scènes des boss (si ce poste le permet, `LoadPolicy`).
+func _preload_bosses() -> void:
+	if not LoadPolicy.threaded_allowed():
+		return
+	for path: String in BOSSES.values():
+		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_request(path)
 
 
 ## Scène d'un boss : celle chargée en tâche de fond depuis le début de la partie si elle existe, sinon chargement direct.

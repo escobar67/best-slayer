@@ -35,6 +35,10 @@ var stress := 0
 ## Harnais : boss à faire venir chez l'hôte (`--net-boss=<id>`), 3 s après le départ ; "" : aucun.
 var boss_id := ""
 var _boss_done := false
+## Invité (E26) : coupure simulée `cut_at` s après le départ, pendant `cut_for` s (0 : aucune).
+var cut_at := 0.0
+var cut_for := 0.0
+var _cut_done := false
 var _stress_ms := 0
 var _boot_ms := 0
 var _running_ms := -1
@@ -69,6 +73,7 @@ func _ready() -> void:
 	session.connect("hero_state_sent", _on_state)
 	session.connect("hero_state_applied", _on_state)
 	session.connect("stats_updated", func(st: Dictionary) -> void: _say("stats " + JSON.stringify(st)))
+	session.connect("reconnect_changed", func(active: bool) -> void: _say("reconnect active=%s" % str(active).to_lower()))
 	session.connect("state_changed", func(st: int) -> void:
 		if st == NetSession.State.OFFLINE and _running_ms >= 0 and not _done:
 			_finish(CLOSED, "session_closed"))
@@ -106,6 +111,10 @@ func _process(_delta: float) -> void:
 		if wm != null:
 			wm.call("_spawn_boss", boss_id, 1.0, 0.0)   # sans dégâts : on regarde les télégraphes, on ne meurt pas
 			_say("boss %s" % boss_id)
+	if cut_for > 0.0 and not _cut_done and str(session.get("role")) == "guest" and now - _running_ms >= int(cut_at * 1000.0):
+		_cut_done = true
+		_say("cut for=%.1f" % cut_for)
+		session.call("simulate_cut", cut_for)
 	if stress > 0 and str(session.get("role")) == "host" and now - _stress_ms >= 1000:
 		_stress_ms = now
 		_top_up_enemies()
