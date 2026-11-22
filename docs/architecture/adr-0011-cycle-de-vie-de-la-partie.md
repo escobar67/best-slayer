@@ -139,6 +139,19 @@ MatchServer (état, tick, phases, flux Rng via ADR-0007)
 ## Validation Criteria
 GDD Gestion de partie CA-02 à CA-14 (dont CA-14 pause de 10 s) ; un seul `match_ended` par partie ; les ticks ne changent pas en pause.
 
+## Précisions du 2026-11-22 (fin d'une partie en réseau, plan multijoueur E26, E27)
+
+- **Hôte qui part** (décision Q7 A) : pas de migration d'hôte.
+  - Départ voulu : l'invité reçoit la fin (`abandoned`), la compte comme une défaite et voit son écran de fin.
+  - Plantage ou coupure : l'invité essaie de revenir pendant le délai de grâce (`reconnect_grace_s`, 60 s), puis
+    revient au menu avec son bilan (vague, éliminations, PM gagnés).
+  - Dans les deux cas, ses gains de méta sont gardés (ADR-0009, précisions du 2026-11-22).
+- **Invité coupé** : son héros reste dans la partie, immobile et invulnérable, pendant le délai de grâce.
+  - Retour avec son secret : même emplacement, même héros, objets, portefeuille et offres. L'hôte n'a rien perdu ;
+    l'invité reçoit l'image complète des entités.
+  - Après le délai : il quitte la partie (`MatchServer.leave`), comme un départ.
+- `match_ended` reste émis une seule fois par partie, sur chaque poste.
+
 ## Related
 - design/gdd/gestion-de-partie.md
 - ADR-0002

@@ -414,6 +414,85 @@ func test_revive_stele_and_downed_allies_reach_the_guest() -> void:
 	assert_array(catcher.errors).is_empty()
 
 
+func test_allies_level_and_pending_offers_reach_the_guest() -> void:
+	# Arrange
+	assert_bool(await _start()).is_true()
+	var team := {1: {"level": 4, "offers": 0}, GUEST_SLOT: {"level": 2, "offers": 3}}
+	# Act : portraits des alliés (E22) : niveau et offres en attente vus par l'hôte
+	server.set("team", team)
+	var seen: bool = await fx.call("wait_until", func() -> bool:
+		return not (guest_server.call("team_info") as Dictionary).is_empty())
+	# Assert
+	assert_bool(seen).is_true()
+	assert_dict(guest_server.call("team_info")).is_equal(team)
+	# Puis l'allié choisit une offre : la liste suit
+	server.set("team", {1: {"level": 4, "offers": 0}, GUEST_SLOT: {"level": 3, "offers": 2}})
+	var followed: bool = await fx.call("wait_until", func() -> bool:
+		return int((guest_server.call("team_info") as Dictionary)[GUEST_SLOT]["offers"]) == 2)
+	assert_bool(followed).is_true()
+	assert_array(catcher.errors).is_empty()
+
+
+func test_guest_notes_its_meta_gains_at_each_wave_end() -> void:
+	# Arrange
+	assert_bool(await _start()).is_true()
+	var prof: RefCounted = guest.get("profile_sink")
+	assert_bool(bool(prof.call("multi_active"))).is_true()
+	# Act : l'hôte envoie à l'invité ses mesures figées au début de la vague 4
+	server.set("slot_state", {GUEST_SLOT: {"run": {"wave": 4, "kills": 33, "hero": "breche", "level": 5}}})
+	var noted: bool = await fx.call("wait_until", func() -> bool: return not (prof.get("notes") as Array).is_empty())
+	await fx.call("frames", 40)   # le même état renvoyé n'est pas renoté
+	# Assert
+	assert_bool(noted).is_true()
+	assert_int((prof.get("notes") as Array).size()).is_equal(1)
+	assert_int(int((prof.get("notes") as Array)[0]["kills"])).is_equal(33)
+	assert_array(catcher.errors).is_empty()
+
+
+func test_host_who_leaves_ends_the_guest_match_with_its_gains_and_a_summary() -> void:
+	# Arrange : l'invité a noté sa vague 4
+	assert_bool(await _start()).is_true()
+	var prof: RefCounted = guest.get("profile_sink")
+	server.set("slot_state", {GUEST_SLOT: {"run": {"wave": 4, "kills": 33, "hero": "breche", "level": 5}}})
+	await fx.call("wait_until", func() -> bool: return not (prof.get("notes") as Array).is_empty())
+	# Act : l'hôte quitte (départ, plantage : même fin chez l'invité)
+	host.call("leave")
+	var back: bool = await fx.call("wait_until", func() -> bool: return int(guest.get("state")) == NetSession.State.OFFLINE)
+	# Assert : défaite (gains gardés), pas un abandon ; message avec le bilan ; retour au menu
+	assert_bool(back).is_true()
+	var records: Array = prof.get("records")
+	assert_int(records.size()).is_equal(1)
+	assert_str(str(records[0][0])).is_equal("lost")
+	assert_int(int((records[0][1] as Dictionary)["kills"])).is_equal(33)
+	assert_dict(NetSession.notice).is_equal({"code": "host_left", "args": [4, 33, 7]})
+	assert_array(fx.get("loaded")["Guest"]).contains([NetSession.MENU])
+
+
+func test_host_abandon_is_a_defeat_with_gains_for_the_guest() -> void:
+	# Arrange
+	assert_bool(await _start()).is_true()
+	var prof: RefCounted = guest.get("profile_sink")
+	server.set("run", {"wave": 7, "kills": 51, "hero": "breche"})
+	# Act : l'hôte abandonne : fin de partie « abandoned » envoyée à l'invité avec ses mesures finales
+	server.emit_signal("match_ended", 2, "abandoned", "abandoned")
+	var done: bool = await fx.call("wait_until", func() -> bool: return not (prof.get("records") as Array).is_empty())
+	# Assert
+	assert_bool(done).is_true()
+	var rec: Array = (prof.get("records") as Array)[0]
+	assert_str(str(rec[0])).is_equal("lost")
+	assert_int(int((rec[1] as Dictionary)["kills"])).is_equal(51)
+
+
+func test_guest_who_leaves_on_purpose_gains_nothing() -> void:
+	# Arrange
+	assert_bool(await _start()).is_true()
+	var prof: RefCounted = guest.get("profile_sink")
+	# Act
+	guest.call("leave")
+	# Assert
+	assert_str(str((prof.get("records") as Array)[0][0])).is_equal("abandoned")
+
+
 func test_guest_sees_its_rerolls_wallet_and_forge_and_its_requests_reach_the_host() -> void:
 	# Arrange : l'hôte tient l'état du joueur 2
 	assert_bool(await _start()).is_true()

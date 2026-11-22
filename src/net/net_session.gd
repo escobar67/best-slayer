@@ -47,10 +47,15 @@ const Handshake := preload("res://src/net/handshake.gd")
 const InputChannel := preload("res://src/net/input_channel.gd")
 const Prediction := preload("res://src/net/prediction.gd")
 const LossModel := preload("res://src/net/loss_model.gd")
+const LoadPolicy := preload("res://src/core/load_policy.gd")
+const LaunchModel := preload("res://src/core/launch_model.gd")
+const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const HostReplicator := preload("res://src/net/host_replicator.gd")
 const ReplicaWorld := preload("res://src/net/replica_world.gd")
 const NetDebugOverlay := preload("res://src/ui/net_debug_overlay.gd")
+const ReconnectOverlay := preload("res://src/ui/reconnect_overlay.gd")
 const DirectLobby := preload("res://src/net/direct_lobby.gd")
+const UpnpHelper := preload("res://src/net/upnp_helper.gd")
 const SnapshotCodec := preload("res://src/net/snapshot_codec.gd")
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const ScriptedInput := preload("res://src/gameplay/player/scripted_input.gd")
@@ -102,6 +107,8 @@ signal hero_state_sent(tick: int, heroes: Array)
 signal hero_state_applied(tick: int, heroes: Array)
 ## Mesures de la seconde écoulée (journal réseau, F3, harnais) : voir `net_stats`.
 signal stats_updated(stats: Dictionary)
+## Invité (E26) : la liaison avec l'hôte est perdue (`active` vrai, reconnexion en cours) ou retrouvée (faux).
+signal reconnect_changed(active: bool)
 
 var state := State.OFFLINE
 ## "host", "guest" ou "" (hors session).
@@ -125,8 +132,19 @@ var my_slot := 0
 var my_secret := PackedByteArray()
 ## Salon : emplacement → {"hero_id": String} (hôte : invités admis par Godot seulement).
 var lobby := {}
+## Salon (E23) : emplacement → vrai quand ce joueur est prêt ; réglages de la partie choisis par l'hôte.
+var lobby_ready := {}
+var lobby_options := {"mode": "tranche", "difficulty": "normal"}
+## Hôte : adresse publique trouvée par l'ouverture automatique du port (UPnP, E28), "" si inconnue.
+var public_address := ""
+## Hôte : résultat de l'ouverture automatique du port (`UpnpHelper.status`, E28) : "" pas tentée, "searching", "open",
+## "cgnat", "double_nat", "no_upnp", "failed".
+var nat_status := ""
+var _upnp: RefCounted
 ## Hôte : héros annoncé par un invité accepté, en attente de son admission (emplacement → id).
 var _pending_heroes := {}
+## Invité : son dernier choix de salon envoyé à l'hôte ({"hero_id", "ready"}), en avance sur la liste diffusée.
+var _my_choice := {}
 ## Réglages de la partie (hôte : envoyés ; invité : reçus et validés).
 var setup := {}
 ## Serveur de partie (hôte, posé par le directeur de vagues après MatchServer.start).
@@ -184,6 +202,22 @@ var _link_good_s := 0
 var _overlay: Node
 var _log: FileAccess
 var _local_hero: Node3D
+## Invité : serveur de partie local (réplique) ; ses mesures de méta viennent de l'hôte (E27).
+var _guest_server: Node
+## Profil qui garde les gains de méta de ce poste en réseau (plan multijoueur E27) : l'autoload ProfileService, ou un
+## profil factice posé par les tests (ils n'écrivent jamais dans le vrai profil).
+var profile_sink: Object
+## Dernière progression de méta notée (une écriture par vague, pas à chaque envoi d'état).
+var _noted_run := {}
+## Reconnexion (plan multijoueur E26). Invité : adresse saisie (pour revenir), reconnexion en cours, échéance (fin du
+## délai de grâce) et prochain essai (ms), image complète attendue de l'hôte. Hôte : pairs revenus avec leur secret,
+## pas encore entrés (pair → emplacement).
+var _join_text := ""
+var _reconnecting := false
+var _awaiting_resume := false
+var _reconnect_deadline_ms := 0
+var _reconnect_next_ms := 0
+var _rejoin_peers := {}
 ## Hôte : messages reçus par emplacement et par genre dans la fenêtre d'une seconde en cours (limite de débit).
 var _rate := {}
 var _rate_window_ms := 0
@@ -322,8 +356,25 @@ func host(port_override := 0, hero_id := "") -> Error:
 	lobby = {SlotRegistry.HOST_SLOT: {"hero_id": Roster.valid_id(hero_id if hero_id != "" else _settings_hero())}}
 	_install(peer)
 	_set_state(State.HOSTING)
+	_start_upnp(int(host_cfg["port"]))
 	lobby_changed.emit()
 	return OK
+
+
+## Hôte (E28) : ouvre le port sur la box par UPnP, dans un fil (net.json > upnp_enabled ; jamais pour un bot, un test ou
+## un transport autre qu'ENet). Le résultat arrive dans `nat_status` et `public_address` (salon, `lobby_changed`).
+func _start_upnp(port: int) -> void:
+	if not bool(config.get("upnp_enabled", true)) or bot or str(transport.call("transport_name")) != "enet":
+		return
+	_upnp = UpnpHelper.new()
+	_upnp.call("start", port, config)
+	nat_status = "searching"
+
+
+func _stop_upnp() -> void:
+	if _upnp != null:
+		_upnp.call("stop")   # redirection supprimée (attend au plus upnp_discover_ms une recherche en cours)
+		_upnp = null
 
 
 ## Invité : se connecte à l'adresse saisie `text` (« IP », « IP:port », « [IPv6]:port », nom Tailscale…).
@@ -341,6 +392,7 @@ func join(text: String) -> Error:
 		failed.emit(str(transport.get("last_error")))
 		return ERR_CANT_CONNECT
 	role = "guest"
+	_join_text = text
 	_install(peer)
 	_deadline_ms = Time.get_ticks_msec() + int(float(config.get("connect_timeout_s", 10.0)) * 1000.0)
 	_set_state(State.JOINING)
@@ -353,6 +405,12 @@ func join(text: String) -> Error:
 func leave(immediate := false) -> void:
 	if state == State.OFFLINE and _peer == null:
 		return
+	var prof := _profile()
+	if prof != null and bool(prof.call("multi_active")):
+		if role == "guest" and is_reconnecting():
+			_record_guest("lost", {})   # liaison perdue puis abandon de l'attente : pas sa faute, gains gardés
+		else:
+			prof.call("record_multi", "abandoned", {})   # départ volontaire en cours de partie : aucun gain (comme en solo)
 	if _peer != null and _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
 		if role == "guest" and multiplayer.get_peers().has(1):
 			_rpc_bye.rpc_id(1)
@@ -363,6 +421,7 @@ func leave(immediate := false) -> void:
 					_rpc_closed.rpc_id(pid, "host_left")
 	var old := _peer
 	var had_role := role != ""
+	_stop_upnp()
 	_teardown()
 	if old != null:
 		if immediate:
@@ -467,7 +526,18 @@ func _reset() -> void:
 	my_slot = 0
 	my_secret = PackedByteArray()
 	lobby = {}
+	lobby_ready = {}
+	lobby_options = {"mode": "tranche", "difficulty": "normal"}
+	public_address = ""
+	nat_status = ""
 	_pending_heroes = {}
+	_my_choice = {}
+	_noted_run = {}
+	_guest_server = null
+	_join_text = ""
+	_reconnecting = false
+	_awaiting_resume = false
+	_rejoin_peers = {}
 	setup = {}
 	match_server = null
 	_receivers = {}
@@ -530,7 +600,8 @@ func _load(path: String) -> void:
 	if scene_loader.is_valid():
 		scene_loader.call(path)
 	elif is_inside_tree():
-		if path == ARENA and ResourceLoader.load_threaded_request(path) == OK:
+		# Sans écran (harnais, serveur dédié), chargement direct : le rendu factice ne supporte pas deux fils (LoadPolicy)
+		if path == ARENA and LoadPolicy.threaded_allowed() and ResourceLoader.load_threaded_request(path) == OK:
 			_loading_path = path
 			_last_beat_ms = 0
 		else:
@@ -579,6 +650,9 @@ func _on_peer_authenticating(id: int) -> void:
 func _hello_info() -> Dictionary:
 	var info := Handshake.local_info(_settings_hero(), str(transport.call("transport_name")))
 	info.merge(hello_override, true)
+	if _reconnecting:
+		info["rejoin_slot"] = my_slot   # reconnexion (E26) : même emplacement, prouvé par le secret reçu à l'entrée
+		info["rejoin_secret"] = my_secret
 	return info
 
 
@@ -606,7 +680,20 @@ func _host_auth(id: int, data: PackedByteArray) -> void:
 		return   # déjà accepté, ou refusé et sur le point d'être coupé : un nouveau bonjour est ignoré
 	var hello := Handshake.decode_hello(data)
 	var verdict := Handshake.check(hello, _host_info())
-	if bool(verdict["ok"]) and state != State.HOSTING:
+	if bool(verdict["ok"]) and state == State.RUNNING and hello.has("rejoin_slot"):
+		# Reconnexion (E26) : l'emplacement attend son joueur, délai de grâce non dépassé, bon secret
+		var rslot: Variant = hello.get("rejoin_slot")
+		var secret: Variant = hello.get("rejoin_secret")
+		var tick := int(match_server.get("tick")) if is_instance_valid(match_server) else 0
+		if rslot is int and secret is PackedByteArray \
+				and bool(registry.call("try_rejoin", id, int(rslot), secret, tick)):
+			_rejoin_peers[id] = int(rslot)
+			var amp := multiplayer as SceneMultiplayer
+			amp.send_auth(id, Handshake.encode_accept(int(rslot), secret))
+			amp.complete_auth(id)
+			return
+		verdict = Handshake.refusal(Handshake.CODE_BAD_REJOIN, "", "")
+	elif bool(verdict["ok"]) and state != State.HOSTING:
 		verdict = Handshake.refusal(Handshake.CODE_IN_PROGRESS, "", "")
 	var slot := -1
 	if bool(verdict["ok"]):
@@ -636,9 +723,15 @@ func _refuse(id: int, verdict: Dictionary) -> void:
 
 func _guest_auth(data: PackedByteArray) -> void:
 	var reply := Handshake.decode_reply(data)
+	if not bool(reply["ok"]) and _reconnecting:
+		_give_up_reconnect()   # délai de grâce dépassé chez l'hôte, ou emplacement repris : la partie est finie ici
+		return
 	if not bool(reply["ok"]):
 		refused.emit(str(reply["code"]), str(reply["guest"]), str(reply["host"]))
 		_drop_to_menu("refused", [str(reply["code"]), str(reply["guest"]), str(reply["host"])])
+		return
+	if _reconnecting and int(reply["slot"]) != my_slot:
+		_give_up_reconnect()
 		return
 	my_slot = int(reply["slot"])
 	my_secret = reply["secret"]
@@ -652,6 +745,10 @@ func _on_peer_authentication_failed(id: int) -> void:
 	if role == "host" and registry != null:
 		_refused_peers.erase(id)
 		_auth_counts.erase(id)
+		if _rejoin_peers.has(id):   # revenu avec son secret mais poignée de main inachevée : il peut réessayer
+			_rejoin_peers.erase(id)
+			registry.call("peer_lost", id, int(match_server.get("tick")) if is_instance_valid(match_server) else 0)
+			return
 		var slot := int(registry.call("slot_of_peer", id))
 		if slot > 0 and not lobby.has(slot):
 			_forget_slot(slot)
@@ -673,6 +770,11 @@ func _on_peer_connected(id: int) -> void:
 			_pending_heroes.erase(slot)
 			peer_joined.emit(slot)
 			_broadcast_lobby()
+		elif slot > 0 and state == State.RUNNING and _rejoin_peers.has(id):
+			_resume_guest(id, slot)
+	elif role == "guest" and id == 1 and _reconnecting:
+		_reconnecting = false
+		_awaiting_resume = true   # l'image complète de l'hôte arrive (_rpc_resume)
 	elif role == "guest" and id == 1 and state == State.JOINING:
 		_set_state(State.LOBBY)
 		accepted.emit(my_slot)
@@ -688,8 +790,10 @@ func _on_peer_disconnected(id: int) -> void:
 		return
 	if state == State.RUNNING:
 		var tick := int(match_server.get("tick")) if is_instance_valid(match_server) else 0
-		registry.call("peer_lost", id, tick)   # emplacement gardé `reconnect_grace_s` (reconnexion : J3)
+		registry.call("peer_lost", id, tick)   # emplacement gardé `reconnect_grace_s` (reconnexion, E26)
+		_rejoin_peers.erase(id)
 		_set_absent(slot, true)   # ADR-0015 §10 : immobile ET invulnérable pendant le délai de grâce
+		(multiplayer as SceneMultiplayer).refuse_new_connections = false   # seul un retour avec secret sera admis
 		peer_left.emit(slot, "disconnected")
 		return
 	_forget_slot(slot)
@@ -698,14 +802,150 @@ func _on_peer_disconnected(id: int) -> void:
 
 
 func _on_connection_failed() -> void:
+	if role == "guest" and _reconnecting:
+		return   # essai suivant dans `reconnect_retry_s` (_process)
 	if role == "guest":
 		failed.emit("connect_failed")
 		_drop_to_menu("connect_failed")
 
 
 func _on_server_disconnected() -> void:
-	if role == "guest":
+	if role != "guest":
+		return
+	if state == State.RUNNING and my_secret.size() > 0 and _join_text != "" and not _reconnecting:
+		_begin_reconnect()   # coupure : on revient dans le délai de grâce (E26) ; l'hôte parti exprès a dit « host_left »
+		return
+	if not _reconnecting:
+		_host_left()
+
+
+# --- Reconnexion (plan multijoueur E26) ------------------------------------------------------------
+
+## Invité : liaison perdue en partie. L'arène reste ; un essai toutes les `reconnect_retry_s` jusqu'à la fin du délai de
+## grâce (`reconnect_grace_s`), puis fin comme si l'hôte était parti (gains de la dernière vague gardés).
+func _begin_reconnect(first_try_ms := -1) -> void:
+	var now := Time.get_ticks_msec()
+	_reconnecting = true
+	_awaiting_resume = false
+	_reconnect_deadline_ms = now + int(float(config.get("reconnect_grace_s", 60.0)) * 1000.0)
+	_reconnect_next_ms = now + (first_try_ms if first_try_ms >= 0 else _retry_ms())
+	reconnect_changed.emit(true)
+	if is_inside_tree() and get_tree().root.get_node_or_null(^"ReconnectOverlay") == null:
+		var overlay: Node = ReconnectOverlay.new()
+		overlay.set("session", self)
+		get_tree().root.add_child.call_deferred(overlay)
+
+
+func _retry_ms() -> int:
+	return int(float(config.get("reconnect_retry_s", 2.0)) * 1000.0)
+
+
+## Secondes restantes avant d'abandonner la reconnexion (0 hors reconnexion) : pour l'écran « Connexion perdue ».
+func reconnect_seconds_left() -> float:
+	if not (_reconnecting or _awaiting_resume):
+		return 0.0
+	return maxf(float(_reconnect_deadline_ms - Time.get_ticks_msec()) / 1000.0, 0.0)
+
+
+## Vrai pendant une reconnexion (liaison perdue, ou retrouvée sans l'image de l'hôte).
+func is_reconnecting() -> bool:
+	return _reconnecting or _awaiting_resume
+
+
+## Debug et harnais (`--net-cut=T:D`, `run_two.sh reconnect`) : l'invité coupe sa liaison pendant `seconds` s, puis
+## revient avec son secret.
+func simulate_cut(seconds: float) -> void:
+	if role != "guest" or state != State.RUNNING or _reconnecting:
+		return
+	_begin_reconnect(int(seconds * 1000.0))
+	if _peer != null:
+		_peer.close()
+
+
+func _poll_reconnect(now: int) -> void:
+	if not _reconnecting and not _awaiting_resume:
+		return
+	if now >= _reconnect_deadline_ms:
+		_give_up_reconnect()
+		return
+	if not _reconnecting or now < _reconnect_next_ms:
+		return
+	_reconnect_next_ms = now + _retry_ms()
+	if _peer != null and _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTING:
+		return   # essai en cours
+	var target := DirectLobby.parse_target(_join_text, int(config.get("port", 24680)))
+	var peer: MultiplayerPeer = transport.call("make_client_peer", target) if bool(target["ok"]) else null
+	if peer == null:
+		return
+	if _peer != null:
+		_peer.close()
+	_peer = peer
+	(multiplayer as SceneMultiplayer).multiplayer_peer = peer   # mêmes signaux, même rappel d'authentification
+
+
+## Invité : abandonne la reconnexion (« Quitter » de l'écran « Connexion perdue ») : gains gardés, retour au menu.
+func give_up_reconnect() -> void:
+	if is_reconnecting():
+		_give_up_reconnect()
+
+
+func _give_up_reconnect() -> void:
+	_reconnecting = false
+	_awaiting_resume = false
+	reconnect_changed.emit(false)
+	_host_left()
+
+
+## Hôte : le joueur de `slot` revient (pair `pid`) : héros rendu, tampon d'entrées neuf, image complète des entités,
+## son état (portefeuille, relances, forge, niveau) et ses offres en attente renvoyés.
+func _resume_guest(pid: int, slot: int) -> void:
+	_rejoin_peers.erase(pid)
+	var rx := InputChannel.Receiver.new()
+	rx.buffer_ticks = int(config.get("jitter_buffer_ticks", 3))
+	_receivers[slot] = rx
+	_holds.erase(slot)
+	_depth.erase(slot)
+	_set_absent(slot, false)
+	transport.call("configure_connection", _peer, pid, config, false)
+	var tick := int(match_server.get("tick")) if is_instance_valid(match_server) else 0
+	var image: Array = _replicator.call("full_image", tick) if _replicator != null else []
+	_rpc_resume.rpc_id(pid, {"tick": tick, "image": image})
+	_slot_states.erase(slot)   # renvoyé au prochain envoi d'état
+	if is_instance_valid(match_server) and match_server.has_method("offer_queue"):
+		for offer_id: int in match_server.call("offer_queue", slot):
+			_on_offer_reserved(slot, offer_id)
+	(multiplayer as SceneMultiplayer).refuse_new_connections = not bool(registry.call("awaiting_rejoin"))
+	peer_joined.emit(slot)
+
+
+## Hôte → invité revenu (E26) : image complète des entités ; ses répliques sont reconstruites et son héros prédit se
+## recale sur le prochain accusé.
+@rpc("authority", "call_remote", "reliable")
+func _rpc_resume(info: Dictionary) -> void:
+	if role != "guest" or state != State.RUNNING or not _awaiting_resume or _world == null \
+			or not (info.get("tick") is int and info.get("image") is Array):
+		return
+	_awaiting_resume = false
+	_world.call("reset_entities")
+	_world.call("on_events", int(info["tick"]), PackedByteArray(), info["image"])
+	transport.call("configure_connection", _peer, 1, config, false)
+	if is_instance_valid(_local_hero):
+		var pred: Variant = _local_hero.get("prediction")
+		if pred is RefCounted:
+			(pred as RefCounted).set("_aligned", false)   # premier accusé : recalage voulu (comme au départ)
+	reconnect_changed.emit(false)
+
+
+## Invité : l'hôte est parti (départ, plantage, coupure). En partie, ses gains de méta jusqu'à la dernière vague sont
+## gardés (défaite, E27, Q7 A) ; retour au menu avec le bilan (vague, éliminations, PM gagnés).
+func _host_left() -> void:
+	if state != State.RUNNING:
 		_drop_to_menu("host_left")
+		return
+	var run: Dictionary = _guest_server.call("meta_run", my_slot) if is_instance_valid(_guest_server) \
+		and _guest_server.has_method("meta_run") else {}
+	var report := _record_guest("lost", run)
+	_drop_to_menu("host_left", [int(run.get("wave", 0)), int(run.get("kills", 0)), int(report.get("pm_gained", 0))])
 
 
 ## Héros de l'emplacement `slot` (chez l'hôte) marqué coupé ou non : invulnérable pendant le délai de grâce.
@@ -721,16 +961,121 @@ func _set_absent(slot: int, absent: bool) -> void:
 func _forget_slot(slot: int) -> void:
 	registry.call("release", slot)
 	lobby.erase(slot)
+	lobby_ready.erase(slot)
 	_pending_heroes.erase(slot)
 	_receivers.erase(slot)
 	_ready_slots.erase(slot)
 	_broadcast_lobby()
 
 
+# --- Gains de méta en réseau (plan multijoueur E27) ---------------------------------------------------
+
+func _profile() -> Object:
+	if profile_sink != null:
+		return profile_sink
+	return get_tree().root.get_node_or_null("ProfileService") if is_inside_tree() else null
+
+
+func _begin_multi() -> void:
+	var prof := _profile()
+	if prof != null:
+		prof.call("begin_multi", "%d@%s" % [int(setup.get("seed", 0)), Time.get_datetime_string_from_system(true)])
+	_noted_run = {}
+
+
+func _note_progress(run: Dictionary) -> void:
+	var prof := _profile()
+	if prof == null or run.is_empty() or run == _noted_run:
+		return
+	_noted_run = run.duplicate()
+	prof.call("note_multi_progress", run)
+
+
+## Invité : fin de partie pour CE joueur ; mesures de l'hôte (`run`) complétées par celles du serveur local.
+func _record_guest(result: String, run: Dictionary) -> Dictionary:
+	var prof := _profile()
+	if prof == null:
+		return {}
+	var full: Dictionary = _guest_server.call("meta_run", my_slot) if is_instance_valid(_guest_server) \
+		and _guest_server.has_method("meta_run") else {}
+	full.merge(run, true)
+	return prof.call("record_multi", result, full)
+
+
 # --- Salon et démarrage ---------------------------------------------------------------------------
 
 func _lobby_info() -> Dictionary:
-	return {"players": lobby_players(), "max": int(config.get("max_players", 4))}
+	var ready: Array = []
+	for slot: int in lobby_ready:
+		if bool(lobby_ready[slot]) and lobby.has(slot):
+			ready.append(slot)
+	ready.sort()
+	return {"players": lobby_players(), "max": int(config.get("max_players", 4)), "ready": ready,
+		"mode": str(lobby_options.get("mode", "tranche")), "difficulty": str(lobby_options.get("difficulty", "normal"))}
+
+
+## Salon (plan multijoueur E23) : héros choisi par CE joueur (« fantassin », « breche »…). Un même héros peut être pris
+## par plusieurs joueurs en PVE (GDD Multijoueur PVE, règle 1). Hôte : appliqué et diffusé ; invité : demandé à l'hôte,
+## qui le diffuse. Renvoie faux hors salon ou pour un héros inconnu.
+func choose_hero(hero_id: String) -> bool:
+	if not Roster.IDS.has(hero_id):
+		return false
+	if role == "host" and state == State.HOSTING:
+		lobby[SlotRegistry.HOST_SLOT] = {"hero_id": hero_id}
+		_broadcast_lobby()
+		return true
+	if role == "guest" and state == State.LOBBY and lobby.has(my_slot):
+		_send_choice(hero_id, bool(my_choice()["ready"]))
+		return true
+	return false
+
+
+## Salon, invité : « prêt » ou non (l'hôte lance quand tous ses invités le sont, `all_guests_ready`).
+func set_ready(ready: bool) -> bool:
+	if role != "guest" or state != State.LOBBY or not lobby.has(my_slot):
+		return false
+	_send_choice(str(my_choice()["hero_id"]), ready)
+	return true
+
+
+## Salon : héros et « prêt » de CE poste ({"hero_id", "ready"}). L'invité voit son dernier choix envoyé, même avant que
+## l'hôte l'ait diffusé (deux appuis rapides ne s'annulent pas).
+func my_choice() -> Dictionary:
+	var slot := SlotRegistry.HOST_SLOT if role == "host" else my_slot
+	var listed := {"hero_id": str((lobby.get(slot, {}) as Dictionary).get("hero_id", _settings_hero())),
+		"ready": is_ready(slot)}
+	if role == "guest" and not _my_choice.is_empty():
+		return _my_choice.duplicate()
+	return listed
+
+
+func _send_choice(hero_id: String, ready: bool) -> void:
+	_my_choice = {"hero_id": hero_id, "ready": ready}
+	_rpc_lobby_choice.rpc_id(1, hero_id, ready)
+
+
+## Vrai si le joueur de `slot` est prêt (l'hôte l'est toujours : c'est lui qui lance).
+func is_ready(slot: int) -> bool:
+	return slot == SlotRegistry.HOST_SLOT or bool(lobby_ready.get(slot, false))
+
+
+## Salon, hôte : vrai si tous les invités du salon sont prêts (vrai sans invité : l'hôte peut lancer seul).
+func all_guests_ready() -> bool:
+	for slot: int in lobby:
+		if not is_ready(slot):
+			return false
+	return true
+
+
+## Salon, hôte : mode (« tranche », « complete ») et difficulté (`arena_waves.json > difficulties`) de la partie, montrés
+## aux invités. Renvoie faux hors salon de l'hôte ou pour une valeur inconnue.
+func set_lobby_options(mode: String, difficulty: String) -> bool:
+	if role != "host" or state != State.HOSTING or not LaunchModel.MODES.has(mode) \
+			or not DifficultyRules.ids(GameData.get_domain("arena_waves")).has(difficulty):
+		return false
+	lobby_options = {"mode": mode, "difficulty": difficulty}
+	_broadcast_lobby()
+	return true
 
 
 func _broadcast_lobby() -> void:
@@ -862,6 +1207,11 @@ func _process(_delta: float) -> void:
 			p.poll()
 	var now := Time.get_ticks_msec()
 	_poll_loading(now)
+	_poll_reconnect(now)
+	if _upnp != null and bool(_upnp.call("poll")):
+		nat_status = str(_upnp.get("status"))
+		public_address = str(_upnp.get("public_address"))
+		lobby_changed.emit()
 	_tick_stats(now)
 	if role == "host" and state == State.LOADING and not _host_launched:
 		var kicked := false
@@ -919,6 +1269,8 @@ func attach_match(server: Node) -> void:
 	if settings != null:
 		settings.set("players", match_players(kept, SlotRegistry.HOST_SLOT))
 	server.set_meta(&"online_match", true)   # écran de fin : « Rejouer » ramène à l'accueil (hud.gd > replay_target)
+	_begin_multi()
+	server.set("multi_profile", _profile())   # gains de méta de l'hôte appliqués à la fin, avant l'écran de fin (E27)
 	for slot: int in registry.call("guest_slots"):
 		var pid := int(registry.call("peer_of", slot))
 		transport.call("configure_connection", _peer, pid, config, false)   # partie lancée : délais normaux
@@ -965,6 +1317,8 @@ func attach_arena(_arena: Node, heroes: Array, local_hero: Node3D) -> void:
 		_world.set("events_mirror", mirror)
 	if is_instance_valid(server):
 		server.set("remote", self)   # offres choisies ici, validées et appliquées par l'hôte (E16a)
+	_guest_server = server
+	_begin_multi()
 	# Scènes répliquées chargées et montrées une fois AVANT « prêt » : pas de gel au premier ennemi d'un genre
 	var world := _world
 	await _world.call("prewarm")
@@ -981,7 +1335,9 @@ func _on_match_ended(outcome: int, result: String, reason: String) -> void:
 	for slot: int in registry.call("guest_slots"):
 		var pid := int(registry.call("peer_of", slot))
 		if multiplayer.get_peers().has(pid):
-			_rpc_ended.rpc_id(pid, {"outcome": outcome, "result": result, "reason": reason})
+			var run: Dictionary = match_server.call("meta_run", slot) if is_instance_valid(match_server) \
+				and match_server.has_method("meta_run") else {}
+			_rpc_ended.rpc_id(pid, {"outcome": outcome, "result": result, "reason": reason, "run": run})
 	leave()   # la partie réseau est finie : « Rejouer » ramène à l'accueil
 
 
@@ -1024,11 +1380,15 @@ func _host_tick() -> void:
 			_receivers.erase(slot)
 			match_server.call("leave", slot)   # délai de grâce dépassé : parti
 			peer_left.emit(slot, "timeout")
+		if not bool(registry.call("awaiting_rejoin")):
+			(multiplayer as SceneMultiplayer).refuse_new_connections = true
 	var period := TICKS_PER_SECOND / maxi(snapshot_hz, 1)
 	if period > 0 and tick % period == 0:
 		_send_world(tick)
 	if tick % SLOT_STATE_EVERY == 0:
 		_send_slot_states()
+		if match_server.has_method("wave_run") and int(match_server.get("run_stats").get("wave")) > 1:
+			_note_progress(match_server.call("wave_run", SlotRegistry.HOST_SLOT))
 
 
 ## Hôte, un tick, un invité : trames de son tampon `rx` à donner à son héros et ce que fait le héros. Pour un héros
@@ -1186,7 +1546,7 @@ func _send_world(tick: int) -> void:
 
 ## Trame du héros local (signal `replica_frame`, une par tick) : envoyée à l'hôte (celle du bot si `bot`).
 func _on_local_frame(frame: RefCounted) -> void:
-	if role != "guest" or state != State.RUNNING or _sender == null:
+	if role != "guest" or state != State.RUNNING or _sender == null or _reconnecting or _awaiting_resume:
 		return
 	# Héros prédit (E19) : la trame reçue est celle qu'il vient de simuler (celle du bot si `bot`), envoyée telle quelle
 	var predicted := is_instance_valid(_local_hero) and bool(_local_hero.get("predicted"))
@@ -1240,7 +1600,29 @@ func _rpc_lobby(info: Dictionary) -> void:
 		if slot >= 1 and slot <= max_players and Roster.IDS.has(str(p["hero_id"])) and next.size() < max_players:
 			next[slot] = {"hero_id": str(p["hero_id"])}
 	lobby = next
+	var ready := {}
+	if info.get("ready") is Array:
+		for slot: Variant in info["ready"]:
+			if slot is int and next.has(slot):
+				ready[slot] = true
+	lobby_ready = ready
+	var mode: Variant = info.get("mode")
+	var difficulty: Variant = info.get("difficulty")
+	if mode is String and LaunchModel.MODES.has(mode) and difficulty is String \
+			and DifficultyRules.ids(GameData.get_domain("arena_waves")).has(difficulty):
+		lobby_options = {"mode": mode, "difficulty": difficulty}
 	lobby_changed.emit()
+
+
+## Invité → hôte (salon, E23) : héros choisi et « prêt ». Héros inconnu ou hors salon : ignoré.
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_lobby_choice(hero_id: String, ready: bool) -> void:
+	var slot := _verified_slot("reliable")
+	if slot < 1 or state != State.HOSTING or not lobby.has(slot) or not Roster.IDS.has(hero_id):
+		return
+	lobby[slot] = {"hero_id": hero_id}
+	lobby_ready[slot] = ready
+	_broadcast_lobby()
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1387,8 +1769,10 @@ func _rpc_offer(info: Dictionary) -> void:
 	if not is_instance_valid(server):
 		return
 	var offers: RefCounted = server.get("offers")
+	var known := bool(offers.call("has_offer", int(info["id"])))   # renvoyée après une reconnexion (E26) : déjà en file
 	offers.call("adopt", int(info["id"]), my_slot, info["items"], bool(info.get("boss", false)), int(info.get("level", 0)))
-	server.emit_signal("offer_reserved", my_slot, int(info["id"]))
+	if not known:
+		server.emit_signal("offer_reserved", my_slot, int(info["id"]))
 
 
 ## Hôte → invité : niveau et XP de son héros (barre d'XP).
@@ -1396,6 +1780,8 @@ func _rpc_offer(info: Dictionary) -> void:
 func _rpc_slot(info: Dictionary) -> void:
 	if role == "guest" and _world != null:
 		_world.call("apply_slot_state", my_slot, info)
+		if info.get("run") is Dictionary:
+			_note_progress(info["run"])   # gains de méta de ce joueur, notés à chaque fin de vague (E27)
 		if info.get("motion") is Dictionary and is_instance_valid(_local_hero) and bool(_local_hero.get("predicted")):
 			_local_hero.set("net_motion_stats", _motion_from(info["motion"]))
 		var mirror: Variant = _world.get("events_mirror")
@@ -1529,7 +1915,11 @@ func _rpc_bye() -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_closed(code: String) -> void:
-	if role == "guest":
+	if role != "guest":
+		return
+	if code == "host_left":
+		_host_left()
+	else:
 		_drop_to_menu(code)
 
 
@@ -1541,7 +1931,11 @@ func _rpc_ended(info: Dictionary) -> void:
 	if _world == null or not (info.get("outcome") is int and info.get("result") is String):
 		_drop_to_menu("match_over", [str(info.get("result", ""))])
 		return
-	_world.call("end", int(info["outcome"]), str(info["result"]), str(info.get("reason", "")))
+	# Gains de méta de ce joueur AVANT l'écran de fin (il les affiche). L'hôte qui abandonne n'est pas un abandon de
+	# l'invité : ses gains sont gardés (défaite), plan multijoueur E27, Q7 A.
+	var result := str(info["result"])
+	_record_guest("lost" if result == "abandoned" else result, info.get("run") if info.get("run") is Dictionary else {})
+	_world.call("end", int(info["outcome"]), result, str(info.get("reason", "")))
 	notice = {}
 	_expect_arena = false   # l'écran de fin reste : la session se ferme sans changer de scène
 	leave()

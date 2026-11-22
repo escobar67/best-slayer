@@ -63,6 +63,8 @@ var _boss_window := false
 var _boss_parents := {}
 var _downs_key := []
 var _downs_tick := -1000
+## Dernière liste « équipe » envoyée (E_TEAM : niveau et offres en attente de chaque héros).
+var _team_key := []
 var _gates: Array[Node] = []
 var _xf := PackedByteArray()
 ## Décor de boss non reproductible (maillage inconnu) : compté, pas envoyé.
@@ -350,51 +352,92 @@ func _announce() -> void:
 			continue
 		if e["kind"] == "deco":
 			e["id"] = ids.take()
-		var id := int(e["id"])
-		var pos := (n as Node3D).global_position
-		match str(e["kind"]):
-			"enemy":
-				_events.append([EventBatch.E_ENEMY, id, int(e["scene"]), pos, float(n.get("max_health")),
-					bool(n.get("is_elite")), str(n.get("affix")), str(n.get("affix2")), float(n.get("health_multiplier"))])
-			"shot":
-				_events.append(shot_event(id, n))
-				e["last"] = [bool(n.get("reflected"))]
-			"gem":
-				_events.append([EventBatch.E_GEM, id, pos, int(n.get("value"))])
-			"loot":
-				_events.append([EventBatch.E_LOOT, id, pos, str(n.get("resource")), int(n.get("value")), int(n.get("slot"))])
-			"hazard":
-				_events.append([EventBatch.E_HAZARD, id, pos, float(n.get("radius")), float(n.get("warn_time")),
-					float(n.get("duration")), float(n.get("burst_damage")) > 0.0, n.get("color"), float(n.get("active_alpha")),
-					float(n.get("_t")), str(n.get("sound"))])
-			"egg":
-				var visual: Variant = n.get("_visual")
-				var vdesc := WorldProps.describe(visual) if visual is Node else {}
-				_events.append([EventBatch.E_EGG, id, pos, float(n.get("box_size")), float(n.get("radius")),
-					float(n.get("hatch_time")), float(n.get("_age")), vdesc if not vdesc.is_empty() else {"m": ["none"]}])
-			"poi":
-				var pk := str(POI_BY_PROMPT.get(str(n.get("prompt_method")), ""))
-				if pk == "":
-					e["kind"] = "skipped"
-				else:
-					_events.append([EventBatch.E_POI, id, pos, str(n.get("title")).left(64), pk, n.get("accent"),
-						bool(n.get("pedestal"))])
-			"marker":
-				e["last"] = marker_state(n)
-				_events.append([EventBatch.E_MARKER, id, pos, n.get("color"), float(n.get("radius")), e["last"][0],
-					e["last"][1]])
-			"deco":
-				var desc := WorldProps.describe(n) if id > 0 else {}
-				if desc.is_empty():
-					if id > 0:
-						ids.release(id)
-						e["id"] = 0
-					skipped_decor += 1   # jamais annoncé : ni mise à jour ni retrait
-					e["kind"] = "skipped"
-				else:
+		var ev := _creation_event(e, n)
+		if ev.is_empty():
+			if e["kind"] == "deco":
+				if int(e["id"]) > 0:
+					ids.release(int(e["id"]))
+					e["id"] = 0
+				skipped_decor += 1   # jamais annoncé : ni mise à jour ni retrait
+			e["kind"] = "skipped"
+		else:
+			_events.append(ev)
+			match str(e["kind"]):
+				"shot":
+					e["last"] = [bool(n.get("reflected"))]
+				"marker":
+					e["last"] = marker_state(n)
+				"deco":
 					e["last"] = WorldProps.state_of(n as Node3D)
-					_events.append([EventBatch.E_DECO, id, desc, (n as Node3D).global_transform, (n as Node3D).visible])
 		e["announced"] = true
+
+
+## Événement de création de l'entité `e` (nœud `n`) avec son état ACTUEL ; [] si elle ne se décrit pas (décor non
+## reproductible, point d'intérêt inconnu). Sert à l'annonce et à l'image complète d'une reconnexion (E26).
+func _creation_event(e: Dictionary, n: Node) -> Array:
+	var id := int(e["id"])
+	var pos := (n as Node3D).global_position
+	match str(e["kind"]):
+		"enemy":
+			return [EventBatch.E_ENEMY, id, int(e["scene"]), pos, float(n.get("max_health")), bool(n.get("is_elite")),
+				str(n.get("affix")), str(n.get("affix2")), float(n.get("health_multiplier"))]
+		"shot":
+			return shot_event(id, n)
+		"gem":
+			return [EventBatch.E_GEM, id, pos, int(n.get("value"))]
+		"loot":
+			return [EventBatch.E_LOOT, id, pos, str(n.get("resource")), int(n.get("value")), int(n.get("slot"))]
+		"hazard":
+			return [EventBatch.E_HAZARD, id, pos, float(n.get("radius")), float(n.get("warn_time")),
+				float(n.get("duration")), float(n.get("burst_damage")) > 0.0, n.get("color"), float(n.get("active_alpha")),
+				float(n.get("_t")), str(n.get("sound"))]
+		"egg":
+			var visual: Variant = n.get("_visual")
+			var vdesc := WorldProps.describe(visual) if visual is Node else {}
+			return [EventBatch.E_EGG, id, pos, float(n.get("box_size")), float(n.get("radius")), float(n.get("hatch_time")),
+				float(n.get("_age")), vdesc if not vdesc.is_empty() else {"m": ["none"]}]
+		"poi":
+			var pk := str(POI_BY_PROMPT.get(str(n.get("prompt_method")), ""))
+			if pk == "":
+				return []
+			return [EventBatch.E_POI, id, pos, str(n.get("title")).left(64), pk, n.get("accent"), bool(n.get("pedestal"))]
+		"marker":
+			var ms := marker_state(n)
+			return [EventBatch.E_MARKER, id, pos, n.get("color"), float(n.get("radius")), ms[0], ms[1]]
+		"deco":
+			var desc := WorldProps.describe(n) if id > 0 else {}
+			if desc.is_empty():
+				return []
+			return [EventBatch.E_DECO, id, desc, (n as Node3D).global_transform, (n as Node3D).visible]
+	return []
+
+
+## Image complète pour un invité qui se reconnecte (plan multijoueur E26) : une création par entité déjà annoncée, avec
+## son état actuel (boss : état d'attaque), puis l'état de la partie, les héros à terre et l'équipe. Ne change rien
+## aux envois des autres invités.
+func full_image(tick: int) -> Array:
+	var out: Array = []
+	for key: int in _order:
+		var e: Dictionary = _entries[key]
+		var n: Node = e["node"]
+		if not bool(e["announced"]) or e["kind"] == "skipped" or int(e["id"]) <= 0 or not is_instance_valid(n) \
+				or not n.is_inside_tree():
+			continue
+		if e["kind"] == "enemy" and bool(n.get("is_dead")):
+			continue   # mort : son retrait suit, rien à montrer
+		var ev := _creation_event(e, n)
+		if ev.is_empty():
+			continue
+		out.append(ev)
+		if e["kind"] == "enemy" and bool(e["boss"]) and (e["last"] as Array).size() == 2:
+			out.append([EventBatch.E_BOSS, int(e["id"]), int(e["last"][0]), str(e["last"][1]), float(n.get("_windup"))])
+	if _status.size() == 5:
+		out.append([EventBatch.E_STATUS, tick, _status[0], _status[1], _status[2], _status[3], _status[4]])
+	if server != null and server.has_method("downed"):
+		out.append([EventBatch.E_DOWNS, server.call("downed")])
+	if not _team_key.is_empty():
+		out.append([EventBatch.E_TEAM, _team_key])
+	return out
 
 
 static func shot_event(id: int, n: Node) -> Array:
@@ -442,6 +485,16 @@ func _watch_changes(tick: int) -> void:
 			_downs_key = key
 			_downs_tick = tick
 			_events.append([EventBatch.E_DOWNS, downs])
+	if server.has_method("team_info"):
+		var team: Dictionary = server.call("team_info")
+		var slots: Array = team.keys()
+		slots.sort()
+		var list := []
+		for slot: int in slots:
+			list.append([slot, int(team[slot]["level"]), int(team[slot]["offers"])])
+		if list != _team_key:
+			_team_key = list
+			_events.append([EventBatch.E_TEAM, list])
 	var wm := root.get_node_or_null("WaveManager") if is_instance_valid(root) else null
 	var streak: Variant = server.get("streak")
 	var status := [int(server.get("phase")), int(wm.get("current_wave")) if wm != null else 0,

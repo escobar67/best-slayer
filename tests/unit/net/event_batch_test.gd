@@ -81,6 +81,18 @@ func test_decor_hazard_egg_marker_and_downs_events_are_validated() -> void:
 		"pos": Vector3.ZERO}]])).is_false()
 
 
+func test_team_event_carries_small_integers_only() -> void:
+	# Portraits des alliés (E22) : [emplacement, niveau, offres en attente] par héros, entiers bornés
+	assert_bool(EventBatch.valid([EventBatch.E_TEAM, [[1, 4, 0], [2, 3, 2]]])).is_true()
+	assert_bool(EventBatch.valid([EventBatch.E_TEAM, []])).is_true()
+	assert_bool(EventBatch.valid([EventBatch.E_TEAM, [[2, "3", 0]]])).is_false()
+	assert_bool(EventBatch.valid([EventBatch.E_TEAM, [[0, 3, 0]]])).is_false()
+	assert_bool(EventBatch.valid([EventBatch.E_TEAM, [[2, 3, 500]]])).is_false()
+	assert_bool(EventBatch.valid([EventBatch.E_TEAM, [[2, 3]]])).is_false()
+	assert_bool(EventBatch.valid([EventBatch.E_TEAM, [[1, 1, 0], [2, 1, 0], [3, 1, 0], [4, 1, 0], [5, 1, 0], [6, 1, 0],
+		[7, 1, 0], [8, 1, 0], [1, 1, 0]]])).is_false()
+
+
 func test_hit_targets_cover_every_network_id_and_hero_slots() -> void:
 	# Arrange : une partie longue dépasse l'identifiant 32 767 (≈ 20 identifiants par seconde, 30 min)
 	var out := PackedByteArray()

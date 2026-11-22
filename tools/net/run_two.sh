@@ -4,7 +4,7 @@
 # Les deux jouent avec le bot scripté (--bot) ; la sonde du jeu (src/net/net_probe.gd) écrit des lignes « NETPROBE »
 # que ce script compare. Une seule commande, un verdict : « OK » (code 0) ou « ÉCHEC : motif » (code 1).
 #
-# Usage : tools/net/run_two.sh connect|match|predict <secondes> [--guest-data-version=N] [--guest-hero=ID] [--burst]
+# Usage : tools/net/run_two.sh connect|match|predict|reconnect <secondes> [--guest-data-version=N] [--guest-hero=ID] [--burst]
 #   connect 10                          OK si l'invité est accepté, que la partie démarre et que les deux postes voient
 #                                       les mêmes héros (même liste, mêmes positions aux mêmes ticks, héros de l'invité
 #                                       qui bouge chez l'hôte d'après SES entrées)
@@ -20,14 +20,17 @@
 #                                       par minute
 #   predict 60 --guest-hero=breche      même mesure avec un autre héros chez l'invité (fantassin, breche, severe, demain_9)
 #   predict 60 --burst                  pertes EN RAFALES de 3 à 8 messages (Gilbert-Elliott, 2 % en moyenne)
+#   reconnect 40                        comme « match », l'invité coupe sa liaison 12 s après le départ pendant 6 s puis
+#                                       revient avec son secret (E26) : même emplacement, empreintes identiques après
 # Variables : GODOT (exécutable, « godot » par défaut), NET_PORT (port, tiré entre 24000 et 25999 sinon).
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GODOT="${GODOT:-godot}"
 SCENARIO="${1:-connect}"
 SECONDS_RUN="${2:-10}"
-if [ "$SCENARIO" != "connect" ] && [ "$SCENARIO" != "match" ] && [ "$SCENARIO" != "predict" ]; then
-	echo "Scénario inconnu : $SCENARIO (« connect », « match » ou « predict »)"; exit 2
+if [ "$SCENARIO" != "connect" ] && [ "$SCENARIO" != "match" ] && [ "$SCENARIO" != "predict" ] \
+		&& [ "$SCENARIO" != "reconnect" ]; then
+	echo "Scénario inconnu : $SCENARIO (« connect », « match », « predict » ou « reconnect »)"; exit 2
 fi
 HOST_EXTRA=""; VERDICT_EXTRA=""; GUEST_HERO="breche"; LINK=""
 if [ "$SCENARIO" = "match" ]; then HOST_EXTRA="--net-stress=60 --net-boss=contremaitre"; VERDICT_EXTRA="--match"; fi
@@ -39,6 +42,9 @@ PORT="${NET_PORT:-$((24000 + RANDOM % 2000))}"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/bs-net-XXXXXX")"
 LIMIT=$((SECONDS_RUN + 120))
 GUEST_ARGS=""
+if [ "$SCENARIO" = "reconnect" ]; then
+	HOST_EXTRA="--net-stress=30"; VERDICT_EXTRA="--match --reconnect"; GUEST_ARGS="--net-cut=12:6"
+fi
 for EXTRA in "${@:3}"; do
 	case "$EXTRA" in
 		--guest-data-version=*) GUEST_ARGS="$GUEST_ARGS --net-fake-data-version=${EXTRA#--guest-data-version=}";;
