@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-22 (Claude, session planifiée, branche `claude/2026-11-22-graphismes-impacts-lumiere`) : **graphismes, 1re passe**
+  (priorité de Juan David : « niveau LoL »). Impacts des coups des héros : éclat en étoile, entaille en croissant,
+  onde brisée, lumière brève, à la couleur du héros ou du type de dégâts (`src/vfx/hit_impact.gd`,
+  `assets/shaders/fx_hit_impact.gdshader`, `feedback_service.gd` > `_impact`, `feedback.json` > `impact`). Rendu « peint »
+  de la Cour (`arena_look.gd`, `arena_layout.json` > `lighting_peint`) : ambiance plus sombre et bleutée, sol mouillé
+  qui reflète, pierre assombrie, bougies plus fortes, contre-jour qui suit la caméra, lumière qui accompagne le héros,
+  vignette ; SSIL, SSR, brouillard volumétrique léger et ombres douces en qualité haute. Options vidéo « Rendu »
+  (Classique = avant le 22/11 / Peint) et « Qualité des effets » (bas / moyen / haut) ; SSAO et glow des options
+  s'appliquent enfin dans l'arène. `data_version` 30. Captures `production/qa/evidence/gfx-*-2026-11-22.png`
+  (`tools/qa/capture_graphismes.gd`, Forward+ logiciel via Vulkan lavapipe). Hub non touché.
 - 2026-11-22 nuit (Claude, branche `claude/2026-11-22-reseau-fondations`, non commitée) : **coop en réseau E08-E11 du plan multijoueur** — `assets/data/net.json` (données v29), `src/net/` (registre des emplacements + secret 128 bits Crypto, poignée de main versionnée avant tout RPC, transports hors ligne / ENet / en mémoire, salon par IP, canal d'entrées 3 trames, état des héros provisoire, session avec démarrage synchronisé, chargement en arrière-plan, limites de débit), invité en réplique (`wave_manager.gd > _start_replica`, `player.gd > replica`), boutons provisoires de l'accueil (`net_lobby_panel.gd`), arguments `-- --net=host|join:IP --bot`, harnais `tools/net/run_two.sh` / `run_bots.sh` (OK, échec vu sur une autre data_version) ; l'invité voit l'arène et les héros, PAS les ennemis (E12-E13 ensuite) ; ciblée 240+ cas verts, test d'or inchangé ; captures `production/qa/evidence/net-*-2026-11-22.png` ; relecture sécurité traitée (SEC-001 à 007, M5, M6, faibles : places rendues, entrées seulement en partie, bonjours limités, plafond du démarrage, `ready_timeout_s` 45, héros d'un invité coupé invulnérable, « Rejouer » d'une coop réseau → accueil ; notes dans ADR-0016).
 - 2026-11-22 soir (Claude, branche `claude/2026-11-22-boss-coop`, non commitée) : **boss en coop équilibrés par les données** — `bosses.json > coop` `k` = `s` = 1,35 (1,0 avant) : le boss ne vise qu'un héros (B4 non codé) et les autres frappent plus, donc durée et étourdissements en coop N = 2 à 4 = ×1,01 le solo (`tests/balance/boss_ttk_test.gd`, vus échouer à 1,0 : ×0,80 à 0,86) ; données v28 ; B4-B6 « non codé, bloqué : demande d'autorisation de modifier le code des boss » (changement minimal décrit dans le GDD Multijoueur PVE, « Boss en coop »). Revenir vers 1,0 quand B4 sera codé.
 - 2026-11-22 (Claude, branche `claude/2026-11-22-equilibrage-coop`, non commitée) : **lot d'équilibrage coop et solo** (décisions Q1 A, Q2 A, Q3 A ; GDD Multijoueur PVE A6, recommandations 1, 3-10, 12, 13) — modèle `tests/balance/balance_model.gd` (Failles, Autels, forge, Uniques ; `power_curve_test.gd`, `boss_ttk_test.gd` par héros), rendements décroissants + hâte (`stat_block.gd`, `stats.json`, fiche et cartes en valeur réelle), 1 Unique par partie, Faille « rare ou mieux », plafonds d'empilement, parité des héros à 20 min (affinités, rouille 12, flammèches 7), PV des boss 11 500 / 30 500 / 94 000, coop : PV ×(1 + 0,2 (N − 1)), second affixe dès 3 joueurs, boss `k` = `s` = 1, or divisé par M(N) avec arrondi aléatoire, provocation de la garde de Brèche, Bourreau argent acier `#d9e2ec` (capture `production/qa/evidence/bourreau-argent-2026-11-22.png`) ; données v27 ; test d'or du solo régénéré ; ciblée 1 130 / 1 130. Reste : B4 (boss : attaques par héros, sinon la coop dure 0,8 fois le solo), Juan David essaie une partie solo et une coop à 3-4 dans `coop_local_test.tscn`.
@@ -805,10 +815,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-11-22 (Claude, branche `claude/2026-11-22-graphismes-impacts-lumiere`) : **graphismes** — impacts des coups des
-  héros (flash, entaille, onde, lumière brève) et lumière / post-traitement de l'arène avec réglage de qualité
-  (bas / moyen / haut). Fichiers : `src/vfx/`, `assets/shaders/`, `src/levels/arena/arena_look.gd`, `src/core/feedback_service.gd`,
-  `assets/data/feedback.json`, `assets/data/rendering.json`. Ne pas reprendre ailleurs.
 - 2026-11-20 (Claude) : refonte 3D des héros (Fantassin à installer, coiffure de Demain-9) — chantier de Claude, ne pas
   reprendre ailleurs. Fichiers : `assets/models/characters/`, `tools/blender/heros_splash/`, `.scratch/refonte-splash/` (PC).
 - À reprendre plus tard (hors périmètre du build alpha du 2026-11-16) : **typographie** et **tutoriel**.
@@ -868,6 +874,11 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-11-22 (Claude) — PRIORITÉ fixée par Juan David le 2026-11-22 : booster les graphismes (« niveau LoL »).**
+  Le multijoueur est en pause. Ordre : 1) effets d'attaque des héros, 2) lumière et post-traitement (arène, hub),
+  3) shaders de matériaux (décor, ennemis, sol), 4) juice. Fait le 22 : impacts des coups + rendu peint de la Cour.
+  Suite : effets propres à chaque héros (traînées d'arme, compétences, ultimes : Sévère croissant de braise, Brèche
+  remparts violets, Demain-9), lumière du hub, flash et dissolution des ennemis, chiffres de dégâts qui se chevauchent.
 - **2026-11-21 (Claude) — PRIORITÉ fixée par Juan David le 2026-11-20 : multijoueur, PVE coop d'abord, PVP ensuite.**
   Conception et recherche seulement (pas de code réseau avant validation). Reprendre au dernier rapport de
   `production/daily-reports/` et aux documents de `design/multijoueur/` et `design/gdd/multijoueur-*.md`.
