@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-22 soir (Claude, conversation héros 3D, branche `claude/2026-11-22-articulations-heros`) : **articulations de
+  Brèche, Sévère et Demain-9 refaites** (« de sérieux problèmes d'articulations, bras, coudes, épaules »). Cause : chaque
+  membre était un tube à poids rigides (0 sommet partagé entre le buste et le bras), les plaques se tordaient. Les poids
+  viennent maintenant du corps MakeHuman (CC0, 163 os peints à la main) mis aux mesures du squelette du jeu ; plaques sur
+  un seul os. Seuls JOINTS_0 et WEIGHTS_0 changent dans les trois GLB (textures, squelettes, animations identiques).
+  **Processus pour tout héros** (`tools/blender/heros_splash/README.md`, « Articulations ») : `articuler_heros.py` (poids),
+  `tools/qa/dump_poses_heros.gd` (poses réelles du jeu, sans rendu), `controle_articulations.py` (planche dans les poses
+  du jeu, à comparer à la planche de référence avant toute intégration). Test `heroes_skin_weights_test.gd` (vu échouer
+  sur les anciens modèles : épaules à 0 sommet partagé, 2 557 et 935 sommets de plaque sur plusieurs os). Suite complète
+  1 875 / 1 875. Planches
+  `production/qa/evidence/articulations-<héros>-{avant,apres}-2026-11-22.jpg`, captures en jeu
+  `heros-<héros>-jeu-*-articulations-2026-11-14.png`. Reste : arête au sommet de l'épaule (pas de clavicule dans le
+  squelette), torse en boîte de Demain-9 et Sévère, texture étirée sur le dessus des bras, plaques de hanche de Brèche
+  froissées (allègement trop fort), Fantassin non traité (modèle à refaire, épaulière qui se déforme).
 - 2026-11-22 nuit (Claude, branche `claude/2026-11-22-coop-retours-test`) : **retours du premier test entre amis**
   (alpha 0.2.0 **build 4**, données v41, **protocole réseau 4**). 1) **Pause entre les vagues en coop** :
   12 s au moins (`arena_waves.json > coop_break`), puis elle attend tout joueur vivant qui a sa forge, l'étal du
@@ -942,8 +956,9 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-11-20 (Claude) : refonte 3D des héros (Fantassin à installer, coiffure de Demain-9) — chantier de Claude, ne pas
-  reprendre ailleurs. Fichiers : `assets/models/characters/`, `tools/blender/heros_splash/`, `.scratch/refonte-splash/` (PC).
+- 2026-11-20, mis à jour le 2026-11-22 (Claude) : refonte 3D des héros (Fantassin à refaire et à installer, coiffure de
+  Demain-9, forme des épaules et du torse) — chantier de Claude, ne pas reprendre ailleurs. Tout nouveau héros passe par
+  « Articulations » de `tools/blender/heros_splash/README.md`. Fichiers : `assets/models/characters/`, `tools/blender/heros_splash/`, `.scratch/refonte-splash/` (PC).
 - À reprendre plus tard (hors périmètre du build alpha du 2026-11-16) : **typographie** et **tutoriel**.
 - CI GitHub (constat du 2026-11-16) : le job « Run GdUnit4 Tests » échoue en 1 à 2 s sans runner attribué, sur `main`
   comme sur les PR ; cause non établie (onglet Actions, Settings > Billing). La PR #38 a été fusionnée sur la base des
