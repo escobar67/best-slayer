@@ -7,6 +7,8 @@ extends SceneTree
 ## l'audit compare des parties à 1, 2, 3 et 4 joueurs du MÊME bot (même graine), et cherche les erreurs.
 ## Linux : <godot> --headless --path . --fixed-fps 60 --audio-driver Dummy -s res://tools/qa/audit_coop.gd
 ##   -- <joueurs 1-4> [tranche|complete] [normal|difficile|…] [graine] [secondes de partie au plus, 900]
+##      [mutateurs : off (défaut), auto (tirage de la graine) ou liste « a,b »]
+##      [invulnerables : héros invulnérables (« hub_mode »), pour aller jusqu'au boss et au-delà avec des bots faibles]
 ## Dernière ligne : « AUDIT {json} » ; code de sortie 0, ou 1 s'il y a eu une erreur du moteur.
 
 const ARENA := "res://src/levels/arena/arena.tscn"
@@ -52,12 +54,14 @@ func _run() -> void:
 	var difficulty := args[2] if args.size() > 2 else "normal"
 	var seed_value := int(args[3]) if args.size() > 3 else 20261122
 	var limit_s := float(args[4]) if args.size() > 4 else 900.0
+	var mutators := args[5] if args.size() > 5 else "off"
+	var invulnerable := args.size() > 6 and args[6] == "invulnerables"
 	var settings := root.get_node("MatchSettings")
 	settings.set("hero", HEROES[0])
 	settings.set("mode", mode)
 	settings.set("difficulty", difficulty)
 	settings.set("seed", seed_value)
-	settings.set("mutators", "off")
+	settings.set("mutators", mutators)
 	if n >= 2:
 		var players: Array = [{"slot": 1, "hero_id": HEROES[0], "is_local": true, "bot": false}]
 		for k in range(1, n):
@@ -70,6 +74,9 @@ func _run() -> void:
 	var server := current_scene.get_node("MatchServer")
 	var local := current_scene.get_node("Player")
 	BotDriver.attach(local, server, 1)   # le joueur 1 aussi est le bot
+	if invulnerable:
+		for h: Node in server.call("heroes"):
+			h.set("hub_mode", true)
 	server.connect("hero_died", func(h: Node3D) -> void:
 		var s := int(h.get("slot"))
 		_deaths[s] = int(_deaths.get(s, 0)) + 1)
@@ -104,10 +111,11 @@ func _run() -> void:
 			"revived": int(_revived.get(s, 0)), "rescues": int(_rescues.get(s, 0)),
 			"items": (h.get("picked_items") as Array).size(), "earned": earned})
 	var report := {"players": n, "mode": mode, "difficulty": difficulty, "seed": seed_value,
+		"mutators": Array((server.get("mutators") as RefCounted).get("ids")),
 		"outcome": int(server.get("outcome")), "duration_s": snappedf(float(server.call("clock")), 0.1),
 		"wave": int(server.get("run_stats").get("wave")), "waves": waves, "kills": int(server.get("kills")),
 		"boss_s": snappedf(_boss_to - _boss_from, 0.1) if _boss_from >= 0.0 else -1.0,
-		"respawns_used": int(server.get("respawns_used")), "per_player": players_out,
+		"respawns_used": int(server.get("respawns_used")), "per_player": players_out, "invulnerable": invulnerable,
 		"errors": _catcher.errors.size(), "first_errors": _catcher.errors.slice(0, 8)}
 	print("AUDIT ", JSON.stringify(report))
 	OS.remove_logger(_catcher)
