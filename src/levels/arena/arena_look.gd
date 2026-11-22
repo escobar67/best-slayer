@@ -8,6 +8,8 @@ extends Node
 const SKY_SHADER := preload("res://assets/shaders/arena_ciel.gdshader")
 const ArenaCour := preload("res://src/levels/arena/arena_cour.gd")
 const ArenaMaterials := preload("res://src/levels/arena/arena_materials.gd")
+const GameData := preload("res://src/core/game_data.gd")
+const VIGNETTE_SHADER := preload("res://assets/shaders/post_vignette.gdshader")
 
 ## Énergie de la lumière ambiante de nuit (sans mutateur) : les zones à l'ombre de la lune restent lisibles
 const AMBIENT_ENERGY := 0.55
@@ -18,6 +20,28 @@ const SAT_TIME := 1500.0
 
 var _env: Environment
 var _waves: Node
+var _sun: DirectionalLight3D
+var _mats: ArenaMaterials
+## Contre-jour du rendu « peint » : suit la caméra pour dessiner un liseré chaud sur les silhouettes
+var _rim: DirectionalLight3D
+var _vignette: CanvasLayer
+## Lumière douce qui accompagne le héros local (rendu « peint », qualité moyenne et plus)
+var _hero_light: OmniLight3D
+var _hero_offset := Vector3(0.0, 3.2, 1.6)
+var _hero: Node3D
+## Valeurs du rendu « classique » relevées après l'habillage d'origine (pour revenir en arrière en jeu)
+var _classic := {}
+## Réglages déjà appliqués (rendu, qualité, SSAO, glow) : évite de réécrire l'éclairage à chaque réglage vidéo
+var _applied_key := ""
+## Bougies de la périphérie (lumières de ArenaCour) et leur énergie d'origine
+var _candles: Array[OmniLight3D] = []
+var _candle_energy := 1.6
+## Délai avant de rechercher à nouveau le héros local s'il n'existe pas encore
+var _hero_retry := 0.0
+## Rendu appliqué : 0 classique, 1 peint
+var look := 0
+## Qualité des effets appliquée : 0 bas, 1 moyen, 2 haut
+var quality := 2
 
 
 func _ready() -> void:
@@ -27,6 +51,15 @@ func _ready() -> void:
 	_dress_walls(arena)
 	var terrain := arena.get_node_or_null("Terrain")
 	var mats: ArenaMaterials = terrain.get("materials") if terrain != null else null
+	_mats = mats
+	_sun = arena.get_node_or_null("Sun") as DirectionalLight3D
+	_snapshot_classic()
+	_build_painted_nodes(arena)
+	apply_look()
+	_refresh_candles.call_deferred()   # les bougies n'existent qu'une fois la Cour ajoutée (ajout différé)
+	var settings := get_node_or_null("/root/Settings")
+	if settings != null and settings.has_signal("video_changed"):
+		settings.connect("video_changed", apply_look)
 	var cour := ArenaCour.new()
 	cour.name = "Cour"
 	cour.build(mats)
@@ -92,7 +125,245 @@ func _dress_walls(arena: Node) -> void:
 
 
 func _process(_delta: float) -> void:
+	_follow_camera()
 	if _env == null or _waves == null:
 		return
 	var t := clampf(float(_waves.get("elapsed")) / SAT_TIME, 0.0, 1.0)
 	_env.adjustment_saturation = lerpf(1.0, SAT_END, t)
+
+
+# --- Rendu « peint » (graphismes du 2026-11-22) ----------------------------------------------------------------------
+# Réglages : arena_layout.json > lighting_peint. Réglages vidéo : « Rendu » (classique / peint) et « Qualité des
+# effets » (bas / moyen / haut). Le rendu classique garde exactement les valeurs d'avant pour comparer.
+
+func _snapshot_classic() -> void:
+	if _env == null:
+		return
+	_classic = {"ambient_color": _env.ambient_light_color, "ambient_energy": _env.ambient_light_energy,
+		"glow_intensity": _env.glow_intensity, "glow_bloom": _env.glow_bloom, "glow_threshold": _env.glow_hdr_threshold,
+		"ssao_intensity": _env.ssao_intensity, "ssao_radius": _env.ssao_radius, "contrast": _env.adjustment_contrast,
+		"brightness": _env.adjustment_brightness}
+	if _sun != null:
+		_classic["moon_color"] = _sun.light_color
+		_classic["moon_energy"] = _sun.light_energy
+		_classic["moon_soft"] = _sun.light_angular_distance
+	if _mats != null:
+		_classic["stone_pale_tint"] = _mats.stone_pale.get_shader_parameter("tint")
+		_classic["stone_mid_tint"] = _mats.stone_mid.get_shader_parameter("tint")
+		var ft: Variant = _mats.floor_mat.get_shader_parameter("tint")
+		_classic["floor_tint"] = ft if ft != null else Vector3.ONE
+		var fw: Variant = _mats.floor_mat.get_shader_parameter("wet_amount")
+		_classic["floor_wet"] = fw if fw != null else 0.55
+
+
+func _build_painted_nodes(arena: Node) -> void:
+	_rim = DirectionalLight3D.new()
+	_rim.name = "ContreJour"
+	_rim.shadow_enabled = false
+	# Pas de reflet spéculaire : venu face à la caméra, il ferait une grande tache blanche sur le sol mouillé
+	_rim.light_specular = 0.0
+	_rim.visible = false
+	arena.add_child.call_deferred(_rim)
+	_hero_light = OmniLight3D.new()
+	_hero_light.name = "LumiereHeros"
+	_hero_light.shadow_enabled = false
+	_hero_light.light_specular = 0.25
+	_hero_light.omni_attenuation = 1.2
+	_hero_light.visible = false
+	arena.add_child.call_deferred(_hero_light)
+	_vignette = CanvasLayer.new()
+	_vignette.name = "Vignette"
+	_vignette.layer = -5   # au-dessus de la 3D, sous le HUD
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = VIGNETTE_SHADER
+	rect.material = mat
+	_vignette.add_child(rect)
+	_vignette.visible = false
+	add_child(_vignette)
+
+
+## Applique le rendu choisi dans les options (« Rendu », « Qualité des effets ») ; rappelé à chaque changement des
+## réglages vidéo, mais ne réécrit l'éclairage que si l'un de ces deux réglages (ou SSAO / glow) a changé. Si le
+## mutateur « Nuit Néon » est actif, son assombrissement est retiré puis remis sur les nouvelles valeurs.
+func apply_look() -> void:
+	var video := _video()
+	var key := "%d|%d|%s|%s" % [clampi(int(video.get("render_look", 1)), 0, 1), clampi(int(video.get("fx_quality", 2)), 0, 2),
+		video.get("ssao", true), video.get("glow", true)]
+	if key == _applied_key:
+		return
+	_applied_key = key
+	look = clampi(int(video.get("render_look", 1)), 0, 1)
+	quality = clampi(int(video.get("fx_quality", 2)), 0, 2)
+	if _env == null:
+		return
+	var night := get_node_or_null("NeonNight")
+	var night_on := night != null and bool(night.get("active"))
+	if night_on:
+		night.call("_restore")
+	if look == 0:
+		_apply_classic(video)
+	else:
+		_apply_painted(GameData.get_domain("arena_layout").get("lighting_peint", {}), video)
+	if night_on:
+		night.call("_darken")
+
+
+func _video() -> Dictionary:
+	var settings := get_node_or_null("/root/Settings")
+	var v: Variant = settings.get("video") if settings != null else null
+	return v if v is Dictionary else {}
+
+
+func _apply_classic(video: Dictionary) -> void:
+	if _classic.is_empty():
+		return
+	_env.ambient_light_color = _classic["ambient_color"]
+	_env.ambient_light_energy = _classic["ambient_energy"]
+	_env.glow_intensity = _classic["glow_intensity"]
+	_env.glow_bloom = _classic["glow_bloom"]
+	_env.glow_hdr_threshold = _classic["glow_threshold"]
+	_env.ssao_intensity = _classic["ssao_intensity"]
+	_env.ssao_radius = _classic["ssao_radius"]
+	_env.adjustment_contrast = _classic["contrast"]
+	_env.adjustment_brightness = _classic["brightness"]
+	# SSAO et glow suivent les options (avant le 2026-11-22, ces deux cases n'avaient aucun effet dans l'arène)
+	_env.ssao_enabled = bool(video.get("ssao", true))
+	_env.glow_enabled = bool(video.get("glow", true))
+	_env.ssil_enabled = false
+	_env.ssr_enabled = false
+	_env.volumetric_fog_enabled = false
+	if _sun != null and _classic.has("moon_color"):
+		_sun.light_color = _classic["moon_color"]
+		_sun.light_energy = _classic["moon_energy"]
+		_sun.light_angular_distance = _classic["moon_soft"]
+	if _mats != null and _classic.has("stone_pale_tint"):
+		_mats.stone_pale.set_shader_parameter("tint", _classic["stone_pale_tint"])
+		_mats.stone_mid.set_shader_parameter("tint", _classic["stone_mid_tint"])
+		_mats.floor_mat.set_shader_parameter("tint", _classic["floor_tint"])
+		_mats.floor_mat.set_shader_parameter("wet_amount", _classic["floor_wet"])
+	_set_candles(_candle_energy)
+	if _rim != null:
+		_rim.visible = false
+	if _hero_light != null:
+		_hero_light.visible = false
+	if _vignette != null:
+		_vignette.visible = false
+
+
+func _apply_painted(c: Dictionary, video: Dictionary) -> void:
+	var high := quality >= 2
+	_env.ambient_light_color = Color(str(c.get("ambient_color", "#5E6B85")))
+	_env.ambient_light_energy = float(c.get("ambient_energy", 0.4))
+	_env.glow_enabled = bool(video.get("glow", true))
+	_env.glow_intensity = float(c.get("glow_intensity", 0.85))
+	_env.glow_bloom = float(c.get("glow_bloom", 0.04))
+	_env.glow_hdr_threshold = float(c.get("glow_threshold", 0.95))
+	_env.ssao_enabled = bool(video.get("ssao", true))
+	_env.ssao_intensity = float(c.get("ssao_intensity", 2.0))
+	_env.ssao_radius = float(c.get("ssao_radius", 1.4))
+	_env.adjustment_contrast = float(c.get("contrast", 1.12))
+	_env.adjustment_brightness = float(c.get("brightness", 0.98))
+	# Qualité haute : rebond de lumière (SSIL), reflets du sol mouillé (SSR), brouillard volumétrique
+	_env.ssil_enabled = high
+	_env.ssil_intensity = float(c.get("ssil_intensity", 0.9))
+	_env.ssr_enabled = high
+	_env.ssr_max_steps = int(c.get("ssr_steps", 48))
+	_env.volumetric_fog_enabled = high
+	_env.volumetric_fog_density = float(c.get("vol_fog_density", 0.014))
+	_env.volumetric_fog_albedo = Color(str(c.get("vol_fog_albedo", "#8C9ABF")))
+	_env.volumetric_fog_anisotropy = float(c.get("vol_fog_anisotropy", 0.55))
+	_env.volumetric_fog_length = float(c.get("vol_fog_length", 56.0))
+	if _sun != null:
+		_sun.light_color = Color(str(c.get("moon_color", "#C2D2FF")))
+		_sun.light_energy = float(c.get("moon_energy", 1.35))
+		_sun.light_angular_distance = float(c.get("moon_soft_deg", 0.9)) if high else 0.0
+	if _mats != null:
+		_mats.stone_pale.set_shader_parameter("tint", Color(str(c.get("stone_pale_tint", "#8C8B8E"))))
+		_mats.stone_mid.set_shader_parameter("tint", Color(str(c.get("stone_mid_tint", "#7A7A80"))))
+		var ft := Color(str(c.get("floor_tint", "#D9D9D9")))
+		_mats.floor_mat.set_shader_parameter("tint", Vector3(ft.r, ft.g, ft.b))
+		_mats.floor_mat.set_shader_parameter("wet_amount", float(c.get("floor_wet", 0.7)))
+	_set_candles(float(c.get("candle_energy", 3.0)))
+	if _rim != null:
+		_rim.light_color = Color(str(c.get("rim_color", "#FFDDB8")))
+		_rim.light_energy = float(c.get("rim_energy", 1.1))
+		_rim.set_meta("elevation", deg_to_rad(float(c.get("rim_elevation_deg", 18.0))))
+		_rim.visible = quality >= 1
+	if _hero_light != null:
+		_hero_light.light_color = Color(str(c.get("hero_light_color", "#DCE6FF")))
+		_hero_light.light_energy = float(c.get("hero_light_energy", 1.4))
+		_hero_light.omni_range = float(c.get("hero_light_range", 6.5))
+		var o: Array = c.get("hero_light_offset", [0.0, 3.2, 1.6])
+		_hero_offset = Vector3(float(o[0]), float(o[1]), float(o[2])) if o.size() == 3 else _hero_offset
+		_hero_light.visible = quality >= 1
+	if _vignette != null:
+		var mat := (_vignette.get_child(0) as ColorRect).material as ShaderMaterial
+		mat.set_shader_parameter("strength", float(c.get("vignette_alpha", 0.42)))
+		mat.set_shader_parameter("tint", Color(str(c.get("vignette_color", "#05070F"))))
+		_vignette.visible = true
+
+
+## Le contre-jour vient de derrière les sujets, vers la caméra, un peu en plongée : il dessine un liseré sur les
+## bords des silhouettes vues depuis la caméra de jeu, quelle que soit son orientation.
+func _follow_camera() -> void:
+	if _rim == null or not _rim.visible or not _rim.is_inside_tree():
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var f := -cam.global_basis.z
+	f.y = 0.0
+	if f.length() < 0.01:
+		return
+	var e := float(_rim.get_meta("elevation", 0.2))
+	var travel := -f.normalized() * cos(e) + Vector3.DOWN * sin(e)
+	_rim.global_basis = Basis.looking_at(travel, Vector3.UP)
+	_follow_hero(f.normalized())
+
+
+## La lumière du héros se place au-dessus de lui, côté caméra : elle sculpte le héros et les ennemis au contact, et
+## marque sa position par une flaque de lumière au sol.
+func _follow_hero(cam_forward: Vector3) -> void:
+	if _hero_light == null or not _hero_light.visible or not _hero_light.is_inside_tree():
+		return
+	# Héros résolu une fois (puis seulement s'il disparaît) : pas de parcours du groupe à chaque image
+	if _hero == null or not is_instance_valid(_hero) or not _hero.is_inside_tree():
+		# Réessai au plus deux fois par seconde (pas de parcours du groupe « player » à chaque image)
+		_hero_retry -= get_process_delta_time()
+		if _hero_retry > 0.0:
+			return
+		_hero_retry = 0.5
+		var feedback := get_node_or_null("/root/Feedback")
+		_hero = feedback.call("local_hero_near", self) if feedback != null and feedback.has_method("local_hero_near") else null
+		if _hero == null:
+			return
+	var hero := _hero
+	var right := cam_forward.cross(Vector3.UP)
+	_hero_light.global_position = hero.global_position + right * _hero_offset.x + Vector3.UP * _hero_offset.y \
+		- cam_forward * _hero_offset.z
+
+
+## Bougies de la Cour : relevées une fois (elles sont créées après l'habillage), énergie selon le rendu.
+func _set_candles(energy: float) -> void:
+	if _candles.is_empty():
+		var arena := get_parent()
+		if arena == null:
+			return
+		for n in arena.find_children("Bougies*", "OmniLight3D", true, false):
+			_candles.append(n as OmniLight3D)
+		if not _candles.is_empty():
+			_candle_energy = _candles[0].light_energy
+	if energy < 0.0:
+		return
+	for l in _candles:
+		if is_instance_valid(l):
+			l.light_energy = energy
+
+
+func _refresh_candles() -> void:
+	var c: Dictionary = GameData.get_domain("arena_layout").get("lighting_peint", {})
+	_set_candles(-1.0)
+	_set_candles(_candle_energy if look == 0 else float(c.get("candle_energy", 3.0)))

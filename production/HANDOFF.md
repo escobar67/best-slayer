@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-22 (Claude, session planifiée, branche `claude/2026-11-22-graphismes-impacts-lumiere`) : **graphismes, 1re passe**
+  (priorité de Juan David : « niveau LoL »). Impacts des coups des héros : éclat en étoile, entaille en croissant,
+  onde brisée, lumière brève, à la couleur du héros ou du type de dégâts (`src/vfx/hit_impact.gd`,
+  `assets/shaders/fx_hit_impact.gdshader`, `feedback_service.gd` > `_impact`, `feedback.json` > `impact`). Rendu « peint »
+  de la Cour (`arena_look.gd`, `arena_layout.json` > `lighting_peint`) : ambiance plus sombre et bleutée, sol mouillé
+  qui reflète, pierre assombrie, bougies plus fortes, contre-jour qui suit la caméra, lumière qui accompagne le héros,
+  vignette ; SSIL, SSR, brouillard volumétrique léger et ombres douces en qualité haute. Options vidéo « Rendu »
+  (Classique = avant le 22/11 / Peint) et « Qualité des effets » (bas / moyen / haut) ; SSAO et glow des options
+  s'appliquent enfin dans l'arène. `data_version` 30. Captures `production/qa/evidence/gfx-*-2026-11-22.png`
+  (`tools/qa/capture_graphismes.gd`, Forward+ logiciel via Vulkan lavapipe). Hub non touché. Suite complète 1 641 / 1 641.
+  Commits poussés sur la branche, PR #60 fusionnée (squash) dans `main`. À valider : fps en qualité Haute sur le PC.
 - 2026-11-22 nuit, relecture G1 (Claude, même branche, non commitée) : **3 élevés et 9 moyens traités** — cibles des coups en u16 + drapeau héros ; offres de l'invité demandées puis résolues à la RÉPONSE de l'hôte (`_rpc_offer_answer`, id de l'objet vérifié, relance verrouillée, délai 3 s), testé avec une vraie MatchServer hôte (`tests/integration/net/net_offers_test.gd`) ; effets `Fx` dans le groupe `fx`, jamais répliqués (anneaux de boss rejoués par `E_FX`) ; morts sans coup (mèche, chute), ennemi mort avant annonce, orbe reculée du retard d'affichage, E_BOSS sans état, héros parti ; refus de forge en clés (`forge.refusal.*`) ; repli 15 instantanés/s (`net.json`, données **v30**) ; ADR-0015/0016 et GDD Gestion à jour ; **Marchand, Autel et Faille chez l'invité** (`src/net/event_mirror.gd`, étal par joueur, achat validé par l'hôte) ; ciblée 365/365 ; `match 60` avec Tireurs et boss : 59/0, 21,8 ko/s (pointe 28,3).
 - 2026-11-22 nuit, fin (Claude, même branche `claude/2026-11-22-reseau-repliques`, non commitée) : **trous de l'invité comblés** — télégraphes et décor des boss répliqués sans toucher à `src/gameplay/bosses/` (`src/net/world_props.gd` : marques au sol, accessoires, zones, œufs/cubes, stèles ; repérés par un créneau de physique des boss chez l'hôte, priorité 1000 entre deux portes), éliminations et série, relances, portefeuille, forge (achat demandé à l'hôte), alliés à terre, statuts des héros (invulnérabilité, clignotement, jauge d'ultime, recharges, transformations), `timeout_max_ms` 15 s + préchauffage des scènes chez l'invité, méthode d'horloge E14a décidée et testée (`net_clock.gd`), F3 traduit (`net.f3.*`) ; option de harnais `--net-boss=<id>` ; ciblée 308/308, `match 60` : 59/0 empreintes, 21 ko/s, éliminations 362/362 ; captures `net-invite-boss-2026-11-22.png`, `net-invite-boss-couloir-2026-11-22.png`. Reste : Marchand, Autel et Faille chez l'invité (objets d'événement non répliqués), marques posées par les héros sur les ennemis.
 - 2026-11-22 nuit, suite (Claude, branche `claude/2026-11-22-reseau-repliques`, non commitée) : **l'invité voit et joue la partie de l'hôte (E12-E17, sauf E14a)** — codec d'instantanés 12 o/entité < 1 200 o (`src/net/snapshot_codec.gd`), identifiants réseau, événements fiables regroupés par instantané (`event_batch.gd`, liste blanche des scènes), `host_replicator.gd` (hôte, lecture seule) et `replica_world.gd` (invité : vraies scènes sans IA, interpolation 100 ms, coups/morts/sons locaux, gemmes, orbes, butin, boss et barre de boss, HUD vague/chrono/kills, empreinte chaque seconde, écran de fin), `net_clock.gd`, offres de l'invité (miroir local → l'hôte valide, `MatchServer.remote`), XP de l'invité, F3 + journal `user://logs/net_*.log` ; `enemy_ranged.gd` ne tire plus de hasard chez l'invité ; `net.json` : `replica_follow_per_s` retiré (orphelin), données toujours v29 ; `run_two.sh match 60` : 59 empreintes identiques / 0 différente, 18 ko/s descendants (60 ennemis) ; capture `production/qa/evidence/net-invite-ennemis-2026-11-22.png`. Reste : essai ±5 % d'horloge (E14a), télégraphes de zone et œufs des boss (code des boss interdit), stèles, portefeuille/forge/Marchand/Autel/relances de l'invité, statuts/recharges/jauge d'ultime des héros distants, F3 non traduit.
@@ -867,6 +878,11 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-11-22 (Claude) — PRIORITÉ fixée par Juan David le 2026-11-22 : booster les graphismes (« niveau LoL »).**
+  Le multijoueur est en pause. Ordre : 1) effets d'attaque des héros, 2) lumière et post-traitement (arène, hub),
+  3) shaders de matériaux (décor, ennemis, sol), 4) juice. Fait le 22 : impacts des coups + rendu peint de la Cour.
+  Suite : effets propres à chaque héros (traînées d'arme, compétences, ultimes : Sévère croissant de braise, Brèche
+  remparts violets, Demain-9), lumière du hub, flash et dissolution des ennemis, chiffres de dégâts qui se chevauchent.
 - **2026-11-21 (Claude) — PRIORITÉ fixée par Juan David le 2026-11-20 : multijoueur, PVE coop d'abord, PVP ensuite.**
   Conception et recherche seulement (pas de code réseau avant validation). Reprendre au dernier rapport de
   `production/daily-reports/` et aux documents de `design/multijoueur/` et `design/gdd/multijoueur-*.md`.

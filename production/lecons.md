@@ -82,3 +82,16 @@ Outils : `tools/blender/heros_splash/` (voir son README).
   qui n'existe pas dans le code, recul calculé avec une formule de GDD inexacte) : toute affirmation chiffrée sur le
   comportement du jeu doit citer la ligne de code qui la prouve, et les scripts de calcul vont dans le dépôt
   (`tools/balance/`), pas dans le bloc-notes.
+
+## Graphismes (session planifiée du 2026-11-22, priorité « niveau LoL »)
+- Réussite : **captures Forward+ dans le cloud** — `apt-get install mesa-vulkan-drivers` (lavapipe) puis
+  `--rendering-driver vulkan` : SSR, SSIL, brouillard volumétrique et glow s'affichent comme sur le PC (opengl3 bascule en
+  Compatibility et ne montre rien de tout ça). Avec `--fixed-fps 30`, chaque image avance le jeu de 1/30 s : les effets
+  de 0,1 s tombent enfin dans les captures (`tools/qa/capture_graphismes.gd`).
+- Erreur corrigée avant livraison : ma 1re passe noyait l'image (brouillard volumétrique 0,014 = scène laiteuse, reflet
+  du contre-jour = tache blanche au sol, éclats d'impact qui effaçaient le rouge des ennemis). Le relecteur indépendant
+  l'a vu tout de suite. Leçon : un effet d'impact ne doit jamais effacer la couleur de lecture de la cible (cœur blanc
+  plafonné) ; un brouillard global se règle à quelques millièmes ; pas de spéculaire sur une lumière face caméra.
+- Le relecteur a répondu « NON, pas au niveau de LoL » : l'écart principal vient des modèles et de l'échelle des
+  personnages à l'écran, pas seulement de la lumière. Le dire honnêtement dans le rapport plutôt que d'annoncer un
+  « niveau LoL » atteint.

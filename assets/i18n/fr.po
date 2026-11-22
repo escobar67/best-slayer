@@ -1092,3 +1092,24 @@ msgstr "Mutation active"
 
 msgid "forge.refusal.rank_required"
 msgstr "Arme +%d requise"
+
+msgid "options.fx_quality"
+msgstr "Qualité des effets"
+
+msgid "options.fx_quality.low"
+msgstr "Basse"
+
+msgid "options.fx_quality.medium"
+msgstr "Moyenne"
+
+msgid "options.fx_quality.high"
+msgstr "Haute"
+
+msgid "options.render_look"
+msgstr "Rendu"
+
+msgid "options.render_look.classic"
+msgstr "Classique (avant le 22/11)"
+
+msgid "options.render_look.painted"
+msgstr "Peint"

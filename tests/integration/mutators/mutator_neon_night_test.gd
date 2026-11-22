@@ -21,6 +21,14 @@ func _open(mutators: String) -> void:
 	waves = arena.get_node("WaveManager")
 
 
+## Ambiance de jour attendue sans mutateur : celle du rendu choisi dans les options (« Peint » par défaut depuis le
+## 2026-11-22, « Classique » = ArenaLook.AMBIENT_ENERGY).
+func _day_ambient() -> float:
+	if int(arena.get_node("ArenaLook").get("look")) == 0:
+		return ArenaLook.AMBIENT_ENERGY
+	return float(GameData.get_domain("arena_layout")["lighting_peint"]["ambient_energy"])
+
+
 func after_test() -> void:
 	MatchSettings.mutators = "off"
 	Rng.authority_override = -1
@@ -42,14 +50,14 @@ func test_darkened_never_goes_below_floor_nor_above_base() -> void:
 func test_arena_keeps_daylight_without_the_mutator() -> void:
 	await _open("off")
 	assert_bool(arena.get_node("ArenaLook/NeonNight").get("active")).is_false()
-	assert_float(_env().ambient_light_energy).is_equal_approx(ArenaLook.AMBIENT_ENERGY, 0.001)
+	assert_float(_env().ambient_light_energy).is_equal_approx(_day_ambient(), 0.001)
 
 
 func test_neon_night_darkens_arena_above_visibility_floor() -> void:
 	await _open("nuit_neon")
 	var cfg: Dictionary = GameData.get_domain("mutators")["neon_night"]
 	assert_bool(arena.get_node("ArenaLook/NeonNight").get("active")).is_true()
-	assert_float(_env().ambient_light_energy).is_less(ArenaLook.AMBIENT_ENERGY)
+	assert_float(_env().ambient_light_energy).is_less(_day_ambient())
 	assert_float(_env().ambient_light_energy).is_greater_equal(float(cfg["visibility_floor"]))
 	assert_float((arena.get_node("Sun") as DirectionalLight3D).light_energy).is_less(0.75)
 

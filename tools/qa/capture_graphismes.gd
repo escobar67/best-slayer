@@ -1,0 +1,126 @@
+extends SceneTree
+## Captures avant / après du chantier graphismes (2026-11-22) depuis la caméra de jeu : groupe mixte d'ennemis avec leur
+## IA, le héros enchaîne combo, finisher, compétence et dash. Lancer avec `--fixed-fps 30` : chaque image rendue avance
+## le jeu de 1/30 s, donc les impacts brefs (0,1 à 0,3 s) tombent dans les captures même en rendu logiciel.
+## Rendu : 0 = classique (avant), 1 = peint (après). Qualité des effets : 0 bas, 1 moyen, 2 haut.
+## Linux (Forward+ logiciel, Vulkan lavapipe) :
+##   xvfb-run -a -s "-screen 0 1600x900x24" <godot> --path . --rendering-driver vulkan --resolution 1600x900 --fixed-fps 30 \
+##     -s res://tools/qa/capture_graphismes.gd -- <suffixe> <héros> <rendu> <qualité>
+## Écrit aussi une ligne « PERF » par capture : appels de dessin, objets, primitives, temps CPU de l'image.
+
+const OUT := "res://production/qa/evidence/"
+const DATE := "2026-11-22"
+const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
+const SCENES := {
+	"faucheur": "res://src/gameplay/enemies/enemy.tscn",
+	"tireur": "res://src/gameplay/enemies/enemy_ranged.tscn",
+	"tank": "res://src/gameplay/enemies/tank.tscn",
+	"petard": "res://src/gameplay/enemies/petard.tscn",
+}
+## [type, avant (m), côté (m)]
+const GROUP := [["faucheur", 2.6, -0.9], ["faucheur", 3.0, 0.9], ["faucheur", 4.5, 0.0], ["tireur", 8.0, -3.5],
+	["tank", 6.5, 2.5], ["petard", 4.0, -2.4], ["petard", 5.0, 2.8]]
+
+var _suffix := "apres"
+var _hero := "fantassin"
+var _look := 1
+var _quality := 2
+var _player: Node3D
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		_suffix = args[0]
+	if args.size() > 1:
+		_hero = args[1]
+	if args.size() > 2:
+		_look = int(args[2])
+	if args.size() > 3:
+		_quality = int(args[3])
+	_run.call_deferred()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _shot(name: String) -> void:
+	await process_frame
+	var img := root.get_viewport().get_texture().get_image()
+	var file := "gfx-%s-%s-%s-%s.jpg" % [_hero, name, _suffix, DATE]
+	# JPEG : une série PNG pèse plus de 10 Mo (leçon du 2026-11-21)
+	print("SHOT ", file, " ", img.save_jpg(ProjectSettings.globalize_path(OUT + file), 0.85))
+	print("PERF %s draw=%d objets=%d prims=%d cpu_ms=%.2f" % [name,
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0])
+	var hl := current_scene.get_node_or_null("LumiereHeros") as Light3D
+	if hl != null and _player != null:
+		print("LUMIERE_HEROS visible=%s energie=%.2f distance=%.2f" % [hl.visible, hl.light_energy,
+			hl.global_position.distance_to(_player.global_position)])
+
+
+func _spawn(arena: Node, type: String, pos: Vector3) -> Node3D:
+	var e := (load(SCENES[type]) as PackedScene).instantiate() as Node3D
+	e.set("health_multiplier", 4.0)
+	arena.add_child(e)
+	e.global_position = pos
+	return e
+
+
+func _press(buttons: int) -> void:
+	_player.call("submit_frame", InputFrame.make(0, Vector2.ZERO, float(_player.get("pivot").rotation.y), buttons))
+
+
+func _run() -> void:
+	var settings := root.get_node("Settings")
+	# Réglages de la capture, sans les écrire dans le profil du joueur
+	(settings.get("video") as Dictionary)["render_look"] = _look
+	(settings.get("video") as Dictionary)["fx_quality"] = _quality
+	root.get_node("MatchSettings").set("mutators", "off")
+	root.get_node("MatchSettings").set("hero", _hero)
+	change_scene_to_file("res://src/levels/arena/arena.tscn")
+	await _frames(12)
+	var arena := current_scene
+	var waves: Node = arena.get_node("WaveManager")
+	waves.set_physics_process(false)
+	var look := arena.get_node_or_null("ArenaLook")
+	if look != null and look.has_method("apply_look"):
+		look.call("apply_look")
+	_player = get_first_node_in_group("player") as Node3D
+	_player.set("_hurt_ticks", 0)
+	var cam := _player.get("camera") as Camera3D
+	var fwd := -cam.global_basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var right := fwd.cross(Vector3.UP).normalized()
+	for entry: Array in GROUP:
+		_spawn(arena, str(entry[0]), _player.global_position + fwd * float(entry[1]) + right * float(entry[2]))
+	await _frames(20)
+	await _shot("1-ambiance")
+	# Combo : premier coup, impact pris 3 images (0,1 s) après l'appui
+	_press(InputFrame.ATTACK)
+	await _frames(3)
+	await _shot("2-coup")
+	await _frames(4)
+	_press(InputFrame.ATTACK)
+	await _frames(6)
+	_press(InputFrame.ATTACK)
+	await _frames(4)
+	await _shot("3-finisher")
+	await _frames(10)
+	_press(InputFrame.SKILL)
+	await _frames(5)
+	await _shot("4-competence")
+	await _frames(12)
+	for k in 3:
+		_press(InputFrame.ATTACK)
+		await _frames(5)
+	await _shot("5-melee")
+	_press(InputFrame.DASH)
+	await _frames(4)
+	await _shot("6-dash")
+	quit()

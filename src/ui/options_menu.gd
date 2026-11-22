@@ -10,6 +10,8 @@ const GameData := preload("res://src/core/game_data.gd")
 const WINDOW_MODES := ["Fenêtré", "Plein écran", "Plein écran fenêtré"]
 const MSAA := ["Désactivé", "2x", "4x", "8x"]
 const SHADOWS := ["Désactivées", "Moyennes", "Élevées"]
+const FX_QUALITY := ["options.fx_quality.low", "options.fx_quality.medium", "options.fx_quality.high"]
+const RENDER_LOOK := ["options.render_look.classic", "options.render_look.painted"]
 const FPS_CAPS := [0, 30, 60, 120, 144, 240]
 
 var _tabs: TabContainer
@@ -217,6 +219,10 @@ func _build_video() -> void:
 	_option(page, "Ombres", SHADOWS, int(Settings.video["shadows"]), func(i: int) -> void: Settings.set_video("shadows", i))
 	_check(page, "Occlusion ambiante (SSAO)", bool(Settings.video["ssao"]), func(on: bool) -> void: Settings.set_video("ssao", on))
 	_check(page, "Halo lumineux (glow)", bool(Settings.video["glow"]), func(on: bool) -> void: Settings.set_video("glow", on))
+	_option(page, tr("options.fx_quality"), FX_QUALITY.map(func(k: String) -> String: return tr(k)), int(Settings.video["fx_quality"]),
+		func(i: int) -> void: Settings.set_video("fx_quality", i))
+	_option(page, tr("options.render_look"), RENDER_LOOK.map(func(k: String) -> String: return tr(k)), int(Settings.video["render_look"]),
+		func(i: int) -> void: Settings.set_video("render_look", i))
 
 
 func _build_audio() -> void:
