@@ -4,7 +4,7 @@
 > partie de `main` à `f819056`). Elle met en œuvre l'étape E29 du plan (`plan-de-realisation.md`, J3) et son protocole
 > de test (section 5.3). **Aucune décision de jeu n'est prise ici.**
 >
-> **État au 2026-11-22 (soir)** : la version **0.2.0 build 2** (données v37, protocole réseau 3) est construite et
+> **État au 2026-11-22 (soir)** : la version **0.2.0 build 2** (données v40, protocole réseau 3) est construite et
 > vérifiée dans la VM de Claude, **exe Windows compris** (lancé sous Wine, § 1 bis). Elle remplace la build 1 : contours
 > à la couleur du joueur, retour d'un invité après un plantage, marques de Rouille et mutateurs chez l'invité. Une
 > build 1 et une build 2 ne peuvent pas jouer ensemble (« Refusé : version du jeu différente »).

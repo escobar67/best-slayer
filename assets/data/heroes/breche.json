@@ -141,5 +141,11 @@
 		"skill_hits_per_cast": 2,
 		"skill_bonus_per_cast": 0.0,
 		"control_bonus": 0.0
+	},
+	"vfx": {
+		"_doc": "Effets de Brèche refaits le 2026-11-22 (src/vfx/breche_fx.gd) : la Faille et la pierre. Déchirures verticales au cœur noir et aux bords violets, pics de pierre ivoire qui jaillissent du sol, éclats qui flottent, garde en mur de blocs de lumière ; plus aucun anneau au sol. wave = ondes (convergence des remparts, Bélier, chute, Citadelle) : couronnes de pics tous les ring_spacing m, un pic tous les spike_spacing m, au plus max_spikes par onde.",
+		"rift_energy": 3.0,
+		"wave": { "ring_spacing": 1.0, "spike_spacing": 0.9, "max_spikes": 56, "spike_height": 1.1, "hold_s": 0.3, "rifts": 3, "dust": 6, "chips": 10, "light_energy": 3.0 },
+		"guard": { "radius": 1.25, "height": 2.1 }
 	}
 }
