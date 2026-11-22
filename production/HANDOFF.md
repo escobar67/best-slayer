@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-22 soir, fin (Claude, branche `claude/2026-11-22-coop-audit`) : **audit de parties coop complètes**
+  (`tools/qa/audit_coop.gd`, 2 à 4 héros bots, mode tranche, normal) : 0 erreur du moteur sur 8 vagues à 4 joueurs.
+  **Bug trouvé et corrigé** : les éliminations n'étaient jamais créditées au joueur (l'ennemi quitte le groupe
+  « enemy » avant l'émission de `killed`) → bilan de fin à 0 par joueur et objectifs de méta « éliminations » jamais
+  atteints en réseau. `MatchServer.is_enemy` (profil de combat), test avec un vrai ennemi tué par un vrai coup, vu
+  échouer avant. Juan David a créé la page itch.io https://stater67.itch.io/best-slayer (Restricted) ; WeTransfer en
+  secours ; la page claude.ai « Best Slayer alpha coop » pointe vers itch.io. Le zip b2 ne change pas : la correction
+  part dans la prochaine build (b3).
 - 2026-11-22 soir, suite (Claude, branche `claude/2026-11-22-page-telechargement`) : **page du jeu pour les amis**
   publiée sur claude.ai (« Best Slayer alpha coop », privée, source `tools/release/page_alpha/`), bouton vers le
   dossier Drive « Best Slayer — alpha coop ». Le zip ne peut pas être mis en ligne depuis la session (Drive 10 Mo,

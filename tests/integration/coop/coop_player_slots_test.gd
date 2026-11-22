@@ -167,6 +167,26 @@ func test_player_stats_credit_the_hero_who_hits_and_kills() -> void:
 	assert_int(int(server.get("damage_dealt"))).is_equal(40)
 
 
+## Régression (audit de parties coop complètes, 2026-11-22) : avec un VRAI ennemi tué par un VRAI coup, l'élimination
+## revient au héros qui l'a portée. L'ennemi quitte le groupe « enemy » à sa mort, AVANT l'émission de `killed` :
+## chaque joueur finissait à 0 élimination (bilan de fin, objectifs de méta « éliminations » jamais atteints en coop).
+func test_a_real_enemy_killed_by_a_real_hit_is_credited_to_the_hero_who_killed_it() -> void:
+	# Arrange : un vrai ennemi immobile
+	await _bench(["fantassin", "breche"])
+	var e := (load("res://src/gameplay/enemies/enemy.tscn") as PackedScene).instantiate() as Node3D
+	root.add_child(e)
+	e.global_position = Vector3(0.0, 0.1, -6.0)
+	e.set_physics_process(false)
+	await get_tree().physics_frame
+	# Act : coup mortel du héros de l'emplacement 2
+	Combat.hit(e, float(e.get("health")) * 10.0 + 1000.0, heroes[1].global_position, 0.0,
+		{"source": heroes[1], "team": "hero"})
+	# Assert
+	assert_bool(bool(e.get("is_dead"))).is_true()
+	assert_int(int((server.call("player_stats", 2) as Dictionary)["kills"])).is_equal(1)
+	assert_int(int((server.call("player_stats", 1) as Dictionary)["kills"])).is_equal(0)
+
+
 func test_end_summary_lists_the_local_player_after_the_team() -> void:
 	# Act
 	var coop := HudModel.end_summary(false, "team_wiped", 300.0, 10, 5, 4, 900, {"kills": 3, "damage": 250})

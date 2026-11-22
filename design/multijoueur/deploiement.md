@@ -92,19 +92,15 @@ l'UPnP. Le Forward+ du jeu a été vérifié à part sous Vulkan logiciel (captu
   refusé à la session (il reste à faire par Juan David).
 - Page claude.ai (Artifact) : elle ne sert pas d'archive `.zip`, sous aucun type.
 
-Ce qui est en place : le zip **0.2.0 b2 remis dans la conversation**, le dossier Drive « Best Slayer — alpha coop »
-(vide, privé) et une **page du jeu pour les amis** publiée sur claude.ai : « Best Slayer alpha coop », privée tant que
-Juan David ne la partage pas (menu Partager de la page). Elle donne la version, le SHA-256, l'installation, la coop pas
-à pas, les couleurs des joueurs, le retour après plantage et le lien vers le formulaire de bug ; son bouton
-« Télécharger » ouvre le dossier Drive. Source de la page : `tools/release/page_alpha/`.
+Ce qui est en place : le zip **0.2.0 b2 remis dans la conversation** et une **page du jeu pour les amis** publiée sur
+claude.ai (« Best Slayer alpha coop », privée tant que Juan David ne la partage pas, menu Partager de la page) :
+version, SHA-256, installation, coop pas à pas, couleurs des joueurs, retour après plantage, formulaire de bug. Source :
+`tools/release/page_alpha/`.
 
-**Voie la plus rapide (5 min, depuis le PC de Juan David)** :
-1. Déposer `BestSlayer-alpha-0.2.0-b2-windows.zip` dans le dossier Drive « Best Slayer — alpha coop ».
-2. Dossier > Partager > Accès général : « Tous les utilisateurs disposant du lien », rôle Lecteur.
-3. Ouvrir la page « Best Slayer alpha coop » > Partager, puis envoyer son lien aux amis.
-
-La voie itch.io (étapes ci-dessous) reste la meilleure pour durer : un envoi par version, et butler n'envoie que les
-différences.
+**Décision de Juan David (2026-11-22)** : pas de dossier Drive ; secours par **WeTransfer** (gratuit, lien qui expire :
+les amis le téléchargent tout de suite). **Page itch.io créée par Juan David le 2026-11-22 :
+https://stater67.itch.io/best-slayer** (`ITCH_USER=stater67`). Elle n'est pas lisible depuis la session cloud
+(attendu pour une page Restricted) : la vérification se fait dans une fenêtre privée (§ 4, « Par le site »).
 
 ## 3. itch.io : étapes à faire une seule fois (Juan David, environ 15 min)
 
@@ -113,21 +109,29 @@ différences.
 2. **Page du jeu** : https://itch.io/game/new
    - *Title* : `Best Slayer`. *Project URL* : `best-slayer` (sinon, donner `ITCH_GAME=<adresse>` au script).
    - *Kind of project* : **Downloadable**. *Classification* : **Games**. *Pricing* : **No payments**.
-   - *Uploads* : ne rien envoyer, butler s'en charge.
+   - *Uploads* : **Upload files**, le zip Windows, case **Windows** cochée sous le fichier (ou rien, si butler s'en
+     charge, § 4).
    - *Description* : le texte du § 5.
-   - *Visibility & access* : **Restricted**, avec protection par **mot de passe**. Choisissez-en un : c'est lui que
-     vous donnerez aux amis avec le lien.
+   - *Visibility & access* : **Restricted**, puis cocher **« Also allow a password to view page »** et choisir le mot
+     de passe : c'est lui que vous donnerez aux amis avec le lien (libellé de la documentation d'itch.io,
+     https://itch.io/docs/creators/access-control).
    - **Save**. La page reste invisible du public et des moteurs de recherche.
 3. **Clé API** : https://itch.io/user/settings/api-keys > *Generate new API key*. Gardez-la secrète, dans un
    gestionnaire de mots de passe. Ne la mettez **jamais** dans un fichier du dépôt ni dans un message.
 
 ## 4. Publier une version
 
+### Par le site (le plus simple, sans outil)
+
+Sur `https://itch.io/dashboard` > la page du jeu > **Edit game** > **Uploads** : **Upload files**, choisir
+`BestSlayer-alpha-0.2.0-b2-windows.zip`, puis cocher **Windows** sous le fichier (c'est ce qui affiche le bon système
+et le bouton de téléchargement). Supprimer le zip de la version précédente (corbeille à côté du fichier). **Save**.
+
 **Zip à publier** : celui que Claude a construit et vérifié dans `build/` (il vous l'envoie, comme pour la 0.1.0 b2),
 ou celui que vous reconstruisez sur votre PC avec `tools/release/build_alpha.sh`. Ce script demande Git Bash, Python 3
 et les modèles d'export 4.7.2, installés dans l'éditeur par *Éditeur > Gérer les modèles d'export*.
 
-### itch.io (distribution aux amis)
+### Par butler (pour les versions suivantes : n'envoie que les différences)
 
 Dans Git Bash, depuis le dossier du projet (le zip dans `build/`, sinon `ITCH_ZIP=<chemin du zip>`) :
 
