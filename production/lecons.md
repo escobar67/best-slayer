@@ -104,6 +104,12 @@ Outils : `tools/blender/heros_splash/` (voir son README).
   « appuyée » devient un coup chargé. Figer les ennemis et rendre le héros invulnérable pour juger un effet
   (`tools/qa/capture_kit_fx.gd`) ; une fente au sol dans l'axe du coup est masquée par le héros vu de dos : la faire
   aussi en travers.
+- Validé par Juan David (2026-11-22) : « le résultat me plaît » pour le Fantassin refait (coupes nettes, dalle fendue,
+  plus de cercles). Méthode qui a marché : un langage visuel par héros, un module d'effets par héros, captures en
+  rafale avec ennemis figés, relecture DA indépendante, itérer jusqu'à ce que l'avant/après soit évident.
+- Piège vu sur Brèche et Demain-9 : une déchirure trop en zigzag ou un arc presque fermé au sol **relisent comme
+  l'éclair ou le cercle** que Juan David a refusés. Vérifier chaque forme contre ce refus avant de livrer.
+
 
 ## Chantier coop (21-22 novembre)
 - Un test d'or (partie solo scriptée comparée à une référence) a rendu chaque refonte vérifiable : le garder et le

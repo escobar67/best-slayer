@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-22 nuit (Claude, branche `claude/2026-11-22-vfx-severe`) : **effets de Sévère, Brèche et Demain-9 refaits**
+  (« le résultat me plaît, continue avec les autres personnages »). Un module par héros : `src/vfx/severe_fx.gd`
+  (flammes `fx_flame_tongue`, sol roussi `fx_cinders`, braises en particules GPU, fumée), `src/vfx/breche_fx.gd`
+  (déchirures `fx_rift_tear`, pics de pierre, éclats flottants, mur de garde `fx_barrier`), `src/vfx/demain_fx.gd`
+  (rémanences via la traînée de dash, lignes de vitesse, éclats de temps, aiguilles d'horloge). Branchés dans
+  `player.gd`, `roster_kit.gd`, `severe_crescents.gd`, `hero_moves.gd` ; réglages `heroes/<héros>.json` > `vfx` ; plus
+  d'anneau de `_area` pour ces héros ; rendu « Classique » = anciens effets. Données v39. Captures `kit-<héros>-*`.
 - 2026-11-22 (Claude, conversation multijoueur) : **mode coop terminé et prêt à faire tester** (objectif de Juan David).
   Local (1 à 4 héros), en ligne (salon, prédiction, reconnexion, UPnP), équilibrage solo/coop, boss à la menace,
   alpha 0.2.0 b1 (Windows + Linux, `design/multijoueur/deploiement.md`). Endurance 25 min en réseau sous pertes en
@@ -952,10 +959,9 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
-- **2026-11-22 soir (Claude)** — Fantassin refait (à valider par Juan David) ; ensuite, un héros à la fois, chacun son
-  langage : Sévère (braise, fumée, chaleur), Brèche (Faille violette, ivoire), Demain-9 (blanc argenté, rémanences).
-  Leurs anciens cercles + éclairs (`Fx.ring`, `Fx.impact`, `Fx.nova`, `Fx.pillar` dans `player.gd`, `hero_moves.gd`,
-  `roster_kit.gd`) sont à remplacer comme pour le Fantassin.
+- **2026-11-22 nuit (Claude)** — Les 4 héros ont leurs effets propres (Fantassin validé par Juan David). Suite :
+  ses retours sur Sévère, Brèche, Demain-9 ; puis ennemis (flash au coup, dissolution à la mort), lumière du hub,
+  chiffres de dégâts qui se chevauchent, taille des personnages à l'écran (décision de caméra avec Juan David).
 - **2026-11-22 (Claude) — PRIORITÉ fixée par Juan David le 2026-11-22 : booster les graphismes (« niveau LoL »).**
   Le multijoueur est en pause. Ordre : 1) effets d'attaque des héros, 2) lumière et post-traitement (arène, hub),
   3) shaders de matériaux (décor, ennemis, sol), 4) juice. Fait le 22 : impacts des coups + rendu peint de la Cour.

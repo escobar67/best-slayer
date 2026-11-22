@@ -13,6 +13,9 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const Fx := preload("res://src/core/fx.gd")
 const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
+const SevereFx := preload("res://src/vfx/severe_fx.gd")
+const BrecheFx := preload("res://src/vfx/breche_fx.gd")
+const DemainFx := preload("res://src/vfx/demain_fx.gd")
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const KitBolts := preload("res://src/gameplay/player/kit_bolts.gd")
 const AttackRunner := preload("res://src/gameplay/combat/attack_runner.gd")
@@ -196,6 +199,43 @@ func current_ratio() -> float:
 func _charge_feedback() -> void:
 	var ratio := current_ratio()
 	var ground: Vector3 = player.global_position + Vector3.UP * 0.05
+	# Sévère (effets refaits le 2026-11-22) : les braises s'amassent dans sa main, la flamme y grandit
+	if hero_id == "severe" and SevereFx.enabled(player):
+		var hand: Vector3 = player.global_position + Vector3.UP * 1.3
+		var done := ratio >= 1.0 and not _charge_full_shown
+		if ratio >= 0.0 and not _charge_ready_shown:
+			_charge_ready_shown = true
+			player.emit_signal("combo_cue", "charge_ready")
+		if done:
+			_charge_full_shown = true
+			Audio.play(str(_charge_cfg().get("full_sound", "gem")), player.global_position)
+			player.emit_signal("combo_cue", "charge_full")
+			SevereFx.flame(player.get_parent(), hand - Vector3.UP * 0.6, 1.4, 0.6, 0.35, 2.6)
+		if charge_ticks % 10 == 0:
+			SevereFx.embers(player.get_parent(), hand, 4 + int(maxf(ratio, 0.0) * 8.0), 0.5, 0.5, 1.0)
+		return
+	# Demain-9 et Brèche (effets refaits le 2026-11-22) : pas d'anneaux au sol pendant la charge
+	if (hero_id == "demain_9" and DemainFx.enabled(player)) or (hero_id == "breche" and BrecheFx.enabled(player)):
+		var ready_now := ratio >= 0.0 and not _charge_ready_shown
+		var full_now := ratio >= 1.0 and not _charge_full_shown
+		if ready_now:
+			_charge_ready_shown = true
+			player.emit_signal("combo_cue", "charge_ready")
+		if full_now:
+			_charge_full_shown = true
+			Audio.play(str(_charge_cfg().get("full_sound", "gem")), player.global_position)
+			player.emit_signal("combo_cue", "charge_full")
+		if charge_ticks % 12 == 0 or full_now:
+			var at: Vector3 = player.global_position + Vector3.UP * 1.0
+			if hero_id == "demain_9":
+				DemainFx.time_shards(player.get_parent(), at, 2 + int(maxf(ratio, 0.0) * 4.0), 2.0, 0.2)
+				if full_now:
+					DemainFx.afterimage(player)
+			else:
+				BrecheFx.float_chips(player.get_parent(), player.global_position, 3 + int(maxf(ratio, 0.0) * 5.0), 1.0, 0.6)
+				if full_now:
+					BrecheFx.rift(player.get_parent(), player.global_position, 2.2, 0.9, 0.4)
+		return
 	# Fantassin (effets refaits le 2026-11-22) : l'énergie est aspirée vers la lame, sans cercle au sol
 	if hero_id == "fantassin" and FantassinFx.enabled(player):
 		var sword: Vector3 = player.global_position + Vector3.UP * 1.2
@@ -282,8 +322,11 @@ func _release_push(forward: Vector3, ratio: float) -> void:
 				player.call("_hero_opts", {"tag": "poussee"})) > 0:
 			hits += 1
 	var front := origin + forward * reach * 0.55
-	Fx.impact(player.get_parent(), front, reach * 0.45, Color(accent, 0.9), 0.3)
-	Fx.ring(player.get_parent(), front, reach * 0.5, Color(accent, 0.8), 0.3)
+	if BrecheFx.enabled(player):
+		BrecheFx.push_cone(player.get_parent(), origin, forward, reach, half)
+	else:
+		Fx.impact(player.get_parent(), front, reach * 0.45, Color(accent, 0.9), 0.3)
+		Fx.ring(player.get_parent(), front, reach * 0.5, Color(accent, 0.8), 0.3)
 	player.call("add_shake", 0.35 + 0.35 * ratio)
 	Audio.play("breche_coup", origin)
 	if hits > 0:
@@ -439,12 +482,18 @@ func _fire_echo(echo: Dictionary) -> void:
 	if str(echo["kind"]) == "sweep":
 		targets = HitQuery.sweep(world, origin + Vector3.UP * 0.9, (echo["to"] as Vector3) + Vector3.UP * 0.9,
 			float(echo["radius"]), HitQuery.LAYER_ENEMY, [player])
-		Fx.streak(player.get_parent(), origin + Vector3.UP * 0.9, (echo["to"] as Vector3) + Vector3.UP * 0.9, accent, 0.12, 0.2)
+		if DemainFx.enabled(player):
+			DemainFx.step(player.get_parent(), player, origin, echo["to"] as Vector3)
+		else:
+			Fx.streak(player.get_parent(), origin + Vector3.UP * 0.9, (echo["to"] as Vector3) + Vector3.UP * 0.9, accent, 0.12, 0.2)
 	else:
 		targets = HitQuery.wedge(world, origin, echo["dir"], float(echo["reach"]), float(echo["half_angle"]),
 			HitQuery.LAYER_ENEMY, [player])
-		Fx.impact(player.get_parent(), origin + (echo["dir"] as Vector3) * float(echo["reach"]) * 0.5,
-			float(echo["reach"]) * 0.45, accent, 0.25)
+		if DemainFx.enabled(player):
+			DemainFx.echo(player.get_parent(), origin + (echo["dir"] as Vector3) * float(echo["reach"]) * 0.5, float(echo["reach"]) * 0.5)
+		else:
+			Fx.impact(player.get_parent(), origin + (echo["dir"] as Vector3) * float(echo["reach"]) * 0.5,
+				float(echo["reach"]) * 0.45, accent, 0.25)
 	var hits := 0
 	for node: Node3D in targets:
 		if Combat.hit(node, float(echo["damage"]), origin, float(echo["knockback"]),
@@ -477,6 +526,9 @@ func plunge_line(center: Vector3, dir: Vector3, start_dist: float, already_hit: 
 			hits += 1
 	# Présentation : la faille court du bord du cercle vers l'avant (lueur violette de la Faille)
 	var violet := Color(0.62, 0.32, 1.0)
+	if BrecheFx.enabled(player):
+		BrecheFx.spike_line(player.get_parent(), center + flat * start_dist, flat, length, 0.25)
+		return hits
 	var steps := 4
 	var kit: RefCounted = player.get("_roster_kit")
 	for i in steps:

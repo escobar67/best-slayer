@@ -1,0 +1,254 @@
+extends RefCounted
+## Effets de Demain-9, refaits depuis zéro (2026-11-22, demande de Juan David : « des effets vraiment très différents
+## entre chaque personnage ») ; énergie **blanc argenté** (choix de Juan David : ne plus la confondre avec Brèche).
+## Langage visuel propre : **le temps**. Images rémanentes d'elle-même (le passé qui rattrape le présent), lignes de
+## vitesse fines et nombreuses, éclats de verre de temps qui jaillissent puis restent suspendus avant de se briser,
+## aiguilles d'horloge qui tournent sur les cibles marquées. Formes : fines, nettes, multiples (vitesse), à l'opposé
+## des masses de Brèche, des flammes de Sévère et des coupes larges du Fantassin.
+## Présentation seulement (ADR-0005). Réglages : `assets/data/heroes/demain_9.json` > `vfx`.
+##
+## Exemple :
+##   DemainFx.kick(get_parent(), joueur, origine, sens, 1.0, false)
+##   DemainFx.time_shards(get_parent(), point, 10)
+
+const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
+const HitImpact := preload("res://src/vfx/hit_impact.gd")
+const GameData := preload("res://src/core/game_data.gd")
+const Fx := preload("res://src/core/fx.gd")
+
+const SILVER := Color(0.86, 0.9, 0.97)
+const GLINT := Color(1.0, 1.0, 1.0)
+const COOL := Color(0.62, 0.72, 0.95)
+
+static var _count := 0
+static var _shard_mesh: PrismMesh
+static var _shard_mat: StandardMaterial3D
+static var _hand_mesh: BoxMesh
+
+
+## Rendu « peint » actif (options vidéo) : sinon le jeu garde les anciens effets, pour comparer.
+static func enabled(tree_node: Node) -> bool:
+	if tree_node == null or not tree_node.is_inside_tree():
+		return true
+	var settings := tree_node.get_node_or_null("/root/Settings")
+	var v: Variant = settings.get("video") if settings != null else null
+	return not (v is Dictionary and int((v as Dictionary).get("render_look", 1)) == 0)
+
+
+static func cfg() -> Dictionary:
+	return GameData.get_domain("hero_demain_9").get("vfx", {})
+
+
+# --- Briques -------------------------------------------------------------------------------------------------------
+
+## Image rémanente : copie figée de Demain-9 dans sa pose actuelle, qui s'efface (pool de la traînée de dash).
+static func afterimage(player: Node) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var trail := player.get_node_or_null("DashTrail")
+	if trail != null and trail.has_method("_spawn_ghost"):
+		trail.call("_spawn_ghost")
+
+
+## Lignes de vitesse : `count` filets fins le long d'un arc (rayon `radius`, ouverture `half_deg`, sens `side`).
+static func speed_arc(parent: Node, origin: Vector3, dir: Vector3, radius: float, half_deg: float, side: float,
+		tilt_deg: float, count := 4, life := 0.16) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var flat := Vector3(dir.x, 0.0, dir.z).normalized()
+	var axis := flat
+	var segs := 7
+	for k in count:
+		var r := radius * lerpf(0.75, 1.05, float(k) / maxf(float(count - 1), 1.0))
+		var y_off := (float(k) - float(count - 1) * 0.5) * 0.07
+		var prev := Vector3.ZERO
+		for i in segs + 1:
+			var t := float(i) / float(segs)
+			var a := deg_to_rad(lerpf(half_deg, -half_deg, t)) * side
+			var d := flat.rotated(Vector3.UP, a)
+			var p := (d * r).rotated(axis, deg_to_rad(tilt_deg)) + Vector3.UP * y_off
+			if i > 0:
+				var alpha := 0.35 + 0.65 * t
+				Fx.streak(parent, origin + prev, origin + p, Color(SILVER if k % 2 == 0 else GLINT, alpha),
+					0.018 + 0.012 * t, life * lerpf(0.6, 1.0, t))
+			prev = p
+
+
+## Éclats de verre de temps : jaillissent, s'arrêtent net (suspendus), puis se brisent. Vrais petits prismes éclairés.
+static func time_shards(parent: Node, center: Vector3, count: int, speed := 4.0, hang := 0.25) -> void:
+	if parent == null or not parent.is_inside_tree() or count <= 0:
+		return
+	_prepare()
+	for i in count:
+		_count += 1
+		var dir := Vector3(_h(_count, 0) * 2.0 - 1.0, lerpf(0.1, 1.0, _h(_count, 1)), _h(_count, 2) * 2.0 - 1.0).normalized()
+		var mi := MeshInstance3D.new()
+		mi.mesh = _shard_mesh
+		mi.material_override = _shard_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi)
+		mi.global_position = center
+		var sz := lerpf(0.07, 0.16, _h(_count, 3))
+		mi.scale = Vector3(sz, sz * 1.8, sz * 0.25)
+		mi.rotation = Vector3(_h(_count, 4), _h(_count, 5), _h(_count, 6)) * TAU
+		var to := center + dir * speed * lerpf(0.12, 0.22, _h(_count, 7))
+		var tw := mi.create_tween()
+		# Jaillissement très bref, arrêt net : le temps se fige
+		tw.tween_property(mi, "global_position", to, 0.07).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(hang * lerpf(0.7, 1.3, _h(_count, 8)))
+		tw.tween_property(mi, "scale", Vector3.ZERO, 0.12).set_ease(Tween.EASE_IN)
+		tw.tween_callback(mi.queue_free)
+
+
+## Aiguilles d'horloge au-dessus d'une cible marquée : deux aiguilles fines qui tournent, puis disparaissent.
+static func clock_mark(parent: Node, pos: Vector3, life := 0.7) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	_prepare()
+	var pivot := Node3D.new()
+	parent.add_child(pivot)
+	pivot.global_position = pos + Vector3.UP * 2.1
+	for k in 2:
+		var holder := Node3D.new()
+		pivot.add_child(holder)
+		holder.rotation.z = float(k) * 1.9
+		var hand := MeshInstance3D.new()
+		hand.mesh = _hand_mesh
+		hand.material_override = _shard_mat
+		hand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(hand)
+		var length := 0.42 if k == 0 else 0.28
+		hand.scale = Vector3(0.035, length, 0.02)
+		hand.position = Vector3(0.0, length * 0.5, 0.0)
+		var spin := holder.create_tween()
+		spin.tween_property(holder, "rotation:z", holder.rotation.z - TAU * (1.0 if k == 0 else 0.25), life)
+	# Le cadran fait face à la caméra au moment où il apparaît
+	var cam := parent.get_viewport().get_camera_3d() if parent.get_viewport() != null else null
+	if cam != null:
+		pivot.global_rotation.y = cam.global_rotation.y
+	pivot.scale = Vector3.ZERO
+	var tw := pivot.create_tween()
+	tw.tween_property(pivot, "scale", Vector3.ONE, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(life - 0.2)
+	tw.tween_property(pivot, "scale", Vector3.ZERO, 0.12)
+	tw.tween_callback(pivot.queue_free)
+
+
+# --- Pièces du kit -------------------------------------------------------------------------------------------------
+
+## Coup de pied du combo : image rémanente, lignes de vitesse dans le sens du coup, éclats de temps au bout.
+static func kick(parent: Node, player: Node, origin: Vector3, dir: Vector3, side: float, step: int, finisher: bool) -> void:
+	var k: Dictionary = cfg().get("kick", {})
+	afterimage(player)
+	var reach := float(k.get("reach", 1.9))
+	var halves: Array = k.get("half_deg", [40.0, 55.0, 70.0])
+	var tilts: Array = k.get("tilt_deg", [-14.0, 18.0, 60.0])
+	var idx := clampi(step, 0, 2)
+	var half := float(halves[idx]) if step >= 0 else 45.0
+	var tilt := float(tilts[idx]) if step >= 0 else 0.0
+	speed_arc(parent, origin - Vector3.UP * 0.3, dir, reach, half, side, tilt, int(k.get("lines", 4)) + (2 if finisher else 0))
+	time_shards(parent, origin + dir * reach * 0.8, int(k.get("shards", 4)) + (6 if finisher else 0), 4.0, 0.2)
+	if finisher:
+		HitImpact.flash_light(parent, origin + dir * reach, SILVER, 2.2, 4.0, 0.15)
+
+
+## Écho (talon à retardement, échos de l'ultime) : le passé rejoue le coup — éclair blanc bref, éclats figés, lumière.
+static func echo(parent: Node, at: Vector3, radius: float) -> void:
+	time_shards(parent, at + Vector3.UP * 0.8, int(cfg().get("echo_shards", 12)), 5.0, 0.35)
+	# Lignes de vitesse en étoile qui partent du point d'écho (jamais un cercle fermé)
+	for k in 8:
+		var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * (float(k) + 0.25) / 8.0)
+		var h := Vector3.UP * lerpf(0.4, 1.3, float(k % 3) / 2.0)
+		Fx.streak(parent, at + h + d * radius * 0.2, at + h + d * radius * 0.95, Color(GLINT if k % 2 == 0 else SILVER, 0.85),
+			0.022, 0.2)
+	HitImpact.flash_light(parent, at + Vector3.UP * 1.0, SILVER, 2.6, radius * 2.5, 0.2)
+
+
+## Pas de l'Aller-retour ou de l'ultime : lignes de vitesse sur la trajectoire, rémanences au départ et à l'arrivée.
+static func step(parent: Node, player: Node, start: Vector3, finish: Vector3) -> void:
+	afterimage(player)
+	var d := finish - start
+	d.y = 0.0
+	if d.length() < 0.05:
+		return
+	var side := d.normalized().cross(Vector3.UP)
+	for k in 5:
+		var off := side * (float(k) - 2.0) * 0.14 + Vector3.UP * lerpf(0.3, 1.5, float(k) / 4.0)
+		Fx.streak(parent, start + off, finish + off, Color(SILVER if k % 2 == 0 else GLINT, 0.8), 0.02, 0.22)
+	time_shards(parent, finish + Vector3.UP * 0.9, 5, 3.0, 0.2)
+
+
+## Appui posé (Aller-retour) : éclats de temps suspendus en lente orbite autour du point d'ancrage. Renvoie le nœud.
+static func anchor(parent: Node, pos: Vector3) -> Node3D:
+	if parent == null or not parent.is_inside_tree():
+		return null
+	_prepare()
+	var root := Node3D.new()
+	root.name = "AncrageTemps"
+	parent.add_child(root)
+	root.global_position = pos + Vector3.UP * 0.9
+	for i in 7:
+		var a := TAU * float(i) / 7.0
+		var mi := MeshInstance3D.new()
+		mi.mesh = _shard_mesh
+		mi.material_override = _shard_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+		mi.position = Vector3(cos(a) * 0.55, (float(i % 3) - 1.0) * 0.35, sin(a) * 0.55)
+		mi.scale = Vector3(0.1, 0.2, 0.03)
+		mi.rotation = Vector3(0.3 * float(i), a, 0.2)
+	var tw := root.create_tween().set_loops()
+	tw.tween_property(root, "rotation:y", TAU, 2.4).from(0.0)
+	HitImpact.flash_light(parent, pos + Vector3.UP, SILVER, 1.4, 3.0, 0.2)
+	return root
+
+
+static func clear_anchor(root: Node3D) -> void:
+	if root == null or not is_instance_valid(root):
+		return
+	time_shards(root.get_parent(), root.global_position, 6, 3.0, 0.1)
+	root.queue_free()
+
+
+## Dash : rémanences (la traînée de dash s'en charge) et lignes de vitesse au départ.
+static func dash(parent: Node, player: Node, feet: Vector3, dir: Vector3) -> void:
+	var side := Vector3(dir.x, 0.0, dir.z).normalized().cross(Vector3.UP)
+	for k in 4:
+		var off := side * (float(k) - 1.5) * 0.2 + Vector3.UP * lerpf(0.4, 1.4, float(k) / 3.0)
+		Fx.streak(parent, feet + off, feet + off - dir * 1.6, Color(SILVER, 0.7), 0.02, 0.2)
+	afterimage(player)
+
+
+## Talon plongeant : impact vertical — lignes de vitesse qui tombent, éclats figés, lumière.
+static func dive_impact(parent: Node, center: Vector3, radius: float) -> void:
+	for k in 6:
+		var a := TAU * float(k) / 6.0
+		var p := center + Vector3(cos(a), 0.0, sin(a)) * 0.35
+		Fx.streak(parent, p + Vector3.UP * 3.0, p + Vector3.UP * 0.1, Color(GLINT, 0.8), 0.025, 0.2)
+	time_shards(parent, center + Vector3.UP * 0.5, 14, 6.0, 0.3)
+	HitImpact.flash_light(parent, center + Vector3.UP * 0.8, SILVER, 2.8, radius * 2.0, 0.2)
+
+
+static func _prepare() -> void:
+	if _shard_mesh != null:
+		return
+	_shard_mesh = PrismMesh.new()
+	_shard_mesh.size = Vector3(1.0, 1.0, 1.0)
+	_shard_mat = StandardMaterial3D.new()
+	_shard_mat.albedo_color = Color(SILVER, 0.75)
+	_shard_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_shard_mat.metallic = 0.9
+	_shard_mat.roughness = 0.08
+	_shard_mat.emission_enabled = true
+	_shard_mat.emission = COOL
+	_shard_mat.emission_energy_multiplier = 1.4
+	_shard_mat.rim_enabled = true
+	_shard_mat.rim = 1.0
+	_shard_mat.rim_tint = 0.0
+	_shard_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_hand_mesh = BoxMesh.new()
+	_hand_mesh.size = Vector3.ONE
+
+
+static func _h(n: int, k: int) -> float:
+	return fposmod(sin(float(n * 131 + k * 17)) * 43758.5453, 1.0)

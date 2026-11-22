@@ -389,7 +389,9 @@ Objectifs PVP (23) — provisoires.
 **Effets par héros (décision de Juan David, 2026-11-22)** : chaque héros a son propre langage d'effets ; plus aucun
 cercle ni éclair générique au sol pour leurs attaques (réservés aux télégraphes ennemis). Fantassin (fait) : énergie
 turquoise, acier blanc, ferraille rouillée, coupes nettes (`src/vfx/fantassin_fx.gd`, `heroes/fantassin.json` > `vfx`).
-Demain-9 passe en **blanc argenté** (n'est plus confondue avec le violet de Brèche). Sévère, Brèche, Demain-9 : à refaire.
+Demain-9 passe en **blanc argenté** (n'est plus confondue avec le violet de Brèche). Faits le même jour : Sévère
+(braise royale : flammes, braises, fumée, sol roussi — `severe_fx.gd`), Brèche (Faille et pierre : déchirures, pics,
+mur de garde — `breche_fx.gd`), Demain-9 (le temps : rémanences, lignes de vitesse, éclats suspendus — `demain_fx.gd`).
 
 - Marques de Rouille : 1 à 3 éclats orange sur l'ennemi, visibles de loin ; son « clic » métallique à chaque marque.
 - Arrachement : étincelles orange qui volent vers la lame, son de métal arraché ; éclat à 3 marques bien plus fort.
