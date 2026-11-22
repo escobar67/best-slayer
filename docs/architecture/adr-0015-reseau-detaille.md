@@ -245,6 +245,44 @@ PVP au corps à corps, valeur de design maintenue jusqu'à décision de Juan Dav
   - 0 correction visible.
   - Toutes les empreintes identiques (58 et 55).
 
+## Précisions du 2026-11-22 (Prédiction, J2 suite : rafales, E19c, E19d) — constatées au harnais
+
+> Elles complètent la section précédente. Les valeurs entre parenthèses remplacent celles qu'elle donnait.
+
+- **Pertes en rafales** : le Wi-Fi perd plusieurs paquets de suite. Le harnais les simule avec `--net-burst`
+  (`src/net/loss_model.gd`, Gilbert-Elliott : rafales de 3 à 8 messages, 2 % de perte en moyenne).
+  - **Paquet d'entrées v2** : 9 trames par paquet (au lieu de 3), qui couvrent une rafale de 8.
+    - Trames de 6 octets : ticks implicites, lacet sur 16 bits.
+    - Un paquet fait 59 o, environ 4,4 ko/s montants mesurés (budget du point 12 : < 6 ko/s).
+  - **Chez l'hôte** (`NetSession.host_inputs`) :
+    - le héros d'un invité prédit attend jusqu'à 10 ticks (au lieu de 6) ;
+    - après une rafale, il joue deux trames par tick tant que plus de 4 attendent (rattrapage, même trajectoire) ;
+    - son tampon garde 20 trames (au lieu de 8) avant d'en fusionner.
+- **ENet ne jette plus nos paquets non fiables** (`throttle_configure`, décélération 0, `net.json > enet_throttle_*`).
+  Après un pic de ping (début de partie, image longue), son étranglement par défaut jetait jusqu'aux trois quarts des
+  entrées de l'invité pendant plusieurs secondes : 8 trames appliquées sur 32.
+- **Quatre héros prédits** (`prediction_heroes`) :
+  - **Compétence et ultime** partent tout de suite chez l'invité : mouvement, visuels, recharge. C'est une
+    **prédiction** : l'hôte décide des effets (`Combat.apply` refuse sans autorité). L'invité ne rejoue pas l'annonce
+    `E_HERO` de ses propres gestes.
+  - **L'accusé grandit à 38 o** : recharge de la compétence (16 bits), blocage restant (récupération d'une percée ou
+    d'un piqué ratés, ruée de Brèche, préparation de l'ultime de Sévère et de Brèche) et préparation de l'ultime.
+  - **Recalages** :
+    - un blocage plus long chez l'hôte est rejoué au modèle « héros qui freine » ;
+    - un ultime lancé chez l'hôte seul part en retard chez l'invité, avec la préparation qui reste ;
+    - un élan vertical de l'hôte (bond, rebond) est rejoué en chute libre jusqu'au sol ;
+    - le combo se recale à la fin du coup en cours, jamais au milieu (ses phases sont choisies à son départ).
+  - **Pas d'un kit hors glissement** (Aller-retour de Demain-9, `move_and_collide`) : il est noté et rejoué.
+  - **Contact prédit** : les répliques n'ont pas de collision. Le piqué qui rebondit et la percée qui touche testent la
+    réplique prolongée de sa vitesse × 0,18 s. L'hôte décide du vrai contact.
+- **Écart corrigé depuis E13d** : chez l'invité, la jauge d'ultime restait à 254/255 quand l'hôte était plein. Un pas
+  de quantification comparé à lui-même ne passait pas. Elle se met maintenant à jour dès un demi-pas.
+- **Mesure** : `tools/net/run_two.sh predict 60` pour chaque héros (`--guest-hero=`), sous pertes uniformes et en
+  rafales (`--burst`).
+  - 0 correction visible dans chaque passe retenue.
+  - Écart moyen de 0 à 0,22 cm.
+  - Empreintes toutes identiques.
+
 ## Related
 - design/gdd/gestion-de-partie.md
 - design/gdd/controleur-du-heros.md

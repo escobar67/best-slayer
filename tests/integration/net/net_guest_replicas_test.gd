@@ -378,3 +378,24 @@ func test_events_follow_the_delayed_display() -> void:
 	assert_int(int(boss.get("state"))).is_equal(state_before)
 	assert_str(str(boss.get("_attack"))).is_equal("pilon")
 	assert_array(catcher.errors).is_empty()
+
+
+func test_predicted_hero_does_not_replay_its_own_skill_and_ultimate() -> void:
+	# Arrange (E19) : le héros 1 est le héros prédit de ce poste, il a déjà joué ses gestes au tick de l'entrée
+	await _load()
+	var me := world.call("hero", 1) as Node
+	var other := world.call("hero", 2) as Node
+	world.set("predicted_slot", 1)
+	var mine: Array = []
+	var theirs: Array = []
+	me.connect("skill_used", func() -> void: mine.append("skill"))
+	me.connect("ultimate_used", func() -> void: mine.append("ultimate"))
+	if other != null:
+		other.connect("skill_used", func() -> void: theirs.append("skill"))
+	# Act
+	await _send([[EventBatch.E_HERO, 1, EventBatch.HERO_SKILL, 0], [EventBatch.E_HERO, 1, EventBatch.HERO_ULTIMATE, 0],
+		[EventBatch.E_HERO, 2, EventBatch.HERO_SKILL, 0]])
+	# Assert : rien de rejoué pour le héros prédit ; les autres héros, si
+	assert_array(mine).is_empty()
+	if other != null:
+		assert_array(theirs).is_equal(["skill"])

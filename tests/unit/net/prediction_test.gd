@@ -24,7 +24,7 @@ func _walked(n: int, vel: Vector3) -> RefCounted:
 func test_ack_round_trips_tick_position_velocity_and_buffer() -> void:
 	# Arrange
 	var bytes := Prediction.encode_ack(4321, Vector3(1.5, 0.25, -3.0), Vector3(7.0, -2.0, 0.5), 12,
-		Prediction.ACK_FLOOR, 1.7, 3, 2, 41)
+		Prediction.ACK_FLOOR, 1.7, 3, 2, 41, 300)
 	# Act
 	var ack := Prediction.decode_ack(bytes)
 	# Assert
@@ -38,6 +38,7 @@ func test_ack_round_trips_tick_position_velocity_and_buffer() -> void:
 	assert_int(int(ack["starved"])).is_equal(3)
 	assert_int(int(ack["combo"])).is_equal(2)
 	assert_int(int(ack["dash_cd"])).is_equal(41)
+	assert_int(int(ack["skill_cd"])).is_equal(300)   # au-delà d'un octet : recharges de 5 s
 
 
 func test_ack_with_wrong_size_or_non_finite_value_is_rejected() -> void:
@@ -185,9 +186,9 @@ func test_discrete_state_is_read_back_and_shifted_after_the_resync_tick() -> voi
 	# Act : l'hôte avait un coup d'avance et 2 ticks de recharge en plus au tick 2
 	p.call("shift_discrete", 2, 1, 3, 2)
 	# Assert : le tick 1 ne bouge pas ; le tick recalé et les suivants sont décalés
-	assert_array(p.call("discrete_at", 1)).is_equal([0, 10])
-	assert_array(p.call("discrete_at", 2)).is_equal([2, 11])
-	assert_array(p.call("discrete_at", 3)).is_equal([0, 10])
+	assert_array(p.call("discrete_at", 1)).is_equal([0, 10, 0, 0, -1])
+	assert_array(p.call("discrete_at", 2)).is_equal([2, 11, 0, 0, -1])
+	assert_array(p.call("discrete_at", 3)).is_equal([0, 10, 0, 0, -1])
 	assert_array(p.call("discrete_at", 9)).is_empty()
 
 
@@ -203,3 +204,49 @@ func test_respawn_jump_after_death_is_an_alignment_not_a_snap() -> void:
 	assert_bool(bool(r["snap"])).is_true()
 	assert_int(int(p.get("counters")["snaps"])).is_equal(0)
 	assert_int(int(p.get("counters")["aligned"])).is_equal(1)
+
+
+func test_kit_step_outside_the_slide_is_replayed_from_the_confirmed_position() -> void:
+	# Arrange : au tick 3, un pas de kit de 4,8 m (Aller-retour de Demain-9) avant le glissement ; l'hôte confirme le tick 2
+	# avec le héros 0,3 m à côté
+	var p: RefCounted = Prediction.new()
+	var pos := Vector3.ZERO
+	for t in range(1, 6):
+		var pre := Vector3(0.0, 0.0, -4.8) if t == 3 else Vector3.ZERO
+		pos += pre + WALK * DT
+		p.call("record", t, WALK, true, pos, -1, 0, 0, pre)
+	p.call("reconcile", {"tick": 1, "pos": WALK * DT, "vel": WALK, "stagger": 0, "flags": Prediction.ACK_FLOOR}, pos)
+	var shift := Vector3(0.3, 0.0, 0.0)
+	# Act
+	var r: Dictionary = p.call("reconcile", {"tick": 2, "pos": WALK * DT * 2.0 + shift, "vel": WALK, "stagger": 0,
+		"flags": Prediction.ACK_FLOOR}, pos)
+	# Assert : le pas du kit est rejoué, pas perdu
+	assert_vector(r["pos"]).is_equal_approx(pos + shift, Vector3.ONE * 0.0001)
+
+
+func test_lock_decided_by_host_is_replayed_as_a_braking_hero() -> void:
+	# Arrange : l'invité marchait à 7 m/s ; l'hôte dit « bloqué 8 ticks » au tick 1 (percée ratée chez lui)
+	var p := _walked(10, WALK)
+	p.set("lock_decel_floor", 60.0)
+	# Act
+	var r: Dictionary = p.call("reconcile", {"tick": 1, "pos": WALK * DT, "vel": WALK, "stagger": 0,
+		"flags": Prediction.ACK_FLOOR, "lock": 8}, WALK * DT * 10.0)
+	# Assert : 7 ticks freinés de 1 m/s par tick (6, 5… 0 m/s), puis les 2 derniers ticks rejoués à 7 m/s
+	assert_float((r["pos"] as Vector3).x).is_equal_approx((7.0 + 6.0 + 5.0 + 4.0 + 3.0 + 2.0 + 1.0 + 0.0 + 7.0 + 7.0) * DT, 0.0001)
+
+
+func test_vertical_speed_decided_by_host_is_replayed_as_a_fall() -> void:
+	# Arrange : l'invité marchait au sol ; l'hôte dit « bond à 5 m/s » au tick 1 (ultime lancé chez lui)
+	var p := _walked(4, WALK)
+	p.set("gravity", 21.6)
+	# Act
+	var r: Dictionary = p.call("reconcile", {"tick": 1, "pos": WALK * DT, "vel": Vector3(7.0, 5.0, 0.0), "stagger": 0,
+		"flags": 0}, WALK * DT * 4.0)
+	# Assert : 3 ticks rejoués en l'air, vitesse verticale 5 m/s freinée par la gravité
+	var y := 0.0
+	var vy := 5.0
+	for i in 3:
+		vy -= 21.6 * DT
+		y += vy * DT
+	assert_float((r["pos"] as Vector3).y).is_equal_approx(y, 0.0001)
+	assert_float((r["vel"] as Vector3).y).is_equal_approx(vy, 0.0001)

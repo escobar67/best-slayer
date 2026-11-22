@@ -1,6 +1,7 @@
 extends GdUnitTestSuite
-## Plan multijoueur E10a / ADR-0015 point 4 : chaque paquet d'entrées porte les 3 dernières trames (redondance) ; l'hôte
-## ne garde que les trames nouvelles, dans l'ordre des ticks, ignore les doublons et rattrape une perte isolée.
+## Plan multijoueur E10a, E19 / ADR-0015 point 4 : chaque paquet d'entrées porte les dernières trames (redondance, 9 par
+## défaut : une rafale de 8 paquets perdus est rattrapée) ; l'hôte ne garde que les trames nouvelles, dans l'ordre des
+## ticks, ignore les doublons et rattrape une perte.
 
 const InputChannel := preload("res://src/net/input_channel.gd")
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
@@ -28,19 +29,21 @@ func test_round_trip_keeps_tick_direction_yaw_and_buttons() -> void:
 func test_sender_packs_the_three_last_frames() -> void:
 	# Arrange
 	var tx := InputChannel.Sender.new()
+	tx.frames_per_packet = 3
 	# Act
 	var packet := PackedByteArray()
 	for t in range(1, 6):
 		packet = tx.push(_frame(t))
-	# Assert : 3 trames (3, 4, 5), 1 + 3 × 12 octets
+	# Assert : 3 trames (3, 4, 5), 5 + 3 × 6 octets
 	var frames: Array = InputChannel.decode(packet)
-	assert_int(packet.size()).is_equal(1 + 3 * InputChannel.FRAME_BYTES)
+	assert_int(packet.size()).is_equal(InputChannel.HEADER_BYTES + 3 * InputChannel.FRAME_BYTES)
 	assert_array(frames.map(func(f: RefCounted) -> int: return int(f.get("tick")))).is_equal([3, 4, 5])
 
 
 func test_redundancy_recovers_a_lost_packet_and_ignores_duplicates() -> void:
 	# Arrange
 	var tx := InputChannel.Sender.new()
+	tx.frames_per_packet = 3
 	var rx := InputChannel.Receiver.new()
 	rx.buffer_ticks = 10
 	var packets: Array = []
@@ -121,3 +124,66 @@ func test_counter_reset_of_the_guest_is_accepted() -> void:
 	rx.receive(InputChannel.encode([_frame(5000)]))
 	assert_int(rx.receive(InputChannel.encode([_frame(1)]))).is_equal(1)
 	assert_int(rx.last_tick).is_equal(1)
+
+
+func test_nine_frames_per_packet_cover_a_burst_of_eight_lost_packets() -> void:
+	# Arrange : réglage par défaut (9 trames), 8 paquets perdus de suite (ticks 5 à 12)
+	var tx := InputChannel.Sender.new()
+	var rx := InputChannel.Receiver.new()
+	rx.buffer_ticks = 30
+	for t in range(1, 21):
+		var packet := tx.push(_frame(t, InputFrame.DASH if t == 7 else 0))
+		if t < 5 or t > 12:
+			rx.receive(packet)
+	# Act
+	var ticks: Array = []
+	var dash_at := -1
+	var f: RefCounted = rx.pop()
+	while f != null:
+		ticks.append(int(f.get("tick")))
+		if int(f.get("buttons")) & InputFrame.DASH != 0:
+			dash_at = int(f.get("tick"))
+		f = rx.pop()
+	# Assert : aucune trame perdue, l'appui au bon tick
+	assert_array(ticks).is_equal(range(1, 21))
+	assert_int(dash_at).is_equal(7)
+
+
+func test_packet_of_nine_frames_stays_under_sixty_bytes() -> void:
+	# Arrange
+	var tx := InputChannel.Sender.new()
+	var packet := PackedByteArray()
+	# Act
+	for t in range(1, 12):
+		packet = tx.push(_frame(t))
+	# Assert : 5 + 9 × 6 = 59 octets (≈ 3,5 ko/s à 60 paquets par seconde)
+	assert_int(packet.size()).is_equal(59)
+
+
+func test_encode_keeps_only_the_consecutive_ticks_ending_with_the_last_frame() -> void:
+	# Act
+	var frames: Array = InputChannel.decode(InputChannel.encode([_frame(1), _frame(5), _frame(6)]))
+	# Assert
+	assert_array(frames.map(func(f: RefCounted) -> int: return int(f.get("tick")))).is_equal([5, 6])
+
+
+func test_sender_restarts_its_history_when_ticks_jump() -> void:
+	# Arrange : nouveau héros, compteur reparti de 100
+	var tx := InputChannel.Sender.new()
+	for t in range(1, 4):
+		tx.push(_frame(t))
+	# Act
+	var frames: Array = InputChannel.decode(tx.push(_frame(100)))
+	# Assert
+	assert_array(frames.map(func(f: RefCounted) -> int: return int(f.get("tick")))).is_equal([100])
+
+
+func test_yaw_is_wrapped_and_quantised_identically_on_both_sides() -> void:
+	# Arrange : lacet de caméra cumulé au-delà d'un tour
+	var f := InputFrame.make(1, Vector2.ZERO, 4.0, 0)
+	# Act
+	var once: RefCounted = InputChannel.as_received(f)
+	var twice: RefCounted = InputChannel.as_received(once)
+	# Assert : ramené dans [−π, π), à 0,0001 rad près, et stable (l'invité simule ce que l'hôte lit)
+	assert_float(float(once.get("yaw"))).is_equal_approx(4.0 - TAU, 0.0001)
+	assert_float(float(twice.get("yaw"))).is_equal(float(once.get("yaw")))

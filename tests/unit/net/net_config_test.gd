@@ -2,6 +2,7 @@ extends GdUnitTestSuite
 ## Plan multijoueur E08 : `assets/data/net.json` est déclaré dans le manifeste, chargé par GameData (domaine « net »)
 ## et ses valeurs restent dans des plages qui ont un sens (ADR-0015 « Précisions », ADR-0016 points 3, 6 et 11).
 
+const InputChannel := preload("res://src/net/input_channel.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
 
@@ -67,7 +68,12 @@ func test_values_stay_in_meaningful_ranges() -> void:
 	# La compensation couvre au moins le retard d'affichage de l'invité (interpolation + tampon de gigue)
 	assert_float(float(cfg["rewind_max_ms"])).is_greater_equal(float(cfg["interp_delay_ms"])
 		+ float(cfg["jitter_buffer_ticks"]) * 1000.0 / 60.0)
-	assert_int(int(cfg["input_frames_per_packet"])).is_between(1, 8)
+	# Redondance des entrées : couvrir une rafale de 8 paquets perdus (E19), sans dépasser un paquet lisible par l'hôte
+	assert_int(int(cfg["input_frames_per_packet"])).is_between(9, InputChannel.MAX_FRAMES)
+	# Le tampon d'un invité prédit garde la rafale rattrapée sans fusion, et l'attente couvre la rafale
+	assert_int(int(cfg["prediction_jitter_buffer_ticks"])).is_greater_equal(int(cfg["input_frames_per_packet"]))
+	assert_int(int(cfg["prediction_hold_max_ticks"])).is_greater_equal(int(cfg["input_frames_per_packet"]) - 1)
+	assert_int(int(cfg["prediction_jitter_buffer_ticks"])).is_less_equal(InputChannel.MAX_PENDING)
 	# La limite de débit des entrées laisse passer le rythme normal (60 paquets par seconde) avec de la marge
 	assert_int(int(cfg["input_packets_per_s_max"])).is_greater_equal(90)
 	assert_int(int(cfg["reliable_rpcs_per_s_max"])).is_between(5, 200)
