@@ -110,3 +110,12 @@ Outils : `tools/blender/heros_splash/` (voir son README).
 - Piège vu sur Brèche et Demain-9 : une déchirure trop en zigzag ou un arc presque fermé au sol **relisent comme
   l'éclair ou le cercle** que Juan David a refusés. Vérifier chaque forme contre ce refus avant de livrer.
 
+
+## Chantier coop (21-22 novembre)
+- Un test d'or (partie solo scriptée comparée à une référence) a rendu chaque refonte vérifiable : le garder et le
+  régénérer seulement pour un écart voulu, dans un commit séparé qui dit pourquoi.
+- Les relectures indépendantes ont trouvé des bloquants à presque chaque étape (sécurité de l'hôte, offres résolues
+  avant la réponse de l'hôte, coupure des entrées derrière un menu) : ne jamais fusionner une étape sans elle.
+- Les pertes réseau réelles arrivent par rafales : tester la prédiction avec un modèle en rafales, pas seulement uniforme.
+- Deux conversations fusionnent dans `main` en parallèle : relire `origin/main` juste avant de fusionner, et monter
+  `data_version` d'un cran si les deux branches l'ont montée.

@@ -18,6 +18,23 @@
   (rémanences via la traînée de dash, lignes de vitesse, éclats de temps, aiguilles d'horloge). Branchés dans
   `player.gd`, `roster_kit.gd`, `severe_crescents.gd`, `hero_moves.gd` ; réglages `heroes/<héros>.json` > `vfx` ; plus
   d'anneau de `_area` pour ces héros ; rendu « Classique » = anciens effets. Données v39. Captures `kit-<héros>-*`.
+- 2026-11-22 (Claude, conversation multijoueur) : **mode coop terminé et prêt à faire tester** (objectif de Juan David).
+  Local (1 à 4 héros), en ligne (salon, prédiction, reconnexion, UPnP), équilibrage solo/coop, boss à la menace,
+  alpha 0.2.0 b1 (Windows + Linux, `design/multijoueur/deploiement.md`). Endurance 25 min en réseau sous pertes en
+  rafales : 1 477 / 1 477 empreintes identiques. Bilan : `production/daily-reports/2026-11-22.md` (dernière partie).
+  Reste : lancer l'exe sous Windows, UPnP et Tailscale réels, page itch.io (étapes dans le document).
+- 2026-11-22 (Claude, branche `claude/2026-11-22-deploiement-alpha-coop`, non commitée) : **alpha coop 0.2.0 build 1 construite et vérifiée, publication gratuite prête** (E29, `design/multijoueur/deploiement.md`).
+  - Version : `alpha.json` 0.2.0 b1, données v36 inchangées ; exe Windows en 0.2.0.1.
+  - `export_presets.cfg` : nouveau preset « Linux » ; les deux presets excluent `assets/audio/music/_local/` (la musique sous droits `override.mp3` était dans le pck !) et `assets/models/characters/source/` (non chargé). Le pck passe de 587 à 295 Mo.
+  - `tools/release/build_alpha.sh [--verif]` : exports, contrôle des pck, zips, SHA-256, notes de release. `check_pck.py` liste et contrôle le pck. `smoke_net_release.py` vérifie le réseau du build release. `publish_itch.sh` envoie le zip avec butler. `tools/net/run_two.sh` accepte `GODOT_BIN` (export debug).
+  - Notice `README-testeurs.txt` : section coop.
+  - Zips dans `build/` (VM) : windows 163 200 296 o, SHA-256 `932047de…3424b` ; linux 153 236 558 o, `db15bcaa…959d7`.
+  - Vérifié :
+    - harnais `connect 10` et `match 30` sur l'export debug : OK ;
+    - build release, hôte et invité réels : 33 empreintes identiques sur 33, 19 éliminations ;
+    - suite ciblée : 260 / 260.
+  - Non fait : la GitHub Release (la session de Claude n'a pas le droit d'en créer : HTTP 403) et itch.io (injoignable depuis la VM).
+  - Reste à Juan David : créer la page itch.io restreinte, lancer `publish_itch.sh`, créer la release `alpha-0.2.0-b1` (§ 3 et § 4 du document), puis les séances « connexion seule ».
 - 2026-11-22 soir (Claude, branche `claude/2026-11-22-boss-menace`, non commitée) : **ciblage des boss à la menace** (décision de Juan David, `production/daily-reports/REPONSES.md`) — `target_selector.gd` (menace par les dégâts récents, demi-vie, provocation de Brèche prioritaire), `enemy_base.gd` (profils Élite et boss, cible verrouillée de la préparation à la fin de l'attaque par `bosses.json > targeting.lock_states`, sans toucher `src/gameplay/bosses/`), données v35 ; coop des boss remesurée ×1,01 à ×1,03 le solo (`k` = `s` = 1,35 gardés) ; B5/B6 non retenus ; test d'or vert sans régénération. Reste : Juan David essaie un boss à 2-4 joueurs.
 - 2026-11-22 soir (Claude, branche `claude/2026-11-22-vfx-fantassin`) : **effets du Fantassin refaits depuis zéro** à la
   demande de Juan David (« juste des cercles avec des éclairs par terre », « des effets très différents entre chaque
