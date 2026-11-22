@@ -193,6 +193,58 @@ PVP au corps à corps, valeur de design maintenue jusqu'à décision de Juan Dav
 - **Effets visuels** : jamais un nœud répliqué (point ADR-0005). Les nœuds de `Fx` sont dans le groupe `fx` et ignorés ;
   un anneau posé par un boss est rejoué chez l'invité par ses paramètres (`E_FX`).
 
+## Précisions du 2026-11-22 (Prédiction, J2 : E18a, E18b, E19) — décidées par l'essai E18a
+
+> Elles précisent le point 6 (« mêmes fonctions pures que le serveur ») et le point 4 (« répète la dernière entrée »).
+> Essai et mesures : `prototypes/rejeu-mouvement/README.md`.
+
+- **Décision E18a : piste 1, rejeu PHYSIQUE des vitesses enregistrées.** Le héros prédit note, à chaque tick, la vitesse
+  donnée à `move_and_slide` et la position obtenue. À un accusé qui s'écarte de plus d'1 cm, un corps fantôme (mêmes
+  formes, calque 0) repart de la position confirmée et rejoue les ticks non confirmés.
+  - Mesuré sous Jolt : 160 µs pour 10 rejeux, 0,4 mm d'écart moyen.
+  - Le rejeu complet de l'état du contrôleur n'est pas plus exact. Le mouvement pur (piste 2) dépasse 5 cm contre les
+    caisses basses et les piliers.
+  - Aucun « état de mouvement copiable » n'est sorti de `player.gd`. E19a se réduit à l'historique de
+    `src/net/prediction.gd`.
+- **Repli limité au recul** : un recul est décidé chez l'hôte, et l'invité ne peut pas le prévoir. Il est rejoué par un
+  modèle pur (décélération de 30 m/s², gravité, aucune entrée), puis le héros est étourdi le temps restant. Aucun geste
+  ne passe en « mouvement confirmé par l'hôte ».
+- **Accusé par invité** (`Prediction.encode_ack`, 34 o, avec chaque instantané) :
+  - le dernier tick d'entrée de l'invité appliqué ;
+  - la position et la vitesse du héros, son étourdissement et son contact avec le sol ;
+  - son coup de combo et la recharge du dash ;
+  - la profondeur du tampon d'entrées et les trames manquées.
+
+  L'invité recale le coup du combo et la recharge du dash quand ils différaient. Sinon, un coup décalé chez l'hôte
+  changeait le coup final de toute la série.
+- **Correction** :
+  - Sous 1 cm, l'écart est seulement reporté sur la position.
+  - Jusqu'à 0,5 m, il est gommé à l'image : le corps et la caméra rejoignent le héros en quelques ticks.
+  - Au-delà, le héros est posé tel quel. C'est une correction visible, comptée.
+  - Pendant un recul, l'écart est gommé jusqu'à 3 m.
+  - Le départ de partie et une réapparition sont des alignements, pas des erreurs.
+- **Point 4 corrigé pour un invité prédit** : sans trame à un tick, son héros **attend** chez l'hôte (pas de pas
+  simulé). Il ne répète pas la dernière trame. Ainsi, une trame en retard ne fait jamais dévier la trajectoire.
+  - Au-delà de `prediction_hold_max_ticks` (6) ticks de suite, il répète comme avant.
+  - Son tampon garde jusqu'à `prediction_jitter_buffer_ticks` (8) trames avant d'en fusionner.
+- **Horloge** : l'invité vise `prediction_buffer_target` (2) trames d'avance dans le tampon de l'hôte.
+  - Il fait 0, 1 ou 2 pas par image physique, avec une dilatation d'au plus ±5 %.
+  - `Engine.time_scale` n'est jamais touché.
+  - Une trame manquée n'accélère plus l'invité : quand le héros attend, elle ne coûte rien. Forcer l'accélération
+    remplissait le tampon jusqu'aux fusions.
+- **Exactitude** : l'invité simule la trame telle que l'hôte la lira (direction sur 8 bits, `InputChannel.as_received`).
+  L'hôte reçoit aussi les stats de mouvement et de rythme du héros (`Prediction.MOTION_STATS`).
+  - **Écart corrigé au passage** : un héros piloté par des trames orientait ses attaques, ruées et plongées sur un pivot
+    immobile. L'hôte frappait donc dans la mauvaise direction pour un invité, depuis J1. Le pivot suit désormais le lacet
+    de la trame.
+- **Héros prédits** : `net.json > prediction_heroes` = `["fantassin"]`. La charge de Brèche (E19c), Sévère et Demain-9
+  (E19d) restent placés par l'hôte, comme en J1.
+- **Mesure** : `tools/net/run_two.sh predict 60` (ping + 100 ms, 2 % de perte dans chaque sens).
+  - Deux passes, 1 137 et 1 142 accusés.
+  - Écart moyen de 0,31 et 0,43 cm, max 41 cm.
+  - 0 correction visible.
+  - Toutes les empreintes identiques (58 et 55).
+
 ## Related
 - design/gdd/gestion-de-partie.md
 - design/gdd/controleur-du-heros.md

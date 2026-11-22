@@ -72,6 +72,14 @@ static func decode(bytes: PackedByteArray) -> Array:
 	return out
 
 
+## Trame telle que l'hôte la lira après le réseau (direction sur 8 bits, lacet en flottant 32 bits). Le héros prédit de
+## l'invité simule CELLE-CI (E19) : sinon l'arrondi de la direction écarte l'invité de l'hôte de quelques millimètres
+## à chaque tick. Fonction pure.
+static func as_received(frame: RefCounted) -> RefCounted:
+	var out: Array = decode(encode([frame]))
+	return out[0] if not out.is_empty() else frame
+
+
 static func _q8(v: float) -> int:
 	if not is_finite(v):
 		return 0

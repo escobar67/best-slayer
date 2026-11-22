@@ -13,6 +13,10 @@
 #                                       fait venir le Contremaître ; en plus de « connect » : empreintes d'état toutes
 #                                       identiques, ennemis vus chez l'invité, mêmes éliminations, débit descendant moyen
 #                                       ET pointe ≤ 40 ko/s
+#   predict 60                          comme « match », sous latence et perte simulées (ping + 100 ms, 2 % des messages
+#                                       non fiables perdus dans chaque sens, src/net/net_session.gd > sim_lag_ms) avec un
+#                                       Fantassin PRÉDIT chez l'invité (E19) : en plus, écart moyen prédit / confirmé
+#                                       < 10 cm et moins d'une correction visible (> 0,5 m, hors recul) par minute
 # Variables : GODOT (exécutable, « godot » par défaut), NET_PORT (port, tiré entre 24000 et 25999 sinon).
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -20,11 +24,15 @@ GODOT="${GODOT:-godot}"
 SCENARIO="${1:-connect}"
 SECONDS_RUN="${2:-10}"
 EXTRA="${3:-}"
-if [ "$SCENARIO" != "connect" ] && [ "$SCENARIO" != "match" ]; then
-	echo "Scénario inconnu : $SCENARIO (« connect » ou « match »)"; exit 2
+if [ "$SCENARIO" != "connect" ] && [ "$SCENARIO" != "match" ] && [ "$SCENARIO" != "predict" ]; then
+	echo "Scénario inconnu : $SCENARIO (« connect », « match » ou « predict »)"; exit 2
 fi
-HOST_EXTRA=""; VERDICT_EXTRA=""
+HOST_EXTRA=""; VERDICT_EXTRA=""; GUEST_HERO="breche"; LINK=""
 if [ "$SCENARIO" = "match" ]; then HOST_EXTRA="--net-stress=60 --net-boss=contremaitre"; VERDICT_EXTRA="--match"; fi
+if [ "$SCENARIO" = "predict" ]; then
+	HOST_EXTRA="--net-stress=60 --net-boss=contremaitre"; VERDICT_EXTRA="--match --predict=$SECONDS_RUN"
+	GUEST_HERO="fantassin"; LINK="--net-lag=100 --net-loss=0.02"
+fi
 PORT="${NET_PORT:-$((24000 + RANDOM % 2000))}"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/bs-net-XXXXXX")"
 LIMIT=$((SECONDS_RUN + 120))
@@ -45,10 +53,10 @@ run() {   # run <nom> <arguments du jeu…>  : lance un poste avec son propre pr
 }
 
 echo "Harnais réseau : port $PORT, $SECONDS_RUN s de partie, journaux dans $WORK"
-run host --net=host:"$PORT" --expect=1 --bot --mode=tranche --hero=fantassin --quit-after="$SECONDS_RUN" $HOST_EXTRA &
+run host --net=host:"$PORT" --expect=1 --bot --mode=tranche --hero=fantassin --quit-after="$SECONDS_RUN" $HOST_EXTRA $LINK &
 HOST_PID=$!
 sleep 3
-run guest --net=join:127.0.0.1:"$PORT" --bot --hero=breche --quit-after="$SECONDS_RUN" $GUEST_ARGS
+run guest --net=join:127.0.0.1:"$PORT" --bot --hero="$GUEST_HERO" --quit-after="$SECONDS_RUN" $GUEST_ARGS $LINK
 if [ "$(cat "$WORK/guest.code")" != "0" ]; then
 	pkill -TERM -P "$HOST_PID" 2>/dev/null; sleep 1   # l'invité a échoué : inutile d'attendre l'hôte jusqu'à son délai
 fi

@@ -46,5 +46,15 @@
 	"input_packets_per_s_max": 120,
 	"reliable_rpcs_per_s_max": 20,
 	"_replica": "Invité (plan multijoueur E13b) : une réplique est placée à sa position interpolée (interp_delay_ms en arrière de l'hôte) ; si elle saute de plus de replica_snap_m mètres d'un tick à l'autre (téléportation, réapparition), elle y est posée sans vitesse (pas de course d'animation).",
-	"replica_snap_m": 3.0
+	"replica_snap_m": 3.0,
+	"_prediction": "Prédiction du héros local de l'invité (ADR-0015 point 6, plan multijoueur E19, essai E18a). prediction_heroes : héros dont le kit est prêt (les autres restent placés par l'hôte, comme en J1). Écart à l'accusé de l'hôte sous prediction_deadzone_m : rien n'est rejoué. Correction rejouée sous prediction_smooth_max_m : gommée à l'image (part gardée par tick : prediction_smooth_keep) ; au-delà, le héros est posé tel quel, sauf pendant un recul reçu chez l'hôte (arrivé un aller-retour plus tard) : gommé jusqu'à prediction_knockback_smooth_max_m. prediction_buffer_target : trames de l'invité qui attendent chez l'hôte après son tick (visée de l'horloge) ; prediction_dilation_gain : % d'accélération par trame d'écart, borné par time_dilation_max. Chez l'hôte, le tampon d'un invité prédit garde jusqu'à prediction_jitter_buffer_ticks trames avant d'en fusionner ; sans trame à un tick, son héros attend (au plus prediction_hold_max_ticks ticks de suite) au lieu de répéter sa dernière trame, pour suivre exactement la trajectoire prédite.",
+	"prediction_heroes": ["fantassin"],
+	"prediction_deadzone_m": 0.01,
+	"prediction_smooth_max_m": 0.5,
+	"prediction_knockback_smooth_max_m": 3.0,
+	"prediction_smooth_keep": 0.8,
+	"prediction_buffer_target": 2.0,
+	"prediction_jitter_buffer_ticks": 8,
+	"prediction_hold_max_ticks": 6,
+	"prediction_dilation_gain": 4.0
 }

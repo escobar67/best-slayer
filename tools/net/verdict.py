@@ -37,7 +37,10 @@ args = sys.argv[1:]
 # --match : partie mesurée (E13e, E17) : empreintes comparées et toutes identiques, ennemis vus chez l'invité, débit
 # descendant moyen de l'invité ≤ 40 ko/s (ADR-0015 point 12).
 match_checks = "--match" in args
-args = [a for a in args if a != "--match"]
+# --predict=S : héros de l'invité prédit (E19) sous latence simulée : écart moyen prédit / confirmé < 10 cm, moins d'une
+# correction visible (> 0,5 m, hors recul) par minute, accusés reçus.
+predict_s = next((float(a.split("=", 1)[1]) for a in args if a.startswith("--predict=")), 0.0)
+args = [a for a in args if a != "--match" and not a.startswith("--predict=")]
 if len(args) < 4 or len(args) % 2:
     print(__doc__ or "usage : verdict.py hôte code invité code …")
     sys.exit(2)
@@ -105,6 +108,23 @@ for n, g, code in guests:
         extra = ", empreintes %d identiques / 0 différente (%d non comparées), %d ennemis au plus, descendant moyen %.1f ko/s (pointe %.1f), éliminations %d/%d, préchauffage %d ms, image la plus longue %d ms" % (
             last["hash_ok"], last.get("hash_skipped", 0), last["replicas_max"], avg / 1000.0, peak / 1000.0, guest_kills,
             host_kills, last.get("prewarm_ms", 0), frame_max)
+    if predict_s > 0:
+        import json
+        preds = [json.loads(l[len("stats "):]).get("pred") for l in g if l.startswith("stats ")]
+        preds = [p for p in preds if p]
+        if not preds:
+            fail("invité %d : aucune mesure de prédiction (héros non prédit ?)" % n)
+        p = preds[-1]
+        if p["acks"] < 10:
+            fail("invité %d : seulement %d accusés de prédiction reçus" % (n, p["acks"]))
+        if p["err_mean_cm"] >= 10.0:
+            fail("invité %d : écart moyen prédit / confirmé %.2f cm ≥ 10 cm" % (n, p["err_mean_cm"]))
+        per_min = p["snaps"] * 60.0 / predict_s
+        if per_min >= 1.0:
+            fail("invité %d : %d corrections visibles (> 0,5 m) en %d s, soit %.1f par minute" % (n, p["snaps"], predict_s, per_min))
+        extra += ", prédiction : %d accusés, écart moyen %.2f cm (max %.1f cm), %d rejeux, %d corrections douces, %d visibles, %d reculs, %d trames manquées chez l'hôte, dilatation %.3f" % (
+            p["acks"], p["err_mean_cm"], p["err_max_cm"], p["replays"], p["smooth"], p["snaps"], p.get("knockbacks", 0),
+            p["starved"], p["dilation"])
     summary.append("invité %d → emplacement %d, %d états comparés, déplacé de %.1f m%s" % (n, slot, len(common), moved, extra))
 if host_code != 0:
     fail("l'hôte s'est terminé avec le code %d" % host_code)

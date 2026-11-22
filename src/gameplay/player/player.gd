@@ -148,7 +148,15 @@ var _levitation := {}
 var _air_cast_left := 0
 var _air_cast_tick := 0
 var _air_cast_used := false
-var _dash_cooldown_left := 0.0
+## Durées du héros en TICKS (plan multijoueur E18b : l'invité et l'hôte comptent les mêmes ticks, sans dérive de
+## flottants). Recharge du dash restante ; `_dash_cooldown_left` la lit et l'écrit en secondes (objets, augments, tests),
+## arrondie au tick supérieur : une recharge de 0,7 s dure 42 ticks.
+var _dash_cd_ticks := 0
+var _dash_cooldown_left: float:
+	get:
+		return float(_dash_cd_ticks) / TICKS_PER_SECOND
+	set(value):
+		_dash_cd_ticks = _cooldown_ticks(value)
 var _dash_direction := Vector3.FORWARD
 var _attack_dir := Vector3.FORWARD
 var _attack_buffered := false
@@ -202,13 +210,25 @@ var _extension_width := 0.0
 ## Attaque en dash (« percée ») : le héros garde l'élan du dash et traverse les ennemis
 var _strike_ticks_left := 0
 var _strike_recover := 0
-var _skill_cooldown_left := 0.0
+## Recharge de la compétence restante, en ticks (E18b) ; `_skill_cooldown_left` en secondes.
+var _skill_cd_ticks := 0
+var _skill_cooldown_left: float:
+	get:
+		return float(_skill_cd_ticks) / TICKS_PER_SECOND
+	set(value):
+		_skill_cd_ticks = _cooldown_ticks(value)
 var _boomerangs: Array[Node3D] = []
 var _hits_for_chain := 0
 ## Légendaire « Cape du Dernier Souffle » (Second souffle) : kills restants avant que la cape se réarme (0 = prête),
 ## temps de riposte restant et soin déjà rendu pendant la riposte en cours.
 var _breath_kills_left := 0
-var _riposte_left := 0.0
+## Riposte restante, en ticks (E18b) ; `_riposte_left` en secondes.
+var _riposte_ticks := 0
+var _riposte_left: float:
+	get:
+		return float(_riposte_ticks) / TICKS_PER_SECOND
+	set(value):
+		_riposte_ticks = _cooldown_ticks(value)
 var _riposte_healed := 0.0
 ## Légendaire « Tempête de rouille » : ticks pendant lesquels les éclats de rouille ne remplissent pas la jauge.
 var _burst_gain_lock_ticks := 0
@@ -233,7 +253,24 @@ var ult_charge: float:
 		return _ult.charge
 	set(value):
 		_ult.set_charge(value)
-var _ult_windup_left := -1.0
+## Préparation de l'ultime en ticks (E18b ; −1 : aucune) : l'ultime part au tick où le compte passe sous 0, comme
+## l'ancien compte en secondes (0,3 s → 18 ticks, départ au 19e). `_ult_windup_left` en secondes (−1,0 : aucune).
+var _ult_windup_ticks := -1
+var _ult_windup_left: float:
+	get:
+		return -1.0 if _ult_windup_ticks < 0 else float(_ult_windup_ticks) / TICKS_PER_SECOND
+	set(value):
+		_ult_windup_ticks = -1 if value < 0.0 else floori(value * TICKS_PER_SECOND + TICK_EPSILON)
+## Ticks de simulation par seconde (ADR-0006 : 60 Hz fixes).
+const TICKS_PER_SECOND := 60.0
+## Marge des conversions secondes → ticks : 0,7 × 60 = 41,999… compte 42 ticks, pas 43.
+const TICK_EPSILON := 0.000001
+
+
+## Recharge de `seconds` secondes en ticks : le premier tick où l'ancien compte en secondes atteignait 0 (arrondi
+## supérieur). Exemple : 0,595 s → 36 ticks. Pure.
+static func _cooldown_ticks(seconds: float) -> int:
+	return maxi(0, ceili(seconds * TICKS_PER_SECOND - TICK_EPSILON))
 
 
 func _ready() -> void:
@@ -320,10 +357,10 @@ const LocalInputScript := preload("res://src/gameplay/player/local_input.gd")
 @export var is_local := true
 ## Emplacement de joueur (1 à 4), attribué par MatchServer.register_hero ; 0 = pas encore inscrit (plan multijoueur E02b).
 var slot := 0
-## Réplique (invité réseau, plan multijoueur E10a) : ce héros ne simule RIEN sur ce poste (pas de prédiction en J1) ;
-## l'hôte décide de tout, NetSession le place et `apply_replica_state` donne ses PV. S'il est le héros local, sa trame
-## d'entrées de chaque tick part vers l'hôte par le signal `replica_frame`. Posé par le directeur de vagues de l'invité ;
-## toujours faux en solo et chez l'hôte.
+## Réplique (invité réseau, plan multijoueur E10a) : l'hôte décide de tout ; `apply_replica_state` donne ses PV. Un héros
+## répliqué ne simule rien et NetSession le place, SAUF le héros local prédit (`predicted`, E19) qui simule son mouvement.
+## S'il est le héros local, sa trame d'entrées de chaque tick part vers l'hôte par le signal `replica_frame`. Posé par le
+## directeur de vagues de l'invité ; toujours faux en solo et chez l'hôte.
 var replica := false
 signal replica_frame(frame: RefCounted)
 ## Réplique (E13d) : état de l'hôte montré tel quel — invulnérable, clignote, recharges du dash et de la compétence
@@ -339,6 +376,33 @@ var last_frame: RefCounted
 var _local_input: Node
 var _frame_queue: Array = []
 var _sim_tick := 0
+## Chez l'hôte : tick de l'invité de la dernière trame sortie de la file (`InputFrame.origin`), renvoyé dans l'accusé de
+## prédiction (E19). −1 : aucune trame d'invité appliquée.
+var net_input_tick := -1
+
+## Prédiction (invité réseau, plan multijoueur E19, ADR-0015 point 6) : ce héros LOCAL d'un invité simule son mouvement
+## au tick même de l'entrée, au lieu d'attendre la position de l'hôte. Ses dégâts restent décidés par l'hôte : sans
+## autorité, `Combat.apply` ne fait rien ici et `HeroKit` refuse compétence et ultime. Posé par `enable_prediction`
+## (NetSession, héros listés dans net.json > prediction_heroes) ; toujours faux en solo et chez l'hôte.
+var predicted := false
+## Historique, rejeu et horloge du héros prédit (`src/net/prediction.gd`).
+var prediction: RefCounted
+## Source des trames du héros prédit à la place du clavier (bot du harnais réseau) ; vide : LocalInput.
+var frame_source: Callable
+## Stats de mouvement du héros prédit telles que l'hôte les calcule (objets, forge, pactes, ralentissements) :
+## {nom de stat: valeur}. Lues par `stat` à la place du bloc local pour ces noms seulement.
+var net_motion_stats := {}
+var _net_acks: Array = []
+var _tick_budget := 0.0
+var _net_smooth_keep := 0.8
+## Écart visuel restant (correction douce) et part déjà appliquée au corps et à la caméra.
+var _net_offset := Vector3.ZERO
+var _net_offset_applied := Vector3.ZERO
+const Prediction := preload("res://src/net/prediction.gd")
+const InputChannel := preload("res://src/net/input_channel.gd")
+## Chez l'hôte, héros prédit chez son invité : vrai pendant un tick sans trame reçue, le héros attend au lieu de
+## répéter sa dernière trame (NetSession, E19). Toujours faux en solo.
+var net_hold := false
 
 ## Hub : aucun dégât subi (GDD Menus & hub R2)
 var hub_mode := false
@@ -351,6 +415,8 @@ func is_invulnerable() -> bool:
 
 
 func stat(key: String) -> float:
+	if predicted and net_motion_stats.has(key):
+		return float(net_motion_stats[key])
 	return stat_block.get_stat(StringName(key))
 
 
@@ -421,7 +487,13 @@ func submit_frame(frame: RefCounted) -> void:
 ## boutons tenus — sans ses fronts montants, pour ne jamais redéclencher un dash ou un saut (ADR-0015 §4, plan E02a).
 func _next_frame() -> RefCounted:
 	if not _frame_queue.is_empty():
-		return _frame_queue.pop_front()
+		var queued: RefCounted = _frame_queue.pop_front()
+		var origin: Variant = queued.get("origin")
+		if origin != null:
+			net_input_tick = int(origin)
+		return queued
+	if predicted and frame_source.is_valid():
+		return frame_source.call()   # bot du harnais réseau : ses trames sont simulées ici ET envoyées à l'hôte
 	if _local_input != null:
 		return _local_input.build_frame(_sim_tick, pivot.rotation.y)
 	if last_frame != null:
@@ -430,10 +502,30 @@ func _next_frame() -> RefCounted:
 
 
 func _physics_process(delta: float) -> void:
+	if not predicted:
+		if not net_hold:
+			_step(delta)
+		return
+	# Héros prédit de l'invité (E19) : accusés de l'hôte d'abord, puis 0, 1 ou 2 pas selon la dilatation d'horloge
+	# (±5 % au plus : un pas de plus ou de moins tous les 20 ticks au pire, jamais Engine.time_scale)
+	_apply_net_acks()
+	_tick_budget += float(prediction.get("dilation"))
+	var steps := clampi(floori(_tick_budget), 0, 2)
+	_tick_budget -= float(steps)
+	for i in steps:
+		_step(delta)
+	if steps == 0:
+		_update_camera(delta)
+	_net_offset = Prediction.decay_offset(_net_offset, _net_smooth_keep)
+	_apply_net_offset()
+
+
+## Un pas de simulation du héros (un tick).
+func _step(delta: float) -> void:
 	_sim_tick += 1
 	if _local_input != null:
 		_local_input.gamepad_look(delta)
-	if replica:
+	if replica and not predicted:
 		# Invité réseau : la trame locale part vers l'hôte, rien n'est simulé ici (la position vient de l'hôte)
 		if _local_input != null:
 			replica_frame.emit(_local_input.build_frame(_sim_tick, pivot.rotation.y))
@@ -447,37 +539,50 @@ func _physics_process(delta: float) -> void:
 		_update_camera(delta)
 		return
 	var frame := _next_frame()
+	if predicted:
+		if not bool(prediction.call("is_aligned")):
+			# Départ : tant que le premier accusé n'a pas posé le héros au point de l'hôte, il attend sans geste (un coup
+			# lancé ici pendant que le héros de l'hôte tombe encore de son point d'apparition deviendrait une plongée là-bas)
+			frame = InputFrame.make(frame.tick, Vector2.ZERO, frame.yaw, 0)
+		frame = InputChannel.as_received(frame)   # mêmes valeurs que celles que l'hôte appliquera
 	last_frame = frame
+	if not is_local or (predicted and frame_source.is_valid()):
+		# Héros piloté par des trames (invité chez l'hôte, bot) : le lacet de la trame oriente aussi les attaques, les
+		# ruées et les plongées (lues sur le pivot), comme la caméra du joueur chez lui. Sans cela, l'hôte frappait dans la
+		# direction du pivot immobile et le héros prédit de l'invité divergeait à chaque coup (E19).
+		pivot.rotation.y = frame.yaw
+	if predicted:
+		frame.tick = _sim_tick
+		replica_frame.emit(frame)   # la trame simulée ici est celle qui part vers l'hôte
 	if _dead:
 		velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
 		velocity.y -= gravity * gravity_multiplier * stat("gravity_mult") * delta
-		move_and_slide()
+		_slide_and_record()
 		_update_camera(delta)
 		return
 
 	stat_block.tick()
 	if _roster_kit:
 		_roster_kit.tick(delta)
-	_dash_cooldown_left = maxf(_dash_cooldown_left - delta, 0.0)
+	_dash_cd_ticks = maxi(_dash_cd_ticks - 1, 0)
 	_hurt_ticks = maxi(_hurt_ticks - 1, 0)
 	_stagger_ticks = maxi(_stagger_ticks - 1, 0)
 	_plunge_recover = maxi(_plunge_recover - 1, 0)
 	_return_cut_ticks = maxi(_return_cut_ticks - 1, 0)
 	_burst_gain_lock_ticks = maxi(_burst_gain_lock_ticks - 1, 0)
-	if _riposte_left > 0.0:
-		_riposte_left = maxf(_riposte_left - delta, 0.0)
+	_riposte_ticks = maxi(_riposte_ticks - 1, 0)
 	if not is_dashing:
 		_ticks_since_dash += 1
-	_skill_cooldown_left = maxf(_skill_cooldown_left - delta, 0.0)
-	if _ult_windup_left >= 0.0:
-		_ult_windup_left -= delta
-		if _ult_windup_left < 0.0:
+	_skill_cd_ticks = maxi(_skill_cd_ticks - 1, 0)
+	if _ult_windup_ticks >= 0:
+		_ult_windup_ticks -= 1
+		if _ult_windup_ticks < 0:
 			_release_ultimate()
 	_moves.tick_input(frame)
 	_moves.tick_echoes()
 	var ram_input: bool = (hero_id == "breche" and not is_dashing and frame.has(InputFrame.DASH)
-		and _dash_cooldown_left <= 0.0 and _stagger_ticks <= 0 and not _breche_locked()
+		and _dash_cd_ticks <= 0 and _stagger_ticks <= 0 and not _breche_locked()
 		and (is_on_floor() or not _air_dash_used))
 	if frame.has(InputFrame.ATTACK) and not ram_input:
 		_request_attack()
@@ -506,7 +611,7 @@ func _physics_process(delta: float) -> void:
 			_moves.tick_dive()
 		if _air_cast_left > 0:
 			_process_air_cast()
-		if frame.has(InputFrame.DASH) and _dash_cooldown_left <= 0.0 and _stagger_ticks <= 0 \
+		if frame.has(InputFrame.DASH) and _dash_cd_ticks <= 0 and _stagger_ticks <= 0 \
 				and (is_on_floor() or not _air_dash_used) and not _breche_locked() and not _runner_locked() and not _severe_casting():
 			_cancel_attack()  # dash-cancel : on garde le combo en cours (technique avancée)
 			_start_dash(input_dir)
@@ -514,7 +619,7 @@ func _physics_process(delta: float) -> void:
 				_request_attack()
 
 	var dash_start := global_position
-	move_and_slide()
+	_slide_and_record()
 	if is_dashing and hero_id == "breche":
 		_finish_ram_tick(dash_start)
 
@@ -541,6 +646,8 @@ func _physics_process(delta: float) -> void:
 
 	# Clignotement pendant l'invulnérabilité après un coup reçu
 	body.visible = _hurt_ticks <= 0 or (_hurt_ticks / 3) % 2 == 0
+	if predicted and _net_blink and not _dead:
+		body.visible = (_sim_tick / 3) % 2 == 0   # invulnérabilité décidée chez l'hôte (coup reçu, réapparition)
 
 	_update_body_rotation(delta, input_dir)
 	_update_camera(delta)
@@ -1322,7 +1429,7 @@ func _on_boomerang_caught() -> void:
 
 
 func get_dash_cooldown_ratio() -> float:
-	if replica and _net_dash_ratio >= 0.0:
+	if replica and not predicted and _net_dash_ratio >= 0.0:
 		return _net_dash_ratio
 	return _dash_cooldown_left / _dash_cooldown_total()
 
@@ -1582,6 +1689,113 @@ func apply_replica_status(flags: int, ult_ratio: float, dash_ratio: float, skill
 	if absf(charge - float(_ult.charge)) >= top / 255.0:
 		_ult.set_charge(charge)
 		ultimate_changed.emit(float(_ult.charge), top)
+
+
+## `move_and_slide()` du pas ; le héros prédit note en plus la vitesse donnée, le sol avant le pas et la position
+## obtenue (historique du rejeu, E19).
+func _slide_and_record() -> void:
+	if not predicted:
+		move_and_slide()
+		return
+	var vel_in := velocity
+	var floor_before := is_on_floor()
+	move_and_slide()
+	prediction.call("record", _sim_tick, vel_in, floor_before, global_position, _combo_step, _dash_cd_ticks)
+
+
+## Invité réseau (plan multijoueur E19) : ce héros LOCAL passe en prédiction (voir `predicted`). `cfg` : net.json
+## (réglages prediction_*). Crée le corps fantôme du rejeu : mêmes formes de collision, calque 0 (rien ne le heurte),
+## même masque que le héros. Sans effet hors réplique ou déjà fait.
+func enable_prediction(cfg: Dictionary) -> void:
+	if not replica or predicted:
+		return
+	prediction = Prediction.new()
+	prediction.call("configure", cfg)
+	var ghost := CharacterBody3D.new()
+	ghost.name = "PredictionGhost"
+	ghost.top_level = true
+	ghost.collision_layer = 0
+	ghost.collision_mask = collision_mask
+	for prop in ["floor_snap_length", "floor_max_angle", "safe_margin", "max_slides", "floor_stop_on_slope",
+			"floor_block_on_wall", "floor_constant_speed", "slide_on_ceiling", "wall_min_slide_angle", "up_direction"]:
+		ghost.set(prop, get(prop))
+	for child in get_children():
+		if child is CollisionShape3D:
+			ghost.add_child((child as CollisionShape3D).duplicate())
+	add_child(ghost)
+	ghost.global_position = global_position
+	ghost.add_collision_exception_with(self)
+	prediction.set("ghost", ghost)
+	_net_smooth_keep = float(cfg.get("prediction_smooth_keep", _net_smooth_keep))
+	_tick_budget = 0.5
+	predicted = true
+
+
+## Héros prédit : accusé de l'hôte (`Prediction.decode_ack`), appliqué au début du prochain tick.
+func queue_net_ack(ack: Dictionary) -> void:
+	if predicted:
+		_net_acks.append(ack)
+
+
+## Chez l'hôte : stats de mouvement de ce héros (`Prediction.MOTION_STATS`), envoyées au héros prédit de son invité.
+func motion_stats() -> Dictionary:
+	var out := {}
+	for key: String in Prediction.MOTION_STATS:
+		out[key] = stat_block.get_stat(StringName(key))
+	return out
+
+
+func _apply_net_acks() -> void:
+	for ack: Dictionary in _net_acks:
+		prediction.call("on_depth", float(ack.get("depth", 0.0)), int(ack.get("starved", 0)))
+		prediction.set("gravity", gravity * gravity_multiplier * stat("gravity_mult"))
+		var r: Dictionary = prediction.call("reconcile", ack, global_position)
+		_resync_discrete(ack)
+		if r.is_empty():
+			continue
+		global_position = r["pos"]
+		var stagger := int(r["stagger"])
+		if stagger > 0:
+			if _stagger_ticks <= 0:
+				# Coup reçu chez l'hôte, pas encore vu ici : même arrêt que chez l'hôte (attaque et combo coupés)
+				_cancel_attack()
+				_moves.cancel()
+			_stagger_ticks = stagger
+			velocity = r["vel"]
+		# Correction douce : le corps et la caméra restent où ils étaient et rejoignent le héros en quelques ticks
+		_net_offset = Vector3.ZERO if bool(r["snap"]) else _net_offset - (r["move"] as Vector3)
+	_net_acks.clear()
+
+
+## Héros prédit : recale le coup du combo et la recharge du dash sur l'hôte quand ils différaient au tick confirmé
+## (geste refusé ou décalé chez lui). Sans ce recalage, un seul coup décalé changeait le coup final de toute la série
+## suivante, et donc le pas en avant de chaque coup (mesuré au harnais, 2026-11-22).
+func _resync_discrete(ack: Dictionary) -> void:
+	var t := int(ack.get("tick", -1))
+	var then: Array = prediction.call("discrete_at", t)
+	if then.is_empty():
+		return
+	var n := combo_damage.size()
+	var combo_delta := 0
+	if n > 0 and int(ack.get("combo", -1)) != int(then[0]):
+		# −1 (aucun coup) se lit comme le dernier coup du combo : dans les deux cas, le suivant est le premier
+		combo_delta = posmod(posmod(int(ack.get("combo", -1)), n) - posmod(int(then[0]), n), n)
+		if combo_delta != 0:
+			_combo_step = posmod(posmod(_combo_step, n) + combo_delta, n)
+	var dash_delta := int(ack.get("dash_cd", int(then[1]))) - int(then[1])
+	_dash_cd_ticks = maxi(_dash_cd_ticks + dash_delta, 0)
+	if combo_delta != 0 or dash_delta != 0:
+		prediction.call("shift_discrete", t, combo_delta, n, dash_delta)
+
+
+## Décale le corps et la caméra de l'écart visuel restant (correction douce de la prédiction).
+func _apply_net_offset() -> void:
+	var d := _net_offset - _net_offset_applied
+	if d == Vector3.ZERO or body.top_level:
+		return   # corps figé par un arrêt sur coup (Feedback.hitstop) : l'écart sera posé à sa libération
+	body.position += d
+	pivot.position += d
+	_net_offset_applied = _net_offset
 
 
 ## Écouteur Objets/ultime : un ennemi tué par ce héros (ou ses lames) — Combat.events().killed.

@@ -45,6 +45,7 @@ const EnetTransport := preload("res://src/net/enet_transport.gd")
 const SlotRegistry := preload("res://src/net/slot_registry.gd")
 const Handshake := preload("res://src/net/handshake.gd")
 const InputChannel := preload("res://src/net/input_channel.gd")
+const Prediction := preload("res://src/net/prediction.gd")
 const HostReplicator := preload("res://src/net/host_replicator.gd")
 const ReplicaWorld := preload("res://src/net/replica_world.gd")
 const NetDebugOverlay := preload("res://src/ui/net_debug_overlay.gd")
@@ -185,6 +186,21 @@ var _local_hero: Node3D
 ## Hôte : messages reçus par emplacement et par genre dans la fenêtre d'une seconde en cours (limite de débit).
 var _rate := {}
 var _rate_window_ms := 0
+## Hôte : tampon des entrées de chaque invité depuis son dernier accusé de prédiction (E19) : emplacement →
+## [somme des trames en attente après chaque tick, ticks comptés, ticks sans trame].
+var _depth := {}
+## Hôte : ticks de suite sans trame de chaque invité prédit (son héros attend, voir `_host_tick`).
+var _holds := {}
+## Latence simulée (harnais `run_two.sh predict`, `--net-lag=MS --net-loss=P` ; debug seulement) : chaque poste retarde
+## de la MOITIÉ de `sim_lag_ms` les messages qu'il reçoit (entrées, instantanés, événements, accusés), donc le ping
+## gagne `sim_lag_ms` ; `sim_loss` : part des messages NON FIABLES jetés (graine fixe). 0 : aucun effet.
+var sim_lag_ms := 0
+var sim_loss := 0.0
+## Messages retenus par la latence simulée : [heure de livraison (ms), Callable déjà lié], dans l'ordre d'arrivée.
+var _lag_queue: Array = []
+## État du simulateur de perte : petit générateur congruentiel à graine fixe (pertes reproductibles et uniformes),
+## propre à l'outil de test, hors des flux de hasard du jeu et sans générateur global (règle `rng_lint_test`).
+var _lag_state := 2211
 
 
 # --- Accès ----------------------------------------------------------------------------------------
@@ -476,6 +492,9 @@ func _reset() -> void:
 		_log.close()
 	_log = null
 	_local_hero = null
+	_depth = {}
+	_holds = {}
+	_lag_queue = []
 	_rate = {}
 
 
@@ -963,6 +982,8 @@ func _on_match_ended(outcome: int, result: String, reason: String) -> void:
 # --- Boucle à tick fixe ---------------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	if not _lag_queue.is_empty():
+		_flush_lag(Time.get_ticks_msec())
 	if state != State.RUNNING:
 		return
 	if role == "host":
@@ -979,9 +1000,24 @@ func _host_tick() -> void:
 		if bool(registry.call("is_absent", slot)):
 			match_server.call("submit_input", slot, InputFrame.make(0, Vector2.ZERO, 0.0, 0))   # coupé : immobile
 			continue
-		var f: RefCounted = (_receivers[slot] as RefCounted).call("pop")
+		var rx: RefCounted = _receivers[slot]
+		var hero: Node = match_server.call("hero_in_slot", slot)
+		var predicted := hero != null and (config.get("prediction_heroes", []) as Array).has(str(hero.get("hero_id")))
+		if predicted:
+			rx.set("buffer_ticks", int(config.get("prediction_jitter_buffer_ticks", 6)))
+		var f: RefCounted = rx.call("pop")
 		if f != null:
 			match_server.call("submit_input", slot, f)
+		# Héros prédit chez son invité (E19) : sans trame à ce tick, il ATTEND (pas de pas simulé) au lieu de répéter sa
+		# dernière trame ; sa trajectoire reste celle que l'invité a prédite, un tick plus tard. Au-delà de
+		# prediction_hold_max_ticks ticks de suite (invité très en retard), il repart en répétant (ADR-0015 point 4).
+		var held := int(_holds.get(slot, 0)) + 1 if f == null and predicted else 0
+		_holds[slot] = held
+		if hero != null:
+			hero.set("net_hold", held > 0 and held <= int(config.get("prediction_hold_max_ticks", 6)))
+		var d: Array = _depth.get(slot, [0, 0, 0])
+		_depth[slot] = [int(d[0]) + int(rx.call("pending")), int(d[1]) + 1,
+			int(d[2]) + (1 if f == null else 0)]
 	if bool(registry.call("awaiting_rejoin")):   # sinon rien à expirer (aucune liste créée à ce tick)
 		for slot: int in registry.call("expire", tick):
 			_receivers.erase(slot)
@@ -1023,9 +1059,77 @@ func _send_slot_states() -> void:
 		var hero: Node = match_server.call("hero_in_slot", slot)
 		if director != null and hero != null:
 			st["pacts"] = int(director.call("pacts_of", hero))   # coût du prochain pacte (invite de l'autel)
+		if hero != null and hero.has_method("motion_stats"):
+			st["motion"] = hero.call("motion_stats")   # vitesses de l'hôte pour le héros prédit de l'invité (E19)
 		if st != _slot_states.get(slot, {}):
 			_slot_states[slot] = st
 			_rpc_slot.rpc_id(pid, st)
+
+
+## Hôte : accusé de prédiction (E19) à chaque invité : dernier tick de SES entrées appliqué, position, vitesse,
+## étourdissement, sol, coup du combo et recharge du dash de son héros après ce tick, profondeur moyenne de son tampon d'entrées et ticks sans trame
+## depuis l'accusé précédent (l'invité règle son avance avec, `Prediction.on_depth`).
+func _send_acks() -> void:
+	for slot: int in registry.call("guest_slots"):
+		var pid := int(registry.call("peer_of", slot))
+		var hero: Node = match_server.call("hero_in_slot", slot)
+		if pid <= 0 or not multiplayer.get_peers().has(pid) or not (hero is CharacterBody3D):
+			continue
+		var body := hero as CharacterBody3D
+		var d: Array = _depth.get(slot, [0, 0, 0])
+		_depth[slot] = [0, 0, 0]
+		var flags := (Prediction.ACK_FLOOR if body.is_on_floor() else 0) | (Prediction.ACK_DEAD if bool(hero.get("_dead")) else 0)
+		_rpc_ack.rpc_id(pid, Prediction.encode_ack(int(hero.get("net_input_tick")), body.global_position, body.velocity,
+			int(hero.get("_stagger_ticks")), flags, float(d[0]) / maxf(float(d[1]), 1.0), int(d[2]), int(hero.get("_combo_step")),
+			int(hero.get("_dash_cd_ticks"))))
+
+
+## Invité, au départ de la partie : le héros local passe en prédiction s'il est listé dans net.json >
+## prediction_heroes (E19 ; les autres restent placés par l'hôte, comme en J1).
+func _enable_prediction() -> void:
+	if not is_instance_valid(_local_hero) or not _local_hero.has_method("enable_prediction"):
+		return
+	var listed: Variant = config.get("prediction_heroes", [])
+	if not (listed is Array and (listed as Array).has(str(_local_hero.get("hero_id")))):
+		return
+	_local_hero.call("enable_prediction", config)
+	if _bot_input != null:
+		_local_hero.set("frame_source", Callable(_bot_input, "next_frame"))
+	if _world != null:
+		_world.set("predicted_slot", int(_local_hero.get("slot")))
+
+
+## Stats de mouvement reçues de l'hôte, gardées seulement si ce sont des nombres finis et des noms connus.
+static func _motion_from(raw: Dictionary) -> Dictionary:
+	var out := {}
+	for key: Variant in raw:
+		var v: Variant = raw[key]
+		if key is String and (v is float or v is int) and is_finite(float(v)) and \
+				Prediction.MOTION_STATS.has(key):
+			out[key] = clampf(float(v), 0.0, 10.0)
+	return out
+
+
+## Latence simulée : vrai si le message (`deliver`, déjà lié à ses arguments) est retenu ou jeté au lieu d'être livré
+## tout de suite. `unreliable` : il peut être perdu (part `sim_loss`).
+func _lagged(deliver: Callable, unreliable: bool) -> bool:
+	if sim_lag_ms <= 0 and sim_loss <= 0.0:
+		return false
+	if unreliable and sim_loss > 0.0:
+		_lag_state = (_lag_state * 1103515245 + 12345) & 0x7fffffff
+		if float(_lag_state) / 2147483648.0 < sim_loss:
+			return true   # perdu
+	if sim_lag_ms <= 0:
+		return false
+	_lag_queue.append([Time.get_ticks_msec() + sim_lag_ms / 2, deliver])
+	return true
+
+
+## Livre, dans l'ordre d'arrivée, les messages retenus dont l'heure est venue.
+func _flush_lag(now_ms: int) -> void:
+	while not _lag_queue.is_empty() and int(_lag_queue[0][0]) <= now_ms:
+		var entry: Array = _lag_queue.pop_front()
+		(entry[1] as Callable).call()
 
 
 ## Hôte : lot d'événements puis instantané du tick `tick`, à tous les invités.
@@ -1042,6 +1146,7 @@ func _send_world(tick: int) -> void:
 			+ (b["hits"] as PackedByteArray).size()
 	if peers:
 		_rpc_snapshot.rpc(b["snapshot"])
+		_send_acks()
 	_stat_acc["snap_bytes"] = int(_stat_acc["snap_bytes"]) + (b["snapshot"] as PackedByteArray).size()
 	_stat_acc["snaps"] = int(_stat_acc["snaps"]) + 1
 	_stat_acc["entities"] = int(b["count"])
@@ -1054,7 +1159,9 @@ func _send_world(tick: int) -> void:
 func _on_local_frame(frame: RefCounted) -> void:
 	if role != "guest" or state != State.RUNNING or _sender == null:
 		return
-	var f: RefCounted = _bot_input.call("next_frame") if _bot_input != null else frame
+	# Héros prédit (E19) : la trame reçue est celle qu'il vient de simuler (celle du bot si `bot`), envoyée telle quelle
+	var predicted := is_instance_valid(_local_hero) and bool(_local_hero.get("predicted"))
+	var f: RefCounted = _bot_input.call("next_frame") if _bot_input != null and not predicted else frame
 	_rpc_input.rpc_id(1, _sender.call("push", f))
 
 
@@ -1158,8 +1265,9 @@ func _rpc_go(info: Dictionary) -> void:
 		_world.call("keep_heroes", slots)
 	transport.call("configure_connection", _peer, 1, config, false)   # partie lancée : délais normaux
 	_set_state(State.RUNNING)
+	_enable_prediction()
 	if not _pending_snapshot.is_empty():
-		_rpc_snapshot(_pending_snapshot)
+		_rpc_snapshot_now(_pending_snapshot)
 		_pending_snapshot = PackedByteArray()
 	_start_running_tools()
 	match_running.emit()
@@ -1170,12 +1278,27 @@ func _rpc_input(packet: PackedByteArray) -> void:
 	var slot := _verified_slot("input")
 	if slot < 1 or state != State.RUNNING or not _receivers.has(slot):
 		return   # hors partie, aucune trame n'est consommée : rien n'est gardé (relecture SEC-002)
-	(_receivers[slot] as RefCounted).call("receive", packet)
+	if _lagged(_receive_input.bind(slot, packet), true):
+		return
+	_receive_input(slot, packet)
+
+
+func _receive_input(slot: int, packet: PackedByteArray) -> void:
+	if state == State.RUNNING and _receivers.has(slot):
+		(_receivers[slot] as RefCounted).call("receive", packet)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)   # canal 1 = instantanés
 func _rpc_snapshot(packet: PackedByteArray) -> void:
 	if role != "guest" or packet.size() > 1200:
+		return
+	if _lagged(_rpc_snapshot_now.bind(packet), true):
+		return
+	_rpc_snapshot_now(packet)
+
+
+func _rpc_snapshot_now(packet: PackedByteArray) -> void:
+	if role != "guest":
 		return
 	_stat_acc["snap_bytes"] = int(_stat_acc["snap_bytes"]) + packet.size()
 	_stat_acc["snaps"] = int(_stat_acc["snaps"]) + 1
@@ -1189,10 +1312,37 @@ func _rpc_snapshot(packet: PackedByteArray) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_events(tick: int, hits: PackedByteArray, events: Array) -> void:
+	if _lagged(_rpc_events_now.bind(tick, hits, events), false):
+		return
+	_rpc_events_now(tick, hits, events)
+
+
+func _rpc_events_now(tick: int, hits: PackedByteArray, events: Array) -> void:
 	if role != "guest" or _world == null or state != State.RUNNING:
 		return
 	_stat_acc["event_bytes"] = int(_stat_acc["event_bytes"]) + hits.size()
 	_world.call("on_events", tick, hits, events)
+
+
+## Hôte → invité : accusé de prédiction (E19, `Prediction.encode_ack`) de SON héros, envoyé avec chaque instantané.
+@rpc("authority", "call_remote", "unreliable_ordered", 1)   # canal 1 = instantanés
+func _rpc_ack(packet: PackedByteArray) -> void:
+	if role != "guest" or packet.size() != Prediction.ACK_BYTES:
+		return
+	if _lagged(_rpc_ack_now.bind(packet), true):
+		return
+	_rpc_ack_now(packet)
+
+
+func _rpc_ack_now(packet: PackedByteArray) -> void:
+	if role != "guest" or state != State.RUNNING:
+		return
+	var ack := Prediction.decode_ack(packet)
+	if ack.is_empty():
+		counters["bad_state"] = int(counters["bad_state"]) + 1
+		return
+	if is_instance_valid(_local_hero) and bool(_local_hero.get("predicted")):
+		_local_hero.call("queue_net_ack", ack)
 
 
 ## Hôte → invité : une offre tirée pour CET invité (montée de niveau, boss, Faille, Autel) ; elle entre dans sa réserve.
@@ -1217,6 +1367,8 @@ func _rpc_offer(info: Dictionary) -> void:
 func _rpc_slot(info: Dictionary) -> void:
 	if role == "guest" and _world != null:
 		_world.call("apply_slot_state", my_slot, info)
+		if info.get("motion") is Dictionary and is_instance_valid(_local_hero) and bool(_local_hero.get("predicted")):
+			_local_hero.set("net_motion_stats", _motion_from(info["motion"]))
 		var mirror: Variant = _world.get("events_mirror")
 		if info.get("pacts") is int and mirror is Node:
 			((mirror as Node).get("pacts") as Dictionary)[my_slot] = int(info["pacts"])   # coût du prochain pacte
@@ -1441,6 +1593,14 @@ func _tick_stats(now: int) -> void:
 		for k in ["hash_ok", "hash_diff", "hash_skipped", "old", "bad", "bad_events", "replicas_max", "decor"]:
 			net_stats[k] = int(wc.get(k, 0))
 		net_stats["prewarm_ms"] = int(_world.get("prewarm_ms"))
+		if is_instance_valid(_local_hero) and bool(_local_hero.get("predicted")):
+			var pred: RefCounted = _local_hero.get("prediction")
+			var pc: Dictionary = pred.get("counters")
+			net_stats["pred"] = {"acks": int(pc["acks"]), "replays": int(pc["replays"]), "smooth": int(pc["smooth"]),
+				"snaps": int(pc["snaps"]), "knockbacks": int(pc["knockbacks"]), "aligned": int(pc["aligned"]), "err_mean_cm": snappedf(float(pred.call("mean_error")) * 100.0, 0.01),
+				"err_max_cm": snappedf(float(pc["err_max"]) * 100.0, 0.01), "unmatched": int(pc["unmatched"]),
+				"starved": int(pc["starved"]), "dilation": snappedf(float(pred.get("dilation")), 0.001),
+				"pending": int(pred.call("pending"))}
 		var srv: Variant = _world.get("server")
 		if is_instance_valid(srv):
 			net_stats["kills"] = int((srv as Node).get("kills"))
