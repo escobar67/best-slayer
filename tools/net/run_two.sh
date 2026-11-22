@@ -22,10 +22,18 @@
 #   predict 60 --burst                  pertes EN RAFALES de 3 à 8 messages (Gilbert-Elliott, 2 % en moyenne)
 #   reconnect 40                        comme « match », l'invité coupe sa liaison 12 s après le départ pendant 6 s puis
 #                                       revient avec son secret (E26) : même emplacement, empreintes identiques après
-# Variables : GODOT (exécutable, « godot » par défaut), NET_PORT (port, tiré entre 24000 et 25999 sinon).
+# Variables : GODOT (exécutable, « godot » par défaut), NET_PORT (port, tiré entre 24000 et 25999 sinon),
+#   GODOT_BIN (jeu EXPORTÉ à tester à la place du projet, lancé sans --path : il joue son pck intégré). La sonde n'existe
+#   que dans un build de debug : GODOT_BIN=build/verif/BestSlayer-debug.x86_64 (export debug du preset « Linux », fait
+#   par tools/release/build_alpha.sh --verif), pas le build release distribué.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GODOT="${GODOT:-godot}"
+GODOT_BIN="${GODOT_BIN:-}"
+if [ -n "$GODOT_BIN" ]; then
+	GODOT_BIN="$(cd "$(dirname "$GODOT_BIN")" && pwd)/$(basename "$GODOT_BIN")"
+	[ -x "$GODOT_BIN" ] || { echo "GODOT_BIN introuvable ou non exécutable : $GODOT_BIN"; exit 2; }
+fi
 SCENARIO="${1:-connect}"
 SECONDS_RUN="${2:-10}"
 if [ "$SCENARIO" != "connect" ] && [ "$SCENARIO" != "match" ] && [ "$SCENARIO" != "predict" ] \
@@ -57,13 +65,15 @@ done
 run() {   # run <nom> <arguments du jeu…>  : lance un poste avec son propre profil, sortie dans $WORK/<nom>.log
 	local name="$1"; shift
 	mkdir -p "$WORK/$name/home" "$WORK/$name/data" "$WORK/$name/cfg" "$WORK/$name/cache"
+	local exe=("$GODOT" --headless --path "$ROOT")
+	[ -n "$GODOT_BIN" ] && exe=("$GODOT_BIN" --headless)
 	HOME="$WORK/$name/home" XDG_DATA_HOME="$WORK/$name/data" XDG_CONFIG_HOME="$WORK/$name/cfg" \
 		XDG_CACHE_HOME="$WORK/$name/cache" \
-		timeout "$LIMIT" "$GODOT" --headless --path "$ROOT" -- "$@" > "$WORK/$name.log" 2>&1
+		timeout "$LIMIT" "${exe[@]}" -- "$@" > "$WORK/$name.log" 2>&1
 	echo $? > "$WORK/$name.code"
 }
 
-echo "Harnais réseau : port $PORT, $SECONDS_RUN s de partie, journaux dans $WORK"
+echo "Harnais réseau : port $PORT, $SECONDS_RUN s de partie, journaux dans $WORK${GODOT_BIN:+, jeu exporté $GODOT_BIN}"
 run host --net=host:"$PORT" --expect=1 --bot --mode=tranche --hero=fantassin --quit-after="$SECONDS_RUN" $HOST_EXTRA $LINK &
 HOST_PID=$!
 sleep 3
@@ -79,4 +89,7 @@ for f in "$WORK/host.log" "$WORK/guest.log"; do
 		echo "Erreurs de script dans $(basename "$f") :"; grep -E -A2 "SCRIPT ERROR|Parse Error" "$f" | head -20
 	fi
 done
+if [ -n "$GODOT_BIN" ] && ! grep -q "NETPROBE" "$WORK/host.log"; then
+	echo "Aucune ligne NETPROBE : $GODOT_BIN est-il un export de DEBUG ? (la sonde n'existe pas en release)"
+fi
 python3 "$ROOT/tools/net/verdict.py" $VERDICT_EXTRA "$WORK/host.log" "$(cat "$WORK/host.code")" "$WORK/guest.log" "$(cat "$WORK/guest.code")"
