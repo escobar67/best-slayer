@@ -62,6 +62,8 @@ const VIDEO_DEFAULTS := {
 	"ssao": true,
 	"glow": true,
 	"shadows": 2,            # 0 off, 1 moyen, 2 élevé
+	"render_look": 1,        # 0 classique (rendu d'avant le 2026-11-22, pour comparer), 1 peint
+	"fx_quality": 2,         # effets coûteux (lumières d'impact, brouillard volumétrique, SSIL…) : 0 bas, 1 moyen, 2 haut
 }
 ## Volumes linéaires 0..1 (compatibles avec l'ancien user://settings.cfg)
 const AUDIO_DEFAULTS := {"master": 1.0, "music": 0.7, "sfx": 1.0, "ui": 0.8}
@@ -316,4 +318,6 @@ static func clamp_video(v: Dictionary) -> Dictionary:
 	out["fps_cap"] = clampi(int(out["fps_cap"]), 0, 360)
 	out["fov"] = clampf(float(out["fov"]), 60.0, 110.0)
 	out["shadows"] = clampi(int(out["shadows"]), 0, 2)
+	out["fx_quality"] = clampi(int(out["fx_quality"]), 0, 2)
+	out["render_look"] = clampi(int(out["render_look"]), 0, 1)
 	return out
