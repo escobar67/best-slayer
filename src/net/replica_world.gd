@@ -25,6 +25,7 @@ const MatchMath := preload("res://src/gameplay/match/match_math.gd")
 const FxScript := preload("res://src/core/fx.gd")
 const EventPoiScript := preload("res://src/gameplay/events/event_poi.gd")
 const EventMirrorScript := preload("res://src/net/event_mirror.gd")
+const RustMarksScript := preload("res://src/gameplay/player/rust_marks.gd")
 
 const TICK_MS := 1000.0 / 60.0
 
@@ -112,6 +113,22 @@ func entity(id: int) -> Node:
 
 func replica_count() -> int:
 	return _entities.size()
+
+
+## Marques de Rouille du Fantassin de ce poste (emplacement `owner`), reçues de l'hôte : `entries` =
+## [[id réseau, posées, plafond, seuil d'éclat], ...] (`MarkMirror.decode`). Posées sur la réplique de chaque ennemi
+## (nœud « RustMarks », affiché) ; 0 marque les cache. Une réplique inconnue (déjà retirée) est ignorée.
+func show_marks(entries: Array, owner: int, mark_duration: float) -> void:
+	for entry: Array in entries:
+		var n := entity(int(entry[0]))
+		if not (n is Node3D) or _dead(n):
+			continue
+		var label := n.get_node_or_null(^"RustMarks")
+		if label == null:
+			if int(entry[1]) <= 0:
+				continue
+			label = RustMarksScript.attach(n as Node3D, "RustMarks", owner, true, mark_duration)
+		label.call("mirror", int(entry[1]), int(entry[2]), int(entry[3]))
 
 
 ## Vrai si `n` est un ennemi mort (animation de mort en cours) ; faux pour tout nœud sans `is_dead` (héros, orbes).

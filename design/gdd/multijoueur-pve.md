@@ -902,7 +902,7 @@ apporter des effets d'allié (section ci-dessus).
 | L2 | Télégraphes ennemis et de boss (P1) jamais réduits, dessinés au-dessus de tout | GDD Feedback R3, code (`ReadabilityModel`) |
 | L3 | Coups des alliés : ne secouent pas mon écran ; leurs effets P3 à 50 % | GDD Feedback R9 ; code : secousse seulement pour le héros local (`feedback_service.gd`) ; la réduction à 50 % reste à vérifier |
 | L4 | **Effets des alliés désaturés de 40 %, sans aucune forme pleine au sol.** Les formes pleines au sol sont réservées aux télégraphes ennemis | proposition |
-| L5 | **Couleur de joueur** pour le contour, le nom, la stèle et le portrait, prise hors des couleurs réservées : J1 blanc cassé `#eeeae0`, J2 vert menthe désaturé `#9fd8bf`, J3 gris-bleu `#8a9fc2`, J4 corail clair `#eda99c` (`arena_waves.json > revive.marker_colors` ; corrigé le 2026-11-21 : l'ancien rose frôlait le violet de la Faille, le cyan pâle le bleu foudre et le sable l'or des récompenses) | code (stèles), proposition (contours, portraits) |
+| L5 | **Couleur de joueur** pour le contour, le nom, la stèle et le portrait, prise hors des couleurs réservées : J1 blanc cassé `#eeeae0`, J2 vert menthe désaturé `#9fd8bf`, J3 gris-bleu `#8a9fc2`, J4 corail clair `#eda99c` (`arena_waves.json > revive.marker_colors` ; corrigé le 2026-11-21 : l'ancien rose frôlait le violet de la Faille, le cyan pâle le bleu foudre et le sable l'or des récompenses) | code : stèles, portraits, noms ; **contours** depuis le 2026-11-22 (contour par stencil sur le modèle de chaque héros, le sien compris, 3 cm, `arena_waves.json > player_outline`, `src/core/player_outline.gd` ; captures `production/qa/evidence/coop-contours-2026-11-22.png` en Compatibility et `coop-contours-forward-2026-11-22.png` en Forward+) |
 | L6 | **Croissants visibles plafonnés à 6** par Sévère (au-delà, ils sont fusionnés à l'affichage, sans changer les dégâts) ; éclats et flammèches d'un allié dessinés à 50 % | proposition |
 | L7 | Indicateur de cible d'Élite et de boss : petite flèche au-dessus du héros visé, à la couleur du joueur | proposition (question ouverte du GDD IA) |
 
@@ -1059,6 +1059,23 @@ modèle du jeu dans A6.
   La vague suivante se compose avec le N réduit après 60 s de déconnexion. Son héros reste invulnérable et passif 60 s
   (ADR-0015).
 - **Un joueur arrive en cours de partie** : pas en Alpha, l'entrée se fait dans le salon seulement (proposition).
+- **Le jeu d'un invité plante ou est tué en pleine partie** (code, 2026-11-22) : pendant la partie, son poste garde un
+  billet de retour (`user://net/rejoin.json` : adresse de l'hôte, emplacement, secret, dernier signe de vie toutes les
+  5 s). Relancé, il rejoint la même adresse : dans le délai de grâce (60 s depuis la coupure vue par l'hôte), il
+  reprend SA place. Son jeu recharge l'arène, reçoit l'état de son héros (objets dans l'ordre, niveau, PV, jauge), les
+  mutateurs, puis l'image complète du monde ; son héros reste immobile et invulnérable chez l'hôte jusque-là (au plus
+  2 × `ready_timeout_s`). Le héros choisi au menu après la relance est ignoré : la place garde son héros. Un essai qui
+  arrive avant que l'hôte ait vu la coupure (au plus 15 s) garde le billet : connexion refusée (« Ta place t'attend
+  encore… ») ou, si l'hôte accepte déjà des connexions, refus « rejoin_busy » ; jamais d'expulsion de l'ancienne
+  liaison sur la seule foi du secret. Il suffit de réessayer. Le billet vaut `reconnect_grace_s` + `timeout_max_ms` +
+  `rejoin_ticket_period_s` (80 s) depuis le dernier signe de vie ; l'hôte reste juge. Une seconde instance du jeu sur
+  le même PC (profil en lecture seule) ne garde pas de billet. Ses gains de méta reprennent **la même partie** : comptés une seule fois à la fin (sans
+  billet, ils seraient comptés au lancement en défaite, puis une seconde fois à la fin). Place plus gardée : refus
+  « bad_rejoin », billet effacé, progression d'avant l'arrêt comptée en défaite. Fermer le jeu normalement (Échap >
+  Quitter, croix de la fenêtre) est un départ : pas de retour.
+- **Mutateurs chez l'invité** (code, 2026-11-22) : l'invité ne tire jamais de mutateurs ; ceux de l'hôte arrivent avec
+  « go » (bandeau, ambiance de la Nuit Néon, fiche du héros). Leurs crochets de jeu (soin à l'élimination…) restent à
+  l'hôte. Avant ce jour, l'invité jouait une Nuit Néon tout éclairée et sans bandeau.
 - **Toute l'équipe tombe sauf un héros qui réapparaît au même tick** : pas de défaite, la réapparition est résolue
   d'abord et ce héros compte comme *Vivant* (M2). Un héros mort dont le délai court encore, ou une stèle en cours de
   réanimation, ne compte pas comme vivant.
@@ -1078,7 +1095,9 @@ modèle du jeu dans A6.
   proposition).
 - **Deux Fantassins** : chacun ne voit que ses propres marques. Avec S4, l'autre arrache à 50 % (pas de double arrachage).
   (code depuis le plan E07 pour la première phrase : un état de marques par Fantassin, `rust_mark_state.gd` ; S4 reste
-  une proposition)
+  une proposition). **Fantassin invité en ligne** (code, 2026-11-22) : l'hôte lui envoie les changements de SES marques
+  au rythme des instantanés (`src/net/mark_mirror.gd`) ; elles s'affichent sur ses répliques et ne tombent que quand
+  l'hôte les fait tomber. Avant ce jour, un invité Fantassin ne voyait aucune marque.
 - **Joueur inactif (plus de 30 s sans entrée)** : il ne reçoit ni XP partagée ni XP fantôme ; il compte toujours dans N
   (sinon le groupe serait puni deux fois).
 - **Offres en attente à la fin de la partie** : perdues, comme en solo (GDD Objets R10).
@@ -1193,6 +1212,10 @@ B4 (ciblage à la menace) → `tests/unit/enemies/target_threat_damage_test.gd`,
 `tests/unit/stats/stat_block_soft_cap_test.gd` ; CA-13 → `tests/unit/progression/item_unique_limit_test.gd` ; CA-16 →
 `tests/balance/power_curve_test.gd`. Plafonds d'empilement → `tests/unit/items/stack_caps_test.gd` ; S1 →
 `tests/unit/enemies/target_guard_taunt_test.gd` ; couleur du Bourreau → `tests/unit/items/transformation_colors_test.gd`.
+CA-14 (contours seulement) → `tests/unit/ui/player_outline_test.gd`, `tests/integration/coop/coop_allies_hud_test.gd`,
+capture `production/qa/evidence/coop-contours-2026-11-22.png` (avis de Juan David à donner). Retour après un
+redémarrage, mutateurs et marques chez l'invité → `tests/integration/net/net_guest_sync_test.gd`,
+`tests/unit/net/rejoin_ticket_test.gd`, `tests/unit/net/mark_mirror_test.gd`.
 
 Les critères **AM-01 à AM-12** de la section « Améliorations (augments) en multijoueur » font partie de ce GDD au même
 titre que CA-01 à CA-18.

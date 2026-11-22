@@ -18,6 +18,8 @@
 	"_reconnect_grace_s": "Délai de grâce d'un joueur coupé, converti en ticks de MatchServer (une seule valeur, lue aussi par la règle du portefeuille gardé 60 s).",
 	"reconnect_grace_s": 60.0,
 	"_reconnect_retry_s": "Côté invité (E26) : liaison perdue en partie, un essai de reconnexion (même adresse, même emplacement, secret) toutes les reconnect_retry_s secondes jusqu'à la fin du délai de grâce.",
+	"_rejoin_ticket_period_s": "Côté invité (2026-11-22) : en partie, le billet de retour (user://net/rejoin.json : adresse, emplacement, secret, dernier signe de vie) est réécrit toutes les rejoin_ticket_period_s secondes. Relancé après un plantage, le jeu reprend sa place si le billet date de moins de reconnect_grace_s + timeout_max_ms + cette période (l'hôte reste juge, src/net/rejoin_ticket.gd > window_s).",
+	"rejoin_ticket_period_s": 5.0,
 	"reconnect_retry_s": 2.0,
 	"_upnp": "Hôte (E28) : ouverture automatique du port sur la box par UPnP, dans un fil. upnp_discover_ms : durée de la recherche de la box (UPNP.discover, bloquante). upnp_lease_s : durée de la redirection (finie : un plantage ne la laisse pas ouverte), supprimée en quittant le salon. Jamais pour un bot ni un test.",
 	"upnp_enabled": true,

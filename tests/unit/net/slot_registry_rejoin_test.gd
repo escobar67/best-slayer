@@ -69,3 +69,18 @@ func test_absent_slot_stays_reserved_for_its_player() -> void:
 	# Assert
 	assert_int(slot).is_equal(-1)
 	assert_bool(bool(reg.call("awaiting_rejoin"))).is_true()
+
+
+func test_holds_secret_checks_the_slot_secret_present_or_absent_and_nothing_else() -> void:
+	# Absent (coupé) : son secret est reconnu, un autre non ; place libre ou inconnue : jamais
+	var wrong := secret.duplicate()
+	wrong[0] = wrong[0] ^ 0xFF
+	assert_bool(bool(reg.call("holds_secret", 2, secret))).is_true()
+	assert_bool(bool(reg.call("holds_secret", 2, wrong))).is_false()
+	assert_bool(bool(reg.call("holds_secret", 3, secret))).is_false()
+	# Présent (revenu) : toujours reconnu
+	reg.call("try_rejoin", 2002, 2, secret, LOST_AT + 10)
+	assert_bool(bool(reg.call("holds_secret", 2, secret))).is_true()
+	# Libéré : plus rien
+	reg.call("release", 2)
+	assert_bool(bool(reg.call("holds_secret", 2, secret))).is_false()

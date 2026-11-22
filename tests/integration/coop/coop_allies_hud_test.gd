@@ -109,9 +109,38 @@ func test_nothing_in_solo() -> void:
 	var allies := _allies()
 	# Act
 	allies.call("refresh")
-	# Assert
+	# Assert : ni portrait, ni contour
 	assert_bool(allies.visible).is_false()
 	assert_int(allies.get_child_count()).is_equal(0)
+	for m: BaseMaterial3D in (server.call("hero_in_slot", 1) as Node).get("_model_mats"):
+		assert_int(m.stencil_mode).is_equal(BaseMaterial3D.STENCIL_MODE_DISABLED)
+
+
+## Matériaux du modèle de `hero` (ceux que `Toon.stylize` a dupliqués pour lui).
+func _model_mats(hero: Node) -> Array:
+	return hero.get("_model_mats")
+
+
+func test_every_hero_gets_an_outline_of_its_player_colour_in_coop() -> void:
+	# Arrange : deux héros, le local en J1
+	await _start(Fixture.party(1, 1, false), "coop", 2)
+	var allies := _allies()
+	var waves: Dictionary = GameData.get_domain("arena_waves")
+	var thickness := float((waves["player_outline"] as Dictionary)["thickness"])
+	# Act
+	allies.call("refresh")
+	# Assert : contour sur chaque matériau du modèle de chaque héros (le sien compris), à sa couleur
+	for slot in [1, 2]:
+		var mats := _model_mats(server.call("hero_in_slot", slot) as Node)
+		assert_bool(mats.is_empty()).is_false()
+		for m: BaseMaterial3D in mats:
+			assert_int(m.stencil_mode).is_equal(BaseMaterial3D.STENCIL_MODE_OUTLINE)
+			assert_object(m.stencil_color).is_equal(PlayerColors.of(slot, waves))
+			assert_float(m.stencil_outline_thickness).is_equal_approx(thickness, 0.0001)
+	# Les deux héros ne partagent aucun matériau (le contour de l'un ne colore pas l'autre)
+	var shared := _model_mats(server.call("hero_in_slot", 1) as Node).filter(func(m: Variant) -> bool:
+		return _model_mats(server.call("hero_in_slot", 2) as Node).has(m))
+	assert_array(shared).is_empty()
 
 
 ## Serveur de lecture : celui de la partie, avec d'autres offres en attente (le HUD ne fait que lire).

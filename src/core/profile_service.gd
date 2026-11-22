@@ -6,6 +6,7 @@ extends Node
 
 const GameData := preload("res://src/core/game_data.gd")
 const MetaModel := preload("res://src/core/meta_model.gd")
+const RejoinTicket := preload("res://src/net/rejoin_ticket.gd")
 
 signal profile_loaded
 signal save_failed(reason: String)
@@ -64,7 +65,8 @@ func _ready() -> void:
 	_read_config()
 	load_profile()
 	_check_abandon()
-	_check_multi_leftover()
+	launch_leftover(RejoinTicket.read(), int(Time.get_unix_time_from_system()),
+		RejoinTicket.window_s(GameData.get_domain("net")))
 	var heartbeat := Timer.new()
 	heartbeat.name = "LockHeartbeat"
 	heartbeat.wait_time = LOCK_HEARTBEAT
@@ -571,6 +573,49 @@ func begin_multi(match_id: String) -> void:
 	_check_multi_leftover()
 	_multi_id = match_id
 	last_meta_report = {}
+
+
+## Vrai si le billet de retour `ticket` (`rejoin_ticket.gd`, lu au lancement) a eu un signe de vie il y a moins de
+## `grace_s` (`RejoinTicket.window_s`) à `now_unix` : le jeu vient d'être relancé pendant une partie en réseau dont le joueur peut reprendre sa
+## place. Sa progression notée attend alors (`resume_multi`) au lieu d'être comptée perdue tout de suite : sinon,
+## comptée une fois au lancement puis une seconde fois à la fin de la partie reprise. Pure.
+static func rejoin_pending(ticket: Dictionary, now_unix: int, grace_s: float) -> bool:
+	if not (ticket.get("alive") is float or ticket.get("alive") is int):
+		return false
+	var age := now_unix - int(ticket["alive"])
+	return age >= 0 and age <= grace_s
+
+
+## Lancement : une partie en réseau restée notée (jeu coupé) est comptée perdue tout de suite, sauf si son billet de
+## retour `ticket` est encore frais à `now_unix` (fenêtre `window_s`) : elle attend alors le retour du joueur.
+func launch_leftover(ticket: Dictionary, now_unix: int, window_s: float) -> void:
+	if not rejoin_pending(ticket, now_unix, window_s):
+		_check_multi_leftover()
+
+
+## Retour dans la partie en réseau `match_id` après un redémarrage du jeu (billet de retour) : la progression notée
+## avant l'arrêt est reprise et ne compte qu'une fois, à la fin ; une progression d'une AUTRE partie est d'abord
+## comptée perdue (comme `begin_multi`).
+func resume_multi(match_id: String) -> void:
+	var info: Variant = JSON.parse_string(FileAccess.get_file_as_string(path(MULTI_RUN_FILE))) \
+		if FileAccess.file_exists(path(MULTI_RUN_FILE)) else null
+	if match_id != "" and info is Dictionary and str((info as Dictionary).get("match_id", "")) == match_id:
+		_multi_id = match_id
+		last_meta_report = {}
+		return
+	begin_multi(match_id)
+
+
+## Retour refusé ou abandonné : une progression restée d'une partie en réseau est comptée perdue maintenant (sans
+## attendre le prochain lancement). Sans effet pendant une partie en réseau.
+func settle_multi_leftover() -> void:
+	if _multi_id == "":
+		_check_multi_leftover()
+
+
+## Identifiant de la partie en réseau en cours (vide hors partie) : gardé dans le billet de retour de l'invité.
+func multi_id() -> String:
+	return _multi_id
 
 
 ## Vrai pendant une partie en réseau (entre `begin_multi` et `record_multi`).

@@ -12,6 +12,8 @@ const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 
 ## Port des tests (le transport en mémoire ne regarde que le port).
 const PORT := 24680
+## Billets de retour des machines de test (un par branche), effacés par `cleanup`.
+const TICKET_DIR := "user://test_net_tickets"
 
 
 ## Serveur de partie factice de l'hôte : enregistre les trames reçues par emplacement (interface de MatchServer utilisée
@@ -80,6 +82,8 @@ class FakeServer extends Node:
 	var inputs := {}
 	var hero_list: Array = []
 	var left: Array[int] = []
+	## Mutateurs tirés (MutatorSet) envoyés aux invités avec « go » ; null = aucun.
+	var mutators: RefCounted = null
 
 	func _enter_tree() -> void:
 		process_physics_priority = -100
@@ -125,6 +129,20 @@ class FakeProfile extends RefCounted:
 		active = id
 		begun.append(id)
 
+	## Retour après un redémarrage du jeu (billet de retour) : même partie reprise.
+	var resumed: Array = []
+	var settled := 0
+
+	func resume_multi(id: String) -> void:
+		active = id
+		resumed.append(id)
+
+	func settle_multi_leftover() -> void:
+		settled += 1
+
+	func multi_id() -> String:
+		return active
+
 	func multi_active() -> bool:
 		return active != ""
 
@@ -153,6 +171,8 @@ class FakeHero extends Node3D:
 	var _dead := false
 	var replica := false
 	var net_absent := false
+	## Héros local prédit (E19) : jamais pour ce héros factice.
+	var predicted := false
 	var velocity := Vector3.ZERO
 	var body := Node3D.new()
 	var replica_states: Array = []
@@ -169,6 +189,16 @@ class FakeHero extends Node3D:
 
 	func xp_needed() -> int:
 		return XP_NEEDED
+
+	## État repris par un invité revenu après un redémarrage de son jeu (forme de player.gd > save_state / load_state).
+	var items: Array = []
+	var loaded_states: Array = []
+
+	func save_state() -> Dictionary:
+		return {"health": health, "level": level, "xp": xp, "items": items.duplicate(true), "ult": 0.0}
+
+	func load_state(state: Dictionary) -> void:
+		loaded_states.append(state.duplicate(true))
 
 
 ## Ennemi factice de l'hôte (ce que HostReplicator lit) : reconnu par le chemin de sa scène (liste blanche E15).
@@ -303,6 +333,7 @@ func machine(branch_name: String, transport: RefCounted, cfg: Dictionary) -> Nod
 	loaded[branch_name] = paths
 	s.set("scene_loader", func(p: String) -> void: paths.append(p))
 	s.set("profile_sink", FakeProfile.new())   # jamais le vrai profil du joueur (gains de méta, E27)
+	s.set("rejoin_ticket_path", TICKET_DIR.path_join(branch_name + ".json"))   # jamais le vrai billet de retour
 	b.add_child(s)
 	branches.append(b)
 	sessions.append(s)
@@ -339,6 +370,11 @@ func cleanup() -> void:
 			b.free()
 	sessions.clear()
 	branches.clear()
+	var dir := DirAccess.open(TICKET_DIR)
+	if dir != null:
+		for f in dir.get_files():
+			dir.remove(f)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TICKET_DIR))
 	var ms := suite.get_tree().root.get_node("MatchSettings")
 	for key: String in _saved:
 		ms.set(key, _saved[key])

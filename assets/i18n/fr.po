@@ -1079,6 +1079,12 @@ msgstr "Port invalide (de 1024 à 65535)."
 msgid "net.fail.connect_failed"
 msgstr "Connexion impossible : vérifie l'adresse, le port et le pare-feu de l'hôte."
 
+msgid "net.fail.rejoin_wait"
+msgstr "Ta place t'attend encore : l'hôte n'accepte ton retour qu'après avoir vu ta déconnexion (15 s au plus). Réessaie dans quelques secondes."
+
+msgid "net.notice.rejoin_wait"
+msgstr "Ta place t'attend encore : l'hôte n'accepte ton retour qu'après avoir vu ta déconnexion (15 s au plus). Réessaie dans quelques secondes."
+
 msgid "net.fail.connect_timeout"
 msgstr "L'hôte ne répond pas : vérifie l'adresse et le port. Par Internet, l'hôte doit avoir ouvert son port (UPnP ou à la main), sinon utilisez Tailscale ou ZeroTier."
 
@@ -1114,6 +1120,9 @@ msgstr "Refusé : la partie a déjà commencé."
 
 msgid "net.refuse.bad_rejoin"
 msgstr "Refusé : reconnexion impossible."
+
+msgid "net.refuse.rejoin_busy"
+msgstr "Ta place t'attend encore, mais l'hôte n'a pas encore vu ta déconnexion : réessaie dans quelques secondes."
 
 msgid "net.notice.refused"
 msgstr "Refusé par l'hôte."

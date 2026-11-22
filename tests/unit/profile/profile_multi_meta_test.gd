@@ -95,3 +95,70 @@ func test_run_values_from_the_network_are_cleaned() -> void:
 	var run: Dictionary = ProfileScript.clean_run({"wave": 3, "hero": "breche", "x": Vector3.ONE, 7: 1,
 		"long": "a".repeat(200)})
 	assert_dict(run).is_equal({"wave": 3, "hero": "breche"})
+
+
+# --- Retour après un redémarrage du jeu (billet de retour, 2026-11-22) ------------------------------------------------
+
+const NOW := 1_763_800_000
+const MATCH := "80@2026-11-22T21:00:00"
+
+
+func _relaunch() -> Node:
+	svc.call("release_lock")
+	var relaunched: Node = auto_free(ProfileScript.new())
+	relaunched.set("dir", test_dir)
+	relaunched.call("load_profile")
+	(relaunched.get("profile") as Dictionary)["meta"] = (svc.get("profile") as Dictionary)["meta"]
+	return relaunched
+
+
+func _meta_pm(p: Node) -> int:
+	return int(((p.get("profile") as Dictionary)["meta"] as Dictionary).get("pm", 0))
+
+
+func test_crashed_match_resumed_with_a_fresh_ticket_is_counted_once_at_the_end() -> void:
+	# Arrange : vague 10 notée, puis plantage ; relance avec un billet de 10 s
+	svc.call("begin_multi", MATCH)
+	svc.call("note_multi_progress", {"wave": 10, "kills": 40})
+	var p := _relaunch()
+	# Act : lancement (rien n'est compté), retour dans la même partie, fin de partie (défaite à la vague 11)
+	p.call("launch_leftover", {"alive": NOW - 10}, NOW, 80.0)
+	var at_launch := _meta_pm(p)
+	p.call("resume_multi", MATCH)
+	var report: Dictionary = p.call("record_multi", "lost", {"wave": 11, "kills": 160})
+	# Assert : vague 10 et 150 éliminations comptées une seule fois, à la fin
+	assert_int(at_launch).is_equal(0)
+	assert_int(int(report["pm_gained"])).is_equal(40)
+	assert_int(_meta_pm(p)).is_equal(40)
+	p.call("release_lock")
+
+
+func test_stale_ticket_counts_the_match_at_launch_and_a_late_return_adds_nothing() -> void:
+	# Arrange
+	svc.call("begin_multi", MATCH)
+	svc.call("note_multi_progress", {"wave": 10, "kills": 40})
+	var p := _relaunch()
+	# Act : billet périmé → défaite comptée au lancement ; un retour malgré tout ne recompte pas la même partie
+	p.call("launch_leftover", {"alive": NOW - 500}, NOW, 80.0)
+	var at_launch := _meta_pm(p)
+	p.call("resume_multi", MATCH)
+	var late: Dictionary = p.call("record_multi", "lost", {"wave": 11, "kills": 160})
+	# Assert
+	assert_int(at_launch).is_equal(20)
+	assert_dict(late).is_empty()
+	assert_int(_meta_pm(p)).is_equal(20)
+	p.call("release_lock")
+
+
+func test_refused_return_settles_the_noted_match_as_lost() -> void:
+	# Arrange
+	svc.call("begin_multi", MATCH)
+	svc.call("note_multi_progress", {"wave": 10, "kills": 40})
+	var p := _relaunch()
+	p.call("launch_leftover", {"alive": NOW - 10}, NOW, 80.0)
+	# Act : la place n'est plus gardée
+	p.call("settle_multi_leftover")
+	# Assert
+	assert_int(_meta_pm(p)).is_equal(20)
+	assert_bool(FileAccess.file_exists(test_dir.path_join("multi_run.json"))).is_false()
+	p.call("release_lock")

@@ -315,6 +315,40 @@ PVP au corps à corps, valeur de design maintenue jusqu'à décision de Juan Dav
   Son `RID_Owner` n'est pas protégé entre fils : un chargement en fil pendant la construction du décor donnait
   « Initializing already initialized RID », puis un plantage (signal 11 dans `arena_cour.gd`).
 
+## Précisions du 2026-11-22 (soir) — fin de la coop
+
+- **Protocole 3** : bonjour avec `rejoin_cold`, refus `rejoin_busy`, RPC `_rpc_marks`, « go » avec les mutateurs (et, pour un retour après
+  redémarrage, `resume` et l'état du héros). Un invité en protocole 2 est refusé (« protocol »).
+- **Retour après un redémarrage du jeu de l'invité** (point 10 étendu ; `src/net/rejoin_ticket.gd`) :
+  - Pendant la partie, l'invité écrit toutes les 5 s un billet `user://net/rejoin.json` (adresse normalisée,
+    emplacement, secret en hexadécimal, dernier signe de vie, data_version, identifiant de partie du profil). Il est
+    effacé à toute fin normale (`leave`), sauf un essai de retour qui n'a pas atteint l'hôte.
+  - Relancé, `join` lit le billet ; s'il vaut pour cette adresse (dernier signe de vie de moins de
+    `reconnect_grace_s`), le bonjour porte emplacement, secret et `rejoin_cold`.
+  - L'hôte admet ce retour comme une reconnexion (`try_rejoin`), puis envoie les réglages de la partie (`_rpc_setup`
+    avec `rejoin`). Le héros reste absent : immobile (trames nulles) et invulnérable. Au « prêt », l'hôte envoie « go »
+    (`resume`, `save_state` du héros), puis la reprise habituelle (image complète, état du joueur, offres). Sans
+    « prêt » dans 2 × `ready_timeout_s`, le joueur quitte la partie (« start_timeout »).
+  - Ancienne liaison encore ouverte chez l'hôte (coupure pas encore vue, 15 s au plus avec `timeout_max_ms`) :
+    **jamais d'expulsion sur la seule foi du secret** (un secret intercepté, ou deux jeux sur un même profil, ferait
+    perdre sa place à un joueur présent ; relecture du 2026-11-22). L'hôte refuse alors les connexions
+    (« Ta place t'attend encore », code `rejoin_wait` côté invité) ou, s'il en accepte déjà, répond `rejoin_busy`
+    quand le secret est bon. Dans les deux cas l'invité garde son billet et réessaie.
+  - Fenêtre du billet chez l'invité : `reconnect_grace_s` + `timeout_max_ms` + `rejoin_ticket_period_s` depuis le
+    dernier signe de vie (`RejoinTicket.window_s`) ; l'hôte reste juge. Billet écrit par fichier temporaire renommé,
+    seulement par l'instance qui tient le verrou du profil.
+  - Fin de partie pendant le rechargement : la partie notée reprend dans le profil et compte avec le résultat de
+    l'hôte. « go » de reprise : l'attente de l'image complète a son échéance (2 × `ready_timeout_s`).
+  - État du héros repris : objets (512 au plus), PV, jauge ; le niveau arrive par l'état du joueur, comme pour un
+    invité qui n'a jamais quitté.
+  - Gains de méta : `ProfileService` ne compte pas au lancement une partie en réseau notée tant qu'un billet frais
+    existe (`rejoin_pending`) ; le retour reprend la même partie (`resume_multi`), comptée une seule fois à la fin.
+- **Mutateurs chez l'invité** : `MatchServer.adopt_mutators` (invité seulement) pose les mutateurs de l'hôte (bandeau,
+  Nuit Néon, fiche du héros) sans brancher leurs crochets de jeu.
+- **Marques de Rouille d'un invité Fantassin** (`src/net/mark_mirror.gd`) : l'hôte envoie à chaque invité Fantassin les
+  changements de SES marques au rythme des instantanés, en message fiable (paquet plat [id, posées, plafond, seuil]) ;
+  l'invité les recopie sur ses répliques (`rust_marks.gd > mirror` : pas de décompte local).
+
 ## Related
 - design/gdd/gestion-de-partie.md
 - design/gdd/controleur-du-heros.md

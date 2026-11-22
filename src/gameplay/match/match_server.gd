@@ -1548,6 +1548,24 @@ func _set_mutators(ids: Array) -> void:
 	mutators_changed.emit()
 
 
+## Invité réseau (plan multijoueur, 2026-11-22) : mutateurs TIRÉS PAR L'HÔTE, reçus avec « go ». L'invité n'en tire
+## jamais (`MatchSettings.mutators` = "off") ; sans eux il ne voyait ni le bandeau ni l'ambiance (Nuit Néon), et la
+## fiche de son héros ignorait leurs modificateurs. Les crochets de jeu (soin à l'élimination…) restent à l'hôte :
+## aucun n'est branché ici. Identifiants inconnus ignorés (MutatorSet). Sans effet hors invité réseau.
+## Exemple : `server.adopt_mutators(["nuit_neon"])`.
+func adopt_mutators(ids: Array) -> void:
+	if remote == null:
+		return
+	for h in _heroes:
+		if is_instance_valid(h):
+			mutators.remove_from(h.get("stat_block"))
+	mutators = MutatorSet.new(GameData.get_domain("mutators"), ids)
+	for h in _heroes:
+		if is_instance_valid(h):
+			mutators.apply_to(h.get("stat_block"), "players")
+	mutators_changed.emit()
+
+
 ## Crochet « on_kill_heal_pct » (Sang Chaud, F3) : le héros qui tue reprend une part de ses PV max.
 ## Seuls les héros de la partie sont soignés : un ennemi qui tue ne se soigne jamais (CA-03).
 func _on_mutator_kill(victim: Object, killer: Object) -> void:

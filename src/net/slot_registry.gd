@@ -96,6 +96,11 @@ func secret_for(slot: int) -> PackedByteArray:
 	return identity.call("credentials", slot)
 
 
+## Vrai si `secret` est celui de `slot` (emplacement occupé, présent ou absent). Comparaison en temps constant.
+func holds_secret(slot: int, secret: PackedByteArray) -> bool:
+	return _slots.has(slot) and bool(identity.call("verify", slot, secret))
+
+
 ## Le joueur de `slot` est coupé au tick `tick` : son emplacement lui reste réservé `grace_ticks` ticks.
 ## Renvoie faux si l'emplacement est libre ou déjà absent.
 func mark_absent(slot: int, tick: int) -> bool:

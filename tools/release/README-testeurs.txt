@@ -55,6 +55,12 @@ Merci de tester Best Slayer ! Ce jeu est en alpha : attendez-vous à des bugs.
    - Échap ouvre le menu : Reprendre, Retour à l'accueil, Options, Quitter le jeu.
    - Les touches se règlent dans Options.
    - En coop, F3 affiche le ping et la qualité de la connexion.
+   - En coop, chaque héros est cerné de la couleur de son joueur : J1 blanc, J2 vert menthe,
+     J3 gris-bleu, J4 corail. Le même code couleur est utilisé pour les noms et les portraits.
+   - Invité dont le jeu a planté ou s'est figé : relancez-le et rejoignez la MÊME adresse dans
+     la minute. Vous reprenez votre place, avec votre héros et vos objets. Si le message
+     « Ta place t'attend encore » s'affiche, attendez quelques secondes et réessayez.
+     Quitter par le menu ou par la croix de la fenêtre, c'est quitter la partie.
 
 5. SIGNALER UN BUG
    - Bouton « Signaler un bug » sur l'écran titre ou dans le menu Échap : il ouvre le formulaire

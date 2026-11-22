@@ -113,3 +113,14 @@ Outils : `tools/blender/heros_splash/` (voir son README).
 - Les pertes réseau réelles arrivent par rafales : tester la prédiction avec un modèle en rafales, pas seulement uniforme.
 - Deux conversations fusionnent dans `main` en parallèle : relire `origin/main` juste avant de fusionner, et monter
   `data_version` d'un cran si les deux branches l'ont montée.
+- Un exe Windows se contrôle sans Windows : Wine 9.0 (`tools/release/wine_run.sh`). Il lui faut un environnement vidé
+  (`env -i`, sinon arrêt dans `ntdll.so`) et `dinput8` désactivé (le moteur 4.7.2 modifie ses imports et Wine lève une
+  violation d'accès que Windows ne lève pas). Hôte et invité Windows sous Wine jouent avec un hôte ou un invité Linux.
+- Le transport en mémoire livre tout dans le même poll : un défaut d'ORDRE entre deux messages (« go » puis l'image du
+  monde) n'y apparaît jamais. Pour chaque attente côté invité, un test appelle le premier message seul et laisse passer
+  des images avant le second.
+- Un fichier écrit en `user://` par le code réseau (billet de retour) doit avoir un chemin injectable, réglé par la
+  fixture de CHAQUE machine de test : sinon deux machines du même processus partagent le fichier et un test de
+  sécurité (« voleur » de secret) peut réussir ou échouer par accident.
+- `-d` sans `--remote-debug` : la moindre erreur de script ouvre le débogueur en console et la suite attend pour
+  toujours. Lancer gdUnit en arrière-plan avec un délai, ou avec la commande complète d'`AGENTS.md`.

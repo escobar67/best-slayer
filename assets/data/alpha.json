@@ -1,8 +1,8 @@
 {
 	"schema_version": 1,
-	"_doc": "Build alpha testeurs. version + build s'affichent au menu titre avec data_version (data_manifest.json). bug_report_url vide = bouton « Signaler un bug » masqué. La version est ajoutée à l'URL sous le nom bug_report_version_param (pour un Google Form prérempli : entry.XXXXXXX). Historique : 0.1.0 b1-b3 = alpha solo (2026-11-16) ; 0.2.0 b1 = alpha coop en ligne (2026-11-22). Procédure : design/multijoueur/deploiement.md.",
+	"_doc": "Build alpha testeurs. version + build s'affichent au menu titre avec data_version (data_manifest.json). bug_report_url vide = bouton « Signaler un bug » masqué. La version est ajoutée à l'URL sous le nom bug_report_version_param (pour un Google Form prérempli : entry.XXXXXXX). Historique : 0.1.0 b1-b3 = alpha solo (2026-11-16) ; 0.2.0 b1 = alpha coop en ligne (2026-11-22) ; 0.2.0 b2 = contours de couleur, retour après plantage, marques et mutateurs chez l'invité (2026-11-22, protocole 3, données v37). Procédure : design/multijoueur/deploiement.md.",
 	"version": "0.2.0",
-	"build": 1,
+	"build": 2,
 	"bug_report_url": "https://docs.google.com/forms/d/e/1FAIpQLSesa7p4WlN-PlcDeQ8CaH9DW-mlledOKqYOnihg6n1br8iQLw/viewform",
 	"bug_report_version_param": "version"
 }
