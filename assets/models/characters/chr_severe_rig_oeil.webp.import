@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4650k5ww35k4"
-path="res://.godot/imported/chr_severe_rig_oeil.webp-7b0c599286188748f5c0cfba14385811.ctex"
+path.s3tc="res://.godot/imported/chr_severe_rig_oeil.webp-7b0c599286188748f5c0cfba14385811.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9f6cf930164c7810d5a02e7968e47c91"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/characters/chr_severe_rig_oeil.webp"
-dest_files=["res://.godot/imported/chr_severe_rig_oeil.webp-7b0c599286188748f5c0cfba14385811.ctex"]
+dest_files=["res://.godot/imported/chr_severe_rig_oeil.webp-7b0c599286188748f5c0cfba14385811.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
