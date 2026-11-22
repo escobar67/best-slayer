@@ -467,6 +467,14 @@
 		"push_speed": 14.0,
 		"push_time": 0.3
 	},
+	"targeting": {
+		"_doc": "Ciblage des boss (décision de Juan David du 2026-11-22 : « le boss change de cible en fonction de qui est le plus proche ou qui l'attire le plus », GDD Multijoueur PVE B4, GDD IA ennemie F1). Par-dessus enemies.json > ai.targeting : score = distance − threat_bonus (a frappé dans les 3 s) − damage_threat_bonus × part des dégâts récents (le plus gros auteur de dégâts gagne damage_threat_bonus m ; dégâts divisés par deux toutes les damage_half_life s). Hystérésis : changement seulement si le nouveau score est meilleur de switch_margin m et switch_cooldown s après le dernier changement. La garde de Brèche (guard_radius) reste prioritaire. lock_states : états du boss (enum State) pendant lesquels la cible ne change pas (de la préparation à la fin de l'attaque).",
+		"damage_threat_bonus": 10.0,
+		"damage_half_life": 4.0,
+		"switch_margin": 3.0,
+		"switch_cooldown": 3.0,
+		"lock_states": ["WINDUP", "ACTIVE"]
+	},
 	"coop": {
 		"_doc": "Coop (GDD Boss scriptés F2, F4 ; GDD Multijoueur PVE B1, B2, décision Q3 A du 2026-11-22) : PV × (1 + health_per_extra_hero × (N − 1)), seuil de déséquilibre × (1 + stagger_per_extra_hero × (N − 1)). 1,35 / 1,35 depuis le 2026-11-22 soir (1,0 / 1,0 le matin, décision Q3 A) : le boss ne vise qu'un héros (B4 non codé) et les autres frappent plus (80 % du temps contre 60 %, GDD Multijoueur PVE F7), donc N héros font 1 + 4/3 (N − 1) fois les dégâts du solo ; k = s = 1,35 garde la durée et la fréquence d'étourdissement du solo (0,9 à 1,1, tests/balance/boss_ttk_test.gd). Revenir vers 1,0 quand B4 sera codé.",
 		"health_per_extra_hero": 1.35,

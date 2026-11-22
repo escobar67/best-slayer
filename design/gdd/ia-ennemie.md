@@ -53,7 +53,9 @@ dos, envoie un Pétard exploser chez ses copains. Quand il encaisse, il sait ce 
    chaque héros **au plus une fois** par attaque. Le dash (invulnérabilité) la traverse.
 4. **Cible par menace** (F1) : en solo, le héros ; en coop, le héros au plus petit score « distance − bonus de menace ».
    Un héros *Mort* ou en *Réapparition* n'est jamais ciblé. Changement de cible limité (hystérésis) pour éviter les
-   allers-retours.
+   allers-retours. **Boss et Élites** (décision de Juan David du 2026-11-22, GDD Multijoueur PVE B4) : la menace compte
+   aussi les **dégâts infligés récemment** (« qui l'attire le plus ») ; la garde de Brèche est prioritaire ; un boss ne
+   change pas de cible entre le début de sa préparation et la fin de son attaque.
 5. **Perception.** Les ennemis connaissent toujours la position des héros (arène fermée). Les tireurs ne tirent que s'ils
    ont une **ligne de vue** ; sinon ils se repositionnent.
 6. **Pas de jetons d'attaque** (choix de l'auteur) : tout ennemi attaque dès qu'il peut. Pour garder la lisibilité :
@@ -125,6 +127,17 @@ petit `s_i` ; égalité → plus petit emplacement. On ne change de cible que si
 changement date d'au moins **2 s**, sauf si la cible actuelle n'est plus ciblable.
 *Exemple* : A à 5 m, B à 9 m qui vient de frapper → `s_A = 5`, `s_B = 3` → l'ennemi se tourne vers B.
 
+**F1 bis — Menace par les dégâts (boss et Élites, code 2026-11-22)** : chaque coup ajoute ses dégâts `x` à la menace du héros,
+`T_i ← T_i × 0,5^(Δt / demi-vie) + x` (fenêtre glissante). Score : `s_i = d_i − 6 × h_i − D × T_i / max_j T_j`, avec
+`D = 10 m` et une demi-vie de 4 s pour les boss (`bosses.json > targeting`), `D = 6 m` et 3 s pour les Élites
+(`enemies.json > elite.targeting`), `D = 0` pour les ennemis normaux (règle F1 d'origine). Hystérésis des boss : 3 m et
+3 s. **Provocation** (GDD Multijoueur PVE S1) : un héros en garde à moins de 8 m est prioritaire sur tous les autres et
+la prend tout de suite. **Verrou d'attaque** des boss (`lock_states` : préparation et attaque) : pas de nouveau choix
+tant que l'attaque dure, sauf si la cible n'est plus ciblable.
+*Exemple (boss)* : A à 3 m frappe pour 10 par coup, B à 6 m pour 100 → `s_A = 3 − 6 − 1 = −4`, `s_B = 6 − 6 − 10 = −10` :
+écart 6 m > 3 m → le boss passe à B dès la fin de son attaque (et 3 s après son dernier changement). Si B ne fait que
+20 % de plus que A, l'écart reste sous 3 m : pas de changement.
+
 **F2 — Durée de préparation** : `prep = max(base × m_affixe × (1 + u), 0,4 s)`, avec `u` tiré uniformément dans
 [−0,15 ; +0,15] (flux `enemy_ai`) à chaque attaque, `m_affixe = 0,85` pour Rapide (sinon 1). Arrondi au tick.
 *Exemple* : Faucheur Élite Rapide, base 0,55 × 1,4 (Élite) = 0,77 s → × 0,85 = 0,65 s → entre 0,56 et 0,75 s.
@@ -183,7 +196,9 @@ récupération, zone, dégâts, type) ; signaux `died(enemy, killer)`, `phase_ch
 | `min_telegraph` | 0,4 s | 0,3 – 0,6 | Lisibilité minimale |
 | Variation de préparation `u` | ±15 % | 0 – 25 % | Désynchronisation des attaques |
 | Bonus de menace / durée | 6 m / 3 s | 3 – 10 / 2 – 5 | « Celui qui frappe attire » |
-| Hystérésis de cible | 2 m / 2 s | 1 – 4 / 1 – 3 | Stabilité des cibles |
+| Hystérésis de cible | 2 m / 2 s (boss 3 m / 3 s) | 1 – 4 / 1 – 4 | Stabilité des cibles |
+| Menace par les dégâts (F1 bis) | boss 10 m, demi-vie 4 s ; Élites 6 m, 3 s ; normaux 0 | 6 – 14 / 2 – 6 s | « Qui l'attire le plus » en coop |
+| Verrou d'attaque des boss | préparation + attaque (`bosses.json > targeting.lock_states`) | — | Cible lisible pendant une attaque |
 | Distance de séparation | 1,2 m | 0,8 – 1,6 | Lisibilité des groupes |
 | Bouclier du Tank | 80 %, 120° | 50 – 90 %, 90 – 150° | Importance du contournement |
 | Mèche du Pétard | 1,0 s | 0,7 – 1,4 | Temps pour réagir |
@@ -224,6 +239,7 @@ repoussé dans un groupe est un moment « troll » à rendre jouissif.
 | CA-02 | R3 | **Étant donné** un Faucheur qui bondit à travers un héros, **quand** la phase Active se termine, **alors** le héros a reçu exactement 1 coup ; s'il dashe pendant le bond, 0. | Intégration — `test_melee_hit_once.gd` |
 | CA-03 | R7 | **Étant donné** un Faucheur en préparation, **quand** il reçoit un finisher (K = 12), **alors** il passe en Récupération ; un coup 1 ou 2 ne l'interrompt pas ; un Élite n'est jamais interrompu. | Logique — `test_enemy_interrupt.gd` |
 | CA-04 | F1 | **Étant donné** A à 5 m et B à 9 m qui a frappé l'ennemi il y a 1 s, **quand** la cible est choisie, **alors** c'est B ; 1 s plus tard A frappe aussi → la cible ne change pas avant 2 s. | Logique — `test_target_threat.gd` |
+| CA-04 bis | F1 bis | **Étant donné** un boss qui vise A (3 m, 10 dégâts par coup) et B à 6 m qui en inflige 100, **quand** 6 s passent, **alors** il vise B ; à dégâts proches (+20 %), il garde A sans osciller ; une Brèche en garde à moins de 8 m passe devant tout de suite ; pendant une préparation, la cible ne change pas. | Logique + intégration — `tests/unit/enemies/target_threat_damage_test.gd`, `tests/integration/bosses/boss_threat_targeting_test.gd` |
 | CA-05 | R4 | **Étant donné** la cible en *Réapparition*, **quand** l'ennemi pense, **alors** il change de cible immédiatement ; sans héros ciblable, il revient au centre sans attaquer. | Logique — `test_target_valid.gd` |
 | CA-06 | R5 | **Étant donné** un Tireur sans ligne de vue, **quand** sa recharge est prête, **alors** il ne tire pas et se repositionne ; avec ligne de vue, il tire. | Intégration — `test_spitter_los.gd` |
 | CA-07 | Tireur | **Étant donné** un orbe renvoyé, **quand** il touche un ennemi, **alors** dégâts ×2 et vitesse ×1,8 ; il ne touche plus aucun héros. | Logique — `test_reflect.gd` |

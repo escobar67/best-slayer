@@ -38,6 +38,8 @@ var killer: Node3D
 var last_pusher: Node3D
 var last_push_at := -INF
 var _selector := TargetSelector.new()
+## Valeurs de `state` (boss) pendant lesquelles la cible est verrouillée (vide : jamais).
+var _target_lock_states: Array = []
 var ai_cfg := {}
 var ai_phase: int = Phase.SPAWN
 var phase_time := 0.0
@@ -137,6 +139,7 @@ func _ready() -> void:
 	_out_y = float(ai_cfg.get("out_of_arena_y", -5.0))
 	_out_delay = float(ai_cfg.get("out_of_arena_delay", 1.0))
 	_selector.configure(ai_cfg.get("targeting", {}))
+	_configure_targeting_profile()
 	if match_context == null:
 		match_context = _find_match_context()
 	damage_type = str(data.get("damage_type", "physique"))
@@ -268,7 +271,7 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= gravity * 2.0 * delta
 	phase_time += delta
-	if is_decision_tick() or not has_target():
+	if (is_decision_tick() and not is_target_locked()) or not has_target():
 		_player = _find_target()
 	_knockback = _knockback.move_toward(Vector3.ZERO, 30.0 * delta)
 	var desired := Vector3.ZERO
@@ -337,6 +340,40 @@ func on_attack_performed(at: Vector3) -> void:
 
 
 # --- Outils communs ------------------------------------------------------------
+
+## Réglages de ciblage propres aux Élites (`enemies.json > elite.targeting`) et aux boss (`bosses.json > targeting`),
+## posés par-dessus `ai.targeting` (GDD IA ennemie F1 ; menace par les dégâts, décision de Juan David du 2026-11-22).
+## Boss : `lock_states` = noms d'états de leur machine (`State` du script) pendant lesquels la cible ne change pas.
+func _configure_targeting_profile() -> void:
+	if is_elite:
+		_selector.configure((_all_data.get("elite", {}) as Dictionary).get("targeting", {}))
+	if is_in_group("boss"):
+		var boss_targeting: Dictionary = GameData.get_domain("bosses").get("targeting", {})
+		_selector.configure(boss_targeting)
+		_target_lock_states = state_values(get_script(), boss_targeting.get("lock_states", []))
+
+
+## Valeurs de l'enum `State` d'un script (ou de ses scripts parents) pour les noms donnés ; noms inconnus ignorés.
+## Exemple : boss (enum State { INTRO, CHOOSE, WINDUP, ACTIVE… }), ["WINDUP", "ACTIVE"] → [2, 3].
+static func state_values(script: Script, names: Array) -> Array:
+	var out: Array = []
+	var s := script
+	while s != null:
+		var states: Variant = s.get_script_constant_map().get("State")
+		if states is Dictionary:
+			for n: Variant in names:
+				if (states as Dictionary).has(str(n)):
+					out.append(int((states as Dictionary)[str(n)]))
+			return out
+		s = s.get_base_script()
+	return out
+
+
+## Vrai pendant une attaque engagée (boss : de la préparation à la fin de l'attaque) : la cible ne change pas, sauf si
+## elle n'est plus ciblable (GDD Multijoueur PVE B4, décision du 2026-11-22). Toujours faux pour les autres ennemis.
+func is_target_locked() -> bool:
+	return not _target_lock_states.is_empty() and _target_lock_states.has(int(get("state")))
+
 
 ## Héros vivant le plus proche (préparé pour plusieurs héros)
 func _find_target() -> Node3D:
@@ -477,7 +514,7 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 		return
 	var src: Node = packet.source
 	if is_instance_valid(src) and src.is_in_group("player"):
-		_selector.record_hit(src.get_instance_id(), ai_clock())  # F1 : « celui qui frappe attire »
+		_selector.record_hit(src.get_instance_id(), ai_clock(), dmg)  # F1 : « celui qui frappe attire »
 		killer = src as Node3D
 		if packet.knockback > 0.0:
 			last_pusher = src as Node3D

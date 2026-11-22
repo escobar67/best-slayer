@@ -80,6 +80,46 @@ func test_coop_boss_durations_stay_close_to_solo() -> void:
 			assert_float(ratios[n - 1]).override_failure_message("boss %s, N = %d : ×%.2f le solo" % [fight, n, ratios[n - 1]]).is_between(COOP_RATIO_MIN, COOP_RATIO_MAX)
 
 
+## CA-07 (coop), ciblage à la menace (décision de Juan David du 2026-11-22) : le boss vise le héros qui lui inflige le
+## plus de dégâts, qui frappe donc 60 % du temps pendant que les autres frappent 80 %. Pour chaque équipe de N héros
+## différents (toutes les combinaisons des quatre), durée coop / durée solo à DPS moyen de l'équipe ∈ [0,9 ; 1,1].
+func test_coop_boss_durations_stay_close_to_solo_when_the_top_damage_dealer_is_targeted() -> void:
+	var k := float(GameData.get_domain("bosses")["coop"]["health_per_extra_hero"])
+	for fight: String in FIGHTS:
+		var dps := {}
+		for hero: String in BalanceModel.HEROES:
+			dps[hero] = BalanceModel.mean(BalanceModel.runs(hero, BalanceModel.MOYEN_REEL, BUILDS), float(FIGHTS[fight]["minute"]), "dps")
+		var lo := INF
+		var hi := -INF
+		for team: Array in _teams(BalanceModel.HEROES):
+			var n := team.size()
+			if n < 2:
+				continue
+			var total := 0.0
+			var top := 0.0
+			for hero: String in team:
+				total += float(dps[hero])
+				top = maxf(top, float(dps[hero]))
+			var team_damage := COOP_UPTIME_TARGETED * top + COOP_UPTIME_OTHERS * (total - top)
+			var ratio := (1.0 + k * float(n - 1)) * (total / float(n)) * COOP_UPTIME_TARGETED / team_damage
+			lo = minf(lo, ratio)
+			hi = maxf(hi, ratio)
+			assert_float(ratio).override_failure_message("boss %s, équipe %s : ×%.2f le solo" % [fight, team, ratio]).is_between(COOP_RATIO_MIN, COOP_RATIO_MAX)
+		print("[balance] boss %s coop, ciblage à la menace (plus gros DPS visé), équipes de 2 à 4 : ×%.2f à ×%.2f le solo" % [fight, lo, hi])
+
+
+## Toutes les équipes (sous-ensembles non vides) des héros, dans l'ordre de la liste.
+func _teams(heroes: Array) -> Array:
+	var out: Array = []
+	for mask in range(1, 1 << heroes.size()):
+		var team: Array = []
+		for i in heroes.size():
+			if mask & (1 << i):
+				team.append(heroes[i])
+		out.append(team)
+	return out
+
+
 ## B2 : à N héros, le boss est étourdi aussi souvent qu'en solo (0,9 à 1,1 fois), avec la même hypothèse de frappe :
 ## gain de déséquilibre ∝ N × u(N), seuil × (1 + s (N − 1)).
 func test_coop_stagger_frequency_matches_solo() -> void:
