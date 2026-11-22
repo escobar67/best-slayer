@@ -4,10 +4,11 @@
 > partie de `main` à `f819056`). Elle met en œuvre l'étape E29 du plan (`plan-de-realisation.md`, J3) et son protocole
 > de test (section 5.3). **Aucune décision de jeu n'est prise ici.**
 >
-> **État au 2026-11-22 (soir)** : la version **0.2.0 build 2** (données v40, protocole réseau 3) est construite et
+> **État au 2026-11-22 (soir)** : la version **0.2.0 build 3** (données v40, protocole réseau 3 ; la build 3 corrige
+> les éliminations par joueur de la build 2) est construite et
 > vérifiée dans la VM de Claude, **exe Windows compris** (lancé sous Wine, § 1 bis). Elle remplace la build 1 : contours
 > à la couleur du joueur, retour d'un invité après un plantage, marques de Rouille et mutateurs chez l'invité. Une
-> build 1 et une build 2 ne peuvent pas jouer ensemble (« Refusé : version du jeu différente »).
+> build 1, 2 et 3 ne peuvent pas jouer ensemble (« Refusé : version du jeu différente »).
 > La GitHub Release et la page itch.io restent **à faire par Juan David**. La session de Claude n'a pas le droit de
 > créer une release : GitHub répond « Creating, editing, or deleting releases is not permitted for this session type »
 > (HTTP 403). itch.io n'est pas joignable depuis la VM.
@@ -16,16 +17,16 @@
 
 | Fichier (dans `build/`, ignoré par Git) | Taille | SHA-256 |
 |---|---|---|
-| `BestSlayer-alpha-0.2.0-b2-windows.zip` (exe Windows 64 bits, pck intégré, `README-testeurs.txt` en CRLF) | 163 252 241 o (exe : 404 Mo) | `0688bdf81bacb13a7ce9f0ffa915596dd99faff6fdae57c5dccc17727c0b230e` |
-| `BestSlayer-alpha-0.2.0-b2-linux.zip` (même jeu, Linux x86_64) | 153 288 059 o | `215a357ccf8d2ec2c826ec08b22290de642c429641abd13551766b25db8c70fa` |
+| `BestSlayer-alpha-0.2.0-b3-windows.zip` (exe Windows 64 bits, pck intégré, `README-testeurs.txt` en CRLF) | 163 256 819 o (exe : 404 Mo) | `69f20be634a858aecb5e1cd803469f70ac3008b23807943264e8055b8dd96b96` |
+| `BestSlayer-alpha-0.2.0-b3-linux.zip` (même jeu, Linux x86_64) | 153 293 583 o | `c4b45ea468f2d17a4573c85dbe866638807845ad7734cc2af078b268c57da33c` |
 | `SHA256SUMS.txt`, `notes-github.md` (texte de la release) | — | — |
 
 Chaque construction change les dates internes du zip, donc son SHA-256 change aussi : les empreintes ci-dessus sont
-celles du build vérifié le 2026-11-22 à 17 h 23. Avant d'envoyer un zip, comparez-le à `build/SHA256SUMS.txt` :
+celles du build vérifié le 2026-11-22 à 18 h 23. Avant d'envoyer un zip, comparez-le à `build/SHA256SUMS.txt` :
 `publish_itch.sh` le fait tout seul.
 
 Ce qui a été vérifié avant publication (`tools/release/build_alpha.sh --verif`) :
-- **Exports sans erreur** des presets « Windows Desktop » et « Linux ». L'exe porte la version 0.2.0.2 et le nom
+- **Exports sans erreur** des presets « Windows Desktop » et « Linux ». L'exe porte la version 0.2.0.3 et le nom
   « Best Slayer (alpha testeurs) » (Propriétés > Détails).
 - **Contenu du pck** (`tools/release/check_pck.py`) : présents, le manifeste et les 24 fichiers de données (dont
   `net.json` et `alpha.json`, identiques au dépôt), `fr.po` et les 24 scripts de `src/net/`. Absents : `tests/`,
@@ -62,6 +63,7 @@ La VM de Claude n'a pas de Windows : l'exe exporté y est lancé sous **Wine 9.0
 | Réseau : hôte Windows, invité Linux (`smoke_net_release.py tools/release/wine_run.sh 45 --guest=build/BestSlayer.x86_64 --startup=15`) | OK : 34 empreintes identiques, 0 différente |
 | Réseau : hôte Linux, invité Windows (`smoke_net_release.py build/BestSlayer.x86_64 45 --guest=tools/release/wine_run.sh`) | OK : 34 / 0 |
 | Réseau : hôte et invité Windows (`smoke_net_release.py tools/release/wine_run.sh 45 --startup=15`) | OK : 33 / 0 (et 51 / 0 sur 60 s avec la build 1) |
+| Build 3 : hôte Windows, invité Linux | OK : 34 / 0 |
 
 Trois réglages de `wine_run.sh`, chacun pour un problème constaté :
 - **Environnement vidé** (`env -i`) : avec l'environnement complet de la session, Wine 9.0 s'arrête avant le jeu
@@ -92,19 +94,15 @@ l'UPnP. Le Forward+ du jeu a été vérifié à part sous Vulkan logiciel (captu
   refusé à la session (il reste à faire par Juan David).
 - Page claude.ai (Artifact) : elle ne sert pas d'archive `.zip`, sous aucun type.
 
-Ce qui est en place : le zip **0.2.0 b2 remis dans la conversation**, le dossier Drive « Best Slayer — alpha coop »
-(vide, privé) et une **page du jeu pour les amis** publiée sur claude.ai : « Best Slayer alpha coop », privée tant que
-Juan David ne la partage pas (menu Partager de la page). Elle donne la version, le SHA-256, l'installation, la coop pas
-à pas, les couleurs des joueurs, le retour après plantage et le lien vers le formulaire de bug ; son bouton
-« Télécharger » ouvre le dossier Drive. Source de la page : `tools/release/page_alpha/`.
+Ce qui est en place : le zip **0.2.0 b3 remis dans la conversation** et une **page du jeu pour les amis** publiée sur
+claude.ai (« Best Slayer alpha coop », privée tant que Juan David ne la partage pas, menu Partager de la page) :
+version, SHA-256, installation, coop pas à pas, couleurs des joueurs, retour après plantage, formulaire de bug. Source :
+`tools/release/page_alpha/`.
 
-**Voie la plus rapide (5 min, depuis le PC de Juan David)** :
-1. Déposer `BestSlayer-alpha-0.2.0-b2-windows.zip` dans le dossier Drive « Best Slayer — alpha coop ».
-2. Dossier > Partager > Accès général : « Tous les utilisateurs disposant du lien », rôle Lecteur.
-3. Ouvrir la page « Best Slayer alpha coop » > Partager, puis envoyer son lien aux amis.
-
-La voie itch.io (étapes ci-dessous) reste la meilleure pour durer : un envoi par version, et butler n'envoie que les
-différences.
+**Décision de Juan David (2026-11-22)** : pas de dossier Drive ; secours par **WeTransfer** (gratuit, lien qui expire :
+les amis le téléchargent tout de suite). **Page itch.io créée par Juan David le 2026-11-22 :
+https://stater67.itch.io/best-slayer** (`ITCH_USER=stater67`). Elle n'est pas lisible depuis la session cloud
+(attendu pour une page Restricted) : la vérification se fait dans une fenêtre privée (§ 4, « Par le site »).
 
 ## 3. itch.io : étapes à faire une seule fois (Juan David, environ 15 min)
 
@@ -113,21 +111,29 @@ différences.
 2. **Page du jeu** : https://itch.io/game/new
    - *Title* : `Best Slayer`. *Project URL* : `best-slayer` (sinon, donner `ITCH_GAME=<adresse>` au script).
    - *Kind of project* : **Downloadable**. *Classification* : **Games**. *Pricing* : **No payments**.
-   - *Uploads* : ne rien envoyer, butler s'en charge.
+   - *Uploads* : **Upload files**, le zip Windows, case **Windows** cochée sous le fichier (ou rien, si butler s'en
+     charge, § 4).
    - *Description* : le texte du § 5.
-   - *Visibility & access* : **Restricted**, avec protection par **mot de passe**. Choisissez-en un : c'est lui que
-     vous donnerez aux amis avec le lien.
+   - *Visibility & access* : **Restricted**, puis cocher **« Also allow a password to view page »** et choisir le mot
+     de passe : c'est lui que vous donnerez aux amis avec le lien (libellé de la documentation d'itch.io,
+     https://itch.io/docs/creators/access-control).
    - **Save**. La page reste invisible du public et des moteurs de recherche.
 3. **Clé API** : https://itch.io/user/settings/api-keys > *Generate new API key*. Gardez-la secrète, dans un
    gestionnaire de mots de passe. Ne la mettez **jamais** dans un fichier du dépôt ni dans un message.
 
 ## 4. Publier une version
 
+### Par le site (le plus simple, sans outil)
+
+Sur `https://itch.io/dashboard` > la page du jeu > **Edit game** > **Uploads** : **Upload files**, choisir
+`BestSlayer-alpha-0.2.0-b3-windows.zip`, puis cocher **Windows** sous le fichier (c'est ce qui affiche le bon système
+et le bouton de téléchargement). Supprimer le zip de la version précédente (corbeille à côté du fichier). **Save**.
+
 **Zip à publier** : celui que Claude a construit et vérifié dans `build/` (il vous l'envoie, comme pour la 0.1.0 b2),
 ou celui que vous reconstruisez sur votre PC avec `tools/release/build_alpha.sh`. Ce script demande Git Bash, Python 3
 et les modèles d'export 4.7.2, installés dans l'éditeur par *Éditeur > Gérer les modèles d'export*.
 
-### itch.io (distribution aux amis)
+### Par butler (pour les versions suivantes : n'envoie que les différences)
 
 Dans Git Bash, depuis le dossier du projet (le zip dans `build/`, sinon `ITCH_ZIP=<chemin du zip>`) :
 
@@ -138,25 +144,25 @@ ITCH_USER=<utilisateur> tools/release/publish_itch.sh
 ```
 
 Le script télécharge butler depuis le site officiel (`broth.itch.zone`), puis envoie
-`build/BestSlayer-alpha-0.2.0-b2-windows.zip` vers `<utilisateur>/best-slayer:windows-alpha` avec la version
-`0.2.0-b2`. Ensuite, ouvrez `https://<utilisateur>.itch.io/best-slayer` dans une fenêtre privée, saisissez le mot de
-passe et téléchargez le zip : il doit porter la version 0.2.0-b2. Enfin, envoyez **le lien et le mot de passe** aux
+`build/BestSlayer-alpha-0.2.0-b3-windows.zip` vers `<utilisateur>/best-slayer:windows-alpha` avec la version
+`0.2.0-b3`. Ensuite, ouvrez `https://<utilisateur>.itch.io/best-slayer` dans une fenêtre privée, saisissez le mot de
+passe et téléchargez le zip : il doit porter la version 0.2.0-b3. Enfin, envoyez **le lien et le mot de passe** aux
 amis.
 
 ### GitHub Release (archive privée)
 
 Après la fusion de la branche dans `main`, sur https://github.com/escobar67/best-slayer/releases/new :
-1. *Choose a tag* : `alpha-0.2.0-b2` (*Create new tag on publish*), *Target* : `main`, c'est-à-dire le commit qui
-   contient `alpha.json` 0.2.0 b2.
-2. *Title* : `Best Slayer alpha coop 0.2.0 (build 2)`. *Description* : le contenu de `build/notes-github.md`.
+1. *Choose a tag* : `alpha-0.2.0-b3` (*Create new tag on publish*), *Target* : `main`, c'est-à-dire le commit qui
+   contient `alpha.json` 0.2.0 b3.
+2. *Title* : `Best Slayer alpha coop 0.2.0 (build 3)`. *Description* : le contenu de `build/notes-github.md`.
 3. Glissez les deux zips, cochez **Set as a pre-release**, puis *Publish release*.
 
 Avec `gh` installé et connecté, la même chose tient en une commande :
 
 ```bash
-gh release create alpha-0.2.0-b2 --repo escobar67/best-slayer --prerelease --target main \
-  --title "Best Slayer alpha coop 0.2.0 (build 2)" --notes-file build/notes-github.md \
-  build/BestSlayer-alpha-0.2.0-b2-windows.zip build/BestSlayer-alpha-0.2.0-b2-linux.zip
+gh release create alpha-0.2.0-b3 --repo escobar67/best-slayer --prerelease --target main \
+  --title "Best Slayer alpha coop 0.2.0 (build 3)" --notes-file build/notes-github.md \
+  build/BestSlayer-alpha-0.2.0-b3-windows.zip build/BestSlayer-alpha-0.2.0-b3-linux.zip
 ```
 
 **Partage** : le dépôt est privé, donc les amis ne voient pas la release. Donnez-leur le lien itch.io. À défaut,

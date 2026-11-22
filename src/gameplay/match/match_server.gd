@@ -237,13 +237,26 @@ func _on_hit_landed(packet: RefCounted, _target: Object) -> void:
 
 
 ## Élimination d'un ennemi (Combat.events().killed) : créditée au joueur dont le héros a porté le coup (E07).
+## L'ennemi est reconnu à son profil de combat (équipe « enemy ») : il a déjà quitté le groupe « enemy » quand
+## `killed` est émis (`enemy_base.gd > _die`). Corrigé le 2026-11-22 (audit de parties coop complètes) : chaque joueur
+## finissait à 0 élimination, et les objectifs de méta « éliminations » d'une partie en réseau n'avançaient jamais.
 func _on_kill_credit(victim: Object, killer: Object) -> void:
-	if suspended or is_over() or not is_instance_valid(victim) or not (victim is Node) \
-			or not (victim as Node).is_in_group("enemy"):
+	if suspended or is_over() or not is_enemy(victim):
 		return
 	var slot := _credited_slot(killer)
 	if slot > 0:
 		_kills_by_slot[slot] = int(_kills_by_slot.get(slot, 0)) + 1
+
+
+## Vrai si `victim` est un ennemi des héros : son profil de combat est de l'équipe « enemy » (ennemis, Élites, boss),
+## ou il est encore dans le groupe « enemy ». Pure (lecture seule).
+static func is_enemy(victim: Object) -> bool:
+	if not is_instance_valid(victim) or not (victim is Node):
+		return false
+	if (victim as Node).is_in_group("enemy"):
+		return true
+	return victim.has_method("combat_profile") \
+		and str((victim.call("combat_profile") as Dictionary).get("team", "")) == "enemy"
 
 
 ## Emplacement du héros inscrit `source` (0 si la source n'est pas un héros de la partie : piège, ennemi, rien).
