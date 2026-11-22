@@ -46,6 +46,7 @@ const SlotRegistry := preload("res://src/net/slot_registry.gd")
 const Handshake := preload("res://src/net/handshake.gd")
 const InputChannel := preload("res://src/net/input_channel.gd")
 const Prediction := preload("res://src/net/prediction.gd")
+const LossModel := preload("res://src/net/loss_model.gd")
 const HostReplicator := preload("res://src/net/host_replicator.gd")
 const ReplicaWorld := preload("res://src/net/replica_world.gd")
 const NetDebugOverlay := preload("res://src/ui/net_debug_overlay.gd")
@@ -191,16 +192,20 @@ var _rate_window_ms := 0
 var _depth := {}
 ## Hôte : ticks de suite sans trame de chaque invité prédit (son héros attend, voir `_host_tick`).
 var _holds := {}
-## Latence simulée (harnais `run_two.sh predict`, `--net-lag=MS --net-loss=P` ; debug seulement) : chaque poste retarde
-## de la MOITIÉ de `sim_lag_ms` les messages qu'il reçoit (entrées, instantanés, événements, accusés), donc le ping
-## gagne `sim_lag_ms` ; `sim_loss` : part des messages NON FIABLES jetés (graine fixe). 0 : aucun effet.
+## Latence simulée (harnais `run_two.sh predict`, `--net-lag=MS --net-loss=P [--net-burst]` ; debug seulement) : chaque
+## poste retarde de la MOITIÉ de `sim_lag_ms` les messages qu'il reçoit (entrées, instantanés, événements, accusés),
+## donc le ping gagne `sim_lag_ms` ; `sim_loss` : part moyenne des messages NON FIABLES jetés (graine fixe), un par un
+## ou en rafales de `sim_burst_min` à `sim_burst_max` messages si `sim_burst` (`loss_model.gd`). 0 : aucun effet.
 var sim_lag_ms := 0
 var sim_loss := 0.0
+var sim_burst := false
+var sim_burst_min := 3
+var sim_burst_max := 8
 ## Messages retenus par la latence simulée : [heure de livraison (ms), Callable déjà lié], dans l'ordre d'arrivée.
 var _lag_queue: Array = []
-## État du simulateur de perte : petit générateur congruentiel à graine fixe (pertes reproductibles et uniformes),
-## propre à l'outil de test, hors des flux de hasard du jeu et sans générateur global (règle `rng_lint_test`).
-var _lag_state := 2211
+## Simulateur de perte (`loss_model.gd`, générateur congruentiel à graine fixe, hors des flux de hasard du jeu : règle
+## `rng_lint_test`), créé au premier message.
+var _loss: RefCounted
 
 
 # --- Accès ----------------------------------------------------------------------------------------
@@ -495,6 +500,7 @@ func _reset() -> void:
 	_depth = {}
 	_holds = {}
 	_lag_queue = []
+	_loss = null
 	_rate = {}
 
 
@@ -944,7 +950,7 @@ func attach_arena(_arena: Node, heroes: Array, local_hero: Node3D) -> void:
 	_heroes = heroes.duplicate()
 	_local_hero = local_hero
 	_sender = InputChannel.Sender.new()
-	_sender.frames_per_packet = int(config.get("input_frames_per_packet", 3))
+	_sender.frames_per_packet = int(config.get("input_frames_per_packet", 9))
 	if bot:
 		_bot_input = ScriptedInput.new()
 	if is_instance_valid(local_hero) and local_hero.has_signal("replica_frame"):
@@ -1003,21 +1009,16 @@ func _host_tick() -> void:
 		var rx: RefCounted = _receivers[slot]
 		var hero: Node = match_server.call("hero_in_slot", slot)
 		var predicted := hero != null and (config.get("prediction_heroes", []) as Array).has(str(hero.get("hero_id")))
-		if predicted:
-			rx.set("buffer_ticks", int(config.get("prediction_jitter_buffer_ticks", 6)))
-		var f: RefCounted = rx.call("pop")
-		if f != null:
+		var step := host_inputs(rx, predicted, int(_holds.get(slot, 0)), config)
+		for f: RefCounted in step["frames"]:
 			match_server.call("submit_input", slot, f)
-		# Héros prédit chez son invité (E19) : sans trame à ce tick, il ATTEND (pas de pas simulé) au lieu de répéter sa
-		# dernière trame ; sa trajectoire reste celle que l'invité a prédite, un tick plus tard. Au-delà de
-		# prediction_hold_max_ticks ticks de suite (invité très en retard), il repart en répétant (ADR-0015 point 4).
-		var held := int(_holds.get(slot, 0)) + 1 if f == null and predicted else 0
-		_holds[slot] = held
+		_holds[slot] = int(step["held"])
 		if hero != null:
-			hero.set("net_hold", held > 0 and held <= int(config.get("prediction_hold_max_ticks", 6)))
+			hero.set("net_hold", bool(step["hold"]))
+			hero.set("net_extra_step", bool(step["extra"]))
 		var d: Array = _depth.get(slot, [0, 0, 0])
 		_depth[slot] = [int(d[0]) + int(rx.call("pending")), int(d[1]) + 1,
-			int(d[2]) + (1 if f == null else 0)]
+			int(d[2]) + (1 if (step["frames"] as Array).is_empty() else 0)]
 	if bool(registry.call("awaiting_rejoin")):   # sinon rien à expirer (aucune liste créée à ce tick)
 		for slot: int in registry.call("expire", tick):
 			_receivers.erase(slot)
@@ -1028,6 +1029,30 @@ func _host_tick() -> void:
 		_send_world(tick)
 	if tick % SLOT_STATE_EVERY == 0:
 		_send_slot_states()
+
+
+## Hôte, un tick, un invité : trames de son tampon `rx` à donner à son héros et ce que fait le héros. Pour un héros
+## PRÉDIT chez son invité (`predicted`, E19) :
+## - sans trame à ce tick, il ATTEND (pas de pas simulé) au lieu de répéter sa dernière trame : sa trajectoire reste celle
+##   que l'invité a prédite, un tick plus tard ; au-delà de prediction_hold_max_ticks ticks de suite (invité très en
+##   retard), il repart en répétant (ADR-0015 point 4) ;
+## - après une rafale perdue, les trames rattrapées arrivent d'un coup : au-delà de prediction_catchup_above trames en
+##   attente, il en joue DEUX à ce tick (même trajectoire, rattrapée) au lieu de garder ce retard ou d'en fusionner ;
+## - son tampon garde jusqu'à prediction_jitter_buffer_ticks trames avant d'en fusionner.
+## `held_before` : ticks d'attente de suite jusqu'ici. Renvoie {"frames": Array (0 à 2 trames, dans l'ordre), "held":
+## ticks d'attente de suite après ce tick, "hold": bool (le héros attend), "extra": bool (deux pas à ce tick)}.
+static func host_inputs(rx: RefCounted, predicted: bool, held_before: int, cfg: Dictionary) -> Dictionary:
+	if predicted:
+		rx.set("buffer_ticks", int(cfg.get("prediction_jitter_buffer_ticks", 20)))
+	var frames: Array = []
+	var f: RefCounted = rx.call("pop")
+	if f != null:
+		frames.append(f)
+		if predicted and int(rx.call("pending")) > int(cfg.get("prediction_catchup_above", 4)):
+			frames.append(rx.call("pop"))
+	var held := held_before + 1 if f == null and predicted else 0
+	return {"frames": frames, "held": held, "hold": held > 0 and held <= int(cfg.get("prediction_hold_max_ticks", 10)),
+		"extra": frames.size() == 2}
 
 
 ## Repli des instantanés (ADR-0016 point 11) d'après la pire perte `loss` et le pire ping `rtt` de la seconde écoulée :
@@ -1067,21 +1092,24 @@ func _send_slot_states() -> void:
 
 
 ## Hôte : accusé de prédiction (E19) à chaque invité : dernier tick de SES entrées appliqué, position, vitesse,
-## étourdissement, sol, coup du combo et recharge du dash de son héros après ce tick, profondeur moyenne de son tampon d'entrées et ticks sans trame
+## étourdissement, sol, coup du combo, recharges du dash et de la compétence, blocage et préparation de l'ultime de son
+## héros après ce tick, profondeur moyenne de son tampon d'entrées et ticks sans trame
 ## depuis l'accusé précédent (l'invité règle son avance avec, `Prediction.on_depth`).
 func _send_acks() -> void:
 	for slot: int in registry.call("guest_slots"):
 		var pid := int(registry.call("peer_of", slot))
 		var hero: Node = match_server.call("hero_in_slot", slot)
-		if pid <= 0 or not multiplayer.get_peers().has(pid) or not (hero is CharacterBody3D):
+		if pid <= 0 or not multiplayer.get_peers().has(pid) or not (hero is CharacterBody3D) or not hero.has_method("net_lock_ticks"):
 			continue
 		var body := hero as CharacterBody3D
 		var d: Array = _depth.get(slot, [0, 0, 0])
 		_depth[slot] = [0, 0, 0]
-		var flags := (Prediction.ACK_FLOOR if body.is_on_floor() else 0) | (Prediction.ACK_DEAD if bool(hero.get("_dead")) else 0)
+		var flags := (Prediction.ACK_FLOOR if body.is_on_floor() else 0) | (Prediction.ACK_DEAD if bool(hero.get("_dead")) else 0) \
+			| (Prediction.ACK_CONNECTED if bool(hero.get("_dash_strike_connected")) else 0)
 		_rpc_ack.rpc_id(pid, Prediction.encode_ack(int(hero.get("net_input_tick")), body.global_position, body.velocity,
 			int(hero.get("_stagger_ticks")), flags, float(d[0]) / maxf(float(d[1]), 1.0), int(d[2]), int(hero.get("_combo_step")),
-			int(hero.get("_dash_cd_ticks"))))
+			int(hero.get("_dash_cd_ticks")), int(hero.get("_skill_cd_ticks")), int(hero.call("net_lock_ticks")),
+			int(hero.get("_ult_windup_ticks"))))
 
 
 ## Invité, au départ de la partie : le héros local passe en prédiction s'il est listé dans net.json >
@@ -1116,8 +1144,9 @@ func _lagged(deliver: Callable, unreliable: bool) -> bool:
 	if sim_lag_ms <= 0 and sim_loss <= 0.0:
 		return false
 	if unreliable and sim_loss > 0.0:
-		_lag_state = (_lag_state * 1103515245 + 12345) & 0x7fffffff
-		if float(_lag_state) / 2147483648.0 < sim_loss:
+		if _loss == null:
+			_loss = LossModel.new(sim_loss, sim_burst, sim_burst_min, sim_burst_max, 2211)
+		if bool(_loss.call("next_lost")):
 			return true   # perdu
 	if sim_lag_ms <= 0:
 		return false
@@ -1573,6 +1602,9 @@ func _tick_stats(now: int) -> void:
 		"snap_bytes": int(_stat_acc["snap_bytes"]) / snaps, "snaps_per_s": roundi(float(_stat_acc["snaps"]) / secs),
 		"event_Bps": roundi(float(_stat_acc["event_bytes"]) / secs), "peers": peers.size()}
 	net_stats["frame_max_ms"] = _frame_max_ms   # plus longue image de la seconde (gel d'un PC lent)
+	if _loss != null:   # perte simulée (harnais) : messages reçus jetés, rafales ouvertes
+		net_stats["sim_lost"] = int(_loss.get("lost"))
+		net_stats["sim_bursts"] = int(_loss.get("bursts"))
 	_frame_max_ms = 0
 	if role == "host":
 		var rate := send_rate(snapshot_hz, loss, rtt, _link_bad_s, _link_good_s, config)
@@ -1587,6 +1619,13 @@ func _tick_stats(now: int) -> void:
 		net_stats["entities"] = int(_stat_acc.get("entities", 0))
 		net_stats["tracked"] = int(_replicator.call("tracked"))
 		net_stats["dropped_hits"] = int(_replicator.get("dropped_hits"))
+		var merged := 0
+		var dupes := 0
+		for slot: int in _receivers:
+			merged += int((_receivers[slot] as RefCounted).get("merged"))
+			dupes += int((_receivers[slot] as RefCounted).get("duplicates"))
+		net_stats["in_merged"] = merged   # trames d'invités fusionnées (tampon plein) : appuis décalés d'un tick
+		net_stats["in_dupes"] = dupes
 	elif _world != null:
 		var wc: Dictionary = _world.get("counters")
 		net_stats["entities"] = int(_world.call("replica_count"))

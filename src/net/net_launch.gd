@@ -13,6 +13,7 @@ extends RefCounted
 ##   --net-boss=<id>            hôte : fait venir ce boss 3 s après le départ (réplique du boss et de ses télégraphes)
 ##   --net-lag=MS               latence simulée : ce poste retarde de MS / 2 ce qu'il reçoit (les deux postes : ping + MS)
 ##   --net-loss=P               perte simulée : part P (0 à 0,5) des messages non fiables reçus jetée
+##   --net-burst[=MIN-MAX]      ces pertes arrivent en rafales de MIN à MAX messages (3-8 par défaut, Gilbert-Elliott)
 ##
 ## Exemple : `godot --path . -- --net=host --expect=1 --bot`, puis `godot --path . -- --net=join:127.0.0.1 --bot`
 
@@ -24,7 +25,8 @@ const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 ## Options lues dans `args` (OS.get_cmdline_user_args()). `net` vide = aucun lancement réseau. Fonction pure.
 static func parse_args(args: PackedStringArray) -> Dictionary:
 	var out := {"net": "", "port": 0, "address": "", "bot": false, "expect": 0, "quit_after": 0.0,
-		"fake_data_version": -1, "mode": "tranche", "hero": "", "stress": 0, "boss": "", "lag_ms": 0, "loss": 0.0}
+		"fake_data_version": -1, "mode": "tranche", "hero": "", "stress": 0, "boss": "", "lag_ms": 0, "loss": 0.0,
+		"burst": false, "burst_min": 3, "burst_max": 8}
 	for a in args:
 		if a == "--net=host" or a.begins_with("--net=host:"):
 			out["net"] = "host"
@@ -50,6 +52,12 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 			out["lag_ms"] = clampi(int(a.substr(len("--net-lag="))), 0, 1000)
 		elif a.begins_with("--net-loss=") and a.substr(len("--net-loss=")).is_valid_float():
 			out["loss"] = clampf(float(a.substr(len("--net-loss="))), 0.0, 0.5)
+		elif a == "--net-burst" or a.begins_with("--net-burst="):
+			out["burst"] = true
+			var span := a.substr(len("--net-burst=")).split("-") if a.begins_with("--net-burst=") else PackedStringArray()
+			if span.size() == 2 and span[0].is_valid_int() and span[1].is_valid_int():
+				out["burst_min"] = clampi(int(span[0]), 1, 30)
+				out["burst_max"] = clampi(int(span[1]), int(out["burst_min"]), 30)
 		elif a.begins_with("--mode="):
 			var m := a.substr(len("--mode="))
 			out["mode"] = m if m in ["tranche", "complete"] else "tranche"
@@ -73,6 +81,9 @@ static func start(tree: SceneTree, opts: Dictionary) -> Node:
 			session.set("hello_override", {"data_version": int(opts["fake_data_version"])})
 		session.set("sim_lag_ms", int(opts.get("lag_ms", 0)))
 		session.set("sim_loss", float(opts.get("loss", 0.0)))
+		session.set("sim_burst", bool(opts.get("burst", false)))
+		session.set("sim_burst_min", int(opts.get("burst_min", 3)))
+		session.set("sim_burst_max", int(opts.get("burst_max", 8)))
 		if float(opts.get("quit_after", 0.0)) > 0.0:
 			var probe := NetProbe.attach(session, float(opts["quit_after"]), int(opts.get("stress", 0)))
 			probe.set("boss_id", str(opts.get("boss", "")))

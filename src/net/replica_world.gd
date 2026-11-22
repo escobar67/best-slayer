@@ -47,11 +47,13 @@ var events_mirror: Node
 ## Durée du préchauffage (ms, mesure E17).
 var prewarm_ms := 0
 ## Emplacement du héros local PRÉDIT (E19 ; −1 : aucun) : il n'est pas placé d'après les instantanés (il simule son
-## mouvement, l'accusé de l'hôte le corrige) et ses gestes prédits (attaque, dash, saut, attaque spéciale) ne sont pas
-## rejoués une seconde fois.
+## mouvement, l'accusé de l'hôte le corrige) et ses gestes prédits (attaque, dash, saut, attaque spéciale, compétence,
+## ultime) ne sont pas rejoués une seconde fois.
 var predicted_slot := -1
-## Gestes que le héros prédit joue déjà lui-même (EventBatch.HERO_*).
-const PREDICTED_GESTURES := [EventBatch.HERO_ATTACK, EventBatch.HERO_DASH, EventBatch.HERO_JUMP, EventBatch.HERO_SPECIAL]
+## Gestes que le héros prédit joue déjà lui-même (EventBatch.HERO_*), compétence et ultime compris (lancés chez lui,
+## effets décidés par l'hôte).
+const PREDICTED_GESTURES := [EventBatch.HERO_ATTACK, EventBatch.HERO_DASH, EventBatch.HERO_JUMP, EventBatch.HERO_SPECIAL,
+	EventBatch.HERO_SKILL, EventBatch.HERO_ULTIMATE]
 
 ## id → {"node", "kind", "boss", "buf", "hp_q", "phase"}
 var _entities := {}

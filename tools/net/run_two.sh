@@ -4,7 +4,7 @@
 # Les deux jouent avec le bot scripté (--bot) ; la sonde du jeu (src/net/net_probe.gd) écrit des lignes « NETPROBE »
 # que ce script compare. Une seule commande, un verdict : « OK » (code 0) ou « ÉCHEC : motif » (code 1).
 #
-# Usage : tools/net/run_two.sh connect|match <secondes> [--guest-data-version=N]
+# Usage : tools/net/run_two.sh connect|match|predict <secondes> [--guest-data-version=N] [--guest-hero=ID] [--burst]
 #   connect 10                          OK si l'invité est accepté, que la partie démarre et que les deux postes voient
 #                                       les mêmes héros (même liste, mêmes positions aux mêmes ticks, héros de l'invité
 #                                       qui bouge chez l'hôte d'après SES entrées)
@@ -15,15 +15,17 @@
 #                                       ET pointe ≤ 40 ko/s
 #   predict 60                          comme « match », sous latence et perte simulées (ping + 100 ms, 2 % des messages
 #                                       non fiables perdus dans chaque sens, src/net/net_session.gd > sim_lag_ms) avec un
-#                                       Fantassin PRÉDIT chez l'invité (E19) : en plus, écart moyen prédit / confirmé
-#                                       < 10 cm et moins d'une correction visible (> 0,5 m, hors recul) par minute
+#                                       héros PRÉDIT chez l'invité (E19, Fantassin par défaut) : en plus, écart moyen
+#                                       prédit / confirmé < 10 cm et moins d'une correction visible (> 0,5 m, hors recul)
+#                                       par minute
+#   predict 60 --guest-hero=breche      même mesure avec un autre héros chez l'invité (fantassin, breche, severe, demain_9)
+#   predict 60 --burst                  pertes EN RAFALES de 3 à 8 messages (Gilbert-Elliott, 2 % en moyenne)
 # Variables : GODOT (exécutable, « godot » par défaut), NET_PORT (port, tiré entre 24000 et 25999 sinon).
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GODOT="${GODOT:-godot}"
 SCENARIO="${1:-connect}"
 SECONDS_RUN="${2:-10}"
-EXTRA="${3:-}"
 if [ "$SCENARIO" != "connect" ] && [ "$SCENARIO" != "match" ] && [ "$SCENARIO" != "predict" ]; then
 	echo "Scénario inconnu : $SCENARIO (« connect », « match » ou « predict »)"; exit 2
 fi
@@ -37,11 +39,14 @@ PORT="${NET_PORT:-$((24000 + RANDOM % 2000))}"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/bs-net-XXXXXX")"
 LIMIT=$((SECONDS_RUN + 120))
 GUEST_ARGS=""
-case "$EXTRA" in
-	--guest-data-version=*) GUEST_ARGS="--net-fake-data-version=${EXTRA#--guest-data-version=}";;
-	"") ;;
-	*) echo "Option inconnue : $EXTRA"; exit 2;;
-esac
+for EXTRA in "${@:3}"; do
+	case "$EXTRA" in
+		--guest-data-version=*) GUEST_ARGS="$GUEST_ARGS --net-fake-data-version=${EXTRA#--guest-data-version=}";;
+		--guest-hero=*) GUEST_HERO="${EXTRA#--guest-hero=}";;
+		--burst) LINK="$LINK --net-burst=3-8";;
+		*) echo "Option inconnue : $EXTRA"; exit 2;;
+	esac
+done
 
 run() {   # run <nom> <arguments du jeu…>  : lance un poste avec son propre profil, sortie dans $WORK/<nom>.log
 	local name="$1"; shift
