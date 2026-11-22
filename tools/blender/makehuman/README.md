@@ -9,3 +9,7 @@ fichiers de données sont copiés ici (aucun code). Pour utiliser d'autres cible
 
 Cibles copiées (même chemin que dans MPFB2) : `macrodetails/` (homme jeune, homme âgé africain et caucasien, femme
 jeune caucasienne et asiatique, femme jeune mince), `head/`, `chin/`, `cheek/`.
+
+`rigs/` (ajout du 2026-11-22) : squelette par défaut (`default.mhskel`, 163 os) et ses poids de peau
+(`default_weights.mhw.gz`), même licence CC0. Source : https://github.com/makehumancommunity/makehuman
+(`makehuman/data/rigs`). Utilisés par `tools/blender/heros_splash/articuler_heros.py` pour les articulations des héros.

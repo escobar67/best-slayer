@@ -68,6 +68,14 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 6. Intégration : mêmes noms de nœuds que l'ancien GLB, tests `tests/integration/heroes/` verts, captures depuis la caméra de jeu.
 Outils : `tools/blender/heros_splash/` (voir son README).
 
+### Articulations (2026-11-22)
+- Refusé : « de sérieux problèmes d'articulations, bras, coudes, épaules », « je n'ai pas ce ressenti sur les personnages ».
+  Les trois héros avaient été validés en T-pose seulement ; dans le jeu, chaque membre était un tube qui tournait d'un bloc.
+- Cause : poids de peau calculés à la main le long de chaque tube, et aucun contrôle dans les poses du jeu avant l'intégration.
+- Méthode : `tools/blender/heros_splash/README.md`, « Articulations » (poids repris du corps MakeHuman, plaques sur un seul os,
+  planche de contrôle dans les vraies poses du jeu). Un héros ne s'intègre plus sans cette planche, comparée aux vues bras
+  baissés de sa planche de référence. Une T-pose réussie ne prouve rien sur le héros en mouvement.
+
 ## Sessions de conception (nuit du 2026-11-21, multijoueur)
 - Réussite : agents en parallèle (état des lieux, technique, coop, augments, prototype) puis **relecture croisée par un
   agent qui n'a rien écrit** : elle a trouvé 4 vrais bloquants (sécurité de l'hôte, jeton de reconnexion, réapparition coop
