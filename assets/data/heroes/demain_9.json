@@ -147,5 +147,10 @@
     "_doc": "Dash de Demain-9 (valeurs sorties du code par l'audit du 2026-11-13, inchangées).",
     "speed": 30.0,
     "ticks": 10
+  },
+  "vfx": {
+    "_doc": "Effets de Demain-9 refaits le 2026-11-22 (src/vfx/demain_fx.gd) : le temps, en blanc argenté. Images rémanentes, lignes de vitesse, éclats de verre de temps suspendus puis brisés, aiguilles d'horloge sur les cibles marquées ; plus aucun anneau au sol. kick : reach (m), half_deg et tilt_deg par coup du combo, lines = lignes de vitesse, shards = éclats.",
+    "kick": { "reach": 1.9, "half_deg": [40.0, 55.0, 70.0], "tilt_deg": [-14.0, 18.0, 60.0], "lines": 4, "shards": 4 },
+    "echo_shards": 12
   }
 }

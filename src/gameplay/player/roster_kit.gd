@@ -5,6 +5,8 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const SevereCrescents := preload("res://src/gameplay/player/severe_crescents.gd")
 const SevereFx := preload("res://src/vfx/severe_fx.gd")
+const BrecheFx := preload("res://src/vfx/breche_fx.gd")
+const DemainFx := preload("res://src/vfx/demain_fx.gd")
 const Fx := preload("res://src/core/fx.gd")
 const FAULT_SHADER := preload("res://assets/shaders/breche_fault_wave.gdshader")
 const OUTBOUND := 0.16
@@ -45,6 +47,10 @@ var _heal_reserve := 0.0
 var _severe_attack: Dictionary
 ## Sol roussi du Sceau de braise (rendu « Peint », effets refaits le 2026-11-22)
 var _seal_scorch: MeshInstance3D
+## Mur de garde de Brèche (rendu « Peint », effets refaits le 2026-11-22)
+var _guard_wall: MeshInstance3D
+## Ancrage de l'Aller-retour de Demain-9 (rendu « Peint »)
+var _anchor_shards: Node3D
 var crescents: SevereCrescents
 ## Projectiles ajoutés par les augments de Sévère (flammèches du sceau, tessons du finisher).
 var bolts := KitBolts.new()
@@ -133,15 +139,21 @@ func store_impact(damage: float, soft := false) -> void:
 	if HeroKit.is_perfect_guard(_clock - _guard_posed_at, player.stat("perfect_guard_time"), soft) and stored_impact < cap:
 		stored_impact = cap
 		_guard_posed_at = -100.0
-		Fx.ring(player.get_parent(), player.global_position, 2.2, Color(1.0, 0.93, 0.7, 0.95), 0.3)
-		Fx.nova(player.get_parent(), player.global_position, 2.0, Color(accent, 0.9), 6, 0.2)
+		if _guard_wall != null:
+			BrecheFx.guard_hit(_guard_wall, true)
+		else:
+			Fx.ring(player.get_parent(), player.global_position, 2.2, Color(1.0, 0.93, 0.7, 0.95), 0.3)
+			Fx.nova(player.get_parent(), player.global_position, 2.0, Color(accent, 0.9), 6, 0.2)
 		player.add_shake(0.35)
 		player.combo_cue.emit("perfect_guard")
 	var gained := HeroKit.guard_armor_after(guard_armor, float(skill_data.get("guard_armor_step", 0.0)),
 			float(skill_data.get("guard_armor_cap", 0.0)), player.stat("guard_armor_add"))
 	if gained > guard_armor:
 		set_guard_armor(gained)
-		Fx.ring(player.get_parent(), player.global_position, 1.1, Color(accent, 0.9), 0.25)
+		if _guard_wall != null:
+			BrecheFx.guard_hit(_guard_wall, false)
+		else:
+			Fx.ring(player.get_parent(), player.global_position, 1.1, Color(accent, 0.9), 0.25)
 
 
 ## Fixe l'armure gagnée en garde (augment « Blindage réactif ») : un seul modificateur, remplacé à chaque gain.
@@ -158,6 +170,7 @@ func use_skill(direction: Vector3) -> void:
 		"breche":
 			if guard_left > 0.0:
 				guard_left = 0.0
+				_guard_close()
 				var reach := float(skill_data.get("range", 6.4))
 				var origin := player.global_position
 				var tag := "remparts_charges" if stored_impact > 0.0 else "remparts"
@@ -171,7 +184,10 @@ func use_skill(direction: Vector3) -> void:
 				stored_impact = 0.0
 				guard_left = float(skill_data.get("guard_time", 1.35))
 				_guard_posed_at = _clock
-				Fx.ring(player.get_parent(), player.global_position, 1.55, Color(accent, 0.8))
+				if _breche_new_fx():
+					_guard_open()
+				else:
+					Fx.ring(player.get_parent(), player.global_position, 1.55, Color(accent, 0.8))
 				Audio.play("breche_garde", player.global_position)
 		"severe":
 			_zone = _ground_ahead(direction * float(skill_data.get("range", 4.7)))
@@ -215,8 +231,13 @@ func tick(delta: float) -> void:
 		_tick_waves(delta)
 	if guard_left > 0.0:
 		guard_left = maxf(guard_left - delta, 0.0)
+		if _guard_wall != null:
+			var body := player.get("body") as Node3D
+			if body != null:
+				BrecheFx.face_guard(_guard_wall, -body.global_basis.z)
 		if guard_left <= 0.0:
 			stored_impact = 0.0
+			_guard_close()
 	if return_left > 0.0:
 		return_left = maxf(return_left - delta, 0.0)
 		if return_left <= 0.0:
@@ -258,7 +279,10 @@ func tick(delta: float) -> void:
 					_mark(enemy)
 				if _echoes.is_empty():
 					player.reset_skill_cooldown()
-					Fx.ring(player.get_parent(), player.global_position, 1.2, Color(accent, 0.9), 0.25)
+					if _demain_new_fx():
+						DemainFx.time_shards(player.get_parent(), player.global_position + Vector3.UP * 0.9, 10, 4.0, 0.3)
+					else:
+						Fx.ring(player.get_parent(), player.global_position, 1.2, Color(accent, 0.9), 0.25)
 
 
 func on_melee_hit(target: Node3D, finisher: bool) -> void:
@@ -268,7 +292,10 @@ func on_melee_hit(target: Node3D, finisher: bool) -> void:
 		_detonate_braise_at(target.global_position)
 	elif id == "demain_9":
 		_marks[target.get_instance_id()] = _clock + float(skill_data.get("mark_time", 3.0))
-		Fx.ring(player.get_parent(), target.global_position, 0.8, Color(accent, 0.78), 0.3)
+		if _demain_new_fx():
+			DemainFx.clock_mark(player.get_parent(), target.global_position)
+		else:
+			Fx.ring(player.get_parent(), target.global_position, 0.8, Color(accent, 0.78), 0.3)
 
 
 ## Point d'impact de la Frappe céleste (attaque aérienne de Sévère), fixé au début de l'attaque.
@@ -383,7 +410,10 @@ func ultimate(direction: Vector3) -> void:
 			if charged > 0.0:
 				guard_left = float(ultimate_data.get("charged_guard_time", 1.2))
 				_guard_posed_at = _clock
-				Fx.ring(player.get_parent(), player.global_position, 1.55, Color(accent, 0.8))
+				if _breche_new_fx():
+					_guard_open()
+				else:
+					Fx.ring(player.get_parent(), player.global_position, 1.55, Color(accent, 0.8))
 			Audio.play("boss_slam", player.global_position)
 			Audio.play("breche_lance", player.global_position)
 			player.add_shake(1.0)
@@ -416,7 +446,10 @@ func _heal_capacity() -> float:
 ## Pose la marque de Demain-9 (bonus du retour) sur `enemy`, pour `skill.mark_time` s.
 func _mark(enemy: Node3D) -> void:
 	_marks[enemy.get_instance_id()] = _clock + float(skill_data.get("mark_time", 3.0))
-	Fx.ring(player.get_parent(), enemy.global_position, 0.55, Color(accent, 0.85), 0.2)
+	if _demain_new_fx():
+		DemainFx.clock_mark(player.get_parent(), enemy.global_position)
+	else:
+		Fx.ring(player.get_parent(), enemy.global_position, 0.55, Color(accent, 0.85), 0.2)
 
 
 ## Augment « Premier pas » : l'aller marque les ennemis traversés ; niveau 2 (épique) leur inflige aussi
@@ -515,6 +548,7 @@ func _release_crown_echo() -> void:
 
 
 func reset() -> void:
+	_guard_close()
 	if crescents:
 		crescents.reset()
 	bolts.clear()
@@ -575,7 +609,10 @@ func _return_to_anchor() -> void:
 		if player.stat("return_reserve") > 0.0 and _clock >= _reserve_ready_at:
 			_heal_reserve = _heal_capacity()
 			_reserve_ready_at = _clock + float(_runner_passive.get("return_reserve_icd", 3.6))
-			Fx.ring(player.get_parent(), finish, 1.0, Color(accent, 0.85), 0.25)
+			if _demain_new_fx():
+				DemainFx.time_shards(player.get_parent(), finish + Vector3.UP * 0.9, 10, 4.0, 0.3)
+			else:
+				Fx.ring(player.get_parent(), finish, 1.0, Color(accent, 0.85), 0.25)
 
 
 func _step(offset: Vector3) -> void:
@@ -583,7 +620,10 @@ func _step(offset: Vector3) -> void:
 	player.move_and_collide(offset)
 	player.velocity.x = 0.0
 	player.velocity.z = 0.0
-	Fx.beam(player.get_parent(), start + Vector3.UP * 0.3, player.global_position + Vector3.UP * 0.3, accent, 0.22, 0.2)
+	if _demain_new_fx():
+		DemainFx.step(player.get_parent(), player, start, player.global_position)
+	else:
+		Fx.beam(player.get_parent(), start + Vector3.UP * 0.3, player.global_position + Vector3.UP * 0.3, accent, 0.22, 0.2)
 
 
 func rempart_in_flight(original: Node3D) -> bool:
@@ -616,7 +656,10 @@ func ram_segment(start: Vector3, end: Vector3, config: Dictionary) -> void:
 		_dash_hits[enemy.get_instance_id()] = true
 		if _breche_hit(enemy, {"damage": config["damage"], "knockback": config["knockback"],
 				"tag": "breche_belier"}, start - (end - start).normalized() * 0.25) > 0:
-			Fx.ring(player.get_parent(), _floor_point(enemy.global_position), 1.0, Color(accent, 0.85), 0.18)
+			if _breche_new_fx():
+				BrecheFx.ram_hit(player.get_parent(), _floor_point(enemy.global_position))
+			else:
+				Fx.ring(player.get_parent(), _floor_point(enemy.global_position), 1.0, Color(accent, 0.85), 0.18)
 			Audio.play("breche_coup", enemy.global_position)
 			player.add_shake(0.28)
 
@@ -630,6 +673,9 @@ func ram_burst(config: Dictionary) -> void:
 
 
 func show_plunge(radius: float) -> void:
+	if _breche_new_fx():
+		BrecheFx.wave(player.get_parent(), _floor_point(player.global_position), radius, 0.28, 0.68)
+		return
 	_fault_visual(_floor_point(player.global_position), radius, 0.28, 0.68)
 
 
@@ -681,7 +727,10 @@ func _tick_volley(delta: float) -> void:
 				path.previous = next
 			var original: Node3D = path.original
 			var back := clampf((float(volley.elapsed) - OUTBOUND) / (VOLLEY_TIME - OUTBOUND), 0.0, 1.0)
+			var was := wall.global_position
 			wall.global_position = start.lerp(end, progress).lerp(original.global_position, back)
+			if _breche_new_fx() and previous < OUTBOUND:
+				BrecheFx.rempart_trail(player.get_parent(), was, wall.global_position)
 			wall.global_basis = original.global_basis.rotated(Vector3.UP, sin(progress * PI) * (0.28 if original.name == "RempartL" else -0.28))
 		if previous < OUTBOUND and progress >= 1.0 and volley.impact.has("convergence"):
 			var center := _floor_point(volley.center)
@@ -695,7 +744,11 @@ func _tick_volley(delta: float) -> void:
 
 func _start_wave(center: Vector3, radius: float, duration: float, impact: Dictionary,
 		fractures: float, hits: Dictionary = {}) -> void:
-	var visual := _fault_visual(center, radius, duration, fractures)
+	var visual: MeshInstance3D = null
+	if _breche_new_fx():
+		BrecheFx.wave(player.get_parent(), center, radius, duration, fractures)
+	else:
+		visual = _fault_visual(center, radius, duration, fractures)
 	_waves.append({"center": center, "radius": radius, "duration": duration, "elapsed": 0.0,
 		"impact": impact, "hits": hits, "visual": visual})
 
@@ -790,8 +843,10 @@ func _floor_point(point: Vector3) -> Vector3:
 ## Zone de compétence : renvoie les ennemis effectivement touchés.
 func _area(center: Vector3, radius: float, damage: float, tag: String) -> Array[Node3D]:
 	# Sévère (effets refaits le 2026-11-22) : plus d'anneau, chaque appelant joue son effet de braise
-	if not _severe_new_fx():
+	if not _severe_new_fx() and not _breche_new_fx() and not _demain_new_fx():
 		Fx.ring(player.get_parent(), center, radius, Color(accent, 0.85), 0.42)
+	elif _demain_new_fx():
+		DemainFx.echo(player.get_parent(), center, radius)
 	var touched: Array[Node3D] = []
 	for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
 		if _hit(enemy, damage, center, tag) > 0:
@@ -808,6 +863,9 @@ func _hit(enemy: Node3D, damage: float, origin: Vector3, tag: String) -> int:
 
 func _show_anchor() -> void:
 	_clear_anchor()
+	if _demain_new_fx():
+		_anchor_shards = DemainFx.anchor(player.get_parent(), _floor_point(_anchor))
+		return
 	_anchor_fx = MeshInstance3D.new()
 	var shape := CapsuleMesh.new()
 	shape.radius = 0.105
@@ -823,6 +881,9 @@ func _show_anchor() -> void:
 
 
 func _clear_anchor() -> void:
+	if _anchor_shards != null:
+		DemainFx.clear_anchor(_anchor_shards)
+		_anchor_shards = null
 	if is_instance_valid(_anchor_fx):
 		_anchor_fx.queue_free()
 	_anchor_fx = null
@@ -831,6 +892,28 @@ func _clear_anchor() -> void:
 ## Vrai pour Sévère quand le rendu « Peint » est actif (effets refaits le 2026-11-22).
 func _severe_new_fx() -> bool:
 	return id == "severe" and SevereFx.enabled(player)
+
+
+## Vrai pour Demain-9 quand le rendu « Peint » est actif (effets refaits le 2026-11-22).
+func _demain_new_fx() -> bool:
+	return id == "demain_9" and DemainFx.enabled(player)
+
+
+## Vrai pour Brèche quand le rendu « Peint » est actif (effets refaits le 2026-11-22).
+func _breche_new_fx() -> bool:
+	return id == "breche" and BrecheFx.enabled(player)
+
+
+func _guard_open() -> void:
+	_guard_close()
+	var facing: Vector3 = -(player.get("body") as Node3D).global_basis.z if player.get("body") != null else Vector3.FORWARD
+	_guard_wall = BrecheFx.guard(player, facing)
+
+
+func _guard_close() -> void:
+	if _guard_wall != null:
+		BrecheFx.close_guard(_guard_wall)
+		_guard_wall = null
 
 
 func _show_seal() -> void:
