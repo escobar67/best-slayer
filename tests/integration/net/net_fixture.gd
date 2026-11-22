@@ -45,6 +45,17 @@ class FakeServer extends Node:
 	func downed() -> Array:
 		return downs
 
+	## Niveau et offres en attente par emplacement (forme de MatchServer.team_info).
+	var team := {}
+	## Mesures de méta finales de chaque emplacement (forme de MatchServer.meta_run).
+	var run := {}
+
+	func meta_run(_slot: int) -> Dictionary:
+		return run
+
+	func team_info() -> Dictionary:
+		return team
+
 	func remote_slot_state(slot: int) -> Dictionary:
 		var st: Dictionary = (slot_state.get(slot, {}) as Dictionary).duplicate()
 		var h := hero_in_slot(slot)
@@ -100,6 +111,33 @@ class FakeServer extends Node:
 
 	func abandon(slot: int) -> void:
 		left.append(slot)
+
+
+## Profil factice (gains de méta en réseau, E27) : ce que NetSession et MatchServer appellent ; n'écrit jamais dans le
+## vrai profil du joueur.
+class FakeProfile extends RefCounted:
+	var active := ""
+	var begun: Array = []
+	var notes: Array = []
+	var records: Array = []
+
+	func begin_multi(id: String) -> void:
+		active = id
+		begun.append(id)
+
+	func multi_active() -> bool:
+		return active != ""
+
+	func note_multi_progress(run: Dictionary) -> void:
+		if active != "":
+			notes.append(run.duplicate())
+
+	func record_multi(result: String, run: Dictionary) -> Dictionary:
+		if active == "":
+			return {}
+		active = ""
+		records.append([result, run.duplicate()])
+		return {"pm_gained": 7}
 
 
 ## Héros factice (ce que NetSession, HostReplicator et ReplicaWorld lisent ou écrivent).
@@ -245,7 +283,8 @@ static func config(changes: Dictionary = {}) -> Dictionary:
 	if GameData.get_state() == GameData.State.NOT_LOADED:
 		GameData.load_all()
 	var cfg: Dictionary = (GameData.get_domain("net") as Dictionary).duplicate(true)
-	cfg.merge({"port": PORT, "auth_timeout_s": 0.5, "refusal_linger_ms": 50, "ready_timeout_s": 5.0}, true)
+	cfg.merge({"port": PORT, "auth_timeout_s": 0.5, "refusal_linger_ms": 50, "ready_timeout_s": 5.0, "upnp_enabled": false},
+		true)
 	cfg.merge(changes, true)
 	return cfg
 
@@ -263,6 +302,7 @@ func machine(branch_name: String, transport: RefCounted, cfg: Dictionary) -> Nod
 	var paths: Array = []
 	loaded[branch_name] = paths
 	s.set("scene_loader", func(p: String) -> void: paths.append(p))
+	s.set("profile_sink", FakeProfile.new())   # jamais le vrai profil du joueur (gains de méta, E27)
 	b.add_child(s)
 	branches.append(b)
 	sessions.append(s)

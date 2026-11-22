@@ -24,7 +24,8 @@ const BuildInfo := preload("res://src/core/build_info.gd")
 const ArenaLayout := preload("res://src/levels/arena/arena_layout.gd")
 
 ## Version du protocole réseau : à incrémenter dès qu'un message (bonjour, RPC, codec) change de format.
-const PROTOCOL_VERSION := 1
+## 2 (2026-11-22, E22 à E26) : salon (héros, prêt, mode, difficulté), événement E_TEAM, reconnexion.
+const PROTOCOL_VERSION := 2
 ## Taille au plus d'un bonjour ou d'une réponse (octets) : au-delà, message illisible (protection de l'hôte).
 const MAX_BYTES := 1024
 ## Taille d'un secret de reconnexion (octets).

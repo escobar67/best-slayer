@@ -136,6 +136,25 @@ Démarrage : marqueur sans suspend.json --> défaite (abandon)
 ## Validation Criteria
 Tests : plantage simulé pendant l'écriture (secours utilisé), migration v1→v2, abandon détecté au lancement, reprise puis plantage = défaite, schéma plus récent en lecture seule.
 
+## Précisions du 2026-11-22 (parties en réseau, plan multijoueur E27) — décision Q7 A, décision 9 de `technique.md`
+
+> Le solo ne change pas : une seule écriture du profil à `match_ended` (`record_match`), marqueur d'abandon,
+> suspension.
+
+- **Chaque poste garde les gains de méta de SON joueur** (PM, objectifs, rang, déblocages). Rien n'est écrit dans les
+  statistiques ni l'historique solo (GDD Profil R8, R13).
+- **Fin de chaque vague** : la progression du joueur (`MatchServer.meta_run` : vague, plus longue série, boss, ses
+  éliminations, ses dégâts, son niveau, son héros) est notée dans `multi_run.json`, à côté du profil, par écriture
+  atomique (`.tmp` puis renommage). L'hôte la calcule pour chaque invité et la lui envoie une fois par vague
+  (`remote_slot_state > run`).
+- **Fin de partie** : `ProfileService.record_multi(résultat, mesures)` applique les gains UNE fois (identifiant de
+  partie gardé dans `last_multi_match_id`), puis efface `multi_run.json`.
+  - L'hôte qui abandonne, part ou plante : défaite pour l'invité, gains gardés.
+  - Le joueur qui quitte lui-même : « abandoned », aucun gain (comme en solo).
+- **Jeu coupé** (plantage, processus tué, coupure de courant) : au lancement suivant, `multi_run.json` est appliqué en
+  défaite. Les objectifs atteints jusqu'à la dernière vague comptent.
+- Tests : `tests/unit/profile/profile_multi_meta_test.gd`, `tests/integration/net/net_replication_test.gd`.
+
 ## Related
 - design/gdd/profil-et-sauvegarde.md
 - ADR-0001

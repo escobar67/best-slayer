@@ -50,6 +50,9 @@ const E_FX := 16
 const E_EVT := 17
 ## [E_POI, id, pos, titre, genre ("altar" | "merchant" | "rift"), couleur, socle] : point d'intérêt d'un événement.
 const E_POI := 18
+## [E_TEAM, [[emplacement, niveau, offres en attente]…]] : portraits des alliés chez l'invité (MatchServer.team_info,
+## plan multijoueur E22). Envoyé quand la liste change.
+const E_TEAM := 19
 const POI_KINDS: Array[String] = ["altar", "merchant", "rift"]
 
 ## Actions de héros rejouées par l'invité (signaux de player.gd, présentation seulement).
@@ -173,6 +176,15 @@ static func valid(e: Variant) -> bool:
 			return true
 		E_MARKER:
 			return a.size() == 7 and a[1] is int and a[2] is Vector3 and a[3] is Color and _nums(a, [4, 5]) and a[6] is bool
+		E_TEAM:
+			if a.size() != 2 or not (a[1] is Array) or (a[1] as Array).size() > 8:
+				return false
+			for t: Variant in a[1]:
+				if not (t is Array and (t as Array).size() == 3 and t[0] is int and t[1] is int and t[2] is int
+						and int(t[0]) >= 1 and int(t[0]) <= 8 and int(t[1]) >= 0 and int(t[1]) <= 999
+						and int(t[2]) >= 0 and int(t[2]) <= 99):
+					return false
+			return true
 	return false
 
 

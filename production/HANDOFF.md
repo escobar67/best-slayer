@@ -11,6 +11,32 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-22, J3 (Claude, branche `claude/2026-11-22-coop-salon-reconnexion`, non commitée) :
+  **coop entre amis à distance : salon, portraits des alliés, reconnexion, hôte qui part, UPnP.**
+  - **Plantage de l'invité au chargement** (signal 11 dans `arena_cour.gd`), cause trouvée : un chargement en
+    arrière-plan pendant la construction du décor, avec le rendu factice sans écran. `src/core/load_policy.gd` : jamais
+    en arrière-plan sans écran (scène de l'arène, boss préchargés). Avant : 1 « RID » sur 6 passes ; après : 0 sur 7.
+  - **Salon (E23)** : chaque joueur choisit son héros (le même héros deux fois est permis en PVE), l'invité se dit
+    « prêt », l'hôte choisit le mode et la difficulté et lance quand tous sont prêts. Adresses à donner (réseau local,
+    réseau privé, Internet). Tout au clavier et à la manette.
+  - **Portraits des alliés (E22)**, en haut à droite : héros, couleur de joueur, niveau, vie, à terre et délai,
+    « ◆N » offres, « déconnecté ». Le nom de chaque allié est affiché au-dessus de son héros.
+  - **Hôte qui part (E27)** : l'invité garde ses gains de méta (défaite) et revient au menu avec son bilan. Chaque poste
+    note sa progression à chaque fin de vague (`multi_run.json`) ; elle est appliquée au lancement suivant après un
+    plantage. Un départ volontaire ne rapporte rien.
+  - **Reconnexion (E26)** : l'invité coupé revient avec son secret dans les 60 s, à son emplacement, avec une image
+    complète du monde. Un mauvais secret est refusé ; passé le délai, il est parti.
+  - **UPnP (E28)** : port ouvert dans un fil et refermé en quittant ; CGNAT ou double box → message Tailscale ;
+    délai de connexion de 8 s avec message clair.
+  - Protocole réseau 2, données v34. Détails : ADR-0015, ADR-0009, ADR-0011 (précisions du 2026-11-22).
+  - Captures : `production/qa/evidence/net-salon-hote-e23-2026-11-22.png`, `net-salon-invite-e23-2026-11-22.png`,
+    `coop-allies-hud-2026-11-22.png`.
+  - Harnais : `tools/net/run_two.sh reconnect 40`.
+  - Reste à valider par Juan David :
+    - UPnP sur sa vraie box ;
+    - une coupure Wi-Fi réelle ;
+    - un invité qui relance le jeu (le secret n'est pas gardé sur disque : pas de retour possible) ;
+    - le contour des alliés (seul le nom est fait).
 - 2026-11-22, J2 suite (Claude, branche `claude/2026-11-22-reseau-prediction-heros`, non commitée) :
   **les 4 héros de l'invité sont prédits et tiennent les pertes en rafales.**
   - Perte simulée en rafales `--net-burst` (`src/net/loss_model.gd`, Gilbert-Elliott).

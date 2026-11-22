@@ -283,6 +283,38 @@ PVP au corps à corps, valeur de design maintenue jusqu'à décision de Juan Dav
   - Écart moyen de 0 à 0,22 cm.
   - Empreintes toutes identiques.
 
+## Précisions du 2026-11-22 (Alpha entre amis, J3 : E22, E23, E26, E27, E28) — constatées à l'implémentation
+
+- **Protocole 2** (`Handshake.PROTOCOL_VERSION`) : salon complet, événement `E_TEAM`, reconnexion. Un invité d'une
+  autre version est refusé avec le motif « protocol ».
+- **Salon (E23)** :
+  - L'invité envoie son héros et « prêt » (`_rpc_lobby_choice`, vérifié par l'hôte).
+  - L'hôte diffuse joueurs, prêts, mode et difficulté (`_rpc_lobby`).
+  - Un même héros peut être pris par plusieurs joueurs (GDD Multijoueur PVE, règle 1).
+  - « Lancer » attend que tous les invités soient prêts.
+- **Portraits des alliés (E22)** : `E_TEAM` = [[emplacement, niveau, offres en attente]…], envoyé quand la liste change.
+  Vie et à terre viennent déjà des répliques et de `E_DOWNS`.
+- **Reconnexion (E26)** :
+  - **L'invité coupé garde son arène.** Il réessaie toutes les `reconnect_retry_s` (2 s) avec (emplacement, secret de
+    128 bits), jusqu'à la fin du délai de grâce.
+  - **L'hôte rouvre les connexions** (`refuse_new_connections` faux) seulement tant qu'un emplacement attend son
+    joueur. Il n'admet qu'un retour avec le bon secret dans le délai (`SlotRegistry.try_rejoin`). Tout autre bonjour
+    reçoit « in_progress », un mauvais secret « bad_rejoin ».
+  - **Au retour**, l'hôte envoie l'image complète des entités (`HostReplicator.full_image` : une création par entité
+    avec son état actuel, l'état de la partie, `E_DOWNS`, `E_TEAM`), puis l'état du joueur et ses offres en attente.
+    L'invité reconstruit ses répliques, et son héros prédit se recale au premier accusé.
+  - Harnais : `tools/net/run_two.sh reconnect 40` (coupure de 6 s) : même emplacement, empreintes identiques avant et
+    après.
+- **Ouverture du port (E28)** : `src/net/upnp_helper.gd`.
+  - `UPNP.discover` s'exécute dans un fil. La redirection est finie (`upnp_lease_s`) et supprimée en quittant.
+  - Une adresse externe CGNAT (100.64.0.0/10) ou privée (deux box) n'ouvre rien : le salon conseille Tailscale /
+    ZeroTier.
+  - Jamais pour un bot, un test ou un transport autre qu'ENet.
+  - Délai de connexion de l'invité : 8 s, avec un message clair.
+- **Chargement de l'arène sans écran** (`src/core/load_policy.gd`) : jamais en arrière-plan avec le rendu factice.
+  Son `RID_Owner` n'est pas protégé entre fils : un chargement en fil pendant la construction du décor donnait
+  « Initializing already initialized RID », puis un plantage (signal 11 dans `arena_cour.gd`).
+
 ## Related
 - design/gdd/gestion-de-partie.md
 - design/gdd/controleur-du-heros.md
