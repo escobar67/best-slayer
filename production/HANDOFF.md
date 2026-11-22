@@ -17,8 +17,9 @@
   « enemy » avant l'émission de `killed`) → bilan de fin à 0 par joueur et objectifs de méta « éliminations » jamais
   atteints en réseau. `MatchServer.is_enemy` (profil de combat), test avec un vrai ennemi tué par un vrai coup, vu
   échouer avant. Juan David a créé la page itch.io https://stater67.itch.io/best-slayer (Restricted) ; WeTransfer en
-  secours ; la page claude.ai « Best Slayer alpha coop » pointe vers itch.io. Le zip b2 ne change pas : la correction
-  part dans la prochaine build (b3).
+  secours ; la page claude.ai « Best Slayer alpha coop » pointe vers itch.io. **Alpha 0.2.0 build 3** construite avec la
+  correction (SHA-256 dans `design/multijoueur/deploiement.md`), remise dans la conversation ; suite complète
+  1 847 / 1 847.
 - 2026-11-22 soir, suite (Claude, branche `claude/2026-11-22-page-telechargement`) : **page du jeu pour les amis**
   publiée sur claude.ai (« Best Slayer alpha coop », privée, source `tools/release/page_alpha/`), bouton vers le
   dossier Drive « Best Slayer — alpha coop ». Le zip ne peut pas être mis en ligne depuis la session (Drive 10 Mo,
