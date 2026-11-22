@@ -22,6 +22,7 @@ const ReadabilityModel := preload("res://src/core/feedback/readability_model.gd"
 const FlashGate := preload("res://src/core/feedback/flash_gate.gd")
 const SparkModel := preload("res://src/core/feedback/spark_model.gd")
 const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
+const HitImpact := preload("res://src/vfx/hit_impact.gd")
 
 ## Contenu de assets/data/feedback.json (lecture seule).
 var cfg := {}
@@ -66,7 +67,65 @@ func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 		bool(packet.is_crit), float(packet.crit_damage))
 	number(target as Node3D, target.call("damage_number_anchor"), float(packet.final_damage), str(packet.type), bool(packet.is_crit), raw)
 	_sparks(packet, target as Node3D)
-	_slash(packet, target as Node3D)
+	if impact_style() == "riche":
+		_impact(packet, target as Node3D)
+	else:
+		_slash(packet, target as Node3D)
+
+
+## Style des impacts de coups : « riche » (éclat, entaille, onde, lumière — 2026-11-22) ou « classique » (trait seul,
+## version du 2026-11-15, gardée pour comparer). Réglage : feedback.json > impact > style.
+## Le réglage vidéo « Rendu : Classique » force aussi le style classique.
+func impact_style() -> String:
+	if _video_int("render_look", 1) == 0:
+		return "classique"
+	return str((cfg.get("impact", {}) as Dictionary).get("style", "classique"))
+
+
+## Qualité des effets coûteux (options vidéo) : 0 bas, 1 moyen, 2 haut. Sans service de réglages : haut.
+func fx_quality() -> int:
+	return clampi(_video_int("fx_quality", 2), 0, 2)
+
+
+func _video_int(key: String, fallback: int) -> int:
+	var settings := get_node_or_null("/root/Settings")
+	var v: Variant = settings.get("video") if settings != null else null
+	return int((v as Dictionary).get(key, fallback)) if v is Dictionary else fallback
+
+
+## Impact riche d'un coup du héros (graphismes du 2026-11-22, P3) : éclat en étoile, entaille en croissant, onde de
+## choc et lumière brève (`src/vfx/hit_impact.gd`). Couleur : celle du type de dégâts, ou l'énergie du héros pour un
+## coup physique. Les coups de zone n'ont ni entaille ni lumière en qualité basse.
+func _impact(packet: RefCounted, target: Node3D) -> void:
+	var c: Dictionary = cfg.get("impact", {})
+	if c.is_empty() or target == null or not target.is_inside_tree() or target.is_in_group("player"):
+		return
+	if bool(packet.soft) or str(packet.team) != "hero" or int(packet.final_damage) <= 0:
+		return
+	var heavy := bool(packet.is_crit) or str(packet.tag) in (c.get("heavy_tags", []) as Array)
+	var strength := HitImpact.AREA if bool(packet.area) else (HitImpact.HEAVY if heavy else HitImpact.LIGHT)
+	var scale := register_effect(ReadabilityModel.P3, float((c.get("light", {}) as Dictionary).get("life_s", 0.14)))
+	if scale <= 0.0:
+		return
+	var dir := SparkModel.direction(packet.origin, target.global_position)
+	var at := SparkModel.impact_point(target.global_position, target.call("damage_number_anchor"), dir)
+	HitImpact.spawn(target.get_parent(), at, dir, impact_color(packet), strength, c, fx_quality(), scale)
+
+
+## Couleur d'un impact : type de dégâts (feu orange, foudre bleue, Faille violette), ou énergie du héros qui frappe
+## pour un coup physique (turquoise du Fantassin… : feedback.json > impact > hero_colors).
+func impact_color(packet: RefCounted) -> Color:
+	var colors: Dictionary = (cfg.get("sparks", {}) as Dictionary).get("colors", {})
+	var type := str(packet.type)
+	if type != "physique" and colors.has(type):
+		return Color(str(colors[type]))
+	var src: Variant = packet.source
+	if src is Object and is_instance_valid(src):
+		var heroes: Dictionary = (cfg.get("impact", {}) as Dictionary).get("hero_colors", {})
+		var id := str((src as Object).get("hero_id"))
+		if heroes.has(id):
+			return Color(str(heroes[id]))
+	return Color(str(colors.get("physique", "#FFE9C4")))
 
 
 ## Entaille d'impact (visuels du combat 2026-11-15, P3) : trait chauffé à blanc qui barre le point d'impact d'un coup

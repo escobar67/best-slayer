@@ -106,5 +106,25 @@
 		"white_mix": 0.45,
 		"elite_mult": 1.6,
 		"color": "#FFE9C4"
+	},
+	"impact": {
+		"_doc": "Impact riche d'un coup du héros (graphismes 2026-11-22, P3, src/vfx/hit_impact.gd) : éclat en étoile, entaille en croissant, onde de choc, lumière brève. style « riche » ou « classique » (trait seul du 2026-11-15, pour comparer). Tailles en mètres (demi-largeur du panneau) ; light / heavy / area = coup de combo, coup lourd (critique ou heavy_tags), coup de zone (sans entaille). Lumières : toutes en qualité haute, coups lourds seulement en moyenne, aucune en basse ; au plus lights_max en même temps, et au plus layers_max panneaux vivants (au-delà, seul l'éclat est dessiné). L'éclat est plafonné à star_mix de blanc pour ne pas effacer la couleur de lecture de l'ennemi touché.",
+		"style": "riche",
+		"energy": 1.7,
+		"star_mix": 0.45,
+		"star_size": 0.34,
+		"cut_size": 1.2,
+		"cut_life_mult": 1.7,
+		"wave_size": 0.8,
+		"wave_life_mult": 1.9,
+		"lights_max": 4,
+		"layers_max": 48,
+		"light_range": 3.0,
+		"light_s": 0.14,
+		"heavy_tags": ["finisher", "dash_attack", "plunge", "couronne", "citadelle", "breche_belier", "seisme", "ultime"],
+		"light": { "size": 1.0, "life_s": 0.1, "light_energy": 0.6 },
+		"heavy": { "size": 1.35, "life_s": 0.14, "light_energy": 1.2 },
+		"area": { "size": 0.8, "life_s": 0.12, "light_energy": 0.6 },
+		"hero_colors": { "fantassin": "#40F2D9", "breche": "#B363FF", "severe": "#FF5C26", "demain_9": "#B875FF" }
 	}
 }

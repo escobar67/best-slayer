@@ -183,6 +183,25 @@ C'est le cœur du « juicy ». Référence : impacts de *Super Smash Bros. Ultim
 - Captures : `production/qa/evidence/combat-etats-*` (gros plans avant / après) et `combat-fantassin-*` (combat réel) ;
   outils `tools/qa/capture_combat_etats.gd`, `tools/qa/capture_combat.gd`.
 
+## Impacts riches et rendu peint (2026-11-22, Claude — à valider par Juan David)
+
+> Priorité de Juan David : « Niveau rendu j'attends quelque chose du niveau de LoL. » Réglages :
+> `assets/data/feedback.json` > `impact` et `assets/data/arena_layout.json` > `lighting_peint`. Local et visuel (ADR-0005).
+
+- **Impact d'un coup du héros** (P3, `src/vfx/hit_impact.gd`, `assets/shaders/fx_hit_impact.gdshader`) : remplace le
+  trait seul du 2026-11-15 par quatre couches — éclat en étoile (cœur blanc plafonné à `star_mix` pour que l'ennemi
+  garde sa couleur de lecture), entaille en croissant tracée en travers du coup puis déchirée, onde brisée, lumière
+  colorée de 0,14 s. Couleur : type de dégâts (feu orange, Faille violette, foudre bleue) ou énergie du héros pour un
+  coup physique (`impact.hero_colors`). Coup lourd (critique, `heavy_tags`) : plus grand et plus lumineux ; coup de
+  zone : sans entaille.
+- **Plafonds** : `lights_max` lumières et `layers_max` panneaux vivants ; au-delà, seul l'éclat est dessiné. Le budget
+  de lisibilité (R3) s'applique en plus.
+- **Options vidéo** : « Rendu » (Classique = rendu d'avant le 22/11, Peint) et « Qualité des effets » (Basse : éclat +
+  entaille ; Moyenne : + onde, lumière sur les coups lourds, contre-jour, lumière du héros ; Haute : + lumière sur tous
+  les coups, SSIL, SSR, brouillard volumétrique, ombres douces).
+- Critères d'acceptation ajoutés : `tests/unit/feedback/feedback_impact_test.gd`, `tests/integration/arena/arena_look_test.gd`.
+  Captures : `production/qa/evidence/gfx-*-2026-11-22.png` (outil `tools/qa/capture_graphismes.gd`).
+
 ## Open Questions
 
 1. Faut-il un léger **ralenti** (pas un arrêt) au kill d'un boss et à la victoire ? (visuel local uniquement)
