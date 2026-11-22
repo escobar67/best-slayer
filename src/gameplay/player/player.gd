@@ -192,6 +192,7 @@ var _shake := 0.0
 var _body_mat: StandardMaterial3D
 var _slash_side := 1.0
 const SwordArc := preload("res://src/vfx/sword_arc.gd")
+const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
 const WeaponAura := preload("res://src/vfx/weapon_aura.gd")
 const SWORD_MODEL := preload("res://assets/models/weapons/wpn_epee_fantassin.glb")
 const ENERGY_BLADE_SHADER := preload("res://assets/shaders/energy_blade.gdshader")
@@ -761,6 +762,8 @@ func _start_dash(input_dir: Vector3) -> void:
 	if hero_id != "fantassin":
 		Fx.ring(get_parent(), global_position, 1.4 if hero_id == "breche" else 0.65, Color(Roster.COLORS[hero_id], 0.8))
 		ImpactSparks.spawn(get_parent(), global_position + Vector3(0.0, 0.4, 0.0), -_dash_direction, Roster.COLORS[hero_id], 7, 6.0, 0.3)
+	elif FantassinFx.enabled(self):
+		FantassinFx.dash_start(get_parent(), global_position, _dash_direction)
 	_plunging = false
 	_dash_ticks_left = dash_ticks
 	if hero_id == "breche":
@@ -1020,6 +1023,9 @@ func _plunge_land() -> void:
 		_roster_kit.show_plunge(radius)
 		# Chute du rempart : la faille court en ligne devant lui (un ennemi déjà pris dans le cercle est épargné)
 		hits += int(_moves.plunge_line(global_position, _plunge_dir, radius, circle))
+	elif hero_id == "fantassin" and FantassinFx.enabled(self):
+		FantassinFx.plunge_impact(get_parent(), global_position, radius)
+		_pulse_sword(4.2)
 	elif hero_id != "severe":
 		Fx.ring(get_parent(), global_position, radius, Color(0.2, 1.0, 0.85, 0.9))
 		_pulse_sword(4.2)
@@ -1203,7 +1209,12 @@ func _deal_attack_hits(k: int, n: int) -> void:
 		# Moulinet : tour complet, tout ce qui est à portée autour de lui est touché au premier tick actif
 		if k == 1:
 			targets = HitQuery.disc(world, global_position, hero_range, HitQuery.LAYER_ENEMY, [self])
-			Fx.ring(get_parent(), global_position + Vector3.UP * 0.9, hero_range, Color(SWORD_ENERGY, 0.85), 0.22)
+			if FantassinFx.enabled(self):
+				FantassinFx.slash(get_parent(), global_position + Vector3.UP * 0.9, _attack_dir, hero_range, 178.0, 1.0, 6.0,
+					FantassinFx.SPIN)
+				FantassinFx.dust(get_parent(), global_position, 5, hero_range * 0.6, 0.7, 0.55)
+			else:
+				Fx.ring(get_parent(), global_position + Vector3.UP * 0.9, hero_range, Color(SWORD_ENERGY, 0.85), 0.22)
 	else:
 		var sec: Vector2 = AttackRunner.sector(k, n, hero_angle, _combo_step == 1)
 		var sec_dir := _attack_dir.rotated(Vector3.UP, -deg_to_rad((sec.x + sec.y) * 0.5))
@@ -2157,6 +2168,9 @@ func _show_sword_arc() -> void:
 						origin + _attack_dir * 1.65 - Vector3.UP * 0.25, Color(shoe_light, 0.82), 0.13, 0.15)
 		return
 	_pulse_sword(5.8 if _return_cut else (4.8 if _is_finisher() else 3.7))
+	if FantassinFx.enabled(self):
+		_fantassin_slash_fx(origin)
+		return
 	# Éclats d'énergie arrachés à la lame dans le sens du coup
 	var sweep := Vector3(_attack_dir.z, 0.0, -_attack_dir.x) * _slash_side
 	ImpactSparks.spawn(get_parent(), origin + _attack_dir * attack_range * 0.7 + Vector3.UP * 0.1,
@@ -2169,6 +2183,24 @@ func _show_sword_arc() -> void:
 	else:
 		SwordArc.spawn(get_parent(), origin, _attack_dir, melee_reach(), attack_half_angle_deg, _slash_side,
 				24.0 * _slash_side, 1.14 if _return_cut else 0.9, 0.32 if _return_cut else 0.27, SWORD_ENERGY)
+
+
+## Effets du Fantassin refaits le 2026-11-22 (`src/vfx/fantassin_fx.gd`) : entaille qui se trace, finisher qui fend
+## la dalle. Le rendu « Classique » des options garde l'ancien arc (`SwordArc`) pour comparer.
+func _fantassin_slash_fx(origin: Vector3) -> void:
+	var tilts: Array = FantassinFx.cfg().get("tilt_deg", [22.0, -18.0, 72.0])
+	if _special_kind == "charge":
+		var reach := float(_strike_cfg.get("strike_speed", 26.0)) * float(_strike_cfg.get("strike_ticks", 10)) / 60.0
+		FantassinFx.thrust(get_parent(), global_position, _attack_dir, reach, clampf(reach / 6.0, 0.0, 1.0))
+	elif _special_kind == "dash":
+		FantassinFx.slash(get_parent(), origin, _attack_dir, 2.4, 60.0, 1.0, -8.0, FantassinFx.DASH)
+	elif _is_finisher():
+		FantassinFx.slash(get_parent(), origin + Vector3(0.0, 0.25, 0.0), _attack_dir, melee_reach() + 0.5, 80.0, 1.0,
+			float(tilts[2]), FantassinFx.FINISHER)
+		FantassinFx.finisher_impact(get_parent(), global_position, _attack_dir, melee_reach())
+	else:
+		FantassinFx.slash(get_parent(), origin, _attack_dir, melee_reach(), attack_half_angle_deg, _slash_side,
+			float(tilts[_combo_step % 2]) * _slash_side, FantassinFx.COMBO)
 
 
 func _update_body_rotation(delta: float, input_dir: Vector3) -> void:
@@ -2367,14 +2399,21 @@ func rust_rip(enemy: Node3D, reduce_cooldown: bool) -> float:
 		if _rust_cut_left >= 0.0:
 			_rust_cut_left -= cut
 		_skill_cooldown_left = maxf(_skill_cooldown_left - cut, 0.0)
-	Fx.ring(get_parent(), enemy.global_position + Vector3(0, 0.1, 0), 0.6 + 0.3 * marks, Color(1.0, 0.55, 0.15, 0.9), 0.2)
+	var new_fx := FantassinFx.enabled(self)
+	if new_fx:
+		FantassinFx.rust_rip(get_parent(), enemy.global_position, marks)
+	else:
+		Fx.ring(get_parent(), enemy.global_position + Vector3(0, 0.1, 0), 0.6 + 0.3 * marks, Color(1.0, 0.55, 0.15, 0.9), 0.2)
 	if marks >= int(p.get("max_marks", 3)):
 		# Éclat de ferraille autour de l'ennemi
 		var radius := float(p.get("burst_radius", 2.0))
 		var burst := float(p.get("burst_damage", 10.0))
 		for other in HitQuery.disc(get_world_3d(), enemy.global_position, radius, HitQuery.LAYER_ENEMY, [self, enemy]):
 			Combat.hit(other, burst, enemy.global_position, 4.0, _hero_opts({"area": true, "tag": "rust_burst"}))
-		Fx.ring(get_parent(), enemy.global_position, radius, Color(1.0, 0.7, 0.2, 0.95))
+		if new_fx:
+			FantassinFx.rust_burst(get_parent(), enemy.global_position, radius)
+		else:
+			Fx.ring(get_parent(), enemy.global_position, radius, Color(1.0, 0.7, 0.2, 0.95))
 		add_shake(0.3)
 		if _burst_gain_lock_ticks <= 0:
 			_ult.gain("burst")
@@ -2436,9 +2475,14 @@ func _use_ultimate() -> void:
 		_squash(Vector3(0.8, 1.3, 0.8))
 	_flash(Roster.COLORS[hero_id])
 	# Montée en charge : les fissures turquoise s'embrasent, colonne d'énergie autour du héros
-	if hero_id != "severe":
-		Fx.ring(get_parent(), global_position, 1.6, Color(Roster.COLORS[hero_id], 0.9), float(u.get("windup", 0.3)))
-	Fx.pillar(get_parent(), global_position, Color(Roster.COLORS[hero_id], 0.7), 0.6, 4.5, float(u.get("windup", 0.3)) + 0.15)
+	if hero_id == "fantassin" and FantassinFx.enabled(self):
+		FantassinFx.ult_windup(get_parent(), global_position, int(u.get("blades", 8)),
+			float(FantassinFx.cfg().get("ultimate", {}).get("windup_radius", 1.3)), float(u.get("windup", 0.3)) + 0.1,
+			BoomerangScript._blade_mesh(), BoomerangScript._energy_material(0.8))
+	else:
+		if hero_id != "severe":
+			Fx.ring(get_parent(), global_position, 1.6, Color(Roster.COLORS[hero_id], 0.9), float(u.get("windup", 0.3)))
+		Fx.pillar(get_parent(), global_position, Color(Roster.COLORS[hero_id], 0.7), 0.6, 4.5, float(u.get("windup", 0.3)) + 0.15)
 
 
 func _release_ultimate() -> void:
@@ -2471,10 +2515,13 @@ func _release_ultimate() -> void:
 	if special_count("storm_rust") > 0:
 		_skill_cooldown_left = 0.0
 		_burst_gain_lock_ticks = _sec_to_ticks(ItemDB.special_param("storm_rust", "burst_gain_lock", 5.0))
-	Fx.ring(get_parent(), global_position, 4.0, Color(HERO_ENERGY, 0.95))
-	Fx.ring(get_parent(), global_position, 7.0, Color(0.75, 0.96, 1.0, 0.5), 0.45)   # onde de choc pâle
-	Fx.pillar(get_parent(), global_position, HERO_ENERGY, 0.9, 8.0, 0.6)
-	Fx.nova(get_parent(), global_position, 5.0, HERO_ENERGY, 8)
+	if FantassinFx.enabled(self):
+		FantassinFx.ult_release(get_parent(), global_position, count)
+	else:
+		Fx.ring(get_parent(), global_position, 4.0, Color(HERO_ENERGY, 0.95))
+		Fx.ring(get_parent(), global_position, 7.0, Color(0.75, 0.96, 1.0, 0.5), 0.45)   # onde de choc pâle
+		Fx.pillar(get_parent(), global_position, HERO_ENERGY, 0.9, 8.0, 0.6)
+		Fx.nova(get_parent(), global_position, 5.0, HERO_ENERGY, 8)
 	add_shake(0.6)
 	_hit_stop(Feedback.ms("ultimate"))
 	ultimate_used.emit()

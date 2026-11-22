@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-22 soir (Claude, branche `claude/2026-11-22-vfx-fantassin`) : **effets du Fantassin refaits depuis zéro** à la
+  demande de Juan David (« juste des cercles avec des éclairs par terre », « des effets très différents entre chaque
+  personnage »). `src/vfx/fantassin_fx.gd` + shaders `fx_fantassin_slash`, `fx_ground_gash`, `fx_dust`, `fx_spin_disc`
+  (entailles qui se tracent, dalles fendues, poussière, éclats de pierre et de ferraille, lames croisées de la charge,
+  disque de la lame boomerang, étoile de coupes de l'ultime), branchés dans `player.gd` / `hero_moves.gd` /
+  `boomerang.gd` ; réglages `heroes/fantassin.json` > `vfx` ; rendu « Classique » = anciens effets. Onde ronde des
+  impacts coupée (`feedback.json` > `impact.wave_size` 0). Demain-9 en blanc argenté (`hero_roster.gd`). Données v33.
+  Captures `production/qa/evidence/kit-*` (`tools/qa/capture_kit_fx.gd`). Relecture DA : « pas encore niveau LoL ».
 - 2026-11-22, J2 (Claude, branche `claude/2026-11-22-reseau-prediction`, non commitée) :
   **le Fantassin de l'invité répond au tick même de l'entrée (E18a, E18b, E19 du Fantassin).**
   - Essai `prototypes/rejeu-mouvement/` → décision dans ADR-0015 : rejeu physique des vitesses, plus le modèle pur du
@@ -889,6 +897,10 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-11-22 soir (Claude)** — Fantassin refait (à valider par Juan David) ; ensuite, un héros à la fois, chacun son
+  langage : Sévère (braise, fumée, chaleur), Brèche (Faille violette, ivoire), Demain-9 (blanc argenté, rémanences).
+  Leurs anciens cercles + éclairs (`Fx.ring`, `Fx.impact`, `Fx.nova`, `Fx.pillar` dans `player.gd`, `hero_moves.gd`,
+  `roster_kit.gd`) sont à remplacer comme pour le Fantassin.
 - **2026-11-22 (Claude) — PRIORITÉ fixée par Juan David le 2026-11-22 : booster les graphismes (« niveau LoL »).**
   Le multijoueur est en pause. Ordre : 1) effets d'attaque des héros, 2) lumière et post-traitement (arène, hub),
   3) shaders de matériaux (décor, ennemis, sol), 4) juice. Fait le 22 : impacts des coups + rendu peint de la Cour.

@@ -95,3 +95,12 @@ Outils : `tools/blender/heros_splash/` (voir son README).
 - Le relecteur a répondu « NON, pas au niveau de LoL » : l'écart principal vient des modèles et de l'échelle des
   personnages à l'écran, pas seulement de la lumière. Le dire honnêtement dans le rapport plutôt que d'annoncer un
   « niveau LoL » atteint.
+- **Correction de Juan David (même jour)** : « ya aucun changement pratiquement graphiquement parlant », « on voit juste
+  des cercles avec des sortes d'éclairs par terre », « ça sent un jeu qui a 2 jours », « des effets vraiment très
+  différents entre chaque personnage ». Leçons : un changement de rendu doit se voir au premier coup d'œil (sinon il
+  n'existe pas) ; **plus de cercles + éclairs génériques au sol pour les héros** (réservés aux télégraphes ennemis) ;
+  chaque héros a son propre langage visuel (formes, matières, couleur), jamais une fonction d'effet partagée.
+- Capture d'effets : l'outil doit **relâcher** les touches (`_tap`) — la dernière trame est répétée, une attaque
+  « appuyée » devient un coup chargé. Figer les ennemis et rendre le héros invulnérable pour juger un effet
+  (`tools/qa/capture_kit_fx.gd`) ; une fente au sol dans l'axe du coup est masquée par le héros vu de dos : la faire
+  aussi en travers.

@@ -12,6 +12,7 @@ extends RefCounted
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const Fx := preload("res://src/core/fx.gd")
+const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const KitBolts := preload("res://src/gameplay/player/kit_bolts.gd")
 const AttackRunner := preload("res://src/gameplay/combat/attack_runner.gd")
@@ -195,6 +196,22 @@ func current_ratio() -> float:
 func _charge_feedback() -> void:
 	var ratio := current_ratio()
 	var ground: Vector3 = player.global_position + Vector3.UP * 0.05
+	# Fantassin (effets refaits le 2026-11-22) : l'énergie est aspirée vers la lame, sans cercle au sol
+	if hero_id == "fantassin" and FantassinFx.enabled(player):
+		var sword: Vector3 = player.global_position + Vector3.UP * 1.2
+		var full := ratio >= 1.0 and not _charge_full_shown
+		if ratio >= 0.0 and not _charge_ready_shown:
+			_charge_ready_shown = true
+			player.emit_signal("combo_cue", "charge_ready")
+		if full:
+			_charge_full_shown = true
+			Audio.play(str(_charge_cfg().get("full_sound", "gem")), player.global_position)
+			player.emit_signal("combo_cue", "charge_full")
+		if charge_ticks % 8 == 0 or full:
+			FantassinFx.charge_pulse(player.get_parent(), sword, maxf(ratio, 0.0), full)
+		if charge_ticks % 6 == 0:
+			player.call("_pulse_sword", 1.0 + 3.0 * maxf(ratio, 0.0))
+		return
 	if ratio >= 0.0 and not _charge_ready_shown:
 		_charge_ready_shown = true
 		Fx.ring(player.get_parent(), ground, 1.1, Color(accent, 0.7), 0.25)
