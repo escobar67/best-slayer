@@ -76,7 +76,8 @@ func test_shop_can_be_used_in_prep_and_buys_a_rank_in_a_hero_track() -> void:
 	assert_dict(server.forge_state()["tracks"]).is_equal({"rallonge": 1})
 	assert_float(hero.call("stat", "sword_reach_mult")).is_equal_approx(reach + 0.1, 0.001)
 	assert_bool(rallonge.disabled).is_true()
-	assert_str(server.forge_refusal("track:lame")).is_equal("Il manque 56 or et 2 ferrite")
+	assert_str(server.forge_refusal("track:lame")).is_equal("forge.refusal.cost")
+	assert_str(server.forge_text(server.forge_refusal("track:lame"), "track:lame")).is_equal("Il manque 56 or et 2 ferrite")
 	shop.call("_close")
 	assert_bool(get_tree().paused).is_false()
 
@@ -87,20 +88,21 @@ func test_forge_no_longer_sells_raw_damage() -> void:
 	for track in ["rallonge", "lame", "rappel"]:
 		assert_str(server.buy_at_forge("track:" + track)).is_empty()
 	assert_float(hero.call("stat", "damage_mult")).is_equal_approx(damage, 0.001)
-	assert_str(server.buy_at_forge("upgrade")).is_equal("Service inconnu")
+	assert_str(server.buy_at_forge("upgrade")).is_equal("forge.refusal.unknown")
+	assert_str(server.forge_text("forge.refusal.unknown", "upgrade")).is_equal("Service inconnu")
 
 
 func test_track_and_weapon_rank_caps() -> void:
 	server.restore({"forge": {"gold": 9999, "ferrite": 99}})
 	for i in 3:
 		assert_str(server.buy_at_forge("track:rallonge")).is_empty()
-	assert_str(server.buy_at_forge("track:rallonge")).is_equal("Voie au maximum")
+	assert_str(server.buy_at_forge("track:rallonge")).is_equal("forge.refusal.track_max")
 	for i in 3:
 		assert_str(server.buy_at_forge("track:lame")).is_empty()
 	assert_str(server.buy_at_forge("track:rappel")).is_empty()
 	assert_int(server.forge_state()["rank"]).is_equal(7)
-	assert_str(server.buy_at_forge("track:rappel")).is_equal("Arme au rang maximal")
-	assert_str(server.buy_at_forge("track:inconnue")).is_equal("Service inconnu")
+	assert_str(server.buy_at_forge("track:rappel")).is_equal("forge.refusal.max_rank")
+	assert_str(server.buy_at_forge("track:inconnue")).is_equal("forge.refusal.unknown")
 
 
 func test_each_hero_has_three_tracks_with_a_visible_effect() -> void:

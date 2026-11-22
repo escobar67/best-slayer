@@ -326,6 +326,12 @@ var slot := 0
 ## toujours faux en solo et chez l'hôte.
 var replica := false
 signal replica_frame(frame: RefCounted)
+## Réplique (E13d) : état de l'hôte montré tel quel — invulnérable, clignote, recharges du dash et de la compétence
+## (parts de 0 à 1 ; −1 : rien reçu).
+var _net_invulnerable := false
+var _net_blink := false
+var _net_dash_ratio := -1.0
+var _net_skill_ratio := -1.0
 ## Chez l'hôte : le joueur de ce héros est coupé et peut revenir (délai de grâce, ADR-0015 §10) : héros invulnérable
 ## (et immobile : NetSession lui donne des trames neutres). Toujours faux en solo.
 var net_absent := false
@@ -341,7 +347,7 @@ var hub_mode := false
 func is_invulnerable() -> bool:
 	# La ruée invulnérable est celle du dash ; les coups chargés (Estoc, Élan) restent vulnérables (engagement)
 	return hub_mode or net_absent or is_dashing or (_strike_ticks_left > 0 and _special_kind == "dash") or _hurt_ticks > 0 or _dead \
-		or _ult_windup_left >= 0.0
+		or _ult_windup_left >= 0.0 or (replica and _net_invulnerable)
 
 
 func stat(key: String) -> float:
@@ -431,6 +437,13 @@ func _physics_process(delta: float) -> void:
 		# Invité réseau : la trame locale part vers l'hôte, rien n'est simulé ici (la position vient de l'hôte)
 		if _local_input != null:
 			replica_frame.emit(_local_input.build_frame(_sim_tick, pivot.rotation.y))
+		# Sol détecté par un petit pas vers le bas (la position vient de l'hôte) : l'animateur ne joue pas « saut » sans fin
+		var shown := velocity
+		velocity = Vector3(0.0, -1.0, 0.0)
+		move_and_slide()
+		velocity = shown
+		# Même clignotement que chez l'hôte ; un héros à terre reste visible (affalé)
+		body.visible = _dead or not _net_blink or (_sim_tick / 3) % 2 == 0
 		_update_camera(delta)
 		return
 	var frame := _next_frame()
@@ -1309,10 +1322,14 @@ func _on_boomerang_caught() -> void:
 
 
 func get_dash_cooldown_ratio() -> float:
+	if replica and _net_dash_ratio >= 0.0:
+		return _net_dash_ratio
 	return _dash_cooldown_left / _dash_cooldown_total()
 
 
 func get_skill_cooldown_ratio() -> float:
+	if replica and _net_skill_ratio >= 0.0:
+		return _net_skill_ratio
 	if _has_boomerang_out():
 		return 1.0
 	return _skill_cooldown_left / _skill_cooldown_total()
@@ -1519,6 +1536,54 @@ func apply_replica_state(hp: float, hp_max: float, dead: bool) -> void:
 		body.scale = Vector3(1.5, 0.1, 1.5) if dead else Vector3.ONE
 
 
+## Réplique (E13d) : transformation `id` gagnée chez l'hôte. Seulement ce qui se voit (taille, aura, éclat, bannière
+## du HUD) : les stats et effets restent ceux de l'hôte.
+func apply_replica_transformation(id: String) -> void:
+	if not replica or transformations.has(id):
+		return
+	var catalog := ItemDB.data()
+	var found := Transformations.awakening_def(catalog, hero_id)
+	if str(found.get("id", "")) != id:
+		found = {}
+		for family: String in (Transformations.config(catalog).get("families", {}) as Dictionary):
+			var def := Transformations.family_def(catalog, family)
+			if str(def.get("id", "")) == id:
+				found = def
+				break
+	if found.is_empty():
+		return
+	transformations.append(id)
+	var scale_mult := float(found.get("scale", 1.0))
+	if scale_mult != 1.0 and body != null:
+		body.scale *= scale_mult
+	var color := Color(str(found.get("color", "#ffffff")))
+	if _transfo_aura == null:
+		_transfo_aura = TransformationAura.new()
+		_transfo_aura.name = "AuraTransformations"
+		add_child(_transfo_aura)
+	_transfo_aura.call("add_transformation", color)
+	_flash(color)
+	if is_inside_tree() and get_parent() != null:
+		ItemPickupFx.transformation(get_parent(), self, found)
+	transformation_gained.emit(found)
+
+
+## Réplique (E13d) : `flags` (SnapshotCodec.HERO_*), jauge d'ultime et recharges de l'hôte (parts de 0 à 1). Le HUD
+## de l'invité lit ces valeurs comme en solo ; les autres joueurs voient l'invulnérabilité (clignotement).
+func apply_replica_status(flags: int, ult_ratio: float, dash_ratio: float, skill_ratio: float) -> void:
+	if not replica:
+		return
+	_net_invulnerable = flags & 16 != 0
+	_net_blink = flags & 32 != 0
+	_net_dash_ratio = dash_ratio
+	_net_skill_ratio = skill_ratio
+	var top: float = _ult.max_charge
+	var charge: float = ult_ratio * top
+	if absf(charge - float(_ult.charge)) >= top / 255.0:
+		_ult.set_charge(charge)
+		ultimate_changed.emit(float(_ult.charge), top)
+
+
 ## Écouteur Objets/ultime : un ennemi tué par ce héros (ou ses lames) — Combat.events().killed.
 func _on_runner_hit(packet: RefCounted, target: Object) -> void:
 	if packet.source == self and not _dead and target is Node3D and is_instance_valid(target):
@@ -1526,6 +1591,8 @@ func _on_runner_hit(packet: RefCounted, target: Object) -> void:
 
 
 func _on_combat_killed(victim: Object, killer: Object) -> void:
+	if replica:
+		return   # réplique réseau : charge d'ultime, vampirisme… se décident chez l'hôte (jauge reçue par l'instantané)
 	if killer == self and victim != self and is_instance_valid(victim) and victim is Node3D:
 		on_enemy_killed(victim as Node3D)
 

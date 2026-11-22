@@ -1,0 +1,505 @@
+extends RefCounted
+## Réplication côté HÔTE (plan multijoueur E12, E13, E15) : suit les entités de l'arène (ennemis et boss de la liste
+## blanche, orbes ennemies, gemmes, butin) sans toucher à leur code, leur donne un identifiant réseau, et fabrique à
+## chaque envoi l'instantané (état) et le lot d'événements fiables (apparitions, disparitions, morts, coups, actions des
+## héros, état des boss, état de la partie). Les entités sont repérées à leur entrée dans l'arbre (`node_added`) et
+## annoncées à l'envoi suivant (leur `_ready` a tourné : PV max calculés). Rien ici ne tire de hasard ni ne modifie le
+## jeu : l'hôte reste l'autorité, ce code ne fait que lire.
+
+const SnapshotCodec := preload("res://src/net/snapshot_codec.gd")
+const EventBatch := preload("res://src/net/event_batch.gd")
+const NetIds := preload("res://src/net/net_ids.gd")
+const Combat := preload("res://src/gameplay/combat/combat.gd")
+const ProjectileScript := preload("res://src/gameplay/enemies/projectile.gd")
+const XpGemScript := preload("res://src/gameplay/progression/xp_gem.gd")
+const LootScript := preload("res://src/gameplay/economy/loot_pickup.gd")
+const HazardScript := preload("res://src/gameplay/enemies/hazard.gd")
+const EggScript := preload("res://src/gameplay/bosses/boss_egg.gd")
+const MarkerScript := preload("res://src/gameplay/match/revive_marker.gd")
+const WorldProps := preload("res://src/net/world_props.gd")
+const EventPoiScript := preload("res://src/gameplay/events/event_poi.gd")
+## Genre d'un point d'intérêt d'après la méthode d'invite que son directeur lui a donnée.
+const POI_BY_PROMPT := {"altar_prompt": "altar", "merchant_prompt": "merchant", "rift_prompt": "rift"}
+
+## Coups au plus par lot (au-delà : chiffres de dégâts perdus, jamais l'état).
+const MAX_HITS := 48
+## Une empreinte d'état toutes les `HASH_EVERY` ticks (1 s).
+const HASH_EVERY := 60
+## État de la partie renvoyé au moins toutes les `STATUS_EVERY` ticks.
+const STATUS_EVERY := 30
+## Priorité de physique donnée aux boss chez l'hôte : ils passent APRÈS le reste du tick, entre deux portes (priorités
+## voisines) ; un nœud posé dans l'arène pendant ce créneau vient d'un boss (marque, accessoire) et est répliqué
+## sans toucher au code des boss. Seul effet de jeu : dans un tick, le boss agit après les héros (hôte réseau seulement).
+const BOSS_PRIORITY := 1000
+
+
+## Porte du créneau des boss : appelle `on_tick` à chaque tick physique, à sa priorité.
+class Gate extends Node:
+	var on_tick: Callable
+
+	func _physics_process(_delta: float) -> void:
+		on_tick.call()
+
+var bounds := {}
+var server: Node
+var root: Node
+var ids := NetIds.new()
+## Mesures : entités suivies, coups coupés, entités coupées de l'instantané.
+var dropped_hits := 0
+var cut_entities := 0
+
+## instance_id → {"id", "node", "kind": "enemy"|"shot"|"gem"|"loot", "scene": int, "announced", "boss", "last"}
+var _entries := {}
+var _order: Array[int] = []
+var _events: Array = []
+var _hits := PackedByteArray()
+var _hit_count := 0
+var _status := []
+var _last_status_tick := -1000
+var _hero_links: Array = []
+## Vrai pendant la physique des boss (entre les deux portes).
+var _boss_window := false
+## Parents des boss suivis (le directeur de vagues) : un boss pose ses marques chez son parent.
+var _boss_parents := {}
+var _downs_key := []
+var _downs_tick := -1000
+var _gates: Array[Node] = []
+var _xf := PackedByteArray()
+## Décor de boss non reproductible (maillage inconnu) : compté, pas envoyé.
+var skipped_decor := 0
+## Nœuds posés près d'un boss HORS de sa physique (call_deferred, tween, minuteur) : non répliqués, comptés (E17).
+var decor_outside := 0
+var _hero_slots := {}
+
+
+## Commence à suivre l'arène `arena_root` de la partie `match_server` (appelé au départ de la partie de l'hôte).
+func attach(tree: SceneTree, match_server: Node, arena_root: Node, cfg: Dictionary) -> void:
+	server = match_server
+	root = arena_root
+	bounds = SnapshotCodec.bounds_from(cfg)
+	for pair: Array in [[BOSS_PRIORITY - 1, true], [BOSS_PRIORITY + 1, false]]:
+		var gate := Gate.new()
+		gate.name = "NetBossGate%d" % int(pair[0])
+		gate.process_physics_priority = int(pair[0])
+		var open: bool = pair[1]
+		gate.on_tick = func() -> void: _boss_window = open
+		root.add_child(gate)
+		_gates.append(gate)
+	tree.node_added.connect(_on_node_added)
+	Combat.events().damage_taken.connect(_on_damage_taken)
+	Combat.events().killed.connect(_on_killed)
+	for n in _walk(root):
+		_on_node_added(n)
+	for h: Node in server.call("heroes"):
+		_link_hero(h)
+		_hero_slots[int(h.get("slot"))] = true   # héros du départ : un départ avant le premier envoi se voit aussi
+	_link_events()
+
+
+func detach(tree: SceneTree) -> void:
+	if tree != null and tree.node_added.is_connected(_on_node_added):
+		tree.node_added.disconnect(_on_node_added)
+	if Combat.events().damage_taken.is_connected(_on_damage_taken):
+		Combat.events().damage_taken.disconnect(_on_damage_taken)
+	if Combat.events().killed.is_connected(_on_killed):
+		Combat.events().killed.disconnect(_on_killed)
+	for link: Array in _hero_links:
+		if is_instance_valid(link[0]) and (link[0] as Object).is_connected(link[1], link[2]):
+			(link[0] as Object).disconnect(link[1], link[2])
+	_hero_links.clear()
+	for g in _gates:
+		if is_instance_valid(g):
+			g.queue_free()
+	_gates.clear()
+	_boss_parents.clear()
+	_entries.clear()
+	_order.clear()
+
+
+static func _walk(n: Node) -> Array[Node]:
+	var out: Array[Node] = []
+	for c in n.get_children():
+		out.append(c)
+		out.append_array(_walk(c))
+	return out
+
+
+func _on_node_added(n: Node) -> void:
+	if root == null or not is_instance_valid(root) or not root.is_ancestor_of(n) or _entries.has(n.get_instance_id()):
+		return
+	if n.is_in_group(&"fx"):
+		# Effet visuel local (ADR-0005) : jamais un nœud répliqué. Un anneau posé par un boss est rejoué chez l'invité
+		# par ses seuls paramètres (Fx.ring), sans identifiant
+		if _boss_window and n.has_meta(&"fx_ring"):
+			var r: Array = n.get_meta(&"fx_ring")
+			_events.append([EventBatch.E_FX, "ring", r[0], float(r[1]), r[2], float(r[3])])
+		return
+	var kind := ""
+	var scene := EventBatch.SCENES.find(n.scene_file_path) if n.scene_file_path != "" else -1
+	var script: Variant = n.get_script()
+	if scene > 0:
+		kind = "enemy"
+	elif script == ProjectileScript:
+		kind = "shot"
+	elif script == XpGemScript:
+		kind = "gem"
+	elif script == LootScript:
+		kind = "loot"
+	elif script == HazardScript:
+		kind = "hazard"   # flaques et explosions, des boss comme des Élites
+	elif script == EggScript:
+		kind = "egg"
+	elif script == MarkerScript:
+		kind = "marker"
+	elif script == EventPoiScript:
+		kind = "poi"   # autel, marchand, portail de la Faille
+	elif _boss_parents.has(n.get_parent()) and n is Node3D and (script == null or n.scene_file_path != ""):
+		if not _boss_window:
+			# Visuel posé hors de la physique d'un boss vivant (différé, tween, minuteur) : compté, pas répliqué. Les chiffres
+			# de dégâts (Label3D) et les effets (groupe fx) n'en sont pas
+			if (n is MeshInstance3D or (n.get_class() == "Node3D" and n.get_child_count() > 0)) and _boss_alive():
+				decor_outside += 1
+			return
+		kind = "deco"   # posé par un boss pendant sa physique : marque au sol ou accessoire d'attaque
+	if kind == "":
+		return
+	if scene > 0 and n.scene_file_path.contains("/bosses/"):
+		n.process_physics_priority = BOSS_PRIORITY
+		_boss_parents[n.get_parent()] = true
+	# Le décor ne prend son identifiant qu'à l'annonce, s'il est reproductible (pas d'identifiant gâché)
+	var id := 0 if kind == "deco" else ids.take()
+	if id == 0 and kind != "deco":
+		return
+	var e := {"id": id, "node": n, "kind": kind, "scene": scene, "announced": false, "boss": n.is_in_group("boss")
+		or n.scene_file_path.contains("/bosses/"), "last": [], "died": false, "kill_sent": false}
+	_entries[n.get_instance_id()] = e
+	_order.append(n.get_instance_id())
+	n.tree_exiting.connect(_on_exiting.bind(n.get_instance_id()), CONNECT_ONE_SHOT)
+	if kind == "enemy" and n.has_signal("died"):
+		# Morts sans coup mortel (mèche du Pétard, chute hors de l'arène) : annoncées aussi (E_KILL au prochain envoi)
+		n.connect("died", func(_x: Variant = null) -> void: e["died"] = true, CONNECT_ONE_SHOT)
+
+
+func _on_exiting(key: int) -> void:
+	var e: Dictionary = _entries.get(key, {})
+	if e.is_empty():
+		return
+	_entries.erase(key)
+	_order.erase(key)
+	if bool(e["announced"]) and e["kind"] != "skipped":
+		_flush_death(e)
+		_events.append([EventBatch.E_GONE, int(e["id"])])
+	if int(e["id"]) > 0:
+		ids.release(int(e["id"]))
+
+
+## Référence réseau d'un nœud : identifiant d'entité, −emplacement d'un héros, 0 sinon.
+func ref_of(n: Variant) -> int:
+	if n == null or not is_instance_valid(n) or not (n is Node):
+		return 0
+	var e: Dictionary = _entries.get((n as Node).get_instance_id(), {})
+	if not e.is_empty() and bool(e["announced"]):
+		return int(e["id"])
+	if (n as Node).is_in_group("player"):
+		var slot: Variant = (n as Node).get("slot")
+		return -int(slot) if slot != null and int(slot) > 0 else 0
+	return 0
+
+
+func _on_damage_taken(packet: RefCounted, target: Object) -> void:
+	var ref := ref_of(target)
+	if ref == 0:
+		return
+	if _hit_count >= MAX_HITS:
+		dropped_hits += 1
+		return
+	var flags := (EventBatch.HIT_CRIT if bool(packet.is_crit) else 0) | (EventBatch.HIT_AREA if bool(packet.area) else 0) \
+		| (EventBatch.HIT_SOFT if bool(packet.soft) else 0) | (EventBatch.HIT_HERO_TEAM if str(packet.team) == "hero" else 0)
+	EventBatch.pack_hit(_hits, ref, int(packet.final_damage), str(packet.type), flags, packet.origin, bounds)
+	_hit_count += 1
+
+
+func _on_killed(victim: Object, killer: Object) -> void:
+	var ref := ref_of(victim)
+	if ref > 0:
+		_events.append([EventBatch.E_KILL, ref, ref_of(killer), EventBatch.KILL_HIT])
+		var e: Dictionary = _entries.get((victim as Node).get_instance_id(), {})
+		if not e.is_empty():
+			e["kill_sent"] = true
+
+
+## Vrai si un boss suivi est encore en vie.
+func _boss_alive() -> bool:
+	for key: int in _order:
+		var e: Dictionary = _entries[key]
+		if bool(e["boss"]) and e["kind"] == "enemy" and is_instance_valid(e["node"]) and not bool((e["node"] as Node).get("is_dead")):
+			return true
+	return false
+
+
+## Mort d'un ennemi annoncé sans coup mortel (mèche, chute) : E_KILL sans tueur, avec la manière de mourir.
+func _flush_death(e: Dictionary) -> void:
+	if e["kind"] != "enemy" or not bool(e["died"]) or bool(e["kill_sent"]) or not bool(e["announced"]):
+		return
+	e["kill_sent"] = true
+	var n: Variant = e["node"]
+	var fuse: Variant = (n as Object).get("_fuse_lit") if is_instance_valid(n) else null
+	_events.append([EventBatch.E_KILL, int(e["id"]), 0, EventBatch.KILL_FUSE if fuse != null and bool(fuse)
+		else EventBatch.KILL_FALL])
+
+
+func _link_hero(h: Node) -> void:
+	var slot := int(h.get("slot"))
+	for pair in [["attacked", EventBatch.HERO_ATTACK], ["dashed", EventBatch.HERO_DASH], ["jumped", EventBatch.HERO_JUMP],
+			["skill_used", EventBatch.HERO_SKILL], ["ultimate_used", EventBatch.HERO_ULTIMATE],
+			["special_attack", EventBatch.HERO_SPECIAL]]:
+		if not h.has_signal(pair[0]):
+			continue
+		var code: int = pair[1]
+		var cb := func(arg: Variant = null) -> void:
+			_events.append([EventBatch.E_HERO, slot, code, arg if (arg is int or arg is String or arg is Vector3) else 0])
+		h.connect(pair[0], cb)
+		_hero_links.append([h, pair[0], cb])
+	if h.has_signal("transformation_gained"):
+		var tcb := func(t: Dictionary) -> void:
+			_events.append([EventBatch.E_HERO, slot, EventBatch.HERO_TRANSFORM, str(t.get("id", ""))])
+		h.connect("transformation_gained", tcb)
+		_hero_links.append([h, "transformation_gained", tcb])
+
+
+## Lot d'événements et instantané du tick `tick`. Renvoie {"events": Array, "hits": PackedByteArray, "snapshot":
+## PackedByteArray, "hash": int (−1 : pas d'empreinte à ce tick)}. Vide les événements en attente.
+func build(tick: int) -> Dictionary:
+	_announce()
+	_watch_changes(tick)
+	var heroes: Array = []
+	var slots := {}
+	for h: Node in server.call("heroes"):
+		if is_instance_valid(h):
+			var st := hero_state(h)
+			heroes.append(st)
+			slots[int(st["slot"])] = true
+	for slot: int in _hero_slots:
+		if not slots.has(slot):
+			_events.append([EventBatch.E_HERO, slot, EventBatch.HERO_LEFT, 0])   # parti : sa réplique disparaît chez tous
+	_hero_slots = slots
+	var bosses: Array = []
+	var others: Array = []
+	var pairs: Array = []
+	for key: int in _order:
+		var e: Dictionary = _entries[key]
+		if e["kind"] != "enemy" or not bool(e["announced"]):
+			continue
+		var n: Node3D = e["node"]
+		if not is_instance_valid(n) or bool(n.get("is_dead")):
+			continue
+		var st := entity_state(int(e["id"]), n, bool(e["boss"]))
+		(bosses if bool(e["boss"]) else others).append(st)
+		pairs.append([int(e["id"]), SnapshotCodec.hp_q(float(st["hp_ratio"]))])
+	var entities := bosses + others
+	cut_entities += maxi(entities.size() - SnapshotCodec.max_entities(heroes.size()), 0)
+	var fp := SnapshotCodec.fingerprint(pairs) if tick % HASH_EVERY == 0 else -1
+	var out := {"events": _events, "hits": _hits, "snapshot": SnapshotCodec.encode(tick, heroes, entities, fp, bounds),
+		"hash": fp, "count": pairs.size(), "heroes": heroes}
+	_events = []
+	_hits = PackedByteArray()
+	_hit_count = 0
+	return out
+
+
+## État d'un héros pour l'instantané.
+static func hero_state(h: Node) -> Dictionary:
+	var body := h.get("body") as Node3D
+	var flags := 0
+	for pair in [["_dead", SnapshotCodec.HERO_DEAD], ["is_dashing", SnapshotCodec.HERO_DASHING],
+			["is_attacking", SnapshotCodec.HERO_ATTACKING], ["net_absent", SnapshotCodec.HERO_ABSENT]]:
+		var v: Variant = h.get(pair[0])
+		if v != null and bool(v):
+			flags |= int(pair[1])
+	if h.has_method("is_invulnerable") and bool(h.call("is_invulnerable")):
+		flags |= SnapshotCodec.HERO_INVULN
+	var hurt: Variant = h.get("_hurt_ticks")
+	if hurt != null and int(hurt) > 0:
+		flags |= SnapshotCodec.HERO_BLINK
+	var ult := float(h.get("ult_charge")) / maxf(float(h.call("ult_max")), 0.001) if h.has_method("ult_max") else 0.0
+	return {"slot": int(h.get("slot")), "pos": (h as Node3D).global_position, "yaw": body.rotation.y if body != null else 0.0,
+		"hp": float(h.get("health")), "hp_max": float(h.get("max_health")), "flags": flags, "ult": ult,
+		"dash_cd": float(h.call("get_dash_cooldown_ratio")) if h.has_method("get_dash_cooldown_ratio") else 0.0,
+		"skill_cd": float(h.call("get_skill_cooldown_ratio")) if h.has_method("get_skill_cooldown_ratio") else 0.0}
+
+
+## État d'un ennemi ou d'un boss pour l'instantané (état = phase d'IA, ou état du boss).
+static func entity_state(id: int, n: Node3D, boss: bool) -> Dictionary:
+	var body := n.get("body") as Node3D
+	var mx := maxf(float(n.get("max_health")), 0.001)
+	return {"id": id, "pos": n.global_position, "yaw": body.rotation.y if body != null else n.rotation.y,
+		"hp_ratio": clampf(float(n.get("health")) / mx, 0.0, 1.0), "state": int(n.get("state")) if boss else int(n.get("ai_phase"))}
+
+
+func _announce() -> void:
+	for key: int in _order:
+		var e: Dictionary = _entries[key]
+		if bool(e["announced"]):
+			continue
+		var n: Node = e["node"]
+		if not is_instance_valid(n) or not n.is_inside_tree() or not n.is_node_ready():
+			continue
+		if e["kind"] == "enemy" and bool(n.get("is_dead")):
+			e["kind"] = "skipped"   # mort avant son annonce (< 1 envoi) : jamais montré vivant chez l'invité
+			e["announced"] = true
+			continue
+		if e["kind"] == "deco":
+			e["id"] = ids.take()
+		var id := int(e["id"])
+		var pos := (n as Node3D).global_position
+		match str(e["kind"]):
+			"enemy":
+				_events.append([EventBatch.E_ENEMY, id, int(e["scene"]), pos, float(n.get("max_health")),
+					bool(n.get("is_elite")), str(n.get("affix")), str(n.get("affix2")), float(n.get("health_multiplier"))])
+			"shot":
+				_events.append(shot_event(id, n))
+				e["last"] = [bool(n.get("reflected"))]
+			"gem":
+				_events.append([EventBatch.E_GEM, id, pos, int(n.get("value"))])
+			"loot":
+				_events.append([EventBatch.E_LOOT, id, pos, str(n.get("resource")), int(n.get("value")), int(n.get("slot"))])
+			"hazard":
+				_events.append([EventBatch.E_HAZARD, id, pos, float(n.get("radius")), float(n.get("warn_time")),
+					float(n.get("duration")), float(n.get("burst_damage")) > 0.0, n.get("color"), float(n.get("active_alpha")),
+					float(n.get("_t")), str(n.get("sound"))])
+			"egg":
+				var visual: Variant = n.get("_visual")
+				var vdesc := WorldProps.describe(visual) if visual is Node else {}
+				_events.append([EventBatch.E_EGG, id, pos, float(n.get("box_size")), float(n.get("radius")),
+					float(n.get("hatch_time")), float(n.get("_age")), vdesc if not vdesc.is_empty() else {"m": ["none"]}])
+			"poi":
+				var pk := str(POI_BY_PROMPT.get(str(n.get("prompt_method")), ""))
+				if pk == "":
+					e["kind"] = "skipped"
+				else:
+					_events.append([EventBatch.E_POI, id, pos, str(n.get("title")).left(64), pk, n.get("accent"),
+						bool(n.get("pedestal"))])
+			"marker":
+				e["last"] = marker_state(n)
+				_events.append([EventBatch.E_MARKER, id, pos, n.get("color"), float(n.get("radius")), e["last"][0],
+					e["last"][1]])
+			"deco":
+				var desc := WorldProps.describe(n) if id > 0 else {}
+				if desc.is_empty():
+					if id > 0:
+						ids.release(id)
+						e["id"] = 0
+					skipped_decor += 1   # jamais annoncé : ni mise à jour ni retrait
+					e["kind"] = "skipped"
+				else:
+					e["last"] = WorldProps.state_of(n as Node3D)
+					_events.append([EventBatch.E_DECO, id, desc, (n as Node3D).global_transform, (n as Node3D).visible])
+		e["announced"] = true
+
+
+static func shot_event(id: int, n: Node) -> Array:
+	return [EventBatch.E_SHOT, id, (n as Node3D).global_position, n.get("direction"), float(n.get("speed")),
+		float(n.get("size")), str(n.get("damage_type")), float(n.get("lifetime")), bool(n.get("reflected"))]
+
+
+## Changements à annoncer : orbe renvoyée (nouvelle trajectoire), état ou attaque d'un boss, état de la partie.
+func _watch_changes(tick: int) -> void:
+	for key: int in _order:
+		var e: Dictionary = _entries[key]
+		var n: Node = e["node"]
+		if not bool(e["announced"]) or not is_instance_valid(n):
+			continue
+		if e["kind"] == "shot" and bool(n.get("reflected")) != bool((e["last"] as Array)[0]):
+			e["last"] = [bool(n.get("reflected"))]
+			_events.append(shot_event(int(e["id"]), n))
+		elif e["kind"] == "enemy" and bool(e["boss"]):
+			var now := [int(n.get("state")), str(n.get("_attack"))]
+			if now != e["last"]:
+				e["last"] = now
+				_events.append([EventBatch.E_BOSS, int(e["id"]), now[0], now[1], float(n.get("_windup"))])
+		elif e["kind"] == "enemy":
+			_flush_death(e)
+		elif e["kind"] == "deco":
+			var st := WorldProps.state_of(n as Node3D)
+			if not _same_state(st, e["last"]):
+				e["last"] = st
+				WorldProps.pack_update(_xf, int(e["id"]), st, bounds)
+		elif e["kind"] == "marker":
+			var ms := marker_state(n)
+			if ms != e["last"]:
+				e["last"] = ms
+				_events.append([EventBatch.E_MARKER, int(e["id"]), (n as Node3D).global_position, n.get("color"),
+					float(n.get("radius")), ms[0], ms[1]])
+	if not _xf.is_empty():
+		_events.append([EventBatch.E_XF, _xf])
+		_xf = PackedByteArray()
+	if server.has_method("downed"):
+		var downs: Array = server.call("downed")
+		var key := []
+		for d: Dictionary in downs:
+			key.append([int(d["slot"]), snappedf(float(d["revive"]), 0.02)])
+		if key != _downs_key or (not downs.is_empty() and tick - _downs_tick >= STATUS_EVERY):
+			_downs_key = key
+			_downs_tick = tick
+			_events.append([EventBatch.E_DOWNS, downs])
+	var wm := root.get_node_or_null("WaveManager") if is_instance_valid(root) else null
+	var streak: Variant = server.get("streak")
+	var status := [int(server.get("phase")), int(wm.get("current_wave")) if wm != null else 0,
+		int(wm.call("total_waves")) if wm != null else 0, int(server.get("kills")), int(streak) if streak != null else 0]
+	if status != _status or tick - _last_status_tick >= STATUS_EVERY:
+		_status = status
+		_last_status_tick = tick
+		_events.append([EventBatch.E_STATUS, tick, status[0], status[1], status[2], status[3], status[4]])
+
+
+## Progression d'une stèle (pas de 1/50) et présence d'un sauveteur (opacité du disque au-dessus du repos).
+static func marker_state(n: Node) -> Array:
+	var fill: Variant = n.get("_fill_mat")
+	var active := fill is StandardMaterial3D and (fill as StandardMaterial3D).albedo_color.a > MarkerScript.FILL_ALPHA_IDLE + 0.01
+	return [snappedf(float(n.get("progress")), 0.02), active]
+
+
+## Deux états de décor sont les mêmes à 1 cm, 1 % d'échelle ou de rotation près (pas de mise à jour pour du bruit).
+static func _same_state(a: Array, b: Variant) -> bool:
+	if not (b is Array) or (b as Array).size() != 3 or a[1] != b[1] or a[2] != b[2]:
+		return false
+	var x: Transform3D = a[0]
+	var y: Transform3D = b[0]
+	return x.origin.distance_to(y.origin) < 0.01 and (x.basis.x - y.basis.x).length() < 0.01 \
+		and (x.basis.y - y.basis.y).length() < 0.01 and (x.basis.z - y.basis.z).length() < 0.01
+
+
+## Événements aléatoires et Faille de l'hôte : annonces relayées à l'invité (EventMirror), dans le lot du tick.
+func _link_events() -> void:
+	var wm := root.get_node_or_null("WaveManager") if is_instance_valid(root) else null
+	if wm == null:
+		return
+	var director: Variant = wm.get("events")
+	if director is Node and (director as Node).has_signal("event_announced"):
+		var d := director as Node
+		_connect_event(d, "event_announced", func(id: String, label: String, sub: String) -> void:
+			_events.append([EventBatch.E_EVT, "announced", [id, label, sub, str(d.get("active_kind")),
+				float(d.get("time_left"))]]))
+		_connect_event(d, "event_ended", func(id: String, why: String) -> void:
+			_events.append([EventBatch.E_EVT, "ended", [id, why]]))
+	var rift: Variant = wm.get("rift")
+	if rift is Node and (rift as Node).has_signal("rift_announced"):
+		var r := rift as Node
+		_connect_event(r, "rift_announced", func(label: String, sub: String) -> void:
+			_events.append([EventBatch.E_EVT, "rift_announced", [label, sub]]))
+		_connect_event(r, "rift_accepted", func(slot: int) -> void:
+			_events.append([EventBatch.E_EVT, "rift_accepted", [slot]]))
+		_connect_event(r, "rift_wave_started", func(label: String, sub: String) -> void:
+			_events.append([EventBatch.E_EVT, "rift_wave", [label, sub]]))
+		_connect_event(r, "rift_rewarded", func(slot: int, gains: Dictionary, rarity: String) -> void:
+			_events.append([EventBatch.E_EVT, "rift_reward", [slot, gains, rarity]]))
+
+
+func _connect_event(source: Node, sig: String, cb: Callable) -> void:
+	source.connect(sig, cb)
+	_hero_links.append([source, sig, cb])   # déconnecté avec les héros (detach)
+
+
+## Entités suivies (mesure).
+func tracked() -> int:
+	return _entries.size()

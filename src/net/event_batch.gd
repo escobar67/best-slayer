@@ -1,0 +1,190 @@
+extends RefCounted
+## Événements fiables de l'hôte (ADR-0015 point 5 ; plan multijoueur E13, E15) : regroupés en UN RPC fiable par
+## instantané (canal 0) : apparitions et disparitions d'entités, morts, tirs, gemmes, butin, actions des héros, état des
+## boss, état de la partie. Les COUPS (nombreux) sont serrés à 12 octets chacun (`pack_hit`). L'invité ne recalcule
+## rien : il crée ou retire des répliques et déclenche LOCALEMENT sons et effets (ADR-0005 : jamais d'effet visuel sur le
+## réseau). Chaque événement est un petit tableau [type, …] ; l'invité vérifie les types de chaque champ (`valid`).
+## Les scènes et scripts sont désignés par un NUMÉRO de liste blanche, jamais par un chemin venu du réseau.
+
+const SnapshotCodec := preload("res://src/net/snapshot_codec.gd")
+const WorldProps := preload("res://src/net/world_props.gd")
+const EventMirror := preload("res://src/net/event_mirror.gd")
+
+## [E_ENEMY, id, genre, pos, pv_max, élite, affixe, affixe2, mult_pv]
+const E_ENEMY := 1
+## [E_GONE, id] : l'entité a quitté la partie (fin de l'animation de mort, sortie, ramassage).
+const E_GONE := 2
+## [E_KILL, victime, tueur, manière] (références : id > 0 entité, −emplacement héros, 0 aucun ; manière : KILL_*).
+const E_KILL := 3
+## Manières de mourir : coup mortel, mèche du Pétard (il explose), chute hors de l'arène.
+const KILL_HIT := 0
+const KILL_FUSE := 1
+const KILL_FALL := 2
+## [E_SHOT, id, pos, direction, vitesse, taille, type de dégâts, durée, renvoyé]
+const E_SHOT := 4
+## [E_GEM, id, pos, valeur]
+const E_GEM := 5
+## [E_LOOT, id, pos, ressource, valeur, emplacement]
+const E_LOOT := 6
+## [E_HERO, emplacement, action (HERO_*), argument]
+const E_HERO := 7
+## [E_BOSS, id, état, attaque, durée de préparation]
+const E_BOSS := 8
+## [E_STATUS, tick, phase, vague, vagues au total, éliminations, série]
+const E_STATUS := 9
+## [E_DECO, id, description (WorldProps.describe), transformation globale, visible] : marque au sol ou accessoire de boss.
+const E_DECO := 10
+## [E_XF, octets] : transformations, visibilité et opacité du décor qui a changé (WorldProps.pack_update).
+const E_XF := 11
+## [E_HAZARD, id, pos, rayon, avertissement, durée, explosion, couleur, opacité active, âge, son] : zone dangereuse.
+const E_HAZARD := 12
+## [E_EGG, id, pos, côté du cube (0 : œuf), rayon, délai d'éclosion, âge, description du visuel] : œuf ou cube de boss.
+const E_EGG := 13
+## [E_MARKER, id, pos, couleur, rayon, progression, sauveteur présent] : stèle de réanimation (création ou progression).
+const E_MARKER := 14
+## [E_DOWNS, [{slot, seconds_left, revive, pos}…]] : héros à terre de l'équipe (MatchServer.downed), HUD de l'invité.
+const E_DOWNS := 15
+## [E_FX, genre ("ring"), pos, rayon, couleur, durée] : effet visuel d'un boss rejoué localement (ADR-0005).
+const E_FX := 16
+## [E_EVT, genre, arguments] : événement aléatoire ou Faille annoncé par l'hôte (EventMirror.KINDS, EventMirror.valid).
+const E_EVT := 17
+## [E_POI, id, pos, titre, genre ("altar" | "merchant" | "rift"), couleur, socle] : point d'intérêt d'un événement.
+const E_POI := 18
+const POI_KINDS: Array[String] = ["altar", "merchant", "rift"]
+
+## Actions de héros rejouées par l'invité (signaux de player.gd, présentation seulement).
+const HERO_ATTACK := 1
+const HERO_DASH := 2
+const HERO_JUMP := 3
+const HERO_SKILL := 4
+const HERO_ULTIMATE := 5
+const HERO_SPECIAL := 6
+## Transformation gagnée (argument : identifiant) ; rejouée par `apply_replica_transformation` (visuel seulement).
+const HERO_TRANSFORM := 7
+## Joueur parti de la partie (sa réplique disparaît) ; argument ignoré.
+const HERO_LEFT := 8
+const HERO_SIGNALS := {HERO_ATTACK: "attacked", HERO_DASH: "dashed", HERO_JUMP: "jumped", HERO_SKILL: "skill_used",
+	HERO_ULTIMATE: "ultimate_used", HERO_SPECIAL: "special_attack", HERO_TRANSFORM: "transformation_gained", HERO_LEFT: ""}
+
+## Liste blanche des scènes répliquées (genre = indice). Ennemis puis boss.
+const SCENES: Array[String] = ["", "res://src/gameplay/enemies/enemy.tscn", "res://src/gameplay/enemies/enemy_ranged.tscn",
+	"res://src/gameplay/enemies/tank.tscn", "res://src/gameplay/enemies/petard.tscn",
+	"res://src/gameplay/bosses/contremaitre.tscn", "res://src/gameplay/bosses/mere_crachat.tscn",
+	"res://src/gameplay/bosses/grand_recycleur.tscn", "res://src/gameplay/bosses/astrarique.tscn"]
+## Types de dégâts (couleur des chiffres et des étincelles) ; inconnu = physique.
+const DAMAGE_TYPES: Array[String] = ["physique", "feu", "foudre", "faille", "acide", "givre", "poison", "saignement"]
+const HIT_BYTES := 12
+const HIT_CRIT := 1
+const HIT_AREA := 2
+const HIT_SOFT := 4
+const HIT_HERO_TEAM := 8
+## La cible est un héros (le champ cible porte son emplacement) ; sinon un identifiant d'entité (1 à 65 535).
+const HIT_TARGET_HERO := 16
+
+
+## Coup serré : cible u16 (identifiant d'entité, ou emplacement si HIT_TARGET_HERO), dégâts u16, type u8, drapeaux u8,
+## origine x y z (u16 quantifiés). `target_ref` : référence réseau (id > 0 entité, −emplacement héros). Pure.
+static func pack_hit(out: PackedByteArray, target_ref: int, amount: int, type: String, flags: int, origin: Vector3,
+		bounds := {}) -> void:
+	var o := out.size()
+	out.resize(o + HIT_BYTES)
+	var lo: Vector3 = bounds.get("min", SnapshotCodec.DEFAULT_MIN)
+	var hi: Vector3 = bounds.get("max", SnapshotCodec.DEFAULT_MAX)
+	out.encode_u16(o, clampi(absi(target_ref), 0, 65535))
+	out.encode_u16(o + 2, clampi(amount, 0, 65535))
+	out[o + 4] = maxi(DAMAGE_TYPES.find(type), 0)
+	out[o + 5] = (flags & ~HIT_TARGET_HERO | (HIT_TARGET_HERO if target_ref < 0 else 0)) & 0xFF
+	out.encode_u16(o + 6, SnapshotCodec.q16(origin.x, lo.x, hi.x))
+	out.encode_u16(o + 8, SnapshotCodec.q16(origin.y, lo.y, hi.y))
+	out.encode_u16(o + 10, SnapshotCodec.q16(origin.z, lo.z, hi.z))
+
+
+## Coups d'un paquet : [{target, amount, type, flags, origin}] ; [] si la taille ne tombe pas juste. Pure.
+static func unpack_hits(bytes: PackedByteArray, bounds := {}) -> Array:
+	if bytes.size() % HIT_BYTES != 0:
+		return []
+	var lo: Vector3 = bounds.get("min", SnapshotCodec.DEFAULT_MIN)
+	var hi: Vector3 = bounds.get("max", SnapshotCodec.DEFAULT_MAX)
+	var out: Array = []
+	for o in range(0, bytes.size(), HIT_BYTES):
+		var target := int(bytes.decode_u16(o))
+		out.append({"target": -target if int(bytes[o + 5]) & HIT_TARGET_HERO != 0 else target, "amount": int(bytes.decode_u16(o + 2)),
+			"type": DAMAGE_TYPES[mini(int(bytes[o + 4]), DAMAGE_TYPES.size() - 1)], "flags": int(bytes[o + 5]) & ~HIT_TARGET_HERO,
+			"origin": Vector3(SnapshotCodec.dq16(bytes.decode_u16(o + 6), lo.x, hi.x),
+				SnapshotCodec.dq16(bytes.decode_u16(o + 8), lo.y, hi.y), SnapshotCodec.dq16(bytes.decode_u16(o + 10), lo.z, hi.z))})
+	return out
+
+
+## Vrai si l'événement `e` a la forme attendue pour son type (l'invité ignore tout le reste). Pure.
+static func valid(e: Variant) -> bool:
+	if not (e is Array) or (e as Array).is_empty() or not ((e as Array)[0] is int):
+		return false
+	var a: Array = e
+	match int(a[0]):
+		E_ENEMY:
+			return a.size() == 9 and a[1] is int and a[2] is int and int(a[2]) > 0 and int(a[2]) < SCENES.size() \
+				and a[3] is Vector3 and (a[4] is float or a[4] is int) and a[5] is bool and a[6] is String and a[7] is String \
+				and (a[8] is float or a[8] is int)
+		E_GONE:
+			return a.size() == 2 and a[1] is int
+		E_KILL:
+			return a.size() == 4 and a[1] is int and a[2] is int and a[3] is int and int(a[3]) >= KILL_HIT \
+				and int(a[3]) <= KILL_FALL
+		E_EVT:
+			return a.size() == 3 and EventMirror.valid(a[1], a[2])
+		E_POI:
+			return a.size() == 7 and a[1] is int and a[2] is Vector3 and a[3] is String and (a[3] as String).length() <= 64 \
+				and a[4] is String and POI_KINDS.has(a[4]) and a[5] is Color and a[6] is bool
+		E_FX:
+			return a.size() == 6 and a[1] is String and a[1] == "ring" and a[2] is Vector3 and _nums(a, [3, 5]) \
+				and a[4] is Color and float(a[3]) >= 0.0 and float(a[3]) <= WorldProps.MAX_SIZE and float(a[5]) >= 0.0 \
+				and float(a[5]) <= 5.0
+		E_SHOT:
+			return a.size() == 9 and a[1] is int and a[2] is Vector3 and a[3] is Vector3 and (a[4] is float or a[4] is int) \
+				and (a[5] is float or a[5] is int) and a[6] is String and (a[7] is float or a[7] is int) and a[8] is bool
+		E_GEM:
+			return a.size() == 4 and a[1] is int and a[2] is Vector3 and a[3] is int
+		E_LOOT:
+			return a.size() == 6 and a[1] is int and a[2] is Vector3 and a[3] is String and a[4] is int and a[5] is int
+		E_HERO:
+			return a.size() == 4 and a[1] is int and a[2] is int and HERO_SIGNALS.has(int(a[2]))
+		E_BOSS:
+			return a.size() == 5 and a[1] is int and a[2] is int and a[3] is String and (a[4] is float or a[4] is int)
+		E_STATUS:
+			return a.size() == 7 and a[1] is int and a[2] is int and a[3] is int and a[4] is int and a[5] is int \
+				and a[6] is int
+		E_DECO:
+			return a.size() == 5 and a[1] is int and WorldProps.valid_desc(a[2]) and a[3] is Transform3D and a[4] is bool
+		E_XF:
+			return a.size() == 2 and a[1] is PackedByteArray
+		E_HAZARD:
+			return a.size() == 11 and a[1] is int and a[2] is Vector3 and _nums(a, [3, 4, 5, 8, 9]) and a[6] is bool \
+				and a[7] is Color and a[10] is String and float(a[3]) <= WorldProps.MAX_SIZE
+		E_EGG:
+			return a.size() == 8 and a[1] is int and a[2] is Vector3 and _nums(a, [3, 4, 5, 6]) \
+				and WorldProps.valid_desc(a[7])
+		E_DOWNS:
+			if a.size() != 2 or not (a[1] is Array) or (a[1] as Array).size() > 8:
+				return false
+			for d: Variant in a[1]:
+				if not (d is Dictionary and (d as Dictionary).get("slot") is int and _nums_of(d, ["seconds_left", "revive"])
+						and (d as Dictionary).get("pos") is Vector3):
+					return false
+			return true
+		E_MARKER:
+			return a.size() == 7 and a[1] is int and a[2] is Vector3 and a[3] is Color and _nums(a, [4, 5]) and a[6] is bool
+	return false
+
+
+static func _nums(a: Array, indices: Array) -> bool:
+	for i: int in indices:
+		if not (a[i] is float or a[i] is int):
+			return false
+	return true
+
+
+static func _nums_of(d: Dictionary, keys: Array) -> bool:
+	for k: String in keys:
+		if not (d.get(k) is float or d.get(k) is int):
+			return false
+	return true

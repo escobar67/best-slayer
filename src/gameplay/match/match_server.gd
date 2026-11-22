@@ -144,6 +144,20 @@ var _damage_by_slot := {}
 ## Écouteurs liés à chaque héros inscrit (identifiant d'instance → {"died", "leveled"}) : les mêmes Callable servent à
 ## la connexion et à la déconnexion (`leave`).
 var _hero_links := {}
+## Invité réseau (plan multijoueur E16a) : objet qui transmet les demandes de ce poste à l'hôte (`send_request(kind,
+## args)`, NetSession). Null partout ailleurs (solo, coop locale, hôte). Le registre local ne contient alors que le miroir
+## des offres de ce joueur (`OfferLedger.adopt`) : la demande y est vérifiée, puis l'hôte, seul à appliquer, la valide.
+var remote: Object = null
+## Invité réseau (plan multijoueur E16) : état de CE joueur reçu de l'hôte, lu par les interfaces à la place du calcul
+## local : forge ({"ok", "state", "offer", "cost", "refusals": {action: motif}}). Les héros à terre de toute l'équipe
+## arrivent à part (`apply_remote_downs`). Vide hors réseau.
+var remote_state := {}
+## Invité réseau : demandes d'offre envoyées à l'hôte et sans réponse (offer_id → {"kind", "ms"}), et délai (ms) au-delà
+## duquel une demande sans réponse (coupée par la limite de débit, connexion perdue) libère l'offre.
+var _remote_pending := {}
+var remote_pending_ms := 3000
+var _remote_downs: Array = []
+var _remote_downs_ms := 0
 
 
 # --- Démarrage ----------------------------------------------------------------------------
@@ -307,6 +321,8 @@ func has_downed() -> bool:
 ## Héros à terre, par emplacement croissant (lecture pour le HUD) :
 ## [{"slot": int, "seconds_left": float (−1 = pas de réapparition automatique), "revive": float (0 à 1), "pos": Vector3}]
 func downed() -> Array:
+	if remote != null:
+		return _remote_downed_now()
 	var out: Array = []
 	var slots := _downs.keys()
 	slots.sort()
@@ -713,6 +729,45 @@ func rerolls_total() -> int:
 	return int(GameData.get_domain("progression").get("rerolls_per_game", 3))
 
 
+## Invité réseau : état du joueur `slot` envoyé par l'hôte (relances, portefeuille, forge). Présentation seulement ;
+## chaque demande repart vers l'hôte, qui la valide pour l'emplacement de l'expéditeur.
+func apply_remote_state(slot: int, state: Dictionary) -> void:
+	if remote == null:
+		return
+	if state.get("rerolls") is int:
+		rerolls.set_remaining(slot, int(state["rerolls"]))
+	if state.get("economy") is bool:
+		_economy_on = bool(state["economy"])
+	if state.get("wallet") is Dictionary:
+		wallet(slot).restore(state["wallet"])
+		wallet_changed.emit(slot)
+	if state.get("forge") is Dictionary:
+		remote_state["forge"] = state["forge"]
+		forge_changed.emit()
+
+
+## Invité réseau : héros à terre de l'équipe (forme de `downed`), envoyés par l'hôte ; le délai est décompté ici.
+func apply_remote_downs(list: Array) -> void:
+	_remote_downs = list
+	_remote_downs_ms = Time.get_ticks_msec()
+
+
+func _remote_downed_now() -> Array:
+	var gone := float(Time.get_ticks_msec() - _remote_downs_ms) / 1000.0
+	var out: Array = []
+	for d: Variant in _remote_downs:
+		if d is Dictionary:
+			var e: Dictionary = (d as Dictionary).duplicate()
+			if float(e.get("seconds_left", -1.0)) >= 0.0:
+				e["seconds_left"] = maxf(float(e["seconds_left"]) - gone, 0.0)
+			out.append(e)
+	return out
+
+
+func _remote_forge() -> Dictionary:
+	return remote_state.get("forge", {})
+
+
 ## Relances restantes du joueur `slot` (une réserve par emplacement, plan multijoueur E05a ; solo : 1).
 func rerolls_left(slot: int = 1) -> int:
 	return rerolls.remaining(slot)
@@ -896,6 +951,8 @@ func is_offer_shown(slot: int) -> bool:
 ## quand deux offres en réserve proposent le même objet borné, GDD Objets, cas limites ; voir `refresh_offer`).
 ## Réseau (J1) : `slot` devra être déduit de la connexion qui envoie la demande, jamais lu dans la demande elle-même.
 func request_offer_choice(slot: int, offer_id: int, index: int) -> Dictionary:
+	if remote != null:
+		return _remote_offer_choice(slot, offer_id, index)
 	var reason := _offer_refusal(slot, offer_id)
 	# Coop / PVP : emplacement strict (jamais le repli « premier héros de la scène », qui donnerait l'objet à un autre)
 	var hero: Node = null
@@ -915,6 +972,81 @@ func request_offer_choice(slot: int, offer_id: int, index: int) -> Dictionary:
 		hero.call("add_item", answer["item"])
 	offer_request_resolved.emit(slot, offer_id, "choice", bool(answer["ok"]), str(answer["reason"]))
 	return answer
+
+
+## Invité réseau : le choix est vérifié sur le miroir local (offre de ce joueur, encore ouverte, carte existante, objet
+## pas au maximum) puis DEMANDÉ à l'hôte avec l'identifiant de l'objet (l'hôte refuse si sa carte a changé). Rien n'est
+## résolu ni ajouté ici avant sa réponse (`apply_remote_answer`) : l'offre reste « en attente », cartes verrouillées.
+## Renvoie {"ok": false, "reason": "sent"} quand la demande part, ou le motif du refus local.
+func _remote_offer_choice(slot: int, offer_id: int, index: int) -> Dictionary:
+	var reason := _remote_refusal(slot, offer_id)
+	var items := offers.items(offer_id)
+	if reason == "" and (index < 0 or index >= items.size()):
+		reason = "bad_index"
+	if reason == "":
+		var hero := hero_in_slot(slot)
+		var owned: Variant = hero.get("inventory") if hero != null else null
+		if owned is Dictionary and LootOffer.is_maxed(items[index], owned):
+			reason = "maxed"
+	if reason == "":
+		_remote_pending[offer_id] = {"kind": "choice", "ms": Time.get_ticks_msec()}
+		remote.call("send_request", "offer_choice", {"id": offer_id, "index": index,
+			"item": str((items[index] as Dictionary).get("id", ""))})
+		reason = "sent"
+	return {"ok": false, "reason": reason, "item": {}}
+
+
+## Invité réseau : motif de refus local d'une demande sur l'offre `offer_id` ("" : la demande peut partir).
+func _remote_refusal(slot: int, offer_id: int) -> String:
+	var reason := offers.refusal(slot, offer_id)
+	if reason == "" and outcome != MatchMath.Outcome.NONE:
+		reason = "match_over"
+	if reason == "" and _remote_busy(offer_id):
+		reason = "pending"
+	return reason
+
+
+## Invité réseau : vrai si une demande sur l'offre `offer_id` attend encore la réponse de l'hôte.
+func _remote_busy(offer_id: int) -> bool:
+	var p: Dictionary = _remote_pending.get(offer_id, {})
+	return not p.is_empty() and Time.get_ticks_msec() - int(p["ms"]) < remote_pending_ms
+
+
+## Invité réseau : réponse de l'hôte à une demande de ce joueur (choix ou relance de l'offre `offer_id`). Un choix
+## accepté résout l'offre ici et montre l'objet sur le héros (carte `index` de l'hôte) ; un refus la rouvre (cartes
+## renvoyées par l'hôte si elles ont changé). Émet `offer_request_resolved` (l'écran d'offre termine le choix).
+func apply_remote_answer(slot: int, offer_id: int, kind: String, ok: bool, reason: String, index: int) -> void:
+	if remote == null:
+		return
+	_remote_pending.erase(offer_id)
+	if kind == "choice" and ok:
+		var answer := offers.choose(slot, offer_id, index)
+		var hero := hero_in_slot(slot)
+		if bool(answer["ok"]) and hero != null and hero.has_method("add_item"):
+			hero.call("add_item", answer["item"])
+	offer_request_resolved.emit(slot, offer_id, kind, ok, reason)
+
+
+## Hôte réseau : état du joueur `slot` à montrer chez lui (relances, portefeuille, forge et motif de refus de chaque
+## achat). Comparé d'un envoi à l'autre par NetSession (seuls les changements partent).
+func remote_slot_state(slot: int) -> Dictionary:
+	var forge := {"ok": can_use_forge(slot), "state": forge_state(slot), "offer": forge_offer(slot), "cost": forge_cost(slot)}
+	var refusals := {}
+	if bool(forge["ok"]):
+		var actions: Array = []
+		for track: Dictionary in (forge["offer"] as Dictionary).get("tracks", []):
+			actions.append(RunForge.TRACK_PREFIX + str(track["id"]))
+		actions.append_array(((RunForge.config().get("mutations", {}) as Dictionary).get("list", {}) as Dictionary).keys())
+		for action: String in actions:
+			refusals[action] = forge_refusal(action, slot)
+	forge["refusals"] = refusals
+	var out := {"rerolls": rerolls_left(slot), "economy": _economy_on, "wallet": wallet(slot).snapshot(), "forge": forge}
+	var hero := hero_in_slot(slot)
+	if hero != null and hero.has_method("xp_needed"):   # barre d'XP : dans l'état, pas un message par gemme
+		out["xp"] = int(hero.get("xp"))
+		out["needed"] = int(hero.call("xp_needed"))
+		out["level"] = int(hero.get("level"))
+	return out
 
 
 ## Premier motif de refus commun aux demandes d'offre ("" = recevable) : client, partie finie, puis registre.
@@ -973,6 +1105,16 @@ func _replacement_card(slot: int, boss: bool, taken: Array, owned: Dictionary) -
 
 ## Demande de relance : consomme une relance et remplace les objets de l'offre. Renvoie {"ok", "reason", "items"}.
 func request_reroll(slot: int, offer_id: int) -> Dictionary:
+	if remote != null:
+		# Invité réseau : l'hôte relance et renvoie l'offre ; les cartes restent verrouillées jusqu'à sa réponse
+		var refusal := _remote_refusal(slot, offer_id)
+		if refusal == "" and not rerolls.can_reroll(slot):
+			refusal = "no_rerolls"
+		if refusal == "":
+			_remote_pending[offer_id] = {"kind": "reroll", "ms": Time.get_ticks_msec()}
+			remote.call("send_request", "reroll", {"id": offer_id})
+			refusal = "sent"
+		return {"ok": false, "reason": refusal, "items": []}
 	var reason := _offer_refusal(slot, offer_id)
 	if reason == "" and not rerolls.can_reroll(slot):
 		reason = "no_rerolls"
@@ -1007,6 +1149,8 @@ func _forge_for(slot: int) -> RunForge:
 
 
 func forge_state(slot: int = 1) -> Dictionary:
+	if remote != null:
+		return _remote_forge().get("state", {})
 	var forge := _forge_for(slot)
 	return forge.snapshot() if forge != null else {}
 
@@ -1015,6 +1159,8 @@ func forge_state(slot: int = 1) -> Dictionary:
 ## et toujours dans la partie. Une offre affichée ne l'interdit qu'en solo (pause de l'écran) ; en coop rien ne
 ## s'arrête (GDD Multijoueur PVE, Améliorations, règle 13). Solo : un seul héros, comme avant.
 func can_use_forge(slot: int = 1) -> bool:
+	if remote != null:
+		return bool(_remote_forge().get("ok", false))
 	if not _economy_on or not Rng.is_authority() or is_over() or (offer_open and is_solo()):
 		return false
 	if phase != Phase.PREP and phase != Phase.BREAK:
@@ -1024,12 +1170,31 @@ func can_use_forge(slot: int = 1) -> bool:
 
 
 func forge_refusal(action: String, slot: int = 1) -> String:
+	if remote != null:
+		var refusals: Dictionary = _remote_forge().get("refusals", {})
+		return str(refusals.get(action, "forge.unavailable")) if can_use_forge(slot) else "forge.unavailable"
 	if not can_use_forge(slot):
-		return tr("forge.unavailable")
+		return "forge.unavailable"
 	var reason: String = _forge_for(slot).refusal(action, forge_hero_id(slot))
 	if reason == "" and not forge_changes_something(action, slot):
-		return tr("forge.no_effect")
+		return "forge.no_effect"
 	return reason
+
+
+## Texte du refus `code` (clé de `forge_refusal` / `buy_at_forge`) pour l'action `action` du joueur `slot`, dans la
+## langue de ce poste (le manque de ressources est calculé avec SON portefeuille, miroir de l'hôte chez un invité).
+func forge_text(code: String, action: String, slot: int = 1) -> String:
+	var forge := _forge_for(slot) if remote == null else null
+	var cost: Dictionary = forge.cost_of(action) if forge != null else _remote_cost(action, slot)
+	return RunForge.refusal_text(code, wallet(slot), cost)
+
+
+func _remote_cost(action: String, slot: int) -> Dictionary:
+	if action.begins_with(RunForge.TRACK_PREFIX):
+		var c: Dictionary = forge_cost(slot)
+		return {"gold": int(c.get("gold", 0)), "ferrite": int(c.get("ferrite", 0))}
+	var mutation_cfg: Dictionary = RunForge.config().get("mutations", {})
+	return {"gold": int(mutation_cfg.get("gold", 75)), "bones": int(mutation_cfg.get("bones", 1))}
 
 
 ## Vrai si l'achat `action` change au moins une stat du héros servi. Faux quand toutes ses stats sont déjà à leur
@@ -1077,6 +1242,8 @@ func forge_hero_id(slot: int = 1) -> String:
 ## Arme et voies du héros servi, avec le rang acheté de chaque voie :
 ## {"weapon": nom, "tracks": [{id, label, desc, stats, max, rank}]}. Lecture seule pour l'interface.
 func forge_offer(slot: int = 1) -> Dictionary:
+	if remote != null:
+		return _remote_forge().get("offer", {})
 	var hero_id := forge_hero_id(slot)
 	var data: Dictionary = RunForge.hero_forge(hero_id).duplicate(true)
 	var forge := _forge_for(slot)
@@ -1089,6 +1256,8 @@ func forge_offer(slot: int = 1) -> Dictionary:
 
 ## Coût du prochain rang de l'arme du joueur `slot` : {"gold", "ferrite"}.
 func forge_cost(slot: int = 1) -> Dictionary:
+	if remote != null:
+		return _remote_forge().get("cost", {})
 	var forge := _forge_for(slot)
 	return forge.next_cost() if forge != null else {}
 
@@ -1098,6 +1267,9 @@ func buy_at_forge(action: String, slot: int = 1) -> String:
 	var reason := forge_refusal(action, slot)
 	if reason != "":
 		return reason
+	if remote != null:
+		remote.call("send_request", "forge_buy", {"action": action})   # l'hôte achète pour cet emplacement
+		return ""
 	_forge_for(slot).purchase(action, forge_hero_id(slot))
 	_apply_forge(slot)
 	forge_changed.emit()

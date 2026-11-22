@@ -549,7 +549,8 @@ func _die(killed_by_hero := true) -> void:
 	_on_death(killed_by_hero)
 	died.emit(self)
 	# Butin d'XP, son de mort, réactions des objets : écouteurs de Combat.events().killed (GDD Combat R11)
-	if has_affix("instable"):
+	# Réseau (plan multijoueur E13c) : l'explosion est une zone de l'hôte, répliquée chez l'invité comme toute zone
+	if has_affix("instable") and Rng.is_authority():
 		var a: Dictionary = (_all_data["elite"]["affixes"] as Dictionary).get("instable", {})
 		var burst := HazardScript.new() as Node3D
 		burst.set("radius", float(a.get("radius", 3.5)))

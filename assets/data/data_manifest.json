@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"data_version": 29,
+	"data_version": 30,
 	"files": {
 		"arena_waves": "arena_waves.json",
 		"loot_items": "loot_items.json",
@@ -50,6 +50,10 @@
 			"loading_timeout_ms": "integer",
 			"snapshot_hz": "integer",
 			"snapshot_hz_fallback": "integer",
+			"snapshot_fallback_loss": "number",
+			"snapshot_fallback_rtt_ms": "number",
+			"snapshot_fallback_after_s": "integer",
+			"snapshot_fallback_hold_s": "integer",
 			"host_upload_share": "number",
 			"jitter_buffer_ticks": "integer",
 			"interp_delay_ms": "number",

@@ -180,6 +180,12 @@ func _ready() -> void:
 func _start_replica(players: Array, team_mode: String) -> void:
 	_replica = true
 	server.team_mode = team_mode
+	# Événements de l'hôte (Autel, Marchand, Faille) : un miroir tient la place des deux directeurs, AVANT que le HUD et
+	# l'étal ne s'y branchent (plan multijoueur E16 ; rempli par la session réseau)
+	events = load("res://src/net/event_mirror.gd").new()
+	events.name = "EventMirror"
+	rift = events
+	get_parent().add_child.call_deferred(events)
 	var party := _spawn_party(players)
 	await get_tree().process_frame
 	await get_tree().physics_frame
@@ -193,6 +199,9 @@ func _start_replica(players: Array, team_mode: String) -> void:
 	for h in heroes:
 		h.set("replica", true)
 		server.register_hero(h)
+	# HUD de l'invité : mêmes relais qu'en solo (éliminations, fin de partie) ; l'état vient de l'hôte (E16)
+	server.kills_changed.connect(func(k: int) -> void: kills_changed.emit(k))
+	server.match_ended.connect(_on_match_ended)
 	_focus_local_camera()
 	_player = _local_hero()
 	_local_slot = server.slot_of_hero(_player) if is_instance_valid(_player) else 0

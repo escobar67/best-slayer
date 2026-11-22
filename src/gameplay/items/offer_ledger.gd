@@ -12,6 +12,19 @@ var _open_by_slot := {}
 var _boss_by_slot := {}
 
 
+## Invité réseau (plan multijoueur E16a) : range l'offre `offer_id` tirée PAR L'HÔTE (même identifiant des deux côtés).
+## Déjà connue et encore ouverte : ses cartes sont remplacées (relance ou carte refaite par l'hôte).
+func adopt(offer_id: int, slot: int, items: Array, boss: bool = false, level: int = 0) -> void:
+	if offer_id <= 0:
+		return
+	if _offers.has(offer_id):
+		replace(slot, offer_id, items)
+		return
+	_offers[offer_id] = {"slot": slot, "items": items.duplicate(), "resolved": false, "boss": boss, "level": level}
+	_count(slot, boss, 1)
+	_next_id = maxi(_next_id, offer_id + 1)
+
+
 ## Enregistre une offre tirée pour `slot` ; renvoie son identifiant (> 0). `level` : niveau atteint qui l'a donnée
 ## (0 pour une récompense de boss, de Faille ou d'Autel), pour le titre « NIVEAU 7 » d'une offre mise en réserve.
 func register(slot: int, items: Array, boss: bool = false, level: int = 0) -> int:

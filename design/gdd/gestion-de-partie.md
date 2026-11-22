@@ -165,6 +165,9 @@ Aucun point valide : le plus éloigné des ennemis ; égalité : plus petit indi
 **F7 — Durée** : cible 25 – 30 min ; limite douce = rage du boss à 30 min ; limite dure = 40 min.
 
 **Ordre de résolution d'un tick** : réapparitions → combat → morts → **victoire → défaite**.
+En coop **en ligne**, chez l'hôte, les boss agissent en fin de tick, après les héros, les ennemis et les projectiles
+(ADR-0015, précisions du 2026-11-22) ; en solo et en coop locale, l'ordre ne change pas. Une même graine ne donne
+donc plus la même partie en solo et en ligne dès qu'un boss est en jeu.
 
 ## Edge Cases
 

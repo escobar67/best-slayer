@@ -16,6 +16,9 @@ const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 ## Actions : "track:<id>" (voie du héros) ou le nom d'une mutation ("tranchant", "resonance").
 const SOURCE := "forge:arme"
 const TRACK_PREFIX := "track:"
+## Clés de refus partagées (voir `refusal`).
+const REFUSAL_UNKNOWN := "forge.refusal.unknown"
+const REFUSAL_COST := "forge.refusal.cost"
 
 ## Portefeuille du héros (partagé avec `MatchServer.wallet(slot)`).
 var wallet: Wallet
@@ -100,28 +103,51 @@ func track_rank(track_id: String) -> int:
 	return int(tracks.get(track_id, 0))
 
 
-## Raison du refus d'une action pour `hero_id` ("" = possible).
+## Raison du refus d'une action pour `hero_id` ("" = possible), en CLÉ de traduction (assets/i18n/fr.po) : l'hôte
+## l'envoie telle quelle à un invité, qui la traduit dans sa langue (`refusal_text`). Clés : forge.refusal.unknown,
+## .max_rank, .track_max, .mutation_active, .rank_required:<rang>, .cost (le texte du manque se calcule avec le
+## portefeuille, `refusal_text`).
 func refusal(action: String, hero_id: String = "") -> String:
 	if action.begins_with(TRACK_PREFIX):
 		var track := track_def(hero_id, action.trim_prefix(TRACK_PREFIX))
 		if track.is_empty():
-			return "Service inconnu"
+			return REFUSAL_UNKNOWN
 		if rank >= max_rank():
-			return "Arme au rang maximal"
+			return "forge.refusal.max_rank"
 		if track_rank(str(track["id"])) >= int(track.get("max", 3)):
-			return "Voie au maximum"
-		var cost := next_cost()
-		return wallet.refusal({"gold": int(cost["gold"]), "ferrite": int(cost["ferrite"])})
+			return "forge.refusal.track_max"
+		return REFUSAL_COST if not wallet.refusal(cost_of(action)).is_empty() else ""
 	var mutation_cfg: Dictionary = config().get("mutations", {})
 	if not (mutation_cfg.get("list", {}) as Dictionary).has(action):
-		return "Service inconnu"
+		return REFUSAL_UNKNOWN
 	if mutations.has(action):
-		return "Mutation active"
+		return "forge.refusal.mutation_active"
 	var ranks: Array = mutation_cfg.get("ranks", [2, 4])
 	var required_rank := int(ranks[mini(mutations.size(), ranks.size() - 1)])
 	if rank < required_rank:
-		return "Arme +%d requise" % required_rank
-	return wallet.refusal({"gold": int(mutation_cfg.get("gold", 75)), "bones": int(mutation_cfg.get("bones", 1))})
+		return "forge.refusal.rank_required:%d" % required_rank
+	return REFUSAL_COST if not wallet.refusal(cost_of(action)).is_empty() else ""
+
+
+## Prix de l'action : prochain rang d'arme pour une voie, prix d'une mutation sinon.
+func cost_of(action: String) -> Dictionary:
+	if action.begins_with(TRACK_PREFIX):
+		var cost := next_cost()
+		return {"gold": int(cost["gold"]), "ferrite": int(cost["ferrite"])}
+	var mutation_cfg: Dictionary = config().get("mutations", {})
+	return {"gold": int(mutation_cfg.get("gold", 75)), "bones": int(mutation_cfg.get("bones", 1))}
+
+
+## Texte d'un refus (`refusal`) dans la langue de CE poste ; `purse` et `cost` servent au manque de ressources. Pure.
+static func refusal_text(code: String, purse: RefCounted, cost: Dictionary) -> String:
+	if code == "":
+		return ""
+	if code == REFUSAL_COST:
+		var missing: String = purse.call("refusal", cost) if purse != null else ""
+		return missing if missing != "" else TranslationServer.translate("forge.unavailable")
+	if code.begins_with("forge.refusal.rank_required:"):
+		return TranslationServer.translate("forge.refusal.rank_required") % int(code.get_slice(":", 1))
+	return TranslationServer.translate(code)
 
 
 func purchase(action: String, hero_id: String = "") -> String:

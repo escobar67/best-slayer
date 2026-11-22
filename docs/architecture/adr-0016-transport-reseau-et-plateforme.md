@@ -133,7 +133,9 @@ du modèle économique. Quatre sujets ne sont couverts ni par `MultiplayerPeer` 
    Aucun état de `Rng` n'est envoyé.
 6. **Détection et délais** (données dans `assets/data/net.json`, aucune constante en dur) : `reconnect_grace_s = 60`
    (une seule valeur, lue aussi par la règle du portefeuille, convertie en ticks) ; `ENetPacketPeer.set_timeout` appliqué
-   des deux côtés avec `timeout_min_ms = 3000`, `timeout_max_ms = 8000` (défauts ENet : 32 / 5 000 / 30 000 ms).
+   des deux côtés avec `timeout_min_ms = 3000`, `timeout_max_ms = 15000` (défauts ENet : 32 / 5 000 / 30 000 ms).
+   **15 s depuis le 2026-11-22** (8 s avant) : un PC lent (vu en rendu logiciel, images de plus de 5 s) était coupé au
+   premier affichage d'un ennemi ; l'invité précharge aussi les scènes répliquées pendant son chargement.
 7. **ENet d'abord** (alpha entre amis) : canaux d'ADR-0015 §2 ; connexion par IP ou par réseau privé (Tailscale /
    ZeroTier, avec règles d'accès limitées au port UDP du jeu) ; datagrammes **< 1 200 octets** (MTU de 1 280 du tunnel
    WireGuard de Tailscale) ; délai de connexion côté invité limité, avec message clair. **UPnP** ensuite : `discover()`
@@ -155,7 +157,9 @@ du modèle économique. Quatre sujets ne sont couverts ni par `MultiplayerPeer` 
     `host_upload_share`, 0,6). Référence mesurée : ≈ 25 ko/s par invité à 20 /s (22,95 ko/s mesurés + ≈ 0,7 ko/s
     d'en-têtes IP/UDP + ≈ 1-2 ko/s d'événements), ≈ 75 ko/s de montant pour l'hôte à 4 joueurs. Les événements d'un
     instantané sont regroupés en **un seul RPC fiable**. **Repli automatique à 15 instantanés/s** (≈ 57 ko/s pour l'hôte)
-    au-delà du plafond. **ADSL à 4 joueurs : non garanti.**
+    au-delà du plafond. **ADSL à 4 joueurs : non garanti.** Mise en œuvre (2026-11-22) : le débit montant de l'hôte ne se
+    mesure pas ; sa saturation se voit à la perte ou au ping des invités (`net.json` > `snapshot_fallback_*` :
+    5 % ou 250 ms pendant 3 s → 15 /s ; retour à 20 /s après 10 s saines ; `NetSession.send_rate`).
 12. **Pas de pair-à-pair, pas de migration d'hôte** : si l'hôte quitte, fin de partie propre pour tous. Contre le plantage
     de l'hôte, proposé (à faire valider, touche ADR-0009/0011) : un **point de sauvegarde fiable des gains de méta à chaque
     fin de vague**, écrit par chaque joueur dans son propre profil.

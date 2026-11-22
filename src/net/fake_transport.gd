@@ -35,6 +35,17 @@ func transport_name() -> String:
 	return "fake"
 
 
+## Octets reçus et envoyés par le pair `peer` depuis le dernier appel.
+func traffic(peer: MultiplayerPeer) -> Dictionary:
+	var p := peer as Peer
+	if p == null:
+		return {}
+	var out := {"in": p.bytes_in, "out": p.bytes_out}
+	p.bytes_in = 0
+	p.bytes_out = 0
+	return out
+
+
 ## Serveur en mémoire sur `config.port` pour `config.max_players − 1` clients.
 func make_server_peer(config: Dictionary) -> MultiplayerPeer:
 	var port := int(config.get("port", 0))
@@ -109,6 +120,8 @@ class Peer extends MultiplayerPeerExtension:
 	var _inbox: Array = []
 	var _ready: Array = []
 	var _connect_events: Array[int] = []
+	var bytes_in := 0
+	var bytes_out := 0
 	var _disconnect_events: Array[int] = []
 
 	func _get_available_packet_count() -> int:
@@ -136,6 +149,7 @@ class Peer extends MultiplayerPeerExtension:
 			var other: Variant = _links.get(int(t))
 			if other == null or not is_instance_valid(other):
 				continue
+			bytes_out += buffer.size()
 			if bool(net.call("should_drop", _mode)):
 				continue
 			(other as Peer).deliver(uid, buffer, _mode, _channel, int(net.call("delay_for", _mode)))
@@ -143,6 +157,7 @@ class Peer extends MultiplayerPeerExtension:
 
 	## Range un paquet venu de `from`, livré dans `delay` polls.
 	func deliver(from: int, data: PackedByteArray, mode: int, channel: int, delay: int) -> void:
+		bytes_in += data.size()
 		_inbox.append({"from": from, "data": data, "mode": mode, "channel": channel, "due": _clock + delay + 1})
 
 	func _get_packet_channel() -> int:

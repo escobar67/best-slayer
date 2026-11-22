@@ -18,7 +18,54 @@ const PORT := 24680
 ## par NetSession : tick, submit_input, heroes, hero_in_slot, is_over, leave, abandon, match_ended).
 class FakeServer extends Node:
 	signal match_ended(outcome: int, result: String, reason: String)
+	signal offer_reserved(slot: int, offer_id: int)
 	var tick := 0
+	var phase := 1
+	var kills := 0
+	var offers_by_id := {}
+	var choices: Array = []
+
+	func offer_info(offer_id: int) -> Dictionary:
+		return offers_by_id.get(offer_id, {})
+
+	func request_offer_choice(slot: int, offer_id: int, index: int) -> Dictionary:
+		choices.append([slot, offer_id, index])
+		return {"ok": true, "reason": "", "item": {}}
+
+	func refresh_offer(_slot: int, _offer_id: int) -> Array:
+		return []
+
+	var streak := 0
+	## Héros à terre (forme de MatchServer.downed) et état de chaque emplacement (MatchServer.remote_slot_state).
+	var downs: Array = []
+	var slot_state := {}
+	var rerolls_asked: Array = []
+	var forge_buys: Array = []
+
+	func downed() -> Array:
+		return downs
+
+	func remote_slot_state(slot: int) -> Dictionary:
+		var st: Dictionary = (slot_state.get(slot, {}) as Dictionary).duplicate()
+		var h := hero_in_slot(slot)
+		if h != null and h.has_method("xp_needed"):
+			st.merge({"xp": int(h.get("xp")), "needed": int(h.call("xp_needed")), "level": int(h.get("level"))})
+		return st
+
+	## Relance acceptée : cartes remplacées (la dernière carte change d'identifiant).
+	func request_reroll(slot: int, offer_id: int) -> Dictionary:
+		rerolls_asked.append([slot, offer_id])
+		var info: Dictionary = offers_by_id.get(offer_id, {})
+		if info.is_empty():
+			return {"ok": false, "reason": "unknown_offer", "items": []}
+		var items: Array = (info["items"] as Array).duplicate(true)
+		items[items.size() - 1] = {"id": "carte_relancee"}
+		info["items"] = items
+		return {"ok": true, "reason": "", "items": items}
+
+	func buy_at_forge(action: String, slot: int) -> String:
+		forge_buys.append([slot, action])
+		return ""
 	var inputs := {}
 	var hero_list: Array = []
 	var left: Array[int] = []
@@ -55,9 +102,13 @@ class FakeServer extends Node:
 		left.append(slot)
 
 
-## Héros factice (ce que NetSession et le codec des héros lisent ou écrivent).
+## Héros factice (ce que NetSession, HostReplicator et ReplicaWorld lisent ou écrivent).
 class FakeHero extends Node3D:
+	signal xp_changed(xp: int, needed: int, level: int)
+	const XP_NEEDED := 20
 	var slot := 0
+	var level := 1
+	var xp := 0
 	var hero_id := "fantassin"
 	var health := 100.0
 	var max_health := 100.0
@@ -73,6 +124,105 @@ class FakeHero extends Node3D:
 
 	func apply_replica_state(hp: float, hp_max: float, dead: bool) -> void:
 		replica_states.append([hp, hp_max, dead])
+
+	func add_xp(amount: int) -> void:
+		xp += amount
+		xp_changed.emit(xp, XP_NEEDED, level)
+
+	func xp_needed() -> int:
+		return XP_NEEDED
+
+
+## Ennemi factice de l'hôte (ce que HostReplicator lit) : reconnu par le chemin de sa scène (liste blanche E15).
+class FakeEnemy extends Node3D:
+	signal died(enemy: Node3D)
+	var _fuse_lit := false
+	var max_health := 40.0
+	var health := 40.0
+	var is_dead := false
+	var ai_phase := 1
+	var is_elite := false
+	var affix := ""
+	var affix2 := ""
+	var health_multiplier := 1.0
+
+	func _init(scene_path := "") -> void:
+		scene_file_path = scene_path
+
+
+## Héros minimal accepté par une VRAIE MatchServer (inscription, offres, inventaire) : sans scène ni simulation.
+class OfferHero extends Node3D:
+	signal died(hero: Node3D)
+	var slot := 0
+	var hero_id := "breche"
+	var inventory := {}
+	var picked: Array = []
+	var stat_block: RefCounted = null
+	var _dead := false
+	var xp := 0
+	var level := 1
+	var health := 100.0
+	var max_health := 100.0
+
+	func add_item(item: Dictionary) -> void:
+		var id := str(item.get("id", ""))
+		inventory[id] = int(inventory.get(id, 0)) + 1
+		picked.append(id)
+
+	func stat(_key: String) -> float:
+		return 0.0
+
+	func xp_needed() -> int:
+		return 20
+
+
+## Nœud de physique à la priorité par défaut (comme un héros) : appelle `on_tick` à chaque tick.
+class TickProbe extends Node:
+	var on_tick: Callable
+
+	func _physics_process(_delta: float) -> void:
+		if on_tick.is_valid():
+			on_tick.call()
+
+
+## Boss factice de l'hôte : reconnu comme boss par sa scène (liste blanche E15) ; `act` est appelé dans sa physique,
+## comme un vrai boss qui pose marques et accessoires chez son parent pendant `_physics_process`.
+class FakeBoss extends Node3D:
+	var max_health := 900.0
+	var health := 900.0
+	var is_dead := false
+	var state := 0
+	var _attack := ""
+	var _windup := 0.8
+	var is_elite := false
+	var affix := ""
+	var affix2 := ""
+	var health_multiplier := 1.0
+	var act: Callable
+
+	func _init(scene_path := "") -> void:
+		scene_file_path = scene_path
+
+	func _physics_process(_delta: float) -> void:
+		if act.is_valid():
+			var once := act
+			act = Callable()
+			once.call(self)
+
+
+## Directeur de vagues factice (hôte : vague lue par HostReplicator ; invité : arène passée à NetSession.attach_arena).
+class FakeWaveManager extends Node:
+	signal boss_spawned(boss: Node)
+	signal wave_started(wave: int, total: int)
+	var server: Node
+	## Directeurs d'événements (hôte : les vrais ; invité : le miroir).
+	var events: Node
+	var rift: Node
+	var current_wave := 0
+	var waves_total := 8
+
+	func total_waves() -> int:
+		return waves_total
 
 
 var suite: Node

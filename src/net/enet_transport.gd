@@ -60,6 +60,15 @@ func configure_connection(peer: MultiplayerPeer, peer_id: int, config: Dictionar
 			int(config.get("timeout_max_ms", 8000)))
 
 
+## Octets reçus et envoyés depuis le dernier appel, comptés par ENet (en-têtes RPC et ENet compris, sans UDP/IP).
+func traffic(peer: MultiplayerPeer) -> Dictionary:
+	var enet := peer as ENetMultiplayerPeer
+	if enet == null or enet.host == null:
+		return {}
+	return {"in": enet.host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_DATA),
+		"out": enet.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)}
+
+
 ## Ping et perte des pairs `peer_ids` (multiplayer.get_peers()) : {peer_id: {"rtt_ms": int, "packet_loss": float 0 à 1}}.
 func stats(peer: MultiplayerPeer, peer_ids: Array = []) -> Dictionary:
 	var enet := peer as ENetMultiplayerPeer

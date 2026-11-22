@@ -741,7 +741,7 @@ func _set_availability(button: Button, action: String) -> void:
 	var reason: String = server.forge_refusal(action, _slot())
 	button.disabled = reason != ""
 	var note: Label = _reasons[button]
-	note.text = reason
+	note.text = server.forge_text(reason, action, _slot())   # clé traduite ici (aussi chez un invité réseau)
 	note.visible = button.visible and button.disabled and not reason.is_empty()
 
 
@@ -750,7 +750,7 @@ func _buy(action: String) -> void:
 	_status.text = tr("forge.bought") if action.begins_with(RunForge.TRACK_PREFIX) else tr("forge.mutated")
 	_status.add_theme_color_override("font_color", BETTER if reason == "" else WARN)
 	if reason != "":
-		_status.text = reason
+		_status.text = server.forge_text(reason, action, _slot())
 	var focused := get_viewport().gui_get_focus_owner() as Button
 	if focused == null or focused.disabled or not focused.is_visible_in_tree():
 		_focus_available()

@@ -9,6 +9,8 @@ extends RefCounted
 ## Harnais seulement (builds de debug, `tools/net/run_two.sh`) :
 ##   --quit-after=S             sonde : journal « NETPROBE », quitte S secondes après le départ de la partie
 ##   --net-fake-data-version=N  le bonjour annonce cette data_version (pour voir le refus de l'hôte)
+##   --net-stress=N             hôte : garde N ennemis de charge vivants (mesure du débit à pleine charge)
+##   --net-boss=<id>            hôte : fait venir ce boss 3 s après le départ (réplique du boss et de ses télégraphes)
 ##
 ## Exemple : `godot --path . -- --net=host --expect=1 --bot`, puis `godot --path . -- --net=join:127.0.0.1 --bot`
 
@@ -20,7 +22,7 @@ const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 ## Options lues dans `args` (OS.get_cmdline_user_args()). `net` vide = aucun lancement réseau. Fonction pure.
 static func parse_args(args: PackedStringArray) -> Dictionary:
 	var out := {"net": "", "port": 0, "address": "", "bot": false, "expect": 0, "quit_after": 0.0,
-		"fake_data_version": -1, "mode": "tranche", "hero": ""}
+		"fake_data_version": -1, "mode": "tranche", "hero": "", "stress": 0, "boss": ""}
 	for a in args:
 		if a == "--net=host" or a.begins_with("--net=host:"):
 			out["net"] = "host"
@@ -37,6 +39,11 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 			out["quit_after"] = maxf(float(a.substr(len("--quit-after="))), 0.0)
 		elif a.begins_with("--net-fake-data-version=") and a.substr(len("--net-fake-data-version=")).is_valid_int():
 			out["fake_data_version"] = int(a.substr(len("--net-fake-data-version=")))
+		elif a.begins_with("--net-stress=") and a.substr(len("--net-stress=")).is_valid_int():
+			out["stress"] = clampi(int(a.substr(len("--net-stress="))), 0, 120)
+		elif a.begins_with("--net-boss="):
+			var b := a.substr(len("--net-boss="))
+			out["boss"] = b if b.is_valid_identifier() else ""
 		elif a.begins_with("--mode="):
 			var m := a.substr(len("--mode="))
 			out["mode"] = m if m in ["tranche", "complete"] else "tranche"
@@ -59,7 +66,8 @@ static func start(tree: SceneTree, opts: Dictionary) -> Node:
 		if int(opts.get("fake_data_version", -1)) >= 0:
 			session.set("hello_override", {"data_version": int(opts["fake_data_version"])})
 		if float(opts.get("quit_after", 0.0)) > 0.0:
-			NetProbe.attach(session, float(opts["quit_after"]))
+			var probe := NetProbe.attach(session, float(opts["quit_after"]), int(opts.get("stress", 0)))
+			probe.set("boss_id", str(opts.get("boss", "")))
 	if str(opts["net"]) == "host":
 		session.call("host", int(opts.get("port", 0)), str(settings.get("hero")) if settings != null else "")
 		var expect := int(opts.get("expect", 0))

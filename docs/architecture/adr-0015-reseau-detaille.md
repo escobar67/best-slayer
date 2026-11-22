@@ -178,6 +178,21 @@ rembobinage = `RTT/2 + interp_delay_ms + jitter_buffer_ticks × 16,7 ms`, plafon
 **250 ms en coop PVE** (= l'historique). **Écart signalé** : le GDD `combat-et-degats.md` F10 fixe 150 ms au plus pour le
 PVP au corps à corps, valeur de design maintenue jusqu'à décision de Juan David (décision 6 de `technique.md`).
 
+## Précisions du 2026-11-22 (Réplication E12-E17) — constatées à l'implémentation
+
+- **Horloge d'affichage (E14a, essai du 2026-11-22)** : aucune accélération ni ralenti pour l'interpolation. La moyenne
+  glissante du décalage suit un hôte 5 % plus rapide ou plus lent avec moins de 3 ticks d'écart et ne recule jamais
+  (`tests/unit/net/net_clock_test.gd`). `time_dilation_max` reste réservé à l'avance des entrées (prédiction, J2).
+- **Ordre de simulation chez un HÔTE EN LIGNE** : les boss y passent en fin de tick (priorité de physique 1000, entre
+  deux portes de `HostReplicator`), après MatchServer, les héros, les ennemis et les projectiles. Ce créneau sert à
+  reconnaître ce qu'un boss pose dans l'arène (marques au sol, accessoires, zones) sans toucher au code des boss. Effet
+  de jeu accepté : dans un tick, un boss réagit aux positions de CE tick. Conséquence : **une même graine ne donne plus
+  exactement la même partie en solo (ou coop locale) et en ligne** dès qu'un boss est là ; une partie en ligne reste
+  déterministe pour elle-même (même ordre à chaque tick). Le solo, la coop locale et le test d'or ne changent pas. Ce qu'un boss pose hors de sa physique (`call_deferred`, tween, minuteur) n'est pas répliqué et se
+  compte (`net_stats.decor_outside`, écran F3 et journal).
+- **Effets visuels** : jamais un nœud répliqué (point ADR-0005). Les nœuds de `Fx` sont dans le groupe `fx` et ignorés ;
+  un anneau posé par un boss est rejoué chez l'invité par ses paramètres (`E_FX`).
+
 ## Related
 - design/gdd/gestion-de-partie.md
 - design/gdd/controleur-du-heros.md
