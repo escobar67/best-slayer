@@ -193,11 +193,17 @@ func _ready() -> void:
 	(_resume_button if _resume_button != null else _tutorial_button).grab_focus.call_deferred()
 	# Retour forcé d'une coop en réseau (refus, hôte parti, partie finie) : le message s'affiche à l'arrivée
 	var notice := NetSession.take_notice()
+	var session := NetSession.find(get_tree())
 	if not notice.is_empty():
 		_main_box.visible = false
 		_net_panel.call("show_notice", notice)
-	# Lancement par la ligne de commande (`-- --net=host`, `-- --net=join:IP`, `--bot`) : seulement dans le jeu
-	if get_tree().current_scene == self:
+	elif session != null and bool(session.call("is_in_lobby")):
+		# « Rejouer ensemble » après une partie en ligne : la session est restée ouverte, son salon s'ouvre ici
+		_main_box.visible = false
+		_net_panel.call("open_lobby", session)
+	# Lancement par la ligne de commande (`-- --net=host`, `-- --net=join:IP`, `--bot`) : seulement dans le jeu, et pas au
+	# retour d'une partie en ligne (session restée ouverte : son salon vient d'être rouvert)
+	if get_tree().current_scene == self and (session == null or not bool(session.call("is_online"))):
 		_launch_from_command_line.call_deferred()
 
 

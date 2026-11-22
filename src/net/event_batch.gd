@@ -30,7 +30,9 @@ const E_LOOT := 6
 const E_HERO := 7
 ## [E_BOSS, id, état, attaque, durée de préparation]
 const E_BOSS := 8
-## [E_STATUS, tick, phase, vague, vagues au total, éliminations, série]
+## [E_STATUS, tick, phase, vague, vagues au total, éliminations, série, secondes avant la vague suivante (−1 hors pause),
+## emplacements que la pause attend (bits 1 << emplacement), surplus de pause à plusieurs en s (horloge de rythme,
+## MatchServer.break_bonus_ticks)] (protocole 4 : pause à plusieurs)
 const E_STATUS := 9
 ## [E_DECO, id, description (WorldProps.describe), transformation globale, visible] : marque au sol ou accessoire de boss.
 const E_DECO := 10
@@ -154,8 +156,8 @@ static func valid(e: Variant) -> bool:
 		E_BOSS:
 			return a.size() == 5 and a[1] is int and a[2] is int and a[3] is String and (a[4] is float or a[4] is int)
 		E_STATUS:
-			return a.size() == 7 and a[1] is int and a[2] is int and a[3] is int and a[4] is int and a[5] is int \
-				and a[6] is int
+			return a.size() == 10 and a[1] is int and a[2] is int and a[3] is int and a[4] is int and a[5] is int \
+				and a[6] is int and a[7] is int and a[8] is int and a[9] is int
 		E_DECO:
 			return a.size() == 5 and a[1] is int and WorldProps.valid_desc(a[2]) and a[3] is Transform3D and a[4] is bool
 		E_XF:

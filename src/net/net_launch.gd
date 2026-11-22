@@ -15,6 +15,8 @@ extends RefCounted
 ##   --net-loss=P               perte simulée : part P (0 à 0,5) des messages non fiables reçus jetée
 ##   --net-burst[=MIN-MAX]      ces pertes arrivent en rafales de MIN à MAX messages (3-8 par défaut, Gilbert-Elliott)
 ##   --net-cut=T:D              invité : coupe sa liaison T s après le départ, pendant D s, puis revient (reconnexion E26)
+##   --net-replay=S             « Rejouer ensemble » : S s après le départ, l'hôte perd la partie ; chacun appuie sur
+##                              « Rejouer », se retrouve au salon, l'invité se remet prêt, l'hôte relance une seconde partie
 ##
 ## Exemple : `godot --path . -- --net=host --expect=1 --bot`, puis `godot --path . -- --net=join:127.0.0.1 --bot`
 
@@ -27,7 +29,7 @@ const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 static func parse_args(args: PackedStringArray) -> Dictionary:
 	var out := {"net": "", "port": 0, "address": "", "bot": false, "expect": 0, "quit_after": 0.0,
 		"fake_data_version": -1, "mode": "tranche", "hero": "", "stress": 0, "boss": "", "lag_ms": 0, "loss": 0.0,
-		"burst": false, "burst_min": 3, "burst_max": 8, "cut_at": 0.0, "cut_for": 0.0}
+		"burst": false, "burst_min": 3, "burst_max": 8, "cut_at": 0.0, "cut_for": 0.0, "replay_after": 0.0}
 	for a in args:
 		if a == "--net=host" or a.begins_with("--net=host:"):
 			out["net"] = "host"
@@ -64,6 +66,8 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 			if cut.size() == 2 and cut[0].is_valid_float() and cut[1].is_valid_float():
 				out["cut_at"] = clampf(float(cut[0]), 0.0, 3600.0)
 				out["cut_for"] = clampf(float(cut[1]), 0.0, 120.0)
+		elif a.begins_with("--net-replay=") and a.substr(len("--net-replay=")).is_valid_float():
+			out["replay_after"] = clampf(float(a.substr(len("--net-replay="))), 0.0, 3600.0)
 		elif a.begins_with("--mode="):
 			var m := a.substr(len("--mode="))
 			out["mode"] = m if m in ["tranche", "complete"] else "tranche"
@@ -95,15 +99,18 @@ static func start(tree: SceneTree, opts: Dictionary) -> Node:
 			probe.set("boss_id", str(opts.get("boss", "")))
 			probe.set("cut_at", float(opts.get("cut_at", 0.0)))
 			probe.set("cut_for", float(opts.get("cut_for", 0.0)))
+			probe.set("replay_after", float(opts.get("replay_after", 0.0)))
 	if str(opts["net"]) == "host":
 		session.call("host", int(opts.get("port", 0)), str(settings.get("hero")) if settings != null else "")
 		var expect := int(opts.get("expect", 0))
 		if expect > 0:
 			var mode := str(opts.get("mode", "tranche"))
 			var difficulty := str(settings.get("difficulty")) if settings != null else "normal"
+			var started := [false]   # la PREMIÈRE partie seulement (après elle, le salon gardé attend « prêt »)
 			session.connect("lobby_changed", func() -> void:
-				if int(session.get("state")) == NetSession.State.HOSTING \
+				if not started[0] and int(session.get("state")) == NetSession.State.HOSTING \
 						and (session.call("lobby_players") as Array).size() >= expect + 1:
+					started[0] = true
 					session.call("start_match", mode, difficulty))
 	else:
 		session.call("join", str(opts.get("address", "")))

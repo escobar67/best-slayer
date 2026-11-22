@@ -35,6 +35,8 @@ extends Node
 ##   HOSTING  hôte : salon ouvert, invités acceptés ;            JOINING  invité : connexion et poignée de main ;
 ##   LOBBY    invité : accepté, attend le lancement ;            LOADING  préparation (réglages envoyés / arène qui charge) ;
 ##   RUNNING  partie en cours.
+## Fin normale d'une partie (victoire, défaite ; retour du premier test entre amis, 2026-11-22) : RUNNING → HOSTING
+## (hôte) ou LOBBY (invité), la session reste ouverte ; « Rejouer ensemble » ramène chacun au salon, à l'accueil.
 ##
 ## Exemple (hôte) :  var s := NetSession.ensure(get_tree()); s.host(); …; s.start_match("tranche", "normal")
 ## Exemple (invité) : NetSession.ensure(get_tree()).join("192.168.1.20")
@@ -86,8 +88,10 @@ const TRANSITIONS := {
 	State.JOINING: [State.LOBBY, State.OFFLINE],
 	State.LOBBY: [State.LOADING, State.OFFLINE],
 	State.LOADING: [State.RUNNING, State.OFFLINE],
-	State.RUNNING: [State.OFFLINE],
+	State.RUNNING: [State.OFFLINE, State.HOSTING, State.LOBBY],
 }
+## Résultats d'une fin de partie après laquelle la session reste ouverte (retour au salon) ; un abandon la ferme.
+const LOBBY_RESULTS: Array[String] = ["won", "lost"]
 
 signal state_changed(state: int)
 ## Hôte et invité : la liste des joueurs du salon a changé (`lobby_players()`).
@@ -231,6 +235,12 @@ var _cold_rejoin := false
 var _ticket_next_ms := 0
 ## Invité : partie (identifiant du profil, `ProfileService.multi_id`) notée dans le billet de retour lu à `join`.
 var _ticket_match := ""
+## Partie en ligne finie, salon gardé (`_back_to_lobby`) : le prochain changement de scène doit mener à l'accueil (le
+## salon s'y rouvre, « Rejouer ensemble ») ; toute autre scène (hub) ferme la session.
+var _post_match := false
+## Invité : liaison revenue APRÈS la fin de la partie (l'hôte, retourné au salon, l'accueille comme un nouveau venu) :
+## à l'entrée, ce poste rejoint le salon au lieu d'attendre une reprise de partie.
+var _lobby_after_cut := false
 ## Hôte : marques de Rouille déjà envoyées à chaque invité Fantassin (emplacement → `MarkMirror.collect`).
 var _marks_sent := {}
 var _mark_paths := {}
@@ -564,10 +574,24 @@ func _reset() -> void:
 	public_address = ""
 	nat_status = ""
 	_pending_heroes = {}
+	_join_text = ""
+	_host_info_cache = {}
+	_refused_peers = {}
+	_auth_counts = {}
+	_post_match = false
+	_clear_match()
+	_lag_queue = []
+	_loss = null
+	_rate = {}
+
+
+## Oublie tout ce qui tient à la partie (démarrage, réplication, reconnexion, prédiction, journal) ; la session, ses
+## joueurs et le salon restent (`_back_to_lobby`, et `_reset` qui ferme le reste).
+func _clear_match() -> void:
 	_my_choice = {}
+	_lobby_after_cut = false
 	_noted_run = {}
 	_guest_server = null
-	_join_text = ""
 	_reconnecting = false
 	_awaiting_resume = false
 	_rejoin_peers = {}
@@ -586,9 +610,6 @@ func _reset() -> void:
 	_ready_slots = {}
 	_ready_deadlines = {}
 	_ready_hard_deadline_ms = 0
-	_host_info_cache = {}
-	_refused_peers = {}
-	_auth_counts = {}
 	_loading_path = ""
 	_host_launched = false
 	_expect_arena = false
@@ -609,9 +630,56 @@ func _reset() -> void:
 	_local_hero = null
 	_depth = {}
 	_holds = {}
-	_lag_queue = []
-	_loss = null
-	_rate = {}
+
+
+## Fin normale d'une partie en ligne (`LOBBY_RESULTS` ; retour du premier test entre amis, 2026-11-22) : la session reste
+## ouverte et revient au salon (hôte : HOSTING, ouvert aux nouveaux venus ; invité : LOBBY), l'écran de fin reste
+## affiché. Hôte : le salon garde les joueurs encore connectés avec le héros qu'ils jouaient, personne n'est prêt ; un
+## invité coupé (délai de grâce) perd sa place. Invité : plus de billet de retour (rien à rejoindre). « Rejouer
+## ensemble » mène à l'accueil, où le salon se rouvre ; toute autre scène ferme la session (`_on_scene_changed`).
+func _back_to_lobby() -> void:
+	if role == "host" and registry != null:
+		var played := {}
+		for p: Dictionary in setup.get("players", []):
+			played[int(p["slot"])] = str(p["hero_id"])
+		var peers := multiplayer.get_peers()
+		for slot: int in registry.call("slots"):
+			if slot == SlotRegistry.HOST_SLOT:
+				continue
+			if bool(registry.call("is_absent", slot)) or not peers.has(int(registry.call("peer_of", slot))):
+				registry.call("release", slot)   # coupé pendant la partie (délai de grâce) : sa place se libère
+				peer_left.emit(slot, "disconnected")
+		var next := {}
+		for slot: int in registry.call("slots"):
+			next[slot] = {"hero_id": str(played.get(slot, (lobby.get(slot, {}) as Dictionary).get("hero_id", "fantassin")))}
+		lobby = next
+		lobby_ready = {}
+		_pending_heroes = {}
+		(multiplayer as SceneMultiplayer).refuse_new_connections = false
+	elif role == "guest":
+		RejoinTicket.clear(rejoin_ticket_path)
+	_clear_match()
+	if role == "host" and registry != null:
+		for slot: int in registry.call("guest_slots"):
+			_receivers[slot] = _new_receiver()   # tampon d'entrées neuf : la prochaine partie recommence ses ticks
+	_post_match = true
+	_set_state(State.HOSTING if role == "host" else State.LOBBY)
+	if role == "host":
+		_broadcast_lobby()
+	else:
+		lobby_changed.emit()
+
+
+## Hôte : tampon d'entrées neuf pour un invité (accepté, revenu, ou nouvelle partie depuis le salon gardé).
+func _new_receiver() -> RefCounted:
+	var rx := InputChannel.Receiver.new()
+	rx.buffer_ticks = int(config.get("jitter_buffer_ticks", 3))
+	return rx
+
+
+## Vrai au salon d'une session ouverte (hôte : HOSTING ; invité accepté : LOBBY), par exemple de retour après une partie.
+func is_in_lobby() -> bool:
+	return (role == "host" and state == State.HOSTING) or (role == "guest" and state == State.LOBBY)
 
 
 func _set_state(next: State) -> void:
@@ -670,12 +738,29 @@ func _poll_loading(now: int) -> void:
 
 
 ## Hors de l'arène alors qu'une partie réseau était chargée (abandon, retour au hub ou à l'accueil) : la session se ferme.
+## Après une partie finie (`_post_match`) : l'accueil rouvre le salon et la garde ; toute autre scène la ferme.
 func _on_scene_changed() -> void:
-	if not _expect_arena or state == State.OFFLINE:
+	if state == State.OFFLINE:
 		return
 	var scene := get_tree().current_scene
-	if scene == null or scene.scene_file_path != ARENA:
-		leave()
+	match scene_change_action(_post_match, _expect_arena, scene.scene_file_path if scene != null else ""):
+		"lobby":
+			_post_match = false   # « Rejouer ensemble » : le salon s'ouvre à l'accueil
+		"leave":
+			leave()
+
+
+## Que faire quand la scène devient `scene_path` (pur) : "lobby" (partie finie, `post_match`, arrivée à l'accueil : la
+## session reste, son salon s'ouvre), "leave" (fermer la session : hors de l'arène d'une partie en cours, ou partie finie
+## et autre scène que l'accueil, comme le hub), "" (rien : arène de la partie, ou session sans partie).
+static func scene_change_action(post_match: bool, expect_arena: bool, scene_path: String) -> String:
+	if post_match:
+		if scene_path == MENU:
+			return "lobby"
+		return "" if scene_path == ARENA else "leave"
+	if expect_arena and scene_path != ARENA:
+		return "leave"
+	return ""
 
 
 # --- Poignée de main ------------------------------------------------------------------------------
@@ -752,9 +837,7 @@ func _host_auth(id: int, data: PackedByteArray) -> void:
 		_refuse(id, verdict)
 		return
 	_pending_heroes[slot] = Roster.valid_id(str(hello.get("hero_id", "")))
-	var rx := InputChannel.Receiver.new()
-	rx.buffer_ticks = int(config.get("jitter_buffer_ticks", 3))
-	_receivers[slot] = rx
+	_receivers[slot] = _new_receiver()
 	var mp := multiplayer as SceneMultiplayer
 	mp.send_auth(id, Handshake.encode_accept(slot, registry.call("secret_for", slot)))
 	mp.complete_auth(id)
@@ -784,9 +867,15 @@ func _guest_auth(data: PackedByteArray) -> void:
 		refused.emit(str(reply["code"]), str(reply["guest"]), str(reply["host"]))
 		_drop_to_menu("refused", [str(reply["code"]), str(reply["guest"]), str(reply["host"])])
 		return
-	if _reconnecting and int(reply["slot"]) != my_slot:
-		_give_up_reconnect()
-		return
+	if _reconnecting and (int(reply["slot"]) != my_slot or Array(reply["secret"]) != Array(my_secret)):
+		# Coupé juste avant la fin de la partie : l'hôte, revenu au salon (« Rejouer ensemble »), l'accueille comme un
+		# nouveau venu (nouveau secret). Ce poste rejoint donc le salon ; la partie manquée compte comme une défaite
+		# avec les gains de la dernière vague notée (comme un hôte parti, E27).
+		_reconnecting = false
+		_awaiting_resume = false
+		reconnect_changed.emit(false)
+		_record_guest("lost", {})
+		_lobby_after_cut = true
 	if _cold_rejoin and (int(reply["slot"]) != my_slot or Array(reply["secret"]) != Array(my_secret)):
 		_cold_rejoin = false   # l'hôte est au salon d'une nouvelle partie : billet périmé, entrée normale
 		RejoinTicket.clear(rejoin_ticket_path)
@@ -836,6 +925,9 @@ func _on_peer_connected(id: int) -> void:
 	elif role == "guest" and id == 1 and _reconnecting:
 		_reconnecting = false
 		_awaiting_resume = true   # l'image complète de l'hôte arrive (_rpc_resume)
+	elif role == "guest" and id == 1 and _lobby_after_cut:
+		_back_to_lobby()   # partie finie pendant la coupure : au salon, à l'accueil
+		_load(MENU)
 	elif role == "guest" and id == 1 and state == State.JOINING:
 		_set_state(State.LOBBY)
 		accepted.emit(my_slot)
@@ -857,6 +949,9 @@ func _on_peer_disconnected(id: int) -> void:
 		_cold_slots.erase(slot)
 		_marks_sent.erase(slot)
 		_set_absent(slot, true)   # ADR-0015 §10 : immobile ET invulnérable pendant le délai de grâce
+		if is_instance_valid(match_server) and match_server.has_method("set_forge_open"):
+			match_server.call("set_offer_open", slot, false)   # écrans de l'invité coupé : fermés (pause non retenue)
+			match_server.call("set_forge_open", slot, false)
 		(multiplayer as SceneMultiplayer).refuse_new_connections = false   # seul un retour avec secret sera admis
 		peer_left.emit(slot, "disconnected")
 		return
@@ -966,9 +1061,7 @@ func _give_up_reconnect() -> void:
 ## son état (portefeuille, relances, forge, niveau) et ses offres en attente renvoyés.
 func _resume_guest(pid: int, slot: int) -> void:
 	_rejoin_peers.erase(pid)
-	var rx := InputChannel.Receiver.new()
-	rx.buffer_ticks = int(config.get("jitter_buffer_ticks", 3))
-	_receivers[slot] = rx
+	_receivers[slot] = _new_receiver()
 	_holds.erase(slot)
 	_depth.erase(slot)
 	_set_absent(slot, false)
@@ -1271,6 +1364,7 @@ func _broadcast_lobby() -> void:
 func start_match(mode: String, difficulty: String, seed_value := 0) -> Error:
 	if role != "host" or state != State.HOSTING:
 		return ERR_UNAVAILABLE
+	_post_match = false
 	(multiplayer as SceneMultiplayer).refuse_new_connections = true
 	# Un invité accepté mais pas encore entré au salon (admission en cours) ne fera pas partie de cette partie
 	for slot: int in registry.call("guest_slots"):
@@ -1530,7 +1624,10 @@ func _on_match_ended(outcome: int, result: String, reason: String) -> void:
 			var run: Dictionary = match_server.call("meta_run", slot) if is_instance_valid(match_server) \
 				and match_server.has_method("meta_run") else {}
 			_rpc_ended.rpc_id(pid, {"outcome": outcome, "result": result, "reason": reason, "run": run})
-	leave()   # la partie réseau est finie : « Rejouer » ramène à l'accueil
+	if LOBBY_RESULTS.has(result):
+		_back_to_lobby()   # « Rejouer ensemble » : même salon, mêmes joueurs (retour du test du 2026-11-22)
+	else:
+		leave()   # abandon de l'hôte : la session se ferme
 
 
 # --- Boucle à tick fixe ---------------------------------------------------------------------------
@@ -1828,6 +1925,7 @@ func _rpc_setup(data: Dictionary) -> void:
 		_drop_to_menu("bad_setup")
 		return
 	setup = parsed
+	_post_match = false
 	transport.call("configure_connection", _peer, 1, config, true)   # l'hôte et ce poste vont se figer en chargeant
 	_apply_settings(parsed["players"], my_slot, "off")   # l'invité ne tire pas de mutateurs (flux de l'hôte)
 	Rng.begin_match(int(parsed["seed"]))   # graine seulement : aucun flux de gameplay n'est tiré ici (ADR-0007)
@@ -2072,6 +2170,9 @@ func _rpc_request(kind: String, args: Dictionary) -> void:
 		_answer(slot, id, "reroll", bool(rolled.get("ok", false)), str(rolled.get("reason", "")), -1)
 	elif kind == "merchant_buy" and args.get("index") is int and args.get("item") is String:
 		_guest_buy(slot, int(args["index"]), str(args["item"]))
+	elif (kind == "offer_shown" or kind == "forge_shown") and args.get("on") is bool:
+		# Offre ou forge ouverte chez l'invité : la pause entre les vagues l'attend (MatchServer.break_busy_slots)
+		match_server.call("set_offer_open" if kind == "offer_shown" else "set_forge_open", slot, bool(args["on"]))
 	elif kind == "forge_buy" and args.get("action") is String and (args["action"] as String).length() <= 64:
 		match_server.call("buy_at_forge", str(args["action"]), slot)   # validé et payé pour CET emplacement
 		_slot_states.erase(slot)
@@ -2172,7 +2273,8 @@ func _rpc_closed(code: String) -> void:
 		_drop_to_menu(code)
 
 
-## Hôte → invité : fin de partie. L'écran de fin s'affiche chez l'invité (E16b) ; « Rejouer » y ramène à l'accueil.
+## Hôte → invité : fin de partie. L'écran de fin s'affiche chez l'invité (E16b). Victoire ou défaite : la session revient
+## au salon (« Rejouer ensemble », `_back_to_lobby`) ; abandon de l'hôte : elle se ferme.
 @rpc("authority", "call_remote", "reliable")
 func _rpc_ended(info: Dictionary) -> void:
 	if role != "guest":
@@ -2192,8 +2294,11 @@ func _rpc_ended(info: Dictionary) -> void:
 	_record_guest("lost" if result == "abandoned" else result, info.get("run") if info.get("run") is Dictionary else {})
 	_world.call("end", int(info["outcome"]), result, str(info.get("reason", "")))
 	notice = {}
-	_expect_arena = false   # l'écran de fin reste : la session se ferme sans changer de scène
-	leave()
+	_expect_arena = false   # l'écran de fin reste, sans changer de scène
+	if LOBBY_RESULTS.has(result) and state == State.RUNNING and not cold:
+		_back_to_lobby()
+	else:
+		leave()   # abandon de l'hôte, ou fin pendant le rechargement après un redémarrage : la session se ferme
 
 
 ## Invité : demande d'un joueur de ce poste à l'hôte (MatchServer.remote > send_request).

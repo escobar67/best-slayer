@@ -905,7 +905,9 @@
 			1.0,
 			0.25,
 			0.0
-		]
+		],
+		"_doc_test_track": "Musique de test d'une build pour amis (retour du test du 2026-11-22) : un MP3 de ce nom posé à côté de l'exécutable remplace toute la musique adaptative, en boucle, comme assets/audio/music/_local/override.mp3 dans l'éditeur. tools/release/build_alpha.sh --musique-test l'ajoute au zip ; jamais dans le pck, jamais dans Git, jamais dans une build publique (morceau sous droits). Vide : aucune musique de test cherchée.",
+		"test_track_file": "musique-test.mp3"
 	},
 	"duck_db": -4.0,
 	"duck_hold_s": 1.0

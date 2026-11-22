@@ -235,7 +235,7 @@ func test_guest_hud_follows_the_host_wave_and_kills() -> void:
 	await _load()
 	var hud := arena.get_node("HUD")
 	# Act : vague 3 sur 8, 17 éliminations, combat
-	await _send([[EventBatch.E_STATUS, tick + PERIOD, 1, 3, 8, 17, 0]])
+	await _send([[EventBatch.E_STATUS, tick + PERIOD, 1, 3, 8, 17, 0, -1, 0, 0]])
 	# Assert
 	assert_str((hud.get("kills_label") as Label).text).is_equal(HudModel.kills_text(17))
 	assert_str((hud.get("wave_label") as Label).text).is_equal(HudModel.wave_text(3, 8))
@@ -252,8 +252,12 @@ func test_end_of_match_opens_the_end_screen_on_the_guest() -> void:
 	await get_tree().process_frame
 	# Assert
 	assert_int(int(server.get("outcome"))).is_equal(MatchMath.Outcome.DEFEAT)
-	assert_object(arena.get_node("HUD").get("end_screen")).is_not_null()
+	var screen: Node = arena.get_node("HUD").get("end_screen")
+	assert_object(screen).is_not_null()
 	assert_bool(server.has_meta(&"online_match")).is_true()
+	# Partie en ligne : « Rejouer ensemble » (retour au salon) et le hub qui quitte le salon (test du 2026-11-22)
+	assert_str((screen.get("replay_button") as Button).text).is_equal(tr("end.replay_together"))
+	assert_str((screen.get("hub_button") as Button).text).is_equal(tr("end.leave_to_hub"))
 	assert_array(catcher.errors).is_empty()
 
 
@@ -302,7 +306,7 @@ func test_guest_arena_replays_sixty_seconds_of_host_world_without_error() -> voi
 					list.erase(pair)
 					host.erase(int(pair[0]))
 		if step % 10 == 0:
-			events.append([EventBatch.E_STATUS, tick + PERIOD, 1, 1 + step / 240, 8, next_id - 100, step % 9])
+			events.append([EventBatch.E_STATUS, tick + PERIOD, 1, 1 + step / 240, 8, next_id - 100, step % 9, -1, 0, 0])
 		await _send(events, hits, (tick + PERIOD) % 60 == 0)
 		shown_max = maxi(shown_max, int(world.call("replica_count")))
 	# Assert

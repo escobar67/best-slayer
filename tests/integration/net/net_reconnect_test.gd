@@ -205,3 +205,28 @@ func test_return_after_the_grace_delay_ends_the_guest_match_with_its_gains() -> 
 	assert_str(str((prof.get("records") as Array)[0][0])).is_equal("lost")
 	assert_str(str(NetSession.notice.get("code"))).is_equal("host_left")
 	assert_array(fx.get("loaded")["Guest"]).contains([NetSession.MENU])
+
+
+## « Rejouer ensemble » (retour du test du 2026-11-22, relecture) : un invité coupé juste avant la fin de la partie revient
+## quand l'hôte est déjà au salon. L'hôte l'accueille comme un nouveau venu (nouveau secret) : l'invité rejoint ce salon,
+## à l'accueil, au lieu d'attendre une reprise qui ne viendra jamais ; sa partie compte une défaite (gains gardés).
+func test_guest_cut_at_the_match_end_comes_back_into_the_kept_lobby() -> void:
+	# Arrange : coupure de l'invité ; l'hôte la voit
+	assert_bool(await _start({}, {"reconnect_retry_s": 0.1})).is_true()
+	var old_secret: PackedByteArray = guest.get("my_secret")
+	guest.call("simulate_cut", 0.5)
+	await fx.call("wait_until", func() -> bool: return bool(host.get("registry").call("is_absent", GUEST_SLOT)))
+	# Act : la partie finit pendant la coupure (l'hôte revient au salon), puis l'invité revient
+	server.emit_signal("match_ended", 2, "lost", "team_wiped")
+	var in_lobby: bool = await fx.call("wait_until", func() -> bool:
+		return bool(guest.call("is_in_lobby")) and (host.call("lobby_players") as Array).size() == 2, 300)
+	# Assert
+	assert_bool(in_lobby).is_true()
+	assert_bool(bool(guest.call("is_reconnecting"))).is_false()
+	assert_int(int(host.get("state"))).is_equal(NetSession.State.HOSTING)
+	assert_bool(Array(guest.get("my_secret")) != Array(old_secret)).is_true()   # admis comme un nouveau venu
+	assert_array(fx.get("loaded")["Guest"]).contains([NetSession.MENU])   # l'accueil, où le salon s'ouvre
+	var records: Array = (guest.get("profile_sink") as RefCounted).get("records")
+	assert_int(records.size()).is_equal(1)
+	assert_str(str(records[0][0])).is_equal("lost")
+	assert_array(catcher.errors).is_empty()

@@ -8,6 +8,11 @@
 	"spawn_clearance_height": 1.8,
 	"wave_duration": 65.0,
 	"break_time": 6.0,
+	"coop_break": {
+		"_doc": "Pause entre les vagues à plusieurs (retour du premier test entre amis, 2026-11-22 : 6 s trop court pour les offres et la forge, rien ne se met en pause en coop). Au moins base s ; ensuite, tant qu'un joueur vivant a sa forge, l'étal du Marchand ou son offre ouvert (MatchServer.break_busy_slots), la pause l'attend, jusqu'à hold_max s depuis son début. Une Faille ouverte l'allonge à rift.decision_time comme en solo. Le temps passé au-delà de break_time (pause du solo) est retiré de l'horloge de rythme (MatchServer.pace_clock) : boss à l'heure, enrage, limite de temps, ennemis vivants et valeur de l'XP suivent le rythme du solo. Solo : break_time seul (la forge et l'offre y mettent le jeu en pause). Plages sûres : base 8 à 20, hold_max 20 à 60 (au-delà, un joueur absent bloque l'équipe trop longtemps).",
+		"base": 12.0,
+		"hold_max": 45.0
+	},
 	"rift": {
 		"_doc": "La Faille (GDD Événements aléatoires, section La Faille) : au début d'une pause, à partir de from_wave, chance (flux rift), garantie après pity pauses sans Faille ; jamais avant un boss ni deux pauses de suite ; au plus max_per_match. Pause allongée à decision_time s quand une Faille est ouverte. Vague de Faille : budget ×budget_mult, PV ×health_mult, dégâts ×damage_mult, Élites +elite_bonus. Récompense par héros vivant : reward (monnaies) + offre au moins reward_min_rarity.",
 		"modes": ["complete", "tranche"],

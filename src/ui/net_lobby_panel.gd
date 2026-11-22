@@ -26,6 +26,8 @@ var session: Node
 var view := ""
 ## Adresses de ce PC (IP.get_local_addresses() à l'ouverture du salon de l'hôte ; un test ou une capture peut les poser).
 var local_addresses: Array = []
+## Salon rouvert après une partie en ligne (`open_lobby`) : l'hôte voit aussi le message de retour.
+var _back_in_lobby := false
 var _title: Label
 var _status: Label
 var _share: Label
@@ -95,6 +97,7 @@ func _ready() -> void:
 func open_host(mode: String = "tranche") -> void:
 	_bind(NetSession.ensure(get_tree()))
 	view = "host"
+	_back_in_lobby = false
 	if local_addresses.is_empty():
 		local_addresses = Array(IP.get_local_addresses())
 	if not bool(session.call("is_online")):
@@ -106,9 +109,24 @@ func open_host(mode: String = "tranche") -> void:
 	_start_button.grab_focus.call_deferred()
 
 
+## Rouvre le salon de la session `s`, restée ouverte après une partie en ligne (« Rejouer ensemble », retour du test du
+## 2026-11-22) : mêmes joueurs, chacun se remet prêt ; l'hôte garde son mode et sa difficulté.
+func open_lobby(s: Node) -> void:
+	_bind(s)
+	view = "host" if bool(s.call("is_host")) else "join"
+	_back_in_lobby = true
+	if view == "host" and local_addresses.is_empty():
+		local_addresses = Array(IP.get_local_addresses())
+	_status.text = tr("net.status.back_in_lobby")
+	_refresh()
+	visible = true
+	(_start_button if view == "host" else _ready_button).grab_focus.call_deferred()
+
+
 ## Ouvre l'écran « Rejoindre » (adresse de l'hôte).
 func open_join() -> void:
 	view = "join"
+	_back_in_lobby = false
 	_status.text = ""
 	_refresh()
 	visible = true
@@ -162,6 +180,7 @@ static func share_text(addresses: Array, port: int, public: String, translate: C
 
 ## Ferme le panneau ; quitte la session si elle n'a pas encore lancé de partie.
 func cancel() -> void:
+	_back_in_lobby = false
 	if session != null and is_instance_valid(session) and bool(session.call("is_online")):
 		session.call("leave")
 	visible = false
@@ -334,6 +353,8 @@ func _refresh() -> void:
 			_status.text = tr("net.status.host_failed")
 		elif st == NetSession.State.HOSTING:
 			_status.text = tr("net.host_info").format({"port": int((session.get("config") as Dictionary).get("port", 0))})
+			if _back_in_lobby:
+				_status.text = tr("net.status.back_in_lobby") + "\n" + _status.text
 		elif st == NetSession.State.LOADING:
 			_status.text = tr("net.status.loading")
 	elif view == "join" and online and st == NetSession.State.LOADING:

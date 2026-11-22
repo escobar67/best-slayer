@@ -47,7 +47,8 @@ func test_well_formed_events_are_valid() -> void:
 	assert_bool(EventBatch.valid([EventBatch.E_LOOT, 11, Vector3.ZERO, "ferraille", 2, 1])).is_true()
 	assert_bool(EventBatch.valid([EventBatch.E_HERO, 2, EventBatch.HERO_DASH, 0])).is_true()
 	assert_bool(EventBatch.valid([EventBatch.E_BOSS, 4, 2, "charge", 0.8])).is_true()
-	assert_bool(EventBatch.valid([EventBatch.E_STATUS, 600, 1, 2, 10, 33, 4])).is_true()
+	assert_bool(EventBatch.valid([EventBatch.E_STATUS, 600, 1, 2, 10, 33, 4, 7, 4, 12])).is_true()
+	assert_bool(EventBatch.valid([EventBatch.E_STATUS, 600, 1, 2, 10, 33, 4])).is_false()   # protocole 3 : refusé
 
 
 func test_malformed_events_and_unknown_scenes_are_refused() -> void:

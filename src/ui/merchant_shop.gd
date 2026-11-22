@@ -104,6 +104,8 @@ func open() -> void:
 	if server != null and not get_tree().paused:
 		server.call("set_paused", true)
 		_paused_by_shop = get_tree().paused
+	if server != null and server.has_method("set_forge_open"):
+		server.call("set_forge_open", _slot(), true)   # à plusieurs, la pause entre les vagues attend ce joueur
 	if _held_input == null:
 		_held_input = LocalInput.hold(Feedback.local_hero_near(self))
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -124,6 +126,9 @@ func _close() -> void:
 		else:
 			get_tree().paused = false
 	_paused_by_shop = false
+	var shop_server: Node = wave_manager.get("server") if wave_manager else null
+	if shop_server != null and shop_server.has_method("set_forge_open"):
+		shop_server.call("set_forge_open", _slot(), false)
 	LocalInput.release(_held_input)
 	_held_input = null
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

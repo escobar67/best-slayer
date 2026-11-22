@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-22 nuit (Claude, branche `claude/2026-11-22-coop-retours-test`) : **retours du premier test entre amis**
+  (alpha 0.2.0 **build 4**, données v41, **protocole réseau 4**). 1) **Pause entre les vagues en coop** :
+  12 s au moins (`arena_waves.json > coop_break`), puis elle attend tout joueur vivant qui a sa forge, l'étal du
+  Marchand ou une offre ouverte (45 s au plus) ; HUD « Vague suivante dans 8 s » / « on attend J2 » (invité compris) ;
+  le surplus sort de l'horloge de rythme `MatchServer.pace_clock` (boss à l'heure, enrage, limite de temps, ennemis
+  vivants, XP, réapparition gardent le rythme du solo). 2) **Rejouer ensemble** : après une victoire ou une défaite en
+  ligne, la session reste ouverte et revient au salon (`NetSession._back_to_lobby`) ; « Rejouer ensemble » mène à
+  l'accueil où le salon se rouvre, « Quitter vers le hub » le quitte. Le harnais à deux processus
+  (`tools/net/run_two.sh replay 15`, nouveau) a trouvé un bug que les tests en mémoire ne voyaient pas : seconde partie
+  sans tampon d'entrées pour l'invité (corrigé, test vu échouer). 3) **Musique de test** : `musique-test.mp3` à côté de
+  l'exe (`build_alpha.sh --musique-test`, zips suffixés `-musique-test`, jamais dans le pck ni dans Git ;
+  `publish_itch.sh` refuse ces zips sans `--avec-musique-test`). Relecture indépendante : 1 bloquant (captures), 2 élevés
+  (invité coupé à la fin de partie, nom du zip de test) et 6 moyens traités. Captures
+  `production/qa/evidence/coop-pause-attente-2026-11-22.png`, `fin-rejouer-ensemble-…`, `salon-retour-…`.
 - 2026-11-22 soir, fin (Claude, branche `claude/2026-11-22-coop-audit`) : **audit de parties coop complètes**
   (`tools/qa/audit_coop.gd`, 2 à 4 héros bots, mode tranche, normal) : 0 erreur du moteur sur 8 vagues à 4 joueurs.
   **Bug trouvé et corrigé** : les éliminations n'étaient jamais créditées au joueur (l'ennemi quitte le groupe

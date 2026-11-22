@@ -268,3 +268,48 @@ func test_guest_lobby_shows_hero_ready_and_the_host_options() -> void:
 	assert_str((panel.find_child("Player2", true, false) as Label).text).contains(tr("net.lobby.you"))
 	session.set("state", NetSession.State.OFFLINE)
 	session.set("role", "")
+
+
+## « Rejouer ensemble » (retour du premier test entre amis, 2026-11-22) : de retour à l'accueil avec une session restée
+## ouverte, l'hôte retrouve son salon (mêmes joueurs, message de retour) sans repasser par « Héberger une coop ».
+func test_home_reopens_the_host_lobby_kept_after_a_match() -> void:
+	# Arrange : salon de l'hôte ouvert (session restée ouverte après la partie), un invité au salon
+	_root_session()
+	assert_int(int(session.call("host", 0, "fantassin"))).is_equal(OK)
+	(session.get("lobby_ready") as Dictionary)[2] = true
+	session.call("_back_to_lobby")   # fin de partie : salon gardé, plus personne de prêt
+	assert_dict(session.get("lobby_ready")).is_empty()
+	(session.get("lobby") as Dictionary)[2] = {"hero_id": "breche"}
+	# Act : l'écran de fin a mené à l'accueil
+	var menu := await _menu()
+	# Assert
+	var panel := menu.find_child("NetLobbyPanel", true, false) as Control
+	assert_bool(panel.visible).is_true()
+	assert_str(str(panel.get("view"))).is_equal("host")
+	assert_str((panel.get_node("Status") as Label).text).contains(tr("net.status.back_in_lobby"))
+	assert_str((panel.find_child("Player2", true, false) as Label).text).contains("Brèche")
+	assert_bool((panel.get_node("StartButton") as Button).disabled).is_true()   # l'invité doit se remettre prêt
+	assert_bool(bool(session.call("is_online"))).is_true()
+
+
+## Même retour côté invité : son salon s'ouvre, bouton « Prêt » en main.
+func test_home_reopens_the_guest_lobby_kept_after_a_match() -> void:
+	# Arrange : invité accepté, au salon
+	_root_session()
+	session.set("role", "guest")
+	session.set("my_slot", 2)
+	session.set("lobby", {1: {"hero_id": "fantassin"}, 2: {"hero_id": "severe"}})
+	session.set("state", NetSession.State.LOBBY)
+	# Act
+	var menu := await _menu()
+	await await_idle_frame()
+	# Assert
+	var panel := menu.find_child("NetLobbyPanel", true, false) as Control
+	assert_bool(panel.visible).is_true()
+	assert_str(str(panel.get("view"))).is_equal("join")
+	assert_str((panel.get_node("Status") as Label).text).is_equal(tr("net.status.back_in_lobby"))
+	var ready := panel.get_node("ReadyButton") as Button
+	assert_bool(ready.visible).is_true()
+	assert_bool(ready.has_focus()).is_true()
+	session.set("state", NetSession.State.OFFLINE)
+	session.set("role", "")

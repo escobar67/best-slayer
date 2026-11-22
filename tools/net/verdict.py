@@ -43,13 +43,24 @@ predict_s = next((float(a.split("=", 1)[1]) for a in args if a.startswith("--pre
 # --reconnect : l'invité a coupé sa liaison puis est revenu (E26) : coupure vue par l'hôte, retour au même emplacement
 # dans le délai de grâce (jamais « timeout »), reconnexion terminée chez l'invité
 reconnect_checks = "--reconnect" in args
-args = [a for a in args if a not in ("--match", "--reconnect") and not a.startswith("--predict=")]
+# --replay : « Rejouer ensemble » (retour du test du 2026-11-22) : partie perdue, retour au salon des deux côtés, appui
+# sur « Rejouer », invité prêt, seconde partie lancée par l'hôte sur la MÊME connexion (une seule acceptation)
+replay_checks = "--replay" in args
+args = [a for a in args if a not in ("--match", "--reconnect", "--replay") and not a.startswith("--predict=")]
 if len(args) < 4 or len(args) % 2:
     print(__doc__ or "usage : verdict.py hôte code invité code …")
     sys.exit(2)
 host, host_code = lines(args[0]), int(args[1])
 guests = [(i + 1, lines(args[2 + 2 * i]), int(args[3 + 2 * i])) for i in range((len(args) - 2) // 2)]
-hp = positions(host)
+
+
+def last_round(ls):
+    """Lignes de la dernière partie seulement (« Rejouer ensemble » : les ticks repartent de 0 à la seconde)."""
+    starts = [i for i, l in enumerate(ls) if l.startswith("round n=")]
+    return ls[starts[-1]:] if replay_checks and starts else ls
+
+
+hp = positions(last_round(host))
 summary = []
 for n, g, code in guests:
     refused = [l for l in g if l.startswith("refused ")]
@@ -62,7 +73,7 @@ for n, g, code in guests:
         fail("la partie n'a pas démarré chez l'hôte et l'invité %d" % n)
     if roster(g) != roster(host) or roster(host) == "":
         fail("héros différents : hôte « %s », invité %d « %s »" % (roster(host), n, roster(g)))
-    gp = positions(g)
+    gp = positions(last_round(g))
     common = sorted(set(hp) & set(gp))
     if len(common) < 3:
         fail("invité %d : trop peu d'états communs (%d) : l'état des héros n'arrive pas" % (n, len(common)))
@@ -143,6 +154,20 @@ for n, g, code in guests:
         if len(after) < 3:
             fail("invité %d : trop peu d'états communs après le retour (%d)" % (n, len(after)))
         extra += ", coupure de 6 s puis retour au même emplacement, %d états comparés après" % len(after)
+    if replay_checks:
+        for who, ls in (("hôte", host), ("invité %d" % n, g)):
+            for step in ("replay lobby", "replay pressed", "round n=2"):
+                if not any(l.startswith(step) for l in ls):
+                    fail("%s : étape « %s » de « Rejouer ensemble » absente" % (who, step))
+            if sum(1 for l in ls if l.startswith("running")) != 2:
+                fail("%s : %d départs de partie au lieu de 2" % (who, sum(1 for l in ls if l.startswith("running"))))
+        if not any(l == "replay ready" for l in g):
+            fail("invité %d : ne s'est pas remis prêt au salon" % n)
+        if not any(l == "replay start" for l in host):
+            fail("hôte : n'a pas relancé la seconde partie")
+        if len(accepted) != 1:
+            fail("invité %d : %d acceptations (la connexion devait rester ouverte)" % (n, len(accepted)))
+        extra += ", seconde partie depuis le salon gardé, sans nouvelle connexion"
     summary.append("invité %d → emplacement %d, %d états comparés, déplacé de %.1f m%s" % (n, slot, len(common), moved, extra))
 if host_code != 0:
     fail("l'hôte s'est terminé avec le code %d" % host_code)

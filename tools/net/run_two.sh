@@ -4,7 +4,7 @@
 # Les deux jouent avec le bot scripté (--bot) ; la sonde du jeu (src/net/net_probe.gd) écrit des lignes « NETPROBE »
 # que ce script compare. Une seule commande, un verdict : « OK » (code 0) ou « ÉCHEC : motif » (code 1).
 #
-# Usage : tools/net/run_two.sh connect|match|predict|reconnect <secondes> [--guest-data-version=N] [--guest-hero=ID] [--burst]
+# Usage : tools/net/run_two.sh connect|match|predict|reconnect|replay <secondes> [--guest-data-version=N] [--guest-hero=ID] [--burst]
 #   connect 10                          OK si l'invité est accepté, que la partie démarre et que les deux postes voient
 #                                       les mêmes héros (même liste, mêmes positions aux mêmes ticks, héros de l'invité
 #                                       qui bouge chez l'hôte d'après SES entrées)
@@ -22,6 +22,10 @@
 #   predict 60 --burst                  pertes EN RAFALES de 3 à 8 messages (Gilbert-Elliott, 2 % en moyenne)
 #   reconnect 40                        comme « match », l'invité coupe sa liaison 12 s après le départ pendant 6 s puis
 #                                       revient avec son secret (E26) : même emplacement, empreintes identiques après
+#   replay 30                           « Rejouer ensemble » (retour du test du 2026-11-22) : l'hôte perd la partie 20 s
+#                                       après le départ ; chacun appuie sur « Rejouer » de son écran de fin, l'invité se
+#                                       remet prêt au salon rouvert, l'hôte relance : seconde partie jouée <secondes> s,
+#                                       mêmes contrôles que « connect », sans nouvelle connexion
 # Variables : GODOT (exécutable, « godot » par défaut), NET_PORT (port, tiré entre 24000 et 25999 sinon),
 #   GODOT_BIN (jeu EXPORTÉ à tester à la place du projet, lancé sans --path : il joue son pck intégré). La sonde n'existe
 #   que dans un build de debug : GODOT_BIN=build/verif/BestSlayer-debug.x86_64 (export debug du preset « Linux », fait
@@ -37,8 +41,8 @@ fi
 SCENARIO="${1:-connect}"
 SECONDS_RUN="${2:-10}"
 if [ "$SCENARIO" != "connect" ] && [ "$SCENARIO" != "match" ] && [ "$SCENARIO" != "predict" ] \
-		&& [ "$SCENARIO" != "reconnect" ]; then
-	echo "Scénario inconnu : $SCENARIO (« connect », « match », « predict » ou « reconnect »)"; exit 2
+		&& [ "$SCENARIO" != "reconnect" ] && [ "$SCENARIO" != "replay" ]; then
+	echo "Scénario inconnu : $SCENARIO (« connect », « match », « predict », « reconnect » ou « replay »)"; exit 2
 fi
 HOST_EXTRA=""; VERDICT_EXTRA=""; GUEST_HERO="breche"; LINK=""
 if [ "$SCENARIO" = "match" ]; then HOST_EXTRA="--net-stress=60 --net-boss=contremaitre"; VERDICT_EXTRA="--match"; fi
@@ -52,6 +56,9 @@ LIMIT=$((SECONDS_RUN + 120))
 GUEST_ARGS=""
 if [ "$SCENARIO" = "reconnect" ]; then
 	HOST_EXTRA="--net-stress=30"; VERDICT_EXTRA="--match --reconnect"; GUEST_ARGS="--net-cut=12:6"
+fi
+if [ "$SCENARIO" = "replay" ]; then
+	HOST_EXTRA="--net-replay=20"; GUEST_ARGS="--net-replay=20"; VERDICT_EXTRA="--replay"; LIMIT=$((SECONDS_RUN + 240))
 fi
 for EXTRA in "${@:3}"; do
 	case "$EXTRA" in

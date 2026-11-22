@@ -61,6 +61,14 @@ Merci de tester Best Slayer ! Ce jeu est en alpha : attendez-vous à des bugs.
      la minute. Vous reprenez votre place, avec votre héros et vos objets. Si le message
      « Ta place t'attend encore » s'affiche, attendez quelques secondes et réessayez.
      Quitter par le menu ou par la croix de la fenêtre, c'est quitter la partie.
+   - En coop, la pause entre deux vagues dure au moins 12 s. Tant qu'un joueur a sa forge (F),
+     l'étal du marchand ou une offre (C) ouverte, la vague suivante l'attend, 45 s au plus ; le haut de l'écran
+     dit « on attend J2 ». Le jeu ne se met jamais en pause à plusieurs.
+   - Fin de partie à plusieurs : « Rejouer ensemble » vous ramène tous au salon, sans
+     reconnecter. Changez de héros si vous voulez, mettez-vous « prêt », et l'hôte relance.
+     « Quitter vers le hub » quitte le salon (si c'est l'hôte, le salon se ferme pour tous).
+   - Build de test : si un fichier musique-test.mp3 est à côté de BestSlayer.exe, il remplace
+     la musique du jeu. Gardez-le avec l'exe ; ne le partagez pas en dehors des testeurs.
 
 5. SIGNALER UN BUG
    - Bouton « Signaler un bug » sur l'écran titre ou dans le menu Échap : il ouvre le formulaire

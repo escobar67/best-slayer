@@ -173,3 +173,21 @@ func test_end_reveal_grows_from_zero_to_one_during_the_lock() -> void:
 	assert_float(M.end_reveal(0.4, 0.8)).is_equal_approx(0.5, 0.0001)
 	assert_float(M.end_reveal(5.0, 0.8)).is_equal(1.0)
 	assert_float(M.end_reveal(0.0, 0.0)).is_equal(1.0)
+
+
+## Pause entre les vagues (retour du test du 2026-11-22) : compte à rebours, puis joueurs attendus en coop.
+func test_break_text_counts_down_then_names_the_players_it_waits_for() -> void:
+	# Arrange : traduction factice qui garde la clé et ses champs
+	var keys := func(key: String) -> String: return key + " {s}{players}"
+	# Act
+	var counting := M.break_text(7.2, [], false, keys)
+	var final := M.break_text(3.0, [2], true, keys)
+	var waiting := M.break_text(0.0, [2, 4], false, keys)
+	var over := M.break_text(0.0, [], false, keys)
+	var final_waiting := M.break_text(0.0, [3], true, keys)
+	# Assert
+	assert_str(counting).is_equal("hud.break.next_in 8{players}")
+	assert_str(final).is_equal("hud.break.final_in 3{players}")
+	assert_str(waiting).is_equal("hud.break.waiting {s}J2, J4")
+	assert_str(over).is_equal("hud.break.next_in 0{players}")
+	assert_str(final_waiting).is_equal("hud.break.final_waiting {s}J3")

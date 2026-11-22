@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build alpha pour testeurs (2026-11-16 ; Linux, contrôle du pck et vérification réseau depuis l'alpha coop 0.2.0 du
 # 2026-11-22). Procédure complète : design/multijoueur/deploiement.md.
-# Usage : GODOT=/chemin/vers/godot tools/release/build_alpha.sh [--verif]
+# Usage : GODOT=/chemin/vers/godot tools/release/build_alpha.sh [--verif] [--musique-test]
 #   1. Recopie « version.build » d'assets/data/alpha.json dans les propriétés de l'exe Windows (export_presets.cfg).
 #   2. Exporte en release les presets « Windows Desktop » (build/BestSlayer.exe) et « Linux » (build/BestSlayer.x86_64),
 #      pck intégré, puis contrôle chaque pck (tools/release/check_pck.py : données, fr.po et src/net/ présents ; tests,
@@ -12,23 +12,42 @@
 #   --verif : exporte aussi le preset « Linux » en DEBUG (build/verif/BestSlayer-debug.x86_64 : même pck, mais la sonde
 #      NETPROBE du harnais n'existe qu'en debug), lance dessus le harnais réseau (connect 10, match 30), puis le contrôle
 #      réseau du build RELEASE (tools/release/smoke_net_release.py : hôte et invité réels, trafic de partie mesuré).
+#   --musique-test : BUILD DE TEST SEULEMENT (amis, page itch.io protégée par mot de passe ; retour du test du
+#      2026-11-22). Pose le morceau local sous droits (MUSIQUE_TEST, par défaut assets/audio/music/_local/override.mp3)
+#      À CÔTÉ de l'exécutable dans les deux zips, sous le nom d'audio.json > music > test_track_file : le jeu le joue en
+#      boucle à la place de la musique adaptative. Le pck n'en contient rien (check_pck.py le vérifie toujours) ; jamais
+#      pour une build publique. Les zips portent alors le suffixe « -musique-test » (publish_itch.sh demande une option
+#      exprès pour les envoyer).
 # build/ est ignoré par Git : rien n'est commité.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 GODOT="${GODOT:-godot}"
 VERIF=0
+TEST_MUSIC=0
 for a in "$@"; do
 	case "$a" in
 		--verif) VERIF=1;;
-		*) echo "Option inconnue : $a (seule « --verif » existe)"; exit 2;;
+		--musique-test) TEST_MUSIC=1;;
+		*) echo "Option inconnue : $a (« --verif » et « --musique-test » existent)"; exit 2;;
 	esac
 done
+TEST_MUSIC_SRC="${MUSIQUE_TEST:-assets/audio/music/_local/override.mp3}"
+TEST_MUSIC_NAME=$(python3 -I -c 'import json;print(json.load(open("assets/data/audio.json"))["music"]["test_track_file"])')
+if [ "$TEST_MUSIC" = "1" ] && [ ! -s "$TEST_MUSIC_SRC" ]; then
+	echo "--musique-test : morceau introuvable ($TEST_MUSIC_SRC) ; MUSIQUE_TEST=/chemin/vers/morceau.mp3 pour en donner un"
+	exit 2
+fi
+if [ "$TEST_MUSIC" = "1" ] && { [ -z "$TEST_MUSIC_NAME" ] || [ "$(basename "$TEST_MUSIC_NAME")" != "$TEST_MUSIC_NAME" ]; }; then
+	echo "--musique-test : audio.json > music > test_track_file doit être un nom de fichier (vide ou dossier : le jeu ne le lirait pas)"
+	exit 2
+fi
 
 read -r VERSION BUILD < <(python3 -I -c 'import json;d=json.load(open("assets/data/alpha.json"));print(d["version"],d["build"])')
 DATA=$(python3 -I -c 'import json;print(json.load(open("assets/data/data_manifest.json"))["data_version"])')
 PORT=$(python3 -I -c 'import json;print(json.load(open("assets/data/net.json"))["port"])')
 LABEL="${VERSION} (build ${BUILD}, données v${DATA})"
 NAME="BestSlayer-alpha-${VERSION}-b${BUILD}"
+[ "$TEST_MUSIC" = "1" ] && NAME="${NAME}-musique-test"   # jamais confondu avec la build publique
 
 # 1. Version de l'exe Windows (Propriétés > Détails) = version.build d'alpha.json
 python3 -I - "${VERSION}.${BUILD}" <<'PY'
@@ -93,6 +112,11 @@ sed -e "s/{VERSION}/${LABEL}/g" -e "s/{PORT}/${PORT}/g" tools/release/README-tes
 cp build/BestSlayer.x86_64 "$STAGE/linux/" && chmod 755 "$STAGE/linux/BestSlayer.x86_64"
 sed -e "s/{VERSION}/${LABEL}/g" -e "s/{PORT}/${PORT}/g" tools/release/README-testeurs.txt | sed 's/\r$//' \
 	> "$STAGE/linux/README-testeurs.txt"
+if [ "$TEST_MUSIC" = "1" ]; then   # build de test : morceau sous droits à côté de l'exe, jamais dans le pck
+	cp "$TEST_MUSIC_SRC" "$STAGE/windows/$TEST_MUSIC_NAME"
+	cp "$TEST_MUSIC_SRC" "$STAGE/linux/$TEST_MUSIC_NAME"
+	echo "Build de TEST : $TEST_MUSIC_NAME ajouté aux zips (à ne jamais publier)"
+fi
 zip_dir "build/${NAME}-windows.zip" "$STAGE/windows" "$NAME" windows
 zip_dir "build/${NAME}-linux.zip" "$STAGE/linux" "$NAME" linux
 rm -rf "$STAGE"

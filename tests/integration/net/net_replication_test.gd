@@ -49,6 +49,8 @@ var guest_server: Node
 var guest_wm: Node
 var host_heroes: Array = []
 var guest_heroes: Array = []
+## Arène de l'invité d'une seconde partie (« Rejouer ensemble »), libérée après les sessions.
+var second_root: Node3D
 
 
 func before_test() -> void:
@@ -64,7 +66,7 @@ func after_test() -> void:
 	OS.remove_logger(catcher)
 	Rng.authority_override = -1
 	fx.call("cleanup")
-	for n: Variant in [host_root, guest_root]:
+	for n: Variant in [host_root, guest_root, second_root]:
 		if is_instance_valid(n):
 			(n as Node).free()
 	NetSession.take_notice()
@@ -268,12 +270,110 @@ func test_match_end_on_the_host_ends_the_match_on_the_guest_without_leaving_the_
 	server.emit_signal("match_ended", MatchMath.Outcome.VICTORY, "won", "")
 	await fx.call("wait_until", func() -> bool: return not ended.is_empty())
 	await fx.call("frames", 6)
-	# Assert : résultat de l'hôte, session fermée, l'écran de fin reste (aucune scène demandée après l'arène)
+	# Assert : résultat de l'hôte ; l'écran de fin reste (aucune scène demandée après l'arène) ; la session revient au
+	# salon au lieu de se fermer (« Rejouer ensemble », retour du test du 2026-11-22)
 	assert_array(ended).is_equal([[MatchMath.Outcome.VICTORY, "won", ""]])
 	assert_int(int(guest_server.get("outcome"))).is_equal(MatchMath.Outcome.VICTORY)
-	assert_int(int(guest.get("state"))).is_equal(NetSession.State.OFFLINE)
+	assert_int(int(guest.get("state"))).is_equal(NetSession.State.LOBBY)
 	assert_array(fx.get("loaded")["Guest"]).is_equal([NetSession.ARENA])
 	assert_array(catcher.errors).is_empty()
+
+
+## « Rejouer ensemble » (retour du premier test entre amis, 2026-11-22) : après une défaite, l'hôte et l'invité sont au
+## même salon, connexion gardée, chacun avec le héros qu'il jouait, personne n'est prêt, le salon est rouvert.
+func test_match_end_brings_host_and_guest_back_to_the_same_lobby() -> void:
+	# Arrange
+	assert_bool(await _start()).is_true()
+	# Act
+	server.emit_signal("match_ended", MatchMath.Outcome.DEFEAT, "lost", "team_wiped")
+	var back: bool = await fx.call("wait_until", func() -> bool:
+		return int(guest.get("state")) == NetSession.State.LOBBY and (guest.get("lobby") as Dictionary).size() == 2)
+	# Assert
+	assert_bool(back).is_true()
+	assert_int(int(host.get("state"))).is_equal(NetSession.State.HOSTING)
+	assert_bool(bool(host.call("is_in_lobby"))).is_true()
+	assert_bool(bool(guest.call("is_in_lobby"))).is_true()
+	assert_dict(host.get("lobby")).is_equal({1: {"hero_id": "fantassin"}, GUEST_SLOT: {"hero_id": "breche"}})
+	assert_dict(guest.get("lobby")).is_equal(host.get("lobby"))
+	assert_bool(bool(host.call("all_guests_ready"))).is_false()
+	assert_bool(bool((guest.call("my_choice") as Dictionary)["ready"])).is_false()
+	assert_bool(bool((host.get("multiplayer") as SceneMultiplayer).refuse_new_connections)).is_false()
+	assert_object(host.get("match_server")).is_null()
+	assert_object(host.get("_replicator")).is_null()
+	assert_object(guest.get("_world")).is_null()
+	assert_bool(FileAccess.file_exists(str(guest.get("rejoin_ticket_path")))).is_false()
+	assert_array(catcher.errors).is_empty()
+
+
+## Seconde partie depuis le même salon : l'invité se remet prêt, l'hôte relance, les deux repartent en jeu ensemble.
+func test_players_start_a_second_match_from_the_same_lobby() -> void:
+	# Arrange : première partie gagnée, retour au salon ; l'invité change de héros et se met prêt
+	assert_bool(await _start()).is_true()
+	server.emit_signal("match_ended", MatchMath.Outcome.VICTORY, "won", "")
+	await fx.call("wait_until", func() -> bool: return int(guest.get("state")) == NetSession.State.LOBBY)
+	assert_bool(bool(guest.call("choose_hero", "severe"))).is_true()
+	assert_bool(bool(guest.call("set_ready", true))).is_true()
+	await fx.call("wait_until", func() -> bool: return bool(host.call("all_guests_ready")))
+	# Act : l'hôte relance
+	var err := int(host.call("start_match", "tranche", "difficile", 4321))
+	await fx.call("wait_until", func() -> bool: return int(guest.get("state")) == NetSession.State.LOADING)
+	second_root = Node3D.new()
+	var root2 := second_root
+	add_child(root2)
+	var server2: Node = MatchServerScript.new()
+	root2.add_child(server2)
+	var wm2: Node = Fixture.FakeWaveManager.new()
+	wm2.name = "WaveManager"
+	wm2.set("server", server2)
+	root2.add_child(wm2)
+	var heroes2: Array = []
+	for slot in [1, GUEST_SLOT]:
+		var h := Fixture.FakeHero.new()
+		h.slot = slot
+		root2.add_child(h)
+		heroes2.append(h)
+	guest.call("attach_arena", wm2, heroes2, null)
+	await fx.call("wait_until", func() -> bool:
+		return (fx.get("loaded")["Host"] as Array).count(NetSession.ARENA) == 2)
+	host.call("attach_match", server)
+	var running: bool = await fx.call("wait_until", func() -> bool:
+		return int(guest.get("state")) == NetSession.State.RUNNING)
+	# Les commandes de l'invité arrivent au serveur de l'hôte dans la seconde partie (tampon d'entrées neuf : les ticks de
+	# l'invité repartent de 0 ; un tampon gardé de la première partie les prendrait pour d'anciennes trames)
+	var inputs: Dictionary = server.get("inputs")
+	var before := (inputs.get(GUEST_SLOT, []) as Array).size()
+	for t in 12:
+		guest.call("_on_local_frame", Fixture.frame(t, Vector2(0, 1)))
+		await get_tree().physics_frame
+	await fx.call("frames", 10)
+	var fed := (inputs.get(GUEST_SLOT, []) as Array).size() - before
+	# Assert : même connexion, nouvelle partie avec le nouveau héros de l'invité et les réglages de l'hôte
+	assert_int(err).is_equal(OK)
+	assert_bool(running).is_true()
+	assert_int(fed).is_greater_equal(10)
+	assert_int(int(host.get("state"))).is_equal(NetSession.State.RUNNING)
+	assert_int(int((guest.get("setup") as Dictionary)["seed"])).is_equal(4321)
+	assert_str(str((guest.get("setup") as Dictionary)["difficulty"])).is_equal("difficile")
+	assert_array(fx.get("loaded")["Guest"]).is_equal([NetSession.ARENA, NetSession.ARENA])
+	var players: Array = (host.get("setup") as Dictionary)["players"]
+	assert_str(str((players.filter(func(p: Dictionary) -> bool: return int(p["slot"]) == GUEST_SLOT)[0] as Dictionary)["hero_id"])) \
+		.is_equal("severe")
+	assert_array(catcher.errors).is_empty()
+
+
+## Après la partie, l'hôte qui quitte le salon (hub) ferme la session : l'invité est prévenu et quitte aussi.
+func test_leaving_the_kept_lobby_for_the_hub_closes_the_session_for_everyone() -> void:
+	# Arrange
+	assert_bool(await _start()).is_true()
+	server.emit_signal("match_ended", MatchMath.Outcome.VICTORY, "won", "")
+	await fx.call("wait_until", func() -> bool: return int(guest.get("state")) == NetSession.State.LOBBY)
+	# Act : changement de scène vers une scène qui n'est ni l'accueil ni l'arène (le hub)
+	host.call("_on_scene_changed")
+	var closed: bool = await fx.call("wait_until", func() -> bool: return int(guest.get("state")) == NetSession.State.OFFLINE)
+	# Assert
+	assert_bool(closed).is_true()
+	assert_int(int(host.get("state"))).is_equal(NetSession.State.OFFLINE)
+	assert_str(str(NetSession.notice.get("code", ""))).is_equal("host_left")
 
 
 ## Décor du monde chez l'invité (entités qui ne sont pas des ennemis), par genre.
@@ -476,8 +576,11 @@ func test_host_abandon_is_a_defeat_with_gains_for_the_guest() -> void:
 	# Act : l'hôte abandonne : fin de partie « abandoned » envoyée à l'invité avec ses mesures finales
 	server.emit_signal("match_ended", 2, "abandoned", "abandoned")
 	var done: bool = await fx.call("wait_until", func() -> bool: return not (prof.get("records") as Array).is_empty())
-	# Assert
+	# Assert : un abandon ferme la session (pas de retour au salon)
 	assert_bool(done).is_true()
+	assert_bool(await fx.call("wait_until", func() -> bool: return int(guest.get("state")) == NetSession.State.OFFLINE)) \
+		.is_true()
+	assert_int(int(host.get("state"))).is_equal(NetSession.State.OFFLINE)
 	var rec: Array = (prof.get("records") as Array)[0]
 	assert_str(str(rec[0])).is_equal("lost")
 	assert_int(int((rec[1] as Dictionary)["kills"])).is_equal(51)
@@ -514,6 +617,39 @@ func test_guest_sees_its_rerolls_wallet_and_forge_and_its_requests_reach_the_hos
 	assert_str(refused).is_equal("Rang maximal")
 	assert_str(sent).is_empty()
 	assert_array(server.get("forge_buys")).is_equal([[GUEST_SLOT, "track:lame"]])
+	assert_array(catcher.errors).is_empty()
+
+
+## Pause à plusieurs (protocole 4) : la forge et l'offre ouvertes chez l'invité sont dites à l'hôte, qui l'attend.
+func test_guest_forge_and_offer_screens_are_reported_to_the_host() -> void:
+	# Arrange
+	assert_bool(await _start()).is_true()
+	# Act : l'invité ouvre sa forge et son offre, puis les ferme
+	guest_server.call("set_forge_open", GUEST_SLOT, true)
+	guest_server.call("set_offer_open", GUEST_SLOT, true)
+	guest_server.call("set_forge_open", GUEST_SLOT, false)
+	guest_server.call("set_offer_open", GUEST_SLOT, false)
+	await fx.call("wait_until", func() -> bool: return (server.get("shown") as Array).size() == 4)
+	# Assert : pour SON emplacement, dans l'ordre
+	assert_array(server.get("shown")).is_equal([["forge", GUEST_SLOT, true], ["offer", GUEST_SLOT, true],
+		["forge", GUEST_SLOT, false], ["offer", GUEST_SLOT, false]])
+	assert_array(catcher.errors).is_empty()
+
+
+## Pause à plusieurs : l'invité voit le compte à rebours de l'hôte, les joueurs attendus et son horloge de rythme.
+func test_guest_follows_the_host_break_countdown_and_pace_clock() -> void:
+	# Arrange : pause de l'hôte, 9 s restantes, joueur 2 attendu ; 2 s de surplus déjà
+	assert_bool(await _start()).is_true()
+	server.set("tick", 6000)   # 100 s de partie : l'horloge de rythme reste positive
+	server.set("phase", 2)
+	host_wm.set("pause", [9, 1 << GUEST_SLOT])
+	server.set("break_bonus_ticks", 120)
+	# Act
+	await fx.call("wait_until", func() -> bool: return guest_wm.get("mirror_break") == [9, 1 << GUEST_SLOT])
+	# Assert
+	assert_array(guest_wm.get("mirror_break")).is_equal([9, 1 << GUEST_SLOT])
+	assert_int(int(guest_server.get("break_bonus_ticks"))).is_equal(120)
+	assert_float(float(guest_server.call("pace_clock"))).is_equal_approx(float(guest_server.call("clock")) - 2.0, 0.001)
 	assert_array(catcher.errors).is_empty()
 
 
