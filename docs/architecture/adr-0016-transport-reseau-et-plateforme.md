@@ -306,6 +306,29 @@ Noms provisoires : le `lead-programmer` les fixe à l'implémentation dans les l
 - Deux instances sous clumsy à 100 ms / 2 % : une tranche coop jouée sans désynchronisation visible (critère d'ADR-0015).
 - Mesure : descendant < 40 ko/s par invité ; montant de l'hôte sous `host_upload_share` × débit mesuré, repli à 15 /s observé quand on le bride.
 
+## Précisions d'implémentation (2026-11-22, relecture sécurité d'E10-E11)
+
+> Notes de mise en œuvre dans les limites de la décision ci-dessus (aucune décision nouvelle) ; code : `src/net/`.
+
+- **Connexions ENet de réserve** (écart au point 3 « `create_server(port, 3)` ») : le serveur ENet accepte
+  `max_players − 1 + spare_connections` connexions (`net.json`, 4 de réserve). Sans réserve, 3 pairs muets en cours
+  d'authentification occupaient toutes les places ENet et bloquaient le salon pendant `auth_timeout_s`. Le nombre de
+  JOUEURS reste borné par `SlotRegistry` (`max_players`, refus « full »).
+- **Décodage avant vérification** : pour un pair authentifié, SceneMultiplayer décode le paquet (cache de chemins,
+  arguments du RPC par `decode_variant` SANS objets) AVANT que le gestionnaire vérifie l'expéditeur
+  (`slot_for_sender`) et l'état de la session. Le coût reste borné par la taille d'un paquet ENet et la limite de débit ;
+  tout paquet d'un pair NON authentifié est jeté par SceneMultiplayer sans être exécuté (vérifié en 4.7.2).
+- **Poignée inachevée** : en Godot 4.7.2, un pair en attente d'authentification qui échoue (délai, coupure, pair qui
+  n'appelle jamais `complete_auth`) ne déclenche QUE `peer_authentication_failed`, jamais `peer_disconnected` (vérifié) :
+  l'hôte y libère la place d'un pair accepté qui n'est pas entré au salon.
+- **Bonjours** : au plus `auth_messages_max` messages d'authentification par pair non authentifié (au-delà : coupé
+  tout de suite) ; un pair refusé est ignoré jusqu'à sa coupure ; les versions de référence de l'hôte sont calculées une
+  fois à l'ouverture du salon.
+- **Démarrage** : délai de coupure ENet élargi pendant le chargement (`loading_timeout_ms`), signes de vie de l'invité
+  pendant le chargement en arrière-plan, `ready_timeout_s` = 45 s (un PC lent se fige longtemps à sa première image) et
+  plafond absolu de 2 × ce délai ; les RPC des invités ne sont acceptés que dans l'état de session où ils servent
+  (entrées en partie seulement).
+
 ## Related
 - design/multijoueur/technique.md
 - prototypes/reseau-2-instances/RAPPORT.md

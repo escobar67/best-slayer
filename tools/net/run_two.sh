@@ -1,0 +1,57 @@
+#!/bin/bash
+# Harnais réseau à deux processus (plan multijoueur E10b) : un hôte et un invité du VRAI jeu, sans écran, en ENet sur
+# 127.0.0.1, chacun avec son propre profil utilisateur (HOME / XDG séparés : le profil de Juan David n'est pas touché).
+# Les deux jouent avec le bot scripté (--bot) ; la sonde du jeu (src/net/net_probe.gd) écrit des lignes « NETPROBE »
+# que ce script compare. Une seule commande, un verdict : « OK » (code 0) ou « ÉCHEC : motif » (code 1).
+#
+# Usage : tools/net/run_two.sh connect <secondes> [--guest-data-version=N]
+#   connect 10                          OK si l'invité est accepté, que la partie démarre et que les deux postes voient
+#                                       les mêmes héros (même liste, mêmes positions aux mêmes ticks, héros de l'invité
+#                                       qui bouge chez l'hôte d'après SES entrées)
+#   connect 10 --guest-data-version=27  l'invité annonce une autre data_version : il doit être refusé (verdict ÉCHEC)
+# Variables : GODOT (exécutable, « godot » par défaut), NET_PORT (port, tiré entre 24000 et 25999 sinon).
+set -u
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+GODOT="${GODOT:-godot}"
+SCENARIO="${1:-connect}"
+SECONDS_RUN="${2:-10}"
+EXTRA="${3:-}"
+if [ "$SCENARIO" != "connect" ]; then
+	echo "Scénario inconnu : $SCENARIO (seul « connect » existe pour l'instant)"; exit 2
+fi
+PORT="${NET_PORT:-$((24000 + RANDOM % 2000))}"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/bs-net-XXXXXX")"
+LIMIT=$((SECONDS_RUN + 120))
+GUEST_ARGS=""
+case "$EXTRA" in
+	--guest-data-version=*) GUEST_ARGS="--net-fake-data-version=${EXTRA#--guest-data-version=}";;
+	"") ;;
+	*) echo "Option inconnue : $EXTRA"; exit 2;;
+esac
+
+run() {   # run <nom> <arguments du jeu…>  : lance un poste avec son propre profil, sortie dans $WORK/<nom>.log
+	local name="$1"; shift
+	mkdir -p "$WORK/$name/home" "$WORK/$name/data" "$WORK/$name/cfg" "$WORK/$name/cache"
+	HOME="$WORK/$name/home" XDG_DATA_HOME="$WORK/$name/data" XDG_CONFIG_HOME="$WORK/$name/cfg" \
+		XDG_CACHE_HOME="$WORK/$name/cache" \
+		timeout "$LIMIT" "$GODOT" --headless --path "$ROOT" -- "$@" > "$WORK/$name.log" 2>&1
+	echo $? > "$WORK/$name.code"
+}
+
+echo "Harnais réseau : port $PORT, $SECONDS_RUN s de partie, journaux dans $WORK"
+run host --net=host:"$PORT" --expect=1 --bot --mode=tranche --hero=fantassin --quit-after="$SECONDS_RUN" &
+HOST_PID=$!
+sleep 3
+run guest --net=join:127.0.0.1:"$PORT" --bot --hero=breche --quit-after="$SECONDS_RUN" $GUEST_ARGS
+if [ "$(cat "$WORK/guest.code")" != "0" ]; then
+	pkill -TERM -P "$HOST_PID" 2>/dev/null; sleep 1   # l'invité a échoué : inutile d'attendre l'hôte jusqu'à son délai
+fi
+wait "$HOST_PID" 2>/dev/null
+
+for f in "$WORK/host.log" "$WORK/guest.log"; do
+	grep -h "NETPROBE" "$f" | grep -v " pos " | sed "s/^/[$(basename "$f" .log)] /" | head -20
+	if grep -q -E "SCRIPT ERROR|Parse Error" "$f"; then
+		echo "Erreurs de script dans $(basename "$f") :"; grep -E -A2 "SCRIPT ERROR|Parse Error" "$f" | head -20
+	fi
+done
+python3 "$ROOT/tools/net/verdict.py" "$WORK/host.log" "$(cat "$WORK/host.code")" "$WORK/guest.log" "$(cat "$WORK/guest.code")"

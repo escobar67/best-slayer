@@ -1,0 +1,75 @@
+extends RefCounted
+## Lancement d'une coop en réseau par la ligne de commande (plan multijoueur E10a-E10c), lu par le menu principal quand
+## il est la scène du jeu. Arguments après `--` :
+##   --net=host[:port]          héberger (port de net.json sinon) ;   --expect=N   lancer seul dès N invités acceptés
+##   --net=join:IP[:port]       rejoindre l'hôte à cette adresse
+##   --bot                      le héros de ce poste est joué par le bot scripté (`scripted_input.gd`)
+##   --mode=tranche|complete    mode de la partie (hôte ; tranche par défaut)
+##   --hero=<id>                héros de ce poste (fantassin, breche, severe, demain_9)
+## Harnais seulement (builds de debug, `tools/net/run_two.sh`) :
+##   --quit-after=S             sonde : journal « NETPROBE », quitte S secondes après le départ de la partie
+##   --net-fake-data-version=N  le bonjour annonce cette data_version (pour voir le refus de l'hôte)
+##
+## Exemple : `godot --path . -- --net=host --expect=1 --bot`, puis `godot --path . -- --net=join:127.0.0.1 --bot`
+
+const NetSession := preload("res://src/net/net_session.gd")
+const NetProbe := preload("res://src/net/net_probe.gd")
+const Roster := preload("res://src/gameplay/player/hero_roster.gd")
+
+
+## Options lues dans `args` (OS.get_cmdline_user_args()). `net` vide = aucun lancement réseau. Fonction pure.
+static func parse_args(args: PackedStringArray) -> Dictionary:
+	var out := {"net": "", "port": 0, "address": "", "bot": false, "expect": 0, "quit_after": 0.0,
+		"fake_data_version": -1, "mode": "tranche", "hero": ""}
+	for a in args:
+		if a == "--net=host" or a.begins_with("--net=host:"):
+			out["net"] = "host"
+			var p := a.substr(len("--net=host:")) if a.begins_with("--net=host:") else ""
+			out["port"] = int(p) if p.is_valid_int() else 0
+		elif a.begins_with("--net=join:"):
+			out["net"] = "join"
+			out["address"] = a.substr(len("--net=join:"))
+		elif a == "--bot":
+			out["bot"] = true
+		elif a.begins_with("--expect=") and a.substr(len("--expect=")).is_valid_int():
+			out["expect"] = maxi(int(a.substr(len("--expect="))), 0)
+		elif a.begins_with("--quit-after=") and a.substr(len("--quit-after=")).is_valid_float():
+			out["quit_after"] = maxf(float(a.substr(len("--quit-after="))), 0.0)
+		elif a.begins_with("--net-fake-data-version=") and a.substr(len("--net-fake-data-version=")).is_valid_int():
+			out["fake_data_version"] = int(a.substr(len("--net-fake-data-version=")))
+		elif a.begins_with("--mode="):
+			var m := a.substr(len("--mode="))
+			out["mode"] = m if m in ["tranche", "complete"] else "tranche"
+		elif a.begins_with("--hero="):
+			out["hero"] = Roster.valid_id(a.substr(len("--hero=")))
+	return out
+
+
+## Lance la session décrite par `opts` (voir `parse_args`) dans `tree`. Renvoie la session, ou null si `opts` ne demande
+## rien. À appeler hors `_ready` (la session s'ajoute à la racine).
+static func start(tree: SceneTree, opts: Dictionary) -> Node:
+	if str(opts.get("net", "")) == "":
+		return null
+	var session := NetSession.ensure(tree)
+	session.set("bot", bool(opts.get("bot", false)))
+	var settings := tree.root.get_node_or_null("MatchSettings")
+	if settings != null and str(opts.get("hero", "")) != "":
+		settings.set("hero", str(opts["hero"]))
+	if OS.is_debug_build():
+		if int(opts.get("fake_data_version", -1)) >= 0:
+			session.set("hello_override", {"data_version": int(opts["fake_data_version"])})
+		if float(opts.get("quit_after", 0.0)) > 0.0:
+			NetProbe.attach(session, float(opts["quit_after"]))
+	if str(opts["net"]) == "host":
+		session.call("host", int(opts.get("port", 0)), str(settings.get("hero")) if settings != null else "")
+		var expect := int(opts.get("expect", 0))
+		if expect > 0:
+			var mode := str(opts.get("mode", "tranche"))
+			var difficulty := str(settings.get("difficulty")) if settings != null else "normal"
+			session.connect("lobby_changed", func() -> void:
+				if int(session.get("state")) == NetSession.State.HOSTING \
+						and (session.call("lobby_players") as Array).size() >= expect + 1:
+					session.call("start_match", mode, difficulty))
+	else:
+		session.call("join", str(opts.get("address", "")))
+	return session

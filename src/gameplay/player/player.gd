@@ -320,6 +320,15 @@ const LocalInputScript := preload("res://src/gameplay/player/local_input.gd")
 @export var is_local := true
 ## Emplacement de joueur (1 à 4), attribué par MatchServer.register_hero ; 0 = pas encore inscrit (plan multijoueur E02b).
 var slot := 0
+## Réplique (invité réseau, plan multijoueur E10a) : ce héros ne simule RIEN sur ce poste (pas de prédiction en J1) ;
+## l'hôte décide de tout, NetSession le place et `apply_replica_state` donne ses PV. S'il est le héros local, sa trame
+## d'entrées de chaque tick part vers l'hôte par le signal `replica_frame`. Posé par le directeur de vagues de l'invité ;
+## toujours faux en solo et chez l'hôte.
+var replica := false
+signal replica_frame(frame: RefCounted)
+## Chez l'hôte : le joueur de ce héros est coupé et peut revenir (délai de grâce, ADR-0015 §10) : héros invulnérable
+## (et immobile : NetSession lui donne des trames neutres). Toujours faux en solo.
+var net_absent := false
 var last_frame: RefCounted
 var _local_input: Node
 var _frame_queue: Array = []
@@ -331,7 +340,7 @@ var hub_mode := false
 
 func is_invulnerable() -> bool:
 	# La ruée invulnérable est celle du dash ; les coups chargés (Estoc, Élan) restent vulnérables (engagement)
-	return hub_mode or is_dashing or (_strike_ticks_left > 0 and _special_kind == "dash") or _hurt_ticks > 0 or _dead \
+	return hub_mode or net_absent or is_dashing or (_strike_ticks_left > 0 and _special_kind == "dash") or _hurt_ticks > 0 or _dead \
 		or _ult_windup_left >= 0.0
 
 
@@ -418,6 +427,12 @@ func _physics_process(delta: float) -> void:
 	_sim_tick += 1
 	if _local_input != null:
 		_local_input.gamepad_look(delta)
+	if replica:
+		# Invité réseau : la trame locale part vers l'hôte, rien n'est simulé ici (la position vient de l'hôte)
+		if _local_input != null:
+			replica_frame.emit(_local_input.build_frame(_sim_tick, pivot.rotation.y))
+		_update_camera(delta)
+		return
 	var frame := _next_frame()
 	last_frame = frame
 	if _dead:
@@ -1488,6 +1503,20 @@ func _die() -> void:
 	body.visible = true
 	died.emit()
 	create_tween().tween_property(body, "scale", Vector3(1.5, 0.1, 1.5), 0.3)
+
+
+## Réplique (invité réseau, plan multijoueur E10a) : PV, PV max et état « à terre » donnés par l'hôte. Affichage seulement
+## (HUD, corps aplati à terre) : ni signal `died`, ni réapparition, ni effet de gameplay. Sans effet hors réplique.
+func apply_replica_state(hp: float, hp_max: float, dead: bool) -> void:
+	if not replica:
+		return
+	if hp != health or hp_max != max_health:
+		max_health = hp_max
+		health = hp
+		health_changed.emit(health, max_health)
+	if dead != _dead:
+		_dead = dead
+		body.scale = Vector3(1.5, 0.1, 1.5) if dead else Vector3.ONE
 
 
 ## Écouteur Objets/ultime : un ennemi tué par ce héros (ou ses lames) — Combat.events().killed.

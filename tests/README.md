@@ -48,6 +48,27 @@ BS_UPDATE_GOLDEN=1 godot --headless -s -d --remote-debug tcp://127.0.0.1:0 res:/
 PowerShell : `$env:BS_UPDATE_GOLDEN = "1"`, la commande ci-dessus avec l'exécutable `_console.exe`, puis
 `Remove-Item Env:BS_UPDATE_GOLDEN`.
 
+## Réseau (plan multijoueur E10-E11)
+
+Tests sans réseau et « deux machines dans un seul processus » (une branche de scène et un SceneMultiplayer chacune,
+transport en mémoire `src/net/fake_transport.gd` ou ENet sur 127.0.0.1) :
+
+```
+godot --headless -s -d --remote-debug tcp://127.0.0.1:0 res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://tests/unit/net -a res://tests/integration/net --ignoreHeadlessMode
+```
+
+Harnais à plusieurs processus (vrai jeu sans écran, ENet, profils séparés par `HOME` / XDG, bots scriptés ; bash +
+python3, Git Bash sous Windows avec `GODOT` = chemin de l'exécutable `_console.exe`) :
+
+```
+tools/net/run_two.sh connect 10                          # « OK » : invité accepté, mêmes héros, mêmes positions
+tools/net/run_two.sh connect 10 --guest-data-version=27  # doit afficher « ÉCHEC : invité 1 refusé … data_version »
+tools/net/run_bots.sh 15                                 # 1 hôte + 3 invités bots
+```
+
+À la main, deux fenêtres : `godot --path . -- --net=host` puis `godot --path . -- --net=join:127.0.0.1` (ou les boutons
+« Héberger une coop (en ligne) » / « Rejoindre une coop… » de l'accueil). Ajouter `--bot` pour un poste joué par le bot.
+
 ## Test Naming
 
 - Fichier `[système]_[fonctionnalité]_test.gd`, fonction `test_[scénario]_[attendu]`.

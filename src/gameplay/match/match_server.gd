@@ -797,8 +797,8 @@ static func sanitize_frame(frame: RefCounted, at_tick: int) -> RefCounted:
 	if not (is_finite(mv.x) and is_finite(mv.y)):
 		mv = Vector2.ZERO
 	var yaw := float(frame.get("yaw"))
-	if not is_finite(yaw):
-		yaw = 0.0
+	# Lacet fini et ramené dans [−π, π] (un lacet énorme d'un client garderait une direction imprécise)
+	yaw = wrapf(yaw, -PI, PI) if is_finite(yaw) else 0.0
 	return InputFrame.make(at_tick, mv, yaw, int(frame.get("buttons")) & mask, int(frame.get("held")) & mask)
 
 

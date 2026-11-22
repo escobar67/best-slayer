@@ -14,6 +14,10 @@ const RngScript := preload("res://src/core/rng.gd")
 
 const OCTO := "octo"
 const SQUARE := "square"
+## Version du générateur de relief (GDD Arène procédurale R8, CA-04) : à incrémenter dès qu'une même graine ne donne
+## plus la même disposition. Vérifiée par la poignée de main réseau (`src/net/handshake.gd`, plan multijoueur E11a) :
+## un invité d'un autre générateur verrait une autre arène que l'hôte.
+const GEN_VERSION := 1
 
 
 ## Graine du relief, dérivée de la graine maître (flux « arena », ADR-0007) sans consommer le flux partagé :
