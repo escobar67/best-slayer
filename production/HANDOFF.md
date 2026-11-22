@@ -17,8 +17,19 @@
   (entailles qui se tracent, dalles fendues, poussière, éclats de pierre et de ferraille, lames croisées de la charge,
   disque de la lame boomerang, étoile de coupes de l'ultime), branchés dans `player.gd` / `hero_moves.gd` /
   `boomerang.gd` ; réglages `heroes/fantassin.json` > `vfx` ; rendu « Classique » = anciens effets. Onde ronde des
-  impacts coupée (`feedback.json` > `impact.wave_size` 0). Demain-9 en blanc argenté (`hero_roster.gd`). Données v33.
+  impacts coupée (`feedback.json` > `impact.wave_size` 0). Demain-9 en blanc argenté (`hero_roster.gd`). Données v34 (après la fusion de #63 en v33).
   Captures `production/qa/evidence/kit-*` (`tools/qa/capture_kit_fx.gd`). Relecture DA : « pas encore niveau LoL ».
+- 2026-11-22, J2 suite (Claude, branche `claude/2026-11-22-reseau-prediction-heros`, non commitée) :
+  **les 4 héros de l'invité sont prédits et tiennent les pertes en rafales.**
+  - Perte simulée en rafales `--net-burst` (`src/net/loss_model.gd`, Gilbert-Elliott).
+  - Paquet d'entrées v2 : 9 trames de 6 o.
+  - Chez l'hôte : attente jusqu'à 10 ticks puis rattrapage à 2 trames par tick (`NetSession.host_inputs`).
+  - ENet n'étrangle plus nos paquets non fiables (cause des trous d'entrées au début des parties).
+  - Compétence et ultime lancés tout de suite chez l'invité ; recalage des recharges, blocages, ultime, élan vertical
+    et contact prédit (accusé de 38 o).
+  - La jauge d'ultime de l'invité restait à 254/255 : corrigé.
+  - `run_two.sh predict 60 --guest-hero=… [--burst]` : 0 correction visible pour chaque héros. Données v33. Détails
+    dans ADR-0015.
 - 2026-11-22, J2 (Claude, branche `claude/2026-11-22-reseau-prediction`, non commitée) :
   **le Fantassin de l'invité répond au tick même de l'entrée (E18a, E18b, E19 du Fantassin).**
   - Essai `prototypes/rejeu-mouvement/` → décision dans ADR-0015 : rejeu physique des vitesses, plus le modèle pur du

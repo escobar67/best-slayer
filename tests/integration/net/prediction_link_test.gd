@@ -2,8 +2,8 @@ extends GdUnitTestSuite
 ## Couvre : plan multijoueur E19b (prédiction du Fantassin de l'invité, ADR-0015 point 6). Deux VRAIS héros dans un
 ## décor d'essai (sol, mur, caisses basses) : celui de l'hôte reçoit les trames de l'invité par le canal d'entrées
 ## (`InputChannel`, 3 trames par paquet, tampon de gigue), celui de l'invité est prédit et reçoit les accusés de l'hôte.
-## Le lien est simulé en ticks : 50 ms dans chaque sens (ping 100 ms), 2 % des paquets perdus (graine fixe) et un gel de
-## l'invité de 4 ticks tous les 97 ticks.
+## Le lien est simulé en ticks : 50 ms dans chaque sens (ping 100 ms), 2 % des paquets perdus (graine fixe, un par un ou
+## en rafales de 3 à 8) et un gel de l'invité de 4 ticks tous les 97 ticks.
 ## Critères : le héros de l'invité bouge au tick même de l'entrée ; écart moyen prédit / confirmé < 10 cm ; aucune
 ## correction visible (> 0,5 m) hors recul ; après un recul reçu chez l'hôte, l'invité le rejoint.
 
@@ -14,6 +14,9 @@ const ScriptedInput := preload("res://src/gameplay/player/scripted_input.gd")
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const MatchServer := preload("res://src/gameplay/match/match_server.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const Rng := preload("res://src/core/rng.gd")
+const NetSession := preload("res://src/net/net_session.gd")
+const LossModel := preload("res://src/net/loss_model.gd")
 
 ## Lien simulé : 3 ticks (50 ms) dans chaque sens, un paquet sur 50 perdu (2 %).
 const ONE_WAY_TICKS := 3
@@ -31,13 +34,17 @@ class Link extends Node:
 	var guest: Node
 	var rx: RefCounted
 	var tx: RefCounted
-	var rng := RandomNumberGenerator.new()
 	var tick := 0
 	var to_host: Array = []    # [tick de livraison, paquet]
 	var to_guest: Array = []   # [tick de livraison, accusé]
 	var depth := [0, 0, 0]
 	var guest_moved_at := -1
 	var host_got_first_at := -1
+	var held := 0
+	var cfg: Dictionary = GameData.get_domain("net")
+	## Perte des paquets d'entrées : un par un (2 %) ou en rafales de 3 à 8 (Gilbert-Elliott, 2 % en moyenne).
+	var input_loss: RefCounted = LossModel.new(LOSS, false, 3, 8, 19)
+	var ack_loss: RefCounted = LossModel.new(LOSS, false, 3, 8, 23)
 
 	func _enter_tree() -> void:
 		process_physics_priority = -50
@@ -49,7 +56,7 @@ class Link extends Node:
 		var due := tick + ONE_WAY_TICKS
 		if tick % STALL_EVERY < STALL_TICKS:
 			due = tick - tick % STALL_EVERY + STALL_TICKS + ONE_WAY_TICKS
-		if rng.randf() >= LOSS:
+		if not bool(input_loss.call("next_lost")):
 			to_host.append([due, packet])
 
 	func _physics_process(_delta: float) -> void:
@@ -59,22 +66,26 @@ class Link extends Node:
 		while not to_guest.is_empty() and int(to_guest[0][0]) <= tick:
 			guest.call("queue_net_ack", Prediction.decode_ack(to_guest.pop_front()[1]))
 		# Accusé de l'état du héros de l'hôte APRÈS son pas précédent (comme NetSession._send_acks)
-		if tick % ACK_EVERY == 0 and rng.randf() >= LOSS:
+		if tick % ACK_EVERY == 0 and not bool(ack_loss.call("next_lost")):
 			var b := host as CharacterBody3D
 			to_guest.append([tick + ONE_WAY_TICKS, Prediction.encode_ack(int(host.get("net_input_tick")),
 				b.global_position, b.velocity, int(host.get("_stagger_ticks")),
-				Prediction.ACK_FLOOR if b.is_on_floor() else 0, float(depth[0]) / maxf(float(depth[1]), 1.0), int(depth[2]),
-				int(host.get("_combo_step")), int(host.get("_dash_cd_ticks")))])
+				(Prediction.ACK_FLOOR if b.is_on_floor() else 0) | (Prediction.ACK_CONNECTED if bool(host.get("_dash_strike_connected")) else 0),
+				float(depth[0]) / maxf(float(depth[1]), 1.0), int(depth[2]), int(host.get("_combo_step")),
+				int(host.get("_dash_cd_ticks")), int(host.get("_skill_cd_ticks")), int(host.call("net_lock_ticks")),
+				int(host.get("_ult_windup_ticks")))])
 			depth = [0, 0, 0]
-		rx.set("buffer_ticks", 8)   # net.json > prediction_jitter_buffer_ticks
-		var f: RefCounted = rx.call("pop")
-		if f != null:
+		# Même règle que l'hôte (NetSession.host_inputs) : attente sans trame, rattrapage après une rafale
+		var step := NetSession.host_inputs(rx, host_got_first_at >= 0, held, cfg)
+		held = int(step["held"])
+		for f: RefCounted in step["frames"]:
 			if host_got_first_at < 0:
 				host_got_first_at = tick
 			host.call("submit_frame", MatchServer.sanitize_frame(f, tick))
-		# Sans trame, le héros de l'hôte attend (NetSession._host_tick), une fois sa première trame reçue
-		host.set("net_hold", f == null and host_got_first_at >= 0)
-		depth = [int(depth[0]) + int(rx.call("pending")), int(depth[1]) + 1, int(depth[2]) + (1 if f == null else 0)]
+		host.set("net_hold", bool(step["hold"]))
+		host.set("net_extra_step", bool(step["extra"]))
+		depth = [int(depth[0]) + int(rx.call("pending")), int(depth[1]) + 1,
+			int(depth[2]) + (1 if (step["frames"] as Array).is_empty() else 0)]
 
 
 var world: Node3D
@@ -114,7 +125,6 @@ func before_test() -> void:
 	host_hero = _hero(false)
 	guest_hero = _hero(true)
 	link = Link.new()
-	link.rng.seed = 19
 	link.host = host_hero
 	link.guest = guest_hero
 	link.rx = InputChannel.Receiver.new()
@@ -139,6 +149,7 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	Rng.authority_override = -1
 	if is_instance_valid(world):
 		world.queue_free()
 	await get_tree().process_frame
@@ -205,18 +216,20 @@ func test_remote_hero_attacks_where_its_frame_looks() -> void:
 	assert_vector(host_hero.get("_attack_dir") as Vector3).is_equal_approx(expected, Vector3.ONE * 0.001)
 
 
-func test_guest_adopts_host_combo_step_and_dash_cooldown_once() -> void:
+func test_guest_adopts_host_combo_step_and_cooldowns_once() -> void:
 	# Arrange : l'invité avait noté au tick 9000 le coup 0 et 10 ticks de recharge ; il est maintenant au coup 1, 5 ticks.
 	# Aucun pas simulé pendant l'essai (budget de ticks négatif) : seul l'accusé agit.
 	var pred: RefCounted = guest_hero.get("prediction")
 	var at := guest_hero.global_position
-	pred.call("record", 9000, Vector3.ZERO, true, at, 0, 10)
-	pred.call("record", 9001, Vector3.ZERO, true, at, 1, 9)
+	pred.call("record", 9000, Vector3.ZERO, true, at, 0, 10, 50)
+	pred.call("record", 9001, Vector3.ZERO, true, at, 1, 9, 49)
 	guest_hero.set("_combo_step", 1)
 	guest_hero.set("_dash_cd_ticks", 5)
+	guest_hero.set("_skill_cd_ticks", 20)
 	guest_hero.set("_tick_budget", -5.0)
-	# L'hôte : deux coups d'avance, 4 ticks de recharge en plus ; le même accusé deux fois (héros de l'hôte en attente)
-	var ack := Prediction.decode_ack(Prediction.encode_ack(9000, at, Vector3.ZERO, 0, Prediction.ACK_FLOOR, 2.0, 0, 2, 14))
+	# L'hôte : deux coups d'avance, 4 ticks de recharge du dash et 30 de la compétence en plus ; le même accusé deux fois
+	# (héros de l'hôte en attente)
+	var ack := Prediction.decode_ack(Prediction.encode_ack(9000, at, Vector3.ZERO, 0, Prediction.ACK_FLOOR, 2.0, 0, 2, 14, 80))
 	# Act
 	guest_hero.call("queue_net_ack", ack)
 	guest_hero.call("queue_net_ack", ack.duplicate())
@@ -224,7 +237,8 @@ func test_guest_adopts_host_combo_step_and_dash_cooldown_once() -> void:
 	# Assert : recalé une seule fois, et l'historique suit
 	assert_int(int(guest_hero.get("_combo_step"))).is_equal(0)   # (1 + 2) modulo 3
 	assert_int(int(guest_hero.get("_dash_cd_ticks"))).is_equal(9)
-	assert_array(pred.call("discrete_at", 9001)).is_equal([0, 13])
+	assert_int(int(guest_hero.get("_skill_cd_ticks"))).is_equal(50)
+	assert_array(pred.call("discrete_at", 9001)).is_equal([0, 13, 79, 0, -1])
 
 
 func test_no_combo_on_host_and_last_step_on_guest_leave_combo_untouched() -> void:
@@ -240,3 +254,122 @@ func test_no_combo_on_host_and_last_step_on_guest_leave_combo_untouched() -> voi
 	await get_tree().physics_frame
 	# Assert : rien à recaler
 	assert_int(int(guest_hero.get("_combo_step"))).is_equal(-1)
+
+
+func test_input_losses_in_bursts_of_up_to_eight_packets_keep_prediction_exact() -> void:
+	# Arrange : pertes des paquets d'entrées en rafales de 3 à 8 (6 % en moyenne : plusieurs rafales en 8 s)
+	link.input_loss = LossModel.new(0.06, true, 3, 8, 7)
+	# Act
+	await _ticks(480)
+	var pred: RefCounted = guest_hero.get("prediction")
+	var c: Dictionary = pred.get("counters")
+	print("PREDICTION rafales ", c, " rafales=", link.input_loss.get("bursts"), " perdus=", link.input_loss.get("lost"))
+	# Assert : 9 trames par paquet couvrent chaque rafale, l'hôte attend puis rattrape : aucune déviation
+	assert_int(int(link.input_loss.get("bursts"))).is_greater(2)
+	assert_float(float(pred.call("mean_error"))).is_less(0.0001)
+	assert_int(int(c["snaps"])).is_equal(0)
+
+
+func test_predicted_guest_launches_its_skill_without_authority() -> void:
+	# Arrange (E19, compétence et ultime) : ce poste n'a pas l'autorité, comme un invité
+	Rng.authority_override = 0
+	guest_hero.set("_skill_cooldown_left", 0.0)
+	# Act
+	guest_hero.call("_use_skill")
+	# Assert : la compétence part tout de suite chez lui (prédiction), l'hôte en décidera les effets
+	assert_float(float(guest_hero.get("_skill_cooldown_left"))).is_greater(0.0)
+
+
+func test_host_lock_is_adopted_and_a_shorter_one_ends_through_its_last_tick() -> void:
+	# Arrange : au tick 9200, l'invité n'était pas bloqué, l'hôte l'était (percée ratée chez lui : 6 ticks)
+	var pred: RefCounted = guest_hero.get("prediction")
+	var at := guest_hero.global_position
+	pred.call("record", 9200, Vector3.ZERO, true, at, -1, 0, 0, Vector3.ZERO, Vector3.ZERO, 0)
+	guest_hero.set("_strike_recover", 0)
+	guest_hero.set("_plunge_recover", 0)
+	guest_hero.set("_tick_budget", -5.0)
+	# Act
+	guest_hero.call("queue_net_ack", Prediction.decode_ack(Prediction.encode_ack(9200, at, Vector3.ZERO, 0,
+		Prediction.ACK_FLOOR, 2.0, 0, -1, 0, 0, 6)))
+	await get_tree().physics_frame
+	var adopted := int(guest_hero.get("_strike_recover"))
+	# Arrange : l'inverse, l'invité bloqué 10 ticks, l'hôte plus du tout
+	pred.call("record", 9300, Vector3.ZERO, true, at, -1, 0, 0, Vector3.ZERO, Vector3.ZERO, 10)
+	guest_hero.set("_strike_recover", 10)
+	guest_hero.set("_tick_budget", -5.0)
+	guest_hero.call("queue_net_ack", Prediction.decode_ack(Prediction.encode_ack(9300, at, Vector3.ZERO, 0,
+		Prediction.ACK_FLOOR, 2.0, 0, -1, 0, 0, 0)))
+	await get_tree().physics_frame
+	# Assert
+	assert_int(adopted).is_equal(6)
+	assert_int(int(guest_hero.get("_strike_recover"))).is_equal(1)   # la fin de la percée passe par son dernier tick
+
+
+func test_host_gauge_does_not_refill_right_after_a_local_ultimate() -> void:
+	# Arrange : ultime lancé ici il y a un instant ; l'hôte, pas encore informé, dit sa jauge pleine
+	guest_hero.set("ult_charge", 0.0)
+	guest_hero.set("_ult_local_at", int(guest_hero.get("_sim_tick")))
+	# Act
+	guest_hero.call("apply_replica_status", 0, 1.0, 0.0, 0.0)
+	# Assert
+	assert_float(float(guest_hero.get("ult_charge"))).is_equal(0.0)
+
+
+func test_contact_with_a_live_enemy_replica_is_predicted() -> void:
+	# Arrange : une « réplique » vivante à 1 m du trajet, une morte dessus
+	var script := GDScript.new()
+	script.source_code = "extends Node3D\nvar is_dead := false\n"
+	script.reload()
+	var live := Node3D.new()
+	live.set_script(script)
+	live.add_to_group("enemy")
+	world.add_child(live)
+	live.global_position = Vector3(0.0, 0.0, -21.0)
+	var dead := Node3D.new()
+	dead.set_script(script)
+	dead.set("is_dead", true)
+	dead.add_to_group("enemy")
+	world.add_child(dead)
+	dead.global_position = Vector3(0.0, 0.0, -30.0)
+	# Act / Assert : rayon 0,9 + marge 0,45 couvre 1 m, pas 2 m ; un ennemi mort ne compte pas
+	var up := Vector3.UP * 0.9
+	assert_bool(bool(guest_hero.call("predicted_contact", Vector3(1.0, 0.0, -20.0) + up, Vector3(1.0, 0.0, -22.0) + up, 0.9))).is_true()
+	assert_bool(bool(guest_hero.call("predicted_contact", Vector3(2.0, 0.0, -20.0) + up, Vector3(2.0, 0.0, -22.0) + up, 0.9))).is_false()
+	assert_bool(bool(guest_hero.call("predicted_contact", Vector3(0.0, 0.0, -29.0) + up, Vector3(0.0, 0.0, -31.0) + up, 0.9))).is_false()
+
+
+func test_ultimate_started_on_host_only_is_started_late_on_guest() -> void:
+	# Arrange : au tick 9400, l'invité ne préparait pas d'ultime ; l'hôte si, 20 ticks restants
+	var pred: RefCounted = guest_hero.get("prediction")
+	var at := guest_hero.global_position
+	pred.call("record", 9400, Vector3.ZERO, true, at, -1, 0, 0, Vector3.ZERO, Vector3.ZERO, 0, Vector3.ZERO, -1)
+	pred.call("record", 9401, Vector3.ZERO, true, at, -1, 0, 0, Vector3.ZERO, Vector3.ZERO, 0, Vector3.ZERO, -1)
+	guest_hero.set("_sim_tick", 9405)
+	guest_hero.set("_tick_budget", -5.0)
+	var ack := Prediction.decode_ack(Prediction.encode_ack(9400, at, Vector3.ZERO, 0, Prediction.ACK_FLOOR, 2.0, 0, -1, 0,
+		0, 0, 20))
+	# Act : le même accusé deux fois
+	guest_hero.call("queue_net_ack", ack)
+	guest_hero.call("queue_net_ack", ack.duplicate())
+	await get_tree().physics_frame
+	var windup := int(guest_hero.get("_ult_windup_ticks"))
+	# L'ultime lancé ici est fini ; l'accusé du tick suivant (noté ici avant le départ tardif) ne le relance pas
+	guest_hero.set("_ult_windup_ticks", -1)
+	guest_hero.set("_tick_budget", -5.0)
+	guest_hero.call("queue_net_ack", Prediction.decode_ack(Prediction.encode_ack(9401, at, Vector3.ZERO, 0,
+		Prediction.ACK_FLOOR, 2.0, 0, -1, 0, 0, 0, 19)))
+	await get_tree().physics_frame
+	# Assert : l'ultime part ici aussi, avec la préparation qui reste chez l'hôte (20 − 5 ticks écoulés), une seule fois
+	assert_int(windup).is_equal(15)
+	assert_int(int(guest_hero.get("_ult_local_at"))).is_equal(9405)
+	assert_int(int(guest_hero.get("_ult_windup_ticks"))).is_equal(-1)
+
+
+func test_gauge_one_step_below_full_becomes_full_when_host_is_full() -> void:
+	# Arrange : 254/255 de la jauge ici (8 bits), l'hôte dit pleine
+	var top := float(guest_hero.call("ult_max"))
+	guest_hero.set("ult_charge", top * 254.0 / 255.0)
+	# Act
+	guest_hero.call("apply_replica_status", 0, 1.0, 0.0, 0.0)
+	# Assert : pleine ici aussi (sinon l'ultime prédit est refusé ici et part chez l'hôte)
+	assert_float(float(guest_hero.get("ult_charge"))).is_equal(top)

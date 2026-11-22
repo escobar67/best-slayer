@@ -535,6 +535,10 @@ func tick_dive() -> void:
 		if Combat.hit(node, damage, player.global_position - dive_dir, float(c.get("knockback", 8.0)),
 				player.call("_hero_opts", {"tag": "pique"})) > 0:
 			hits += 1
+	# Invité, héros prédit (E19) : les répliques n'ont pas de collision, le rebond suit le contact prédit
+	if hits == 0 and bool(player.get("predicted")) and bool(player.call("predicted_contact", from, to,
+			float(c.get("hit_radius", 0.9)))):
+		hits = 1
 	if hits > 0:
 		_bounce(c)
 	elif dive_ticks >= int(c.get("max_ticks", 30)):
