@@ -150,6 +150,22 @@ func _connect_server() -> void:
 		srv.connect("hero_died", _on_hero_died)
 	if srv != null and srv.has_signal("offer_reserved") and not srv.is_connected("offer_reserved", _on_offer_reserved):
 		srv.connect("offer_reserved", _on_offer_reserved)
+	if srv != null and srv.has_signal("offer_request_resolved") \
+			and not srv.is_connected("offer_request_resolved", _on_request_resolved):
+		srv.connect("offer_request_resolved", _on_request_resolved)
+
+
+## Invité réseau (plan multijoueur E16a) : réponse de l'hôte à un choix envoyé depuis cet écran. Accepté : la suite
+## comme un choix local ; refusé, l'offre reste ouverte (cartes déjà renvoyées par l'hôte si elles ont changé). Sans
+## effet hors réseau (la réponse y est donnée tout de suite par `request_offer_choice`).
+func _on_request_resolved(slot: int, offer_id: int, kind: String, accepted: bool, _reason: String) -> void:
+	var srv := _server()
+	if srv == null or srv.get("remote") == null or slot != _slot() or not _open or model.current.is_empty():
+		return
+	if int(model.current.get("id", -1)) != offer_id:
+		return
+	if kind == "choice" and accepted:
+		_after_pick()
 
 
 func _on_hero_died(hero: Node3D) -> void:
@@ -163,9 +179,15 @@ func _on_hero_died(hero: Node3D) -> void:
 
 ## Coop : une offre vient d'entrer dans la réserve du joueur local. Bande ouverte : le titre suit (« (1/3) ») ;
 ## héros à terre : la réserve s'ouvre seule (récompense de boss reçue pendant la mort, GDD Cas limites).
-func _on_offer_reserved(slot: int, _offer_id: int) -> void:
+func _on_offer_reserved(slot: int, offer_id: int) -> void:
 	if slot != _slot() or _solo():
 		return
+	if _open and not model.current.is_empty() and int(model.current.get("id", -1)) == offer_id:
+		# Invité réseau : l'offre affichée revient de l'hôte avec de nouvelles cartes (relance acceptée)
+		var info: Dictionary = _server().call("offer_info", offer_id)
+		if info.get("items") is Array:
+			model.set_items(offer_id, info["items"])
+			_show_cards()
 	if _open and _band:
 		_refresh_header()
 		return
@@ -979,7 +1001,12 @@ func _pick(index: int) -> void:
 			var id := int(model.current["id"])
 			model.set_items(id, _server().call("refresh_offer", _slot(), id))
 			_show_cards()
-		return
+		return   # invité réseau (« sent ») : la suite attend la réponse de l'hôte (`_on_request_resolved`)
+	_after_pick()
+
+
+## Choix accepté : la suivante de la réserve s'ouvre (bande) ou l'écran se ferme.
+func _after_pick() -> void:
 	Audio.play("card_pick")
 	if _band:
 		# Règle 8 : la suivante de la réserve s'affiche aussitôt, avec son propre verrou

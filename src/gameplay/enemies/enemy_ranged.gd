@@ -32,6 +32,8 @@ func _setup() -> void:
 	projectile_speed = float(data.get("projectile_speed", 11.0))
 	recover_time = float(data.get("recover", 0.4))
 	los_reposition_after = float(data.get("los_reposition_after", 3.0))
+	if not Rng.is_authority():
+		return   # invité réseau (plan multijoueur E13a) : une réplique ne tire aucun hasard ; l'hôte décide
 	var ai := Rng.stream("enemy_ai")
 	_strafe_sign = 1.0 if ai.chance(0.5) else -1.0
 	var first: Array = data.get("first_shot_delay", [1.0, 2.0])

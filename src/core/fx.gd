@@ -24,8 +24,11 @@ static func ring(parent: Node, pos: Vector3, radius: float, color: Color, durati
 	var mat := glow_material(color)
 	ring_mesh.material_override = mat
 	ring_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(ring_mesh)
+	# Réseau (ADR-0005, plan multijoueur E13c) : un anneau posé par un boss chez l'hôte est rejoué ICI chez l'invité par
+	# ses paramètres, jamais envoyé comme nœud ; le groupe « fx » est posé avant l'entrée dans l'arbre
+	ring_mesh.set_meta(&"fx_ring", [pos, radius, color, duration])
 	_track(ring_mesh)
+	parent.add_child(ring_mesh)
 	ring_mesh.global_position = pos + Vector3(0.0, 0.15, 0.0)
 	ring_mesh.scale = Vector3(0.2, 0.3, 0.2) * radius
 	var tween := ring_mesh.create_tween().set_parallel()
@@ -119,8 +122,8 @@ static func impact(parent: Node, pos: Vector3, radius: float, color: Color, dura
 	gm.albedo_color = Color(color.r, color.g, color.b, 0.55 * scale)
 	glow.material_override = gm
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(glow)
 	_track(glow)
+	parent.add_child(glow)
 	glow.global_position = pos + Vector3(0.0, 0.07, 0.0)
 	glow.scale = Vector3.ONE * radius * 1.2
 	var gt := glow.create_tween().set_parallel()
@@ -172,6 +175,7 @@ static func pillar(parent: Node, pos: Vector3, color: Color, radius := 1.0, heig
 	mat.set_shader_parameter("color", Color(color.r, color.g, color.b, 0.6 * color.a))
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_to_group(&"fx")   # effet local, jamais répliqué (ADR-0005)
 	parent.add_child(node)
 	node.global_position = pos + Vector3(0.0, height * 0.5, 0.0)
 	node.scale = Vector3(radius * 0.3, height, radius * 0.3)
@@ -205,8 +209,8 @@ static func flame(parent: Node, pos: Vector3, color: Color, size := 0.4, duratio
 	mat.albedo_color = color
 	puff.material_override = mat
 	puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(puff)
 	_track(puff)
+	parent.add_child(puff)
 	puff.global_position = pos + Vector3((_h(_n, 6) - 0.5) * 0.12, 0.0, (_h(_n, 7) - 0.5) * 0.12)
 	puff.scale = Vector3.ONE * size * (0.8 + 0.5 * _h(_n, 8))
 	var tween := puff.create_tween().set_parallel()
@@ -246,7 +250,10 @@ static func _over_cap() -> bool:
 	return _alive >= _max_alive()
 
 
+## Compte l'effet (plafond de lisibilité) et le range dans le groupe « fx » : un effet visuel local n'est jamais
+## répliqué comme décor (ADR-0005). À appeler AVANT l'ajout à l'arbre.
 static func _track(node: Node) -> void:
+	node.add_to_group(&"fx")
 	_alive += 1
 	node.tree_exited.connect(func() -> void: _alive = maxi(_alive - 1, 0), CONNECT_ONE_SHOT)
 
@@ -305,8 +312,8 @@ static func _additive_node(parent: Node, mesh: Mesh) -> MeshInstance3D:
 	node.material_override = _additive_material()
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.top_level = true
-	parent.add_child(node)
 	_track(node)
+	parent.add_child(node)
 	node.global_transform = Transform3D.IDENTITY
 	return node
 
@@ -348,6 +355,7 @@ static func damage_number(parent: Node, pos: Vector3, amount: float, crit: bool)
 	label.outline_modulate = Color(0.0, 0.0, 0.0)
 	label.render_priority = 20
 	label.outline_render_priority = 19
+	label.add_to_group(&"fx")
 	parent.add_child(label)
 	label.global_position = pos + Vector3(Rng.cosmetic().randf_range(-0.3, 0.3), 0.0, Rng.cosmetic().randf_range(-0.3, 0.3))
 	var tween := label.create_tween().set_parallel()

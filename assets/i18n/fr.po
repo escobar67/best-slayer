@@ -1064,6 +1064,35 @@ msgstr "défaite"
 msgid "net.result.abandoned"
 msgstr "abandon"
 
+# Écran réseau F3 (plan multijoueur E17) : rôle, ping (ms), perte (%), débits (ko/s), instantanés, empreintes.
+msgid "net.f3.link"
+msgstr "Réseau (%s) · ping %d ms · perte %.1f %%"
+
+msgid "net.f3.rates"
+msgstr "Reçu %.1f ko/s · envoyé %.1f ko/s · événements %.1f ko/s"
+
+msgid "net.f3.snapshots"
+msgstr "Instantanés %d /s · %d octets · %d entités"
+
+msgid "net.f3.hashes"
+msgstr "Empreintes identiques %d · différentes %d · instantanés jetés %d"
+
+# Refus de la forge (clés envoyées telles quelles par l'hôte à un invité, plan multijoueur E16 ; RunForge.refusal).
+msgid "forge.refusal.unknown"
+msgstr "Service inconnu"
+
+msgid "forge.refusal.max_rank"
+msgstr "Arme au rang maximal"
+
+msgid "forge.refusal.track_max"
+msgstr "Voie au maximum"
+
+msgid "forge.refusal.mutation_active"
+msgstr "Mutation active"
+
+msgid "forge.refusal.rank_required"
+msgstr "Arme +%d requise"
+
 msgid "options.fx_quality"
 msgstr "Qualité des effets"
 

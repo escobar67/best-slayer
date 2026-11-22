@@ -25,7 +25,10 @@ extends Node
 ## de vie pendant `ready_timeout_s`), démarre la partie, puis envoie « go ». Pendant ce démarrage, le délai de coupure
 ## ENet est élargi (`loading_timeout_ms`) : un PC qui compile ses shaders peut se figer plusieurs secondes.
 ## Ce que voit l'invité à cette étape : l'arène (même relief, même graine) et les héros, placés là où l'hôte le dit
-## (état des héros à 20 /s, `hero_state_codec.gd`) ; PAS encore les ennemis, coups, gemmes ni offres (E13 à E16).
+## Réplication (E12-E17) : à 20 /s l'hôte envoie un instantané compact (`snapshot_codec.gd` : héros, ennemis, boss) et un
+## lot d'événements fiables (`host_replicator.gd` : apparitions, morts, coups, tirs, gemmes, butin, actions des héros,
+## état de la partie) ; l'invité les applique à ses répliques (`replica_world.gd`), interpolées 100 ms en arrière, et
+## déclenche localement sons et effets. Ses offres arrivent de l'hôte et ses choix lui sont renvoyés (MatchServer.remote).
 ##
 ## États (table `TRANSITIONS`) :
 ##   OFFLINE  aucune session (solo, menu) ;
@@ -42,8 +45,11 @@ const EnetTransport := preload("res://src/net/enet_transport.gd")
 const SlotRegistry := preload("res://src/net/slot_registry.gd")
 const Handshake := preload("res://src/net/handshake.gd")
 const InputChannel := preload("res://src/net/input_channel.gd")
-const HeroStateCodec := preload("res://src/net/hero_state_codec.gd")
+const HostReplicator := preload("res://src/net/host_replicator.gd")
+const ReplicaWorld := preload("res://src/net/replica_world.gd")
+const NetDebugOverlay := preload("res://src/ui/net_debug_overlay.gd")
 const DirectLobby := preload("res://src/net/direct_lobby.gd")
+const SnapshotCodec := preload("res://src/net/snapshot_codec.gd")
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const ScriptedInput := preload("res://src/gameplay/player/scripted_input.gd")
 const BotDriver := preload("res://src/gameplay/player/bot_driver.gd")
@@ -58,6 +64,10 @@ const MENU := "res://src/ui/main_menu.tscn"
 ## Après MatchServer (−100), avant les héros (0) : les trames reçues sont appliquées au tick même (comme BotDriver).
 const PHYSICS_PRIORITY := -50
 const TICKS_PER_SECOND := 60
+## Hôte : état de chaque invité (relances, portefeuille, forge) comparé et envoyé tous les SLOT_STATE_EVERY ticks.
+const SLOT_STATE_EVERY := 15
+## Taille moyenne estimée d'un événement sérialisé (mesure du débit d'événements, E17).
+const EVENT_BYTES_EST := 32
 
 enum State { OFFLINE, HOSTING, JOINING, LOBBY, LOADING, RUNNING }
 ## Transitions permises (toute autre est refusée et signalée) ; OFFLINE est toujours permis (départ, coupure).
@@ -88,6 +98,8 @@ signal match_running
 ## Journal et harnais : état des héros envoyé (hôte) ou appliqué (invité) pour le tick `tick`.
 signal hero_state_sent(tick: int, heroes: Array)
 signal hero_state_applied(tick: int, heroes: Array)
+## Mesures de la seconde écoulée (journal réseau, F3, harnais) : voir `net_stats`.
+signal stats_updated(stats: Dictionary)
 
 var state := State.OFFLINE
 ## "host", "guest" ou "" (hors session).
@@ -146,12 +158,31 @@ var _last_beat_ms := 0
 var _deadline_ms := 0
 var _host_launched := false
 var _expect_arena := false
-var _last_hero_tick := -1
-var _pending_state := {}
 var _heroes: Array = []
+## Hôte : réplication de l'arène ; invité : monde des répliques.
+var _replicator: RefCounted
+var _world: RefCounted
+## Invité : dernier instantané reçu avant « go » (appliqué au départ).
+var _pending_snapshot := PackedByteArray()
+## Mesures de la dernière seconde : {"down_Bps", "up_Bps", "rtt_ms", "loss", "snap_bytes", "entities", …}.
+var net_stats := {}
+var _stat_acc := {"snap_bytes": 0, "snaps": 0, "event_bytes": 0}
+var _stat_ms := 0
+## Plus longue image depuis la dernière mesure (ms) et heure de l'image précédente.
+var _frame_max_ms := 0
+var _frame_last_ms := 0
+## Hôte : dernier état envoyé à chaque invité (emplacement → MatchServer.remote_slot_state), pour n'envoyer que les
+## changements.
+var _slot_states := {}
+## Hôte : instantanés par seconde en cours (net.json > snapshot_hz, ou snapshot_hz_fallback en repli, ADR-0016 point 11)
+## et secondes consécutives de lien saturé / sain.
+var snapshot_hz := 20
+var _link_bad_s := 0
+var _link_good_s := 0
+var _overlay: Node
+var _log: FileAccess
 var _local_hero: Node3D
-## Invité : emplacement → {"pos": Vector3, "yaw": float} (dernier état de l'hôte, rejoint en douceur).
-var _targets := {}
+## Hôte : messages reçus par emplacement et par genre dans la fenêtre d'une seconde en cours (limite de débit).
 var _rate := {}
 var _rate_window_ms := 0
 
@@ -430,11 +461,21 @@ func _reset() -> void:
 	_loading_path = ""
 	_host_launched = false
 	_expect_arena = false
-	_last_hero_tick = -1
-	_pending_state = {}
 	_heroes = []
+	if _replicator != null:
+		_replicator.call("detach", get_tree() if is_inside_tree() else null)
+	_replicator = null
+	_world = null
+	_slot_states = {}
+	_pending_snapshot = PackedByteArray()
+	net_stats = {}
+	if is_instance_valid(_overlay):
+		_overlay.queue_free()
+	_overlay = null
+	if _log != null:
+		_log.close()
+	_log = null
 	_local_hero = null
-	_targets = {}
 	_rate = {}
 
 
@@ -787,11 +828,16 @@ func _launch_host_arena() -> void:
 
 
 func _process(_delta: float) -> void:
+	var frame_now := Time.get_ticks_msec()
+	if _frame_last_ms > 0:
+		_frame_max_ms = maxi(_frame_max_ms, frame_now - _frame_last_ms)
+	_frame_last_ms = frame_now
 	for p: MultiplayerPeer in _retiring:
 		if p.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
 			p.poll()
 	var now := Time.get_ticks_msec()
 	_poll_loading(now)
+	_tick_stats(now)
 	if role == "host" and state == State.LOADING and not _host_launched:
 		var kicked := false
 		for slot: int in registry.call("guest_slots"):
@@ -856,6 +902,19 @@ func attach_match(server: Node) -> void:
 		var mine: Node = server.call("hero_in_slot", SlotRegistry.HOST_SLOT)
 		if mine != null:
 			BotDriver.attach(mine, server, SlotRegistry.HOST_SLOT)
+	snapshot_hz = int(config.get("snapshot_hz", 20))
+	_replicator = HostReplicator.new()
+	_replicator.call("attach", get_tree(), server, server.get_parent(), config)
+	if server.has_signal("offer_reserved") and not server.is_connected("offer_reserved", _on_offer_reserved):
+		server.connect("offer_reserved", _on_offer_reserved)
+	var director := _events_director()
+	if director != null:
+		director.connect("merchant_requested", func(slot: int) -> void: _send_shop(slot, true))
+		director.connect("merchant_changed", func() -> void:
+			for s: int in registry.call("guest_slots"):
+				if not (director.call("stock_of", s) as Array).is_empty():
+					_send_shop(s, false))
+	_start_running_tools()
 	match_running.emit()
 
 
@@ -871,17 +930,34 @@ func attach_arena(_arena: Node, heroes: Array, local_hero: Node3D) -> void:
 		_bot_input = ScriptedInput.new()
 	if is_instance_valid(local_hero) and local_hero.has_signal("replica_frame"):
 		local_hero.connect("replica_frame", _on_local_frame)
+	var server: Node = _arena.get("server") if is_instance_valid(_arena) else null
+	_world = ReplicaWorld.new()
+	_world.call("attach", _arena.get_parent() if is_instance_valid(_arena) else null, _arena, server, heroes, config)
+	var mirror: Variant = _arena.get("events") if is_instance_valid(_arena) else null
+	if mirror is Node and (mirror as Node).has_method("set_stock"):
+		(mirror as Node).set("remote", self)   # achats au Marchand demandés à l'hôte
+		(mirror as Node).set("my_slot", my_slot)
+		_world.set("events_mirror", mirror)
+	if is_instance_valid(server):
+		server.set("remote", self)   # offres choisies ici, validées et appliquées par l'hôte (E16a)
+	# Scènes répliquées chargées et montrées une fois AVANT « prêt » : pas de gel au premier ennemi d'un genre
+	var world := _world
+	await _world.call("prewarm")
+	if world != _world or role != "guest" or state != State.LOADING:
+		return   # parti ou renvoyé pendant le préchauffage
 	_rpc_ready.rpc_id(1)
 
 
-func _on_match_ended(_outcome: int, result: String, _reason: String) -> void:
+func _on_match_ended(outcome: int, result: String, reason: String) -> void:
 	if role != "host":
 		return
+	if is_instance_valid(match_server):
+		_send_world(int(match_server.get("tick")))   # derniers événements (morts du boss…) avant la fin
 	for slot: int in registry.call("guest_slots"):
 		var pid := int(registry.call("peer_of", slot))
 		if multiplayer.get_peers().has(pid):
-			_rpc_ended.rpc_id(pid, result)
-	leave()   # la partie réseau est finie : « Rejouer » relance un solo
+			_rpc_ended.rpc_id(pid, {"outcome": outcome, "result": result, "reason": reason})
+	leave()   # la partie réseau est finie : « Rejouer » ramène à l'accueil
 
 
 # --- Boucle à tick fixe ---------------------------------------------------------------------------
@@ -891,8 +967,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if role == "host":
 		_host_tick()
-	elif role == "guest":
-		_guest_follow(delta)
+	elif role == "guest" and _world != null:
+		_world.call("process", delta, Time.get_ticks_msec())
 
 
 func _host_tick() -> void:
@@ -911,42 +987,67 @@ func _host_tick() -> void:
 			_receivers.erase(slot)
 			match_server.call("leave", slot)   # délai de grâce dépassé : parti
 			peer_left.emit(slot, "timeout")
-	var period := TICKS_PER_SECOND / maxi(int(config.get("snapshot_hz", 20)), 1)
+	var period := TICKS_PER_SECOND / maxi(snapshot_hz, 1)
 	if period > 0 and tick % period == 0:
-		_send_hero_states(tick)
+		_send_world(tick)
+	if tick % SLOT_STATE_EVERY == 0:
+		_send_slot_states()
 
 
-func _send_hero_states(tick: int) -> void:
-	var states := HeroStateCodec.collect(match_server.call("heroes"))
-	if not multiplayer.get_peers().is_empty():
-		_rpc_heroes.rpc(HeroStateCodec.encode(tick, states))
-	hero_state_sent.emit(tick, states)
+## Repli des instantanés (ADR-0016 point 11) d'après la pire perte `loss` et le pire ping `rtt` de la seconde écoulée :
+## {"hz", "bad_s", "good_s"}. Le débit montant de l'hôte ne se mesure pas ; sa saturation se voit à la perte ou au ping
+## (net.json > snapshot_fallback_*). Pure.
+static func send_rate(hz: int, loss: float, rtt: int, bad_s: int, good_s: int, cfg: Dictionary) -> Dictionary:
+	var normal := int(cfg.get("snapshot_hz", 20))
+	var fallback := int(cfg.get("snapshot_hz_fallback", 15))
+	var bad := loss >= float(cfg.get("snapshot_fallback_loss", 0.05)) or rtt >= int(cfg.get("snapshot_fallback_rtt_ms", 250))
+	bad_s = bad_s + 1 if bad else 0
+	good_s = 0 if bad else good_s + 1
+	if hz != fallback and bad_s >= int(cfg.get("snapshot_fallback_after_s", 3)):
+		hz = fallback
+	elif hz != normal and good_s >= int(cfg.get("snapshot_fallback_hold_s", 10)):
+		hz = normal
+	return {"hz": hz, "bad_s": bad_s, "good_s": good_s}
 
 
-## Invité : chaque héros rejoint en douceur la position que l'hôte lui donne (au-delà de `replica_snap_m`, saut direct).
-## Provisoire : l'interpolation entre deux instantanés (E13b, `interp_delay_ms`) la remplacera.
-func _guest_follow(delta: float) -> void:
-	var follow := 1.0 - exp(-float(config.get("replica_follow_per_s", 15.0)) * delta)
-	var snap := float(config.get("replica_snap_m", 3.0))
-	for slot: int in _targets:
-		var hero := _hero_in_slot(slot)
-		if hero == null:
+## Hôte : état de chaque invité (relances, portefeuille, forge) s'il a changé depuis le dernier envoi.
+func _send_slot_states() -> void:
+	if not match_server.has_method("remote_slot_state"):
+		return
+	for slot: int in registry.call("guest_slots"):
+		var pid := int(registry.call("peer_of", slot))
+		if pid <= 0 or not multiplayer.get_peers().has(pid):
 			continue
-		var t: Dictionary = _targets[slot]
-		var before := hero.global_position
-		var gap: Vector3 = (t["pos"] as Vector3) - before
-		hero.global_position = t["pos"] if gap.length() > snap else before + gap * follow
-		hero.set("velocity", (hero.global_position - before) / maxf(delta, 0.0001))
-		var body := hero.get("body") as Node3D
-		if body != null:
-			body.rotation.y = lerp_angle(body.rotation.y, float(t["yaw"]), follow)
+		var st: Dictionary = match_server.call("remote_slot_state", slot)
+		var director := _events_director()
+		var hero: Node = match_server.call("hero_in_slot", slot)
+		if director != null and hero != null:
+			st["pacts"] = int(director.call("pacts_of", hero))   # coût du prochain pacte (invite de l'autel)
+		if st != _slot_states.get(slot, {}):
+			_slot_states[slot] = st
+			_rpc_slot.rpc_id(pid, st)
 
 
-func _hero_in_slot(slot: int) -> Node3D:
-	for h: Variant in _heroes:
-		if is_instance_valid(h) and int((h as Node).get("slot")) == slot:
-			return h as Node3D
-	return null
+## Hôte : lot d'événements puis instantané du tick `tick`, à tous les invités.
+func _send_world(tick: int) -> void:
+	if _replicator == null:
+		return
+	var b: Dictionary = _replicator.call("build", tick)
+	var peers := not multiplayer.get_peers().is_empty()
+	# Un lot part aussi, même vide, au tick d'une empreinte : l'invité la compare à l'état de CE tick
+	if peers and (not (b["events"] as Array).is_empty() or not (b["hits"] as PackedByteArray).is_empty() or int(b["hash"]) >= 0):
+		_rpc_events.rpc(tick, b["hits"], b["events"])
+		# Mesure estimée (pas de seconde sérialisation par envoi) : ~EVENT_BYTES_EST octets par événement, plus les coups
+		_stat_acc["event_bytes"] = int(_stat_acc["event_bytes"]) + (b["events"] as Array).size() * EVENT_BYTES_EST \
+			+ (b["hits"] as PackedByteArray).size()
+	if peers:
+		_rpc_snapshot.rpc(b["snapshot"])
+	_stat_acc["snap_bytes"] = int(_stat_acc["snap_bytes"]) + (b["snapshot"] as PackedByteArray).size()
+	_stat_acc["snaps"] = int(_stat_acc["snaps"]) + 1
+	_stat_acc["entities"] = int(b["count"])
+	hero_state_sent.emit(tick, b["heroes"])   # états calculés une fois par HostReplicator.build
+	if int(b["hash"]) >= 0:
+		_stat_acc["hash"] = int(b["hash"])
 
 
 ## Trame du héros local (signal `replica_frame`, une par tick) : envoyée à l'hôte (celle du bot si `bot`).
@@ -955,18 +1056,6 @@ func _on_local_frame(frame: RefCounted) -> void:
 		return
 	var f: RefCounted = _bot_input.call("next_frame") if _bot_input != null else frame
 	_rpc_input.rpc_id(1, _sender.call("push", f))
-
-
-func _apply_hero_state(st: Dictionary) -> void:
-	for h: Dictionary in st["heroes"]:
-		var slot := int(h["slot"])
-		var hero := _hero_in_slot(slot)
-		if hero == null:
-			continue
-		_targets[slot] = {"pos": h["pos"], "yaw": h["yaw"]}
-		if hero.has_method("apply_replica_state"):
-			hero.call("apply_replica_state", float(h["hp"]), float(h["hp_max"]), bool(h["dead"]))
-	hero_state_applied.emit(int(st["tick"]), st["heroes"])
 
 
 # --- Vérification de l'expéditeur (hôte) ----------------------------------------------------------
@@ -1064,13 +1153,15 @@ func _rpc_go(info: Dictionary) -> void:
 	var slots: Array = info.get("slots", []) if info.get("slots") is Array else []
 	for h: Variant in _heroes.duplicate():
 		if is_instance_valid(h) and not slots.has(int((h as Node).get("slot"))):
-			_heroes.erase(h)
-			(h as Node).queue_free()   # invité renvoyé avant le départ : son héros n'est pas dans la partie
+			_heroes.erase(h)   # invité renvoyé avant le départ : son héros n'est pas dans la partie
+	if _world != null:
+		_world.call("keep_heroes", slots)
 	transport.call("configure_connection", _peer, 1, config, false)   # partie lancée : délais normaux
 	_set_state(State.RUNNING)
-	if not _pending_state.is_empty():
-		_apply_hero_state(_pending_state)
-		_pending_state = {}
+	if not _pending_snapshot.is_empty():
+		_rpc_snapshot(_pending_snapshot)
+		_pending_snapshot = PackedByteArray()
+	_start_running_tools()
 	match_running.emit()
 
 
@@ -1083,21 +1174,160 @@ func _rpc_input(packet: PackedByteArray) -> void:
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)   # canal 1 = instantanés
-func _rpc_heroes(packet: PackedByteArray) -> void:
-	if role != "guest":
+func _rpc_snapshot(packet: PackedByteArray) -> void:
+	if role != "guest" or packet.size() > 1200:
 		return
-	var st := HeroStateCodec.decode(packet)
-	if st.is_empty():
-		counters["bad_state"] = int(counters["bad_state"]) + 1
+	_stat_acc["snap_bytes"] = int(_stat_acc["snap_bytes"]) + packet.size()
+	_stat_acc["snaps"] = int(_stat_acc["snaps"]) + 1
+	if state != State.RUNNING or _world == null:
+		_pending_snapshot = packet
 		return
-	if not HeroStateCodec.is_newer(int(st["tick"]), _last_hero_tick):
-		counters["old_state"] = int(counters["old_state"]) + 1
+	if bool(_world.call("on_snapshot", packet, Time.get_ticks_msec())):
+		var snap: Dictionary = _world.get("last_snapshot")   # décodé une fois, par le monde
+		hero_state_applied.emit(int(snap["tick"]), snap["heroes"])
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_events(tick: int, hits: PackedByteArray, events: Array) -> void:
+	if role != "guest" or _world == null or state != State.RUNNING:
 		return
-	_last_hero_tick = int(st["tick"])
-	if state != State.RUNNING:
-		_pending_state = st
+	_stat_acc["event_bytes"] = int(_stat_acc["event_bytes"]) + hits.size()
+	_world.call("on_events", tick, hits, events)
+
+
+## Hôte → invité : une offre tirée pour CET invité (montée de niveau, boss, Faille, Autel) ; elle entre dans sa réserve.
+@rpc("authority", "call_remote", "reliable")
+func _rpc_offer(info: Dictionary) -> void:
+	if role != "guest" or _world == null or not (info.get("id") is int and info.get("items") is Array
+			and info.get("boss") is bool and info.get("level") is int):
 		return
-	_apply_hero_state(st)
+	for item: Variant in info["items"]:
+		if not (item is Dictionary and (item as Dictionary).get("id") is String):
+			return
+	var server: Node = (_world as RefCounted).get("server")
+	if not is_instance_valid(server):
+		return
+	var offers: RefCounted = server.get("offers")
+	offers.call("adopt", int(info["id"]), my_slot, info["items"], bool(info.get("boss", false)), int(info.get("level", 0)))
+	server.emit_signal("offer_reserved", my_slot, int(info["id"]))
+
+
+## Hôte → invité : niveau et XP de son héros (barre d'XP).
+@rpc("authority", "call_remote", "reliable")
+func _rpc_slot(info: Dictionary) -> void:
+	if role == "guest" and _world != null:
+		_world.call("apply_slot_state", my_slot, info)
+		var mirror: Variant = _world.get("events_mirror")
+		if info.get("pacts") is int and mirror is Node:
+			((mirror as Node).get("pacts") as Dictionary)[my_slot] = int(info["pacts"])   # coût du prochain pacte
+
+
+## Hôte → invité : SON étal du Marchand (à l'ouverture : `open` vrai ; après un achat : mis à jour).
+@rpc("authority", "call_remote", "reliable")
+func _rpc_shop(info: Dictionary) -> void:
+	if role != "guest" or _world == null or not (info.get("stock") is Array and info.get("open") is bool):
+		return
+	for entry: Variant in info["stock"]:
+		if not (entry is Dictionary and (entry as Dictionary).get("item") is Dictionary and (entry as Dictionary).get("price") is int):
+			return
+	var mirror: Variant = _world.get("events_mirror")
+	if mirror is Node:
+		(mirror as Node).call("set_stock", info["stock"], bool(info["open"]))
+
+
+## Hôte → invité : réponse à son achat au Marchand.
+@rpc("authority", "call_remote", "reliable")
+func _rpc_shop_answer(info: Dictionary) -> void:
+	var mirror: Variant = _world.get("events_mirror") if role == "guest" and _world != null else null
+	if mirror is Node and info.get("ok") is bool and info.get("reason") is String:
+		(mirror as Node).call("answer_buy", bool(info["ok"]), str(info["reason"]))
+
+
+## Invité → hôte : demande d'un joueur (« offer_choice » : {id, index}). L'emplacement vient de l'expéditeur.
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_request(kind: String, args: Dictionary) -> void:
+	var slot := _verified_slot("reliable")
+	if slot < 1 or state != State.RUNNING or not is_instance_valid(match_server):
+		return
+	if kind == "reroll" and args.get("id") is int:
+		var id := int(args["id"])
+		var rolled: Dictionary = match_server.call("request_reroll", slot, id)
+		if bool(rolled.get("ok", false)):
+			_on_offer_reserved(slot, id)   # nouvelles cartes : l'offre repart chez l'invité AVANT la réponse
+		_slot_states.erase(slot)   # relances restantes renvoyées au prochain envoi
+		_answer(slot, id, "reroll", bool(rolled.get("ok", false)), str(rolled.get("reason", "")), -1)
+	elif kind == "merchant_buy" and args.get("index") is int and args.get("item") is String:
+		_guest_buy(slot, int(args["index"]), str(args["item"]))
+	elif kind == "forge_buy" and args.get("action") is String and (args["action"] as String).length() <= 64:
+		match_server.call("buy_at_forge", str(args["action"]), slot)   # validé et payé pour CET emplacement
+		_slot_states.erase(slot)
+	elif kind == "offer_choice" and args.get("id") is int and args.get("index") is int and args.get("item") is String:
+		var id := int(args["id"])
+		var index := int(args["index"])
+		var info: Dictionary = match_server.call("offer_info", id)
+		var items: Array = info.get("items", [])
+		var answer := {"ok": false, "reason": "unknown_offer"}
+		if not items.is_empty() and (index < 0 or index >= items.size()
+				or str((items[index] as Dictionary).get("id", "")) != str(args["item"])):
+			answer["reason"] = "stale"   # la carte vue par l'invité n'est plus celle de l'hôte (relance, carte refaite)
+		elif not items.is_empty():
+			answer = match_server.call("request_offer_choice", slot, id, index)
+		var reason := str(answer.get("reason", ""))
+		if not bool(answer.get("ok", false)):
+			counters["refused_requests"] = int(counters.get("refused_requests", 0)) + 1
+			if reason == "maxed":
+				match_server.call("refresh_offer", slot, id)
+			if reason in ["maxed", "stale"]:
+				_on_offer_reserved(slot, id)   # cartes de l'hôte renvoyées avant la réponse
+		_answer(slot, id, "choice", bool(answer.get("ok", false)), reason, index)
+
+
+## Hôte : achat au Marchand demandé par l'invité de `slot` (son héros, son étal, son portefeuille ; carte vérifiée).
+func _guest_buy(slot: int, index: int, item_id: String) -> void:
+	var director := _events_director()
+	var pid := int(registry.call("peer_of", slot))
+	if director == null or pid <= 0 or not multiplayer.get_peers().has(pid):
+		return
+	var stock: Array = director.call("stock_of", slot)
+	var answer := {"ok": false, "reason": tr("Objet introuvable")}
+	if index >= 0 and index < stock.size() and str(((stock[index] as Dictionary).get("item", {}) as Dictionary).get("id", "")) == item_id:
+		answer = director.call("request_buy", match_server.call("hero_in_slot", slot), index)
+	_rpc_shop_answer.rpc_id(pid, {"ok": bool(answer.get("ok", false)), "reason": str(answer.get("reason", ""))})
+	_slot_states.erase(slot)   # portefeuille renvoyé au prochain envoi
+
+
+func _events_director() -> Node:
+	var wm := match_server.get_parent().get_node_or_null("WaveManager") if is_instance_valid(match_server) else null
+	var d: Variant = wm.get("events") if wm != null else null
+	return d as Node if d is Node and (d as Node).has_method("stock_of") else null
+
+
+## Hôte : l'étal d'un invité s'ouvre (`open`) ou change ; il lui est envoyé.
+func _send_shop(slot: int, open: bool) -> void:
+	var director := _events_director()
+	var pid := int(registry.call("peer_of", slot)) if registry != null else 0
+	if director == null or slot == SlotRegistry.HOST_SLOT or pid <= 0 or not multiplayer.get_peers().has(pid):
+		return
+	_rpc_shop.rpc_id(pid, {"stock": director.call("stock_of", slot), "open": open})
+
+
+## Hôte → invité de `slot` : réponse à sa demande sur l'offre `id` (« choice » ou « reroll »).
+func _answer(slot: int, id: int, kind: String, ok: bool, reason: String, index: int) -> void:
+	var pid := int(registry.call("peer_of", slot))
+	if pid > 0 and multiplayer.get_peers().has(pid):
+		_rpc_offer_answer.rpc_id(pid, {"id": id, "kind": kind, "ok": ok, "reason": reason, "index": index})
+
+
+## Hôte → invité : réponse à une demande d'offre de CE joueur (son écran d'offre termine ou rouvre le choix).
+@rpc("authority", "call_remote", "reliable")
+func _rpc_offer_answer(info: Dictionary) -> void:
+	if role != "guest" or _world == null or not (info.get("id") is int and info.get("kind") is String
+			and info.get("ok") is bool and info.get("reason") is String and info.get("index") is int):
+		return
+	var server: Node = (_world as RefCounted).get("server")
+	if is_instance_valid(server) and server.has_method("apply_remote_answer"):
+		server.call("apply_remote_answer", my_slot, int(info["id"]), str(info["kind"]), bool(info["ok"]),
+			str(info["reason"]), int(info["index"]))
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -1122,7 +1352,99 @@ func _rpc_closed(code: String) -> void:
 		_drop_to_menu(code)
 
 
+## Hôte → invité : fin de partie. L'écran de fin s'affiche chez l'invité (E16b) ; « Rejouer » y ramène à l'accueil.
 @rpc("authority", "call_remote", "reliable")
-func _rpc_ended(result: String) -> void:
-	if role == "guest":
-		_drop_to_menu("match_over", [result])
+func _rpc_ended(info: Dictionary) -> void:
+	if role != "guest":
+		return
+	if _world == null or not (info.get("outcome") is int and info.get("result") is String):
+		_drop_to_menu("match_over", [str(info.get("result", ""))])
+		return
+	_world.call("end", int(info["outcome"]), str(info["result"]), str(info.get("reason", "")))
+	notice = {}
+	_expect_arena = false   # l'écran de fin reste : la session se ferme sans changer de scène
+	leave()
+
+
+## Invité : demande d'un joueur de ce poste à l'hôte (MatchServer.remote > send_request).
+func send_request(kind: String, args: Dictionary) -> void:
+	if role == "guest" and state == State.RUNNING and multiplayer.get_peers().has(1):
+		_rpc_request.rpc_id(1, kind, args)
+
+
+## Hôte : une offre vient d'entrer dans la réserve de `slot` ; si c'est un invité, elle lui est envoyée.
+func _on_offer_reserved(slot: int, offer_id: int) -> void:
+	if role != "host" or slot == SlotRegistry.HOST_SLOT or not is_instance_valid(match_server):
+		return
+	var pid := int(registry.call("peer_of", slot))
+	if pid <= 0 or not multiplayer.get_peers().has(pid):
+		return
+	var info: Dictionary = match_server.call("offer_info", offer_id)
+	if info.is_empty():
+		return
+	_rpc_offer.rpc_id(pid, {"id": offer_id, "items": info["items"], "boss": str(info.get("kind", "")) == "boss",
+		"level": int(info.get("level", 0))})
+
+
+# --- Journal et F3 (E17) --------------------------------------------------------------------------
+
+## Partie lancée : écran F3 et journal `user://logs/net_<rôle>_<date>.log` (une ligne par seconde).
+func _start_running_tools() -> void:
+	_stat_ms = Time.get_ticks_msec()
+	_frame_max_ms = 0   # la plus longue image se mesure en partie (pas pendant le chargement ni le préchauffage)
+	_frame_last_ms = 0
+	_overlay = NetDebugOverlay.new()
+	_overlay.set("session", self)
+	get_tree().root.add_child.call_deferred(_overlay)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://logs"))
+	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
+	_log = FileAccess.open("user://logs/net_%s_%s.log" % [role, stamp], FileAccess.WRITE)
+
+
+## Mesures de la seconde écoulée (appelé par _process en partie).
+func _tick_stats(now: int) -> void:
+	if state != State.RUNNING or now - _stat_ms < 1000:
+		return
+	var secs := float(now - _stat_ms) / 1000.0
+	_stat_ms = now
+	var traffic: Dictionary = transport.call("traffic", _peer) if transport.has_method("traffic") else {}
+	var peers := multiplayer.get_peers()
+	var link: Dictionary = transport.call("stats", _peer, peers)
+	var rtt := 0
+	var loss := 0.0
+	for id: int in link:
+		rtt = maxi(rtt, int((link[id] as Dictionary).get("rtt_ms", 0)))
+		loss = maxf(loss, float((link[id] as Dictionary).get("packet_loss", 0.0)))
+	var snaps := maxi(int(_stat_acc["snaps"]), 1)
+	net_stats = {"role": role, "down_Bps": roundi(float(traffic.get("in", 0)) / secs),
+		"up_Bps": roundi(float(traffic.get("out", 0)) / secs), "rtt_ms": rtt, "loss": loss,
+		"snap_bytes": int(_stat_acc["snap_bytes"]) / snaps, "snaps_per_s": roundi(float(_stat_acc["snaps"]) / secs),
+		"event_Bps": roundi(float(_stat_acc["event_bytes"]) / secs), "peers": peers.size()}
+	net_stats["frame_max_ms"] = _frame_max_ms   # plus longue image de la seconde (gel d'un PC lent)
+	_frame_max_ms = 0
+	if role == "host":
+		var rate := send_rate(snapshot_hz, loss, rtt, _link_bad_s, _link_good_s, config)
+		_link_bad_s = int(rate["bad_s"])
+		_link_good_s = int(rate["good_s"])
+		snapshot_hz = int(rate["hz"])
+		net_stats["snapshot_hz"] = snapshot_hz
+	if role == "host" and _replicator != null:
+		net_stats["decor_outside"] = int(_replicator.get("decor_outside"))
+		net_stats["kills"] = int(match_server.get("kills")) if is_instance_valid(match_server) else 0
+		net_stats["skipped_decor"] = int(_replicator.get("skipped_decor"))
+		net_stats["entities"] = int(_stat_acc.get("entities", 0))
+		net_stats["tracked"] = int(_replicator.call("tracked"))
+		net_stats["dropped_hits"] = int(_replicator.get("dropped_hits"))
+	elif _world != null:
+		var wc: Dictionary = _world.get("counters")
+		net_stats["entities"] = int(_world.call("replica_count"))
+		for k in ["hash_ok", "hash_diff", "hash_skipped", "old", "bad", "bad_events", "replicas_max", "decor"]:
+			net_stats[k] = int(wc.get(k, 0))
+		net_stats["prewarm_ms"] = int(_world.get("prewarm_ms"))
+		var srv: Variant = _world.get("server")
+		if is_instance_valid(srv):
+			net_stats["kills"] = int((srv as Node).get("kills"))
+	_stat_acc = {"snap_bytes": 0, "snaps": 0, "event_bytes": 0}
+	if _log != null:
+		_log.store_line("%d %s" % [now, JSON.stringify(net_stats)])
+	stats_updated.emit(net_stats)

@@ -1,0 +1,560 @@
+extends RefCounted
+## Répliques chez l'INVITÉ (plan multijoueur E13, E15, E16) : crée, place et retire les ennemis, boss, orbes, gemmes et
+## butin d'après les événements et instantanés de l'hôte. Une réplique est la VRAIE scène du jeu (même modèle, mêmes
+## animations), qui ne décide rien : ennemis et boss testent déjà `Rng.is_authority()` (IA, boss, dégâts, butin coupés
+## chez l'invité) ; ici on pose leur position (interpolée `interp_delay_ms` en arrière), leurs PV, leur phase d'IA ou
+## l'état du boss, et on déclenche LOCALEMENT chiffres de dégâts, étincelles, morts et sons en réémettant les signaux de
+## `Combat.events()` que les écouteurs de présentation (Feedback, Audio, animateurs) suivent déjà (ADR-0005).
+## Tient aussi le HUD de l'invité à jour (vague, chrono, éliminations), compare l'empreinte d'état de l'hôte à la sienne
+## (E13e) et montre l'écran de fin.
+
+const SnapshotCodec := preload("res://src/net/snapshot_codec.gd")
+const EventBatch := preload("res://src/net/event_batch.gd")
+const InterpolationBuffer := preload("res://src/net/interpolation_buffer.gd")
+const NetClock := preload("res://src/net/net_clock.gd")
+const Combat := preload("res://src/gameplay/combat/combat.gd")
+const DamagePacket := preload("res://src/gameplay/combat/damage_packet.gd")
+const ProjectileScript := preload("res://src/gameplay/enemies/projectile.gd")
+const XpGemScript := preload("res://src/gameplay/progression/xp_gem.gd")
+const LootScript := preload("res://src/gameplay/economy/loot_pickup.gd")
+const HazardScript := preload("res://src/gameplay/enemies/hazard.gd")
+const EggScript := preload("res://src/gameplay/bosses/boss_egg.gd")
+const MarkerScript := preload("res://src/gameplay/match/revive_marker.gd")
+const WorldProps := preload("res://src/net/world_props.gd")
+const MatchMath := preload("res://src/gameplay/match/match_math.gd")
+const FxScript := preload("res://src/core/fx.gd")
+const EventPoiScript := preload("res://src/gameplay/events/event_poi.gd")
+const EventMirrorScript := preload("res://src/net/event_mirror.gd")
+
+const TICK_MS := 1000.0 / 60.0
+
+var root: Node
+var wave_manager: Node
+var server: Node
+var clock := NetClock.new()
+var bounds := {}
+var delay_ticks := 6.0
+## Au-delà de ce saut d'un tick à l'autre (m), une réplique est posée sans vitesse (net.json > replica_snap_m).
+var snap_m := 3.0
+## Mesures : instantanés appliqués, anciens jetés, illisibles ; événements invalides ; empreintes égales / différentes.
+var counters := {"snapshots": 0, "old": 0, "bad": 0, "bad_events": 0, "hash_ok": 0, "hash_diff": 0, "hash_skipped": 0,
+	"replicas_max": 0, "decor": 0}
+var last_tick := -1
+## Dernier instantané appliqué, décodé une seule fois (lu par NetSession pour ses signaux).
+var last_snapshot := {}
+## Miroir des événements de l'hôte (EventMirror) : directeur des points d'intérêt répliqués.
+var events_mirror: Node
+## Durée du préchauffage (ms, mesure E17).
+var prewarm_ms := 0
+
+## id → {"node", "kind", "boss", "buf", "hp_q", "phase"}
+var _entities := {}
+## emplacement → {"node", "buf"}
+var _heroes := {}
+var _scenes := {}
+var _last_event_tick := -1
+var _pending_hash := {}
+
+
+## Prépare le monde de l'arène `arena_root` (directeur de vagues `wm`, serveur local `match_server`, héros `heroes`).
+func attach(arena_root: Node, wm: Node, match_server: Node, heroes: Array, cfg: Dictionary) -> void:
+	root = arena_root
+	wave_manager = wm
+	server = match_server
+	bounds = SnapshotCodec.bounds_from(cfg)
+	delay_ticks = float(cfg.get("interp_delay_ms", 100.0)) / TICK_MS
+	snap_m = float(cfg.get("replica_snap_m", snap_m))
+	for h: Variant in heroes:
+		if is_instance_valid(h):
+			_heroes[int((h as Node).get("slot"))] = {"node": h, "buf": InterpolationBuffer.new()}
+	if is_instance_valid(server):
+		server.set_meta(&"online_match", true)
+
+
+## Retire les héros absents de la liste finale `slots`.
+func keep_heroes(slots: Array) -> void:
+	for slot: int in _heroes.keys():
+		if not slots.has(slot):
+			var h: Node = _heroes[slot]["node"]
+			_heroes.erase(slot)
+			if is_instance_valid(h):
+				h.queue_free()
+
+
+## Joueur parti de la partie chez l'hôte : sa réplique disparaît (plus de héros fantôme chez les autres invités).
+func hero_left(slot: int) -> void:
+	var e: Dictionary = _heroes.get(slot, {})
+	_heroes.erase(slot)
+	if not e.is_empty() and is_instance_valid(e["node"]):
+		var h: Node = e["node"]
+		if h.is_in_group("player"):
+			h.remove_from_group("player")
+		h.queue_free()
+
+
+func hero(slot: int) -> Node3D:
+	var e: Dictionary = _heroes.get(slot, {})
+	return e.get("node") as Node3D if not e.is_empty() and is_instance_valid(e.get("node")) else null
+
+
+func entity(id: int) -> Node:
+	var e: Dictionary = _entities.get(id, {})
+	return e.get("node") as Node if not e.is_empty() and is_instance_valid(e.get("node")) else null
+
+
+func replica_count() -> int:
+	return _entities.size()
+
+
+## Vrai si `n` est un ennemi mort (animation de mort en cours) ; faux pour tout nœud sans `is_dead` (héros, orbes).
+static func _dead(n: Variant) -> bool:
+	if not is_instance_valid(n):
+		return true
+	var v: Variant = (n as Object).get("is_dead")
+	return v != null and bool(v)
+
+
+## Nœud désigné par une référence réseau (id > 0 entité, −emplacement héros).
+func node_of(ref: int) -> Node:
+	return entity(ref) if ref > 0 else (hero(-ref) if ref < 0 else null)
+
+
+# --- Préchauffage ---------------------------------------------------------------------------------
+
+## Pendant le chargement de l'invité : charge les scènes répliquées (ennemis, boss, accessoires des boss) et montre
+## chacune une fois devant la caméra, hors groupes et sans collision, pour que modèles et matières soient prêts avant
+## la première apparition (un PC lent se figeait au premier ennemi d'un genre). Renvoie la durée en ms.
+func prewarm(frames := 2) -> int:
+	var started := Time.get_ticks_msec()
+	if not is_instance_valid(root) or not root.is_inside_tree():
+		return 0
+	var tree := root.get_tree()
+	var cam := root.get_viewport().get_camera_3d()
+	var at := cam.global_position - cam.global_basis.z * 8.0 if cam != null else Vector3(0.0, -50.0, 0.0)
+	var shown: Array[Node] = []
+	var paths: Array[String] = []
+	for path in EventBatch.SCENES:
+		if path != "":
+			paths.append(path)
+	paths.append_array(WorldProps.prop_scenes())
+	for path in paths:
+		if not _scenes.has(path):
+			_scenes[path] = load(path) if ResourceLoader.exists(path) else null
+		var ps := _scenes[path] as PackedScene
+		if ps == null:
+			continue
+		var n := ps.instantiate() as Node3D
+		n.position = at
+		root.add_child(n)
+		for g in [&"enemy", &"boss", &"xp_gem", &"hazard"]:
+			if n.is_in_group(g):
+				n.remove_from_group(g)   # personne ne doit les compter (HUD, musique, cibles)
+		if n is CollisionObject3D:
+			(n as CollisionObject3D).collision_layer = 0
+			(n as CollisionObject3D).collision_mask = 0
+		n.process_mode = Node.PROCESS_MODE_DISABLED
+		shown.append(n)
+	for i in frames:
+		await tree.process_frame
+	for n in shown:
+		if is_instance_valid(n):
+			n.queue_free()
+	prewarm_ms = Time.get_ticks_msec() - started
+	return prewarm_ms
+
+
+# --- Instantanés ----------------------------------------------------------------------------------
+
+## Applique un instantané (jeté s'il est plus ancien que le dernier appliqué). Renvoie vrai s'il est appliqué.
+func on_snapshot(bytes: PackedByteArray, now_ms: int) -> bool:
+	var snap := SnapshotCodec.decode(bytes, bounds)
+	if snap.is_empty():
+		counters["bad"] = int(counters["bad"]) + 1
+		return false
+	var tick := int(snap["tick"])
+	if not SnapshotCodec.is_newer(tick, last_tick):
+		counters["old"] = int(counters["old"]) + 1
+		return false
+	last_tick = tick
+	last_snapshot = snap
+	counters["snapshots"] = int(counters["snapshots"]) + 1
+	clock.on_snapshot(tick, now_ms)
+	for h: Dictionary in snap["heroes"]:
+		var e: Dictionary = _heroes.get(int(h["slot"]), {})
+		if e.is_empty() or not is_instance_valid(e["node"]):
+			continue
+		(e["buf"] as RefCounted).call("push", tick, h["pos"], h["yaw"])
+		var node: Node = e["node"]
+		if node.has_method("apply_replica_state"):
+			node.call("apply_replica_state", float(h["hp"]), float(h["hp_max"]), int(h["flags"]) & SnapshotCodec.HERO_DEAD != 0)
+		if node.has_method("apply_replica_status"):   # invulnérabilité, clignotement, jauge d'ultime, recharges (E13d)
+			node.call("apply_replica_status", int(h["flags"]), float(h["ult"]), float(h["dash_cd"]), float(h["skill_cd"]))
+	for s: Dictionary in snap["entities"]:
+		var e: Dictionary = _entities.get(int(s["id"]), {})
+		if e.is_empty() or not is_instance_valid(e["node"]):
+			continue
+		(e["buf"] as RefCounted).call("push", tick, s["pos"], s["yaw"])
+		_apply_entity(e, int(s["hp_q"]), int(s["state"]))
+	if int(snap["hash"]) >= 0:
+		_pending_hash = {"tick": tick, "hash": int(snap["hash"])}
+		_compare_hash()
+	return true
+
+
+func _apply_entity(e: Dictionary, hp_q: int, state: int) -> void:
+	var n: Node = e["node"]
+	if _dead(n):
+		return
+	if hp_q != int(e["hp_q"]):
+		e["hp_q"] = hp_q
+		var mx := float(n.get("max_health"))
+		n.set("health", mx * float(hp_q) / 65535.0)
+		var bar: Variant = n.get("health_bar")
+		if bar != null and is_instance_valid(bar) and (bar as Node).has_method("set_ratio"):
+			(bar as Node).call("set_ratio", float(hp_q) / 65535.0)
+		if bool(e["boss"]) and n.has_signal("boss_health_changed"):
+			n.emit_signal("boss_health_changed", float(n.get("health")), mx)
+	if bool(e["boss"]):
+		if int(n.get("state")) != state:
+			n.set("state", state)
+			n.set("_state_time", 0.0)
+	elif int(n.get("ai_phase")) != state:
+		n.set("ai_phase", state)
+		n.set("phase_time", 0.0)
+		if n.has_method("_on_phase_entered"):
+			n.call("_on_phase_entered", state)
+		n.emit_signal("ai_phase_changed", state, Engine.get_physics_frames())
+
+
+## Empreinte (E13e) : comparée quand les événements du même tick sont appliqués (canaux séparés : l'ordre d'arrivée
+## n'est pas garanti).
+func _compare_hash() -> void:
+	if _pending_hash.is_empty() or _last_event_tick < int(_pending_hash["tick"]):
+		return
+	if _last_event_tick > int(_pending_hash["tick"]):
+		# Les événements d'un tick plus récent sont déjà appliqués : l'état de CE tick n'est plus là, rien à comparer
+		counters["hash_skipped"] = int(counters["hash_skipped"]) + 1
+		_pending_hash = {}
+		return
+	var pairs: Array = []
+	for id: int in _entities:
+		var e: Dictionary = _entities[id]
+		var n: Variant = e["node"]
+		if e["kind"] == "enemy" and is_instance_valid(n) and not _dead(n):
+			pairs.append([id, int(e["hp_q"])])
+	var key := "hash_ok" if SnapshotCodec.fingerprint(pairs) == int(_pending_hash["hash"]) else "hash_diff"
+	counters[key] = int(counters[key]) + 1
+	_pending_hash = {}
+
+
+## Place les répliques au tick d'affichage (`interp_delay_ms` en arrière de l'hôte). À appeler à chaque tick.
+func process(delta: float, now_ms: int) -> void:
+	if not clock.is_synced():
+		return
+	var t := clock.render_tick(now_ms, delay_ticks)
+	for slot: int in _heroes:
+		var e: Dictionary = _heroes[slot]
+		_place(e["node"], e["buf"], t, delta)
+	for id: int in _entities:
+		var e: Dictionary = _entities[id]
+		if e["kind"] == "enemy":
+			_place(e["node"], e["buf"], t, delta)
+			if bool(e["boss"]) and is_instance_valid(e["node"]):
+				(e["node"] as Node).set("_state_time", float((e["node"] as Node).get("_state_time")) + delta)
+
+
+func _place(n: Variant, buf: InterpolationBuffer, t: float, delta: float) -> void:
+	if not is_instance_valid(n) or _dead(n) or not buf.sample_at(t):
+		return
+	var node := n as Node3D
+	var before := node.global_position
+	node.global_position = buf.pos
+	# Saut (téléportation, réapparition) : posé sans vitesse, pas de course d'animation
+	node.set("velocity", (buf.pos - before) / maxf(delta, 0.0001) if before.distance_to(buf.pos) < snap_m else Vector3.ZERO)
+	var body := node.get("body") as Node3D
+	if body != null:
+		body.rotation.y = buf.yaw
+
+
+# --- Événements -----------------------------------------------------------------------------------
+
+## Applique le lot d'événements du tick `tick` : coups (`hits`) et événements (`events`).
+func on_events(tick: int, hits: PackedByteArray, events: Array) -> void:
+	for ev: Variant in events:
+		if not EventBatch.valid(ev):
+			counters["bad_events"] = int(counters["bad_events"]) + 1
+			continue
+		_apply_event(ev)
+	for h: Dictionary in EventBatch.unpack_hits(hits, bounds):
+		_apply_hit(h)
+	_last_event_tick = maxi(_last_event_tick, tick)
+	counters["replicas_max"] = maxi(int(counters["replicas_max"]), _entities.size())
+	_compare_hash()
+
+
+func _apply_event(a: Array) -> void:
+	match int(a[0]):
+		EventBatch.E_ENEMY:
+			_spawn_enemy(int(a[1]), int(a[2]), a[3], float(a[4]), bool(a[5]), str(a[6]), str(a[7]), float(a[8]))
+		EventBatch.E_GONE:
+			_gone(int(a[1]))
+		EventBatch.E_KILL:
+			var victim := entity(int(a[1]))
+			if victim != null and not _dead(victim):
+				match int(a[3]):
+					EventBatch.KILL_HIT:
+						Combat.events().killed.emit(victim, node_of(int(a[2])))   # gerbe de mort, son (écouteurs locaux)
+						if victim.has_method("_die"):
+							victim.call("_die", true)
+					EventBatch.KILL_FUSE:   # mèche du Pétard : il explose ici aussi (effet, son ; les dégâts restent à l'hôte)
+						if victim.has_method("_explode"):
+							victim.call("_explode", (victim as Node3D).global_position, false)
+						if victim.has_method("_die"):
+							victim.call("_die", false)
+					_:
+						if victim.has_method("_die"):
+							victim.call("_die", false)
+		EventBatch.E_SHOT:
+			_shot(int(a[1]), a[2], a[3], float(a[4]), float(a[5]), str(a[6]), float(a[7]), bool(a[8]))
+		EventBatch.E_GEM:
+			var gem := XpGemScript.new() as Node3D
+			gem.set("value", int(a[3]))
+			gem.position = a[2]
+			_add(int(a[1]), gem, "gem")
+		EventBatch.E_LOOT:
+			var loot := LootScript.new() as Node3D
+			loot.set("resource", str(a[3]))
+			loot.set("value", int(a[4]))
+			loot.set("slot", int(a[5]))
+			loot.position = a[2]
+			_add(int(a[1]), loot, "loot")
+		EventBatch.E_HERO:
+			var h := hero(int(a[1]))
+			var sig: String = EventBatch.HERO_SIGNALS[int(a[2])]
+			if int(a[2]) == EventBatch.HERO_LEFT:
+				hero_left(int(a[1]))
+			elif int(a[2]) == EventBatch.HERO_TRANSFORM:
+				if h != null and h.has_method("apply_replica_transformation") and a[3] is String:
+					h.call("apply_replica_transformation", str(a[3]))   # aura, taille, bannière (E13d)
+			elif h != null and h.has_signal(sig):
+				match sig:
+					"attacked":
+						h.emit_signal(sig, int(a[3]) if a[3] is int else 0)
+					"dashed":
+						h.emit_signal(sig, a[3] if a[3] is Vector3 else Vector3.FORWARD)
+					"special_attack":
+						h.emit_signal(sig, str(a[3]) if a[3] is String else "")
+					_:
+						h.emit_signal(sig)
+		EventBatch.E_BOSS:
+			var b := entity(int(a[1]))
+			if b != null:
+				# L'état vient de l'instantané (affiché au même retard que la position) ; l'événement, arrivé plus tôt, ne
+				# pose que l'attaque et sa préparation (un E_BOSS ancien ne remet jamais l'état en arrière)
+				b.set("_attack", str(a[3]))
+				b.set("_windup", float(a[4]))
+		EventBatch.E_STATUS:
+			apply_status(int(a[1]), int(a[2]), int(a[3]), int(a[4]), int(a[5]), int(a[6]))
+		EventBatch.E_EVT:
+			if is_instance_valid(events_mirror):
+				events_mirror.call("apply", str(a[1]), a[2])
+		EventBatch.E_POI:
+			if not _entities.has(int(a[1])) and is_instance_valid(events_mirror):
+				var poi := EventPoiScript.new() as Area3D
+				var pk := str(a[4])
+				poi.name = {"altar": "EventAltar", "merchant": "EventMerchant", "rift": "RiftPortal"}[pk]
+				poi.set("director", events_mirror)
+				poi.set("title", str(a[3]))
+				poi.set("prompt_method", pk + "_prompt")
+				poi.set("interact_method", "noop")   # Interagir part dans la trame du héros : l'hôte décide
+				poi.set("accent", a[5])
+				poi.set("pedestal", bool(a[6]))
+				poi.position = a[2]
+				_add(int(a[1]), poi, "poi")
+				if pk == "rift":
+					poi.add_child(EventMirrorScript.portal_visual())
+				events_mirror.call("attach_poi", poi, pk)
+		EventBatch.E_FX:
+			if is_instance_valid(root):
+				FxScript.ring(root, a[2], float(a[3]), a[4], float(a[5]))   # rejoué ici, jamais un nœud réseau
+		EventBatch.E_DECO:
+			if not _entities.has(int(a[1])):
+				var deco := WorldProps.build(a[2])
+				_add(int(a[1]), deco, "deco")
+				deco.global_transform = a[3]
+				deco.visible = bool(a[4])
+		EventBatch.E_XF:
+			for u: Dictionary in WorldProps.unpack_updates(a[1], bounds):
+				var d := entity(int(u["id"])) as Node3D
+				if d == null or _entities[int(u["id"])]["kind"] != "deco":
+					continue
+				d.global_transform = u["xf"]
+				d.visible = bool(u["visible"])
+				if float(u["alpha"]) >= 0.0:
+					WorldProps.set_alpha(d, float(u["alpha"]))
+		EventBatch.E_HAZARD:
+			if not _entities.has(int(a[1])):
+				var hz := HazardScript.new() as Node3D
+				hz.set("radius", float(a[3]))
+				hz.set("warn_time", float(a[4]))
+				hz.set("duration", float(a[5]))
+				hz.set("burst_damage", 1.0 if bool(a[6]) else 0.0)   # forme seulement : Combat ne touche que chez l'hôte
+				hz.set("dps", 0.0)
+				hz.set("color", a[7])
+				hz.set("active_alpha", float(a[8]))
+				hz.set("_t", float(a[9]))
+				hz.set("sound", str(a[10]))
+				hz.position = a[2]
+				_add(int(a[1]), hz, "hazard")
+		EventBatch.E_EGG:
+			if not _entities.has(int(a[1])):
+				var egg := EggScript.new() as Node3D
+				egg.call("setup", {"size": float(a[3]), "egg_radius": float(a[4]), "hatch_time": float(a[5])},
+					WorldProps.build(a[7]))
+				egg.set("_age", float(a[6]))
+				egg.position = a[2]
+				_add(int(a[1]), egg, "egg")
+				(egg as CollisionObject3D).collision_layer = 0   # rien à toucher ni à contourner chez l'invité
+				(egg as CollisionObject3D).collision_mask = 0
+		EventBatch.E_DOWNS:
+			if is_instance_valid(server) and server.has_method("apply_remote_downs"):
+				server.call("apply_remote_downs", a[1])
+		EventBatch.E_MARKER:
+			var mk := entity(int(a[1]))
+			if mk == null:
+				mk = MarkerScript.new() as Node3D
+				mk.call("setup", a[3], float(a[4]))
+				(mk as Node3D).position = a[2]
+				_add(int(a[1]), mk as Node3D, "marker")
+			mk.call("set_progress", float(a[5]), bool(a[6]))
+
+
+func _spawn_enemy(id: int, kind: int, pos: Vector3, max_hp: float, elite: bool, affix: String, affix2: String,
+		mult: float) -> void:
+	if _entities.has(id) or not is_instance_valid(root):
+		return
+	var path: String = EventBatch.SCENES[kind]
+	if not _scenes.has(path):
+		_scenes[path] = load(path) if ResourceLoader.exists(path) else null
+	var ps := _scenes[path] as PackedScene
+	if ps == null:
+		return
+	var n := ps.instantiate() as Node3D
+	n.set("health_multiplier", mult)
+	n.set("is_elite", elite)
+	n.set("affix", affix)
+	n.set("affix2", affix2)
+	n.position = pos
+	var boss := path.contains("/bosses/")
+	_add(id, n, "enemy", boss)
+	n.set("max_health", max_hp)
+	n.set("health", max_hp)
+	if n is CollisionObject3D:
+		(n as CollisionObject3D).collision_layer = 0   # une réplique ne bouscule rien chez l'invité
+		(n as CollisionObject3D).collision_mask = 0
+	if boss and is_instance_valid(wave_manager) and wave_manager.has_signal("boss_spawned"):
+		wave_manager.emit_signal("boss_spawned", n)   # barre de boss du HUD
+		n.emit_signal("boss_health_changed", max_hp, max_hp)
+
+
+func _shot(id: int, pos: Vector3, dir: Vector3, speed: float, size: float, type: String, life: float, reflected: bool) -> void:
+	var p := entity(id) as Node3D
+	# Le monde est montré `interp_delay_ms` en arrière : l'orbe part d'autant plus loin derrière (sinon ~1 m devant
+	# le Tireur), puis vole seule
+	pos -= dir * speed * delay_ticks / 60.0
+	if p == null:
+		p = ProjectileScript.new() as Node3D
+		p.set("size", size)
+		p.set("damage_type", type)
+		p.position = pos
+		_add(id, p, "shot")
+	else:
+		p.global_position = pos
+	p.set("direction", dir)
+	p.set("speed", speed)
+	p.set("lifetime", life)
+	p.set("reflected", reflected)
+
+
+func _add(id: int, n: Node3D, kind: String, boss := false) -> void:
+	if kind in ["deco", "hazard", "egg", "marker", "poi"]:
+		counters["decor"] = int(counters["decor"]) + 1   # décor de combat reçu (mesure E17)
+	_entities[id] = {"node": n, "kind": kind, "boss": boss, "buf": InterpolationBuffer.new(), "hp_q": 65535}
+	root.add_child(n)
+
+
+func _gone(id: int) -> void:
+	var e: Dictionary = _entities.get(id, {})
+	_entities.erase(id)
+	if e.is_empty() or not is_instance_valid(e["node"]):
+		return
+	var n: Node = e["node"]
+	if e["kind"] == "enemy" and _dead(n):
+		return   # animation de mort en cours : elle libère le nœud
+	n.queue_free()
+
+
+func _apply_hit(h: Dictionary) -> void:
+	var target := node_of(int(h["target"]))
+	if target == null or not target.is_inside_tree():
+		return
+	var flags := int(h["flags"])
+	var p: RefCounted = DamagePacket.make(float(h["amount"]), h["origin"], 0.0)
+	p.type = str(h["type"])
+	p.is_crit = flags & EventBatch.HIT_CRIT != 0
+	p.area = flags & EventBatch.HIT_AREA != 0
+	p.soft = flags & EventBatch.HIT_SOFT != 0
+	p.team = "hero" if flags & EventBatch.HIT_HERO_TEAM != 0 else "enemy"
+	p.final_damage = int(h["amount"])
+	Combat.events().damage_taken.emit(p, target)   # chiffres, étincelles, entaille (Feedback), sons
+	if p.is_crit:
+		Combat.events().crit.emit(p, target)
+	if target.has_method("_flash") and not target.is_in_group("player"):
+		target.call("_flash")
+
+
+# --- HUD et fin -----------------------------------------------------------------------------------
+
+## État de la partie reçu de l'hôte : horloge, phase, vague, éliminations (le HUD de l'invité lit ces valeurs et ces
+## signaux comme en solo).
+func apply_status(tick: int, phase: int, wave: int, total: int, kills: int, streak := 0) -> void:
+	if not is_instance_valid(server):
+		return
+	server.set("tick", tick)
+	if server.get("streak") != null and int(server.get("streak")) != streak:
+		server.set("streak", streak)
+		server.emit_signal("streak_changed", streak, MatchMath.streak_damage_bonus(streak))
+	if int(server.get("phase")) != phase:
+		server.set("phase", phase)
+		server.emit_signal("phase_changed", phase)
+	if int(server.get("kills")) != kills:
+		server.set("kills", kills)
+		server.emit_signal("kills_changed", kills)
+	if is_instance_valid(wave_manager) and int(wave_manager.get("current_wave")) != wave and wave > 0:
+		wave_manager.set("current_wave", wave)
+		wave_manager.emit_signal("wave_started", wave, total)
+
+
+## Fin de partie annoncée par l'hôte : le serveur local prend le résultat et l'écran de fin s'affiche (E16b).
+func end(outcome: int, result: String, reason: String) -> void:
+	if not is_instance_valid(server) or int(server.get("outcome")) != 0:
+		return
+	server.set("outcome", outcome)
+	server.set("result", result)
+	server.set("defeat_reason", reason)
+	server.set("phase", 4)   # MatchServer.Phase.OVER
+	server.set_meta(&"online_match", true)
+	server.emit_signal("match_ended", outcome, result, reason)
+
+
+## Niveau et XP du héros de ce poste, envoyés par l'hôte (barre d'XP du HUD).
+func apply_slot_state(slot: int, state: Dictionary) -> void:
+	if is_instance_valid(server) and server.has_method("apply_remote_state"):
+		server.call("apply_remote_state", slot, state)   # relances, portefeuille, forge (E16)
+	var h := hero(slot)
+	if h == null:
+		return
+	if state.get("level") is int:
+		h.set("level", int(state["level"]))
+	if state.get("xp") is int and state.get("needed") is int and h.has_signal("xp_changed"):
+		h.emit_signal("xp_changed", int(state["xp"]), int(state["needed"]), int(h.get("level")))

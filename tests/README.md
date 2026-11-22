@@ -48,7 +48,7 @@ BS_UPDATE_GOLDEN=1 godot --headless -s -d --remote-debug tcp://127.0.0.1:0 res:/
 PowerShell : `$env:BS_UPDATE_GOLDEN = "1"`, la commande ci-dessus avec l'exécutable `_console.exe`, puis
 `Remove-Item Env:BS_UPDATE_GOLDEN`.
 
-## Réseau (plan multijoueur E10-E11)
+## Réseau (plan multijoueur E10-E17)
 
 Tests sans réseau et « deux machines dans un seul processus » (une branche de scène et un SceneMultiplayer chacune,
 transport en mémoire `src/net/fake_transport.gd` ou ENet sur 127.0.0.1) :
@@ -63,11 +63,19 @@ python3, Git Bash sous Windows avec `GODOT` = chemin de l'exécutable `_console.
 ```
 tools/net/run_two.sh connect 10                          # « OK » : invité accepté, mêmes héros, mêmes positions
 tools/net/run_two.sh connect 10 --guest-data-version=27  # doit afficher « ÉCHEC : invité 1 refusé … data_version »
+tools/net/run_two.sh match 60                            # 60 ennemis de charge : empreintes toutes identiques,
+                                                         # ennemis vus chez l'invité, descendant moyen ≤ 40 ko/s,
+                                                         # mêmes éliminations des deux côtés
 tools/net/run_bots.sh 15                                 # 1 hôte + 3 invités bots
 ```
 
 À la main, deux fenêtres : `godot --path . -- --net=host` puis `godot --path . -- --net=join:127.0.0.1` (ou les boutons
 « Héberger une coop (en ligne) » / « Rejoindre une coop… » de l'accueil). Ajouter `--bot` pour un poste joué par le bot.
+En partie, F3 affiche l'écran réseau (rôle, ping, perte, débits, instantanés, empreintes) ; journal par seconde dans
+`user://logs/net_<rôle>_<date>.log`. Boss chez l'invité : hôte lancé avec `--net-boss=contremaitre` (le boss vient 3 s
+après le départ, sans dégâts), capture du télégraphe vu par l'invité avec `tools/qa/capture_net_guest.gd` (option
+`decor`, mode d'emploi en tête du fichier). `tests/integration/net/net_guest_replicas_test.gd` rejoue 60 s de partie dans la
+vraie arène d'un invité (≈ 75 s).
 
 ## Test Naming
 

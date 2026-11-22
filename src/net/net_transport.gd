@@ -34,6 +34,11 @@ func configure_connection(_peer: MultiplayerPeer, _peer_id: int, _config: Dictio
 	pass
 
 
+## Octets reçus et envoyés par ce poste depuis le dernier appel (en-têtes du transport compris) : {"in", "out"}.
+func traffic(_peer: MultiplayerPeer) -> Dictionary:
+	return {}
+
+
 ## Mesures du transport pour les pairs `peer_ids` (journal réseau, F3) : {peer_id: {"rtt_ms", "packet_loss"}} ; {} si le
 ## transport n'en publie pas.
 func stats(_peer: MultiplayerPeer, _peer_ids: Array = []) -> Dictionary:

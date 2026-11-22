@@ -4,11 +4,15 @@
 # Les deux jouent avec le bot scripté (--bot) ; la sonde du jeu (src/net/net_probe.gd) écrit des lignes « NETPROBE »
 # que ce script compare. Une seule commande, un verdict : « OK » (code 0) ou « ÉCHEC : motif » (code 1).
 #
-# Usage : tools/net/run_two.sh connect <secondes> [--guest-data-version=N]
+# Usage : tools/net/run_two.sh connect|match <secondes> [--guest-data-version=N]
 #   connect 10                          OK si l'invité est accepté, que la partie démarre et que les deux postes voient
 #                                       les mêmes héros (même liste, mêmes positions aux mêmes ticks, héros de l'invité
 #                                       qui bouge chez l'hôte d'après SES entrées)
 #   connect 10 --guest-data-version=27  l'invité annonce une autre data_version : il doit être refusé (verdict ÉCHEC)
+#   match 60                            partie mesurée : l'hôte garde 60 ennemis de charge vivants (Faucheurs et Tireurs) et
+#                                       fait venir le Contremaître ; en plus de « connect » : empreintes d'état toutes
+#                                       identiques, ennemis vus chez l'invité, mêmes éliminations, débit descendant moyen
+#                                       ET pointe ≤ 40 ko/s
 # Variables : GODOT (exécutable, « godot » par défaut), NET_PORT (port, tiré entre 24000 et 25999 sinon).
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -16,9 +20,11 @@ GODOT="${GODOT:-godot}"
 SCENARIO="${1:-connect}"
 SECONDS_RUN="${2:-10}"
 EXTRA="${3:-}"
-if [ "$SCENARIO" != "connect" ]; then
-	echo "Scénario inconnu : $SCENARIO (seul « connect » existe pour l'instant)"; exit 2
+if [ "$SCENARIO" != "connect" ] && [ "$SCENARIO" != "match" ]; then
+	echo "Scénario inconnu : $SCENARIO (« connect » ou « match »)"; exit 2
 fi
+HOST_EXTRA=""; VERDICT_EXTRA=""
+if [ "$SCENARIO" = "match" ]; then HOST_EXTRA="--net-stress=60 --net-boss=contremaitre"; VERDICT_EXTRA="--match"; fi
 PORT="${NET_PORT:-$((24000 + RANDOM % 2000))}"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/bs-net-XXXXXX")"
 LIMIT=$((SECONDS_RUN + 120))
@@ -39,7 +45,7 @@ run() {   # run <nom> <arguments du jeu…>  : lance un poste avec son propre pr
 }
 
 echo "Harnais réseau : port $PORT, $SECONDS_RUN s de partie, journaux dans $WORK"
-run host --net=host:"$PORT" --expect=1 --bot --mode=tranche --hero=fantassin --quit-after="$SECONDS_RUN" &
+run host --net=host:"$PORT" --expect=1 --bot --mode=tranche --hero=fantassin --quit-after="$SECONDS_RUN" $HOST_EXTRA &
 HOST_PID=$!
 sleep 3
 run guest --net=join:127.0.0.1:"$PORT" --bot --hero=breche --quit-after="$SECONDS_RUN" $GUEST_ARGS
@@ -49,9 +55,9 @@ fi
 wait "$HOST_PID" 2>/dev/null
 
 for f in "$WORK/host.log" "$WORK/guest.log"; do
-	grep -h "NETPROBE" "$f" | grep -v " pos " | sed "s/^/[$(basename "$f" .log)] /" | head -20
+	grep -h "NETPROBE" "$f" | grep -v " pos \| stats " | sed "s/^/[$(basename "$f" .log)] /" | head -20
 	if grep -q -E "SCRIPT ERROR|Parse Error" "$f"; then
 		echo "Erreurs de script dans $(basename "$f") :"; grep -E -A2 "SCRIPT ERROR|Parse Error" "$f" | head -20
 	fi
 done
-python3 "$ROOT/tools/net/verdict.py" "$WORK/host.log" "$(cat "$WORK/host.code")" "$WORK/guest.log" "$(cat "$WORK/guest.code")"
+python3 "$ROOT/tools/net/verdict.py" $VERDICT_EXTRA "$WORK/host.log" "$(cat "$WORK/host.code")" "$WORK/guest.log" "$(cat "$WORK/guest.code")"

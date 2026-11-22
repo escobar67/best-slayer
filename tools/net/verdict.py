@@ -34,6 +34,10 @@ def positions(ls):
 
 
 args = sys.argv[1:]
+# --match : partie mesurée (E13e, E17) : empreintes comparées et toutes identiques, ennemis vus chez l'invité, débit
+# descendant moyen de l'invité ≤ 40 ko/s (ADR-0015 point 12).
+match_checks = "--match" in args
+args = [a for a in args if a != "--match"]
 if len(args) < 4 or len(args) % 2:
     print(__doc__ or "usage : verdict.py hôte code invité code …")
     sys.exit(2)
@@ -70,7 +74,38 @@ for n, g, code in guests:
         fail("le héros de l'invité %d (emplacement %d) n'a pas bougé chez l'hôte (%.2f m) : ses entrées n'arrivent pas" % (n, slot, moved))
     if code != 0:
         fail("l'invité %d s'est terminé avec le code %d" % (n, code))
-    summary.append("invité %d → emplacement %d, %d états comparés, déplacé de %.1f m" % (n, slot, len(common), moved))
+    extra = ""
+    if match_checks:
+        import json
+        stats = [json.loads(l[len("stats "):]) for l in g if l.startswith("stats ")]
+        if not stats:
+            fail("invité %d : aucune mesure" % n)
+        last = stats[-1]
+        loaded = [st["down_Bps"] for st in stats if st.get("entities", 0) > 0]
+        avg = sum(loaded) / len(loaded) if loaded else 0
+        peak = max(loaded) if loaded else 0
+        if last.get("hash_diff", 0) != 0:
+            fail("invité %d : %d empreintes différentes de celles de l'hôte (désynchronisation)" % (n, last["hash_diff"]))
+        if last.get("hash_ok", 0) < 10:
+            fail("invité %d : seulement %d empreintes comparées" % (n, last.get("hash_ok", 0)))
+        if last.get("replicas_max", 0) < 1:
+            fail("invité %d : aucun ennemi répliqué" % n)
+        if avg > 40000:
+            fail("invité %d : débit descendant moyen %.1f ko/s > 40 ko/s" % (n, avg / 1000.0))
+        if peak > 40000:
+            fail("invité %d : pointe de débit descendant %.1f ko/s > 40 ko/s" % (n, peak / 1000.0))
+        host_stats = [json.loads(l[len("stats "):]) for l in host if l.startswith("stats ")]
+        # Mesures par seconde des deux côtés depuis le départ : l'hôte tourne quelques secondes de plus, on compare la
+        # même seconde (à une seconde de décalage près : 10 éliminations ou 10 %)
+        host_kills = host_stats[min(len(stats), len(host_stats)) - 1].get("kills", 0) if host_stats else 0
+        guest_kills = stats[-1].get("kills", 0)
+        if host_kills > 0 and abs(guest_kills - host_kills) > max(10, host_kills // 10):
+            fail("invité %d : %d éliminations affichées pour %d chez l'hôte" % (n, guest_kills, host_kills))
+        frame_max = max([st.get("frame_max_ms", 0) for st in stats] or [0])
+        extra = ", empreintes %d identiques / 0 différente (%d non comparées), %d ennemis au plus, descendant moyen %.1f ko/s (pointe %.1f), éliminations %d/%d, préchauffage %d ms, image la plus longue %d ms" % (
+            last["hash_ok"], last.get("hash_skipped", 0), last["replicas_max"], avg / 1000.0, peak / 1000.0, guest_kills,
+            host_kills, last.get("prewarm_ms", 0), frame_max)
+    summary.append("invité %d → emplacement %d, %d états comparés, déplacé de %.1f m%s" % (n, slot, len(common), moved, extra))
 if host_code != 0:
     fail("l'hôte s'est terminé avec le code %d" % host_code)
 print("OK : héros « %s » identiques partout ; %s" % (roster(host), " ; ".join(summary)))

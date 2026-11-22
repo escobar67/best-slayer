@@ -55,6 +55,10 @@ func _connect_director() -> void:
 		return
 	_director.connect("merchant_requested", _on_requested)
 	_director.connect("merchant_changed", _refresh)
+	if _director.has_signal("buy_answered"):   # invité réseau : l'hôte répond à l'achat
+		_director.connect("buy_answered", func(ok: bool, reason: String) -> void:
+			_status.text = tr("Affaire conclue.") if ok else reason
+			_refresh())
 	_director.connect("event_ended", func(_id: String, _why: String) -> void: _close())
 	var server: Node = wave_manager.get("server")
 	if server != null and server.has_signal("wallet_changed"):

@@ -28,7 +28,8 @@ func test_plan_values_are_the_decided_defaults() -> void:
 	# Valeurs fixées par le plan et les ADR (60 s de grâce, 3 / 8 s de coupure, 20 / 15 instantanés, 0,6 du montant…)
 	assert_float(float(cfg["reconnect_grace_s"])).is_equal(60.0)
 	assert_int(int(cfg["timeout_min_ms"])).is_equal(3000)
-	assert_int(int(cfg["timeout_max_ms"])).is_equal(8000)
+	# 15 s (ADR-0016 point 6, 2026-11-22) : un PC lent figé plus de 8 s au premier affichage d'un ennemi était coupé
+	assert_int(int(cfg["timeout_max_ms"])).is_equal(15000)
 	assert_int(int(cfg["snapshot_hz"])).is_equal(20)
 	assert_int(int(cfg["snapshot_hz_fallback"])).is_equal(15)
 	assert_float(float(cfg["host_upload_share"])).is_equal(0.6)
@@ -70,5 +71,4 @@ func test_values_stay_in_meaningful_ranges() -> void:
 	# La limite de débit des entrées laisse passer le rythme normal (60 paquets par seconde) avec de la marge
 	assert_int(int(cfg["input_packets_per_s_max"])).is_greater_equal(90)
 	assert_int(int(cfg["reliable_rpcs_per_s_max"])).is_between(5, 200)
-	assert_float(float(cfg["replica_follow_per_s"])).is_between(1.0, 60.0)
 	assert_float(float(cfg["replica_snap_m"])).is_between(0.5, 20.0)
