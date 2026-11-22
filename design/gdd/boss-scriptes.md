@@ -54,7 +54,8 @@ partie est un vrai combat de fin, pas une vague de plus.
 8. **Rage** (Gestion de partie F7) : à partir de 30:00, dégâts du boss ×(1 + 0,1 par minute), plafond ×2.
 9. **Récompenses** : XP du boss (XP & niveaux : 40·`v`) ; boss de mi-parcours → **une offre d'objets garantie** de rareté
    au moins **épique** (une par héros) ; boss final → victoire (Gestion de partie).
-10. **Coop** : PV ×(1 + 0,75 × (N − 1)) ; déséquilibre requis ×(1 + 0,5 × (N − 1)).
+10. **Coop** : PV ×(1 + 1,0 × (N − 1)) ; déséquilibre requis ×(1 + 1,0 × (N − 1)) (depuis le 2026-11-22, GDD Multijoueur PVE
+    B1, B2 ; 0,75 et 0,5 avant).
 11. **Hasard à graine** : choix des boss, tirages d'attaques et variantes dans `boss`. Même graine + mêmes actions →
     même combat.
 
@@ -143,20 +144,23 @@ une élimination).
 **F1 — PV et dégâts par créneau** (solo, avant coop) :
 | Créneau | PV | Multiplicateur de dégâts | Durée visée |
 |---|---|---|---|
-| 10:00 | 7 800 | ×1,0 | 60 – 90 s |
-| 20:00 | 22 000 | ×1,4 | 60 – 90 s |
-| Final | 60 000 | ×1,6 | 120 – 180 s |
-Calibrage (2026-11-08, `tests/balance/boss_ttk_test.gd`) : DPS brut simulé d'un build moyen (niveau + objets tirés avec les poids de rareté) ≈ 105 à 10 min, 200 à 20 min, 250 à 25 min, temps effectif de frappe 60 % → durées de 79 s / 78 s / 160 s. **Recalibré le 2026-11-09** après la migration du catalogue d'objets (F5 du GDD Objets : Frénésie +25 %, Œil du Chasseur, Cœur de Réacteur ×1,5) : DPS brut ≈ 137 / 333 / 459, PV 7 800 / 18 500 / 51 000 → 75 s / 74 s / 151 s. L'hypothèse initiale (160 / 260 / 320) était trop optimiste pour les données actuelles. **Recalibré le 2026-11-15** (affinités par héros, transformations de build et rééquilibrage des objets, GDD Objets R13-R15 ; le modèle compte désormais les stats des transformations) : DPS brut ≈ 199 / 562 / 748, PV 7 800 / 22 000 / 60 000 → 65 s / 65 s / 134 s. À confirmer en test de jeu.
+| 10:00 | 11 500 | ×1,0 | 60 – 90 s |
+| 20:00 | 30 500 | ×1,4 | 60 – 90 s |
+| Final | 94 000 | ×1,6 | 120 – 180 s |
+Calibrage (2026-11-08, `tests/balance/boss_ttk_test.gd`) : DPS brut simulé d'un build moyen (niveau + objets tirés avec les poids de rareté) ≈ 105 à 10 min, 200 à 20 min, 250 à 25 min, temps effectif de frappe 60 % → durées de 79 s / 78 s / 160 s. **Recalibré le 2026-11-09** après la migration du catalogue d'objets (F5 du GDD Objets : Frénésie +25 %, Œil du Chasseur, Cœur de Réacteur ×1,5) : DPS brut ≈ 137 / 333 / 459, PV 7 800 / 18 500 / 51 000 → 75 s / 74 s / 151 s. L'hypothèse initiale (160 / 260 / 320) était trop optimiste pour les données actuelles. **Recalibré le 2026-11-15** (affinités par héros, transformations de build et rééquilibrage des objets, GDD Objets R13-R15 ; le modèle compte désormais les stats des transformations) : DPS brut ≈ 199 / 562 / 748, PV 7 800 / 22 000 / 60 000 → 65 s / 65 s / 134 s. À confirmer en test de jeu. **Recalibré le 2026-11-22** (GDD Multijoueur PVE, A6) : cible = build
+« moyen réel » de **chacun des quatre héros** (Failles, forge, Uniques comptés, `tests/balance/balance_model.gd`), après les
+freins de puissance (rendements décroissants, hâte, 1 Unique, Faille rare ou mieux) : PV 11 500 / 30 500 / 94 000 →
+66 – 79 s / 67 – 80 s / 128 – 167 s selon le héros.
 
 **F2 — Déséquilibre** : gains par coup qui touche : coup normal +1, finisher +8, lame boomerang +3 (+6 si elle touche le
-**dos**, angle > 120° avec l'avant du boss), projectile renvoyé +25, interruption impossible. Seuil `100 × (1 + 0,5 (N − 1))`.
+**dos**, angle > 120° avec l'avant du boss), projectile renvoyé +25, interruption impossible. Seuil `100 × (1 + 1,0 (N − 1))` (0,5 avant le 2026-11-22).
 Baisse : −5 par seconde hors *Étourdi*. Étourdi : 3 s, dégâts reçus ×1,25.
 *Exemple* : solo, 3 œufs brisés de la Mère-Crachat (60) + 5 finishers (40) = 100 → étourdie.
 
 **F3 — Sélection** : poids de chaque attaque dans les données ; une attaque utilisée voit son poids × 0,5 pour le tirage
 suivant ; interdiction de 3 répétitions de suite ; si aucune attaque n'est prête, le boss se repositionne 0,5 s.
 
-**F4 — Coop** : `PV = PV_créneau × (1 + 0,75 × (N − 1))` → N = 2 : ×1,75 ; N = 4 : ×3,25.
+**F4 — Coop** : `PV = PV_créneau × (1 + 1,0 × (N − 1))` → N = 2 : ×2 ; N = 4 : ×4 (0,75 avant le 2026-11-22 : ×1,75 / ×3,25).
 
 ## Edge Cases
 
@@ -185,12 +189,12 @@ Hasard à graine (2), XP (7), Objets (8).
 
 | Réglage | Valeur | Plage sûre | Effet |
 |---|---|---|---|
-| PV par créneau | 7 800 / 22 000 / 60 000 | ±30 % | Durée des combats |
+| PV par créneau | 11 500 / 30 500 / 94 000 | ±10 % | Durée des combats |
 | Dégâts par créneau | ×1,0 / 1,4 / 1,6 | — | Menace |
 | Télégraphe minimal | 0,5 s | 0,4 – 0,8 | Lisibilité |
 | Seuils de phase | 50 % ; 66 / 33 % | — | Rythme du combat |
 | Déséquilibre : seuil / baisse / durée / bonus | 100 / 5 par s / 3 s / +25 % | — | Récompense de maîtrise |
-| Coop : PV / déséquilibre par joueur en plus | +75 % / +50 % | — | Difficulté en groupe |
+| Coop : PV / déséquilibre par joueur en plus | +100 % / +100 % | 0,9 – 1,35 / 0,8 – 1,0 | Difficulté en groupe |
 | Rareté minimale de l'offre de boss | épique | rare – légendaire | Moment fort du build |
 
 ## Visual/Audio Requirements

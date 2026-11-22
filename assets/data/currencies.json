@@ -19,6 +19,9 @@
 	"hud_always": ["gold", "ferrite", "bones"],
 	"start": { "gold": 40, "ferrite": 1 },
 	"gold_wave_growth": 0.04,
+	"_doc_coop": "Coop (GDD Multijoueur PVE P7, F9 ; recommandation 10) : si coop_divide_by_scale, les gains d'un ennemi des sources coop_divided_sources (dont le nombre suit M(N)) sont divisés par M(N) pour chaque joueur : or et quantités garanties avec un arrondi aléatoire tiré dans drops:<emplacement>, probabilités des matériaux divisées. En moyenne, chaque joueur reçoit l'or et les matériaux du solo. Boss, primes et coffres ne sont pas divisés.",
+	"coop_divide_by_scale": true,
+	"coop_divided_sources": ["normal", "elite"],
 	"luck_factor": 0.01,
 	"sources": {
 		"normal": { "gold_base": 1, "chances": { "ferrite": 0.042 } },

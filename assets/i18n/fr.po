@@ -217,6 +217,9 @@ msgstr "Couronne ardente"
 msgid "sheet.source_guard_armor"
 msgstr "Blindage réactif"
 
+msgid "sheet.source_soft_cap"
+msgstr "Rendements décroissants"
+
 msgid "tag.kit_attack"
 msgstr "Attaque"
 

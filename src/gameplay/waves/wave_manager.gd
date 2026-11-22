@@ -85,6 +85,8 @@ var _boss_scenes := {}
 
 var _phase_time := 0.0
 var _queue: Array = []
+## Nombre de héros au début de la vague en cours (GDD Multijoueur PVE V7) : PV des ennemis × H(N) (V4).
+var _wave_heroes := 1
 var _group_timer := 0.0
 var _spawn_markers: Array[MeshInstance3D] = []
 var _announced: Array[Dictionary] = []
@@ -450,7 +452,8 @@ func _start_next_wave() -> void:
 	_rift_wave = rift != null and bool(rift.call("on_wave_starting"))
 	if _rift_wave:
 		current_special = ""   # une vague de Faille n'est pas aussi une vague spéciale (une seule annonce)
-	_queue = compose_wave(current_wave, current_special, _hero_count())
+	_wave_heroes = _hero_count()
+	_queue = compose_wave(current_wave, current_special, _wave_heroes)
 	_group_timer = 0.0
 	_enter(Phase.WAVE)
 	Audio.play("wave_start")
@@ -617,11 +620,12 @@ func _spawn_enemy(entry: Dictionary, pos: Vector3) -> void:
 	var scene: PackedScene = SCENES.get(LEGACY_TYPES.get(type, type), SCENES["faucheur"])
 	var enemy := scene.instantiate() as Node3D
 	var rift_mult: Dictionary = rift.call("spawn_mults") if rift and _rift_wave else {"health": 1.0, "damage": 1.0}
-	enemy.set("health_multiplier", WaveComposer.health_multiplier(current_wave, cfg) * float(rift_mult["health"]))
+	enemy.set("health_multiplier", WaveComposer.health_multiplier(current_wave, cfg, _wave_heroes) * float(rift_mult["health"]))
 	enemy.set("wave_damage_scale", WaveComposer.damage_multiplier(current_wave, cfg) * float(rift_mult["damage"]))
 	enemy.set("xp_scale", WaveSchedule.xp_scale(XpMath.value_tier(elapsed / 60.0, GameData.get_domain("progression")), _hero_count(), cfg))
 	enemy.set("is_elite", bool(entry["elite"]))
 	enemy.set("affix", str(entry.get("affix", "")))
+	enemy.set("affix2", str(entry.get("affix2", "")))
 	enemy.position = pos + Vector3(0.0, 0.3, 0.0)
 	enemy.set_meta("spawn_wave", current_wave)
 	add_child(enemy)

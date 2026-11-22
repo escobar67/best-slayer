@@ -3,6 +3,7 @@ extends GdUnitTestSuite
 
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const StatBlock := preload("res://src/gameplay/stats/stat_block.gd")
 
 var arena: Node
 var wm: Node
@@ -174,14 +175,17 @@ func test_ignored_altar_expires_without_cost() -> void:
 	assert_float(float(player.get("max_health"))).is_equal(before)
 
 
-## F4 : l'anomalie pose sa règle sur le héros pendant sa durée, puis la retire entièrement.
+## F4 : l'anomalie pose sa règle sur le héros pendant sa durée, puis la retire entièrement. La Rage (+0,4 de dégâts en
+## couche add) passe par les rendements décroissants (GDD Multijoueur PVE F12, K = 3) : ×1,353 au niveau 1.
 func test_anomaly_applies_then_removes_its_rule() -> void:
 	# Arrange
 	var base := float(player.call("stat", "damage_mult"))
+	var k := float(GameData.get_domain("stats")["stats"]["damage_mult"].get("soft_cap", 0.0))
 	# Act
 	director.call("start_event", "anomalie_rage")
 	# Assert
-	assert_float(float(player.call("stat", "damage_mult"))).is_equal_approx(base + 0.4, 0.0001)
+	assert_float(base).is_equal(1.0)
+	assert_float(float(player.call("stat", "damage_mult"))).is_equal_approx(1.0 + StatBlock.soft_capped(0.4, k), 0.0001)
 	director.call("clear", "expired")
 	assert_float(float(player.call("stat", "damage_mult"))).is_equal_approx(base, 0.0001)
 

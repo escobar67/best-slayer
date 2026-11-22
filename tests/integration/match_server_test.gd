@@ -4,6 +4,8 @@ extends GdUnitTestSuite
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const Rng := preload("res://src/core/rng.gd")
 const MatchMath := preload("res://src/gameplay/match/match_math.gd")
+const StatBlock := preload("res://src/gameplay/stats/stat_block.gd")
+const GameData := preload("res://src/core/game_data.gd")
 
 var arena: Node
 var server: Node
@@ -46,14 +48,19 @@ func test_wave_manager_reads_state_from_server() -> void:
 	assert_int(wm.get("lives_left")).is_equal(2)
 
 
+## Série : +1 % de dégâts par tranche de 10 (couche add, plafond +10 %, MatchMath F5). Depuis le 2026-11-22, la couche
+## add des dégâts passe par les rendements décroissants (GDD Multijoueur PVE F12 : S / (1 + S / K), K = 3, qui réduit
+## toute somme positive, comme l'exemple CA-12 +2,0 → +1,2) : +0,10 → +0,0968 au niveau 1.
 func test_kill_streak_adds_damage_bonus_after_ten() -> void:
+	var k := float(GameData.get_domain("stats")["stats"]["damage_mult"].get("soft_cap", 0.0))
 	for i in 10:
 		server.register_kill()
 	assert_int(server.streak).is_equal(10)
-	assert_float(player.call("stat", "damage_mult")).is_equal_approx(1.01, 0.0001)
+	assert_float(player.call("stat", "damage_mult")).is_equal_approx(1.0 + StatBlock.soft_capped(MatchMath.streak_damage_bonus(10), k), 0.0001)
 	for i in 100:
 		server.register_kill()
-	assert_float(player.call("stat", "damage_mult")).is_equal_approx(1.10, 0.0001)
+	assert_float(MatchMath.streak_damage_bonus(110)).is_equal_approx(0.10, 0.0001)
+	assert_float(player.call("stat", "damage_mult")).is_equal_approx(1.0 + StatBlock.soft_capped(0.10, k), 0.0001)
 
 
 func test_streak_expires_after_four_seconds() -> void:
@@ -134,7 +141,7 @@ func test_safe_point_is_far_from_enemies() -> void:
 
 
 func test_data_version_and_hash_are_frozen_at_start() -> void:
-	assert_int(server.data_version).is_equal(26)
+	assert_int(server.data_version).is_equal(27)
 	assert_str(server.content_hash).is_not_empty()
 
 

@@ -29,7 +29,10 @@ static func special_param(special: String, key: String, default_value: float) ->
 
 ## Tire `count` objets différents (GDD Objets & raretés F1, F2) via LootOffer : raretés pondérées et décalées
 ## par la Chance (`luck`), limites d'exemplaires respectées. min_rarity : rareté minimale (récompense de boss = "epique").
-## Les Uniques sont générés au moment où leur rareté est tirée.
+## Les Uniques sont générés au moment où leur rareté est tirée, tant que l'inventaire en compte moins que
+## `unique_generator.max_per_match` (GDD Objets R9, GDD Multijoueur PVE CA-13 ; 0 ou absent = sans limite). Limite
+## atteinte : la rareté « unique » n'a plus d'objet (poids nul, mêmes flux), et une offre incomplète est complétée par
+## `fallback_item`.
 static func roll_choices(count: int, inventory: Dictionary, stream_name := "loot:1", min_rarity := "", luck := 0.0,
 		hero_id := "fantassin", excluded_stats: Array = []) -> Array:
 	var rng = Rng.stream(stream_name)
@@ -43,7 +46,10 @@ static func roll_choices(count: int, inventory: Dictionary, stream_name := "loot
 	if not excluded_stats.is_empty():
 		items = items.filter(func(item: Dictionary) -> bool:
 			return not excluded_stats.any(func(key): return item.get("stats", {}).has(key)))
-	items.append({"id": UNIQUE_SLOT, "rarity": "unique"})
+	var unique_limit := int((all.get("unique_generator", {}) as Dictionary).get("max_per_match", 0))
+	var uniques_allowed := unique_limit <= 0 or uniques_owned(inventory) < unique_limit
+	if uniques_allowed:
+		items.append({"id": UNIQUE_SLOT, "rarity": "unique"})
 	var affinity: Dictionary = (all.get("hero_affinity", {}) as Dictionary).get(hero_id, {})
 	var ids := LootOffer.generate(rng, rarities, items, inventory, luck, "", count, affinity)
 	ids = LootOffer.ensure_kit_card(rng, ids, items, inventory,
@@ -55,9 +61,25 @@ static func roll_choices(count: int, inventory: Dictionary, stream_name := "loot
 	var uniques := unique_stream(stream_name)
 	for id in ids:
 		result.append(generate_unique(uniques, hero_id) if id == UNIQUE_SLOT else by_id[id])
+	var fallback := str(all.get("fallback_item", ""))
 	while result.size() < count:
-		result.append(generate_unique(uniques, hero_id))
+		if uniques_allowed:
+			result.append(generate_unique(uniques, hero_id))
+		elif by_id.has(fallback):
+			result.append(by_id[fallback])
+		else:
+			break
 	return result
+
+
+## Nombre d'Uniques possédés dans un inventaire {id: exemplaires} : ids « unique:<emplacement>:<n> » (UniqueGenerator).
+## Exemple : {"unique:2:1": 1, "unique:2:3": 1, "frenesie": 4} → 2.
+static func uniques_owned(inventory: Dictionary) -> int:
+	var n := 0
+	for id: Variant in inventory:
+		if str(id).begins_with("unique:"):
+			n += int(inventory[id])
+	return n
 
 
 ## Flux des Uniques qui va avec un flux d'offre : celui du même emplacement (plan multijoueur E05a ; ADR-0007 : un flux

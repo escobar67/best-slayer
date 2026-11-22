@@ -63,7 +63,8 @@ func test_opened_rift_reinforces_only_the_next_wave() -> void:
 	assert_bool(bool(rift.get("wave_active"))).is_false()
 
 
-func test_cleared_rift_wave_pays_gold_dust_and_an_epic_offer() -> void:
+## Offre « rare ou mieux » depuis le 2026-11-22 (GDD Multijoueur PVE, recommandation 5 : frein des offres hors niveau).
+func test_cleared_rift_wave_pays_gold_dust_and_a_rare_or_better_offer() -> void:
 	_force_rift_after(2)
 	var rift: Node = director.rift
 	var hero: Node3D = arena.get_node("Player")
@@ -75,7 +76,7 @@ func test_cleared_rift_wave_pays_gold_dust_and_an_epic_offer() -> void:
 	var rewarded: Array = []
 	rift.connect("rift_rewarded", func(slot: int, _g: Dictionary, rarity: String) -> void: rewarded.append([slot, rarity]))
 	director._end_wave()
-	assert_array(rewarded).is_equal([[1, "epique"]])
+	assert_array(rewarded).is_equal([[1, "rare"]])
 	assert_int(int(wallet.call("amount", "gold"))).is_equal(gold_before + int(rift.cfg["reward"]["gold"]))
 	assert_int(int(wallet.call("amount", "rift_dust"))).is_equal(dust_before + int(rift.cfg["reward"]["rift_dust"]))
 

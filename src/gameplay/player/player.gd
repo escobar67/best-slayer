@@ -1371,6 +1371,11 @@ func is_charging() -> bool:
 	return _moves != null and _moves.charging
 
 
+## Vrai pendant la garde des Remparts (Brèche) : les ennemis proches y voient une provocation (GDD Multijoueur PVE S1).
+func is_guarding() -> bool:
+	return _roster_kit != null and float(_roster_kit.get("guard_left")) > 0.0
+
+
 ## Le combo de base n'est plus « en cours » : plus de saut du combo ni de finisher « pause ».
 func _clear_combo_flags() -> void:
 	_combo_hit_live = false

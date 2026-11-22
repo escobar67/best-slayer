@@ -11,6 +11,7 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-22 (Claude, branche `claude/2026-11-22-equilibrage-coop`, non commitée) : **lot d'équilibrage coop et solo** (décisions Q1 A, Q2 A, Q3 A ; GDD Multijoueur PVE A6, recommandations 1, 3-10, 12, 13) — modèle `tests/balance/balance_model.gd` (Failles, Autels, forge, Uniques ; `power_curve_test.gd`, `boss_ttk_test.gd` par héros), rendements décroissants + hâte (`stat_block.gd`, `stats.json`, fiche et cartes en valeur réelle), 1 Unique par partie, Faille « rare ou mieux », plafonds d'empilement, parité des héros à 20 min (affinités, rouille 12, flammèches 7), PV des boss 11 500 / 30 500 / 94 000, coop : PV ×(1 + 0,2 (N − 1)), second affixe dès 3 joueurs, boss `k` = `s` = 1, or divisé par M(N) avec arrondi aléatoire, provocation de la garde de Brèche, Bourreau argent acier `#d9e2ec` (capture `production/qa/evidence/bourreau-argent-2026-11-22.png`) ; données v27 ; test d'or du solo régénéré ; ciblée 1 130 / 1 130. Reste : B4 (boss : attaques par héros, sinon la coop dure 0,8 fois le solo), Juan David essaie une partie solo et une coop à 3-4 dans `coop_local_test.tscn`.
 - 2026-11-21 (Claude, branche `claude/2026-11-21-e06-e07-coop`, non commitée) : **E06 et E07 du plan multijoueur —
   pause et interactions par le serveur, corrections « joueur 1 »**. Pause : menu Échap, Forgeron, Marchand et écran de
   fin passent par `MatchServer.set_paused` (refusé hors solo) ; en coop le menu s'affiche par-dessus le jeu qui continue

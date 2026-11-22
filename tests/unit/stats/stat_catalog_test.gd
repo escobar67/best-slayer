@@ -27,16 +27,22 @@ func test_armor_item_gives_points() -> void:
 	assert_float(block.get_stat(&"armor")).is_equal(20.0)
 
 
-func test_damage_item_is_additive_percent() -> void:
+## Les bonus de dégâts s'additionnent dans la couche add, puis les rendements décroissants (GDD Multijoueur PVE F12,
+## K = 3 dans stats.json) : +0,15 +0,15 → S = 0,3 → 0,3 / (1 + 0,3 / 3) = 0,2727.
+func test_damage_items_add_up_then_soft_cap() -> void:
 	var block := StatCatalog.create_block()
 	StatCatalog.apply_item(block, {"id": "a", "stats": {"damage_mult": 0.15}})
 	StatCatalog.apply_item(block, {"id": "b", "stats": {"damage_mult": 0.15}})
-	assert_float(block.get_stat(&"damage_mult")).is_equal_approx(1.3, 0.0001)
+	assert_float(block.get_stat(&"damage_mult")).is_equal_approx(1.0 + 0.3 / 1.1, 0.0001)
 
 
-func test_cooldown_items_reduce_with_floor() -> void:
+## Recharges en hâte (F12) : 10 × −0,2 → R = 2 → × 1/3 ; 20 × −0,2 → 1/5, ramené au plancher 0,3.
+func test_cooldown_items_reduce_with_haste_and_floor() -> void:
 	var block := StatCatalog.create_block()
 	for i in 10:
+		StatCatalog.apply_item(block, {"id": "r%d" % i, "stats": {"dash_cooldown_mult": -0.2}})
+	assert_float(block.get_stat(&"dash_cooldown_mult")).is_equal_approx(1.0 / 3.0, 0.0001)
+	for i in range(10, 20):
 		StatCatalog.apply_item(block, {"id": "r%d" % i, "stats": {"dash_cooldown_mult": -0.2}})
 	assert_float(block.get_stat(&"dash_cooldown_mult")).is_equal_approx(0.3, 0.0001)
 

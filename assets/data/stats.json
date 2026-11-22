@@ -1,15 +1,18 @@
 {
 	"schema_version": 1,
+	"_doc": "GDD Stats & modificateurs (F1, F2) et GDD Multijoueur PVE F12 (2026-11-22). soft_cap (K) : rendements décroissants sur la somme S > 0 de la couche add, S / (1 + S / K) (K = 3 : +2,0 → +1,2). kind haste : recharge = base × Πmult / (1 + R), R = somme des réductions, plancher 0,3 (−0,48 et −0,62 → × 0,476) ; kind cooldown : (1 + Σadd) × Πmult, plancher 0,3.",
 	"stats": {
 		"damage_mult": {
 			"base": 1.0,
 			"min": 0.1,
-			"max": 10.0
+			"max": 10.0,
+			"soft_cap": 3.0
 		},
 		"attack_speed_mult": {
 			"base": 1.0,
 			"min": 0.3,
-			"max": 3.0
+			"max": 3.0,
+			"soft_cap": 1.5
 		},
 		"move_speed_mult": {
 			"base": 1.0,
@@ -18,16 +21,17 @@
 		},
 		"dash_cooldown_mult": {
 			"base": 1.0,
-			"kind": "cooldown"
+			"kind": "haste"
 		},
 		"skill_cooldown_mult": {
 			"base": 1.0,
-			"kind": "cooldown"
+			"kind": "haste"
 		},
 		"skill_damage_mult": {
 			"base": 1.0,
 			"min": 0.1,
-			"max": 10.0
+			"max": 10.0,
+			"soft_cap": 3.0
 		},
 		"crit_chance": {
 			"base": 0.0,
@@ -152,7 +156,7 @@
 		"crescent_count_add": {
 			"base": 0,
 			"min": 0,
-			"max": 99
+			"max": 6
 		},
 		"blade_count_add": {
 			"base": 0,
@@ -186,17 +190,17 @@
 		},
 		"attack_cooldown_mult": {
 			"base": 1,
-			"kind": "cooldown"
+			"kind": "haste"
 		},
 		"ember_count_add": {
 			"base": 0,
 			"min": 0,
-			"max": 99
+			"max": 4
 		},
 		"shard_count_add": {
 			"base": 0,
 			"min": 0,
-			"max": 99
+			"max": 10
 		},
 		"couronne_echo_mult": {
 			"base": 0,

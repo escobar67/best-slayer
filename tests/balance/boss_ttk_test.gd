@@ -1,8 +1,10 @@
 extends GdUnitTestSuite
 
-## Équilibrage des boss : durée de combat d'un joueur réel (GDD Boss scriptés F1).
-## Modèle : DPS de rotation du héros (données) × build moyen simulé (niveau + objets tirés avec les poids de rareté,
-## un joueur sur deux choisit l'objet le plus offensif) × 60 % de temps de frappe effectif.
+## Équilibrage des boss : durée de combat d'un joueur réel (GDD Boss scriptés F1), solo et coop (GDD Multijoueur PVE,
+## A4, B1, B2, B7, CA-04, CA-07). Modèle : `tests/balance/balance_model.gd`, build « moyen réel » (une fois sur deux la
+## carte la plus offensive ; niveaux, boss, Failles, forge et Uniques comptés), pour CHACUN des quatre héros
+## (recommandation 1 du GDD Multijoueur PVE : l'ancien modèle ne voyait que le Fantassin sans Failles ni forge).
+## Durée = PV ÷ (DPS × UPTIME), DPS à l'heure moyenne du combat (10,5 / 20,5 / 26 min).
 
 const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
@@ -12,17 +14,79 @@ const GameData := preload("res://src/core/game_data.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const Transformations := preload("res://src/gameplay/items/transformations.gd")
+const BalanceModel := preload("res://tests/balance/balance_model.gd")
+const BossRules := preload("res://src/gameplay/bosses/boss_rules.gd")
 
 const UPTIME := 0.6
 const BUILDS := 40
-## créneau -> [niveau du joueur, objets, durée min (s), durée max (s)]
-const SLOTS := {
-	"10:00": {"level": 11, "extra_items": 1, "min": 60.0, "max": 90.0, "boss": 0},
-	"20:00": {"level": 21, "extra_items": 2, "min": 60.0, "max": 90.0, "boss": 1},
-	"final": {"level": 26, "extra_items": 2, "min": 120.0, "max": 180.0, "boss": 2},
+## créneau -> minute du combat, durée min / max (s) (GDD Boss scriptés F1)
+const FIGHTS := {
+	"10:00": {"minute": 10.5, "min": 60.0, "max": 90.0},
+	"20:00": {"minute": 20.5, "min": 60.0, "max": 90.0},
+	"final": {"minute": 26.0, "min": 120.0, "max": 180.0},
 }
+## Coop (GDD Multijoueur PVE F7, hypothèse de calibrage) : le héros visé par le boss frappe 60 % du temps, les autres 80 %.
+const COOP_UPTIME_TARGETED := 0.6
+const COOP_UPTIME_OTHERS := 0.8
+func _boss_health() -> Dictionary:
+	var waves := GameData.get_domain("arena_waves")["modes"]["complete"] as Dictionary
+	var mid: Array = waves["mid_boss_health"]
+	var bosses := GameData.get_domain("bosses")
+	return {"10:00": float(mid[0]), "20:00": float(mid[1]), "final": float((bosses["grand_recycleur"] as Dictionary)["health"])}
 
 
+## Durée solo (s) du combat `fight` pour `hero`, build moyen réel.
+func _solo_seconds(hero: String, fight: String) -> float:
+	var dps := BalanceModel.mean(BalanceModel.runs(hero, BalanceModel.MOYEN_REEL, BUILDS), float(FIGHTS[fight]["minute"]), "dps")
+	return float(_boss_health()[fight]) / (dps * UPTIME)
+
+
+## CA-07 (solo) : chaque héros, build moyen réel, tue chaque boss dans la cible du GDD Boss scriptés F1.
+func test_solo_boss_durations_stay_in_target_for_every_hero() -> void:
+	var hp := _boss_health()
+	for fight: String in FIGHTS:
+		for hero: String in BalanceModel.HEROES:
+			var seconds := _solo_seconds(hero, fight)
+			var dps := float(hp[fight]) / seconds / UPTIME
+			print("[balance] boss %s, %s : DPS %.0f, PV %.0f -> %.0f s (cible %d-%d)" % [fight, hero, dps, hp[fight], seconds,
+				FIGHTS[fight]["min"], FIGHTS[fight]["max"]])
+			assert_float(seconds).override_failure_message("boss %s, %s : %.0f s" % [fight, hero, seconds]).is_between(float(FIGHTS[fight]["min"]), float(FIGHTS[fight]["max"]))
+
+
+## CA-04 (B1, B2) : à N héros, le boss a (1 + k (N − 1)) fois ses PV et son seuil de déséquilibre (1 + s (N − 1)) fois.
+## Avec k = s = 1 (décision Q3 A du 2026-11-22), chaque joueur a autant de PV à abattre et de déséquilibre à remplir
+## qu'en solo : charge par joueur = 1 à chaque N.
+func test_coop_boss_health_and_stagger_per_player_match_solo() -> void:
+	var coop: Dictionary = GameData.get_domain("bosses")["coop"]
+	for n in range(2, 5):
+		var health_per_player := BossRules.coop_health_mult(n, float(coop["health_per_extra_hero"])) / float(n)
+		var stagger_per_player := (1.0 + float(coop["stagger_per_extra_hero"]) * float(n - 1)) / float(n)
+		assert_float(health_per_player).override_failure_message("PV par joueur à N = %d : %.2f" % [n, health_per_player]).is_equal_approx(1.0, 0.0001)
+		assert_float(stagger_per_player).is_equal_approx(1.0, 0.0001)
+
+
+## Observation (CA-07, coop) : durée des boss à N = 1 à 4, moyenne des héros, temps de frappe F7. Le rapport à la durée
+## solo est imprimé ; il dépend de l'hypothèse u₂ (les héros non visés frappent plus) tant que B4 n'est pas codé.
+func test_coop_boss_durations_report_prints_every_player_count() -> void:
+	var coop: Dictionary = GameData.get_domain("bosses")["coop"]
+	var hp := _boss_health()
+	for fight: String in FIGHTS:
+		var dps := 0.0
+		for hero: String in BalanceModel.HEROES:
+			dps += BalanceModel.mean(BalanceModel.runs(hero, BalanceModel.MOYEN_REEL, BUILDS), float(FIGHTS[fight]["minute"]), "dps")
+		dps /= float(BalanceModel.HEROES.size())
+		var solo := float(hp[fight]) / (dps * COOP_UPTIME_TARGETED)
+		var cells: Array[String] = []
+		for n in range(1, 5):
+			var uptime := (COOP_UPTIME_TARGETED + COOP_UPTIME_OTHERS * float(n - 1)) / float(n)
+			var seconds := float(hp[fight]) * BossRules.coop_health_mult(n, float(coop["health_per_extra_hero"])) / (dps * float(n) * uptime)
+			cells.append("N=%d %.0f s (×%.2f)" % [n, seconds, seconds / solo])
+		print("[balance] boss %s coop, moyenne des héros : %s" % [fight, " | ".join(cells)])
+		assert_float(solo).is_greater(0.0)
+
+
+## Ancien modèle (build « moyen du test » du Fantassin, niveaux et objets de niveau seulement) : sert encore au test de
+## nettoyage des vagues ci-dessous, dont la cible est un joueur moyen sans Failles ni forge.
 func _rotation_dps(hero: Dictionary, block: RefCounted) -> float:
 	var atk: Dictionary = hero["attack"]
 	var asp: float = block.get_stat(&"attack_speed_mult")
@@ -91,20 +155,6 @@ func _average_dps(slot: Dictionary) -> float:
 				StatCatalog.apply_item(block, t, {}, Transformations.source(t))
 		total += _rotation_dps(hero, block)
 	return total / BUILDS
-
-
-func test_boss_fight_durations() -> void:
-	var waves := GameData.get_domain("arena_waves")["modes"]["complete"] as Dictionary
-	var mid: Array = waves["mid_boss_health"]
-	var bosses := GameData.get_domain("bosses")
-	var hp := {"10:00": float(mid[0]), "20:00": float(mid[1]), "final": float((bosses["grand_recycleur"] as Dictionary)["health"])}
-	for name: String in SLOTS:
-		var slot: Dictionary = SLOTS[name]
-		var dps := _average_dps(slot)
-		var effective := dps * UPTIME
-		var seconds: float = hp[name] / effective
-		print("[balance] boss %s : DPS brut %.0f, effectif %.0f, PV %.0f -> %.0f s (cible %d-%d)" % [name, dps, effective, hp[name], seconds, slot["min"], slot["max"]])
-		assert_float(seconds).is_between(float(slot["min"]), float(slot["max"]))
 
 
 ## Croissance des ennemis : à chaque vague, la masse de PV à abattre doit rester faisable (à partir de la vague 10 : 15 à 60 % de la durée de la

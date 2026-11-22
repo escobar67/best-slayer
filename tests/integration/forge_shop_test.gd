@@ -7,6 +7,7 @@ const Rng := preload("res://src/core/rng.gd")
 const RunForge := preload("res://src/gameplay/match/run_forge.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
+const StatBlock := preload("res://src/gameplay/stats/stat_block.gd")
 
 var arena: Node3D
 var server: Node
@@ -192,10 +193,14 @@ func test_second_mutation_unlocks_at_rank_four_and_survives_restore() -> void:
 	assert_str(server.buy_at_forge("tranchant")).is_empty()
 	assert_str(server.buy_at_forge("tranchant")).is_not_empty()
 	assert_array(server.forge_state()["mutations"]).is_equal(["resonance", "tranchant"])
-	assert_float(hero.call("stat", "attack_speed_mult")).is_equal_approx(1.2, 0.001)
+	# Tranchant +0,2 de vitesse d'attaque, rendements décroissants compris (GDD Multijoueur PVE F12, K = 1,5) : ×1,176
+	var k := float(GameData.get_domain("stats")["stats"]["attack_speed_mult"].get("soft_cap", 0.0))
+	assert_float(hero.call("stat", "attack_speed_mult")).is_equal_approx(1.0 + StatBlock.soft_capped(0.2, k), 0.001)
 
 
-func test_severe_crescent_track_has_no_four_crescent_limit() -> void:
+## Pas de limite à 4 croissants, mais le plafond des effets empilables (GDD Multijoueur PVE, recommandation 6, 2026-11-22) :
+## au plus `crescent_count_add.max` (6) croissants en plus des 2 de base, quelles que soient les sources.
+func test_severe_crescent_track_goes_past_four_and_stops_at_the_stack_cap() -> void:
 	arena.queue_free()
 	await get_tree().process_frame
 	_start_arena("severe")
@@ -208,7 +213,8 @@ func test_severe_crescent_track_has_no_four_crescent_limit() -> void:
 	hero.call("add_item", shard)
 	hero.call("add_item", shard)
 	hero.call("add_item", shard)
-	assert_str(hero.call("crescent_prompt")).contains("10 / 10")
+	var cap := 2 + int(GameData.get_domain("stats")["stats"]["crescent_count_add"]["max"])
+	assert_str(hero.call("crescent_prompt")).contains("%d / %d" % [cap, cap])
 
 
 func test_each_hero_buys_their_own_tracks_in_the_shop() -> void:
@@ -350,7 +356,8 @@ func test_mutations_are_one_sentence_until_weapon_rank_two_then_cards() -> void:
 	assert_bool((shop.get("_mutation_active")["tranchant"] as Control).visible).is_true()
 	# La carte active garde son effet (valeur actuelle) au lieu d'être vide
 	var active_effect := (shop.get("_mutation_previews")["tranchant"] as Node).get_child(1) as RichTextLabel
-	assert_str(active_effect.get_parsed_text()).contains("×1,2")
+	# Valeur réelle : +0,2 de vitesse d'attaque après rendements décroissants (F12, K = 1,5) → ×1,18
+	assert_str(active_effect.get_parsed_text()).contains("×1,18")
 	assert_bool(edge.visible).is_false()
 	assert_bool(echo.disabled).is_true()
 	assert_str((shop.get("_reasons")[echo] as Label).text).is_equal("Rang 4 de l’arme requis")

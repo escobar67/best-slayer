@@ -2,7 +2,12 @@ extends RefCounted
 ## Bloc de stats d'un combattant (ADR-0008, GDD Stats & modificateurs).
 ## Seul point d'entrée pour changer une stat : add_modifier / remove_source.
 ## Valeur finale (F1) : clamp((base + Σflat) × max(0, 1 + Σadd) × Πmult, min, max).
+## Rendements décroissants (GDD Multijoueur PVE F12, stat avec `soft_cap` K > 0) : une somme de bonus S > 0 de la couche
+## add devient S / (1 + S / K). Exemple K = 3 : +2,0 → +1,2. Une somme négative reste linéaire ; la couche mult n'est
+## pas touchée.
 ## Recharges (kind "cooldown", F2) : base × clamp((1 + Σadd) × Πmult, 0,3 ; 2,0).
+## Recharges en hâte (kind "haste", F12) : base × clamp(Πmult / (1 + R), 0,3 ; 2,0), R = −Σadd quand la somme est une
+## réduction (sinon malus linéaire 1 + Σadd). Exemple : −0,48 et −0,62 → × 1 / 2,1 = 0,476.
 
 signal stat_changed(stat: StringName, old_value: float, new_value: float)
 
@@ -15,7 +20,8 @@ var _mods: Dictionary = {}   # stat -> Array[Dictionary]
 var _cache: Dictionary = {}  # stat -> float
 
 
-## `catalog` : {stat: {"base": float, "min": float, "max": float, "kind": "normal"|"cooldown"}}
+## `catalog` : {stat: {"base": float, "min": float, "max": float, "kind": "normal"|"cooldown"|"haste",
+## "soft_cap": float (facultatif)}}
 func _init(catalog: Dictionary) -> void:
 	_catalog = catalog
 	for stat: String in _catalog:
@@ -89,19 +95,39 @@ func get_stat(stat: StringName) -> float:
 	return _cache[key]
 
 
-## Décomposition pour l'interface : une entrée par modificateur, plus l'état du plafond.
+## Décomposition pour l'interface : une entrée par modificateur, plus l'état du plafond et `soft_cap_delta`, l'écart
+## (≤ 0) que les rendements décroissants retirent à la somme de la couche add (0 sans `soft_cap`).
 func get_breakdown(stat: StringName) -> Dictionary:
 	var key := String(stat)
 	var entry: Dictionary = _catalog.get(key, {})
 	var raw := _raw(key)
 	var value := get_stat(stat)
+	var sum_add := 0.0
+	for m: Dictionary in _mods.get(key, []):
+		if m["layer"] == "add":
+			sum_add += float(m["value"])
 	return {
 		"base": float(entry.get("base", 0.0)),
 		"modifiers": (_mods.get(key, []) as Array).duplicate(true),
 		"value": value,
 		"at_cap": raw >= float(entry.get("max", INF)),
 		"at_floor": raw <= float(entry.get("min", -INF)),
+		"soft_cap_delta": soft_capped(sum_add, float(entry.get("soft_cap", 0.0))) - sum_add,
 	}
+
+
+## F12 : somme de bonus de la couche add après rendements décroissants. `k` ≤ 0 ou somme ≤ 0 : inchangée.
+## Exemples : soft_capped(2.0, 3.0) = 1,2 ; soft_capped(1.0, 1.5) = 0,6 ; soft_capped(−0.3, 3.0) = −0,3.
+static func soft_capped(sum_add: float, k: float) -> float:
+	if k <= 0.0 or sum_add <= 0.0:
+		return sum_add
+	return sum_add / (1.0 + sum_add / k)
+
+
+## F12 : facteur de hâte d'une recharge avant la couche mult. Réduction (somme < 0) : 1 / (1 − somme) ; malus : 1 + somme.
+## Exemples : haste_factor(−1.1) = 0,476 ; haste_factor(−0.48) = 0,676 ; haste_factor(0.2) = 1,2.
+static func haste_factor(sum_add: float) -> float:
+	return 1.0 / (1.0 - sum_add) if sum_add < 0.0 else 1.0 + sum_add
 
 
 # --- interne ---------------------------------------------------------------
@@ -138,13 +164,16 @@ func _raw(key: String) -> float:
 	for v: float in mults:
 		prod_mult *= v
 	var base := float(entry.get("base", 0.0))
-	if entry.get("kind", "normal") == "cooldown":
+	var kind := str(entry.get("kind", "normal"))
+	if kind == "cooldown":
 		return base * clampf((1.0 + sum_add) * prod_mult, COOLDOWN_MIN, COOLDOWN_MAX)
-	return (base + sum_flat) * maxf(0.0, 1.0 + sum_add) * prod_mult
+	if kind == "haste":
+		return base * clampf(prod_mult * haste_factor(sum_add), COOLDOWN_MIN, COOLDOWN_MAX)
+	return (base + sum_flat) * maxf(0.0, 1.0 + soft_capped(sum_add, float(entry.get("soft_cap", 0.0)))) * prod_mult
 
 
 func _compute(key: String) -> float:
 	var entry: Dictionary = _catalog[key]
-	if entry.get("kind", "normal") == "cooldown":
+	if str(entry.get("kind", "normal")) in ["cooldown", "haste"]:
 		return _raw(key)
 	return clampf(_raw(key), float(entry.get("min", -INF)), float(entry.get("max", INF)))

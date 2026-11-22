@@ -30,6 +30,8 @@ const STAT_ROWS: Array[Dictionary] = [
 
 ## Clé de traduction (assets/i18n/fr.po) de la ligne « dégâts gagnés grâce à l'armure ».
 const ARMOR_POWER_LABEL := "sheet.armor_power"
+## Clé de traduction de la ligne « rendements décroissants » du détail d'une stat (GDD Multijoueur PVE F12).
+const SOFT_CAP_LABEL := "sheet.source_soft_cap"
 
 const AUGMENT_ROWS: Array[Dictionary] = [
 	{"key": "rempart_range_mult", "label": "Portée des remparts", "fmt": "mult", "hero": "breche"},
@@ -216,7 +218,8 @@ static func source_label(source: String, item_names: Dictionary = {}) -> String:
 	return source
 
 
-## Détail d'une stat : [{source, layer, value}] agrégé par source+couche, trié par |valeur| décroissante.
+## Détail d'une stat : [{source, layer, value}] agrégé par source+couche, trié par |valeur| décroissante, puis la
+## ligne « rendements décroissants » (négative, couche add) si la stat en subit (GDD Multijoueur PVE F12).
 static func breakdown_lines(breakdown: Dictionary, item_names: Dictionary = {}) -> Array:
 	var agg := {}
 	for m: Dictionary in breakdown.get("modifiers", []):
@@ -231,6 +234,10 @@ static func breakdown_lines(breakdown: Dictionary, item_names: Dictionary = {}) 
 			agg[key]["value"] += float(m["value"])
 	var out: Array = agg.values()
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absf(a["value"]) > absf(b["value"]))
+	# Rendements décroissants (F12) : dernière ligne, négative, pour que le détail explique la valeur réelle
+	var soft := float(breakdown.get("soft_cap_delta", 0.0))
+	if soft < -0.00001:
+		out.append({"source": _t(SOFT_CAP_LABEL), "layer": "add", "value": soft})
 	return out
 
 

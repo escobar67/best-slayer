@@ -2,7 +2,7 @@ extends Node
 ## La Faille (GDD Événements aléatoires, section « La Faille ») — côté serveur, piloté par le directeur de vagues.
 ## Au début d'une pause, une Faille peut s'ouvrir (règles pures `rift_rules.gd`, flux `rift`) : un portail violet
 ## apparaît dans l'arène. [Interagir] au contact l'ouvre pour toute l'équipe : la vague suivante est renforcée,
-## puis chaque héros vivant reçoit or + poussière de Faille et une offre épique. L'ignorer ne coûte rien.
+## puis chaque héros vivant reçoit or + poussière de Faille et une offre au moins de rareté `reward_min_rarity` (rare depuis le 2026-11-22). L'ignorer ne coûte rien.
 ## Aucune référence à l'interface : signaux seulement.
 ##
 ##   rift.setup(server, mode, is_free)

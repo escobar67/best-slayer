@@ -81,6 +81,8 @@ var health_multiplier := 1.0
 var wave_damage_scale := 1.0
 var is_elite := false
 var affix := ""
+## Second affixe d'un Élite en coop à 3 joueurs ou plus (GDD Multijoueur PVE V5), "" sinon. Posé par les Vagues.
+var affix2 := ""
 
 @onready var body: Node3D = $Body
 @onready var mesh: MeshInstance3D = $Body/Mesh
@@ -216,15 +218,23 @@ func _apply_affix() -> void:
 			Rng.stream("spawns") if Rng.get_state() == Rng.State.SEEDED and Rng.is_authority() else null)
 	if affix == "":
 		return
-	var a: Dictionary = affixes[affix]
-	match affix:
-		"rapide":
-			move_speed *= float(a.get("speed_mult", 1.35))
-			_prep_mult = float(a.get("prep_mult", 0.85))
-		"blinde":
-			stat_block.add_modifier(&"armor", "flat", float(a.get("armor", 50)), "affix:blinde")
+	# Coop à 3 joueurs ou plus (GDD Multijoueur PVE V5) : un second affixe, connu et différent du premier
+	if not is_elite or affix2 == affix or not affixes.has(affix2):
+		affix2 = ""
+	var labels: Array[String] = []
+	for id: String in [affix, affix2]:
+		if id == "":
+			continue
+		var a: Dictionary = affixes[id]
+		match id:
+			"rapide":
+				move_speed *= float(a.get("speed_mult", 1.35))
+				_prep_mult = float(a.get("prep_mult", 0.85))
+			"blinde":
+				stat_block.add_modifier(&"armor", "flat", float(a.get("armor", 50)), "affix:blinde")
+		labels.append(str(a.get("label", id)).to_upper())
 	var label := Label3D.new()
-	label.text = str(a.get("label", affix)).to_upper()
+	label.text = " · ".join(labels)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.pixel_size = 0.01
@@ -233,6 +243,11 @@ func _apply_affix() -> void:
 	label.modulate = _affix_color()
 	label.position = health_bar.position + Vector3(0.0, 0.35, 0.0)
 	add_child(label)
+
+
+## Vrai si l'ennemi porte l'affixe `id` (premier ou second, GDD Multijoueur PVE V5).
+func has_affix(id: String) -> bool:
+	return id != "" and (affix == id or affix2 == id)
 
 
 func _affix_color() -> Color:
@@ -306,7 +321,7 @@ func _on_hit(_effective_knockback: float) -> void:
 
 ## Appelé quand une attaque du type touche ou se déclenche (pour l'affixe Incendiaire)
 func on_attack_performed(at: Vector3) -> void:
-	if affix != "incendiaire":
+	if not has_affix("incendiaire"):
 		return
 	var a: Dictionary = (_all_data["elite"]["affixes"] as Dictionary).get("incendiaire", {})
 	var pool := HazardScript.new() as Node3D
@@ -337,7 +352,8 @@ func _find_target() -> Node3D:
 		var key := hero.get_instance_id()
 		by_key[key] = hero
 		candidates.append({"key": key, "slot": _slots_cache[i], "distance": to.length(),
-				"targetable": not bool(hero.get("_dead"))})
+				"targetable": not bool(hero.get("_dead")),
+				"guarding": hero.has_method("is_guarding") and bool(hero.call("is_guarding"))})
 	var picked := _selector.pick(candidates, ai_clock())
 	return by_key.get(picked) as Node3D if picked != -1 else null
 
@@ -533,7 +549,7 @@ func _die(killed_by_hero := true) -> void:
 	_on_death(killed_by_hero)
 	died.emit(self)
 	# Butin d'XP, son de mort, réactions des objets : écouteurs de Combat.events().killed (GDD Combat R11)
-	if affix == "instable":
+	if has_affix("instable"):
 		var a: Dictionary = (_all_data["elite"]["affixes"] as Dictionary).get("instable", {})
 		var burst := HazardScript.new() as Node3D
 		burst.set("radius", float(a.get("radius", 3.5)))

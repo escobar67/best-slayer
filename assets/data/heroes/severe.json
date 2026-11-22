@@ -64,7 +64,7 @@
     "pulse_interval": 0.35,
     "detonation_damage": 26.0,
     "detonation_radius_bonus": 0.5,
-    "ember_damage": 9.0,
+    "ember_damage": 7.0,
     "ember_range": 10.0,
     "ember_speed": 18.0,
     "ember_flight": 15.0,
