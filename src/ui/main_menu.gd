@@ -19,6 +19,9 @@ const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const ObsidianShard := preload("res://src/vfx/obsidian_shard.gd")
 const HeroSheet := preload("res://src/ui/hero_sheet_model.gd")
 const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
+const NetSession := preload("res://src/net/net_session.gd")
+const NetLaunch := preload("res://src/net/net_launch.gd")
+const NetLobbyPanel := preload("res://src/ui/net_lobby_panel.gd")
 const SWORD_MODEL := preload("res://assets/models/weapons/wpn_epee_fantassin.glb")
 
 var _resume_button: Button
@@ -60,6 +63,8 @@ var _difficulty_buttons := {}
 var _difficulty_info: Label
 var _preview_frame: SubViewportContainer
 var _preview_art: TextureRect
+## Salon réseau provisoire (plan multijoueur E10a) : « Héberger une coop » / « Rejoindre… ».
+var _net_panel: VBoxContainer
 
 
 func _ready() -> void:
@@ -93,6 +98,12 @@ func _ready() -> void:
 		_options.visible = false
 		_main_box.visible = true)
 	_build_roster_panel()
+	_net_panel = NetLobbyPanel.new()
+	_net_panel.name = "NetLobbyPanel"
+	center.add_child(_net_panel)
+	_net_panel.connect("closed", func() -> void:
+		_main_box.visible = true
+		_hero_button.grab_focus())
 	var title := TextureRect.new()
 	title.name = "Logo"
 	title.texture = UiTheme.texture("title")
@@ -138,6 +149,20 @@ func _ready() -> void:
 		b.modulate = Color(1, 1, 1, 0.8)
 		extra_row.add_child(b)
 	box.add_child(extra_row)
+	# Coop en réseau, PROVISOIRE (plan multijoueur E10a) : ligne secondaire, comme le hub, pour ne pas changer l'ordre
+	# validé de l'accueil. « Héberger » ouvre le salon de l'hôte ; « Rejoindre… » demande l'adresse de l'hôte.
+	var net_row := HBoxContainer.new()
+	net_row.name = "NetRow"
+	net_row.add_theme_constant_override("separation", 8)
+	for pair in [["NetHostButton", tr("menu.net_host"), "host"], ["NetJoinButton", tr("menu.net_join"), "join"]]:
+		var nb := _button(str(pair[1]), _open_net.bind(str(pair[2])))
+		nb.name = str(pair[0])
+		nb.custom_minimum_size = Vector2(0, 38)
+		nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nb.add_theme_font_size_override("font_size", 15)
+		nb.modulate = Color(1, 1, 1, 0.8)
+		net_row.add_child(nb)
+	box.add_child(net_row)
 	box.add_child(_spacer(4))
 	_stats = _label("", 14, Color(0.75, 0.78, 0.84))
 	_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -166,6 +191,40 @@ func _ready() -> void:
 	_roster_panel.visibility_changed.connect(relayout)
 	# CA-02 : « Reprendre la partie » (s'il existe) a le focus à l'ouverture (navigation manette)
 	(_resume_button if _resume_button != null else _tutorial_button).grab_focus.call_deferred()
+	# Retour forcé d'une coop en réseau (refus, hôte parti, partie finie) : le message s'affiche à l'arrivée
+	var notice := NetSession.take_notice()
+	if not notice.is_empty():
+		_main_box.visible = false
+		_net_panel.call("show_notice", notice)
+	# Lancement par la ligne de commande (`-- --net=host`, `-- --net=join:IP`, `--bot`) : seulement dans le jeu
+	if get_tree().current_scene == self:
+		_launch_from_command_line.call_deferred()
+
+
+## Coop en réseau par arguments (`src/net/net_launch.gd`) ; rien sans `--net=…`.
+func _launch_from_command_line() -> void:
+	var opts := NetLaunch.parse_args(OS.get_cmdline_user_args())
+	if str(opts["net"]) == "":
+		return
+	var session := NetLaunch.start(get_tree(), opts)
+	_main_box.visible = false
+	_net_panel.set("session", session)
+	if str(opts["net"]) == "host":
+		_net_panel.call("open_host", str(opts["mode"]))
+	else:
+		_net_panel.call("open_join")
+		(_net_panel.get_node("Address") as LineEdit).text = str(opts["address"])
+		_net_panel.call("_bind", session)
+
+
+## Ouvre le salon réseau : `kind` = "host" (héberger ; tranche rapide par défaut, réglable dans le salon) ou "join"
+## (saisir l'adresse).
+func _open_net(kind: String) -> void:
+	_main_box.visible = false
+	if kind == "host":
+		_net_panel.call("open_host", "tranche")
+	else:
+		_net_panel.call("open_join")
 
 
 ## Écran de lancement (refait le 2026-11-15, demande de Juan David : « voir en plus grand les persos pour mieux
@@ -717,6 +776,7 @@ func _resume() -> void:
 	MatchSettings.seed = int(data.get("seed", 0))
 	MatchSettings.hero = Roster.valid_id(str(data.get("hero", "fantassin")))
 	MatchSettings.resume = data
+	NetSession.use_offline(get_tree())   # solo : pair hors ligne, aucune socket (plan multijoueur E09b)
 	get_tree().change_scene_to_file(ARENA)
 
 
@@ -747,6 +807,7 @@ func _play(mode: String) -> void:
 
 
 func _start(mode: String, seed: int) -> void:
+	NetSession.use_offline(get_tree())   # solo : pair hors ligne, aucune socket (plan multijoueur E09b)
 	MatchSettings.mode = mode
 	MatchSettings.seed = seed
 	MatchSettings.mutators = "auto"   # mutateurs tirés à la graine (GDD Mutateurs de partie)

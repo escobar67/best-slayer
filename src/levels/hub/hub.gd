@@ -18,6 +18,7 @@ const MetaModel := preload("res://src/core/meta_model.gd")
 const MetaHubSection := preload("res://src/ui/meta_hub_section.gd")
 const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const ARENA := "res://src/levels/arena/arena.tscn"
+const NetSession := preload("res://src/net/net_session.gd")
 
 const SIZE := Vector2(30.0, 20.0)
 const COMBO_GOALS := {
@@ -680,6 +681,7 @@ func _start(mode: String, seed: int) -> void:
 	MatchSettings.seed = seed
 	MatchSettings.mutators = "auto"   # mutateurs tirés à la graine (GDD Mutateurs de partie)
 	get_tree().paused = false
+	NetSession.use_offline(get_tree())   # solo : pair hors ligne, aucune socket (plan multijoueur E09b)
 	get_tree().change_scene_to_file(ARENA)
 
 
@@ -696,4 +698,5 @@ func _resume() -> void:
 	MatchSettings.hero = Roster.valid_id(str(data.get("hero", "fantassin")))
 	MatchSettings.resume = data
 	get_tree().paused = false
+	NetSession.use_offline(get_tree())
 	get_tree().change_scene_to_file(ARENA)

@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"data_version": 28,
+	"data_version": 29,
 	"files": {
 		"arena_waves": "arena_waves.json",
 		"loot_items": "loot_items.json",
@@ -25,13 +25,39 @@
 		"forge": "forge.json",
 		"arena_layout": "arena_layout.json",
 		"tutorial": "tutorial.json",
-		"alpha": "alpha.json"
+		"alpha": "alpha.json",
+		"net": "net.json"
 	},
 	"required": {
 		"alpha": {
 			"version": "string",
 			"build": "integer",
 			"bug_report_url": "string"
+		},
+		"net": {
+			"port": "integer",
+			"max_players": "integer",
+			"auth_timeout_s": "number",
+			"auth_messages_max": "integer",
+			"spare_connections": "integer",
+			"refusal_linger_ms": "integer",
+			"connect_timeout_s": "number",
+			"ready_timeout_s": "number",
+			"reconnect_grace_s": "number",
+			"timeout_limit": "integer",
+			"timeout_min_ms": "integer",
+			"timeout_max_ms": "integer",
+			"loading_timeout_ms": "integer",
+			"snapshot_hz": "integer",
+			"snapshot_hz_fallback": "integer",
+			"host_upload_share": "number",
+			"jitter_buffer_ticks": "integer",
+			"interp_delay_ms": "number",
+			"time_dilation_max": "number",
+			"rewind_max_ms": "number",
+			"input_frames_per_packet": "integer",
+			"input_packets_per_s_max": "integer",
+			"reliable_rpcs_per_s_max": "integer"
 		},
 		"arena_waves": {
 			"schema_version": "integer",

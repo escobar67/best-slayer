@@ -489,7 +489,19 @@ func _show_end_screen(won: bool, reason: String, time: float, kills: int, wave: 
 func _replay() -> void:
 	Engine.time_scale = 1.0
 	_unpause()
-	get_tree().reload_current_scene()
+	var target := replay_target(wave_manager.get("server") if wave_manager else null)
+	if target.is_empty():
+		get_tree().reload_current_scene()
+	else:
+		get_tree().change_scene_to_file(target)
+
+
+## Où mène « Rejouer » : "" = relancer la même arène (solo, coop locale) ; l'accueil après une coop EN RÉSEAU (la session
+## est fermée : relancer l'arène donnerait une coop sans réseau aux héros inertes ; le salon se recrée depuis l'accueil).
+static func replay_target(server: Object) -> String:
+	if server != null and is_instance_valid(server) and server.has_meta(&"online_match"):
+		return "res://src/ui/main_menu.tscn"
+	return ""
 
 
 func _go_hub() -> void:

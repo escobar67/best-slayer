@@ -43,3 +43,15 @@ func test_sanitize_returns_a_copy_not_the_received_frame() -> void:
 	var got: RefCounted = MatchServer.sanitize_frame(sent, 4)
 	assert_object(got).is_not_same(sent)
 	assert_int(sent.tick).is_equal(3)
+
+
+## Relecture sécurité 2026-11-22 : un lacet énorme (fini) d'un client est ramené dans [−π, π], même direction.
+func test_huge_yaw_is_wrapped_into_minus_pi_pi() -> void:
+	# Arrange
+	var sent: RefCounted = F.make(0, Vector2(0.0, -1.0), 1.0e6, 0)
+	# Act
+	var got: RefCounted = MatchServer.sanitize_frame(sent, 1)
+	# Assert
+	assert_float(got.yaw).is_between(-PI, PI)
+	assert_float(cos(got.yaw)).is_equal_approx(cos(1.0e6), 0.001)
+	assert_float(sin(got.yaw)).is_equal_approx(sin(1.0e6), 0.001)

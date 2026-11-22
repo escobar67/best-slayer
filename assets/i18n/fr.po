@@ -926,3 +926,140 @@ msgstr "Relancer [R / Y]  —  %d restantes"
 
 msgid "offer.reroll_denied"
 msgstr "Plus de relance"
+
+# Coop en réseau, provisoire (plan multijoueur E10a-E11b, 2026-11-22) : salon du menu principal et messages de session.
+# Paramètres nommés {guest}, {host}, {port}, {slot}, {count}, {mode}, {address}, {result}, {hero}.
+msgid "menu.net_host"
+msgstr "Héberger une coop (en ligne)"
+
+msgid "menu.net_join"
+msgstr "Rejoindre une coop…"
+
+msgid "net.host_title"
+msgstr "COOP EN LIGNE : HÔTE"
+
+msgid "net.join_title"
+msgstr "REJOINDRE UNE COOP"
+
+msgid "net.notice_title"
+msgstr "COOP EN LIGNE"
+
+msgid "net.host_info"
+msgstr "Port {port} (UDP). Donne ton adresse IP à tes amis : même réseau, ou réseau privé Tailscale. Version de test : l'invité voit l'arène et les héros, pas encore les ennemis."
+
+msgid "net.address_hint"
+msgstr "Adresse de l'hôte (ex. 192.168.1.20 ou 192.168.1.20:24680)"
+
+msgid "net.connect"
+msgstr "Se connecter"
+
+msgid "net.cancel"
+msgstr "Quitter le salon"
+
+msgid "net.back"
+msgstr "Retour"
+
+msgid "net.mode"
+msgstr "Mode : {mode}"
+
+msgid "net.start"
+msgstr "Lancer la partie (joueurs : {count})"
+
+msgid "net.player_line"
+msgstr "Joueur {slot} : {hero}"
+
+msgid "net.status.connecting"
+msgstr "Connexion à {address}…"
+
+msgid "net.status.accepted"
+msgstr "Connecté (joueur {slot}). En attente du lancement par l'hôte…"
+
+msgid "net.status.loading"
+msgstr "Chargement de la partie…"
+
+msgid "net.status.host_failed"
+msgstr "Impossible d'ouvrir le salon : le port est peut-être déjà utilisé par un autre programme."
+
+msgid "net.fail.empty"
+msgstr "Saisis l'adresse de l'hôte."
+
+msgid "net.fail.bad_address"
+msgstr "Adresse illisible."
+
+msgid "net.fail.bad_port"
+msgstr "Port invalide (de 1024 à 65535)."
+
+msgid "net.fail.connect_failed"
+msgstr "Connexion impossible : vérifie l'adresse, le port et le pare-feu de l'hôte."
+
+msgid "net.fail.connect_timeout"
+msgstr "L'hôte ne répond pas."
+
+msgid "net.fail.auth_failed"
+msgstr "L'hôte n'a pas répondu à la poignée de main."
+
+msgid "net.fail.bind_failed"
+msgstr "Le port est déjà utilisé sur ce PC."
+
+msgid "net.refuse.protocol"
+msgstr "Refusé : version réseau différente (toi {guest}, l'hôte {host}). Mettez le jeu à jour."
+
+msgid "net.refuse.data_version"
+msgstr "Refusé : données du jeu différentes (toi v{guest}, l'hôte v{host}). Mettez le jeu à jour."
+
+msgid "net.refuse.content_hash"
+msgstr "Refusé : fichiers de données différents de ceux de l'hôte (même version). Installez la même build."
+
+msgid "net.refuse.gen_version"
+msgstr "Refusé : générateur d'arène différent (toi {guest}, l'hôte {host})."
+
+msgid "net.refuse.game_version"
+msgstr "Refusé : version du jeu différente (toi {guest}, l'hôte {host})."
+
+msgid "net.refuse.malformed"
+msgstr "Refusé : message de connexion illisible."
+
+msgid "net.refuse.full"
+msgstr "Refusé : la partie est complète ({host} joueurs au plus)."
+
+msgid "net.refuse.in_progress"
+msgstr "Refusé : la partie a déjà commencé."
+
+msgid "net.refuse.bad_rejoin"
+msgstr "Refusé : reconnexion impossible."
+
+msgid "net.notice.refused"
+msgstr "Refusé par l'hôte."
+
+msgid "net.notice.host_left"
+msgstr "L'hôte a quitté la partie."
+
+msgid "net.notice.match_over"
+msgstr "Partie terminée : {result}."
+
+msgid "net.notice.ready_timeout"
+msgstr "Ton PC n'a pas chargé la partie à temps : retour au menu."
+
+msgid "net.notice.start_timeout"
+msgstr "L'hôte n'a pas lancé la partie à temps."
+
+msgid "net.notice.bad_setup"
+msgstr "Réglages de partie illisibles reçus de l'hôte."
+
+msgid "net.notice.connect_failed"
+msgstr "Connexion impossible : vérifie l'adresse, le port et le pare-feu de l'hôte."
+
+msgid "net.notice.connect_timeout"
+msgstr "L'hôte ne répond pas."
+
+msgid "net.notice.auth_failed"
+msgstr "L'hôte n'a pas répondu à la poignée de main."
+
+msgid "net.result.won"
+msgstr "victoire"
+
+msgid "net.result.lost"
+msgstr "défaite"
+
+msgid "net.result.abandoned"
+msgstr "abandon"

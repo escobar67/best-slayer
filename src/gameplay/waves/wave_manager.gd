@@ -107,6 +107,8 @@ var _rift_wave := false
 var _planned_spawns := {}
 ## Emplacement du joueur de ce poste, retenu au démarrage (abandon en coop même si son héros a été libéré).
 var _local_slot := 0
+## Invité d'une coop en réseau : arène et héros en réplique, aucune simulation ici (voir `_start_replica`).
+var _replica := false
 
 
 func _ready() -> void:
@@ -138,6 +140,9 @@ func _ready() -> void:
 	var players := party_for(MatchSettings.players, MatchSettings.resume)
 	if players.is_empty() and not (MatchSettings.players as Array).is_empty():
 		team_mode = "solo"   # liste refusée ou reprise : repli sur le solo classique
+	if not players.is_empty() and not Rng.is_authority():
+		_start_replica(players, team_mode)
+		return
 	if not players.is_empty():
 		# Plusieurs héros (plan multijoueur E03a) : créés avant l'inscription de start(). L'arène finit de préparer ses
 		# enfants (ajout différé), d'où l'attente d'une image ; le solo ne passe jamais ici.
@@ -160,6 +165,40 @@ func _ready() -> void:
 		call_deferred("_restore", MatchSettings.resume)
 		MatchSettings.resume = {}
 	_enter(Phase.PREP)
+	# Hôte d'une coop en réseau (plan multijoueur E10a) : la session envoie « go » aux invités. Solo : aucune session.
+	var session := get_tree().get_first_node_in_group(&"net_session")
+	if session != null:
+		session.call("attach_match", server)
+
+
+## Invité d'une coop en réseau (plan multijoueur E10a ; ADR-0015 point 3) : ce poste n'a PAS l'autorité
+## (`Rng.is_authority()` faux). Il construit la même arène (même graine) et les héros de la partie, tous en RÉPLIQUE
+## (`player.gd > replica` : rien n'est simulé, l'hôte donne positions et PV), mais ne démarre ni la partie, ni les
+## vagues, ni les événements : aucun flux de hasard n'est tiré ici. Les ennemis ne sont pas encore répliqués (E13).
+## Le serveur local reste en lecture (mode d'équipe « coop » : pas de pause, menus de la coop) ; la session réseau
+## répond « prêt » à l'hôte.
+func _start_replica(players: Array, team_mode: String) -> void:
+	_replica = true
+	server.team_mode = team_mode
+	var party := _spawn_party(players)
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	if not is_inside_tree():
+		return
+	var heroes: Array[Node3D] = []
+	var local := get_parent().get_node_or_null("Player") as Node3D
+	if local != null:
+		heroes.append(local)
+	heroes.append_array(party)
+	for h in heroes:
+		h.set("replica", true)
+		server.register_hero(h)
+	_focus_local_camera()
+	_player = _local_hero()
+	_local_slot = server.slot_of_hero(_player) if is_instance_valid(_player) else 0
+	var session := get_tree().get_first_node_in_group(&"net_session")
+	if session != null:
+		session.call("attach_arena", self, heroes, _player)
 
 
 ## Héros de ce poste : le nœud `Player` de la scène en solo ; en coop, le héros local de l'arène (plan multijoueur E03a).
@@ -407,7 +446,7 @@ func _enter(p: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if server == null or game_over:
+	if server == null or game_over or _replica:
 		return
 	_phase_time += delta
 	if _check_schedule():
@@ -869,6 +908,8 @@ func _on_enemy_died(enemy: Node3D) -> void:
 ## E06b) : seul le joueur de ce poste quitte la partie (`MatchServer.abandon(slot)`, emplacement retenu au démarrage),
 ## les autres continuent ; rien si ce joueur est déjà parti (jamais la fin de partie de tous).
 func abandon() -> void:
+	if _replica:
+		return   # invité réseau : quitter l'arène ferme la session, qui prévient l'hôte (NetSession > _rpc_bye)
 	if server.is_solo():
 		server.abandon()
 		return
