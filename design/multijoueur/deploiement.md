@@ -85,11 +85,26 @@ l'UPnP. Le Forward+ du jeu a été vérifié à part sous Vulkan logiciel (captu
 | **Lien direct de fichier** (Google Drive, OneDrive, WeTransfer) | Un lien | Un nouveau lien à chaque build | Pas d'historique ; avertissement « impossible d'analyser ce fichier » au-delà d'environ 100 Mo sur Drive ; WeTransfer expire | Dépannage (itch.io en panne, ami pressé) |
 | **Steam** (plus tard) | Clés Steam ou playtest | Automatiques | **100 $** par jeu (Steam Direct), page à faire valider | Après l'alpha ; le relais Steam supprime aussi les soucis de NAT (`technique.md`, J4) |
 
-**Ce qui a été tenté depuis la session cloud (2026-11-22)** : la création d'une GitHub Release est refusée à ce type de
-session (HTTP 403), `broth.itch.zone` (butler) est bloqué par le proxy, et l'envoi vers Google Drive depuis la session
-est limité à 10 Mo. Le zip Windows 0.2.0 b1 a donc été **remis dans la conversation** ; un dossier Drive vide
-« Best Slayer — alpha coop » a été créé pour y déposer le zip depuis le PC et partager le lien (dépannage). La voie
-recommandée reste itch.io (étapes ci-dessous), à lancer depuis le PC de Juan David.
+**Ce qui a été tenté depuis la session cloud (2026-11-22)** : aucune voie ne permet d'y mettre le zip en ligne.
+- GitHub Release : refusée à ce type de session (HTTP 403).
+- itch.io : `broth.itch.zone` (butler) est bloqué par le proxy.
+- Google Drive : envoi limité à 10 Mo depuis la session (le zip en fait 163) ; le partage du dossier par lien a été
+  refusé à la session (il reste à faire par Juan David).
+- Page claude.ai (Artifact) : elle ne sert pas d'archive `.zip`, sous aucun type.
+
+Ce qui est en place : le zip **0.2.0 b2 remis dans la conversation**, le dossier Drive « Best Slayer — alpha coop »
+(vide, privé) et une **page du jeu pour les amis** publiée sur claude.ai : « Best Slayer alpha coop », privée tant que
+Juan David ne la partage pas (menu Partager de la page). Elle donne la version, le SHA-256, l'installation, la coop pas
+à pas, les couleurs des joueurs, le retour après plantage et le lien vers le formulaire de bug ; son bouton
+« Télécharger » ouvre le dossier Drive. Source de la page : `tools/release/page_alpha/`.
+
+**Voie la plus rapide (5 min, depuis le PC de Juan David)** :
+1. Déposer `BestSlayer-alpha-0.2.0-b2-windows.zip` dans le dossier Drive « Best Slayer — alpha coop ».
+2. Dossier > Partager > Accès général : « Tous les utilisateurs disposant du lien », rôle Lecteur.
+3. Ouvrir la page « Best Slayer alpha coop » > Partager, puis envoyer son lien aux amis.
+
+La voie itch.io (étapes ci-dessous) reste la meilleure pour durer : un envoi par version, et butler n'envoie que les
+différences.
 
 ## 3. itch.io : étapes à faire une seule fois (Juan David, environ 15 min)
 

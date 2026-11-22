@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-22 soir, suite (Claude, branche `claude/2026-11-22-page-telechargement`) : **page du jeu pour les amis**
+  publiée sur claude.ai (« Best Slayer alpha coop », privée, source `tools/release/page_alpha/`), bouton vers le
+  dossier Drive « Best Slayer — alpha coop ». Le zip ne peut pas être mis en ligne depuis la session (Drive 10 Mo,
+  itch.io bloqué, GitHub Release 403, archives refusées par les pages) : Juan David le dépose dans le dossier et
+  partage dossier et page (`design/multijoueur/deploiement.md` § 2, « Voie la plus rapide »). Coop à 4 en ligne
+  vérifiée : `run_bots.sh 120`, 119 / 119 empreintes pour chacun des 3 invités.
 - 2026-11-22 soir (Claude, conversation multijoueur, branche `claude/2026-11-22-coop-finitions`) : **coop finie, alpha
   0.2.0 build 2** (données v40 après fusion de #69, protocole réseau 3). **Exe Windows lancé et testé sous Wine** (`tools/release/wine_run.sh`
   : accueil, salon, partie ; hôte ou invité Windows contre Linux, et Windows contre Windows : 33-34 empreintes

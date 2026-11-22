@@ -1,0 +1,241 @@
+<title>Best Slayer alpha coop</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Oxanium:wght@500;700&family=Pirata+One&display=swap">
+<style>
+/* Mise en page : une colonne étroite façon notice de jeu ; capture du menu en tête, carte de téléchargement, puis
+   les étapes. Un seul monde visuel, sombre, celui du jeu (pierre bleutée, éclair cyan). */
+:root {
+  --bg: #0b0f15;
+  --surface: #141a23;
+  --surface-2: #1b2330;
+  --line: #2a3443;
+  --fg: #e7eaf0;
+  --muted: #9ba6b6;
+  --accent: #5fd0ff;
+  --accent-ink: #04131c;
+  --ok: #7fd9a8;
+  --warn: #f2c46d;
+  --bad: #ff8a80;
+  --p1: #eeeae0;
+  --p2: #9fd8bf;
+  --p3: #8a9fc2;
+  --p4: #eda99c;
+  --display: "Pirata One", "UnifrakturCook", Georgia, serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --data: "Oxanium", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.55 var(--body);
+}
+.wrap {
+  max-width: 760px;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 56px;
+  display: grid;
+  gap: 28px;
+}
+.wrap > *, section > *, .card > * { min-width: 0; }
+.shot {
+  margin: 0;
+  border-radius: 0 0 10px 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-top: 0;
+  aspect-ratio: 16 / 9;
+  max-width: 100%;
+  background: var(--surface);
+}
+.shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+header { display: grid; gap: 8px; }
+h1 {
+  font: 400 clamp(44px, 9vw, 72px)/1 var(--display);
+  margin: 0;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+}
+.tag {
+  font: 600 13px/1 var(--data);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.lede { margin: 4px 0 0; color: var(--muted); max-width: 62ch; }
+h2 {
+  font: 400 34px/1.1 var(--display);
+  margin: 0 0 12px;
+  text-wrap: balance;
+}
+section { display: grid; gap: 4px; }
+p { margin: 0 0 10px; max-width: 65ch; }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 20px;
+  display: grid;
+  gap: 14px;
+}
+.dl-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.button {
+  display: inline-block;
+  text-decoration: none;
+  font: 600 17px/1 var(--body);
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: 0;
+  border-radius: 8px;
+  padding: 15px 22px;
+  cursor: pointer;
+}
+.button:hover { filter: brightness(1.08); }
+.button:focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; }
+.meta { font: 500 14px/1.4 var(--data); color: var(--muted); font-variant-numeric: tabular-nums; }
+.status { margin: 0; font-size: 15px; color: var(--muted); }
+.hash {
+  font: 500 12.5px/1.5 var(--data);
+  color: var(--muted);
+  word-break: break-all;
+  margin: 0;
+}
+ol.steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; max-width: 65ch; }
+ol.steps li::marker { font: 700 15px var(--data); color: var(--accent); }
+ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 65ch; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.cols > .card { min-width: 0; }
+h3 { font: 600 15px/1.2 var(--body); margin: 0; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+kbd, code {
+  font: 500 0.92em var(--data);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 5px;
+  overflow-wrap: anywhere;
+}
+.players { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 2px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 8px;
+  font: 600 14px/1 var(--data);
+  padding: 7px 11px 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface);
+}
+.chip::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--c); }
+.figure { margin: 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); max-width: 100%; aspect-ratio: 16 / 9; }
+.figure img { display: block; width: 100%; height: 100%; object-fit: cover; }
+figcaption { font-size: 14px; color: var(--muted); margin-top: 6px; }
+a { color: var(--accent); }
+.note { border-left: 3px solid var(--warn); padding: 2px 0 2px 12px; color: var(--fg); }
+footer { color: var(--muted); font-size: 14px; }
+</style>
+
+<div class="wrap">
+  <figure class="shot"><img src="menu.jpg" alt="Écran titre de Best Slayer : le héros de dos face à une cour gothique sous un ciel d'orage."></figure>
+
+  <header>
+    <span class="tag">Alpha coop · accès réservé</span>
+    <h1>Best Slayer</h1>
+    <p class="lede">Un rogue-like d'action à la troisième personne : une arène, des vagues de machines, et quatre héros
+      qui ne demandaient rien à personne. Jusqu'à 4 joueurs en ligne : un hôte héberge, ses amis le rejoignent avec son
+      adresse. C'est une alpha : ça casse parfois. Justement, dites où.</p>
+  </header>
+
+  <section class="card" aria-labelledby="dl-title">
+    <h2 id="dl-title">Télécharger</h2>
+    <div class="dl-row">
+      <a class="button" href="https://drive.google.com/drive/folders/1RLeyeVgqACCX0cLK9Jxz5OAKJUMIh0jw" rel="noopener" target="_blank">Télécharger pour Windows</a>
+      <span class="meta">Version 0.2.0 · build 2 · données v40<br>Windows 64 bits · zip de 163 Mo (404 Mo extrait)</span>
+    </div>
+    <p class="status">Le lien ouvre le dossier Google Drive de l'alpha. Prenez
+      <code>BestSlayer-alpha-0.2.0-b2-windows.zip</code>. Si Drive prévient qu'il ne peut pas analyser un fichier de cette
+      taille, choisissez « Télécharger quand même ».</p>
+    <p class="note">Tout le monde doit avoir <strong>la même version</strong> (en bas à gauche de l'écran titre),
+      sinon l'hôte refuse la connexion. La build 1 ne joue pas avec la build 2.</p>
+    <p class="hash">SHA-256 du zip : 0688bdf81bacb13a7ce9f0ffa915596dd99faff6fdae57c5dccc17727c0b230e</p>
+  </section>
+
+  <section aria-labelledby="install-title">
+    <h2 id="install-title">Installer</h2>
+    <ol class="steps">
+      <li>Clic droit sur le zip > <strong>Extraire tout</strong>, dans le dossier de votre choix.</li>
+      <li>Double-clic sur <code>BestSlayer.exe</code>. Le jeu démarre en plein écran ; <kbd>F11</kbd> ou
+        <kbd>Alt</kbd>+<kbd>Entrée</kbd> bascule en fenêtre.</li>
+      <li>Si Windows affiche « Windows a protégé votre ordinateur » : <strong>Informations complémentaires</strong>, puis
+        <strong>Exécuter quand même</strong>. Le jeu n'est pas signé ; cela n'arrive qu'au premier lancement.</li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="coop-title">
+    <h2 id="coop-title">Jouer en coop</h2>
+    <div class="cols">
+      <div class="card">
+        <h3>L'hôte (une seule personne)</h3>
+        <ol class="steps">
+          <li>Accueil > <strong>Héberger une coop (en ligne)</strong>.</li>
+          <li>Fenêtre du pare-feu Windows : cochez <strong>Réseaux privés</strong> et <strong>Réseaux publics</strong>,
+            puis Autoriser.</li>
+          <li>Envoyez l'adresse affichée après « À donner à tes amis » (port UDP 24680).</li>
+          <li>Quand tout le monde est prêt : <strong>Lancer la partie</strong>.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>Les amis</h3>
+        <ol class="steps">
+          <li>Accueil > <strong>Rejoindre une coop…</strong></li>
+          <li>Tapez l'adresse reçue (ex. <code>192.168.1.20</code> ou <code>100.101.102.103</code>), puis Se connecter.</li>
+          <li>Même réponse que l'hôte au pare-feu.</li>
+          <li>Choisissez votre héros, puis <strong>Je suis prêt</strong>.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="fix-title">
+    <h2 id="fix-title">Ça ne se connecte pas ?</h2>
+    <ul class="plain">
+      <li><strong>Même maison</strong> : prenez l'adresse qui commence par 192.168. ou 10.</li>
+      <li><strong>Par Internet</strong> : le salon de l'hôte doit afficher « Port ouvert sur ta box (UPnP) ». Sinon,
+        activez l'UPnP dans la box de l'hôte, ou ouvrez le port UDP 24680 vers son PC.</li>
+      <li><strong>Toujours rien</strong>, ou « CGNAT » / « derrière une autre box » : <a href="https://tailscale.com/download" rel="noopener" target="_blank">Tailscale</a>
+        (gratuit). Tout le monde l'installe ; l'hôte partage son PC depuis
+        <a href="https://login.tailscale.com/admin/machines" rel="noopener" target="_blank">sa console</a> (menu « … » > Share) et donne son adresse en 100.x.</li>
+      <li><strong>« Refusé : … différente »</strong> : quelqu'un n'a pas la même version. Retéléchargez le zip.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="play-title">
+    <h2 id="play-title">Pendant la partie</h2>
+    <p>Chaque héros est cerné de la couleur de son joueur. La même couleur est utilisée pour le nom et le portrait :</p>
+    <div class="players">
+      <span class="chip" style="--c: var(--p1)">J1 · blanc</span>
+      <span class="chip" style="--c: var(--p2)">J2 · vert menthe</span>
+      <span class="chip" style="--c: var(--p3)">J3 · gris-bleu</span>
+      <span class="chip" style="--c: var(--p4)">J4 · corail</span>
+    </div>
+    <figure class="figure"><img src="coop.jpg" alt="Quatre héros en coop, chacun cerné de sa couleur de joueur, leur nom au-dessus d'eux."></figure>
+    <figcaption>Quatre héros, quatre contours : on se retrouve dans la mêlée.</figcaption>
+    <ul class="plain">
+      <li><kbd>F3</kbd> affiche le ping et la qualité de la connexion. <kbd>Échap</kbd> ouvre le menu (le jeu continue en coop).</li>
+      <li><strong>Votre jeu a planté ?</strong> Relancez-le et rejoignez la même adresse dans la minute : vous reprenez votre
+        place, avec votre héros et vos objets. Si « Ta place t'attend encore » s'affiche, réessayez quelques secondes plus tard.</li>
+      <li>Quitter par le menu ou par la croix de la fenêtre, c'est quitter la partie.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="bug-title">
+    <h2 id="bug-title">Signaler un bug</h2>
+    <p>Bouton « Signaler un bug » sur l'écran titre ou dans le menu Échap, ou
+      <a href="https://docs.google.com/forms/d/e/1FAIpQLSesa7p4WlN-PlcDeQ8CaH9DW-mlledOKqYOnihg6n1br8iQLw/viewform" rel="noopener" target="_blank">ce formulaire</a>.
+      Dites ce que vous faisiez, si vous étiez hôte ou invité, le ping lu avec F3, et joignez le dernier fichier
+      <code>net_…</code> de <code>%APPDATA%\Godot\app_userdata\BestSlayer\logs</code>.</p>
+  </section>
+
+  <footer>Best Slayer · alpha coop 0.2.0 build 2 · Godot 4.7.2</footer>
+</div>
