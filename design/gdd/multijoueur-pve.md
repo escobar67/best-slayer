@@ -10,7 +10,7 @@ verified-by: —
 > **Status**: Draft — conception de nuit du 2026-11-21, à valider par Juan David
 > **Author**: Claude (rôles : systems-designer, economy-designer, game-designer)
 > **Palier**: Alpha (Arène – Coop, GDD Gestion de partie R2)
-> **Last Updated**: 2026-11-21
+> **Last Updated**: 2026-11-22 (lot d'équilibrage coop et solo : recommandations 1, 3 à 10, 12, 13 codées, voir A6)
 > **Implements Pillar**: Pilier 4 — Le skill décide, pas le temps de jeu ; Pilier 1 — Facile à prendre en main,
 > difficile à maîtriser (lisibilité à plusieurs) ; Pilier 2 — Le hasard au service du joueur
 
@@ -358,6 +358,68 @@ descente (ADR-0015). **Butin au sol** : `LootPickup.drop_for_kill` crée un lot 
 y a donc 4 fois plus d'objets au sol (plafond `pickup.max_on_ground` = 60, puis regroupement) et 4 fois plus
 d'événements d'apparition et de ramassage à diffuser. À mesurer dans CA-15.
 
+### A6. Après le lot d'équilibrage du 2026-11-22 (code)
+
+Décisions de Juan David : Q1 A (freins solo et coop), Q2 A (vagues), Q3 A (boss). **Modèle de référence désormais dans le
+jeu** : `tests/balance/balance_model.gd` (recommandation 1). Il joue la partie avec le vrai code : offres de
+`ItemDB.roll_choices` (Uniques limités, affinités, carte de kit), `StatBlock` (rendements décroissants, hâte), Failles
+(`RiftRules`), Autels (`EventRules`), forge (`RunForge`, revenus de `DropTables` sur des vagues de `WaveComposer`), transformations.
+Il remplace les scripts Python pour les chiffres ci-dessous (40 graines ; mêmes trois builds qu'en tête de section ;
+« avant » = données v26 mesurées par ce modèle, d'où de petits écarts avec A1).
+
+**Valeurs changées (données v27)** : rendements décroissants K = 3 / 1,5 / 3 et hâte sur les trois recharges ; 1 Unique par
+partie ; Faille « rare ou mieux » ; `max_stacks` 2 (Finisher explosif, Gant de surcharge, Vampirisme rouillé),
+croissants / tessons / flammèches en plus ≤ 6 / 10 / 4 (voie de forge « croissant » 7 → 6) ; parité (affinités du
+Fantassin puissance et cadence 1,4 ; Brèche 1,4 / 1,3 / vitalité 1,3 / armure 1,6 ; Demain-9 0,8 / 1,0 / 1,2 / 0,8 ;
+arrachement de rouille 8 → 12 ; flammèches de Sévère 9 → 7, aucun changement au niveau 1) ; PV des boss 7 800 → 11 500,
+22 000 → 30 500, Grand Recycleur 60 000 → 94 000 ; coop : `k` = `s` = 1,0, `h` = 0,2, `p₂` = 0,25, or divisé.
+
+**DPS à 20 min** (cible unique) :
+
+| Héros | Moyen (test) avant → après | Moyen réel avant → après | Optimisé avant → après | Uniques (optimisé) |
+|---|---|---|---|---|
+| Fantassin | 502 → 354 | 1 147 → 632 | 2 082 → 852 | 2,05 → 0,82 |
+| Brèche | 517 → 452 | 1 068 → 669 | 2 042 → 1 108 | 1,68 → 0,88 |
+| Sévère | 768 → 431 | 1 938 → 747 | 3 282 → 1 120 | 1,90 → 0,90 |
+| Demain-9 | 948 → 513 | 2 132 → 713 | 3 688 → 1 122 | 1,82 → 0,75 |
+
+- Le moyen réel est divisé par 1,8 à 3,0, l'optimisé par 2,4 à 3,3. L'écart optimisé / moyen réel passe de 1,7 – 1,9 à
+  1,35 – 1,66.
+- **Parité (CA-16)** : ×0,92 / 0,97 / 1,08 / 1,03 la moyenne (×0,73 / 0,68 / 1,23 / 1,36 avant).
+- **Chance** : le 10 % le plus chanceux du moyen réel fait 1,4 à 1,7 fois la moyenne (1,4 à 1,6 avant) : les freins
+  baissent la puissance de toutes les parties, pas l'écart relatif dû à la chance.
+
+**Boss solo, build moyen réel** (s ; cible 60 – 90, final 120 – 180), Fantassin / Brèche / Sévère / Demain-9 :
+
+| Combat | Avant (v26) | Après (v27) |
+|---|---|---|
+| 10:00 | 43 / 42 / 28 / 25 | 79 / 69 / 66 / 70 |
+| 20:00 | 31 / 34 / 18 / 17 | 80 / 75 / 67 / 70 |
+| Final | 50 / 51 / 26 / 23 | 167 / 156 / 128 / 135 |
+
+⚠ Un joueur qui ne prend ni Failles ni forge (build « moyen du test ») met environ 1,3 fois plus longtemps à 10:00 et
+1,4 à 1,8 fois plus longtemps ensuite (final du Fantassin vers 5 min). La cible est le build moyen réel (décision du
+2026-11-22).
+
+**Boss en coop** (moyenne des héros, temps de frappe F7 : visé 60 %, autres 80 %), durée et rapport au solo :
+
+| Combat | N = 1 | N = 2 | N = 3 | N = 4 |
+|---|---|---|---|---|
+| 10:00 | 71 s | 61 s (×0,86) | 58 s (×0,82) | 57 s (×0,80) |
+| 20:00 | 73 s | 62 s (×0,86) | 59 s (×0,82) | 58 s (×0,80) |
+| Final | 145 s | 124 s (×0,86) | 119 s (×0,82) | 116 s (×0,80) |
+
+Avant (v26, `k` = 0,75) : 10:00 à 33 / 25 / 21 s pour N = 1 / 2 / 4. La **charge par joueur** est désormais exactement
+celle du solo (PV et seuil de déséquilibre par joueur = 1, test `boss_ttk_test.gd`). ⚠ La durée reste 0,80 à 0,86 fois le
+solo **si** les héros non visés frappent plus (hypothèse F7) : le ciblage du code (lecture seule de
+`src/gameplay/bosses/`) vise un seul héros (menace du GDD IA F1) ; les zones touchent tous les héros présents, mais
+aucune attaque n'est lancée sur chaque héros. B4 (attaques par héros) ramènerait le rapport à 1,0 ; sinon `k` = 1,33.
+
+**Vagues en coop** : charge par joueur `L(N)` = 0,96 / 1,03 / 1,12 (0,80 / 0,73 / 0,70 avant) ; nombre d'ennemis et
+plafond de 60 inchangés (ADR-0012, `M(N)` non modifié). **Économie** : or par joueur = 1,00 fois la part du solo à N = 2, 3
+et 4 sur 1 000 graines (1,6 / 2,2 / 2,8 avant), ferrite 2,63 / 1,88 / 1,46 pour 100 Faucheurs (cible 2,62 / 1,91 / 1,50).
+**Nettoyage des vagues** (Fantassin moyen du test) : 25 % à la vague 10, 52 % à la vague 20 (cible 15 – 60 %).
+
 ## Detailed Design
 
 ### Règles communes de la coop
@@ -384,11 +446,11 @@ d'événements d'apparition et de ramassage à diffuser. À mesurer dans CA-15.
 |---|---|---|
 | V1 | Budget, nombre moyen d'Élites et plafond d'ennemis vivants × `M(N) = 1 + 0,6 (N − 1)` (×1,6 / ×2,2 / ×2,8) | GDD F7, code |
 | V2 | Plafond global de 60 ennemis vivants quel que soit N | GDD R15, ADR-0012, code |
-| V3 | PV ennemis inchangés par N | GDD F7, code — **à remplacer par V4** |
-| V4 | **PV des ennemis × `H(N) = 1 + 0,2 (N − 1)`** (×1,2 / ×1,4 / ×1,6), Élites comprises, boss exclus | proposition |
-| V5 | **Second affixe d'Élite** à partir de N = 3, avec une probabilité `0,25 × (N − 2)` (25 % à 3, 50 % à 4). Les deux affixes sont tirés sans remise dans `spawns` | proposition |
+| V3 | PV ennemis inchangés par N | GDD F7 — **remplacé par V4** le 2026-11-22 |
+| V4 | **PV des ennemis × `H(N) = 1 + 0,2 (N − 1)`** (×1,2 / ×1,4 / ×1,6), Élites comprises, boss exclus | code (2026-11-22, décision Q2 A) : `WaveComposer.health_multiplier(w, cfg, N)`, `arena_waves.json > coop_health_per_player` |
+| V5 | **Second affixe d'Élite** à partir de N = 3, avec une probabilité `0,25 × (N − 2)` (25 % à 3, 50 % à 4). Les deux affixes sont tirés sans remise dans `spawns` | code (2026-11-22) : `WaveComposer.insert_elites(…, heroes)`, `affix2` des Élites (`enemy_base.gd`, effets cumulés, libellé « RAPIDE · BLINDÉ »), `coop_second_affix_per_player` ; sous 3 héros, aucun tirage de plus |
 | V6 | **Ennemis qui contrent un build**, à partir de la vague 10 en coop et de la vague 14 en solo. Ce sont de nouveaux affixes d'Élite tirés comme les autres (tableau ci-dessous). Jamais deux contres sur le même Élite | proposition |
-| V7 | La vague se compose avec le N du début de vague. Un départ ou une arrivée change seulement la vague suivante | proposition |
+| V7 | La vague se compose avec le N du début de vague. Un départ ou une arrivée change seulement la vague suivante | code pour H(N) (`wave_manager._wave_heroes`, 2026-11-22) ; proposition pour le reste |
 
 **Pourquoi les PV plutôt que le nombre** (comparaison demandée). Pour chaque approche :
 
@@ -700,14 +762,14 @@ une offre remise en attente.
 
 | # | Règle | Statut |
 |---|---|---|
-| B1 | PV × `(1 + k (N − 1))` avec `k = 0,75` | GDD F4, code — **proposé : `k = 1,0`** (×2 / ×3 / ×4) |
-| B2 | Seuil de déséquilibre × `(1 + s (N − 1))` avec `s = 0,5` | GDD F2, code — **proposé : `s = 1,0`** (même fréquence d'étourdissement qu'en solo) |
+| B1 | PV × `(1 + k (N − 1))` avec **`k = 1,0`** (×2 / ×3 / ×4) | code (données, 2026-11-22, décision Q3 A ; 0,75 avant) |
+| B2 | Seuil de déséquilibre × `(1 + s (N − 1))` avec **`s = 1,0`** (même fréquence d'étourdissement qu'en solo) | code (données, 2026-11-22, décision Q3 A ; 0,5 avant) |
 | B3 | Dégâts du boss inchangés par N | GDD, code — conservé (le groupe ne doit pas se faire tuer en un coup) |
 | B4 | **Attaques ciblées par héros** : une attaque qui vise un héros (Mortier, Pendule, Alignement, Grappin) est lancée sur **chaque** héros vivant, avec `ceil(0,6 × quantité)` projectiles ou lignes par héros à partir de N = 2. Exemple : Mortier de 5 crachats → 3 crachats sur chacun | proposition |
 | B5 | **Attaques de groupe** : une par boss, active seulement si N ≥ 2 (tableau ci-dessous) | proposition |
 | B6 | Invocations du boss (Faucheurs de phase 2 du Contremaître, renforts du Recycleur, œufs de la Mère-Crachat) × `M(N)`, arrondi | proposition |
-| B7 | **Durée visée en coop** : 0,9 à 1,1 fois la durée solo (60 – 90 s, et 120 – 180 s pour le final), **pour chaque héros** en build moyen réel. Préalable : la parité des héros à 20 min (B10), sinon aucun `k` ne tient pour les quatre | proposition |
-| B10 | **Parité à 20 min** : à build moyen réel, le DPS de chaque héros reste entre 0,85 et 1,15 fois la moyenne des quatre (extension de la règle R7 du GDD Héros, vérifiée aujourd'hui au niveau 1 seulement). Étape à faire **avant** de régler `k` | proposition |
+| B7 | **Durée visée en coop** : 0,9 à 1,1 fois la durée solo (60 – 90 s, et 120 – 180 s pour le final), **pour chaque héros** en build moyen réel. Préalable : la parité des héros à 20 min (B10), sinon aucun `k` ne tient pour les quatre | solo tenu (code, 2026-11-22, A6) ; ⚠ coop : 0,80 à 0,86 fois le solo avec `k = 1` tant que B4 n'est pas codé (hypothèse u₂ = 0,8), voir A6 |
+| B10 | **Parité à 20 min** : à build moyen réel, le DPS de chaque héros reste entre 0,85 et 1,15 fois la moyenne des quatre (extension de la règle R7 du GDD Héros, vérifiée aujourd'hui au niveau 1 seulement). Étape à faire **avant** de régler `k` | code (2026-11-22) : ×0,92 / 0,97 / 1,08 / 1,03, `tests/balance/power_curve_test.gd` |
 | B8 | Adaptation (Boss adaptatifs R8) : compteurs par héros, le contre vise l'habitude du héros le plus proche | GDD |
 | B9 | Une offre épique par héros à la mort d'un boss de mi-parcours, y compris pour un héros mort à ce moment : elle entre dans sa réserve et s'ouvre aussitôt, puisqu'il est mort (règle 4 des augments) ; un héros vivant la garde en réserve | GDD R9, code (un butin par emplacement) ; proposition pour les morts |
 
@@ -742,7 +804,7 @@ suivent B6.
 | P4 | **Rattrapage** : un joueur à 2 niveaux ou plus sous la moyenne de l'équipe gagne +25 % d'XP | proposition |
 | P5 | Objets : offres individuelles, tirées dans le flux `loot:<slot>`, mises en attente | GDD Objets R6, code |
 | P6 | Butin et or individuels : chaque joueur voit et ramasse son propre lot | GDD Monnaies R3, code |
-| P7 | **Or et probabilités de matériaux d'un ennemi ÷ `M(N)`** par joueur, comme l'XP, avec un **arrondi aléatoire** tiré dans `drops:<slot>` (F9) : en moyenne, chaque joueur reçoit exactement l'or du solo | proposition — corrige ⚠ A5 |
+| P7 | **Or et probabilités de matériaux d'un ennemi ÷ `M(N)`** par joueur, comme l'XP, avec un **arrondi aléatoire** tiré dans `drops:<slot>` (F9) : en moyenne, chaque joueur reçoit exactement l'or du solo | code (2026-11-22) : `MatchServer.drop_divisor`, `DropTables.divided` ; sources `normal` et `elite` seulement (boss, primes et coffres entiers) ; quantités garanties (ferrite et matériaux d'affixe d'un Élite) aussi arrondies au hasard — corrige ⚠ A5 |
 | P8 | Récompense de Faille : par héros **vivant** à la fin de la vague de Faille ; proposé : aussi pour les héros en réapparition | données (`rift`), GDD Événements ; proposition |
 | P9 | **Série d'éliminations d'équipe** : toutes les éliminations de l'équipe nourrissent une seule série (écart ≤ 4 s, GDD Gestion F5) ; son bonus de dégâts (+1 % par tranche de 10, au plus +10 %) s'applique à **tous** les héros, vivants ou à terre | code (`MatchServer.register_kill`, `_apply_streak`) ; décision du 2026-11-21 (plan E07), prise faute de réponse, révisable par Juan David |
 | P10 | **Bilan de fin par joueur** : l'écran de fin coop affiche les éliminations et dégâts de l'équipe, puis ceux du joueur local (coup ou élimination crédité au héros source ; un piège ou une source inconnue ne compte que pour l'équipe) | code (plan E07 : `MatchServer.player_stats(slot)`) |
@@ -809,7 +871,7 @@ dans la même arène. Il n'y a pas non plus de *Tireur*.
 
 | # | Synergie | Héros | Effet |
 |---|---|---|---|
-| S1 | **Provocation de la garde** | Brèche | Pendant la garde des Remparts, son bonus de menace passe de 6 à 12 pour les ennemis à moins de 8 m : il attire les coups |
+| S1 | **Provocation de la garde** | Brèche | Pendant la garde des Remparts, son bonus de menace passe de 6 à 12 pour les ennemis à moins de 8 m, même sans frapper : il attire les coups. **Code (2026-11-22)** : `TargetSelector` (`guard_threat_bonus`, `guard_radius`), `player.is_guarding()` ; vaut aussi pour les boss |
 | S2 | **Abri** | Brèche | Pendant la charge (Mur d'acier), les alliés dans son cône de 70° reçoivent aussi −60 % des projectiles de face |
 | S3 | **Sceau partagé** | Sévère | Le finisher ou l'onde d'un allié dans le sceau le fait détoner (aujourd'hui, seulement Sévère) |
 | S4 | **Rouille partagée** | Fantassin | Le finisher d'un allié arrache les marques du Fantassin à 50 % des dégâts ; le Fantassin garde le reste |
@@ -834,7 +896,7 @@ apporter des effets d'allié (section ci-dessus).
 
 | Élément | Couleur | Conflit |
 |---|---|---|
-| Transformation Bourreau (aura permanente) | `#ff3b2f` rouge | Corps à corps ennemi |
+| Transformation Bourreau (aura permanente) | `#ff3b2f` rouge → **argent acier `#d9e2ec`** (code, 2026-11-22 ; couleur neutre, capture `production/qa/evidence/bourreau-argent-2026-11-22.png` ; un magenta `#e655d4` essayé le même jour se lisait comme le violet de la Faille ; reste proche de l'acier de Bastion `#b9c6d8`, plus sombre) | Corps à corps ennemi |
 | Rareté Épique (colonne de lumière) | `#b45cff` | Violet de la Faille (`#a45cff`) |
 | Rareté Légendaire | `#ffa020` | Orange feu et explosions |
 | Unique | `#ff3c64` | Rouge corps à corps |
@@ -867,7 +929,7 @@ Ordre proposé : arène coop, puis défi à graine, puis raid de boss, puis surv
 **F1 — Multiplicateur de nombre (GDD Vagues F7, code)** : `M(N) = 1 + m (N − 1)`, `m = 0,6`.
 N = 1 → 1 ; 2 → 1,6 ; 3 → 2,2 ; 4 → 2,8.
 
-**F2 — PV des ennemis en coop (proposition)** : `PV = PV_type × mult_vague(w) × H(N)` avec `H(N) = 1 + h (N − 1)`,
+**F2 — PV des ennemis en coop (code, 2026-11-22)** : `PV = PV_type × mult_vague(w) × H(N)` avec `H(N) = 1 + h (N − 1)`,
 `h = 0,2`. Exemple : Faucheur à la vague 10, N = 4 → 30 × 6,54 × 1,6 = 314 PV (196 en solo).
 
 **F3 — Charge par joueur (indicateur)** : `L(N) = M(N) × H(N) / N`.
@@ -880,13 +942,13 @@ N = 1 → 1 ; 2 → 1,6 ; 3 → 2,2 ; 4 → 2,8.
 
 Plage visée : 1,0 à 1,15. L'entraide et la réanimation rendent une charge un peu supérieure à 1 aussi facile que le solo.
 
-**F4 — Second affixe d'Élite (proposition)** : `p₂(N) = clamp(0,25 × (N − 2) ; 0 ; 0,5)`.
+**F4 — Second affixe d'Élite (code, 2026-11-22)** : `p₂(N) = clamp(0,25 × (N − 2) ; 0 ; 1)` (le maximum de la coop, N = 4,
+donne 0,5). `WaveComposer.second_affix_chance`.
 
-**F5 — PV des boss (GDD F4, code ; `k` proposé)** : `PV = PV_créneau × (1 + k (N − 1))`. Actuel : `k = 0,75` ; proposé :
-`k = 1,0`. Exemple : boss de 10:00 à N = 2 → 7 800 × 2 = 15 600 (13 650 aujourd'hui).
+**F5 — PV des boss (GDD F4, code)** : `PV = PV_créneau × (1 + k (N − 1))`, `k = 1,0` depuis le 2026-11-22 (0,75 avant).
+Exemple : boss de 10:00 à N = 2 → 11 500 × 2 = 23 000 (PV du créneau relevés le même jour, voir A6).
 
-**F6 — Déséquilibre (GDD F2, code ; `s` proposé)** : `seuil = 100 × (1 + s (N − 1))`. Actuel : `s = 0,5` ; proposé :
-`s = 1,0`. La fréquence d'étourdissement relative au solo vaut `N / (1 + s (N − 1))` : 1,6 à N = 4 avec `s = 0,5`, et 1,0
+**F6 — Déséquilibre (GDD F2, code)** : `seuil = 100 × (1 + s (N − 1))`, `s = 1,0` depuis le 2026-11-22 (0,5 avant). La fréquence d'étourdissement relative au solo vaut `N / (1 + s (N − 1))` : 1,6 à N = 4 avec `s = 0,5`, et 1,0
 avec `s = 1,0`.
 
 **F7 — Temps de frappe en coop (hypothèse de calibrage)** : `u(N) = (u₁ + u₂ (N − 1)) / N`, avec `u₁ = 0,6` pour le héros
@@ -896,7 +958,7 @@ B4 (chaque héros visé), `u₂` revient vers 0,6, et `k = 1,0` suffit.
 **F8 — Quantité d'une attaque ciblée par héros (proposition, B4)** : `q_héros = q` si N = 1, sinon `ceil(0,6 × q)`.
 Exemple : Mortier phase 2 (8 crachats), N = 3 → 5 crachats sur chacun des 3 héros.
 
-**F9 — Or et matériaux par joueur en coop (proposition, P7)** :
+**F9 — Or et matériaux par joueur en coop (code, 2026-11-22, P7)** :
 
 - `x = or_solo / M(N)` ; `or_joueur = ⌊x⌋ + 1` si un tirage uniforme `u` du flux `drops:<slot>` vaut moins que
   `x − ⌊x⌋`, sinon `⌊x⌋` ;
@@ -922,7 +984,10 @@ Exemple : 3e réanimation → 6 s.
 - héros mort : `XP = 0,5 × XP partagée de l'équipe` ;
 - `bonus = +25 %` si `niveau_moyen_équipe − niveau ≥ 2`.
 
-**F12 — Rendements décroissants (proposition, solo et coop)** :
+**F12 — Rendements décroissants (code, 2026-11-22, solo et coop)** : `StatBlock.soft_capped`, `StatBlock.haste_factor` ;
+`stats.json > <stat>.soft_cap` et `kind: "haste"` (recharges de compétence, de dash et d'attaque). La fiche du héros
+affiche la valeur réelle et une ligne « Rendements décroissants » (négative) dans le détail ; les cartes montrent
+« avant → après » en valeur réelle (recharges en secondes : `production/qa/evidence/carte-offre-valeur-reelle-2026-11-22.png`).
 
 - **Stats offensives** : sur la couche `add` de `damage_mult`, `attack_speed_mult` et `skill_damage_mult`, la somme des
   bonus `S` devient `S_eff = S / (1 + S / K)`. `S` compte **tous** les bonus de cette couche : objets, bonus de niveau
@@ -968,7 +1033,8 @@ Durées de boss avec le lot A, en secondes, 10:00 / 20:00 / final (DPS à 10,5 /
 
 Le build du test sortirait de sa cible (116 s au lieu de 60 à 90 s pour le Fantassin à 20:00), et Demain-9 resterait
 deux fois trop rapide. D'où l'ordre imposé : lot A, puis parité des héros à 20 min (B10), puis réglage des PV des boss
-et de `k`.
+et de `k`. **Fait le 2026-11-22** dans cet ordre (lot B : lot A + Faille « rare ou mieux ») ; chiffres finaux mesurés par le
+modèle du jeu dans A6.
 
 ## Edge Cases
 
@@ -1039,7 +1105,7 @@ sans pause), Sessions & classement (défi à graine).
   sont à remplacer par M2 ; les vies de Cauchemar en coop sont à écrire (M7) ;
 - **Vagues & apparitions** : R12, CA-11 et le tableau des réglages (+12 % par vague) sont périmés face à F1b (0,58 et terme
   au carré) ; le « 49 % » de F1b date d'avant le 2026-11-15 ; ajouter H(N) et l'empilement avec la difficulté ;
-- **Objets & raretés** : R9 (un Unique par partie) n'est pas codé ; R4 (`uniques:<slot>`) non plus (`uniques:1`) ;
+- **Objets & raretés** : R9 (un Unique par partie) codé le 2026-11-22 ; R4 (`uniques:<slot>`) codé au plan E05a ;
 - **Monnaies & matériaux** : préciser la division par M(N) (P7) et la forge par emplacement ;
 - **Héros & compétences** : combo du Fantassin 22 contre 34 et recul 12 contre 14 (données) ; R7 à étendre à 20 min (B10) ;
 - **Stats & modificateurs / Combat** : `effective_health` compte l'armure contre tous les types de dégâts, `resolve_damage`
@@ -1051,23 +1117,26 @@ sans pause), Sessions & classement (défi à graine).
 | Réglage | Fichier > clé | Valeur | Plage sûre | Effet |
 |---|---|---|---|---|
 | `m` (nombre d'ennemis) | `arena_waves.json > coop_scale_per_player` | 0,6 | 0,4 – 0,7 | Densité ; au-delà de 0,7, plafond de 60 atteint trop tôt |
-| `h` (PV ennemis) | `arena_waves.json > coop_health_per_player` *(nouvelle)* | 0,2 | 0,1 – 0,3 | Charge par joueur F3 |
-| `p₂` (second affixe) | `arena_waves.json > coop_second_affix_per_player` *(nouvelle)* | 0,25 | 0 – 0,35 | Menace des Élites |
+| `h` (PV ennemis) | `arena_waves.json > coop_health_per_player` (code, 2026-11-22) | 0,2 | 0,1 – 0,3 | Charge par joueur F3 |
+| `p₂` (second affixe) | `arena_waves.json > coop_second_affix_per_player` (code, 2026-11-22) | 0,25 | 0 – 0,35 | Menace des Élites |
 | Contres de build | `enemies.json > elite.affixes.<id>` *(nouveaux)* | 5 affixes | — | Variété, réponse aux builds |
-| `k` (PV boss) | `bosses.json > coop.health_per_extra_hero` | 0,75 → **1,0** | 0,9 – 1,35 | Durée des boss en coop |
-| `s` (déséquilibre) | `bosses.json > coop.stagger_per_extra_hero` | 0,5 → **1,0** | 0,8 – 1,0 | Fréquence d'étourdissement |
+| `k` (PV boss) | `bosses.json > coop.health_per_extra_hero` | **1,0** (0,75 avant le 2026-11-22) | 0,9 – 1,35 | Durée des boss en coop (1,33 sans B4 pour tenir la durée solo, A6) |
+| `s` (déséquilibre) | `bosses.json > coop.stagger_per_extra_hero` | **1,0** (0,5 avant) | 0,8 – 1,0 | Fréquence d'étourdissement |
+| PV des boss | `arena_waves.json > modes.complete.mid_boss_health`, `bosses.json > grand_recycleur.health` | 11 500 / 30 500 / 94 000 (7 800 / 22 000 / 60 000 avant le 2026-11-22) | ±10 % | Durée solo du build moyen réel (A6) |
 | Part par héros (B4) | `bosses.json > coop.targeted_share` *(nouvelle)* | 0,6 | 0,5 – 0,8 | Pression par joueur |
 | Partage d'XP | `progression.json > xp_share_distance` | 15 m | 12 – 20 | Obligation de rester groupés |
 | XP fantôme / rattrapage | `progression.json > xp_dead_share`, `xp_catchup_levels`, `xp_catchup_bonus` *(nouvelles)* | 0,5 / 2 / 0,25 | 0,3 – 0,7 / 2 – 3 / 0,15 – 0,35 | Écart de niveaux |
-| Or par joueur en coop | `currencies.json > coop_divide_by_scale` *(nouvelle)* | vrai | — | Inflation de la forge et du Marchand |
+| Or par joueur en coop | `currencies.json > coop_divide_by_scale`, `coop_divided_sources` (code, 2026-11-22) | vrai ; `normal`, `elite` | — | Inflation de la forge et du Marchand |
 | Réanimation | `arena_waves.json > revive` *(nouveau bloc)* : `time`, `time_growth`, `time_max`, `radius`, `health`, `invuln` | 3 / 1,5 / 6 / 2,5 / 0,5 / 2 | 2 – 4 s ; 2 – 3 m ; 0,3 – 0,6 | Valeur de l'entraide |
 | Délai de réapparition | (Gestion de partie F3) `5 + 0,5 t`, plafond 20 | — | plafond 15 – 25 | Coût d'une mort |
-| Rendements `K` | `stats.json > <stat>.soft_cap` *(nouvelle)* | 3 / 1,5 / 3 | 2,5 – 5 / 1,2 – 2 / 2,5 – 5 | Plafond de puissance (solo aussi) |
-| Hâte | `stats.json > skill_cooldown_mult.kind = "haste"`, idem pour le dash et l'attaque *(nouveau type)* | — | — | Recharges sans mur |
-| Uniques par partie | `loot_items.json > unique_generator.max_per_match` *(nouvelle)* | 1 | 1 – 2 | Puissance multiplicative |
-| Rareté de la Faille | `arena_waves.json > rift.reward_min_rarity` | épique → rare | rare – épique | Offres hors niveau |
+| Rendements `K` | `stats.json > <stat>.soft_cap` (code, 2026-11-22) | 3 / 1,5 / 3 | 2,5 – 5 / 1,2 – 2 / 2,5 – 5 | Plafond de puissance (solo aussi) |
+| Hâte | `stats.json > skill_cooldown_mult.kind = "haste"`, idem pour le dash et l'attaque (code, 2026-11-22) | — | — | Recharges sans mur |
+| Uniques par partie | `loot_items.json > unique_generator.max_per_match` (code, 2026-11-22) | 1 | 1 – 2 | Puissance multiplicative |
+| Rareté de la Faille | `arena_waves.json > rift.reward_min_rarity` | **rare** (épique avant le 2026-11-22) | rare – épique | Offres hors niveau |
+| Effets empilables | `loot_items.json > items.<id>.max_stacks` ; `stats.json > crescent_count_add.max`, `shard_count_add.max`, `ember_count_add.max` (code, 2026-11-22) | 2 ; 6 / 10 / 4 | 2 – 3 ; 4 – 8 | DPS et lisibilité |
+| Parité des héros (B10) | `loot_items.json > hero_affinity` ; `heroes/fantassin.json > passive.rip_damage_per_mark` ; `heroes/severe.json > skill.ember_damage` (2026-11-22) | voir A6 ; 12 (8 avant) ; 7 (9 avant) | parité 0,85 – 1,15 | DPS à 20 min sans changer le niveau 1 (R7) |
 | Croissants visibles | `heroes/severe.json > orbit.max_visible` *(nouvelle)* | 6 | 4 – 8 | Lisibilité |
-| Provocation de la garde | `enemies.json > ai.targeting.guard_threat_bonus` *(nouvelle)* | 12 | 8 – 16 | Rôle de tank de Brèche |
+| Provocation de la garde | `enemies.json > ai.targeting.guard_threat_bonus`, `guard_radius` (code, 2026-11-22) | 12 ; 8 m | 8 – 16 ; 6 – 10 m | Rôle de tank de Brèche |
 | Forge par joueur | `forge.json > per_slot` *(nouvelle)* | vrai | — | Puissance comparable au solo en coop |
 | Lingot partagé | `bosses.json > contremaitre.attacks.shared_ingot` *(nouveau)* : `damage`, `windup`, `radius`, `share_cap` | 90 / 2,0 s / 3,5 m / 0,6 | 70 – 110 / ≥ 2 s / 3 – 4 m / 0,5 – 0,7 | Coopération forcée sans mort en un coup |
 | Miroir | `enemies.json > elite.affixes.miroir` *(nouveau)* : `chance`, `cooldown`, `max_health_cap` | 1/3 / 0,5 s / 0,1 | — | Contre des builds à projectiles |
@@ -1083,7 +1152,7 @@ sans pause), Sessions & classement (défi à graine).
 | CA-01 | F1, V2 | **Étant donné** N = 4 et t = 15 min, **quand** on calcule le plafond, **alors** il vaut 60 (et non 67), et le nombre d'ennemis vivants ne dépasse jamais 60 pendant 10 vagues simulées | Logique |
 | CA-02 | F2, V4 | **Étant donné** un Faucheur apparu à la vague 10 avec N = 4 et `h = 0,2`, **quand** il apparaît, **alors** il a 314 PV (±1) ; avec N = 1, 196 | Logique |
 | CA-03 | F4, V5 | **Étant donné** 10 000 Élites à N = 4, **quand** on compte les seconds affixes, **alors** 50 % ± 1,5 %, jamais deux fois le même affixe sur un Élite ; à N = 2, 0 | Logique |
-| CA-04 | F5, F6 | **Étant donné** N = 2, `k = 1`, `s = 1`, **quand** le boss de 10:00 apparaît, **alors** 15 600 PV et un seuil de déséquilibre de 200 | Logique |
+| CA-04 | F5, F6 | **Étant donné** N = 2, `k = 1`, `s = 1`, **quand** le boss de 10:00 apparaît, **alors** 2 fois les PV du créneau (23 000 depuis le 2026-11-22, 15 600 avec les anciens PV) et un seuil de déséquilibre de 200 | Logique |
 | CA-05 | B4, F8 | **Étant donné** N = 3 et un Mortier de phase 2, **quand** il est lancé, **alors** 5 cercles sont annoncés sous chacun des 3 héros vivants, chacun avec un télégraphe ≥ 0,5 s ; à N = 1, 8 cercles sous le héros | Intégration |
 | CA-06 | B5 | **Étant donné** 2 héros dans le cercle du Lingot partagé au boss de 10:00 (×1,0), **quand** il tombe après un préavis d'au moins 2,0 s, **alors** chacun subit 45 dégâts de feu (armure ignorée, résistance au feu appliquée) ; seul dans le cercle, `min(90 ; 0,6 × PV max)` ; aucune attaque de groupe à N = 1 | Intégration |
 | CA-07 | B7, B10, F13 | **Étant donné** le modèle d'équilibrage mis à jour (Failles, Autels et forge inclus, build moyen réel), **quand** on simule les boss à N = 1 et N = 4 **pour chacun des quatre héros**, **alors** chaque durée est dans la cible du GDD Boss F1, et durée(N = 4) / durée(N = 1) ∈ [0,9 ; 1,1] | Équilibrage (`boss_ttk_test.gd` étendu) |
@@ -1099,6 +1168,14 @@ sans pause), Sessions & classement (défi à graine).
 | CA-14 | L4, L5 | **Étant donné** 4 héros et 40 ennemis, **quand** on capture l'écran depuis la caméra de jeu, **alors** tous les télégraphes ennemis sont visibles, aucun effet allié n'utilise une forme pleine au sol ni une couleur réservée, et chaque héros a un contour de sa couleur de joueur | Capture `production/qa/evidence/coop-lisibilite-*.png` + avis de Juan David |
 | CA-15 | ADR-0012 | **Étant donné** la scène à 60 ennemis avec 4 héros (3 simulés par IA), **quand** on la mesure pendant une vague où 60 ennemis meurent en 20 s, **alors** image moyenne ≤ 16,6 ms et pire image ≤ 20 ms sur le PC cible ; trafic ≤ 40 ko/s par client, lots de butin au sol (4 par ennemi tué) compris ; jamais plus de `pickup.max_on_ground` lots par joueur | Performance (`/perf-profile`) |
 
+**Tests (2026-11-22)** : CA-02, CA-03, CA-18 → `tests/unit/waves/wave_coop_scaling_test.gd` et
+`tests/integration/coop/coop_wave_scaling_test.gd` ; CA-04 → `tests/unit/bosses/boss_schedule_test.gd`,
+`boss_stagger_test.gd`, `tests/balance/boss_ttk_test.gd` ; CA-07 (solo, chaque héros) → `boss_ttk_test.gd`, ⚠ partie coop
+non tenue (A6 : 0,80 à 0,86 sans B4) ; CA-09 → `tests/unit/economy/drop_tables_coop_test.gd` ; CA-12 →
+`tests/unit/stats/stat_block_soft_cap_test.gd` ; CA-13 → `tests/unit/progression/item_unique_limit_test.gd` ; CA-16 →
+`tests/balance/power_curve_test.gd`. Plafonds d'empilement → `tests/unit/items/stack_caps_test.gd` ; S1 →
+`tests/unit/enemies/target_guard_taunt_test.gd` ; couleur du Bourreau → `tests/unit/items/transformation_colors_test.gd`.
+
 Les critères **AM-01 à AM-12** de la section « Améliorations (augments) en multijoueur » font partie de ce GDD au même
 titre que CA-01 à CA-18.
 
@@ -1107,41 +1184,53 @@ titre que CA-01 à CA-18.
 1. **Mettre à jour le modèle d'équilibrage avant de toucher aux chiffres** (solo et coop). `tests/balance/boss_ttk_test.gd`
    ignore les Failles, les Autels, la forge et les Uniques multiples : il valide un build 3 à 5 fois plus faible que la
    partie réelle (A1, A4). Ajouter ces sources au modèle, plus un build « optimisé » plafonné. *Aucun changement de
-   données.*
+   données.* **Code (2026-11-22)** : `tests/balance/balance_model.gd` (vrai code des offres, stats, Failles, Autels, forge),
+   `power_curve_test.gd`, `boss_ttk_test.gd` par héros (A6).
 2. **Forge par joueur** en coop (règle commune 6) : sans elle, chaque héros perd 12 à 30 % de DPS et l'or ne sert
    qu'au Marchand. Données : `forge.json > per_slot: true` (nouvelle clé, lue par `MatchServer.can_use_forge` et
    `forge_hero`).
 3. **Limiter les Uniques à 1 par partie**, comme le dit déjà le GDD Objets (R9) : −13 à −25 % sur l'optimisé. Données :
    `loot_items.json > unique_generator.max_per_match: 1` (nouvelle clé, lue par `ItemDB.roll_choices`). Utile en solo.
+   **Code (2026-11-22)** : limite atteinte → la rareté « unique » n'a plus d'objet (mêmes flux), offre complétée par
+   `fallback_item` si besoin.
 4. **Rendements décroissants et hâte** (F12) : c'est le frein principal, −40 à −48 % sur l'optimisé. Données :
    `stats.json > damage_mult.soft_cap: 3`, `attack_speed_mult.soft_cap: 1.5`, `skill_damage_mult.soft_cap: 3`,
    `skill_cooldown_mult.kind: "haste"` (même chose pour `dash_cooldown_mult` et `attack_cooldown_mult`). Nouvelles
-   clés, à lire dans `stat_block.gd`. Utile en solo.
+   clés, à lire dans `stat_block.gd`. Utile en solo. **Code (2026-11-22)**, fiche et cartes en valeur réelle (F12).
 5. **Moins d'offres hors niveau** : `arena_waves.json > rift.reward_min_rarity: "rare"` (au lieu de `"epique"`), ou
-   `rift.max_per_match: 3` (au lieu de 5). Utile en solo.
+   `rift.max_per_match: 3` (au lieu de 5). Utile en solo. **Code (2026-11-22)** : « rare ou mieux » retenu (−15 à −20 %
+   sur le moyen réel à 20 min) plutôt que 3 Failles au plus (−5 % à 20 min seulement, et plus aucune Faille après la
+   vague 10) : le nombre de Failles, donc la variété de la seconde moitié, est gardé.
 6. **Plafonner les effets empilables** : `max_stacks: 2` pour `finisher_explosif`, `gant_surcharge` et
    `vampirisme_rouille` dans `loot_items.json` ; `stats.json > crescent_count_add.max: 6`, `shard_count_add.max: 10`,
-   `ember_count_add.max: 4`. Petit gain en DPS, gros gain en lisibilité à plusieurs.
+   `ember_count_add.max: 4`. Petit gain en DPS, gros gain en lisibilité à plusieurs. **Code (2026-11-22)** ; voie de forge
+   « croissant » ramenée de 7 à 6 rangs pour ne jamais vendre un rang sans effet.
 7. **Parité des héros à 20 min** (B10, CA-16) avant tout réglage des boss : le lot A fait passer le
    rapport Demain-9 / Fantassin de 1,88 à 2,31. Leviers : `combo_damage` et `skill` de Demain-9 et Sévère, affinités
-   `hero_affinity`.
+   `hero_affinity`. **Code (2026-11-22)** : affinités, arrachement de rouille et flammèches seulement (leviers sans effet au
+   niveau 1, R7 intact) ; Demain-9 tirait sa fin de partie de ses critiques (×1,48 contre ×1,10 au Fantassin).
 8. **Boss en coop** : `bosses.json > coop.health_per_extra_hero: 1.0` (au lieu de 0,75) et
    `coop.stagger_per_extra_hero: 1.0` (au lieu de 0,5), plus les règles B4 à B6 (code des boss, à confier à l'équipe
-   boss : ce document ne touche pas `src/gameplay/bosses/`).
+   boss : ce document ne touche pas `src/gameplay/bosses/`). **Code pour les données (2026-11-22)** ; B4 à B6 restent à
+   faire (équipe boss) : sans B4, la coop reste 0,80 à 0,86 fois la durée solo (A6).
 9. **Vagues en coop** : `arena_waves.json > coop_health_per_player: 0.2` et `coop_second_affix_per_player: 0.25`
    (nouvelles clés, lues par `WaveComposer.health_multiplier` et `insert_elites`) ; `coop_scale_per_player` reste à 0,6.
+   **Code (2026-11-22)**.
 10. **Économie en coop** : diviser l'or et les probabilités de matériaux par `M(N)`, avec l'arrondi aléatoire de F9. Données :
-   `currencies.json > coop_divide_by_scale: true` (nouvelle clé, lue par `MatchServer.roll_drops`).
+   `currencies.json > coop_divide_by_scale: true` (nouvelle clé, lue par `MatchServer.roll_drops`). **Code (2026-11-22)**.
 11. **Réapparition coop, puis réanimation** (M0 à M7) : coder d'abord F3 et un délai par héros, puis le nouveau bloc
     `arena_waves.json > revive`. Changement le plus visible pour le joueur.
 12. **Lisibilité** : couleur de joueur (L5) ; `loot_items.json > transformations.families.puissance.color` hors du rouge,
     et toutes les auras de transformation à la couleur du joueur ; formes au sol des alliés en anneaux (L4).
+    **Code (2026-11-22) pour la couleur du Bourreau seulement** (argent acier `#d9e2ec`) ; le reste à faire.
 13. **Rôles** : provocation de la garde de Brèche (`enemies.json > ai.targeting.guard_threat_bonus: 12`), puis les
-    synergies S2 à S5 ; héros Soutien plus tard.
+    synergies S2 à S5 ; héros Soutien plus tard. **Code (2026-11-22) pour S1** ; S2 à S5 à faire.
 
 Après 3 à 6, refaire tourner le modèle mis à jour (point 1). Les PV des boss (`mid_boss_health`, `grand_recycleur.health`)
 et la montée de fin de partie (`health_growth_late`) seront probablement à baisser un peu, pas à monter. Hors périmètre
-assumé : le tempo (A2, point 6).
+assumé : le tempo (A2, point 6). **Résultat (2026-11-22)** : avec la cible fixée sur le build moyen réel (et non plus le
+build du test), les PV des boss ont dû **monter** (+47 %, +39 %, +57 %) ; `health_growth_late` est resté à 0,02 (le
+nettoyage des vagues reste dans 15 – 60 %).
 
 ## Open Questions
 

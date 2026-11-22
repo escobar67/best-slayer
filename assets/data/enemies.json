@@ -17,7 +17,8 @@
 		"_doc_skirt": "Contournement des obstacles bas (chantier arène 2026-11-14) : après avoir buté contre un socle ou un fût, l'ennemi longe sa face pendant skirt_memory_ticks ticks (60 par seconde) avant de repartir droit sur sa cible. Seuls les obstacles plus bas que skirt_max_height (m) sont longés : face à un grand mur, chaque type garde son comportement.",
 		"skirt_memory_ticks": 20,
 		"skirt_max_height": 1.6,
-		"targeting": { "threat_bonus": 6.0, "threat_window": 3.0, "switch_margin": 2.0, "switch_cooldown": 2.0 }
+		"_doc_targeting": "GDD IA ennemie F1 : score = distance − threat_bonus si le héros a frappé dans les threat_window s ; hystérésis switch_margin / switch_cooldown. Provocation de la garde de Brèche (GDD Multijoueur PVE S1, 2026-11-22) : pendant sa garde, à moins de guard_radius m, le bonus passe à guard_threat_bonus, même sans frapper.",
+		"targeting": { "threat_bonus": 6.0, "threat_window": 3.0, "switch_margin": 2.0, "switch_cooldown": 2.0, "guard_threat_bonus": 12.0, "guard_radius": 8.0 }
 	},
 	"elite": {
 		"health_mult": 5.0,

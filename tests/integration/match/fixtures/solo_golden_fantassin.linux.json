@@ -1,66 +1,79 @@
 {
-	"damage_dealt": 1039,
-	"enemies_alive": 3,
-	"health_x100": 8400,
+	"damage_dealt": 1051,
+	"enemies_alive": 2,
+	"health_x100": 12100,
 	"hero": "fantassin",
 	"inventory": [
-		"dague_phase",
-		"recharge_commun",
+		"cadence_commun",
+		"canalisation_super_rare",
+		"coeur_robuste",
+		"lame_aiguisee",
 		"rust_marks_add_super_rare"
 	],
-	"kills": 21,
-	"level": 5,
+	"kills": 22,
+	"level": 6,
 	"offers": [
 		{
 			"boss": false,
 			"id": 1,
 			"items": [
-				"dague_phase",
-				"oeil_chasseur",
-				"armure_commun"
+				"cadence_commun",
+				"canalisation_super_rare",
+				"coeur_robuste"
 			],
-			"picked": "dague_phase",
+			"picked": "cadence_commun",
 			"tick": 898
 		},
 		{
 			"boss": false,
 			"id": 2,
 			"items": [
-				"recharge_commun",
-				"canalisation_commun",
-				"bottes_legeres"
+				"coeur_robuste",
+				"aimant_rouille",
+				"armure_commun"
 			],
-			"picked": "recharge_commun",
-			"tick": 1154
+			"picked": "coeur_robuste",
+			"tick": 1243
 		},
 		{
 			"boss": false,
 			"id": 3,
 			"items": [
-				"dague_phase",
-				"gant_surcharge",
-				"canalisation_commun"
+				"lame_aiguisee",
+				"plaques_blindage",
+				"cadence_commun"
 			],
-			"picked": "dague_phase",
-			"tick": 1377
+			"picked": "lame_aiguisee",
+			"tick": 1467
 		},
 		{
 			"boss": false,
 			"id": 4,
 			"items": [
 				"rust_marks_add_super_rare",
-				"dague_phase",
-				"vampirisme_rouille"
+				"lame_aiguisee",
+				"armure_rare"
 			],
 			"picked": "rust_marks_add_super_rare",
-			"tick": 2516
+			"tick": 2862
+		},
+		{
+			"boss": false,
+			"id": 5,
+			"items": [
+				"canalisation_super_rare",
+				"cadence_commun",
+				"recall_rust_marks_rare"
+			],
+			"picked": "canalisation_super_rare",
+			"tick": 3429
 		}
 	],
 	"phase": 1,
 	"position_cm": [
-		-1961,
-		59,
-		825
+		-467,
+		56,
+		-167
 	],
 	"result": "",
 	"seed": 20261121,
@@ -69,7 +82,7 @@
 		"forge": {
 			"bones": 0,
 			"ferrite": 2,
-			"gold": 74,
+			"gold": 84,
 			"mutations": [],
 			"rank": 0,
 			"tracks": {},
@@ -78,17 +91,17 @@
 					"ash": 0,
 					"bones": 0,
 					"ferrite": 2,
-					"gold": 74,
+					"gold": 84,
 					"rift_dust": 0,
 					"sap": 0
 				},
 				"earned": {
 					"ferrite": 1,
-					"gold": 34
+					"gold": 44
 				}
 			}
 		},
-		"kills": 21,
+		"kills": 22,
 		"mutators": [],
 		"rerolls_used": 0,
 		"respawns_used": 1,
@@ -96,11 +109,11 @@
 			"best_boss_time": 0.0,
 			"boss_started": -1.0,
 			"bosses_killed": 0,
-			"max_streak": 12,
+			"max_streak": 8,
 			"wave": 2
 		},
 		"tick": 3600
 	},
 	"wave": 2,
-	"xp": 6
+	"xp": 4
 }

@@ -27,6 +27,7 @@ const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const RunStats := preload("res://src/gameplay/match/match_run_stats.gd")
 const Wallet := preload("res://src/gameplay/economy/wallet.gd")
 const DropTables := preload("res://src/gameplay/economy/drop_tables.gd")
+const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
 const MutatorDraw := preload("res://src/gameplay/mutators/mutator_draw.gd")
 const MutatorSet := preload("res://src/gameplay/mutators/mutator_set.gd")
 const ReviveRules := preload("res://src/gameplay/match/revive_rules.gd")
@@ -1193,8 +1194,22 @@ func roll_drops(source: String, wave: int, affix := "", slot: int = 1) -> Dictio
 		return {}
 	var hero := _hero_for(slot)
 	var luck := float(hero.call("stat", "luck")) if hero != null and hero.has_method("stat") else 0.0
-	return DropTables.roll(GameData.get_domain("currencies"), source,
-		{"wave": wave, "affix": affix, "luck": luck}, Rng.stream("drops:%d" % slot))
+	var currencies := GameData.get_domain("currencies")
+	var divisor := drop_divisor(source, _heroes.size(), currencies, GameData.get_domain("arena_waves"))
+	return DropTables.roll(currencies, source,
+		{"wave": wave, "affix": affix, "luck": luck, "divisor": divisor}, Rng.stream("drops:%d" % slot))
+
+
+## GDD Multijoueur PVE P7, F9 : diviseur des gains d'une source pour chaque joueur. Les ennemis tués, dont le nombre
+## suit M(N) (`currencies.json > coop_divided_sources`), donnent M(N) = 1 + `coop_scale_per_player` × (N − 1) quand
+## `coop_divide_by_scale` est vrai ; tout le reste (boss, primes, coffres) et le solo donnent 1.
+## Exemple : ("normal", 4 héros, données livrées) → 2,8 ; ("boss", 4, …) → 1.
+static func drop_divisor(source: String, heroes: int, currencies: Dictionary, waves: Dictionary) -> float:
+	if heroes <= 1 or not bool(currencies.get("coop_divide_by_scale", false)):
+		return 1.0
+	if not (currencies.get("coop_divided_sources", []) as Array).has(source):
+		return 1.0
+	return WaveComposer.coop_scale(heroes, waves)
 
 
 func _transaction_refusal() -> String:

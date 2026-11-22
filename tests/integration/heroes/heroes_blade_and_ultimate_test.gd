@@ -99,7 +99,8 @@ func test_second_press_recalls_the_blade() -> void:
 	assert_bool(blade.get("_returning")).is_true()
 
 
-## CA-03 / F3 : 3 marques → la lame fait 12 + 24 = 36, marques à 0, recharge −0,9 s, éclat de 10 sur un voisin à 1,5 m.
+## CA-03 / F3 : 3 marques → bonus 3 × rip_damage_per_mark (12 depuis le 2026-11-22, parité B10 du GDD Multijoueur PVE :
+## la lame fait 12 + 36 = 48), marques à 0, recharge −0,9 s, éclat de 10 sur un voisin à 1,5 m.
 func test_blade_rips_three_marks_into_bonus_and_burst() -> void:
 	var e := await _dummy(Vector3(0, 0, -5))
 	var neighbour := await _dummy(Vector3(1.5, 0, -5))
@@ -108,7 +109,7 @@ func test_blade_rips_three_marks_into_bonus_and_burst() -> void:
 	assert_int(int(e.get_node("RustMarks").get("count"))).is_equal(3)
 	player.set("_skill_cooldown_left", 2.0)
 	var bonus: float = player.call("rust_rip", e, true)
-	assert_float(bonus).is_equal(24.0)
+	assert_float(bonus).is_equal(3.0 * float(Roster.data("fantassin")["passive"]["rip_damage_per_mark"]))
 	assert_int(int(e.get_node("RustMarks").get("count"))).is_equal(0)
 	assert_float(player.get("_skill_cooldown_left")).is_equal_approx(1.1, 0.0001)
 	var burst := _hits_on(neighbour, "rust_burst")
@@ -117,7 +118,8 @@ func test_blade_rips_three_marks_into_bonus_and_burst() -> void:
 	assert_int(_hits_on(e, "rust_burst").size()).is_equal(0)
 
 
-func test_thrown_blade_on_marked_enemy_deals_thirty_six() -> void:
+## Aller sur 3 marques : 12 + 3 × rip_damage_per_mark (12 + 36 = 48 depuis le 2026-11-22) ; retour : 12.
+func test_thrown_blade_on_marked_enemy_adds_three_rips() -> void:
 	var e := await _dummy(Vector3(0, 0, -5))
 	for i in 3:
 		player.call("_add_rust", e)
@@ -125,7 +127,8 @@ func test_thrown_blade_on_marked_enemy_deals_thirty_six() -> void:
 	await _wait_blade_back()
 	var blade_hits := _hits_on(e, "blade")
 	assert_int(blade_hits.size()).is_equal(2)
-	assert_float(float(blade_hits[0]["base"])).is_equal(36.0)   # aller : 12 + 3 × 8
+	var rip := float(Roster.data("fantassin")["passive"]["rip_damage_per_mark"])
+	assert_float(float(blade_hits[0]["base"])).is_equal(12.0 + 3.0 * rip)   # aller : 12 + 3 marques
 	assert_float(float(blade_hits[1]["base"])).is_equal(12.0)   # retour : plus de marques
 
 
@@ -148,7 +151,8 @@ func test_scrap_storm_throws_eight_blades_that_hit_twice() -> void:
 		await get_tree().physics_frame
 	var ult_hits := _hits_on(e, "blade_ult")
 	assert_int(ult_hits.size()).is_equal(2)
-	assert_float(float(ult_hits[0]["base"])).is_equal(float(u["damage"]) + 8.0)   # 1 marque arrachée
+	var rip := float(Roster.data("fantassin")["passive"]["rip_damage_per_mark"])
+	assert_float(float(ult_hits[0]["base"])).is_equal(float(u["damage"]) + rip)   # 1 marque arrachée
 	assert_float(float(ult_hits[1]["base"])).is_equal(float(u["damage"]))
 	assert_int(int(e.get_node("RustMarks").get("count"))).is_equal(0)
 	assert_float(player.get("ult_charge")).is_equal(0.0)

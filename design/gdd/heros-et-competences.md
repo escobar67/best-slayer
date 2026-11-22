@@ -96,7 +96,8 @@ recharge restante. Elle renvoie les orbes ennemis qu'elle croise (nouveau).
 **Passif — Rouille mordante** (nouveau, inspiré de l'« arrachement » de Kalista et des marques de Vayne dans *League of
 Legends*, et des synergies attaque/lancer de *Hades*) :
 - chaque coup du combo pose **1 marque de Rouille** sur l'ennemi (max 3, durée 4 s, rafraîchie à chaque coup) ;
-- quand la Lame boomerang touche un ennemi marqué, elle **arrache** toutes ses marques : +8 dégâts par marque, et
+- quand la Lame boomerang touche un ennemi marqué, elle **arrache** toutes ses marques : +12 dégâts par marque (8 avant
+  le 2026-11-22, relevé pour la parité à 20 min du GDD Multijoueur PVE B10), et
   −0,3 s de recharge de la lame par marque arrachée ;
 - arracher **3 marques d'un coup** fait éclater la ferraille : zone de 2 m, 10 dégâts autour de l'ennemi.
 Boucle de maîtrise : marquer plusieurs ennemis au combo, puis les aligner pour qu'un seul lancer (aller **et** retour)
@@ -144,10 +145,11 @@ reculs forts, soins ; 0 pour le Fantassin). Exigence : `P ∈ [0,95 ; 1,05]`.
 Cible : un ultime toutes les **60 – 90 s** en milieu de partie (≈ 40 coups + 15 kills par minute → ~85 points/min).
 Les coups de l'ultime lui-même ne remplissent pas la jauge.
 
-**F3 — Rouille mordante** : dégâts d'arrachement `8 × m` (m = marques, 1 – 3), multipliés par `skill_damage` et `damage`
+**F3 — Rouille mordante** : dégâts d'arrachement `12 × m` (m = marques, 1 – 3 ; `passive.rip_damage_per_mark`, 8 avant le
+2026-11-22), multipliés par `skill_damage` et `damage`
 comme la lame ; réduction de recharge `0,3 × m` s (pas de recharge négative). Éclat (m = 3) : 10 dégâts dans 2 m, hors
 ennemi d'origine.
-*Exemple* : lame (12) sur un ennemi à 3 marques → 12 + 24 = 36 dégâts, −0,9 s de recharge, éclat de 10 autour.
+*Exemple* : lame (12) sur un ennemi à 3 marques → 12 + 36 = 48 dégâts, −0,9 s de recharge, éclat de 10 autour.
 
 **F4 — Recharge de la lame** : `recharge = 4,0 × skill_cooldown` (plancher de Stats) ; rattrapage :
 `restant × (1 − 0,5)` ; arrachement : `restant − 0,3 × m`.
@@ -248,7 +250,7 @@ de Sévère, qui n'existe pas encore. Audit et relectures : `design/audits/heros
 
 | Héros | Pièce | Augment (stat) | Effet |
 |---|---|---|---|
-| Sévère | Compétence | Flammèches (`ember_count_add`, rare +1, épique +2, sans limite) | Chaque pulsation du Sceau de braise projette des flammèches à tête chercheuse, d'abord vers les ennemis hors du sceau (`skill.ember_*` : 9 dégâts de compétence, portée 10 m, sans recul) |
+| Sévère | Compétence | Flammèches (`ember_count_add`, rare +1, épique +2, au plus 4 au total : `stats.json`, 2026-11-22) | Chaque pulsation du Sceau de braise projette des flammèches à tête chercheuse, d'abord vers les ennemis hors du sceau (`skill.ember_*` : 7 dégâts de compétence depuis le 2026-11-22 (9 avant, parité B10 du GDD Multijoueur PVE), portée 10 m, sans recul) |
 | Sévère | Attaque | Gerbe de tessons (`shard_count_add`, rare +2, épique +5, sans limite) | La séparation des croissants projette des tessons en éventail depuis le point de séparation (`attack.shard_*` : 8 dégâts d'attaque, 7 m, 12° entre deux tessons, 50° au plus) |
 | Sévère | Ultime | Double couronne (`couronne_echo_mult`, super rare 0,3, légendaire 0,8, borne 1) | Seconde vague 0,5 s après la Couronne, à cette part des dégâts, portée ×1,4 pour rattraper les cibles repoussées |
 | Brèche | Passif | Acier vivant (`armor_power_mult`, rare +0,3, épique +0,7, borne 2) | Multiplie le taux et le plafond d'Acier résonant |
@@ -414,7 +416,7 @@ les boss et les Élites y survivent.
 |---|---|---|---|
 | CA-01 | R11 | **Étant donné** `heroes/fantassin.json`, **quand** le héros est créé, **alors** 100 PV, 7 m/s, 10 armure, combo 10/10/22 ; modifier le JSON change le jeu sans toucher au code. | Logique — `test_hero_data.gd` |
 | CA-02 | Compétence | **Étant donné** un ennemi sur la trajectoire, **quand** la lame part et revient, **alors** il est touché 2 fois (12 + 12) ; rattrapée, la recharge restante est divisée par 2 ; re-clic → retour immédiat. | Intégration — `test_boomerang.gd` |
-| CA-03 | Passif, F3 | **Étant donné** un ennemi touché par 3 coups de combo, **quand** la lame le touche, **alors** 12 + 24 = 36 dégâts, marques à 0, recharge −0,9 s, éclat de 10 dégâts sur un autre ennemi à 1,5 m. | Logique — `test_rust_marks.gd` |
+| CA-03 | Passif, F3 | **Étant donné** un ennemi touché par 3 coups de combo, **quand** la lame le touche, **alors** 12 + 36 = 48 dégâts, marques à 0, recharge −0,9 s, éclat de 10 dégâts sur un autre ennemi à 1,5 m. | Logique — `test_rust_marks.gd` |
 | CA-04 | Passif | **Étant donné** 1 marque, **quand** 4 s passent sans coup, **alors** la marque disparaît ; un 4ᵉ coup de combo ne dépasse pas 3 marques. | Logique — `test_mark_expiry.gd` |
 | CA-05 | F2, R4 | **Étant donné** une jauge à 0, **quand** le héros touche 20 fois, tue 10 ennemis et interrompt 1 fois, **alors** la jauge vaut 60 ; elle est conservée à la mort et à 0 en début de partie. | Logique — `test_ult_charge.gd` |
 | CA-06 | Ultime | **Étant donné** une jauge pleine, **quand** on appuie sur E, **alors** 0,3 s de préparation visible, 0,5 s d'invulnérabilité, 8 lames, un ennemi à 5 m touché à l'aller et au retour (2 × 18) et ses marques arrachées ; jauge à 0 ; les coups de l'ultime ne remplissent pas la jauge. | Intégration — `test_ultimate.gd` |

@@ -50,7 +50,8 @@ func test_breakdown_and_rows_from_block() -> void:
 	block.add_modifier(&"damage_mult", "add", 0.03, "level:2")
 	var rows := H.stat_rows(block, {"lame": "Lame Aiguisée"})
 	var dmg: Dictionary = rows.filter(func(r): return r["key"] == "damage_mult")[0]
-	assert_str(dmg["text"]).is_equal("×1,18")
+	# Valeur réelle, rendements décroissants compris (F12, K = 3) : 0,18 / (1 + 0,06) = 0,17 → ×1,17
+	assert_str(dmg["text"]).is_equal("×1,17")
 	assert_str(dmg["lines"][0]["source"]).is_equal("Lame Aiguisée")
 	assert_str(H.format_modifier("add", 0.15, "mult")).is_equal("+15 % de base")
 	assert_str(H.format_value("armor", 100.0)).contains("50 %")
@@ -62,7 +63,8 @@ func test_item_preview_shows_before_after_without_mutation() -> void:
 	var prev := H.item_preview(block, item, StatCatalog.apply_item)
 	var dmg: Dictionary = prev.filter(func(r): return r["label"] == "Dégâts")[0]
 	assert_str(dmg["before"]).is_equal("×1,00")
-	assert_str(dmg["after"]).is_equal("×1,15")
+	# La carte montre la valeur réelle (F12, K = 3) : 0,15 / 1,05 = 0,143 → ×1,14
+	assert_str(dmg["after"]).is_equal("×1,14")
 	assert_bool(dmg["better"]).is_true()
 	assert_float(block.get_stat(&"damage_mult")).is_equal(1.0)  # le bloc d'origine n'a pas bougé
 
@@ -74,14 +76,16 @@ func test_cooldown_decrease_is_better() -> void:
 	assert_bool(prev[0]["better"]).is_true()
 
 
-func test_item_preview_shows_additive_skill_cooldowns_in_seconds() -> void:
+## Recharges en hâte (GDD Multijoueur PVE F12) : la carte montre la recharge résultante en secondes.
+## 4,8 / (1 + 0,12) = 4,29 s, puis 4,8 / (1 + 0,42) = 3,38 s ; la couche mult du dash multiplie (0,8 × 0,8).
+func test_item_preview_shows_hasted_skill_cooldowns_in_seconds() -> void:
 	var block = StatCatalog.create_block({})
 	StatCatalog.apply_item(block, {"id": "first", "stats": {"skill_cooldown_mult": -0.12}})
 	var unique := {"id": "second", "stats": {"skill_cooldown_mult": -0.30, "dash_cooldown_mult_x": 0.8}}
 	var prev := H.item_preview(block, unique, StatCatalog.apply_item, {
 		"skill_cooldown_mult": [4.8, 0, "s"], "dash_cooldown_mult": [0.8, 0, "s"]})
-	assert_str(prev[0]["before"]).is_equal("4,22 s")
-	assert_str(prev[0]["after"]).is_equal("2,78 s")
+	assert_str(prev[0]["before"]).is_equal("4,29 s")
+	assert_str(prev[0]["after"]).is_equal("3,38 s")
 	assert_str(prev[1]["after"]).is_equal("0,64 s")
 
 
@@ -101,6 +105,20 @@ func test_repeated_multipliers_are_multiplied_in_the_breakdown() -> void:
 		block.add_modifier(&"skill_cooldown_mult", "mult", 0.8, "item:x")
 	var lines := H.breakdown_lines(block.get_breakdown(&"skill_cooldown_mult"))
 	assert_float(lines[0]["value"]).is_equal_approx(0.64, 0.001)
+
+
+## Fiche du héros (GDD Multijoueur PVE F12) : les rendements décroissants apparaissent comme une ligne négative de la
+## couche add, pour que la somme des lignes explique la valeur réelle (+2,0 d'objets → ×2,2, ligne −0,8).
+func test_soft_cap_reduction_is_listed_in_the_breakdown() -> void:
+	var block = StatCatalog.create_block({})
+	block.add_modifier(&"damage_mult", "add", 2.0, "item:x")
+	var lines := H.breakdown_lines(block.get_breakdown(&"damage_mult"))
+	var soft := lines.filter(func(l: Dictionary) -> bool: return str(l["source"]) == H.SOFT_CAP_LABEL or str(l["source"]) == tr(H.SOFT_CAP_LABEL))
+	assert_int(soft.size()).is_equal(1)
+	assert_float(float(soft[0]["value"])).is_equal_approx(-0.8, 0.0001)
+	assert_str(str(soft[0]["layer"])).is_equal("add")
+	var plain := H.breakdown_lines(block.get_breakdown(&"move_speed_mult"))
+	assert_bool(plain.any(func(l: Dictionary) -> bool: return str(l["source"]) == tr(H.SOFT_CAP_LABEL))).is_false()
 
 
 func test_input_delay() -> void:

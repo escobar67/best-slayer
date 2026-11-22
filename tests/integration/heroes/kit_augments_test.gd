@@ -81,7 +81,7 @@ func test_severe_seal_pulse_launches_an_ember_that_hits_for_its_own_damage() -> 
 	kit._zone_left = 0
 	_fly(kit)
 	assert_int(kit.bolts.count()).is_equal(0)
-	assert_int(dummy._last).is_equal(9)
+	assert_int(dummy._last).is_equal(int(hero.hero["skill"]["ember_damage"]))   # 7 depuis le 2026-11-22 (parité B10)
 	assert_str(dummy._last_move).is_equal("Flammèche")
 	assert_int(dummy._events.size()).is_equal(2)
 
@@ -110,7 +110,7 @@ func test_severe_ember_flies_to_an_enemy_outside_the_seal() -> void:
 	kit.tick(0.02)
 	kit._zone_left = 0
 	_fly(kit)
-	assert_int(outside._last).is_equal(9)
+	assert_int(outside._last).is_equal(int(hero.hero["skill"]["ember_damage"]))   # 7 depuis le 2026-11-22
 	assert_int(inside._events.size()).is_equal(1)
 
 
@@ -272,11 +272,18 @@ func test_fantassin_offer_drops_the_rust_card_once_the_stat_is_capped() -> void:
 			assert_bool((item.get("stats", {}) as Dictionary).has("rust_marks_add")).is_false()
 
 
-func test_severe_projectile_cards_are_never_capped() -> void:
+## Plafonds des effets empilables (GDD Multijoueur PVE, recommandation 6, 2026-11-22) : sous la borne de `stats.json`,
+## les cartes de projectiles restent proposées ; à la borne (6 croissants, 10 tessons, 4 flammèches en plus), elles ne
+## le sont plus (une carte sans effet n'est jamais offerte).
+func test_severe_projectile_cards_are_dropped_only_at_their_stack_cap() -> void:
 	var scene := await _practice("severe", 9.0)
 	var hero = scene[0]
-	hero.add_item({"id": "test_many", "stats": {"ember_count_add": 6, "shard_count_add": 12, "crescent_count_add": 8}})
+	hero.add_item({"id": "test_few", "stats": {"ember_count_add": 1, "shard_count_add": 2, "crescent_count_add": 1}})
 	assert_array(ItemDB.capped_kit_stats(ItemDB.data(), "severe", hero.stat_block)).is_empty()
+	hero.add_item({"id": "test_many", "stats": {"ember_count_add": 6, "shard_count_add": 12, "crescent_count_add": 8}})
+	var capped: Array = ItemDB.capped_kit_stats(ItemDB.data(), "severe", hero.stat_block)
+	capped.sort()
+	assert_array(capped).is_equal(["crescent_count_add", "ember_count_add", "shard_count_add"])
 
 
 func test_other_heroes_have_no_armor_power_line() -> void:

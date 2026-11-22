@@ -342,7 +342,7 @@
 			"brightness": 1.15
 		},
 		"sub": "« Tout se recycle. Surtout toi. »",
-		"health": 60000.0,
+		"health": 94000.0,
 		"damage_mult": 1.6,
 		"intro_time": 2.5,
 		"phases": [
@@ -468,7 +468,8 @@
 		"push_time": 0.3
 	},
 	"coop": {
-		"health_per_extra_hero": 0.75,
-		"stagger_per_extra_hero": 0.5
+		"_doc": "Coop (GDD Boss scriptés F2, F4 ; GDD Multijoueur PVE B1, B2, décision Q3 A du 2026-11-22) : PV × (1 + health_per_extra_hero × (N − 1)), seuil de déséquilibre × (1 + stagger_per_extra_hero × (N − 1)). À 1,0 / 1,0, chaque joueur a autant de PV à abattre et de déséquilibre à remplir qu'en solo.",
+		"health_per_extra_hero": 1.0,
+		"stagger_per_extra_hero": 1.0
 	}
 }

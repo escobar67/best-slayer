@@ -77,7 +77,9 @@ relancer une partie pour le retrouver.
 9. **Objets Uniques** : générés pour la partie à partir d'un gabarit (2 à 3 stats tirées dans un pool, dont la stat
    principale en couche `mult`, + 1 effet tiré + un nom sarcastique « Préfixe de Propriétaire »). Règle de puissance :
    **un Unique n'est jamais strictement meilleur qu'un légendaire** — son budget de puissance est plafonné à celui d'un
-   légendaire (voir Formulas) ; il est *différent*. Un Unique n'apparaît qu'une fois par partie pour un joueur.
+   légendaire (voir Formulas) ; il est *différent*. Un Unique n'apparaît qu'une fois par partie pour un joueur
+   (code depuis le 2026-11-22 : `loot_items.json > unique_generator.max_per_match` = 1, lu par `ItemDB.roll_choices` ;
+   un Unique pris, plus aucune offre n'en propose, GDD Multijoueur PVE CA-13).
 10. **Rien ne persiste** : inventaire, offres en attente et relances disparaissent en fin de partie.
 11. **Le serveur fait autorité** : le serveur tire les offres, valide le choix et applique l'objet ; le client affiche.
 
