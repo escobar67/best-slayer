@@ -16,12 +16,12 @@
 
 | Fichier (dans `build/`, ignoré par Git) | Taille | SHA-256 |
 |---|---|---|
-| `BestSlayer-alpha-0.2.0-b2-windows.zip` (exe Windows 64 bits, pck intégré, `README-testeurs.txt` en CRLF) | 163 212 960 o (exe : 404 Mo) | `69f491c89b74cfe2ce0684974d986ac4c2c4af0b9b042cea6ef122c1b72f1991` |
-| `BestSlayer-alpha-0.2.0-b2-linux.zip` (même jeu, Linux x86_64) | 153 247 911 o | `008db4b20baf5e1d64c68c4aee4b8a3937e5e033f2bcbc59e90fc9f74ecb27f5` |
+| `BestSlayer-alpha-0.2.0-b2-windows.zip` (exe Windows 64 bits, pck intégré, `README-testeurs.txt` en CRLF) | 163 252 241 o (exe : 404 Mo) | `0688bdf81bacb13a7ce9f0ffa915596dd99faff6fdae57c5dccc17727c0b230e` |
+| `BestSlayer-alpha-0.2.0-b2-linux.zip` (même jeu, Linux x86_64) | 153 288 059 o | `215a357ccf8d2ec2c826ec08b22290de642c429641abd13551766b25db8c70fa` |
 | `SHA256SUMS.txt`, `notes-github.md` (texte de la release) | — | — |
 
 Chaque construction change les dates internes du zip, donc son SHA-256 change aussi : les empreintes ci-dessus sont
-celles du build vérifié le 2026-11-22 à 16 h 55. Avant d'envoyer un zip, comparez-le à `build/SHA256SUMS.txt` :
+celles du build vérifié le 2026-11-22 à 17 h 23. Avant d'envoyer un zip, comparez-le à `build/SHA256SUMS.txt` :
 `publish_itch.sh` le fait tout seul.
 
 Ce qui a été vérifié avant publication (`tools/release/build_alpha.sh --verif`) :
@@ -59,9 +59,9 @@ La VM de Claude n'a pas de Windows : l'exe exporté y est lancé sous **Wine 9.0
 |---|---|
 | `tools/release/wine_run.sh --headless --version` | `4.7.2.stable.official.ed1daf0bf` |
 | Avec écran (Xvfb, rendu OpenGL logiciel) : accueil, salon « Coop en ligne : hôte », partie lancée | Captures `production/qa/evidence/windows-wine-menu-2026-11-22.png`, `windows-wine-salon-hote-2026-11-22.png`, `windows-wine-partie-2026-11-22.png` |
-| Réseau : hôte Windows, invité Linux (`smoke_net_release.py tools/release/wine_run.sh 45 --guest=build/BestSlayer.x86_64 --startup=15`) | OK : 33 empreintes identiques, 0 différente |
+| Réseau : hôte Windows, invité Linux (`smoke_net_release.py tools/release/wine_run.sh 45 --guest=build/BestSlayer.x86_64 --startup=15`) | OK : 34 empreintes identiques, 0 différente |
 | Réseau : hôte Linux, invité Windows (`smoke_net_release.py build/BestSlayer.x86_64 45 --guest=tools/release/wine_run.sh`) | OK : 34 / 0 |
-| Réseau : hôte et invité Windows (`smoke_net_release.py tools/release/wine_run.sh 45 --startup=15`) | OK : 34 / 0 (et 51 / 0 sur 60 s avec la build 1) |
+| Réseau : hôte et invité Windows (`smoke_net_release.py tools/release/wine_run.sh 45 --startup=15`) | OK : 33 / 0 (et 51 / 0 sur 60 s avec la build 1) |
 
 Trois réglages de `wine_run.sh`, chacun pour un problème constaté :
 - **Environnement vidé** (`env -i`) : avec l'environnement complet de la session, Wine 9.0 s'arrête avant le jeu

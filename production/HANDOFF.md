@@ -21,8 +21,8 @@
   (`tools/net/rejoin_after_crash.py 15 10` : 29 / 0). **Marques de Rouille de l'invité** (`src/net/mark_mirror.gd`) et
   **mutateurs chez l'invité** (`MatchServer.adopt_mutators` ; avant, Nuit Néon tout éclairée et sans bandeau chez lui).
   Relecture indépendante : 1 bloquant (attente de l'image du monde abandonnée à la première image), 2 élevés
-  (expulsion forcée d'une liaison, comptage des gains non testé) et 10 moyens traités. Suite complète 1 839 / 1 839
-  (+ 1 test ajouté ensuite, vert). Zips dans `build/` (SHA-256 dans `design/multijoueur/deploiement.md`). Reste :
+  (expulsion forcée d'une liaison, comptage des gains non testé) et 10 moyens traités. Suite complète 1 846 / 1 846
+  après fusion de main (#69). Zips dans `build/` (SHA-256 dans `design/multijoueur/deploiement.md`). Reste :
   vrai Windows (D3D12, pare-feu, SmartScreen), UPnP et Tailscale réels, page itch.io (Juan David).
 - 2026-11-22 nuit (Claude, branche `claude/2026-11-22-vfx-severe`) : **effets de Sévère, Brèche et Demain-9 refaits**
   (« le résultat me plaît, continue avec les autres personnages »). Un module par héros : `src/vfx/severe_fx.gd`
