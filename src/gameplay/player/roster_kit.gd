@@ -4,6 +4,7 @@ extends RefCounted
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const SevereCrescents := preload("res://src/gameplay/player/severe_crescents.gd")
+const SevereFx := preload("res://src/vfx/severe_fx.gd")
 const Fx := preload("res://src/core/fx.gd")
 const FAULT_SHADER := preload("res://assets/shaders/breche_fault_wave.gdshader")
 const OUTBOUND := 0.16
@@ -42,6 +43,8 @@ var _echo_damage := 0.0
 var _runner_passive: Dictionary
 var _heal_reserve := 0.0
 var _severe_attack: Dictionary
+## Sol roussi du Sceau de braise (rendu « Peint », effets refaits le 2026-11-22)
+var _seal_scorch: MeshInstance3D
 var crescents: SevereCrescents
 ## Projectiles ajoutés par les augments de Sévère (flammèches du sceau, tessons du finisher).
 var bolts := KitBolts.new()
@@ -224,6 +227,8 @@ func tick(delta: float) -> void:
 			_pulse_in = float(skill_data.get("pulse_interval", 0.35)) * player.stat("braise_interval_mult")
 			_zone_left -= 1
 			_area(_zone, _braise_radius(), float(skill_data.get("damage", 12.0)), "braise")
+			if _severe_new_fx():
+				SevereFx.seal_pulse(player.get_parent(), _seal_scorch, _zone, _braise_radius())
 			_launch_embers()
 			if _zone_left == 0:
 				_clear_seal()
@@ -280,7 +285,12 @@ func severe_air_cast_begin(impact_time: float) -> void:
 	var radius := float(cast.get("radius", 3.4))
 	crescents.slam(ground, impact_time)
 	# Zone d'impact annoncée au sol pendant qu'elle arme (anneau long = télégraphe sobre, sans fissures)
-	Fx.ring(player.get_parent(), ground, radius, Color(1.0, 0.42, 0.14, 0.38), impact_time + 0.12)
+	if _severe_new_fx():
+		# Rendu « Peint » : le sol chauffe et se roussit sous la future frappe, braises qui montent
+		SevereFx.scorch(player.get_parent(), ground, radius * 0.9, impact_time + 0.6)
+		SevereFx.embers(player.get_parent(), ground + Vector3.UP * 0.1, 18, radius * 0.5, impact_time + 0.3, 1.5)
+	else:
+		Fx.ring(player.get_parent(), ground, radius, Color(1.0, 0.42, 0.14, 0.38), impact_time + 0.12)
 	Audio.play("severe_outils", player.global_position)
 
 
@@ -288,6 +298,9 @@ func severe_air_cast_begin(impact_time: float) -> void:
 ## lueur sobre, pas de fissures — réservées aux impacts).
 func severe_lift_fx(landing: bool) -> void:
 	var ground := _floor_point(player.global_position)
+	if _severe_new_fx():
+		SevereFx.lift(player.get_parent(), ground, landing)
+		return
 	Fx.ring(player.get_parent(), ground, 0.75 if landing else 1.0, Color(1.0, 0.5, 0.22, 0.42 if landing else 0.5), 0.5)
 
 
@@ -300,11 +313,14 @@ func severe_plunge() -> int:
 	var radius := float(cfg.get("radius", 3.4))
 	# Onde de choc : sol fendu de braise, éclairs rasants, colonne qui relie Sévère à l'impact, bord de zone lisible
 	var ember := Color(1.0, 0.40, 0.12)
-	Fx.impact(player.get_parent(), center, radius * 0.8, ember, 0.42)
-	Fx.nova(player.get_parent(), center, radius * 0.95, Color(1.0, 0.62, 0.25), 9, 0.24)
-	# Éclair qui relie ses mains à l'impact, devant elle (2026-11-14 : la frappe n'est plus sous ses pieds)
-	Fx.beam(player.get_parent(), player.global_position + Vector3.UP * 1.3, center + Vector3.UP * 0.2, Color(ember, 0.85), 0.3, 0.6)
-	Fx.ring(player.get_parent(), center, radius, Color(ember, 0.95), 0.4)
+	if _severe_new_fx():
+		SevereFx.eruption(player.get_parent(), center, radius)
+	else:
+		Fx.impact(player.get_parent(), center, radius * 0.8, ember, 0.42)
+		Fx.nova(player.get_parent(), center, radius * 0.95, Color(1.0, 0.62, 0.25), 9, 0.24)
+		# Éclair qui relie ses mains à l'impact, devant elle (2026-11-14 : la frappe n'est plus sous ses pieds)
+		Fx.beam(player.get_parent(), player.global_position + Vector3.UP * 1.3, center + Vector3.UP * 0.2, Color(ember, 0.85), 0.3, 0.6)
+		Fx.ring(player.get_parent(), center, radius, Color(ember, 0.95), 0.4)
 	Audio.play("severe_onde", center)
 	var hits := 0
 	for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
@@ -331,6 +347,8 @@ func _detonate_braise_at(point: Vector3, any_range := false) -> void:
 	var bonus := HeroKit.contained_seal_bonus(pulses_left, float(skill_data.get("damage", 12.0)), contained)
 	_area(_zone, _braise_radius() + float(skill_data.get("detonation_radius_bonus", 0.5)),
 		float(skill_data.get("detonation_damage", 26.0)) * player.stat("braise_detonation_mult") + bonus, "detonation_braise")
+	if _severe_new_fx():
+		SevereFx.eruption(player.get_parent(), _zone, _braise_radius() + float(skill_data.get("detonation_radius_bonus", 0.5)), 0.9)
 	if contained > 0.0:
 		for i in pulses_left:
 			_launch_embers()
@@ -475,7 +493,10 @@ func _bolt_hit(enemy: Node3D, bolt: Dictionary, origin: Vector3) -> void:
 		damage *= player.stat("skill_damage_mult")
 	Combat.hit(enemy, damage, origin, float(bolt.get("knockback", 0.0)),
 		player._hero_opts({"tag": str(bolt["tag"]), "type": "feu"}))
-	Fx.flame(player.get_parent(), enemy.global_position + Vector3.UP * 0.7, Color(1.0, 0.5, 0.14, 0.9), 0.7, 0.3)
+	if _severe_new_fx():
+		SevereFx.bolt_hit(player.get_parent(), enemy.global_position + Vector3.UP * 0.7)
+	else:
+		Fx.flame(player.get_parent(), enemy.global_position + Vector3.UP * 0.7, Color(1.0, 0.5, 0.14, 0.9), 0.7, 0.3)
 
 
 ## Augment « Double couronne » : seconde vague de la Couronne ardente, à `couronne_echo_mult` des dégâts.
@@ -768,7 +789,9 @@ func _floor_point(point: Vector3) -> Vector3:
 
 ## Zone de compétence : renvoie les ennemis effectivement touchés.
 func _area(center: Vector3, radius: float, damage: float, tag: String) -> Array[Node3D]:
-	Fx.ring(player.get_parent(), center, radius, Color(accent, 0.85), 0.42)
+	# Sévère (effets refaits le 2026-11-22) : plus d'anneau, chaque appelant joue son effet de braise
+	if not _severe_new_fx():
+		Fx.ring(player.get_parent(), center, radius, Color(accent, 0.85), 0.42)
 	var touched: Array[Node3D] = []
 	for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
 		if _hit(enemy, damage, center, tag) > 0:
@@ -805,8 +828,16 @@ func _clear_anchor() -> void:
 	_anchor_fx = null
 
 
+## Vrai pour Sévère quand le rendu « Peint » est actif (effets refaits le 2026-11-22).
+func _severe_new_fx() -> bool:
+	return id == "severe" and SevereFx.enabled(player)
+
+
 func _show_seal() -> void:
 	_clear_seal()
+	if _severe_new_fx():
+		_seal_scorch = SevereFx.seal_zone(player.get_parent(), _zone, _braise_radius())
+		return
 	var radius := _braise_radius()
 	var ring := TorusMesh.new()
 	ring.inner_radius = radius - 0.075
@@ -822,6 +853,9 @@ func _show_seal() -> void:
 
 
 func _clear_seal() -> void:
+	if _seal_scorch != null:
+		SevereFx.free_zone(_seal_scorch)
+		_seal_scorch = null
 	if is_instance_valid(_zone_fx):
 		_zone_fx.queue_free()
 	_zone_fx = null

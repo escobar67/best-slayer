@@ -9,6 +9,7 @@ extends RefCounted
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
 const Fx := preload("res://src/core/fx.gd")
+const SevereFx := preload("res://src/vfx/severe_fx.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const ULTIMATE_HIT := 3
 ## Valeurs de repli si `severe.json` ne les fournit pas (les données font foi).
@@ -52,6 +53,7 @@ var _cone: MeshInstance3D
 var _cone_origin := Vector3.ZERO
 var _cone_direction := Vector3.FORWARD
 var _cone_config: Dictionary
+var _cone_front_last := 0.0
 var _cone_elapsed := 0.0
 var _cone_hits := HitRegistry.new()
 var _slam_time := 0.2
@@ -89,6 +91,9 @@ func set_extra_fragments(extra: int) -> void:
 		_player.add_child(fragment.mesh)
 		fragment.mesh.top_level = true
 		fragment.mesh.scale = Vector3.ONE * float(_orbit.get("size_first" if i < 2 else "size_extra", 1.65 if i < 2 else 1.25))
+		# Effets refaits le 2026-11-22 : traînée de braises accrochée à chaque croissant (rendu « Peint »)
+		if SevereFx.enabled(_player):
+			fragment.mesh.add_child(SevereFx.ember_trail(fragment.mesh.scale.x))
 		_fragments.append(fragment)
 	_assign_volleys()
 	for fragment in _fragments:
@@ -283,6 +288,7 @@ func release_cone(direction: Vector3, config: Dictionary, origin: Vector3) -> vo
 	_cone_origin = origin
 	_cone_direction = direction
 	_cone_elapsed = 0.0
+	_cone_front_last = 0.0
 	_cone_hits.reset()
 	_show_cone()
 
@@ -292,6 +298,12 @@ func _tick_cone(delta: float) -> void:
 	var progress := clampf(_cone_elapsed / float(_cone_config["travel_time"]), 0.0, 1.0)
 	var reach := float(_cone_config["distance"]) * progress
 	_cone.scale = Vector3(maxf(progress, 0.01), 1.0, maxf(progress, 0.01))
+	# Front de flammes qui avance avec la vague (rendu « Peint »), une rangée tous les `front_step` m
+	if SevereFx.enabled(_player):
+		var step := float(SevereFx.cfg().get("ultimate", {}).get("front_step", 1.6))
+		if reach - _cone_front_last >= step:
+			_cone_front_last = reach
+			SevereFx.crown_front(_player.get_parent(), _cone_origin, _cone_direction, reach, float(_cone_config["half_angle_deg"]))
 	for enemy in HitQuery.wedge(_player.get_world_3d(), _cone_origin, _cone_direction, reach,
 			float(_cone_config["half_angle_deg"]), HitQuery.LAYER_ENEMY, [_player]):
 		var target := enemy.global_position + Vector3.UP * 0.65
@@ -347,7 +359,10 @@ func _start_split() -> void:
 		var lateral := fragment.direction.cross(Vector3.UP) * fragment.side
 		var finish := start + lateral * float(_attack["split_width"]) + fragment.direction * 0.8
 		_trajectory(fragment, Phase.SPLIT, start, start + fragment.direction * 1.25 + lateral * 0.65, finish)
-		Fx.ring(_player.get_parent(), start - Vector3.UP * 0.8, 1.1, Color(1.0, 0.34, 0.15, 0.9), 0.23)
+		if SevereFx.enabled(_player):
+			SevereFx.split_burst(_player.get_parent(), start)
+		else:
+			Fx.ring(_player.get_parent(), start - Vector3.UP * 0.8, 1.1, Color(1.0, 0.34, 0.15, 0.9), 0.23)
 	_on_split.call(center)
 
 
@@ -401,6 +416,10 @@ func _draw_trail(fragment: Fragment, delta: float, interval: float = DEFAULT_TRA
 	# traîne fine de braise, sans fumée : l'éclat reste lisible devant
 	Fx.streak(_player.get_parent(), fragment.trail_start, tip, Color(1.0, 0.45, 0.14, 0.8),
 		float(_attack.get("trail_width", 0.028)), float(_attack.get("trail_fade", 0.16)))
+	if SevereFx.enabled(_player):
+		# Gaine de flamme autour du filet : plus large, plus douce, plus brève
+		Fx.streak(_player.get_parent(), fragment.trail_start, tip, Color(1.0, 0.3, 0.06, 0.5),
+			float(_attack.get("trail_width", 0.028)) * 3.5, float(_attack.get("trail_fade", 0.16)) * 0.8)
 	fragment.trail_time = 0.0
 	fragment.trail_start = tip
 

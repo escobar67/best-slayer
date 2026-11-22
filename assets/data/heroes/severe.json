@@ -234,5 +234,14 @@
     "_doc": "Rendu du modèle (src/core/toon.gd, rendu peint façon LoL, sans contour) : brightness multiplie la texture, glow l'éclat des détails lumineux peints (texture d'émission).",
     "brightness": 1.1,
     "glow": 1.0
+  },
+  "vfx": {
+    "_doc": "Effets de Sévère refaits le 2026-11-22 (src/vfx/severe_fx.gd) : braise royale. Langues de flamme, braises qui montent (particules GPU), fumée sombre, sol roussi au bord rongé ; plus aucun anneau au sol. eruption = onde de l'attaque aérienne et détonation du sceau ; seal = Sceau de braise ; ultimate = Couronne ardente (front_step : une rangée de flammes tous les front_step m de la vague).",
+    "cinders_energy": 3.0,
+    "smoke_opacity": 0.55,
+    "crescent_trail_embers": 18,
+    "eruption": { "scorch_life_s": 1.8, "core_height": 2.6, "inner_flames": 5, "outer_flames": 9, "embers": 40, "smoke": 5, "light_energy": 3.5 },
+    "seal": { "rim_flames": 7, "pulse_flames": 4, "pulse_embers": 16 },
+    "ultimate": { "crown_radius": 1.5, "crown_flames": 10, "front_flames": 5, "front_step": 1.6 }
   }
 }

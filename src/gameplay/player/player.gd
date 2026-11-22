@@ -193,6 +193,7 @@ var _body_mat: StandardMaterial3D
 var _slash_side := 1.0
 const SwordArc := preload("res://src/vfx/sword_arc.gd")
 const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
+const SevereFx := preload("res://src/vfx/severe_fx.gd")
 const WeaponAura := preload("res://src/vfx/weapon_aura.gd")
 const SWORD_MODEL := preload("res://assets/models/weapons/wpn_epee_fantassin.glb")
 const ENERGY_BLADE_SHADER := preload("res://assets/shaders/energy_blade.gdshader")
@@ -786,7 +787,9 @@ func _start_dash(input_dir: Vector3) -> void:
 	_dash_direction = _dash_direction.normalized()
 	is_dashing = true
 	Audio.play("severe_glisse" if levitates() else "dash", global_position)
-	if hero_id != "fantassin":
+	if hero_id == "severe" and SevereFx.enabled(self):
+		SevereFx.dash(get_parent(), global_position, _dash_direction)
+	elif hero_id != "fantassin":
 		Fx.ring(get_parent(), global_position, 1.4 if hero_id == "breche" else 0.65, Color(Roster.COLORS[hero_id], 0.8))
 		ImpactSparks.spawn(get_parent(), global_position + Vector3(0.0, 0.4, 0.0), -_dash_direction, Roster.COLORS[hero_id], 7, 6.0, 0.3)
 	elif FantassinFx.enabled(self):
@@ -2275,8 +2278,11 @@ func _show_sword_arc() -> void:
 					Fx.beam(get_parent(), origin + side * sign_side * 0.8, origin + _attack_dir * 2.0 + side * sign_side * 0.5, Color(accent, 0.9), 0.24)
 				Fx.ring(get_parent(), global_position + _attack_dir * 1.5, 1.5 if _is_finisher() else 0.85, Color(accent, 0.8))
 			"severe":
-				Fx.beam(get_parent(), origin, origin + _attack_dir * (2.6 if _is_finisher() else 1.8), Color(accent, 0.9), 0.2, 0.25)
-				Fx.ring(get_parent(), global_position + _attack_dir * 1.8, 1.3 if _is_finisher() else 0.7, Color(1.0, 0.25, 0.06, 0.9))
+				if SevereFx.enabled(self):
+					SevereFx.cast_flick(get_parent(), origin + Vector3.UP * 0.2, _attack_dir, _is_finisher())
+				else:
+					Fx.beam(get_parent(), origin, origin + _attack_dir * (2.6 if _is_finisher() else 1.8), Color(accent, 0.9), 0.2, 0.25)
+					Fx.ring(get_parent(), global_position + _attack_dir * 1.8, 1.3 if _is_finisher() else 0.7, Color(1.0, 0.25, 0.06, 0.9))
 			"demain_9":
 				var shoe_light := Color(0.74, 0.96, 0.30)
 				if _is_finisher() or _combo_step == 1:
@@ -2605,7 +2611,9 @@ func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 		_squash(Vector3(0.8, 1.3, 0.8))
 	_flash(Roster.COLORS[hero_id])
 	# Montée en charge : les fissures turquoise s'embrasent, colonne d'énergie autour du héros
-	if hero_id == "fantassin" and FantassinFx.enabled(self):
+	if hero_id == "severe" and SevereFx.enabled(self):
+		SevereFx.crown_windup(get_parent(), global_position, float(u.get("windup", 0.3)))
+	elif hero_id == "fantassin" and FantassinFx.enabled(self):
 		FantassinFx.ult_windup(get_parent(), global_position, int(u.get("blades", 8)),
 			float(FantassinFx.cfg().get("ultimate", {}).get("windup_radius", 1.3)), float(u.get("windup", 0.3)) + 0.1,
 			BoomerangScript._blade_mesh(), BoomerangScript._energy_material(0.8))
@@ -2620,8 +2628,11 @@ func _release_ultimate() -> void:
 	_hurt_ticks = maxi(_hurt_ticks, _sec_to_ticks(float(u.get("invulnerability", 0.5)) - float(u.get("windup", 0.3))))
 	if _roster_kit:
 		_roster_kit.ultimate(Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y))
-		Fx.pillar(get_parent(), global_position, Roster.COLORS[hero_id], 0.9, 8.0, 0.6)
-		Fx.nova(get_parent(), global_position, 4.5, Roster.COLORS[hero_id], 8)
+		if hero_id == "severe" and SevereFx.enabled(self):
+			SevereFx.embers(get_parent(), global_position + Vector3.UP * 1.0, 40, 1.0, 1.2, 4.0)
+		else:
+			Fx.pillar(get_parent(), global_position, Roster.COLORS[hero_id], 0.9, 8.0, 0.6)
+			Fx.nova(get_parent(), global_position, 4.5, Roster.COLORS[hero_id], 8)
 		add_shake(0.6)
 		ultimate_used.emit()
 		if hub_mode:

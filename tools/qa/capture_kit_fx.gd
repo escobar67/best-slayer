@@ -121,14 +121,19 @@ func _run() -> void:
 	await _frames(30)
 	# Coup chargé : la charge est simulée par l'outil (le maintien du clic dépend du rythme des trames de l'outil) :
 	# pulsations d'aspiration jouées par le vrai code d'effet, puis vrai relâchement de l'Estoc chargé
-	var fx_script: GDScript = load("res://src/vfx/fantassin_fx.gd")
-	for i in 6:
-		fx_script.call("charge_pulse", arena, _player.global_position + Vector3.UP * 1.2, float(i) / 5.0, i == 5)
-		await _frames(4)
+	if _hero == "fantassin":
+		var fx_script: GDScript = load("res://src/vfx/fantassin_fx.gd")
+		for i in 6:
+			fx_script.call("charge_pulse", arena, _player.global_position + Vector3.UP * 1.2, float(i) / 5.0, i == 5)
+			await _frames(4)
+	else:
+		await _frames(20)
 	await _shot("charge")
+	var release := {"fantassin": "_release_lunge", "demain_9": "_release_lunge", "breche": "_release_push",
+		"severe": "_release_fan"}
 	var mv: Variant = _player.get("_moves")
 	if mv is Object:
-		(mv as Object).call("_release_lunge", fwd, 1.0)
+		(mv as Object).call(str(release.get(_hero, "_release_lunge")), fwd, 1.0)
 	await _frames(3)
 	await _shot("charge-relache-a")
 	await _frames(5)
@@ -154,4 +159,17 @@ func _run() -> void:
 	await _tap(InputFrame.DASH)
 	await _frames(3)
 	await _shot("dash")
+	await _frames(25)
+	# Attaque aérienne : saut (élévation pour Sévère) puis attaque en l'air
+	_player.global_position = start
+	await _frames(4)
+	await _tap(InputFrame.JUMP)
+	await _frames(10)
+	await _tap(InputFrame.ATTACK)
+	await _frames(10)
+	await _shot("air-a")
+	await _frames(6)
+	await _shot("air-b")
+	await _frames(10)
+	await _shot("air-c")
 	quit()
