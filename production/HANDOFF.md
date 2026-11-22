@@ -11,6 +11,7 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-22 soir (Claude, branche `claude/2026-11-22-boss-menace`, non commitée) : **ciblage des boss à la menace** (décision de Juan David, `production/daily-reports/REPONSES.md`) — `target_selector.gd` (menace par les dégâts récents, demi-vie, provocation de Brèche prioritaire), `enemy_base.gd` (profils Élite et boss, cible verrouillée de la préparation à la fin de l'attaque par `bosses.json > targeting.lock_states`, sans toucher `src/gameplay/bosses/`), données v35 ; coop des boss remesurée ×1,01 à ×1,03 le solo (`k` = `s` = 1,35 gardés) ; B5/B6 non retenus ; test d'or vert sans régénération. Reste : Juan David essaie un boss à 2-4 joueurs.
 - 2026-11-22 soir (Claude, branche `claude/2026-11-22-vfx-fantassin`) : **effets du Fantassin refaits depuis zéro** à la
   demande de Juan David (« juste des cercles avec des éclairs par terre », « des effets très différents entre chaque
   personnage »). `src/vfx/fantassin_fx.gd` + shaders `fx_fantassin_slash`, `fx_ground_gash`, `fx_dust`, `fx_spin_disc`

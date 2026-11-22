@@ -416,7 +416,10 @@ vise un seul héros (menace du GDD IA F1, `enemy_base.gd:271`, `_find_target`) ;
 présents, mais aucune attaque n'est lancée sur chaque héros. Les héros non visés frappent donc plus (80 % contre 60 %,
 F7) et N héros font `1 + 4/3 (N − 1)` fois les dégâts du solo. `k` = `s` = 1,35 garde la durée et la fréquence
 d'étourdissement du solo (×1,01 et ×1,01 à 1,01), tests `boss_ttk_test.gd` (`test_coop_boss_durations_stay_close_to_solo`,
-`test_coop_stagger_frequency_matches_solo`). Quand B4 sera codé (chaque héros visé, u₂ → 0,6), revenir vers `k` = `s` = 1,0.
+`test_coop_stagger_frequency_matches_solo`). **Ciblage à la menace (données v35, décision de Juan David du 2026-11-22,
+B4)** : le boss vise désormais en priorité le héros qui lui inflige le plus de dégâts. Remesuré dans le pire cas (le plus
+gros DPS de l'équipe toujours visé, toutes les équipes de 2 à 4 héros) : ×1,01 à ×1,03 le solo
+(`test_coop_boss_durations_stay_close_to_solo_when_the_top_damage_dealer_is_targeted`) : `k` = `s` = 1,35 conservés.
 
 **Vagues en coop** : charge par joueur `L(N)` = 0,96 / 1,03 / 1,12 (0,80 / 0,73 / 0,70 avant) ; nombre d'ennemis et
 plafond de 60 inchangés (ADR-0012, `M(N)` non modifié). **Économie** : or par joueur = 1,00 fois la part du solo à N = 2, 3
@@ -768,36 +771,24 @@ une offre remise en attente.
 | B1 | PV × `(1 + k (N − 1))` avec **`k = 1,35`** (×2,35 / ×3,7 / ×5,05) | code (données v28, 2026-11-22) : `k` = 1,0 (décision Q3 A) suppose B4 ; sans B4, 1,35 garde la durée solo (A6). 0,75 avant le 2026-11-22 |
 | B2 | Seuil de déséquilibre × `(1 + s (N − 1))` avec **`s = 1,35`** (même fréquence d'étourdissement qu'en solo, A6) | code (données v28, 2026-11-22 ; 1,0 suppose B4 ; 0,5 avant) |
 | B3 | Dégâts du boss inchangés par N | GDD, code — conservé (le groupe ne doit pas se faire tuer en un coup) |
-| B4 | **Attaques ciblées par héros** : une attaque qui vise un héros (Mortier, Pendule, Alignement, Grappin) est lancée sur **chaque** héros vivant, avec `ceil(0,6 × quantité)` projectiles ou lignes par héros à partir de N = 2. Exemple : Mortier de 5 crachats → 3 crachats sur chacun | **non codé, bloqué : demande d'autorisation de modifier le code des boss** (`src/gameplay/bosses/`). Changement minimal décrit sous ce tableau |
-| B5 | **Attaques de groupe** : une par boss, active seulement si N ≥ 2 (tableau ci-dessous) | **non codé, bloqué : demande d'autorisation de modifier le code des boss** |
-| B6 | Invocations du boss (Faucheurs de phase 2 du Contremaître, renforts du Recycleur, œufs de la Mère-Crachat) × `M(N)`, arrondi | **non codé, bloqué : demande d'autorisation de modifier le code des boss** |
+| B4 | **Ciblage à la menace** (décision de Juan David du 2026-11-22 : « il faudrait plutôt que le boss change de cible en fonction de qui est le plus proche ou qui l'attire le plus plutôt que de faire chacun son tour, comme dans la plupart des grands jeux coop »). Le boss vise le héros au plus petit score `distance − 6 (a frappé dans les 3 s) − 10 × part des dégâts récents` (dégâts divisés par deux toutes les 4 s) ; il ne change de cible que pour un score meilleur de 3 m, au plus toutes les 3 s ; la garde de Brèche à moins de 8 m est prioritaire ; **la cible ne change pas de la préparation à la fin d'une attaque**. Les Élites suivent la même menace par les dégâts (6 m, demi-vie 3 s) ; les ennemis normaux gardent la règle d'origine. Remplace l'ancienne proposition « attaque lancée sur chaque héros » et la rotation « tour à tour », abandonnées | code (2026-11-22, données v35) : `target_selector.gd`, `enemy_base.gd` (`is_target_locked`, `state_values`), `bosses.json > targeting`, `enemies.json > elite.targeting` ; aucun changement dans `src/gameplay/bosses/` |
+| B5 | **Attaques de groupe** : une par boss, active seulement si N ≥ 2 (tableau ci-dessous) | non retenu pour l'instant (2026-11-22) |
+| B6 | Invocations du boss (Faucheurs de phase 2 du Contremaître, renforts du Recycleur, œufs de la Mère-Crachat) × `M(N)`, arrondi | non retenu pour l'instant (2026-11-22) |
 | B7 | **Durée visée en coop** : 0,9 à 1,1 fois la durée solo (60 – 90 s, et 120 – 180 s pour le final), **pour chaque héros** en build moyen réel. Préalable : la parité des héros à 20 min (B10), sinon aucun `k` ne tient pour les quatre | solo tenu (code, 2026-11-22, A6) ; coop tenu par les données (×1,01 avec `k` = 1,35, hypothèse F7, A6) en attendant B4 |
 | B10 | **Parité à 20 min** : à build moyen réel, le DPS de chaque héros reste entre 0,85 et 1,15 fois la moyenne des quatre (extension de la règle R7 du GDD Héros, vérifiée aujourd'hui au niveau 1 seulement). Étape à faire **avant** de régler `k` | code (2026-11-22) : ×0,92 / 0,97 / 1,08 / 1,03, `tests/balance/power_curve_test.gd` |
 | B8 | Adaptation (Boss adaptatifs R8) : compteurs par héros, le contre vise l'habitude du héros le plus proche | GDD |
 | B9 | Une offre épique par héros à la mort d'un boss de mi-parcours, y compris pour un héros mort à ce moment : elle entre dans sa réserve et s'ouvre aussitôt, puisqu'il est mort (règle 4 des augments) ; un héros vivant la garde en réserve | GDD R9, code (un butin par emplacement) ; proposition pour les morts |
 
-**B4 à B6 : changement minimal proposé (non codé, en attente d'autorisation, relevé en lecture seule le 2026-11-22)** :
+**Comment le boss vise (code, 2026-11-22)** : `boss_base.gd` hérite de `enemy_base.gd`. À chaque tick de décision
+(3 images), `enemy_base.gd` relance `_find_target()` (`TargetSelector` réglé par `enemies.json > ai.targeting` puis
+`bosses.json > targeting`), sauf pendant une attaque : `is_target_locked()` lit l'état du boss (`state`, noms
+`lock_states` de son enum `State` : `WINDUP`, `ACTIVE`) sans toucher au code des boss. Chaque coup reçu ajoute ses dégâts
+à la menace du héros qui frappe (`record_hit`). Les attaques visent `_player` dans `_on_windup_start` de chaque boss
+(inchangé).
 
-- **Ciblage actuel** : `boss_base.gd` hérite de `enemy_base.gd` ; à chaque tick de décision (3 images), `enemy_base.gd:271`
-  relance `_find_target()` (`:342`, `TargetSelector` : distance − 6 si le héros a frappé dans les 3 s, hystérésis 2 m et
-  2 s ; provocation de la garde de Brèche), y compris pendant une attaque. `boss_base.gd:413-417` (CHOOSE) tourne le boss
-  vers la cible et tire l'attaque (`:178`, flux `boss`), `:187-195` (`_begin_attack`) appelle `_on_windup_start`, qui vise
-  `player_offset()` / `_player` : Grappin `contremaitre.gd:56`, Pilon `:60`, Mortier `mere_crachat.gd:61`, Jet `:74`,
-  Gorgée `:323`, cible commune de l'Astrarique `astrarique.gd:48`, lignes du Pendule `:234`, avant et Cubes du Recycleur
-  `grand_recycleur.gd:49`, `:65`.
-- **B4 « tour à tour »** (environ 20 lignes, solo inchangé, sans tirage) : dans `_begin_attack`, si `hero_count() ≥ 2`,
-  `_player = _next_attack_target()` (rotation par emplacement des héros vivants, clé `bosses.json > coop.rotate_targets`) ;
-  un crochet `_can_retarget()` faux pendant la préparation et l'attaque, testé à `enemy_base.gd:271`. B4 complet (chaque
-  héros visé, `ceil(0,6 × q)` chacun) : une boucle par boss (Mortier `mere_crachat.gd:59-72`, Pendule `astrarique.gd:234`,
-  Alignement `:59-72`).
-- **B5** : clé `min_heroes` d'une attaque vérifiée dans `_can_use` (`boss_base.gd:115`), puis une attaque de groupe par
-  boss (Lingot partagé : deux cas dans `contremaitre.gd`, `_on_windup_start` / `_on_release`).
-- **B6** : aide `coop_count(n)` = `round(n × M(N))` dans `boss_base.gd`, appliquée à `contremaitre.gd:142`
-  (`phase2_adds`), `mere_crachat.gd:85` (`eggs`), `grand_recycleur.gd:185` (`adds_count`).
-- Après B4 : remesurer (`tests/balance/boss_ttk_test.gd`) et ramener `k`, `s` vers 1,0.
-
-**Qui le boss vise** : la menace de l'IA (`s = distance − 6 × a frappé dans les 3 dernières s`, changement de cible au
-plus toutes les 2 s) (GDD IA F1). C'est donc celui qui frappe le plus et qui est le plus proche. Proposition par attaque :
+**Qui le boss vise** : la menace (B4 ci-dessus, GDD IA F1) : le plus proche, ou celui qui lui inflige nettement plus de
+dégâts, ou une Brèche en garde. Tableau d'origine des cibles par attaque (les colonnes « coop » restent des idées, non
+retenues pour l'instant) :
 
 | Boss | Attaque | Cible en solo | Cible en coop (proposition) |
 |---|---|---|---|
@@ -977,9 +968,11 @@ héros visé), elle vaut `N × u(N) / u₁ / (1 + s (N − 1))` : 1,17 à 1,25 a
 
 **F7 — Temps de frappe en coop (hypothèse de calibrage)** : `u(N) = (u₁ + u₂ (N − 1)) / N`, avec `u₁ = 0,6` pour le héros
 visé et `u₂ = 0,8` pour les autres. Le `k` qui garde la durée solo vaut `(N × u(N) / u₁ − 1) / (N − 1)` = **1,33**. Avec
-B4 (chaque héros visé), `u₂` revient vers 0,6, et `k = 1,0` suffit. Retenu le 2026-11-22 (B4 non codé) : `k` = `s` = 1,35.
+B4 (chaque héros visé), `u₂` revient vers 0,6, et `k = 1,0` suffit. Retenu le 2026-11-22 : `k` = `s` = 1,35, car le
+ciblage reste sur un héros à la fois (B4 = ciblage à la menace, décision de Juan David) ; avec le plus gros DPS de
+l'équipe visé, ×1,01 à ×1,03 le solo.
 
-**F8 — Quantité d'une attaque ciblée par héros (proposition, B4)** : `q_héros = q` si N = 1, sinon `ceil(0,6 × q)`.
+**F8 — Quantité d'une attaque ciblée par héros (ancienne proposition B4, non retenue le 2026-11-22)** : `q_héros = q` si N = 1, sinon `ceil(0,6 × q)`.
 Exemple : Mortier phase 2 (8 crachats), N = 3 → 5 crachats sur chacun des 3 héros.
 
 **F9 — Or et matériaux par joueur en coop (code, 2026-11-22, P7)** :
@@ -1147,7 +1140,8 @@ sans pause), Sessions & classement (défi à graine).
 | `k` (PV boss) | `bosses.json > coop.health_per_extra_hero` | **1,35** (v28 ; 1,0 en v27, 0,75 avant) | 0,9 – 1,35 | Durée des boss en coop (1,33 sans B4 pour tenir la durée solo, A6) |
 | `s` (déséquilibre) | `bosses.json > coop.stagger_per_extra_hero` | **1,35** (v28 ; 1,0 en v27, 0,5 avant) | 0,8 – 1,4 (1,0 avec B4, 1,35 sans) | Fréquence d'étourdissement |
 | PV des boss | `arena_waves.json > modes.complete.mid_boss_health`, `bosses.json > grand_recycleur.health` | 11 500 / 30 500 / 94 000 (7 800 / 22 000 / 60 000 avant le 2026-11-22) | ±10 % | Durée solo du build moyen réel (A6) |
-| Part par héros (B4) | `bosses.json > coop.targeted_share` *(nouvelle)* | 0,6 | 0,5 – 0,8 | Pression par joueur |
+| Part par héros (ancienne B4, non retenue) | `bosses.json > coop.targeted_share` *(non créée)* | — | — | — |
+| Ciblage à la menace (B4) | `bosses.json > targeting` : `damage_threat_bonus`, `damage_half_life`, `switch_margin`, `switch_cooldown`, `lock_states` ; `enemies.json > elite.targeting` (2026-11-22, v35) | boss 10 m / 4 s / 3 m / 3 s / WINDUP + ACTIVE ; Élites 6 m / 3 s | 6 – 14 m / 2 – 6 s / 2 – 4 m / 2 – 4 s | Qui le boss attaque ; stabilité de la cible |
 | Partage d'XP | `progression.json > xp_share_distance` | 15 m | 12 – 20 | Obligation de rester groupés |
 | XP fantôme / rattrapage | `progression.json > xp_dead_share`, `xp_catchup_levels`, `xp_catchup_bonus` *(nouvelles)* | 0,5 / 2 / 0,25 | 0,3 – 0,7 / 2 – 3 / 0,15 – 0,35 | Écart de niveaux |
 | Or par joueur en coop | `currencies.json > coop_divide_by_scale`, `coop_divided_sources` (code, 2026-11-22) | vrai ; `normal`, `elite` | — | Inflation de la forge et du Marchand |
@@ -1176,8 +1170,8 @@ sans pause), Sessions & classement (défi à graine).
 | CA-01 | F1, V2 | **Étant donné** N = 4 et t = 15 min, **quand** on calcule le plafond, **alors** il vaut 60 (et non 67), et le nombre d'ennemis vivants ne dépasse jamais 60 pendant 10 vagues simulées | Logique |
 | CA-02 | F2, V4 | **Étant donné** un Faucheur apparu à la vague 10 avec N = 4 et `h = 0,2`, **quand** il apparaît, **alors** il a 314 PV (±1) ; avec N = 1, 196 | Logique |
 | CA-03 | F4, V5 | **Étant donné** 10 000 Élites à N = 4, **quand** on compte les seconds affixes, **alors** 50 % ± 1,5 %, jamais deux fois le même affixe sur un Élite ; à N = 2, 0 | Logique |
-| CA-04 | F5, F6 | **Étant donné** N = 2 et les données (`k` = `s` = 1,35 en v28, sans B4), **quand** le boss de 10:00 apparaît, **alors** 2,35 fois les PV du créneau (27 025) et un seuil de déséquilibre de 235 (avec `k` = `s` = 1 après B4 : ×2 et 200) | Logique |
-| CA-05 | B4, F8 | **Étant donné** N = 3 et un Mortier de phase 2, **quand** il est lancé, **alors** 5 cercles sont annoncés sous chacun des 3 héros vivants, chacun avec un télégraphe ≥ 0,5 s ; à N = 1, 8 cercles sous le héros | Intégration |
+| CA-04 | F5, F6 | **Étant donné** N = 2 et les données (`k` = `s` = 1,35 en v28, un héros visé à la fois), **quand** le boss de 10:00 apparaît, **alors** 2,35 fois les PV du créneau (27 025) et un seuil de déséquilibre de 235 (avec `k` = `s` = 1 après B4 : ×2 et 200) | Logique |
+| CA-05 | B4, F8 | **Étant donné** N = 3 et un Mortier de phase 2, **quand** il est lancé, **alors** 5 cercles sont annoncés sous chacun des 3 héros vivants, chacun avec un télégraphe ≥ 0,5 s ; à N = 1, 8 cercles sous le héros | Intégration — **non retenu** (ancienne B4, remplacée par le ciblage à la menace le 2026-11-22) |
 | CA-06 | B5 | **Étant donné** 2 héros dans le cercle du Lingot partagé au boss de 10:00 (×1,0), **quand** il tombe après un préavis d'au moins 2,0 s, **alors** chacun subit 45 dégâts de feu (armure ignorée, résistance au feu appliquée) ; seul dans le cercle, `min(90 ; 0,6 × PV max)` ; aucune attaque de groupe à N = 1 | Intégration |
 | CA-07 | B7, B10, F13 | **Étant donné** le modèle d'équilibrage mis à jour (Failles, Autels et forge inclus, build moyen réel), **quand** on simule les boss à N = 1 et N = 4 **pour chacun des quatre héros**, **alors** chaque durée est dans la cible du GDD Boss F1, et durée(N = 4) / durée(N = 1) ∈ [0,9 ; 1,1] | Équilibrage (`boss_ttk_test.gd` étendu) |
 | CA-16 | B10 | **Étant donné** 40 graines et le build moyen réel à 20 min, **quand** on calcule le DPS de chaque héros, **alors** chacun est entre 0,85 et 1,15 fois la moyenne des quatre | Équilibrage |
@@ -1194,7 +1188,8 @@ sans pause), Sessions & classement (défi à graine).
 
 **Tests (2026-11-22)** : CA-02, CA-03, CA-18 → `tests/unit/waves/wave_coop_scaling_test.gd` et
 `tests/integration/coop/coop_wave_scaling_test.gd` ; CA-04 → `tests/unit/bosses/boss_schedule_test.gd`,
-`boss_stagger_test.gd`, `tests/balance/boss_ttk_test.gd` ; CA-07 (solo, chaque héros ; coop N = 2 à 4, ×1,01 avec `k` = 1,35) → `boss_ttk_test.gd` ; CA-09 → `tests/unit/economy/drop_tables_coop_test.gd` ; CA-12 →
+`boss_stagger_test.gd`, `tests/balance/boss_ttk_test.gd` ; CA-07 (solo, chaque héros ; coop N = 2 à 4, ×1,01, et ×1,01 à ×1,03 quand le plus gros DPS est visé) → `boss_ttk_test.gd` ;
+B4 (ciblage à la menace) → `tests/unit/enemies/target_threat_damage_test.gd`, `tests/integration/bosses/boss_threat_targeting_test.gd` ; CA-09 → `tests/unit/economy/drop_tables_coop_test.gd` ; CA-12 →
 `tests/unit/stats/stat_block_soft_cap_test.gd` ; CA-13 → `tests/unit/progression/item_unique_limit_test.gd` ; CA-16 →
 `tests/balance/power_curve_test.gd`. Plafonds d'empilement → `tests/unit/items/stack_caps_test.gd` ; S1 →
 `tests/unit/enemies/target_guard_taunt_test.gd` ; couleur du Bourreau → `tests/unit/items/transformation_colors_test.gd`.
@@ -1233,10 +1228,9 @@ titre que CA-01 à CA-18.
    `hero_affinity`. **Code (2026-11-22)** : affinités, arrachement de rouille et flammèches seulement (leviers sans effet au
    niveau 1, R7 intact) ; Demain-9 tirait sa fin de partie de ses critiques (×1,48 contre ×1,10 au Fantassin).
 8. **Boss en coop** : `bosses.json > coop.health_per_extra_hero: 1.0` (au lieu de 0,75) et
-   `coop.stagger_per_extra_hero: 1.0` (au lieu de 0,5), plus les règles B4 à B6 (code des boss, à confier à l'équipe
-   boss : ce document ne touche pas `src/gameplay/bosses/`). **Code pour les données (2026-11-22)** ; B4 à B6 restent à
-   faire (équipe boss) : **non codés, bloqués : demande d'autorisation de modifier le code des boss** (changement minimal
-   sous le tableau « Boss en coop ») ; en attendant, `k` = `s` = 1,35 (données v28) tiennent la durée solo (A6).
+   `coop.stagger_per_extra_hero: 1.0` (au lieu de 0,5), plus les règles B4 à B6. **Code (2026-11-22)** : `k` = `s` = 1,35 (données v28) ; B4 devenu le **ciblage à la menace**
+   (décision de Juan David, données v35, sans toucher `src/gameplay/bosses/`) ; B5 et B6 non retenus pour l'instant.
+   Durée coop ×1,01 à ×1,03 le solo (A6).
 9. **Vagues en coop** : `arena_waves.json > coop_health_per_player: 0.2` et `coop_second_affix_per_player: 0.25`
    (nouvelles clés, lues par `WaveComposer.health_multiplier` et `insert_elites`) ; `coop_scale_per_player` reste à 0,6.
    **Code (2026-11-22)**.

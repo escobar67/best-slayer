@@ -24,6 +24,8 @@
 		"health_mult": 5.0,
 		"damage_mult": 1.5,
 		"xp_mult": 8,
+		"_doc_targeting": "Ciblage des Élites (2026-11-22, GDD IA ennemie F1) : par-dessus ai.targeting, menace par les dégâts récents comme les boss (le plus gros auteur de dégâts gagne damage_threat_bonus m, demi-vie damage_half_life s). Les ennemis normaux gardent la règle d'origine.",
+		"targeting": { "damage_threat_bonus": 6.0, "damage_half_life": 3.0 },
 		"knockback_resist": 0.7,
 		"scale": 1.6,
 		"affixes": {

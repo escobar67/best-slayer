@@ -15,3 +15,10 @@
 4. Mode PVP de départ pour le 2v2 entre amis : **Débordement**.
 Restent sans réponse : Q1 à Q10 du rapport du 2026-11-21 (puissance, vagues et boss en coop, mort, touche, solo, hôte
 qui quitte, Steam, testeurs, déconnexion) et les questions PVP Q2 à Q5.
+
+## 2026-11-22 (en direct, ciblage des boss en coop)
+1. Ciblage des boss : « il faudrait plutôt que le boss change de cible en fonction de qui est le plus proche ou qui
+   l'attire le plus plutôt que de faire chacun son tour, comme dans la plupart des grands jeux coop ». Appliqué : ciblage
+   à la menace (distance, dégâts récents, provocation de la garde de Brèche, cible fixe pendant une attaque) ; la rotation
+   « tour à tour » (ancienne B4) est abandonnée, B5 et B6 ne sont pas retenus pour l'instant (GDD Multijoueur PVE,
+   « Boss en coop » ; données v35).
