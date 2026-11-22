@@ -28,9 +28,10 @@ func test_light_hit_low_quality_draws_star_and_cut_without_light() -> void:
 
 func test_heavy_hit_high_quality_draws_all_layers_and_a_light() -> void:
 	var light_free := HitImpact.lights_alive() < int(_cfg().get("lights_max", 4))
+	var wave := 1 if float(_cfg().get("wave_size", 0.0)) > 0.0 else 0
 	var layers := HitImpact.spawn(_root, Vector3.ZERO, Vector3.FORWARD, Color.CYAN, HitImpact.HEAVY, _cfg(), 2)
-	# éclat + entaille + onde, + lumière si le plafond n'est pas atteint
-	assert_int(layers).is_equal(4 if light_free else 3)
+	# éclat + entaille (+ onde si elle n'est pas coupée), + lumière si le plafond n'est pas atteint
+	assert_int(layers).is_equal(2 + wave + (1 if light_free else 0))
 
 
 func test_impact_light_and_layers_are_freed_after_their_life() -> void:
@@ -52,9 +53,10 @@ func test_crowded_screen_draws_only_the_star() -> void:
 
 
 func test_area_hit_has_no_cut() -> void:
+	var wave := 1 if float(_cfg().get("wave_size", 0.0)) > 0.0 else 0
 	var layers := HitImpact.spawn(_root, Vector3.ZERO, Vector3.FORWARD, Color.CYAN, HitImpact.AREA, _cfg(), 1)
-	# éclat + onde, pas d'entaille ni de lumière (coup de zone non lourd en qualité moyenne)
-	assert_int(layers).is_equal(2)
+	# éclat (+ onde), pas d'entaille ni de lumière (coup de zone non lourd en qualité moyenne)
+	assert_int(layers).is_equal(1 + wave)
 
 
 func test_impact_lights_never_exceed_the_cap() -> void:
