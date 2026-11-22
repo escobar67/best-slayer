@@ -103,6 +103,8 @@ var _next_wave_after_boss := false
 var _rift_wave := false
 ## Points d'apparition prévus des héros ajoutés (coop), vérifiés par `_settle_party` puis oubliés.
 var _planned_spawns := {}
+## Emplacement du joueur de ce poste, retenu au démarrage (abandon en coop même si son héros a été libéré).
+var _local_slot := 0
 
 
 func _ready() -> void:
@@ -151,6 +153,7 @@ func _ready() -> void:
 	server.match_ended.connect(_on_match_ended)
 	_setup_events()
 	_player = _local_hero()
+	_local_slot = server.slot_of_hero(_player) if is_instance_valid(_player) else 0
 	if not (MatchSettings.resume as Dictionary).is_empty():
 		call_deferred("_restore", MatchSettings.resume)
 		MatchSettings.resume = {}
@@ -858,9 +861,16 @@ func _on_enemy_died(enemy: Node3D) -> void:
 	enemy_killed.emit(enemy)
 
 
-## Abandon volontaire (menu pause) : compte comme une défaite (GDD Profil R9).
+## Abandon volontaire (menu pause) : compte comme une défaite en solo (GDD Profil R9). Coop / PVP (plan multijoueur
+## E06b) : seul le joueur de ce poste quitte la partie (`MatchServer.abandon(slot)`, emplacement retenu au démarrage),
+## les autres continuent ; rien si ce joueur est déjà parti (jamais la fin de partie de tous).
 func abandon() -> void:
-	server.abandon()
+	if server.is_solo():
+		server.abandon()
+		return
+	if _local_slot < 1 or server.has_left(_local_slot):
+		return
+	server.abandon(_local_slot)
 
 
 # --- Suspension (solo, entre deux vagues) — GDD Profil R10 – R12, F4 ----------------------------------

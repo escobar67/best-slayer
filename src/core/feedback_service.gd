@@ -282,11 +282,30 @@ static func _usable(h: Node) -> bool:
 
 ## Emplacement de joueur du héros local (portefeuille, relances, offres affichés par l'interface de ce poste) :
 ## sa propriété `slot` attribuée par MatchServer, 1 en solo, avant l'inscription ou sans héros (plan multijoueur E03b).
+## Hors solo, sans héros local (le joueur a quitté la partie) : 0, jamais l'emplacement 1 d'un autre joueur (relecture
+## G1 de E06) ; les écrans refusent alors toute demande.
 ## `node` : interface qui demande (voir `local_hero_near`).
 func local_slot(node: Node = null) -> int:
 	var hero := local_hero_near(node) if node != null else local_hero()
-	var own: Variant = hero.get("slot") if hero != null else null
+	if hero == null:
+		var server := _match_server_near(node)
+		return 0 if server != null and server.has_method("is_solo") and not bool(server.call("is_solo")) else 1
+	var own: Variant = hero.get("slot")
 	return int(own) if own != null and int(own) >= 1 else 1
+
+
+## Serveur de partie (groupe « match_server ») de la scène de `node`, ou le premier ; null s'il n'y en a pas.
+func _match_server_near(node: Node) -> Node:
+	var servers := get_tree().get_nodes_in_group(&"match_server")
+	if servers.is_empty():
+		return null
+	var scope := node.get_parent() if node != null else null
+	while scope != null:
+		for s in servers:
+			if scope.is_ancestor_of(s):
+				return s
+		scope = scope.get_parent()
+	return servers[0]
 
 
 func _ncfg() -> Dictionary:

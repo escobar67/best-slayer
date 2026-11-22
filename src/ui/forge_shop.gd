@@ -4,6 +4,8 @@ extends CanvasLayer
 ## (rang en pastilles, effet « avant → après » en grand, bouton « Forger » avec son coût), monnaies en icônes
 ## (`WalletBar`), mutations en section secondaire (une phrase tant qu'elles sont verrouillées).
 ## Les achats sont validés par le serveur de partie ; l'écran ne fait que lire l'état et envoyer des requêtes.
+## Coop (plan multijoueur E06a-b) : l'écran sert la forge du joueur LOCAL (son emplacement, son portefeuille, son héros)
+## et ne met jamais le jeu en pause (`MatchServer.set_paused`, refusé hors solo) : le héros reste vulnérable.
 ## Logique d'affichage testable : `forge_shop_model.gd`. GDD : design/gdd/artisanat-d-objets.md.
 
 const RunForge := preload("res://src/gameplay/match/run_forge.gd")
@@ -12,6 +14,7 @@ const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const WalletBar := preload("res://src/ui/wallet_bar.gd")
 const Model := preload("res://src/ui/forge_shop_model.gd")
+const LocalInput := preload("res://src/gameplay/player/local_input.gd")
 
 ## Valeur « après » d'une amélioration (même vert que les aperçus des cartes d'objet).
 const BETTER := Color(0.55, 0.95, 0.6)
@@ -71,6 +74,14 @@ var _close_button: Button
 var _resume_hint: Label
 var _reasons: Dictionary = {}
 var _strong_font: FontVariation
+## Rangée des cartes de voies et héros pour lequel elles ont été construites (coop : le héros local peut être inscrit
+## après la construction de l'écran ; les cartes sont alors refaites à l'ouverture).
+var _tracks_row: HBoxContainer
+var _tracks_for := ""
+## Vrai si CET écran a mis la partie en pause (solo) : lui seul la reprend.
+var _paused_by_me := false
+## Lecteur d'entrées du héros local retenu pendant que l'écran est ouvert (coop : aucune commande ne passe derrière).
+var _held_input: Node
 
 
 func _ready() -> void:
@@ -109,25 +120,50 @@ func _input(event: InputEvent) -> void:
 	if _panel.visible and (toggle or event.is_action_pressed("ui_cancel")):
 		get_viewport().set_input_as_handled()
 		_close()
-	elif toggle and not get_tree().paused and server.can_use_forge() and not _hero_at_event():
+	elif toggle and not get_tree().paused and server.can_use_forge(_slot()) and not _hero_at_event() \
+			and not _other_modal_open():
 		get_viewport().set_input_as_handled()
 		open()
 
 
-## Vrai si un héros se tient dans un point d'intérêt d'événement (autel, marchand) : Interagir lui revient,
-## le Forgeron ne doit pas intercepter la touche.
-func _hero_at_event() -> bool:
-	for poi in get_tree().get_nodes_in_group("event_poi"):
-		if poi.has_method("hero_inside") and poi.call("hero_inside") != null:
+## Vrai si un autre écran au premier plan est ouvert (coop : menu pause, étal, sans pause du jeu) : Interagir ne doit
+## pas ouvrir le Forgeron par-dessus.
+func _other_modal_open() -> bool:
+	for n in get_tree().get_nodes_in_group(&"ui_modal"):
+		if n != _panel and n is CanvasItem and (n as CanvasItem).is_visible_in_tree():
 			return true
 	return false
 
 
-## Ouvre l'écran (met le jeu en pause) si le Forgeron est disponible.
+## Emplacement servi par cet écran : celui du héros local (1 en solo).
+func _slot() -> int:
+	return Feedback.local_slot(self)
+
+
+## Vrai si le héros local se tient dans un point d'intérêt d'événement (autel, marchand, Faille) : Interagir lui
+## revient (bit INTERACT de sa trame), le Forgeron ne doit pas intercepter la touche. Un allié à l'autel ne compte pas.
+func _hero_at_event() -> bool:
+	var local := Feedback.local_hero_near(self)
+	for poi in get_tree().get_nodes_in_group("event_poi"):
+		if local != null and poi.has_method("has_hero"):
+			if bool(poi.call("has_hero", local)):
+				return true
+		elif poi.has_method("hero_inside") and poi.call("hero_inside") != null:
+			return true
+	return false
+
+
+## Ouvre l'écran si le Forgeron est disponible pour le joueur local. Solo : met le jeu en pause ; coop : jamais
+## (`MatchServer.set_paused` ignore la demande).
 func open() -> void:
-	if get_tree().paused or not server.can_use_forge():
+	if get_tree().paused or _slot() < 1 or not server.can_use_forge(_slot()):
 		return
-	get_tree().paused = true
+	if server.forge_hero_id(_slot()) != _tracks_for:
+		_build_tracks()
+	server.set_paused(true)
+	_paused_by_me = get_tree().paused
+	if _held_input == null:
+		_held_input = LocalInput.hold(Feedback.local_hero_near(self))
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_status.text = ""
 	_panel.show()
@@ -139,7 +175,11 @@ func _close() -> void:
 	if not _panel.visible:
 		return
 	_panel.hide()
-	get_tree().paused = false
+	if _paused_by_me:
+		server.set_paused(false)
+	_paused_by_me = false
+	LocalInput.release(_held_input)
+	_held_input = null
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_refresh()
 
@@ -172,15 +212,11 @@ func _build() -> void:
 	box.add_theme_constant_override("separation", 10)
 	plate.add_child(box)
 	_build_header(box)
-	var cards := HBoxContainer.new()
-	cards.name = "Tracks"
-	cards.add_theme_constant_override("separation", 24)
-	box.add_child(cards)
-	var names: Array[Label] = []
-	for track: Dictionary in server.forge_offer().get("tracks", []):
-		names.append(_build_track_card(cards, track))
-	# Largeur utile d'une carte : plaque − marges de la plaque (2 × 40) − écarts (2 × 24), moins les marges de carte
-	_align_names(names, (PLATE_WIDTH - 80.0 - 48.0) / maxf(names.size(), 1.0) - 2.0 * (PLATE_PAD + CARD_PAD))
+	_tracks_row = HBoxContainer.new()
+	_tracks_row.name = "Tracks"
+	_tracks_row.add_theme_constant_override("separation", 24)
+	box.add_child(_tracks_row)
+	_build_tracks()
 	_build_mutations(box)
 	_build_footer(box)
 	_panel.hide()
@@ -239,6 +275,24 @@ func _build_steps(box: VBoxContainer) -> void:
 		number.add_theme_font_override("font", UiTheme.number_font())
 		step.add_child(number)
 		step.add_child(_label(tr(keys[i]), SIZE_STEP, UiTheme.TEXT))
+
+
+## (Re)construit une carte par voie de l'arme du héros servi (joueur local).
+func _build_tracks() -> void:
+	for id: String in _track_buttons:
+		_reasons.erase(_track_buttons[id])
+	for child in _tracks_row.get_children():
+		_tracks_row.remove_child(child)
+		child.queue_free()
+	for dict: Dictionary in [_track_buttons, _track_previews, _track_pips, _track_rank_labels, _track_cards,
+			_track_mastered, _track_descs]:
+		dict.clear()
+	_tracks_for = server.forge_hero_id(_slot())
+	var names: Array[Label] = []
+	for track: Dictionary in server.forge_offer(_slot()).get("tracks", []):
+		names.append(_build_track_card(_tracks_row, track))
+	# Largeur utile d'une carte : plaque − marges de la plaque (2 × 40) − écarts (2 × 24), moins les marges de carte
+	_align_names(names, (PLATE_WIDTH - 80.0 - 48.0) / maxf(names.size(), 1.0) - 2.0 * (PLATE_PAD + CARD_PAD))
 
 
 ## Carte d'une voie : nom, pastilles de rang, effet « avant → après », description, motif de refus, bouton « Forger ».
@@ -468,8 +522,8 @@ func _pulse_notice() -> void:
 # --- Mise à jour ----------------------------------------------------------------------------------------------------
 
 func _refresh() -> void:
-	var state: Dictionary = server.forge_state()
-	var available: bool = server.can_use_forge()
+	var state: Dictionary = server.forge_state(_slot())
+	var available: bool = server.can_use_forge(_slot())
 	_wallet.visible = not server.is_over() and not _panel.visible
 	var kb := Settings.binding_label("interact", "kb")
 	var pad := _pad_label(Settings.binding_label("interact", "pad"))
@@ -484,15 +538,19 @@ func _refresh() -> void:
 	_was_available = available
 	if not _panel.visible:
 		return
+	if not available and not server.is_solo():
+		# Coop : la vague démarre ou le héros local tombe pendant que l'écran est ouvert (le jeu n'est pas en pause)
+		_close()
+		return
 	_screen_bar.refresh()
-	var offer: Dictionary = server.forge_offer()
+	var offer: Dictionary = server.forge_offer(_slot())
 	var weapon_rank := int(state["rank"])
 	_weapon.text = tr("forge.weapon_rank") % [str(offer.get("weapon", "")), weapon_rank, RunForge.max_rank()]
 	var bones_source := tr("forge.bones_tranche") if server.mode == "tranche" else tr("forge.bones_complete")
 	_materials.text = tr("forge.materials") % bones_source
 	_close_button.text = tr("forge.resume")
 	_resume_hint.text = tr("forge.resume_hint") % pad
-	var cost_text := _cost_text(server.forge_cost())
+	var cost_text := _cost_text(server.forge_cost(_slot()))
 	for track: Dictionary in offer.get("tracks", []):
 		var id := str(track["id"])
 		if not _track_buttons.has(id):
@@ -580,7 +638,7 @@ func _fill_effects(box: VBoxContainer, item_stats: Dictionary, centered: bool, c
 	for child in box.get_children():
 		box.remove_child(child)
 		child.queue_free()
-	var hero: Node = server.forge_hero()
+	var hero: Node = server.forge_hero(_slot())
 	if hero == null or item_stats.is_empty():
 		return 0
 	var shown := 0
@@ -680,7 +738,7 @@ func _pad_label(pad: String) -> String:
 
 
 func _set_availability(button: Button, action: String) -> void:
-	var reason: String = server.forge_refusal(action)
+	var reason: String = server.forge_refusal(action, _slot())
 	button.disabled = reason != ""
 	var note: Label = _reasons[button]
 	note.text = reason
@@ -688,7 +746,7 @@ func _set_availability(button: Button, action: String) -> void:
 
 
 func _buy(action: String) -> void:
-	var reason: String = server.buy_at_forge(action)
+	var reason: String = server.buy_at_forge(action, _slot())
 	_status.text = tr("forge.bought") if action.begins_with(RunForge.TRACK_PREFIX) else tr("forge.mutated")
 	_status.add_theme_color_override("font_color", BETTER if reason == "" else WARN)
 	if reason != "":

@@ -7,13 +7,16 @@ const DASH := 2
 const ATTACK := 4
 const SKILL := 8
 const ULTIMATE := 16
+## Interagir (Autel, Marchand, Faille : plan multijoueur E06b). Lu par le point d'intérêt où se tient le héros, dans la
+## trame de CE héros : c'est toujours le joueur qui appuie qui déclenche, pour son emplacement. Les bots ne l'envoient pas.
+const INTERACT := 32
 
 var tick := 0
 ## Direction voulue (x = droite, y = arrière), longueur ≤ 1
 var move := Vector2.ZERO
 ## Lacet de la caméra (radians) : sert à orienter le déplacement
 var yaw := 0.0
-## Fronts montants des boutons (bits JUMP…ULTIMATE)
+## Fronts montants des boutons (bits JUMP…INTERACT)
 var buttons := 0
 ## Boutons tenus enfoncés à ce tick (mêmes bits) : clics maintenus des combos chargés (2026-11-14)
 var held := 0

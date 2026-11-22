@@ -4,12 +4,17 @@ extends CanvasLayer
 ## achat est validé par le serveur (`EventDirector.request_buy`). En solo, la partie est en pause tant que
 ## l'étal est ouvert (comme chez le Forgeron). L'inconvénient d'un objet maudit est écrit en toutes lettres
 ## avant l'achat (« Maudit : … ») : le boniment du marchand peut mentir, jamais les chiffres.
+## Coop (plan multijoueur E06a-b) : l'étal s'ouvre pour le joueur LOCAL quand c'est SON héros qui interagit ; il montre
+## SON étal (tiré pour son emplacement, `EventDirector.stock_of`), ses achats sont payés avec SON portefeuille et vont à
+## SON héros ; jamais de pause (`MatchServer.set_paused`, refusé hors solo). Le héros ne reçoit aucune commande tant que
+## l'étal est ouvert, et l'étal se ferme si le héros tombe ou s'éloigne du marchand.
 
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const ACCENT := Color(1.0, 0.79, 0.3)
 const CURSE := Color(0.86, 0.55, 1.0)
 const DIM := Color(0.81, 0.79, 0.85)
+const LocalInput := preload("res://src/gameplay/player/local_input.gd")
 
 ## Directeur de vagues de l'arène (il porte le serveur et le directeur d'événements).
 var wave_manager: Node
@@ -22,6 +27,8 @@ var _status: Label
 var _close_button: Button
 var _buttons: Array[Button] = []
 var _paused_by_shop := false
+## Lecteur d'entrées du héros local retenu pendant que l'étal est ouvert.
+var _held_input: Node
 
 
 func _ready() -> void:
@@ -31,10 +38,20 @@ func _ready() -> void:
 	_connect_director.call_deferred()
 
 
-## Le directeur d'événements est créé par le directeur de vagues, parfois après ce HUD.
+## Images d'attente au plus avant d'abandonner la recherche du directeur d'événements (coop : il naît après le
+## démarrage de la partie, une à deux images après ce HUD).
+const CONNECT_TRIES := 120
+var _connect_tries := 0
+
+
+## Le directeur d'événements est créé par le directeur de vagues, parfois après ce HUD (coop : après l'arrivée des
+## héros 2 à 4). On réessaie à l'image suivante tant qu'il manque.
 func _connect_director() -> void:
 	_director = wave_manager.get("events") if wave_manager else null
 	if _director == null:
+		_connect_tries += 1
+		if wave_manager != null and _connect_tries < CONNECT_TRIES and is_inside_tree():
+			get_tree().process_frame.connect(_connect_director, CONNECT_ONE_SHOT)
 		return
 	_director.connect("merchant_requested", _on_requested)
 	_director.connect("merchant_changed", _refresh)
@@ -50,18 +67,41 @@ func is_open() -> bool:
 
 
 func _on_requested(slot: int) -> void:
-	if slot == 1 and not get_tree().paused:   # l'interface locale sert l'emplacement 1
+	if slot >= 1 and slot == _slot() and not get_tree().paused:   # l'interface locale sert le joueur local
 		open()
 
 
-## Ouvre l'étal ; en solo, met la partie en pause.
+## Emplacement servi : celui du héros local (1 en solo ; 0 si ce joueur a quitté la partie).
+func _slot() -> int:
+	return Feedback.local_slot(self)
+
+
+## Coop : l'étal se ferme si le héros local tombe, quitte la partie ou s'éloigne du marchand (le jeu continue).
+func _process(_delta: float) -> void:
+	if not _panel.visible or _director == null:
+		return
+	var server: Node = wave_manager.get("server") if wave_manager else null
+	if server == null or bool(server.call("is_solo")):
+		return
+	var hero := _hero()
+	var poi: Node = _director.call("poi")
+	if hero == null or bool(hero.get("_dead")) or poi == null or not bool(poi.call("has_hero", hero)):
+		_close()
+
+
+## Ouvre l'étal ; en solo, met la partie en pause (par le serveur, qui décide selon le mode).
 func open() -> void:
 	if _director == null or str(_director.get("active_kind")) != "merchant":
 		return
+	if _slot() < 1:
+		return
 	var server: Node = wave_manager.get("server")
-	_paused_by_shop = server != null and (server.call("heroes") as Array).size() <= 1
-	if _paused_by_shop:
-		get_tree().paused = true
+	_paused_by_shop = false
+	if server != null and not get_tree().paused:
+		server.call("set_paused", true)
+		_paused_by_shop = get_tree().paused
+	if _held_input == null:
+		_held_input = LocalInput.hold(Feedback.local_hero_near(self))
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_status.text = ""
 	_fill()
@@ -74,8 +114,14 @@ func _close() -> void:
 		return
 	_panel.hide()
 	if _paused_by_shop:
-		get_tree().paused = false
+		var server: Node = wave_manager.get("server") if wave_manager else null
+		if server != null:
+			server.call("set_paused", false)
+		else:
+			get_tree().paused = false
 	_paused_by_shop = false
+	LocalInput.release(_held_input)
+	_held_input = null
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -125,7 +171,7 @@ func _fill() -> void:
 		_rows.remove_child(child)
 		child.queue_free()
 	_buttons.clear()
-	var stock: Array = _director.get("stock")
+	var stock: Array = _director.call("stock_of", _slot())
 	for i in stock.size():
 		var entry: Dictionary = stock[i]
 		var item: Dictionary = entry["item"]
@@ -162,8 +208,8 @@ func _refresh() -> void:
 		return
 	var server: Node = wave_manager.get("server")
 	var hero := _hero()
-	_balance.text = tr("%d or") % int((server.call("wallet", Feedback.local_slot(self)) as RefCounted).call("amount", "gold"))
-	var stock: Array = _director.get("stock")
+	_balance.text = tr("%d or") % int((server.call("wallet", maxi(_slot(), 1)) as RefCounted).call("amount", "gold"))
+	var stock: Array = _director.call("stock_of", _slot())
 	for i in mini(_buttons.size(), stock.size()):
 		var reason := str(_director.call("buy_refusal", hero, i))
 		_buttons[i].disabled = reason != ""
@@ -172,12 +218,19 @@ func _refresh() -> void:
 		note.visible = reason != ""
 
 
+## Héros de l'acheteur : celui du joueur local (son emplacement) ; solo : le seul héros.
 func _hero() -> Node3D:
-	var heroes: Array = (wave_manager.get("server") as Node).call("heroes")
+	var server := wave_manager.get("server") as Node
+	var hero := server.call("hero_in_slot", _slot()) as Node3D
+	if hero != null or not bool(server.call("is_solo")):
+		return hero
+	var heroes: Array = server.call("heroes")
 	return heroes[0] if not heroes.is_empty() and is_instance_valid(heroes[0]) else null
 
 
 func _buy(index: int) -> void:
+	if _slot() < 1:
+		return
 	var answer: Dictionary = _director.call("request_buy", _hero(), index)
 	_status.text = tr("Affaire conclue.") if bool(answer["ok"]) else str(answer["reason"])
 	_refresh()

@@ -48,6 +48,8 @@ tirage différent parce que son ordinateur a calculé autrement.
    `arena`, `waves`, `spawns`, `enemy_ai`, `boss`, `mutators`, `events`, `combat`, `rift`, `loot:<slot>`, `loot_reroll:<slot>`, `uniques:<slot>`, `drops:<slot>`
    (`loot_reroll` ajouté par le GDD Objets & raretés : relances et remplacements, pour que le moment d'une relance ne change pas les offres déjà tirées).
    (`drops` ajouté par le GDD Monnaies & matériaux : ressources lâchées par les ennemis, pour qu'un ennemi tué ne décale pas les offres d'objets du flux `loot`).
+   (`merchant:<slot>` ajouté par le plan multijoueur E06b : étal du Marchand Louche propre à chaque joueur en coop ; le
+   solo tire toujours son étal dans `events`).
    Un tirage ajouté ou retiré dans un flux **ne décale jamais** les autres.
 3. **Le butin est par joueur.** `loot:<slot>` et `uniques:<slot>` sont propres à chaque emplacement de joueur
    (1 à 10), indexés par emplacement — jamais par identifiant réseau — pour qu'une seed reproduise les mêmes offres.

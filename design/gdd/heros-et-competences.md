@@ -423,7 +423,7 @@ les boss et les Élites y survivent.
 | CA-09 | F1, R7 | **Étant donné** chaque fiche de héros des données, **quand** l'outil d'équilibrage calcule P, **alors** P ∈ [0,95 ; 1,05] (bonus de contrôle inclus) ; sinon le test échoue et nomme le héros. | Logique — `test_hero_power_band.gd` |
 | CA-10 | R6 | **Étant donné** chaque fiche de héros, **quand** on la valide, **alors** ses stats sont dans les bandes de son rôle. | Logique — `test_role_bands.gd` |
 | CA-11 | R8 | **Étant donné** le Boomerang Jumeau, **quand** on lance la lame sur 3 ennemis marqués en éventail, **alors** chaque lame arrache seulement les marques des ennemis qu'elle touche. | Intégration — `test_twin_passive.gd` |
-| CA-12 | Edge coop | **Étant donné** 2 Fantassins, **quand** A marque un ennemi et que la lame de B le touche, **alors** les marques de A restent et B ne fait que ses dégâts de base. | Logique — `test_marks_per_hero.gd` |
+| CA-12 | Edge coop | **Étant donné** 2 Fantassins, **quand** A marque un ennemi et que la lame de B le touche, **alors** les marques de A restent et B ne fait que ses dégâts de base. | Logique — `tests/integration/coop/coop_player_slots_test.gd` (plan multijoueur E07) |
 
 **Classement** : 8 **Logique** et 4 **Intégration**, tous bloquants pour le MVP (CA-12 en attente jusqu'à l'Alpha).
 Effets visuels et sonores : captures et test de jeu.

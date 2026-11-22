@@ -57,6 +57,9 @@ signal offer_request_resolved(slot: int, offer_id: int, kind: String, accepted: 
 ## Coop / PVP (plan multijoueur E05a ; GDD Multijoueur PVE, Améliorations, règles 1 et 2) : une offre vient d'être
 ## tirée et mise dans la réserve du joueur `slot` (montée de niveau, boss, Faille ou Autel). Jamais émis en solo.
 signal offer_reserved(slot: int, offer_id: int)
+## Coop / PVP (plan multijoueur E06b ; GDD Gestion de partie R11) : le joueur `slot` a quitté la partie (abandon) ; la
+## partie continue pour les autres. Jamais émis en solo (l'abandon y termine la partie).
+signal player_left(slot: int)
 
 enum Phase { PREP, WAVE, BREAK, BOSS, OVER }
 
@@ -124,8 +127,22 @@ var _revive_lock_ticks := 0
 var _revive_cfg := {}
 var _last_kill_clock := -100.0
 var _final_boss_dead := false
-var _forge: RunForge
+## Une forge PAR EMPLACEMENT, chacune sur le portefeuille de son joueur (plan multijoueur E06b ; GDD Multijoueur PVE,
+## règle commune 6). Solo : seulement l'emplacement 1, créée au démarrage comme avant ; les autres à la demande.
+var _forges := {}
+## Vrai si le mode de partie a un Forgeron et des ressources (« complete », « tranche »).
+var _economy_on := false
 var _wallets := {}
+## Emplacements des joueurs qui ont quitté la partie (abandon en coop / PVP, plan multijoueur E06b).
+var _left := {}
+## Éliminations et dégâts finaux PAR EMPLACEMENT (plan multijoueur E07 : écran de fin par joueur). Le total d'équipe
+## reste `kills` / `damage_dealt`. Un coup ou une élimination dont la source n'est pas un héros inscrit n'est compté
+## que dans le total d'équipe. Mesure seulement : sans effet sur le jeu.
+var _kills_by_slot := {}
+var _damage_by_slot := {}
+## Écouteurs liés à chaque héros inscrit (identifiant d'instance → {"died", "leveled"}) : les mêmes Callable servent à
+## la connexion et à la déconnexion (`leave`).
+var _hero_links := {}
 
 
 # --- Démarrage ----------------------------------------------------------------------------
@@ -149,8 +166,13 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int, p_team_mod
 	tick = 0
 	kills = 0
 	damage_dealt = 0
+	_kills_by_slot.clear()
+	_damage_by_slot.clear()
+	_left.clear()
 	if not Combat.events().hit_landed.is_connected(_on_hit_landed):
 		Combat.events().hit_landed.connect(_on_hit_landed)
+	if not Combat.events().killed.is_connected(_on_kill_credit):
+		Combat.events().killed.connect(_on_kill_credit)
 	if not Combat.events().damage_taken.is_connected(_on_damage_taken):
 		Combat.events().damage_taken.connect(_on_damage_taken)
 	streak = 0
@@ -169,14 +191,47 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int, p_team_mod
 			register_hero(h as Node3D)
 	_draw_mutators()
 	var hero_id := str(_heroes[0].get("hero_id")) if not _heroes.is_empty() else ""
-	ProfileService.begin_match(master_seed, "arena_solo_" + mode, hero_id)
+	ProfileService.begin_match(master_seed, profile_mode(), hero_id)
+
+
+## Mode transmis au profil (plan multijoueur E07) : « arena_solo_<mode> » en solo, « arena_coop_<mode> » ou
+## « arena_pvp_<mode> » sinon. Le profil n'écrit ni marqueur de partie en cours ni statistique hors solo
+## (`ProfileService.is_solo_mode`, GDD Profil R8).
+func profile_mode() -> String:
+	return "arena_%s_%s" % [team_mode, mode]
 
 
 ## Cumule les dégâts finaux des coups portés par l'équipe des héros (GDD Profil F3).
 func _on_hit_landed(packet: RefCounted, _target: Object) -> void:
 	if suspended or is_over() or str(packet.get("team")) != "hero":
 		return
-	damage_dealt += maxi(int(packet.get("final_damage")), 0)
+	var dealt := maxi(int(packet.get("final_damage")), 0)
+	damage_dealt += dealt
+	var slot := _credited_slot(packet.get("source"))
+	if slot > 0:
+		_damage_by_slot[slot] = int(_damage_by_slot.get(slot, 0)) + dealt
+
+
+## Élimination d'un ennemi (Combat.events().killed) : créditée au joueur dont le héros a porté le coup (E07).
+func _on_kill_credit(victim: Object, killer: Object) -> void:
+	if suspended or is_over() or not is_instance_valid(victim) or not (victim is Node) \
+			or not (victim as Node).is_in_group("enemy"):
+		return
+	var slot := _credited_slot(killer)
+	if slot > 0:
+		_kills_by_slot[slot] = int(_kills_by_slot.get(slot, 0)) + 1
+
+
+## Emplacement du héros inscrit `source` (0 si la source n'est pas un héros de la partie : piège, ennemi, rien).
+func _credited_slot(source: Variant) -> int:
+	if not is_instance_valid(source) or not (source is Node3D) or not _heroes.has(source as Node3D):
+		return 0
+	return slot_of_hero(source as Node)
+
+
+## Bilan du joueur `slot` pour l'écran de fin (plan multijoueur E07) : {"kills": int, "damage": int}.
+func player_stats(slot: int) -> Dictionary:
+	return {"kills": int(_kills_by_slot.get(slot, 0)), "damage": int(_damage_by_slot.get(slot, 0))}
 
 
 func _exit_tree() -> void:
@@ -185,6 +240,8 @@ func _exit_tree() -> void:
 		Combat.events().hit_landed.disconnect(_on_hit_landed)
 	if Combat.events().damage_taken.is_connected(_on_damage_taken):
 		Combat.events().damage_taken.disconnect(_on_damage_taken)
+	if Combat.events().killed.is_connected(_on_kill_credit):
+		Combat.events().killed.disconnect(_on_kill_credit)
 	if Combat.events().killed.is_connected(_on_mutator_kill):
 		Combat.events().killed.disconnect(_on_mutator_kill)
 
@@ -194,11 +251,15 @@ func register_hero(hero: Node3D) -> void:
 		return
 	_heroes.append(hero)
 	_assign_slot(hero)
+	var links: Dictionary = _hero_links.get(hero.get_instance_id(), {})
+	if links.is_empty():
+		links = {"died": _on_hero_died.bind(hero), "leveled": _on_hero_leveled_up.bind(hero)}
+		_hero_links[hero.get_instance_id()] = links
 	# start() rappelé sur les mêmes héros (redémarrage, tests) : une seule connexion
-	if not hero.is_connected("died", _on_hero_died.bind(hero)):
-		hero.connect("died", _on_hero_died.bind(hero))
-	if hero.has_signal("leveled_up") and not hero.is_connected("leveled_up", _on_hero_leveled_up.bind(hero)):
-		hero.connect("leveled_up", _on_hero_leveled_up.bind(hero))
+	if not hero.is_connected("died", links["died"]):
+		hero.connect("died", links["died"])
+	if hero.has_signal("leveled_up") and not hero.is_connected("leveled_up", links["leveled"]):
+		hero.connect("leveled_up", links["leveled"])
 	mutators.apply_to(hero.get("stat_block"), "players")
 
 
@@ -259,14 +320,17 @@ func downed() -> Array:
 
 ## Délai de réapparition automatique d'un héros qui meurt maintenant, en secondes ; −1 = aucune.
 ## Solo : `respawn_delay` (3 s, GDD Gestion F2). Coop : F3 `min(5 + 0,5 t ; 20)` × difficulté, aucune en Cauchemar
-## (`arena_waves.json > coop_respawn`, GDD Multijoueur PVE M1, M7). PVP : F4 (niveau du héros, t en minutes).
+## (`arena_waves.json > coop_respawn`, GDD Multijoueur PVE M1, M7). PVP : F4 (niveau du héros, t en minutes), valeurs
+## de `arena_waves.json > pvp_respawn` (plan multijoueur E07).
 func respawn_seconds(hero: Node = null) -> float:
 	if is_solo():
 		return float(cfg.get("respawn_delay", 3.0))
 	var minutes := clock() / 60.0
 	if team_mode == "pvp":
 		var lv: Variant = hero.get("level") if is_instance_valid(hero) else null
-		return MatchMath.pvp_respawn_seconds(int(lv) if lv != null else 1, minutes)
+		var p: Dictionary = cfg.get("pvp_respawn", {})
+		return MatchMath.pvp_respawn_seconds(int(lv) if lv != null else 1, minutes, float(p.get("base", 6.0)),
+			float(p.get("per_level", 0.6)), float(p.get("per_minute", 0.3)), float(p.get("max", 30.0)))
 	var c: Dictionary = cfg.get("coop_respawn", {})
 	var diff := str(cfg.get("difficulty", "normal"))
 	if not bool((c.get("auto_respawn", {}) as Dictionary).get(diff, true)):
@@ -299,6 +363,7 @@ const PHYSICS_PRIORITY := -100
 
 func _enter_tree() -> void:
 	process_physics_priority = PHYSICS_PRIORITY
+	add_to_group(&"match_server")   # retrouvé par les interfaces (Feedback.local_slot) sans référence directe
 
 
 func _physics_process(_delta: float) -> void:
@@ -584,13 +649,61 @@ func lose(reason := "") -> void:
 	end_match(MatchMath.resolve_tick(false, true, clock()), "lost", reason)
 
 
-## Abandon volontaire : compte comme une défaite (GDD Profil R9).
 func freeze_for_suspend() -> void:
 	suspended = true
 
 
-func abandon() -> void:
-	end_match(MatchMath.Outcome.DEFEAT, "abandoned", "abandoned")
+## Abandon volontaire. Solo, ou `slot` ≤ 0 (tout le monde) : la partie se termine en défaite (GDD Profil R9).
+## Coop / PVP (plan multijoueur E06b ; GDD Gestion de partie R11) : seul le joueur `slot` quitte la partie (`leave`) ;
+## elle continue pour les autres, et c'est une défaite s'il était le dernier joueur connecté.
+## Réseau (J1) : `slot` devra être déduit de la connexion qui envoie la demande.
+func abandon(slot: int = 0) -> void:
+	if is_solo() or slot <= 0:
+		end_match(MatchMath.Outcome.DEFEAT, "abandoned", "abandoned")
+		return
+	leave(slot)
+
+
+## Coop / PVP : le joueur `slot` quitte la partie. Il compte comme déconnecté : sa stèle et ses offres en réserve sont
+## retirées, son héros est retiré de la partie (puis libéré) et n'est plus compté dans N à la vague suivante (règle
+## commune 3 : départ volontaire, sans délai de grâce). S'il n'y avait plus d'autre joueur connecté : défaite
+## (« abandoned »), et son héros reste pour l'écran de fin. Renvoie vrai si le joueur a bien quitté la partie.
+func leave(slot: int) -> bool:
+	if not Rng.is_authority() or is_over() or is_solo() or _left.has(slot):
+		return false
+	var hero := hero_in_slot(slot)
+	if hero == null:
+		return false
+	var others := 0
+	for h in _heroes:
+		if h != hero and is_instance_valid(h) and not _left.has(slot_of_hero(h)):
+			others += 1
+	if others == 0:
+		end_match(MatchMath.Outcome.DEFEAT, "abandoned", "abandoned")
+		return true
+	_left[slot] = true
+	_clear_down(slot)
+	_hits_by_slot.erase(slot)
+	offers.cancel_slot(slot)
+	set_offer_open(slot, false)
+	_heroes.erase(hero as Node3D)
+	var links: Dictionary = _hero_links.get(hero.get_instance_id(), {})
+	_hero_links.erase(hero.get_instance_id())
+	if not links.is_empty():
+		if hero.is_connected("died", links["died"]):
+			hero.disconnect("died", links["died"])
+		if hero.has_signal("leveled_up") and hero.is_connected("leveled_up", links["leveled"]):
+			hero.disconnect("leveled_up", links["leveled"])
+	if hero.is_in_group("player"):
+		hero.remove_from_group("player")
+	hero.queue_free()
+	player_left.emit(slot)
+	return true
+
+
+## Vrai si le joueur `slot` a quitté la partie (abandon en coop / PVP).
+func has_left(slot: int) -> bool:
+	return _left.has(slot)
 
 
 # --- Relances -------------------------------------------------------------------------------------
@@ -677,7 +790,8 @@ func submit_input(slot: int, frame: RefCounted) -> bool:
 
 ## Copie bornée d'une trame reçue, numérotée `at_tick` (le tick où le héros l'appliquera). Fonction pure, testable.
 static func sanitize_frame(frame: RefCounted, at_tick: int) -> RefCounted:
-	var mask := InputFrame.JUMP | InputFrame.DASH | InputFrame.ATTACK | InputFrame.SKILL | InputFrame.ULTIMATE
+	var mask := InputFrame.JUMP | InputFrame.DASH | InputFrame.ATTACK | InputFrame.SKILL | InputFrame.ULTIMATE \
+		| InputFrame.INTERACT
 	var mv: Vector2 = frame.get("move")
 	if not (is_finite(mv.x) and is_finite(mv.y)):
 		mv = Vector2.ZERO
@@ -875,37 +989,57 @@ static func reroll_stream(slot: int = 1) -> String:
 
 
 # --- Boutique de Vulcain ---------------------------------------------------------------------------
+# Une forge par emplacement (plan multijoueur E06b ; GDD Multijoueur PVE, règle commune 6) : chaque joueur vivant
+# forge l'arme de SON héros avec SON portefeuille, entre les vagues. `slot` = 1 par défaut (solo, inchangé).
+# Réseau (J1) : `slot` devra être déduit de la connexion qui envoie la demande.
 
-func forge_state() -> Dictionary:
-	return _forge.snapshot() if _forge != null else {}
+## Forge du joueur `slot` (créée à la demande sur son portefeuille, seulement pour un emplacement occupé), ou null si
+## la partie n'a pas de Forgeron.
+func _forge_for(slot: int) -> RunForge:
+	if not _economy_on or slot < 1:
+		return null
+	if not _forges.has(slot):
+		if hero_in_slot(slot) == null:
+			return null
+		_forges[slot] = RunForge.new(wallet(slot))
+	return _forges[slot]
 
 
-## Une offre affichée n'interdit la forge qu'en solo (pause de l'écran) ; en coop, rien ne s'arrête (GDD Multijoueur PVE,
-## Améliorations, règle 13). Le forgeron reste réservé à une partie à un héros (plan multijoueur E06b).
-func can_use_forge() -> bool:
-	return _forge != null and Rng.is_authority() and not is_over() and not (offer_open and is_solo()) \
-		and (phase == Phase.PREP or phase == Phase.BREAK) and _heroes.size() == 1 \
-		and is_instance_valid(_heroes[0]) and not bool(_heroes[0].get("_dead"))
+func forge_state(slot: int = 1) -> Dictionary:
+	var forge := _forge_for(slot)
+	return forge.snapshot() if forge != null else {}
 
 
-func forge_refusal(action: String) -> String:
-	if not can_use_forge():
-		return "Le forgeron est disponible entre les vagues"
-	var reason: String = _forge.refusal(action, forge_hero_id())
-	if reason == "" and not forge_changes_something(action):
+## Le joueur `slot` peut utiliser sa forge : partie avec Forgeron, en préparation ou entre les vagues, son héros vivant
+## et toujours dans la partie. Une offre affichée ne l'interdit qu'en solo (pause de l'écran) ; en coop rien ne
+## s'arrête (GDD Multijoueur PVE, Améliorations, règle 13). Solo : un seul héros, comme avant.
+func can_use_forge(slot: int = 1) -> bool:
+	if not _economy_on or not Rng.is_authority() or is_over() or (offer_open and is_solo()):
+		return false
+	if phase != Phase.PREP and phase != Phase.BREAK:
+		return false
+	var hero := forge_hero(slot)
+	return hero != null and not bool(hero.get("_dead"))
+
+
+func forge_refusal(action: String, slot: int = 1) -> String:
+	if not can_use_forge(slot):
+		return tr("forge.unavailable")
+	var reason: String = _forge_for(slot).refusal(action, forge_hero_id(slot))
+	if reason == "" and not forge_changes_something(action, slot):
 		return tr("forge.no_effect")
 	return reason
 
 
 ## Vrai si l'achat `action` change au moins une stat du héros servi. Faux quand toutes ses stats sont déjà à leur
 ## plafond ou à leur plancher (ex. vitesse d'attaque ×3, recharge au plancher) : la forge ne vend rien d'inutile.
-func forge_changes_something(action: String) -> bool:
-	var hero := forge_hero()
+func forge_changes_something(action: String, slot: int = 1) -> bool:
+	var hero := forge_hero(slot)
 	if hero == null or hero.get("stat_block") == null:
 		return true
 	var item_stats: Dictionary = {}
 	if action.begins_with(RunForge.TRACK_PREFIX):
-		item_stats = RunForge.track_def(forge_hero_id(), action.trim_prefix(RunForge.TRACK_PREFIX)).get("stats", {})
+		item_stats = RunForge.track_def(forge_hero_id(slot), action.trim_prefix(RunForge.TRACK_PREFIX)).get("stats", {})
 	else:
 		item_stats = ((RunForge.config().get("mutations", {}) as Dictionary).get("list", {}) as Dictionary) \
 			.get(action, {}).get("stats", {})
@@ -924,64 +1058,88 @@ func forge_changes_something(action: String) -> bool:
 	return false
 
 
-## Héros servi par la forge (solo : le seul héros), ou null.
-func forge_hero() -> Node:
-	if _heroes.size() != 1 or not is_instance_valid(_heroes[0]):
-		return null
-	return _heroes[0]
+## Héros servi par la forge du joueur `slot`, ou null. Solo : le seul héros (aucun si la scène en a plusieurs, comme
+## avant). Coop / PVP : le héros inscrit dans cet emplacement (lecture stricte, jamais un autre).
+func forge_hero(slot: int = 1) -> Node:
+	if is_solo():
+		if slot != 1 or _heroes.size() != 1 or not is_instance_valid(_heroes[0]):
+			return null
+		return _heroes[0]
+	return hero_in_slot(slot)
 
 
-func forge_hero_id() -> String:
-	var hero := forge_hero()
+func forge_hero_id(slot: int = 1) -> String:
+	var hero := forge_hero(slot)
 	return str(hero.get("hero_id")) if hero != null else ""
 
 
 ## Arme et voies du héros servi, avec le rang acheté de chaque voie :
 ## {"weapon": nom, "tracks": [{id, label, desc, stats, max, rank}]}. Lecture seule pour l'interface.
-func forge_offer() -> Dictionary:
-	var hero_id := forge_hero_id()
+func forge_offer(slot: int = 1) -> Dictionary:
+	var hero_id := forge_hero_id(slot)
 	var data: Dictionary = RunForge.hero_forge(hero_id).duplicate(true)
-	if data.is_empty() or _forge == null:
+	var forge := _forge_for(slot)
+	if data.is_empty() or forge == null:
 		return {}
 	for track: Dictionary in data.get("tracks", []):
-		track["rank"] = _forge.track_rank(str(track["id"]))
+		track["rank"] = forge.track_rank(str(track["id"]))
 	return data
 
 
-## Coût du prochain rang de l'arme : {"gold", "ferrite"}.
-func forge_cost() -> Dictionary:
-	return _forge.next_cost() if _forge != null else {}
+## Coût du prochain rang de l'arme du joueur `slot` : {"gold", "ferrite"}.
+func forge_cost(slot: int = 1) -> Dictionary:
+	var forge := _forge_for(slot)
+	return forge.next_cost() if forge != null else {}
 
 
-func buy_at_forge(action: String) -> String:
-	var reason := forge_refusal(action)
+## Achat à la forge du joueur `slot` (validé ici, payé avec SON portefeuille). Renvoie "" ou le motif du refus.
+func buy_at_forge(action: String, slot: int = 1) -> String:
+	var reason := forge_refusal(action, slot)
 	if reason != "":
 		return reason
-	_forge.purchase(action, forge_hero_id())
-	_apply_forge()
+	_forge_for(slot).purchase(action, forge_hero_id(slot))
+	_apply_forge(slot)
 	forge_changed.emit()
 	return ""
 
 
-func _apply_forge() -> void:
-	var hero := _heroes[0]
+## Pose les rangs de la forge `slot` sur le héros servi (solo : le premier héros inscrit, comme avant).
+func _apply_forge(slot: int = 1) -> void:
+	var hero: Node = forge_hero(slot) if not is_solo() else (_heroes[0] if not _heroes.is_empty() else null)
+	var forge := _forge_for(slot)
+	if hero == null or forge == null:
+		return
 	var hero_id := str(hero.get("hero_id"))
-	_forge.apply(hero.get("stat_block"), hero_id)
+	forge.apply(hero.get("stat_block"), hero_id)
 	if hero_id == "severe":
 		hero.call("sync_crescents")
 
 
 ## Prime de fin de vague du mode tranche (table `short_wave`), créditée directement.
+## Solo : joueur 1 ; coop / PVP : chaque joueur encore dans la partie (plan multijoueur E07), dans l'ordre des emplacements.
 func reward_short_wave(wave: int) -> void:
 	var currencies := GameData.get_domain("currencies")
 	if mode == "tranche" and phase == Phase.WAVE and DropTables.short_wave_rewarded(wave, currencies) \
-			and _forge != null:
-		grant(1, DropTables.roll(currencies, "short_wave", {"wave": wave}, null))
+			and _economy_on:
+		for slot in _reward_slots():
+			grant(slot, DropTables.roll(currencies, "short_wave", {"wave": wave}, null))
 
 
-## Crédit direct des gains d'un ennemi, d'un Élite ou d'un boss (sans butin au sol : tests, outils).
-func reward_forge(wave: int, elite: bool, boss := false) -> void:
-	grant(1, roll_drops("boss" if boss else ("elite" if elite else "normal"), wave))
+## Emplacements payés par une prime d'équipe : [1] en solo ; sinon ceux des héros inscrits, par ordre croissant.
+func _reward_slots() -> Array[int]:
+	if is_solo():
+		return [1]
+	var out: Array[int] = []
+	for h in _heroes:
+		if is_instance_valid(h) and not out.has(slot_of_hero(h)):
+			out.append(slot_of_hero(h))
+	out.sort()
+	return out
+
+
+## Crédit direct des gains d'un ennemi, d'un Élite ou d'un boss au joueur `slot` (sans butin au sol : tests, outils).
+func reward_forge(wave: int, elite: bool, boss := false, slot: int = 1) -> void:
+	grant(slot, roll_drops("boss" if boss else ("elite" if elite else "normal"), wave, "", slot))
 
 
 # --- Monnaies & matériaux (GDD n° 20 ; API décrite en tête de fichier) ---------------------------------
@@ -996,7 +1154,7 @@ func wallet(slot: int = 1) -> Wallet:
 
 ## Vrai si la partie distribue des ressources (modes avec forgeron).
 func economy_enabled() -> bool:
-	return _forge != null
+	return _economy_on
 
 
 ## Demande de dépense (règles 7 et 8, CA-02, CA-05) : validée par le serveur, tout ou rien.
@@ -1049,13 +1207,16 @@ func _transaction_refusal() -> String:
 
 func _economy_changed(slot: int) -> void:
 	wallet_changed.emit(slot)
-	if slot == 1 and _forge != null:
+	if _forges.has(slot):
 		forge_changed.emit()
 
 
 func _begin_economy() -> void:
 	_wallets = {}
-	_forge = RunForge.new(wallet(1)) if mode in ["complete", "tranche"] else null
+	_forges = {}
+	_economy_on = mode in ["complete", "tranche"]
+	if _economy_on:
+		_forges[1] = RunForge.new(wallet(1))
 	if not phase_changed.is_connected(_expire_wallets):
 		phase_changed.connect(_expire_wallets)
 
@@ -1064,7 +1225,10 @@ func _begin_economy() -> void:
 func _expire_wallets(new_phase: int) -> void:
 	if new_phase != Phase.OVER or not Rng.is_authority():
 		return
-	ProfileService.note_gold_earned(wallet(1).earned("gold"))
+	# Solo seulement (plan multijoueur E07) : en coop le profil n'enregistre rien, et l'or annoncé resterait en attente
+	# jusqu'à la partie solo suivante, qui le compterait à tort.
+	if is_solo():
+		ProfileService.note_gold_earned(wallet(1).earned("gold"))
 	for slot: int in _wallets:
 		(_wallets[slot] as Wallet).clear()
 		_economy_changed(slot)
@@ -1088,8 +1252,8 @@ func restore(data: Dictionary) -> void:
 	rerolls_used = int(data.get("rerolls_used", rerolls_used))
 	if data.has("mutators") and (data["mutators"] as Array) != mutators.ids:
 		_set_mutators(data["mutators"])   # reprise : les mutateurs sauvegardés, jamais un nouveau tirage
-	if _forge != null:
-		_forge.restore(data.get("forge", {}))
+	if _economy_on:
+		_forge_for(1).restore(data.get("forge", {}))
 		if not _heroes.is_empty() and is_instance_valid(_heroes[0]):
 			_apply_forge()
 		forge_changed.emit()

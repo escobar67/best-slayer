@@ -10,7 +10,8 @@ enum State { UNSEEDED, SEEDED, ENDED }
 const PREFIX := "BSRNG1"
 const FIXED_STREAMS: Array[String] = ["arena", "waves", "spawns", "enemy_ai", "boss", "mutators", "events", "combat", "rift"]
 ## `drops` : ressources lâchées par les ennemis (GDD Monnaies & matériaux), séparé de `loot` pour ne pas décaler les offres.
-const SLOTTED_STREAMS: Array[String] = ["loot", "loot_reroll", "uniques", "drops"]
+## `merchant` : étal du Marchand Louche propre à chaque joueur en coop (plan multijoueur E06b ; le solo garde `events`).
+const SLOTTED_STREAMS: Array[String] = ["loot", "loot_reroll", "uniques", "drops", "merchant"]
 const MAX_SLOT := 10
 
 static var _state: State = State.UNSEEDED

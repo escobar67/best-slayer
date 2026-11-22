@@ -103,6 +103,13 @@
 			"cauchemar": false
 		}
 	},
+	"pvp_respawn": {
+		"_doc": "PVP (GDD Gestion de partie F4) : délai de réapparition min(base + per_level × L + per_minute × t ; max) s, L = niveau du héros, t en minutes de partie (plan multijoueur E07 : valeurs sorties du code).",
+		"base": 6.0,
+		"per_level": 0.6,
+		"per_minute": 0.3,
+		"max": 30.0
+	},
 	"revive": {
 		"_doc": "Réanimation par un allié en coop (GDD Multijoueur PVE M3 à M5, F10) : un allié vivant reste à moins de radius m (au sol) de la stèle pendant min(time + time_growth × r ; time_max) s, r = réanimations déjà reçues par ce héros. Chaque coup reçu par le sauveteur (hors dégâts sur la durée) ajoute hit_pause s de pause ; sortir du rayon remet à zéro ; un seul sauveteur compte. Retour sur la stèle avec health × PV max et invuln s d'invulnérabilité. Pas de progression pendant phase_lock s après un changement de phase de boss (M5). marker_colors : couleur de joueur J1 à J4, blanc cassé, vert menthe désaturé, gris-bleu, corail clair (hors couleurs réservées et loin du violet de la Faille ; remplace la proposition L5 du GDD, relecture G1 du 2026-11-21).",
 		"time": 3.0,

@@ -372,7 +372,8 @@ d'événements d'apparition et de ramassage à diffuser. À mesurer dans CA-15.
 4. **Le serveur fait autorité** sur les dégâts, les apparitions, l'XP, le butin et les offres. (GDD, ADR-0006)
 5. **Pas de tir ami** : les zones d'effet ignorent les alliés. (GDD Combat R9)
 6. **Une forge par joueur** : chaque emplacement a sa forge (rangs, mutations) et son portefeuille, utilisables entre
-   les vagues par chaque joueur vivant. (proposition ; ⚠ code : forge refusée à plusieurs, voir A5)
+   les vagues par chaque joueur vivant. (code depuis le plan E06b, 2026-11-21 : `MatchServer.can_use_forge(slot)`,
+   `buy_at_forge(action, slot)` ; l'écran du Forgeron sert le joueur local, sans pause)
 7. **Difficulté et coop se multiplient** : `PV = PV_type × mult_vague × enemy_health_mult × H(N)`, dégâts
    `× enemy_damage_mult` (sans terme N), budget `× budget_mult × M(N)`, plafond `min(round(base × alive_mult × M(N)) ; 60)`.
    Les boss ne changent pas avec la difficulté (GDD). (proposition pour H(N) ; le reste est le code)
@@ -743,6 +744,14 @@ suivent B6.
 | P6 | Butin et or individuels : chaque joueur voit et ramasse son propre lot | GDD Monnaies R3, code |
 | P7 | **Or et probabilités de matériaux d'un ennemi ÷ `M(N)`** par joueur, comme l'XP, avec un **arrondi aléatoire** tiré dans `drops:<slot>` (F9) : en moyenne, chaque joueur reçoit exactement l'or du solo | proposition — corrige ⚠ A5 |
 | P8 | Récompense de Faille : par héros **vivant** à la fin de la vague de Faille ; proposé : aussi pour les héros en réapparition | données (`rift`), GDD Événements ; proposition |
+| P9 | **Série d'éliminations d'équipe** : toutes les éliminations de l'équipe nourrissent une seule série (écart ≤ 4 s, GDD Gestion F5) ; son bonus de dégâts (+1 % par tranche de 10, au plus +10 %) s'applique à **tous** les héros, vivants ou à terre | code (`MatchServer.register_kill`, `_apply_streak`) ; décision du 2026-11-21 (plan E07), prise faute de réponse, révisable par Juan David |
+| P10 | **Bilan de fin par joueur** : l'écran de fin coop affiche les éliminations et dégâts de l'équipe, puis ceux du joueur local (coup ou élimination crédité au héros source ; un piège ou une source inconnue ne compte que pour l'équipe) | code (plan E07 : `MatchServer.player_stats(slot)`) |
+
+> **Décision (2026-11-21, plan E07) — série d'éliminations** : on garde la **série d'équipe** du code actuel (P9) plutôt
+> qu'une série par joueur. Raisons : le bonus est petit (+10 % au plus) et collectif, il récompense le jeu groupé
+> (pilier coop) au lieu de pousser chacun à voler les éliminations, et il ne demande aucune donnée de plus. Une série
+> par joueur reste possible plus tard (compteur par emplacement dans `MatchServer`), si les tests avec des amis montrent
+> qu'un joueur porte toute la série.
 
 **Risque qu'un joueur traîne.**
 
@@ -985,13 +994,30 @@ et de `k`.
 - **Faille ouverte, puis un joueur meurt pendant la vague de Faille** : il reçoit la récompense à sa réapparition (P8,
   proposition).
 - **Deux Fantassins** : chacun ne voit que ses propres marques. Avec S4, l'autre arrache à 50 % (pas de double arrachage).
+  (code depuis le plan E07 pour la première phrase : un état de marques par Fantassin, `rust_mark_state.gd` ; S4 reste
+  une proposition)
 - **Joueur inactif (plus de 30 s sans entrée)** : il ne reçoit ni XP partagée ni XP fantôme ; il compte toujours dans N
   (sinon le groupe serait puni deux fois).
 - **Offres en attente à la fin de la partie** : perdues, comme en solo (GDD Objets R10).
 - **Rendements décroissants et malus** : une somme `S` négative (malédiction) reste linéaire (F12 ne touche que les
   bonus).
 - **Forge en coop** : chaque joueur vivant ouvre sa propre forge entre les vagues ; un joueur mort ne peut pas l'ouvrir ;
-  les rangs restent par joueur (règle commune 6).
+  les rangs restent par joueur (règle commune 6). Ni le Forgeron, ni le Marchand, ni le menu pause n'arrêtent la partie :
+  le héros reste vulnérable pendant qu'un écran est ouvert (code, plan E06a).
+- **Un joueur abandonne** (menu pause) : il quitte la partie seul ; sa stèle et ses offres en réserve disparaissent, son
+  héros est retiré et n'est plus compté dans N à la vague suivante (départ volontaire : pas de délai de grâce). Les
+  autres continuent ; s'il était le dernier joueur connecté, défaite « abandon » (code, plan E06b ; GDD Gestion R11).
+  Le départ de l'hôte (fin propre pour tous, Q7) relève du réseau (E27).
+- **Deux joueurs au même point d'intérêt** (Autel, Marchand, Faille) : c'est la trame du héros qui appuie sur Interagir
+  (bit `INTERACT`) qui déclenche, pour son emplacement ; l'allié n'est engagé à rien. Deux appuis au même tick sont
+  traités par emplacement croissant : la Faille est ouverte par le plus petit (code, plan E06b).
+- **Marchand Louche en coop** : chaque joueur a **son propre étal**, tiré pour son héros (flux `merchant:<emplacement>`),
+  payé par son portefeuille ; acheter ne retire rien à l'étal d'un allié (règle anti-sabotage du concept : on ne vole pas
+  un objet à un coéquipier). L'étal se ferme si le héros s'éloigne ou tombe, et le serveur refuse un achat de loin.
+  Le solo garde son étal unique tiré dans `events` (code, plan E06b, relecture G1).
+- **Menu ouvert en coop** (pause, Forgeron, Marchand) : le jeu continue mais le héros local ne reçoit **aucune commande**
+  tant que le menu est ouvert (ni déplacement, ni attaque, ni Interagir) ; le Forgeron se ferme au début de la vague ou
+  à la mort du héros (code, plan E06a, relecture G1). La bande d'offres, elle, laisse jouer (règle 9 des augments).
 - **Cauchemar en coop, toute l'équipe morte sauf un** : les morts ne reviennent que relevés (M7) ; si le dernier tombe,
   défaite à la fin du tick.
 

@@ -5,12 +5,19 @@ extends CanvasLayer
 ## Les options sont gardées dans user://settings.cfg.
 ## Tutoriel (`tutorial_mode`, 2026-11-15) : Reprendre · Retour à l'accueil (avec confirmation) · Options ; ni
 ## suspension, ni abandon, ni retour au hub.
+## Coop (plan multijoueur E06a ; GDD Multijoueur PVE, règle commune 2) : le menu s'affiche PAR-DESSUS le jeu, qui
+## continue (la pause passe par `MatchServer.set_paused`, refusé hors solo) ; seule la souris est libérée. Abandonner
+## fait quitter la partie au seul joueur local (`MatchServer.abandon(slot)`), qui retourne au hub ; les autres
+## continuent (défaite seulement s'il était le dernier joueur connecté).
 
 const BuildInfo := preload("res://src/core/build_info.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const OptionsMenu := preload("res://src/ui/options_menu.gd")
 
 const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
+const LocalInput := preload("res://src/gameplay/player/local_input.gd")
+const HUB_SCENE := "res://src/levels/hub/hub.tscn"
+const HOME_SCENE := "res://src/ui/main_menu.tscn"
 
 var wave_manager: Node
 var _root: Control
@@ -25,6 +32,16 @@ var tutorial_mode := false
 ## Boutons propres à une partie (masqués dans le tutoriel) et bouton « Retour à l'accueil » (tutoriel seulement).
 var _match_buttons: Array[Button] = []
 var _home_button: Button
+## Rappel « la partie continue » sous le titre (coop seulement).
+var _coop_note: Label
+## Avertissement de la confirmation d'abandon (défaite en solo, départ du seul joueur local en coop).
+var _abandon_warning: Label
+## Lecteur d'entrées du héros local retenu tant que le menu est ouvert (coop : le jeu continue derrière, le héros ne
+## doit recevoir aucune commande ; relecture G1).
+var _held_input: Node
+## Changement de scène (retour au hub, à l'accueil). Les tests le remplacent pour ne jamais quitter la scène de test ;
+## invalide = `change_scene_to_file`.
+var change_scene: Callable = Callable()
 
 
 func _ready() -> void:
@@ -60,10 +77,16 @@ func open() -> void:
 	var can := wave_manager != null and bool(wave_manager.call("can_suspend"))
 	_suspend_button.disabled = not can
 	_suspend_button.text = tr("pause.suspend") if can else tr("pause.suspend_later")
+	if not can and not _is_solo():
+		_suspend_button.text = tr("pause.suspend_coop")
 	for b in _match_buttons:
 		b.visible = not tutorial_mode
-	_paused_by_me = true
-	get_tree().paused = true
+	_coop_note.visible = not _is_solo()
+	_abandon_warning.text = tr("pause.abandon_warning") if _is_solo() else tr("pause.abandon_warning_coop")
+	_set_paused(true)
+	_paused_by_me = get_tree().paused
+	if _held_input == null:
+		_held_input = LocalInput.hold(Feedback.local_hero_near(self))
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
@@ -71,9 +94,40 @@ func close() -> void:
 	_open = false
 	_root.visible = false
 	if _paused_by_me:
-		get_tree().paused = false
+		_set_paused(false)
 	_paused_by_me = false
+	LocalInput.release(_held_input)
+	_held_input = null
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Quitte la partie vers `path` (hub ou accueil), par `change_scene` s'il est fourni.
+func _go(path: String) -> void:
+	if change_scene.is_valid():
+		change_scene.call(path)
+	else:
+		get_tree().change_scene_to_file(path)
+
+
+## Serveur de la partie (null hors arène : tutoriel, scènes de test).
+func _server() -> Node:
+	var server: Variant = wave_manager.get("server") if wave_manager != null else null
+	return server as Node if is_instance_valid(server) else null
+
+
+## Vrai hors coop / PVP (sans serveur : tutoriel, scènes de test → solo).
+func _is_solo() -> bool:
+	var server := _server()
+	return server == null or not server.has_method("is_solo") or bool(server.call("is_solo"))
+
+
+## Pause de la simulation : par le serveur (ADR-0011 ; ignorée hors solo), directe sans serveur (tutoriel).
+func _set_paused(on: bool) -> void:
+	var server := _server()
+	if server != null and server.has_method("set_paused"):
+		server.call("set_paused", on)
+	else:
+		get_tree().paused = on
 
 
 func _show(panel: Control) -> void:
@@ -98,6 +152,13 @@ func _build() -> void:
 	var stack := VBoxContainer.new()
 	plate.add_child(stack)
 	_main = _panel(stack, tr("pause.title"))
+	_coop_note = Label.new()
+	_coop_note.name = "CoopNote"
+	_coop_note.text = tr("pause.coop_running")
+	_coop_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_coop_note.add_theme_font_size_override("font_size", 22)
+	_coop_note.visible = false
+	_main.add_child(_coop_note)
 	_button(_main, tr("pause.resume"), close)
 	_suspend_button = Button.new()
 	_suspend_button.custom_minimum_size = Vector2(420, 52)
@@ -115,8 +176,8 @@ func _build() -> void:
 				close()
 			else:
 				_abandon()
-			get_tree().paused = false
-			get_tree().change_scene_to_file("res://src/ui/main_menu.tscn")))
+			_set_paused(false)
+			_go(HOME_SCENE)))
 	_button(_main, tr("pause.options"), func() -> void: _show(_options))
 	# Build alpha : « Signaler un bug » (alpha.json, version en paramètre) ; absent si l'URL est vide
 	var bug_url := BuildInfo.bug_url(BuildInfo.load_info(), GameData.data_version)
@@ -129,8 +190,8 @@ func _build() -> void:
 				tr("pause.hub_yes"), tr("pause.abandon_no"))
 		d.connect("confirmed", func() -> void:
 			_abandon()
-			get_tree().paused = false
-			get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn"))))
+			_set_paused(false)
+			_go(HUB_SCENE))))
 	_match_buttons.append(_button(_main, tr("pause.quit"), func() -> void: get_tree().quit()))
 	_options = OptionsMenu.new()
 	stack.add_child(_options)
@@ -140,7 +201,8 @@ func _build() -> void:
 	warn.text = tr("pause.abandon_warning")
 	warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_confirm.add_child(warn)
-	_button(_confirm, tr("pause.abandon_yes"), _abandon)
+	_abandon_warning = warn
+	_button(_confirm, tr("pause.abandon_yes"), _abandon_and_leave)
 	_button(_confirm, tr("pause.abandon_no"), func() -> void: _show(_main))
 
 
@@ -174,7 +236,18 @@ func _abandon() -> void:
 		wave_manager.call("abandon")
 
 
+## « Abandonner » confirmé. Solo : défaite (l'écran de fin s'affiche). Coop : le joueur local a quitté la partie, qui
+## continue sans lui ; il retourne au hub (sauf s'il était le dernier : défaite et écran de fin, comme en solo).
+func _abandon_and_leave() -> void:
+	var solo := _is_solo()
+	_abandon()
+	if solo or (wave_manager != null and bool(wave_manager.get("game_over"))):
+		return
+	_set_paused(false)
+	_go(HUB_SCENE)
+
+
 func _suspend() -> void:
 	if wave_manager and bool(wave_manager.call("suspend")):
-		get_tree().paused = false
-		get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")
+		_set_paused(false)
+		_go(HUB_SCENE)

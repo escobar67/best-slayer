@@ -47,9 +47,11 @@ static func coop_respawn_seconds(minutes: float, base := 5.0, per_minute := 0.5,
 	return minf(base + per_minute * maxf(minutes, 0.0), cap)
 
 
-## F4 : délai PVP, en secondes (niveau, t en minutes).
-static func pvp_respawn_seconds(level: int, minutes: float) -> float:
-	return minf(6.0 + 0.6 * float(level) + 0.3 * minutes, 30.0)
+## F4 : délai PVP, en secondes (niveau, t en minutes) : min(base + per_level × L + per_minute × t ; cap). Les valeurs
+## du jeu viennent de `arena_waves.json > pvp_respawn` (MatchServer.respawn_seconds) ; les défauts sont ceux du GDD.
+static func pvp_respawn_seconds(level: int, minutes: float, base := 6.0, per_level := 0.6, per_minute := 0.3,
+		cap := 30.0) -> float:
+	return minf(base + per_level * float(level) + per_minute * minutes, cap)
 
 
 ## F5 : la série monte si l'écart avec l'élimination précédente est ≤ 4 s, sinon elle repart à 1.
