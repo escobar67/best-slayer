@@ -805,6 +805,10 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-22 (Claude, branche `claude/2026-11-22-graphismes-impacts-lumiere`) : **graphismes** — impacts des coups des
+  héros (flash, entaille, onde, lumière brève) et lumière / post-traitement de l'arène avec réglage de qualité
+  (bas / moyen / haut). Fichiers : `src/vfx/`, `assets/shaders/`, `src/levels/arena/arena_look.gd`, `src/core/feedback_service.gd`,
+  `assets/data/feedback.json`, `assets/data/rendering.json`. Ne pas reprendre ailleurs.
 - 2026-11-20 (Claude) : refonte 3D des héros (Fantassin à installer, coiffure de Demain-9) — chantier de Claude, ne pas
   reprendre ailleurs. Fichiers : `assets/models/characters/`, `tools/blender/heros_splash/`, `.scratch/refonte-splash/` (PC).
 - À reprendre plus tard (hors périmètre du build alpha du 2026-11-16) : **typographie** et **tutoriel**.
