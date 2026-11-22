@@ -386,6 +386,11 @@ Objectifs PVP (23) — provisoires.
 
 ## Visual/Audio Requirements
 
+**Effets par héros (décision de Juan David, 2026-11-22)** : chaque héros a son propre langage d'effets ; plus aucun
+cercle ni éclair générique au sol pour leurs attaques (réservés aux télégraphes ennemis). Fantassin (fait) : énergie
+turquoise, acier blanc, ferraille rouillée, coupes nettes (`src/vfx/fantassin_fx.gd`, `heroes/fantassin.json` > `vfx`).
+Demain-9 passe en **blanc argenté** (n'est plus confondue avec le violet de Brèche). Sévère, Brèche, Demain-9 : à refaire.
+
 - Marques de Rouille : 1 à 3 éclats orange sur l'ennemi, visibles de loin ; son « clic » métallique à chaque marque.
 - Arrachement : étincelles orange qui volent vers la lame, son de métal arraché ; éclat à 3 marques bien plus fort.
 - Ultime : bref saut, flash, 8 traînées orange ; voix ou cri sarcastique du héros.

@@ -5,7 +5,7 @@ const COLORS := {
 	"fantassin": Color(0.25, 0.95, 0.85),
 	"breche": Color(0.70, 0.39, 1.0),
 	"severe": Color(1.0, 0.36, 0.15),
-	"demain_9": Color(0.72, 0.46, 1.0),
+	"demain_9": Color(0.86, 0.9, 0.97),   # blanc argenté (choix de Juan David, 2026-11-22 : ne plus confondre avec le violet de Brèche)
 }
 const GameData := preload("res://src/core/game_data.gd")
 const MODELS := {
