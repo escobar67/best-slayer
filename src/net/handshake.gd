@@ -9,7 +9,8 @@ extends RefCounted
 ## encodé par `var_to_bytes` (jamais d'objet : `bytes_to_var` sans objets, `allow_object_decoding` reste faux) :
 ##   data_version (int), content_hash (String), gen_version (int), version_id (String, BuildInfo), transport (String),
 ##   hero_id (String, héros choisi par l'invité ; l'hôte le valide), et pour une reconnexion rejoin_slot (int) +
-##   rejoin_secret (PackedByteArray, 16 octets).
+##   rejoin_secret (PackedByteArray, 16 octets) + rejoin_cold (bool, vrai si le jeu de l'invité a redémarré : il n'a
+##   plus l'arène et doit la recharger avant de reprendre sa place).
 ## Réponse de l'hôte : 2 octets de protocole, 1 octet accepté (1) ou refusé (0), puis un dictionnaire
 ##   {code, guest, host} pour un refus (motif + valeurs de l'invité et de l'hôte), {slot, secret} pour une acceptation.
 ## Ordre des vérifications : protocole, data_version, content_hash, gen_version, version du jeu (version_id).
@@ -25,7 +26,9 @@ const ArenaLayout := preload("res://src/levels/arena/arena_layout.gd")
 
 ## Version du protocole réseau : à incrémenter dès qu'un message (bonjour, RPC, codec) change de format.
 ## 2 (2026-11-22, E22 à E26) : salon (héros, prêt, mode, difficulté), événement E_TEAM, reconnexion.
-const PROTOCOL_VERSION := 2
+## 3 (2026-11-22) : retour après un redémarrage du jeu (`rejoin_cold`), marques de Rouille de l'invité, mutateurs et
+## état du héros dans « go ».
+const PROTOCOL_VERSION := 3
 ## Taille au plus d'un bonjour ou d'une réponse (octets) : au-delà, message illisible (protection de l'hôte).
 const MAX_BYTES := 1024
 ## Taille d'un secret de reconnexion (octets).
@@ -38,6 +41,9 @@ const CODE_MALFORMED := "malformed"
 const CODE_FULL := "full"
 const CODE_IN_PROGRESS := "in_progress"
 const CODE_BAD_REJOIN := "bad_rejoin"
+## Retour après un redémarrage avec le bon secret, mais la place est encore tenue par l'ancienne liaison (l'hôte n'a pas
+## encore vu la coupure) : l'invité garde son billet et réessaie.
+const CODE_REJOIN_BUSY := "rejoin_busy"
 
 
 ## Versions de CE poste (bonjour de l'invité, référence de l'hôte). `hero_id` : héros choisi (vide côté hôte).
@@ -58,6 +64,7 @@ static func encode_hello(info: Dictionary) -> PackedByteArray:
 	if info.has("rejoin_slot"):
 		body["rejoin_slot"] = int(info["rejoin_slot"])
 		body["rejoin_secret"] = info.get("rejoin_secret", PackedByteArray())
+		body["rejoin_cold"] = bool(info.get("rejoin_cold", false))
 	return _with_header(int(info.get("protocol", PROTOCOL_VERSION)), -1, body)
 
 

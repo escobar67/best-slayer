@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-22 soir (Claude, conversation multijoueur, branche `claude/2026-11-22-coop-finitions`) : **coop finie, alpha
+  0.2.0 build 2** (données v40 après fusion de #69, protocole réseau 3). **Exe Windows lancé et testé sous Wine** (`tools/release/wine_run.sh`
+  : accueil, salon, partie ; hôte ou invité Windows contre Linux, et Windows contre Windows : 33-34 empreintes
+  identiques, 0 différente). **Contour à la couleur du joueur** (L5, CA-14 : `src/core/player_outline.gd`, stencil,
+  `arena_waves.json > player_outline`, captures `coop-contours-*-2026-11-22.png`). **Retour d'un invité après un
+  plantage** (`src/net/rejoin_ticket.gd`, billet `user://net/rejoin.json`, rechargement de l'arène, état du héros,
+  gains comptés une seule fois : `ProfileService.launch_leftover / resume_multi`), vérifié avec de vrais processus
+  (`tools/net/rejoin_after_crash.py 15 10` : 29 / 0). **Marques de Rouille de l'invité** (`src/net/mark_mirror.gd`) et
+  **mutateurs chez l'invité** (`MatchServer.adopt_mutators` ; avant, Nuit Néon tout éclairée et sans bandeau chez lui).
+  Relecture indépendante : 1 bloquant (attente de l'image du monde abandonnée à la première image), 2 élevés
+  (expulsion forcée d'une liaison, comptage des gains non testé) et 10 moyens traités. Suite complète 1 846 / 1 846
+  après fusion de main (#69). Zips dans `build/` (SHA-256 dans `design/multijoueur/deploiement.md`). Reste :
+  vrai Windows (D3D12, pare-feu, SmartScreen), UPnP et Tailscale réels, page itch.io (Juan David).
 - 2026-11-22 nuit (Claude, branche `claude/2026-11-22-vfx-severe`) : **effets de Sévère, Brèche et Demain-9 refaits**
   (« le résultat me plaît, continue avec les autres personnages »). Un module par héros : `src/vfx/severe_fx.gd`
   (flammes `fx_flame_tongue`, sol roussi `fx_cinders`, braises en particules GPU, fumée), `src/vfx/breche_fx.gd`

@@ -137,12 +137,13 @@ func test_forced_return_message_is_shown_on_arrival() -> void:
 
 func test_every_refusal_and_notice_has_a_french_text() -> void:
 	for code in ["protocol", "data_version", "content_hash", "gen_version", "game_version", "malformed", "full",
-			"in_progress", "bad_rejoin"]:
+			"in_progress", "bad_rejoin", "rejoin_busy"]:
 		var text := NetLobbyPanel.refusal_text(code, "1", "2", tr)
 		assert_bool(text.begins_with("net.")).override_failure_message("net.refuse.%s sans traduction" % code).is_false()
 	for code in ["host_left", "ready_timeout", "start_timeout", "bad_setup", "connect_failed", "connect_timeout",
-			"auth_failed"]:
+			"auth_failed", "rejoin_wait"]:
 		assert_bool(NetLobbyPanel.notice_text({"code": code}, tr).begins_with("net.")).override_failure_message(code).is_false()
+	assert_bool(tr("net.fail.rejoin_wait").begins_with("net.")).is_false()   # échec de connexion d'un retour
 	assert_str(NetLobbyPanel.notice_text({"code": "match_over", "args": ["won"]}, tr)).contains(tr("net.result.won"))
 	# Hôte parti en pleine partie (E27) : bilan du joueur et gains de méta gardés
 	var left := NetLobbyPanel.notice_text({"code": "host_left", "args": [4, 33, 7]}, tr)

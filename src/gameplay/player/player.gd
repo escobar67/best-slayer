@@ -11,6 +11,7 @@ const GameData := preload("res://src/core/game_data.gd")
 const Fx := preload("res://src/core/fx.gd")
 const HeroMovement := preload("res://src/gameplay/player/hero_movement.gd")
 const RustMarksScript := preload("res://src/gameplay/player/rust_marks.gd")
+const PlayerOutline := preload("res://src/core/player_outline.gd")
 const Rng := preload("res://src/core/rng.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const StatFormulas := preload("res://src/gameplay/stats/stat_formulas.gd")
@@ -2488,17 +2489,11 @@ func _load_hero() -> void:
 ## « RustMarks » pour le joueur 1 (et hors partie), « RustMarks<emplacement> » pour les autres ; seules celles du héros
 ## local sont affichées. Deux Fantassins sur le même ennemi gardent ainsi chacun leurs marques.
 func _rust_label(enemy: Node3D, create: bool) -> Label3D:
-	var node_name := "RustMarks" if slot <= 1 else "RustMarks%d" % slot
+	var node_name: String = RustMarksScript.node_name_for(slot)
 	var label := enemy.get_node_or_null(node_name) as Label3D
 	if label == null and create:
-		label = RustMarksScript.new()
-		label.name = node_name
-		label.set("owner_slot", slot)
-		label.set("shown", is_local)
-		label.set("duration", float(hero.get("passive", {}).get("mark_duration", 4.0)))
-		var bar := enemy.get_node_or_null("HealthBar3D") as Node3D
-		label.position = Vector3(0.0, (bar.position.y if bar else 2.0) + 0.2, 0.0)
-		enemy.add_child(label)
+		label = RustMarksScript.attach(enemy, node_name, slot, is_local,
+			float(hero.get("passive", {}).get("mark_duration", 4.0)))
 	return label
 
 
@@ -2723,6 +2718,14 @@ func respawn(at: Vector3, invulnerability: float, health_ratio := 1.0) -> void:
 	Fx.ring(get_parent(), global_position, 3.0, Color(0.6, 0.9, 1.0, 0.9))
 	Fx.pillar(get_parent(), global_position, Color(0.6, 0.9, 1.0), 1.4, 9.0, 0.7)
 	respawned.emit()
+
+
+# --- Coop : couleur du joueur ------------------------------------------------------------------------
+
+## Contour de ce héros à la couleur de son joueur (GDD Multijoueur PVE L5, CA-14) sur les matériaux de son modèle
+## (ni auras ni effets) ; `thickness` en mètres, 0 l'enlève. Posé par le HUD des alliés en coop (`hud_allies.gd`).
+func set_player_outline(color: Color, thickness: float) -> void:
+	PlayerOutline.apply(_model_mats, color, thickness)
 
 
 # --- Suspension -------------------------------------------------------------------------------------

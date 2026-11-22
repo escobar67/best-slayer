@@ -8,6 +8,9 @@
 # chaque poste écrit dans son profil (user://logs/net_host_*.log, net_guest_*.log, aussi en release) : pair connecté,
 # empreintes d'état identiques chez l'invité, ennemis tués et vus.
 # Usage : python3 tools/release/smoke_net_release.py build/BestSlayer.x86_64 [secondes de partie, 40 par défaut]
+#           [--guest=<autre binaire>]   invité lancé avec un autre binaire que l'hôte (Linux ↔ Windows sous Wine :
+#                                       tools/release/wine_run.sh tient lieu de binaire, voir son en-tête)
+#           [--startup=<s>]             attente avant de lancer l'invité (3 s ; 15 s si l'hôte tourne sous Wine)
 # Affiche le trafic par tranche de 5 s, puis « OK : … » (code 0) ou « ÉCHEC : motif » (code 1).
 import json
 import os
@@ -32,6 +35,9 @@ ERROR_PATTERNS = re.compile(r"SCRIPT ERROR|Parse Error|USER ERROR|ERROR: .*(load
 
 def launch(binary, work, name, args):
     env = dict(os.environ)
+    # Exe Windows sous Wine (tools/release/wine_run.sh) : son préfixe modèle reste dans le VRAI dossier personnel (sinon
+    # recréé à chaque poste, ~700 Mo et une minute), HOME étant remplacé ci-dessous par le profil du poste.
+    env.setdefault("WINE_TEMPLATE", os.path.join(os.environ.get("HOME", "/tmp"), ".cache", "bs-wine-template"))
     for key, sub in (("HOME", "home"), ("XDG_DATA_HOME", "data"), ("XDG_CONFIG_HOME", "cfg"), ("XDG_CACHE_HOME", "cache")):
         env[key] = os.path.join(work, name, sub)
         os.makedirs(env[key], exist_ok=True)
@@ -78,14 +84,27 @@ def net_journal(work, name):
 
 
 def main():
-    if len(sys.argv) < 2:
-        print("usage : smoke_net_release.py <binaire exporté> [secondes]")
+    options = [a for a in sys.argv[1:] if a.startswith("--")]
+    positional = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if not positional:
+        print("usage : smoke_net_release.py <binaire exporté> [secondes] [--guest=<binaire de l'invité>]")
         return 2
-    binary = os.path.abspath(sys.argv[1])
-    seconds = float(sys.argv[2]) if len(sys.argv) > 2 else 40.0
-    if not os.access(binary, os.X_OK):
-        print("ÉCHEC : binaire introuvable ou non exécutable : " + binary)
-        return 1
+    binary = os.path.abspath(positional[0])
+    seconds = float(positional[1]) if len(positional) > 1 else 40.0
+    guest_binary = binary
+    startup_s = STARTUP_S
+    for opt in options:
+        if opt.startswith("--guest="):
+            guest_binary = os.path.abspath(opt[len("--guest="):])
+        elif opt.startswith("--startup="):   # hôte sous Wine : il met plus longtemps à écouter (15 s suffisent)
+            startup_s = float(opt[len("--startup="):])
+        else:
+            print("Option inconnue : " + opt)
+            return 2
+    for b in {binary, guest_binary}:
+        if not os.access(b, os.X_OK):
+            print("ÉCHEC : binaire introuvable ou non exécutable : " + b)
+            return 1
     work = tempfile.mkdtemp(prefix="bs-release-net-")
     host_port = random.randint(26000, 27999)
     relay = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -93,13 +112,13 @@ def main():
     relay_port = relay.getsockname()[1]
     upstream = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     upstream.bind(("127.0.0.1", 0))
-    print("Contrôle réseau du build release : %s, hôte sur %d, invité par le relais %d, journaux dans %s"
-          % (os.path.basename(binary), host_port, relay_port, work))
+    print("Contrôle réseau du build release : hôte %s sur %d, invité %s par le relais %d, journaux dans %s"
+          % (os.path.basename(binary), host_port, os.path.basename(guest_binary), relay_port, work))
 
     host, host_log = launch(binary, work, "host", ["--net=host:%d" % host_port, "--expect=1", "--bot",
                                                    "--mode=tranche", "--hero=fantassin"])
-    time.sleep(STARTUP_S)
-    guest, guest_log = launch(binary, work, "guest", ["--net=join:127.0.0.1:%d" % relay_port, "--bot", "--hero=breche"])
+    time.sleep(startup_s)
+    guest, guest_log = launch(guest_binary, work, "guest", ["--net=join:127.0.0.1:%d" % relay_port, "--bot", "--hero=breche"])
     guest_addr = None
     per_s = []  # [paquets montants, octets montants, paquets descendants, octets descendants] par seconde
     start = time.monotonic()

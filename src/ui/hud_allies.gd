@@ -69,6 +69,7 @@ func refresh() -> void:
 		if is_instance_valid(h):
 			heroes.append({"slot": int(h.get("slot")), "hero_id": str(h.get("hero_id")), "hp": float(h.get("health")),
 				"hp_max": float(h.get("max_health")), "absent": h.get("net_absent") == true})
+			_outline(h)
 			if int(h.get("slot")) != local_slot:
 				_tag(h as Node3D)
 	var team: Dictionary = server.call("team_info") if server.has_method("team_info") else {}
@@ -162,6 +163,18 @@ func _fill(card: Dictionary, row: Dictionary) -> void:
 	(card["state"] as Label).visible = state != ""
 	_set_text(card["state"], state)
 	(card["root"] as Control).modulate.a = 0.75 if bool(row["down"]) else 1.0
+
+
+## Contour du héros `hero` à la couleur de son joueur (L5, CA-14), le sien compris ; posé une fois par emplacement
+## (`arena_waves.json > player_outline.thickness`, 0 = aucun contour).
+func _outline(hero: Node) -> void:
+	var slot := int(hero.get("slot"))
+	if not hero.has_method("set_player_outline") or int(hero.get_meta(&"outline_slot", 0)) == slot:
+		return
+	hero.set_meta(&"outline_slot", slot)
+	var waves: Dictionary = GameData.get_domain("arena_waves")
+	var cfg: Dictionary = waves.get("player_outline", {}) if waves.get("player_outline") is Dictionary else {}
+	hero.call("set_player_outline", PlayerColors.of(slot, waves), float(cfg.get("thickness", 0.0)))
 
 
 ## Nom de l'allié au-dessus de son héros, à sa couleur (posé une fois).

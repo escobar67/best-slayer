@@ -4,7 +4,10 @@
 > partie de `main` à `f819056`). Elle met en œuvre l'étape E29 du plan (`plan-de-realisation.md`, J3) et son protocole
 > de test (section 5.3). **Aucune décision de jeu n'est prise ici.**
 >
-> **État au 2026-11-22** : la version **0.2.0 build 1** (données v36) est construite et vérifiée dans la VM de Claude.
+> **État au 2026-11-22 (soir)** : la version **0.2.0 build 2** (données v40, protocole réseau 3) est construite et
+> vérifiée dans la VM de Claude, **exe Windows compris** (lancé sous Wine, § 1 bis). Elle remplace la build 1 : contours
+> à la couleur du joueur, retour d'un invité après un plantage, marques de Rouille et mutateurs chez l'invité. Une
+> build 1 et une build 2 ne peuvent pas jouer ensemble (« Refusé : version du jeu différente »).
 > La GitHub Release et la page itch.io restent **à faire par Juan David**. La session de Claude n'a pas le droit de
 > créer une release : GitHub répond « Creating, editing, or deleting releases is not permitted for this session type »
 > (HTTP 403). itch.io n'est pas joignable depuis la VM.
@@ -13,16 +16,16 @@
 
 | Fichier (dans `build/`, ignoré par Git) | Taille | SHA-256 |
 |---|---|---|
-| `BestSlayer-alpha-0.2.0-b1-windows.zip` (exe Windows 64 bits, pck intégré, `README-testeurs.txt` en CRLF) | 163 200 296 o (exe : 404 Mo) | `932047de419cef9ea9015b39a7de4b4e68df20c64ddb6154671cf2137933424b` |
-| `BestSlayer-alpha-0.2.0-b1-linux.zip` (même jeu, Linux x86_64) | 153 236 558 o | `db15bcaaf1da11cee4b239cdb05ef39075348fc5b82a6ec8f9b0a5a1944959d7` |
+| `BestSlayer-alpha-0.2.0-b2-windows.zip` (exe Windows 64 bits, pck intégré, `README-testeurs.txt` en CRLF) | 163 252 241 o (exe : 404 Mo) | `0688bdf81bacb13a7ce9f0ffa915596dd99faff6fdae57c5dccc17727c0b230e` |
+| `BestSlayer-alpha-0.2.0-b2-linux.zip` (même jeu, Linux x86_64) | 153 288 059 o | `215a357ccf8d2ec2c826ec08b22290de642c429641abd13551766b25db8c70fa` |
 | `SHA256SUMS.txt`, `notes-github.md` (texte de la release) | — | — |
 
 Chaque construction change les dates internes du zip, donc son SHA-256 change aussi : les empreintes ci-dessus sont
-celles du build vérifié le 2026-11-22 à 14 h 09. Avant d'envoyer un zip, comparez-le à `build/SHA256SUMS.txt` :
+celles du build vérifié le 2026-11-22 à 17 h 23. Avant d'envoyer un zip, comparez-le à `build/SHA256SUMS.txt` :
 `publish_itch.sh` le fait tout seul.
 
 Ce qui a été vérifié avant publication (`tools/release/build_alpha.sh --verif`) :
-- **Exports sans erreur** des presets « Windows Desktop » et « Linux ». L'exe porte la version 0.2.0.1 et le nom
+- **Exports sans erreur** des presets « Windows Desktop » et « Linux ». L'exe porte la version 0.2.0.2 et le nom
   « Best Slayer (alpha testeurs) » (Propriétés > Détails).
 - **Contenu du pck** (`tools/release/check_pck.py`) : présents, le manifeste et les 24 fichiers de données (dont
   `net.json` et `alpha.json`, identiques au dépôt), `fr.po` et les 24 scripts de `src/net/`. Absents : `tests/`,
@@ -40,8 +43,38 @@ Ce qui a été vérifié avant publication (`tools/release/build_alpha.sh --veri
   trafic de partie reste stable (≈ 70 paquets/s montants, ≈ 50 descendants). Le journal réseau de chaque profil donne
   33 empreintes identiques et 0 différente, et 19 éliminations. Ce journal, `user://logs/net_host_…` ou
   `net_guest_…`, est aussi écrit en release.
-- **Non vérifié ici** : le lancement de l'exe sous Windows (pas de Windows dans la VM), l'UPnP d'une vraie box,
-  Tailscale et le pare-feu Windows. Le premier vrai test est la séance « connexion seule » (§ 6).
+- **Retour après un plantage, vrais processus** (`tools/net/rejoin_after_crash.py 15 10`) : l'invité est tué
+  (SIGKILL) en pleine partie, relancé 10 s après que l'hôte a vu la coupure, avec le même profil. Il reprend
+  l'emplacement 2 avec son héros (Brèche, même relancé avec un autre héros au menu), recharge l'arène et joue :
+  29 empreintes identiques sur 29, aucune erreur de script.
+- **Non vérifié ici** : l'exe sous un VRAI Windows (seulement sous Wine, § 1 bis), l'UPnP d'une vraie box, Tailscale
+  et le pare-feu Windows. Le premier vrai test est la séance « connexion seule » (§ 7).
+
+## 1 bis. L'exe Windows contrôlé sous Wine (2026-11-22)
+
+La VM de Claude n'a pas de Windows : l'exe exporté y est lancé sous **Wine 9.0** (paquet `wine64` d'Ubuntu), par
+`tools/release/wine_run.sh`, qui s'utilise comme un binaire.
+
+| Contrôle | Résultat |
+|---|---|
+| `tools/release/wine_run.sh --headless --version` | `4.7.2.stable.official.ed1daf0bf` |
+| Avec écran (Xvfb, rendu OpenGL logiciel) : accueil, salon « Coop en ligne : hôte », partie lancée | Captures `production/qa/evidence/windows-wine-menu-2026-11-22.png`, `windows-wine-salon-hote-2026-11-22.png`, `windows-wine-partie-2026-11-22.png` |
+| Réseau : hôte Windows, invité Linux (`smoke_net_release.py tools/release/wine_run.sh 45 --guest=build/BestSlayer.x86_64 --startup=15`) | OK : 34 empreintes identiques, 0 différente |
+| Réseau : hôte Linux, invité Windows (`smoke_net_release.py build/BestSlayer.x86_64 45 --guest=tools/release/wine_run.sh`) | OK : 34 / 0 |
+| Réseau : hôte et invité Windows (`smoke_net_release.py tools/release/wine_run.sh 45 --startup=15`) | OK : 33 / 0 (et 51 / 0 sur 60 s avec la build 1) |
+
+Trois réglages de `wine_run.sh`, chacun pour un problème constaté :
+- **Environnement vidé** (`env -i`) : avec l'environnement complet de la session, Wine 9.0 s'arrête avant le jeu
+  (« free(): invalid pointer » dans `ntdll.so`).
+- **`dinput8` désactivé** (`WINEDLLOVERRIDES=dinput8=d`) : au démarrage, le moteur officiel 4.7.2 modifie la table
+  d'imports de `dinput8.dll` ; le second `VirtualProtect` (ancien droit NULL) lève une violation d'accès sous Wine 9.0,
+  là où Windows renvoie une simple erreur. Conséquence sous Wine seulement : pas de manette DirectInput.
+- **Un préfixe Wine par profil**, recopié en liens durs d'un modèle : `user://` est dans le préfixe
+  (`AppData/Roaming/Godot/app_userdata/BestSlayer`), donc deux postes ont deux profils.
+
+Ce que Wine ne prouve pas : le rendu D3D12 par défaut sous Windows (ici OpenGL logiciel), le pare-feu, SmartScreen,
+l'UPnP. Le Forward+ du jeu a été vérifié à part sous Vulkan logiciel (capture
+`production/qa/evidence/coop-contours-forward-2026-11-22.png`).
 
 ## 2. Les voies gratuites comparées
 
@@ -90,25 +123,25 @@ ITCH_USER=<utilisateur> tools/release/publish_itch.sh
 ```
 
 Le script télécharge butler depuis le site officiel (`broth.itch.zone`), puis envoie
-`build/BestSlayer-alpha-0.2.0-b1-windows.zip` vers `<utilisateur>/best-slayer:windows-alpha` avec la version
-`0.2.0-b1`. Ensuite, ouvrez `https://<utilisateur>.itch.io/best-slayer` dans une fenêtre privée, saisissez le mot de
-passe et téléchargez le zip : il doit porter la version 0.2.0-b1. Enfin, envoyez **le lien et le mot de passe** aux
+`build/BestSlayer-alpha-0.2.0-b2-windows.zip` vers `<utilisateur>/best-slayer:windows-alpha` avec la version
+`0.2.0-b2`. Ensuite, ouvrez `https://<utilisateur>.itch.io/best-slayer` dans une fenêtre privée, saisissez le mot de
+passe et téléchargez le zip : il doit porter la version 0.2.0-b2. Enfin, envoyez **le lien et le mot de passe** aux
 amis.
 
 ### GitHub Release (archive privée)
 
 Après la fusion de la branche dans `main`, sur https://github.com/escobar67/best-slayer/releases/new :
-1. *Choose a tag* : `alpha-0.2.0-b1` (*Create new tag on publish*), *Target* : `main`, c'est-à-dire le commit qui
-   contient `alpha.json` 0.2.0 b1.
-2. *Title* : `Best Slayer alpha coop 0.2.0 (build 1)`. *Description* : le contenu de `build/notes-github.md`.
+1. *Choose a tag* : `alpha-0.2.0-b2` (*Create new tag on publish*), *Target* : `main`, c'est-à-dire le commit qui
+   contient `alpha.json` 0.2.0 b2.
+2. *Title* : `Best Slayer alpha coop 0.2.0 (build 2)`. *Description* : le contenu de `build/notes-github.md`.
 3. Glissez les deux zips, cochez **Set as a pre-release**, puis *Publish release*.
 
 Avec `gh` installé et connecté, la même chose tient en une commande :
 
 ```bash
-gh release create alpha-0.2.0-b1 --repo escobar67/best-slayer --prerelease --target main \
-  --title "Best Slayer alpha coop 0.2.0 (build 1)" --notes-file build/notes-github.md \
-  build/BestSlayer-alpha-0.2.0-b1-windows.zip build/BestSlayer-alpha-0.2.0-b1-linux.zip
+gh release create alpha-0.2.0-b2 --repo escobar67/best-slayer --prerelease --target main \
+  --title "Best Slayer alpha coop 0.2.0 (build 2)" --notes-file build/notes-github.md \
+  build/BestSlayer-alpha-0.2.0-b2-windows.zip build/BestSlayer-alpha-0.2.0-b2-linux.zip
 ```
 
 **Partage** : le dépôt est privé, donc les amis ne voient pas la release. Donnez-leur le lien itch.io. À défaut,
@@ -143,6 +176,9 @@ téléchargez le zip depuis la release et envoyez-le (lien Google Drive ou OneDr
 4. Lancer la suite ciblée, qui doit être verte :
    `godot --headless -s -d --remote-debug tcp://127.0.0.1:0 res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://tests/integration/menus -a res://tests/unit/ui -a res://tests/integration/net -a res://tests/integration/match_server_test.gd --ignoreHeadlessMode`
    La suite complète de `AGENTS.md` doit aussi être verte avant la fusion dans `main`.
+   Sans Windows sous la main (VM Linux) : `WINE_TEMPLATE=<préfixe Wine déjà prêt>` puis
+   `python3 tools/release/smoke_net_release.py tools/release/wine_run.sh 45 --guest=build/BestSlayer.x86_64 --startup=15`
+   (exe Windows en hôte) et `python3 tools/net/rejoin_after_crash.py 15 10` (retour après plantage, vrais processus).
 5. Commiter, fusionner dans `main`, puis publier : itch.io (§ 4), puis la GitHub Release avec le tag
    `alpha-<version>-b<build>` sur ce commit de `main`.
 6. Prévenir les amis : **tous** mettent à jour, sinon l'hôte refuse (« Refusé : version du jeu différente »).
@@ -161,7 +197,10 @@ Ce protocole est la version pratique de la section 5.3 du plan (critères C1 et 
    box (UPnP) » ; sinon, passez à l'étape 3.
 3. (10 min, si besoin) Tailscale : tous l'installent, l'hôte partage son PC, l'ami rejoint avec l'adresse 100.x.
 4. (5 min) Deux minutes de partie : F3 pour lire le ping, la perte et les empreintes. Ensuite, l'ami coupe son Wi-Fi
-   10 s : il doit revenir à sa place en moins de 60 s. Il envoie enfin un rapport de bug d'essai.
+   10 s : il doit revenir à sa place en moins de 60 s. Puis il **tue le jeu** (Gestionnaire des tâches > Fin de
+   tâche), le relance et rejoint la même adresse : il doit reprendre sa place, avec son héros et ses objets (si
+   « Ta place t'attend encore » s'affiche, réessayer quelques secondes plus tard). Il envoie enfin un rapport de bug
+   d'essai.
 
 **À noter à chaque séance** (une ligne par ami) : date et version, rôle (hôte ou invité), box ou opérateur de chacun,
 voie qui a marché (même réseau, UPnP, port ouvert à la main, Tailscale) et temps pour se connecter (objectif C6 :
@@ -188,3 +227,5 @@ Les scénarios S1 à S9 de la section 5.3 sont à piocher selon le temps.
   (`servers/rendering/dummy`), utilisé seulement en mode sans écran ; la partie continue. Le contrôle l'ignore.
 - **Tailscale** : le partage d'un PC et l'offre gratuite n'ont pas été essayés depuis la VM. Les noms de menus de la
   notice (« Share… ») sont à confirmer à la première séance.
+- **Deux jeux sur le même PC** (essai à deux fenêtres) : la seconde instance a un profil en lecture seule et ne garde
+  pas de billet de retour ; elle ne peut donc pas reprendre sa place après un plantage. Sans effet entre amis.
