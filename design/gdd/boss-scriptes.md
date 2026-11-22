@@ -54,8 +54,8 @@ partie est un vrai combat de fin, pas une vague de plus.
 8. **Rage** (Gestion de partie F7) : à partir de 30:00, dégâts du boss ×(1 + 0,1 par minute), plafond ×2.
 9. **Récompenses** : XP du boss (XP & niveaux : 40·`v`) ; boss de mi-parcours → **une offre d'objets garantie** de rareté
    au moins **épique** (une par héros) ; boss final → victoire (Gestion de partie).
-10. **Coop** : PV ×(1 + 1,0 × (N − 1)) ; déséquilibre requis ×(1 + 1,0 × (N − 1)) (depuis le 2026-11-22, GDD Multijoueur PVE
-    B1, B2 ; 0,75 et 0,5 avant).
+10. **Coop** : PV ×(1 + 1,35 × (N − 1)) ; déséquilibre requis ×(1 + 1,35 × (N − 1)) (données v28 du 2026-11-22, GDD
+    Multijoueur PVE B1, B2, A6 : le boss ne vise qu'un héros tant que B4 n'est pas codé ; 1,0 avec B4 ; 0,75 et 0,5 avant).
 11. **Hasard à graine** : choix des boss, tirages d'attaques et variantes dans `boss`. Même graine + mêmes actions →
     même combat.
 
@@ -153,14 +153,15 @@ freins de puissance (rendements décroissants, hâte, 1 Unique, Faille rare ou m
 66 – 79 s / 67 – 80 s / 128 – 167 s selon le héros.
 
 **F2 — Déséquilibre** : gains par coup qui touche : coup normal +1, finisher +8, lame boomerang +3 (+6 si elle touche le
-**dos**, angle > 120° avec l'avant du boss), projectile renvoyé +25, interruption impossible. Seuil `100 × (1 + 1,0 (N − 1))` (0,5 avant le 2026-11-22).
+**dos**, angle > 120° avec l'avant du boss), projectile renvoyé +25, interruption impossible. Seuil `100 × (1 + 1,35 (N − 1))` (v28 ; 0,5 avant le 2026-11-22).
 Baisse : −5 par seconde hors *Étourdi*. Étourdi : 3 s, dégâts reçus ×1,25.
 *Exemple* : solo, 3 œufs brisés de la Mère-Crachat (60) + 5 finishers (40) = 100 → étourdie.
 
 **F3 — Sélection** : poids de chaque attaque dans les données ; une attaque utilisée voit son poids × 0,5 pour le tirage
 suivant ; interdiction de 3 répétitions de suite ; si aucune attaque n'est prête, le boss se repositionne 0,5 s.
 
-**F4 — Coop** : `PV = PV_créneau × (1 + 1,0 × (N − 1))` → N = 2 : ×2 ; N = 4 : ×4 (0,75 avant le 2026-11-22 : ×1,75 / ×3,25).
+**F4 — Coop** : `PV = PV_créneau × (1 + 1,35 × (N − 1))` → N = 2 : ×2,35 ; N = 4 : ×5,05 (données v28 ; 0,75 avant le
+2026-11-22 : ×1,75 / ×3,25).
 
 ## Edge Cases
 
@@ -194,7 +195,7 @@ Hasard à graine (2), XP (7), Objets (8).
 | Télégraphe minimal | 0,5 s | 0,4 – 0,8 | Lisibilité |
 | Seuils de phase | 50 % ; 66 / 33 % | — | Rythme du combat |
 | Déséquilibre : seuil / baisse / durée / bonus | 100 / 5 par s / 3 s / +25 % | — | Récompense de maîtrise |
-| Coop : PV / déséquilibre par joueur en plus | +100 % / +100 % | 0,9 – 1,35 / 0,8 – 1,0 | Difficulté en groupe |
+| Coop : PV / déséquilibre par joueur en plus | +135 % / +135 % | 0,9 – 1,35 / 0,8 – 1,4 | Difficulté en groupe (1,0 / 1,0 quand les attaques viseront chaque héros) |
 | Rareté minimale de l'offre de boss | épique | rare – légendaire | Moment fort du build |
 
 ## Visual/Audio Requirements

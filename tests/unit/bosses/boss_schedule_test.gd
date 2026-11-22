@@ -58,9 +58,9 @@ func test_rage_at_45_minutes_is_capped_at_two() -> void:  # CA-11
 	assert_float(rage).is_equal(2.0)
 
 
-## GDD Multijoueur PVE CA-04 (B1, B2 ; k = s = 1, décision Q3 A du 2026-11-22) : à 2 héros, PV ×2 et seuil 200 ;
-## à 4 héros, PV ×4.
-func test_coop_two_heroes_double_slot_health_and_have_200_stagger() -> void:  # CA-12
+## GDD Multijoueur PVE CA-04 (B1, B2 ; k = s = 1,35 depuis le 2026-11-22, tant que B4 n'est pas codé) : à 2 héros,
+## PV ×2,35 et seuil 235 ; à 4 héros, PV ×5,05.
+func test_coop_two_heroes_scale_slot_health_and_have_235_stagger() -> void:  # CA-12
 	# Arrange
 	var coop: Dictionary = GameData.get_domain("bosses")["coop"]
 	var slot_hp := float((_complete_mode()["mid_boss_health"] as Array)[0])
@@ -68,9 +68,9 @@ func test_coop_two_heroes_double_slot_health_and_have_200_stagger() -> void:  # 
 	var hp := slot_hp * Rules.coop_health_mult(2, float(coop["health_per_extra_hero"]))
 	var gauge: RefCounted = Stagger.new(GameData.get_domain("bosses")["stagger"], 2, float(coop["stagger_per_extra_hero"]))
 	# Assert
-	assert_float(hp).is_equal(slot_hp * 2.0)
-	assert_float(gauge.threshold).is_equal(200.0)
-	assert_float(Rules.coop_health_mult(4, float(coop["health_per_extra_hero"]))).is_equal(4.0)
+	assert_float(hp).is_equal_approx(slot_hp * 2.35, 0.001)
+	assert_float(gauge.threshold).is_equal_approx(235.0, 0.001)
+	assert_float(Rules.coop_health_mult(4, float(coop["health_per_extra_hero"]))).is_equal_approx(5.05, 0.0001)
 	assert_float(Rules.coop_health_mult(1, float(coop["health_per_extra_hero"]))).is_equal(1.0)
 
 

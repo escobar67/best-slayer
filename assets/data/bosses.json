@@ -468,8 +468,8 @@
 		"push_time": 0.3
 	},
 	"coop": {
-		"_doc": "Coop (GDD Boss scriptés F2, F4 ; GDD Multijoueur PVE B1, B2, décision Q3 A du 2026-11-22) : PV × (1 + health_per_extra_hero × (N − 1)), seuil de déséquilibre × (1 + stagger_per_extra_hero × (N − 1)). À 1,0 / 1,0, chaque joueur a autant de PV à abattre et de déséquilibre à remplir qu'en solo.",
-		"health_per_extra_hero": 1.0,
-		"stagger_per_extra_hero": 1.0
+		"_doc": "Coop (GDD Boss scriptés F2, F4 ; GDD Multijoueur PVE B1, B2, décision Q3 A du 2026-11-22) : PV × (1 + health_per_extra_hero × (N − 1)), seuil de déséquilibre × (1 + stagger_per_extra_hero × (N − 1)). 1,35 / 1,35 depuis le 2026-11-22 soir (1,0 / 1,0 le matin, décision Q3 A) : le boss ne vise qu'un héros (B4 non codé) et les autres frappent plus (80 % du temps contre 60 %, GDD Multijoueur PVE F7), donc N héros font 1 + 4/3 (N − 1) fois les dégâts du solo ; k = s = 1,35 garde la durée et la fréquence d'étourdissement du solo (0,9 à 1,1, tests/balance/boss_ttk_test.gd). Revenir vers 1,0 quand B4 sera codé.",
+		"health_per_extra_hero": 1.35,
+		"stagger_per_extra_hero": 1.35
 	}
 }
