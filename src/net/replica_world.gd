@@ -46,6 +46,12 @@ var last_snapshot := {}
 var events_mirror: Node
 ## Durée du préchauffage (ms, mesure E17).
 var prewarm_ms := 0
+## Emplacement du héros local PRÉDIT (E19 ; −1 : aucun) : il n'est pas placé d'après les instantanés (il simule son
+## mouvement, l'accusé de l'hôte le corrige) et ses gestes prédits (attaque, dash, saut, attaque spéciale) ne sont pas
+## rejoués une seconde fois.
+var predicted_slot := -1
+## Gestes que le héros prédit joue déjà lui-même (EventBatch.HERO_*).
+const PREDICTED_GESTURES := [EventBatch.HERO_ATTACK, EventBatch.HERO_DASH, EventBatch.HERO_JUMP, EventBatch.HERO_SPECIAL]
 
 ## id → {"node", "kind", "boss", "buf", "hp_q", "phase"}
 var _entities := {}
@@ -253,6 +259,8 @@ func process(delta: float, now_ms: int) -> void:
 		return
 	var t := clock.render_tick(now_ms, delay_ticks)
 	for slot: int in _heroes:
+		if slot == predicted_slot:
+			continue   # héros prédit : il se déplace lui-même (E19)
 		var e: Dictionary = _heroes[slot]
 		_place(e["node"], e["buf"], t, delta)
 	for id: int in _entities:
@@ -336,6 +344,8 @@ func _apply_event(a: Array) -> void:
 			elif int(a[2]) == EventBatch.HERO_TRANSFORM:
 				if h != null and h.has_method("apply_replica_transformation") and a[3] is String:
 					h.call("apply_replica_transformation", str(a[3]))   # aura, taille, bannière (E13d)
+			elif int(a[1]) == predicted_slot and PREDICTED_GESTURES.has(int(a[2])):
+				pass   # déjà joué ici au tick même de l'entrée (E19)
 			elif h != null and h.has_signal(sig):
 				match sig:
 					"attacked":

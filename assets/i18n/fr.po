@@ -1077,6 +1077,11 @@ msgstr "Instantanés %d /s · %d octets · %d entités"
 msgid "net.f3.hashes"
 msgstr "Empreintes identiques %d · différentes %d · instantanés jetés %d"
 
+# Écran F3 de l'invité dont le héros est prédit (plan multijoueur E19) : écart moyen prédit / confirmé (cm), corrections
+# douces, corrections visibles (> 0,5 m), vitesse de l'horloge de l'invité.
+msgid "net.f3.prediction"
+msgstr "Prédiction · écart %.1f cm · corrigé %d · visible %d · horloge ×%.3f"
+
 # Refus de la forge (clés envoyées telles quelles par l'hôte à un invité, plan multijoueur E16 ; RunForge.refusal).
 msgid "forge.refusal.unknown"
 msgstr "Service inconnu"

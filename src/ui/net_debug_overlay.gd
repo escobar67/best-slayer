@@ -49,4 +49,8 @@ static func text_for(stats: Dictionary) -> String:
 	if stats.has("hash_ok"):
 		lines.append(str(t.call("net.f3.hashes")) % [int(stats["hash_ok"]), int(stats.get("hash_diff", 0)),
 			int(stats.get("old", 0))])
+	if stats.get("pred") is Dictionary:
+		var pr: Dictionary = stats["pred"]
+		lines.append(str(t.call("net.f3.prediction")) % [float(pr.get("err_mean_cm", 0.0)), int(pr.get("smooth", 0)),
+			int(pr.get("snaps", 0)), float(pr.get("dilation", 1.0))])
 	return "\n".join(lines)

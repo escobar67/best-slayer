@@ -854,7 +854,9 @@ static func sanitize_frame(frame: RefCounted, at_tick: int) -> RefCounted:
 	var yaw := float(frame.get("yaw"))
 	# Lacet fini et ramené dans [−π, π] (un lacet énorme d'un client garderait une direction imprécise)
 	yaw = wrapf(yaw, -PI, PI) if is_finite(yaw) else 0.0
-	return InputFrame.make(at_tick, mv, yaw, int(frame.get("buttons")) & mask, int(frame.get("held")) & mask)
+	var out := InputFrame.make(at_tick, mv, yaw, int(frame.get("buttons")) & mask, int(frame.get("held")) & mask)
+	out.set("origin", int(frame.get("tick")))   # tick de l'invité, renvoyé dans l'accusé de prédiction (E19)
+	return out
 
 
 func _hero_for(slot: int) -> Node:

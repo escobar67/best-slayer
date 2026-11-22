@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-22, J2 (Claude, branche `claude/2026-11-22-reseau-prediction`, non commitée) :
+  **le Fantassin de l'invité répond au tick même de l'entrée (E18a, E18b, E19 du Fantassin).**
+  - Essai `prototypes/rejeu-mouvement/` → décision dans ADR-0015 : rejeu physique des vitesses, plus le modèle pur du
+    recul.
+  - Durées du héros en ticks (`player.gd`), test d'or inchangé.
+  - `src/net/prediction.gd` (accusé 34 o, rejeu fantôme, correction douce, recalage combo et dash, horloge ±5 %).
+  - Chez l'hôte : un invité prédit attend au lieu de répéter. Le pivot d'un héros distant suit le lacet de sa trame
+    (attaques mal orientées depuis J1).
+  - Latence simulée `--net-lag/--net-loss`, `run_two.sh predict 60` : écart moyen 0,31 cm, 0 correction visible.
+  - Données v32.
+  - Reste : E19c (Brèche), E19d (Sévère, Demain-9), ressenti sous clumsy à faire par Juan David.
 - 2026-11-22 (Claude, session planifiée, branche `claude/2026-11-22-graphismes-impacts-lumiere`) : **graphismes, 1re passe**
   (priorité de Juan David : « niveau LoL »). Impacts des coups des héros : éclat en étoile, entaille en croissant,
   onde brisée, lumière brève, à la couleur du héros ou du type de dégâts (`src/vfx/hit_impact.gd`,

@@ -20,6 +20,9 @@ var yaw := 0.0
 var buttons := 0
 ## Boutons tenus enfoncés à ce tick (mêmes bits) : clics maintenus des combos chargés (2026-11-14)
 var held := 0
+## Tick d'origine d'une trame renumérotée par le serveur (`MatchServer.sanitize_frame`) : le compteur de l'invité, renvoyé
+## dans l'accusé de prédiction (plan multijoueur E19). −1 : trame locale. Hors paquet réseau et hors `to_dict`.
+var origin := -1
 
 
 static func make(p_tick: int, p_move: Vector2, p_yaw: float, p_buttons: int, p_held := 0) -> RefCounted:
