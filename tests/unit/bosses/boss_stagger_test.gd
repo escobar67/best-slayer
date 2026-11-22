@@ -80,9 +80,9 @@ func test_gauge_decays_five_per_second_after_one_second_without_hit() -> void:
 
 func test_coop_threshold_scales_with_heroes() -> void:  # CA-12 (jauge)
 	assert_float(_new(1).threshold).is_equal(100.0)
-	# GDD Multijoueur PVE B2 (s = 1, décision Q3 A du 2026-11-22) : même fréquence d'étourdissement qu'en solo
-	assert_float(_new(2).threshold).is_equal(200.0)
-	assert_float(_new(4).threshold).is_equal(400.0)
+	# GDD Multijoueur PVE B2 (s = 1,35 depuis le 2026-11-22, B4 non codé) : même fréquence d'étourdissement qu'en solo
+	assert_float(_new(2).threshold).is_equal_approx(235.0, 0.001)
+	assert_float(_new(4).threshold).is_equal_approx(505.0, 0.001)
 
 
 func test_back_hit_needs_more_than_120_degrees() -> void:

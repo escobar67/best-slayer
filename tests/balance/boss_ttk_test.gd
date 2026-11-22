@@ -28,6 +28,9 @@ const FIGHTS := {
 ## Coop (GDD Multijoueur PVE F7, hypothèse de calibrage) : le héros visé par le boss frappe 60 % du temps, les autres 80 %.
 const COOP_UPTIME_TARGETED := 0.6
 const COOP_UPTIME_OTHERS := 0.8
+## CA-07 : durée (et fréquence d'étourdissement) en coop / solo.
+const COOP_RATIO_MIN := 0.9
+const COOP_RATIO_MAX := 1.1
 func _boss_health() -> Dictionary:
 	var waves := GameData.get_domain("arena_waves")["modes"]["complete"] as Dictionary
 	var mid: Array = waves["mid_boss_health"]
@@ -53,21 +56,10 @@ func test_solo_boss_durations_stay_in_target_for_every_hero() -> void:
 			assert_float(seconds).override_failure_message("boss %s, %s : %.0f s" % [fight, hero, seconds]).is_between(float(FIGHTS[fight]["min"]), float(FIGHTS[fight]["max"]))
 
 
-## CA-04 (B1, B2) : à N héros, le boss a (1 + k (N − 1)) fois ses PV et son seuil de déséquilibre (1 + s (N − 1)) fois.
-## Avec k = s = 1 (décision Q3 A du 2026-11-22), chaque joueur a autant de PV à abattre et de déséquilibre à remplir
-## qu'en solo : charge par joueur = 1 à chaque N.
-func test_coop_boss_health_and_stagger_per_player_match_solo() -> void:
-	var coop: Dictionary = GameData.get_domain("bosses")["coop"]
-	for n in range(2, 5):
-		var health_per_player := BossRules.coop_health_mult(n, float(coop["health_per_extra_hero"])) / float(n)
-		var stagger_per_player := (1.0 + float(coop["stagger_per_extra_hero"]) * float(n - 1)) / float(n)
-		assert_float(health_per_player).override_failure_message("PV par joueur à N = %d : %.2f" % [n, health_per_player]).is_equal_approx(1.0, 0.0001)
-		assert_float(stagger_per_player).is_equal_approx(1.0, 0.0001)
-
-
-## Observation (CA-07, coop) : durée des boss à N = 1 à 4, moyenne des héros, temps de frappe F7. Le rapport à la durée
-## solo est imprimé ; il dépend de l'hypothèse u₂ (les héros non visés frappent plus) tant que B4 n'est pas codé.
-func test_coop_boss_durations_report_prints_every_player_count() -> void:
+## CA-07 (coop) : à N = 2, 3, 4 héros, chaque boss dure 0,9 à 1,1 fois le solo (build moyen réel, moyenne des héros).
+## Hypothèse de ciblage du code actuel (B4 non codé, `src/gameplay/bosses/` hors périmètre) : le boss vise UN héros, qui
+## frappe 60 % du temps ; les autres, non visés, 80 % (F7). PV du boss × (1 + k (N − 1)), `bosses.json > coop`.
+func test_coop_boss_durations_stay_close_to_solo() -> void:
 	var coop: Dictionary = GameData.get_domain("bosses")["coop"]
 	var hp := _boss_health()
 	for fight: String in FIGHTS:
@@ -77,12 +69,29 @@ func test_coop_boss_durations_report_prints_every_player_count() -> void:
 		dps /= float(BalanceModel.HEROES.size())
 		var solo := float(hp[fight]) / (dps * COOP_UPTIME_TARGETED)
 		var cells: Array[String] = []
+		var ratios: Array[float] = []
 		for n in range(1, 5):
-			var uptime := (COOP_UPTIME_TARGETED + COOP_UPTIME_OTHERS * float(n - 1)) / float(n)
-			var seconds := float(hp[fight]) * BossRules.coop_health_mult(n, float(coop["health_per_extra_hero"])) / (dps * float(n) * uptime)
+			var boss_hp := float(hp[fight]) * BossRules.coop_health_mult(n, float(coop["health_per_extra_hero"]))
+			var seconds := boss_hp / (dps * float(n) * _coop_uptime(n))
 			cells.append("N=%d %.0f s (×%.2f)" % [n, seconds, seconds / solo])
+			ratios.append(seconds / solo)
 		print("[balance] boss %s coop, moyenne des héros : %s" % [fight, " | ".join(cells)])
-		assert_float(solo).is_greater(0.0)
+		for n in range(2, 5):
+			assert_float(ratios[n - 1]).override_failure_message("boss %s, N = %d : ×%.2f le solo" % [fight, n, ratios[n - 1]]).is_between(COOP_RATIO_MIN, COOP_RATIO_MAX)
+
+
+## B2 : à N héros, le boss est étourdi aussi souvent qu'en solo (0,9 à 1,1 fois), avec la même hypothèse de frappe :
+## gain de déséquilibre ∝ N × u(N), seuil × (1 + s (N − 1)).
+func test_coop_stagger_frequency_matches_solo() -> void:
+	var s := float(GameData.get_domain("bosses")["coop"]["stagger_per_extra_hero"])
+	for n in range(2, 5):
+		var frequency := float(n) * _coop_uptime(n) / COOP_UPTIME_TARGETED / (1.0 + s * float(n - 1))
+		assert_float(frequency).override_failure_message("étourdissements à N = %d : ×%.2f le solo" % [n, frequency]).is_between(COOP_RATIO_MIN, COOP_RATIO_MAX)
+
+
+## F7 : temps de frappe moyen d'un héros à N joueurs (un seul visé).
+func _coop_uptime(n: int) -> float:
+	return (COOP_UPTIME_TARGETED + COOP_UPTIME_OTHERS * float(n - 1)) / float(n)
 
 
 ## Ancien modèle (build « moyen du test » du Fantassin, niveaux et objets de niveau seulement) : sert encore au test de
