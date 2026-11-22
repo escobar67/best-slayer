@@ -104,3 +104,12 @@ Outils : `tools/blender/heros_splash/` (voir son README).
   « appuyée » devient un coup chargé. Figer les ennemis et rendre le héros invulnérable pour juger un effet
   (`tools/qa/capture_kit_fx.gd`) ; une fente au sol dans l'axe du coup est masquée par le héros vu de dos : la faire
   aussi en travers.
+
+## Chantier coop (21-22 novembre)
+- Un test d'or (partie solo scriptée comparée à une référence) a rendu chaque refonte vérifiable : le garder et le
+  régénérer seulement pour un écart voulu, dans un commit séparé qui dit pourquoi.
+- Les relectures indépendantes ont trouvé des bloquants à presque chaque étape (sécurité de l'hôte, offres résolues
+  avant la réponse de l'hôte, coupure des entrées derrière un menu) : ne jamais fusionner une étape sans elle.
+- Les pertes réseau réelles arrivent par rafales : tester la prédiction avec un modèle en rafales, pas seulement uniforme.
+- Deux conversations fusionnent dans `main` en parallèle : relire `origin/main` juste avant de fusionner, et monter
+  `data_version` d'un cran si les deux branches l'ont montée.
