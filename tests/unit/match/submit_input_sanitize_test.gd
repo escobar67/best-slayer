@@ -23,7 +23,7 @@ func test_sanitize_drops_unknown_buttons_and_limits_move() -> void:
 	sent.buttons = 0xFFFF
 	sent.held = 0xFFFF
 	var got: RefCounted = MatchServer.sanitize_frame(sent, 1)
-	var known := F.JUMP | F.DASH | F.ATTACK | F.SKILL | F.ULTIMATE
+	var known := F.JUMP | F.DASH | F.ATTACK | F.SKILL | F.ULTIMATE | F.INTERACT   # INTERACT : plan multijoueur E06b
 	assert_int(got.buttons).is_equal(known)
 	assert_int(got.held).is_equal(known)
 	assert_float(got.move.length()).is_less_equal(1.0001)

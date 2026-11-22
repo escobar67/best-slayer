@@ -44,6 +44,20 @@ msgstr "Retourner au hub ? La partie comptera comme une défaite."
 msgid "pause.hub_yes"
 msgstr "Oui, retour au hub"
 
+# Menu pause en coop (plan multijoueur E06a-b) : le menu s'affiche par-dessus le jeu, qui continue ; abandonner fait
+# quitter la partie au seul joueur local.
+msgid "pause.coop_running"
+msgstr "La partie continue : votre héros reste vulnérable"
+
+msgid "pause.suspend_coop"
+msgstr "Suspendre (solo seulement)"
+
+msgid "forge.unavailable"
+msgstr "Le forgeron est disponible entre les vagues"
+
+msgid "pause.abandon_warning_coop"
+msgstr "Vous quittez la partie ; vos alliés continuent sans vous."
+
 msgid "pause.suspend"
 msgstr "Suspendre et quitter"
 
@@ -731,6 +745,19 @@ msgstr "Allié J%d à terre · à relever"
 
 msgid "hud.end_team_wiped"
 msgstr "Toute l'équipe est tombée"
+
+# Écran de fin en coop (plan multijoueur E07) : bilan du joueur local sous celui de l'équipe.
+msgid "hud.end_team_kills"
+msgstr "Kills de l'équipe : %d"
+
+msgid "hud.end_team_damage"
+msgstr "Dégâts de l'équipe : %d"
+
+msgid "hud.end_my_kills"
+msgstr "Vos kills : %d"
+
+msgid "hud.end_my_damage"
+msgstr "Vos dégâts : %d"
 
 # Offres d'amélioration en coop (plan multijoueur E05b-c ; GDD Multijoueur PVE, Améliorations) : commandes, indicateur
 # du HUD (« ◆ OFFRE ×N [touche liée] ») et bande de cartes en bas de l'écran, sans pause.

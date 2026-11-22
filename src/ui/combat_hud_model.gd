@@ -172,8 +172,10 @@ static func enemy_bar_visible(ratio: float, touched: bool, elite: bool, mode: St
 ## reason : "time" (temps écoulé), "lives" / "no_lives" / "" (plus de réapparitions), "abandon" / "abandoned",
 ## "team_wiped" (coop : toute l'équipe à terre au même tick, GDD Multijoueur PVE M2).
 ## `damage` < 0 : ligne des dégâts omise.
+## `mine` (coop, plan multijoueur E07) : bilan du joueur local {"kills", "damage"} ; les lignes de kills et de dégâts
+## deviennent celles de l'équipe, suivies de celles du joueur. Vide (solo) : bilan inchangé.
 static func end_summary(won: bool, reason: String, time_s: float, kills: int, level: int, wave: int,
-		damage: int = -1) -> Dictionary:
+		damage: int = -1, mine: Dictionary = {}) -> Dictionary:
 	var title := _t("VICTOIRE") if won else _t("DÉFAITE")
 	var cause := ""
 	if not won:
@@ -183,14 +185,18 @@ static func end_summary(won: bool, reason: String, time_s: float, kills: int, le
 			"abandon", "abandoned": cause = _t("Partie abandonnée")
 			"boss_missing": cause = _t("Le boss n'a pas pu apparaître")
 			_: cause = _t("Plus de réapparition")
+	var team := not mine.is_empty()
 	var lines: Array[String] = [
 		_t("Temps : %s") % format_clock(time_s),
-		_t("Kills : %d") % kills,
+		(_t("hud.end_team_kills") if team else _t("Kills : %d")) % kills,
 		_t("Niveau : %d") % level,
 		_t("Vague atteinte : %d") % wave,
 	]
 	if damage >= 0:
-		lines.append(_t("Dégâts infligés : %d") % damage)
+		lines.append((_t("hud.end_team_damage") if team else _t("Dégâts infligés : %d")) % damage)
+	if team:
+		lines.append(_t("hud.end_my_kills") % int(mine.get("kills", 0)))
+		lines.append(_t("hud.end_my_damage") % int(mine.get("damage", 0)))
 	return {"title": title, "cause": cause, "lines": lines}
 
 

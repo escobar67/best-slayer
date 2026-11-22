@@ -115,11 +115,14 @@ func _ready() -> void:
 	pause_menu.name = "PauseMenu"
 	pause_menu.wave_manager = wave_manager
 	add_child(pause_menu)
-	if wave_manager and wave_manager.server and not wave_manager.server.forge_state().is_empty():
-		var forge := preload("res://src/ui/forge_shop.gd").new()
-		forge.name = "ForgeShop"
-		forge.server = wave_manager.server
-		add_child(forge)
+	if wave_manager and wave_manager.server and wave_manager.server.economy_enabled():
+		_add_forge_shop()
+	elif wave_manager and wave_manager.server:
+		# Coop (plan multijoueur E06b) : la partie démarre une image après ce HUD (héros 2 à 4 créés d'abord) ; l'écran
+		# du Forgeron est ajouté au démarrage (première phase) si le mode a un Forgeron.
+		wave_manager.server.phase_changed.connect(func(_phase: int) -> void:
+			if is_inside_tree() and get_node_or_null("ForgeShop") == null and wave_manager.server.economy_enabled():
+				_add_forge_shop(), CONNECT_ONE_SHOT)
 	if wave_manager:
 		var merchant := preload("res://src/ui/merchant_shop.gd").new()
 		merchant.name = "MerchantShop"
@@ -444,6 +447,14 @@ func _on_defeat(wave: int, kills: int) -> void:
 	_show_end_screen(false, reason, time, kills, wave)
 
 
+## Écran du Forgeron (Vulcain 2.0), branché sur le serveur de partie.
+func _add_forge_shop() -> void:
+	var forge := preload("res://src/ui/forge_shop.gd").new()
+	forge.name = "ForgeShop"
+	forge.server = wave_manager.server
+	add_child(forge)
+
+
 ## Écran de fin (story hud-006) : bilan du modèle pur, « Rejouer » / « Hub ».
 func _show_end_screen(won: bool, reason: String, time: float, kills: int, wave: int) -> void:
 	var level := int(_player.get("level")) if _player else 0
@@ -462,22 +473,37 @@ func _show_end_screen(won: bool, reason: String, time: float, kills: int, wave: 
 	add_child(screen)
 	screen.replay_requested.connect(_replay)
 	screen.hub_requested.connect(_go_hub)
-	screen.show_summary(Model.end_summary(won, reason, time, kills, level, wave, damage))
+	# Coop / PVP (plan multijoueur E07) : bilan de l'équipe, puis celui du joueur local
+	var mine: Dictionary = {}
+	if server != null and not bool(server.call("is_solo")) and is_instance_valid(_player):
+		mine = server.call("player_stats", int(server.call("slot_of_hero", _player)))
+	screen.show_summary(Model.end_summary(won, reason, time, kills, level, wave, damage, mine))
 	screen.show_meta(ProfileService.last_meta_report)   # PM, objectifs, rang, déblocages (Méta-progression)
 	end_screen = screen
 	apply_hud_settings()   # l'illustration de fin reste opaque quel que soit le réglage d'opacité
 
 
+## Rejouer / hub depuis l'écran de fin : la pause est levée par le serveur (ADR-0011, plan multijoueur E06a) ; la
+## remise de `Engine.time_scale` à 1 n'est qu'une garde (aucun ralenti global en jeu). Réseau (E16b) : seul l'hôte
+## relancera, l'invité retournera au menu.
 func _replay() -> void:
 	Engine.time_scale = 1.0
-	get_tree().paused = false
+	_unpause()
 	get_tree().reload_current_scene()
 
 
 func _go_hub() -> void:
 	Engine.time_scale = 1.0
-	get_tree().paused = false
+	_unpause()
 	get_tree().change_scene_to_file(HUB_SCENE)
+
+
+func _unpause() -> void:
+	var server: Node = wave_manager.get("server") if wave_manager else null
+	if is_instance_valid(server) and server.has_method("set_paused"):
+		server.call("set_paused", false)
+	else:
+		get_tree().paused = false
 
 
 ## Illustration de fin de partie, en fondu derrière la bannière (le HUD de combat passe dessous).

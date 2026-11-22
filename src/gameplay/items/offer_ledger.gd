@@ -117,3 +117,11 @@ func cancel_all() -> void:
 		_offers[id]["resolved"] = true
 	_open_by_slot.clear()
 	_boss_by_slot.clear()
+
+
+## Un joueur quitte la partie (abandon en coop, plan multijoueur E06b) : ses offres ouvertes sont annulées sans choix.
+func cancel_slot(slot: int) -> void:
+	for id: int in open_offers(slot):
+		_offers[id]["resolved"] = true
+	_open_by_slot.erase(slot)
+	_boss_by_slot.erase(slot)

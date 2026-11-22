@@ -11,6 +11,35 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-21 (Claude, branche `claude/2026-11-21-e06-e07-coop`, non commitée) : **E06 et E07 du plan multijoueur —
+  pause et interactions par le serveur, corrections « joueur 1 »**. Pause : menu Échap, Forgeron, Marchand et écran de
+  fin passent par `MatchServer.set_paused` (refusé hors solo) ; en coop le menu s'affiche par-dessus le jeu qui continue
+  (rappel « La partie continue », Suspendre « solo seulement »). Interagir : bit `InputFrame.INTERACT` (sérialisé,
+  gardé par `sanitize_frame`, produit par `local_input.gd`, jamais par les bots) ; `event_poi.gd` retient tous les héros
+  présents et lit la trame de chacun après eux (priorité 10, une fois par trame) : Autel, Marchand, Faille servent le
+  héros qui appuie. Forge par emplacement (`_forges`, `can_use_forge(slot)`, `buy_at_forge(action, slot)`…, défaut 1 =
+  solo inchangé) ; l'écran du Forgeron sert le joueur local, est créé au démarrage de la partie en coop (avant : jamais
+  créé en coop) et refait ses cartes pour le héros local ; Marchand : étal du joueur local, payé par son portefeuille,
+  directeur cherché jusqu'à sa création (avant : jamais branché en coop). `abandon(slot)` : en coop seul le joueur
+  quitte (stèle et offres retirées, héros libéré, `player_left`), défaite seulement s'il était le dernier ; le menu
+  ramène alors ce joueur au hub. E07 : marques de Rouille par Fantassin (`rust_mark_state.gd`, un nœud
+  `RustMarks<emplacement>` par héros, seules celles du héros local affichées) ; mode `arena_coop_<mode>` au profil
+  (`profile_mode()`) et « or gagné » annoncé seulement en solo (avant : restait en attente et était compté par le
+  prochain enregistrement solo sans annonce, ex. reprise refusée d'une suspension) ; bilan de fin coop : kills et dégâts de l'équipe puis du joueur local (`player_stats(slot)`) ; `T_pvp` lu
+  dans `arena_waves.json > pvp_respawn` (données v26) ; prime du mode tranche pour chaque joueur en coop ; **série
+  d'éliminations d'équipe gardée** (décision notée dans le GDD Multijoueur PVE, « Partage », P9). Solo inchangé (test
+  d'or vert sans régénération). Tests `tests/integration/coop/coop_pause_test.gd`, `coop_interactions_test.gd`,
+  `coop_abandon_test.gd`, `coop_player_slots_test.gd` (vus échouer en remettant l'ancien comportement). Capture
+  `production/qa/evidence/coop-pause-2026-11-21.png` (`tools/qa/capture_coop_pause.gd`). Reste : Juan David essaie Échap,
+  la forge et le marchand dans `coop_local_test.tscn` ; départ de l'hôte (Q7, E27) ; N réduit dès la vague suivante après
+  un abandon (pas de délai de grâce, à confirmer).
+  Relecture G1 traitée (même jour) : commandes du héros local retenues tant qu'un menu est ouvert en coop
+  (`LocalInput.blocked`, `hold` / `release` par le menu pause, le Forgeron et le Marchand : trame neutre) ; Forgeron
+  fermé au début de la vague ou à la mort du héros ; étal fermé si le héros s'éloigne ou tombe, achat de loin refusé
+  par le serveur ; **étal du Marchand par joueur** (`EventDirector.stocks`, `stock_of(slot)`, flux `merchant:<slot>`,
+  solo inchangé) ; garde serveur `buyer_slot` (un héros hors partie ne paie jamais avec le joueur 1) ;
+  `Feedback.local_slot` = 0 hors solo sans héros local ; points d'intérêt parcourus par emplacement croissant, sans
+  allocation par tick ; `wave_manager.abandon` retient l'emplacement local ; `forge.unavailable` dans `fr.po`.
 - 2026-11-21 (Claude, branche `claude/2026-11-21-e05-offres`, non commitée) : **E05a-c du plan multijoueur — offres
   d'amélioration par joueur, sans pause en coop** (décisions de Juan David, options A). Serveur : en coop l'offre est
   tirée À LA MONTÉE DE NIVEAU (`MatchServer.reserve_offer`, flux `loot:<slot>`) et rangée par emplacement

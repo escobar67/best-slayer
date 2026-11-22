@@ -40,8 +40,13 @@ var time_left := 0.0
 ## Pactes conclus par emplacement de joueur pendant la partie (sauvegardés à la suspension).
 var pacts := {}
 
-## Étal du Marchand Louche : [{item, price, discount, cursed, curse, pitch, sold}] (vide hors marchand).
+## Étal du Marchand Louche : [{item, price, discount, cursed, curse, pitch, sold}] (vide hors marchand). En solo, c'est
+## l'étal du joueur ; en coop, celui de l'emplacement 1 (lecture de compatibilité : passer par `stock_of`).
 var stock: Array = []
+## Étals PAR EMPLACEMENT (plan multijoueur E06b, relecture G1 ; règle anti-sabotage du concept : on ne vole pas un objet
+## à un coéquipier) : en coop, chaque joueur a son étal, tiré pour son héros dans le flux `merchant:<emplacement>`.
+## Solo : {1: stock}, même tableau, même tirage qu'avant (flux `events`).
+var stocks := {}
 
 var _altar: Area3D
 var _is_free: Callable
@@ -84,7 +89,7 @@ func start_event(id: String) -> bool:
 			_spawn_poi("EventAltar", "Autel du Pacte", "altar_prompt", "request_pact")
 		"merchant":
 			time_left = float(cfg.get("poi_seconds", 60.0))
-			stock = _roll_stock(e)
+			_roll_stocks(e)
 			_spawn_poi("EventMerchant", str(e.get("label", "Marchand Louche")), "merchant_prompt", "open_merchant")
 		"anomaly":
 			time_left = float(cfg.get("anomaly_seconds", 60.0))
@@ -105,6 +110,7 @@ func clear(why: String = "removed") -> void:
 		_altar.queue_free()
 	_altar = null
 	stock = []
+	stocks = {}
 	_remove_anomaly()
 	active_id = ""
 	active_kind = ""
@@ -139,6 +145,19 @@ func _altar_cfg() -> Dictionary:
 	return (cfg.get("events", {}) as Dictionary).get("autel_pacte", {})
 
 
+## Emplacement d'un héros INSCRIT dans la partie (0 sinon : héros parti, étranger à la partie). Garde serveur des achats
+## et des pactes : une demande ne peut jamais être payée par, ni créditée à, un autre emplacement que celui du héros.
+## Sans serveur de partie (bancs de test), `slot_of`.
+func buyer_slot(hero: Node3D) -> int:
+	if not is_instance_valid(hero):
+		return 0
+	if server == null or not server.has_method("slot_of_hero"):
+		return slot_of(hero)
+	if not (server.call("heroes") as Array).has(hero):
+		return 0
+	return int(server.call("slot_of_hero", hero))
+
+
 ## Emplacement de joueur d'un héros (1 en solo).
 func slot_of(hero: Node3D) -> int:
 	var own: Variant = hero.get("slot") if is_instance_valid(hero) else null
@@ -162,6 +181,8 @@ func pact_refusal(hero: Node3D) -> String:
 		return "match_over"
 	if not is_instance_valid(hero) or bool(hero.get("_dead")):
 		return "dead"
+	if buyer_slot(hero) < 1:
+		return "not_in_match"
 	var altar_cfg := _altar_cfg()
 	var cost := EventRules.pact_cost(pacts_of(hero), altar_cfg)
 	var block: RefCounted = hero.get("stat_block")
@@ -254,12 +275,37 @@ func _merchant_cfg() -> Dictionary:
 	return (cfg.get("events", {}) as Dictionary).get("marchand_louche", {})
 
 
-## Tire l'étal (flux `events`) : objets proposables au premier héros (limites d'exemplaires respectées, pas
-## d'Unique), puis remise, malédiction éventuelle et boniment pour chacun.
-func _roll_stock(e: Dictionary) -> Array:
-	var rng: RefCounted = Rng.stream("events")
+## Étals de l'événement. Solo (ou sans serveur) : un seul, pour le premier héros, flux `events` (inchangé). Coop :
+## un par héros inscrit, par emplacement croissant, chacun dans son flux `merchant:<emplacement>`.
+func _roll_stocks(e: Dictionary) -> void:
+	stocks = {}
+	if server == null or not server.has_method("is_solo") or bool(server.call("is_solo")):
+		stock = _roll_stock(e)
+		stocks[1] = stock
+		return
+	var slots: Array[int] = []
+	for h: Variant in server.call("heroes"):
+		if is_instance_valid(h):
+			slots.append(int(server.call("slot_of_hero", h)))
+	slots.sort()
+	for s in slots:
+		stocks[s] = _roll_stock(e, server.call("hero_in_slot", s) as Node3D, Rng.stream("merchant:%d" % s))
+	stock = stocks.get(1, [])
+
+
+## Étal du joueur `slot` ([] s'il n'en a pas). Exemple : `director.stock_of(2)[0]["price"]`.
+func stock_of(slot: int) -> Array:
+	return stocks.get(slot, [])
+
+
+## Tire un étal (flux `rng`, `events` par défaut) : objets proposables à `for_hero` (premier héros par défaut ; limites
+## d'exemplaires respectées, pas d'Unique), puis remise, malédiction éventuelle et boniment pour chacun.
+func _roll_stock(e: Dictionary, for_hero: Node3D = null, stream: RefCounted = null) -> Array:
+	var rng: RefCounted = stream if stream != null else Rng.stream("events")
 	var heroes: Array = server.call("heroes") if server != null else []
-	var hero: Node3D = heroes[0] if not heroes.is_empty() and is_instance_valid(heroes[0]) else null
+	var hero: Node3D = for_hero
+	if hero == null:
+		hero = heroes[0] if not heroes.is_empty() and is_instance_valid(heroes[0]) else null
 	var owned: Dictionary = hero.get("inventory") if hero != null else {}
 	var hero_id := str(hero.get("hero_id")) if hero != null else "fantassin"
 	var luck := float(hero.call("stat", "luck")) if hero != null and hero.has_method("stat") else 0.0
@@ -289,25 +335,34 @@ func merchant_prompt(_hero: Node3D) -> String:
 
 ## Le héros demande à voir l'étal : l'interface de son joueur ouvre la boutique.
 func open_merchant(hero: Node3D) -> void:
-	if active_kind != "merchant" or not is_instance_valid(hero) or bool(hero.get("_dead")):
+	if active_kind != "merchant" or not is_instance_valid(hero) or bool(hero.get("_dead")) or buyer_slot(hero) < 1:
 		return
-	merchant_requested.emit(slot_of(hero))
+	merchant_requested.emit(buyer_slot(hero))
 
 
-## Raison du refus d'un achat ("" = accepté) : plus de marchand, déjà vendu, héros mort, or insuffisant.
+## Raison du refus d'un achat ("" = accepté) : plus de marchand, déjà vendu, héros mort, acheteur hors de la partie,
+## trop loin (coop), or insuffisant. L'achat se fait dans l'étal de l'emplacement du héros, payé par son portefeuille.
 func buy_refusal(hero: Node3D, index: int) -> String:
 	if active_kind != "merchant":
 		return tr("Le marchand est parti")
-	if index < 0 or index >= stock.size():
+	var slot := buyer_slot(hero)
+	var own := stock_of(slot) if slot >= 1 else stock
+	if index < 0 or index >= own.size():
 		return tr("Objet introuvable")
-	if bool((stock[index] as Dictionary)["sold"]):
+	if bool((own[index] as Dictionary)["sold"]):
 		return tr("Déjà vendu")
 	if server == null or bool(server.call("is_over")):
 		return tr("La partie est terminée")
 	if not is_instance_valid(hero) or bool(hero.get("_dead")):
 		return tr("Impossible pendant un K.O.")
-	var purse: RefCounted = server.call("wallet", slot_of(hero))
-	return str(purse.call("refusal", {"gold": int((stock[index] as Dictionary)["price"])}))
+	if slot < 1:
+		return tr("Acheteur absent de la partie")
+	# Coop : le jeu ne s'arrête pas, le héros a pu s'éloigner depuis l'ouverture de l'étal (contrôle serveur)
+	if server.has_method("is_solo") and not bool(server.call("is_solo")) and is_instance_valid(_altar) \
+			and _altar.has_method("has_hero") and not bool(_altar.call("has_hero", hero)):
+		return tr("Trop loin du marchand")
+	var purse: RefCounted = server.call("wallet", slot)
+	return str(purse.call("refusal", {"gold": int((own[index] as Dictionary)["price"])}))
 
 
 ## Achat (serveur seul) : l'or est dépensé par le serveur de partie, puis l'objet rejoint l'inventaire du héros
@@ -318,8 +373,8 @@ func request_buy(hero: Node3D, index: int) -> Dictionary:
 	var refusal := buy_refusal(hero, index)
 	if refusal != "":
 		return {"ok": false, "reason": refusal}
-	var entry: Dictionary = stock[index]
-	var answer: Dictionary = server.call("request_spend", slot_of(hero), {"gold": int(entry["price"])})
+	var entry: Dictionary = stock_of(buyer_slot(hero))[index]
+	var answer: Dictionary = server.call("request_spend", buyer_slot(hero), {"gold": int(entry["price"])})
 	if not bool(answer.get("ok", false)):
 		return {"ok": false, "reason": str(answer.get("reason", ""))}
 	entry["sold"] = true

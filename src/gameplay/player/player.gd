@@ -1994,11 +1994,17 @@ func _load_hero() -> void:
 
 # --- Passif : Rouille mordante ---------------------------------------------------------
 
+## Marques de CE Fantassin sur `enemy` (plan multijoueur E07, GDD Héros & compétences CA-12) : un nœud par héros,
+## « RustMarks » pour le joueur 1 (et hors partie), « RustMarks<emplacement> » pour les autres ; seules celles du héros
+## local sont affichées. Deux Fantassins sur le même ennemi gardent ainsi chacun leurs marques.
 func _rust_label(enemy: Node3D, create: bool) -> Label3D:
-	var label := enemy.get_node_or_null("RustMarks") as Label3D
+	var node_name := "RustMarks" if slot <= 1 else "RustMarks%d" % slot
+	var label := enemy.get_node_or_null(node_name) as Label3D
 	if label == null and create:
 		label = RustMarksScript.new()
-		label.name = "RustMarks"
+		label.name = node_name
+		label.set("owner_slot", slot)
+		label.set("shown", is_local)
 		label.set("duration", float(hero.get("passive", {}).get("mark_duration", 4.0)))
 		var bar := enemy.get_node_or_null("HealthBar3D") as Node3D
 		label.position = Vector3(0.0, (bar.position.y if bar else 2.0) + 0.2, 0.0)
