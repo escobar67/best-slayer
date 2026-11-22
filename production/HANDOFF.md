@@ -11,6 +11,51 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-22 soir (Claude, branche `claude/2026-11-22-vfx-fantassin`) : **effets du Fantassin refaits depuis zéro** à la
+  demande de Juan David (« juste des cercles avec des éclairs par terre », « des effets très différents entre chaque
+  personnage »). `src/vfx/fantassin_fx.gd` + shaders `fx_fantassin_slash`, `fx_ground_gash`, `fx_dust`, `fx_spin_disc`
+  (entailles qui se tracent, dalles fendues, poussière, éclats de pierre et de ferraille, lames croisées de la charge,
+  disque de la lame boomerang, étoile de coupes de l'ultime), branchés dans `player.gd` / `hero_moves.gd` /
+  `boomerang.gd` ; réglages `heroes/fantassin.json` > `vfx` ; rendu « Classique » = anciens effets. Onde ronde des
+  impacts coupée (`feedback.json` > `impact.wave_size` 0). Demain-9 en blanc argenté (`hero_roster.gd`). Données v35 (après les fusions de #63 en v33 et #65 en v34).
+  Captures `production/qa/evidence/kit-*` (`tools/qa/capture_kit_fx.gd`). Relecture DA : « pas encore niveau LoL ».
+- 2026-11-22, J3 (Claude, branche `claude/2026-11-22-coop-salon-reconnexion`, non commitée) :
+  **coop entre amis à distance : salon, portraits des alliés, reconnexion, hôte qui part, UPnP.**
+  - **Plantage de l'invité au chargement** (signal 11 dans `arena_cour.gd`), cause trouvée : un chargement en
+    arrière-plan pendant la construction du décor, avec le rendu factice sans écran. `src/core/load_policy.gd` : jamais
+    en arrière-plan sans écran (scène de l'arène, boss préchargés). Avant : 1 « RID » sur 6 passes ; après : 0 sur 7.
+  - **Salon (E23)** : chaque joueur choisit son héros (le même héros deux fois est permis en PVE), l'invité se dit
+    « prêt », l'hôte choisit le mode et la difficulté et lance quand tous sont prêts. Adresses à donner (réseau local,
+    réseau privé, Internet). Tout au clavier et à la manette.
+  - **Portraits des alliés (E22)**, en haut à droite : héros, couleur de joueur, niveau, vie, à terre et délai,
+    « ◆N » offres, « déconnecté ». Le nom de chaque allié est affiché au-dessus de son héros.
+  - **Hôte qui part (E27)** : l'invité garde ses gains de méta (défaite) et revient au menu avec son bilan. Chaque poste
+    note sa progression à chaque fin de vague (`multi_run.json`) ; elle est appliquée au lancement suivant après un
+    plantage. Un départ volontaire ne rapporte rien.
+  - **Reconnexion (E26)** : l'invité coupé revient avec son secret dans les 60 s, à son emplacement, avec une image
+    complète du monde. Un mauvais secret est refusé ; passé le délai, il est parti.
+  - **UPnP (E28)** : port ouvert dans un fil et refermé en quittant ; CGNAT ou double box → message Tailscale ;
+    délai de connexion de 8 s avec message clair.
+  - Protocole réseau 2, données v34. Détails : ADR-0015, ADR-0009, ADR-0011 (précisions du 2026-11-22).
+  - Captures : `production/qa/evidence/net-salon-hote-e23-2026-11-22.png`, `net-salon-invite-e23-2026-11-22.png`,
+    `coop-allies-hud-2026-11-22.png`.
+  - Harnais : `tools/net/run_two.sh reconnect 40`.
+  - Reste à valider par Juan David :
+    - UPnP sur sa vraie box ;
+    - une coupure Wi-Fi réelle ;
+    - un invité qui relance le jeu (le secret n'est pas gardé sur disque : pas de retour possible) ;
+    - le contour des alliés (seul le nom est fait).
+- 2026-11-22, J2 suite (Claude, branche `claude/2026-11-22-reseau-prediction-heros`, non commitée) :
+  **les 4 héros de l'invité sont prédits et tiennent les pertes en rafales.**
+  - Perte simulée en rafales `--net-burst` (`src/net/loss_model.gd`, Gilbert-Elliott).
+  - Paquet d'entrées v2 : 9 trames de 6 o.
+  - Chez l'hôte : attente jusqu'à 10 ticks puis rattrapage à 2 trames par tick (`NetSession.host_inputs`).
+  - ENet n'étrangle plus nos paquets non fiables (cause des trous d'entrées au début des parties).
+  - Compétence et ultime lancés tout de suite chez l'invité ; recalage des recharges, blocages, ultime, élan vertical
+    et contact prédit (accusé de 38 o).
+  - La jauge d'ultime de l'invité restait à 254/255 : corrigé.
+  - `run_two.sh predict 60 --guest-hero=… [--burst]` : 0 correction visible pour chaque héros. Données v33. Détails
+    dans ADR-0015.
 - 2026-11-22, J2 (Claude, branche `claude/2026-11-22-reseau-prediction`, non commitée) :
   **le Fantassin de l'invité répond au tick même de l'entrée (E18a, E18b, E19 du Fantassin).**
   - Essai `prototypes/rejeu-mouvement/` → décision dans ADR-0015 : rejeu physique des vitesses, plus le modèle pur du
@@ -889,6 +934,10 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-11-22 soir (Claude)** — Fantassin refait (à valider par Juan David) ; ensuite, un héros à la fois, chacun son
+  langage : Sévère (braise, fumée, chaleur), Brèche (Faille violette, ivoire), Demain-9 (blanc argenté, rémanences).
+  Leurs anciens cercles + éclairs (`Fx.ring`, `Fx.impact`, `Fx.nova`, `Fx.pillar` dans `player.gd`, `hero_moves.gd`,
+  `roster_kit.gd`) sont à remplacer comme pour le Fantassin.
 - **2026-11-22 (Claude) — PRIORITÉ fixée par Juan David le 2026-11-22 : booster les graphismes (« niveau LoL »).**
   Le multijoueur est en pause. Ordre : 1) effets d'attaque des héros, 2) lumière et post-traitement (arène, hub),
   3) shaders de matériaux (décor, ennemis, sol), 4) juice. Fait le 22 : impacts des coups + rendu peint de la Cour.

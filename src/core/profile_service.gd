@@ -38,6 +38,10 @@ var _owns_lock := false
 ## Bilan de méta-progression de la dernière partie enregistrée (PM, objectifs, rang, déblocages) : lu par
 ## l'écran de fin. Vide tant qu'aucune partie solo n'est terminée (GDD Méta-progression, UI Requirements).
 var last_meta_report := {}
+## Partie EN RÉSEAU en cours (coop ou PVP, plan multijoueur E27) : identifiant, "" hors réseau. Voir `begin_multi`.
+var _multi_id := ""
+## Fichier de la progression de méta de la partie en réseau, noté à chaque fin de vague (dossier du profil).
+const MULTI_RUN_FILE := "multi_run.json"
 
 
 ## Messages `load_notice` émis avant que l'interface n'existe (chargement au démarrage) : l'indicateur de
@@ -60,6 +64,7 @@ func _ready() -> void:
 	_read_config()
 	load_profile()
 	_check_abandon()
+	_check_multi_leftover()
 	var heartbeat := Timer.new()
 	heartbeat.name = "LockHeartbeat"
 	heartbeat.wait_time = LOCK_HEARTBEAT
@@ -551,6 +556,91 @@ func _record_hero_stats(hero: String, result: String, duration: float, kills: in
 			h["best_time"] = duration
 	all[hero] = h
 	profile["hero_stats"] = all
+
+
+# --- Parties en réseau (plan multijoueur E27 ; Q7 A, décision 9 de design/multijoueur/technique.md) ---------------
+# Chaque poste garde les gains de méta de SON joueur : la progression (mesures de `MatchServer.meta_run`) est notée à
+# chaque fin de vague dans `multi_run.json`, puis appliquée UNE fois à la fin de la partie (fin normale, hôte parti) ou,
+# si le jeu a été coupé, au lancement suivant (défaite : les objectifs atteints jusqu'à la dernière vague comptent).
+# Ni marqueur d'abandon, ni statistique solo, ni historique (GDD Profil R8, R13) : le solo garde son unique écriture à
+# `match_ended` (ADR-0009, ADR-0011, précisions du 2026-11-22).
+
+## Début d'une partie en réseau (`match_id` : graine et heure de lancement de l'hôte). Une progression restée d'une
+## partie précédente est d'abord appliquée.
+func begin_multi(match_id: String) -> void:
+	_check_multi_leftover()
+	_multi_id = match_id
+	last_meta_report = {}
+
+
+## Vrai pendant une partie en réseau (entre `begin_multi` et `record_multi`).
+func multi_active() -> bool:
+	return _multi_id != ""
+
+
+## Note la progression de méta du joueur de ce poste (fin de vague). Rien hors partie en réseau.
+func note_multi_progress(run: Dictionary) -> void:
+	if _multi_id == "" or read_only:
+		return
+	var tmp := path(MULTI_RUN_FILE + ".tmp")
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify({"match_id": _multi_id, "run": clean_run(run)}))
+	f.close()
+	var d := DirAccess.open(base_dir())
+	if d.file_exists(MULTI_RUN_FILE):
+		d.remove(MULTI_RUN_FILE)
+	d.rename(MULTI_RUN_FILE + ".tmp", MULTI_RUN_FILE)
+
+
+## Fin d'une partie en réseau pour le joueur de ce poste : gains de méta appliqués une seule fois (`result` : "won",
+## "lost" ; "abandoned" s'il a quitté lui-même : aucun gain, comme en solo). Renvoie le bilan (aussi dans
+## `last_meta_report`) ; {} hors partie en réseau ou déjà comptée.
+func record_multi(result: String, run: Dictionary) -> Dictionary:
+	if _multi_id == "":
+		return {}
+	var id := _multi_id
+	_multi_id = ""
+	_clear_multi_run()
+	if profile.is_empty() or str(profile.get("last_multi_match_id", "")) == id:
+		return {}
+	var r := clean_run(run)
+	r["result"] = result
+	last_meta_report = MetaModel.apply_match(profile, r, GameData.get_domain("meta"))
+	profile["last_multi_match_id"] = id
+	save("multi_" + result)
+	return last_meta_report
+
+
+## Mesures de partie gardées : nombres et textes seulement (elles peuvent venir de l'hôte). Pure.
+static func clean_run(run: Dictionary) -> Dictionary:
+	var out := {}
+	for k: Variant in run:
+		var v: Variant = run[k]
+		if k is String and (v is int or v is float or (v is String and (v as String).length() <= 64)):
+			out[k] = v
+	return out
+
+
+func _clear_multi_run() -> void:
+	if FileAccess.file_exists(path(MULTI_RUN_FILE)):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path(MULTI_RUN_FILE)))
+
+
+## Lancement : une partie en réseau coupée (jeu fermé, plantage, hôte tué) garde les gains de sa dernière vague notée.
+func _check_multi_leftover() -> void:
+	if not FileAccess.file_exists(path(MULTI_RUN_FILE)):
+		return
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path(MULTI_RUN_FILE)))
+	var info: Dictionary = data if typeof(data) == TYPE_DICTIONARY else {}
+	var run: Variant = info.get("run")
+	_multi_id = str(info.get("match_id", ""))
+	if _multi_id == "" or not (run is Dictionary):
+		_multi_id = ""
+		_clear_multi_run()
+		return
+	record_multi("lost", run)
 
 
 func _clear_marker() -> void:

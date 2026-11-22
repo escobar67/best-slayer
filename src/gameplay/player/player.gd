@@ -192,6 +192,7 @@ var _shake := 0.0
 var _body_mat: StandardMaterial3D
 var _slash_side := 1.0
 const SwordArc := preload("res://src/vfx/sword_arc.gd")
+const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
 const WeaponAura := preload("res://src/vfx/weapon_aura.gd")
 const SWORD_MODEL := preload("res://assets/models/weapons/wpn_epee_fantassin.glb")
 const ENERGY_BLADE_SHADER := preload("res://assets/shaders/energy_blade.gdshader")
@@ -398,11 +399,33 @@ var _net_smooth_keep := 0.8
 ## Écart visuel restant (correction douce) et part déjà appliquée au corps et à la caméra.
 var _net_offset := Vector3.ZERO
 var _net_offset_applied := Vector3.ZERO
+## Pas en cours du héros prédit : position au début du pas, vitesse donnée au glissement, sol avant, déplacement hors
+## glissement avant lui, position juste après lui.
+var _rec_from := Vector3.ZERO
+var _rec_vel_in := Vector3.ZERO
+var _rec_floor := false
+var _rec_pre := Vector3.ZERO
+var _rec_after := Vector3.ZERO
+## Tick du dernier ultime lancé ici par le héros prédit (−1 : aucun) : la jauge de l'hôte n'est pas reprise pendant
+## `_ult_grace_ticks` ticks, le temps qu'il reçoive l'appui (net.json > prediction_ult_grace_ticks).
+var _ult_local_at := -1
+## Décalage du coup du combo reçu de l'hôte, en attente de la fin du coup en cours (0 : aucun).
+var _combo_resync := 0
+var _ult_grace_ticks := 45
+## Marge ajoutée au rayon d'un geste pour prédire son contact avec une réplique d'ennemi (net.json >
+## prediction_contact_margin_m, environ le rayon d'un ennemi).
+var _contact_margin := 0.45
+## Avance (s) de la position d'une réplique d'ennemi pour prédire un contact : son retard d'affichage plus l'avance de
+## l'invité (net.json > prediction_contact_lookahead_s).
+var _contact_lookahead := 0.18
 const Prediction := preload("res://src/net/prediction.gd")
 const InputChannel := preload("res://src/net/input_channel.gd")
 ## Chez l'hôte, héros prédit chez son invité : vrai pendant un tick sans trame reçue, le héros attend au lieu de
 ## répéter sa dernière trame (NetSession, E19). Toujours faux en solo.
 var net_hold := false
+## Chez l'hôte, héros prédit chez son invité : vrai pendant un tick où NetSession lui donne deux trames à jouer
+## (rattrapage après une rafale perdue). Toujours faux en solo.
+var net_extra_step := false
 
 ## Hub : aucun dégât subi (GDD Menus & hub R2)
 var hub_mode := false
@@ -505,6 +528,8 @@ func _physics_process(delta: float) -> void:
 	if not predicted:
 		if not net_hold:
 			_step(delta)
+			if net_extra_step:
+				_step(delta)   # chez l'hôte, rattrapage d'un invité prédit après une rafale perdue (E19)
 		return
 	# Héros prédit de l'invité (E19) : accusés de l'hôte d'abord, puis 0, 1 ou 2 pas selon la dilatation d'horloge
 	# (±5 % au plus : un pas de plus ou de moins tous les 20 ticks au pire, jamais Engine.time_scale)
@@ -523,6 +548,7 @@ func _physics_process(delta: float) -> void:
 ## Un pas de simulation du héros (un tick).
 func _step(delta: float) -> void:
 	_sim_tick += 1
+	_rec_from = global_position
 	if _local_input != null:
 		_local_input.gamepad_look(delta)
 	if replica and not predicted:
@@ -560,6 +586,7 @@ func _step(delta: float) -> void:
 		velocity.y -= gravity * gravity_multiplier * stat("gravity_mult") * delta
 		_slide_and_record()
 		_update_camera(delta)
+		_record_step()
 		return
 
 	stat_block.tick()
@@ -651,6 +678,7 @@ func _step(delta: float) -> void:
 
 	_update_body_rotation(delta, input_dir)
 	_update_camera(delta)
+	_record_step()
 
 
 # --- Déplacement --------------------------------------------------------------
@@ -761,6 +789,8 @@ func _start_dash(input_dir: Vector3) -> void:
 	if hero_id != "fantassin":
 		Fx.ring(get_parent(), global_position, 1.4 if hero_id == "breche" else 0.65, Color(Roster.COLORS[hero_id], 0.8))
 		ImpactSparks.spawn(get_parent(), global_position + Vector3(0.0, 0.4, 0.0), -_dash_direction, Roster.COLORS[hero_id], 7, 6.0, 0.3)
+	elif FantassinFx.enabled(self):
+		FantassinFx.dash_start(get_parent(), global_position, _dash_direction)
 	_plunging = false
 	_dash_ticks_left = dash_ticks
 	if hero_id == "breche":
@@ -929,6 +959,8 @@ func _process_dash_strike() -> void:
 		if eb:
 			hit_bodies.append(eb)
 		hit_count += 1
+	if hit_count == 0 and predicted and not _dash_strike_connected and predicted_contact(from, to, float(_strike_cfg.get("hit_radius", 1.3))):
+		_dash_strike_connected = true   # invité : contact prédit (récupération de la percée de Demain-9), l'hôte décide du coup
 	if hit_count > 0:
 		_dash_strike_connected = true
 		Audio.play("hit", global_position)
@@ -1020,6 +1052,9 @@ func _plunge_land() -> void:
 		_roster_kit.show_plunge(radius)
 		# Chute du rempart : la faille court en ligne devant lui (un ennemi déjà pris dans le cercle est épargné)
 		hits += int(_moves.plunge_line(global_position, _plunge_dir, radius, circle))
+	elif hero_id == "fantassin" and FantassinFx.enabled(self):
+		FantassinFx.plunge_impact(get_parent(), global_position, radius)
+		_pulse_sword(4.2)
 	elif hero_id != "severe":
 		Fx.ring(get_parent(), global_position, radius, Color(0.2, 1.0, 0.85, 0.9))
 		_pulse_sword(4.2)
@@ -1203,7 +1238,12 @@ func _deal_attack_hits(k: int, n: int) -> void:
 		# Moulinet : tour complet, tout ce qui est à portée autour de lui est touché au premier tick actif
 		if k == 1:
 			targets = HitQuery.disc(world, global_position, hero_range, HitQuery.LAYER_ENEMY, [self])
-			Fx.ring(get_parent(), global_position + Vector3.UP * 0.9, hero_range, Color(SWORD_ENERGY, 0.85), 0.22)
+			if FantassinFx.enabled(self):
+				FantassinFx.slash(get_parent(), global_position + Vector3.UP * 0.9, _attack_dir, hero_range, 178.0, 1.0, 6.0,
+					FantassinFx.SPIN)
+				FantassinFx.dust(get_parent(), global_position, 5, hero_range * 0.6, 0.7, 0.55)
+			else:
+				Fx.ring(get_parent(), global_position + Vector3.UP * 0.9, hero_range, Color(SWORD_ENERGY, 0.85), 0.22)
 	else:
 		var sec: Vector2 = AttackRunner.sector(k, n, hero_angle, _combo_step == 1)
 		var sec_dir := _attack_dir.rotated(Vector3.UP, -deg_to_rad((sec.x + sec.y) * 0.5))
@@ -1341,8 +1381,11 @@ func _skill_cooldown_total() -> float:
 
 
 ## État commun soumis aux règles de lancer (HeroKit) : le serveur décide, un client ne consomme rien (TR-heros-002).
+## Le héros prédit de l'invité (E19) lance aussi compétence et ultime chez lui, tout de suite : mouvement, visuels et
+## recharges y sont une PRÉDICTION ; l'hôte décide de leurs effets (dégâts : `Combat.apply` ne fait rien sans
+## autorité) et ses accusés recalent recharges et jauge.
 func _kit_state(extra: Dictionary) -> Dictionary:
-	var state := {"authority": Rng.is_authority(), "dead": _dead, "stunned": _stagger_ticks > 0}
+	var state := {"authority": Rng.is_authority() or predicted, "dead": _dead, "stunned": _stagger_ticks > 0}
 	state.merge(extra, true)
 	return state
 
@@ -1435,7 +1478,7 @@ func get_dash_cooldown_ratio() -> float:
 
 
 func get_skill_cooldown_ratio() -> float:
-	if replica and _net_skill_ratio >= 0.0:
+	if replica and not predicted and _net_skill_ratio >= 0.0:
 		return _net_skill_ratio
 	if _has_boomerang_out():
 		return 1.0
@@ -1686,7 +1729,11 @@ func apply_replica_status(flags: int, ult_ratio: float, dash_ratio: float, skill
 	_net_skill_ratio = skill_ratio
 	var top: float = _ult.max_charge
 	var charge: float = ult_ratio * top
-	if absf(charge - float(_ult.charge)) >= top / 255.0:
+	if predicted and _ult_local_at >= 0 and _sim_tick - _ult_local_at < _ult_grace_ticks and charge > float(_ult.charge):
+		return   # ultime lancé ici il y a un instant : la jauge encore pleine de l'hôte (pas encore informé) ne revient pas
+	# Demi-pas de quantification (la jauge arrive sur 8 bits) : un pas plein, comparé à lui-même, ne passait pas toujours
+	# (254/255 restait affiché quand l'hôte était plein, et l'ultime prédit était refusé ici)
+	if absf(charge - float(_ult.charge)) > top / 510.0:
 		_ult.set_charge(charge)
 		ultimate_changed.emit(float(_ult.charge), top)
 
@@ -1697,10 +1744,19 @@ func _slide_and_record() -> void:
 	if not predicted:
 		move_and_slide()
 		return
-	var vel_in := velocity
-	var floor_before := is_on_floor()
+	_rec_vel_in = velocity
+	_rec_floor = is_on_floor()
+	_rec_pre = global_position - _rec_from   # pas du kit avant le glissement (Aller-retour de Demain-9 : move_and_collide)
 	move_and_slide()
-	prediction.call("record", _sim_tick, vel_in, floor_before, global_position, _combo_step, _dash_cd_ticks)
+	_rec_after = global_position
+
+
+## Héros prédit, fin du pas : note le tick dans l'historique du rejeu (E19), avec ce qui l'a déplacé hors du glissement.
+func _record_step() -> void:
+	if predicted:
+		_apply_combo_resync()
+		prediction.call("record", _sim_tick, _rec_vel_in, _rec_floor, global_position, _combo_as_host(), _dash_cd_ticks,
+			_skill_cd_ticks, _rec_pre, global_position - _rec_after, net_lock_ticks(), velocity, _ult_windup_ticks)
 
 
 ## Invité réseau (plan multijoueur E19) : ce héros LOCAL passe en prédiction (voir `predicted`). `cfg` : net.json
@@ -1727,6 +1783,9 @@ func enable_prediction(cfg: Dictionary) -> void:
 	ghost.add_collision_exception_with(self)
 	prediction.set("ghost", ghost)
 	_net_smooth_keep = float(cfg.get("prediction_smooth_keep", _net_smooth_keep))
+	_ult_grace_ticks = int(cfg.get("prediction_ult_grace_ticks", _ult_grace_ticks))
+	_contact_margin = float(cfg.get("prediction_contact_margin_m", _contact_margin))
+	_contact_lookahead = float(cfg.get("prediction_contact_lookahead_s", _contact_lookahead))
 	_tick_budget = 0.5
 	predicted = true
 
@@ -1749,6 +1808,8 @@ func _apply_net_acks() -> void:
 	for ack: Dictionary in _net_acks:
 		prediction.call("on_depth", float(ack.get("depth", 0.0)), int(ack.get("starved", 0)))
 		prediction.set("gravity", gravity * gravity_multiplier * stat("gravity_mult"))
+		prediction.set("lock_decel_floor", acceleration)
+		prediction.set("lock_decel_air", acceleration * air_control)
 		var r: Dictionary = prediction.call("reconcile", ack, global_position)
 		_resync_discrete(ack)
 		if r.is_empty():
@@ -1767,9 +1828,9 @@ func _apply_net_acks() -> void:
 	_net_acks.clear()
 
 
-## Héros prédit : recale le coup du combo et la recharge du dash sur l'hôte quand ils différaient au tick confirmé
-## (geste refusé ou décalé chez lui). Sans ce recalage, un seul coup décalé changeait le coup final de toute la série
-## suivante, et donc le pas en avant de chaque coup (mesuré au harnais, 2026-11-22).
+## Héros prédit : recale le coup du combo et les recharges du dash et de la compétence sur l'hôte quand ils différaient
+## au tick confirmé (geste refusé ou décalé chez lui). Sans ce recalage, un seul coup décalé changeait le coup final de
+## toute la série suivante, et donc le pas en avant de chaque coup (mesuré au harnais, 2026-11-22).
 func _resync_discrete(ack: Dictionary) -> void:
 	var t := int(ack.get("tick", -1))
 	var then: Array = prediction.call("discrete_at", t)
@@ -1781,11 +1842,80 @@ func _resync_discrete(ack: Dictionary) -> void:
 		# −1 (aucun coup) se lit comme le dernier coup du combo : dans les deux cas, le suivant est le premier
 		combo_delta = posmod(posmod(int(ack.get("combo", -1)), n) - posmod(int(then[0]), n), n)
 		if combo_delta != 0:
-			_combo_step = posmod(posmod(_combo_step, n) + combo_delta, n)
+			# Jamais au milieu d'un coup : ses phases ont été choisies à son départ (coup final plus long) ; le décalage
+			# attend la fin du coup (`_apply_combo_resync`)
+			_combo_resync = posmod(_combo_resync + combo_delta, n)
+			_apply_combo_resync()
 	var dash_delta := int(ack.get("dash_cd", int(then[1]))) - int(then[1])
 	_dash_cd_ticks = maxi(_dash_cd_ticks + dash_delta, 0)
-	if combo_delta != 0 or dash_delta != 0:
-		prediction.call("shift_discrete", t, combo_delta, n, dash_delta)
+	var skill_delta := int(ack.get("skill_cd", int(then[2]))) - int(then[2])
+	_skill_cd_ticks = maxi(_skill_cd_ticks + skill_delta, 0)
+	# Blocage (récupération d'une percée, d'un piqué raté, d'une ruée) : sa durée dépend du contact, décidé chez l'hôte
+	var lock_delta := int(ack.get("lock", int(then[3]))) - int(then[3])
+	if lock_delta != 0:
+		if int(ack.get("lock", 0)) > 0:
+			_dash_strike_connected = int(ack.get("flags", 0)) & Prediction.ACK_CONNECTED != 0
+		if _plunge_recover > _strike_recover:
+			_plunge_recover = maxi(_plunge_recover + lock_delta, 0)
+		elif _strike_recover > 0:
+			# jamais 0 d'un coup : la fin de la percée (combo qui suit, fin de l'attaque) doit passer par son dernier tick
+			_strike_recover = maxi(_strike_recover + lock_delta, 1)
+		else:
+			_strike_recover = maxi(lock_delta, 0)
+	if combo_delta != 0 or dash_delta != 0 or skill_delta != 0 or lock_delta != 0:
+		prediction.call("shift_discrete", t, combo_delta, n, dash_delta, skill_delta, lock_delta)
+	# Ultime : lancé chez l'hôte et pas ici (jauge pas encore pleine ici), ou l'inverse (refusé chez l'hôte)
+	var host_ult := int(ack.get("ultw", -1))
+	if host_ult >= 0 and int(then[4]) == -1 and _ult_windup_ticks < 0 and not _dead:
+		_begin_ultimate(maxi(host_ult - (_sim_tick - t), 0), false)
+		prediction.call("mark_ult", t)
+	elif host_ult < 0 and int(then[4]) >= 0 and _ult_windup_ticks >= 0:
+		_ult_windup_ticks = -1   # refusé chez l'hôte : la préparation s'arrête ici aussi (effets : ceux de l'hôte)
+		prediction.call("mark_ult", t)
+
+
+## Héros prédit (E19) : vrai si une réplique d'ennemi vivante touche le segment `from` → `to` élargi de `radius` + la
+## marge de contact. Chez l'invité, les répliques n'ont pas de collision (les balayages de coups n'y trouvent rien) : les
+## gestes dont le MOUVEMENT dépend du contact (piqué qui rebondit, percée qui touche) le prédisent ainsi. L'hôte décide du
+## coup réel ; son accusé corrige la position si la réplique, montrée un peu en retard, n'était plus là.
+func predicted_contact(from: Vector3, to: Vector3, radius: float) -> bool:
+	var reach := radius + _contact_margin
+	for n in get_tree().get_nodes_in_group("enemy"):
+		var e := n as Node3D
+		var dead: Variant = e.get("is_dead") if e != null and is_instance_valid(e) else true
+		if e == null or (dead != null and bool(dead)):
+			continue
+		# La réplique est montrée en retard (interpolation) et l'invité vit en avance : position prolongée par sa vitesse
+		var c := e.global_position + Vector3.UP * 0.9
+		if e is CharacterBody3D:
+			c += (e as CharacterBody3D).velocity * Vector3(1.0, 0.0, 1.0) * _contact_lookahead
+		if Geometry3D.get_closest_point_to_segment(c, from, to).distance_to(c) <= reach:
+			return true
+	return false
+
+
+## Ticks où ce héros reste bloqué sur place (récupération d'une percée ou d'un piqué raté, préparation de l'ultime de
+## Sévère ou de Brèche) : envoyé dans l'accusé (hôte) et noté dans l'historique (invité), E19.
+func net_lock_ticks() -> int:
+	var lock := maxi(_strike_recover, _plunge_recover)
+	if _ult_windup_ticks >= 0 and hero_id in ["severe", "breche"]:
+		lock = maxi(lock, _ult_windup_ticks + 1)
+	return lock
+
+
+## Héros prédit : applique le décalage de combo en attente dès qu'aucun coup n'est en cours.
+func _apply_combo_resync() -> void:
+	var n := combo_damage.size()
+	if _combo_resync == 0 or n <= 0 or is_attacking:
+		return
+	_combo_step = posmod(posmod(_combo_step, n) + _combo_resync, n)
+	_combo_resync = 0
+
+
+## Coup du combo tel que l'hôte le voit : celui du héros, plus le décalage pas encore appliqué (noté dans l'historique).
+func _combo_as_host() -> int:
+	var n := combo_damage.size()
+	return _combo_step if _combo_resync == 0 or n <= 0 else posmod(posmod(_combo_step, n) + _combo_resync, n)
 
 
 ## Décale le corps et la caméra de l'écart visuel restant (correction douce de la prédiction).
@@ -2157,6 +2287,9 @@ func _show_sword_arc() -> void:
 						origin + _attack_dir * 1.65 - Vector3.UP * 0.25, Color(shoe_light, 0.82), 0.13, 0.15)
 		return
 	_pulse_sword(5.8 if _return_cut else (4.8 if _is_finisher() else 3.7))
+	if FantassinFx.enabled(self):
+		_fantassin_slash_fx(origin)
+		return
 	# Éclats d'énergie arrachés à la lame dans le sens du coup
 	var sweep := Vector3(_attack_dir.z, 0.0, -_attack_dir.x) * _slash_side
 	ImpactSparks.spawn(get_parent(), origin + _attack_dir * attack_range * 0.7 + Vector3.UP * 0.1,
@@ -2169,6 +2302,24 @@ func _show_sword_arc() -> void:
 	else:
 		SwordArc.spawn(get_parent(), origin, _attack_dir, melee_reach(), attack_half_angle_deg, _slash_side,
 				24.0 * _slash_side, 1.14 if _return_cut else 0.9, 0.32 if _return_cut else 0.27, SWORD_ENERGY)
+
+
+## Effets du Fantassin refaits le 2026-11-22 (`src/vfx/fantassin_fx.gd`) : entaille qui se trace, finisher qui fend
+## la dalle. Le rendu « Classique » des options garde l'ancien arc (`SwordArc`) pour comparer.
+func _fantassin_slash_fx(origin: Vector3) -> void:
+	var tilts: Array = FantassinFx.cfg().get("tilt_deg", [22.0, -18.0, 72.0])
+	if _special_kind == "charge":
+		var reach := float(_strike_cfg.get("strike_speed", 26.0)) * float(_strike_cfg.get("strike_ticks", 10)) / 60.0
+		FantassinFx.thrust(get_parent(), global_position, _attack_dir, reach, clampf(reach / 6.0, 0.0, 1.0))
+	elif _special_kind == "dash":
+		FantassinFx.slash(get_parent(), origin, _attack_dir, 2.4, 60.0, 1.0, -8.0, FantassinFx.DASH)
+	elif _is_finisher():
+		FantassinFx.slash(get_parent(), origin + Vector3(0.0, 0.25, 0.0), _attack_dir, melee_reach() + 0.5, 80.0, 1.0,
+			float(tilts[2]), FantassinFx.FINISHER)
+		FantassinFx.finisher_impact(get_parent(), global_position, _attack_dir, melee_reach())
+	else:
+		FantassinFx.slash(get_parent(), origin, _attack_dir, melee_reach(), attack_half_angle_deg, _slash_side,
+			float(tilts[_combo_step % 2]) * _slash_side, FantassinFx.COMBO)
 
 
 func _update_body_rotation(delta: float, input_dir: Vector3) -> void:
@@ -2367,14 +2518,21 @@ func rust_rip(enemy: Node3D, reduce_cooldown: bool) -> float:
 		if _rust_cut_left >= 0.0:
 			_rust_cut_left -= cut
 		_skill_cooldown_left = maxf(_skill_cooldown_left - cut, 0.0)
-	Fx.ring(get_parent(), enemy.global_position + Vector3(0, 0.1, 0), 0.6 + 0.3 * marks, Color(1.0, 0.55, 0.15, 0.9), 0.2)
+	var new_fx := FantassinFx.enabled(self)
+	if new_fx:
+		FantassinFx.rust_rip(get_parent(), enemy.global_position, marks)
+	else:
+		Fx.ring(get_parent(), enemy.global_position + Vector3(0, 0.1, 0), 0.6 + 0.3 * marks, Color(1.0, 0.55, 0.15, 0.9), 0.2)
 	if marks >= int(p.get("max_marks", 3)):
 		# Éclat de ferraille autour de l'ennemi
 		var radius := float(p.get("burst_radius", 2.0))
 		var burst := float(p.get("burst_damage", 10.0))
 		for other in HitQuery.disc(get_world_3d(), enemy.global_position, radius, HitQuery.LAYER_ENEMY, [self, enemy]):
 			Combat.hit(other, burst, enemy.global_position, 4.0, _hero_opts({"area": true, "tag": "rust_burst"}))
-		Fx.ring(get_parent(), enemy.global_position, radius, Color(1.0, 0.7, 0.2, 0.95))
+		if new_fx:
+			FantassinFx.rust_burst(get_parent(), enemy.global_position, radius)
+		else:
+			Fx.ring(get_parent(), enemy.global_position, radius, Color(1.0, 0.7, 0.2, 0.95))
 		add_shake(0.3)
 		if _burst_gain_lock_ticks <= 0:
 			_ult.gain("burst")
@@ -2416,10 +2574,20 @@ func _use_ultimate() -> void:
 	if HeroKit.ultimate_refusal(_kit_state({"gauge_full": _ult.is_full(), "casting": _ult_windup_left >= 0.0,
 			"locked": _breche_locked() or (hero_id in ["breche", "severe"] and (is_dashing or _plunging or _strike_ticks_left > 0))})) != HeroKit.OK:
 		return
+	_begin_ultimate(-1, true)
+
+
+## Départ de l'ultime (préparation, visuels, arrêt ou bond). `windup_ticks` < 0 : la préparation des données du héros ;
+## sinon celle qui reste (héros prédit qui apprend par l'accusé que l'hôte a lancé l'ultime, E19). `hop` : le bond du
+## Fantassin et de Demain-9 (sans lui pour un départ tardif : le rejeu de l'accusé a déjà donné la vitesse de l'hôte).
+func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 	var u: Dictionary = hero.get("ultimate", {})
 	_moves.cancel()   # l'ultime part : charge et piqué s'arrêtent
 	_ult.consume()
+	_ult_local_at = _sim_tick
 	_ult_windup_left = float(u.get("windup", 0.3))
+	if windup_ticks >= 0:
+		_ult_windup_ticks = windup_ticks
 	ultimate_windup.emit(_ult_windup_left)
 	_cancel_attack()
 	Audio.play("ultimate", global_position)
@@ -2432,13 +2600,19 @@ func _use_ultimate() -> void:
 		velocity.z = 0.0
 		_squash(Vector3(1.12, 0.84, 1.12))
 	else:
-		velocity.y = 5.0
+		if hop:
+			velocity.y = 5.0
 		_squash(Vector3(0.8, 1.3, 0.8))
 	_flash(Roster.COLORS[hero_id])
 	# Montée en charge : les fissures turquoise s'embrasent, colonne d'énergie autour du héros
-	if hero_id != "severe":
-		Fx.ring(get_parent(), global_position, 1.6, Color(Roster.COLORS[hero_id], 0.9), float(u.get("windup", 0.3)))
-	Fx.pillar(get_parent(), global_position, Color(Roster.COLORS[hero_id], 0.7), 0.6, 4.5, float(u.get("windup", 0.3)) + 0.15)
+	if hero_id == "fantassin" and FantassinFx.enabled(self):
+		FantassinFx.ult_windup(get_parent(), global_position, int(u.get("blades", 8)),
+			float(FantassinFx.cfg().get("ultimate", {}).get("windup_radius", 1.3)), float(u.get("windup", 0.3)) + 0.1,
+			BoomerangScript._blade_mesh(), BoomerangScript._energy_material(0.8))
+	else:
+		if hero_id != "severe":
+			Fx.ring(get_parent(), global_position, 1.6, Color(Roster.COLORS[hero_id], 0.9), float(u.get("windup", 0.3)))
+		Fx.pillar(get_parent(), global_position, Color(Roster.COLORS[hero_id], 0.7), 0.6, 4.5, float(u.get("windup", 0.3)) + 0.15)
 
 
 func _release_ultimate() -> void:
@@ -2471,10 +2645,13 @@ func _release_ultimate() -> void:
 	if special_count("storm_rust") > 0:
 		_skill_cooldown_left = 0.0
 		_burst_gain_lock_ticks = _sec_to_ticks(ItemDB.special_param("storm_rust", "burst_gain_lock", 5.0))
-	Fx.ring(get_parent(), global_position, 4.0, Color(HERO_ENERGY, 0.95))
-	Fx.ring(get_parent(), global_position, 7.0, Color(0.75, 0.96, 1.0, 0.5), 0.45)   # onde de choc pâle
-	Fx.pillar(get_parent(), global_position, HERO_ENERGY, 0.9, 8.0, 0.6)
-	Fx.nova(get_parent(), global_position, 5.0, HERO_ENERGY, 8)
+	if FantassinFx.enabled(self):
+		FantassinFx.ult_release(get_parent(), global_position, count)
+	else:
+		Fx.ring(get_parent(), global_position, 4.0, Color(HERO_ENERGY, 0.95))
+		Fx.ring(get_parent(), global_position, 7.0, Color(0.75, 0.96, 1.0, 0.5), 0.45)   # onde de choc pâle
+		Fx.pillar(get_parent(), global_position, HERO_ENERGY, 0.9, 8.0, 0.6)
+		Fx.nova(get_parent(), global_position, 5.0, HERO_ENERGY, 8)
 	add_shake(0.6)
 	_hit_stop(Feedback.ms("ultimate"))
 	ultimate_used.emit()

@@ -8,6 +8,10 @@ const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
 const Toon := preload("res://src/core/toon.gd")
 const GHOST_SHADER := preload("res://assets/shaders/hero_ghost.gdshader")
+const SPIN_DISC_SHADER := preload("res://assets/shaders/fx_spin_disc.gdshader")
+const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
+## Rayon du disque de vent qui tourne avec la lame (effets refaits le 2026-11-22), en mètres
+const SPIN_DISC_RADIUS := 0.8
 const BLADES_SCENE := "res://assets/models/characters/chr_fantassin_lames.glb"
 const ENERGY := Color(0.25, 0.95, 0.85)
 const VISUAL_SCALE := 1.35
@@ -61,11 +65,27 @@ func _ready() -> void:
 		blade.material_overlay = _energy_material(0.35)
 	_spinner.add_child(blade)
 	_blade = blade
+	if FantassinFx.enabled(self) and not from_ult:
+		_add_spin_disc()
 	var light := OmniLight3D.new()
 	light.light_color = ENERGY
 	light.light_energy = 1.2
 	light.omni_range = 3.0
 	add_child(light)
+
+
+## Disque de vent : arcs d'énergie qui tournent avec la lame (présentation seulement).
+func _add_spin_disc() -> void:
+	var disc := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * SPIN_DISC_RADIUS * 2.0
+	disc.mesh = plane
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := ShaderMaterial.new()
+	mat.shader = SPIN_DISC_SHADER
+	mat.set_shader_parameter("opacity", 0.55 if from_ult else 0.85)
+	disc.material_override = mat
+	_spinner.add_child(disc)
 
 
 func _process(delta: float) -> void:
@@ -75,7 +95,8 @@ func _process(delta: float) -> void:
 	if _trail_timer > 0.0 or _blade == null or not is_inside_tree():
 		return
 	_trail_timer = TRAIL_STEP
-	var alpha := 0.55 if not from_ult else 0.4
+	# Lames de l'ultime : traînée plus discrète (8 lames à la fois saturaient l'image en blanc, 2026-11-22)
+	var alpha := 0.55 if not from_ult else 0.22
 	var ghost: MeshInstance3D
 	var mat: ShaderMaterial
 	if _ghosts.size() < TRAIL_GHOSTS:

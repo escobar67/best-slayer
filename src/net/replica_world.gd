@@ -47,11 +47,13 @@ var events_mirror: Node
 ## Durée du préchauffage (ms, mesure E17).
 var prewarm_ms := 0
 ## Emplacement du héros local PRÉDIT (E19 ; −1 : aucun) : il n'est pas placé d'après les instantanés (il simule son
-## mouvement, l'accusé de l'hôte le corrige) et ses gestes prédits (attaque, dash, saut, attaque spéciale) ne sont pas
-## rejoués une seconde fois.
+## mouvement, l'accusé de l'hôte le corrige) et ses gestes prédits (attaque, dash, saut, attaque spéciale, compétence,
+## ultime) ne sont pas rejoués une seconde fois.
 var predicted_slot := -1
-## Gestes que le héros prédit joue déjà lui-même (EventBatch.HERO_*).
-const PREDICTED_GESTURES := [EventBatch.HERO_ATTACK, EventBatch.HERO_DASH, EventBatch.HERO_JUMP, EventBatch.HERO_SPECIAL]
+## Gestes que le héros prédit joue déjà lui-même (EventBatch.HERO_*), compétence et ultime compris (lancés chez lui,
+## effets décidés par l'hôte).
+const PREDICTED_GESTURES := [EventBatch.HERO_ATTACK, EventBatch.HERO_DASH, EventBatch.HERO_JUMP, EventBatch.HERO_SPECIAL,
+	EventBatch.HERO_SKILL, EventBatch.HERO_ULTIMATE]
 
 ## id → {"node", "kind", "boss", "buf", "hp_q", "phase"}
 var _entities := {}
@@ -429,6 +431,9 @@ func _apply_event(a: Array) -> void:
 		EventBatch.E_DOWNS:
 			if is_instance_valid(server) and server.has_method("apply_remote_downs"):
 				server.call("apply_remote_downs", a[1])
+		EventBatch.E_TEAM:
+			if is_instance_valid(server) and server.has_method("apply_remote_team"):
+				server.call("apply_remote_team", a[1])
 		EventBatch.E_MARKER:
 			var mk := entity(int(a[1]))
 			if mk == null:
@@ -484,6 +489,18 @@ func _shot(id: int, pos: Vector3, dir: Vector3, speed: float, size: float, type:
 	p.set("speed", speed)
 	p.set("lifetime", life)
 	p.set("reflected", reflected)
+
+
+## Reconnexion (plan multijoueur E26) : retire toutes les répliques d'entités ; l'image complète de l'hôte suit. Les
+## héros restent (leurs nœuds sont ceux de l'arène).
+func reset_entities() -> void:
+	for id: int in _entities.keys():
+		var n: Variant = (_entities[id] as Dictionary)["node"]
+		if is_instance_valid(n):
+			(n as Node).queue_free()
+	_entities.clear()
+	_pending_hash = {}
+	_last_event_tick = -1
 
 
 func _add(id: int, n: Node3D, kind: String, boss := false) -> void:

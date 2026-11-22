@@ -11,6 +11,7 @@ const BossBarModel := preload("res://src/ui/boss_bar_model.gd")
 const Model := preload("res://src/ui/combat_hud_model.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const OfferIndicator := preload("res://src/ui/offer_indicator.gd")
+const HudAllies := preload("res://src/ui/hud_allies.gd")
 
 ## Couleurs de la jauge de déséquilibre : en charge, puis Étourdi (éclatante)
 const STAGGER_COLOR := Color(1.0, 0.85, 0.3)
@@ -48,6 +49,9 @@ func _ready() -> void:
 	_build()
 	add_child(preload("res://src/ui/hud_danger.gd").new())
 	add_child(preload("res://src/ui/hud_sheet.gd").new())
+	var allies := HudAllies.new()   # coop : portraits des alliés en haut à droite (plan multijoueur E22)
+	allies.wave_manager = wave_manager
+	add_child(allies)
 	_player = Feedback.local_hero_near(self)   # héros local (plan multijoueur E03b)
 	if _player:
 		_player.connect("respawned", func() -> void: _respawn_left = -1.0; _respawn_label.visible = false)
@@ -107,7 +111,7 @@ func _build() -> void:
 	_respawn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_respawn_label.visible = false
 	add_child(_respawn_label)
-	# Coop : alliés à terre, discret, sous le chrono (pas de portraits d'alliés dans ce HUD pour l'instant)
+	# Coop : alliés à terre, discret, sous le chrono (alerte) ; portraits détaillés en haut à droite (hud_allies.gd)
 	_allies_label = _label("", 15, Color(0.86, 0.86, 0.9, 0.9))
 	_place(_allies_label, Control.PRESET_CENTER_TOP, -260.0, 68.0, 260.0, 140.0)
 	_allies_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -32,16 +32,24 @@ const DT := 1.0 / 60.0
 ## Décélération du recul (player.gd > KNOCKBACK_DECEL, GDD Combat F5).
 const KNOCKBACK_DECEL := 30.0
 ## Taille d'un accusé : tick u32, position f32 ×3, vitesse f32 ×3, étourdissement u8, drapeaux u8, profondeur du
-## tampon u8 (dixièmes de trame), trames manquées u8, coup du combo + 1 u8 (0 : aucun), recharge du dash en ticks u8.
-const ACK_BYTES := 34
+## tampon u8 (dixièmes de trame), trames manquées u8, coup du combo + 1 u8 (0 : aucun), recharge du dash en ticks u8,
+## recharge de la compétence en ticks u16, blocage restant en ticks u8 (récupération d'une percée ou d'un piqué raté,
+## d'une ruée de Brèche, préparation de l'ultime de Sévère et de Brèche : le héros n'avance pas), préparation de l'ultime
+## restante + 1 u8 (0 : pas d'ultime en préparation).
+const ACK_BYTES := 38
 const ACK_FLOOR := 1
 const ACK_DEAD := 2
+## La percée en cours a touché chez l'hôte (sa récupération et le combo qui suit en dépendent, Demain-9).
+const ACK_CONNECTED := 4
 ## Ticks gardés dans l'historique au plus (2 s) : au-delà, l'accusé est trop vieux pour servir.
 const HISTORY_MAX := 120
 ## Stats qui changent le mouvement ou le rythme des gestes : l'hôte envoie les siennes (objets, forge, pactes,
 ## niveaux, ralentissements) au héros prédit de l'invité, qui les lit à la place des siennes (`player.gd > stat`).
+## Écart de vitesse verticale (m/s) entre l'hôte et l'invité au tick confirmé au-delà duquel le rejeu suit la vitesse
+## verticale de l'hôte jusqu'au sol (bond, rebond, recul : décidés chez l'hôte).
+const VERTICAL_CARRY_MIN := 1.0
 const MOTION_STATS: Array[String] = ["move_speed_mult", "dash_speed_mult", "jump_velocity_mult", "gravity_mult",
-	"dash_cooldown_mult", "attack_speed_mult"]
+	"dash_cooldown_mult", "attack_speed_mult", "skill_cooldown_mult"]
 
 ## Réglages (net.json > prediction_*), voir `configure`.
 var deadzone_m := 0.01
@@ -50,9 +58,11 @@ var knockback_smooth_max_m := 3.0
 var buffer_target := 2.0
 var dilation_gain := 4.0
 var dilation_max := 0.05
-## Gravité appliquée pendant un recul rejoué (m/s²) : posée par le héros à chaque accusé (gravité du projet ×
-## multiplicateurs du héros) ; 0 tant qu'il ne l'a pas fait.
+## Gravité appliquée pendant un recul ou un blocage rejoué (m/s²) et freinage d'un héros bloqué au sol et en l'air
+## (m/s²) : posés par le héros à chaque accusé (ses réglages × multiplicateurs) ; 0 tant qu'il ne l'a pas fait.
 var gravity := 0.0
+var lock_decel_floor := 0.0
+var lock_decel_air := 0.0
 ## Corps de rejeu (mêmes formes de collision que le héros, calque 0) ; null : rejeu sans collision (tests purs).
 var ghost: CharacterBody3D
 ## Facteur de vitesse du compte de ticks de l'invité (1 ± dilation_max).
@@ -63,8 +73,10 @@ var dilation := 1.0
 var counters := {"acks": 0, "unmatched": 0, "aligned": 0, "replays": 0, "smooth": 0, "snaps": 0, "knockbacks": 0,
 	"err_sum": 0.0, "err_n": 0, "err_max": 0.0, "starved": 0}
 
-## [tick, position après le pas, vitesse donnée à move_and_slide, au sol avant le pas, coup du combo (−1 : aucun),
-## recharge du dash en ticks], du plus ancien au plus récent.
+## [tick, position à la fin du pas, vitesse donnée à move_and_slide, au sol avant le pas, coup du combo (−1 : aucun),
+## recharge du dash, recharge de la compétence (ticks), déplacement hors glissement AVANT lui (pas d'un kit), déplacement
+## APRÈS lui, blocage restant (ticks), vitesse à la fin du pas, préparation de l'ultime (ticks, −1 : aucune)], du plus
+## ancien au plus récent.
 var _history: Array = []
 ## Faux jusqu'au premier accusé apparié : celui-là pose le héros au point d'apparition de l'hôte (alignement de départ,
 ## ni compté dans l'écart, ni compté comme saut ; de même pour le premier accusé après une réapparition).
@@ -83,10 +95,12 @@ func configure(cfg: Dictionary) -> void:
 	dilation_max = float(cfg.get("time_dilation_max", dilation_max))
 
 
-## Note le pas du tick `tick` : vitesse donnée à move_and_slide, sol avant le pas, position après le pas, et deux états
-## discrets comparés à l'hôte (`discrete_at`) : coup du combo en cours et recharge du dash.
-func record(tick: int, vel_in: Vector3, floor_before: bool, pos_after: Vector3, combo := -1, dash_cd := 0) -> void:
-	_history.append([tick, pos_after, vel_in, floor_before, combo, dash_cd])
+## Note le pas du tick `tick` : vitesse donnée à move_and_slide, sol avant le pas, position à la fin du pas, trois états
+## discrets comparés à l'hôte (`discrete_at` : coup du combo, recharges du dash et de la compétence) et les déplacements
+## hors glissement (`pre` : pas d'un kit avant lui, `post` : après lui), rejoués tels quels.
+func record(tick: int, vel_in: Vector3, floor_before: bool, pos_after: Vector3, combo := -1, dash_cd := 0, skill_cd := 0,
+		pre := Vector3.ZERO, post := Vector3.ZERO, lock := 0, vel_out := Vector3.ZERO, ult_windup := -1) -> void:
+	_history.append([tick, pos_after, vel_in, floor_before, combo, dash_cd, skill_cd, pre, post, lock, vel_out, ult_windup])
 	if _history.size() > HISTORY_MAX:
 		_history.pop_front()
 
@@ -101,25 +115,36 @@ func pending() -> int:
 	return _history.size()
 
 
-## [coup du combo, recharge du dash] notés au tick `tick` ([] : tick inconnu). Comparés à l'accusé de l'hôte : un geste
+## [coup du combo, recharge du dash, recharge de la compétence, blocage, préparation de l'ultime] notés au tick `tick`
+## ([] : tick inconnu). Comparés à l'accusé de l'hôte : un geste
 ## refusé ou décalé chez lui (trame fusionnée, coup reçu, ultime) décale le combo pour toute la suite des coups.
 func discrete_at(tick: int) -> Array:
 	for e: Array in _history:
 		if int(e[0]) == tick:
-			return [int(e[4]), int(e[5])]
+			return [int(e[4]), int(e[5]), int(e[6]), int(e[9]), int(e[11])]
 	return []
 
 
 ## Après un recalage des états discrets au tick `tick` : décale ce qui a été noté à ce tick et après lui (coup du combo
-## de `combo_delta` modulo `combo_len`, recharge du dash de `dash_delta`). Un accusé suivant (même tick quand le héros de
-## l'hôte attend, ou plus récent) ne recale donc pas deux fois.
-func shift_discrete(tick: int, combo_delta: int, combo_len: int, dash_delta: int) -> void:
+## de `combo_delta` modulo `combo_len`, recharges de `dash_delta` et `skill_delta`). Un accusé suivant (même tick quand le
+## héros de l'hôte attend, ou plus récent) ne recale donc pas deux fois.
+func shift_discrete(tick: int, combo_delta: int, combo_len: int, dash_delta: int, skill_delta := 0, lock_delta := 0) -> void:
 	for e: Array in _history:
 		if int(e[0]) < tick:
 			continue
 		if combo_delta != 0 and combo_len > 0:
 			e[4] = posmod(posmod(int(e[4]), combo_len) + combo_delta, combo_len)
 		e[5] = maxi(int(e[5]) + dash_delta, 0)
+		e[6] = maxi(int(e[6]) + skill_delta, 0)
+		e[9] = maxi(int(e[9]) + lock_delta, 0)
+
+
+## Après un ultime recalé au tick `tick` (lancé en retard ici, ou arrêté) : l'historique à partir de ce tick ne le
+## compare plus à l'hôte (sinon chaque accusé suivant le relancerait).
+func mark_ult(tick: int) -> void:
+	for e: Array in _history:
+		if int(e[0]) >= tick:
+			e[11] = -2   # recalé : ni « préparation » ni « rien »
 
 
 ## Position prédite au tick `tick` (null : tick inconnu).
@@ -156,7 +181,14 @@ func reconcile(ack: Dictionary, current: Vector3) -> Dictionary:
 	base[1] = confirmed
 	var stagger := int(ack.get("stagger", 0))
 	var knocked := stagger > 0
-	if err.length() < deadzone_m and not knocked:
+	# Blocage décidé chez l'hôte (percée ratée, piqué raté…) que l'invité n'avait pas, ou pas aussi long : rejoué au modèle
+	var lock := int(ack.get("lock", 0))
+	if lock <= int(base[9]):
+		lock = 0
+	# Élan vertical décidé chez l'hôte (bond de l'ultime, recul, rebond) : rejoué en chute libre jusqu'au sol
+	var host_vy: Vector3 = ack.get("vel", Vector3.ZERO)
+	var carry_vy := absf(host_vy.y - (base[10] as Vector3).y) > VERTICAL_CARRY_MIN
+	if err.length() < deadzone_m and not knocked and lock <= 0 and not carry_vy:
 		if err.length() < 0.0005:
 			return {}
 		# Petit écart (reste d'un rejeu contre un obstacle, arrondi) : décalé sans rejeu, sinon il resterait pour toujours
@@ -178,18 +210,32 @@ func reconcile(ack: Dictionary, current: Vector3) -> Dictionary:
 		var e: Array = _history[i]
 		var vin: Vector3 = e[2]
 		stagger = maxi(stagger - 1, 0)
+		lock = maxi(lock - 1, 0)
 		if stagger > 0:
 			# Recul décidé chez l'hôte : aucune entrée, décélération du recul et gravité (player.gd > _process_movement)
 			var h := Vector3(v.x, 0.0, v.z).move_toward(Vector3.ZERO, KNOCKBACK_DECEL * DT)
 			vin = Vector3(h.x, v.y if on_floor else v.y - gravity * DT, h.z)
+		elif lock > 0:
+			# Bloqué chez l'hôte : vitesse voulue nulle, freinage du contrôleur au sol ou en l'air, gravité
+			var hl := Vector3(v.x, 0.0, v.z).move_toward(Vector3.ZERO, (lock_decel_floor if on_floor else lock_decel_air) * DT)
+			vin = Vector3(hl.x, v.y if on_floor else v.y - gravity * DT, hl.z)
+		elif carry_vy and not on_floor:
+			vin.y = v.y - gravity * DT   # en l'air : la vitesse verticale de l'hôte, sous la gravité, jusqu'au sol
+		elif carry_vy:
+			carry_vy = false   # posé : la suite reprend les vitesses notées ici
+		var pre: Vector3 = e[7]
+		var post: Vector3 = e[8]
 		if use_ghost:
+			if pre != Vector3.ZERO:
+				ghost.move_and_collide(pre)   # pas d'un kit (Aller-retour de Demain-9), contre les murs comme à l'origine
 			ghost.velocity = vin
 			ghost.move_and_slide()
+			ghost.global_position += post
 			p = ghost.global_position
 			v = ghost.velocity
 			on_floor = ghost.is_on_floor()
 		else:
-			p += vin * DT
+			p += pre + vin * DT + post
 			v = vin
 		e[1] = p
 	var move := p - current
@@ -226,10 +272,11 @@ func mean_error() -> float:
 
 ## Accusé de l'hôte pour un invité. `tick` : dernier tick d'entrée de l'invité appliqué ; `pos`, `vel` : héros après ce
 ## tick ; `stagger` : ticks d'étourdissement restants ; `flags` : ACK_* ; `depth` : trames en attente (moyenne) ;
-## `starved` : ticks sans trame depuis l'accusé précédent ; `combo` : coup du combo en cours (−1 : aucun) ; `dash_cd` :
-## recharge du dash restante en ticks. Pure.
+## `starved` : ticks sans trame depuis l'accusé précédent ; `combo` : coup du combo en cours (−1 : aucun) ; `dash_cd`,
+## `skill_cd` : recharges restantes du dash et de la compétence en ticks ; `lock` : ticks où le héros reste bloqué ;
+## `ult_windup` : préparation de l'ultime restante en ticks (−1 : aucune). Pure.
 static func encode_ack(tick: int, pos: Vector3, vel: Vector3, stagger: int, flags: int, depth: float,
-		starved: int, combo := -1, dash_cd := 0) -> PackedByteArray:
+		starved: int, combo := -1, dash_cd := 0, skill_cd := 0, lock := 0, ult_windup := -1) -> PackedByteArray:
 	var out := PackedByteArray()
 	out.resize(ACK_BYTES)
 	out.encode_u32(0, tick & 0xFFFFFFFF)
@@ -242,11 +289,14 @@ static func encode_ack(tick: int, pos: Vector3, vel: Vector3, stagger: int, flag
 	out[31] = clampi(starved, 0, 255)
 	out[32] = clampi(combo + 1, 0, 255)
 	out[33] = clampi(dash_cd, 0, 255)
+	out.encode_u16(34, clampi(skill_cd, 0, 65535))
+	out[36] = clampi(lock, 0, 255)
+	out[37] = 0 if ult_windup < 0 else clampi(ult_windup + 1, 1, 255)
 	return out
 
 
-## Accusé lu : {"tick", "pos", "vel", "stagger", "flags", "depth", "starved", "combo", "dash_cd"} ; {} si la taille est
-## fausse ou une valeur n'est pas finie. Pure.
+## Accusé lu : {"tick", "pos", "vel", "stagger", "flags", "depth", "starved", "combo", "dash_cd", "skill_cd", "lock",
+## "ultw"} ; {} si la taille est fausse ou une valeur n'est pas finie. Pure.
 static func decode_ack(bytes: PackedByteArray) -> Dictionary:
 	if bytes.size() != ACK_BYTES:
 		return {}
@@ -255,7 +305,8 @@ static func decode_ack(bytes: PackedByteArray) -> Dictionary:
 	if not (pos.is_finite() and vel.is_finite()):
 		return {}
 	return {"tick": int(bytes.decode_u32(0)), "pos": pos, "vel": vel, "stagger": int(bytes[28]), "flags": int(bytes[29]),
-		"depth": float(bytes[30]) / 10.0, "starved": int(bytes[31]), "combo": int(bytes[32]) - 1, "dash_cd": int(bytes[33])}
+		"depth": float(bytes[30]) / 10.0, "starved": int(bytes[31]), "combo": int(bytes[32]) - 1, "dash_cd": int(bytes[33]),
+		"skill_cd": int(bytes.decode_u16(34)), "lock": int(bytes[36]), "ultw": int(bytes[37]) - 1}
 
 
 ## Écart visuel restant après un tick : `offset` × `keep` (sous 1 mm : 0). Pure.

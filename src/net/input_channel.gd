@@ -1,13 +1,15 @@
 extends RefCounted
-## Canal des entrées d'un invité vers l'hôte (ADR-0015 point 4 ; plan multijoueur E10a) : RPC NON FIABLE ORDONNÉ sur le
-## canal 2. Chaque paquet porte les `frames_per_packet` (3) DERNIÈRES trames de l'invité : une trame perdue est
-## presque toujours rattrapée par l'un des deux paquets suivants (mesuré par le prototype : 2,6 ko/s montants).
-## Fonctions pures et deux petites classes, testées sans réseau (`tests/unit/net/input_channel_test.gd`).
+## Canal des entrées d'un invité vers l'hôte (ADR-0015 point 4 ; plan multijoueur E10a, E19) : RPC NON FIABLE ORDONNÉ
+## sur le canal 2. Chaque paquet porte les `frames_per_packet` DERNIÈRES trames de l'invité (net.json, 9) : une rafale de
+## 8 paquets perdus de suite est encore rattrapée par le paquet suivant (perte en rafales du Wi-Fi, mesurée au harnais le
+## 2026-11-22). Fonctions pures et deux petites classes, testées sans réseau (`tests/unit/net/input_channel_test.gd`).
 ##
-## Format d'un paquet : 1 octet = nombre de trames N (1 à MAX_FRAMES), puis N trames de FRAME_BYTES octets, de la plus
-## ancienne à la plus récente : tick u32 (compteur de l'invité), direction x et y en s8 (±127 = ±1), lacet f32,
-## boutons u8 (fronts montants), boutons tenus u8. L'hôte renumérote et borne chaque trame (`MatchServer.sanitize_frame`) :
-## rien de ce que l'invité écrit n'est cru (tick, boutons inconnus, direction trop longue, lacet non fini).
+## Format d'un paquet (v2, E19) : nombre de trames N u8 (1 à MAX_FRAMES), tick de la plus ancienne u32 (compteur de
+## l'invité ; les suivantes ont les ticks qui suivent), puis N trames de FRAME_BYTES octets, de la plus ancienne à la plus
+## récente : direction x et y en s8 (±127 = ±1), lacet u16 (tour complet sur 65 536 pas, ±0,003°), boutons u8 (fronts
+## montants), boutons tenus u8. 9 trames = 59 octets. L'hôte renumérote et borne chaque trame
+## (`MatchServer.sanitize_frame`) : rien de ce que l'invité écrit n'est cru (tick, boutons inconnus, direction trop
+## longue, lacet).
 ##
 ## Exemple :
 ##   var tx := InputChannel.Sender.new()                    # invité
@@ -23,10 +25,11 @@ const SCRIPT_PATH := "res://src/net/input_channel.gd"
 
 ## Canal ENet des entrées (ADR-0015 point 2 : 0 fiable, 1 instantanés, 2 entrées).
 const CHANNEL := 2
-## Octets d'une trame encodée.
-const FRAME_BYTES := 12
+## Octets de l'en-tête d'un paquet (nombre de trames, tick de la première) et d'une trame encodée.
+const HEADER_BYTES := 5
+const FRAME_BYTES := 6
 ## Trames au plus dans un paquet (au-delà, paquet illisible : protection de l'hôte).
-const MAX_FRAMES := 8
+const MAX_FRAMES := 16
 ## Un tick plus ancien de plus de RESET_GAP ticks que le dernier reçu = compteur de l'invité remis à zéro (nouveau
 ## héros) : il est accepté et repart de là, au lieu de passer pour un doublon pour toujours.
 const RESET_GAP := 600
@@ -35,22 +38,29 @@ const RESET_GAP := 600
 const MAX_PENDING := 2 * MAX_FRAMES
 
 
-## Paquet des trames `frames` (dans l'ordre donné). Fonction pure.
+## Paquet des trames `frames` (dans l'ordre donné, ticks qui se suivent : seule la suite de ticks consécutifs qui finit
+## par la dernière trame est gardée, au plus MAX_FRAMES). Fonction pure.
 static func encode(frames: Array) -> PackedByteArray:
-	var count := mini(frames.size(), MAX_FRAMES)
+	if frames.is_empty():
+		return PackedByteArray()
+	var first := frames.size() - 1
+	while first > 0 and frames.size() - first < MAX_FRAMES \
+			and int(frames[first - 1].get("tick")) == int(frames[first].get("tick")) - 1:
+		first -= 1
+	var count := frames.size() - first
 	var out := PackedByteArray()
-	out.resize(1 + count * FRAME_BYTES)
+	out.resize(HEADER_BYTES + count * FRAME_BYTES)
 	out[0] = count
-	var o := 1
-	for i in range(frames.size() - count, frames.size()):
+	out.encode_u32(1, int(frames[first].get("tick")) & 0xFFFFFFFF)
+	var o := HEADER_BYTES
+	for i in range(first, frames.size()):
 		var f: RefCounted = frames[i]
 		var mv: Vector2 = f.get("move")
-		out.encode_u32(o, int(f.get("tick")) & 0xFFFFFFFF)
-		out.encode_s8(o + 4, _q8(mv.x))
-		out.encode_s8(o + 5, _q8(mv.y))
-		out.encode_float(o + 6, float(f.get("yaw")))
-		out[o + 10] = int(f.get("buttons")) & 0xFF
-		out[o + 11] = int(f.get("held")) & 0xFF
+		out.encode_s8(o, _q8(mv.x))
+		out.encode_s8(o + 1, _q8(mv.y))
+		out.encode_u16(o + 2, _q16_yaw(float(f.get("yaw"))))
+		out[o + 4] = int(f.get("buttons")) & 0xFF
+		out[o + 5] = int(f.get("held")) & 0xFF
 		o += FRAME_BYTES
 	return out
 
@@ -60,19 +70,20 @@ static func decode(bytes: PackedByteArray) -> Array:
 	if bytes.is_empty():
 		return []
 	var count := int(bytes[0])
-	if count < 1 or count > MAX_FRAMES or bytes.size() != 1 + count * FRAME_BYTES:
+	if count < 1 or count > MAX_FRAMES or bytes.size() != HEADER_BYTES + count * FRAME_BYTES:
 		return []
+	var tick := int(bytes.decode_u32(1))
 	var out: Array = []
-	var o := 1
+	var o := HEADER_BYTES
 	for i in count:
-		out.append(InputFrame.make(int(bytes.decode_u32(o)),
-			Vector2(float(bytes.decode_s8(o + 4)) / 127.0, float(bytes.decode_s8(o + 5)) / 127.0),
-			bytes.decode_float(o + 6), int(bytes[o + 10]), int(bytes[o + 11])))
+		out.append(InputFrame.make(tick + i,
+			Vector2(float(bytes.decode_s8(o)) / 127.0, float(bytes.decode_s8(o + 1)) / 127.0),
+			float(bytes.decode_u16(o + 2)) / 65536.0 * TAU - PI, int(bytes[o + 4]), int(bytes[o + 5])))
 		o += FRAME_BYTES
 	return out
 
 
-## Trame telle que l'hôte la lira après le réseau (direction sur 8 bits, lacet en flottant 32 bits). Le héros prédit de
+## Trame telle que l'hôte la lira après le réseau (direction sur 8 bits, lacet sur 16 bits). Le héros prédit de
 ## l'invité simule CELLE-CI (E19) : sinon l'arrondi de la direction écarte l'invité de l'hôte de quelques millimètres
 ## à chaque tick. Fonction pure.
 static func as_received(frame: RefCounted) -> RefCounted:
@@ -86,14 +97,24 @@ static func _q8(v: float) -> int:
 	return clampi(roundi(v * 127.0), -127, 127)
 
 
+## Lacet ramené dans [−π, π) puis sur 16 bits (un lacet non fini vaut 0).
+static func _q16_yaw(yaw: float) -> int:
+	if not is_finite(yaw):
+		yaw = 0.0
+	return roundi((wrapf(yaw, -PI, PI) + PI) / TAU * 65536.0) & 0xFFFF
+
+
 ## Côté invité : garde les dernières trames et fabrique le paquet du tick.
 class Sender extends RefCounted:
 	## Trames par paquet (net.json > input_frames_per_packet).
-	var frames_per_packet := 3
+	var frames_per_packet := 9
 	var _history: Array = []
 
-	## Ajoute la trame du tick et renvoie le paquet à envoyer (les `frames_per_packet` dernières trames).
+	## Ajoute la trame du tick et renvoie le paquet à envoyer (les `frames_per_packet` dernières trames). Un tick qui ne
+	## suit pas le précédent (nouveau héros, compteur remis à zéro) repart d'un historique vide.
 	func push(frame: RefCounted) -> PackedByteArray:
+		if not _history.is_empty() and int(frame.get("tick")) != int(_history[-1].get("tick")) + 1:
+			_history.clear()
 		_history.append(frame)
 		while _history.size() > clampi(frames_per_packet, 1, MAX_FRAMES):
 			_history.pop_front()

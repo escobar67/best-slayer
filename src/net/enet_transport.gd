@@ -58,6 +58,11 @@ func configure_connection(peer: MultiplayerPeer, peer_id: int, config: Dictionar
 	else:
 		remote.set_timeout(int(config.get("timeout_limit", 32)), int(config.get("timeout_min_ms", 3000)),
 			int(config.get("timeout_max_ms", 8000)))
+	# Étranglement des paquets non fiables d'ENet (E19) : après un pic de ping (chargement, image longue), ENet jetait
+	# jusqu'aux trois quarts des entrées de l'invité pendant plusieurs secondes (mesuré au harnais le 2026-11-22). Notre
+	# flux est petit (≈ 5 ko/s) et déjà redondant : net.json > enet_throttle_deceleration (0 : jamais étranglé).
+	remote.throttle_configure(int(config.get("enet_throttle_interval_ms", 5000)),
+		int(config.get("enet_throttle_acceleration", 2)), int(config.get("enet_throttle_deceleration", 0)))
 
 
 ## Octets reçus et envoyés depuis le dernier appel, comptés par ENet (en-têtes RPC et ENet compris, sans UDP/IP).

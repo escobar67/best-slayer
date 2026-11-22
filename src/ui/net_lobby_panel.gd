@@ -1,29 +1,43 @@
 extends VBoxContainer
-## Salon réseau PROVISOIRE du menu principal (plan multijoueur E10a) : « Héberger une coop » ouvre le salon de l'hôte
-## (port, joueurs connectés, mode, « Lancer la partie ») ; « Rejoindre… » demande l'adresse de l'hôte. Affiche aussi le
-## message laissé par une session fermée de force (refus de version, hôte parti…).
+## Salon réseau du menu principal (plan multijoueur E10a, E23) : « Héberger une coop » ouvre le salon de l'hôte, qui
+## voit les joueurs connectés (couleur de joueur L5, héros, prêt ou non), choisit le mode et la difficulté, et lance
+## quand tous ses invités sont prêts ; « Rejoindre… » demande l'adresse de l'hôte, puis l'invité choisit son héros et se
+## dit prêt. Un même héros peut être pris par plusieurs joueurs (GDD Multijoueur PVE, règle 1). L'hôte voit aussi les
+## adresses à donner à ses amis (réseau local, réseau privé Tailscale / ZeroTier, adresse publique si l'ouverture
+## automatique du port l'a trouvée). Affiche enfin le message laissé par une session fermée de force.
 ## Affichage seulement (règle UI) : chaque action est une demande à NetSession ; tous les textes passent par
-## `assets/i18n/fr.po` (clés « net.* ») ; tout se fait au clavier et à la manette (focus, Échap / B pour fermer).
-## Le vrai salon (choix du héros par joueur, prêt, invitations Steam) viendra avec J2-J4.
+## `assets/i18n/fr.po` (clés « net.* ») ; tout se fait au clavier et à la manette (focus, gauche / droite pour changer
+## de héros, de mode ou de difficulté, Échap / B pour fermer).
 
 signal closed
 
 const NetSession := preload("res://src/net/net_session.gd")
 const Handshake := preload("res://src/net/handshake.gd")
 const LaunchModel := preload("res://src/core/launch_model.gd")
+const DirectLobby := preload("res://src/net/direct_lobby.gd")
+const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
+const PlayerColors := preload("res://src/core/player_colors.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
+const GameData := preload("res://src/core/game_data.gd")
 
 ## Session suivie (créée à la racine à l'ouverture ; les tests peuvent en poser une).
 var session: Node
 ## "host", "join" ou "notice".
 var view := ""
-var _mode := "tranche"
+## Adresses de ce PC (IP.get_local_addresses() à l'ouverture du salon de l'hôte ; un test ou une capture peut les poser).
+var local_addresses: Array = []
 var _title: Label
 var _status: Label
+var _share: Label
 var _players: Label
+var _rows: VBoxContainer
+var _options: Label
 var _address: LineEdit
 var _connect_button: Button
+var _hero_button: Button
+var _ready_button: Button
 var _mode_button: Button
+var _difficulty_button: Button
 var _start_button: Button
 var _cancel_button: Button
 
@@ -38,9 +52,21 @@ func _ready() -> void:
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.name = "Status"
 	add_child(_status)
+	_share = _label("", 17)
+	_share.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_share.name = "Share"
+	_share.add_theme_color_override("font_color", Color(0.95, 0.85, 0.6))
+	add_child(_share)
 	_players = _label("", 19)
 	_players.name = "Players"
 	add_child(_players)
+	_rows = VBoxContainer.new()
+	_rows.name = "PlayerRows"
+	_rows.add_theme_constant_override("separation", 2)
+	add_child(_rows)
+	_options = _label("", 17)
+	_options.name = "Options"
+	add_child(_options)
 	_address = LineEdit.new()
 	_address.name = "Address"
 	_address.placeholder_text = tr("net.address_hint")
@@ -50,8 +76,14 @@ func _ready() -> void:
 	add_child(_address)
 	_connect_button = _button(tr("net.connect"), _on_connect)
 	_connect_button.name = "ConnectButton"
-	_mode_button = _button("", _toggle_mode)
+	_hero_button = _cycler(_cycle_hero)
+	_hero_button.name = "HeroButton"
+	_ready_button = _button("", _toggle_ready)
+	_ready_button.name = "ReadyButton"
+	_mode_button = _cycler(_cycle_mode)
 	_mode_button.name = "ModeButton"
+	_difficulty_button = _cycler(_cycle_difficulty)
+	_difficulty_button.name = "DifficultyButton"
 	_start_button = _button("", _on_start)
 	_start_button.name = "StartButton"
 	_cancel_button = _button(tr("net.cancel"), cancel)
@@ -59,13 +91,16 @@ func _ready() -> void:
 	visible = false
 
 
-## Ouvre le salon de l'hôte (ouvre le port de net.json) avec le héros et le mode choisis au menu.
+## Ouvre le salon de l'hôte (ouvre le port de net.json) avec le héros, le mode et la difficulté choisis au menu.
 func open_host(mode: String = "tranche") -> void:
-	_mode = mode if LaunchModel.MODES.has(mode) else "tranche"
 	_bind(NetSession.ensure(get_tree()))
 	view = "host"
+	if local_addresses.is_empty():
+		local_addresses = Array(IP.get_local_addresses())
 	if not bool(session.call("is_online")):
 		session.call("host", 0, str(MatchSettings.hero))
+	var difficulty := DifficultyRules.resolve(GameData.get_domain("arena_waves"), str(MatchSettings.difficulty))
+	session.call("set_lobby_options", mode if LaunchModel.MODES.has(mode) else "tranche", difficulty)
 	_refresh()
 	visible = true
 	_start_button.grab_focus.call_deferred()
@@ -95,6 +130,9 @@ static func notice_text(n: Dictionary, translate: Callable) -> String:
 	var args: Array = n.get("args", [])
 	if code == "refused" and args.size() >= 3:
 		return refusal_text(str(args[0]), str(args[1]), str(args[2]), translate)
+	if code == "host_left" and args.size() >= 3:   # en partie : bilan et gains de méta gardés (E27)
+		return str(translate.call("net.notice.host_left_summary")).format({"wave": args[0], "kills": args[1],
+			"pm": args[2]})
 	if code == "match_over":
 		var result := str(args[0]) if not args.is_empty() else ""
 		return str(translate.call("net.notice.match_over")).format({"result": translate.call("net.result." + result)})
@@ -104,6 +142,22 @@ static func notice_text(n: Dictionary, translate: Callable) -> String:
 ## Texte d'un refus de la poignée de main (motif `code`, valeurs de l'invité et de l'hôte).
 static func refusal_text(code: String, guest: String, host: String, translate: Callable) -> String:
 	return str(translate.call(Handshake.reason_key(code))).format({"guest": guest, "host": host})
+
+
+## Texte « à donner à tes amis » : adresses partageables de `addresses` (avec le port `port`), puis l'adresse publique
+## `public` si elle est connue ; `translate` : `tr`. Vide sans aucune adresse. Pure (hors `translate`).
+static func share_text(addresses: Array, port: int, public: String, translate: Callable) -> String:
+	var parts: Array[String] = []
+	for a: String in DirectLobby.shareable_addresses(addresses):
+		if DirectLobby.ipv4_kind(a) == "cgnat":
+			parts.append(str(translate.call("net.lobby.tunnel")).format({"address": "%s:%d" % [a, port]}))
+		else:
+			parts.append("%s:%d" % [a, port])
+	if public != "":
+		parts.append(str(translate.call("net.lobby.public")).format({"address": "%s:%d" % [public, port]}))
+	if parts.is_empty():
+		return str(translate.call("net.lobby.share_none"))
+	return str(translate.call("net.lobby.share")).format({"addresses": "  ·  ".join(parts)})
 
 
 ## Ferme le panneau ; quitte la session si elle n'a pas encore lancé de partie.
@@ -131,6 +185,31 @@ func _bind(s: Node) -> void:
 			s.connect(pair[0], pair[1])
 
 
+func _online() -> bool:
+	return session != null and is_instance_valid(session) and bool(session.call("is_online"))
+
+
+func _state() -> int:
+	return int(session.get("state")) if _online() else NetSession.State.OFFLINE
+
+
+func _my_slot() -> int:
+	return 1 if view == "host" else int(session.get("my_slot")) if _online() else 0
+
+
+func _my_hero() -> String:
+	return str((session.call("my_choice") as Dictionary)["hero_id"]) if _online() else str(MatchSettings.hero)
+
+
+func _me_ready() -> bool:
+	return _online() and bool((session.call("my_choice") as Dictionary)["ready"])
+
+
+func _in_lobby() -> bool:
+	var st := _state()
+	return (view == "host" and st == NetSession.State.HOSTING) or (view == "join" and st == NetSession.State.LOBBY)
+
+
 func _on_connect() -> void:
 	_bind(NetSession.ensure(get_tree()))
 	if bool(session.call("is_online")):
@@ -141,13 +220,40 @@ func _on_connect() -> void:
 
 
 func _on_start() -> void:
-	if session != null and bool(session.call("is_host")):
-		session.call("start_match", _mode, str(MatchSettings.difficulty))
+	if session != null and bool(session.call("is_host")) and bool(session.call("all_guests_ready")):
+		var opts: Dictionary = session.get("lobby_options")
+		session.call("start_match", str(opts["mode"]), str(opts["difficulty"]))
 
 
-func _toggle_mode() -> void:
-	_mode = "complete" if _mode == "tranche" else "tranche"
-	_refresh()
+## Héros suivant (`step` = 1) ou précédent (−1) de la liste : demandé à la session.
+func _cycle_hero(step: int) -> void:
+	if not _in_lobby():
+		return
+	var i := Roster.IDS.find(_my_hero())
+	session.call("choose_hero", Roster.IDS[posmod(i + step, Roster.IDS.size())])
+
+
+func _toggle_ready() -> void:
+	if view == "join" and _in_lobby():
+		session.call("set_ready", not _me_ready())
+
+
+func _cycle_mode(step: int) -> void:
+	if view != "host" or not _in_lobby():
+		return
+	var opts: Dictionary = session.get("lobby_options")
+	var modes := LaunchModel.MODES.keys()
+	var next: String = modes[posmod(modes.find(str(opts["mode"])) + step, modes.size())]
+	session.call("set_lobby_options", next, str(opts["difficulty"]))
+
+
+func _cycle_difficulty(step: int) -> void:
+	if view != "host" or not _in_lobby():
+		return
+	var opts: Dictionary = session.get("lobby_options")
+	var ids := DifficultyRules.ids(GameData.get_domain("arena_waves"))
+	var next := ids[posmod(ids.find(str(opts["difficulty"])) + step, ids.size())]
+	session.call("set_lobby_options", str(opts["mode"]), next)
 
 
 func _on_state(_s: int) -> void:
@@ -157,6 +263,7 @@ func _on_state(_s: int) -> void:
 func _on_accepted(slot: int) -> void:
 	_status.text = tr("net.status.accepted").format({"slot": slot})
 	_refresh()
+	_hero_button.grab_focus.call_deferred()
 
 
 func _on_refused(code: String, guest: String, host: String) -> void:
@@ -174,25 +281,54 @@ func _on_failed(code: String) -> void:
 func _refresh() -> void:
 	if _title == null:
 		return
-	var online := session != null and is_instance_valid(session) and bool(session.call("is_online"))
-	var st := int(session.get("state")) if online else NetSession.State.OFFLINE
+	var online := _online()
+	var st := _state()
+	var in_lobby := _in_lobby()
 	var players: Array = session.call("lobby_players") if online else []
+	var waves: Dictionary = GameData.get_domain("arena_waves")
+	var opts: Dictionary = session.get("lobby_options") if online else {"mode": "tranche", "difficulty": "normal"}
+	var mode_label: String = LaunchModel.MODES.get(str(opts["mode"]), str(opts["mode"]))
+	var difficulty_label := str(DifficultyRules.level(waves, str(opts["difficulty"])).get("label", opts["difficulty"]))
 	_title.text = tr("net.host_title") if view == "host" else (tr("net.join_title") if view == "join" else tr("net.notice_title"))
-	var lines: Array[String] = []
-	for p: Dictionary in players:
-		lines.append(tr("net.player_line").format({"slot": int(p["slot"]),
-			"hero": Roster.data(str(p["hero_id"])).get("name", str(p["hero_id"]))}))
-	_players.text = "\n".join(lines)
-	_players.visible = not lines.is_empty()
-	_address.visible = view == "join"
+	# Joueurs : résumé, puis une ligne par joueur à sa couleur
+	var max_players := int((session.get("config") as Dictionary).get("max_players", 4)) if online else 4
+	_players.text = tr("net.lobby.players").format({"count": players.size(), "max": max_players})
+	_players.visible = not players.is_empty()
+	_fill_rows(players, waves)
+	_options.text = tr("net.lobby.options").format({"mode": mode_label, "difficulty": difficulty_label})
+	_options.visible = view == "join" and online and not players.is_empty()
+	# Rejoindre
+	_address.visible = view == "join" and (st == NetSession.State.OFFLINE or st == NetSession.State.JOINING)
 	_address.editable = not online
 	_connect_button.visible = view == "join" and not online
+	# Salon : héros (hôte et invité), prêt (invité), mode, difficulté et lancement (hôte)
+	_hero_button.visible = in_lobby
+	_hero_button.text = tr("net.lobby.hero").format({"hero": Roster.data(_my_hero()).get("name", _my_hero())})
+	_ready_button.visible = view == "join" and in_lobby
+	_ready_button.text = tr("net.lobby.unready") if _me_ready() else tr("net.lobby.ready")
 	_mode_button.visible = view == "host"
-	_mode_button.text = tr("net.mode").format({"mode": LaunchModel.MODES.get(_mode, _mode)})
+	_mode_button.text = tr("net.mode").format({"mode": mode_label})
+	_mode_button.disabled = not in_lobby
+	_difficulty_button.visible = view == "host"
+	_difficulty_button.text = tr("net.lobby.difficulty").format({"difficulty": difficulty_label})
+	_difficulty_button.disabled = not in_lobby
 	_start_button.visible = view == "host"
-	_start_button.text = tr("net.start").format({"count": players.size()})
-	_start_button.disabled = not (online and st == NetSession.State.HOSTING)
+	var all_ready := online and bool(session.call("all_guests_ready"))
+	if all_ready or not in_lobby:
+		_start_button.text = tr("net.start").format({"count": players.size()})
+	else:
+		var ready_count := players.filter(func(p: Dictionary) -> bool: return bool(session.call("is_ready", int(p["slot"]))))
+		_start_button.text = tr("net.lobby.wait_ready").format({"ready": ready_count.size(), "count": players.size()})
+	_start_button.disabled = not (in_lobby and all_ready)
 	_cancel_button.text = tr("net.back") if view == "notice" else tr("net.cancel")
+	# Messages
+	_share.visible = view == "host" and in_lobby
+	if _share.visible:
+		var port := int((session.get("config") as Dictionary).get("port", 0))
+		_share.text = share_text(local_addresses, port, str(session.get("public_address")), tr)
+		var nat := str(session.get("nat_status"))
+		if nat != "":
+			_share.text += "\n" + tr("net.nat." + nat)
 	if view == "host":
 		if not online:
 			_status.text = tr("net.status.host_failed")
@@ -202,6 +338,39 @@ func _refresh() -> void:
 			_status.text = tr("net.status.loading")
 	elif view == "join" and online and st == NetSession.State.LOADING:
 		_status.text = tr("net.status.loading")
+	_keep_focus()
+
+
+## Une ligne par joueur : « J2 · Brèche · prêt · toi », à la couleur du joueur.
+func _fill_rows(players: Array, waves: Dictionary) -> void:
+	for c in _rows.get_children():
+		_rows.remove_child(c)
+		c.queue_free()
+	for p: Dictionary in players:
+		var slot := int(p["slot"])
+		var state_key := "net.lobby.state.host" if slot == 1 else (
+			"net.lobby.state.ready" if bool(session.call("is_ready", slot)) else "net.lobby.state.waiting")
+		var text := tr("net.lobby.row").format({"slot": slot,
+			"hero": Roster.data(str(p["hero_id"])).get("name", str(p["hero_id"])), "state": tr(state_key)})
+		if slot == _my_slot():
+			text += "  ·  " + tr("net.lobby.you")
+		var row := _label(text, 19)
+		row.name = "Player%d" % slot
+		row.add_theme_color_override("font_color", PlayerColors.of(slot, waves))
+		_rows.add_child(row)
+
+
+## Le focus reste sur un bouton visible (manette) quand celui qui l'avait disparaît.
+func _keep_focus() -> void:
+	if not visible or not is_inside_tree():
+		return
+	var owner_control := get_viewport().gui_get_focus_owner()
+	if owner_control != null and owner_control.is_visible_in_tree() and is_ancestor_of(owner_control):
+		return
+	for c: Control in [_start_button, _hero_button, _address, _cancel_button]:
+		if c.visible:
+			c.grab_focus.call_deferred()
+			return
 
 
 func _label(text: String, size: int) -> Label:
@@ -221,4 +390,14 @@ func _button(text: String, action: Callable) -> Button:
 	b.add_theme_font_size_override("font_size", 19)
 	b.pressed.connect(action)
 	add_child(b)
+	return b
+
+
+## Bouton à choix : appui ou droite → suivant, gauche → précédent (clavier et manette).
+func _cycler(action: Callable) -> Button:
+	var b := _button("", action.bind(1))
+	b.gui_input.connect(func(event: InputEvent) -> void:
+		if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+			action.call(-1 if event.is_action_pressed("ui_left") else 1)
+			b.accept_event())
 	return b

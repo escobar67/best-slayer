@@ -746,6 +746,30 @@ msgstr "Allié J%d à terre · %d s"
 msgid "hud.ally_down_revive_only"
 msgstr "Allié J%d à terre · à relever"
 
+msgid "hud.ally.name"
+msgstr "J{slot} · {hero}"
+
+msgid "hud.ally.tag"
+msgstr "J{slot} · {hero}"
+
+msgid "hud.ally.level"
+msgstr "Nv {level}"
+
+msgid "hud.ally.offers"
+msgstr "◆{count}"
+
+msgid "hud.ally.down"
+msgstr "À terre · retour {seconds} s"
+
+msgid "hud.ally.revive_only"
+msgstr "À terre · à relever"
+
+msgid "hud.ally.reviving"
+msgstr "relevé {percent} %"
+
+msgid "hud.ally.absent"
+msgstr "Déconnecté · peut revenir"
+
 msgid "hud.end_team_wiped"
 msgstr "Toute l'équipe est tombée"
 
@@ -945,7 +969,7 @@ msgid "net.notice_title"
 msgstr "COOP EN LIGNE"
 
 msgid "net.host_info"
-msgstr "Port {port} (UDP). Donne ton adresse IP à tes amis : même réseau, ou réseau privé Tailscale. Version de test : l'invité voit l'arène et les héros, pas encore les ennemis."
+msgstr "Port {port} (UDP). Tes amis saisissent l'une des adresses ci-dessous dans « Rejoindre… » : même réseau, réseau privé Tailscale / ZeroTier, ou adresse publique si le port est ouvert."
 
 msgid "net.address_hint"
 msgstr "Adresse de l'hôte (ex. 192.168.1.20 ou 192.168.1.20:24680)"
@@ -965,14 +989,77 @@ msgstr "Mode : {mode}"
 msgid "net.start"
 msgstr "Lancer la partie (joueurs : {count})"
 
-msgid "net.player_line"
-msgstr "Joueur {slot} : {hero}"
+msgid "net.lobby.players"
+msgstr "Joueurs : {count}/{max}"
+
+msgid "net.lobby.row"
+msgstr "J{slot}  ·  {hero}  ·  {state}"
+
+msgid "net.lobby.state.host"
+msgstr "hôte"
+
+msgid "net.lobby.state.ready"
+msgstr "prêt"
+
+msgid "net.lobby.state.waiting"
+msgstr "pas encore prêt"
+
+msgid "net.lobby.you"
+msgstr "toi"
+
+msgid "net.lobby.hero"
+msgstr "Mon héros :  ◀  {hero}  ▶"
+
+msgid "net.lobby.ready"
+msgstr "Je suis prêt"
+
+msgid "net.lobby.unready"
+msgstr "Je ne suis plus prêt"
+
+msgid "net.lobby.difficulty"
+msgstr "Difficulté : {difficulty}"
+
+msgid "net.lobby.options"
+msgstr "Mode : {mode}  ·  Difficulté : {difficulty}"
+
+msgid "net.lobby.wait_ready"
+msgstr "En attente des joueurs ({ready}/{count} prêts)"
+
+msgid "net.lobby.share"
+msgstr "À donner à tes amis : {addresses}"
+
+msgid "net.lobby.share_none"
+msgstr "Aucune adresse réseau trouvée sur ce PC : vérifie ta connexion."
+
+msgid "net.lobby.tunnel"
+msgstr "{address} (réseau privé)"
+
+msgid "net.lobby.public"
+msgstr "{address} (Internet)"
+
+msgid "net.nat.searching"
+msgstr "Ouverture automatique du port sur ta box (UPnP)…"
+
+msgid "net.nat.open"
+msgstr "Port ouvert sur ta box (UPnP) : tes amis peuvent aussi passer par Internet."
+
+msgid "net.nat.cgnat"
+msgstr "Connexion directe par Internet impossible : ton opérateur partage ton adresse (CGNAT). Utilisez Tailscale ou ZeroTier et donne l'adresse « réseau privé »."
+
+msgid "net.nat.double_nat"
+msgstr "Connexion directe par Internet impossible : ta box est derrière une autre box. Utilisez Tailscale ou ZeroTier et donne l'adresse « réseau privé »."
+
+msgid "net.nat.no_upnp"
+msgstr "Ouverture automatique du port impossible (UPnP absent ou coupé sur ta box) : ouvre le port UDP à la main, ou utilisez Tailscale ou ZeroTier."
+
+msgid "net.nat.failed"
+msgstr "Ta box a refusé d'ouvrir le port : ouvre le port UDP à la main, ou utilisez Tailscale ou ZeroTier."
 
 msgid "net.status.connecting"
 msgstr "Connexion à {address}…"
 
 msgid "net.status.accepted"
-msgstr "Connecté (joueur {slot}). En attente du lancement par l'hôte…"
+msgstr "Connecté (joueur {slot}). Choisis ton héros, puis « Je suis prêt » : l'hôte lance la partie."
 
 msgid "net.status.loading"
 msgstr "Chargement de la partie…"
@@ -993,7 +1080,7 @@ msgid "net.fail.connect_failed"
 msgstr "Connexion impossible : vérifie l'adresse, le port et le pare-feu de l'hôte."
 
 msgid "net.fail.connect_timeout"
-msgstr "L'hôte ne répond pas."
+msgstr "L'hôte ne répond pas : vérifie l'adresse et le port. Par Internet, l'hôte doit avoir ouvert son port (UPnP ou à la main), sinon utilisez Tailscale ou ZeroTier."
 
 msgid "net.fail.auth_failed"
 msgstr "L'hôte n'a pas répondu à la poignée de main."
@@ -1034,6 +1121,15 @@ msgstr "Refusé par l'hôte."
 msgid "net.notice.host_left"
 msgstr "L'hôte a quitté la partie."
 
+msgid "net.reconnect.lost"
+msgstr "Connexion perdue avec l'hôte. Reconnexion… ({seconds} s)"
+
+msgid "net.reconnect.quit"
+msgstr "Échap / B : quitter la partie (gains de méta gardés)"
+
+msgid "net.notice.host_left_summary"
+msgstr "L'hôte a quitté la partie. Ton bilan : vague {wave}, {kills} éliminations. Gains de méta gardés : +{pm} PM."
+
 msgid "net.notice.match_over"
 msgstr "Partie terminée : {result}."
 
@@ -1050,7 +1146,7 @@ msgid "net.notice.connect_failed"
 msgstr "Connexion impossible : vérifie l'adresse, le port et le pare-feu de l'hôte."
 
 msgid "net.notice.connect_timeout"
-msgstr "L'hôte ne répond pas."
+msgstr "L'hôte ne répond pas : vérifie l'adresse et le port. Par Internet, l'hôte doit avoir ouvert son port (UPnP ou à la main), sinon utilisez Tailscale ou ZeroTier."
 
 msgid "net.notice.auth_failed"
 msgstr "L'hôte n'a pas répondu à la poignée de main."

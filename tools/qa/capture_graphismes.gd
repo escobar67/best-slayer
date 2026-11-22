@@ -65,7 +65,7 @@ func _shot(name: String) -> void:
 
 func _spawn(arena: Node, type: String, pos: Vector3) -> Node3D:
 	var e := (load(SCENES[type]) as PackedScene).instantiate() as Node3D
-	e.set("health_multiplier", 4.0)
+	e.set("health_multiplier", 40.0)   # personne ne meurt : pas d'écran de niveau pendant la série
 	arena.add_child(e)
 	e.global_position = pos
 	return e
@@ -109,8 +109,12 @@ func _run() -> void:
 	_press(InputFrame.ATTACK)
 	await _frames(6)
 	_press(InputFrame.ATTACK)
-	await _frames(4)
+	await _frames(5)
 	await _shot("3-finisher")
+	await _frames(3)
+	await _shot("3b-finisher-sol")
+	await _frames(4)
+	await _shot("3c-finisher-sol")
 	await _frames(10)
 	_press(InputFrame.SKILL)
 	await _frames(5)
@@ -123,4 +127,26 @@ func _run() -> void:
 	_press(InputFrame.DASH)
 	await _frames(4)
 	await _shot("6-dash")
+	await _frames(20)
+	# Coup chargé : bouton d'attaque maintenu ~1,3 s, puis relâché
+	for i in 40:
+		_press(InputFrame.ATTACK)
+		await process_frame
+		if i == 30:
+			await _shot("7-charge")
+	_press(0)
+	await _frames(3)
+	await _shot("8-charge-relache")
+	await _frames(25)
+	# Ultime : jauge remplie par l'outil, préparation puis déclenchement
+	var gauge: Variant = _player.get("_ult")
+	if gauge is Object:
+		(gauge as Object).call("set_charge", 1000.0)
+	_press(InputFrame.ULTIMATE)
+	await _frames(4)
+	await _shot("9-ultime-prepa")
+	await _frames(8)
+	await _shot("10-ultime")
+	await _frames(8)
+	await _shot("11-ultime-suite")
 	quit()

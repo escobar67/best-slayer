@@ -48,7 +48,7 @@ static func spawn(parent: Node, pos: Vector3, dir: Vector3, color: Color, streng
 		layers += _layer(parent, pos, 1, color, float(cfg.get("cut_size", 1.0)) * mult, life * float(cfg.get("cut_life_mult", 1.6)),
 			spin, float(cfg.get("energy", 2.2)))
 	# Onde de choc : qualité moyenne et plus, ou coup lourd
-	if quality >= 1 or heavy:
+	if (quality >= 1 or heavy) and float(cfg.get("wave_size", 1.1)) > 0.0:
 		layers += _layer(parent, pos, 2, color, float(cfg.get("wave_size", 1.1)) * mult, life * float(cfg.get("wave_life_mult", 1.8)),
 			0.0, float(cfg.get("energy", 2.2)) * 0.8)
 	# Lumière brève : qualité haute (tous les coups) ou moyenne (coups lourds), plafonnée
@@ -108,6 +108,16 @@ static func _layer(parent: Node, pos: Vector3, mode: int, color: Color, size: fl
 	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("life", v), 0.0, 1.0, maxf(life, 0.02))
 	tw.tween_callback(mi.queue_free)
 	return 1
+
+
+## Lumière brève partagée par les effets des héros, soumise au même plafond (`cap` lumières vivantes au plus).
+## Renvoie vrai si la lumière a été créée.
+static func flash_light(parent: Node, pos: Vector3, color: Color, energy: float, light_range: float, life: float,
+		cap := 4) -> bool:
+	if parent == null or not parent.is_inside_tree() or _lights_alive >= cap:
+		return false
+	_flash_light(parent, pos, color, energy, light_range, life)
+	return true
 
 
 static func _flash_light(parent: Node, pos: Vector3, color: Color, energy: float, light_range: float, life: float) -> void:

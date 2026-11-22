@@ -158,6 +158,15 @@ var _remote_pending := {}
 var remote_pending_ms := 3000
 var _remote_downs: Array = []
 var _remote_downs_ms := 0
+## Invité réseau : niveau et offres en attente de chaque héros de l'équipe, reçus de l'hôte (`apply_remote_team`).
+var _remote_team := {}
+## Hôte en réseau (plan multijoueur E27) : profil qui reçoit les gains de méta du joueur de ce poste à la fin
+## (`record_multi`), et son emplacement. Posé par NetSession ; null partout ailleurs (solo, coop locale).
+var multi_profile: Object = null
+var multi_slot := 1
+## Hôte : mesures de méta de chaque emplacement au début de la vague `_wave_runs_at` (`wave_run`).
+var _wave_runs := {}
+var _wave_runs_at := -1
 
 
 # --- Démarrage ----------------------------------------------------------------------------
@@ -247,6 +256,34 @@ func _credited_slot(source: Variant) -> int:
 ## Bilan du joueur `slot` pour l'écran de fin (plan multijoueur E07) : {"kills": int, "damage": int}.
 func player_stats(slot: int) -> Dictionary:
 	return {"kills": int(_kills_by_slot.get(slot, 0)), "damage": int(_damage_by_slot.get(slot, 0))}
+
+
+## Mesures de méta-progression du joueur `slot` (plan multijoueur E27, MetaModel) : celles de la partie (vague, plus
+## longue série, boss) et les siennes (éliminations, dégâts, niveau, héros), durée en s. Chez l'invité réseau : la
+## dernière reçue de l'hôte (une par vague, `remote_slot_state`), avec la durée locale.
+func meta_run(slot: int) -> Dictionary:
+	if remote != null:
+		var r: Dictionary = (remote_state.get("run", {}) as Dictionary).duplicate()
+		r["duration"] = clock()
+		return r
+	var out := run_stats.to_dict()
+	var stats := player_stats(slot)
+	var h := hero_in_slot(slot)
+	out.merge({"kills": int(stats["kills"]), "damage_dealt": int(stats["damage"]), "duration": clock(),
+		"level": int(h.get("level")) if h != null else 0, "hero": str(h.get("hero_id")) if h != null else "",
+		"respawns_used": respawns_used}, true)
+	return out
+
+
+## Mesures de `slot` figées au début de la vague en cours (envoyées à l'invité une fois par vague : son poste note ses
+## gains de méta à chaque fin de vague, plan multijoueur E27).
+func wave_run(slot: int) -> Dictionary:
+	if run_stats.wave != _wave_runs_at:
+		_wave_runs_at = run_stats.wave
+		_wave_runs = {}
+	if not _wave_runs.has(slot):
+		_wave_runs[slot] = meta_run(slot)
+	return _wave_runs[slot]
 
 
 func _exit_tree() -> void:
@@ -653,6 +690,8 @@ func end_match(new_outcome: int, new_result: String, reason := "") -> void:
 	var meta_extra := run_stats.to_dict()
 	meta_extra["respawns_used"] = respawns_used
 	ProfileService.record_match(result, clock(), kills, level, master_seed, hero_id, damage_dealt, meta_extra)
+	if multi_profile != null and is_instance_valid(multi_profile):
+		multi_profile.call("record_multi", result, meta_run(multi_slot))   # hôte en réseau (E27) ; jamais en solo
 	match_ended.emit(outcome, result, reason)
 
 
@@ -744,12 +783,37 @@ func apply_remote_state(slot: int, state: Dictionary) -> void:
 	if state.get("forge") is Dictionary:
 		remote_state["forge"] = state["forge"]
 		forge_changed.emit()
+	if state.get("run") is Dictionary:
+		remote_state["run"] = state["run"]
 
 
 ## Invité réseau : héros à terre de l'équipe (forme de `downed`), envoyés par l'hôte ; le délai est décompté ici.
 func apply_remote_downs(list: Array) -> void:
 	_remote_downs = list
 	_remote_downs_ms = Time.get_ticks_msec()
+
+
+## Niveau et offres en attente de chaque héros de l'équipe, par emplacement (portraits des alliés, GDD HUD de combat
+## R1 « haut droite », GDD Multijoueur PVE offres 14 ; plan multijoueur E22) : {slot: {"level": int, "offers": int}}.
+## Chez l'invité réseau : la dernière liste de l'hôte (`apply_remote_team`). Lecture seule.
+func team_info() -> Dictionary:
+	if remote != null:
+		return _remote_team
+	var out := {}
+	for h in _heroes:
+		if is_instance_valid(h):
+			var slot := int(h.get("slot"))
+			out[slot] = {"level": int(h.get("level")), "offers": pending_offers(slot)}
+	return out
+
+
+## Invité réseau : [[emplacement, niveau, offres]…] envoyés par l'hôte (EventBatch.E_TEAM, déjà vérifiés).
+func apply_remote_team(list: Array) -> void:
+	var out := {}
+	for e: Variant in list:
+		if e is Array and (e as Array).size() == 3:
+			out[int(e[0])] = {"level": int(e[1]), "offers": int(e[2])}
+	_remote_team = out
 
 
 func _remote_downed_now() -> Array:
@@ -1048,6 +1112,8 @@ func remote_slot_state(slot: int) -> Dictionary:
 		out["xp"] = int(hero.get("xp"))
 		out["needed"] = int(hero.call("xp_needed"))
 		out["level"] = int(hero.get("level"))
+	if run_stats.wave > 1:
+		out["run"] = wave_run(slot)   # gains de méta de l'invité, notés chez lui à chaque fin de vague (E27)
 	return out
 
 
