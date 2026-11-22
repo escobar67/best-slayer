@@ -70,8 +70,9 @@ var phase: int:
 	get: return server.phase if server else Phase.PREP
 var kills: int:
 	get: return server.kills if server else 0
+## Temps de la partie pour son rythme (`MatchServer.pace_clock` : sans le surplus de pause à plusieurs).
 var elapsed: float:
-	get: return server.clock() if server else 0.0
+	get: return server.pace_clock() if server else 0.0
 var game_over: bool:
 	get: return server.is_over() if server else false
 var lives_left: int:
@@ -110,6 +111,8 @@ var _planned_spawns := {}
 var _local_slot := 0
 ## Invité d'une coop en réseau : arène et héros en réplique, aucune simulation ici (voir `_start_replica`).
 var _replica := false
+## Invité : pause en cours vue par l'hôte (état de la partie) : [secondes avant la vague suivante, emplacements attendus].
+var mirror_break := [-1, 0]
 
 
 func _ready() -> void:
@@ -447,7 +450,7 @@ func total_waves() -> int:
 func final_boss_in() -> float:
 	if phase != Phase.BREAK or current_wave < total_waves():
 		return -1.0
-	return maxf(0.0, float(cfg.get("break_time", 6.0)) - _phase_time)
+	return maxf(0.0, break_left())
 
 
 func _enter(p: int) -> void:
@@ -478,7 +481,9 @@ func _physics_process(delta: float) -> void:
 			else:
 				_process_spawning(delta)
 		Phase.BREAK:
-			if _phase_time >= _break_time():
+			if _coop_break() and _phase_time > _solo_break_time():
+				server.note_break_bonus_tick()   # au-delà de la pause du solo : hors de l'horloge de rythme
+			if _phase_time >= _break_time() and not break_held():
 				var after: Array = mode_cfg.get("mid_boss_after_waves", [])
 				if current_wave >= total_waves():
 					_start_final_boss()
@@ -532,10 +537,72 @@ func _end_wave() -> void:
 		rift.call("on_break_started", current_wave, _boss_after_break(), busy)
 
 
-## Durée de la pause en cours : allongée tant qu'une Faille attend une décision (R-F2).
+## Durée de la pause en cours : `break_time` en solo, `coop_break.base` à plusieurs ; allongée tant qu'une Faille attend
+## une décision (R-F2).
 func _break_time() -> float:
 	var base := float(cfg.get("break_time", 6.0))
+	if _coop_break():
+		base = float((cfg["coop_break"] as Dictionary).get("base", base))
 	return float(rift.call("break_time", base)) if rift else base
+
+
+## Pause que le solo aurait ici (`break_time`, allongée par une Faille ouverte) : au-delà, le temps de pause à plusieurs
+## sort de l'horloge de rythme.
+func _solo_break_time() -> float:
+	var base := float(cfg.get("break_time", 6.0))
+	return float(rift.call("break_time", base)) if rift else base
+
+
+## Pause à plusieurs (retour du test du 2026-11-22, arena_waves.json > coop_break) : en coop rien ne se met en pause
+## pour la forge ni pour les offres, la pause est donc plus longue qu'en solo et attend les joueurs occupés.
+## Coop seulement (pas le PVP : un adversaire ne doit pas pouvoir retenir la pause).
+func _coop_break() -> bool:
+	return server != null and str(server.team_mode) == "coop" and cfg.get("coop_break") is Dictionary
+
+
+## Vrai tant que la pause à plusieurs attend un joueur vivant occupé (forge, étal ou offre ouvert, `MatchServer.break_busy_slots`),
+## au plus `coop_break.hold_max` s depuis le début de la pause. Toujours faux en solo et hors pause.
+func break_held() -> bool:
+	if phase != Phase.BREAK or not _coop_break() or _replica:
+		return false
+	if _phase_time >= float((cfg["coop_break"] as Dictionary).get("hold_max", 45.0)):
+		return false
+	return not (server.call("break_busy_slots") as Array).is_empty()
+
+
+## Secondes avant la vague suivante (ou le boss) pendant la pause : 0 quand elle attend un joueur occupé, −1 hors pause.
+## Invité : la valeur de l'hôte.
+func break_left() -> float:
+	if _replica:
+		return float(mirror_break[0]) if phase == Phase.BREAK else -1.0
+	if phase != Phase.BREAK:
+		return -1.0
+	return maxf(0.0, _break_time() - _phase_time)
+
+
+## Emplacements que la pause attend (forge, étal ou offre ouvert), triés ; vide si elle n'attend personne. Invité : ceux de
+## l'hôte.
+func break_waiting_slots() -> Array[int]:
+	var out: Array[int] = []
+	if _replica:
+		for slot in range(1, 5):
+			if int(mirror_break[1]) & (1 << slot) != 0:
+				out.append(slot)
+		return out
+	if break_left() <= 0.0 and break_held():
+		out.assign(server.call("break_busy_slots"))
+		out.sort()
+	return out
+
+
+## Pause en cours pour l'état de la partie envoyé aux invités : [secondes avant la suite, arrondies au-dessus (−1 hors
+## pause), emplacements attendus en bits (1 << emplacement)].
+func break_status() -> Array:
+	var left := break_left()
+	var mask := 0
+	for slot: int in break_waiting_slots():
+		mask |= 1 << slot
+	return [ceili(left) if left >= 0.0 else -1, mask]
 
 
 func budget(w: int) -> float:

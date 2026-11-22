@@ -130,3 +130,9 @@ Outils : `tools/blender/heros_splash/` (voir son README).
   sécurité (« voleur » de secret) peut réussir ou échouer par accident.
 - `-d` sans `--remote-debug` : la moindre erreur de script ouvre le débogueur en console et la suite attend pour
   toujours. Lancer gdUnit en arrière-plan avec un délai, ou avec la commande complète d'`AGENTS.md`.
+- Faire durer une session réseau au-delà d'une partie (« Rejouer ensemble ») : tout ce qui est créé à l'ADMISSION d'un
+  joueur (tampon d'entrées) et vidé avec la partie doit être recréé au retour au salon. Les tests en mémoire ne l'ont
+  pas vu (l'invité factice n'envoyait pas de trames) ; le harnais à deux vrais processus, si. Pour un scénario en
+  plusieurs parties, passer par `tools/net/run_two.sh replay`.
+- Un drapeau d'écran ouvert envoyé par un client (« forge ouverte ») qui retient toute l'équipe doit être borné par
+  l'état du serveur (offres réellement en réserve) et par un plafond de temps, et n'être envoyé qu'au changement.

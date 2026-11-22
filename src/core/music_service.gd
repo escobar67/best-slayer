@@ -34,16 +34,39 @@ func _ready() -> void:
 	set_process(true)
 	if DisplayServer.get_name() == "headless":
 		return
+	var stream := _override_stream()
+	if stream != null:
+		stream.loop = true
+		_override = AudioStreamPlayer.new()
+		_override.stream = stream
+		_override.bus = BUS if AudioServer.get_bus_index(BUS) >= 0 else "Master"
+		_override.volume_db = -6.0
+		add_child(_override)
+		_override.play()
+
+
+## Morceau qui remplace la musique adaptative : celui du dossier local (éditeur), sinon la musique de test posée à côté
+## de l'exécutable (build pour amis, `test_track_path`), sinon null.
+func _override_stream() -> AudioStreamMP3:
 	if ResourceLoader.exists(LOCAL_OVERRIDE):
-		var stream := load(LOCAL_OVERRIDE) as AudioStreamMP3
-		if stream != null:
-			stream.loop = true
-			_override = AudioStreamPlayer.new()
-			_override.stream = stream
-			_override.bus = BUS if AudioServer.get_bus_index(BUS) >= 0 else "Master"
-			_override.volume_db = -6.0
-			add_child(_override)
-			_override.play()
+		return load(LOCAL_OVERRIDE) as AudioStreamMP3
+	var music: Dictionary = GameData.get_domain("audio").get("music", {})
+	var file := test_track_path(OS.get_executable_path(), str(music.get("test_track_file", "")))
+	if file != "" and FileAccess.file_exists(file):
+		return AudioStreamMP3.load_from_file(file)
+	return null
+
+
+## Chemin de la musique de test d'une build pour amis (audio.json > music > test_track_file, retour du test du
+## 2026-11-22) : le fichier `file_name` dans le dossier de l'exécutable `exe_path`. "" si le nom est vide ou contient
+## un dossier (seul un fichier posé à côté du jeu compte). Pure.
+## Exemple : test_track_path("C:/Jeux/BestSlayer/BestSlayer.exe", "musique-test.mp3")
+##   → "C:/Jeux/BestSlayer/musique-test.mp3"
+static func test_track_path(exe_path: String, file_name: String) -> String:
+	var file := file_name.strip_edges()
+	if file == "" or file.get_file() != file or exe_path == "":
+		return ""
+	return exe_path.get_base_dir().path_join(file)
 
 
 ## Fixe un thème et des couches pour l'image en cours (hub, tests). Le suivi de la partie reprend la main à l'image

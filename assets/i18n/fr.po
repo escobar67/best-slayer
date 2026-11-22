@@ -1223,3 +1223,24 @@ msgstr "Classique (avant le 22/11)"
 
 msgid "options.render_look.painted"
 msgstr "Peint"
+
+msgid "hud.break.next_in"
+msgstr "Vague suivante dans {s} s"
+
+msgid "hud.break.final_in"
+msgstr "Boss final dans {s} s"
+
+msgid "hud.break.waiting"
+msgstr "Vague suivante : on attend {players} (forge, marchand ou offre)"
+
+msgid "end.replay_together"
+msgstr "Rejouer ensemble  (Entrée)"
+
+msgid "end.leave_to_hub"
+msgstr "Quitter vers le hub  (Échap)"
+
+msgid "net.status.back_in_lobby"
+msgstr "Partie finie : vous êtes de retour au salon. Changez de héros si vous voulez, mettez-vous prêts, et l'hôte relance."
+
+msgid "hud.break.final_waiting"
+msgstr "Boss final : on attend {players} (forge, marchand ou offre)"

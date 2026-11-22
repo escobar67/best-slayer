@@ -383,7 +383,8 @@ func _apply_event(a: Array) -> void:
 				b.set("_attack", str(a[3]))
 				b.set("_windup", float(a[4]))
 		EventBatch.E_STATUS:
-			apply_status(int(a[1]), int(a[2]), int(a[3]), int(a[4]), int(a[5]), int(a[6]))
+			apply_status(int(a[1]), int(a[2]), int(a[3]), int(a[4]), int(a[5]), int(a[6]), int(a[7]), int(a[8]),
+				int(a[9]))
 		EventBatch.E_EVT:
 			if is_instance_valid(events_mirror):
 				events_mirror.call("apply", str(a[1]), a[2])
@@ -561,10 +562,17 @@ func _apply_hit(h: Dictionary) -> void:
 
 ## État de la partie reçu de l'hôte : horloge, phase, vague, éliminations (le HUD de l'invité lit ces valeurs et ces
 ## signaux comme en solo).
-func apply_status(tick: int, phase: int, wave: int, total: int, kills: int, streak := 0) -> void:
+## `break_s`, `waiting` : pause en cours (WaveManager.break_status de l'hôte), montrée par le HUD de l'invité ;
+## `bonus_s` : surplus de pause à plusieurs de l'hôte (horloge de rythme, temps de partie affiché).
+func apply_status(tick: int, phase: int, wave: int, total: int, kills: int, streak := 0, break_s := -1,
+		waiting := 0, bonus_s := 0) -> void:
 	if not is_instance_valid(server):
 		return
 	server.set("tick", tick)
+	if "break_bonus_ticks" in server:
+		server.set("break_bonus_ticks", clampi(bonus_s, 0, 86400) * 60)
+	if is_instance_valid(wave_manager) and "mirror_break" in wave_manager:
+		wave_manager.set("mirror_break", [clampi(break_s, -1, 3600), waiting & 0x1E])
 	if server.get("streak") != null and int(server.get("streak")) != streak:
 		server.set("streak", streak)
 		server.emit_signal("streak_changed", streak, MatchMath.streak_damage_bonus(streak))

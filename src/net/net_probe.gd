@@ -11,6 +11,10 @@ extends Node
 ##   NETPROBE result role=host code=0 reason=done … dernière ligne (code de sortie du processus)
 ## `--net-stress=N` (hôte) : garde N ennemis de charge vivants (Faucheurs et Tireurs, sans dégâts) pour mesurer le débit
 ## à pleine charge ; avec `--net-boss=<id>`, un boss vient en plus.
+## `--net-replay=S` (« Rejouer ensemble ») : S s après le départ, l'hôte perd la partie ; chaque poste appuie sur
+## « Rejouer » de son écran de fin (accueil, salon rouvert), l'invité se remet prêt, l'hôte relance ; la seconde partie
+## dure ensuite `quit_after` s.
+##   NETPROBE replay lobby role=guest / replay pressed / replay ready / replay start / round n=2
 
 const NetSession := preload("res://src/net/net_session.gd")
 
@@ -43,6 +47,12 @@ var _stress_ms := 0
 var _boot_ms := 0
 var _running_ms := -1
 var _done := false
+## « Rejouer ensemble » (`--net-replay=S`) : délai avant la fin de la première partie (0 : aucun), manche en cours,
+## instant où appuyer sur « Rejouer » (−1 hors retour au salon) et étapes déjà faites.
+var replay_after := 0.0
+var _round := 0
+var _replay_ms := -1
+var _replay_steps := {}
 
 
 ## Pose la sonde à la racine (différé) et l'abonne aux signaux de `s`.
@@ -76,11 +86,23 @@ func _ready() -> void:
 	session.connect("reconnect_changed", func(active: bool) -> void: _say("reconnect active=%s" % str(active).to_lower()))
 	session.connect("state_changed", func(st: int) -> void:
 		if st == NetSession.State.OFFLINE and _running_ms >= 0 and not _done:
-			_finish(CLOSED, "session_closed"))
+			_finish(CLOSED, "session_closed")
+		elif (st == NetSession.State.HOSTING or st == NetSession.State.LOBBY) and _running_ms >= 0 and not _done:
+			if replay_after > 0.0 and _round == 1:
+				_say("replay lobby role=%s" % str(session.get("role")))
+				_running_ms = -1
+				_boot_ms = Time.get_ticks_msec()   # délai de démarrage de la seconde partie
+				_replay_ms = _boot_ms + REPLAY_PRESS_MS
+			else:
+				_finish(CLOSED, "back_in_lobby"))   # partie finie, session gardée (« Rejouer ensemble »)
 
 
 func _on_running() -> void:
 	_running_ms = Time.get_ticks_msec()
+	_round += 1
+	_replay_ms = -1
+	if _round > 1:
+		_say("round n=%d" % _round)
 	_say("running role=%s" % str(session.get("role")))
 	_say("roster %s" % ",".join(session.call("hero_roster")))
 
@@ -104,6 +126,16 @@ func _process(_delta: float) -> void:
 	if _running_ms < 0:
 		if now - _boot_ms > int(STARTUP_LIMIT_S * 1000.0):
 			_finish(STARTUP_TIMEOUT, "startup_timeout")
+		elif _replay_ms >= 0:
+			_drive_replay(now)
+		return
+	if replay_after > 0.0 and _round == 1 and str(session.get("role")) == "host" \
+			and now - _running_ms >= int(replay_after * 1000.0) and not _replay_steps.has("lost"):
+		_replay_steps["lost"] = true
+		var server := get_tree().current_scene.get_node_or_null("MatchServer") if get_tree().current_scene else null
+		if server != null:
+			_say("replay end round=1")
+			server.call("lose", "replay_test")
 		return
 	if boss_id != "" and not _boss_done and str(session.get("role")) == "host" and now - _running_ms >= BOSS_AFTER_MS:
 		_boss_done = true
@@ -118,9 +150,41 @@ func _process(_delta: float) -> void:
 	if stress > 0 and str(session.get("role")) == "host" and now - _stress_ms >= 1000:
 		_stress_ms = now
 		_top_up_enemies()
+	if replay_after > 0.0 and _round == 1:
+		return   # « Rejouer ensemble » : la première partie finit par la défaite de l'hôte, pas par le délai
 	var limit := quit_after + (HOST_EXTRA_S if str(session.get("role")) == "host" else 0.0)
 	if now - _running_ms >= int(limit * 1000.0):
 		_finish(OK_CODE, "done")
+
+
+## Délai entre le retour au salon et l'appui sur « Rejouer » de l'écran de fin (verrou de l'écran : 2,5 s au plus).
+const REPLAY_PRESS_MS := 3000
+
+
+## « Rejouer ensemble » (`--net-replay`) : comme un joueur, appuie sur « Rejouer » de l'écran de fin, puis, au salon
+## rouvert à l'accueil, se remet prêt (invité) ou relance quand tout le monde l'est (hôte).
+func _drive_replay(now: int) -> void:
+	var scene := get_tree().current_scene
+	var role := str(session.get("role"))
+	if scene == null or scene.scene_file_path != NetSession.MENU:
+		var hud := scene.get_node_or_null("HUD") if scene != null else null
+		if now >= _replay_ms and hud != null and hud.has_method("_replay") and not _replay_steps.has("pressed"):
+			_replay_steps["pressed"] = true
+			_say("replay pressed role=%s" % role)
+			hud.call("_replay")
+		return
+	if not bool(session.call("is_in_lobby")):
+		return
+	if role == "guest" and not _replay_steps.has("ready"):
+		_replay_steps["ready"] = true
+		_say("replay ready")
+		session.call("set_ready", true)
+	elif role == "host" and not _replay_steps.has("start") and bool(session.call("all_guests_ready")) \
+			and (session.call("lobby_players") as Array).size() >= 2:
+		_replay_steps["start"] = true
+		var opts: Dictionary = session.get("lobby_options")
+		_say("replay start")
+		session.call("start_match", str(opts["mode"]), str(opts["difficulty"]))
 
 
 ## Harnais : garde `stress` ennemis vivants dans l'arène de l'hôte (Faucheurs sans dégâts, en anneau).

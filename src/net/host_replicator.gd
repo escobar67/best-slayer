@@ -431,8 +431,9 @@ func full_image(tick: int) -> Array:
 		out.append(ev)
 		if e["kind"] == "enemy" and bool(e["boss"]) and (e["last"] as Array).size() == 2:
 			out.append([EventBatch.E_BOSS, int(e["id"]), int(e["last"][0]), str(e["last"][1]), float(n.get("_windup"))])
-	if _status.size() == 5:
-		out.append([EventBatch.E_STATUS, tick, _status[0], _status[1], _status[2], _status[3], _status[4]])
+	if _status.size() == 8:
+		out.append([EventBatch.E_STATUS, tick, _status[0], _status[1], _status[2], _status[3], _status[4], _status[5],
+			_status[6], _status[7]])
 	if server != null and server.has_method("downed"):
 		out.append([EventBatch.E_DOWNS, server.call("downed")])
 	if not _team_key.is_empty():
@@ -497,12 +498,15 @@ func _watch_changes(tick: int) -> void:
 			_events.append([EventBatch.E_TEAM, list])
 	var wm := root.get_node_or_null("WaveManager") if is_instance_valid(root) else null
 	var streak: Variant = server.get("streak")
+	var pause: Array = wm.call("break_status") if wm != null and wm.has_method("break_status") else [-1, 0]
 	var status := [int(server.get("phase")), int(wm.get("current_wave")) if wm != null else 0,
-		int(wm.call("total_waves")) if wm != null else 0, int(server.get("kills")), int(streak) if streak != null else 0]
+		int(wm.call("total_waves")) if wm != null else 0, int(server.get("kills")), int(streak) if streak != null else 0,
+		int(pause[0]), int(pause[1]), int(server.get("break_bonus_ticks")) / 60 if "break_bonus_ticks" in server else 0]
 	if status != _status or tick - _last_status_tick >= STATUS_EVERY:
 		_status = status
 		_last_status_tick = tick
-		_events.append([EventBatch.E_STATUS, tick, status[0], status[1], status[2], status[3], status[4]])
+		_events.append([EventBatch.E_STATUS, tick, status[0], status[1], status[2], status[3], status[4], status[5],
+			status[6], status[7]])
 
 
 ## Progression d'une stèle (pas de 1/50) et présence d'un sauveteur (opacité du disque au-dessus du repos).

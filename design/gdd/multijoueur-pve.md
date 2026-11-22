@@ -445,6 +445,20 @@ et 4 sur 1 000 graines (1,6 / 2,2 / 2,8 avant), ferrite 2,63 / 1,88 / 1,46 pour 
 7. **Difficulté et coop se multiplient** : `PV = PV_type × mult_vague × enemy_health_mult × H(N)`, dégâts
    `× enemy_damage_mult` (sans terme N), budget `× budget_mult × M(N)`, plafond `min(round(base × alive_mult × M(N)) ; 60)`.
    Les boss ne changent pas avec la difficulté (GDD). (proposition pour H(N) ; le reste est le code)
+8. **Pause entre les vagues à plusieurs** (premier test entre amis, 2026-11-22 : « laisser plus de temps entre les
+   manches pour les augments et la forge, le délai est serré » ; code, données v41). Rien ne se met en pause à
+   plusieurs, alors que le solo se fige pendant la forge et l'offre : 6 s ne suffisaient pas. La pause dure au moins
+   `coop_break.base` (12 s). Ensuite, tant qu'un joueur **vivant et présent** a sa forge, l'étal du Marchand ou son offre ouvert, elle
+   l'attend, jusqu'à `coop_break.hold_max` (45 s) depuis son début. Un héros à terre, parti ou coupé ne retient personne.
+   Le HUD montre « Vague suivante dans 8 s », puis « on attend J2, J3 (forge, marchand ou offre) » (invité : les valeurs de
+   l'hôte, protocole 4). Le temps passé au-delà de la pause du solo sort de l'**horloge de rythme** (F14) : boss à
+   l'heure, enrage, limite de temps, ennemis vivants, valeur de l'XP et délai de réapparition gardent le rythme du solo.
+9. **Rejouer ensemble** (même test). Après une victoire ou une défaite en ligne, la connexion reste ouverte. « Rejouer
+   ensemble » ramène chaque joueur au salon, à l'accueil, avec les mêmes joueurs et le héros qu'il jouait. Chacun
+   peut changer de héros, se remet prêt, et l'hôte relance (même mode et même difficulté, modifiables). « Quitter vers
+   le hub » quitte le salon ; si c'est l'hôte, le salon se ferme pour tous. Un abandon de l'hôte ferme la session
+   comme avant. Un invité coupé à la fin de la partie (délai de grâce) perd sa place ; un nouveau venu peut entrer au
+   salon rouvert.
 
 ### Mise à l'échelle des vagues selon N
 
@@ -1053,6 +1067,16 @@ deux fois trop rapide. D'où l'ordre imposé : lot A, puis parité des héros à
 et de `k`. **Fait le 2026-11-22** dans cet ordre (lot B : lot A + Faille « rare ou mieux ») ; chiffres finaux mesurés par le
 modèle du jeu dans A6.
 
+**F14 — Pause à plusieurs et horloge de rythme (code, données v41, 2026-11-22 ; règle commune 8)** :
+`fin de la pause = t ≥ T_base et (aucun joueur occupé ou t ≥ T_max)`, avec `t` le temps depuis le début de la pause,
+`T_base = max(coop_break.base ; rift.decision_time si une Faille attend)` = 12 s, `T_max = coop_break.hold_max` = 45 s,
+« occupé » = vivant, présent, forge, étal ou offre ouvert (`MatchServer.break_busy_slots`). En solo, `T_base = break_time` = 6 s
+et rien n'attend. **Horloge de rythme** : `t_rythme = (tick − bonus) / 60`, où `bonus` compte les ticks de pause à
+plusieurs au-delà de `break_time` (`MatchServer.pace_clock`). Elle remplace l'horloge brute pour `max_alive(t)`, la valeur
+de l'XP, les boss à l'heure, l'enrage, la limite de temps, le délai de réapparition et la durée comptée par la
+méta-progression. Exemple : 20 pauses de 25 s en moyenne → 20 × (25 − 6) = 380 s retirées ; une partie complète de 21 min
+de combat atteint le boss final à la même heure de rythme qu'en solo, et non 6 min 20 plus tard (avant l'enrage de 30 min).
+
 ## Edge Cases
 
 - **Un joueur part en pleine vague** : la vague en cours garde sa composition (V7). Le boss garde ses PV d'apparition.
@@ -1179,6 +1203,7 @@ sans pause), Sessions & classement (défi à graine).
 | Miroir | `enemies.json > elite.affixes.miroir` *(nouveau)* : `chance`, `cooldown`, `max_health_cap` | 1/3 / 0,5 s / 0,1 | — | Contre des builds à projectiles |
 | Réanimation sous les coups | `arena_waves.json > revive.hit_pause` *(nouvelle)* | 0,5 s | 0,3 – 1 | Risque du sauveteur |
 | Durée minimale de vague (tempo, facultatif) | `arena_waves.json > wave_min_duration` *(nouvelle)* | absente | 25 – 35 s | Durée totale de la partie |
+| Pause à plusieurs (règle commune 8) | `arena_waves.json > coop_break.base`, `coop_break.hold_max` (code, v41, 2026-11-22) | 12 s / 45 s | 8 – 20 s / 20 – 60 s | Temps pour les offres et la forge ; au-delà de 60 s, un joueur absent bloque l'équipe trop longtemps |
 
 ## Acceptance Criteria
 
@@ -1200,6 +1225,8 @@ sans pause), Sessions & classement (défi à graine).
 | CA-11 | M2 | **Étant donné** tous les héros morts, avec des délais en cours et une réanimation à 2,9 s, **quand** le tick se termine, **alors** défaite. **Étant donné** un héros qui réapparaît à ce tick, **alors** pas de défaite | Intégration |
 | CA-17 | M0, M1 | **Étant donné** 3 héros en coop qui meurent à 1 s d'écart à 15 min, **quand** on avance la simulation, **alors** chacun revient 12,5 s après sa propre mort, sans limite de vies (Normal) | Intégration |
 | CA-18 | Règle commune 7 | **Étant donné** un Faucheur de la vague 10 en Difficile à N = 4, **quand** il apparaît, **alors** 30 × 6,54 × 1,15 × 1,6 = 361 PV (±1), et le plafond d'ennemis à 10 min vaut 60 | Logique |
+| CA-19 | Règle commune 8, F14 | **Étant donné** une coop à 2 dont le joueur 2 a sa forge ouverte, **quand** la pause atteint 13 s, **alors** la vague suivante n'est pas partie, le HUD dit « on attend J2 », chaque tick au-delà de 6 s sort de l'horloge de rythme ; à 45 s elle part même forge ouverte ; un joueur à terre ou coupé ne retient rien ; en solo la pause reste de 6 s | Intégration |
+| CA-20 | Règle commune 9 | **Étant donné** une partie en ligne à 2 perdue, **quand** chacun appuie sur « Rejouer ensemble », **alors** tous deux sont au salon sans nouvelle connexion, chacun avec son héros, personne prêt ; quand l'invité se met prêt et que l'hôte lance, une seconde partie démarre et les commandes de l'invité arrivent à l'hôte | Intégration + harnais réseau |
 | CA-12 | F12 | **Étant donné** un héros avec +2,0 de dégâts en couche `add` et `K = 3`, **quand** on lit `damage_mult`, **alors** 2,2 (et non 3,0) ; avec −0,48 et −0,62 de recharge en hâte, la recharge vaut 0,476 × la base | Logique |
 | CA-13 | Objets R9 | **Étant donné** une partie avec `max_per_match = 1`, **quand** un Unique a été pris, **alors** aucune offre suivante ne propose d'Unique | Logique |
 | CA-14 | L4, L5 | **Étant donné** 4 héros et 40 ennemis, **quand** on capture l'écran depuis la caméra de jeu, **alors** tous les télégraphes ennemis sont visibles, aucun effet allié n'utilise une forme pleine au sol ni une couleur réservée, et chaque héros a un contour de sa couleur de joueur | Capture `production/qa/evidence/coop-lisibilite-*.png` + avis de Juan David |
@@ -1215,10 +1242,13 @@ B4 (ciblage à la menace) → `tests/unit/enemies/target_threat_damage_test.gd`,
 CA-14 (contours seulement) → `tests/unit/ui/player_outline_test.gd`, `tests/integration/coop/coop_allies_hud_test.gd`,
 capture `production/qa/evidence/coop-contours-2026-11-22.png` (avis de Juan David à donner). Retour après un
 redémarrage, mutateurs et marques chez l'invité → `tests/integration/net/net_guest_sync_test.gd`,
-`tests/unit/net/rejoin_ticket_test.gd`, `tests/unit/net/mark_mirror_test.gd`.
+`tests/unit/net/rejoin_ticket_test.gd`, `tests/unit/net/mark_mirror_test.gd`. CA-19 → `tests/integration/coop/coop_break_test.gd`,
+`tests/unit/ui/combat_hud_model_test.gd` (texte), `tests/integration/net/net_replication_test.gd` (invité) ; CA-20 →
+`tests/integration/net/net_replication_test.gd`, `tests/integration/menus/net_lobby_menu_test.gd` et le harnais à deux
+processus `tools/net/run_two.sh replay 15`.
 
 Les critères **AM-01 à AM-12** de la section « Améliorations (augments) en multijoueur » font partie de ce GDD au même
-titre que CA-01 à CA-18.
+titre que CA-01 à CA-20.
 
 ## Recommandations classées (la plus utile d'abord)
 

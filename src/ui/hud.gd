@@ -325,13 +325,12 @@ func _refresh_keys() -> void:
 func _process(delta: float) -> void:
 	_update_feedback(delta)
 	if wave_manager and not _game_over:
-		var final_in: float = wave_manager.final_boss_in()
-		if final_in >= 0.0:
-			wave_label.text = "Boss final dans %d s" % ceili(final_in)
-		elif wave_manager.phase == wave_manager.Phase.BOSS:
+		if wave_manager.phase == wave_manager.Phase.BOSS:
 			wave_label.text = "Boss final" if wave_manager._boss_is_final else "Boss intermédiaire"
 		elif wave_manager.phase == wave_manager.Phase.BREAK:
-			wave_label.text = "Entre les vagues"
+			# Compte à rebours, ou joueurs que la pause attend en coop (retour du test du 2026-11-22)
+			wave_label.text = Model.break_text(wave_manager.break_left(), wave_manager.break_waiting_slots(),
+				wave_manager.final_boss_in() >= 0.0, tr)
 	if not _player:
 		return
 	# Texte de compétence propre à chaque héros (relance, rappel…) et croissants de Sévère
@@ -473,6 +472,10 @@ func _show_end_screen(won: bool, reason: String, time: float, kills: int, wave: 
 	add_child(screen)
 	screen.replay_requested.connect(_replay)
 	screen.hub_requested.connect(_go_hub)
+	if not replay_target(server).is_empty():
+		# Partie en ligne : « Rejouer » ramène tout le monde au salon ; le hub quitte le salon (retour du test du 2026-11-22)
+		screen.replay_button.text = tr("end.replay_together")
+		screen.hub_button.text = tr("end.leave_to_hub")
 	# Coop / PVP (plan multijoueur E07) : bilan de l'équipe, puis celui du joueur local
 	var mine: Dictionary = {}
 	if server != null and not bool(server.call("is_solo")) and is_instance_valid(_player):
@@ -496,8 +499,9 @@ func _replay() -> void:
 		get_tree().change_scene_to_file(target)
 
 
-## Où mène « Rejouer » : "" = relancer la même arène (solo, coop locale) ; l'accueil après une coop EN RÉSEAU (la session
-## est fermée : relancer l'arène donnerait une coop sans réseau aux héros inertes ; le salon se recrée depuis l'accueil).
+## Où mène « Rejouer » : "" = relancer la même arène (solo, coop locale) ; l'accueil après une coop EN RÉSEAU : la session
+## y est restée ouverte et son salon s'y rouvre (« Rejouer ensemble », `NetSession._back_to_lobby`) ; si l'hôte est parti,
+## l'accueil montre son message. Relancer l'arène donnerait une coop sans réseau aux héros inertes.
 static func replay_target(server: Object) -> String:
 	if server != null and is_instance_valid(server) and server.has_meta(&"online_match"):
 		return "res://src/ui/main_menu.tscn"

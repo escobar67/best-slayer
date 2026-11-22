@@ -82,6 +82,11 @@ var master_seed := 0
 var data_version := 0
 var content_hash := ""
 var tick := 0
+## Ticks passés en pause entre les vagues, à plusieurs, au-delà de la pause du solo (`break_time`), retirés de l'horloge
+## de rythme (`pace_clock`). Retour du test du 2026-11-22 : la pause à plusieurs attend les joueurs à la forge ou devant
+## une offre, là où le solo met le jeu en pause ; le rythme de la partie (boss à l'heure, enrage, limite de temps, ennemis
+## vivants, valeur de l'XP, délai de réapparition) reste ainsi celui du solo. Invité : celui de l'hôte (état de la partie).
+var break_bonus_ticks := 0
 var phase := Phase.PREP
 var kills := 0
 var streak := 0
@@ -94,6 +99,9 @@ var defeat_reason := ""
 var offer_open := false
 ## Emplacements dont l'offre est affichée (coop : information seulement, rien n'est gelé — règle 9 des augments).
 var _offer_shown := {}
+## Emplacements dont la forge ou l'étal du Marchand est ouvert (coop : la pause entre les vagues les attend,
+## `break_busy_slots`).
+var _forge_shown := {}
 ## Relances d'offres d'objets (GDD Objets R3) : compteur par joueur côté serveur (RerollState), flux loot_reroll:<emplacement>
 var rerolls := RerollState.new(int(GameData.get_domain("progression").get("rerolls_per_game", 3)))
 ## Relances consommées par le joueur 1 (compatibilité : suspension, vagues)
@@ -184,10 +192,12 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int, p_team_mod
 	rerolls.reset(rerolls_total())
 	offers = OfferLedger.new()
 	_offer_shown.clear()
+	_forge_shown.clear()
 	offer_open = false
 	data_version = GameData.data_version
 	content_hash = GameData.content_hash
 	tick = 0
+	break_bonus_ticks = 0
 	kills = 0
 	damage_dealt = 0
 	_kills_by_slot.clear()
@@ -277,12 +287,12 @@ func player_stats(slot: int) -> Dictionary:
 func meta_run(slot: int) -> Dictionary:
 	if remote != null:
 		var r: Dictionary = (remote_state.get("run", {}) as Dictionary).duplicate()
-		r["duration"] = clock()
+		r["duration"] = pace_clock()
 		return r
 	var out := run_stats.to_dict()
 	var stats := player_stats(slot)
 	var h := hero_in_slot(slot)
-	out.merge({"kills": int(stats["kills"]), "damage_dealt": int(stats["damage"]), "duration": clock(),
+	out.merge({"kills": int(stats["kills"]), "damage_dealt": int(stats["damage"]), "duration": pace_clock(),
 		"level": int(h.get("level")) if h != null else 0, "hero": str(h.get("hero_id")) if h != null else "",
 		"respawns_used": respawns_used}, true)
 	return out
@@ -332,6 +342,17 @@ func register_hero(hero: Node3D) -> void:
 
 func clock() -> float:
 	return float(tick) / float(TICKS_PER_SECOND)
+
+
+## Horloge de rythme (s) : `clock()` sans le surplus de pause à plusieurs (`break_bonus_ticks`). Solo : `clock()`.
+func pace_clock() -> float:
+	return float(maxi(tick - break_bonus_ticks, 0)) / float(TICKS_PER_SECOND)
+
+
+## Directeur de vagues : un tick de pause à plusieurs au-delà de celle du solo (retiré de `pace_clock`).
+func note_break_bonus_tick() -> void:
+	if Rng.is_authority():
+		break_bonus_ticks += 1
 
 
 func heroes() -> Array[Node3D]:
@@ -392,7 +413,7 @@ func downed() -> Array:
 func respawn_seconds(hero: Node = null) -> float:
 	if is_solo():
 		return float(cfg.get("respawn_delay", 3.0))
-	var minutes := clock() / 60.0
+	var minutes := pace_clock() / 60.0
 	if team_mode == "pvp":
 		var lv: Variant = hero.get("level") if is_instance_valid(hero) else null
 		var p: Dictionary = cfg.get("pvp_respawn", {})
@@ -416,9 +437,9 @@ func lock_revives() -> void:
 ## Rage des boss après 30:00 (F7), plafonnée par le mode.
 func enrage_mult() -> float:
 	var start_at := float(mode_cfg.get("enrage_start", 0))
-	if start_at <= 0.0 or clock() < start_at:
+	if start_at <= 0.0 or pace_clock() < start_at:
 		return 1.0
-	return minf(MatchMath.enrage_multiplier(clock()), float(mode_cfg.get("enrage_max", 2.0)))
+	return minf(MatchMath.enrage_multiplier(pace_clock()), float(mode_cfg.get("enrage_max", 2.0)))
 
 
 # --- Boucle à tick fixe ---------------------------------------------------------------------
@@ -447,7 +468,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	_tick_streak()
 	var cap := float(mode_cfg.get("hard_cap", 0))
-	if cap > 0.0 and clock() >= cap:
+	if cap > 0.0 and pace_clock() >= cap:
 		end_match(MatchMath.resolve_tick(false, true, clock()), "lost", "time")
 
 
@@ -459,6 +480,8 @@ func set_phase(p: int) -> void:
 	if phase == Phase.OVER and p != Phase.OVER:
 		return
 	phase = p as Phase
+	if phase == Phase.WAVE:
+		_forge_shown.clear()   # la forge ferme pendant une vague : aucun état oublié ne retient la pause suivante
 	phase_changed.emit(phase)
 
 
@@ -1011,12 +1034,46 @@ func offer_info(offer_id: int) -> Dictionary:
 
 ## Demande de l'interface : l'offre du joueur `slot` est affichée (`on`) ou fermée (ADR-0006 : l'écran ne modifie pas
 ## l'état lui-même). Solo : gèle le délai de réapparition (Gestion F2). Coop : rien n'est gelé (règle 9).
+## Invité en réseau : l'état est aussi envoyé à l'hôte (la pause à plusieurs attend ce joueur, `break_busy_slots`).
 func set_offer_open(slot: int, on: bool) -> void:
+	var was := _offer_shown.has(slot)
 	if on:
 		_offer_shown[slot] = true
 	else:
 		_offer_shown.erase(slot)
 	offer_open = not _offer_shown.is_empty()
+	if remote != null and was != on:
+		remote.call("send_request", "offer_shown", {"on": on})   # au changement seulement (débit fiable borné)
+
+
+## Demande de l'interface : la forge (ou l'étal du Marchand) du joueur `slot` est ouverte (`on`) ou fermée. Ne change
+## rien au jeu lui-même ; à plusieurs, la pause entre les vagues attend ce joueur (`break_busy_slots`). Invité : envoyé
+## à l'hôte.
+func set_forge_open(slot: int, on: bool) -> void:
+	var was := _forge_shown.has(slot)
+	if on:
+		_forge_shown[slot] = true
+	else:
+		_forge_shown.erase(slot)
+	if remote != null and was != on:
+		remote.call("send_request", "forge_shown", {"on": on})
+
+
+## Emplacements des joueurs vivants et présents dont la forge, l'étal ou l'offre est ouvert, triés : à plusieurs, la pause entre
+## les vagues les attend (`WaveManager.break_held`, arena_waves.json > coop_break ; retour du test du 2026-11-22). Un
+## héros à terre, parti ou coupé ne retient personne. Une offre ne compte que si ce joueur en a vraiment en réserve
+## (état du serveur) : un « fermée » perdu ou un invité qui ment ne retient pas l'équipe au-delà de ses offres.
+func break_busy_slots() -> Array[int]:
+	var out: Array[int] = []
+	for slot: int in range(1, MAX_SLOTS + 1):
+		var offer := _offer_shown.has(slot) and pending_offers(slot) > 0
+		if not (offer or _forge_shown.has(slot)) or has_left(slot):
+			continue
+		var hero := hero_in_slot(slot)
+		if hero == null or hero.get("_dead") == true or hero.get("net_absent") == true:
+			continue
+		out.append(slot)
+	return out
 
 
 ## Vrai si l'offre du joueur `slot` est affichée sur son écran.

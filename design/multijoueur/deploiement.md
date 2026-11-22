@@ -4,11 +4,14 @@
 > partie de `main` à `f819056`). Elle met en œuvre l'étape E29 du plan (`plan-de-realisation.md`, J3) et son protocole
 > de test (section 5.3). **Aucune décision de jeu n'est prise ici.**
 >
-> **État au 2026-11-22 (soir)** : la version **0.2.0 build 3** (données v40, protocole réseau 3 ; la build 3 corrige
-> les éliminations par joueur de la build 2) est construite et
-> vérifiée dans la VM de Claude, **exe Windows compris** (lancé sous Wine, § 1 bis). Elle remplace la build 1 : contours
-> à la couleur du joueur, retour d'un invité après un plantage, marques de Rouille et mutateurs chez l'invité. Une
-> build 1, 2 et 3 ne peuvent pas jouer ensemble (« Refusé : version du jeu différente »).
+> **État au 2026-11-22 (nuit)** : la version **0.2.0 build 4** (données v41, protocole réseau 4) répond aux retours du
+> premier test entre amis : pause entre les vagues plus longue en coop (elle attend les joueurs à la forge, au Marchand
+> ou devant une offre), « Rejouer ensemble » (retour au salon sans reconnecter), musique de test à côté de l'exe. Elle
+> est construite et vérifiée dans la VM de Claude, **exe Windows compris** (lancé sous Wine, § 1 bis). C'est une
+> **build de test** : son zip contient `musique-test.mp3` (morceau sous droits), à ne publier que sur la page itch.io
+> « Restricted ». Une build 1, 2, 3 et 4 ne peuvent pas jouer ensemble (« Refusé : version du jeu différente »).
+> Build 3 (avant) : éliminations par joueur ; build 2 : contours à la couleur du joueur, retour après un plantage,
+> marques de Rouille et mutateurs chez l'invité.
 > La GitHub Release et la page itch.io restent **à faire par Juan David**. La session de Claude n'a pas le droit de
 > créer une release : GitHub répond « Creating, editing, or deleting releases is not permitted for this session type »
 > (HTTP 403). itch.io n'est pas joignable depuis la VM.
@@ -17,12 +20,12 @@
 
 | Fichier (dans `build/`, ignoré par Git) | Taille | SHA-256 |
 |---|---|---|
-| `BestSlayer-alpha-0.2.0-b3-windows.zip` (exe Windows 64 bits, pck intégré, `README-testeurs.txt` en CRLF) | 163 256 819 o (exe : 404 Mo) | `69f20be634a858aecb5e1cd803469f70ac3008b23807943264e8055b8dd96b96` |
-| `BestSlayer-alpha-0.2.0-b3-linux.zip` (même jeu, Linux x86_64) | 153 293 583 o | `c4b45ea468f2d17a4573c85dbe866638807845ad7734cc2af078b268c57da33c` |
+| `BestSlayer-alpha-0.2.0-b4-musique-test-windows.zip` (exe Windows 64 bits, pck intégré, `README-testeurs.txt` en CRLF, `musique-test.mp3`) | 169 138 416 o (exe : 404 Mo) | `903b9581e85d6e2988d459ca8dc42b0a77a40b8a151d075b3e258566fec465be` |
+| `BestSlayer-alpha-0.2.0-b4-musique-test-linux.zip` (même jeu, Linux x86_64) | 159 175 796 o | `07bacaa960ec14bbc729b87e004959e868fc875061fefeb9abc58974633a1e65` |
 | `SHA256SUMS.txt`, `notes-github.md` (texte de la release) | — | — |
 
 Chaque construction change les dates internes du zip, donc son SHA-256 change aussi : les empreintes ci-dessus sont
-celles du build vérifié le 2026-11-22 à 18 h 23. Avant d'envoyer un zip, comparez-le à `build/SHA256SUMS.txt` :
+celles du build vérifié le 2026-11-22 à 20 h 09 (`build_alpha.sh --verif --musique-test`). Avant d'envoyer un zip, comparez-le à `build/SHA256SUMS.txt` :
 `publish_itch.sh` le fait tout seul.
 
 Ce qui a été vérifié avant publication (`tools/release/build_alpha.sh --verif`) :
@@ -48,6 +51,10 @@ Ce qui a été vérifié avant publication (`tools/release/build_alpha.sh --veri
   (SIGKILL) en pleine partie, relancé 10 s après que l'hôte a vu la coupure, avec le même profil. Il reprend
   l'emplacement 2 avec son héros (Brèche, même relancé avec un autre héros au menu), recharge l'arène et joue :
   29 empreintes identiques sur 29, aucune erreur de script.
+- **Build 4** : « Rejouer ensemble » avec deux vrais processus (`tools/net/run_two.sh replay 15` : défaite, « Rejouer »,
+  salon, invité prêt, seconde partie sans nouvelle connexion : OK) ; reconnexion (`reconnect 40` : 33 / 0) ; exe
+  Windows sous Wine en hôte contre un invité Linux (33 empreintes identiques, 0 différente) ; musique posée à côté de
+  l'exécutable chargée et jouée (257 s, lecture en cours), le pck n'en contient rien (`check_pck.py`).
 - **Non vérifié ici** : l'exe sous un VRAI Windows (seulement sous Wine, § 1 bis), l'UPnP d'une vraie box, Tailscale
   et le pare-feu Windows. Le premier vrai test est la séance « connexion seule » (§ 7).
 
@@ -94,7 +101,7 @@ l'UPnP. Le Forward+ du jeu a été vérifié à part sous Vulkan logiciel (captu
   refusé à la session (il reste à faire par Juan David).
 - Page claude.ai (Artifact) : elle ne sert pas d'archive `.zip`, sous aucun type.
 
-Ce qui est en place : le zip **0.2.0 b3 remis dans la conversation** et une **page du jeu pour les amis** publiée sur
+Ce qui est en place : le zip **0.2.0 b4 (build de test) remis dans la conversation** et une **page du jeu pour les amis** publiée sur
 claude.ai (« Best Slayer alpha coop », privée tant que Juan David ne la partage pas, menu Partager de la page) :
 version, SHA-256, installation, coop pas à pas, couleurs des joueurs, retour après plantage, formulaire de bug. Source :
 `tools/release/page_alpha/`.
@@ -126,7 +133,7 @@ https://stater67.itch.io/best-slayer** (`ITCH_USER=stater67`). Elle n'est pas li
 ### Par le site (le plus simple, sans outil)
 
 Sur `https://itch.io/dashboard` > la page du jeu > **Edit game** > **Uploads** : **Upload files**, choisir
-`BestSlayer-alpha-0.2.0-b3-windows.zip`, puis cocher **Windows** sous le fichier (c'est ce qui affiche le bon système
+`BestSlayer-alpha-0.2.0-b4-musique-test-windows.zip` (build de test, page Restricted seulement), puis cocher **Windows** sous le fichier (c'est ce qui affiche le bon système
 et le bouton de téléchargement). Supprimer le zip de la version précédente (corbeille à côté du fichier). **Save**.
 
 **Zip à publier** : celui que Claude a construit et vérifié dans `build/` (il vous l'envoie, comme pour la 0.1.0 b2),
@@ -143,26 +150,29 @@ ITCH_USER=<utilisateur> tools/release/publish_itch.sh --dry-run   # vérifie le 
 ITCH_USER=<utilisateur> tools/release/publish_itch.sh
 ```
 
+Build de test avec la musique (`build_alpha.sh --musique-test`) : `ITCH_ZIP=build/BestSlayer-alpha-0.2.0-b4-musique-test-windows.zip`
+et l'option `--avec-musique-test`, sans laquelle le script refuse un zip qui contient le morceau sous droits.
+
 Le script télécharge butler depuis le site officiel (`broth.itch.zone`), puis envoie
-`build/BestSlayer-alpha-0.2.0-b3-windows.zip` vers `<utilisateur>/best-slayer:windows-alpha` avec la version
-`0.2.0-b3`. Ensuite, ouvrez `https://<utilisateur>.itch.io/best-slayer` dans une fenêtre privée, saisissez le mot de
-passe et téléchargez le zip : il doit porter la version 0.2.0-b3. Enfin, envoyez **le lien et le mot de passe** aux
+`build/BestSlayer-alpha-0.2.0-b4-windows.zip` vers `<utilisateur>/best-slayer:windows-alpha` avec la version
+`0.2.0-b4`. Ensuite, ouvrez `https://<utilisateur>.itch.io/best-slayer` dans une fenêtre privée, saisissez le mot de
+passe et téléchargez le zip : il doit porter la version 0.2.0-b4. Enfin, envoyez **le lien et le mot de passe** aux
 amis.
 
 ### GitHub Release (archive privée)
 
 Après la fusion de la branche dans `main`, sur https://github.com/escobar67/best-slayer/releases/new :
-1. *Choose a tag* : `alpha-0.2.0-b3` (*Create new tag on publish*), *Target* : `main`, c'est-à-dire le commit qui
-   contient `alpha.json` 0.2.0 b3.
-2. *Title* : `Best Slayer alpha coop 0.2.0 (build 3)`. *Description* : le contenu de `build/notes-github.md`.
+1. *Choose a tag* : `alpha-0.2.0-b4` (*Create new tag on publish*), *Target* : `main`, c'est-à-dire le commit qui
+   contient `alpha.json` 0.2.0 b4.
+2. *Title* : `Best Slayer alpha coop 0.2.0 (build 4)`. *Description* : le contenu de `build/notes-github.md`.
 3. Glissez les deux zips, cochez **Set as a pre-release**, puis *Publish release*.
 
 Avec `gh` installé et connecté, la même chose tient en une commande :
 
 ```bash
-gh release create alpha-0.2.0-b3 --repo escobar67/best-slayer --prerelease --target main \
-  --title "Best Slayer alpha coop 0.2.0 (build 3)" --notes-file build/notes-github.md \
-  build/BestSlayer-alpha-0.2.0-b3-windows.zip build/BestSlayer-alpha-0.2.0-b3-linux.zip
+gh release create alpha-0.2.0-b4 --repo escobar67/best-slayer --prerelease --target main \
+  --title "Best Slayer alpha coop 0.2.0 (build 4)" --notes-file build/notes-github.md \
+  build/BestSlayer-alpha-0.2.0-b4-windows.zip build/BestSlayer-alpha-0.2.0-b4-linux.zip
 ```
 
 **Partage** : le dépôt est privé, donc les amis ne voient pas la release. Donnez-leur le lien itch.io. À défaut,
@@ -190,7 +200,8 @@ téléchargez le zip depuis la release et envoyez-le (lien Google Drive ou OneDr
 2. Dans `assets/data/alpha.json`, ajouter 1 à `build`. Pour une nouvelle étape visible (exemple : 0.3.0 = PVP),
    monter `version` et remettre `build` à 1. Ne toucher `data_manifest.json > data_version` que si des données de jeu
    changent : alors +1, et le test épinglé `tests/integration/match_server_test.gd` suit.
-3. `tools/release/build_alpha.sh --verif` (environ 2 min 30) : il exporte les deux presets en release, contrôle les
+3. `tools/release/build_alpha.sh --verif` (environ 2 min 30 ; `--musique-test` pour une build de test entre amis, avec
+   `musique-test.mp3` à côté de l'exe, zips suffixés `-musique-test` ; jamais pour une build publique) : il exporte les deux presets en release, contrôle les
    deux pck, crée les zips, `SHA256SUMS.txt` et `notes-github.md`. Il lance ensuite le harnais réseau sur l'export debug
    et le contrôle réseau du build release. Il doit se terminer sans « ÉCHEC ». Il recopie aussi `version.build` dans les
    propriétés de l'exe (`export_presets.cfg`), à commiter avec `alpha.json`.
@@ -200,6 +211,7 @@ téléchargez le zip depuis la release et envoyez-le (lien Google Drive ou OneDr
    Sans Windows sous la main (VM Linux) : `WINE_TEMPLATE=<préfixe Wine déjà prêt>` puis
    `python3 tools/release/smoke_net_release.py tools/release/wine_run.sh 45 --guest=build/BestSlayer.x86_64 --startup=15`
    (exe Windows en hôte) et `python3 tools/net/rejoin_after_crash.py 15 10` (retour après plantage, vrais processus).
+   « Rejouer ensemble » avec deux vrais processus : `tools/net/run_two.sh replay 15`.
 5. Commiter, fusionner dans `main`, puis publier : itch.io (§ 4), puis la GitHub Release avec le tag
    `alpha-<version>-b<build>` sur ce commit de `main`.
 6. Prévenir les amis : **tous** mettent à jour, sinon l'hôte refuse (« Refusé : version du jeu différente »).

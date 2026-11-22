@@ -168,6 +168,22 @@ static func enemy_bar_visible(ratio: float, touched: bool, elite: bool, mode: St
 
 # --- Écrans de fin (R7) -------------------------------------------------------------------
 
+## Texte du HUD pendant la pause entre les vagues (retour du test du 2026-11-22) : compte à rebours `left` (s), ou, quand
+## il est fini et que la pause attend encore des joueurs (coop : forge, étal ou offre ouvert, `WaveManager.break_waiting_slots`),
+## leurs emplacements. `final` : la suite est le boss final. `translate` : `tr`. Pure (hors `translate`).
+## Exemple : break_text(7.2, [], false, tr) → « Vague suivante dans 8 s » ; break_text(0.0, [2, 3], false, tr)
+##   → « Vague suivante : on attend J2, J3 (forge, marchand ou offre) »
+static func break_text(left: float, waiting: Array, final: bool, translate: Callable) -> String:
+	if left > 0.0 or waiting.is_empty():
+		var key := "hud.break.final_in" if final else "hud.break.next_in"
+		return str(translate.call(key)).format({"s": ceili(maxf(left, 0.0))})
+	var names: Array[String] = []
+	for slot: Variant in waiting:
+		names.append("J%d" % int(slot))
+	var waiting_key := "hud.break.final_waiting" if final else "hud.break.waiting"
+	return str(translate.call(waiting_key)).format({"players": ", ".join(names)})
+
+
 ## Bilan de fin : {title, cause, lines: [String]}.
 ## reason : "time" (temps écoulé), "lives" / "no_lives" / "" (plus de réapparitions), "abandon" / "abandoned",
 ## "team_wiped" (coop : toute l'équipe à terre au même tick, GDD Multijoueur PVE M2).

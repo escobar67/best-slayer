@@ -9,15 +9,19 @@
 #   (« windows-alpha » par défaut : itch.io en déduit la plateforme Windows), ITCH_ZIP (zip à envoyer ; par défaut
 #   build/BestSlayer-alpha-<version>-b<build>-windows.zip, d'après assets/data/alpha.json).
 # --dry-run : affiche ce qui serait envoyé, sans rien télécharger ni envoyer.
+# --avec-musique-test : permet d'envoyer un zip de test qui contient le morceau sous droits (build_alpha.sh
+#   --musique-test) ; sans elle, un tel zip est refusé. Seulement vers une page itch.io « Restricted » (mot de passe).
 # butler est téléchargé à chaque lancement depuis broth.itch.zone (site officiel d'itch.io) dans build/butler/ (ignoré
 # par Git). La clé n'est lue que dans BUTLER_API_KEY, que butler lit lui-même : elle n'est ni affichée ni écrite.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 DRY=0
+TEST_MUSIC_OK=0
 for a in "$@"; do
 	case "$a" in
 		--dry-run) DRY=1;;
-		*) echo "Option inconnue : $a (seule « --dry-run » existe)"; exit 2;;
+		--avec-musique-test) TEST_MUSIC_OK=1;;
+		*) echo "Option inconnue : $a (« --dry-run » et « --avec-musique-test » existent)"; exit 2;;
 	esac
 done
 
@@ -37,6 +41,16 @@ if [ ! -s "$ZIP" ]; then
 	echo "Zip introuvable : $ZIP (lance d'abord tools/release/build_alpha.sh, ou donne ITCH_ZIP=<chemin du zip>)"; exit 1
 fi
 NAME="$(basename "$ZIP")"
+# Zip de test avec le morceau sous droits (build_alpha.sh --musique-test) : seulement sur demande expresse
+TEST_TRACK=$(grep -o '"test_track_file": *"[^"]*"' assets/data/audio.json | head -1 | sed 's/.*"\([^"]*\)"$/\1/')
+if [[ "$NAME" == *-musique-test* ]] || { [ -n "$TEST_TRACK" ] && unzip -l "$ZIP" 2>/dev/null | grep -q "/${TEST_TRACK}\$"; }; then
+	if [ "$TEST_MUSIC_OK" != "1" ]; then
+		echo "$NAME contient $TEST_TRACK (musique sous droits, build de test) : refusé. Pour une page Restricted entre"
+		echo "testeurs seulement : relance avec --avec-musique-test."
+		exit 1
+	fi
+	echo "ATTENTION : $NAME contient $TEST_TRACK (musique sous droits). La page doit rester « Restricted »."
+fi
 if [ -f build/SHA256SUMS.txt ] && grep -q " ${NAME}\$" build/SHA256SUMS.txt; then
 	EXPECTED=$(grep " ${NAME}\$" build/SHA256SUMS.txt | cut -d' ' -f1)
 	ACTUAL=$(sha256sum "$ZIP" | cut -d' ' -f1)

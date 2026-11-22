@@ -162,6 +162,8 @@ func open() -> void:
 		_build_tracks()
 	server.set_paused(true)
 	_paused_by_me = get_tree().paused
+	if server.has_method("set_forge_open"):
+		server.call("set_forge_open", _slot(), true)   # à plusieurs, la pause entre les vagues attend ce joueur
 	if _held_input == null:
 		_held_input = LocalInput.hold(Feedback.local_hero_near(self))
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -178,6 +180,8 @@ func _close() -> void:
 	if _paused_by_me:
 		server.set_paused(false)
 	_paused_by_me = false
+	if server.has_method("set_forge_open"):
+		server.call("set_forge_open", _slot(), false)
 	LocalInput.release(_held_input)
 	_held_input = null
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

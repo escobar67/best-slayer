@@ -109,9 +109,11 @@ func test_forge_screen_in_coop_opens_without_stopping_the_tick() -> void:
 	assert_bool(await _ticking(3)).is_true()
 	assert_int((shop.get("_track_buttons") as Dictionary).size()).is_greater(0)
 	assert_str(str(shop.get("_tracks_for"))).is_equal(str(player.get("hero_id")))
+	assert_array(server.call("break_busy_slots")).is_equal([1])   # la pause à plusieurs attend ce joueur
 	# Fermeture : toujours rien en pause
 	shop.call("_close")
 	assert_bool(get_tree().paused).is_false()
+	assert_array(server.call("break_busy_slots")).is_empty()
 
 
 ## Marchand en coop, même seul dans la partie (mode explicite, pas le nombre de héros) : l'étal s'ouvre sans pause.
@@ -130,6 +132,10 @@ func test_merchant_in_coop_opens_without_pause_even_alone() -> void:
 	assert_bool(get_tree().paused).is_false()
 	assert_bool(await _ticking(3)).is_true()
 	assert_bool(bool(shop.call("is_open"))).is_true()   # le héros est resté au marchand
+	# Pause à plusieurs (retour du test du 2026-11-22) : l'étal ouvert retient la pause entre les vagues, fermé non
+	assert_array(server.call("break_busy_slots")).is_equal([1])
+	shop.call("_close")
+	assert_array(server.call("break_busy_slots")).is_empty()
 
 
 # --- Commandes retenues derrière un menu (relecture G1, bloquant) ------------------------------------------------------

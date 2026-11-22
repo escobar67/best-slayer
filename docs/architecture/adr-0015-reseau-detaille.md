@@ -349,6 +349,26 @@ PVP au corps à corps, valeur de design maintenue jusqu'à décision de Juan Dav
   changements de SES marques au rythme des instantanés, en message fiable (paquet plat [id, posées, plafond, seuil]) ;
   l'invité les recopie sur ses répliques (`rust_marks.gd > mirror` : pas de décompte local).
 
+## Précisions du 2026-11-22 (nuit) — retours du premier test entre amis
+
+- **Protocole 4** : `E_STATUS` porte trois entiers de plus (secondes avant la vague suivante, −1 hors pause ; emplacements
+  que la pause attend, en bits ; surplus de pause à plusieurs en secondes). Nouvelles demandes fiables de l'invité
+  `offer_shown` et `forge_shown` (`{on: bool}`), appliquées par l'hôte à l'emplacement de l'expéditeur, comme les autres
+  demandes (débit borné). Un poste en protocole 3 est refusé (« protocol »).
+- **Pause à plusieurs** (GDD Multijoueur PVE, règle commune 8, F14) : l'hôte décide seul de la fin de la pause
+  (`WaveManager.break_held`) à partir des écrans ouverts que lui disent les postes. Un invité coupé n'est jamais attendu :
+  ses écrans sont remis fermés à la coupure. L'horloge de rythme (`MatchServer.pace_clock`) est dérivée du tick et du
+  surplus de pause ; le tick, lui, ne change pas (simulation, instantanés, compensation de latence).
+- **Retour au salon après la partie** (« Rejouer ensemble », règle commune 9) : sur une victoire ou une défaite, la
+  session ne se ferme plus. Transitions nouvelles RUNNING → HOSTING (hôte) et RUNNING → LOBBY (invité) ; tout ce qui
+  tient à la partie est oublié (`_clear_match` : réplication, prédiction, reconnexion, billet de retour), la connexion,
+  les emplacements, les secrets et les réglages du salon restent. L'hôte rouvre le salon aux nouveaux venus
+  (`refuse_new_connections` faux), libère les emplacements des invités coupés et donne à chaque invité un **tampon
+  d'entrées neuf** (les ticks de l'invité repartent de 0 dans la partie suivante ; trouvé par le harnais à deux
+  processus, test `test_players_start_a_second_match_from_the_same_lobby`). Le premier changement de scène décide :
+  l'accueil garde la session (le salon s'y rouvre), toute autre scène la ferme. Un abandon de l'hôte ferme la session
+  comme avant. Harnais : `tools/net/run_two.sh replay 15`.
+
 ## Related
 - design/gdd/gestion-de-partie.md
 - design/gdd/controleur-du-heros.md

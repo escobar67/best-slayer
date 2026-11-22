@@ -79,6 +79,17 @@ class FakeServer extends Node:
 	func buy_at_forge(action: String, slot: int) -> String:
 		forge_buys.append([slot, action])
 		return ""
+
+	## Écrans d'offre et de forge ouverts chez les joueurs (pause à plusieurs) : [« offer » | « forge », emplacement, ouvert].
+	var shown: Array = []
+	## Surplus de pause à plusieurs (MatchServer.break_bonus_ticks), envoyé aux invités avec l'état de la partie.
+	var break_bonus_ticks := 0
+
+	func set_offer_open(slot: int, on: bool) -> void:
+		shown.append(["offer", slot, on])
+
+	func set_forge_open(slot: int, on: bool) -> void:
+		shown.append(["forge", slot, on])
 	var inputs := {}
 	var hero_list: Array = []
 	var left: Array[int] = []
@@ -288,9 +299,15 @@ class FakeWaveManager extends Node:
 	var rift: Node
 	var current_wave := 0
 	var waves_total := 8
+	## Pause en cours (WaveManager.break_status) : hôte, celle qui part ; invité, celle reçue (mirror_break).
+	var pause := [-1, 0]
+	var mirror_break := [-1, 0]
 
 	func total_waves() -> int:
 		return waves_total
+
+	func break_status() -> Array:
+		return pause
 
 
 var suite: Node
