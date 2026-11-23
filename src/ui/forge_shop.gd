@@ -495,6 +495,12 @@ func _build_notice() -> PanelContainer:
 	sb.content_margin_top = 6
 	sb.content_margin_bottom = 8
 	plate.add_theme_stylebox_override("panel", sb)
+	if UiTheme.is_celeste():
+		# Style nouveau : même éclat que les plaques du HUD, liseré et filet dorés (récompense à dépenser)
+		var shard := UiTheme.faille_plate(53, 18, 8)
+		shard.set("border", Color(UiTheme.GOLD, 0.7))
+		shard.set("crack_color", Color(UiTheme.GOLD, 0.9))
+		plate.add_theme_stylebox_override("panel", shard)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 0)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE

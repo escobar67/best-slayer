@@ -163,6 +163,8 @@ func _ready() -> void:
 		nb.modulate = Color(1, 1, 1, 0.8)
 		net_row.add_child(nb)
 	box.add_child(net_row)
+	if UiTheme.is_celeste():
+		_style_menu_column(box)
 	box.add_child(_spacer(4))
 	_stats = _label("", 14, Color(0.75, 0.78, 0.84))
 	_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -253,7 +255,7 @@ func _build_roster_panel() -> void:
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_theme_constant_override("separation", 8)
 	left_scroll.add_child(left)
-	var roster_title := _label(tr("menu.launch_title"), 44, Color(0.92, 0.92, 0.96))
+	var roster_title := _label(tr("menu.launch_title"), UiTheme.heading_size(44), Color(0.92, 0.92, 0.96))
 	roster_title.theme_type_variation = &"HeaderLabel"
 	roster_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	roster_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -505,7 +507,7 @@ func _build_sheet() -> void:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 6)
 	scroll.add_child(box)
-	var name_label := _left(_label("", 52, Color(0.95, 0.95, 0.98)))
+	var name_label := _left(_label("", UiTheme.heading_size(52), Color(0.95, 0.95, 0.98)))
 	name_label.theme_type_variation = &"HeaderLabel"
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(name_label)
@@ -860,6 +862,22 @@ func _button(text: String, action: Callable) -> Button:
 	b.add_theme_font_size_override("font_size", 19)
 	b.pressed.connect(action)
 	return b
+
+
+## Style d'interface nouveau : les entrées principales passent en texte seul (bandeau au survol), les lignes
+## secondaires (hub, coop) en petits liens, sans case autour de chaque bouton.
+func _style_menu_column(box: VBoxContainer) -> void:
+	for child in box.get_children():
+		if child is Button:
+			(child as Button).theme_type_variation = &"MenuItem"
+			(child as Button).remove_theme_font_size_override("font_size")
+			(child as Button).custom_minimum_size = Vector2(440, 50)
+		elif child is HBoxContainer:
+			for b in child.get_children():
+				if b is Button:
+					(b as Button).theme_type_variation = &"MenuItemSmall"
+					(b as Button).remove_theme_font_size_override("font_size")
+					(b as Button).modulate = Color.WHITE
 
 
 func _spacer(h: int) -> Control:

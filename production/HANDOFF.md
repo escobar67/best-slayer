@@ -11,6 +11,18 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 (Claude, conversation interface, branche `claude/2026-11-23-maquette-interface`, PR #77) : **maquette
+  jouable du nouveau style d'interface** (« Céleste + Faille », inspiration et non copie des planches). Style par défaut
+  « Nouveau », ancien style dans Options > Jeu > Style d'interface > Classique (accueil rechargé aussitôt ; en partie,
+  appliqué à l'écran suivant). Thème : Cinzel (titres, libellés courts, OFL), Inter pour les boutons, cadres aux coins coupés, cyan
+  seulement sur l'actif, un reflet par cadre (`src/ui/celeste_box.gd`, `src/ui/ui_theme.gd`). HUD : plaques en éclat à
+  découpe propre, « Éliminations » + nombre sur trois chiffres, compétences en losanges. Titre : entrées en texte seul
+  avec bandeau au survol. Sélection : titres ramenés à 75 % (`UiTheme.heading_size`). Bandeau de la forge restylé.
+  Corrections : changer de style repart du thème du moteur (sans restes de l'autre style) ; contour des plaques qui
+  pouvait se recouper (fond de plaque absent selon la taille). Relecture indépendante faite. Tests :
+  `tests/unit/ui/ui_style_test.gd`, `end_screen_test.gd` (légende masquée en fin). Captures :
+  `production/qa/evidence/hud-style-*`, `style-*`. Outils : `tools/qa/capture_hud_style.gd`, `capture_ecrans_style.gd`.
+  Reste à valider par Juan David : le style entier, la vie à mi-niveau en jaune (proche de l'or), le compteur « 000 ».
 - 2026-11-22 soir (Claude, conversation héros 3D, branche `claude/2026-11-22-articulations-heros`) : **articulations de
   Brèche, Sévère et Demain-9 refaites** (« de sérieux problèmes d'articulations, bras, coudes, épaules »). Cause : chaque
   membre était un tube à poids rigides (0 sommet partagé entre le buste et le bras), les plaques se tordaient. Les poids
@@ -956,6 +968,9 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-23 (Claude) : **style d'interface nouveau en attente de validation** par Juan David
+  (`design/ux/style-interface.md`, statut brouillon). La tâche du matin ne restyle aucun autre écran tant que ce guide
+  n'est pas marqué « validé par Juan David ».
 - 2026-11-20, mis à jour le 2026-11-22 (Claude) : refonte 3D des héros (Fantassin à refaire et à installer, coiffure de
   Demain-9, forme des épaules et du torse) — chantier de Claude, ne pas reprendre ailleurs. Tout nouveau héros passe par
   « Articulations » de `tools/blender/heros_splash/README.md`. Fichiers : `assets/models/characters/`, `tools/blender/heros_splash/`, `.scratch/refonte-splash/` (PC).

@@ -4,6 +4,7 @@ extends Control
 ## Purement visuel : l'état est poussé par le HUD (`set_state`), l'icône ne lit rien elle-même.
 
 const SIZE := 46.0
+const UiTheme := preload("res://src/ui/ui_theme.gd")
 
 ## "dash", "skill" ou "ult" : choisit la silhouette dessinée
 @export var glyph := "dash"
@@ -28,6 +29,10 @@ func _ready() -> void:
 	_key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_key_label.theme_type_variation = &"TechLabel"   # touche : libellé court technique (Oxanium)
 	_key_label.add_theme_font_size_override("font_size", 13)
+	if UiTheme.is_celeste():
+		# Les petites capitales de Cinzel sont trop larges pour « [Clic D] » sous une icône : police de lecture
+		_key_label.theme_type_variation = &""
+		_key_label.add_theme_font_size_override("font_size", 12)
 	_key_label.add_theme_color_override("font_color", Color(0.92, 0.92, 0.95))
 	_key_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_key_label.add_theme_constant_override("outline_size", 3)
@@ -63,6 +68,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if UiTheme.is_celeste():
+		_draw_diamond()
+		return
 	var c := Vector2(SIZE, SIZE) * 0.5
 	var r := SIZE * 0.5
 	# Plaque ronde semi-transparente
@@ -94,6 +102,60 @@ func _draw() -> void:
 		draw_arc(c, r + 2.0, 0.0, TAU, 48, Color(accent, 0.95), w, true)
 	if flash > 0.0:
 		draw_circle(c, r, Color(1.0, 1.0, 1.0, 0.45 * flash))
+
+
+## Style d'interface nouveau (2026-11-23, planche ui_hud_faille_organique_v1) : losange d'obsidienne à liseré clair ;
+## la recharge restante assombrit un secteur du losange et un trait de la couleur de la capacité en fait le tour.
+func _draw_diamond() -> void:
+	var c := Vector2(SIZE, SIZE) * 0.5
+	var r := SIZE * 0.56
+	var shape := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)])
+	draw_colored_polygon(shape, Color(0.035, 0.04, 0.055, 0.88))
+	var inner := PackedVector2Array([c + Vector2(0, -r + 5), c + Vector2(r - 5, 0), c + Vector2(0, r - 5), c + Vector2(-r + 5, 0), c + Vector2(0, -r + 5)])
+	draw_polyline(inner, Color(1, 1, 1, 0.08), 1.0, true)
+	var lit := accent if is_ready or barred else accent.lerp(Color(0.45, 0.45, 0.5), 0.55)
+	_draw_glyph(c, r * 0.46, Color(0.93, 0.97, 1.0) if is_ready and not barred else lit)
+	var remaining := 1.0 - fill
+	if remaining > 0.98 and not barred:
+		draw_colored_polygon(shape, Color(0.0, 0.0, 0.0, 0.6))   # juste après usage : tout le losange (pas d'éventail fermé sur lui-même)
+	elif remaining > 0.02 and not barred:
+		var start := -PI * 0.5 + TAU * fill
+		var pts := PackedVector2Array([c])
+		var steps := maxi(int(40.0 * remaining), 3)
+		for i in steps + 1:
+			var dir := Vector2.from_angle(lerpf(start, -PI * 0.5 + TAU, float(i) / steps))
+			pts.append(c + dir * (r - 1.0) / (absf(dir.x) + absf(dir.y)))
+		draw_colored_polygon(pts, Color(0.0, 0.0, 0.0, 0.6))
+	var outline := PackedVector2Array(shape)
+	outline.append(shape[0])
+	draw_polyline(outline, Color(0.86, 0.9, 0.95, 0.35), 1.2, true)
+	if fill > 0.0 and fill < 1.0:
+		draw_polyline(_diamond_path(c, r, fill), accent, 2.5, true)
+	elif is_ready:
+		draw_polyline(outline, Color(accent, 0.85), 1.6, true)
+	if barred:
+		draw_line(c + Vector2(-r, r) * 0.5, c + Vector2(r, -r) * 0.5, Color(0.05, 0.05, 0.05, 0.9), 6.0, true)
+		draw_line(c + Vector2(-r, r) * 0.5, c + Vector2(r, -r) * 0.5, Color(1.0, 0.95, 0.9), 3.0, true)
+	if glow:
+		var w := 2.0 + 1.5 * (0.5 + 0.5 * sin(_t * 7.0))
+		var halo := PackedVector2Array([c + Vector2(0, -r - 3), c + Vector2(r + 3, 0), c + Vector2(0, r + 3), c + Vector2(-r - 3, 0), c + Vector2(0, -r - 3)])
+		draw_polyline(halo, Color(accent, 0.95), w, true)
+	if flash > 0.0:
+		draw_colored_polygon(shape, Color(1.0, 1.0, 1.0, 0.45 * flash))
+
+
+## Tour du losange depuis la pointe du haut, dans le sens horaire, sur la fraction `part`.
+static func _diamond_path(c: Vector2, r: float, part: float) -> PackedVector2Array:
+	var corners := [c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0), c + Vector2(0, -r)]
+	var pts := PackedVector2Array([corners[0]])
+	var left := clampf(part, 0.0, 1.0) * 4.0
+	for i in 4:
+		if left <= 0.0:
+			break
+		var t := minf(left, 1.0)
+		pts.append((corners[i] as Vector2).lerp(corners[i + 1], t))
+		left -= 1.0
+	return pts
 
 
 func _draw_glyph(c: Vector2, s: float, col: Color) -> void:

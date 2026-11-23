@@ -1244,3 +1244,15 @@ msgstr "Partie finie : vous êtes de retour au salon. Changez de héros si vous 
 
 msgid "hud.break.final_waiting"
 msgstr "Boss final : on attend {players} (forge, marchand ou offre)"
+
+msgid "options.ui_style"
+msgstr "Style d'interface"
+
+msgid "options.ui_style.celeste"
+msgstr "Nouveau"
+
+msgid "options.ui_style.classic"
+msgstr "Classique"
+
+msgid "hud.kills_caption"
+msgstr "Éliminations"
