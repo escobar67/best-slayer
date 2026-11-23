@@ -49,7 +49,7 @@ if os.environ.get("BS_CORPS_SEUL"): finir(); sys.exit(0)
 h.make_head()
 # Nuque : le cou de la tête est coupé derrière (neck_rz) et le cou du corps s'arrête à l'os de la tête, plus bas que la tête du
 # dessin. Un demi-anneau de peau ferme l'arrière du cou, sous les cheveux.
-h.collar(156, 108, (0.058, 0.060), (0.047, 0.052), (95, 95), list(skin * 0.82), piping=None, thick=0.004, zoff=0.040, flare=0.0, noise=0.0, name="nuque")
+h.collar(156, 108, (0.058, 0.060), (0.047, 0.052), (95, 95), list(skin * 0.82), piping=None, thick=0.004, zoff=0.040, flare=0.0, noise=0.0, name="nuque", K=32, R=7)
 if os.environ.get("BS_SANS_CHEVEUX"): finir(dict(materials={"tete": dict(albedo="tete.png", rough=0.5, spec=0.35, sss=0.12)})); sys.exit(0)
 # ---- cheveux : bruns, en mèches décoiffées (splash art) ; coque posée sur le crâne puis mèches
 import face_fb, hair_fb
@@ -58,25 +58,16 @@ h.hair_taper = 0.02
 h.hair_shell(LIGNE, dict(front=0.3, back=0.7, min=0.004, max=0.010, max_top=0.014), curl=0.005, curl_freq=(160, 260, 400), subdiv=2, mat="coque", mat_uv="proj", hair_gain=0.75,
              proj_rule="(lum < 0.34) & (sat > 0.12) & (sat < 0.62)")
 pal = hair_fb.palette_ref(h, n=8); print("teintes cheveux", [list((np.array(p) * 255).round()) for p in pal])
-cheveux = hair_fb.grow(h, dict(n=2400, overrun=0.03, seed=5, tone=1.0, whorl_gap=0.010, max_rise=0.015, hairline_eye=[(a, v[1]) for a, v in LIGNE],
+cheveux = hair_fb.grow(h, dict(n=1500, overrun=0.03, seed=5, tone=1.0, whorl_gap=0.010, max_rise=0.015, hairline_eye=[(a, v[1]) for a, v in LIGNE],
                                cols=pal, whorl=[0.0, 0.12, -0.05], sweep=[-0.6, -0.25, 0.0], max_z=0.062, face_top=0.045, gravity=0.22, away=1.1,
-                               length=(0.06, 0.15), width=0.014, step=0.005, noise=0.10, smooth=3.0, flick=0.02, layer_min=0.45, rise=2.0, vol_back=0.7, vol_front=0.45, vol_max=0.10, base_off=0.010,
+                               length=(0.06, 0.15), width=0.018, step=0.007, noise=0.10, smooth=3.0, flick=0.02, layer_min=0.45, rise=2.0, vol_back=0.7, vol_front=0.45, vol_max=0.10, base_off=0.010,
                                wisp=0.3, front_up=0.9, front_z=0.02, front_maxy=0.10, use_ref=True, ref_max_y=405, max_py_back=128))
 MATS = {"tete": dict(albedo="tete.png", rough=0.5, spec=0.35, sss=0.12), "meches": cheveux, "coque": {"albedo": "coque.png", "normal": "coque_n.png", "normal_strength": 0.8, "rough": 0.55, "spec": 0.35}}
 # ---- mains : peau nue (la droite tient l'épée, la gauche est détendue)
 _poing = {1: (18, 30, 30), 2: (62, 86, 58), 3: (64, 88, 60), 4: (66, 90, 60), 5: (68, 90, 62)}; _detendue = {1: (6, 10, 8), 2: (14, 22, 14), 3: (18, 26, 16), 4: (22, 30, 18), 5: (26, 32, 20)}
 h.make_hands({"r": _poing, "l": _detendue}, tiles={"main": "peau", "tip": "peau"}, hs=0.92)
 if os.environ.get("BS_SANS_PIECES"): finir(dict(materials=MATS)); sys.exit(0)
-# ---- bottes de cuir sombre
-import shoe_fb
-BOTTE = dict(len=0.31, heel_back=0.07, width=0.135, sole=0.036, drop=0.15, collar=0.20, spring=0.010, ivory=[0.17, 0.14, 0.13], sole_w=1.08)
-for sd, nm in (("r", "jambe_d"), ("l", "jambe_g")):
-    leg = [q for q in h.parts if q["name"] == nm][0]; c0 = leg["C"][-1]
-    shoe_fb.build(h, sd, "RightFoot" if sd == "r" else "LeftFoot", (c0[0], c0[2] + 0.004), "boot", BOTTE, name="botte")
-for k_ in ("botte_dessus", "botte_semelle"): MATS[k_] = {"albedo": k_ + ".png", "rough": 0.7, "spec": 0.25}
-# ---- épaulière de pierre (épaule gauche) : dalles taillées superposées, rigides sur la clavicule
+# ---- habits en relief, épaulière de pierre, cape en lambeaux, bottes : pieces_fantassin.py (dessinés bras baissés, sur le corps écrit)
+finir(dict(materials=MATS, garder=["Epee", "Lames"], remplacer=({"Epee": os.environ["BS_EPEE"]} if os.environ.get("BS_EPEE") else {})))
 import pieces_fantassin as pf
-JI = pf.joints(h)
-pf.epauliere(h, JI, MATS)
-pf.cape(h, JI, MATS)
-finir(dict(materials=MATS, garder=["Epee", "Lames"]))
+pf.habiller(sys.argv[1])

@@ -10,6 +10,10 @@ bpy.ops.import_scene.gltf(filepath=SRC_GLB)
 arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')      # le squelette garde le nom qu'il a dans le GLB du jeu : les animations le retrouvent par ce nom
 GARDES = [o for o in bpy.data.objects if o.type == 'MESH' and o.name in man.get("garder", [])]      # pièces du GLB du jeu à conserver telles quelles (Fantassin : épée dans la main, lames du dos)
 for o in [o for o in bpy.data.objects if o.type == 'MESH' and o not in GARDES]: bpy.data.objects.remove(o, do_unlink=True)
+for nom, chemin in man.get("remplacer", {}).items():      # pièce gardée dont le maillage vient d'un autre GLB (Fantassin : l'épée du jeu, wpn_epee_fantassin.glb), même attache
+    avant = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=chemin); neufs = [o for o in bpy.data.objects if o not in avant]
+    src = next(o for o in neufs if o.type == 'MESH'); cible = next(o for o in GARDES if o.name == nom); cible.data = src.data; cible.data.name = nom
+    for o in neufs: bpy.data.objects.remove(o, do_unlink=True)
 _utiles = {id(o.data) for o in GARDES} | {id(m) for o in GARDES for m in o.data.materials if m} | {id(n.image) for o in GARDES for m in o.data.materials if m and m.use_nodes for n in m.node_tree.nodes if getattr(n, "image", None)}
 for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.images):      # matériaux de l'ancien modèle : sinon les nouveaux s'appellent « atlas.001 »
     for d in list(coll):
