@@ -11,6 +11,18 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 nuit, suite (Claude, même conversation, même branche, PR #83) : **épée affinée et rallonge d'énergie**
+  (demandes de Juan David : « l'épée un peu plus fine », « le rendu est-il bien quand on augmente la portée ? »).
+  **Constat** (capture `tools/qa/capture_rallonge.gd` avant modification) : la rallonge sortait du milieu du biseau,
+  pas de la pointe, avec un éclat blanc large à sa base. **Fait** : lame et garde affinées de 20 % (`FIN` dans
+  `epee_fantassin.py` : 17 cm de large au lieu de 21, épaisseur 16 mm) ; `player.gd` : la rallonge part du milieu
+  de la lame et penche jusqu'à l'axe de la pointe d'acier (`_blade_middle_x`, uniform `lean` de
+  `energy_blade.gdshader` ; rien ne change pour une lame symétrique) ; GDD `heros-et-competences.md` mis à jour.
+  **Vérifié** : import sans erreur ; captures à +35 % et +90 % (maximum) dans
+  `production/qa/evidence/fantassin-v13-epee-rallonge-2026-11-23.jpg` ; suite GdUnit4 : 1916 réussis, et le test de
+  durée `test_full_profile_save_under_50ms` a échoué pendant qu'une capture tournait sur la même machine, puis
+  réussi relancé seul avec les deux tests que son échec avait fait sauter. **Reste** : à +90 % la rallonge est une
+  aiguille de 1,1 m, plus longue que la lame elle-même ; à juger en jeu.
 - 2026-11-23 nuit (Claude, même conversation, même branche, PR #83) : **Fantassin v12**, retour de Juan David sur la v11
   (« un vrai problème avec sa main gauche : énorme, amorphe » ; il avait raison, mes gros plans de cette main étaient
   mal cadrés et je ne l'avais pas regardée). **Causes** : main fermée en demi-poing (une boule), d'une seule couleur

@@ -298,7 +298,8 @@ stat `sword_reach_mult`) ajoute une lame de lumière au bout de l'épée, d'auta
 Depuis le 2026-11-14 (retour de Juan David : « une sorte de flèche », « différence d'épaisseur ») : c'est une lumière
 fine qui prolonge la silhouette de la lame. Elle part là où la pointe d'acier commence à s'effiler, avec la largeur et
 l'épaisseur de la lame à cet endroit, et s'effile jusqu'au nouveau bout (`weapon.extension_from`,
-`extension_width_ratio`, `assets/shaders/energy_blade.gdshader`).
+`extension_width_ratio`, `assets/shaders/energy_blade.gdshader`). Depuis le 2026-11-23 (épée du splash art, pointe en
+biseau) : la rallonge part du milieu de la lame et penche jusqu'à finir dans l'axe de la pointe d'acier (`lean`).
 Présentation seulement : la portée de jeu reste `attack.range` × `sword_reach_mult`.
 
 Les maquettes GLB articulées servent aux essais de jeu. Les valeurs initiales sont dans `assets/data/heroes/`.

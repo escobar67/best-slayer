@@ -155,7 +155,7 @@ python3 assembler.py <dossier> assets/models/characters/chr_fantassin_anim.glb <
 - **Épaulière** : toit de neuf dalles de pierre sur `LeftShoulder`, bord intérieur à 6 cm du cou, faîte sous le menton,
   joints lumineux. **Cape** : poncho drapé sur le bras gauche (2 cm et plus du corps), plis, ourlet en lambeaux ; elle
   suit le buste, et le bras là où elle le touche. **Bottes** : semelle crantée, bout renforcé, tige, revers, sangles.
-- **Épée** (`epee_fantassin.py`) : celle du splash art, à sa taille réelle (`weapon.scale` = [1, 1, 1]). `remplacer` dans
+- **Épée** (`epee_fantassin.py`) : celle du splash art, affinée de 20 % à la demande (`FIN`), longueur réelle (`weapon.scale` = [1, 1, 1]). `remplacer` dans
   `pieces.json` la met dans la main du modèle ; les lames du dos (`Lames`) restent celles du GLB du jeu (`garder`).
 - **Teintes** : pierre, cape et laiton sont plus sombres que sur le dessin. Le rendu du jeu (contour, lumière de bord,
   lumière bleue de l'arène) les éclaircit : une pierre claire sortait blanche, une cape bleu-vert sortait bleu vif.

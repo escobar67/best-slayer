@@ -1,4 +1,4 @@
-"""Épée du Fantassin d'après le splash art `design/art/f4-le-deserteur-v3-corruption.png` : large lame taillée, pierre grise
+"""Épée du Fantassin d'après le splash art `design/art/f4-le-deserteur-v3-corruption.png` : lame taillée (affinée de 20 %, voir FIN), pierre grise
 près de la garde puis cristal bleu-vert veiné de turquoise, pointe en biseau, garde de laiton à blocs, poignée bandée.
 
     python3 epee_fantassin.py <sortie.glb>      # assets/models/weapons/wpn_epee_fantassin.glb
@@ -13,7 +13,8 @@ from PIL import Image
 TW, TH = 512, 1024
 LAME = dict(u=(0.02, 0.50), v=(0.02, 0.98), x=(-0.125, 0.125), z=(0.03, 1.09))
 TUILE = dict(laiton=(0.56, 0.04, 0.76, 0.34), fer=(0.78, 0.04, 0.98, 0.34), cuir=(0.56, 0.40, 0.98, 0.70))
-ZS = np.array([0.05, 0.20, 0.38, 0.56, 0.72, 0.86, 0.96, 1.03, 1.07]); XL = np.array([-0.074, -0.092, -0.102, -0.105, -0.102, -0.092, -0.078, -0.064, -0.054]); XR = np.array([0.074, 0.092, 0.105, 0.106, 0.098, 0.070, 0.028, -0.022, -0.050])
+FIN = 0.80      # lame et garde affinées de 20 % par rapport au splash art (demande de Juan David, 2026-11-23) : 17 cm de large au lieu de 21
+ZS = np.array([0.05, 0.20, 0.38, 0.56, 0.72, 0.86, 0.96, 1.03, 1.07]); XL = np.array([-0.074, -0.092, -0.102, -0.105, -0.102, -0.092, -0.078, -0.064, -0.054]); XR = np.array([0.074, 0.092, 0.105, 0.106, 0.098, 0.070, 0.028, -0.022, -0.050]); XL = XL * FIN; XR = XR * FIN
 def uv_lame(x, z): return np.stack([LAME["u"][0] + (x - LAME["x"][0]) / (LAME["x"][1] - LAME["x"][0]) * (LAME["u"][1] - LAME["u"][0]), LAME["v"][0] + (z - LAME["z"][0]) / (LAME["z"][1] - LAME["z"][0]) * (LAME["v"][1] - LAME["v"][0])], -1)
 
 
@@ -39,7 +40,7 @@ class Maillage:
         m = len(zs); F = [[r * n + k, r * n + (k + 1) % n, (r + 1) * n + (k + 1) % n, (r + 1) * n + k] for r in range(m - 1) for k in range(n)]; self.ajoute(V, F, UV)
 
 
-def lame(M, ep=0.019, rng=None):
+def lame(M, ep=0.016, rng=None):
     """Lame à facettes : tranchants (épaisseur nulle), biseaux, méplat avec une arête centrale irrégulière."""
     # Une rangée de sommets tous les 3 cm : `player.gd` (_blade_section) mesure la largeur de la lame sur les sommets d'une
     # tranche de ± 2 % de la longueur ; avec les seuls points du contour il n'en trouvait aucun et prenait sa valeur de repli.
@@ -55,9 +56,9 @@ def lame(M, ep=0.019, rng=None):
 def construire():
     M = Maillage(); lame(M)
     # garde : barre de fer, blocs de laiton aux bouts, collier de laiton qui pince la lame (languettes sur les deux faces)
-    M.boite((0, 0, 0.022), (0.108, 0.021, 0.024), "fer", 0.005)
-    for sx in (-1, 1): M.boite((sx * 0.110, 0, 0.022), (0.028, 0.030, 0.032), "laiton", 0.006)
-    M.boite((0, 0, 0.030), (0.062, 0.030, 0.036), "laiton", 0.006); M.boite((0.0, 0, 0.105), (0.040, 0.026, 0.050), "laiton", 0.005); M.boite((-0.045, 0, 0.085), (0.020, 0.0245, 0.030), "laiton", 0.004)
+    M.boite((0, 0, 0.022), (0.108 * FIN, 0.020, 0.022), "fer", 0.005)
+    for sx in (-1, 1): M.boite((sx * 0.110 * FIN, 0, 0.022), (0.025, 0.027, 0.029), "laiton", 0.006)
+    M.boite((0, 0, 0.030), (0.062 * FIN, 0.027, 0.034), "laiton", 0.006); M.boite((0.0, 0, 0.100), (0.040 * FIN, 0.023, 0.046), "laiton", 0.005); M.boite((-0.045 * FIN, 0, 0.082), (0.020 * FIN, 0.0215, 0.028), "laiton", 0.004)
     # poignée bandée, viroles et pommeau carré
     M.tube(-0.262, -0.004, 0.0195, 0.0165, "cuir", anneaux=[(-0.235, 0.10), (-0.19, 0.08), (-0.145, 0.10), (-0.10, 0.08), (-0.055, 0.10)])
     M.boite((0, 0, -0.014), (0.028, 0.024, 0.012), "laiton", 0.004); M.boite((0, 0, -0.262), (0.027, 0.023, 0.010), "laiton", 0.004); M.boite((0, 0, -0.288), (0.022, 0.020, 0.018), "fer", 0.005); M.boite((0.012, 0, -0.288), (0.016, 0.0225, 0.012), "laiton", 0.003)
@@ -78,7 +79,7 @@ def textures(dossier):
     ta = np.clip(br(16) - 0.9, 0, 1); col_p = col_p * (1 - 0.75 * ta[..., None]) + np.array([0.36, 0.19, 0.10]) * 0.75 * ta[..., None]
     piq = np.clip(ndi.gaussian_filter((rng.uniform(size=(TH, TW)) > 0.997).astype(float), 1.5) * 20, 0, 0.8); col_p *= (1 - piq[..., None])
     for cx_, cz_ in ((-0.05, 0.19), (0.05, 0.19), (-0.055, 0.30), (0.06, 0.31), (0.0, 0.25)):      # rivets
-        d = np.hypot(x - cx_, z - cz_); m = np.clip(1.6 - d / 0.004, 0, 1); col_p = col_p * (1 - m[..., None]) + np.array([0.22, 0.17, 0.13]) * m[..., None]; haut += m * 2
+        d = np.hypot(x - cx_ * FIN, z - cz_); m = np.clip(1.6 - d / 0.004, 0, 1); col_p = col_p * (1 - m[..., None]) + np.array([0.22, 0.17, 0.13]) * m[..., None]; haut += m * 2
     fac = np.round(br(20) * 1.6) / 1.6; col_c = np.array([0.030, 0.150, 0.185]) * (1 + 0.30 * fac + 0.10 * br(3))[..., None] + np.array([0.02, 0.10, 0.11]) * np.clip(1 - bord / 0.03, 0, 1)[..., None]
     col = np.where(pierre[..., None], col_p, col_c) * (0.82 + 0.18 * np.clip(bord / 0.03, 0, 1))[..., None]
     # veines turquoise : un tronc qui part de la cassure vers la pointe, des branches, quelques fêlures dans la pierre
@@ -92,7 +93,7 @@ def textures(dossier):
             pts.append(to_px(X, Z))
             if rng.uniform() < branche and ep > 1: veine(X, Z, cap + rng.choice([-1, 1]) * rng.uniform(0.7, 1.2), int(rng.integers(2, 5)), ep - 1, pas * 0.8, 0.0)
         cv2.polylines(tr, [np.array(pts, np.int32)], False, 255, ep, cv2.LINE_AA)
-    veine(0.01, 0.43, 0.0, 30, 3, pas=0.04); veine(-0.05, 0.42, 0.2, 9, 2); veine(0.06, 0.44, -0.3, 8, 2); veine(-0.02, 0.33, 2.6, 4, 1, branche=0.0); veine(0.04, 0.36, 3.4, 3, 1, branche=0.0)
+    veine(0.01 * FIN, 0.43, 0.0, 30, 3, pas=0.04); veine(-0.05 * FIN, 0.42, 0.2, 9, 2); veine(0.06 * FIN, 0.44, -0.3, 8, 2); veine(-0.02 * FIN, 0.33, 2.6, 4, 1, branche=0.0); veine(0.04 * FIN, 0.36, 3.4, 3, 1, branche=0.0)
     trait = ndi.gaussian_filter(tr / 255.0, 0.9) * dans; halo = ndi.gaussian_filter(tr / 255.0, 6) * 1.8 * dans; cass = np.exp(-((z - zb) / 0.006) ** 2) * dans * 0.8
     lueur = np.clip(trait + cass, 0, 1); col = col * (1 - np.clip(halo, 0, 0.4)[..., None]) + CY * np.clip(halo * 0.45 + lueur, 0, 1)[..., None] * 0.9
     img[dans] = col[dans]; emi[dans] = (np.clip(lueur + halo * 0.22, 0, 1)[..., None] * CY)[dans]; haut += np.where(pierre, g * 5 - piq, fac * 0.8) - trait * 2
