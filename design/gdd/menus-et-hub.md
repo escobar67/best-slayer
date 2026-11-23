@@ -53,7 +53,7 @@ pousse la porte de l'arène. Pas de menus empilés : on se promène.
 1c. **Base d'écran et taille de l'interface** *(2026-11-12, demande du créateur)* : l'interface est conçue sur une base
    **1920×1080** (avant : 1152×648, valeur par défaut de Godot, d'où des boutons énormes en plein écran), la fenêtre
    s'ouvre en 1600×900. Le réglage « Taille de l'interface » (Options > Jeu, 90 à 160 %, défaut 125 %, ADR-0014)
-   agrandit ou réduit tout le 2D. Caméra de jeu plus reculée (6,2 m, `hero_controller.json` > `camera`) et champ de
+   agrandit ou réduit tout le 2D. Caméra de jeu plus reculée (6,2 m, rapprochée à 3,9 m à l'épaule le 2026-11-23, `hero_controller.json` > `camera`) et champ de
    vision appliqué depuis Options > Vidéo (80° par défaut ; un ancien réglage resté à 75° passe à 80°).
 1d. **Plein écran Full HD** *(2026-11-15, demande du créateur pour les testeurs)* : le jeu démarre **en plein écran**
    (Options > Vidéo > Mode d'affichage : Fenêtré / Plein écran / Plein écran fenêtré ; un ancien réglage resté en

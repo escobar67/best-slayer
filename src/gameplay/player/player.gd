@@ -100,7 +100,8 @@ const KNOCKBACK_DECEL := 30.0
 
 @export_group("Caméra")
 @export var mouse_sensitivity := 0.0025
-@export var start_pitch_deg := -15.0
+## Tangage de départ si une scène l'impose ; sinon hero_controller.json > camera.pitch_deg (NAN = données).
+@export var start_pitch_deg := NAN
 @export var pitch_min_deg := -60.0
 @export var pitch_max_deg := 35.0
 @export var shake_strength := 0.35
@@ -349,7 +350,9 @@ func _ready() -> void:
 	if hub_mode:
 		ult_charge = ult_max()
 	spring_arm.add_excluded_object(get_rid())
-	spring_arm.rotation.x = deg_to_rad(start_pitch_deg)
+	var cam_cfg: Dictionary = GameData.get_domain("hero_controller").get("camera", {})
+	var pitch := start_pitch_deg if not is_nan(start_pitch_deg) else float(cam_cfg.get("pitch_deg", -10.0))
+	spring_arm.rotation.x = deg_to_rad(clampf(pitch, pitch_min_deg, pitch_max_deg))
 	_apply_camera_settings()
 	var settings := get_node_or_null("/root/Settings")
 	if settings != null:
@@ -484,6 +487,11 @@ func special_count(special: String) -> int:
 var camera_extra_distance := 0.0
 var camera_pitch_offset := 0.0
 var _camera_distance := -1.0
+## Vue à l'épaule (2026-11-23) : part du décalage voulu, de 1 (à l'épaule) à 0 (héros centré, mêlée).
+var camera_shoulder_scale := 1.0
+var _shoulder_offset := 0.0
+var _shoulder_margin := 0.3
+var _shoulder_k := 6.0
 
 
 ## Caméra : distance et hauteur depuis hero_controller.json > camera, champ de vision depuis Options > Vidéo.
@@ -492,6 +500,9 @@ func _apply_camera_settings() -> void:
 	_camera_distance = float(cam_cfg.get("distance", spring_arm.spring_length))
 	spring_arm.spring_length = _camera_distance + camera_extra_distance
 	pivot.position.y = float(cam_cfg.get("pivot_height", pivot.position.y))
+	_shoulder_offset = float(cam_cfg.get("shoulder_offset", 0.0))
+	_shoulder_margin = float(cam_cfg.get("shoulder_wall_margin", 0.3))
+	_shoulder_k = float(cam_cfg.get("shoulder_k", 6.0))
 	var settings := get_node_or_null("/root/Settings")
 	_base_fov = float(settings.video.get("fov", camera.fov)) if settings != null else camera.fov
 	camera.fov = _base_fov
@@ -2396,6 +2407,7 @@ func _update_body_rotation(delta: float, input_dir: Vector3) -> void:
 
 
 func _update_camera(delta: float) -> void:
+	_update_shoulder(delta)
 	var target_fov := _base_fov + (dash_fov_kick if is_dashing else 0.0)
 	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-12.0 * delta))
 	_shake = maxf(_shake - delta * 2.5, 0.0)
@@ -2403,6 +2415,35 @@ func _update_camera(delta: float) -> void:
 	var cr := Rng.cosmetic()
 	camera.h_offset = cr.randf_range(-1.0, 1.0) * s
 	camera.v_offset = cr.randf_range(-1.0, 1.0) * s
+
+
+## Décalage d'épaule voulu (m) : `offset × part` (part bornée à [0, 1]), réduit pour garder `margin` m devant un
+## obstacle à `free_distance` m à droite du héros (INF = rien). Jamais négatif. Pure.
+## Exemple : `shoulder_target(0.75, 1.0, 0.6, 0.3)` → 0,3.
+static func shoulder_target(offset: float, part: float, free_distance: float, margin: float) -> float:
+	var want := offset * clampf(part, 0.0, 1.0)
+	if want <= 0.0:
+		return 0.0
+	return clampf(minf(want, free_distance - margin), 0.0, want)
+
+
+## Vue à l'épaule : glisse le bras de caméra à droite du pivot (le héros passe à gauche de l'écran). Un rayon depuis le
+## pivot vers la droite réduit le décalage devant un mur, pour que la caméra ne le traverse pas. Affichage seulement.
+func _update_shoulder(delta: float) -> void:
+	var free := INF
+	var want := _shoulder_offset * clampf(camera_shoulder_scale, 0.0, 1.0)
+	if want > 0.0 and is_inside_tree():
+		var from := pivot.global_position
+		var q := PhysicsRayQueryParameters3D.create(from, from + pivot.global_basis.x * (want + _shoulder_margin),
+			spring_arm.collision_mask, [get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			free = from.distance_to(hit["position"])
+	var target := shoulder_target(_shoulder_offset, camera_shoulder_scale, free, _shoulder_margin)
+	# Devant un mur on rentre tout de suite ; sinon glissement doux
+	var x := target if target < spring_arm.position.x else \
+		lerpf(spring_arm.position.x, target, 1.0 - exp(-_shoulder_k * delta))
+	spring_arm.position.x = x
 
 
 func add_shake(amount: float) -> void:
