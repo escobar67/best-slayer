@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 nuit, fusion (Claude, conversation « remodélisation du Fantassin ») : PR #83 fusionnée dans `main` sur
+  demande de Juan David (« fusionne tout ce qui a été fait »). `main` fusionné dans la branche juste avant (#84 barres
+  de vie, #85 code couleur). `data_version` **46** : #84 et la branche avaient pris 44 chacun de leur côté, #85 a pris
+  45 ; le changement de `weapon.scale` du Fantassin prend donc le numéro suivant. Suite GdUnit4 sur l'état fusionné :
+  1933 / 1933.
 - 2026-11-23 (Claude, branche `claude/2026-11-23-code-couleur`, PR #85) : **chantier 2 « code couleur »**.
   **Flash des ennemis touchés** dans leur couleur d'attaque éclaircie de 35 % (`feedback.json > rim.hit_tint`) au lieu
   du blanc qui délavait le rouge des Faucheurs ; pulsation raccourcie (`hit_time_mult` 0,8) pour retomber entre deux
