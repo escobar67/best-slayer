@@ -51,7 +51,9 @@ ultime presque plein.
    - *Bas droite* : réapparitions restantes (solo, ex. ♥ ×2).
 2. **Le centre reste libre** : seul le réticule discret, les bannières (2 s) et les messages d'alerte y apparaissent.
 3. **Barres au-dessus des ennemis** (existe) : visibles seulement quand l'ennemi a été touché ou est Élite ; affixe d'Élite
-   au-dessus ; marques de Rouille du Fantassin sous la barre.
+   au-dessus ; marques de Rouille du Fantassin sous la barre. Leur largeur à l'écran suit la perspective mais reste entre
+   58 et 104 px pour un écran de 1080 px de haut (×1,3 pour un Élite) : un ennemi au premier plan ne couvre plus la mêlée
+   et un ennemi lointain garde une barre lisible (2026-11-23).
 4. **Tableau de bord (Tab, maintenu)** : objets possédés avec rareté et nombre d'exemplaires (remplace la liste texte
    actuelle), stats finales du héros, graine de la partie. En solo, le jeu continue (pas de pause).
 5. **Alertes** : vie < 30 % → bord de l'écran rouge qui pulse ; recharge prête → petit flash de l'icône (une fois).
@@ -110,6 +112,7 @@ l'icône pleine et barrée tant qu'elle n'est pas revenue.
 | Fonte de la vie perdue | 0,4 s | 0,2 – 0,8 |
 | Taille / opacité du HUD | 100 % / 100 % | 75 – 125 / 50 – 100 |
 | Affichage des barres ennemies | après coup ou Élite | toujours / après coup |
+| Largeur des barres ennemies à l'écran (`feedback.json` > `hero_readability.bar_size`) | 58 – 104 px à 1080p, Élite ×1,3 | min 40 – 80, max 80 – 160 (plus grand : barre qui couvre la mêlée ; plus petit : illisible de loin) |
 | Verrou des écrans de fin (`hud.json` > `end_screen_lock`, `_quiet`, `_max`) | 0,8 s / 0,35 s / 2,5 s | 0,3 – 1,5 / 0,2 – 0,6 / 1,5 – 4 (plus court : relances accidentelles ; plus long : attente ressentie) |
 
 ## Visual/Audio Requirements
