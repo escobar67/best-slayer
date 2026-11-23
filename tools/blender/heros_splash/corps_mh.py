@@ -57,7 +57,7 @@ def etendue(t, r, grille, bande):
 class Carte:
     """r' = A(t) r + B(t) : envoie l'étendue du corps sur celle du dessin le long de t, sur la zone `valide` ; au-delà,
     la valeur du bord se prolonge (le corps garde ses proportions, à l'échelle du bord)."""
-    def __init__(self, t_m, r_m, t_c, r_c, valide, pas=0.004, bande=0.010, bornes=(0.6, 3.2), lissage=3.0, nom="", relief=0.0):
+    def __init__(self, t_m, r_m, t_c, r_c, valide, pas=0.004, bande=0.010, bornes=(0.6, 3.2), lissage=3.0, nom="", relief=0.0, plafond=None):
         g = np.arange(valide[0], valide[1] + pas, pas); ml, mh = etendue(t_m, r_m, g, bande * 1.4); cl, ch = etendue(t_c, r_c, g, bande)
         ok = ~np.isnan(ml) & ~np.isnan(cl)
         assert ok.sum() >= 3, "habillage %s : le corps et le dessin ne se recouvrent pas sur la zone %s" % (nom, valide)
@@ -65,10 +65,11 @@ class Carte:
         ml, mh, cl, ch = f(ml), f(mh), f(cl), f(ch)
         self.g = g; self.A = np.clip((ch - cl) / np.maximum(mh - ml, 1e-4), *bornes); self.B = (cl + ch) / 2 - self.A * (ml + mh) / 2
 
-        self.centre = (ml + mh) / 2
+        self.centre = (ml + mh) / 2; self.etendue_corps = mh - ml
         # relief (m) : la forme ne suit le gabarit que dans ses grandes lignes (rapport lissé sur cette longueur) ; les
         # muscles, le coude, le genou restent ceux du corps. Sans cela un membre prend le profil du gabarit : un tube.
         self.Ag = np.clip(ndi.gaussian_filter1d(self.A, relief / pas, mode="nearest"), *bornes) if relief else self.A
+        if plafond: self.Ag = np.minimum(self.Ag, plafond / np.maximum(self.etendue_corps, 1e-4))      # une manche qui pend bras en croix n'est pas l'épaisseur du bras
 
     def __call__(self, t, r): return np.interp(t, self.g, self.A) * r + np.interp(t, self.g, self.B)
 
@@ -76,12 +77,16 @@ class Carte:
         """Même largeur que le dessin, mais centrée sur le corps (donc sur les os) : le dessin n'est jamais symétrique."""
         c = np.interp(t, self.g, self.centre); return c + np.interp(t, self.g, self.Ag) * (r - c)
 
-    def profondeur(self, t_m, z_m, k=1.0, bande=0.014):
+    def profondeur(self, t_m, z_m, k=1.0, bande=0.014, rond=False):
         """Carte d'épaisseur déduite de celle-ci : même facteur (pondéré par k) autour du milieu du corps. L'épaisseur
         du gabarit n'est pas une mesure (le dessin n'a pas de vue de profil exploitable) : on garde celle du corps."""
         c = object.__new__(Carte); lo, hi = etendue(t_m, z_m, self.g, bande); ok = ~np.isnan(lo)
         mid = ndi.gaussian_filter1d(np.interp(self.g, self.g[ok], ((lo + hi) / 2)[ok]), 3.0, mode="nearest")
-        c.g = self.g; c.A = 1 + k * (self.Ag - 1); c.Ag = c.A; c.B = (1 - c.A) * mid; c.centre = mid; return c
+        c.g = self.g; c.A = 1 + k * (self.Ag - 1)
+        if rond:      # section ronde : l'épaisseur prend la hauteur habillée. Un avant-bras, bras en croix, montre son petit côté de face ;
+            ep = ndi.gaussian_filter1d(np.interp(self.g, self.g[ok], (hi - lo)[ok]), 3.0, mode="nearest")      # lui donner le même facteur dans l'épaisseur l'élargissait de moitié
+            c.A = np.clip(self.Ag * self.etendue_corps / np.maximum(ep, 1e-4), np.minimum(0.85, self.Ag), np.maximum(self.Ag, 1.0))
+        c.Ag = c.A; c.B = (1 - c.A) * mid; c.centre = mid; return c
 
     def pour(self, tex): return self.__call__ if tex else self.geo
 
@@ -174,7 +179,7 @@ def build(h, opts=None):
     o = dict(cibles=None, cou=0.5, cou_retrait=0.92, poignet=0.5, cheville=0.5, bras_depuis=None, articulations={}, taille=4096, subdiv=1,
              fn_poids=None, depart_bras=0.012, bornes_tronc=(0.75, 1.6), bornes_membres=(0.6, 3.2), entrejambe=0.07, epaule_max=1.6, bas_tronc=None,
              aisselle=0.11, torsion=0.0, liaison=os.environ.get("BS_LIAISON", "naturelle"), bornes_jambes=None, jambes_sur=None, deroule=0.7, k_tronc=0.6, k_bras=1.0, k_jambes=1.0, reperes={},
-             relief_bras=0.0, relief_jambes=0.0, bras_dessin=False, jambes_dessin=False, jambes_miroir=None, fondu_main=None, ligne_epaule=False)
+             relief_bras=0.0, relief_jambes=0.0, bras_dessin=False, jambes_dessin=False, jambes_miroir=None, fondu_main=None, ligne_epaule=False, teinte_jambes=None, bras_max=0.17, bras_rond=False, bras_plafond=None, gants=None)
     o.update(opts or {})
     cibles = o["cibles"] or {k: v for k, v in h.c["head"]["targets"].items() if not k.startswith("head-")}
     mh = ah.charger_mh(cibles); names = mh["names"]; n = len(mh["V"])
@@ -230,7 +235,7 @@ def build(h, opts=None):
         if "ua" + cote not in seg or nom not in part: continue
         Cm = nuage([nom]); m = (w_de(("ua", "la")) > 0.5) & (sg * PT0[:, 0] > 0)
         if o["bras_dessin"]:                                                          # épaisseur lue sur le dessin lui-même, le gabarit ne sert qu'à le trouver
-            Cd = contour_dessin(h, nuage([nom], brut=True))
+            Cd = contour_dessin(h, nuage([nom], brut=True), maxi=o["bras_max"])
             if Cd is not None: Cm = Cd; Cm[:, 1] = phi_inv(Cm[:, 1])
         # le long du bras aussi le dessin a ses proportions (un bras dessiné plus long que l'autre) : épaule, coude, poignet
         G = "Left" if cote == "L" else "Right"; gk = [abs(J[G + b][0]) for b in ("Arm", "ForeArm", "Hand")]
@@ -240,9 +245,9 @@ def build(h, opts=None):
         Cm[:, 0] = sg * psi_inv(sg * Cm[:, 0])
         x0 = sg * h.X(bd[cote]) if cote in bd else np.abs(Ct[haut, 0]).max() + o["depart_bras"]; x1 = sg * seg["la" + cote]["Tt"][0]
         x0 = min(x0, x1 - 0.10)
-        Ay = Carte(sg * PT0[m, 0], PT0[m, 1], sg * Cm[:, 0], Cm[:, 1], (x0, x1), bornes=o["bornes_membres"], nom=nom, relief=o["relief_bras"])
-        Az = Ay.profondeur(sg * PT0[m, 0], PT0[m, 2], o["k_bras"])
-        print("  %s : lu de X=%.2f à %.2f m | hauteur %s" % (nom, x0, x1, Ay.res()))
+        Ay = Carte(sg * PT0[m, 0], PT0[m, 1], sg * Cm[:, 0], Cm[:, 1], (x0, x1), bornes=o["bornes_membres"], nom=nom, relief=o["relief_bras"], plafond=o["bras_plafond"])
+        Az = Ay.profondeur(sg * PT0[m, 0], PT0[m, 2], o["k_bras"], rond=o["bras_rond"])
+        print("  %s : lu de X=%.2f à %.2f m | hauteur %s | épaisseur %s" % (nom, x0, x1, Ay.res(), Az.res()))
         def f(q, tex, sg=sg, Ay=Ay, Az=Az, psi=psi):
             out = q.copy(); out[:, 1] = Ay.pour(tex)(sg * q[:, 0], q[:, 1]); out[:, 2] = Az(sg * q[:, 0], q[:, 2])
             if tex: out[:, 0] = sg * psi(sg * q[:, 0])
@@ -349,19 +354,26 @@ def build(h, opts=None):
     tl = {}; x = marge
     for nm in h.tiles: tl[nm] = (x, T - bas + 16); x += 72
     h.tile_uv = {nm: ((tx + 32) / T, 1 - (ty + 32) / T) for nm, (tx, ty) in tl.items()}
-    wm = w_main[used].copy()
+    wm = w_main[used].copy(); wj = w_jamb[used].copy(); wb_ = w_bras[used].copy()
     for _ in range(int(o["subdiv"])):
-        Sd, F2 = catmull_clark(Fq, len(V)); V = Sd @ V; VBv = Sd @ VBv; VX = Sd @ VX; Wg = Sd @ Wg; wm = Sd @ wm; UVc = subdiv_uv(UVc); Fq = F2
+        Sd, F2 = catmull_clark(Fq, len(V)); V = Sd @ V; VBv = Sd @ VBv; VX = Sd @ VX; Wg = Sd @ Wg; wm = Sd @ wm; wj = Sd @ wj; wb_ = Sd @ wb_; UVc = subdiv_uv(UVc); Fq = F2
     tris = np.concatenate([Fq[:, [0, 1, 2]], Fq[:, [0, 2, 3]]]); tuv = np.concatenate([UVc[:, [0, 1, 2]], UVc[:, [0, 2, 3]]])
     N = normales(V, tris)
     Lk = deroule(h, VX, np.asarray(Wg), o["deroule"])
-    pos, nrm, fait, lk = raster(VX, N, tris, tuv, T, np.c_[Lk, wm])
+    pos, nrm, fait, lk = raster(VX, N, tris, tuv, T, np.c_[Lk, wm, wj, wb_])
     fxp, fyp = h.front_px(lk[..., 0], lk[..., 1]); bxp, byp = h.back_px(lk[..., 2], lk[..., 3])
     wf = np.maximum(nrm[..., 2], 0) ** 1.5 + 0.03; wb = np.maximum(-nrm[..., 2], 0) ** 1.5 + 0.03
     atlas = (wf[..., None] * h.front_tex(fxp, fyp) + wb[..., None] * samp(h.Ac, bxp, byp)) / (wf + wb)[..., None]
     if h.c.get("no_skin"): atlas = sans_peau(h, atlas, pos)
     if o["fondu_main"]:                                                               # la main est d'une seule teinte : l'avant-bras y arrive en fondu, sans marche de couleur au poignet
         teinte = h.tiles[o["fondu_main"]].reshape(-1, 3).mean(0); kf = sstep((lk[..., 4] - 0.15) / 0.55)[..., None]; atlas = atlas * (1 - kf) + teinte * kf
+    if o["teinte_jambes"]:      # jambes cachées sur le dessin (robe, cape) : la projection y peignait le tissu. Teinte unie : haut au-dessus du genou, bas en dessous
+        tj = o["teinte_jambes"]; col = lambda c: (h.tiles[c].reshape(-1, 3).mean(0) if isinstance(c, str) else np.array(c, np.float32))
+        kg = sstep((pos[..., 1] - (tj["genou"] - 0.03)) / 0.06)[..., None]; teinte = col(tj["bas"]) * (1 - kg) + col(tj["haut"]) * kg
+        kj = sstep((lk[..., 5] - 0.35) / 0.3)[..., None]; atlas = atlas * (1 - kj) + teinte * kj
+    for cote, (px0, teinte) in (o["gants"] or {}).items():      # gant long : de px0 (px de planche) jusqu'à la main, l'avant-bras prend la teinte du gant
+        sg = 1.0 if cote == "L" else -1.0; col = h.tiles[teinte].reshape(-1, 3).mean(0) if isinstance(teinte, str) else np.array(teinte, np.float32)
+        kg = (sstep((sg * pos[..., 0] - abs(h.X(px0))) / 0.012) * sstep((lk[..., 6] - 0.4) / 0.2))[..., None]; atlas = atlas * (1 - kg) + col * kg
     atlas = atlas * h.c.get("body_gain", 1.0)
     for nm, (tx, ty) in tl.items(): atlas[ty:ty + 64, tx:tx + 64] = h.tiles[nm]
     save(atlas, h.out + "/atlas.png"); save(glow_map(atlas) * h.c.get("glow", 1.0), h.out + "/atlas_emission.png")
@@ -378,7 +390,7 @@ def build(h, opts=None):
     return h.corps
 
 
-def contour_dessin(h, Cm, axe=0, pas=0.004, fin=0.0015, retrait=0.0025, garde=None):
+def contour_dessin(h, Cm, axe=0, pas=0.004, fin=0.0015, retrait=0.0025, garde=None, maxi=None):
     """Contour d'un membre relevé sur le dessin de face. axe=0 : membre horizontal (bras en croix), une bande par colonne ;
     axe=1 : membre vertical (jambe), une bande par rangée. Pour chaque tranche, la bande de personnage qui contient le
     gabarit. garde=(mini, maxi) : hors de ces rapports de largeur avec le gabarit (lame, pan de tissu collé au membre), la
@@ -401,6 +413,7 @@ def contour_dessin(h, Cm, axe=0, pas=0.004, fin=0.0015, retrait=0.0025, garde=No
             while i > 0 and fg[i - 1]: i -= 1
             while j < len(fg) - 1 and fg[j + 1]: j += 1
             if i > 0 and j < len(fg) - 1 and rs[j] - rs[i] > 2 * retrait + 0.01: bande = (rs[i] + retrait, rs[j] - retrait)      # sinon elle sort de la fenêtre : le membre touche autre chose
+        if bande is not None and maxi is not None and bande[1] - bande[0] > maxi: bande = None      # plus large qu'un membre : il touche le torse ou une sangle
         if bande is not None and garde is not None and not (garde[0] <= (bande[1] - bande[0]) / (b - a) <= garde[1]): bande = None
         if bande is None and garde is None: continue
         if bande is None: bande = (a, b)

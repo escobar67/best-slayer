@@ -11,6 +11,24 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 soir (Claude, conversation héros 3D, branche `claude/2026-11-23-demain-severe-finitions`) : **retouches de
+  Demain-9 et Sévère d'après le retour point par point de Juan David**. **Demain-9** : jambes relevées sur la planche
+  agrandie (cuisse pleine, genou serré, mollet, cheville de 5 cm ; elles étaient 10 à 25 % trop fines sous le genou),
+  baskets refaites d'après `design/art/concepts/wpn_demain_9_sneakers_v1.png` avec un col chaussette qui raccorde la
+  cheville, bras de la manche ramené à 11 cm (section ronde, il faisait 13 à 15 cm et l'avant-bras 8,5), gant noir long
+  qui suit l'avant-bras, main plus grande, cheveux bruns en mèches balayées au lieu de la coupe au bol.
+  **Sévère** : cape à la silhouette de la planche (elle était 20 à 35 % trop large en bas, pans avant projetés vers
+  l'avant), galons dans le dos, cornes articulées et plus épaisses, jambes teintées peau puis ivoire (la projection y
+  peignait le rouge de la cape), pieds pendants pointe vers le sol avec garde de cheville.
+  Outil : `corps_mh.py` (`bras_rond`, `bras_plafond`, `bras_max`, `gants`, `teinte_jambes`), `shoe_fb.py` (`cheville`,
+  `garde`, `pitch`, `yaw`), `cloth_fb.velvet_cape2` (`eclat`, `plis`, `galons_dos`), `controle_articulations.py` (les pièces
+  attachées à un os, comme les cornes, manquaient sur les planches de contrôle alors qu'elles étaient dans le jeu).
+  Vérifié : suite complète lancée seule 1913 / 1913, planches comparées et captures en jeu
+  `production/qa/evidence/heros-{demain_9,severe}-*-2026-11-23.*`. **Reste** : cheveux de Demain-9 encore plus bouclés
+  que la planche ; lames de tibia opaques sur les planches de contrôle (translucides en jeu) ; chaussures de Sévère
+  relevées de 11 cm dans la jambière pour ne pas entrer dans le sol ; Brèche trapu, Fantassin non refait. Commits poussés
+  sur la branche, PR #81 ; suite complète relancée seule après fusion de `main` (#80) : 1919 / 1919. Livraison demandée
+  par Juan David (« je ne vois pas les modèles à jour sur le jeu »).
 - 2026-11-23 (Claude, conversation caméra, branche `claude/2026-11-23-camera-epaule`, PR #80) : **caméra plus proche, à
   l'épaule** (demande de Juan David d'après une image de référence : vue plus dynamique, héros décalé, sans trop
   zoomer). `hero_controller.json > camera` : 3,9 m au lieu de 6,2, pivot 1,6 m, tangage -10° au lieu de -15°

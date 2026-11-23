@@ -103,6 +103,20 @@ Outils : `tools/blender/heros_splash/` (voir son README).
 - Un rendu Cycles surexposé ne dit rien de la peau en jeu : le jeu a son propre éclairage. Juger la matière sur la capture
   en jeu, la forme sur l'argile et la planche.
 
+### Retour point par point sur Demain-9 et Sévère (2026-11-23, soir)
+- Refusé : jambes « ultra fines », chevilles pas attachées aux chaussures, chaussures différentes, bras de la manche
+  « énorme », gant qui suit la manche et pas le bras, cheveux ; pour Sévère, pieds, couleurs de la cape sur les jambes,
+  cornes « enlevées », cape « bizarre sur les côtés ».
+- Une comparaison d'ensemble ne suffit pas : après la silhouette, comparer chaque partie en gros plan (pieds, mains,
+  tête, accessoires) à la planche, et chercher s'il existe une planche dédiée (`wpn_demain_9_sneakers_v1.png` existait).
+- L'outil de contrôle ne dessinait pas les pièces attachées à un os : les cornes de Sévère étaient dans le jeu mais
+  absentes de l'image envoyée. Une image de preuve qui omet une pièce passe pour une régression.
+- Causes : gabarit des jambes relevé trop étroit sous les lames ; épaisseur du bras mise au facteur de sa hauteur (un
+  avant-bras montre son petit côté de face) ; manche mesurée bras en croix, quand elle pend ; cape en cône au lieu de la
+  silhouette de la planche ; jambes cachées par la robe texturées avec le tissu ; pieds à plat alors qu'elle flotte.
+- Les planches ne sont pas cohérentes entre elles (avant-bras droit de Demain-9 : jaune bras en croix, ganté de noir bras
+  baissés). Quand deux vues divergent, suivre celle que Juan David cite.
+
 ## Sessions de conception (nuit du 2026-11-21, multijoueur)
 - Réussite : agents en parallèle (état des lieux, technique, coop, augments, prototype) puis **relecture croisée par un
   agent qui n'a rien écrit** : elle a trouvé 4 vrais bloquants (sécurité de l'hôte, jeton de reconnexion, réapparition coop
