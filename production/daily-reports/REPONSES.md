@@ -22,3 +22,16 @@ qui quitte, Steam, testeurs, déconnexion) et les questions PVP Q2 à Q5.
    à la menace (distance, dégâts récents, provocation de la garde de Brèche, cible fixe pendant une attaque) ; la rotation
    « tour à tour » (ancienne B4) est abandonnée, B5 et B6 ne sont pas retenus pour l'instant (GDD Multijoueur PVE,
    « Boss en coop » ; données v35).
+
+## 2026-11-23 (dans le chat, refonte de l'interface et lisibilité)
+Demande : « améliore la lisibilité du jeu globalement. J'aimerais que le jeu soit digne d'un AAA », refonte des boutons,
+titres et cases du HUD (« vieillot », « très primitif »), d'après `design/art/concepts/ui_hud_faille_organique_v1.png`,
+`ui_selection_celeste_v1.png` et `ambiance_jour_v1.png`.
+1. Style d'interface : **Céleste + Faille** — menus en lignes fines et constellations (planches Céleste), HUD de combat
+   en éclats d'obsidienne fins à fêlures cyan (planche Faille organique), même cyan et même typographie.
+2. Ambiance : « le jour et la nuit doivent être inclus dans le jeu, ça va dépendre de la map qu'on choisit avant chaque
+   game » (référence jour : `ambiance_jour_v1.png`).
+3. Logo : **garder le logo actuel**, « je ne sais même pas encore si le jeu va s'appeler Best Slayer ».
+4. Méthode : **maquette en jeu d'abord** (HUD, titre, sélection) à valider, puis extension à tous les écrans par la tâche
+   du matin.
+

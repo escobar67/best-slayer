@@ -25,7 +25,7 @@
   seule 1876 / 1876, planches comparées `production/qa/evidence/heros-<héros>-vs-planche-2026-11-23.jpg`, captures en
   jeu `heros-<héros>-jeu-*-2026-11-23.png`. **Reste** : Brèche est plus trapu que sa planche (jambes courtes, tête
   grosse : même défaut de squelette que Demain-9, à traiter de la même façon avec ses animations) ; cape de Sévère ;
-  Fantassin non refait. Commits : locaux tant que Juan David n'a pas répondu « commit ».
+  Fantassin non refait. Commits poussés sur la branche `claude/2026-11-22-corps-heros`, fusion demandée par Juan David le 2026-11-23.
 - 2026-11-22 fin de soirée (Claude, conversation héros 3D, branche `claude/2026-11-22-corps-heros`) : **corps de Brèche,
   Sévère et Demain-9 refaits** (« je ne vois aucune diff », « répare les modèles pour qu'ils soient comme il se doit » :
   la reprise des poids du soir ne suffisait pas, la forme elle-même était fausse). Le corps en tubes est remplacé par le
@@ -41,6 +41,33 @@
   `production/qa/evidence/corps-breche-{argile,texture}-2026-11-22.jpg`, captures caméra de jeu
   `heros-breche-jeu-{pied,rapproche}-apres-2026-11-22.png` (Sévère et Demain-9 : preuves remplacées par celles du 23). **Reste** : cape de Sévère (forme de cloche dans le dos, bras
   qui la traversent), jonction main / poignet visible sur les bras nus de Sévère, Fantassin non refait.
+- 2026-11-23 matin (Claude, tâche planifiée, branche `claude/2026-11-23-heros-dans-la-melee`, PR #78) : **chantier 1
+  « voir son héros dans la mêlée »** (priorité lisibilité AAA). Présentation locale seulement (ADR-0005), réglages
+  `feedback.json > hero_readability` (`enabled: false` = ancien comportement), `data_version` 42.
+  Contour du héros local aussi en solo (`src/vfx/hero_readability.gd`, enfant du héros local posé par `player.gd`),
+  adouci (`outline_alpha` 0,7) ; silhouette à travers ce qui cache le héros, alliés compris
+  (`assets/shaders/hero_xray.gdshader`, chaînée par `src/core/player_outline.gd` derrière la passe de contour du
+  moteur : vérifié sur 4.7.2, coupée en qualité d'effets Bas). Caméra : `player.set_camera_assist` (recul + tangage
+  bornés, sans dérive du tangage joueur) piloté par la pression de la foule. Barres de vie : `health_bar_3d.set_occluding`
+  (fondu quand elles couvrent le héros). Chiffres : `src/core/feedback/number_layout.gd` (place libre, couloir de montée
+  libre, 70 px au plus au-dessus de la cible, héros évité). Répulsion entre ennemis : déjà dans la simulation serveur
+  (R6, 1,2 m), non modifiée (décision notée au rapport). Tests : `tests/unit/feedback/hero_readability_test.gd`,
+  `tests/integration/combat/hero_readability_melee_test.gd` ; `coop_allies_hud_test.gd` adapté (contour en solo,
+  opacité). Captures : `production/qa/evidence/melee-*-2026-11-23.jpg` (`tools/qa/capture_melee.gd`). Relecture
+  DA : progrès net mais « pas encore AAA » ; reste : barres de vie à taille fixe à l'écran, flash des ennemis qui délave
+  le rouge (chantier 2), teinte du trait pour Demain-9. Rapport : `production/daily-reports/2026-11-23.md`.
+- 2026-11-23 (Claude, conversation interface, branche `claude/2026-11-23-maquette-interface`, PR #77) : **maquette
+  jouable du nouveau style d'interface** (« Céleste + Faille », inspiration et non copie des planches). Style par défaut
+  « Nouveau », ancien style dans Options > Jeu > Style d'interface > Classique (accueil rechargé aussitôt ; en partie,
+  appliqué à l'écran suivant). Thème : Cinzel (titres, libellés courts, OFL), Inter pour les boutons, cadres aux coins coupés, cyan
+  seulement sur l'actif, un reflet par cadre (`src/ui/celeste_box.gd`, `src/ui/ui_theme.gd`). HUD : plaques en éclat à
+  découpe propre, « Éliminations » + nombre sur trois chiffres, compétences en losanges. Titre : entrées en texte seul
+  avec bandeau au survol. Sélection : titres ramenés à 75 % (`UiTheme.heading_size`). Bandeau de la forge restylé.
+  Corrections : changer de style repart du thème du moteur (sans restes de l'autre style) ; contour des plaques qui
+  pouvait se recouper (fond de plaque absent selon la taille). Relecture indépendante faite. Tests :
+  `tests/unit/ui/ui_style_test.gd`, `end_screen_test.gd` (légende masquée en fin). Captures :
+  `production/qa/evidence/hud-style-*`, `style-*`. Outils : `tools/qa/capture_hud_style.gd`, `capture_ecrans_style.gd`.
+  Reste à valider par Juan David : le style entier, la vie à mi-niveau en jaune (proche de l'or), le compteur « 000 ».
 - 2026-11-22 soir (Claude, conversation héros 3D, branche `claude/2026-11-22-articulations-heros`) : **articulations de
   Brèche, Sévère et Demain-9 refaites** (« de sérieux problèmes d'articulations, bras, coudes, épaules »). Cause : chaque
   membre était un tube à poids rigides (0 sommet partagé entre le buste et le bras), les plaques se tordaient. Les poids
@@ -986,9 +1013,13 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-11-20, mis à jour le 2026-11-22 fin de soirée (Claude) : refonte 3D des héros (Fantassin à refaire et à installer,
-  coiffure de Demain-9, cape de Sévère) — chantier de Claude, ne pas reprendre ailleurs. Tout nouveau héros passe par
-  « Le corps » et « Contrôle dans les poses du jeu » de `tools/blender/heros_splash/README.md`. Fichiers : `assets/models/characters/`, `tools/blender/heros_splash/`, `.scratch/refonte-splash/` (PC).
+- 2026-11-23 (Claude) : **style d'interface nouveau en attente de validation** par Juan David
+  (`design/ux/style-interface.md`, statut brouillon). La tâche du matin ne restyle aucun autre écran tant que ce guide
+  n'est pas marqué « validé par Juan David ».
+- 2026-11-20, mis à jour le 2026-11-23 (Claude) : refonte 3D des héros (Brèche à remettre aux proportions de sa planche,
+  Fantassin à refaire et à installer, coiffure de Demain-9, cape de Sévère) — chantier de Claude, ne pas reprendre
+  ailleurs. Tout nouveau héros passe par « Le corps », « Nouveau personnage » et « Contrôle dans les poses du jeu » de
+  `tools/blender/heros_splash/README.md`. Fichiers : `assets/models/characters/`, `tools/blender/heros_splash/`, `.scratch/refonte-splash/` (PC).
 - À reprendre plus tard (hors périmètre du build alpha du 2026-11-16) : **typographie** et **tutoriel**.
 - CI GitHub (constat du 2026-11-16) : le job « Run GdUnit4 Tests » échoue en 1 à 2 s sans runner attribué, sur `main`
   comme sur les PR ; cause non établie (onglet Actions, Settings > Billing). La PR #38 a été fusionnée sur la base des
@@ -1046,6 +1077,16 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-11-23 matin (Claude) — rappel de la PRIORITÉ de Juan David : jeu lisible et digne d'un AAA, aucun nouveau
+  système.** Chantier 1 livré (PR #78) ; suite : finir le chantier 1 (barres de vie à taille fixe à l'écran), puis
+  chantier 2 « code couleur » (barre de PV sans or, tache rouge au sol, texte rouge des cartes, flash des ennemis),
+  chantier 4 « jour et nuit », chantier 5 « finition ». Interface (chantier 3) seulement après « validé par Juan David »
+  dans `design/ux/style-interface.md`.
+- **2026-11-23 (Claude) — PRIORITÉ fixée par Juan David : lisibilité globale et interface digne d'un AAA.** Remplace la
+  priorité « graphismes » du 22. Ordre : 1) voir son héros dans la mêlée, 2) code couleur, 3) refonte de l'interface
+  « Céleste + Faille » (après validation de la maquette, `design/ux/style-interface.md`), 4) jour et nuit selon la carte
+  choisie avant la partie, 5) finition graphique. Logo actuel conservé (nom du jeu non définitif). Pas de nouveau système.
+  Détail : `production/daily-reports/REPONSES.md` (2026-11-23) et la consigne de la tâche du matin.
 - **2026-11-22 nuit (Claude)** — Les 4 héros ont leurs effets propres (Fantassin validé par Juan David). Suite :
   ses retours sur Sévère, Brèche, Demain-9 ; puis ennemis (flash au coup, dissolution à la mort), lumière du hub,
   chiffres de dégâts qui se chevauchent, taille des personnages à l'écran (décision de caméra avec Juan David).

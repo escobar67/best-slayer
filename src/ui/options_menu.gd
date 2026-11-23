@@ -12,6 +12,9 @@ const MSAA := ["Désactivé", "2x", "4x", "8x"]
 const SHADOWS := ["Désactivées", "Moyennes", "Élevées"]
 const FX_QUALITY := ["options.fx_quality.low", "options.fx_quality.medium", "options.fx_quality.high"]
 const RENDER_LOOK := ["options.render_look.classic", "options.render_look.painted"]
+## Style d'interface (2026-11-23) : valeurs de `Settings.gameplay["ui_style"]` et leurs libellés, dans le même ordre
+const UI_STYLES := ["celeste", "classique"]
+const UI_STYLE_LABELS := ["options.ui_style.celeste", "options.ui_style.classic"]
 const FPS_CAPS := [0, 30, 60, 120, 144, 240]
 
 var _tabs: TabContainer
@@ -242,6 +245,9 @@ func _build_gameplay() -> void:
 	_check(page, "Atténuer les flashs", bool(Settings.gameplay["photosensitive"]), func(on: bool) -> void: Settings.set_gameplay("photosensitive", on))
 	_slider(page, "Taille des chiffres de dégâts", 0.5, 2.0, 0.1, float(Settings.gameplay["number_size"]), func(v: float) -> void: Settings.set_gameplay("number_size", v))
 	var hud_cfg: Dictionary = GameData.get_domain("hud")
+	_option(page, tr("options.ui_style"), UI_STYLE_LABELS.map(func(k: String) -> String: return tr(k)),
+		maxi(0, UI_STYLES.find(str(Settings.gameplay.get("ui_style", "celeste")))),
+		func(i: int) -> void: Settings.set_gameplay("ui_style", UI_STYLES[i]))
 	_slider(page, tr("options.ui_scale"), float(hud_cfg.get("ui_scale_min", 0.9)), float(hud_cfg.get("ui_scale_max", 1.6)), 0.05,
 			float(Settings.gameplay["ui_scale"]), func(v: float) -> void: Settings.set_gameplay("ui_scale", v))
 	_slider(page, tr("options.hud_scale"), float(hud_cfg.get("hud_scale_min", 0.75)), float(hud_cfg.get("hud_scale_max", 1.25)), 0.05,

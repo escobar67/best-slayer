@@ -104,6 +104,12 @@ static func kills_text(kills: int) -> String:
 	return _t("Kills : %d") % kills
 
 
+## Style d'interface nouveau (2026-11-23) : le nombre seul sur trois chiffres (« 037 »), sous la légende
+## « Éliminations » posée à part par le HUD.
+static func kills_value(kills: int) -> String:
+	return "%03d" % maxi(kills, 0)
+
+
 static func lives_text(lives: int) -> String:
 	return "♥ ×%d" % maxi(lives, 0)
 

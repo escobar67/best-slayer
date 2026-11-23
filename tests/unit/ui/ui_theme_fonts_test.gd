@@ -7,6 +7,19 @@ const UiTheme := preload("res://src/ui/ui_theme.gd")
 const FRENCH := "éèêëàâäîïôöùûüçœÉÈÊËÀÂÎÏÔÙÛÇŒ«»’"
 const SIGNS := "+−-%×/:·!?0123456789→…"
 
+var _style_before := ""
+
+
+## Ces règles décrivent la typographie du style classique (Pirata One, Oxanium, Inter) ; celle du style nouveau est
+## couverte par ui_style_test.gd.
+func before_test() -> void:
+	_style_before = UiTheme.style
+	UiTheme.set_style("classique")
+
+
+func after_test() -> void:
+	UiTheme.set_style(_style_before)
+
 
 func _base_path(font: Font) -> String:
 	return ((font as FontVariation).base_font as FontFile).resource_path

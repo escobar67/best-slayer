@@ -265,6 +265,44 @@ func _layout_scene_nodes() -> void:
 	skill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	skill_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	skill_label.add_theme_constant_override("outline_size", 5)
+	if UiTheme.is_celeste():
+		_layout_celeste()
+
+
+## Style d'interface nouveau (design/ux/style-interface.md, brouillon du 2026-11-23) : chaque plaque a sa propre
+## découpe d'éclat (graine différente), les éliminations passent en légende + grand nombre, la vague garde sa place.
+## Le style est lu à la création du HUD : un changement dans les options vaut pour la partie suivante.
+func _layout_celeste() -> void:
+	var seeds := {"VitalsPlate": 11, "WavePlate": 23, "KillsPlate": 37}
+	for plate_name: String in seeds:
+		var plate := root.get_node_or_null(plate_name) as PanelContainer
+		if plate != null:
+			plate.add_theme_stylebox_override("panel", UiTheme.faille_plate(int(seeds[plate_name])))
+	place(root.get_node("KillsPlate") as Control, Control.PRESET_TOP_LEFT, 10.0, 8.0, 196.0, 78.0)
+	var caption := Label.new()
+	caption.name = "KillsCaption"
+	caption.text = tr("hud.kills_caption")
+	caption.theme_type_variation = &"TechLabel"
+	caption.add_theme_font_size_override("font_size", 13)
+	caption.add_theme_color_override("font_color", Color(UiTheme.IVORY, 0.72))
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(caption)
+	place(caption, Control.PRESET_TOP_LEFT, 30.0, 14.0, 190.0, 32.0)
+	place(kills_label, Control.PRESET_TOP_LEFT, 30.0, 28.0, 190.0, 70.0)
+	kills_label.add_theme_font_size_override("font_size", 32)
+	kills_label.add_theme_color_override("font_color", UiTheme.IVORY)
+	place(root.get_node("WavePlate") as Control, Control.PRESET_CENTER_TOP, -200.0, 6.0, 200.0, 72.0)
+	place(wave_label, Control.PRESET_CENTER_TOP, -210.0, 12.0, 210.0, 40.0)
+	wave_label.add_theme_color_override("font_color", UiTheme.IVORY)
+	var hint := get_node_or_null("Controls") as Control
+	if hint:
+		place(hint, Control.PRESET_TOP_LEFT, 20.0, 88.0, 560.0, 140.0)
+
+
+## Texte du compteur d'éliminations selon le style d'interface (nouveau : « 037 » sous la légende ; classique :
+## « Kills : 37 »).
+static func kills_display(kills: int) -> String:
+	return Model.kills_value(kills) if UiTheme.is_celeste() else Model.kills_text(kills)
 
 
 ## Petit éclat sombre derrière un groupe de textes du HUD.
@@ -413,7 +451,7 @@ func _on_health_changed(current: float, maximum: float) -> void:
 
 
 func _on_kills_changed(kills: int) -> void:
-	kills_label.text = Model.kills_text(kills)
+	kills_label.text = kills_display(kills)
 
 
 func _on_wave_started(wave: int, total: int) -> void:
@@ -529,7 +567,8 @@ func _end_backdrop(texture_name: String) -> void:
 	root.add_child(bg)
 	bg.modulate = Color(0.8, 0.8, 0.85, 0.0)   # légèrement assombrie pour que la bannière reste lisible
 	create_tween().tween_property(bg, "modulate:a", 1.0, 0.8)
-	for c: CanvasItem in [health_bar, xp_bar, level_label, kills_label, wave_label, skill_label, get_node_or_null("Controls")]:
+	for c: CanvasItem in [health_bar, xp_bar, level_label, kills_label, wave_label, skill_label, get_node_or_null("Controls"),
+			get_node_or_null("KillsCaption")]:
 		if c:
 			c.visible = false
 
