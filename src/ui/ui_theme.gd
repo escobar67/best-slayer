@@ -1,6 +1,11 @@
 extends Node
-## Thème d'interface « Cour des Astres Morts » (référence : `design/art/PNG/`), appliqué à tout le jeu au démarrage
-## (autoload `UiTheme`). Panneaux de verre sombre aux bords fissurés de cyan (`assets/ui/astral/*.png`, préparés par
+## Thème d'interface appliqué à tout le jeu au démarrage (autoload `UiTheme`). Deux styles, choisis dans
+## Options > Jeu > « Style d'interface » (`Settings.gameplay["ui_style"]`) :
+##   "celeste" (défaut depuis le 2026-11-23, choix de Juan David, guide `design/ux/style-interface.md`) : menus en
+##     lignes fines, boutons-pilules et constellations, HUD de combat en éclats d'obsidienne fêlés de cyan ; cadres
+##     vectoriels `celeste_box.gd`, polices Cinzel (titres, boutons) et Inter (textes, chiffres) ;
+##   "classique" : l'ancien thème décrit ci-dessous, gardé pour comparer.
+## Thème classique « Cour des Astres Morts » (référence : `design/art/PNG/`). Panneaux de verre sombre aux bords fissurés de cyan (`assets/ui/astral/*.png`, préparés par
 ## `tools/ui/import_astral_ui.py`). Typographie « occulte futuriste » (2026-11-15), trois familles OFL au plus
 ## (`assets/ui/fonts/`, licences et crédits dans `CREDITS.md`) :
 ##   Pirata One : titres, grands titres, noms de boss, annonces (`title_font()`, `TitleLabel`, `HeaderLabel`) ;
@@ -24,22 +29,113 @@ const TEXT_DIM := Color("#8D99A6")
 const ACCENT := Color("#5FE3F2")
 const GOLD := Color("#FFC93C")
 const INK := Color(0.03, 0.05, 0.07)
+const CelesteBox := preload("res://src/ui/celeste_box.gd")
+## Style Céleste : liseré ivoire des menus, texte ivoire, cyan des éléments actifs (même cyan que ACCENT)
+const LINE := Color(0.88, 0.84, 0.76)
+const IVORY := Color8(236, 230, 218)   # #ECE6DA (écrit en composantes : la vérification des textes en dur lit les hexas en capitales comme du texte)
+const STYLES := ["celeste", "classique"]
 
+## Style en cours ("celeste" ou "classique"), lu dans les réglages au démarrage
+static var style := "celeste"
 static var _theme: Theme
+## Copie du thème par défaut du moteur avant toute fusion : un changement de style repart de cette base, sans
+## garder les réglages de l'autre style qui n'existent que d'un côté.
+static var _engine_default: Theme
+const MAIN_MENU := "res://src/ui/main_menu.tscn"
+## Style choisi dans les options hors de l'accueil, appliqué au prochain écran (voir `_on_gameplay_changed`).
+var _pending_style := ""
 
 
 func _ready() -> void:
+	style = _style_from_settings()
+	_apply()
+	var settings := get_node_or_null("/root/Settings")
+	if settings and settings.has_signal("gameplay_changed"):
+		settings.connect("gameplay_changed", _on_gameplay_changed)
+
+
+func _apply() -> void:
 	# Fusionné dans le thème par défaut (et non posé sur la fenêtre) pour atteindre aussi les contrôles placés sous
 	# un CanvasLayer (HUD, menus de pause) : la propagation de thème s'arrête aux nœuds qui ne sont pas des Control.
-	ThemeDB.get_default_theme().merge_with(build())
-	ThemeDB.fallback_font = _theme.default_font
-	ThemeDB.fallback_font_size = _theme.default_font_size
+	_merge_into_default(build())
 
 
-## Thème partagé (construit une seule fois).
+## Remet le thème par défaut à son état d'origine puis y fusionne `t`.
+static func _merge_into_default(t: Theme) -> void:
+	var target := ThemeDB.get_default_theme()
+	if _engine_default == null:
+		_engine_default = Theme.new()
+		_engine_default.merge_with(target)
+	else:
+		target.clear()
+		target.merge_with(_engine_default)
+	target.merge_with(t)
+	ThemeDB.fallback_font = t.default_font
+	ThemeDB.fallback_font_size = t.default_font_size
+
+
+## Changement de style dans les options. Sur l'accueil, l'écran est rechargé dans le nouveau style ; ailleurs
+## (partie, hub, tutoriel) il s'applique au prochain écran, pour ne jamais mélanger deux styles sur le même écran.
+func _on_gameplay_changed() -> void:
+	var scene := get_tree().current_scene
+	match style_change_action(_style_from_settings(), style, scene.scene_file_path if scene else ""):
+		"reload":
+			_pending_style = ""
+			set_style(_style_from_settings())
+			get_tree().reload_current_scene.call_deferred()
+		"defer":
+			_pending_style = _style_from_settings()
+			if not get_tree().node_added.is_connected(_on_node_added):
+				get_tree().node_added.connect(_on_node_added)
+		_:
+			_pending_style = ""
+
+
+## Que faire quand le réglage passe à `wanted` alors que `current` est appliqué, sur l'écran `scene_path` :
+## "none", "reload" (accueil) ou "defer" (au prochain écran).
+static func style_change_action(wanted: String, current: String, scene_path: String) -> String:
+	if wanted == current:
+		return "none"
+	return "reload" if scene_path == MAIN_MENU else "defer"
+
+
+## Nouvel écran posé à la racine : le style en attente s'applique avant que ses nœuds soient prêts.
+func _on_node_added(node: Node) -> void:
+	if _pending_style.is_empty() or node.get_parent() != get_tree().root or node.scene_file_path.is_empty():
+		return
+	set_style(_pending_style)
+	_pending_style = ""
+	get_tree().node_added.disconnect(_on_node_added)
+
+
+## Change de style (sans relire les réglages) ; utilisé aussi par les outils de capture et les tests.
+static func set_style(name: String) -> void:
+	style = name if name in STYLES else "celeste"
+	_theme = null
+	_merge_into_default(build())
+
+
+static func is_celeste() -> bool:
+	return style == "celeste"
+
+
+func _style_from_settings() -> String:
+	var settings := get_node_or_null("/root/Settings")
+	if settings == null:
+		return "celeste"
+	var value := str((settings.get("gameplay") as Dictionary).get("ui_style", "celeste"))
+	return value if value in STYLES else "celeste"
+
+
+## Thème partagé (construit une seule fois par style).
 static func build() -> Theme:
 	if _theme != null:
 		return _theme
+	_theme = _build_celeste() if is_celeste() else _build_classic()
+	return _theme
+
+
+static func _build_classic() -> Theme:
 	var t := Theme.new()
 	var title := title_font()
 	var tech := tech_font()
@@ -160,14 +256,280 @@ static func build() -> Theme:
 		t.set_stylebox("grabber", type, grab)
 		t.set_stylebox("grabber_highlight", type, grab_hi)
 		t.set_stylebox("grabber_pressed", type, grab_hi)
-	_theme = t
 	return t
+
+
+## Thème Céleste (2026-11-23) : pilules à liseré fin, panneaux sombres translucides à ornement de constellation,
+## éclats d'obsidienne pour les plaques du HUD ; Cinzel pour titres et boutons, Inter pour les textes.
+static func _build_celeste() -> Theme:
+	var t := Theme.new()
+	t.default_font = body_font()
+	t.default_font_size = 18
+	var title := title_font()
+	var tech := tech_font()
+	var number := number_font()
+
+	# Textes : ivoire, halo sombre doux plutôt qu'un contour (lisible sur les fonds peints sans empâter)
+	t.set_color("font_color", "Label", IVORY)
+	t.set_color("font_outline_color", "Label", Color(0, 0, 0, 0.7))
+	t.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.55))
+	t.set_constant("shadow_offset_x", "Label", 0)
+	t.set_constant("shadow_offset_y", "Label", 1)
+	t.set_constant("shadow_outline_size", "Label", 5)
+	_variation(t, "TitleLabel", "Label")
+	t.set_font("font", "TitleLabel", title)
+	t.set_font_size("font_size", "TitleLabel", 60)
+	t.set_color("font_color", "TitleLabel", IVORY)
+	t.set_constant("outline_size", "TitleLabel", 0)
+	t.set_constant("shadow_outline_size", "TitleLabel", 10)
+	_variation(t, "HeaderLabel", "Label")
+	t.set_font("font", "HeaderLabel", title)
+	t.set_font_size("font_size", "HeaderLabel", 30)
+	t.set_constant("outline_size", "HeaderLabel", 0)
+	_variation(t, "TechLabel", "Label")
+	t.set_font("font", "TechLabel", tech)
+	t.set_constant("outline_size", "TechLabel", 2)
+	_variation(t, "NumberLabel", "Label")
+	t.set_font("font", "NumberLabel", number)
+	t.set_constant("outline_size", "NumberLabel", 3)
+
+	# Boutons-pilules (planche ui_composants_celeste_v1) : normal ivoire, survol cyan lumineux, appuyé rempli
+	for type in ["Button", "OptionButton", "MenuButton"]:
+		t.set_stylebox("normal", type, celeste_button("normal"))
+		t.set_stylebox("hover", type, celeste_button("hover"))
+		t.set_stylebox("pressed", type, celeste_button("pressed"))
+		t.set_stylebox("hover_pressed", type, celeste_button("pressed"))
+		t.set_stylebox("disabled", type, celeste_button("disabled"))
+		t.set_stylebox("focus", type, celeste_button("focus"))
+		t.set_font("font", type, UiFonts.celeste_button())
+		t.set_font_size("font_size", type, 19)
+		t.set_color("font_color", type, IVORY)
+		t.set_color("font_hover_color", type, Color.WHITE)
+		t.set_color("font_pressed_color", type, Color.WHITE)
+		t.set_color("font_hover_pressed_color", type, Color.WHITE)
+		t.set_color("font_focus_color", type, Color.WHITE)
+		t.set_color("font_disabled_color", type, Color(TEXT_DIM, 0.55))
+		t.set_color("font_outline_color", type, Color(0, 0, 0, 0.6))
+		t.set_constant("outline_size", type, 0)
+	# Entrées du menu principal : texte seul au repos, bandeau qui s'estompe aux deux bouts au survol (pas de case)
+	for v: String in ["MenuItem", "MenuItemSmall"]:
+		_variation(t, v, "Button")
+		var small := v == "MenuItemSmall"
+		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+			t.set_stylebox(state, v, menu_strip(state, 10 if small else 16))
+		t.set_font("font", v, body_font() if small else title)
+		t.set_font_size("font_size", v, 15 if small else 23)
+		t.set_color("font_color", v, Color(IVORY, 0.66 if small else 0.86))
+		t.set_color("font_focus_color", v, Color.WHITE)
+		t.set_color("font_hover_color", v, Color.WHITE)
+	for type in ["CheckBox", "CheckButton"]:
+		t.set_font("font", type, body_font())
+		t.set_color("font_color", type, IVORY)
+		t.set_color("font_hover_color", type, Color.WHITE)
+		t.set_color("font_pressed_color", type, IVORY)
+		t.set_stylebox("focus", type, celeste_button("focus", 6))
+
+	# Panneaux, plaques du HUD, infobulles
+	for type in ["Panel", "PanelContainer"]:
+		t.set_stylebox("panel", type, celeste_panel())
+	_variation(t, "PlatePanel", "PanelContainer")
+	t.set_stylebox("panel", "PlatePanel", faille_plate(7))
+	for type in ["PopupMenu", "PopupPanel", "TooltipPanel"]:
+		t.set_stylebox("panel", type, celeste_panel(false, 8.0, 10))
+	t.set_color("font_color", "TooltipLabel", IVORY)
+	t.set_color("font_color", "PopupMenu", IVORY)
+	t.set_color("font_hover_color", "PopupMenu", Color.WHITE)
+	var hover_row := StyleBoxFlat.new()
+	hover_row.bg_color = Color(ACCENT, 0.18)
+	hover_row.set_corner_radius_all(4)
+	t.set_stylebox("hover", "PopupMenu", hover_row)
+
+	# Onglets : pilules fines
+	t.set_stylebox("panel", "TabContainer", celeste_panel(false, 12.0, 16))
+	t.set_stylebox("tab_selected", "TabContainer", celeste_button("hover", 22, false))
+	t.set_stylebox("tab_unselected", "TabContainer", celeste_button("quiet", 22, false))
+	t.set_stylebox("tab_hovered", "TabContainer", celeste_button("normal", 22, false))
+	t.set_stylebox("tab_focus", "TabContainer", StyleBoxEmpty.new())
+	t.set_font("font", "TabContainer", tech)
+	t.set_font_size("font_size", "TabContainer", 17)
+	t.set_color("font_selected_color", "TabContainer", Color.WHITE)
+	t.set_color("font_unselected_color", "TabContainer", IVORY.lerp(TEXT_DIM, 0.5))
+	t.set_color("font_hovered_color", "TabContainer", IVORY)
+
+	# Champs de saisie
+	t.set_stylebox("normal", "LineEdit", _line_box(Color(INK, 0.8), Color(LINE, 0.35), 10, 8))
+	t.set_stylebox("focus", "LineEdit", _line_box(Color(INK, 0.8), ACCENT, 10, 8))
+	t.set_stylebox("read_only", "LineEdit", _line_box(Color(INK, 0.55), Color(LINE, 0.2), 10, 8))
+	t.set_color("font_color", "LineEdit", IVORY)
+	t.set_color("font_placeholder_color", "LineEdit", Color(TEXT_DIM, 0.75))
+	t.set_color("caret_color", "LineEdit", ACCENT)
+	t.set_color("selection_color", "LineEdit", Color(ACCENT, 0.35))
+
+	# Barres, curseurs, défilement
+	t.set_stylebox("background", "ProgressBar", bar_background())
+	t.set_stylebox("fill", "ProgressBar", bar_fill(ACCENT))
+	t.set_font("font", "ProgressBar", number)
+	t.set_color("font_color", "ProgressBar", IVORY)
+	t.set_color("font_outline_color", "ProgressBar", Color.BLACK)
+	t.set_constant("outline_size", "ProgressBar", 3)
+	var track := bar_background()
+	track.content_margin_top = 3
+	track.content_margin_bottom = 3
+	t.set_stylebox("slider", "HSlider", track)
+	var area := bar_fill(ACCENT)
+	t.set_stylebox("grabber_area", "HSlider", area)
+	t.set_stylebox("grabber_area_highlight", "HSlider", area)
+	for type in ["VScrollBar", "HScrollBar"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(INK, 0.35)
+		sb.set_content_margin_all(3)
+		var grab := StyleBoxFlat.new()
+		grab.bg_color = Color(LINE, 0.45)
+		grab.set_corner_radius_all(3)
+		var grab_hi := grab.duplicate() as StyleBoxFlat
+		grab_hi.bg_color = ACCENT
+		t.set_stylebox("scroll", type, sb)
+		t.set_stylebox("grabber", type, grab)
+		t.set_stylebox("grabber_highlight", type, grab_hi)
+		t.set_stylebox("grabber_pressed", type, grab_hi)
+	return t
+
+
+## Pilule Céleste par état : "normal", "hover", "pressed", "disabled", "focus" (liseré seul, posé par-dessus),
+## "quiet" (onglet inactif). `pad_x` : marge du texte ; `ornament` : arc et étoile du coin haut gauche.
+## Ex. `button.add_theme_stylebox_override("normal", UiTheme.celeste_button("normal", 16, false))`.
+static func celeste_button(state: String, pad_x := 30, ornament := true) -> StyleBox:
+	var b := CelesteBox.new()
+	b.kind = CelesteBox.Kind.PILL
+	b.chamfer = 7.0
+	# Fêlure cyan au coin seulement quand le bouton est actif : au repos, un liseré net et rien d'autre
+	b.ornament = ornament and state in ["hover", "pressed"]
+	b.content_margin_left = pad_x
+	b.content_margin_right = pad_x
+	b.content_margin_top = 9
+	b.content_margin_bottom = 9
+	match state:
+		"hover":
+			b.fill_top = Color(0.06, 0.13, 0.15, 0.86)
+			b.fill_bottom = Color(0.03, 0.07, 0.09, 0.86)
+			b.border = Color(ACCENT, 0.95)
+			b.border_width = 1.6
+			b.glow = Color(ACCENT, 0.7)
+			b.glow_size = 5.0
+		"pressed":
+			b.fill_top = Color(0.10, 0.32, 0.35, 0.94)
+			b.fill_bottom = Color(0.04, 0.16, 0.19, 0.94)
+			b.border = Color(ACCENT, 0.95)
+			b.border_width = 1.6
+			b.glow = Color(ACCENT, 0.55)
+			b.glow_size = 4.0
+		"disabled":
+			b.fill_top = Color(0.05, 0.055, 0.07, 0.5)
+			b.fill_bottom = Color(0.03, 0.035, 0.05, 0.5)
+			b.border = Color(LINE, 0.25)
+			b.ornament_color = Color(1, 1, 1, 0.35)
+		"focus":
+			b.fill_top = Color(0, 0, 0, 0)
+			b.fill_bottom = Color(0, 0, 0, 0)
+			b.border = Color(ACCENT, 0.9)
+			b.border_width = 1.6
+			b.glow = Color(ACCENT, 0.6)
+			b.glow_size = 5.0
+			b.ornament = false
+		"quiet":
+			b.fill_top = Color(0, 0, 0, 0.25)
+			b.fill_bottom = Color(0, 0, 0, 0.25)
+			b.border = Color(LINE, 0.22)
+		_:
+			b.fill_top = Color(0.06, 0.065, 0.085, 0.8)
+			b.fill_bottom = Color(0.03, 0.035, 0.05, 0.8)
+			b.border = Color(LINE, 0.72)
+			b.border_width = 1.4
+	return b
+
+
+## Panneau Céleste : fond sombre translucide, liseré ivoire fin, ornement de constellation au coin haut gauche.
+static func celeste_panel(ornament := true, corner := 14.0, pad := 24) -> StyleBox:
+	var b := CelesteBox.new()
+	b.kind = CelesteBox.Kind.PANEL
+	b.radius = corner
+	b.chamfer = 10.0
+	b.ornament = ornament
+	b.fill_top = Color(0.045, 0.05, 0.065, 0.86)
+	b.fill_bottom = Color(0.025, 0.03, 0.04, 0.9)
+	b.border = Color(LINE, 0.32)
+	b.border_width = 1.2
+	b.set_content_margin_all(pad)
+	if ornament:
+		b.ornament_color = Color(ACCENT, 0.8)
+	return b
+
+
+## Éclat d'obsidienne fêlé de cyan (plaques du HUD de combat, planche ui_hud_faille_organique_v1). `seed` change la
+## forme des bords et des fêlures : un par plaque pour qu'elles ne se ressemblent pas.
+## Bandeau d'une entrée de menu (style nouveau) : rien au repos ; au survol ou au focus, bande sombre teintée de cyan
+## qui s'estompe vers les deux bouts, filets haut et bas, petit losange de chaque côté.
+static func menu_strip(state: String, pad_y := 16) -> StyleBox:
+	var b := CelesteBox.new()
+	b.kind = CelesteBox.Kind.STRIP
+	b.content_margin_left = 24
+	b.content_margin_right = 24
+	b.content_margin_top = pad_y * 0.55
+	b.content_margin_bottom = pad_y * 0.55
+	match state:
+		"hover", "focus":
+			b.fill_top = Color(0.05, 0.16, 0.19, 0.78)
+			b.border = Color(ACCENT, 0.85)
+			b.ornament = true
+		"pressed", "hover_pressed":
+			b.fill_top = Color(0.09, 0.3, 0.34, 0.85)
+			b.border = Color(ACCENT, 1.0)
+			b.ornament = true
+		_:
+			b.fill_top = Color(0, 0, 0, 0)
+			b.border = Color(0, 0, 0, 0)
+			b.ornament = false
+	b.ornament_color = Color(ACCENT, 0.95)
+	return b
+
+
+## Taille d'un grand titre posé par un écran : Cinzel est plus large que les polices du style classique, ses titres
+## sont donc ramenés à ~75 % pour tenir sur la même largeur.
+static func heading_size(px: int) -> int:
+	return int(round(px * 0.75)) if is_celeste() else px
+
+
+static func faille_plate(seed := 1, pad_x := 18, pad_y := 8) -> StyleBox:
+	var b := CelesteBox.new()
+	b.kind = CelesteBox.Kind.SHARD
+	b.seed = seed
+	b.fill_top = Color(0.075, 0.085, 0.105, 0.88)
+	b.fill_bottom = Color(0.025, 0.03, 0.04, 0.9)
+	b.border = Color(0.86, 0.9, 0.95, 0.22)
+	b.border_width = 1.2
+	b.jag = 3.0
+	b.cracks = 0   # pas de fêlure qui traverse : seulement le filet cyan du bas (retour « pas trop céleste »)
+	b.crack_color = Color(ACCENT, 0.85)
+	b.content_margin_left = pad_x
+	b.content_margin_right = pad_x
+	b.content_margin_top = pad_y
+	b.content_margin_bottom = pad_y
+	return b
 
 
 ## Remplissage de barre aux extrémités en pointe (vie, XP, jauges) ; changer `bg_color` pour recolorer.
 static func bar_fill(color: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = color
+	if is_celeste():
+		# Céleste : barre nette aux angles à peine adoucis, liseré clair en haut, léger halo de sa couleur
+		sb.set_corner_radius_all(2)
+		sb.border_color = Color(1, 1, 1, 0.35)
+		sb.border_width_top = 1
+		sb.shadow_color = Color(color, 0.35)
+		sb.shadow_size = 3
+		sb.anti_aliasing_size = 0.6
+		return sb
 	sb.corner_detail = 1
 	sb.set_corner_radius_all(64)
 	sb.border_color = Color(1, 1, 1, 0.28)
@@ -179,6 +541,11 @@ static func bar_fill(color: Color) -> StyleBoxFlat:
 ## Bouton étroit (plusieurs côte à côte dans une colonne) : mêmes éclats que les autres boutons, marges du texte
 ## réduites à `pad_x` pour que « Cauchemar » tienne dans un tiers de colonne.
 static func compact_button(b: Button, pad_x := 10) -> void:
+	if is_celeste():
+		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+			b.add_theme_stylebox_override(state, celeste_button(state, maxi(pad_x, 12), false))
+		b.add_theme_stylebox_override("hover_pressed", celeste_button("pressed", maxi(pad_x, 12), false))
+		return
 	b.add_theme_stylebox_override("normal", _plate("btn_normal", 46, 20, pad_x, 6))
 	b.add_theme_stylebox_override("hover", _plate("btn_hover", 46, 20, pad_x, 6))
 	b.add_theme_stylebox_override("pressed", _plate("btn_pressed", 46, 20, pad_x, 6, 1))
@@ -192,6 +559,13 @@ static func compact_button(b: Button, pad_x := 10) -> void:
 ## Fond de barre sombre, mêmes extrémités en pointe.
 static func bar_background() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
+	if is_celeste():
+		sb.bg_color = Color(0.015, 0.02, 0.03, 0.85)
+		sb.border_color = Color(0.86, 0.9, 0.95, 0.2)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(2)
+		sb.anti_aliasing_size = 0.6
+		return sb
 	sb.bg_color = Color(INK, 0.82)
 	sb.corner_detail = 1
 	sb.set_corner_radius_all(64)
@@ -213,19 +587,19 @@ static func card_style(rarity := Color.WHITE, hover := false) -> StyleBoxTexture
 ## Police des titres (Pirata One) : grands titres, noms de boss, annonces. Ex. `l.add_theme_font_override("font",
 ## UiTheme.title_font())`. À garder au-dessus de 22 px : en dessous, les lettres brisées se lisent mal.
 static func title_font() -> Font:
-	return UiFonts.title()
+	return UiFonts.celeste_title() if is_celeste() else UiFonts.title()
 
 
 ## Police technique (Oxanium demi-gras) : boutons, onglets, libellés courts.
 ## Ex. `button.add_theme_font_override("font", UiTheme.tech_font())`.
 static func tech_font() -> Font:
-	return UiFonts.tech()
+	return UiFonts.celeste_tech() if is_celeste() else UiFonts.tech()
 
 
 ## Police des chiffres (Oxanium gras, chiffres tous de même largeur) : dégâts, ressources, chronomètre, compteurs.
 ## Ex. `label.add_theme_font_override("font", UiTheme.number_font())` : le nombre ne « danse » pas quand il change.
 static func number_font() -> Font:
-	return UiFonts.number()
+	return UiFonts.celeste_number() if is_celeste() else UiFonts.number()
 
 
 ## Police de lecture (Inter, chiffres tabulaires) : descriptions, aides, statistiques détaillées. Police par défaut.
@@ -256,13 +630,13 @@ static func _variation(t: Theme, name: StringName, base: StringName) -> void:
 
 
 ## Boîte plate à liseré fin (champs, infobulles, onglets).
-static func _line_box(bg: Color, border: Color, pad: int) -> StyleBoxFlat:
+static func _line_box(bg: Color, border: Color, pad: int, corner := 6) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
 	sb.set_border_width_all(1)
-	sb.corner_detail = 1
-	sb.set_corner_radius_all(6)
+	sb.corner_detail = 1 if corner <= 6 else 6
+	sb.set_corner_radius_all(corner)
 	sb.set_content_margin_all(pad)
 	return sb
 

@@ -25,6 +25,28 @@ static func number() -> Font:
 	return _font("number", "Oxanium-Variable.ttf", 700, 0)
 
 
+## Cinzel (style Céleste, 2026-11-23) : titres, boutons, libellés courts en capitales espacées. Ses minuscules sont
+## des petites capitales : « Lancer une partie » s'affiche en capitales sans changer le texte traduit.
+static func celeste_title() -> Font:
+	return _font("celeste_title", "Cinzel-Variable.ttf", 500, 2)
+
+
+## Cinzel demi-gras plus serré : boutons et libellés courts du style Céleste.
+static func celeste_tech() -> Font:
+	return _font("celeste_tech", "Cinzel-Variable.ttf", 600, 1)
+
+
+## Inter demi-gras légèrement espacé : texte des boutons du style nouveau. Cinzel, plus large, débordait des boutons
+## longs (« Héberger une coop (en ligne) », noms de héros) ; il reste pour les titres et les libellés courts.
+static func celeste_button() -> Font:
+	return _font("celeste_button", "Inter-Variable.ttf", 600, 0)
+
+
+## Inter demi-gras, chiffres tabulaires, légèrement espacé : chiffres du HUD Céleste (vague, chrono, compteurs).
+static func celeste_number() -> Font:
+	return _font("celeste_number", "Inter-Variable.ttf", 600, 1, {"tnum": 1})
+
+
 ## Inter, chiffres tabulaires : descriptions, aides, statistiques détaillées. Police par défaut du thème.
 static func body() -> Font:
 	return _font("body", "Inter-Variable.ttf", 500, 0, {"tnum": 1})
