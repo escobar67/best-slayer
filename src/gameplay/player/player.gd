@@ -2196,6 +2196,10 @@ func _fit_sword(model: Node) -> void:
 		mi.set_surface_override_material(0, _sword_energy)
 		_weapon_aura = WeaponAura.attach(mi, WeaponAura.BLADE)
 		_sword_mesh = mi
+		# L'épée compte comme une partie du héros pour le contour et la silhouette (2026-11-23) : sans cela, elle
+		# n'écrit pas le stencil du héros et la silhouette vue à travers les obstacles dessinait le bras par-dessus
+		# la lame quand l'épée passait devant lui (« on voit à travers l'épée »).
+		_model_mats.append(_sword_energy)
 	source.free()
 	_update_sword_extension()
 
