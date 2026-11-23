@@ -1013,6 +1013,9 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-23 (Claude, conversation caméra, branche `claude/2026-11-23-camera-epaule`) : **caméra plus proche, à
+  l'épaule** (demande de Juan David d'après une image de référence) — `hero_controller.json > camera`, `player.gd`
+  (bras de caméra), `hero_readability.gd` (mêlée). Ne pas toucher à la caméra en parallèle.
 - 2026-11-23 (Claude) : **style d'interface nouveau en attente de validation** par Juan David
   (`design/ux/style-interface.md`, statut brouillon). La tâche du matin ne restyle aucun autre écran tant que ce guide
   n'est pas marqué « validé par Juan David ».
