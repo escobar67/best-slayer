@@ -25,7 +25,7 @@
   seule 1876 / 1876, planches comparées `production/qa/evidence/heros-<héros>-vs-planche-2026-11-23.jpg`, captures en
   jeu `heros-<héros>-jeu-*-2026-11-23.png`. **Reste** : Brèche est plus trapu que sa planche (jambes courtes, tête
   grosse : même défaut de squelette que Demain-9, à traiter de la même façon avec ses animations) ; cape de Sévère ;
-  Fantassin non refait. Commits poussés sur la branche `claude/2026-11-22-corps-heros`, fusion demandée par Juan David le 2026-11-23.
+  Fantassin non refait. Commits poussés sur la branche `claude/2026-11-22-corps-heros`, PR #79 ; suite complète relancée seule après fusion de `main` (#76 à #78) : 1913 / 1913. Fusion demandée par Juan David le 2026-11-23.
 - 2026-11-22 fin de soirée (Claude, conversation héros 3D, branche `claude/2026-11-22-corps-heros`) : **corps de Brèche,
   Sévère et Demain-9 refaits** (« je ne vois aucune diff », « répare les modèles pour qu'ils soient comme il se doit » :
   la reprise des poids du soir ne suffisait pas, la forme elle-même était fausse). Le corps en tubes est remplacé par le
