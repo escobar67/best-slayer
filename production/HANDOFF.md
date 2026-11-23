@@ -12,8 +12,9 @@
 
 ## Fait
 - 2026-11-23 (Claude, conversation boss, même branche `claude/2026-11-23-hud-entrainement`, PR #82) : **contour des
-  héros affiné** (demande de Juan David : « trop abusé »). `arena_waves.json > player_outline.thickness` 0,03 → 0,012 m
-  et `feedback.json > hero_readability.outline_alpha` 0,7 → 0,5. Vaut en solo et en coop (même réglage). Capture
+  héros affiné** (demandes de Juan David : « trop abusé », puis « réduis encore »). `arena_waves.json >
+  player_outline.thickness` 0,03 → 0,012 → 0,006 m et `feedback.json > hero_readability.outline_alpha` 0,7 → 0,5 →
+  0,35. Vaut en solo et en coop (même réglage). Capture
   `production/qa/evidence/contour-heros-avant-apres-2026-11-23.png` ; GDD `feedback-et-juice.md` R-M1. À valider par
   Juan David : finesse en jeu, et en coop si la couleur de chaque joueur se reconnaît encore dans la mêlée (non
   vérifié à plusieurs héros). `capture_hud_tutoriel.gd` accepte un 3ᵉ argument `net` (3D à pleine résolution).

@@ -207,9 +207,9 @@ C'est le cœur du « juicy ». Référence : impacts de *Super Smash Bros. Ultim
 Priorité « jeu lisible et digne d'un AAA » (audit du 2026-11-21 : lisibilité 1,5/5). Présentation locale seulement
 (ADR-0005), réglages `feedback.json > hero_readability` ; `enabled: false` rend l'ancien comportement.
 - **R-M1 Contour** : le héros local est cerné de sa couleur de joueur en solo comme en coop (J1 blanc cassé), opacité
-  `outline_alpha` (0,5) et épaisseur `arena_waves.json > player_outline.thickness` (1,2 cm). Jamais noir.
-  Retour de Juan David du 2026-11-23 (« trop abusé ») : le contour faisait 3 cm à 0,7 d'opacité, trop épais avec la
-  caméra à l'épaule ; il reste un trait fin qui détache le héros sans le cerner comme un autocollant.
+  `outline_alpha` (0,35) et épaisseur `arena_waves.json > player_outline.thickness` (0,6 cm). Jamais noir.
+  Retours de Juan David du 2026-11-23 (« trop abusé », puis « réduis encore ») : 3 cm à 0,7 d'opacité, puis 1,2 cm
+  à 0,5, puis 0,6 cm à 0,35. Ce n'est plus qu'un léger liseré qui détache le héros du décor.
 - **R-M2 Silhouette** : là où un ennemi ou le décor cache un héros, sa forme reste visible (liseré de Fresnel de la
   couleur du joueur, remplissage presque nul). Coupée en qualité d'effets Bas.
 - **R-M3 Caméra** : pression de la foule P = Σ (1 − d/rayon) sur les ennemis à moins de `radius` (4,5 m) ;

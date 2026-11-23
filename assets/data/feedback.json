@@ -133,7 +133,7 @@
 		"_xray": "Silhouette du héros vue à travers ce qui le cache (assets/shaders/hero_xray.gdshader), à la couleur de son joueur : fill_alpha = opacité du remplissage, rim_alpha = opacité ajoutée sur les bords, rim_power = finesse du liseré (plus haut = plus fin), min_fx_quality = qualité des effets minimale (Options > Vidéo : 0 bas, 1 moyen, 2 haut) pour l'afficher, car elle redessine le modèle du héros.",
 		"xray": { "fill_alpha": 0.04, "rim_alpha": 0.45, "rim_power": 3.0, "min_fx_quality": 1 },
 		"_outline_alpha": "Opacité du contour du héros (couleur de son joueur) : un trait plein et constant fait « autocollant » sur le rendu peint (relecture DA du 2026-11-23).",
-		"outline_alpha": 0.5,
+		"outline_alpha": 0.35,
 		"_camera_crowd": "Recul de caméra en mêlée : chaque ennemi à moins de radius m compte 1 au contact, 0 au bord ; la somme passe de start à full pour aller de 0 à 100 % du recul. extra_distance (m) s'ajoute au bras (hero_controller.json > camera.distance), extra_pitch_deg monte la caméra, shoulder_center ramène le héros vers le centre de l'écran (0 = reste à l'épaule, 1 = centré ; hero_controller.json > camera.shoulder_offset). rise_k / fall_k : vitesses d'aller et de retour (1/s ; retour lent pour ne pas pomper).",
 		"camera_crowd": { "radius": 4.5, "start": 1.5, "full": 4.5, "extra_distance": 1.5, "extra_pitch_deg": 14.0, "shoulder_center": 0.8, "rise_k": 2.5, "fall_k": 0.8 },
 		"_hero": "Taille du héros à l'écran pour les barres et les chiffres qui l'évitent : hauteur et largeur en mètres.",

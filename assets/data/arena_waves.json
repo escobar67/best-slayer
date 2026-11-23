@@ -132,7 +132,7 @@
 	},
 	"player_outline": {
 		"_doc": "Coop (GDD Multijoueur PVE L5, CA-14) : contour de chaque héros à la couleur de son joueur (revive.marker_colors), par tampon de stencil sur les matériaux de son modèle (src/core/player_outline.gd), posé par le HUD des alliés ; rien en solo. thickness : épaisseur en mètres (0 = aucun contour ; 0,02 à 0,04 se lit depuis la caméra de jeu sans empâter la silhouette).",
-		"thickness": 0.012
+		"thickness": 0.006
 	},
 	"specials": {
 		"horde": {
