@@ -7,43 +7,102 @@ Tout part de zéro : aucun ancien maillage n'est réutilisé, seuls les squelett
 1. **Pièces** (Python 3 + numpy, scipy, Pillow, opencv) : `python3 run9_<héros>.py <dossier de sortie>`
    (`<héros>` = `breche`, `severe`, `demain`). Écrit un `.npz` par pièce (corps, tête, yeux, cheveux, plaques, col, chaussures…),
    les textures et `pieces.json`.
-2. **Assemblage dans Blender** (4.5) : dans la console Python de Blender, définir `HERO_DIR` (dossier de l'étape 1),
-   `SRC_GLB` (le GLB du jeu, pour son squelette et ses animations) et `OUT_GLB`, puis
-   `exec(open("assemble_fb.py", encoding="utf-8").read())`. Pièces sur le squelette, tissus simulés, un seul maillage, export GLB.
-3. **Version jeu** : garder le nom du squelette d'origine (Brèche : `Breche_Rig.001`, sinon ses animations ne le trouvent plus),
-   séparer les épines de Sévère sur l'os `Spine2` (objet `Epines`, verrouillé par `tests/integration/heroes/heroes_models_anim_test.gd`),
-   alléger les plaques d'armure (décimation), puis exporter vers `assets/models/characters/`.
-4. **Croissants de Sévère** : `python3 croissants_severe.py <sortie.glb> [aperçu.png]` (bpy). Même structure de nœuds que
+2. **Assemblage et pose de liaison** (module `bpy`, sans ouvrir Blender) :
+   `python3 assembler.py <dossier de l'étape 1> <GLB du jeu> <sortie.glb>`. Le GLB du jeu donne le squelette et les
+   animations ; le squelette garde son nom (Brèche : `Breche_Rig.001`, sinon ses animations ne le trouvent plus). Enchaîne
+   `assemble_fb.py` (pièces sur le squelette, tissus, plaques allégées si elles dépassent le budget, épines de Sévère
+   attachées à l'os `Spine2`, un seul maillage, export) et `relier_pose.py` (corps lié bras baissés, voir ci-dessous).
+3. **Installation** : copier la sortie vers `assets/models/characters/chr_<héros>_rig.glb`, laisser Godot réimporter.
+4. **Contrôle dans les poses du jeu** : voir « Contrôle » ci-dessous. Obligatoire avant de livrer.
+5. **Croissants de Sévère** : `python3 croissants_severe.py <sortie.glb> [aperçu.png]` (bpy). Même structure de nœuds que
    l'ancien `wpn_croissant_severe.glb` (`Croissant` > `Fragment`, `Fragment2`), lue par `src/gameplay/player/severe_crescents.gd`.
 
-## Articulations : étape obligatoire avant d'intégrer un héros (2026-11-22)
-Les poids de peau ne se calculent plus « au plus près de l'os » : chaque membre tournait d'un bloc (épaules et coudes
-cassés, plaques tordues). Trois outils, à lancer dans cet ordre pour tout héros, quelle que soit l'origine de son
-maillage (cette chaîne, un GLB généré, une sculpture) :
+## Le corps : un corps humain habillé, pas des tubes (2026-11-22)
+Jusqu'au 2026-11-22, le corps était fait de tubes (`loft_x`, `loft_y`) collés les uns aux autres : pas d'épaule, pas
+d'aisselle, pas de hanche. Aucun réglage de poids ne donne alors une articulation correcte, et Juan David l'a vu en jeu.
+`corps_mh.py` (`h.build_body_mh(...)`) le remplace par le corps MakeHuman (CC0), qui a la bonne topologie et des poids
+peints à la main :
+- **Mesures** : le corps prend les longueurs du squelette du jeu, seul lien avec les animations. Le tronc reste d'un bloc
+  pour garder les courbures de la colonne (ventre plat, creux des reins).
+- **Habillage** : les tubes ne servent plus que de gabarit. Le corps est ramené à la largeur du dessin, par rangée (tronc,
+  jambes) ou par colonne (bras). L'épaisseur vient du corps, pas du dessin, qui n'a pas de vue de profil exploitable.
+- **Le dessin n'a ni la symétrie ni les proportions du squelette** (jambes plus longues, entrejambe plus haut, axe
+  décalé). Le corps reste centré sur les os ; la texture est lue aux bons endroits grâce à des repères de hauteur
+  (`reperes=dict(cheville=…, genou=…, entrejambe=…)`, en pixels de la planche). Les pièces placées d'après le dessin
+  (plaques, chaussures, mains) sont ramenées sur le corps automatiquement.
+- **Pose de liaison** : le corps est construit bras en croix (pour la texture) et bras baissés, coudes fléchis (pose
+  naturelle de MakeHuman, épaules non déformées). `relier_pose.py` écrit la seconde dans le GLB : en jeu les bras
+  tournent de 20 à 40° autour d'elle, au lieu de 80° autour des bras en croix. Le repos du squelette ne change pas.
+- **Texture** : autour des bras et des jambes, le dessin est déroulé au lieu d'être projeté droit, pour ne pas étirer le
+  dessus des bras (ce que la caméra du jeu regarde le plus).
+- **Plaques d'armure** : posées sur le corps, chacune suit un seul os (`os="Spine2"`). Une épaulière est fixée au buste et
+  penchée vers le bras (`incline=("LeftArm", 22)`), comme sur les vues bras baissés du dessin. `plaques_res=1` évite de
+  les alléger après coup (elles ressortaient froissées).
 
-1. **Poids** : `python3 articuler_heros.py <héros.glb> <sortie.glb> --cibles=<cibles MakeHuman du héros>`
-   (numpy + scipy, sans Blender). Le corps MakeHuman (CC0, poids peints à la main sur 163 os, `../makehuman/rigs/`) est
-   mis aux mesures du squelette du jeu ; chaque sommet prend les poids du point du corps le plus proche, du même
-   membre ; les plaques (matériau `plaques`) suivent un seul os. Seuls JOINTS_0 et WEIGHTS_0 changent dans le GLB.
-   Cibles utilisées : Brèche `african-male-old:0.6,caucasian-male-old:0.4,universal-male-young-maxmuscle-averageweight:0.5` ;
-   Sévère `caucasian-female-young:1.0,universal-female-young-averagemuscle-minweight:0.5` ;
-   Demain-9 `asian-female-young:0.6,caucasian-female-young:0.4,universal-female-young-averagemuscle-minweight:0.7`.
-2. **Poses du jeu** : `<godot> --headless --path . -s res://tools/qa/dump_poses_heros.gd -- <poses.json> [héros…]`
-   (quelques secondes, sans rendu) : pose réelle de chaque os à 5 instants de chaque clip joué par le jeu.
-3. **Planche de contrôle** : `python3 controle_articulations.py <héros.glb> <poses.json> <héros> <planche.png>`
-   (bpy, Cycles). Options : `--clips=Idle_Loop:1,Sprint_Loop:1`, `--vues=q34,dos,buste,busteface,bustedos`, `--geo`
-   (argile, sans texture : les plis et les trous se voient mieux), `--mesures` (chiffres seuls, 2 s). Le clip `repos`
-   montre la pose de liaison. La planche se regarde à côté de la planche de référence du héros (vues bras baissés de
-   `design/art/concepts/chr_<héros>_poses_v1.png`) : on n'intègre pas un héros dont la planche montre un membre
-   détaché, un tube ouvert ou une plaque tordue.
+- **Membres lus sur le dessin** (2026-11-23) : un gabarit tracé à la main est faux de 10 à 40 %. Trop large, il donnait
+  à Sévère des bras de 10 cm (le dessin en montre 6,5) qui lisaient le fond gris du dessin ; trop étroit, des jambes grêles
+  à Demain-9. Avec `bras_dessin=True` et `jambes_dessin=True`, l'épaisseur est relevée sur l'image qui donne la texture ;
+  le gabarit ne sert plus qu'à trouver le membre. `jambes_miroir="L"` : la jambe cachée (pan de tissu) reprend l'autre.
+  `relief_bras` / `relief_jambes` (m) : le corps ne suit le dessin que dans ses grandes lignes, les muscles, le coude et le
+  genou restent ceux du corps. Sans cela le membre prend le profil du gabarit : un tube, « du caoutchouc ».
+- **Ligne d'épaule** (`ligne_epaule=True`) : entre le cou et l'épaule, le dessus du corps monte jusqu'au haut du gabarit du
+  torse, à tracer sur le trapèze du dessin. Le corps de base a les épaules tombantes : le cou paraissait long.
+- **Poignet** : la main est la suite du même maillage (mêmes sommets MakeHuman que le corps, mêmes poids au raccord). Plus
+  de manchette ouverte ; `fondu_main="peau"` fond la texture de l'avant-bras vers la teinte de la main.
+- **Squelette aux proportions du dessin** : `os={os: (X, Y)}` dans la configuration déplace des articulations (Demain-9 :
+  bassin sous l'entrejambe du dessin, donc jambes courtes ; axe du personnage mal placé, donc épaules trop larges).
+  Les rotations des animations restent valables, mais les clés de position du bassin sont à recuire :
+  `tools/art/bake_demain_9_motion.gd`, `fix_demain_motion.gd`, puis `ancrer_pieds.gd -- demain_9`.
+  `reperes["bras"]=dict(L=(épaule, coude, poignet), R=…)` (px) cale la texture le long du bras.
 
-Le test `tests/integration/heroes/heroes_skin_weights_test.gd` verrouille le résultat dans le jeu.
-Limites connues : le squelette du jeu n'a ni clavicule ni os de torsion, et les épaules sont dessinées bras en croix ;
-il reste une arête au sommet de l'épaule quand le bras descend. Le Fantassin (squelette Mixamo, maillage d'un seul
-tenant) n'est pas traité : son épaulière se déforme tant que le modèle n'est pas refait.
+Options utiles de `build_body_mh` : `cibles` (formes MakeHuman du corps, voir `../makehuman/targets/macrodetails`),
+`reperes`, `bornes_tronc` / `bornes_membres` / `bornes_jambes` (écart autorisé entre le corps et le dessin : un vêtement
+ample monte à 3, une combinaison moulante reste près de 1), `k_tronc` (part de l'élargissement reportée en épaisseur),
+`articulations` et `jambes_sur` (héros sans os de jambe, comme Sévère : jambes placées à la main, liées aux os de robe),
+`torsion` (part de la rotation du poignet reprise par le bas de l'avant-bras : le squelette n'a pas d'os de torsion),
+`deroule` (part de texture déroulée autour des membres). Une cible musculaire peut dépasser 1 (Sévère : 1,3) : à 0,9 le
+corps reste lisse.
+Option de la configuration du héros : `os_x` ramène des articulations du squelette sur le dessin (Sévère : épaules,
+coudes et poignets étaient 5 à 11 cm trop à l'extérieur ; ses animations, des rotations, restent valables).
+
+### Nouveau personnage : la marche à suivre
+1. Tracer les gabarits sur la planche (`loft_y("torse")`, `loft_x("bras_d")`, …). Bras et jambes : il suffit qu'ils
+   recouvrent le membre (`bras_dessin`, `jambes_dessin`). Torse : le haut du tracé suit le trapèze. Afficher la planche avec
+   une grille de pixels pour lire les repères.
+2. Vérifier sur la planche que les articulations du squelette tombent sur le dessin (bassin, genou, épaule, coude,
+   poignet) et que l'axe est celui du visage et de l'entrejambe, pas le milieu des mains. Sinon `os_x` ou `os`.
+3. `build_body_mh` avec les cibles du gabarit du personnage et ses repères de hauteur ; regarder le corps seul, sans
+   texture, bras en croix et bras baissés, avant de poser quoi que ce soit dessus.
+4. Tête, cheveux, mains, plaques (un os par plaque), chaussures : comme pour les trois héros.
+5. `assembler.py`, installation, puis le contrôle dans les poses du jeu.
+6. Comparer à la planche, côte à côte, dans la pose de la planche (`--clips=planche:0 --vues=face,arriere`) : épaisseur
+   des membres, ligne d'épaule, longueur du cou, taille. C'est cette comparaison qui a manqué le 2026-11-22.
+   `python3 comparer_planche.py <contrôle.png> 700 <planche de réf> <x0,x1 face> <x0,x1 dos> <sortie.png>`.
+
+## Contrôle dans les poses du jeu (obligatoire)
+1. **Poses** : `<godot> --headless --path . -s res://tools/qa/dump_poses_heros.gd -- <poses.json> [héros…]`
+   (quelques secondes, sans rendu) : pose réelle de chaque os à 5 instants de chaque clip joué par le jeu. À refaire
+   après chaque installation : le relevé dépend du squelette du GLB.
+2. **Planche** : `python3 controle_articulations.py <héros.glb> <poses.json> <héros> <planche.png>` (bpy, Cycles).
+   Options : `--clips=Idle_Loop:1,Sprint_Loop:1`, `--vues=q34,dos,face,arriere,buste,busteface,bustedos,mainG,mainD` (mainG / mainD : gros plan du poignet), `--geo` (argile, sans texture :
+   les plis et les trous se voient mieux), `--mesures` (chiffres seuls, 2 s). Le clip `repos` montre le repos du
+   squelette (bras en croix). La planche se regarde à côté des vues bras baissés de
+   `design/art/concepts/chr_<héros>_poses_v1.png` : on n'intègre pas un héros qui montre un membre détaché, un tube ouvert
+   ou une plaque tordue.
+3. **Tests** : `tests/integration/heroes/heroes_skin_weights_test.gd` (épaules et coudes partagés, plaques sur un seul os,
+   quatre os au plus, bras liés baissés) et `heroes_models_anim_test.gd`.
+
+## Ancien outil : `articuler_heros.py`
+Refait seulement les poids d'un GLB existant (le plus proche voisin sur le corps MakeHuman), sans toucher à sa forme.
+Il a servi le 2026-11-22 sur les corps en tubes, sans suffire : la forme elle-même était fausse. À garder pour un GLB
+venu d'ailleurs (modèle généré, sculpture) qu'on ne peut pas reconstruire ; pour un héros de cette chaîne, utiliser
+`build_body_mh`. `corps_mh.py` lui emprunte la lecture de MakeHuman.
+Le Fantassin (squelette Mixamo, maillage d'un seul tenant, autre chaîne : `tools/blender/fantassin_*`) n'est pas refait.
 
 ## Fichiers
-- `heroes_fb.py` : classe `Hero` (corps en anneaux texturés depuis la référence T-pose HD, tête, cheveux, cols, mains).
+- `heroes_fb.py` : classe `Hero` (gabarits tracés sur la planche, tête, cheveux, cols, mains).
+- `corps_mh.py` : corps MakeHuman habillé, pose de liaison, texture. `relier_pose.py` : pose de liaison dans le GLB.
+  `assembler.py` : assemblage sans interface. `controle_articulations.py` : planche dans les poses du jeu.
 - `face_fb.py`, `hair_fb.py`, `plates_fb.py`, `cloth_fb.py`, `shoe_fb.py`, `bodyref.py`, `build_hero.py` : visage, mèches,
   plaques d'armure, cape et tissus, chaussures, recalage planche → référence HD, utilitaires.
 - `reperes/` : 478 repères MediaPipe du visage sur chaque référence (`<héros>.json`) et sur la tête MakeHuman (`mh_<héros>.npz`),

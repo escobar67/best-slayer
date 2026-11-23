@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 ## (des sommets partagés entre le buste et le bras, entre le bras et l'avant-bras), les plaques d'armure suivent un
 ## seul os (elles ne se tordent pas) et aucun sommet ne dépend de plus de quatre os.
 ## Avant ce chantier, chaque membre était un tube rigide : aucune épaule ne se pliait.
+## Depuis le corps MakeHuman (`corps_mh.py`, `relier_pose.py`) : le maillage est lié bras baissés, pas bras en croix.
 
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const HEROES := ["breche", "severe", "demain_9"]
@@ -91,3 +92,30 @@ func test_no_vertex_depends_on_more_than_four_bones() -> void:
 		for vertex: Dictionary in _skin(hero):
 			worst = maxi(worst, (vertex.w as Dictionary).size())
 		assert_int(worst).override_failure_message("%s : un sommet dépend de %d os" % [hero, worst]).is_less_equal(4)
+
+
+## Hauteur dont le coude descend sous l'épaule dans la pose de liaison, en part de la longueur du bras (0 = bras en croix).
+const BOUND_ARM_DROP_MIN := 0.45
+
+
+func test_arms_are_bound_lowered_not_in_t_pose() -> void:
+	# Une épaule liée bras en croix puis tournée de 80° par les animations s'écrase : le corps est lié dans la pose
+	# naturelle (bras à ~50° sous l'horizontale). La pose de repos du squelette, elle, reste bras en croix.
+	for hero: String in HEROES:
+		var model := (Roster.MODELS[hero] as PackedScene).instantiate() as Node3D
+		add_child(model)
+		auto_free(model)
+		var skin: Skin = null
+		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			if mi.skin != null:
+				skin = mi.skin
+		assert_object(skin).is_not_null()
+		var bound := {}
+		for i in skin.get_bind_count():
+			bound[String(skin.get_bind_name(i))] = skin.get_bind_pose(i).affine_inverse().origin
+		for side in ["Left", "Right"]:
+			var arm: Vector3 = bound[side + "ForeArm"] - bound[side + "Arm"]
+			var drop := -arm.y / arm.length()
+			assert_float(drop).override_failure_message(
+				"%s : bras %s lié à l'horizontale (descente %.2f)" % [hero, side, drop]
+			).is_greater(BOUND_ARM_DROP_MIN)

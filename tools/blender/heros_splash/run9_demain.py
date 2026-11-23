@@ -5,7 +5,15 @@ from scipy import ndimage as ndi
 from build_hero import poly_mask, save
 R_Y = "(r>0.45)&(g>0.45)&(b<0.38)&(g>r*0.9)"        # jaune-vert de la veste et des bandes
 R_W = "(mx>0.55)&(sat<0.25)"                       # pièces claires (ceinture, sneakers, bandes beiges)
-cfg = dict(body_ref=UP + "design/art/trellis/demain9_tpose_face.png", body_tw=1024, image=UP + "design/art/concepts/chr_demain_9_poses_v1.png", rig="demain_9", mesh="Demain9", axis=315, feet=660, top=18, height=1.954, back_axis=880,
+# Squelette aux proportions du dessin (2026-11-23) : le bassin du squelette d'origine était sous l'entrejambe du dessin, d'où des
+# jambes courtes et un buste trop long. Hauteurs lues sur la planche (entrejambe 322 px, genou 457 px, cheville 612 px).
+# Axe du personnage : 328 px (visage, fermeture, entrejambe), et non 315 (milieu des deux mains : le bras droit est dessiné plus
+# long). Avec 315 les épaules du squelette étaient à 43 cm l'une de l'autre ; le dessin, bras baissés, en montre 33.
+OS = {"Hips": (0.0, 1.135), "Spine": (0.0, 1.250), "Spine2": (0.0, 1.420)}
+for _g, _s in (("Left", 1.0), ("Right", -1.0)):
+    OS.update({_g + "UpLeg": (_s * 0.085, 1.115), _g + "Leg": (_s * 0.080, 0.618), _g + "Foot": (_s * 0.072, 0.128),
+               _g + "Arm": (_s * 0.165, 1.580), _g + "ForeArm": (_s * 0.410, 1.578), _g + "Hand": (_s * 0.650, 1.598)})
+cfg = dict(os=OS, body_ref=UP + "design/art/trellis/demain9_tpose_face.png", body_tw=1024, image=UP + "design/art/concepts/chr_demain_9_poses_v1.png", rig="demain_9", mesh="Demain9", axis=328, feet=660, top=18, height=1.954, back_axis=880,
     head=dict(neck_rz=0.05, side_smooth=6, mouth_smooth=dict(r=0.014, n=10), targets={"asian-female-young": 0.6, "caucasian-female-young": 0.4, "universal-female-young-averagemuscle-minweight": 0.7, "head-oval": 0.2}, eyeL=(338.7, 60.3), eyeR=(319.2, 60.3), chin=91, cut=0.3, center_x=True, neck_fwd=0.010, dz=0.025,
         ref=dict(path=UP + "design/art/trellis/demain9_tpose_face.png", eyeL=(535.6, 257.0), eyeR=(500.6, 256.9), lm=REP + "demain.json", mh=REP + "mh_demain.npz", hair_rule="(lum < 0.30) & (sat < 0.55)",
                  pose=(0, 0, 0), aniso=True, pose_limit=(30, 10, 6), anchor_gap=0.04, front_z0=-0.04, front_fade=0.06, nose=0, mouth=0, chin=313),
@@ -16,13 +24,21 @@ cfg = dict(body_ref=UP + "design/art/trellis/demain9_tpose_face.png", body_tw=10
 h = Hero(cfg, sys.argv[1]); J = h.Jpx
 c_ = h.A[120:140, 395:440].reshape(-1, 3); sat_ = (c_.max(1) - c_.min(1)) / np.maximum(c_.max(1), 1e-4); skin = np.median(c_[sat_ > 0.18], 0); print("peau", (skin * 255).round())
 h.tile("peau", skin); h.tile("gant", [0.06, 0.06, 0.07]); h.tile("gant_bout", [0.62, 0.66, 0.30])
-h.loft_y("torse", [[306,116],[328,116],[333,122],[370,126],[378,160],[366,200],[368,240],[372,262],[372,300],[258,300],[258,262],[262,240],[264,200],[252,160],[262,126],[299,122]],
+# haut du gabarit : la ligne d'épaule du dessin (trapèze qui monte vers le col, 350,116 -> 372,121), sinon le cou paraît long
+h.loft_y("torse", [[316,112],[340,112],[350,116],[372,121],[379,131],[378,160],[366,200],[368,240],[378,262],[386,300],[272,300],[272,262],[274,240],[264,200],[252,160],[250,130],[262,121],[306,116]],
          2.6, [[116,0.75],[118,0.68],[140,0.55],[200,0.62],[250,0.66],[300,0.72]], ["Hips","Spine","Spine2","Neck"], J["Head"], k=64)
-h.loft_x("bras_d", [[264,108],[264,150],[94,150],[94,116]], 92, -1, 0.95, ["RightArm","RightForeArm","RightHand"], (26,142))
-h.loft_x("bras_g", [[366,108],[366,150],[542,150],[542,116]], 540, 1, 0.95, ["LeftArm","LeftForeArm","LeftHand"], (598,142))
-h.loft_y("jambe_d", [[256,290],[316,296],[317,330],[314,360],[311,400],[310,430],[309,460],[310,490],[310,520],[308,560],[307,600],[307,626],[291,626],[291,604],[289,580],[285,550],[281,515],[280,495],[282,475],[284,455],[283,430],[281,400],[279,370],[276,330]], 2.4, [[290,0.95],[400,0.92],[455,0.9],[500,1.0],[560,0.95],[626,1.0]], ["RightUpLeg","RightLeg","RightFoot"], (J["RightFoot"][0], 626), k=48, use_fg=False, sm=3)
-h.loft_y("jambe_g", [[314,296],[374,290],[366,330],[362,360],[358,400],[355,430],[352,455],[354,475],[356,500],[355,520],[350,550],[345,580],[342,604],[342,626],[326,626],[326,600],[326,560],[325,520],[324,490],[325,460],[324,430],[323,400],[321,360],[318,330]], 2.4, [[290,0.95],[400,0.92],[455,0.9],[500,1.0],[560,0.95],[626,1.0]], ["LeftUpLeg","LeftLeg","LeftFoot"], (J["LeftFoot"][0], 626), k=48, use_fg=False, sm=3)
-h.build_body()
+h.loft_x("bras_d", [[264,104],[264,172],[94,172],[94,110]], 92, -1, 0.95, ["RightArm","RightForeArm","RightHand"], (26,142))
+h.loft_x("bras_g", [[366,110],[366,168],[542,168],[542,114]], 540, 1, 0.95, ["LeftArm","LeftForeArm","LeftHand"], (598,142))
+# Jambes : silhouette de la jambe gauche du dessin (la droite est cachée par le pan holographique), sans les lames de cristal ;
+# la jambe droite est son miroir autour de l'entrejambe (x = 328 px).
+_JG = [(325, 330, 384), (340, 332, 383), (360, 335, 381), (400, 338, 377), (440, 340, 372), (460, 341, 371), (480, 342, 370), (500, 344, 368), (520, 345, 366), (560, 346, 363), (600, 346, 360), (626, 345, 360)]
+_pg = [[a, y] for y, a, b in _JG] + [[b, y] for y, a, b in reversed(_JG)]; _pd = [[656 - x, y] for x, y in _pg]
+_rt = [[325,0.95],[400,0.95],[455,0.92],[500,1.0],[560,0.95],[626,1.0]]
+h.loft_y("jambe_d", _pd, 2.4, _rt, ["RightUpLeg","RightLeg","RightFoot"], (J["RightFoot"][0], 626), k=48, use_fg=False, sm=3)
+h.loft_y("jambe_g", _pg, 2.4, _rt, ["LeftUpLeg","LeftLeg","LeftFoot"], (J["LeftFoot"][0], 626), k=48, use_fg=False, sm=3)
+h.build_body_mh(cibles={"asian-female-young": 0.6, "caucasian-female-young": 0.4, "universal-female-young-maxmuscle-averageweight": 0.7}, reperes=dict(cheville=612, genou=457, entrejambe=322, bras=dict(L=(380, 458, 525), R=(272, 185, 100))), cheville=0.93, epaule_max=1.6,
+                jambes_dessin=True, jambes_miroir="L", relief_jambes=0.10, ligne_epaule=True, bras_dessin=True, relief_bras=0.10)
+if os.environ.get("BS_CORPS_SEUL"): h.write_manifest(); sys.exit(0)
 h.make_head()
 # ---- cheveux : volume (coque dimensionnée sur les silhouettes) texturé par la référence, puis mèches arrêtées sur la silhouette de la référence
 import face_fb, hair_fb
@@ -63,11 +79,11 @@ x0, y0, x1, y1 = box; holo = h.A[y0:y1 + 1, x0:x1 + 1].copy(); save(holo, h.out 
 for side, poly, bone, zf, zb in (("d", [[277,492],[305,510],[305,570],[296,604],[283,575],[279,530]], "RightLeg", 0.012, 0.052), ("g", [[380,492],[353,510],[353,570],[361,604],[373,575],[377,530]], "LeftLeg", 0.052, 0.012)):
     V, F, UV, box = card(poly, zf, zb, 0.012); w = h.wone(len(V), bone)
     h.add_piece("cristal_" + side, V, F, UV[np.where(F >= 0, F, 0)], w, "cristal", smooth=False)
-h.collar(120, 99, (0.064, 0.060), (0.058, 0.054), (0, 0), [0.04, 0.04, 0.045], piping=None, thick=0.005, zoff=0.045, flare=0.0, noise=0.02, name="col")      # col roulé noir (couvre le cou)
-h.collar(120, 98, (0.074, 0.068), (0.072, 0.064), (24, 42), [0.58, 0.62, 0.21], piping=[0.05, 0.05, 0.055], thick=0.007, zoff=0.047, flare=0.014, noise=0.04, name="col2", proj=False)      # col montant jaune, ouvert devant
+h.collar(134, 103, (0.060, 0.058), (0.053, 0.052), (0, 0), [0.04, 0.04, 0.045], piping=None, thick=0.005, zoff=0.045, flare=0.0, noise=0.02, name="col")      # col roulé noir (couvre le cou)
+h.collar(129, 100, (0.068, 0.066), (0.084, 0.074), (24, 42), [0.50, 0.50, 0.24], piping=[0.05, 0.05, 0.055], thick=0.007, zoff=0.047, flare=0.014, noise=0.04, name="col2", proj=False)      # col montant jaune, ouvert devant
 import plates_fb
 pk = plates_fb.PlateKit(h)
-pk.plate("ceinture", "torse", [[262,228],[372,228],[372,272],[262,272]], rule=R_W, gap=0.006, thick=0.010, bevel=0.008)
+pk.plate("ceinture", "torse", [[262,228],[372,228],[372,272],[262,272]], rule=R_W, gap=0.006, thick=0.010, bevel=0.008, os="Hips")
 plaques = pk.bake()
 import shoe_fb
 SNK = dict(len=0.295, heel_back=0.062, width=0.124, sole=0.034, drop=0.35, collar=0.14, spring=0.014, cream=[0.80, 0.78, 0.72], lime=[0.66, 0.72, 0.24])

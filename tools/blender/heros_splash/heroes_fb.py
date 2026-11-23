@@ -67,6 +67,12 @@ class Hero:
         import copy
         rig = copy.deepcopy(RIGS[cfg["rig"]]); ox = rig["bones"]["Hips"]["head"][0]      # rigs.json : rigs relevés côte à côte, on les ramène à x = 0
         for b in rig["bones"].values(): b["head"][0] -= ox; b["tail"][0] -= ox
+        self.os_deplaces = {}
+        for b, x in cfg.get("os_x", {}).items():      # articulations du squelette du jeu ramenées sur le dessin (X en mètres, depuis l'axe)
+            dx = x - rig["bones"][b]["head"][0]; rig["bones"][b]["head"][0] += dx; rig["bones"][b]["tail"][0] += dx; self.os_deplaces[b] = list(rig["bones"][b]["head"])
+        for b, (x, y) in cfg.get("os", {}).items():      # idem en largeur et en hauteur (X, Y en mètres) : squelette aux proportions du dessin
+            hd = rig["bones"][b]["head"]; tl = rig["bones"][b]["tail"]; dx = x - hd[0]; dy = y - hd[2]
+            hd[0] += dx; tl[0] += dx; hd[2] += dy; tl[2] += dy; self.os_deplaces[b] = list(hd)
         self.rig = rig; self.B = list(rig["bones"])
         self.Jpx = {b: (self.AX + v["head"][0] / S, self.FEET - v["head"][2] / S) for b, v in rig["bones"].items()}
         self.Jy = {b: v["head"][1] for b, v in rig["bones"].items()}
@@ -406,6 +412,11 @@ class Hero:
         """Couleur vue de face aux px de planche (fx, fy) : référence HD si disponible, sinon la planche."""
         if self.BR is not None and img is None: return samp(self.BR["img"], *self.BR["fn"](fx, fy))
         return samp(self.Ac if img is None else img, fx, fy)
+    def front_fg(self, fx, fy):
+        """Le px de planche (fx, fy) est-il sur le personnage, dans l'image qui donne la texture de face ?"""
+        if self.BR is not None: m = self.BR["fg"]; px, py = self.BR["fn"](fx, fy)
+        else: m = self.fg; px, py = fx, fy
+        return ndi.map_coordinates(m.astype(np.float32), [np.asarray(py, float), np.asarray(px, float)], order=1, mode="constant") > 0.5
     def X(self, px): return (px - self.AX) * self.S
     def Y(self, py): return (self.FEET - py) * self.S
     def front_px(self, X, Y): return self.AX + X / self.S, self.FEET - Y / self.S
@@ -465,6 +476,10 @@ class Hero:
         for i, x in enumerate(cols):
             C[i] = (self.X(x), self.Y(cy[i]), zc); P[i, :, 0] = C[i, 0]; P[i, :, 1] = C[i, 1] + a[i] * self.S * np.cos(t); P[i, :, 2] = zc + a[i] * self.S * ratio * np.sin(t)
         self.parts.append(dict(name=name, P=P, C=C, ctr=np.stack([np.array(cols, float), cy], 1), bones=bones, end=end)); print(name, len(cols), "anneaux")
+    def build_body_mh(self, **opts):
+        """Corps MakeHuman habillé aux silhouettes tracées (remplace build_body, voir corps_mh.py)."""
+        import corps_mh
+        return corps_mh.build(self, opts)
     def tile(self, name, color):
         self.tiles[name] = np.array(color, np.float32)
     # ---------- atlas, relief, pièce « corps »
@@ -536,13 +551,15 @@ class Hero:
         V = np.concatenate(V); UV = np.concatenate(UV); F = np.concatenate(F)
         self.add_piece("corps", V, F, UV[np.where(F >= 0, F, 0)], np.concatenate(Wt), "atlas", smooth=True)
         print("corps : sommets", len(V), "| atlas", AW, AH)
-    def add_piece(self, name, V, F, UVc, W, mat, smooth=True, extra=None):
+    def add_piece(self, name, V, F, UVc, W, mat, smooth=True, extra=None, arrays=None, recale=True):
         if getattr(self, "unpitch", None) is not None and name in ("tete", "yeux", "cheveux_coque", "meches", "cheveux"):
             V = self.unpitch(V)      # tête remise droite (calage fait tête levée, comme sur le dessin)
+        if recale and getattr(self, "corps", None) is not None and name != "corps" and name not in self.c.get("hors_recalage", ("tete", "yeux", "cheveux_coque", "meches", "cheveux", "col", "col2", "col_int")):
+            import corps_mh; V = corps_mh.vers_os(self, V)      # pièce placée d'après le dessin : ramenée sur le corps centré sur les os
         F = np.asarray(F); F = np.pad(F, ((0, 0), (0, 4 - F.shape[1])), constant_values=-1) if F.shape[1] < 4 else F
         UVc = np.asarray(UVc, np.float32)
         if UVc.shape[1] < 4: UVc = np.pad(UVc, ((0, 0), (0, 4 - UVc.shape[1]), (0, 0)))
-        np.savez_compressed(self.out + "/" + name + ".npz", V=self.toB(V).astype(np.float32), F=F.astype(np.int32), UVc=UVc, W=np.asarray(W, np.float32), smooth=np.array(smooth))
+        np.savez_compressed(self.out + "/" + name + ".npz", V=self.toB(V).astype(np.float32), F=F.astype(np.int32), UVc=UVc, W=np.asarray(W, np.float32), smooth=np.array(smooth), **(arrays or {}))
         self.pieces.append(dict(name=name, mat=mat, **(extra or {})))
         tri = int((F[:, 3] >= 0).sum()) * 2 + int((F[:, 3] < 0).sum()); print("pièce", name, len(V), "sommets", tri, "triangles")
     def wone(self, n, bone): w = np.zeros((n, len(self.B)), np.float32); w[:, self.B.index(bone)] = 1; return w
@@ -1071,6 +1088,11 @@ class Hero:
             pre = side + "-"; wrist = Jm[pre + "hand"]; d = wrist - Jm[pre + "elbow"]; d /= np.linalg.norm(d)
             used = np.zeros(len(MV), bool); used[[i for f in faces for i in f]] = True
             sel = used & (((MV - wrist) @ d) > -0.03) & ((MV[:, 0] < 0) if side == "r" else (MV[:, 0] > 0)) & (np.linalg.norm(MV - wrist, axis=1) < 0.27)
+            corps = getattr(self, "corps", None); corps = corps if corps is not None and "mh_VX" in corps else None
+            if corps is not None:      # corps MakeHuman : la main est la suite du même maillage. Elle garde ce que le corps a retiré, plus un rang de recouvrement
+                ote = corps["mh_ote"]; fsel = [f for f in faces if all(sel[i] for i in f)]
+                vc = {i for f in fsel if any(ote[i] for i in f) for i in f}
+                sel = np.zeros(len(MV), bool); sel[[i for f in fsel if any(i in vc for i in f) for i in f]] = True
             idx = np.where(sel)[0]; remap = -np.ones(len(MV), int); remap[idx] = np.arange(len(idx)); pts = MV[idx].copy(); p0 = pts.copy()
             fs = [[int(remap[i]) for i in f] for f in faces if all(sel[i] for i in f)]
             fj = {f: [Jm[pre + "finger-%d-%d" % (f, j)].copy() for j in (1, 2, 3, 4)] for f in range(1, 6)}
@@ -1092,7 +1114,14 @@ class Hero:
             if tiles and "tip" in tiles: uvv = np.where((tipd < 0.022)[:, None], np.array(self.tile_uv[tiles["tip"]]), np.array(self.tile_uv[tiles["main"]]))
             else: uvv = np.tile(self.tile_uv[(tiles or {}).get("main", "peau")], (len(out), 1))
             F = np.array([f + [-1] * (4 - len(f)) for f in fs]); UVc = uvv[np.where(F >= 0, F, 0)]
-            self.add_piece("main_" + side, out, F, UVc, self.wone(len(out), bone), "atlas", smooth=True)
+            Wm = self.wone(len(out), bone)
+            if corps is not None:      # raccord : au poignet la main prend la place exacte du corps (même sommet MakeHuman), puis redevient elle-même sur 5 cm
+                Bp = corps["mh_VX"][idx]; coupe = corps["mh_ote"][idx]; rang = ~coupe
+                out = out + Bp[rang].mean(0) - out[rang].mean(0); c0 = Bp[rang].mean(0); tt = (out - c0) @ at
+                b = np.where(coupe, 1 - sstep((tt - tt[rang].max()) / 0.05), 1.0)[:, None]; out = b * Bp + (1 - b) * out
+                rad = (out - c0) - np.outer((out - c0) @ at, at); out[rang] -= 0.0012 * rad[rang] / np.maximum(np.linalg.norm(rad[rang], axis=1, keepdims=True), 1e-6)      # le rang de recouvrement passe juste sous la peau du bras
+                Wb = corps["mh_W"][idx]; Wm = np.where(Wb.sum(1, keepdims=True) > 0.5, b * Wb + (1 - b) * Wm, Wm)
+            self.add_piece("main_" + side, out, F, UVc, Wm, "atlas", smooth=True)
             print("  main", side, "échelle", round(float(s), 3))
     def collar(self, y_bot, y_top, r_bot, r_top, open_deg, color, piping=None, thick=0.006, name="col", zoff=0.0, flare=0.0, K=72, R=14, noise=0.07, proj=False, edge_piping=False, back_rise=0.0):
         """Col montant : anneau elliptique autour du cou, ouvert devant (V), épaisseur réelle, liseré en haut."""
@@ -1141,6 +1170,8 @@ class Hero:
             mats.setdefault("tete", dict(albedo="tete.png", rough=0.52, spec=0.35, sss=0.12))
             mats.setdefault("oeil", dict(albedo="oeil.png", rough=0.04, spec=0.7))
         if os.path.exists(self.out + "/cheveux.png"): mats.setdefault("cheveux", dict(albedo="cheveux.png", normal="cheveux_n.png", normal_strength=0.8, rough=0.42, spec=0.45))
+        if self.os_deplaces: extra.setdefault("os_deplaces", self.os_deplaces)
+        if getattr(self, "liaison", None): extra.setdefault("liaison", self.liaison)      # bras en croix -> pose de liaison, par os (corps_mh)
         man = dict(rig=self.rig["rig_name"], mesh=self.c["mesh"], bones=self.B, pieces=self.pieces, materials=mats, frame=dict(AX=float(self.AX), FEET=float(self.FEET), S=float(self.S), BX=float(self.BX), DY=float(self.DY), image=self.c["image"],
                    ref=(dict(path=self.REF["r"]["path"], s=self.REF["s"], ct=list(map(float, self.REF["ct"])), cs=list(map(float, self.REF["cs"]))) if getattr(self, "REF", None) else None)), **extra)
         json.dump(man, open(self.out + "/pieces.json", "w"), indent=1)

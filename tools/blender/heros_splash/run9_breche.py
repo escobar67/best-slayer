@@ -1,6 +1,6 @@
 import os, sys, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from heroes_fb import Hero, UP, REP
-cfg = dict(body_ref=UP + "design/art/trellis/breche_tpose_face.png", body_tw=1024, image=UP + "design/art/concepts/chr_breche_temporel_poses_v1.png", rig="breche", mesh="Breche", axis=309, feet=630, top=37, height=1.906, back_axis=880,
+cfg = dict(plaques_res=1, body_ref=UP + "design/art/trellis/breche_tpose_face.png", body_tw=1024, image=UP + "design/art/concepts/chr_breche_temporel_poses_v1.png", rig="breche", mesh="Breche", axis=309, feet=630, top=37, height=1.906, back_axis=880,
     head=dict(neck_rz=0.05, side_smooth=6, ear_tune=dict(k=1.15, flare=1.35, fade=0.016), targets={"african-male-old": 1.0}, eyeL=(323, 68.4), eyeR=(299.6, 68), chin=100, cut=1.1, neck_r=0.06,
         ref=dict(hair_rule="(lum > 0.45) & (sat < 0.25)", path=UP + "design/art/trellis/breche_tpose_face.png", eyeL=(533.5, 219.5), eyeR=(492.7, 219.2), lm=REP + 'breche.json', mh=REP + 'mh_breche.npz', pose=(-15, 0, 0), aniso=True, anchor_gap=0.03, front_z0=-0.03, front_fade=0.07, nose=236, mouth=254, chin=281.7, ears=(233, 272, 454, 571), fit_ears=False),
         crown_box=(296, 40, 324, 50),
@@ -17,7 +17,9 @@ h.loft_x("bras_d", [[234,108],[234,196],[98,196],[98,108]], 100, -1, 0.95, ["Rig
 h.loft_x("bras_g", [[384,108],[384,196],[520,196],[520,108]], 518, 1, 0.95, ["LeftArm","LeftForeArm","LeftHand"], (588,152))
 h.loft_y("jambe_d", [[205,342],[307,350],[307,590],[205,590]], 2.4, 0.9, ["RightUpLeg","RightLeg","RightFoot"], (J["RightFoot"][0], 590), k=48)
 h.loft_y("jambe_g", [[311,350],[413,342],[413,590],[311,590]], 2.4, 0.9, ["LeftUpLeg","LeftLeg","LeftFoot"], (J["LeftFoot"][0], 590), k=48)
-h.build_body()
+h.build_body_mh(cibles={"african-male-old": 0.6, "caucasian-male-old": 0.4, "universal-male-old-maxmuscle-averageweight": 0.5, "universal-male-old-averagemuscle-maxweight": 0.3},
+                reperes=dict(entrejambe=372), bornes_tronc=(0.95, 1.45), k_tronc=0.85)
+if os.environ.get("BS_CORPS_SEUL"): h.write_manifest(); sys.exit(0)
 h.make_head()
 import face_fb
 _hm = h.A[40:78, 285:335].reshape(-1, 3); _hm = _hm[(_hm.max(1) > 0.55) & ((_hm.max(1) - _hm.min(1)) / np.maximum(_hm.max(1), 1e-4) < 0.15)]
@@ -41,18 +43,20 @@ h.collar(134, 117, (0.064, 0.062), (0.060, 0.058), (0, 0), [0.11, 0.15, 0.23], p
 h.collar(150, 104, (0.082, 0.078), (0.086, 0.076), (4, 62), [0.12, 0.16, 0.25], piping=[0.80, 0.70, 0.52], thick=0.007, zoff=0.020, flare=0.016, proj=False, edge_piping=True, back_rise=0.03)
 import plates_fb
 pk = plates_fb.PlateKit(h)
-pk.plate("cuirasse", "torse", [[238,138],[380,138],[384,244],[234,244]], gap=0.006, thick=0.013, bevel=0.016, smooth=3.0)
-for sd_, part, cap, strap in (("d", "bras_d", [[192,110],[262,110],[262,168],[192,168]], [[248,108],[286,108],[286,180],[248,180]]),
-                              ("g", "bras_g", [[356,110],[426,110],[426,168],[356,168]], [[332,108],[370,108],[370,180],[332,180]])):
-    pk.plate("epaule_" + sd_, part, [cap], gap=0.014, thick=0.010, bevel=0.010, up=-0.25, smooth=2.5)
-    pk.plate("epaule_t" + sd_, "torse", [cap], gap=0.014, thick=0.010, bevel=0.010, up=-0.25, smooth=2.5)
-    pk.plate("sangle_" + sd_, "torse", [strap], gap=0.022, thick=0.009, bevel=0.009, smooth=2.5)
-pk.plate("brassard_d", "bras_d", [[98,136],[136,136],[136,188],[98,188]], gap=0.006, thick=0.010, bevel=0.010)
-pk.plate("brassard_g", "bras_g", [[484,136],[522,136],[522,188],[484,188]], gap=0.006, thick=0.010, bevel=0.010)
-pk.plate("tassette_d", "torse", [[226,248],[288,248],[288,342],[226,342]], gap=0.012, thick=0.010, bevel=0.010, smooth=3.0)
-pk.plate("tassette_g", "torse", [[332,248],[396,248],[396,342],[332,342]], gap=0.012, thick=0.010, bevel=0.010, smooth=3.0)
-pk.plate("botte_d", "jambe_d", [[206,492],[300,492],[300,626],[206,626]], gap=0.008, thick=0.012, bevel=0.012)
-pk.plate("botte_g", "jambe_g", [[320,492],[414,492],[414,626],[320,626]], gap=0.008, thick=0.012, bevel=0.012)
+pk.plate("cuirasse", "torse", [[238,138],[380,138],[384,244],[234,244]], gap=0.006, thick=0.013, bevel=0.016, smooth=3.0, os="Spine2")
+# Chaque plaque suit un seul os : épaulières et sangles fixées au buste (penchées vers le bras, comme sur les vues bras baissés),
+# brassards sur l'avant-bras, tassettes sur la cuisse, jambières sur le tibia.
+for sd_, G_, part, cap, strap in (("d", "Right", "bras_d", [[192,110],[262,110],[262,168],[192,168]], [[248,108],[286,108],[286,180],[248,180]]),
+                                  ("g", "Left", "bras_g", [[356,110],[426,110],[426,168],[356,168]], [[332,108],[370,108],[370,180],[332,180]])):
+    pk.plate("epaule_" + sd_, part, [cap], gap=0.014, thick=0.010, bevel=0.010, up=-0.25, smooth=2.5, os="Spine2", incline=(G_ + "Arm", 22))
+    pk.plate("epaule_t" + sd_, "torse", [cap], gap=0.014, thick=0.010, bevel=0.010, up=-0.25, smooth=2.5, os="Spine2", incline=(G_ + "Arm", 22))
+    pk.plate("sangle_" + sd_, "torse", [strap], gap=0.022, thick=0.009, bevel=0.009, smooth=2.5, os="Spine2")
+pk.plate("brassard_d", "bras_d", [[98,136],[136,136],[136,188],[98,188]], gap=0.006, thick=0.010, bevel=0.010, os="RightForeArm")
+pk.plate("brassard_g", "bras_g", [[484,136],[522,136],[522,188],[484,188]], gap=0.006, thick=0.010, bevel=0.010, os="LeftForeArm")
+pk.plate("tassette_d", "torse", [[226,248],[288,248],[288,342],[226,342]], gap=0.012, thick=0.010, bevel=0.010, smooth=3.0, os="RightUpLeg")
+pk.plate("tassette_g", "torse", [[332,248],[396,248],[396,342],[332,342]], gap=0.012, thick=0.010, bevel=0.010, smooth=3.0, os="LeftUpLeg")
+pk.plate("botte_d", "jambe_d", [[206,492],[300,492],[300,626],[206,626]], gap=0.008, thick=0.012, bevel=0.012, os="RightLeg")
+pk.plate("botte_g", "jambe_g", [[320,492],[414,492],[414,626],[320,626]], gap=0.008, thick=0.012, bevel=0.012, os="LeftLeg")
 plaques = pk.bake()
 import shoe_fb
 BOOT = dict(len=0.33, heel_back=0.075, width=0.15, sole=0.032, drop=0.15, collar=0.17, spring=0.010, ivory=[0.78, 0.70, 0.58], sole_w=1.06)

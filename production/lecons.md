@@ -76,6 +76,33 @@ Outils : `tools/blender/heros_splash/` (voir son README).
   planche de contrôle dans les vraies poses du jeu). Un héros ne s'intègre plus sans cette planche, comparée aux vues bras
   baissés de sa planche de référence. Une T-pose réussie ne prouve rien sur le héros en mouvement.
 
+### Corps des héros refait (2026-11-22, soir)
+- Refusé : après la reprise des poids, « je ne vois aucune diff », « répare les modèles pour qu'ils soient comme il se doit ».
+  J'avais livré une correction invisible en jeu et renvoyé vers des fichiers. Une correction se juge dans le jeu, et se
+  montre par une capture avant / après depuis la caméra de jeu, pas par un diff.
+- Cause de fond : le corps était un assemblage de tubes. Refaire les poids d'une forme fausse ne suffit pas.
+- Ce qui marche : corps MakeHuman mis aux mesures du squelette, habillé à la largeur du dessin, lié bras baissés
+  (`tools/blender/heros_splash/README.md`, « Le corps »). Plaques sur un seul os, jamais allégées après coup.
+- Pièges rencontrés : le dessin n'est ni symétrique ni aux proportions du squelette (repères de hauteur, corps centré
+  sur les os) ; redresser la colonne os par os donne un ventre rond (tronc d'un bloc) ; le squelette de Sévère avait
+  les épaules 11 cm trop larges (`os_x`) ; les cibles « race » de MakeHuman sont le corps entier, les cibles
+  « universal … averageweight » sont vides.
+- Blender tourne dans le cloud (module `bpy`) : pas besoin du PC de Juan David ni du MCP pour construire et contrôler.
+
+### Silhouette comparée à la planche (2026-11-23)
+- Refusé : « proportions difformes » (Demain-9), « bras en caoutchouc » (Sévère). Le corps du 22 avait été contrôlé en
+  argile et dans les poses du jeu, jamais posé à côté de la planche. Toute livraison de personnage passe par
+  `comparer_planche.py` : modèle et planche côte à côte, même pose, même hauteur.
+- Causes : squelette qui n'a pas les proportions du dessin (bassin trop bas, axe pris au milieu des mains alors qu'un
+  bras est dessiné plus long) ; gabarits tracés à la main, faux de 10 à 40 % (bras de Sévère 10 cm au lieu de 6,5, jambes
+  de Demain-9 trop fines) ; membre qui prend le profil lisse du gabarit ; main posée dans une manchette ouverte ;
+  texture lue sur le fond du dessin.
+- Ce qui marche : mesurer les membres sur le dessin lui-même, ne suivre le dessin que dans ses grandes lignes pour garder
+  muscles, coude et genou du corps, raccorder la main au même maillage. Une cible musculaire MakeHuman à 0,9 ne se voit
+  pas ; il faut 1,3 et plus pour un corps sec.
+- Un rendu Cycles surexposé ne dit rien de la peau en jeu : le jeu a son propre éclairage. Juger la matière sur la capture
+  en jeu, la forme sur l'argile et la planche.
+
 ## Sessions de conception (nuit du 2026-11-21, multijoueur)
 - Réussite : agents en parallèle (état des lieux, technique, coop, augments, prototype) puis **relecture croisée par un
   agent qui n'a rien écrit** : elle a trouvé 4 vrais bloquants (sécurité de l'hôte, jeton de reconnexion, réapparition coop

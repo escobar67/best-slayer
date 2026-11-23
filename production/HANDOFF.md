@@ -11,6 +11,36 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 (Claude, conversation héros 3D, même branche `claude/2026-11-22-corps-heros`) : **silhouette de Demain-9 et
+  bras de Sévère repris** (« proportions difformes », « on dirait du caoutchouc » : le corps du 22 n'avait pas été comparé
+  à la planche). **Demain-9** : squelette remis aux proportions du dessin (`os` : bassin 9 cm plus haut, axe du personnage
+  à 328 px au lieu de 315, épaules à 33 cm au lieu de 43), jambes et bras mesurés sur le dessin et non plus sur un gabarit
+  tracé à la main, ligne d'épaule relevée jusqu'au col (le cou paraissait long), col évasé posé sur les épaules,
+  chaussures raccordées. Ses clés de position du bassin sont recuites (`assets/animations/demain_9_motion.res`).
+  **Sévère** : bras à l'épaisseur du dessin (6,5 cm et non 10), corps sec et musclé, plus de bandes grises (la texture
+  lisait le fond du dessin), main raccordée au poignet sans manchette, avant-bras fondu vers la teinte de la main.
+  **Brèche** reconstruit avec le même outil (poignets raccordés), proportions inchangées. Outil : `corps_mh.py`
+  (`bras_dessin`, `jambes_dessin`, `relief_*`, `ligne_epaule`, `fondu_main`), `comparer_planche.py` (modèle à côté de la
+  planche, même pose), vues `mainG` / `mainD` du contrôle. Vérifié : tests des héros 95 / 95, suite complète lancée
+  seule 1876 / 1876, planches comparées `production/qa/evidence/heros-<héros>-vs-planche-2026-11-23.jpg`, captures en
+  jeu `heros-<héros>-jeu-*-2026-11-23.png`. **Reste** : Brèche est plus trapu que sa planche (jambes courtes, tête
+  grosse : même défaut de squelette que Demain-9, à traiter de la même façon avec ses animations) ; cape de Sévère ;
+  Fantassin non refait. Commits poussés sur la branche `claude/2026-11-22-corps-heros`, PR #79 ; suite complète relancée seule après fusion de `main` (#76 à #78) : 1913 / 1913. Fusion demandée par Juan David le 2026-11-23.
+- 2026-11-22 fin de soirée (Claude, conversation héros 3D, branche `claude/2026-11-22-corps-heros`) : **corps de Brèche,
+  Sévère et Demain-9 refaits** (« je ne vois aucune diff », « répare les modèles pour qu'ils soient comme il se doit » :
+  la reprise des poids du soir ne suffisait pas, la forme elle-même était fausse). Le corps en tubes est remplacé par le
+  corps MakeHuman (CC0) mis aux mesures du squelette du jeu et habillé à la largeur du dessin : vraies épaules, aisselles,
+  hanches. Le maillage est **lié bras baissés** (pose naturelle), plus bras en croix ; le repos du squelette et les
+  animations ne changent pas. Plaques d'armure posées sur le corps, un os par plaque, plus d'allègement destructeur
+  (Brèche : 30 000 triangles de plaques au lieu de 19 000 froissés). Texture déroulée autour des bras et des jambes.
+  **Sévère** : épaules, coudes et poignets du squelette ramenés sur le dessin (ils étaient 5 à 11 cm trop à l'extérieur,
+  le bras pivotait au milieu du biceps) ; ses 15 animations, des rotations, sont conservées ; épines toujours attachées à
+  `Spine2`. Outils : `tools/blender/heros_splash/corps_mh.py`, `relier_pose.py`, `assembler.py` (Blender dans le cloud,
+  module `bpy`) ; marche à suivre pour un nouveau personnage dans le README du dossier. Cibles de corps MakeHuman ajoutées
+  (`tools/blender/makehuman/targets/macrodetails`). Test ajouté : bras liés baissés. Planches dans les poses du jeu
+  `production/qa/evidence/corps-breche-{argile,texture}-2026-11-22.jpg`, captures caméra de jeu
+  `heros-breche-jeu-{pied,rapproche}-apres-2026-11-22.png` (Sévère et Demain-9 : preuves remplacées par celles du 23). **Reste** : cape de Sévère (forme de cloche dans le dos, bras
+  qui la traversent), jonction main / poignet visible sur les bras nus de Sévère, Fantassin non refait.
 - 2026-11-23 matin (Claude, tâche planifiée, branche `claude/2026-11-23-heros-dans-la-melee`, PR #78) : **chantier 1
   « voir son héros dans la mêlée »** (priorité lisibilité AAA). Présentation locale seulement (ADR-0005), réglages
   `feedback.json > hero_readability` (`enabled: false` = ancien comportement), `data_version` 42.
@@ -986,9 +1016,10 @@
 - 2026-11-23 (Claude) : **style d'interface nouveau en attente de validation** par Juan David
   (`design/ux/style-interface.md`, statut brouillon). La tâche du matin ne restyle aucun autre écran tant que ce guide
   n'est pas marqué « validé par Juan David ».
-- 2026-11-20, mis à jour le 2026-11-22 (Claude) : refonte 3D des héros (Fantassin à refaire et à installer, coiffure de
-  Demain-9, forme des épaules et du torse) — chantier de Claude, ne pas reprendre ailleurs. Tout nouveau héros passe par
-  « Articulations » de `tools/blender/heros_splash/README.md`. Fichiers : `assets/models/characters/`, `tools/blender/heros_splash/`, `.scratch/refonte-splash/` (PC).
+- 2026-11-20, mis à jour le 2026-11-23 (Claude) : refonte 3D des héros (Brèche à remettre aux proportions de sa planche,
+  Fantassin à refaire et à installer, coiffure de Demain-9, cape de Sévère) — chantier de Claude, ne pas reprendre
+  ailleurs. Tout nouveau héros passe par « Le corps », « Nouveau personnage » et « Contrôle dans les poses du jeu » de
+  `tools/blender/heros_splash/README.md`. Fichiers : `assets/models/characters/`, `tools/blender/heros_splash/`, `.scratch/refonte-splash/` (PC).
 - À reprendre plus tard (hors périmètre du build alpha du 2026-11-16) : **typographie** et **tutoriel**.
 - CI GitHub (constat du 2026-11-16) : le job « Run GdUnit4 Tests » échoue en 1 à 2 s sans runner attribué, sur `main`
   comme sur les PR ; cause non établie (onglet Actions, Settings > Billing). La PR #38 a été fusionnée sur la base des

@@ -4,14 +4,15 @@ from cloth_fb import sheet, height_weights, velvet_cape
 from PIL import Image
 R_ = "(mx>0.55)&(sat<0.32)&(r>=b)"
 G_ = "(mx>0.40)&(sat<0.45)&(r>=b)"
-cfg = dict(body_ref=UP + "design/art/trellis/severe_tpose_face.png", body_tw=1024, image=UP + "design/art/concepts/chr_severe_poses_v1.png", rig="severe", mesh="Severe", axis=311, feet=660, top=45, height=1.955, back_axis=880,
+# os_x : épaules, coudes et poignets du squelette ramenés sur le dessin (longueurs de la vue bras baissés de la planche)
+cfg = dict(plaques_res=1, body_ref=UP + "design/art/trellis/severe_tpose_face.png", body_tw=1024, image=UP + "design/art/concepts/chr_severe_poses_v1.png", rig="severe", mesh="Severe", os_x={"LeftArm": 0.207, "LeftForeArm": 0.467, "LeftHand": 0.712, "RightArm": -0.207, "RightForeArm": -0.467, "RightHand": -0.712}, axis=311, feet=660, top=45, height=1.955, back_axis=880,
     head=dict(neck_rz=0.05, side_smooth=6, mouth_smooth=dict(r=0.016, n=10), ear_tune=dict(k=1.08, flare=1.2, fade=0.016), targets={"caucasian-female-young": 1.0, "universal-female-young-averagemuscle-minweight": 0.6, "head-oval": 0.3}, eyeL=(322, 67.4), eyeR=(300.4, 67), chin=95, bald=True, cut=0.8,
         ref=dict(path=UP + "design/art/trellis/severe_tpose_face.png", eyeL=(591.0, 82.6), eyeR=(552.8, 82.8), lm=REP + "severe.json", mh=REP + "mh_severe.npz",
                  pose=(-12, 0, 0), aniso=True, anchor_gap=0.03, front_z0=-0.03, front_fade=0.07, nose=0, mouth=0, chin=135, ears=(95, 127, 520, 623), fit_ears=False),
         face=dict(delight=0.6, iris_follow=0.6, skin=[0.62, 0.42, 0.33], warm=[1.0, 1.0, 1.0], blush=0.0, detail=0.0, eyes_paint=False, iris=[0.36, 0.38, 0.36],
                   proj_alpha=1.0, proj_oval=(0.12, 0.16, 0.15), proj_tone=0.0, proj_fz=0.35, lid=-0.12, lash=0.04, back_fill=[0.78, 0.55, 0.46], back_fill_down=0.13, front_min=0.05),
         inpaint=[([[196,0],[268,0],[268,140],[196,140]], 0.6), ([[880,0],[950,0],[950,140],[880,140]], 0.6)]),
-    hands=dict(wrist_r=(86, 158), tip_r=30, wrist_l=(538, 158), tip_l=583), glow=0.0,
+    hands=dict(wrist_r=(104, 158), tip_r=30, wrist_l=(518, 158), tip_l=583), glow=0.0,
     relief=[dict(rule=R_, amount=0.002)])
 h = Hero(cfg, sys.argv[1]); J = h.Jpx
 c_ = h.A[150:166, 100:200].reshape(-1, 3); sat_ = (c_.max(1) - c_.min(1)) / np.maximum(c_.max(1), 1e-4); skin = np.median(c_[sat_ > 0.12], 0); print("peau", (skin * 255).round()); h.tile("peau", skin)
@@ -22,9 +23,17 @@ h.loft_x("bras_g", [[386,138],[386,180],[540,172],[540,145]], 538, 1, 0.92, ["Le
 for nm, poly in (("jambe_d", [[262,300],[310,300],[306,400],[298,500],[296,600],[298,622],[246,622],[250,600],[244,500],[246,400]]),
                  ("jambe_g", [[312,300],[358,300],[376,400],[378,500],[375,600],[378,622],[324,622],[326,600],[322,500],[316,400]])):
     h.loft_y(nm, poly, 2.4, 0.85, ["Hips","Robe1","Robe2"], (h.AX, 622), k=48, use_fg=False)
-h.build_body()
+# Sévère n'a pas d'os de jambe (elle flotte, deux os de robe) : les jambes du corps sont placées d'après le dessin et suivent la robe
+_zh = -h.Jy["Hips"]; _jb = {}
+for _g, _s in (("Left", 1.0), ("Right", -1.0)): _jb.update({_g + "UpLeg": (_s * 0.10, 0.975, _zh), _g + "Leg": (_s * 0.150, 0.527, _zh), _g + "Foot": (_s * 0.160, 0.12, _zh)})
+# Bras nus : corps sec et musclé (le dessin montre des bras nerveux), texture peu déroulée (le modelé peint reste en place),
+# avant-bras qui suit en partie la main (la paume tournée vers le ciel ne vrille plus la peau), poignet prolongé dans la main.
+h.build_body_mh(cibles={"caucasian-female-young": 1.0, "universal-female-young-maxmuscle-minweight": 1.3, "universal-female-young-maxmuscle-averageweight": 0.5},
+                articulations=_jb, jambes_sur=("Robe1", "Robe2"), bornes_tronc=(1.0, 1.3), k_tronc=1.0, bornes_jambes=(0.9, 1.5),
+                reperes=dict(bras=dict(L=(376, 452, 518), R=(246, 170, 104))), deroule=0.35, torsion=0.45, poignet=0.8, relief_bras=0.12, bras_dessin=True, fondu_main="peau")
+if os.environ.get("BS_CORPS_SEUL"): h.write_manifest(); sys.exit(0)
 h.make_head()
-h.make_hands({1:(3,5,4), 2:(2,4,3), 3:(2,4,3), 4:(3,5,4), 5:(4,6,5)}, tiles={"main": "peau"}, hs=0.9)
+h.make_hands({1:(3,5,4), 2:(2,4,3), 3:(2,4,3), 4:(3,5,4), 5:(4,6,5)}, tiles={"main": "peau"}, hs=1.0)
 # ---- épines : deux cornes noires recourbées derrière l'épaule droite, avec barbillons
 V = []; F = []
 def horn(root, ctrl, tip, r0, sides=10, segs=18, barbs=()):
@@ -50,7 +59,7 @@ r1 = anchor(244); r2 = anchor(262); print("épines : racines", np.round(r1, 3), 
 horn(r1, r1 + np.array([X(205) - X(242), Y(80) - Y(128), -0.035]), r1 + np.array([X(216) - X(242), Y(12) - Y(128), -0.015]), 0.026, barbs=[(0.38, [-1, 0.3, -0.4]), (0.62, [-1, 0.5, 0.2])])
 horn(r2, r2 + np.array([X(232) - X(258), Y(82) - Y(124), -0.03]), r2 + np.array([X(243) - X(258), Y(26) - Y(124), -0.01]), 0.022, barbs=[(0.45, [1, 0.3, -0.5])])
 V = np.array(V); F = np.array(F)
-h.add_piece("epines", V, F, np.zeros((len(F), 4, 2), np.float32), h.wone(len(V), "Spine2"), "noir", smooth=True)
+h.add_piece("epines", V, F, np.zeros((len(F), 4, 2), np.float32), h.wone(len(V), "Spine2"), "noir", smooth=True, extra=dict(attache="Spine2", objet="Epines"))
 # ---- cape : velours rouge simulé, ouverte devant (le buste drapé reste visible), fente qui découvre les jambières
 tor = h.parts[0]
 def ring_ab(y):
@@ -92,10 +101,10 @@ velvet_cape2(h.out + "/cape.png")
 h.collar(140, 107, (0.080, 0.072), (0.076, 0.066), (0, 9), [0.80, 0.72, 0.60], piping=[0.62, 0.52, 0.40], thick=0.008, zoff=0.02, flare=0.010, noise=0.015, proj=True)
 import plates_fb
 pk = plates_fb.PlateKit(h)
-pk.plate("plastron", "torse", [[260,112],[386,112],[392,182],[256,182]], rule=R_, gap=0.004, thick=0.014, bevel=0.012)
-pk.plate("epaule_tg", "torse", [[326,124],[392,124],[392,172],[326,172]], rule=R_, gap=0.018, thick=0.012, bevel=0.012, up=-0.3)
-pk.plate("jambiere_d", "jambe_d", [[232,402],[304,402],[304,656],[232,656]], rule=G_, gap=0.006, thick=0.012, bevel=0.012, close=6)
-pk.plate("jambiere_g", "jambe_g", [[316,402],[394,402],[394,656],[316,656]], rule=G_, gap=0.006, thick=0.012, bevel=0.012, close=6)
+pk.plate("plastron", "torse", [[260,112],[386,112],[392,182],[256,182]], rule=R_, gap=0.004, thick=0.014, bevel=0.012, os="Spine2")
+pk.plate("epaule_tg", "torse", [[326,124],[392,124],[392,172],[326,172]], rule=R_, gap=0.018, thick=0.012, bevel=0.012, up=-0.3, os="Spine2")
+pk.plate("jambiere_d", "jambe_d", [[232,402],[304,402],[304,656],[232,656]], rule=G_, gap=0.006, thick=0.012, bevel=0.012, close=6, os="Robe2")
+pk.plate("jambiere_g", "jambe_g", [[316,402],[394,402],[394,656],[316,656]], rule=G_, gap=0.006, thick=0.012, bevel=0.012, close=6, os="Robe2")
 plaques = pk.bake()
 import shoe_fb
 PB = dict(len=0.28, heel_back=0.05, width=0.09, sole=0.012, collar=0.15, spring=0.016, ivory=[0.76, 0.68, 0.56], sole_w=1.04)

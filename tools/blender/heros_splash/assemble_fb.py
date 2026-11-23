@@ -7,8 +7,17 @@ for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
 for coll in (bpy.data.meshes, bpy.data.armatures, bpy.data.materials, bpy.data.images, bpy.data.actions):
     for d in list(coll): coll.remove(d)
 bpy.ops.import_scene.gltf(filepath=SRC_GLB)
-arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE'); arm.name = man["rig"]; arm.data.name = man["rig"]
+arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')      # le squelette garde le nom qu'il a dans le GLB du jeu : les animations le retrouvent par ce nom
 for o in [o for o in bpy.data.objects if o.type == 'MESH']: bpy.data.objects.remove(o, do_unlink=True)
+for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.images):      # matériaux de l'ancien modèle : sinon les nouveaux s'appellent « atlas.001 »
+    for d in list(coll): coll.remove(d)
+if man.get("os_deplaces"):      # articulations ramenées sur le dessin (heroes_fb, option os_x) : les os se déplacent sans tourner, les animations restent valables
+    from mathutils import Vector
+    bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
+    for eb in arm.data.edit_bones: eb.use_connect = False
+    for b, hd in man["os_deplaces"].items():
+        eb = arm.data.edit_bones[b]; d = Vector(hd) - eb.head; eb.head += d; eb.tail += d
+    bpy.ops.object.mode_set(mode='OBJECT'); print("os déplacés :", ", ".join(man["os_deplaces"]))
 arm.data.pose_position = 'REST'
 sun = bpy.data.objects.new("CtrlSun", bpy.data.lights.new("CtrlSun", 'SUN')); sun.data.energy = 3.0; sun.rotation_euler = (0.9, 0, 0.5); bpy.context.scene.collection.objects.link(sun)
 MATS = {}
@@ -56,6 +65,9 @@ def make(piece):
     if "pin" in d.files:
         vg = o.vertex_groups.new(name="pin"); vg.add([int(i) for i in np.where(d["pin"] > 0.5)[0]], 1.0, 'REPLACE')
     else: o.modifiers.new("Armature", 'ARMATURE').object = arm
+    if piece.get("alleger"):      # pièce dense (plaques) : allégée avant l'assemblage ; ses poids sont uniformes par plaque, elle ne se froisse pas
+        dm = o.modifiers.new("Alleger", 'DECIMATE'); dm.ratio = piece["alleger"]; bpy.context.view_layer.objects.active = o
+        o.modifiers.move(len(o.modifiers) - 1, 0); bpy.ops.object.modifier_apply(modifier="Alleger")
     OBJ[piece["name"]] = o; return o
 for p in man["pieces"]: make(p)
 body = OBJ["corps"]
@@ -80,6 +92,10 @@ if cloths:
         if "pin" in o.vertex_groups: o.vertex_groups.remove(o.vertex_groups["pin"])
         o.modifiers.new("Armature", 'ARMATURE').object = arm
     body.modifiers.remove(body.modifiers["Collision"]); bpy.context.scene.frame_set(0)
+for p in [p for p in man["pieces"] if p.get("attache")]:      # pièce dure portée par un seul os : objet à part, attaché à l'os (Godot en fait un BoneAttachment3D)
+    o = OBJ.pop(p["name"]); o.modifiers.clear(); o.vertex_groups.clear(); mw = o.matrix_world.copy()
+    o.parent = arm; o.parent_type = 'BONE'; o.parent_bone = p["attache"]; bpy.context.view_layer.update(); o.matrix_world = mw
+    o.name = p.get("objet", p["name"]); o.data.name = o.name
 for o in bpy.data.objects: o.select_set(False)
 for o in OBJ.values(): o.select_set(True)
 bpy.context.view_layer.objects.active = body; bpy.ops.object.join(); body.name = man["mesh"]; body.data.name = man["mesh"]
