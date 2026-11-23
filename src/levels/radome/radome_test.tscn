@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/levels/radome/radome_test.gd" id="1_test"]
+[ext_resource type="PackedScene" path="res://src/gameplay/player/player.tscn" id="2_player"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
+sky_top_color = Color(0.28, 0.46, 0.74, 1)
+sky_horizon_color = Color(0.66, 0.74, 0.84, 1)
+sky_curve = 0.15
+ground_bottom_color = Color(0.2, 0.21, 0.2, 1)
+ground_horizon_color = Color(0.6, 0.66, 0.72, 1)
+sun_angle_max = 20.0
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_energy = 0.5
+reflected_light_source = 2
+tonemap_mode = 3
+tonemap_exposure = 1.0
+ssao_enabled = true
+glow_enabled = true
+glow_intensity = 0.4
+glow_bloom = 0.02
+fog_enabled = true
+fog_light_color = Color(0.66, 0.73, 0.82, 1)
+fog_density = 0.0015
+fog_sky_affect = 0.3
+
+[node name="RadomeTest" type="Node3D"]
+script = ExtResource("1_test")
+return_to_menu = true
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.8660, -0.3830, 0.3214, 0, 0.6428, 0.7660, -0.5, -0.6634, 0.5567, 0, 20, 0)
+light_color = Color(1, 0.96, 0.9, 1)
+light_energy = 1.0
+shadow_enabled = true
+shadow_opacity = 0.7
+directional_shadow_max_distance = 90.0
+
+[node name="Player" parent="." instance=ExtResource("2_player")]

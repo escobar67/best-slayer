@@ -142,7 +142,10 @@ func _ready() -> void:
 	extra_row.add_theme_constant_override("separation", 8)
 	for b: Button in [_button(tr("menu.hub"), func() -> void: get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")),
 			_button(tr("menu.court"), func() -> void:
-				get_tree().change_scene_to_file("res://src/levels/astres_morts/cour_des_astres_morts.tscn"))]:
+				get_tree().change_scene_to_file("res://src/levels/astres_morts/cour_des_astres_morts.tscn")),
+			# Arène du Radôme 12 en cours de construction (blocage du 2026-11-24) : scène de test, pas encore une partie
+			_button(tr("menu.radome_test"), func() -> void:
+				get_tree().change_scene_to_file("res://src/levels/radome/radome_test.tscn"))]:
 		b.custom_minimum_size = Vector2(0, 38)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 15)
