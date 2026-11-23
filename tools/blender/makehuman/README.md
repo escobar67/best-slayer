@@ -13,3 +13,7 @@ jeune caucasienne et asiatique, femme jeune mince), `head/`, `chin/`, `cheek/`.
 `rigs/` (ajout du 2026-11-22) : squelette par défaut (`default.mhskel`, 163 os) et ses poids de peau
 (`default_weights.mhw.gz`), même licence CC0. Source : https://github.com/makehumancommunity/makehuman
 (`makehuman/data/rigs`). Utilisés par `tools/blender/heros_splash/articuler_heros.py` pour les articulations des héros.
+
+Cibles de corps ajoutées le 2026-11-22 dans `targets/macrodetails/` (même source que `rigs/`, CC0) : musculature et
+corpulence (`universal-female-young-*`, `universal-male-old-*`, `universal-male-young-*`). Utilisées par
+`tools/blender/heros_splash/corps_mh.py`, qui fait du corps MakeHuman le corps des héros.

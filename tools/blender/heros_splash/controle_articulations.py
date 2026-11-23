@@ -81,10 +81,15 @@ def aires(V, T):
 def main():
     data = json.load(open(POSES))[HERO]; bones = data["bones"]
     rest = [mat(f) for f in data["rest"]]; rinv = [np.linalg.inv(m) for m in rest]
+    # pose de liaison du GLB (matrices de liaison inverses) : elle peut différer du repos du squelette (relier_pose.py)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from articuler_heros import Glb
+    g = Glb(GLB); sk = g.js["skins"][0]; noms = [nom_os(g.js["nodes"][j]["name"]) for j in sk["joints"]]
+    ibm = g.lire(sk["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1).astype(float)
+    binv = [ibm[noms.index(b)] if b in noms else rinv[i] for i, b in enumerate(bones)]
     arm = charger(); P = pieces(arm, bones)
     # le repère de l'armature Blender doit être celui du squelette Godot, à la conversion d'axes près
     ab = {nom_os(b.name): b for b in arm.data.bones}
-    ecart = max(np.linalg.norm(np.array(ab[b].head_local) - (C @ rest[i])[:3, 3]) for i, b in enumerate(bones) if b in ab)
+    ecart = max(np.linalg.norm(np.array(ab[b].head_local) - (C @ np.linalg.inv(binv[i]))[:3, 3]) for i, b in enumerate(bones) if b in ab)
     print("écart de repère squelette Godot / Blender : %.4f m" % ecart)
     assert ecart < 0.02, "les os du GLB et du relevé de poses ne coïncident pas : relever les poses sur ce GLB"
     # --- choix des poses : repos du jeu, course, puis les poses qui plient le plus les bras
@@ -96,7 +101,18 @@ def main():
                 if "Arm" in b:
                     R = (G[i] @ rinv[i])[:3, :3]; ang = max(ang, math.degrees(math.acos(max(-1.0, min(1.0, (np.trace(R) - 1) / 2)))))
             cand.append((clip, k, ang, G))
-    cand.append(("repos", 0, 0.0, [m.copy() for m in rest]))          # pose de liaison du GLB, pour comparer
+    cand.append(("repos", 0, 0.0, [m.copy() for m in rest]))          # repos du squelette (bras en croix), pour comparer
+    # « planche » : la pose bras baissés des planches de référence (bras à 42° sous l'horizontale), pour comparer les silhouettes
+    Gp = [m.copy() for m in rest]; par = data["parents"]
+    for cote, sg in (("Left", 1.0), ("Right", -1.0)):
+        i0 = next((i for i, b in enumerate(bones) if b.endswith(cote + "Arm")), None)
+        if i0 is None: continue
+        a_ = math.radians(-42.0 * sg); Rz = np.eye(4); Rz[:2, :2] = [[math.cos(a_), -math.sin(a_)], [math.sin(a_), math.cos(a_)]]
+        piv = np.eye(4); piv[:3, 3] = rest[i0][:3, 3]; X = piv @ Rz @ np.linalg.inv(piv); fils = {i0}
+        for i in range(len(bones)):
+            if par[i] in fils: fils.add(i)
+        for i in fils: Gp[i] = X @ rest[i]
+    cand.append(("planche", 0, 42.0, Gp))
     if "--clips" in opts:
         want = [(c.split(":")[0], int(c.split(":")[1])) for c in str(opts["--clips"]).split(",")]
         sel = [next(c for c in cand if (c[0], c[1]) == w) for w in want]
@@ -113,7 +129,7 @@ def main():
     jb = {k: [i for i, b in enumerate(bones) if any(b == x or b.endswith("_" + x) for x in v)] for k, v in ARTICULATIONS.items()}
     posed_all = []
     for clip, k, ang, G in sel:
-        M = [C @ G[i] @ rinv[i] @ np.linalg.inv(C) for i in range(len(bones))]
+        M = [C @ G[i] @ binv[i] @ np.linalg.inv(C) for i in range(len(bones))]
         row = {"clip": clip, "instant": k, "rotation_bras_deg": round(ang, 1), "etirement": {}, "rigide": 0.0}; posed = []
         bad = {a: [0, 0] for a in jb}; rig = 0.0
         for p in P:
@@ -137,10 +153,10 @@ def main():
         print("%-18s t%d  bras %5.1f°  étirement %s  rigide %.3f" % (clip, k, ang, row["etirement"], rig))
     json.dump(mes, open(os.path.splitext(OUT)[0] + ".json", "w"), indent=1, ensure_ascii=False)
     if "--mesures" in opts: return
-    rendre(arm, P, sel, posed_all)
+    rendre(arm, P, sel, posed_all, bones)
 
 
-def rendre(arm, P, sel, posed_all):
+def rendre(arm, P, sel, posed_all, BONES):
     from PIL import Image, ImageDraw
     sc = bpy.context.scene
     for p in P:
@@ -151,7 +167,7 @@ def rendre(arm, P, sel, posed_all):
             bs = next(n for n in clay.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); bs.inputs["Base Color"].default_value = (0.62, 0.6, 0.58, 1); bs.inputs["Roughness"].default_value = 0.75
             o.data.materials.clear(); o.data.materials.append(clay)
     w = bpy.data.worlds.new("W"); sc.world = w; w.use_nodes = True
-    w.node_tree.nodes["Background"].inputs[0].default_value = (0.16, 0.165, 0.18, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 0.7
+    w.node_tree.nodes["Background"].inputs[0].default_value = (0.16, 0.165, 0.18, 1); w.node_tree.nodes["Background"].inputs[1].default_value = float(opts.get("--fond", 0.7))
     def light(name, energy, loc, rot, size, col):
         l = bpy.data.lights.new(name, 'AREA'); l.energy = energy; l.color = col; l.size = size
         o = bpy.data.objects.new(name, l); sc.collection.objects.link(o); o.location = loc; o.rotation_euler = rot
@@ -176,7 +192,12 @@ def rendre(arm, P, sel, posed_all):
         for vue in VUES:
             if vue.startswith("buste"):
                 tgt = Vector((ctr[0], ctr[1], lo[2] + h * 0.78)); dist = 2.3; az = {"buste": 25, "bustedos": 155, "busteface": 0, "busteprofil": 90}[vue]
+            elif vue.startswith("main"):      # gros plan sur un avant-bras et sa main : mainG, mainD (jonction du poignet, torsion)
+                ib_ = BONES.index(("Left" if vue.endswith("G") else "Right") + "Hand")
+                pts_ = np.concatenate([Vp[p["W"][:, ib_] > 0.9] for p, Vp in zip(P, posed)])
+                tgt = Vector(pts_.mean(0) @ aw[:3, :3].T + aw[:3, 3]); dist = 1.25; az = 15 if vue.endswith("G") else -15
             elif vue == "dos": tgt = Vector(ctr); dist = 5.4; az = 155
+            elif vue == "arriere": tgt = Vector(ctr); dist = 5.4; az = 180
             elif vue == "face": tgt = Vector(ctr); dist = 5.4; az = 0
             elif vue == "profil": tgt = Vector(ctr); dist = 5.4; az = 90
             else: tgt = Vector(ctr); dist = 5.4; az = 30

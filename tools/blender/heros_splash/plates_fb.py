@@ -8,7 +8,7 @@ from build_hero import poly_mask
 def sstep(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
 class PlateKit:
     def __init__(self, h):
-        self.h = h; self.items = []; self.tiles = []
+        self.h = h; self.items = []; self.tiles = []; self.cible = h.c.get("plaques_triangles", 30000)      # budget de triangles des plaques
     def mask_sd(self, polys, rule, back=False, close=2, smooth=2.2):
         h = self.h; A = h.A; r, g, b = A[..., 0], A[..., 1], A[..., 2]; mx = A.max(2); mn = A.min(2); sat = (mx - mn) / np.maximum(mx, 1e-4)
         col = eval(rule) if rule else np.ones(A.shape[:2], bool)
@@ -24,8 +24,9 @@ class PlateKit:
         sd = ndi.distance_transform_edt(m) - ndi.distance_transform_edt(~m)
         return np.maximum(ndi.gaussian_filter(sd.astype(np.float32), 2.0) * h.S, -0.02)      # borné : un masque vide d'un côté ne doit pas écraser l'autre
     def plate(self, name, part, polys, rule="(mx>0.5)&(sat<0.3)&(r>=b-0.02)", gap=0.004, thick=0.012, bevel=0.012, rim=(0.003, 0.006, 0.0025),
-              res=2, up=None, rows=None, back_polys=None, thick_back=0.004, close=2, smooth=1.5):
+              res=None, up=None, rows=None, back_polys=None, thick_back=0.004, close=2, smooth=1.5, os=None, incline=None):
         if np.ndim(polys[0][0]) == 0: polys = [polys]
+        res = res or self.h.c.get("plaques_res", 2)      # finesse de la grille : 1 suffit pour des plaques rigides (pas d'allègement, ombrage propre)
         h = self.h; p = next(q for q in h.parts if q["name"] == part); P0 = p["P"]; R, K1 = P0.shape[:2]; K = K1 - 1
         sdf = self.mask_sd(polys, rule, close=close); sdb = self.mask_sd(back_polys if back_polys is not None else polys, rule, back=True, close=close)
         nr = (R - 1) * res + 1; nk = K * res + 1
@@ -57,6 +58,19 @@ class PlateKit:
         x = np.clip(sds / bevel, 0, 1); prof = np.sqrt(1 - (1 - x) ** 2)
         rh, rd, rw = rim; d = gap + thick * prof + rh * np.exp(-((sds - rd) / rw) ** 2) * (sds > 0)
         top = Ps + N * d[..., None]; bot = Ps + N * (gap + np.minimum(thick_back, d - gap) * 0.0)[..., None]
+        corps = getattr(h, "corps", None); Pd = Ps.copy()      # Pd : la plaque sur le dessin, pour cuire sa texture
+        if corps is not None:      # corps MakeHuman : la plaque, tracée sur le gabarit du dessin, est ramenée sur le corps (os) et posée sur sa surface
+            import corps_mh
+            base = corps_mh.vers_os(h, Ps); dist, ii = corps["arbre"].query(base.reshape(-1, 3))
+            s_ = ((corps["V"][ii] - base.reshape(-1, 3)) * N.reshape(-1, 3)).sum(1).reshape(nr, nk)
+            s_ = np.where(used, np.clip(s_, -0.08, 0.08), np.nan); okp = ~np.isnan(s_)
+            num = ndi.gaussian_filter(np.where(okp, s_, 0.0), 2.5 * res); den = ndi.gaussian_filter(okp.astype(float), 2.5 * res); s_ = num / np.maximum(den, 1e-6)
+            mv = (base - Ps) + N * s_[..., None]; top = top + mv; bot = bot + mv; Ps = Ps + mv
+            if incline:      # (os, degrés) : pièce d'épaule fixée au buste, penchée vers le bras comme sur les vues bras baissés du dessin
+                import math
+                piv = corps["J"][incline[0]]; a_ = math.radians(incline[1]) * (1.0 if piv[0] > 0 else -1.0); c_, s2 = math.cos(a_), math.sin(a_)
+                Rz = np.array([[c_, s2, 0], [-s2, c_, 0], [0, 0, 1.0]])
+                top = (top - piv) @ Rz.T + piv; bot = (bot - piv) @ Rz.T + piv; Ps = (Ps - piv) @ Rz.T + piv
         # maillage : dessus, dessous retourné, tranche
         vid = -np.ones((nr, nk), int); vid[used] = np.arange(used.sum()); n = used.sum()
         F = [[vid[i, j], vid[i, j + 1], vid[i + 1, j + 1], vid[i + 1, j]] for i, j in zip(*np.where(keep))]
@@ -71,7 +85,13 @@ class PlateKit:
                 if ec[(min(a, b_), max(a, b_))] == 1: walls.append([b_, a, a + n, b_ + n])
         V = np.concatenate([top[used], bot[used]]); F = np.concatenate([F, Fb, np.array(walls).reshape(-1, 4)])
         wr = h.chain_w(p["ctr"], p["bones"], p["end"]); W = wr[np.clip(np.round(rr[used]).astype(int), 0, R - 1)]; W = np.concatenate([W, W])
-        self.items.append(dict(name=name, V=V, F=F, W=W, grid=(nr, nk), used=used, P=Ps, N=N, sd=sds, wf=wf, wb=wb, bevel=bevel))
+        if corps is not None:      # pièce dure : mêmes poids sur toute la plaque (elle ne se tord pas) ; par défaut l'os dominant du corps qu'elle couvre
+            import corps_mh
+            if os is None: wd = corps_mh.os_du_corps(h, Ps[used]); os = max(wd, key=wd.get)
+            os = {os: 1.0} if isinstance(os, str) else os; tot = sum(os.values()); W = np.zeros_like(W)
+            for b_, v_ in os.items(): W[:, h.B.index(b_)] = v_ / tot
+            print("    suit", {k: round(v / tot, 2) for k, v in os.items()})
+        self.items.append(dict(name=name, V=V, F=F, W=W, grid=(nr, nk), used=used, P=Pd, N=N, sd=sds, wf=wf, wb=wb, bevel=bevel))
         print("  plaque", name, "sur", part, "|", n, "sommets ×2")
     def bake(self, mat="plaques", grain=0.04, seed=7, tint=None):
         h = self.h; rng = np.random.default_rng(seed)
@@ -111,5 +131,6 @@ class PlateKit:
         gy, gx = np.gradient(ndi.gaussian_filter(hgt, 0.7)); nm = np.stack([-gx * 3, gy * 3, np.ones_like(hgt)], -1); nm /= np.linalg.norm(nm, axis=-1, keepdims=True)
         Image.fromarray(((nm * 0.5 + 0.5) * 255).astype(np.uint8)).save(h.out + "/" + mat + "_n.png")
         V = np.concatenate(Vall); F = np.concatenate(Fall); UV = np.concatenate(UVall); W = np.concatenate(Wall)
-        h.add_piece(mat, V, F, UV[F], W, mat, smooth=True)
+        tri_ = sum(2 if f[3] >= 0 else 1 for f in F)
+        h.add_piece(mat, V, F, UV[F], W, mat, smooth=True, recale=getattr(h, "corps", None) is None, extra=dict(alleger=round(min(1.0, self.cible / tri_), 3)) if tri_ > self.cible else None)
         return dict(albedo=mat + ".png", normal=mat + "_n.png", normal_strength=0.7, rough=0.40, spec=0.5)
