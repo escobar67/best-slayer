@@ -1215,6 +1215,9 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-24 (Claude, branche `claude/2026-11-24-arene-radome`, PR brouillon `[En cours] Arène du Radôme 12`) :
+  nouvelle arène de jour « Le Radôme 12 » (planche validée par Juan David le 2026-11-23, agrandie pour la coop) —
+  phase 1 : scène de test séparée en volumes gris (`src/levels/radome/`), échelle, passages, apparitions, circulation.
 - 2026-11-23 (Claude) : **style d'interface nouveau en attente de validation** par Juan David
   (`design/ux/style-interface.md`, statut brouillon). La tâche du matin ne restyle aucun autre écran tant que ce guide
   n'est pas marqué « validé par Juan David ».
