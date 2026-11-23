@@ -79,3 +79,20 @@ func test_hit_pulses_then_death_clears_the_rim() -> void:
 	assert_int(_passes(faucheur)).is_greater(0)
 	faucheur.call("_die", true)
 	assert_int(_passes(faucheur)).is_equal(0)
+
+
+## Code couleur (2026-11-23) : un coup reçu pendant une préparation d'attaque n'en délave pas la couleur ; seule
+## l'intensité monte. Sans préparation, la pulsation garde sa propre couleur.
+func test_hit_during_windup_keeps_telegraph_color() -> void:
+	var mat := StandardMaterial3D.new()
+	var rim := RimFlash.new(_root, [mat])
+	rim.hold(Color.RED, 0.3)
+	rim.pulse(Color(1.0, 0.9, 0.8), 2.0, 0.2)
+	var c: Vector3 = rim.material().get_shader_parameter("color")
+	assert_object(c).is_equal(Vector3(1.0, 0.0, 0.0))
+	assert_float(float(rim.material().get_shader_parameter("strength"))).is_greater(0.3)
+	rim.hold(Color.RED, 0.0)
+	rim.pulse(Color(1.0, 0.9, 0.8), 2.0, 0.2)
+	c = rim.material().get_shader_parameter("color")
+	assert_float(c.y).is_equal_approx(0.9, 0.001)
+	rim.clear()

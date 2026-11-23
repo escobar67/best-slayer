@@ -65,7 +65,8 @@ ultime presque plein.
    partagent Espace / A, un appui lancé en combat ne doit pas relancer la partie avant qu'on ait vu le bilan. Seul
    l'écran de fin réagit à Entrée / Échap. Une seule fin par partie ; aucune offre d'amélioration après la fin.
 8. **Mise à l'échelle et options** : taille du HUD 75 – 125 %, opacité 50 – 100 % ; textes lisibles à 1080p sur un écran de 24".
-9. **Lisibilité des couleurs** : vie verte → jaune → rouge ; jamais l'information par la couleur seule (formes, icônes, chiffres).
+9. **Lisibilité des couleurs** : vie verte → ivoire → rouge (l'ivoire remplace le jaune doré, trop proche de l'or des
+   récompenses, 2026-11-23) ; jamais l'information par la couleur seule (formes, icônes, chiffres).
 
 ### Interactions with Other Systems
 
@@ -81,7 +82,7 @@ ultime presque plein.
 
 ## Formulas
 
-**F1 — Couleur de vie** : ratio `r = PV / PV_max` ; vert si r > 0,6, jaune si 0,3 < r ≤ 0,6, rouge si r ≤ 0,3 (+ pulsation du
+**F1 — Couleur de vie** : ratio `r = PV / PV_max` ; vert si r > 0,6, ivoire si 0,3 < r ≤ 0,6, rouge si r ≤ 0,3 (+ pulsation du
 bord de l'écran sous 0,3).
 
 **F2 — Affichage des recharges** : `remplissage = 1 − restant / total` (existant) ; une compétence « en vol » (lame) affiche
@@ -139,7 +140,7 @@ Ce document est lui-même l'exigence d'UI ; maquettes à produire avant impléme
 |---|---|---|---|
 | CA-01 | R1 | **Étant donné** une partie en cours, **quand** on prend une capture à 1080p, **alors** vie, XP, niveau, 3 icônes avec touches, vague, chrono et kills sont visibles aux emplacements décrits. | Visuel — capture |
 | CA-02 | R2 | **Étant donné** une capture en pleine vague, **quand** on mesure le tiers central de l'écran, **alors** aucun élément de HUD opaque n'y figure (hors bannière temporaire et réticule). | Visuel — capture |
-| CA-03 | F1, R5 | **Étant donné** PV à 61 %, 45 %, 25 %, **quand** on lit la barre, **alors** vert, jaune, rouge, et pulsation du bord à 25 %. | Logique — `test_hp_color.gd` |
+| CA-03 | F1, R5 | **Étant donné** PV à 61 %, 45 %, 25 %, **quand** on lit la barre, **alors** vert, ivoire, rouge, et pulsation du bord à 25 %. | Logique — `test_hp_color.gd` |
 | CA-04 | F2 | **Étant donné** la lame en vol, **quand** on lit l'icône, **alors** elle est pleine et barrée ; à son retour, la recharge s'affiche. | Logique — `test_skill_icon.gd` |
 | CA-05 | R1 | **Étant donné** l'ultime remappé sur F, **quand** le HUD s'affiche, **alors** l'icône indique F. | Logique — `test_hud_keys.gd` |
 | CA-06 | R4 | **Étant donné** 12 objets, **quand** on maintient Tab en solo, **alors** le tableau de bord les liste par rareté avec les exemplaires, et le jeu n'est pas en pause. | Intégration — `test_dashboard.gd` |

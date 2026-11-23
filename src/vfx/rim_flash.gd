@@ -1,7 +1,7 @@
 extends RefCounted
 ## Liseré lumineux d'un ennemi (visuels du combat, 2026-11-15) — présentation seulement (ADR-0005).
 ## Pose une passe additive `rim_flash.gdshader` sur les matériaux du modèle, seulement quand elle sert : coup reçu
-## (pulsation blanche qui retombe) ou préparation d'attaque (niveau tenu, couleur du télégraphe). La passe est
+## (pulsation de la couleur d'attaque éclaircie qui retombe) ou préparation d'attaque (niveau tenu, couleur du télégraphe). La passe est
 ## retirée dès que l'intensité retombe à 0, pour ne rien coûter au repos.
 ##
 ##   var rim := RimFlash.new(host, materials)
@@ -75,8 +75,9 @@ func _apply() -> void:
 	if level <= 0.001:
 		_detach()
 		return
-	# La pulsation (blanche) domine la teinte du télégraphe tant qu'elle est la plus forte
-	var c := _pulse_color if _pulse >= _hold else _hold_color
+	# Pendant une préparation d'attaque, la couleur du télégraphe reste affichée : un coup reçu n'en monte que
+	# l'intensité, pour ne jamais délaver l'alerte au moment où il faut la lire (code couleur, 2026-11-23)
+	var c := _hold_color if _hold > 0.001 else _pulse_color
 	_mat.set_shader_parameter("color", Vector3(c.r, c.g, c.b))
 	_mat.set_shader_parameter("strength", level)
 	_attach()

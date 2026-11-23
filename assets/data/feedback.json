@@ -77,11 +77,13 @@
 	},
 	"death_pop": { "radius": 1.2, "duration_s": 0.25, "color": "#FFFFFF" },
 	"rim": {
-		"_doc": "Liseré lumineux des ennemis (visuels du combat 2026-11-15, src/vfx/rim_flash.gd). Coup reçu : liseré hit_color à hit_strength qui retombe en durée du flash × hit_time_mult, et léger éclat blanc du corps (hit_emission). Préparation d'attaque : liseré à la couleur du télégraphe, intensité = éclat × telegraph_per_glow ; le corps ne garde que telegraph_body_mix de l'ancien éclat.",
+		"_doc": "Liseré lumineux des ennemis (visuels du combat 2026-11-15, src/vfx/rim_flash.gd). Coup reçu : liseré hit_color à hit_strength qui retombe en durée du flash × hit_time_mult, et léger éclat du corps (hit_emission) dans la couleur d'attaque éclaircie (hit_tint). Préparation d'attaque : liseré à la couleur du télégraphe, intensité = éclat × telegraph_per_glow ; le corps ne garde que telegraph_body_mix de l'ancien éclat.",
 		"hit_color": "#FFF3DD",
 		"hit_strength": 2.5,
-		"hit_time_mult": 1.4,
+		"hit_time_mult": 0.8,
 		"hit_emission": 0.3,
+		"_hit_tint": "Code couleur (chantier 2 du 2026-11-23) : le liseré et l'éclat d'un coup reçu prennent la couleur d'attaque de l'ennemi (telegraph.colors) éclaircie de hit_tint vers hit_color, au lieu d'un blanc qui délavait le rouge des Faucheurs et noyait le héros. 1 = ancien blanc.",
+		"hit_tint": 0.35,
 		"telegraph_per_glow": 0.6,
 		"telegraph_body_mix": 0.04
 	},

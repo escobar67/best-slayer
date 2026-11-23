@@ -208,7 +208,8 @@ func _layout_scene_nodes() -> void:
 	# Traînée blanche (vie perdue) : dans la partie vide de la barre, entre la vie actuelle et l'ancienne
 	_trail_rect = ColorRect.new()
 	_trail_rect.name = "DamageTrail"
-	_trail_rect.color = Color(1.0, 1.0, 1.0, 0.85)
+	# Gris chaud et non blanc : la vie perdue reste lisible à côté de la vie à mi-niveau, ivoire (code couleur 2026-11-23)
+	_trail_rect.color = Color(0.56, 0.525, 0.463, 0.9)
 	_trail_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	health_bar.add_child(_trail_rect)
 	health_bar.move_child(_trail_rect, 0)
