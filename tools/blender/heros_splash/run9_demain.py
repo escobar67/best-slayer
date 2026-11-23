@@ -31,13 +31,17 @@ h.loft_x("bras_d", [[264,104],[264,172],[94,172],[94,110]], 92, -1, 0.95, ["Righ
 h.loft_x("bras_g", [[366,110],[366,168],[542,168],[542,114]], 540, 1, 0.95, ["LeftArm","LeftForeArm","LeftHand"], (598,142))
 # Jambes : silhouette de la jambe gauche du dessin (la droite est cachée par le pan holographique), sans les lames de cristal ;
 # la jambe droite est son miroir autour de l'entrejambe (x = 328 px).
-_JG = [(325, 330, 384), (340, 332, 383), (360, 335, 381), (400, 338, 377), (440, 340, 372), (460, 341, 371), (480, 342, 370), (500, 344, 368), (520, 345, 366), (560, 346, 363), (600, 346, 360), (626, 345, 360)]
+# Relevé sur la planche agrandie (2026-11-23) : cuisse pleine, genou serré, mollet marqué, cheville de 5 cm. L'ancien relevé
+# était 10 à 25 % trop étroit sous le genou (les lames de cristal cachent le bord du tibia) : jambes en baguettes.
+_JG = [(325, 330, 386), (340, 330, 388), (360, 333, 388), (380, 335, 388), (400, 337, 386), (420, 339, 384), (440, 341, 381), (460, 342, 377), (475, 343, 376),
+       (490, 343, 379), (505, 344, 380), (520, 345, 378), (540, 347, 374), (560, 348, 371), (580, 349, 368), (600, 350, 366), (626, 350, 366)]
 _pg = [[a, y] for y, a, b in _JG] + [[b, y] for y, a, b in reversed(_JG)]; _pd = [[656 - x, y] for x, y in _pg]
 _rt = [[325,0.95],[400,0.95],[455,0.92],[500,1.0],[560,0.95],[626,1.0]]
 h.loft_y("jambe_d", _pd, 2.4, _rt, ["RightUpLeg","RightLeg","RightFoot"], (J["RightFoot"][0], 626), k=48, use_fg=False, sm=3)
 h.loft_y("jambe_g", _pg, 2.4, _rt, ["LeftUpLeg","LeftLeg","LeftFoot"], (J["LeftFoot"][0], 626), k=48, use_fg=False, sm=3)
-h.build_body_mh(cibles={"asian-female-young": 0.6, "caucasian-female-young": 0.4, "universal-female-young-maxmuscle-averageweight": 0.7}, reperes=dict(cheville=612, genou=457, entrejambe=322, bras=dict(L=(380, 458, 525), R=(272, 185, 100))), cheville=0.93, epaule_max=1.6,
-                jambes_dessin=True, jambes_miroir="L", relief_jambes=0.10, ligne_epaule=True, bras_dessin=True, relief_bras=0.10)
+h.build_body_mh(cibles={"asian-female-young": 0.6, "caucasian-female-young": 0.4, "universal-female-young-maxmuscle-averageweight": 1.0}, reperes=dict(cheville=612, genou=457, entrejambe=322, bras=dict(L=(380, 458, 525), R=(272, 185, 100))), cheville=0.93, epaule_max=1.6,
+                jambes_dessin=True, jambes_miroir="L", relief_jambes=0.035, ligne_epaule=True, bras_dessin=True, relief_bras=0.02, bras_rond=True, bras_plafond=0.112,
+                gants=dict(R=(150, [0.075, 0.075, 0.085])))      # bras droit : le gant noir remonte jusqu'au revers de la manche (vue bras baissés de la planche)      # relief court : la manche bouffe, l'avant-bras ganté reste fin ; cuisse, genou et mollet suivent le dessin
 if os.environ.get("BS_CORPS_SEUL"): h.write_manifest(); sys.exit(0)
 h.make_head()
 # ---- cheveux : volume (coque dimensionnée sur les silhouettes) texturé par la référence, puis mèches arrêtées sur la silhouette de la référence
@@ -47,13 +51,16 @@ h.hair_shell([(0, ("eye", 7.0)), (30, ("eye", 6.5)), (60, ("eye", 4.5)), (90, ("
              dict(front=0.3, back=0.7, min=0.003, max=0.007, max_top=0.009), curl=0.004, curl_freq=(160, 260, 400), subdiv=2, mat="coque", mat_uv="proj", hair_gain=0.6,
              proj_rule="(lum < 0.32) & (sat < 0.55)")
 pal = hair_fb.palette_ref(h, n=8) if getattr(h, "REF", None) else hair_fb.palette(h, (280, 10, 380, 100), n=8)
+pal = [list(np.array(q) * [1.12, 1.0, 0.90]) for q in pal]      # brun chaud de la planche (la référence, plus froide, donnait des cheveux gris-noir)
 print("teintes cheveux", [list((np.array(p) * 255).round()) for p in pal])
-cheveux = hair_fb.grow(h, dict(n=2600, overrun=0.025, seed=3, tone=1.0, whorl_gap=0.022, max_rise=0.015, hairline_eye=[(0, 7.0), (30, 6.5), (60, 4.5), (90, 1.0), (120, -3.0), (150, -6.0), (180, -7.0)],
-                               cols=pal, whorl=[0.0, 0.12, -0.05], sweep=[-1.0, -0.25, 0.0], max_z=0.075, face_top=0.07, gravity=0.34, away=0.9,
-                               length=(0.08, 0.22), width=0.012, step=0.005, noise=0.06, smooth=3.0, flick=0.018, layer_min=0.45, rise=2.0, vol_back=0.6, vol_front=0.3, vol_max=0.09, base_off=0.009,
-                               wisp=0.2, front_up=0.7, front_z=0.02, front_maxy=0.10, use_ref=True, ref_max_y=300, max_py_back=86))
+# Coupe de la planche : mèches balayées vers le haut et l'arrière, pointes qui s'écartent sur les côtés, front en partie dégagé.
+# (Avant : mèches tombantes, coupe au bol.)
+cheveux = hair_fb.grow(h, dict(n=2800, overrun=0.03, seed=3, tone=0.95, whorl_gap=0.022, max_rise=0.05, hairline_eye=[(0, 7.0), (30, 6.5), (60, 4.5), (90, 1.0), (120, -3.0), (150, -6.0), (180, -7.0)],
+                               cols=pal, whorl=[0.0, 0.12, -0.05], sweep=[-1.0, -0.25, 0.0], max_z=0.075, face_top=0.07, gravity=0.26, away=1.0,
+                               length=(0.07, 0.18), width=0.012, step=0.005, noise=0.045, smooth=3.5, flick=0.026, layer_min=0.45, rise=3.0, vol_back=0.7, vol_front=0.7, vol_max=0.09, base_off=0.009,
+                               wisp=0.28, front_up=1.0, front_z=0.02, front_maxy=0.10, use_ref=True, ref_max_y=300, max_py_back=86))
 # ---- mains : gants noirs, bouts des doigts jaunes (dessin)
-h.make_hands({1:(6,10,8), 2:(8,14,10), 3:(10,16,12), 4:(12,18,12), 5:(14,20,14)}, tiles={"main": "gant", "tip": "gant_bout"}, hs=0.92)
+h.make_hands({1:(6,10,8), 2:(8,14,10), 3:(10,16,12), 4:(12,18,12), 5:(14,20,14)}, tiles={"main": "gant", "tip": "gant_bout"}, hs=1.04)
 # ---- pan holographique et lames de cristal des tibias
 def card(poly_px, z_front, z_back, curve=0.0):
     """Plaque fine tracée sur la vue de face, épaisseur prise entre z_front et z_back (mètres, repère interne)."""
@@ -86,7 +93,8 @@ pk = plates_fb.PlateKit(h)
 pk.plate("ceinture", "torse", [[262,228],[372,228],[372,272],[262,272]], rule=R_W, gap=0.006, thick=0.010, bevel=0.008, os="Hips")
 plaques = pk.bake()
 import shoe_fb
-SNK = dict(len=0.295, heel_back=0.062, width=0.124, sole=0.034, drop=0.35, collar=0.14, spring=0.014, cream=[0.80, 0.78, 0.72], lime=[0.66, 0.72, 0.24])
+# baskets : `design/art/concepts/wpn_demain_9_sneakers_v1.png` (semelle épaisse à étages, empeigne crème sur maille noire, virgules jaune-vert, col chaussette noir)
+SNK = dict(len=0.300, heel_back=0.064, width=0.128, sole=0.040, sole_w=1.12, drop=0.35, collar=0.13, spring=0.014, cream=[0.70, 0.66, 0.58], lime=[0.62, 0.66, 0.26], cheville=0.031)
 for sd, nm in (("r", "jambe_d"), ("l", "jambe_g")):
     leg = [p for p in h.parts if p["name"] == nm][0]; c0 = leg["C"][-1]
     shoe_fb.build(h, sd, "RightFoot" if sd == "r" else "LeftFoot", (c0[0], c0[2] + 0.005), "sneaker", SNK, name="basket")

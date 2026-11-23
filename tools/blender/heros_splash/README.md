@@ -55,6 +55,24 @@ peints à la main :
   `tools/art/bake_demain_9_motion.gd`, `fix_demain_motion.gd`, puis `ancrer_pieds.gd -- demain_9`.
   `reperes["bras"]=dict(L=(épaule, coude, poignet), R=…)` (px) cale la texture le long du bras.
 
+- **Retouches du 2026-11-23 (soir)**, après comparaison point par point à la planche :
+  - `bras_rond=True` : l'épaisseur du bras prend la hauteur habillée. Bras en croix, un avant-bras montre son petit côté
+    de face ; lui donner le même facteur dans l'épaisseur l'élargissait de moitié (bras « énorme » de Demain-9).
+    `bras_plafond` (m) borne la hauteur : une manche qui pend bras en croix n'est pas l'épaisseur du bras.
+    `bras_max` (m) écarte les colonnes où le bras touche le torse ou une sangle.
+  - `relief_bras` / `relief_jambes` courts (2 à 4 cm) quand le dessin a un profil marqué à suivre : manche bouffante puis
+    avant-bras fin, cuisse pleine, genou serré, mollet. Longs (10 cm et plus) pour un membre nu dont on veut les muscles.
+  - `gants=dict(R=(px, teinte))` : gant long, l'avant-bras prend la teinte du gant à partir du px donné.
+  - `teinte_jambes=dict(haut=…, bas=…, genou=Y)` : jambes cachées sur le dessin (robe, cape). La projection y peignait le
+    tissu (« les couleurs de la cape sur les jambes ») ; elles reçoivent une teinte unie, peau au-dessus du genou.
+  - Un gabarit de jambe se relève sur la planche agrandie avec une grille (voir `_JG` de `run9_demain.py`), y compris sous
+    les pièces qui cachent le bord (lames, jambières).
+- **Chaussures** (`shoe_fb.py`) : `cheville` ajoute un col chaussette entre l'ouverture et la cheville (sinon la jambe flotte
+  dans une ouverture deux fois plus large qu'elle) ; `pitch` / `yaw` / `garde` font un pied qui pend, pointe vers le sol,
+  avec garde de cheville (Sévère flotte). La basket suit `design/art/concepts/wpn_demain_9_sneakers_v1.png`.
+- **Cape de Sévère** : la silhouette (demi-largeur par hauteur) est relevée sur la planche et tabulée dans `run9_severe.py`
+  (`CY`, `CA`, `CBD`, `CBF`), devant et dos séparés ; bords avant plaqués au buste jusqu'à la hanche.
+
 Options utiles de `build_body_mh` : `cibles` (formes MakeHuman du corps, voir `../makehuman/targets/macrodetails`),
 `reperes`, `bornes_tronc` / `bornes_membres` / `bornes_jambes` (écart autorisé entre le corps et le dessin : un vêtement
 ample monte à 3, une combinaison moulante reste près de 1), `k_tronc` (part de l'élargissement reportée en épaisseur),
@@ -84,7 +102,8 @@ coudes et poignets étaient 5 à 11 cm trop à l'extérieur ; ses animations, de
    (quelques secondes, sans rendu) : pose réelle de chaque os à 5 instants de chaque clip joué par le jeu. À refaire
    après chaque installation : le relevé dépend du squelette du GLB.
 2. **Planche** : `python3 controle_articulations.py <héros.glb> <poses.json> <héros> <planche.png>` (bpy, Cycles).
-   Options : `--clips=Idle_Loop:1,Sprint_Loop:1`, `--vues=q34,dos,face,arriere,buste,busteface,bustedos,mainG,mainD` (mainG / mainD : gros plan du poignet), `--geo` (argile, sans texture :
+   Options : `--clips=Idle_Loop:1,Sprint_Loop:1`, `--vues=q34,dos,face,arriere,buste,busteface,bustedos,mainG,mainD` (mainG / mainD : gros plan du poignet). Les pièces attachées à un os (cornes de Sévère) sont dessinées depuis le 2026-11-23 :
+avant, elles manquaient sur les planches alors qu'elles étaient dans le jeu, `--geo` (argile, sans texture :
    les plis et les trous se voient mieux), `--mesures` (chiffres seuls, 2 s). Le clip `repos` montre le repos du
    squelette (bras en croix). La planche se regarde à côté des vues bras baissés de
    `design/art/concepts/chr_<héros>_poses_v1.png` : on n'intègre pas un héros qui montre un membre détaché, un tube ouvert
