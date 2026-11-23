@@ -1,6 +1,6 @@
 """À exécuter DANS Blender (variables HERO_DIR, SRC_GLB, OUT_GLB) : assemble un héros construit par heroes_fb.py
 sur le squelette et les animations du GLB du jeu, simule les tissus, réunit tout dans un seul maillage et exporte."""
-import bpy, bmesh, json, os, numpy as np
+import bpy, bmesh, json, math, os, numpy as np
 from mathutils import Matrix
 man = json.load(open(os.path.join(HERO_DIR, "pieces.json"), encoding="utf-8"))
 for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
@@ -17,6 +17,14 @@ for nom, chemin in man.get("remplacer", {}).items():      # pièce gardée dont 
     avant = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=chemin); neufs = [o for o in bpy.data.objects if o not in avant]
     src = next(o for o in neufs if o.type == 'MESH'); cible = next(o for o in GARDES if o.name == nom); cible.data = src.data; cible.data.name = nom
     for o in neufs: bpy.data.objects.remove(o, do_unlink=True)
+for nom, pr in man.get("prise", {}).items():      # objet tenu en main : son origine et son axe de longueur (Z local) sont donnés bras en croix ; la face de la lame garde son orientation d'avant
+    from mathutils import Vector, Matrix
+    cible = next(o for o in GARDES if o.name == nom); pp = arm.data.pose_position; arm.data.pose_position = 'REST'; bpy.context.view_layer.update(); W0 = cible.matrix_world.copy(); z = Vector(pr["axe"]).normalized(); z0 = W0.col[2].xyz.normalized()
+    if z.dot(z0) < 0: print("  prise %s : axe opposé à l'ancien, retourné" % nom); z = -z
+    x = W0.col[0].xyz; x = (x - z * x.dot(z)).normalized(); y = z.cross(x); ech = W0.col[2].xyz.length
+    cible.matrix_world = Matrix(((x.x * ech, y.x * ech, z.x * ech, pr["origine"][0]), (x.y * ech, y.y * ech, z.y * ech, pr["origine"][1]), (x.z * ech, y.z * ech, z.z * ech, pr["origine"][2]), (0, 0, 0, 1)))
+    bpy.context.view_layer.update(); arm.data.pose_position = pp
+    print("  prise %s : axe tourné de %.1f°, origine déplacée de %.1f cm" % (nom, math.degrees(z.angle(z0)), 100 * (Vector(pr["origine"]) - W0.translation).length))
 _utiles = {id(o.data) for o in GARDES} | {id(m) for o in GARDES for m in o.data.materials if m} | {id(n.image) for o in GARDES for m in o.data.materials if m and m.use_nodes for n in m.node_tree.nodes if getattr(n, "image", None)}
 for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.images):      # matériaux de l'ancien modèle : sinon les nouveaux s'appellent « atlas.001 »
     for d in list(coll):

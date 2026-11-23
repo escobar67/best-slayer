@@ -144,6 +144,11 @@ python3 assembler.py <dossier> assets/models/characters/chr_fantassin_anim.glb <
 - **Corps affiné sous les pièces modelées** (`affiner_corps`) : le corps est calé sur la silhouette de la planche, bottes
   et bandages compris. Sans cette retouche, les vrais volumes doublaient l'épaisseur (bottes énormes, avant-bras en
   boudin, v9). La main est une pièce à part qui commence à 92 % de l'avant-bras : rien ne se pose au-delà.
+- **Poignets et mains** : la base des mains est raccordée au corps ; si le corps garde au poignet la largeur d'un gantelet
+  dessiné, la main sort en moufle (v10). `affiner_corps` ramène avant-bras et base des mains à une section de poignet.
+- **Objet tenu en main** : `make_hands` garde les doigts repliés dans `h.mains` ; `pieces.json > prise` donne l'origine et
+  l'axe de l'objet (bras en croix), `assemble_fb.py` l'y pose. Sans cela l'épée gardait l'attache de l'ancien modèle
+  et le poing tenait la garde.
 - **Épaulière** : toit de neuf dalles de pierre sur `LeftShoulder`, bord intérieur à 6 cm du cou, faîte sous le menton,
   joints lumineux. **Cape** : poncho drapé sur le bras gauche (2 cm et plus du corps), plis, ourlet en lambeaux ; elle
   suit le buste, et le bras là où elle le touche. **Bottes** : semelle crantée, bout renforcé, tige, revers, sangles.

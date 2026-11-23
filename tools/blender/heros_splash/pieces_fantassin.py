@@ -73,6 +73,18 @@ def affiner_corps(out):
     for c_, av in (("Left", [0.94, 0.90, 0.84, 0.80, 0.80]), ("Right", [0.92, 0.76, 0.62, 0.56, 0.56])):      # à droite la planche dessinait le gantelet
         V = effile(JT[c_ + "Arm"], JT[c_ + "ForeArm"], w_de(c_ + "Arm"), [0.15, 0.45, 1.0], [1.0, 0.92, 0.94])
         V = effile(JT[c_ + "ForeArm"], JT[c_ + "Hand"], w_de(c_ + "ForeArm", c_ + "Hand"), [0.0, 0.3, 0.6, 0.9, 1.2], av)
+    # Poignets : le corps (et la base des mains, raccordée au corps) gardait la largeur du gantelet et des bandages dessinés,
+    # 10 x 16 cm à droite : mains en moufle. Section ramenée à celle d'un poignet (ovale, paume vers le bas bras en croix).
+    def poignet(P, c_, w=None, pli=1.0):      # pli : où tombe le pli du poignet de la main, en fraction de l'avant-bras (le squelette n'est pas symétrique, les mains si)
+        A, Bq = JT[c_ + "ForeArm"], JT[c_ + "Hand"]; L = np.linalg.norm(Bq - A); a = (Bq - A) / L; t = ((P - A) @ a) / L; axe = A + np.outer(t * L, a); rad = P - axe
+        up = unit(np.array([0, 1.0, 0]) - a[1] * a); av = np.cross(a, up); ts = [0.35, 0.60, 0.85 + (pli - 1), pli, pli + 0.06, pli + 0.16, pli + 0.26]
+        ay = np.interp(t, ts, [0.060, 0.040, 0.028, 0.0235, 0.0245, 0.034, 0.2]); az = np.interp(t, ts, [0.060, 0.044, 0.035, 0.031, 0.033, 0.046, 0.2])
+        e = np.sqrt(((rad @ up) / ay) ** 2 + ((rad @ av) / az) ** 2); k = np.where((e > 1) & (t > 0.35) & (t < pli + 0.26), 1 / np.maximum(e, 1e-9), 1.0)
+        return axe + rad * (1 + (1.0 if w is None else w) * (k - 1))[:, None]
+    for c_ in ("Left", "Right"):
+        pm = os.path.join(out, "main_%s.npz" % c_[0].lower()); m = dict(np.load(pm)); Pm = toI(m["V"]); A, Bq = JT[c_ + "ForeArm"], JT[c_ + "Hand"]; L = np.linalg.norm(Bq - A)
+        pli = float((((Pm - A) @ (Bq - A)) / L).min() + 0.048) / L                      # la pièce de la main commence 4,8 cm avant son pli de poignet
+        V = poignet(V, c_, w_de(c_ + "ForeArm", c_ + "Hand"), pli); m["V"] = toB(poignet(Pm, c_, None, pli)).astype(m["V"].dtype); np.savez_compressed(pm, **m)
     for c_, serre in (("Left", 0.066), ("Right", None)):
         A, Bq = JT[c_ + "Leg"], JT[c_ + "Foot"]; a = unit(Bq - A); w = w_de(c_ + "Leg", c_ + "Foot"); t = (V - A) @ a; axe = A + np.outer(t, a); rad = V - axe; r = np.linalg.norm(rad, axis=1); y = V[:, 1]
         cap = np.full(len(V), 9.0)

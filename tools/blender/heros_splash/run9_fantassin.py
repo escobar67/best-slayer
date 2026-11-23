@@ -66,8 +66,13 @@ MATS = {"tete": dict(albedo="tete.png", rough=0.5, spec=0.35, sss=0.12), "meches
 # ---- mains : peau nue (la droite tient l'épée, la gauche est détendue)
 _poing = {1: (18, 30, 30), 2: (62, 86, 58), 3: (64, 88, 60), 4: (66, 90, 60), 5: (68, 90, 62)}; _detendue = {1: (12, 20, 18), 2: (38, 56, 36), 3: (42, 60, 38), 4: (46, 64, 40), 5: (50, 66, 42)}      # main gauche mi-close : ouverte, elle se retrouvait paume en l'air dans la pose d'attente du jeu
 h.make_hands({"r": _poing, "l": _detendue}, tiles={"main": "peau", "tip": "peau"}, hs=0.92)
+# ---- prise de l'épée : la poignée passe dans le creux du poing droit, parallèle à la ligne des phalanges, la garde juste
+# au-dessus de l'index. Écrite dans pieces.json (repère Blender, bras en croix) ; assemble_fb.py y pose l'objet `Epee`.
+_d = h.mains["r"]["doigts"][1:]; _c = _d.mean(1); _u = _c[0] - _c[3]; _u /= np.linalg.norm(_u); _m = _c.mean(0); _toB = lambda p: [float(p[0]), float(-p[2]), float(p[1])]
+PRISE = {"Epee": dict(origine=_toB(_m + _u * ((_c[0] - _m) @ _u + float(os.environ.get("BS_GARDE", "0.040")))), axe=_toB(_u))}
+print("prise : creux du poing", _m.round(3), "axe", _u.round(3), "| doigts à", np.linalg.norm(_d - (_m + np.outer((_d.reshape(-1, 3) - _m) @ _u, _u)).reshape(_d.shape), axis=2).round(3).tolist())
 if os.environ.get("BS_SANS_PIECES"): finir(dict(materials=MATS)); sys.exit(0)
 # ---- habits en relief, épaulière de pierre, cape en lambeaux, bottes : pieces_fantassin.py (dessinés bras baissés, sur le corps écrit)
-finir(dict(materials=MATS, garder=["Epee", "Lames"], repos_du_squelette=True, remplacer=({"Epee": os.environ["BS_EPEE"]} if os.environ.get("BS_EPEE") else {})))
+finir(dict(materials=MATS, garder=["Epee", "Lames"], repos_du_squelette=True, prise=PRISE, remplacer=({"Epee": os.environ["BS_EPEE"]} if os.environ.get("BS_EPEE") else {})))
 import pieces_fantassin as pf
 pf.habiller(sys.argv[1])

@@ -11,6 +11,22 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 fin de soirée (Claude, même conversation, même branche, PR #83) : **Fantassin v11**, retour de Juan David sur
+  la v10 (« encore des anamorphoses au niveau des mains », « l'épée n'est pas tenue dans la main »). **Causes mesurées** :
+  la base des mains est raccordée au corps, qui gardait au poignet la largeur du gantelet et des bandages dessinés
+  (section de 10 x 16 cm à droite, 8 x 13 cm à gauche : mains en moufle) ; l'épée gardait l'attache de l'ancien modèle,
+  et le poing se retrouvait à cheval sur la garde, 8 cm sur la lame. **Fait** : `affiner_corps` ramène l'avant-bras et la
+  base des mains à une section de poignet (ovale de 4,7 x 6,2 cm) ; `heroes_fb.make_hands` garde les articulations des
+  doigts repliés (`h.mains`) ; `run9_fantassin.py` en tire la prise (creux du poing droit, axe des phalanges) et
+  l'écrit dans `pieces.json > prise` ; `assemble_fb.py` y pose l'objet `Epee` (axe tourné de 13,5°, origine déplacée
+  de 6 cm, la face de la lame garde son orientation). La poignée passe dans le poing, la garde 3 cm au-dessus de l'index.
+  **Vérifié** : import Godot sans erreur, suite GdUnit4 complète (résultat dans la PR), planches d'animations
+  `heros-fantassin-planche{1,2}-v11-2026-11-23.png`, avant/après `fantassin-v11-mains-epee-2026-11-23.jpg`.
+  **À regarder en jeu par Juan David** : la lame part 13,5° plus loin de l'avant-bras qu'avant et la garde est 6 cm plus
+  haut. Les entailles d'énergie (`fantassin_fx.gd`) sont placées par le code, sans lire la position de l'épée : vérifier
+  à l'œil qu'elles tombent toujours sur la lame. **Pour les autres héros** :
+  `make_hands` et `assemble_fb.py` sont communs ; l'ajout ne fait rien sans `prise` dans le manifeste, mais Brèche,
+  Sévère et Demain-9 n'ont pas été reconstruits pour le confirmer.
 - 2026-11-23 soir (Claude, même conversation, même branche, PR #83) : **Fantassin v10**, retour de Juan David sur la v9
   (« les bottes sont énormes, et il y a un problème avec ses bras »). **Cause** : le corps est calé sur la silhouette de
   la planche, bottes, bandages et gantelet compris ; les vrais volumes posés par-dessus doublaient l'épaisseur. Les
