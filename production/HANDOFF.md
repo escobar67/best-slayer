@@ -1016,6 +1016,11 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-11-23 (Claude) — PRIORITÉ fixée par Juan David : lisibilité globale et interface digne d'un AAA.** Remplace la
+  priorité « graphismes » du 22. Ordre : 1) voir son héros dans la mêlée, 2) code couleur, 3) refonte de l'interface
+  « Céleste + Faille » (après validation de la maquette, `design/ux/style-interface.md`), 4) jour et nuit selon la carte
+  choisie avant la partie, 5) finition graphique. Logo actuel conservé (nom du jeu non définitif). Pas de nouveau système.
+  Détail : `production/daily-reports/REPONSES.md` (2026-11-23) et la consigne de la tâche du matin.
 - **2026-11-22 nuit (Claude)** — Les 4 héros ont leurs effets propres (Fantassin validé par Juan David). Suite :
   ses retours sur Sévère, Brèche, Demain-9 ; puis ennemis (flash au coup, dissolution à la mort), lumière du hub,
   chiffres de dégâts qui se chevauchent, taille des personnages à l'écran (décision de caméra avec Juan David).
