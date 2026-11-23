@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 nuit, fusion (Claude, conversation « remodélisation du Fantassin ») : PR #83 fusionnée dans `main` sur
+  demande de Juan David (« fusionne tout ce qui a été fait »). `main` fusionné dans la branche juste avant (#84 barres
+  de vie, #85 code couleur). `data_version` **46** : #84 et la branche avaient pris 44 chacun de leur côté, #85 a pris
+  45 ; le changement de `weapon.scale` du Fantassin prend donc le numéro suivant. Suite GdUnit4 sur l'état fusionné :
+  1933 / 1933.
 - 2026-11-23 (Claude, branche `claude/2026-11-23-code-couleur`, PR #85) : **chantier 2 « code couleur »**.
   **Flash des ennemis touchés** dans leur couleur d'attaque éclaircie de 35 % (`feedback.json > rim.hit_tint`) au lieu
   du blanc qui délavait le rouge des Faucheurs ; pulsation raccourcie (`hit_time_mult` 0,8) pour retomber entre deux
@@ -35,6 +40,87 @@
   tombaient à la taille minimale. Suite complète 1926 cas (1 échec attendu : `data_version` figé dans
   `match_server_test`, mis à 44 puis relancé vert). **Reste du chantier 2** : flash des ennemis qui délave le rouge,
   barre de PV sans or, tache rouge au sol, texte rouge des cartes.
+- 2026-11-23 nuit, suite (Claude, même conversation, même branche, PR #83) : **épée affinée et rallonge d'énergie**
+  (demandes de Juan David : « l'épée un peu plus fine », « le rendu est-il bien quand on augmente la portée ? »).
+  **Constat** (capture `tools/qa/capture_rallonge.gd` avant modification) : la rallonge sortait du milieu du biseau,
+  pas de la pointe, avec un éclat blanc large à sa base. **Fait** : lame et garde affinées de 20 % (`FIN` dans
+  `epee_fantassin.py` : 17 cm de large au lieu de 21, épaisseur 16 mm) ; `player.gd` : la rallonge part du milieu
+  de la lame et penche jusqu'à l'axe de la pointe d'acier (`_blade_middle_x`, uniform `lean` de
+  `energy_blade.gdshader` ; rien ne change pour une lame symétrique) ; GDD `heros-et-competences.md` mis à jour.
+  **Vérifié** : import sans erreur ; captures à +35 % et +90 % (maximum) dans
+  `production/qa/evidence/fantassin-v13-epee-rallonge-2026-11-23.jpg` ; suite GdUnit4 : 1916 réussis, et le test de
+  durée `test_full_profile_save_under_50ms` a échoué pendant qu'une capture tournait sur la même machine, puis
+  réussi relancé seul avec les deux tests que son échec avait fait sauter. **Reste** : à +90 % la rallonge est une
+  aiguille de 1,1 m, plus longue que la lame elle-même ; à juger en jeu.
+- 2026-11-23 nuit (Claude, même conversation, même branche, PR #83) : **Fantassin v12**, retour de Juan David sur la v11
+  (« un vrai problème avec sa main gauche : énorme, amorphe » ; il avait raison, mes gros plans de cette main étaient
+  mal cadrés et je ne l'avais pas regardée). **Causes** : main fermée en demi-poing (une boule), d'une seule couleur
+  sans rien qui sépare les doigts, et 12 % plus grande que sur la planche. **Fait** : main gauche ouverte et relâchée
+  comme sur le splash art ; mains à l'échelle 0,88 (0,92 avant) et affinées (`make_hands(mince=(0.90, 0.92))`, nouveau
+  paramètre, sans effet par défaut) ; `pieces_fantassin.ombrer_mains` : teinte par sommet d'après le relief (creux entre
+  les doigts et plis plus sombres, phalanges plus chaudes), matériau `mains` ; bandage gauche prolongé jusqu'à la main.
+  **Outil de contrôle à réutiliser** : vues orthographiques à échelle fixe centrées sur un os, dans une pose du jeu
+  (`tools/blender/heros_splash/rendre_os.py`).
+  **Vérifié** : import Godot sans erreur, suite GdUnit4 complète (résultat dans la PR), planches
+  `heros-fantassin-planche{1,2}-v12-2026-11-23.png`, avant/après `fantassin-v12-main-gauche-2026-11-23.jpg`.
+  **Reste** : mains sans ongles ni plis dessinés ; peau du haut du bras gauche très claire dans Godot.
+- 2026-11-23 fin de soirée (Claude, même conversation, même branche, PR #83) : **Fantassin v11**, retour de Juan David sur
+  la v10 (« encore des anamorphoses au niveau des mains », « l'épée n'est pas tenue dans la main »). **Causes mesurées** :
+  la base des mains est raccordée au corps, qui gardait au poignet la largeur du gantelet et des bandages dessinés
+  (section de 10 x 16 cm à droite, 8 x 13 cm à gauche : mains en moufle) ; l'épée gardait l'attache de l'ancien modèle,
+  et le poing se retrouvait à cheval sur la garde, 8 cm sur la lame. **Fait** : `affiner_corps` ramène l'avant-bras et la
+  base des mains à une section de poignet (ovale de 4,7 x 6,2 cm) ; `heroes_fb.make_hands` garde les articulations des
+  doigts repliés (`h.mains`) ; `run9_fantassin.py` en tire la prise (creux du poing droit, axe des phalanges) et
+  l'écrit dans `pieces.json > prise` ; `assemble_fb.py` y pose l'objet `Epee` (axe tourné de 13,5°, origine déplacée
+  de 6 cm, la face de la lame garde son orientation). La poignée passe dans le poing, la garde 3 cm au-dessus de l'index.
+  **Vérifié** : import Godot sans erreur, suite GdUnit4 complète (résultat dans la PR), planches d'animations
+  `heros-fantassin-planche{1,2}-v11-2026-11-23.png`, avant/après `fantassin-v11-mains-epee-2026-11-23.jpg`.
+  **À regarder en jeu par Juan David** : la lame part 13,5° plus loin de l'avant-bras qu'avant et la garde est 6 cm plus
+  haut. Les entailles d'énergie (`fantassin_fx.gd`) sont placées par le code, sans lire la position de l'épée : vérifier
+  à l'œil qu'elles tombent toujours sur la lame. **Pour les autres héros** :
+  `make_hands` et `assemble_fb.py` sont communs ; l'ajout ne fait rien sans `prise` dans le manifeste, mais Brèche,
+  Sévère et Demain-9 n'ont pas été reconstruits pour le confirmer.
+- 2026-11-23 soir (Claude, même conversation, même branche, PR #83) : **Fantassin v10**, retour de Juan David sur la v9
+  (« les bottes sont énormes, et il y a un problème avec ses bras »). **Cause** : le corps est calé sur la silhouette de
+  la planche, bottes, bandages et gantelet compris ; les vrais volumes posés par-dessus doublaient l'épaisseur. Les
+  bandages et le gantelet étaient aussi posés jusque sur la main (la main, pièce à part, commence à 92 % de l'avant-bras).
+  **Fait** (`pieces_fantassin.py`) : `affiner_corps` ramène le corps à sa taille nue sous les pièces modelées
+  (avant-bras effilés, bas de jambe rentré dans la botte, mollet serré sous le bandage ; l'original reste dans
+  `corps_brut.npz`) ; bottes à la taille de la planche (31 cm de long, 12,8 cm de large, tige de 13 cm au lieu de 18) ;
+  bandages fins et gantelet ajusté, recalés avant la main ; main gauche mi-close (ouverte, elle se retrouvait paume en
+  l'air dans la pose d'attente) ; la cape suit le bras là où elle le touche (le bras la traversait). `habits_fb.py` :
+  `Coque.avec_min`. **Leçon pour les autres héros** : dès qu'une pièce est modelée, retirer son épaisseur du corps.
+  **Vérifié** : import Godot sans erreur, suite GdUnit4 complète (résultat dans la PR), planches d'animations
+  `heros-fantassin-planche{1,2}-v10-2026-11-23.png`, avant/après `fantassin-v10-bras-bottes-2026-11-23.jpg`.
+  **Reste** : main droite en boule autour de la poignée, épaules à la texture baveuse (restes de la planche), et la
+  liste de la v9 (silhouette trapue, mèches plates, pantalon peint).
+- 2026-11-23 fin de journée (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-23-fantassin-refonte`) :
+  **Fantassin v9 installé dans le jeu** (« installe » de Juan David, avec son retour sur la v8 : chaussures pas fidèles,
+  cape collée au corps, épaulière qui rentre dans le cou, cou trop long, habits = image collée sur un corps lisse, épée à
+  refaire exactement comme le splash art).
+  **Fait** : habits en relief (`tools/blender/heros_splash/habits_fb.py`, nouvel outil réutilisable pour les autres héros :
+  enveloppe du corps, sangles, plaques taillées, boucles, pans de tissu, le tout dessiné bras baissés) ; pour le Fantassin
+  (`pieces_fantassin.py`) gilet, plaques de plastron, deux baudriers croisés à boucle, ceinture à grosse boucle, tassettes,
+  pagne de toile, brassards, gantelet à blocs, bandages, sangles de jambe, col d'étoffe (le cou ne paraît plus long),
+  épaulière en toit de neuf dalles posée loin du cou avec joints lumineux, cape en poncho drapée sur le bras (plis, ourlet
+  en lambeaux), bottes à semelle crantée, bout renforcé et sangles à boucle. Épée du splash art (`epee_fantassin.py`) :
+  lame de pierre puis de cristal veiné, garde de laiton, 1,38 m, `assets/models/weapons/wpn_epee_fantassin.glb`,
+  `fantassin.json > weapon.scale` = [1, 1, 1], `data_version` 44. Cheveux allégés : 113 600 triangles (141 000 avant).
+  `assemble_fb.py` : `remplacer` (maillage d'une pièce gardée pris dans un autre GLB) et `repos_du_squelette` (voir piège).
+  **Piège trouvé** : réassembler un héros sur le GLB du jeu **déjà installé** liait les bras de travers (matrices de
+  liaison bras baissés prises pour le repos par Blender). Corrigé pour le Fantassin par `repos_du_squelette` ; les autres
+  héros n'ont pas l'option : à vérifier avant leur prochaine réinstallation.
+  **Vérifié** : import Godot 4.7.2 sans erreur ; suite GdUnit4 complète (résultat en tête de la PR) ; rendu en jeu
+  `production/qa/evidence/rendu-fantassin-v9-2026-11-23.png`, planches d'animations
+  `heros-fantassin-planche{1,2}-v9-2026-11-23.png` (repos, course, 3 attaques, etc.), capture depuis la caméra de jeu dans
+  l'arène `camera-fantassin-1-calme-v9-2026-11-23.jpg`, comparaison au splash art `fantassin-v9-vs-splash-2026-11-23.jpg`.
+  Rendu Compatibilité (OpenGL logiciel) seulement : à regarder en Forward+ sur le PC.
+  **Non fait** : `controle_articulations.py` ne lit pas le squelette Mixamo tourné (écart de repère 2,5 m) ; pas de
+  relecture indépendante ; les captures « mêlée » et « mur » de `capture_camera_epaule.gd` (trop lentes sans carte
+  graphique). **Reste, face au splash art** : silhouette encore trapue (le dessin a la taille fine et les jambes
+  longues, la planche de face/dos qui sert de mesure est plus large) ; mèches plates ; pantalon encore peint sur le
+  corps ; épaulière plus sage que le bloc fendu du dessin ; cape d'un seul pan (le dessin en superpose plusieurs) ;
+  bras gauche sans veines turquoise ; visage peu détaillé de près.
 - 2026-11-23 soir (Claude, conversation héros 3D, branche `claude/2026-11-23-demain-severe-finitions`) : **retouches de
   Demain-9 et Sévère d'après le retour point par point de Juan David**. **Demain-9** : jambes relevées sur la planche
   agrandie (cuisse pleine, genou serré, mollet, cheville de 5 cm ; elles étaient 10 à 25 % trop fines sous le genou),
@@ -67,6 +153,25 @@
   planche `camera-epaule-avant-apres-2026-11-23.jpg` (`tools/qa/capture_camera_epaule.gd`). **Reste** : en mêlée, un
   ennemi entre la caméra et le héros le cache encore en partie (silhouette visible) ; touche pour changer d'épaule à
   ajouter si Juan David la veut ; ressenti à valider sur son PC.
+- 2026-11-23 (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-23-fantassin-refonte`, **jeu non
+  modifié, rien d'installé**) : **Fantassin reconstruit de zéro sur la chaîne `heros_splash`, candidat v8.** Demande de Juan
+  David : plus fidèle au splash art, « gros problèmes aux épaules », visage, coupe et épée qui ne correspondent pas.
+  Fait : corps MakeHuman habillé sur le squelette Mixamo du jeu (épaules, aisselles et coudes humains, pose de liaison bras
+  baissés), habits projetés depuis la planche nettoyée, tête modelée d'après la vue de face de la planche avec la corruption
+  turquoise, cheveux bruns en mèches (ils étaient noirs), mains avec doigts (poing droit fermé pour l'épée), bottes,
+  épaulière en dalles de pierre, cape. Outils : `tools/blender/heros_splash/run9_fantassin.py`, `pieces_fantassin.py`,
+  `nettoyer_planche_fantassin.py`, `reperes/prep_fantassin.py` ; marche à suivre dans le README du dossier.
+  Vérifié : rendus Blender (Cycles) au repos du jeu et dans 4 poses (`attack_1`, `attack_3`, `run`, `throw`) :
+  `production/qa/evidence/fantassin-v8-vs-splash-2026-11-23.jpg`, `fantassin-v8-poses-2026-11-23.jpg`.
+  **Non fait** : aucun test Godot (Godot absent de la session), `controle_articulations.py` non lancé (il lui faut le relevé
+  de poses de Godot), pas de relecture indépendante, modèle non installé. 120 000 triangles (mèches 44 000) : à alléger.
+  **Jugement honnête face au splash art** : épaules et corps en net progrès ; visage et coupe ressemblants mais mèches plates ;
+  épaulière trop plate et trop claire ; cape encore un panneau raide (le dessin montre un poncho en lambeaux qui tombe de
+  l'épaule) ; bottes sans forme (ni sangles ni semelle crantée) ; corps trop trapu (le dessin a la taille fine et les jambes
+  longues) ; le bras gauche traverse la cape quand il se lève.
+  **Épée** : non refaite. Celle de `.scratch/refonte-splash/concepts/fantassin_v5/wpn_epee_fantassin.glb` (tirée du splash
+  art, lame large à pointe en biseau) est plus proche du dessin que celle du jeu ; pour l'installer, `fantassin.json` >
+  `weapon.scale` passe à [1, 1, 1] (+ `data_version`), puis vérifier la rallonge d'énergie et la prise dans le poing.
 - 2026-11-23 (Claude, conversation héros 3D, même branche `claude/2026-11-22-corps-heros`) : **silhouette de Demain-9 et
   bras de Sévère repris** (« proportions difformes », « on dirait du caoutchouc » : le corps du 22 n'avait pas été comparé
   à la planche). **Demain-9** : squelette remis aux proportions du dessin (`os` : bassin 9 cm plus haut, axe du personnage

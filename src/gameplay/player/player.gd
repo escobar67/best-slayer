@@ -214,6 +214,8 @@ var _sword_extension: MeshInstance3D
 var _extension_aura: ShaderMaterial
 ## Largeur de la rallonge à sa base (repère de l'épée) : largeur de la lame là où sa pointe commence.
 var _extension_width := 0.0
+## Milieu de la lame (x local) là où la rallonge commence : elle y est posée, puis penche vers la pointe.
+var _extension_base_x := 0.0
 ## Attaque en dash (« percée ») : le héros garde l'élan du dash et traverse les ennemis
 var _strike_ticks_left := 0
 var _strike_recover := 0
@@ -2202,6 +2204,8 @@ func _fit_sword(model: Node) -> void:
 ## combo a augmenté (`sword_reach_mult`). Elle part de l'endroit où la pointe d'acier commence à s'effiler, avec la
 ## largeur et l'épaisseur de la lame à cet endroit, et s'effile jusqu'au nouveau bout : la silhouette de l'épée
 ## s'allonge, sans marche d'épaisseur (avant le 2026-11-14 : pyramide plus large que la pointe, « flèche »).
+## Lame à pointe en biseau (épée du splash art, 2026-11-23) : la rallonge part du milieu de la lame à sa base et penche
+## jusqu'à finir dans l'axe de la pointe d'acier (`lean` du shader), au lieu de sortir du milieu du biseau.
 ## Invisible sans bonus de portée. Présentation seulement.
 func _update_sword_extension() -> void:
 	if _sword_mesh == null or not is_instance_valid(_sword_mesh):
@@ -2225,12 +2229,16 @@ func _update_sword_extension() -> void:
 		_sword_extension.material_override = _extension_aura
 		_sword_extension.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_extension_width = section.x * float(weapon.get("extension_width_ratio", 1.0))
+		_extension_base_x = _blade_middle_x(_sword_mesh.mesh, base, box.size.y * 0.02)
+		var tip_x := _blade_middle_x(_sword_mesh.mesh, box.end.y, box.size.y * 0.02)
+		_extension_aura.set_shader_parameter("lean", (tip_x - _extension_base_x) / maxf(_extension_width, 0.001))
+		_sword_extension.extra_cull_margin = absf(tip_x - _extension_base_x)
 		_sword_mesh.add_child(_sword_extension)
 	var local_length := world_length / maxf(_sword_mesh.global_basis.get_scale().y, 0.001)
 	var overlap := box.end.y - base
 	_sword_extension.visible = world_length > 0.01
 	_sword_extension.scale = Vector3(_extension_width, overlap + maxf(local_length, 0.001), _extension_width)
-	_sword_extension.position = Vector3(0.0, base, 0.0)
+	_sword_extension.position = Vector3(_extension_base_x, base, 0.0)
 	_extension_aura.set_shader_parameter("overlap", overlap / (overlap + maxf(local_length, 0.001)))
 
 
@@ -2248,6 +2256,22 @@ static func _blade_section(mesh: Mesh, y: float, band: float) -> Vector2:
 				lo = Vector2(minf(lo.x, v.x), minf(lo.y, v.z))
 				hi = Vector2(maxf(hi.x, v.x), maxf(hi.y, v.z))
 	return (hi - lo) if hi.x > lo.x else Vector2(0.1, 0.03)
+
+
+## Milieu de la lame en largeur (x) à la hauteur `y` du maillage de l'épée, mesuré sur les sommets à ± `band` ;
+## 0 si aucun sommet n'y tombe. Vaut 0 pour une lame symétrique, se décale vers la pointe pour une lame en biseau.
+static func _blade_middle_x(mesh: Mesh, y: float, band: float) -> float:
+	var lo := INF
+	var hi := -INF
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		if arrays.size() <= Mesh.ARRAY_VERTEX or not (arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array):
+			continue
+		for v: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+			if absf(v.y - y) <= band:
+				lo = minf(lo, v.x)
+				hi = maxf(hi, v.x)
+	return (lo + hi) * 0.5 if hi >= lo else 0.0
 
 
 ## Deux rubans croisés de hauteur 1 (base en y = 0) : le large dans le plan de la lame, l'étroit dans son épaisseur
