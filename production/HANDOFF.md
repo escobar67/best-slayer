@@ -11,6 +11,21 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 matin (Claude, tâche planifiée, branche `claude/2026-11-23-heros-dans-la-melee`, PR #78) : **chantier 1
+  « voir son héros dans la mêlée »** (priorité lisibilité AAA). Présentation locale seulement (ADR-0005), réglages
+  `feedback.json > hero_readability` (`enabled: false` = ancien comportement), `data_version` 42.
+  Contour du héros local aussi en solo (`src/vfx/hero_readability.gd`, enfant du héros local posé par `player.gd`),
+  adouci (`outline_alpha` 0,7) ; silhouette à travers ce qui cache le héros, alliés compris
+  (`assets/shaders/hero_xray.gdshader`, chaînée par `src/core/player_outline.gd` derrière la passe de contour du
+  moteur : vérifié sur 4.7.2, coupée en qualité d'effets Bas). Caméra : `player.set_camera_assist` (recul + tangage
+  bornés, sans dérive du tangage joueur) piloté par la pression de la foule. Barres de vie : `health_bar_3d.set_occluding`
+  (fondu quand elles couvrent le héros). Chiffres : `src/core/feedback/number_layout.gd` (place libre, couloir de montée
+  libre, 70 px au plus au-dessus de la cible, héros évité). Répulsion entre ennemis : déjà dans la simulation serveur
+  (R6, 1,2 m), non modifiée (décision notée au rapport). Tests : `tests/unit/feedback/hero_readability_test.gd`,
+  `tests/integration/combat/hero_readability_melee_test.gd` ; `coop_allies_hud_test.gd` adapté (contour en solo,
+  opacité). Captures : `production/qa/evidence/melee-*-2026-11-23.jpg` (`tools/qa/capture_melee.gd`). Relecture
+  DA : progrès net mais « pas encore AAA » ; reste : barres de vie à taille fixe à l'écran, flash des ennemis qui délave
+  le rouge (chantier 2), teinte du trait pour Demain-9. Rapport : `production/daily-reports/2026-11-23.md`.
 - 2026-11-23 (Claude, conversation interface, branche `claude/2026-11-23-maquette-interface`, PR #77) : **maquette
   jouable du nouveau style d'interface** (« Céleste + Faille », inspiration et non copie des planches). Style par défaut
   « Nouveau », ancien style dans Options > Jeu > Style d'interface > Classique (accueil rechargé aussitôt ; en partie,
@@ -1031,6 +1046,11 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-11-23 matin (Claude) — rappel de la PRIORITÉ de Juan David : jeu lisible et digne d'un AAA, aucun nouveau
+  système.** Chantier 1 livré (PR #78) ; suite : finir le chantier 1 (barres de vie à taille fixe à l'écran), puis
+  chantier 2 « code couleur » (barre de PV sans or, tache rouge au sol, texte rouge des cartes, flash des ennemis),
+  chantier 4 « jour et nuit », chantier 5 « finition ». Interface (chantier 3) seulement après « validé par Juan David »
+  dans `design/ux/style-interface.md`.
 - **2026-11-23 (Claude) — PRIORITÉ fixée par Juan David : lisibilité globale et interface digne d'un AAA.** Remplace la
   priorité « graphismes » du 22. Ordre : 1) voir son héros dans la mêlée, 2) code couleur, 3) refonte de l'interface
   « Céleste + Faille » (après validation de la maquette, `design/ux/style-interface.md`), 4) jour et nuit selon la carte

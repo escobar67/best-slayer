@@ -82,10 +82,8 @@ Outils : `tools/blender/heros_splash/` (voir son README).
   absente du code, stick droit partagé caméra / choix de carte). Garder ce schéma pour tout document de conception.
 - Une estimation ne vaut pas une mesure : le prototype jetable a donné 230 ko/s en « naïf » quand l'estimation disait 148.
   Pour une question technique chiffrable, mesurer avec un prototype dans `prototypes/` avant d'écrire la recommandation.
-- Coûts évitables : un agent sans terminal avec une consigne trop large a atteint sa limite de tours (cadrer plus serré,
-  donner les fichiers clés) ; un agent isolé dans un worktree a écrit hors du dépôt (recopier puis vérifier) ; captures
-  d'audit en PNG = 16 Mo (demander du JPEG d'emblée) ; la recherche web ne donne que des titres : faire lire les pages
-  importantes par l'agent `web-fetch` et marquer ce qui n'a pas été relu.
+- Coûts évitables : consigne d'agent trop large (cadrer, donner les fichiers clés) ; agent en worktree qui écrit hors du
+  dépôt ; captures en PNG (JPEG d'emblée) ; recherche web = titres seulement (faire lire les pages par `web-fetch`).
 - Les relecteurs indépendants ont aussi trouvé des **erreurs de calcul dans mes propres modèles** (dash « relançable »
   qui n'existe pas dans le code, recul calculé avec une formule de GDD inexacte) : toute affirmation chiffrée sur le
   comportement du jeu doit citer la ligne de code qui la prouve, et les scripts de calcul vont dans le dépôt
@@ -120,27 +118,32 @@ Outils : `tools/blender/heros_splash/` (voir son README).
 
 
 ## Chantier coop (21-22 novembre)
-- Un test d'or (partie solo scriptée comparée à une référence) a rendu chaque refonte vérifiable : le garder et le
-  régénérer seulement pour un écart voulu, dans un commit séparé qui dit pourquoi.
-- Les relectures indépendantes ont trouvé des bloquants à presque chaque étape (sécurité de l'hôte, offres résolues
-  avant la réponse de l'hôte, coupure des entrées derrière un menu) : ne jamais fusionner une étape sans elle.
-- Les pertes réseau réelles arrivent par rafales : tester la prédiction avec un modèle en rafales, pas seulement uniforme.
-- Deux conversations fusionnent dans `main` en parallèle : relire `origin/main` juste avant de fusionner, et monter
-  `data_version` d'un cran si les deux branches l'ont montée.
-- Un exe Windows se contrôle sans Windows : Wine 9.0 (`tools/release/wine_run.sh`). Il lui faut un environnement vidé
-  (`env -i`, sinon arrêt dans `ntdll.so`) et `dinput8` désactivé (le moteur 4.7.2 modifie ses imports et Wine lève une
-  violation d'accès que Windows ne lève pas). Hôte et invité Windows sous Wine jouent avec un hôte ou un invité Linux.
+- Le test d'or du solo rend chaque refonte vérifiable : ne le régénérer que pour un écart voulu, commit séparé.
+- Les relectures indépendantes ont trouvé des bloquants à presque chaque étape : ne jamais fusionner sans elle.
+- Pertes réseau réelles en rafales : tester la prédiction avec un modèle en rafales.
+- Deux conversations fusionnent en parallèle : relire `origin/main` juste avant de fusionner ; `data_version` +1 si les
+  deux branches l'ont montée.
+- Un exe Windows se contrôle sans Windows : Wine 9.0 (`tools/release/wine_run.sh`, environnement vidé `env -i`,
+  `dinput8` désactivé) ; il joue en réseau avec un poste Linux.
 - Le transport en mémoire livre tout dans le même poll : un défaut d'ORDRE entre deux messages (« go » puis l'image du
   monde) n'y apparaît jamais. Pour chaque attente côté invité, un test appelle le premier message seul et laisse passer
   des images avant le second.
-- Un fichier écrit en `user://` par le code réseau (billet de retour) doit avoir un chemin injectable, réglé par la
-  fixture de CHAQUE machine de test : sinon deux machines du même processus partagent le fichier et un test de
-  sécurité (« voleur » de secret) peut réussir ou échouer par accident.
+- Un fichier `user://` écrit par le code réseau a un chemin injectable, réglé par la fixture de CHAQUE machine de test
+  (sinon deux machines du même processus le partagent et un test de sécurité passe par accident).
 - `-d` sans `--remote-debug` : la moindre erreur de script ouvre le débogueur en console et la suite attend pour
   toujours. Lancer gdUnit en arrière-plan avec un délai, ou avec la commande complète d'`AGENTS.md`.
-- Faire durer une session réseau au-delà d'une partie (« Rejouer ensemble ») : tout ce qui est créé à l'ADMISSION d'un
-  joueur (tampon d'entrées) et vidé avec la partie doit être recréé au retour au salon. Les tests en mémoire ne l'ont
-  pas vu (l'invité factice n'envoyait pas de trames) ; le harnais à deux vrais processus, si. Pour un scénario en
-  plusieurs parties, passer par `tools/net/run_two.sh replay`.
+- Session réseau sur plusieurs parties (« Rejouer ensemble ») : ce qui est créé à l'admission d'un joueur et vidé avec
+  la partie se recrée au retour au salon ; seul le harnais à deux processus l'a vu (`tools/net/run_two.sh replay`).
 - Un drapeau d'écran ouvert envoyé par un client (« forge ouverte ») qui retient toute l'équipe doit être borné par
   l'état du serveur (offres réellement en réserve) et par un plafond de temps, et n'être envoyé qu'au changement.
+
+## Lisibilité en mêlée (session planifiée du 2026-11-23)
+- Un constat d'audit n'est pas un fait : « aucune répulsion entre ennemis » était faux (R6 existe, 1,2 m mesurés).
+  Chercher dans le code (`git grep`) et mesurer avant de construire ce qu'un audit dit manquant.
+- Les données chargées (`GameData`) sont en lecture seule : modifier `Feedback.cfg` en place lève une erreur de script
+  qui fige une capture sans rien écrire. Copier le dictionnaire (`duplicate(true)`) et le reposer sur l'autoload.
+- Placer des éléments à l'écran avec une caméra qui bouge : mesurer les positions réelles au moment du placement, pas
+  un historique en pixels ; un chiffre qui monte occupe tout son couloir de montée.
+- La relecture DA a dit NON à la 1re passe (trait blanc « autocollant », chiffres trop éparpillés, recul inutile quand
+  des ennemis sont entre caméra et héros : monter vaut mieux que reculer). Itérer avec ses valeurs chiffrées a marché.
+

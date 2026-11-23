@@ -12,6 +12,7 @@ const Fx := preload("res://src/core/fx.gd")
 const HeroMovement := preload("res://src/gameplay/player/hero_movement.gd")
 const RustMarksScript := preload("res://src/gameplay/player/rust_marks.gd")
 const PlayerOutline := preload("res://src/core/player_outline.gd")
+const HeroReadability := preload("res://src/vfx/hero_readability.gd")
 const Rng := preload("res://src/core/rng.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const StatFormulas := preload("res://src/gameplay/stats/stat_formulas.gd")
@@ -332,6 +333,11 @@ func _ready() -> void:
 		# Sans effet quand une caméra est déjà courante (solo : la sienne ; hub, menus, captures : la leur).
 		if get_viewport() != null and get_viewport().get_camera_3d() == null:
 			camera.make_current()
+		# Voir son héros dans la mêlée (2026-11-23) : contour, silhouette, caméra et barres de vie, côté affichage
+		var readability := HeroReadability.new()
+		readability.name = "HeroReadability"
+		readability.setup(self)
+		add_child(readability)
 	else:
 		# Héros distant ou bot (plan multijoueur E03a) : ni clavier, ni souris capturée, ni caméra courante. S'il est
 		# entré le premier dans l'arbre, sa caméra a pu devenir courante : elle passe la main (au héros local).
@@ -473,10 +479,18 @@ func special_count(special: String) -> int:
 	return int(specials.get(special, 0))
 
 
+## Recul et tangage ajoutés à la caméra par les aides de lisibilité (mêlée, `hero_readability.gd`), présentation
+## seulement : le tangage choisi par le joueur reste `spring_arm.rotation.x - camera_pitch_offset`.
+var camera_extra_distance := 0.0
+var camera_pitch_offset := 0.0
+var _camera_distance := -1.0
+
+
 ## Caméra : distance et hauteur depuis hero_controller.json > camera, champ de vision depuis Options > Vidéo.
 func _apply_camera_settings() -> void:
 	var cam_cfg: Dictionary = GameData.get_domain("hero_controller").get("camera", {})
-	spring_arm.spring_length = float(cam_cfg.get("distance", spring_arm.spring_length))
+	_camera_distance = float(cam_cfg.get("distance", spring_arm.spring_length))
+	spring_arm.spring_length = _camera_distance + camera_extra_distance
 	pivot.position.y = float(cam_cfg.get("pivot_height", pivot.position.y))
 	var settings := get_node_or_null("/root/Settings")
 	_base_fov = float(settings.video.get("fov", camera.fov)) if settings != null else camera.fov
@@ -500,8 +514,24 @@ func _rotate_camera(yaw_delta: float, pitch_delta: float) -> void:
 	if bool(_setting_gameplay("invert_y", false)):
 		pitch_delta = -pitch_delta
 	pivot.rotation.y += yaw_delta
-	spring_arm.rotation.x = clampf(spring_arm.rotation.x + pitch_delta,
+	var user_pitch := clampf(spring_arm.rotation.x - camera_pitch_offset + pitch_delta,
 		deg_to_rad(pitch_min_deg), deg_to_rad(pitch_max_deg))
+	set_camera_assist(camera_extra_distance, camera_pitch_offset, user_pitch)
+
+
+## Aide de caméra en mêlée (`hero_readability.gd`) : `extra_distance` m ajoutés au bras, `pitch_offset` rad ajoutés au
+## tangage du joueur, sans jamais sortir de [pitch_min_deg, pitch_max_deg] ; 0, 0 rend la caméra du joueur.
+## `user_pitch` (interne) : tangage du joueur, par défaut celui du moment.
+## Exemple : `hero.set_camera_assist(1.6, deg_to_rad(-10.0))`.
+func set_camera_assist(extra_distance: float, pitch_offset: float, user_pitch := NAN) -> void:
+	if is_nan(user_pitch):
+		user_pitch = spring_arm.rotation.x - camera_pitch_offset
+	var total := clampf(user_pitch + pitch_offset, deg_to_rad(pitch_min_deg), deg_to_rad(pitch_max_deg))
+	camera_pitch_offset = total - user_pitch
+	spring_arm.rotation.x = total
+	camera_extra_distance = maxf(extra_distance, 0.0)
+	if _camera_distance >= 0.0:
+		spring_arm.spring_length = _camera_distance + camera_extra_distance
 
 
 ## Entrées : `LocalInput` pour le héros local ; sinon paquets injectés (réseau, rejeu, tests) via `submit_frame`.
@@ -2723,9 +2753,18 @@ func respawn(at: Vector3, invulnerability: float, health_ratio := 1.0) -> void:
 # --- Coop : couleur du joueur ------------------------------------------------------------------------
 
 ## Contour de ce héros à la couleur de son joueur (GDD Multijoueur PVE L5, CA-14) sur les matériaux de son modèle
-## (ni auras ni effets) ; `thickness` en mètres, 0 l'enlève. Posé par le HUD des alliés en coop (`hud_allies.gd`).
+## (ni auras ni effets) ; `thickness` en mètres, 0 l'enlève. Posé par le HUD des alliés en coop (`hud_allies.gd`),
+## et en solo pour le héros local (`hero_readability.gd`). Avec les aides de lisibilité actives
+## (`feedback.json > hero_readability`), la silhouette du héros reste visible quand un ennemi ou le décor le cache.
 func set_player_outline(color: Color, thickness: float) -> void:
-	PlayerOutline.apply(_model_mats, color, thickness)
+	var cfg := HeroReadability.config(get_tree() if is_inside_tree() else null)
+	var xray: Dictionary = cfg.get("xray", {}) if bool(cfg.get("enabled", false)) and cfg.get("xray") is Dictionary else {}
+	# La silhouette redessine le modèle du héros : coupée sous la qualité d'effets minimale des données (Options > Vidéo)
+	if not xray.is_empty() and Feedback.fx_quality() < int(xray.get("min_fx_quality", 1)):
+		xray = {}
+	if bool(cfg.get("enabled", false)):
+		color.a = float(cfg.get("outline_alpha", 1.0))   # trait adouci sur le rendu peint
+	PlayerOutline.apply(_model_mats, color, thickness, xray)
 
 
 # --- Suspension -------------------------------------------------------------------------------------

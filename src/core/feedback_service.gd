@@ -19,6 +19,8 @@ const ShakeModel := preload("res://src/core/feedback/shake_model.gd")
 const DamageNumberModel := preload("res://src/core/feedback/damage_number_model.gd")
 const UiFonts := preload("res://src/core/ui_fonts.gd")
 const ReadabilityModel := preload("res://src/core/feedback/readability_model.gd")
+const NumberLayout := preload("res://src/core/feedback/number_layout.gd")
+const HeroReadability := preload("res://src/vfx/hero_readability.gd")
 const FlashGate := preload("res://src/core/feedback/flash_gate.gd")
 const SparkModel := preload("res://src/core/feedback/spark_model.gd")
 const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
@@ -36,6 +38,10 @@ var _roll_camera: Camera3D = null
 var _numbers: RefCounted
 ## target_id -> Label3D du chiffre ouvert (regroupement R5)
 var _labels := {}
+## Chiffres encore à l'écran (tous, pas seulement le dernier par cible) : placement sans recouvrement (chantier
+## « voir son héros dans la mêlée », 2026-11-23, `NumberLayout`).
+## Tableau non typé : un chiffre libéré par son animation y reste jusqu'au prochain tri (`is_instance_valid` d'abord).
+var _live_labels: Array = []
 var _readability: RefCounted
 var _flash_gate: RefCounted
 ## Réglages d'accessibilité lus dans Settings.gameplay (clés facultatives : « photosensitive », « number_size »).
@@ -419,9 +425,8 @@ func number(target: Node3D, pos: Vector3, amount: float, type := "physique", cri
 	label.outline_render_priority = 19
 	var parent := target.get_parent() if target.get_parent() != null else get_tree().current_scene
 	parent.add_child(label)
-	# Décalage déterministe par cible (aucun tirage) pour que deux chiffres voisins ne se superposent pas.
-	var j := float(id % 7 - 3) * 0.09
-	label.global_position = pos + Vector3(j, 0.0, -j * 0.5)
+	label.global_position = _number_position(label, pos, id)
+	_live_labels.append(label)
 	label.set_meta("base_y", label.position.y)
 	_labels[id] = label
 	_animate_number(label, 1.0, false)
@@ -430,6 +435,59 @@ func number(target: Node3D, pos: Vector3, amount: float, type := "physique", cri
 		for k in _labels.keys():
 			if not is_instance_valid(_labels[k]):
 				_labels.erase(k)
+
+
+## Position d'un nouveau chiffre né en `pos`. Aides de lisibilité actives (`hero_readability.numbers.layout`) : place
+## libre à l'écran face aux chiffres encore visibles et au héros local (`NumberLayout`) ; sinon l'ancien décalage fixe
+## par cible. Aucun tirage.
+func _number_position(label: Label3D, pos: Vector3, id: int) -> Vector3:
+	var hr := HeroReadability.config(get_tree())
+	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+	var nc: Dictionary = hr.get("numbers", {}) if hr.get("numbers") is Dictionary else {}
+	if not bool(hr.get("enabled", false)) or not bool(nc.get("layout", true)) or cam == null \
+			or cam.is_position_behind(pos):
+		# Décalage déterministe par cible (aucun tirage) pour que deux chiffres voisins ne se superposent pas.
+		var j := float(id % 7 - 3) * 0.09
+		return pos + Vector3(j, 0.0, -j * 0.5)
+	var occupied: Array[Rect2] = []
+	var hero := local_hero()
+	if hero != null:
+		var hc: Dictionary = hr.get("hero", {}) if hr.get("hero") is Dictionary else {}
+		var r := HeroReadability.hero_screen_rect(cam, hero, float(hc.get("height_m", 1.9)), float(hc.get("width_m", 0.9)))
+		if r.has_area():
+			occupied.append(r.grow(float(nc.get("hero_margin_px", 6.0))))
+	var rise_m := number_rise()
+	var keep: Array = []
+	for v: Variant in _live_labels:
+		if not is_instance_valid(v) or (v as Node).is_queued_for_deletion():
+			continue
+		var l := v as Label3D
+		keep.append(l)
+		if l.modulate.a < 0.15 or cam.is_position_behind(l.global_position):
+			continue
+		var l_ppm := HeroReadability.pixels_per_meter(cam, l.global_position)
+		# Montée qui reste à ce chiffre (un chiffre regroupé ne monte plus : son animation de montée a été coupée)
+		var left_m := 0.0 if l.has_meta(&"merged") else maxf(float(l.get_meta(&"base_y", l.position.y)) + rise_m - l.position.y, 0.0)
+		occupied.append(NumberLayout.sweep(NumberLayout.label_rect(cam.unproject_position(l.global_position), l.text,
+			l.font_size, l.pixel_size, l.scale.y, l_ppm), left_m * l_ppm))
+	_live_labels = keep
+	var ppm := HeroReadability.pixels_per_meter(cam, pos)
+	var size := NumberLayout.label_rect(Vector2.ZERO, label.text, label.font_size, label.pixel_size, 1.0, ppm).size
+	var off := NumberLayout.place(cam.unproject_position(pos), size, occupied, float(nc.get("gap_px", 4.0)),
+		rise_m * ppm, float(nc.get("max_up_px", INF)))
+	var basis := cam.global_basis
+	return pos + basis.x * (off.x / ppm) - basis.y * (off.y / ppm)
+
+
+## Montée d'un chiffre (m) : `numbers.rise_m`, ou `hero_readability.numbers.rise_m` quand le placement sans
+## recouvrement est actif (une montée courte garde les chiffres près de leur cible).
+func number_rise() -> float:
+	var base := float(_ncfg().get("rise_m", 1.0))
+	var hr := HeroReadability.config(get_tree())
+	var nc: Dictionary = hr.get("numbers", {}) if hr.get("numbers") is Dictionary else {}
+	if bool(hr.get("enabled", false)) and bool(nc.get("layout", true)):
+		return float(nc.get("rise_m", base))
+	return base
 
 
 func _font_size(crit: bool) -> int:
@@ -454,10 +512,11 @@ func _animate_number(label: Label3D, grow: float, merged: bool) -> void:
 	var tween := label.create_tween().set_parallel()
 	label.set_meta("tween", tween)
 	if merged:
+		label.set_meta(&"merged", true)   # sa montée est coupée : le placement des chiffres suivants en tient compte
 		label.scale = Vector3.ONE * grow * 1.25
 		tween.tween_property(label, "scale", Vector3.ONE * grow, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	else:
-		tween.tween_property(label, "position:y", float(label.get_meta("base_y")) + float(n.get("rise_m", 1.0)), life) \
+		tween.tween_property(label, "position:y", float(label.get_meta("base_y")) + number_rise(), life) \
 				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.tween_property(label, "modulate:a", 0.0, life * 0.5).set_delay(life * 0.5)
 	tween.tween_property(label, "outline_modulate:a", 0.0, life * 0.5).set_delay(life * 0.5)

@@ -4,6 +4,8 @@ render_mode unshaded, depth_test_disabled, cull_disabled, shadows_disabled;
 
 instance uniform float fill = 1.0;
 instance uniform float trail = 1.0;
+// Opacité de la barre : baissée quand elle passe sur le héros local à l'écran (src/vfx/hero_readability.gd)
+instance uniform float fade = 1.0;
 uniform vec4 fill_color : source_color = vec4(0.9, 0.18, 0.15, 1.0);
 uniform vec4 trail_color : source_color = vec4(1.0, 0.95, 0.85, 1.0);
 uniform vec4 empty_color : source_color = vec4(0.12, 0.1, 0.12, 0.9);
@@ -33,5 +35,5 @@ void fragment() {
 		}
 	}
 	ALBEDO = col.rgb;
-	ALPHA = col.a;
+	ALPHA = col.a * fade;
 }
