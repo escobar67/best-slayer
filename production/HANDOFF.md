@@ -27,7 +27,8 @@
   `production/qa/evidence/heros-{demain_9,severe}-*-2026-11-23.*`. **Reste** : cheveux de Demain-9 encore plus bouclés
   que la planche ; lames de tibia opaques sur les planches de contrôle (translucides en jeu) ; chaussures de Sévère
   relevées de 11 cm dans la jambière pour ne pas entrer dans le sol ; Brèche trapu, Fantassin non refait. Commits poussés
-  sur la branche, livraison demandée par Juan David (« je ne vois pas les modèles à jour sur le jeu »).
+  sur la branche, PR #81 ; suite complète relancée seule après fusion de `main` (#80) : 1919 / 1919. Livraison demandée
+  par Juan David (« je ne vois pas les modèles à jour sur le jeu »).
 - 2026-11-23 (Claude, conversation caméra, branche `claude/2026-11-23-camera-epaule`, PR #80) : **caméra plus proche, à
   l'épaule** (demande de Juan David d'après une image de référence : vue plus dynamique, héros décalé, sans trop
   zoomer). `hero_controller.json > camera` : 3,9 m au lieu de 6,2, pivot 1,6 m, tangage -10° au lieu de -15°
