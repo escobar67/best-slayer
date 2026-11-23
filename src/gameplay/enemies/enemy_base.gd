@@ -559,16 +559,25 @@ func _flash() -> void:
 	if intensity <= 0.0:
 		return
 	var duration := Feedback.enemy_flash_time()
-	_mat.albedo_color = _base_color.lerp(Color.WHITE, intensity)
+	var rim := _rim_cfg()
+	var hit := hit_flash_color(_telegraph_color(), Color(str(rim.get("hit_color", "#FFF3DD"))), float(rim.get("hit_tint", 1.0)))
+	_mat.albedo_color = _base_color.lerp(hit, intensity * 0.5)
 	create_tween().tween_property(_mat, "albedo_color", _base_color, duration)
 	if _rim != null:
-		# Coup reçu : liseré blanc chaud qui retombe et un léger éclat du corps ; le détail peint reste lisible
-		var rim := _rim_cfg()
-		_rim.call("pulse", Color(str(rim.get("hit_color", "#FFF3DD"))), float(rim.get("hit_strength", 1.8)) * intensity,
-			duration * float(rim.get("hit_time_mult", 1.4)))
-		Toon.flash(self, _model_mats, Color.WHITE, duration, float(rim.get("hit_emission", 0.45)) * intensity)
+		# Coup reçu : liseré de la couleur d'attaque éclaircie qui retombe et léger éclat du corps de la même teinte ;
+		# le rouge d'un Faucheur reste rouge (code couleur) et le détail peint reste lisible
+		_rim.call("pulse", hit, float(rim.get("hit_strength", 1.8)) * intensity, duration * float(rim.get("hit_time_mult", 1.4)))
+		Toon.flash(self, _model_mats, hit, duration, float(rim.get("hit_emission", 0.45)) * intensity)
 	elif not _model_mats.is_empty():
-		Toon.flash(self, _model_mats, _base_color.lerp(Color.WHITE, intensity), duration, 1.6)
+		Toon.flash(self, _model_mats, _base_color.lerp(hit, intensity), duration, 1.6)
+
+
+## Couleur d'un coup reçu : couleur d'attaque `attack` éclaircie de `tint` vers `light` (0 = couleur d'attaque pure,
+## 1 = `light`, l'ancien flash blanc). Exemple : `hit_flash_color(Color("#E0331F"), Color("#FFF3DD"), 0.35)`.
+static func hit_flash_color(attack: Color, light: Color, tint: float) -> Color:
+	var c := attack.lerp(light, clampf(tint, 0.0, 1.0))
+	c.a = 1.0
+	return c
 
 
 func _die(killed_by_hero := true) -> void:

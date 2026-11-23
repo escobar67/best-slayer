@@ -6,7 +6,9 @@ extends RefCounted
 
 ## Couleurs (art bible §4) : la vie basse reprend le rouge « danger corps à corps ».
 const HP_HIGH_COLOR := Color("#5ccf4f")
-const HP_MID_COLOR := Color("#f2c230")
+## Mi-vie : ivoire chaud et non plus jaune doré (#f2c230), trop proche de l'or réservé aux récompenses (code couleur
+## de l'art bible, audit du 2026-11-21, chantier 2 du 2026-11-23).
+const HP_MID_COLOR := Color("#e8dfc6")
 const HP_LOW_COLOR := Color("#e0331f")
 
 
