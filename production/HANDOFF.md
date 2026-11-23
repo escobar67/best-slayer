@@ -1215,6 +1215,9 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-24 (Claude, tâche planifiée, branche `claude/2026-11-24-attaques-severe`) : **attaques AAA de Sévère** (priorité de
+  Juan David du 2026-11-24 : Sévère, puis Brèche, puis Demain-9, au niveau du Fantassin). Fichiers : `src/vfx/severe_fx.gd`,
+  `src/vfx/aaa/`, `assets/shaders/fx_*`, `heroes/severe.json > vfx / sfx`, `tools/audio/build_attack_sfx.py`. Ne pas reprendre ailleurs.
 - 2026-11-23 (Claude) : **style d'interface nouveau en attente de validation** par Juan David
   (`design/ux/style-interface.md`, statut brouillon). La tâche du matin ne restyle aucun autre écran tant que ce guide
   n'est pas marqué « validé par Juan David ».
