@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dpfh4ojro3vdy"
-path="res://.godot/imported/chr_fantassin_anim_mains.webp-7f91a836b9289e6d555dc2cae309025d.ctex"
+path.s3tc="res://.godot/imported/chr_fantassin_anim_mains.webp-7f91a836b9289e6d555dc2cae309025d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b7e3260c2c42a2246c4a2f867d15980e"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/characters/chr_fantassin_anim_mains.webp"
-dest_files=["res://.godot/imported/chr_fantassin_anim_mains.webp-7f91a836b9289e6d555dc2cae309025d.ctex"]
+dest_files=["res://.godot/imported/chr_fantassin_anim_mains.webp-7f91a836b9289e6d555dc2cae309025d.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
