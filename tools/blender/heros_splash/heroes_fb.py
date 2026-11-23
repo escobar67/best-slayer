@@ -1078,7 +1078,8 @@ class Hero:
         self.add_piece("cheveux_coque", P, T, UV, w, mat)
         return P, Nn, edge
     # ---------- mains MakeHuman (doigts), placées aux poignets du dessin
-    def make_hands(self, curls, tiles=None, hs=None):
+    def make_hands(self, curls, tiles=None, hs=None, mince=(1.0, 1.0)):
+        """mince = (largeur, épaisseur) : main plus fine que celle de MakeHuman, à longueur égale."""
         h = self.c["hands"]; MV, G, Jm = load_mh(self.c["head"]["targets"]); faces = G["body"]
         def rot_about(p, o, ax, ang):
             v = p - o; ax = ax / np.linalg.norm(ax); ang = np.broadcast_to(np.asarray(ang, float), (len(p),)); c = np.cos(ang)[:, None]; s = np.sin(ang)[:, None]
@@ -1099,29 +1100,32 @@ class Hero:
             a = fj[3][0] - wrist; a /= np.linalg.norm(a); k = fj[2][0] - fj[5][0]; k -= a * (k @ a); k /= np.linalg.norm(k); n = np.cross(k, a) if side == "r" else np.cross(a, k)
             own = np.stack([np.min([seg_d(p0, fj[f][j], fj[f][j + 1]) for j in range(3)], axis=0) for f in range(1, 6)], 1).argmin(1) + 1
             mcp = np.mean([fj[f][0] for f in (2, 3, 4, 5)], 0); ch = mcp - 0.022 * a + 0.036 * n
-            dist = np.full(len(pts), 9.0)
-            for f, angs in curls.items():
+            dist = np.full(len(pts), 9.0); plies = {f: [x.copy() for x in fj[f]] for f in fj}
+            for f, angs in (curls[side] if side in curls else curls).items():      # curls peut être donné par main : {"r": {...}, "l": {...}}
                 q = [x.copy() for x in fj[f]]; nf = n if f > 1 else (ch - q[1]) / np.linalg.norm(ch - q[1])
                 wj = [sstep((((p0 - q[j]) @ ((q[j + 1] - q[j]) / np.linalg.norm(q[j + 1] - q[j]))) + 0.006) / 0.012) * (own == f) for j in range(3)]
                 for j in (2, 1, 0):
                     dj = q[j + 1] - q[j]; dj /= np.linalg.norm(dj); nper = nf - dj * (nf @ dj); nper /= np.linalg.norm(nper); ax = np.cross(dj, nper); th = math.radians(angs[j])
                     pts = rot_about(pts, q[j], ax, th * wj[j])
                     for jj in range(j + 1, 4): q[jj] = rot_about(q[jj][None], q[j], ax, th)[0]
+                plies[f] = q
             tipd = np.min([np.linalg.norm(p0 - fj[f][3], axis=1) for f in range(1, 6)], axis=0)
             L_mh = np.linalg.norm(fj[3][3] - wrist) + 0.012; L_d = abs(tip_x - wx) * self.S; s = hs or (L_d / L_mh)
-            at = np.array([-1.0, 0, 0]) if side == "r" else np.array([1.0, 0, 0]); R = np.stack([at, [0, 0, 1.0], [0, -1.0, 0]], 1) @ np.stack([a, k, n], 1).T
-            wt = np.array([self.X(wx), self.Y(wy), -self.Jy[bone]]); out = wt + s * (pts - wrist) @ R.T
+            at = np.array([-1.0, 0, 0]) if side == "r" else np.array([1.0, 0, 0]); R = np.stack([at, [0, 0, 1.0], [0, -1.0, 0]], 1) @ np.stack([a, k * mince[0], n * mince[1]], 1).T
+            wt = np.array([self.X(wx), self.Y(wy), -self.Jy[bone]]); out = wt + s * (pts - wrist) @ R.T; dec = np.zeros(3)
             if tiles and "tip" in tiles: uvv = np.where((tipd < 0.022)[:, None], np.array(self.tile_uv[tiles["tip"]]), np.array(self.tile_uv[tiles["main"]]))
             else: uvv = np.tile(self.tile_uv[(tiles or {}).get("main", "peau")], (len(out), 1))
             F = np.array([f + [-1] * (4 - len(f)) for f in fs]); UVc = uvv[np.where(F >= 0, F, 0)]
             Wm = self.wone(len(out), bone)
             if corps is not None:      # raccord : au poignet la main prend la place exacte du corps (même sommet MakeHuman), puis redevient elle-même sur 5 cm
                 Bp = corps["mh_VX"][idx]; coupe = corps["mh_ote"][idx]; rang = ~coupe
-                out = out + Bp[rang].mean(0) - out[rang].mean(0); c0 = Bp[rang].mean(0); tt = (out - c0) @ at
+                dec = Bp[rang].mean(0) - out[rang].mean(0); out = out + dec; c0 = Bp[rang].mean(0); tt = (out - c0) @ at
                 b = np.where(coupe, 1 - sstep((tt - tt[rang].max()) / 0.05), 1.0)[:, None]; out = b * Bp + (1 - b) * out
                 rad = (out - c0) - np.outer((out - c0) @ at, at); out[rang] -= 0.0012 * rad[rang] / np.maximum(np.linalg.norm(rad[rang], axis=1, keepdims=True), 1e-6)      # le rang de recouvrement passe juste sous la peau du bras
                 Wb = corps["mh_W"][idx]; Wm = np.where(Wb.sum(1, keepdims=True) > 0.5, b * Wb + (1 - b) * Wm, Wm)
             self.add_piece("main_" + side, out, F, UVc, Wm, "atlas", smooth=True)
+            # articulations des doigts repliés, là où la main est posée (bras en croix) : sert à placer ce que la main tient (épée du Fantassin)
+            self.mains = getattr(self, "mains", {}); self.mains[side] = dict(os=bone, doigts=np.array([[wt + dec + s * (x - wrist) @ R.T for x in plies[f]] for f in range(1, 6)]), poignet=wt + dec)
             print("  main", side, "échelle", round(float(s), 3))
     def collar(self, y_bot, y_top, r_bot, r_top, open_deg, color, piping=None, thick=0.006, name="col", zoff=0.0, flare=0.0, K=72, R=14, noise=0.07, proj=False, edge_piping=False, back_rise=0.0):
         """Col montant : anneau elliptique autour du cou, ouvert devant (V), épaisseur réelle, liseré en haut."""

@@ -18,6 +18,14 @@ uniform float overlap = 0.4;
 uniform float density = 7.0;
 uniform float speed = 2.6;
 
+// Décalage en travers du bout par rapport à la base, en largeurs de lame : la rallonge penche vers une pointe en biseau
+// (0 pour une lame symétrique).
+uniform float lean = 0.0;
+
+void vertex() {
+	VERTEX.x += lean * UV.y;
+}
+
 void fragment() {
 	float v = clamp(UV.y, 0.0, 1.0);
 	// demi-largeur de la silhouette à cette hauteur : pleine à la base, nulle au bout

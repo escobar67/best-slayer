@@ -51,7 +51,8 @@ rougir avant de bondir.
    - *Secousse d'écran* (trauma, s'atténue au carré) : 0,25 coup, 0,5 finisher, 0,4 explosion, 0,7 coup reçu, 0,8 sauvetage ;
      décroissance 2,5 par seconde.
    - *Écrasement / étirement* du héros : saut, atterrissage, dash, lancer.
-   - *Flash* : blanc 0,15 s sur l'ennemi touché ; rouge sur le héros touché ; or pour un sauvetage ; orange au rattrapage de la lame.
+   - *Flash* : 0,15 s sur l'ennemi touché, dans sa couleur d'attaque éclaircie de 35 % (le blanc délavait le rouge des
+     Faucheurs, 2026-11-23) ; rouge sur le héros touché ; or pour un sauvetage ; orange au rattrapage de la lame.
    - *FOV* : +12° pendant le dash.
    - *Chiffres de dégâts* : au-dessus de la cible, « 22 » ; critique « 44! » plus gros et jaune ; **couleur par type** (nouveau) :
      blanc physique, orange feu, bleu foudre, violet faille ; gris si fortement réduit (armure, bouclier).
@@ -172,7 +173,9 @@ C'est le cœur du « juicy ». Référence : impacts de *Super Smash Bros. Ultim
 - **Liseré des ennemis** (`src/vfx/rim_flash.gd`, `assets/shaders/rim_flash.gdshader`) : la préparation d'une attaque
   n'allume plus tout le modèle en aplat (qui effaçait la silhouette peinte et donnait des couleurs fausses : le Tireur
   devenait jaune pâle) ; seuls les bords s'allument, à la couleur sémantique du télégraphe (rouge corps à corps, vert
-  acide tirs, orange Pétard). Un coup reçu fait briller les bords en blanc chaud au lieu de délaver le modèle. La passe
+  acide tirs, orange Pétard). Un coup reçu fait briller les bords dans la couleur d'attaque éclaircie (`rim.hit_tint`), brièvement
+  (`hit_time_mult` 0,8, retombé avant le coup suivant du combo) ; pendant une préparation, la couleur du télégraphe
+  reste affichée et le coup n'en monte que l'intensité (code couleur, 2026-11-23). La passe
   n'existe que pendant l'effet (aucun coût au repos) et disparaît à la mort.
 - **Entaille d'impact** (P3) : trait chauffé à blanc qui barre le point d'impact d'un coup direct du héros, à la
   couleur du type de dégât, plus long en critique.

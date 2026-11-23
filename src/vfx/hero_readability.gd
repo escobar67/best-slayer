@@ -167,11 +167,10 @@ func _scan(cam: Camera3D) -> void:
 		var bar := en.get_node_or_null(^"HealthBar3D") as Node3D
 		if bar == null or not bar.visible or not bar.has_method("set_occluding") or cam.is_position_behind(bar.global_position):
 			continue
-		var quad := (bar as MeshInstance3D).mesh as QuadMesh if bar is MeshInstance3D else null
-		if quad == null:
+		if not bar.has_method("screen_size"):
 			continue
 		var c := cam.unproject_position(bar.global_position)
-		var size := quad.size * bar.global_basis.get_scale().x * pixels_per_meter(cam, bar.global_position)
+		var size: Vector2 = bar.call("screen_size", cam, pixels_per_meter(cam, bar.global_position))
 		if Rect2(c - size * 0.5, size).intersects(hero_r):
 			bar.call("set_occluding", true, faded, speed)
 			_bars.append(bar)

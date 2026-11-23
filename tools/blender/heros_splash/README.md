@@ -116,12 +116,59 @@ Refait seulement les poids d'un GLB existant (le plus proche voisin sur le corps
 Il a servi le 2026-11-22 sur les corps en tubes, sans suffire : la forme elle-même était fausse. À garder pour un GLB
 venu d'ailleurs (modèle généré, sculpture) qu'on ne peut pas reconstruire ; pour un héros de cette chaîne, utiliser
 `build_body_mh`. `corps_mh.py` lui emprunte la lecture de MakeHuman.
-Le Fantassin (squelette Mixamo, maillage d'un seul tenant, autre chaîne : `tools/blender/fantassin_*`) n'est pas refait.
+Le Fantassin (squelette Mixamo) passe sur cette chaîne depuis le 2026-11-23 : voir « Le Fantassin » ci-dessous.
+
+## Le Fantassin (v9, installé le 2026-11-23)
+```
+python3 epee_fantassin.py <épée.glb>                                   # assets/models/weapons/wpn_epee_fantassin.glb
+BS_EPEE=<épée.glb> python3 run9_fantassin.py <dossier>
+python3 assembler.py <dossier> assets/models/characters/chr_fantassin_anim.glb <sortie.glb>
+```
+- **Squelette Mixamo** : `rigs.json` garde les os sans le préfixe `mixamorig:` (`prefixe_os` le remet dans `pieces.json`). Le
+  squelette du GLB est tourné de 90° : `assemble_fb.py` garde le maillage en coordonnées du monde (`matrix_parent_inverse`).
+- **Réassembler sur le GLB du jeu** : une fois le héros installé, le GLB du jeu porte des matrices de liaison bras baissés.
+  Blender en faisait le repos du squelette et les bras se liaient de travers (bras gauche levé à travers l'épaulière,
+  vu le 2026-11-23). `repos_du_squelette` dans `pieces.json` fait lire le repos dans les nœuds du GLB : réassembler sur
+  un GLB déjà installé redonne le même fichier (écart 1e-5, animations comprises).
+- **Planche nettoyée** (`nettoyer_planche_fantassin.py`) : lames du dos, épaulière et cape cachent le corps sur la planche.
+  Elles sont effacées (fond recalculé comme dans `segment`) et le côté caché reprend le côté visible en miroir. Sans cela le
+  bras gauche sortait en pierre et le dos portait une croix peinte. Axe de face 444 px, de dos 1231 px, bras à y = 187 px :
+  **mesurer sur le masque** (`segment`), ne pas lire une grille à l'œil (erreur de 15 px le 2026-11-23).
+- **Liseré clair du dessin** : la couleur hors silhouette est prise 9 px à l'intérieur du trait, sinon les flancs sortent gris.
+- **Visage** : la tête de face de la planche, agrandie 6 fois (`reperes/prep_fantassin.py`, python3.12 + mediapipe 0.10.14).
+  Le splash art (tête vue d'en dessous, 28°) donnait un visage allongé : il sert à juger, pas à mesurer.
+- **Habits en relief** (`habits_fb.py`, `pieces_fantassin.py`) : une image projetée sur un corps lisse ne fait pas un
+  vêtement (retour de Juan David). Gilet, plaques de plastron, deux baudriers croisés, ceintures, tassettes, pagne de
+  toile, brassards, gantelet à blocs, bandages, sangles à boucle et col d'étoffe sont de vrais volumes posés sur
+  l'enveloppe du corps (`Atelier.coque`), dessinés **bras baissés** puis ramenés bras en croix pour l'assemblage.
+- **Corps affiné sous les pièces modelées** (`affiner_corps`) : le corps est calé sur la silhouette de la planche, bottes
+  et bandages compris. Sans cette retouche, les vrais volumes doublaient l'épaisseur (bottes énormes, avant-bras en
+  boudin, v9). La main est une pièce à part qui commence à 92 % de l'avant-bras : rien ne se pose au-delà.
+- **Poignets et mains** : la base des mains est raccordée au corps ; si le corps garde au poignet la largeur d'un gantelet
+  dessiné, la main sort en moufle (v10). `affiner_corps` ramène avant-bras et base des mains à une section de poignet.
+- **Mains lisibles** : une main fermée d'une seule couleur sort comme une boule (v10-v11). Main libre ouverte et relâchée,
+  `make_hands(mince=…)` pour des doigts fins, et `ombrer_mains` (teinte par sommet d'après le relief, matériau `mains`).
+  Pour juger une main : la rendre seule, à échelle fixe, dans une pose du jeu, pas dans une vue d'ensemble.
+- **Objet tenu en main** : `make_hands` garde les doigts repliés dans `h.mains` ; `pieces.json > prise` donne l'origine et
+  l'axe de l'objet (bras en croix), `assemble_fb.py` l'y pose. Sans cela l'épée gardait l'attache de l'ancien modèle
+  et le poing tenait la garde.
+- **Épaulière** : toit de neuf dalles de pierre sur `LeftShoulder`, bord intérieur à 6 cm du cou, faîte sous le menton,
+  joints lumineux. **Cape** : poncho drapé sur le bras gauche (2 cm et plus du corps), plis, ourlet en lambeaux ; elle
+  suit le buste, et le bras là où elle le touche. **Bottes** : semelle crantée, bout renforcé, tige, revers, sangles.
+- **Épée** (`epee_fantassin.py`) : celle du splash art, affinée de 20 % à la demande (`FIN`), longueur réelle (`weapon.scale` = [1, 1, 1]). `remplacer` dans
+  `pieces.json` la met dans la main du modèle ; les lames du dos (`Lames`) restent celles du GLB du jeu (`garder`).
+- **Teintes** : pierre, cape et laiton sont plus sombres que sur le dessin. Le rendu du jeu (contour, lumière de bord,
+  lumière bleue de l'arène) les éclaircit : une pierre claire sortait blanche, une cape bleu-vert sortait bleu vif.
+- **Pas fait** : `controle_articulations.py` ne lit pas ce squelette tourné (écart de repère de 2,5 m) ; le contrôle
+  des poses s'est fait sur la planche d'animations de Godot (`tools/qa/capture_heros_anim.gd`).
+- **Reste à faire** : voir `production/HANDOFF.md`.
 
 ## Fichiers
 - `heroes_fb.py` : classe `Hero` (gabarits tracés sur la planche, tête, cheveux, cols, mains).
 - `corps_mh.py` : corps MakeHuman habillé, pose de liaison, texture. `relier_pose.py` : pose de liaison dans le GLB.
   `assembler.py` : assemblage sans interface. `controle_articulations.py` : planche dans les poses du jeu.
+- `habits_fb.py` : habits en relief posés sur le corps (sangles, plaques, boucles, pans de tissu). `pieces_fantassin.py`,
+  `epee_fantassin.py` : pièces et épée du Fantassin.
 - `face_fb.py`, `hair_fb.py`, `plates_fb.py`, `cloth_fb.py`, `shoe_fb.py`, `bodyref.py`, `build_hero.py` : visage, mèches,
   plaques d'armure, cape et tissus, chaussures, recalage planche → référence HD, utilitaires.
 - `reperes/` : 478 repères MediaPipe du visage sur chaque référence (`<héros>.json`) et sur la tête MakeHuman (`mh_<héros>.npz`),

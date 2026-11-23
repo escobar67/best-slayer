@@ -20,12 +20,26 @@ var _drawn := DisplayServer.get_name() != "headless"
 const FADE_SPEED := 8.0
 
 
+## Largeur à l'écran (px) bornée : `{min_px, max_px, ref_height, elite_mult}` de `feedback.json >
+## hero_readability.bar_size`, lue une fois. Vide : taille en perspective (ancien comportement).
+var _size_cfg := {}
+
+
 func _ready() -> void:
+	var fb := get_node_or_null(^"/root/Feedback")
+	if fb != null and fb.get("cfg") is Dictionary:
+		_size_cfg = ((fb.get("cfg") as Dictionary).get("hero_readability", {}) as Dictionary).get("bar_size", {})
 	if _drawn:
 		var material := ShaderMaterial.new()
 		material.shader = SHADER
 		material.render_priority = 10
+		if mesh is QuadMesh:
+			material.set_shader_parameter(&"base_width_m", (mesh as QuadMesh).size.x)
+		material.set_shader_parameter(&"min_px", float(_size_cfg.get("min_px", 0.0)))
+		material.set_shader_parameter(&"max_px", float(_size_cfg.get("max_px", 0.0)))
+		material.set_shader_parameter(&"ref_height", float(_size_cfg.get("ref_height", 1080.0)))
 		material_override = material
+	_set_param("size_mult", _size_mult())
 	visible = _elite
 	_set_param("fill", 1.0)
 	_set_param("trail", 1.0)
@@ -41,6 +55,32 @@ func set_ratio(ratio: float) -> void:
 func set_elite(value: bool) -> void:
 	_elite = value
 	visible = _fill > 0.0 and (_fill < 1.0 or _elite)
+	_set_param("size_mult", _size_mult())
+
+
+func _size_mult() -> float:
+	return float(_size_cfg.get("elite_mult", 1.0)) if _elite else 1.0
+
+
+## Largeur à l'écran (px) d'une barre dont la largeur en perspective serait `perspective_px` : bornée entre
+## `min_px` et `max_px` (pour un écran de `ref_height` px de haut, × `mult`). Bornes absentes : `perspective_px`.
+## Même calcul que le shader `health_bar.gdshader` (vertex). Exemple : `screen_width(281.0, 1080.0, cfg, 1.0)` → 104.
+static func screen_width(perspective_px: float, viewport_h: float, cfg: Dictionary, mult := 1.0) -> float:
+	var hi := float(cfg.get("max_px", 0.0))
+	if hi <= 0.0:
+		return perspective_px
+	var s := viewport_h / float(cfg.get("ref_height", 1080.0)) * mult
+	return clampf(perspective_px, minf(float(cfg.get("min_px", 0.0)), hi) * s, hi * s)
+
+
+## Taille de la barre à l'écran (px) vue par `cam`, avec les bornes ; sert à l'effacement sur le héros.
+func screen_size(cam: Camera3D, pixels_per_meter: float) -> Vector2:
+	var quad := mesh as QuadMesh
+	if quad == null:
+		return Vector2.ZERO
+	var perspective := quad.size * global_basis.get_scale().x * pixels_per_meter
+	var w := screen_width(perspective.x, cam.get_viewport().get_visible_rect().size.y, _size_cfg, _size_mult())
+	return perspective * (w / maxf(perspective.x, 0.001))
 
 
 ## Efface presque la barre (`faded_alpha`) tant qu'elle recouvre le héros local à l'écran ; sinon pleine opacité.

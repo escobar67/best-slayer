@@ -1,16 +1,34 @@
 """À exécuter DANS Blender (variables HERO_DIR, SRC_GLB, OUT_GLB) : assemble un héros construit par heroes_fb.py
 sur le squelette et les animations du GLB du jeu, simule les tissus, réunit tout dans un seul maillage et exporte."""
-import bpy, bmesh, json, os, numpy as np
+import bpy, bmesh, json, math, os, numpy as np
 from mathutils import Matrix
 man = json.load(open(os.path.join(HERO_DIR, "pieces.json"), encoding="utf-8"))
 for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
 for coll in (bpy.data.meshes, bpy.data.armatures, bpy.data.materials, bpy.data.images, bpy.data.actions):
     for d in list(coll): coll.remove(d)
-bpy.ops.import_scene.gltf(filepath=SRC_GLB)
+# repos_du_squelette : le squelette est lu dans son repos (nœuds du GLB), pas dans sa pose de liaison. Un GLB déjà passé par
+# relier_pose.py (celui du jeu, une fois le héros installé) a des matrices de liaison bras baissés : sans cette option Blender
+# en fait le repos et les pièces dessinées bras en croix se lient de travers (Fantassin, 2026-11-23).
+bpy.ops.import_scene.gltf(filepath=SRC_GLB, guess_original_bind_pose=not man.get("repos_du_squelette", False))
 arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')      # le squelette garde le nom qu'il a dans le GLB du jeu : les animations le retrouvent par ce nom
-for o in [o for o in bpy.data.objects if o.type == 'MESH']: bpy.data.objects.remove(o, do_unlink=True)
+GARDES = [o for o in bpy.data.objects if o.type == 'MESH' and o.name in man.get("garder", [])]      # pièces du GLB du jeu à conserver telles quelles (Fantassin : épée dans la main, lames du dos)
+for o in [o for o in bpy.data.objects if o.type == 'MESH' and o not in GARDES]: bpy.data.objects.remove(o, do_unlink=True)
+for nom, chemin in man.get("remplacer", {}).items():      # pièce gardée dont le maillage vient d'un autre GLB (Fantassin : l'épée du jeu, wpn_epee_fantassin.glb), même attache
+    avant = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=chemin); neufs = [o for o in bpy.data.objects if o not in avant]
+    src = next(o for o in neufs if o.type == 'MESH'); cible = next(o for o in GARDES if o.name == nom); cible.data = src.data; cible.data.name = nom
+    for o in neufs: bpy.data.objects.remove(o, do_unlink=True)
+for nom, pr in man.get("prise", {}).items():      # objet tenu en main : son origine et son axe de longueur (Z local) sont donnés bras en croix ; la face de la lame garde son orientation d'avant
+    from mathutils import Vector, Matrix
+    cible = next(o for o in GARDES if o.name == nom); pp = arm.data.pose_position; arm.data.pose_position = 'REST'; bpy.context.view_layer.update(); W0 = cible.matrix_world.copy(); z = Vector(pr["axe"]).normalized(); z0 = W0.col[2].xyz.normalized()
+    if z.dot(z0) < 0: print("  prise %s : axe opposé à l'ancien, retourné" % nom); z = -z
+    x = W0.col[0].xyz; x = (x - z * x.dot(z)).normalized(); y = z.cross(x); ech = W0.col[2].xyz.length
+    cible.matrix_world = Matrix(((x.x * ech, y.x * ech, z.x * ech, pr["origine"][0]), (x.y * ech, y.y * ech, z.y * ech, pr["origine"][1]), (x.z * ech, y.z * ech, z.z * ech, pr["origine"][2]), (0, 0, 0, 1)))
+    bpy.context.view_layer.update(); arm.data.pose_position = pp
+    print("  prise %s : axe tourné de %.1f°, origine déplacée de %.1f cm" % (nom, math.degrees(z.angle(z0)), 100 * (Vector(pr["origine"]) - W0.translation).length))
+_utiles = {id(o.data) for o in GARDES} | {id(m) for o in GARDES for m in o.data.materials if m} | {id(n.image) for o in GARDES for m in o.data.materials if m and m.use_nodes for n in m.node_tree.nodes if getattr(n, "image", None)}
 for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.images):      # matériaux de l'ancien modèle : sinon les nouveaux s'appellent « atlas.001 »
-    for d in list(coll): coll.remove(d)
+    for d in list(coll):
+        if id(d) not in _utiles: coll.remove(d)
 if man.get("os_deplaces"):      # articulations ramenées sur le dessin (heroes_fb, option os_x) : les os se déplacent sans tourner, les animations restent valables
     from mathutils import Vector
     bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
@@ -57,6 +75,7 @@ def make(piece):
     me.polygons.foreach_set("use_smooth", [bool(d["smooth"])] * len(me.polygons)); me.materials.append(material(piece["mat"]))
     bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new(piece["name"], me); bpy.context.scene.collection.objects.link(o); o.parent = arm
+    o.matrix_parent_inverse = arm.matrix_world.inverted()      # squelette tourné (Fantassin, rig Mixamo) : le maillage reste en coordonnées du monde
     for bi, b in enumerate(man["bones"]):
         idx = np.where(W[:, bi] > 1e-4)[0]
         if not len(idx): continue

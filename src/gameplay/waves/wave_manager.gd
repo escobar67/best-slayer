@@ -669,25 +669,31 @@ func _process_spawning(delta: float) -> void:
 
 func _spawn_with_marker(entry: Dictionary, pos: Vector3, spawn_phase := Phase.WAVE) -> void:
 	var marker := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = 0.9
-	disc.bottom_radius = 0.9
-	disc.height = 0.04
+	# Anneau et non disque plein (code couleur, chantier 2 du 2026-11-23) : un disque rouge se lisait comme une flaque
+	# au sol, que l'art bible interdit ; l'anneau annonce l'arrivée sans tacher l'arène.
+	var disc := TorusMesh.new()
+	disc.inner_radius = 0.72
+	disc.outer_radius = 0.9
+	disc.rings = 48
+	disc.ring_segments = 6
 	marker.mesh = disc
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = _marker_color(str(entry["type"]))
+	var ring_color := _marker_color(str(entry["type"]))
+	ring_color.a = 0.65   # moins opaque que les télégraphes d'attaque (0,9) : « arrivée », pas « attaque ici »
+	mat.albedo_color = ring_color
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	marker.material_override = mat
 	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(marker)
 	_spawn_markers.append(marker)
 	marker.position = pos + Vector3(0.0, 0.03, 0.0)
-	marker.scale = Vector3(0.1, 1.0, 0.1)
 	var size := 1.8 if bool(entry["elite"]) else 1.0
+	# Anneau aplati au ras du sol qui se resserre vers le point d'arrivée (un télégraphe, lui, grandit ou se remplit)
+	marker.scale = Vector3(size * 1.5, 0.25, size * 1.5)
 	var marker_time := float(cfg.get("marker_time", 0.6))
 	var tween := marker.create_tween()
-	tween.tween_property(marker, "scale", Vector3(size, 1.0, size), marker_time)
+	tween.tween_property(marker, "scale", Vector3(size, 0.25, size), marker_time)
 	_announced.append({"marker": marker, "entry": entry.duplicate(), "pos": pos, "phase": spawn_phase,
 		"due_tick": int(server.tick) + roundi(marker_time * MatchServerScript.TICKS_PER_SECOND)})
 	spawn_announced.emit(entry.duplicate(), pos)
