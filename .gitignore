@@ -24,3 +24,6 @@ design/audio/sources/
 
 # Caches Python des outils
 __pycache__/
+
+# Fichiers de transfert Git posés par Claude pour mettre à jour la copie du PC (jamais à commiter)
+*.bundle
