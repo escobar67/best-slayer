@@ -109,10 +109,12 @@
 		"elite_mult": 1.6,
 		"color": "#FFE9C4"
 	},
+	"hit_react": {"_doc": "Réaction du corps d'un ennemi touché par un héros (2026-11-23, feedback_service.gd > _hit_react) : bascule dans le sens du coup (radians) puis redressement avec rebond. light / heavy / area = coup de combo, coup lourd, coup de zone ; in_s et back_s = durées. Présentation seulement. Retirer la clé coupe la réaction.", "light": 0.2, "heavy": 0.42, "area": 0.14, "in_s": 0.04, "back_s": 0.28},
 	"impact": {
 		"_doc": "Impact riche d'un coup du héros (graphismes 2026-11-22, P3, src/vfx/hit_impact.gd) : éclat en étoile, entaille en croissant, onde de choc (wave_size 0 = coupée depuis le 2026-11-22 soir : elle lisait comme un cercle), lumière brève. style « riche » ou « classique » (trait seul du 2026-11-15, pour comparer). Tailles en mètres (demi-largeur du panneau) ; light / heavy / area = coup de combo, coup lourd (critique ou heavy_tags), coup de zone (sans entaille). Lumières : toutes en qualité haute, coups lourds seulement en moyenne, aucune en basse ; au plus lights_max en même temps, et au plus layers_max panneaux vivants (au-delà, seul l'éclat est dessiné). L'éclat est plafonné à star_mix de blanc pour ne pas effacer la couleur de lecture de l'ennemi touché.",
+		"aaa": {"_doc": "Impact AAA (2026-11-23, chantier attaques AAA) : éclat en étoile animé (flare = taille, flare_white = part de blanc) et gerbe d'étincelles GPU (sparks = nombre, spark_speed = multiplicateur), braises et fumée (qualité moyenne et haute). Retirer la clé aaa rend l'éclat du 2026-11-22.", "flare_white": 0.35, "cut": 0.4, "light": {"flare": 0.9, "sparks": 9, "spark_speed": 1.0, "embers": 0, "smoke": 0}, "heavy": {"flare": 1.5, "sparks": 18, "spark_speed": 1.3, "embers": 6, "smoke": 2}, "area": {"flare": 0.8, "sparks": 6, "spark_speed": 0.9, "embers": 0, "smoke": 0}},
 		"style": "riche",
-		"energy": 1.35,
+		"energy": 1.0,
 		"star_mix": 0.35,
 		"star_size": 0.34,
 		"cut_size": 1.2,

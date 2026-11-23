@@ -1115,7 +1115,7 @@ func _plunge_land() -> void:
 		Fx.ring(get_parent(), global_position, radius, Color(0.2, 1.0, 0.85, 0.9))
 		_pulse_sword(4.2)
 	add_shake(0.6)
-	Audio.play("finisher" if hits > 0 else "boss_slam", global_position)
+	Audio.play(_attack_sfx("plunge", "finisher" if hits > 0 else "boss_slam"), global_position)
 	if hits > 0:
 		# Une plongée réussie ouvre le dernier coup du combo après l'atterrissage.
 		if hero_id != "severe":
@@ -1366,7 +1366,7 @@ func _deal_attack_hits(k: int, n: int) -> void:
 			_hits_for_chain = 0
 			_trigger_chain()
 	if hit_count > 0:
-		Audio.play(str(Roster.HIT_SOUNDS.get(hero_id, "finisher" if finisher else "hit")), global_position)
+		Audio.play(_attack_sfx("impact", str(Roster.HIT_SOUNDS.get(hero_id, "finisher" if finisher else "hit"))), global_position)
 	if orb_count > 0:
 		Audio.play("reflect", global_position)
 	if hit_count + orb_count > 0:
@@ -2196,6 +2196,10 @@ func _fit_sword(model: Node) -> void:
 		mi.set_surface_override_material(0, _sword_energy)
 		_weapon_aura = WeaponAura.attach(mi, WeaponAura.BLADE)
 		_sword_mesh = mi
+		# L'épée compte comme une partie du héros pour le contour et la silhouette (2026-11-23) : sans cela, elle
+		# n'écrit pas le stencil du héros et la silhouette vue à travers les obstacles dessinait le bras par-dessus
+		# la lame quand l'épée passait devant lui (« on voit à travers l'épée »).
+		_model_mats.append(_sword_energy)
 	source.free()
 	_update_sword_extension()
 
@@ -2339,6 +2343,12 @@ func _pulse_sword(strength: float) -> void:
 	_sword_pulse.tween_property(_sword_energy, "emission_energy_multiplier", _sword_glow_rest, 0.3)
 
 
+## Son d'attaque propre au héros (`assets/data/heroes/<héros>.json > sfx > <key>`), sinon `fallback` (son commun).
+## Permet de donner à chaque héros ses propres sons de coup sans toucher au code (chantier attaques AAA, 2026-11-23).
+func _attack_sfx(key: String, fallback := "") -> String:
+	return str((hero.get("sfx", {}) as Dictionary).get(key, fallback))
+
+
 ## Mémorise le sens du coup ; l'arc est affiché au premier tick actif (synchro avec l'impact de l'animation).
 func _play_slash() -> void:
 	_slash_side = 1.0 if _combo_step % 2 == 0 else -1.0
@@ -2377,6 +2387,10 @@ func _show_sword_arc() -> void:
 						origin + _attack_dir * 1.65 - Vector3.UP * 0.25, Color(shoe_light, 0.82), 0.13, 0.15)
 		return
 	_pulse_sword(5.8 if _return_cut else (4.8 if _is_finisher() else 3.7))
+	# Souffle de la lame, au moment où l'entaille se trace (le son du coup qui touche est joué à l'impact)
+	var swing := _attack_sfx("thrust" if _special_kind == "charge" else ("finisher" if _is_finisher() and _special_kind != "dash" else "swing"))
+	if swing != "":
+		Audio.play(swing, global_position)
 	if FantassinFx.enabled(self):
 		_fantassin_slash_fx(origin)
 		return
@@ -2704,7 +2718,7 @@ func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 		_ult_windup_ticks = windup_ticks
 	ultimate_windup.emit(_ult_windup_left)
 	_cancel_attack()
-	Audio.play("ultimate", global_position)
+	Audio.play(_attack_sfx("ult_windup", "ultimate"), global_position)
 	if hero_id == "severe":
 		velocity.x = 0.0
 		velocity.z = 0.0
@@ -2773,6 +2787,8 @@ func _release_ultimate() -> void:
 	if special_count("storm_rust") > 0:
 		_skill_cooldown_left = 0.0
 		_burst_gain_lock_ticks = _sec_to_ticks(ItemDB.special_param("storm_rust", "burst_gain_lock", 5.0))
+	if _attack_sfx("ult_release") != "":
+		Audio.play(_attack_sfx("ult_release"), global_position)
 	if FantassinFx.enabled(self):
 		FantassinFx.ult_release(get_parent(), global_position, count)
 	else:

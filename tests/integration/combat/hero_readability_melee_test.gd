@@ -79,6 +79,22 @@ func test_solo_hero_is_outlined_and_keeps_a_silhouette_behind_enemies() -> void:
 		assert_object(PlayerOutline.xray_pass(m)).is_not_null()
 
 
+## Régression du 2026-11-23 (« on voit à travers l'épée ») : l'épée du Fantassin, posée après la stylisation du
+## modèle, doit écrire le stencil du héros comme le reste du corps, sinon la silhouette dessine le bras par-dessus elle.
+func test_sword_writes_the_hero_stencil_so_the_silhouette_never_shows_through_it() -> void:
+	# Arrange
+	var hero := await _start()
+	# Act
+	for i in 8:
+		await get_tree().process_frame
+	# Assert
+	var sword := hero.get("_sword_mesh") as MeshInstance3D
+	assert_object(sword).is_not_null()
+	var mat := sword.get_surface_override_material(0) as BaseMaterial3D
+	assert_bool((hero.get("_model_mats") as Array).has(mat)).is_true()
+	assert_int(mat.stencil_mode).is_equal(BaseMaterial3D.STENCIL_MODE_OUTLINE)
+
+
 func test_camera_pulls_back_when_surrounded_then_returns() -> void:
 	# Arrange
 	var hero := await _start()

@@ -7,7 +7,7 @@ extends SceneTree
 ## Sortie : production/qa/evidence/kit-<héros>-<n°>-<moment>-<suffixe>-2026-11-22.jpg
 
 const OUT := "res://production/qa/evidence/"
-const DATE := "2026-11-22"
+const DATE := "2026-11-23"
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const SCENES := {
 	"faucheur": "res://src/gameplay/enemies/enemy.tscn",

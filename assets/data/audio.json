@@ -11,6 +11,83 @@
 		"Interface": -3.0
 	},
 	"events": {
+		"fantassin_swing": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"fantassin_swing_1.wav",
+				"fantassin_swing_2.wav",
+				"fantassin_swing_3.wav",
+				"fantassin_swing_4.wav"
+			]
+		},
+		"fantassin_impact": {
+			"volume_db": -2.5,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"fantassin_impact_1.wav",
+				"fantassin_impact_2.wav",
+				"fantassin_impact_3.wav",
+				"fantassin_impact_4.wav"
+			]
+		},
+		"fantassin_finisher": {
+			"volume_db": -2.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"fantassin_finisher_1.wav",
+				"fantassin_finisher_2.wav",
+				"fantassin_finisher_3.wav"
+			]
+		},
+		"fantassin_thrust": {
+			"volume_db": -3.5,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"fantassin_thrust_1.wav",
+				"fantassin_thrust_2.wav"
+			]
+		},
+		"fantassin_plunge": {
+			"volume_db": -2.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"fantassin_plunge_1.wav",
+				"fantassin_plunge_2.wav"
+			]
+		},
+		"fantassin_ult_windup": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"fantassin_ult_windup_1.wav"
+			]
+		},
+		"fantassin_ult_release": {
+			"volume_db": -1.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"fantassin_ult_release_1.wav",
+				"fantassin_ult_release_2.wav"
+			]
+		},
+		"crit": {
+			"volume_db": -6.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"crit_1.wav",
+				"crit_2.wav",
+				"crit_3.wav"
+			]
+		},
 		"hit": {
 			"volume_db": -1.5,
 			"bus": "Effets",
@@ -868,7 +945,7 @@
 	"combat_events": {
 		"killed": "enemy_die",
 		"projectile_reflected": "reflect",
-		"crit": ""
+		"crit": "crit"
 	},
 	"damage_types": {
 		"feu": "",

@@ -44,13 +44,15 @@ func test_finisher_and_ultimate_draw_no_ground_ring() -> void:
 
 func test_slash_layers_are_freed_after_their_life() -> void:
 	FantassinFx.slash(_root, Vector3.ZERO, Vector3.FORWARD, 2.8, 70.0, 1.0, 20.0, FantassinFx.COMBO)
-	var made := _root.get_child_count()
+	# Entaille AAA (2026-11-23) : un pivot porte la lame en volume et sa traîne (au moins deux maillages)
+	var made := _root.find_children("*", "MeshInstance3D", true, false).size()
 	assert_int(made).is_greater_equal(2)
 	await get_tree().create_timer(0.8).timeout
 	await get_tree().process_frame
 	var left := 0
 	for c in _root.get_children():
-		if not c.is_queued_for_deletion():
+		# Le réservoir de gerbes (fx_bursts.gd) est réutilisé d'un coup à l'autre : il reste, par construction
+		if not c.is_queued_for_deletion() and c.name != &"FxBurstsPool":
 			left += 1
 	assert_int(left).is_equal(0)
 
