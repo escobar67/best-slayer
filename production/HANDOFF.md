@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 (Claude, conversation boss, même branche `claude/2026-11-23-hud-entrainement`, PR #82) : **contour des
+  héros affiné** (demande de Juan David : « trop abusé »). `arena_waves.json > player_outline.thickness` 0,03 → 0,012 m
+  et `feedback.json > hero_readability.outline_alpha` 0,7 → 0,5. Vaut en solo et en coop (même réglage). Capture
+  `production/qa/evidence/contour-heros-avant-apres-2026-11-23.png` ; GDD `feedback-et-juice.md` R-M1. À valider par
+  Juan David : finesse en jeu, et en coop si la couleur de chaque joueur se reconnaît encore dans la mêlée (non
+  vérifié à plusieurs héros). `capture_hud_tutoriel.gd` accepte un 3ᵉ argument `net` (3D à pleine résolution).
 - 2026-11-23 (Claude, conversation boss, branche `claude/2026-11-23-hud-entrainement`) : **HUD du tutoriel allégé**
   (demande de Juan David, capture à l'appui : « il est très invasif »). La liste des 7 actions et le grand panneau
   de touches sont remplacés par une petite plaque en haut à gauche (progression en losanges, consigne en cours et sa
