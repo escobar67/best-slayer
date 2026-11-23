@@ -191,3 +191,11 @@ func test_break_text_counts_down_then_names_the_players_it_waits_for() -> void:
 	assert_str(waiting).is_equal("hud.break.waiting {s}J2, J4")
 	assert_str(over).is_equal("hud.break.next_in 0{players}")
 	assert_str(final_waiting).is_equal("hud.break.final_waiting {s}J3")
+
+
+## Code couleur (art bible) : la vie à mi-niveau ne prend pas la teinte de l'or réservé aux récompenses.
+func test_mid_hp_color_is_not_reward_gold() -> void:
+	var gold := Color("#ffc93c")
+	var mid: Color = M.HP_MID_COLOR
+	var hue_gap := absf(mid.h - gold.h)
+	assert_bool(mid.s < 0.3 or hue_gap > 0.08).override_failure_message("vie à mi-niveau trop proche de l'or").is_true()
