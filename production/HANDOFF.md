@@ -956,6 +956,10 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-23 (Claude, conversation interface, branche `claude/2026-11-23-maquette-interface`, PR brouillon
+  `[En cours] Maquette interface`) : **maquette en jeu du style « Céleste + Faille »** — HUD de combat, écran titre,
+  sélection des héros — et guide de style `design/ux/style-interface.md` (composants communs). La tâche du matin ne
+  touche à aucun écran d'interface tant que ce guide n'est pas validé par Juan David et fusionné.
 - 2026-11-20, mis à jour le 2026-11-22 (Claude) : refonte 3D des héros (Fantassin à refaire et à installer, coiffure de
   Demain-9, forme des épaules et du torse) — chantier de Claude, ne pas reprendre ailleurs. Tout nouveau héros passe par
   « Articulations » de `tools/blender/heros_splash/README.md`. Fichiers : `assets/models/characters/`, `tools/blender/heros_splash/`, `.scratch/refonte-splash/` (PC).
