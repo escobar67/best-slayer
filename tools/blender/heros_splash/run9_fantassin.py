@@ -64,8 +64,11 @@ cheveux = hair_fb.grow(h, dict(n=1500, overrun=0.03, seed=5, tone=1.0, whorl_gap
                                wisp=0.3, front_up=0.9, front_z=0.02, front_maxy=0.10, use_ref=True, ref_max_y=405, max_py_back=128))
 MATS = {"tete": dict(albedo="tete.png", rough=0.5, spec=0.35, sss=0.12), "meches": cheveux, "coque": {"albedo": "coque.png", "normal": "coque_n.png", "normal_strength": 0.8, "rough": 0.55, "spec": 0.35}}
 # ---- mains : peau nue (la droite tient l'épée, la gauche est détendue)
-_poing = {1: (18, 30, 30), 2: (62, 86, 58), 3: (64, 88, 60), 4: (66, 90, 60), 5: (68, 90, 62)}; _detendue = {1: (12, 20, 18), 2: (38, 56, 36), 3: (42, 60, 38), 4: (46, 64, 40), 5: (50, 66, 42)}      # main gauche mi-close : ouverte, elle se retrouvait paume en l'air dans la pose d'attente du jeu
-h.make_hands({"r": _poing, "l": _detendue}, tiles={"main": "peau", "tip": "peau"}, hs=0.92)
+_poing = {1: (18, 30, 30), 2: (62, 86, 58), 3: (64, 88, 60), 4: (66, 90, 60), 5: (68, 90, 62)}
+# Main gauche ouverte et relâchée comme sur le splash art : doigts à peine repliés, de plus en plus vers l'auriculaire. Fermée en
+# demi-poing (v10-v11) elle faisait une boule sans forme. Mains un peu plus fines que celles de MakeHuman (doigts longs du dessin).
+_detendue = {1: (8, 14, 10), 2: (16, 30, 18), 3: (22, 36, 22), 4: (28, 42, 24), 5: (34, 46, 26)}
+h.make_hands({"r": _poing, "l": _detendue}, tiles={"main": "peau", "tip": "peau"}, hs=float(os.environ.get("BS_MAIN", "0.88")), mince=(0.90, 0.92))
 # ---- prise de l'épée : la poignée passe dans le creux du poing droit, parallèle à la ligne des phalanges, la garde juste
 # au-dessus de l'index. Écrite dans pieces.json (repère Blender, bras en croix) ; assemble_fb.py y pose l'objet `Epee`.
 _d = h.mains["r"]["doigts"][1:]; _c = _d.mean(1); _u = _c[0] - _c[3]; _u /= np.linalg.norm(_u); _m = _c.mean(0); _toB = lambda p: [float(p[0]), float(-p[2]), float(p[1])]

@@ -146,6 +146,9 @@ python3 assembler.py <dossier> assets/models/characters/chr_fantassin_anim.glb <
   boudin, v9). La main est une pièce à part qui commence à 92 % de l'avant-bras : rien ne se pose au-delà.
 - **Poignets et mains** : la base des mains est raccordée au corps ; si le corps garde au poignet la largeur d'un gantelet
   dessiné, la main sort en moufle (v10). `affiner_corps` ramène avant-bras et base des mains à une section de poignet.
+- **Mains lisibles** : une main fermée d'une seule couleur sort comme une boule (v10-v11). Main libre ouverte et relâchée,
+  `make_hands(mince=…)` pour des doigts fins, et `ombrer_mains` (teinte par sommet d'après le relief, matériau `mains`).
+  Pour juger une main : la rendre seule, à échelle fixe, dans une pose du jeu, pas dans une vue d'ensemble.
 - **Objet tenu en main** : `make_hands` garde les doigts repliés dans `h.mains` ; `pieces.json > prise` donne l'origine et
   l'axe de l'objet (bras en croix), `assemble_fb.py` l'y pose. Sans cela l'épée gardait l'attache de l'ancien modèle
   et le poing tenait la garde.

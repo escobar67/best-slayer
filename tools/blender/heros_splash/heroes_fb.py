@@ -1078,7 +1078,8 @@ class Hero:
         self.add_piece("cheveux_coque", P, T, UV, w, mat)
         return P, Nn, edge
     # ---------- mains MakeHuman (doigts), placées aux poignets du dessin
-    def make_hands(self, curls, tiles=None, hs=None):
+    def make_hands(self, curls, tiles=None, hs=None, mince=(1.0, 1.0)):
+        """mince = (largeur, épaisseur) : main plus fine que celle de MakeHuman, à longueur égale."""
         h = self.c["hands"]; MV, G, Jm = load_mh(self.c["head"]["targets"]); faces = G["body"]
         def rot_about(p, o, ax, ang):
             v = p - o; ax = ax / np.linalg.norm(ax); ang = np.broadcast_to(np.asarray(ang, float), (len(p),)); c = np.cos(ang)[:, None]; s = np.sin(ang)[:, None]
@@ -1110,7 +1111,7 @@ class Hero:
                 plies[f] = q
             tipd = np.min([np.linalg.norm(p0 - fj[f][3], axis=1) for f in range(1, 6)], axis=0)
             L_mh = np.linalg.norm(fj[3][3] - wrist) + 0.012; L_d = abs(tip_x - wx) * self.S; s = hs or (L_d / L_mh)
-            at = np.array([-1.0, 0, 0]) if side == "r" else np.array([1.0, 0, 0]); R = np.stack([at, [0, 0, 1.0], [0, -1.0, 0]], 1) @ np.stack([a, k, n], 1).T
+            at = np.array([-1.0, 0, 0]) if side == "r" else np.array([1.0, 0, 0]); R = np.stack([at, [0, 0, 1.0], [0, -1.0, 0]], 1) @ np.stack([a, k * mince[0], n * mince[1]], 1).T
             wt = np.array([self.X(wx), self.Y(wy), -self.Jy[bone]]); out = wt + s * (pts - wrist) @ R.T; dec = np.zeros(3)
             if tiles and "tip" in tiles: uvv = np.where((tipd < 0.022)[:, None], np.array(self.tile_uv[tiles["tip"]]), np.array(self.tile_uv[tiles["main"]]))
             else: uvv = np.tile(self.tile_uv[(tiles or {}).get("main", "peau")], (len(out), 1))

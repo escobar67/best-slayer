@@ -96,6 +96,38 @@ def affiner_corps(out):
     np.savez_compressed(p, **c); print("corps affiné : %d sommets déplacés, jusqu'à %.1f cm" % (int((np.linalg.norm(V - V0, axis=1) > 1e-4).sum()), 100 * np.linalg.norm(V - V0, axis=1).max()))
 
 
+# ------------------------------------------------------------------------------------------------ mains
+def ombrer_mains(out, peau=(0.57, 0.41, 0.35)):
+    """Les mains sortaient d'une seule couleur, sans rien qui sépare les doigts : une masse rose sans forme. Chaque sommet
+    reçoit une teinte d'après le relief (creux entre les doigts, plis, paume refermée plus sombres ; phalanges et bouts
+    des doigts plus chauds), lue dans une petite texture en dégradé : matériau `mains`."""
+    from scipy.spatial import cKDTree
+    import json
+    T = 64; u = np.linspace(0, 1, T)[None, :, None]; v = np.linspace(0, 1, T)[:, None, None]; base = np.array(peau); sombre = base * np.array([0.42, 0.36, 0.36]); chaud = base * np.array([1.10, 0.86, 0.82])
+    img = (sombre + (base * 1.05 - sombre) * u ** 0.9) * (1 - 0.6 * v) + chaud * (0.55 + 0.5 * u) * 0.6 * v; sauver(img[::-1], os.path.join(out, "mains.png"))      # v = 0 en bas de l'image
+    for n in ("main_l", "main_r"):
+        p = os.path.join(out, n + ".npz"); m = dict(np.load(p)); V = m["V"].astype(float); F = m["F"]; nv = len(V)
+        tris = np.concatenate([F[:, [0, 1, 2]], F[F[:, 3] >= 0][:, [0, 2, 3]]]); fn = np.cross(V[tris[:, 1]] - V[tris[:, 0]], V[tris[:, 2]] - V[tris[:, 0]]); N = np.zeros((nv, 3))
+        for k in range(3): np.add.at(N, tris[:, k], fn)
+        N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+        if ((V - V.mean(0)) * N).sum() < 0: N = -N
+        tr = cKDTree(V); occ = np.zeros(nv)
+        for r, poids in ((0.012, 0.5), (0.028, 0.5)):                                   # part du voisinage qui passe devant le sommet : creux et plis
+            for i, vo in enumerate(tr.query_ball_point(V, r)):
+                d = V[vo] - V[i]; h_ = d @ N[i]; occ[i] += poids * float((h_ > 0.0015).mean())
+        A = np.zeros((nv, nv), bool); e = np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]); A[e[:, 0], e[:, 1]] = A[e[:, 1], e[:, 0]] = True; deg = np.maximum(A.sum(1), 1)
+        lis = lambda x: (A @ x) / deg[:, None] if x.ndim > 1 else (A @ x) / deg
+        Vs = V.copy()
+        for _ in range(4): Vs = 0.5 * Vs + 0.5 * lis(Vs)
+        bosse = ((V - Vs) * N).sum(1)                                                   # > 0 : phalange, bout de doigt ; < 0 : pli
+        occ = lis(lis(occ)); ton = np.clip(1.02 - 1.55 * np.clip(occ - 0.12, 0, 1) + 60 * np.clip(bosse, -0.004, 0.002), 0.03, 0.97); rouge = np.clip(lis(np.clip(bosse / 0.0025, 0, 1)), 0.03, 0.97)
+        uv = np.stack([ton, rouge], 1).astype(np.float32); m["UVc"] = uv[np.where(F >= 0, F, 0)]; np.savez_compressed(p, **m)
+    pj = os.path.join(out, "pieces.json"); man = json.load(open(pj, encoding="utf-8"))
+    for q in man["pieces"]:
+        if q["name"] in ("main_l", "main_r"): q["mat"] = "mains"
+    man["materials"]["mains"] = dict(albedo="mains.png", rough=0.62, spec=0.3, sss=0.10); json.dump(man, open(pj, "w", encoding="utf-8"), indent=1)
+
+
 # ------------------------------------------------------------------------------------------------ épaulière
 def dalle(at, poly, dedans, ep, retrait, biseau, mat, W, rng, uv0, eclat=0.006):
     """Dalle de pierre : face du dessus `poly` (n, 3), rétrécie de `retrait` (joint entre dalles), épaisse de `ep` vers
@@ -261,7 +293,7 @@ def habits(at):
     for f in (0.535, 0.86): at.bande(cqm, f * L, 0.016, "cuir_brun", ep=0.004, jeu=0.007, os_="RightForeArm")
     # ---- bras gauche : bandage au poignet (il coiffe le moignon de la main), brassard en haut du bras
     cq, L = at.membre("LeftForeArm", "LeftHand", ["LeftForeArm", "LeftHand"], lisse=(1.2, 3.0)); cqm = cq.avec_min(0.0355, 0.86 * L)
-    for i, f in enumerate((0.70, 0.78, 0.86, 0.94)): at.bande(cqm, f * L, 0.032, "bandage", ep=0.003, jeu=0.001, pente=0.006, phase=2.1 * i, gonfle=0.25, os_="LeftForeArm", tuile=0.18)
+    for i, f in enumerate((0.72, 0.80, 0.88, 0.96, 1.04)): at.bande(cqm, f * L, 0.032, "bandage", ep=0.003, jeu=0.001, pente=0.006, phase=2.1 * i, gonfle=0.25, os_="LeftForeArm", tuile=0.18)
     cq, L = at.membre("LeftArm", "LeftForeArm", ["LeftArm"]); at.bande(cq, 0.62 * L, 0.042, "cuir", ep=0.006, jeu=0.002, os_="LeftArm")
     # ---- jambe droite : garde de cuisse à pans, sangles à boucle ; jambe gauche : sangle à boucle, bandage sous le genou
     cq, L = at.membre("RightUpLeg", "RightLeg", ["RightUpLeg"]); dv = cq.angle((-0.35, 0, 1))
@@ -276,7 +308,7 @@ def habits(at):
 
 
 def habiller(out):
-    affiner_corps(out); at = hb.Atelier(out)
+    affiner_corps(out); ombrer_mains(out); at = hb.Atelier(out)
     M = dict(cuir=hb.tex_cuir(out, "cuir", base=(0.105, 0.085, 0.080)), cuir_brun=hb.tex_cuir(out, "cuir_brun", base=(0.20, 0.135, 0.095), graine=6, clous=26),
              cuir_noir=hb.tex_cuir(out, "cuir_noir", base=(0.055, 0.050, 0.052), graine=7, clous=6), laiton=hb.tex_laiton(out), bandage=hb.tex_bandage(out),
              pierre=tex_pierre(out), cape=tex_cape(out), lueur=dict(color=[0.02, 0.25, 0.25], emit_color=[0.20, 0.95, 0.92], emit=1.5, rough=0.6))

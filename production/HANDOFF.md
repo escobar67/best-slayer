@@ -11,6 +11,18 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 nuit (Claude, même conversation, même branche, PR #83) : **Fantassin v12**, retour de Juan David sur la v11
+  (« un vrai problème avec sa main gauche : énorme, amorphe » ; il avait raison, mes gros plans de cette main étaient
+  mal cadrés et je ne l'avais pas regardée). **Causes** : main fermée en demi-poing (une boule), d'une seule couleur
+  sans rien qui sépare les doigts, et 12 % plus grande que sur la planche. **Fait** : main gauche ouverte et relâchée
+  comme sur le splash art ; mains à l'échelle 0,88 (0,92 avant) et affinées (`make_hands(mince=(0.90, 0.92))`, nouveau
+  paramètre, sans effet par défaut) ; `pieces_fantassin.ombrer_mains` : teinte par sommet d'après le relief (creux entre
+  les doigts et plis plus sombres, phalanges plus chaudes), matériau `mains` ; bandage gauche prolongé jusqu'à la main.
+  **Outil de contrôle à réutiliser** : vues orthographiques à échelle fixe centrées sur un os, dans une pose du jeu
+  (`tools/blender/heros_splash/rendre_os.py`).
+  **Vérifié** : import Godot sans erreur, suite GdUnit4 complète (résultat dans la PR), planches
+  `heros-fantassin-planche{1,2}-v12-2026-11-23.png`, avant/après `fantassin-v12-main-gauche-2026-11-23.jpg`.
+  **Reste** : mains sans ongles ni plis dessinés ; peau du haut du bras gauche très claire dans Godot.
 - 2026-11-23 fin de soirée (Claude, même conversation, même branche, PR #83) : **Fantassin v11**, retour de Juan David sur
   la v10 (« encore des anamorphoses au niveau des mains », « l'épée n'est pas tenue dans la main »). **Causes mesurées** :
   la base des mains est raccordée au corps, qui gardait au poignet la largeur du gantelet et des bandages dessinés
