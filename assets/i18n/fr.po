@@ -1256,3 +1256,6 @@ msgstr "Classique"
 
 msgid "hud.kills_caption"
 msgstr "Éliminations"
+
+msgid "menu.radome_test"
+msgstr "Radôme 12 (essai)"

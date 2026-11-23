@@ -200,3 +200,10 @@ Outils : `tools/blender/heros_splash/` (voir son README).
 - Un retour d'impact dans la couleur d'un télégraphe peut imiter le télégraphe : raccourcir la pulsation sous le
   rythme du combo et laisser la couleur d'alerte prioritaire.
 
+## Arène du Radôme 12 (2026-11-24)
+- Une scène de test d'arène valide la géométrie, pas le jeu réel : les apparitions en partie passent par `SpawnPlacer`
+  (carré de 27 m), pas par les marqueurs de la scène. Pour une arène qui n'est pas carrée, vérifier le placement réel
+  avant de la brancher (relecture level design).
+- Un test de connexité sur grille échoue pour un passage tout juste à la cote (3,2 m pour 3 m) : laisser une marge
+  (3,6 m) plutôt que de tricher sur la grille.
+

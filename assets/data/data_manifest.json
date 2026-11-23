@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"data_version": 48,
+	"data_version": 49,
 	"files": {
 		"arena_waves": "arena_waves.json",
 		"loot_items": "loot_items.json",
@@ -24,6 +24,7 @@
 		"events": "events.json",
 		"forge": "forge.json",
 		"arena_layout": "arena_layout.json",
+		"arena_radome": "arena_radome.json",
 		"tutorial": "tutorial.json",
 		"alpha": "alpha.json",
 		"net": "net.json"
