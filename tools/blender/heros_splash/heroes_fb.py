@@ -1100,7 +1100,7 @@ class Hero:
             own = np.stack([np.min([seg_d(p0, fj[f][j], fj[f][j + 1]) for j in range(3)], axis=0) for f in range(1, 6)], 1).argmin(1) + 1
             mcp = np.mean([fj[f][0] for f in (2, 3, 4, 5)], 0); ch = mcp - 0.022 * a + 0.036 * n
             dist = np.full(len(pts), 9.0)
-            for f, angs in curls.items():
+            for f, angs in (curls[side] if side in curls else curls).items():      # curls peut être donné par main : {"r": {...}, "l": {...}}
                 q = [x.copy() for x in fj[f]]; nf = n if f > 1 else (ch - q[1]) / np.linalg.norm(ch - q[1])
                 wj = [sstep((((p0 - q[j]) @ ((q[j + 1] - q[j]) / np.linalg.norm(q[j + 1] - q[j]))) + 0.006) / 0.012) * (own == f) for j in range(3)]
                 for j in (2, 1, 0):

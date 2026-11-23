@@ -8,9 +8,12 @@ for coll in (bpy.data.meshes, bpy.data.armatures, bpy.data.materials, bpy.data.i
     for d in list(coll): coll.remove(d)
 bpy.ops.import_scene.gltf(filepath=SRC_GLB)
 arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')      # le squelette garde le nom qu'il a dans le GLB du jeu : les animations le retrouvent par ce nom
-for o in [o for o in bpy.data.objects if o.type == 'MESH']: bpy.data.objects.remove(o, do_unlink=True)
+GARDES = [o for o in bpy.data.objects if o.type == 'MESH' and o.name in man.get("garder", [])]      # pièces du GLB du jeu à conserver telles quelles (Fantassin : épée dans la main, lames du dos)
+for o in [o for o in bpy.data.objects if o.type == 'MESH' and o not in GARDES]: bpy.data.objects.remove(o, do_unlink=True)
+_utiles = {id(o.data) for o in GARDES} | {id(m) for o in GARDES for m in o.data.materials if m} | {id(n.image) for o in GARDES for m in o.data.materials if m and m.use_nodes for n in m.node_tree.nodes if getattr(n, "image", None)}
 for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.images):      # matériaux de l'ancien modèle : sinon les nouveaux s'appellent « atlas.001 »
-    for d in list(coll): coll.remove(d)
+    for d in list(coll):
+        if id(d) not in _utiles: coll.remove(d)
 if man.get("os_deplaces"):      # articulations ramenées sur le dessin (heroes_fb, option os_x) : les os se déplacent sans tourner, les animations restent valables
     from mathutils import Vector
     bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
@@ -57,6 +60,7 @@ def make(piece):
     me.polygons.foreach_set("use_smooth", [bool(d["smooth"])] * len(me.polygons)); me.materials.append(material(piece["mat"]))
     bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new(piece["name"], me); bpy.context.scene.collection.objects.link(o); o.parent = arm
+    o.matrix_parent_inverse = arm.matrix_world.inverted()      # squelette tourné (Fantassin, rig Mixamo) : le maillage reste en coordonnées du monde
     for bi, b in enumerate(man["bones"]):
         idx = np.where(W[:, bi] > 1e-4)[0]
         if not len(idx): continue

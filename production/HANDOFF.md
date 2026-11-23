@@ -11,6 +11,25 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-23-fantassin-refonte`, **jeu non
+  modifié, rien d'installé**) : **Fantassin reconstruit de zéro sur la chaîne `heros_splash`, candidat v8.** Demande de Juan
+  David : plus fidèle au splash art, « gros problèmes aux épaules », visage, coupe et épée qui ne correspondent pas.
+  Fait : corps MakeHuman habillé sur le squelette Mixamo du jeu (épaules, aisselles et coudes humains, pose de liaison bras
+  baissés), habits projetés depuis la planche nettoyée, tête modelée d'après la vue de face de la planche avec la corruption
+  turquoise, cheveux bruns en mèches (ils étaient noirs), mains avec doigts (poing droit fermé pour l'épée), bottes,
+  épaulière en dalles de pierre, cape. Outils : `tools/blender/heros_splash/run9_fantassin.py`, `pieces_fantassin.py`,
+  `nettoyer_planche_fantassin.py`, `reperes/prep_fantassin.py` ; marche à suivre dans le README du dossier.
+  Vérifié : rendus Blender (Cycles) au repos du jeu et dans 4 poses (`attack_1`, `attack_3`, `run`, `throw`) :
+  `production/qa/evidence/fantassin-v8-vs-splash-2026-11-23.jpg`, `fantassin-v8-poses-2026-11-23.jpg`.
+  **Non fait** : aucun test Godot (Godot absent de la session), `controle_articulations.py` non lancé (il lui faut le relevé
+  de poses de Godot), pas de relecture indépendante, modèle non installé. 120 000 triangles (mèches 44 000) : à alléger.
+  **Jugement honnête face au splash art** : épaules et corps en net progrès ; visage et coupe ressemblants mais mèches plates ;
+  épaulière trop plate et trop claire ; cape encore un panneau raide (le dessin montre un poncho en lambeaux qui tombe de
+  l'épaule) ; bottes sans forme (ni sangles ni semelle crantée) ; corps trop trapu (le dessin a la taille fine et les jambes
+  longues) ; le bras gauche traverse la cape quand il se lève.
+  **Épée** : non refaite. Celle de `.scratch/refonte-splash/concepts/fantassin_v5/wpn_epee_fantassin.glb` (tirée du splash
+  art, lame large à pointe en biseau) est plus proche du dessin que celle du jeu ; pour l'installer, `fantassin.json` >
+  `weapon.scale` passe à [1, 1, 1] (+ `data_version`), puis vérifier la rallonge d'énergie et la prise dans le poing.
 - 2026-11-23 (Claude, conversation héros 3D, même branche `claude/2026-11-22-corps-heros`) : **silhouette de Demain-9 et
   bras de Sévère repris** (« proportions difformes », « on dirait du caoutchouc » : le corps du 22 n'avait pas été comparé
   à la planche). **Demain-9** : squelette remis aux proportions du dessin (`os` : bassin 9 cm plus haut, axe du personnage

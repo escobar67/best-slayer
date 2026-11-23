@@ -97,7 +97,22 @@ Refait seulement les poids d'un GLB existant (le plus proche voisin sur le corps
 Il a servi le 2026-11-22 sur les corps en tubes, sans suffire : la forme elle-même était fausse. À garder pour un GLB
 venu d'ailleurs (modèle généré, sculpture) qu'on ne peut pas reconstruire ; pour un héros de cette chaîne, utiliser
 `build_body_mh`. `corps_mh.py` lui emprunte la lecture de MakeHuman.
-Le Fantassin (squelette Mixamo, maillage d'un seul tenant, autre chaîne : `tools/blender/fantassin_*`) n'est pas refait.
+Le Fantassin (squelette Mixamo) passe sur cette chaîne depuis le 2026-11-23 : voir « Le Fantassin » ci-dessous.
+
+## Le Fantassin (candidat v8, 2026-11-23, pas encore installé dans le jeu)
+`python3 run9_fantassin.py <dossier>` puis `python3 assembler.py <dossier> assets/models/characters/chr_fantassin_anim.glb <sortie.glb>`.
+- **Squelette Mixamo** : `rigs.json` garde les os sans le préfixe `mixamorig:` (`prefixe_os` le remet dans `pieces.json`). Le
+  squelette du GLB est tourné de 90° : `assemble_fb.py` garde le maillage en coordonnées du monde (`matrix_parent_inverse`).
+- **Planche nettoyée** (`nettoyer_planche_fantassin.py`) : lames du dos, épaulière et cape cachent le corps sur la planche.
+  Elles sont effacées (fond recalculé comme dans `segment`) et le côté caché reprend le côté visible en miroir. Sans cela le
+  bras gauche sortait en pierre et le dos portait une croix peinte. Axe de face 444 px, de dos 1231 px, bras à y = 187 px :
+  **mesurer sur le masque** (`segment`), ne pas lire une grille à l'œil (erreur de 15 px le 2026-11-23).
+- **Liseré clair du dessin** : la couleur hors silhouette est prise 9 px à l'intérieur du trait, sinon les flancs sortent gris.
+- **Visage** : la tête de face de la planche, agrandie 6 fois (`reperes/prep_fantassin.py`, python3.12 + mediapipe 0.10.14).
+  Le splash art (tête vue d'en dessous, 28°) donnait un visage allongé : il sert à juger, pas à mesurer.
+- **Pièces à part** (`pieces_fantassin.py`) : épaulière en dalles sur `LeftShoulder`, cape fixe autour du buste. L'épée (`Epee`)
+  et les lames du dos (`Lames`) sont reprises du GLB du jeu (`garder` dans `pieces.json`).
+- **Reste à faire** : voir `production/HANDOFF.md`.
 
 ## Fichiers
 - `heroes_fb.py` : classe `Hero` (gabarits tracés sur la planche, tête, cheveux, cols, mains).
