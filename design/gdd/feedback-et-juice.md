@@ -202,6 +202,24 @@ C'est le cœur du « juicy ». Référence : impacts de *Super Smash Bros. Ultim
 - Critères d'acceptation ajoutés : `tests/unit/feedback/feedback_impact_test.gd`, `tests/integration/arena/arena_look_test.gd`.
   Captures : `production/qa/evidence/gfx-*-2026-11-22.png` (outil `tools/qa/capture_graphismes.gd`).
 
+## Voir son héros dans la mêlée (2026-11-23, Claude — à valider par Juan David)
+
+Priorité « jeu lisible et digne d'un AAA » (audit du 2026-11-21 : lisibilité 1,5/5). Présentation locale seulement
+(ADR-0005), réglages `feedback.json > hero_readability` ; `enabled: false` rend l'ancien comportement.
+- **R-M1 Contour** : le héros local est cerné de sa couleur de joueur en solo comme en coop (J1 blanc cassé), opacité
+  `outline_alpha` (0,7). Jamais noir.
+- **R-M2 Silhouette** : là où un ennemi ou le décor cache un héros, sa forme reste visible (liseré de Fresnel de la
+  couleur du joueur, remplissage presque nul). Coupée en qualité d'effets Bas.
+- **R-M3 Caméra** : pression de la foule P = Σ (1 − d/rayon) sur les ennemis à moins de `radius` (4,5 m) ;
+  w = clamp((P − start)/(full − start), 0, 1) avec start 1,5 et full 4,5 ; la caméra monte de 14° × w et recule de
+  0,8 m × w, lissée (aller 2,5/s, retour 0,8/s), sans jamais sortir des bornes de tangage du joueur.
+- **R-M4 Barres** : une barre de vie d'ennemi qui recouvre le héros à l'écran (marge 24 px) tombe à 10 % d'opacité.
+- **R-M5 Chiffres** : chaque chiffre prend la première place libre près de sa cible (couloir de montée compris, 70 px
+  au plus au-dessus, héros évité) ; montée 0,45 m au lieu de 1 m quand ce placement est actif.
+- La répulsion entre ennemis (GDD IA ennemie R6, 1,2 m, serveur seulement) n'est pas modifiée.
+Outil de contrôle : `tools/qa/capture_melee.gd` ; tests : `tests/unit/feedback/hero_readability_test.gd`,
+`tests/integration/combat/hero_readability_melee_test.gd`.
+
 ## Open Questions
 
 1. Faut-il un léger **ralenti** (pas un arrêt) au kill d'un boss et à la victoire ? (visuel local uniquement)
