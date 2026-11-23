@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 (Claude, branche `claude/2026-11-23-barres-taille-fixe`, PR #84) : **fin du chantier 1 — barres de vie des
+  ennemis à taille bornée à l'écran**. Au premier plan elles montaient à ~280-490 px avec la caméra rapprochée (#80) ;
+  elles restent maintenant entre 58 et 104 px à 1080p (×1,3 pour un Élite), proportionnelles à la hauteur de l'écran
+  (`feedback.json > hero_readability.bar_size`, `data_version` 44). Calcul dans le shader `health_bar.gdshader` (vertex)
+  et le même en GDScript (`health_bar_3d.screen_width`, `screen_size`) pour l'effacement des barres sur le héros
+  (`hero_readability.gd`). GDD HUD R3 et réglages mis à jour. Tests : `tests/unit/ui/health_bar_size_test.gd` (9 cas).
+  Captures : `production/qa/evidence/barres-taille-{avant,apres}-2026-11-23.png` (`tools/qa/capture_barres_taille.gd`).
+  Relecture indépendante : signe de la projection (`abs`) corrigé — sans lui, en Compatibilité, toutes les barres
+  tombaient à la taille minimale. Suite complète 1926 cas (1 échec attendu : `data_version` figé dans
+  `match_server_test`, mis à 44 puis relancé vert). **Reste du chantier 2** : flash des ennemis qui délave le rouge,
+  barre de PV sans or, tache rouge au sol, texte rouge des cartes.
 - 2026-11-23 soir (Claude, conversation héros 3D, branche `claude/2026-11-23-demain-severe-finitions`) : **retouches de
   Demain-9 et Sévère d'après le retour point par point de Juan David**. **Demain-9** : jambes relevées sur la planche
   agrandie (cuisse pleine, genou serré, mollet, cheville de 5 cm ; elles étaient 10 à 25 % trop fines sous le genou),
@@ -1045,8 +1056,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-11-23 (Claude, branche `claude/2026-11-23-barres-taille-fixe`, PR brouillon `[En cours] Barres de vie à taille
-  fixe`) : fin du chantier 1 — barres de vie des ennemis à taille fixe à l'écran, plafonnée (`health_bar_3d`).
 - 2026-11-23 (Claude) : **style d'interface nouveau en attente de validation** par Juan David
   (`design/ux/style-interface.md`, statut brouillon). La tâche du matin ne restyle aucun autre écran tant que ce guide
   n'est pas marqué « validé par Juan David ».
