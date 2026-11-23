@@ -166,3 +166,46 @@ func test_turning_the_aids_off_mid_game_restores_the_old_look() -> void:
 	for m: BaseMaterial3D in hero.get("_model_mats"):
 		assert_int(m.stencil_mode).is_equal(BaseMaterial3D.STENCIL_MODE_DISABLED)
 		assert_object(PlayerOutline.xray_pass(m)).is_null()
+
+
+func test_shoulder_view_recentres_in_melee_then_returns() -> void:
+	# Arrange : au calme, le bras est décalé à droite (héros à gauche de l'écran)
+	var hero := await _start()
+	var arm := hero.get("spring_arm") as SpringArm3D
+	var cam: Dictionary = GameData.get_domain("hero_controller")["camera"]
+	var offset := float(cam["shoulder_offset"])
+	await get_tree().create_timer(1.5).timeout
+	var calm := arm.position.x
+	# Act : encerclé, puis libéré
+	var ring := _ring(hero, 8, 1.4)
+	await get_tree().create_timer(2.0).timeout
+	var crowded := arm.position.x
+	for e in ring:
+		e.queue_free()
+	await get_tree().create_timer(4.0).timeout
+	# Assert
+	var cc: Dictionary = (GameData.get_domain("feedback")["hero_readability"] as Dictionary)["camera_crowd"]
+	assert_float(calm).is_equal_approx(offset, 0.05)
+	assert_float(crowded).is_less(offset * (1.0 - float(cc["shoulder_center"]) * 0.5))
+	assert_float(arm.position.x).is_greater(offset * 0.8)
+
+
+func test_shoulder_view_never_pushes_the_camera_into_a_wall_on_the_right() -> void:
+	# Arrange : héros collé au mur le plus proche sur sa droite
+	var hero := await _start()
+	var pivot := hero.get("pivot") as Node3D
+	var arm := hero.get("spring_arm") as SpringArm3D
+	var right := pivot.global_basis.x
+	var from := pivot.global_position
+	var q := PhysicsRayQueryParameters3D.create(from, from + right * 80.0, arm.collision_mask, [(hero as CollisionObject3D).get_rid()])
+	var hit := hero.get_world_3d().direct_space_state.intersect_ray(q)
+	assert_bool(hit.is_empty()).override_failure_message("aucun mur à droite du héros dans l'arène").is_false()
+	var wall: Vector3 = hit["position"]
+	hero.global_position = Vector3(wall.x, hero.global_position.y, wall.z) - right * 0.5
+	# Act
+	await get_tree().create_timer(1.0).timeout
+	# Assert : la caméra reste du côté du héros, avec la marge réglée devant le mur
+	var cam: Dictionary = GameData.get_domain("hero_controller")["camera"]
+	var free := pivot.global_position.distance_to(Vector3(wall.x, pivot.global_position.y, wall.z))
+	assert_float(arm.position.x).is_less_equal(maxf(free - float(cam["shoulder_wall_margin"]), 0.0) + 0.02)
+	assert_float(arm.position.x).is_less(float(cam["shoulder_offset"]))

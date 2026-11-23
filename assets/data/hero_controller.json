@@ -2,9 +2,13 @@
 	"schema_version": 1,
 	"_doc": "Réglages communs du contrôleur du héros (GDD Contrôleur du héros, Tuning Knobs, F1 à F7). Durées de gameplay en ticks à 60 Hz. La vitesse de base et la recharge du dash propres à chaque héros restent dans heroes/<id>.json.",
 	"camera": {
-		"_doc": "Caméra à la troisième personne (2026-11-12) : distance du bras derrière le héros (m) et hauteur du pivot au-dessus de ses pieds (m). Le champ de vision est un réglage joueur (Options > Vidéo, 80° par défaut).",
-		"distance": 6.2,
-		"pivot_height": 1.75
+		"_doc": "Caméra à la troisième personne, à l'épaule (2026-11-23, avant : 6,2 m, 1,75 m, -15°, héros centré) : distance du bras derrière le héros (m), hauteur du pivot au-dessus de ses pieds (m), tangage de départ (degrés, négatif = vue plongeante). shoulder_offset : la caméra glisse de ce nombre de mètres à droite du héros, qui se retrouve à gauche de l'écran (0 = héros centré) ; shoulder_wall_margin : marge gardée devant un mur ou un obstacle à droite (le décalage se réduit au lieu de traverser) ; shoulder_k : vitesse du glissement (1/s). En mêlée, feedback.json > hero_readability.camera_crowd recule, monte et recentre la caméra. Le champ de vision est un réglage joueur (Options > Vidéo, 80° par défaut).",
+		"distance": 3.9,
+		"pivot_height": 1.6,
+		"pitch_deg": -10.0,
+		"shoulder_offset": 1.1,
+		"shoulder_wall_margin": 0.3,
+		"shoulder_k": 6.0
 	},
 	"movement": {
 		"acceleration": 60.0,
