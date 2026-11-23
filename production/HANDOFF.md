@@ -1056,6 +1056,8 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-23 (Claude, branche `claude/2026-11-23-code-couleur`, PR brouillon `[En cours] Code couleur`) : chantier 2 —
+  flash des ennemis touchés sans blanc qui délave leur couleur, barre de PV sans or, repères d'apparition au sol.
 - 2026-11-23 (Claude) : **style d'interface nouveau en attente de validation** par Juan David
   (`design/ux/style-interface.md`, statut brouillon). La tâche du matin ne restyle aucun autre écran tant que ce guide
   n'est pas marqué « validé par Juan David ».
