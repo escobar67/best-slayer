@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 (Claude, branche `claude/2026-11-23-code-couleur`, PR #85) : **chantier 2 « code couleur »**.
+  **Flash des ennemis touchés** dans leur couleur d'attaque éclaircie de 35 % (`feedback.json > rim.hit_tint`) au lieu
+  du blanc qui délavait le rouge des Faucheurs ; pulsation raccourcie (`hit_time_mult` 0,8) pour retomber entre deux
+  coups du combo ; pendant une préparation d'attaque, la couleur du télégraphe n'est plus remplacée par le coup reçu
+  (`rim_flash.gd`). **Barre de PV à mi-niveau** en ivoire `#e8dfc6` au lieu du jaune doré (or réservé aux récompenses),
+  traînée de vie perdue en gris chaud pour rester lisible à côté (`hud.gd`). **Repères d'apparition** : anneau qui se
+  resserre (opacité 0,65) au lieu d'un disque plein qui se lisait comme une flaque au sol (`wave_manager.gd`).
+  Texte rouge des cartes : déjà réglé le 2026-11-22 (Bourreau argent acier). `data_version` 45. GDD HUD (R9, F1, CA-03)
+  et Feedback (flash, liseré) mis à jour. Tests : `enemy_hit_flash_color_test.gd`, `combat_hud_model_test.gd`
+  (mi-vie loin de l'or), `enemy_rim_flash_test.gd` (préparation non délavée ; vus en échec sur l'ancien code).
+  Captures : `production/qa/evidence/code-couleur-{flash,reperes-vie}-avant-apres-2026-11-23.jpg`. Relecture DA
+  indépendante appliquée. **Non fait** (choix de Juan David : les héros gardent les couleurs de leurs concepts) : cape
+  rouge de Sévère, tenue vert acide de Demain-9. Suite : chantier 4 « jour et nuit », puis chantier 5 « finition ».
 - 2026-11-23 (Claude, branche `claude/2026-11-23-barres-taille-fixe`, PR #84) : **fin du chantier 1 — barres de vie des
   ennemis à taille bornée à l'écran**. Au premier plan elles montaient à ~280-490 px avec la caméra rapprochée (#80) ;
   elles restent maintenant entre 58 et 104 px à 1080p (×1,3 pour un Élite), proportionnelles à la hauteur de l'écran
@@ -1056,8 +1069,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-11-23 (Claude, branche `claude/2026-11-23-code-couleur`, PR brouillon `[En cours] Code couleur`) : chantier 2 —
-  flash des ennemis touchés sans blanc qui délave leur couleur, barre de PV sans or, repères d'apparition au sol.
 - 2026-11-23 (Claude) : **style d'interface nouveau en attente de validation** par Juan David
   (`design/ux/style-interface.md`, statut brouillon). La tâche du matin ne restyle aucun autre écran tant que ce guide
   n'est pas marqué « validé par Juan David ».
