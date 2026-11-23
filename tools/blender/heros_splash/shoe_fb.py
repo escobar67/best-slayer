@@ -61,7 +61,7 @@ def build(h, side, bone, ankle, style, P, name="chaussure"):
     elif style == "boot":
         top = np.interp(us, [0, 0.1, 0.32, 0.5, 0.68, 0.86, 1.0], [Hc * 0.95, Hc, Hc, Hc * 0.9, Hc * 0.6, 0.075, 0.045])
     else:      # basket : col rembourré bas, languette haute, bout arrondi
-        top = np.interp(us, [0, 0.08, 0.22, 0.34, 0.46, 0.62, 0.8, 0.93, 1.0], [Hc * 0.80, Hc * 0.90, Hc * 0.86, Hc * 1.02, Hc * 0.82, 0.085, 0.066, 0.052, 0.034])
+        top = np.interp(us, [0, 0.08, 0.22, 0.34, 0.46, 0.62, 0.8, 0.93, 1.0], [Hc * 0.80, Hc * 0.90, Hc * 0.86, Hc * 1.02, Hc * 0.84, 0.094, 0.078, 0.062, 0.040])
     # arrondi des bouts (talon et pointe) vu de dessus et de côté
     endk = np.sqrt(np.clip(1 - np.abs(2 * us - 1) ** 7, 0, 1))
     secs = []; ssecs = []
@@ -69,9 +69,24 @@ def build(h, side, bone, ankle, style, P, name="chaussure"):
     for i, u in enumerate(us):
         e = max(endk[i], 0.05); so_ = sole * (1 + P.get("drop", 0.0) * (1 - sstep(u / 0.75)))
         y0 = ybot[i] + so_ * 0.8; y1 = ybot[i] + max(top[i] * (0.35 + 0.65 * e), so_ + 0.01)
-        secs.append((ax, y0, y1, hw[i] * e ** 0.6, zs[i], 3.2, 2.6 if style != "boot" else 3.2, 0.06))
+        secs.append((ax, y0, y1, hw[i] * e ** 0.6, zs[i], 2.4 if style == "pointed" else 3.2, {"boot": 3.2, "pointed": 1.9}.get(style, 2.6), 0.06))
         ssecs.append((ax, ybot[i], ybot[i] + so_, hw[i] * sole_w * e ** 0.35, zs[i] + (0.006 if u > 0.5 else -0.004) * (abs(2 * u - 1) ** 4), 6.0, 6.0, 0.0))
     Vu, Fu, UTu = _loft(secs, M); Vs, Fs, UTs = _loft(ssecs, M)
+    garde = None
+    if P.get("garde"):      # garde de cheville évasée (soleret) : cloche qui descend de la jambière sur le cou-de-pied
+        r0, r1, y0_, y1_ = P["garde"]; K = 20; rings = []
+        for k_ in np.linspace(0, 1, 5):
+            r_ = r0 + (r1 - r0) * k_ ** 1.6; y_ = y0_ + (y1_ - y0_) * k_
+            rings.append([(ax + r_ * math.cos(th), y_ - 0.012 * k_ * max(0.0, math.sin(th)), az + 0.006 * k_ + r_ * 1.12 * math.sin(th)) for th in np.linspace(0, 2 * np.pi, K, endpoint=False)])
+        garde = (np.array(rings).reshape(-1, 3), np.array([[i * K + k, i * K + (k + 1) % K, (i + 1) * K + (k + 1) % K, (i + 1) * K + k] for i in range(4) for k in range(K)]))
+    if P.get("pitch") or P.get("yaw"):      # pied qui pend, pointe vers le sol (personnage qui flotte) et légèrement ouvert
+        a_ = math.radians(P.get("pitch", 0.0)); b_ = math.radians(P.get("yaw", 0.0)) * sg; piv = P.get("pivot", 0.11)
+        def tourne(V_):
+            dy = V_[:, 1] - piv; dz = V_[:, 2] - az; dx = V_[:, 0] - ax
+            y_ = piv + dy * math.cos(a_) - dz * math.sin(a_); z_ = dy * math.sin(a_) + dz * math.cos(a_)
+            return np.stack([ax + dx * math.cos(b_) + z_ * math.sin(b_), y_, az - dx * math.sin(b_) + z_ * math.cos(b_)], 1)
+        Vu = tourne(Vu); Vs = tourne(Vs); bas = min(Vu[:, 1].min(), Vs[:, 1].min())
+        if bas < 0.003: Vu[:, 1] += 0.003 - bas; Vs[:, 1] += 0.003 - bas; print("  chaussure %s : relevée de %.1f cm pour ne pas entrer dans le sol" % (side, 100 * (0.003 - bas)))
     # textures
     tex = P.get("tex", 512)
     up_img = paint_upper(style, tex, P, side); so_img = paint_sole(style, tex, P)
@@ -92,6 +107,17 @@ def build(h, side, bone, ankle, style, P, name="chaussure"):
     out = []
     h.add_piece(nm_u, Vu, Fu, Uu, h.wone(len(Vu), bone), name + "_dessus", smooth=True); out.append(nm_u)
     h.add_piece(nm_u + "_semelle", Vs, Fs, Us, h.wone(len(Vs), bone), name + "_semelle", smooth=True); out.append(nm_u + "_semelle")
+    if garde is not None:
+        Vg, Fg = garde; Ug = np.tile(np.array([0.55, 1 - 0.02], np.float32), (len(Fg), 4, 1))
+        h.add_piece(nm_u + "_garde", Vg, Fg[:, ::-1], Ug, h.wone(len(Vg), bone), name + "_dessus", smooth=True); out.append(nm_u + "_garde")
+    if P.get("cheville"):      # col chaussette : du bord de l'ouverture à la cheville. Sans lui la jambe flotte dans une ouverture deux fois plus large qu'elle
+        ra = P["cheville"]; K = 20; rings = []; i0 = int(np.argmin(np.abs(us - 0.20))); zc = az - 0.004
+        for y_, k_ in ((sole + Hc * 0.55, 1.0), (sole + Hc * 0.80, 0.82), (sole + Hc * 0.98, 0.45), (sole + Hc + 0.03, 0.0), (sole + Hc + 0.07, 0.0)):
+            rx = ra + (hw[i0] * 0.92 - ra) * k_; rz = ra * 1.15 + (0.062 - ra * 1.15) * k_
+            rings.append([(ax + rx * math.cos(th), y_, zc + 0.012 * k_ + rz * math.sin(th)) for th in np.linspace(0, 2 * np.pi, K, endpoint=False)])
+        Vc = np.array(rings).reshape(-1, 3); Fc = np.array([[i * K + k, i * K + (k + 1) % K, (i + 1) * K + (k + 1) % K, (i + 1) * K + k] for i in range(len(rings) - 1) for k in range(K)])
+        Uc = np.tile(np.array([0.22, 1 - 0.25], np.float32), (len(Fc), 4, 1))      # zone noire du col sur la texture de l'empeigne
+        h.add_piece(nm_u + "_col", Vc, Fc[:, ::-1], Uc, h.wone(len(Vc), bone), name + "_dessus", smooth=True); out.append(nm_u + "_col")
     return out
 
 
@@ -117,29 +143,28 @@ def paint_upper(style, T, P, side):
         def zone(m, col, tex=None):
             nonlocal img
             c_ = np.array(col, np.float32) * (tex if tex is not None else 1.0); img = np.where(m[..., None], c_, img)
-        # fenêtres de maille noire (côtés) et dessus de l'avant-pied autour des lacets
-        w1 = (u > 0.40) & (u < 0.60) & (up > 0.14 + 0.5 * (u - 0.40)) & (up < 0.62)
-        w2 = (u > 0.64) & (u < 0.86) & (up > 0.02) & (up < 0.40 - 0.4 * (u - 0.64))
-        vamp = (up > 0.80) & (u > 0.38) & (u < 0.84)
-        col_ = (up > 0.86) & (u < 0.33)
-        zone(w1 | w2 | vamp | col_, black * 1.5, knit)
-        # empiècements gris clair (daim) : talon haut et bout
-        zone((u > 0.86) & (up < 0.55) & (up > -0.2), grey)
-        zone((u > 0.18) & (u < 0.34) & (up > 0.45) & (up < 0.86), grey)
-        # virgule jaune-vert : du bas du talon vers le laçage, en courbe
-        cv = -0.08 + 1.55 * (u - 0.16) - 0.9 * (u - 0.16) ** 2
-        wv = 0.10 * (1 - sstep((u - 0.5) / 0.16)) + 0.03
-        zone((u > 0.15) & (u < 0.66) & (np.abs(up - cv) < wv), lime * (1 + 0.04 * n1[..., None]))
-        # contrefort translucide (facettes) au talon
+        # d'après la planche des baskets : maille noire sous des empiècements crème, deux virgules jaune-vert, contrefort translucide
+        w1 = (u > 0.30) & (u < 0.64) & (up > 0.06) & (up < 0.64)                       # maille du flanc
+        w2 = (u > 0.60) & (u < 0.86) & (up > 0.34)                                     # maille du dessus de l'avant-pied
+        gorge = (up > 0.80) & (u > 0.30) & (u < 0.74)                                  # sous les lacets
+        col_ = (up > 0.66) & (u < 0.30)                                                # col chaussette
+        zone(w1 | w2 | gorge | col_, black * 1.5, knit)
+        zone((up > 0.62) & (up < 0.80) & (u > 0.33) & (u < 0.76), cream)               # garants (bandes des œillets)
+        zone((u > 0.56) & (u < 0.86) & (up < 0.34 - 0.5 * (u - 0.56)) & (up > -0.2), cream)      # pare-pierres
+        zone((u > 0.84), cream * 1.02)                                                 # bout
+        # virgules jaune-vert : l'une descend du talon vers la semelle, l'autre remonte de la semelle aux garants
+        cA = 0.46 - 0.95 * np.clip(u - 0.16, 0, 1) ** 1.25; zone((u > 0.16) & (u < 0.60) & (np.abs(up - cA) < 0.085 * (1 - 0.5 * sstep((u - 0.4) / 0.2))), lime * (1 + 0.04 * n1[..., None]))
+        cB = 0.04 + 3.6 * (u - 0.50); zone((u > 0.50) & (u < 0.665) & (np.abs(up - cB) < 0.16) & (up < 0.64) & (up > 0.02), lime * (1 + 0.04 * n1[..., None]))
+        # contrefort translucide (facettes) au talon, tirant crème en haut
         fac = 0.80 + 0.2 * np.abs(np.sin(u * 70 + 3 * np.sin(t * 25)) * np.cos(t * 31))
-        zone((u < 0.16) & (up < 0.82) & (up > -0.3), heel * fac[..., None])
-        # languette noire et lacets
-        zone((up > 0.88) & (u > 0.30) & (u < 0.40), black * 1.3)
-        lace = (up > 0.9) & (u > 0.42) & (u < 0.78) & (np.sin(u * 2 * np.pi * 16) > 0.5)
-        zone(lace, black)
+        zone((u < 0.17) & (up < 0.56) & (up > -0.3), heel * fac[..., None])
+        zone((u < 0.12) & (up > 0.50) & (up < 0.72), cream)
+        # languette crème bordée de noir, lacets crème sur la maille
+        zone((up > 0.84) & (u > 0.24) & (u < 0.40), cream * 0.97)
+        zone((up > 0.80) & (u > 0.42) & (u < 0.74) & (np.sin(u * 2 * np.pi * 15) > 0.25), cream * 0.95)
         # coutures : bords des empiècements assombris
         e_ = np.zeros(u.shape, bool)
-        for m in (w1, w2, vamp, (u > 0.86) & (up < 0.55) & (up > -0.2), (u < 0.16) & (up < 0.82) & (up > -0.3)):
+        for m in (w1, w2, gorge, (u > 0.84), (u < 0.17) & (up < 0.56) & (up > -0.3), (up > 0.62) & (up < 0.80) & (u > 0.33) & (u < 0.76)):
             e_ |= m ^ ndi.binary_erosion(m, iterations=2)
         img = np.where(e_[..., None], img * 0.55, img)
     elif style == "boot":
@@ -158,9 +183,16 @@ def paint_upper(style, T, P, side):
     else:      # pointue : ivoire sculpté, rainures longitudinales
         ivory = np.array(P.get("ivory", [0.84, 0.77, 0.64]))
         img[:] = ivory * (1 + 0.04 * n1[..., None])
-        groove = np.abs(np.sin(t * 2 * np.pi * 6 + 0.6 * np.sin(u * 8))) < 0.08
-        img = np.where((groove & (u < 0.85))[..., None], img * 0.72, img)
-        img = img * (0.88 + 0.12 * sstep((up + 0.2) / 0.8))[..., None]
+        groove = np.abs(np.sin(t * 2 * np.pi * 6 + 0.6 * np.sin(u * 8))) < 0.05
+        img = np.where((groove & (u < 0.85))[..., None], img * 0.86, img)
+        # soleret : lames en chevron sur le cou-de-pied (pointe vers l'avant sur le dessus), arête centrale claire, col ourlé
+        for u0 in (0.34, 0.50, 0.66, 0.80):
+            ligne = u0 + 0.13 * np.clip(up, -0.2, 1.0); d_ = u - ligne
+            img = np.where(((d_ > 0) & (d_ < 0.012) & (up > -0.3))[..., None], img * 0.50, img)           # ombre sous la lame
+            img = np.where(((d_ < 0) & (d_ > -0.02) & (up > -0.3))[..., None], img * 1.10, img)          # bord éclairé de la lame
+        img = np.where(((up > 0.93) & (u > 0.36))[..., None], img * 1.12, img)
+        img = np.where(((np.abs(up - 0.80) < 0.03) & (u < 0.30))[..., None], img * 0.62, img)
+        img = img * (0.86 + 0.14 * sstep((up + 0.2) / 0.8))[..., None]
     return img
 
 
@@ -175,6 +207,8 @@ def paint_sole(style, T, P):
         img = np.where((up < -0.35)[..., None], out, img)      # semelle d'usure sombre en bas et dessous
         img = np.where(((u > 0.36) & (u < 0.62) & (up > -0.3) & (up < 0.3))[..., None], lime, img)      # cambrure jaune-vert
         pl = (u > 0.05) & (u < 0.2) & (np.abs(up - 0.1) < 0.1)
+        img = np.where(((u < 0.14) & (up > -0.3) & (up < 0.02))[..., None], lime * 0.95, img)      # bas du talon jaune-vert (vue de dos de la planche)
+        img = np.where(((np.abs(up - 0.42) < 0.025) & (u > 0.2) & (u < 0.9))[..., None], mid * 0.82, img)      # second étage de la semelle
         img = np.where(pl[..., None], np.array([0.62, 0.38, 1.0]), img)      # bulle violette du talon
     elif style == "boot":
         img[:] = np.array([0.13, 0.11, 0.10]) * (1 + 0.06 * n1[..., None])

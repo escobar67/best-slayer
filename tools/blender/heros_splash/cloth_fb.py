@@ -56,12 +56,12 @@ def velvet_cape(path, W=1024, H=1536, seed=2):
     img.save(path)
 
 
-def velvet_cape2(path, W=1024, H=1536, seed=2, band=44, hem=56):
+def velvet_cape2(path, W=1024, H=1536, seed=2, band=44, hem=56, eclat=1.0, plis=0.28, galons_dos=()):
     """Velours rouge (plis, damassé ton sur ton), galons sombres bordés d'or avec rinceau de feuilles sur les bords avant et l'ourlet."""
     rng = np.random.default_rng(seed); v = np.linspace(0, 1, H)[:, None]; u = np.linspace(0, 1, W)[None, :]
     folds = fbm(rng, (H, W), [(140, 9), (70, 5), (220, 20)], [1, 0.5, 0.8]); nap = fbm(rng, (H, W), [(1.2, 1.2), (4, 2)], [1, 0.5])
-    base = np.array([0.32, 0.035, 0.045]); deep = np.array([0.14, 0.012, 0.02]); hi = np.array([0.46, 0.075, 0.075])
-    t = np.clip(0.5 + 0.28 * folds, 0, 1)[..., None]; col = deep + (base - deep) * np.clip(t * 1.6, 0, 1) + (hi - base) * np.clip(t * 2 - 1.1, 0, 1)
+    base = np.array([0.32, 0.035, 0.045]) * eclat; deep = np.array([0.14, 0.012, 0.02]) * eclat; hi = np.array([0.46, 0.075, 0.075]) * eclat
+    t = np.clip(0.5 + plis * folds, 0, 1)[..., None]; col = deep + (base - deep) * np.clip(t * 1.6, 0, 1) + (hi - base) * np.clip(t * 2 - 1.1, 0, 1)
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     dam = np.sin(xx / 22.0 + 2.2 * np.sin(yy / 31.0)) * np.sin(yy / 26.0 + 1.8 * np.sin(xx / 19.0))
     col = col * (1 + 0.05 * nap[..., None] - 0.07 * (dam > 0.55)[..., None])
@@ -81,5 +81,7 @@ def velvet_cape2(path, W=1024, H=1536, seed=2, band=44, hem=56):
             for k, xv in enumerate(range(6, W, period // 2)):
                 s_ = 1 if k % 2 else -1; yv = cy + w * amp * math.sin(xv / period * 2 * math.pi)
                 dr.polygon([(xv, yv), (xv - 6, yv + s_ * 9), (xv + 1, yv + s_ * 14), (xv + 5, yv + s_ * 6)], fill=gold)
-    vine(0, band); vine(W - band, W); vine(H - hem, H - 2, vertical=False)
+    vine(0, band); vine(W - band, W)
+    for u_ in galons_dos: vine(int(u_ * W) - band // 3, int(u_ * W) + band // 3, period=40)      # galons des bords du manteau, vus de dos
+    vine(H - hem, H - 2, vertical=False)
     img = img.filter(ImageFilter.GaussianBlur(0.6)); img.save(path)

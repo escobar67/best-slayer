@@ -30,36 +30,38 @@ for _g, _s in (("Left", 1.0), ("Right", -1.0)): _jb.update({_g + "UpLeg": (_s * 
 # avant-bras qui suit en partie la main (la paume tournée vers le ciel ne vrille plus la peau), poignet prolongé dans la main.
 h.build_body_mh(cibles={"caucasian-female-young": 1.0, "universal-female-young-maxmuscle-minweight": 1.3, "universal-female-young-maxmuscle-averageweight": 0.5},
                 articulations=_jb, jambes_sur=("Robe1", "Robe2"), bornes_tronc=(1.0, 1.3), k_tronc=1.0, bornes_jambes=(0.9, 1.5),
-                reperes=dict(bras=dict(L=(376, 452, 518), R=(246, 170, 104))), deroule=0.35, torsion=0.45, poignet=0.8, relief_bras=0.12, bras_dessin=True, fondu_main="peau")
+                reperes=dict(bras=dict(L=(376, 452, 518), R=(246, 170, 104))), deroule=0.35, torsion=0.45, poignet=0.8, relief_bras=0.12, bras_dessin=True, fondu_main="peau",
+                teinte_jambes=dict(haut=skin * 0.40, bas=[0.66, 0.58, 0.47], genou=0.56))      # jambes cachées par la robe sur le dessin : peau dans l'ombre, ivoire sous le genou (jambières, bottines)
 if os.environ.get("BS_CORPS_SEUL"): h.write_manifest(); sys.exit(0)
 h.make_head()
 h.make_hands({1:(3,5,4), 2:(2,4,3), 3:(2,4,3), 4:(3,5,4), 5:(4,6,5)}, tiles={"main": "peau"}, hs=1.0)
-# ---- épines : deux cornes noires recourbées derrière l'épaule droite, avec barbillons
+# ---- épines : deux cornes noires articulées derrière l'épaule droite (segments droits, nœuds aux coudes, comme sur la planche)
 V = []; F = []
-def horn(root, ctrl, tip, r0, sides=10, segs=18, barbs=()):
-    def bez(s): return (1 - s) ** 2 * root + 2 * s * (1 - s) * ctrl + s * s * tip
-    base = len(V)
-    for i in range(segs + 1):
-        s = i / segs; p = bez(s); d = bez(min(1, s + 1e-3)) - bez(max(0, s - 1e-3)); d /= np.linalg.norm(d)
-        a = np.cross(d, [0, 0, 1.0]); a /= np.linalg.norm(a); b = np.cross(d, a); r = r0 * (1 - s) ** 0.85 + 0.0015
-        for k in range(sides): th = 2 * math.pi * k / sides; V.append(p + r * (math.cos(th) * a + math.sin(th) * b))
-    for i in range(segs):
+def corne(pts, rayons, sides=6, noeud=1.35):
+    """Corne faite de segments droits : pts = polyligne, rayons = rayon à chaque point. Un renflement à chaque coude."""
+    pts = [np.asarray(q, float) for q in pts]; an = []
+    for i in range(len(pts) - 1):
+        a_, b_ = pts[i], pts[i + 1]; ra, rb = rayons[i], rayons[i + 1]
+        for s_, k_ in ((0.0, noeud if i else 1.15), (0.10, 1.0), (0.90, 1.0)): an.append((a_ + (b_ - a_) * s_, (ra + (rb - ra) * s_) * k_))
+    an.append((pts[-1], 0.002))
+    base = len(V); ref = np.array([0.3, 0.0, 1.0])
+    for i, (q, r) in enumerate(an):
+        d = an[min(i + 1, len(an) - 1)][0] - an[max(i - 1, 0)][0]; d /= np.linalg.norm(d)
+        u = np.cross(d, ref); u /= np.linalg.norm(u); w = np.cross(d, u)
+        for k in range(sides): th = 2 * math.pi * (k + 0.5 * (i % 2 == 0 and 0)) / sides; V.append(q + r * (math.cos(th) * u + math.sin(th) * w))
+    for i in range(len(an) - 1):
         for k in range(sides): F.append([base + i * sides + k, base + i * sides + (k + 1) % sides, base + (i + 1) * sides + (k + 1) % sides, base + (i + 1) * sides + k])
-    top = len(V); V.append(tip + (tip - ctrl) / np.linalg.norm(tip - ctrl) * 0.004)
-    for k in range(sides): F.append([base + segs * sides + k, base + segs * sides + (k + 1) % sides, top, -1])
-    for s, out in barbs:
-        p = bez(s); d = bez(s + 0.01) - p; d /= np.linalg.norm(d); o = np.array(out, float); o /= np.linalg.norm(o)
-        horn(p, p + o * 0.02 + d * 0.01, p + o * 0.045 + d * 0.03, r0 * (1 - s) * 0.45, sides=6, segs=5)
 X, Y = h.X, h.Y
 _allP = np.concatenate([p["P"].reshape(-1, 3) for p in h.parts if p["name"] in ("torse", "bras_d")]); _cz = h.parts[0]["C"][:, 2].mean()
 def anchor(px, inset=0.012):      # racine posée sur le dessus de l'épaule, côté dos (fixée à la tenue, pas en l'air)
     sel = (np.abs(_allP[:, 0] - X(px)) < 0.012) & (_allP[:, 2] < _cz - 0.01); q = _allP[sel][np.argmax(_allP[sel][:, 1])]
-    return q + np.array([0, -inset, inset])
-r1 = anchor(244); r2 = anchor(262); print("épines : racines", np.round(r1, 3), np.round(r2, 3))
-horn(r1, r1 + np.array([X(205) - X(242), Y(80) - Y(128), -0.035]), r1 + np.array([X(216) - X(242), Y(12) - Y(128), -0.015]), 0.026, barbs=[(0.38, [-1, 0.3, -0.4]), (0.62, [-1, 0.5, 0.2])])
-horn(r2, r2 + np.array([X(232) - X(258), Y(82) - Y(124), -0.03]), r2 + np.array([X(243) - X(258), Y(26) - Y(124), -0.01]), 0.022, barbs=[(0.45, [1, 0.3, -0.5])])
+    return q + np.array([0, -inset - 0.02, inset])
+r1 = anchor(246); r2 = anchor(262); print("épines : racines", np.round(r1, 3), np.round(r2, 3))
+# points relevés sur la planche (vue bras baissés) : écart à l'axe (m), hauteur (m)
+corne([r1, [-0.29, 1.765, r1[2] - 0.035], [-0.295, 1.86, r1[2] - 0.045], [-0.31, 1.955, r1[2] - 0.04]], [0.026, 0.019, 0.014, 0.005])
+corne([r2, [-0.21, 1.796, r2[2] - 0.03], [-0.19, 1.884, r2[2] - 0.04], [-0.237, 2.019, r2[2] - 0.03]], [0.026, 0.019, 0.014, 0.005])
 V = np.array(V); F = np.array(F)
-h.add_piece("epines", V, F, np.zeros((len(F), 4, 2), np.float32), h.wone(len(V), "Spine2"), "noir", smooth=True, extra=dict(attache="Spine2", objet="Epines"))
+h.add_piece("epines", V, F, np.zeros((len(F), 4, 2), np.float32), h.wone(len(V), "Spine2"), "noir", smooth=False, extra=dict(attache="Spine2", objet="Epines"))
 # ---- cape : velours rouge simulé, ouverte devant (le buste drapé reste visible), fente qui découvre les jambières
 tor = h.parts[0]
 def ring_ab(y):
@@ -68,22 +70,30 @@ def ring_ab(y):
 fgw = {}
 for y in range(170, 656, 2):
     xs = np.where(h.fg[y, 40:600])[0] + 40; fgw[y] = ((xs[-1] - xs[0]) / 2 * h.S) if len(xs) else 0.2
-gy = [140, 220, 300, 400, 500, 660]; gv = [150, 140, 42, 70, 60, 34]
+# Silhouette relevée sur la planche (demi-largeur par hauteur, px de planche -> m). Devant, les pans tombent droit ; le dos
+# s'évase davantage et porte la traîne. Avant : la cape suivait un cône, 20 à 35 % trop large en bas, pans avant projetés vers l'avant.
+CY = [170, 200, 260, 300, 340, 400, 460, 520, 580, 620, 640, 655, 662]
+CA = [0.20, 0.25, 0.270, 0.280, 0.295, 0.320, 0.360, 0.405, 0.460, 0.520, 0.585, 0.655, 0.69]
+CBD = [0.13, 0.15, 0.19, 0.22, 0.24, 0.27, 0.31, 0.36, 0.42, 0.49, 0.56, 0.63, 0.67]
+CBF = [0.11, 0.12, 0.13, 0.14, 0.15, 0.17, 0.19, 0.22, 0.25, 0.29, 0.33, 0.37, 0.39]
+gy = [140, 200, 290, 330, 400, 500, 660]; gv = [150, 124, 100, 46, 56, 52, 38]
 rng = np.random.default_rng(4); folds_ph = rng.uniform(0, 6.28, 4)
-def fgw_at(y): return fgw[min(fgw, key=lambda q: abs(q - y))]
 def cape_pt(t, c):
-    """Cape sans simulation : plis qui se creusent vers le bas, bords avant en cascade, traîne posée au sol dans le dos."""
+    """Cape sans simulation : plis qui se creusent vers le bas, bords avant plaqués au buste puis tombant droit, traîne dans le dos."""
     g0 = math.radians(150); phi0 = math.pi / 2 + g0 / 2 + (2 * math.pi - g0) * c; back = max(0.0, -math.sin(phi0))
     ypin = 170 - 34 * back ** 1.5
-    yend = 662 + 70 * back ** 2.2                       # traîne : plus longue dans le dos
+    yend = 662 + 60 * back ** 2.2                       # traîne : plus longue dans le dos
     y = ypin + (yend - ypin) * t; yc = min(y, 658)
     g = math.radians(np.interp(yc, gy, gv)); phi = math.pi / 2 + g / 2 + (2 * math.pi - g) * c
-    cx, cz, a, b = ring_ab(min(yc, 296)); a += 0.02; b += 0.024
-    if yc > 205:
-        k = min(1.0, (yc - 205) / 70); a = a + (max(a, fgw_at(yc) * 1.02) - a) * k; b = max(b, b + (0.80 * a - b) * k)
-    A1 = 0.10 * sstep((yc - 230) / 320); A2 = 0.035 * sstep((yc - 200) / 220)
-    edge = max(0.0, 1 - min(c, 1 - c) / 0.07) * sstep((yc - 190) / 120)
-    f = 1 + A1 * math.sin(phi * 7 + folds_ph[0]) + A2 * math.sin(phi * 15 + folds_ph[1]) + 0.10 * edge * math.sin(h.Y(yc) * 38 + folds_ph[2])
+    cx, cz, at_, bt_ = ring_ab(min(yc, 296))
+    a = max(float(np.interp(yc, CY, CA)), at_ + 0.015) / 1.06
+    b = float(np.interp(yc, CY, CBD if math.sin(phi) < 0 else CBF)); b = max(b, bt_ + 0.02)
+    # bords avant plaqués au buste jusqu'à la hanche : on ne voit plus l'intérieur de la cape à côté du torse
+    e_ = (1 - sstep(min(c, 1 - c) / 0.16)) * (1 - sstep((yc - 285) / 50))
+    a = a + (at_ + 0.012 - a) * e_; b = b + (bt_ + 0.016 - b) * e_
+    A1 = 0.07 * sstep((yc - 230) / 320); A2 = 0.03 * sstep((yc - 200) / 220)
+    edge = max(0.0, 1 - min(c, 1 - c) / 0.07) * sstep((yc - 300) / 120)
+    f = 1 + A1 * math.sin(phi * 7 + folds_ph[0]) + A2 * math.sin(phi * 15 + folds_ph[1]) + 0.045 * edge * math.sin(h.Y(yc) * 30 + folds_ph[2])
     p = np.array([cx + a * f * math.cos(phi), h.Y(y), cz + b * f * math.sin(phi)])
     if p[1] < 0.006:                                    # au sol : le tissu se couche et s'étale vers l'extérieur
         ex = 0.006 - p[1]; d = np.array([p[0] - cx, 0, p[2] - cz]); d /= np.linalg.norm(d) + 1e-9; p = p + d * ex * 0.9; p[1] = 0.006 + 0.004 * math.sin(phi * 9 + folds_ph[3]) * min(1, ex / 0.05)
@@ -97,7 +107,7 @@ UVg = np.array([[cc / CW, 1 - r / RW] for r in range(RW + 1) for cc in range(CW 
 Wc = height_weights(h, [("Spine2", JY["Spine2"]), ("Spine", JY["Spine"]), ("Hips", JY["Hips"]), ("Robe1", JY["Robe1"]), ("Robe2", JY["Robe2"]), ("Robe2", 0.0)])(Vc)
 h.add_piece("cape", Vc, Fc, UVg[Fc], Wc, "cape", smooth=True)
 from cloth_fb import velvet_cape2
-velvet_cape2(h.out + "/cape.png")
+velvet_cape2(h.out + "/cape.png", eclat=1.3, plis=0.2, galons_dos=(0.36, 0.64))
 h.collar(140, 107, (0.080, 0.072), (0.076, 0.066), (0, 9), [0.80, 0.72, 0.60], piping=[0.62, 0.52, 0.40], thick=0.008, zoff=0.02, flare=0.010, noise=0.015, proj=True)
 import plates_fb
 pk = plates_fb.PlateKit(h)
@@ -107,7 +117,8 @@ pk.plate("jambiere_d", "jambe_d", [[232,402],[304,402],[304,656],[232,656]], rul
 pk.plate("jambiere_g", "jambe_g", [[316,402],[394,402],[394,656],[316,656]], rule=G_, gap=0.006, thick=0.012, bevel=0.012, close=6, os="Robe2")
 plaques = pk.bake()
 import shoe_fb
-PB = dict(len=0.28, heel_back=0.05, width=0.09, sole=0.012, collar=0.15, spring=0.016, ivory=[0.76, 0.68, 0.56], sole_w=1.04)
+PB = dict(len=0.30, heel_back=0.055, width=0.108, sole=0.014, collar=0.17, spring=0.016, ivory=[0.74, 0.66, 0.54], sole_w=1.04,
+          pitch=34, yaw=8, pivot=0.115, garde=(0.046, 0.066, 0.20, 0.105))      # elle flotte : pieds pendants, pointe vers le sol, comme sur la planche      # solerets : pointus, plus larges que le pied nu, col haut qui rejoint la jambière
 for sd, nm in (("r", "jambe_d"), ("l", "jambe_g")):
     leg = [p for p in h.parts if p["name"] == nm][0]; c0 = leg["C"][-1]
     shoe_fb.build(h, sd, "Robe2", (c0[0], c0[2] + 0.004), "pointed", PB, name="bottine")

@@ -11,6 +11,23 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 soir (Claude, conversation héros 3D, branche `claude/2026-11-23-demain-severe-finitions`) : **retouches de
+  Demain-9 et Sévère d'après le retour point par point de Juan David**. **Demain-9** : jambes relevées sur la planche
+  agrandie (cuisse pleine, genou serré, mollet, cheville de 5 cm ; elles étaient 10 à 25 % trop fines sous le genou),
+  baskets refaites d'après `design/art/concepts/wpn_demain_9_sneakers_v1.png` avec un col chaussette qui raccorde la
+  cheville, bras de la manche ramené à 11 cm (section ronde, il faisait 13 à 15 cm et l'avant-bras 8,5), gant noir long
+  qui suit l'avant-bras, main plus grande, cheveux bruns en mèches balayées au lieu de la coupe au bol.
+  **Sévère** : cape à la silhouette de la planche (elle était 20 à 35 % trop large en bas, pans avant projetés vers
+  l'avant), galons dans le dos, cornes articulées et plus épaisses, jambes teintées peau puis ivoire (la projection y
+  peignait le rouge de la cape), pieds pendants pointe vers le sol avec garde de cheville.
+  Outil : `corps_mh.py` (`bras_rond`, `bras_plafond`, `bras_max`, `gants`, `teinte_jambes`), `shoe_fb.py` (`cheville`,
+  `garde`, `pitch`, `yaw`), `cloth_fb.velvet_cape2` (`eclat`, `plis`, `galons_dos`), `controle_articulations.py` (les pièces
+  attachées à un os, comme les cornes, manquaient sur les planches de contrôle alors qu'elles étaient dans le jeu).
+  Vérifié : suite complète lancée seule 1913 / 1913, planches comparées et captures en jeu
+  `production/qa/evidence/heros-{demain_9,severe}-*-2026-11-23.*`. **Reste** : cheveux de Demain-9 encore plus bouclés
+  que la planche ; lames de tibia opaques sur les planches de contrôle (translucides en jeu) ; chaussures de Sévère
+  relevées de 11 cm dans la jambière pour ne pas entrer dans le sol ; Brèche trapu, Fantassin non refait. Commits : locaux
+  tant que Juan David n'a pas répondu « commit ».
 - 2026-11-23 (Claude, conversation héros 3D, même branche `claude/2026-11-22-corps-heros`) : **silhouette de Demain-9 et
   bras de Sévère repris** (« proportions difformes », « on dirait du caoutchouc » : le corps du 22 n'avait pas été comparé
   à la planche). **Demain-9** : squelette remis aux proportions du dessin (`os` : bassin 9 cm plus haut, axe du personnage
