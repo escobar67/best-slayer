@@ -219,3 +219,17 @@ func test_level_up_after_the_end_opens_no_offer() -> void:
 	assert_bool(bool(offers.get("_open"))).is_false()
 	assert_int(int(offers.call("pending_count"))).is_equal(0)
 	assert_bool(get_tree().paused).is_false()
+
+
+## Style d'interface nouveau (2026-11-23) : la légende « Éliminations » disparaît avec le reste du HUD sous le bilan.
+func test_end_screen_hides_kills_caption() -> void:
+	# Arrange
+	var caption := hud.get_node_or_null("KillsCaption") as CanvasItem
+	if caption == null:   # style classique : pas de légende séparée
+		return
+	assert_bool(caption.visible).is_true()
+	# Act
+	(wm.get("server") as Node).call("win")
+	await get_tree().process_frame
+	# Assert
+	assert_bool(caption.visible).is_false()

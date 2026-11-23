@@ -237,7 +237,7 @@ func test_guest_hud_follows_the_host_wave_and_kills() -> void:
 	# Act : vague 3 sur 8, 17 éliminations, combat
 	await _send([[EventBatch.E_STATUS, tick + PERIOD, 1, 3, 8, 17, 0, -1, 0, 0]])
 	# Assert
-	assert_str((hud.get("kills_label") as Label).text).is_equal(HudModel.kills_text(17))
+	assert_str((hud.get("kills_label") as Label).text).is_equal(hud.call("kills_display", 17))
 	assert_str((hud.get("wave_label") as Label).text).is_equal(HudModel.wave_text(3, 8))
 	assert_int(int(arena.get_node("MatchServer").get("kills"))).is_equal(17)
 	assert_array(catcher.errors).is_empty()
