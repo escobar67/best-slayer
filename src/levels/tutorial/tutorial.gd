@@ -2,10 +2,11 @@ extends "res://src/levels/hub/hub.gd"
 ## Tutoriel (GDD Tutoriel & accessibilité ; tâche de nuit du 2026-11-15) : l'atelier du hub (même monde, même héros,
 ## aucun dégât subi, ultime rechargé) transformé en terrain d'entraînement.
 ##   - plusieurs mannequins pour frapper et tester les combos (`training_dummy.gd`) ;
-##   - panneau de touches (suit le remappage) et checklist commune à tous les héros (`tutorial_model.gd`) ;
+##   - checklist commune à tous les héros (`tutorial_model.gd`), montrée une consigne à la fois avec sa touche,
+##     sur une petite plaque en haut à gauche ; bandeau de touches sur une ligne en bas (suit le remappage) ;
 ##   - Vestiaire : changer de héros recharge la scène, donc repart d'une checklist vide ;
 ##   - Enclume : explication simple de la forge ;
-##   - « Échap : menu » en haut à gauche ; Échap ouvre le menu de pause en mode tutoriel (Reprendre, Retour à
+##   - « Échap : menu » sous la plaque ; Échap ouvre le menu de pause en mode tutoriel (Reprendre, Retour à
 ##     l'accueil avec confirmation, Options ; pas d'abandon).
 ## Données : `assets/data/tutorial.json`. Captures : `tools/qa/capture_accueil_tutoriel.gd`.
 
@@ -13,6 +14,9 @@ const TutorialModel := preload("res://src/levels/tutorial/tutorial_model.gd")
 const PauseMenu := preload("res://src/ui/pause_menu.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const TUTORIAL_SCENE := "res://src/levels/tutorial/tutorial.tscn"
+## Marge du bandeau de touches sous l'écran, et durée d'affichage d'une action qui vient d'être réussie.
+const KEYS_MARGIN := 14.0
+const DONE_FLASH := 1.2
 
 var model: TutorialModel
 var pause_menu: CanvasLayer
@@ -20,7 +24,11 @@ var dummies: Array[Node3D] = []
 var _config: Dictionary
 var _checklist_title: Label
 var _checklist_lines: Label
-var _keys_box: GridContainer
+var _goal_key: Label
+var _where: Label
+var _pips: Pips
+var _keys_box: HBoxContainer
+var _flash: Tween
 var _done_banner: Label
 var _last_pos := Vector3.INF
 
@@ -54,62 +62,79 @@ func _build_ui() -> void:
 	_ui.process_mode = Node.PROCESS_MODE_ALWAYS
 	_ui.layer = 15
 	add_child(_ui)
-	# Haut gauche : indication permanente, puis la checklist
+	# Haut gauche : une petite plaque, la consigne en cours avec sa touche (pas la liste entière : l'écran
+	# reste dégagé pour regarder le héros et les mannequins). Dessous, le rappel permanent du menu.
 	var left := VBoxContainer.new()
 	left.name = "TutorialLeft"
 	left.position = Vector2(20, 14)
-	left.add_theme_constant_override("separation", 10)
+	left.add_theme_constant_override("separation", 9)
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(left)
-	var menu_hint := _plate_label(tr("tuto.menu_hint"), 22, UiTheme.GOLD)
-	menu_hint.name = "MenuHint"
-	menu_hint.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # plaque à la taille du texte, pas de la checklist
-	left.add_child(menu_hint)
 	var card := PanelContainer.new()
+	card.name = "GoalCard"
 	card.theme_type_variation = &"PlatePanel"
+	card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left.add_child(card)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
+	box.add_theme_constant_override("separation", 2)
 	card.add_child(box)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	box.add_child(head)
 	_checklist_title = Label.new()
-	_checklist_title.add_theme_font_override("font", UiTheme.title_font())
-	_checklist_title.add_theme_font_size_override("font_size", 30)
-	box.add_child(_checklist_title)
+	_checklist_title.theme_type_variation = &"TechLabel"
+	_checklist_title.add_theme_font_size_override("font_size", 13)
+	_checklist_title.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+	_checklist_title.uppercase = true
+	head.add_child(_checklist_title)
+	_pips = Pips.new()
+	_pips.name = "Pips"
+	_pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(_pips)
+	var goal_row := HBoxContainer.new()
+	goal_row.add_theme_constant_override("separation", 14)
+	box.add_child(goal_row)
 	_checklist_lines = Label.new()
 	_checklist_lines.name = "Checklist"
 	_checklist_lines.add_theme_font_size_override("font_size", 19)
-	_checklist_lines.add_theme_constant_override("line_spacing", 4)
-	box.add_child(_checklist_lines)
-	var where := Label.new()
-	where.text = tr("tuto.where")
-	where.add_theme_font_size_override("font_size", 16)
-	where.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
-	box.add_child(where)
-	# Droite : panneau de touches
+	goal_row.add_child(_checklist_lines)
+	_goal_key = Label.new()
+	_goal_key.name = "GoalKey"
+	_goal_key.theme_type_variation = &"TechLabel"
+	_goal_key.add_theme_font_size_override("font_size", 16)
+	_goal_key.add_theme_color_override("font_color", UiTheme.ACCENT)
+	_goal_key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	goal_row.add_child(_goal_key)
+	_where = Label.new()
+	_where.name = "Where"
+	_where.text = tr("tuto.where")
+	_where.add_theme_font_size_override("font_size", 13)
+	_where.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+	_where.hide()   # montré une fois l'entraînement réussi : « et maintenant ? »
+	box.add_child(_where)
+	var menu_hint := MarginContainer.new()
+	menu_hint.name = "MenuHint"
+	menu_hint.add_theme_constant_override("margin_left", 8)
+	menu_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(menu_hint)
+	menu_hint.add_child(_small_label(tr("tuto.menu_hint"), Color(UiTheme.TEXT, 0.85)))
+	# Bas : les touches sur une seule ligne discrète
+	var keys_row := CenterContainer.new()   # centre le bandeau quelle que soit sa largeur (remappage, langue)
+	keys_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(keys_row)
+	keys_row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	keys_row.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	keys_row.offset_bottom = -KEYS_MARGIN
+	keys_row.offset_top = -KEYS_MARGIN
 	var keys_card := PanelContainer.new()
 	keys_card.name = "KeysPanel"
-	keys_card.theme_type_variation = &"PlatePanel"
+	keys_card.add_theme_stylebox_override("panel", _strip_style())
 	keys_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ui.add_child(keys_card)
-	keys_card.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	keys_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	keys_card.offset_left = -20.0
-	keys_card.offset_right = -20.0
-	keys_card.offset_top = 14.0
-	var keys_box := VBoxContainer.new()
-	keys_box.add_theme_constant_override("separation", 6)
-	keys_card.add_child(keys_box)
-	var keys_title := Label.new()
-	keys_title.text = tr("tuto.keys_title")
-	keys_title.add_theme_font_override("font", UiTheme.title_font())
-	keys_title.add_theme_font_size_override("font_size", 30)
-	keys_box.add_child(keys_title)
-	_keys_box = GridContainer.new()
-	_keys_box.columns = 2
-	_keys_box.add_theme_constant_override("h_separation", 18)
-	_keys_box.add_theme_constant_override("v_separation", 4)
-	keys_box.add_child(_keys_box)
+	keys_row.add_child(keys_card)
+	_keys_box = HBoxContainer.new()
+	_keys_box.add_theme_constant_override("separation", 22)
+	keys_card.add_child(_keys_box)
 	# Bas : bandeau des combos (comme au hub) et bandeau de fin de checklist
 	_combo_cue = Label.new()
 	_combo_cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -128,7 +153,7 @@ func _build_ui() -> void:
 	_done_banner = Label.new()
 	_done_banner.name = "DoneBanner"
 	_done_banner.theme_type_variation = &"TitleLabel"
-	_done_banner.add_theme_font_size_override("font_size", 64)
+	_done_banner.add_theme_font_size_override("font_size", 44)
 	_done_banner.add_theme_color_override("font_color", UiTheme.GOLD)
 	_done_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_done_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -164,17 +189,25 @@ func _make_forge_panel() -> Control:
 	return _make_text_panel(tr("tuto.forge_title"), lines)
 
 
-func _plate_label(text: String, size: int, color: Color) -> PanelContainer:
-	var plate := PanelContainer.new()
-	plate.theme_type_variation = &"PlatePanel"
-	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+func _small_label(text: String, color: Color) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.theme_type_variation = &"TechLabel"
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", 13)
 	l.add_theme_color_override("font_color", color)
-	plate.add_child(l)
-	return plate
+	return l
+
+
+## Fond du bandeau de touches : sombre et translucide, sans cadre, pour rester lisible sur un sol clair.
+func _strip_style() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(UiTheme.INK, 0.6)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	return sb
 
 
 func _refresh_keys() -> void:
@@ -188,28 +221,60 @@ func _refresh_keys() -> void:
 	var rows := TutorialModel.key_rows(_config, func(k: String) -> String: return tr(k),
 			func(action: String) -> String: return Settings.binding_label(action, "kb"))
 	for row in rows:
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", 7)
+		_keys_box.add_child(pair)
+		var keys := _small_label(row[1], UiTheme.ACCENT)
+		keys.add_theme_font_size_override("font_size", 14)
+		pair.add_child(keys)
 		var label := Label.new()
 		label.text = row[0]
-		label.add_theme_font_size_override("font_size", 18)
-		_keys_box.add_child(label)
-		var keys := Label.new()
-		keys.text = row[1]
-		keys.theme_type_variation = &"TechLabel"
-		keys.add_theme_font_size_override("font_size", 18)
-		keys.add_theme_color_override("font_color", UiTheme.ACCENT)
-		_keys_box.add_child(keys)
+		label.add_theme_font_size_override("font_size", 14)
+		label.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+		pair.add_child(label)
+	if _checklist_lines != null:
+		_refresh_checklist()   # la touche de la consigne suit aussi le remappage
 
 
-func _refresh_checklist() -> void:
+## Plaque de consigne : progression, puis l'action en cours et sa touche. `just_done` : action qui vient d'être
+## réussie, montrée cochée en or pendant `DONE_FLASH` avant de passer à la suivante.
+func _refresh_checklist(just_done := "") -> void:
 	var hero := str(_hero_data().get("name", player.get("hero_id")))
 	_checklist_title.text = tr("tuto.checklist_title") % [hero, model.done_count(), model.total()]
-	_checklist_lines.text = "\n".join(model.lines(func(k: String) -> String: return tr(k)))
+	_pips.total = model.total()
+	_pips.done = model.done_count()
+	_pips.update_minimum_size()
+	_pips.queue_redraw()
+	if _flash != null:
+		_flash.kill()
+		_flash = null
+	var translate := func(k: String) -> String: return tr(k)
+	var shown := model.goal(just_done)
+	if not shown.is_empty():
+		_checklist_lines.text = model.line(shown, translate)
+		_checklist_lines.add_theme_color_override("font_color", UiTheme.GOLD)
+		_goal_key.hide()
+		_flash = create_tween()
+		_flash.tween_interval(DONE_FLASH)
+		_flash.tween_callback(_refresh_checklist)
+		return
+	_checklist_lines.remove_theme_color_override("font_color")
+	var goal := model.current()
+	_where.visible = goal.is_empty()
+	_goal_key.visible = not goal.is_empty()
+	if goal.is_empty():
+		_checklist_lines.text = "✓  " + tr("tuto.done")
+		_checklist_lines.add_theme_color_override("font_color", UiTheme.GOLD)
+		return
+	_checklist_lines.text = model.line(goal, translate)
+	_goal_key.text = TutorialModel.goal_keys(goal, func(action: String) -> String:
+		return Settings.binding_label(action, "kb"))
 
 
 func _record(event: String, amount := 1.0) -> void:
 	if not model.record(event, amount):
 		return
-	_refresh_checklist()
+	_refresh_checklist(model.last_done)
 	if model.is_complete():
 		_done_banner.text = tr("tuto.done")
 		_done_banner.show()
@@ -245,3 +310,29 @@ func _on_cancel() -> bool:
 		return false
 	_close_panel()
 	return true
+
+
+## Progression de la checklist : un losange par action, plein et doré une fois réussie.
+class Pips extends Control:
+	const STEP := 13.0
+	const HALF := 4.0
+	var total := 0
+	var done := 0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _get_minimum_size() -> Vector2:
+		return Vector2(maxf(total, 1) * STEP, HALF * 2.0 + 2.0)
+
+	func _draw() -> void:
+		var y := size.y * 0.5
+		for i in total:
+			var c := Vector2(STEP * (i + 0.5), y)
+			var pts := PackedVector2Array([c + Vector2(0, -HALF), c + Vector2(HALF, 0), c + Vector2(0, HALF),
+					c + Vector2(-HALF, 0)])
+			if i < done:
+				draw_colored_polygon(pts, UiTheme.GOLD)
+			else:
+				pts.append(pts[0])
+				draw_polyline(pts, Color(UiTheme.TEXT_DIM, 0.9), 1.2, true)

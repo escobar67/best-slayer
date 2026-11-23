@@ -71,6 +71,51 @@ func test_tutorial_has_several_dummies_keys_and_the_menu_hint() -> void:
 	assert_str((t.find_child("Checklist", true, false) as Label).text).contains("○")
 
 
+func test_hud_stays_small_one_goal_with_its_key_and_a_one_line_keys_strip() -> void:
+	# Retour de Juan David du 2026-11-23 : la liste complète et le panneau de touches couvraient l'écran
+	var t := await _tutorial()
+	await await_idle_frame()
+	var left := t.find_child("TutorialLeft", true, false) as Control
+	var keys := t.find_child("KeysPanel", true, false) as Control
+	# Une seule consigne (pas la liste), avec la touche de l'action à côté
+	var goal := (t.find_child("Checklist", true, false) as Label).text
+	assert_str(goal).is_equal("○  " + tr("tuto.goal.move"))
+	assert_str((t.find_child("GoalKey", true, false) as Label).text).is_equal(" ".join(
+			["move_forward", "move_left", "move_back", "move_right"].map(func(a: String) -> String:
+				return Settings.binding_label(a, "kb"))))
+	# Encombrement (repère 1920 × 1080) : une plaque de deux lignes en haut à gauche, une ligne en bas
+	assert_float(left.size.x).is_between(150.0, 560.0)   # mesurée (non nulle) et contenue
+	assert_float(left.size.y).is_less(110.0)
+	assert_float(keys.size.y).is_less(40.0)
+	assert_float(keys.size.x).is_less(1500.0)
+
+
+func test_a_goal_just_done_is_shown_ticked_then_the_next_one_takes_its_place() -> void:
+	var t := await _tutorial()
+	var label := t.find_child("Checklist", true, false) as Label
+	# Act
+	t.call("_record", "move", 99.0)
+	# Assert : cochée tout de suite, progression à jour
+	assert_str(label.text).is_equal("✓  " + tr("tuto.goal.move"))
+	assert_int(int((t.find_child("Pips", true, false) as Control).get("done"))).is_equal(1)
+	# Act : après le délai d'affichage
+	await get_tree().create_timer(float(t.get("DONE_FLASH")) + 0.2).timeout
+	# Assert : la consigne suivante
+	assert_str(label.text).is_equal("○  " + tr("tuto.goal.jump"))
+
+
+func test_finished_checklist_says_so_and_points_to_the_stations() -> void:
+	var t := await _tutorial()
+	var where := t.find_child("Where", true, false) as Control
+	assert_bool(where.visible).is_false()
+	for event: String in ["jumped", "dashed", "dummy_hit", "combo_finisher", "skill_used", "ultimate_used"]:
+		t.call("_record", event)
+	t.call("_record", "move", 99.0)
+	await get_tree().create_timer(float(t.get("DONE_FLASH")) + 0.2).timeout
+	assert_str((t.find_child("Checklist", true, false) as Label).text).is_equal("✓  " + tr("tuto.done"))
+	assert_bool(where.visible).is_true()
+
+
 func test_hitting_a_dummy_ticks_the_checklist() -> void:
 	var t := await _tutorial()
 	var dummy: Node = (t.get("dummies") as Array)[0]

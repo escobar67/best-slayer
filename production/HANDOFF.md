@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 (Claude, conversation boss, branche `claude/2026-11-23-hud-entrainement`) : **HUD du tutoriel allégé**
+  (demande de Juan David, capture à l'appui : « il est très invasif »). La liste des 7 actions et le grand panneau
+  de touches sont remplacés par une petite plaque en haut à gauche (progression en losanges, consigne en cours et sa
+  touche) et un bandeau de touches d'une ligne en bas. Fichiers : `src/levels/tutorial/tutorial.gd`,
+  `tutorial_model.gd` (`current()`, `goal()`, `line()`, `goal_keys()`, `last_done`), `assets/data/tutorial.json`
+  (`actions` par action ; ligne « Menu » retirée du bandeau, « Échap : menu » reste sous la plaque), `data_version`
+  43 → 44, tests `tests/unit/tutorial/`, `tests/integration/menus/tutorial_test.gd`, outil
+  `tools/qa/capture_hud_tutoriel.gd`, GDD `tutoriel-et-accessibilite.md` § Affichage allégé. Les plaques viennent du
+  thème (`PlatePanel`) : aucun restylage, compatible avec les deux styles d'interface. À valider par Juan David :
+  taille des textes en jeu, et s'il veut pouvoir masquer le bandeau de touches.
 - 2026-11-23 (Claude, conversation caméra, branche `claude/2026-11-23-camera-epaule`, PR #80) : **caméra plus proche, à
   l'épaule** (demande de Juan David d'après une image de référence : vue plus dynamique, héros décalé, sans trop
   zoomer). `hero_controller.json > camera` : 3,9 m au lieu de 6,2, pivot 1,6 m, tangage -10° au lieu de -15°
