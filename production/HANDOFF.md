@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 soir (Claude, même conversation, même branche, PR #83) : **Fantassin v10**, retour de Juan David sur la v9
+  (« les bottes sont énormes, et il y a un problème avec ses bras »). **Cause** : le corps est calé sur la silhouette de
+  la planche, bottes, bandages et gantelet compris ; les vrais volumes posés par-dessus doublaient l'épaisseur. Les
+  bandages et le gantelet étaient aussi posés jusque sur la main (la main, pièce à part, commence à 92 % de l'avant-bras).
+  **Fait** (`pieces_fantassin.py`) : `affiner_corps` ramène le corps à sa taille nue sous les pièces modelées
+  (avant-bras effilés, bas de jambe rentré dans la botte, mollet serré sous le bandage ; l'original reste dans
+  `corps_brut.npz`) ; bottes à la taille de la planche (31 cm de long, 12,8 cm de large, tige de 13 cm au lieu de 18) ;
+  bandages fins et gantelet ajusté, recalés avant la main ; main gauche mi-close (ouverte, elle se retrouvait paume en
+  l'air dans la pose d'attente) ; la cape suit le bras là où elle le touche (le bras la traversait). `habits_fb.py` :
+  `Coque.avec_min`. **Leçon pour les autres héros** : dès qu'une pièce est modelée, retirer son épaisseur du corps.
+  **Vérifié** : import Godot sans erreur, suite GdUnit4 complète (résultat dans la PR), planches d'animations
+  `heros-fantassin-planche{1,2}-v10-2026-11-23.png`, avant/après `fantassin-v10-bras-bottes-2026-11-23.jpg`.
+  **Reste** : main droite en boule autour de la poignée, épaules à la texture baveuse (restes de la planche), et la
+  liste de la v9 (silhouette trapue, mèches plates, pantalon peint).
 - 2026-11-23 fin de journée (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-23-fantassin-refonte`) :
   **Fantassin v9 installé dans le jeu** (« installe » de Juan David, avec son retour sur la v8 : chaussures pas fidèles,
   cape collée au corps, épaulière qui rentre dans le cou, cou trop long, habits = image collée sur un corps lisse, épée à

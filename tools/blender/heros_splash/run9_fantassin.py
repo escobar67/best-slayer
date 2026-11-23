@@ -64,7 +64,7 @@ cheveux = hair_fb.grow(h, dict(n=1500, overrun=0.03, seed=5, tone=1.0, whorl_gap
                                wisp=0.3, front_up=0.9, front_z=0.02, front_maxy=0.10, use_ref=True, ref_max_y=405, max_py_back=128))
 MATS = {"tete": dict(albedo="tete.png", rough=0.5, spec=0.35, sss=0.12), "meches": cheveux, "coque": {"albedo": "coque.png", "normal": "coque_n.png", "normal_strength": 0.8, "rough": 0.55, "spec": 0.35}}
 # ---- mains : peau nue (la droite tient l'épée, la gauche est détendue)
-_poing = {1: (18, 30, 30), 2: (62, 86, 58), 3: (64, 88, 60), 4: (66, 90, 60), 5: (68, 90, 62)}; _detendue = {1: (6, 10, 8), 2: (14, 22, 14), 3: (18, 26, 16), 4: (22, 30, 18), 5: (26, 32, 20)}
+_poing = {1: (18, 30, 30), 2: (62, 86, 58), 3: (64, 88, 60), 4: (66, 90, 60), 5: (68, 90, 62)}; _detendue = {1: (12, 20, 18), 2: (38, 56, 36), 3: (42, 60, 38), 4: (46, 64, 40), 5: (50, 66, 42)}      # main gauche mi-close : ouverte, elle se retrouvait paume en l'air dans la pose d'attente du jeu
 h.make_hands({"r": _poing, "l": _detendue}, tiles={"main": "peau", "tip": "peau"}, hs=0.92)
 if os.environ.get("BS_SANS_PIECES"): finir(dict(materials=MATS)); sys.exit(0)
 # ---- habits en relief, épaulière de pierre, cape en lambeaux, bottes : pieces_fantassin.py (dessinés bras baissés, sur le corps écrit)

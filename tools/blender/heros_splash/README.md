@@ -141,6 +141,9 @@ python3 assembler.py <dossier> assets/models/characters/chr_fantassin_anim.glb <
   vêtement (retour de Juan David). Gilet, plaques de plastron, deux baudriers croisés, ceintures, tassettes, pagne de
   toile, brassards, gantelet à blocs, bandages, sangles à boucle et col d'étoffe sont de vrais volumes posés sur
   l'enveloppe du corps (`Atelier.coque`), dessinés **bras baissés** puis ramenés bras en croix pour l'assemblage.
+- **Corps affiné sous les pièces modelées** (`affiner_corps`) : le corps est calé sur la silhouette de la planche, bottes
+  et bandages compris. Sans cette retouche, les vrais volumes doublaient l'épaisseur (bottes énormes, avant-bras en
+  boudin, v9). La main est une pièce à part qui commence à 92 % de l'avant-bras : rien ne se pose au-delà.
 - **Épaulière** : toit de neuf dalles de pierre sur `LeftShoulder`, bord intérieur à 6 cm du cou, faîte sous le menton,
   joints lumineux. **Cape** : poncho drapé sur le bras gauche (2 cm et plus du corps), plis, ourlet en lambeaux ; elle
   suit le buste, et le bras là où elle le touche. **Bottes** : semelle crantée, bout renforcé, tige, revers, sangles.

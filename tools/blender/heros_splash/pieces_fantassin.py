@@ -55,6 +55,35 @@ def tex_cape(out, T=1024):
     return dict(albedo="cape.png", emission="cape_emission.png", emit=1.0, normal="cape_n.png", normal_strength=0.8, rough=0.95, spec=0.1)
 
 
+# ------------------------------------------------------------------------------------------------ corps sous les habits
+def affiner_corps(out):
+    """Le corps est calé sur la silhouette de la planche, bandages, gantelet et bottes compris. Poser de vrais volumes par-dessus
+    doublait l'épaisseur : avant-bras en boudin, gantelet en bouée, bottes énormes (retour de Juan David, 2026-11-23). Ici le
+    corps retrouve sa taille nue là où une pièce modelée le recouvre : avant-bras effilés vers le poignet, bras un peu plus
+    secs, bas des jambes rentré dans les bottes, mollet gauche serré sous le bandage. Écrit corps.npz (l'original reste dans
+    corps_brut.npz, relu à chaque passage : la retouche ne se cumule pas)."""
+    import shutil
+    brut = os.path.join(out, "corps_brut.npz"); p = os.path.join(out, "corps.npz"); c = dict(np.load(p))
+    if "affine" in c: c = dict(np.load(brut))
+    else: shutil.copy(p, brut)
+    at = hb.Atelier(out); B = at.B; W = c["W"].astype(float); toI = lambda v: np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1).astype(float); toB = lambda v: np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1)
+    V0 = toI(c["V"]); V = V0.copy(); w_de = lambda *os_: W[:, [B.index(b) for b in os_]].sum(1); JT = at.JT
+    def effile(A, Bq, w, ts, fs):
+        a = unit(Bq - A); L = np.linalg.norm(Bq - A); t = ((V - A) @ a) / L; axe = A + np.outer(t * L, a); k = 1 + w * (np.interp(t, ts, fs) - 1); return axe + (V - axe) * k[:, None]
+    for c_, av in (("Left", [0.94, 0.90, 0.84, 0.80, 0.80]), ("Right", [0.92, 0.76, 0.62, 0.56, 0.56])):      # à droite la planche dessinait le gantelet
+        V = effile(JT[c_ + "Arm"], JT[c_ + "ForeArm"], w_de(c_ + "Arm"), [0.15, 0.45, 1.0], [1.0, 0.92, 0.94])
+        V = effile(JT[c_ + "ForeArm"], JT[c_ + "Hand"], w_de(c_ + "ForeArm", c_ + "Hand"), [0.0, 0.3, 0.6, 0.9, 1.2], av)
+    for c_, serre in (("Left", 0.066), ("Right", None)):
+        A, Bq = JT[c_ + "Leg"], JT[c_ + "Foot"]; a = unit(Bq - A); w = w_de(c_ + "Leg", c_ + "Foot"); t = (V - A) @ a; axe = A + np.outer(t, a); rad = V - axe; r = np.linalg.norm(rad, axis=1); y = V[:, 1]
+        cap = np.full(len(V), 9.0)
+        if serre: cap = np.where(y < 0.50, serre + (9.0 - serre) * sstep((y - 0.47) / 0.05), cap)          # mollet serré par le bandage
+        cap = np.minimum(cap, 0.050 + (9.0 - 0.050) * sstep((y - 0.335) / 0.05))                              # bas de jambe dans la botte
+        k = np.where(r > cap, cap / np.maximum(r, 1e-9), 1.0); V = axe + rad * (1 + w * (k - 1))[:, None]
+    M = np.einsum("nb,bij->nij", W / np.maximum(W.sum(1, keepdims=True), 1e-9), at.XB)[:, :3, :3]
+    c["VB"] = (c["VB"] + toB(np.einsum("nij,nj->ni", M, V - V0))).astype(c["VB"].dtype); c["V"] = toB(V).astype(c["V"].dtype); c["affine"] = np.array(1)
+    np.savez_compressed(p, **c); print("corps affiné : %d sommets déplacés, jusqu'à %.1f cm" % (int((np.linalg.norm(V - V0, axis=1) > 1e-4).sum()), 100 * np.linalg.norm(V - V0, axis=1).max()))
+
+
 # ------------------------------------------------------------------------------------------------ épaulière
 def dalle(at, poly, dedans, ep, retrait, biseau, mat, W, rng, uv0, eclat=0.006):
     """Dalle de pierre : face du dessus `poly` (n, 3), rétrécie de `retrait` (joint entre dalles), épaisse de `ep` vers
@@ -101,17 +130,17 @@ def cape(at):
         y = S[1] + 0.085 - 0.06 * (1 - cote) * (1 - dos * 0.5) - long_ * t - 0.02 * np.sin(th * 8.0 + plis1) * t
         P[r] = np.stack([C0[0] + rho * np.sin(th), y, C0[2] + rho * np.cos(th) * 0.95], 1)
     corps_g = TRONC + ["Neck", "LeftArm", "LeftForeArm", "LeftUpLeg", "RightUpLeg"]
-    marge = (0.016 + 0.020 * tt)[:, None, None] * np.ones((R, K, 1)); P = np.stack([at.hors_corps(P[r], float(marge[r, 0, 0]), corps_g, tours=3) for r in range(R)])
+    marge = (0.024 + 0.020 * tt)[:, None, None] * np.ones((R, K, 1)); P = np.stack([at.hors_corps(P[r], float(marge[r, 0, 0]), corps_g, tours=3) for r in range(R)])
     for c in range(3): P[..., c] = ndi.gaussian_filter(P[..., c], (0.8, 0.8))          # le drapé garde des plis doux après l'appui sur le corps
-    P = np.stack([at.hors_corps(P[r], 0.012, corps_g, tours=1) for r in range(R)])
+    P = np.stack([at.hors_corps(P[r], 0.020, corps_g, tours=1) for r in range(R)])
     # poids : le haut suit l'épaule et le buste, ce qui touche le bras suit le bras, le bas suit le bassin
     d, i = at.arbre.query(P.reshape(-1, 3)); Wn = at.Pw[i].reshape(R, K, -1).copy(); B = at.B
     for b in B:
         if b not in ("Spine", "Spine1", "Spine2", "Hips", "LeftShoulder", "LeftArm", "LeftForeArm"): Wn[..., B.index(b)] = 0
-    Wn[..., B.index("LeftForeArm")] *= 0.5; Wn /= np.maximum(Wn.sum(-1, keepdims=True), 1e-9)
+    Wn[..., B.index("LeftForeArm")] *= 0.8; Wn /= np.maximum(Wn.sum(-1, keepdims=True), 1e-9)
     Ws = np.zeros_like(Wn); yy = P[..., 1]
     for b, y0 in (("Spine2", 1.36), ("Spine1", 1.20), ("Spine", 1.08), ("Hips", 0.94)): Ws[..., B.index(b)] = np.clip(1 - np.abs(yy - y0) / 0.16, 0, 1) + (1.0 if b == "Hips" else 0) * (yy < 0.94) + (1.0 if b == "Spine2" else 0) * (yy > 1.36)
-    Ws /= np.maximum(Ws.sum(-1, keepdims=True), 1e-9); alpha = (0.70 * np.clip(1 - (d.reshape(R, K) - 0.03) / 0.12, 0.15, 1))[..., None]
+    Ws /= np.maximum(Ws.sum(-1, keepdims=True), 1e-9); alpha = (0.96 * np.clip(1 - (d.reshape(R, K) - 0.045) / 0.10, 0.15, 1))[..., None]      # ce qui touche le bras le suit presque entièrement : à 0,70 le bras traversait la toile dans la pose d'attente
     W = alpha * Wn + (1 - alpha) * Ws
     for b in range(W.shape[-1]): W[..., b] = ndi.gaussian_filter(W[..., b], (1.5, 2.0))
     # trous et lambeaux : carreaux retirés par un bruit, surtout vers le bas
@@ -122,13 +151,14 @@ def cape(at):
 
 # ------------------------------------------------------------------------------------------------ bottes
 def botte(at, cote):
-    """Botte de combat : semelle épaisse crantée, bout rond renforcé, tige à mi-mollet, revers, deux sangles à boucle."""
-    sg = 1.0 if cote == "Left" else -1.0; A = at.J[cote + "Foot"]; B = at.B; rng = np.random.default_rng(21)
-    cx, cz = A[0] + sg * 0.004, A[2]; z0, z1 = cz - 0.105, cz + 0.225; N, M = 26, 22; us = np.linspace(0, 1, N); zs = z0 + (z1 - z0) * us
-    demi = 0.5 * 0.132 * np.interp(us, [0, 0.06, 0.25, 0.6, 0.8, 0.94, 1.0], [0.55, 0.84, 0.86, 1.0, 1.0, 0.86, 0.50])
-    haut = np.interp(us, [0, 0.10, 0.30, 0.45, 0.62, 0.80, 0.93, 1.0], [0.150, 0.165, 0.165, 0.135, 0.105, 0.098, 0.090, 0.060]); sem = 0.046
+    """Botte de combat à la taille de la planche : 29 cm de long, 11,5 cm de large, tige ajustée jusqu'à mi-mollet (le bas de
+    jambe du corps est rentré dedans par `affiner_corps`), semelle crantée, bout renforcé, deux sangles à boucle."""
+    sg = 1.0 if cote == "Left" else -1.0; A = at.J[cote + "Foot"]; B = at.B
+    cx, cz = A[0] + sg * 0.004, A[2]; z0, z1 = cz - 0.090, cz + 0.200; N, M = 26, 22; us = np.linspace(0, 1, N); zs = z0 + (z1 - z0) * us
+    demi = 0.5 * 0.112 * np.interp(us, [0, 0.06, 0.25, 0.6, 0.8, 0.94, 1.0], [0.55, 0.84, 0.86, 1.0, 1.0, 0.86, 0.50])
+    haut = np.interp(us, [0, 0.10, 0.30, 0.45, 0.62, 0.80, 0.93, 1.0], [0.135, 0.150, 0.150, 0.122, 0.096, 0.088, 0.080, 0.054]); sem = 0.036
     def poids(V):
-        W = np.zeros((len(V), len(B))); wj = sstep((V[:, 1] - 0.11) / 0.10); wt = sstep((V[:, 2] - (cz + 0.115)) / 0.05) * (1 - wj)
+        W = np.zeros((len(V), len(B))); wj = sstep((V[:, 1] - 0.11) / 0.10); wt = sstep((V[:, 2] - (cz + 0.105)) / 0.05) * (1 - wj)
         W[:, B.index(cote + "Leg")] = wj; W[:, B.index(cote + "ToeBase")] = wt; W[:, B.index(cote + "Foot")] = 1 - wj - wt; return W
     # empeigne : sections arrondies du talon à la pointe
     t = np.linspace(0, 2 * np.pi, M, endpoint=False); se = lambda c, n: np.sign(c) * np.abs(c) ** (2.0 / n); V = []
@@ -141,32 +171,31 @@ def botte(at, cote):
     # bout renforcé : coque de cuir épais sur la pointe
     i0 = int(N * 0.74); Vb = []; nb = N - i0
     for i in range(i0, N):
-        f = 1.0 + 0.045; x = cx + demi[i] * f * se(np.cos(t), 3.2); y = sem - 0.004 + (haut[i] * (1.04) - sem + 0.004) * (0.5 + 0.5 * se(np.sin(t), 2.6)); Vb += list(np.stack([x, y, np.full(M, zs[i] + 0.004)], 1))
+        x = cx + demi[i] * 1.04 * se(np.cos(t), 3.2); y = sem - 0.004 + (haut[i] * 1.035 - sem + 0.004) * (0.5 + 0.5 * se(np.sin(t), 2.6)); Vb += list(np.stack([x, y, np.full(M, zs[i] + 0.003)], 1))
     Vb = np.array(Vb); Fb = [[i * M + k, i * M + (k + 1) % M, (i + 1) * M + (k + 1) % M, (i + 1) * M + k] for i in range(nb - 1) for k in range(M)]; c_ = len(Vb); Vb = np.vstack([Vb, Vb[(nb - 1) * M:].mean(0)]); Fb += [[(nb - 1) * M + k, (nb - 1) * M + (k + 1) % M, c_, -1] for k in range(M)]
     at.ajoute("cuir_noir", Vb, Fb, np.stack([Vb[:, 0] / 0.2, Vb[:, 2] / 0.2], 1), poids(Vb), lisse=True)
     # semelle : contour débordant, crans carrés sur la moitié basse, voûte dégagée sous le milieu du pied
-    n2 = 64; u2 = np.linspace(0, 1, n2 // 2); zc = z0 - 0.006 + (z1 - z0 + 0.014) * u2; dc = np.interp(u2, us, demi) + 0.008
+    n2 = 64; u2 = np.linspace(0, 1, n2 // 2); zc = z0 - 0.004 + (z1 - z0 + 0.010) * u2; dc = np.interp(u2, us, demi) + 0.006
     contour = np.concatenate([np.stack([cx + dc, zc], 1), np.stack([cx - dc[::-1], zc[::-1]], 1)]); m = len(contour); ctr = contour.mean(0)
     cran = ((np.arange(m) // 2) % 2 == 0); ucont = np.concatenate([u2, u2[::-1]]); voute = (ucont > 0.30) & (ucont < 0.46)
-    ext = ctr + (contour - ctr) * (1 + 0.035 * cran[:, None]); ybas = np.where(voute, 0.020, np.where(cran, 0.0, 0.010))
-    ann = [(contour, sem), (contour, 0.024), (ext, 0.022), (ext, ybas)]; Vs = np.concatenate([np.stack([c[:, 0], np.broadcast_to(y, (m,)), c[:, 1]], 1) for c, y in ann] + [[[ctr[0], sem, ctr[1]]], [[ctr[0], 0.006, ctr[1]]]])
+    ext = ctr + (contour - ctr) * (1 + 0.035 * cran[:, None]); ybas = np.where(voute, 0.016, np.where(cran, 0.0, 0.008))
+    ann = [(contour, sem), (contour, 0.019), (ext, 0.017), (ext, ybas)]; Vs = np.concatenate([np.stack([c[:, 0], np.broadcast_to(y, (m,)), c[:, 1]], 1) for c, y in ann] + [[[ctr[0], sem, ctr[1]]], [[ctr[0], 0.005, ctr[1]]]])
     Fs = [[r * m + k, r * m + (k + 1) % m, (r + 1) * m + (k + 1) % m, (r + 1) * m + k] for r in range(3) for k in range(m)] + [[k, (k + 1) % m, 4 * m, -1] for k in range(m)] + [[3 * m + k, 3 * m + (k + 1) % m, 4 * m + 1, -1] for k in range(m)]
     at.ajoute("cuir_noir", Vs, Fs, np.stack([Vs[:, 0] / 0.2 + Vs[:, 1], Vs[:, 2] / 0.2 + Vs[:, 1]], 1), poids(Vs), lisse=False)
-    # tige : tube autour du bas de la jambe (le pantalon bouffe dedans), revers épais en haut
-    cq, L = at.membre(cote + "Leg", cote + "Foot", [cote + "Leg"], f0=0.2, f1=1.1); s_haut = L - (0.365 - A[1]); s_bas = L - (0.115 - A[1]); KK = 28; T = np.linspace(0, 2 * np.pi, KK, endpoint=False)
-    rows = [(s_haut + 0.012, -0.004), (s_haut, 0.034), (s_haut + 0.030, 0.036), (s_haut + 0.034, 0.024), (s_haut + 0.10, 0.020), (s_haut + 0.17, 0.017), (s_bas, 0.012), (s_bas + 0.035, -0.004)]
-    rmin = lambda s, l: np.maximum(cq.r(T, s) + l, 0.058 + l * 0.6); Pt = np.stack([cq.O + s * cq.a + rmin(s, l)[:, None] * cq.dir(T) for s, l in rows]); nr = len(rows)
+    # tige ajustée autour du bas de la jambe, petit revers en haut
+    cq, L = at.membre(cote + "Leg", cote + "Foot", [cote + "Leg"], f0=0.2, f1=1.1); s_haut = L - (0.335 - A[1]); s_bas = L - (0.105 - A[1]); KK = 28; T = np.linspace(0, 2 * np.pi, KK, endpoint=False)
+    rows = [(s_haut + 0.008, -0.004), (s_haut, 0.016), (s_haut + 0.022, 0.017), (s_haut + 0.026, 0.010), (s_haut + 0.09, 0.009), (s_haut + 0.16, 0.008), (s_bas, 0.006), (s_bas + 0.030, -0.004)]
+    rmin = lambda s, l: np.maximum(cq.r(T, s) + l, 0.050 + l); Pt = np.stack([cq.O + s * cq.a + rmin(s, l)[:, None] * cq.dir(T) for s, l in rows]); nr = len(rows)
     UVt = np.stack([np.broadcast_to(T * 0.4, (nr, KK)), np.broadcast_to(np.array([s for s, _ in rows])[:, None] / 0.25, (nr, KK))], -1); at.ajoute("cuir", Pt, at.grille(nr, KK, True), UVt, poids(Pt.reshape(-1, 3)), lisse=True)
     # sangles à boucle sur la tige et sur le cou-de-pied
-    dehors = cq.angle((sg, 0, 0.9)); Wl = at.poids(A[None], cote + "Leg")[0]
-    for k_, s in enumerate((s_haut + 0.085, s_haut + 0.165)):
-        cq2 = hb.Coque(cq.O, cq.a, cq.e1, cq.e2, cq.s0, cq.pas, np.maximum(cq.R + 0.019, 0.07)); Pb = at.bande(cq2, s, 0.034, "cuir_noir", ep=0.007, jeu=0.0, os_=cote + "Leg", tuile=0.2); at.boucle(cq2, dehors + 0.25 * k_, s, l=0.046, h=0.042, jeu=0.008, os_=cote + "Leg")
-    i1 = int(N * 0.50); x = cx + demi[i1] * 1.06 * se(np.cos(t[:M // 2 + 1]), 3.2); y = sem + (haut[i1] * 1.05 - sem) * (0.5 + 0.5 * se(np.sin(t[:M // 2 + 1]), 2.6)); rub = []
-    for dz, dy in ((-0.020, -0.006), (-0.014, 0.004), (0.014, 0.004), (0.020, -0.006)): rub.append(np.stack([x, y + dy, np.full(len(x), zs[i1] + dz)], 1))
+    dehors = cq.angle((sg, 0, 0.9)); cq2 = hb.Coque(cq.O, cq.a, cq.e1, cq.e2, cq.s0, cq.pas, np.maximum(cq.R + 0.009, 0.059))
+    for k_, s in enumerate((s_haut + 0.075, s_haut + 0.150)): at.bande(cq2, s, 0.028, "cuir_noir", ep=0.005, jeu=0.0, os_=cote + "Leg", tuile=0.2); at.boucle(cq2, dehors + 0.25 * k_, s, l=0.036, h=0.032, ep=0.005, jeu=0.005, os_=cote + "Leg")
+    i1 = int(N * 0.50); x = cx + demi[i1] * 1.05 * se(np.cos(t[:M // 2 + 1]), 3.2); y = sem + (haut[i1] * 1.04 - sem) * (0.5 + 0.5 * se(np.sin(t[:M // 2 + 1]), 2.6)); rub = []
+    for dz, dy in ((-0.016, -0.005), (-0.011, 0.003), (0.011, 0.003), (0.016, -0.005)): rub.append(np.stack([x, y + dy, np.full(len(x), zs[i1] + dz)], 1))
     rub = np.stack(rub); at.ajoute("cuir_noir", rub, at.grille(4, len(x)), np.stack(np.meshgrid(np.linspace(0, 1, len(x)), np.linspace(0, 0.2, 4)), -1), poids(rub.reshape(-1, 3)), lisse=True)
     Rb = np.stack([[0, 0, 1.0], [sg * 0.75, -0.66, 0], [sg * 0.66, 0.75, 0]], 1); pb = np.array([cx + sg * demi[i1] * 0.86, sem + (haut[i1] - sem) * 0.80, zs[i1]])
     Wf = at.poids(pb[None], cote + "Foot")[0]
-    for cx_, cy_, dx, dy in ((-0.02, 0, 0.0035, 0.022), (0.02, 0, 0.0035, 0.022), (0, -0.02, 0.02, 0.0035), (0, 0.02, 0.02, 0.0035)): at.boite("laiton", pb + Rb @ np.array([cx_, cy_, 0.006]), Rb, (dx, dy, 0.005), W=np.broadcast_to(Wf, (8, len(B))))
+    for cx_, cy_, dx, dy in ((-0.016, 0, 0.003, 0.018), (0.016, 0, 0.003, 0.018), (0, -0.016, 0.016, 0.003), (0, 0.016, 0.016, 0.003)): at.boite("laiton", pb + Rb @ np.array([cx_, cy_, 0.005]), Rb, (dx, dy, 0.004), W=np.broadcast_to(Wf, (8, len(B))))
 
 
 # ------------------------------------------------------------------------------------------------ habits
@@ -179,16 +208,16 @@ def habits(at):
     # ---- deux sangles croisées sur le buste (baudriers), une boucle sur chacune
     for sg, th_b in ((1, RAD(-26)), (-1, RAD(30))):
         cqb = at.coque(np.array([J["Hips"][0], 1.315, -0.005]), (sg * math.sin(RAD(50)), math.cos(RAD(50)), 0), -0.06, 0.06, TRONC, lisse=(1.0, 3.5))
-        at.bande(cqb, 0.0, 0.056, "cuir_brun", ep=0.008, jeu=0.017 + 0.004 * (sg < 0)); at.boucle(cqb, th_b, 0.0, l=0.064, h=0.056, ep=0.008, jeu=0.025 + 0.004 * (sg < 0), os_="Spine2")
+        at.bande(cqb, 0.0, 0.052, "cuir_brun", ep=0.007, jeu=0.013 + 0.004 * (sg < 0)); at.boucle(cqb, th_b, 0.0, l=0.060, h=0.052, ep=0.007, jeu=0.020 + 0.004 * (sg < 0), os_="Spine2")
     # ---- gilet de cuir sans manches : il couvre le buste dessiné, les plaques et les sangles se posent dessus
-    at.manchon(cqT, 1.075, lambda t: 1.305 + 0.105 * abs(math.cos(t)) ** 0.8, "cuir_noir", lift=0.004, nk=84, nr=14, tuile=0.3)
+    at.manchon(cqT, 1.075, lambda t: 1.305 + 0.105 * abs(math.cos(t)) ** 0.8, "cuir_noir", lift=0.002, nk=84, nr=14, tuile=0.3)
     # ---- plaques de cuir taillées sur le buste et le ventre (le plastron à pans du dessin)
     for th, s, c, ep in ((RAD(-32), 1.335, [(-0.085, 0.060), (0.070, 0.070), (0.090, -0.030), (0.0, -0.085), (-0.095, -0.040)], 0.010), (RAD(30), 1.335, [(-0.070, 0.070), (0.085, 0.060), (0.095, -0.040), (0.0, -0.085), (-0.090, -0.030)], 0.010),
                          (RAD(0), 1.225, [(-0.095, 0.050), (0.095, 0.050), (0.080, -0.045), (0.0, -0.075), (-0.080, -0.045)], 0.011), (RAD(-38), 1.165, [(-0.075, 0.050), (0.070, 0.045), (0.060, -0.050), (-0.070, -0.045)], 0.009),
                          (RAD(38), 1.165, [(-0.070, 0.045), (0.075, 0.050), (0.070, -0.045), (-0.060, -0.050)], 0.009), (RAD(0), 1.125, [(-0.065, 0.030), (0.065, 0.030), (0.050, -0.030), (-0.050, -0.030)], 0.009),
                          (RAD(160), 1.325, [(-0.09, 0.07), (0.08, 0.08), (0.10, -0.03), (0.0, -0.10), (-0.10, -0.04)], 0.010), (RAD(202), 1.325, [(-0.08, 0.08), (0.09, 0.07), (0.10, -0.04), (0.0, -0.10), (-0.10, -0.03)], 0.010),
                          (RAD(180), 1.185, [(-0.10, 0.05), (0.10, 0.05), (0.08, -0.06), (-0.08, -0.06)], 0.010)):
-        at.plaque(cqT, th, s, c, "cuir", ep=ep, jeu=0.006, biseau=0.016, sub=4)
+        at.plaque(cqT, th, s, c, "cuir", ep=ep * 0.8, jeu=0.004, biseau=0.016, sub=4)
     # ---- col : deux tours d'étoffe sombre autour de la base du cou (le cou ne paraît plus long)
     cqN = at.coque(np.array([J["Neck"][0], 0.0, J["Neck"][2] + 0.012]), (0, 1, 0), 1.36, 1.52, ["Neck", "Spine2", "LeftShoulder", "RightShoulder"], lisse=(1.5, 4.0), rmax=0.13)
     Kc, Mc = 56, 12; T = np.linspace(0, 2 * np.pi, Kc, endpoint=False); ph = np.linspace(0, 2 * np.pi, Mc, endpoint=False); Wc = at.poids(J["Neck"][None], {"Spine2": 0.55, "Neck": 0.45})[0]
@@ -210,17 +239,18 @@ def habits(at):
     Wp = at.poids(cqT.pt(np.broadcast_to(th, (Rp, Kp)), s_)).reshape(Rp, Kp, -1).copy(); hips = np.zeros(len(at.B)); hips[at.B.index("Hips")] = 1; Wp = 0.5 * Wp + 0.5 * hips
     for b in range(Wp.shape[-1]): Wp[..., b] = ndi.gaussian_filter(Wp[..., b], 1.2)
     at.nappe("cape", Pp, Wp, uv=np.stack([np.broadcast_to(np.linspace(0.1, 0.6, Kp), (Rp, Kp)), 0.55 - 0.5 * tt[:, None] * np.ones((1, Kp))], -1), )
-    # ---- bras droit : brassard de cuir à boucle, bandage sous le coude, gantelet à blocs
-    cq, L = at.membre("RightArm", "RightForeArm", ["RightArm"]); at.bande(cq, 0.52 * L, 0.052, "cuir", ep=0.009, jeu=0.004, os_="RightArm"); at.boucle(cq, cq.angle((-0.4, 0, 1)), 0.52 * L, l=0.044, h=0.04, jeu=0.012, os_="RightArm")
-    cq, L = at.membre("RightForeArm", "RightHand", ["RightForeArm", "RightHand"], lisse=(1.2, 3.0))
-    for i, f in enumerate((0.10, 0.19, 0.28, 0.37)): at.bande(cq, f * L, 0.040, "bandage", ep=0.005, jeu=0.003, pente=0.010, phase=1.7 * i, gonfle=0.6, os_="RightForeArm", tuile=0.18)
-    at.bande(cq, 0.72 * L, 0.135, "cuir_noir", ep=0.012, jeu=0.004, os_="RightForeArm", biseau=0.01); dehors = cq.angle((-1, 0.4, 0))
-    for f, w in ((0.54, 0.060), (0.72, 0.066), (0.90, 0.058)): at.plaque(cq, dehors, f * L, rect(w, 0.045), "cuir", ep=0.020, jeu=0.016, biseau=0.008, os_="RightForeArm", sub=2, anneaux=(0.5,))
-    at.bande(cq, 0.50 * L, 0.022, "cuir_brun", ep=0.006, jeu=0.018, os_="RightForeArm"); at.bande(cq, 0.93 * L, 0.022, "cuir_brun", ep=0.006, jeu=0.018, os_="RightForeArm")
-    # ---- bras gauche : bandage au poignet, brassard en haut du bras
-    cq, L = at.membre("LeftForeArm", "LeftHand", ["LeftForeArm", "LeftHand"], lisse=(1.2, 3.0))
-    for i, f in enumerate((0.60, 0.70, 0.80, 0.90, 0.99)): at.bande(cq, f * L, 0.036, "bandage", ep=0.005, jeu=0.003, pente=0.009, phase=2.1 * i, gonfle=0.6, os_="LeftForeArm", tuile=0.18)
-    cq, L = at.membre("LeftArm", "LeftForeArm", ["LeftArm"]); at.bande(cq, 0.62 * L, 0.046, "cuir", ep=0.008, jeu=0.004, os_="LeftArm")
+    # ---- bras droit, du coude à la main comme sur le splash art : avant-bras nu, bandage, gantelet de cuir à blocs.
+    # La main (pièce à part) commence à 81 % de l'avant-bras à droite, 92 % à gauche : rien ne se pose au-delà, sauf pour coiffer son moignon.
+    cq, L = at.membre("RightArm", "RightForeArm", ["RightArm"]); at.bande(cq, 0.52 * L, 0.046, "cuir", ep=0.006, jeu=0.002, os_="RightArm"); at.boucle(cq, cq.angle((-0.4, 0, 1)), 0.52 * L, l=0.040, h=0.036, ep=0.006, jeu=0.007, os_="RightArm")
+    cq, L = at.membre("RightForeArm", "RightHand", ["RightForeArm", "RightHand"], lisse=(1.2, 3.0)); cqm = cq.avec_min(0.037, 0.74 * L)
+    for i, f in enumerate((0.30, 0.38, 0.46)): at.bande(cq, f * L, 0.032, "bandage", ep=0.003, jeu=0.001, pente=0.007, phase=1.7 * i, gonfle=0.25, os_="RightForeArm", tuile=0.18)
+    at.manchon(cqm, 0.52 * L, 0.875 * L, "cuir_noir", lift=0.005, nk=28, nr=7, os_="RightForeArm", tuile=0.2); dehors = cq.angle((-1, 0.4, 0))
+    for f, w in ((0.585, 0.050), (0.695, 0.054), (0.805, 0.050)): at.plaque(cqm, dehors, f * L, rect(w, 0.024), "cuir", ep=0.011, jeu=0.006, biseau=0.006, os_="RightForeArm", sub=2, anneaux=(0.5,))
+    for f in (0.535, 0.86): at.bande(cqm, f * L, 0.016, "cuir_brun", ep=0.004, jeu=0.007, os_="RightForeArm")
+    # ---- bras gauche : bandage au poignet (il coiffe le moignon de la main), brassard en haut du bras
+    cq, L = at.membre("LeftForeArm", "LeftHand", ["LeftForeArm", "LeftHand"], lisse=(1.2, 3.0)); cqm = cq.avec_min(0.0355, 0.86 * L)
+    for i, f in enumerate((0.70, 0.78, 0.86, 0.94)): at.bande(cqm, f * L, 0.032, "bandage", ep=0.003, jeu=0.001, pente=0.006, phase=2.1 * i, gonfle=0.25, os_="LeftForeArm", tuile=0.18)
+    cq, L = at.membre("LeftArm", "LeftForeArm", ["LeftArm"]); at.bande(cq, 0.62 * L, 0.042, "cuir", ep=0.006, jeu=0.002, os_="LeftArm")
     # ---- jambe droite : garde de cuisse à pans, sangles à boucle ; jambe gauche : sangle à boucle, bandage sous le genou
     cq, L = at.membre("RightUpLeg", "RightLeg", ["RightUpLeg"]); dv = cq.angle((-0.35, 0, 1))
     at.plaque(cq, dv, 0.50 * L, [(-0.065, 0.085), (0.065, 0.085), (0.075, -0.03), (0.0, -0.10), (-0.075, -0.03)], "cuir", ep=0.018, jeu=0.010, biseau=0.018, os_="RightUpLeg", sub=4)
@@ -229,12 +259,12 @@ def habits(at):
     cq, L = at.membre("LeftUpLeg", "LeftLeg", ["LeftUpLeg"]); at.bande(cq, 0.70 * L, 0.036, "cuir_brun", ep=0.007, jeu=0.006, os_="LeftUpLeg"); at.boucle(cq, cq.angle((0.2, 0, 1)), 0.70 * L, l=0.05, h=0.046, jeu=0.014, os_="LeftUpLeg")
     at.plaque(cq, cq.angle((0.9, 0, 0.5)), 0.42 * L, [(-0.06, 0.07), (0.06, 0.07), (0.065, -0.03), (0.0, -0.08), (-0.065, -0.03)], "cuir", ep=0.015, jeu=0.008, biseau=0.016, os_="LeftUpLeg", sub=4)
     cq, L = at.membre("LeftLeg", "LeftFoot", ["LeftLeg"])
-    for i, f in enumerate((0.08, 0.16, 0.24, 0.32)): at.bande(cq, f * L, 0.040, "bandage", ep=0.006, jeu=0.004, pente=0.012, phase=1.9 * i, gonfle=0.6, os_="LeftLeg", tuile=0.18)
+    for i, f in enumerate((0.10, 0.19, 0.28, 0.37)): at.bande(cq, f * L, 0.040, "bandage", ep=0.004, jeu=0.002, pente=0.010, phase=1.9 * i, gonfle=0.3, os_="LeftLeg", tuile=0.18)
     cq, L = at.membre("RightLeg", "RightFoot", ["RightLeg"]); at.bande(cq, 0.22 * L, 0.036, "cuir_brun", ep=0.007, jeu=0.006, os_="RightLeg"); at.boucle(cq, cq.angle((-0.3, 0, 1)), 0.22 * L, l=0.048, h=0.044, jeu=0.014, os_="RightLeg")
 
 
 def habiller(out):
-    at = hb.Atelier(out)
+    affiner_corps(out); at = hb.Atelier(out)
     M = dict(cuir=hb.tex_cuir(out, "cuir", base=(0.105, 0.085, 0.080)), cuir_brun=hb.tex_cuir(out, "cuir_brun", base=(0.20, 0.135, 0.095), graine=6, clous=26),
              cuir_noir=hb.tex_cuir(out, "cuir_noir", base=(0.055, 0.050, 0.052), graine=7, clous=6), laiton=hb.tex_laiton(out), bandage=hb.tex_bandage(out),
              pierre=tex_pierre(out), cape=tex_cape(out), lueur=dict(color=[0.02, 0.25, 0.25], emit_color=[0.20, 0.95, 0.92], emit=1.5, rough=0.6))

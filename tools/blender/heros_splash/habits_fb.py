@@ -45,6 +45,10 @@ class Coque:
         th = np.asarray(th, float); s = np.asarray(s, float); th, s = np.broadcast_arrays(th, s)
         return self.O + s[..., None] * self.a + (self.r(th, s) + lift)[..., None] * self.dir(th)
     def angle(self, v): v = np.asarray(v, float); return math.atan2(float(v @ self.e2), float(v @ self.e1))
+    def avec_min(self, rmin, s_depuis=None, fondu=0.02):
+        """Copie dont le rayon vaut au moins `rmin` au-delà de `s_depuis` (une bande qui doit coiffer une autre pièce : le moignon d'une main)."""
+        s = self.s0 + np.arange(self.ns) * self.pas; k = np.ones(self.ns) if s_depuis is None else sstep((s - s_depuis) / fondu + 0.5)
+        return Coque(self.O, self.a, self.e1, self.e2, self.s0, self.pas, np.maximum(self.R, (rmin * k)[:, None]))
 
 
 class Atelier:
