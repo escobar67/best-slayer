@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 (Claude, conversation caméra, branche `claude/2026-11-23-camera-epaule`, PR #80) : **caméra plus proche, à
+  l'épaule** (demande de Juan David d'après une image de référence : vue plus dynamique, héros décalé, sans trop
+  zoomer). `hero_controller.json > camera` : 3,9 m au lieu de 6,2, pivot 1,6 m, tangage -10° au lieu de -15°
+  (`pitch_deg`, une scène peut encore l'imposer par `start_pitch_deg`), `shoulder_offset` 1,1 m (héros à gauche de
+  l'écran), `shoulder_wall_margin` 0,3 m (un rayon vers la droite réduit le décalage devant un mur), `shoulder_k`.
+  Code : `player.gd` (`shoulder_target`, `_update_shoulder`, `camera_shoulder_scale`). Mêlée : `feedback.json >
+  hero_readability.camera_crowd` recul 1,5 m (au lieu de 0,8) et `shoulder_center` 0,8 (héros recentré quand il est
+  cerné), `hero_readability.gd`. `data_version` 43. GDD Contrôleur mis à jour (règle 5, réglages). Tests :
+  `tests/unit/controller/camera_shoulder_test.gd`, 2 tests ajoutés à `hero_readability_melee_test.gd` (le test du mur
+  échoue bien sans le garde-mur), suite complète 1919 / 1919 avant le dernier réglage, puis tests caméra, combat, coop
+  et serveur 182 / 182 après. Captures : `production/qa/evidence/camera-fantassin-{1-calme,2-melee,3-mur}-{avant,apres}-2026-11-23.jpg`,
+  planche `camera-epaule-avant-apres-2026-11-23.jpg` (`tools/qa/capture_camera_epaule.gd`). **Reste** : en mêlée, un
+  ennemi entre la caméra et le héros le cache encore en partie (silhouette visible) ; touche pour changer d'épaule à
+  ajouter si Juan David la veut ; ressenti à valider sur son PC.
 - 2026-11-23 (Claude, conversation héros 3D, même branche `claude/2026-11-22-corps-heros`) : **silhouette de Demain-9 et
   bras de Sévère repris** (« proportions difformes », « on dirait du caoutchouc » : le corps du 22 n'avait pas été comparé
   à la planche). **Demain-9** : squelette remis aux proportions du dessin (`os` : bassin 9 cm plus haut, axe du personnage
