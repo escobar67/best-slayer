@@ -6,7 +6,10 @@ man = json.load(open(os.path.join(HERO_DIR, "pieces.json"), encoding="utf-8"))
 for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
 for coll in (bpy.data.meshes, bpy.data.armatures, bpy.data.materials, bpy.data.images, bpy.data.actions):
     for d in list(coll): coll.remove(d)
-bpy.ops.import_scene.gltf(filepath=SRC_GLB)
+# repos_du_squelette : le squelette est lu dans son repos (nœuds du GLB), pas dans sa pose de liaison. Un GLB déjà passé par
+# relier_pose.py (celui du jeu, une fois le héros installé) a des matrices de liaison bras baissés : sans cette option Blender
+# en fait le repos et les pièces dessinées bras en croix se lient de travers (Fantassin, 2026-11-23).
+bpy.ops.import_scene.gltf(filepath=SRC_GLB, guess_original_bind_pose=not man.get("repos_du_squelette", False))
 arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')      # le squelette garde le nom qu'il a dans le GLB du jeu : les animations le retrouvent par ce nom
 GARDES = [o for o in bpy.data.objects if o.type == 'MESH' and o.name in man.get("garder", [])]      # pièces du GLB du jeu à conserver telles quelles (Fantassin : épée dans la main, lames du dos)
 for o in [o for o in bpy.data.objects if o.type == 'MESH' and o not in GARDES]: bpy.data.objects.remove(o, do_unlink=True)

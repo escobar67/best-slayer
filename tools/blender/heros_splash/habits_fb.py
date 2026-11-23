@@ -205,9 +205,9 @@ def tex_cuir(out, nom="cuir", base=(0.105, 0.085, 0.08), T=512, graine=5, rouill
     return dict(albedo=nom + ".png", normal=nom + "_n.png", normal_strength=1.0, rough=0.72, spec=0.3)
 def tex_laiton(out, nom="laiton", T=256, graine=8):
     rng = np.random.default_rng(graine); g = 0.5 * bruit(rng, (T, T), 1.5) + 0.5 * bruit(rng, (T, T), 12); ta = np.clip(bruit(rng, (T, T), 9) - 0.8, 0, 1)
-    img = np.array([0.46, 0.33, 0.14]) * (1 + 0.14 * g)[..., None]; img = img * (1 - 0.7 * ta[..., None]) + np.array([0.16, 0.12, 0.08]) * 0.7 * ta[..., None]
+    img = np.array([0.36, 0.255, 0.105]) * (1 + 0.14 * g)[..., None]; img = img * (1 - 0.7 * ta[..., None]) + np.array([0.16, 0.12, 0.08]) * 0.7 * ta[..., None]
     sauver(img, os.path.join(out, nom + ".png")); sauver(carte_normale(g, 1.2), os.path.join(out, nom + "_n.png"))
-    return dict(albedo=nom + ".png", normal=nom + "_n.png", normal_strength=0.7, rough=0.42, spec=0.6, metal=0.85)
+    return dict(albedo=nom + ".png", normal=nom + "_n.png", normal_strength=0.7, rough=0.45, spec=0.6, metal=0.55)
 def tex_bandage(out, nom="bandage", T=512, graine=9, base=(0.50, 0.44, 0.37)):
     """Bandes de toile enroulées : rayures en biais (une par tour), trame, salissures."""
     rng = np.random.default_rng(graine); yy, xx = np.mgrid[0:T, 0:T] / T; ph = (yy * 8 + 0.6 * np.sin(xx * 2 * np.pi)) % 1.0; bord = np.exp(-((ph - 0.5) / 0.06) ** 2) + np.exp(-(np.minimum(ph, 1 - ph) / 0.05) ** 2)

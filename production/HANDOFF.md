@@ -11,6 +11,33 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 fin de journée (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-23-fantassin-refonte`) :
+  **Fantassin v9 installé dans le jeu** (« installe » de Juan David, avec son retour sur la v8 : chaussures pas fidèles,
+  cape collée au corps, épaulière qui rentre dans le cou, cou trop long, habits = image collée sur un corps lisse, épée à
+  refaire exactement comme le splash art).
+  **Fait** : habits en relief (`tools/blender/heros_splash/habits_fb.py`, nouvel outil réutilisable pour les autres héros :
+  enveloppe du corps, sangles, plaques taillées, boucles, pans de tissu, le tout dessiné bras baissés) ; pour le Fantassin
+  (`pieces_fantassin.py`) gilet, plaques de plastron, deux baudriers croisés à boucle, ceinture à grosse boucle, tassettes,
+  pagne de toile, brassards, gantelet à blocs, bandages, sangles de jambe, col d'étoffe (le cou ne paraît plus long),
+  épaulière en toit de neuf dalles posée loin du cou avec joints lumineux, cape en poncho drapée sur le bras (plis, ourlet
+  en lambeaux), bottes à semelle crantée, bout renforcé et sangles à boucle. Épée du splash art (`epee_fantassin.py`) :
+  lame de pierre puis de cristal veiné, garde de laiton, 1,38 m, `assets/models/weapons/wpn_epee_fantassin.glb`,
+  `fantassin.json > weapon.scale` = [1, 1, 1], `data_version` 44. Cheveux allégés : 113 600 triangles (141 000 avant).
+  `assemble_fb.py` : `remplacer` (maillage d'une pièce gardée pris dans un autre GLB) et `repos_du_squelette` (voir piège).
+  **Piège trouvé** : réassembler un héros sur le GLB du jeu **déjà installé** liait les bras de travers (matrices de
+  liaison bras baissés prises pour le repos par Blender). Corrigé pour le Fantassin par `repos_du_squelette` ; les autres
+  héros n'ont pas l'option : à vérifier avant leur prochaine réinstallation.
+  **Vérifié** : import Godot 4.7.2 sans erreur ; suite GdUnit4 complète (résultat en tête de la PR) ; rendu en jeu
+  `production/qa/evidence/rendu-fantassin-v9-2026-11-23.png`, planches d'animations
+  `heros-fantassin-planche{1,2}-v9-2026-11-23.png` (repos, course, 3 attaques, etc.), capture depuis la caméra de jeu dans
+  l'arène `camera-fantassin-1-calme-v9-2026-11-23.jpg`, comparaison au splash art `fantassin-v9-vs-splash-2026-11-23.jpg`.
+  Rendu Compatibilité (OpenGL logiciel) seulement : à regarder en Forward+ sur le PC.
+  **Non fait** : `controle_articulations.py` ne lit pas le squelette Mixamo tourné (écart de repère 2,5 m) ; pas de
+  relecture indépendante ; les captures « mêlée » et « mur » de `capture_camera_epaule.gd` (trop lentes sans carte
+  graphique). **Reste, face au splash art** : silhouette encore trapue (le dessin a la taille fine et les jambes
+  longues, la planche de face/dos qui sert de mesure est plus large) ; mèches plates ; pantalon encore peint sur le
+  corps ; épaulière plus sage que le bloc fendu du dessin ; cape d'un seul pan (le dessin en superpose plusieurs) ;
+  bras gauche sans veines turquoise ; visage peu détaillé de près.
 - 2026-11-23 soir (Claude, conversation héros 3D, branche `claude/2026-11-23-demain-severe-finitions`) : **retouches de
   Demain-9 et Sévère d'après le retour point par point de Juan David**. **Demain-9** : jambes relevées sur la planche
   agrandie (cuisse pleine, genou serré, mollet, cheville de 5 cm ; elles étaient 10 à 25 % trop fines sous le genou),

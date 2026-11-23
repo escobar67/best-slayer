@@ -68,6 +68,6 @@ _poing = {1: (18, 30, 30), 2: (62, 86, 58), 3: (64, 88, 60), 4: (66, 90, 60), 5:
 h.make_hands({"r": _poing, "l": _detendue}, tiles={"main": "peau", "tip": "peau"}, hs=0.92)
 if os.environ.get("BS_SANS_PIECES"): finir(dict(materials=MATS)); sys.exit(0)
 # ---- habits en relief, épaulière de pierre, cape en lambeaux, bottes : pieces_fantassin.py (dessinés bras baissés, sur le corps écrit)
-finir(dict(materials=MATS, garder=["Epee", "Lames"], remplacer=({"Epee": os.environ["BS_EPEE"]} if os.environ.get("BS_EPEE") else {})))
+finir(dict(materials=MATS, garder=["Epee", "Lames"], repos_du_squelette=True, remplacer=({"Epee": os.environ["BS_EPEE"]} if os.environ.get("BS_EPEE") else {})))
 import pieces_fantassin as pf
 pf.habiller(sys.argv[1])

@@ -41,10 +41,13 @@ class Maillage:
 
 def lame(M, ep=0.019, rng=None):
     """Lame à facettes : tranchants (épaisseur nulle), biseaux, méplat avec une arête centrale irrégulière."""
-    rng = rng or np.random.default_rng(3); n = len(ZS); larg = XR - XL; ret = np.minimum(0.034, larg * 0.36); arete = (XL + XR) / 2 + rng.uniform(-0.012, 0.012, n) * (larg > 0.05)
+    # Une rangée de sommets tous les 3 cm : `player.gd` (_blade_section) mesure la largeur de la lame sur les sommets d'une
+    # tranche de ± 2 % de la longueur ; avec les seuls points du contour il n'en trouvait aucun et prenait sa valeur de repli.
+    rng = rng or np.random.default_rng(3); dec = rng.uniform(-0.012, 0.012, len(ZS)) * ((XR - XL) > 0.05); Z = np.unique(np.concatenate([ZS, np.arange(ZS[0], ZS[-1], 0.03)])); n = len(Z)
+    xl = np.interp(Z, ZS, XL); xr = np.interp(Z, ZS, XR); larg = xr - xl; ret = np.minimum(0.034, larg * 0.36); arete = (xl + xr) / 2 + np.interp(Z, ZS, dec)
     t = ep * np.clip(larg / 0.12, 0.25, 1.0); t[0] = ep; V = []; col = lambda r, c: r * 8 + c
     for i in range(n):      # 0 tranchant gauche, 1-3 face avant (biseau g, arête, biseau d), 4 tranchant droit, 5-7 face arrière
-        z = ZS[i]; V += [(XL[i], 0, z), (XL[i] + ret[i], -t[i], z), (arete[i], -t[i] * 1.22, z), (XR[i] - ret[i], -t[i], z), (XR[i], 0, z), (XR[i] - ret[i], t[i], z), (arete[i], t[i] * 1.22, z), (XL[i] + ret[i], t[i], z)]
+        z = Z[i]; V += [(xl[i], 0, z), (xl[i] + ret[i], -t[i], z), (arete[i], -t[i] * 1.22, z), (xr[i] - ret[i], -t[i], z), (xr[i], 0, z), (xr[i] - ret[i], t[i], z), (arete[i], t[i] * 1.22, z), (xl[i] + ret[i], t[i], z)]
     F = [[col(i, c), col(i, (c + 1) % 8), col(i + 1, (c + 1) % 8), col(i + 1, c)] for i in range(n - 1) for c in range(8)] + [[col(0, c) for c in range(8)][::-1], [col(n - 1, c) for c in range(8)]]
     V = np.array(V); M.ajoute(V, F, uv_lame(V[:, 0], V[:, 2]))
 
@@ -52,8 +55,8 @@ def lame(M, ep=0.019, rng=None):
 def construire():
     M = Maillage(); lame(M)
     # garde : barre de fer, blocs de laiton aux bouts, collier de laiton qui pince la lame (languettes sur les deux faces)
-    M.boite((0, 0, 0.022), (0.125, 0.021, 0.024), "fer", 0.005)
-    for sx in (-1, 1): M.boite((sx * 0.128, 0, 0.022), (0.030, 0.030, 0.032), "laiton", 0.006)
+    M.boite((0, 0, 0.022), (0.108, 0.021, 0.024), "fer", 0.005)
+    for sx in (-1, 1): M.boite((sx * 0.110, 0, 0.022), (0.028, 0.030, 0.032), "laiton", 0.006)
     M.boite((0, 0, 0.030), (0.062, 0.030, 0.036), "laiton", 0.006); M.boite((0.0, 0, 0.105), (0.040, 0.026, 0.050), "laiton", 0.005); M.boite((-0.045, 0, 0.085), (0.020, 0.0245, 0.030), "laiton", 0.004)
     # poignée bandée, viroles et pommeau carré
     M.tube(-0.262, -0.004, 0.0195, 0.0165, "cuir", anneaux=[(-0.235, 0.10), (-0.19, 0.08), (-0.145, 0.10), (-0.10, 0.08), (-0.055, 0.10)])
@@ -71,7 +74,7 @@ def textures(dossier):
     px = (LAME["x"][1] - LAME["x"][0]) / ((LAME["u"][1] - LAME["u"][0]) * TW); bord = ndi.distance_transform_edt(dans) * px      # distance au tranchant (m)
     # cassure en dents de scie entre la pierre (près de la garde) et le cristal
     zb = 0.40 + 0.055 * (np.abs(((x * 21) % 1.0) - 0.5) * 2 - 0.5) + 0.03 * np.sin(x * 70) + 0.05 * (x + 0.02) * 4; pierre = z < zb
-    g = 0.05 * br(1.5) + 0.07 * br(7) + 0.09 * br(30); col_p = np.array([0.52, 0.51, 0.495]) * (1 + g)[..., None]
+    g = 0.05 * br(1.5) + 0.07 * br(7) + 0.09 * br(30); col_p = np.array([0.43, 0.42, 0.405]) * (1 + g)[..., None]
     ta = np.clip(br(16) - 0.9, 0, 1); col_p = col_p * (1 - 0.75 * ta[..., None]) + np.array([0.36, 0.19, 0.10]) * 0.75 * ta[..., None]
     piq = np.clip(ndi.gaussian_filter((rng.uniform(size=(TH, TW)) > 0.997).astype(float), 1.5) * 20, 0, 0.8); col_p *= (1 - piq[..., None])
     for cx_, cz_ in ((-0.05, 0.19), (0.05, 0.19), (-0.055, 0.30), (0.06, 0.31), (0.0, 0.25)):      # rivets
@@ -96,7 +99,7 @@ def textures(dossier):
     # tuiles : laiton, fer, cuir bandé (rayures en travers de la poignée)
     def tuile(nom, fn):
         u0, v0, u1, v1 = TUILE[nom]; a, b_, c, d = int((1 - v1) * TH), int((1 - v0) * TH), int(u0 * TW), int(u1 * TW); img[a:b_, c:d] = fn((b_ - a, d - c))
-    tuile("laiton", lambda sh: np.array([0.42, 0.30, 0.13]) * (1 + 0.10 * br(1.5, sh) + 0.16 * br(10, sh))[..., None] * (1 - 0.5 * np.clip(br(8, sh) - 0.9, 0, 1))[..., None])
+    tuile("laiton", lambda sh: np.array([0.36, 0.255, 0.105]) * (1 + 0.10 * br(1.5, sh) + 0.16 * br(10, sh))[..., None] * (1 - 0.5 * np.clip(br(8, sh) - 0.9, 0, 1))[..., None])
     tuile("fer", lambda sh: np.array([0.20, 0.185, 0.18]) * (1 + 0.12 * br(1.5, sh) + 0.15 * br(9, sh))[..., None] + np.array([0.20, 0.09, 0.04]) * np.clip(br(7, sh) - 0.8, 0, 1)[..., None] * 0.6)
     tuile("cuir", lambda sh: np.array([0.085, 0.07, 0.065]) * (1 + 0.12 * br(1.2, sh) - 0.45 * np.exp(-((((np.mgrid[0:sh[0], 0:sh[1]][0] / sh[0] * 9) % 1.0) - 0.5) / 0.10) ** 2))[..., None])
     Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).save(os.path.join(dossier, "epee.png")); Image.fromarray((np.clip(emi, 0, 1) * 255).astype(np.uint8)).save(os.path.join(dossier, "epee_emission.png"))

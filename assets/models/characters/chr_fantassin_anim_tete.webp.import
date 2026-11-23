@@ -2,24 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b5yd2qsbb8nhy"
-path.s3tc="res://.godot/imported/chr_fantassin_anim_tete_albedo.webp-e8623a8cb8528f4320115708e9ab03e2.s3tc.ctex"
+uid="uid://dv5udeg6u27gy"
+path="res://.godot/imported/chr_fantassin_anim_tete.webp-ebb2d3f3db27800da2cef92cdaf8786e.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "b4a9eae3adac08516b5aca3ebdde5867"
+"md5": "4abc27aa38a6b7c2b965cf07e85a0ac1"
 }
 
 [deps]
 
-source_file="res://assets/models/characters/chr_fantassin_anim_tete_albedo.webp"
-dest_files=["res://.godot/imported/chr_fantassin_anim_tete_albedo.webp-e8623a8cb8528f4320115708e9ab03e2.s3tc.ctex"]
+source_file="res://assets/models/characters/chr_fantassin_anim_tete.webp"
+dest_files=["res://.godot/imported/chr_fantassin_anim_tete.webp-ebb2d3f3db27800da2cef92cdaf8786e.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -41,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

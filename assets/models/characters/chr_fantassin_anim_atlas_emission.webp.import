@@ -2,24 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pq37iielajc2"
-path.s3tc="res://.godot/imported/chr_fantassin_anim_emission.webp-4acba34aa26c3946deb2c42fcf33f651.s3tc.ctex"
+uid="uid://dgns3s676e6sd"
+path="res://.godot/imported/chr_fantassin_anim_atlas_emission.webp-7e517dfede54345f6904c529e7b6745d.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "690a75624e76a95b913925e2ed901452"
+"md5": "1af5ff8ce6168a44216f84fab6a0e7b3"
 }
 
 [deps]
 
-source_file="res://assets/models/characters/chr_fantassin_anim_emission.webp"
-dest_files=["res://.godot/imported/chr_fantassin_anim_emission.webp-4acba34aa26c3946deb2c42fcf33f651.s3tc.ctex"]
+source_file="res://assets/models/characters/chr_fantassin_anim_atlas_emission.webp"
+dest_files=["res://.godot/imported/chr_fantassin_anim_atlas_emission.webp-7e517dfede54345f6904c529e7b6745d.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -41,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

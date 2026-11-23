@@ -33,9 +33,10 @@ def fissures(rng, T, n, long_=0.5, jit=0.35, ep=3):
 
 # ------------------------------------------------------------------------------------------------ textures
 def tex_pierre(out, T=1024):
-    """Pierre claire taillée : grain, éclats sombres, taches de rouille, fines fissures noires."""
+    """Pierre taillée : grain, éclats sombres, taches de rouille, fines fissures noires. Teinte mi-sombre : le rendu du jeu
+    (contour, lumière de bord) l'éclaircit beaucoup, une pierre claire y sort blanche."""
     rng = np.random.default_rng(11); g = 0.035 * bruit(rng, (T, T), 2) + 0.05 * bruit(rng, (T, T), 8) + 0.08 * bruit(rng, (T, T), 40)
-    img = np.array([0.60, 0.585, 0.565]) * (1 + g[..., None]); piq = ndi.gaussian_filter((rng.uniform(size=(T, T)) > 0.9992).astype(np.float32), 1.8) * 26
+    img = np.array([0.43, 0.42, 0.405]) * (1 + g[..., None]); piq = ndi.gaussian_filter((rng.uniform(size=(T, T)) > 0.9992).astype(np.float32), 1.8) * 26
     img = img * (1 - np.clip(piq, 0, 0.75)[..., None]); ta = np.clip(bruit(rng, (T, T), 26) - 1.1, 0, 1); img = img * (1 - 0.7 * ta[..., None]) + np.array([0.36, 0.20, 0.12]) * 0.7 * ta[..., None]
     noir = ndi.gaussian_filter(fissures(rng, T, 16, 0.45, ep=2), 0.8); img = img * (1 - 0.8 * np.clip(noir * 1.5, 0, 1)[..., None])
     h = g * 6 - piq * 0.5 - noir * 2.0; sauver(img, out + "/pierre.png"); sauver(carte_normale(ndi.gaussian_filter(h, 0.8), 2.0), out + "/pierre_n.png")
@@ -45,13 +46,13 @@ def tex_cape(out, T=1024):
     rng = np.random.default_rng(4); g = 0.05 * bruit(rng, (T, T), 1.5, False) + 0.06 * bruit(rng, (T, T), 6, False) + 0.10 * bruit(rng, (T, T), 30, False)
     plis = 0.16 * bruit(rng, (1, T), 9)[0][None, :] * np.ones((T, 1)); fil = 0.03 * np.sin(np.arange(T) * 0.9)[None, :] + 0.03 * np.sin(np.arange(T) * 0.9)[:, None]
     haut = np.linspace(1, 0, T)[:, None]                                                # v = 1 en haut de la cape
-    img = np.array([0.040, 0.150, 0.180]) * (1 + g + fil + plis)[..., None] * (0.72 + 0.38 * haut[..., None])
+    img = np.array([0.036, 0.098, 0.112]) * (1 + g + fil + plis)[..., None] * (0.72 + 0.38 * haut[..., None])      # bleu-vert sombre et terne : dans l'arène (lumière bleue) une toile plus claire vire au bleu vif
     use_ = np.clip(bruit(rng, (T, T), 14, False) * 0.9 - 0.2, 0, 1) * (1 - haut); img = img * (1 - 0.55 * use_[..., None]) + np.array([0.20, 0.09, 0.17]) * 0.55 * use_[..., None]
     cy = fissures(rng, T, 3, 0.8, jit=0.22, ep=1); halo = ndi.gaussian_filter(cy, 4) * 1.0; trait = ndi.gaussian_filter(cy, 0.7)
     img = img + CYAN * np.clip(halo * 0.25 + trait, 0, 1)[..., None] * 0.7
     sauver(img, out + "/cape.png"); sauver(np.clip((trait + halo * 0.2)[..., None] * CYAN, 0, 1), out + "/cape_emission.png")
     sauver(carte_normale(ndi.gaussian_filter((plis + g) * 5, 1.0), 1.5), out + "/cape_n.png")
-    return dict(albedo="cape.png", emission="cape_emission.png", emit=1.3, normal="cape_n.png", normal_strength=0.8, rough=0.95, spec=0.1)
+    return dict(albedo="cape.png", emission="cape_emission.png", emit=1.0, normal="cape_n.png", normal_strength=0.8, rough=0.95, spec=0.1)
 
 
 # ------------------------------------------------------------------------------------------------ épaulière
@@ -236,7 +237,7 @@ def habiller(out):
     at = hb.Atelier(out)
     M = dict(cuir=hb.tex_cuir(out, "cuir", base=(0.105, 0.085, 0.080)), cuir_brun=hb.tex_cuir(out, "cuir_brun", base=(0.20, 0.135, 0.095), graine=6, clous=26),
              cuir_noir=hb.tex_cuir(out, "cuir_noir", base=(0.055, 0.050, 0.052), graine=7, clous=6), laiton=hb.tex_laiton(out), bandage=hb.tex_bandage(out),
-             pierre=tex_pierre(out), cape=tex_cape(out), lueur=dict(color=[0.02, 0.25, 0.25], emit_color=[0.20, 0.95, 0.92], emit=3.0, rough=0.6))
+             pierre=tex_pierre(out), cape=tex_cape(out), lueur=dict(color=[0.02, 0.25, 0.25], emit_color=[0.20, 0.95, 0.92], emit=1.5, rough=0.6))
     habits(at); epauliere(at); cape(at)
     for c in ("Left", "Right"): botte(at, c)
     at.ecrire(M)

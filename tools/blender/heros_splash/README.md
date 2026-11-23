@@ -118,10 +118,18 @@ venu d'ailleurs (modèle généré, sculpture) qu'on ne peut pas reconstruire ; 
 `build_body_mh`. `corps_mh.py` lui emprunte la lecture de MakeHuman.
 Le Fantassin (squelette Mixamo) passe sur cette chaîne depuis le 2026-11-23 : voir « Le Fantassin » ci-dessous.
 
-## Le Fantassin (candidat v8, 2026-11-23, pas encore installé dans le jeu)
-`python3 run9_fantassin.py <dossier>` puis `python3 assembler.py <dossier> assets/models/characters/chr_fantassin_anim.glb <sortie.glb>`.
+## Le Fantassin (v9, installé le 2026-11-23)
+```
+python3 epee_fantassin.py <épée.glb>                                   # assets/models/weapons/wpn_epee_fantassin.glb
+BS_EPEE=<épée.glb> python3 run9_fantassin.py <dossier>
+python3 assembler.py <dossier> assets/models/characters/chr_fantassin_anim.glb <sortie.glb>
+```
 - **Squelette Mixamo** : `rigs.json` garde les os sans le préfixe `mixamorig:` (`prefixe_os` le remet dans `pieces.json`). Le
   squelette du GLB est tourné de 90° : `assemble_fb.py` garde le maillage en coordonnées du monde (`matrix_parent_inverse`).
+- **Réassembler sur le GLB du jeu** : une fois le héros installé, le GLB du jeu porte des matrices de liaison bras baissés.
+  Blender en faisait le repos du squelette et les bras se liaient de travers (bras gauche levé à travers l'épaulière,
+  vu le 2026-11-23). `repos_du_squelette` dans `pieces.json` fait lire le repos dans les nœuds du GLB : réassembler sur
+  un GLB déjà installé redonne le même fichier (écart 1e-5, animations comprises).
 - **Planche nettoyée** (`nettoyer_planche_fantassin.py`) : lames du dos, épaulière et cape cachent le corps sur la planche.
   Elles sont effacées (fond recalculé comme dans `segment`) et le côté caché reprend le côté visible en miroir. Sans cela le
   bras gauche sortait en pierre et le dos portait une croix peinte. Axe de face 444 px, de dos 1231 px, bras à y = 187 px :
@@ -129,14 +137,27 @@ Le Fantassin (squelette Mixamo) passe sur cette chaîne depuis le 2026-11-23 : v
 - **Liseré clair du dessin** : la couleur hors silhouette est prise 9 px à l'intérieur du trait, sinon les flancs sortent gris.
 - **Visage** : la tête de face de la planche, agrandie 6 fois (`reperes/prep_fantassin.py`, python3.12 + mediapipe 0.10.14).
   Le splash art (tête vue d'en dessous, 28°) donnait un visage allongé : il sert à juger, pas à mesurer.
-- **Pièces à part** (`pieces_fantassin.py`) : épaulière en dalles sur `LeftShoulder`, cape fixe autour du buste. L'épée (`Epee`)
-  et les lames du dos (`Lames`) sont reprises du GLB du jeu (`garder` dans `pieces.json`).
+- **Habits en relief** (`habits_fb.py`, `pieces_fantassin.py`) : une image projetée sur un corps lisse ne fait pas un
+  vêtement (retour de Juan David). Gilet, plaques de plastron, deux baudriers croisés, ceintures, tassettes, pagne de
+  toile, brassards, gantelet à blocs, bandages, sangles à boucle et col d'étoffe sont de vrais volumes posés sur
+  l'enveloppe du corps (`Atelier.coque`), dessinés **bras baissés** puis ramenés bras en croix pour l'assemblage.
+- **Épaulière** : toit de neuf dalles de pierre sur `LeftShoulder`, bord intérieur à 6 cm du cou, faîte sous le menton,
+  joints lumineux. **Cape** : poncho drapé sur le bras gauche (2 cm et plus du corps), plis, ourlet en lambeaux ; elle
+  suit le buste, et le bras là où elle le touche. **Bottes** : semelle crantée, bout renforcé, tige, revers, sangles.
+- **Épée** (`epee_fantassin.py`) : celle du splash art, à sa taille réelle (`weapon.scale` = [1, 1, 1]). `remplacer` dans
+  `pieces.json` la met dans la main du modèle ; les lames du dos (`Lames`) restent celles du GLB du jeu (`garder`).
+- **Teintes** : pierre, cape et laiton sont plus sombres que sur le dessin. Le rendu du jeu (contour, lumière de bord,
+  lumière bleue de l'arène) les éclaircit : une pierre claire sortait blanche, une cape bleu-vert sortait bleu vif.
+- **Pas fait** : `controle_articulations.py` ne lit pas ce squelette tourné (écart de repère de 2,5 m) ; le contrôle
+  des poses s'est fait sur la planche d'animations de Godot (`tools/qa/capture_heros_anim.gd`).
 - **Reste à faire** : voir `production/HANDOFF.md`.
 
 ## Fichiers
 - `heroes_fb.py` : classe `Hero` (gabarits tracés sur la planche, tête, cheveux, cols, mains).
 - `corps_mh.py` : corps MakeHuman habillé, pose de liaison, texture. `relier_pose.py` : pose de liaison dans le GLB.
   `assembler.py` : assemblage sans interface. `controle_articulations.py` : planche dans les poses du jeu.
+- `habits_fb.py` : habits en relief posés sur le corps (sangles, plaques, boucles, pans de tissu). `pieces_fantassin.py`,
+  `epee_fantassin.py` : pièces et épée du Fantassin.
 - `face_fb.py`, `hair_fb.py`, `plates_fb.py`, `cloth_fb.py`, `shoe_fb.py`, `bodyref.py`, `build_hero.py` : visage, mèches,
   plaques d'armure, cape et tissus, chaussures, recalage planche → référence HD, utilitaires.
 - `reperes/` : 478 repères MediaPipe du visage sur chaque référence (`<héros>.json`) et sur la tête MakeHuman (`mh_<héros>.npz`),
