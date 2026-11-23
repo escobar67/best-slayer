@@ -11,6 +11,29 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 soir (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-23-attaques-aaa`, PR #86) :
+  **attaques AAA, étape 1 : le Fantassin comme héros modèle** (demande de Juan David : « des attaques de qualité digne
+  d'un jeu AAA. Plus de 2,5D », référence League of Legends ; il autorise à reprendre complètement les attaques).
+  **Épée vue à travers** corrigée : l'épée n'était pas dans `_model_mats`, donc n'écrivait pas le stencil du héros et
+  la silhouette `hero_xray` dessinait le bras par-dessus la lame (test de régression dans
+  `hero_readability_melee_test.gd`). **Boîte à outils réutilisable pour les 3 autres héros** : `src/vfx/aaa/fx_meshes.gd`
+  (croissant plein, lance, ruban), `src/vfx/aaa/fx_bursts.gd` (gerbes GPU en réservoir plafonné : étincelles, braises,
+  fumée animée, éclat, débris, ferraille), shaders `fx_energy_volume`, `fx_energy_trail` (traîne + distorsion),
+  `fx_particle(.gdshaderinc, _smoke)`, `fx_shockwave`, textures calculées `assets/vfx/textures/` (outil
+  `tools/vfx/bake_textures.py`). **Fantassin** (`fantassin_fx.gd`, `vfx > style` = "aaa" ; "peint" rend l'ancien rendu) :
+  entailles en volume, lance de l'Estoc, lances + onde de choc + éclat pour l'ultime, étoiles au sol affinées, fumée et
+  débris en particules. **Impact commun** (`feedback.json > impact > aaa`) : éclat + étincelles GPU, entaille plate
+  réduite aux coups lourds. **Réaction du corps touché** (`feedback.json > hit_react`, `feedback_service.gd`), pas sur
+  les boss. **Sons** : 21 fichiers montés par `tools/audio/build_attack_sfx.py` depuis « Oculus Audio Pack 01 »
+  (**CC BY 4.0 : crédit obligatoire dans le jeu distribué**, voir `assets/audio/CREDITS.md`) + synthèse ; sons par héros
+  via `heroes/<héros>.json > sfx` (`player.gd > _attack_sfx`), souffle au départ du coup (nouveau), tintement de critique
+  (`combat_events.crit`). `data_version` 47 → **48**. Outils : `tools/qa/capture_fx_lab.gd` (un scénario par lancement),
+  `tools/qa/planche.py`. Preuves : `production/qa/evidence/attaques-aaa-fantassin-*-2026-11-23.jpg`. GDD
+  `feedback-et-juice.md` § Attaques AAA. **Non vérifié** : les sons n'ont pas été écoutés (contrôle au spectre
+  seulement) ; rendu jugé en OpenGL logiciel, pas en Forward+ sur carte graphique ; coût GPU non mesuré (banc CPU à
+  60 ennemis + combo : 2,9 ms en moyenne, pire image 20,8 ms). **À faire ensuite** : validation de Juan David en jeu,
+  puis Sévère, Brèche, Demain-9 avec la même boîte à outils ; compétence (lame boomerang) et dash du Fantassin pas
+  encore refaits ; crédit Oculus à afficher dans le jeu ou sur la page de téléchargement avant la prochaine alpha.
 - 2026-11-23 nuit, fusion (Claude, conversation « remodélisation du Fantassin ») : PR #82 (HUD du tutoriel allégé + contour des héros affiné) fusionnée dans `main` sur demande de Juan David (« tu n'as pas fusionné tout ce qui a été fait récemment »). Elle était restée ouverte. `main` fusionné dans la branche avant ; `data_version` **47** (44 pris par la branche, 45 et 46 déjà pris par #85 et #83).
 - 2026-11-23 (Claude, conversation boss, même branche `claude/2026-11-23-hud-entrainement`, PR #82) : **contour des
   héros affiné** (demandes de Juan David : « trop abusé », puis « réduis encore »). `arena_waves.json >

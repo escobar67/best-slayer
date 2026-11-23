@@ -30,8 +30,10 @@ func test_heavy_hit_high_quality_draws_all_layers_and_a_light() -> void:
 	var light_free := HitImpact.lights_alive() < int(_cfg().get("lights_max", 4))
 	var wave := 1 if float(_cfg().get("wave_size", 0.0)) > 0.0 else 0
 	var layers := HitImpact.spawn(_root, Vector3.ZERO, Vector3.FORWARD, Color.CYAN, HitImpact.HEAVY, _cfg(), 2)
-	# éclat + entaille (+ onde si elle n'est pas coupée), + lumière si le plafond n'est pas atteint
-	assert_int(layers).is_equal(2 + wave + (1 if light_free else 0))
+	# éclat + entaille (+ onde si elle n'est pas coupée), + lumière si le plafond n'est pas atteint ; l'impact AAA
+	# (2026-11-23, `impact > aaa`) ajoute la gerbe d'étincelles GPU comme couche à part
+	var burst := 0 if (_cfg().get("aaa", {}) as Dictionary).is_empty() else 1
+	assert_int(layers).is_equal(2 + burst + wave + (1 if light_free else 0))
 
 
 func test_impact_light_and_layers_are_freed_after_their_life() -> void:
@@ -49,14 +51,23 @@ func test_crowded_screen_draws_only_the_star() -> void:
 	for i in cap:
 		HitImpact.spawn(_root, Vector3(i * 0.1, 0, 0), Vector3.FORWARD, Color.CYAN, HitImpact.LIGHT, _cfg(), 0)
 	var layers := HitImpact.spawn(_root, Vector3.ZERO, Vector3.FORWARD, Color.CYAN, HitImpact.HEAVY, _cfg(), 2)
+	if not (_cfg().get("aaa", {}) as Dictionary).is_empty():
+		# Impact AAA (2026-11-23) : éclats et étincelles passent par un réservoir d'émetteurs plafonné
+		# (fx_bursts.gd) ; une gerbe demandée quand tout est occupé est omise, il n'y a plus de panneau par coup léger
+		var bursts: GDScript = load("res://src/vfx/aaa/fx_bursts.gd")
+		assert_int(HitImpact.layers_alive()).is_less_equal(cap)
+		assert_int(int(bursts.call("pool_size", _root))).is_less_equal(int(bursts.get("POOL_MAX")) * 6)
+		return
 	assert_int(layers).is_equal(1)
 
 
 func test_area_hit_has_no_cut() -> void:
 	var wave := 1 if float(_cfg().get("wave_size", 0.0)) > 0.0 else 0
 	var layers := HitImpact.spawn(_root, Vector3.ZERO, Vector3.FORWARD, Color.CYAN, HitImpact.AREA, _cfg(), 1)
-	# éclat (+ onde), pas d'entaille ni de lumière (coup de zone non lourd en qualité moyenne)
-	assert_int(layers).is_equal(1 + wave)
+	# éclat (+ onde), pas d'entaille ni de lumière (coup de zone non lourd en qualité moyenne) ; l'impact AAA ajoute
+	# la gerbe d'étincelles GPU comme couche à part
+	var burst := 0 if (_cfg().get("aaa", {}) as Dictionary).is_empty() else 1
+	assert_int(layers).is_equal(1 + burst + wave)
 
 
 func test_impact_lights_never_exceed_the_cap() -> void:

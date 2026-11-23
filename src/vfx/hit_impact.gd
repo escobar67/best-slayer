@@ -10,6 +10,7 @@ extends RefCounted
 ##   HitImpact.spawn(parent, point, sens, Color("#40F2D9"), HitImpact.HEAVY, cfg, 2)
 
 const SHADER := preload("res://assets/shaders/fx_hit_impact.gdshader")
+const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
 
 ## Force du coup : coup de combo, coup lourd (finisher, critique, compétence), coup de zone (sans entaille).
 const LIGHT := 0
@@ -37,15 +38,38 @@ static func spawn(parent: Node, pos: Vector3, dir: Vector3, color: Color, streng
 	# Plafond de panneaux vivants (coup de zone sur 60 ennemis) : au-delà, seul l'éclat est dessiné
 	var crowded := _layers_alive >= int(cfg.get("layers_max", 48))
 	var cam := parent.get_viewport().get_camera_3d() if parent.get_viewport() != null else null
-	# Éclat en étoile : toujours
-	layers += _layer(parent, pos, 0, color, float(cfg.get("star_size", 0.7)) * mult, life, float(_count) * 0.7,
-		float(cfg.get("energy", 2.2)), float(cfg.get("star_mix", 0.45)))
+	# Impact AAA (2026-11-23, `impact > aaa`) : éclat en étoile animé et gerbe d'étincelles GPU étirées dans le sens
+	# du coup ; braises et fumée sur les coups lourds. Les émetteurs sont réutilisés (fx_bursts.gd).
+	var aaa: Dictionary = cfg.get("aaa", {})
+	if not aaa.is_empty():
+		var a: Dictionary = aaa.get("heavy" if heavy else ("area" if strength == AREA else "light"), {})
+		var flat := Vector3(dir.x, 0.0, dir.z)
+		flat = flat.normalized() if flat.length() > 0.01 else Vector3.UP
+		if FxBursts.emit(parent, FxBursts.FLARE, pos, Vector3.UP, color.lerp(Color.WHITE, float(aaa.get("flare_white", 0.3))),
+				1, 1.0, float(a.get("flare", 1.0)) * scale):
+			layers += 1
+		var sparks := roundi(float(a.get("sparks", 10)) * scale)
+		if sparks > 0 and FxBursts.emit(parent, FxBursts.SPARKS, pos, (flat + Vector3.UP * 0.45).normalized(), color,
+				sparks, float(a.get("spark_speed", 1.0)), 1.0):
+			layers += 1
+		if quality >= 1 and int(a.get("embers", 0)) > 0:
+			FxBursts.emit(parent, FxBursts.EMBERS, pos, Vector3.UP, color, int(a.get("embers", 0)))
+		if quality >= 1 and int(a.get("smoke", 0)) > 0:
+			FxBursts.emit(parent, FxBursts.SMOKE, pos - Vector3.UP * 0.3, Vector3.UP, Color(0.55, 0.57, 0.62),
+				int(a.get("smoke", 0)), 1.0, 0.8)
+	else:
+		# Éclat en étoile (rendu du 2026-11-22)
+		layers += _layer(parent, pos, 0, color, float(cfg.get("star_size", 0.7)) * mult, life, float(_count) * 0.7,
+			float(cfg.get("energy", 2.2)), float(cfg.get("star_mix", 0.45)))
 	if crowded:
 		return layers
 	# Entaille : coups directs seulement, orientée dans le plan de l'écran perpendiculairement au coup
-	if strength != AREA:
+	# En style AAA, l'entaille plate est réduite (`aaa > cut`) et réservée aux coups lourds : en grand, elle formait
+	# deux « ailes » blanches qui cachaient l'ennemi touché (capture du 2026-11-23)
+	var cut := 1.0 if aaa.is_empty() else (float(aaa.get("cut", 0.4)) if heavy else 0.0)
+	if strength != AREA and cut > 0.0:
 		var spin := _screen_angle(cam, dir) + (0.35 if _count % 2 == 0 else -0.35)
-		layers += _layer(parent, pos, 1, color, float(cfg.get("cut_size", 1.0)) * mult, life * float(cfg.get("cut_life_mult", 1.6)),
+		layers += _layer(parent, pos, 1, color, float(cfg.get("cut_size", 1.0)) * mult * cut, life * float(cfg.get("cut_life_mult", 1.6)),
 			spin, float(cfg.get("energy", 2.2)))
 	# Onde de choc : qualité moyenne et plus, ou coup lourd
 	if (quality >= 1 or heavy) and float(cfg.get("wave_size", 1.1)) > 0.0:

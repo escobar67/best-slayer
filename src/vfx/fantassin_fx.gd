@@ -17,6 +17,14 @@ const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
 const HitImpact := preload("res://src/vfx/hit_impact.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const Fx := preload("res://src/core/fx.gd")
+const FxMeshes := preload("res://src/vfx/aaa/fx_meshes.gd")
+const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
+const VOLUME_SHADER := preload("res://assets/shaders/fx_energy_volume.gdshader")
+const TRAIL_SHADER := preload("res://assets/shaders/fx_energy_trail.gdshader")
+const NOISE_TEX := preload("res://assets/vfx/textures/fx_noise.png")
+const SHOCK_SHADER := preload("res://assets/shaders/fx_shockwave.gdshader")
+## Rampe d'énergie AAA : fond bleu profond → turquoise → blanc chaud (cœur du tranchant)
+const DEEP := Color(0.02, 0.3, 0.55)
 
 const ENERGY := Color(0.25, 0.95, 0.85)
 const STEEL := Color(0.85, 1.0, 1.0)
@@ -59,6 +67,146 @@ static func slash(parent: Node, origin: Vector3, dir: Vector3, radius: float, ha
 		tilt_deg: float, kind := COMBO) -> void:
 	if parent == null or not parent.is_inside_tree():
 		return
+	if str(cfg().get("style", "aaa")) == "aaa":
+		slash_aaa(parent, origin, dir, radius, half_deg, side, tilt_deg, kind)
+	else:
+		_slash_painted(parent, origin, dir, radius, half_deg, side, tilt_deg, kind)
+
+
+## Entaille AAA (chantier « attaques AAA », 2026-11-23) : lame d'énergie EN VOLUME (croissant plein, lisible sous tous
+## les angles), traîne lumineuse, distorsion de l'air derrière la lame (qualité moyenne et haute), étincelles d'acier
+## arrachées le long du geste, braises qui restent, lumière brève sur la tête. Réglages :
+## `assets/data/heroes/fantassin.json > vfx > slash_aaa`.
+static func slash_aaa(parent: Node, origin: Vector3, dir: Vector3, radius: float, half_deg: float, side: float,
+		tilt_deg: float, kind := COMBO) -> void:
+	var all: Dictionary = cfg().get("slash_aaa", {})
+	var k: Dictionary = all.get(["combo", "finisher", "dash", "spin"][kind], {})
+	var life := float(k.get("life_s", 0.3))
+	var sweep := float(k.get("sweep_part", 0.3))
+	var quality := _quality(parent)
+	_count += 1
+	var seed := float(_count % 17) * 3.7
+	var flat := Vector3(dir.x, 0.0, dir.z)
+	flat = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
+	var pivot := Node3D.new()
+	parent.add_child(pivot)
+	pivot.global_position = origin
+	pivot.global_rotation = Vector3(0.0, atan2(-flat.x, -flat.z), 0.0)
+	pivot.rotate_object_local(Vector3.FORWARD, deg_to_rad(tilt_deg))
+	var mats: Array[ShaderMaterial] = []
+	# 1. Lame d'énergie en volume
+	var vol := MeshInstance3D.new()
+	vol.mesh = FxMeshes.crescent_volume(radius, half_deg, float(k.get("width", 1.0)), float(k.get("thickness", 0.22)), side)
+	vol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var vm := ShaderMaterial.new()
+	vm.shader = VOLUME_SHADER
+	vm.set_shader_parameter("noise_tex", NOISE_TEX)
+	vm.set_shader_parameter("deep_color", DEEP)
+	vm.set_shader_parameter("body_color", ENERGY)
+	vm.set_shader_parameter("core_color", STEEL)
+	vm.set_shader_parameter("energy", float(k.get("energy", 1.8)))
+	vm.set_shader_parameter("core_energy", float(k.get("core_energy", 4.0)))
+	vm.set_shader_parameter("sweep_part", sweep)
+	vm.set_shader_parameter("seed", seed)
+	vol.material_override = vm
+	pivot.add_child(vol)
+	mats.append(vm)
+	# 2. Traîne lumineuse, plus large et en léger retard ; 3. distorsion de l'air (qualité moyenne et haute)
+	var trail_w := float(k.get("trail_width", 1.6))
+	for mode in ([0, 1] if quality >= 1 else [0]):
+		var tr := MeshInstance3D.new()
+		tr.mesh = FxMeshes.ribbon(radius * 1.04, half_deg * 1.05, trail_w * (1.15 if mode == 1 else 1.0), side)
+		tr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var tm := ShaderMaterial.new()
+		tm.shader = TRAIL_SHADER
+		tm.set_shader_parameter("noise_tex", NOISE_TEX)
+		tm.set_shader_parameter("mode", mode)
+		tm.set_shader_parameter("color", ENERGY)
+		tm.set_shader_parameter("energy", float(k.get("trail_energy", 1.6)))
+		tm.set_shader_parameter("opacity", float(k.get("trail_opacity", 0.55)))
+		tm.set_shader_parameter("distortion", float(k.get("distortion", 0.02)))
+		tm.set_shader_parameter("sweep_part", sweep)
+		tm.set_shader_parameter("lag", 0.08 if mode == 0 else 0.12)
+		tm.set_shader_parameter("seed", seed + 1.3)
+		tr.material_override = tm
+		pivot.add_child(tr)
+		mats.append(tm)
+	var tw := pivot.create_tween()
+	tw.tween_method(func(v: float) -> void:
+		for m in mats:
+			m.set_shader_parameter("life", v), 0.0, 1.0, life)
+	tw.tween_callback(pivot.queue_free)
+	# 4. Étincelles d'acier arrachées le long du geste, puis braises qui restent sur l'arc
+	var sparks := int(k.get("sparks", 10))
+	var embers := int(k.get("embers", 8)) if quality >= 1 else 0
+	var sweep_s := life * sweep
+	var xf := pivot.global_transform
+	for j in 3:
+		var t := (float(j) + 1.0) / 3.0
+		var a := lerpf(deg_to_rad(half_deg), -deg_to_rad(half_deg), t) * side
+		var local := Vector3(-sin(a), 0.0, -cos(a)) * radius
+		var ahead := Vector3(-sin(a - 0.15 * side), 0.0, -cos(a - 0.15 * side)) * radius
+		var at := xf * local
+		var tangent := ((xf * ahead) - at).normalized()
+		var delay := sweep_s * t
+		# Minuterie portée par le pivot (enfant de `parent`) : si la scène est libérée avant, elle meurt avec lui
+		# et la gerbe n'est jamais lancée sur un nœud libéré
+		pivot.create_tween().tween_callback(func() -> void:
+			FxBursts.emit(parent, FxBursts.SPARKS, at, (tangent + Vector3.UP * 0.35).normalized(), STEEL.lerp(ENERGY, 0.35),
+				sparks / 3 + (sparks % 3 if j == 2 else 0), 1.0, 1.0)
+			if embers > 0:
+				FxBursts.emit(parent, FxBursts.EMBERS, at, Vector3.UP, ENERGY, embers / 3, 1.0, 1.0)
+			if j == 2:
+				HitImpact.flash_light(parent, at, ENERGY, float(k.get("light_energy", 1.4)), radius * 1.6, 0.14)).set_delay(delay)
+
+
+## Qualité d'effets des options vidéo (0 basse, 1 moyenne, 2 haute) ; haute hors partie (captures, tests).
+static func _quality(node: Node) -> int:
+	var fb := node.get_node_or_null("/root/Feedback") if node != null and node.is_inside_tree() else null
+	return int(fb.call("fx_quality")) if fb != null and fb.has_method("fx_quality") else 2
+
+
+## Étincelles : gerbe GPU étirée dans le sens de la vitesse en style AAA, traits du 2026-11-22 sinon.
+static func _spark(parent: Node, pos: Vector3, dir: Vector3, color: Color, count := 8, speed := 7.0, life := 0.26,
+		size := 1.0) -> void:
+	if _aaa():
+		FxBursts.emit(parent, FxBursts.SPARKS, pos, dir, color, count, speed / 9.0, size)
+	else:
+		ImpactSparks.spawn(parent, pos, dir, color, count, speed, life, size)
+
+
+## Rendu AAA des effets (`vfx > style` = "aaa", valeur par défaut) ; "peint" rend les effets du 2026-11-22.
+static func _aaa() -> bool:
+	return str(cfg().get("style", "aaa")) == "aaa"
+
+
+## Onde de choc au ras du sol : l'air se déforme sur un anneau qui s'élargit jusqu'à `radius` (m). Qualité moyenne et
+## haute seulement (elle relit l'image de l'écran). Aucun anneau coloré (réservé aux télégraphes des ennemis).
+static func shockwave(parent: Node, center: Vector3, radius: float, life := 0.45, strength := 1.0) -> void:
+	if parent == null or not parent.is_inside_tree() or _quality(parent) < 1:
+		return
+	if _plane == null:
+		_plane = PlaneMesh.new()
+		_plane.size = Vector2(2.0, 2.0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = _plane
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := ShaderMaterial.new()
+	mat.shader = SHOCK_SHADER
+	mat.set_shader_parameter("noise_tex", NOISE_TEX)
+	mat.set_shader_parameter("distortion", 0.03 * strength)
+	mi.material_override = mat
+	parent.add_child(mi)
+	mi.global_position = center + Vector3.UP * 0.06
+	mi.scale = Vector3(radius, 1.0, radius)
+	var tw := mi.create_tween()
+	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("life", v), 0.0, 1.0, life)
+	tw.tween_callback(mi.queue_free)
+
+
+## Entaille « peinte » du 2026-11-22 (ruban plat), gardée pour comparer : `vfx > style` = "peint".
+static func _slash_painted(parent: Node, origin: Vector3, dir: Vector3, radius: float, half_deg: float, side: float,
+		tilt_deg: float, kind := COMBO) -> void:
 	var c: Dictionary = cfg().get("slash", {})
 	var k: Dictionary = c.get(["combo", "finisher", "dash", "spin"][kind], {})
 	var width := float(k.get("width", 0.8))
@@ -91,7 +239,7 @@ static func slash(parent: Node, origin: Vector3, dir: Vector3, radius: float, ha
 		tw.chain().tween_callback(mi.queue_free)
 	# Éclats d'acier arrachés au bout de la lame, dans le sens du balayage
 	var sweep := Vector3(dir.z, 0.0, -dir.x) * side
-	ImpactSparks.spawn(parent, origin + dir * radius * 0.8, (dir * 0.6 + sweep).normalized(), STEEL,
+	_spark(parent, origin + dir * radius * 0.8, (dir * 0.6 + sweep).normalized(), STEEL,
 		int(k.get("sparks", 6)), 7.5, 0.22, 0.7)
 
 
@@ -152,8 +300,10 @@ static func ground_gash(parent: Node, start: Vector3, dir: Vector3, length: floa
 	var g: Dictionary = cfg().get("gash", {})
 	mat.set_shader_parameter("energy", energy if energy > 0.0 else float(g.get("energy", 3.0)))
 	# Étoile : le panneau est bien plus grand, la fente doit rester fine (largeurs en proportion du panneau)
-	mat.set_shader_parameter("core_width", float(g.get("core_width", 0.13)) * (0.6 if rays > 1 else 1.0))
-	mat.set_shader_parameter("scorch_width", float(g.get("scorch_width", 0.5)) * (0.45 if rays > 1 else 1.0))
+	# Style AAA : fissures fines à cœur lumineux (`gash > aaa_thin`), au lieu de larges rayons plats
+	var thin := float(g.get("aaa_thin", 0.45)) if _aaa() else 1.0
+	mat.set_shader_parameter("core_width", float(g.get("core_width", 0.13)) * (0.6 if rays > 1 else 1.0) * thin)
+	mat.set_shader_parameter("scorch_width", float(g.get("scorch_width", 0.5)) * (0.45 if rays > 1 else 1.0) * thin)
 	mi.material_override = mat
 	mi.extra_cull_margin = length
 	parent.add_child(mi)
@@ -178,6 +328,19 @@ static func ground_gash(parent: Node, start: Vector3, dir: Vector3, length: floa
 ## `glow` > 0 : cœur teinté de turquoise au tout début (coups chargés d'énergie).
 static func dust(parent: Node, center: Vector3, count: int, radius: float, size := 1.0, life := 0.7, glow := 0.0) -> void:
 	if parent == null or not parent.is_inside_tree() or count <= 0:
+		return
+	if _aaa():
+		# Fumée animée qui gonfle et se déchire (planche fx_smoke.png), poussée vers l'extérieur ; cœur d'énergie
+		# au tout début quand `glow` > 0
+		var tint := Color(str((cfg().get("dust", {}) as Dictionary).get("smoke_tint", "#A3A9B8")))
+		for i in count:
+			_count += 1
+			var a := TAU * (float(i) + _h(_count, 0) * 0.6) / float(count)
+			var out := Vector3(cos(a), 0.0, sin(a))
+			FxBursts.emit(parent, FxBursts.SMOKE, center + out * radius * lerpf(0.4, 0.9, _h(_count, 1)) + Vector3.UP * 0.25,
+				(out + Vector3.UP * 0.5).normalized(), tint, 2, 1.0 + radius * 0.3, size, life / 0.85)
+		if glow > 0.0:
+			FxBursts.emit(parent, FxBursts.EMBERS, center + Vector3.UP * 0.3, Vector3.UP, ENERGY, roundi(6.0 * glow) + 2)
 		return
 	if _quad == null:
 		_quad = QuadMesh.new()
@@ -214,6 +377,14 @@ static func dust(parent: Node, center: Vector3, count: int, radius: float, size 
 ## Éclats de dalle (pierre) ou de ferraille (`iron` = vrai) projetés en cloche depuis `center`, éclairés par la scène.
 static func debris(parent: Node, center: Vector3, count: int, speed := 6.0, size := 0.12, iron := false, dir := Vector3.ZERO) -> void:
 	if parent == null or not parent.is_inside_tree() or count <= 0:
+		return
+	if _aaa():
+		# Éclats éclairés par la scène, projetés en cloche (particules GPU réutilisées)
+		var up := Vector3.UP
+		if dir.length() > 0.01:
+			up = (Vector3(dir.x, 0.0, dir.z).normalized() * 0.6 + Vector3.UP).normalized()
+		FxBursts.emit(parent, FxBursts.SCRAP if iron else FxBursts.DEBRIS, center + Vector3.UP * 0.15, up, Color.WHITE, count,
+			speed / 6.5, size / 0.11)
 		return
 	if _chunk == null:
 		_chunk = BoxMesh.new()
@@ -269,6 +440,11 @@ static func finisher_impact(parent: Node, feet: Vector3, dir: Vector3, reach: fl
 	debris(parent, hit, int(f.get("debris", 7)), 5.5, 0.11, false, dir)
 	debris(parent, hit, int(f.get("scrap", 6)), 6.5, 0.07, true, dir)
 	HitImpact.flash_light(parent, hit + Vector3.UP * 0.4, ENERGY, float(f.get("light_energy", 3.0)), 5.0, 0.18)
+	if _aaa():
+		shockwave(parent, hit, float(f.get("shock_radius", 3.2)), float(f.get("shock_life_s", 0.42)))
+		FxBursts.emit(parent, FxBursts.SPARKS, hit + Vector3.UP * 0.2, (dir + Vector3.UP * 0.9).normalized(),
+			STEEL.lerp(ENERGY, 0.3), int(f.get("sparks", 20)), 1.3)
+		FxBursts.emit(parent, FxBursts.EMBERS, hit + Vector3.UP * 0.3, Vector3.UP, ENERGY, int(f.get("embers", 14)), 1.4)
 
 
 ## Estoc chargé : la lame perce en ligne droite. Lance d'énergie (cœur blanc, gaine turquoise), sol fendu sur toute la
@@ -279,18 +455,59 @@ static func thrust(parent: Node, feet: Vector3, dir: Vector3, length: float, rat
 	var flat := Vector3(dir.x, 0.0, dir.z).normalized()
 	var a := feet + Vector3.UP * 1.0 + flat * 0.6
 	var b := a + flat * length
-	Fx.streak(parent, a, b, Color(ENERGY, 0.9), 0.22 + 0.12 * ratio, 0.3)
-	Fx.streak(parent, a, b, Color(STEEL, 1.0), 0.06 + 0.03 * ratio, 0.22)
+	if _aaa():
+		_spear(parent, a, flat, length, ratio)
+	else:
+		Fx.streak(parent, a, b, Color(ENERGY, 0.9), 0.22 + 0.12 * ratio, 0.3)
+		Fx.streak(parent, a, b, Color(STEEL, 1.0), 0.06 + 0.03 * ratio, 0.22)
 	ground_gash(parent, feet + flat * 0.4, flat, length + 0.8, 1.0, 0.8)
 	dust(parent, feet, 3, 0.4, 0.7, 0.5, 0.4)
-	ImpactSparks.spawn(parent, b, flat, STEEL, 10, 9.0, 0.3, 1.0)
+	_spark(parent, b, flat, STEEL, 10, 9.0, 0.3, 1.0)
 	HitImpact.flash_light(parent, feet + flat * length * 0.5 + Vector3.UP, ENERGY, 2.5, length, 0.2)
+
+
+## Lance d'énergie en volume de l'estoc : elle jaillit vers l'avant (la pointe court jusqu'au bout), traîne de
+## distorsion dans son axe, étincelles le long du trajet.
+static func _spear(parent: Node, from: Vector3, flat: Vector3, length: float, ratio: float, sparks := true) -> void:
+	var t: Dictionary = cfg().get("thrust_aaa", {})
+	_count += 1
+	var pivot := Node3D.new()
+	parent.add_child(pivot)
+	pivot.global_position = from
+	pivot.global_rotation = Vector3(0.0, atan2(-flat.x, -flat.z), 0.0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = FxMeshes.spear(length + 0.6, float(t.get("width", 0.55)) * (1.0 + 0.4 * ratio),
+		float(t.get("thickness", 0.4)) * (1.0 + 0.4 * ratio))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := ShaderMaterial.new()
+	m.shader = VOLUME_SHADER
+	m.set_shader_parameter("noise_tex", NOISE_TEX)
+	m.set_shader_parameter("deep_color", DEEP)
+	m.set_shader_parameter("body_color", ENERGY)
+	m.set_shader_parameter("core_color", STEEL)
+	m.set_shader_parameter("energy", float(t.get("energy", 2.4)))
+	m.set_shader_parameter("core_energy", float(t.get("core_energy", 5.0)))
+	m.set_shader_parameter("sweep_part", float(t.get("sweep_part", 0.22)))
+	m.set_shader_parameter("seed", float(_count % 17) * 3.7)
+	mi.material_override = m
+	pivot.add_child(mi)
+	var life := float(t.get("life_s", 0.36))
+	var tw := pivot.create_tween()
+	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("life", v), 0.0, 1.0, life)
+	tw.tween_callback(pivot.queue_free)
+	if not sparks:
+		return
+	for j in 3:
+		var at := from + flat * length * (float(j) + 1.0) / 3.0
+		FxBursts.emit(parent, FxBursts.SPARKS, at, (flat + Vector3.UP * 0.5).normalized(), STEEL.lerp(ENERGY, 0.3),
+			int(t.get("sparks", 18)) / 3, 1.2)
+	FxBursts.emit(parent, FxBursts.EMBERS, from + flat * length * 0.5, Vector3.UP, ENERGY, int(t.get("embers", 10)))
 
 
 ## Arrachement des marques de Rouille : flocons de rouille et éclats de ferraille qui sautent de l'ennemi.
 static func rust_rip(parent: Node, pos: Vector3, marks: int) -> void:
 	var r: Dictionary = cfg().get("rust", {})
-	ImpactSparks.spawn(parent, pos + Vector3.UP * 0.9, Vector3.UP, RUST.lightened(0.25), int(r.get("flakes_per_mark", 5)) * marks,
+	_spark(parent, pos + Vector3.UP * 0.9, Vector3.UP, RUST.lightened(0.25), int(r.get("flakes_per_mark", 5)) * marks,
 		6.0, 0.45, 1.2)
 
 
@@ -298,16 +515,18 @@ static func rust_rip(parent: Node, pos: Vector3, marks: int) -> void:
 static func rust_burst(parent: Node, pos: Vector3, radius: float) -> void:
 	var r: Dictionary = cfg().get("rust", {})
 	debris(parent, pos + Vector3.UP * 0.5, int(r.get("burst_debris", 12)), 7.0, 0.09, true)
-	ImpactSparks.spawn(parent, pos + Vector3.UP * 0.8, Vector3.UP, RUST.lightened(0.35), int(r.get("burst_flakes", 18)), 9.0,
+	_spark(parent, pos + Vector3.UP * 0.8, Vector3.UP, RUST.lightened(0.35), int(r.get("burst_flakes", 18)), 9.0,
 		0.5, 1.4)
 	dust(parent, pos, 4, radius * 0.5, 0.8, 0.6, 0.0)
 	HitImpact.flash_light(parent, pos + Vector3.UP * 0.6, Color(1.0, 0.6, 0.3), 2.0, radius * 2.0, 0.16)
+	if _aaa():
+		shockwave(parent, pos, radius * 1.4, 0.38, 0.8)
 
 
 ## Dash : départ arraché au sol (poussière) et quelques étincelles d'acier vers l'arrière.
 static func dash_start(parent: Node, feet: Vector3, dir: Vector3) -> void:
 	dust(parent, feet - dir * 0.3, 2, 0.35, 0.55, 0.45, 0.0)
-	ImpactSparks.spawn(parent, feet + Vector3.UP * 0.25, -dir, STEEL, 5, 6.0, 0.22, 0.6)
+	_spark(parent, feet + Vector3.UP * 0.25, -dir, STEEL, 5, 6.0, 0.22, 0.6)
 
 
 ## Charge du coup chargé : l'énergie est aspirée vers la lame (filets qui convergent) ; pleine charge : la lame flambe.
@@ -332,9 +551,9 @@ static func charge_pulse(parent: Node, sword_pos: Vector3, ratio: float, full: b
 	tw.tween_property(pivot, "rotation:y", TAU * 0.5, 0.28)
 	tw.tween_property(pivot, "scale", pivot.scale * 1.15, 0.28)
 	tw.chain().tween_callback(pivot.queue_free)
-	ImpactSparks.spawn(parent, sword_pos, Vector3.UP, ENERGY.lightened(0.3), 3 + int(ratio * 6.0), 3.0, 0.3, 0.7)
+	_spark(parent, sword_pos, Vector3.UP, ENERGY.lightened(0.3), 3 + int(ratio * 6.0), 3.0, 0.3, 0.7)
 	if full:
-		ImpactSparks.spawn(parent, sword_pos, Vector3.UP, STEEL, 12, 5.0, 0.35, 0.9)
+		_spark(parent, sword_pos, Vector3.UP, STEEL, 12, 5.0, 0.35, 0.9)
 		HitImpact.flash_light(parent, sword_pos, ENERGY, 2.5, 4.0, 0.25)
 
 
@@ -373,8 +592,18 @@ static func ult_release(parent: Node, center: Vector3, count: int) -> void:
 		float(u.get("star_energy", 1.6)))
 	dust(parent, center, int(u.get("dust", 10)), float(u.get("dust_radius", 2.4)), 1.1, 0.9, 0.0)
 	debris(parent, center, int(u.get("debris", 12)), 8.0, 0.13)
-	ImpactSparks.spawn(parent, center + Vector3.UP * 1.0, Vector3.UP, STEEL, int(u.get("sparks", 24)), 11.0, 0.4, 1.3)
+	_spark(parent, center + Vector3.UP * 1.0, Vector3.UP, STEEL, int(u.get("sparks", 24)), 11.0, 0.4, 1.3)
 	HitImpact.flash_light(parent, center + Vector3.UP * 1.5, ENERGY, float(u.get("light_energy", 6.0)), 9.0, 0.35, 6)
+	if _aaa():
+		shockwave(parent, center, float(u.get("shock_radius", 7.0)), 0.6, 1.4)
+		FxBursts.emit(parent, FxBursts.EMBERS, center + Vector3.UP, Vector3.UP, ENERGY, 20, 2.0, 1.3)
+		FxBursts.emit(parent, FxBursts.FLARE, center + Vector3.UP * 1.1, Vector3.UP, STEEL, 1, 1.0, 4.5)
+		# Une lance d'énergie en volume jaillit dans l'axe de chaque lame (mêmes directions que player.gd) : l'ultime
+		# prend de la hauteur au lieu de n'exister qu'au sol. Au plus `lances_max` (objets qui ajoutent des lames).
+		var lances := mini(count, int(u.get("lances_max", 12)))
+		for i in lances:
+			var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * float(i) / float(count))
+			_spear(parent, center + Vector3.UP * 1.0 + d * 0.8, d, float(u.get("lance_length", 5.5)), 0.6, false)
 
 
 ## Plongeon (attaque en l'air) : la lame se plante, étoile de 5 fentes courtes et poussière.
@@ -383,6 +612,9 @@ static func plunge_impact(parent: Node, center: Vector3, radius: float) -> void:
 	dust(parent, center, 6, radius * 0.6, 0.9, 0.7, 0.5)
 	debris(parent, center, 8, 6.0, 0.11)
 	HitImpact.flash_light(parent, center + Vector3.UP * 0.6, ENERGY, 3.0, radius * 2.0, 0.2)
+	if _aaa():
+		shockwave(parent, center, radius * 1.6, 0.45, 1.2)
+		FxBursts.emit(parent, FxBursts.SPARKS, center + Vector3.UP * 0.2, Vector3.UP, STEEL.lerp(ENERGY, 0.3), 20, 1.2)
 
 
 ## Valeur pseudo-aléatoire stable dans [0, 1[ (présentation seulement, jamais un flux de hasard de jeu).

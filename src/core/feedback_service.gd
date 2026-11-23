@@ -73,10 +73,40 @@ func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 		bool(packet.is_crit), float(packet.crit_damage))
 	number(target as Node3D, target.call("damage_number_anchor"), float(packet.final_damage), str(packet.type), bool(packet.is_crit), raw)
 	_sparks(packet, target as Node3D)
+	_hit_react(packet, target as Node3D)
 	if impact_style() == "riche":
 		_impact(packet, target as Node3D)
 	else:
 		_slash(packet, target as Node3D)
+
+
+## Réaction du corps touché (chantier « attaques AAA », 2026-11-23) : l'ennemi frappé par un héros bascule un court
+## instant dans le sens du coup puis se redresse avec un léger rebond. Donne du poids au coup sans toucher à la
+## simulation : seule l'inclinaison du nœud visuel `body` change (ADR-0005), jamais la position ni la collision.
+## Réglages : feedback.json > hit_react (angles en radians ; clé absente = pas de réaction). Pas sur les boss.
+func _hit_react(packet: RefCounted, target: Node3D) -> void:
+	var c: Dictionary = cfg.get("hit_react", {})
+	if c.is_empty() or target == null or not target.is_inside_tree() or target.is_in_group("player") or target.is_in_group("boss"):
+		return
+	if bool(packet.soft) or str(packet.team) != "hero" or int(packet.final_damage) <= 0:
+		return
+	var body := target.get("body") as Node3D
+	if body == null:
+		return
+	var heavy := bool(packet.is_crit) or str(packet.tag) in ((cfg.get("impact", {}) as Dictionary).get("heavy_tags", []) as Array)
+	var amp := float(c.get("area" if bool(packet.area) else ("heavy" if heavy else "light"), 0.15))
+	var local := body.global_basis.inverse() * SparkModel.direction(packet.origin, target.global_position)
+	var lean := Vector2(local.z, -local.x).normalized() * amp if Vector2(local.z, local.x).length() > 0.01 else Vector2(amp, 0.0)
+	if target.has_meta(&"hit_react_tween"):
+		var old: Variant = target.get_meta(&"hit_react_tween")
+		if old is Tween and (old as Tween).is_valid():
+			(old as Tween).kill()
+	var tw := body.create_tween()
+	target.set_meta(&"hit_react_tween", tw)
+	tw.tween_property(body, "rotation:x", lean.x, float(c.get("in_s", 0.04))).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(body, "rotation:z", lean.y, float(c.get("in_s", 0.04))).set_ease(Tween.EASE_OUT)
+	tw.tween_property(body, "rotation:x", 0.0, float(c.get("back_s", 0.26))).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(body, "rotation:z", 0.0, float(c.get("back_s", 0.26))).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Style des impacts de coups : « riche » (éclat, entaille, onde, lumière — 2026-11-22) ou « classique » (trait seul,

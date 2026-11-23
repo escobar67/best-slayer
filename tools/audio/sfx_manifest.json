@@ -24,6 +24,11 @@
  "card_pick": [
   "card_pick_1.wav"
  ],
+ "crit": [
+  "crit_1.wav",
+  "crit_2.wav",
+  "crit_3.wav"
+ ],
  "dash": [
   "dash_1.wav",
   "dash_2.wav",
@@ -51,6 +56,38 @@
   "explosion_1.wav",
   "explosion_2.wav",
   "explosion_3.wav"
+ ],
+ "fantassin_finisher": [
+  "fantassin_finisher_1.wav",
+  "fantassin_finisher_2.wav",
+  "fantassin_finisher_3.wav"
+ ],
+ "fantassin_impact": [
+  "fantassin_impact_1.wav",
+  "fantassin_impact_2.wav",
+  "fantassin_impact_3.wav",
+  "fantassin_impact_4.wav"
+ ],
+ "fantassin_plunge": [
+  "fantassin_plunge_1.wav",
+  "fantassin_plunge_2.wav"
+ ],
+ "fantassin_swing": [
+  "fantassin_swing_1.wav",
+  "fantassin_swing_2.wav",
+  "fantassin_swing_3.wav",
+  "fantassin_swing_4.wav"
+ ],
+ "fantassin_thrust": [
+  "fantassin_thrust_1.wav",
+  "fantassin_thrust_2.wav"
+ ],
+ "fantassin_ult_release": [
+  "fantassin_ult_release_1.wav",
+  "fantassin_ult_release_2.wav"
+ ],
+ "fantassin_ult_windup": [
+  "fantassin_ult_windup_1.wav"
  ],
  "finisher": [
   "finisher_1.wav",

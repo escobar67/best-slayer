@@ -225,6 +225,30 @@ Priorité « jeu lisible et digne d'un AAA » (audit du 2026-11-21 : lisibilité
 Outil de contrôle : `tools/qa/capture_melee.gd` ; tests : `tests/unit/feedback/hero_readability_test.gd`,
 `tests/integration/combat/hero_readability_melee_test.gd`.
 
+## Attaques AAA (2026-11-23, Claude — à valider par Juan David)
+
+Demande de Juan David : « des attaques de qualité digne d'un jeu AAA. Plus de 2,5D, des vrais effets travaillés »,
+référence League of Legends, puis Diablo IV, Lost Ark et Path of Exile 2. Le Fantassin sert de héros modèle ; Sévère,
+Brèche et Demain-9 suivront avec la même boîte à outils une fois le niveau validé en jeu.
+
+- **R-A1. Volume, pas ruban.** Une entaille est un croissant plein (section en lentille), lisible de profil, de face
+  et de dessus ; l'Estoc chargé et les lames de l'ultime sont des lances en volume. Rampe de couleur du héros : fond
+  profond → couleur d'énergie → cœur blanc sur le tranchant.
+- **R-A2. Couches d'un coup.** Lame d'énergie, traîne lumineuse en retard, distorsion de l'air (qualité moyenne et
+  haute), étincelles étirées dans le sens de la vitesse, braises qui restent, lumière brève. Coups lourds : onde de
+  choc qui déforme l'image (jamais d'anneau coloré, réservé aux télégraphes ennemis), fumée animée, débris éclairés.
+- **R-A3. Impact sur l'ennemi.** Éclat en étoile et gerbe d'étincelles à la couleur du coup ; l'entaille plate du
+  2026-11-22 est réduite et réservée aux coups lourds (en grand, elle cachait l'ennemi). Le corps touché bascule dans
+  le sens du coup puis se redresse avec un rebond (`hit_react`), plus fort sur un coup lourd ; pas sur les boss.
+- **R-A4. Son en couches.** Souffle de la lame au départ du coup, puis à l'impact : transitoire de métal, choc du
+  corps, grave, queue d'énergie. Sons par héros (`heroes/<héros>.json > sfx`), variantes multiples, tintement de
+  critique commun (`combat_events.crit`).
+- **R-A5. Présentation seulement** (ADR-0005) : rien n'écrit dans la simulation ; les gerbes réutilisent un réservoir
+  plafonné (10 émetteurs par type), le surplus est omis.
+
+Réglages : `heroes/fantassin.json > vfx` (`style`, `slash_aaa`, `thrust_aaa`, `finisher`, `ultimate`) et `sfx` ;
+`feedback.json > impact > aaa` et `hit_react`. `vfx > style` = "peint" rend les effets du 2026-11-22 pour comparer.
+
 ## Open Questions
 
 1. Faut-il un léger **ralenti** (pas un arrêt) au kill d'un boss et à la victoire ? (visuel local uniquement)
