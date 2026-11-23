@@ -1,14 +1,14 @@
 {
 	"schema_version": 1,
-	"_doc": "Tutoriel (GDD Tutoriel & accessibilité, tâche de nuit du 2026-11-15). checklist : actions communes à tous les héros, dans l'ordre affiché ; event = signal suivi (move : mètres parcourus, amount = seuil). keys : panneau de touches (actions de settings_model.gd). dummies : positions des mannequins (x, z). forge : lignes d'explication (clés de traduction).",
+	"_doc": "Tutoriel (GDD Tutoriel & accessibilité, tâche de nuit du 2026-11-15). checklist : actions communes à tous les héros, dans l'ordre où elles sont proposées ; event = signal suivi (move : mètres parcourus, amount = seuil) ; actions = touches montrées à côté de la consigne. keys : bandeau de touches en bas d'écran (actions de settings_model.gd ; « Échap : menu » est affiché à part, sous la consigne). dummies : positions des mannequins (x, z). forge : lignes d'explication (clés de traduction).",
 	"checklist": [
-		{"id": "move", "label": "tuto.goal.move", "event": "move", "amount": 4.0},
-		{"id": "jump", "label": "tuto.goal.jump", "event": "jumped", "amount": 1},
-		{"id": "dash", "label": "tuto.goal.dash", "event": "dashed", "amount": 1},
-		{"id": "hit", "label": "tuto.goal.hit", "event": "dummy_hit", "amount": 1},
-		{"id": "combo", "label": "tuto.goal.combo", "event": "combo_finisher", "amount": 1},
-		{"id": "skill", "label": "tuto.goal.skill", "event": "skill_used", "amount": 1},
-		{"id": "ult", "label": "tuto.goal.ult", "event": "ultimate_used", "amount": 1}
+		{"id": "move", "label": "tuto.goal.move", "event": "move", "amount": 4.0, "actions": ["move_forward", "move_left", "move_back", "move_right"]},
+		{"id": "jump", "label": "tuto.goal.jump", "event": "jumped", "amount": 1, "actions": ["jump"]},
+		{"id": "dash", "label": "tuto.goal.dash", "event": "dashed", "amount": 1, "actions": ["dash"]},
+		{"id": "hit", "label": "tuto.goal.hit", "event": "dummy_hit", "amount": 1, "actions": ["attack"]},
+		{"id": "combo", "label": "tuto.goal.combo", "event": "combo_finisher", "amount": 1, "actions": ["attack"]},
+		{"id": "skill", "label": "tuto.goal.skill", "event": "skill_used", "amount": 1, "actions": ["skill"]},
+		{"id": "ult", "label": "tuto.goal.ult", "event": "ultimate_used", "amount": 1, "actions": ["ultimate"]}
 	],
 	"keys": [
 		{"label": "tuto.key.move", "actions": ["move_forward", "move_left", "move_back", "move_right"]},
@@ -17,8 +17,7 @@
 		{"label": "tuto.key.attack", "actions": ["attack"]},
 		{"label": "tuto.key.skill", "actions": ["skill"]},
 		{"label": "tuto.key.ult", "actions": ["ultimate"]},
-		{"label": "tuto.key.interact", "actions": ["interact"]},
-		{"label": "tuto.key.pause", "fixed": "Échap"}
+		{"label": "tuto.key.interact", "actions": ["interact"]}
 	],
 	"dummies": [[-7.5, -5.5], [-2.5, -6.5], [2.5, -6.5], [7.5, -5.5]],
 	"forge": ["tuto.forge.what", "tuto.forge.when", "tuto.forge.how", "tuto.forge.cost"]

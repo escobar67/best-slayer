@@ -91,3 +91,17 @@ Checklist en coin du hub ; bulles en bas d'écran ; échelle de texte dans Optio
   Retour à l'accueil avec confirmation, Options), Vestiaire (changer de héros recharge la checklist), Enclume
   (explication de la forge).
 - Pas encore fait : état `Terminé` stocké au profil, Coach Bot-7, bulles de première partie (R4).
+
+## Affichage allégé (2026-11-23)
+Retour de Juan David : la checklist complète et le panneau de touches couvraient l'écran. Depuis :
+- **En haut à gauche**, une petite plaque de deux lignes : progression (losanges, un par action, dorés une fois
+  réussie) et **la consigne en cours seulement**, avec sa touche à côté (clé `actions` de chaque action dans
+  `tutorial.json`). La consigne en cours est la première action pas encore réussie ; les actions se valident
+  toujours dans n'importe quel ordre.
+- Une action réussie s'affiche cochée en or 1,2 s, puis la suivante prend sa place. Tout réussi : la plaque indique
+  « Entraînement réussi ! » et rappelle où sont le Vestiaire et l'Enclume (rappel masqué avant).
+- « Échap : menu » en petit texte sous la plaque, sans cadre.
+- **En bas**, les touches sur une seule ligne discrète (fond sombre translucide), centrée ; elles suivent le
+  remappage (R3).
+- Encombrement garanti par test : plaque de moins de 560 × 110, bandeau de moins de 40 de haut (repère 1920 × 1080).
+- Captures : `tools/qa/capture_hud_tutoriel.gd`.

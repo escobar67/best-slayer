@@ -11,6 +11,24 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 nuit, fusion (Claude, conversation « remodélisation du Fantassin ») : PR #82 (HUD du tutoriel allégé + contour des héros affiné) fusionnée dans `main` sur demande de Juan David (« tu n'as pas fusionné tout ce qui a été fait récemment »). Elle était restée ouverte. `main` fusionné dans la branche avant ; `data_version` **47** (44 pris par la branche, 45 et 46 déjà pris par #85 et #83).
+- 2026-11-23 (Claude, conversation boss, même branche `claude/2026-11-23-hud-entrainement`, PR #82) : **contour des
+  héros affiné** (demandes de Juan David : « trop abusé », puis « réduis encore »). `arena_waves.json >
+  player_outline.thickness` 0,03 → 0,012 → 0,006 m et `feedback.json > hero_readability.outline_alpha` 0,7 → 0,5 →
+  0,35. Vaut en solo et en coop (même réglage). Capture
+  `production/qa/evidence/contour-heros-avant-apres-2026-11-23.png` ; GDD `feedback-et-juice.md` R-M1. À valider par
+  Juan David : finesse en jeu, et en coop si la couleur de chaque joueur se reconnaît encore dans la mêlée (non
+  vérifié à plusieurs héros). `capture_hud_tutoriel.gd` accepte un 3ᵉ argument `net` (3D à pleine résolution).
+- 2026-11-23 (Claude, conversation boss, branche `claude/2026-11-23-hud-entrainement`) : **HUD du tutoriel allégé**
+  (demande de Juan David, capture à l'appui : « il est très invasif »). La liste des 7 actions et le grand panneau
+  de touches sont remplacés par une petite plaque en haut à gauche (progression en losanges, consigne en cours et sa
+  touche) et un bandeau de touches d'une ligne en bas. Fichiers : `src/levels/tutorial/tutorial.gd`,
+  `tutorial_model.gd` (`current()`, `goal()`, `line()`, `goal_keys()`, `last_done`), `assets/data/tutorial.json`
+  (`actions` par action ; ligne « Menu » retirée du bandeau, « Échap : menu » reste sous la plaque), `data_version`
+  43 → 44, tests `tests/unit/tutorial/`, `tests/integration/menus/tutorial_test.gd`, outil
+  `tools/qa/capture_hud_tutoriel.gd`, GDD `tutoriel-et-accessibilite.md` § Affichage allégé. Les plaques viennent du
+  thème (`PlatePanel`) : aucun restylage, compatible avec les deux styles d'interface. À valider par Juan David :
+  taille des textes en jeu, et s'il veut pouvoir masquer le bandeau de touches.
 - 2026-11-23 nuit, fusion (Claude, conversation « remodélisation du Fantassin ») : PR #83 fusionnée dans `main` sur
   demande de Juan David (« fusionne tout ce qui a été fait »). `main` fusionné dans la branche juste avant (#84 barres
   de vie, #85 code couleur). `data_version` **46** : #84 et la branche avaient pris 44 chacun de leur côté, #85 a pris

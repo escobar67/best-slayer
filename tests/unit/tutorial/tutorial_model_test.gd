@@ -7,8 +7,8 @@ const GameData := preload("res://src/core/game_data.gd")
 
 const CONFIG := {
 	"checklist": [
-		{"id": "move", "label": "Bouger", "event": "move", "amount": 4.0},
-		{"id": "jump", "label": "Sauter", "event": "jumped", "amount": 1},
+		{"id": "move", "label": "Bouger", "event": "move", "amount": 4.0, "actions": ["move_forward", "move_left"]},
+		{"id": "jump", "label": "Sauter", "event": "jumped", "amount": 1, "actions": ["jump"]},
 		{"id": "combo", "label": "Combo", "event": "combo_finisher", "amount": 1},
 		{"id": "bad", "label": "Inconnu", "event": "pas_un_evenement", "amount": 1},
 	],
@@ -54,6 +54,36 @@ func test_lines_mark_done_goals() -> void:
 	m.record("jumped")
 	var lines := m.lines(func(k: String) -> String: return k)
 	assert_array(lines).contains_exactly(["○  Bouger", "✓  Sauter", "○  Combo"])
+
+
+func test_current_is_the_first_goal_not_done_yet_whatever_the_order_played() -> void:
+	# Arrange
+	var m := TutorialModel.new(CONFIG)
+	assert_str(str(m.current()["id"])).is_equal("move")
+	# Act : le joueur saute avant d'avoir marché
+	m.record("jumped")
+	# Assert : la consigne reste « Bouger », la dernière action réussie est le saut
+	assert_str(str(m.current()["id"])).is_equal("move")
+	assert_str(m.last_done).is_equal("jump")
+	# Act : il marche ; l'action suivante non faite est le combo
+	m.record("move", 4.0)
+	assert_str(str(m.current()["id"])).is_equal("combo")
+	m.record("combo_finisher")
+	assert_dict(m.current()).is_empty()
+
+
+func test_goal_keys_follow_the_current_bindings() -> void:
+	var m := TutorialModel.new(CONFIG)
+	var binding := func(action: String) -> String: return {"move_forward": "Z", "move_left": "Q"}.get(action, "?")
+	assert_str(TutorialModel.goal_keys(m.goal("move"), binding)).is_equal("Z Q")
+	assert_str(TutorialModel.goal_keys(m.goal("combo"), binding)).is_equal("")
+	assert_dict(m.goal("inconnu")).is_empty()
+
+
+func test_shipped_checklist_names_a_key_for_every_goal() -> void:
+	var m := TutorialModel.new(GameData.get_domain("tutorial"))
+	for g: Dictionary in m.goals:
+		assert_array(g.get("actions", [])).is_not_empty()
 
 
 func test_key_rows_follow_the_current_bindings() -> void:

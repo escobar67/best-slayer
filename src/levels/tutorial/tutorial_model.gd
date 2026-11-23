@@ -6,11 +6,14 @@ extends RefCounted
 ##   m.record("move", 1.5)       # mètres parcourus
 ##   m.record("jumped")          # renvoie true quand l'action vient d'être réussie
 ##   m.is_complete()
+##   m.current()                 # la consigne à afficher : première action pas encore réussie
 
 ## Événements reconnus (signaux du héros et du mannequin, traduits par la scène du tutoriel).
 const EVENTS := ["move", "jumped", "dashed", "dummy_hit", "combo_finisher", "skill_used", "ultimate_used"]
 
 var goals: Array[Dictionary] = []
+## Identifiant de la dernière action réussie (« » tant qu'aucune) : la scène la montre cochée un instant.
+var last_done := ""
 var _progress := {}
 var _done := {}
 
@@ -31,6 +34,7 @@ func record(event: String, amount := 1.0) -> bool:
 		_progress[id] = float(_progress.get(id, 0.0)) + amount
 		if float(_progress[id]) >= float(g.get("amount", 1.0)):
 			_done[id] = true
+			last_done = id
 			newly = true
 	return newly
 
@@ -51,12 +55,42 @@ func is_complete() -> bool:
 	return total() > 0 and done_count() == total()
 
 
+## Première action pas encore réussie, dans l'ordre de la checklist ; {} quand tout est fait.
+func current() -> Dictionary:
+	for g: Dictionary in goals:
+		if not is_done(str(g.get("id", ""))):
+			return g
+	return {}
+
+
+## Action de la checklist par identifiant ; {} si inconnue.
+func goal(id: String) -> Dictionary:
+	for g: Dictionary in goals:
+		if str(g.get("id", "")) == id:
+			return g
+	return {}
+
+
+## Une ligne : « ✓ » ou « ○ » puis le libellé traduit.
+func line(g: Dictionary, translate: Callable) -> String:
+	var mark := "✓" if is_done(str(g.get("id", ""))) else "○"
+	return "%s  %s" % [mark, str(translate.call(str(g.get("label", ""))))]
+
+
+## Touches d'une action de la checklist (clé `actions` de la donnée), affichées à côté de la consigne.
+## `binding` donne la touche d'une action : elles suivent le remappage.
+static func goal_keys(g: Dictionary, binding: Callable) -> String:
+	var keys: PackedStringArray = []
+	for action: Variant in g.get("actions", []):
+		keys.append(str(binding.call(str(action))))
+	return " ".join(keys)
+
+
 ## Lignes affichées : « ✓ » ou « ○ » puis le libellé (traduit par `translate`, ex. `tr`).
 func lines(translate: Callable) -> Array[String]:
 	var out: Array[String] = []
 	for g: Dictionary in goals:
-		var mark := "✓" if is_done(str(g.get("id", ""))) else "○"
-		out.append("%s  %s" % [mark, str(translate.call(str(g.get("label", ""))))])
+		out.append(line(g, translate))
 	return out
 
 
