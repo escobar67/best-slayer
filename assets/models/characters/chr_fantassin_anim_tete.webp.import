@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dv5udeg6u27gy"
-path="res://.godot/imported/chr_fantassin_anim_tete.webp-ebb2d3f3db27800da2cef92cdaf8786e.ctex"
+path.s3tc="res://.godot/imported/chr_fantassin_anim_tete.webp-ebb2d3f3db27800da2cef92cdaf8786e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4abc27aa38a6b7c2b965cf07e85a0ac1"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/characters/chr_fantassin_anim_tete.webp"
-dest_files=["res://.godot/imported/chr_fantassin_anim_tete.webp-ebb2d3f3db27800da2cef92cdaf8786e.ctex"]
+dest_files=["res://.godot/imported/chr_fantassin_anim_tete.webp-ebb2d3f3db27800da2cef92cdaf8786e.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
