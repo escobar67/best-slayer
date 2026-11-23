@@ -11,6 +11,38 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-23 soir (Claude, conversation héros 3D, branche `claude/2026-11-23-demain-severe-finitions`) : **retouches de
+  Demain-9 et Sévère d'après le retour point par point de Juan David**. **Demain-9** : jambes relevées sur la planche
+  agrandie (cuisse pleine, genou serré, mollet, cheville de 5 cm ; elles étaient 10 à 25 % trop fines sous le genou),
+  baskets refaites d'après `design/art/concepts/wpn_demain_9_sneakers_v1.png` avec un col chaussette qui raccorde la
+  cheville, bras de la manche ramené à 11 cm (section ronde, il faisait 13 à 15 cm et l'avant-bras 8,5), gant noir long
+  qui suit l'avant-bras, main plus grande, cheveux bruns en mèches balayées au lieu de la coupe au bol.
+  **Sévère** : cape à la silhouette de la planche (elle était 20 à 35 % trop large en bas, pans avant projetés vers
+  l'avant), galons dans le dos, cornes articulées et plus épaisses, jambes teintées peau puis ivoire (la projection y
+  peignait le rouge de la cape), pieds pendants pointe vers le sol avec garde de cheville.
+  Outil : `corps_mh.py` (`bras_rond`, `bras_plafond`, `bras_max`, `gants`, `teinte_jambes`), `shoe_fb.py` (`cheville`,
+  `garde`, `pitch`, `yaw`), `cloth_fb.velvet_cape2` (`eclat`, `plis`, `galons_dos`), `controle_articulations.py` (les pièces
+  attachées à un os, comme les cornes, manquaient sur les planches de contrôle alors qu'elles étaient dans le jeu).
+  Vérifié : suite complète lancée seule 1913 / 1913, planches comparées et captures en jeu
+  `production/qa/evidence/heros-{demain_9,severe}-*-2026-11-23.*`. **Reste** : cheveux de Demain-9 encore plus bouclés
+  que la planche ; lames de tibia opaques sur les planches de contrôle (translucides en jeu) ; chaussures de Sévère
+  relevées de 11 cm dans la jambière pour ne pas entrer dans le sol ; Brèche trapu, Fantassin non refait. Commits poussés
+  sur la branche, PR #81 ; suite complète relancée seule après fusion de `main` (#80) : 1919 / 1919. Livraison demandée
+  par Juan David (« je ne vois pas les modèles à jour sur le jeu »).
+- 2026-11-23 (Claude, conversation caméra, branche `claude/2026-11-23-camera-epaule`, PR #80) : **caméra plus proche, à
+  l'épaule** (demande de Juan David d'après une image de référence : vue plus dynamique, héros décalé, sans trop
+  zoomer). `hero_controller.json > camera` : 3,9 m au lieu de 6,2, pivot 1,6 m, tangage -10° au lieu de -15°
+  (`pitch_deg`, une scène peut encore l'imposer par `start_pitch_deg`), `shoulder_offset` 1,1 m (héros à gauche de
+  l'écran), `shoulder_wall_margin` 0,3 m (un rayon vers la droite réduit le décalage devant un mur), `shoulder_k`.
+  Code : `player.gd` (`shoulder_target`, `_update_shoulder`, `camera_shoulder_scale`). Mêlée : `feedback.json >
+  hero_readability.camera_crowd` recul 1,5 m (au lieu de 0,8) et `shoulder_center` 0,8 (héros recentré quand il est
+  cerné), `hero_readability.gd`. `data_version` 43. GDD Contrôleur mis à jour (règle 5, réglages). Tests :
+  `tests/unit/controller/camera_shoulder_test.gd`, 2 tests ajoutés à `hero_readability_melee_test.gd` (le test du mur
+  échoue bien sans le garde-mur), suite complète 1919 / 1919 avant le dernier réglage, puis tests caméra, combat, coop
+  et serveur 182 / 182 après. Captures : `production/qa/evidence/camera-fantassin-{1-calme,2-melee,3-mur}-{avant,apres}-2026-11-23.jpg`,
+  planche `camera-epaule-avant-apres-2026-11-23.jpg` (`tools/qa/capture_camera_epaule.gd`). **Reste** : en mêlée, un
+  ennemi entre la caméra et le héros le cache encore en partie (silhouette visible) ; touche pour changer d'épaule à
+  ajouter si Juan David la veut ; ressenti à valider sur son PC.
 - 2026-11-23 (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-23-fantassin-refonte`, **jeu non
   modifié, rien d'installé**) : **Fantassin reconstruit de zéro sur la chaîne `heros_splash`, candidat v8.** Demande de Juan
   David : plus fidèle au splash art, « gros problèmes aux épaules », visage, coupe et épée qui ne correspondent pas.

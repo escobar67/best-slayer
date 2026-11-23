@@ -67,7 +67,11 @@ ressource qu'on gère : court, sec, invulnérable, avec un léger élargissement
    la direction d'attaque pendant une attaque ou un lancer de compétence (imposée par Combat / Héros) ; sinon la
    direction de déplacement. La caméra ne tourne jamais le corps toute seule.
 5. **Caméra orbitale 3e personne.** Souris (ou stick droit) : lacet libre, tangage borné `[pitch_min, pitch_max]`.
-   Bras à ressort (`spring_length`) qui se raccourcit contre les murs et ignore le héros. Champ de vision
+   Bras à ressort (`spring_length`) qui se raccourcit contre les murs et ignore le héros. **Vue à l'épaule**
+   (2026-11-23) : le bras part à `shoulder_offset` m à droite du pivot, le héros se tient à gauche de l'écran ; un
+   rayon vers la droite réduit ce décalage pour garder `shoulder_wall_margin` m devant un mur. Les attaques visent
+   toujours le lacet de la caméra (droit devant le héros), sans effet de parallaxe. En mêlée, Feedback & juice
+   (`hero_readability.camera_crowd`) recule, monte et recentre la caméra. Champ de vision
    élargi de `dash_fov_kick` pendant le dash. Tremblements (shake) fournis par Feedback & juice.
    La souris est capturée en jeu, libérée par Échap et sur les menus.
 6. **États imposés par d'autres systèmes.** Le contrôleur respecte deux restrictions venues de l'extérieur :
@@ -213,7 +217,10 @@ Valeurs actuelles (code), à déplacer dans `assets/data/hero_controller.json` (
 | `dash_fov_kick` | 12° | 0 – 20 | Pas de sensation de vitesse / nausée |
 | `mouse_sensitivity` | 0,0025 rad/px | réglable par le joueur | — |
 | `pitch_min` / `pitch_max` | −60° / +35° | — | Vue trop plongeante / caméra sous le sol |
-| `spring_length` | 5,0 m | 3,5 – 7 | Héros masque l'action / héros trop petit |
+| `spring_length` (`camera.distance`) | 3,9 m (6,2 m avant le 2026-11-23) | 3,5 – 7 | Héros masque l'action / héros trop petit |
+| `camera.pitch_deg` | −10° | −25 – 0 | Vue trop plongeante, décor invisible / sol invisible |
+| `camera.shoulder_offset` | 1,1 m | 0 – 1,5 | Héros masque le centre de l'écran / héros au bord |
+| `camera.shoulder_wall_margin` | 0,3 m | 0,2 – 0,5 | Caméra qui frôle le mur / décalage qui saute |
 | `attack_move_factor` | 0,35 | *propriété du Combat* | — |
 
 ## Visual/Audio Requirements

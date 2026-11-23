@@ -62,7 +62,7 @@ def pieces(arm, bones):
         T = np.zeros(len(me.loop_triangles) * 3, int); me.loop_triangles.foreach_get("vertices", T); T = T.reshape(-1, 3)
         mi = np.zeros(len(me.loop_triangles), int); me.loop_triangles.foreach_get("material_index", mi)
         names = [m.name if m else "" for m in me.materials] or [""]
-        out.append(dict(o=o, V=V, W=W, T=T, mat=[names[i] for i in mi], to_local=np.linalg.inv(mw)))
+        out.append(dict(o=o, V=V, W=W, T=T, mat=[names[i] for i in mi], to_local=np.linalg.inv(mw), monde=o.matrix_world.copy()))
     return out
 
 
@@ -185,7 +185,10 @@ def rendre(arm, P, sel, posed_all, BONES):
         allv = []
         for p, Vp in zip(P, posed):
             loc = Vp @ p["to_local"][:3, :3].T + p["to_local"][:3, 3]
-            o = p["o"]; o.parent_type = 'OBJECT'; o.data.vertices.foreach_set("co", loc.ravel()); o.data.update()
+            o = p["o"]
+            if o.parent_type != 'OBJECT':      # pièce attachée à un os (cornes de Sévère) : la détacher la déplaçait hors champ, elle manquait sur les planches
+                o.parent_type = 'OBJECT'; o.matrix_world = p["monde"]
+            o.data.vertices.foreach_set("co", loc.ravel()); o.data.update()
             allv.append(Vp @ aw[:3, :3].T + aw[:3, 3])
         allv = np.concatenate(allv); lo, hi = np.percentile(allv, 0.5, axis=0), np.percentile(allv, 99.5, axis=0); ctr = (lo + hi) / 2; h = hi[2] - lo[2]
         row = []

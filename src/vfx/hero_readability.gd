@@ -120,6 +120,9 @@ func _process(delta: float) -> void:
 	if _hero.has_method("set_camera_assist"):
 		_hero.call("set_camera_assist", float(c.get("extra_distance", 1.6)) * _crowd,
 			-deg_to_rad(float(c.get("extra_pitch_deg", 10.0))) * _crowd)
+	# Vue à l'épaule : le héros revient vers le centre de l'écran quand il est encerclé
+	if _hero.get("camera_shoulder_scale") != null:
+		_hero.set("camera_shoulder_scale", 1.0 - clampf(float(c.get("shoulder_center", 0.0)), 0.0, 1.0) * _crowd)
 
 
 ## Contour (et silhouette) du héros local, à la couleur de son emplacement (J1 en solo). Les alliés sont cernés par le
@@ -188,6 +191,8 @@ func _release_view() -> void:
 	if _hero != null and _hero.has_method("set_camera_assist") and \
 			(float(_hero.get("camera_extra_distance")) != 0.0 or float(_hero.get("camera_pitch_offset")) != 0.0):
 		_hero.call("set_camera_assist", 0.0, 0.0)
+	if _hero != null and _hero.get("camera_shoulder_scale") != null:
+		_hero.set("camera_shoulder_scale", 1.0)
 
 
 ## Aides coupées en cours de partie : ancien comportement (caméra, barres, et contour retiré s'il venait d'ici ; un
