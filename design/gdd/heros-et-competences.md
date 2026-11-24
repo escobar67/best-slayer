@@ -186,7 +186,7 @@ se déplace. La touche de saut déclenche une **élévation** : même hauteur qu
 suspendue 26 ticks, ses croissants piquent vers le sol et déclenchent au 13ᵉ tick une onde de choc de feu sous elle
 (28 dégâts, rayon 3,4 m, recul 14) qui fait aussi détoner le Sceau de braise ; puis elle redescend doucement et se pose
 sans impact. Une seule attaque aérienne par envol. Valeurs dans `assets/data/heroes/severe.json` > `levitation`.
-Sons propres : envol, pose, glissement (dash), outils lancés, onde de choc (`tools/audio/gen_severe_sfx.py`).
+Sons propres (refaits le 2026-11-24, « feu magique », demande de Juan David) : tous ses sons — combo, impact, séparation, Éventail, Frappe céleste, Sceau, Couronne, envol, pose, glissement, outils, coup chargé prêt — sont montés par `tools/audio/build_severe_sfx.py`. Son feu est un sortilège : la flamme chante sur une note, une cloche de verre accordée en ré mineur marque chaque coup, des scintillements suivent les éclats, le velours de la robe s'entend quand elle bouge, le grave est rare.
 Son modèle 3D (`chr_severe_rig.glb`) et ses 15 animations sont produits par `tools/blender/build_severe.py`.
 **Posture de monarque (2026-11-15, demande du créateur : « pas naturelle à se tenir en A », inspiration : un
 souverain qui commande d'une main).** Au repos, menton haut et buste droit, la main droite tendue devant elle à

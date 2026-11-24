@@ -260,6 +260,13 @@ Brèche et Demain-9 suivront avec la même boîte à outils une fois le niveau v
   un liseré lumineux sur un corps presque transparent : les fissures qui couvraient tout le corps donnaient un rendu
   « fil de fer ».
 
+- **R-A9. Une identité sonore par héros (2026-11-24).** Le son d'un héros dit qui il est, pas seulement ce qu'il
+  fait. Fantassin : acier, souffle de lame, énergie qui crépite. Sévère : **feu magique** — la flamme chante sur une
+  note (résonateur accordé), une cloche de verre en ré mineur marque chaque coup (accord ré-la sur les gros coups,
+  arpège ré-la-ré sur la Couronne), scintillements, aspirations avant les gros sorts, velours de la robe ; presque
+  pas de grave : elle ne cogne pas, elle consume. Retour de Juan David sur le premier jet (feu de forge en synthèse) :
+  « ne correspond pas trop au personnage ».
+
 Réglages : `heroes/fantassin.json > vfx` (`style`, `slash_aaa`, `thrust_aaa`, `plunge_aaa`, `moulinet`, `boomerang`,
 `dash_aaa`, `finisher`, `ultimate`), `poses` et `sfx` ;
 `feedback.json > impact > aaa` et `hit_react`. `vfx > style` = "peint" rend les effets du 2026-11-22 pour comparer.
