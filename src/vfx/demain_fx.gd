@@ -15,6 +15,7 @@ const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
 const HitImpact := preload("res://src/vfx/hit_impact.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const Fx := preload("res://src/core/fx.gd")
+const FxShock := preload("res://src/vfx/aaa/fx_shock.gd")
 
 const SILVER := Color(0.86, 0.9, 0.97)
 const GLINT := Color(1.0, 1.0, 1.0)
@@ -219,12 +220,34 @@ static func dash(parent: Node, player: Node, feet: Vector3, dir: Vector3) -> voi
 	afterimage(player)
 
 
-## Talon plongeant : impact vertical — lignes de vitesse qui tombent, éclats figés, lumière.
-static func dive_impact(parent: Node, center: Vector3, radius: float) -> void:
-	for k in 6:
-		var a := TAU * float(k) / 6.0
-		var p := center + Vector3(cos(a), 0.0, sin(a)) * 0.35
-		Fx.streak(parent, p + Vector3.UP * 3.0, p + Vector3.UP * 0.1, Color(GLINT, 0.8), 0.025, 0.2)
+## Talon plongeant : l'impact soulève les éclats de temps, qui se figent avant de se rétracter.
+static func dive_impact(parent: Node, center: Vector3, radius: float, on_ground := true) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	_prepare()
+	var shard_count := 6 if FxShock.quality(parent) > 0 else 3
+	for k in shard_count:
+		var angle := TAU * float(k) / float(shard_count)
+		var outward := Vector3(sin(angle), 0.0, cos(angle))
+		var foot := center + outward * radius * (0.22 + 0.08 * float(k % 2))
+		var height := radius * (0.55 + 0.22 * float(k % 3))
+		var shard := MeshInstance3D.new()
+		shard.name = "TalonEclat"
+		shard.mesh = _shard_mesh
+		shard.material_override = _shard_mat
+		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(shard)
+		shard.rotation = Vector3(0.3, angle, 0.0)
+		shard.global_position = foot
+		shard.scale = Vector3(0.22, 0.01, 0.13)
+		var tween := shard.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.tween_property(shard, "scale:y", height, 0.08)
+		tween.parallel().tween_property(shard, "global_position", foot + Vector3.UP * height * 0.52, 0.08)
+		tween.tween_interval(0.13 + 0.03 * float(k % 3))
+		tween.tween_property(shard, "scale", Vector3.ZERO, 0.13).set_ease(Tween.EASE_IN)
+		tween.tween_callback(shard.queue_free)
+	if on_ground:
+		FxShock.spawn(parent, center, radius, 0.32, 0.65, SILVER)
 	time_shards(parent, center + Vector3.UP * 0.5, 14, 6.0, 0.3)
 	HitImpact.flash_light(parent, center + Vector3.UP * 0.8, SILVER, 2.8, radius * 2.0, 0.2)
 

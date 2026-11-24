@@ -298,6 +298,10 @@ Aucun métal, aucun cyan : rien ne doit rappeler le Fantassin.
 
 Réglages : `heroes/severe.json > vfx > style` et `vfx > aaa`, `sfx`.
 
+### Demain-9 — Piqué (2026-11-24)
+
+À la première touche, le rebond soulève un bouquet d’éclats d’argent près du contact. Les éclats se figent un instant, puis se rétractent. Un Piqué qui se termine au sol ajoute une brève déformation de l’air au ras du sol. La qualité basse garde trois grands éclats au lieu de six et coupe cette déformation. Le rendu Classique garde son effet d’origine.
+
 ## Open Questions
 
 1. Faut-il un léger **ralenti** (pas un arrêt) au kill d'un boss et à la victoire ? (visuel local uniquement)
