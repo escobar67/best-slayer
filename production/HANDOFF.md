@@ -20,9 +20,20 @@
   **Commun à tous les héros** : `hero_ghost.gdshader` (images rémanentes du dash) n'a plus le rendu « fil de fer »
   (liseré + corps transparent, uniformes `crack_strength`, `body_glow`, `rim_*`). Sons : `fantassin_blade_throw`,
   `fantassin_blade_catch`, `fantassin_dash` (7 fichiers, mêmes sources et crédits), branchés par `sfx`. `data_version`
-  **52**. Outil : scénarios `lame` (lame figée devant le héros) et `elan` (dash seul) de `capture_fx_lab.gd`. Preuve :
+  **53** (52 pris par la PR #91 de Sévère). Outil : scénarios `lame` (lame figée devant le héros) et `elan` (dash seul) de `capture_fx_lab.gd`. Preuve :
   `production/qa/evidence/fantassin-boomerang-dash-2026-11-24.jpg`. Non vérifié : sons non écoutés ; rendu jugé en
   OpenGL logiciel. Le kit du Fantassin est maintenant entièrement passé en AAA ; restent ses retours en jeu.
+- 2026-11-24 matin (Claude, conversation avec Juan David « Suivant », branche `claude/2026-11-24-severe-finitions`,
+  PR #91) : **attaques AAA de Sévère, 2e tranche** — les cinq pièces jugées faibles par la relecture DA. **Ultime** :
+  front de 7 flammes plus hautes et plus droites (`aaa > front`), vague lisible à travers les ennemis. **Éruption**
+  (attaque aérienne, Envol de braise, détonation du sceau) : colonne de 3 m, langues presque verticales de 1,6 à 2,7 m,
+  sol roussi assombri (plus de « nappe dorée »). **Sceau** : colonne de 3,4 m à la pose (dépasse un Tank), pulsations
+  1,8 fois plus hautes. **Coup chargé** : éventail de feu en volume devant elle sur l'ouverture des éclats, petite lame
+  de feu dressée sur chaque éclat en vol. **Attaque en dash et dash** : les images rémanentes communes
+  (`dash_trail.gd`, nouveau drapeau `active`) sont coupées pour Sévère en AAA ; comète et traîne de feu plus larges.
+  Les clés partagées avec le rendu « peint » ne bougent pas (`front_flames` reste à 5). `data_version` **52**.
+  Preuve : `production/qa/evidence/attaques-aaa-severe-finitions-2026-11-24.jpg`. Reste : le sceau et le coup chargé
+  restent discrets quand ils éclatent derrière un groupe (cape et ennemis devant la caméra).
 - 2026-11-24 (Claude, tâche planifiée, branche `claude/2026-11-24-attaques-severe`, PR #89) : **attaques AAA, étape 2 :
   Sévère** (priorité de Juan David du 2026-11-24). Boîte à outils enrichie, réutilisable pour Brèche et Demain-9 :
   `fx_meshes.gd > flame_tongue` (langue de flamme pleine et tordue), `src/vfx/aaa/fx_trail.gd` (traîne en tube qui suit
@@ -1345,12 +1356,7 @@
 ## Prochaine étape
 - **2026-11-24 (Claude) — PRIORITÉ de Juan David : attaques AAA de Sévère, Brèche, Demain-9** (mêmes consignes que le
   Fantassin, GDD `feedback-et-juice.md` § Attaques AAA), puis repasse à regard neuf sur les trois.
-  **Sévère : 1re tranche livrée (PR #89), pas encore au niveau du Fantassin** selon le relecteur DA indépendant
-  (3 passes) : combo, finisher, plongée des croissants et couronne de l'ultime au niveau « presque / oui ». À finir
-  AVANT Brèche : coup chargé (comètes invisibles en vol), sceau (fissures fines, flammes invisibles), éruption (lit comme
-  une nappe à hauteur de taille : flammes verticales de 1,5 m et plus), vague de l'ultime (bande basse cachée par la
-  cape), attaque en dash (dominée par les images rémanentes communes `dash_trail.gd`, à remplacer pour Sévère). Outils :
-  `capture_fx_lab.gd` scénario `pieces` (pièces à découvert), séries `-P` (rendu « peint ») contre `-A`.
+  **Sévère** : 1re tranche (PR #89) et 2e tranche (PR #91) livrées ; à valider par Juan David en jeu.
   Ensuite Brèche (violet de la Faille, pierre qui se soulève en volume) puis Demain-9. Banque Oculus à ajouter aux sons
   de Sévère si elle redevient accessible.
 - **2026-11-23 matin (Claude) — rappel de la PRIORITÉ de Juan David : jeu lisible et digne d'un AAA, aucun nouveau
