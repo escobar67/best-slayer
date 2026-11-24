@@ -142,6 +142,8 @@ var _ticks_since_floor := 0
 var _special_kind := ""
 var _ticks_since_dash := 999
 var _plunging := false
+## Ticks de suspension restants avant la chute de l'estoc plongeant (`plunge > windup_ticks`, 0 = chute immédiate)
+var _plunge_windup := 0
 var _plunge_recover := 0
 var _dash_attack_cfg := {"damage": 20.0, "knockback": 10.0, "strike_ticks": 10, "strike_speed": 26.0, "hit_radius": 1.3, "recover_ticks": 8, "window_ticks": 6}
 var _plunge_cfg := {"damage": 20.0, "knockback": 10.0, "radius": 2.6, "fall_speed": 24.0, "recover_ticks": 14}
@@ -680,7 +682,14 @@ func _step(delta: float) -> void:
 		_process_strike_recover()
 		_process_movement(delta, input_dir, frame.has(InputFrame.JUMP))
 		if _plunging:
-			velocity.y = -float(_plunge_cfg["fall_speed"])
+			if _plunge_windup > 0:
+				# Suspension : il arme l'estoc au sommet du saut, lame pointée vers le sol, puis tombe
+				_plunge_windup -= 1
+				velocity = Vector3(0.0, float(_plunge_cfg.get("windup_rise", 0.0)), 0.0)
+				if _plunge_windup == 0 and hero_id == "fantassin" and FantassinFx.enabled(self):
+					FantassinFx.plunge_dive(self, _plunge_dir)
+			else:
+				velocity.y = -float(_plunge_cfg["fall_speed"])
 		if _moves.diving:
 			_moves.tick_dive()
 		if _air_cast_left > 0:
@@ -1061,9 +1070,42 @@ func _start_plunge() -> void:
 	_plunge_dir = Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
 	velocity.x *= 0.3
 	velocity.z *= 0.3
-	velocity.y = -float(_plunge_cfg["fall_speed"])
-	_squash(Vector3(0.8, 1.25, 0.8))
+	_plunge_windup = int(_plunge_cfg.get("windup_ticks", 0))
+	if _plunge_windup > 0:
+		velocity = Vector3(0.0, float(_plunge_cfg.get("windup_rise", 0.0)), 0.0)
+		body.rotation.y = atan2(-_plunge_dir.x, -_plunge_dir.z)   # il fait face à l'endroit où la lame va se planter
+	else:
+		velocity.y = -float(_plunge_cfg["fall_speed"])
+		_squash(Vector3(0.8, 1.25, 0.8))
+		if hero_id == "fantassin" and FantassinFx.enabled(self):
+			FantassinFx.plunge_dive(self, _plunge_dir)
 	special_attack.emit("plunge")
+
+
+## Point où la lame du Fantassin se plante à la réception de l'estoc plongeant (`plunge > stab_offset` devant lui).
+func _plunge_tip() -> Vector3:
+	return global_position + _plunge_dir * float(_plunge_cfg.get("stab_offset", 0.0))
+
+
+## Estoc plongeant du Fantassin (2026-11-24, GDD Héros & compétences > Par héros) : c'est la lame qui frappe. Les
+## ennemis sous la pointe (`stab_radius` autour de `_plunge_tip`) prennent le coup d'estoc (`stab_damage`, coup direct,
+## `stab_rust_marks` marques de Rouille) ; les autres dans le rayon prennent l'onde de choc (`damage`, coup de zone).
+## Un ennemi n'est touché qu'une fois. Renvoie les ennemis touchés.
+func _plunge_stab(radius: float) -> Array:
+	var tip := _plunge_tip()
+	var knockback := float(_plunge_cfg["knockback"])
+	var touched: Array = []
+	for node: Node3D in HitQuery.disc(get_world_3d(), tip, float(_plunge_cfg["stab_radius"]), HitQuery.LAYER_ENEMY, [self]):
+		if Combat.hit(node, float(_plunge_cfg.get("stab_damage", _plunge_cfg["damage"])), global_position, knockback,
+				_hero_opts({"tag": "plunge"})) > 0:
+			_add_rust(node, int(_plunge_cfg.get("stab_rust_marks", 1)))
+			touched.append(node)
+	for node: Node3D in HitQuery.disc(get_world_3d(), global_position, radius, HitQuery.LAYER_ENEMY, [self]):
+		if node in touched:
+			continue
+		if Combat.hit(node, float(_plunge_cfg["damage"]), global_position, knockback, _hero_opts({"area": true, "tag": "plunge"})) > 0:
+			touched.append(node)
+	return touched
 
 
 ## Attaque aérienne d'un héros qui lévite : il reste suspendu, envoie ses outils au sol (onde de choc à
@@ -1099,15 +1141,16 @@ func _plunge_land() -> void:
 	_plunging = false
 	_plunge_recover = int(_plunge_cfg["recover_ticks"])
 	var radius := float(_plunge_cfg["radius"])
-	var circle: Array = [] if hero_id == "severe" else \
-		_damage_area_nodes(global_position, radius, float(_plunge_cfg["damage"]), float(_plunge_cfg["knockback"]), "plunge")
+	var stab := hero_id == "fantassin" and float(_plunge_cfg.get("stab_radius", 0.0)) > 0.0
+	var circle: Array = [] if hero_id == "severe" else (_plunge_stab(radius) if stab else \
+		_damage_area_nodes(global_position, radius, float(_plunge_cfg["damage"]), float(_plunge_cfg["knockback"]), "plunge"))
 	var hits: int = _roster_kit.severe_plunge() if hero_id == "severe" else circle.size()
 	if hero_id == "breche":
 		_roster_kit.show_plunge(radius)
 		# Chute du rempart : la faille court en ligne devant lui (un ennemi déjà pris dans le cercle est épargné)
 		hits += int(_moves.plunge_line(global_position, _plunge_dir, radius, circle))
 	elif hero_id == "fantassin" and FantassinFx.enabled(self):
-		FantassinFx.plunge_impact(get_parent(), global_position, radius)
+		FantassinFx.plunge_impact(get_parent(), global_position, radius, _plunge_tip())
 		_pulse_sword(4.2)
 	elif hero_id == "demain_9" and DemainFx.enabled(self):
 		DemainFx.dive_impact(get_parent(), global_position, radius)
@@ -1300,13 +1343,13 @@ func _deal_attack_hits(k: int, n: int) -> void:
 	if _variant == "pause" and hero_id == "fantassin":
 		# Moulinet : tour complet, tout ce qui est à portée autour de lui est touché au premier tick actif
 		if k == 1:
-			targets = HitQuery.disc(world, global_position, hero_range, HitQuery.LAYER_ENEMY, [self])
+			# Le tour complet porte plus loin que la lame (`radius_mult`) : c'est le coup qui dégage autour de lui
+			var spin_range := hero_range * float(_moves.pause_cfg().get("radius_mult", 1.0))
+			targets = HitQuery.disc(world, global_position, spin_range, HitQuery.LAYER_ENEMY, [self])
 			if FantassinFx.enabled(self):
-				FantassinFx.slash(get_parent(), global_position + Vector3.UP * 0.9, _attack_dir, hero_range, 178.0, 1.0, 6.0,
-					FantassinFx.SPIN)
-				FantassinFx.dust(get_parent(), global_position, 5, hero_range * 0.6, 0.7, 0.55)
+				FantassinFx.moulinet(get_parent(), global_position, _attack_dir, spin_range, stat("sword_reach_mult"))
 			else:
-				Fx.ring(get_parent(), global_position + Vector3.UP * 0.9, hero_range, Color(SWORD_ENERGY, 0.85), 0.22)
+				Fx.ring(get_parent(), global_position + Vector3.UP * 0.9, spin_range, Color(SWORD_ENERGY, 0.85), 0.22)
 	else:
 		var sec: Vector2 = AttackRunner.sector(k, n, hero_angle, _combo_step == 1)
 		var sec_dir := _attack_dir.rotated(Vector3.UP, -deg_to_rad((sec.x + sec.y) * 0.5))
@@ -1332,7 +1375,8 @@ func _deal_attack_hits(k: int, n: int) -> void:
 			continue
 		if _roster_kit:
 			_roster_kit.on_melee_hit(node, finisher)
-		_add_rust(node, 1 + _recall_rust_extra())
+		var marks := int(_moves.pause_cfg().get("rust_marks", 1)) if _variant == "pause" and hero_id == "fantassin" else 1
+		_add_rust(node, marks + _recall_rust_extra())
 		var eb := node.get_node_or_null("Body")
 		if eb:
 			hit_bodies.append(eb)
@@ -2400,7 +2444,8 @@ func _show_sword_arc() -> void:
 		return
 	_pulse_sword(5.8 if _return_cut else (4.8 if _is_finisher() else 3.7))
 	# Souffle de la lame, au moment où l'entaille se trace (le son du coup qui touche est joué à l'impact)
-	var swing := _attack_sfx("thrust" if _special_kind == "charge" else ("finisher" if _is_finisher() and _special_kind != "dash" else "swing"))
+	var swing := _attack_sfx("thrust" if _special_kind == "charge" else ("spin" if _variant == "pause" else \
+		("finisher" if _is_finisher() and _special_kind != "dash" else "swing")))
 	if swing != "":
 		Audio.play(swing, global_position)
 	if FantassinFx.enabled(self):
@@ -2429,13 +2474,15 @@ func _fantassin_slash_fx(origin: Vector3) -> void:
 		FantassinFx.thrust(get_parent(), global_position, _attack_dir, reach, clampf(reach / 6.0, 0.0, 1.0))
 	elif _special_kind == "dash":
 		FantassinFx.slash(get_parent(), origin, _attack_dir, 2.4, 60.0, 1.0, -8.0, FantassinFx.DASH)
+	elif _variant == "pause":
+		pass   # Moulinet : ses entailles en tour complet sont tracées au premier tick actif du coup
 	elif _is_finisher():
 		FantassinFx.slash(get_parent(), origin + Vector3(0.0, 0.25, 0.0), _attack_dir, melee_reach() + 0.5, 80.0, 1.0,
-			float(tilts[2]), FantassinFx.FINISHER)
+			float(tilts[2]), FantassinFx.FINISHER, stat("sword_reach_mult"))
 		FantassinFx.finisher_impact(get_parent(), global_position, _attack_dir, melee_reach())
 	else:
 		FantassinFx.slash(get_parent(), origin, _attack_dir, melee_reach(), attack_half_angle_deg, _slash_side,
-			float(tilts[_combo_step % 2]) * _slash_side, FantassinFx.COMBO)
+			float(tilts[_combo_step % 2]) * _slash_side, FantassinFx.COMBO, stat("sword_reach_mult"))
 
 
 func _update_body_rotation(delta: float, input_dir: Vector3) -> void:

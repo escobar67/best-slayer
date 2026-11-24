@@ -246,7 +246,15 @@ Brèche et Demain-9 suivront avec la même boîte à outils une fois le niveau v
 - **R-A5. Présentation seulement** (ADR-0005) : rien n'écrit dans la simulation ; les gerbes réutilisent un réservoir
   plafonné (10 émetteurs par type), le surplus est omis.
 
-Réglages : `heroes/fantassin.json > vfx` (`style`, `slash_aaa`, `thrust_aaa`, `finisher`, `ultimate`) et `sfx` ;
+- **R-A6. Taille mesurée (2026-11-24).** Retour de Juan David : les premières entailles étaient « assez énormes ».
+  Largeur et épaisseur réduites d'environ un tiers ; une entaille ne grossit qu'avec la portée gagnée par les augments
+  (`slash_aaa > reach_growth` : 70 % du gain de portée reporté sur la taille, plafonné à ×1,8).
+- **R-A7. Poses fabriquées.** Quand le modèle n'a pas le clip d'un coup, la pose est construite à partir de cibles
+  (mains, pieds, sens de la lame) par `src/gameplay/player/pose_builder.gd` : estoc plongeant du Fantassin
+  (`heroes/fantassin.json > poses > plunge` : lame armée vers le sol pendant la chute, puis plantée, un genou à terre).
+
+Réglages : `heroes/fantassin.json > vfx` (`style`, `slash_aaa`, `thrust_aaa`, `plunge_aaa`, `moulinet`, `finisher`,
+`ultimate`), `poses` et `sfx` ;
 `feedback.json > impact > aaa` et `hit_react`. `vfx > style` = "peint" rend les effets du 2026-11-22 pour comparer.
 
 ### Sévère (2026-11-24, Claude — à valider par Juan David)

@@ -337,10 +337,10 @@ La validation d’équilibre des rotations, les animations finales et le rendu f
 
 | Héros | Entrée | Coup | Effet |
 |---|---|---|---|
-| Fantassin | saut + clic | Plongée (inchangée) | Zone à la réception ; ouvre le finisher. |
+| Fantassin | saut + clic | **Estoc plongeant** (refait le 2026-11-24) | Il reste suspendu 9 ticks en armant la lame pointée vers le sol, puis plonge et la plante 0,6 m devant lui. Sous la pointe (rayon 0,8 m) : coup d'estoc direct, 34 dégâts et 1 marque de Rouille. Autour (2,6 m) : onde de choc, 20. Un ennemi n'est touché qu'une fois ; ouvre le finisher. |
 | Fantassin | clic puis saut | **Lame montante** | Taille ascendante devant lui (14), saut ×1,15 : enchaîne sur la Plongée. |
 | Fantassin | clic maintenu | **Estoc chargé** | Ruée de 8 à 13 ticks à 30 m/s, 22 à 48 dégâts, 2 marques de Rouille ; s'il touche, le clic suivant est le finisher. |
-| Fantassin | clic, clic, pause, clic | **Moulinet** | Finisher en tour complet : tout ce qui est à portée autour de lui (0,85 × finisher). |
+| Fantassin | clic, clic, pause, clic | **Moulinet** (renforcé le 2026-11-24) | Finisher en tour complet qui dégage autour de lui : 1,25 × finisher (42,5), rayon 1,3 × portée de la lame, recul 14, 2 marques de Rouille par ennemi touché (prépare la lame boomerang). Avant : 0,85 × finisher, portée normale, 1 marque — aucun intérêt face au finisher normal (retour de Juan David). |
 | Brèche | saut + clic | **Chute du rempart** | Cercle d'impact (inchangé) puis faille en ligne devant lui sur 4,5 m de plus (26 dégâts, recul 18) ; un ennemi pris dans le cercle n'est pas retouché par la faille. |
 | Brèche | clic puis saut | **Bond du bélier** | Bond (11 m/s) dans la direction voulue, vers l'avant sans direction ; un saut de repli vers l'arrière reste un saut. |
 | Brèche | clic maintenu | **Mur d'acier → Poussée des remparts** | Pendant la charge, coups d'ennemis venus de face (±70°) : −60 % et ni recul ni étourdissement (pas les dégâts sur la durée ni les pièges). Relâché : cône de 3 à 5 m, 18 à 40 dégâts, recul 16 à 32. |

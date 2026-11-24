@@ -214,4 +214,10 @@ Outils : `tools/blender/heros_splash/` (voir son README).
   l'image : attendre la ligne FIN d'une série avant d'en lancer une autre.
 - La banque Oculus n'était pas téléchargeable depuis la session (dépôt source non autorisé) : sons de Sévère en synthèse
   pure, contrôlés au spectre (`tools/audio/check_attack_sfx.py`). Le dire, ne pas prétendre l'avoir utilisée.
+## Arène du Radôme 12 (2026-11-24)
+- Une scène de test d'arène valide la géométrie, pas le jeu réel : les apparitions en partie passent par `SpawnPlacer`
+  (carré de 27 m), pas par les marqueurs de la scène. Pour une arène qui n'est pas carrée, vérifier le placement réel
+  avant de la brancher (relecture level design).
+- Un test de connexité sur grille échoue pour un passage tout juste à la cote (3,2 m pour 3 m) : laisser une marge
+  (3,6 m) plutôt que de tricher sur la grille.
 

@@ -53,11 +53,19 @@
 		"window_ticks": 6
 	},
 	"plunge": {
+		"_doc": "Estoc plongeant (saut + clic, refait le 2026-11-24) : le Fantassin plonge lame pointée vers le sol et la plante devant lui. stab_* = coup d'estoc sous la pointe (stab_offset m devant lui, rayon stab_radius) : dégâts directs stab_damage et stab_rust_marks marques de Rouille. damage / radius = onde de choc autour de lui pour les autres ennemis (un ennemi n'est touché qu'une fois). windup_ticks = suspension en l'air pendant qu'il arme l'estoc (il monte encore de windup_rise m/s), avant la chute à fall_speed. Sans stab_radius ni windup_ticks : ancienne plongée (chute immédiate, zone seule).",
+		"name": "Estoc plongeant",
 		"damage": 20.0,
 		"knockback": 10.0,
 		"radius": 2.6,
 		"fall_speed": 24.0,
-		"recover_ticks": 14
+		"recover_ticks": 14,
+		"windup_ticks": 9,
+		"windup_rise": 2.2,
+		"stab_offset": 0.6,
+		"stab_radius": 0.8,
+		"stab_damage": 34.0,
+		"stab_rust_marks": 1
 	},
 	"skill": {
 		"name": "Lame boomerang",
@@ -131,11 +139,14 @@
 			"jump_mult": 1.15
 		},
 		"pause_finisher": {
+			"_doc": "Moulinet, renforcé le 2026-11-24 (retour de Juan David : « je ne vois pas l'intérêt de ce coup ») : c'est le coup qui dégage autour du héros et prépare la lame boomerang. damage_mult × dégâts du finisher, sur un tour complet de rayon portée × radius_mult ; rust_marks marques de Rouille par ennemi touché (1 pour un coup normal). Avant : 0,85 × finisher, portée normale, 1 marque.",
 			"name": "Moulinet",
 			"pause_min": 12,
 			"pause_max": 40,
-			"damage_mult": 0.85,
-			"knockback": 12.0
+			"damage_mult": 1.25,
+			"knockback": 14.0,
+			"radius_mult": 1.3,
+			"rust_marks": 2
 		}
 	},
 	"balance": {
@@ -156,9 +167,22 @@
 		"extension_from": 0.8,
 		"extension_width_ratio": 1.0
 	},
+	"poses": {
+		"_doc": "Poses fabriquées à partir de cibles (src/gameplay/player/pose_builder.gd, 2026-11-24), présentation seulement. plunge = estoc plongeant : dive pendant la chute (lame pointée vers le sol, à deux mains, jambes repliées), plant à l'atterrissage (lame plantée, un genou à terre). Distances en mètres, angles en radians (pitch positif = penché en avant). hips_up / hips_forward = déplacement du bassin ; grip_forward / grip_up = poignée par rapport au haut du torse ; blade_forward = inclinaison de la pointe vers l'avant ; back_leg = jambe droite, front_leg = jambe gauche (forward, up = pied par rapport à la hanche ; knee_* = sens du genou ; toe_* = sens des orteils).",
+		"plunge": {
+			"dive_blend_s": 0.07, "plant_blend_s": 0.05, "plant_hold_s": 0.36,
+			"dive": { "hips_up": 0.0, "hips_forward": 0.0, "hips_pitch": 0.1, "spine_pitch": 0.08, "neck_pitch": 0.35, "grip_forward": 0.3, "grip_up": 0.3, "pommel_up": 0.11, "blade_forward": 0.0, "elbow_out": 1.0, "elbow_up": 0.1,
+				"back_leg": { "forward": -0.42, "up": -0.34, "knee_forward": 1.0, "knee_up": -0.5, "toe_forward": -0.3, "toe_up": -1.0 },
+				"front_leg": { "forward": 0.22, "up": -0.42, "knee_forward": 1.0, "knee_up": 0.5, "toe_forward": 0.5, "toe_up": -1.0 } },
+			"plant": { "hips_up": -0.42, "hips_forward": -0.08, "hips_pitch": 0.1, "spine_pitch": 0.38, "neck_pitch": 0.15, "grip_forward": 0.36, "grip_up": -0.02, "pommel_up": 0.11, "blade_forward": 0.1, "elbow_out": 1.0, "elbow_up": -0.5,
+				"back_leg": { "forward": -0.5, "up": -0.36, "knee_forward": 1.0, "knee_up": -0.9, "toe_forward": 0.3, "toe_up": -1.0 },
+				"front_leg": { "forward": 0.36, "up": -0.4, "knee_forward": 1.0, "knee_up": 0.6, "toe_forward": 1.0, "toe_up": 0.0 } }
+		}
+	},
 	"sfx": {
-		"_doc": "Sons d'attaque propres au Fantassin (2026-11-23, événements de assets/data/audio.json, montés par tools/audio/build_attack_sfx.py). swing = souffle de la lame à chaque coup de combo et au coup de dash, finisher = 3e coup (souffle + lame sur la dalle), impact = coup qui touche un ennemi, thrust = Estoc chargé, plunge = attaque en l'air, ult_windup / ult_release = Tempête de ferraille. Une clé absente rend le son commun.",
+		"_doc": "Sons d'attaque propres au Fantassin (2026-11-23, événements de assets/data/audio.json, montés par tools/audio/build_attack_sfx.py). swing = souffle de la lame à chaque coup de combo et au coup de dash, finisher = 3e coup (souffle + lame sur la dalle), spin = Moulinet (double souffle tournant), impact = coup qui touche un ennemi, thrust = Estoc chargé, plunge = attaque en l'air, ult_windup / ult_release = Tempête de ferraille. Une clé absente rend le son commun.",
 		"swing": "fantassin_swing",
+		"spin": "fantassin_spin",
 		"finisher": "fantassin_finisher",
 		"impact": "fantassin_impact",
 		"thrust": "fantassin_thrust",
@@ -170,12 +194,16 @@
 		"_doc": "Effets du Fantassin refaits le 2026-11-22 (src/vfx/fantassin_fx.gd) : entailles d'énergie turquoise qui se tracent, dalles fendues, poussière de pierre, éclats de ferraille ; plus aucun cercle au sol. slash.<nature> : width = largeur de l'entaille (m), life_s = durée, sweep_part = part de la vie où la tête parcourt l'arc, sparks = éclats d'acier. gash = fente au sol, dust = bouffées de poussière, rust = arrachement et éclat de rouille, ultimate = Tempête de ferraille.",
 		"style": "aaa",
 		"slash_aaa": {
-			"_doc": "Entailles AAA (2026-11-23, src/vfx/fantassin_fx.gd > slash_aaa) : lame d'énergie en volume (width = largeur radiale, thickness = épaisseur, m), traîne (trail_width, trail_energy, trail_opacity), distorsion de l'air (part de l'écran), étincelles et braises (nombre par entaille), lumière brève sur la tête. style = \"peint\" rend l'ancien ruban plat du 2026-11-22 pour comparer.",
-			"combo": { "width": 1.25, "thickness": 0.34, "life_s": 0.3, "sweep_part": 0.32, "energy": 2.3, "core_energy": 4.0, "trail_width": 1.5, "trail_energy": 1.5, "trail_opacity": 0.5, "distortion": 0.018, "sparks": 9, "embers": 9, "light_energy": 1.2 },
-			"finisher": { "width": 1.7, "thickness": 0.45, "life_s": 0.4, "sweep_part": 0.28, "energy": 2.6, "core_energy": 5.0, "trail_width": 2.1, "trail_energy": 1.8, "trail_opacity": 0.6, "distortion": 0.03, "sparks": 18, "embers": 15, "light_energy": 2.4 },
-			"dash": { "width": 1.1, "thickness": 0.3, "life_s": 0.28, "sweep_part": 0.3, "energy": 2.3, "core_energy": 4.0, "trail_width": 1.4, "trail_energy": 1.5, "trail_opacity": 0.5, "distortion": 0.02, "sparks": 10, "embers": 8, "light_energy": 1.4 },
-			"spin": { "width": 1.1, "thickness": 0.3, "life_s": 0.36, "sweep_part": 0.42, "energy": 2.3, "core_energy": 4.0, "trail_width": 1.4, "trail_energy": 1.4, "trail_opacity": 0.5, "distortion": 0.02, "sparks": 15, "embers": 12, "light_energy": 1.6 }
+			"reach_growth": 0.7,
+			"reach_growth_max": 1.8,
+			"_doc": "Entailles AAA (2026-11-23, src/vfx/fantassin_fx.gd > slash_aaa) : lame d'énergie en volume (width = largeur radiale, thickness = épaisseur, m), traîne (trail_width, trail_energy, trail_opacity), distorsion de l'air (part de l'écran), étincelles et braises (nombre par entaille), lumière brève sur la tête. style = \"peint\" rend l'ancien ruban plat du 2026-11-22 pour comparer. Affinées le 2026-11-24 (retour de Juan David : « assez énorme »). reach_growth : l'entaille s'élargit et s'épaissit avec la portée gagnée (augments) — part de la croissance de portée reportée sur width, thickness et trail_width (0 = taille fixe, 1 = proportionnel), plafonnée à reach_growth_max.",
+			"combo": { "width": 0.85, "thickness": 0.2, "life_s": 0.3, "sweep_part": 0.32, "energy": 2.3, "core_energy": 4.0, "trail_width": 1.15, "trail_energy": 1.5, "trail_opacity": 0.5, "distortion": 0.018, "sparks": 9, "embers": 9, "light_energy": 1.2 },
+			"finisher": { "width": 1.2, "thickness": 0.28, "life_s": 0.4, "sweep_part": 0.28, "energy": 2.6, "core_energy": 5.0, "trail_width": 1.6, "trail_energy": 1.8, "trail_opacity": 0.6, "distortion": 0.03, "sparks": 18, "embers": 15, "light_energy": 2.4 },
+			"dash": { "width": 0.8, "thickness": 0.18, "life_s": 0.28, "sweep_part": 0.3, "energy": 2.3, "core_energy": 4.0, "trail_width": 1.1, "trail_energy": 1.5, "trail_opacity": 0.5, "distortion": 0.02, "sparks": 10, "embers": 8, "light_energy": 1.4 },
+			"spin": { "width": 0.55, "thickness": 0.13, "life_s": 0.36, "sweep_part": 0.42, "energy": 1.6, "core_energy": 3.0, "trail_width": 0.8, "trail_energy": 1.2, "trail_opacity": 0.35, "distortion": 0.02, "sparks": 15, "embers": 12, "light_energy": 1.6 }
 		},
+		"plunge_aaa": { "_doc": "Estoc plongeant AAA (2026-11-24) : traîne d'énergie sous la lame pendant la chute (dive_length m, depuis dive_from_up au-dessus des pieds, dive_forward devant), geyser d'énergie le long de la lame plantée (geyser_height), braises et éclat. width / thickness / energy… comme thrust_aaa.", "width": 0.26, "thickness": 0.2, "life_s": 0.34, "sweep_part": 0.3, "energy": 1.2, "core_energy": 1.7, "dive_from_up": 1.5, "dive_forward": 0.35, "dive_length": 2.6, "geyser_height": 1.9, "embers": 16, "flare": 2.2 },
+		"moulinet": { "_doc": "Moulinet AAA (2026-11-24) : deux entailles en tour complet (height puis second_height, m ; la seconde part second_delay_s plus tard, en sens inverse), puis onde de choc de rayon portée × shock_mult.", "height": 0.9, "second_height": 1.25, "tilt_deg": 6.0, "second_delay_s": 0.1, "shock_mult": 1.25, "dust": 5 },
 		"thrust_aaa": { "_doc": "Estoc chargé AAA : lance d'énergie en volume (width = hauteur de la lame, thickness = épaisseur, m), grossit de 40 % à pleine charge.", "width": 0.55, "thickness": 0.4, "life_s": 0.36, "sweep_part": 0.22, "energy": 2.4, "core_energy": 5.0, "sparks": 18, "embers": 10 },
 		"slash": {
 			"combo": { "width": 1.05, "life_s": 0.26, "sweep_part": 0.34, "energy": 2.4, "sparks": 6 },

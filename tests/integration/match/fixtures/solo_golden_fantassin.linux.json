@@ -1,17 +1,16 @@
 {
-	"damage_dealt": 1051,
-	"enemies_alive": 2,
-	"health_x100": 12100,
+	"damage_dealt": 952,
+	"enemies_alive": 5,
+	"health_x100": 13200,
 	"hero": "fantassin",
 	"inventory": [
 		"cadence_commun",
-		"canalisation_super_rare",
 		"coeur_robuste",
 		"lame_aiguisee",
 		"rust_marks_add_super_rare"
 	],
-	"kills": 22,
-	"level": 6,
+	"kills": 19,
+	"level": 5,
 	"offers": [
 		{
 			"boss": false,
@@ -56,24 +55,13 @@
 			],
 			"picked": "rust_marks_add_super_rare",
 			"tick": 2862
-		},
-		{
-			"boss": false,
-			"id": 5,
-			"items": [
-				"canalisation_super_rare",
-				"cadence_commun",
-				"recall_rust_marks_rare"
-			],
-			"picked": "canalisation_super_rare",
-			"tick": 3429
 		}
 	],
 	"phase": 1,
 	"position_cm": [
-		-467,
-		56,
-		-167
+		555,
+		0,
+		43
 	],
 	"result": "",
 	"seed": 20261121,
@@ -82,7 +70,7 @@
 		"forge": {
 			"bones": 0,
 			"ferrite": 2,
-			"gold": 84,
+			"gold": 78,
 			"mutations": [],
 			"rank": 0,
 			"tracks": {},
@@ -91,17 +79,17 @@
 					"ash": 0,
 					"bones": 0,
 					"ferrite": 2,
-					"gold": 84,
+					"gold": 78,
 					"rift_dust": 0,
 					"sap": 0
 				},
 				"earned": {
 					"ferrite": 1,
-					"gold": 44
+					"gold": 38
 				}
 			}
 		},
-		"kills": 22,
+		"kills": 19,
 		"mutators": [],
 		"rerolls_used": 0,
 		"respawns_used": 1,
@@ -115,5 +103,5 @@
 		"tick": 3600
 	},
 	"wave": 2,
-	"xp": 4
+	"xp": 10
 }

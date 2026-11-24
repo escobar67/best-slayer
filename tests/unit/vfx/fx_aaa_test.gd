@@ -138,3 +138,13 @@ func test_trail_restarts_instead_of_stretching_across_a_teleport() -> void:
 	trail.call("_rebuild")
 	# Assert : vitesse remise à zéro, aucun tube tiré entre les deux positions
 	assert_bool(trail.visible).is_false()
+
+
+func test_slash_grows_with_reach_but_only_partly_and_never_past_the_cap() -> void:
+	var FantassinFx: GDScript = load("res://src/vfx/fantassin_fx.gd")
+	assert_float(FantassinFx.call("slash_growth", 1.0, 0.7, 1.8)).is_equal_approx(1.0, 0.0001)
+	assert_float(FantassinFx.call("slash_growth", 1.5, 0.7, 1.8)).is_equal_approx(1.35, 0.0001)
+	assert_float(FantassinFx.call("slash_growth", 4.0, 0.7, 1.8)).is_equal_approx(1.8, 0.0001)
+	# Une portée réduite ne rétrécit jamais l'entaille
+	assert_float(FantassinFx.call("slash_growth", 0.5, 0.7, 1.8)).is_equal_approx(1.0, 0.0001)
+
