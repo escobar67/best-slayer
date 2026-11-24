@@ -4,7 +4,7 @@ extends SceneTree
 ## rapprochées, pour itérer vite sur un effet.
 ## Linux : xvfb-run -a -s "-screen 0 1280x720x24" <godot> --path . --rendering-driver opengl3 --resolution 1280x720 \
 ##   --fixed-fps 30 -s res://tools/qa/capture_fx_lab.gd -- <scénario> <suffixe> [héros]
-## Scénarios : combo, finisher, moulinet, competence, charge, dash, ultime, plongeon, gerbes.
+## Scénarios : combo, finisher, moulinet, competence, elan (dash seul), charge, dash, ultime, plongeon, gerbes.
 ## Sortie : production/qa/evidence/lab-<héros>-<scénario>-<n°>-<suffixe>.jpg (planche : tools/qa/planche.py).
 
 const OUT := "res://production/qa/evidence/"
@@ -117,7 +117,27 @@ func _run() -> void:
 			await _burst(8, 2)
 		"competence":
 			await _tap(InputFrame.SKILL)
-			await _burst(8, 3)
+			await _burst(4, 2)
+			await _burst(8, 4)
+		"lame":
+			# La lame boomerang figée à 3 m devant le héros (elle file trop vite pour être jugée en vol)
+			var blade := (load("res://src/gameplay/player/boomerang.gd") as GDScript).new() as Node3D
+			blade.set("thrower", _player)
+			arena.add_child(blade)
+			blade.global_position = _player.global_position + fwd * 3.0 + Vector3.UP * 1.1
+			blade.set_physics_process(false)
+			var spinner := blade.get("_spinner") as Node3D
+			for i in 4:
+				spinner.rotation.y += 0.9
+				blade.global_position += fwd * 0.5
+				await _frames(2)
+				await _shot()
+		"elan":
+			# Dash seul, vers l'avant (sans attaque)
+			_player.call("submit_frame", InputFrame.make(0, Vector2(0, -1), float(_player.get("pivot").rotation.y), InputFrame.DASH, 0))
+			await process_frame
+			_press(0)
+			await _burst(7, 1)
 		"charge":
 			# Comme capture_kit_fx.gd : charge simulée par l'outil, puis vrai relâchement de l'Estoc chargé
 			if _hero == "fantassin":

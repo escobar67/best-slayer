@@ -649,6 +649,103 @@ static func plunge_dive(hero: Node3D, dir: Vector3) -> void:
 		Vector3.DOWN, float(p.get("dive_length", 2.6)), 0.2, false, "plunge_aaa")
 
 
+# --- Lame boomerang et dash (2026-11-24) ---------------------------------------------------------------------------
+
+## Croissants d'énergie EN VOLUME qui tournent avec la lame boomerang (remplacent le disque de vent plat). À accrocher
+## au nœud qui tourne ; ils vivent autant que lui. Renvoie le nœud créé, ou null hors style AAA.
+static func boomerang_spin(spinner: Node3D, from_ult := false) -> Node3D:
+	if spinner == null or not _aaa():
+		return null
+	var b: Dictionary = cfg().get("boomerang", {})
+	var holder := Node3D.new()
+	spinner.add_child(holder)
+	var arcs := int(b.get("arcs", 2))
+	for i in arcs:
+		var mi := MeshInstance3D.new()
+		mi.mesh = FxMeshes.crescent_volume(float(b.get("radius", 1.0)), float(b.get("half_deg", 62.0)), float(b.get("width", 0.34)),
+			float(b.get("thickness", 0.1)), 1.0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.rotation.y = TAU * float(i) / float(arcs)
+		var m := ShaderMaterial.new()
+		m.shader = VOLUME_SHADER
+		m.set_shader_parameter("noise_tex", NOISE_TEX)
+		m.set_shader_parameter("deep_color", DEEP)
+		m.set_shader_parameter("body_color", ENERGY)
+		m.set_shader_parameter("core_color", STEEL)
+		m.set_shader_parameter("energy", float(b.get("energy", 1.6)) * (0.6 if from_ult else 1.0))
+		m.set_shader_parameter("core_energy", float(b.get("core_energy", 3.0)) * (0.6 if from_ult else 1.0))
+		# Effet permanent : la « vie » est figée juste après le passage de la tête (comète pleine, queue qui s'éteint)
+		m.set_shader_parameter("sweep_part", 0.3)
+		m.set_shader_parameter("life", 0.29)
+		m.set_shader_parameter("erosion", 0.4)
+		m.set_shader_parameter("seed", float(i) * 2.3)
+		mi.material_override = m
+		holder.add_child(mi)
+	return holder
+
+
+## Inclinaison de la lame boomerang en vol (radians, autour de son axe de course) ; 0 hors style AAA.
+static func boomerang_bank() -> float:
+	return deg_to_rad(float((cfg().get("boomerang", {}) as Dictionary).get("bank_deg", 0.0))) if _aaa() else 0.0
+
+
+## Lancer de la lame boomerang : le bras fauche (courte entaille en volume vers la cible), étincelles et éclat.
+static func blade_throw(parent: Node, origin: Vector3, dir: Vector3, reach_mult := 1.0) -> void:
+	if parent == null or not parent.is_inside_tree() or not _aaa():
+		return
+	var b: Dictionary = cfg().get("boomerang", {})
+	slash(parent, origin, dir, float(b.get("throw_radius", 1.7)), float(b.get("throw_half_deg", 55.0)), -1.0,
+		float(b.get("throw_tilt_deg", -12.0)), DASH, reach_mult)
+	FxBursts.emit(parent, FxBursts.FLARE, origin + dir * 0.9, Vector3.UP, STEEL, 1, 1.0, float(b.get("throw_flare", 1.3)))
+
+
+## Demi-tour de la lame (bout de course ou rappel) : éclat, étincelles arrachées vers l'arrière.
+static func blade_turn(parent: Node, pos: Vector3, travel: Vector3) -> void:
+	if parent == null or not parent.is_inside_tree() or not _aaa():
+		return
+	var b: Dictionary = cfg().get("boomerang", {})
+	FxBursts.emit(parent, FxBursts.FLARE, pos, Vector3.UP, STEEL.lerp(ENERGY, 0.4), 1, 1.0, float(b.get("turn_flare", 1.6)))
+	FxBursts.emit(parent, FxBursts.SPARKS, pos, (travel + Vector3.UP * 0.4).normalized(), STEEL.lerp(ENERGY, 0.35),
+		int(b.get("turn_sparks", 10)), 0.9)
+
+
+## Braises semées par la lame en vol (une petite gerbe par appel ; l'appelant donne le rythme).
+static func blade_embers(parent: Node, pos: Vector3) -> void:
+	if parent == null or not parent.is_inside_tree() or not _aaa() or _quality(parent) < 1:
+		return
+	FxBursts.emit(parent, FxBursts.EMBERS, pos, Vector3.UP, ENERGY, int((cfg().get("boomerang", {}) as Dictionary).get("embers", 3)), 0.6, 0.8, 0.7)
+
+
+## Lame rattrapée : éclat dans la main, braises qui retombent.
+static func blade_catch(parent: Node, pos: Vector3) -> void:
+	if parent == null or not parent.is_inside_tree() or not _aaa():
+		return
+	var b: Dictionary = cfg().get("boomerang", {})
+	FxBursts.emit(parent, FxBursts.FLARE, pos, Vector3.UP, STEEL, 1, 1.0, float(b.get("catch_flare", 1.5)))
+	FxBursts.emit(parent, FxBursts.EMBERS, pos, Vector3.UP, ENERGY, int(b.get("catch_embers", 10)), 1.2)
+	HitImpact.flash_light(parent, pos, ENERGY, float(b.get("catch_light", 1.6)), 3.0, 0.14)
+
+
+## Départ du dash : il fend l'air. Lance d'énergie fine dans l'axe du dash (longueur = distance parcourue), fumée
+## arrachée au sol sous les bottes, étincelles de rouille projetées vers l'arrière.
+## Renvoie vrai si l'effet est parti (faux hors style AAA : l'appelant garde alors ses anciennes étincelles).
+static func dash_burst(parent: Node, feet: Vector3, dir: Vector3, distance: float) -> bool:
+	if parent == null or not parent.is_inside_tree() or not _aaa():
+		return false
+	var d: Dictionary = cfg().get("dash_aaa", {})
+	var flat := Vector3(dir.x, 0.0, dir.z)
+	flat = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
+	_spear(parent, feet + Vector3.UP * float(d.get("height", 0.95)) - flat * 0.3, flat, distance + float(d.get("overshoot", 0.8)),
+		0.0, false, "dash_aaa")
+	FxBursts.emit(parent, FxBursts.SPARKS, feet + Vector3.UP * 0.25, (-flat + Vector3.UP * 0.5).normalized(), RUST.lerp(STEEL, 0.3),
+		int(d.get("sparks", 10)), 0.8)
+	if _quality(parent) >= 1:
+		FxBursts.emit(parent, FxBursts.SMOKE, feet + Vector3.UP * 0.2, (-flat + Vector3.UP * 0.4).normalized(),
+			Color(str((cfg().get("dust", {}) as Dictionary).get("smoke_tint", "#7C8394"))), int(d.get("smoke", 3)), 1.0, 0.7)
+		FxBursts.emit(parent, FxBursts.EMBERS, feet + Vector3.UP * 0.8 + flat * distance * 0.5, Vector3.UP, ENERGY, int(d.get("embers", 8)), 1.0)
+	return true
+
+
 ## Moulinet (clic, clic, pause, clic) : deux entailles en tour complet, l'une sous l'autre et en sens inverse, puis
 ## l'onde qui dégage autour du héros. `radius` = portée du tour complet.
 static func moulinet(parent: Node, center: Vector3, dir: Vector3, radius: float, reach_mult := 1.0) -> void:

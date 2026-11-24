@@ -180,9 +180,12 @@
 		}
 	},
 	"sfx": {
-		"_doc": "Sons d'attaque propres au Fantassin (2026-11-23, événements de assets/data/audio.json, montés par tools/audio/build_attack_sfx.py). swing = souffle de la lame à chaque coup de combo et au coup de dash, finisher = 3e coup (souffle + lame sur la dalle), spin = Moulinet (double souffle tournant), impact = coup qui touche un ennemi, thrust = Estoc chargé, plunge = attaque en l'air, ult_windup / ult_release = Tempête de ferraille. Une clé absente rend le son commun.",
+		"_doc": "Sons d'attaque propres au Fantassin (2026-11-23, événements de assets/data/audio.json, montés par tools/audio/build_attack_sfx.py). swing = souffle de la lame à chaque coup de combo et au coup de dash, finisher = 3e coup (souffle + lame sur la dalle), spin = Moulinet (double souffle tournant), blade_throw / blade_catch = lancer et réception de la lame boomerang, dash = dash, impact = coup qui touche un ennemi, thrust = Estoc chargé, plunge = attaque en l'air, ult_windup / ult_release = Tempête de ferraille. Une clé absente rend le son commun.",
 		"swing": "fantassin_swing",
 		"spin": "fantassin_spin",
+		"blade_throw": "fantassin_blade_throw",
+		"blade_catch": "fantassin_blade_catch",
+		"dash": "fantassin_dash",
 		"finisher": "fantassin_finisher",
 		"impact": "fantassin_impact",
 		"thrust": "fantassin_thrust",
@@ -203,6 +206,8 @@
 			"spin": { "width": 0.55, "thickness": 0.13, "life_s": 0.36, "sweep_part": 0.42, "energy": 1.6, "core_energy": 3.0, "trail_width": 0.8, "trail_energy": 1.2, "trail_opacity": 0.35, "distortion": 0.02, "sparks": 15, "embers": 12, "light_energy": 1.6 }
 		},
 		"plunge_aaa": { "_doc": "Estoc plongeant AAA (2026-11-24) : traîne d'énergie sous la lame pendant la chute (dive_length m, depuis dive_from_up au-dessus des pieds, dive_forward devant), geyser d'énergie le long de la lame plantée (geyser_height), braises et éclat. width / thickness / energy… comme thrust_aaa.", "width": 0.26, "thickness": 0.2, "life_s": 0.34, "sweep_part": 0.3, "energy": 1.2, "core_energy": 1.7, "dive_from_up": 1.5, "dive_forward": 0.35, "dive_length": 2.6, "geyser_height": 1.9, "embers": 16, "flare": 2.2 },
+		"boomerang": { "_doc": "Lame boomerang AAA (2026-11-24) : la lame vole inclinée de bank_deg degrés (à plat, elle n'était qu'un trait depuis la caméra) ; croissants d'énergie en volume qui tournent avec elle (arcs, radius, half_deg, width, thickness en m et degrés), braises semées en vol, entaille du lancer (throw_*), éclat au demi-tour (turn_*) et à la réception (catch_*).", "bank_deg": 28.0, "arcs": 2, "radius": 1.05, "half_deg": 62.0, "width": 0.4, "thickness": 0.2, "energy": 2.2, "core_energy": 3.6, "embers": 3, "throw_radius": 1.7, "throw_half_deg": 55.0, "throw_tilt_deg": -12.0, "throw_flare": 1.3, "turn_flare": 1.6, "turn_sparks": 10, "catch_flare": 1.5, "catch_embers": 10, "catch_light": 1.6 },
+		"dash_aaa": { "_doc": "Dash AAA (2026-11-24) : lance d'énergie fine dans l'axe du dash (height au-dessus des pieds, longueur = distance du dash + overshoot ; width / thickness / energy comme thrust_aaa), étincelles de rouille, fumée et braises (nombres).", "width": 0.5, "thickness": 0.16, "life_s": 0.3, "sweep_part": 0.4, "energy": 1.3, "core_energy": 2.2, "height": 0.95, "overshoot": 0.8, "sparks": 10, "smoke": 3, "embers": 8 },
 		"moulinet": { "_doc": "Moulinet AAA (2026-11-24) : deux entailles en tour complet (height puis second_height, m ; la seconde part second_delay_s plus tard, en sens inverse), puis onde de choc de rayon portée × shock_mult.", "height": 0.9, "second_height": 1.25, "tilt_deg": 6.0, "second_delay_s": 0.1, "shock_mult": 1.25, "dust": 5 },
 		"thrust_aaa": { "_doc": "Estoc chargé AAA : lance d'énergie en volume (width = hauteur de la lame, thickness = épaisseur, m), grossit de 40 % à pleine charge.", "width": 0.55, "thickness": 0.4, "life_s": 0.36, "sweep_part": 0.22, "energy": 2.4, "core_energy": 5.0, "sparks": 18, "embers": 10 },
 		"slash": {

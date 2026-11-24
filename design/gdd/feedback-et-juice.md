@@ -253,8 +253,15 @@ Brèche et Demain-9 suivront avec la même boîte à outils une fois le niveau v
   (mains, pieds, sens de la lame) par `src/gameplay/player/pose_builder.gd` : estoc plongeant du Fantassin
   (`heroes/fantassin.json > poses > plunge` : lame armée vers le sol pendant la chute, puis plantée, un genou à terre).
 
-Réglages : `heroes/fantassin.json > vfx` (`style`, `slash_aaa`, `thrust_aaa`, `plunge_aaa`, `moulinet`, `finisher`,
-`ultimate`), `poses` et `sfx` ;
+- **R-A8. Lame boomerang et dash (2026-11-24).** La lame vole inclinée (à plat, elle n'était qu'un trait depuis la
+  caméra de jeu), entourée de croissants d'énergie en volume qui tournent avec elle ; elle sème des braises, éclate
+  au demi-tour et dans la main à la réception ; le lancer trace une courte entaille. Dash : lance d'énergie dans
+  l'axe, fumée et étincelles en particules. Les images rémanentes (`hero_ghost.gdshader`, tous les héros) deviennent
+  un liseré lumineux sur un corps presque transparent : les fissures qui couvraient tout le corps donnaient un rendu
+  « fil de fer ».
+
+Réglages : `heroes/fantassin.json > vfx` (`style`, `slash_aaa`, `thrust_aaa`, `plunge_aaa`, `moulinet`, `boomerang`,
+`dash_aaa`, `finisher`, `ultimate`), `poses` et `sfx` ;
 `feedback.json > impact > aaa` et `hit_react`. `vfx > style` = "peint" rend les effets du 2026-11-22 pour comparer.
 
 ### Sévère (2026-11-24, Claude — à valider par Juan David)
