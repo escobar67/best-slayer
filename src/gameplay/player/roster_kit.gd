@@ -682,7 +682,7 @@ func ram_burst(config: Dictionary) -> void:
 
 func show_plunge(radius: float) -> void:
 	if _breche_new_fx():
-		BrecheFx.wave(player.get_parent(), _floor_point(player.global_position), radius, 0.28, 0.68)
+		BrecheFx.wave(player.get_parent(), _floor_point(player.global_position), radius, 0.28, 0.68, player.global_position)
 		return
 	_fault_visual(_floor_point(player.global_position), radius, 0.28, 0.68)
 
@@ -758,7 +758,7 @@ func _start_wave(center: Vector3, radius: float, duration: float, impact: Dictio
 		fractures: float, hits: Dictionary = {}) -> void:
 	var visual: MeshInstance3D = null
 	if _breche_new_fx():
-		BrecheFx.wave(player.get_parent(), center, radius, duration, fractures)
+		BrecheFx.wave(player.get_parent(), center, radius, duration, fractures, player.global_position)
 	else:
 		visual = _fault_visual(center, radius, duration, fractures)
 	_waves.append({"center": center, "radius": radius, "duration": duration, "elapsed": 0.0,

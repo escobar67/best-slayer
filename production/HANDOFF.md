@@ -12,21 +12,20 @@
 
 ## Fait
 - 2026-11-24 matin (Claude, tâche planifiée, branche `claude/2026-11-24-attaques-breche`, PR #94) : **attaques AAA de
-  Brèche, langage NOBLE** — direction changée par Juan David en cours de session : « un kit plus noble », « un vrai
-  protecteur, un rempart pour un royaume » (référence Galio) ; la Faille brute (déchirures, cristaux) est réservée à un
-  futur héros. Pierre de taille en volume : maillage `FxMeshes.ashlar` (bloc chanfreiné, joints marqués), shader
-  `fx_rampart_stone` (marbre éclairé, joints ivoire à frange améthyste qui s'éteignent, effritement par découpe
-  alpha). `breche_fx.gd` (section « Briques AAA ») : `slab` (dalle du sol qui bascule et retombe), `pillar` (tambours,
-  base, chapiteau ; merlon = un bloc), `quake` (vague de dalles : couloir caméra → héros toujours vide, une dalle sur N
-  au-delà de `max_tiles`), `swing_arc` (geste du lancer en volume + traîne + distorsion), `rempart_launch` (traîne en
-  tube + front de force sur le rempart qui vole), `rempart_hit` (éclat, étincelles, éclats, dalles soulevées derrière la
-  cible), `ram_start` (Bélier), créneau de merlons de la garde (voile quadrillé éteint), `wall_line` (Chute du rempart),
-  `push_front` (Poussée), `citadel_rise` (deux tours qui l'encadrent, jamais côté caméra). Plafond `max_stones` avec
-  `stone_reserve` gardée aux dalles des ondes. Images rémanentes du dash coupées pour Brèche en AAA ; éclat ivoire au
-  lieu de violet à la préparation de l'ultime. Sons : 9 événements `breche_*` (24 fichiers) en synthèse (souffle d'une
-  masse, basalte, éboulis, « chant » discret), `heroes/breche.json > sfx` ; le son ne dépend pas du style.
-  Données `heroes/breche.json > vfx > style` ("aaa" / "peint") et `vfx > aaa`, `data_version` 54. GDD
-  `feedback-et-juice.md` § Brèche (R-A10 à R-A13). Tests `tests/unit/feedback/breche_aaa_fx_test.gd`, `fx_aaa_test.gd`.
+  Brèche, langage NOBLE : ses remparts volants libèrent des vagues d'énergie.** Direction donnée par Juan David en
+  cours de session (« un kit plus noble », « un vrai protecteur » à la Galio, la Faille brute réservée à un futur héros ;
+  puis « j'aime pas les remparts [de pierre qui sortent du sol]… plutôt une vague d'énergie provoquée par ses remparts
+  volants »). `breche_fx.gd` (section « Briques AAA ») : `energy_wave` (front en arc PLEIN dressé à mi-hauteur qui
+  s'élargit, nouveau shader `fx_energy_wave`), `wave_burst` (vague + écho, toujours à l'opposé de la caméra du joueur
+  local), `swing_arc` (geste du lancer en volume + traîne + distorsion), `rempart_launch` (traîne en tube + front de
+  force sur le rempart qui vole), `rempart_hit` (éclat, étincelles, petite vague depuis la cible), `ram_start`
+  (Bélier), `_guard_shield` (bouclier en ogive), `line_wave` (Chute du rempart), `push_front` (Poussée),
+  `citadel_rise` (deux arcs qui tournent autour de lui pendant la préparation). Images rémanentes du dash coupées pour
+  Brèche en AAA ; éclat ivoire au lieu de violet à la préparation de l'ultime. Sons : 9 événements `breche_*` (24
+  fichiers), `tools/audio/build_breche_sfx.py` (synthèse), `heroes/breche.json > sfx` ; le son ne dépend pas du style.
+  Données `heroes/breche.json > vfx > style` ("aaa" / "peint") et `vfx > aaa`, `data_version` 55. GDD
+  `feedback-et-juice.md` § Brèche (R-A10 à R-A13). Tests `tests/unit/feedback/breche_aaa_fx_test.gd`. Une première
+  version en pierre de taille (dalles, merlons, tours) a été écartée par Juan David et retirée.
   `production/lecons.md` condensé (détail des modèles 3D déplacé dans `production/lecons-modeles-3d.md`).
 - 2026-11-24 soir (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-24-severe-sons-magiques`) :
   **sons de Sévère refaits en « feu magique »** (Juan David : « je trouve qu'il ne correspond pas trop au personnage »,
@@ -1388,8 +1387,8 @@
 - **2026-11-24 (Claude) — PRIORITÉ de Juan David : attaques AAA de Sévère, Brèche, Demain-9** (mêmes consignes que le
   Fantassin, GDD `feedback-et-juice.md` § Attaques AAA), puis repasse à regard neuf sur les trois.
   **Sévère** : 1re tranche (PR #89) et 2e tranche (PR #91) livrées ; à valider par Juan David en jeu.
-  **Brèche** : livrée le 2026-11-24 (PR #94) en langage NOBLE (Juan David : « un vrai protecteur », Galio ; la Faille
-  brute est réservée à un futur héros) ; à valider en jeu. **Suivant : Demain-9** (coups de pied vifs, éclats de temps,
+  **Brèche** : livrée le 2026-11-24 (PR #94) en langage NOBLE — ses remparts volants libèrent des vagues d'énergie
+  (Juan David : « un vrai protecteur », Galio ; la Faille brute est réservée à un futur héros) ; à valider en jeu. **Suivant : Demain-9** (coups de pied vifs, éclats de temps,
   échos), puis la repasse à regard neuf sur les trois. Banque Oculus : le dépôt `facebookincubator/meta-open-sound`
   n'est pas autorisé pour la tâche planifiée (à ajouter dans une conversation claude.ai).
 - **2026-11-23 matin (Claude) — rappel de la PRIORITÉ de Juan David : jeu lisible et digne d'un AAA, aucun nouveau

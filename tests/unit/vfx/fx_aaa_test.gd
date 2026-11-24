@@ -90,35 +90,6 @@ func test_frequent_attack_sounds_have_several_variants() -> void:
 		assert_int((events[id]["files"] as Array).size()).is_greater_equal(3)
 
 
-func test_ashlar_is_a_closed_unit_block_with_glowing_chamfers() -> void:
-	# Arrange / Act : pierre de taille de Brèche (2026-11-24)
-	var mesh := FxMeshes.ashlar(0.08)
-	var box := mesh.get_aabb()
-	var arrays := mesh.surface_get_arrays(0)
-	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	# Assert : cube unité posé sur y = 0, centré en X et Z (mis à l'échelle par nœud)
-	assert_float(box.position.y).is_equal_approx(0.0, 0.001)
-	assert_float(box.size.x).is_equal_approx(1.0, 0.001)
-	assert_float(box.size.y).is_equal_approx(1.0, 0.001)
-	assert_float(box.size.z).is_equal_approx(1.0, 0.001)
-	# 6 faces + 12 chanfreins (2 triangles chacun) + 8 coins = 44 triangles
-	assert_int(verts.size()).is_equal(44 * 3)
-	# Les joints (chanfreins et coins) sont marqués pour s'allumer, les faces non
-	var marked := 0
-	for c in colors:
-		if c.r > 0.5:
-			marked += 1
-	assert_int(marked).is_equal((12 * 2 + 8) * 3)
-	# Normales plates tournées vers l'extérieur, triangles dans le sens horaire vu de l'extérieur (face avant Godot)
-	for i in range(0, verts.size(), 3):
-		var mid := (verts[i] + verts[i + 1] + verts[i + 2]) / 3.0 - Vector3(0.0, 0.5, 0.0)
-		assert_float(normals[i].dot(mid)).is_greater(0.0)
-		var winding := (verts[i + 1] - verts[i]).cross(verts[i + 2] - verts[i])
-		assert_float(winding.dot(normals[i])).is_less(0.0)
-
-
 func test_flame_tongue_is_a_solid_seen_from_every_side() -> void:
 	# Arrange / Act : langue de flamme de Sévère (2026-11-24)
 	var height := 1.6

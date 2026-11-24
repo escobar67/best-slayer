@@ -126,15 +126,15 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   (3,6 m) plutôt que de tricher sur la grille.
 
 ## Attaques AAA de Brèche (2026-11-24)
-- **Correction de Juan David en cours de session** : « j'aimerais bien que Brèche ait un kit plus noble et réserve tout
-  l'aspect vraiment très Faille à un futur personnage », « il me fait penser à Galio : un rempart pour un royaume, un
-  vrai protecteur ». J'étais parti sur la Faille (roche brute fendue, cristaux violets) parce que la consigne disait
-  « violet de la Faille ». Leçon : avant de fixer le langage visuel d'un héros, relire sa planche (`design/art/concepts/`)
-  et proposer la direction à Juan David en une phrase quand il est là ; la couleur d'un code ne dit pas le caractère.
-- Une matière claire (marbre ivoire, albédo 0,8) sature en blanc sous l'éclairage de l'arène : des « morceaux de sucre ».
-  Partir d'un albédo autour de 0,4 et vérifier sur une capture avant d'allumer les joints ; un joint lumineux de 4 cm
-  devient une grille blanche à l'écran (effet « tech ») — joints presque éteints sur la pierre du sol.
-- Relecture de code : un plafond commun fait perdre ses dalles à la vague de l'ultime (les tours levées pendant la
-  préparation prennent toute la place) : réserver une part du plafond aux pièces essentielles d'un coup.
-- Les captures du kit complet en OpenGL logiciel prennent ~35 s par image à 1280×720 : `timeout` d'au moins 1 500 s
-  (600 s a coupé la série « avant » après le dash).
+- **Corrections de Juan David en cours de session, dans ses mots** : « j'aimerais bien que Brèche ait un kit plus
+  noble et réserve tout l'aspect vraiment très Faille à un futur personnage » ; « il me fait penser à Galio : un rempart
+  pour un royaume, un vrai protecteur » ; puis, sur la pierre de taille qui sortait du sol : « j'aime pas les remparts
+  en vrai… voyons plutôt une vague d'énergie provoquée par ses remparts volants à lui ».
+- Leçon : la consigne écrite (« violet de la Faille, pierre qui se soulève ») ne dit pas le caractère du héros. Quand
+  Juan David est là, montrer une planche de travail TÔT (une heure de travail, pas cinq) et proposer la direction en une
+  phrase ; ses armes (ici les remparts qui volent) sont souvent la source naturelle des effets.
+- Une matière claire (marbre ivoire) sature en blanc sous l'éclairage de l'arène ; un joint lumineux de 4 cm devient une
+  grille blanche (effet « tech »). Partir d'un albédo autour de 0,4 et vérifier sur une capture.
+- Une forme qui se lève entre la caméra et le héros le cache (relecture DA) : toute vague ou pièce centrée sur le héros
+  part à l'opposé de la caméra du joueur local.
+- Les captures du kit complet en OpenGL logiciel prennent ~35 s par image à 1280×720 : `timeout` d'au moins 1 500 s.
