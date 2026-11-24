@@ -2801,8 +2801,8 @@ func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 		if hop:
 			velocity.y = 5.0
 		_squash(Vector3(0.8, 1.3, 0.8))
-	# Brèche en rendu AAA : éclat ivoire (le violet teintait tout son corps, couleur de la Faille)
-	_flash(BrecheFx.LIGHT if hero_id == "breche" and BrecheFx.enabled(self) and BrecheFx.aaa() else Roster.COLORS[hero_id])
+	# Brèche en rendu AAA : éclat ivoire-améthyste sombre (ni violet Faille, ni blanc : l'ivoire pur blanchissait tout son corps)
+	_flash(BrecheFx.GEM.lerp(BrecheFx.LIGHT, 0.4).darkened(0.55) if hero_id == "breche" and BrecheFx.enabled(self) and BrecheFx.aaa() else Roster.COLORS[hero_id])
 	# Montée en charge : les fissures turquoise s'embrasent, colonne d'énergie autour du héros
 	if hero_id == "severe" and SevereFx.enabled(self):
 		SevereFx.crown_windup(get_parent(), global_position, float(u.get("windup", 0.3)),
