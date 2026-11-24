@@ -34,4 +34,6 @@ La suite de la priorité du 24 novembre est le kit d’attaques de Brèche, puis
 
 ## Suite du développement
 
-Terminer la vérification du Piqué dans la PR #97. Suivre la PR #94 pour les attaques de Brèche. Poursuivre ensuite le reste du kit de Demain-9 à partir de ses éclats d’argent, des images rémanentes et des échos temporels déjà en place. Le retour joueur sur les sons de Sévère, l’essai du Radôme et la validation de la maquette d’interface restent des étapes distinctes.
+La suite locale de la PR #97 a exécuté 1 986 cas sur 280 suites sous Godot 4.7.2 Windows, avec zéro erreur GdUnit4 et zéro échec. À la fermeture, le moteur a signalé les mêmes 201 instances et cinq ressources non libérées que sur `main`.
+
+Suivre la PR #94 pour les attaques de Brèche. Poursuivre ensuite le reste du kit de Demain-9 à partir de ses éclats d’argent, des images rémanentes et des échos temporels déjà en place. Le retour joueur sur les sons de Sévère, l’essai du Radôme et la validation de la maquette d’interface restent des étapes distinctes.
