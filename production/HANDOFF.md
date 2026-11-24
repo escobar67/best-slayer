@@ -21,7 +21,7 @@
   (réutilisable pour les autres héros), données `poses > plunge`, branchées dans `hero_animator.gd` ; traîne sous la
   lame et geyser d'énergie (`vfx > plunge_aaa`). (3) **Moulinet renforcé** (« je ne vois pas l'intérêt de ce coup ») :
   0,85 → 1,25 × finisher, rayon × 1,3, recul 14, 2 marques de Rouille ; deux entailles en tour complet + onde
-  (`FantassinFx.moulinet`), son `fantassin_spin`. `data_version` 48 → **49**. GDD `heros-et-competences.md` (tableau
+  (`FantassinFx.moulinet`), son `fantassin_spin`. `data_version` → **50** (la PR #88 du Radôme 12 avait pris 49). GDD `heros-et-competences.md` (tableau
   Par héros) et `feedback-et-juice.md` R-A6, R-A7. Outils : `tools/qa/capture_pose.gd` (vues d'une pose),
   `capture_fx_lab.gd` scénarios `moulinet` et `plongeon` (héros invulnérable par `hub_mode`, sans clignotement).
   Preuve : `production/qa/evidence/fantassin-plongeon-moulinet-entailles-2026-11-24.jpg`. **Décisions prises sans
