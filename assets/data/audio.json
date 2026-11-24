@@ -98,6 +98,34 @@
 				"fantassin_spin_2.wav"
 			]
 		},
+		"fantassin_blade_throw": {
+			"volume_db": -4.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"fantassin_blade_throw_1.wav",
+				"fantassin_blade_throw_2.wav"
+			]
+		},
+		"fantassin_blade_catch": {
+			"volume_db": -6.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"fantassin_blade_catch_1.wav",
+				"fantassin_blade_catch_2.wav"
+			]
+		},
+		"fantassin_dash": {
+			"volume_db": -6.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"fantassin_dash_1.wav",
+				"fantassin_dash_2.wav",
+				"fantassin_dash_3.wav"
+			]
+		},
 		"fantassin_impact": {
 			"volume_db": -2.5,
 			"bus": "Effets",

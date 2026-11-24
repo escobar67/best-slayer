@@ -44,13 +44,23 @@ var _blade: MeshInstance3D
 var _trail_timer := 0.0
 var _ghosts: Array[MeshInstance3D] = []
 var _ghost_next := 0
+## Une gerbe de braises tous les EMBER_EVERY pas de traînée (présentation seulement)
+const EMBER_EVERY := 3
+var _ember_step := 0
 
 
 func _ready() -> void:
 	# Bible §5 : la lame boomerang EST la croix de lames du dos du Fantassin (métal sombre, fissures turquoise).
 	# Lame normale = la vraie croix ; lames de l'ultime = copies en pure énergie turquoise.
+	# La lame vole inclinée (comme un glaive lancé) : à plat, elle n'était qu'un trait vu de la caméra de jeu.
+	# Présentation seulement : les touches se calculent sur la position du nœud, pas sur ce pivot.
+	var bank := Node3D.new()
+	add_child(bank)
+	var axis := Vector3(direction.x, 0.0, direction.z)
+	if FantassinFx.enabled(self) and axis.length() > 0.01:
+		bank.basis = Basis(axis.normalized(), FantassinFx.boomerang_bank())
 	_spinner = Node3D.new()
-	add_child(_spinner)
+	bank.add_child(_spinner)
 	var blade := MeshInstance3D.new()
 	blade.mesh = _blade_mesh()
 	var aabb := blade.mesh.get_aabb()
@@ -65,8 +75,10 @@ func _ready() -> void:
 		blade.material_overlay = _energy_material(0.35)
 	_spinner.add_child(blade)
 	_blade = blade
-	if FantassinFx.enabled(self) and not from_ult:
-		_add_spin_disc()
+	if FantassinFx.enabled(self):
+		# Style AAA : croissants d'énergie en volume ; sinon l'ancien disque de vent plat (lame normale seulement)
+		if FantassinFx.boomerang_spin(_spinner, from_ult) == null and not from_ult:
+			_add_spin_disc()
 	var light := OmniLight3D.new()
 	light.light_color = ENERGY
 	light.light_energy = 1.2
@@ -95,6 +107,9 @@ func _process(delta: float) -> void:
 	if _trail_timer > 0.0 or _blade == null or not is_inside_tree():
 		return
 	_trail_timer = TRAIL_STEP
+	_ember_step += 1
+	if not from_ult and _ember_step % EMBER_EVERY == 0 and FantassinFx.enabled(self):
+		FantassinFx.blade_embers(get_parent(), global_position)
 	# Lames de l'ultime : traînée plus discrète (8 lames à la fois saturaient l'image en blanc, 2026-11-22)
 	var alpha := 0.55 if not from_ult else 0.22
 	var ghost: MeshInstance3D
@@ -162,6 +177,8 @@ func recall() -> bool:
 
 func _start_return() -> void:
 	_returning = true
+	if not from_ult and is_inside_tree() and FantassinFx.enabled(self):
+		FantassinFx.blade_turn(get_parent(), global_position, direction)
 	_hits.reset()  # peut retoucher les mêmes ennemis au retour
 
 

@@ -841,7 +841,7 @@ func _start_dash(input_dir: Vector3) -> void:
 	_dash_direction.y = 0.0
 	_dash_direction = _dash_direction.normalized()
 	is_dashing = true
-	Audio.play("severe_glisse" if levitates() else "dash", global_position)
+	Audio.play("severe_glisse" if levitates() else _attack_sfx("dash", "dash"), global_position)
 	if hero_id == "severe" and SevereFx.enabled(self):
 		SevereFx.dash(get_parent(), global_position, _dash_direction, self)
 	elif hero_id == "demain_9" and DemainFx.enabled(self):
@@ -1533,7 +1533,9 @@ func _use_skill() -> void:
 		_spawn_boomerang(dir.rotated(Vector3.UP, HeroKit.blade_fan_offset(i, spread)), i == 0)
 	_skill_cooldown_left = _skill_cooldown_total()
 	_rust_cut_left = float(hero.get("passive", {}).get("cooldown_cut_max_per_throw", -1.0))
-	Audio.play("blade_throw", global_position)
+	Audio.play(_attack_sfx("blade_throw", "blade_throw"), global_position)
+	if hero_id == "fantassin" and FantassinFx.enabled(self):
+		FantassinFx.blade_throw(get_parent(), global_position + Vector3.UP * 1.1, dir, stat("sword_reach_mult"))
 	_squash(Vector3(1.15, 0.9, 1.15))
 	skill_used.emit()
 
@@ -1571,7 +1573,9 @@ func _has_boomerang_out() -> bool:
 
 
 func _on_boomerang_caught() -> void:
-	Audio.play("blade_catch", global_position)
+	Audio.play(_attack_sfx("blade_catch", "blade_catch"), global_position)
+	if hero_id == "fantassin" and FantassinFx.enabled(self):
+		FantassinFx.blade_catch(get_parent(), global_position + Vector3.UP * 1.2)
 	_skill_cooldown_left *= 1.0 - skill_catch_refund
 	_flash(HERO_ENERGY)
 	if _manual_recall and not _dead:

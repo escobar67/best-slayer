@@ -120,6 +120,36 @@ def fantassin_spin(v):
     return finish(court(dry, 0.1, 0.6), -1.5, 0.12)
 
 
+def fantassin_blade_throw(v):
+    """Lancer de la lame boomerang : le bras fauche (souffle sec), l'acier quitte la main, puis le sifflement tournant."""
+    arm = fade(hp(pitch(at_peak(bank("SWSH_Swoosh", 1 + v * 2), 0.05), 2), 300), 0.003, 0.1)[: int(0.26 * SR)]
+    steel = fade(hp(pitch(cut(bank("WEAPSwrd_Sword", 1 + v % 2), 0.0, 0.35), 9), 2400), 0.002, 0.2)
+    # Sifflement tournant : souffle moyen découpé par un tremblé rapide (les pales qui passent)
+    spin = fade(hp(pitch(at_peak(bank("WHSH_WhooshMedium", 2 + v), 0.1), 4), 500), 0.02, 0.25)[: int(0.5 * SR)]
+    t = np.arange(len(spin)) / SR
+    spin = (spin * (0.55 + 0.45 * np.sin(2 * np.pi * (19.0 - 6.0 * t) * t))).astype("float32")
+    dry = mix((gain(arm, -2), 0.0), (gain(steel, -8), 0.02), (gain(spin, -5), 0.05), (gain(shimmer(0.4, 2800, 10000), -10), 0.04))
+    return finish(dry, -1.5, 0.1)
+
+
+def fantassin_blade_catch(v):
+    """Lame rattrapée : claquement de métal dans le gant, tintement court, énergie qui retombe."""
+    clink = fade(hp(pitch(at_peak(bank("METLImpt_MetalHitSurface", 2 + v * 2), 0.003), 5 + v), 600), 0.0004, 0.1)[: int(0.2 * SR)]
+    grab = fade(lp(pitch(at_peak(bank("FGHTImpt_PunchHarder", 2 + v), 0.003), 2), 2400), 0.0004, 0.06)[: int(0.12 * SR)]
+    dry = mix((gain(clink, -2), 0.0), (gain(grab, -9), 0.0), (gain(ting((2640.0, 4180.0, 6240.0), 0.2), -10), 0.0),
+              (gain(shimmer(0.22, 3000, 9000), -11), 0.01))
+    return finish(dry, -2.0, 0.08)
+
+
+def fantassin_dash(v):
+    """Dash : il fend l'air. Départ sec (souffle court), filet d'énergie, léger grave au départ."""
+    w = fade(hp(pitch(at_peak(bank("WHSH_WhooshSmall", 1 + v), 0.05), [1, 3, 0][v]), 260), 0.003, 0.14)[: int(0.3 * SR)]
+    air = fade(hp(pitch(at_peak(bank("SWSH_Swoosh", 4 + v), 0.05), 7), 900), 0.004, 0.12)[: int(0.24 * SR)]
+    dry = mix((gain(w, -1), 0.0), (gain(air, -7), 0.02), (gain(shimmer(0.26, 3200, 11000), -10), 0.02),
+              (gain(sub(100, 55, 0.1), -16), 0.0))
+    return finish(dry, -1.5, 0.06)
+
+
 def fantassin_impact(v):
     """Coup qui touche : métal qui mord, choc sourd du corps, petit grave, étincelle d'énergie."""
     metal = at_peak(bank("METLImpt_MetalHitSurface", [1, 2, 4, 5][v]), 0.004)
@@ -359,6 +389,9 @@ def severe_ult_release(v):
 RECIPES = {
     "fantassin_swing": (fantassin_swing, 4),
     "fantassin_spin": (fantassin_spin, 2),
+    "fantassin_blade_throw": (fantassin_blade_throw, 2),
+    "fantassin_blade_catch": (fantassin_blade_catch, 2),
+    "fantassin_dash": (fantassin_dash, 3),
     "fantassin_impact": (fantassin_impact, 4),
     "fantassin_finisher": (fantassin_finisher, 3),
     "fantassin_thrust": (fantassin_thrust, 2),

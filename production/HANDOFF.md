@@ -11,6 +11,18 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-24 soir (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-24-fantassin-boomerang-dash`, PR #92) :
+  **dernière tranche des attaques AAA du Fantassin : lame boomerang et dash.** Lame : elle vole inclinée
+  (`vfx > boomerang > bank_deg`, pivot de présentation dans `boomerang.gd`), croissants d'énergie en volume qui tournent
+  avec elle (`FantassinFx.boomerang_spin`, remplace le disque plat en style AAA), braises semées, éclat au demi-tour
+  (`blade_turn`) et à la réception (`blade_catch`), entaille du lancer (`blade_throw`). Dash : `FantassinFx.dash_burst`
+  (lance dans l'axe, fumée, étincelles) appelé par `dash_trail.gd > _on_dashed` pour le Fantassin seulement.
+  **Commun à tous les héros** : `hero_ghost.gdshader` (images rémanentes du dash) n'a plus le rendu « fil de fer »
+  (liseré + corps transparent, uniformes `crack_strength`, `body_glow`, `rim_*`). Sons : `fantassin_blade_throw`,
+  `fantassin_blade_catch`, `fantassin_dash` (7 fichiers, mêmes sources et crédits), branchés par `sfx`. `data_version`
+  **52**. Outil : scénarios `lame` (lame figée devant le héros) et `elan` (dash seul) de `capture_fx_lab.gd`. Preuve :
+  `production/qa/evidence/fantassin-boomerang-dash-2026-11-24.jpg`. Non vérifié : sons non écoutés ; rendu jugé en
+  OpenGL logiciel. Le kit du Fantassin est maintenant entièrement passé en AAA ; restent ses retours en jeu.
 - 2026-11-24 (Claude, tâche planifiée, branche `claude/2026-11-24-attaques-severe`, PR #89) : **attaques AAA, étape 2 :
   Sévère** (priorité de Juan David du 2026-11-24). Boîte à outils enrichie, réutilisable pour Brèche et Demain-9 :
   `fx_meshes.gd > flame_tongue` (langue de flamme pleine et tordue), `src/vfx/aaa/fx_trail.gd` (traîne en tube qui suit
