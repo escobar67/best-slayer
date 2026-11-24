@@ -257,6 +257,31 @@ Réglages : `heroes/fantassin.json > vfx` (`style`, `slash_aaa`, `thrust_aaa`, `
 `ultimate`), `poses` et `sfx` ;
 `feedback.json > impact > aaa` et `hit_react`. `vfx > style` = "peint" rend les effets du 2026-11-22 pour comparer.
 
+### Sévère (2026-11-24, Claude — à valider par Juan David)
+
+Langage : **le feu qui tient en volume**. Rampe rouge sombre → orange de feu → jaune pâle (couleur des dégâts de feu).
+Aucun métal, aucun cyan : rien ne doit rappeler le Fantassin.
+
+- **R-A6. Flammes en volume.** Toute flamme de Sévère est une langue tordue pleine (`fx_meshes.gd > flame_tongue`,
+  shader `fx_fire_volume`) qui jaillit du pied, monte, puis s'érode de la pointe vers le pied ; plus aucun panneau plat
+  tourné vers la caméra. Les grandes flammes (colonne de l'éruption, cœur du front de l'ultime) portent une brume de
+  chaleur (`fx_heat_haze`, qualité moyenne et haute).
+- **R-A7. Traînes en tube.** Croissants, éclats de l'Éventail, flammèches et tessons, dash et attaque en dash laissent
+  une traîne de feu en tube (`fx_trail.gd`) qui suit l'objet et s'amincit quand il ralentit : au repos, les croissants
+  n'en ont presque plus.
+- **R-A8. Pièces du kit.** Lancer : flamme brève au poing. Touche : langue qui lèche dans le sens du coup. Finisher :
+  chaque croissant s'ouvre en croissant de feu plein (volume + traîne + distorsion) avec une petite onde de choc.
+  Attaque en dash : comète (lance de feu pleine sur la longueur de la ruée). Coup chargé : une flamme couchée dans
+  l'axe de chaque éclat, éclats en comètes. Attaque aérienne, Envol de braise, détonation du sceau : éruption (colonne
+  tordue, langues qui jaillissent vers l'extérieur, onde de choc, éclats de dalle, suie). Sceau : tache roussie au bord
+  rongé et flammes éparses, jamais une couronne régulière. Ultime : une **vraie couronne** de pointes de feu au-dessus de
+  sa tête pendant la préparation, puis un front de flammes couchées vers l'avant ; l'éventail orange au sol est retiré.
+- **R-A9. Sons.** Synthèse maison (souffle de flamme qui glisse et tournoie, ronflement, crépitement, embrasement,
+  grave), `tools/audio/build_attack_sfx.py` recettes `severe_*` ; contrôle au spectre par
+  `tools/audio/check_attack_sfx.py`.
+
+Réglages : `heroes/severe.json > vfx > style` et `vfx > aaa`, `sfx`.
+
 ## Open Questions
 
 1. Faut-il un léger **ralenti** (pas un arrêt) au kill d'un boss et à la victoire ? (visuel local uniquement)

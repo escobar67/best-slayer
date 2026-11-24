@@ -348,8 +348,11 @@ func _release_fan(forward: Vector3, ratio: float) -> void:
 			"range": float(c.get("range", 9.0)), "speed": float(c.get("speed", 24.0)),
 			"radius": float(c.get("hit_radius", 0.5)), "damage": float(c.get("damage", 10.0)),
 			"knockback": float(c.get("knockback", 3.0)), "tag": "eventail", "skill": false})
-	Fx.nova(player.get_parent(), origin, 0.9, Color(1.0, 0.5, 0.18), count, 0.2)
-	Audio.play("severe_coup", player.global_position)
+	if SevereFx.enabled(player) and SevereFx.aaa():
+		SevereFx.fan_release(player.get_parent(), origin, KitBolts.fan(forward, count, spread), ratio)
+	else:
+		Fx.nova(player.get_parent(), origin, 0.9, Color(1.0, 0.5, 0.18), count, 0.2)
+	Audio.play(str(player.call("_attack_sfx", "thrust", "severe_coup")), player.global_position)
 	player.set("_plunge_recover", int(c.get("recover_ticks", 8)))
 
 
@@ -415,8 +418,12 @@ func _ember_rise(c: Dictionary) -> void:
 	for node: Node3D in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
 		Combat.hit(node, float(c.get("damage", 10.0)), center, float(c.get("knockback", 10.0)),
 			player.call("_hero_opts", {"tag": "envol_braise", "type": "feu", "area": true}))
-	Fx.ring(player.get_parent(), center, radius, Color(1.0, 0.45, 0.14, 0.95), 0.35)
-	Fx.impact(player.get_parent(), center, radius * 0.7, Color(1.0, 0.42, 0.12), 0.3)
+	if SevereFx.enabled(player) and SevereFx.aaa():
+		# Attaques AAA (2026-11-24) : plus d'anneau au sol, une petite éruption de flammes en volume
+		SevereFx.eruption(player.get_parent(), center, radius, float(SevereFx.cfg().get("aaa", {}).get("ember_rise_strength", 0.6)))
+	else:
+		Fx.ring(player.get_parent(), center, radius, Color(1.0, 0.45, 0.14, 0.95), 0.35)
+		Fx.impact(player.get_parent(), center, radius * 0.7, Color(1.0, 0.42, 0.12), 0.3)
 	Audio.play("severe_braise", center)
 	player.emit_signal("special_attack", "ember_rise")
 

@@ -11,6 +11,7 @@ github.com/facebookincubator/meta-open-sound (release oculus-audio-pack-v1.0.0, 
 
     python3 tools/audio/build_attack_sfx.py --bank ~/banques/oculus-wav.zip
     python3 tools/audio/build_attack_sfx.py --bank ~/banques/oculus-wav.zip --only fantassin_swing,crit
+    python3 tools/audio/build_attack_sfx.py --only severe_swing,severe_impact     # Sévère : synthèse seule
 
 Sortie : assets/audio/sfx/<événement>_<n>.wav (mono 48 kHz 16 bits). Déterministe (graine fixe).
 Dépendances : numpy, scipy, soundfile.
@@ -195,6 +196,166 @@ def crit(v):
     return finish(mix((gain(ting(f), -3), 0.0), (gain(anvil, -8), 0.0)), -2.0, 0.08)
 
 
+# --- Sévère (2026-11-24) : feu, croissants qui tournent, braise ------------------------------------------------
+# Tout en synthèse maison : la banque Oculus n'était pas accessible depuis la session du 2026-11-24 (dépôt source non
+# autorisé). Les recettes n'appellent pas `bank()` et se montent sans --bank. Identité : souffle de flamme (bruit
+# filtré qui glisse), ronflement de foyer, crépitement de braises, « fwoomp » d'embrasement ; aucun métal (≠ Fantassin).
+
+def roar(dur=0.5, lo=140.0, hi=900.0, rate=11.0, seed=0):
+    """Ronflement de foyer : bruit brun filtré en bande, modulé lentement (le feu qui respire)."""
+    r = np.random.default_rng(300 + seed)
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    x = np.cumsum(r.standard_normal(n)).astype("float32")
+    x = bp(x - lp(x, 20), lo, hi)
+    am = 0.65 + 0.35 * np.sin(2 * np.pi * rate * t + r.random() * 6.28) * np.sin(2 * np.pi * rate * 0.37 * t)
+    return fade((x * am / (np.abs(x).max() + 1e-9)).astype("float32"), 0.01, dur * 0.3)
+
+
+def crackle(dur=0.4, density=60.0, seed=0, decay=True):
+    """Crépitement de braises : claquements brefs et aigus, plus rares à la fin."""
+    r = np.random.default_rng(500 + seed)
+    n = int(dur * SR)
+    x = np.zeros(n, dtype="float32")
+    pos = r.uniform(0.0, 0.01)
+    while pos < dur - 0.006:
+        a = int(pos * SR)
+        ln = int(r.uniform(0.0008, 0.004) * SR)
+        burst = r.standard_normal(ln) * np.exp(-np.arange(ln) / (ln * 0.25)) * r.uniform(0.25, 1.0)
+        x[a:a + ln] += burst.astype("float32")[: n - a]
+        k = (1.0 + 3.0 * pos / dur) if decay else 1.0
+        pos += r.exponential(1.0 / density) * k
+    return fade(hp(x, 1800), 0.001, 0.03)
+
+
+def flame_whoosh(dur=0.32, f0=500.0, f1=2600.0, f2=900.0, spin=0.0, seed=0, early=1.0):
+    """Souffle de flamme : bruit dont la bande monte de f0 à f1 puis retombe à f2 (le croissant passe), avec un
+    tournoiement facultatif (`spin` Hz : la lame qui tourne sur elle-même). `early` < 1 avance le plus fort du souffle
+    (un lancer doit sonner tout de suite)."""
+    r = np.random.default_rng(700 + seed)
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    noise = r.standard_normal(n).astype("float32")
+    k = t / dur
+    peak = 0.42
+    centre = np.where(k < peak, f0 + (f1 - f0) * (k / peak) ** 1.5, f1 + (f2 - f1) * ((k - peak) / (1 - peak)))
+    # Filtrage par blocs (bande glissante) : 48 blocs se recouvrant
+    out = np.zeros(n, dtype="float32")
+    blocks = 48
+    size = n // blocks + 1
+    win = np.hanning(size * 2).astype("float32")
+    for b in range(blocks):
+        a = max(b * size - size // 2, 0)
+        seg = noise[a:a + size * 2]
+        c = float(centre[min(a + size, n - 1)])
+        y = bp(seg, max(c * 0.55, 60.0), min(c * 1.8, SR * 0.45))
+        out[a:a + len(y)] += y * win[: len(y)]
+    env = np.sin(np.pi * np.clip(k / 0.85, 0, 1) ** early) ** 1.6
+    if spin > 0:
+        env *= 0.7 + 0.3 * np.sin(2 * np.pi * spin * t) ** 2
+    return fade((out * env).astype("float32"), 0.004, dur * 0.25)
+
+
+def fwoomp(dur=0.35, seed=0, bright=1.0):
+    """Embrasement : bouffée de flamme qui s'allume d'un coup (attaque de 5 ms) puis retombe, plus le grave."""
+    r = np.random.default_rng(900 + seed)
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    x = r.standard_normal(n).astype("float32")
+    body = lp(hp(x, 180), 1400 + 1800 * bright) * np.exp(-t / (dur * 0.28))
+    air = hp(x, 3000) * np.exp(-t / (dur * 0.12)) * 0.35 * bright
+    att = np.clip(t / 0.005, 0, 1)
+    return fade(((body + air) * att).astype("float32"), 0.0005, dur * 0.3)
+
+
+def thud(dur=0.16, seed=0):
+    """Corps du coup : bouffée de bruit grave-médium (200-700 Hz) qui s'éteint vite — le choc sur la cible."""
+    r = np.random.default_rng(1300 + seed)
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    x = bp(r.standard_normal(n).astype("float32"), 160, 750) * np.exp(-t / (dur * 0.22))
+    return fade((x * np.clip(t / 0.002, 0, 1)).astype("float32"), 0.0005, dur * 0.3)
+
+
+def snap(seed=0, hz=2200.0):
+    """Transitoire d'impact : claquement de 4 ms (la braise qui éclate contre la cible)."""
+    r = np.random.default_rng(1100 + seed)
+    ln = int(0.012 * SR)
+    x = r.standard_normal(ln) * np.exp(-np.arange(ln) / (0.0025 * SR))
+    return hp(x.astype("float32"), hz)
+
+
+def severe_swing(v):
+    """Lancer d'un croissant : souffle de flamme qui tournoie et s'éloigne, crépitement dans son sillage."""
+    w = flame_whoosh(0.34, [300, 340, 260, 320][v], [1500, 1750, 1300, 1600][v], [500, 600, 450, 550][v],
+                     spin=[23.0, 27.0, 19.0, 25.0][v], seed=v, early=0.55)
+    return finish(mix((gain(w, 0), 0.0), (gain(crackle(0.3, 70, v), -15), 0.06),
+                      (gain(roar(0.3, 180, 900, 13, v), -8), 0.02)), -2.0)
+
+
+def severe_impact(v):
+    """Croissant qui touche : claquement de braise, bouffée de flamme sur la cible, grave court, crépitement."""
+    return finish(mix((gain(snap(v, [1500, 1900, 1300, 1700][v]), -7), 0.0),
+                      (gain(thud(0.16, v), 0), 0.0),
+                      (gain(fwoomp(0.26, v, 0.35), -2), 0.002),
+                      (gain(sub(135, 60, 0.14), -9), 0.0),
+                      (gain(crackle(0.32, 80, 10 + v), -15), 0.03)), -1.0, 0.06)
+
+
+def severe_finisher(v):
+    """Les croissants s'écartent : deux souffles de flamme qui partent de chaque côté, embrasement, grave, braises."""
+    a = flame_whoosh(0.42, 260, 1400, 450, spin=21.0, seed=20 + v)
+    b = flame_whoosh(0.42, 290, 1600, 500, spin=24.0, seed=30 + v)
+    dry = mix((gain(a, -1), 0.0), (gain(b, -2), 0.05), (gain(thud(0.2, 40 + v), -1), 0.08),
+              (gain(fwoomp(0.5, 40 + v, 0.4), -2), 0.08),
+              (gain(sub(120, 40, 0.4, 1.8), -9), 0.08), (gain(roar(0.6, 140, 800, 9, v), -6), 0.06),
+              (gain(crackle(0.7, 70, 50 + v), -13), 0.12))
+    return finish(court(dry, 0.14, 0.8), -1.0, 0.12)
+
+
+def severe_thrust(v):
+    """Éventail d'éclats (coup chargé) : le feu est aspiré, puis une volée de petites flammes part en éventail."""
+    suck = rev(flame_whoosh(0.28, 400, 1600, 600, seed=60 + v))
+    t0 = len(suck) / SR - 0.02
+    layers = [(gain(fade(suck, 0.08, 0.01), -8), 0.0), (gain(snap(70 + v, 1400), -8), t0),
+              (gain(thud(0.18, 70 + v), -2), t0), (gain(fwoomp(0.3, 70 + v, 0.5), -3), t0),
+              (gain(sub(150, 55, 0.18), -10), t0)]
+    for i in range(5):
+        w = flame_whoosh(0.2, 420 + i * 50, 1900 + i * 100, 800, seed=80 + i + v * 7)
+        layers.append((gain(w, -5 - i * 0.7), t0 + 0.01 + i * 0.022))
+    layers.append((gain(crackle(0.4, 90, 90 + v), -14), t0 + 0.05))
+    return finish(court(mix(*layers), 0.1, 0.6), -1.0, 0.1)
+
+
+def severe_plunge(v):
+    """Frappe céleste (attaque aérienne) : le sol entre en éruption. Embrasement profond, pierre fendue, braises."""
+    dry = mix((gain(snap(110 + v, 1200), -8), 0.0), (gain(thud(0.3, 110 + v), 0), 0.0),
+              (gain(fwoomp(0.7, 110 + v, 0.4), -1), 0.002),
+              (gain(sub(140, 34, 0.55, 2.2), -11), 0.0), (gain(roar(0.9, 120, 700, 7, 10 + v), -5), 0.02),
+              (gain(crack(0.4, 30 + v), -6), 0.02), (gain(crackle(1.0, 60, 120 + v), -12), 0.08))
+    return finish(court(dry, 0.2, 0.9), -1.0, 0.18)
+
+
+def severe_ult_windup(_v):
+    """Couronne ardente, préparation (0,3 s) : la couronne s'allume au-dessus d'elle, le feu monte en ronflant."""
+    rise = roar(0.36, 180, 1400, 15, 3)
+    rise = rise * (np.arange(len(rise)) / len(rise)) ** 1.5
+    return finish(mix((gain(rise.astype("float32"), -1), 0.0), (gain(shimmer(0.34, 1200, 5000, rise=True), -14), 0.0),
+                      (gain(crackle(0.36, 40, 140, decay=False), -15), 0.0),
+                      (gain(rev(flame_whoosh(0.3, 320, 1400, 500, seed=150)), -6), 0.05)), -3.0, 0.02)
+
+
+def severe_ult_release(v):
+    """Couronne ardente, déclenchement : la vague de feu déferle. Embrasement grave, rugissement, braises en pluie."""
+    layers = [(gain(sub(150, 30, 0.8, 2.4), -10), 0.0), (gain(fwoomp(0.8, 160 + v, 0.7), -1), 0.0),
+              (gain(roar(1.2, 110, 1000, 6, 20 + v), -3), 0.03)]
+    for i in range(4):   # la vague : souffles de flamme décalés qui s'éloignent
+        w = flame_whoosh(0.4, 260 + i * 30, 1300 - i * 80, 420, seed=170 + i + v * 5)
+        layers.append((gain(w, -4 - i * 1.2), 0.04 + i * 0.07))
+    layers.append((gain(crackle(1.3, 70, 180 + v), -11), 0.1))
+    return finish(court(mix(*layers), 0.22, 1.1), -1.0, 0.25)
+
+
 RECIPES = {
     "fantassin_swing": (fantassin_swing, 4),
     "fantassin_spin": (fantassin_spin, 2),
@@ -205,21 +366,34 @@ RECIPES = {
     "fantassin_ult_windup": (fantassin_ult_windup, 1),
     "fantassin_ult_release": (fantassin_ult_release, 2),
     "crit": (crit, 3),
+    "severe_swing": (severe_swing, 4),
+    "severe_impact": (severe_impact, 4),
+    "severe_finisher": (severe_finisher, 3),
+    "severe_thrust": (severe_thrust, 2),
+    "severe_plunge": (severe_plunge, 2),
+    "severe_ult_windup": (severe_ult_windup, 1),
+    "severe_ult_release": (severe_ult_release, 2),
 }
+## Recettes en synthèse seule : elles se montent sans --bank.
+SYNTH_ONLY = {k for k in RECIPES if k.startswith("severe_")}
 
 
 def main():
     global _zip
     ap = argparse.ArgumentParser()
-    ap.add_argument("--bank", required=True, help="archive WAV de l'Oculus Audio Pack 01")
+    ap.add_argument("--bank", default="", help="archive WAV de l'Oculus Audio Pack 01 (inutile pour les recettes en synthèse seule)")
     ap.add_argument("--only", default="")
     args = ap.parse_args()
-    _zip = zipfile.ZipFile(os.path.expanduser(args.bank))
-    for n in _zip.namelist():
-        _names[os.path.basename(n)] = n
+    if args.bank:
+        _zip = zipfile.ZipFile(os.path.expanduser(args.bank))
+        for n in _zip.namelist():
+            _names[os.path.basename(n)] = n
     only = [s for s in args.only.split(",") if s]
     for event, (fn, count) in RECIPES.items():
         if only and event not in only:
+            continue
+        if _zip is None and event not in SYNTH_ONLY:
+            print("%-28s sauté : il faut --bank" % event)
             continue
         for v in range(count):
             x = fn(v)
