@@ -11,6 +11,22 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-24 (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-24-fantassin-plongeon-pause`) :
+  **retours de Juan David sur les attaques AAA du Fantassin.** (1) **Entailles affinées** (« assez énorme ») : largeur et
+  épaisseur réduites d'un tiers, et elles grossissent avec la portée des augments (`vfx > slash_aaa > reach_growth`,
+  `FantassinFx.slash_growth`). (2) **Saut + clic = Estoc plongeant** (« pas vraiment une animation sympa ») : suspension
+  de 9 ticks lame armée vers le sol (`plunge > windup_ticks`, `windup_rise`), chute, lame plantée devant lui ; coup
+  d'estoc sous la pointe (`stab_*` : 34 dégâts directs, 1 marque de Rouille), onde de 20 autour, une touche par ennemi
+  (`player.gd > _plunge_stab`). Poses fabriquées par cibles, sans Blender : `src/gameplay/player/pose_builder.gd`
+  (réutilisable pour les autres héros), données `poses > plunge`, branchées dans `hero_animator.gd` ; traîne sous la
+  lame et geyser d'énergie (`vfx > plunge_aaa`). (3) **Moulinet renforcé** (« je ne vois pas l'intérêt de ce coup ») :
+  0,85 → 1,25 × finisher, rayon × 1,3, recul 14, 2 marques de Rouille ; deux entailles en tour complet + onde
+  (`FantassinFx.moulinet`), son `fantassin_spin`. `data_version` → **50** (la PR #88 du Radôme 12 avait pris 49). GDD `heros-et-competences.md` (tableau
+  Par héros) et `feedback-et-juice.md` R-A6, R-A7. Outils : `tools/qa/capture_pose.gd` (vues d'une pose),
+  `capture_fx_lab.gd` scénarios `moulinet` et `plongeon` (héros invulnérable par `hub_mode`, sans clignotement).
+  Preuve : `production/qa/evidence/fantassin-plongeon-moulinet-entailles-2026-11-24.jpg`. **Décisions prises sans
+  validation chiffrée de Juan David** : valeurs du Moulinet et de l'estoc (à ajuster en jeu). **La tâche du matin**
+  traite désormais Sévère, Brèche puis Demain-9 avec les consignes du Fantassin (modifiée le 2026-11-24 à sa demande).
 - 2026-11-24 (Claude, branche `claude/2026-11-24-arene-radome`, PR #88) : **Le Radôme 12, phase 1 (blocage en volumes
   gris)**. Planche validée par Juan David rangée en `design/art/PNG/arene_radome_12_jour.png`. Piste ronde de 60 m
   (planche : 46 m ; agrandie pour la coop à 4, comme la Cour), muret de 32 pans avec garde-corps (collision à 6 m),

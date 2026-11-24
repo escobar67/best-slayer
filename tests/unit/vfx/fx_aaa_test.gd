@@ -86,3 +86,13 @@ func test_frequent_attack_sounds_have_several_variants() -> void:
 	var events: Dictionary = GameData.get_domain("audio").get("events", {})
 	for id: String in ["fantassin_swing", "fantassin_impact", "fantassin_finisher", "crit"]:
 		assert_int((events[id]["files"] as Array).size()).is_greater_equal(3)
+
+
+func test_slash_grows_with_reach_but_only_partly_and_never_past_the_cap() -> void:
+	var FantassinFx: GDScript = load("res://src/vfx/fantassin_fx.gd")
+	assert_float(FantassinFx.call("slash_growth", 1.0, 0.7, 1.8)).is_equal_approx(1.0, 0.0001)
+	assert_float(FantassinFx.call("slash_growth", 1.5, 0.7, 1.8)).is_equal_approx(1.35, 0.0001)
+	assert_float(FantassinFx.call("slash_growth", 4.0, 0.7, 1.8)).is_equal_approx(1.8, 0.0001)
+	# Une portée réduite ne rétrécit jamais l'entaille
+	assert_float(FantassinFx.call("slash_growth", 0.5, 0.7, 1.8)).is_equal_approx(1.0, 0.0001)
+

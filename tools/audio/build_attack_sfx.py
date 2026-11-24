@@ -109,6 +109,16 @@ def fantassin_swing(v):
                       (gain(shimmer(0.24, 2800, 9500), -15), 0.04)), -1.5)
 
 
+def fantassin_spin(v):
+    """Moulinet : deux souffles tournants qui se suivent (le second plus haut), fil d'acier qui chante, énergie."""
+    w1 = fade(hp(pitch(at_peak(bank("WHSH_WhooshMedium", 1 + v), 0.09), 1), 220), 0.01, 0.15)[: int(0.36 * SR)]
+    w2 = fade(hp(pitch(at_peak(bank("SWSH_Swoosh", 2 + v * 3), 0.06), 5), 320), 0.004, 0.15)[: int(0.34 * SR)]
+    ring = fade(hp(pitch(cut(bank("WEAPSwrd_SwordScrape", 1 + v), 0.02, 0.4), 6), 2200), 0.03, 0.25)
+    dry = mix((gain(w1, -2), 0.0), (gain(w2, -3), 0.11), (gain(ring, -9), 0.03), (gain(shimmer(0.42, 2600, 10000), -9), 0.03),
+              (gain(sub(110, 50, 0.16), -15), 0.12))
+    return finish(court(dry, 0.1, 0.6), -1.5, 0.12)
+
+
 def fantassin_impact(v):
     """Coup qui touche : métal qui mord, choc sourd du corps, petit grave, étincelle d'énergie."""
     metal = at_peak(bank("METLImpt_MetalHitSurface", [1, 2, 4, 5][v]), 0.004)
@@ -187,6 +197,7 @@ def crit(v):
 
 RECIPES = {
     "fantassin_swing": (fantassin_swing, 4),
+    "fantassin_spin": (fantassin_spin, 2),
     "fantassin_impact": (fantassin_impact, 4),
     "fantassin_finisher": (fantassin_finisher, 3),
     "fantassin_thrust": (fantassin_thrust, 2),

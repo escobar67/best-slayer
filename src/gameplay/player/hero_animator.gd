@@ -4,6 +4,9 @@ extends Node
 ## Clips attendus (Mixamo) : idle, run, attack_1..3, throw, dash, jump, hit, death.
 
 const BLEND := 0.1
+const PoseBuilder := preload("res://src/gameplay/player/pose_builder.gd")
+## Bibliothèque des poses fabriquées au chargement (estoc plongeant : `proc/plunge_dive`, `proc/plunge_plant`)
+const PROC := "proc"
 const EXTRA_MOTION := preload("res://assets/animations/fantassin_quaternius.res")
 ## Durée visée à l'écran pour chaque action ponctuelle (s) : les clips Mixamo sont accélérés pour tenir dedans.
 const ACTION_TIME := {"attack_1": 0.42, "attack_2": 0.42, "attack_3": 0.65, "throw": 0.45, "dash": 0.22, "hit": 0.3, "quaternius/ultimate": 0.56}
@@ -27,6 +30,7 @@ func setup(p_hero: CharacterBody3D, model: Node) -> void:
 	if player == null:
 		return
 	player.add_animation_library("quaternius", EXTRA_MOTION)
+	_build_plunge_poses(model)
 	for loop_name in ["idle", "run"]:
 		if player.has_animation(loop_name):
 			player.get_animation(loop_name).loop_mode = Animation.LOOP_LINEAR
@@ -73,6 +77,12 @@ func _on_special(kind: String) -> void:
 			return
 	if kind == "dash":
 		_play_synced("attack_1", 0.32)
+	elif kind == "plunge" and player != null and player.has_animation(PROC + "/plunge_dive"):
+		# Estoc plongeant (2026-11-24) : lame pointée vers le sol, tenue à deux mains, jambes repliées
+		_lock_left = INF
+		_current = PROC + "/plunge_dive"
+		player.play(_current, float(_pose_cfg().get("dive_blend_s", 0.07)))
+		player.speed_scale = 1.0
 	elif kind == "plunge" and player != null and player.has_animation("attack_3"):
 		var length := player.get_animation("attack_3").length
 		_lock_left = INF
@@ -106,6 +116,13 @@ func _spin_model() -> void:
 
 
 func _on_plunge_landed(_hits: int) -> void:
+	if player != null and _current == PROC + "/plunge_dive":
+		# La lame se plante : un genou à terre, les deux mains sur la poignée, le temps de la récupération
+		_current = PROC + "/plunge_plant"
+		player.play(_current, float(_pose_cfg().get("plant_blend_s", 0.05)))
+		player.speed_scale = 1.0
+		_lock_left = float(_pose_cfg().get("plant_hold_s", 0.36))
+		return
 	if player == null or _current != "attack_3":
 		return
 	var length := player.get_animation("attack_3").length
@@ -165,3 +182,61 @@ func _process(delta: float) -> void:
 		_play("run", clampf(v / 7.0, 0.6, 1.6))
 	else:
 		_play("idle", 1.0)
+
+
+# --- Estoc plongeant : poses fabriquées ------------------------------------------------------------------------------
+
+## Réglages des poses (`assets/data/heroes/fantassin.json > poses > plunge`) ; distances en mètres, angles en radians.
+func _pose_cfg() -> Dictionary:
+	var data: Variant = hero.get("hero") if hero != null else null
+	return ((data as Dictionary).get("poses", {}) as Dictionary).get("plunge", {}) if data is Dictionary else {}
+
+
+## Fabrique les deux poses de l'estoc plongeant à partir de cibles (mains, pieds, sens de la lame) : le modèle n'a
+## pas de clip pour ce coup. `dive` = pendant la chute, `plant` = lame plantée à l'atterrissage.
+func _build_plunge_poses(model: Node) -> void:
+	var sk := model.find_child("Skeleton3D", true, false) as Skeleton3D
+	var sword := model.find_child("Epee*", true, false) as Node3D
+	var cfg := _pose_cfg()
+	if sk == null or sword == null or not (sword.get_parent() is BoneAttachment3D) or cfg.is_empty():
+		return
+	# Axe de la lame (+Y de l'épée) dans le repère de la main qui la tient
+	var blade_axis := sword.transform.basis.y.normalized()
+	var lib := AnimationLibrary.new()
+	var path := str(player.get_node(player.root_node).get_path_to(sk))
+	for pose: String in ["dive", "plant"]:
+		var c: Dictionary = cfg.get(pose, {})
+		var pb := PoseBuilder.new(sk, model as Node3D)
+		var up := Vector3.UP
+		var fwd := pb.forward()
+		var right := pb.bone_position("mixamorig_RightArm") - pb.bone_position("mixamorig_LeftArm")
+		right = (right - up * right.dot(up)).normalized()
+		var pitch_axis := up.cross(fwd)    # tourner autour de cet axe penche vers l'avant
+		var hips := pb.bone_position("mixamorig_Hips")
+		pb.move_root("mixamorig_Hips", hips + up * float(c.get("hips_up", 0.0)) + fwd * float(c.get("hips_forward", 0.0)))
+		pb.lean("mixamorig_Hips", pitch_axis, float(c.get("hips_pitch", 0.0)))
+		pb.lean("mixamorig_Spine", pitch_axis, float(c.get("spine_pitch", 0.0)))
+		pb.lean("mixamorig_Neck", pitch_axis, float(c.get("neck_pitch", 0.0)))
+		# Jambes : [écart vers l'avant, hauteur sous la hanche] puis sens du genou [avant, haut]
+		for leg: Array in [["Right", "back"], ["Left", "front"]]:
+			var side := str(leg[0])
+			var l: Dictionary = c.get(str(leg[1]) + "_leg", {})
+			var hip := pb.bone_position("mixamorig_%sUpLeg" % side)
+			var foot := hip + fwd * float(l.get("forward", 0.0)) + up * float(l.get("up", -0.7))
+			pb.reach("mixamorig_%sUpLeg" % side, "mixamorig_%sLeg" % side, "mixamorig_%sFoot" % side, foot,
+				fwd * float(l.get("knee_forward", 1.0)) + up * float(l.get("knee_up", 0.0)))
+			pb.aim("mixamorig_%sFoot" % side, "mixamorig_%sToeBase" % side,
+				fwd * float(l.get("toe_forward", 1.0)) + up * float(l.get("toe_up", 0.0)))
+		# Mains : la droite tient la poignée devant la poitrine, la gauche se pose sur le pommeau, juste au-dessus
+		var chest := pb.bone_position("mixamorig_Spine2")
+		var grip := chest + fwd * float(c.get("grip_forward", 0.4)) + up * float(c.get("grip_up", 0.2))
+		var elbow_out := float(c.get("elbow_out", 1.0))
+		var elbow_up := float(c.get("elbow_up", -0.4))
+		pb.reach("mixamorig_RightArm", "mixamorig_RightForeArm", "mixamorig_RightHand", grip + right * 0.03,
+			right * elbow_out + up * elbow_up)
+		pb.aim_axis("mixamorig_RightHand", blade_axis, -up + fwd * float(c.get("blade_forward", 0.0)))
+		pb.reach("mixamorig_LeftArm", "mixamorig_LeftForeArm", "mixamorig_LeftHand",
+			grip - right * 0.03 + up * float(c.get("pommel_up", 0.11)), -right * elbow_out + up * elbow_up)
+		lib.add_animation("plunge_" + pose, pb.to_animation(path, 0.5))
+	player.add_animation_library(PROC, lib)
+

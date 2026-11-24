@@ -460,7 +460,7 @@ msgid "guide.fantassin.estoc"
 msgstr "Estoc chargé · Maintiens [%s] puis relâche : ruée plus longue et plus forte selon la charge. S’il touche, [%s] = finisher."
 
 msgid "guide.fantassin.moulinet"
-msgstr "Moulinet · [%s], [%s], une courte pause, [%s] : le finisher tourne et touche tout autour."
+msgstr "Moulinet · [%s], [%s], une courte pause, [%s] : tour complet qui frappe plus fort et plus loin que le finisher, et pose 2 marques de Rouille."
 
 msgid "move.lame_montante"
 msgstr "Lame montante"

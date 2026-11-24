@@ -22,6 +22,15 @@
 				"fantassin_swing_4.wav"
 			]
 		},
+		"fantassin_spin": {
+			"volume_db": -4.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"fantassin_spin_1.wav",
+				"fantassin_spin_2.wav"
+			]
+		},
 		"fantassin_impact": {
 			"volume_db": -2.5,
 			"bus": "Effets",
