@@ -28,6 +28,20 @@
   Données `heroes/breche.json > vfx > style` ("aaa" / "peint") et `vfx > aaa`, `data_version` 54. GDD
   `feedback-et-juice.md` § Brèche (R-A10 à R-A13). Tests `tests/unit/feedback/breche_aaa_fx_test.gd`, `fx_aaa_test.gd`.
   `production/lecons.md` condensé (détail des modèles 3D déplacé dans `production/lecons-modeles-3d.md`).
+- 2026-11-24 soir (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-24-severe-sons-magiques`) :
+  **sons de Sévère refaits en « feu magique »** (Juan David : « je trouve qu'il ne correspond pas trop au personnage »,
+  puis, à ma question sur l'identité voulue : « feu mais plutôt magique »). Les 29 fichiers `severe_*` sont remontés par
+  **`tools/audio/build_severe_sfx.py`** (nouveau) : flamme qui chante sur une note (résonateur en peigne), cloche de
+  verre accordée en ré mineur à chaque coup (accord ré-la sur les gros coups, arpège ré-la-ré sur la Couronne),
+  scintillements, aspirations, velours de la robe, verre brisé pour la séparation des croissants ; presque plus de
+  grave (`severe_braise` et `severe_couronne` étaient faits à 89 % de grave). Sources : « SFX Kit » de Wyzowl (**CC0**),
+  « Oculus Audio Pack 01 » (**CC BY 4.0**, crédit déjà dû pour le Fantassin), synthèse. Nouveau son `severe_charge`
+  (coup chargé prêt, `severe.json > combos > charge > full_sound`). Volumes ajustés dans `audio.json` (les sons vivent
+  dans le médium). Retirés : les recettes `severe_*` de `build_attack_sfx.py` (ses fonctions de flamme restent, elles
+  sont réutilisées), les trois recettes de Sévère de `build_sfx.py`, `tools/audio/gen_severe_sfx.py`. **Brèche et
+  Demain-9 : monter leurs sons dans un fichier à eux sur ce modèle**, avec une identité propre (GDD
+  `feedback-et-juice.md` R-A9). `data_version` **54**. Non vérifié : je ne peux pas écouter ; contrôle au spectre et
+  fichiers d'écoute avant/après envoyés à Juan David dans la conversation.
 - 2026-11-24 soir (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-24-fantassin-boomerang-dash`, PR #92) :
   **dernière tranche des attaques AAA du Fantassin : lame boomerang et dash.** Lame : elle vole inclinée
   (`vfx > boomerang > bank_deg`, pivot de présentation dans `boomerang.gd`), croissants d'énergie en volume qui tournent

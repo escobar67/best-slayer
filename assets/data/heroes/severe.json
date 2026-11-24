@@ -136,7 +136,7 @@
       "hit_radius": 0.5,
       "knockback": 3.0,
       "recover_ticks": 8,
-      "full_sound": "severe_braise"
+      "full_sound": "severe_charge"
     },
     "jump_cancel": {
       "name": "Envol de braise",
@@ -236,7 +236,7 @@
     "glow": 1.0
   },
   "sfx": {
-    "_doc": "Sons d'attaque propres à Sévère (2026-11-24, événements de assets/data/audio.json, montés en synthèse par tools/audio/build_attack_sfx.py). swing = lancer d'un croissant (combo), finisher = croissants qui s'écartent, impact = croissant qui touche, thrust = Éventail d'éclats (coup chargé), plunge = Frappe céleste (attaque aérienne), ult_windup / ult_release = Couronne ardente. Une clé absente rend le son commun.",
+    "_doc": "Sons d'attaque propres à Sévère (2026-11-24, événements de assets/data/audio.json, remontés en « feu magique » par tools/audio/build_severe_sfx.py : flamme accordée, cloche de verre en ré mineur, scintillements). swing = lancer d'un croissant (combo), finisher = croissants qui s'écartent, impact = croissant qui touche, thrust = Éventail d'éclats (coup chargé), plunge = Frappe céleste (attaque aérienne), ult_windup / ult_release = Couronne ardente. Une clé absente rend le son commun.",
     "swing": "severe_swing",
     "finisher": "severe_finisher",
     "impact": "severe_impact",
