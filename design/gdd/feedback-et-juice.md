@@ -261,11 +261,13 @@ Brèche et Demain-9 suivront avec la même boîte à outils une fois le niveau v
   « fil de fer ».
 
 - **R-A9. Une identité sonore par héros (2026-11-24).** Le son d'un héros dit qui il est, pas seulement ce qu'il
-  fait. Fantassin : acier, souffle de lame, énergie qui crépite. Sévère : **feu magique** — la flamme chante sur une
-  note (résonateur accordé), une cloche de verre en ré mineur marque chaque coup (accord ré-la sur les gros coups,
-  arpège ré-la-ré sur la Couronne), scintillements, aspirations avant les gros sorts, velours de la robe ; presque
-  pas de grave : elle ne cogne pas, elle consume. Retour de Juan David sur le premier jet (feu de forge en synthèse) :
-  « ne correspond pas trop au personnage ».
+  fait. Fantassin : acier, souffle de lame, énergie qui crépite. Sévère : **feu de sortilège, réaliste et sombre** —
+  uniquement des prises de son réelles (embrasement, poudre-éclair, grand feu, âtre ; verre et miroir brisés
+  transposés vers le grave pour l'obsidienne ; gong et cloche d'église très bas, cymbale à l'envers, chuchotements,
+  tonnerre pour la Frappe céleste ; tissu et drapeau pour le velours). **Aucun son fabriqué pour un héros** : pas
+  d'oscillateur, pas de note accordée, pas de bruit généré. Retours de Juan David : 1er jet (feu de forge en
+  synthèse) « ne correspond pas trop au personnage » ; 2e jet (cloches de verre et flamme accordée, en synthèse)
+  « on dirait des sons pour des jeux en pixels » → demande : « sfx de qualité, type réaliste, dark fantasy ».
 
 Réglages : `heroes/fantassin.json > vfx` (`style`, `slash_aaa`, `thrust_aaa`, `plunge_aaa`, `moulinet`, `boomerang`,
 `dash_aaa`, `finisher`, `ultimate`), `poses` et `sfx` ;
@@ -290,9 +292,9 @@ Aucun métal, aucun cyan : rien ne doit rappeler le Fantassin.
   tordue, langues qui jaillissent vers l'extérieur, onde de choc, éclats de dalle, suie). Sceau : tache roussie au bord
   rongé et flammes éparses, jamais une couronne régulière. Ultime : une **vraie couronne** de pointes de feu au-dessus de
   sa tête pendant la préparation, puis un front de flammes couchées vers l'avant ; l'éventail orange au sol est retiré.
-- **R-A9. Sons.** Synthèse maison (souffle de flamme qui glisse et tournoie, ronflement, crépitement, embrasement,
-  grave), `tools/audio/build_attack_sfx.py` recettes `severe_*` ; contrôle au spectre par
-  `tools/audio/check_attack_sfx.py`.
+- **R-A9. Sons.** Prises de son réelles (BigSoundBank, CC0 ; Oculus Audio Pack 01, CC BY 4.0), montées par
+  `tools/audio/build_severe_sfx.py` (découpe, transposition, filtres, réverbération de cour — aucune synthèse) ;
+  contrôle au spectre par `tools/audio/check_attack_sfx.py`.
 
 Réglages : `heroes/severe.json > vfx > style` et `vfx > aaa`, `sfx`.
 
