@@ -114,10 +114,13 @@ func test_launched_rempart_carries_a_tube_trail_and_a_solid_front() -> void:
 
 
 func test_hit_never_puts_a_shape_in_front_of_the_target() -> void:
-	# Act : touche simple d'un rempart
+	# Act : touche simple d'un rempart parti vers −Z (la cible est à l'origine, le héros du côté +Z)
 	BrecheFx.rempart_hit(_root, Vector3.ZERO, Vector3.FORWARD, false)
-	# Assert : éclats et étincelles en particules seulement, aucune forme pleine qui cacherait l'ennemi
-	assert_int(_root.find_children("*", "MeshInstance3D", true, false).size()).is_equal(0)
+	# Assert : des dalles se soulèvent sous et derrière la cible, aucune entre elle et le héros
+	var meshes := _root.find_children("*", "MeshInstance3D", true, false)
+	assert_int(meshes.size()).is_greater(0)
+	for c in meshes:
+		assert_float((c as Node3D).global_position.z).is_less(0.5)
 
 
 func test_guard_raises_a_crenel_of_merlons_that_turns_with_her() -> void:

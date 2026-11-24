@@ -11,6 +11,23 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-24 matin (Claude, tâche planifiée, branche `claude/2026-11-24-attaques-breche`, PR #94) : **attaques AAA de
+  Brèche, langage NOBLE** — direction changée par Juan David en cours de session : « un kit plus noble », « un vrai
+  protecteur, un rempart pour un royaume » (référence Galio) ; la Faille brute (déchirures, cristaux) est réservée à un
+  futur héros. Pierre de taille en volume : maillage `FxMeshes.ashlar` (bloc chanfreiné, joints marqués), shader
+  `fx_rampart_stone` (marbre éclairé, joints ivoire à frange améthyste qui s'éteignent, effritement par découpe
+  alpha). `breche_fx.gd` (section « Briques AAA ») : `slab` (dalle du sol qui bascule et retombe), `pillar` (tambours,
+  base, chapiteau ; merlon = un bloc), `quake` (vague de dalles : couloir caméra → héros toujours vide, une dalle sur N
+  au-delà de `max_tiles`), `swing_arc` (geste du lancer en volume + traîne + distorsion), `rempart_launch` (traîne en
+  tube + front de force sur le rempart qui vole), `rempart_hit` (éclat, étincelles, éclats, dalles soulevées derrière la
+  cible), `ram_start` (Bélier), créneau de merlons de la garde (voile quadrillé éteint), `wall_line` (Chute du rempart),
+  `push_front` (Poussée), `citadel_rise` (deux tours qui l'encadrent, jamais côté caméra). Plafond `max_stones` avec
+  `stone_reserve` gardée aux dalles des ondes. Images rémanentes du dash coupées pour Brèche en AAA ; éclat ivoire au
+  lieu de violet à la préparation de l'ultime. Sons : 9 événements `breche_*` (24 fichiers) en synthèse (souffle d'une
+  masse, basalte, éboulis, « chant » discret), `heroes/breche.json > sfx` ; le son ne dépend pas du style.
+  Données `heroes/breche.json > vfx > style` ("aaa" / "peint") et `vfx > aaa`, `data_version` 54. GDD
+  `feedback-et-juice.md` § Brèche (R-A10 à R-A13). Tests `tests/unit/feedback/breche_aaa_fx_test.gd`, `fx_aaa_test.gd`.
+  `production/lecons.md` condensé (détail des modèles 3D déplacé dans `production/lecons-modeles-3d.md`).
 - 2026-11-24 soir (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-24-fantassin-boomerang-dash`, PR #92) :
   **dernière tranche des attaques AAA du Fantassin : lame boomerang et dash.** Lame : elle vole inclinée
   (`vfx > boomerang > bank_deg`, pivot de présentation dans `boomerang.gd`), croissants d'énergie en volume qui tournent
@@ -1284,9 +1301,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-11-24 (Claude, branche `claude/2026-11-24-attaques-breche`) : **attaques AAA de Brèche** (priorité de Juan
-  David, mêmes consignes que le Fantassin) — tout le kit en volume, violet de la Faille, pierre qui se soulève, sons en
-  couches. Ne pas reprendre ailleurs ; Demain-9 ensuite.
 - 2026-11-24 (Claude) : **arène « Le Radôme 12 »** — phase 1 (blocage) livrée, PR #88 ; **en attente du test de
   Juan David** (menu > « Radôme 12 (essai) ») avant la phase 2. Phase 2, à faire dans l'ordre : (1) **bloquant** :
   `SpawnPlacer.in_arena` / `clamp_to_arena` et `match_server.safe_point` savent une arène ronde (`arena_radius` =
@@ -1360,8 +1374,10 @@
 - **2026-11-24 (Claude) — PRIORITÉ de Juan David : attaques AAA de Sévère, Brèche, Demain-9** (mêmes consignes que le
   Fantassin, GDD `feedback-et-juice.md` § Attaques AAA), puis repasse à regard neuf sur les trois.
   **Sévère** : 1re tranche (PR #89) et 2e tranche (PR #91) livrées ; à valider par Juan David en jeu.
-  Ensuite Brèche (violet de la Faille, pierre qui se soulève en volume) puis Demain-9. Banque Oculus à ajouter aux sons
-  de Sévère si elle redevient accessible.
+  **Brèche** : livrée le 2026-11-24 (PR #94) en langage NOBLE (Juan David : « un vrai protecteur », Galio ; la Faille
+  brute est réservée à un futur héros) ; à valider en jeu. **Suivant : Demain-9** (coups de pied vifs, éclats de temps,
+  échos), puis la repasse à regard neuf sur les trois. Banque Oculus : le dépôt `facebookincubator/meta-open-sound`
+  n'est pas autorisé pour la tâche planifiée (à ajouter dans une conversation claude.ai).
 - **2026-11-23 matin (Claude) — rappel de la PRIORITÉ de Juan David : jeu lisible et digne d'un AAA, aucun nouveau
   système.** Chantier 1 livré (PR #78) ; suite : finir le chantier 1 (barres de vie à taille fixe à l'écran), puis
   chantier 2 « code couleur » (barre de PV sans or, tache rouge au sol, texte rouge des cartes, flash des ennemis),

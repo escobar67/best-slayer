@@ -730,6 +730,9 @@ static func rempart_hit(parent: Node, pos: Vector3, dir: Vector3, heavy := false
 		int(k.get("dust", 2)), 0.8, 0.6)
 	if heavy:
 		FxShock.spawn(parent, pos, float(k.get("heavy_shock_radius", 1.6)), 0.3, 0.7, DUST)
+	else:
+		# Coup du combo : les dalles se soulèvent sous la cible (le sol obéit au rempart), jamais devant elle
+		quake(parent, pos, float(k.get("slabs_radius", 1.4)), 0.06, float(k.get("slabs_power", 0.1)), flat, 80.0)
 	HitImpact.flash_light(parent, at, LIGHT, float(k.get("light_energy", 1.3)) * m, 3.0, 0.12)
 
 

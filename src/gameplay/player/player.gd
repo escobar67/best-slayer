@@ -313,11 +313,11 @@ func _ready() -> void:
 		_attach_weapon_auras(visual)
 		if hero_id == "severe":
 			_roster_kit.setup_crescents(visual)
-		# Brèche en rendu AAA (langage noble) : images rémanentes ivoire au lieu du violet de la Faille
-		$DashTrail.set_model(visual, BrecheFx.LIGHT if hero_id == "breche" and BrecheFx.enabled(self) and BrecheFx.aaa() \
-			else Roster.COLORS[hero_id])
-		# Sévère en rendu AAA : sa glissade et sa comète de feu remplacent les images rémanentes communes
-		$DashTrail.set("active", not (hero_id == "severe" and SevereFx.enabled(self) and SevereFx.aaa()))
+		$DashTrail.set_model(visual, Roster.COLORS[hero_id])
+		# Sévère et Brèche en rendu AAA : leurs propres traînes (comète de feu ; front du Bélier et traîne ivoire)
+		# remplacent les images rémanentes communes (sur Brèche, ses grands remparts couvraient le bas de l'écran)
+		$DashTrail.set("active", not ((hero_id == "severe" and SevereFx.enabled(self) and SevereFx.aaa())
+			or (hero_id == "breche" and BrecheFx.enabled(self) and BrecheFx.aaa())))
 		var roster_animator := RosterAnimator.new()
 		add_child(roster_animator)
 		roster_animator.setup(self, visual, _roster_kit)
