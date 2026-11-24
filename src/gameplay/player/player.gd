@@ -314,6 +314,8 @@ func _ready() -> void:
 		if hero_id == "severe":
 			_roster_kit.setup_crescents(visual)
 		$DashTrail.set_model(visual, Roster.COLORS[hero_id])
+		# Sévère en rendu AAA : sa glissade et sa comète de feu remplacent les images rémanentes communes
+		$DashTrail.set("active", not (hero_id == "severe" and SevereFx.enabled(self) and SevereFx.aaa()))
 		var roster_animator := RosterAnimator.new()
 		add_child(roster_animator)
 		roster_animator.setup(self, visual, _roster_kit)

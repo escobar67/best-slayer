@@ -13,6 +13,8 @@ const RUST := Color(1.0, 0.45, 0.15)
 @export var ghost_every_ticks := 3
 @export var ghost_life := 0.4
 @export var streak_life := 0.45
+## Faux : aucune image rémanente ni sillon (héros qui a son propre dash, ex. Sévère en rendu AAA, 2026-11-24).
+var active := true
 
 var _player: Node3D
 var _model: Node3D
@@ -44,12 +46,16 @@ func set_model(model: Node3D, energy: Color) -> void:
 
 
 func _on_dashed(direction: Vector3) -> void:
+	if not active:
+		return
 	_tick = 0
 	_spawn_ghost()
 	_spawn_sparks(direction)
 
 
 func _physics_process(_delta: float) -> void:
+	if not active:
+		return
 	var dashing: bool = _player.get("is_dashing") == true or int(_player.get("_strike_ticks_left")) > 0
 	if dashing:
 		_tick += 1

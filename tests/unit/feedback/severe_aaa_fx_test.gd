@@ -115,3 +115,22 @@ func test_flames_are_capped_to_keep_the_draw_budget() -> void:
 	# Assert : le surplus est omis (budget ADR-0012), pas mis en file
 	assert_int(made).is_less_equal(cap)
 	assert_int(made).is_greater(0)
+
+
+func test_fan_release_opens_a_solid_fire_fan_in_front_of_her() -> void:
+	# Arrange
+	var dirs: Array[Vector3] = [Vector3.FORWARD.rotated(Vector3.UP, 0.4), Vector3.FORWARD, Vector3.FORWARD.rotated(Vector3.UP, -0.4)]
+	# Act
+	SevereFx.fan_release(_root, Vector3(0, 1.2, 0), dirs, 1.0)
+	# Assert : un croissant de feu plein (ArrayMesh) en plus des flammes, aucun anneau
+	assert_int(_meshes("ArrayMesh")).is_greater_equal(4)
+	assert_int(_meshes("TorusMesh")).is_equal(0)
+
+
+func test_bolt_carries_a_small_fire_blade_facing_its_course() -> void:
+	var bolt := SevereFx.bolt_visual(Vector3.FORWARD)
+	_root.add_child(bolt)
+	var blade := bolt.get_node_or_null("LameEclat") as Node3D
+	assert_object(blade).is_not_null()
+	# La normale de la lame (axe Y local) suit la course : la lame se voit de face depuis l'arrière
+	assert_float(absf(blade.global_basis.y.normalized().dot(Vector3.FORWARD))).is_greater(0.99)
