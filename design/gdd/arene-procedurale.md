@@ -27,6 +27,10 @@ Remplace l'arène carrée fixe (60 × 60 m) par une arène de taille voisine don
 1. **Entrée** : `arena_seed = derive(master, "arena")` (ADR-0007). Aucun autre générateur aléatoire.
 2. **Gabarit** : tirage pondéré d'un gabarit ; paramètres (taille, rayon de piliers, largeur de couloirs) tirés dans leurs bornes.
 3. **Zone de jeu** : surface jouable entre 1 400 et 2 400 m² ; arène inscrite dans 70 × 70 m maximum (budget perf, ADR-0012).
+   **Arènes fixes** (dessinées à la main, sans graine : la Cour des Astres Morts, Le Radôme 12) : jusqu'à 3 000 m² pour
+   jouer à 4 en coop sans se gêner (demande de Juan David du 2026-11-24 ; la Cour fait déjà 2 916 m²), mêmes règles
+   4b à 4e et 7. Le Radôme 12 : piste ronde de 60 m, `assets/data/arena_radome.json`, scène de test
+   `src/levels/radome/radome_test.tscn`.
 4. **Règles de validité** : (a) toutes les cases sol sont dans **un seul composant connexe** ; (b) largeur de passage ≥ 3 m (le héros + un Tank passent) ; (c) aucun cul-de-sac profond > 6 m sans objet ; (d) au moins 12 points d'apparition d'ennemis valides en anneau 9–22 m du centre ; (e) aucune case d'obstacle à moins de 1,5 m du point d'apparition du héros.
 5. **Marqueurs** : héros (1 à 4 selon coop, symétriques si PVP), coffres (2 à 5), points d'intérêt (2 à 4 pour les événements, 15), couloirs de repli, zones de danger décoratives (sans dégâts en VS).
 6. **Compatibilité IA** : un graphe de navigation est produit en même temps (cellules + voisinages) ; l'IA ennemie lit ce graphe plutôt que de raycaster.

@@ -1,0 +1,30 @@
+{
+	"schema_version": 1,
+	"_doc": "Arène « Le Radôme 12 », version jour (planche design/art/PNG/arene_radome_12_jour.png, validée par Juan David le 2026-11-23). Plus grande que la planche (Ø 46 m) pour la coop à 4 sans se gêner : piste jouable de 60 m de diamètre, comme la Cour (54 × 54 m). Angles en degrés : 0 = est (+x), 90 = sud (+z, entrée et apparition des héros), 270 = nord (-z, le dôme). Distances en mètres. Logique : src/levels/radome/radome_layout.gd ; scène de test : src/levels/radome/radome_test.tscn.",
+	"play_radius": 30.0,
+	"_wall": "Muret de la section périmétrique (hauteur vue) ; la collision monte à block_height pour qu'on ne l'enjambe pas. segments : nombre de pans de l'anneau.",
+	"wall": { "height": 1.1, "thickness": 0.8, "block_height": 6.0, "segments": 32, "rail_height": 1.0 },
+	"_drain": "Anneau de caillebotis sombre au pied du muret (visuel, sans collision).",
+	"drain": { "inner": 28.4, "width": 0.9 },
+	"_barriers": "Couverts bas (blocs en béton type « jersey ») : hauteur ≤ 0,8 m pour ne jamais cacher un ennemi (GDD arène, règle 7) ; ils gênent la circulation, ils n'arrêtent pas les tirs. Centre libre sur center_clear m pour la mêlée à plusieurs. Anneau de 19 m : trois « portes » de deux blocs (3,6 m d'écart) où regrouper la horde pour les coups de zone ; anneau de 14 m : trois blocs seuls en alternance. Entre les portes et le muret, une bande d'environ 10 m pour tourner autour de la horde (relecture level design du 2026-11-24).",
+	"barriers": {
+		"size": [2.6, 0.75, 1.0],
+		"center_clear": 11.0,
+		"rings": [
+			{ "radius": 14.0, "angles": [90, 210, 330] },
+			{ "radius": 19.0, "angles": [20.6, 39.4, 140.6, 159.4, 260.6, 279.4] }
+		]
+	},
+	"_hero_spawns": "Héros 1 à 4 (coop), côté sud, face au dôme ; ≥ 2 m entre deux héros (GDD arène, cas limites).",
+	"hero_spawns": [[-2.5, 9.0], [2.5, 9.0], [-5.5, 12.0], [5.5, 12.0]],
+	"_enemy_spawns": "Points d'apparition des ennemis en anneau, à clearance m de tout bloc ; GDD arène règle 4d : au moins 12, entre 9 et 22 m du centre.",
+	"enemy_spawns": { "radius": 22.0, "count": 16, "clearance": 2.0 },
+	"_decor": "Périphérie, hors piste et sans collision. Dôme : sphère géodésique dont on voit le haut (centre sous le sol) ; porche : entrée du dôme marquée « 12 », point de mire depuis l'apparition ; annexes : bâtiments bas de part et d'autre du dôme ; portail : entrée du sud.",
+	"dome": { "radius": 23.0, "center_z": -55.0, "center_y": 8.0 },
+	"porch": { "size": [10.0, 6.0, 4.0], "center_z": -33.0 },
+	"annexes": [
+		{ "angle": 235, "distance": 37.0, "size": [14.0, 7.0, 10.0] },
+		{ "angle": 305, "distance": 37.0, "size": [12.0, 6.0, 10.0] }
+	],
+	"gate": { "angle": 90, "width": 8.0, "height": 5.0 }
+}

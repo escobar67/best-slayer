@@ -27,6 +27,17 @@
   Preuve : `production/qa/evidence/fantassin-plongeon-moulinet-entailles-2026-11-24.jpg`. **Décisions prises sans
   validation chiffrée de Juan David** : valeurs du Moulinet et de l'estoc (à ajuster en jeu). **La tâche du matin**
   traite désormais Sévère, Brèche puis Demain-9 avec les consignes du Fantassin (modifiée le 2026-11-24 à sa demande).
+- 2026-11-24 (Claude, branche `claude/2026-11-24-arene-radome`, PR #88) : **Le Radôme 12, phase 1 (blocage en volumes
+  gris)**. Planche validée par Juan David rangée en `design/art/PNG/arene_radome_12_jour.png`. Piste ronde de 60 m
+  (planche : 46 m ; agrandie pour la coop à 4, comme la Cour), muret de 32 pans avec garde-corps (collision à 6 m),
+  9 couverts bas de 0,75 m (trois « portes » de deux blocs à 19 m, trois blocs seuls à 14 m, centre libre de 11 m),
+  4 apparitions de héros au sud face au dôme, 16 apparitions d'ennemis sur l'anneau de 22 m ; périphérie sans
+  collision : dôme, porche, annexes, portail. Éclairage de jour provisoire. Données `assets/data/arena_radome.json`
+  (`data_version` 49), logique `src/levels/radome/radome_layout.gd`, scène `radome_test.tscn` (V : vague de
+  12 Faucheurs, B : Tank, R : replacer le héros, Échap deux fois : menu), lien « Radôme 12 (essai) » au menu.
+  GDD Arène procédurale : surface des arènes fixes jusqu'à 3 000 m². Tests : `tests/unit/levels/radome_layout_test.gd`,
+  `tests/integration/radome_scene_test.gd`. Captures : `production/qa/evidence/radome-0*-blocage-2026-11-24.jpg`.
+  Relecture level design appliquée (portes, anneau d'apparition à 22 m, porche, pans de 6 m, garde-corps).
 - 2026-11-23 soir (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-23-attaques-aaa`, PR #86) :
   **attaques AAA, étape 1 : le Fantassin comme héros modèle** (demande de Juan David : « des attaques de qualité digne
   d'un jeu AAA. Plus de 2,5D », référence League of Legends ; il autorise à reprendre complètement les attaques).
@@ -1231,6 +1242,12 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-24 (Claude) : **arène « Le Radôme 12 »** — phase 1 (blocage) livrée, PR #88 ; **en attente du test de
+  Juan David** (menu > « Radôme 12 (essai) ») avant la phase 2. Phase 2, à faire dans l'ordre : (1) **bloquant** :
+  `SpawnPlacer.in_arena` / `clamp_to_arena` et `match_server.safe_point` savent une arène ronde (`arena_radius` =
+  `play_radius` − 1,5) — aujourd'hui un carré de 27 m dont les coins sortent du muret, des ennemis apparaîtraient
+  derrière ; test de 1 000 tirages ; (2) arène jouable en vraie partie (vagues, coop : `hero_spawns`), choix de la carte
+  avant la partie (chantier 4 jour/nuit) ; (3) décor (dôme géodésique, modules de la planche). Ne pas reprendre ailleurs.
 - 2026-11-23 (Claude) : **style d'interface nouveau en attente de validation** par Juan David
   (`design/ux/style-interface.md`, statut brouillon). La tâche du matin ne restyle aucun autre écran tant que ce guide
   n'est pas marqué « validé par Juan David ».
