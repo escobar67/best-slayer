@@ -15,9 +15,9 @@ uniform vec4 stone_shade : source_color = vec4(0.37, 0.34, 0.3, 1.0);
 uniform vec4 vein_color : source_color = vec4(0.23, 0.2, 0.18, 1.0);
 uniform float roughness = 0.78;
 // Échelle des veines du marbre (répétitions par mètre de maillage unitaire)
-uniform float grain = 0.8;
+uniform float grain = 0.3;
 // Finesse des veines sombres (part du bruit autour de son milieu)
-uniform float vein_width = 0.03;
+uniform float vein_width = 0.02;
 group_uniforms lumiere;
 // Lumière des joints : ivoire, avec une frange améthyste (les gemmes de ses remparts)
 uniform vec4 light_color : source_color = vec4(1.0, 0.93, 0.82, 1.0);
@@ -48,7 +48,7 @@ void fragment() {
 	// Veines du marbre : traits fins et sombres là où le bruit traverse sa valeur moyenne
 	float vein = 1.0 - smoothstep(0.0, vein_width, abs(n - 0.5));
 	vec3 marble = mix(stone_shade.rgb, stone_color.rgb, smoothstep(0.25, 0.7, b));
-	ALBEDO = mix(marble, vein_color.rgb, vein * 0.55);
+	ALBEDO = mix(marble, vein_color.rgb, vein * 0.35);
 	ROUGHNESS = roughness;
 	// Joints (chanfreins) : lumière ivoire au cœur, frange améthyste sur la silhouette
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);

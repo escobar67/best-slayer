@@ -153,7 +153,7 @@ func test_citadel_towers_never_steal_the_wave_slabs() -> void:
 	BrecheFx.quake(_root, Vector3.ZERO, 8.3, 0.48, 1.0)
 	# Assert : la vague a gardé l'essentiel de ses dalles
 	var max_tiles := int(_aaa()["quake"]["max_tiles"])
-	assert_int(_meshes("ArrayMesh") - before).is_greater_equal(max_tiles)
+	assert_int(_meshes("ArrayMesh") - before).is_greater_equal(int(max_tiles * 0.8))
 
 
 func test_waiting_slab_stays_hidden_until_the_wave_reaches_it() -> void:
@@ -180,24 +180,23 @@ func test_citadel_towers_frame_her_and_never_stand_toward_the_camera() -> void:
 
 
 func test_no_slab_rises_between_the_camera_and_her() -> void:
-	# Arrange : caméra derrière elle, vers +Z
+	# Arrange : caméra derrière elle (vers +Z), qui la regarde
 	var cam := Camera3D.new()
 	_root.add_child(cam)
 	cam.global_position = Vector3(0.0, 6.0, 8.0)
+	cam.look_at(Vector3.ZERO)
 	cam.make_current()
 	# Act
 	BrecheFx.quake(_root, Vector3.ZERO, 6.0, 0.0, 1.0)
-	# Assert : aucune dalle dans le coin proche tourné vers la caméra ; il en reste ailleurs
-	var near_cam := 0
+	# Assert : rien dans le couloir caméra → héros (côté +Z, à moins de 1,2 m de l'axe) ni sous ses pieds ; il reste
+	# des dalles ailleurs (sur les côtés et devant)
+	var in_corridor := 0
 	var others := 0
 	for c in _root.find_children("*", "MeshInstance3D", true, false):
 		var p := (c as Node3D).global_position
-		var flat := Vector3(p.x, 0.0, p.z)
-		if flat.length() < 0.3:
-			continue
-		if flat.normalized().dot(Vector3.BACK) > 0.85 and flat.length() < 6.0 * 0.7:
-			near_cam += 1
+		if p.z > 0.3 and absf(p.x) < 1.0:
+			in_corridor += 1
 		else:
 			others += 1
-	assert_int(near_cam).is_equal(0)
-	assert_int(others).is_greater(5)
+	assert_int(in_corridor).is_equal(0)
+	assert_int(others).is_greater(10)

@@ -23,6 +23,7 @@ const FxTrail := preload("res://src/vfx/aaa/fx_trail.gd")
 const FxShock := preload("res://src/vfx/aaa/fx_shock.gd")
 const STONE_SHADER := preload("res://assets/shaders/fx_rampart_stone.gdshader")
 const VOLUME_SHADER := preload("res://assets/shaders/fx_energy_volume.gdshader")
+const TRAIL_SHADER := preload("res://assets/shaders/fx_energy_trail.gdshader")
 const FLOW_SHADER := preload("res://assets/shaders/fx_fire_volume.gdshader")
 const NOISE_TEX := preload("res://assets/vfx/textures/fx_noise.png")
 
@@ -30,7 +31,7 @@ const VIOLET := Color(0.7, 0.39, 1.0)
 const IVORY := Color(0.78, 0.74, 0.66)
 ## Rampe AAA de Brèche (2026-11-24, langage noble) : frange améthyste sombre → lumière ivoire → cœur blanc chaud
 const DEEP := Color(0.24, 0.17, 0.36)
-const LIGHT := Color(1.0, 0.92, 0.8)
+const LIGHT := Color("#EDE3CF")
 const CORE := Color(1.0, 0.98, 0.94)
 ## Reflet de ses gemmes (frange des joints, poussière lumineuse) : seule touche de violet du rendu AAA
 const GEM := Color(0.72, 0.45, 1.0)
@@ -233,7 +234,7 @@ static func ram_hit(parent: Node, pos: Vector3, dir := Vector3.ZERO) -> void:
 ## Coup de rempart (combo) : la pierre frappe, éclats et poussière au point de frappe.
 static func swing(parent: Node, at: Vector3, dir: Vector3, finisher: bool) -> void:
 	if aaa():
-		punch(parent, at - dir * 1.5 + Vector3.UP * float(_a().get("punch", {}).get("hand_height", 1.2)), dir, finisher)
+		swing_arc(parent, at - dir * 1.5 + Vector3.UP * float(_a().get("arc", {}).get("height", 1.15)), dir, finisher)
 		return
 	FantassinFx.dust(parent, at, 2 if not finisher else 4, 0.5, 0.7, 0.5)
 	float_chips(parent, at, 4 if not finisher else 8, 0.6, 0.7)
@@ -272,8 +273,9 @@ static func guard(holder: Node3D, facing: Vector3) -> MeshInstance3D:
 	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("open", v), 0.0, 1.0, 0.14)
 	float_chips(holder.get_parent(), holder.global_position, 6, 1.1, 0.9)
 	if aaa():
+		# AAA : plus de voile quadrillé (il lisait comme une boîte de collision) ; le créneau de merlons fait la garde
 		mat.set_shader_parameter("color", LIGHT)
-		mat.set_shader_parameter("energy", float(_a().get("guard", {}).get("veil_energy", 1.0)))
+		mat.set_shader_parameter("energy", float(_a().get("guard", {}).get("veil_energy", 0.0)))
 		_guard_stones(mi, facing)
 	return mi
 
@@ -593,68 +595,81 @@ static func _energy_piece(parent: Node, mesh: Mesh, origin: Vector3, dir: Vector
 
 # --- Pièces du kit AAA ---------------------------------------------------------------------------------------------
 
-## Le sol se soulève (AAA de `wave`) : les dalles du disque se lèvent et basculent vers l'extérieur du centre vers le
-## bord pendant `duration` (une grille de dalles : on lit le sol qui ondule, jamais un anneau), un merlon jaillit au
-## centre, onde de choc qui déforme l'image, poussière de marbre, éclats, étincelles ivoire, reflets améthyste.
-## `power` 0..1 (1 = Citadelle) règle la taille. `dir` et `half_deg` limitent la vague à un éventail (Poussée).
+## Le sol se soulève (AAA de `wave`) : les dalles se lèvent et basculent vers l'extérieur, du centre vers le bord,
+## pendant `duration`, puis retombent (une grille de dalles de la taille d'un carreau : on lit le sol qui ondule).
+## Règle d'occlusion (relecture DA du 2026-11-24) : aucune dalle dans le couloir entre la caméra du joueur local et
+## le héros qu'elle regarde, ni sous ses pieds — jamais un cercle fermé, rien qui cache le héros ; `dir` et
+## `half_deg` limitent en plus la vague à un éventail (Poussée). Au-delà de `max_tiles`, une dalle sur N se lève (le sol
+## se rompt par endroits) au lieu de dalles géantes. Onde de choc, poussière, éclats, étincelles ivoire, reflets
+## améthyste, éclat lumineux. `power` 0..1 (1 = Citadelle) règle la taille.
 static func quake(parent: Node, center: Vector3, radius: float, duration: float, power := 0.5,
-		dir := Vector3.ZERO, half_deg := 180.0) -> void:
+		dir := Vector3.ZERO, half_deg := -1.0) -> void:
 	if parent == null or not parent.is_inside_tree():
 		return
 	var q: Dictionary = _a().get("quake", {})
-	var size := lerpf(float(q.get("size_min", 0.8)), float(q.get("size_max", 1.3)), power)
-	var max_tiles := int(q.get("max_tiles", 34))
-	var area_part := clampf(half_deg / 180.0, 0.1, 1.0)
-	var step := maxf(float(q.get("tile", 0.95)), radius * sqrt(PI * area_part / float(max_tiles)))
-	var flat_dir := Vector3(dir.x, 0.0, dir.z).normalized() if dir.length() > 0.01 else Vector3.ZERO
-	var cos_half := cos(deg_to_rad(half_deg))
-	var cells := int(ceil(radius / step))
-	var inner := float(q.get("inner", 0.5))
-	# Côté caméra du joueur local : les dalles proches entre la caméra et elle ne se lèvent pas (une dalle de 2 m qui
-	# bascule au premier plan cache tout l'écran). Présentation locale seulement.
+	var size := lerpf(float(q.get("size_min", 0.8)), float(q.get("size_max", 1.2)), power)
+	var step := float(q.get("tile", 0.95))
+	var flat_dir := Vector3(dir.x, 0.0, dir.z)
+	flat_dir = flat_dir.normalized() if flat_dir.length() > 0.01 else Vector3.ZERO
+	var cos_half := cos(deg_to_rad(half_deg if half_deg > 0.0 else 180.0))
+	# Couloir de la caméra du joueur local : aucune dalle entre la caméra et le héros (qu'elle regarde), ni sous ses
+	# pieds. Le héros est pris au point visé par la caméra, au niveau du sol de l'onde.
+	var focus := Vector3.INF
 	var to_cam := Vector3.ZERO
 	var cam := parent.get_viewport().get_camera_3d() if parent.get_viewport() != null else null
 	if cam != null:
-		to_cam = Vector3(cam.global_position.x - center.x, 0.0, cam.global_position.z - center.z)
-		to_cam = to_cam.normalized() if to_cam.length() > 0.5 else Vector3.ZERO
-	var cam_cos := cos(deg_to_rad(float(q.get("camera_gap_deg", 40.0))))
-	var cam_reach := radius * float(q.get("camera_gap_reach", 0.75))
+		var fwd := -cam.global_basis.z
+		if fwd.y < -0.05:
+			focus = cam.global_position + fwd * ((center.y - cam.global_position.y) / fwd.y)
+			to_cam = Vector3(cam.global_position.x - focus.x, 0.0, cam.global_position.z - focus.z).normalized()
+	var corridor := float(q.get("camera_corridor", 1.5))
+	var clear := float(q.get("hero_clear", 1.0))
+	var cells := int(ceil(radius / step))
+	var inner := maxf(step * float(q.get("inner", 0.6)), radius * float(q.get("inner_ratio", 0.15)))
 	var tiles: Array = []
 	for ix in range(-cells, cells + 1):
 		for iz in range(-cells, cells + 1):
 			var off := Vector3(float(ix), 0.0, float(iz)) * step
 			var d := off.length()
-			if d > radius or d < maxf(step * inner, radius * float(q.get("inner_ratio", 0.2))):
+			if d > radius or d < inner:
 				continue
 			if flat_dir != Vector3.ZERO and off.normalized().dot(flat_dir) < cos_half:
 				continue
-			if to_cam != Vector3.ZERO and d < cam_reach and off.normalized().dot(to_cam) > cam_cos:
-				continue
+			if focus != Vector3.INF:
+				var v := center + off - focus
+				v.y = 0.0
+				var along := v.dot(to_cam)
+				if v.length() < clear or (along > -0.3 and (v - to_cam * along).length() < corridor):
+					continue
 			tiles.append([d, off])
-	tiles.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
-	for t: Array in tiles.slice(0, max_tiles):
+	# Trop de dalles : on en garde une sur N, régulièrement réparties (pas les plus proches seulement)
+	var max_tiles := int(q.get("max_tiles", 34))
+	var keep := minf(1.0, float(max_tiles) / maxf(float(tiles.size()), 1.0))
+	var kept := 0
+	for idx in tiles.size():
+		if kept >= max_tiles or float(idx % 997) * 0.618034 - floor(float(idx % 997) * 0.618034) >= keep:
+			continue
+		kept += 1
 		_count += 1
+		var t: Array = tiles[idx]
 		var d := float(t[0])
 		var off: Vector3 = t[1]
 		var k := d / maxf(radius, 0.01)
-		# Une grande dalle (grande onde) bascule moins : elle couvrirait l'écran
-		var tilt := lerpf(float(q.get("tilt_center_deg", 34.0)), float(q.get("tilt_edge_deg", 16.0)), k) * size \
-			* lerpf(0.85, 1.15, _h(_count, 0)) * clampf(float(q.get("tilt_ref_tile", 1.2)) / step, 0.3, 1.0)
+		var tilt := lerpf(float(q.get("tilt_center_deg", 25.0)), float(q.get("tilt_edge_deg", 15.0)), k) * size \
+			* lerpf(0.85, 1.15, _h(_count, 0))
 		slab(parent, center + off, off, step, tilt, float(q.get("hold_s", 0.2)) * lerpf(0.8, 1.2, _h(_count, 1)),
 			duration * k)
-	var ph := float(q.get("center_pillar", 1.1)) * size
-	if ph > 0.05:
-		pillar(parent, center, ph, float(q.get("center_pillar_width", 0.55)) * size, float(q.get("center_hold_s", 0.25)),
-			0.0, Vector3.ZERO, 0.0, true)
+	# Le coup se lit devant : éclat ivoire, colonne de poussière, éclats de pierre (rien de plein au centre)
+	var front := center + flat_dir * minf(radius * 0.35, 1.2)
 	FxShock.spawn(parent, center, radius * float(q.get("shock_ratio", 1.15)), 0.45 + duration, 0.8 + power * 0.6, DUST)
-	FxBursts.emit(parent, FxBursts.DEBRIS, center + Vector3.UP * 0.2, Vector3.UP, Color.WHITE,
-		int(q.get("debris", 10)) + int(power * 6.0), 1.0 + power * 0.3, 1.0 + power * 0.5)
-	FxBursts.emit(parent, FxBursts.SMOKE, center, Vector3.UP, DUST, int(q.get("dust", 6)), 1.0 + power, 0.8 + radius * 0.25)
-	FxBursts.emit(parent, FxBursts.SPARKS, center + Vector3.UP * 0.3, Vector3.UP, LIGHT, int(q.get("sparks", 12)), 0.9)
-	FxBursts.emit(parent, FxBursts.EMBERS, center + Vector3.UP * 0.6, Vector3.UP, GEM, int(q.get("motes", 8)), 1.2)
-	FxBursts.emit(parent, FxBursts.FLARE, center + Vector3.UP * 0.8, Vector3.UP, CORE, 1, 1.0,
+	FxBursts.emit(parent, FxBursts.DEBRIS, front + Vector3.UP * 0.2, (Vector3.UP + flat_dir * 0.4).normalized(),
+		Color.WHITE, int(q.get("debris", 14)) + int(power * 6.0), 1.0 + power * 0.3, 1.0 + power * 0.5)
+	FxBursts.emit(parent, FxBursts.SMOKE, front, Vector3.UP, DUST, int(q.get("dust", 8)), 1.0 + power, 0.8 + radius * 0.2)
+	FxBursts.emit(parent, FxBursts.SPARKS, front + Vector3.UP * 0.3, Vector3.UP, LIGHT, int(q.get("sparks", 14)), 0.9)
+	FxBursts.emit(parent, FxBursts.EMBERS, front + Vector3.UP * 0.6, Vector3.UP, GEM, int(q.get("motes", 8)), 1.2)
+	FxBursts.emit(parent, FxBursts.FLARE, front + Vector3.UP * 0.8, Vector3.UP, CORE, 1, 1.0,
 		float(q.get("flare_size", 2.0)) * (0.8 + power * 0.6))
-	HitImpact.flash_light(parent, center + Vector3.UP * 1.0, LIGHT, float(q.get("light_energy", 2.6)) * lerpf(0.7, 1.3, power),
+	HitImpact.flash_light(parent, front + Vector3.UP * 1.0, LIGHT, float(q.get("light_energy", 2.4)) * lerpf(0.7, 1.3, power),
 		radius * 2.2, 0.3)
 
 
@@ -711,43 +726,71 @@ static func rempart_hit(parent: Node, pos: Vector3, dir: Vector3, heavy := false
 	FxBursts.emit(parent, FxBursts.DEBRIS, at - Vector3.UP * 0.3, (flat + Vector3.UP).normalized(), Color.WHITE,
 		int(float(k.get("debris", 5)) * m), 0.8)
 	FxBursts.emit(parent, FxBursts.EMBERS, at, Vector3.UP, GEM, int(k.get("motes", 3)), 0.9)
+	FxBursts.emit(parent, FxBursts.SMOKE, pos + Vector3.UP * 0.1, (flat + Vector3.UP).normalized(), DUST,
+		int(k.get("dust", 2)), 0.8, 0.6)
 	if heavy:
 		FxShock.spawn(parent, pos, float(k.get("heavy_shock_radius", 1.6)), 0.3, 0.7, DUST)
 	HitImpact.flash_light(parent, at, LIGHT, float(k.get("light_energy", 1.3)) * m, 3.0, 0.12)
 
 
-## Coup de poing (combo, au moment où le rempart part) : lance de lumière en volume qui jaillit du poing. Le finisher
-## frappe des deux poings, qui convergent.
-static func punch(parent: Node, hand: Vector3, dir: Vector3, finisher: bool) -> void:
-	var k: Dictionary = _a().get("punch", {})
+## Geste du lancer (combo) : croissant de lumière EN VOLUME qui balaie du flanc vers l'avant, à hauteur de buste
+## (le bras qui envoie le rempart), traîne lumineuse en retard, étincelles au bout du geste. Côté du bras alterné à
+## chaque coup ; le finisher balaie des deux bras, qui se rejoignent devant elle. Mêmes règles que l'entaille du
+## Fantassin (R-A1, R-A2), sa propre matière : lumière ivoire à frange améthyste.
+static func swing_arc(parent: Node, origin: Vector3, dir: Vector3, finisher: bool) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var k: Dictionary = _a().get("arc", {})
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	flat = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
-	var side := flat.cross(Vector3.UP)
-	var length := float(k.get("length", 1.6)) * (1.2 if finisher else 1.0)
-	var mesh := FxMeshes.spear(length, float(k.get("width", 0.4)), float(k.get("thickness", 0.26)))
 	_count += 1
 	var sides := [-1.0, 1.0] if finisher else [1.0 if _count % 2 == 0 else -1.0]
-	for s: float in sides:
-		var from := hand + side * s * float(k.get("hand_offset", 0.35))
-		var d := (flat - side * s * (0.18 if finisher else 0.05)).normalized()
-		_energy_piece(parent, mesh, from, d, 90.0 + s * 20.0, float(k.get("life_s", 0.22)), float(k.get("energy", 1.6)),
-			float(k.get("core_energy", 3.2)), float(k.get("sweep_part", 0.35)))
-		FxBursts.emit(parent, FxBursts.SPARKS, from + d * length * 0.6, d, LIGHT, int(k.get("sparks", 5)), 1.2)
-	# Onde du poing : deux arcs pleins qui forment un anneau DRESSÉ face à la caméra (jamais au sol), et s'ouvrent
-	var at := hand + flat * float(k.get("ring_ahead", 1.1))
-	var rr := float(k.get("ring_radius", 0.42)) * (1.3 if finisher else 1.0)
-	var arc := FxMeshes.crescent_volume(rr, 88.0, float(k.get("ring_width", 0.16)), float(k.get("ring_thickness", 0.12)), 1.0)
-	for half in 2:
-		var piece := _energy_piece(parent, arc, at, flat, 0.0, float(k.get("ring_life_s", 0.22)),
-			float(k.get("energy", 2.2)) * 0.8, float(k.get("core_energy", 4.2)) * 0.8, 0.08)
-		if piece == null:
-			continue
-		# Le croissant est un arc de cercle centré sur le pivot : un quart de tour autour de l'axe latéral le dresse
-		# dans le plan face au coup, bombé vers le haut (puis vers le bas pour la seconde moitié)
-		piece.rotate_object_local(Vector3.RIGHT, PI * 0.5 * (1.0 if half == 0 else -1.0))
-		piece.scale = Vector3.ONE * 0.6
-		piece.create_tween().tween_property(piece, "scale", Vector3.ONE * float(k.get("ring_grow", 1.4)),
-			float(k.get("ring_life_s", 0.22))).set_ease(Tween.EASE_OUT)
+	var radius := float(k.get("radius", 1.3)) * (1.15 if finisher else 1.0)
+	var half := float(k.get("half_deg", 60.0))
+	var life := float(k.get("life_s", 0.24))
+	var sweep := float(k.get("sweep_part", 0.32))
+	for side: float in sides:
+		var pivot := Node3D.new()
+		parent.add_child(pivot)
+		pivot.global_transform = Transform3D(Basis.looking_at(flat, Vector3.UP), origin)
+		# Arc décalé du côté du bras qui lance, incliné comme un revers de bras
+		pivot.rotate_object_local(Vector3.UP, deg_to_rad(side * float(k.get("yaw_deg", 25.0))))
+		pivot.rotate_object_local(Vector3.FORWARD, deg_to_rad(side * float(k.get("tilt_deg", 14.0))))
+		var mats: Array[ShaderMaterial] = []
+		var vol := MeshInstance3D.new()
+		vol.mesh = FxMeshes.crescent_volume(radius, half, float(k.get("width", 0.32)), float(k.get("thickness", 0.2)), side)
+		vol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var vm := _volume_material(float(k.get("energy", 1.4)), float(k.get("core_energy", 2.6)), sweep)
+		vol.material_override = vm
+		pivot.add_child(vol)
+		mats.append(vm)
+		for mode in ([0, 1] if FxShock.quality(parent) >= 1 else [0]):
+			var tr := MeshInstance3D.new()
+			tr.mesh = FxMeshes.ribbon(radius * 1.03, half * 1.05, float(k.get("trail_width", 0.7)) * (1.15 if mode == 1 else 1.0),
+				side)
+			tr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var tm := ShaderMaterial.new()
+			tm.shader = TRAIL_SHADER
+			tm.set_shader_parameter("noise_tex", NOISE_TEX)
+			tm.set_shader_parameter("mode", mode)
+			tm.set_shader_parameter("color", LIGHT.lerp(GEM, 0.25))
+			tm.set_shader_parameter("energy", float(k.get("trail_energy", 1.1)))
+			tm.set_shader_parameter("opacity", float(k.get("trail_opacity", 0.45)))
+			tm.set_shader_parameter("distortion", float(k.get("distortion", 0.016)))
+			tm.set_shader_parameter("sweep_part", sweep)
+			tm.set_shader_parameter("lag", 0.08 if mode == 0 else 0.12)
+			tm.set_shader_parameter("seed", float(_count % 17) * 3.7 + 1.3)
+			tr.material_override = tm
+			pivot.add_child(tr)
+			mats.append(tm)
+		var tw := pivot.create_tween()
+		tw.tween_method(func(v: float) -> void:
+			for m in mats:
+				m.set_shader_parameter("life", v), 0.0, 1.0, life)
+		tw.tween_callback(pivot.queue_free)
+		var tip := pivot.global_transform * (Vector3(-sin(-deg_to_rad(half) * side), 0.0, -cos(deg_to_rad(half))) * radius)
+		pivot.create_tween().tween_callback(func() -> void:
+			FxBursts.emit(parent, FxBursts.SPARKS, tip, flat, LIGHT, int(k.get("sparks", 6)), 1.0)).set_delay(life * sweep)
 
 
 ## Bélier (dash de Brèche) : front de lumière en volume devant son buste, traîne en tube sur son corps, éclats de

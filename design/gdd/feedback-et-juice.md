@@ -303,17 +303,22 @@ cyan du Fantassin). Les déchirures noires et les cristaux de la Faille sont ré
   levée puis s'éteignent, et la pierre se défait en fin de vie. Plafond de pierres vivantes (`max_stones`, moitié en
   qualité d'effets basse).
 - **R-A11. Le sol se soulève en vague, pas en anneau.** Les ondes (convergence du finisher, attaque en dash, Chute
-  du rempart, Poussée, Citadelle, Bond du bélier) soulèvent une **grille de dalles** qui basculent vers l'extérieur,
-  du centre vers le bord, puis retombent à leur place. Au plus `max_tiles` dalles : sur une grande onde, les dalles
-  s'élargissent au lieu de se multiplier. Un merlon jaillit au centre.
-- **R-A12. Pièces du kit.** Coup de poing : lance de lumière en volume ; finisher : deux poings qui convergent.
+  du rempart, Poussée, Citadelle, Bond du bélier) soulèvent une **grille de dalles** de la taille d'un carreau
+  (≈ 1 m, levée ≤ 0,5 m, bascule 15 à 25°) qui basculent vers l'extérieur, du centre vers le bord, puis retombent.
+  **Règle d'occlusion** (relecture DA du 2026-11-24) : la vague ne part que dans un éventail de ±65° tourné à
+  l'opposé de la caméra du joueur local — jamais entre la caméra et le héros, jamais un cercle fermé, rien de plein à
+  la position du héros. Au-delà de `max_tiles`, une dalle sur N se lève (le sol se rompt par endroits). Les dégâts,
+  eux, restent sur tout le disque (présentation seulement).
+- **R-A12. Pièces du kit.** Lancer (combo) : croissant de lumière en volume qui balaie du flanc vers l'avant, à
+  hauteur de buste, avec traîne et distorsion ; finisher : les deux bras, qui se rejoignent.
   Rempart lancé : traîne de lumière en tube + front de force en volume devant lui, reflet de gemme au départ.
   Touche : éclat, étincelles ivoire, éclats de marbre, reflets améthyste — rien de plein devant la cible. Bélier
-  (dash) : front de lumière devant le buste, traîne sur le corps. Garde : créneau de merlons de marbre devant le voile
-  de lumière, qui tourne avec elle ; coup encaissé : joints qui se rallument ; parade parfaite : éclat et onde. Chute
+  (dash) : front de lumière devant le buste, traîne sur le corps. Garde : créneau de sept merlons de marbre sur 140° devant elle
+  (le voile quadrillé est éteint), qui tourne avec elle ; coup encaissé : joints qui se rallument ; parade parfaite : éclat et onde. Chute
   du rempart : une ligne de merlons sort de terre l'un après l'autre. Poussée : front de force qui part jusqu'à la
-  portée, dalles soulevées dans l'éventail. Citadelle : quatre tours de marbre se lèvent autour d'elle pendant la
-  préparation et tiennent pendant la vague.
+  portée, dalles soulevées dans l'éventail. Citadelle : deux tours de marbre (tambours, base, chapiteau) se lèvent
+  de part et d'autre d'elle pendant la préparation et tiennent pendant la vague ; éclat ivoire sur son corps (plus de
+  teinte violette). Dash : images rémanentes ivoire.
 - **R-A13. Sons.** Synthèse maison : souffle grave d'une masse, choc de basalte, roche qui se fend et s'éboule,
   « chant de la Faille » discret (partiels désaccordés qui battent) ; aucun métal ni feu. `build_attack_sfx.py`,
   recettes `breche_*`, contrôle au spectre par `check_attack_sfx.py`.

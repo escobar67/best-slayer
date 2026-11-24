@@ -313,11 +313,11 @@ func _ready() -> void:
 		_attach_weapon_auras(visual)
 		if hero_id == "severe":
 			_roster_kit.setup_crescents(visual)
-		$DashTrail.set_model(visual, Roster.COLORS[hero_id])
-		# Sévère et Brèche en rendu AAA : leurs propres traînes (comète de feu, front du Bélier) remplacent les images
-		# rémanentes communes (violettes et immenses sur Brèche, elles rappelaient la Faille)
-		$DashTrail.set("active", not ((hero_id == "severe" and SevereFx.enabled(self) and SevereFx.aaa())
-			or (hero_id == "breche" and BrecheFx.enabled(self) and BrecheFx.aaa())))
+		# Brèche en rendu AAA (langage noble) : images rémanentes ivoire au lieu du violet de la Faille
+		$DashTrail.set_model(visual, BrecheFx.LIGHT if hero_id == "breche" and BrecheFx.enabled(self) and BrecheFx.aaa() \
+			else Roster.COLORS[hero_id])
+		# Sévère en rendu AAA : sa glissade et sa comète de feu remplacent les images rémanentes communes
+		$DashTrail.set("active", not (hero_id == "severe" and SevereFx.enabled(self) and SevereFx.aaa()))
 		var roster_animator := RosterAnimator.new()
 		add_child(roster_animator)
 		roster_animator.setup(self, visual, _roster_kit)
@@ -2801,7 +2801,8 @@ func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 		if hop:
 			velocity.y = 5.0
 		_squash(Vector3(0.8, 1.3, 0.8))
-	_flash(Roster.COLORS[hero_id])
+	# Brèche en rendu AAA : éclat ivoire (le violet teintait tout son corps, couleur de la Faille)
+	_flash(BrecheFx.LIGHT if hero_id == "breche" and BrecheFx.enabled(self) and BrecheFx.aaa() else Roster.COLORS[hero_id])
 	# Montée en charge : les fissures turquoise s'embrasent, colonne d'énergie autour du héros
 	if hero_id == "severe" and SevereFx.enabled(self):
 		SevereFx.crown_windup(get_parent(), global_position, float(u.get("windup", 0.3)),
