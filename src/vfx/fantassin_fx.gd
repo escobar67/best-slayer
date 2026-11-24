@@ -64,11 +64,11 @@ static func cfg() -> Dictionary:
 ## Entaille qui se trace pendant le coup. `side` : sens du balayage (+1 / −1) ; `tilt_deg` : inclinaison du plan du coup
 ## (le finisher tombe presque à la verticale). Deux couches : l'entaille vive et sa traîne, plus des éclats d'acier.
 static func slash(parent: Node, origin: Vector3, dir: Vector3, radius: float, half_deg: float, side: float,
-		tilt_deg: float, kind := COMBO) -> void:
+		tilt_deg: float, kind := COMBO, reach_mult := 1.0) -> void:
 	if parent == null or not parent.is_inside_tree():
 		return
 	if str(cfg().get("style", "aaa")) == "aaa":
-		slash_aaa(parent, origin, dir, radius, half_deg, side, tilt_deg, kind)
+		slash_aaa(parent, origin, dir, radius, half_deg, side, tilt_deg, kind, reach_mult)
 	else:
 		_slash_painted(parent, origin, dir, radius, half_deg, side, tilt_deg, kind)
 
@@ -77,10 +77,12 @@ static func slash(parent: Node, origin: Vector3, dir: Vector3, radius: float, ha
 ## les angles), traîne lumineuse, distorsion de l'air derrière la lame (qualité moyenne et haute), étincelles d'acier
 ## arrachées le long du geste, braises qui restent, lumière brève sur la tête. Réglages :
 ## `assets/data/heroes/fantassin.json > vfx > slash_aaa`.
+## `reach_mult` = portée actuelle / portée de base du héros (augments de portée) : l'entaille grossit avec elle.
 static func slash_aaa(parent: Node, origin: Vector3, dir: Vector3, radius: float, half_deg: float, side: float,
-		tilt_deg: float, kind := COMBO) -> void:
+		tilt_deg: float, kind := COMBO, reach_mult := 1.0) -> void:
 	var all: Dictionary = cfg().get("slash_aaa", {})
 	var k: Dictionary = all.get(["combo", "finisher", "dash", "spin"][kind], {})
+	var grow := slash_growth(reach_mult, float(all.get("reach_growth", 0.7)), float(all.get("reach_growth_max", 1.8)))
 	var life := float(k.get("life_s", 0.3))
 	var sweep := float(k.get("sweep_part", 0.3))
 	var quality := _quality(parent)
@@ -96,7 +98,8 @@ static func slash_aaa(parent: Node, origin: Vector3, dir: Vector3, radius: float
 	var mats: Array[ShaderMaterial] = []
 	# 1. Lame d'énergie en volume
 	var vol := MeshInstance3D.new()
-	vol.mesh = FxMeshes.crescent_volume(radius, half_deg, float(k.get("width", 1.0)), float(k.get("thickness", 0.22)), side)
+	vol.mesh = FxMeshes.crescent_volume(radius, half_deg, float(k.get("width", 1.0)) * grow,
+		float(k.get("thickness", 0.22)) * grow, side)
 	vol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var vm := ShaderMaterial.new()
 	vm.shader = VOLUME_SHADER
@@ -112,7 +115,7 @@ static func slash_aaa(parent: Node, origin: Vector3, dir: Vector3, radius: float
 	pivot.add_child(vol)
 	mats.append(vm)
 	# 2. Traîne lumineuse, plus large et en léger retard ; 3. distorsion de l'air (qualité moyenne et haute)
-	var trail_w := float(k.get("trail_width", 1.6))
+	var trail_w := float(k.get("trail_width", 1.6)) * grow
 	for mode in ([0, 1] if quality >= 1 else [0]):
 		var tr := MeshInstance3D.new()
 		tr.mesh = FxMeshes.ribbon(radius * 1.04, half_deg * 1.05, trail_w * (1.15 if mode == 1 else 1.0), side)
@@ -158,6 +161,13 @@ static func slash_aaa(parent: Node, origin: Vector3, dir: Vector3, radius: float
 				FxBursts.emit(parent, FxBursts.EMBERS, at, Vector3.UP, ENERGY, embers / 3, 1.0, 1.0)
 			if j == 2:
 				HitImpact.flash_light(parent, at, ENERGY, float(k.get("light_energy", 1.4)), radius * 1.6, 0.14)).set_delay(delay)
+
+
+## Facteur de taille d'une entaille pour une portée multipliée par `reach_mult` : seule la part `growth` du gain de
+## portée est reportée sur la largeur et l'épaisseur, jamais au-delà de `cap` ni en dessous de 1.
+## Exemple : slash_growth(1.5, 0.7, 1.8) -> 1.35
+static func slash_growth(reach_mult: float, growth: float, cap: float) -> float:
+	return clampf(1.0 + (reach_mult - 1.0) * growth, 1.0, maxf(cap, 1.0))
 
 
 ## Qualité d'effets des options vidéo (0 basse, 1 moyenne, 2 haute) ; haute hors partie (captures, tests).
@@ -468,13 +478,15 @@ static func thrust(parent: Node, feet: Vector3, dir: Vector3, length: float, rat
 
 ## Lance d'énergie en volume de l'estoc : elle jaillit vers l'avant (la pointe court jusqu'au bout), traîne de
 ## distorsion dans son axe, étincelles le long du trajet.
-static func _spear(parent: Node, from: Vector3, flat: Vector3, length: float, ratio: float, sparks := true) -> void:
-	var t: Dictionary = cfg().get("thrust_aaa", {})
+static func _spear(parent: Node, from: Vector3, flat: Vector3, length: float, ratio: float, sparks := true,
+		key := "thrust_aaa") -> void:
+	var t: Dictionary = cfg().get(key, cfg().get("thrust_aaa", {}))
 	_count += 1
 	var pivot := Node3D.new()
 	parent.add_child(pivot)
 	pivot.global_position = from
-	pivot.global_rotation = Vector3(0.0, atan2(-flat.x, -flat.z), 0.0)
+	# −Z du pivot vers `flat` (qui peut être vertical : estoc plongeant, geyser de la lame plantée)
+	pivot.global_basis = Basis.looking_at(flat, Vector3.FORWARD if absf(flat.normalized().y) > 0.9 else Vector3.UP)
 	var mi := MeshInstance3D.new()
 	mi.mesh = FxMeshes.spear(length + 0.6, float(t.get("width", 0.55)) * (1.0 + 0.4 * ratio),
 		float(t.get("thickness", 0.4)) * (1.0 + 0.4 * ratio))
@@ -607,14 +619,155 @@ static func ult_release(parent: Node, center: Vector3, count: int) -> void:
 
 
 ## Plongeon (attaque en l'air) : la lame se plante, étoile de 5 fentes courtes et poussière.
-static func plunge_impact(parent: Node, center: Vector3, radius: float) -> void:
-	ground_gash(parent, center, Vector3.FORWARD, radius * 0.9, 1.0, 0.8, 5)
-	dust(parent, center, 6, radius * 0.6, 0.9, 0.7, 0.5)
-	debris(parent, center, 8, 6.0, 0.11)
-	HitImpact.flash_light(parent, center + Vector3.UP * 0.6, ENERGY, 3.0, radius * 2.0, 0.2)
+static func plunge_impact(parent: Node, center: Vector3, radius: float, tip := Vector3.INF) -> void:
+	# `tip` = point où la lame s'est plantée (estoc plongeant, 2026-11-24) : fissures, geyser d'énergie et éclats
+	# partent de là ; sans `tip`, tout part de `center`.
+	var at := center if tip == Vector3.INF else tip
+	ground_gash(parent, at, Vector3.FORWARD, radius * 0.9, 1.0, 0.8, 5)
+	dust(parent, at, 6, radius * 0.6, 0.9, 0.7, 0.5)
+	debris(parent, at, 8, 6.0, 0.11)
+	HitImpact.flash_light(parent, at + Vector3.UP * 0.6, ENERGY, 3.0, radius * 2.0, 0.2)
 	if _aaa():
+		var p: Dictionary = cfg().get("plunge_aaa", {})
 		shockwave(parent, center, radius * 1.6, 0.45, 1.2)
-		FxBursts.emit(parent, FxBursts.SPARKS, center + Vector3.UP * 0.2, Vector3.UP, STEEL.lerp(ENERGY, 0.3), 20, 1.2)
+		FxBursts.emit(parent, FxBursts.SPARKS, at + Vector3.UP * 0.2, Vector3.UP, STEEL.lerp(ENERGY, 0.3), 20, 1.2)
+		# L'énergie de la lame plantée remonte en geyser le long de l'acier
+		_spear(parent, at + Vector3.UP * 0.05, Vector3.UP, float(p.get("geyser_height", 2.4)), 0.3, false, "plunge_aaa")
+		FxBursts.emit(parent, FxBursts.EMBERS, at + Vector3.UP * 0.4, Vector3.UP, ENERGY, int(p.get("embers", 16)), 1.6)
+		FxBursts.emit(parent, FxBursts.FLARE, at + Vector3.UP * 0.25, Vector3.UP, STEEL, 1, 1.0, float(p.get("flare", 2.2)))
+
+
+## Estoc plongeant, pendant la chute : traîne d'énergie sous la lame pointée vers le sol. Accrochée au héros (elle
+## tombe avec lui), elle se libère seule.
+static func plunge_dive(hero: Node3D, dir: Vector3) -> void:
+	if hero == null or not hero.is_inside_tree() or not _aaa():
+		return
+	var p: Dictionary = cfg().get("plunge_aaa", {})
+	var flat := Vector3(dir.x, 0.0, dir.z)
+	flat = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
+	_spear(hero, hero.global_position + Vector3.UP * float(p.get("dive_from_up", 1.5)) + flat * float(p.get("dive_forward", 0.35)),
+		Vector3.DOWN, float(p.get("dive_length", 2.6)), 0.2, false, "plunge_aaa")
+
+
+# --- Lame boomerang et dash (2026-11-24) ---------------------------------------------------------------------------
+
+## Croissants d'énergie EN VOLUME qui tournent avec la lame boomerang (remplacent le disque de vent plat). À accrocher
+## au nœud qui tourne ; ils vivent autant que lui. Renvoie le nœud créé, ou null hors style AAA.
+static func boomerang_spin(spinner: Node3D, from_ult := false) -> Node3D:
+	if spinner == null or not _aaa():
+		return null
+	var b: Dictionary = cfg().get("boomerang", {})
+	var holder := Node3D.new()
+	spinner.add_child(holder)
+	var arcs := int(b.get("arcs", 2))
+	for i in arcs:
+		var mi := MeshInstance3D.new()
+		mi.mesh = FxMeshes.crescent_volume(float(b.get("radius", 1.0)), float(b.get("half_deg", 62.0)), float(b.get("width", 0.34)),
+			float(b.get("thickness", 0.1)), 1.0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.rotation.y = TAU * float(i) / float(arcs)
+		var m := ShaderMaterial.new()
+		m.shader = VOLUME_SHADER
+		m.set_shader_parameter("noise_tex", NOISE_TEX)
+		m.set_shader_parameter("deep_color", DEEP)
+		m.set_shader_parameter("body_color", ENERGY)
+		m.set_shader_parameter("core_color", STEEL)
+		m.set_shader_parameter("energy", float(b.get("energy", 1.6)) * (0.6 if from_ult else 1.0))
+		m.set_shader_parameter("core_energy", float(b.get("core_energy", 3.0)) * (0.6 if from_ult else 1.0))
+		# Effet permanent : la « vie » est figée juste après le passage de la tête (comète pleine, queue qui s'éteint)
+		m.set_shader_parameter("sweep_part", 0.3)
+		m.set_shader_parameter("life", 0.29)
+		m.set_shader_parameter("erosion", 0.4)
+		m.set_shader_parameter("seed", float(i) * 2.3)
+		mi.material_override = m
+		holder.add_child(mi)
+	return holder
+
+
+## Inclinaison de la lame boomerang en vol (radians, autour de son axe de course) ; 0 hors style AAA.
+static func boomerang_bank() -> float:
+	return deg_to_rad(float((cfg().get("boomerang", {}) as Dictionary).get("bank_deg", 0.0))) if _aaa() else 0.0
+
+
+## Lancer de la lame boomerang : le bras fauche (courte entaille en volume vers la cible), étincelles et éclat.
+static func blade_throw(parent: Node, origin: Vector3, dir: Vector3, reach_mult := 1.0) -> void:
+	if parent == null or not parent.is_inside_tree() or not _aaa():
+		return
+	var b: Dictionary = cfg().get("boomerang", {})
+	slash(parent, origin, dir, float(b.get("throw_radius", 1.7)), float(b.get("throw_half_deg", 55.0)), -1.0,
+		float(b.get("throw_tilt_deg", -12.0)), DASH, reach_mult)
+	FxBursts.emit(parent, FxBursts.FLARE, origin + dir * 0.9, Vector3.UP, STEEL, 1, 1.0, float(b.get("throw_flare", 1.3)))
+
+
+## Demi-tour de la lame (bout de course ou rappel) : éclat, étincelles arrachées vers l'arrière.
+static func blade_turn(parent: Node, pos: Vector3, travel: Vector3) -> void:
+	if parent == null or not parent.is_inside_tree() or not _aaa():
+		return
+	var b: Dictionary = cfg().get("boomerang", {})
+	FxBursts.emit(parent, FxBursts.FLARE, pos, Vector3.UP, STEEL.lerp(ENERGY, 0.4), 1, 1.0, float(b.get("turn_flare", 1.6)))
+	FxBursts.emit(parent, FxBursts.SPARKS, pos, (travel + Vector3.UP * 0.4).normalized(), STEEL.lerp(ENERGY, 0.35),
+		int(b.get("turn_sparks", 10)), 0.9)
+
+
+## Braises semées par la lame en vol (une petite gerbe par appel ; l'appelant donne le rythme).
+static func blade_embers(parent: Node, pos: Vector3) -> void:
+	if parent == null or not parent.is_inside_tree() or not _aaa() or _quality(parent) < 1:
+		return
+	FxBursts.emit(parent, FxBursts.EMBERS, pos, Vector3.UP, ENERGY, int((cfg().get("boomerang", {}) as Dictionary).get("embers", 3)), 0.6, 0.8, 0.7)
+
+
+## Lame rattrapée : éclat dans la main, braises qui retombent.
+static func blade_catch(parent: Node, pos: Vector3) -> void:
+	if parent == null or not parent.is_inside_tree() or not _aaa():
+		return
+	var b: Dictionary = cfg().get("boomerang", {})
+	FxBursts.emit(parent, FxBursts.FLARE, pos, Vector3.UP, STEEL, 1, 1.0, float(b.get("catch_flare", 1.5)))
+	FxBursts.emit(parent, FxBursts.EMBERS, pos, Vector3.UP, ENERGY, int(b.get("catch_embers", 10)), 1.2)
+	HitImpact.flash_light(parent, pos, ENERGY, float(b.get("catch_light", 1.6)), 3.0, 0.14)
+
+
+## Départ du dash : il fend l'air. Lance d'énergie fine dans l'axe du dash (longueur = distance parcourue), fumée
+## arrachée au sol sous les bottes, étincelles de rouille projetées vers l'arrière.
+## Renvoie vrai si l'effet est parti (faux hors style AAA : l'appelant garde alors ses anciennes étincelles).
+static func dash_burst(parent: Node, feet: Vector3, dir: Vector3, distance: float) -> bool:
+	if parent == null or not parent.is_inside_tree() or not _aaa():
+		return false
+	var d: Dictionary = cfg().get("dash_aaa", {})
+	var flat := Vector3(dir.x, 0.0, dir.z)
+	flat = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
+	_spear(parent, feet + Vector3.UP * float(d.get("height", 0.95)) - flat * 0.3, flat, distance + float(d.get("overshoot", 0.8)),
+		0.0, false, "dash_aaa")
+	FxBursts.emit(parent, FxBursts.SPARKS, feet + Vector3.UP * 0.25, (-flat + Vector3.UP * 0.5).normalized(), RUST.lerp(STEEL, 0.3),
+		int(d.get("sparks", 10)), 0.8)
+	if _quality(parent) >= 1:
+		FxBursts.emit(parent, FxBursts.SMOKE, feet + Vector3.UP * 0.2, (-flat + Vector3.UP * 0.4).normalized(),
+			Color(str((cfg().get("dust", {}) as Dictionary).get("smoke_tint", "#7C8394"))), int(d.get("smoke", 3)), 1.0, 0.7)
+		FxBursts.emit(parent, FxBursts.EMBERS, feet + Vector3.UP * 0.8 + flat * distance * 0.5, Vector3.UP, ENERGY, int(d.get("embers", 8)), 1.0)
+	return true
+
+
+## Moulinet (clic, clic, pause, clic) : deux entailles en tour complet, l'une sous l'autre et en sens inverse, puis
+## l'onde qui dégage autour du héros. `radius` = portée du tour complet.
+static func moulinet(parent: Node, center: Vector3, dir: Vector3, radius: float, reach_mult := 1.0) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var m: Dictionary = cfg().get("moulinet", {})
+	slash(parent, center + Vector3.UP * float(m.get("height", 0.9)), dir, radius, 178.0, 1.0, float(m.get("tilt_deg", 6.0)),
+		SPIN, reach_mult)
+	dust(parent, center, int(m.get("dust", 5)), radius * 0.6, 0.7, 0.55)
+	if not _aaa():
+		return
+	# Seconde entaille en retard, portée par un nœud du parent : si la scène est libérée avant, elle meurt avec lui
+	var late := Node3D.new()
+	parent.add_child(late)
+	late.global_position = center
+	var tw := late.create_tween()
+	tw.tween_interval(float(m.get("second_delay_s", 0.1)))
+	tw.tween_callback(func() -> void:
+		slash(parent, late.global_position + Vector3.UP * float(m.get("second_height", 1.25)), -dir, radius * 0.92, 178.0, -1.0,
+			-float(m.get("tilt_deg", 6.0)) * 1.6, SPIN, reach_mult)
+		shockwave(parent, late.global_position, radius * float(m.get("shock_mult", 1.25)), 0.4, 1.0)
+		late.queue_free())
 
 
 ## Valeur pseudo-aléatoire stable dans [0, 1[ (présentation seulement, jamais un flux de hasard de jeu).

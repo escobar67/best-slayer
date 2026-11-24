@@ -11,6 +11,75 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-24 soir (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-24-fantassin-boomerang-dash`, PR #92) :
+  **dernière tranche des attaques AAA du Fantassin : lame boomerang et dash.** Lame : elle vole inclinée
+  (`vfx > boomerang > bank_deg`, pivot de présentation dans `boomerang.gd`), croissants d'énergie en volume qui tournent
+  avec elle (`FantassinFx.boomerang_spin`, remplace le disque plat en style AAA), braises semées, éclat au demi-tour
+  (`blade_turn`) et à la réception (`blade_catch`), entaille du lancer (`blade_throw`). Dash : `FantassinFx.dash_burst`
+  (lance dans l'axe, fumée, étincelles) appelé par `dash_trail.gd > _on_dashed` pour le Fantassin seulement.
+  **Commun à tous les héros** : `hero_ghost.gdshader` (images rémanentes du dash) n'a plus le rendu « fil de fer »
+  (liseré + corps transparent, uniformes `crack_strength`, `body_glow`, `rim_*`). Sons : `fantassin_blade_throw`,
+  `fantassin_blade_catch`, `fantassin_dash` (7 fichiers, mêmes sources et crédits), branchés par `sfx`. `data_version`
+  **53** (52 pris par la PR #91 de Sévère). Outil : scénarios `lame` (lame figée devant le héros) et `elan` (dash seul) de `capture_fx_lab.gd`. Preuve :
+  `production/qa/evidence/fantassin-boomerang-dash-2026-11-24.jpg`. Non vérifié : sons non écoutés ; rendu jugé en
+  OpenGL logiciel. Le kit du Fantassin est maintenant entièrement passé en AAA ; restent ses retours en jeu.
+- 2026-11-24 matin (Claude, conversation avec Juan David « Suivant », branche `claude/2026-11-24-severe-finitions`,
+  PR #91) : **attaques AAA de Sévère, 2e tranche** — les cinq pièces jugées faibles par la relecture DA. **Ultime** :
+  front de 7 flammes plus hautes et plus droites (`aaa > front`), vague lisible à travers les ennemis. **Éruption**
+  (attaque aérienne, Envol de braise, détonation du sceau) : colonne de 3 m, langues presque verticales de 1,6 à 2,7 m,
+  sol roussi assombri (plus de « nappe dorée »). **Sceau** : colonne de 3,4 m à la pose (dépasse un Tank), pulsations
+  1,8 fois plus hautes. **Coup chargé** : éventail de feu en volume devant elle sur l'ouverture des éclats, petite lame
+  de feu dressée sur chaque éclat en vol. **Attaque en dash et dash** : les images rémanentes communes
+  (`dash_trail.gd`, nouveau drapeau `active`) sont coupées pour Sévère en AAA ; comète et traîne de feu plus larges.
+  Les clés partagées avec le rendu « peint » ne bougent pas (`front_flames` reste à 5). `data_version` **52**.
+  Preuve : `production/qa/evidence/attaques-aaa-severe-finitions-2026-11-24.jpg`. Reste : le sceau et le coup chargé
+  restent discrets quand ils éclatent derrière un groupe (cape et ennemis devant la caméra).
+- 2026-11-24 (Claude, tâche planifiée, branche `claude/2026-11-24-attaques-severe`, PR #89) : **attaques AAA, étape 2 :
+  Sévère** (priorité de Juan David du 2026-11-24). Boîte à outils enrichie, réutilisable pour Brèche et Demain-9 :
+  `fx_meshes.gd > flame_tongue` (langue de flamme pleine et tordue), `src/vfx/aaa/fx_trail.gd` (traîne en tube qui suit
+  un objet, s'amincit quand il ralentit, repart de zéro après un saut de position), `src/vfx/aaa/fx_shock.gd` (onde de
+  choc commune ; le Fantassin garde la sienne), shaders `fx_fire_volume` (feu en volume, rampe rouge sombre → orange →
+  jaune pâle) et `fx_heat_haze` (brume de chaleur). **Sévère** (`severe_fx.gd`, `vfx > style` = "aaa", "peint" rend le
+  22 nov.) : flammes en volume partout, lame de feu qui tourne sur chaque croissant lancé + traîne en tube, flammes des
+  mains et croissant de feu au finisher, comète à l'attaque en dash, éclats en comètes au coup chargé, éruption (colonne,
+  langues, onde de choc, éclats) à l'attaque aérienne, à l'Envol de braise et à la détonation du sceau, couronne de
+  pointes de feu au-dessus de sa tête + bûcher à la préparation de l'ultime, front de flammes couchées ensuite ;
+  **éventail orange au sol de l'ultime et anneau de l'Envol de braise retirés**. Plafond de 64 flammes vivantes.
+  **Sons** : 18 fichiers `severe_*` en synthèse maison (banque Oculus inaccessible depuis la session), recettes dans
+  `tools/audio/build_attack_sfx.py`, contrôle `tools/audio/check_attack_sfx.py` ; branchés par `severe.json > sfx`
+  (lancer, touche, finisher, éventail, Frappe céleste, ultime). `data_version` → **51** (49 et 50 pris par #88 et #90). Outils : `capture_fx_lab.gd`
+  (scénario `pieces`, coup chargé de chaque héros, appels de dessin par image), `capture_kit_fx.gd` (attaque en dash) ;
+  les deux ne rendent plus le héros invulnérable (il clignotait). Preuve :
+  `production/qa/evidence/attaques-aaa-severe-avant-apres-2026-11-24.jpg`. GDD `feedback-et-juice.md` § Sévère (R-A6 à
+  R-A9). **Non vérifié** : sons non écoutés ; rendu jugé en OpenGL logiciel. **Avis DA indépendant (3e passe) : pas encore au
+  niveau du Fantassin** (détail dans « Prochaine étape » et le rapport du 2026-11-24).
+- 2026-11-24 (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-24-fantassin-plongeon-pause`) :
+  **retours de Juan David sur les attaques AAA du Fantassin.** (1) **Entailles affinées** (« assez énorme ») : largeur et
+  épaisseur réduites d'un tiers, et elles grossissent avec la portée des augments (`vfx > slash_aaa > reach_growth`,
+  `FantassinFx.slash_growth`). (2) **Saut + clic = Estoc plongeant** (« pas vraiment une animation sympa ») : suspension
+  de 9 ticks lame armée vers le sol (`plunge > windup_ticks`, `windup_rise`), chute, lame plantée devant lui ; coup
+  d'estoc sous la pointe (`stab_*` : 34 dégâts directs, 1 marque de Rouille), onde de 20 autour, une touche par ennemi
+  (`player.gd > _plunge_stab`). Poses fabriquées par cibles, sans Blender : `src/gameplay/player/pose_builder.gd`
+  (réutilisable pour les autres héros), données `poses > plunge`, branchées dans `hero_animator.gd` ; traîne sous la
+  lame et geyser d'énergie (`vfx > plunge_aaa`). (3) **Moulinet renforcé** (« je ne vois pas l'intérêt de ce coup ») :
+  0,85 → 1,25 × finisher, rayon × 1,3, recul 14, 2 marques de Rouille ; deux entailles en tour complet + onde
+  (`FantassinFx.moulinet`), son `fantassin_spin`. `data_version` → **50** (la PR #88 du Radôme 12 avait pris 49). GDD `heros-et-competences.md` (tableau
+  Par héros) et `feedback-et-juice.md` R-A6, R-A7. Outils : `tools/qa/capture_pose.gd` (vues d'une pose),
+  `capture_fx_lab.gd` scénarios `moulinet` et `plongeon` (héros invulnérable par `hub_mode`, sans clignotement).
+  Preuve : `production/qa/evidence/fantassin-plongeon-moulinet-entailles-2026-11-24.jpg`. **Décisions prises sans
+  validation chiffrée de Juan David** : valeurs du Moulinet et de l'estoc (à ajuster en jeu). **La tâche du matin**
+  traite désormais Sévère, Brèche puis Demain-9 avec les consignes du Fantassin (modifiée le 2026-11-24 à sa demande).
+- 2026-11-24 (Claude, branche `claude/2026-11-24-arene-radome`, PR #88) : **Le Radôme 12, phase 1 (blocage en volumes
+  gris)**. Planche validée par Juan David rangée en `design/art/PNG/arene_radome_12_jour.png`. Piste ronde de 60 m
+  (planche : 46 m ; agrandie pour la coop à 4, comme la Cour), muret de 32 pans avec garde-corps (collision à 6 m),
+  9 couverts bas de 0,75 m (trois « portes » de deux blocs à 19 m, trois blocs seuls à 14 m, centre libre de 11 m),
+  4 apparitions de héros au sud face au dôme, 16 apparitions d'ennemis sur l'anneau de 22 m ; périphérie sans
+  collision : dôme, porche, annexes, portail. Éclairage de jour provisoire. Données `assets/data/arena_radome.json`
+  (`data_version` 49), logique `src/levels/radome/radome_layout.gd`, scène `radome_test.tscn` (V : vague de
+  12 Faucheurs, B : Tank, R : replacer le héros, Échap deux fois : menu), lien « Radôme 12 (essai) » au menu.
+  GDD Arène procédurale : surface des arènes fixes jusqu'à 3 000 m². Tests : `tests/unit/levels/radome_layout_test.gd`,
+  `tests/integration/radome_scene_test.gd`. Captures : `production/qa/evidence/radome-0*-blocage-2026-11-24.jpg`.
+  Relecture level design appliquée (portes, anneau d'apparition à 22 m, porche, pans de 6 m, garde-corps).
 - 2026-11-23 soir (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-23-attaques-aaa`, PR #86) :
   **attaques AAA, étape 1 : le Fantassin comme héros modèle** (demande de Juan David : « des attaques de qualité digne
   d'un jeu AAA. Plus de 2,5D », référence League of Legends ; il autorise à reprendre complètement les attaques).
@@ -1215,6 +1284,12 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-24 (Claude) : **arène « Le Radôme 12 »** — phase 1 (blocage) livrée, PR #88 ; **en attente du test de
+  Juan David** (menu > « Radôme 12 (essai) ») avant la phase 2. Phase 2, à faire dans l'ordre : (1) **bloquant** :
+  `SpawnPlacer.in_arena` / `clamp_to_arena` et `match_server.safe_point` savent une arène ronde (`arena_radius` =
+  `play_radius` − 1,5) — aujourd'hui un carré de 27 m dont les coins sortent du muret, des ennemis apparaîtraient
+  derrière ; test de 1 000 tirages ; (2) arène jouable en vraie partie (vagues, coop : `hero_spawns`), choix de la carte
+  avant la partie (chantier 4 jour/nuit) ; (3) décor (dôme géodésique, modules de la planche). Ne pas reprendre ailleurs.
 - 2026-11-23 (Claude) : **style d'interface nouveau en attente de validation** par Juan David
   (`design/ux/style-interface.md`, statut brouillon). La tâche du matin ne restyle aucun autre écran tant que ce guide
   n'est pas marqué « validé par Juan David ».
@@ -1279,6 +1354,11 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-11-24 (Claude) — PRIORITÉ de Juan David : attaques AAA de Sévère, Brèche, Demain-9** (mêmes consignes que le
+  Fantassin, GDD `feedback-et-juice.md` § Attaques AAA), puis repasse à regard neuf sur les trois.
+  **Sévère** : 1re tranche (PR #89) et 2e tranche (PR #91) livrées ; à valider par Juan David en jeu.
+  Ensuite Brèche (violet de la Faille, pierre qui se soulève en volume) puis Demain-9. Banque Oculus à ajouter aux sons
+  de Sévère si elle redevient accessible.
 - **2026-11-23 matin (Claude) — rappel de la PRIORITÉ de Juan David : jeu lisible et digne d'un AAA, aucun nouveau
   système.** Chantier 1 livré (PR #78) ; suite : finir le chantier 1 (barres de vie à taille fixe à l'écran), puis
   chantier 2 « code couleur » (barre de PV sans or, tache rouge au sol, texte rouge des cartes, flash des ennemis),

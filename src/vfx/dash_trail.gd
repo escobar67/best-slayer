@@ -6,6 +6,7 @@ extends Node3D
 ## Présentation seulement, aucun effet sur la simulation. Enfant du joueur ; travaille en coordonnées monde.
 
 const GHOST_SHADER := preload("res://assets/shaders/hero_ghost.gdshader")
+const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
 const GHOST_COUNT := 8
 const ENERGY := Color(0.25, 0.95, 0.85)
 const RUST := Color(1.0, 0.45, 0.15)
@@ -13,6 +14,8 @@ const RUST := Color(1.0, 0.45, 0.15)
 @export var ghost_every_ticks := 3
 @export var ghost_life := 0.4
 @export var streak_life := 0.45
+## Faux : aucune image rémanente ni sillon (héros qui a son propre dash, ex. Sévère en rendu AAA, 2026-11-24).
+var active := true
 
 var _player: Node3D
 var _model: Node3D
@@ -44,12 +47,21 @@ func set_model(model: Node3D, energy: Color) -> void:
 
 
 func _on_dashed(direction: Vector3) -> void:
+	if not active:
+		return
 	_tick = 0
 	_spawn_ghost()
+	# Dash AAA du Fantassin (2026-11-24) : lance d'énergie dans l'axe, fumée et étincelles en particules
+	if str(_player.get("hero_id")) == "fantassin" and FantassinFx.enabled(_player) and FantassinFx.dash_burst(
+			_player.get_parent(), _player.global_position, direction,
+			float(_player.get("dash_speed")) * float(_player.get("dash_ticks")) / float(Engine.physics_ticks_per_second)):
+		return
 	_spawn_sparks(direction)
 
 
 func _physics_process(_delta: float) -> void:
+	if not active:
+		return
 	var dashing: bool = _player.get("is_dashing") == true or int(_player.get("_strike_ticks_left")) > 0
 	if dashing:
 		_tick += 1

@@ -11,6 +11,73 @@
 		"Interface": -3.0
 	},
 	"events": {
+		"severe_swing": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"severe_swing_1.wav",
+				"severe_swing_2.wav",
+				"severe_swing_3.wav",
+				"severe_swing_4.wav"
+			]
+		},
+		"severe_impact": {
+			"volume_db": -3.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"severe_impact_1.wav",
+				"severe_impact_2.wav",
+				"severe_impact_3.wav",
+				"severe_impact_4.wav"
+			]
+		},
+		"severe_finisher": {
+			"volume_db": -2.5,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"severe_finisher_1.wav",
+				"severe_finisher_2.wav",
+				"severe_finisher_3.wav"
+			]
+		},
+		"severe_thrust": {
+			"volume_db": -3.5,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"severe_thrust_1.wav",
+				"severe_thrust_2.wav"
+			]
+		},
+		"severe_plunge": {
+			"volume_db": -2.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"severe_plunge_1.wav",
+				"severe_plunge_2.wav"
+			]
+		},
+		"severe_ult_windup": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"severe_ult_windup_1.wav"
+			]
+		},
+		"severe_ult_release": {
+			"volume_db": -1.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"severe_ult_release_1.wav",
+				"severe_ult_release_2.wav"
+			]
+		},
 		"fantassin_swing": {
 			"volume_db": -8.0,
 			"bus": "Effets",
@@ -20,6 +87,43 @@
 				"fantassin_swing_2.wav",
 				"fantassin_swing_3.wav",
 				"fantassin_swing_4.wav"
+			]
+		},
+		"fantassin_spin": {
+			"volume_db": -4.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"fantassin_spin_1.wav",
+				"fantassin_spin_2.wav"
+			]
+		},
+		"fantassin_blade_throw": {
+			"volume_db": -4.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"fantassin_blade_throw_1.wav",
+				"fantassin_blade_throw_2.wav"
+			]
+		},
+		"fantassin_blade_catch": {
+			"volume_db": -6.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"fantassin_blade_catch_1.wav",
+				"fantassin_blade_catch_2.wav"
+			]
+		},
+		"fantassin_dash": {
+			"volume_db": -6.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"fantassin_dash_1.wav",
+				"fantassin_dash_2.wav",
+				"fantassin_dash_3.wav"
 			]
 		},
 		"fantassin_impact": {

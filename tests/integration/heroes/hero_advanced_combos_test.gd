@@ -111,6 +111,30 @@ func test_fantassin_pause_before_the_third_click_spins_and_hits_behind() -> void
 	assert_array(_tags()).contains(["moulinet"])
 
 
+## Retour de Juan David du 2026-11-24 : « je ne vois pas l'intérêt de ce coup ». Le Moulinet frappe plus fort que le
+## finisher, plus loin que la lame, et pose plus de Rouille.
+func test_fantassin_moulinet_hits_harder_and_farther_than_the_finisher() -> void:
+	# Arrange : mannequin derrière le héros, hors de portée de la lame mais dans celle du tour complet
+	var hero_data: Dictionary = (load("res://src/core/game_data.gd") as GDScript).call("get_domain", "hero_fantassin")
+	var pause: Dictionary = hero_data["combos"]["pause_finisher"]
+	var reach := float(hero_data["attack"]["range"])
+	var finisher := float((hero_data["attack"]["combo_damage"] as Array)[2])
+	var scene := await _practice("fantassin", Vector3.BACK * (reach + 0.4))
+	var hero: Node = scene[0]
+	assert_float(reach * float(pause["radius_mult"])).is_greater(reach + 0.4)
+	# Act
+	_tick(hero, A, 16)
+	_tick(hero, A, 15)
+	_tick(hero, 0, int(pause["pause_max"]) - 10)
+	_tick(hero, A, 40)
+	# Assert
+	var spins := _packets.filter(func(p: RefCounted) -> bool: return p.tag == "moulinet")
+	assert_int(spins.size()).is_equal(1)
+	assert_float(float(pause["damage_mult"])).is_greater(1.0)
+	assert_float(float(spins[0].base)).is_equal_approx(finisher * float(pause["damage_mult"]), 0.01)
+	assert_int(int(pause["rust_marks"])).is_greater(1)
+
+
 func test_fantassin_regular_rhythm_keeps_the_forward_finisher() -> void:
 	var scene := await _practice("fantassin", Vector3.FORWARD * 2.0)
 	var hero: Node = scene[0]
@@ -259,6 +283,59 @@ func test_demain_pause_before_the_heel_adds_a_delayed_echo() -> void:
 	_tick(hero, 0, int(pause["pause_max"]) - 8)
 	_tick(hero, A, 70)
 	assert_array(_tags()).contains(["talon_echo"])
+
+
+# --- Estoc plongeant du Fantassin (2026-11-24) ----------------------------------------------------------------------
+
+func test_fantassin_plunge_hangs_before_it_dives() -> void:
+	var scene := await _practice("fantassin", Vector3.FORWARD * 9.0)
+	var hero: Node = scene[0]
+	var windup := int(hero.hero["plunge"]["windup_ticks"])
+	_tick(hero, InputFrame.JUMP, 10)
+	_tick(hero, A, 1)
+	assert_bool(hero.get("_plunging")).is_true()
+	# Pendant la suspension il ne tombe pas ; ensuite il tombe à la vitesse de plongée
+	var y0: float = hero.global_position.y
+	_tick(hero, 0, windup - 1)
+	assert_float(hero.global_position.y).is_greater_equal(y0)
+	_tick(hero, 0, 3)
+	assert_float(hero.velocity.y).is_equal_approx(-float(hero.hero["plunge"]["fall_speed"]), 0.01)
+
+
+func test_fantassin_plunge_stabs_under_the_tip_and_shocks_the_rest_once() -> void:
+	# Arrange : mannequin juste devant, là où la lame se plante
+	var scene := await _practice("fantassin", Vector3.FORWARD * 0.9)
+	var hero: Node = scene[0]
+	var plunge: Dictionary = hero.hero["plunge"]
+	# Act
+	_tick(hero, InputFrame.JUMP, 10)
+	_tick(hero, A, 1)
+	for i in 60:
+		_tick(hero)
+		if hero.is_on_floor() and not bool(hero.get("_plunging")):
+			break
+	# Assert : un seul coup, celui de l'estoc (direct, plus fort que l'onde)
+	var hits := _packets.filter(func(p: RefCounted) -> bool: return p.tag == "plunge")
+	assert_int(hits.size()).is_equal(1)
+	assert_float(float(hits[0].base)).is_equal(float(plunge["stab_damage"]))
+	assert_bool(bool(hits[0].area)).is_false()
+	assert_float(float(plunge["stab_damage"])).is_greater(float(plunge["damage"]))
+
+
+func test_fantassin_plunge_shockwave_keeps_its_damage_away_from_the_tip() -> void:
+	var scene := await _practice("fantassin", Vector3.RIGHT * 2.0)
+	var hero: Node = scene[0]
+	var plunge: Dictionary = hero.hero["plunge"]
+	_tick(hero, InputFrame.JUMP, 10)
+	_tick(hero, A, 1)
+	for i in 60:
+		_tick(hero)
+		if hero.is_on_floor() and not bool(hero.get("_plunging")):
+			break
+	var hits := _packets.filter(func(p: RefCounted) -> bool: return p.tag == "plunge")
+	assert_int(hits.size()).is_equal(1)
+	assert_float(float(hits[0].base)).is_equal(float(plunge["damage"]))
+	assert_bool(bool(hits[0].area)).is_true()
 
 
 # --- Régressions relevées à la relecture du 2026-11-14 --------------------------------------------------------------

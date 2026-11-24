@@ -141,7 +141,7 @@ func test_safe_point_is_far_from_enemies() -> void:
 
 
 func test_data_version_and_hash_are_frozen_at_start() -> void:
-	assert_int(server.data_version).is_equal(48)
+	assert_int(server.data_version).is_equal(53)
 	assert_str(server.content_hash).is_not_empty()
 
 

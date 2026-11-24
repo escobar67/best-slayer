@@ -200,3 +200,24 @@ Outils : `tools/blender/heros_splash/` (voir son README).
 - Un retour d'impact dans la couleur d'un télégraphe peut imiter le télégraphe : raccourcir la pulsation sous le
   rythme du combo et laisser la couleur d'alerte prioritaire.
 
+## Attaques AAA de Sévère (session planifiée du 2026-11-24)
+- Un héros à distance ne se juge pas comme le Fantassin : ses coups éclatent derrière le groupe d'ennemis, cachés par
+  eux et par sa cape. Le relecteur DA a répondu NON à la 1re passe (« je clique et je ne vois rien partir »). Ce qui a
+  marché : un signe près d'elle (flammes qui jaillissent des mains au finisher), une lame de feu en volume qui tourne
+  sur chaque croissant lancé, et la pièce jouée seule à découvert (scénario `pieces` de `capture_fx_lab.gd`) pour juger
+  sa forme avant de la juger en mêlée.
+- Un shader de feu qui lit la texture de filets dans le mauvais axe donne des « pommes de pin » rayées : vérifier le sens
+  des canaux de `fx_noise.png` (B = filets le long de X) avant de les poser sur un maillage.
+- Les outils de capture rendaient le héros invulnérable, ce qui le fait clignoter (`player.gd > body.visible`) : il
+  disparaissait d'une image sur deux. Les ennemis étant figés, l'invulnérabilité est inutile (retirée le 2026-11-24).
+- Deux Godot en même temps (deux séries de captures qui se chevauchent) affichent « profil en lecture seule » dans
+  l'image : attendre la ligne FIN d'une série avant d'en lancer une autre.
+- La banque Oculus n'était pas téléchargeable depuis la session (dépôt source non autorisé) : sons de Sévère en synthèse
+  pure, contrôlés au spectre (`tools/audio/check_attack_sfx.py`). Le dire, ne pas prétendre l'avoir utilisée.
+## Arène du Radôme 12 (2026-11-24)
+- Une scène de test d'arène valide la géométrie, pas le jeu réel : les apparitions en partie passent par `SpawnPlacer`
+  (carré de 27 m), pas par les marqueurs de la scène. Pour une arène qui n'est pas carrée, vérifier le placement réel
+  avant de la brancher (relecture level design).
+- Un test de connexité sur grille échoue pour un passage tout juste à la cote (3,2 m pour 3 m) : laisser une marge
+  (3,6 m) plutôt que de tricher sur la grille.
+

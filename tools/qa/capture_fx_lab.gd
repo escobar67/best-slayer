@@ -4,7 +4,7 @@ extends SceneTree
 ## rapprochées, pour itérer vite sur un effet.
 ## Linux : xvfb-run -a -s "-screen 0 1280x720x24" <godot> --path . --rendering-driver opengl3 --resolution 1280x720 \
 ##   --fixed-fps 30 -s res://tools/qa/capture_fx_lab.gd -- <scénario> <suffixe> [héros]
-## Scénarios : combo, finisher, competence, charge, dash, ultime, plongeon.
+## Scénarios : combo, finisher, moulinet, competence, elan (dash seul), charge, dash, ultime, plongeon, gerbes.
 ## Sortie : production/qa/evidence/lab-<héros>-<scénario>-<n°>-<suffixe>.jpg (planche : tools/qa/planche.py).
 
 const OUT := "res://production/qa/evidence/"
@@ -16,7 +16,7 @@ const SCENES := {
 }
 ## [type, avant (m), côté (m)]
 const GROUP := [["faucheur", 2.4, -1.0], ["faucheur", 2.6, 1.1], ["tank", 4.2, 0.2], ["tireur", 6.5, -2.2],
-	["faucheur", 5.5, 2.6]]
+	["faucheur", 5.5, 2.6], ["faucheur", -0.6, -2.6]]
 
 var _scenario := "combo"
 var _suffix := "lab"
@@ -47,6 +47,11 @@ func _shot() -> void:
 	var img := root.get_viewport().get_texture().get_image()
 	var file := "lab-%s-%s-%02d-%s.jpg" % [_hero, _scenario, _n, _suffix]
 	img.save_jpg(ProjectSettings.globalize_path(OUT + file), 0.85)
+	# Coût de rendu de l'image (budget ADR-0012 : 2 000 appels de dessin)
+	print("DRAW %s %d appels  %d objets  %d primitives" % [file,
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
 
 
 ## `count` images, une toutes les `every` images de jeu.
@@ -79,7 +84,7 @@ func _run() -> void:
 	if look != null:
 		look.call("apply_look")
 	_player = get_first_node_in_group("player") as Node3D
-	_player.set("_hurt_ticks", 1000000)
+	_player.set("hub_mode", true)   # invulnérable sans clignoter (les ticks de blessure font clignoter le modèle)
 	var cam := _player.get("camera") as Camera3D
 	var fwd := -cam.global_basis.z
 	fwd.y = 0.0
@@ -107,19 +112,44 @@ func _run() -> void:
 			await _tap(InputFrame.ATTACK)
 			await _frames(9)
 			await _tap(InputFrame.ATTACK)
-			await _frames(8)
+			# Sévère : les croissants s'écartent dès le 3e appui (ils sont déjà posés) ; les autres frappent plus tard
+			await _frames(1 if _hero == "severe" else 8)
 			await _burst(8, 2)
 		"competence":
 			await _tap(InputFrame.SKILL)
-			await _burst(8, 3)
+			await _burst(4, 2)
+			await _burst(8, 4)
+		"lame":
+			# La lame boomerang figée à 3 m devant le héros (elle file trop vite pour être jugée en vol)
+			var blade := (load("res://src/gameplay/player/boomerang.gd") as GDScript).new() as Node3D
+			blade.set("thrower", _player)
+			arena.add_child(blade)
+			blade.global_position = _player.global_position + fwd * 3.0 + Vector3.UP * 1.1
+			blade.set_physics_process(false)
+			var spinner := blade.get("_spinner") as Node3D
+			for i in 4:
+				spinner.rotation.y += 0.9
+				blade.global_position += fwd * 0.5
+				await _frames(2)
+				await _shot()
+		"elan":
+			# Dash seul, vers l'avant (sans attaque)
+			_player.call("submit_frame", InputFrame.make(0, Vector2(0, -1), float(_player.get("pivot").rotation.y), InputFrame.DASH, 0))
+			await process_frame
+			_press(0)
+			await _burst(7, 1)
 		"charge":
 			# Comme capture_kit_fx.gd : charge simulée par l'outil, puis vrai relâchement de l'Estoc chargé
-			var fx_script: GDScript = load("res://src/vfx/fantassin_fx.gd")
-			for i in 6:
-				fx_script.call("charge_pulse", arena, _player.global_position + Vector3.UP * 1.2, float(i) / 5.0, i == 5)
-				await _frames(4)
-			await _shot()
-			(_player.get("_moves") as Object).call("_release_lunge", fwd, 1.0)
+			if _hero == "fantassin":
+				var fx_script: GDScript = load("res://src/vfx/fantassin_fx.gd")
+				for i in 6:
+					fx_script.call("charge_pulse", arena, _player.global_position + Vector3.UP * 1.2, float(i) / 5.0, i == 5)
+					await _frames(4)
+				await _shot()
+			# Relâchement propre à chaque héros (Sévère : Éventail d'éclats, 2026-11-24)
+			var release := {"fantassin": "_release_lunge", "demain_9": "_release_lunge", "breche": "_release_push",
+				"severe": "_release_fan"}
+			(_player.get("_moves") as Object).call(str(release.get(_hero, "_release_lunge")), fwd, 1.0)
 			await _burst(6, 2)
 		"dash":
 			await _tap(InputFrame.DASH)
@@ -130,6 +160,17 @@ func _run() -> void:
 			(_player.get("_ult") as Object).call("set_charge", 1000.0)
 			await _tap(InputFrame.ULTIMATE)
 			await _burst(10, 3)
+			if _hero == "severe":   # préparation d'une seconde : la vague part ensuite
+				await _burst(8, 2)
+		"moulinet":
+			# Clic, clic, pause, clic (rythme du test hero_advanced_combos_test.gd, à 2 ticks par image)
+			await _tap(InputFrame.ATTACK)
+			await _frames(8)
+			await _tap(InputFrame.ATTACK)
+			await _frames(22)
+			await _tap(InputFrame.ATTACK)
+			await _frames(3)
+			await _burst(8, 2)
 		"gerbes":
 			# Chaque type de gerbe seul, devant le héros (diagnostic de fx_bursts.gd)
 			var bursts: GDScript = load("res://src/vfx/aaa/fx_bursts.gd")
@@ -140,10 +181,25 @@ func _run() -> void:
 				await _frames(4)
 				await _shot()
 				await _frames(10)
+		"pieces":
+			# Diagnostic (2026-11-24) : chaque pièce AAA du héros jouée seule, à découvert, à 3 m devant lui (Sévère)
+			var fx: GDScript = load("res://src/vfx/severe_fx.gd")
+			var at := _player.global_position + right * 2.5 + fwd * 1.5
+			fx.call("split_burst", arena, at + Vector3.UP * 1.05, right)
+			await _burst(4, 2)
+			fx.call("comet", arena, null, at + Vector3.UP * 1.0 - right * 1.5, right, 3.0)
+			await _burst(3, 2)
+			fx.call("eruption", arena, at, 3.0, 1.0)
+			await _burst(4, 3)
+			var dirs: Array[Vector3] = [fwd.rotated(Vector3.UP, 0.4), fwd, fwd.rotated(Vector3.UP, -0.4)]
+			fx.call("fan_release", arena, at + Vector3.UP * 1.2, dirs, 1.0)
+			await _burst(2, 2)
 		"plongeon":
 			await _tap(InputFrame.JUMP)
 			await _frames(9)
 			await _tap(InputFrame.ATTACK)
-			await _burst(8, 2)
+			await _burst(12, 1)
+			await _frames(4)
+			await _shot()
 	print("LAB ", _n, " images")
 	quit()
