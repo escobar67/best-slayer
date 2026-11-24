@@ -7,6 +7,7 @@ extends RefCounted
 
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const Fx := preload("res://src/core/fx.gd")
+const SevereFx := preload("res://src/vfx/severe_fx.gd")
 const DEFAULT_HIT_RADIUS := 0.45
 const TRAIL_STEP := 0.05
 const COLOR := Color(1.0, 0.45, 0.12)
@@ -72,13 +73,18 @@ static func fan(forward: Vector3, count: int, spread_deg: float) -> Array[Vector
 ## de touche), `damage`, `knockback`, `tag`, `skill` (dégâts de compétence ou d'attaque) et, pour une tête
 ## chercheuse, `target` (Node3D).
 func spawn(parent: Node, origin: Vector3, direction: Vector3, config: Dictionary) -> void:
-	var mesh := MeshInstance3D.new()
-	var shape := SphereMesh.new()
-	shape.radius = 0.16
-	shape.height = 0.32
-	mesh.mesh = shape
-	mesh.material_override = Fx.glow_material(COLOR)
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mesh: MeshInstance3D
+	if SevereFx.enabled(parent) and SevereFx.aaa():
+		# Attaques AAA (2026-11-24) : tête de comète en volume et traîne en tube (affichage seulement)
+		mesh = SevereFx.bolt_visual(direction)
+	else:
+		mesh = MeshInstance3D.new()
+		var shape := SphereMesh.new()
+		shape.radius = 0.16
+		shape.height = 0.32
+		mesh.mesh = shape
+		mesh.material_override = Fx.glow_material(COLOR)
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mesh)
 	mesh.global_position = origin
 	var bolt := config.duplicate()
@@ -122,7 +128,9 @@ func tick(delta: float, player: CharacterBody3D, clip_path: Callable, on_hit: Ca
 		if is_instance_valid(mesh):
 			mesh.global_position = next
 			bolt["trail"] = float(bolt["trail"]) + delta
-			if float(bolt["trail"]) >= TRAIL_STEP:
+			if mesh.has_meta(&"comet_size"):
+				SevereFx.orient_bolt(mesh, direction)   # la traîne en tube suit déjà l'éclat
+			elif float(bolt["trail"]) >= TRAIL_STEP:
 				bolt["trail"] = 0.0
 				Fx.flame(mesh.get_parent(), next, Color(COLOR, 0.8), 0.34, 0.22)
 		if struck != null:
@@ -141,6 +149,7 @@ func clear() -> void:
 func _remove(index: int) -> void:
 	var mesh: Variant = _bolts[index].get("mesh")
 	if is_instance_valid(mesh):
+		SevereFx.release_bolt(mesh as Node)
 		(mesh as Node).queue_free()
 	_bolts.remove_at(index)
 

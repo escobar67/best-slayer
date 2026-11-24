@@ -834,7 +834,7 @@ func _start_dash(input_dir: Vector3) -> void:
 	is_dashing = true
 	Audio.play("severe_glisse" if levitates() else "dash", global_position)
 	if hero_id == "severe" and SevereFx.enabled(self):
-		SevereFx.dash(get_parent(), global_position, _dash_direction)
+		SevereFx.dash(get_parent(), global_position, _dash_direction, self)
 	elif hero_id == "demain_9" and DemainFx.enabled(self):
 		DemainFx.dash(get_parent(), self, global_position, _dash_direction)
 	elif hero_id == "breche" and BrecheFx.enabled(self):
@@ -1115,7 +1115,8 @@ func _plunge_land() -> void:
 		Fx.ring(get_parent(), global_position, radius, Color(0.2, 1.0, 0.85, 0.9))
 		_pulse_sword(4.2)
 	add_shake(0.6)
-	Audio.play(_attack_sfx("plunge", "finisher" if hits > 0 else "boss_slam"), global_position)
+	if hero_id != "severe":   # Sévère : son de la Frappe céleste déjà joué par `severe_plunge()`
+		Audio.play(_attack_sfx("plunge", "finisher" if hits > 0 else "boss_slam"), global_position)
 	if hits > 0:
 		# Une plongée réussie ouvre le dernier coup du combo après l'atterrissage.
 		if hero_id != "severe":
@@ -1192,6 +1193,12 @@ func _process_attack(_delta: float) -> void:
 		elif hero_id == "severe":
 			if _attack_runner.active_index == 1:
 				_roster_kit.crescents.cast(_combo_step, _attack_dir)
+				# Attaques AAA (2026-11-24) : souffle du lancer et flamme au poing (le finisher a son propre son)
+				if _combo_step < 2 and _attack_sfx("swing") != "":
+					Audio.play(_attack_sfx("swing"), global_position)
+				if SevereFx.enabled(self) and SevereFx.aaa():
+					SevereFx.cast_flick(get_parent(), global_position + Vector3.UP * 1.25 + _attack_dir * 0.3, _attack_dir,
+						_combo_step >= 2)
 		else:
 			if _attack_runner.active_index == 1:
 				_show_sword_arc()
@@ -2369,7 +2376,12 @@ func _show_sword_arc() -> void:
 						Fx.beam(get_parent(), origin + side * sign_side * 0.8, origin + _attack_dir * 2.0 + side * sign_side * 0.5, Color(accent, 0.9), 0.24)
 					Fx.ring(get_parent(), global_position + _attack_dir * 1.5, 1.5 if _is_finisher() else 0.85, Color(accent, 0.8))
 			"severe":
-				if SevereFx.enabled(self):
+				if SevereFx.enabled(self) and _special_kind == "dash":
+					# Attaque en dash : comète de feu sur la longueur de la ruée (vitesse × durée)
+					SevereFx.comet(get_parent(), self, origin + Vector3.UP * 0.1, _attack_dir,
+						float(_strike_cfg.get("strike_speed", 20.0)) * float(_strike_cfg.get("strike_ticks", 9)) \
+						/ float(Engine.physics_ticks_per_second))
+				elif SevereFx.enabled(self):
 					SevereFx.cast_flick(get_parent(), origin + Vector3.UP * 0.2, _attack_dir, _is_finisher())
 				else:
 					Fx.beam(get_parent(), origin, origin + _attack_dir * (2.6 if _is_finisher() else 1.8), Color(accent, 0.9), 0.2, 0.25)
@@ -2756,7 +2768,8 @@ func _release_ultimate() -> void:
 	if _roster_kit:
 		_roster_kit.ultimate(Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y))
 		if hero_id == "severe" and SevereFx.enabled(self):
-			SevereFx.embers(get_parent(), global_position + Vector3.UP * 1.0, 40, 1.0, 1.2, 4.0)
+			SevereFx.crown_release(get_parent(), global_position, Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y),
+				float(u.get("half_angle_deg", 33.0)))
 		elif hero_id == "breche" and BrecheFx.enabled(self):
 			pass   # l'onde de la Citadelle porte déjà tout l'effet (pics, déchirures, éclats)
 		elif hero_id == "demain_9" and DemainFx.enabled(self):

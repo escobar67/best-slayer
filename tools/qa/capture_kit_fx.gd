@@ -77,7 +77,9 @@ func _run() -> void:
 	if look != null:
 		look.call("apply_look")
 	_player = get_first_node_in_group("player") as Node3D
-	_player.set("_hurt_ticks", 1000000)
+	# Pas d'invulnérabilité forcée (2026-11-24) : elle fait clignoter le héros (player.gd > body.visible) et il
+	# disparaissait d'une capture sur deux. Les ennemis sont figés : ils ne peuvent pas le toucher.
+	_player.set("_hurt_ticks", 0)
 	var start := _player.global_position
 	var cam := _player.get("camera") as Camera3D
 	var fwd := -cam.global_basis.z
@@ -159,6 +161,20 @@ func _run() -> void:
 	await _tap(InputFrame.DASH)
 	await _frames(3)
 	await _shot("dash")
+	await _frames(25)
+	# Attaque en dash (2026-11-24) : dash vers le groupe puis clic dans la fenêtre de l'attaque en dash
+	_player.global_position = start - fwd * 0.8
+	await _frames(4)
+	_player.call("submit_frame", InputFrame.make(0, Vector2(0.0, -1.0), float(_player.get("pivot").rotation.y),
+		InputFrame.DASH, 0))
+	await process_frame
+	_press(0)
+	await _frames(2)
+	await _tap(InputFrame.ATTACK)
+	await _frames(3)
+	await _shot("dash-attaque-a")
+	await _frames(4)
+	await _shot("dash-attaque-b")
 	await _frames(25)
 	# Attaque aérienne : saut (élévation pour Sévère) puis attaque en l'air
 	_player.global_position = start

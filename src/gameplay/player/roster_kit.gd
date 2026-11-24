@@ -98,14 +98,17 @@ func _crescent_hit(enemy: Node3D, step: int, origin: Vector3) -> void:
 	if landed > 0:
 		on_melee_hit(enemy, step == 2)
 		player.ranged_attack_connected(enemy)
-		Audio.play("severe_coup", enemy.global_position)
+		Audio.play(player._attack_sfx("impact", "severe_coup"), enemy.global_position)
+		if _severe_new_fx():
+			SevereFx.crescent_hit(player.get_parent(), enemy.global_position + Vector3.UP * 0.8, enemy.global_position - origin,
+				step == 2)
 
 
 func _crescent_split(center: Vector3) -> void:
 	_launch_shards(center)
 	player.trigger_ranged_finisher(_floor_point(center))
 	player.add_shake(0.42)
-	Audio.play("severe_couronne", center)
+	Audio.play(player._attack_sfx("finisher", "severe_couronne"), center)
 
 
 func has_recast() -> bool:
@@ -348,7 +351,7 @@ func severe_plunge() -> int:
 		# Éclair qui relie ses mains à l'impact, devant elle (2026-11-14 : la frappe n'est plus sous ses pieds)
 		Fx.beam(player.get_parent(), player.global_position + Vector3.UP * 1.3, center + Vector3.UP * 0.2, Color(ember, 0.85), 0.3, 0.6)
 		Fx.ring(player.get_parent(), center, radius, Color(ember, 0.95), 0.4)
-	Audio.play("severe_onde", center)
+	Audio.play(player._attack_sfx("plunge", "severe_onde"), center)
 	var hits := 0
 	for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
 		if Combat.hit(enemy, float(cfg.get("damage", 28.0)), center, float(cfg.get("knockback", 14.0)),

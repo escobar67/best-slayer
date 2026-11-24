@@ -74,15 +74,51 @@ func test_burst_outside_the_tree_or_empty_is_refused() -> void:
 
 func test_every_hero_attack_sound_points_to_a_known_event() -> void:
 	var events: Dictionary = GameData.get_domain("audio").get("events", {})
-	var sfx: Dictionary = GameData.get_domain("hero_fantassin").get("sfx", {})
-	assert_bool(sfx.is_empty()).is_false()
-	for key: String in sfx:
-		if key.begins_with("_"):
-			continue
-		assert_bool(events.has(str(sfx[key]))).override_failure_message("son inconnu : %s -> %s" % [key, sfx[key]]).is_true()
+	for domain in ["hero_fantassin", "hero_severe"]:
+		var sfx: Dictionary = GameData.get_domain(domain).get("sfx", {})
+		assert_bool(sfx.is_empty()).override_failure_message(domain).is_false()
+		for key: String in sfx:
+			if key.begins_with("_"):
+				continue
+			assert_bool(events.has(str(sfx[key]))).override_failure_message("son inconnu : %s %s -> %s" % [domain, key, sfx[key]]).is_true()
 
 
 func test_frequent_attack_sounds_have_several_variants() -> void:
 	var events: Dictionary = GameData.get_domain("audio").get("events", {})
-	for id: String in ["fantassin_swing", "fantassin_impact", "fantassin_finisher", "crit"]:
+	for id: String in ["fantassin_swing", "fantassin_impact", "fantassin_finisher", "crit", "severe_swing", "severe_impact",
+			"severe_finisher"]:
 		assert_int((events[id]["files"] as Array).size()).is_greater_equal(3)
+
+
+func test_flame_tongue_is_a_solid_seen_from_every_side() -> void:
+	# Arrange / Act : langue de flamme de Sévère (2026-11-24)
+	var height := 1.6
+	var radius := 0.3
+	var box := FxMeshes.flame_tongue(height, radius, 0.3, 0.0).get_aabb()
+	# Assert : elle monte de 0 à `height` et garde de l'épaisseur sur les deux axes horizontaux (pas un panneau plat)
+	assert_float(box.position.y).is_equal_approx(0.0, 0.01)
+	assert_float(box.end.y).is_equal_approx(height, 0.01)
+	assert_float(box.size.x).is_greater(radius)
+	assert_float(box.size.z).is_greater(radius * 0.8)
+
+
+func test_trail_is_bounded_and_vanishes_when_its_parent_stops() -> void:
+	# Arrange
+	var FxTrail: GDScript = load("res://src/vfx/aaa/fx_trail.gd")
+	var host: Node3D = auto_free(Node3D.new())
+	add_child(host)
+	var trail := FxTrail.call("make", StandardMaterial3D.new(), 0.2, 40, 6.0) as MeshInstance3D
+	host.add_child(trail)
+	# Act : le parent file à 12 m/s pendant 20 images
+	for i in 20:
+		trail.call("sample", Vector3(0.0, 1.0, -0.2 * float(i)), 1.0 / 60.0)
+	trail.call("_rebuild")
+	# Assert : nombre de points plafonné, tube visible en mouvement
+	assert_int(int(trail.get("points"))).is_equal(FxTrail.get("MAX_POINTS"))
+	assert_int(trail.call("vertex_count")).is_equal(int(trail.get("points")) * (int(FxTrail.get("SIDES")) + 1))
+	assert_bool(trail.visible).is_true()
+	# Act : le parent s'arrête ; Assert : la traîne s'éteint d'elle-même
+	for i in 40:
+		trail.call("sample", Vector3(0.0, 1.0, -4.0), 1.0 / 60.0)
+	trail.call("_rebuild")
+	assert_bool(trail.visible).is_false()
