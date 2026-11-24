@@ -74,13 +74,23 @@ func test_burst_outside_the_tree_or_empty_is_refused() -> void:
 
 func test_every_hero_attack_sound_points_to_a_known_event() -> void:
 	var events: Dictionary = GameData.get_domain("audio").get("events", {})
-	for domain in ["hero_fantassin", "hero_severe", "hero_breche"]:
+	for domain in ["hero_fantassin", "hero_severe"]:
 		var sfx: Dictionary = GameData.get_domain(domain).get("sfx", {})
 		assert_bool(sfx.is_empty()).override_failure_message(domain).is_false()
 		for key: String in sfx:
 			if key.begins_with("_"):
 				continue
 			assert_bool(events.has(str(sfx[key]))).override_failure_message("son inconnu : %s %s -> %s" % [domain, key, sfx[key]]).is_true()
+
+
+## Brèche : ses sons sont fabriqués en synthèse, ce que R-A9 interdit : ils existent mais ne sont pas branchés.
+func test_breche_synthesised_sounds_are_not_wired_until_real_recordings_replace_them() -> void:
+	var data := GameData.get_domain("hero_breche")
+	assert_bool(data.has("sfx")).is_false()
+	var events: Dictionary = GameData.get_domain("audio").get("events", {})
+	for key: String in data.get("sfx_synthese_en_attente", {}):
+		if not key.begins_with("_"):
+			assert_bool(events.has(str(data["sfx_synthese_en_attente"][key]))).is_true()
 
 
 func test_frequent_attack_sounds_have_several_variants() -> void:

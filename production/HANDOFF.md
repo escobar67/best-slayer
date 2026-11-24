@@ -27,6 +27,26 @@
   `feedback-et-juice.md` § Brèche (R-A10 à R-A13). Tests `tests/unit/feedback/breche_aaa_fx_test.gd`. Une première
   version en pierre de taille (dalles, merlons, tours) a été écartée par Juan David et retirée.
   `production/lecons.md` condensé (détail des modèles 3D déplacé dans `production/lecons-modeles-3d.md`).
+- 2026-11-24 nuit (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-24-severe-sons-reels`) :
+  **sons de Sévère refaits une 3e fois, en prises de son réelles uniquement.** Juan David a refusé la version « feu
+  magique » (« on dirait des sons pour des jeux en pixels ») et demandé « des sfx de qualité, type réaliste, dark
+  fantasy » venant d'une banque en ligne. Cause du rendu « pixel » : les couches fabriquées (cloches en synthèse,
+  flamme accordée, scintillements d'interface). **Règle désormais écrite au GDD (`feedback-et-juice.md` R-A9) : aucun
+  son fabriqué pour un héros** — pas d'oscillateur, pas de note accordée, pas de bruit généré. Les 29 fichiers
+  `severe_*` sont remontés par `tools/audio/build_severe_sfx.py` (réécrit) à partir de **BigSoundBank** (Joseph
+  Sardin, **CC0**, enregistrements réels 48 kHz 24 bits, lus depuis le miroir
+  `github.com/mydevspace2/free-sfx-download`) et de l'**Oculus Audio Pack 01** (**CC BY 4.0**) : embrasement de gaz,
+  poudre-éclair, grand feu, allumette, âtre, verre et miroir brisés transposés vers le grave (obsidienne), gong et
+  cloche d'église très bas, cymbale à l'envers, tonnerre (Frappe céleste), chuchotements, tissu et drapeau (velours).
+  Traitements : découpe, transposition, filtres, réverbération de cour, limiteur doux (`plafond`, `fini`). Mêmes noms
+  de fichiers, mêmes événements, `audio.json` inchangé (niveaux ressentis égaux aux anciens), donc `data_version`
+  inchangée (**54**). Le « SFX Kit » de Wyzowl n'est plus utilisé. Ajouté au dépôt : `severe_charge_1.wav.import`,
+  oublié dans la PR #95. **Limite du cloud à connaître** : depuis l'atelier de Claude, seuls GitHub, npm et PyPI
+  répondent ; les sites de banques (Sonniss, itch.io, Freesound, BigSoundBank en direct…) sont injoignables, et le
+  dossier Téléchargements du PC (où sont les zips Sonniss GDC 2026 et « Free Cinematic SFX ») n'est pas accessible.
+  Pour qu'une session monte des sons à partir de ces banques : déposer les zips dans `design/audio/sources/` (dossier
+  déjà ignoré par Git). Non vérifié : je ne peux pas écouter ; contrôle au spectre (plus aucune raie tonale dominante,
+  graves ≤ 18 %, impacts à mi-crête en moins de 3 ms) et fichier d'écoute envoyé à Juan David.
 - 2026-11-24 soir (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-24-severe-sons-magiques`) :
   **sons de Sévère refaits en « feu magique »** (Juan David : « je trouve qu'il ne correspond pas trop au personnage »,
   puis, à ma question sur l'identité voulue : « feu mais plutôt magique »). Les 29 fichiers `severe_*` sont remontés par

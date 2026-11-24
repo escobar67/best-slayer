@@ -142,8 +142,8 @@
 		"skill_bonus_per_cast": 0.0,
 		"control_bonus": 0.0
 	},
-	"sfx": {
-		"_doc": "Sons d'attaque propres à Brèche (2026-11-24, événements de assets/data/audio.json, montés en synthèse par tools/audio/build_attack_sfx.py : la pierre et le chant de la Faille, aucun métal ni feu). swing = rempart lancé (coups 1 et 2), finisher = les deux remparts qui convergent, impact = rempart (ou Bélier) qui touche, quake = la pierre se soulève (convergence, attaque en dash), plunge = Chute du rempart, thrust = Poussée des remparts, guard = garde posée, skill_throw = Remparts impériaux lancés, dash = Bélier, ult_windup / ult_release = Citadelle. Une clé absente rend l'ancien son.",
+	"sfx_synthese_en_attente": {
+		"_doc": "NON BRANCHÉS (2026-11-24) : ces sons de Brèche sont fabriqués en synthèse (tools/audio/build_breche_sfx.py), ce que la règle R-A9 du GDD feedback-et-juice interdit (aucun son fabriqué pour un héros ; retour de Juan David sur Sévère : « on dirait des sons pour des jeux en pixels »). Les fichiers breche_*.wav et les événements de audio.json existent, mais la clé « sfx » est absente : Brèche garde ses sons d'avant (fallbacks du code). Pour les essayer : renommer cette clé en « sfx ». Prévu : les remonter à partir de prises de son réelles (BigSoundBank, Oculus Audio Pack).",
 		"swing": "breche_swing",
 		"finisher": "breche_finisher",
 		"impact": "breche_impact",
