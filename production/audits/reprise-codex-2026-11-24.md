@@ -4,7 +4,7 @@
 
 Le PC et `origin/main` pointaient sur `56d58ee` après `git fetch origin`. L’index et les fichiers suivis étaient propres. Les modèles Blender de travail, rendus, sons et journaux présents dans `.scratch/` ont été conservés.
 
-Le dernier travail intégré de Claude est la troisième passe des sons de Sévère (PR #96, commit `5777301`). Le remontage des 29 sons repose sur des prises réelles et le GDD en fait la règle pour les héros. Le rapport de Claude décrit une vérification au spectre. L’écoute en jeu reste à faire.
+Le dernier travail intégré de Claude est la troisième passe des sons de Sévère (PR #96, commit `5777301`). Le remontage des 29 sons repose sur des prises réelles et le GDD en fait la règle pour les héros. Le rapport de Claude décrit une vérification au spectre. Les 29 références d’`audio.json` correspondent aux 29 WAV lisibles, chacun avec un signal non nul et une crête sous le maximum numérique. L’écoute en jeu reste à faire.
 
 La suite de la priorité du 24 novembre est le kit d’attaques de Brèche, puis celui de Demain-9. La PR brouillon #94 contient la réservation de Brèche (`48519b4`). Son unique vérification GitHub est rouge et la branche n’a pas été fusionnée. L’intervention Codex se limite au Piqué de Demain-9, sur la PR #97.
 
@@ -27,6 +27,9 @@ La suite de la priorité du 24 novembre est le kit d’attaques de Brèche, puis
 - Le GDD nomme l’attaque aérienne de Demain-9 « Piqué ». `player.gd` la délègue à `hero_moves.gd`, où la touche déclenche un rebond. L’ancien appel à l’effet `dive_impact` dans le chemin générique de plongée ne couvrait pas ce parcours normal.
 - La refonte d’interface « Céleste + Faille » attend la validation du guide dans `design/ux/style-interface.md`. Le Radôme 12 attend l’essai du blocage avant sa phase 2. Ces deux chantiers ont des conditions différentes du chantier des attaques.
 - La commande Windows documentée tente de joindre un débogueur au port `0`, que Godot rejette. L’exécution locale de GdUnit4 fonctionne sans cette option.
+- Le test d’or du solo dispose seulement d’une référence Linux. Sous Windows il simule la partie et fait ses vérifications de base, puis saute la comparaison avec un instantané de référence.
+- Sur `main`, GdUnit4 a signalé quatre assertions en échec dans le test du verrou de profil (1 977 cas exécutés). Le test supposait le PID 1 vivant, ce qui est faux sur cette machine Windows. La PR #97 remplace cette hypothèse par un processus enfant que la suite termine après le test. Les 52 tests de profil passent sous Windows après correction.
+- Le contrôle GitHub Actions de la PR #97 s’est terminé sans exécuter d’étape. Son annotation de job indique une facturation en échec ou un plafond de dépenses à augmenter. Ce blocage se règle dans les paramètres de facturation du compte GitHub.
 - L’extraction automatique Graphify de `src/` a produit sept nœuds. La cartographie ci-dessus s’appuie sur les scènes, les scripts GDScript, les références de ressources et l’historique Git consultés directement.
 
 ## Suite du développement

@@ -10,6 +10,7 @@ const UUID_PATTERN := "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[
 
 var svc: Node
 var test_dir := ""
+var _lock_holder_pid := -1
 
 
 func before_test() -> void:
@@ -20,6 +21,9 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	if _lock_holder_pid > 0:
+		OS.kill(_lock_holder_pid)
+		_lock_holder_pid = -1
 	svc.call("release_lock")
 	for f in DirAccess.get_files_at(test_dir):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_dir.path_join(f)))
@@ -30,6 +34,17 @@ func _write_lock(pid: int) -> void:
 	var f := FileAccess.open(test_dir.path_join("profile.lock"), FileAccess.WRITE)
 	f.store_string(str(pid))
 	f.close()
+
+
+func _start_lock_holder() -> int:
+	if OS.get_name() == "Windows":
+		_lock_holder_pid = OS.create_process("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+			"Start-Sleep -Seconds 30"])
+	else:
+		_lock_holder_pid = OS.create_process("/bin/sleep", ["30"])
+	assert_int(_lock_holder_pid).is_greater(0)
+	assert_bool(ProfileScript.pid_alive(_lock_holder_pid)).is_true()
+	return _lock_holder_pid
 
 
 func test_new_profile_id_is_uuid_v4_text() -> void:  # CA-01
@@ -44,8 +59,7 @@ func test_uuid_v4_values_are_distinct() -> void:
 
 
 func test_lock_held_by_running_process_opens_read_only() -> void:
-	# Le PID 1 (init) tourne toujours sous Linux : il joue la « seconde instance » déjà ouverte.
-	_write_lock(1)
+	_write_lock(_start_lock_holder())
 	var notices: Array = []
 	svc.connect("load_notice", func(m: String) -> void: notices.append(m))
 	svc.call("load_profile")
@@ -64,9 +78,10 @@ func test_stale_lock_of_dead_process_is_taken_over() -> void:
 
 
 func test_old_lock_is_taken_over_even_if_its_process_number_exists() -> void:
-	# Audit 2026-11-15 : après un plantage, le numéro peut appartenir à un autre programme (PID 1 tourne toujours)
+	# Après un plantage, le numéro peut appartenir à un autre programme.
+	var pid := _start_lock_holder()
 	var f := FileAccess.open(test_dir.path_join("profile.lock"), FileAccess.WRITE)
-	f.store_string("1 %d" % int(Time.get_unix_time_from_system() - ProfileScript.LOCK_STALE - 60.0))
+	f.store_string("%d %d" % [pid, int(Time.get_unix_time_from_system() - ProfileScript.LOCK_STALE - 60.0)])
 	f.close()
 	svc.call("load_profile")
 	assert_bool(bool(svc.get("read_only"))).is_false()
@@ -97,8 +112,9 @@ func test_heartbeat_rewrites_own_lock_with_current_time() -> void:
 
 
 func test_recent_lock_with_time_of_a_running_process_stays_read_only() -> void:
+	var pid := _start_lock_holder()
 	var f := FileAccess.open(test_dir.path_join("profile.lock"), FileAccess.WRITE)
-	f.store_string("1 %d" % int(Time.get_unix_time_from_system()))
+	f.store_string("%d %d" % [pid, int(Time.get_unix_time_from_system())])
 	f.close()
 	svc.call("load_profile")
 	assert_bool(bool(svc.get("read_only"))).is_true()
