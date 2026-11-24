@@ -81,3 +81,13 @@ func test_classic_render_disables_all_new_hero_effects() -> void:
 	assert_bool(SevereFx.enabled(_root)).is_false()
 	assert_bool(BrecheFx.enabled(_root)).is_false()
 	assert_bool(DemainFx.enabled(_root)).is_false()
+
+
+func test_demain_dive_keeps_a_volumetric_impact_at_low_quality() -> void:
+	Settings.video["fx_quality"] = 0
+	DemainFx.dive_impact(_root, Vector3.ZERO, 3.0)
+	assert_int(_count("PrismMesh")).is_equal(17)
+	assert_int(_count("PlaneMesh")).is_equal(0)
+	await get_tree().create_timer(0.7).timeout
+	await get_tree().process_frame
+	assert_int(_root.get_child_count()).is_equal(0)

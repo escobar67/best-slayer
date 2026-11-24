@@ -11,6 +11,8 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-24 (Codex, PR #97) — Test du verrou de profil portable (`tests/unit/profile/profile_lock_and_config_test.gd`) : un processus enfant remplace l’hypothèse d’un PID 1 vivant, avec nettoyage en fin de test ; commits poussés, suite Godot 4.7.2 Windows : 1 986 cas, zéro échec, zéro erreur GdUnit4 ; la CI GitHub n’a pas démarré à cause de la facturation.
+- 2026-11-24 (Codex, PR #97) — Piqué de Demain-9 branché sur les éclats d’argent au rebond et à la réception (`hero_moves.gd`, `demain_fx.gd`), avec déformation de l’air au sol et variante qualité basse ; 140 tests ciblés verts, captures et audit dans `production/qa/evidence/demain-talon-plongeant-2026-11-24.jpg` et `production/audits/reprise-codex-2026-11-24.md` ; poursuivre le reste du kit après la coordination avec la PR #94.
 - 2026-11-24 nuit (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-24-severe-sons-reels`) :
   **sons de Sévère refaits une 3e fois, en prises de son réelles uniquement.** Juan David a refusé la version « feu
   magique » (« on dirait des sons pour des jeux en pixels ») et demandé « des sfx de qualité, type réaliste, dark

@@ -608,7 +608,10 @@ func _bounce(c: Dictionary) -> void:
 	diving = false
 	dive_bounces += 1
 	player.velocity = -dive_dir * float(c.get("bounce_back", 3.0)) + Vector3.UP * float(c.get("bounce_up", 8.5))
-	Fx.ring(player.get_parent(), player.global_position, 1.0, Color(accent, 0.9), 0.2)
+	if DemainFx.enabled(player):
+		DemainFx.dive_impact(player.get_parent(), player.global_position + dive_dir * 0.45, 1.0, false)
+	else:
+		Fx.ring(player.get_parent(), player.global_position, 1.0, Color(accent, 0.9), 0.2)
 	Audio.play("demain_coup", player.global_position)
 	player.call("_hit_stop", Feedback.ms("hit"))
 	player.call("add_shake", 0.3)
@@ -624,7 +627,10 @@ func dive_land() -> void:
 	player.set("_plunge_recover", int(c.get("miss_recover_ticks", 10)))
 	player.velocity.x = 0.0
 	player.velocity.z = 0.0
-	Fx.ring(player.get_parent(), player.global_position, 1.2, Color(accent, 0.6), 0.2)
+	if DemainFx.enabled(player):
+		DemainFx.dive_impact(player.get_parent(), player.global_position, 1.2)
+	else:
+		Fx.ring(player.get_parent(), player.global_position, 1.2, Color(accent, 0.6), 0.2)
 	player.emit_signal("special_attack", "dive_land")
 
 
