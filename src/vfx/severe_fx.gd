@@ -266,7 +266,10 @@ static func eruption(parent: Node, center: Vector3, radius: float, strength := 1
 	if parent == null or not parent.is_inside_tree():
 		return
 	var a: Dictionary = _a().get("eruption", {})
-	scorch(parent, center, radius * float(a.get("scorch_ratio", 0.85)), float(e.get("scorch_life_s", 1.8)))
+	var zone := scorch(parent, center, radius * float(a.get("scorch_ratio", 0.85)), float(e.get("scorch_life_s", 1.8)))
+	if zone != null:
+		# Sol roussi plus sombre en AAA : la lecture vient des flammes debout, pas d'une nappe dorée au sol
+		(zone.material_override as ShaderMaterial).set_shader_parameter("energy", float(a.get("scorch_energy", 1.4)))
 	# Colonne centrale tordue, avec brume de chaleur
 	tongue(parent, center, float(a.get("pillar_height", 2.4)) * strength, float(a.get("pillar_radius", 0.5)) * strength,
 		float(a.get("pillar_life_s", 0.7)), 1.9, Vector3.ZERO, true)
@@ -298,7 +301,11 @@ static func eruption(parent: Node, center: Vector3, radius: float, strength := 1
 static func seal_zone(parent: Node, center: Vector3, radius: float) -> MeshInstance3D:
 	var zone := scorch(parent, center, radius, 0.0, true)
 	if aaa():
-		var n := int(_a().get("seal", {}).get("rest_flames", 4))
+		var sk: Dictionary = _a().get("seal", {})
+		# Colonne à la pose : le sceau s'annonce au-dessus des ennemis, puis des flammes éparses le tiennent
+		tongue(parent, center, float(sk.get("cast_height", 2.4)), float(sk.get("cast_height", 2.4)) * 0.17, 0.6, 1.9,
+			Vector3.ZERO, true)
+		var n := int(sk.get("rest_flames", 4))
 		for i in n:
 			_count += 1
 			var ang := TAU * (float(i) + _h(_count, 0)) / float(n)
@@ -314,11 +321,12 @@ static func seal_zone(parent: Node, center: Vector3, radius: float) -> MeshInsta
 static func seal_pulse(parent: Node, zone: MeshInstance3D, center: Vector3, radius: float) -> void:
 	pulse_scorch(zone)
 	var s: Dictionary = cfg().get("seal", {})
+	var tall := float(_a().get("seal", {}).get("pulse_height_mult", 1.0)) if aaa() else 1.0
 	for i in int(s.get("pulse_flames", 4)):
 		_count += 1
 		var ang := TAU * _h(_count, 0)
 		var p := center + Vector3(cos(ang), 0.0, sin(ang)) * radius * sqrt(_h(_count, 1)) * 0.8
-		flame(parent, p, lerpf(0.9, 1.6, _h(_count, 2)), 0.5, 0.42)
+		flame(parent, p, lerpf(0.9, 1.6, _h(_count, 2)) * tall, 0.5 * tall, 0.42)
 	embers(parent, center + Vector3.UP * 0.2, int(s.get("pulse_embers", 16)), radius * 0.6, 0.9, 2.8)
 	if aaa():
 		FxBursts.emit(parent, FxBursts.SPARKS, center + Vector3.UP * 0.2, Vector3.UP, CORE.lerp(FIRE, 0.4), 8, 0.7)
@@ -504,8 +512,10 @@ static func crown_windup(parent: Node, center: Vector3, duration: float, facing 
 ## Ultime, front de la vague : une rangée de flammes à la distance `reach` dans l'éventail (appelée pendant l'avancée).
 ## En AAA, les flammes sont en volume, couchées vers l'avant par la vague, avec brume de chaleur, braises et suie.
 static func crown_front(parent: Node, origin: Vector3, dir: Vector3, reach: float, half_deg: float) -> void:
-	var n := int(cfg().get("ultimate", {}).get("front_flames", 5))
 	var k: Dictionary = _a().get("front", {})
+	var n := int(cfg().get("ultimate", {}).get("front_flames", 5))
+	if aaa():
+		n = int(k.get("count", n))
 	for i in n:
 		var t := (float(i) + 0.5) / float(n)
 		var d := dir.rotated(Vector3.UP, deg_to_rad(lerpf(-half_deg, half_deg, t)))
@@ -556,6 +566,19 @@ static func bolt_hit(parent: Node, pos: Vector3) -> void:
 ## Départ de l'Éventail d'éclats (coup chargé) : une langue de flamme couchée dans l'axe de chaque éclat, éclat
 ## lumineux, étincelles. « Peint » : l'appelant garde l'ancienne nova.
 static func fan_release(parent: Node, origin: Vector3, dirs: Array[Vector3], ratio: float) -> void:
+	if parent == null or not parent.is_inside_tree() or dirs.is_empty():
+		return
+	# Éventail de feu en volume qui s'ouvre devant elle sur toute l'ouverture des éclats (lisible près d'elle)
+	var k: Dictionary = _a().get("fan", {})
+	var mid := Vector3.ZERO
+	for d in dirs:
+		mid += d
+	mid = Vector3(mid.x, 0.0, mid.z).normalized()
+	var half := 0.0
+	for d in dirs:
+		half = maxf(half, rad_to_deg(mid.angle_to(Vector3(d.x, 0.0, d.z).normalized())))
+	fire_crescent(parent, origin - Vector3.UP * 0.2, mid, float(k.get("radius", 1.6)) * lerpf(0.8, 1.0, ratio),
+		maxf(half + 8.0, 20.0), 1.0, 0.0, k)
 	for d in dirs:
 		tongue(parent, origin - Vector3.UP * 0.35, lerpf(0.6, 0.9, ratio), 0.13, 0.28, 1.8, d * 1.1)
 	FxBursts.emit(parent, FxBursts.FLARE, origin, Vector3.UP, CORE, 1, 1.0, lerpf(1.4, 2.2, ratio))
@@ -577,6 +600,17 @@ static func bolt_visual(dir: Vector3) -> MeshInstance3D:
 		float(k.get("trail_full_speed", 10.0)))
 	trail.name = "Traine"
 	mi.add_child(trail)
+	# Petite lame de feu dressée face à la course (même langage que les croissants) : l'éclat se voit en vol
+	var blade := crescent_blade()
+	if blade != null:
+		blade.name = "LameEclat"
+		blade.top_level = false
+		blade.visible = true
+		mi.add_child(blade)
+		var bs := float(k.get("blade_scale", 0.45))
+		var size: Vector3 = mi.get_meta(&"comet_size", Vector3.ONE)
+		# Le parent est mis à l'échelle (comète) : on compense pour garder une lame ronde, dressée face à la course
+		blade.basis = Basis(Vector3.RIGHT * bs / size.x, Vector3.UP * bs / size.y, Vector3.BACK * bs / size.z)
 	return mi
 
 
