@@ -182,9 +182,24 @@ func _run() -> void:
 				await _shot()
 				await _frames(10)
 		"pieces":
-			# Diagnostic (2026-11-24) : chaque pièce AAA du héros jouée seule, à découvert, à 3 m devant lui (Sévère)
-			var fx: GDScript = load("res://src/vfx/severe_fx.gd")
+			# Diagnostic (2026-11-24) : chaque pièce AAA du héros jouée seule, à découvert, à 3 m devant lui
 			var at := _player.global_position + right * 2.5 + fwd * 1.5
+			if _hero == "breche":
+				var bfx: GDScript = load("res://src/vfx/breche_fx.gd")
+				bfx.call("quake", arena, at, 2.8, 0.19, 0.3)
+				await _burst(4, 2)
+				await _frames(20)
+				bfx.call("wall_line", arena, at - right * 2.0, right, 4.5, 0.25)
+				await _burst(4, 3)
+				await _frames(20)
+				bfx.call("citadel_rise", arena, at, 0.48)
+				await _burst(3, 3)
+				bfx.call("quake", arena, at, 6.0, 0.48, 1.0)
+				await _burst(3, 3)
+				print("LAB ", _n, " images")
+				quit()
+				return
+			var fx: GDScript = load("res://src/vfx/severe_fx.gd")
 			fx.call("split_burst", arena, at + Vector3.UP * 1.05, right)
 			await _burst(4, 2)
 			fx.call("comet", arena, null, at + Vector3.UP * 1.0 - right * 1.5, right, 3.0)

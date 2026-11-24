@@ -3,6 +3,7 @@ extends RefCounted
 ## - `crescent_volume` : croissant PLEIN à section en lentille. Il garde son épaisseur sous tous les angles : c'est ce
 ##   qui sort les entailles du « 2,5D » (un ruban plat disparaît quand on le voit par la tranche).
 ## - `ribbon` : croissant plat (traîne, distorsion), mêmes UV que le volume.
+## - `flame_tongue` (Sévère) et `ashlar` (pierre de taille de Brèche) : voir leur commentaire.
 ## UV.x : 0 = queue → 1 = tête (côté d'arrivée de la lame) ; UV.y : 0 = tranchant (extérieur) → 1 = dos (intérieur).
 ## Le croissant est dans le plan XZ, centré sur −Z ; `side` (+1 / −1) donne le sens du balayage.
 ## Présentation seulement (ADR-0005).
@@ -147,6 +148,84 @@ static func flame_tongue(height: float, radius: float, twist := 0.3, lean := 0.0
 				st.add_index(idx)
 	st.generate_normals()
 	return _store(key, st.commit())
+
+
+## Pierre de taille (2026-11-24, Brèche) : bloc à arêtes CHANFREINÉES, facettes plates (normales par face). Cube
+## unité, base à y = 0, sommet à y = 1, centré en X et Z : mis à l'échelle par nœud (dalle, merlon, tambour de pilier).
+## `chamfer` = largeur du chanfrein (part du côté). COLOR.r = 1 sur les chanfreins (les joints, qui s'allument sous
+## `fx_rampart_stone`), 0 sur les faces.
+## Exemple : `FxMeshes.ashlar()`
+static func ashlar(chamfer := 0.08) -> ArrayMesh:
+	var key := "a|%.3f" % chamfer
+	if _cache.has(key):
+		return _cache[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var e := 0.5 - chamfer
+	var lift := Vector3(0.0, 0.5, 0.0)
+	# Point d'une face (axe `a`, signe `sa`) à la position (u, v) sur les deux autres axes
+	var face_pt := func(a: int, sa: float, u: float, v: float) -> Vector3:
+		var p := Vector3.ZERO
+		p[a] = 0.5 * sa
+		p[(a + 1) % 3] = u
+		p[(a + 2) % 3] = v
+		return p + lift
+	for a in 3:
+		for sa: float in [-1.0, 1.0]:
+			var n := Vector3.ZERO
+			n[a] = sa
+			var q: Array = [face_pt.call(a, sa, -e, -e), face_pt.call(a, sa, e, -e), face_pt.call(a, sa, e, e),
+				face_pt.call(a, sa, -e, e)]
+			_emit(st, [[q[0], 0.0, Vector2.ZERO], [q[1], 0.0, Vector2.ZERO], [q[2], 0.0, Vector2.ZERO]], n)
+			_emit(st, [[q[0], 0.0, Vector2.ZERO], [q[2], 0.0, Vector2.ZERO], [q[3], 0.0, Vector2.ZERO]], n)
+	# Chanfreins des 12 arêtes : entre la face (a, sa) et la face (b, sb), le long du troisième axe c
+	for a in 3:
+		var b := (a + 1) % 3
+		var c := (a + 2) % 3
+		for sa: float in [-1.0, 1.0]:
+			for sb: float in [-1.0, 1.0]:
+				var n := Vector3.ZERO
+				n[a] = sa
+				n[b] = sb
+				n = n.normalized()
+				var pts: Array[Vector3] = []
+				for sc: float in [-1.0, 1.0]:
+					var p1 := Vector3.ZERO
+					p1[a] = 0.5 * sa
+					p1[b] = e * sb
+					p1[c] = e * sc
+					var p2 := Vector3.ZERO
+					p2[a] = e * sa
+					p2[b] = 0.5 * sb
+					p2[c] = e * sc
+					pts.append(p1 + lift)
+					pts.append(p2 + lift)
+				_emit(st, [[pts[0], 1.0, Vector2.ZERO], [pts[1], 1.0, Vector2.ZERO], [pts[3], 1.0, Vector2.ZERO]], n)
+				_emit(st, [[pts[0], 1.0, Vector2.ZERO], [pts[3], 1.0, Vector2.ZERO], [pts[2], 1.0, Vector2.ZERO]], n)
+	# Coins : un triangle par coin
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				var n := Vector3(sx, sy, sz).normalized()
+				_emit(st, [[Vector3(0.5 * sx, e * sy, e * sz) + lift, 1.0, Vector2.ZERO],
+					[Vector3(e * sx, 0.5 * sy, e * sz) + lift, 1.0, Vector2.ZERO],
+					[Vector3(e * sx, e * sy, 0.5 * sz) + lift, 1.0, Vector2.ZERO]], n)
+	return _store(key, st.commit())
+
+
+## Ajoute un triangle à normale plate `n` (tournée vers l'extérieur). Godot tient pour faces avant les triangles
+## parcourus dans le sens horaire vus de l'extérieur : l'ordre des sommets est corrigé ici.
+## `pts` : trois [position, COLOR.r, UV].
+static func _emit(st: SurfaceTool, pts: Array, n: Vector3) -> void:
+	var a: Vector3 = pts[0][0]
+	var b: Vector3 = pts[1][0]
+	var c: Vector3 = pts[2][0]
+	var order := [0, 2, 1] if (b - a).cross(c - a).dot(n) > 0.0 else [0, 1, 2]
+	for i: int in order:
+		st.set_normal(n)
+		st.set_color(Color(float(pts[i][1]), 0.0, 0.0, 1.0))
+		st.set_uv(pts[i][2])
+		st.add_vertex(pts[i][0])
 
 
 static func _store(key: String, mesh: ArrayMesh) -> ArrayMesh:

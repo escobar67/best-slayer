@@ -232,9 +232,7 @@ func _charge_feedback() -> void:
 				if full_now:
 					DemainFx.afterimage(player)
 			else:
-				BrecheFx.float_chips(player.get_parent(), player.global_position, 3 + int(maxf(ratio, 0.0) * 5.0), 1.0, 0.6)
-				if full_now:
-					BrecheFx.rift(player.get_parent(), player.global_position, 2.2, 0.9, 0.4)
+				BrecheFx.charge_pulse(player.get_parent(), player.global_position, ratio, full_now)
 		return
 	# Fantassin (effets refaits le 2026-11-22) : l'énergie est aspirée vers la lame, sans cercle au sol
 	if hero_id == "fantassin" and FantassinFx.enabled(player):
@@ -328,7 +326,7 @@ func _release_push(forward: Vector3, ratio: float) -> void:
 		Fx.impact(player.get_parent(), front, reach * 0.45, Color(accent, 0.9), 0.3)
 		Fx.ring(player.get_parent(), front, reach * 0.5, Color(accent, 0.8), 0.3)
 	player.call("add_shake", 0.35 + 0.35 * ratio)
-	Audio.play("breche_coup", origin)
+	Audio.play(str(player.call("_attack_sfx", "thrust", "breche_coup")), origin)
 	if hits > 0:
 		player.call("_hit_stop", Feedback.ms("heavy"))
 	player.set("_plunge_recover", int(c.get("recover_ticks", 12)))
@@ -380,6 +378,8 @@ func on_jump(was_attacking: bool, window_open: bool, was_on_floor: bool) -> bool
 			player.velocity.x = dir.x * leap
 			player.velocity.z = dir.z * leap
 			player.emit_signal("special_attack", "leap")
+			if BrecheFx.enabled(player) and BrecheFx.aaa():
+				BrecheFx.leap(player.get_parent(), player.global_position)
 		"severe":
 			_ember_rise(c)
 		_:

@@ -382,6 +382,93 @@
 				"breche_coup_3.wav"
 			]
 		},
+		"breche_swing": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"breche_swing_1.wav",
+				"breche_swing_2.wav",
+				"breche_swing_3.wav",
+				"breche_swing_4.wav"
+			]
+		},
+		"breche_impact": {
+			"volume_db": -4.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"breche_impact_1.wav",
+				"breche_impact_2.wav",
+				"breche_impact_3.wav",
+				"breche_impact_4.wav"
+			]
+		},
+		"breche_finisher": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"breche_finisher_1.wav",
+				"breche_finisher_2.wav",
+				"breche_finisher_3.wav"
+			]
+		},
+		"breche_quake": {
+			"volume_db": -3.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"breche_quake_1.wav",
+				"breche_quake_2.wav",
+				"breche_quake_3.wav"
+			]
+		},
+		"breche_thrust": {
+			"volume_db": -4.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"breche_thrust_1.wav",
+				"breche_thrust_2.wav"
+			]
+		},
+		"breche_guard": {
+			"volume_db": -4.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"breche_guard_1.wav",
+				"breche_guard_2.wav"
+			]
+		},
+		"breche_dash": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"breche_dash_1.wav",
+				"breche_dash_2.wav",
+				"breche_dash_3.wav"
+			]
+		},
+		"breche_ult_windup": {
+			"volume_db": -4.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"breche_ult_windup_1.wav"
+			]
+		},
+		"breche_ult_release": {
+			"volume_db": -2.0,
+			"bus": "Effets",
+			"priority": 1,
+			"files": [
+				"breche_ult_release_1.wav",
+				"breche_ult_release_2.wav"
+			]
+		},
 		"severe_braise": {
 			"volume_db": -10.2,
 			"bus": "Effets",

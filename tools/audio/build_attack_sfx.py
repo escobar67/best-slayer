@@ -12,6 +12,7 @@ github.com/facebookincubator/meta-open-sound (release oculus-audio-pack-v1.0.0, 
     python3 tools/audio/build_attack_sfx.py --bank ~/banques/oculus-wav.zip
     python3 tools/audio/build_attack_sfx.py --bank ~/banques/oculus-wav.zip --only fantassin_swing,crit
     python3 tools/audio/build_attack_sfx.py --only severe_swing,severe_impact     # Sévère : synthèse seule
+    python3 tools/audio/build_attack_sfx.py --only breche_swing,breche_quake      # Brèche : synthèse seule
 
 Sortie : assets/audio/sfx/<événement>_<n>.wav (mono 48 kHz 16 bits). Déterministe (graine fixe).
 Dépendances : numpy, scipy, soundfile.
@@ -386,6 +387,124 @@ def severe_ult_release(v):
     return finish(court(mix(*layers), 0.22, 1.1), -1.0, 0.25)
 
 
+# --- Brèche (2026-11-24) : la pierre et la Faille -------------------------------------------------------------------
+# Synthèse maison (la banque Oculus n'était toujours pas accessible depuis la session planifiée). Identité : poids de
+# la pierre (souffle grave d'un rempart lancé, choc de basalte, roche qui se fend et s'éboule) et chant de la Faille
+# (deux sons voisins qui battent et glissent vers le grave). Aucun métal (≠ Fantassin), aucun feu (≠ Sévère).
+
+def rift_tone(dur=0.5, f0=880.0, f1=330.0, beat=5.5, seed=0, rise=False):
+    """Chant de la Faille : trois partiels désaccordés qui battent et glissent (vers le grave, ou vers l'aigu si
+    `rise`), bruité, voilé. La signature violette de Brèche."""
+    r = np.random.default_rng(1500 + seed)
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    k = t / dur
+    f = (f1 + (f0 - f1) * k ** 0.7) if rise else (f1 + (f0 - f1) * np.exp(-k * 3.0))
+    x = np.zeros(n, dtype="float32")
+    for i, det in enumerate((1.0, 1.0 + beat / f0, 1.5 - beat / f0)):
+        ph = 2 * np.pi * np.cumsum(f * det) / SR + r.random() * 6.28
+        x += (np.sin(ph) / (1.0 + i * 0.8)).astype("float32")
+    air = bp(r.standard_normal(n).astype("float32"), 1500, 6000) * 0.12
+    env = (k ** 1.6) if rise else np.exp(-k * 2.2)
+    return fade(((x * 0.6 + air) * env).astype("float32"), 0.01, dur * 0.25)
+
+
+def grind(dur=0.4, lo=220.0, hi=1600.0, seed=0, rise=False):
+    """Pierre qui frotte et se soulève : grondement granuleux (bruit brun en bande + grains de roche)."""
+    r = np.random.default_rng(1700 + seed)
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    x = np.cumsum(r.standard_normal(n)).astype("float32")
+    x = bp(x - lp(x, 25), lo, hi)
+    x = x / (np.abs(x).max() + 1e-9)
+    grains = crackle(dur, 140, 40 + seed, decay=not rise)
+    grains = bp(grains, 900, 4000) if len(grains) == n else grains
+    env = (t / dur) ** 1.2 if rise else np.exp(-t / (dur * 0.45))
+    return fade(((x * 0.8 + grains[:n] * 0.5) * env).astype("float32"), 0.004, dur * 0.25)
+
+
+def stone_whoosh(dur=0.3, seed=0, lo=180.0, hi=950.0):
+    """Souffle d'un rempart lancé : air déplacé par une masse, plus grave et plus large que celui d'une lame."""
+    return flame_whoosh(dur, lo, hi, lo * 1.6, spin=0.0, seed=2000 + seed, early=0.6)
+
+
+def breche_swing(v):
+    """Rempart lancé (combo) : souffle grave de la masse qui part, petit chant de Faille qui la suit."""
+    return finish(mix((gain(stone_whoosh(0.3, v, [190, 210, 175, 200][v], [900, 1050, 850, 980][v]), 0), 0.0),
+                      (gain(rift_tone(0.32, [700, 760, 660, 720][v], 300, 6.0, v), -14), 0.03),
+                      (gain(snap(30 + v, 2600), -20), 0.0)), -2.0)
+
+
+def breche_impact(v):
+    """Rempart qui touche : claquement de basalte, choc sourd, grave court, éclats de pierre, chant qui retombe."""
+    return finish(mix((gain(snap(40 + v, [900, 1100, 800, 1000][v]), -5), 0.0),
+                      (gain(thud(0.18, 40 + v), 0), 0.0),
+                      (gain(crack(0.22, 50 + v), -6), 0.004),
+                      (gain(sub(120, 55, 0.16), -13), 0.0),
+                      (gain(rift_tone(0.3, 620, 260, 7.0, 10 + v), -13), 0.02)), -1.0, 0.06)
+
+
+def breche_finisher(v):
+    """Les deux remparts convergent (finisher) : deux souffles qui se rejoignent, le chant de la Faille monte."""
+    a = stone_whoosh(0.34, 60 + v, 170, 850)
+    b = stone_whoosh(0.34, 70 + v, 200, 1000)
+    return finish(mix((gain(a, -1), 0.0), (gain(b, -2), 0.04),
+                      (gain(rift_tone(0.36, 900, 420, 5.0, 20 + v, rise=True), -10), 0.0)), -1.5, 0.05)
+
+
+def breche_quake(v):
+    """Séisme de Faille (convergence, attaque en dash, chute) : la roche se fend, se soulève et retombe en éboulis."""
+    dry = mix((gain(snap(80 + v, 900), -6), 0.0), (gain(thud(0.3, 80 + v), 0), 0.0),
+              (gain(sub(130, 38, 0.5, 2.0), -14), 0.0), (gain(crack(0.45, 90 + v), -3), 0.01),
+              (gain(grind(0.6, 200, 1400, 10 + v), -7), 0.02),
+              (gain(crackle(0.8, 50, 300 + v), -14), 0.15),
+              (gain(rift_tone(0.7, 520, 180, 4.0, 30 + v), -12), 0.03))
+    return finish(court(dry, 0.18, 0.9), -1.0, 0.15)
+
+
+def breche_thrust(v):
+    """Poussée des remparts (coup chargé) : l'air est aspiré, puis la masse part et la pierre se soulève devant."""
+    suck = rev(stone_whoosh(0.26, 100 + v, 220, 1100))
+    t0 = len(suck) / SR - 0.02
+    dry = mix((gain(fade(suck, 0.08, 0.01), -7), 0.0), (gain(snap(110 + v, 1000), -6), t0),
+              (gain(thud(0.24, 110 + v), 0), t0), (gain(sub(140, 45, 0.3), -11), t0),
+              (gain(crack(0.4, 120 + v), -5), t0 + 0.04), (gain(grind(0.45, 220, 1500, 20 + v), -8), t0 + 0.03),
+              (gain(rift_tone(0.5, 700, 240, 5.0, 40 + v), -12), t0))
+    return finish(court(dry, 0.14, 0.7), -1.0, 0.1)
+
+
+def breche_guard(v):
+    """Garde : les blocs se dressent devant elle (grondement qui monte, choc net), voile de Faille."""
+    dry = mix((gain(grind(0.22, 240, 1600, 50 + v, rise=True), -2), 0.0), (gain(snap(140 + v, 1100), -8), 0.2),
+              (gain(thud(0.16, 140 + v), -2), 0.2), (gain(crack(0.2, 150 + v), -9), 0.21),
+              (gain(rift_tone(0.45, 500, 760, 6.5, 50 + v, rise=False), -11), 0.18))
+    return finish(court(dry, 0.1, 0.6), -1.5, 0.08)
+
+
+def breche_dash(v):
+    """Bélier (dash) : la masse fonce (souffle grave court), la pierre est arrachée sous ses pas."""
+    return finish(mix((gain(stone_whoosh(0.24, 160 + v, [220, 240, 200][v], [1200, 1300, 1100][v]), 0), 0.0),
+                      (gain(crack(0.18, 170 + v), -10), 0.0), (gain(snap(170 + v, 1500), -14), 0.0)), -2.5)
+
+
+def breche_ult_windup(_v):
+    """Citadelle de Faille, préparation : la Faille s'ouvre en chantant, la pierre se détache et gronde en montant."""
+    return finish(mix((gain(rift_tone(0.5, 260, 900, 4.0, 60, rise=True), -2), 0.0),
+                      (gain(grind(0.5, 200, 1300, 70, rise=True), -6), 0.0),
+                      (gain(shimmer(0.48, 1400, 6000, rise=True), -16), 0.0)), -3.0, 0.02)
+
+
+def breche_ult_release(v):
+    """Citadelle de Faille, déclenchement : la terre se soulève en vague, éboulis, grand chant de Faille."""
+    layers = [(gain(snap(200 + v, 800), -5), 0.0), (gain(thud(0.4, 200 + v), 0), 0.0),
+              (gain(sub(140, 30, 0.9, 2.4), -12), 0.0), (gain(crack(0.7, 210 + v), -3), 0.01),
+              (gain(rift_tone(1.1, 600, 150, 3.5, 70 + v), -8), 0.02)]
+    for i in range(4):   # la vague de pierre qui s'éloigne : grondements décalés
+        layers.append((gain(grind(0.5, 190 + i * 20, 1300 - i * 120, 80 + i + v * 5), -6 - i * 1.5), 0.05 + i * 0.1))
+    layers.append((gain(crackle(1.2, 45, 400 + v), -14), 0.2))
+    return finish(court(mix(*layers), 0.22, 1.1), -1.0, 0.25)
+
+
 RECIPES = {
     "fantassin_swing": (fantassin_swing, 4),
     "fantassin_spin": (fantassin_spin, 2),
@@ -406,9 +525,18 @@ RECIPES = {
     "severe_plunge": (severe_plunge, 2),
     "severe_ult_windup": (severe_ult_windup, 1),
     "severe_ult_release": (severe_ult_release, 2),
+    "breche_swing": (breche_swing, 4),
+    "breche_impact": (breche_impact, 4),
+    "breche_finisher": (breche_finisher, 3),
+    "breche_quake": (breche_quake, 3),
+    "breche_thrust": (breche_thrust, 2),
+    "breche_guard": (breche_guard, 2),
+    "breche_dash": (breche_dash, 3),
+    "breche_ult_windup": (breche_ult_windup, 1),
+    "breche_ult_release": (breche_ult_release, 2),
 }
 ## Recettes en synthèse seule : elles se montent sans --bank.
-SYNTH_ONLY = {k for k in RECIPES if k.startswith("severe_")}
+SYNTH_ONLY = {k for k in RECIPES if k.startswith(("severe_", "breche_"))}
 
 
 def main():

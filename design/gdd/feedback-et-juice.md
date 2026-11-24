@@ -289,6 +289,37 @@ Aucun métal, aucun cyan : rien ne doit rappeler le Fantassin.
 
 Réglages : `heroes/severe.json > vfx > style` et `vfx > aaa`, `sfx`.
 
+### Brèche (2026-11-24, Claude — direction donnée par Juan David en cours de session, à valider en jeu)
+
+Juan David : « j'aimerais bien que Brèche ait un kit plus noble et réserve tout l'aspect vraiment très Faille à un
+futur personnage », « il me fait vraiment penser à Galio dans LoL : une sorte de rempart pour un royaume, un vrai
+protecteur ». Langage : **la pierre de taille qui se lève à son commandement**. Rampe : frange améthyste sombre →
+lumière ivoire → blanc chaud. Marbre ivoire veiné de gris chaud (d'après la planche `wpn_breche_remparts_v2.png`).
+Le violet ne reste qu'en frange et en reflets de gemme ; pas d'or (récompenses), pas de bleu clair (trop proche du
+cyan du Fantassin). Les déchirures noires et les cristaux de la Faille sont réservés au futur héros de la Faille.
+
+- **R-A10. Pierre de taille en volume.** Toute pierre de Brèche est un bloc à arêtes chanfreinées
+  (`fx_meshes.gd > ashlar`, shader `fx_rampart_stone`), éclairé par la scène et ombré ; ses joints s'allument à la
+  levée puis s'éteignent, et la pierre se défait en fin de vie. Plafond de pierres vivantes (`max_stones`, moitié en
+  qualité d'effets basse).
+- **R-A11. Le sol se soulève en vague, pas en anneau.** Les ondes (convergence du finisher, attaque en dash, Chute
+  du rempart, Poussée, Citadelle, Bond du bélier) soulèvent une **grille de dalles** qui basculent vers l'extérieur,
+  du centre vers le bord, puis retombent à leur place. Au plus `max_tiles` dalles : sur une grande onde, les dalles
+  s'élargissent au lieu de se multiplier. Un merlon jaillit au centre.
+- **R-A12. Pièces du kit.** Coup de poing : lance de lumière en volume ; finisher : deux poings qui convergent.
+  Rempart lancé : traîne de lumière en tube + front de force en volume devant lui, reflet de gemme au départ.
+  Touche : éclat, étincelles ivoire, éclats de marbre, reflets améthyste — rien de plein devant la cible. Bélier
+  (dash) : front de lumière devant le buste, traîne sur le corps. Garde : créneau de merlons de marbre devant le voile
+  de lumière, qui tourne avec elle ; coup encaissé : joints qui se rallument ; parade parfaite : éclat et onde. Chute
+  du rempart : une ligne de merlons sort de terre l'un après l'autre. Poussée : front de force qui part jusqu'à la
+  portée, dalles soulevées dans l'éventail. Citadelle : quatre tours de marbre se lèvent autour d'elle pendant la
+  préparation et tiennent pendant la vague.
+- **R-A13. Sons.** Synthèse maison : souffle grave d'une masse, choc de basalte, roche qui se fend et s'éboule,
+  « chant de la Faille » discret (partiels désaccordés qui battent) ; aucun métal ni feu. `build_attack_sfx.py`,
+  recettes `breche_*`, contrôle au spectre par `check_attack_sfx.py`.
+
+Réglages : `heroes/breche.json > vfx > style` et `vfx > aaa`, `sfx`.
+
 ## Open Questions
 
 1. Faut-il un léger **ralenti** (pas un arrêt) au kill d'un boss et à la victoire ? (visuel local uniquement)
