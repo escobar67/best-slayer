@@ -1261,6 +1261,9 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-24 (Claude, branche `claude/2026-11-24-severe-finitions`) : **attaques AAA de Sévère, 2e tranche** — coup
+  chargé, sceau, éruption, vague de l'ultime, attaque en dash. Fichiers : `src/vfx/severe_fx.gd`, `heroes/severe.json > vfx`.
+  Ne pas reprendre ailleurs.
 - 2026-11-24 (Claude) : **arène « Le Radôme 12 »** — phase 1 (blocage) livrée, PR #88 ; **en attente du test de
   Juan David** (menu > « Radôme 12 (essai) ») avant la phase 2. Phase 2, à faire dans l'ordre : (1) **bloquant** :
   `SpawnPlacer.in_arena` / `clamp_to_arena` et `match_server.safe_point` savent une arène ronde (`arena_radius` =
