@@ -420,7 +420,7 @@ func ultimate(direction: Vector3) -> void:
 			if player._attack_sfx("ult_release") != "":
 				Audio.play(player._attack_sfx("ult_release"), player.global_position)
 			else:
-				Audio.play("breche_lance", player.global_position)
+				Audio.play("boss_slam", player.global_position)
 				Audio.play("breche_lance", player.global_position)
 			player.add_shake(1.0)
 		"severe":
