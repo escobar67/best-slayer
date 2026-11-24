@@ -122,3 +122,19 @@ func test_trail_is_bounded_and_vanishes_when_its_parent_stops() -> void:
 		trail.call("sample", Vector3(0.0, 1.0, -4.0), 1.0 / 60.0)
 	trail.call("_rebuild")
 	assert_bool(trail.visible).is_false()
+
+
+func test_trail_restarts_instead_of_stretching_across_a_teleport() -> void:
+	# Arrange : traîne en mouvement
+	var FxTrail: GDScript = load("res://src/vfx/aaa/fx_trail.gd")
+	var host: Node3D = auto_free(Node3D.new())
+	add_child(host)
+	var trail := FxTrail.call("make", StandardMaterial3D.new(), 0.2, 10, 6.0) as MeshInstance3D
+	host.add_child(trail)
+	for i in 10:
+		trail.call("sample", Vector3(0.0, 1.0, -0.2 * float(i)), 1.0 / 60.0)
+	# Act : le parent saute de 30 m (réapparition)
+	trail.call("sample", Vector3(30.0, 1.0, 0.0), 1.0 / 60.0)
+	trail.call("_rebuild")
+	# Assert : vitesse remise à zéro, aucun tube tiré entre les deux positions
+	assert_bool(trail.visible).is_false()

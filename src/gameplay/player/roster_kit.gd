@@ -423,7 +423,7 @@ func ultimate(direction: Vector3) -> void:
 		"severe":
 			_crown_scale = 1.0
 			crescents.release_ultimate(direction, ultimate_data, _floor_point(player.global_position))
-			Audio.play("severe_couronne", player.global_position)
+			Audio.play(player._attack_sfx("ult_release", "severe_couronne"), player.global_position)
 			if player.stat("couronne_echo_mult") > 0.0:
 				_crown_echo_in = float(ultimate_data.get("echo_wave_delay", 0.5))
 				_crown_echo_dir = direction
@@ -546,7 +546,7 @@ func _release_crown_echo() -> void:
 	var config := ultimate_data.duplicate()
 	config["distance"] = float(ultimate_data.get("distance", 6.0)) * float(ultimate_data.get("echo_wave_reach", 1.0))
 	crescents.release_cone(_crown_echo_dir, config, _floor_point(player.global_position))
-	Audio.play("severe_couronne", player.global_position)
+	Audio.play(player._attack_sfx("ult_release", "severe_couronne"), player.global_position)
 	player.add_shake(0.35)
 
 

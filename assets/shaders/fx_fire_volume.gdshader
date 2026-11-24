@@ -27,6 +27,8 @@ uniform float scroll = 1.4;
 uniform float seed = 0.0;
 // Pied fondu (0 pour une traîne dont la tête doit rester nette)
 uniform float base_fade = 1.0;
+// 1 : le chaud est du côté UV.x = 1 (lame en croissant : la tête brûle, la queue s'effiloche)
+uniform float flip_x = 0.0;
 
 varying float v_sil;
 
@@ -38,7 +40,7 @@ void fragment() {
 	float t = TIME * scroll + seed;
 	// Domaine tordu : la matière ondule en montant (langues qui lèchent), jamais une forme lisse
 	float warp = texture(noise_tex, vec2(UV.y * 0.5 + seed * 0.13 + 0.5, UV.x * 0.6 - t * 0.5)).r - 0.5;
-	float x = UV.x;
+	float x = mix(UV.x, 1.0 - UV.x, flip_x);
 	float y = UV.y + warp * 0.35;
 	// R = nuages ; B = filets étirés le long de l'axe X de la texture, posés ici dans le sens de la hauteur (UV.x)
 	float n1 = texture(noise_tex, vec2(y + seed * 0.37, x * 1.6 - t)).r;

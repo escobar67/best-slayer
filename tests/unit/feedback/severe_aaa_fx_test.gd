@@ -81,8 +81,8 @@ func test_crown_windup_floats_above_her_head() -> void:
 	# Assert : la couronne est un pivot au-dessus d'elle, avec une pointe par réglage
 	var k: Dictionary = GameData.get_domain("hero_severe")["vfx"]["aaa"]["crown"]
 	var pivot: Node3D = null
-	for c in _root.get_children():
-		if c is Node3D and c.get_child_count() == int(k["spikes"]):
+	for c in _root.find_children("*", "Node3D", true, false):
+		if c.get_child_count() == int(k["spikes"]):
 			pivot = c
 	assert_object(pivot).is_not_null()
 	assert_float(pivot.global_position.y).is_equal_approx(float(k["height"]), 0.01)
@@ -102,3 +102,16 @@ func test_painted_style_restores_the_flat_flames() -> void:
 	# Assert : panneau de flamme du 2026-11-22
 	assert_bool(SevereFx.aaa()).is_false()
 	assert_int(_meshes("QuadMesh")).is_equal(1)
+
+
+func test_flames_are_capped_to_keep_the_draw_budget() -> void:
+	# Arrange
+	var cap := int(GameData.get_domain("hero_severe")["vfx"]["aaa"].get("max_tongues", 64))
+	# Act : bien plus de flammes que le plafond, toutes vivantes en même temps
+	var made := 0
+	for i in cap + 20:
+		if SevereFx.tongue(_root, Vector3(i * 0.1, 0, 0), 1.0, 0.2, 5.0) != null:
+			made += 1
+	# Assert : le surplus est omis (budget ADR-0012), pas mis en file
+	assert_int(made).is_less_equal(cap)
+	assert_int(made).is_greater(0)

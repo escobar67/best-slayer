@@ -42,6 +42,9 @@ static var _ember_process: ParticleProcessMaterial
 static var _ember_mesh: QuadMesh
 static var _trail_process: ParticleProcessMaterial
 static var _trail_mat: ShaderMaterial
+static var _blade_mat: ShaderMaterial
+## Langues de flamme AAA vivantes (plafond `vfx > aaa > max_tongues`, divisé par deux en qualité d'effets basse)
+static var _tongues_alive := 0
 
 
 ## Rendu « peint » actif (options vidéo) : sinon le jeu garde les anciens effets, pour comparer.
@@ -260,6 +263,8 @@ static func eruption(parent: Node, center: Vector3, radius: float, strength := 1
 		smoke(parent, center, int(e.get("smoke", 5)), radius * 0.6, 1.2, 1.3)
 		HitImpact.flash_light(parent, center + Vector3.UP * 1.2, FIRE, float(e.get("light_energy", 3.5)) * strength, radius * 2.5, 0.3)
 		return
+	if parent == null or not parent.is_inside_tree():
+		return
 	var a: Dictionary = _a().get("eruption", {})
 	scorch(parent, center, radius * float(a.get("scorch_ratio", 0.85)), float(e.get("scorch_life_s", 1.8)))
 	# Colonne centrale tordue, avec brume de chaleur
@@ -298,7 +303,7 @@ static func seal_zone(parent: Node, center: Vector3, radius: float) -> MeshInsta
 			_count += 1
 			var ang := TAU * (float(i) + _h(_count, 0)) / float(n)
 			var p := center + Vector3(cos(ang), 0.0, sin(ang)) * radius * lerpf(0.35, 0.75, _h(_count, 1))
-			tongue(parent, p, lerpf(0.6, 0.95, _h(_count, 2)), 0.14, 0.7, 1.3)
+			tongue(parent, p, lerpf(1.1, 1.6, _h(_count, 2)), 0.22, 0.8, 1.5)
 	else:
 		flame_ring(parent, center, radius * 0.9, int(cfg().get("seal", {}).get("rim_flames", 7)), 0.7, 0.6, 0.1)
 	embers(parent, center + Vector3.UP * 0.1, 14, radius * 0.7, 1.0, 2.0)
@@ -332,12 +337,30 @@ static func split_burst(parent: Node, pos: Vector3, dir := Vector3.ZERO) -> void
 	if flat.length() < 0.01:
 		flat = Vector3.FORWARD
 	# Croissant de feu dressé (incliné vers le haut) : il dépasse des ennemis au milieu desquels les croissants se posent
-	fire_crescent(parent, pos - Vector3.UP * 0.15, flat.normalized(), float(k.get("radius", 1.2)),
+	fire_crescent(parent, pos + Vector3.UP * float(k.get("lift", 0.0)), flat.normalized(), float(k.get("radius", 1.2)),
 		float(k.get("half_deg", 55.0)), 1.0, float(k.get("tilt_deg", 12.0)), k)
 	tongue(parent, pos - Vector3.UP * 1.0, float(k.get("flame_height", 1.9)), float(k.get("flame_height", 1.9)) * 0.18, 0.45, 1.7,
 		flat.normalized() * 0.3)
-	FxBursts.emit(parent, FxBursts.FLARE, pos, Vector3.UP, CORE, 1, 1.0, float(k.get("flare_size", 1.8)))
+	FxBursts.emit(parent, FxBursts.FLARE, pos + Vector3.UP * float(k.get("lift", 0.0)), Vector3.UP, CORE, 1, 1.0,
+		float(k.get("flare_size", 1.8)))
 	FxShock.spawn(parent, pos - Vector3.UP * 1.0, float(k.get("shock_radius", 1.8)), 0.36, 0.7, SOOT)
+
+
+## Finisher, côté héroïne (AAA) : elle ouvre les bras, une flamme jaillit de chaque main vers l'extérieur avec un
+## éclat — le geste se lit près d'elle même quand les croissants s'écartent derrière un groupe d'ennemis.
+static func split_cast(parent: Node, body: Node3D) -> void:
+	if not aaa() or body == null or not body.is_inside_tree():
+		return
+	var k: Dictionary = _a().get("split_cast", {})
+	var right := body.global_basis.x.normalized()
+	var chest := body.global_position + Vector3.UP * float(k.get("height", 1.35))
+	for side: float in [-1.0, 1.0]:
+		var hand := chest + right * side * float(k.get("reach", 0.75))
+		tongue(parent, hand - Vector3.UP * 0.2, float(k.get("flame_height", 0.9)), 0.16, 0.32, 1.9,
+			right * side * 1.2 + Vector3.UP * 0.2)
+		FxBursts.emit(parent, FxBursts.EMBERS, hand, right * side + Vector3.UP * 0.3, FIRE.lerp(CORE, 0.3), 6, 1.6)
+	FxBursts.emit(parent, FxBursts.FLARE, chest, Vector3.UP, CORE, 1, 1.0, float(k.get("flare_size", 1.6)))
+	FxShock.spawn(parent, body.global_position, float(k.get("shock_radius", 2.0)), 0.35, 0.6, SOOT)
 
 
 ## Envol / pose (lévitation) : souffle de chaleur, quelques braises et une fumée légère. Pas d'anneau.
@@ -382,6 +405,8 @@ static func comet(parent: Node, body: Node3D, from: Vector3, dir: Vector3, lengt
 	if not aaa():
 		cast_flick(parent, from, dir, false)
 		return
+	if parent == null or not parent.is_inside_tree():
+		return
 	var k: Dictionary = _a().get("comet", {})
 	var flat := Vector3(dir.x, 0.0, dir.z).normalized()
 	_count += 1
@@ -419,7 +444,7 @@ static func crescent_hit(parent: Node, pos: Vector3, dir: Vector3, finisher: boo
 
 ## Ultime « Couronne ardente », préparation : en AAA, une vraie couronne de pointes de feu au-dessus de sa tête, qui
 ## tourne et grandit, braises aspirées, éclat ; « peint » : couronne de flammes au sol (2026-11-22).
-static func crown_windup(parent: Node, center: Vector3, duration: float) -> void:
+static func crown_windup(parent: Node, center: Vector3, duration: float, facing := Vector3.ZERO) -> void:
 	var u: Dictionary = cfg().get("ultimate", {})
 	if not aaa():
 		flame_ring(parent, center, float(u.get("crown_radius", 1.5)), int(u.get("crown_flames", 10)), 2.2, duration + 0.2, duration * 0.4)
@@ -429,26 +454,50 @@ static func crown_windup(parent: Node, center: Vector3, duration: float) -> void
 	if parent == null or not parent.is_inside_tree():
 		return
 	var k: Dictionary = _a().get("crown", {})
+	# Couronne penchée vers l'arrière (côté caméra) : vue de derrière, l'anneau de pointes se lit comme un cercle
+	var tilt_node := Node3D.new()
+	parent.add_child(tilt_node)
+	tilt_node.global_position = center + Vector3.UP * float(k.get("height", 2.3))
+	var back := -Vector3(facing.x, 0.0, facing.z).normalized() if facing.length() > 0.01 else Vector3.ZERO
+	var normal := (Vector3.UP + back * tan(deg_to_rad(float(k.get("tilt_deg", 30.0))))).normalized()
+	var bx := normal.cross(Vector3.FORWARD if absf(normal.dot(Vector3.FORWARD)) < 0.95 else Vector3.RIGHT).normalized()
+	tilt_node.global_basis = Basis(bx, normal, bx.cross(normal).normalized())
 	var pivot := Node3D.new()
-	parent.add_child(pivot)
-	pivot.global_position = center + Vector3.UP * float(k.get("height", 2.3))
+	tilt_node.add_child(pivot)
 	var n := int(k.get("spikes", 9))
 	var r := float(k.get("radius", 0.55))
 	var life := duration + float(k.get("linger_s", 0.35))
 	for i in n:
+		_count += 1
 		var ang := TAU * float(i) / float(n)
 		var d := Vector3(cos(ang), 0.0, sin(ang))
-		var h := float(k.get("spike_height", 0.75)) * (1.25 if i % 2 == 0 else 0.85)
-		var spike := tongue(pivot, pivot.global_position + d * r, h, h * 0.16, life, 2.2, d * 0.25)
+		# Hauteurs variées (la couronne n'est pas un peigne) : pointes hautes et basses en alternance irrégulière
+		var h := float(k.get("spike_height", 0.75)) * lerpf(0.7, 1.35, _h(_count, 7)) * (1.15 if i % 2 == 0 else 0.85)
+		var spike := tongue(pivot, pivot.global_position, h, h * 0.16, life, 2.2)
 		if spike != null:
-			spike.scale = Vector3(spike.scale.x, 0.01, spike.scale.z)
-			spike.create_tween().tween_property(spike, "scale:y", h, duration * 0.6).set_trans(Tween.TRANS_BACK) \
+			var up := (Vector3.UP + d * 0.25).normalized()
+			var sx := up.cross(Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.95 else Vector3.RIGHT).normalized()
+			spike.transform = Transform3D(Basis(sx * h * 0.16, up * 0.01, sx.cross(up).normalized() * h * 0.16), d * r)
+			spike.create_tween().tween_method(func(v: float) -> void:
+				if is_instance_valid(spike):
+					spike.transform.basis.y = up * v, 0.01, h, duration * 0.6).set_trans(Tween.TRANS_BACK) \
 				.set_ease(Tween.EASE_OUT)
 	var tw := pivot.create_tween()
 	tw.tween_property(pivot, "rotation:y", TAU * float(k.get("turns", 0.35)), life)
-	tw.tween_callback(pivot.queue_free)
+	tw.tween_callback(tilt_node.queue_free)
+	# Le bûcher : quelques langues montent autour d'elle en spirale, penchées vers elle (jamais un anneau régulier)
+	var pyre := int(k.get("pyre_flames", 4))
+	for i in pyre:
+		_count += 1
+		var ang := TAU * (float(i) + _h(_count, 0) * 0.5) / float(pyre)
+		var d := Vector3(cos(ang), 0.0, sin(ang))
+		var p := center + d * float(k.get("pyre_radius", 0.95)) * lerpf(0.85, 1.15, _h(_count, 1))
+		var h := float(k.get("pyre_height", 1.7)) * lerpf(0.8, 1.2, _h(_count, 2))
+		var delay := duration * 0.6 * float(i) / float(pyre)
+		parent.create_tween().tween_callback(func() -> void:
+			tongue(parent, p, h, h * 0.18, maxf(duration * 0.9, 0.3), 1.6, -d * 0.35, i == 0)).set_delay(delay)
 	FxBursts.emit(parent, FxBursts.EMBERS, center + Vector3.UP * 0.6, Vector3.UP, FIRE.lerp(CORE, 0.3), 20, 1.4, 1.0, 1.2)
-	FxBursts.emit(parent, FxBursts.FLARE, pivot.global_position, Vector3.UP, CORE, 1, 1.0, float(k.get("flare_size", 2.4)))
+	FxBursts.emit(parent, FxBursts.FLARE, tilt_node.global_position, Vector3.UP, CORE, 1, 1.0, float(k.get("flare_size", 2.4)))
 	HitImpact.flash_light(parent, center + Vector3.UP * 2.0, FIRE, 2.4, 6.0, duration + 0.1)
 
 
@@ -492,10 +541,16 @@ static func crown_release(parent: Node, origin: Vector3, dir: Vector3, half_deg:
 
 ## Touche d'une flammèche ou d'un tesson : petite flamme et braises sur la cible.
 static func bolt_hit(parent: Node, pos: Vector3) -> void:
-	flame(parent, pos - Vector3.UP * 0.5, 0.9, 0.5, 0.3)
-	embers(parent, pos, 6, 0.2, 0.6, 3.0)
-	if aaa():
-		FxBursts.emit(parent, FxBursts.SPARKS, pos, Vector3.UP, CORE.lerp(FIRE, 0.3), 5, 0.8)
+	if not aaa():
+		flame(parent, pos - Vector3.UP * 0.5, 0.9, 0.5, 0.3)
+		embers(parent, pos, 6, 0.2, 0.6, 3.0)
+		return
+	var k: Dictionary = _a().get("bolt_hit", {})
+	var h := float(k.get("height", 1.3))
+	tongue(parent, pos - Vector3.UP * 0.6, h, h * 0.2, float(k.get("life_s", 0.4)), 1.8)
+	embers(parent, pos, 8, 0.2, 0.6, 3.0)
+	FxBursts.emit(parent, FxBursts.SPARKS, pos, Vector3.UP, CORE.lerp(FIRE, 0.3), 6, 0.9)
+	FxBursts.emit(parent, FxBursts.FLARE, pos, Vector3.UP, CORE, 1, 1.0, float(k.get("flare_size", 1.2)))
 
 
 ## Départ de l'Éventail d'éclats (coup chargé) : une langue de flamme couchée dans l'axe de chaque éclat, éclat
@@ -560,8 +615,15 @@ static func tongue(parent: Node, pos: Vector3, height: float, radius: float, lif
 		lean := Vector3.ZERO, haze := false) -> MeshInstance3D:
 	if parent == null or not parent.is_inside_tree() or height <= 0.0:
 		return null
+	var cap := int(_a().get("max_tongues", 64))
+	if FxShock.quality(parent) < 1:
+		cap /= 2
+	if _tongues_alive >= cap:
+		return null   # budget ADR-0012 : au-delà du plafond, la flamme est omise
 	_count += 1
+	_tongues_alive += 1
 	var mi := MeshInstance3D.new()
+	mi.tree_exited.connect(func() -> void: _tongues_alive = maxi(_tongues_alive - 1, 0), CONNECT_ONE_SHOT)
 	mi.mesh = _tongue_mesh(_count % 3)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.extra_cull_margin = height
@@ -651,11 +713,39 @@ static func crescent_sheath() -> MeshInstance3D:
 	return mi
 
 
+## Lame de feu d'un croissant lancé (AAA) : croissant PLEIN de ~1,3 m qui tourne à plat autour de l'éclat, tête
+## jaune-blanc, queue orange qui s'effiloche — c'est elle qu'on voit partir et revenir depuis la caméra de jeu.
+## Nœud indépendant (`top_level`) : `severe_crescents.gd` le place sur l'éclat et le fait tourner. Null en « peint ».
+static func crescent_blade() -> MeshInstance3D:
+	if not aaa():
+		return null
+	var k: Dictionary = _a().get("blade", {})
+	var mi := MeshInstance3D.new()
+	mi.name = "LameFeu"
+	mi.top_level = true
+	mi.mesh = FxMeshes.crescent_volume(float(k.get("radius", 0.65)), float(k.get("half_deg", 75.0)),
+		float(k.get("width", 0.3)), float(k.get("thickness", 0.14)), 1.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _blade_mat == null:
+		_blade_mat = fire_material(float(k.get("energy", 2.0)))
+		_blade_mat.set_shader_parameter("persistent", 1.0)
+		_blade_mat.set_shader_parameter("base_fade", 0.0)
+		_blade_mat.set_shader_parameter("flip_x", 1.0)
+		_blade_mat.set_shader_parameter("scroll", 2.6)
+		_blade_mat.set_shader_parameter("core_color", Color(str(k.get("edge_color", "#FFF1B8"))))
+		_blade_mat.set_shader_parameter("core_energy", float(k.get("energy", 2.0)) * float(_a().get("energy_scale", 1.0)) \
+			* float(k.get("core_ratio", 2.4)))
+	mi.material_override = _blade_mat
+	mi.visible = false
+	return mi
+
+
 ## Traîne de feu temporaire sur `body` (dash, comète) : suit le corps `seconds` s puis se résorbe.
 static func attach_trail(body: Node3D, offset: Vector3, radius: float, seconds: float) -> void:
 	if body == null or not body.is_inside_tree():
 		return
-	var t := FxTrail.make(_shared_fire(), radius, 10, 8.0)
+	var t := FxTrail.make(_shared_fire(), radius, int(_a().get("body_trail_points", 10)),
+		float(_a().get("body_trail_full_speed", 8.0)))
 	t.set("offset", offset)
 	body.add_child(t)
 	t.create_tween().tween_callback(func() -> void: t.call("expire", 0.2)).set_delay(seconds)

@@ -1192,11 +1192,11 @@ func _process_attack(_delta: float) -> void:
 				_fire_rempart_combo()
 		elif hero_id == "severe":
 			if _attack_runner.active_index == 1:
-				_roster_kit.crescents.cast(_combo_step, _attack_dir)
+				var thrown: bool = _roster_kit.crescents.cast(_combo_step, _attack_dir)
 				# Attaques AAA (2026-11-24) : souffle du lancer et flamme au poing (le finisher a son propre son)
-				if _combo_step < 2 and _attack_sfx("swing") != "":
+				if thrown and _combo_step < 2 and _attack_sfx("swing") != "":
 					Audio.play(_attack_sfx("swing"), global_position)
-				if SevereFx.enabled(self) and SevereFx.aaa():
+				if thrown and SevereFx.enabled(self) and SevereFx.aaa():
 					SevereFx.cast_flick(get_parent(), global_position + Vector3.UP * 1.25 + _attack_dir * 0.3, _attack_dir,
 						_combo_step >= 2)
 		else:
@@ -2376,7 +2376,7 @@ func _show_sword_arc() -> void:
 						Fx.beam(get_parent(), origin + side * sign_side * 0.8, origin + _attack_dir * 2.0 + side * sign_side * 0.5, Color(accent, 0.9), 0.24)
 					Fx.ring(get_parent(), global_position + _attack_dir * 1.5, 1.5 if _is_finisher() else 0.85, Color(accent, 0.8))
 			"severe":
-				if SevereFx.enabled(self) and _special_kind == "dash":
+				if SevereFx.enabled(self) and SevereFx.aaa() and _special_kind == "dash":
 					# Attaque en dash : comète de feu sur la longueur de la ruée (vitesse × durée)
 					SevereFx.comet(get_parent(), self, origin + Vector3.UP * 0.1, _attack_dir,
 						float(_strike_cfg.get("strike_speed", 20.0)) * float(_strike_cfg.get("strike_ticks", 9)) \
@@ -2746,7 +2746,8 @@ func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 	_flash(Roster.COLORS[hero_id])
 	# Montée en charge : les fissures turquoise s'embrasent, colonne d'énergie autour du héros
 	if hero_id == "severe" and SevereFx.enabled(self):
-		SevereFx.crown_windup(get_parent(), global_position, float(u.get("windup", 0.3)))
+		SevereFx.crown_windup(get_parent(), global_position, float(u.get("windup", 0.3)),
+			Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y))
 	elif hero_id == "breche" and BrecheFx.enabled(self):
 		BrecheFx.citadel_windup(get_parent(), global_position, float(u.get("windup", 0.3)))
 	elif hero_id == "demain_9" and DemainFx.enabled(self):

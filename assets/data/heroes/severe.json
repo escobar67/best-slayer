@@ -256,20 +256,23 @@
     "style": "aaa",
     "aaa": {
       "_doc": "Attaques AAA de Sévère (2026-11-24, GDD feedback-et-juice § Attaques AAA, src/vfx/severe_fx.gd). style = \"aaa\" par défaut ; \"peint\" rend les effets du 2026-11-22 pour comparer. Flammes EN VOLUME (langues tordues, shader fx_fire_volume, rampe rouge sombre → orange → jaune pâle), traînes en tube (fx_trail.gd) sur les croissants, les éclats et le dash, croissant de feu en volume au finisher, comète à l'attaque en dash, éruption avec onde de choc à l'attaque aérienne et au sceau, couronne de pointes de feu au-dessus de sa tête à l'ultime. Aucun anneau ni éventail coloré au sol. Tailles en m, durées en s.",
-      "energy_scale": 0.7, "volume_scale": 1.0, "fire_opacity": 0.8, "tongue_width_ratio": 0.36, "core_ratio": 1.7, "trail_energy": 1.4, "trail_core_ratio": 1.3, "haze_distortion": 0.012, "ember_rise_strength": 0.6,
-      "eruption": { "scorch_ratio": 0.85, "pillar_height": 2.0, "pillar_radius": 0.4, "pillar_life_s": 0.7, "tongues": 7, "tongue_height": 1.0, "stagger_s": 0.05, "lean": 0.55, "tongue_life_s": 0.55, "shock_ratio": 1.3, "sparks": 18, "debris": 9, "flare_size": 3.2 },
-      "seal": { "rest_flames": 4 },
-      "split": { "radius": 1.3, "half_deg": 60.0, "tilt_deg": 20.0, "flame_height": 1.9, "width": 0.8, "thickness": 0.3, "life_s": 0.45, "sweep_part": 0.3, "energy": 2.2, "core_energy": 4.5, "trail_width": 0.9, "trail_energy": 1.5, "trail_opacity": 0.5, "distortion": 0.02, "sparks": 10, "embers": 8, "flare_size": 1.8, "shock_radius": 1.8, "light_energy": 1.6 },
+      "energy_scale": 0.7, "volume_scale": 1.0, "max_tongues": 64, "body_trail_points": 10, "body_trail_full_speed": 8.0, "fire_opacity": 0.8, "tongue_width_ratio": 0.36, "core_ratio": 1.7, "trail_energy": 1.4, "trail_core_ratio": 1.3, "haze_distortion": 0.012, "ember_rise_strength": 0.6,
+      "eruption": { "scorch_ratio": 0.85, "pillar_height": 2.6, "pillar_radius": 0.45, "pillar_life_s": 0.7, "tongues": 7, "tongue_height": 1.3, "stagger_s": 0.05, "lean": 0.55, "tongue_life_s": 0.55, "shock_ratio": 1.3, "sparks": 18, "debris": 9, "flare_size": 3.2 },
+      "seal": { "rest_flames": 6 },
+      "split": { "radius": 1.3, "half_deg": 60.0, "tilt_deg": 20.0, "flame_height": 2.6, "lift": 1.0, "width": 0.8, "thickness": 0.3, "life_s": 0.45, "sweep_part": 0.3, "energy": 2.2, "core_energy": 4.5, "trail_width": 0.9, "trail_energy": 1.5, "trail_opacity": 0.5, "distortion": 0.02, "sparks": 10, "embers": 8, "flare_size": 2.4, "shock_radius": 1.8, "light_energy": 1.6 },
+      "split_cast": { "height": 1.35, "reach": 0.75, "flame_height": 0.9, "flare_size": 1.6, "shock_radius": 2.0 },
       "dash": { "scorch_radius": 0.6, "flame_height": 0.9, "trail_height": 0.9, "trail_radius": 0.2, "trail_s": 0.3 },
       "flick": { "height": 0.7, "light_energy": 1.0 },
       "comet": { "length_ratio": 0.7, "width": 0.18, "thickness": 0.16, "sweep_part": 0.3, "life_s": 0.24, "energy": 1.5, "core_energy": 3.0, "trail_radius": 0.15, "trail_s": 0.35, "light_energy": 1.8 },
       "hit": { "height": 0.95, "embers": 6 },
-      "crown": { "height": 2.3, "spikes": 8, "radius": 0.42, "spike_height": 0.55, "linger_s": 0.35, "turns": 0.35, "flare_size": 2.4 },
+      "crown": { "height": 2.3, "spikes": 9, "radius": 0.62, "tilt_deg": 30.0, "spike_height": 0.6, "linger_s": 0.35, "turns": 0.35, "flare_size": 2.4, "pyre_flames": 4, "pyre_radius": 0.95, "pyre_height": 1.7 },
       "release": { "height": 0.9, "radius": 2.6, "tilt_deg": 8.0, "width": 0.7, "thickness": 0.3, "life_s": 0.45, "sweep_part": 0.35, "energy": 1.7, "core_energy": 3.6, "trail_width": 1.2, "trail_energy": 1.5, "trail_opacity": 0.5, "distortion": 0.025, "sparks": 12, "embers": 10, "shock_radius": 3.5, "flare_size": 3.0, "light_energy": 4.0 },
       "front": { "height": 0.9, "life_s": 0.5, "lean": 0.6 },
-      "bolt": { "radius": 0.12, "length": 0.45, "trail_radius": 0.09, "trail_points": 10, "trail_full_speed": 10.0 },
+      "bolt_hit": { "height": 1.3, "life_s": 0.4, "flare_size": 1.2 },
+      "bolt": { "radius": 0.2, "length": 0.8, "trail_radius": 0.16, "trail_points": 10, "trail_full_speed": 10.0 },
+      "blade": { "radius": 0.95, "half_deg": 75.0, "width": 0.36, "thickness": 0.16, "tilt_deg": 70.0, "energy": 2.0, "core_ratio": 2.4, "edge_color": "#FFF1B8", "spin": 14.0, "split_scale": 1.6 },
       "sheath": { "length": 0.72, "width": 0.16, "thickness": 0.1 },
-      "crescent_trail": { "radius": 0.12, "points": 9, "full_speed": 10.0 }
+      "crescent_trail": { "radius": 0.12, "points": 8, "full_speed": 10.0 }
     }
   }
 }

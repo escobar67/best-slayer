@@ -25,6 +25,8 @@ var radius := 0.2
 var full_speed := 7.0
 ## Décalage depuis le parent, dans le repère du monde (ex. hauteur de hanche pour un héros).
 var offset := Vector3.ZERO
+## Effilement de la queue (exposant : 0,8 = tube presque plein, 1,6 = queue en pointe).
+var taper := 1.5
 ## Faux : la traîne se replie (elle continue de suivre), par exemple quand l'objet tourne sur place.
 var active := true
 
@@ -37,6 +39,9 @@ var _fade := 1.0
 var _gate := 1.0
 var _arrays := []
 var _mesh := ArrayMesh.new()
+var _verts := PackedVector3Array()
+var _normals := PackedVector3Array()
+var _dirty := true
 
 
 ## Fabrique une traîne prête à être ajoutée sous le nœud à suivre.
@@ -50,6 +55,9 @@ static func make(material: Material, head_radius: float, point_count := 12, spee
 
 
 func _ready() -> void:
+	# Serveur sans affichage : rien à dessiner
+	if DisplayServer.get_name() == "headless":
+		set_process(false)
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -68,6 +76,8 @@ func _ready() -> void:
 			idx.append_array([a0, b0, b0 + 1, a0, b0 + 1, a0 + 1])
 	_arrays[Mesh.ARRAY_TEX_UV] = uvs
 	_arrays[Mesh.ARRAY_INDEX] = idx
+	_verts.resize(points * (SIDES + 1))
+	_normals.resize(_verts.size())
 
 
 ## Arrête de suivre le parent : la traîne se résorbe en `after` secondes puis se libère (elle quitte son parent
@@ -105,18 +115,27 @@ func _process(delta: float) -> void:
 		# La queue rattrape la tête : la traîne se résorbe vers son dernier point
 		if not _pts.is_empty():
 			sample(_pts[0], delta)
+			_dirty = true
 	_rebuild()
 
 
 ## Ajoute la position `head` (monde) au bout de `delta` secondes. Public pour les tests.
 func sample(head: Vector3, delta: float) -> void:
-	if _pts.is_empty():
+	# Saut de position (réapparition, correction réseau, orbite qui se recale) : on repart de zéro au lieu de tirer un
+	# tube à travers l'arène
+	var jump := maxf(1.5, full_speed * delta * 4.0)
+	if _pts.is_empty() or head.distance_to(_last) > jump:
+		_pts.clear()
 		for i in points:
 			_pts.append(head)
 		_last = head
+		_speed = 0.0
+		_dirty = true
+		return
 	if delta > 0.0:
 		var v := head.distance_to(_last) / delta
 		_speed = lerpf(_speed, v, clampf(delta * 18.0, 0.0, 1.0))
+	_dirty = _dirty or head != _last
 	_last = head
 	_timer += delta
 	if _timer >= step_s:
@@ -131,12 +150,11 @@ func _rebuild() -> void:
 	_gate = move_toward(_gate, 1.0 if active else 0.0, get_process_delta_time() * 8.0)
 	var width := clampf(_speed / maxf(full_speed, 0.01), 0.0, 1.0) * _fade * _gate
 	visible = width > 0.03
-	if not visible or _pts.size() < 2:
+	if not visible or _pts.size() < 2 or not _dirty:
 		return
-	var verts := PackedVector3Array()
-	var normals := PackedVector3Array()
-	verts.resize(points * (SIDES + 1))
-	normals.resize(verts.size())
+	_dirty = false
+	var verts := _verts
+	var normals := _normals
 	var up_ref := Vector3.UP
 	for i in points:
 		var prev := _pts[maxi(i - 1, 0)]
@@ -151,12 +169,14 @@ func _rebuild() -> void:
 		var up := side.cross(tangent).normalized()
 		var u := float(i) / float(points - 1)
 		# Tête arrondie, gros corps puis queue effilée
-		var r := radius * width * sqrt(clampf(u * 6.0 + 0.35, 0.0, 1.0)) * pow(1.0 - u, 0.8)
+		var r := radius * width * sqrt(clampf(u * 6.0 + 0.35, 0.0, 1.0)) * pow(1.0 - u, taper)
 		for k in SIDES + 1:
 			var phi := TAU * float(k) / SIDES
 			var n := side * cos(phi) + up * sin(phi)
 			verts[i * (SIDES + 1) + k] = _pts[i] + n * r
 			normals[i * (SIDES + 1) + k] = n
+	_verts = verts
+	_normals = normals
 	_arrays[Mesh.ARRAY_VERTEX] = verts
 	_arrays[Mesh.ARRAY_NORMAL] = normals
 	_mesh.clear_surfaces()

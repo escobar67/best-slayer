@@ -47,6 +47,11 @@ func _shot() -> void:
 	var img := root.get_viewport().get_texture().get_image()
 	var file := "lab-%s-%s-%02d-%s.jpg" % [_hero, _scenario, _n, _suffix]
 	img.save_jpg(ProjectSettings.globalize_path(OUT + file), 0.85)
+	# Coût de rendu de l'image (budget ADR-0012 : 2 000 appels de dessin)
+	print("DRAW %s %d appels  %d objets  %d primitives" % [file,
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
 
 
 ## `count` images, une toutes les `every` images de jeu.

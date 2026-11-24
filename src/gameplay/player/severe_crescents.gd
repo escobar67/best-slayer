@@ -99,6 +99,9 @@ func set_extra_fragments(extra: int) -> void:
 			if fire_trail != null:
 				fragment.mesh.add_child(fire_trail)
 				fragment.mesh.add_child(SevereFx.crescent_sheath())
+				var blade := SevereFx.crescent_blade()
+				if blade != null:
+					fragment.mesh.add_child(blade)
 			else:
 				fragment.mesh.add_child(SevereFx.ember_trail(fragment.mesh.scale.x))
 		_fragments.append(fragment)
@@ -165,12 +168,13 @@ func reserve(duration: float) -> void:
 
 ## Lance le prochain croissant (`step` 0 ou 1, son côté) vers `direction`, ou arme le finisher (2). Il s'ouvre
 ## de son côté, d'autant plus large que son rang est élevé.
-func cast(step: int, direction: Vector3) -> void:
+## Renvoie vrai si un croissant part ou si la séparation est armée (faux : rien ne se passe, pas d'effet à jouer).
+func cast(step: int, direction: Vector3) -> bool:
 	if step != next_step():
-		return
+		return false
 	if step == 2:
 		_split_pending = true
-		return
+		return true
 	var fragment := _next_to_throw()
 	var aim_origin := _player.global_position + Vector3.UP * 1.05
 	var reach := float(_attack["range"])
@@ -184,6 +188,7 @@ func cast(step: int, direction: Vector3) -> void:
 	fragment.hold = float(_attack["hold_time"])
 	fragment.hits.reset()
 	reserve(fragment.hold - 0.10)
+	return true
 
 
 ## Attaque aérienne : les croissants disponibles (en orbite) piquent vers `ground` en `duration` secondes,
@@ -212,10 +217,12 @@ func tick(delta: float) -> void:
 		# Pendant la charge de l'ultime, les croissants tournent vite sur place : leur traîne dessinerait un anneau
 		var fire_trail := fragment.mesh.get_node_or_null("TraineFeu")
 		if fire_trail != null:
-			fire_trail.set("active", fragment.phase != Phase.CHARGING)
+			# Seulement en vol : en orbite, posé ou en charge, la traîne se replie (R-A7)
+			fire_trail.set("active", not fragment.phase in [Phase.ORBIT, Phase.CHARGING, Phase.PARKED])
 		var sheath := fragment.mesh.get_node_or_null("GaineFeu") as Node3D
 		if sheath != null:
 			sheath.visible = fragment.phase != Phase.ORBIT
+		_spin_blade(fragment, delta)
 		if fragment.phase != Phase.ORBIT:
 			fragment.mesh.rotate_object_local(Vector3.FORWARD, delta * (4.0 if fragment.phase == Phase.PARKED else 11.0))
 		fragment.elapsed += delta
@@ -380,6 +387,8 @@ func _start_split() -> void:
 			SevereFx.split_burst(_player.get_parent(), start, lateral)
 		else:
 			Fx.ring(_player.get_parent(), start - Vector3.UP * 0.8, 1.1, Color(1.0, 0.34, 0.15, 0.9), 0.23)
+	if _aaa_look():
+		SevereFx.split_cast(_player.get_parent(), _body)
 	_on_split.call(center)
 
 
@@ -509,6 +518,34 @@ static func _pattern_point(pattern: Dictionary, angle: float) -> Vector3:
 		float(radius[1]) * sin(lobes * angle))
 	offset = offset.rotated(Vector3.RIGHT, deg_to_rad(float(pattern.get("tilt_deg", 0.0))))
 	return Vector3(0.0, height, 0.0) + offset
+
+
+## Lame de feu du croissant (AAA) : posée sur l'éclat, tourne à plat comme une scie ; visible en vol seulement,
+## plus grande pendant la séparation (finisher). Présentation seulement.
+func _spin_blade(fragment: Fragment, delta: float) -> void:
+	var blade := fragment.mesh.get_node_or_null("LameFeu") as Node3D
+	if blade == null:
+		return
+	var flying := fragment.phase in [Phase.OUTBOUND, Phase.SPLIT, Phase.SLAM, Phase.ULTIMATE, Phase.RETURNING]
+	blade.visible = flying
+	if not flying:
+		return
+	var k: Dictionary = SevereFx.cfg().get("aaa", {}).get("blade", {})
+	var grow := float(k.get("split_scale", 1.6)) if fragment.phase == Phase.SPLIT else 1.0
+	var size := lerpf(float(blade.get_meta(&"size", 1.0)), grow, minf(delta * 12.0, 1.0))
+	var angle := float(blade.get_meta(&"angle", 0.0)) - delta * float(k.get("spin", 14.0))
+	blade.set_meta(&"size", size)
+	blade.set_meta(&"angle", angle)
+	# La lame tourne dans un plan dressé, perpendiculaire à sa course : vue de derrière (caméra de jeu), on voit la
+	# scie de feu de face au lieu d'un trait d'un pixel (relecture DA du 2026-11-24)
+	var travel := fragment.end - fragment.start
+	travel.y = 0.0
+	var axis := travel.normalized() if travel.length() > 0.05 else -_body.global_basis.z
+	var tilt := deg_to_rad(float(k.get("tilt_deg", 70.0)))
+	var normal := (Vector3.UP * cos(tilt) + axis * sin(tilt)).normalized()
+	var x := normal.cross(Vector3.UP if absf(normal.y) < 0.95 else Vector3.RIGHT).normalized()
+	var frame := Basis(x, normal, x.cross(normal).normalized()) * Basis(Vector3.UP, angle)
+	blade.global_transform = Transform3D(frame.scaled(Vector3.ONE * size), fragment.mesh.global_position)
 
 
 ## Vrai quand les effets AAA de Sévère sont actifs (rendu « Peint » et `vfx > style` = "aaa").

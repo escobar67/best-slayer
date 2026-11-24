@@ -11,6 +11,25 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-24 (Claude, tâche planifiée, branche `claude/2026-11-24-attaques-severe`, PR #89) : **attaques AAA, étape 2 :
+  Sévère** (priorité de Juan David du 2026-11-24). Boîte à outils enrichie, réutilisable pour Brèche et Demain-9 :
+  `fx_meshes.gd > flame_tongue` (langue de flamme pleine et tordue), `src/vfx/aaa/fx_trail.gd` (traîne en tube qui suit
+  un objet, s'amincit quand il ralentit, repart de zéro après un saut de position), `src/vfx/aaa/fx_shock.gd` (onde de
+  choc commune ; le Fantassin garde la sienne), shaders `fx_fire_volume` (feu en volume, rampe rouge sombre → orange →
+  jaune pâle) et `fx_heat_haze` (brume de chaleur). **Sévère** (`severe_fx.gd`, `vfx > style` = "aaa", "peint" rend le
+  22 nov.) : flammes en volume partout, lame de feu qui tourne sur chaque croissant lancé + traîne en tube, flammes des
+  mains et croissant de feu au finisher, comète à l'attaque en dash, éclats en comètes au coup chargé, éruption (colonne,
+  langues, onde de choc, éclats) à l'attaque aérienne, à l'Envol de braise et à la détonation du sceau, couronne de
+  pointes de feu au-dessus de sa tête + bûcher à la préparation de l'ultime, front de flammes couchées ensuite ;
+  **éventail orange au sol de l'ultime et anneau de l'Envol de braise retirés**. Plafond de 64 flammes vivantes.
+  **Sons** : 18 fichiers `severe_*` en synthèse maison (banque Oculus inaccessible depuis la session), recettes dans
+  `tools/audio/build_attack_sfx.py`, contrôle `tools/audio/check_attack_sfx.py` ; branchés par `severe.json > sfx`
+  (lancer, touche, finisher, éventail, Frappe céleste, ultime). `data_version` 48 → **49**. Outils : `capture_fx_lab.gd`
+  (scénario `pieces`, coup chargé de chaque héros, appels de dessin par image), `capture_kit_fx.gd` (attaque en dash) ;
+  les deux ne rendent plus le héros invulnérable (il clignotait). Preuve :
+  `production/qa/evidence/attaques-aaa-severe-avant-apres-2026-11-24.jpg`. GDD `feedback-et-juice.md` § Sévère (R-A6 à
+  R-A9). **Non vérifié** : sons non écoutés ; rendu jugé en OpenGL logiciel. **Avis DA indépendant (3e passe) : pas encore au
+  niveau du Fantassin** (détail dans « Prochaine étape » et le rapport du 2026-11-24).
 - 2026-11-23 soir (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-23-attaques-aaa`, PR #86) :
   **attaques AAA, étape 1 : le Fantassin comme héros modèle** (demande de Juan David : « des attaques de qualité digne
   d'un jeu AAA. Plus de 2,5D », référence League of Legends ; il autorise à reprendre complètement les attaques).
@@ -1215,9 +1234,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-11-24 (Claude, tâche planifiée, branche `claude/2026-11-24-attaques-severe`) : **attaques AAA de Sévère** (priorité de
-  Juan David du 2026-11-24 : Sévère, puis Brèche, puis Demain-9, au niveau du Fantassin). Fichiers : `src/vfx/severe_fx.gd`,
-  `src/vfx/aaa/`, `assets/shaders/fx_*`, `heroes/severe.json > vfx / sfx`, `tools/audio/build_attack_sfx.py`. Ne pas reprendre ailleurs.
 - 2026-11-23 (Claude) : **style d'interface nouveau en attente de validation** par Juan David
   (`design/ux/style-interface.md`, statut brouillon). La tâche du matin ne restyle aucun autre écran tant que ce guide
   n'est pas marqué « validé par Juan David ».
@@ -1282,6 +1298,16 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-11-24 (Claude) — PRIORITÉ de Juan David : attaques AAA de Sévère, Brèche, Demain-9** (mêmes consignes que le
+  Fantassin, GDD `feedback-et-juice.md` § Attaques AAA), puis repasse à regard neuf sur les trois.
+  **Sévère : 1re tranche livrée (PR #89), pas encore au niveau du Fantassin** selon le relecteur DA indépendant
+  (3 passes) : combo, finisher, plongée des croissants et couronne de l'ultime au niveau « presque / oui ». À finir
+  AVANT Brèche : coup chargé (comètes invisibles en vol), sceau (fissures fines, flammes invisibles), éruption (lit comme
+  une nappe à hauteur de taille : flammes verticales de 1,5 m et plus), vague de l'ultime (bande basse cachée par la
+  cape), attaque en dash (dominée par les images rémanentes communes `dash_trail.gd`, à remplacer pour Sévère). Outils :
+  `capture_fx_lab.gd` scénario `pieces` (pièces à découvert), séries `-P` (rendu « peint ») contre `-A`.
+  Ensuite Brèche (violet de la Faille, pierre qui se soulève en volume) puis Demain-9. Banque Oculus à ajouter aux sons
+  de Sévère si elle redevient accessible.
 - **2026-11-23 matin (Claude) — rappel de la PRIORITÉ de Juan David : jeu lisible et digne d'un AAA, aucun nouveau
   système.** Chantier 1 livré (PR #78) ; suite : finir le chantier 1 (barres de vie à taille fixe à l'écran), puis
   chantier 2 « code couleur » (barre de PV sans or, tache rouge au sol, texte rouge des cartes, flash des ennemis),
