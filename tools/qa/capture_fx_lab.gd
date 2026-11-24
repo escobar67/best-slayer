@@ -4,7 +4,7 @@ extends SceneTree
 ## rapprochées, pour itérer vite sur un effet.
 ## Linux : xvfb-run -a -s "-screen 0 1280x720x24" <godot> --path . --rendering-driver opengl3 --resolution 1280x720 \
 ##   --fixed-fps 30 -s res://tools/qa/capture_fx_lab.gd -- <scénario> <suffixe> [héros]
-## Scénarios : combo, finisher, competence, charge, dash, ultime, plongeon.
+## Scénarios : combo, finisher, moulinet, competence, charge, dash, ultime, plongeon, gerbes.
 ## Sortie : production/qa/evidence/lab-<héros>-<scénario>-<n°>-<suffixe>.jpg (planche : tools/qa/planche.py).
 
 const OUT := "res://production/qa/evidence/"
@@ -16,7 +16,7 @@ const SCENES := {
 }
 ## [type, avant (m), côté (m)]
 const GROUP := [["faucheur", 2.4, -1.0], ["faucheur", 2.6, 1.1], ["tank", 4.2, 0.2], ["tireur", 6.5, -2.2],
-	["faucheur", 5.5, 2.6]]
+	["faucheur", 5.5, 2.6], ["faucheur", -0.6, -2.6]]
 
 var _scenario := "combo"
 var _suffix := "lab"
@@ -79,7 +79,7 @@ func _run() -> void:
 	if look != null:
 		look.call("apply_look")
 	_player = get_first_node_in_group("player") as Node3D
-	_player.set("_hurt_ticks", 1000000)
+	_player.set("hub_mode", true)   # invulnérable sans clignoter (les ticks de blessure font clignoter le modèle)
 	var cam := _player.get("camera") as Camera3D
 	var fwd := -cam.global_basis.z
 	fwd.y = 0.0
@@ -130,6 +130,15 @@ func _run() -> void:
 			(_player.get("_ult") as Object).call("set_charge", 1000.0)
 			await _tap(InputFrame.ULTIMATE)
 			await _burst(10, 3)
+		"moulinet":
+			# Clic, clic, pause, clic (rythme du test hero_advanced_combos_test.gd, à 2 ticks par image)
+			await _tap(InputFrame.ATTACK)
+			await _frames(8)
+			await _tap(InputFrame.ATTACK)
+			await _frames(22)
+			await _tap(InputFrame.ATTACK)
+			await _frames(3)
+			await _burst(8, 2)
 		"gerbes":
 			# Chaque type de gerbe seul, devant le héros (diagnostic de fx_bursts.gd)
 			var bursts: GDScript = load("res://src/vfx/aaa/fx_bursts.gd")
@@ -144,6 +153,8 @@ func _run() -> void:
 			await _tap(InputFrame.JUMP)
 			await _frames(9)
 			await _tap(InputFrame.ATTACK)
-			await _burst(8, 2)
+			await _burst(12, 1)
+			await _frames(4)
+			await _shot()
 	print("LAB ", _n, " images")
 	quit()
