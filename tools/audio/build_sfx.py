@@ -329,20 +329,7 @@ def r_breche_coup(i):
     return finish(mix((fist, 0), (snap, 0.0), (shard, 0.01)))
 
 
-def r_severe_braise(i):
-    return finish(court(at_peak(cut("fire_whoosh", 0.0, 1.9), 0.08), 0.12), fout=0.4)
-
-
-def r_severe_coup(i):
-    slice_ = gain(at_peak(cut("sword_slice_td", 0.0, 0.8), 0.02), -2)
-    ember = gain(hp(fade(at_peak(cut("fire_whoosh", 0.0, 1.2), 0.02)[: int(0.5 * SR)], 0.01, 0.2), 300), -6)
-    return finish(mix((pitch(slice_, [1, 0, 2][i]), 0), (ember, 0.0)), fout=0.15)
-
-
-def r_severe_couronne(i):
-    fire = cut("fire_whoosh", 0.0, 1.9)
-    boom = gain(cut("in_cavern", 0.0, 2.2), -3)
-    return finish(court(mix((boom, 0), (fire, 0.0)), 0.2), fout=0.7)
+# Sévère : ses sons sont montés par tools/audio/build_severe_sfx.py (« feu magique », 2026-11-24).
 
 
 def r_demain_dash(i):
@@ -371,7 +358,6 @@ RECIPES = {
     "card_pick": (r_card_pick, 1), "ultimate": (r_ultimate, 1), "boss_slam": (r_boss_slam, 1),
     "shield_block": (r_shield_block, 2), "reflect": (r_reflect, 1), "wave_start": (r_wave_start, 1),
     "breche_garde": (r_breche_garde, 1), "breche_lance": (r_breche_lance, 1), "breche_coup": (r_breche_coup, 3),
-    "severe_braise": (r_severe_braise, 1), "severe_coup": (r_severe_coup, 3), "severe_couronne": (r_severe_couronne, 1),
     "demain_dash": (r_demain_dash, 3), "demain_echo": (r_demain_echo, 1), "demain_coup": (r_demain_coup, 3),
 }
 

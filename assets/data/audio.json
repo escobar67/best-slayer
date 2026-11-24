@@ -23,7 +23,7 @@
 			]
 		},
 		"severe_impact": {
-			"volume_db": -3.0,
+			"volume_db": -4.0,
 			"bus": "Effets",
 			"priority": 3,
 			"files": [
@@ -62,7 +62,7 @@
 			]
 		},
 		"severe_ult_windup": {
-			"volume_db": -5.0,
+			"volume_db": -7.0,
 			"bus": "Effets",
 			"priority": 2,
 			"files": [
@@ -382,8 +382,16 @@
 				"breche_coup_3.wav"
 			]
 		},
+		"severe_charge": {
+			"volume_db": -9.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"severe_charge_1.wav"
+			]
+		},
 		"severe_braise": {
-			"volume_db": -10.2,
+			"volume_db": -12.0,
 			"bus": "Effets",
 			"priority": 2,
 			"files": [
@@ -391,7 +399,7 @@
 			]
 		},
 		"severe_couronne": {
-			"volume_db": -5.3,
+			"volume_db": -7.0,
 			"bus": "Effets",
 			"priority": 2,
 			"files": [
@@ -437,7 +445,7 @@
 			]
 		},
 		"severe_envol": {
-			"volume_db": -14.0,
+			"volume_db": -10.0,
 			"bus": "Effets",
 			"priority": 3,
 			"files": [
@@ -445,7 +453,7 @@
 			]
 		},
 		"severe_pose": {
-			"volume_db": -13.0,
+			"volume_db": -12.0,
 			"bus": "Effets",
 			"priority": 4,
 			"files": [
@@ -453,7 +461,7 @@
 			]
 		},
 		"severe_glisse": {
-			"volume_db": -11.5,
+			"volume_db": -10.5,
 			"bus": "Effets",
 			"priority": 3,
 			"files": [
@@ -461,7 +469,7 @@
 			]
 		},
 		"severe_outils": {
-			"volume_db": -11.0,
+			"volume_db": -9.0,
 			"bus": "Effets",
 			"priority": 2,
 			"files": [
