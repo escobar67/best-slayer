@@ -11,7 +11,6 @@ github.com/facebookincubator/meta-open-sound (release oculus-audio-pack-v1.0.0, 
 
     python3 tools/audio/build_attack_sfx.py --bank ~/banques/oculus-wav.zip
     python3 tools/audio/build_attack_sfx.py --bank ~/banques/oculus-wav.zip --only fantassin_swing,crit
-    python3 tools/audio/build_attack_sfx.py --only severe_swing,severe_impact     # Sévère : synthèse seule
 
 Sortie : assets/audio/sfx/<événement>_<n>.wav (mono 48 kHz 16 bits). Déterministe (graine fixe).
 Dépendances : numpy, scipy, soundfile.
@@ -315,75 +314,8 @@ def snap(seed=0, hz=2200.0):
     return hp(x.astype("float32"), hz)
 
 
-def severe_swing(v):
-    """Lancer d'un croissant : souffle de flamme qui tournoie et s'éloigne, crépitement dans son sillage."""
-    w = flame_whoosh(0.34, [300, 340, 260, 320][v], [1500, 1750, 1300, 1600][v], [500, 600, 450, 550][v],
-                     spin=[23.0, 27.0, 19.0, 25.0][v], seed=v, early=0.55)
-    return finish(mix((gain(w, 0), 0.0), (gain(crackle(0.3, 70, v), -15), 0.06),
-                      (gain(roar(0.3, 180, 900, 13, v), -8), 0.02)), -2.0)
-
-
-def severe_impact(v):
-    """Croissant qui touche : claquement de braise, bouffée de flamme sur la cible, grave court, crépitement."""
-    return finish(mix((gain(snap(v, [1500, 1900, 1300, 1700][v]), -7), 0.0),
-                      (gain(thud(0.16, v), 0), 0.0),
-                      (gain(fwoomp(0.26, v, 0.35), -2), 0.002),
-                      (gain(sub(135, 60, 0.14), -9), 0.0),
-                      (gain(crackle(0.32, 80, 10 + v), -15), 0.03)), -1.0, 0.06)
-
-
-def severe_finisher(v):
-    """Les croissants s'écartent : deux souffles de flamme qui partent de chaque côté, embrasement, grave, braises."""
-    a = flame_whoosh(0.42, 260, 1400, 450, spin=21.0, seed=20 + v)
-    b = flame_whoosh(0.42, 290, 1600, 500, spin=24.0, seed=30 + v)
-    dry = mix((gain(a, -1), 0.0), (gain(b, -2), 0.05), (gain(thud(0.2, 40 + v), -1), 0.08),
-              (gain(fwoomp(0.5, 40 + v, 0.4), -2), 0.08),
-              (gain(sub(120, 40, 0.4, 1.8), -9), 0.08), (gain(roar(0.6, 140, 800, 9, v), -6), 0.06),
-              (gain(crackle(0.7, 70, 50 + v), -13), 0.12))
-    return finish(court(dry, 0.14, 0.8), -1.0, 0.12)
-
-
-def severe_thrust(v):
-    """Éventail d'éclats (coup chargé) : le feu est aspiré, puis une volée de petites flammes part en éventail."""
-    suck = rev(flame_whoosh(0.28, 400, 1600, 600, seed=60 + v))
-    t0 = len(suck) / SR - 0.02
-    layers = [(gain(fade(suck, 0.08, 0.01), -8), 0.0), (gain(snap(70 + v, 1400), -8), t0),
-              (gain(thud(0.18, 70 + v), -2), t0), (gain(fwoomp(0.3, 70 + v, 0.5), -3), t0),
-              (gain(sub(150, 55, 0.18), -10), t0)]
-    for i in range(5):
-        w = flame_whoosh(0.2, 420 + i * 50, 1900 + i * 100, 800, seed=80 + i + v * 7)
-        layers.append((gain(w, -5 - i * 0.7), t0 + 0.01 + i * 0.022))
-    layers.append((gain(crackle(0.4, 90, 90 + v), -14), t0 + 0.05))
-    return finish(court(mix(*layers), 0.1, 0.6), -1.0, 0.1)
-
-
-def severe_plunge(v):
-    """Frappe céleste (attaque aérienne) : le sol entre en éruption. Embrasement profond, pierre fendue, braises."""
-    dry = mix((gain(snap(110 + v, 1200), -8), 0.0), (gain(thud(0.3, 110 + v), 0), 0.0),
-              (gain(fwoomp(0.7, 110 + v, 0.4), -1), 0.002),
-              (gain(sub(140, 34, 0.55, 2.2), -11), 0.0), (gain(roar(0.9, 120, 700, 7, 10 + v), -5), 0.02),
-              (gain(crack(0.4, 30 + v), -6), 0.02), (gain(crackle(1.0, 60, 120 + v), -12), 0.08))
-    return finish(court(dry, 0.2, 0.9), -1.0, 0.18)
-
-
-def severe_ult_windup(_v):
-    """Couronne ardente, préparation (0,3 s) : la couronne s'allume au-dessus d'elle, le feu monte en ronflant."""
-    rise = roar(0.36, 180, 1400, 15, 3)
-    rise = rise * (np.arange(len(rise)) / len(rise)) ** 1.5
-    return finish(mix((gain(rise.astype("float32"), -1), 0.0), (gain(shimmer(0.34, 1200, 5000, rise=True), -14), 0.0),
-                      (gain(crackle(0.36, 40, 140, decay=False), -15), 0.0),
-                      (gain(rev(flame_whoosh(0.3, 320, 1400, 500, seed=150)), -6), 0.05)), -3.0, 0.02)
-
-
-def severe_ult_release(v):
-    """Couronne ardente, déclenchement : la vague de feu déferle. Embrasement grave, rugissement, braises en pluie."""
-    layers = [(gain(sub(150, 30, 0.8, 2.4), -10), 0.0), (gain(fwoomp(0.8, 160 + v, 0.7), -1), 0.0),
-              (gain(roar(1.2, 110, 1000, 6, 20 + v), -3), 0.03)]
-    for i in range(4):   # la vague : souffles de flamme décalés qui s'éloignent
-        w = flame_whoosh(0.4, 260 + i * 30, 1300 - i * 80, 420, seed=170 + i + v * 5)
-        layers.append((gain(w, -4 - i * 1.2), 0.04 + i * 0.07))
-    layers.append((gain(crackle(1.3, 70, 180 + v), -11), 0.1))
-    return finish(court(mix(*layers), 0.22, 1.1), -1.0, 0.25)
+# Les sons de Sévère sont montés par tools/audio/build_severe_sfx.py (« feu magique », 2026-11-24), qui réutilise la
+# flamme, les braises et la banque de ce fichier.
 
 
 RECIPES = {
@@ -399,16 +331,9 @@ RECIPES = {
     "fantassin_ult_windup": (fantassin_ult_windup, 1),
     "fantassin_ult_release": (fantassin_ult_release, 2),
     "crit": (crit, 3),
-    "severe_swing": (severe_swing, 4),
-    "severe_impact": (severe_impact, 4),
-    "severe_finisher": (severe_finisher, 3),
-    "severe_thrust": (severe_thrust, 2),
-    "severe_plunge": (severe_plunge, 2),
-    "severe_ult_windup": (severe_ult_windup, 1),
-    "severe_ult_release": (severe_ult_release, 2),
 }
-## Recettes en synthèse seule : elles se montent sans --bank.
-SYNTH_ONLY = {k for k in RECIPES if k.startswith("severe_")}
+## Recettes en synthèse seule : elles se montent sans --bank (aucune pour l'instant).
+SYNTH_ONLY = set()
 
 
 def main():

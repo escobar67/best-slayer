@@ -11,6 +11,42 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-24 (Codex, PR #97) — Test du verrou de profil portable (`tests/unit/profile/profile_lock_and_config_test.gd`) : un processus enfant remplace l’hypothèse d’un PID 1 vivant, avec nettoyage en fin de test ; commits poussés, suite Godot 4.7.2 Windows : 1 986 cas, zéro échec, zéro erreur GdUnit4 ; la CI GitHub n’a pas démarré à cause de la facturation.
+- 2026-11-24 (Codex, PR #97) — Piqué de Demain-9 branché sur les éclats d’argent au rebond et à la réception (`hero_moves.gd`, `demain_fx.gd`), avec déformation de l’air au sol et variante qualité basse ; 140 tests ciblés verts, captures et audit dans `production/qa/evidence/demain-talon-plongeant-2026-11-24.jpg` et `production/audits/reprise-codex-2026-11-24.md` ; poursuivre le reste du kit après la coordination avec la PR #94.
+- 2026-11-24 nuit (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-24-severe-sons-reels`) :
+  **sons de Sévère refaits une 3e fois, en prises de son réelles uniquement.** Juan David a refusé la version « feu
+  magique » (« on dirait des sons pour des jeux en pixels ») et demandé « des sfx de qualité, type réaliste, dark
+  fantasy » venant d'une banque en ligne. Cause du rendu « pixel » : les couches fabriquées (cloches en synthèse,
+  flamme accordée, scintillements d'interface). **Règle désormais écrite au GDD (`feedback-et-juice.md` R-A9) : aucun
+  son fabriqué pour un héros** — pas d'oscillateur, pas de note accordée, pas de bruit généré. Les 29 fichiers
+  `severe_*` sont remontés par `tools/audio/build_severe_sfx.py` (réécrit) à partir de **BigSoundBank** (Joseph
+  Sardin, **CC0**, enregistrements réels 48 kHz 24 bits, lus depuis le miroir
+  `github.com/mydevspace2/free-sfx-download`) et de l'**Oculus Audio Pack 01** (**CC BY 4.0**) : embrasement de gaz,
+  poudre-éclair, grand feu, allumette, âtre, verre et miroir brisés transposés vers le grave (obsidienne), gong et
+  cloche d'église très bas, cymbale à l'envers, tonnerre (Frappe céleste), chuchotements, tissu et drapeau (velours).
+  Traitements : découpe, transposition, filtres, réverbération de cour, limiteur doux (`plafond`, `fini`). Mêmes noms
+  de fichiers, mêmes événements, `audio.json` inchangé (niveaux ressentis égaux aux anciens), donc `data_version`
+  inchangée (**54**). Le « SFX Kit » de Wyzowl n'est plus utilisé. Ajouté au dépôt : `severe_charge_1.wav.import`,
+  oublié dans la PR #95. **Limite du cloud à connaître** : depuis l'atelier de Claude, seuls GitHub, npm et PyPI
+  répondent ; les sites de banques (Sonniss, itch.io, Freesound, BigSoundBank en direct…) sont injoignables, et le
+  dossier Téléchargements du PC (où sont les zips Sonniss GDC 2026 et « Free Cinematic SFX ») n'est pas accessible.
+  Pour qu'une session monte des sons à partir de ces banques : déposer les zips dans `design/audio/sources/` (dossier
+  déjà ignoré par Git). Non vérifié : je ne peux pas écouter ; contrôle au spectre (plus aucune raie tonale dominante,
+  graves ≤ 18 %, impacts à mi-crête en moins de 3 ms) et fichier d'écoute envoyé à Juan David.
+- 2026-11-24 soir (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-24-severe-sons-magiques`) :
+  **sons de Sévère refaits en « feu magique »** (Juan David : « je trouve qu'il ne correspond pas trop au personnage »,
+  puis, à ma question sur l'identité voulue : « feu mais plutôt magique »). Les 29 fichiers `severe_*` sont remontés par
+  **`tools/audio/build_severe_sfx.py`** (nouveau) : flamme qui chante sur une note (résonateur en peigne), cloche de
+  verre accordée en ré mineur à chaque coup (accord ré-la sur les gros coups, arpège ré-la-ré sur la Couronne),
+  scintillements, aspirations, velours de la robe, verre brisé pour la séparation des croissants ; presque plus de
+  grave (`severe_braise` et `severe_couronne` étaient faits à 89 % de grave). Sources : « SFX Kit » de Wyzowl (**CC0**),
+  « Oculus Audio Pack 01 » (**CC BY 4.0**, crédit déjà dû pour le Fantassin), synthèse. Nouveau son `severe_charge`
+  (coup chargé prêt, `severe.json > combos > charge > full_sound`). Volumes ajustés dans `audio.json` (les sons vivent
+  dans le médium). Retirés : les recettes `severe_*` de `build_attack_sfx.py` (ses fonctions de flamme restent, elles
+  sont réutilisées), les trois recettes de Sévère de `build_sfx.py`, `tools/audio/gen_severe_sfx.py`. **Brèche et
+  Demain-9 : monter leurs sons dans un fichier à eux sur ce modèle**, avec une identité propre (GDD
+  `feedback-et-juice.md` R-A9). `data_version` **54**. Non vérifié : je ne peux pas écouter ; contrôle au spectre et
+  fichiers d'écoute avant/après envoyés à Juan David dans la conversation.
 - 2026-11-24 soir (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-24-fantassin-boomerang-dash`, PR #92) :
   **dernière tranche des attaques AAA du Fantassin : lame boomerang et dash.** Lame : elle vole inclinée
   (`vfx > boomerang > bank_deg`, pivot de présentation dans `boomerang.gd`), croissants d'énergie en volume qui tournent
