@@ -152,15 +152,15 @@
     "ticks": 10
   },
   "sfx": {
-    "_doc": "Sons d'attaque propres à Demain-9 (2026-11-25, revue AAA : événements de assets/data/audio.json montés à partir de prises réelles BigSoundBank par tools/audio/build_demain_sfx.py, aucune synthèse, GDD feedback-et-juice R-A9) : coup de pied vif, semelle, mécanisme d'horloge, échos. swing = coup de pied qui part (coups 1 et 2), finisher = 3e coup, impact = touche, thrust = coup chargé, plunge = Piqué et attaque sautée, dash = glissade, skill = départ de la compétence, skill_return = retour à l'ancre, echo = écho du coup chargé, ult_windup / ult_release = ultime. Une clé absente rend l'ancien son.",
+    "_doc": "Sons d'attaque propres à Demain-9 (refaits le 2026-11-25 au soir, retour de Juan David : plus aucune prise « jouet » ni « cartoon », le jeu avec le temps des anciens sons revient ; tools/audio/build_demain_sfx.py, GDD feedback-et-juice R-A9) : coup de pied vif, tics d'horloge, bégaiement du temps, bande qui ralentit ou accélère, échos. swing = coup de pied qui part (coups 1 et 2), finisher = 3e coup, impact = touche, thrust = coup chargé, plunge = Piqué et attaque sautée, dash = glissade dans le temps, skill = départ de la compétence (saut dans le temps), skill_return = retour à l'ancre (le temps se replie), echo = écho du coup chargé, ult_windup / ult_release = ultime. Une clé absente rend l'ancien son.",
     "swing": "demain_swing",
     "finisher": "demain_finisher",
     "impact": "demain_impact",
     "thrust": "demain_thrust",
     "plunge": "demain_plunge",
     "dash": "demain_dash",
-    "skill": "demain_dash",
-    "skill_return": "demain_echo",
+    "skill": "demain_saut",
+    "skill_return": "demain_retour",
     "echo": "demain_echo",
     "ult_windup": "demain_ult_windup",
     "ult_release": "demain_ult_release"

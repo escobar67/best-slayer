@@ -386,7 +386,7 @@ func _start_split() -> void:
 		if SevereFx.enabled(_player):
 			SevereFx.split_burst(_player.get_parent(), start, lateral)
 		else:
-			Fx.ring(_player.get_parent(), start - Vector3.UP * 0.8, 1.1, Color(1.0, 0.34, 0.15, 0.9), 0.23)
+			Fx.ground_hit(_player.get_parent(), start - Vector3.UP * 0.8, 1.1, Color(1.0, 0.34, 0.15, 0.9), 0.23)
 	if _aaa_look():
 		SevereFx.split_cast(_player.get_parent(), _body)
 	_on_split.call(center)
