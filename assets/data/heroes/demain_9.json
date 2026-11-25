@@ -4,7 +4,10 @@
   "name": "Demain-9",
   "role": "Assassine",
   "role_id": "assassin",
-  "selection": {"_doc": "Écran de lancement : prise en main affichée (1 accessible, 2 intermédiaire, 3 exigeante). Présentation seulement.", "difficulty": 3},
+  "selection": {
+    "_doc": "Écran de lancement : prise en main affichée (1 accessible, 2 intermédiaire, 3 exigeante). Présentation seulement.",
+    "difficulty": 3
+  },
   "stats": {
     "max_health": 76.0,
     "move_speed": 8.35,
@@ -127,7 +130,7 @@
       "recover_ticks": 8,
       "echo_delay_ticks": 24,
       "echo_damage_ratio": 0.6,
-      "full_sound": "demain_echo"
+      "full_sound": "demain_charge"
     },
     "pause_finisher": {
       "name": "Talon à retardement",
@@ -148,9 +151,90 @@
     "speed": 30.0,
     "ticks": 10
   },
+  "sfx": {
+    "_doc": "Sons d'attaque propres à Demain-9 (2026-11-25, revue AAA : événements de assets/data/audio.json montés à partir de prises réelles BigSoundBank par tools/audio/build_demain_sfx.py, aucune synthèse, GDD feedback-et-juice R-A9) : coup de pied vif, semelle, mécanisme d'horloge, échos. swing = coup de pied qui part (coups 1 et 2), finisher = 3e coup, impact = touche, thrust = coup chargé, plunge = Piqué et attaque sautée, dash = glissade, skill = départ de la compétence, skill_return = retour à l'ancre, echo = écho du coup chargé, ult_windup / ult_release = ultime. Une clé absente rend l'ancien son.",
+    "swing": "demain_swing",
+    "finisher": "demain_finisher",
+    "impact": "demain_impact",
+    "thrust": "demain_thrust",
+    "plunge": "demain_plunge",
+    "dash": "demain_dash",
+    "skill": "demain_dash",
+    "skill_return": "demain_echo",
+    "echo": "demain_echo",
+    "ult_windup": "demain_ult_windup",
+    "ult_release": "demain_ult_release"
+  },
   "vfx": {
     "_doc": "Effets de Demain-9 refaits le 2026-11-22 (src/vfx/demain_fx.gd) : le temps, en blanc argenté. Images rémanentes, lignes de vitesse, éclats de verre de temps suspendus puis brisés, aiguilles d'horloge sur les cibles marquées ; plus aucun anneau au sol. kick : reach (m), half_deg et tilt_deg par coup du combo, lines = lignes de vitesse, shards = éclats.",
-    "kick": { "reach": 1.9, "half_deg": [40.0, 55.0, 70.0], "tilt_deg": [-14.0, 18.0, 60.0], "lines": 4, "shards": 4 },
-    "echo_shards": 12
+    "kick": {
+      "reach": 1.9,
+      "half_deg": [
+        40.0,
+        55.0,
+        70.0
+      ],
+      "tilt_deg": [
+        -14.0,
+        18.0,
+        60.0
+      ],
+      "lines": 4,
+      "shards": 4
+    },
+    "echo_shards": 12,
+    "style": "aaa",
+    "aaa": {
+      "_doc": "Attaques AAA de Demain-9 (2026-11-25, revue des 4 héros, src/vfx/demain_fx.gd). style = \"aaa\" par défaut ; \"peint\" rend les effets du 2026-11-22. Lames de temps EN VOLUME (fx_meshes.crescent_volume, shader fx_energy_volume, rampe acier bleu nuit → argent → blanc) suivies de leurs échos (echo_gap_s, echo_step m en arrière, echo_fade par écho), lances fines en volume (fx_meshes.spear), traîne argentée en tube (fx_trail). Aucun anneau au sol. Tailles en m, durées en s.",
+      "volume_energy": 1.4,
+      "volume_core_energy": 2.2,
+      "distortion": 0.014,
+      "trail_energy": 1.3,
+      "echo_fade": 0.55,
+      "echo_step": 0.18,
+      "kick": {
+        "radius": 1.55,
+        "half_deg": 52.0,
+        "width": 0.3,
+        "thickness": 0.18,
+        "tilt_deg": [
+          -16.0,
+          20.0,
+          55.0
+        ],
+        "height": [
+          0.85,
+          1.05,
+          0.95
+        ],
+        "finisher_scale": 1.3,
+        "life_s": 0.2,
+        "echoes": 2,
+        "echo_gap_s": 0.07,
+        "shards": 4,
+        "light_energy": 1.3
+      },
+      "thrust": {
+        "length": 3.2,
+        "width": 0.3,
+        "height": 0.0,
+        "life_s": 0.24,
+        "echoes": 2,
+        "echo_gap_s": 0.06
+      },
+      "step": {
+        "trail_radius": 0.2,
+        "trail_points": 10,
+        "trail_full_speed": 9.0,
+        "trail_height": 1.0,
+        "trail_s": 0.28,
+        "lances": 3,
+        "lance_max": 3.0,
+        "lance_life_s": 0.2
+      },
+      "echo": {
+        "lances": 6
+      }
+    }
   }
 }
