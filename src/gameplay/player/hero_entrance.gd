@@ -114,6 +114,7 @@ func _fire_events(u: float) -> void:
 		_effect(str(ev.get("kind", "")))
 
 
+## Effets des temps forts (2026-11-25 : impacts au sol sans anneau ni fissures, Fx.ground_hit, GDD feedback-et-juice R-F6).
 func _effect(kind: String) -> void:
 	var parent := hero.get_parent()
 	if parent == null:
@@ -123,23 +124,23 @@ func _effect(kind: String) -> void:
 	var full: bool = bool(hero.get("is_local")) or not _cfg.get("lighten_allies", true)
 	match kind:
 		"slam":
-			Fx.ring(parent, pos, 3.2, Color(color, 0.9), 0.35)
+			Fx.ground_hit(parent, pos, 3.2, Color(color, 0.9), 0.35)
 			if full:
 				Fx.nova(parent, pos + Vector3.UP * 0.2, 2.6, color, 8)
 		"embers":
 			Fx.flame(parent, pos + Vector3.UP * 0.9, color, 0.5, 0.5)
 		"rift":
-			Fx.ring(parent, pos, 2.4, Color(color, 0.9), 0.5)
+			Fx.ground_hit(parent, pos, 2.4, Color(color, 0.9), 0.5)
 			if full:
 				Fx.pillar(parent, pos, color, 1.0, 5.0, 0.5)
 		"echo":
 			Fx.streak(parent, pos + Vector3.UP * 1.0, pos + Vector3.UP * 1.0 - _forward() * 5.0, color, 0.05, 0.25)
 		"rise":
-			Fx.ring(parent, pos, 3.0, Color(color, 0.9), 0.5)
+			Fx.ground_hit(parent, pos, 3.0, Color(color, 0.9), 0.5)
 			if full:
 				Fx.pillar(parent, pos, color, 1.2, 8.0, 0.6)
 		"fall":
-			Fx.ring(parent, pos, 1.8, Color(color, 0.6), 0.4)
+			Fx.ground_hit(parent, pos, 1.8, Color(color, 0.6), 0.4)
 
 
 func _forward() -> Vector3:

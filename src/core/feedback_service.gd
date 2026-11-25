@@ -190,8 +190,8 @@ func _slash(packet: RefCounted, target: Node3D) -> void:
 	Fx.streak(target.get_parent(), at - half, at + half, color, float(c.get("width", 0.07)) * crit, life * crit)
 
 
-## Mort d'un ennemi (visuels du combat 2026-11-15, P3) : gerbe d'étincelles vers le haut à la couleur du corps, éclat
-## au sol et anneau blanc bref. Avant, le corps se contentait de rétrécir. Réglages : feedback.json > death_burst.
+## Mort d'un ennemi (visuels du combat 2026-11-15, P3) : gerbe d'étincelles vers le haut à la couleur du corps et
+## impact au sol sans anneau (Fx.ground_hit). Avant, le corps se contentait de rétrécir. Réglages : feedback.json > death_burst.
 func _on_killed(victim: Object, _killer: Object) -> void:
 	var c: Dictionary = cfg.get("death_burst", {})
 	if c.is_empty() or not (victim is Node3D) or not (victim as Node3D).is_inside_tree():
@@ -214,8 +214,8 @@ func _on_killed(victim: Object, _killer: Object) -> void:
 	var mult := float(c.get("elite_mult", 1.6)) if elite else 1.0
 	ImpactSparks.spawn(parent, pos + Vector3(0.0, 0.9 * size, 0.0), Vector3.UP, tint,
 		roundi(float(c.get("sparks", 16)) * mult * scale), float(c.get("speed", 7.5)), life, float(c.get("spark_size", 1.3)))
-	Fx.impact(parent, pos, float(c.get("radius", 1.1)) * size * mult, tint, float(c.get("ground_s", 0.35)))
-	Fx.ring(parent, pos, float(c.get("ring", 1.6)) * size * mult, Color(1.0, 1.0, 1.0, 0.75), 0.25)
+	# Plus d'anneau blanc ni de fissures (2026-11-25, retour de Juan David) : onde d'air, poussière, lueur douce
+	Fx.ground_hit(parent, pos, float(c.get("ring", 1.6)) * size * mult, tint, float(c.get("ground_s", 0.35)))
 
 
 ## Étincelles d'impact (P4, coupées par le budget de lisibilité) : jaillissent du corps touché, dans le sens du coup.

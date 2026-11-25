@@ -14,8 +14,9 @@ static var _plane: PlaneMesh
 
 
 ## Lance une onde jusqu'à `radius` m en `life` s. Renvoie le nœud, ou null si la qualité d'effets est basse.
+## `dust` règle le liseré de poussière (valeur du shader, 0,08 par défaut depuis le 2026-11-25 ; < 0 garde le défaut, 0 = air seul).
 static func spawn(parent: Node, center: Vector3, radius: float, life := 0.45, strength := 1.0,
-		dust_color := Color(0.75, 0.78, 0.85)) -> MeshInstance3D:
+		dust_color := Color(0.75, 0.78, 0.85), dust := -1.0) -> MeshInstance3D:
 	if parent == null or not parent.is_inside_tree() or quality(parent) < 1:
 		return null
 	if _plane == null:
@@ -29,6 +30,8 @@ static func spawn(parent: Node, center: Vector3, radius: float, life := 0.45, st
 	mat.set_shader_parameter("noise_tex", NOISE_TEX)
 	mat.set_shader_parameter("distortion", 0.03 * strength)
 	mat.set_shader_parameter("dust_color", dust_color)
+	if dust >= 0.0:
+		mat.set_shader_parameter("dust", dust)
 	mi.material_override = mat
 	parent.add_child(mi)
 	mi.global_position = center + Vector3.UP * 0.06

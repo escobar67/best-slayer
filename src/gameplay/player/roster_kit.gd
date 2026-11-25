@@ -147,7 +147,7 @@ func store_impact(damage: float, soft := false) -> void:
 		if _guard_wall != null:
 			BrecheFx.guard_hit(_guard_wall, true)
 		else:
-			Fx.ring(player.get_parent(), player.global_position, 2.2, Color(1.0, 0.93, 0.7, 0.95), 0.3)
+			Fx.ground_hit(player.get_parent(), player.global_position, 2.2, Color(1.0, 0.93, 0.7, 0.95), 0.3)
 			Fx.nova(player.get_parent(), player.global_position, 2.0, Color(accent, 0.9), 6, 0.2)
 		player.add_shake(0.35)
 		player.combo_cue.emit("perfect_guard")
@@ -158,7 +158,7 @@ func store_impact(damage: float, soft := false) -> void:
 		if _guard_wall != null:
 			BrecheFx.guard_hit(_guard_wall, false)
 		else:
-			Fx.ring(player.get_parent(), player.global_position, 1.1, Color(accent, 0.9), 0.25)
+			Fx.ground_hit(player.get_parent(), player.global_position, 1.1, Color(accent, 0.9), 0.25)
 
 
 ## Fixe l'armure gagnée en garde (augment « Blindage réactif ») : un seul modificateur, remplacé à chaque gain.
@@ -192,7 +192,7 @@ func use_skill(direction: Vector3) -> void:
 				if _breche_new_fx():
 					_guard_open()
 				else:
-					Fx.ring(player.get_parent(), player.global_position, 1.55, Color(accent, 0.8))
+					Fx.ground_hit(player.get_parent(), player.global_position, 1.55, Color(accent, 0.8))
 				Audio.play(player._attack_sfx("guard", "breche_garde"), player.global_position)
 		"severe":
 			_zone = _ground_ahead(direction * float(skill_data.get("range", 4.7)))
@@ -287,7 +287,7 @@ func tick(delta: float) -> void:
 					if _demain_new_fx():
 						DemainFx.time_shards(player.get_parent(), player.global_position + Vector3.UP * 0.9, 10, 4.0, 0.3)
 					else:
-						Fx.ring(player.get_parent(), player.global_position, 1.2, Color(accent, 0.9), 0.25)
+						Fx.ground_hit(player.get_parent(), player.global_position, 1.2, Color(accent, 0.9), 0.25)
 
 
 ## Force de frappe d'un coup du kit (revue AAA du 2026-11-25) : arrêt sur image local (corps du héros, caméra et cible)
@@ -314,7 +314,7 @@ func on_melee_hit(target: Node3D, finisher: bool) -> void:
 		if _demain_new_fx():
 			DemainFx.clock_mark(player.get_parent(), target.global_position)
 		else:
-			Fx.ring(player.get_parent(), target.global_position, 0.8, Color(accent, 0.78), 0.3)
+			Fx.ground_hit(player.get_parent(), target.global_position, 0.8, Color(accent, 0.78), 0.3)
 
 
 ## Point d'impact de la Frappe céleste (attaque aérienne de Sévère), fixé au début de l'attaque.
@@ -362,11 +362,11 @@ func severe_plunge() -> int:
 	if _severe_new_fx():
 		SevereFx.eruption(player.get_parent(), center, radius)
 	else:
-		Fx.impact(player.get_parent(), center, radius * 0.8, ember, 0.42)
+		Fx.ground_hit(player.get_parent(), center, radius * 0.8, ember, 0.42)
 		Fx.nova(player.get_parent(), center, radius * 0.95, Color(1.0, 0.62, 0.25), 9, 0.24)
 		# Éclair qui relie ses mains à l'impact, devant elle (2026-11-14 : la frappe n'est plus sous ses pieds)
 		Fx.beam(player.get_parent(), player.global_position + Vector3.UP * 1.3, center + Vector3.UP * 0.2, Color(ember, 0.85), 0.3, 0.6)
-		Fx.ring(player.get_parent(), center, radius, Color(ember, 0.95), 0.4)
+		Fx.ground_hit(player.get_parent(), center, radius, Color(ember, 0.95), 0.4)
 	Audio.play(player._attack_sfx("plunge", "severe_onde"), center)
 	var hits := 0
 	for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
@@ -407,7 +407,7 @@ func on_dash_hit(target: Node3D) -> void:
 			_area(target.global_position, 1.4, 7.0, "braise_dash")
 		"demain_9":
 			_marks[target.get_instance_id()] = _clock + float(skill_data.get("mark_time", 3.0))
-			Fx.ring(player.get_parent(), target.global_position, 0.55, Color(accent, 0.85), 0.2)
+			Fx.ground_hit(player.get_parent(), target.global_position, 0.55, Color(accent, 0.85), 0.2)
 
 
 func ultimate(direction: Vector3) -> void:
@@ -432,7 +432,7 @@ func ultimate(direction: Vector3) -> void:
 				if _breche_new_fx():
 					_guard_open()
 				else:
-					Fx.ring(player.get_parent(), player.global_position, 1.55, Color(accent, 0.8))
+					Fx.ground_hit(player.get_parent(), player.global_position, 1.55, Color(accent, 0.8))
 			if player._attack_sfx("ult_release") != "":
 				Audio.play(player._attack_sfx("ult_release"), player.global_position)
 			else:
@@ -471,7 +471,7 @@ func _mark(enemy: Node3D) -> void:
 	if _demain_new_fx():
 		DemainFx.clock_mark(player.get_parent(), enemy.global_position)
 	else:
-		Fx.ring(player.get_parent(), enemy.global_position, 0.55, Color(accent, 0.85), 0.2)
+		Fx.ground_hit(player.get_parent(), enemy.global_position, 0.55, Color(accent, 0.85), 0.2)
 
 
 ## Augment « Premier pas » : l'aller marque les ennemis traversés ; niveau 2 (épique) leur inflige aussi
@@ -638,7 +638,7 @@ func _return_to_anchor() -> void:
 			if _demain_new_fx():
 				DemainFx.time_shards(player.get_parent(), finish + Vector3.UP * 0.9, 10, 4.0, 0.3)
 			else:
-				Fx.ring(player.get_parent(), finish, 1.0, Color(accent, 0.85), 0.25)
+				Fx.ground_hit(player.get_parent(), finish, 1.0, Color(accent, 0.85), 0.25)
 
 
 func _step(offset: Vector3) -> void:
@@ -687,7 +687,7 @@ func ram_segment(start: Vector3, end: Vector3, config: Dictionary) -> void:
 			if _breche_new_fx():
 				BrecheFx.ram_hit(player.get_parent(), _floor_point(enemy.global_position), end - start)
 			else:
-				Fx.ring(player.get_parent(), _floor_point(enemy.global_position), 1.0, Color(accent, 0.85), 0.18)
+				Fx.ground_hit(player.get_parent(), _floor_point(enemy.global_position), 1.0, Color(accent, 0.85), 0.18)
 			Audio.play(player._attack_sfx("impact", "breche_coup"), enemy.global_position)
 			player.add_shake(0.28)
 
@@ -889,7 +889,7 @@ func _floor_point(point: Vector3) -> Vector3:
 func _area(center: Vector3, radius: float, damage: float, tag: String) -> Array[Node3D]:
 	# Sévère (effets refaits le 2026-11-22) : plus d'anneau, chaque appelant joue son effet de braise
 	if not _severe_new_fx() and not _breche_new_fx() and not _demain_new_fx():
-		Fx.ring(player.get_parent(), center, radius, Color(accent, 0.85), 0.42)
+		Fx.ground_hit(player.get_parent(), center, radius, Color(accent, 0.85), 0.42)
 	elif _demain_new_fx():
 		DemainFx.echo(player.get_parent(), center, radius)
 	var touched: Array[Node3D] = []

@@ -520,6 +520,24 @@
 				"demain_dash_3.wav"
 			]
 		},
+		"demain_saut": {
+			"volume_db": -4.5,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"demain_saut_1.wav",
+				"demain_saut_2.wav"
+			]
+		},
+		"demain_retour": {
+			"volume_db": -3.5,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"demain_retour_1.wav",
+				"demain_retour_2.wav"
+			]
+		},
 		"demain_echo": {
 			"volume_db": -3.5,
 			"bus": "Effets",
