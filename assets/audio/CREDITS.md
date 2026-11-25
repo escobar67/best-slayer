@@ -27,3 +27,13 @@ Le code est prêt : il suffit de déposer le fichier et de remplir le nom d'év�
 | `music/<thème>.ogg` (piste unique) | repli si les 3 couches manquent | voir `music_model.gd` (`resolve_files`) |
 
 Ne jamais publier `music/_local/` (musique sous droits, ignorée par Git).
+
+## Sélection des héros (2026-11-25)
+
+Montés par `tools/audio/build_select_sfx.py` à partir de prises réelles CC0 (BigSoundBank de Joseph Sardin via le miroir `github.com/mydevspace2/free-sfx-download`, plus « bamboo stick weapon swooshes » de qubodup, OpenGameArt, CC0) : découpe, transposition, filtrage, superposition, carillon retourné, réverbération de pierre. Aucune source synthétique.
+
+| Fichier | Événement | Usage |
+|---|---|---|
+| `sfx/hero_hover_1..3.wav` | `hero_hover` | survol ou focus d'une carte de héros (solo et coop) : note de carillon éolien sur un souffle léger |
+| `sfx/skill_hover_1..2.wav` | `skill_hover` | survol d'un médaillon de compétence : attaque brève de petite cloche, plus aiguë et plus discrète |
+| `sfx/hero_lock_1.wav` | `hero_lock` | bouton « Choisir » : crescendo retourné, gong très bas, boum grave, peau de tom, traîne de carillon (≈ 3 s) |

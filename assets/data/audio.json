@@ -709,6 +709,36 @@
 				"card_pick_1.wav"
 			]
 		},
+		"hero_hover": {
+			"volume_db": -17.0,
+			"bus": "Interface",
+			"priority": 4,
+			"ui": true,
+			"files": [
+				"hero_hover_1.wav",
+				"hero_hover_2.wav",
+				"hero_hover_3.wav"
+			]
+		},
+		"skill_hover": {
+			"volume_db": -24.0,
+			"bus": "Interface",
+			"priority": 5,
+			"ui": true,
+			"files": [
+				"skill_hover_1.wav",
+				"skill_hover_2.wav"
+			]
+		},
+		"hero_lock": {
+			"volume_db": -9.0,
+			"bus": "Interface",
+			"priority": 2,
+			"ui": true,
+			"files": [
+				"hero_lock_1.wav"
+			]
+		},
 		"rarity_flash": {
 			"volume_db": -8.0,
 			"bus": "Interface",
