@@ -11,6 +11,23 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-25 (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-25-severe-feu`) :
+  **sons de Sévère refaits une 4e fois : le feu d'abord.** Retour de Juan David sur la PR #96 : « ça ne fait pas
+  assez feu, on est un peu à côté de la plaque » (verre brisé, gong, tonnerre et tissu y pesaient autant que le feu).
+  Les 29 `severe_*` sont remontés par `tools/audio/build_severe_sfx.py` (réécrit) à partir de **vraies prises de feu**
+  trouvées sur GitHub (copies d'enregistrements Freesound déposées par d'autres projets, licence vérifiée une à une) :
+  boules de feu qui passent (Julien Matthey, julianmateo_, LookIMadeAThing, EpicSoundEffects, qubodup), flammes qui
+  éclatent (magnuswaker, Za-Games, NearTheAtmoshphere, qubodup), déflagrations (ReadeOnly, Kreastricon62,
+  Electroviolence), lance-flammes (sergeeo), torche (DanielVega), braises (Sauron974, kingsrow), fond sombre (LilMati),
+  plus BigSoundBank. Liste exacte avec adresses figées et licences : **`tools/audio/severe_sources.json`** ;
+  téléchargement : **`tools/audio/fetch_severe_sources.py <dossier>`** (gère les fichiers Git LFS). Tout est CC0 sauf
+  « Fireball » de qubodup (**CC BY 4.0**, mention à ajouter au futur écran de crédits avec l'Oculus Audio Pack).
+  Technique : les prises de feu sont très graves (grondement sous 120 Hz) et sourdes ; on coupe le grondement, on
+  remonte la présence et on ajoute un grésillement (grand feu filtré) calé sur l'enveloppe de chaque flamme
+  (`presence`, `suivre`, `gresille`). Mêmes fichiers, mêmes événements, `audio.json` inchangé, `data_version`
+  inchangée. Écarté : les packs Epic Stock Media, Gregor Quendel et Ocular Sounds trouvés dans d'autres dépôts
+  (licences personnelles d'autres studios, pas les nôtres). Non vérifié : je ne peux pas écouter ; fichier d'écoute
+  envoyé à Juan David.
 - 2026-11-24 (Codex, PR #97) — Test du verrou de profil portable (`tests/unit/profile/profile_lock_and_config_test.gd`) : un processus enfant remplace l’hypothèse d’un PID 1 vivant, avec nettoyage en fin de test ; commits poussés, suite Godot 4.7.2 Windows : 1 986 cas, zéro échec, zéro erreur GdUnit4 ; la CI GitHub n’a pas démarré à cause de la facturation.
 - 2026-11-24 (Codex, PR #97) — Piqué de Demain-9 branché sur les éclats d’argent au rebond et à la réception (`hero_moves.gd`, `demain_fx.gd`), avec déformation de l’air au sol et variante qualité basse ; 140 tests ciblés verts, captures et audit dans `production/qa/evidence/demain-talon-plongeant-2026-11-24.jpg` et `production/audits/reprise-codex-2026-11-24.md` ; poursuivre le reste du kit après la coordination avec la PR #94.
 - 2026-11-24 nuit (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-24-severe-sons-reels`) :

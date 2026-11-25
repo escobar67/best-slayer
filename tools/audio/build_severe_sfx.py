@@ -1,34 +1,27 @@
-"""Monte TOUS les sons de Sévère à partir d'ENREGISTREMENTS RÉELS (2026-11-24, 3e version).
+"""Monte TOUS les sons de Sévère à partir de PRISES DE SON RÉELLES DE FEU (2026-11-25, 4e version).
 
-Historique : la 1re version (feu de forge en synthèse) « ne correspondait pas au personnage » ; la 2e (« feu
-magique » : cloches de verre et flamme accordée, en synthèse) a été refusée par Juan David — « on dirait des sons
-pour des jeux en pixels ». Demande : « des sfx de qualité, type réaliste, dark fantasy ».
+Historique : 1re version (feu de forge en synthèse) « ne correspond pas trop au personnage » ; 2e (cloches de verre
+et flamme accordée, en synthèse) « on dirait des sons pour des jeux en pixels » ; 3e (prises réelles, mais verre
+brisé, gong, tonnerre et tissu y tenaient autant de place que le feu) « ça ne fait pas assez feu, on est à côté de la
+plaque ». Cette version : **le feu d'abord**. Chaque son de Sévère est d'abord une boule de feu qui passe, une flamme
+qui éclate, une déflagration ou un brasier qui ronfle ; le côté sombre n'est plus qu'un fond grave sur les gros
+sorts, et le velours de la robe ne s'entend que sur ses déplacements.
 
-Règle de cette version : AUCUN son fabriqué. Pas d'oscillateur, pas de bruit généré, pas de note accordée. Chaque
-couche est une prise de son réelle, seulement découpée, transposée (comme un échantillonneur), filtrée, superposée
-et placée dans la réverbération de cour de pierre du jeu.
+Règle (GDD feedback-et-juice.md R-A9) : aucun son fabriqué. Chaque couche est un enregistrement réel, seulement
+découpé, transposé (comme un échantillonneur), filtré, superposé et placé dans la réverbération de cour du jeu.
 
-Palette de Sévère (prêtresse austère, velours, éclats d'obsidienne, feu de sortilège) :
-- le FEU : embrasement de gaz (le « woumf »), poudre-éclair, grand feu qui ronfle, allumette, crépitement d'âtre ;
-- l'OBSIDIENNE : verre et miroir brisés transposés vers le grave, lame qui vibre, couteau qui fend l'air ;
-- le SACRÉ SOMBRE : cloche d'église et gong transposés très bas, cymbale à l'envers (le sort qui aspire),
-  chuchotements, tonnerre pour la Frappe céleste ;
-- le VELOURS : tissu, drap et drapeau qui claque quand elle s'élève, glisse ou se pose.
+Sources : tools/audio/severe_sources.json (prises Freesound et BigSoundBank, CC0 sauf « Fireball » de qubodup en
+CC BY 4.0), téléchargées par tools/audio/fetch_severe_sources.py ; velours et drapeau : « Oculus Audio Pack 01 »
+(CC BY 4.0). Les fichiers bruts ne vont pas dans le dépôt, seul le résultat monté est versionné.
 
-Sources (les fichiers bruts ne vont pas dans le dépôt, seul le résultat monté est versionné) :
-- BigSoundBank de Joseph Sardin, CC0 / domaine public (bigsoundbank.com) — prises de son réelles, WAV 48 kHz 24 bits,
-  lues depuis le miroir github.com/mydevspace2/free-sfx-download (dossier `sounds/`, SOURCES.md liste chaque
-  original) ;
-- « Oculus Audio Pack 01 » d'Oculus VR, LLC, CC BY 4.0 (github.com/facebookincubator/meta-open-sound, release
-  oculus-audio-pack-v1.0.0, archive WAV) : tissu, drapeau, verre brisé, chuchotements, souffles d'air.
-
-    python3 tools/audio/build_severe_sfx.py --bank ~/banques/oculus-wav.zip --bsb ~/banques/free-sfx-download/sounds
-    python3 tools/audio/build_severe_sfx.py --bank … --bsb … --only severe_swing,severe_impact
+    python3 tools/audio/fetch_severe_sources.py ~/banques/severe
+    python3 tools/audio/build_severe_sfx.py --sources ~/banques/severe --bank ~/banques/oculus-wav.zip
+    python3 tools/audio/build_severe_sfx.py --sources … --bank … --only severe_swing,severe_impact
 
 Sortie : assets/audio/sfx/severe_*.wav (mono 48 kHz 16 bits), mêmes noms qu'avant. Déterministe.
 Dépendances : numpy, scipy, soundfile.
 """
-import argparse, io, os, sys, zipfile
+import argparse, glob, io, os, sys, zipfile
 import numpy as np
 import soundfile as sf
 from scipy import signal
@@ -38,19 +31,22 @@ from build_sfx import SR, OUT, fade, gain, norm, hp, lp, pitch, rev, mix, court,
 import build_attack_sfx as ba  # noqa: E402  (lecture de la banque Oculus)
 from build_attack_sfx import bank  # noqa: E402
 
-_bsb_dir = ""
-_bsb_cache = {}
+_src_dir = ""
+_src_cache = {}
 
 
-def bsb(rel):
-    """Une prise de BigSoundBank (chemin sous `sounds/`, sans extension), en mono 48 kHz."""
-    if rel not in _bsb_cache:
-        data, sr = sf.read(os.path.join(_bsb_dir, rel + ".wav"), dtype="float32", always_2d=True)
+def feu(key):
+    """Une prise de severe_sources.json (par sa clé), en mono 48 kHz."""
+    if key not in _src_cache:
+        path = glob.glob(os.path.join(_src_dir, key + ".*"))
+        if not path:
+            sys.exit("source manquante : %s (lancer tools/audio/fetch_severe_sources.py)" % key)
+        data, sr = sf.read(path[0], dtype="float32", always_2d=True)
         x = data.mean(axis=1)
         if sr != SR:
             x = signal.resample_poly(x, SR, sr).astype("float32")
-        _bsb_cache[rel] = x
-    return _bsb_cache[rel].copy()
+        _src_cache[key] = x
+    return _src_cache[key].copy()
 
 
 def part(x, start, dur, fin=0.004, fout=0.05):
@@ -102,89 +98,118 @@ def env(x, rise, power=2.0, fall=1.6):
     return x * e
 
 
-# --- Les matières de Sévère (toutes des prises réelles) ---------------------------------------------------------
 
-def woumf(st=0.0, dur=0.42, pre=None):
-    """Embrasement : du gaz qui prend feu (le corps du feu de Sévère). `st` transpose, `pre` avance l'attaque."""
-    x = hp(pitch(part(bsb("booms-explosions/fire-ignition-whoomp"), 0.0, dur * 2 ** (st / 12), 0.004, 0.12), st), 95)
-    return level(x if pre is None else fade(at_peak(x, pre), 0.003, 0.12))
+# --- Les matières de Sévère : du feu enregistré --------------------------------------------------------------------
 
-
-def souffle(start, dur, rise, st=0.0, lo=500.0, hi=9000.0):
-    """Passage de flamme : un extrait du grand feu qui ronfle, qui enfle puis retombe."""
-    x = pitch(part(bsb("nature-weather/big-fire-burning"), start, dur * 2 ** (st / 12), 0.004, 0.01), st)
-    return plafond(level(env(lp(hp(x, lo), hi), rise)))
+def presence(x, hz=1800.0, db=6.0):
+    """Remonte le haut du spectre (étagère) : une flamme enregistrée de près est sourde, son grésillement se perd."""
+    return (x + (10 ** (db / 20) - 1) * hp(x, hz, 2)).astype("float32")
 
 
-def poudre(st=0.0, dur=0.34):
-    """Bouffée de poudre-éclair : la braise qui éclate contre la cible."""
-    x = pitch(part(bsb("booms-explosions/flash-powder-poof"), 0.0, (dur + 0.06) * 2 ** (st / 12), 0.001, 0.14), st)
-    return level(fade(at_peak(hp(x, 110), 0.004), 0.001, 0.14))
+def suivre(texture, corps, lissage=0.012):
+    """Donne à `texture` l'enveloppe de `corps` (suiveur d'enveloppe) : le grésillement épouse le passage de la flamme."""
+    n = max(1, int(lissage * SR))
+    e = np.sqrt(np.convolve(corps.astype("float64") ** 2, np.ones(n) / n, "same"))
+    e = (e / (e.max() + 1e-12)).astype("float32")
+    t = np.resize(texture, len(corps))
+    return t * e
 
 
-def claque(st=0.0):
-    """Pétard claque-doigt : le transitoire sec de l'impact."""
-    return norm(pitch(part(bsb("booms-explosions/bang-snaps-crackle"), 0.0, 0.1, 0.0005, 0.05), st), -3)
+def gresille(corps, graine, lo=1500.0):
+    """Grésillement de flamme (grand feu enregistré, son aigu seulement) calé sur l'enveloppe de `corps`."""
+    src = feu("grand_feu")
+    start = graine % max(0.01, len(src) / SR - len(corps) / SR)
+    a = int(start * SR)
+    return level(suivre(hp(src[a:a + len(corps)], lo, 4), corps))
 
 
-def atre(start, dur, lo=900.0):
-    """Crépitement d'âtre : les braises qui retombent après un gros sort."""
-    return norm(fade(hp(part(bsb("nature-weather/fireplace-crackling"), start, dur, 0.02, 0.2), lo), 0.02, dur * 0.6), -3)
+def caler(x, pic, dur):
+    """Place le point le plus fort à `pic` s et coupe à `dur` s (un coup doit sonner tout de suite)."""
+    return fade(at_peak(x, pic)[: int(dur * SR)], 0.002, min(0.12, dur * 0.4))
 
 
-def allumette(start=0.0, dur=0.22, st=0.0):
-    """Allumette qu'on craque : l'étincelle d'un petit sort."""
-    return level(pitch(part(bsb("nature-weather/match-strike"), start, dur * 2 ** (st / 12), 0.002, 0.08), st))
+# Boules de feu qui passent : (clé, début, durée de l'extrait) autour du moment où la flamme frôle le micro.
+PASSES = [("julianmateo_woosh", 1.58, 0.55), ("flame_whoosh", 0.08, 0.5), ("jm_fireball", 0.28, 0.6),
+          ("flame_pass", 0.0, 0.5), ("fire_magic", 0.0, 0.45)]
 
 
-def obsidienne(v, st=-6.0, dur=0.6):
-    """Obsidienne qui se fend : verre ou miroir brisé, transposé vers le grave (plus lourd que du verre)."""
-    if v % 3 == 0:
-        x = lp(part(bsb("impacts-hits/glass-shatter"), 0.0, dur * 2 ** (st / 12), 0.001, 0.2), 6500, 4)
-    elif v % 3 == 1:
-        x = at_peak(part(bsb("impacts-hits/mirror-smash"), 0.42, dur * 2 ** (st / 12), 0.001, 0.2), 0.004)
+def passe(v, st=0.0, pic=0.07, dur=0.3):
+    """Une boule de feu qui passe : la flamme fend l'air en ronflant."""
+    key, start, length = PASSES[v % len(PASSES)]
+    x = pitch(part(feu(key), start, length * 2 ** (st / 12), 0.01, 0.08), st)
+    corps = level(env(presence(caler(hp(x, 210, 4), pic, dur), 1800, 7), pic, 1.5, 1.4))
+    return level(mix((corps, 0.0), (gain(gresille(corps, 0.7 + 1.3 * v + 0.2 * st), -5), 0.0)))
+
+
+# Flammes qui éclatent contre la cible : (clé, début, durée).
+ECLATS = [("flame_burst", 0.0, 0.5), ("burst_flash", 0.0, 0.45), ("near_impact", 0.0, 0.55),
+          ("fireball", 0.0, 0.55), ("fire_magic", 0.0, 0.5), ("embrasement", 0.12, 0.5)]
+
+
+def eclate(v, st=0.0, dur=0.32):
+    """La flamme éclate : bouffée de feu courte, attaque nette."""
+    key, start, length = ECLATS[v % len(ECLATS)]
+    x = pitch(part(feu(key), start, length * 2 ** (st / 12), 0.001, 0.1), st)
+    x = caler(hp(x, 130, 4), 0.004, dur)
+    clair = hp(x, 3000, 2)
+    if np.sqrt((clair ** 2).mean()) > 0.25 * np.sqrt((x ** 2).mean()):  # prise déjà brillante : pas de présence
+        corps = norm(x, -3)
     else:
-        x = part(bank("GLASBrk_GlassBottleBreak", 1), 0.0, dur * 2 ** (st / 12), 0.001, 0.2)
-    return norm(lp(pitch(x, st), 7000), -3)
+        corps = norm(presence(x, 2000, 6), -3)
+    return norm(mix((corps, 0.0), (gain(norm(gresille(corps, 2.1 + 0.9 * v), -3), -10), 0.0)), -3)
 
 
-def eclat(st=0.0):
-    """Un éclat qui part : une lame qui fend l'air."""
-    return norm(pitch(part(bsb("guns-weapons/knife-slice"), 0.0, 0.3 * 2 ** (st / 12), 0.002, 0.1), st), -3)
+# Déflagrations : (clé, début, durée).
+DEFLAGRATIONS = [("explosion_souffle", 0.0, 2.3), ("explosion_ardente", 0.05, 2.1), ("explosion_feu", 0.0, 2.2),
+                 ("flame_burst", 0.0, 2.5)]
 
 
-def glas(st=-12.0, dur=1.4, source="gong"):
-    """Le sacré sombre : gong ou cloche d'église transposés très bas (un glas, pas une note)."""
-    if source == "gong":
-        x = part(bsb("impacts-hits/gong-strike"), 0.0, dur * 2 ** (st / 12), 0.002, 0.4)
-    elif source == "cloche":
-        x = at_peak(part(bsb("horror-suspense/church-bell-ringing"), 0.75, dur * 2 ** (st / 12), 0.002, 0.4), 0.01)
-    else:
-        x = part(bsb("impacts-hits/bell-impact-heavy"), 0.0, min(1.05, dur * 2 ** (st / 12)), 0.002, 0.3)
-    return level(fade(pitch(x, st), 0.002, dur * 0.5))
+def deflagration(v, st=0.0, dur=1.2):
+    """Une boule de feu qui explose : souffle, flamme, retombée."""
+    key, start, length = DEFLAGRATIONS[v % len(DEFLAGRATIONS)]
+    x = pitch(part(feu(key), start, length * 2 ** (st / 12), 0.002, 0.3), st)
+    x = at_peak(hp(x, 70, 4), 0.012)[: int(dur * SR)]
+    return level(presence(fade(x, 0.002, dur * 0.5), 1800, 4))
 
 
-def aspire(dur, st=0.0):
-    """Le sort qui aspire : une cymbale jouée à l'envers (elle enfle jusqu'au coup)."""
-    x = pitch(part(bsb("impacts-hits/cymbal-crash-hit"), 0.0, dur * 2 ** (st / 12), 0.0, 0.01), st)
-    return level(fade(rev(x), dur * 0.5, 0.004))
+def ronfle(key, start, dur, rise=0.08, st=0.0):
+    """Un brasier qui ronfle (souffle de lance-flammes, grand feu) : il enfle puis retombe."""
+    src = feu(key)
+    start = start % max(0.01, len(src) / SR - dur * 2 ** (st / 12))  # comme crepite : `start` sert de graine
+    x = pitch(part(src, start, dur * 2 ** (st / 12), 0.01, 0.01), st)
+    return plafond(level(env(hp(x, 120, 4), rise)))
 
 
-def tonnerre(v=0, dur=1.2):
-    """Tonnerre : le poids de la Frappe céleste et de la Couronne."""
-    x = at_peak(part(bsb("booms-explosions/thunder-crack-boom"), [1.35, 2.35][v % 2], dur + 0.4), 0.02)[: int(dur * SR)]
-    return level(fade(hp(x, 70), 0.003, dur * 0.5))
+def embrase(st=0.0, dur=0.6):
+    """Embrasement : du gaz qui prend feu d'un coup (« woumf »)."""
+    x = pitch(part(feu("embrasement"), 0.0, (dur + 0.1) * 2 ** (st / 12), 0.003, 0.15), st)
+    return level(caler(hp(x, 90, 4), 0.03, dur))
 
 
-def grave(dur=0.6, cut=140.0):
-    """Coup grave bref (elle ne cogne pas, elle consume : le grave reste court)."""
-    x = lp(at_peak(part(bsb("booms-explosions/deep-bass-boom"), 0.0, dur + 0.2), 0.02), cut)[: int(dur * SR)]
+def crepite(start, dur, vif=False, lo=700.0):
+    """Braises qui crépitent après le feu."""
+    src = feu("crepitement_vif" if vif else "crepitement")
+    start = start % max(0.01, len(src) / SR - dur)  # `start` sert de graine : il retombe toujours dans la prise
+    x = part(src, start, dur, 0.02, dur * 0.5)
+    return norm(hp(x, lo), -3)
+
+
+def torche(st=0.0, dur=0.6):
+    """Une torche qu'on allume : la flamme prend."""
+    x = pitch(part(feu("torche"), 0.1, (dur + 0.05) * 2 ** (st / 12), 0.005, 0.15), st)
+    corps = level(presence(fade(hp(x[: int(dur * SR)], 150, 4), 0.005, dur * 0.4), 1800, 6))
+    return level(mix((corps, 0.0), (gain(gresille(corps, 4.2 + st), -6), 0.0)))
+
+
+def sourd(dur=0.5, cut=150.0):
+    """Le poids du coup : un grave bref (le feu cogne sans écraser)."""
+    x = lp(at_peak(part(feu("coup_sourd"), 0.0, dur + 0.2), 0.015), cut)[: int(dur * SR)]
     return level(fade(x, 0.003, dur * 0.6))
 
 
-def murmure(start, dur, rise=None):
-    """Chuchotements : la prière derrière le sort (toujours très bas dans le mixage)."""
-    x = hp(part(bank("VOXWhsp_WhispersCreepy", 1), start, dur, 0.03, dur * 0.4), 500)
+def sombre(dur, st=-3.0, rise=None):
+    """Le fond sombre de ses gros sorts : une colère démoniaque très grave, sous le feu."""
+    x = lp(pitch(part(feu("sort_sombre"), 0.05, dur * 2 ** (st / 12), 0.03, dur * 0.4), st), 900)
     return plafond(level(x if rise is None else env(x, rise)))
 
 
@@ -195,69 +220,58 @@ def velours(take, start, dur, st=0.0):
 
 
 # --- Recettes ---------------------------------------------------------------------------------------------------
-# Dosages en dB sur des matières ramenées au même niveau : level() pour ce qui dure, crête à -3 dB pour ce qui claque.
+# Dosages en dB sur des matières ramenées au même niveau (level() pour ce qui dure, crête à -3 dB pour ce qui claque).
+# Le feu mène toujours ; le grave et le fond sombre restent dessous.
 
 def severe_swing(v):
-    """Lancer d'un croissant de braise : une lame fend l'air, la flamme passe, court « woumf »."""
-    air = [bsb("whooshes-transitions/sword-swish-through-air"), bank("SWSH_Swoosh", 2),
-           bsb("whooshes-transitions/fast-whoosh-sword"), bank("SWSH_Swoosh", 4)][v]
-    air = level(fade(at_peak(hp(pitch(air, [0, -1, 1, -2][v]), 200), 0.06)[: int(0.3 * SR)], 0.004, 0.14))
-    feu = souffle([0.6, 1.4, 2.6, 3.5][v], 0.3, 0.07, [2, 0, 3, 1][v], 500, 7500)
-    corps = fade(woumf([6, 5, 7, 4][v], 0.4, 0.06)[: int(0.28 * SR)], 0.003, 0.14)
-    return fini(mix((gain(air, -5), 0.0), (gain(feu, -4), 0.0), (gain(corps, -10), 0.0)), -2.0)
+    """Lancer d'un croissant de braise : une boule de feu part et fend l'air."""
+    x = passe([0, 1, 2, 3][v], [0, -1, 1, -2][v], 0.07, 0.3)
+    return fini(mix((x, 0.0), (gain(crepite(2.0 + 3.1 * v, 0.25, True), -18), 0.06)), -2.0, 0.1)
 
 
 def severe_impact(v):
-    """Croissant qui touche : la braise éclate (claquement sec, bouffée de poudre), un éclat d'obsidienne saute."""
-    tic = norm(hp(obsidienne(v, [-4, -6, -3, -5][v], 0.16), 2500), -3)
-    chair = norm(lp(part(bsb("impacts-hits/heavy-body-hit"), 0.03, 0.2, 0.001, 0.1), 320), -3)
-    return fini(mix((gain(claque([0, -2, 1, -3][v]), -3), 0.0), (gain(hp(poudre([3, 1, 4, 0][v], 0.3), 170), -1), 0.0),
-                    (gain(tic, -10), 0.004), (gain(chair, -15), 0.0)), -1.5, 0.1)
+    """Croissant qui touche : la flamme éclate contre la cible, quelques braises sautent."""
+    return fini(mix((eclate([0, 1, 2, 3][v], [0, 1, -1, 0][v], 0.3), 0.0),
+                    (gain(sourd(0.16), -14), 0.0),
+                    (gain(crepite(5.0 + 2.3 * v, 0.22, True), -14), 0.05)), -1.5, 0.1)
 
 
 def severe_coup(v):
-    """Coup léger de secours : une allumette craque contre la cible, petite bouffée."""
-    return fini(mix((gain(allumette(0.0, 0.2, [-2, 0, -4][v]), -3), 0.0), (gain(poudre([5, 6, 4][v], 0.22), -5), 0.0),
-                      (gain(claque([2, 0, 3][v]), -7), 0.0)), -2.0, 0.09, -16.0)
+    """Coup léger de secours : une petite flamme claque contre la cible."""
+    return fini(mix((eclate([4, 1, 0][v], 3, 0.2), 0.0), (gain(crepite(11.0 + v, 0.15, True), -16), 0.03)),
+                -2.0, 0.08, -16.0)
 
 
 def severe_finisher(v):
-    """Les croissants se séparent : l'obsidienne se fend, le feu prend d'un coup, un glas bref, braises."""
-    dry = mix((gain(claque(-4), -6), 0.0),
-              (gain(obsidienne(v, [-7, -8, -6][v], 0.7), [-9, -4, -5][v]), 0.0),
-              (gain(woumf([-2, -3, -1][v], 0.75, 0.03), -4), 0.0),
-              (gain(grave(0.4), -11), 0.0),
-              (gain(souffle([0.9, 2.0, 3.1][v], 0.5, 0.1, -2, 400, 6500), -5), 0.03),
-              (gain(souffle([4.2, 4.8, 1.7][v], 0.6, 0.16, -4, 400, 5500), -8), 0.09),
-              (gain(hp(glas([-12, -14, -10][v], 0.9, "gong"), 70), -18), 0.01),
-              (gain(atre([0.2, 2.9, 4.1][v], 0.9), -9), 0.3))
-    return fini(court(dry, 0.16, 0.9), -1.0, 0.16)
+    """Les croissants se séparent et explosent : la flamme éclate, la boule de feu se déchire, les braises retombent."""
+    dry = mix((gain(eclate([0, 3, 1][v], -2, 0.35), -2), 0.0),
+              (gain(deflagration([0, 1, 2][v], [-1, -2, 0][v], 1.2), -1), 0.0),
+              (gain(embrase(-3, 0.6), -6), 0.0),
+              (gain(sourd(0.4), -9), 0.0),
+              (gain(crepite(8.0 + 4.0 * v, 0.9), -10), 0.3),
+              (gain(sombre(0.9, -5), -20), 0.05))
+    return fini(court(dry, 0.14, 0.9), -1.0, 0.16)
 
 
 def severe_thrust(v):
-    """Éventail d'éclats (coup chargé) : le sort aspire, puis cinq éclats d'obsidienne partent en gerbe."""
-    layers = [(gain(aspire(0.28, -3), -16), 0.0), (gain(rev(souffle(2.9, 0.28, 0.05, 2, 600, 7000)), -7), 0.0), (gain(level(fade(rev(woumf(2, 0.34)), 0.12, 0.004)), -8), 0.0),
-              (gain(poudre(1 - v, 0.3), -4), 0.28), (gain(woumf(3 - v, 0.4, 0.03), -8), 0.28)]
+    """Éventail d'éclats (coup chargé) : le feu est aspiré, puis cinq traits de feu partent en éventail."""
+    inspire = norm(fade(rev(passe(2, -2, 0.2, 0.3)), 0.15, 0.004), -3)
+    layers = [(gain(inspire, -6), 0.0), (gain(eclate(5, 0, 0.35), -4), 0.28)]
     for i in range(5):
-        st = [3, 0, 4, -1, 2][(i + v) % 5]
-        layers.append((gain(eclat(st), -7 - i * 0.6), 0.28 + i * 0.045))
-        layers.append((gain(souffle(0.4 + 0.9 * i, 0.22, 0.05, 4, 900, 8000), -12), 0.28 + i * 0.045))
-    layers.append((gain(norm(hp(obsidienne(v + 1, -3, 0.25), 2000), -3), -14), 0.3))
+        layers.append((gain(passe((i + v) % 5, [2, 4, 1, 5, 3][i], 0.04, 0.24), -3 - i * 0.7), 0.28 + i * 0.045))
+    layers.append((gain(crepite(15.0 + v, 0.5, True), -14), 0.45))
     return fini(court(mix(*layers), 0.1, 0.6), -1.0, 0.1)
 
 
 def severe_plunge(v, tail=1.0):
-    """Frappe céleste (attaque aérienne) : le sort s'abat. Tonnerre, embrasement, glas grave, braises qui retombent."""
-    dry = mix((gain(claque(-5), -5), 0.0),
-              (gain(poudre(-3, 0.4), -3), 0.0),
-              (gain(tonnerre(v, 0.9 * tail + 0.2), -7), 0.0),
-              (gain(grave(0.45), -10), 0.0),
-              (gain(woumf([-4, -5][v % 2], 0.9, 0.02), -4), 0.0),
-              (gain(souffle([2.4, 0.5][v % 2], 0.8 * tail, 0.1, -3, 400, 6000), -5), 0.02),
-              (gain(norm(hp(obsidienne(v + 1, -8, 0.5), 600), -3), -10), 0.01),
-              (gain(hp(glas([-14, -12][v % 2], 1.2 * tail, "gong"), 60), -14), 0.0),
-              (gain(atre([1.0, 3.3][v % 2], 0.9 * tail), -9), 0.25))
-    return fini(court(dry, 0.2, 0.9), -1.0, 0.18)
+    """Frappe céleste (attaque aérienne) : le feu s'abat. Flamme qui éclate, déflagration, grave, brasier qui retombe."""
+    dry = mix((gain(eclate([0, 2][v % 2], -3, 0.4), -2), 0.0),
+              (gain(deflagration([2, 1][v % 2], -3, 1.3 * tail), -1), 0.0),
+              (gain(sourd(0.5), -6), 0.0),
+              (gain(ronfle("grand_feu", [2.0, 5.0][v % 2], 0.9 * tail, 0.05, -2), -7), 0.05),
+              (gain(crepite([18.0, 21.0][v % 2], 0.9 * tail), -10), 0.3),
+              (gain(sombre(1.0 * tail, -6), -18), 0.0))
+    return fini(court(dry, 0.18, 0.9), -1.0, 0.18)
 
 
 def severe_onde(_v):
@@ -266,84 +280,74 @@ def severe_onde(_v):
 
 
 def severe_ult_windup(_v):
-    """Couronne ardente, préparation (0,36 s) : le sort aspire. Cymbale et embrasement à l'envers, prière qui monte."""
-    feu = level(fade(rev(woumf(-2, 0.4)), 0.2, 0.004)[-int(0.36 * SR):])
-    return fini(mix((gain(aspire(0.36, -5), -12), 0.0), (gain(feu, -4), 0.0), (gain(murmure(1.2, 0.36, 0.3), -8), 0.0),
-                    (gain(rev(souffle(1.9, 0.36, 0.06, 0, 500, 7000)), -4), 0.0)), -3.0, 0.02)
+    """Couronne ardente, préparation (0,36 s) : le feu est aspiré vers elle, la colère gronde dessous."""
+    aspire = norm(fade(rev(embrase(-2, 0.45))[-int(0.36 * SR):], 0.2, 0.004), -3)
+    souffle = norm(fade(rev(passe(0, -3, 0.04, 0.4))[-int(0.36 * SR):], 0.15, 0.004), -3)
+    return fini(mix((gain(aspire, -3), 0.0), (gain(souffle, -4), 0.0), (gain(sombre(0.36, -4, 0.3), -12), 0.0)),
+                -3.0, 0.02)
 
 
 def severe_ult_release(v):
-    """Couronne ardente, déclenchement : la couronne s'ouvre. Embrasement lourd, tonnerre, vague de feu qui
-    s'éloigne, un glas de cloche d'église transposé très bas, braises et prière qui s'éteignent."""
-    dry = mix((gain(claque(-6), -6), 0.0),
-              (gain(poudre(-4, 0.45), -4), 0.0),
-              (gain(woumf([-5, -6][v], 1.3, 0.02), -3), 0.0),
-              (gain(tonnerre(v + 1, 1.3), -8), 0.0),
-              (gain(grave(0.5), -9), 0.0),
-              (gain(souffle([0.3, 2.2][v], 1.6, 0.22, -3, 300, 6500), -4), 0.02),
-              (gain(souffle([3.0, 0.9][v], 1.2, 0.4, -5, 300, 5000), -8), 0.2),
-              (gain(hp(glas([-9, -11][v], 1.7, ["cloche", "lourde"][v]), 70), -13), 0.02),
-              (gain(atre([1.6, 3.9][v], 1.3), -9), 0.45),
-              (gain(murmure([2.4, 3.6][v], 1.3), -16), 0.35))
-    return fini(court(dry, 0.24, 1.2), -1.0, 0.3)
+    """Couronne ardente, déclenchement : la couronne de feu s'ouvre. Embrasement lourd, déflagration, souffle de
+    lance-flammes qui s'éloigne, brasier, colère grave dessous, braises qui retombent."""
+    dry = mix((gain(eclate([0, 5][v], -4, 0.45), -3), 0.0),
+              (gain(embrase([-5, -6][v], 1.0), -1), 0.0),
+              (gain(deflagration([3, 0][v], -3, 1.6), -2), 0.0),
+              (gain(sourd(0.55), -6), 0.0),
+              (gain(ronfle("burning_air", [0.3, 0.9][v], 1.6, 0.18, -2), -3), 0.02),
+              (gain(ronfle("grand_feu", [6.0, 1.0][v], 1.4, 0.4, -4), -8), 0.25),
+              (gain(crepite([24.0, 26.0][v], 1.3), -10), 0.5),
+              (gain(sombre(1.5, [-5, -7][v]), -15), 0.05))
+    return fini(court(dry, 0.2, 1.2), -1.0, 0.3)
 
 
 def severe_braise(_v):
-    """Sceau de braise (pose et pulsations) : une braise qui prend. Allumette grave, petit embrasement, crépitement."""
-    dry = mix((gain(allumette(0.0, 0.7, -5), -3), 0.0), (gain(woumf(1, 0.5, 0.05), -10), 0.02),
-              (gain(atre(0.25, 0.7, 1200), -8), 0.2), (gain(murmure(3.1, 0.7), -18), 0.15))
+    """Sceau de braise (pose et pulsations) : une flamme prend sur le sol et crépite."""
+    dry = mix((gain(torche(-2, 0.6), -2), 0.0), (gain(eclate(4, -3, 0.3), -9), 0.0),
+              (gain(crepite(3.0, 0.8, True), -8), 0.2))
     return fini(court(dry, 0.12, 0.6), -1.5, 0.2)[: int(1.2 * SR)]
 
 
 def severe_couronne(_v):
-    """Couronne (zone qui s'embrase) : le cercle prend feu et ronfle. Embrasement, feu tenu, glas lointain, braises."""
-    dry = mix((gain(poudre(-2, 0.4), -6), 0.0),
-              (gain(woumf(-3, 0.9, 0.04), -5), 0.0),
-              (gain(souffle(1.1, 2.0, 0.45, -2, 300, 7000), -3), 0.03),
-              (gain(souffle(3.4, 1.6, 0.7, -5, 250, 4500), -7), 0.2),
-              (gain(hp(glas(-9, 1.6, "lourde"), 70), -15), 0.05),
-              (gain(atre(2.0, 1.6), -9), 0.5))
-    return fini(court(dry, 0.2, 1.1), -1.5, 0.3)
+    """Couronne (zone qui s'embrase) : le cercle prend feu et ronfle comme un brasier."""
+    dry = mix((gain(embrase(-3, 0.8), -2), 0.0),
+              (gain(eclate(1, -4, 0.35), -8), 0.0),
+              (gain(ronfle("burning_air", 0.2, 1.8, 0.3, -1), -3), 0.03),
+              (gain(ronfle("grand_feu", 3.4, 1.8, 0.6, -3), -7), 0.2),
+              (gain(crepite(12.0, 1.6), -9), 0.5))
+    return fini(court(dry, 0.18, 1.1), -1.5, 0.3)
 
 
 def severe_envol(_v):
-    """Elle s'élève : le velours se soulève, la robe claque comme un drapeau, un souffle monte."""
+    """Elle s'élève : la robe se soulève et claque, une flamme monte sous elle."""
     drap = level(hp(part(_flag(), 0.4, 0.6, 0.05, 0.25), 200))
-    monte = level(fade(hp(pitch(bsb("whooshes-transitions/slow-motion-whoosh"), 2), 150)[: int(0.75 * SR)], 0.05, 0.08))
-    return fini(mix((gain(velours(1, 0.05, 0.5, -2), -3), 0.0), (gain(drap, -9), 0.05), (gain(monte, -9), 0.0),
-                      (gain(souffle(2.0, 0.7, 0.5, 0, 700, 6000), -11), 0.05)), -3.0, 0.15)
+    monte = level(fade(env(hp(part(feu("flame_pass"), 0.0, 0.7, 0.05, 0.2), 200), 0.45), 0.05, 0.1))
+    return fini(mix((gain(velours(1, 0.05, 0.5, -2), -4), 0.0), (gain(drap, -10), 0.05), (gain(monte, -4), 0.0)),
+                -3.0, 0.15)
 
 
 def severe_pose(_v):
-    """Elle se pose : le velours retombe, un appui feutré, une braise qui craque."""
-    appui = norm(part(bsb("impacts-hits/soft-thud-impact"), 0.0, 0.25, 0.001, 0.12), -3)
-    return fini(mix((gain(velours(2, 0.05, 0.38, -4), -3), 0.0), (gain(appui, -14), 0.06),
-                      (gain(atre(3.45, 0.2, 1500), -12), 0.08)), -4.0, 0.12)
+    """Elle se pose : la robe retombe, la flamme sous elle s'éteint en crépitant."""
+    return fini(mix((gain(velours(2, 0.05, 0.38, -4), -4), 0.0),
+                    (gain(norm(fade(eclate(5, -2, 0.3), 0.002, 0.2), -3), -12), 0.04),
+                    (gain(crepite(30.0, 0.25, True), -12), 0.08)), -4.0, 0.12)
 
 
 def severe_glisse(_v):
-    """Glissement (dash) : la robe file, un drap fend l'air, la flamme suit."""
-    drap = level(fade(at_peak(hp(pitch(bsb("whooshes-transitions/soft-sheet-whoosh"), -3), 250), 0.05)[: int(0.3 * SR)], 0.004, 0.14))
-    return fini(mix((gain(velours(3, 0.02, 0.28, 3), -5), 0.0), (gain(drap, -4), 0.0),
-                      (gain(souffle(4.4, 0.3, 0.07, 3, 600, 7500), -4), 0.0),
-                      (gain(fade(woumf(8, 0.36, 0.05)[: int(0.25 * SR)], 0.003, 0.12), -12), 0.0)), -3.0, 0.1)
+    """Glissement (dash) : elle file dans un trait de feu, la robe suit."""
+    return fini(mix((passe(1, 2, 0.06, 0.3), 0.0), (gain(velours(3, 0.02, 0.28, 3), -9), 0.0)), -3.0, 0.1)
 
 
 def severe_outils(_v):
-    """Elle lance ses éclats depuis les airs : trois lames fendent l'air coup sur coup, la flamme les suit."""
-    layers = [(gain(fade(woumf(7, 0.36, 0.04)[: int(0.24 * SR)], 0.003, 0.12), -4), 0.0)]
-    for i, st in enumerate([1, 3, 5]):
-        layers.append((gain(lp(eclat(st), 9000), -6 - 1.5 * i), i * 0.05))
-        layers.append((gain(souffle(0.8 + 1.3 * i, 0.18, 0.04, 5, 900, 8000), -7 - i), i * 0.05))
+    """Elle lance ses éclats depuis les airs : trois traits de feu partent coup sur coup."""
+    layers = [(gain(passe(i + 1, st, 0.04, 0.22), -2 - 1.5 * i), i * 0.05) for i, st in enumerate([3, 5, 7])]
     return fini(mix(*layers), -2.0, 0.08)
 
 
 def severe_charge(_v):
-    """Coup chargé prêt : la braise prend au bout de ses doigts — allumette qui s'embrase, lame qui vibre."""
-    lame = norm(pitch(part(bsb("horror-suspense/knife-blade-vibrate"), 0.0, 0.32, 0.002, 0.18), -5), -3)
-    return fini(mix((gain(allumette(0.0, 0.3, 2), -2), 0.0),
-                      (gain(fade(woumf(9, 0.36, 0.05)[: int(0.3 * SR)], 0.003, 0.14), -9), 0.03),
-                      (gain(lame, -11), 0.05), (gain(claque(4), -8), 0.06)), -2.0, 0.1)
+    """Coup chargé prêt : la flamme prend au bout de ses doigts."""
+    return fini(mix((gain(torche(3, 0.4), -1), 0.0), (gain(eclate(4, 4, 0.2), -8), 0.02),
+                    (gain(crepite(40.0, 0.3, True), -12), 0.08)), -2.0, 0.1)
 
 
 def _flag():
@@ -377,17 +381,17 @@ RECIPES = {
 
 
 def main():
-    global _bsb_dir
+    global _src_dir
     ap = argparse.ArgumentParser()
+    ap.add_argument("--sources", required=True, help="dossier rempli par tools/audio/fetch_severe_sources.py")
     ap.add_argument("--bank", required=True, help="archive WAV de l'Oculus Audio Pack 01")
-    ap.add_argument("--bsb", required=True, help="dossier `sounds/` du miroir BigSoundBank (github.com/mydevspace2/free-sfx-download)")
     ap.add_argument("--only", default="")
     ap.add_argument("--out", default=OUT, help="dossier de sortie (par défaut assets/audio/sfx)")
     args = ap.parse_args()
     ba._zip = zipfile.ZipFile(os.path.expanduser(args.bank))
     for n in ba._zip.namelist():
         ba._names[os.path.basename(n)] = n
-    _bsb_dir = os.path.expanduser(args.bsb)
+    _src_dir = os.path.expanduser(args.sources)
     only = [s for s in args.only.split(",") if s]
     for event, (fn, count) in RECIPES.items():
         if only and event not in only:
