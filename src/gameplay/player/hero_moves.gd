@@ -252,18 +252,18 @@ func _charge_feedback() -> void:
 		return
 	if ratio >= 0.0 and not _charge_ready_shown:
 		_charge_ready_shown = true
-		Fx.ring(player.get_parent(), ground, 1.1, Color(accent, 0.7), 0.25)
+		Fx.ground_hit(player.get_parent(), ground, 1.1, Color(accent, 0.7), 0.25)
 		player.emit_signal("combo_cue", "charge_ready")
 	if ratio >= 1.0 and not _charge_full_shown:
 		_charge_full_shown = true
-		Fx.ring(player.get_parent(), ground, 1.8, Color(accent, 0.95), 0.32)
+		Fx.ground_hit(player.get_parent(), ground, 1.8, Color(accent, 0.95), 0.32)
 		Fx.nova(player.get_parent(), ground, 1.4, accent, 6, 0.2)
 		Audio.play(str(_charge_cfg().get("full_sound", "gem")), player.global_position)
 		player.emit_signal("combo_cue", "charge_full")
 	if charge_ticks % 12 == 0:
 		# Pulsation au sol pendant la charge : plus large et plus vive à mesure qu'elle monte
 		var k := maxf(ratio, 0.0)
-		Fx.ring(player.get_parent(), ground, 0.7 + 0.9 * k, Color(accent, 0.3 + 0.45 * k), 0.2)
+		Fx.ground_hit(player.get_parent(), ground, 0.7 + 0.9 * k, Color(accent, 0.3 + 0.45 * k), 0.2)
 	if hero_id == "fantassin" and charge_ticks % 6 == 0:
 		player.call("_pulse_sword", 1.0 + 3.0 * maxf(ratio, 0.0))
 
@@ -325,8 +325,8 @@ func _release_push(forward: Vector3, ratio: float) -> void:
 	if BrecheFx.enabled(player):
 		BrecheFx.push_cone(player.get_parent(), origin, forward, reach, half)
 	else:
-		Fx.impact(player.get_parent(), front, reach * 0.45, Color(accent, 0.9), 0.3)
-		Fx.ring(player.get_parent(), front, reach * 0.5, Color(accent, 0.8), 0.3)
+		Fx.ground_hit(player.get_parent(), front, reach * 0.45, Color(accent, 0.9), 0.3)
+		Fx.ground_hit(player.get_parent(), front, reach * 0.5, Color(accent, 0.8), 0.3)
 	player.call("add_shake", 0.35 + 0.35 * ratio)
 	Audio.play(str(player.call("_attack_sfx", "thrust", "breche_coup")), origin)
 	if hits > 0:
@@ -424,8 +424,8 @@ func _ember_rise(c: Dictionary) -> void:
 		# Attaques AAA (2026-11-24) : plus d'anneau au sol, une petite éruption de flammes en volume
 		SevereFx.eruption(player.get_parent(), center, radius, float(SevereFx.cfg().get("aaa", {}).get("ember_rise_strength", 0.6)))
 	else:
-		Fx.ring(player.get_parent(), center, radius, Color(1.0, 0.45, 0.14, 0.95), 0.35)
-		Fx.impact(player.get_parent(), center, radius * 0.7, Color(1.0, 0.42, 0.12), 0.3)
+		Fx.ground_hit(player.get_parent(), center, radius, Color(1.0, 0.45, 0.14, 0.95), 0.35)
+		Fx.ground_hit(player.get_parent(), center, radius * 0.7, Color(1.0, 0.42, 0.12), 0.3)
 	Audio.play("severe_braise", center)
 	player.emit_signal("special_attack", "ember_rise")
 
@@ -451,7 +451,7 @@ func schedule_heel_echo(origin: Vector3, dir: Vector3, reach: float, half_angle:
 	echoes.append({"ticks": int(c.get("echo_delay_ticks", 21)), "kind": "wedge", "from": origin, "dir": dir,
 		"reach": reach, "half_angle": half_angle, "damage": damage * float(c.get("echo_damage_ratio", 0.7)),
 		"knockback": knockback, "tag": "talon_echo"})
-	Fx.ring(player.get_parent(), origin + dir * reach * 0.5, reach * 0.5, Color(accent, 0.45),
+	Fx.ground_hit(player.get_parent(), origin + dir * reach * 0.5, reach * 0.5, Color(accent, 0.45),
 		float(c.get("echo_delay_ticks", 21)) / float(Engine.physics_ticks_per_second))
 
 
@@ -501,7 +501,7 @@ func _fire_echo(echo: Dictionary) -> void:
 		if DemainFx.enabled(player):
 			DemainFx.echo(player.get_parent(), origin + (echo["dir"] as Vector3) * float(echo["reach"]) * 0.5, float(echo["reach"]) * 0.5)
 		else:
-			Fx.impact(player.get_parent(), origin + (echo["dir"] as Vector3) * float(echo["reach"]) * 0.5,
+			Fx.ground_hit(player.get_parent(), origin + (echo["dir"] as Vector3) * float(echo["reach"]) * 0.5,
 				float(echo["reach"]) * 0.45, accent, 0.25)
 	var hits := 0
 	for node: Node3D in targets:
@@ -546,7 +546,7 @@ func plunge_line(center: Vector3, dir: Vector3, start_dist: float, already_hit: 
 			# même sol fendu que le cercle d'impact, en segments qui s'éteignent l'un après l'autre
 			kit.call("_fault_visual", kit.call("_floor_point", at), length / float(steps) * 0.75, 0.26 + 0.06 * float(i), 0.68)
 		else:
-			Fx.impact(player.get_parent(), at, 0.9, violet, 0.22 + 0.05 * float(i))
+			Fx.ground_hit(player.get_parent(), at, 0.9, violet, 0.22 + 0.05 * float(i))
 	Fx.streak(player.get_parent(), center + flat * start_dist + Vector3.UP * 0.05,
 		center + flat * (start_dist + length) + Vector3.UP * 0.05, Color(violet, 0.9), 0.18, 0.35)
 	return hits
@@ -610,7 +610,11 @@ func _bounce(c: Dictionary) -> void:
 	diving = false
 	dive_bounces += 1
 	player.velocity = -dive_dir * float(c.get("bounce_back", 3.0)) + Vector3.UP * float(c.get("bounce_up", 8.5))
-	Fx.ring(player.get_parent(), player.global_position, 1.0, Color(accent, 0.9), 0.2)
+	# Rebond en l'air sur la cible : éclats de temps au point de contact, rien au sol (2026-11-25, plus d'anneau)
+	if DemainFx.enabled(player):
+		DemainFx.time_shards(player.get_parent(), player.global_position + dive_dir * 0.4 + Vector3.UP * 0.5, 8, 4.0, 0.22)
+	else:
+		Fx.ground_hit(player.get_parent(), player.global_position, 1.0, Color(accent, 0.9), 0.2)
 	Audio.play(str(player.call("_attack_sfx", "plunge", "demain_coup")), player.global_position)
 	player.call("_hit_stop", Feedback.ms("hit"))
 	player.call("add_shake", 0.3)
@@ -626,7 +630,7 @@ func dive_land() -> void:
 	player.set("_plunge_recover", int(c.get("miss_recover_ticks", 10)))
 	player.velocity.x = 0.0
 	player.velocity.z = 0.0
-	Fx.ring(player.get_parent(), player.global_position, 1.2, Color(accent, 0.6), 0.2)
+	Fx.ground_hit(player.get_parent(), player.global_position, 1.2, Color(accent, 0.6), 0.2)
 	player.emit_signal("special_attack", "dive_land")
 
 

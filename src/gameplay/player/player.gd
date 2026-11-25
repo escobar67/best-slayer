@@ -864,7 +864,7 @@ func _start_dash(input_dir: Vector3) -> void:
 			BrecheFx.rift(get_parent(), global_position, 2.0, 0.9, 0.35)
 			BrecheFx.float_chips(get_parent(), global_position, 5, 0.6, 0.6)
 	elif hero_id != "fantassin":
-		Fx.ring(get_parent(), global_position, 1.4 if hero_id == "breche" else 0.65, Color(Roster.COLORS[hero_id], 0.8))
+		Fx.ground_hit(get_parent(), global_position, 1.4 if hero_id == "breche" else 0.65, Color(Roster.COLORS[hero_id], 0.8))
 		ImpactSparks.spawn(get_parent(), global_position + Vector3(0.0, 0.4, 0.0), -_dash_direction, Roster.COLORS[hero_id], 7, 6.0, 0.3)
 	elif FantassinFx.enabled(self):
 		FantassinFx.dash_start(get_parent(), global_position, _dash_direction)
@@ -883,7 +883,7 @@ func _start_dash(input_dir: Vector3) -> void:
 	if echo > 0:
 		var radius := ItemDB.special_param("dash_echo", "radius", 2.8)
 		_damage_area(global_position, radius, ItemDB.special_param("dash_echo", "damage", 10.0) * echo, 4.0, "dash_echo")
-		Fx.ring(get_parent(), global_position, radius, Color(0.6, 0.8, 1.0, 0.9))
+		Fx.ground_hit(get_parent(), global_position, radius, Color(0.6, 0.8, 1.0, 0.9))
 	dashed.emit(_dash_direction)
 
 
@@ -1172,7 +1172,7 @@ func _plunge_land() -> void:
 	elif hero_id == "demain_9" and DemainFx.enabled(self):
 		DemainFx.dive_impact(get_parent(), global_position, radius)
 	elif hero_id != "severe":
-		Fx.ring(get_parent(), global_position, radius, Color(0.2, 1.0, 0.85, 0.9))
+		Fx.ground_hit(get_parent(), global_position, radius, Color(0.2, 1.0, 0.85, 0.9))
 		_pulse_sword(4.2)
 	add_shake(0.6)
 	if hero_id != "severe":   # Sévère : son de la Frappe céleste déjà joué par `severe_plunge()`
@@ -1291,7 +1291,7 @@ func trigger_ranged_finisher(center: Vector3) -> void:
 		var radius := ItemDB.special_param("finisher_blast", "radius", 3.5)
 		var damage := ItemDB.special_param("finisher_blast", "damage", 22.0) * special_count("finisher_blast")
 		_damage_area(center, radius, damage, 8.0, "finisher_blast")
-		Fx.ring(get_parent(), center, radius, Color(1.0, 0.55, 0.15, 0.9))
+		Fx.ground_hit(get_parent(), center, radius, Color(1.0, 0.55, 0.15, 0.9))
 
 
 func ranged_attack_connected(enemy: Node3D) -> void:
@@ -1366,7 +1366,7 @@ func _deal_attack_hits(k: int, n: int) -> void:
 			if FantassinFx.enabled(self):
 				FantassinFx.moulinet(get_parent(), global_position, _attack_dir, spin_range, stat("sword_reach_mult"))
 			else:
-				Fx.ring(get_parent(), global_position + Vector3.UP * 0.9, spin_range, Color(SWORD_ENERGY, 0.85), 0.22)
+				Fx.ground_hit(get_parent(), global_position + Vector3.UP * 0.9, spin_range, Color(SWORD_ENERGY, 0.85), 0.22)
 	else:
 		var sec: Vector2 = AttackRunner.sector(k, n, hero_angle, _combo_step == 1)
 		var sec_dir := _attack_dir.rotated(Vector3.UP, -deg_to_rad((sec.x + sec.y) * 0.5))
@@ -1410,7 +1410,7 @@ func _deal_attack_hits(k: int, n: int) -> void:
 			if hero_id == "demain_9" and DemainFx.enabled(self):
 				DemainFx.time_shards(get_parent(), global_position + Vector3.UP * 1.2, 4, 3.0, 0.15)
 			else:
-				Fx.ring(get_parent(), global_position + Vector3.UP * 0.1, 0.8, Color(Roster.COLORS.get(hero_id, Color.WHITE), 0.7), 0.16)
+				Fx.ground_hit(get_parent(), global_position + Vector3.UP * 0.1, 0.8, Color(Roster.COLORS.get(hero_id, Color.WHITE), 0.7), 0.16)
 	# Renvoyer les orbes ennemis d'un coup d'épée (zones de détection « orbe » : calque 8)
 	var orb_count := 0
 	for area in HitQuery.wedge(world, global_position, _attack_dir, melee_reach() + 0.5, minf(attack_half_angle_deg + 15.0, 89.0), HitQuery.LAYER_PROJECTILE, [self]):
@@ -1425,7 +1425,7 @@ func _deal_attack_hits(k: int, n: int) -> void:
 		var center := global_position + _attack_dir * 1.5
 		var radius := ItemDB.special_param("finisher_blast", "radius", 3.5)
 		hit_count += _damage_area(center, radius, ItemDB.special_param("finisher_blast", "damage", 22.0) * blast, 8.0, "finisher_blast")
-		Fx.ring(get_parent(), center, radius, Color(1.0, 0.55, 0.15, 0.9))
+		Fx.ground_hit(get_parent(), center, radius, Color(1.0, 0.55, 0.15, 0.9))
 		add_shake(0.4)
 	# Objet « Gant de Surcharge »
 	if hit_count > 0 and special_count("overcharge_chain") > 0:
@@ -2132,7 +2132,7 @@ func on_enemy_killed(_enemy: Node3D) -> void:
 		if _breath_kills_left == 0:
 			# La cape se réarme : éclair doré bref, le joueur sait qu'il a de nouveau un filet
 			_flash(Color(1.0, 0.85, 0.3))
-			Fx.ring(get_parent(), global_position, 1.4, Color(1.0, 0.85, 0.3, 0.85), 0.3)
+			Fx.ground_hit(get_parent(), global_position, 1.4, Color(1.0, 0.85, 0.3, 0.85), 0.3)
 			combo_cue.emit("second_wind_ready")
 
 
@@ -2150,7 +2150,7 @@ func _second_wind() -> void:
 		Combat.hit(enemy, ItemDB.special_param("last_breath", "burst_damage", 15.0), global_position,
 			ItemDB.special_param("last_breath", "burst_knockback", 16.0), _hero_opts({"area": true, "tag": "second_souffle"}))
 	_flash(Color(1.0, 0.85, 0.3))
-	Fx.ring(get_parent(), global_position, radius, Color(1.0, 0.85, 0.3, 0.9))
+	Fx.ground_hit(get_parent(), global_position, radius, Color(1.0, 0.85, 0.3, 0.9))
 	Fx.pillar(get_parent(), global_position, Color(1.0, 0.85, 0.3), 1.6, 9.0, 0.8)
 	add_shake(0.8)
 	combo_cue.emit("second_wind")
@@ -2192,7 +2192,7 @@ func add_xp(amount: int) -> void:
 		level += 1
 		_apply_level_bonus(level)
 		Audio.play("level_up")
-		Fx.ring(get_parent(), global_position, 3.0, Color(0.4, 0.9, 1.0, 0.9))
+		Fx.ground_hit(get_parent(), global_position, 3.0, Color(0.4, 0.9, 1.0, 0.9))
 		Fx.pillar(get_parent(), global_position, Color(0.45, 0.92, 1.0), 0.8, 6.0, 0.6)
 		leveled_up.emit(level)
 	xp_changed.emit(xp, xp_needed(), level)
@@ -2278,7 +2278,7 @@ func _try_bulwark_pulse() -> void:
 		+ stat("armor") * ItemDB.special_param("bulwark_pulse", "armor_ratio", 0.25)) * stacks
 	var radius := ItemDB.special_param("bulwark_pulse", "radius", 3.2)
 	_damage_area(global_position, radius, damage, ItemDB.special_param("bulwark_pulse", "knockback", 10.0), "bulwark_pulse")
-	Fx.ring(get_parent(), global_position, radius, Color(0.73, 0.78, 0.85), 0.32)
+	Fx.ground_hit(get_parent(), global_position, radius, Color(0.73, 0.78, 0.85), 0.32)
 	Audio.play("bulwark_pulse", global_position)
 
 
@@ -2478,7 +2478,7 @@ func _show_sword_arc() -> void:
 				else:
 					for sign_side in [-1.0, 1.0]:
 						Fx.beam(get_parent(), origin + side * sign_side * 0.8, origin + _attack_dir * 2.0 + side * sign_side * 0.5, Color(accent, 0.9), 0.24)
-					Fx.ring(get_parent(), global_position + _attack_dir * 1.5, 1.5 if _is_finisher() else 0.85, Color(accent, 0.8))
+					Fx.ground_hit(get_parent(), global_position + _attack_dir * 1.5, 1.5 if _is_finisher() else 0.85, Color(accent, 0.8))
 			"severe":
 				if SevereFx.enabled(self) and SevereFx.aaa() and _special_kind == "dash":
 					# Attaque en dash : comète de feu sur la longueur de la ruée (vitesse × durée)
@@ -2489,7 +2489,7 @@ func _show_sword_arc() -> void:
 					SevereFx.cast_flick(get_parent(), origin + Vector3.UP * 0.2, _attack_dir, _is_finisher())
 				else:
 					Fx.beam(get_parent(), origin, origin + _attack_dir * (2.6 if _is_finisher() else 1.8), Color(accent, 0.9), 0.2, 0.25)
-					Fx.ring(get_parent(), global_position + _attack_dir * 1.8, 1.3 if _is_finisher() else 0.7, Color(1.0, 0.25, 0.06, 0.9))
+					Fx.ground_hit(get_parent(), global_position + _attack_dir * 1.8, 1.3 if _is_finisher() else 0.7, Color(1.0, 0.25, 0.06, 0.9))
 			"demain_9":
 				if DemainFx.enabled(self):
 					DemainFx.kick(get_parent(), self, origin, _attack_dir, _slash_side, _combo_step, _is_finisher(),
@@ -2784,7 +2784,7 @@ func rust_rip(enemy: Node3D, reduce_cooldown: bool) -> float:
 	if new_fx:
 		FantassinFx.rust_rip(get_parent(), enemy.global_position, marks)
 	else:
-		Fx.ring(get_parent(), enemy.global_position + Vector3(0, 0.1, 0), 0.6 + 0.3 * marks, Color(1.0, 0.55, 0.15, 0.9), 0.2)
+		Fx.ground_hit(get_parent(), enemy.global_position + Vector3(0, 0.1, 0), 0.6 + 0.3 * marks, Color(1.0, 0.55, 0.15, 0.9), 0.2)
 	if marks >= int(p.get("max_marks", 3)):
 		# Éclat de ferraille autour de l'ennemi
 		var radius := float(p.get("burst_radius", 2.0))
@@ -2794,7 +2794,7 @@ func rust_rip(enemy: Node3D, reduce_cooldown: bool) -> float:
 		if new_fx:
 			FantassinFx.rust_burst(get_parent(), enemy.global_position, radius)
 		else:
-			Fx.ring(get_parent(), enemy.global_position, radius, Color(1.0, 0.7, 0.2, 0.95))
+			Fx.ground_hit(get_parent(), enemy.global_position, radius, Color(1.0, 0.7, 0.2, 0.95))
 		add_shake(0.3)
 		if _burst_gain_lock_ticks <= 0:
 			_ult.gain("burst")
@@ -2943,8 +2943,8 @@ func _release_ultimate() -> void:
 	if FantassinFx.enabled(self):
 		FantassinFx.ult_release(get_parent(), global_position, count)
 	else:
-		Fx.ring(get_parent(), global_position, 4.0, Color(HERO_ENERGY, 0.95))
-		Fx.ring(get_parent(), global_position, 7.0, Color(0.75, 0.96, 1.0, 0.5), 0.45)   # onde de choc pâle
+		Fx.ground_hit(get_parent(), global_position, 4.0, Color(HERO_ENERGY, 0.95))
+		Fx.ground_hit(get_parent(), global_position, 7.0, Color(0.75, 0.96, 1.0, 0.5), 0.45)   # onde de choc pâle
 		Fx.pillar(get_parent(), global_position, HERO_ENERGY, 0.9, 8.0, 0.6)
 		Fx.nova(get_parent(), global_position, 5.0, HERO_ENERGY, 8)
 	add_shake(0.6)
@@ -2977,7 +2977,7 @@ func respawn(at: Vector3, invulnerability: float, health_ratio := 1.0) -> void:
 	body.scale = Vector3.ONE
 	body.visible = true
 	health_changed.emit(health, max_health)
-	Fx.ring(get_parent(), global_position, 3.0, Color(0.6, 0.9, 1.0, 0.9))
+	Fx.ground_hit(get_parent(), global_position, 3.0, Color(0.6, 0.9, 1.0, 0.9))
 	Fx.pillar(get_parent(), global_position, Color(0.6, 0.9, 1.0), 1.4, 9.0, 0.7)
 	respawned.emit()
 

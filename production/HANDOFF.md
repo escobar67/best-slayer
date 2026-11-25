@@ -11,6 +11,18 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-25 soir (Claude, conversation avec Juan David, branche `claude/2026-11-25-demain-sons-impacts-sol`) :
+  **plus d'anneau à fissures sous les attaques des héros + sons de Demain-9 refaits autour du temps**. (1)
+  `Fx.ground_hit` (`src/core/fx.gd`, réglages `feedback.json > ground_hit`) : onde d'air, poussière, lueur douce ;
+  remplace les 44 `Fx.ring` courts / `Fx.impact` de `player.gd`, `hero_moves.gd`, `roster_kit.gd`,
+  `severe_crescents.gd`, et la marque au sol de la mort d'un ennemi (`feedback_service.gd`). Rebond du Piqué de
+  Demain-9 = éclats de temps au contact (c'était l'anneau de la capture de Juan David). Liseré de `fx_shockwave` 0,18
+  → 0,08 (`FxShock.spawn` prend un `dust` optionnel). Restent 3 anneaux longs côté héros, verrouillés par
+  `tests/unit/feedback/ground_hit_test.gd`. (2) `tools/audio/build_demain_sfx.py` : plus de prises jouet/cartoon ;
+  anciens montages (dash, retour) relus depuis git `6e789d0` en couche de fond ; bégaiement, bande, envers ; nouveaux
+  événements `demain_saut` (compétence) et `demain_retour` (retour à l'ancre). `data_version` **59**. GDD R-F5
+  (complété) et R-F6. Preuve : `production/qa/evidence/impacts-sol-demain-2026-11-25.jpg`. Non vérifié : l'écoute (le
+  cloud n'a pas de sortie son, contrôle au spectre seulement).
 - 2026-11-25 fin d'après-midi (Claude, conversation avec Juan David, branche `claude/2026-11-25-fantassin-camera-severe`) :
   **plan de caméra de l'ultime de Sévère + corrections du Fantassin** (« Je te laisse corriger le Fantassin »).
   Caméra : `src/gameplay/player/cast_camera.gd` (resserrement pendant la préparation, éjection puis retour),

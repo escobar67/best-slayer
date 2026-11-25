@@ -14,7 +14,7 @@ uniform float ring_width = 0.16;
 uniform float distortion = 0.03;
 // Liseré de poussière (0 = invisible)
 uniform vec4 dust_color : source_color = vec4(0.75, 0.78, 0.85, 1.0);
-uniform float dust = 0.18;
+uniform float dust = 0.08;
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;

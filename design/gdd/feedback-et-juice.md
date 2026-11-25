@@ -362,6 +362,18 @@ la sensation de force de frappe, les bruits ». Audits indépendants (game feel,
 - **R-F5. Demain-9 a ses sons** (`tools/audio/build_demain_sfx.py`, prises réelles BigSoundBank) : coup de pied qui
   part, touche sèche, finisher à échos, glissade, coup chargé, Piqué, pleine charge, échos, ultime (le plus fort du
   kit ; l'ancien était le plus faible de tous). Branchés par `heroes/demain_9.json > sfx`.
+  **Refaits le 2026-11-25 au soir** (retour de Juan David : « des couinements de jouets » ; « l'idée était bien […] un
+  jeu avec le temps, les dashs, le retour ») : plus aucune prise « jouet » ni « cartoon ». Les anciens montages (dash
+  balayé et accroché, retour inversé ponctué d'un tic) servent de couche de fond, relus depuis l'historique git ; le
+  temps est manipulé sur la prise elle-même (bégaiement, bande qui ralentit ou accélère, lecture à l'envers, frappe qui
+  se répète). Départ de la compétence (`demain_saut`) et retour à l'ancre (`demain_retour`) ont leurs propres sons.
+- **R-F6. Impacts au sol des héros sans anneau ni fissures** (2026-11-25, retour de Juan David : « cette espèce de
+  cercle avec des fissures, c'est pas beau ») : `Fx.ground_hit` (onde d'air au ras du sol, bouffée de poussière, lueur
+  douce désaturée ; réglages `feedback.json > ground_hit`) remplace tous les `Fx.ring` courts et `Fx.impact` du code
+  des héros, et la marque au sol de la mort d'un ennemi. Le rebond du Piqué de Demain-9, en l'air, ne marque plus le
+  sol : des éclats de temps partent du point de contact. Le liseré de l'onde d'air (shader `fx_shockwave`) passe de
+  0,18 à 0,08. Restent des anneaux : les télégraphes et explosions ennemies, et trois anneaux longs côté héros
+  (préparation d'ultime, zone d'atterrissage de Sévère en rendu « peint »). Verrou : `ground_hit_test.gd`.
 
 ### Plans de caméra d'ultime (2026-11-25, demande de Juan David)
 

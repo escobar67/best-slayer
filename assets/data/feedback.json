@@ -97,8 +97,22 @@
 		"crit_mult": 1.5,
 		"color": "#FFE9C4"
 	},
+	"ground_hit": {
+		"_doc": "Impact au sol des attaques de héros (Fx.ground_hit, 2026-11-25, retour de Juan David : plus d'anneau ni de fissures) : onde d'air (shock_ratio × rayon, force shock_strength + shock_per_m × rayon, liseré shock_dust presque invisible : c'est l'air qui bouge, pas un cercle), bouffée de poussière (à partir de dust_min_radius m), lueur douce au sol (glow_alpha) teintée de la couleur demandée mêlée de gris (desaturate). Durée bornée à [min_s, max_s].",
+		"min_s": 0.22,
+		"max_s": 0.45,
+		"desaturate": 0.55,
+		"shock_ratio": 1.15,
+		"shock_strength": 0.45,
+		"shock_per_m": 0.12,
+		"shock_dust": 0.05,
+		"dust_min_radius": 0.7,
+		"dust_alpha": 0.35,
+		"dust_speed": 0.7,
+		"glow_alpha": 0.3
+	},
 	"death_burst": {
-		"_doc": "Mort d'un ennemi (P3, hors boss) : gerbe d'étincelles vers le haut à la couleur du corps mêlée de blanc (white_mix), éclat au sol (radius × taille) et anneau blanc (ring). Élite : × elite_mult.",
+		"_doc": "Mort d'un ennemi (P3, hors boss) : gerbe d'étincelles vers le haut à la couleur du corps mêlée de blanc (white_mix), impact au sol sans anneau ni fissures (Fx.ground_hit, rayon ring × taille, 2026-11-25). radius n'est plus lu. Élite : × elite_mult.",
 		"sparks": 16,
 		"speed": 7.5,
 		"life_s": 0.45,
