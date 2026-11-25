@@ -24,6 +24,10 @@ const Fx := preload("res://src/core/fx.gd")
 const PlayerOutline := preload("res://src/core/player_outline.gd")
 const LoadingScreen := preload("res://src/ui/loading_screen.gd")
 
+## Une séquence commence (`phase` : arrival, death, respawn, revive). Écouté par la caméra de séquence du héros local
+## (`src/gameplay/camera/sequence_camera.gd`, 2026-11-25).
+signal sequence_started(phase: String)
+
 var hero: CharacterBody3D
 var body: Node3D
 
@@ -43,6 +47,8 @@ var _xray_saved := {}
 ## `entrance > wait_loading_max_s`) : sinon la chute se jouait derrière l'écran qui s'efface.
 var _waiting := false
 var _waited := 0.0
+## Vitesse de lecture (1 = normale ; > 1 quand le joueur passe l'arrivée, `hurry`).
+var _rate := 1.0
 
 
 ## Branche le nœud sur le héros et son corps visuel. Sans bloc `entrance` dans les données, il reste inactif.
@@ -101,6 +107,7 @@ func play(phase: String) -> bool:
 	_length = float(_installed[phase])
 	_time = 0.0
 	_fired.clear()
+	_rate = 1.0
 	anim_player.speed_scale = 1.0
 	var blend := float(block.get("blend_in", 0.1))
 	anim_player.play(HeroSequence.clip_name(phase), blend)
@@ -114,7 +121,24 @@ func play(phase: String) -> bool:
 		anim_player.speed_scale = 0.0
 	set_process(true)
 	_apply()
+	sequence_started.emit(phase)
 	return true
+
+
+## Vrai tant que l'arrivée est retenue sur sa première pose derrière l'écran de chargement : `Player` ne décompte pas
+## encore le verrou des commandes (sinon il s'achevait avant que l'arrivée soit visible).
+func is_waiting() -> bool:
+	return _phase != "" and _waiting
+
+
+## Arrivée passée par le joueur : la séquence file jusqu'à sa pose finale en `seconds` s (le corps la rejoint par le
+## squelette, sans saut).
+func hurry(seconds: float) -> void:
+	if _phase == "" or _waiting:
+		return
+	var left := maxf(_length - _time, 0.0)
+	_rate = maxf(left / maxf(seconds, 0.01), 1.0)
+	(_animator.call("anim_player") as AnimationPlayer).speed_scale = _rate
 
 
 ## Vrai tant que l'écran de chargement est posé et ne s'efface pas encore.
@@ -161,7 +185,7 @@ func _process(delta: float) -> void:
 			return
 		_waiting = false
 		(_animator.call("anim_player") as AnimationPlayer).speed_scale = 1.0
-	_time += delta
+	_time += delta * _rate
 	_apply()
 	if _block.has("cancel_from") and _time >= _length * float(_block["cancel_from"]) and _player_moving():
 		_finish()
@@ -266,6 +290,9 @@ func _finish() -> void:
 	if _waiting and _animator != null:
 		(_animator.call("anim_player") as AnimationPlayer).speed_scale = 1.0
 	_waiting = false
+	if _rate != 1.0 and _animator != null:
+		(_animator.call("anim_player") as AnimationPlayer).speed_scale = 1.0
+	_rate = 1.0
 	_time = _length
 	if was == "death":
 		# Corps à terre dans la dernière pose du clip : l'animateur reste suspendu jusqu'à la réapparition
