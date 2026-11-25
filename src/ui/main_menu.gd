@@ -19,6 +19,10 @@ const MapCatalog := preload("res://src/core/map_catalog.gd")
 const LoadingScreen := preload("res://src/ui/loading_screen.gd")
 const ObsidianShard := preload("res://src/vfx/obsidian_shard.gd")
 const HeroSheet := preload("res://src/ui/hero_sheet_model.gd")
+const HeroWatermark := preload("res://src/ui/hero_watermark.gd")
+const HeroLockFx := preload("res://src/ui/hero_lock_fx.gd")
+const UiFonts := preload("res://src/core/ui_fonts.gd")
+const HeroCard := preload("res://src/ui/hero_card.gd")
 const HeroSheetView := preload("res://src/ui/hero_sheet_view.gd")
 const HeroPortraits := preload("res://src/ui/hero_portraits.gd")
 const CelesteHeader := preload("res://src/ui/celeste_header.gd")
@@ -82,6 +86,7 @@ var _difficulty_info: Label
 var _map_buttons := {}
 var _map_info: Label
 var _preview_frame: SubViewportContainer
+var _watermark: Label
 var _preview_art: TextureRect
 ## Salon réseau provisoire (plan multijoueur E10a) : « Héberger une coop » / « Rejoindre… ».
 var _net_panel: VBoxContainer
@@ -288,41 +293,21 @@ func _build_roster_panel() -> void:
 	var hero_group := ButtonGroup.new()
 	for id: String in Roster.IDS:
 		var data := Roster.data(id)
-		var title := "%s\n%s" % [data.get("name", id), data.get("role", "")]
-		var button := _button(title, _select_hero.bind(id))
-		button.custom_minimum_size = Vector2(0, 88)
-		button.add_theme_font_size_override("font_size", 16)
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.clip_contents = true
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # grande taille d'interface : à la ligne
-		button.toggle_mode = true
+		var button: Button = HeroCard.new()
+		button.custom_minimum_size = Vector2(0, 96)
 		button.button_group = hero_group
-		button.add_theme_color_override("font_color", Roster.COLORS[id])
-		button.mouse_entered.connect(func() -> void: Audio.play("hero_hover"))
-		button.focus_entered.connect(func() -> void: Audio.play("hero_hover"))
-		for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-			button.add_theme_stylebox_override(state, UiTheme.hero_card("pressed" if state == "hover_pressed" else state))
-		var face := TextureRect.new()   # portrait à droite de la carte
-		face.texture = HeroPortraits.bust(id)
-		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		face.anchor_left = 0.62
-		face.anchor_right = 1.0
-		face.anchor_top = 0.0
-		face.anchor_bottom = 1.0
-		face.offset_left = 0
-		face.offset_right = -3
-		face.offset_top = 3
-		face.offset_bottom = -3
-		button.add_child(face)
+		button.pressed.connect(_select_hero.bind(id))
+		button.call("setup", id, str(data.get("name", id)), str(data.get("role", "")), HeroPortraits.bust(id), Roster.COLORS[id])
 		_roster_choices.add_child(button)
 	_build_settings_panel()
 	_build_sheet()
 	# Étape 1 : « Choisir » sous le héros, « Retour » en haut à gauche. Étape 2 : « Lancer » et « Retour » sous les réglages.
 	_choose_button = _button(tr("menu.choose"), _enter_settings)
 	_choose_button.name = "ChooseButton"
-	_choose_button.add_theme_font_size_override("font_size", 22)
+	_choose_button.add_theme_font_size_override("font_size", 24)
+	_choose_button.add_theme_font_override("font", UiFonts.celeste_title())
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		_choose_button.add_theme_stylebox_override(state, UiTheme.celeste_primary(state))
 	_place(_choose_button, Rect2(0.37, 0.9, 0.26, 0.07))
 	_roster_panel.add_child(_choose_button)
 	_back_hero = _button(tr("menu.back"), _close_roster)
@@ -375,6 +360,7 @@ func _enter_settings() -> void:
 	if _hero_locked(_preview_id) or _phase == "settings":
 		return
 	Audio.play("hero_lock")
+	HeroLockFx.play(_stage_ctl, Roster.COLORS.get(_preview_id, Color.WHITE))
 	_phase = "settings"
 	_header.call("set_subtitle", tr("menu.prepare_title"))
 	_roster_choices.get_parent().get_parent().mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -578,6 +564,8 @@ func _build_preview(parent: Control) -> void:
 	_place(stage, HERO_RECT)
 	parent.add_child(stage)
 	_stage_ctl = stage
+	_watermark = HeroWatermark.new()
+	stage.add_child(_watermark)
 	_preview_frame = SubViewportContainer.new()
 	_preview_frame.stretch = true
 	_preview_frame.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -698,6 +686,7 @@ func _preview_hero(id: String) -> void:
 	portrait.region = CONCEPT_REGIONS[_preview_id]
 	_preview_art.texture = portrait
 	_fill_sheet(_preview_id)
+	_watermark.call("show_hero", str(Roster.data(_preview_id).get("name", _preview_id)), color)
 	_refresh_launch()
 
 
@@ -788,10 +777,6 @@ func _hero_locked(id: String) -> bool:
 func _select_hero(id: String) -> void:
 	_preview_hero(id)
 	(_roster_choices.get_child(Roster.IDS.find(_preview_id)) as Button).set_pressed_no_signal(true)
-	var hero_buttons := {}
-	for i in Roster.IDS.size():
-		hero_buttons[Roster.IDS[i]] = _roster_choices.get_child(i)
-	_mark(hero_buttons, _preview_id)
 	if _hero_locked(_preview_id):
 		return
 	MatchSettings.hero = _preview_id
