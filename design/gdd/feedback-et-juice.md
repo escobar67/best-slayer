@@ -388,6 +388,33 @@ la sensation de force de frappe, les bruits ». Audits indépendants (game feel,
   remparts, Sévère et Demain-9 rejouent leur chute à l'envers (braises, rembobinage). Relève non interrompue par les
   coups ; bouger après `cancel_from` rend la main. Pas de ralenti (ADR-0005). Verrous : `entrance_rules_test.gd`,
   `hero_entrance_test.gd`.
+- **R-F8. Caméra de séquence** (2026-11-25, demande de Juan David : « que la caméra les suive, qu'on les voie de face
+  [...] puis qu'elle se mette directement en position » ; « pour la mort, la caméra s'élève pour montrer le personnage
+  d'en haut [...] avec un zoom peut-être léger » ; ADR-0017) : pendant une séquence R-F7 du héros LOCAL, une seconde
+  caméra (`src/gameplay/camera/sequence_camera.gd`, modèle pur `shot_rules.gd`) joue un plan décrit en données
+  (`heroes/<id>.json > entrance > camera`, plans communs `feedback.json > sequence_camera > defaults`), puis rend
+  l'image par un raccord exact sur la caméra de jeu, qui continue de vivre derrière (souris, épaule, murs).
+  **Arrivée** : Fantassin — plan bas de face vers le ciel, la caméra suit la chute, poussée et secousse brève à
+  l'impact, orbite de face vers le dos pendant qu'il se relève ; Sévère — grande grue qui descend avec elle dans la
+  braise, orbite vers son dos pendant qu'elle se pose ; Brèche — ras du sol face à la Faille, poussée lente, secousse
+  et recul quand les remparts s'ouvrent, passage par-dessus l'épaule ; Demain-9 — travelling latéral qui suit la
+  glissade avec un léger retard, claquement au freinage, raccord derrière. Le raccord se termine **au tick même** où
+  le verrou `lock_s` s'achève (jamais avant, jamais après) ; le verrou ne se décompte pas tant que l'arrivée attend
+  derrière l'écran de chargement. **Passer l'arrivée** : attaque ou dash après `skip.min_s` s visibles ; le verrou
+  tombe à `skip.blend_s` s, le héros file vers sa pose finale, la caméra raccorde dans ce temps. **Mort** : la caméra
+  part de la caméra de jeu, s'élève en grue jusqu'à une plongée presque verticale (74°) avec une poussée et une dérive
+  lente, sans contre-plongée ni ralenti ; étalonnage local (désaturation, vignette, ombres froides, fondu sans
+  flash) ; tenue sur le corps jusqu'à la réapparition ou la relève. **Coop** : plan plus court et vue large qui garde
+  le corps et l'allié vivant le plus proche dans le cadre. **Réapparition / relève** : la caméra redescend de la
+  plongée vers la caméra de jeu (coupe franche si le héros réapparaît loin du corps) ; le joueur a la main tout de
+  suite : s'il bouge ou frappe, le raccord se termine en `input_return_s`. **Confort** : rayon de la cible vers la
+  caméra sur les calques du décor (jamais à travers un mur), hauteur minimale, roulis ≤ 4°, lacet ≤ 260 °/s.
+  **Accessibilité** (Options > Jeu > « Plans cinématiques ») : Complets (défaut), Réduits (mouvements courts vers la
+  pose de jeu, ni orbite, ni roulis, ni secousse), Désactivés (la caméra de jeu reste en place, la séquence du héros
+  se joue) ; secousse × « Secousse de l'écran ». **Coop** : seul le héros local a cette caméra ; un allié qui arrive
+  ou meurt ne déplace jamais la caméra des autres. Verrous : `tests/unit/feedback/shot_rules_test.gd`,
+  `tests/integration/controller/sequence_camera_test.gd` ; captures `tools/qa/capture_entrance.gd` (préfixe
+  `camera`, ligne RACCORD).
 
 ### Plans de caméra d'ultime (2026-11-25, demande de Juan David)
 

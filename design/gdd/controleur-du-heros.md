@@ -74,6 +74,10 @@ ressource qu'on gère : court, sec, invulnérable, avec un léger élargissement
    (`hero_readability.camera_crowd`) recule, monte et recentre la caméra. Champ de vision
    élargi de `dash_fov_kick` pendant le dash. Tremblements (shake) fournis par Feedback & juice.
    La souris est capturée en jeu, libérée par Échap et sur les menus.
+   **Séquences** (2026-11-25, Feedback & juice R-F8, ADR-0017) : pendant l'arrivée, la mort, la réapparition ou la
+   relève du héros local, une caméra de séquence prend l'image puis la rend à cette caméra par un raccord exact ; la
+   caméra de jeu reste l'unique caméra de contrôle et continue de se mettre à jour derrière. Le verrou de l'arrivée
+   (`lock_s`) ne se décompte pas pendant l'écran de chargement et se passe par attaque ou dash.
 6. **États imposés par d'autres systèmes.** Le contrôleur respecte deux restrictions venues de l'extérieur :
    **ralenti** (pendant une attaque : vitesse × `attack_move_factor`, fixé par le Combat) et **étourdi**
    (après un coup reçu : pas de saut, pas de dash, décélération, durée fixée par le Combat).
