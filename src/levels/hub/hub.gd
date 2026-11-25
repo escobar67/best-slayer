@@ -8,6 +8,7 @@ const Station := preload("res://src/levels/hub/hub_station.gd")
 const Dummy := preload("res://src/levels/hub/training_dummy.gd")
 const HubDecor := preload("res://src/levels/hub/hub_decor.gd")
 const LaunchModel := preload("res://src/core/launch_model.gd")
+const LoadingScreen := preload("res://src/ui/loading_screen.gd")
 const OptionsMenu := preload("res://src/ui/options_menu.gd")
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
@@ -685,7 +686,7 @@ func _start(mode: String, seed: int) -> void:
 	get_tree().paused = false
 	NetSession.use_offline(get_tree())   # solo : pair hors ligne, aucune socket (plan multijoueur E09b)
 	# Carte retenue sur l'écran de lancement du menu (Cour par défaut)
-	get_tree().change_scene_to_file(MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map))
+	LoadingScreen.launch(get_tree(), MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map), LoadingScreen.solo_info())
 
 
 func _resume() -> void:
@@ -703,4 +704,4 @@ func _resume() -> void:
 	MatchSettings.map = MapCatalog.resolve(GameData.get_domain("arena_maps"), str(data.get("map", "cour")))
 	get_tree().paused = false
 	NetSession.use_offline(get_tree())
-	get_tree().change_scene_to_file(MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map))
+	LoadingScreen.launch(get_tree(), MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map), LoadingScreen.solo_info())
