@@ -1320,6 +1320,9 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-25 (Claude, branche `claude/2026-11-25-choix-de-carte`, PR brouillon `[En cours] Choix de la carte`) :
+  choix de la carte au lancement d'une partie (Cour des Astres, nuit / Radôme 12, jour) — remplace le lien
+  « Radôme 12 (essai) » ; Radôme jouable en vraie partie (apparitions sur un disque, boss, reprise).
 - 2026-11-24 (Claude) : **arène « Le Radôme 12 »** — phase 1 (blocage) livrée, PR #88 ; **en attente du test de
   Juan David** (menu > « Radôme 12 (essai) ») avant la phase 2. Phase 2, à faire dans l'ordre : (1) **bloquant** :
   `SpawnPlacer.in_arena` / `clamp_to_arena` et `match_server.safe_point` savent une arène ronde (`arena_radius` =
