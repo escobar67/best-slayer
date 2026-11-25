@@ -23,6 +23,10 @@ const Portraits := preload("res://src/ui/hero_portraits.gd")
 const HeroStage := preload("res://src/ui/hero_stage.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const CelesteHeader := preload("res://src/ui/celeste_header.gd")
+const HeroWatermark := preload("res://src/ui/hero_watermark.gd")
+const HeroLockFx := preload("res://src/ui/hero_lock_fx.gd")
+const UiFonts := preload("res://src/core/ui_fonts.gd")
+const HeroCard := preload("res://src/ui/hero_card.gd")
 const HeroSheetView := preload("res://src/ui/hero_sheet_view.gd")
 
 const HERO_RECT := Rect2(0.27, 0.1, 0.44, 0.78)
@@ -40,6 +44,7 @@ var _difficulty_button: Button
 var _options_label: Label
 var _slots_box: VBoxContainer
 var _stage: HeroStage
+var _watermark: Label
 var _stage_name: Label
 var _stage_role: Label
 var _sheet_panel: PanelContainer
@@ -125,6 +130,7 @@ func _show_hero(id: String) -> void:
 	var color: Color = Roster.COLORS.get(id, Color.WHITE)
 	_stage_name.text = str(s["name"])
 	_stage_name.add_theme_color_override("font_color", color)
+	_watermark.call("show_hero", str(s["name"]), color)
 	_stage_role.text = str(s["role"])
 	(_sheet_panel as PanelContainer).call("show_hero", id)
 
@@ -197,20 +203,11 @@ func _mark_tiles(picks: Dictionary, my_hero: String, locked: bool) -> void:
 		var chosen := id == my_hero
 		button.set_pressed_no_signal(chosen)
 		button.disabled = locked and not chosen
-		(t["name"] as Label).text = ("◆  " if chosen else "") + str(Roster.data(id).get("name", id))
-		(t["name"] as Label).add_theme_color_override("font_color", UiTheme.GOLD if chosen else UiTheme.IVORY)
-		var row: HBoxContainer = t["picks"]
-		for c in row.get_children():
-			row.remove_child(c)
-			c.queue_free()
+		var tags: Array = []
 		var waves: Dictionary = _last_view.get("waves", {})
 		for slot: int in picks.get(id, []):
-			var tag := Label.new()
-			tag.text = "J%d" % slot
-			tag.theme_type_variation = &"TechLabel"
-			tag.add_theme_font_size_override("font_size", 13)
-			tag.add_theme_color_override("font_color", Model.PlayerColors.of(slot, waves))
-			row.add_child(tag)
+			tags.append({"text": "J%d" % slot, "color": Model.PlayerColors.of(slot, waves)})
+		button.call("set_picks", tags)
 
 
 func _on_tile_pressed(id: String) -> void:
@@ -254,6 +251,8 @@ func _build() -> void:
 	_stage_ctl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place(_stage_ctl, HERO_RECT)
 	_root.add_child(_stage_ctl)
+	_watermark = HeroWatermark.new()
+	_stage_ctl.add_child(_watermark)
 	_stage = HeroStage.new()
 	_stage.name = "Stage"
 	_stage_ctl.add_child(_stage)
@@ -316,7 +315,10 @@ func _build() -> void:
 	_choose = Button.new()
 	_choose.name = "ChooseButton"
 	_choose.text = tr("menu.choose")
-	_choose.add_theme_font_size_override("font_size", 22)
+	_choose.add_theme_font_size_override("font_size", 24)
+	_choose.add_theme_font_override("font", UiFonts.celeste_title())
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		_choose.add_theme_stylebox_override(state, UiTheme.celeste_primary(state))
 	_choose.pressed.connect(_on_choose)
 	_place(_choose, Rect2(0.37, 0.9, 0.26, 0.07))
 	_root.add_child(_choose)
@@ -379,6 +381,7 @@ func _settings_column() -> Control:
 ## « Choisir » : l'invité verrouille son héros (l'état revenu du salon ouvre l'étape 2), l'hôte passe aux réglages.
 func _on_choose() -> void:
 	Audio.play("hero_lock")
+	HeroLockFx.play(_stage_ctl, Roster.COLORS.get(hero_shown, Color.WHITE))
 	if bool(_last_view.get("is_host", false)):
 		_host_chosen = true
 		_set_phase("settings", true)
@@ -441,57 +444,14 @@ func _sheet_column() -> Control:
 
 
 func _tile(id: String, group: ButtonGroup) -> Button:
-	var button := Button.new()
-	button.name = "Tile_%s" % id
-	button.toggle_mode = true
-	button.button_group = group
-	button.custom_minimum_size = Vector2(0, 96)
-	button.clip_contents = true
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-		button.add_theme_stylebox_override(state, UiTheme.hero_card("pressed" if state == "hover_pressed" else state))
-	button.pressed.connect(_on_tile_pressed.bind(id))
-	button.mouse_entered.connect(func() -> void: Audio.play("hero_hover"))
-	button.focus_entered.connect(func() -> void: Audio.play("hero_hover"))
-	var face := TextureRect.new()   # buste à droite de la carte
-	face.texture = Portraits.bust(id)
-	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	face.anchor_left = 0.62
-	face.anchor_right = 1.0
-	face.anchor_bottom = 1.0
-	face.offset_top = 3
-	face.offset_bottom = -3
-	face.offset_right = -3
-	button.add_child(face)
-	var box := VBoxContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 2)
-	box.anchor_right = 0.62
-	box.anchor_bottom = 1.0
-	box.offset_left = 20
-	button.add_child(box)
-	var name_label := Label.new()
-	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	name_label.theme_type_variation = &"TechLabel"
-	name_label.add_theme_font_size_override("font_size", 16)
-	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(name_label)
-	var role := Label.new()
-	role.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	role.text = str(Roster.data(id).get("role", ""))
-	role.add_theme_font_size_override("font_size", 13)
-	role.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
-	box.add_child(role)
-	var picks := HBoxContainer.new()
-	picks.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	picks.add_theme_constant_override("separation", 6)
-	picks.custom_minimum_size = Vector2(0, 18)
-	box.add_child(picks)
-	_tiles[id] = {"button": button, "name": name_label, "picks": picks}
-	return button
+	var data := Roster.data(id)
+	var card: Button = HeroCard.new()
+	card.name = "Tile_%s" % id
+	card.button_group = group
+	card.pressed.connect(_on_tile_pressed.bind(id))
+	card.call("setup", id, str(data.get("name", id)), str(data.get("role", "")), Portraits.bust(id), Roster.COLORS[id])
+	_tiles[id] = {"button": card}
+	return card
 
 
 func _label(parent: Control, size: int, color: Color, wrap: bool) -> Label:

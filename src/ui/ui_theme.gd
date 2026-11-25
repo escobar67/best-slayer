@@ -395,6 +395,26 @@ static func _build_celeste() -> Theme:
 	return t
 
 
+## Bouton principal Céleste (« Choisir ») : pilule à liseré cyan en permanence, halo doux, étoile au bout gauche.
+## `state` : "normal", "hover", "pressed", "disabled", "focus".
+static func celeste_primary(state: String) -> StyleBox:
+	var b := celeste_button(state, 44, true) as CelesteBox
+	b.content_margin_top = 12
+	b.content_margin_bottom = 12
+	if state in ["normal", "focus"]:
+		b.fill_top = Color(0.04, 0.1, 0.13, 0.82)
+		b.fill_bottom = Color(0.02, 0.05, 0.07, 0.86)
+		b.border = Color(ACCENT, 0.8)
+		b.border_width = 1.5
+		b.glow = Color(ACCENT, 0.32)
+		b.glow_size = 7.0
+		b.ornament = state == "normal"
+	elif state == "hover":
+		b.glow_size = 10.0
+		b.fill_top = Color(0.07, 0.2, 0.24, 0.92)
+	return b
+
+
 ## Pilule Céleste par état : "normal", "hover", "pressed", "disabled", "focus" (liseré seul, posé par-dessus),
 ## "quiet" (onglet inactif). `pad_x` : marge du texte ; `ornament` : arc et étoile du coin haut gauche.
 ## Ex. `button.add_theme_stylebox_override("normal", UiTheme.celeste_button("normal", 16, false))`.
