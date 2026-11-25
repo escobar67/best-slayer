@@ -35,4 +35,7 @@ func _run() -> void:
 	menu.call("_select_hero", hero)
 	await _wait(25)
 	await _shot("aaa-selection-%s.png" % tag)
+	menu.call("_enter_settings")
+	await _wait(50)
+	await _shot("aaa-reglages-%s.png" % tag)
 	quit()

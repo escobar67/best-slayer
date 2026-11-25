@@ -395,6 +395,26 @@ static func _build_celeste() -> Theme:
 	return t
 
 
+## Bouton principal Céleste (« Choisir ») : pilule à liseré cyan en permanence, halo doux, étoile au bout gauche.
+## `state` : "normal", "hover", "pressed", "disabled", "focus".
+static func celeste_primary(state: String) -> StyleBox:
+	var b := celeste_button(state, 44, true) as CelesteBox
+	b.content_margin_top = 12
+	b.content_margin_bottom = 12
+	if state in ["normal", "focus"]:
+		b.fill_top = Color(0.04, 0.1, 0.13, 0.82)
+		b.fill_bottom = Color(0.02, 0.05, 0.07, 0.86)
+		b.border = Color(ACCENT, 0.8)
+		b.border_width = 1.5
+		b.glow = Color(ACCENT, 0.32)
+		b.glow_size = 7.0
+		b.ornament = state == "normal"
+	elif state == "hover":
+		b.glow_size = 10.0
+		b.fill_top = Color(0.07, 0.2, 0.24, 0.92)
+	return b
+
+
 ## Pilule Céleste par état : "normal", "hover", "pressed", "disabled", "focus" (liseré seul, posé par-dessus),
 ## "quiet" (onglet inactif). `pad_x` : marge du texte ; `ornament` : arc et étoile du coin haut gauche.
 ## Ex. `button.add_theme_stylebox_override("normal", UiTheme.celeste_button("normal", 16, false))`.
@@ -449,6 +469,42 @@ static func celeste_button(state: String, pad_x := 30, ornament := true) -> Styl
 			b.fill_bottom = Color(0.03, 0.035, 0.05, 0.8)
 			b.border = Color(LINE, 0.72)
 			b.border_width = 1.4
+	return b
+
+
+## Carte de héros (liste de sélection, planche ui_selection_celeste_v1) : panneau arrondi ; actif : liseré cyan et halo.
+static func hero_card(state: String) -> StyleBox:
+	var b := CelesteBox.new()
+	b.kind = CelesteBox.Kind.PANEL
+	b.radius = 18.0
+	b.chamfer = 0.0
+	b.ornament = false
+	b.content_margin_left = 20
+	b.content_margin_right = 12
+	b.content_margin_top = 8
+	b.content_margin_bottom = 8
+	b.fill_top = Color(0.05, 0.06, 0.08, 0.85)
+	b.fill_bottom = Color(0.025, 0.03, 0.045, 0.9)
+	b.border = Color(LINE, 0.45)
+	b.border_width = 1.2
+	match state:
+		"hover":
+			b.border = Color(ACCENT, 0.7)
+			b.fill_top = Color(0.06, 0.1, 0.12, 0.9)
+		"pressed":
+			b.border = Color(ACCENT, 1.0)
+			b.border_width = 1.8
+			b.fill_top = Color(0.07, 0.17, 0.2, 0.92)
+			b.fill_bottom = Color(0.03, 0.08, 0.1, 0.94)
+			b.glow = Color(ACCENT, 0.6)
+			b.glow_size = 5.0
+		"focus":
+			b.fill_top = Color(0, 0, 0, 0)
+			b.fill_bottom = Color(0, 0, 0, 0)
+			b.border = Color(ACCENT, 0.95)
+			b.border_width = 1.8
+			b.glow = Color(ACCENT, 0.6)
+			b.glow_size = 5.0
 	return b
 
 

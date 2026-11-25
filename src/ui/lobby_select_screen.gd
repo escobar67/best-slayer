@@ -22,6 +22,15 @@ const Sheet := preload("res://src/ui/hero_sheet_model.gd")
 const Portraits := preload("res://src/ui/hero_portraits.gd")
 const HeroStage := preload("res://src/ui/hero_stage.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
+const CelesteHeader := preload("res://src/ui/celeste_header.gd")
+const HeroWatermark := preload("res://src/ui/hero_watermark.gd")
+const HeroLockFx := preload("res://src/ui/hero_lock_fx.gd")
+const UiFonts := preload("res://src/core/ui_fonts.gd")
+const HeroCard := preload("res://src/ui/hero_card.gd")
+const HeroSheetView := preload("res://src/ui/hero_sheet_view.gd")
+
+const HERO_RECT := Rect2(0.27, 0.1, 0.44, 0.78)
+const STAGE_SIDE_RECT := Rect2(0.04, 0.1, 0.46, 0.78)
 
 const LAYER := 90
 const TILE_SIZE := Vector2(150, 204)
@@ -35,11 +44,20 @@ var _difficulty_button: Button
 var _options_label: Label
 var _slots_box: VBoxContainer
 var _stage: HeroStage
+var _watermark: Label
 var _stage_name: Label
 var _stage_role: Label
 var _sheet_panel: PanelContainer
-var _sheet_style: StyleBoxFlat
-var _sheet := {}
+var _header: Control
+var _stage_ctl: Control
+var _list_scroll: Control
+var _team_panel: Control
+var _choose: Button
+var _back: Button
+var _bottom_actions: Control
+var _phase := "hero"
+var _host_chosen := false
+var _phase_tween: Tween
 var _tiles := {}
 var _action: Button
 var _leave: Button
@@ -63,7 +81,7 @@ func apply(view: Dictionary) -> void:
 	var players: Array = view.get("players", [])
 	var my_hero := Roster.valid_id(str(view.get("my_hero", "fantassin")))
 	_title_status.text = str(view.get("status_text", ""))
-	_title_status.visible = _title_status.text != ""
+	_title_status.visible = _title_status.text != "" and _phase == "settings"
 	_mode_button.visible = is_host
 	_difficulty_button.visible = is_host
 	_mode_button.text = str(view.get("mode_text", ""))
@@ -76,6 +94,10 @@ func apply(view: Dictionary) -> void:
 	_show_hero(my_hero)
 	_action.text = str(view.get("action_text", ""))
 	_action.disabled = bool(view.get("action_disabled", false))
+	_back.visible = is_host   # l'invité déverrouille avec le bouton d'action
+	var want := "settings" if (locked if not is_host else _host_chosen) else "hero"
+	if want != _phase:
+		_set_phase(want, true)
 	if not _focused_once and visible_in_tree():
 		_focused_once = true
 		(_tiles[my_hero]["button"] as Button).grab_focus.call_deferred()
@@ -108,8 +130,9 @@ func _show_hero(id: String) -> void:
 	var color: Color = Roster.COLORS.get(id, Color.WHITE)
 	_stage_name.text = str(s["name"])
 	_stage_name.add_theme_color_override("font_color", color)
+	_watermark.call("show_hero", str(s["name"]), color)
 	_stage_role.text = str(s["role"])
-	_fill_sheet(s, color)
+	(_sheet_panel as PanelContainer).call("show_hero", id)
 
 
 func _fill_slots(rows: Array[Dictionary]) -> void:
@@ -180,20 +203,11 @@ func _mark_tiles(picks: Dictionary, my_hero: String, locked: bool) -> void:
 		var chosen := id == my_hero
 		button.set_pressed_no_signal(chosen)
 		button.disabled = locked and not chosen
-		(t["name"] as Label).text = ("◆  " if chosen else "") + str(Roster.data(id).get("name", id))
-		(t["name"] as Label).add_theme_color_override("font_color", UiTheme.GOLD if chosen else UiTheme.IVORY)
-		var row: HBoxContainer = t["picks"]
-		for c in row.get_children():
-			row.remove_child(c)
-			c.queue_free()
+		var tags: Array = []
 		var waves: Dictionary = _last_view.get("waves", {})
 		for slot: int in picks.get(id, []):
-			var tag := Label.new()
-			tag.text = "J%d" % slot
-			tag.theme_type_variation = &"TechLabel"
-			tag.add_theme_font_size_override("font_size", 13)
-			tag.add_theme_color_override("font_color", Model.PlayerColors.of(slot, waves))
-			row.add_child(tag)
+			tags.append({"text": "J%d" % slot, "color": Model.PlayerColors.of(slot, waves)})
+		button.call("set_picks", tags)
 
 
 func _on_tile_pressed(id: String) -> void:
@@ -201,6 +215,20 @@ func _on_tile_pressed(id: String) -> void:
 
 
 # --- Construction ----------------------------------------------------------------------------------------
+# Deux étapes (demande de Juan David, 2026-11-25) : 1) le héros seul, comme la planche de sélection ; 2) le héros glisse
+# à gauche et laisse la place à l'équipe et aux réglages. L'invité passe à l'étape 2 en verrouillant son héros, l'hôte
+# en validant le sien ; l'étape suivante revient d'elle-même quand l'invité déverrouille.
+
+func _place(node: Control, frac: Rect2) -> void:
+	node.anchor_left = frac.position.x
+	node.anchor_top = frac.position.y
+	node.anchor_right = frac.end.x
+	node.anchor_bottom = frac.end.y
+	node.offset_left = 0
+	node.offset_top = 0
+	node.offset_right = 0
+	node.offset_bottom = 0
+
 
 func _build() -> void:
 	_root = Control.new()
@@ -217,268 +245,213 @@ func _build() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 64)
-	margin.add_theme_constant_override("margin_right", 64)
-	margin.add_theme_constant_override("margin_top", 36)
-	margin.add_theme_constant_override("margin_bottom", 32)
-	_root.add_child(margin)
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
-	margin.add_child(column)
-	column.add_child(_top_bar())
-	var middle := HBoxContainer.new()
-	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	middle.add_theme_constant_override("separation", 22)
-	column.add_child(middle)
-	middle.add_child(_team_column())
-	middle.add_child(_stage_column())
-	middle.add_child(_sheet_column())
-	column.add_child(_bottom_bar())
-
-
-func _top_bar() -> Control:
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 24)
-	var left := VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_theme_constant_override("separation", 2)
-	bar.add_child(left)
-	var title := Label.new()
-	title.text = tr("lobby.title")
-	title.theme_type_variation = &"HeaderLabel"
-	title.add_theme_font_size_override("font_size", UiTheme.heading_size(46))
-	left.add_child(title)
+	# héros au centre
+	_stage_ctl = Control.new()
+	_stage_ctl.name = "StageBox"
+	_stage_ctl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(_stage_ctl, HERO_RECT)
+	_root.add_child(_stage_ctl)
+	_watermark = HeroWatermark.new()
+	_stage_ctl.add_child(_watermark)
+	_stage = HeroStage.new()
+	_stage.name = "Stage"
+	_stage_ctl.add_child(_stage)
+	_stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# nom et rôle sous le plateau : retirés (déjà dans la fiche et la carte) ; les étiquettes restent pour les tests
+	_stage_name = Label.new()
+	_stage_name.name = "HeroName"
+	_stage_name.hide()
+	_stage_role = Label.new()
+	_stage_role.hide()
+	_stage_ctl.add_child(_stage_name)
+	_stage_ctl.add_child(_stage_role)
+	# en-tête
+	_header = CelesteHeader.new()
+	_header.title_text = tr("menu.game_name")
+	_header.subtitle_text = tr("lobby.title")
+	_place(_header, Rect2(0.25, 0.0, 0.5, 0.11))
+	_root.add_child(_header)
 	_title_status = Label.new()
 	_title_status.name = "Status"
-	_title_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title_status.add_theme_font_size_override("font_size", 16)
 	_title_status.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
-	left.add_child(_title_status)
-	var options := VBoxContainer.new()
-	options.add_theme_constant_override("separation", 6)
-	bar.add_child(options)
+	_title_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_title_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_place(_title_status, Rect2(0.04, 0.12, 0.46, 0.06))
+	_root.add_child(_title_status)
+	# liste des héros (étape 1)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_place(scroll, Rect2(0.025, 0.12, 0.225, 0.8))
+	_root.add_child(scroll)
+	_list_scroll = scroll
+	var cards := VBoxContainer.new()
+	cards.name = "HeroGrid"
+	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards.add_theme_constant_override("separation", 8)
+	scroll.add_child(cards)
+	var group := ButtonGroup.new()
+	for id: String in Roster.IDS:
+		cards.add_child(_tile(id, group))
+	# fiche (étape 1)
+	_root.add_child(_sheet_column())
+	_place(_sheet_panel, Rect2(0.715, 0.12, 0.26, 0.78))
+	_sheet_panel.anchor_bottom = _sheet_panel.anchor_top   # la fiche épouse son contenu et grandit vers le bas
+	_sheet_panel.grow_vertical = Control.GROW_DIRECTION_END
+	# équipe et réglages (étape 2)
+	_team_panel = _settings_column()
+	_place(_team_panel, Rect2(0.56, 0.1, 0.4, 0.78))
+	_root.add_child(_team_panel)
+	_team_panel.hide()
+	# boutons
+	_leave = Button.new()
+	_leave.name = "LeaveButton"
+	_leave.text = tr("net.cancel")
+	_leave.custom_minimum_size = Vector2(120, 40)
+	_leave.add_theme_font_size_override("font_size", 16)
+	_leave.pressed.connect(func() -> void: leave_pressed.emit())
+	_place(_leave, Rect2(0.025, 0.035, 0.1, 0.055))
+	_root.add_child(_leave)
+	_choose = Button.new()
+	_choose.name = "ChooseButton"
+	_choose.text = tr("menu.choose")
+	_choose.add_theme_font_size_override("font_size", 24)
+	_choose.add_theme_font_override("font", UiFonts.celeste_title())
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		_choose.add_theme_stylebox_override(state, UiTheme.celeste_primary(state))
+	_choose.pressed.connect(_on_choose)
+	_place(_choose, Rect2(0.37, 0.9, 0.26, 0.07))
+	_root.add_child(_choose)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 10)
+	_place(actions, Rect2(0.56, 0.9, 0.4, 0.07))
+	_root.add_child(actions)
+	_bottom_actions = actions
+	_action = Button.new()
+	_action.name = "ActionButton"
+	_action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_action.custom_minimum_size = Vector2(0, 56)
+	_action.add_theme_font_size_override("font_size", 20)
+	_action.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_action.pressed.connect(func() -> void: action_pressed.emit())
+	actions.add_child(_action)
+	_back = Button.new()
+	_back.name = "BackButton"
+	_back.text = tr("menu.back")
+	_back.custom_minimum_size = Vector2(150, 56)
+	_back.pressed.connect(func() -> void:
+		_host_chosen = false
+		_set_phase("hero", true))
+	actions.add_child(_back)
+	actions.hide()
+
+
+## Étape 2 : l'équipe (une ligne par joueur, état en toutes lettres) et les réglages de l'hôte.
+func _settings_column() -> Control:
+	var panel := PanelContainer.new()
+	panel.name = "TeamPanel"
+	panel.add_theme_stylebox_override("panel", UiTheme.celeste_panel(true, 22.0, 26))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	panel.add_child(box)
+	var head := Label.new()
+	head.text = tr("lobby.players")
+	head.theme_type_variation = &"HeaderLabel"
+	head.add_theme_font_size_override("font_size", UiTheme.heading_size(30))
+	box.add_child(head)
+	_slots_box = VBoxContainer.new()
+	_slots_box.name = "Slots"
+	_slots_box.add_theme_constant_override("separation", 8)
+	box.add_child(_slots_box)
 	_mode_button = _cycler(func(step: int) -> void: mode_step.emit(step))
 	_mode_button.name = "ModeButton"
-	options.add_child(_mode_button)
+	box.add_child(_mode_button)
 	_difficulty_button = _cycler(func(step: int) -> void: difficulty_step.emit(step))
 	_difficulty_button.name = "DifficultyButton"
-	options.add_child(_difficulty_button)
+	box.add_child(_difficulty_button)
 	_options_label = Label.new()
 	_options_label.name = "Options"
 	_options_label.theme_type_variation = &"TechLabel"
 	_options_label.add_theme_font_size_override("font_size", 18)
-	options.add_child(_options_label)
-	return bar
+	_options_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_options_label)
+	return panel
 
 
-func _team_column() -> Control:
-	var column := VBoxContainer.new()
-	column.custom_minimum_size = Vector2(340, 0)
-	column.add_theme_constant_override("separation", 8)
-	var head := Label.new()
-	head.text = tr("lobby.players")
-	head.theme_type_variation = &"TechLabel"
-	head.add_theme_font_size_override("font_size", 15)
-	head.add_theme_color_override("font_color", UiTheme.ACCENT)
-	column.add_child(head)
-	_slots_box = VBoxContainer.new()
-	_slots_box.name = "Slots"
-	_slots_box.add_theme_constant_override("separation", 8)
-	column.add_child(_slots_box)
-	return column
+## « Choisir » : l'invité verrouille son héros (l'état revenu du salon ouvre l'étape 2), l'hôte passe aux réglages.
+func _on_choose() -> void:
+	Audio.play("hero_lock")
+	HeroLockFx.play(_stage_ctl, Roster.COLORS.get(hero_shown, Color.WHITE))
+	if bool(_last_view.get("is_host", false)):
+		_host_chosen = true
+		_set_phase("settings", true)
+	else:
+		action_pressed.emit()
 
 
-## Au centre : le héros en pied, son nom et son rôle dessous.
-func _stage_column() -> Control:
-	var column := VBoxContainer.new()
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override("separation", 0)
-	_stage = HeroStage.new()
-	_stage.name = "Stage"
-	_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(_stage)
-	_stage_name = Label.new()
-	_stage_name.name = "HeroName"
-	_stage_name.theme_type_variation = &"HeaderLabel"
-	_stage_name.add_theme_font_size_override("font_size", UiTheme.heading_size(48))
-	_stage_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_stage_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_stage_name)
-	_stage_role = Label.new()
-	_stage_role.theme_type_variation = &"TechLabel"
-	_stage_role.add_theme_font_size_override("font_size", 20)
-	_stage_role.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
-	_stage_role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(_stage_role)
-	return column
+func _set_phase(phase: String, animate: bool) -> void:
+	if phase == _phase:
+		return
+	_phase = phase
+	_header.call("set_subtitle", tr("menu.prepare_title") if phase == "settings" else tr("lobby.title"))
+	_title_status.visible = _title_status.text != "" and phase == "settings"
+	var hero_nodes: Array = [_choose, _leave, _sheet_panel, _list_scroll]
+	var rect := STAGE_SIDE_RECT if phase == "settings" else HERO_RECT
+	if _phase_tween != null:
+		_phase_tween.kill()
+	if not animate or not is_inside_tree():
+		_stage_ctl.anchor_left = rect.position.x
+		_stage_ctl.anchor_right = rect.end.x
+		for n: Control in hero_nodes:
+			n.visible = phase == "hero"
+			n.modulate.a = 1.0
+		_team_panel.visible = phase == "settings"
+		_bottom_actions.visible = phase == "settings"
+		return
+	if phase == "settings":
+		_stage.pulse()
+		_team_panel.modulate.a = 0.0
+		_team_panel.show()
+		_bottom_actions.modulate.a = 0.0
+		_bottom_actions.show()
+	else:
+		for n: Control in hero_nodes:
+			n.modulate.a = 0.0
+			n.show()
+	_phase_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var to_hero := phase == "hero"
+	for n: Control in hero_nodes:
+		if to_hero:
+			_phase_tween.tween_property(n, "modulate:a", 1.0, 0.35).set_delay(0.25)
+		else:
+			_phase_tween.tween_property(n, "modulate:a", 0.0, 0.25)
+	_phase_tween.tween_property(_stage_ctl, "anchor_left", rect.position.x, 0.5).set_delay(0.12)
+	_phase_tween.tween_property(_stage_ctl, "anchor_right", rect.end.x, 0.5).set_delay(0.12)
+	_phase_tween.tween_property(_team_panel, "modulate:a", 0.0 if to_hero else 1.0, 0.3).set_delay(0.0 if to_hero else 0.3)
+	_phase_tween.tween_property(_bottom_actions, "modulate:a", 0.0 if to_hero else 1.0, 0.3).set_delay(0.0 if to_hero else 0.3)
+	_phase_tween.chain().tween_callback(func() -> void:
+		for n: Control in hero_nodes:
+			n.visible = to_hero
+		_team_panel.visible = not to_hero
+		_bottom_actions.visible = not to_hero
+		(_choose if to_hero else _action).grab_focus())
 
 
-## À droite : la fiche du héros (style, prise en main, présentation, stats, kit).
+## À droite : la fiche condensée du héros (composant partagé avec le solo : `hero_sheet_view.gd`).
 func _sheet_column() -> Control:
-	_sheet_panel = PanelContainer.new()
-	_sheet_panel.name = "HeroSheet"
-	_sheet_panel.custom_minimum_size = Vector2(440, 0)
-	_sheet_style = StyleBoxFlat.new()
-	_sheet_style.bg_color = Color(0.03, 0.04, 0.06, 0.82)
-	_sheet_style.border_width_left = 3
-	_sheet_style.set_corner_radius_all(6)
-	_sheet_style.content_margin_left = 24
-	_sheet_style.content_margin_right = 22
-	_sheet_style.content_margin_top = 16
-	_sheet_style.content_margin_bottom = 16
-	_sheet_panel.add_theme_stylebox_override("panel", _sheet_style)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_sheet_panel.add_child(scroll)
-	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 6)
-	scroll.add_child(box)
-	_sheet["style"] = _label(box, 15, UiTheme.TEXT, true)
-	var pips_row := HBoxContainer.new()
-	pips_row.add_theme_constant_override("separation", 10)
-	box.add_child(pips_row)
-	var pips_caption := _label(pips_row, 14, UiTheme.TEXT_DIM, false)
-	pips_caption.text = tr("hero.sheet.difficulty")
-	_sheet["pips"] = _label(pips_row, 16, UiTheme.GOLD, false)
-	_sheet["level"] = _label(pips_row, 14, UiTheme.TEXT, false)
-	_sheet["pitch"] = _label(box, 15, UiTheme.TEXT, true)
-	box.add_child(HSeparator.new())
-	var stats := {}
-	for key: String in Sheet.STATS:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		box.add_child(row)
-		var caption := _label(row, 14, UiTheme.TEXT_DIM, false)
-		caption.text = tr("hero.stat.%s" % key)
-		caption.custom_minimum_size.x = 118
-		var track := Panel.new()
-		track.custom_minimum_size = Vector2(0, 10)
-		track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		track.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		track.add_theme_stylebox_override("panel", UiTheme.bar_background())
-		row.add_child(track)
-		var fill := Panel.new()
-		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fill.anchor_bottom = 1.0
-		track.add_child(fill)
-		var value := _label(row, 14, UiTheme.IVORY, false)
-		value.custom_minimum_size.x = 60
-		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		stats[key] = [fill, value]
-	_sheet["stats"] = stats
-	box.add_child(HSeparator.new())
-	var kit := {}
-	for piece: String in Sheet.KIT:
-		var head := HBoxContainer.new()
-		head.add_theme_constant_override("separation", 10)
-		box.add_child(head)
-		var tag := _label(head, 12, UiTheme.TEXT_DIM, false)
-		tag.text = tr("hero.kit.%s" % piece).to_upper()
-		tag.custom_minimum_size.x = 104
-		var piece_name := _label(head, 16, UiTheme.IVORY, false)
-		var desc := _label(box, 12, UiTheme.TEXT_DIM, true)
-		kit[piece] = [piece_name, desc]
-	_sheet["kit"] = kit
+	_sheet_panel = HeroSheetView.new()
 	return _sheet_panel
 
 
-func _fill_sheet(s: Dictionary, color: Color) -> void:
-	_sheet_style.border_color = color
-	(_sheet["style"] as Label).text = tr(str(s["style_key"]))
-	var level := int(s["difficulty"])
-	(_sheet["pips"] as Label).text = "◆".repeat(level) + "◇".repeat(3 - level)
-	(_sheet["level"] as Label).text = tr(str(s["difficulty_key"]))
-	(_sheet["pitch"] as Label).text = tr(str(s["pitch_key"]))
-	for row: Dictionary in s["stats"]:
-		var pair: Array = (_sheet["stats"] as Dictionary)[row["key"]]
-		(pair[0] as Panel).anchor_right = float(row["ratio"])
-		(pair[0] as Panel).add_theme_stylebox_override("panel", UiTheme.bar_fill(color))
-		(pair[1] as Label).text = str(snappedf(float(row["value"]), 0.1))
-	for row: Dictionary in s["kit"]:
-		var pair: Array = (_sheet["kit"] as Dictionary)[row["piece"]]
-		(pair[0] as Label).text = str(row["name"])
-		(pair[1] as Label).text = tr(str(row["desc_key"]))
-
-
-## En bas : quitter, la grille des héros, puis verrouiller (invité) ou lancer (hôte).
-func _bottom_bar() -> Control:
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 24)
-	_leave = Button.new()
-	_leave.name = "LeaveButton"
-	_leave.text = tr("net.cancel")
-	_leave.custom_minimum_size = Vector2(200, 64)
-	_leave.size_flags_vertical = Control.SIZE_SHRINK_END
-	_leave.pressed.connect(func() -> void: leave_pressed.emit())
-	bar.add_child(_leave)
-	var center := VBoxContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.add_theme_constant_override("separation", 6)
-	bar.add_child(center)
-	var caption := Label.new()
-	caption.text = tr("lobby.heroes")
-	caption.theme_type_variation = &"TechLabel"
-	caption.add_theme_font_size_override("font_size", 14)
-	caption.add_theme_color_override("font_color", UiTheme.ACCENT)
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	center.add_child(caption)
-	var grid := HBoxContainer.new()
-	grid.name = "HeroGrid"
-	grid.alignment = BoxContainer.ALIGNMENT_CENTER
-	grid.add_theme_constant_override("separation", 14)
-	center.add_child(grid)
-	var group := ButtonGroup.new()
-	for id: String in Roster.IDS:
-		grid.add_child(_tile(id, group))
-	_action = Button.new()
-	_action.name = "ActionButton"
-	_action.custom_minimum_size = Vector2(320, 64)
-	_action.size_flags_vertical = Control.SIZE_SHRINK_END
-	_action.add_theme_font_size_override("font_size", 20)
-	_action.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_action.pressed.connect(func() -> void: action_pressed.emit())
-	bar.add_child(_action)
-	return bar
-
-
 func _tile(id: String, group: ButtonGroup) -> Button:
-	var button := Button.new()
-	button.name = "Tile_%s" % id
-	button.toggle_mode = true
-	button.button_group = group
-	button.custom_minimum_size = TILE_SIZE
-	button.pressed.connect(_on_tile_pressed.bind(id))
-	var box := VBoxContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 3)
-	button.add_child(box)
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
-	var portrait := TextureRect.new()
-	portrait.texture = Portraits.portrait(id)
-	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	portrait.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(portrait)
-	var name_label := Label.new()
-	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	name_label.theme_type_variation = &"TechLabel"
-	name_label.add_theme_font_size_override("font_size", 13)
-	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # « ◆ Le Fantassin Rouillé » passe sur deux lignes
-	name_label.custom_minimum_size = Vector2(0, 34)
-	box.add_child(name_label)
-	var picks := HBoxContainer.new()
-	picks.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	picks.alignment = BoxContainer.ALIGNMENT_CENTER
-	picks.add_theme_constant_override("separation", 6)
-	picks.custom_minimum_size = Vector2(0, 18)
-	box.add_child(picks)
-	_tiles[id] = {"button": button, "name": name_label, "picks": picks}
-	return button
+	var data := Roster.data(id)
+	var card: Button = HeroCard.new()
+	card.name = "Tile_%s" % id
+	card.button_group = group
+	card.pressed.connect(_on_tile_pressed.bind(id))
+	card.call("setup", id, str(data.get("name", id)), str(data.get("role", "")), Portraits.bust(id), Roster.COLORS[id])
+	_tiles[id] = {"button": card}
+	return card
 
 
 func _label(parent: Control, size: int, color: Color, wrap: bool) -> Label:

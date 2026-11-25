@@ -31,6 +31,8 @@
   (`tools/qa/capture_entrance.gd`, `--fixed-fps 60`, modes arrivee / mort / releve / reapparition / partie) et planches
   `production/qa/evidence/entree-<héros>-<séquence>[-34]-planche-2026-11-25.png` (`tools/qa/planche_entree.py`) ; réglage
   rapide des poses sans arène : `tools/qa/apercu_sequence.gd`. Non vérifié : en jeu sur carte graphique, réseau réel.
+
+- 2026-11-25 · Claude · Sélection des héros en deux étapes (solo et coop) : étape 1 = le héros seul (cartes à gauche, plateau complet au centre, fiche à droite, « CHOISIR »), étape 2 = le héros glisse à gauche et laisse la place aux réglages (solo) ou à l'équipe et aux réglages de l'hôte (coop). Fichiers : `src/ui/main_menu.gd`, `lobby_select_screen.gd`, `hero_stage.gd`, `celeste_header.gd` (nouveau), `ui_theme.gd`, `hero_portraits.gd`, `assets/i18n/fr.po`, captures `tools/qa/capture_ecrans_aaa.gd` et `capture_selection_coop.gd`. État : tests `tests/unit/ui` et `tests/integration/menus` verts, captures dans `production/qa/evidence/`, non commité. Reste : manette et 1280×720 à essayer en jeu.
 - 2026-11-25 après-midi (Claude, branche `claude/2026-11-25-fantassin-consume`) : **le Fantassin n'est plus rouillé,
   il est consumé** (décision de Juan David : « l'aspect rouille ne rentre plus trop en compte », référence Viego).
   Noms choisis par lui : **Le Fantassin Consumé**, passif **Emprise**, ultime **Tempête dévorante** ; augments renommés

@@ -17,7 +17,7 @@ var hero_id := ""
 var _stage: Node3D
 var _model: Node3D
 var _rim: OmniLight3D
-var _ring: StandardMaterial3D
+var _ring: ShaderMaterial
 var _yaw := 0.0
 var _angle := 0.0
 var _drag_yaw := 0.0
@@ -56,34 +56,21 @@ func _ready() -> void:
 	_rim.omni_range = 4.0
 	_rim.light_energy = 0.9
 	_stage.add_child(_rim)
-	var pedestal := MeshInstance3D.new()
-	var base_mesh := CylinderMesh.new()
-	base_mesh.top_radius = 0.85
-	base_mesh.bottom_radius = 0.92
-	base_mesh.height = 0.14
-	pedestal.mesh = base_mesh
-	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color(0.13, 0.14, 0.18)
-	stone.roughness = 0.85
-	pedestal.material_override = stone
-	pedestal.position.y = -0.07
-	_stage.add_child(pedestal)
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.855
-	torus.outer_radius = 0.872
-	ring.mesh = torus
-	_ring = StandardMaterial3D.new()
-	_ring.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var ring := MeshInstance3D.new()   # anneaux et graduations Céleste au sol, sans disque de pierre
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.7, 2.7)
+	quad.orientation = PlaneMesh.FACE_Y
+	ring.mesh = quad
+	ring.position.y = 0.01
+	_ring = ShaderMaterial.new()
+	_ring.shader = load("res://assets/shaders/fx_beacon_ring.gdshader")
 	ring.material_override = _ring
-	ring.scale.y = 0.25
-	ring.position.y = 0.002
 	_stage.add_child(ring)
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 1.08, -4.7)
+	camera.position = Vector3(0, 1.12, -5.3)
 	camera.fov = 30.0
 	_stage.add_child(camera)
-	camera.look_at(Vector3(0, 0.97, 0))
+	camera.look_at(Vector3(0, 0.95, 0))
 	camera.current = true
 	gui_input.connect(_on_gui_input)
 
@@ -112,7 +99,13 @@ func show_hero(id: String) -> void:
 	_play_rest_pose(_model, hero_id)
 	var color: Color = Roster.COLORS.get(hero_id, Color.WHITE)
 	_rim.light_color = color.lerp(Color.WHITE, 0.5)
-	_ring.albedo_color = color.darkened(0.25)
+	_ring.set_shader_parameter("color", Color(0.93, 0.9, 0.85).lerp(color, 0.25))
+
+
+## Impulsion du plateau (choix validé) : l'anneau s'illumine puis revient.
+func pulse() -> void:
+	var tween := create_tween()
+	tween.tween_method(func(v: float) -> void: _ring.set_shader_parameter("energy", v), 3.2, 1.4, 0.6)
 
 
 func _process(delta: float) -> void:
