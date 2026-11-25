@@ -1257,5 +1257,26 @@ msgstr "Classique"
 msgid "hud.kills_caption"
 msgstr "Éliminations"
 
-msgid "menu.radome_test"
-msgstr "Radôme 12 (essai)"
+msgid "menu.map"
+msgstr "Carte"
+
+msgid "map.cour"
+msgstr "Cour des Astres"
+
+msgid "map.cour.sub"
+msgstr "Cour gothique sous les étoiles, estrades et bassins."
+
+msgid "map.radome"
+msgstr "Radôme 12"
+
+msgid "map.radome.sub"
+msgstr "Station d'écoute en haute montagne, grande piste ronde pour jouer à plusieurs."
+
+msgid "map.time.night"
+msgstr "nuit"
+
+msgid "map.time.day"
+msgstr "jour"
+
+msgid "map.button"
+msgstr "%s · %s"

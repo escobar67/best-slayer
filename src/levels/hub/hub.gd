@@ -18,6 +18,7 @@ const MetaModel := preload("res://src/core/meta_model.gd")
 const MetaHubSection := preload("res://src/ui/meta_hub_section.gd")
 const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const ARENA := "res://src/levels/arena/arena.tscn"
+const MapCatalog := preload("res://src/core/map_catalog.gd")
 const NetSession := preload("res://src/net/net_session.gd")
 
 const SIZE := Vector2(30.0, 20.0)
@@ -682,7 +683,8 @@ func _start(mode: String, seed: int) -> void:
 	MatchSettings.mutators = "auto"   # mutateurs tirés à la graine (GDD Mutateurs de partie)
 	get_tree().paused = false
 	NetSession.use_offline(get_tree())   # solo : pair hors ligne, aucune socket (plan multijoueur E09b)
-	get_tree().change_scene_to_file(ARENA)
+	# Carte retenue sur l'écran de lancement du menu (Cour par défaut)
+	get_tree().change_scene_to_file(MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map))
 
 
 func _resume() -> void:
@@ -697,6 +699,7 @@ func _resume() -> void:
 	MatchSettings.seed = int(data.get("seed", 0))
 	MatchSettings.hero = Roster.valid_id(str(data.get("hero", "fantassin")))
 	MatchSettings.resume = data
+	MatchSettings.map = MapCatalog.resolve(GameData.get_domain("arena_maps"), str(data.get("map", "cour")))
 	get_tree().paused = false
 	NetSession.use_offline(get_tree())
-	get_tree().change_scene_to_file(ARENA)
+	get_tree().change_scene_to_file(MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map))
