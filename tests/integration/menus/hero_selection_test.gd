@@ -21,16 +21,17 @@ func test_selecting_each_hero_fills_its_sheet_and_model() -> void:
 	for id: String in Roster.IDS:
 		menu.call("_select_hero", id)
 		await await_idle_frame()
-		var sheet: Dictionary = menu.get("_sheet")
+		var view: PanelContainer = menu.get("_sheet_view")
 		var data := Roster.data(id)
-		assert_str((sheet["name"] as Label).text).is_equal(str(data["name"]))
-		assert_str((sheet["role"] as Label).text).is_equal(str(data["role"]).to_upper())
-		assert_str((sheet["pitch"] as Label).text).is_equal(tr("hero.%s.pitch" % id))
-		assert_str((sheet["fight_style"] as Label).text).is_not_empty()
+		assert_str(view.get("name_label").text).is_equal(str(data["name"]))
+		assert_str(view.get("role_label").text).is_equal(str(data["role"]).to_upper())
+		assert_str(view.get("style_label").text).is_not_empty()
+		var medals: Dictionary = view.get("medallions")
 		for piece: String in ["attack", "skill", "passive", "ultimate"]:
-			var parts: Array = sheet["kit"][piece]
-			assert_str((parts[0] as Label).text).is_equal(str(data[piece]["name"]))
-			assert_str((parts[1] as Label).text).is_equal(tr("hero.%s.%s" % [id, piece]))
+			assert_bool(medals.has(piece)).is_true()
+			view.call("_aim", piece)   # la capacité visée s'affiche : nom et description
+			assert_str(view.get("caption_name").text).is_equal(str(data[piece]["name"]))
+			assert_str(view.get("caption_desc").text).is_equal(tr("hero.%s.%s" % [id, piece]))
 		assert_bool(is_instance_valid(menu.get("_preview_model"))).is_true()
 		assert_str((menu.get("_launch_button") as Button).text).contains(str(data["name"]))
 	menu.call("_select_hero", previous_hero)

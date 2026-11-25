@@ -327,6 +327,21 @@ msgstr "Lancer une partie"
 msgid "menu.launch_title"
 msgstr "NOUVELLE PARTIE"
 
+msgid "menu.prepare_title"
+msgstr "PRÉPARATION DE LA PARTIE"
+
+msgid "menu.choose"
+msgstr "CHOISIR"
+
+msgid "menu.settings_title"
+msgstr "RÉGLAGES DE LA PARTIE"
+
+msgid "menu.game_name"
+msgstr "BEST SLAYER"
+
+msgid "menu.select_hero_title"
+msgstr "SÉLECTION DU HÉROS"
+
 msgid "menu.back"
 msgstr "Retour"
 

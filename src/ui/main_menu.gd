@@ -19,6 +19,9 @@ const MapCatalog := preload("res://src/core/map_catalog.gd")
 const LoadingScreen := preload("res://src/ui/loading_screen.gd")
 const ObsidianShard := preload("res://src/vfx/obsidian_shard.gd")
 const HeroSheet := preload("res://src/ui/hero_sheet_model.gd")
+const HeroSheetView := preload("res://src/ui/hero_sheet_view.gd")
+const HeroPortraits := preload("res://src/ui/hero_portraits.gd")
+const CelesteHeader := preload("res://src/ui/celeste_header.gd")
 const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
 const NetSession := preload("res://src/net/net_session.gd")
 const NetLaunch := preload("res://src/net/net_launch.gd")
@@ -30,9 +33,9 @@ var _tutorial_button: Button
 const OptionsMenu := preload("res://src/ui/options_menu.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const ROSTER_CONCEPT := preload("res://assets/ui/roster/roster_eres_faille.png")
-const FANTASSIN_CONCEPT := preload("res://assets/ui/roster/fantassin_turnaround.png")
+const FANTASSIN_CONCEPT := preload("res://assets/ui/roster/fantassin_splash.png")
 const CONCEPT_REGIONS := {
-	"fantassin": Rect2(36, 6, 777, 790),
+	"fantassin": Rect2(0, 0, 1024, 1536),   # splash art du 2026-11-25 (image entière)
 	"breche": Rect2(0, 65, 506, 903),
 	"severe": Rect2(507, 10, 544, 965),
 	"demain_9": Rect2(1010, 103, 525, 872),
@@ -48,9 +51,9 @@ var _roster_panel: Control
 var _hero_button: Button
 var _roster_choices: VBoxContainer
 var _preview_stage: Node3D
-var _sheet := {}
+var _sheet_view: PanelContainer
 var _stage_rim: OmniLight3D
-var _stage_ring: StandardMaterial3D
+var _stage_ring: ShaderMaterial
 var _drag_yaw := 0.0
 var _dragging := false
 var _preview_model: Node3D
@@ -58,6 +61,19 @@ var _preview_id := "fantassin"
 var _preview_angle := 0.0
 var _preview_yaw := 0.0
 var _launch_button: Button
+var _choose_button: Button
+var _back_hero: Button
+var _back_settings: Button
+var _stage_ctl: Control
+var _settings_panel: Control
+var _actions_box: Control
+var _shade: TextureRect
+var _phase := "hero"   # « hero » : choix du héros seul ; « settings » : mode, carte, difficulté, graine
+var _phase_tween: Tween
+var _header: Control
+
+const HERO_RECT := Rect2(0.27, 0.1, 0.44, 0.78)
+const STAGE_SIDE_RECT := Rect2(0.04, 0.1, 0.46, 0.78)
 var _launch_mode := "complete"
 var _mode_buttons := {}
 var _difficulty_buttons := {}
@@ -248,22 +264,24 @@ func _build_roster_panel() -> void:
 	_roster_panel.name = "RosterPanel"
 	add_child(_roster_panel)
 	_roster_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_roster_panel.add_child(_side_shade())
+	_shade = _side_shade(false)
+	_roster_panel.add_child(_shade)
 	_build_preview(_roster_panel)
 	# grande taille d'interface (Options) : la colonne défile au lieu de déborder sur le héros
 	var left_scroll := _vertical_scroll()
-	_place(left_scroll, Rect2(0.025, 0.04, 0.19, 0.94))
+	_place(left_scroll, Rect2(0.025, 0.12, 0.225, 0.8))
 	_roster_panel.add_child(left_scroll)
 	var left := VBoxContainer.new()
 	left.name = "Choices"
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_theme_constant_override("separation", 8)
 	left_scroll.add_child(left)
-	var roster_title := _label(tr("menu.launch_title"), UiTheme.heading_size(44), Color(0.92, 0.92, 0.96))
-	roster_title.theme_type_variation = &"HeaderLabel"
-	roster_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	roster_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	left.add_child(roster_title)
+	var header: Control = CelesteHeader.new()
+	header.title_text = tr("menu.game_name")
+	header.subtitle_text = tr("menu.select_hero_title")
+	_place(header, Rect2(0.25, 0.0, 0.5, 0.11))
+	_roster_panel.add_child(header)
+	_header = header
 	_roster_choices = VBoxContainer.new()
 	_roster_choices.add_theme_constant_override("separation", 6)
 	left.add_child(_roster_choices)
@@ -272,30 +290,151 @@ func _build_roster_panel() -> void:
 		var data := Roster.data(id)
 		var title := "%s\n%s" % [data.get("name", id), data.get("role", "")]
 		var button := _button(title, _select_hero.bind(id))
-		button.custom_minimum_size = Vector2(0, 62)
-		button.add_theme_font_size_override("font_size", 18)
+		button.custom_minimum_size = Vector2(0, 88)
+		button.add_theme_font_size_override("font_size", 16)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.clip_contents = true
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # grande taille d'interface : à la ligne
 		button.toggle_mode = true
 		button.button_group = hero_group
 		button.add_theme_color_override("font_color", Roster.COLORS[id])
+		button.mouse_entered.connect(func() -> void: Audio.play("hero_hover"))
+		button.focus_entered.connect(func() -> void: Audio.play("hero_hover"))
+		for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			button.add_theme_stylebox_override(state, UiTheme.hero_card("pressed" if state == "hover_pressed" else state))
+		var face := TextureRect.new()   # portrait à droite de la carte
+		face.texture = HeroPortraits.bust(id)
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		face.anchor_left = 0.62
+		face.anchor_right = 1.0
+		face.anchor_top = 0.0
+		face.anchor_bottom = 1.0
+		face.offset_left = 0
+		face.offset_right = -3
+		face.offset_top = 3
+		face.offset_bottom = -3
+		button.add_child(face)
 		_roster_choices.add_child(button)
-	left.add_child(_spacer(6))
-	left.add_child(_build_launch_settings())
+	_build_settings_panel()
 	_build_sheet()
+	# Étape 1 : « Choisir » sous le héros, « Retour » en haut à gauche. Étape 2 : « Lancer » et « Retour » sous les réglages.
+	_choose_button = _button(tr("menu.choose"), _enter_settings)
+	_choose_button.name = "ChooseButton"
+	_choose_button.add_theme_font_size_override("font_size", 22)
+	_place(_choose_button, Rect2(0.37, 0.9, 0.26, 0.07))
+	_roster_panel.add_child(_choose_button)
+	_back_hero = _button(tr("menu.back"), _close_roster)
+	_back_hero.custom_minimum_size = Vector2(120, 40)
+	_back_hero.add_theme_font_size_override("font_size", 16)
+	_place(_back_hero, Rect2(0.025, 0.035, 0.09, 0.055))
+	_roster_panel.add_child(_back_hero)
 	var actions := HBoxContainer.new()
 	actions.name = "Actions"
 	actions.add_theme_constant_override("separation", 10)
-	_place(actions, Rect2(0.235, 0.895, 0.37, 0.08))
+	_place(actions, Rect2(0.56, 0.9, 0.4, 0.07))
 	_roster_panel.add_child(actions)
+	_actions_box = actions
 	_launch_button = _button("", func() -> void: _play(_launch_mode))
 	_launch_button.custom_minimum_size = Vector2(0, 56)
 	_launch_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_launch_button.add_theme_font_size_override("font_size", 21)
 	actions.add_child(_launch_button)
-	var back := _button(tr("menu.back"), _close_roster)
-	back.custom_minimum_size = Vector2(150, 56)
-	actions.add_child(back)
+	_back_settings = _button(tr("menu.back"), _enter_hero)
+	_back_settings.custom_minimum_size = Vector2(150, 56)
+	actions.add_child(_back_settings)
+	_actions_box.hide()
 	_roster_panel.hide()
+
+
+## Panneau des réglages (étape 2) : mode, carte, difficulté et graine, à droite du héros.
+func _build_settings_panel() -> void:
+	var panel := PanelContainer.new()
+	panel.name = "SettingsPanel"
+	panel.add_theme_stylebox_override("panel", UiTheme.celeste_panel(true, 22.0, 26))
+	_place(panel, Rect2(0.56, 0.1, 0.4, 0.78))
+	_roster_panel.add_child(panel)
+	var scroll := _vertical_scroll()
+	panel.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 10)
+	scroll.add_child(box)
+	var title := _label(tr("menu.settings_title"), UiTheme.heading_size(34), Color(0.92, 0.92, 0.96))
+	title.theme_type_variation = &"HeaderLabel"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	box.add_child(title)
+	box.add_child(_build_launch_settings())
+	_settings_panel = panel
+	panel.hide()
+
+
+## Étape 1 → 2 : petite impulsion sur le plateau, puis le héros glisse à gauche et les réglages apparaissent.
+func _enter_settings() -> void:
+	if _hero_locked(_preview_id) or _phase == "settings":
+		return
+	Audio.play("hero_lock")
+	_phase = "settings"
+	_header.call("set_subtitle", tr("menu.prepare_title"))
+	_roster_choices.get_parent().get_parent().mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _phase_tween != null:
+		_phase_tween.kill()
+	_settings_panel.modulate.a = 0.0
+	_settings_panel.show()
+	_actions_box.modulate.a = 0.0
+	_actions_box.show()
+	_phase_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var duration := 0.5
+	# impulsion du plateau : l'anneau s'illumine puis revient
+	if _stage_ring != null:
+		var ring := _stage_ring
+		_phase_tween.tween_method(func(v: float) -> void: ring.set_shader_parameter("energy", v), 3.2, 1.4, 0.6)
+	for node in [_choose_button, _back_hero, _sheet_panel(), _left_scroll()]:
+		_phase_tween.tween_property(node, "modulate:a", 0.0, 0.25)
+	_phase_tween.tween_property(_stage_ctl, "anchor_left", STAGE_SIDE_RECT.position.x, duration).set_delay(0.12)
+	_phase_tween.tween_property(_stage_ctl, "anchor_right", STAGE_SIDE_RECT.end.x, duration).set_delay(0.12)
+	_phase_tween.tween_property(_settings_panel, "modulate:a", 1.0, 0.35).set_delay(0.3)
+	_phase_tween.tween_property(_actions_box, "modulate:a", 1.0, 0.35).set_delay(0.3)
+	_shade.texture = _side_shade(true).texture
+	_phase_tween.chain().tween_callback(func() -> void:
+		for node in [_choose_button, _back_hero, _sheet_panel(), _left_scroll()]:
+			node.hide()
+		_launch_button.grab_focus())
+
+
+## Étape 2 → 1 : les réglages se retirent, le héros revient au centre, la liste et la fiche reparaissent.
+func _enter_hero() -> void:
+	if _phase == "hero":
+		return
+	_phase = "hero"
+	_header.call("set_subtitle", tr("menu.select_hero_title"))
+	if _phase_tween != null:
+		_phase_tween.kill()
+	for node in [_choose_button, _back_hero, _sheet_panel(), _left_scroll()]:
+		node.modulate.a = 0.0
+		node.show()
+	_phase_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_phase_tween.tween_property(_settings_panel, "modulate:a", 0.0, 0.2)
+	_phase_tween.tween_property(_actions_box, "modulate:a", 0.0, 0.2)
+	_phase_tween.tween_property(_stage_ctl, "anchor_left", HERO_RECT.position.x, 0.5)
+	_phase_tween.tween_property(_stage_ctl, "anchor_right", HERO_RECT.end.x, 0.5)
+	for node in [_choose_button, _back_hero, _sheet_panel(), _left_scroll()]:
+		_phase_tween.tween_property(node, "modulate:a", 1.0, 0.35).set_delay(0.25)
+	_shade.texture = _side_shade(false).texture
+	_phase_tween.chain().tween_callback(func() -> void:
+		_settings_panel.hide()
+		_actions_box.hide()
+		_left_scroll().mouse_filter = Control.MOUSE_FILTER_STOP
+		_choose_button.grab_focus())
+
+
+func _sheet_panel() -> Control:
+	return _roster_panel.get_node("HeroSheet")
+
+
+func _left_scroll() -> Control:
+	return _roster_choices.get_parent().get_parent()
 
 
 ## Ancre `node` sur une fraction de l'écran (x, y, largeur, hauteur entre 0 et 1) : la mise en page suit la taille
@@ -320,11 +459,15 @@ func _vertical_scroll() -> ScrollContainer:
 
 
 ## Voile sur le fond : sombre sous les colonnes de texte, transparent au centre où se tient le héros.
-func _side_shade() -> TextureRect:
+func _side_shade(settings: bool) -> TextureRect:
 	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.0, 0.2, 0.3, 0.58, 0.66, 1.0])
-	gradient.colors = PackedColorArray([Color(0, 0, 0, 0.82), Color(0, 0, 0, 0.62), Color(0, 0, 0, 0.0),
-			Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.6), Color(0, 0, 0, 0.82)])
+	if settings:
+		gradient.offsets = PackedFloat32Array([0.0, 0.45, 0.55, 1.0])
+		gradient.colors = PackedColorArray([Color(0, 0, 0, 0.25), Color(0, 0, 0, 0.05), Color(0, 0, 0, 0.7), Color(0, 0, 0, 0.88)])
+	else:
+		gradient.offsets = PackedFloat32Array([0.0, 0.22, 0.32, 0.66, 0.74, 1.0])
+		gradient.colors = PackedColorArray([Color(0, 0, 0, 0.82), Color(0, 0, 0, 0.62), Color(0, 0, 0, 0.0),
+				Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.6), Color(0, 0, 0, 0.82)])
 	var texture := GradientTexture2D.new()
 	texture.gradient = gradient
 	texture.width = 256
@@ -432,8 +575,9 @@ func _set_map(id: String) -> void:
 func _build_preview(parent: Control) -> void:
 	var stage := Control.new()
 	stage.name = "Stage"
-	_place(stage, Rect2(0.215, 0.0, 0.41, 0.89))
+	_place(stage, HERO_RECT)
 	parent.add_child(stage)
+	_stage_ctl = stage
 	_preview_frame = SubViewportContainer.new()
 	_preview_frame.stretch = true
 	_preview_frame.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -476,34 +620,21 @@ func _build_preview(parent: Control) -> void:
 	_stage_rim.omni_range = 4.0
 	_stage_rim.light_energy = 0.9
 	_preview_stage.add_child(_stage_rim)
-	var pedestal := MeshInstance3D.new()
-	var base_mesh := CylinderMesh.new()
-	base_mesh.top_radius = 0.85
-	base_mesh.bottom_radius = 0.92
-	base_mesh.height = 0.14
-	pedestal.mesh = base_mesh
-	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color(0.13, 0.14, 0.18)
-	stone.roughness = 0.85
-	pedestal.material_override = stone
-	pedestal.position.y = -0.07
-	_preview_stage.add_child(pedestal)
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.855
-	torus.outer_radius = 0.872
-	ring.mesh = torus
-	_stage_ring = StandardMaterial3D.new()
-	_stage_ring.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var ring := MeshInstance3D.new()   # plateau : anneaux et graduations Céleste posés au sol, sans disque de pierre
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.7, 2.7)
+	quad.orientation = PlaneMesh.FACE_Y
+	ring.mesh = quad
+	ring.position.y = 0.01
+	_stage_ring = ShaderMaterial.new()
+	_stage_ring.shader = load("res://assets/shaders/fx_beacon_ring.gdshader")
 	ring.material_override = _stage_ring
-	ring.scale.y = 0.25
-	ring.position.y = 0.002
 	_preview_stage.add_child(ring)
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 1.08, -4.7)
+	camera.position = Vector3(0, 1.12, -5.3)
 	camera.fov = 30.0
 	_preview_stage.add_child(camera)
-	camera.look_at(Vector3(0, 0.97, 0))
+	camera.look_at(Vector3(0, 0.95, 0))
 	camera.current = true
 	var under := HBoxContainer.new()
 	under.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -529,126 +660,16 @@ func _build_preview(parent: Control) -> void:
 
 ## Fiche du héros, à droite : nom, rôle, style de combat, prise en main, présentation, stats et kit.
 func _build_sheet() -> void:
-	var panel := PanelContainer.new()
-	panel.name = "HeroSheet"
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.03, 0.04, 0.06, 0.78)
-	style.border_width_left = 3
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 26
-	style.content_margin_right = 24
-	style.content_margin_top = 18
-	style.content_margin_bottom = 18
-	panel.add_theme_stylebox_override("panel", style)
-	_sheet["style"] = style
-	_place(panel, Rect2(0.645, 0.04, 0.33, 0.85))
-	_roster_panel.add_child(panel)
-	var scroll := _vertical_scroll()
-	panel.add_child(scroll)
-	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 6)
-	scroll.add_child(box)
-	var name_label := _left(_label("", UiTheme.heading_size(52), Color(0.95, 0.95, 0.98)))
-	name_label.theme_type_variation = &"HeaderLabel"
-	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(name_label)
-	_sheet["name"] = name_label
-	var role := _tech(_left(_label("", 19, Color.WHITE)))
-	box.add_child(role)
-	_sheet["role"] = role
-	var style_line := _left(_label("", 15, Color(0.8, 0.83, 0.9)))
-	style_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(style_line)
-	_sheet["fight_style"] = style_line
-	var difficulty := HBoxContainer.new()
-	difficulty.add_theme_constant_override("separation", 10)
-	box.add_child(difficulty)
-	difficulty.add_child(_tech(_label(tr("hero.sheet.difficulty"), 14, Color(0.7, 0.74, 0.82))))
-	var pips := _label("", 16, Color.WHITE)
-	difficulty.add_child(pips)
-	_sheet["pips"] = pips
-	var level := _tech(_label("", 14, Color(0.92, 0.92, 0.96)))
-	difficulty.add_child(level)
-	_sheet["level"] = level
-	box.add_child(_spacer(2))
-	var pitch := _left(_label("", 16, Color(0.9, 0.91, 0.95)))
-	pitch.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(pitch)
-	_sheet["pitch"] = pitch
-	box.add_child(HSeparator.new())
-	var stats := {}
-	for key: String in HeroSheet.STATS:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		box.add_child(row)
-		var label := _left(_label(tr("hero.stat.%s" % key), 14, Color(0.78, 0.81, 0.88)))
-		label.custom_minimum_size.x = 118
-		row.add_child(label)
-		var track := Panel.new()
-		track.custom_minimum_size = Vector2(0, 10)
-		track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		track.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		track.add_theme_stylebox_override("panel", UiTheme.bar_background())
-		row.add_child(track)
-		var fill := Panel.new()
-		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fill.anchor_bottom = 1.0
-		track.add_child(fill)
-		var value := _label("", 14, Color.WHITE)
-		value.add_theme_font_override("font", UiTheme.number_font())
-		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		value.custom_minimum_size.x = 74
-		row.add_child(value)
-		stats[key] = [fill, value]
-	_sheet["stats"] = stats
-	box.add_child(HSeparator.new())
-	var kit := {}
-	for piece: String in HeroSheet.KIT:
-		var head := HBoxContainer.new()
-		head.add_theme_constant_override("separation", 10)
-		box.add_child(head)
-		var tag := _tech(_label(tr("hero.kit.%s" % piece).to_upper(), 12, Color(0.66, 0.7, 0.78)))
-		tag.custom_minimum_size.x = 104
-		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		head.add_child(tag)
-		var piece_name := _tech(_left(_label("", 16, Color.WHITE)))
-		head.add_child(piece_name)
-		var desc := _left(_label("", 13, Color(0.8, 0.82, 0.88)))
-		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(desc)
-		kit[piece] = [piece_name, desc]
-	_sheet["kit"] = kit
+	_sheet_view = HeroSheetView.new()
+	_place(_sheet_view, Rect2(0.715, 0.12, 0.26, 0.78))
+	_sheet_view.anchor_bottom = _sheet_view.anchor_top   # la fiche épouse son contenu et grandit vers le bas
+	_sheet_view.grow_vertical = Control.GROW_DIRECTION_END
+	_roster_panel.add_child(_sheet_view)
 
 
-## Remplit la fiche du héros affiché (textes de `fr.po`, valeurs de sa fiche JSON).
+## Remplit la fiche du héros affiché (composant partagé avec la coop : `hero_sheet_view.gd`).
 func _fill_sheet(id: String) -> void:
-	var sheet := HeroSheet.sheet(id)
-	var color: Color = Roster.COLORS.get(sheet["id"], Color.WHITE)
-	(_sheet["style"] as StyleBoxFlat).border_color = color
-	(_sheet["name"] as Label).text = sheet["name"]
-	var role := _sheet["role"] as Label
-	role.text = str(sheet["role"]).to_upper()
-	role.add_theme_color_override("font_color", color)
-	(_sheet["fight_style"] as Label).text = tr(sheet["style_key"])
-	var level := int(sheet["difficulty"])
-	(_sheet["pips"] as Label).text = "◆".repeat(level) + "◇".repeat(3 - level)
-	(_sheet["pips"] as Label).add_theme_color_override("font_color", color)
-	(_sheet["level"] as Label).text = tr(sheet["difficulty_key"])
-	(_sheet["pitch"] as Label).text = tr(sheet["pitch_key"])
-	for row: Dictionary in sheet["stats"]:
-		var parts: Array = _sheet["stats"][row["key"]]
-		var fill := parts[0] as Panel
-		fill.anchor_right = maxf(float(row["ratio"]), 0.04)
-		fill.offset_right = 0
-		fill.add_theme_stylebox_override("panel", UiTheme.bar_fill(color))
-		var value := float(row["value"])
-		(parts[1] as Label).text = tr("hero.stat.move_speed.value") % value if row["key"] == "move_speed" else str(int(value))
-	for row: Dictionary in sheet["kit"]:
-		var parts: Array = _sheet["kit"][row["piece"]]
-		(parts[0] as Label).text = row["name"]
-		(parts[0] as Label).add_theme_color_override("font_color", color.lerp(Color.WHITE, 0.25))
-		(parts[1] as Label).text = tr(row["desc_key"])
+	_sheet_view.show_hero(id)
 
 
 func _preview_hero(id: String) -> void:
@@ -671,7 +692,7 @@ func _preview_hero(id: String) -> void:
 	_play_rest_pose(_preview_model, _preview_id)
 	var color: Color = Roster.COLORS.get(_preview_id, Color.WHITE)
 	_stage_rim.light_color = color.lerp(Color.WHITE, 0.5)   # liseré à peine teinté : les cheveux gardent leur couleur
-	_stage_ring.albedo_color = color.darkened(0.25)
+	_stage_ring.set_shader_parameter("color", Color(0.93, 0.9, 0.85).lerp(color, 0.25))
 	var portrait := AtlasTexture.new()
 	portrait.atlas = FANTASSIN_CONCEPT if _preview_id == "fantassin" else ROSTER_CONCEPT
 	portrait.region = CONCEPT_REGIONS[_preview_id]
@@ -735,11 +756,28 @@ func _process(delta: float) -> void:
 func _open_launch() -> void:
 	_main_box.hide()
 	_roster_panel.show()
+	_reset_phase()
 	_set_mode(_launch_mode)
 	_set_map(MatchSettings.map)
 	_set_difficulty(DifficultyRules.resolve(GameData.get_domain("arena_waves"), str(MatchSettings.difficulty)))
 	_select_hero(MatchSettings.hero)
 	_roster_choices.get_child(Roster.IDS.find(_preview_id)).grab_focus()
+
+
+## Réouverture : retour à l'étape 1, héros au centre, réglages masqués.
+func _reset_phase() -> void:
+	_phase = "hero"
+	_header.call("set_subtitle", tr("menu.select_hero_title"))
+	if _phase_tween != null:
+		_phase_tween.kill()
+	_stage_ctl.anchor_left = HERO_RECT.position.x
+	_stage_ctl.anchor_right = HERO_RECT.end.x
+	for node in [_choose_button, _back_hero, _sheet_panel(), _left_scroll()]:
+		node.modulate.a = 1.0
+		node.show()
+	_settings_panel.hide()
+	_actions_box.hide()
+	_shade.texture = _side_shade(false).texture
 
 
 func _hero_locked(id: String) -> bool:
@@ -782,6 +820,8 @@ func _set_difficulty(id: String) -> void:
 func _refresh_launch() -> void:
 	if _launch_button == null:
 		return
+	if _choose_button != null:
+		_choose_button.disabled = _hero_locked(_preview_id)
 	if _hero_locked(_preview_id):
 		_launch_button.disabled = true
 		_launch_button.text = tr("meta.locked") % MetaModel.hero_challenge_label(_preview_id, GameData.get_domain("meta"))
@@ -811,7 +851,10 @@ func _close_roster() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _roster_panel.visible and event.is_action_pressed("ui_cancel"):
-		_close_roster()
+		if _phase == "settings":
+			_enter_hero()
+		else:
+			_close_roster()
 		get_viewport().set_input_as_handled()
 
 

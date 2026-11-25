@@ -52,10 +52,18 @@ func _run() -> void:
 			"action_disabled": true, "mode_text": "Mode : Tranche rapide", "difficulty_text": "Difficulté : Normal",
 			"options_text": "", "status_text": "Donne ton adresse à tes amis : 192.168.1.20:7777"})
 	await _wait(40)
-	await _shot("hote")
+	await _shot("hote-heros")
+	screen.call("_on_choose")   # l'hôte valide son héros : étape 2
+	await _wait(80)
+	await _shot("hote-reglages")
 	screen.call("apply", {"players": players, "max_players": 4, "ready_slots": [1, 2, 3], "my_slot": 3, "my_hero": _hero,
 			"locked": true, "is_host": false, "waves": waves, "action_text": "DÉVERROUILLER", "action_disabled": false,
 			"mode_text": "", "difficulty_text": "", "options_text": "Tranche rapide · Normal", "status_text": ""})
-	await _wait(40)
+	await _wait(80)
 	await _shot("invite-verrouille")
+	screen.call("apply", {"players": players, "max_players": 4, "ready_slots": [1, 2], "my_slot": 3, "my_hero": _hero,
+			"locked": false, "is_host": false, "waves": waves, "action_text": "VERROUILLER", "action_disabled": false,
+			"mode_text": "", "difficulty_text": "", "options_text": "Tranche rapide · Normal", "status_text": ""})
+	await _wait(80)
+	await _shot("invite-heros")
 	quit()
