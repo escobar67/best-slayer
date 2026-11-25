@@ -11,6 +11,23 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-25 après-midi (Claude, conversation avec Juan David, branche `claude/2026-11-25-revue-attaques`, PR #101) :
+  **revue AAA des attaques des 4 héros** (demande : « qualité, sensation de force de frappe, bruits »). (1) **Brèche
+  revient aux vagues d'énergie** de la PR #100 (choix de Juan David : la version « pierre qui se soulève » fusionnée
+  le matin par la tâche planifiée contredisait sa direction), avec les sons réels de `main` (`sfx` + `skill_throw`,
+  `guard`, `quake`) ; énergies des vagues remontées (elles étaient trop discrètes), front du Bélier dressé ; shaders
+  `fx_faille_*` et sons synthétiques restants retirés ; PR #100 à fermer. (2) **Force de frappe** : `feedback.json`
+  hit-stop projectile 30 / léger 45 / lourd 90 / ultime 110 (était 60), secousse 0,35 / 0,55 / 0,85 ;
+  `roster_kit.gd > impact_feel` donne enfin arrêt sur image et secousse aux coups de Sévère et de Brèche ; attaque
+  en dash et coup chargé = coups lourds pour tous. (3) **Sons** : Demain-9 en prises réelles
+  (`tools/audio/build_demain_sfx.py`, 24 fichiers, `demain_9.json > sfx`) ; attaque en dash = son de touche du héros ;
+  plus de « dash » doublé au coup chargé ; éclats de Sévère sonores ; critique +3 dB. (4) **Demain-9 en AAA** :
+  `demain_fx.gd` (lames de temps en volume + échos, lance au coup chargé, traîne en tube et lances aux pas, écho en
+  étoile), `vfx > style`/`aaa`. `data_version` **57**. GDD § « Force de frappe et sons » (R-F1 à R-F5). Planches :
+  `attaques-aaa-demain-avant-apres-2026-11-25.jpg`, `attaques-aaa-breche-vagues-2026-11-25.jpg`. Non changés (à
+  décider avec Juan David) : finisher du Fantassin jugé trop grand, fissure de son ultime proche du zigzag, boomerang
+  muet à la touche ; croissants de Sévère petits depuis la caméra et « pas assez feu » ; caméra qui finit derrière un
+  ennemi à la compétence de Demain-9. Non vérifié : sons non écoutés, rendu sur carte graphique.
 - 2026-11-25 matin (Claude, tâche planifiée, branche `claude/2026-11-24-attaques-breche`, PR #94) : **attaques AAA de
   Brèche, version « pierre qui se soulève » — REMPLACÉE le 2026-11-25 par les vagues d'énergie (choix de Juan David), sons gardés** (priorité de Juan David du 2026-11-24 ; Sévère était finie, Demain-9 commencé par Codex). Reprise de la
   réservation du 2026-11-24 restée sans commit. Langage : la pierre qui se soulève et le vide violet de la Faille.

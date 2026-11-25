@@ -342,6 +342,27 @@ Réglages : `heroes/breche.json > vfx > style` et `vfx > aaa`, `sfx`.
 
 À la première touche, le rebond soulève un bouquet d’éclats d’argent près du contact. Les éclats se figent un instant, puis se rétractent. Un Piqué qui se termine au sol ajoute une brève déformation de l’air au ras du sol. La qualité basse garde trois grands éclats au lieu de six et coupe cette déformation. Le rendu Classique garde son effet d’origine.
 
+### Force de frappe et sons, revue des 4 héros (2026-11-25, demande de Juan David)
+
+Demande : « fais une revue des attaques de tous les persos pour qu'elles soient dignes d'un jeu AAA […] la qualité,
+la sensation de force de frappe, les bruits ». Audits indépendants (game feel, son) avant corrections.
+
+- **R-F1. Hiérarchie d'arrêt sur image** (`feedback.json > hitstop_ms`) : projectile 30 ms < coup léger 45 < coup
+  lourd 90 < ultime 110 (l'ultime valait 60, moins qu'un coup lourd). Toujours local (corps, caméra, cible), dans le
+  budget de 120 ms par seconde ; aucun ralenti.
+- **R-F2. Sévère et Brèche frappent aussi** : leurs coups passaient par le kit sans aucun arrêt sur image ni secousse.
+  `roster_kit.gd > impact_feel` : croissant qui touche = projectile, finisher = lourd, Couronne = ultime ; rempart qui
+  percute = léger, convergence / compétence / attaque en dash / chute = lourd, Citadelle = ultime (une fois par onde).
+  Éclats de l'Éventail : arrêt de projectile et son de touche (ils étaient muets).
+- **R-F3. Coups lourds partagés** : l'attaque en dash et le coup chargé de tous les héros sont des coups lourds (arrêt
+  « heavy », secousse de finisher), comme le dit déjà `heavy_tags`. Secousse légère 0,25 → 0,35 (2 cm, invisible),
+  finisher 0,55, ultime 0,85.
+- **R-F4. Son de touche du héros partout** : l'attaque en dash et les coups en ruée jouaient le « hit » commun ; ils
+  jouent `sfx > impact` du héros. Le coup chargé ne double plus son souffle d'un son de dash commun. Critique +3 dB.
+- **R-F5. Demain-9 a ses sons** (`tools/audio/build_demain_sfx.py`, prises réelles BigSoundBank) : coup de pied qui
+  part, touche sèche, finisher à échos, glissade, coup chargé, Piqué, pleine charge, échos, ultime (le plus fort du
+  kit ; l'ancien était le plus faible de tous). Branchés par `heroes/demain_9.json > sfx`.
+
 ## Open Questions
 
 1. Faut-il un léger **ralenti** (pas un arrêt) au kill d'un boss et à la victoire ? (visuel local uniquement)
