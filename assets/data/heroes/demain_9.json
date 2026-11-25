@@ -236,5 +236,68 @@
         "lances": 6
       }
     }
-  }
+  },
+	"entrance": {
+		"_doc": "Arrivée sur l'arène, mort, réapparition et relève (2026-11-25, src/gameplay/player/hero_entrance.gd + entrance_rules.gd) : présentation seule. style = plant|float|rift|trail. arrival.duration = durée de l'animation (s), lock_s = durée sans commandes (s, < prep_time), height/distance en m. respawn réutilise l'arrivée du style (height_factor, plus courte). death : hop (m), back (m), wobble, fall_start. revive : lift (m), overshoot. fx = effets à l'instant `at` (0 à 1). color = teinte des effets.",
+		"style": "trail",
+		"color": "#7fd8ff",
+		"arrival": {
+			"duration": 1.8,
+			"lock_s": 1.6,
+			"distance": 9.0,
+			"fx": [
+				{
+					"at": 0.05,
+					"kind": "echo"
+				},
+				{
+					"at": 0.35,
+					"kind": "echo"
+				},
+				{
+					"at": 0.7,
+					"kind": "slam"
+				}
+			]
+		},
+		"death": {
+			"duration": 1.1,
+			"hop": 0.3,
+			"back": 0.0,
+			"fall_start": 0.4,
+			"wobble": 0.25,
+			"fx": [
+				{
+					"at": 0.1,
+					"kind": "echo"
+				},
+				{
+					"at": 0.6,
+					"kind": "fall"
+				}
+			]
+		},
+		"respawn": {
+			"duration": 0.9,
+			"distance": 9.0,
+			"height_factor": 0.4,
+			"fx": [
+				{
+					"at": 0.05,
+					"kind": "echo"
+				}
+			]
+		},
+		"revive": {
+			"duration": 1.0,
+			"lift": 0.35,
+			"overshoot": 1.3,
+			"fx": [
+				{
+					"at": 0.05,
+					"kind": "rise"
+				}
+			]
+		}
+	}
 }

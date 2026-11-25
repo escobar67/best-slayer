@@ -227,5 +227,60 @@
 		"_doc": "Rendu du modèle (src/core/toon.gd, rendu peint façon LoL, sans contour) : brightness multiplie la texture, glow l'éclat des détails lumineux peints (texture d'émission).",
 		"brightness": 1.15,
 		"glow": 1.7
+	},
+	"entrance": {
+		"_doc": "Arrivée sur l'arène, mort, réapparition et relève (2026-11-25, src/gameplay/player/hero_entrance.gd + entrance_rules.gd) : présentation seule. style = plant|float|rift|trail. arrival.duration = durée de l'animation (s), lock_s = durée sans commandes (s, < prep_time), height/distance en m. respawn réutilise l'arrivée du style (height_factor, plus courte). death : hop (m), back (m), wobble, fall_start. revive : lift (m), overshoot. fx = effets à l'instant `at` (0 à 1). color = teinte des effets.",
+		"style": "plant",
+		"color": "#40f2d9",
+		"arrival": {
+			"duration": 2.4,
+			"lock_s": 2.2,
+			"height": 14.0,
+			"land_at": 0.5,
+			"squash": 0.3,
+			"fx": [
+				{
+					"at": 0.5,
+					"kind": "slam"
+				}
+			]
+		},
+		"death": {
+			"duration": 1.2,
+			"hop": 0.0,
+			"back": 0.4,
+			"fall_start": 0.35,
+			"wobble": 0.0,
+			"fx": [
+				{
+					"at": 0.5,
+					"kind": "fall"
+				}
+			]
+		},
+		"respawn": {
+			"duration": 1.0,
+			"height": 14.0,
+			"height_factor": 0.3,
+			"land_at": 0.55,
+			"squash": 0.25,
+			"fx": [
+				{
+					"at": 0.55,
+					"kind": "slam"
+				}
+			]
+		},
+		"revive": {
+			"duration": 1.1,
+			"lift": 0.5,
+			"overshoot": 1.4,
+			"fx": [
+				{
+					"at": 0.05,
+					"kind": "rise"
+				}
+			]
+		}
 	}
 }
