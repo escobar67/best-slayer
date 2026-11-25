@@ -3,8 +3,9 @@ extends Control
 ## circulaire, touche affichée dessous. Compétence en vol : icône pleine et barrée. Ultime prêt : liseré animé.
 ## Purement visuel : l'état est poussé par le HUD (`set_state`), l'icône ne lit rien elle-même.
 
-const SIZE := 46.0
+const SIZE := 54.0
 const UiTheme := preload("res://src/ui/ui_theme.gd")
+const Orn := preload("res://src/ui/celeste_ornament.gd")
 
 ## "dash", "skill" ou "ult" : choisit la silhouette dessinée
 @export var glyph := "dash"
@@ -69,7 +70,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if UiTheme.is_celeste():
-		_draw_diamond()
+		_draw_ring_icon()
 		return
 	var c := Vector2(SIZE, SIZE) * 0.5
 	var r := SIZE * 0.5
@@ -100,6 +101,44 @@ func _draw() -> void:
 	if glow:
 		var w := 2.5 + 1.5 * (0.5 + 0.5 * sin(_t * 7.0))
 		draw_arc(c, r + 2.0, 0.0, TAU, 48, Color(accent, 0.95), w, true)
+	if flash > 0.0:
+		draw_circle(c, r, Color(1.0, 1.0, 1.0, 0.45 * flash))
+
+
+## Céleste v2 (2026-11-25, planche ui_hud_celeste_v2) : anneau fin à fond sombre, glyphe ivoire, arc de recharge dans
+## la couleur de la capacité, étoile au sommet quand elle est prête. Remplace le losange du brouillon du 23 novembre.
+func _draw_ring_icon() -> void:
+	var c := Vector2(SIZE, SIZE) * 0.5
+	var r := SIZE * 0.5 - 2.0
+	draw_circle(c, r + 3.0, Color(0.0, 0.0, 0.0, 0.25))
+	draw_circle(c, r, Color(0.03, 0.04, 0.06, 0.9))
+	draw_arc(c, r - 4.0, 0.0, TAU, 48, Color(1, 1, 1, 0.07), 1.0, true)
+	var lit := accent if is_ready or barred else accent.lerp(Color(0.45, 0.45, 0.5), 0.55)
+	_draw_glyph(c, r * 0.5, Color(0.93, 0.97, 1.0) if is_ready and not barred else lit)
+	var remaining := 1.0 - fill
+	if remaining > 0.98 and not barred:
+		draw_circle(c, r - 1.0, Color(0.0, 0.0, 0.0, 0.6))
+	elif remaining > 0.02 and not barred:
+		var start := -PI * 0.5 + TAU * fill
+		var pts := PackedVector2Array([c])
+		var steps := maxi(int(36.0 * remaining), 3)
+		for i in steps + 1:
+			pts.append(c + Vector2.from_angle(lerpf(start, -PI * 0.5 + TAU, float(i) / steps)) * (r - 1.0))
+		draw_colored_polygon(pts, Color(0.0, 0.0, 0.0, 0.6))
+	# Liseré : ivoire au repos, couleur de la capacité quand elle est prête ; arc de progression pendant la recharge.
+	draw_arc(c, r, 0.0, TAU, 56, Color(0.925, 0.9, 0.855, 0.55) if not is_ready else Color(accent, 0.95), 1.5, true)
+	if fill > 0.0 and fill < 1.0:
+		draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * fill, 56, Color(accent, 0.22), 6.0, true)
+		draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * fill, 56, accent, 2.6, true)
+	elif is_ready:
+		draw_arc(c, r, 0.0, TAU, 56, Color(accent, 0.18), 5.0, true)
+		Orn.star(self, c + Vector2(0.0, -r), 5.5, Color(0.925, 0.9, 0.855))
+	if barred:
+		draw_line(c + Vector2(-r, r) * 0.5, c + Vector2(r, -r) * 0.5, Color(0.05, 0.05, 0.05, 0.9), 6.0, true)
+		draw_line(c + Vector2(-r, r) * 0.5, c + Vector2(r, -r) * 0.5, Color(1.0, 0.95, 0.9), 3.0, true)
+	if glow:
+		var w := 2.0 + 1.5 * (0.5 + 0.5 * sin(_t * 7.0))
+		draw_arc(c, r + 3.0, 0.0, TAU, 56, Color(accent, 0.95), w, true)
 	if flash > 0.0:
 		draw_circle(c, r, Color(1.0, 1.0, 1.0, 0.45 * flash))
 

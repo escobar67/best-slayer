@@ -93,6 +93,7 @@ pousse la porte de l'arène. Pas de menus empilés : on se promène.
 10. **Écrans de fin** : décrits dans le HUD (25) ; « Hub » ramène au hub, « Rejouer » relance avec le même héros et une
     nouvelle graine (ou la même si l'option « même graine » est cochée).
 11. **Temps de chargement** : écran avec astuce de jeu et phrase sarcastique ; objectif < 5 s sur la machine cible.
+    *Implémenté le 2026-11-25* : `src/ui/loading_screen.gd`, une carte par joueur, barre de progression réelle, 9 astuces tournantes ; en coop l'écran reste jusqu'à ce que tous les joueurs soient prêts. Réglages : `hud.json > loading_screen`. Sélection des héros en coop : écran `lobby_select_screen.gd` (équipe à gauche, héros 3D au centre, fiche à droite, tuiles en bas).
 12. **Navigation complète** souris, clavier et manette ; focus visible.
 13. **Textes** : tous dans des fichiers de traduction (aucune chaîne en dur), pour la localisation future.
 

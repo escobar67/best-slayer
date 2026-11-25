@@ -19,6 +19,8 @@ const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const PlayerColors := preload("res://src/core/player_colors.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const LobbyScreen := preload("res://src/ui/lobby_select_screen.gd")
+const LoadingScreen := preload("res://src/ui/loading_screen.gd")
 
 ## Session suivie (créée à la racine à l'ouverture ; les tests peuvent en poser une).
 var session: Node
@@ -42,6 +44,10 @@ var _mode_button: Button
 var _difficulty_button: Button
 var _start_button: Button
 var _cancel_button: Button
+## Écran de sélection plein cadre (sur un poste avec écran seulement ; sans écran, le salon ci-dessous reste le seul).
+var _screen: Node
+## Ce panneau a été caché parce que l'écran de sélection le remplace : il se réaffiche quand l'écran se ferme.
+var _hidden_by_screen := false
 
 
 func _ready() -> void:
@@ -106,6 +112,7 @@ func open_host(mode: String = "tranche") -> void:
 	session.call("set_lobby_options", mode if LaunchModel.MODES.has(mode) else "tranche", difficulty)
 	_refresh()
 	visible = true
+	_update_screen()
 	_start_button.grab_focus.call_deferred()
 
 
@@ -120,6 +127,7 @@ func open_lobby(s: Node) -> void:
 	_status.text = tr("net.status.back_in_lobby")
 	_refresh()
 	visible = true
+	_update_screen()
 	(_start_button if view == "host" else _ready_button).grab_focus.call_deferred()
 
 
@@ -181,6 +189,9 @@ static func share_text(addresses: Array, port: int, public: String, translate: C
 ## Ferme le panneau ; quitte la session si elle n'a pas encore lancé de partie.
 func cancel() -> void:
 	_back_in_lobby = false
+	_hidden_by_screen = false
+	if _screen != null:
+		_screen.call("set_shown", false)
 	if session != null and is_instance_valid(session) and bool(session.call("is_online")):
 		session.call("leave")
 	visible = false
@@ -360,6 +371,7 @@ func _refresh() -> void:
 	elif view == "join" and online and st == NetSession.State.LOADING:
 		_status.text = tr("net.status.loading")
 	_keep_focus()
+	_update_screen()
 
 
 ## Une ligne par joueur : « J2 · Brèche · prêt · toi », à la couleur du joueur.
@@ -422,3 +434,73 @@ func _cycler(action: Callable) -> Button:
 			action.call(-1 if event.is_action_pressed("ui_left") else 1)
 			b.accept_event())
 	return b
+
+
+# --- Écran de sélection plein cadre (coop) ----------------------------------------------------------------
+
+## Données de l'écran de sélection : les joueurs, qui est verrouillé, mon héros et les textes du salon (les mêmes que
+## ceux des boutons ci-dessus, pour ne dire qu'une fois chaque chose).
+func screen_view() -> Dictionary:
+	var online := _online()
+	var players: Array = session.call("lobby_players") if online else []
+	var ready_slots: Array = []
+	for p: Dictionary in players:
+		if bool(session.call("is_ready", int(p["slot"]))):
+			ready_slots.append(int(p["slot"]))
+	var is_host := view == "host"
+	var opts: Dictionary = session.get("lobby_options") if online else {"mode": "tranche", "difficulty": "normal"}
+	var waves: Dictionary = GameData.get_domain("arena_waves")
+	var me_ready := _me_ready()
+	return {
+		"players": players,
+		"max_players": int((session.get("config") as Dictionary).get("max_players", 4)) if online else 4,
+		"ready_slots": ready_slots,
+		"my_slot": _my_slot(),
+		"my_hero": _my_hero(),
+		"locked": view == "join" and me_ready,
+		"is_host": is_host,
+		"waves": waves,
+		"action_text": _start_button.text if is_host else (tr("lobby.unlock") if me_ready else tr("lobby.lock")),
+		"action_disabled": _start_button.disabled if is_host else false,
+		"mode_text": _mode_button.text,
+		"difficulty_text": _difficulty_button.text,
+		"options_text": _options.text,
+		"status_text": _share.text if is_host else _status.text,
+	}
+
+
+## Montre l'écran de sélection quand on est dans le salon (poste avec écran), le cache sinon. Il remplace ce panneau.
+func _update_screen() -> void:
+	var want := LoadingScreen.enabled() and view != "" and view != "notice" and _in_lobby()
+	if want:
+		if _screen == null:
+			_screen = LobbyScreen.new()
+			_screen.name = "LobbySelectScreen"
+			add_child(_screen)
+			_screen.connect("hero_picked", _on_screen_hero)
+			_screen.connect("action_pressed", _on_screen_action)
+			_screen.connect("mode_step", _cycle_mode)
+			_screen.connect("difficulty_step", _cycle_difficulty)
+			_screen.connect("leave_pressed", cancel)
+		_screen.call("set_shown", true)
+		_screen.call("apply", screen_view())
+		if visible:
+			_hidden_by_screen = true
+			visible = false
+	elif _screen != null:
+		_screen.call("set_shown", false)
+		if _hidden_by_screen:
+			_hidden_by_screen = false
+			visible = true
+
+
+func _on_screen_hero(hero_id: String) -> void:
+	if _in_lobby():
+		session.call("choose_hero", hero_id)
+
+
+func _on_screen_action() -> void:
+	if view == "host":
+		_on_start()
+	else:
+		_toggle_ready()

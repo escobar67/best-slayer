@@ -50,6 +50,7 @@ const InputChannel := preload("res://src/net/input_channel.gd")
 const Prediction := preload("res://src/net/prediction.gd")
 const LossModel := preload("res://src/net/loss_model.gd")
 const LoadPolicy := preload("res://src/core/load_policy.gd")
+const LoadingScreen := preload("res://src/ui/loading_screen.gd")
 const LaunchModel := preload("res://src/core/launch_model.gd")
 const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const HostReplicator := preload("res://src/net/host_replicator.gd")
@@ -708,12 +709,25 @@ func _load(path: String) -> void:
 	if scene_loader.is_valid():
 		scene_loader.call(path)
 	elif is_inside_tree():
+		if path == ARENA:
+			_open_loading_screen()   # sans écran (harnais, serveur dédié) : rien n'est créé
 		# Sans écran (harnais, serveur dédié), chargement direct : le rendu factice ne supporte pas deux fils (LoadPolicy)
 		if path == ARENA and LoadPolicy.threaded_allowed() and ResourceLoader.load_threaded_request(path) == OK:
 			_loading_path = path
 			_last_beat_ms = 0
 		else:
 			get_tree().change_scene_to_file.call_deferred(path)
+			LoadingScreen.swapped.call_deferred()
+
+
+## Écran de chargement de la partie en ligne (affichage seulement) : les joueurs et les réglages de `setup`. Il reste
+## tant que la partie n'a pas démarré chez tous (état « chargement »).
+func _open_loading_screen() -> void:
+	var me := SlotRegistry.HOST_SLOT if role == "host" else my_slot
+	var info := {"mode": str(setup.get("mode", "")), "difficulty": str(setup.get("difficulty", "")),
+			"players": setup.get("players", []), "my_slot": me}
+	if LoadingScreen.begin(get_tree(), info) != null:
+		LoadingScreen.keep_while(func() -> bool: return state == State.LOADING)
 
 
 ## Suit le chargement en arrière-plan ; la scène est posée dès qu'elle est prête. L'invité envoie un signe de vie toutes
@@ -721,7 +735,10 @@ func _load(path: String) -> void:
 func _poll_loading(now: int) -> void:
 	if _loading_path == "":
 		return
-	var status := ResourceLoader.load_threaded_get_status(_loading_path)
+	var arr: Array = []
+	var status := ResourceLoader.load_threaded_get_status(_loading_path, arr)
+	if not arr.is_empty():
+		LoadingScreen.progress(float(arr[0]))
 	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		var beat := int(float(config.get("ready_timeout_s", 20.0)) * 250.0)
 		if role == "guest" and state == State.LOADING and now - _last_beat_ms >= beat:
@@ -735,6 +752,7 @@ func _poll_loading(now: int) -> void:
 		get_tree().change_scene_to_packed(scene)
 	else:
 		get_tree().change_scene_to_file(path)
+	LoadingScreen.swapped()
 
 
 ## Hors de l'arène alors qu'une partie réseau était chargée (abandon, retour au hub ou à l'accueil) : la session se ferme.

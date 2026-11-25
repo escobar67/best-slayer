@@ -1,21 +1,25 @@
-# Guide de style de l'interface — style « nouveau » (Céleste + Faille)
+# Guide de style de l'interface — style « nouveau » (Céleste v2)
 
-> **Statut : brouillon, maquette jouable du 2026-11-23. Non validé.** Tant que cette ligne n'indique pas « validé
-> par Juan David », aucune autre session ne modifie les écrans d'interface. Le style classique reste disponible :
+> **Statut : validé par Juan David le 2026-11-25** (refonte AAA : « Passer au style des planches » + HUD « Céleste v2 »).
+> Remplace la ligne « sobre, sans étoiles » du brouillon du 2026-11-23. Le style classique reste disponible :
 > Options > Jeu > Style d'interface > Classique.
 
-Choix de Juan David du 2026-11-23 : menus en style **Céleste**, HUD de combat en style **Faille** raffiné, même cyan
-et même typographie ; logo actuel conservé (le nom du jeu n'est pas définitif). Retour du même jour : les planches
-sont une **inspiration**, pas un modèle à copier ; le thème céleste ne doit pas être mis partout.
-
-Références : `design/art/concepts/ui_selection_celeste_v1.png`, `ui_menu_celeste_v1.png`, `ui_composants_celeste_v1.png`,
-`ui_hub_celeste_v1.png`, `ui_forge_celeste_v1.png`, `ui_hud_faille_organique_v1.png`.
+Direction : les planches `design/art/concepts/ui_*_celeste_v1.png` et `ui_hud_celeste_v2.png`,
+`ui_hud_faille_{proposition,cyber,organique}_v1.png` servent désormais de **modèle de style** (constellations,
+étoiles à quatre branches, filets ivoire fins, accents cyan), pas seulement d'inspiration.
 
 ## 1. Principe
 
-Sobre d'abord, céleste par touches. Les surfaces sont sombres et mates, le texte ivoire, les coins coupés ; le cyan
-n'apparaît que sur ce qui est actif (survol, focus, recharge prête) et en un seul reflet discret par cadre. Pas
-d'étoiles, de constellations ni de fêlures qui traversent les cadres.
+Un cadre = un filet ivoire fin, un liseré dégradé, une étoile d'angle et, selon la place, une petite constellation.
+Les surfaces restent sombres et mates (fond ≥ 0,85 d'opacité sous le texte). Le cyan marque l'actif (survol, focus,
+recharge prête) ; l'or les récompenses ; la rareté se lit par la couleur ET le libellé ET la forme du cadre.
+Les ornements ne passent jamais sous un texte à lire et ne portent aucune information seule.
+
+Briques (code) : `CelesteBox` (pilule, panneau, éclat, barre, bandeau ; ornements RIFT/STAR), `CelestePlate` (plaques du
+HUD : arche de vague, plaques latérales, bloc de vie à courbes, cartes), `CelesteOrnament` (étoile, constellation,
+filet lumineux, anneau, capsule), `HudAbilityIcon` (anneau de compétence avec recharge en secteur), `UiTheme`
+(`celeste_button`, `celeste_panel`, `card_style`). Les faisceaux 3D des balises (Autel, Marchand, Faille) :
+`fx_beacon.gdshader` + `fx_beacon_ring.gdshader`, montés par `event_poi.gd`.
 
 ## 2. Couleurs
 
@@ -46,15 +50,17 @@ Cinzel est réservée aux textes courts : elle est trop large pour un bouton de 
 
 ## 4. Composants
 
-- **Bouton** : rectangle aux coins coupés (haut gauche et bas droit plus marqués), liseré ivoire ; au survol, liseré
-  et halo cyan avec un reflet sur le bord du haut ; appuyé, fond cyan sombre.
-- **Entrée de menu principal** : texte seul au repos ; au survol ou au focus, bandeau sombre teinté de cyan qui
-  s'estompe vers les deux bouts, filets haut et bas, un petit losange de chaque côté.
-- **Panneau** : même découpe que le bouton, fond plus sombre, un reflet cyan droit sur le liseré du haut.
-- **Plaque du HUD** : éclat d'obsidienne (contour légèrement ébréché, découpe propre à chaque plaque), un filet cyan
-  à l'intérieur du bas.
-- **Capacités** : losanges ; la recharge assombrit un secteur et un trait de la couleur de la capacité fait le tour.
-- **Compteur d'éliminations** : légende « Éliminations » au-dessus d'un grand nombre sur trois chiffres.
+- **Bouton** : pilule à liseré ivoire fin, étoile d'angle ; survol et focus : liseré et halo cyan. Appuyé : fond cyan sombre.
+- **Entrée de menu principal** : texte seul au repos ; survol/focus : bandeau sombre teinté de cyan qui s'estompe aux
+  deux bouts, filets haut et bas, un losange de chaque côté.
+- **Panneau** : double arc, rayon ≥ 22, étoile d'angle, liseré à 40 % d'opacité.
+- **Plaques du HUD** (`CelestePlate`) : arche en lentille pour la vague, plaques latérales à dégradé fondu
+  (éliminations, bourse), bloc de vie en capsule avec arcs montants et constellations.
+- **Capacités** : anneaux ronds (54 px), recharge en secteur sombre, arc cyan, étoile quand prête, croix si barrée.
+- **Cartes d'offre** : panneau teinté de la rareté, liseré à sa couleur, halo au survol ; le libellé et les losanges
+  de rareté restent affichés.
+- **Balises 3D** : faisceau à cœur incandescent, anneau de sol gradué, étincelles ; couleur sémantique (or marchand,
+  violet Faille).
 
 ## 5. Règles de lisibilité
 
@@ -69,9 +75,9 @@ Cinzel est réservée aux textes courts : elle est trop large pour un bouton de 
 Options > Jeu > Style d'interface. Sur l'accueil, l'écran se recharge aussitôt dans le style choisi ; en partie, au
 hub ou au tutoriel, le style s'applique à l'écran suivant (jamais deux styles mélangés sur un même écran).
 
-## 7. État de la maquette (2026-11-23)
+## 7. État de l'implémentation (2026-11-25)
 
-Restylés : thème global (boutons, panneaux, onglets, champs, barres), HUD de combat, écran titre, sélection du héros,
-bandeau de la forge. Hérités du thème sans retouche : forge, pause, options, marchand, fin de partie, hub, tutoriel.
-À valider par Juan David : ensemble du style, couleur de la vie à mi-niveau (jaune proche de l'or des récompenses),
-nombre sur trois chiffres, menu principal sans cases.
+Restylés : thème global (boutons, panneaux, cartes), HUD de combat (arche, vie, capacités, plaques), écran titre,
+sélection du héros, bourse du Forgeron, faisceaux des balises. À faire ensuite : plaque de cœurs (vies), détail des
+boutiques et écran du hub. À valider par Juan David : ensemble du style, couleur de la vie à mi-niveau (ivoire ici ;
+vert sur la planche), densité des ornements.

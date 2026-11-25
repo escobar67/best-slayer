@@ -13,6 +13,7 @@ const HudModel := preload("res://src/ui/hud_model.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const WalletBar := preload("res://src/ui/wallet_bar.gd")
+const CelestePlate := preload("res://src/ui/celeste_plate.gd")
 const Model := preload("res://src/ui/forge_shop_model.gd")
 const LocalInput := preload("res://src/gameplay/player/local_input.gd")
 
@@ -94,6 +95,8 @@ func _ready() -> void:
 	add_child(_purse)
 	_purse.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_purse.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 6)
+	if UiTheme.is_celeste():
+		_purse.add_theme_stylebox_override("panel", CelestePlate.make(CelestePlate.Variant.RIGHT, 26, 8))
 	# Une icône et un nombre par ressource détenue (GDD Monnaies & matériaux) : voir wallet_bar.gd
 	_bar = WalletBar.new()
 	_bar.name = "WalletBar"
