@@ -65,6 +65,8 @@ static func resolve(entrance: Dictionary, phase: String) -> Dictionary:
 		out[field] = scaled
 	if not out.has("fx") and base.get("fx") is Array:
 		out["fx"] = base["fx"]
+	if not out.has("blend_in") and base.has("blend_in"):
+		out["blend_in"] = base["blend_in"]
 	return out
 
 

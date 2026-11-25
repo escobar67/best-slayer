@@ -51,8 +51,11 @@ func test_death_ends_on_last_frame_of_a_clip_and_standing_phases_end_idle() -> v
 		var e := _entrance(h)
 		var death: Array = Rules.resolve(e, "death")["keys"]
 		var last: Dictionary = death.back()
-		assert_bool(last.has("clip")).is_true()
-		assert_float(float(last.get("to", 1.0))).is_equal(1.0)
+		# Corps à terre : la dernière image d'un clip de mort, ou une pose couchée fabriquée (Sévère), jamais debout
+		if last.has("clip"):
+			assert_float(float(last.get("to", 1.0))).is_equal(1.0)
+		else:
+			assert_str(str(last.get("pose", "idle"))).override_failure_message(h).is_not_equal("idle")
 		for phase: String in ["arrival", "respawn", "revive"]:
 			var keys: Array = Rules.resolve(e, phase)["keys"]
 			assert_str(str((keys.back() as Dictionary).get("pose", ""))).override_failure_message("%s %s" % [h, phase]).is_equal("idle")
@@ -93,11 +96,13 @@ func test_track_interpolates_between_keys_and_holds_outside() -> void:
 
 
 func test_resolve_from_scales_time_and_offset() -> void:
-	var e := {"arrival": {"keys": [{"t": 0.0, "pose": "a"}, {"t": 2.0, "pose": "idle"}], "offset": [{"t": 0.0, "up": 10.0}, {"t": 1.0, "up": 0.0}]},
+	var e := {"arrival": {"blend_in": 0.0, "keys": [{"t": 0.0, "pose": "a"}, {"t": 2.0, "pose": "idle"}], "offset": [{"t": 0.0, "up": 10.0}, {"t": 1.0, "up": 0.0}]},
 		"respawn": {"from": "arrival", "time_scale": 0.5, "offset_factor": 0.4}}
 	var r := Rules.resolve(e, "respawn")
 	assert_float(Rules.duration(r)).is_equal_approx(1.0, 0.0001)
 	assert_float(Rules.track(r["offset"], 0.0, "up", 0.0)).is_equal_approx(4.0, 0.0001)
+	# Même entrée sans fondu que l'arrivée : sinon une image montrait le corps couché en haut de la chute
+	assert_float(float(r["blend_in"])).is_equal(0.0)
 	# La phase source n'est pas modifiée
 	assert_float(float((e["arrival"]["keys"] as Array)[1]["t"])).is_equal(2.0)
 

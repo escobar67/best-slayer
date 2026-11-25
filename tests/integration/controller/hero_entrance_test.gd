@@ -83,8 +83,8 @@ func test_revive_ends_with_the_animator_back_and_body_in_place() -> void:
 	var ent := p.get_node("HeroEntrance")
 	p.call("_die")
 	p.call("respawn", (p as Node3D).global_position, 1.0, 0.5)
-	for i in int(float(ent.call("length_of", "revive")) * 60.0) + 10:
-		await get_tree().process_frame
+	await get_tree().create_timer(float(ent.call("length_of", "revive")) + 0.4).timeout
+	await get_tree().process_frame
 	assert_bool(bool(ent.call("is_playing"))).is_false()
 	assert_bool(bool(ent.get("_animator").get("suspended"))).is_false()
 	assert_vector((p.get_node("Body") as Node3D).position).is_equal(Vector3.ZERO)

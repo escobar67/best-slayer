@@ -97,8 +97,12 @@ func play(phase: String) -> bool:
 	_time = 0.0
 	_fired.clear()
 	anim_player.speed_scale = 1.0
-	anim_player.play(HeroSequence.clip_name(phase), float(block.get("blend_in", 0.1)))
-	anim_player.advance(0.0)
+	var blend := float(block.get("blend_in", 0.1))
+	anim_player.play(HeroSequence.clip_name(phase), blend)
+	if blend <= 0.0:
+		# Sans fondu, la première pose s'applique tout de suite : sinon une image montrait encore le corps couché
+		# en haut de la chute de réapparition
+		anim_player.seek(0.0, true)
 	set_process(true)
 	_apply()
 	return true

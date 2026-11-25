@@ -96,6 +96,7 @@ func _real_match() -> void:
 	root.get_node("MatchSettings").set("hero", _hero)
 	change_scene_to_file("res://src/ui/main_menu.tscn")
 	await _wait(10)
+	root.get_node("MatchSettings").set("hero", _hero)   # le menu reprend le héros du profil : on impose le nôtre
 	current_scene.call("_start", "solo", SEED)
 	var frames := 0
 	while get_first_node_in_group("player") == null:
