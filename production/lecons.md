@@ -158,25 +158,15 @@ Outils : `tools/blender/heros_splash/` (voir son README).
   l'éclair ou le cercle** que Juan David a refusés. Vérifier chaque forme contre ce refus avant de livrer.
 
 
-## Chantier coop (21-22 novembre)
-- Le test d'or du solo rend chaque refonte vérifiable : ne le régénérer que pour un écart voulu, commit séparé.
-- Les relectures indépendantes ont trouvé des bloquants à presque chaque étape : ne jamais fusionner sans elle.
-- Pertes réseau réelles en rafales : tester la prédiction avec un modèle en rafales.
-- Deux conversations fusionnent en parallèle : relire `origin/main` juste avant de fusionner ; `data_version` +1 si les
-  deux branches l'ont montée.
-- Un exe Windows se contrôle sans Windows : Wine 9.0 (`tools/release/wine_run.sh`, environnement vidé `env -i`,
-  `dinput8` désactivé) ; il joue en réseau avec un poste Linux.
-- Le transport en mémoire livre tout dans le même poll : un défaut d'ORDRE entre deux messages (« go » puis l'image du
-  monde) n'y apparaît jamais. Pour chaque attente côté invité, un test appelle le premier message seul et laisse passer
-  des images avant le second.
-- Un fichier `user://` écrit par le code réseau a un chemin injectable, réglé par la fixture de CHAQUE machine de test
-  (sinon deux machines du même processus le partagent et un test de sécurité passe par accident).
-- `-d` sans `--remote-debug` : la moindre erreur de script ouvre le débogueur en console et la suite attend pour
-  toujours. Lancer gdUnit en arrière-plan avec un délai, ou avec la commande complète d'`AGENTS.md`.
-- Session réseau sur plusieurs parties (« Rejouer ensemble ») : ce qui est créé à l'admission d'un joueur et vidé avec
-  la partie se recrée au retour au salon ; seul le harnais à deux processus l'a vu (`tools/net/run_two.sh replay`).
-- Un drapeau d'écran ouvert envoyé par un client (« forge ouverte ») qui retient toute l'équipe doit être borné par
-  l'état du serveur (offres réellement en réserve) et par un plafond de temps, et n'être envoyé qu'au changement.
+## Chantier coop (21-22 novembre) — condensé le 2026-11-25
+- Test d'or du solo : ne le régénérer que pour un écart voulu, commit séparé. Jamais de fusion sans relecture indépendante.
+- Réseau : tester la prédiction avec des pertes en rafales ; le transport en mémoire livre tout dans le même poll (tester
+  les défauts d'ORDRE en séparant les messages) ; un `user://` réseau a un chemin injectable par machine de test ;
+  « Rejouer ensemble » : ce qui naît à l'admission se recrée au retour au salon (`tools/net/run_two.sh replay`) ; un
+  drapeau d'écran envoyé par un client est borné par l'état du serveur et un plafond de temps.
+- Deux conversations fusionnent en parallèle : relire `origin/main` juste avant de fusionner, `data_version` +1 si les
+  deux l'ont montée. Exe Windows contrôlable par Wine (`tools/release/wine_run.sh`).
+- `-d` sans `--remote-debug` : la moindre erreur ouvre le débogueur et la suite attend pour toujours.
 
 ## Lisibilité en mêlée (session planifiée du 2026-11-23)
 - Un constat d'audit n'est pas un fait : « aucune répulsion entre ennemis » était faux (R6 existe, 1,2 m mesurés).
@@ -220,4 +210,20 @@ Outils : `tools/blender/heros_splash/` (voir son README).
   avant de la brancher (relecture level design).
 - Un test de connexité sur grille échoue pour un passage tout juste à la cote (3,2 m pour 3 m) : laisser une marge
   (3,6 m) plutôt que de tricher sur la grille.
+
+## Attaques AAA de Brèche (session planifiée du 2026-11-25)
+- **Correction de Juan David sur les sons (2026-11-24, Sévère)** : « on dirait des sons pour des jeux en pixels », puis
+  « des sfx de qualité, type réaliste, dark fantasy ». Règle : **aucun son fabriqué pour un héros** (GDD R-A9), seulement
+  des prises réelles (BigSoundBank via le miroir GitHub, Oculus si accessible). Appliquée à Brèche dès le départ.
+- Un héros massif vu de dos cache tout ce qui part devant lui : la 1re passe (coup de poing d'énergie devant elle,
+  éruption au point de convergence) ne se voyait pas depuis la caméra. Ce qui a marché : faire porter l'effet par ce qui
+  passe **sur ses côtés** (le rempart laboure le sol, croissant d'énergie à son départ), et pour l'ultime placer les
+  piliers dans l'arc opposé à la caméra (lu sur la caméra locale, présentation seulement).
+- Une matière « cristal violet » saute aux yeux mais casse le code couleur (grandes surfaces désaturées) : basalte sombre,
+  violet seulement dans les veines et le pied. Projeter le bruit sur le plan de chaque facette, sinon il s'étire en stries.
+- `Basis.scaled()` met à l'échelle dans le repère du monde : pour étirer un bloc penché le long de son axe, multiplier
+  les colonnes (`Basis(rot.x * r, rot.y * h, rot.z * r)`).
+- Une fente de Faille en zigzag relit comme l'éclair refusé le 2026-11-22 : déport réduit à 16 % de la largeur.
+- La relecture de code a trouvé une régression muette (le son de l'ultime n'était plus joué : un `return` plus haut dans
+  `_release_ultimate`) : toujours suivre le chemin réel d'un son jusqu'à l'appel, pas le commentaire.
 

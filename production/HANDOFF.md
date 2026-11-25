@@ -11,6 +11,28 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-25 matin (Claude, tâche planifiée, branche `claude/2026-11-24-attaques-breche`, PR #94) : **attaques AAA de
+  Brèche** (priorité de Juan David du 2026-11-24 ; Sévère était finie, Demain-9 commencé par Codex). Reprise de la
+  réservation du 2026-11-24 restée sans commit. Langage : la pierre qui se soulève et le vide violet de la Faille.
+  Boîte à outils : `fx_meshes.gd > rock_shard` (éclat de basalte facetté), `rock_slab` (dalle), `rift_volume`
+  (déchirure en fuseau plein), shaders `fx_faille_stone` (basalte mat, veines violettes qui refroidissent, chaleur par
+  instance sur un matériau partagé) et `fx_faille_void` (vide au cœur sombre, lèvres violettes ; aussi traînes en tube).
+  `breche_fx.gd` (style "aaa" par défaut, "peint" = 22 nov.) : fissures RAYONNANTES à longueur et départ propres
+  (jamais de front en cercle), remparts qui labourent le sol + coup de poing d'énergie + front + traîne, éperon à côté
+  de la cible, entrechoc au finisher, mur de 7 dalles pour la garde, mur d'énergie et 3 fissures pour la poussée,
+  traîne + front pour le Bélier (images rémanentes communes coupées pour elle), dalle au Bond du bélier, 6 piliers de
+  basalte à l'ultime dans l'arc opposé à la caméra puis éruption de 8 m (fissures côté caméra raccourcies). Plafond
+  `max_stones` 90 (45 en qualité basse), espacement des éclats selon le budget restant, 4 éperons au plus par 0,25 s.
+  **Sons** : 26 fichiers `breche_*` en prises réelles BigSoundBank (CC0) par `tools/audio/build_breche_sfx.py`, aucune
+  synthèse (R-A9) ; branchés par `breche.json > sfx` (`swing`, `finisher`, `impact`, `thrust`, `plunge`, `parry`,
+  `dash`, `ult_windup`, `ult_release`) ; la touche d'un rempart a enfin un son. Correctifs de relecture : son de la
+  Citadelle muet (return dans `_release_ultimate`), parade jouée deux fois, `fx_trail.gd > expire` libère la traîne
+  sans affichage (serveur). GDD `feedback-et-juice.md` § Brèche (R-B1 à R-B5). `data_version` **56** (55 pris par
+  #98). Outil : scénario `pieces` de `capture_fx_lab.gd` pour Brèche. Preuve : `production/qa/evidence/attaques-aaa-
+  breche-avant-apres-2026-11-25.jpg`. Avis DA indépendant (2e passe) : ultime OUI ; combo, finisher, garde, coup
+  chargé, dash, attaque sautée PRESQUE — reste : flashs rose-blanc sur l'ennemi touché au combo et au Bélier (impact
+  commun + flash rouge de l'ennemi), éclats de premier plan à l'attaque sautée. Non vérifié : sons non écoutés ; rendu
+  en OpenGL logiciel. Commits poussés sur la branche, PR #94.
 - 2026-11-25 (Claude, branche `claude/2026-11-25-choix-de-carte`, PR #98) : **choix de la carte au lancement**
   (demande de Juan David, remplace le lien « Radôme 12 (essai) »). Écran « Nouvelle partie » : rangée **Carte**
   (Cour des Astres · nuit / Radôme 12 · jour + description). Cartes dans `assets/data/arena_maps.json`
@@ -1400,8 +1422,9 @@
 - **2026-11-24 (Claude) — PRIORITÉ de Juan David : attaques AAA de Sévère, Brèche, Demain-9** (mêmes consignes que le
   Fantassin, GDD `feedback-et-juice.md` § Attaques AAA), puis repasse à regard neuf sur les trois.
   **Sévère** : 1re tranche (PR #89) et 2e tranche (PR #91) livrées ; à valider par Juan David en jeu.
-  Ensuite Brèche (violet de la Faille, pierre qui se soulève en volume) puis Demain-9. Banque Oculus à ajouter aux sons
-  de Sévère si elle redevient accessible.
+  **Brèche** : livrée le 2026-11-25 (PR #94), à valider en jeu ; restes : flashs rose-blanc au combo et au Bélier,
+  éclats de premier plan à l'attaque sautée. **Ensuite Demain-9** (Codex a fait le Piqué, PR #97 : se coordonner),
+  puis la repasse à regard neuf sur les trois. Banque Oculus à ajouter si elle redevient accessible.
 - **2026-11-23 matin (Claude) — rappel de la PRIORITÉ de Juan David : jeu lisible et digne d'un AAA, aucun nouveau
   système.** Chantier 1 livré (PR #78) ; suite : finir le chantier 1 (barres de vie à taille fixe à l'écran), puis
   chantier 2 « code couleur » (barre de PV sans or, tache rouge au sol, texte rouge des cartes, flash des ennemis),
