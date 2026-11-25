@@ -11,6 +11,26 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-25 nuit (Claude, branche `claude/2026-11-25-animations-arrivee-mort`, PR #105) : **arrivées, morts et relèves
+  refaites en vraies animations de squelette** (retours de Juan David sur #102 : « le personnage s'aplatit complètement en
+  2D », « il s'écrase et rebondit », « je veux de vrais résultats »). Plus aucune échelle du corps : `Player._die`,
+  `apply_replica_state`, `respawn` et `LYING_SCALE` ne touchent plus `Body.scale`. `src/gameplay/player/hero_sequence.gd`
+  cuit les poses clés des données (`heroes/<id>.json > entrance > poses, keys` : images de clips, poses par cinématique
+  inverse via `pose_builder.gd`, clips rejoués à l'envers, bassin sur place) en clips `seq/<phase>` du lecteur du héros ;
+  `hero_entrance.gd` les joue, suspend `HeroAnimator` / `RosterAnimator` (coups sans effet sur la relève), décale le corps
+  seulement pendant une chute / émergence / glissade (`offset`), place les remparts de Brèche (`walls`), coupe la
+  silhouette à travers le sol pendant l'émergence, retient l'arrivée sur sa première pose tant que l'écran de chargement
+  (#107) couvre l'arène (mesuré : 1,1 s, la chute se jouait derrière) ; bouger après `cancel_from` rend la main. `entrance_rules.gd` = lecture
+  des données et courbes (pur). Fantassin : chute lame pointée, genou à terre lame plantée, relevé ; mort Mixamo ; relève
+  en se redressant sur sa lame. Sévère : descente bras ouverts, robe qui flotte, pose ; mort fabriquée (sursaut, genoux qui
+  lâchent, bascule sur le côté) ; relève par les braises. Brèche : émerge de la Faille dans la coquille de ses remparts qui
+  s'ouvrent ; mort `Death01`, remparts posés au sol ; relève assise puis à genou. Demain-9 : glissade puis freinage
+  accroupie ; mort `Death01` ; relève = rembobinage. Pas de clignotement d'invulnérabilité ni de pilier de lumière commun
+  pendant une séquence (ils cachaient le relevé). `data_version` **63** (61 et 62 pris par #106 et #107). GDD `feedback-et-juice.md` R-F7. Tests
+  `tests/unit/player/entrance_rules_test.gd`, `tests/integration/controller/hero_entrance_test.gd`. Captures image par image
+  (`tools/qa/capture_entrance.gd`, `--fixed-fps 60`, modes arrivee / mort / releve / reapparition / partie) et planches
+  `production/qa/evidence/entree-<héros>-<séquence>[-34]-planche-2026-11-25.png` (`tools/qa/planche_entree.py`) ; réglage
+  rapide des poses sans arène : `tools/qa/apercu_sequence.gd`. Non vérifié : en jeu sur carte graphique, réseau réel.
 - 2026-11-25 après-midi (Claude, branche `claude/2026-11-25-fantassin-consume`) : **le Fantassin n'est plus rouillé,
   il est consumé** (décision de Juan David : « l'aspect rouille ne rentre plus trop en compte », référence Viego).
   Noms choisis par lui : **Le Fantassin Consumé**, passif **Emprise**, ultime **Tempête dévorante** ; augments renommés
@@ -1480,7 +1500,7 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-11-25 (Claude, PR #102) : arrivées, morts et résurrections des héros livrées (voir « Fait »). Reste : version des invités réseau (leurs répliques n'ont pas l'arrivée), pose de canalisation du sauveteur pendant la relève, ralenti de mort en solo (non fait, décision : désaturation seulement).
+- 2026-11-25 (Claude, PR #102 puis #105) : arrivées, morts et relèves jouées par le squelette (voir « Fait »). Reste : arrivée des invités réseau (leurs répliques n'ont que mort et relève), pose de canalisation du sauveteur pendant la relève, validation en jeu par Juan David sur carte graphique.
 - 2026-11-25 (Claude) : **Le Radôme 12** est jouable et choisi au lancement (PR #98). Reste : coop en ligne sur
   le Radôme (protocole de lancement : la carte n'est pas encore transmise aux invités), décor fidèle à la planche
   (dôme géodésique, modules), lumière de jour finale. Ne pas reprendre ailleurs.

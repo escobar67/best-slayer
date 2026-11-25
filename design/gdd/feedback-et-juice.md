@@ -374,6 +374,20 @@ la sensation de force de frappe, les bruits ». Audits indépendants (game feel,
   sol : des éclats de temps partent du point de contact. Le liseré de l'onde d'air (shader `fx_shockwave`) passe de
   0,18 à 0,08. Restent des anneaux : les télégraphes et explosions ennemies, et trois anneaux longs côté héros
   (préparation d'ultime, zone d'atterrissage de Sévère en rendu « peint »). Verrou : `ground_hit_test.gd`.
+- **R-F7. Arrivée, mort et relève jouées par le squelette** (2026-11-25 au soir, retours de Juan David sur #102 :
+  « le personnage s'aplatit complètement en 2D sur le sol », « il s'écrase et rebondit, il n'y a pas de vraie
+  animation ») : le corps du héros n'est plus jamais mis à l'échelle pour simuler un mouvement (ni aplati à la mort, ni
+  écrasé à l'atterrissage, ni gonflé à l'émergence). Chaque phase (`arrival`, `death`, `respawn`, `revive`) est un clip
+  de squelette cuit au chargement (`hero_sequence.gd`) à partir de poses clés des données (`heroes/<id>.json >
+  entrance > poses, keys`) : images des clips du modèle, poses fabriquées par cinématique inverse, clips rejoués à
+  l'envers. Le corps ne reçoit qu'un décalage pendant une chute, une émergence ou une glissade, quand les jambes jouent
+  la réception. Fantassin : chute lame pointée, genou à terre et lame plantée, relevé ; Sévère : descente en lévitation
+  bras ouverts, robe qui flotte, pose ; Brèche : émerge de la Faille dans la coquille de ses remparts qui s'ouvrent ;
+  Demain-9 : glissade puis freinage accroupie. Mort : le clip de mort du modèle, corps couché en volume jusqu'à la
+  réapparition (remparts de Brèche posés au sol). Relève : Fantassin se redresse sur sa lame, Brèche est relevée par ses
+  remparts, Sévère et Demain-9 rejouent leur chute à l'envers (braises, rembobinage). Relève non interrompue par les
+  coups ; bouger après `cancel_from` rend la main. Pas de ralenti (ADR-0005). Verrous : `entrance_rules_test.gd`,
+  `hero_entrance_test.gd`.
 
 ### Plans de caméra d'ultime (2026-11-25, demande de Juan David)
 

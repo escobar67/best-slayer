@@ -231,57 +231,67 @@
 		"glow": 1.7
 	},
 	"entrance": {
-		"_doc": "Arrivée sur l'arène, mort, réapparition et relève (2026-11-25, src/gameplay/player/hero_entrance.gd + entrance_rules.gd) : présentation seule. style = plant|float|rift|trail. arrival.duration = durée de l'animation (s), lock_s = durée sans commandes (s, < prep_time), height/distance en m. respawn réutilise l'arrivée du style (height_factor, plus courte). death : hop (m), back (m), wobble, fall_start. revive : lift (m), overshoot. fx = effets à l'instant `at` (0 à 1). color = teinte des effets.",
+		"_doc": "Arrivée sur l'arène, mort, réapparition et relève (refonte squelettique 2026-11-25 : src/gameplay/player/hero_entrance.gd, hero_sequence.gd, entrance_rules.gd) : présentation seule, le corps n'est jamais mis à l'échelle. poses = poses nommées ({clip, at} image d'un clip ; {proc} pose fabriquée ; {base, ops} retouchée : hips/turn/limb/aim, repère du corps x droite y haut z devant, m et degrés). <phase>.keys = poses clés du squelette (t en s ; pose, ou clip joué de from à to ; ease linear|in|out|inout|snap ; blend en s). offset = décalage du corps (up, back en m) pendant une chute, une émergence ou une glissade seulement. walls = remparts de Brèche (spread 0 repliés à 1 déployés, drop 1 = au sol). arrival.lock_s = durée sans commandes (s, < prep_time). from + time_scale + offset_factor = reprend une autre phase en plus court. cancel_from = fraction après laquelle bouger rend la main (arrivée, réapparition, relève). wait_loading_max_s = attente max (s) de l'arrivée tant que l'écran de chargement couvre l'arène. blend_in = fondu d'entrée (s). fx = effets à l'instant at (0 à 1). color = teinte des effets.",
 		"style": "plant",
 		"color": "#40f2d9",
+		"wait_loading_max_s": 2.0,
+		"poses": {
+			"idle": {"clip": "idle", "at": 0.0},
+			"dive": {"proc": "plunge_dive"},
+			"plant": {"proc": "plunge_plant"},
+			"impact": {"base": "plant", "ops": [{"op": "hips", "bone": "mixamorig_Hips", "up": -0.07}, {"op": "turn", "bone": "mixamorig_Spine1", "axis": "pitch", "deg": 12}, {"op": "turn", "bone": "mixamorig_Neck", "axis": "pitch", "deg": -10}]}
+		},
 		"arrival": {
-			"duration": 2.4,
-			"lock_s": 2.2,
-			"height": 14.0,
-			"land_at": 0.5,
-			"squash": 0.3,
+			"lock_s": 1.85,
+			"blend_in": 0.0,
+			"keys": [
+				{"t": 0.0, "pose": "dive"},
+				{"t": 0.46, "pose": "dive"},
+				{"t": 0.52, "pose": "impact", "ease": "snap"},
+				{"t": 0.8, "pose": "plant", "ease": "out"},
+				{"t": 1.4, "pose": "plant"},
+				{"t": 2.0, "pose": "idle", "ease": "inout"}
+			],
+			"offset": [
+				{"t": 0.0, "up": 4.4},
+				{"t": 0.52, "up": 0.0, "ease": "in"}
+			],
 			"fx": [
-				{
-					"at": 0.5,
-					"kind": "slam"
-				}
-			]
+				{"at": 0.26, "kind": "slam"},
+				{"at": 0.72, "kind": "dust"}
+			],
+			"cancel_from": 0.45
 		},
 		"death": {
-			"duration": 1.2,
-			"hop": 0.0,
-			"back": 0.4,
-			"fall_start": 0.35,
-			"wobble": 0.0,
+			"blend_in": 0.12,
+			"keys": [
+				{"t": 0.0, "pose": {"clip": "death", "at": 0.0}},
+				{"t": 1.6, "clip": "death", "from": 0.0, "to": 1.0, "ease": "linear"}
+			],
 			"fx": [
-				{
-					"at": 0.5,
-					"kind": "fall"
-				}
+				{"at": 0.8, "kind": "fall"}
 			]
 		},
 		"respawn": {
-			"duration": 1.0,
-			"height": 14.0,
-			"height_factor": 0.3,
-			"land_at": 0.55,
-			"squash": 0.25,
+			"from": "arrival",
+			"time_scale": 0.6,
+			"offset_factor": 0.5,
+			"cancel_from": 0.5,
 			"fx": [
-				{
-					"at": 0.55,
-					"kind": "slam"
-				}
+				{"at": 0.3, "kind": "slam"}
 			]
 		},
 		"revive": {
-			"duration": 1.1,
-			"lift": 0.5,
-			"overshoot": 1.4,
+			"blend_in": 0.0,
+			"cancel_from": 0.6,
+			"keys": [
+				{"t": 0.0, "pose": {"clip": "death", "at": 1.0}},
+				{"t": 0.6, "clip": "death", "from": 1.0, "to": 0.45, "ease": "inout"},
+				{"t": 0.85, "pose": "plant", "ease": "inout"},
+				{"t": 1.35, "pose": "idle", "ease": "inout"}
+			],
 			"fx": [
-				{
-					"at": 0.05,
-					"kind": "rise"
-				}
+				{"at": 0.05, "kind": "rise"}
 			]
 		}
 	}

@@ -238,65 +238,69 @@
     }
   },
 	"entrance": {
-		"_doc": "Arrivée sur l'arène, mort, réapparition et relève (2026-11-25, src/gameplay/player/hero_entrance.gd + entrance_rules.gd) : présentation seule. style = plant|float|rift|trail. arrival.duration = durée de l'animation (s), lock_s = durée sans commandes (s, < prep_time), height/distance en m. respawn réutilise l'arrivée du style (height_factor, plus courte). death : hop (m), back (m), wobble, fall_start. revive : lift (m), overshoot. fx = effets à l'instant `at` (0 à 1). color = teinte des effets.",
+		"_doc": "Arrivée sur l'arène, mort, réapparition et relève (refonte squelettique 2026-11-25 : src/gameplay/player/hero_entrance.gd, hero_sequence.gd, entrance_rules.gd) : présentation seule, le corps n'est jamais mis à l'échelle. poses = poses nommées ({clip, at} image d'un clip ; {proc} pose fabriquée ; {base, ops} retouchée : hips/turn/limb/aim, repère du corps x droite y haut z devant, m et degrés). <phase>.keys = poses clés du squelette (t en s ; pose, ou clip joué de from à to ; ease linear|in|out|inout|snap ; blend en s). offset = décalage du corps (up, back en m) pendant une chute, une émergence ou une glissade seulement. walls = remparts de Brèche (spread 0 repliés à 1 déployés, drop 1 = au sol). arrival.lock_s = durée sans commandes (s, < prep_time). from + time_scale + offset_factor = reprend une autre phase en plus court. cancel_from = fraction après laquelle bouger rend la main (arrivée, réapparition, relève). wait_loading_max_s = attente max (s) de l'arrivée tant que l'écran de chargement couvre l'arène. blend_in = fondu d'entrée (s). fx = effets à l'instant at (0 à 1). color = teinte des effets.",
 		"style": "trail",
 		"color": "#7fd8ff",
+		"wait_loading_max_s": 2.0,
+		"poses": {
+			"idle": {"clip": "Idle_Loop", "at": 0.0},
+			"brake": {"clip": "Crouch_Idle_Loop", "at": 0.0}
+		},
 		"arrival": {
-			"duration": 1.8,
 			"lock_s": 1.6,
-			"distance": 9.0,
+			"blend_in": 0.0,
+			"keys": [
+				{"t": 0.0, "pose": {"clip": "Slide_Start", "at": 0.05, "in_place": true}},
+				{"t": 0.35, "clip": "Slide_Start", "from": 0.05, "to": 0.5, "ease": "linear", "in_place": true},
+				{"t": 0.8, "clip": "Slide_Start", "from": 0.5, "to": 0.83, "ease": "linear", "in_place": true},
+				{"t": 1.15, "pose": "brake", "ease": "out"},
+				{"t": 1.75, "pose": "idle", "ease": "inout"}
+			],
+			"offset": [
+				{"t": 0.0, "back": 9.0},
+				{"t": 0.35, "back": 3.2, "ease": "linear"},
+				{"t": 0.95, "back": 0.0, "ease": "out"}
+			],
 			"fx": [
-				{
-					"at": 0.05,
-					"kind": "echo"
-				},
-				{
-					"at": 0.35,
-					"kind": "echo"
-				},
-				{
-					"at": 0.7,
-					"kind": "slam"
-				}
-			]
+				{"at": 0.02, "kind": "echo"},
+				{"at": 0.25, "kind": "echo"},
+				{"at": 0.55, "kind": "dust"}
+			],
+			"cancel_from": 0.6
 		},
 		"death": {
-			"duration": 1.1,
-			"hop": 0.3,
-			"back": 0.0,
-			"fall_start": 0.4,
-			"wobble": 0.25,
+			"blend_in": 0.1,
+			"keys": [
+				{"t": 0.0, "pose": {"clip": "Death01", "at": 0.0}},
+				{"t": 1.6, "clip": "Death01", "from": 0.0, "to": 1.0, "ease": "linear"}
+			],
 			"fx": [
-				{
-					"at": 0.1,
-					"kind": "echo"
-				},
-				{
-					"at": 0.6,
-					"kind": "fall"
-				}
+				{"at": 0.1, "kind": "echo"},
+				{"at": 0.55, "kind": "fall"}
 			]
 		},
 		"respawn": {
-			"duration": 0.9,
-			"distance": 9.0,
-			"height_factor": 0.4,
+			"from": "arrival",
+			"time_scale": 0.6,
+			"offset_factor": 0.6,
+			"cancel_from": 0.6,
 			"fx": [
-				{
-					"at": 0.05,
-					"kind": "echo"
-				}
+				{"at": 0.02, "kind": "echo"}
 			]
 		},
 		"revive": {
-			"duration": 1.0,
-			"lift": 0.35,
-			"overshoot": 1.3,
+			"_doc": "Rembobinage : la mort rejouée à l'envers (Demain-9 remonte son propre temps).",
+			"blend_in": 0.0,
+			"cancel_from": 0.6,
+			"keys": [
+				{"t": 0.0, "pose": {"clip": "Death01", "at": 1.0}},
+				{"t": 0.12, "pose": {"clip": "Death01", "at": 0.55}, "ease": "out"},
+				{"t": 0.9, "clip": "Death01", "from": 0.55, "to": 0.0, "ease": "inout"},
+				{"t": 1.1, "pose": "idle", "ease": "inout"}
+			],
 			"fx": [
-				{
-					"at": 0.05,
-					"kind": "rise"
-				}
+				{"at": 0.02, "kind": "echo"},
+				{"at": 0.4, "kind": "echo"}
 			]
 		}
 	}

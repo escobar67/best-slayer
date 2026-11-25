@@ -1,117 +1,132 @@
 extends RefCounted
-## Courbes d'arrivée, de mort, de réapparition et de relève des héros (présentation seulement, ADR-0005).
-## Logique pure : aucune scène, aucun hasard, aucun temps réel. `HeroEntrance` appelle `sample` à chaque image et
-## applique le résultat au corps visuel du héros ; la simulation (position, PV, collisions) n'est jamais touchée.
+## Séquences d'arrivée, de mort, de réapparition et de relève des héros (présentation seulement, ADR-0005).
+## Logique pure : aucune scène, aucun hasard, aucun temps réel. Refonte du 2026-11-25 (retours de Juan David sur #102) :
+## le corps n'est plus jamais déformé (aucune échelle) ; le mouvement est joué par le SQUELETTE, à partir de poses clés
+## (`HeroSequence` les assemble en un vrai clip). Ici : la lecture des données, les courbes d'accélération et les
+## pistes simples (décalage du corps pendant une chute ou une glissade, remparts de Brèche).
 ##
-## `u` va de 0 (début) à 1 (fin). Le résultat est un Dictionary :
-##   "up"    : décalage vertical du corps (m) ;      "back" : recul le long de l'axe de regard (m, > 0 = derrière) ;
-##   "scale" : échelle du corps ;                    "yaw"  : rotation ajoutée autour de la verticale (rad) ;
-##   "visible" : faux tant que le héros n'est pas encore apparu.
-##
-## Les réglages viennent de `assets/data/heroes/<id>.json > entrance` (voir ce bloc pour les champs de chaque style).
+## Données : `assets/data/heroes/<id>.json > entrance > <phase>` :
+##   "keys"   : poses clés du squelette, temps `t` en secondes (voir `HeroSequence`) ;
+##   "offset" : [{"t", "up", "back", "ease"}] décalage du corps (m) : chute, émergence, glissade. Jamais d'échelle ;
+##   "walls"  : [{"t", "spread", "drop", "ease"}] remparts de Brèche (0 = repliés / en place, 1 = déployés / tombés) ;
+##   "fx"     : [{"at": 0 à 1, "kind"}] effets aux temps forts ;
+##   "from"   : réutilise les poses d'une autre phase (`time_scale`, `offset_factor`) : la réapparition est l'arrivée en
+##              plus court.
 ##
 ## Exemple :
-##   var s := EntranceRules.sample("arrival", "plant", 0.2, cfg["arrival"])
-##   body.position.y = s["up"]
-
-## Corps aplati d'un héros à terre (identique à `Player._die` et `apply_replica_state`).
-const LYING_SCALE := Vector3(1.5, 0.1, 1.5)
+##   var p := EntranceRules.resolve(cfg, "respawn")
+##   var up := EntranceRules.track(p["offset"], 0.2, "up", 0.0)
 
 const PHASES := ["arrival", "death", "respawn", "revive"]
+const EASES := ["linear", "in", "out", "inout", "snap"]
 
 
-## Résultat neutre : le corps à sa place normale.
-static func rest() -> Dictionary:
-	return {"up": 0.0, "back": 0.0, "scale": Vector3.ONE, "yaw": 0.0, "visible": true}
-
-
-## Valeurs du corps au temps normalisé `u` (0 à 1) pour `phase` ("arrival", "death", "respawn", "revive"), dans le
-## style `style` ("plant", "float", "rift", "trail"). `cfg` : bloc de la phase dans les données du héros.
-static func sample(phase: String, style: String, u: float, cfg: Dictionary) -> Dictionary:
+## Courbe d'accélération `name` au temps normalisé `u` (0 à 1) : « in » accélère (chute), « out » freine, « inout »
+## part et arrive en douceur, « snap » part très vite puis se pose (impact absorbé).
+static func curve(name: String, u: float) -> float:
 	u = clampf(u, 0.0, 1.0)
-	match phase:
-		"arrival":
-			return _arrival(style, u, cfg, 1.0)
-		"respawn":
-			# Réapparition : l'arrivée du même héros, plus courte et moins haute (le temps est réglé par l'appelant)
-			return _arrival(style, u, cfg, clampf(float(cfg.get("height_factor", 0.4)), 0.0, 1.0))
-		"death":
-			return _death(u, cfg)
-		"revive":
-			return _revive(u, cfg)
-	return rest()
+	match name:
+		"in":
+			return u * u
+		"out":
+			return 1.0 - (1.0 - u) * (1.0 - u)
+		"inout":
+			return u * u * (3.0 - 2.0 * u)
+		"snap":
+			return 1.0 - pow(1.0 - u, 4.0)
+	return u
 
 
-## Durée (s) d'une phase, au moins 0,1 s.
-static func duration(cfg: Dictionary, fallback: float) -> float:
-	return maxf(float(cfg.get("duration", fallback)), 0.1)
-
-
-static func _arrival(style: String, u: float, cfg: Dictionary, height_factor: float) -> Dictionary:
-	var out := rest()
-	var height := float(cfg.get("height", 0.0)) * height_factor
-	match style:
-		"plant":
-			# Chute rapide, impact à `land_at`, écrasement puis redressement
-			var land := clampf(float(cfg.get("land_at", 0.45)), 0.05, 0.9)
-			if u < land:
-				var f := u / land
-				out["up"] = height * (1.0 - f * f)
-			else:
-				var g := (u - land) / (1.0 - land)
-				var squash := float(cfg.get("squash", 0.3)) * sin(PI * minf(g * 1.6, 1.0)) * (1.0 - g)
-				out["scale"] = Vector3(1.0 + squash * 0.5, 1.0 - squash, 1.0 + squash * 0.5)
-		"float":
-			# Descente lente et douce, avec un tour sur soi qui s'éteint
-			var e := _smooth(u)
-			out["up"] = height * (1.0 - e)
-			out["yaw"] = float(cfg.get("spin", 1.6)) * (1.0 - e)
-		"rift":
-			# Le corps grandit hors de la Faille : minuscule, puis léger dépassement et retour à l'échelle 1
-			var e := _out_back(_smooth(u), float(cfg.get("overshoot", 1.2)))
-			var s := lerpf(float(cfg.get("start_scale", 0.05)), 1.0, e)
-			out["scale"] = Vector3(s, s, s)
-			out["up"] = -float(cfg.get("sink", 0.6)) * (1.0 - _smooth(u))
-			out["visible"] = u > 0.04
-		"trail":
-			# Le héros rattrape le présent : surgit de derrière lui à grande vitesse puis freine net
-			var e := 1.0 - pow(1.0 - u, 3.0)
-			out["back"] = float(cfg.get("distance", 6.0)) * (1.0 - e)
-			out["visible"] = u > 0.03
-		_:
-			pass
+## Bloc complet de la phase `phase` (copie) : avec `from`, les poses et pistes de l'autre phase, temps multipliés par
+## `time_scale` (< 1 = plus court) et décalages par `offset_factor`. Les champs propres à la phase restent prioritaires.
+static func resolve(entrance: Dictionary, phase: String) -> Dictionary:
+	var block: Variant = entrance.get(phase, {})
+	if not (block is Dictionary):
+		return {}
+	var out := (block as Dictionary).duplicate(true)
+	var source := str(out.get("from", ""))
+	if source == "" or source == phase or not (entrance.get(source) is Dictionary):
+		return out
+	var base := (entrance[source] as Dictionary).duplicate(true)
+	var k := maxf(float(out.get("time_scale", 1.0)), 0.05)
+	var f := float(out.get("offset_factor", 1.0))
+	for field: String in ["keys", "offset", "walls"]:
+		if out.has(field) or not (base.get(field) is Array):
+			continue
+		var scaled := []
+		for key: Dictionary in base[field]:
+			var c := key.duplicate(true)
+			c["t"] = float(c.get("t", 0.0)) * k
+			if field == "offset":
+				for axis: String in ["up", "back"]:
+					if c.has(axis):
+						c[axis] = float(c[axis]) * f
+			scaled.append(c)
+		out[field] = scaled
+	if not out.has("fx") and base.get("fx") is Array:
+		out["fx"] = base["fx"]
+	if not out.has("blend_in") and base.has("blend_in"):
+		out["blend_in"] = base["blend_in"]
 	return out
 
 
-static func _death(u: float, cfg: Dictionary) -> Dictionary:
-	var out := rest()
-	# Soubresaut au début (lévitation, recul), puis chute jusqu'au corps à terre
-	var hop := float(cfg.get("hop", 0.0))
-	out["up"] = hop * sin(PI * minf(u / 0.45, 1.0)) * (1.0 - u)
-	out["back"] = float(cfg.get("back", 0.0)) * (1.0 - pow(1.0 - u, 2.0))
-	var fall := _smooth(clampf((u - float(cfg.get("fall_start", 0.2))) / maxf(1.0 - float(cfg.get("fall_start", 0.2)), 0.01), 0.0, 1.0))
-	var scale := Vector3.ONE.lerp(LYING_SCALE, fall)
-	var wobble := float(cfg.get("wobble", 0.0)) * sin(u * 38.0) * (1.0 - u)
-	scale.x *= 1.0 + wobble
-	out["scale"] = scale
-	return out
+## Durée (s) d'une phase résolue : le temps de sa dernière pose clé, sinon `duration`, au moins 0,1 s.
+static func duration(phase_cfg: Dictionary) -> float:
+	var keys: Variant = phase_cfg.get("keys", [])
+	var last := 0.0
+	if keys is Array:
+		for key: Variant in keys:
+			if key is Dictionary:
+				last = maxf(last, float((key as Dictionary).get("t", 0.0)))
+	if last <= 0.0:
+		last = float(phase_cfg.get("duration", 0.0))
+	return maxf(last, 0.1)
 
 
-static func _revive(u: float, cfg: Dictionary) -> Dictionary:
-	var out := rest()
-	# Du corps à terre à la position debout, avec un léger sursaut qui retombe
-	var e := _out_back(u, float(cfg.get("overshoot", 1.4)))
-	out["scale"] = LYING_SCALE.lerp(Vector3.ONE, clampf(e, 0.0, 1.2))
-	out["up"] = float(cfg.get("lift", 0.5)) * sin(PI * u) * (1.0 - u * 0.5)
-	return out
+## Valeur de la piste `keys` (`[{"t", <field>, "ease"}]`, temps croissants) au temps `t` (s) pour le champ `field`.
+## Avant la première clé : sa valeur ; après la dernière : la sienne. Entre deux clés : la courbe `ease` de la seconde.
+## Une clé sans `field` est ignorée. Piste vide : `default`.
+static func track(keys: Variant, t: float, field: String, default: float) -> float:
+	if not (keys is Array):
+		return default
+	var prev: Dictionary = {}
+	for key: Variant in keys:
+		if not (key is Dictionary) or not (key as Dictionary).has(field):
+			continue
+		var k := key as Dictionary
+		var kt := float(k.get("t", 0.0))
+		if t <= kt:
+			if prev.is_empty():
+				return float(k[field])
+			var pt := float(prev.get("t", 0.0))
+			var u := (t - pt) / maxf(kt - pt, 0.0001)
+			return lerpf(float(prev[field]), float(k[field]), curve(str(k.get("ease", "linear")), u))
+		prev = k
+	return default if prev.is_empty() else float(prev[field])
 
 
-static func _smooth(t: float) -> float:
-	t = clampf(t, 0.0, 1.0)
-	return t * t * (3.0 - 2.0 * t)
+## Segment de poses au temps `t` : {"index": clé d'arrivée (0 avant la première), "u": avancement 0 à 1 dans le
+## segment, courbe de la clé appliquée}. Sert à `HeroSequence` pour cuire le clip.
+static func segment(keys: Array, t: float) -> Dictionary:
+	if keys.is_empty():
+		return {"index": -1, "u": 0.0}
+	for i in keys.size():
+		var kt := float((keys[i] as Dictionary).get("t", 0.0))
+		if t <= kt:
+			if i == 0:
+				return {"index": 0, "u": 1.0}
+			var pt := float((keys[i - 1] as Dictionary).get("t", 0.0))
+			var raw := (t - pt) / maxf(kt - pt, 0.0001)
+			return {"index": i, "u": curve(str((keys[i] as Dictionary).get("ease", "inout")), raw), "raw": raw}
+	return {"index": keys.size() - 1, "u": 1.0, "raw": 1.0}
 
 
-static func _out_back(t: float, overshoot: float) -> float:
-	t = clampf(t, 0.0, 1.0)
-	var c3 := overshoot + 1.0
-	return 1.0 + c3 * pow(t - 1.0, 3.0) + overshoot * pow(t - 1.0, 2.0)
+## Vrai si les temps des clés sont croissants (contrôle des données).
+static func keys_ordered(keys: Array) -> bool:
+	var last := -INF
+	for key: Variant in keys:
+		var kt := float((key as Dictionary).get("t", 0.0))
+		if kt < last:
+			return false
+		last = kt
+	return true

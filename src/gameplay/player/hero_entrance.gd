@@ -1,8 +1,16 @@
 extends Node
-## Arrivée, mort, réapparition et relève d'un héros (présentation locale, ADR-0005 ; cadrage 2026-11-25).
-## Lit `hero.hero["entrance"]` (assets/data/heroes/<id>.json) et anime le corps visuel (`Body`) avec les courbes pures de
-## `entrance_rules.gd`. Ne modifie jamais la simulation : position, PV, collisions et invulnérabilité restent ceux du
+## Arrivée, mort, réapparition et relève d'un héros (présentation locale, ADR-0005 ; cadrage 2026-11-25, refonte du
+## soir après les retours de Juan David sur #102 : « le personnage s'aplatit », « il s'écrase et rebondit »).
+## Chaque phase est un VRAI clip de squelette (`HeroSequence`, bibliothèque `seq` du lecteur du héros), cuit depuis
+## les poses clés de `assets/data/heroes/<id>.json > entrance`. Le corps visuel (`Body`) n'est jamais mis à l'échelle :
+## il ne reçoit qu'un décalage pendant une chute, une émergence ou une glissade (piste `offset`), quand les jambes
+## jouent la réception. Ne modifie jamais la simulation : position, PV, collisions et invulnérabilité restent ceux du
 ## héros ; le verrou des commandes pendant l'arrivée est posé par `Player.begin_entrance`.
+##
+## Pendant une séquence, l'animateur du héros (`HeroAnimator` ou `RosterAnimator`) est suspendu : les coups reçus ne
+## l'interrompent pas (décision de Juan David pour la relève). Arrivée, réapparition et relève rendent la main à la
+## locomotion dès que le joueur bouge après `cancel_from` (fraction). Après la mort, le corps reste dans la dernière
+## pose du clip jusqu'à la réapparition.
 ##
 ## Coop : seul le héros local reçoit les effets complets ; ceux des alliés sont allégés (Feedback R9), sans pilier
 ## ni éclair. Aucun ralenti (ADR-0005 : pas d'Engine.time_scale en réseau).
@@ -11,19 +19,30 @@ extends Node
 ##   var e := HeroEntrance.new(); add_child(e); e.setup(self, body)
 
 const Rules := preload("res://src/gameplay/player/entrance_rules.gd")
+const HeroSequence := preload("res://src/gameplay/player/hero_sequence.gd")
 const Fx := preload("res://src/core/fx.gd")
+const PlayerOutline := preload("res://src/core/player_outline.gd")
+const LoadingScreen := preload("res://src/ui/loading_screen.gd")
 
 var hero: CharacterBody3D
 var body: Node3D
 
 var _cfg: Dictionary = {}
 var _phase := ""
-var _style := ""
+var _block: Dictionary = {}
 var _time := 0.0
 var _length := 0.0
-var _base_position := Vector3.ZERO
-var _base_yaw := 0.0
 var _fired := {}
+var _animator: Node
+var _seq: RefCounted
+var _installed := {}
+## Silhouette vue à travers le décor coupée pendant que le corps est sous le sol (émergence de Brèche) : sinon le
+## sol laisse voir un fantôme du héros. Valeurs d'origine gardées ici.
+var _xray_saved := {}
+## Arrivée retenue sur sa première pose tant que l'écran de chargement couvre l'arène (au plus
+## `entrance > wait_loading_max_s`) : sinon la chute se jouait derrière l'écran qui s'efface.
+var _waiting := false
+var _waited := 0.0
 
 
 ## Branche le nœud sur le héros et son corps visuel. Sans bloc `entrance` dans les données, il reste inactif.
@@ -35,6 +54,9 @@ func setup(p_hero: CharacterBody3D, p_body: Node3D) -> void:
 	set_process(false)
 	if _cfg.is_empty():
 		return
+	for name: String in ["HeroAnimator", "RosterAnimator"]:
+		if hero.has_node(name):
+			_animator = hero.get_node(name)
 	hero.connect("respawned", _on_respawned)
 
 
@@ -48,62 +70,125 @@ func is_playing() -> bool:
 	return _phase != ""
 
 
+## Phase en cours (« » sans séquence).
+func current_phase() -> String:
+	return _phase
+
+
+## Temps écoulé (s) dans la séquence en cours.
+func time() -> float:
+	return _time
+
+
 ## Durée (s) de la phase `phase`, 0 si elle n'existe pas.
 func length_of(phase: String) -> float:
-	var block: Variant = _cfg.get(phase, {})
-	return Rules.duration(block as Dictionary, 1.0) if block is Dictionary else 0.0
+	var block := Rules.resolve(_cfg, phase)
+	return Rules.duration(block) if not block.is_empty() else 0.0
 
 
-## Lance `phase` ("arrival", "death", "respawn", "revive"). Renvoie faux si le héros n'a pas de données pour elle.
+## Lance `phase` ("arrival", "death", "respawn", "revive"). Renvoie faux si le héros n'a pas de données pour elle ou
+## pas de squelette animé.
 func play(phase: String) -> bool:
 	if _cfg.is_empty() or body == null:
 		return false
-	var block: Variant = _cfg.get(phase, {})
-	if not (block is Dictionary) or (block as Dictionary).is_empty():
+	var block := Rules.resolve(_cfg, phase)
+	if block.is_empty() or not _ensure(phase, block):
 		return false
+	var anim_player: AnimationPlayer = _animator.call("anim_player")
+	_animator.call("suspend")
 	_phase = phase
-	_style = str(_cfg.get("style", "plant"))
-	_length = Rules.duration(block as Dictionary, 1.0)
+	_block = block
+	_length = float(_installed[phase])
 	_time = 0.0
 	_fired.clear()
-	if phase != "death":
-		_base_position = Vector3.ZERO
-	else:
-		_base_position = body.position
-	_base_yaw = body.rotation.y
+	anim_player.speed_scale = 1.0
+	var blend := float(block.get("blend_in", 0.1))
+	anim_player.play(HeroSequence.clip_name(phase), blend)
+	if blend <= 0.0:
+		# Sans fondu, la première pose s'applique tout de suite : sinon une image montrait encore le corps couché
+		# en haut de la chute de réapparition
+		anim_player.seek(0.0, true)
+	_waiting = phase == "arrival" and _loading_screen_up()
+	_waited = 0.0
+	if _waiting:
+		anim_player.speed_scale = 0.0
 	set_process(true)
-	_apply(0.0)
+	_apply()
 	return true
+
+
+## Vrai tant que l'écran de chargement est posé et ne s'efface pas encore.
+static func _loading_screen_up() -> bool:
+	var screen: Node = LoadingScreen.current
+	return screen != null and is_instance_valid(screen) and not bool(screen.get("_closing"))
+
+
+## Fixe le temps de la séquence en cours à `t` s (captures image par image, `tools/qa/capture_entrance.gd`).
+func seek(t: float) -> void:
+	if _phase == "":
+		return
+	_time = clampf(t, 0.0, _length)
+	var anim_player: AnimationPlayer = _animator.call("anim_player")
+	anim_player.seek(_time, true)
+	_apply()
+
+
+## Cuit le clip de la phase au premier usage (les tests qui créent des héros ne paient rien).
+func _ensure(phase: String, block: Dictionary) -> bool:
+	if _installed.has(phase):
+		return float(_installed[phase]) > 0.0
+	if _animator == null or not _animator.has_method("anim_player"):
+		return false
+	var anim_player: AnimationPlayer = _animator.call("anim_player")
+	var found := body.find_children("*", "Skeleton3D", true, false)
+	var skeleton: Skeleton3D = found.front() as Skeleton3D if not found.is_empty() else null
+	if skeleton == null or anim_player == null:
+		_installed[phase] = 0.0
+		return false
+	if _seq == null:
+		_seq = HeroSequence.new(skeleton, anim_player, body, _cfg.get("poses", {}) as Dictionary)
+	_installed[phase] = _seq.call("install", phase, block)
+	return float(_installed[phase]) > 0.0
 
 
 func _process(delta: float) -> void:
 	if _phase == "":
 		set_process(false)
 		return
+	if _waiting:
+		_waited += delta
+		if _loading_screen_up() and _waited < float(_cfg.get("wait_loading_max_s", 2.0)):
+			return
+		_waiting = false
+		(_animator.call("anim_player") as AnimationPlayer).speed_scale = 1.0
 	_time += delta
-	var u := clampf(_time / _length, 0.0, 1.0)
-	_apply(u)
-	_fire_events(u)
-	if u >= 1.0:
+	_apply()
+	if _block.has("cancel_from") and _time >= _length * float(_block["cancel_from"]) and _player_moving():
+		_finish()
+		return
+	if _time >= _length:
 		_finish()
 
 
-func _apply(u: float) -> void:
-	var s := Rules.sample(_phase_curve(), _style, u, _cfg.get(_phase, {}) as Dictionary)
-	body.position = _base_position + Vector3(0.0, float(s["up"]), 0.0) - _forward() * float(s["back"])
-	body.scale = s["scale"]
-	body.rotation.y = _base_yaw + float(s["yaw"])
-	body.visible = bool(s["visible"])
+func _player_moving() -> bool:
+	return Vector2(hero.velocity.x, hero.velocity.z).length() > 0.6 or bool(hero.get("is_attacking")) or bool(hero.get("is_dashing"))
 
 
-func _phase_curve() -> String:
-	return _phase
+func _apply() -> void:
+	var offset: Variant = _block.get("offset", [])
+	var up := Rules.track(offset, _time, "up", 0.0)
+	var back := Rules.track(offset, _time, "back", 0.0)
+	body.position = Vector3(0.0, up, 0.0) - _forward() * back
+	_hide_xray(up < -0.05)
+	var walls: Variant = _block.get("walls", [])
+	if walls is Array and not (walls as Array).is_empty() and _animator.has_method("set_walls"):
+		_animator.call("set_walls", Rules.track(walls, _time, "spread", 1.0), Rules.track(walls, _time, "drop", 0.0))
+	_fire_events(_time / maxf(_length, 0.001))
 
 
-## Effets aux instants `fx` de la phase (`[{"at": 0.45, "kind": "slam"}, ...]`), une seule fois chacun.
+## Effets aux instants `fx` de la phase (`[{"at": 0.45, "kind": "slam"}, ...]`, fraction de la durée), une fois chacun.
 func _fire_events(u: float) -> void:
-	var block: Dictionary = _cfg.get(_phase, {})
-	var events: Variant = block.get("fx", [])
+	var events: Variant = _block.get("fx", [])
 	if not (events is Array):
 		return
 	for i in (events as Array).size():
@@ -117,7 +202,7 @@ func _fire_events(u: float) -> void:
 ## Effets des temps forts (2026-11-25 : impacts au sol sans anneau ni fissures, Fx.ground_hit, GDD feedback-et-juice R-F6).
 func _effect(kind: String) -> void:
 	var parent := hero.get_parent()
-	if parent == null:
+	if parent == null or not is_inside_tree():
 		return
 	var color := Color(str(_cfg.get("color", "#40f2d9")))
 	var pos := hero.global_position
@@ -136,37 +221,73 @@ func _effect(kind: String) -> void:
 		"echo":
 			Fx.streak(parent, pos + Vector3.UP * 1.0, pos + Vector3.UP * 1.0 - _forward() * 5.0, color, 0.05, 0.25)
 		"rise":
-			Fx.ground_hit(parent, pos, 3.0, Color(color, 0.9), 0.5)
+			# Relève : lueur au sol et braises qui montent, sans pilier (il cachait le relevé)
+			Fx.ground_hit(parent, pos, 2.6, Color(color, 0.8), 0.5)
 			if full:
-				Fx.pillar(parent, pos, color, 1.2, 8.0, 0.6)
+				Fx.flame(parent, pos + Vector3.UP * 0.4, color, 0.45, 0.6)
 		"fall":
 			Fx.ground_hit(parent, pos, 1.8, Color(color, 0.6), 0.4)
+		"dust":
+			Fx.ground_hit(parent, pos, 1.4, Color(0.75, 0.72, 0.68, 0.55), 0.3)
+
+
+func _hide_xray(hide: bool) -> void:
+	if hide == not _xray_saved.is_empty():
+		return
+	var mats: Variant = hero.get("_model_mats")
+	if not (mats is Array):
+		return
+	for mat: Variant in mats:
+		var pass_mat := PlayerOutline.xray_pass(mat as BaseMaterial3D)
+		if pass_mat == null:
+			continue
+		if hide:
+			_xray_saved[pass_mat] = [pass_mat.get_shader_parameter("fill_alpha"), pass_mat.get_shader_parameter("rim_alpha")]
+			pass_mat.set_shader_parameter("fill_alpha", 0.0)
+			pass_mat.set_shader_parameter("rim_alpha", 0.0)
+		elif _xray_saved.has(pass_mat):
+			pass_mat.set_shader_parameter("fill_alpha", _xray_saved[pass_mat][0])
+			pass_mat.set_shader_parameter("rim_alpha", _xray_saved[pass_mat][1])
+	if not hide:
+		_xray_saved.clear()
+	elif _xray_saved.is_empty():
+		_xray_saved[null] = []   # aucune passe : rien à rendre, mais l'état « caché » est noté
 
 
 func _forward() -> Vector3:
-	return Vector3(-sin(_base_yaw), 0.0, -cos(_base_yaw))
+	var yaw := body.rotation.y
+	return Vector3(-sin(yaw), 0.0, -cos(yaw))
 
 
 func _finish() -> void:
 	var was := _phase
 	_phase = ""
 	set_process(false)
+	if _waiting and _animator != null:
+		(_animator.call("anim_player") as AnimationPlayer).speed_scale = 1.0
+	_waiting = false
+	_time = _length
 	if was == "death":
-		# Corps à terre : on garde l'état final, la réapparition le remet debout
-		body.position = _base_position
-		body.scale = Rules.LYING_SCALE
-		body.rotation.y = _base_yaw
-		body.visible = true
+		# Corps à terre dans la dernière pose du clip : l'animateur reste suspendu jusqu'à la réapparition
 		return
 	body.position = Vector3.ZERO
-	body.scale = Vector3.ONE
-	body.rotation.y = _base_yaw
-	body.visible = true
+	_hide_xray(false)
+	if _animator != null:
+		if _animator.has_method("set_walls"):
+			_animator.call("set_walls", 1.0, 0.0)
+		_animator.call("resume")
+
+
+## Arrête la séquence et rend la main à l'animateur (réplique relevée sans séquence, tests).
+func stop() -> void:
+	if _phase == "" and not (_animator != null and bool(_animator.get("suspended"))):
+		return
+	_phase = "stop"
+	_finish()
 
 
 ## Réapparition : « revive » si le héros a été relevé par un allié, sinon « respawn » (solo ou délai en coop).
 func _on_respawned() -> void:
 	var revived := bool(hero.get("last_respawn_revived"))
 	if not play("revive" if revived else "respawn"):
-		_phase = ""
-		set_process(false)
+		stop()
