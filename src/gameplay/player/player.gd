@@ -194,11 +194,17 @@ var _finisher_phases: Array = AttackRunner.DEFAULT_FINISHER_PHASES
 var _base_fov := 75.0
 var _was_on_floor := true
 var _shake := 0.0
+## Plan d'ultime (2026-11-25) : zoom pendant la préparation, éjection et coup de lentille à la frappe ; réglages par
+## héros dans `heroes/<héros>.json > vfx > aaa > ult_camera` (absent = pas de plan). Caméra locale seulement.
+var _cast_cam := CastCamera.new()
+var _screen_punch: CanvasLayer
 var _body_mat: StandardMaterial3D
 var _slash_side := 1.0
 const SwordArc := preload("res://src/vfx/sword_arc.gd")
 const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
 const SevereFx := preload("res://src/vfx/severe_fx.gd")
+const CastCamera := preload("res://src/gameplay/player/cast_camera.gd")
+const ScreenPunch := preload("res://src/vfx/screen_punch.gd")
 const BrecheFx := preload("res://src/vfx/breche_fx.gd")
 const DemainFx := preload("res://src/vfx/demain_fx.gd")
 const WeaponAura := preload("res://src/vfx/weapon_aura.gd")
@@ -493,6 +499,7 @@ func special_count(special: String) -> int:
 ## Recul et tangage ajoutés à la caméra par les aides de lisibilité (mêlée, `hero_readability.gd`), présentation
 ## seulement : le tangage choisi par le joueur reste `spring_arm.rotation.x - camera_pitch_offset`.
 var camera_extra_distance := 0.0
+var _blade_ult_stop_ms := -100000
 var camera_pitch_offset := 0.0
 var _camera_distance := -1.0
 ## Vue à l'épaule (2026-11-23) : part du décalage voulu, de 1 (à l'épaule) à 0 (héros centré, mêlée).
@@ -1772,7 +1779,46 @@ static func _sec_to_ticks(seconds: float) -> int:
 	return maxi(0, roundi(seconds * 60.0))
 
 
+## Réglages du plan d'ultime du héros (vide = aucun) : `heroes/<héros>.json > vfx > aaa > ult_camera`, seulement en
+## rendu AAA du héros, sur la caméra de CE poste (jamais pour un héros distant ou un bot) et si la secousse n'est pas
+## coupée dans les options.
+func _cast_camera_cfg() -> Dictionary:
+	if not camera.current or _motion_scale() <= 0.0:
+		return {}
+	var v: Dictionary = hero.get("vfx", {})
+	if str(v.get("style", "aaa")) != "aaa":
+		return {}
+	return (v.get("aaa", {}) as Dictionary).get("ult_camera", {})
+
+
+## Part de mouvement d'écran voulue par le joueur (Options > secousse de l'écran, 0..1).
+func _motion_scale() -> float:
+	return clampf(float(_setting_gameplay("screen_shake", 1.0)), 0.0, 1.0)
+
+
+func _start_cast_camera(windup: float) -> void:
+	var c := _cast_camera_cfg()
+	if c.is_empty():
+		return
+	_cast_cam.begin(windup, c)
+	if _screen_punch == null:
+		_screen_punch = ScreenPunch.attach(self)
+	_screen_punch.call("charge", windup, c, _motion_scale())
+
+
+func _release_cast_camera() -> void:
+	if not _cast_cam.active():
+		return
+	var c := _cast_camera_cfg()
+	_cast_cam.release(c)
+	if _screen_punch != null:
+		_screen_punch.call("release", c, _motion_scale())
+
+
 func _die() -> void:
+	_cast_cam.cancel()
+	if _screen_punch != null:
+		_screen_punch.call("stop")
 	_dead = true
 	_moves.cancel(true)
 	_clear_combo_flags()
@@ -2492,7 +2538,10 @@ func _fantassin_slash_fx(origin: Vector3) -> void:
 	elif _variant == "pause":
 		pass   # Moulinet : ses entailles en tour complet sont tracées au premier tick actif du coup
 	elif _is_finisher():
-		FantassinFx.slash(get_parent(), origin + Vector3(0.0, 0.25, 0.0), _attack_dir, melee_reach() + 0.5, 80.0, 1.0,
+		# Revue AAA (2026-11-25) : finisher moins haut (il occupait plus de 40 % de la hauteur de l'écran)
+		var fin: Dictionary = FantassinFx.cfg().get("finisher", {})
+		FantassinFx.slash(get_parent(), origin + Vector3(0.0, 0.25, 0.0), _attack_dir,
+			melee_reach() + float(fin.get("slash_radius_add", 0.5)), float(fin.get("slash_half_deg", 80.0)), 1.0,
 			float(tilts[2]), FantassinFx.FINISHER, stat("sword_reach_mult"))
 		FantassinFx.finisher_impact(get_parent(), global_position, _attack_dir, melee_reach())
 	else:
@@ -2521,7 +2570,18 @@ func _update_body_rotation(delta: float, input_dir: Vector3) -> void:
 func _update_camera(delta: float) -> void:
 	_update_shoulder(delta)
 	var target_fov := _base_fov + (dash_fov_kick if is_dashing else 0.0)
-	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-12.0 * delta))
+	var fov_rate := 12.0
+	if _cast_cam.active():
+		var o := _cast_cam.tick(delta) * _motion_scale()
+		target_fov += o.x
+		fov_rate = 40.0   # l'éjection doit être franche
+		spring_arm.spring_length = _camera_distance + camera_extra_distance + o.y
+		if _screen_punch != null and _screen_punch.visible and camera.is_inside_tree():
+			var vp := get_viewport().get_visible_rect().size
+			_screen_punch.call("set_center", camera.unproject_position(global_position + Vector3.UP * 1.2) / vp)
+		if not _cast_cam.active():
+			spring_arm.spring_length = _camera_distance + camera_extra_distance
+	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-fov_rate * delta))
 	_shake = maxf(_shake - delta * 2.5, 0.0)
 	var s := _shake * _shake * shake_strength
 	var cr := Rng.cosmetic()
@@ -2742,8 +2802,19 @@ func rust_rip(enemy: Node3D, reduce_cooldown: bool) -> float:
 
 
 ## La lame (ou l'ultime) a touché un ennemi. La jauge est remplie par `_on_hit_landed_for_ult` (tous les coups).
-func on_blade_hit(_from_ult: bool) -> void:
-	pass
+## Lame boomerang qui touche (revue AAA du 2026-11-25) : elle était muette et sans arrêt sur image. Son de touche du
+## héros et arrêt léger ; les lames de la Tempête (ultime) donnent un arrêt lourd, au plus une fois par
+## `blade_ult_hitstop_gap_s` (`feedback.json`), le budget par seconde faisant le reste. Présentation seulement.
+func on_blade_hit(from_ult: bool) -> void:
+	if _attack_sfx("impact") != "":
+		Audio.play(_attack_sfx("impact"), global_position)
+	if not from_ult:
+		_hit_stop(Feedback.ms("hit"))
+		return
+	var now := Time.get_ticks_msec()
+	if now - _blade_ult_stop_ms >= int(float(Feedback.cfg.get("blade_ult_hitstop_gap_s", 0.35)) * 1000.0):
+		_blade_ult_stop_ms = now
+		_hit_stop(Feedback.ms("heavy"))
 
 
 # --- Ultime : Tempête de ferraille ----------------------------------------------------------
@@ -2791,6 +2862,7 @@ func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 	if windup_ticks >= 0:
 		_ult_windup_ticks = windup_ticks
 	ultimate_windup.emit(_ult_windup_left)
+	_start_cast_camera(_ult_windup_left)
 	_cancel_attack()
 	Audio.play(_attack_sfx("ult_windup", "ultimate"), global_position)
 	if hero_id == "severe":
@@ -2829,6 +2901,7 @@ func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 
 func _release_ultimate() -> void:
 	var u: Dictionary = hero.get("ultimate", {})
+	_release_cast_camera()
 	_hurt_ticks = maxi(_hurt_ticks, _sec_to_ticks(float(u.get("invulnerability", 0.5)) - float(u.get("windup", 0.3))))
 	if _roster_kit:
 		_roster_kit.ultimate(Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y))

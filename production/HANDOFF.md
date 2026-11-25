@@ -11,6 +11,18 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-25 fin d'après-midi (Claude, conversation avec Juan David, branche `claude/2026-11-25-fantassin-camera-severe`) :
+  **plan de caméra de l'ultime de Sévère + corrections du Fantassin** (« Je te laisse corriger le Fantassin »).
+  Caméra : `src/gameplay/player/cast_camera.gd` (resserrement pendant la préparation, éjection puis retour),
+  `src/vfx/screen_punch.gd` + `assets/shaders/fx_screen_punch.gdshader` (pincement puis coup de lentille, onde,
+  séparation des couleurs), branchés dans `player.gd > _update_camera / _start_cast_camera / _release_cast_camera`,
+  réglages `severe.json > vfx > aaa > ult_camera` (générique : tout héros peut en recevoir un). Local, mis à l'échelle par
+  la secousse des options. Fantassin : finisher moins haut (rayon −0,7 m, ouverture 66°, inclinaison 52°, lame plus
+  fine), ultime sans traits plats convergents ni éclat géant (4 lances de 3,4 m, croissants des lames atténués, étoile au
+  sol atténuée), lame boomerang qui sonne et marque un arrêt à la touche (lames de la Tempête : arrêt lourd au plus
+  toutes les 0,35 s), son de pleine charge `fantassin_blade_catch` (au lieu du son de parade). `data_version` **58**.
+  Preuve : `production/qa/evidence/camera-ultime-severe-et-fantassin-2026-11-25.jpg` (Forward+ via Vulkan logiciel).
+  Propositions de plans de caméra pour les 4 héros : rapport du jour. Non vérifié : en jeu sur carte graphique.
 - 2026-11-25 après-midi (Claude, conversation avec Juan David, branche `claude/2026-11-25-revue-attaques`, PR #101) :
   **revue AAA des attaques des 4 héros** (demande : « qualité, sensation de force de frappe, bruits »). (1) **Brèche
   revient aux vagues d'énergie** de la PR #100 (choix de Juan David : la version « pierre qui se soulève » fusionnée
