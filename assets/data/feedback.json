@@ -1,8 +1,8 @@
 {
 	"schema_version": 1,
-	"hitstop_ms": { "hit": 45, "heavy": 90, "hurt": 80, "ultimate": 60 },
+	"hitstop_ms": { "hit": 45, "heavy": 90, "hurt": 80, "ultimate": 110, "projectile": 30 },
 	"hitstop_budget_ms_per_s": 120,
-	"shake": { "hit": 0.25, "finisher": 0.5, "explosion": 0.4, "hurt": 0.7, "save": 0.8 },
+	"shake": { "hit": 0.35, "finisher": 0.55, "explosion": 0.4, "hurt": 0.7, "save": 0.8, "ultimate": 0.85 },
 	"shake_max_offset": 0.35,
 	"shake_max_roll_deg": 2.0,
 	"shake_decay_per_s": 2.5,

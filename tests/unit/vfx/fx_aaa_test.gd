@@ -74,7 +74,7 @@ func test_burst_outside_the_tree_or_empty_is_refused() -> void:
 
 func test_every_hero_attack_sound_points_to_a_known_event() -> void:
 	var events: Dictionary = GameData.get_domain("audio").get("events", {})
-	for domain in ["hero_fantassin", "hero_severe", "hero_breche"]:
+	for domain in ["hero_fantassin", "hero_severe", "hero_breche", "hero_demain_9"]:
 		var sfx: Dictionary = GameData.get_domain(domain).get("sfx", {})
 		assert_bool(sfx.is_empty()).override_failure_message(domain).is_false()
 		for key: String in sfx:
@@ -86,7 +86,7 @@ func test_every_hero_attack_sound_points_to_a_known_event() -> void:
 func test_frequent_attack_sounds_have_several_variants() -> void:
 	var events: Dictionary = GameData.get_domain("audio").get("events", {})
 	for id: String in ["fantassin_swing", "fantassin_impact", "fantassin_finisher", "crit", "severe_swing", "severe_impact",
-			"severe_finisher", "breche_swing", "breche_impact", "breche_finisher"]:
+			"severe_finisher", "breche_swing", "breche_impact", "breche_finisher", "demain_swing", "demain_impact", "demain_finisher"]:
 		assert_int((events[id]["files"] as Array).size()).is_greater_equal(3)
 
 

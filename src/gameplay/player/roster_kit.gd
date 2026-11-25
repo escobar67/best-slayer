@@ -84,8 +84,9 @@ func setup_crescents(model: Node3D) -> void:
 
 func _crescent_hit(enemy: Node3D, step: int, origin: Vector3) -> void:
 	if step == SevereCrescents.ULTIMATE_HIT:
-		Combat.hit(enemy, float(ultimate_data["damage"]) * _crown_scale * player.stat("skill_damage_mult"), origin,
-			float(ultimate_data["knockback"]), player._hero_opts({"tag": "couronne", "type": "feu", "area": true}))
+		if Combat.hit(enemy, float(ultimate_data["damage"]) * _crown_scale * player.stat("skill_damage_mult"), origin,
+				float(ultimate_data["knockback"]), player._hero_opts({"tag": "couronne", "type": "feu", "area": true})) > 0:
+			impact_feel(enemy, "ultimate")
 		return
 	var damage := float(_severe_attack["combo_damage"][step])
 	if step == 2:
@@ -98,6 +99,7 @@ func _crescent_hit(enemy: Node3D, step: int, origin: Vector3) -> void:
 	if landed > 0:
 		on_melee_hit(enemy, step == 2)
 		player.ranged_attack_connected(enemy)
+		impact_feel(enemy, "heavy" if step == 2 else "projectile")
 		Audio.play(player._attack_sfx("impact", "severe_coup"), enemy.global_position)
 		if _severe_new_fx():
 			SevereFx.crescent_hit(player.get_parent(), enemy.global_position + Vector3.UP * 0.8, enemy.global_position - origin,
@@ -182,7 +184,7 @@ func use_skill(direction: Vector3) -> void:
 					"tag": tag, "knockback": 5.0, "skill": true,
 				})
 				stored_impact = 0.0
-				Audio.play("breche_lance", origin)
+				Audio.play(player._attack_sfx("skill_throw", "breche_lance"), origin)
 			else:
 				stored_impact = 0.0
 				guard_left = float(skill_data.get("guard_time", 1.35))
@@ -191,7 +193,7 @@ func use_skill(direction: Vector3) -> void:
 					_guard_open()
 				else:
 					Fx.ring(player.get_parent(), player.global_position, 1.55, Color(accent, 0.8))
-				Audio.play("breche_garde", player.global_position)
+				Audio.play(player._attack_sfx("guard", "breche_garde"), player.global_position)
 		"severe":
 			_zone = _ground_ahead(direction * float(skill_data.get("range", 4.7)))
 			# Augment « Soufflet ardent » : pulsations en plus
@@ -209,7 +211,7 @@ func use_skill(direction: Vector3) -> void:
 				var outbound_from := player.global_position
 				_step(direction * float(skill_data.get("range", 4.8)))
 				_mark_outbound(outbound_from, player.global_position)
-				Audio.play("demain_dash", player.global_position)
+				Audio.play(player._attack_sfx("skill", "demain_dash"), player.global_position)
 
 
 func tick(delta: float) -> void:
@@ -286,6 +288,20 @@ func tick(delta: float) -> void:
 						DemainFx.time_shards(player.get_parent(), player.global_position + Vector3.UP * 0.9, 10, 4.0, 0.3)
 					else:
 						Fx.ring(player.get_parent(), player.global_position, 1.2, Color(accent, 0.9), 0.25)
+
+
+## Force de frappe d'un coup du kit (revue AAA du 2026-11-25) : arrêt sur image local (corps du héros, caméra et cible)
+## et secousse, lus dans `feedback.json` (`hitstop_ms`, `shake`) ; présentation seulement (ADR-0005), le budget
+## d'arrêt sur image par seconde absorbe les touches multiples. `kind` : "projectile", "hit", "heavy", "ultimate".
+func impact_feel(target: Node3D, kind: String) -> void:
+	var bodies: Array = []
+	var eb := target.get_node_or_null("Body") if target != null else null
+	if eb != null:
+		bodies.append(eb)
+	player._hit_stop(Feedback.ms(kind), bodies)
+	var shake_kind := {"projectile": "", "hit": "hit", "heavy": "finisher", "ultimate": "ultimate"}.get(kind, "") as String
+	if shake_kind != "":
+		player.add_shake(Feedback.trauma(shake_kind))
 
 
 func on_melee_hit(target: Node3D, finisher: bool) -> void:
@@ -417,7 +433,6 @@ func ultimate(direction: Vector3) -> void:
 					_guard_open()
 				else:
 					Fx.ring(player.get_parent(), player.global_position, 1.55, Color(accent, 0.8))
-			# Son de la Citadelle (`heroes/breche.json > sfx > ult_release`, 2026-11-25) ; ancien doublé en repli
 			if player._attack_sfx("ult_release") != "":
 				Audio.play(player._attack_sfx("ult_release"), player.global_position)
 			else:
@@ -439,7 +454,7 @@ func ultimate(direction: Vector3) -> void:
 			_echo_damage = damage
 			_echo_left = float(ultimate_data.get("echo_delay", 0.35))
 			_step_in = 0.0
-			Audio.play("demain_echo", player.global_position)
+			Audio.play(player._attack_sfx("ult_release", "demain_echo"), player.global_position)
 
 
 ## Réserve de soin de Temps volé : capacité de base, +`reserve_bonus_per_level` par niveau de « Temps rendu » au-delà
@@ -531,8 +546,12 @@ func _bolt_hit(enemy: Node3D, bolt: Dictionary, origin: Vector3) -> void:
 	var damage := float(bolt["damage"])
 	if bool(bolt.get("skill", false)):
 		damage *= player.stat("skill_damage_mult")
-	Combat.hit(enemy, damage, origin, float(bolt.get("knockback", 0.0)),
-		player._hero_opts({"tag": str(bolt["tag"]), "type": "feu"}))
+	if Combat.hit(enemy, damage, origin, float(bolt.get("knockback", 0.0)),
+			player._hero_opts({"tag": str(bolt["tag"]), "type": "feu"})) > 0:
+		# Revue AAA (2026-11-25) : l'éclat qui touche s'entend et marque un court arrêt (il était muet)
+		impact_feel(enemy, "projectile")
+		if player._attack_sfx("impact") != "":
+			Audio.play(player._attack_sfx("impact"), enemy.global_position)
 	if _severe_new_fx():
 		SevereFx.bolt_hit(player.get_parent(), enemy.global_position + Vector3.UP * 0.7)
 	else:
@@ -592,7 +611,7 @@ func _return_to_anchor() -> void:
 	var finish := player.global_position
 	return_left = 0.0
 	_clear_anchor()
-	Audio.play("demain_echo", finish)
+	Audio.play(player._attack_sfx("skill_return", "demain_echo"), finish)
 	if start.distance_squared_to(finish) <= 0.01:
 		return
 	var marked_hit := false
@@ -648,7 +667,7 @@ func rempart_combo(direction: Vector3, step: int, reach: float, attack: Dictiona
 		impact["convergence"] = float(attack["convergence"]) * player.stat("rempart_range_mult")
 		impact["radius"] = float(attack["shock_radius"])
 	_launch_remparts(direction, reach * player.stat("rempart_range_mult"), sides, impact)
-	# Sons AAA par héros (`heroes/breche.json > sfx`, 2026-11-25) ; les anciens restent en repli
+	# Sons propres à Brèche (`heroes/breche.json > sfx`, 2026-11-24) ; sans clé, l'ancien son
 	Audio.play(player._attack_sfx("finisher", "breche_lance") if step == 2 else player._attack_sfx("swing", "breche_coup"),
 		player.global_position)
 
@@ -666,7 +685,7 @@ func ram_segment(start: Vector3, end: Vector3, config: Dictionary) -> void:
 		if _breche_hit(enemy, {"damage": config["damage"], "knockback": config["knockback"],
 				"tag": "breche_belier"}, start - (end - start).normalized() * 0.25) > 0:
 			if _breche_new_fx():
-				BrecheFx.ram_hit(player.get_parent(), _floor_point(enemy.global_position))
+				BrecheFx.ram_hit(player.get_parent(), _floor_point(enemy.global_position), end - start)
 			else:
 				Fx.ring(player.get_parent(), _floor_point(enemy.global_position), 1.0, Color(accent, 0.85), 0.18)
 			Audio.play(player._attack_sfx("impact", "breche_coup"), enemy.global_position)
@@ -677,13 +696,13 @@ func ram_burst(config: Dictionary) -> void:
 	_start_wave(_floor_point(player.global_position), float(config["radius"]) * player.stat("ram_wave_mult"), 0.20, {
 		"damage": config["damage"], "knockback": config["knockback"], "tag": "dash_attack",
 	}, 0.35)
-	Audio.play(player._attack_sfx("plunge", "breche_coup"), player.global_position)
+	Audio.play(player._attack_sfx("quake", "breche_coup"), player.global_position)
 	player.add_shake(0.62)
 
 
 func show_plunge(radius: float) -> void:
 	if _breche_new_fx():
-		BrecheFx.wave(player.get_parent(), _floor_point(player.global_position), radius, 0.28, 0.68)
+		BrecheFx.wave(player.get_parent(), _floor_point(player.global_position), radius, 0.28, 0.68, player.global_position)
 		return
 	_fault_visual(_floor_point(player.global_position), radius, 0.28, 0.68)
 
@@ -706,10 +725,9 @@ func _launch_remparts(direction: Vector3, reach: float, sides: Array, impact: Di
 		var start := wall.global_position
 		var edge := direction.rotated(Vector3.UP, -0.21 if side == 0 else 0.21) if impact.get("skill", false) else direction
 		var end := _clip_path(start, center if converges else start + edge * reach)
-		paths.append({"start": start, "end": end, "previous": start, "wall": wall, "original": original})
 		if _breche_new_fx():
-			BrecheFx.rempart_launch(player.get_parent(), wall, start, end, OUTBOUND, bool(impact.get("skill", false)),
-				player.global_position.y)
+			BrecheFx.rempart_launch(wall, end - start, impact.get("skill", false), converges)
+		paths.append({"start": start, "end": end, "previous": start, "wall": wall, "original": original})
 	_volleys.append({"paths": paths, "elapsed": 0.0, "hits": {}, "impact": impact, "center": center})
 
 
@@ -735,7 +753,7 @@ func _tick_volley(delta: float) -> void:
 				for enemy in HitQuery.sweep(player.get_world_3d(), path.previous, next, width,
 						HitQuery.LAYER_ENEMY, [player]):
 					if _clear_to_enemy(start, enemy):
-						_hit_once(enemy, volley.hits, volley.impact, start)
+						_hit_once(enemy, volley.hits, volley.impact, start, true)
 				path.previous = next
 			var original: Node3D = path.original
 			var back := clampf((float(volley.elapsed) - OUTBOUND) / (VOLLEY_TIME - OUTBOUND), 0.0, 1.0)
@@ -746,9 +764,8 @@ func _tick_volley(delta: float) -> void:
 			wall.global_basis = original.global_basis.rotated(Vector3.UP, sin(progress * PI) * (0.28 if original.name == "RempartL" else -0.28))
 		if previous < OUTBOUND and progress >= 1.0 and volley.impact.has("convergence"):
 			var center := _floor_point(volley.center)
-			if _breche_new_fx():
-				BrecheFx.clash(player.get_parent(), center)
 			_start_wave(center, float(volley.impact.radius), 0.19, volley.impact, 0.30, volley.hits)
+			# Le son de la convergence est dans `sfx > finisher` (joué au lancer, l'entrechoc arrive 0,16 s après)
 			player.add_shake(0.48)
 		if volley.elapsed >= VOLLEY_TIME:
 			for path: Dictionary in volley.paths:
@@ -760,7 +777,7 @@ func _start_wave(center: Vector3, radius: float, duration: float, impact: Dictio
 		fractures: float, hits: Dictionary = {}) -> void:
 	var visual: MeshInstance3D = null
 	if _breche_new_fx():
-		BrecheFx.wave(player.get_parent(), center, radius, duration, fractures)
+		BrecheFx.wave(player.get_parent(), center, radius, duration, fractures, player.global_position)
 	else:
 		visual = _fault_visual(center, radius, duration, fractures)
 	_waves.append({"center": center, "radius": radius, "duration": duration, "elapsed": 0.0,
@@ -783,20 +800,26 @@ func _tick_waves(delta: float) -> void:
 			_waves.remove_at(index)
 
 
-func _hit_once(enemy: Node3D, hits: Dictionary, impact: Dictionary, origin: Vector3) -> void:
+## `struck` : touche d'un rempart en vol (pas d'une onde) — éclat d'impact AAA et son d'impact du héros.
+func _hit_once(enemy: Node3D, hits: Dictionary, impact: Dictionary, origin: Vector3, struck := false) -> void:
 	var key := enemy.get_instance_id()
 	if hits.has(key):
 		return
 	hits[key] = true
 	if _breche_hit(enemy, impact, origin) <= 0:
 		return
-	# Présentation (2026-11-25) : le rempart qui percute s'entend et se voit à la touche (avant : aucun son de touche)
-	var heavy := impact.has("convergence") or bool(impact.get("skill", false))
-	if player._attack_sfx("impact") != "":
-		Audio.play(player._attack_sfx("impact"), enemy.global_position)
-	if _breche_new_fx() and BrecheFx.aaa():
-		BrecheFx.rempart_hit(player.get_parent(), _floor_point(enemy.global_position), enemy.global_position - origin,
-			heavy)
+	# Force de frappe (revue AAA du 2026-11-25) : chaque rempart qui percute, et la première cible de chaque onde
+	if struck or hits.size() == 1:
+		var tag := str(impact.get("tag", ""))
+		impact_feel(enemy, "ultimate" if tag == "citadelle" else ("heavy" if impact.has("convergence")
+			or bool(impact.get("skill", false)) or tag in ["dash_attack", "plunge", "faille_ligne"] else "hit"))
+	if struck:
+		if _breche_new_fx() and BrecheFx.aaa():
+			BrecheFx.rempart_hit(player.get_parent(), _floor_point(enemy.global_position), enemy.global_position - origin,
+				impact.get("skill", false) or impact.has("convergence"))
+		var sfx: String = player._attack_sfx("impact")
+		if sfx != "":
+			Audio.play(sfx, enemy.global_position)
 
 
 func _clear_to_enemy(origin: Vector3, enemy: Node3D) -> bool:

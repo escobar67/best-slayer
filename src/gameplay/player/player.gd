@@ -314,8 +314,8 @@ func _ready() -> void:
 		if hero_id == "severe":
 			_roster_kit.setup_crescents(visual)
 		$DashTrail.set_model(visual, Roster.COLORS[hero_id])
-		# Sévère en rendu AAA : sa glissade et sa comète de feu remplacent les images rémanentes communes
-		# Brèche en rendu AAA (2026-11-25) : sa traîne de vide et son front d'énergie font de même
+		# Sévère et Brèche en rendu AAA : leurs propres traînes (comète de feu ; front du Bélier et traîne ivoire)
+		# remplacent les images rémanentes communes (sur Brèche, ses grands remparts couvraient le bas de l'écran)
 		$DashTrail.set("active", not ((hero_id == "severe" and SevereFx.enabled(self) and SevereFx.aaa())
 			or (hero_id == "breche" and BrecheFx.enabled(self) and BrecheFx.aaa())))
 		var roster_animator := RosterAnimator.new()
@@ -851,7 +851,11 @@ func _start_dash(input_dir: Vector3) -> void:
 	elif hero_id == "demain_9" and DemainFx.enabled(self):
 		DemainFx.dash(get_parent(), self, global_position, _dash_direction)
 	elif hero_id == "breche" and BrecheFx.enabled(self):
-		BrecheFx.dash_start(get_parent(), self, global_position, _dash_direction)
+		if BrecheFx.aaa():
+			BrecheFx.ram_start(get_parent(), self, global_position, _dash_direction)
+		else:
+			BrecheFx.rift(get_parent(), global_position, 2.0, 0.9, 0.35)
+			BrecheFx.float_chips(get_parent(), global_position, 5, 0.6, 0.6)
 	elif hero_id != "fantassin":
 		Fx.ring(get_parent(), global_position, 1.4 if hero_id == "breche" else 0.65, Color(Roster.COLORS[hero_id], 0.8))
 		ImpactSparks.spawn(get_parent(), global_position + Vector3(0.0, 0.4, 0.0), -_dash_direction, Roster.COLORS[hero_id], 7, 6.0, 0.3)
@@ -966,7 +970,7 @@ func _start_dash_attack() -> void:
 	var cfg := _dash_attack_cfg.duplicate()
 	cfg["tag"] = "dash_attack"
 	start_lunge(dir, cfg, "dash")
-	Audio.play("severe_glisse" if levitates() else "dash", global_position)
+	Audio.play("severe_glisse" if levitates() else _attack_sfx("dash", "dash"), global_position)
 	special_attack.emit("dash")
 
 
@@ -1029,9 +1033,12 @@ func _process_dash_strike() -> void:
 		_dash_strike_connected = true   # invité : contact prédit (récupération de la percée de Demain-9), l'hôte décide du coup
 	if hit_count > 0:
 		_dash_strike_connected = true
-		Audio.play("hit", global_position)
-		_hit_stop(Feedback.ms("heavy") if any_crit else Feedback.ms("hit"), hit_bodies)
-		add_shake(0.3)
+		# Revue AAA (2026-11-25) : le son de touche du héros (avant : « hit » commun) ; l'attaque en dash et le coup
+		# chargé sont des coups lourds (arrêt « heavy », secousse de finisher), comme le dit `feedback.json > heavy_tags`
+		Audio.play(_attack_sfx("impact", "hit"), global_position)
+		var heavy_strike := any_crit or _special_kind in ["dash", "charge"]
+		_hit_stop(Feedback.ms("heavy") if heavy_strike else Feedback.ms("hit"), hit_bodies)
+		add_shake(Feedback.trauma("finisher") if heavy_strike else Feedback.trauma("hit"))
 	if _strike_ticks_left <= 0:
 		_strike_recover = int(_strike_cfg.get("recover_ticks", 8))
 		if hero_id == "demain_9" and not _dash_strike_connected and _special_kind == "dash":
@@ -2439,7 +2446,8 @@ func _show_sword_arc() -> void:
 					Fx.ring(get_parent(), global_position + _attack_dir * 1.8, 1.3 if _is_finisher() else 0.7, Color(1.0, 0.25, 0.06, 0.9))
 			"demain_9":
 				if DemainFx.enabled(self):
-					DemainFx.kick(get_parent(), self, origin, _attack_dir, _slash_side, _combo_step, _is_finisher())
+					DemainFx.kick(get_parent(), self, origin, _attack_dir, _slash_side, _combo_step, _is_finisher(),
+						_special_kind)
 					return
 				var shoe_light := Color(0.74, 0.96, 0.30)
 				if _is_finisher() or _combo_step == 1:
@@ -2797,13 +2805,15 @@ func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 		if hop:
 			velocity.y = 5.0
 		_squash(Vector3(0.8, 1.3, 0.8))
-	_flash(Roster.COLORS[hero_id])
+	# Brèche en rendu AAA : éclat ivoire-améthyste sombre (ni violet Faille, ni blanc : l'ivoire pur blanchissait tout son corps)
+	_flash(BrecheFx.GEM.lerp(BrecheFx.LIGHT, 0.4).darkened(0.55) if hero_id == "breche" and BrecheFx.enabled(self) and BrecheFx.aaa() else Roster.COLORS[hero_id])
 	# Montée en charge : les fissures turquoise s'embrasent, colonne d'énergie autour du héros
 	if hero_id == "severe" and SevereFx.enabled(self):
 		SevereFx.crown_windup(get_parent(), global_position, float(u.get("windup", 0.3)),
 			Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y))
 	elif hero_id == "breche" and BrecheFx.enabled(self):
-		BrecheFx.citadel_windup(get_parent(), global_position, float(u.get("windup", 0.3)))
+		BrecheFx.citadel_windup(get_parent(), global_position, float(u.get("windup", 0.3)),
+			Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y))
 	elif hero_id == "demain_9" and DemainFx.enabled(self):
 		DemainFx.afterimage(self)
 		DemainFx.time_shards(get_parent(), global_position + Vector3.UP * 1.0, 12, 4.0, float(u.get("windup", 0.3)))
@@ -2826,10 +2836,9 @@ func _release_ultimate() -> void:
 			SevereFx.crown_release(get_parent(), global_position, Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y),
 				float(u.get("half_angle_deg", 33.0)))
 		elif hero_id == "breche" and BrecheFx.enabled(self):
-			# L'onde de la Citadelle porte l'éruption ; en AAA, éclat et onde de choc au déclenchement
-			BrecheFx.citadel_release(get_parent(), global_position, float(u.get("distance", 8.0)))
+			pass   # l'onde de la Citadelle porte déjà tout l'effet (pics, déchirures, éclats)
 		elif hero_id == "demain_9" and DemainFx.enabled(self):
-			DemainFx.time_shards(get_parent(), global_position + Vector3.UP * 1.0, 16, 5.0, 0.4)
+			DemainFx.time_shards(get_parent(), global_position + Vector3.UP * 1.0, 10 if DemainFx.aaa() else 16, 5.0, 0.4)
 		else:
 			Fx.pillar(get_parent(), global_position, Roster.COLORS[hero_id], 0.9, 8.0, 0.6)
 			Fx.nova(get_parent(), global_position, 4.5, Roster.COLORS[hero_id], 8)

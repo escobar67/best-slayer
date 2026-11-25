@@ -183,7 +183,7 @@
 			]
 		},
 		"crit": {
-			"volume_db": -6.0,
+			"volume_db": -3.0,
 			"bus": "Effets",
 			"priority": 3,
 			"files": [
@@ -469,7 +469,7 @@
 			]
 		},
 		"breche_ult_release": {
-			"volume_db": -1.0,
+			"volume_db": 1.5,
 			"bus": "Effets",
 			"priority": 2,
 			"files": [
@@ -485,7 +485,7 @@
 			]
 		},
 		"severe_braise": {
-			"volume_db": -12.0,
+			"volume_db": -7.0,
 			"bus": "Effets",
 			"priority": 2,
 			"files": [
@@ -511,7 +511,7 @@
 			]
 		},
 		"demain_dash": {
-			"volume_db": -7.1,
+			"volume_db": -5.0,
 			"bus": "Effets",
 			"priority": 2,
 			"files": [
@@ -521,11 +521,87 @@
 			]
 		},
 		"demain_echo": {
-			"volume_db": 0.0,
+			"volume_db": -3.5,
 			"bus": "Effets",
 			"priority": 2,
 			"files": [
-				"demain_echo_1.wav"
+				"demain_echo_1.wav",
+				"demain_echo_2.wav",
+				"demain_echo_3.wav"
+			]
+		},
+		"demain_swing": {
+			"volume_db": -8.5,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"demain_swing_1.wav",
+				"demain_swing_2.wav",
+				"demain_swing_3.wav",
+				"demain_swing_4.wav"
+			]
+		},
+		"demain_impact": {
+			"volume_db": -3.5,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"demain_impact_1.wav",
+				"demain_impact_2.wav",
+				"demain_impact_3.wav",
+				"demain_impact_4.wav"
+			]
+		},
+		"demain_finisher": {
+			"volume_db": -3.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"demain_finisher_1.wav",
+				"demain_finisher_2.wav",
+				"demain_finisher_3.wav"
+			]
+		},
+		"demain_thrust": {
+			"volume_db": -3.5,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"demain_thrust_1.wav",
+				"demain_thrust_2.wav"
+			]
+		},
+		"demain_plunge": {
+			"volume_db": -2.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"demain_plunge_1.wav",
+				"demain_plunge_2.wav"
+			]
+		},
+		"demain_charge": {
+			"volume_db": -12.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"demain_charge_1.wav"
+			]
+		},
+		"demain_ult_windup": {
+			"volume_db": -6.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"demain_ult_windup_1.wav"
+			]
+		},
+		"demain_ult_release": {
+			"volume_db": -2.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"demain_ult_release_1.wav"
 			]
 		},
 		"demain_coup": {

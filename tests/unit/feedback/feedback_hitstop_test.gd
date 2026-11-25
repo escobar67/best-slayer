@@ -52,3 +52,17 @@ func test_values_come_from_feedback_json() -> void:
 	assert_int(int(ms["hit"])).is_equal(45)
 	assert_int(int(ms["heavy"])).is_equal(90)
 	assert_int(int(ms["hurt"])).is_equal(80)
+
+
+## Revue AAA (2026-11-25) : la force de frappe suit une hiérarchie nette, projectile < léger < lourd < ultime (avant,
+## l'ultime durait 60 ms, moins qu'un coup lourd), et tient dans le budget d'arrêt par seconde.
+func test_hitstop_grades_projectile_light_heavy_ultimate_within_budget() -> void:
+	var cfg := (JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/feedback.json")) as Dictionary)
+	var ms: Dictionary = cfg["hitstop_ms"]
+	assert_int(int(ms["projectile"])).is_less(int(ms["hit"]))
+	assert_int(int(ms["hit"])).is_less(int(ms["heavy"]))
+	assert_int(int(ms["heavy"])).is_less(int(ms["ultimate"]))
+	assert_int(int(ms["ultimate"])).is_less_equal(int(cfg["hitstop_budget_ms_per_s"]))
+	var shake: Dictionary = cfg["shake"]
+	assert_float(float(shake["hit"])).is_less(float(shake["finisher"]))
+	assert_float(float(shake["finisher"])).is_less(float(shake["ultimate"]))
