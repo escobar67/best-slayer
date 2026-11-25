@@ -1,6 +1,60 @@
 {
 	"schema_version": 1,
 	"hitstop_ms": { "hit": 45, "heavy": 90, "hurt": 80, "ultimate": 110, "projectile": 30 },
+	"sequence_camera": {
+		"_doc": "Caméra cinématique des séquences du héros LOCAL (2026-11-25, src/gameplay/camera/sequence_camera.gd + shot_rules.gd, GDD Feedback & juice R-F8, ADR-0017). Plans propres à chaque héros : heroes/<id>.json > entrance > camera > <phase> ; defaults = plans communs (mort, réapparition, relève) quand le héros n'en donne pas. Clés d'un plan : t (s), yaw (° autour de la cible, 0 = derrière comme la caméra de jeu, 90 = à droite, 180 = de face), elev (° au-dessus, négatif = contre-plongée), dist (m), fov (°), aim_up / aim_fwd / aim_side (m, cible depuis les pieds du héros), follow (0-1, part du décalage du corps suivie : chute, émergence, glissade), roll (°), ease (linear|in|out|inout|snap). Champs d'un plan : frame (hero = repère du corps ; camera = repère de la caméra de jeu au départ), blend_in_s (fondu depuis la caméra courante), return_at + return_s (réapparition, relève : début et durée du raccord ; arrivée : le raccord finit EXACTEMENT avec le verrou lock_s, sur return_s), shake [{t, amount (° au pic), decay_s}], drift_deg_s (dérive du lacet après la dernière clé : tenue de la mort), coop (champs remplacés en coop). Réglages communs : wall_margin (m gardés devant le décor), wall_out_k (1/s, retour après un obstacle), min_height (m au-dessus des pieds), follow_k (1/s, amortissement du suivi), cut_dist (m : réapparition plus loin que ça = coupe franche), input_return_s (s : le joueur bouge pendant une réapparition ou une relève = raccord dans ce temps), skip (passer l'arrivée : attaque ou dash après min_s s visibles ; le verrou tombe à blend_s s), reduced (Options > Plans cinématiques = Réduit : amount = part du mouvement gardée vers la pose de jeu, ni orbite, ni roulis, ni secousse ; max_blend_in_s), coop (ally_max_dist m, ally_weight = part du cadrage tirée vers l'allié, fit = distance mini en × écart corps-allié), death_grade (étalonnage local de la mort : saturation gardée, vignette, teinte des ombres, fondus ; calque layer sous le HUD).",
+		"wall_margin": 0.35,
+		"wall_out_k": 4.0,
+		"min_height": 0.3,
+		"follow_k": 9.0,
+		"cut_dist": 6.0,
+		"input_return_s": 0.3,
+		"skip": { "enabled": true, "min_s": 0.5, "blend_s": 0.3 },
+		"reduced": { "amount": 0.35, "max_blend_in_s": 0.4 },
+		"coop": { "ally_max_dist": 14.0, "ally_weight": 0.5, "fit": 0.9 },
+		"death_grade": { "saturation": 0.3, "vignette": 0.55, "tint": "#1a1421", "tint_mix": 0.25, "fade_in_s": 1.4, "fade_out_s": 0.5, "layer": -4 },
+		"defaults": {
+			"death": {
+				"frame": "camera",
+				"blend_in_s": 0.5,
+				"drift_deg_s": 2.5,
+				"keys": [
+					{"t": 0.0, "yaw": 0.0, "elev": 12.0, "dist": 4.2, "aim_up": 1.2, "aim_side": 0.6, "fov": 74.0},
+					{"t": 1.3, "yaw": 18.0, "elev": 46.0, "dist": 6.6, "aim_up": 0.4, "aim_side": 0.0, "fov": 62.0, "ease": "inout"},
+					{"t": 2.6, "yaw": 34.0, "elev": 74.0, "dist": 5.0, "aim_up": 0.3, "fov": 52.0, "ease": "out"}
+				],
+				"coop": {
+					"drift_deg_s": 0.0,
+					"keys": [
+						{"t": 0.0, "yaw": 0.0, "elev": 12.0, "dist": 4.2, "aim_up": 1.2, "aim_side": 0.6, "fov": 74.0},
+						{"t": 1.0, "yaw": 10.0, "elev": 40.0, "dist": 7.0, "aim_up": 0.6, "aim_side": 0.0, "fov": 66.0, "ease": "inout"},
+						{"t": 1.8, "yaw": 14.0, "elev": 52.0, "dist": 8.5, "aim_up": 0.6, "fov": 68.0, "ease": "out"}
+					]
+				}
+			},
+			"respawn": {
+				"frame": "camera",
+				"blend_in_s": 0.35,
+				"return_at": 0.55,
+				"return_s": 0.55,
+				"keys": [
+					{"t": 0.0, "yaw": 38.0, "elev": 70.0, "dist": 5.4, "aim_up": 0.5, "aim_side": 0.0, "fov": 56.0, "follow": 0.6},
+					{"t": 1.1, "yaw": 0.0, "elev": 11.0, "dist": 4.0, "aim_up": 1.6, "aim_side": 1.0, "fov": 76.0, "follow": 0.0, "ease": "inout"}
+				]
+			},
+			"revive": {
+				"frame": "camera",
+				"blend_in_s": 0.35,
+				"return_at": 0.6,
+				"return_s": 0.6,
+				"keys": [
+					{"t": 0.0, "yaw": 38.0, "elev": 66.0, "dist": 5.2, "aim_up": 0.4, "aim_side": 0.0, "fov": 56.0},
+					{"t": 0.45, "elev": 40.0, "dist": 4.6, "aim_up": 0.8, "ease": "in"},
+					{"t": 1.2, "yaw": 0.0, "elev": 11.0, "dist": 4.0, "aim_up": 1.6, "aim_side": 1.0, "fov": 76.0, "ease": "out"}
+				]
+			}
+		}
+	},
 	"hitstop_budget_ms_per_s": 120,
 	"blade_ult_hitstop_gap_s": 0.35,
 	"shake": { "hit": 0.35, "finisher": 0.55, "explosion": 0.4, "hurt": 0.7, "save": 0.8, "ultimate": 0.85 },
