@@ -28,6 +28,16 @@
   inchangée. Écarté : les packs Epic Stock Media, Gregor Quendel et Ocular Sounds trouvés dans d'autres dépôts
   (licences personnelles d'autres studios, pas les nôtres). Non vérifié : je ne peux pas écouter ; fichier d'écoute
   envoyé à Juan David.
+- 2026-11-25 (Claude, branche `claude/2026-11-25-choix-de-carte`, PR #98) : **choix de la carte au lancement**
+  (demande de Juan David, remplace le lien « Radôme 12 (essai) »). Écran « Nouvelle partie » : rangée **Carte**
+  (Cour des Astres · nuit / Radôme 12 · jour + description). Cartes dans `assets/data/arena_maps.json`
+  (`data_version` 55), logique `src/core/map_catalog.gd`, `MatchSettings.map`. **Radôme jouable en vraie partie** :
+  `src/levels/radome/radome_arena.tscn` hérite de `arena.tscn` (métadonnée `map_id`, décor `radome_terrain.gd`,
+  lumière de jour `radome_look.gd`, héros au sud) ; arène ronde dans les apparitions et la remise en place
+  (`SpawnPlacer.in_arena/clamp_to_arena` : `arena_radius`), réapparition sur la piste (`safe_point`), boss dans le
+  carré inscrit (`boss_arena_edge` 20 m) ; la carte est enregistrée dans la partie suspendue et reprise (menu, hub).
+  Coop en ligne : Cour seulement. Tests : `map_catalog_test`, `spawn_placer_disc_test` (1 000 tirages),
+  `radome_arena_match_test`. Captures : `production/qa/evidence/carte-radome-0*-2026-11-25.jpg`.
 - 2026-11-24 (Codex, PR #97) — Test du verrou de profil portable (`tests/unit/profile/profile_lock_and_config_test.gd`) : un processus enfant remplace l’hypothèse d’un PID 1 vivant, avec nettoyage en fin de test ; commits poussés, suite Godot 4.7.2 Windows : 1 986 cas, zéro échec, zéro erreur GdUnit4 ; la CI GitHub n’a pas démarré à cause de la facturation.
 - 2026-11-24 (Codex, PR #97) — Piqué de Demain-9 branché sur les éclats d’argent au rebond et à la réception (`hero_moves.gd`, `demain_fx.gd`), avec déformation de l’air au sol et variante qualité basse ; 140 tests ciblés verts, captures et audit dans `production/qa/evidence/demain-talon-plongeant-2026-11-24.jpg` et `production/audits/reprise-codex-2026-11-24.md` ; poursuivre le reste du kit après la coordination avec la PR #94.
 - 2026-11-24 nuit (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-24-severe-sons-reels`) :
@@ -1337,12 +1347,9 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-11-24 (Claude) : **arène « Le Radôme 12 »** — phase 1 (blocage) livrée, PR #88 ; **en attente du test de
-  Juan David** (menu > « Radôme 12 (essai) ») avant la phase 2. Phase 2, à faire dans l'ordre : (1) **bloquant** :
-  `SpawnPlacer.in_arena` / `clamp_to_arena` et `match_server.safe_point` savent une arène ronde (`arena_radius` =
-  `play_radius` − 1,5) — aujourd'hui un carré de 27 m dont les coins sortent du muret, des ennemis apparaîtraient
-  derrière ; test de 1 000 tirages ; (2) arène jouable en vraie partie (vagues, coop : `hero_spawns`), choix de la carte
-  avant la partie (chantier 4 jour/nuit) ; (3) décor (dôme géodésique, modules de la planche). Ne pas reprendre ailleurs.
+- 2026-11-25 (Claude) : **Le Radôme 12** est jouable et choisi au lancement (PR #98). Reste : coop en ligne sur
+  le Radôme (protocole de lancement : la carte n'est pas encore transmise aux invités), décor fidèle à la planche
+  (dôme géodésique, modules), lumière de jour finale. Ne pas reprendre ailleurs.
 - 2026-11-23 (Claude) : **style d'interface nouveau en attente de validation** par Juan David
   (`design/ux/style-interface.md`, statut brouillon). La tâche du matin ne restyle aucun autre écran tant que ce guide
   n'est pas marqué « validé par Juan David ».

@@ -1,0 +1,52 @@
+extends RefCounted
+## Cartes proposées au lancement d'une partie (`assets/data/arena_maps.json`, 2026-11-25). Logique pure : les données
+## entrent, une carte (scène, textes, réglages de l'arène) sort.
+##
+## Exemple :
+##   var maps := GameData.get_domain("arena_maps")
+##   MapCatalog.scene(maps, "radome")          # "res://src/levels/radome/radome_arena.tscn"
+##   MapCatalog.arena_cfg(waves_cfg, maps, "radome")["arena_radius"]   # 28.5
+
+## Identifiants dans l'ordre d'affichage (`order`, sinon ordre des clés).
+static func ids(maps: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var all: Dictionary = maps.get("maps", {})
+	for id: Variant in maps.get("order", all.keys()):
+		if all.has(str(id)):
+			out.append(str(id))
+	return out
+
+
+## Carte connue, sinon la carte par défaut (`default`, sinon la première).
+static func resolve(maps: Dictionary, id: String) -> String:
+	var known := ids(maps)
+	if known.has(id):
+		return id
+	var fallback := str(maps.get("default", ""))
+	return fallback if known.has(fallback) else (known[0] if not known.is_empty() else "")
+
+
+static func entry(maps: Dictionary, id: String) -> Dictionary:
+	return (maps.get("maps", {}) as Dictionary).get(resolve(maps, id), {})
+
+
+## Scène de partie de la carte.
+static func scene(maps: Dictionary, id: String) -> String:
+	return str(entry(maps, id).get("scene", "res://src/levels/arena/arena.tscn"))
+
+
+## Carte jouée en coop en ligne : la carte demandée si elle y est proposée, sinon la carte par défaut.
+static func online_id(maps: Dictionary, id: String) -> String:
+	var wanted := resolve(maps, id)
+	return wanted if bool(entry(maps, wanted).get("online", false)) else resolve(maps, str(maps.get("default", "")))
+
+
+## Réglages de vagues (`arena_waves`, déjà adaptés à la difficulté) avec ceux de l'arène de la carte par-dessus.
+## Copie : le dictionnaire des données reste intact.
+static func arena_cfg(waves_cfg: Dictionary, maps: Dictionary, id: String) -> Dictionary:
+	var out := waves_cfg.duplicate()
+	var overrides: Dictionary = entry(maps, id).get("arena_overrides", {})
+	for k: String in overrides:
+		out[k] = overrides[k]
+	out["map"] = resolve(maps, id)
+	return out

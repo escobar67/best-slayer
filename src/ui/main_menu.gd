@@ -9,13 +9,13 @@ extends Control
 const BuildInfo := preload("res://src/core/build_info.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const SeedCode := preload("res://src/core/seed_code.gd")
-const ARENA := "res://src/levels/arena/arena.tscn"
 const TUTORIAL := "res://src/levels/tutorial/tutorial.tscn"
 const GameData := preload("res://src/core/game_data.gd")
 const LaunchModel := preload("res://src/core/launch_model.gd")
 const MetaModel := preload("res://src/core/meta_model.gd")
 const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
 const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
+const MapCatalog := preload("res://src/core/map_catalog.gd")
 const ObsidianShard := preload("res://src/vfx/obsidian_shard.gd")
 const HeroSheet := preload("res://src/ui/hero_sheet_model.gd")
 const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
@@ -61,6 +61,9 @@ var _launch_mode := "complete"
 var _mode_buttons := {}
 var _difficulty_buttons := {}
 var _difficulty_info: Label
+## Choix de la carte (arena_maps.json) : boutons par carte et ligne de description sous eux.
+var _map_buttons := {}
+var _map_info: Label
 var _preview_frame: SubViewportContainer
 var _preview_art: TextureRect
 ## Salon réseau provisoire (plan multijoueur E10a) : « Héberger une coop » / « Rejoindre… ».
@@ -142,10 +145,7 @@ func _ready() -> void:
 	extra_row.add_theme_constant_override("separation", 8)
 	for b: Button in [_button(tr("menu.hub"), func() -> void: get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")),
 			_button(tr("menu.court"), func() -> void:
-				get_tree().change_scene_to_file("res://src/levels/astres_morts/cour_des_astres_morts.tscn")),
-			# Arène du Radôme 12 en cours de construction (blocage du 2026-11-24) : scène de test, pas encore une partie
-			_button(tr("menu.radome_test"), func() -> void:
-				get_tree().change_scene_to_file("res://src/levels/radome/radome_test.tscn"))]:
+				get_tree().change_scene_to_file("res://src/levels/astres_morts/cour_des_astres_morts.tscn"))]:
 		b.custom_minimum_size = Vector2(0, 38)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 15)
@@ -354,6 +354,7 @@ func _build_launch_settings() -> VBoxContainer:
 		b.button_group = mode_group
 		column.add_child(b)
 		_mode_buttons[mode] = b
+	_build_map_choice(column)
 	column.add_child(_tech(_left(_label(tr("menu.difficulty"), 18, Color(0.95, 0.85, 0.6)))))
 	var waves: Dictionary = GameData.get_domain("arena_waves")
 	var row := HFlowContainer.new()   # passe à la ligne quand l'interface est grande
@@ -386,6 +387,43 @@ func _build_launch_settings() -> VBoxContainer:
 	_seed_error.visible = false
 	column.add_child(_seed_error)
 	return column
+
+
+## Carte de la partie (2026-11-25) : un bouton par carte avec son moment de la journée, description dessous.
+func _build_map_choice(column: VBoxContainer) -> void:
+	column.add_child(_tech(_left(_label(tr("menu.map"), 18, Color(0.95, 0.85, 0.6)))))
+	var maps: Dictionary = GameData.get_domain("arena_maps")
+	var row := HFlowContainer.new()
+	row.name = "MapChoice"
+	row.add_theme_constant_override("h_separation", 4)
+	row.add_theme_constant_override("v_separation", 4)
+	column.add_child(row)
+	var group := ButtonGroup.new()
+	for id: String in MapCatalog.ids(maps):
+		var m := MapCatalog.entry(maps, id)
+		var b := _button(tr("map.button") % [tr(str(m.get("label_key", id))), tr(str(m.get("time_key", "")))], _set_map.bind(id))
+		b.name = "Map_" + id
+		b.custom_minimum_size = Vector2(0, 40)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 14)
+		UiTheme.compact_button(b)
+		b.toggle_mode = true
+		b.button_group = group
+		row.add_child(b)
+		_map_buttons[id] = b
+	_map_info = _left(_label("", 13, Color(0.82, 0.84, 0.9)))
+	_map_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_map_info.custom_minimum_size = Vector2(0, 18)
+	column.add_child(_map_info)
+
+
+func _set_map(id: String) -> void:
+	var maps: Dictionary = GameData.get_domain("arena_maps")
+	MatchSettings.map = MapCatalog.resolve(maps, id)
+	if _map_buttons.has(MatchSettings.map):
+		(_map_buttons[MatchSettings.map] as Button).set_pressed_no_signal(true)
+	_mark(_map_buttons, MatchSettings.map)
+	_map_info.text = tr(str(MapCatalog.entry(maps, MatchSettings.map).get("sub_key", "")))
 
 
 ## Scène du héros, au centre et en grand : socle, anneau à la couleur du héros, lumière de contour de la même
@@ -697,6 +735,7 @@ func _open_launch() -> void:
 	_main_box.hide()
 	_roster_panel.show()
 	_set_mode(_launch_mode)
+	_set_map(MatchSettings.map)
 	_set_difficulty(DifficultyRules.resolve(GameData.get_domain("arena_waves"), str(MatchSettings.difficulty)))
 	_select_hero(MatchSettings.hero)
 	_roster_choices.get_child(Roster.IDS.find(_preview_id)).grab_focus()
@@ -787,8 +826,9 @@ func _resume() -> void:
 	MatchSettings.seed = int(data.get("seed", 0))
 	MatchSettings.hero = Roster.valid_id(str(data.get("hero", "fantassin")))
 	MatchSettings.resume = data
+	MatchSettings.map = MapCatalog.resolve(GameData.get_domain("arena_maps"), str(data.get("map", "cour")))
 	NetSession.use_offline(get_tree())   # solo : pair hors ligne, aucune socket (plan multijoueur E09b)
-	get_tree().change_scene_to_file(ARENA)
+	get_tree().change_scene_to_file(MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map))
 
 
 func _play(mode: String) -> void:
@@ -822,7 +862,7 @@ func _start(mode: String, seed: int) -> void:
 	MatchSettings.mode = mode
 	MatchSettings.seed = seed
 	MatchSettings.mutators = "auto"   # mutateurs tirés à la graine (GDD Mutateurs de partie)
-	get_tree().change_scene_to_file(ARENA)
+	get_tree().change_scene_to_file(MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map))
 
 
 func _show_stats() -> void:
