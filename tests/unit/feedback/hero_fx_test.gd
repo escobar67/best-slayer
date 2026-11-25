@@ -45,7 +45,13 @@ func test_severe_effects_spawn_flames_and_scorch_without_rings() -> void:
 
 
 func test_breche_wave_raises_stone_spikes_and_caps_their_number() -> void:
+	# Rendu « peint » du 2026-11-22 (le rendu AAA du 2026-11-25 a son propre test : breche_aaa_fx_test.gd)
+	var saved: Dictionary = GameData.get_domain("hero_breche")
+	var d: Dictionary = saved.duplicate(true)
+	(d["vfx"] as Dictionary)["style"] = "peint"
+	GameData._domains["hero_breche"] = d
 	BrecheFx.wave(_root, Vector3.ZERO, 8.0, 0.5, 1.0)
+	GameData._domains["hero_breche"] = saved
 	var spikes := _count("CylinderMesh")
 	var cap := int((GameData.get_domain("hero_breche")["vfx"]["wave"] as Dictionary).get("max_spikes", 56))
 	assert_int(spikes).is_greater(10)
@@ -60,7 +66,7 @@ func test_breche_guard_wall_opens_and_closes() -> void:
 	var wall := BrecheFx.guard(holder, Vector3.FORWARD)
 	assert_object(wall).is_not_null()
 	BrecheFx.close_guard(wall)
-	await get_tree().create_timer(0.4).timeout
+	await get_tree().create_timer(0.45).timeout
 	assert_bool(is_instance_valid(wall)).is_false()
 
 

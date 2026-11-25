@@ -298,6 +298,40 @@ Aucun métal, aucun cyan : rien ne doit rappeler le Fantassin.
 
 Réglages : `heroes/severe.json > vfx > style` et `vfx > aaa`, `sfx`.
 
+### Brèche (2026-11-25, Claude — à valider par Juan David)
+
+Langage : **la pierre qui se soulève et le vide de la Faille**. Basalte sombre et mat aux veines violettes ; rampe
+d'énergie violet profond → violet de la Faille → lilas pâle (couleur de la Faille). Ni feu, ni acier bleu, ni
+courbes de flamme : des formes verticales, facettées et massives, rien ne doit rappeler le Fantassin ni Sévère.
+
+- **R-B1. La pierre en volume.** Les pics en cône du 2026-11-22 deviennent des éclats de basalte facettés
+  (`fx_meshes.gd > rock_shard`, shader `fx_faille_stone`) qui surgissent du sol avec un léger dépassement, brûlent
+  de leurs veines puis refroidissent et s'enfoncent ; des dalles du sol (`rock_slab`) basculent autour des impacts.
+  Un seul matériau partagé, chaleur par instance (regroupement des appels de dessin) ; au plus `max_stones` blocs
+  vivants (moitié en qualité d'effets basse).
+- **R-B2. Fissures rayonnantes, jamais d'anneau.** Les ondes (convergence des remparts, attaque en dash, chute du
+  rempart, Citadelle) fendent le sol en 5 à 8 fissures qui partent du centre ; les éclats y jaillissent du centre
+  vers le bord. Les anciennes couronnes concentriques de pics relisaient comme un cercle au sol.
+- **R-B3. Déchirure en volume.** La fente de la Faille est un fuseau plein au cœur de vide et aux lèvres violettes
+  (`rift_volume`, shader `fx_faille_void`), à peine brisé : un zigzag marqué relit comme un éclair (refus du
+  2026-11-22).
+- **R-B4. Pièces du kit.** Coup du combo : un coup de poing d'énergie (croissant plein, court, près d'elle) au
+  départ du rempart, pour que le geste se lise même quand le rempart frappe derrière un groupe. Rempart lancé :
+  traîne de vide en tube et front d'énergie debout qui le précède. Touche : éclat en étoile, étincelles, débris et
+  un éperon de basalte **à côté** de la cible (jamais devant). Convergence : entrechoc (éclat, gerbe) puis éruption.
+  Coup chargé relâché : mur d'énergie debout qui part sur toute la portée et trois fissures en éventail. Garde : un
+  mur de six dalles qui sort du sol devant elle et tourne avec elle (le cylindre de lumière « hologramme » est
+  retiré en AAA) ; parade parfaite : éclat, onde de choc, déchirure. Bélier : traîne en tube, front d'énergie
+  devant elle, dalle arrachée au départ ; les images rémanentes communes sont coupées pour elle. Bond du bélier :
+  la dalle cède sous son appui. Citadelle : six piliers de basalte se dressent dans l'arc opposé à la caméra (aucun
+  ne passe entre la caméra et elle), puis éruption jusqu'au bord de la vague avec une large onde de choc.
+- **R-B5. Sons.** Pierre, acier lourd résonant et vide de la Faille, uniquement en prises de son réelles
+  (BigSoundBank, CC0), montées par `tools/audio/build_breche_sfx.py` ; branchés par `heroes/breche.json > sfx`
+  (`swing`, `finisher`, `impact`, `thrust`, `plunge`, `parry`, `dash`, `ult_windup`, `ult_release`). La touche d'un
+  rempart n'avait aucun son : elle en a un.
+
+Réglages : `heroes/breche.json > vfx > style` et `vfx > aaa`, `sfx`.
+
 ### Demain-9 — Piqué (2026-11-24)
 
 À la première touche, le rebond soulève un bouquet d’éclats d’argent près du contact. Les éclats se figent un instant, puis se rétractent. Un Piqué qui se termine au sol ajoute une brève déformation de l’air au ras du sol. La qualité basse garde trois grands éclats au lieu de six et coupe cette déformation. Le rendu Classique garde son effet d’origine.
