@@ -20,9 +20,20 @@
   → 0,08 (`FxShock.spawn` prend un `dust` optionnel). Restent 3 anneaux longs côté héros, verrouillés par
   `tests/unit/feedback/ground_hit_test.gd`. (2) `tools/audio/build_demain_sfx.py` : plus de prises jouet/cartoon ;
   anciens montages (dash, retour) relus depuis git `6e789d0` en couche de fond ; bégaiement, bande, envers ; nouveaux
-  événements `demain_saut` (compétence) et `demain_retour` (retour à l'ancre). `data_version` **59**. GDD R-F5
+  événements `demain_saut` (compétence) et `demain_retour` (retour à l'ancre). `data_version` **60** (59 pris par les entrées de héros, #102). GDD R-F5
   (complété) et R-F6. Preuve : `production/qa/evidence/impacts-sol-demain-2026-11-25.jpg`. Non vérifié : l'écoute (le
   cloud n'a pas de sortie son, contrôle au spectre seulement).
+- 2026-11-25 (Claude, branche `claude/2026-11-25-arrivees-heros`, PR #102) : **arrivée sur l'arène, mort, réapparition et relève** propres à chaque héros
+  (présentation seule). `src/gameplay/player/entrance_rules.gd` (courbes pures, testées) + `hero_entrance.gd` (nœud ajouté par `player.gd`) ;
+  données `assets/data/heroes/<id>.json > entrance` (`data_version` 59) : Fantassin « plant » (chute et lame plantée, dalles fendues),
+  Sévère « float » (descente lente dans la braise), Brèche « rift » (surgit de la Faille violette), Demain-9 « trail » (rattrape le présent en
+  images rémanentes). Arrivée : `Player.begin_entrance` rend le héros immobile `lock_s` s (< 5 s de préparation, aucun ennemi présent) puis
+  rend le contrôle ; appelée par `MatchServer.start` seulement si `MatchSettings.intro` (vrai depuis le menu et le hub, faux en test).
+  Mort : corps propre à chaque héros (soubresaut, recul, tremblement) au lieu de l'aplatissement unique ; réapparition (solo et coop) = arrivée
+  raccourcie ; relève par un allié : le corps se relève de la stèle (`Player.last_respawn_revived`). Décisions : relève non interrompue par les
+  coups (la règle F10 de pause du compteur est inchangée, seule l'animation ne s'interrompt pas) ; pas de ralenti de mort (solo compris, ADR-0005) ;
+  effets allégés pour les alliés. Tests : `tests/unit/player/entrance_rules_test.gd`, suite complète verte. Captures
+  `production/qa/evidence/entree-*-2026-11-25.png` (`tools/qa/capture_entrance.gd -- <héros> <arrivee|suite>`).
 - 2026-11-25 fin d'après-midi (Claude, conversation avec Juan David, branche `claude/2026-11-25-fantassin-camera-severe`) :
   **plan de caméra de l'ultime de Sévère + corrections du Fantassin** (« Je te laisse corriger le Fantassin »).
   Caméra : `src/gameplay/player/cast_camera.gd` (resserrement pendant la préparation, éjection puis retour),
@@ -1426,6 +1437,7 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-25 (Claude, PR #102) : arrivées, morts et résurrections des héros livrées (voir « Fait »). Reste : version des invités réseau (leurs répliques n'ont pas l'arrivée), pose de canalisation du sauveteur pendant la relève, ralenti de mort en solo (non fait, décision : désaturation seulement).
 - 2026-11-25 (Claude) : **Le Radôme 12** est jouable et choisi au lancement (PR #98). Reste : coop en ligne sur
   le Radôme (protocole de lancement : la carte n'est pas encore transmise aux invités), décor fidèle à la planche
   (dôme géodésique, modules), lumière de jour finale. Ne pas reprendre ailleurs.

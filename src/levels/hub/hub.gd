@@ -681,6 +681,7 @@ func _start(mode: String, seed: int) -> void:
 	MatchSettings.mode = mode
 	MatchSettings.seed = seed
 	MatchSettings.mutators = "auto"   # mutateurs tirés à la graine (GDD Mutateurs de partie)
+	MatchSettings.intro = true   # arrivée des héros sur l'arène
 	get_tree().paused = false
 	NetSession.use_offline(get_tree())   # solo : pair hors ligne, aucune socket (plan multijoueur E09b)
 	# Carte retenue sur l'écran de lancement du menu (Cour par défaut)
