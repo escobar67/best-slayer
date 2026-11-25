@@ -9,16 +9,19 @@ const GameData := preload("res://src/core/game_data.gd")
 
 var _root: Node3D
 var _saved := {}
+var _saved_breche := {}
 
 
 func before_test() -> void:
 	_saved = (Settings.video as Dictionary).duplicate()
+	_saved_breche = GameData.get_domain("hero_breche")
 	_root = auto_free(Node3D.new())
 	add_child(_root)
 
 
 func after_test() -> void:
 	Settings.video = _saved
+	GameData._domains["hero_breche"] = _saved_breche
 
 
 func _count(type: String) -> int:
@@ -45,13 +48,11 @@ func test_severe_effects_spawn_flames_and_scorch_without_rings() -> void:
 
 
 func test_breche_wave_raises_stone_spikes_and_caps_their_number() -> void:
-	# Rendu « peint » du 2026-11-22 (le rendu AAA du 2026-11-25 a son propre test : breche_aaa_fx_test.gd)
-	var saved: Dictionary = GameData.get_domain("hero_breche")
-	var d: Dictionary = saved.duplicate(true)
-	(d["vfx"] as Dictionary)["style"] = "peint"
-	GameData._domains["hero_breche"] = d
+	# Ancien rendu « peint » (2026-11-22) : le rendu par défaut est désormais les vagues d'énergie (breche_aaa_fx_test)
+	var peint: Dictionary = _saved_breche.duplicate(true)
+	(peint["vfx"] as Dictionary)["style"] = "peint"
+	GameData._domains["hero_breche"] = peint
 	BrecheFx.wave(_root, Vector3.ZERO, 8.0, 0.5, 1.0)
-	GameData._domains["hero_breche"] = saved
 	var spikes := _count("CylinderMesh")
 	var cap := int((GameData.get_domain("hero_breche")["vfx"]["wave"] as Dictionary).get("max_spikes", 56))
 	assert_int(spikes).is_greater(10)

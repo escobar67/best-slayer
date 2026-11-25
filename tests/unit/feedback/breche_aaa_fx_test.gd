@@ -1,8 +1,9 @@
 extends GdUnitTestSuite
-## Attaques AAA de Brèche (2026-11-25, GDD feedback-et-juice § Brèche) : la pierre qui se soulève EN VOLUME, fissures
-## rayonnantes et jamais d'anneau au sol, déchirures en fuseau plein, mur de garde en dalles, traînes de vide en tube,
-## plafond de blocs, rendu « peint » toujours disponible pour comparer. Présentation seulement : ces tests verrouillent
-## les formes et les bascules, pas le rendu.
+## Attaques AAA de Brèche (2026-11-24, GDD feedback-et-juice § Attaques AAA > Brèche) : langage NOBLE demandé par Juan
+## David — ses remparts volants libèrent des VAGUES D'ÉNERGIE en volume, dressées à mi-hauteur ; aucun anneau ni fente
+## plate au sol, plus aucune déchirure de Faille, jamais rien entre la caméra et le héros, plafond de vagues vivantes,
+## rendu « peint » toujours disponible pour comparer. Présentation seulement : ces tests verrouillent les formes, les
+## plafonds et les bascules, pas le rendu.
 
 const BrecheFx := preload("res://src/vfx/breche_fx.gd")
 const GameData := preload("res://src/core/game_data.gd")
@@ -24,29 +25,35 @@ func after_test() -> void:
 	GameData._domains["hero_breche"] = _saved_domain
 
 
-## Les données chargées sont en lecture seule : on pose une copie modifiée (leçon du 2026-11-23).
-func _set_vfx(key: String, value: Variant) -> void:
+## Les données chargées sont en lecture seule : on pose une copie modifiée (leçon du 2026-11-23), remise en place
+## après le test.
+func _set_style(style: String) -> void:
 	var d: Dictionary = GameData.get_domain("hero_breche").duplicate(true)
-	(d["vfx"] as Dictionary)[key] = value
+	(d["vfx"] as Dictionary)["style"] = style
 	GameData._domains["hero_breche"] = d
 
 
-func _meshes(type: String) -> Array[MeshInstance3D]:
-	var out: Array[MeshInstance3D] = []
+func _meshes(type: String) -> int:
+	var n := 0
 	for c in _root.find_children("*", "MeshInstance3D", true, false):
 		var m := (c as MeshInstance3D).mesh
 		if m != null and m.get_class() == type:
-			out.append(c as MeshInstance3D)
+			n += 1
+	return n
+
+
+## Pivots des vagues d'énergie : un nœud dont l'unique enfant est un front plein (ArrayMesh).
+func _wave_pivots() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for c in _root.get_children():
+		if c is Node3D and c.get_child_count() == 1 and c.get_child(0) is MeshInstance3D \
+				and (c.get_child(0) as MeshInstance3D).mesh is ArrayMesh:
+			out.append(c as Node3D)
 	return out
 
 
-func _stones() -> int:
-	var n := 0
-	for c in _root.find_children("*", "MeshInstance3D", true, false):
-		var mat := (c as MeshInstance3D).material_override as ShaderMaterial
-		if mat != null and mat.shader == BrecheFx.STONE_SHADER:
-			n += 1
-	return n
+func _aaa() -> Dictionary:
+	return GameData.get_domain("hero_breche")["vfx"]["aaa"]
 
 
 func test_default_style_is_aaa() -> void:
@@ -54,106 +61,123 @@ func test_default_style_is_aaa() -> void:
 	assert_bool(BrecheFx.aaa()).is_true()
 
 
-func test_eruption_raises_faceted_stones_and_no_flat_panel_or_ring() -> void:
-	# Act : onde de la convergence des remparts
-	BrecheFx.wave(_root, Vector3.ZERO, 3.0, 0.2, 0.68)
-	# Assert : des blocs de pierre en volume ; plus de pics en cône, de panneau de déchirure ni d'anneau
-	assert_int(_stones()).is_greater_equal(10)
-	assert_int(_meshes("CylinderMesh").size()).is_equal(0)
-	assert_int(_meshes("QuadMesh").size()).is_equal(0)
-	assert_int(_meshes("TorusMesh").size()).is_equal(0)
+func test_wave_is_a_standing_solid_front_with_no_ground_ring_nor_flat_tear() -> void:
+	# Act : onde de convergence du finisher
+	BrecheFx.wave(_root, Vector3.ZERO, 2.8, 0.19, 0.3)
+	# Assert : des fronts pleins (ArrayMesh), dressés au-dessus du sol ; ni anneau, ni déchirure plate, ni anciens pics
+	assert_int(_meshes("ArrayMesh")).is_greater_equal(1)
+	assert_int(_meshes("TorusMesh")).is_equal(0)
+	assert_int(_meshes("QuadMesh")).is_equal(0)
+	assert_int(_meshes("CylinderMesh")).is_equal(0)
+	for c in _root.find_children("*", "MeshInstance3D", true, false):
+		if (c as MeshInstance3D).mesh is ArrayMesh:
+			assert_float((c as Node3D).global_position.y).is_greater(0.3)
 
 
-func test_eruption_cracks_run_outward_in_several_directions_not_a_ring() -> void:
-	# Act
-	BrecheFx.erupt(_root, Vector3.ZERO, 4.0, 0.0, 0.5)
-	# Assert : les éclats couvrent plusieurs directions (fissures rayonnantes) et à des distances variées du centre
-	# (un anneau les mettrait tous à la même distance)
-	var sectors := {}
-	var dists: Array[float] = []
-	for mi in _meshes("ArrayMesh"):
-		if (mi.material_override as ShaderMaterial) == null or (mi.material_override as ShaderMaterial).shader != BrecheFx.STONE_SHADER:
-			continue
-		var p := Vector2(mi.global_position.x, mi.global_position.z)
-		if p.length() < 0.3:
-			continue
-		sectors[int(floor((p.angle() + PI) / (TAU / 8.0)))] = true
-		dists.append(p.length())
-	assert_int(sectors.size()).is_greater_equal(4)
-	dists.sort()
-	assert_float(dists[dists.size() - 1] - dists[0]).is_greater(1.5)
+func test_energy_wave_grows_to_its_radius_then_frees_itself() -> void:
+	# Act : vague de 0,4 à 3 m en 0,2 s
+	var w := BrecheFx.energy_wave(_root, Vector3.ZERO, Vector3.FORWARD, 0.4, 3.0, 60.0, 0.2)
+	assert_object(w).is_not_null()
+	assert_float(w.scale.x).is_equal_approx(0.4, 0.01)
+	await get_tree().create_timer(0.15).timeout
+	# Assert : elle s'est élargie (le rayon grandit, la hauteur du front reste), puis disparaît
+	assert_float(w.scale.x).is_greater(2.0)
+	assert_float(w.scale.y).is_equal_approx(1.0, 0.001)
+	await get_tree().create_timer(0.2).timeout
+	assert_bool(is_instance_valid(w)).is_false()
 
 
-func test_stones_are_capped_to_keep_the_draw_budget() -> void:
-	# Act : trois Citadelles d'un coup
-	for i in 3:
-		BrecheFx.erupt(_root, Vector3(i * 2.0, 0.0, 0.0), 8.3, 0.48, 1.0)
+func test_living_waves_are_capped() -> void:
+	# Act : vingt vagues d'un coup (plus que le plafond)
+	for i in 20:
+		BrecheFx.energy_wave(_root, Vector3(float(i), 0.0, 0.0), Vector3.FORWARD, 0.4, 3.0, 60.0, 1.0)
 	# Assert
-	var cap := int((GameData.get_domain("hero_breche")["vfx"]["aaa"] as Dictionary).get("max_stones", 90))
-	assert_int(_stones()).is_less_equal(cap)
+	assert_int(_meshes("ArrayMesh")).is_less_equal(int(_aaa()["wave"]["max_waves"]))
 
 
-func test_stones_sink_back_and_free_themselves() -> void:
+func test_wave_runs_away_from_the_camera() -> void:
+	# Arrange : caméra derrière elle (vers +Z), qui la regarde
+	var cam := Camera3D.new()
+	_root.add_child(cam)
+	cam.global_position = Vector3(0.0, 6.0, 8.0)
+	cam.look_at(Vector3.ZERO)
+	cam.make_current()
+	# Act : grande vague centrée sur elle (ultime)
+	BrecheFx.wave(_root, Vector3.ZERO, 8.3, 0.48, 1.0)
+	# Assert : chaque front part vers le fond de l'écran (−Z), jamais vers la caméra
+	var fronts := _wave_pivots()
+	for w in fronts:
+		assert_float((-w.global_basis.z).normalized().dot(Vector3.FORWARD)).is_greater(0.9)
+	assert_int(fronts.size()).is_greater_equal(1)
+
+
+func test_launched_rempart_carries_a_tube_trail_and_a_solid_front() -> void:
+	# Arrange
+	var wall := Node3D.new()
+	_root.add_child(wall)
 	# Act
-	var s := BrecheFx.shard(_root, Vector3.ZERO, Vector3.FORWARD, 1.0, 0.05)
-	# Assert : l'éclat a l'échelle voulue (hauteur 1 m), puis disparaît
-	assert_object(s).is_not_null()
-	assert_float(s.global_basis.y.length()).is_equal_approx(1.0, 0.01)
-	await get_tree().create_timer(0.7).timeout
-	assert_bool(is_instance_valid(s)).is_false()
+	BrecheFx.rempart_launch(wall, Vector3.FORWARD, false, false)
+	# Assert : traîne en tube et front de force en volume suivent le rempart
+	assert_object(wall.get_node_or_null("TraineRempart")).is_not_null()
+	var front := wall.get_node_or_null("FrontRempart") as MeshInstance3D
+	assert_object(front).is_not_null()
+	assert_bool(front.mesh is ArrayMesh).is_true()
 
 
-func test_rift_is_a_solid_spindle_not_a_camera_panel() -> void:
-	# Act
-	var r := BrecheFx.rift_aaa(_root, Vector3.ZERO, 2.0, 0.9, 0.2)
-	# Assert
-	assert_object(r).is_not_null()
-	assert_str(r.mesh.get_class()).is_equal("ArrayMesh")
-	var box := r.mesh.get_aabb()
-	assert_float(box.size.z).is_greater(0.2)
-	assert_float(box.size.x).is_greater(0.5)
+func test_combo_hit_sends_a_small_wave_forward_never_in_front_of_the_target() -> void:
+	# Act : touche simple d'un rempart parti vers −Z (la cible est à l'origine, le héros du côté +Z)
+	BrecheFx.rempart_hit(_root, Vector3.ZERO, Vector3.FORWARD, false)
+	# Assert : une petite vague part de la cible vers l'avant (−Z), rien vers le héros
+	var waves := _wave_pivots()
+	for w in waves:
+		assert_float((-w.global_basis.z).normalized().dot(Vector3.FORWARD)).is_greater(0.99)
+	assert_int(waves.size()).is_equal(1)
 
 
-func test_guard_raises_a_stone_wall_in_front_and_sinks_it() -> void:
-	var holder: Node3D = auto_free(Node3D.new())
+func test_guard_raises_an_energy_shield_that_turns_with_him() -> void:
+	# Arrange
+	var holder := Node3D.new()
 	_root.add_child(holder)
 	# Act
 	var wall := BrecheFx.guard(holder, Vector3.FORWARD)
-	await get_tree().create_timer(0.3).timeout
-	# Assert : un mur de dalles devant elle (−Z), plus de cylindre de lumière
-	var g: Dictionary = (GameData.get_domain("hero_breche")["vfx"]["aaa"] as Dictionary)["guard"]
-	assert_int(wall.get_child_count()).is_equal(int(g["slabs"]))
-	var front := Vector3.ZERO
-	for c in wall.get_children():
-		front += (c as Node3D).global_position
-	assert_float(front.z / float(wall.get_child_count())).is_less(-0.5)
-	assert_object(wall.mesh).is_null()
-	# Elle tourne : le mur suit
+	var shield := wall.get_node_or_null("Bouclier") as Node3D
+	# Assert : deux arcs pleins (l'ogive), qui suivent son regard
+	assert_object(shield).is_not_null()
+	assert_int(shield.get_child_count()).is_equal(2)
 	BrecheFx.face_guard(wall, Vector3.RIGHT)
-	assert_float((-wall.global_basis.z).dot(Vector3.RIGHT)).is_greater(0.99)
-	BrecheFx.close_guard(wall)
-	await get_tree().create_timer(0.4).timeout
-	assert_bool(is_instance_valid(wall)).is_false()
+	assert_float((-shield.global_basis.z).dot(Vector3.RIGHT)).is_greater(0.99)
 
 
-func test_launched_rampart_carries_a_tube_trail_and_an_energy_front() -> void:
-	var wall: Node3D = auto_free(Node3D.new())
-	_root.add_child(wall)
+func test_citadel_windup_spins_two_energy_arcs_around_him() -> void:
 	# Act
-	BrecheFx.rempart_launch(_root, wall, Vector3.ZERO, Vector3(0, 0, -5), 0.16, false)
-	# Assert : une traîne en tube accrochée au rempart, un croissant d'énergie en volume dans la scène
-	var trails := 0
-	for c in wall.get_children():
-		if c.get_script() == BrecheFx.FxTrail:
-			trails += 1
-	assert_int(trails).is_equal(1)
-	assert_int(_meshes("ArrayMesh").size()).is_greater_equal(1)
+	BrecheFx.citadel_windup(_root, Vector3.ZERO, 0.48, Vector3.FORWARD)
+	# Assert : un pivot portant deux arcs pleins, à hauteur de buste
+	var found := false
+	for c in _root.get_children():
+		if c is Node3D and c.get_child_count() == 2 and c.get_child(0) is MeshInstance3D and c.get_child(1) is MeshInstance3D:
+			found = true
+			assert_float((c as Node3D).global_position.y).is_greater(0.5)
+	assert_bool(found).is_true()
 
 
-func test_painted_style_restores_the_old_spikes() -> void:
-	_set_vfx("style", "peint")
+func test_peint_style_keeps_the_old_spikes_for_comparison() -> void:
+	# Arrange
+	_set_style("peint")
 	# Act
-	BrecheFx.wave(_root, Vector3.ZERO, 3.0, 0.2, 0.68)
-	# Assert
-	assert_int(_meshes("CylinderMesh").size()).is_greater(0)
-	assert_int(_stones()).is_equal(0)
+	BrecheFx.wave(_root, Vector3.ZERO, 2.8, 0.19, 0.3)
+	# Assert : les anciens pics (cylindres) reviennent, aucun front d'énergie
+	assert_bool(BrecheFx.aaa()).is_false()
+	assert_int(_meshes("CylinderMesh")).is_greater(0)
+	assert_int(_meshes("ArrayMesh")).is_equal(0)
+
+
+func test_convergence_wave_opens_away_from_him_and_wraps_the_target_group() -> void:
+	# Act : convergence à 3 m devant lui (héros à l'origine, impact vers −Z)
+	BrecheFx.wave(_root, Vector3(0.0, 0.0, -3.0), 2.8, 0.19, 0.3, Vector3.ZERO)
+	# Assert : le front part à l'opposé de lui (−Z) et s'ouvre sur presque tout le tour (la moitié proche passe devant
+	# les ennemis, sinon ils cachent la vague)
+	var fronts := _wave_pivots()
+	assert_int(fronts.size()).is_greater_equal(1)
+	assert_float((-fronts[0].global_basis.z).normalized().dot(Vector3.FORWARD)).is_greater(0.99)
+	var aabb := (fronts[0].get_child(0) as MeshInstance3D).mesh.get_aabb()
+	assert_float(aabb.end.z).is_greater(0.5)

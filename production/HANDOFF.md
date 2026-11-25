@@ -12,7 +12,7 @@
 
 ## Fait
 - 2026-11-25 matin (Claude, tâche planifiée, branche `claude/2026-11-24-attaques-breche`, PR #94) : **attaques AAA de
-  Brèche** (priorité de Juan David du 2026-11-24 ; Sévère était finie, Demain-9 commencé par Codex). Reprise de la
+  Brèche, version « pierre qui se soulève » — REMPLACÉE le 2026-11-25 par les vagues d'énergie (choix de Juan David), sons gardés** (priorité de Juan David du 2026-11-24 ; Sévère était finie, Demain-9 commencé par Codex). Reprise de la
   réservation du 2026-11-24 restée sans commit. Langage : la pierre qui se soulève et le vide violet de la Faille.
   Boîte à outils : `fx_meshes.gd > rock_shard` (éclat de basalte facetté), `rock_slab` (dalle), `rift_volume`
   (déchirure en fuseau plein), shaders `fx_faille_stone` (basalte mat, veines violettes qui refroidissent, chaleur par
@@ -62,6 +62,22 @@
   `radome_arena_match_test`. Captures : `production/qa/evidence/carte-radome-0*-2026-11-25.jpg`.
 - 2026-11-24 (Codex, PR #97) — Test du verrou de profil portable (`tests/unit/profile/profile_lock_and_config_test.gd`) : un processus enfant remplace l’hypothèse d’un PID 1 vivant, avec nettoyage en fin de test ; commits poussés, suite Godot 4.7.2 Windows : 1 986 cas, zéro échec, zéro erreur GdUnit4 ; la CI GitHub n’a pas démarré à cause de la facturation.
 - 2026-11-24 (Codex, PR #97) — Piqué de Demain-9 branché sur les éclats d’argent au rebond et à la réception (`hero_moves.gd`, `demain_fx.gd`), avec déformation de l’air au sol et variante qualité basse ; 140 tests ciblés verts, captures et audit dans `production/qa/evidence/demain-talon-plongeant-2026-11-24.jpg` et `production/audits/reprise-codex-2026-11-24.md` ; poursuivre le reste du kit après la coordination avec la PR #94.
+- 2026-11-24 matin (Claude, tâche planifiée, branche `claude/2026-11-24-attaques-breche`, PR #94) : **attaques AAA de
+  Brèche, langage NOBLE : ses remparts volants libèrent des vagues d'énergie.** Direction donnée par Juan David en
+  cours de session (« un kit plus noble », « un vrai protecteur » à la Galio, la Faille brute réservée à un futur héros ;
+  puis « j'aime pas les remparts [de pierre qui sortent du sol]… plutôt une vague d'énergie provoquée par ses remparts
+  volants »). `breche_fx.gd` (section « Briques AAA ») : `energy_wave` (front en arc PLEIN dressé à mi-hauteur qui
+  s'élargit, nouveau shader `fx_energy_wave`), `wave_burst` (vague + écho, toujours à l'opposé de la caméra du joueur
+  local), `swing_arc` (geste du lancer en volume + traîne + distorsion), `rempart_launch` (traîne en tube + front de
+  force sur le rempart qui vole), `rempart_hit` (éclat, étincelles, petite vague depuis la cible), `ram_start`
+  (Bélier), `_guard_shield` (bouclier en ogive), `line_wave` (Chute du rempart), `push_front` (Poussée),
+  `citadel_rise` (deux arcs qui tournent autour de lui pendant la préparation). Images rémanentes du dash coupées pour
+  Brèche en AAA ; éclat ivoire au lieu de violet à la préparation de l'ultime. Sons : 9 événements `breche_*` (24
+  fichiers), `tools/audio/build_breche_sfx.py` (synthèse), `heroes/breche.json > sfx` ; le son ne dépend pas du style.
+  Données `heroes/breche.json > vfx > style` ("aaa" / "peint") et `vfx > aaa`, `data_version` 55. GDD
+  `feedback-et-juice.md` § Brèche (R-A10 à R-A13). Tests `tests/unit/feedback/breche_aaa_fx_test.gd`. Une première
+  version en pierre de taille (dalles, merlons, tours) a été écartée par Juan David et retirée.
+  `production/lecons.md` condensé (détail des modèles 3D déplacé dans `production/lecons-modeles-3d.md`).
 - 2026-11-24 nuit (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-24-severe-sons-reels`) :
   **sons de Sévère refaits une 3e fois, en prises de son réelles uniquement.** Juan David a refusé la version « feu
   magique » (« on dirait des sons pour des jeux en pixels ») et demandé « des sfx de qualité, type réaliste, dark
@@ -1439,9 +1455,10 @@
 - **2026-11-24 (Claude) — PRIORITÉ de Juan David : attaques AAA de Sévère, Brèche, Demain-9** (mêmes consignes que le
   Fantassin, GDD `feedback-et-juice.md` § Attaques AAA), puis repasse à regard neuf sur les trois.
   **Sévère** : 1re tranche (PR #89) et 2e tranche (PR #91) livrées ; à valider par Juan David en jeu.
-  **Brèche** : livrée le 2026-11-25 (PR #94), à valider en jeu ; restes : flashs rose-blanc au combo et au Bélier,
-  éclats de premier plan à l'attaque sautée. **Ensuite Demain-9** (Codex a fait le Piqué, PR #97 : se coordonner),
-  puis la repasse à regard neuf sur les trois. Banque Oculus à ajouter si elle redevient accessible.
+  **Brèche** : livrée le 2026-11-24 (PR #94) en langage NOBLE — ses remparts volants libèrent des vagues d'énergie
+  (Juan David : « un vrai protecteur », Galio ; la Faille brute est réservée à un futur héros) ; à valider en jeu. **Suivant : Demain-9** (coups de pied vifs, éclats de temps,
+  échos), puis la repasse à regard neuf sur les trois. Banque Oculus : le dépôt `facebookincubator/meta-open-sound`
+  n'est pas autorisé pour la tâche planifiée (à ajouter dans une conversation claude.ai).
 - **2026-11-23 matin (Claude) — rappel de la PRIORITÉ de Juan David : jeu lisible et digne d'un AAA, aucun nouveau
   système.** Chantier 1 livré (PR #78) ; suite : finir le chantier 1 (barres de vie à taille fixe à l'écran), puis
   chantier 2 « code couleur » (barre de PV sans or, tache rouge au sol, texte rouge des cartes, flash des ennemis),

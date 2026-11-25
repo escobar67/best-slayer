@@ -300,37 +300,41 @@ Aucun métal, aucun cyan : rien ne doit rappeler le Fantassin.
 
 Réglages : `heroes/severe.json > vfx > style` et `vfx > aaa`, `sfx`.
 
-### Brèche (2026-11-25, Claude — à valider par Juan David)
+### Brèche (2026-11-24, Claude — direction donnée par Juan David en cours de session, à valider en jeu)
 
-Langage : **la pierre qui se soulève et le vide de la Faille**. Basalte sombre et mat aux veines violettes ; rampe
-d'énergie violet profond → violet de la Faille → lilas pâle (couleur de la Faille). Ni feu, ni acier bleu, ni
-courbes de flamme : des formes verticales, facettées et massives, rien ne doit rappeler le Fantassin ni Sévère.
+Juan David : « j'aimerais bien que Brèche ait un kit plus noble et réserve tout l'aspect vraiment très Faille à un
+futur personnage », « il me fait vraiment penser à Galio dans LoL : une sorte de rempart pour un royaume, un vrai
+protecteur », puis, devant une première version en pierre de taille (dalles, merlons, tours) : « j'aime pas les
+remparts en vrai… voyons plutôt une vague d'énergie provoquée par ses remparts volants à lui ». Langage : **ses
+remparts volants libèrent des vagues d'énergie**. Rampe : frange améthyste sombre → lumière ivoire (#EDE3CF) → blanc
+chaud. Le violet ne reste qu'en frange et en reflets de gemme ; pas d'or (récompenses), pas de bleu clair (trop proche
+du cyan du Fantassin). Les déchirures noires et les cristaux de la Faille sont réservés au futur héros de la Faille ;
+la pierre qui sort du sol est écartée.
 
-- **R-B1. La pierre en volume.** Les pics en cône du 2026-11-22 deviennent des éclats de basalte facettés
-  (`fx_meshes.gd > rock_shard`, shader `fx_faille_stone`) qui surgissent du sol avec un léger dépassement, brûlent
-  de leurs veines puis refroidissent et s'enfoncent ; des dalles du sol (`rock_slab`) basculent autour des impacts.
-  Un seul matériau partagé, chaleur par instance (regroupement des appels de dessin) ; au plus `max_stones` blocs
-  vivants (moitié en qualité d'effets basse).
-- **R-B2. Fissures rayonnantes, jamais d'anneau.** Les ondes (convergence des remparts, attaque en dash, chute du
-  rempart, Citadelle) fendent le sol en 5 à 8 fissures qui partent du centre ; les éclats y jaillissent du centre
-  vers le bord. Les anciennes couronnes concentriques de pics relisaient comme un cercle au sol.
-- **R-B3. Déchirure en volume.** La fente de la Faille est un fuseau plein au cœur de vide et aux lèvres violettes
-  (`rift_volume`, shader `fx_faille_void`), à peine brisé : un zigzag marqué relit comme un éclair (refus du
-  2026-11-22).
-- **R-B4. Pièces du kit.** Coup du combo : un coup de poing d'énergie (croissant plein, court, près d'elle) au
-  départ du rempart, pour que le geste se lise même quand le rempart frappe derrière un groupe. Rempart lancé :
-  traîne de vide en tube et front d'énergie debout qui le précède. Touche : éclat en étoile, étincelles, débris et
-  un éperon de basalte **à côté** de la cible (jamais devant). Convergence : entrechoc (éclat, gerbe) puis éruption.
-  Coup chargé relâché : mur d'énergie debout qui part sur toute la portée et trois fissures en éventail. Garde : un
-  mur de six dalles qui sort du sol devant elle et tourne avec elle (le cylindre de lumière « hologramme » est
-  retiré en AAA) ; parade parfaite : éclat, onde de choc, déchirure. Bélier : traîne en tube, front d'énergie
-  devant elle, dalle arrachée au départ ; les images rémanentes communes sont coupées pour elle. Bond du bélier :
-  la dalle cède sous son appui. Citadelle : six piliers de basalte se dressent dans l'arc opposé à la caméra (aucun
-  ne passe entre la caméra et elle), puis éruption jusqu'au bord de la vague avec une large onde de choc.
-- **R-B5. Sons.** Pierre, acier lourd résonant et vide de la Faille, uniquement en prises de son réelles
-  (BigSoundBank, CC0), montées par `tools/audio/build_breche_sfx.py` ; branchés par `heroes/breche.json > sfx`
-  (`swing`, `finisher`, `impact`, `thrust`, `plunge`, `parry`, `dash`, `ult_windup`, `ult_release`). La touche d'un
-  rempart n'avait aucun son : elle en a un.
+- **R-A10. Vague d'énergie en volume.** Un front en arc PLEIN (`fx_meshes.gd > crescent_volume`, shader
+  `fx_energy_wave` : front lumineux, corps qui se défait en filets, bouts fondus), **dressé à mi-hauteur** (0,55 m),
+  qui s'élargit depuis le point d'impact et se défait ; un second front plus fin le suit en écho. Jamais posé au sol
+  (ce n'est pas un anneau de télégraphe). Plafond `wave > max_waves` (moitié en qualité d'effets basse).
+- **R-A11. Jamais vers la caméra.** Une vague centrée sur le héros part dans un éventail de ±100° tourné à l'opposé de
+  la caméra du joueur local : elle ne passe jamais entre la caméra et le héros. Les dégâts, eux, restent sur tout le
+  disque (présentation seulement).
+- **R-A12. Pièces du kit.** Lancer (combo) : croissant de lumière en volume qui balaie du flanc vers l'avant, à hauteur
+  de buste, avec traîne et distorsion ; finisher : les deux bras. Rempart qui vole : traîne de lumière en tube + front
+  de force en volume. Touche du combo : éclat, étincelles ivoire, éclats de pierre, reflets améthyste, et une petite
+  vague qui part de la cible vers l'avant (rien entre elle et le héros). Convergence du finisher, attaque en dash,
+  Bond du bélier : vague depuis le point d'impact. Chute du rempart : vague sur le cercle + vague étroite qui court en
+  ligne devant lui. Poussée : front de force qui part jusqu'à la portée + vague dans l'éventail du coup. Garde :
+  bouclier d'énergie en ogive (deux arcs pleins, la forme de ses remparts joints) devant un voile ivoire discret.
+  Citadelle : pendant la préparation, deux arcs d'énergie tournent autour de lui en se resserrant (éclat ivoire, plus
+  de teinte violette sur son corps) ; au déclenchement, la grande vague déferle à 8 m. Bélier (dash) : front de
+  lumière devant le buste, traîne sur le corps ; les images rémanentes communes sont coupées (ses grands remparts
+  couvraient le bas de l'écran).
+- **R-A13. Sons (2026-11-25).** Prises de son réelles uniquement (BigSoundBank, CC0 ; règle R-A9), montées par
+  `tools/audio/build_breche_sfx.py` : souffle lourd d'une masse lancée, acier lourd qui résonne, pierre qui se fend,
+  grondement ; contrôle au spectre par `check_attack_sfx.py`. Branchés par `heroes/breche.json > sfx` (`swing`,
+  `finisher`, `impact`, `thrust`, `plunge`, `quake`, `parry`, `guard`, `skill_throw`, `dash`, `ult_windup`,
+  `ult_release`) ; la touche d'un rempart a un son. Le son ne dépend pas de `vfx > style`. Une version « pierre qui se
+  soulève » (2026-11-25, tâche planifiée) a été écartée par Juan David au profit des vagues ; ses sons sont gardés.
 
 Réglages : `heroes/breche.json > vfx > style` et `vfx > aaa`, `sfx`.
 
