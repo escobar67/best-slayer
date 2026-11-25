@@ -323,9 +323,10 @@
     }
   },
 	"entrance": {
-		"_doc": "Arrivée sur l'arène, mort, réapparition et relève (refonte squelettique 2026-11-25 : src/gameplay/player/hero_entrance.gd, hero_sequence.gd, entrance_rules.gd) : présentation seule, le corps n'est jamais mis à l'échelle. poses = poses nommées ({clip, at} image d'un clip ; {proc} pose fabriquée ; {base, ops} retouchée : hips/turn/limb/aim, repère du corps x droite y haut z devant, m et degrés). <phase>.keys = poses clés du squelette (t en s ; pose, ou clip joué de from à to ; ease linear|in|out|inout|snap ; blend en s). offset = décalage du corps (up, back en m) pendant une chute, une émergence ou une glissade seulement. walls = remparts de Brèche (spread 0 repliés à 1 déployés, drop 1 = au sol). arrival.lock_s = durée sans commandes (s, < prep_time). from + time_scale + offset_factor = reprend une autre phase en plus court. cancel_from = fraction après laquelle bouger rend la main (réapparition, relève). blend_in = fondu d'entrée (s). fx = effets à l'instant at (0 à 1). color = teinte des effets.",
+		"_doc": "Arrivée sur l'arène, mort, réapparition et relève (refonte squelettique 2026-11-25 : src/gameplay/player/hero_entrance.gd, hero_sequence.gd, entrance_rules.gd) : présentation seule, le corps n'est jamais mis à l'échelle. poses = poses nommées ({clip, at} image d'un clip ; {proc} pose fabriquée ; {base, ops} retouchée : hips/turn/limb/aim, repère du corps x droite y haut z devant, m et degrés). <phase>.keys = poses clés du squelette (t en s ; pose, ou clip joué de from à to ; ease linear|in|out|inout|snap ; blend en s). offset = décalage du corps (up, back en m) pendant une chute, une émergence ou une glissade seulement. walls = remparts de Brèche (spread 0 repliés à 1 déployés, drop 1 = au sol). arrival.lock_s = durée sans commandes (s, < prep_time). from + time_scale + offset_factor = reprend une autre phase en plus court. cancel_from = fraction après laquelle bouger rend la main (arrivée, réapparition, relève). wait_loading_max_s = attente max (s) de l'arrivée tant que l'écran de chargement couvre l'arène. blend_in = fondu d'entrée (s). fx = effets à l'instant at (0 à 1). color = teinte des effets.",
 		"style": "rift",
 		"color": "#a45cff",
+		"wait_loading_max_s": 2.0,
 		"poses": {
 			"idle": {"clip": "Idle_Shield_Loop", "at": 0.0},
 			"crouch": {"base": {"clip": "Idle_Shield_Loop", "at": 0.0}, "ops": [{"op": "hips", "up": -0.5, "forward": -0.05}, {"op": "limb", "root": "LeftUpLeg", "mid": "LeftLeg", "end": "LeftFoot", "target": [-0.2, 0.08, 0.12], "pole": [-0.2, 0.3, 1]}, {"op": "limb", "root": "RightUpLeg", "mid": "RightLeg", "end": "RightFoot", "target": [0.2, 0.08, -0.1], "pole": [0.2, 0.3, 1]}, {"op": "turn", "bone": "Spine", "axis": "pitch", "deg": 22}, {"op": "turn", "bone": "Spine2", "axis": "pitch", "deg": 12}, {"op": "turn", "bone": "Head", "axis": "pitch", "deg": 10}, {"op": "limb", "root": "LeftArm", "mid": "LeftForeArm", "end": "LeftHand", "from": "Spine2", "target": [0.12, 0.05, 0.32], "pole": [-1, -0.6, 0]}, {"op": "limb", "root": "RightArm", "mid": "RightForeArm", "end": "RightHand", "from": "Spine2", "target": [-0.12, 0.12, 0.3], "pole": [1, -0.6, 0]}]},
@@ -355,7 +356,8 @@
 			"fx": [
 				{"at": 0.0, "kind": "rift"},
 				{"at": 0.5, "kind": "rift"}
-			]
+			],
+			"cancel_from": 0.6
 		},
 		"death": {
 			"blend_in": 0.1,

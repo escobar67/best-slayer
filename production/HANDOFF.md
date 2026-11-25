@@ -19,7 +19,8 @@
   inverse via `pose_builder.gd`, clips rejoués à l'envers, bassin sur place) en clips `seq/<phase>` du lecteur du héros ;
   `hero_entrance.gd` les joue, suspend `HeroAnimator` / `RosterAnimator` (coups sans effet sur la relève), décale le corps
   seulement pendant une chute / émergence / glissade (`offset`), place les remparts de Brèche (`walls`), coupe la
-  silhouette à travers le sol pendant l'émergence ; bouger après `cancel_from` rend la main. `entrance_rules.gd` = lecture
+  silhouette à travers le sol pendant l'émergence, retient l'arrivée sur sa première pose tant que l'écran de chargement
+  (#107) couvre l'arène (mesuré : 1,1 s, la chute se jouait derrière) ; bouger après `cancel_from` rend la main. `entrance_rules.gd` = lecture
   des données et courbes (pur). Fantassin : chute lame pointée, genou à terre lame plantée, relevé ; mort Mixamo ; relève
   en se redressant sur sa lame. Sévère : descente bras ouverts, robe qui flotte, pose ; mort fabriquée (sursaut, genoux qui
   lâchent, bascule sur le côté) ; relève par les braises. Brèche : émerge de la Faille dans la coquille de ses remparts qui

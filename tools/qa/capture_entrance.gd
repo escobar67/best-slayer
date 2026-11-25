@@ -105,7 +105,14 @@ func _real_match() -> void:
 	_player = get_first_node_in_group("player") as CharacterBody3D
 	var ent: Node = _player.get_node("HeroEntrance")
 	var total := float(ent.call("length_of", "arrival"))
-	print("PARTIE intro=", root.get_node("MatchSettings").get("intro"), " playing=", ent.call("is_playing"), " length=", total)
+	# L'arrivée attend que l'écran de chargement s'efface (HeroEntrance._waiting) : les images partent de là
+	var held := 0
+	while bool(ent.get("_waiting")):
+		await process_frame
+		frames += 1
+		held += 1
+	print("PARTIE intro=", root.get_node("MatchSettings").get("intro"), " playing=", ent.call("is_playing"), " length=", total,
+		" attente écran de chargement=%.2f s" % (float(held) / 60.0))
 	var start := frames
 	for i in _count:
 		var target: float = (total + 0.25) * float(i) / float(_count - 1)

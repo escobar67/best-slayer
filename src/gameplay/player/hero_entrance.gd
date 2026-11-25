@@ -8,7 +8,7 @@ extends Node
 ## héros ; le verrou des commandes pendant l'arrivée est posé par `Player.begin_entrance`.
 ##
 ## Pendant une séquence, l'animateur du héros (`HeroAnimator` ou `RosterAnimator`) est suspendu : les coups reçus ne
-## l'interrompent pas (décision de Juan David pour la relève). Réapparition et relève rendent la main à la
+## l'interrompent pas (décision de Juan David pour la relève). Arrivée, réapparition et relève rendent la main à la
 ## locomotion dès que le joueur bouge après `cancel_from` (fraction). Après la mort, le corps reste dans la dernière
 ## pose du clip jusqu'à la réapparition.
 ##
@@ -22,6 +22,7 @@ const Rules := preload("res://src/gameplay/player/entrance_rules.gd")
 const HeroSequence := preload("res://src/gameplay/player/hero_sequence.gd")
 const Fx := preload("res://src/core/fx.gd")
 const PlayerOutline := preload("res://src/core/player_outline.gd")
+const LoadingScreen := preload("res://src/ui/loading_screen.gd")
 
 var hero: CharacterBody3D
 var body: Node3D
@@ -38,6 +39,10 @@ var _installed := {}
 ## Silhouette vue à travers le décor coupée pendant que le corps est sous le sol (émergence de Brèche) : sinon le
 ## sol laisse voir un fantôme du héros. Valeurs d'origine gardées ici.
 var _xray_saved := {}
+## Arrivée retenue sur sa première pose tant que l'écran de chargement couvre l'arène (au plus
+## `entrance > wait_loading_max_s`) : sinon la chute se jouait derrière l'écran qui s'efface.
+var _waiting := false
+var _waited := 0.0
 
 
 ## Branche le nœud sur le héros et son corps visuel. Sans bloc `entrance` dans les données, il reste inactif.
@@ -103,9 +108,19 @@ func play(phase: String) -> bool:
 		# Sans fondu, la première pose s'applique tout de suite : sinon une image montrait encore le corps couché
 		# en haut de la chute de réapparition
 		anim_player.seek(0.0, true)
+	_waiting = phase == "arrival" and _loading_screen_up()
+	_waited = 0.0
+	if _waiting:
+		anim_player.speed_scale = 0.0
 	set_process(true)
 	_apply()
 	return true
+
+
+## Vrai tant que l'écran de chargement est posé et ne s'efface pas encore.
+static func _loading_screen_up() -> bool:
+	var screen: Node = LoadingScreen.current
+	return screen != null and is_instance_valid(screen) and not bool(screen.get("_closing"))
 
 
 ## Fixe le temps de la séquence en cours à `t` s (captures image par image, `tools/qa/capture_entrance.gd`).
@@ -140,9 +155,15 @@ func _process(delta: float) -> void:
 	if _phase == "":
 		set_process(false)
 		return
+	if _waiting:
+		_waited += delta
+		if _loading_screen_up() and _waited < float(_cfg.get("wait_loading_max_s", 2.0)):
+			return
+		_waiting = false
+		(_animator.call("anim_player") as AnimationPlayer).speed_scale = 1.0
 	_time += delta
 	_apply()
-	if _phase in ["respawn", "revive"] and _time >= _length * float(_block.get("cancel_from", 0.5)) and _player_moving():
+	if _block.has("cancel_from") and _time >= _length * float(_block["cancel_from"]) and _player_moving():
 		_finish()
 		return
 	if _time >= _length:
@@ -242,6 +263,9 @@ func _finish() -> void:
 	var was := _phase
 	_phase = ""
 	set_process(false)
+	if _waiting and _animator != null:
+		(_animator.call("anim_player") as AnimationPlayer).speed_scale = 1.0
+	_waiting = false
 	_time = _length
 	if was == "death":
 		# Corps à terre dans la dernière pose du clip : l'animateur reste suspendu jusqu'à la réapparition
