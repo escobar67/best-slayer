@@ -183,8 +183,13 @@ func _run() -> void:
 				await _frames(10)
 		"pieces":
 			# Diagnostic (2026-11-24) : chaque pièce AAA du héros jouée seule, à découvert, à 3 m devant lui (Sévère)
-			var fx: GDScript = load("res://src/vfx/severe_fx.gd")
 			var at := _player.global_position + right * 2.5 + fwd * 1.5
+			if _hero == "breche":
+				await _pieces_breche(arena, at, fwd, right)
+				print("LAB ", _n, " images")
+				quit()
+				return
+			var fx: GDScript = load("res://src/vfx/severe_fx.gd")
 			fx.call("split_burst", arena, at + Vector3.UP * 1.05, right)
 			await _burst(4, 2)
 			fx.call("comet", arena, null, at + Vector3.UP * 1.0 - right * 1.5, right, 3.0)
@@ -203,3 +208,28 @@ func _run() -> void:
 			await _shot()
 	print("LAB ", _n, " images")
 	quit()
+
+
+## Pièces AAA de Brèche jouées seules, à découvert (2026-11-25) : éruption, touche, coup de poing d'énergie, poussée,
+## fissure, Citadelle, garde.
+func _pieces_breche(arena: Node, at: Vector3, fwd: Vector3, right: Vector3) -> void:
+	var fx: GDScript = load("res://src/vfx/breche_fx.gd")
+	fx.call("erupt", arena, at, 2.8, 0.19, 0.6)
+	await _burst(4, 3)
+	await _frames(20)
+	fx.call("_swing_aaa", arena, _player.global_position + fwd * 1.5, fwd, false)
+	fx.call("rempart_hit", arena, at, right, true)
+	await _burst(3, 2)
+	await _frames(15)
+	fx.call("_push_aaa", arena, _player.global_position, fwd, 5.0, 55.0)
+	await _burst(4, 2)
+	await _frames(25)
+	fx.call("citadel_windup", arena, at, 0.5)
+	await _burst(3, 4)
+	fx.call("erupt", arena, at, 6.0, 0.48, 1.0)
+	await _burst(4, 3)
+	await _frames(25)
+	var wall: Node = fx.call("guard", _player, fwd)
+	await _burst(2, 4)
+	fx.call("guard_hit", wall, true)
+	await _burst(2, 2)

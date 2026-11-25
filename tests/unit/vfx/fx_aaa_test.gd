@@ -74,7 +74,7 @@ func test_burst_outside_the_tree_or_empty_is_refused() -> void:
 
 func test_every_hero_attack_sound_points_to_a_known_event() -> void:
 	var events: Dictionary = GameData.get_domain("audio").get("events", {})
-	for domain in ["hero_fantassin", "hero_severe"]:
+	for domain in ["hero_fantassin", "hero_severe", "hero_breche"]:
 		var sfx: Dictionary = GameData.get_domain(domain).get("sfx", {})
 		assert_bool(sfx.is_empty()).override_failure_message(domain).is_false()
 		for key: String in sfx:
@@ -86,7 +86,7 @@ func test_every_hero_attack_sound_points_to_a_known_event() -> void:
 func test_frequent_attack_sounds_have_several_variants() -> void:
 	var events: Dictionary = GameData.get_domain("audio").get("events", {})
 	for id: String in ["fantassin_swing", "fantassin_impact", "fantassin_finisher", "crit", "severe_swing", "severe_impact",
-			"severe_finisher"]:
+			"severe_finisher", "breche_swing", "breche_impact", "breche_finisher"]:
 		assert_int((events[id]["files"] as Array).size()).is_greater_equal(3)
 
 
@@ -192,3 +192,36 @@ func test_dash_burst_draws_its_lance_in_aaa_style() -> void:
 	if pool != null:
 		pool.queue_free()
 
+
+
+func test_rock_shard_is_a_faceted_solid_seen_from_every_side() -> void:
+	# Arrange / Act : éclat de basalte de Brèche (2026-11-25)
+	var box := FxMeshes.rock_shard(1.2, 0.3, 6, 2).get_aabb()
+	# Assert : base enterrée sous le sol, pointe à la hauteur voulue, épaisseur sur les deux axes horizontaux
+	assert_float(box.position.y).is_less(0.0)
+	assert_float(box.end.y).is_equal_approx(1.2, 0.01)
+	assert_float(box.size.x).is_greater(0.3)
+	assert_float(box.size.z).is_greater(0.3)
+
+
+func test_rock_shard_faces_point_outwards() -> void:
+	# Les normales de face sortent du bloc (sinon la face arrière seule serait éclairée, ou masquée)
+	var m := FxMeshes.rock_shard(1.0, 0.3, 6, 1)
+	var arr := m.surface_get_arrays(0)
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var center := m.get_aabb().get_center()
+	var outward := 0
+	for i in verts.size():
+		if normals[i].dot(verts[i] - center) > 0.0:
+			outward += 1
+	assert_float(float(outward) / float(verts.size())).is_greater(0.9)
+
+
+func test_rock_slab_and_rift_volume_keep_their_thickness() -> void:
+	var slab := FxMeshes.rock_slab(1.0, 0.2, 1).get_aabb()
+	assert_float(slab.size.y).is_between(0.18, 0.3)
+	assert_float(slab.size.x).is_greater(0.7)
+	var rift := FxMeshes.rift_volume(2.0, 0.8, 3).get_aabb()
+	assert_float(rift.end.y).is_equal_approx(2.0, 0.01)
+	assert_float(rift.size.z).is_greater(0.2)

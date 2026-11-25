@@ -361,7 +361,8 @@
 			"bus": "Effets",
 			"priority": 2,
 			"files": [
-				"breche_garde_1.wav"
+				"breche_garde_1.wav",
+				"breche_garde_2.wav"
 			]
 		},
 		"breche_lance": {
@@ -369,7 +370,8 @@
 			"bus": "Effets",
 			"priority": 2,
 			"files": [
-				"breche_lance_1.wav"
+				"breche_lance_1.wav",
+				"breche_lance_2.wav"
 			]
 		},
 		"breche_coup": {
@@ -380,6 +382,98 @@
 				"breche_coup_1.wav",
 				"breche_coup_2.wav",
 				"breche_coup_3.wav"
+			]
+		},
+		"breche_swing": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"breche_swing_1.wav",
+				"breche_swing_2.wav",
+				"breche_swing_3.wav",
+				"breche_swing_4.wav"
+			]
+		},
+		"breche_impact": {
+			"volume_db": -3.5,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"breche_impact_1.wav",
+				"breche_impact_2.wav",
+				"breche_impact_3.wav",
+				"breche_impact_4.wav"
+			]
+		},
+		"breche_finisher": {
+			"volume_db": -2.5,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"breche_finisher_1.wav",
+				"breche_finisher_2.wav",
+				"breche_finisher_3.wav"
+			]
+		},
+		"breche_thrust": {
+			"volume_db": -3.5,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"breche_thrust_1.wav",
+				"breche_thrust_2.wav"
+			]
+		},
+		"breche_charge": {
+			"volume_db": -9.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"breche_charge_1.wav"
+			]
+		},
+		"breche_parade": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"breche_parade_1.wav",
+				"breche_parade_2.wav"
+			]
+		},
+		"breche_dash": {
+			"volume_db": -6.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"breche_dash_1.wav",
+				"breche_dash_2.wav"
+			]
+		},
+		"breche_plunge": {
+			"volume_db": -2.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"breche_plunge_1.wav",
+				"breche_plunge_2.wav"
+			]
+		},
+		"breche_ult_windup": {
+			"volume_db": -7.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"breche_ult_windup_1.wav"
+			]
+		},
+		"breche_ult_release": {
+			"volume_db": -1.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"breche_ult_release_1.wav"
 			]
 		},
 		"severe_charge": {

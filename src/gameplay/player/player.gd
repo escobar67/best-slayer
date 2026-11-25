@@ -315,7 +315,9 @@ func _ready() -> void:
 			_roster_kit.setup_crescents(visual)
 		$DashTrail.set_model(visual, Roster.COLORS[hero_id])
 		# Sévère en rendu AAA : sa glissade et sa comète de feu remplacent les images rémanentes communes
-		$DashTrail.set("active", not (hero_id == "severe" and SevereFx.enabled(self) and SevereFx.aaa()))
+		# Brèche en rendu AAA (2026-11-25) : sa traîne de vide et son front d'énergie font de même
+		$DashTrail.set("active", not ((hero_id == "severe" and SevereFx.enabled(self) and SevereFx.aaa())
+			or (hero_id == "breche" and BrecheFx.enabled(self) and BrecheFx.aaa())))
 		var roster_animator := RosterAnimator.new()
 		add_child(roster_animator)
 		roster_animator.setup(self, visual, _roster_kit)
@@ -849,8 +851,7 @@ func _start_dash(input_dir: Vector3) -> void:
 	elif hero_id == "demain_9" and DemainFx.enabled(self):
 		DemainFx.dash(get_parent(), self, global_position, _dash_direction)
 	elif hero_id == "breche" and BrecheFx.enabled(self):
-		BrecheFx.rift(get_parent(), global_position, 2.0, 0.9, 0.35)
-		BrecheFx.float_chips(get_parent(), global_position, 5, 0.6, 0.6)
+		BrecheFx.dash_start(get_parent(), self, global_position, _dash_direction)
 	elif hero_id != "fantassin":
 		Fx.ring(get_parent(), global_position, 1.4 if hero_id == "breche" else 0.65, Color(Roster.COLORS[hero_id], 0.8))
 		ImpactSparks.spawn(get_parent(), global_position + Vector3(0.0, 0.4, 0.0), -_dash_direction, Roster.COLORS[hero_id], 7, 6.0, 0.3)
@@ -1635,7 +1636,7 @@ func practice_guard_impact() -> bool:
 	if not hub_mode or hero_id != "breche" or _roster_kit.guard_left <= 0.0:
 		return false
 	_roster_kit.store_impact(8.0)
-	Audio.play("shield_block", global_position)
+	Audio.play(_attack_sfx("parry", "shield_block"), global_position)
 	return true
 
 
@@ -1697,7 +1698,7 @@ func on_damage(final: int, packet: RefCounted) -> void:
 		_try_bulwark_pulse()
 	if _roster_kit and _roster_kit.guard_left > 0.0:
 		_roster_kit.store_impact(dmg, soft)
-		Audio.play("shield_block", global_position)
+		Audio.play(_attack_sfx("parry", "shield_block"), global_position)
 		if health <= 0.0:
 			_die()
 		return
@@ -2825,7 +2826,8 @@ func _release_ultimate() -> void:
 			SevereFx.crown_release(get_parent(), global_position, Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y),
 				float(u.get("half_angle_deg", 33.0)))
 		elif hero_id == "breche" and BrecheFx.enabled(self):
-			pass   # l'onde de la Citadelle porte déjà tout l'effet (pics, déchirures, éclats)
+			# L'onde de la Citadelle porte l'éruption ; en AAA, éclat et onde de choc au déclenchement
+			BrecheFx.citadel_release(get_parent(), global_position, float(u.get("distance", 8.0)))
 		elif hero_id == "demain_9" and DemainFx.enabled(self):
 			DemainFx.time_shards(get_parent(), global_position + Vector3.UP * 1.0, 16, 5.0, 0.4)
 		else:
