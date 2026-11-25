@@ -6,6 +6,9 @@ var mode := "complete"
 ## 0 = graine aléatoire
 var seed := 0
 var hero := "fantassin"
+## Carte de la partie (arena_maps.json) : « cour » (Cour des Astres, nuit) ou « radome » (Radôme 12, jour). Choisie
+## sur l'écran de lancement ; la scène chargée la déclare (métadonnée `map_id`). Coop en ligne : carte par défaut.
+var map := "cour"
 ## Niveau de difficulté (arena_waves.json → difficulties) : "normal", "difficile" ou "cauchemar".
 var difficulty := "normal"
 ## Partie suspendue à reprendre (rempli par le menu principal)

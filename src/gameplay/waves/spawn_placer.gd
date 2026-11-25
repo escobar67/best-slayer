@@ -22,14 +22,24 @@ static func nearest(p: Vector3, points: Array) -> float:
 	return best
 
 
-## Dans le carré de l'arène (`arena_half_size`).
+## Dans l'arène : le carré `arena_half_size`, ou le disque `arena_radius` (> 0) d'une arène ronde comme le Radôme 12
+## (réglage de la carte, `arena_maps.json`). Exemple : `in_arena(Vector3(25, 0, 25), {"arena_radius": 28.5})` → false.
 static func in_arena(p: Vector3, cfg: Dictionary) -> bool:
+	var r := float(cfg.get("arena_radius", 0.0))
+	if r > 0.0:
+		return Vector2(p.x, p.z).length() <= r
 	var h := float(cfg.get("arena_half_size", 27.0))
 	return absf(p.x) <= h and absf(p.z) <= h
 
 
-## Ramène un point dans l'arène.
+## Ramène un point dans l'arène (carré, ou disque d'une arène ronde, vers le centre).
 static func clamp_to_arena(p: Vector3, cfg: Dictionary) -> Vector3:
+	var r := float(cfg.get("arena_radius", 0.0))
+	if r > 0.0:
+		var flat := Vector2(p.x, p.z)
+		if flat.length() > r:
+			flat = flat.normalized() * r
+		return Vector3(flat.x, p.y, flat.y)
 	var h := float(cfg.get("arena_half_size", 27.0))
 	return Vector3(clampf(p.x, -h, h), p.y, clampf(p.z, -h, h))
 

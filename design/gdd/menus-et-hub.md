@@ -73,6 +73,9 @@ pousse la porte de l'arène. Pas de menus empilés : on se promène.
    quand on est à moins de 2 m (bulle « [E] Porte de l'Arène »).
 3. **Porte de l'Arène** : choix du mode (MVP : Arène – Solo ; Coop et PVP grisés avec « Bientôt »), champ **graine**
    facultatif (vide = aléatoire ; on peut coller une graine partagée), bouton **Lancer**. Mémorise le dernier choix.
+   **Carte** (2026-11-25, écran « Nouvelle partie » du menu) : Cour des Astres (nuit) ou Radôme 12 (jour)
+   (`assets/data/arena_maps.json`) ; la carte retenue vaut aussi pour un lancement depuis le hub, et une partie
+   suspendue reprend sur sa carte. Coop en ligne : carte par défaut (la Cour) tant que le Radôme n'y est pas proposé.
 4. **Vestiaire** : liste des héros (débloqués / verrouillés avec la condition), fiche du héros (rôle, barres de stats
    relatives, les 4 pièces du kit en une phrase chacune), cosmétiques (VS). Le héros choisi devient le héros du hub.
 5. **Tableau des records** : stats globales et par héros, meilleurs temps, historique des 20 dernières parties (graine

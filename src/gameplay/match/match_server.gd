@@ -691,7 +691,11 @@ func safe_point() -> Vector3:
 	var index := 0
 	for x in [-h, -h / 2.0, 0.0, h / 2.0, h]:
 		for z in [-h, -h / 2.0, 0.0, h / 2.0, h]:
-			candidates.append({"index": index, "pos": Vector3(x, 0.1, z)})
+			var pos := Vector3(x, 0.1, z)
+			# Arène ronde (Radôme 12) : les coins du carré sortent du muret
+			if float(cfg.get("arena_radius", 0.0)) > 0.0 and Vector2(x, z).length() > float(cfg["arena_radius"]) - 3.0:
+				continue
+			candidates.append({"index": index, "pos": pos})
 			index += 1
 	var enemies: Array = []
 	for e in get_tree().get_nodes_in_group("enemy"):

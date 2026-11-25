@@ -13,6 +13,7 @@ const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
 const WaveSchedule := preload("res://src/gameplay/waves/wave_schedule.gd")
 const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
+const MapCatalog := preload("res://src/core/map_catalog.gd")
 const BossRules := preload("res://src/gameplay/bosses/boss_rules.gd")
 const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
 const EnemyShapes := preload("res://src/gameplay/enemies/enemy_shapes.gd")
@@ -127,6 +128,9 @@ func _ready() -> void:
 	if resume_data.has("difficulty"):
 		MatchSettings.difficulty = str(resume_data["difficulty"])   # reprise : la difficulté de la partie suspendue
 	cfg = DifficultyRules.apply(GameData.get_domain("arena_waves"), str(MatchSettings.difficulty))
+	# Carte de la partie (arena_maps.json) : la scène la déclare (métadonnée `map_id` de sa racine, « cour » sinon) ;
+	# ses réglages d'arène (arène ronde du Radôme 12…) passent par-dessus ceux des vagues
+	cfg = MapCatalog.arena_cfg(cfg, GameData.get_domain("arena_maps"), map_id())
 	enemy_cfg = GameData.get_domain("enemies")
 	mode = str(MatchSettings.mode) if MatchSettings.mode != "" else str(cfg.get("default_mode", "complete"))
 	mode_cfg = (cfg.get("modes", {}) as Dictionary).get(mode, {})
@@ -944,7 +948,7 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1
 	boss.set("xp_scale", xp_scale)
 	boss.set("health_multiplier", hp_mult)
 	boss.set("damage_scale", dmg_mult)
-	boss.set("arena_edge", float(cfg.get("arena_half_size", 27.0)) + 3.0)
+	boss.set("arena_edge", boss_arena_edge())
 	var pos := _pick_spawn_position(_boss_is_final)
 	boss.position = pos + Vector3(0.0, 0.3, 0.0)
 	add_child(boss)
@@ -1017,12 +1021,25 @@ func can_suspend() -> bool:
 		and not server.respawn_pending() and not server.offer_open and server.heroes().size() == 1 and server.is_solo()
 
 
+## Carte de la partie : métadonnée `map_id` de la racine de la scène (« radome » pour `radome_arena.tscn`), « cour »
+## par défaut (arena.tscn, scènes de test).
+func map_id() -> String:
+	var root := get_parent()
+	return str(root.get_meta(&"map_id", "cour")) if root != null else "cour"
+
+
+## Bord de l'arène pour les boss qui raisonnent en carré : `boss_arena_edge` de la carte (carré inscrit dans une arène
+## ronde), sinon le demi-côté + 3 m (Cour).
+func boss_arena_edge() -> float:
+	return float(cfg.get("boss_arena_edge", float(cfg.get("arena_half_size", 27.0)) + 3.0))
+
+
 func suspend() -> bool:
 	if not can_suspend():
 		return false
 	var data := {
 		"data_version": GameData.data_version, "content_hash": GameData.content_hash,
-		"seed": Rng.master_seed(), "mode": mode, "hero": str(_player.get("hero_id")),
+		"seed": Rng.master_seed(), "mode": mode, "hero": str(_player.get("hero_id")), "map": map_id(),
 		"difficulty": str(cfg.get("difficulty", "normal")),
 		"rng": Rng.snapshot(), "wave": current_wave, "elapsed": elapsed, "kills": kills,
 		"lives": lives_left, "mid_index": _mid_index, "used_mid": _used_mid_bosses,
@@ -1086,7 +1103,7 @@ func _spawn_twin_bosses(scene: PackedScene, count: int, hp_mult: float, dmg_mult
 		twin.set("xp_scale", xp_scale)
 		twin.set("health_multiplier", hp_mult)
 		twin.set("damage_scale", dmg_mult)
-		twin.set("arena_edge", float(cfg.get("arena_half_size", 27.0)) + 3.0)
+		twin.set("arena_edge", boss_arena_edge())
 		twin.position = _pick_spawn_position(false) + Vector3(0.0, 0.3, 0.0)
 		add_child(twin)
 		twin.connect("died", _on_boss_died)
