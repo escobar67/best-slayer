@@ -363,6 +363,22 @@ la sensation de force de frappe, les bruits ». Audits indépendants (game feel,
   part, touche sèche, finisher à échos, glissade, coup chargé, Piqué, pleine charge, échos, ultime (le plus fort du
   kit ; l'ancien était le plus faible de tous). Branchés par `heroes/demain_9.json > sfx`.
 
+### Plans de caméra d'ultime (2026-11-25, demande de Juan David)
+
+« Lorsqu'elle charge son ultime, j'aimerais avoir un jeu de caméra [qui] pourrait zoomer vers elle le temps du cast
+puis dézoomer d'un coup lorsqu'elle frappe. La caméra aurait alors une sorte de distorsion. »
+
+- **R-C1. Plan d'ultime** (`src/gameplay/player/cast_camera.gd`, modèle pur testé) : pendant la préparation, la
+  caméra se resserre (champ de vision et distance) ; à la frappe, éjection en 0,08 s plus large que la normale, puis
+  retour en 0,5 s. Réglages par héros : `heroes/<héros>.json > vfx > aaa > ult_camera` (absent = pas de plan).
+  Sévère en premier (Couronne ardente).
+- **R-C2. Coup de lentille** (`src/vfx/screen_punch.gd`, shader `fx_screen_punch`) : pincement de l'image vers
+  l'héroïne et bords assombris pendant la préparation ; à la frappe, poussée en tonneau, onde qui part d'elle et
+  séparation des couleurs, qui retombent en 0,34 s. Calque sous l'interface (le HUD n'est pas déformé en Forward+ ; en
+  rendu Compatibilité, le HUD garde un léger reflet coloré pendant 0,3 s).
+- **R-C3. Confort et coop** : caméra du joueur qui lance seulement (jamais celle d'un coéquipier), mis à l'échelle par
+  la secousse des options (0 % = aucun mouvement de caméra), coupé à la mort ; aucun ralenti.
+
 ## Open Questions
 
 1. Faut-il un léger **ralenti** (pas un arrêt) au kill d'un boss et à la victoire ? (visuel local uniquement)

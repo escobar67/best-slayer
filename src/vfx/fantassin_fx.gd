@@ -590,7 +590,10 @@ static func ult_windup(parent: Node, center: Vector3, count: int, radius: float,
 		var tw := b.create_tween()
 		tw.tween_property(b, "scale", Vector3.ONE * 0.9, life * 0.6).set_delay(life * 0.05 * float(i % 4)) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		Fx.streak(parent, center + Vector3(cos(a), 0.4, sin(a)) * radius * 2.2, center + Vector3.UP * 1.1, ENERGY, 0.04, life)
+		# Revue AAA (2026-11-25) : les traits plats convergents dessinaient une étoile blanche au sol ; en AAA,
+		# seules les lames en volume tournent autour de lui
+		if not _aaa():
+			Fx.streak(parent, center + Vector3(cos(a), 0.4, sin(a)) * radius * 2.2, center + Vector3.UP * 1.1, ENERGY, 0.04, life)
 	var tw := pivot.create_tween().set_parallel()
 	tw.tween_property(pivot, "rotation:y", TAU * 0.6, life).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(pivot.queue_free)
@@ -609,7 +612,8 @@ static func ult_release(parent: Node, center: Vector3, count: int) -> void:
 	if _aaa():
 		shockwave(parent, center, float(u.get("shock_radius", 7.0)), 0.6, 1.4)
 		FxBursts.emit(parent, FxBursts.EMBERS, center + Vector3.UP, Vector3.UP, ENERGY, 20, 2.0, 1.3)
-		FxBursts.emit(parent, FxBursts.FLARE, center + Vector3.UP * 1.1, Vector3.UP, STEEL, 1, 1.0, 4.5)
+		FxBursts.emit(parent, FxBursts.FLARE, center + Vector3.UP * 1.1, Vector3.UP, STEEL, 1, 1.0,
+			float(u.get("flare_size", 4.5)))
 		# Une lance d'énergie en volume jaillit dans l'axe de chaque lame (mêmes directions que player.gd) : l'ultime
 		# prend de la hauteur au lieu de n'exister qu'au sol. Au plus `lances_max` (objets qui ajoutent des lames).
 		var lances := mini(count, int(u.get("lances_max", 12)))
@@ -672,8 +676,8 @@ static func boomerang_spin(spinner: Node3D, from_ult := false) -> Node3D:
 		m.set_shader_parameter("deep_color", DEEP)
 		m.set_shader_parameter("body_color", ENERGY)
 		m.set_shader_parameter("core_color", STEEL)
-		m.set_shader_parameter("energy", float(b.get("energy", 1.6)) * (0.6 if from_ult else 1.0))
-		m.set_shader_parameter("core_energy", float(b.get("core_energy", 3.0)) * (0.6 if from_ult else 1.0))
+		m.set_shader_parameter("energy", float(b.get("energy", 1.6)) * (0.45 if from_ult else 1.0))
+		m.set_shader_parameter("core_energy", float(b.get("core_energy", 3.0)) * (0.45 if from_ult else 1.0))
 		# Effet permanent : la « vie » est figée juste après le passage de la tête (comète pleine, queue qui s'éteint)
 		m.set_shader_parameter("sweep_part", 0.3)
 		m.set_shader_parameter("life", 0.29)
