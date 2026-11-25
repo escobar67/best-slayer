@@ -83,6 +83,10 @@ func _ready() -> void:
 ## Arrête de suivre le parent : la traîne se résorbe en `after` secondes puis se libère (elle quitte son parent
 ## pour finir sa course dans la scène).
 func expire(after := 0.25) -> void:
+	# Sans affichage (serveur, hôte headless), `_process` est coupé : rien ne libérerait la traîne plus tard
+	if not is_processing():
+		queue_free()
+		return
 	_expire_left = maxf(after, 0.01)
 	var host := get_parent()
 	var scene := host.get_tree().current_scene if host != null and host.is_inside_tree() else null
