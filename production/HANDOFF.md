@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-25 soir (Claude, branche `claude/2026-11-25-fantassin-3d-passation`) : **chantier « refonte 3D du Fantassin Consumé »
+  mis en pause à la limite d'usage de Juan David.** Aucune version (v3 à v6b) n'est dans le jeu ; la tête v7 est à faire.
+  Tout est dans `production/handoff-fantassin-3d.md` (exigences, références, état, reprise dans le cloud sans PC). La tâche
+  quotidienne peut le reprendre : `assets/models/characters/` est ouvert pour ce sujet par Juan David. Refs :
+  `design/art/concepts/fantassin_refs_2026-11-25/` ; scripts : `tools/blender/fantassin_refonte/` (les `.blend` restent sur le PC : trop gros pour GitHub).
 - 2026-11-25 nuit (Claude, branche `claude/2026-11-25-animations-arrivee-mort`, PR #105) : **arrivées, morts et relèves
   refaites en vraies animations de squelette** (retours de Juan David sur #102 : « le personnage s'aplatit complètement en
   2D », « il s'écrase et rebondit », « je veux de vrais résultats »). Plus aucune échelle du corps : `Player._die`,
