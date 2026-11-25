@@ -1402,6 +1402,7 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-11-25 (Claude, branche `claude/2026-11-25-arrivees-heros`) : **arrivées, morts et résurrections des héros** (présentation seule, `HeroEntrance` : arrivée sur l'arène propre à chaque héros puis contrôle rendu, mort, réapparition solo/coop, relève par un allié non interrompue). Cadrage : projet claude.ai `claude/cadrage-entrees-morts-resurrections-2026-11-25.md`. Ne pas reprendre ailleurs.
 - 2026-11-25 (Claude) : **Le Radôme 12** est jouable et choisi au lancement (PR #98). Reste : coop en ligne sur
   le Radôme (protocole de lancement : la carte n'est pas encore transmise aux invités), décor fidèle à la planche
   (dôme géodésique, modules), lumière de jour finale. Ne pas reprendre ailleurs.
