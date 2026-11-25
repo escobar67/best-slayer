@@ -23,9 +23,21 @@
   (`emprise_burst`). Plus de ferraille ni d'étincelles rouille (finisher, dash, traînée). **Sons** : couche discrète
   de pouvoir (souffles spectraux, murmures, drone, prises réelles Oculus) sous tous les sons du Fantassin, −12 à −18 dB ;
   deux sons nouveaux `fantassin_emprise_rip` (×3) et `fantassin_emprise_burst` (×2). Bible artistique et GDD héros à
-  jour (ligne de palette « Énergie du Fantassin » turquoise). `data_version` 60. Preuves :
+  jour (ligne de palette « Énergie du Fantassin » turquoise). `data_version` 61. Preuves :
   `production/qa/evidence/fantassin-consume-*-2026-11-25.jpg`. Reste : le modèle 3D garde quelques détails rouillés
   dans ses textures (chantier « refonte 3D des héros », à reprendre avec lui) ; écoute des sons par Juan David.
+- 2026-11-25 soir (Claude, conversation avec Juan David, branche `claude/2026-11-25-demain-sons-impacts-sol`) :
+  **plus d'anneau à fissures sous les attaques des héros + sons de Demain-9 refaits autour du temps**. (1)
+  `Fx.ground_hit` (`src/core/fx.gd`, réglages `feedback.json > ground_hit`) : onde d'air, poussière, lueur douce ;
+  remplace les 44 `Fx.ring` courts / `Fx.impact` de `player.gd`, `hero_moves.gd`, `roster_kit.gd`,
+  `severe_crescents.gd`, `hero_entrance.gd` (arrivées, #102), et la marque au sol de la mort d'un ennemi (`feedback_service.gd`). Rebond du Piqué de
+  Demain-9 = éclats de temps au contact (c'était l'anneau de la capture de Juan David). Liseré de `fx_shockwave` 0,18
+  → 0,08 (`FxShock.spawn` prend un `dust` optionnel). Restent 3 anneaux longs côté héros, verrouillés par
+  `tests/unit/feedback/ground_hit_test.gd`. (2) `tools/audio/build_demain_sfx.py` : plus de prises jouet/cartoon ;
+  anciens montages (dash, retour) relus depuis git `6e789d0` en couche de fond ; bégaiement, bande, envers ; nouveaux
+  événements `demain_saut` (compétence) et `demain_retour` (retour à l'ancre). `data_version` **60** (59 pris par les entrées de héros, #102). GDD R-F5
+  (complété) et R-F6. Preuve : `production/qa/evidence/impacts-sol-demain-2026-11-25.jpg`. Non vérifié : l'écoute (le
+  cloud n'a pas de sortie son, contrôle au spectre seulement).
 - 2026-11-25 (Claude, branche `claude/2026-11-25-arrivees-heros`, PR #102) : **arrivée sur l'arène, mort, réapparition et relève** propres à chaque héros
   (présentation seule). `src/gameplay/player/entrance_rules.gd` (courbes pures, testées) + `hero_entrance.gd` (nœud ajouté par `player.gd`) ;
   données `assets/data/heroes/<id>.json > entrance` (`data_version` 59) : Fantassin « plant » (chute et lame plantée, dalles fendues),

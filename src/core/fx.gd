@@ -5,6 +5,8 @@ const Rng := preload("res://src/core/rng.gd")
 const UiFonts := preload("res://src/core/ui_fonts.gd")
 const PILLAR_SHADER := preload("res://assets/shaders/fx_pillar.gdshader")
 const GameData := preload("res://src/core/game_data.gd")
+const FxShockScript := preload("res://src/vfx/aaa/fx_shock.gd")
+const FxBurstsScript := preload("res://src/vfx/aaa/fx_bursts.gd")
 
 static func glow_material(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -39,6 +41,52 @@ static func ring(parent: Node, pos: Vector3, radius: float, color: Color, durati
 	# Anneau bref = impact (les anneaux longs sont des télégraphes et restent sobres) : éclat au sol et fissures
 	if duration <= 0.36 and radius >= 0.5:
 		impact(parent, pos, radius, color, duration)
+
+
+## Impact au sol d'une attaque de HÉROS (2026-11-25, retour de Juan David : « cette espèce de cercle avec des fissures,
+## c'est pas beau ») : plus d'anneau ni de fissures. L'air se déforme sur une onde qui s'élargit au ras du sol (FxShock,
+## qualité d'effets moyenne et haute), une bouffée de poussière légère se soulève, et une lueur douce, désaturée,
+## s'éteint au sol (seule trace en qualité basse). Même signature que `ring()` pour remplacer ses appels côté héros ;
+## `ring()` reste le langage des télégraphes et des explosions ENNEMIES. Réglages : feedback.json > ground_hit.
+##
+## Exemple : `Fx.ground_hit(get_parent(), global_position, 2.6, Color(accent, 0.9))`
+static func ground_hit(parent: Node, pos: Vector3, radius: float, color: Color, duration := 0.3) -> void:
+	if parent == null or not parent.is_inside_tree() or _over_cap():
+		return
+	var c: Dictionary = GameData.get_domain("feedback").get("ground_hit", {})
+	var life := clampf(duration, float(c.get("min_s", 0.22)), float(c.get("max_s", 0.45)))
+	var scale := _budget(parent, life)
+	if scale <= 0.0:
+		return
+	var tint := Color(color.r, color.g, color.b).lerp(Color(0.82, 0.84, 0.88), float(c.get("desaturate", 0.55)))
+	var dust := tint.lerp(Color(0.55, 0.55, 0.58), 0.5)
+	# Onde d'air (l'image se déforme) ; nulle en qualité basse
+	FxShockScript.spawn(parent, pos, radius * float(c.get("shock_ratio", 1.15)), life + 0.08,
+		clampf(float(c.get("shock_strength", 0.45)) + float(c.get("shock_per_m", 0.12)) * radius, 0.3, 1.3), dust,
+		float(c.get("shock_dust", 0.05)))
+	# Bouffée de poussière au ras du sol (réservoir partagé, omise si tous les émetteurs sont pris)
+	if FxShockScript.quality(parent) > 0 and radius >= float(c.get("dust_min_radius", 0.7)):
+		FxBurstsScript.emit(parent, FxBurstsScript.SMOKE, pos + Vector3.UP * 0.12, Vector3.UP,
+			Color(dust, float(c.get("dust_alpha", 0.35))), roundi(clampf(2.0 + radius, 3.0, 7.0) * scale),
+			float(c.get("dust_speed", 0.7)), clampf(0.35 + 0.12 * radius, 0.4, 1.0), 0.6)
+	# Lueur douce au sol
+	var glow := MeshInstance3D.new()
+	glow.mesh = _shared_ground_quad()
+	var gm := _additive_material()
+	gm.vertex_color_use_as_albedo = false
+	gm.albedo_texture = _radial_texture()
+	gm.albedo_color = Color(tint, float(c.get("glow_alpha", 0.3)) * color.a * scale)
+	glow.material_override = gm
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_track(glow)
+	parent.add_child(glow)
+	glow.global_position = pos + Vector3(0.0, 0.06, 0.0)
+	glow.scale = Vector3.ONE * maxf(radius, 0.4) * 0.9
+	var gt := glow.create_tween().set_parallel()
+	gt.tween_property(glow, "scale", Vector3.ONE * maxf(radius, 0.4) * 1.7, life * 0.8) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	gt.tween_property(gm, "albedo_color:a", 0.0, life * 0.8)
+	gt.chain().tween_callback(glow.queue_free)
 
 
 ## Éclair bref entre deux points : trait brisé à cœur blanc et halo coloré, visible sous tous les angles.
