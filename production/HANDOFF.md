@@ -33,6 +33,23 @@
   chargé, dash, attaque sautée PRESQUE — reste : flashs rose-blanc sur l'ennemi touché au combo et au Bélier (impact
   commun + flash rouge de l'ennemi), éclats de premier plan à l'attaque sautée. Non vérifié : sons non écoutés ; rendu
   en OpenGL logiciel. Commits poussés sur la branche, PR #94.
+- 2026-11-25 (Claude, conversation « remodélisation du Fantassin », branche `claude/2026-11-25-severe-feu`) :
+  **sons de Sévère refaits une 4e fois : le feu d'abord.** Retour de Juan David sur la PR #96 : « ça ne fait pas
+  assez feu, on est un peu à côté de la plaque » (verre brisé, gong, tonnerre et tissu y pesaient autant que le feu).
+  Les 29 `severe_*` sont remontés par `tools/audio/build_severe_sfx.py` (réécrit) à partir de **vraies prises de feu**
+  trouvées sur GitHub (copies d'enregistrements Freesound déposées par d'autres projets, licence vérifiée une à une) :
+  boules de feu qui passent (Julien Matthey, julianmateo_, LookIMadeAThing, EpicSoundEffects, qubodup), flammes qui
+  éclatent (magnuswaker, Za-Games, NearTheAtmoshphere, qubodup), déflagrations (ReadeOnly, Kreastricon62,
+  Electroviolence), lance-flammes (sergeeo), torche (DanielVega), braises (Sauron974, kingsrow), fond sombre (LilMati),
+  plus BigSoundBank. Liste exacte avec adresses figées et licences : **`tools/audio/severe_sources.json`** ;
+  téléchargement : **`tools/audio/fetch_severe_sources.py <dossier>`** (gère les fichiers Git LFS). Tout est CC0 sauf
+  « Fireball » de qubodup (**CC BY 4.0**, mention à ajouter au futur écran de crédits avec l'Oculus Audio Pack).
+  Technique : les prises de feu sont très graves (grondement sous 120 Hz) et sourdes ; on coupe le grondement, on
+  remonte la présence et on ajoute un grésillement (grand feu filtré) calé sur l'enveloppe de chaque flamme
+  (`presence`, `suivre`, `gresille`). Mêmes fichiers, mêmes événements, `audio.json` inchangé, `data_version`
+  inchangée. Écarté : les packs Epic Stock Media, Gregor Quendel et Ocular Sounds trouvés dans d'autres dépôts
+  (licences personnelles d'autres studios, pas les nôtres). Non vérifié : je ne peux pas écouter ; fichier d'écoute
+  envoyé à Juan David.
 - 2026-11-25 (Claude, branche `claude/2026-11-25-choix-de-carte`, PR #98) : **choix de la carte au lancement**
   (demande de Juan David, remplace le lien « Radôme 12 (essai) »). Écran « Nouvelle partie » : rangée **Carte**
   (Cour des Astres · nuit / Radôme 12 · jour + description). Cartes dans `assets/data/arena_maps.json`

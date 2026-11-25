@@ -215,6 +215,8 @@ Outils : `tools/blender/heros_splash/` (voir son README).
 - **Correction de Juan David sur les sons (2026-11-24, Sévère)** : « on dirait des sons pour des jeux en pixels », puis
   « des sfx de qualité, type réaliste, dark fantasy ». Règle : **aucun son fabriqué pour un héros** (GDD R-A9), seulement
   des prises réelles (BigSoundBank via le miroir GitHub, Oculus si accessible). Appliquée à Brèche dès le départ.
+  Puis (PR #96 → #99) : « ça ne fait pas assez feu, on est un peu à côté de la plaque » — l'élément du héros doit
+  dominer chaque son ; les couches d'accompagnement (verre, gong, tonnerre, tissu) ne pèsent pas autant que lui.
 - Un héros massif vu de dos cache tout ce qui part devant lui : la 1re passe (coup de poing d'énergie devant elle,
   éruption au point de convergence) ne se voyait pas depuis la caméra. Ce qui a marché : faire porter l'effet par ce qui
   passe **sur ses côtés** (le rempart laboure le sol, croissant d'énergie à son départ), et pour l'ultime placer les

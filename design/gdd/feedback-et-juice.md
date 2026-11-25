@@ -260,14 +260,15 @@ Brèche et Demain-9 suivront avec la même boîte à outils une fois le niveau v
   un liseré lumineux sur un corps presque transparent : les fissures qui couvraient tout le corps donnaient un rendu
   « fil de fer ».
 
-- **R-A9. Une identité sonore par héros (2026-11-24).** Le son d'un héros dit qui il est, pas seulement ce qu'il
-  fait. Fantassin : acier, souffle de lame, énergie qui crépite. Sévère : **feu de sortilège, réaliste et sombre** —
-  uniquement des prises de son réelles (embrasement, poudre-éclair, grand feu, âtre ; verre et miroir brisés
-  transposés vers le grave pour l'obsidienne ; gong et cloche d'église très bas, cymbale à l'envers, chuchotements,
-  tonnerre pour la Frappe céleste ; tissu et drapeau pour le velours). **Aucun son fabriqué pour un héros** : pas
-  d'oscillateur, pas de note accordée, pas de bruit généré. Retours de Juan David : 1er jet (feu de forge en
-  synthèse) « ne correspond pas trop au personnage » ; 2e jet (cloches de verre et flamme accordée, en synthèse)
-  « on dirait des sons pour des jeux en pixels » → demande : « sfx de qualité, type réaliste, dark fantasy ».
+- **R-A9. Une identité sonore par héros (2026-11-24, revue le 2026-11-25).** Le son d'un héros dit qui il est,
+  pas seulement ce qu'il fait. Fantassin : acier, souffle de lame, énergie qui crépite. Sévère : **le feu d'abord** —
+  boules de feu qui passent (lancers, éclats, glissade), flammes qui éclatent (impacts), déflagrations (séparation
+  des croissants, Frappe céleste), souffle de lance-flammes et brasier (Couronne, ultime), torche qui prend (Sceau,
+  coup chargé), braises qui crépitent ensuite. Le côté sombre n'est qu'un fond grave sous les gros sorts ; le velours
+  de la robe ne s'entend que sur ses déplacements. **Aucun son fabriqué pour un héros** : pas d'oscillateur, pas de
+  note accordée, pas de bruit généré. Retours de Juan David : 1er jet (feu de forge en synthèse) « ne correspond pas
+  trop au personnage » ; 2e (cloches de verre en synthèse) « on dirait des sons pour des jeux en pixels » ; 3e (prises
+  réelles, mais verre, gong et tonnerre autant que le feu) « ça ne fait pas assez feu, on est à côté de la plaque ».
 
 Réglages : `heroes/fantassin.json > vfx` (`style`, `slash_aaa`, `thrust_aaa`, `plunge_aaa`, `moulinet`, `boomerang`,
 `dash_aaa`, `finisher`, `ultimate`), `poses` et `sfx` ;
@@ -292,9 +293,10 @@ Aucun métal, aucun cyan : rien ne doit rappeler le Fantassin.
   tordue, langues qui jaillissent vers l'extérieur, onde de choc, éclats de dalle, suie). Sceau : tache roussie au bord
   rongé et flammes éparses, jamais une couronne régulière. Ultime : une **vraie couronne** de pointes de feu au-dessus de
   sa tête pendant la préparation, puis un front de flammes couchées vers l'avant ; l'éventail orange au sol est retiré.
-- **R-A9. Sons.** Prises de son réelles (BigSoundBank, CC0 ; Oculus Audio Pack 01, CC BY 4.0), montées par
-  `tools/audio/build_severe_sfx.py` (découpe, transposition, filtres, réverbération de cour — aucune synthèse) ;
-  contrôle au spectre par `tools/audio/check_attack_sfx.py`.
+- **R-A9. Sons.** Prises de son réelles de feu (Freesound CC0 et CC BY 4.0, BigSoundBank CC0 ; liste dans
+  `tools/audio/severe_sources.json`), montées par `tools/audio/build_severe_sfx.py` (découpe, transposition, filtres,
+  grésillement calé sur l'enveloppe de la flamme, réverbération de cour — aucune synthèse) ; contrôle au spectre par
+  `tools/audio/check_attack_sfx.py`.
 
 Réglages : `heroes/severe.json > vfx > style` et `vfx > aaa`, `sfx`.
 
