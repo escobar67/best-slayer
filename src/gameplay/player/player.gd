@@ -251,7 +251,7 @@ var _riposte_left: float:
 	set(value):
 		_riposte_ticks = _cooldown_ticks(value)
 var _riposte_healed := 0.0
-## Légendaire « Tempête de rouille » : ticks pendant lesquels les éclats de rouille ne remplissent pas la jauge.
+## Légendaire « Tempête d’Emprise » : ticks pendant lesquels les éclats d’Emprise ne remplissent pas la jauge.
 var _burst_gain_lock_ticks := 0
 ## Plafond de réduction de recharge qu'il reste au lancer de lame en cours (< 0 = pas de plafond).
 var _rust_cut_left := -1.0
@@ -991,7 +991,7 @@ func _start_dash_attack() -> void:
 
 ## Ruée en ligne (attaque en dash, Estoc chargé, Élan) : le héros fonce dans `dir` pendant `strike_ticks` ticks à
 ## `strike_speed` m/s et frappe une fois chaque ennemi traversé. `cfg` : damage, knockback, strike_ticks,
-## strike_speed, hit_radius, recover_ticks, tag, rust_marks (marques de Rouille par touche, 1 par défaut).
+## strike_speed, hit_radius, recover_ticks, tag, rust_marks (marques d’Emprise par touche, 1 par défaut).
 func start_lunge(dir: Vector3, cfg: Dictionary, kind: String) -> void:
 	_clear_combo_flags()
 	_attack_buffered = false
@@ -1114,7 +1114,7 @@ func _plunge_tip() -> Vector3:
 
 ## Estoc plongeant du Fantassin (2026-11-24, GDD Héros & compétences > Par héros) : c'est la lame qui frappe. Les
 ## ennemis sous la pointe (`stab_radius` autour de `_plunge_tip`) prennent le coup d'estoc (`stab_damage`, coup direct,
-## `stab_rust_marks` marques de Rouille) ; les autres dans le rayon prennent l'onde de choc (`damage`, coup de zone).
+## `stab_rust_marks` marques d’Emprise) ; les autres dans le rayon prennent l'onde de choc (`damage`, coup de zone).
 ## Un ennemi n'est touché qu'une fois. Renvoie les ennemis touchés.
 func _plunge_stab(radius: float) -> Array:
 	var tip := _plunge_tip()
@@ -2736,7 +2736,7 @@ func _load_hero() -> void:
 	skill_range = float(sk.get("range", skill_range))
 
 
-# --- Passif : Rouille mordante ---------------------------------------------------------
+# --- Passif : Emprise ---------------------------------------------------------
 
 ## Marques de CE Fantassin sur `enemy` (plan multijoueur E07, GDD Héros & compétences CA-12) : un nœud par héros,
 ## « RustMarks » pour le joueur 1 (et hors partie), « RustMarks<emplacement> » pour les autres ; seules celles du héros
@@ -2751,7 +2751,7 @@ func _rust_label(enemy: Node3D, create: bool) -> Label3D:
 
 
 func _add_rust(enemy: Node3D, count := 1) -> void:
-	# Marques de rouille : uniquement sur de vrais ennemis (pas le mannequin du hub)
+	# Marques d’Emprise : uniquement sur de vrais ennemis (pas le mannequin du hub)
 	if hero_id != "fantassin" or not is_instance_valid(enemy) or not enemy.is_in_group("enemy") or enemy.get("is_dead") == true:
 		return
 	var label := _rust_label(enemy, true)
@@ -2760,13 +2760,13 @@ func _add_rust(enemy: Node3D, count := 1) -> void:
 		label.call("add_mark", base_marks + int(stat("rust_marks_add")), base_marks)
 
 
-## Augment « Tranche rouillée » : marques en plus posées par un coup armé par le rappel de la lame.
+## Augment « Tranche dévorante » : marques en plus posées par un coup armé par le rappel de la lame.
 func _recall_rust_extra() -> int:
 	return roundi(stat("recall_rust_marks")) if _return_cut else 0
 
 
-## Touche de lame (boomerang) : arrache la rouille ; pendant la Tempête de ferraille, le légendaire « Tempête de
-## rouille » les arrache puis les repose (`special_params.storm_rust.marks`).
+## Touche de lame (boomerang) : arrache l’Emprise ; pendant la Tempête dévorante, le légendaire « Tempête
+## d’Emprise » les arrache puis les repose (`special_params.storm_rust.marks`).
 func blade_rust(enemy: Node3D, from_ult: bool) -> float:
 	if from_ult and special_count("storm_rust") > 0:
 		var bonus := rust_rip(enemy, false)
@@ -2792,19 +2792,24 @@ func rust_rip(enemy: Node3D, reduce_cooldown: bool) -> float:
 		_skill_cooldown_left = maxf(_skill_cooldown_left - cut, 0.0)
 	var new_fx := FantassinFx.enabled(self)
 	if new_fx:
-		FantassinFx.rust_rip(get_parent(), enemy.global_position, marks)
-	else:
-		Fx.ring(get_parent(), enemy.global_position + Vector3(0, 0.1, 0), 0.6 + 0.3 * marks, Color(1.0, 0.55, 0.15, 0.9), 0.2)
+		# Emprise arrachée : la brume de l'ennemi file vers le Fantassin qui la dévore
+		FantassinFx.emprise_rip(get_parent(), enemy.global_position, marks, self)
+	if _attack_sfx("emprise_rip") != "":
+		Audio.play(_attack_sfx("emprise_rip"), enemy.global_position)
+	if not new_fx:
+		Fx.ring(get_parent(), enemy.global_position + Vector3(0, 0.1, 0), 0.6 + 0.3 * marks, Color(HERO_ENERGY, 0.9), 0.2)
 	if marks >= int(p.get("max_marks", 3)):
-		# Éclat de ferraille autour de l'ennemi
+		# L'Emprise éclate autour de l'ennemi
 		var radius := float(p.get("burst_radius", 2.0))
 		var burst := float(p.get("burst_damage", 10.0))
 		for other in HitQuery.disc(get_world_3d(), enemy.global_position, radius, HitQuery.LAYER_ENEMY, [self, enemy]):
 			Combat.hit(other, burst, enemy.global_position, 4.0, _hero_opts({"area": true, "tag": "rust_burst"}))
 		if new_fx:
-			FantassinFx.rust_burst(get_parent(), enemy.global_position, radius)
+			FantassinFx.emprise_burst(get_parent(), enemy.global_position, radius)
 		else:
-			Fx.ring(get_parent(), enemy.global_position, radius, Color(1.0, 0.7, 0.2, 0.95))
+			Fx.ring(get_parent(), enemy.global_position, radius, Color(HERO_ENERGY.lightened(0.3), 0.95))
+		if _attack_sfx("emprise_burst") != "":
+			Audio.play(_attack_sfx("emprise_burst"), enemy.global_position)
 		add_shake(0.3)
 		if _burst_gain_lock_ticks <= 0:
 			_ult.gain("burst")
@@ -2827,7 +2832,7 @@ func on_blade_hit(from_ult: bool) -> void:
 		_hit_stop(Feedback.ms("heavy"))
 
 
-# --- Ultime : Tempête de ferraille ----------------------------------------------------------
+# --- Ultime : Tempête dévorante ----------------------------------------------------------
 
 func ult_max() -> float:
 	return _ult.max_charge
@@ -2944,7 +2949,7 @@ func _release_ultimate() -> void:
 		blade.set("from_ult", true)
 		get_parent().add_child(blade)
 		blade.global_position = global_position + Vector3(0.0, 1.1, 0.0) + dir * 0.8
-	# Légendaire « Tempête de rouille » : la lame est prête aussitôt, et les éclats ne rechargent pas la jauge un moment
+	# Légendaire « Tempête d’Emprise » : la lame est prête aussitôt, et les éclats ne rechargent pas la jauge un moment
 	if special_count("storm_rust") > 0:
 		_skill_cooldown_left = 0.0
 		_burst_gain_lock_ticks = _sec_to_ticks(ItemDB.special_param("storm_rust", "burst_gain_lock", 5.0))

@@ -543,7 +543,7 @@
 			"id": "tempete_elargie",
 			"name": "Tempête élargie",
 			"rarity": "epique",
-			"description": "La Tempête de ferraille projette 4 lames de plus (12 au lieu de 8).",
+			"description": "La Tempête dévorante projette 4 lames de plus (12 au lieu de 8).",
 			"special": "storm_blades",
 			"max_stacks": 1,
 			"hero": "fantassin",
@@ -655,9 +655,9 @@
 		},
 		{
 			"id": "rust_marks_add_super_rare",
-			"name": "Rouille profonde",
+			"name": "Emprise profonde",
 			"rarity": "super_rare",
-			"description": "+1 marque de rouille par ennemi : la lame arrache plus de dégâts et de recharge.",
+			"description": "+1 marque d'Emprise par ennemi : la lame arrache plus de dégâts et de recharge.",
 			"stats": {
 				"rust_marks_add": 1
 			},
@@ -720,9 +720,9 @@
 		},
 		{
 			"id": "recall_rust_marks_rare",
-			"name": "Tranche rouillée",
+			"name": "Tranche dévorante",
 			"rarity": "rare",
-			"description": "Le coup armé par le rappel de la lame pose 2 marques de rouille de plus.",
+			"description": "Le coup armé par le rappel de la lame pose 2 marques d'Emprise de plus.",
 			"stats": {
 				"recall_rust_marks": 2
 			},
@@ -733,9 +733,9 @@
 		},
 		{
 			"id": "recall_rust_marks_epique",
-			"name": "Tranche rouillée",
+			"name": "Tranche dévorante",
 			"rarity": "epique",
-			"description": "Le coup armé par le rappel pose 2 marques de rouille de plus et son bonus passe de +6 à +12 dégâts.",
+			"description": "Le coup armé par le rappel pose 2 marques d'Emprise de plus et son bonus passe de +6 à +12 dégâts.",
 			"stats": {
 				"recall_rust_marks": 2,
 				"recall_cut_mult": 1.0
@@ -747,9 +747,9 @@
 		},
 		{
 			"id": "storm_rust_legendaire",
-			"name": "Tempête de rouille",
+			"name": "Tempête d'Emprise",
 			"rarity": "legendaire",
-			"description": "Les lames de la Tempête frappent 50 % plus fort, arrachent la rouille puis la reposent ; ta lame se recharge.",
+			"description": "Les lames de la Tempête frappent 50 % plus fort, arrachent l'Emprise puis la reposent ; ta lame se recharge.",
 			"special": "storm_rust",
 			"family": "storm_rust",
 			"hero": "fantassin",
@@ -1031,9 +1031,9 @@
 		"twin_boomerang": "Une lame boomerang de plus.",
 		"finisher_blast": "Le 3e coup du combo explose.",
 		"hourglass": "Chaque kill réduit tes recharges.",
-		"storm_blades": "La Tempête de ferraille projette plus de lames.",
+		"storm_blades": "La Tempête dévorante projette plus de lames.",
 		"last_breath": "Un coup mortel te laisse debout ; tes coups te soignent un moment.",
-		"storm_rust": "La Tempête de ferraille pose la rouille.",
+		"storm_rust": "La Tempête dévorante pose l'Emprise.",
 		"echo_marks": "Les échos de l'ultime marquent leurs cibles.",
 		"bulwark_pulse": "Un coup reçu libère une onde de choc."
 	},

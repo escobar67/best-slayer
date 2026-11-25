@@ -1,12 +1,22 @@
 extends Label3D
-## Marques de Rouille posées par le combo du Fantassin (passif « Rouille mordante »).
+## Marques d'Emprise posées par le combo du Fantassin Consumé (passif « Emprise », ex-« Rouille mordante » ; les
+## noms internes `rust_*` sont gardés pour ne casser ni les données ni le réseau).
 ## Affichées au-dessus de l'ennemi en losanges compacts (◆ posée, ◇ libre) pour ne pas recouvrir les chiffres de
 ## dégâts des ennemis voisins ; disparaissent après `duration` secondes sans nouveau coup.
+## Depuis le 2026-11-25, l'ennemi marqué porte aussi l'Emprise sur le corps : fissures d'énergie turquoise qui
+## s'étendent avec les marques et brume froide sur sa silhouette (surcouche `material_overlay`, shader
+## `fx_emprise_overlay`, seulement chez le joueur qui voit ces marques). Présentation seulement (ADR-0005).
 ## Plan multijoueur E07 (GDD Héros & compétences CA-12) : un nœud PAR FANTASSIN sur l'ennemi (`player.gd >
 ## _rust_label`), l'état dans `state` (`rust_mark_state.gd`, logique pure) ; seules les marques du héros local sont
 ## affichées (`shown`), chacun ne voit que les siennes.
 
 const RustMarkState := preload("res://src/gameplay/player/rust_mark_state.gd")
+const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
+const OVERLAY_SHADER := preload("res://assets/shaders/fx_emprise_overlay.gdshader")
+const NOISE_TEX := preload("res://assets/vfx/textures/fx_noise.png")
+## Couleur du signe : turquoise de l'Emprise ; blanc froid quand la prochaine lame la fera éclater
+const SIGN_COLOR := Color(0.3, 0.95, 0.88)
+const SIGN_FULL := Color(0.85, 1.0, 1.0)
 
 ## État des marques du Fantassin propriétaire (compté au tick de simulation).
 var state: RefCounted = RustMarkState.new()
@@ -16,6 +26,11 @@ var owner_slot := 0
 var shown := true
 ## Vrai chez l'invité réseau (`mirror`) : l'état vient de l'hôte, aucun décompte local.
 var mirrored := false
+
+## Surcouche de fissures posée sur les maillages de l'ennemi (une par ennemi marqué), et ces maillages
+var _overlay: ShaderMaterial
+var _overlay_meshes: Array[GeometryInstance3D] = []
+var _overlay_amount := 0.0
 
 var count: int:
 	get:
@@ -40,8 +55,12 @@ func _ready() -> void:
 	pixel_size = 0.01
 	font_size = 24
 	outline_size = 8
-	modulate = Color(1.0, 0.55, 0.15)
+	modulate = SIGN_COLOR
 	_refresh()
+
+
+func _exit_tree() -> void:
+	_clear_overlay()
 
 
 ## Nom du nœud des marques du Fantassin de l'emplacement `slot` sur un ennemi : « RustMarks » pour le joueur 1 (et hors
@@ -101,6 +120,68 @@ func _physics_process(delta: float) -> void:
 
 func _refresh() -> void:
 	text = "◆".repeat(count) + "◇".repeat(maxi(max_marks - count, 0))
-	# Marques au complet : la prochaine lame déclenche l'éclat de ferraille, le signe passe au blanc chaud
-	modulate = Color(1.0, 0.85, 0.55) if count >= burst_at else Color(1.0, 0.55, 0.15)
+	# Marques au complet : la prochaine lame fait éclater l'Emprise, le signe passe au blanc froid
+	modulate = SIGN_FULL if count >= burst_at else SIGN_COLOR
 	visible = shown and count > 0
+	_update_overlay()
+
+
+## Fissures de l'Emprise sur le corps de l'ennemi : posées à la première marque, étendues à chaque marque, retirées
+## quand les marques tombent ou sont arrachées. Rien chez un autre joueur, ni en rendu « Classique ».
+func _update_overlay() -> void:
+	var enemy := get_parent() as Node3D
+	if not (shown and count > 0 and enemy != null and is_inside_tree() and FantassinFx.enabled(self)):
+		_clear_overlay()
+		return
+	var e: Dictionary = FantassinFx.cfg().get("emprise", {})
+	if _overlay == null:
+		_overlay = ShaderMaterial.new()
+		_overlay.shader = OVERLAY_SHADER
+		_overlay.set_shader_parameter("noise_tex", NOISE_TEX)
+		_overlay.set_shader_parameter("crack_scale", float(e.get("overlay_crack_scale", 0.45)))
+		_overlay.set_shader_parameter("vein_width", float(e.get("overlay_vein_width", 0.12)))
+		_overlay.set_shader_parameter("vein_energy", float(e.get("overlay_vein_energy", 2.0)))
+		_overlay.set_shader_parameter("mist_strength", float(e.get("overlay_mist", 1.4)))
+		# Chaque ennemi a son propre dessin de fissures
+		_overlay.set_shader_parameter("seed", fposmod(float(enemy.get_instance_id() % 1000) * 0.137, 10.0))
+		_overlay_amount = 0.0
+		var limit := int(e.get("overlay_max_meshes", 12))
+		for n in enemy.find_children("*", "GeometryInstance3D", true, false):
+			var g := n as GeometryInstance3D
+			if _overlay_meshes.size() >= limit:
+				break
+			# Seulement le corps : ni les textes, ni la barre de vie, ni une surcouche déjà posée par autre chose
+			if g is Label3D or g is SpriteBase3D or g.material_overlay != null or not (g is MeshInstance3D):
+				continue
+			if (g as MeshInstance3D).mesh == null or _under_ui(g, enemy):
+				continue
+			g.material_overlay = _overlay
+			_overlay_meshes.append(g)
+	_overlay.set_shader_parameter("full", 1.0 if count >= burst_at else 0.0)
+	var target := clampf(float(count) / float(maxi(max_marks, 1)), 0.0, 1.0)
+	if is_equal_approx(target, _overlay_amount):
+		return
+	# Les fissures gagnent du terrain en un éclair plutôt que d'apparaître d'un coup
+	var from := _overlay_amount
+	_overlay_amount = target
+	var mat := _overlay
+	create_tween().tween_method(func(v: float) -> void: mat.set_shader_parameter("amount", v), from, target, 0.12)
+
+
+## Vrai si `node` est la barre de vie de l'ennemi ou se trouve dessous (la surcouche ne doit pas la colorer).
+static func _under_ui(node: Node, enemy: Node) -> bool:
+	var n := node
+	while n != null and n != enemy:
+		if n.name == &"HealthBar3D":
+			return true
+		n = n.get_parent()
+	return false
+
+
+func _clear_overlay() -> void:
+	for g in _overlay_meshes:
+		if is_instance_valid(g) and g.material_overlay == _overlay:
+			g.material_overlay = null
+	_overlay_meshes.clear()
+	_overlay = null
+	_overlay_amount = 0.0

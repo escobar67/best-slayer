@@ -1,8 +1,8 @@
 extends RefCounted
-## Effets du Fantassin Rouillé, refaits depuis zéro (2026-11-22, demande de Juan David : « des effets vraiment très
+## Effets du Fantassin Consumé, refaits depuis zéro (2026-11-22, demande de Juan David : « des effets vraiment très
 ## différents entre chaque personnage », plus de cercles génériques au sol). Langage visuel propre au héros :
-## énergie turquoise + acier blanc + ferraille rouillée. Formes tranchantes : entailles qui se tracent, dalles fendues,
-## éclats de métal, poussière de pierre. Jamais d'anneau au sol (réservé aux télégraphes des ennemis).
+## énergie turquoise qui le consume (façon Viego, 2026-11-25 : la rouille est abandonnée) + acier blanc. Formes
+## tranchantes : entailles qui se tracent, dalles fendues, éclats d'énergie, poussière de pierre. Jamais d'anneau au sol (réservé aux télégraphes des ennemis).
 ## Présentation seulement (ADR-0005) : aucune lecture de hasard de jeu, aucune écriture dans la simulation. La variété
 ## vient d'un compteur. Réglages : `assets/data/heroes/fantassin.json` > `vfx`.
 ##
@@ -28,7 +28,8 @@ const DEEP := Color(0.02, 0.3, 0.55)
 
 const ENERGY := Color(0.25, 0.95, 0.85)
 const STEEL := Color(0.85, 1.0, 1.0)
-const RUST := Color(0.62, 0.32, 0.17)
+## Brume de l'Emprise : turquoise sombre, entre le fond bleu et le corps de l'énergie
+const MIST := Color(0.08, 0.55, 0.62)
 
 ## Nature d'une entaille : coup de combo, finisher (vertical, plus large), coup de dash, moulinet (tour complet)
 const COMBO := 0
@@ -42,7 +43,11 @@ static var _quad: QuadMesh
 static var _plane: PlaneMesh
 static var _chunk: BoxMesh
 static var _stone_mat: StandardMaterial3D
-static var _iron_mat: StandardMaterial3D
+static var _wisp_mat: StandardMaterial3D
+static var _wisp_quad: QuadMesh
+## Volutes de l'Emprise encore en vol (plafond `vfx > emprise > wisps_max` : une lame qui traverse un groupe marqué
+## ne doit pas noyer l'écran ni le budget).
+static var _wisps_live := 0
 const _ARC_CACHE_MAX := 32
 
 
@@ -384,17 +389,21 @@ static func dust(parent: Node, center: Vector3, count: int, radius: float, size 
 		tw.chain().tween_callback(mi.queue_free)
 
 
-## Éclats de dalle (pierre) ou de ferraille (`iron` = vrai) projetés en cloche depuis `center`, éclairés par la scène.
+## Éclats de dalle (pierre) projetés en cloche depuis `center`, éclairés par la scène. `iron` = vrai : éclats
+## d'énergie turquoise à la place (l'ancienne ferraille rouillée, abandonnée le 2026-11-25).
 static func debris(parent: Node, center: Vector3, count: int, speed := 6.0, size := 0.12, iron := false, dir := Vector3.ZERO) -> void:
 	if parent == null or not parent.is_inside_tree() or count <= 0:
+		return
+	if iron:
+		_spark(parent, center + Vector3.UP * 0.2, (Vector3(dir.x, 0.0, dir.z) * 0.5 + Vector3.UP).normalized(),
+			ENERGY.lerp(STEEL, 0.25), count * 2, speed * 1.2, 0.35, 1.1)
 		return
 	if _aaa():
 		# Éclats éclairés par la scène, projetés en cloche (particules GPU réutilisées)
 		var up := Vector3.UP
 		if dir.length() > 0.01:
 			up = (Vector3(dir.x, 0.0, dir.z).normalized() * 0.6 + Vector3.UP).normalized()
-		FxBursts.emit(parent, FxBursts.SCRAP if iron else FxBursts.DEBRIS, center + Vector3.UP * 0.15, up, Color.WHITE, count,
-			speed / 6.5, size / 0.11)
+		FxBursts.emit(parent, FxBursts.DEBRIS, center + Vector3.UP * 0.15, up, Color.WHITE, count, speed / 6.5, size / 0.11)
 		return
 	if _chunk == null:
 		_chunk = BoxMesh.new()
@@ -402,10 +411,6 @@ static func debris(parent: Node, center: Vector3, count: int, speed := 6.0, size
 		_stone_mat = StandardMaterial3D.new()
 		_stone_mat.albedo_color = Color(0.2, 0.21, 0.24)
 		_stone_mat.roughness = 0.9
-		_iron_mat = StandardMaterial3D.new()
-		_iron_mat.albedo_color = RUST
-		_iron_mat.metallic = 0.7
-		_iron_mat.roughness = 0.45
 	for i in count:
 		_count += 1
 		var a := TAU * (float(i) + _h(_count, 0)) / float(count)
@@ -415,7 +420,7 @@ static func debris(parent: Node, center: Vector3, count: int, speed := 6.0, size
 		var v0 := out * speed * lerpf(0.5, 1.0, _h(_count, 1)) + Vector3.UP * speed * lerpf(0.6, 1.1, _h(_count, 2))
 		var mi := MeshInstance3D.new()
 		mi.mesh = _chunk
-		mi.material_override = _iron_mat if iron else _stone_mat
+		mi.material_override = _stone_mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mi)
 		var p0 := center + Vector3.UP * 0.15
@@ -516,21 +521,120 @@ static func _spear(parent: Node, from: Vector3, flat: Vector3, length: float, ra
 	FxBursts.emit(parent, FxBursts.EMBERS, from + flat * length * 0.5, Vector3.UP, ENERGY, int(t.get("embers", 10)))
 
 
-## Arrachement des marques de Rouille : flocons de rouille et éclats de ferraille qui sautent de l'ennemi.
-static func rust_rip(parent: Node, pos: Vector3, marks: int) -> void:
-	var r: Dictionary = cfg().get("rust", {})
-	_spark(parent, pos + Vector3.UP * 0.9, Vector3.UP, RUST.lightened(0.25), int(r.get("flakes_per_mark", 5)) * marks,
-		6.0, 0.45, 1.2)
+## Arrachement de l'Emprise (passif du Fantassin Consumé, 2026-11-25) : la lame arrache l'énergie de l'ennemi et le
+## Fantassin la dévore. Éclair turquoise et bouffée de brume sur l'ennemi, puis des volutes qui filent vers la poitrine
+## de `target` (le Fantassin, suivi pendant le vol) et s'y éteignent. Réglages : `fantassin.json > vfx > emprise`.
+static func emprise_rip(parent: Node, pos: Vector3, marks: int, target: Node3D = null) -> void:
+	if parent == null or not parent.is_inside_tree() or marks <= 0:
+		return
+	var e: Dictionary = cfg().get("emprise", {})
+	var chest := pos + Vector3.UP * float(e.get("chest_height", 1.0))
+	FxBursts.emit(parent, FxBursts.FLARE, chest, Vector3.UP, ENERGY, 1, 1.0, float(e.get("rip_flare", 0.6)) * (0.8 + 0.2 * marks))
+	_spark(parent, chest, Vector3.UP, ENERGY.lerp(STEEL, 0.3), int(e.get("sparks_per_mark", 4)) * marks, 5.0, 0.3, 1.0)
+	if _quality(parent) >= 1:
+		FxBursts.emit(parent, FxBursts.SMOKE, chest, Vector3.UP, MIST, int(e.get("smoke_per_mark", 1)) * marks, 0.6, 0.8)
+	if target == null or not is_instance_valid(target):
+		return
+	var n := mini(int(e.get("wisps_per_mark", 2)) * marks, int(e.get("wisps_max_per_rip", 6)))
+	for i in n:
+		if _wisps_live >= int(e.get("wisps_max", 40)):
+			return
+		_wisp(parent, chest, target, i, n, e)
 
 
-## Éclat de ferraille (3 marques arrachées) : la carcasse rouillée explose en éclats de métal, sans anneau.
-static func rust_burst(parent: Node, pos: Vector3, radius: float) -> void:
-	var r: Dictionary = cfg().get("rust", {})
-	debris(parent, pos + Vector3.UP * 0.5, int(r.get("burst_debris", 12)), 7.0, 0.09, true)
-	_spark(parent, pos + Vector3.UP * 0.8, Vector3.UP, RUST.lightened(0.35), int(r.get("burst_flakes", 18)), 9.0,
-		0.5, 1.4)
-	dust(parent, pos, 4, radius * 0.5, 0.8, 0.6, 0.0)
-	HitImpact.flash_light(parent, pos + Vector3.UP * 0.6, Color(1.0, 0.6, 0.3), 2.0, radius * 2.0, 0.16)
+## Une volute de l'Emprise : part de l'ennemi, s'élève en arc puis plonge dans la poitrine du Fantassin. Trois boules
+## de brume douce se suivent sur le même chemin (tête et deux traînes plus petites) : elle se lit comme un filet de
+## brume aspiré, pas comme une étincelle.
+static func _wisp(parent: Node, from: Vector3, target: Node3D, i: int, n: int, e: Dictionary) -> void:
+	if _wisp_mat == null:
+		var grad := Gradient.new()
+		grad.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
+		grad.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+		grad.add_point(0.25, Color(1.0, 1.0, 1.0, 0.45))
+		var tex := GradientTexture2D.new()
+		tex.gradient = grad
+		tex.fill = GradientTexture2D.FILL_RADIAL
+		tex.fill_from = Vector2(0.5, 0.5)
+		tex.fill_to = Vector2(0.5, 0.0)
+		tex.width = 64
+		tex.height = 64
+		_wisp_mat = StandardMaterial3D.new()
+		_wisp_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_wisp_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_wisp_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_wisp_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		_wisp_mat.albedo_texture = tex
+		_wisp_mat.albedo_color = Color(ENERGY.r * 0.7, ENERGY.g * 0.7, ENERGY.b * 0.7, 1.0)
+		_wisp_quad = QuadMesh.new()
+		_wisp_quad.size = Vector2.ONE
+	_count += 1
+	var size := float(e.get("wisp_size", 0.2)) * lerpf(0.75, 1.2, _h(_count, 1))
+	var a := TAU * (float(i) + _h(_count, 2)) / float(maxi(n, 1))
+	var start := from + Vector3(cos(a), lerpf(-0.3, 0.4, _h(_count, 3)), sin(a)) * 0.35
+	# Arc : la volute monte et s'écarte avant d'être aspirée
+	var lift := Vector3(cos(a) * 0.9, float(e.get("wisp_lift", 1.3)) * lerpf(0.7, 1.2, _h(_count, 4)), sin(a) * 0.9)
+	var life := float(e.get("wisp_life_s", 0.42)) * lerpf(0.85, 1.2, _h(_count, 5))
+	var delay := float(i) * float(e.get("wisp_stagger_s", 0.025))
+	var lag := float(e.get("wisp_trail_s", 0.035))
+	# Référence faible : le Fantassin peut disparaître pendant le vol (une capture libérée ferait échouer l'appel)
+	var tref: WeakRef = weakref(target)
+	for part in 3:
+		_wisp_part(parent, start, lift, tref, life, delay + lag * part, size * [1.0, 0.75, 0.5][part],
+			part == 0 and i == n - 1, e)
+
+
+static func _wisp_part(parent: Node, start: Vector3, lift: Vector3, tref: WeakRef, life: float, delay: float,
+		size: float, last: bool, e: Dictionary) -> void:
+	if _wisps_live >= int(e.get("wisps_max", 40)) * 3:
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = _wisp_quad
+	mi.material_override = _wisp_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	_wisps_live += 1
+	# Décompte au départ de l'arbre : juste même si la scène est libérée en plein vol
+	mi.tree_exiting.connect(func() -> void: _wisps_live = maxi(_wisps_live - 1, 0))
+	var chest_h := float(e.get("chest_height", 1.0))
+	mi.global_position = start
+	mi.scale = Vector3.ONE * 0.001
+	var fly := func(t: float) -> void:
+		if not is_instance_valid(mi):
+			return
+		var end := start
+		var tgt: Node3D = tref.get_ref() as Node3D
+		if tgt != null and tgt.is_inside_tree():
+			end = tgt.global_position + Vector3.UP * chest_h
+		var u := t * t * (3.0 - 2.0 * t)
+		var ctrl := start + lift
+		mi.global_position = start.lerp(ctrl, u).lerp(ctrl.lerp(end, u), u)
+		# Gonfle à l'arrachement, s'affine en approchant du Fantassin
+		mi.scale = Vector3.ONE * size * (0.5 + 0.7 * sin(PI * minf(t * 1.4, 1.0)) * (1.0 - 0.5 * t))
+	var tw := mi.create_tween()
+	tw.tween_interval(delay)
+	tw.tween_method(fly, 0.0, 1.0, life)
+	tw.tween_callback(func() -> void:
+		var tgt: Node3D = tref.get_ref() as Node3D
+		if last and tgt != null and tgt.is_inside_tree() and mi.get_parent() != null:
+			FxBursts.emit(mi.get_parent(), FxBursts.FLARE, tgt.global_position + Vector3.UP * chest_h, Vector3.UP, ENERGY, 1,
+				1.0, float(e.get("absorb_flare", 0.7)))
+		mi.queue_free())
+
+
+## L'Emprise éclate (3 marques arrachées d'un coup) : l'énergie accumulée dans l'ennemi explose en turquoise. Onde
+## d'air, éclair, gerbe d'éclats d'énergie, brume, lumière brève, sans anneau au sol.
+static func emprise_burst(parent: Node, pos: Vector3, radius: float) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var e: Dictionary = cfg().get("emprise", {})
+	var mid := pos + Vector3.UP * 0.8
+	FxBursts.emit(parent, FxBursts.FLARE, mid, Vector3.UP, STEEL.lerp(ENERGY, 0.4), 1, 1.0, float(e.get("burst_flare", 2.2)))
+	_spark(parent, mid, Vector3.UP, ENERGY.lerp(STEEL, 0.2), int(e.get("burst_sparks", 26)), 9.0, 0.5, 1.4)
+	if _aaa():
+		FxBursts.emit(parent, FxBursts.EMBERS, mid, Vector3.UP, ENERGY, int(e.get("burst_embers", 14)), 1.3)
+	if _quality(parent) >= 1:
+		FxBursts.emit(parent, FxBursts.SMOKE, pos + Vector3.UP * 0.4, Vector3.UP, MIST, int(e.get("burst_smoke", 4)), 1.2, 1.3)
+	HitImpact.flash_light(parent, mid, ENERGY, float(e.get("burst_light", 2.4)), radius * 2.0, 0.16)
 	if _aaa():
 		shockwave(parent, pos, radius * 1.4, 0.38, 0.8)
 
@@ -731,7 +835,7 @@ static func blade_catch(parent: Node, pos: Vector3) -> void:
 
 
 ## Départ du dash : il fend l'air. Lance d'énergie fine dans l'axe du dash (longueur = distance parcourue), fumée
-## arrachée au sol sous les bottes, étincelles de rouille projetées vers l'arrière.
+## arrachée au sol sous les bottes, étincelles d'énergie projetées vers l'arrière.
 ## Renvoie vrai si l'effet est parti (faux hors style AAA : l'appelant garde alors ses anciennes étincelles).
 static func dash_burst(parent: Node, feet: Vector3, dir: Vector3, distance: float) -> bool:
 	if parent == null or not parent.is_inside_tree() or not _aaa():
@@ -741,7 +845,7 @@ static func dash_burst(parent: Node, feet: Vector3, dir: Vector3, distance: floa
 	flat = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
 	_spear(parent, feet + Vector3.UP * float(d.get("height", 0.95)) - flat * 0.3, flat, distance + float(d.get("overshoot", 0.8)),
 		0.0, false, "dash_aaa")
-	FxBursts.emit(parent, FxBursts.SPARKS, feet + Vector3.UP * 0.25, (-flat + Vector3.UP * 0.5).normalized(), RUST.lerp(STEEL, 0.3),
+	FxBursts.emit(parent, FxBursts.SPARKS, feet + Vector3.UP * 0.25, (-flat + Vector3.UP * 0.5).normalized(), ENERGY.lerp(STEEL, 0.4),
 		int(d.get("sparks", 10)), 0.8)
 	if _quality(parent) >= 1:
 		FxBursts.emit(parent, FxBursts.SMOKE, feet + Vector3.UP * 0.2, (-flat + Vector3.UP * 0.4).normalized(),

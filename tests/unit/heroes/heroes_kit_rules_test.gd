@@ -28,7 +28,7 @@ func test_fantassin_sheet_has_reference_stats() -> void:
 	assert_float(float(st["armor"])).is_equal(10.0)
 	assert_float(float(st["dash_cooldown"])).is_equal(0.7)
 	assert_array(HeroKit.piece_names(Roster.data("fantassin"))).is_equal(
-			["Combo d'épée", "Lame boomerang", "Tempête de ferraille", "Rouille mordante"])
+			["Combo d'épée", "Lame boomerang", "Tempête dévorante", "Emprise"])
 
 
 func test_skill_is_accepted_when_ready() -> void:

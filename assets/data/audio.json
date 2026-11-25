@@ -182,6 +182,25 @@
 				"fantassin_ult_release_2.wav"
 			]
 		},
+		"fantassin_emprise_rip": {
+			"volume_db": -9.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"fantassin_emprise_rip_1.wav",
+				"fantassin_emprise_rip_2.wav",
+				"fantassin_emprise_rip_3.wav"
+			]
+		},
+		"fantassin_emprise_burst": {
+			"volume_db": -4.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"fantassin_emprise_burst_1.wav",
+				"fantassin_emprise_burst_2.wav"
+			]
+		},
 		"crit": {
 			"volume_db": -3.0,
 			"bus": "Effets",

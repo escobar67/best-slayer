@@ -147,7 +147,7 @@ static func contained_seal_bonus(pulses_left: int, pulse_damage: float, mult: fl
 
 
 ## Réduction de recharge accordée par un arrachement de rouille, bornée par ce qui reste du plafond du lancer
-## (augment « Tranche rouillée » : sans plafond, quatre cibles à 3 marques rendraient la lame prête aussitôt).
+## (augment « Tranche dévorante » : sans plafond, quatre cibles à 3 marques rendraient la lame prête aussitôt).
 ## Exemple : `capped_cut(0.9, 1.5)` → 0,9 ; `capped_cut(0.9, 0.4)` → 0,4 ; plafond < 0 = pas de plafond.
 static func capped_cut(requested: float, budget_left: float) -> float:
 	if budget_left < 0.0:
