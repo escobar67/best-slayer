@@ -106,6 +106,16 @@ func _run() -> void:
 	if _view == "34":
 		# Trois quarts arrière : la caméra tourne de 40° autour du héros
 		(_player.get_node("CameraPivot") as Node3D).rotation.y += deg_to_rad(40.0)
+	elif _view == "coop":
+		# Coop : un allié (héros distant, Brèche) à 5 m ; la caméra de mort doit le garder dans le cadre
+		var ally := (load("res://src/gameplay/player/player.tscn") as PackedScene).instantiate() as Node3D
+		ally.set("is_local", false)
+		ally.set("use_roster_selection", false)
+		ally.set("hero_id", "breche" if _hero != "breche" else "severe")
+		ally.set("hub_mode", true)
+		_player.get_parent().add_child(ally)
+		ally.global_position = _player.global_position + Vector3(4.0, 0.0, 2.5)
+		await _wait(5)
 	var ent: Node = _player.get_node("HeroEntrance")
 	var phase: String = PHASES.get(_part, "arrival")
 	_watch_release(_player)
@@ -118,7 +128,7 @@ func _run() -> void:
 		"revive", "respawn":
 			_player.call("_die")
 			ent.call("seek", 99.0)
-			await _wait(180)   # la caméra de mort a fini sa grue et tient le corps (délai solo : 3 s)
+			await _wait(160)   # la caméra de mort a fini sa grue (2,6 s), avant la réapparition automatique du serveur (3 s)
 			_player.call("respawn", _player.global_position, 1.0, 0.5 if phase == "revive" else 1.0)
 	var total := float(ent.call("length_of", phase))
 	if phase == "death":
