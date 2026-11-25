@@ -16,6 +16,7 @@ const MetaModel := preload("res://src/core/meta_model.gd")
 const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
 const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const MapCatalog := preload("res://src/core/map_catalog.gd")
+const LoadingScreen := preload("res://src/ui/loading_screen.gd")
 const ObsidianShard := preload("res://src/vfx/obsidian_shard.gd")
 const HeroSheet := preload("res://src/ui/hero_sheet_model.gd")
 const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
@@ -828,7 +829,7 @@ func _resume() -> void:
 	MatchSettings.resume = data
 	MatchSettings.map = MapCatalog.resolve(GameData.get_domain("arena_maps"), str(data.get("map", "cour")))
 	NetSession.use_offline(get_tree())   # solo : pair hors ligne, aucune socket (plan multijoueur E09b)
-	get_tree().change_scene_to_file(MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map))
+	LoadingScreen.launch(get_tree(), MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map), LoadingScreen.solo_info())
 
 
 func _play(mode: String) -> void:
@@ -863,7 +864,7 @@ func _start(mode: String, seed: int) -> void:
 	MatchSettings.seed = seed
 	MatchSettings.mutators = "auto"   # mutateurs tirés à la graine (GDD Mutateurs de partie)
 	MatchSettings.intro = true   # arrivée des héros sur l'arène
-	get_tree().change_scene_to_file(MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map))
+	LoadingScreen.launch(get_tree(), MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map), LoadingScreen.solo_info())
 
 
 func _show_stats() -> void:

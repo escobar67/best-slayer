@@ -12,6 +12,8 @@ extends Area3D
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 ## Après les héros (priorité 0) : la trame lue est celle du tick en cours, quel que soit l'ordre des nœuds.
 const PHYSICS_PRIORITY := 10
+const BEACON_SHADER := preload("res://assets/shaders/fx_beacon.gdshader")
+const BEACON_RING_SHADER := preload("res://assets/shaders/fx_beacon_ring.gdshader")
 
 ## Directeur qui a posé le point d'intérêt (seul à décider).
 var director: Node
@@ -61,21 +63,7 @@ func _ready() -> void:
 	stone.material_override = stone_mat
 	stone.visible = pedestal
 	add_child(stone)
-	var column := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.35
-	cyl.bottom_radius = 0.55
-	cyl.height = 14.0
-	column.mesh = cyl
-	column.position.y = 7.0
-	var light_mat := StandardMaterial3D.new()
-	light_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	light_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	light_mat.albedo_color = Color(gold, 0.28)
-	light_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	column.material_override = light_mat
-	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(column)
+	_build_beacon(gold)
 	_label = Label3D.new()
 	_label.position.y = 2.4
 	_label.font_size = 52
@@ -87,6 +75,81 @@ func _ready() -> void:
 	body_entered.connect(func(b: Node3D) -> void: _set_hero(b, true))
 	body_exited.connect(func(b: Node3D) -> void: _set_hero(b, false))
 	refresh_prompt()
+
+
+## Faisceau de balise (refonte AAA) : cœur + halo en shader, anneau de sol, étincelles qui montent. Visuel seulement.
+func _build_beacon(tint: Color) -> void:
+	var beam := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.5
+	cyl.bottom_radius = 0.9
+	cyl.height = 16.0
+	cyl.radial_segments = 24
+	cyl.rings = 1
+	beam.mesh = cyl
+	beam.position.y = 8.0
+	var beam_mat := ShaderMaterial.new()
+	beam_mat.shader = BEACON_SHADER
+	beam_mat.set_shader_parameter("color", tint)
+	beam.material_override = beam_mat
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(beam)
+	var ring := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(5.4, 5.4)
+	quad.orientation = PlaneMesh.FACE_Y
+	ring.mesh = quad
+	ring.position.y = 0.04
+	var ring_mat := ShaderMaterial.new()
+	ring_mat.shader = BEACON_RING_SHADER
+	ring_mat.set_shader_parameter("color", tint)
+	ring.material_override = ring_mat
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ring)
+	# Étincelles : petites étoiles qui montent le long du faisceau (hasard du moteur de particules, cosmétique)
+	var sparks := CPUParticles3D.new()
+	sparks.amount = 28
+	sparks.lifetime = 3.2
+	sparks.preprocess = 3.2
+	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	sparks.emission_sphere_radius = 0.7
+	sparks.direction = Vector3.UP
+	sparks.spread = 6.0
+	sparks.gravity = Vector3.ZERO
+	sparks.initial_velocity_min = 1.4
+	sparks.initial_velocity_max = 2.6
+	sparks.scale_amount_min = 0.5
+	sparks.scale_amount_max = 1.0
+	var spark_mesh := QuadMesh.new()
+	spark_mesh.size = Vector2(0.16, 0.16)
+	var spark_mat := StandardMaterial3D.new()
+	spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spark_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	spark_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	spark_mat.albedo_color = tint.lerp(Color.WHITE, 0.5)
+	spark_mat.vertex_color_use_as_albedo = true
+	var dot := GradientTexture2D.new()
+	dot.fill = GradientTexture2D.FILL_RADIAL
+	dot.fill_from = Vector2(0.5, 0.5)
+	dot.fill_to = Vector2(0.5, 0.0)
+	dot.width = 32
+	dot.height = 32
+	var dot_grad := Gradient.new()
+	dot_grad.set_color(0, Color.WHITE)
+	dot_grad.set_color(1, Color(1, 1, 1, 0))
+	dot.gradient = dot_grad
+	spark_mat.albedo_texture = dot
+	spark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	spark_mesh.material = spark_mat
+	sparks.mesh = spark_mesh
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0.0))
+	fade.add_point(0.15, Color(1, 1, 1, 1.0))
+	fade.set_color(1, Color(1, 1, 1, 0.0))
+	sparks.color_ramp = fade
+	sparks.position.y = 0.3
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sparks)
 
 
 ## Héros LOCAL à portée (null sinon) : l'invite et le Forgeron (`forge_shop.gd`) ne regardent que lui.

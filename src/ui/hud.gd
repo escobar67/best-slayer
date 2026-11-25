@@ -12,6 +12,7 @@ const AbilityIcon := preload("res://src/ui/hud_ability_icon.gd")
 const Alerts := preload("res://src/ui/hud_alerts.gd")
 const EndScreen := preload("res://src/ui/hud_end_screen.gd")
 const HudScaler := preload("res://src/ui/hud_scaler.gd")
+const CelestePlate := preload("res://src/ui/celeste_plate.gd")
 
 ## Emplacements de capacités (bas centre, à droite de la vie). `ratio` : méthode du héros qui renvoie
 ## restant / total ; `flight` : méthode optionnelle « compétence en vol » ; `signal` : jauge pilotée par signal
@@ -262,7 +263,7 @@ func _layout_scene_nodes() -> void:
 			c.visible = false
 	items_label.visible = false
 	# Texte de compétence du héros (rappel, relance, garde…) au-dessus des icônes
-	place(skill_label, Control.PRESET_CENTER_BOTTOM, -300.0, -190.0, 300.0, -166.0)
+	place(skill_label, Control.PRESET_CENTER_BOTTOM, -300.0, -202.0, 300.0, -178.0)
 	skill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	skill_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	skill_label.add_theme_constant_override("outline_size", 5)
@@ -274,11 +275,13 @@ func _layout_scene_nodes() -> void:
 ## découpe d'éclat (graine différente), les éliminations passent en légende + grand nombre, la vague garde sa place.
 ## Le style est lu à la création du HUD : un changement dans les options vaut pour la partie suivante.
 func _layout_celeste() -> void:
-	var seeds := {"VitalsPlate": 11, "WavePlate": 23, "KillsPlate": 37}
-	for plate_name: String in seeds:
+	# Céleste v2 (2026-11-25, choix de Juan David) : plaques ornées (arche, filets, constellations), `celeste_plate.gd`.
+	var variants := {"VitalsPlate": CelestePlate.Variant.VITALS, "WavePlate": CelestePlate.Variant.ARCH,
+			"KillsPlate": CelestePlate.Variant.LEFT}
+	for plate_name: String in variants:
 		var plate := root.get_node_or_null(plate_name) as PanelContainer
 		if plate != null:
-			plate.add_theme_stylebox_override("panel", UiTheme.faille_plate(int(seeds[plate_name])))
+			plate.add_theme_stylebox_override("panel", CelestePlate.make(variants[plate_name], 18, 8))
 	place(root.get_node("KillsPlate") as Control, Control.PRESET_TOP_LEFT, 10.0, 8.0, 196.0, 78.0)
 	var caption := Label.new()
 	caption.name = "KillsCaption"
@@ -323,7 +326,7 @@ func _build_icons() -> void:
 	row.add_theme_constant_override("separation", 14)
 	root.add_child(row)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	place(row, Control.PRESET_CENTER_BOTTOM, -160.0, -162.0, 160.0, -98.0)
+	place(row, Control.PRESET_CENTER_BOTTOM, -170.0, -172.0, 170.0, -98.0)
 	for slot: Dictionary in ABILITY_SLOTS:
 		var icon: Control = AbilityIcon.new()
 		icon.name = "Icon_%s" % slot["id"]

@@ -179,7 +179,7 @@ msgid "sheet.sword_reach"
 msgstr "Portée du combo d’épée"
 
 msgid "sheet.rust_marks"
-msgstr "Marques de rouille par ennemi"
+msgstr "Marques d'Emprise par ennemi"
 
 msgid "sheet.armor_power_cap"
 msgstr "Plafond de dégâts d’Acier résonant"
@@ -460,7 +460,7 @@ msgid "guide.fantassin.estoc"
 msgstr "Estoc chargé · Maintiens [%s] puis relâche : ruée plus longue et plus forte selon la charge. S’il touche, [%s] = finisher."
 
 msgid "guide.fantassin.moulinet"
-msgstr "Moulinet · [%s], [%s], une courte pause, [%s] : tour complet qui frappe plus fort et plus loin que le finisher, et pose 2 marques de Rouille."
+msgstr "Moulinet · [%s], [%s], une courte pause, [%s] : tour complet qui frappe plus fort et plus loin que le finisher, et pose 2 marques d'Emprise."
 
 msgid "move.lame_montante"
 msgstr "Lame montante"
@@ -656,7 +656,7 @@ msgid "hero.fantassin.style"
 msgstr "Bretteur polyvalent · mêlée et lancer"
 
 msgid "hero.fantassin.pitch"
-msgstr "Le soldat de référence : solide, rapide et simple à prendre en main. Il marque les ennemis à l'épée, puis les arrache d'un lancer de lame qui touche à l'aller comme au retour."
+msgstr "Un soldat que son propre pouvoir dévore : solide, rapide et simple à prendre en main. Son épée pose l'Emprise sur les ennemis, puis il l'arrache d'un lancer de lame qui touche à l'aller comme au retour."
 
 msgid "hero.fantassin.attack"
 msgstr "Trois coups en arc. Le dernier, plus large, interrompt les préparations ennemies."
@@ -665,10 +665,10 @@ msgid "hero.fantassin.skill"
 msgstr "Lancée tout droit, la lame touche à l'aller et au retour. La rattraper rend la moitié de la recharge."
 
 msgid "hero.fantassin.passive"
-msgstr "Chaque coup d'épée pose une marque ; la lame les arrache pour des dégâts en plus. Trois d'un coup : éclat de ferraille."
+msgstr "Chaque coup d'épée pose une marque d'Emprise ; la lame les arrache et il en dévore l'énergie : dégâts en plus, recharge plus courte. Trois d'un coup : l'Emprise éclate."
 
 msgid "hero.fantassin.ultimate"
-msgstr "Huit lames partent en étoile autour de lui et reviennent, en arrachant les marques."
+msgstr "Huit lames d'énergie partent en étoile autour de lui et reviennent, en arrachant l'Emprise."
 
 msgid "hero.breche.style"
 msgstr "Rempart · corps à corps, encaisse et renvoie"
@@ -1280,3 +1280,117 @@ msgstr "jour"
 
 msgid "map.button"
 msgstr "%s · %s"
+
+msgid "loading.title"
+msgstr "CHARGEMENT"
+
+msgid "loading.stage.load"
+msgstr "Chargement de l'arène"
+
+msgid "loading.stage.build"
+msgstr "Mise en place de l'arène"
+
+msgid "loading.stage.wait"
+msgstr "En attente des autres joueurs"
+
+msgid "loading.stage.ready"
+msgstr "Prêt"
+
+msgid "loading.tip_label"
+msgstr "ASTUCE"
+
+msgid "loading.you"
+msgstr "toi"
+
+msgid "loading.slot_tag"
+msgstr "J%d  ·  %s"
+
+msgid "loading.tip.1"
+msgstr "Sur l'écran d'amélioration, R relance les trois cartes. Tu as trois relances par partie."
+
+msgid "loading.tip.2"
+msgstr "Rouge : corps à corps. Vert acide : tir. Orange : feu et explosion. Bleu : foudre. Violet : la Faille. Or : récompense."
+
+msgid "loading.tip.3"
+msgstr "Le Faucheur est pointu, le Tireur est rond avec un orifice, le Tank est large et carré, le Pétard est petit avec une mèche."
+
+msgid "loading.tip.4"
+msgstr "Les annonces d'attaque des ennemis et des boss passent toujours au-dessus des autres effets : lis le sol."
+
+msgid "loading.tip.5"
+msgstr "Une graine copiée depuis ton historique rejoue exactement la même partie."
+
+msgid "loading.tip.6"
+msgstr "Des boss ferment les paliers de la partie : soigne ton build avant de les affronter."
+
+msgid "loading.tip.7"
+msgstr "En coop, un même héros peut être pris par plusieurs joueurs."
+
+msgid "loading.tip.8"
+msgstr "En solo, Échap met la partie en pause. En coop, le jeu continue pendant que tu choisis."
+
+msgid "loading.tip.9"
+msgstr "Un coup bien placé vaut mieux que dix coups espérés."
+
+msgid "loading.quip.1"
+msgstr "Le chargement est long ? Pense à ceux qui attendent le boss."
+
+msgid "loading.quip.2"
+msgstr "Pendant ce temps, les ennemis s'échauffent."
+
+msgid "loading.quip.3"
+msgstr "Respire un bon coup. Tu en auras besoin."
+
+msgid "loading.quip.4"
+msgstr "L'arène n'est pas prête. Toi non plus, mais elle, au moins, elle charge."
+
+msgid "loading.quip.5"
+msgstr "Ne te fie pas aux barres de chargement. Ni aux Tanks."
+
+msgid "loading.quip.6"
+msgstr "Les morts ne se plaignent jamais des temps de chargement."
+
+msgid "loading.quip.7"
+msgstr "Chaque seconde ici est une seconde de survie gratuite."
+
+msgid "loading.quip.8"
+msgstr "Ça mijote. Les ennemis aussi."
+
+msgid "loading.quip.9"
+msgstr "Dernière chance de regretter ton build."
+
+msgid "lobby.title"
+msgstr "SÉLECTION DES HÉROS"
+
+msgid "lobby.players"
+msgstr "ÉQUIPE"
+
+msgid "lobby.state.host"
+msgstr "HÔTE"
+
+msgid "lobby.state.locked"
+msgstr "VERROUILLÉ"
+
+msgid "lobby.state.choosing"
+msgstr "CHOISIT…"
+
+msgid "lobby.state.empty"
+msgstr "EN ATTENTE D'UN JOUEUR…"
+
+msgid "lobby.you"
+msgstr "toi"
+
+msgid "lobby.lock"
+msgstr "VERROUILLER"
+
+msgid "lobby.unlock"
+msgstr "DÉVERROUILLER"
+
+msgid "lobby.heroes"
+msgstr "CHOISIS TON HÉROS"
+
+msgid "lobby.drag_hint"
+msgstr "Glisser pour tourner le héros"
+
+msgid "lobby.slot_tag"
+msgstr "J%d  ·  %s"

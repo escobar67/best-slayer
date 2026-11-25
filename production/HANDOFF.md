@@ -25,11 +25,26 @@
   lâchent, bascule sur le côté) ; relève par les braises. Brèche : émerge de la Faille dans la coquille de ses remparts qui
   s'ouvrent ; mort `Death01`, remparts posés au sol ; relève assise puis à genou. Demain-9 : glissade puis freinage
   accroupie ; mort `Death01` ; relève = rembobinage. Pas de clignotement d'invulnérabilité ni de pilier de lumière commun
-  pendant une séquence (ils cachaient le relevé). `data_version` **61**. GDD `feedback-et-juice.md` R-F7. Tests
+  pendant une séquence (ils cachaient le relevé). `data_version` **63** (61 et 62 pris par #106 et #107). GDD `feedback-et-juice.md` R-F7. Tests
   `tests/unit/player/entrance_rules_test.gd`, `tests/integration/controller/hero_entrance_test.gd`. Captures image par image
   (`tools/qa/capture_entrance.gd`, `--fixed-fps 60`, modes arrivee / mort / releve / reapparition / partie) et planches
   `production/qa/evidence/entree-<héros>-<séquence>[-34]-planche-2026-11-25.png` (`tools/qa/planche_entree.py`) ; réglage
   rapide des poses sans arène : `tools/qa/apercu_sequence.gd`. Non vérifié : en jeu sur carte graphique, réseau réel.
+- 2026-11-25 après-midi (Claude, branche `claude/2026-11-25-fantassin-consume`) : **le Fantassin n'est plus rouillé,
+  il est consumé** (décision de Juan David : « l'aspect rouille ne rentre plus trop en compte », référence Viego).
+  Noms choisis par lui : **Le Fantassin Consumé**, passif **Emprise**, ultime **Tempête dévorante** ; augments renommés
+  « Emprise profonde », « Tranche dévorante », « Tempête d'Emprise » ; textes FR (fiche, guide, présentation) à jour.
+  Noms internes `rust_*` / `storm_rust` gardés (données, réseau, tests). **Marques** : losanges turquoise (blanc froid à
+  3) et, sur le corps de l'ennemi, fissures turquoise qui s'étendent avec les marques + brume de silhouette (nouveau
+  shader `fx_emprise_overlay.gdshader` posé en `material_overlay` par `rust_marks.gd`, joueur local seulement, 12
+  maillages au plus par ennemi). **Arrachage** : éclair, brume, volutes aspirées vers la poitrine du Fantassin
+  (`FantassinFx.emprise_rip`, plafond de volutes en vol) ; **éclat à 3 marques** en énergie turquoise
+  (`emprise_burst`). Plus de ferraille ni d'étincelles rouille (finisher, dash, traînée). **Sons** : couche discrète
+  de pouvoir (souffles spectraux, murmures, drone, prises réelles Oculus) sous tous les sons du Fantassin, −12 à −18 dB ;
+  deux sons nouveaux `fantassin_emprise_rip` (×3) et `fantassin_emprise_burst` (×2). Bible artistique et GDD héros à
+  jour (ligne de palette « Énergie du Fantassin » turquoise). `data_version` 61. Preuves :
+  `production/qa/evidence/fantassin-consume-*-2026-11-25.jpg`. Reste : le modèle 3D garde quelques détails rouillés
+  dans ses textures (chantier « refonte 3D des héros », à reprendre avec lui) ; écoute des sons par Juan David.
 - 2026-11-25 soir (Claude, conversation avec Juan David, branche `claude/2026-11-25-demain-sons-impacts-sol`) :
   **plus d'anneau à fissures sous les attaques des héros + sons de Demain-9 refaits autour du temps**. (1)
   `Fx.ground_hit` (`src/core/fx.gd`, réglages `feedback.json > ground_hit`) : onde d'air, poussière, lueur douce ;
@@ -65,6 +80,34 @@
   toutes les 0,35 s), son de pleine charge `fantassin_blade_catch` (au lieu du son de parade). `data_version` **58**.
   Preuve : `production/qa/evidence/camera-ultime-severe-et-fantassin-2026-11-25.jpg` (Forward+ via Vulkan logiciel).
   Propositions de plans de caméra pour les 4 héros : rapport du jour. Non vérifié : en jeu sur carte graphique.
+
+- **2026-11-25 · Claude · Refonte interface AAA (style Céleste v2), non commitée** — branche `claude/2026-11-25-ecrans-selection-chargement`.
+  Fichiers : `src/ui/celeste_ornament.gd`, `celeste_plate.gd` (nouveaux), `hud.gd`, `hud_ability_icon.gd`, `forge_shop.gd`,
+  `ui_theme.gd` (boutons, panneaux, `card_style`), `src/gameplay/events/event_poi.gd` (faisceaux),
+  `assets/shaders/fx_beacon.gdshader` + `fx_beacon_ring.gdshader`, `design/ux/style-interface.md` (validé),
+  tests `tests/unit/ui/celeste_ornament_test.gd`, captures `tools/qa/capture_hud_aaa.gd`, `capture_ecrans_aaa.gd`,
+  `capture_faisceau.gd`. Preuves : `production/qa/evidence/aaa-*.png`, `levelup-rarities-2026-11-12.png`,
+  `forge-ecran-aaa-*`. État : tests UI 163 verts, lints chaînes et hasard verts. Reste : plaque de cœurs du HUD,
+  boutons secondaires de l'accueil (Hub, Cour des Astres, coop), recapture du HUD en arène après les plaques v2,
+  essai 1280×720 et manette, suite complète avant fusion.
+- 2026-11-25 soir (Claude, conversation avec Juan David, branche `claude/2026-11-25-ecrans-selection-chargement`, locaux,
+  rien de commité) : **écran de chargement de partie + nouvel écran de sélection des héros en coop** (demande : « écran de
+  chargement au lancement » et « sélection coop pas très sexy, plutôt façon Valorant / LoL »). (1) **Chargement**
+  (GDD Menus & hub R11) : `src/ui/loading_screen.gd` (couche 200) + `loading_model.gd` ; une carte par joueur (portrait,
+  nom, rôle, « J2 · toi »), barre à progression réelle du chargement en arrière-plan puis étape « mise en place »,
+  astuce + phrase sarcastique tournantes (9), durée minimale 1,6 s, étape « en attente des autres » en coop ; branché
+  sur le menu principal, le hub (solo) et `NetSession._load` (reste jusqu'à RUNNING). Désactivé en headless. Réglages
+  `hud.json > loading_screen`. (2) **Sélection coop** : `src/ui/lobby_select_screen.gd` (couche 90) +
+  `lobby_screen_model.gd` + `hero_stage.gd` (héros 3D tournable) + `hero_portraits.gd` ; colonne d'équipe (J1 à J4 avec
+  état hôte / verrouillé / choisit / libre), fiche du héros, grille de 4 tuiles ; branché par
+  `net_lobby_panel.gd > _update_screen()` (anciens widgets et noms de nœuds conservés, cachés derrière).
+  `data_version` **58**. Textes `loading.*` et `lobby.*` dans `fr.po`. Preuves : `production/qa/evidence/chargement-*-v2.png`,
+  `selection-coop-*-v2.png`. Tests : `tests/unit/ui/loading_model_test.gd`, `lobby_screen_model_test.gd`.
+  **À valider par Juan David** : le ressenti des deux écrans au clavier / souris / manette ; astuces et phrases à relire
+  par `bs-team-narratif` ; portrait du Fantassin = planche en T (à remplacer) ; carte non transmise en ligne donc absente
+  du chargement coop ; `HeroStage` duplique le code d'aperçu du menu (à factoriser) ; le style Céleste d'interface
+  reste en brouillon (`design/ux/style-interface.md`) : ces deux écrans le suivent à la demande de Juan David. Non
+  vérifié : flux coop réel en ligne (lobby → écran) hors tests, 1280×720 et autres échelles d'interface.
 - 2026-11-25 après-midi (Claude, conversation avec Juan David, branche `claude/2026-11-25-revue-attaques`, PR #101) :
   **revue AAA des attaques des 4 héros** (demande : « qualité, sensation de force de frappe, bruits »). (1) **Brèche
   revient aux vagues d'énergie** de la PR #100 (choix de Juan David : la version « pierre qui se soulève » fusionnée

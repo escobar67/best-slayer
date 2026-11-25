@@ -106,6 +106,15 @@
  "fantassin_ult_windup": [
   "fantassin_ult_windup_1.wav"
  ],
+ "fantassin_emprise_rip": [
+  "fantassin_emprise_rip_1.wav",
+  "fantassin_emprise_rip_2.wav",
+  "fantassin_emprise_rip_3.wav"
+ ],
+ "fantassin_emprise_burst": [
+  "fantassin_emprise_burst_1.wav",
+  "fantassin_emprise_burst_2.wav"
+ ],
  "finisher": [
   "finisher_1.wav",
   "finisher_2.wav",

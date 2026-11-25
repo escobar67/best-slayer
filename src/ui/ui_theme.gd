@@ -401,9 +401,12 @@ static func _build_celeste() -> Theme:
 static func celeste_button(state: String, pad_x := 30, ornament := true) -> StyleBox:
 	var b := CelesteBox.new()
 	b.kind = CelesteBox.Kind.PILL
-	b.chamfer = 7.0
-	# Fêlure cyan au coin seulement quand le bouton est actif : au repos, un liseré net et rien d'autre
-	b.ornament = ornament and state in ["hover", "pressed"]
+	# Céleste v2 (2026-11-25) : pilule à liseré fin ; arc et étoile de constellation au bout gauche (planche composants).
+	b.chamfer = 0.0
+	b.radius = -1.0
+	b.ornament = ornament and state != "disabled"
+	b.ornament_style = CelesteBox.Ornament.STAR
+	b.ornament_color = Color(IVORY, 0.95 if state in ["hover", "pressed", "focus"] else 0.7)
 	b.content_margin_left = pad_x
 	b.content_margin_right = pad_x
 	b.content_margin_top = 9
@@ -428,6 +431,7 @@ static func celeste_button(state: String, pad_x := 30, ornament := true) -> Styl
 			b.fill_bottom = Color(0.03, 0.035, 0.05, 0.5)
 			b.border = Color(LINE, 0.25)
 			b.ornament_color = Color(1, 1, 1, 0.35)
+			b.ornament = false
 		"focus":
 			b.fill_top = Color(0, 0, 0, 0)
 			b.fill_bottom = Color(0, 0, 0, 0)
@@ -452,16 +456,17 @@ static func celeste_button(state: String, pad_x := 30, ornament := true) -> Styl
 static func celeste_panel(ornament := true, corner := 14.0, pad := 24) -> StyleBox:
 	var b := CelesteBox.new()
 	b.kind = CelesteBox.Kind.PANEL
-	b.radius = corner
-	b.chamfer = 10.0
+	b.radius = maxf(corner, 22.0)
+	b.chamfer = 0.0
 	b.ornament = ornament
+	b.ornament_style = CelesteBox.Ornament.STAR
 	b.fill_top = Color(0.045, 0.05, 0.065, 0.86)
 	b.fill_bottom = Color(0.025, 0.03, 0.04, 0.9)
-	b.border = Color(LINE, 0.32)
-	b.border_width = 1.2
+	b.border = Color(LINE, 0.4)
+	b.border_width = 1.3
 	b.set_content_margin_all(pad)
 	if ornament:
-		b.ornament_color = Color(ACCENT, 0.8)
+		b.ornament_color = Color(IVORY, 0.9)
 	return b
 
 
@@ -576,7 +581,25 @@ static func bar_background() -> StyleBoxFlat:
 
 
 ## Style d'une carte d'objet : éclat de verre entier (non découpé) teinté par la couleur de rareté ; `hover` = plus vif.
-static func card_style(rarity := Color.WHITE, hover := false) -> StyleBoxTexture:
+static func card_style(rarity := Color.WHITE, hover := false) -> StyleBox:
+	if is_celeste():
+		# Céleste v2 : carte sombre à double arc et étoile, liseré à la couleur de rareté (planche composants),
+		# halo au survol. La rareté se lit aussi par le libellé, les losanges et le motif des coins (levelup_card.gd).
+		var b := CelesteBox.new()
+		b.kind = CelesteBox.Kind.PANEL
+		b.radius = 22.0
+		b.ornament = true
+		b.ornament_style = CelesteBox.Ornament.STAR
+		b.ornament_color = Color(IVORY, 0.95)
+		b.fill_top = Color(0.06, 0.07, 0.095, 0.93).lerp(Color(rarity, 0.93), 0.08)
+		b.fill_bottom = Color(0.025, 0.03, 0.045, 0.95).lerp(Color(rarity, 0.95), 0.05)
+		b.border = Color(Color.WHITE.lerp(rarity, 0.85), 0.95 if hover else 0.7)
+		b.border_width = 2.2 if hover else 1.5
+		if hover:
+			b.glow = Color(rarity, 0.75)
+			b.glow_size = 9.0
+		b.set_content_margin_all(18)
+		return b
 	var sb := StyleBoxTexture.new()
 	sb.texture = CARD_TEXTURE
 	var tint := Color.WHITE.lerp(rarity, 0.6)

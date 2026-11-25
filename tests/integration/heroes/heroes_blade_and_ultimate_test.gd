@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## Couvre : GDD Héros & compétences CA-02 (lame aller ET retour, rattrapage, rappel ; TR-heros-003),
-## CA-03 (arrachement F3 et éclat), CA-06 (Tempête de ferraille). Story heros-et-competences-003.
+## CA-03 (arrachement F3 et éclat), CA-06 (Tempête dévorante). Story heros-et-competences-003.
 ## Les ennemis sont figés (physique coupée) : seule la lame bouge.
 
 const Combat := preload("res://src/gameplay/combat/combat.gd")
