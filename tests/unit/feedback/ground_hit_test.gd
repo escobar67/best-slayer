@@ -7,7 +7,8 @@ const Fx := preload("res://src/core/fx.gd")
 const GameData := preload("res://src/core/game_data.gd")
 ## Fichiers des héros : seuls les anneaux longs listés (télégraphes, préparation d'ultime) y restent permis.
 const HERO_FILES := ["res://src/gameplay/player/player.gd", "res://src/gameplay/player/hero_moves.gd",
-	"res://src/gameplay/player/roster_kit.gd", "res://src/gameplay/player/severe_crescents.gd"]
+	"res://src/gameplay/player/roster_kit.gd", "res://src/gameplay/player/severe_crescents.gd",
+	"res://src/gameplay/player/hero_entrance.gd"]
 const ALLOWED_RINGS := 3
 
 

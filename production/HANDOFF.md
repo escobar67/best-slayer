@@ -15,7 +15,7 @@
   **plus d'anneau à fissures sous les attaques des héros + sons de Demain-9 refaits autour du temps**. (1)
   `Fx.ground_hit` (`src/core/fx.gd`, réglages `feedback.json > ground_hit`) : onde d'air, poussière, lueur douce ;
   remplace les 44 `Fx.ring` courts / `Fx.impact` de `player.gd`, `hero_moves.gd`, `roster_kit.gd`,
-  `severe_crescents.gd`, et la marque au sol de la mort d'un ennemi (`feedback_service.gd`). Rebond du Piqué de
+  `severe_crescents.gd`, `hero_entrance.gd` (arrivées, #102), et la marque au sol de la mort d'un ennemi (`feedback_service.gd`). Rebond du Piqué de
   Demain-9 = éclats de temps au contact (c'était l'anneau de la capture de Juan David). Liseré de `fx_shockwave` 0,18
   → 0,08 (`FxShock.spawn` prend un `dust` optionnel). Restent 3 anneaux longs côté héros, verrouillés par
   `tests/unit/feedback/ground_hit_test.gd`. (2) `tools/audio/build_demain_sfx.py` : plus de prises jouet/cartoon ;

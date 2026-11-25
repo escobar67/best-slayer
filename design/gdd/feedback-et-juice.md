@@ -370,7 +370,7 @@ la sensation de force de frappe, les bruits ». Audits indépendants (game feel,
 - **R-F6. Impacts au sol des héros sans anneau ni fissures** (2026-11-25, retour de Juan David : « cette espèce de
   cercle avec des fissures, c'est pas beau ») : `Fx.ground_hit` (onde d'air au ras du sol, bouffée de poussière, lueur
   douce désaturée ; réglages `feedback.json > ground_hit`) remplace tous les `Fx.ring` courts et `Fx.impact` du code
-  des héros, et la marque au sol de la mort d'un ennemi. Le rebond du Piqué de Demain-9, en l'air, ne marque plus le
+  des héros (arrivées sur l'arène comprises), et la marque au sol de la mort d'un ennemi. Le rebond du Piqué de Demain-9, en l'air, ne marque plus le
   sol : des éclats de temps partent du point de contact. Le liseré de l'onde d'air (shader `fx_shockwave`) passe de
   0,18 à 0,08. Restent des anneaux : les télégraphes et explosions ennemies, et trois anneaux longs côté héros
   (préparation d'ultime, zone d'atterrissage de Sévère en rendu « peint »). Verrou : `ground_hit_test.gd`.
