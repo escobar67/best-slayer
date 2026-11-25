@@ -305,7 +305,9 @@ func _release_lunge(forward: Vector3, ratio: float) -> void:
 	}
 	_echo_on_strike_end = hero_id == "demain_9" and ratio >= 1.0 and c.has("echo_delay_ticks")
 	player.call("start_lunge", forward, strike, "charge")
-	Audio.play("demain_dash" if hero_id == "demain_9" else "dash", player.global_position)
+	# Le souffle du coup chargé est `sfx > thrust` (joué au départ du coup) : l'ancien son de dash ne reste qu'en repli
+	if str(player.call("_attack_sfx", "thrust")) == "":
+		Audio.play("demain_dash" if hero_id == "demain_9" else "dash", player.global_position)
 
 
 ## Poussée des remparts (Brèche) : cône devant lui, portée, dégâts et recul selon la charge.
@@ -506,7 +508,7 @@ func _fire_echo(echo: Dictionary) -> void:
 		if Combat.hit(node, float(echo["damage"]), origin, float(echo["knockback"]),
 				player.call("_hero_opts", {"tag": str(echo["tag"])})) > 0:
 			hits += 1
-	Audio.play("demain_echo", origin)
+	Audio.play(str(player.call("_attack_sfx", "echo", "demain_echo")), origin)
 	if hits > 0:
 		player.call("_hit_stop", Feedback.ms("hit"))
 	player.emit_signal("special_attack", "echo")
@@ -571,7 +573,7 @@ func start_dive() -> void:
 	player.set("_attack_dir", dive_dir)
 	(player.get("body") as Node3D).rotation.y = atan2(-dive_dir.x, -dive_dir.z)
 	player.emit_signal("special_attack", "dive")
-	Audio.play("demain_dash", player.global_position)
+	Audio.play(str(player.call("_attack_sfx", "dash", "demain_dash")), player.global_position)
 
 
 ## Un tick de piqué : vitesse imposée et balayage du trajet de ce tick. Rebondit à la première touche.
@@ -609,7 +611,7 @@ func _bounce(c: Dictionary) -> void:
 	dive_bounces += 1
 	player.velocity = -dive_dir * float(c.get("bounce_back", 3.0)) + Vector3.UP * float(c.get("bounce_up", 8.5))
 	Fx.ring(player.get_parent(), player.global_position, 1.0, Color(accent, 0.9), 0.2)
-	Audio.play("demain_coup", player.global_position)
+	Audio.play(str(player.call("_attack_sfx", "plunge", "demain_coup")), player.global_position)
 	player.call("_hit_stop", Feedback.ms("hit"))
 	player.call("add_shake", 0.3)
 	player.emit_signal("special_attack", "dive_bounce")
