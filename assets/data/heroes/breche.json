@@ -323,61 +323,79 @@
     }
   },
 	"entrance": {
-		"_doc": "Arrivée sur l'arène, mort, réapparition et relève (2026-11-25, src/gameplay/player/hero_entrance.gd + entrance_rules.gd) : présentation seule. style = plant|float|rift|trail. arrival.duration = durée de l'animation (s), lock_s = durée sans commandes (s, < prep_time), height/distance en m. respawn réutilise l'arrivée du style (height_factor, plus courte). death : hop (m), back (m), wobble, fall_start. revive : lift (m), overshoot. fx = effets à l'instant `at` (0 à 1). color = teinte des effets.",
+		"_doc": "Arrivée sur l'arène, mort, réapparition et relève (refonte squelettique 2026-11-25 : src/gameplay/player/hero_entrance.gd, hero_sequence.gd, entrance_rules.gd) : présentation seule, le corps n'est jamais mis à l'échelle. poses = poses nommées ({clip, at} image d'un clip ; {proc} pose fabriquée ; {base, ops} retouchée : hips/turn/limb/aim, repère du corps x droite y haut z devant, m et degrés). <phase>.keys = poses clés du squelette (t en s ; pose, ou clip joué de from à to ; ease linear|in|out|inout|snap ; blend en s). offset = décalage du corps (up, back en m) pendant une chute, une émergence ou une glissade seulement. walls = remparts de Brèche (spread 0 repliés à 1 déployés, drop 1 = au sol). arrival.lock_s = durée sans commandes (s, < prep_time). from + time_scale + offset_factor = reprend une autre phase en plus court. cancel_from = fraction après laquelle bouger rend la main (réapparition, relève). blend_in = fondu d'entrée (s). fx = effets à l'instant at (0 à 1). color = teinte des effets.",
 		"style": "rift",
 		"color": "#a45cff",
+		"poses": {
+			"idle": {"clip": "Idle_Shield_Loop", "at": 0.0},
+			"crouch": {"base": {"clip": "Idle_Shield_Loop", "at": 0.0}, "ops": [{"op": "hips", "up": -0.5, "forward": -0.05}, {"op": "limb", "root": "LeftUpLeg", "mid": "LeftLeg", "end": "LeftFoot", "target": [-0.2, 0.08, 0.12], "pole": [-0.2, 0.3, 1]}, {"op": "limb", "root": "RightUpLeg", "mid": "RightLeg", "end": "RightFoot", "target": [0.2, 0.08, -0.1], "pole": [0.2, 0.3, 1]}, {"op": "turn", "bone": "Spine", "axis": "pitch", "deg": 22}, {"op": "turn", "bone": "Spine2", "axis": "pitch", "deg": 12}, {"op": "turn", "bone": "Head", "axis": "pitch", "deg": 10}, {"op": "limb", "root": "LeftArm", "mid": "LeftForeArm", "end": "LeftHand", "from": "Spine2", "target": [0.12, 0.05, 0.32], "pole": [-1, -0.6, 0]}, {"op": "limb", "root": "RightArm", "mid": "RightForeArm", "end": "RightHand", "from": "Spine2", "target": [-0.12, 0.12, 0.3], "pole": [1, -0.6, 0]}]},
+			"power": {"base": {"clip": "Idle_Shield_Loop", "at": 0.0}, "ops": [{"op": "turn", "bone": "Spine2", "axis": "pitch", "deg": -10}, {"op": "turn", "bone": "Head", "axis": "pitch", "deg": -8}, {"op": "aim", "bone": "LeftArm", "child": "LeftForeArm", "dir": [-1, 0.25, 0.15]}, {"op": "aim", "bone": "LeftForeArm", "child": "LeftHand", "dir": [-0.8, 0.55, 0.3]}, {"op": "aim", "bone": "RightArm", "child": "RightForeArm", "dir": [1, 0.25, 0.15]}, {"op": "aim", "bone": "RightForeArm", "child": "RightHand", "dir": [0.8, 0.55, 0.3]}]},
+			"sit": {"base": {"clip": "Idle_Shield_Loop", "at": 0.0}, "ops": [{"op": "hips", "up": -0.74, "forward": -0.42}, {"op": "turn", "bone": "Spine", "axis": "pitch", "deg": -28}, {"op": "turn", "bone": "Spine2", "axis": "pitch", "deg": -6}, {"op": "turn", "bone": "Head", "axis": "pitch", "deg": 24}, {"op": "limb", "root": "LeftUpLeg", "mid": "LeftLeg", "end": "LeftFoot", "target": [-0.2, 0.07, 0.12], "pole": [-0.15, 1, 0.4]}, {"op": "limb", "root": "RightUpLeg", "mid": "RightLeg", "end": "RightFoot", "target": [0.22, 0.07, 0.28], "pole": [0.2, 0.6, 1]}, {"op": "limb", "root": "LeftArm", "mid": "LeftForeArm", "end": "LeftHand", "target": [-0.38, 0.06, -0.72], "pole": [-1, 0, 0.3]}, {"op": "limb", "root": "RightArm", "mid": "RightForeArm", "end": "RightHand", "from": "Spine2", "target": [0.22, -0.3, 0.4], "pole": [1, -0.4, 0]}]},
+			"kneel_up": {"base": {"clip": "Idle_Shield_Loop", "at": 0.0}, "ops": [{"op": "hips", "up": -0.46, "forward": -0.12}, {"op": "turn", "bone": "Spine", "axis": "pitch", "deg": 24}, {"op": "turn", "bone": "Head", "axis": "pitch", "deg": -14}, {"op": "limb", "root": "LeftUpLeg", "mid": "LeftLeg", "end": "LeftFoot", "target": [-0.2, 0.07, 0.28], "pole": [-0.1, 0.4, 1]}, {"op": "limb", "root": "RightUpLeg", "mid": "RightLeg", "end": "RightFoot", "target": [0.2, 0.08, -0.5], "pole": [0.1, -0.6, 1]}, {"op": "limb", "root": "LeftArm", "mid": "LeftForeArm", "end": "LeftHand", "from": "Spine2", "target": [-0.1, -0.42, 0.3], "pole": [-1, 0, 0]}, {"op": "limb", "root": "RightArm", "mid": "RightForeArm", "end": "RightHand", "from": "Spine2", "target": [0.26, -0.35, 0.15], "pole": [1, -0.3, 0]}]}
+		},
 		"arrival": {
-			"duration": 2.6,
-			"lock_s": 2.4,
-			"start_scale": 0.05,
-			"overshoot": 1.2,
-			"sink": 0.6,
+			"lock_s": 2.2,
+			"blend_in": 0.0,
+			"keys": [
+				{"t": 0.0, "pose": "crouch"},
+				{"t": 0.85, "pose": "crouch"},
+				{"t": 1.2, "pose": "power", "ease": "snap"},
+				{"t": 1.65, "pose": "power"},
+				{"t": 2.25, "pose": "idle", "ease": "inout"}
+			],
+			"offset": [
+				{"t": 0.0, "up": -1.9},
+				{"t": 0.85, "up": 0.0, "ease": "out"}
+			],
+			"walls": [
+				{"t": 0.0, "spread": 0.0},
+				{"t": 0.9, "spread": 0.0},
+				{"t": 1.25, "spread": 1.0, "ease": "snap"}
+			],
 			"fx": [
-				{
-					"at": 0.0,
-					"kind": "rift"
-				},
-				{
-					"at": 0.6,
-					"kind": "rift"
-				}
+				{"at": 0.0, "kind": "rift"},
+				{"at": 0.5, "kind": "rift"}
 			]
 		},
 		"death": {
-			"duration": 1.4,
-			"hop": 0.0,
-			"back": 0.8,
-			"fall_start": 0.25,
-			"wobble": 0.0,
+			"blend_in": 0.1,
+			"keys": [
+				{"t": 0.0, "pose": {"clip": "Death01", "at": 0.0}},
+				{"t": 1.7, "clip": "Death01", "from": 0.0, "to": 1.0, "ease": "linear"}
+			],
+			"walls": [
+				{"t": 0.0, "drop": 0.0},
+				{"t": 0.35, "drop": 0.0},
+				{"t": 0.95, "drop": 1.0, "ease": "in"}
+			],
 			"fx": [
-				{
-					"at": 0.5,
-					"kind": "fall"
-				}
+				{"at": 0.55, "kind": "fall"}
 			]
 		},
 		"respawn": {
-			"duration": 1.1,
-			"start_scale": 0.1,
-			"overshoot": 1.0,
-			"sink": 0.4,
-			"height_factor": 0.4,
+			"from": "arrival",
+			"time_scale": 0.55,
+			"offset_factor": 1.0,
+			"cancel_from": 0.6,
 			"fx": [
-				{
-					"at": 0.0,
-					"kind": "rift"
-				}
+				{"at": 0.0, "kind": "rift"}
 			]
 		},
 		"revive": {
-			"duration": 1.2,
-			"lift": 0.4,
-			"overshoot": 1.6,
+			"blend_in": 0.0,
+			"cancel_from": 0.6,
+			"keys": [
+				{"t": 0.0, "pose": {"clip": "Death01", "at": 1.0}},
+				{"t": 0.4, "pose": "sit", "ease": "inout"},
+				{"t": 0.78, "pose": "kneel_up", "ease": "inout"},
+				{"t": 1.25, "pose": "idle", "ease": "inout"}
+			],
+			"walls": [
+				{"t": 0.0, "drop": 1.0},
+				{"t": 0.45, "drop": 0.0, "ease": "out"}
+			],
 			"fx": [
-				{
-					"at": 0.05,
-					"kind": "rise"
-				}
+				{"at": 0.05, "kind": "rise"}
 			]
 		}
 	}

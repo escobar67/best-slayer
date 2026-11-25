@@ -21,6 +21,27 @@ var _current := ""
 var _last_health := -1.0
 var _model: Node3D
 var _spin: Tween
+## Vrai pendant une séquence d'arrivée, de mort ou de relève (`HeroEntrance`) : l'animateur ne choisit plus de clip,
+## les coups reçus et la locomotion n'interrompent pas la séquence.
+var suspended := false
+
+
+## Lecteur d'animation du modèle (lu par `HeroEntrance` pour y jouer ses séquences).
+func anim_player() -> AnimationPlayer:
+	return player
+
+
+## Laisse le lecteur à `HeroEntrance` jusqu'à `resume`.
+func suspend() -> void:
+	suspended = true
+	_lock_left = INF
+
+
+## Reprend la main après une séquence : locomotion au prochain _process, avec le fondu habituel.
+func resume() -> void:
+	suspended = false
+	_lock_left = 0.0
+	_current = ""
 
 
 func setup(p_hero: CharacterBody3D, model: Node) -> void:
@@ -59,6 +80,8 @@ func _on_attacked(step: int) -> void:
 ## Attaque en dash : coup d'estoc rapide (clip 1, calé sur l'impact) ; attaque plongeante : clip 3 ralenti
 ## pendant la chute, accéléré à l'atterrissage.
 func _on_special(kind: String) -> void:
+	if suspended:
+		return
 	match kind:
 		"charge":
 			_hold_pose("attack_1", 0.3)   # Estoc chargé : la lame reste armée tant que le clic est maintenu
@@ -94,6 +117,8 @@ func _on_special(kind: String) -> void:
 
 ## Fige le clip `clip` à la fraction `at` de sa durée (pose de charge), jusqu'au prochain coup.
 func _hold_pose(clip: String, at: float) -> void:
+	if suspended:
+		return
 	if player == null or not player.has_animation(clip):
 		return
 	_lock_left = INF
@@ -105,6 +130,8 @@ func _hold_pose(clip: String, at: float) -> void:
 
 ## Moulinet : le modèle fait un tour complet sur lui-même pendant le finisher (présentation seulement).
 func _spin_model() -> void:
+	if suspended:
+		return
 	if _model == null:
 		return
 	if _spin and _spin.is_valid():
@@ -116,6 +143,8 @@ func _spin_model() -> void:
 
 
 func _on_plunge_landed(_hits: int) -> void:
+	if suspended:
+		return
 	if player != null and _current == PROC + "/plunge_dive":
 		# La lame se plante : un genou à terre, les deux mains sur la poignée, le temps de la récupération
 		_current = PROC + "/plunge_plant"
@@ -132,6 +161,8 @@ func _on_plunge_landed(_hits: int) -> void:
 
 
 func _play_synced(clip: String, visual_time := -1.0) -> void:
+	if suspended:
+		return
 	if player == null or not player.has_animation(clip):
 		return
 	var runner: RefCounted = hero.get("_attack_runner")
@@ -149,6 +180,8 @@ func _play_synced(clip: String, visual_time := -1.0) -> void:
 
 
 func _action(clip: String) -> void:
+	if suspended:
+		return
 	if player == null or not player.has_animation(clip):
 		return
 	var t: float = ACTION_TIME.get(clip, 0.4)
@@ -158,6 +191,8 @@ func _action(clip: String) -> void:
 
 
 func _play(clip: String, speed: float) -> void:
+	if suspended:
+		return
 	if player == null or not player.has_animation(clip):
 		return
 	if clip == _current and player.is_playing():
@@ -169,7 +204,7 @@ func _play(clip: String, speed: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if player == null or hero == null:
+	if player == null or hero == null or suspended:
 		return
 	if _lock_left > 0.0:
 		_lock_left -= delta

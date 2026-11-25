@@ -39,6 +39,37 @@ var _lock_left := 0.0
 var _priority := 0
 var _hover := {}
 var _hover_clock := 0.0
+## Vrai pendant une séquence d'arrivée, de mort ou de relève (`HeroEntrance`) : plus de choix de clip ; lévitation et
+## remparts continuent d'être placés ici.
+var suspended := false
+## Remparts de Brèche pendant une séquence (`set_walls`) : 0 = repliés devant elle, 1 = déployés ; chute 0 à 1 =
+## posés au sol de part et d'autre du corps.
+var _wall_spread := 1.0
+var _wall_drop := 0.0
+
+
+## Lecteur d'animation du modèle (lu par `HeroEntrance`).
+func anim_player() -> AnimationPlayer:
+	return _playback
+
+
+## Laisse le lecteur à `HeroEntrance` jusqu'à `resume`.
+func suspend() -> void:
+	suspended = true
+	_lock_left = INF
+
+
+## Reprend la main après une séquence.
+func resume() -> void:
+	suspended = false
+	_lock_left = 0.0
+	_priority = 0
+
+
+## Place les remparts pendant une séquence (`HeroEntrance`, piste `walls`).
+func set_walls(spread: float, drop: float) -> void:
+	_wall_spread = clampf(spread, 0.0, 1.0)
+	_wall_drop = clampf(drop, 0.0, 1.0)
 
 
 func setup(owner: CharacterBody3D, visual: Node3D, owner_kit: RefCounted) -> void:
@@ -128,6 +159,8 @@ const RELEASE_CLIPS := {"breche": ["Shield_OneShot", 0.4], "severe": ["Cast_Spli
 
 
 func _on_special(kind: String) -> void:
+	if suspended:
+		return
 	match kind:
 		"charge":
 			# Pose tenue tant que le clic est maintenu (vitesse normale, le relâchement ou l'annulation la libère)
@@ -204,6 +237,8 @@ func _on_health(current: float, _maximum: float) -> void:
 
 
 func _action(clip: String, duration: float, priority: int) -> void:
+	if suspended:
+		return
 	if priority < _priority:
 		return
 	_priority = priority
@@ -220,7 +255,7 @@ func _process(delta: float) -> void:
 	_attack = move_toward(_attack, 0.0, delta * 4.6)
 	var hit_pose := sin(_attack * PI)
 	var guard: bool = kit.guard_left > 0.0 or (kit.id == "breche" and player.call("is_charging"))
-	if _lock_left <= 0.0:
+	if _lock_left <= 0.0 and not suspended:
 		_priority = 0
 		var moving := speed > 0.6 and player.is_on_floor()
 		var clip: String = _profile.run if moving else _profile.idle
@@ -235,7 +270,7 @@ func _process(delta: float) -> void:
 		# Lévitation : le modèle reste au-dessus du sol avec un léger balancement ; il se pose à la mort.
 		_hover_clock += delta
 		var height := float(_hover["hover_height"]) + sin(_hover_clock * 2.4) * float(_hover["bob_height"])
-		if _priority == 4:
+		if _priority == 4 or bool(player.get("_dead")):
 			height = 0.0
 		_visual.position.y = lerpf(_visual.position.y, height, 1.0 - exp(-8.0 * delta))
 	if _left_wall and _right_wall:
@@ -244,6 +279,14 @@ func _process(delta: float) -> void:
 			var side := -1.0 if wall == _left_wall else 1.0
 			var x := side * (0.37 if guard else 0.69 + hit_pose * 0.24)
 			var z := -0.42 if guard else 0.18 - hit_pose * 0.8
-			var destination := _visual.to_global(Vector3(x, 1.31 + sin(_clock * 1.7) * 0.04, z))
+			var y := 1.31 + sin(_clock * 1.7) * 0.04
+			# Séquences (HeroEntrance) : repliés en coquille devant elle, puis déployés ; à sa mort, posés au sol
+			x = lerpf(side * 0.3, x, _wall_spread)
+			z = lerpf(-0.5, z, _wall_spread)
+			x = lerpf(x, side * 1.05, _wall_drop)
+			y = lerpf(y, 0.32, _wall_drop)
+			z = lerpf(z, 0.1, _wall_drop)
+			var destination := _visual.to_global(Vector3(x, y, z))
 			wall.position = wall.position.lerp(wall.get_parent_node_3d().to_local(destination), 1.0 - exp(-16.0 * delta))
-			wall.rotation.y = side * (0.38 if guard else 0.08)
+			wall.rotation.y = side * lerpf(0.55, 0.38 if guard else 0.08, _wall_spread)
+			wall.rotation.z = side * 1.35 * _wall_drop

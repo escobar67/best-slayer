@@ -329,6 +329,7 @@ func _ready() -> void:
 		$DashTrail.set("active", not ((hero_id == "severe" and SevereFx.enabled(self) and SevereFx.aaa())
 			or (hero_id == "breche" and BrecheFx.enabled(self) and BrecheFx.aaa())))
 		var roster_animator := RosterAnimator.new()
+		roster_animator.name = "RosterAnimator"
 		add_child(roster_animator)
 		roster_animator.setup(self, visual, _roster_kit)
 	elif model != null:
@@ -629,7 +630,7 @@ func _step(delta: float) -> void:
 		move_and_slide()
 		velocity = shown
 		# Même clignotement que chez l'hôte ; un héros à terre reste visible (affalé)
-		body.visible = _dead or not _net_blink or (_sim_tick / 3) % 2 == 0
+		body.visible = _dead or not _net_blink or (_sim_tick / 3) % 2 == 0 or _sequence_playing()
 		_update_camera(delta)
 		return
 	var frame := _next_frame()
@@ -746,9 +747,10 @@ func _step(delta: float) -> void:
 		landed.emit()
 	_was_on_floor = is_on_floor()
 
-	# Clignotement pendant l'invulnérabilité après un coup reçu
-	body.visible = _hurt_ticks <= 0 or (_hurt_ticks / 3) % 2 == 0
-	if predicted and _net_blink and not _dead:
+	# Clignotement pendant l'invulnérabilité après un coup reçu ; pas pendant une relève ou une réapparition jouée par le
+	# squelette (HeroEntrance, 2026-11-25) : le clignotement cachait la moitié des images du relevé
+	body.visible = _hurt_ticks <= 0 or (_hurt_ticks / 3) % 2 == 0 or _sequence_playing()
+	if predicted and _net_blink and not _dead and not _sequence_playing():
 		body.visible = (_sim_tick / 3) % 2 == 0   # invulnérabilité décidée chez l'hôte (coup reçu, réapparition)
 
 	_update_body_rotation(delta, input_dir)
@@ -1847,13 +1849,14 @@ func _die() -> void:
 	_boomerangs.clear()
 	body.visible = true
 	died.emit()
-	# Mort propre à chaque héros (HeroEntrance) ; sans données, l'aplatissement d'origine
-	if _entrance == null or not bool(_entrance.call("play", "death")):
-		create_tween().tween_property(body, "scale", Vector3(1.5, 0.1, 1.5), 0.3)
+	# Mort propre à chaque héros : vrai clip de squelette (HeroEntrance, 2026-11-25). Sans données, le clip de mort du
+	# modèle joué par l'animateur (signal `died`). Le corps n'est plus jamais aplati.
+	if _entrance != null:
+		_entrance.call("play", "death")
 
 
 ## Réplique (invité réseau, plan multijoueur E10a) : PV, PV max et état « à terre » donnés par l'hôte. Affichage seulement
-## (HUD, corps aplati à terre) : ni signal `died`, ni réapparition, ni effet de gameplay. Sans effet hors réplique.
+## (HUD, corps à terre) : ni signal `died`, ni réapparition, ni effet de gameplay. Sans effet hors réplique.
 func apply_replica_state(hp: float, hp_max: float, dead: bool) -> void:
 	if not replica:
 		return
@@ -1863,7 +1866,12 @@ func apply_replica_state(hp: float, hp_max: float, dead: bool) -> void:
 		health_changed.emit(health, max_health)
 	if dead != _dead:
 		_dead = dead
-		body.scale = Vector3(1.5, 0.1, 1.5) if dead else Vector3.ONE
+		# Même mort et même relève que chez l'hôte, sans signal (2026-11-25 : plus de corps aplati)
+		if _entrance != null:
+			if dead:
+				_entrance.call("play", "death")
+			elif not bool(_entrance.call("play", "revive" if hp < hp_max else "respawn")):
+				_entrance.call("stop")
 
 
 ## Réplique (E13d) : transformation `id` gagnée chez l'hôte. Seulement ce qui se voit (taille, aura, éclat, bannière
@@ -2999,12 +3007,19 @@ func respawn(at: Vector3, invulnerability: float, health_ratio := 1.0) -> void:
 	_skill_cooldown_left = 0.0
 	_stagger_ticks = 0
 	_hurt_ticks = _sec_to_ticks(invulnerability)
-	body.scale = Vector3.ONE
 	body.visible = true
 	health_changed.emit(health, max_health)
-	Fx.ground_hit(get_parent(), global_position, 3.0, Color(0.6, 0.9, 1.0, 0.9))
-	Fx.pillar(get_parent(), global_position, Color(0.6, 0.9, 1.0), 1.4, 9.0, 0.7)
 	respawned.emit()
+	# Sans séquence du héros (HeroEntrance), le pilier de lumière commun ; avec, ses propres effets : le pilier cachait le
+	# relevé joué par le squelette (2026-11-25)
+	if not _sequence_playing():
+		Fx.ground_hit(get_parent(), global_position, 3.0, Color(0.6, 0.9, 1.0, 0.9))
+		Fx.pillar(get_parent(), global_position, Color(0.6, 0.9, 1.0), 1.4, 9.0, 0.7)
+
+
+## Vrai pendant une arrivée, une mort, une réapparition ou une relève jouée par le squelette (présentation).
+func _sequence_playing() -> bool:
+	return _entrance != null and bool(_entrance.call("is_playing"))
 
 
 # --- Coop : couleur du joueur ------------------------------------------------------------------------

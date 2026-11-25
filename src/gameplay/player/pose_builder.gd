@@ -23,6 +23,18 @@ func _init(p_skeleton: Skeleton3D, model: Node3D) -> void:
 		_local.append(skeleton.get_bone_rest(i))
 
 
+## Remplace la pose en cours par `locals` (une transformée locale par os, ordre du squelette) : on part alors d'une
+## image d'un clip au lieu du repos (séquences d'arrivée et de mort, `hero_sequence.gd`).
+func set_locals(locals: Array) -> void:
+	for i in mini(locals.size(), _local.size()):
+		_local[i] = locals[i]
+
+
+## Copie de la pose en cours (une transformée locale par os).
+func get_locals() -> Array[Transform3D]:
+	return _local.duplicate()
+
+
 ## Transformée de `node` dans le repère de `ancestor` (sans dépendre de l'arbre de scène).
 static func _relative(node: Node3D, ancestor: Node3D) -> Transform3D:
 	var t := Transform3D.IDENTITY
@@ -53,6 +65,8 @@ func bone_position(bone_name: String) -> Vector3:
 func forward() -> Vector3:
 	var foot := skeleton.find_bone("mixamorig_LeftFoot")
 	var toe := skeleton.find_bone("mixamorig_LeftToeBase")
+	if foot < 0 or toe < 0:
+		return Vector3.FORWARD   # squelettes sans orteils (Brèche, Sévère, Demain-9) : repère du corps, devant = −Z
 	var d := (to_model * skeleton.get_bone_global_rest(toe)).origin - (to_model * skeleton.get_bone_global_rest(foot)).origin
 	d.y = 0.0
 	return d.normalized() if d.length() > 0.001 else Vector3.FORWARD
