@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Augments revus le 2026-11-13 branchés sur le combat (design/audits/augments-2026-11-13/revue.md) :
 ## Cape du Dernier Souffle (Second souffle), Parade parfaite, Citadelle chargée, Braise contenue, Soufflet ardent,
-## Premier pas, Boucle temporelle, Trois temps, Tempête de rouille, Tranche rouillée, plancher du Sablier.
+## Premier pas, Boucle temporelle, Trois temps, Tempête d’Emprise, Tranche dévorante, plancher du Sablier.
 
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const Hub := preload("res://src/levels/hub/hub.tscn")

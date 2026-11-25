@@ -33,7 +33,7 @@ Règle : plus la partie avance, plus **le décor se désature** pour que les eff
 ## 3. Shape Language
 
 - **Héros** : silhouettes très reconnaissables **en ombre chinoise à 64 px de haut** ; une forme dominante par héros
-  (Fantassin Rouillé : épaulière asymétrique + lame boomerang en croix dans le dos). Proportions stylisées LoL : mains,
+  (Fantassin Consumé : épaulière asymétrique + lame boomerang en croix dans le dos). Proportions stylisées LoL : mains,
   armes et épaules légèrement exagérées, tête un peu plus grande que réaliste.
 - **Ennemis** : la forme dit le rôle.
   - Corps à corps : formes **pointues / en avant** (Faucheur : dos voûté, bras en lame).
@@ -51,8 +51,9 @@ Règle : plus la partie avance, plus **le décor se désature** pour que les eff
 |---|---|---|---|
 | Danger corps à corps | Rouge | `#E0331F` | Télégraphes, cercles d'apparition mêlée, vie basse |
 | Danger à distance | Vert acide | `#6CFF4F` | Orbes, cercles de tireurs, Tireur |
-| Feu / explosion | Orange | `#FF8A1F` | Pétard, sol en feu, Rouille mordante, ultime du Fantassin |
+| Feu / explosion | Orange | `#FF8A1F` | Pétard, sol en feu (l'Emprise et l'ultime du Fantassin sont passés au turquoise le 2026-11-25) |
 | Foudre | Bleu électrique | `#3FA8FF` | Dégâts foudre, affixe Instable |
+| Énergie du Fantassin | Turquoise | `#40F2D9` | Son énergie qui le consume : entailles, lame, Emprise, ultime. Plus vert et plus pâle que la foudre ; à garder distinct en jeu |
 | Faille | Violet | `#9B4DFF` | Dégâts faille |
 | Récompense | Or | `#FFC93C` | Légendaire, victoire, sauvetage |
 | Décor (base) | Gris-bleu, rouille, mousse | `#4A5560`, `#8C5A3C`, `#5E6E45` | 70 % de l'image, saturation faible |
@@ -65,12 +66,14 @@ Règles : les couleurs de danger ne dépassent jamais 5 % de la surface du déco
 
 ## 5. Character Design Direction
 
-- **Archétype du héros 1 — le Fantassin Rouillé** : soldat de fortune en armure dépareillée et rouillée, cape déchirée,
-  regard blasé ; épée large et lame boomerang croisée (2 lames orange) ; posture prête, un peu nonchalante.
+- **Archétype du héros 1 — le Fantassin Consumé** (identité changée le 2026-11-25, décision de Juan David : la rouille
+  est abandonnée) : soldat que son propre pouvoir dévore, façon Viego (*League of Legends*). Une énergie turquoise fissure
+  sa peau, son épée et ses lames ; il dévore l'énergie de ce qu'il frappe (passif « Emprise »). Armure sombre patinée,
+  cape déchirée, regard blasé ; épée large et lames boomerang croisées, fissurées de turquoise ; posture prête, un peu nonchalante.
 - **Concept validé (2026-11-09)** : `design/art/concepts/chr_fantassin_turnaround_face_dos.png` (référence officielle). Silhouette
   élancée et athlétique (choix de l'auteur, proportions plutôt réalistes) ; épaulière blanche asymétrique sur l'épaule gauche ;
   moitié droite du visage et bras marqués de fissures d'énergie turquoise ; deux lames boomerang en V croisées dans le dos ;
-  cape en bandes rigides turquoise ; grande épée dont la lame est fissurée de turquoise ; armure sombre patinée, laiton, rouille en détail.
+  cape en bandes rigides turquoise ; grande épée dont la lame est fissurée de turquoise ; armure sombre patinée, laiton.
   La planche des profils (`…_profils.png`) est **inversée** (épaulière du mauvais côté) : ne pas l'utiliser pour la 3D.
   Énergie des héros : turquoise ; à vérifier en jeu qu'elle ne se confond pas avec le bleu de la foudre.
 - **Distinguer les héros** : chaque rôle a une **silhouette** et une **couleur d'accent** propres (Combattant orange,

@@ -4,7 +4,7 @@ extends SceneTree
 ## rapprochées, pour itérer vite sur un effet.
 ## Linux : xvfb-run -a -s "-screen 0 1280x720x24" <godot> --path . --rendering-driver opengl3 --resolution 1280x720 \
 ##   --fixed-fps 30 -s res://tools/qa/capture_fx_lab.gd -- <scénario> <suffixe> [héros]
-## Scénarios : combo, finisher, moulinet, competence, elan (dash seul), charge, dash, ultime, plongeon, gerbes.
+## Scénarios : combo, finisher, moulinet, competence, elan (dash seul), charge, dash, ultime, plongeon, gerbes, emprise.
 ## Sortie : production/qa/evidence/lab-<héros>-<scénario>-<n°>-<suffixe>.jpg (planche : tools/qa/planche.py).
 
 const OUT := "res://production/qa/evidence/"
@@ -209,6 +209,21 @@ func _run() -> void:
 			var dirs: Array[Vector3] = [fwd.rotated(Vector3.UP, 0.4), fwd, fwd.rotated(Vector3.UP, -0.4)]
 			fx.call("fan_release", arena, at + Vector3.UP * 1.2, dirs, 1.0)
 			await _burst(2, 2)
+		"emprise":
+			# Marques d'Emprise (2026-11-25) : 1, 2 et 3 marques sur trois ennemis, puis la lame les arrache sur le
+			# plus marqué (volutes aspirées vers le Fantassin, éclat à 3 marques)
+			var marked: Array[Node3D] = []
+			for e in get_nodes_in_group("enemy"):
+				marked.append(e as Node3D)
+			marked.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+				return a.global_position.distance_to(_player.global_position) < b.global_position.distance_to(_player.global_position))
+			for i in mini(3, marked.size()):
+				_player.call("_add_rust", marked[i], i + 1)
+			await _frames(6)
+			await _burst(2, 6)
+			_player.call("rust_rip", marked[2], true)
+			_player.call("rust_rip", marked[1], true)
+			await _burst(8, 2)
 		"plongeon":
 			await _tap(InputFrame.JUMP)
 			await _frames(9)

@@ -1,5 +1,5 @@
 extends RefCounted
-## État des marques de Rouille qu'UN Fantassin a posées sur UN ennemi (passif « Rouille mordante », GDD Héros &
+## État des marques de Rouille qu'UN Fantassin a posées sur UN ennemi (passif « Emprise », GDD Héros &
 ## compétences CA-03, CA-04, CA-12 ; plan multijoueur E07). Logique pure, sans affichage : deux Fantassins sur le même
 ## ennemi ont chacun le leur, et chacun n'arrache que ses propres marques. Le `Label3D` (`rust_marks.gd`) ne fait
 ## qu'afficher l'état du héros local. Copiable (`to_dict`) pour l'instantané réseau (J1).

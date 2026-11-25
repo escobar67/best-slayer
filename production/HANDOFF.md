@@ -11,6 +11,21 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-25 après-midi (Claude, branche `claude/2026-11-25-fantassin-consume`) : **le Fantassin n'est plus rouillé,
+  il est consumé** (décision de Juan David : « l'aspect rouille ne rentre plus trop en compte », référence Viego).
+  Noms choisis par lui : **Le Fantassin Consumé**, passif **Emprise**, ultime **Tempête dévorante** ; augments renommés
+  « Emprise profonde », « Tranche dévorante », « Tempête d'Emprise » ; textes FR (fiche, guide, présentation) à jour.
+  Noms internes `rust_*` / `storm_rust` gardés (données, réseau, tests). **Marques** : losanges turquoise (blanc froid à
+  3) et, sur le corps de l'ennemi, fissures turquoise qui s'étendent avec les marques + brume de silhouette (nouveau
+  shader `fx_emprise_overlay.gdshader` posé en `material_overlay` par `rust_marks.gd`, joueur local seulement, 12
+  maillages au plus par ennemi). **Arrachage** : éclair, brume, volutes aspirées vers la poitrine du Fantassin
+  (`FantassinFx.emprise_rip`, plafond de volutes en vol) ; **éclat à 3 marques** en énergie turquoise
+  (`emprise_burst`). Plus de ferraille ni d'étincelles rouille (finisher, dash, traînée). **Sons** : couche discrète
+  de pouvoir (souffles spectraux, murmures, drone, prises réelles Oculus) sous tous les sons du Fantassin, −12 à −18 dB ;
+  deux sons nouveaux `fantassin_emprise_rip` (×3) et `fantassin_emprise_burst` (×2). Bible artistique et GDD héros à
+  jour (ligne de palette « Énergie du Fantassin » turquoise). `data_version` 61. Preuves :
+  `production/qa/evidence/fantassin-consume-*-2026-11-25.jpg`. Reste : le modèle 3D garde quelques détails rouillés
+  dans ses textures (chantier « refonte 3D des héros », à reprendre avec lui) ; écoute des sons par Juan David.
 - 2026-11-25 soir (Claude, conversation avec Juan David, branche `claude/2026-11-25-demain-sons-impacts-sol`) :
   **plus d'anneau à fissures sous les attaques des héros + sons de Demain-9 refaits autour du temps**. (1)
   `Fx.ground_hit` (`src/core/fx.gd`, réglages `feedback.json > ground_hit`) : onde d'air, poussière, lueur douce ;

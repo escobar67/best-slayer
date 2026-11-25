@@ -23,9 +23,9 @@ verified-by: Juan David
 
 Un héros = un **profil de stats très marqué** selon son rôle + un **kit de 4 pièces** : attaque (clic gauche, propre au
 héros), compétence (clic droit, recharge), **ultime** (E, jauge qui se remplit en combattant) et **passif** (toujours
-actif, qui lie les autres pièces). Le dash et le saut sont communs. Le MVP livre un héros, le **Fantassin Rouillé** :
-combo d'épée, Lame boomerang, passif **Rouille mordante** (le combo marque, la lame arrache les marques) et ultime
-**Tempête de ferraille**. Les héros se débloquent sans mur de progression et n'ont aucune puissance persistante.
+actif, qui lie les autres pièces). Le dash et le saut sont communs. Le MVP livre un héros, le **Fantassin Consumé** (ex-« Fantassin
+Rouillé », identité changée le 2026-11-25) : combo d'épée, Lame boomerang, passif **Emprise** (ex-« Rouille mordante » :
+le combo marque, la lame arrache les marques) et ultime **Tempête dévorante** (ex-« Tempête de ferraille »). Les héros se débloquent sans mur de progression et n'ont aucune puissance persistante.
 
 ## Overview
 
@@ -58,7 +58,7 @@ balaient l'écran.
 6. **Rôles et stats très marquées** : chaque héros a un rôle (Rempart, Combattant, Assassin, Tireur, Arcaniste, Soutien)
    et des stats de base dans les bandes du rôle (tableau ci-dessous). Les écarts sont volontairement grands.
 7. **Règle d'équilibre** (F1) : malgré des stats très différentes, le **score de puissance** de chaque héros reste dans
-   [0,95 ; 1,05] du héros de référence (le Fantassin Rouillé).
+   [0,95 ; 1,05] du héros de référence (le Fantassin Consumé).
 8. **Les objets modifient le kit** : un objet peut changer une pièce (nombre de projectiles, forme, effet). Les modifications
    sont déclarées dans les données de l'objet et visées par une **étiquette** de pièce (`attack`, `skill`, `ultimate`,
    `passive`) et, si besoin, par l'identifiant d'un héros.
@@ -80,7 +80,13 @@ balaient l'écran.
 | **Arcaniste** | 75 – 85 | 6,3 – 6,6 | 0 | 0,8 s | Dégâts de compétence élevés |
 | **Soutien** | 95 – 110 | 6,8 – 7,0 | 5 – 15 | 0,7 s | Effets sur les alliés (coop) |
 
-### Héros 1 — Le Fantassin Rouillé (Combattant, référence)
+### Héros 1 — Le Fantassin Consumé (Combattant, référence)
+
+**Identité (décision de Juan David, 2026-11-25)** : la rouille est abandonnée, « hors sujet ». Comme sur sa planche,
+le Fantassin est **consumé par une énergie turquoise** qui fissure sa peau, son épée et ses lames (référence : Viego,
+*League of Legends*) ; il dévore l'énergie de ce qu'il frappe. Noms : **Le Fantassin Consumé**, passif **Emprise**,
+ultime **Tempête dévorante** ; augments « Emprise profonde », « Tranche dévorante », « Tempête d'Emprise ». Les noms
+internes (`rust_marks`, `storm_rust`, `rust_burst`…) restent tels quels pour ne casser ni les données ni le réseau.
 
 **Stats de base** : 100 PV, 7,0 m/s, 10 armure, dash 0,7 s, `kr` 0.
 
@@ -93,9 +99,9 @@ si elle touche un mur), puis revient vers le héros (26 m/s). Elle touche **à l
 et par trajet), 12 dégâts, recul 3. Re-clic droit pendant le vol : **rappel immédiat**. La **rattraper** rend 50 % de la
 recharge restante. Elle renvoie les orbes ennemis qu'elle croise (nouveau).
 
-**Passif — Rouille mordante** (nouveau, inspiré de l'« arrachement » de Kalista et des marques de Vayne dans *League of
+**Passif — Emprise** (ex-« Rouille mordante », inspiré de l'« arrachement » de Kalista et des marques de Vayne dans *League of
 Legends*, et des synergies attaque/lancer de *Hades*) :
-- chaque coup du combo pose **1 marque de Rouille** sur l'ennemi (max 3, durée 4 s, rafraîchie à chaque coup) ;
+- chaque coup du combo pose **1 marque d'Emprise** sur l'ennemi (max 3, durée 4 s, rafraîchie à chaque coup) ;
 - quand la Lame boomerang touche un ennemi marqué, elle **arrache** toutes ses marques : +12 dégâts par marque (8 avant
   le 2026-11-22, relevé pour la parité à 20 min du GDD Multijoueur PVE B10), et
   −0,3 s de recharge de la lame par marque arrachée ;
@@ -103,7 +109,7 @@ Legends*, et des synergies attaque/lancer de *Hades*) :
 Boucle de maîtrise : marquer plusieurs ennemis au combo, puis les aligner pour qu'un seul lancer (aller **et** retour)
 les arrache tous.
 
-**Ultime — Tempête de ferraille** (nouveau) : le héros bondit légèrement (0,3 s de préparation visible, invulnérable
+**Ultime — Tempête dévorante** (ex-« Tempête de ferraille ») : le héros bondit légèrement (0,3 s de préparation visible, invulnérable
 0,5 s), puis projette **8 lames en étoile** (360°) qui partent à 9 m et reviennent vers lui. Chaque lame touche à l'aller
 et au retour : 18 dégâts par passage, recul 5, et **arrache les marques** comme la Lame boomerang (sans réduire sa
 recharge). Coût : jauge pleine (100).
@@ -141,11 +147,11 @@ reculs forts, soins ; 0 pour le Fantassin). Exigence : `P ∈ [0,95 ; 1,05]`.
 ≤ ~0,49 × DPS_ref. Assassin à 75 PV, 0 armure, 8,3 m/s → pour P ≥ 0,95, DPS ≥ ~1,18 × DPS_ref.
 
 **F2 — Jauge d'ultime** (Fantassin) : `+0,5` par coup qui touche (combo ou lame, par ennemi), `+1` par ennemi tué *(valeurs réduites le 2026-11-08 après simulation : +1/+3 donnaient un ultime toutes les ~25 s)*,
-`+5` par éclat de ferraille (3 marques), `+10` par interruption, `+1` par tranche de 5 dégâts subis. Plafond 100.
+`+5` par éclat d'Emprise (3 marques), `+10` par interruption, `+1` par tranche de 5 dégâts subis. Plafond 100.
 Cible : un ultime toutes les **60 – 90 s** en milieu de partie (≈ 40 coups + 15 kills par minute → ~85 points/min).
 Les coups de l'ultime lui-même ne remplissent pas la jauge.
 
-**F3 — Rouille mordante** : dégâts d'arrachement `12 × m` (m = marques, 1 – 3 ; `passive.rip_damage_per_mark`, 8 avant le
+**F3 — Emprise** : dégâts d'arrachement `12 × m` (m = marques, 1 – 3 ; `passive.rip_damage_per_mark`, 8 avant le
 2026-11-22), multipliés par `skill_damage` et `damage`
 comme la lame ; réduction de recharge `0,3 × m` s (pas de recharge négative). Éclat (m = 3) : 10 dégâts dans 2 m, hors
 ennemi d'origine.
@@ -223,14 +229,14 @@ en créer qui servent le kit et le style de chaque héros. Revue et équilibrage
 - **Retirées** (rayon ou portée seuls, sans décision de jeu, ou sans effet mesurable) : Lame voyageuse, Rappel fulgurant,
   Arches télescopiques, Braises rampantes, Faille profonde SR, Paradoxe amplifié SR, Double couronne SR, Cœur de
   fournaise L, Acier vivant R. Les stats restent dans `stats.json` (forge, anciennes sauvegardes).
-- **Refaites** : Lame en résonance → Tranche rouillée ; Tank résonant → Parade parfaite ; Faille profonde L → Citadelle
+- **Refaites** : Lame en résonance → Tranche dévorante ; Tank résonant → Parade parfaite ; Faille profonde L → Citadelle
   chargée ; Soufflet ardent (intervalle → pulsations en plus) ; Seconde suspendue → Premier pas ; Nouvel appui → Boucle
   temporelle (rend l'Aller-retour, plus le dash de 0,5 s) ; Rythme vital → Temps rendu ; Paradoxe amplifié L → Trois temps.
 
 | Héros | Pièce | Augment (stat ou effet) | Effet |
 |---|---|---|---|
-| Fantassin | Compétence | Tranche rouillée (`recall_rust_marks` R 2, É 2 + `recall_cut_mult` +1) | Le coup armé par le rappel pose des marques de rouille en plus ; l'épique double son bonus (+6 → +12) |
-| Fantassin | Ultime | Tempête de rouille (L, effet `storm_rust`) | Lames d'ultime +50 % ; elles arrachent la rouille puis la reposent (3 marques) ; lame rechargée ; les éclats ne remplissent pas la jauge pendant 5 s (`burst_gain_lock`) |
+| Fantassin | Compétence | Tranche dévorante (`recall_rust_marks` R 2, É 2 + `recall_cut_mult` +1) | Le coup armé par le rappel pose des marques d'Emprise en plus ; l'épique double son bonus (+6 → +12) |
+| Fantassin | Ultime | Tempête d'Emprise (L, effet `storm_rust`) | Lames d'ultime +50 % ; elles arrachent l'Emprise puis la reposent (3 marques) ; lame rechargée ; les éclats ne remplissent pas la jauge pendant 5 s (`burst_gain_lock`) |
 | Fantassin | Passif (règle) | Plafond par lancer (`passive.cooldown_cut_max_per_throw` 2,4 s) | Un arrachement ne rend plus de recharge au-delà de 2,4 s par lancer |
 | Brèche | Compétence | Parade parfaite (`perfect_guard_time` R 0,17 s, É 0,27 s + stock ×1,3) | Un vrai coup (pas un tick de zone) encaissé juste après la pose de la garde remplit le stock |
 | Brèche | Ultime | Citadelle chargée (L, `citadel_stock_mult` 3) | Le stock de garde ×3 s'ajoute à la vague, puis 1,2 s de garde (`ultimate.charged_guard_time`) |
@@ -256,7 +262,7 @@ de Sévère, qui n'existe pas encore. Audit et relectures : `design/audits/heros
 | Brèche | Passif | Acier vivant (`armor_power_mult`, rare +0,3, épique +0,7, borne 2) | Multiplie le taux et le plafond d'Acier résonant |
 | Brèche | Compétence | Blindage réactif (`guard_armor_add`, rare 1, épique 2, borne 3) | Chaque coup encaissé en garde donne +2 d'armure × niveau pour toute la partie, plafond 20 × niveau ; conservé à la mort et à la reprise |
 | Fantassin | Attaque | Rallonge d'énergie (`sword_reach_mult`, rare +15 %, épique +35 %, borne +90 % avec la forge) | Une lame d'énergie prolonge l'épée ; portée du combo, du renvoi d'orbes et de l'arc affiché |
-| Fantassin | Passif | Rouille profonde (`rust_marks_add`, super rare +1, 2 exemplaires) | Une marque de rouille de plus par ennemi ; l'éclat part toujours à 3 marques |
+| Fantassin | Passif | Emprise profonde (`rust_marks_add`, super rare +1, 2 exemplaires) | Une marque d'Emprise de plus par ennemi ; l'éclat part toujours à 3 marques |
 | Demain-9 | Attaque | Mesure d'avance (`kick_cooldown_cut`, rare 0,2 s, épique 0,45 s) | Chaque coup de Contretemps qui touche raccourcit la recharge de l'Aller-retour, une fois par coup, jamais sous `skill.cooldown_cut_floor` (1 s) |
 
 Décisions prises avec ce lot (à valider au ressenti) :
@@ -337,10 +343,10 @@ La validation d’équilibre des rotations, les animations finales et le rendu f
 
 | Héros | Entrée | Coup | Effet |
 |---|---|---|---|
-| Fantassin | saut + clic | **Estoc plongeant** (refait le 2026-11-24) | Il reste suspendu 9 ticks en armant la lame pointée vers le sol, puis plonge et la plante 0,6 m devant lui. Sous la pointe (rayon 0,8 m) : coup d'estoc direct, 34 dégâts et 1 marque de Rouille. Autour (2,6 m) : onde de choc, 20. Un ennemi n'est touché qu'une fois ; ouvre le finisher. |
+| Fantassin | saut + clic | **Estoc plongeant** (refait le 2026-11-24) | Il reste suspendu 9 ticks en armant la lame pointée vers le sol, puis plonge et la plante 0,6 m devant lui. Sous la pointe (rayon 0,8 m) : coup d'estoc direct, 34 dégâts et 1 marque d'Emprise. Autour (2,6 m) : onde de choc, 20. Un ennemi n'est touché qu'une fois ; ouvre le finisher. |
 | Fantassin | clic puis saut | **Lame montante** | Taille ascendante devant lui (14), saut ×1,15 : enchaîne sur la Plongée. |
-| Fantassin | clic maintenu | **Estoc chargé** | Ruée de 8 à 13 ticks à 30 m/s, 22 à 48 dégâts, 2 marques de Rouille ; s'il touche, le clic suivant est le finisher. |
-| Fantassin | clic, clic, pause, clic | **Moulinet** (renforcé le 2026-11-24) | Finisher en tour complet qui dégage autour de lui : 1,25 × finisher (42,5), rayon 1,3 × portée de la lame, recul 14, 2 marques de Rouille par ennemi touché (prépare la lame boomerang). Avant : 0,85 × finisher, portée normale, 1 marque — aucun intérêt face au finisher normal (retour de Juan David). |
+| Fantassin | clic maintenu | **Estoc chargé** | Ruée de 8 à 13 ticks à 30 m/s, 22 à 48 dégâts, 2 marques d'Emprise ; s'il touche, le clic suivant est le finisher. |
+| Fantassin | clic, clic, pause, clic | **Moulinet** (renforcé le 2026-11-24) | Finisher en tour complet qui dégage autour de lui : 1,25 × finisher (42,5), rayon 1,3 × portée de la lame, recul 14, 2 marques d'Emprise par ennemi touché (prépare la lame boomerang). Avant : 0,85 × finisher, portée normale, 1 marque — aucun intérêt face au finisher normal (retour de Juan David). |
 | Brèche | saut + clic | **Chute du rempart** | Cercle d'impact (inchangé) puis faille en ligne devant lui sur 4,5 m de plus (26 dégâts, recul 18) ; un ennemi pris dans le cercle n'est pas retouché par la faille. |
 | Brèche | clic puis saut | **Bond du bélier** | Bond (11 m/s) dans la direction voulue, vers l'avant sans direction ; un saut de repli vers l'arrière reste un saut. |
 | Brèche | clic maintenu | **Mur d'acier → Poussée des remparts** | Pendant la charge, coups d'ennemis venus de face (±70°) : −60 % et ni recul ni étourdissement (pas les dégâts sur la durée ni les pièges). Relâché : cône de 3 à 5 m, 18 à 40 dégâts, recul 16 à 32. |
@@ -379,7 +385,7 @@ Objectifs PVP (23) — provisoires.
 | Remboursement au rattrapage | 50 % | 25 – 75 % | Récompense du placement |
 | Marques : max / durée / dégâts | 3 / 4 s / 8 | 2 – 5 / 3 – 6 / 5 – 12 | Force du passif |
 | Réduction de recharge par marque | 0,3 s | 0,1 – 0,5 | Rythme combo ↔ lame |
-| Éclat de ferraille | 10 dégâts, 2 m | — | Satisfaction du « 3 marques » |
+| Éclat d'Emprise | 10 dégâts, 2 m | — | Satisfaction du « 3 marques » |
 | Ultime : lames / distance / dégâts | 8 / 9 m / 18 | 6 – 12 / 6 – 12 / 12 – 25 | Pic de puissance |
 | Gains de jauge | 1 / 3 / 5 / 10 / 1 par 5 subis | — | Un ultime toutes les 60 – 90 s |
 | Bandes de stats par rôle | tableau | — | Identité des rôles |
@@ -389,14 +395,20 @@ Objectifs PVP (23) — provisoires.
 
 **Effets par héros (décision de Juan David, 2026-11-22)** : chaque héros a son propre langage d'effets ; plus aucun
 cercle ni éclair générique au sol pour leurs attaques (réservés aux télégraphes ennemis). Fantassin (fait) : énergie
-turquoise, acier blanc, ferraille rouillée, coupes nettes (`src/vfx/fantassin_fx.gd`, `heroes/fantassin.json` > `vfx`).
+turquoise qui le consume, acier blanc, coupes nettes (`src/vfx/fantassin_fx.gd`, `heroes/fantassin.json` > `vfx`).
 Demain-9 passe en **blanc argenté** (n'est plus confondue avec le violet de Brèche). Faits le même jour : Sévère
 (braise royale : flammes, braises, fumée, sol roussi — `severe_fx.gd`), Brèche (Faille et pierre : déchirures, pics,
 mur de garde — `breche_fx.gd`), Demain-9 (le temps : rémanences, lignes de vitesse, éclats suspendus — `demain_fx.gd`).
 
-- Marques de Rouille : 1 à 3 éclats orange sur l'ennemi, visibles de loin ; son « clic » métallique à chaque marque.
-- Arrachement : étincelles orange qui volent vers la lame, son de métal arraché ; éclat à 3 marques bien plus fort.
-- Ultime : bref saut, flash, 8 traînées orange ; voix ou cri sarcastique du héros.
+- Marques d'Emprise (refaites le 2026-11-25) : 1 à 3 losanges turquoise au-dessus de l'ennemi (blanc froid à 3) et,
+  sur son corps, des fissures turquoise qui s'étendent avec les marques, bordées d'une brume froide
+  (`fx_emprise_overlay.gdshader`, seulement chez le joueur qui voit ces marques).
+- Arrachement : éclair turquoise et brume sur l'ennemi, puis des volutes aspirées vers la poitrine du Fantassin qui les
+  dévore ; son de respiration aspirée et de murmure (`fantassin_emprise_rip`). Éclat à 3 marques : explosion
+  d'énergie turquoise, choc sourd réverbéré (`fantassin_emprise_burst`).
+- Ultime : bref saut, flash, 8 traînées turquoise ; murmures et fond sombre sous la volée de lames.
+- Sons du Fantassin (2026-11-25) : une couche discrète de pouvoir (souffles spectraux, murmures, drone, prises réelles
+  de l'Oculus Audio Pack) glissée sous chaque son existant, de −12 à −18 dB.
 - Jauge pleine : contour de l'icône qui pulse + son court, une seule fois.
 
 ## Game Feel

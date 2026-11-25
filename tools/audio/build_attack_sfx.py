@@ -98,6 +98,45 @@ def crack(dur=0.35, seed=0):
     return fade(bp(x, 180, 3200), 0.001, 0.05)
 
 
+# --- L'Emprise du Fantassin Consumé (2026-11-25) ------------------------------------------------------------
+# Demande de Juan David : « des petites sonorités supplémentaires à ce qui est déjà là, qui fassent comprendre qu'il y
+# a une sorte de pouvoir un peu en plus, mais c'est léger ». Le pouvoir qui le dévore (façon Viego) s'entend comme une
+# respiration spectrale, des murmures et un fond sombre, glissés SOUS les sons existants (−12 à −18 dB). Uniquement
+# des prises réelles de l'Oculus Audio Pack 01 (respirations, murmures, drone), transposées et filtrées.
+
+# Respirations isolées (prise, début s, durée s) : souffles d'homme et de femme
+_SOUFFLES = [("HMNBrth_MaleBreathing", 0.45, 0.5), ("HMNBrth_MaleBreathing", 1.55, 0.5),
+             ("HMNBrth_FemaleBreathing", 0.5, 0.45), ("HMNBrth_FemaleBreathing", 1.85, 0.45)]
+
+
+def emprise_souffle(v, dur=0.3, st=-7.0):
+    """Souffle spectral : une respiration réelle transposée vers le grave, sans son corps, qui s'éteint vite."""
+    stem, start, length = _SOUFFLES[v % len(_SOUFFLES)]
+    x = pitch(cut(bank(stem, 1), start, length * 2 ** (st / 12)), st)
+    x = bp(at_peak(x, 0.03), 350, 6500)[: int(dur * SR)]
+    return norm(fade(x, 0.004, dur * 0.6), -3)
+
+
+def emprise_aspire(v, dur=0.35, st=-6.0):
+    """Aspiration : la même respiration jouée à l'envers, qui enfle jusqu'à la fin (il dévore l'énergie)."""
+    stem, start, length = _SOUFFLES[(v + 1) % len(_SOUFFLES)]
+    x = pitch(cut(bank(stem, 1), start, length * 2 ** (st / 12)), st)
+    x = rev(bp(at_peak(x, 0.02), 300, 6000))[-int(dur * SR):]
+    return norm(fade(x, dur * 0.5, 0.01), -3)
+
+
+def emprise_murmure(start, dur, st=-3.0):
+    """Murmures lointains (réverbérés) : la voix du pouvoir, toujours très bas."""
+    x = pitch(cut(bank("VOXWhsp_WhispersCreepyReverb", 1), start, dur * 2 ** (st / 12)), st)
+    return norm(fade(hp(x, 600), dur * 0.3, dur * 0.5), -3)
+
+
+def emprise_fond(start, dur):
+    """Fond sombre : drone grave qui monte et retombe sous les gros coups."""
+    x = lp(cut(bank("DSGNDron_DroneCreepy", 1), start, dur), 1200)
+    return norm(fade(x, dur * 0.25, dur * 0.6), -3)
+
+
 # --- Recettes ---------------------------------------------------------------------------------------------
 
 def fantassin_swing(v):
@@ -106,7 +145,7 @@ def fantassin_swing(v):
     w = fade(hp(pitch(at_peak(bank(*whoosh), 0.07), [3, 5, 2, 4][v]), 280), 0.004, 0.12)[: int(0.34 * SR)]
     steel = gain(hp(pitch(cut(bank("WEAPSwrd_Sword", 1 + v % 2), 0.0, 0.5), [7, 5, 8, 6][v]), 2600), -13)
     return finish(mix((gain(w, -2), 0.0), (fade(steel, 0.002, 0.2)[: int(0.3 * SR)], 0.03),
-                      (gain(shimmer(0.24, 2800, 9500), -15), 0.04)), -1.5)
+                      (gain(shimmer(0.24, 2800, 9500), -15), 0.04), (gain(emprise_souffle(v, 0.26), -17), 0.02)), -1.5)
 
 
 def fantassin_spin(v):
@@ -115,7 +154,8 @@ def fantassin_spin(v):
     w2 = fade(hp(pitch(at_peak(bank("SWSH_Swoosh", 2 + v * 3), 0.06), 5), 320), 0.004, 0.15)[: int(0.34 * SR)]
     ring = fade(hp(pitch(cut(bank("WEAPSwrd_SwordScrape", 1 + v), 0.02, 0.4), 6), 2200), 0.03, 0.25)
     dry = mix((gain(w1, -2), 0.0), (gain(w2, -3), 0.11), (gain(ring, -9), 0.03), (gain(shimmer(0.42, 2600, 10000), -9), 0.03),
-              (gain(sub(110, 50, 0.16), -15), 0.12))
+              (gain(sub(110, 50, 0.16), -15), 0.12), (gain(emprise_souffle(v + 2, 0.4, -8), -14), 0.05),
+              (gain(emprise_murmure(1.2 + v, 0.6), -19), 0.05))
     return finish(court(dry, 0.1, 0.6), -1.5, 0.12)
 
 
@@ -127,7 +167,8 @@ def fantassin_blade_throw(v):
     spin = fade(hp(pitch(at_peak(bank("WHSH_WhooshMedium", 2 + v), 0.1), 4), 500), 0.02, 0.25)[: int(0.5 * SR)]
     t = np.arange(len(spin)) / SR
     spin = (spin * (0.55 + 0.45 * np.sin(2 * np.pi * (19.0 - 6.0 * t) * t))).astype("float32")
-    dry = mix((gain(arm, -2), 0.0), (gain(steel, -8), 0.02), (gain(spin, -5), 0.05), (gain(shimmer(0.4, 2800, 10000), -10), 0.04))
+    dry = mix((gain(arm, -2), 0.0), (gain(steel, -8), 0.02), (gain(spin, -5), 0.05), (gain(shimmer(0.4, 2800, 10000), -10), 0.04),
+              (gain(emprise_souffle(v + 1, 0.4, -6), -13), 0.02))
     return finish(dry, -1.5, 0.1)
 
 
@@ -137,7 +178,8 @@ def fantassin_blade_catch(v):
     grab = fade(lp(pitch(at_peak(bank("FGHTImpt_PunchHarder", 2 + v), 0.003), 2), 2400), 0.0004, 0.06)[: int(0.12 * SR)]
     dry = mix((gain(clink, -2), 0.0), (gain(grab, -9), 0.0), (gain(ting((2640.0, 4180.0, 6240.0), 0.2), -10), 0.0),
               (gain(shimmer(0.22, 3000, 9000), -11), 0.01))
-    return finish(dry, -2.0, 0.08)
+    # L'énergie revient à lui : courte aspiration sous le claquement (le son part à la prise, sans retard)
+    return finish(mix((dry, 0.0), (gain(emprise_aspire(v, 0.2), -14), 0.0)), -2.0, 0.08)
 
 
 def fantassin_dash(v):
@@ -145,7 +187,7 @@ def fantassin_dash(v):
     w = fade(hp(pitch(at_peak(bank("WHSH_WhooshSmall", 1 + v), 0.05), [1, 3, 0][v]), 260), 0.003, 0.14)[: int(0.3 * SR)]
     air = fade(hp(pitch(at_peak(bank("SWSH_Swoosh", 4 + v), 0.05), 7), 900), 0.004, 0.12)[: int(0.24 * SR)]
     dry = mix((gain(w, -1), 0.0), (gain(air, -7), 0.02), (gain(shimmer(0.26, 3200, 11000), -10), 0.02),
-              (gain(sub(100, 55, 0.1), -16), 0.0))
+              (gain(sub(100, 55, 0.1), -16), 0.0), (gain(emprise_souffle(v + 3, 0.3, -5), -13), 0.0))
     return finish(dry, -1.5, 0.06)
 
 
@@ -157,7 +199,8 @@ def fantassin_impact(v):
     body = fade(lp(pitch(body, -3), 2600), 0.0005, 0.1)[: int(0.22 * SR)]
     bite = fade(hp(pitch(at_peak(bank("WEAPSwrd_Sword", 1 + v % 2), 0.003), [4, 2, 5, 3][v]), 3000), 0.0005, 0.1)[: int(0.18 * SR)]
     return finish(mix((gain(metal, 0), 0.0), (gain(body, -5), 0.0), (gain(sub(120, 55, 0.13), -16), 0.0),
-                      (gain(bite, -7), 0.0), (gain(shimmer(0.14, 3500, 10000), -9), 0.01)), -1.0)
+                      (gain(bite, -7), 0.0), (gain(shimmer(0.14, 3500, 10000), -9), 0.01),
+                      (gain(emprise_souffle(v, 0.22, -9), -17), 0.02)), -1.0)
 
 
 def fantassin_finisher(v):
@@ -170,7 +213,8 @@ def fantassin_finisher(v):
     bone = fade(lp(pitch(at_peak(bank("GOREBone_SkullCracking", 1 + v % 2), 0.004), -9), 2600), 0.0005, 0.2)[: int(0.4 * SR)]
     dry = mix((gain(w, -2), 0.0), (gain(anvil, -2), hit_t), (gain(clash, -4), hit_t), (gain(body, -5), hit_t),
               (gain(sub(130, 38, 0.42, 2.0), -12), hit_t), (gain(bone, -6), hit_t + 0.02),
-              (gain(crack(0.4, v), -5), hit_t + 0.03), (gain(shimmer(0.4, 2200, 8000), -8), hit_t + 0.02))
+              (gain(crack(0.4, v), -5), hit_t + 0.03), (gain(shimmer(0.4, 2200, 8000), -8), hit_t + 0.02),
+              (gain(emprise_murmure(2.0 + v * 0.7, 0.7), -15), hit_t), (gain(emprise_fond(3.0 + 5.0 * v, 0.7), -17), hit_t))
     return finish(court(dry, 0.16, 0.8), -1.0, 0.12)
 
 
@@ -181,7 +225,7 @@ def fantassin_thrust(v):
     scrape = fade(hp(pitch(cut(bank("WEAPSwrd_SwordScrape", 1 + v), 0.05, 0.35), 4), 1800), 0.01, 0.2)
     t = len(suck) / SR - 0.03
     dry = mix((gain(suck, -9), 0.0), (gain(go, -1), t), (gain(scrape, -7), t + 0.01), (gain(sub(150, 50, 0.2), -14), t),
-              (gain(shimmer(0.35, 3000, 11000), -11), t))
+              (gain(shimmer(0.35, 3000, 11000), -11), t), (gain(emprise_aspire(v + 2, t + 0.02), -12), 0.0))
     return finish(court(dry, 0.1, 0.6), -1.0, 0.1)
 
 
@@ -191,7 +235,8 @@ def fantassin_plunge(v):
     anvil = fade(hp(pitch(at_peak(bank("METLImpt_HammerAnvil", 1), 0.004), [-9, -11][v]), 180), 0.0005, 0.3)[: int(0.45 * SR)]
     debris = fade(hp(pitch(cut(bank("BLLTShel_ShellCasingConcrete", 1 + v), 0.0, 0.6), -7), 500), 0.002, 0.3)
     dry = mix((gain(deep, -7), 0.0), (gain(anvil, -3), 0.0), (gain(sub(140, 34, 0.5, 2.2), -11), 0.0),
-              (gain(crack(0.45, 7 + v), -3), 0.02), (gain(debris, -8), 0.12), (gain(shimmer(0.3, 2000, 7000), -9), 0.01))
+              (gain(crack(0.45, 7 + v), -3), 0.02), (gain(debris, -8), 0.12), (gain(shimmer(0.3, 2000, 7000), -9), 0.01),
+              (gain(emprise_murmure(3.1 + v, 0.8), -14), 0.0), (gain(emprise_fond(12.0 + 6.0 * v, 0.8), -14), 0.0))
     return finish(court(dry, 0.2, 0.9), -1.0, 0.15)
 
 
@@ -200,7 +245,8 @@ def fantassin_ult_windup(_v):
     rise = shimmer(0.34, 1800, 10000, rise=True)
     scrape = fade(hp(pitch(cut(bank("WEAPSwrd_SwordScrape", 2), 0.0, 0.34), 2), 1200), 0.08, 0.02)
     suck = fade(hp(rev(cut(at_peak(bank("WHSH_WhooshMedium", 1), 0.1), 0.0, 0.34)), 200), 0.1, 0.01)
-    return finish(mix((gain(rise, -4), 0.0), (gain(scrape, -10), 0.0), (gain(suck, -6), 0.0)), -3.0, 0.02)
+    return finish(mix((gain(rise, -4), 0.0), (gain(scrape, -10), 0.0), (gain(suck, -6), 0.0),
+                      (gain(emprise_aspire(0, 0.34, -8), -9), 0.0), (gain(emprise_murmure(0.6, 0.34), -12), 0.0)), -3.0, 0.02)
 
 
 def fantassin_ult_release(v):
@@ -215,7 +261,28 @@ def fantassin_ult_release(v):
         layers.append((gain(w, -4 - i * 0.6), 0.02 + i * 0.035))
     layers.append((gain(shimmer(0.9, 2000, 9000), -6), 0.03))
     layers.append((gain(crack(0.5, 20 + v), -6), 0.03))
+    # Tempête dévorante : murmures et fond sombre sous la volée de lames
+    layers.append((gain(emprise_murmure(4.0 + v * 1.5, 1.2), -11), 0.02))
+    layers.append((gain(emprise_fond(20.0 + 8.0 * v, 1.1), -13), 0.0))
     return finish(court(mix(*layers), 0.22, 1.1), -1.0, 0.25)
+
+
+def fantassin_emprise_rip(v):
+    """Emprise arrachée : la lame arrache l'énergie de l'ennemi et le Fantassin l'aspire. Respiration à l'envers qui
+    enfle, murmure bref, petite étincelle d'énergie à la fin (léger : peut sonner sur plusieurs ennemis d'un coup)."""
+    inhale = emprise_aspire(v, 0.34, [-5, -7, -4][v])
+    whisper = emprise_murmure([0.9, 2.6, 3.8][v], 0.3, -1)
+    return finish(mix((inhale, 0.0), (gain(whisper, -9), 0.02), (gain(shimmer(0.16, 3200, 10000, rise=True), -14), 0.18)),
+                  -2.0, 0.04)
+
+
+def fantassin_emprise_burst(v):
+    """L'Emprise éclate (3 marques arrachées) : choc sourd et réverbéré, souffle spectral qui s'échappe, murmures."""
+    deep = fade(lp(pitch(at_peak(bank("DSGNImpt_ImpactCreepyReverb", 1 + v), 0.005), -2), 3000), 0.0005, 0.35)[: int(0.7 * SR)]
+    dry = mix((gain(deep, -4), 0.0), (gain(emprise_souffle(v + 1, 0.5, -10), -4), 0.0),
+              (gain(emprise_murmure(1.5 + 2.0 * v, 0.6), -10), 0.03), (gain(sub(120, 45, 0.25), -12), 0.0),
+              (gain(shimmer(0.3, 2600, 9000), -11), 0.01))
+    return finish(court(dry, 0.16, 0.8), -1.0, 0.15)
 
 
 def crit(v):
@@ -330,6 +397,8 @@ RECIPES = {
     "fantassin_plunge": (fantassin_plunge, 2),
     "fantassin_ult_windup": (fantassin_ult_windup, 1),
     "fantassin_ult_release": (fantassin_ult_release, 2),
+    "fantassin_emprise_rip": (fantassin_emprise_rip, 3),
+    "fantassin_emprise_burst": (fantassin_emprise_burst, 2),
     "crit": (crit, 3),
 }
 ## Recettes en synthèse seule : elles se montent sans --bank (aucune pour l'instant).
@@ -341,6 +410,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--bank", default="", help="archive WAV de l'Oculus Audio Pack 01 (inutile pour les recettes en synthèse seule)")
     ap.add_argument("--only", default="")
+    ap.add_argument("--out", default=OUT, help="dossier de sortie (par défaut assets/audio/sfx)")
     args = ap.parse_args()
     if args.bank:
         _zip = zipfile.ZipFile(os.path.expanduser(args.bank))
@@ -356,7 +426,7 @@ def main():
         for v in range(count):
             x = fn(v)
             name = "%s_%d.wav" % (event, v + 1)
-            sf.write(os.path.join(OUT, name), x, SR, subtype="PCM_16")
+            sf.write(os.path.join(args.out, name), x, SR, subtype="PCM_16")
             print("%-28s %.2f s  crête %.1f dB" % (name, len(x) / SR, 20 * np.log10(np.abs(x).max() + 1e-9)))
 
 

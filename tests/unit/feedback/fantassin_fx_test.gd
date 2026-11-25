@@ -37,7 +37,8 @@ func test_fantassin_vfx_settings_live_in_hero_data() -> void:
 func test_finisher_and_ultimate_draw_no_ground_ring() -> void:
 	FantassinFx.finisher_impact(_root, Vector3.ZERO, Vector3.FORWARD, 2.8)
 	FantassinFx.ult_release(_root, Vector3.ZERO, 8)
-	FantassinFx.rust_burst(_root, Vector3.ZERO, 2.0)
+	FantassinFx.emprise_burst(_root, Vector3.ZERO, 2.0)
+	FantassinFx.emprise_rip(_root, Vector3.ZERO, 3, _root)
 	assert_int(_root.get_child_count()).is_greater(5)
 	assert_int(_torus_count()).is_equal(0)
 

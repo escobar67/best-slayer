@@ -179,7 +179,7 @@ msgid "sheet.sword_reach"
 msgstr "Portée du combo d’épée"
 
 msgid "sheet.rust_marks"
-msgstr "Marques de rouille par ennemi"
+msgstr "Marques d'Emprise par ennemi"
 
 msgid "sheet.armor_power_cap"
 msgstr "Plafond de dégâts d’Acier résonant"
@@ -460,7 +460,7 @@ msgid "guide.fantassin.estoc"
 msgstr "Estoc chargé · Maintiens [%s] puis relâche : ruée plus longue et plus forte selon la charge. S’il touche, [%s] = finisher."
 
 msgid "guide.fantassin.moulinet"
-msgstr "Moulinet · [%s], [%s], une courte pause, [%s] : tour complet qui frappe plus fort et plus loin que le finisher, et pose 2 marques de Rouille."
+msgstr "Moulinet · [%s], [%s], une courte pause, [%s] : tour complet qui frappe plus fort et plus loin que le finisher, et pose 2 marques d'Emprise."
 
 msgid "move.lame_montante"
 msgstr "Lame montante"
@@ -656,7 +656,7 @@ msgid "hero.fantassin.style"
 msgstr "Bretteur polyvalent · mêlée et lancer"
 
 msgid "hero.fantassin.pitch"
-msgstr "Le soldat de référence : solide, rapide et simple à prendre en main. Il marque les ennemis à l'épée, puis les arrache d'un lancer de lame qui touche à l'aller comme au retour."
+msgstr "Un soldat que son propre pouvoir dévore : solide, rapide et simple à prendre en main. Son épée pose l'Emprise sur les ennemis, puis il l'arrache d'un lancer de lame qui touche à l'aller comme au retour."
 
 msgid "hero.fantassin.attack"
 msgstr "Trois coups en arc. Le dernier, plus large, interrompt les préparations ennemies."
@@ -665,10 +665,10 @@ msgid "hero.fantassin.skill"
 msgstr "Lancée tout droit, la lame touche à l'aller et au retour. La rattraper rend la moitié de la recharge."
 
 msgid "hero.fantassin.passive"
-msgstr "Chaque coup d'épée pose une marque ; la lame les arrache pour des dégâts en plus. Trois d'un coup : éclat de ferraille."
+msgstr "Chaque coup d'épée pose une marque d'Emprise ; la lame les arrache et il en dévore l'énergie : dégâts en plus, recharge plus courte. Trois d'un coup : l'Emprise éclate."
 
 msgid "hero.fantassin.ultimate"
-msgstr "Huit lames partent en étoile autour de lui et reviennent, en arrachant les marques."
+msgstr "Huit lames d'énergie partent en étoile autour de lui et reviennent, en arrachant l'Emprise."
 
 msgid "hero.breche.style"
 msgstr "Rempart · corps à corps, encaisse et renvoie"

@@ -153,9 +153,9 @@ func _rotation_dps(hero: Dictionary, block: RefCounted) -> float:
 	# Le lancer touche à l'aller. On compte un retour réussi et un coup armé sur deux lancers.
 	var blade_hit: float = float(skill["damage"]) * block.get_stat(&"skill_damage_mult")
 	var recall_hit: float = float(skill.get("return_cut_bonus", 0.0)) * block.get_stat(&"recall_cut_mult")
-	# Passif « Rouille mordante » sur un boss : le combo remplit les marques (max_marks + Rouille profonde) entre deux
+	# Passif « Emprise » sur un boss : le combo remplit les marques (max_marks + Emprise profonde) entre deux
 	# lancers, la lame les arrache (rip_damage_per_mark chacune). Modèle ajouté le 2026-11-13 : les augments de rouille
-	# (Rouille profonde, Tranche rouillée) ont une valeur réelle contre un boss que l'ancien modèle ignorait.
+	# (Emprise profonde, Tranche dévorante) ont une valeur réelle contre un boss que l'ancien modèle ignorait.
 	var passive: Dictionary = hero.get("passive", {})
 	var marks: float = float(passive.get("max_marks", 0)) + (block.get_stat(&"rust_marks_add") if block.has_stat(&"rust_marks_add") else 0.0)
 	var rip: float = marks * float(passive.get("rip_damage_per_mark", 0.0)) * block.get_stat(&"skill_damage_mult")

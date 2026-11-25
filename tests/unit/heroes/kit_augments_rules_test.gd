@@ -224,7 +224,8 @@ func test_rust_marks_turn_white_at_the_burst_threshold_not_at_the_raised_maximum
 	for i in 3:
 		label.add_mark(4, 3)
 	assert_int(label.count).is_equal(3)
-	assert_bool(label.modulate.is_equal_approx(Color(1.0, 0.85, 0.55))).is_true()
+	# Emprise (2026-11-25) : le signe passe au blanc froid quand la prochaine lame le fera éclater
+	assert_bool(label.modulate.is_equal_approx(RustMarks.SIGN_FULL)).is_true()
 	label.add_mark(4, 3)
 	assert_int(label.count).is_equal(4)
 

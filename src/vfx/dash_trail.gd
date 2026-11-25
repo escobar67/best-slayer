@@ -1,15 +1,16 @@
 extends Node3D
-## Traînée du dash du Fantassin (bible §5 : énergie turquoise fissurée, armure rouillée).
+## Traînée du dash du Fantassin (bible §5 : énergie turquoise qui le consume).
 ## - Images rémanentes : squelette figé, maillage partagé et déformation sur le GPU.
 ## - Sillon au sol turquoise qui s'éteint.
-## - Quelques étincelles de rouille/laiton arrachées au départ.
+## - Quelques étincelles d'énergie et d'acier arrachées au départ.
 ## Présentation seulement, aucun effet sur la simulation. Enfant du joueur ; travaille en coordonnées monde.
 
 const GHOST_SHADER := preload("res://assets/shaders/hero_ghost.gdshader")
 const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
 const GHOST_COUNT := 8
 const ENERGY := Color(0.25, 0.95, 0.85)
-const RUST := Color(1.0, 0.45, 0.15)
+## Étincelles pâles (acier chauffé par l'énergie) mêlées aux étincelles turquoise
+const PALE := Color(0.8, 1.0, 1.0)
 
 @export var ghost_every_ticks := 3
 @export var ghost_life := 0.4
@@ -211,7 +212,7 @@ func _spawn_sparks(direction: Vector3) -> void:
 		s.mesh = b
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = RUST if i % 3 else ENERGY
+		m.albedo_color = PALE if i % 3 else ENERGY
 		s.material_override = m
 		add_child(s)
 		s.global_position = _player.global_position + Vector3(0, 0.3 + _h(i, 1) * 0.8, 0)
