@@ -223,6 +223,9 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int, p_team_mod
 	for h in get_tree().get_nodes_in_group("player"):
 		if get_parent().is_ancestor_of(h):
 			register_hero(h as Node3D)
+	for h in _heroes:
+		if bool(MatchSettings.intro) and is_instance_valid(h) and h.has_method("begin_entrance"):
+			h.call("begin_entrance")
 	_draw_mutators()
 	var hero_id := str(_heroes[0].get("hero_id")) if not _heroes.is_empty() else ""
 	ProfileService.begin_match(master_seed, profile_mode(), hero_id)

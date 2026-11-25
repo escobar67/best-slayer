@@ -23,6 +23,7 @@ const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const RosterKit := preload("res://src/gameplay/player/roster_kit.gd")
 const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
+const HeroEntrance := preload("res://src/gameplay/player/hero_entrance.gd")
 const UltimateGauge := preload("res://src/gameplay/player/ultimate_gauge.gd")
 const HeroKit := preload("res://src/gameplay/player/hero_kit.gd")
 const HeroMoves := preload("res://src/gameplay/player/hero_moves.gd")
@@ -129,6 +130,9 @@ var is_attacking := false
 
 var _progression: Dictionary
 var _dead := false
+## Vrai si la dernière réapparition est une relève par un allié (lu par HeroEntrance).
+var last_respawn_revived := false
+var _entrance: Node
 var _hurt_ticks := 0
 var _stagger_ticks := 0
 var _dash_ticks_left := 0
@@ -328,6 +332,10 @@ func _ready() -> void:
 		animator.name = "HeroAnimator"
 		add_child(animator)
 		animator.setup(self, model)
+	_entrance = HeroEntrance.new()
+	_entrance.name = "HeroEntrance"
+	add_child(_entrance)
+	_entrance.call("setup", self, body)
 	Combat.events().killed.connect(_on_combat_killed)
 	Combat.events().hit_landed.connect(_on_hit_landed_for_ult)
 	Combat.events().interrupted.connect(_on_combat_interrupted)
@@ -1793,7 +1801,9 @@ func _die() -> void:
 	_boomerangs.clear()
 	body.visible = true
 	died.emit()
-	create_tween().tween_property(body, "scale", Vector3(1.5, 0.1, 1.5), 0.3)
+	# Mort propre à chaque héros (HeroEntrance) ; sans données, l'aplatissement d'origine
+	if _entrance == null or not bool(_entrance.call("play", "death")):
+		create_tween().tween_property(body, "scale", Vector3(1.5, 0.1, 1.5), 0.3)
 
 
 ## Réplique (invité réseau, plan multijoueur E10a) : PV, PV max et état « à terre » donnés par l'hôte. Affichage seulement
@@ -2885,12 +2895,27 @@ func get_ultimate_ratio() -> float:
 	return _ult.ratio()
 
 
+# --- Arrivée sur l'arène ----------------------------------------------------------------------
+
+## Début de partie (MatchServer) : joue l'arrivée du héros et verrouille ses commandes pendant `entrance.arrival.lock_s`.
+## Le verrou réutilise l'étourdissement (pas de déplacement ni d'attaque) ; aucun ennemi n'est là pendant la
+## préparation. Tout est en ticks, donc identique chez l'hôte à chaque partie. Sans bloc `entrance` dans les données, ne fait rien.
+func begin_entrance() -> void:
+	var block: Variant = (hero.get("entrance", {}) as Dictionary).get("arrival", {})
+	if not (block is Dictionary) or (block as Dictionary).is_empty() or _entrance == null:
+		return
+	var ticks := _sec_to_ticks(float((block as Dictionary).get("lock_s", 0.0)))
+	_stagger_ticks = maxi(_stagger_ticks, ticks)
+	_entrance.call("play", "arrival")
+
+
 # --- Réapparition (solo) ------------------------------------------------------------------
 
 ## Réapparition (MatchServer) : en `at`, `invulnerability` s d'invulnérabilité, `health_ratio` × PV max
 ## (1 = réapparition ; 0,5 = relevé par un allié en coop, GDD Multijoueur PVE M3).
 func respawn(at: Vector3, invulnerability: float, health_ratio := 1.0) -> void:
 	_dead = false
+	last_respawn_revived = health_ratio < 1.0
 	_moves.cancel(true)
 	_clear_combo_flags()
 	_combo_step = -1

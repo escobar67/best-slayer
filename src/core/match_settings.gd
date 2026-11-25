@@ -17,6 +17,9 @@ var resume := {}
 ## mutators.json ; "off" = aucun (scène lancée seule, tests) ; sinon une liste forcée "sang_chaud,nuit_neon"
 ## (essais, captures). Les lancements depuis le menu et le hub passent à "auto".
 var mutators := "off"
+## Arrivée des héros sur l'arène (HeroEntrance) : coupée par défaut (scène lancée seule, tests : les commandes sont libres
+## dès le premier tick) ; les lancements depuis le menu et le hub la passent à vrai.
+var intro := false
 ## Joueurs de la prochaine partie (plan multijoueur E03a) : liste de `{slot, hero_id, is_local, bot}`.
 ## Vide = solo classique : un seul héros, le nœud `Player` de la scène, avec le héros `hero` ci-dessus (menus, hub,
 ## sauvegarde et reprise ne lisent que `hero`). Non vide : le nœud `Player` reste le héros LOCAL (son héros est

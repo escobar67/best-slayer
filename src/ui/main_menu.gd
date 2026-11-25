@@ -862,6 +862,7 @@ func _start(mode: String, seed: int) -> void:
 	MatchSettings.mode = mode
 	MatchSettings.seed = seed
 	MatchSettings.mutators = "auto"   # mutateurs tirés à la graine (GDD Mutateurs de partie)
+	MatchSettings.intro = true   # arrivée des héros sur l'arène
 	get_tree().change_scene_to_file(MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map))
 
 
