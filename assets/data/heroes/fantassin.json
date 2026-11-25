@@ -128,7 +128,7 @@
 			"strike_speed": 30.0,
 			"hit_radius": 1.4,
 			"rust_marks": 2,
-			"full_sound": "reflect",
+			"full_sound": "fantassin_blade_catch",
 			"recover_ticks": 10
 		},
 		"jump_cancel": {
@@ -201,7 +201,7 @@
 			"reach_growth_max": 1.8,
 			"_doc": "Entailles AAA (2026-11-23, src/vfx/fantassin_fx.gd > slash_aaa) : lame d'énergie en volume (width = largeur radiale, thickness = épaisseur, m), traîne (trail_width, trail_energy, trail_opacity), distorsion de l'air (part de l'écran), étincelles et braises (nombre par entaille), lumière brève sur la tête. style = \"peint\" rend l'ancien ruban plat du 2026-11-22 pour comparer. Affinées le 2026-11-24 (retour de Juan David : « assez énorme »). reach_growth : l'entaille s'élargit et s'épaissit avec la portée gagnée (augments) — part de la croissance de portée reportée sur width, thickness et trail_width (0 = taille fixe, 1 = proportionnel), plafonnée à reach_growth_max.",
 			"combo": { "width": 0.85, "thickness": 0.2, "life_s": 0.3, "sweep_part": 0.32, "energy": 2.3, "core_energy": 4.0, "trail_width": 1.15, "trail_energy": 1.5, "trail_opacity": 0.5, "distortion": 0.018, "sparks": 9, "embers": 9, "light_energy": 1.2 },
-			"finisher": { "width": 1.2, "thickness": 0.28, "life_s": 0.4, "sweep_part": 0.28, "energy": 2.6, "core_energy": 5.0, "trail_width": 1.6, "trail_energy": 1.8, "trail_opacity": 0.6, "distortion": 0.03, "sparks": 18, "embers": 15, "light_energy": 2.4 },
+			"finisher": { "width": 0.95, "thickness": 0.24, "life_s": 0.4, "sweep_part": 0.28, "energy": 2.6, "core_energy": 4.0, "trail_width": 1.3, "trail_energy": 1.8, "trail_opacity": 0.6, "distortion": 0.03, "sparks": 18, "embers": 15, "light_energy": 2.4 },
 			"dash": { "width": 0.8, "thickness": 0.18, "life_s": 0.28, "sweep_part": 0.3, "energy": 2.3, "core_energy": 4.0, "trail_width": 1.1, "trail_energy": 1.5, "trail_opacity": 0.5, "distortion": 0.02, "sparks": 10, "embers": 8, "light_energy": 1.4 },
 			"spin": { "width": 0.55, "thickness": 0.13, "life_s": 0.36, "sweep_part": 0.42, "energy": 1.6, "core_energy": 3.0, "trail_width": 0.8, "trail_energy": 1.2, "trail_opacity": 0.35, "distortion": 0.02, "sparks": 15, "embers": 12, "light_energy": 1.6 }
 		},
@@ -216,12 +216,12 @@
 			"dash": { "width": 0.9, "life_s": 0.24, "sweep_part": 0.3, "energy": 2.6, "sparks": 7 },
 			"spin": { "width": 0.9, "life_s": 0.3, "sweep_part": 0.4, "energy": 2.4, "sparks": 10 }
 		},
-		"tilt_deg": [32.0, -26.0, 60.0],
+		"tilt_deg": [32.0, -26.0, 52.0],
 		"gash": { "energy": 3.2, "core_width": 0.13, "scorch_width": 0.5, "lift": 0.04, "aaa_thin": 0.45 },
 		"dust": { "tint": "#6B707C", "opacity": 0.5, "smoke_tint": "#7C8394" },
-		"finisher": { "cross_length": 2.6, "gash_reach": 1.5, "gash_width": 1.4, "gash_life_s": 0.9, "dust": 4, "dust_size": 0.9, "debris": 7, "scrap": 6, "light_energy": 3.0, "shock_radius": 3.2, "shock_life_s": 0.42, "sparks": 20, "embers": 14 },
+		"finisher": { "slash_radius_add": -0.2, "slash_half_deg": 66.0, "cross_length": 2.6, "gash_reach": 1.5, "gash_width": 1.4, "gash_life_s": 0.9, "dust": 4, "dust_size": 0.9, "debris": 7, "scrap": 6, "light_energy": 3.0, "shock_radius": 3.2, "shock_life_s": 0.42, "sparks": 20, "embers": 14 },
 		"rust": { "flakes_per_mark": 5, "burst_debris": 12, "burst_flakes": 18 },
-		"ultimate": { "star_radius": 3.2, "star_energy": 1.6, "star_life_s": 1.1, "dust": 10, "dust_radius": 2.4, "debris": 12, "sparks": 24, "light_energy": 2.2, "windup_radius": 1.3, "shock_radius": 7.0, "lance_length": 5.5, "lances_max": 12 }
+		"ultimate": { "star_radius": 3.2, "star_energy": 0.8, "star_life_s": 0.7, "dust": 10, "dust_radius": 2.4, "debris": 12, "sparks": 24, "light_energy": 1.5, "windup_radius": 1.3, "shock_radius": 7.0, "lance_length": 3.4, "lances_max": 4, "flare_size": 2.0 }
 	},
 	"look": {
 		"_doc": "Rendu du modèle (src/core/toon.gd, rendu peint façon LoL, sans contour) : brightness multiplie la texture, glow l'éclat des détails lumineux peints (texture d'émission).",
