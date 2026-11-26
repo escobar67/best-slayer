@@ -18,8 +18,10 @@
   (albédo, normale OpenGL, rugosité) dans `assets/textures/radome/` : béton, asphalte, peinture du dôme, acier rouillé,
   toundra, roche ; branchés dans les shaders `assets/shaders/radome/` (triplanaire, `use_tex`) et par
   `RadomeDecor.textured()` / `rusted_steel()`. Capture `production/qa/evidence/radome-decor-planche-avant-apres-2026-11-26.jpg`.
-  **Suite (séances 2 et +), dans cet ordre** : 1) module « section de soubassement » modélisé (portes, conduites,
-  bouches, garde-corps) puis instancié en anneau ; 2) annexes modélisées (escaliers, climatiseurs, mât, parabole) ;
+  Séance 2 commencée le même jour : module « section de soubassement » modélisé (`tools/blender/radome/build_socle.py`,
+  variantes A porte / B grilles, ≈ 1 500 triangles, `assets/models/environment/radome/env_radome_socle_*.glb`) et
+  instancié en anneau par `RadomeDecor._build_socle_modules` (MultiMesh par matériau, +26 appels de dessin).
+  **Suite, dans cet ordre** : 2) annexes modélisées (escaliers, climatiseurs, mât, parabole) ;
   3) rochers sculptés + touffes d'herbe et neige au pied du muret ; 4) fond de montagnes en maillage dense (relief
   d'érosion) ; 5) intérieur de la brèche (étages, échafaudages) ; 6) comparaison à la planche à chaque étape.
 - 2026-11-26 (Claude, conversation avec Juan David, branche `claude/2026-11-26-radome-decor`) : **décor détaillé du

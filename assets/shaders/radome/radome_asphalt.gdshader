@@ -19,7 +19,7 @@ uniform float line_r = 27.2;
 uniform float line_w = 0.28;
 uniform float inner_r = 25.6;
 uniform float inner_w = 0.08;
-uniform float puddles = 0.7;
+uniform float puddles = 0.5;
 
 varying vec3 wpos;
 
@@ -52,6 +52,6 @@ void fragment() {
 	float pud = smoothstep(0.66, 0.7, rd_fbm(p * 0.3 + vec3(11.0))) * puddles;
 	col *= 1.0 - 0.45 * pud;
 	ALBEDO = col;
-	ROUGHNESS = mix(tex_r, 0.18, pud);
+	ROUGHNESS = mix(tex_r, 0.32, pud);
 	SPECULAR = mix(0.3, 0.45, pud);
 }

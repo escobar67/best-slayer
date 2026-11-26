@@ -385,6 +385,9 @@ func _build_dome_base(center: Vector3, radius: float) -> void:
 	var floor_c := Vector3(center.x, 0.0, center.z)
 	var r0 := ground_r - 1.0
 	var r1 := ground_r + depth
+	if _build_socle_modules(floor_c, r1, h):
+		_build_porch(floor_c, r1, h)
+		return
 	for i in seg:
 		var a0 := TAU * i / seg
 		var a1 := TAU * (i + 1) / seg
@@ -418,6 +421,60 @@ func _build_dome_base(center: Vector3, radius: float) -> void:
 
 
 # --- Porche, annexes, portail -----------------------------------------------------------------------------------
+
+const SOCLE_MODULES := ["res://assets/models/environment/radome/env_radome_socle_a.glb",
+	"res://assets/models/environment/radome/env_radome_socle_b.glb"]
+## Matériau du jeu pour chaque matériau des modules Blender (tools/blender/radome/build_socle.py).
+const MODULE_MATS := {"beton": "concrete", "acier": "steel", "garde_corps": "rail", "sombre": "dark", "lampe": "lamp",
+	"signal": "hazard"}
+const SOCLE_WIDTH := 6.0
+const SOCLE_HEIGHT := 7.0
+
+
+## Anneau de soubassement en modules modélisés dans Blender (séance 2 du chantier, 2026-11-26) : chaque pan est
+## tourné vers l'extérieur, étiré pour fermer l'anneau, variante A (porte) ou B (grilles) par hachage ; le pan du
+## porche (sud) est laissé vide. Un MultiMesh par variante et par matériau. Faux si les GLB manquent (repli en boîtes).
+func _build_socle_modules(floor_c: Vector3, ring_r: float, h: float) -> bool:
+	var variants: Array = []
+	for path: String in SOCLE_MODULES:
+		if not ResourceLoader.exists(path):
+			return false
+		var inst := (load(path) as PackedScene).instantiate()
+		var meshes := {}
+		for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
+			var key := mi.name.trim_prefix("socle_")
+			meshes[key] = {"mesh": mi.mesh, "xf": mi.transform}
+		inst.free()
+		variants.append(meshes)
+	var n := maxi(int(round(TAU * ring_r / SOCLE_WIDTH)), 8)
+	var sx := TAU * ring_r / n / SOCLE_WIDTH
+	var sy := h / SOCLE_HEIGHT
+	var per_variant: Array = [[], []]
+	for i in n:
+		var a := TAU * (i + 0.5) / n
+		if absf(wrapf(rad_to_deg(a) - 90.0, -180.0, 180.0)) < 9.0:
+			continue   # place du porche
+		var d := Vector3(cos(a), 0, sin(a))
+		var basis := Basis(d.cross(Vector3.UP).normalized() * -1.0, Vector3.UP, d).scaled_local(Vector3(sx, sy, 1.0))
+		per_variant[0 if _hash(i * 1.37) < 0.4 else 1].append(Transform3D(basis, floor_c + d * ring_r))
+	for v in variants.size():
+		var xfs: Array = per_variant[v]
+		if xfs.is_empty():
+			continue
+		for key: String in variants[v]:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = variants[v][key]["mesh"]
+			mm.instance_count = xfs.size()
+			for k in xfs.size():
+				mm.set_instance_transform(k, (xfs[k] as Transform3D) * (variants[v][key]["xf"] as Transform3D))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "Socle_%d_%s" % [v, key]
+			mmi.multimesh = mm
+			mmi.material_override = _mats.get(MODULE_MATS.get(key, "concrete"), _mats["concrete"])
+			add_child(mmi)
+	return true
+
 
 ## Porche « 12 » au sud de l'anneau de base, face à la piste : avancée en béton, grande porte grillagée, cadre jaune et
 ## noir, numéro peint, lampe au-dessus de la porte.
