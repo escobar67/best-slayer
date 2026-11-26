@@ -16,6 +16,10 @@
   Tout est dans `production/handoff-fantassin-3d.md` (exigences, références, état, reprise dans le cloud sans PC). La tâche
   quotidienne peut le reprendre : `assets/models/characters/` est ouvert pour ce sujet par Juan David. Refs :
   `design/art/concepts/fantassin_refs_2026-11-25/` ; scripts : `tools/blender/fantassin_refonte/` (les `.blend` restent sur le PC : trop gros pour GitHub).
+  **2026-11-26 (Claude, tâche planifiée cloud, branche `claude/2026-11-26-fantassin-3d-reprise`)** : reprise bloquée, tête v7
+  non commencée — le `.blend` v6b (point de départ prescrit) n'est que sur le PC et le sculpt par pinceau échoue sans
+  interface (vérifié avec bpy 5.3). Constats et marche à suivre : `production/handoff-fantassin-3d.md` > « Reprise cloud
+  du 2026-11-26 ». Prochaine étape : séance avec le PC allumé (déposer le `.blend` v6b compressé), puis tête v7.
 - 2026-11-25 nuit (Claude, branche `claude/2026-11-25-animations-arrivee-mort`, PR #105) : **arrivées, morts et relèves
   refaites en vraies animations de squelette** (retours de Juan David sur #102 : « le personnage s'aplatit complètement en
   2D », « il s'écrase et rebondit », « je veux de vrais résultats »). Plus aucune échelle du corps : `Player._die`,
