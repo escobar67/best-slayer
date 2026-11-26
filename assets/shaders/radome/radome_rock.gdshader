@@ -3,8 +3,8 @@
 shader_type spatial;
 #include "res://assets/shaders/radome/radome_noise.gdshaderinc"
 
-uniform vec3 rock : source_color = vec3(0.36, 0.37, 0.38);
-uniform vec3 rock_b : source_color = vec3(0.25, 0.26, 0.28);
+uniform vec3 rock : source_color = vec3(0.27, 0.28, 0.3);
+uniform vec3 rock_b : source_color = vec3(0.18, 0.19, 0.21);
 uniform vec3 lichen : source_color = vec3(0.42, 0.40, 0.26);
 uniform vec3 snow : source_color = vec3(0.88, 0.9, 0.94);
 uniform float snow_line = 1e6;
@@ -25,7 +25,7 @@ void fragment() {
 	col = mix(col, lichen, smoothstep(0.6, 0.8, rd_fbm(p * 1.5 + vec3(3.0))) * 0.5);
 	float up = smoothstep(snow_slope - 0.1, snow_slope + 0.1, wnorm.y);
 	float high = smoothstep(snow_line - 6.0, snow_line + 6.0, wpos.y + (rd_fbm(p * 0.3) - 0.5) * 30.0);
-	float s = clamp(max(up * smoothstep(0.3, 0.5, rd_fbm(p * 0.7)), high * (0.4 + 0.6 * up)), 0.0, 1.0);
+	float s = clamp(max(up * smoothstep(0.3, 0.5, rd_fbm(p * 0.7)), high * (0.75 + 0.25 * up)), 0.0, 1.0);
 	col = mix(col, snow, s);
 	ALBEDO = col;
 	ROUGHNESS = mix(0.9, 0.55, s);

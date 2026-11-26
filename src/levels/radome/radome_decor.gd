@@ -30,20 +30,19 @@ func setup(p_layout: Dictionary, p_cfg: Dictionary) -> void:
 	name = "DecorDetail"
 	_make_materials()
 	_build_dome()
-	_build_porch()
 	_build_annexes()
 	_build_gate()
 	_build_rocks()
 	_build_mountains()
 	_flush()
 	_build_ground()
-	_build_lights()
+	_build_dome_light()
 
 
 # --- Matériaux -------------------------------------------------------------------------------------------------
 
 func _make_materials() -> void:
-	var dome: Dictionary = layout["dome"]
+	var dome := dome_spec()
 	var panel := ShaderMaterial.new()
 	panel.shader = PANEL_SHADER
 	panel.set_shader_parameter("base_y", 0.0)
@@ -52,8 +51,8 @@ func _make_materials() -> void:
 	var concrete := ShaderMaterial.new()
 	concrete.shader = CONCRETE_SHADER
 	_mats["concrete"] = concrete
-	_mats["steel"] = _std(Color(0.2, 0.15, 0.12), 0.75, 0.45)       # charpente rouillée sombre
-	_mats["interior"] = _std(Color(0.09, 0.09, 0.1), 0.95, 0.0)      # ombre de l'intérieur du dôme
+	_mats["steel"] = _std(Color(0.36, 0.22, 0.13), 0.8, 0.35)       # charpente rouillée (planche : orangée)
+	_mats["interior"] = _std(Color(0.2, 0.19, 0.18), 0.95, 0.0)      # intérieur du dôme, dans l'ombre
 	_mats["rail"] = _std(Color(0.62, 0.5, 0.18), 0.7, 0.3)           # garde-corps jaune usé (petite surface)
 	var tarp := _std(Color(0.5, 0.47, 0.39), 0.95, 0.0)
 	tarp.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -68,10 +67,15 @@ func _make_materials() -> void:
 	var mountain := ShaderMaterial.new()
 	mountain.shader = ROCK_SHADER
 	mountain.set_shader_parameter("snow_line", float(cfg.get("snow_line", 55.0)))
-	mountain.set_shader_parameter("snow_slope", 0.7)
+	mountain.set_shader_parameter("snow_slope", 0.5)
 	mountain.set_shader_parameter("scale", 12.0)
 	_mats["mountain"] = mountain
 	_mats["barrel"] = _std(Color(0.28, 0.3, 0.26), 0.7, 0.4)
+	var lamp := _std(Color(1.0, 0.92, 0.75), 0.5, 0.0)
+	lamp.emission_enabled = true
+	lamp.emission = Color(1.0, 0.86, 0.62)
+	lamp.emission_energy_multiplier = 2.2
+	_mats["lamp"] = lamp
 	_mats["dish"] = _std(Color(0.78, 0.78, 0.76), 0.6, 0.2)
 
 
@@ -213,8 +217,15 @@ func is_missing(n: Vector3) -> bool:
 	return da < reach and el > float(br.get("min_el", -5.0)) and el < float(br.get("max_el", 55.0))
 
 
+## Dôme du décor détaillé : `decor_detail > dome` (taille de la planche : Ø ≈ piste, h ≈ 0,74 × Ø), sinon celui du blocage.
+func dome_spec() -> Dictionary:
+	var d: Dictionary = (layout["dome"] as Dictionary).duplicate()
+	d.merge(cfg.get("dome", {}), true)
+	return d
+
+
 func _build_dome() -> void:
-	var dome: Dictionary = layout["dome"]
+	var dome := dome_spec()
 	if dome.is_empty():
 		return
 	var radius := float(dome.get("radius", 23.0))
@@ -275,7 +286,7 @@ func _build_dome_floors(center: Vector3, radius: float) -> void:
 	var az := deg_to_rad(float(br.get("azimuth", -20.0)))
 	var steel := _st("steel")
 	var rail := _st("rail")
-	for level: float in [10.0, 17.0]:
+	for level: float in [9.0, 16.0, 23.0]:
 		var y := level
 		var r := sqrt(maxf(radius * radius - pow(y - center.y, 2.0), 1.0)) - 3.0
 		# Passerelle en arc face à la brèche
@@ -325,74 +336,89 @@ func _build_tarp(center: Vector3, radius: float) -> void:
 			_quad(st, pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i])
 
 
-## Base du dôme : tambour en béton avec nervures, galerie et garde-corps jaune (planche).
+## Base du dôme : anneau de bâtiments bas en béton (planche : soubassement continu à galerie et garde-corps jaune,
+## portes, bouches, conduites, lampes), percé au sud par le porche « 12 ».
 func _build_dome_base(center: Vector3, radius: float) -> void:
-	var concrete := _st("concrete")
+	var c := _st("concrete")
 	var rail := _st("rail")
-	var base_r := sqrt(maxf(radius * radius - center.y * center.y, 1.0)) + 0.4
-	var h := float(cfg.get("base_height", 5.0))
-	var seg := 40
+	var dark := _st("dark")
+	var steel := _st("steel")
+	var ground_r := sqrt(maxf(radius * radius - center.y * center.y, 1.0))
+	var h := float(cfg.get("base_height", 7.0))
+	var depth := float(cfg.get("base_depth", 4.0))
+	var seg := 56
 	var floor_c := Vector3(center.x, 0.0, center.z)
-	_cylinder(concrete, floor_c, base_r, h, seg, Color(0.95, 0.95, 0.95), false)
-	_cylinder(concrete, floor_c + Vector3(0, h, 0), base_r + 1.2, 0.35, seg, Color(0.9, 0.9, 0.9))   # galerie
+	var r0 := ground_r - 1.0
+	var r1 := ground_r + depth
 	for i in seg:
-		var a := TAU * i / seg
-		var d := Vector3(cos(a), 0, sin(a))
-		_box(concrete, floor_c + d * (base_r + 0.25) + Vector3(0, h * 0.5, 0), Vector3(0.3, h * 0.5, 0.3),
-			Basis(Vector3.UP, -a), Color(0.85, 0.85, 0.85))
-		var p0 := floor_c + d * (base_r + 1.1) + Vector3(0, h + 0.35, 0)
+		var a0 := TAU * i / seg
 		var a1 := TAU * (i + 1) / seg
-		var p1 := floor_c + Vector3(cos(a1), 0, sin(a1)) * (base_r + 1.1) + Vector3(0, h + 0.35, 0)
+		var am := (a0 + a1) * 0.5
+		var d := Vector3(cos(am), 0, sin(am))
+		var basis := Basis(Vector3.UP, -am + PI * 0.5)
+		var w := (r1 + 0.1) * TAU / seg * 0.5 + 0.05
+		var tone := Color.WHITE * (0.88 + 0.12 * _hash(i * 0.73))
+		_box(c, floor_c + d * ((r0 + r1) * 0.5) + Vector3(0, h * 0.5, 0), Vector3(w, h * 0.5, (r1 - r0) * 0.5), basis, tone)
+		# corniche, garde-corps de la galerie
+		_box(c, floor_c + d * (r1 + 0.15) + Vector3(0, h - 0.2, 0), Vector3(w, 0.2, 0.3), basis, tone * 0.9)
+		var p0 := floor_c + Vector3(cos(a0), 0, sin(a0)) * (r1 - 0.3) + Vector3(0, h, 0)
+		var p1 := floor_c + Vector3(cos(a1), 0, sin(a1)) * (r1 - 0.3) + Vector3(0, h, 0)
 		_beam(rail, p0 + Vector3.UP * 1.05, p1 + Vector3.UP * 1.05, 0.07)
 		_beam(rail, p0 + Vector3.UP * 0.5, p1 + Vector3.UP * 0.5, 0.05)
 		_beam(rail, p0, p0 + Vector3.UP * 1.05, 0.06)
+		# façade : une travée sur deux a une porte ou une grille, conduite horizontale, lampe de temps en temps
+		var face := floor_c + d * (r1 + 0.04)
+		var kind := i % 4
+		if kind == 1:
+			_box(dark, face + Vector3(0, 1.4, 0), Vector3(1.1, 1.4, 0.05), basis)
+			_box(_st("hazard"), face + Vector3(0, 2.95, 0.02 * 0), Vector3(1.3, 0.12, 0.06), basis)
+		elif kind == 3:
+			_box(steel, face + Vector3(0, 3.6, 0), Vector3(1.2, 0.8, 0.06), basis)
+			for k in 4:
+				_box(dark, face + basis * Vector3(0, 3.2 + k * 0.22, 0.04), Vector3(1.1, 0.05, 0.03), basis)
+		_beam(steel, face + basis * Vector3(-w, 5.4, 0.25), face + basis * Vector3(w, 5.4, 0.25), 0.22)
+		if i % 7 == 0:
+			_lamp_mesh(face + Vector3(0, 4.6, 0) + d * 0.2)
+	_build_porch(floor_c, r1, h)
 
 
 # --- Porche, annexes, portail -----------------------------------------------------------------------------------
 
-func _build_porch() -> void:
-	var porch: Dictionary = layout["porch"]
-	if porch.is_empty():
-		return
-	var s: Array = porch.get("size", [10.0, 6.0, 4.0])
-	var size := Vector3(float(s[0]), float(s[1]), float(s[2]))
-	var z := float(porch.get("center_z", -33.0))
+## Porche « 12 » au sud de l'anneau de base, face à la piste : avancée en béton, grande porte grillagée, cadre jaune et
+## noir, numéro peint, lampe au-dessus de la porte.
+func _build_porch(floor_c: Vector3, ring_r: float, h: float) -> void:
 	var c := _st("concrete")
 	var dark := _st("dark")
 	var steel := _st("steel")
 	var hazard := _st("hazard")
-	# Corps du porche, plus large que le blocage, avec une corniche
-	var body := Vector3(size.x * 1.6, size.y, size.z)
-	_box(c, Vector3(0, body.y * 0.5, z), body * 0.5)
-	_box(c, Vector3(0, body.y + 0.25, z + 0.3), Vector3(body.x * 0.5 + 0.3, 0.25, body.z * 0.5 + 0.3), Basis.IDENTITY,
-		Color(0.8, 0.8, 0.8))
-	# Porte grillagée : fond noir + barreaux, cadre jaune et noir
-	var front := z + body.z * 0.5
-	var door := Vector2(size.x * 0.62, size.y * 0.7)
-	_box(dark, Vector3(0, door.y * 0.5, front - 0.05), Vector3(door.x * 0.5, door.y * 0.5, 0.08))
-	for i in 15:
-		var x := -door.x * 0.5 + door.x * (i + 0.5) / 15.0
+	var front := floor_c.z + ring_r + 0.4   # au ras de la piste (planche), jamais au-dessus du muret
+	var body := Vector3(16.0, h + 0.6, 3.0)
+	_box(c, Vector3(floor_c.x, body.y * 0.5, front - body.z * 0.5), body * 0.5)
+	_box(c, Vector3(floor_c.x, body.y + 0.25, front - body.z * 0.5 + 0.3), Vector3(body.x * 0.5 + 0.3, 0.25, body.z * 0.5 + 0.3),
+		Basis.IDENTITY, Color(0.8, 0.8, 0.8))
+	var door := Vector2(7.0, 4.6)
+	_box(dark, Vector3(floor_c.x, door.y * 0.5, front - 0.05), Vector3(door.x * 0.5, door.y * 0.5, 0.08))
+	for i in 18:
+		var x := floor_c.x - door.x * 0.5 + door.x * (i + 0.5) / 18.0
 		_box(steel, Vector3(x, door.y * 0.5, front + 0.05), Vector3(0.05, door.y * 0.5, 0.05))
-	for k in 5:
-		_box(steel, Vector3(0, door.y * (k + 0.5) / 5.0, front + 0.08), Vector3(door.x * 0.5, 0.04, 0.04))
+	for k in 6:
+		_box(steel, Vector3(floor_c.x, door.y * (k + 0.5) / 6.0, front + 0.08), Vector3(door.x * 0.5, 0.04, 0.04))
 	for side: float in [-1.0, 1.0]:
-		_box(hazard, Vector3(side * (door.x * 0.5 + 0.35), door.y * 0.5, front + 0.1), Vector3(0.3, door.y * 0.5, 0.12))
-	_box(hazard, Vector3(0, door.y + 0.2, front + 0.1), Vector3(door.x * 0.5 + 0.65, 0.2, 0.12))
-	# « 12 » peint à droite de la porte (planche), usé
+		_box(hazard, Vector3(floor_c.x + side * (door.x * 0.5 + 0.35), door.y * 0.5, front + 0.1), Vector3(0.3, door.y * 0.5, 0.12))
+	_box(hazard, Vector3(floor_c.x, door.y + 0.2, front + 0.1), Vector3(door.x * 0.5 + 0.65, 0.2, 0.12))
+	# seuil strié devant la porte
+	_box(hazard, Vector3(floor_c.x, 0.03, front + 0.4), Vector3(door.x * 0.5, 0.03, 0.35))
 	var label := Label3D.new()
 	label.name = "Numero12"
 	label.text = "12"
-	label.font_size = 360
+	label.font_size = 300
 	label.outline_size = 0
 	label.pixel_size = 0.01
-	label.modulate = Color(0.78, 0.77, 0.72, 0.85)
+	label.modulate = Color(0.8, 0.79, 0.74, 0.9)
 	label.shaded = true
-	label.double_sided = false
-	label.position = Vector3(door.x * 0.5 + 2.8, size.y * 0.5, front + 0.03)
+	label.position = Vector3(floor_c.x + door.x * 0.5 + 2.6, 3.1, front + 0.03)
 	add_child(label)
-	# Rambarde de la galerie du porche
-	var rail := _st("rail")
-	_beam(rail, Vector3(-body.x * 0.5, body.y + 1.5, front + 0.2), Vector3(body.x * 0.5, body.y + 1.5, front + 0.2), 0.07)
+	_lamp(Vector3(floor_c.x, door.y + 0.8, front))
 
 
 func _build_annexes() -> void:
@@ -424,6 +450,16 @@ func _build_annexes() -> void:
 			_beam(_st("rail"), lx + basis * Vector3(side, 0, 0), lx + basis * Vector3(side, size.y + 1.0, 0), 0.06)
 		for k in int(size.y / 0.4):
 			_beam(_st("rail"), lx + basis * Vector3(-0.3, 0.3 + k * 0.4, 0), lx + basis * Vector3(0.3, 0.3 + k * 0.4, 0), 0.04)
+		# conduites horizontales le long de la façade, climatiseurs et garde-corps sur le toit (planche)
+		_beam(steel, o + face + basis * Vector3(-size.x * 0.5, size.y * 0.55, 0.35), o + face + basis * Vector3(size.x * 0.5, size.y * 0.55, 0.35), 0.22)
+		_beam(steel, o + face + basis * Vector3(-size.x * 0.5, size.y * 0.47, 0.35), o + face + basis * Vector3(size.x * 0.1, size.y * 0.47, 0.35), 0.14)
+		for k in 3:
+			_box(steel, o + basis * Vector3(-size.x * 0.3 + k * size.x * 0.25, size.y + 0.75, -size.z * 0.3), Vector3(0.9, 0.45, 0.7), basis)
+		for side: float in [-1.0, 1.0]:
+			var e0 := o + basis * Vector3(-size.x * 0.5, size.y + 1.6, side * size.z * 0.5)
+			var e1 := o + basis * Vector3(size.x * 0.5, size.y + 1.6, side * size.z * 0.5)
+			_beam(_st("rail"), e0, e1, 0.06)
+		_box(_st("hazard"), o + face + basis * Vector3(-size.x * 0.2, 2.75, 0.02), Vector3(1.2, 0.1, 0.05), basis)
 		if index == 0:
 			_build_mast(o + basis * Vector3(-size.x * 0.3, size.y, 0), basis)
 		else:
@@ -491,6 +527,11 @@ func _build_gate() -> void:
 		_box(_st("hazard"), Vector3(p.x, height * 0.7 + 0.4, p.y), Vector3(0.45, 0.4, 0.45))
 
 
+## Applique murale sans lumière dynamique (budget) : boîtier émissif seulement.
+func _lamp_mesh(at: Vector3) -> void:
+	_box(_st("lamp"), at, Vector3(0.3, 0.07, 0.14))
+
+
 func _lamp(at: Vector3) -> void:
 	var light := OmniLight3D.new()
 	light.position = at + Vector3(0, 0, 0.6)
@@ -548,7 +589,7 @@ func _build_rocks() -> void:
 		var ang := deg_to_rad(40.0 + 100.0 * _hash(i * 1.31)) if i % 3 != 0 else TAU * _hash(i * 2.7)
 		var dist := r + 3.0 + 22.0 * _hash(i * 3.17)
 		var center := Vector3(cos(ang) * dist, 0, sin(ang) * dist)
-		if Vector2(center.x, center.z - float((layout["dome"] as Dictionary).get("center_z", -55.0))).length() < 30.0:
+		if Vector2(center.x, center.z - float(dome_spec().get("center_z", -55.0))).length() < float(dome_spec().get("radius", 23.0)) + 8.0:
 			continue
 		var size := 0.5 + 1.8 * pow(_hash(i * 5.03), 2.0)
 		var squash := Vector3(1.0 + 0.6 * _hash(i * 0.7), 0.55 + 0.3 * _hash(i * 1.9), 1.0 + 0.5 * _hash(i * 2.3)) * size
@@ -565,9 +606,9 @@ func _build_rocks() -> void:
 func _build_mountains() -> void:
 	var st := _st("mountain")
 	var cols := int(cfg.get("mountain_peaks", 48)) * 4
-	var rows := 7
+	var rows := 10
 	var inner := float(cfg.get("mountain_inner", 320.0))
-	var depth := 220.0
+	var depth := 380.0
 	var grid := []
 	for j in rows + 1:
 		var row := []
@@ -576,7 +617,7 @@ func _build_mountains() -> void:
 			var a := TAU * i / cols
 			var ridge := 0.55 + 0.25 * sin(a * 3.0 + 1.3) + 0.2 * sin(a * 7.0 + 0.4) + 0.15 * sin(a * 17.0)
 			var peak := pow(_hash(floor(float(i) / 4.0) * 1.7 + 0.3), 2.0)
-			var hgt := (40.0 + 90.0 * ridge + 50.0 * peak) * sin(v * PI) * (0.85 + 0.3 * _hash(i * 0.37 + j * 3.1))
+			var hgt := (55.0 + 110.0 * ridge + 90.0 * peak) * pow(sin(v * PI), 0.8) * (0.85 + 0.3 * _hash(i * 0.37 + j * 3.1))
 			var rr := inner + depth * v + 25.0 * sin(a * 5.0 + v * 3.0)
 			row.append(Vector3(cos(a) * rr, hgt - 2.0, sin(a) * rr))
 		grid.append(row)
@@ -585,10 +626,19 @@ func _build_mountains() -> void:
 			_quad(st, grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i])
 
 
-func _build_lights() -> void:
-	var porch: Dictionary = layout["porch"]
-	if porch.is_empty():
+## Lumière chaude à l'intérieur du dôme, derrière la brèche (planche : étages éclairés).
+func _build_dome_light() -> void:
+	var dome := dome_spec()
+	var br: Dictionary = cfg.get("breach", {})
+	if br.is_empty():
 		return
-	var s: Array = porch.get("size", [10.0, 6.0, 4.0])
-	var z := float(porch.get("center_z", -33.0)) + float(s[2]) * 0.5
-	_lamp(Vector3(0, float(s[1]) * 0.7 + 0.6, z))
+	var az := deg_to_rad(float(br.get("azimuth", 0.0)))
+	var r := float(dome.get("radius", 23.0)) * 0.55
+	var light := OmniLight3D.new()
+	light.name = "DomeInterior"
+	light.position = Vector3(cos(az) * r, 12.0, float(dome.get("center_z", -55.0)) + sin(az) * r)
+	light.light_color = Color(1.0, 0.82, 0.6)
+	light.light_energy = 2.0
+	light.omni_range = 18.0
+	light.shadow_enabled = false
+	add_child(light)
