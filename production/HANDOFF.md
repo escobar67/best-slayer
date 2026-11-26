@@ -32,6 +32,7 @@
   test_ko_fades_the_skill_bar_out_then_back_on_respawn` ; capture `production/qa/evidence/ko-fantassin-mort-planche-2026-11-25.png`.
   **Rappel de Juan David (2026-11-26) : il veut des rendus de jeu AAA** — juger chaque changement visible depuis la
   caméra de jeu à ce niveau d'exigence.
+- 2026-11-26 (Claude, PC + MCP Blender, branche `claude/2026-11-26-fantassin-tete-v8`) : **tête v8 du Fantassin (style peint de l'illustration), livrée pour avis, non validée, rien dans le jeu.** Forme recalée de face sur `tete_face_illustration.png` (écart moyen ≈ 0,7 %, max ≈ 2,6 %, lus sur grille), texture peinte par script sans projection, écailles en feuilles, 102 grandes mèches (3 060 tris), tête 5 262 + yeux 200 tris. Cheveux encore loin du dessin. Détail : `production/handoff-fantassin-3d.md` > « Tête v8 ».
 - 2026-11-26 (Claude, PC + MCP Blender, branche `claude/2026-11-26-fantassin-tete-v7`) : **tête v7 du Fantassin livrée pour avis, non validée, rien dans le jeu.** Calage sur trois vues (face 0,27 % moyen / 1,06 % max ; profils 1,5 à 1,9 % moyen, 3,1 à 3,7 % max), sculpt multires, bas-poly 5 382 tris à un îlot, peau projetée depuis les références, cheveux 3 300 tris encore insuffisants. Détail, défauts et suite : `production/handoff-fantassin-3d.md` > « Tête v7 — séance PC du 2026-11-26 ». Planche : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v7-tete.jpg`. Commits locaux, non fusionnés.
 - 2026-11-25 soir (Claude, branche `claude/2026-11-25-fantassin-3d-passation`) : **chantier « refonte 3D du Fantassin Consumé »
   mis en pause à la limite d'usage de Juan David.** Aucune version (v3 à v6b) n'est dans le jeu ; la tête v7 est à faire.
@@ -1656,6 +1657,7 @@
   2. **Fantassin** : refonte v7 prête sur le PC (`.scratch/refonte-splash/concepts/fantassin_v5/`), **non installée** ; reprendre
      les mains, la cape (« un amas de texture ») et le raccord tête/cou avec la méthode de `production/lecons.md`, puis
      l'installer (`weapon.scale` à remettre à 1). Chantier de Claude : la tâche de nuit n'y touche pas.
+     **2026-11-26 — visage v9** (branche `claude/2026-11-26-fantassin-visage-v9`, non fusionnée, rien dans le jeu) : tête du Human Base Mesh recalée + illustration validée projetée de face ; planche `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v9-visage.jpg`, détail dans `production/handoff-fantassin-3d.md` § Visage v9. En attente de l'avis de Juan David.
   3. **Boss** (PR #44) et **rangement des skills** (PR #43) : fusionnés dans `main` le 2026-11-20 (PR #46, suite complète
      verte : 1 344 cas). `bs-avance` du dépôt = version du compte (mémoire `production/lecons.md`, audits `production/audits/`).
   4. **Tâche de nuit** : réflexion multijoueur (technique, équilibrage, augments, PVE puis PVP), sans code réseau ; hors de

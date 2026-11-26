@@ -156,3 +156,84 @@ Planche : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v7-tete.jpg`
   s'il reste des faces détachées : `uv()` supprime les petites composantes avant.
 - **Suite si Juan David veut continuer la tête** : cheveux (mèches plus larges en touffes, 2 passes d'ombrage, ou cartes
   cuites depuis des courbes rendues), nez (dos droit, pointe abaissée), bouche (resserrer les commissures), yeux, raccords.
+
+## Tête v8 — séance PC du 2026-11-26 (suite) : style peint de l'illustration, livrée pour avis, PAS validée
+Référence de style validée par Juan David : `design/art/concepts/fantassin_refs_2026-11-25/tete_face_illustration.png` (3D peinte
+à la main type Arcane, PBR normal, ni contour noir ni cel-shading). Les profils réalistes ne servent plus que pour la forme de profil.
+Planche : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v8-tete.jpg` (illustration en haut ; dessous face, 3/4 consumé,
+profil sain) ; `…-autres-vues.jpg` (3/4 sain, profil consumé, dos) ; `…-superposition.jpg` (argile à 50 % sur l'illustration).
+- **Fichiers PC** (non commités) : `.scratch\fantassin-v8\08_modele.blend` (37 Mo) : `T8_BASE` (bas-poly v7 nettoyé, jamais déformé),
+  `T8` (5 262 tris, 1 îlot UV hérité de la v7 + un îlot minuscule sous le cou), `OEIL8_L/R` (100 tris chacun), `Cheveux8`
+  (102 mèches, 3 060 tris). Textures 2048 : `tex8\chr_fantassin_v8_tete_{albedo,normal,orm,emission}.png`, `chr_fantassin_v8_cheveux.png`.
+- **Scripts** : `tools/blender/fantassin_refonte/v8/` = `.scratch\fantassin-v8\s8\`. Chaîne complète ≈ 25 s, à lancer par `K.bg` :
+  `F.appliquer(); F.yeux(); PE.peindre(2048); RE.yeux(); RE.mat_tete(); RE.lumieres(); CH.construire(); RE.planche(sortie)`.
+  - `v8_forme` : champ 2D (x, z) par plaque mince entre repères du bas-poly v7 (`SRC`, cm) et pixels de l'illustration (`ILLU`),
+    appliqué à toute la profondeur ; puis retouches de profil (nez, lèvres, menton, joues, arcades, oreille), cou calé en largeur
+    sur l'illustration, coupe plane à z = 148,3 cm, lissage léger. Échelle : ligne des yeux → menton = 391 px = 10,8 cm.
+  - `v8_peinture` : aucune projection d'image. Par texel (position 3D, normale) : ombres franches cuites (lancer de rayons vers
+    une lumière haute + lambert en 3 tons), traits du visage posés dans le repère de l'illustration (sourcils, cils, lèvres, narines,
+    creux de joue), écailles = une feuille pointue par graine, posées en tuiles, frontière = contour des feuilles, fissures =
+    polylignes relevées sur l'illustration + arêtes d'un Voronoï grossier sur les côtés, cuir chevelu sombre, rugosité 0,8.
+  - `v8_cheveux` : rubans lenticulaires (3 sommets en travers, 30 tris par mèche), mèches automatiques depuis un épi avant +
+    23 mèches posées à la main (`FRANGE` : frange, tempes, sommet), texture 4 colonnes peinte (rubans, liseré bleu des bords).
+  - `v8_rendu` : matériaux Principled, yeux bas-poly procéduraux (œil consumé : émission turquoise sans pupille), lumières, planches.
+- **Écarts de face (% de la hauteur de tête 19,5 cm), relus à l'œil sur une grille de 0,5 cm (±0,5 %)** : moyenne ≈ 0,7 % sur
+  20 repères ; max ≈ 2,6 % (haut de l'oreille) ; coin interne de l'œil et bas de mâchoire ≈ 1,1 % ; le reste < 1 %.
+  Ce n'est pas une mesure automatique : les repères `SRC` ont dû être corrigés deux fois (mâchoire lue 1,2 cm trop large au départ).
+- **Ressemble** : proportions du visage de face, cou large, mâchoire marquée, petite bouche fermée, sourcils épais, peau chaude mate
+  à ombres franches, moitié consumée (feuilles bleu sombre, frontière déchiquetée, fissures turquoise lumineuses, œil sans pupille).
+- **Ne ressemble pas (sans complaisance)** : cheveux = amas de plumes larges, sans la raie ni les grandes mèches en S orientées du
+  dessin, pointes peu recourbées (un essai de crochets plus forts a donné des aiguilles : annulé), dessus plat, trop de bleu de côté ;
+  la frange masque une partie de l'œil sain ; regard sain trop ouvert et iris encore clair ; nez encore un peu tombant de profil ;
+  oreilles décollées et sommaires ; fissures plus droites et plus fines que le dessin, étirées vues de 3/4 (posées en projection
+  de face) ; pas de halo (bloom) ; facettes du bas-poly visibles dans les ombres cuites ; pas de cuisson haut-poly (normale tirée de
+  la peinture seulement).
+- **Pièges nouveaux** : `device_stage_files` (PC → cloud) est le moyen fiable de relire un rendu en pleine définition ; écrire les
+  scripts côté PC par `open(...).write(...)` dans un appel MCP puis les rapatrier ; un lissage après le calage rétrécit le cou (compensé
+  dans `COU`) ; le champ 2D déplace aussi ce qui est derrière le repère (oreille, nuque).
+- **Suite si Juan David valide la direction** : cheveux à refaire par mèches dessinées à la main (30 à 40 guides relevés sur le
+  dessin au lieu du champ automatique), paupière haute plus basse, halo d'émission, oreilles, puis rig et corps.
+
+## Visage v9 — séance PC du 2026-11-26 (fin de matinée) : illustration projetée sur une vraie tête humaine, livrée pour avis, PAS validée
+Motif : Juan David a rejeté la v8 (« visage amorphe et pas trop humain » : regard, nez, bouche, proportions, mâchoire, oreilles, moitié
+consumée). Les cheveux sont hors sujet ici (crâne ras peint avec ligne d'implantation, objet `Cheveux8` masqué, non refait).
+Planches : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v9-visage.jpg` (illustration en haut ; face, 3/4 sain, profil sain ;
+3/4 consumé, profil consumé, contre-plongée), `…-gros-plan.jpg`, `…-cote-a-cote.jpg` (illustration et rendu de face au même cadre).
+- **Fichiers PC** (non commités) : `.scratch\fantassin-v9\09_modele.blend` : `H9_BASE` (tête du Human Base Mesh d'origine = `CORPS` de
+  `07_modele.blend` coupé à z > 1,435 m, 3 909 sommets en quads, jamais déformée), `H9` (même topologie, déformée), `H9_LO` (5 049 tris,
+  1 îlot UV, orbites et sac de bouche supprimés, cou coupé à z = 148,3 cm), `OEIL9_R` (sain) / `OEIL9_L` (consumé), 208 tris chacun :
+  **5 465 triangles au total**. Textures 2048 : `tex9\chr_fantassin_v9_tete_{albedo,emission,orm,normal}.png` (normale plate),
+  `chr_fantassin_v9_oeil_{R,L}.png` (256). `Cheveux8`, `T8`, `CORPS` restent dans le fichier, masqués.
+- **Pourquoi repartir de `CORPS`** : les bas-poly v7 / v8 (décimation d'un sculpt par script) étaient mous, sans paupières ni plans ;
+  la tête d'origine du Human Base Mesh a une vraie anatomie (paupières, lèvres, narines, oreilles en boucles propres).
+- **Scripts** : `tools/blender/fantassin_refonte/v9/` = `.scratch\fantassin-v9\s9\` (+ `reperes9.json`, à poser dans `fantassin-v9\`).
+  Chaîne complète ≈ 15 s, par `K.bg` : `F.former(); L.tout(); PE.peindre(2048); RE.mat_tete(); RE.mat_yeux(); RE.lumieres(); RE.planche_finale(sortie)`.
+  - `v9_forme` : repères = **indices de sommets** (`trouver()` → `reperes9.json`) + demi-largeurs de silhouette ; plaque mince 2D de face
+    (crâne, cou et nuque en simple similitude), oreilles glissées et couchées à part, ligne médiane recalée en profondeur sur le profil
+    droit (`PROFIL`), dos du nez droit, plans (arcade, pommette, joue creuse, commissures), bord libre des paupières posé sur les courbes
+    du dessin (`PAUP_H` / `PAUP_B`), paupières plaquées sur le globe. `mesurer()` donne les écarts de face automatiquement.
+  - `v9_lo` : suppression de l'intérieur, coupe, réduction du crâne et du cou seulement, UV (loupe sur le visage, gamma 0,42), globes.
+  - `v9_peinture` : illustration projetée de face (test de visibilité, masque = polygone du visage + mèches détectées par couleur et par
+    contraste local, lumière de contour bleue et reflets retirés) ; côté sain hors projection = diffusion en pyramide + ombrage doux ;
+    côté consumé hors projection = **profil gauche de référence projeté de côté** (teintes ramenées à la palette de l'illustration),
+    reste par diffusion ; émission = turquoise des deux images ; cuir chevelu ras ; œil sain peint (iris brun, limbe, pupille, ombre de
+    paupière), œil consumé = lueur du dessin. Couverture directe de l'illustration : 29 % de l'îlot.
+  - `v9_rendu` : Principled mat (spéculaire 0,12), EEVEE, lumières neutres, planches.
+- **Écarts de face (% de la hauteur de tête 19,5 cm, `F.mesurer`)** : yeux 0,1 à 0,15 ; paupière haute 1,1 ; nez, bouche 0,0 ; menton 0,6 ;
+  mâchoire 0,0 à 0,9 ; tempe 0,2 ; pommette 2,1. Réserve : pour les repères par sommet l'écart est nul par construction (la plaque mince
+  les pose) ; seule la silhouette (mâchoire, tempe, pommette) est une vraie mesure. Oreilles 7 à 10 % : repères du dessin cachés par les
+  cheveux, oreilles volontairement moins décollées. Sourcils : dans la texture projetée. Profil : ligne médiane à 0,1 cm du profil droit.
+- **Ressemble** : visage humain et dur de face et de 3/4 (sourcils froncés, œil mi-clos sous la paupière, nez droit, bouche fine fermée,
+  mâchoire anguleuse, cou large), teinte et ombres peintes du dessin, moitié consumée du dessin avec sa frontière déchiquetée et ses
+  fissures, œil consumé lumineux, peau mate sans contour ni cel-shading.
+- **Ne ressemble pas (sans complaisance)** : peau un peu plus claire et plus lisse que le dessin (le front et la joue sous les mèches sont
+  comblés par diffusion, sans coups de pinceau) ; œil sain peint par script, moins fin que le dessin, globe en ellipsoïde ; oreilles
+  sommaires, texture floue ; côté consumé de profil = autre style (référence réaliste), plus sombre, sans les feuilles du dessin ; nuque
+  et arrière du cou en aplat ; frontière sain / consumé arbitraire derrière la tête ; petit îlot sombre sous le menton ; facettes du
+  bas-poly visibles sur la joue en lumière rasante ; pas de carte normale (pas de cuisson) ; sourcil qui s'étire un peu vers la tempe de profil.
+- **Pièges nouveaux** : `device_bash` voit le dossier sous `$HOME/mnt/best-slayer/` : écrire et corriger les scripts par là (heredoc,
+  `python3` de remplacement), puis `importlib.reload` dans Blender ; une diffusion en pyramide prend la couleur du moindre texel à poids
+  faible : seuiller franchement les masques (sinon les bords de mèches reviennent en balafres) ; le masque d'émission « turquoise »
+  rate le cœur blanc de l'œil consumé (seuil sur la luminance pour le globe) ; un pavage en miroir du dessin sur le côté donne des croix.
+- **Suite si Juan David valide le visage** : cheveux (30 à 40 mèches dessinées à la main sur ce crâne), oreilles, carte normale cuite
+  depuis un sculpt fin de `H9`, puis raccord au corps v5 et rig.
