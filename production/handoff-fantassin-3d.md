@@ -369,3 +369,55 @@ consumé, dos), `…-six-vues.jpg` (les mêmes + vue du dessus).
   l'extérieur vers le centre touche les épaules aux élévations basses ; inclure les oreilles dans l'arbre de collision fait des ailes.
 - **Suite proposée** : sculpter à la main (ou au pinceau, multires) les 8 groupes du dessus pour obtenir les vagues et les longs crochets,
   ou partir d'un groom haut-poly cuit ; couvrir le dessus de l'oreille ; marche du menton ; carte normale ; puis raccord au corps v5 et rig.
+
+## Tête v13 — séance PC du 2026-11-26 (soir) : nouvelles références (tête chauve 3 vues, cheveux 4 vues), livrée pour avis, PAS validée
+Motif : Juan David a fourni deux planches faites exprès, qui **remplacent les anciennes pour la tête et les cheveux** :
+`design/art/concepts/fantassin_refs_2026-11-26/tete_chauve_3vues.png` (face, profil droit sain, profil gauche consumé ; visage et tache bleue
+validés) et `cheveux_4vues.png` (face, 3/4, dos, dessus ; brun foncé chaud sans bleu, à « plaquer simplement sur la forme du crâne »).
+Planches : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v13-tete.jpg` (références en haut ; dessous face, 3/4, profil sain,
+profil consumé, dos, dessus), `…-six-vues.jpg` (les mêmes en grand), `…-chauve.jpg` (références / mêmes cadres rendus sans cheveux / 3/4 et
+dos), `…-superposition.jpg` (référence, mélange 50 %, argile, pour les 3 vues).
+- **Fichiers PC** (non commités) : `.scratch\fantassin-v13\13_modele.blend` (copie de `12_modele.blend`) : `T13` 4 580 tris, `OEIL13_L/R`
+  2 × 208, `OREILLE13_L/R` 2 × 242 : **tête 5 480 triangles** ; `Cheveux13` : **3 450 triangles** (91 rubans). Les objets v12 (`H9_LO`,
+  `OEIL9_*`, `OREILLE10_*`, `Cheveux12`) restent dans le fichier, masqués, et servent de source (jamais modifiés). Textures `tex13\chr_fantassin_v13_*`
+  (tête 2048 : albedo, emission, orm, normale plate ; oreilles 512 ; yeux 256 ; cheveux 512). Références : `.scratch\fantassin-v13\refs\`.
+- **Scripts** : `tools/blender/fantassin_refonte/v13/` = `.scratch\fantassin-v13\s13\` (+ `reperes9.json` dans `fantassin-v13\`). Chaîne ≈ 20 s,
+  par `K.bg` : `F.recaler(); CH.texture(); CH.construire(); PE.peindre(2048, cuir=CH.cuir); RE.materiaux(); RE.lumieres(); RE.planche13(sortie)`.
+  Contrôles : `F.mesurer()`, `F.superposition`, `RE.controle_tete`, `RE.six`, `CH.controle()`.
+  - `v13_refs` : lecture des 3 vues (px → cm), chaque vue normalisée sur sommet du crâne → menton (20,13 cm), masque de silhouette, repères
+    lus à la main sur des agrandissements quadrillés (`REP_F`, `REP_P`), cadres de rendu identiques aux vues.
+  - `v13_forme.recaler` : hauteurs sur les repères médians ; crâne par échelle radiale (de face, puis de profil) ; largeur par hauteur sur la
+    silhouette de face ; mâchoire sur son propre bord (`MACH`, car le cou est aussi large qu'elle) ; yeux / ailes du nez / commissures par
+    fonctions radiales ; profondeur par hauteur sur la moyenne des deux profils, détail du nez et des lèvres limité à la ligne médiane ;
+    lissage des joues (marche héritée de la v12) ; oreilles posées sur leur boîte de référence ; globes déplacés avec les paupières.
+  - `v13_peinture` : les 3 vues projetées en orthographique avec test de visibilité ; priorité à la vue de face partout où elle voit, profils
+    pour les côtés, reste (dessus, arrière, dessous du menton : 16 % de l'îlot) par diffusion ; émission = turquoise des références ; cuir
+    chevelu brun foncé sous la ligne d'implantation de `v13_cheveux.cuir`. Globes : vue de face lue directement.
+  - `v13_cheveux` : chaque mèche est un ruban lenticulaire (3 sommets en travers, 10 segments resserrés vers la pointe) dont la racine est
+    sur le cuir chevelu ; le chemin est tracé pas à pas avec collision sur la tête (décollement lent puis franc, ondulation en S dans le plan
+    tangent, gravité, crochet final vers l'extérieur et le haut). Étages `N1`-`N2` (nuque), `B1`-`B5` (tour), couronne `C1`-`C3` autour d'un
+    épi côté consumé, frange `F1`-`F7` dessinée à la main (points de passage azimut / élévation / décollement).
+- **Mesures (% de la hauteur de tête 20,13 cm, lecture orthographique pure, moyenne / max)** — v12 → v13 : silhouette de face 4,6 / 42,7 →
+  **0,33 / 2,67** ; contour avant des profils 3,3 → **0,31 et 0,37** (95e centile 0,9 à 1,0 ; max 2,5) ; contour arrière 8,4 à 9,8 → **0,9 à 1,1**
+  (max 1,9 à 2,4) ; crâne radial de face 0,18 / 0,54, de profil 0,5 / 2,0 ; bord de mâchoire de face 0,53 / 2,19 ; yeux, ailes du nez,
+  commissures posés à 0,0 (par construction). Réserve : **les vues de face et de profil ne s'accordent pas en hauteur au milieu du visage**
+  (nez, sous-nez : jusqu'à 2,5 % d'écart entre elles) ; la géométrie est à la moyenne (≤ 1,45 % de chaque vue) et chaque vue est projetée à
+  travers ses propres repères. Les maxima > 2 % sont au pli menton / cou, à la nuque basse et à la base du cou.
+  Cheveux : œil sain caché 0 %, œil consumé caché 0 % ; texture B / R max 0,50 (aucun bleu), émission nulle.
+- **Ressemble** : visage de face et des deux profils (mâchoire carrée, arcades, nez, bouche, menton, crâne), sourcils, moitié consumée et
+  fissures turquoise de la référence, œil turquoise sans pupille, oreilles plaquées, peau mate ; cheveux attachés au crâne sans ballon ni
+  vide, volume au sommet, frange en rideau qui laisse les deux yeux visibles, nuque étagée, pointes crochetées, brun chaud à racine sombre.
+- **Ne ressemble pas (sans complaisance)** : les cheveux sont des **rubans plats** (lecture « papier découpé »), sans l'épaisseur ni les longues
+  mèches fluides en S de la référence ; crochets plus courts et moins nombreux ; trou sombre visible près de la couronne de profil sain ;
+  une lame large sur la joue saine de profil ; oreilles qui percent un peu la chevelure ; vue de dessus sans le tourbillon net de la référence ;
+  œil sain sombre et mi-clos (globe enfoncé sous la paupière) ; frontière sain / consumé un peu molle près du nez ; oreilles héritées de la
+  v10 (relief simple) ; base du cou et épaules = ancien maillage non recalé ; arrière du crâne par diffusion (raccord vertical, caché par les
+  cheveux) ; toujours pas de carte normale.
+- **Pièges nouveaux** : un masque de silhouette troué (zones de la référence proches du gris du fond) fausse une mesure radiale « premier
+  pixel hors tête » : prendre le dernier pixel dans la tête ; un recalage « largeur par hauteur » seul ne peut pas tenir le dôme (pente infinie
+  au sommet) : échelle radiale ; mesurer les contours par intersection des arêtes avec le plan, pas par les sommets (maillage clairsemé = faux
+  écarts de 9 %) ; un globe dont l'UV confond avant et arrière ne doit pas passer par le test de visibilité ; un spéculaire même faible sous
+  six grandes lumières blanchit le globe ; un crochet tourné seulement dans le plan du ruban donne des faucilles plates.
+- **Suite proposée** : cheveux en volumes (rubans épais à 5 sommets en travers ou touffes fermées, ≈ 5 000 à 6 000 tris : dépassement du
+  budget à valider par Juan David) ou cartes alpha cuites depuis un groom ; ouvrir la paupière saine ; oreilles ; carte normale ; raccord
+  au corps v5 et rig.
