@@ -645,3 +645,57 @@ Planches : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v18-{corps-
   lignes de craquelure claires : passer par un attribut de couleur calculé avec le relief.
 - **Suite proposée** : avis de Juan David sur ces deux pièces ; puis une pièce à la fois avec la même méthode (cape, jupe, bottes, pantalon,
   bracelets, épée, lames) ; atlas peau v18 (fissures turquoise nettes du bras droit, tendons de l'avant-bras).
+
+## Gilet + épaulière DÉCALQUÉS v19 — séance PC du 2026-11-26 (soir) : livré pour avis, PAS validé
+Motif : Juan David sur la v18 : « des GROSSES COUCHES : des PLAQUES AU-DESSUS DE PLAQUES ÉPAISSES ; tu as fait de toutes petites couches fines ;
+tu as CENTRÉ la boucle alors qu'elle est SUR LE CÔTÉ ; épaulière ARRONDIE alors qu'elle est TRÈS DYNAMIQUE, avec des LIGNES MARQUÉES » ;
+puis « niveau de détail au MAXIMUM ». Méthode imposée : DÉCALQUER la planche (polygones relevés), pas l'interpréter. Cette passe = gilet +
+épaulière SEULEMENT (corps, tête, cheveux v18 intouchés).
+Planches : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v19-{gilet,epauliere,corps-entier}.jpg` (référence | rendu au même
+cadrage | superposition des contours + scores ; gros plans référence / haut-poly / bas-poly cuit ; splash + 4 vues).
+- **Fichiers PC** (non commités) : `.scratch\fantassin-v19\19_modele.blend` (copie de `18_modele.blend`, intact). Collections `V19_HP`
+  (`G19_*` gilet, `E19_*` épaulière), `V19_BP`, `V19_FINAL` (`Gilet19` 5 705 tris, `Epauliere19` 1 906 tris, matières `M19F_GILET` /
+  `M19F_EPAULIERE`). Atlas `tex19\chr_fantassin_v19_{gilet,epauliere}_{albedo,normal,ao,courbure,rough,metal,orm,emission}.png` (2048).
+  GLB d'essai `glb\chr_fantassin_v19_test.glb` (hors `assets/`). Rendus `r19\`. Matières de travail `M19_{CUIR,PIERRE,LAITON,FIL,FISSURE}`.
+- **Scripts** : `tools/blender/fantassin_refonte/v19/` = `.scratch\fantassin-v19\s19\` (sys.path : s19, s18, s17 ; `v19pc` redirige les
+  chemins). Ordre : `v19_matieres.creer()` -> `v19_gilet.construire(1..5)` (1 : base + col v18 recopiés puis COUPÉS au contour relevé ;
+  2 / 3 : plaques face / dos ; 4 : bandoulières + boucle + passant ; 5 : rivets + points) -> `v19_epauliere.construire('dalles' | 'joints' |
+  'laiton')` -> `v19_cuisson.bas() ; preparer() ; cuire(pièce, carte)` (UNE carte par appel MCP, pas de minuteur) `; orm()` -> GLB : noms
+  permutés vers `Gilet18` / `Epauliere18` puis `v18_glb.poids() / exporter(<chemin v19>)`, Godot via `v19_godot_test.gd`.
+  Contrôle : `v19_controle` (silhouette, couleur, identifiants, halo) puis, dans le cloud, `v19_comparer.py` (IoU) et `v19_planches_pil.py`.
+  - **Relevé** (`v19_trace.json`) : recadrages de la planche (gilet 365,395-570,805 ; épaulière 30,395-370,715), 16 plaques du gilet
+    (couche, épaisseur, coutures gravées), tracés des 2 bandoulières, boucle (centre à 35 % de la largeur depuis la gauche de l'image =
+    côté DROIT du personnage), 15 rivets, contour de silhouette ; 8 dalles de l'épaulière (couche, inclinaison, épaisseur), plaque de laiton
+    + 2 rivets, 3 fissures lumineuses. Repères : gilet isotrope 1,8 mm/px (épaules 1,47 m, pointe 0,81 m) ; épaulière 1,25 mm/px dans le
+    plan image de la vue de la planche (face, élévation 35°).
+  - **Gilet** : chaque plaque = prisme 7 à 13 mm plaqué de face (dos en miroir), posé sur un CHAMP de hauteur (max local + lissage des
+    pièces déjà posées) : les couches s'empilent et se relèvent en écaille (jusqu'à 2,7 cm d'empilement), biseau 2,4 mm, voxel 0,9 mm,
+    craquelures en écailles + fines + éclats + coutures gravées (losange du plastron, axe des lames) ; bandoulières 27 px (≈ 4,9 cm) × 9,5 mm,
+    œillets percés, B passe DESSUS ; boucle 7,2 cm placée par recherche du point du tracé le plus proche du centre relevé.
+  - **Épaulière** : dalles PLANES (vraies facettes) dont la face supérieure, vue de la planche, a exactement le contour relevé ; plan
+    tangent à un PORTEUR ellipsoïde de l'épaule (centre 0,20 / 0 / 1,37 m, demi-axes 22 / 12,5 / 11,5 cm) mélangé à l'inclinaison relevée,
+    marche de 1,6 cm par couche, avancée si elle entre dans le corps ; joints ouverts 1 cm ; ruban turquoise émissif AU FOND des joints
+    relevés (tracé brisé) ; chanfrein 4,5 mm, cratères, craquelures, éclats ; 120 à 160 k tris par grande dalle.
+- **Mesures** : IoU silhouette gilet **0,863** (isotrope ; 0,857 boîte), épaulière **0,910** (0,907) ; IoU par dalle (visible) : A 0,55,
+  B 0,55, C 0,85, E 0,91, F 0,85, G 0,79, H 0,84 (D non mesurée : couleur d'identifiant confondue) ; par plaque du gilet : moyenne 0,48
+  (plastron 0,67, lame2_c 0,75, lame2_g 0,84, lame3_d 0,92 ; lame1_c, lame2_d, plaque_cote_d, patte_d < 0,21). Boucle : réf. 34,7 / 28,0 %,
+  rendu 37,9 / 28,3 % (x / y de la pièce). Haut-poly 2 032 402 tris (gilet) / 819 272 (épaulière) ; bas-poly 5 705 (budget 6 000) / 1 906
+  (3 000) ; recouvrement UV 0 ; corps habillé hors tête **24 969** tris (Equipement18 réduit 7 403 -> 5 480 pour tenir le budget) ;
+  GLB : Godot 4.7.2 headless `GLTFDocument` **err = 0**, 70 os, nœuds `Gilet` / `Epauliere` ; poids 4 influences, 0 sommet sans poids.
+- **Ressemble** : composition du gilet (col montant + chevrons, X des bandoulières, boucle sur le CÔTÉ, plastron en pointe, sangle
+  horizontale à pattes, 3 rangs de lames empilées en pointe) avec de vraies couches épaisses ; épaulière en dalles plates anguleuses
+  décalées, pointe en haut, lueur dans les joints, laiton riveté côté cou, grande et débordant le bras sur le corps entier.
+- **Ne ressemble pas (sans complaisance)** : gilet plus large que la planche aux aisselles (le corps athlétique est plus large que le
+  gilet dessiné à plat) et lames du bas qui s'évasent sur les flancs ; col v18 réutilisé (pas le col arrondi en cœur de la planche) ;
+  bords des plaques moins clairs / moins « liserés » que la planche ; plaques de côté peu lisibles (IoU faible) ; épaulière : pierre plus
+  plate et plus uniforme, cratères trop ronds et réguliers, lueur moins large et moins saturée (pas les veines qui débordent sur la pierre),
+  dalle A (pointe) moins large que la planche dans sa partie basse ; vue de profil l'épaulière reste haute sur l'épaule ; atlas 2048 (une
+  carte 4096 du gilet dépasse les 140 s d'un appel MCP : il faudrait cuire par moitiés) ; lames du bas du gilet longues (planche) : elles
+  passent sous la ceinture / la jupe v17 (à régler avec la passe jupe).
+- **Pièges nouveaux** : `K.copie` partage les données : faire `o.data = o.data.copy()` avant de couper ; `v18_cuisson.final()` crée
+  `M18F_*` (nom codé) : renommer en `M19F_*` ; `v18_gilet.Sangle` crée ses objets dans `V18_HP` : fixer `G18.HP` ; le rendu
+  d'identifiants (Workbench) sort désaturé : classer par TEINTE ; une dalle hors du corps n'a pas d'appui : porteur ellipsoïde ;
+  `bpy.ops.object.bake` hors minuteur, une à trois cartes par appel (albédo gilet 132 s).
+- **Crédits** : aucun nouvel asset externe (tout procédural ; tables CC0 de la v18 non utilisées dans cette passe).
+- **Suite proposée** : avis de Juan David ; si validé, col arrondi de la planche, liserés clairs des plaques, veines lumineuses qui
+  débordent sur la pierre, puis la jupe (lames du bas du gilet dessous) et les autres pièces une par une avec la même méthode de décalque.
