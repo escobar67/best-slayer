@@ -89,6 +89,21 @@ func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 	var event := str((cfg.get("damage_types", {}) as Dictionary).get(str(packet.type), ""))
 	if event != "" and int(packet.final_damage) > 0:
 		play(event, (target as Node3D).global_position)
+	for layer: String in impact_layers(cfg, packet, target):
+		play(layer, (target as Node3D).global_position)
+
+
+## Couches du son d'impact d'un ennemi touché (audio.json > enemy_impacts, 2026-11-26) : [« claque », « masse »] du
+## type de la cible. Vide pour un boss, un coup sans dégâts, des dégâts sur la durée (`soft`) ou un coup qui ne vient
+## pas d'un héros. Statique et pure pour être testée sans lecteur audio.
+##   AudioService.impact_layers(cfg, packet, faucheur)  # → ["imp_faucheur_claque", "imp_faucheur_masse"]
+static func impact_layers(config: Dictionary, packet: RefCounted, target: Object) -> Array:
+	if not is_instance_valid(target) or not target is Node or (target as Node).is_in_group("boss") \
+			or (target as Node).is_in_group("player"):
+		return []
+	if bool(packet.soft) or str(packet.team) != "hero" or int(packet.final_damage) <= 0:
+		return []
+	return (config.get("enemy_impacts", {}) as Dictionary).get(str(target.get("enemy_id")), []) as Array
 
 
 ## Joue un événement. `at` = position 3D (ignorée pour les sons d'interface ou si null).
@@ -118,6 +133,14 @@ func play(event_id: String, at: Variant = null) -> void:
 	_players[id] = player
 	player.connect("finished", _on_finished.bind(id))
 	player.call("play")
+	# Coupe courte (couches d'impact, 2026-11-26) : `length_s` puis fondu `fade_s`, pour n'utiliser que l'attaque
+	# d'un fichier long sans en produire un nouveau
+	var length := float(ev.get("length_s", 0.0))
+	if length > 0.0:
+		var tw := player.create_tween()
+		tw.tween_interval(length)
+		tw.tween_property(player, "volume_db", -60.0, maxf(float(ev.get("fade_s", 0.05)), 0.01))
+		tw.tween_callback(_stop.bind(id))
 
 
 func _make_player(ev: Dictionary, stream: AudioStream, at: Variant) -> Node:
@@ -139,7 +162,7 @@ func _make_player(ev: Dictionary, stream: AudioStream, at: Variant) -> Node:
 		float(cfg.get("volume_variation_db", 2.0)))
 	var bus := str(ev.get("bus", ""))
 	var distance_db := 0.0 if ui else _distance_db(at as Vector3, int(ev.get("priority", 3)))
-	player.set("pitch_scale", float(v["pitch"]))
+	player.set("pitch_scale", float(v["pitch"]) * float(ev.get("pitch", 1.0)))   # « pitch » : transposition fixe
 	player.set("volume_db", float(ev.get("volume_db", 0.0)) + bus_trim_db(bus) + float(v["volume_db"]) + distance_db)
 	player.set("bus", bus if AudioServer.get_bus_index(bus) != -1 else "Master")
 	add_child(player)
