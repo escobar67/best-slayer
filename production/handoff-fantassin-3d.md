@@ -699,3 +699,87 @@ cadrage | superposition des contours + scores ; gros plans référence / haut-po
 - **Crédits** : aucun nouvel asset externe (tout procédural ; tables CC0 de la v18 non utilisées dans cette passe).
 - **Suite proposée** : avis de Juan David ; si validé, col arrondi de la planche, liserés clairs des plaques, veines lumineuses qui
   débordent sur la pierre, puis la jupe (lames du bas du gilet dessous) et les autres pièces une par une avec la même méthode de décalque.
+
+## Gilet / épaulière corrigés + TOUTES les pièces v20 — séance PC du 2026-11-26 (nuit) : livré pour avis, PAS validé
+Motif : Juan David a VALIDÉ la direction du gilet et de l'épaulière v19 ; il exige le niveau de détail MAXIMUM sur toutes les pièces
+(« arrête de faire le minimum »), plaques épaisses empilées, fidélité à la planche. Tête / visage (v13/v16) et corps athlétique (v18) : intouchés.
+Planches : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v20-*.jpg` (corps entier caméra de jeu, haut-poly face / profil / dos,
+une planche de comparaison par pièce : référence | rendu | superposition + IoU).
+- **Fichiers PC** (non commités) : `.scratch\fantassin-v20\20_modele.blend` (copie de `19_modele.blend`, intact ; 684 Mo). Collections
+  `V19_HP` (gilet / épaulière, objets `G19_*` corrigés + `G20_COL_*`, `E20_*`), `V20_HP` (nouvelles pièces : `P20_*` pantalon,
+  `B20_*` bottes, `J20_*` jupe / ceinture, `C20_*` cape, `A20_*` brassard / bandage, `W20_*` épée, `L20_*` lames), `V20_BP`, `V20_FINAL`
+  (`Gilet20`, `Epauliere20`, `Equipement20`, `Vetements20`, `Cape20`, `Epee20`, `Lames20`, `Fantassin20`, `POIDS20`). Atlas
+  `tex20\chr_fantassin_v20_{gilet,epauliere,cuir,tissu,armes}_{albedo,normal,ao,rough,metal,orm,emission}.png` (2048) + essai
+  `chr_fantassin_v20_gilet_normal_4096.png`. GLB d'essai `glb\chr_fantassin_v20_test.glb` (77 Mo, hors `assets/`). Rendus `r20\`.
+- **Scripts** : `tools/blender/fantassin_refonte/v20/` = `.scratch\fantassin-v20\s20\` (sys.path : s20 devant s19, s18, s17).
+  Cloud d'abord : `python3 v20_trace.py ; python3 v20_trace_armes.py` (DÉCALQUE automatique de la planche : silhouettes, trous, masques
+  lueur / bordeaux / laiton / pierre -> `v20_trace.json` + `v20_masque_*.png`). Puis Blender : `v20_correctifs` (`matieres, liseres,
+  fissures, serrer, col_coeur, epauliere(nom) x8, dos, joints, lueurs`) -> `v20_pieces` (`matieres ; pantalon(1..3) ; bottes(1..4, ±1) ;
+  jupe(1..4) ; cape(1..4) ; brassard(1,2) ; bandage(1,2) ; epee(1..3) ; lames(1..3) ; alleger()`, chaînes longues via `K.bg`) ->
+  `v20_cuisson` (`bas_gilet_epauliere ; preparer(atlas) ; cuire(atlas, carte)` UNE carte par appel ; `assombrir ; orm ; final ;
+  scinder('tissu'|'armes')`) -> `v20_glb` (`poids_source ; corps ; poids ; exporter ; godot ; budget`) -> `v20_planches` (`tout ;
+  corps_jeu ; corps_hp`) -> cloud : `v20_comparer.py <r20> <tmp>` puis `v20_planches_pil.py <r20> <tmp> <sortie>`.
+- **Correctifs gilet** : largeur aux aisselles et aux flancs ramenée sur la silhouette relevée (champ en x entre 0,84 et 1,34 m, max
+  37 mm de rentrée sur les lames de côté, 54 mm sur les bandoulières), en gardant l'épaisseur de couche d'origine au-dessus de la peau ;
+  col roulé ARRONDI EN CŒUR (pointe en V devant à 1,466 m, lobes à 1,524, dos 1,530 ; bourrelet, plis, piqûre de 152 points) ;
+  liserés clairs (`bord`, 3,5 mm) ; craquelures modulées (zones lisses par bruit basse fréquence, 0 à 84 % selon la plaque) + 2 à 4
+  grandes fissures ramifiées profondes par plaque. **Épaulière** : cratères irréguliers (ellipses à bord déchiqueté, 3 tailles, grappes),
+  pierre variée (`var`, 2 échelles + décalage par dalle), joints 2,6 cm plus lumineux, halo sur la pierre le long des joints, VEINES en
+  éclair qui débordent des joints (rubans émissifs `E20_VEINES_*` + sillon).
+- **Nouvelles pièces (haut-poly -> bas-poly cuit)** : pantalon ample (2 × 160 k : plis de tombé, plis de compression blousés au-dessus
+  des bottes, coutures et piqûres ; poche plaquée sur la cuisse DROITE = sac + rabat + patte décalqués, rivets, sangle de cuisse +
+  boucle) ; bottes (2 × 170 k : bout carré massif, semelle crénelée 2,6 + 1,3 cm avec trépointe piquée, revers, 2 sangles croisées
+  rivetées, boucle sur le revers droit comme la planche) ; jupe / ceinture (sous-couche à pointes déchirées = silhouette de la planche,
+  lueur décalquée ; 9 tassettes rivetées sur 3 rangs, ceinture perforée, grande boucle DÉCENTRÉE, sangle verticale perforée + 2e boucle
+  + embout pointu) ; cape (260 k : silhouette déchirée décalquée vue de dos, 4 trous, doublure bordeaux décalquée, fissure lumineuse
+  décalquée, plis, enroulement côté épaulière, écharpe roulée autour du cou) ; brassard clouté (4 lames empilées, 12 rivets, sangle +
+  boucle) sur l'avant-bras droit ; bandage (7 bandes croisées) au poignet gauche ; ÉPÉE (lame bleu-noir bombée 220 k, plaques de pierre
+  écaillées des deux faces, fissure décalquée, garde de laiton en croix rivetée, collier, bague, poignée enroulée, pommeau) ; 2 LAMES
+  courbes (4 lames décalquées, manches enroulés, bagues, croix de laiton rivetée) dans le dos, croix redressée à ±35° de la verticale.
+- **Mesures (IoU de silhouette, rendu haut-poly vs planche, même vue, échelle isotrope / boîte)** : gilet **0,889** / 0,878 (v19 0,863) ;
+  cape **0,874** / 0,900 ; épée **0,864** / 0,861 ; botte droite 0,801 ; lames 0,796 ; botte gauche 0,746 ; épaulière **0,738** / 0,748
+  (v19 0,910 : la planche v20 inclut les dalles du dos et les veines vues de la planche, et le cadrage a changé — chiffre à NE PAS lire
+  comme un progrès) ; jupe 0,707 / 0,792 ; brassard 0,707 / 0,843 ; pantalon 0,688 / 0,845 (la planche montre les jambes à plat,
+  écartées) ; bandage 0,585.
+- **Budget** (bas-polys) : peau hors tête 7 190 + gilet 6 077 + épaulière 1 906 + équipement (jupe, bottes, brassard, bandage, poche)
+  7 998 + pantalon 798 + cape 1 598 = **corps habillé hors tête 25 567 tris** (cible ~25 k : +2 %) ; épée 1 844, lames 1 302 (hors
+  budget du corps) ; tête / cheveux inchangés. Haut-polys : ≈ 6,4 M tris au total (illimité, non exporté).
+- **Cuisson** : atlas 2048 (contrat). Essai 4096 : la normale du gilet en 4096 cuit en **135 s** (une seule carte, sous la limite
+  MCP) — fichier `…gilet_normal_4096.png` (15 Mo) gardé à côté, NON branché (le contrat dit 2048 ; à décider). Mesure de temps : avec
+  l'occlusion de matière active, l'albédo du gilet prenait 451 s ; coupée (AO réintroduite par la carte AO et `assombrir`) puis scène
+  réduite à l'atlas : 95 s. Cage élargie pour le tissu (4,5 cm / 10 cm) et le cuir (2,2 / 5,5 cm) : taches noires de rayons perdus sur
+  les plis du pantalon et de la cape avec la cage v19 (corrigé et revérifié sur le rendu de dos).
+- **Contrôles** : GLB Godot 4.7.2 headless (`GLTFDocument`, exe Windows lancé depuis Blender) **err = 0**, 28 images, 11 matières,
+  70 os (cape + épaulière = 5), nœuds `Fantassin_Rig` > `Skeleton3D` > `Fantassin`, `Gilet`, `Epauliere`, `Equipement`, `Vetements`,
+  `Cape` (skin), `Epee` sous `mixamorig_RightHand`, `Lames` sous `mixamorig_Spine2`, `Cheveux` / yeux / oreilles sous `mixamorig_Head`
+  (les fuites RID à la sortie du script sont celles du mode headless, pas du GLB). Poids : 4 influences max, 0 sommet sans poids,
+  sommes = 1 (6 objets). Rig : origine 0, échelle 1, rotation X 90° (export Y-up). Recouvrement UV : 0 à 0,2 %. Trous / normales
+  (bas-polys) : épée et lames fermées (0 bord), équipement 0 bord / 1 arête non-manifold, gilet 135 bords (pièces ouvertes v19) /
+  5 non-manifold, épaulière 268 bords (dalles ouvertes dessous, cachées), peau 1 094 bords (peau couverte retirée) et 20 faces à
+  normale incohérente (soudure du cou v16, non touchée) ; aucune normale inversée sur les pièces. Pénétrations (sommets > 2 mm sous la
+  peau) : gilet 19 / 3 138, équipement 13 / 4 069, pantalon 21 / 432, cape 41 / 805 (aisselle gauche, comme v17).
+- **Ressemble** : silhouette générale de la planche (épaulière massive, X des bandoulières, ceinture + grande boucle décentrée, sangle
+  qui pend, pantalon bouffant blousé, bottes massives à bout carré et semelle crénelée, cape déchirée turquoise / bordeaux, épée
+  large à fissure, lames en croix qui dépassent des épaules) ; gilet plus fidèle qu'en v19 (IoU 0,889, aisselles ajustées, col en cœur).
+- **Ne ressemble pas (sans complaisance)** : **épaulière** de face plus éclatée que la planche (dalles qui débordent en haut et à
+  gauche, IoU 0,738 dans la vue de planche ; les veines sont visibles mais plus fines et plus pâles que le halo saturé dessiné) ;
+  **cape** : l'écharpe roulée est un boudin régulier, pas le drapé torsadé de la planche, et la cape tombe plate derrière (pas le pan
+  drapé sur l'épaule) ; **jupe** : la sous-couche à pointes reste une nappe avec un grand trou (le masque de la planche suit les pointes
+  devant la sangle) et les pointes sont moins nombreuses / moins fines que la planche ; bord turquoise trop uniforme ; **lames de la
+  jupe et tassettes** moins découpées que le dessin ; **bandage** (IoU 0,585) : bandes trop régulières ; **pantalon** : plis encore
+  « tuyau » sur le bas (pas les cassures nettes), entrejambe ouvert entre les deux jambes sous la jupe ; **épée** : la garde est une
+  croix plate (la planche a des blocs en relief) et le pommeau est simplifié ; plaques de pierre moins nettes en bord ; **lames
+  dorsales** : manches plus longs que la planche (IoU des manches faible) ; **bottes** : texture cuir trop « écailles » (la planche est
+  plus lisse et plus brillante). Ces points sont à reprendre si Juan David valide la direction.
+- **Vu sur les rendus du GLB d'essai (bas-polys)** : la tête du nœud `Fantassin` sort SANS sa texture peinte (couleur de base seule,
+  visage lisse et pâle) — défaut d'assemblage du GLB d'essai hérité de v18 (atlas peau / tête non branché), la tête v13/v16 validée
+  n'est pas modifiée ; anneau noir au cou (bas-poly du col en cœur à vérifier) ; dalles du dos de l'épaulière sombres vues de dos.
+- **Pièges nouveaux** : `bpy.ops.object.bake` dure 4 à 7 min par carte quand les matières de travail ont un nœud d'occlusion
+  (16 échantillons) : le couper pendant la cuisson ; un appel MCP qui dépasse 140 s laisse Blender travailler (journal JSON
+  `cuisson_log.json` à relire par `device_bash`) mais le serveur MCP peut tomber (« Request timed out ») puis revenir seul ;
+  `Tube.rayons` : lancer depuis l'axe vers l'extérieur (sinon les hanches touchent les mains) et limiter au plan médian ; `scinder`
+  après `final` : nommer l'objet cuit autrement que les nœuds (sinon `K.remove` supprime la source) ; trianguler épée / lames avant
+  l'export (tangentes).
+- **Suite proposée** : avis de Juan David pièce par pièce (planches `fantassin-v20-cmp-*.jpg`) ; puis épaulière (dalles du haut
+  rentrées, halo plus large), écharpe drapée de la cape, pointes de la jupe, garde de l'épée en blocs ; décision 2048 / 4096 ;
+  seulement ensuite : poses de test, animations, intégration.
