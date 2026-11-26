@@ -323,3 +323,49 @@ consumé, dos), `…-six-vues.jpg` (les mêmes + vue du dessus), `…-relief-ras
   aiguille : monter le décollement progressivement ; 7 segments par mèche ne tiennent pas une courbe en S.
 - **Suite proposée** : cheveux sculptés en 8 à 12 gros volumes fermés (touffes modelées, pas des rubans) pour obtenir les vagues et les
   crochets du dessin, ou cartes cuites depuis un groom haut-poly ; marche du menton ; carte normale ; puis raccord au corps v5 et rig.
+
+## Tête v12 — séance PC du 2026-11-26 (fin d'après-midi) : mâchoire recarrée, vraie coupe en groupes de mèches, plus de bleu, livrée pour avis, PAS validée
+Motif : retours de Juan David sur la v11. Il garde la moitié consumée bleue, l'arcade / glabelle adoucie et les cheveux collés au crâne.
+À corriger : « il n'a plus trop un visage de mâchoire carrée » ; cheveux « juste un palmier alors qu'il y a une vraie coupe » ; retirer
+tous les reflets / liserés bleus des cheveux (c'était la lumière de contour du dessin, pas la couleur) : brun foncé chaud.
+Planches : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v12-tete.jpg` (illustration en haut ; face, 3/4, profil sain, profil
+consumé, dos), `…-six-vues.jpg` (les mêmes + vue du dessus).
+- **Fichiers PC** (non commités) : `.scratch\fantassin-v12\12_modele.blend` (copie de `11_modele.blend`) : `H9_LO` 4 580 tris, yeux 2 × 208,
+  oreilles 2 × 242 : **tête 5 480 triangles** ; `Cheveux12` : **3 462 triangles** (24 groupes, 77 pointes, nappe de 180). `Cheveux11` reste
+  dans le fichier, masqué. Textures `tex12\chr_fantassin_v12_*`.
+- **Scripts** : `tools/blender/fantassin_refonte/v12/` = `.scratch\fantassin-v12\s12\` (+ `reperes9.json` dans `fantassin-v12\`). Chaîne ≈ 22 s,
+  par `K.bg` : `V.former(); L.tout(); PE.peindre(2048); RE.mat_tete(); RE.mat_yeux(); RE.mat_oreilles(); RE.lumieres(); CH.construire();
+  CH.texture(); CH.materiau(); RE.planche11(sortie)`. Contrôles : `RE.controle11` (6 vues), `CH.controle()`, `CH.bleu_texture()`,
+  `V.enveloppe` (demi-largeur de face par hauteur). L'espace de noms Python ne survit PAS d'un appel MCP à l'autre : réimporter à chaque appel.
+  - `v12_visage.carrer` : **la mâchoire v10 / v11 était ovale de face** (5,0 cm de demi-largeur au gonion pour 5,8 sur le dessin : le bord
+    de mandibule de `machoire` n'atteignait pas sa cible). Champ lisse `dx = D(z) × poids(|x| / enveloppe)` qui pousse le bas du visage sur
+    la silhouette `CARRE` (2,55 à z 157,05 ; 3,95 à 158,0 ; 5,90 à 159,7 ; 6,10 à 161,5 ; 6,20 à 163,6), bouche / nez / menton médian
+    intacts, puis lissage des joues (plans, bord gardé net). `BX` / `BZ` élargis (menton plus large, gonion plus bas). Lissage local du bas
+    du menton (deux crans de maillage hérités). Glabelle et crâne v11 inchangés.
+  - `v12_cheveux` (réécrit) : un **groupe** = nappe épaisse à plis (K crêtes, vallées, bombée en travers, fermée dessous) posée sur une
+    ligne de coupe écrite à la main en (azimut, élévation, décollement), qui se divise en K pointes effilées en griffe. Paramètres par
+    groupe : largeur, K, onde latérale (`sweep`), crochet latéral (`curl`), crochet vers l'extérieur et le haut (`hook`, `hz`), longueur des
+    pointes. Coupe : raie côté consumé (x ≈ +3 cm, les nappes du côté sain recouvrent les racines de l'autre côté) ; `A0`-`A4` et `B1`-`B3`
+    dessus (volume, pointes dressées) ; `F1` grande frange diagonale raie → tempe saine, `F2` mèche entre les yeux, `F3` frange côté
+    consumé ; `S1`-`S4` par côté (patte devant l'oreille jusqu'à la mâchoire, dessus de l'oreille, derrière l'oreille, arrière) ; `D1`, `D2`
+    dos ; `N1`, `N2±` nuque jusqu'au haut du cou. `crane()` tire maintenant le rayon du centre vers l'extérieur.
+  - **Couleur** : texture opaque brun chaud (racine 0,064 / 0,036 / 0,028 → pointe 0,205 / 0,123 / 0,085, valeurs du fichier), plus de
+    liseré, plus d'alpha, émission nulle. `CH.bleu_texture()` : 0 texel où le bleu dépasse le rouge (B / R max 0,5). Les lumières de contour
+    de `RE.lumieres` sont passées du bleuté au blanc chaud (sinon le rendu remettait du bleu sur les cheveux).
+  - `v12_peinture` : masque `bas_menton` élargi et fondu plus long (menton plus large).
+- **Mesures** : demi-largeur de face (cm) 3,36 à z 157,5 ; 4,66 à 158,5 ; 5,81 à 159,7 ; 5,78 à 161,5 ; 6,48 à 163,6 (v11 : 5,0 à 5,1 entre
+  159,5 et 161). `F.mesurer` : gonion 0,02 %, zygion 0,31 %, mâchoire haute 2,2 %, mâchoire basse 5,3 % (menton volontairement plus large
+  que le dessin). Chevelure : x de −13,5 à +13,6 cm, sommet 183,0 cm, nuque jusqu'à 155,8 cm ; œil sain caché 0 % ; oreilles cachées 3 à 4 %.
+- **Ressemble** : mâchoire carrée de face et de 3/4 (côtés presque verticaux, angle net à hauteur de bouche, droite jusqu'à un menton
+  large) ; de face la coupe se lit : volume au sommet, raie, grande frange en diagonale qui laisse l'œil sain visible, mèche entre les
+  yeux, pattes le long du visage, nuque étagée de dos ; brun chaud, aucun bleu ; cheveux attachés au crâne.
+- **Ne ressemble pas (sans complaisance)** : les groupes restent **raides** (planches bombées à griffes courtes, pas les grandes vagues en
+  S ni les longs crochets du dessin) ; pointes du dessus en « cornes » horizontales de face et de dos ; couronne confuse de profil ; masse
+  moins large et moins ronde que le dessin ; bande sombre de cuir chevelu au-dessus de l'oreille de profil ; fibres peintes un peu
+  « bois » ; marche de teinte du menton **atténuée, pas supprimée** (arête verticale sous le menton, coupure `px < MID + 10`) ; œil sain,
+  frontière arrière du côté consumé et absence de carte normale inchangés.
+- **Pièges nouveaux** : corriger chaque sommet le long de la normale du point le plus proche froisse les nappes dès 5 cm de décollement
+  (mélanger avec le repère lissé du groupe) ; une pointe dont la fin `tau` passe avant le début `ts` se replie en épine ; un rayon tiré de
+  l'extérieur vers le centre touche les épaules aux élévations basses ; inclure les oreilles dans l'arbre de collision fait des ailes.
+- **Suite proposée** : sculpter à la main (ou au pinceau, multires) les 8 groupes du dessus pour obtenir les vagues et les longs crochets,
+  ou partir d'un groom haut-poly cuit ; couvrir le dessus de l'oreille ; marche du menton ; carte normale ; puis raccord au corps v5 et rig.
