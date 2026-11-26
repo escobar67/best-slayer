@@ -1260,6 +1260,18 @@ msgstr "Partie finie : vous êtes de retour au salon. Changez de héros si vous 
 msgid "hud.break.final_waiting"
 msgstr "Boss final : on attend {players} (forge, marchand ou offre)"
 
+msgid "options.cinematic_camera"
+msgstr "Plans cinématiques (arrivée, mort)"
+
+msgid "options.cinematic_camera.full"
+msgstr "Complets"
+
+msgid "options.cinematic_camera.reduced"
+msgstr "Réduits"
+
+msgid "options.cinematic_camera.off"
+msgstr "Désactivés"
+
 msgid "options.ui_style"
 msgstr "Style d'interface"
 

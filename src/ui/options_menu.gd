@@ -15,6 +15,9 @@ const RENDER_LOOK := ["options.render_look.classic", "options.render_look.painte
 ## Style d'interface (2026-11-23) : valeurs de `Settings.gameplay["ui_style"]` et leurs libellés, dans le même ordre
 const UI_STYLES := ["celeste", "classique"]
 const UI_STYLE_LABELS := ["options.ui_style.celeste", "options.ui_style.classic"]
+## Plans cinématiques des séquences de héros (2026-11-25) : valeurs de `Settings.gameplay["cinematic_camera"]`.
+const CINEMATIC := ["full", "reduced", "off"]
+const CINEMATIC_LABELS := ["options.cinematic_camera.full", "options.cinematic_camera.reduced", "options.cinematic_camera.off"]
 const FPS_CAPS := [0, 30, 60, 120, 144, 240]
 
 var _tabs: TabContainer
@@ -241,6 +244,9 @@ func _build_gameplay() -> void:
 	_slider(page, "Sensibilité manette", 0.5, 6.0, 0.1, float(Settings.gameplay["gamepad_sensitivity"]), func(v: float) -> void: Settings.set_gameplay("gamepad_sensitivity", v))
 	_check(page, "Inverser l'axe vertical", bool(Settings.gameplay["invert_y"]), func(on: bool) -> void: Settings.set_gameplay("invert_y", on))
 	_slider(page, "Secousse de l'écran", 0.0, 1.0, 0.05, float(Settings.gameplay["screen_shake"]), func(v: float) -> void: Settings.set_gameplay("screen_shake", v))
+	_option(page, tr("options.cinematic_camera"), CINEMATIC_LABELS.map(func(k: String) -> String: return tr(k)),
+		maxi(0, CINEMATIC.find(str(Settings.gameplay.get("cinematic_camera", "full")))),
+		func(i: int) -> void: Settings.set_gameplay("cinematic_camera", CINEMATIC[i]))
 	_check(page, "Arrêt sur image à l'impact", bool(Settings.gameplay["hitstop"]), func(on: bool) -> void: Settings.set_gameplay("hitstop", on))
 	_check(page, "Atténuer les flashs", bool(Settings.gameplay["photosensitive"]), func(on: bool) -> void: Settings.set_gameplay("photosensitive", on))
 	_slider(page, "Taille des chiffres de dégâts", 0.5, 2.0, 0.1, float(Settings.gameplay["number_size"]), func(v: float) -> void: Settings.set_gameplay("number_size", v))
