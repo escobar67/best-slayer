@@ -10,46 +10,14 @@ Sortie : assets/models/environment/radome/env_radome_socle_a.glb, env_radome_soc
 """
 import math
 import os
+import sys
 
-import bpy
-import bmesh  # après bpy : le module bpy installe bmesh
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from kit import OUT, box, cyl, finish, reset  # noqa: E402
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-OUT = os.path.join(ROOT, "assets", "models", "environment", "radome")
 W = 6.0     # largeur du pan (le long de l'anneau)
 D = 4.0     # profondeur
 H = 7.0     # hauteur jusqu'à la galerie
-MATS = ["beton", "acier", "garde_corps", "sombre", "lampe", "signal"]
-
-
-def reset():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    for name in MATS:
-        bpy.data.materials.new(name)
-
-
-def box(name, mat, size, loc, bevel=0.0, rot=(0, 0, 0)):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=loc, rotation=rot)
-    ob = bpy.context.active_object
-    ob.name = name
-    ob.scale = size
-    bpy.ops.object.transform_apply(scale=True)
-    if bevel > 0:
-        m = ob.modifiers.new("bevel", "BEVEL")
-        m.width = bevel
-        m.segments = 2
-        m.limit_method = "ANGLE"
-    ob.data.materials.append(bpy.data.materials[mat])
-    return ob
-
-
-def cyl(name, mat, radius, length, loc, axis="X", verts=12):
-    rot = {"X": (0, math.pi / 2, 0), "Y": (math.pi / 2, 0, 0), "Z": (0, 0, 0)}[axis]
-    bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=radius, depth=length, location=loc, rotation=rot)
-    ob = bpy.context.active_object
-    ob.name = name
-    ob.data.materials.append(bpy.data.materials[mat])
-    return ob
 
 
 def body():
@@ -103,40 +71,6 @@ def variant_b():
             box("lame", "acier", (1.36, 0.05, 0.05), (x, 0.07, 3.6 + k * 0.16), rot=(0.5, 0, 0))
     box("boitier", "acier", (0.6, 0.25, 0.8), (0.0, 0.12, 1.4), 0.02)
     box("boitier_trait", "signal", (0.6, 0.02, 0.08), (0.0, 0.25, 1.85))
-
-
-def finish(path):
-    """Applique les modificateurs, fusionne par matériau, triangule, exporte."""
-    bpy.ops.object.select_all(action="SELECT")
-    for ob in bpy.context.selected_objects:
-        bpy.context.view_layer.objects.active = ob
-        for m in list(ob.modifiers):
-            bpy.ops.object.modifier_apply(modifier=m.name)
-    groups = {}
-    for ob in list(bpy.data.objects):
-        groups.setdefault(ob.data.materials[0].name, []).append(ob)
-    for mat, obs in groups.items():
-        bpy.ops.object.select_all(action="DESELECT")
-        for ob in obs:
-            ob.select_set(True)
-        bpy.context.view_layer.objects.active = obs[0]
-        bpy.ops.object.join()
-        obs[0].name = "socle_" + mat
-        bm = bmesh.new()
-        bm.from_mesh(obs[0].data)
-        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
-        bm.to_mesh(obs[0].data)
-        bm.free()
-    tris = sum(len(p.vertices) - 2 for ob in bpy.data.objects for p in ob.data.polygons)
-    os.makedirs(OUT, exist_ok=True)
-    # Blender est en Z vers le haut, Y vers l'arrière : l'exporteur glTF convertit (+Y Blender = −Z glTF).
-    # La façade est en +Y Blender ; on la tourne vers +Z glTF (le jeu tourne chaque pan vers l'extérieur).
-    for ob in bpy.data.objects:
-        ob.rotation_euler[2] += math.pi
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.object.transform_apply(rotation=True)
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_apply=True, export_yup=True)
-    print("MODULE", os.path.basename(path), "triangles", tris)
 
 
 if __name__ == "__main__":

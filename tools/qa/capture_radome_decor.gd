@@ -58,8 +58,8 @@ func _run() -> void:
 	var shot_cam := Camera3D.new()
 	current_scene.add_child(shot_cam)
 	shot_cam.fov = 62.0
-	shot_cam.global_position = Vector3(-9.0, 2.6, 27.0)
-	shot_cam.look_at(Vector3(3.0, 9.0, -40.0), Vector3.UP)
+	shot_cam.global_position = Vector3(-14.0, 4.0, 46.0)   # dehors, au sud, sur la toundra (planche)
+	shot_cam.look_at(Vector3(2.0, 10.0, -45.0), Vector3.UP)
 	shot_cam.make_current()
 	for e in get_nodes_in_group("enemy"):
 		(e as Node3D).visible = false

@@ -45,5 +45,13 @@ func test_detailed_decor_has_no_collision_and_few_draw_calls() -> void:
 	var d: Node3D = auto_free(RadomeDecor.new())
 	d.setup(layout, _data()["decor_detail"])
 	assert_array(d.find_children("*", "CollisionObject3D", true, false)).is_empty()
-	var meshes := d.find_children("*", "MeshInstance3D", true, false).size()
-	assert_int(meshes).is_less_equal(24)   # un maillage par matériau (+ lampes, sol, lac)
+	# Budget d'appels de dessin du décor (ADR-0012 : 2 000 par image en tout). Depuis les modules Blender (séance 3),
+	# chaque module garde un maillage par matériau et chaque modèle semé un MultiMesh : on borne la somme des surfaces
+	# dessinées par le décor à 5 % du budget (100) ; mesuré en jeu le 2026-11-26 : 838 appels pour toute la scène.
+	var draws := 0
+	for mi: MeshInstance3D in d.find_children("*", "MeshInstance3D", true, false):
+		draws += mi.mesh.get_surface_count() if mi.mesh != null else 0
+	for mmi: MultiMeshInstance3D in d.find_children("*", "MultiMeshInstance3D", true, false):
+		draws += mmi.multimesh.mesh.get_surface_count()
+	print("RADOME_DECOR_DRAWS ", draws)
+	assert_int(draws).is_less_equal(100)
