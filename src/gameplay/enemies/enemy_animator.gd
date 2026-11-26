@@ -9,6 +9,9 @@ extends Node3D
 ## ni collision, ni groupe, ni signal). Le Pétard qui explose n'en laisse pas : l'explosion le remplace.
 
 const Phase := preload("res://src/gameplay/enemies/enemy_phases.gd").Phase
+const AttackWeight := preload("res://src/gameplay/enemies/attack_weight_model.gd")
+const Combat := preload("res://src/gameplay/combat/combat.gd")
+const GameData := preload("res://src/core/game_data.gd")
 
 ## Clips obligatoires d'un modèle d'ennemi riggé.
 const CLIPS: Array[String] = ["idle", "move", "attack_windup", "attack", "hit", "death"]
@@ -34,6 +37,12 @@ var _lock_left := 0.0
 var _last_health := -1.0
 var _last_live_phase := -1
 var _dead := false
+## Poids des attaques (2026-11-26) : réglages du type (vide = aucun), pose courante, arrêt de frame restant (s).
+var _weight := {}
+var _lean := 0.0
+var _crouch := 0.0
+var _hold_left := 0.0
+var _clock := 0.0
 
 
 ## Branche l'animateur sur `p_enemy` ; `model` est le GLB instancié (enfant de ce nœud).
@@ -49,6 +58,9 @@ func setup(p_enemy: Node3D, model: Node, p_enemy_id: String) -> void:
 		enemy.connect("ai_phase_changed", _on_phase_changed)
 	if enemy.has_signal("died"):
 		enemy.connect("died", _on_died)
+	_weight = AttackWeight.config_for(GameData.get_domain("feedback").get("enemy_weight", {}), enemy_id)
+	if not _weight.is_empty():
+		Combat.events().damage_taken.connect(_on_damage_taken)
 	_play("idle")
 	# désynchronise les ennemis apparus ensemble
 	if player.has_animation("idle"):
@@ -92,6 +104,14 @@ func _process(delta: float) -> void:
 		return
 	_lock_left -= delta
 	var phase := int(enemy.get("ai_phase"))
+	if _hold_left > 0.0:
+		# Arrêt de frame : le coup a porté, le geste reste figé un instant (pose et clip)
+		_hold_left -= delta
+		player.speed_scale = 0.0
+		if _hold_left <= 0.0:
+			player.speed_scale = AttackWeight.recover_rate(_weight) if phase == Phase.RECOVER else 1.0
+		return
+	_apply_weight(phase, delta)
 	var health := float(enemy.get("health"))
 	if health < _last_health and health > 0.0 and hit_allowed(phase):
 		_play("hit", 1.0, true)
@@ -107,6 +127,38 @@ func _process(delta: float) -> void:
 		_play(want, clampf(speed / base, MOVE_RATE_MIN, MOVE_RATE_MAX))
 	elif want != current:
 		_play(want)
+	elif want == "attack" and phase == Phase.RECOVER and not _weight.is_empty():
+		player.speed_scale = AttackWeight.recover_rate(_weight)   # retour au repos ralenti : geste lourd
+
+
+## Pose d'anticipation, de frappe et de récupération ajoutée au modèle (ce nœud), lissée ; jamais à l'ennemi.
+func _apply_weight(phase: int, delta: float) -> void:
+	if _weight.is_empty():
+		return
+	_clock += delta
+	var t := 0.0
+	if phase == Phase.WINDUP:
+		t = float(enemy.get("phase_time")) / maxf(_windup_time(), 0.05)
+	elif phase == Phase.RECOVER:
+		var rec: Variant = enemy.get("recover_time")
+		t = float(enemy.get("phase_time")) / maxf(float(rec) if rec != null else 0.6, 0.05)
+	var target: Dictionary = AttackWeight.pose(phase, t, _weight)
+	var rate := float(_weight.get("strike_snap", 40.0)) if phase == Phase.ACTIVE else float(_weight.get("smooth", 14.0))
+	var k := 1.0 - exp(-rate * delta)
+	_lean = lerpf(_lean, float(target["lean"]), k)
+	_crouch = lerpf(_crouch, float(target["crouch"]), k)
+	rotation.x = -_lean   # + = buste vers l'avant (−Z)
+	var shake := float(target["tremble"]) * float(_weight.get("tremble_m", 0.03))
+	position = Vector3(sin(_clock * 55.0) * shake, -_crouch, 0.0)
+
+
+## Arrêt de frame de l'attaquant quand son coup touche un héros (feedback.json > enemy_weight > hit_hold_s).
+func _on_damage_taken(packet: RefCounted, target: Object) -> void:
+	if _dead or player == null or not is_instance_valid(enemy) or packet.source != enemy:
+		return
+	if not (target is Node) or not (target as Node).is_in_group("player") or int(packet.final_damage) <= 0:
+		return
+	_hold_left = maxf(_hold_left, float(_weight.get("hit_hold_s", 0.0)))
 
 
 func _on_phase_changed(phase: int, _tick: int) -> void:
