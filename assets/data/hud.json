@@ -22,6 +22,7 @@
 	"save_icon_seconds": 1.0,
 	"save_notice_seconds": 5.0,
 	"save_fade_seconds": 0.25,
+	"ko_skill_bar": { "_doc": "K.O. du héros local (demande de Juan David, 2026-11-26) : les icônes de compétences, le nom de la compétence et le compteur de croissants s'effacent en fondu pour ne pas masquer le corps filmé par la caméra de mort ; ils reviennent à la réapparition ou à la relève. Durées en s.", "fade_out_s": 0.25, "fade_in_s": 0.35 },
 	"end_screen_lock": 0.8,
 	"end_screen_lock_quiet": 0.35,
 	"end_screen_lock_max": 2.5,

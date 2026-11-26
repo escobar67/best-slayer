@@ -55,6 +55,7 @@ var _transfo_names: Array[String] = []
 var _item_counts := {}
 var _item_order: Array[String] = []
 var _crescent_label: Label
+var _skill_bar_tween: Tween
 var _hp_fill: StyleBoxFlat
 var _ready_state := {}
 ## Bord rouge de vie basse (story hud-003)
@@ -84,6 +85,11 @@ func _ready() -> void:
 		_on_health_changed(_player.get("health"), _player.get("max_health"))
 		_player.connect("xp_changed", _on_xp_changed)
 		_player.connect("item_added", _on_item_added)
+		# K.O. : la barre de compétences s'efface pour laisser voir le corps (caméra de mort), revient à la réapparition
+		if _player.has_signal("died"):
+			_player.connect("died", _fade_skill_bar.bind(false))
+		if _player.has_signal("respawned"):
+			_player.connect("respawned", _fade_skill_bar.bind(true))
 		if _player.has_signal("transformation_gained"):
 			_player.connect("transformation_gained", _on_transformation_gained)
 		_on_xp_changed(0, int(_player.call("xp_needed")), 1)
@@ -335,6 +341,20 @@ func _build_icons() -> void:
 		row.add_child(icon)
 		icons[slot["id"]] = icon
 		_ready_state[slot["id"]] = true
+
+
+## Fondu de la barre de compétences au K.O. du héros local (demande de Juan David, 2026-11-26 : le corps filmé par
+## la caméra de mort ne doit pas être caché par l'interface) : icônes, nom de la compétence, compteur de croissants.
+## Durées : `hud.json > ko_skill_bar`. La vie, l'XP et le décompte de réapparition restent affichés.
+func _fade_skill_bar(shown: bool) -> void:
+	var ko: Dictionary = cfg.get("ko_skill_bar", {})
+	var seconds := float(ko.get("fade_in_s" if shown else "fade_out_s", 0.3))
+	if _skill_bar_tween and _skill_bar_tween.is_valid():
+		_skill_bar_tween.kill()
+	_skill_bar_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	for c: CanvasItem in [root.get_node_or_null("Abilities"), skill_label, _crescent_label]:
+		if c != null:
+			_skill_bar_tween.tween_property(c, "modulate:a", 1.0 if shown else 0.0, maxf(seconds, 0.01))
 
 
 ## Emplacements pilotés par signal (jauge d'ultime) : si le héros n'a pas le signal, l'icône est masquée.
