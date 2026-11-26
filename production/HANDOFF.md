@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-26 (Claude, conversation avec Juan David, branche `claude/2026-11-26-telegraphes-impacts`) : **télégraphes
+  ennemis lisibles + impact commun sur coup touché + son d'impact 2 couches par type d'ennemi.** Hors périmètre :
+  attaques et sons du Fantassin, kits de Sévère, Brèche et Demain-9 (aucun de leurs fichiers touché). PR #114.
+  Fait : (1) audit des télégraphes, mesuré (`tools/qa/capture_telegraphes.gd`, `mesure_telegraphes.py`, captures
+  `production/qa/evidence/telegraphes-*-avant-2026-11-26.jpg`), deux options A (marques au sol) / B (silhouette et
+  rythme) proposées ; **décision de Juan David : pas de refonte des télégraphes** (« on apprend à comprendre les
+  mouvements ennemis ») : ne pas la reproposer ; (2) impact commun :
+  recul visuel + sursaut (`hit_common.recoil`, `src/core/feedback/hit_recoil_model.gd`, `feedback_service.gd >
+  _hit_recoil`), particule en P3 ; captures `impact-commun-*-2026-11-26.jpg` (`tools/qa/capture_impact_commun.gd`) ;
+  (3) son d'impact 2 couches par type (`audio.json > enemy_impacts`, `imp_<type>_claque|masse`, clés `pitch`,
+  `length_s`, `fade_s` dans `audio_service.gd`), fichiers existants seulement. `data_version` 66 (65 pris par #115). GDD R-I1 à R-I3.
+  Tests `tests/unit/feedback/hit_common_test.gd`, `tests/integration/feedback/hit_common_recoil_test.gd`,
+  `tests/unit/audio/enemy_impact_layers_test.gd`. Fusionné dans `main` (PR #114). Reste : écoute des sons sur PC ;
+  constat hors périmètre : le flash d'un coup reçu teinte encore tout le corps en aplat saumon (Tank, Faucheur).
 - 2026-11-26 (Claude, branche `claude/2026-11-26-hud-ko-competences`) : **la barre de compétences s'efface au K.O.**
   (décision de Juan David : « Oui cache ») — icônes, nom de la compétence et croissants de Sévère en fondu
   (`src/ui/hud.gd > _fade_skill_bar`, `hud.json > ko_skill_bar`, `data_version` 65), retour à la réapparition ou à la

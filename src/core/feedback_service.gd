@@ -25,6 +25,7 @@ const FlashGate := preload("res://src/core/feedback/flash_gate.gd")
 const SparkModel := preload("res://src/core/feedback/spark_model.gd")
 const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
 const HitImpact := preload("res://src/vfx/hit_impact.gd")
+const HitRecoilModel := preload("res://src/core/feedback/hit_recoil_model.gd")
 
 ## Contenu de assets/data/feedback.json (lecture seule).
 var cfg := {}
@@ -74,6 +75,7 @@ func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 	number(target as Node3D, target.call("damage_number_anchor"), float(packet.final_damage), str(packet.type), bool(packet.is_crit), raw)
 	_sparks(packet, target as Node3D)
 	_hit_react(packet, target as Node3D)
+	_hit_recoil(packet, target as Node3D)
 	if impact_style() == "riche":
 		_impact(packet, target as Node3D)
 	else:
@@ -107,6 +109,40 @@ func _hit_react(packet: RefCounted, target: Node3D) -> void:
 	tw.parallel().tween_property(body, "rotation:z", lean.y, float(c.get("in_s", 0.04))).set_ease(Tween.EASE_OUT)
 	tw.tween_property(body, "rotation:x", 0.0, float(c.get("back_s", 0.26))).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(body, "rotation:z", 0.0, float(c.get("back_s", 0.26))).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Impact commun (2026-11-26) : léger recul du corps visuel d'un ennemi touché par un héros, dans le sens du coup,
+## puis retour. S'ajoute au flash (`flash`, `rim`), à la bascule (`hit_react`) et à la particule (`sparks`).
+## Présentation seule (ADR-0005) : seule `body.position` bouge, jamais la position simulée ni la collision.
+## Pendant un arrêt sur image, le corps est en `top_level` : on n'y écrit pas (sa position serait celle du monde).
+## Réglages : feedback.json > hit_common > recoil (clé absente = pas de recul). Pas sur les boss.
+func _hit_recoil(packet: RefCounted, target: Node3D) -> void:
+	var c: Dictionary = (cfg.get("hit_common", {}) as Dictionary).get("recoil", {})
+	if c.is_empty() or target == null or not target.is_inside_tree() or target.is_in_group("player") or target.is_in_group("boss"):
+		return
+	if bool(packet.soft) or str(packet.team) != "hero" or int(packet.final_damage) <= 0:
+		return
+	var body := target.get("body") as Node3D
+	if body == null:
+		return
+	var heavy := bool(packet.is_crit) or str(packet.tag) in ((cfg.get("impact", {}) as Dictionary).get("heavy_tags", []) as Array)
+	var world := HitRecoilModel.offset(c, packet.origin, target.global_position, heavy, bool(packet.area),
+			bool(target.get("is_elite")))
+	if world == Vector3.ZERO:
+		return
+	if target.has_meta(&"hit_recoil_tween"):
+		var old: Variant = target.get_meta(&"hit_recoil_tween")
+		if old is Tween and (old as Tween).is_valid():
+			(old as Tween).kill()
+	var local := target.global_basis.inverse() * world
+	var start := body.position if not body.top_level else Vector3.ZERO
+	var set_pos := func(v: Vector3) -> void:
+		if is_instance_valid(body) and not body.top_level:
+			body.position = v
+	var tw := body.create_tween()
+	target.set_meta(&"hit_recoil_tween", tw)
+	tw.tween_method(set_pos, start, local, float(c.get("in_s", 0.04))).set_ease(Tween.EASE_OUT)
+	tw.tween_method(set_pos, local, Vector3.ZERO, float(c.get("back_s", 0.16))).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Style des impacts de coups : « riche » (éclat, entaille, onde, lumière — 2026-11-22) ou « classique » (trait seul,
@@ -223,7 +259,9 @@ func _sparks(packet: RefCounted, target: Node3D) -> void:
 	var s: Dictionary = cfg.get("sparks", {})
 	if s.is_empty() or target == null or not target.is_inside_tree() or bool(packet.soft) or int(packet.final_damage) <= 0:
 		return
-	var scale := register_effect(ReadabilityModel.P4, float(s.get("life_s", 0.26)))
+	# Impact commun (2026-11-26) : la particule courte d'un coup passe en P3 (réduite plus tard que l'ambiance)
+	var priority := HitRecoilModel.particle_priority(cfg.get("hit_common", {}))
+	var scale := register_effect(priority, float(s.get("life_s", 0.26)))
 	var plan := SparkModel.plan(s, str(packet.type), bool(packet.is_crit), str(packet.tag), target.is_in_group("player"), scale)
 	if int(plan["count"]) <= 0:
 		return
