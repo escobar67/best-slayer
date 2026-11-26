@@ -88,6 +88,26 @@ Demande de Juan David (2026-11-25) : la tâche quotidienne tourne dans le cloud.
 - Quand la tâche quotidienne n'a plus de limite d'usage à sa disposition : s'arrêter après la tête v7 (étape 1) et laisser un
   compte rendu dans `production/daily-reports/<date>.md` ; ne rien installer dans le jeu.
 
+## Reprise cloud du 2026-11-26 (tâche planifiée, PC éteint) — constats, rien de modélisé
+- **Bloqué, tête v7 non commencée.** Le point de départ prescrit (étape 1 : `fantassin-v6b\06b_modele.blend`, objets
+  `TETE6`, `TETE6_N3`, `TETE6_LO`, `TETE6_HI`, `base_P0.npy`, `fissures.json`) n'existe que sur le PC. Les scripts
+  `v6b/*.py` en dépendent entièrement (chemins Windows `W6`, données intermédiaires `.npy` / `.json` absentes du dépôt).
+- Réserves vérifiées dans le cloud (bpy 5.3.0 depuis PyPI, `pip install --break-system-packages bpy`, Python 3.13) :
+  (a) **`bpy.ops.sculpt.brush_stroke` échoue sans interface** (« poll() failed, context is incorrect ») : pas de
+  sculpt par pinceau ici, seulement des champs de déformation sur les sommets (numpy), comme `forme_b` de la v6b ;
+  (b) Cycles CPU rend (256 px, 16 échantillons : 3 s) ; (e) Workbench (1,6 s) et EEVEE (40 s, erreurs EGL sans effet)
+  rendent aussi ; le GLB v5 s'importe (`Fantassin` 15 286 sommets / 21 073 faces, `Cheveux` 3 280 faces, `Epee`,
+  `Lames`, `Fantassin_Rig`). La tête est dans le maillage `Fantassin` (pas d'objet séparé).
+- Pourquoi ne pas repartir du GLB v5 : la v5 est la version jugée la plus loin du visage voulu (« visage et cheveux
+  insuffisants ») et la seule technique possible ici (champs numpy) est celle qui a plafonné en v6b. Repartir de zéro
+  sans le sculpt de la v6 referait le chemin v3 → v6b à l'aveugle, ce que la consigne n° 4 ci-dessous interdit.
+- Le commit de Juan David « tache qui reprend » (2026-11-25) a ajouté `design/art/Personnages/Fantassin/` (7 images
+  ChatGPT et « outils etc ») : mêmes formats, un pour un, que les 8 images de `fantassin_refs_2026-11-25/` hors
+  splash (octets différents : vraisemblablement les originaux du PC). Aucune référence nouvelle.
+- **Pour débloquer** (prochaine séance avec le PC allumé et l'app Claude desktop ouverte) : déposer dans le cloud
+  `.scratch\fantassin-v6b\06b_modele.blend` (réenregistré avec compression pour passer sous 100 Mo) et le dossier
+  `.scratch\fantassin-v6b\` (fichiers `.npy`, `.json`), ou travailler directement avec le MCP Blender du PC.
+
 ## Prochaine étape (dans l'ordre)
 1. **Tête v7 seule**, puis arrêt et planche : références en haut (face, profil gauche consumé, profil droit sain), modèle dessous
    aux mêmes angles ; trois caméras orthographiques calées sur ces images, écarts de repères mesurés (cible < 3 % de la
