@@ -591,3 +591,57 @@ d'équipement dessous), `…-equipement.jpg` (une ligne par groupe : pièce de r
   parité doit éviter les rayons vers le haut (peau ouverte au cou) ; recréer le rig déparente cheveux / yeux / oreilles.
 - **Étape 2** : épée et lames dorsales (non commencées), puis cape (drapé sur l'épaule, bords en pointes, os de cape pilotés), épaulière
   plus grosse et fissurée, jupe en cascade, bottes à grosse semelle ; avis de Juan David avant tout.
+
+## Corps athlétique + gilet + épaulière DÉTAILLÉS v18 — séance PC du 2026-11-26 (soir) : livré pour avis, PAS validé
+Motif : Juan David sur la v17 : « beaucoup trop musclé, l'allure est ATHLÉTIQUE, rapide, pas un bodybuilder » ; « aucun effort : des aplats,
+des formes rondes ; je t'ai donné les images pour que tu fasses des DÉTAILS ». Méthode imposée : UNE pièce à la fois, haut-poly détaillé ->
+bas-poly cuit. Cette passe = corps + gilet + épaulière SEULEMENT (cape, jupe, bottes, pantalon, bracelets, épée, lames : non retouchés).
+Planches : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v18-{corps-entier,gilet,epauliere,anatomie}.jpg`.
+- **Fichiers PC** (non commités) : `.scratch\fantassin-v18\18_modele.blend` (copie de `17_modele.blend`, intact). Collections `V18`
+  (`HBM18` anatomie multires 3, `CORPS18` soudé, `FORME18` mannequin), `V18_HP` (haut-polys `G18_*_HP`, `E18_*_HP`), `V18_BP`
+  (bas-polys par pièce), `V18_FINAL` (`Gilet18`, `Epauliere18`, `Equipement18` / `Vetements18` / `Cape18` = objets v17 déformés sur le
+  nouveau corps, `Fantassin18`, `Fantassin_Rig18`, `PONT18`). Atlas `tex18\chr_fantassin_v18_{gilet,epauliere}_{albedo,normal,ao,courbure,
+  rough,metal,orm,emission}.png` (2048). Tables CC0 : `cc0\`. GLB d'essai : `glb\chr_fantassin_v18_test.glb` (hors `assets/`).
+- **Scripts** : `tools/blender/fantassin_refonte/v18/` = `.scratch\fantassin-v18\s18\` (sys.path : s18 puis s17 ; `v18pc` redirige les
+  chemins de `v17pc`). Ordre : `v18_anatomie` (`charger(neuf=True)`, `athletique()`, puis `v17_anatomie.cou(o)` et `souder('HBM18','CORPS18')`)
+  -> `v18_forme.forme(); combler()` -> `v18_gilet.construire(1..5)` (un appel MCP par étape) -> `v18_epauliere.construire(sous)` ->
+  `v18_cuisson.preparer / cuire (une carte par appel) / orm / final` -> `v18_habiller.tout()` -> `v18_glb.rig(); corps(); poids();
+  exporter(); godot()` -> `v18_planche.corps(); anatomie(); pieces(...)` puis, dans le cloud, `v18_planches_pil.py <rendus> <sortie>`.
+  - `v18_anatomie` : champ athlétique depuis la base HBM (pas depuis v17). **Erreur v17 trouvée** : l'axe articulaire J passait à 1,5 cm d'un
+    bord du bras et 8 cm de l'autre ; le « gonflement radial » v17 DÉPLAÇAIT le bras au lieu de le grossir uniformément. v18 : ligne médiane
+    réelle (centroïdes des sections) ; mesures par coupe plane du maillage évalué (`mesures()`).
+  - `v18_forme` : mannequin de couture (torse lissé, repoussé à ≥ 3,5 mm de la peau multires, enveloppe tendue sous les pectoraux : plus de
+    « poitrine ») ; `Proj` (placage par projection planaire) et `Bande` (placage le long d'un tracé, sans distorsion).
+  - `v18_detail` : patron plat -> prisme d'épaisseur réelle (Delaunay contrainte, vrais trous) -> placage 3D -> biseau -> remaillage voxel ->
+    relief géométrique (craquelures de Voronoï 3D déformées + craquelures fines locales + attribut « fis » pour les lignes claires, éclats
+    d'arête, sillons de piqûre) -> réduction ; rivets (dôme + collerette) et points de couture modélisés un par un ; boucle de laiton.
+  - `v18_gilet` : gilet de base (emmanchures en ellipse, plis de flexion, piqûres de bord / côté / découpe), col montant en V, plastron
+    pointu bombé, 2 rangs de lames pointues devant + dos, plaque dorsale, sangle horizontale + 2 pattes, 2 bandoulières croisées
+    (perforations en paires = vrais trous, 2 rangs de piqûres), boucle 6,8 cm avec ardillon + passant, 43 rivets, 3 722 points.
+  - `v18_epauliere` : 5 dalles (patrons × 1,32), coins cassés, biseau franc 6 mm, faîtage sur les 2 grandes dalles, dôme AJUSTÉ au corps
+    (carte de rayons lissée, ≥ 5 mm au-dessus du gilet / des bandoulières), craquelures + cratères + éclats, grande fissure = sillon de
+    12 mm + attribut « lum » (émission turquoise), sangle sous la dalle avant + plaque de laiton à 2 rivets.
+- **Mesures (cm)** : biceps (prof. × larg., périmètre) v17 15,2 × 12,3 (43,6) -> **v18 10,8 × 10,6 (34,2)** ; avant-bras haut 9,9 × 11,7 ->
+  8,4 × 10,1 ; bas d'avant-bras 6,3 -> 5,7 ; taille 30,5 × 21,7 -> 28,4 × 20,6 ; cuisse 17,8 × 20,6 -> 16,7 × 18,0 ; mollet 9,5 × 12,9 ->
+  9,1 × 11,2 ; épaules : +1,0 cm (v17 +2,6). Splash (unité œil-menton 10,2 cm, ± 15 %) : biceps ≈ 10, haut d'avant-bras ≈ 10.
+  Triangles : gilet haut-poly 308 600 -> **bas-poly 4 680** ; épaulière haut-poly ≈ 170 000 -> **bas-poly 1 766**. Recouvrement UV 0.
+  GLB : Godot 4.7.2 headless (`GLTFDocument`, exe Windows lancé depuis Blender) **err = 0**, 70 os, nœuds `Fantassin_Rig` > Skeleton3D >
+  `Fantassin` (11 240 tris avec la tête), `Gilet` (NOUVEAU nœud, 4 680), `Epauliere` (1 766), `Equipement` (7 403), `Vetements`, `Cape`,
+  cheveux / yeux / oreilles sous `mixamorig_Head` ; poids : 4 influences max, 0 sommet sans poids. Corps habillé hors tête ≈ 25 700 tris
+  (budget 25 k dépassé de ≈ 0,7 k : le reste v17 n'est pas encore réduit).
+- **Ressemble** : silhouette fine et nerveuse (bras longs, biceps modeste, taille fine) ; gilet : composition de la planche (col montant,
+  bandoulières croisées perforées, boucle carrée + ardillon au croisement, plastron pointu, sangle horizontale à pattes, lames pointues),
+  relief réel visible de près (craquelures, biseaux usés, rivets, piqûres, trous) et conservé sur le bas-poly cuit ; épaulière : grosses dalles
+  épaisses qui se chevauchent, arêtes cassées, réseau de fissures, fissure turquoise, taille proche du splash.
+- **Ne ressemble pas (sans complaisance)** : épaulière moins anguleuse que la planche (dalles encore un peu « coussin », réseau de cellules
+  trop régulier), lueur turquoise fine et pâle (pas le halo saturé dans les jointures), pierre plus sombre que le splash (choix demandé) ;
+  gilet : cuir plus gris et moins contrasté que la planche, bandoulières un peu étroites, lames du bas moins grandes ; fissures du bras
+  (droit, côté épée comme le splash) encore blanchâtres et diffuses (matière v17) ; peau du GLB sans atlas cuit (couleur de base seulement) ;
+  le reste de l'équipement (v17) est seulement recalé sur le corps.
+- **Pièges nouveaux** : les sangles bas-poly avaient des faces retournées -> cuisson NOIRE (recalcul des normales avant le dépliage) ; un
+  appel de cuisson 2048 sur 300 k tris dépasse 140 s si on enchaîne deux cartes (une carte par appel) ; l'export glTF refuse les tangentes
+  sur des n-gones (trianguler AVANT de cuire la normale) ; le dôme de l'épaulière « vole » si on l'agrandit uniformément (carte de rayons) ;
+  inclure le col dans l'appui fait monter la dalle du haut en aileron le long du cou ; `pointiness` / AO local ne suffisent pas pour des
+  lignes de craquelure claires : passer par un attribut de couleur calculé avec le relief.
+- **Suite proposée** : avis de Juan David sur ces deux pièces ; puis une pièce à la fois avec la même méthode (cape, jupe, bottes, pantalon,
+  bracelets, épée, lames) ; atlas peau v18 (fissures turquoise nettes du bras droit, tendons de l'avant-bras).
