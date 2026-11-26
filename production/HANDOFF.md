@@ -11,6 +11,7 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-26 (Claude, PC + MCP Blender, branche `claude/2026-11-26-fantassin-tete-v8`) : **tête v8 du Fantassin (style peint de l'illustration), livrée pour avis, non validée, rien dans le jeu.** Forme recalée de face sur `tete_face_illustration.png` (écart moyen ≈ 0,7 %, max ≈ 2,6 %, lus sur grille), texture peinte par script sans projection, écailles en feuilles, 102 grandes mèches (3 060 tris), tête 5 262 + yeux 200 tris. Cheveux encore loin du dessin. Détail : `production/handoff-fantassin-3d.md` > « Tête v8 ».
 - 2026-11-26 (Claude, PC + MCP Blender, branche `claude/2026-11-26-fantassin-tete-v7`) : **tête v7 du Fantassin livrée pour avis, non validée, rien dans le jeu.** Calage sur trois vues (face 0,27 % moyen / 1,06 % max ; profils 1,5 à 1,9 % moyen, 3,1 à 3,7 % max), sculpt multires, bas-poly 5 382 tris à un îlot, peau projetée depuis les références, cheveux 3 300 tris encore insuffisants. Détail, défauts et suite : `production/handoff-fantassin-3d.md` > « Tête v7 — séance PC du 2026-11-26 ». Planche : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v7-tete.jpg`. Commits locaux, non fusionnés.
 - 2026-11-25 soir (Claude, branche `claude/2026-11-25-fantassin-3d-passation`) : **chantier « refonte 3D du Fantassin Consumé »
   mis en pause à la limite d'usage de Juan David.** Aucune version (v3 à v6b) n'est dans le jeu ; la tête v7 est à faire.

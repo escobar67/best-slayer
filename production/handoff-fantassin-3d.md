@@ -156,3 +156,41 @@ Planche : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v7-tete.jpg`
   s'il reste des faces détachées : `uv()` supprime les petites composantes avant.
 - **Suite si Juan David veut continuer la tête** : cheveux (mèches plus larges en touffes, 2 passes d'ombrage, ou cartes
   cuites depuis des courbes rendues), nez (dos droit, pointe abaissée), bouche (resserrer les commissures), yeux, raccords.
+
+## Tête v8 — séance PC du 2026-11-26 (suite) : style peint de l'illustration, livrée pour avis, PAS validée
+Référence de style validée par Juan David : `design/art/concepts/fantassin_refs_2026-11-25/tete_face_illustration.png` (3D peinte
+à la main type Arcane, PBR normal, ni contour noir ni cel-shading). Les profils réalistes ne servent plus que pour la forme de profil.
+Planche : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v8-tete.jpg` (illustration en haut ; dessous face, 3/4 consumé,
+profil sain) ; `…-autres-vues.jpg` (3/4 sain, profil consumé, dos) ; `…-superposition.jpg` (argile à 50 % sur l'illustration).
+- **Fichiers PC** (non commités) : `.scratch\fantassin-v8\08_modele.blend` (37 Mo) : `T8_BASE` (bas-poly v7 nettoyé, jamais déformé),
+  `T8` (5 262 tris, 1 îlot UV hérité de la v7 + un îlot minuscule sous le cou), `OEIL8_L/R` (100 tris chacun), `Cheveux8`
+  (102 mèches, 3 060 tris). Textures 2048 : `tex8\chr_fantassin_v8_tete_{albedo,normal,orm,emission}.png`, `chr_fantassin_v8_cheveux.png`.
+- **Scripts** : `tools/blender/fantassin_refonte/v8/` = `.scratch\fantassin-v8\s8\`. Chaîne complète ≈ 25 s, à lancer par `K.bg` :
+  `F.appliquer(); F.yeux(); PE.peindre(2048); RE.yeux(); RE.mat_tete(); RE.lumieres(); CH.construire(); RE.planche(sortie)`.
+  - `v8_forme` : champ 2D (x, z) par plaque mince entre repères du bas-poly v7 (`SRC`, cm) et pixels de l'illustration (`ILLU`),
+    appliqué à toute la profondeur ; puis retouches de profil (nez, lèvres, menton, joues, arcades, oreille), cou calé en largeur
+    sur l'illustration, coupe plane à z = 148,3 cm, lissage léger. Échelle : ligne des yeux → menton = 391 px = 10,8 cm.
+  - `v8_peinture` : aucune projection d'image. Par texel (position 3D, normale) : ombres franches cuites (lancer de rayons vers
+    une lumière haute + lambert en 3 tons), traits du visage posés dans le repère de l'illustration (sourcils, cils, lèvres, narines,
+    creux de joue), écailles = une feuille pointue par graine, posées en tuiles, frontière = contour des feuilles, fissures =
+    polylignes relevées sur l'illustration + arêtes d'un Voronoï grossier sur les côtés, cuir chevelu sombre, rugosité 0,8.
+  - `v8_cheveux` : rubans lenticulaires (3 sommets en travers, 30 tris par mèche), mèches automatiques depuis un épi avant +
+    23 mèches posées à la main (`FRANGE` : frange, tempes, sommet), texture 4 colonnes peinte (rubans, liseré bleu des bords).
+  - `v8_rendu` : matériaux Principled, yeux bas-poly procéduraux (œil consumé : émission turquoise sans pupille), lumières, planches.
+- **Écarts de face (% de la hauteur de tête 19,5 cm), relus à l'œil sur une grille de 0,5 cm (±0,5 %)** : moyenne ≈ 0,7 % sur
+  20 repères ; max ≈ 2,6 % (haut de l'oreille) ; coin interne de l'œil et bas de mâchoire ≈ 1,1 % ; le reste < 1 %.
+  Ce n'est pas une mesure automatique : les repères `SRC` ont dû être corrigés deux fois (mâchoire lue 1,2 cm trop large au départ).
+- **Ressemble** : proportions du visage de face, cou large, mâchoire marquée, petite bouche fermée, sourcils épais, peau chaude mate
+  à ombres franches, moitié consumée (feuilles bleu sombre, frontière déchiquetée, fissures turquoise lumineuses, œil sans pupille).
+- **Ne ressemble pas (sans complaisance)** : cheveux = amas de plumes larges, sans la raie ni les grandes mèches en S orientées du
+  dessin, pointes peu recourbées (un essai de crochets plus forts a donné des aiguilles : annulé), dessus plat, trop de bleu de côté ;
+  la frange masque une partie de l'œil sain ; regard sain trop ouvert et iris encore clair ; nez encore un peu tombant de profil ;
+  oreilles décollées et sommaires ; fissures plus droites et plus fines que le dessin, étirées vues de 3/4 (posées en projection
+  de face) ; pas de halo (bloom) ; facettes du bas-poly visibles dans les ombres cuites ; pas de cuisson haut-poly (normale tirée de
+  la peinture seulement).
+- **Pièges nouveaux** : `device_stage_files` (PC → cloud) est le moyen fiable de relire un rendu en pleine définition ; écrire les
+  scripts côté PC par `open(...).write(...)` dans un appel MCP puis les rapatrier ; un lissage après le calage rétrécit le cou (compensé
+  dans `COU`) ; le champ 2D déplace aussi ce qui est derrière le repère (oreille, nuque).
+- **Suite si Juan David valide la direction** : cheveux à refaire par mèches dessinées à la main (30 à 40 guides relevés sur le
+  dessin au lieu du champ automatique), paupière haute plus basse, halo d'émission, oreilles, puis rig et corps.
+
