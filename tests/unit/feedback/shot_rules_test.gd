@@ -50,7 +50,8 @@ func test_handoff_waits_then_ends_exactly_when_the_remaining_time_reaches_zero()
 	var s := 0.0
 	var remaining := 0.5
 	var steps := 0
-	while remaining > 0.0:
+	# Seuil 0,0001 et pas 0 : 0,5 − 30 × (1/60) en flottants laisse un reste de l'ordre de 1e-17 (31e pas fantôme)
+	while remaining > 0.0001:
 		s = ShotRules.advance_blend(s, 1.0 / 60.0, remaining, 0.5)
 		remaining -= 1.0 / 60.0
 		steps += 1
@@ -91,6 +92,32 @@ func test_coop_variant_replaces_the_death_shot_with_a_shorter_one() -> void:
 	var coop := ShotRules.resolve(common, _shots("severe"), "death", "full", true)
 	assert_float(ShotRules.last_key_time(coop)).is_less(ShotRules.last_key_time(solo))
 	assert_bool(coop.has("coop")).is_false()
+
+
+## Retour de capture du 2026-11-26 (`camera-demain_9-mort-coop-planche`) : l'allié placé entre la caméra et le corps
+## remplissait le premier plan et cachait la chute. Le plan de mort coop tourne pour que l'allié reste DERRIÈRE le
+## corps ou sur le côté, jamais devant l'objectif.
+func test_coop_death_turns_away_from_an_ally_standing_between_camera_and_body() -> void:
+	var clear := float(_common()["coop"]["ally_clear_deg"])
+	assert_float(clear).is_between(90.0, 170.0)
+	# Arrange : caméra derrière (+Z), allié derrière à droite (+X, +Z) : il est dans l'axe de l'objectif
+	var cam_dir := Vector3(0, 0, 1)
+	var ally_dir := Vector3(4.0, 0, 2.5)
+	# Act
+	var turn := ShotRules.ally_clear_yaw(cam_dir, ally_dir, clear, 0.0)
+	# Assert : la caméra s'écarte de l'allié (vers −X, lacet négatif) jusqu'à `clear` degrés de lui
+	assert_float(turn).is_less(0.0)
+	var a := deg_to_rad(turn)
+	var turned := Vector3(sin(a), 0, cos(a))
+	var angle := rad_to_deg(turned.angle_to(Vector3(ally_dir.x, 0, ally_dir.z).normalized()))
+	assert_float(angle).is_equal_approx(clear, 0.01)
+	# Allié déjà de l'autre côté du corps (devant le héros) : aucun changement
+	assert_float(ShotRules.ally_clear_yaw(cam_dir, Vector3(0.5, 0, -4.0), clear, 0.0)).is_equal(0.0)
+	# Allié pile dans l'axe : le côté déjà pris (`prefer`) est gardé, pas de bascule d'une image à l'autre
+	assert_float(ShotRules.ally_clear_yaw(cam_dir, Vector3(0, 0, 3.0), clear, 1.0)).is_greater(0.0)
+	assert_float(ShotRules.ally_clear_yaw(cam_dir, Vector3(0, 0, 3.0), clear, -1.0)).is_less(0.0)
+	# Allié sur le corps (distance nulle) : rien à faire
+	assert_float(ShotRules.ally_clear_yaw(cam_dir, Vector3.ZERO, clear, 0.0)).is_equal(0.0)
 
 
 func test_death_hold_drifts_slowly_after_the_last_key() -> void:

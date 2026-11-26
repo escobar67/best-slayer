@@ -170,6 +170,27 @@ static func blend_transform(a: Transform3D, b: Transform3D, w: float) -> Transfo
 	return Transform3D(Basis(qa.slerp(qb, w)), a.origin.lerp(b.origin, w))
 
 
+## Mort en coop : lacet (degrés, à AJOUTER au plan) qui écarte la caméra d'un allié placé entre elle et le corps.
+## `cam_dir` = direction horizontale cible → caméra, `ally_dir` = corps → allié (seuls x et z comptent). Si l'angle
+## entre les deux est sous `clear_deg`, renvoie la rotation la plus courte qui l'y amène (l'allié passe sur le côté
+## ou derrière le corps, toujours dans le cadre) ; sinon 0. `prefer` (signe du lacet déjà appliqué) départage un
+## allié pile dans l'axe, pour ne pas basculer d'un côté à l'autre d'une image à la suivante. Pure.
+## Exemple : `ally_clear_yaw(Vector3(0, 0, 1), Vector3(4, 0, 2.5), 120.0, 0.0)` → lacet négatif (caméra vers −X).
+static func ally_clear_yaw(cam_dir: Vector3, ally_dir: Vector3, clear_deg: float, prefer := 0.0) -> float:
+	if Vector2(ally_dir.x, ally_dir.z).length() < 0.01 or Vector2(cam_dir.x, cam_dir.z).length() < 0.0001:
+		return 0.0
+	var diff := wrapf(atan2(cam_dir.x, cam_dir.z) - atan2(ally_dir.x, ally_dir.z), -PI, PI)
+	var clear := deg_to_rad(clampf(clear_deg, 0.0, 180.0))
+	if absf(diff) >= clear:
+		return 0.0
+	var side := signf(diff)
+	if absf(diff) < deg_to_rad(5.0) and prefer != 0.0:
+		side = signf(prefer)
+	elif side == 0.0:
+		side = 1.0
+	return rad_to_deg(side * clear - diff)
+
+
 ## Avance du raccord vers la caméra de jeu. `s` (0 à 1) avance linéairement de façon à valoir EXACTEMENT 1 quand
 ## `remaining` (s avant la remise du contrôle) atteint 0 ; il ne commence à bouger que quand `remaining` ≤ `return_s`.
 ## Un raccourci (arrivée passée, joueur qui bouge) réduit `remaining` : le raccord accélère sans saut. Pure.

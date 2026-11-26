@@ -405,7 +405,9 @@ la sensation de force de frappe, les bruits ». Audits indépendants (game feel,
   part de la caméra de jeu, s'élève en grue jusqu'à une plongée presque verticale (74°) avec une poussée et une dérive
   lente, sans contre-plongée ni ralenti ; étalonnage local (désaturation, vignette, ombres froides, fondu sans
   flash) ; tenue sur le corps jusqu'à la réapparition ou la relève. **Coop** : plan plus court et vue large qui garde
-  le corps et l'allié vivant le plus proche dans le cadre. **Réapparition / relève** : la caméra redescend de la
+  le corps et l'allié vivant le plus proche dans le cadre ; si l'allié se trouve entre l'objectif et le corps, la
+  caméra tourne (amortie) pour le laisser sur le côté ou derrière (`coop.ally_clear_deg`, 2026-11-26). Le corps est
+  cadré dans le bas de l'image, sous le décompte « Réapparition dans… » du HUD (2026-11-26). **Réapparition / relève** : la caméra redescend de la
   plongée vers la caméra de jeu (coupe franche si le héros réapparaît loin du corps) ; le joueur a la main tout de
   suite : s'il bouge ou frappe, le raccord se termine en `input_return_s`. **Confort** : rayon de la cible vers la
   caméra sur les calques du décor (jamais à travers un mur), hauteur minimale, roulis ≤ 4°, lacet ≤ 260 °/s.
