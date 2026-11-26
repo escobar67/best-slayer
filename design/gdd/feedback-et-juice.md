@@ -461,8 +461,11 @@ puis dézoomer d'un coup lorsqu'elle frappe. La caméra aurait alors une sorte d
   couleur sur le corps seulement, un son commun aux 4 types ; rien au sol (portée, cône, rayon, visée) ; à un tiers de
   la préparation du Faucheur, 2 à 5 % de ses pixels dans la teinte du télégraphe ; en fin de préparation, aplat de
   couleur qui efface la silhouette ; pas de signal « esquive maintenant » ; ennemis cachés derrière le héros ; flèche
-  hors champ (`telegraph.offscreen_arrow_px`) non utilisée. Deux options proposées à Juan David (A : marques au sol
-  qui se remplissent ; B : silhouette et rythme) ; décision en attente.
+  hors champ (`telegraph.offscreen_arrow_px`) non utilisée. Deux options proposées (A : marques au sol qui se
+  remplissent ; B : silhouette et rythme). **Décision de Juan David (2026-11-26) : pas de refonte des télégraphes.**
+  Trop de travail pour peu d'utilité dans un jeu « facile à prendre en main, difficile à maîtriser » : le joueur
+  apprend à lire les mouvements des ennemis. Les télégraphes actuels restent tels quels ; ne pas reproposer de
+  marques au sol pour les ennemis communs sans sa demande.
 
 ## Open Questions
 
