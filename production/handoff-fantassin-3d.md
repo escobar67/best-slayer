@@ -1,0 +1,105 @@
+# Passation — refonte 3D du Fantassin Consumé (2026-11-25)
+
+> À lire en entier avant de reprendre. Chantier demandé par Juan David, interrompu à sa limite d'usage.
+> Il a levé « Ne pas toucher » pour `assets/models/characters/` sur ce sujet (lui seul peut le retirer).
+
+## Ce que veut Juan David (exigences verbatim, à respecter)
+- Modèle 3D du Fantassin **AAA, fidèle au splash art, sans aucun défaut** : « aucune erreur, aucun bug, aucun trou, rien de
+  bizarre ». Il ne veut plus y revenir.
+- **C'est Claude qui produit le modèle.** Il refuse : modèles tout faits (Sketchfab, achat, artiste), textures « ultra
+  lissées », toute IA de génération 3D/image payante (Tripo, Hunyuan3D, Rodin, Meshy, Higgsfield) et de sculpter lui-même.
+  « Tu fais le minimum alors que je te demande du high level. »
+- Direction à garder : celle de l'ancien modèle (design maison, textures lues sur la planche, matière dessinée,
+  contrastée) sur une anatomie correcte.
+- Animations (phase 2) : libre choix de Claude, cohérentes avec la DA, ses attaques, ses sons, son histoire.
+- **Valider le modèle sur rendus avec lui AVANT d'animer.** Rien n'entre dans le jeu avant son accord. Pas de commit de
+  GLB dans le jeu avant validation.
+- Réponses en français, concises, début de réponse « Modèle choisi : … » (skill routeur-modele). Fable pour la 3D.
+
+## Références officielles (dans `design/art/concepts/fantassin_refs_2026-11-25/`)
+Fournies par Juan David le 2026-11-25 (dossier PC `design/art/Personnages/Fantassin/`). Priorité visage : `tete_face_et_details`
+et `tete_face_illustration`, puis profils `tete_profil_gauche_consume` / `tete_profil_droit_sain`, puis `splash_art_final`.
+- `splash_art_final.png` : **le rendu final voulu** (priorité pour allure, ambiance, épaulière claire gris pierre fissurée).
+- `corps_T_et_A_face.png`, `corps_4_vues_cape_lames.png`, `buste_4_vues_profils_dos.png`, `planche_objets.png`
+  (épée, lames dorsales, épaulière, torse, cape, jupe, bracelets, pantalon, bottes).
+- Têtes : `tete_face_et_details.png`, `tete_face_illustration.png`, `tete_profil_gauche_consume.png` (côté consumé),
+  `tete_profil_droit_sain.png`. Planche historique face/dos : `design/art/concepts/chr_fantassin_turnaround_face_dos.png`.
+- Points clés : jeune adulte 25 ans, regard dur et fatigué, sourcils épais froncés, joues creuses, mâchoire en V, nez droit
+  et fin, lèvres fines, cicatrice côté sain ; moitié consumée (côté épaulière) en peau sombre bleu-gris à écailles, grandes
+  fissures turquoise lumineuses, œil turquoise ; cheveux brun foncé en longues mèches courbes effilées, frange en travers de
+  l'œil sain ; épaulière gris pierre à plaques ; cape turquoise en lambeaux avec dessous bordeaux ; lames dorsales croisées.
+
+## État des versions (aucune n'est installée dans le jeu)
+| Version | Résultat | Verdict |
+|---|---|---|
+| v3 | textures lues sur la planche, cheveux en cartes | IoU 0,81/0,83, tête et épaulière insuffisantes |
+| v4 | dalles d'épaulière, cape en bandes, cuisson haut-poly, 24 916 tris | IoU 0,83, visage insuffisant |
+| v5 | splash art intégré (épaulière claire, cape en lambeaux), 24 353 tris | IoU 0,837/0,836, visage et cheveux insuffisants |
+| v6 / v6b | **tête sculptée** (`bpy.ops.sculpt.brush_stroke`), cheveux en courbes natives | mieux construite, **ne ressemble toujours pas** (bouche en rictus, nez rond, cheveux en rubans plats, peau consumée « sable ») |
+| v7 | **commencée puis stoppée** : tête calée sur trois vues orthographiques (face, profils) | rien de livré |
+
+Corps v5 acceptable comme base (épaulière, sangles, poses extrêmes) ; défauts connus : cape accroupie qui traverse la cuisse
+(46 sommets, ~0 si les os de cape sont pilotés), sangles dans le tissu, IoU 0,84 (cible 0,88+), cou trop large, torse à plaques
+rivetées et jupe de plaques du splash non repris, lames et épée trop étroites.
+
+## Fichiers (sur le PC de Juan David ; le dépôt contient les `.blend` v5 et v6b en LFS, le GLB v5 et les scripts)
+- PC : `C:\Users\escoj\Documents\best-slayer\.scratch\fantassin-v{3,4,5,6,6b}\` (`0N_modele.blend`, `livraison\` : GLB et
+  textures, `bakes\`, `scripts\`). Dernier corps complet : `fantassin-v5\05_modele.blend`, GLB `livraison\chr_fantassin_v5.glb`.
+  Dernière tête : `fantassin-v6b\06b_modele.blend` (objets `TETE6_FIN`, `Cheveux6b`, `HAIR6B`).
+- Dépôt : scripts dans `tools/blender/fantassin_refonte/<version>/` (+ crédits des tables de matière CC0), planches de
+  validation dans `production/qa/evidence/fantassin-3d-2026-11-25/`, références ci-dessus.
+- Contrat de nœuds du GLB à conserver : `Fantassin_Rig` > `Fantassin` (corps), `Cheveux`, `Epee` sous
+  `mixamorig:RightHand`, `Lames` sous `mixamorig:Spine2` ; 65 os Mixamo + 4 os de cape + `epauliere` ; 4 influences max ;
+  textures 2048 (albedo, normal, orm, emission). Budget : corps < 25 k tris, cheveux ≤ 3,5 k.
+- Base corporelle : Blender Studio Human Base Meshes v1.4.1 (`GEO-body_male_realistic`) ; CC0 à confirmer sur blender.org.
+  Tables Poly Haven / ambientCG : micro-relief et rugosité seulement ; licences à noter dans les crédits.
+
+## Outils et pièges techniques
+- Blender du PC : 4.5.16, via le MCP `mcp__remote-devices__blender__execute_blender_code` (nécessite l'app Claude desktop
+  ouverte sur le PC). Le Python de ce Blender a un accès internet complet. Le cloud n'a que GitHub, npm et PyPI.
+- Un appel MCP expire à ~140 s : les chaînes longues passent par un minuteur Blender (`fv5.bg(nom, fn)`, résultat dans
+  `bg_<nom>.json`). La session Blender a déjà planté une fois : sauvegarder souvent dans `.scratch/…`.
+- `bpy.ops.sculpt.brush_stroke` marche par script (multires niveau 3). `bpy` 5.3 s'importe dans le Python du cloud : contrôles
+  de GLB sans interface. Godot cloud : `xvfb-run -a godot --path . --rendering-driver opengl3 -s <script>` (fenêtre 1280×1024).
+- Ne jamais réécrire sous le même nom un fichier de `/mnt/user-data/outputs/` (renvoyé au PC dans l'ancienne version).
+- Les agents Fable déjà terminés ne peuvent pas être repris : relancer un nouvel agent avec le brief complet.
+- Sous-agents Fable = cher ; une limite d'usage de 5 h a déjà interrompu un agent.
+
+## REPRISE DANS LE CLOUD (le PC de Juan David sera éteint : pas de MCP Blender)
+Demande de Juan David (2026-11-25) : la tâche quotidienne tourne dans le cloud. Tout ce qu'il faut est donc dans le dépôt :
+- **ATTENTION : les `.blend` NE sont PAS dans le dépôt** (v5 = 76 Mo, v6b = 164 Mo ; l'envoi Git LFS depuis le cloud est refusé
+  par le proxy, et 100 Mo est la limite GitHub). Ils sont uniquement sur le PC : `.scratch\fantassin-v5\05_modele.blend` et
+  `.scratch\fantassin-v6b\06b_modele.blend`. Ils s'ouvrent bien avec le `bpy` 5.3 du cloud (testé). Sans le PC allumé, la tâche
+  cloud peut seulement repartir du GLB v5 (`livraison_v5/`, importable par `bpy.ops.import_scene.gltf`) et des références, ou
+  attendre que Juan David rallume le PC et dépose les `.blend` (les copier alors dans `.scratch/` du cloud via l'app desktop).
+  Prochaine session avec le PC : stager les deux `.blend`, ou les compresser (`File > Save` avec compression) pour passer < 100 Mo.
+- GLB et textures de la v5 : `tools/blender/fantassin_refonte/livraison_v5/`. Scripts : `tools/blender/fantassin_refonte/v3…v6b/`
+  (`fv4base.py`, `peinture4base.py`, `v4_*`, `v5_60_tete.py`, `v6_*`, `v6b_*`). Test Godot : `godot_valid.gd` (voir ci-dessus).
+- Cloud : utiliser `import bpy` en Python (pas le MCP Blender), en mode sans interface. **Réserves à vérifier en premier** :
+  (a) `bpy.ops.sculpt.brush_stroke` a besoin d'un contexte de vue 3D : si ça échoue sans interface, passer par les shape keys
+  par zones ou le déplacement par carte de hauteur (déjà utilisé en v4) ; (b) Cycles : tester la cuisson sur CPU
+  (`scene.cycles.device='CPU'`, peu d'échantillons) ; (c) pas de réseau hors GitHub/npm/PyPI : tables Poly Haven / ambientCG
+  déjà utilisées sont à re-télécharger depuis le PC plus tard si besoin (listes et licences dans `livraison_v5/` /
+  `CREDITS-fantassin-v4.md` et `…v5.md`) ; (d) les `.blend` ont été faits avec Blender 4.5.16, ouverts ici en 5.3 : réenregistrer
+  sous un nouveau nom, ne pas écraser ; (e) rendus : `bpy` rend en CPU, prévoir des résolutions modestes ; (f) enregistrer
+  souvent et ne pas commiter de `.blend` (trop gros) ; commiter scripts, textures et planches sur une branche `claude/<date>-fantassin-3d`.
+- Les images de référence sont dans le dépôt (`design/art/concepts/fantassin_refs_2026-11-25/`) : les ouvrir avec Read pour
+  comparer. Livrer les planches de comparaison dans `production/qa/evidence/fantassin-3d-<date>/` et les envoyer à Juan David.
+- Quand la tâche quotidienne n'a plus de limite d'usage à sa disposition : s'arrêter après la tête v7 (étape 1) et laisser un
+  compte rendu dans `production/daily-reports/<date>.md` ; ne rien installer dans le jeu.
+
+## Prochaine étape (dans l'ordre)
+1. **Tête v7 seule**, puis arrêt et planche : références en haut (face, profil gauche consumé, profil droit sain), modèle dessous
+   aux mêmes angles ; trois caméras orthographiques calées sur ces images, écarts de repères mesurés (cible < 3 % de la
+   hauteur de tête sur les trois vues) ; bouche petite et fine, nez droit à arête nette, menton ferme, regard dur ;
+   peau avec pores et cicatrice ; moitié consumée à écailles déchiquetées avec fissures aux positions des références ;
+   cheveux en mèches lenticulaires courbes en S (courbes natives Blender, 4 couches, ≤ 3 500 tris). Partir de
+   `fantassin-v6b\06b_modele.blend` et des scripts `tools/blender/fantassin_refonte/v6b/` (`chaine_forme()` puis
+   `chaine_peinture()`, ~150 s par minuteur). Vérifier la planche soi-même avant de la montrer à Juan David.
+2. Si la tête est validée par lui : reprendre le corps depuis la v5 avec la planche d'objets (torse à plaques rivetées,
+   jupe de plaques, trous dans la cape, bandages de jambes, bracelets rivetés, lames et épée plus larges), IoU 0,88+,
+   cape accroupie et sangles ; cuisson normale/occlusion/courbure ; contrôles chiffrés ; test Godot ; planche finale.
+3. Validation par Juan David sur rendus, puis seulement : animations, intégration (`assets/models/characters/chr_fantassin_anim.glb`,
+   nœud `Cheveux` et os `epauliere` nouveaux), captures depuis la caméra de jeu, suite GdUnit4, PR.
+4. Si le sculpt par script plafonne encore sur la tête : le dire à Juan David avec les rendus (ne pas insister à l'aveugle) ;
+   ne PAS lui demander de sculpter.
