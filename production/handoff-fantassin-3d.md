@@ -421,3 +421,59 @@ dos), `…-superposition.jpg` (référence, mélange 50 %, argile, pour les 3 vu
 - **Suite proposée** : cheveux en volumes (rubans épais à 5 sommets en travers ou touffes fermées, ≈ 5 000 à 6 000 tris : dépassement du
   budget à valider par Juan David) ou cartes alpha cuites depuis un groom ; ouvrir la paupière saine ; oreilles ; carte normale ; raccord
   au corps v5 et rig.
+
+## Tête v14 — séance PC du 2026-11-26 (nuit) : cheveux en grosses mèches épaisses, cou soudé au buste v5, livrée pour avis, PAS validée
+Motif : Juan David **valide le visage v13** (forme, texture, moitié consumée : ne plus y toucher) ; les cheveux sont « encore à travailler »
+(rubans plats) ; puis « il y a un problème avec le cou », précisé : « le cou n'est pas bien relié au reste du buste ». Budget cheveux porté
+à 6 000 triangles (tête + cheveux < 12 000).
+Planches : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v14-cheveux.jpg` (référence cheveux en haut ; six vues ; en bas tête
+chauve de référence et assemblage sur le buste), `…-cheveux-six-vues.jpg` (six vues en grand), `…-cou-buste.jpg` (assemblage tête + corps v5
+en argile puis rendu : face, 3/4, profil sain, profil consumé, dos).
+- **Fichiers PC** (non commités) : `.scratch\fantassin-v14\14_modele.blend` (copie de `13_modele.blend`, qui reste intact). Objets neufs :
+  `T14` (copie de `T13` coupée à z = 152 cm, 4 495 tris), `Cheveux14` (**5 886 triangles**, 99 mèches), `CORPS5` (objet `Fantassin` de
+  `fantassin-v5\05_modele.blend`, lié, jamais modifié), `CORPS14` (copie de `CORPS5` sans son ancienne tête, coupée au même plan, 13 664 tris),
+  `ASSEMBLAGE14` (test : `T14` + `CORPS14` soudés). Yeux et oreilles : objets v13 inchangés (seul le matériau de `OEIL13_R` change).
+  **Tête + cheveux = 4 495 + 416 + 484 + 5 886 = 11 281 triangles.** Textures `tex14\chr_fantassin_v14_*`.
+- **Scripts** : `tools/blender/fantassin_refonte/v14/` = `.scratch\fantassin-v14\s14\`. Chaîne ≈ 17 s : `import v14_chaine as C ; C.tout(sortie)`
+  (`CO.corps(); CO.tete(); CO.souder(); CO.peau_cou(); CO.assembler(); RT.oeil(); CH.texture(); CH.construire(); PL.livraison(sortie)`).
+  Contrôles : `CH.controle()`, `CO.assembler()` (arêtes de bord restantes à l'anneau), `PL.controle`, `PL.cou`. `v14_forme`, `v14_peinture`,
+  `v14_refs`, `v14_rendu`, `v14pc` = copies renommées de la v13 (seuls `lumieres`, `reglages`, `raster`, `pyramide` et `K.*` servent).
+  - `v14_cheveux` (réécrit) : une mèche = **tube fermé épais** (section à 5 sommets : deux bords, deux sommets de dessus bombé, dessous ;
+    épaisseur ≈ 30 % de la largeur ; 7 à 9 anneaux ; racine enfouie de 0,45 cm, pointe effilée). Le chemin part du cuir chevelu, **marche sur
+    le crâne** en suivant un champ de direction (radial depuis un épi côté consumé `EPI = (3,2 ; −1,0)`, tourné de 10 à 85° selon la
+    distance : tourbillon ; plus gravité), ondule, se décolle, puis **vole librement en crochet** vers l'extérieur et le haut (`crochet`).
+    Étages `N1`-`N2` (nuque en pointe), `B1`-`B5` (tour), couronne `C1`-`C2`, 3 mèches par-dessus l'épi (plus de trou), 6 mèches de lisière
+    du front côté sain, frange et pattes dessinées à la main (`HEROS`), 9 mèches libres fines. Les mèches proches du visage sont déviées
+    vers le bas et l'arrière (`biais`), celles au-dessus de l'oreille vers l'arrière ; `Tete.oreille` écarte les chemins des oreilles ;
+    aucun sommet dans la tête (projection finale).
+  - Texture cheveux 512 : brun chaud (moyenne sRGB 0,168 / 0,099 / 0,087), racine sombre → pointe plus claire, rainures longitudinales
+    **peintes**, bords de mèche assombris ; rugosité 0,62, spéculaire 0,08, opaque, émission nulle, B / R max 0,55 (aucun bleu).
+  - `v14_cou` : **raccord cou-buste**. Constat : la peau du corps v5 porte son propre cou et son ancienne tête ; la tête v13 s'arrêtait à
+    z = 148,3 par un bord libre évasé (collerette) qui flottait autour du cou du corps (écart jusqu'à 1,4 cm, deux surfaces superposées).
+    Correction : le corps est coupé à z = 152 (sous la pomme d'Adam, au-dessus des trapèzes ; l'ancienne tête, ses yeux et sa coque de cheveux
+    sont supprimés de la copie), la tête au même plan ; la base du cou de la tête est fondue sur la forme du cou du corps sur 3 cm
+    (déplacement max 0,89 cm, rien au-dessus de la mandibule) ; chaque anneau reçoit les sommets de l'autre : **141 sommets confondus des
+    deux côtés, écart 0,000 cm, périmètre 39,5 cm, 0 arête de bord après soudure** (aucun vide). `modeler` : plis hérités du cou lissés,
+    léger relief des sterno-cléido-mastoïdiens et de la pomme d'Adam. `peau_cou` : sur 2,8 cm au-dessus de l'anneau l'albedo et l'émission
+    de la tête fondent vers les texels du corps (lus au point le plus proche), et la peau saine du cou glisse vers la teinte du corps.
+  - `v14_retouches.oeil` : texture du globe sain éclaircie (moyenne 0,22 → 0,335, émission 0,30) ; forme et paupières intouchées.
+- **Ressemble** : mèches épaisses à volume réel (plus de « papier découpé »), pointes effilées en crochet autour de la silhouette, étages
+  lisibles de dos, nuque qui descend en pointe, frange qui laisse les deux yeux visibles (0 % caché), oreilles qui ne percent plus (couvertes),
+  plus de trou à la couronne ni de bande de cuir chevelu, racines dans le crâne, brun chaud sans bleu ; cou continu avec le buste de face, de
+  profil et de dos (plus de collerette ni de double surface).
+- **Ne ressemble pas (sans complaisance)** : la chevelure reste **plus hirsute et moins fluide** que la référence : mèches assez droites,
+  **S faibles**, mèches voisines qui se croisent au lieu de se ranger en nappes ; **vue de dessus = moulinet de pointes**, pas la spirale
+  lisse et serrée de la référence ; volume du dessus moins haut et moins « coiffé », grande mèche balayée du front absente ; silhouette plus
+  large sur les côtés ; liseré clair sur les arêtes des mèches (ombrage des flancs) ; rainures peintes simples. Cou : un peu long et moins
+  musclé que les vues chauves (les épaules du corps v5 sont basses, non modifiées) ; la moitié consumée du cou s'arrête à l'anneau (le buste
+  v5 n'a pas de zone consumée continue à cet endroit) ; teinte du cou un peu plus orangée côté corps. **Non fait** : frontière sain /
+  consumé près du nez (essai abandonné : pastilles de peau dans les ombres du consumé ; l'albedo du visage reste celui de la v13) ; de très
+  près, l'albedo v13 garde des éclats de projection autour des paupières.
+- **Pièges nouveaux** : une carte normale tangente sur des tubes sans tangentes propres facette les mèches (retirée : rainures peintes) ;
+  `Image.pixels` d'une image 8 bits sRGB rend déjà les valeurs du fichier (ne pas reconvertir) ; un test « arêtes de bord près de l'anneau »
+  trop large compte les narines et les orbites ; lisser le cou déplace l'anneau hors du plan de coupe (le recaler avant de souder) ;
+  une frange dont le dernier point de passage descend sous l'élévation 20° cache l'œil sain ; les mèches du tour proches du visage
+  retombent sur la joue sans le biais vers l'arrière.
+- **Suite proposée** : cheveux : regrouper les mèches en nappes peignées (3 ou 4 mèches parallèles par nappe, même phase d'ondulation),
+  spirale du dessus dessinée à la main comme la frange, ou sculpt haut-poly cuit ; cou : épaissir trapèzes / remonter les épaules sur le
+  corps (décision de Juan David), prolonger la zone consumée sur le buste ; poids de peau de `T14` à transférer depuis le corps, puis rig.
