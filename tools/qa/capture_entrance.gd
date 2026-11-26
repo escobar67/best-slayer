@@ -126,6 +126,14 @@ func _run() -> void:
 		"death":
 			_player.call("_die")
 		"revive", "respawn":
+			# Mort non signalée au serveur de partie : sinon sa réapparition automatique, 3 s après la mort, écrase la
+			# relève en cours de capture (vu le 2026-11-26 sur Demain-9)
+			for c: Dictionary in _player.get_signal_connection_list("died"):
+				var cb: Callable = c["callable"]
+				var target: Object = cb.get_object()
+				if target != null and target.get_script() != null \
+						and str((target.get_script() as Script).resource_path).ends_with("match_server.gd"):
+					_player.disconnect("died", cb)
 			_player.call("_die")
 			ent.call("seek", 99.0)
 			await _wait(160)   # la caméra de mort a fini sa grue (2,6 s), avant la réapparition automatique du serveur (3 s)
