@@ -368,6 +368,27 @@ func shake(amount: float, source: Node = null) -> void:
 		hero.call("add_shake", amount)
 
 
+## Secousse d'un gros impact ennemi PROCHE (2026-11-26, caméra « point 5 ») : `kind` = clé de
+## feedback.json > shake_near ({trauma, radius_m}) ; le trauma baisse avec la distance au héros local et s'annule au
+## rayon. Un coup qui touche le héros secoue déjà par `hurt` : ceci donne du poids aux coups qui le frôlent.
+##   Feedback.shake_near("tank_slam", global_position)
+func shake_near(kind: String, at: Vector3) -> void:
+	var hero := local_hero()
+	var c: Dictionary = (cfg.get("shake_near", {}) as Dictionary).get(kind, {})
+	if hero == null or c.is_empty():
+		return
+	shake(near_trauma(float(c.get("trauma", 0.0)), float(c.get("radius_m", 8.0)), hero.global_position.distance_to(at)))
+
+
+## F2 bis — trauma d'un impact à `distance` m : `trauma × (1 − d / rayon)²`, 0 au-delà du rayon.
+##   near_trauma(0.4, 10.0, 5.0)  # → 0.1
+static func near_trauma(trauma: float, radius: float, distance: float) -> float:
+	if radius <= 0.0 or distance >= radius:
+		return 0.0
+	var k := 1.0 - distance / radius
+	return trauma * k * k
+
+
 ## Héros contrôlé sur cette machine (le premier du groupe « player » en solo). `is_local` est une propriété du héros
 ## (player.gd), pas une méthode : l'ancien test `has_method("is_local")` renvoyait toujours le premier héros.
 func local_hero() -> Node3D:

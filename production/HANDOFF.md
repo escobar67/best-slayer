@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-26 (Claude, conversation avec Juan David, branche `claude/2026-11-26-ennemis-pesants`, partie de
+  `claude/2026-11-26-telegraphes-impacts`) : **attaques ennemies pesantes** (anticipation, arrêt de frame,
+  récupération : `src/gameplay/enemies/attack_weight_model.gd`, `enemy_animator.gd > _apply_weight`,
+  `feedback.json > enemy_weight`) et **secousse des gros impacts ennemis proches** (`Feedback.shake_near`,
+  `shake_near`, Tank et Pétard). Ennemis seulement (choix de Juan David). `data_version` 67. GDD R-W1 à R-W4. Planche
+  `production/qa/evidence/ennemi-pesant-faucheur-avant-apres-2026-11-26.jpg` (`tools/qa/capture_ennemi_pesant.gd`).
+  Suite : point 6 (finir la Fonderie et le Radôme d'après la bible d'art).
 - 2026-11-26 (Claude, conversation avec Juan David, branche `claude/2026-11-26-telegraphes-impacts`) : **télégraphes
   ennemis lisibles + impact commun sur coup touché + son d'impact 2 couches par type d'ennemi.** Hors périmètre :
   attaques et sons du Fantassin, kits de Sévère, Brèche et Demain-9 (aucun de leurs fichiers touché). PR #114.
