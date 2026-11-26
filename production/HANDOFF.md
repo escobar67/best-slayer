@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-26 (Claude, conversation avec Juan David, branche `claude/2026-11-26-radome-blender`) : **Radôme 12, chantier
+  « Blender » séance 1 : textures cuites**. Juan David a jugé le décor v2 « pas fini » face à la planche ; décidé : passer
+  par Blender (modules modélisés + vraies textures), sur Opus, en plusieurs séances. Fait : `tools/blender/radome/
+  textures.py` (bpy 5.3 en module Python, cuisson Cycles CPU, aucun téléchargement) cuit 6 jeux PBR tuilables 1024 px
+  (albédo, normale OpenGL, rugosité) dans `assets/textures/radome/` : béton, asphalte, peinture du dôme, acier rouillé,
+  toundra, roche ; branchés dans les shaders `assets/shaders/radome/` (triplanaire, `use_tex`) et par
+  `RadomeDecor.textured()` / `rusted_steel()`. Capture `production/qa/evidence/radome-decor-planche-avant-apres-2026-11-26.jpg`.
+  Séance 2 commencée le même jour : module « section de soubassement » modélisé (`tools/blender/radome/build_socle.py`,
+  variantes A porte / B grilles, ≈ 1 500 triangles, `assets/models/environment/radome/env_radome_socle_*.glb`) et
+  instancié en anneau par `RadomeDecor._build_socle_modules` (MultiMesh par matériau, +26 appels de dessin).
+  **Suite, dans cet ordre** : 2) annexes modélisées (escaliers, climatiseurs, mât, parabole) ;
+  3) rochers sculptés + touffes d'herbe et neige au pied du muret ; 4) fond de montagnes en maillage dense (relief
+  d'érosion) ; 5) intérieur de la brèche (étages, échafaudages) ; 6) comparaison à la planche à chaque étape.
 - 2026-11-26 (Claude, conversation avec Juan David, branche `claude/2026-11-26-radome-decor`) : **décor détaillé du
   Radôme 12** d'après la planche (point 6, choix de Juan David : le Radôme avant la Fonderie). `src/levels/radome/
   radome_decor.gd` (présentation seule, aucune collision, un maillage par matériau) : dôme géodésique (fréquence 5,

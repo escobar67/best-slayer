@@ -47,11 +47,11 @@ func _make_materials() -> void:
 	panel.shader = PANEL_SHADER
 	panel.set_shader_parameter("base_y", 0.0)
 	panel.set_shader_parameter("top_y", float(dome.get("center_y", 8.0)) + float(dome.get("radius", 23.0)))
-	_mats["panel"] = panel
+	_mats["panel"] = textured(panel, "panel", 3.5)
 	var concrete := ShaderMaterial.new()
 	concrete.shader = CONCRETE_SHADER
-	_mats["concrete"] = concrete
-	_mats["steel"] = _std(Color(0.36, 0.22, 0.13), 0.8, 0.35)       # charpente rouillée (planche : orangée)
+	_mats["concrete"] = textured(concrete, "concrete", 3.0)
+	_mats["steel"] = rusted_steel()                                    # charpente rouillée (planche : orangée)
 	_mats["interior"] = _std(Color(0.2, 0.19, 0.18), 0.95, 0.0)      # intérieur du dôme, dans l'ombre
 	_mats["rail"] = _std(Color(0.62, 0.5, 0.18), 0.7, 0.3)           # garde-corps jaune usé (petite surface)
 	var tarp := _std(Color(0.5, 0.47, 0.39), 0.95, 0.0)
@@ -63,13 +63,13 @@ func _make_materials() -> void:
 	_mats["hazard"] = hazard
 	var rock := ShaderMaterial.new()
 	rock.shader = ROCK_SHADER
-	_mats["rock"] = rock
+	_mats["rock"] = textured(rock, "rock", 2.5)
 	var mountain := ShaderMaterial.new()
 	mountain.shader = ROCK_SHADER
 	mountain.set_shader_parameter("snow_line", float(cfg.get("snow_line", 55.0)))
 	mountain.set_shader_parameter("snow_slope", 0.5)
 	mountain.set_shader_parameter("scale", 12.0)
-	_mats["mountain"] = mountain
+	_mats["mountain"] = textured(mountain, "rock", 60.0, 0.6)
 	_mats["barrel"] = _std(Color(0.28, 0.3, 0.26), 0.7, 0.4)
 	var lamp := _std(Color(1.0, 0.92, 0.75), 0.5, 0.0)
 	lamp.emission_enabled = true
@@ -77,6 +77,41 @@ func _make_materials() -> void:
 	lamp.emission_energy_multiplier = 2.2
 	_mats["lamp"] = lamp
 	_mats["dish"] = _std(Color(0.78, 0.78, 0.76), 0.6, 0.2)
+
+
+const TEX_DIR := "res://assets/textures/radome/"
+
+
+## Branche le jeu de textures cuit dans Blender (`tools/blender/radome/textures.py`) sur un matériau du décor :
+## albédo, normale, rugosité, taille de tuile `tile` (m). Sans les fichiers, le rendu procédural d'avant reste.
+##   RadomeDecor.textured(mat, "concrete", 3.0)
+static func textured(mat: ShaderMaterial, tex: String, tile: float, depth := 1.0) -> ShaderMaterial:
+	var base := TEX_DIR + tex
+	if not ResourceLoader.exists(base + "_albedo.png"):
+		return mat
+	mat.set_shader_parameter("use_tex", true)
+	mat.set_shader_parameter("tex_albedo", load(base + "_albedo.png"))
+	mat.set_shader_parameter("tex_normal", load(base + "_normal.png"))
+	mat.set_shader_parameter("tex_rough", load(base + "_rough.png"))
+	mat.set_shader_parameter("tile", tile)
+	mat.set_shader_parameter("normal_depth", depth)
+	return mat
+
+
+## Acier rouillé texturé (triplanaire du monde) pour la charpente et les conduites.
+static func rusted_steel() -> StandardMaterial3D:
+	var m := _std(Color(1, 1, 1), 1.0, 0.3)
+	if ResourceLoader.exists(TEX_DIR + "rust_albedo.png"):
+		m.albedo_texture = load(TEX_DIR + "rust_albedo.png")
+		m.roughness_texture = load(TEX_DIR + "rust_rough.png")
+		m.normal_enabled = true
+		m.normal_texture = load(TEX_DIR + "rust_normal.png")
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = true
+		m.uv1_scale = Vector3.ONE / 1.5
+	else:
+		m.albedo_color = Color(0.36, 0.22, 0.13)
+	return m
 
 
 static func _std(c: Color, rough: float, metal: float) -> StandardMaterial3D:
@@ -350,6 +385,9 @@ func _build_dome_base(center: Vector3, radius: float) -> void:
 	var floor_c := Vector3(center.x, 0.0, center.z)
 	var r0 := ground_r - 1.0
 	var r1 := ground_r + depth
+	if _build_socle_modules(floor_c, r1, h):
+		_build_porch(floor_c, r1, h)
+		return
 	for i in seg:
 		var a0 := TAU * i / seg
 		var a1 := TAU * (i + 1) / seg
@@ -383,6 +421,60 @@ func _build_dome_base(center: Vector3, radius: float) -> void:
 
 
 # --- Porche, annexes, portail -----------------------------------------------------------------------------------
+
+const SOCLE_MODULES := ["res://assets/models/environment/radome/env_radome_socle_a.glb",
+	"res://assets/models/environment/radome/env_radome_socle_b.glb"]
+## Matériau du jeu pour chaque matériau des modules Blender (tools/blender/radome/build_socle.py).
+const MODULE_MATS := {"beton": "concrete", "acier": "steel", "garde_corps": "rail", "sombre": "dark", "lampe": "lamp",
+	"signal": "hazard"}
+const SOCLE_WIDTH := 6.0
+const SOCLE_HEIGHT := 7.0
+
+
+## Anneau de soubassement en modules modélisés dans Blender (séance 2 du chantier, 2026-11-26) : chaque pan est
+## tourné vers l'extérieur, étiré pour fermer l'anneau, variante A (porte) ou B (grilles) par hachage ; le pan du
+## porche (sud) est laissé vide. Un MultiMesh par variante et par matériau. Faux si les GLB manquent (repli en boîtes).
+func _build_socle_modules(floor_c: Vector3, ring_r: float, h: float) -> bool:
+	var variants: Array = []
+	for path: String in SOCLE_MODULES:
+		if not ResourceLoader.exists(path):
+			return false
+		var inst := (load(path) as PackedScene).instantiate()
+		var meshes := {}
+		for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
+			var key := mi.name.trim_prefix("socle_")
+			meshes[key] = {"mesh": mi.mesh, "xf": mi.transform}
+		inst.free()
+		variants.append(meshes)
+	var n := maxi(int(round(TAU * ring_r / SOCLE_WIDTH)), 8)
+	var sx := TAU * ring_r / n / SOCLE_WIDTH
+	var sy := h / SOCLE_HEIGHT
+	var per_variant: Array = [[], []]
+	for i in n:
+		var a := TAU * (i + 0.5) / n
+		if absf(wrapf(rad_to_deg(a) - 90.0, -180.0, 180.0)) < 9.0:
+			continue   # place du porche
+		var d := Vector3(cos(a), 0, sin(a))
+		var basis := Basis(d.cross(Vector3.UP).normalized() * -1.0, Vector3.UP, d).scaled_local(Vector3(sx, sy, 1.0))
+		per_variant[0 if _hash(i * 1.37) < 0.4 else 1].append(Transform3D(basis, floor_c + d * ring_r))
+	for v in variants.size():
+		var xfs: Array = per_variant[v]
+		if xfs.is_empty():
+			continue
+		for key: String in variants[v]:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = variants[v][key]["mesh"]
+			mm.instance_count = xfs.size()
+			for k in xfs.size():
+				mm.set_instance_transform(k, (xfs[k] as Transform3D) * (variants[v][key]["xf"] as Transform3D))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "Socle_%d_%s" % [v, key]
+			mmi.multimesh = mm
+			mmi.material_override = _mats.get(MODULE_MATS.get(key, "concrete"), _mats["concrete"])
+			add_child(mmi)
+	return true
+
 
 ## Porche « 12 » au sud de l'anneau de base, face à la piste : avancée en béton, grande porte grillagée, cadre jaune et
 ## noir, numéro peint, lampe au-dessus de la porte.
@@ -564,7 +656,7 @@ func _build_ground() -> void:
 	tundra.mesh = plane
 	var m := ShaderMaterial.new()
 	m.shader = TUNDRA_SHADER
-	tundra.material_override = m
+	tundra.material_override = textured(m, "tundra", 7.0)
 	tundra.position = Vector3(0, -0.01, 0)
 	add_child(tundra)
 	# Lac au nord-ouest (planche : eau froide entre les montagnes)
