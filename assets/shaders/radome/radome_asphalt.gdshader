@@ -4,15 +4,15 @@
 shader_type spatial;
 #include "res://assets/shaders/radome/radome_noise.gdshaderinc"
 
-uniform vec3 asphalt : source_color = vec3(0.13, 0.135, 0.14);
-uniform vec3 asphalt_b : source_color = vec3(0.17, 0.17, 0.175);
+uniform vec3 asphalt : source_color = vec3(0.2, 0.2, 0.2);
+uniform vec3 asphalt_b : source_color = vec3(0.26, 0.255, 0.25);
 uniform vec3 crack : source_color = vec3(0.07, 0.07, 0.075);
 uniform vec3 line_paint : source_color = vec3(0.62, 0.62, 0.58);
 uniform float line_r = 27.2;
 uniform float line_w = 0.28;
 uniform float inner_r = 25.6;
 uniform float inner_w = 0.08;
-uniform float puddles = 0.3;
+uniform float puddles = 0.7;
 
 varying vec3 wpos;
 
@@ -35,8 +35,9 @@ void fragment() {
 	ring += (1.0 - smoothstep(inner_w * 0.5, inner_w * 0.5 + 0.02, abs(r - inner_r))) * 0.8;
 	col = mix(col, line_paint, clamp(ring, 0.0, 1.0) * wear);
 	// flaques : plus sombres et plus lisses, sans couleur
-	float pud = smoothstep(0.62, 0.7, rd_fbm(p * 0.12 + vec3(11.0))) * puddles;
-	col *= 1.0 - 0.35 * pud;
+	float pud = smoothstep(0.66, 0.7, rd_fbm(p * 0.3 + vec3(11.0))) * puddles;
+	col *= 1.0 - 0.45 * pud;
 	ALBEDO = col;
-	ROUGHNESS = mix(0.92, 0.25, pud);
+	ROUGHNESS = mix(0.9, 0.18, pud);
+	SPECULAR = mix(0.3, 0.45, pud);
 }

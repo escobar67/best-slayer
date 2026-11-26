@@ -52,4 +52,19 @@ func _run() -> void:
 	for i in 4:
 		await process_frame
 	await _shot("3-large")
+	# Cadrage de la « vue en jeu » de la planche : près du bord sud, à hauteur d'homme, face au dôme ; sans interface
+	for layer in root.find_children("*", "CanvasLayer", true, false):
+		(layer as CanvasLayer).visible = false
+	var shot_cam := Camera3D.new()
+	current_scene.add_child(shot_cam)
+	shot_cam.fov = 62.0
+	shot_cam.global_position = Vector3(-9.0, 2.6, 27.0)
+	shot_cam.look_at(Vector3(3.0, 9.0, -40.0), Vector3.UP)
+	shot_cam.make_current()
+	for e in get_nodes_in_group("enemy"):
+		(e as Node3D).visible = false
+	player.visible = false
+	for i in 4:
+		await process_frame
+	await _shot("4-cadrage-planche")
 	quit()

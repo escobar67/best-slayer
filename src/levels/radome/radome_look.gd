@@ -18,10 +18,10 @@ func _ready() -> void:
 	var sun := arena.get_node_or_null("Sun") as DirectionalLight3D
 	if sun != null:
 		# Décor détaillé : soleil plus bas venant de l'ouest (planche : dôme éclairé à gauche, ombres longues)
-		var euler := Vector3(deg_to_rad(-34.0), deg_to_rad(-62.0), 0.0) if detailed else Vector3(deg_to_rad(-50.0), deg_to_rad(30.0), 0.0)
+		var euler := Vector3(deg_to_rad(-32.0), deg_to_rad(-38.0), 0.0) if detailed else Vector3(deg_to_rad(-50.0), deg_to_rad(30.0), 0.0)
 		sun.transform = Transform3D(Basis.from_euler(euler), Vector3(0, 20, 0))
-		sun.light_color = Color(1.0, 0.96, 0.9)
-		sun.light_energy = 1.0
+		sun.light_color = Color(1.0, 0.93, 0.82) if detailed else Color(1.0, 0.96, 0.9)
+		sun.light_energy = 1.45 if detailed else 1.0
 		sun.shadow_enabled = true
 		sun.shadow_opacity = 0.7
 		sun.directional_shadow_max_distance = 90.0
@@ -36,7 +36,17 @@ static func day_environment(detailed := false) -> Environment:
 		sky.sky_material = sm
 	else:
 		sky.sky_material = _procedural_sky()
-	return _environment(sky)
+	var env := _environment(sky)
+	if detailed:
+		env.ambient_light_energy = 0.38
+		env.fog_density = 0.00035
+		env.fog_sky_affect = 0.1
+		env.tonemap_mode = Environment.TONE_MAPPER_AGX
+		env.tonemap_exposure = 1.1
+		env.adjustment_enabled = true
+		env.adjustment_contrast = 1.08
+		env.adjustment_saturation = 0.95
+	return env
 
 
 static func _procedural_sky() -> ProceduralSkyMaterial:
