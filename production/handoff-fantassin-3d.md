@@ -123,3 +123,36 @@ Demande de Juan David (2026-11-25) : la tâche quotidienne tourne dans le cloud.
    nœud `Cheveux` et os `epauliere` nouveaux), captures depuis la caméra de jeu, suite GdUnit4, PR.
 4. Si le sculpt par script plafonne encore sur la tête : le dire à Juan David avec les rendus (ne pas insister à l'aveugle) ;
    ne PAS lui demander de sculpter.
+
+## Tête v7 — séance PC du 2026-11-26 (MCP Blender, Blender 4.5.16) : livrée pour avis, PAS validée
+Planche : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v7-tete.jpg` (références en haut, modèle dessous, puis 3/4 sain,
+3/4 consumé, contre-plongée type splash) ; superposition 50 % sans cheveux : `…/fantassin-v7-tete-superposition.jpg`.
+- **Fichiers PC** : `.scratch\fantassin-v7\07_modele.blend` (171 Mo, non commité) : `T7` (cage 3 909 sommets + Multires 3),
+  `T7_HI` (248 000 faces), `T7_LO` (5 382 tris, 1 îlot UV, couture à l'arrière du crâne), `OEIL7_L/R`, `HAIR7` (courbes natives),
+  `Cheveux7` (184 mèches, 3 300 tris). Textures 2048 : `tex7\chr_fantassin_v7_tete_{albedo,normal,orm,emission}.png`,
+  `chr_fantassin_v7_cheveux.png`. Scripts : `s7\` = `tools/blender/fantassin_refonte/v7/` (chemins Windows dans `v7lib.py` / `v7pc.py`).
+  L'ancien essai `07_tete.blend` (2026-11-25 soir) et le brouillon cloud du matin ne servent plus.
+- **Chaîne** (dans Blender, `sys.path` += `s7`) : `v7_calage` (repères, RBF, profil dense) sur la tête du Human Base Mesh (`CORPS`
+  coupé à z > 1,435, PAS le sculpt v6b) → `v7_30_sculpt` (`passe1`, `crane_compact`, `passe2`, `oreilles_rentrees`) →
+  `v7_40_lo` (`hi`, `lo`, `uv`, `cuire`) → `v7_50_peinture.peindre` → `v7_60_rendu` (`mat_tete`, `yeux`, `lumieres`, `livraison`,
+  `comparaison`) → `v7_70_cheveux.tout`. Chaîne complète ≈ 30 à 40 s : lancer par `K.bg(nom, fn)` (résultat `bg_<nom>.json`).
+- **Écarts de repères (% de la hauteur de tête, moyenne / max)** — base → après calage et sculpt :
+  face 1,16 / 3,14 → 0,27 / 1,06 ; profil droit (sagittal) 3,97 / 8,81 → 1,47 / 3,06 ; profil gauche 4,76 / 9,46 → 1,88 / 3,68 ;
+  silhouette dense des profils 0,81 / 4,87 et 0,90 / 4,07 → 0,58 / 4,33 et 0,75 / 2,69. Hors plan : gonion de profil 12,6 → 5,1.
+  **Cible < 3 % atteinte de face, pas sur les profils** (reste : sous-nez 3,0-3,1, nasion gauche 3,7, zygion 3,1, gonion 5,1).
+  Le calage des profils plafonne vers 3 % : les deux profils sont des vues en perspective qui ne se recoupent pas entre elles.
+- **Méthode de peau (nouvelle)** : les trois références sont projetées sur le bas-poly par les similitudes du calage (test de
+  profondeur, masque cheveux / fond, raccord par orientation), bouchage par diffusion, cuir chevelu peint ; émission = turquoise
+  des références ; relief fin (pores, écailles, fissures) tiré de la peinture et fondu dans la normale cuite. La cicatrice,
+  les rougeurs, les cernes et les fissures viennent donc des images de Juan David, aux positions des références.
+  Couverture directe des références : 27 % de l'îlot (visage) ; 73 % bouché ou peint (crâne, nuque, cou).
+- **Défauts connus (sans complaisance)** : cheveux encore loin (cartes visibles, pas la masse bouclée des références, dessous
+  gris des cartes vu de côté) ; pointe du nez trop relevée de profil ; bouche plus large et plus épaisse que la référence ;
+  raccords de bouchage visibles (taches claires joue saine, bas du cou en aplat) ; œil sain à iris trop clair, œil consumé sans
+  pupille lisible ; mâchoire encore large de face ; oreilles peu détaillées ; reflets de peau trop brillants.
+- **Pièges** : `bpy.ops.sculpt.brush_stroke` appelé DIRECTEMENT dans un appel MCP a fermé la connexion (Blender a survécu) :
+  toujours passer par `K.bg`. `rm` est refusé dans le dossier connecté (`sculpt_log_v7.json` cumule plusieurs essais).
+  `K.img` rend les valeurs du fichier (sRGB), `K.save` écrit tel quel. `bpy.ops.uv.unwrap` de 4.5 ignore parfois la couture
+  s'il reste des faces détachées : `uv()` supprime les petites composantes avant.
+- **Suite si Juan David veut continuer la tête** : cheveux (mèches plus larges en touffes, 2 passes d'ombrage, ou cartes
+  cuites depuis des courbes rendues), nez (dos droit, pointe abaissée), bouche (resserrer les commissures), yeux, raccords.
