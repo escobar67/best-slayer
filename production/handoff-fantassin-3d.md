@@ -551,3 +551,43 @@ ligne 2 : splash + v16 après ; ligne 3 : buste de référence + v16 en argile ;
   repousser les pointes de cheveux hors d'un bord libre (col) sans limite de distance les envoie sous le col.
 - **Suite proposée** : avis de Juan David ; texture des bras (fissures seulement sur le bras droit, taches cyan nettes), tendons en carte normale ;
   recaler `Neck`/`Head` du rig, transférer les poids de `T16` et `Cheveux16`, essai de poses.
+
+## Corps + équipement v17 — séance PC du 2026-11-26 (fin d'après-midi) : livré pour avis, PAS validé
+Motif : Juan David : « prends une anatomie normale d'un être humain et ajoute par-dessus ce que je vais te donner à modeler. Tu as fait
+simplement un COLLAGE par-dessus. Je veux que tout soit bien modelé ET texturé » ; « la couleur des cheveux à revoir simplement ».
+Nouvelle référence : `design/art/concepts/fantassin_refs_2026-11-26/planche_equipement.png` (toutes les pièces à plat).
+Planches : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v17-corps-entier.jpg` (splash + face / 3-4 / profil / dos, planche
+d'équipement dessous), `…-equipement.jpg` (une ligne par groupe : pièce de référence puis trois vues), `…-anatomie.jpg` (nu, rendu + argile),
+`…-cheveux.jpg`, `…-pose-test.jpg` (pose extrême, skinning).
+- **Fichiers PC** (non commités) : `.scratch\fantassin-v17\17_modele.blend` (copie de `16_modele.blend`, intact). Collection `V17` : `HBM17`
+  (anatomie, multirésolution 3), `CORPS17` / `NU17_TETE` (contrôles), pièces `E17_*` (≈ 150 objets, matières procédurales `M17_*`) ;
+  collection `V17_FINAL` : `Fantassin` (peau visible + tête T16 soudée), `Equipement`, `Vetements`, `Cape`, `Epauliere`, `PEAU17`, `POIDS17`
+  (source des poids), `Fantassin_Rig17` ; `Cheveux17`. Atlas `tex17\chr_fantassin_v17_{peau,cuir,drap}_{albedo,normal,orm,emission}.png`
+  (+ ao, rough, metal intermédiaires), cheveux `tex17\chr_fantassin_v17_cheveux.png`. GLB test : `glb\chr_fantassin_v17_test.glb` (hors `assets/`).
+- **Scripts** : `tools/blender/fantassin_refonte/v17/` = `.scratch\fantassin-v17\s17\`. `import v17_chaine as V` (docstring = ordre) :
+  `v17_anatomie` (HBM -> héroïque par champ de déplacement : épaules +2,6 cm, deltoïdes, biceps, avant-bras, pectoraux, trapèzes, cuisses,
+  mollets ; × 1,028 ; tête HBM coupée, bord du cou posé sur l'anneau T16 par abscisse curviligne ; `souder` = fermeture éclair 62 -> 138
+  sommets, 0 bord ; `peau_cachee` retire la peau couverte), `v17_geo` (coque, nappes autour d'un axe, rubans, boucles, rivets, `sortir`),
+  `v17_pieces` (une fonction par pièce), `v17_matieres` (cuir à écailles, toile, drap de cape, doublure, pierre, laiton, bandage, semelle,
+  peau avec fissures du bras droit), `v17_cuisson` (regroupement, UV, cuisson Cycles étape par étape, ORM), `v17_rig` (rig v5 recalé,
+  chaleur des os, transferts), `v17_export`, `v17_planche`, `v17_godot_test.gd`.
+- **Mesures** : corps habillé hors tête **23 535 tris** (peau 6 650 + équipement 11 389 + vêtements 2 748 + cape 2 176 + épaulière 572) ;
+  tête T16 4 286 (+ yeux / oreilles 900) ; cheveux 5 886. Poids : 4 influences max, 0 sommet sans poids, sommes = 1 ; cape : os `cape_*`
+  + colonne / hanche gauche ; épaulière 100 % `epauliere`. Pénétrations peau : 0 (équipement, vêtements, épaulière), 3 points de cape à
+  l'aisselle gauche. UV : 0 % de recouvrement. GLB : `GLTFDocument` Godot 4.7.2 headless err = 0, 70 os, 5 os cape + épaulière, nœuds
+  `Fantassin_Rig` > Skeleton3D > `Fantassin`, `Equipement`, `Vetements`, `Cape`, `Epauliere`, `Cheveux` sous `mixamorig_Head`.
+- **Ressemble** : anatomie (pectoraux, abdominaux, deltoïdes, avant-bras, mollets, mains, pieds du HBM) ; tout l'équipement est en VRAIES
+  pièces posées sur la peau (aucune peau texturée en trompe-l'œil) : gilet, plaques rivetées, bandoulières croisées + boucle, ceinture
+  large + boucle, sangle verticale + embout, bracelet clouté + sangles, bandages, brassard, genouillères, bottes hautes à revers + boucles ;
+  fissures turquoise sur tout le bras droit seulement ; cheveux brun foncé sans roux ni bleu (sRGB moyen 0,11 / 0,08 / 0,06).
+- **Ne ressemble pas (sans complaisance)** : **cape** = nappe raide qui pend derrière le bras, sans le drapé sur l'épaule, bords trop peu
+  déchiquetés, trous carrés ; **épaulière** trop petite, dalles trop régulières et trop claires, la grande fissure n'est pas reprise ;
+  **jupe** : lanières de drap courtes, pas la cascade de pointes turquoise ; **bottes** : semelle crantée peu visible, pas de bout carré
+  massif ; **plastron** : plaques peu lisibles (faible relief), pas la pointe en V ; **pantalon** : pas de plis amples ni de poche visible
+  (cachée sous la jupe) ; écailles du cuir trop régulières ; ombres de plis de la cape cuites dans l'albédo un peu marquées.
+- **Pièges nouveaux** : un objet masqué (`hide_viewport`) n'entre pas en édition : `smart_project` multi-objets laisse ses UV en plein
+  carré (recouvrement 100 %) ; le minuteur `K.bg` n'a pas de sélection valide pour `bpy.ops.object.bake` (cuire en appels MCP directs,
+  une à trois étapes par appel) ; la cuisson AO prend la distance du monde (10 m) : la fixer à 6 cm ; le test « dans le corps » par
+  parité doit éviter les rayons vers le haut (peau ouverte au cou) ; recréer le rig déparente cheveux / yeux / oreilles.
+- **Étape 2** : épée et lames dorsales (non commencées), puis cape (drapé sur l'épaule, bords en pointes, os de cape pilotés), épaulière
+  plus grosse et fissurée, jupe en cascade, bottes à grosse semelle ; avis de Juan David avant tout.
