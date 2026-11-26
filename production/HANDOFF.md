@@ -1637,6 +1637,7 @@
      les mains, la cape (« un amas de texture ») et le raccord tête/cou avec la méthode de `production/lecons.md`, puis
      l'installer (`weapon.scale` à remettre à 1). Chantier de Claude : la tâche de nuit n'y touche pas.
      **2026-11-26 — visage v9** (branche `claude/2026-11-26-fantassin-visage-v9`, non fusionnée, rien dans le jeu) : tête du Human Base Mesh recalée + illustration validée projetée de face ; planche `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v9-visage.jpg`, détail dans `production/handoff-fantassin-3d.md` § Visage v9. En attente de l'avis de Juan David.
+     **2026-11-26 — visage et cheveux v10** (branche `claude/2026-11-26-fantassin-visage-cheveux-v10`, non fusionnée, rien dans le jeu) : mâchoire carrée, dessous du menton, oreilles refaites, arcades adoucies, peau rapprochée du dessin, 45 mèches dessinées à la main (tête 5 479 tris, cheveux 3 197) ; planche `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v10-tete.jpg`, détail dans `production/handoff-fantassin-3d.md` § Visage et cheveux v10. Cheveux de profil et de dos encore faibles. En attente de l'avis de Juan David.
   3. **Boss** (PR #44) et **rangement des skills** (PR #43) : fusionnés dans `main` le 2026-11-20 (PR #46, suite complète
      verte : 1 344 cas). `bs-avance` du dépôt = version du compte (mémoire `production/lecons.md`, audits `production/audits/`).
   4. **Tâche de nuit** : réflexion multijoueur (technique, équilibrage, augments, PVE puis PVP), sans code réseau ; hors de

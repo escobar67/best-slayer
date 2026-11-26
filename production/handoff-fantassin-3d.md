@@ -237,3 +237,45 @@ Planches : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v9-visage.j
   rate le cœur blanc de l'œil consumé (seuil sur la luminance pour le globe) ; un pavage en miroir du dessin sur le côté donne des croix.
 - **Suite si Juan David valide le visage** : cheveux (30 à 40 mèches dessinées à la main sur ce crâne), oreilles, carte normale cuite
   depuis un sculpt fin de `H9`, puis raccord au corps v5 et rig.
+
+## Visage et cheveux v10 — séance PC du 2026-11-26 (midi) : corrections du visage v9 + cheveux en mèches dessinées, livrée pour avis, PAS validée
+Motif : Juan David trouve la v9 « déjà beaucoup mieux » et garde la moitié consumée telle quelle (non modifiée ici : même projection, même
+frontière, mêmes fissures). Demandes : mâchoire, dessous du menton, oreilles, yeux et arcades, visage plus humain, teinte de peau, puis cheveux.
+Planches : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v10-tete.jpg` (illustration en haut ; face, 3/4 sain, profil sain, profil
+consumé avec cheveux ; dernière rangée : les mêmes sans cheveux), `…-cote-a-cote.jpg` (illustration / rendu de face), `…-autres-vues.jpg`
+(dos, 3/4 consumé, contre-plongée).
+- **Fichiers PC** (non commités) : `.scratch\fantassin-v10\10_modele.blend` (copie de `09_modele.blend`) : `H9` (cage déformée), `H9_LO`
+  (4 579 tris), `OEIL9_R/L` (208 chacun), `OREILLE10_R/L` (242 chacune) : **tête 5 479 triangles** ; `Cheveux10` : **3 197 triangles**
+  (45 mèches + calotte de 162). Textures `tex10\chr_fantassin_v10_*` (tête 2048, oreilles 512 × 256, cheveux 1024 × 512, yeux 256).
+- **Scripts** : `tools/blender/fantassin_refonte/v10/` = `.scratch\fantassin-v10\s10\` (+ `reperes9.json` dans `fantassin-v10\`). Chaîne ≈ 20 s,
+  par `K.bg` : `V.former(); L.tout(); PE.peindre(2048); RE.mat_tete(); RE.mat_yeux(); RE.mat_oreilles(); RE.lumieres(); CH.construire();
+  CH.texture(); CH.materiau(); RE.planche_finale(sortie)`. `v10pc`, `v10_forme` = copies de la v9 (chemins v10).
+  - `v10_visage` : `plans` (arcade 0,45 → 0,06 cm, glabelle 0,30 → 0,08, globe et paupières reculés de 0,22, cerne 0,05, joue creuse
+    SUPPRIMÉE et remplacée par une joue pleine, philtrum avec crêtes, boule du menton) ; `machoire` : bord de mandibule posé sur une ligne
+    droite gonion → menton (`BY/BX/BZ`, largeurs de la silhouette du dessin), joue = surface réglée entre la pommette et ce bord (ni creux
+    ni gonflement), dessous qui rentre sous le bord, léger sillon derrière l'angle. L'ombre peinte de la joue n'est PAS sculptée.
+  - `v10_oreilles` : pavillon du Human Base Mesh aplati en membrane dans `v10_lo` (pas de trou) ; oreille = relief dessiné en polaire
+    autour de la conque (contour `BORD` à la main ; anneaux conque, anthélix / tragus, gouttière, crête de l'hélix, bord, jupe ; lobe,
+    antitragus, échancrure) ; texture peinte avec la même fonction de hauteur (creux sombres, crêtes claires), nette par construction.
+  - `v10_peinture` : même projection qu'en v9 ; ajouts côté sain seulement : tranche basse du menton sortie de la projection (c'était
+    l'îlot sombre), dessous du menton et de la mâchoire en ombre douce continue, frontière simple sous le menton, gain 0,90 et teinte
+    chaude (`REGL`), matière peinte légère (3 bruits doux, rougeur pommettes / nez, ombre de barbe, front un peu plus jaune ; pas de pores).
+  - `v10_cheveux` : table `MECHES` écrite à la main (points de passage en cm, largeur, variante) ; chaque mèche est un volume à 5 arêtes
+    (bande bombée + dessous), effilée, dernier point relevé en crochet ; calotte sombre dessous ; `balayer` couche les mèches des côtés
+    vers l'arrière ; texture 4 variantes + dessous (rubans, racine sombre, liseré bleu des bords et des pointes, alpha doux aux deux bouts).
+    `CH.controle()` : œil sain caché 0 %, oreilles cachées 0 %.
+- **Mesures** : teinte de la peau saine rendue / dessin (sRGB) : joue 0,52 / 0,50, pommette 0,54 / 0,51, cou 0,48 / 0,48, menton 0,55 / 0,58.
+  Silhouette de face (`F.mesurer`, % de 19,5 cm) : gonion 2,7, bas de mâchoire 2,5 (relevé au premier passage de `machoire`, non refait après les derniers réglages), zygion 1,8.
+- **Ressemble** : mâchoire carrée à bord droit et angle net sous l'oreille, joue plane ; dessous du menton propre et continu ; arcades
+  douces, regard dur mais posé ; oreilles lisibles et plaquées ; peau chaude mate proche du dessin ; cheveux brun foncé en mèches larges
+  effilées à liseré bleu, raie, frange en travers du front qui laisse l'œil sain visible, oreilles dégagées, nuque courte.
+- **Ne ressemble pas (sans complaisance)** : **cheveux de profil et de dos** = lames rigides posées en éventail (lecture « casque » ou
+  tresses), pas les grandes vagues en S du dessin ; volume au sommet plus plat que le dessin, pas de grands crochets en périphérie (les
+  pointes sont courtes) ; rubans de la texture peu visibles ; oreilles un peu pointues en haut, anthélix simplifié (pas de branche en Y) ;
+  œil sain toujours peint par script (moins fin que le dessin) ; petite marche de teinte au bas du menton côté sain de face ; pointillés
+  sombres à la frontière sain / consumé derrière le cou (hérités de la v9) ; toujours pas de carte normale.
+- **Pièges nouveaux** : supprimer le pavillon et reboucher (`holes_fill`) laisse des coutures : l'aplatir en membrane (moyenne des voisins,
+  bord fixe) ; des mèches fines posées point par point donnent des tentacules : il faut une calotte et des mèches larges couchées dessus ;
+  une section en losange donne une arête centrale dure : section à deux épaules ; effiler trop tôt donne des aiguilles.
+- **Suite proposée** : refaire les cheveux de côté et de dos en 3 ou 4 grandes nappes sculptées (pas des mèches isolées) avec quelques
+  mèches libres par-dessus, crochets plus longs en périphérie ; carte normale cuite ; œil sain ; puis raccord au corps v5 et rig.
