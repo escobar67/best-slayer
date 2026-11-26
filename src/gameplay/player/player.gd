@@ -133,6 +133,11 @@ var _dead := false
 ## Vrai si la dernière réapparition est une relève par un allié (lu par HeroEntrance).
 var last_respawn_revived := false
 var _entrance: Node
+## Caméra cinématique des séquences (héros local seulement, 2026-11-25, `src/gameplay/camera/sequence_camera.gd`).
+var _seq_cam: Node
+## Verrou des commandes de l'arrivée (ticks restants, `begin_entrance`). Ne se décompte pas tant que l'arrivée attend
+## derrière l'écran de chargement ; la caméra de séquence rend l'image PILE quand il tombe à 0.
+var _entrance_lock_ticks := 0
 var _hurt_ticks := 0
 var _stagger_ticks := 0
 var _dash_ticks_left := 0
@@ -208,6 +213,7 @@ const SwordArc := preload("res://src/vfx/sword_arc.gd")
 const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
 const SevereFx := preload("res://src/vfx/severe_fx.gd")
 const CastCamera := preload("res://src/gameplay/player/cast_camera.gd")
+const SequenceCamera := preload("res://src/gameplay/camera/sequence_camera.gd")
 const ScreenPunch := preload("res://src/vfx/screen_punch.gd")
 const BrecheFx := preload("res://src/vfx/breche_fx.gd")
 const DemainFx := preload("res://src/vfx/demain_fx.gd")
@@ -349,6 +355,10 @@ func _ready() -> void:
 	if hero_id == "demain_9":
 		Combat.events().hit_landed.connect(_on_runner_hit)
 	if is_local:
+		# Plans de caméra des arrivées, morts et relèves : seulement pour CE joueur (un allié n'en déclenche aucun ici)
+		_seq_cam = SequenceCamera.new()
+		add_child(_seq_cam)
+		_seq_cam.call("setup", self, camera, body, _entrance)
 		_local_input = LocalInputScript.new()
 		_local_input.name = "LocalInput"
 		_local_input.hero = self
@@ -661,6 +671,7 @@ func _step(delta: float) -> void:
 	stat_block.tick()
 	if _roster_kit:
 		_roster_kit.tick(delta)
+	_tick_entrance_lock(frame)
 	_dash_cd_ticks = maxi(_dash_cd_ticks - 1, 0)
 	_hurt_ticks = maxi(_hurt_ticks - 1, 0)
 	_stagger_ticks = maxi(_stagger_ticks - 1, 0)
@@ -1826,6 +1837,7 @@ func _release_cast_camera() -> void:
 
 
 func _die() -> void:
+	_entrance_lock_ticks = 0
 	_cast_cam.cancel()
 	if _screen_punch != null:
 		_screen_punch.call("stop")
@@ -2992,7 +3004,34 @@ func begin_entrance() -> void:
 		return
 	var ticks := _sec_to_ticks(float((block as Dictionary).get("lock_s", 0.0)))
 	_stagger_ticks = maxi(_stagger_ticks, ticks)
+	_entrance_lock_ticks = ticks
 	_entrance.call("play", "arrival")
+
+
+## Ticks restants du verrou de commandes de l'arrivée (0 = contrôle rendu). Lu par la caméra de séquence.
+func entrance_lock_ticks() -> int:
+	return _entrance_lock_ticks
+
+
+## Un tick du verrou de l'arrivée : retenu (verrou et immobilité prolongés) tant que l'arrivée attend derrière l'écran
+## de chargement ; sinon décompté au même rythme que `_stagger_ticks`. Le joueur local peut passer l'arrivée (attaque
+## ou dash, après `feedback.json > sequence_camera > skip > min_s` s de séquence visible) : le verrou tombe à
+## `skip > blend_s` s, la séquence du héros file vers sa pose finale et la caméra raccorde dans ce temps.
+func _tick_entrance_lock(frame: RefCounted) -> void:
+	if _entrance_lock_ticks <= 0:
+		return
+	if _entrance != null and bool(_entrance.call("is_waiting")):
+		_stagger_ticks = maxi(_stagger_ticks, _entrance_lock_ticks + 1)   # + 1 : décompté juste après
+		return
+	var skip: Dictionary = GameData.get_domain("feedback").get("sequence_camera", {}).get("skip", {})
+	var shown := float(_entrance.call("time")) if _entrance != null and str(_entrance.call("current_phase")) == "arrival" else 0.0
+	var short := _sec_to_ticks(float(skip.get("blend_s", 0.3)))
+	if _local_input != null and frame != null and (frame.has(InputFrame.ATTACK) or frame.has(InputFrame.DASH)) \
+			and shown >= float(skip.get("min_s", 0.5)) and _entrance_lock_ticks > short + 1 and bool(skip.get("enabled", true)):
+		_entrance_lock_ticks = short + 1
+		_stagger_ticks = _entrance_lock_ticks
+		_entrance.call("hurry", float(short) / float(Engine.physics_ticks_per_second))
+	_entrance_lock_ticks -= 1
 
 
 # --- Réapparition (solo) ------------------------------------------------------------------
@@ -3011,6 +3050,7 @@ func respawn(at: Vector3, invulnerability: float, health_ratio := 1.0) -> void:
 	_dash_cooldown_left = 0.0
 	_skill_cooldown_left = 0.0
 	_stagger_ticks = 0
+	_entrance_lock_ticks = 0
 	_hurt_ticks = _sec_to_ticks(invulnerability)
 	body.visible = true
 	health_changed.emit(health, max_health)

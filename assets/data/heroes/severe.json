@@ -353,6 +353,22 @@
 				{"at": 0.05, "kind": "rise"},
 				{"at": 0.4, "kind": "embers"}
 			]
+		},
+		"camera": {
+			"_doc": "Plans de caméra des séquences (feedback.json > sequence_camera > _doc). Arrivée : grande grue qui descend lentement avec elle, de face, dans la braise qui monte ; la caméra tourne autour d'elle vers son dos pendant qu'elle se pose, puis raccord.",
+			"arrival": {
+				"frame": "hero",
+				"return_s": 0.6,
+				"keys": [
+					{"t": 0.0, "yaw": 196.0, "elev": 14.0, "dist": 8.0, "aim_up": 1.3, "aim_side": 0.0, "follow": 0.8, "fov": 50.0},
+					{"t": 1.0, "yaw": 214.0, "elev": 6.0, "dist": 6.6, "fov": 54.0, "ease": "inout"},
+					{"t": 2.15, "yaw": 300.0, "elev": -2.0, "dist": 4.6, "aim_up": 1.3, "fov": 60.0, "ease": "inout"},
+					{"t": 2.7, "yaw": 345.0, "elev": 9.0, "dist": 4.0, "aim_up": 1.6, "aim_side": 1.0, "follow": 1.0, "fov": 74.0, "ease": "inout"}
+				],
+				"shake": [
+					{"t": 2.2, "amount": 0.35, "decay_s": 0.2}
+				]
+			}
 		}
 	}
 }

@@ -69,6 +69,8 @@ const VIDEO_DEFAULTS := {
 const AUDIO_DEFAULTS := {"master": 1.0, "music": 0.7, "sfx": 1.0, "ui": 0.8}
 const GAMEPLAY_DEFAULTS := {"mouse_sensitivity": 0.0025, "gamepad_sensitivity": 2.6, "invert_y": false, "screen_shake": 1.0,
 	"hitstop": true, "photosensitive": false, "number_size": 1.0,
+	# Plans de caméra des arrivées, morts et relèves (2026-11-25, porte G3) : "full", "reduced" ou "off"
+	"cinematic_camera": "full",
 	# HUD de combat (story hud-007) : bornes 0,75 – 1,25 et 0,5 – 1,0 dans assets/data/hud.json
 	"hud_scale": 1.0, "hud_opacity": 1.0,
 	# Échelle de toute l'interface (ADR-0014) sur la base 1920×1080 : bornes ui_scale_min / ui_scale_max de hud.json

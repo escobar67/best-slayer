@@ -293,6 +293,23 @@
 			"fx": [
 				{"at": 0.05, "kind": "rise"}
 			]
+		},
+		"camera": {
+			"_doc": "Plans de caméra des séquences (feedback.json > sequence_camera > _doc). Arrivée : plan bas de face vers le ciel, la caméra suit la chute en descendant, poussée et secousse à l'impact, puis orbite de face vers le dos pendant qu'il se relève ; raccord à la fin du verrou.",
+			"arrival": {
+				"frame": "hero",
+				"return_s": 0.6,
+				"keys": [
+					{"t": 0.0, "yaw": 160.0, "elev": -30.0, "dist": 5.0, "aim_up": 1.2, "aim_side": 0.0, "follow": 0.9, "fov": 50.0, "roll": -3.0},
+					{"t": 0.52, "yaw": 166.0, "elev": 2.0, "dist": 4.0, "aim_up": 1.0, "follow": 0.9, "fov": 54.0, "roll": 0.0, "ease": "in"},
+					{"t": 0.75, "dist": 3.3, "fov": 50.0, "ease": "snap"},
+					{"t": 0.85, "yaw": 160.0, "elev": 4.0, "ease": "linear"},
+					{"t": 1.85, "yaw": 30.0, "elev": 9.0, "dist": 3.9, "aim_up": 1.5, "aim_side": 0.8, "fov": 74.0, "ease": "inout"}
+				],
+				"shake": [
+					{"t": 0.52, "amount": 1.4, "decay_s": 0.12}
+				]
+			}
 		}
 	}
 }
