@@ -21,10 +21,17 @@
   recul visuel + sursaut (`hit_common.recoil`, `src/core/feedback/hit_recoil_model.gd`, `feedback_service.gd >
   _hit_recoil`), particule en P3 ; captures `impact-commun-*-2026-11-26.jpg` (`tools/qa/capture_impact_commun.gd`) ;
   (3) son d'impact 2 couches par type (`audio.json > enemy_impacts`, `imp_<type>_claque|masse`, clés `pitch`,
-  `length_s`, `fade_s` dans `audio_service.gd`), fichiers existants seulement. `data_version` 65. GDD R-I1 à R-I3.
+  `length_s`, `fade_s` dans `audio_service.gd`), fichiers existants seulement. `data_version` 66 (65 pris par #115). GDD R-I1 à R-I3.
   Tests `tests/unit/feedback/hit_common_test.gd`, `tests/integration/feedback/hit_common_recoil_test.gd`,
   `tests/unit/audio/enemy_impact_layers_test.gd`. Fusionné dans `main` (PR #114). Reste : écoute des sons sur PC ;
   constat hors périmètre : le flash d'un coup reçu teinte encore tout le corps en aplat saumon (Tank, Faucheur).
+- 2026-11-26 (Claude, branche `claude/2026-11-26-hud-ko-competences`) : **la barre de compétences s'efface au K.O.**
+  (décision de Juan David : « Oui cache ») — icônes, nom de la compétence et croissants de Sévère en fondu
+  (`src/ui/hud.gd > _fade_skill_bar`, `hud.json > ko_skill_bar`, `data_version` 65), retour à la réapparition ou à la
+  relève ; vie, XP et décompte restent. GDD `hud-de-combat.md` règle 2. Test `combat_hud_test.gd >
+  test_ko_fades_the_skill_bar_out_then_back_on_respawn` ; capture `production/qa/evidence/ko-fantassin-mort-planche-2026-11-25.png`.
+  **Rappel de Juan David (2026-11-26) : il veut des rendus de jeu AAA** — juger chaque changement visible depuis la
+  caméra de jeu à ce niveau d'exigence.
 - 2026-11-26 (Claude, PC + MCP Blender, branche `claude/2026-11-26-fantassin-tete-v7`) : **tête v7 du Fantassin livrée pour avis, non validée, rien dans le jeu.** Calage sur trois vues (face 0,27 % moyen / 1,06 % max ; profils 1,5 à 1,9 % moyen, 3,1 à 3,7 % max), sculpt multires, bas-poly 5 382 tris à un îlot, peau projetée depuis les références, cheveux 3 300 tris encore insuffisants. Détail, défauts et suite : `production/handoff-fantassin-3d.md` > « Tête v7 — séance PC du 2026-11-26 ». Planche : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v7-tete.jpg`. Commits locaux, non fusionnés.
 - 2026-11-25 soir (Claude, branche `claude/2026-11-25-fantassin-3d-passation`) : **chantier « refonte 3D du Fantassin Consumé »
   mis en pause à la limite d'usage de Juan David.** Aucune version (v3 à v6b) n'est dans le jeu ; la tête v7 est à faire.
