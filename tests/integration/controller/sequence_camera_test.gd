@@ -102,6 +102,30 @@ func test_arrival_hands_the_view_back_exactly_on_the_lock_tick_with_a_seamless_m
 	probe.queue_free()
 
 
+## Régression du 2026-11-26 (partie lancée depuis le menu, `capture_entrance.gd partie`) : `MatchServer.start` lance
+## l'arrivée dans la même image que l'apparition du héros, avant que la caméra du plan (ajoutée en différé) soit
+## dans l'arbre ; le plan était abandonné et l'arrivée se jouait sur la caméra de jeu.
+func test_arrival_started_by_the_match_on_the_spawn_frame_still_plays_its_shot() -> void:
+	var saved_intro: Variant = MatchSettings.intro
+	MatchSettings.intro = true
+	MatchSettings.hero = "fantassin"
+	arena = (load("res://src/levels/arena/arena.tscn") as PackedScene).instantiate()
+	add_child(arena)
+	var seen := false
+	var guard := 0
+	player = null
+	while guard < 200 and not seen:
+		await get_tree().process_frame
+		guard += 1
+		if player == null:
+			player = get_tree().get_first_node_in_group("player") as Node3D
+		var cam := get_viewport().get_camera_3d()
+		seen = cam != null and cam.name == "SequenceCam"
+	MatchSettings.intro = saved_intro
+	assert_object(player).is_not_null()
+	assert_bool(seen).override_failure_message("l'arrivée de la partie ne prend jamais la caméra du plan").is_true()
+
+
 func test_off_mode_keeps_the_game_camera_while_the_hero_sequence_still_plays() -> void:
 	Settings.gameplay["cinematic_camera"] = "off"
 	await _start("breche")

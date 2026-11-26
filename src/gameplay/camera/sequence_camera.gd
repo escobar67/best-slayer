@@ -51,6 +51,10 @@ var _blend_in := 0.0
 var _follow := Vector3.ZERO
 var _col_dist := INF
 var _deadline := INF
+## Séquence lancée avant l'entrée de `cam` dans l'arbre (voir `_on_sequence_started`).
+var _pending_phase := ""
+## Lacet ajouté (degrés, amorti) qui écarte la caméra de mort d'un allié placé devant l'objectif (coop).
+var _ally_yaw := 0.0
 var _anchor := Vector3.ZERO
 var _game := {}
 var _grade_layer: CanvasLayer
@@ -140,6 +144,14 @@ func _nearest_ally() -> Node3D:
 
 
 func _on_sequence_started(phase: String) -> void:
+	if cam != null and not cam.is_inside_tree() and hero.is_inside_tree():
+		# Séquence lancée dans l'image où le héros apparaît (arrivée lancée par `MatchServer.start`) : la caméra du
+		# plan, ajoutée en différé par `setup`, n'est pas encore dans l'arbre. Le plan démarre dès qu'elle y entre,
+		# au temps courant de la séquence (régression du 2026-11-26).
+		_pending_phase = phase
+		if not cam.tree_entered.is_connected(_on_cam_entered):
+			cam.tree_entered.connect(_on_cam_entered, CONNECT_ONE_SHOT)
+		return
 	if phase == "death":
 		_grade_target = 1.0
 		_ensure_grade()
@@ -165,6 +177,7 @@ func _on_sequence_started(phase: String) -> void:
 	_s = 0.0
 	_deadline = INF
 	_col_dist = INF
+	_ally_yaw = 0.0
 	var frame := str(shot.get("frame", "hero"))
 	_ref_yaw = _camera_yaw() if frame == "camera" else body.global_rotation.y
 	_game = ShotRules.game_pose(GameData.get_domain("hero_controller").get("camera", {}), game_camera.fov)
@@ -174,6 +187,14 @@ func _on_sequence_started(phase: String) -> void:
 	set_process(true)
 	_update(0.0)
 	shot_started.emit(phase)
+
+
+## La caméra du plan vient d'entrer dans l'arbre : lance le plan de la séquence en attente si elle se joue encore.
+func _on_cam_entered() -> void:
+	var phase := _pending_phase
+	_pending_phase = ""
+	if phase != "" and entrance != null and str(entrance.call("current_phase")) == phase:
+		_on_sequence_started(phase)
 
 
 ## Une caméra de jeu ou de scène autre que la nôtre et celle du héros est courante (écran de fin, cinématique de
@@ -277,17 +298,29 @@ func _shot_transform(delta: float) -> Transform3D:
 	var want := _body_offset() * float(v["follow"])
 	_follow = want if delta <= 0.0 else _follow.lerp(want, 1.0 - exp(-k * delta))
 	var anchor := hero.global_position
-	var aim := ShotRules.aim_point(anchor, _ref_yaw, v, _follow)
 	var dist := float(v["dist"])
+	var ref := _ref_yaw
+	var ally: Node3D = null
+	var coop: Dictionary = _common.get("coop", {})
 	if _phase == "death":
-		var ally := _nearest_ally()
-		var coop: Dictionary = _common.get("coop", {})
+		ally = _nearest_ally()
+		var turn := 0.0
 		if ally != null:
-			# Vue lisible : corps et allié dans le cadre (le joueur voit qu'on peut venir le relever)
-			var mid := (anchor + ally.global_position) * 0.5
-			aim = aim.lerp(Vector3(mid.x, aim.y, mid.z), float(coop.get("ally_weight", 0.5)))
-			dist = maxf(dist, anchor.distance_to(ally.global_position) * float(coop.get("fit", 0.9)))
-	var pos := ShotRules.orbit_position(aim, _ref_yaw, float(v["yaw"]), float(v["elev"]), dist)
+			# Jamais l'allié entre l'objectif et le corps : le repère du plan tourne pour le laisser sur le côté ou
+			# derrière ; les décalages de cible (corps cadré sous le décompte du HUD) tournent avec lui
+			var a := _ref_yaw + deg_to_rad(float(v["yaw"]))
+			turn = ShotRules.ally_clear_yaw(Vector3(sin(a), 0.0, cos(a)), ally.global_position - anchor,
+				float(coop.get("ally_clear_deg", 0.0)), _ally_yaw)
+		var ky := float(coop.get("ally_yaw_k", 3.0))
+		_ally_yaw = turn if delta <= 0.0 else lerpf(_ally_yaw, turn, 1.0 - exp(-ky * delta))
+		ref += deg_to_rad(_ally_yaw)
+	var aim := ShotRules.aim_point(anchor, ref, v, _follow)
+	if ally != null:
+		# Vue lisible : corps et allié dans le cadre (le joueur voit qu'on peut venir le relever)
+		var mid := (anchor + ally.global_position) * 0.5
+		aim = aim.lerp(Vector3(mid.x, aim.y, mid.z), float(coop.get("ally_weight", 0.5)))
+		dist = maxf(dist, anchor.distance_to(ally.global_position) * float(coop.get("fit", 0.9)))
+	var pos := ShotRules.orbit_position(aim, ref, float(v["yaw"]), float(v["elev"]), dist)
 	pos = _avoid_walls(aim, pos, anchor, delta)
 	var b := ShotRules.look_basis(pos, aim, float(v["roll"]))
 	var shake := ShotRules.shake_offset(_shot.get("shake", []), _t, _motion_scale())

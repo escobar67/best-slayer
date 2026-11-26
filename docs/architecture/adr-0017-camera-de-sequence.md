@@ -76,7 +76,9 @@ l'arrivée (`lock_s`, `_stagger_ticks`) se décomptait pendant que l'arrivée at
    la caméra de jeu continue sa mise à jour (souris, épaule, collisions du bras). Le raccord mélange la pose du plan et
    la pose COURANTE de la caméra de jeu (position linéaire, rotation sphérique, champ de vision, décalages de
    secousse) ; à 1, les deux sont identiques et la caméra de jeu redevient courante. Elle ne vole jamais l'image à une
-   autre caméra (écran de fin, cinématique).
+   autre caméra (écran de fin, cinématique). La `Camera3D` du plan entre dans l'arbre en différé : une séquence lancée
+   dans l'image d'apparition du héros (arrivée de `MatchServer.start`) attend cette entrée puis démarre au temps
+   courant de la séquence (ajout du 2026-11-26, régression vue en partie lancée depuis le menu).
 2. **Plans en données.** `heroes/<id>.json > entrance > camera > <phase>` (et des plans communs
    `feedback.json > sequence_camera > defaults`) : points clés en coordonnées d'orbite autour d'une cible liée au héros
    (`yaw`, `elev`, `dist`, `fov`, `aim_*`, `follow`, `roll`, courbe). Grue, travelling, orbite, poussée, whip-pan,
@@ -95,7 +97,8 @@ l'arrivée (`lock_s`, `_stagger_ticks`) se décomptait pendant que l'arrivée at
    secousse, amplitude réduite vers la pose de jeu) / `off` (aucun plan, la séquence du héros se joue). Secousse ×
    « Secousse de l'écran ». Étalonnage de mort en fondu seulement (pas de flash).
 7. **Coop.** Seul le héros local a une `SequenceCamera`. Mort en coop : plan court, vue large qui garde le corps et
-   l'allié vivant le plus proche dans le cadre.
+   l'allié vivant le plus proche dans le cadre, sans jamais le laisser entre l'objectif et le corps
+   (`ShotRules.ally_clear_yaw`, ajout du 2026-11-26).
 
 ## Alternatives Considered
 
