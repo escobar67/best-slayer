@@ -27,13 +27,20 @@ var _mats := {}
 func setup(p_layout: Dictionary, p_cfg: Dictionary) -> void:
 	layout = p_layout
 	cfg = p_cfg
+	if cfg.has("annexes"):
+		# Annexes de la planche (de part et d'autre du dôme, au bord de la piste) : sans collision, le blocage n'en dépend pas
+		layout = layout.duplicate()
+		layout["annexes"] = cfg["annexes"]
 	name = "DecorDetail"
 	_make_materials()
 	_build_dome()
-	_build_annexes()
+	if not _build_annex_modules():
+		_build_annexes()
 	_build_gate()
-	_build_rocks()
-	_build_mountains()
+	if not _build_nature_modules():
+		_build_rocks()
+	if not _build_mountain_module():
+		_build_mountains()
 	_flush()
 	_build_ground()
 	_build_dome_light()
@@ -52,7 +59,7 @@ func _make_materials() -> void:
 	concrete.shader = CONCRETE_SHADER
 	_mats["concrete"] = textured(concrete, "concrete", 3.0)
 	_mats["steel"] = rusted_steel()                                    # charpente rouillée (planche : orangée)
-	_mats["interior"] = _std(Color(0.2, 0.19, 0.18), 0.95, 0.0)      # intérieur du dôme, dans l'ombre
+	_mats["interior"] = _std(Color(0.3, 0.29, 0.27), 0.95, 0.0)      # intérieur du dôme, dans l'ombre
 	_mats["rail"] = _std(Color(0.62, 0.5, 0.18), 0.7, 0.3)           # garde-corps jaune usé (petite surface)
 	var tarp := _std(Color(0.5, 0.47, 0.39), 0.95, 0.0)
 	tarp.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -63,14 +70,19 @@ func _make_materials() -> void:
 	_mats["hazard"] = hazard
 	var rock := ShaderMaterial.new()
 	rock.shader = ROCK_SHADER
+	rock.set_shader_parameter("snow_slope", 0.92)   # neige sur les seuls dessus plats des rochers
 	_mats["rock"] = textured(rock, "rock", 2.5)
 	var mountain := ShaderMaterial.new()
 	mountain.shader = ROCK_SHADER
 	mountain.set_shader_parameter("snow_line", float(cfg.get("snow_line", 55.0)))
-	mountain.set_shader_parameter("snow_slope", 0.5)
+	mountain.set_shader_parameter("snow_slope", float(cfg.get("snow_slope", 0.8)))
 	mountain.set_shader_parameter("scale", 12.0)
 	_mats["mountain"] = textured(mountain, "rock", 60.0, 0.6)
 	_mats["barrel"] = _std(Color(0.28, 0.3, 0.26), 0.7, 0.4)
+	var grass := _std(Color(0.36, 0.33, 0.21), 0.95, 0.0)
+	grass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mats["grass"] = grass
+	_mats["snow"] = _std(Color(0.74, 0.77, 0.82), 0.75, 0.0)
 	var lamp := _std(Color(1.0, 0.92, 0.75), 0.5, 0.0)
 	lamp.emission_enabled = true
 	lamp.emission = Color(1.0, 0.86, 0.62)
@@ -304,7 +316,8 @@ func _build_dome() -> void:
 			continue
 		var r2 := radius - 2.2
 		_tri(interior, center + (t[0] as Vector3) * r2, center + (t[2] as Vector3) * r2, center + (t[1] as Vector3) * r2)
-	_build_dome_floors(center, radius)
+	if not _build_breach_module(center):
+		_build_dome_floors(center, radius)
 	_build_tarp(center, radius)
 	_build_dome_base(center, radius)
 
@@ -348,10 +361,10 @@ func _build_tarp(center: Vector3, radius: float) -> void:
 		return
 	var st := _st("tarp")
 	var az := deg_to_rad(float(br.get("azimuth", -20.0)) + 18.0)
-	var top_el := deg_to_rad(14.0)
+	var top_el := deg_to_rad(9.0)
 	var cols := 8
 	var rows := 6
-	var width := deg_to_rad(17.0)
+	var width := deg_to_rad(11.0)
 	var pts := []
 	for j in rows + 1:
 		var row := []
@@ -426,7 +439,176 @@ const SOCLE_MODULES := ["res://assets/models/environment/radome/env_radome_socle
 	"res://assets/models/environment/radome/env_radome_socle_b.glb"]
 ## Matériau du jeu pour chaque matériau des modules Blender (tools/blender/radome/build_socle.py).
 const MODULE_MATS := {"beton": "concrete", "acier": "steel", "garde_corps": "rail", "sombre": "dark", "lampe": "lamp",
-	"signal": "hazard"}
+	"signal": "hazard", "fut": "barrel", "parabole": "dish", "roche": "rock", "herbe": "grass", "neige": "snow"}
+const MODELS := "res://assets/models/environment/radome/"
+## Taille de référence des annexes modélisées (tools/blender/radome/build_annexe.py) : le jeu étire à la taille des données.
+const ANNEX_NOMINAL := [Vector3(14.0, 7.0, 10.0), Vector3(12.0, 6.0, 10.0)]
+const ANNEX_FILES := ["env_radome_annexe_gauche.glb", "env_radome_annexe_droite.glb"]
+
+
+## Maillages d'un GLB de module par nom de matériau (nœud « <préfixe><matériau> »), avec leur transformation.
+static func module_meshes(path: String) -> Dictionary:
+	var out := {}
+	if not ResourceLoader.exists(path):
+		return out
+	var inst := (load(path) as PackedScene).instantiate()
+	for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
+		out[str(mi.name)] = {"mesh": mi.mesh, "xf": mi.transform}
+	inst.free()
+	return out
+
+
+## Pose un module (chaque maillage avec le matériau du jeu de son matériau Blender) à `xf`.
+func _place_module(path: String, prefix: String, xf: Transform3D, node_name: String) -> bool:
+	var meshes := module_meshes(path)
+	if meshes.is_empty():
+		return false
+	var root := Node3D.new()
+	root.name = node_name
+	root.transform = xf
+	add_child(root)
+	for key: String in meshes:
+		var mi := MeshInstance3D.new()
+		mi.name = key
+		mi.mesh = meshes[key]["mesh"]
+		mi.transform = meshes[key]["xf"]
+		mi.material_override = _mats.get(MODULE_MATS.get(key.trim_prefix(prefix), "concrete"), _mats["concrete"])
+		root.add_child(mi)
+	return true
+
+
+## Annexes modélisées (séance 3) : même place et même orientation que le blocage, étirées à la taille des données.
+func _build_annex_modules() -> bool:
+	var r := float(layout["play_radius"])
+	var index := 0
+	for a: Dictionary in layout["annexes"]:
+		if index >= ANNEX_FILES.size():
+			break
+		var s: Array = a.get("size", [12.0, 6.0, 10.0])
+		var size := Vector3(float(s[0]), float(s[1]), float(s[2]))
+		var ang := float(a.get("angle", 0.0))
+		var d := RadomeLayout.dir(ang) * float(a.get("distance", r + 10.0))
+		var basis := Basis(Vector3.UP, -deg_to_rad(ang) + PI * 0.5).scaled_local(size / (ANNEX_NOMINAL[index] as Vector3))
+		if not _place_module(MODELS + ANNEX_FILES[index], "annexe_", Transform3D(basis, Vector3(d.x, 0, d.y)),
+				"Annexe%d" % index):
+			return false
+		var face := basis * Vector3(0, 0, (ANNEX_NOMINAL[index] as Vector3).z * 0.5 + 0.6)
+		var light := OmniLight3D.new()
+		light.position = Vector3(d.x, 3.0, d.y) + face
+		light.light_color = Color(1.0, 0.86, 0.62)
+		light.light_energy = 0.8
+		light.omni_range = 6.0
+		add_child(light)
+		index += 1
+	return index > 0
+
+
+## Intérieur de la brèche modélisé (séance 3) : antenne radar, étages, escaliers, tourné vers l'azimut de la brèche.
+func _build_breach_module(center: Vector3) -> bool:
+	var br: Dictionary = cfg.get("breach", {})
+	if br.is_empty():
+		return false
+	var az := deg_to_rad(float(br.get("azimuth", 0.0)))
+	var d := Vector3(cos(az), 0, sin(az))
+	var basis := Basis(Vector3.UP.cross(d).normalized(), Vector3.UP, d)
+	return _place_module(MODELS + "env_radome_breche.glb", "breche_", Transform3D(basis, Vector3(center.x, 0, center.z)),
+		"Breche")
+
+
+## Fond de montagnes modélisé (séance 3) : anneau de relief à crêtes d'érosion.
+func _build_mountain_module() -> bool:
+	var meshes := module_meshes(MODELS + "env_radome_montagnes.glb")
+	if not meshes.has("montagnes"):
+		return false
+	var mi := MeshInstance3D.new()
+	mi.name = "Montagnes"
+	mi.mesh = meshes["montagnes"]["mesh"]
+	mi.material_override = _mats["mountain"]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sc: Array = cfg.get("mountain_scale", [1.25, 0.55])
+	mi.scale = Vector3(float(sc[0]), float(sc[1]), float(sc[0]))
+	add_child(mi)
+	return true
+
+
+## Rochers, touffes d'herbe et plaques de neige semés hors de la piste (séance 3), par hachage déterministe :
+## plus denses au pied du muret et au sud (premier plan de la caméra), jamais sur le dôme ni les annexes.
+## Un MultiMesh par modèle. `decor_detail > nature` : {rocks, tufts, snow, outer}.
+func _build_nature_modules() -> bool:
+	var meshes := module_meshes(MODELS + "env_radome_nature.glb")
+	if meshes.is_empty():
+		return false
+	var nat: Dictionary = cfg.get("nature", {})
+	var wall := float(layout["play_radius"]) + 1.4
+	var outer := float(nat.get("outer", 80.0))
+	var dome := dome_spec()
+	var dome_c := Vector2(0.0, float(dome.get("center_z", -55.0)))
+	var dome_keep := sqrt(maxf(pow(float(dome.get("radius", 23.0)), 2.0) - pow(float(dome.get("center_y", 8.0)), 2.0), 1.0)) \
+		+ float(cfg.get("base_depth", 4.0)) + 1.5
+	var groups := {"rocher_": int(nat.get("rocks", 70)), "touffe_": int(nat.get("tufts", 700)), "neige_": int(nat.get("snow", 120))}
+	var seed := 0
+	for prefix: String in groups:
+		var names: Array = meshes.keys().filter(func(k: String) -> bool: return k.begins_with(prefix))
+		names.sort()
+		if names.is_empty():
+			continue
+		var per: Dictionary = {}
+		for nm: String in names:
+			per[nm] = []
+		var count: int = groups[prefix]
+		var placed := 0
+		var tries := 0
+		while placed < count and tries < count * 6:
+			tries += 1
+			seed += 1
+			var h1 := _hash(seed * 1.17 + prefix.length())
+			var h2 := _hash(seed * 2.31 + 0.5)
+			var h3 := _hash(seed * 3.77 + 0.25)
+			# la moitié au pied du muret, le reste plus loin ; biais vers le sud (premier plan)
+			var dist := wall + (2.5 * h2 if h3 < 0.5 else 2.5 + (outer - wall) * h2 * h2)
+			var ang := TAU * h1
+			if h3 > 0.75:
+				ang = deg_to_rad(20.0 + 140.0 * h1)
+			var p := Vector2(cos(ang) * dist, sin(ang) * dist)
+			if p.distance_to(dome_c) < dome_keep or _near_annex(p):
+				continue
+			var nm: String = names[int(_hash(seed * 5.3) * names.size()) % names.size()]
+			var scale := 0.6 + 1.6 * pow(_hash(seed * 7.1), 2.0)
+			if prefix == "touffe_":
+				scale = 0.45 + 0.5 * _hash(seed * 7.1)
+			elif prefix == "neige_":
+				scale = 0.4 + 0.7 * _hash(seed * 7.1)
+			var basis := Basis(Vector3.UP, TAU * _hash(seed * 9.7)).scaled(Vector3.ONE * scale)
+			(per[nm] as Array).append(Transform3D(basis, Vector3(p.x, 0.0, p.y)))
+			placed += 1
+		for nm: String in per:
+			var xfs: Array = per[nm]
+			if xfs.is_empty():
+				continue
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = meshes[nm]["mesh"]
+			mm.instance_count = xfs.size()
+			for k in xfs.size():
+				mm.set_instance_transform(k, (xfs[k] as Transform3D) * (meshes[nm]["xf"] as Transform3D))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "Nature_" + nm
+			mmi.multimesh = mm
+			mmi.material_override = _mats[{"rocher_": "rock", "touffe_": "grass", "neige_": "snow"}[prefix]]
+			if prefix != "rocher_":
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mmi)
+	return true
+
+
+func _near_annex(p: Vector2) -> bool:
+	var r := float(layout["play_radius"])
+	for a: Dictionary in layout["annexes"]:
+		var d := RadomeLayout.dir(float(a.get("angle", 0.0))) * float(a.get("distance", r + 10.0))
+		var s: Array = a.get("size", [12.0, 6.0, 10.0])
+		if p.distance_to(d) < maxf(float(s[0]), float(s[2])) * 0.75 + 2.0:
+			return true
+	return false
 const SOCLE_WIDTH := 6.0
 const SOCLE_HEIGHT := 7.0
 
@@ -730,7 +912,7 @@ func _build_dome_light() -> void:
 	light.name = "DomeInterior"
 	light.position = Vector3(cos(az) * r, 12.0, float(dome.get("center_z", -55.0)) + sin(az) * r)
 	light.light_color = Color(1.0, 0.82, 0.6)
-	light.light_energy = 2.0
-	light.omni_range = 18.0
+	light.light_energy = 4.0
+	light.omni_range = 30.0
 	light.shadow_enabled = false
 	add_child(light)

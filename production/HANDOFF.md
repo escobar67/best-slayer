@@ -21,9 +21,15 @@
   Séance 2 commencée le même jour : module « section de soubassement » modélisé (`tools/blender/radome/build_socle.py`,
   variantes A porte / B grilles, ≈ 1 500 triangles, `assets/models/environment/radome/env_radome_socle_*.glb`) et
   instancié en anneau par `RadomeDecor._build_socle_modules` (MultiMesh par matériau, +26 appels de dessin).
-  **Suite, dans cet ordre** : 2) annexes modélisées (escaliers, climatiseurs, mât, parabole) ;
-  3) rochers sculptés + touffes d'herbe et neige au pied du muret ; 4) fond de montagnes en maillage dense (relief
-  d'érosion) ; 5) intérieur de la brèche (étages, échafaudages) ; 6) comparaison à la planche à chaque étape.
+  Séance 3 (même jour, « continue et termine ») : **chantier terminé**. Outils communs `tools/blender/radome/kit.py` ;
+  annexes modélisées (`build_annexe.py` : porte sectionnelle, escalier, fenêtres, climatiseurs, mât et parabole ;
+  cuve, fûts, échelle à crinoline ; 5 088 et 3 240 triangles), placées comme sur la planche de part et d'autre du dôme
+  (`decor_detail > annexes`, décor seul) ; rochers sculptés, touffes d'herbe et plaques de neige semés en MultiMesh
+  hors piste (`build_nature.py`, `decor_detail > nature`) ; anneau de montagnes à crêtes d'érosion (20 k triangles,
+  `mountain_scale`, `snow_slope`) ; intérieur de la brèche (`build_breche.py` : antenne radar, trois étages,
+  escaliers) ; flaques plus discrètes. Repli procédural gardé si un GLB manque. `data_version` 70. Coût : ≈ 840 appels
+  de dessin en jeu (budget 2 000). Reste pour Juan David : validation sur son PC ; écarts connus avec la planche :
+  rochers encore anguleux, intérieur de la brèche peu visible depuis la piste, ciel moins spectaculaire.
 - 2026-11-26 (Claude, conversation avec Juan David, branche `claude/2026-11-26-radome-decor`) : **décor détaillé du
   Radôme 12** d'après la planche (point 6, choix de Juan David : le Radôme avant la Fonderie). `src/levels/radome/
   radome_decor.gd` (présentation seule, aucune collision, un maillage par matériau) : dôme géodésique (fréquence 5,

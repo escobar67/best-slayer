@@ -49,9 +49,9 @@ void fragment() {
 	ring += (1.0 - smoothstep(inner_w * 0.5, inner_w * 0.5 + 0.02, abs(r - inner_r))) * 0.8;
 	col = mix(col, line_paint, clamp(ring, 0.0, 1.0) * wear);
 	// flaques : plus sombres et plus lisses, sans couleur
-	float pud = smoothstep(0.66, 0.7, rd_fbm(p * 0.3 + vec3(11.0))) * puddles;
-	col *= 1.0 - 0.45 * pud;
+	float pud = smoothstep(0.68, 0.71, rd_fbm(p * 0.45 + vec3(11.0))) * puddles;
+	col *= 1.0 - 0.55 * pud;
 	ALBEDO = col;
 	ROUGHNESS = mix(tex_r, 0.32, pud);
-	SPECULAR = mix(0.3, 0.45, pud);
+	SPECULAR = mix(0.3, 0.38, pud);
 }
