@@ -78,7 +78,7 @@ func _build_geometry() -> void:
 		asphalt.shader = ASPHALT_SHADER
 		asphalt.set_shader_parameter("line_r", r - 1.9)
 		asphalt.set_shader_parameter("inner_r", r - 4.0)
-		pad_mi.material_override = asphalt
+		pad_mi.material_override = RadomeDecor.textured(asphalt, "asphalt", 5.0, 0.8)
 	var drain: Dictionary = layout["drain"]
 	if not drain.is_empty():
 		var ring := TorusMesh.new()
@@ -95,7 +95,7 @@ func _build_geometry() -> void:
 	if not detail.is_empty():
 		var cm := ShaderMaterial.new()
 		cm.shader = CONCRETE_SHADER
-		_concrete_mat = cm
+		_concrete_mat = RadomeDecor.textured(cm, "concrete", 3.0)
 		var rail := StandardMaterial3D.new()
 		rail.albedo_color = Color(0.62, 0.5, 0.18)
 		rail.roughness = 0.7

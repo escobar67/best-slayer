@@ -25,3 +25,13 @@ float rd_fbm(vec3 p) {
 	}
 	return v;
 }
+
+// Échantillonnage triplanaire (textures cuites dans Blender, tools/blender/radome/textures.py) : trois projections
+// fondues selon la normale du monde. `tile` = taille d'une tuile en mètres.
+// Macro (et non fonction) : un même paramètre de fonction ne peut pas recevoir des textures de réglages différents.
+#define rd_tri(t, p, n, tile) (texture(t, (p).zy / (tile)) * rd_triw(n).x + texture(t, (p).xz / (tile)) * rd_triw(n).y + texture(t, (p).xy / (tile)) * rd_triw(n).z)
+
+vec3 rd_triw(vec3 n) {
+	vec3 w = pow(abs(n), vec3(4.0));
+	return w / (w.x + w.y + w.z);
+}

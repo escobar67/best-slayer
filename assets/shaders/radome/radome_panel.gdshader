@@ -5,6 +5,13 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "res://assets/shaders/radome/radome_noise.gdshaderinc"
 
+uniform bool use_tex = false;
+uniform sampler2D tex_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tex_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tex_rough : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform float tile = 4.0;
+uniform float normal_depth = 1.0;
+
 uniform vec3 paint : source_color = vec3(0.82, 0.79, 0.72);
 uniform vec3 paint_b : source_color = vec3(0.66, 0.63, 0.56);
 uniform vec3 grime : source_color = vec3(0.33, 0.31, 0.27);
@@ -23,6 +30,12 @@ void fragment() {
 	vec3 bary = vec3(UV, 1.0 - UV.x - UV.y);
 	float edge = min(bary.x, min(bary.y, bary.z));
 	vec3 col = mix(paint, paint_b, COLOR.r);
+	float tex_r = 0.82;
+	if (use_tex) {
+		vec3 n = normalize(cross(dFdx(wpos), dFdy(wpos)));
+		col = rd_tri(tex_albedo, wpos + vec3(COLOR.r * 37.0), n, tile).rgb * mix(1.0, 0.82, COLOR.r);
+		tex_r = rd_tri(tex_rough, wpos, n, tile).r;
+	}
 	// coulures : bruit étiré à la verticale
 	float streak = rd_fbm(vec3(wpos.x * 0.9, wpos.y * 0.12, wpos.z * 0.9));
 	col = mix(col, grime, smoothstep(0.4, 0.78, streak) * 0.7);
@@ -39,5 +52,5 @@ void fragment() {
 	col = mix(col, moss, smoothstep(0.35, 0.0, h) * smoothstep(0.4, 0.75, rd_fbm(wpos * 0.6)) * 0.6);
 	col *= mix(0.55, 1.0, smoothstep(0.0, 0.025, edge));   // joint sombre entre deux panneaux
 	ALBEDO = col;
-	ROUGHNESS = 0.82;
+	ROUGHNESS = tex_r;
 }

@@ -47,11 +47,11 @@ func _make_materials() -> void:
 	panel.shader = PANEL_SHADER
 	panel.set_shader_parameter("base_y", 0.0)
 	panel.set_shader_parameter("top_y", float(dome.get("center_y", 8.0)) + float(dome.get("radius", 23.0)))
-	_mats["panel"] = panel
+	_mats["panel"] = textured(panel, "panel", 3.5)
 	var concrete := ShaderMaterial.new()
 	concrete.shader = CONCRETE_SHADER
-	_mats["concrete"] = concrete
-	_mats["steel"] = _std(Color(0.36, 0.22, 0.13), 0.8, 0.35)       # charpente rouillée (planche : orangée)
+	_mats["concrete"] = textured(concrete, "concrete", 3.0)
+	_mats["steel"] = rusted_steel()                                    # charpente rouillée (planche : orangée)
 	_mats["interior"] = _std(Color(0.2, 0.19, 0.18), 0.95, 0.0)      # intérieur du dôme, dans l'ombre
 	_mats["rail"] = _std(Color(0.62, 0.5, 0.18), 0.7, 0.3)           # garde-corps jaune usé (petite surface)
 	var tarp := _std(Color(0.5, 0.47, 0.39), 0.95, 0.0)
@@ -63,13 +63,13 @@ func _make_materials() -> void:
 	_mats["hazard"] = hazard
 	var rock := ShaderMaterial.new()
 	rock.shader = ROCK_SHADER
-	_mats["rock"] = rock
+	_mats["rock"] = textured(rock, "rock", 2.5)
 	var mountain := ShaderMaterial.new()
 	mountain.shader = ROCK_SHADER
 	mountain.set_shader_parameter("snow_line", float(cfg.get("snow_line", 55.0)))
 	mountain.set_shader_parameter("snow_slope", 0.5)
 	mountain.set_shader_parameter("scale", 12.0)
-	_mats["mountain"] = mountain
+	_mats["mountain"] = textured(mountain, "rock", 60.0, 0.6)
 	_mats["barrel"] = _std(Color(0.28, 0.3, 0.26), 0.7, 0.4)
 	var lamp := _std(Color(1.0, 0.92, 0.75), 0.5, 0.0)
 	lamp.emission_enabled = true
@@ -77,6 +77,41 @@ func _make_materials() -> void:
 	lamp.emission_energy_multiplier = 2.2
 	_mats["lamp"] = lamp
 	_mats["dish"] = _std(Color(0.78, 0.78, 0.76), 0.6, 0.2)
+
+
+const TEX_DIR := "res://assets/textures/radome/"
+
+
+## Branche le jeu de textures cuit dans Blender (`tools/blender/radome/textures.py`) sur un matériau du décor :
+## albédo, normale, rugosité, taille de tuile `tile` (m). Sans les fichiers, le rendu procédural d'avant reste.
+##   RadomeDecor.textured(mat, "concrete", 3.0)
+static func textured(mat: ShaderMaterial, tex: String, tile: float, depth := 1.0) -> ShaderMaterial:
+	var base := TEX_DIR + tex
+	if not ResourceLoader.exists(base + "_albedo.png"):
+		return mat
+	mat.set_shader_parameter("use_tex", true)
+	mat.set_shader_parameter("tex_albedo", load(base + "_albedo.png"))
+	mat.set_shader_parameter("tex_normal", load(base + "_normal.png"))
+	mat.set_shader_parameter("tex_rough", load(base + "_rough.png"))
+	mat.set_shader_parameter("tile", tile)
+	mat.set_shader_parameter("normal_depth", depth)
+	return mat
+
+
+## Acier rouillé texturé (triplanaire du monde) pour la charpente et les conduites.
+static func rusted_steel() -> StandardMaterial3D:
+	var m := _std(Color(1, 1, 1), 1.0, 0.3)
+	if ResourceLoader.exists(TEX_DIR + "rust_albedo.png"):
+		m.albedo_texture = load(TEX_DIR + "rust_albedo.png")
+		m.roughness_texture = load(TEX_DIR + "rust_rough.png")
+		m.normal_enabled = true
+		m.normal_texture = load(TEX_DIR + "rust_normal.png")
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = true
+		m.uv1_scale = Vector3.ONE / 1.5
+	else:
+		m.albedo_color = Color(0.36, 0.22, 0.13)
+	return m
 
 
 static func _std(c: Color, rough: float, metal: float) -> StandardMaterial3D:
@@ -564,7 +599,7 @@ func _build_ground() -> void:
 	tundra.mesh = plane
 	var m := ShaderMaterial.new()
 	m.shader = TUNDRA_SHADER
-	tundra.material_override = m
+	tundra.material_override = textured(m, "tundra", 7.0)
 	tundra.position = Vector3(0, -0.01, 0)
 	add_child(tundra)
 	# Lac au nord-ouest (planche : eau froide entre les montagnes)
