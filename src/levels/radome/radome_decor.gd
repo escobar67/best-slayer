@@ -1,0 +1,594 @@
+extends Node3D
+## Décor détaillé du Radôme 12 (phase 3, 2026-11-26) d'après la planche validée design/art/PNG/arene_radome_12_jour.png :
+## dôme géodésique blanc usé avec une brèche (panneaux arrachés, charpente et étages visibles, bâche), base en béton à
+## galerie, porche « 12 » à porte grillagée, annexes (mât d'antennes, parabole, fûts), sol de toundra enneigée, rochers,
+## montagnes au loin. Remplace les volumes gris du blocage. PRÉSENTATION SEULEMENT : aucune collision ici (les
+## collisions restent dans `radome_terrain.gd`), aucun hasard de partie (hachage déterministe des positions).
+## Maillages regroupés par matériau pour tenir le budget d'appels de dessin (ADR-0012).
+##
+## Exemple : `var d := RadomeDecor.new(); d.setup(layout, cfg); add_child(d)`
+
+const RadomeLayout := preload("res://src/levels/radome/radome_layout.gd")
+const PANEL_SHADER := preload("res://assets/shaders/radome/radome_panel.gdshader")
+const CONCRETE_SHADER := preload("res://assets/shaders/radome/radome_concrete.gdshader")
+const TUNDRA_SHADER := preload("res://assets/shaders/radome/radome_tundra.gdshader")
+const ROCK_SHADER := preload("res://assets/shaders/radome/radome_rock.gdshader")
+const HAZARD_SHADER := preload("res://assets/shaders/radome/radome_hazard.gdshader")
+
+var layout: Dictionary
+## Réglages du décor détaillé (arena_radome.json > decor_detail).
+var cfg: Dictionary
+## Une SurfaceTool par matériau, fusionnées en un maillage chacune à la fin.
+var _tools := {}
+var _mats := {}
+
+
+## Prépare le décor (`layout` = RadomeLayout.build, `p_cfg` = arena_radome.json > decor_detail) puis le construit.
+func setup(p_layout: Dictionary, p_cfg: Dictionary) -> void:
+	layout = p_layout
+	cfg = p_cfg
+	name = "DecorDetail"
+	_make_materials()
+	_build_dome()
+	_build_porch()
+	_build_annexes()
+	_build_gate()
+	_build_rocks()
+	_build_mountains()
+	_flush()
+	_build_ground()
+	_build_lights()
+
+
+# --- Matériaux -------------------------------------------------------------------------------------------------
+
+func _make_materials() -> void:
+	var dome: Dictionary = layout["dome"]
+	var panel := ShaderMaterial.new()
+	panel.shader = PANEL_SHADER
+	panel.set_shader_parameter("base_y", 0.0)
+	panel.set_shader_parameter("top_y", float(dome.get("center_y", 8.0)) + float(dome.get("radius", 23.0)))
+	_mats["panel"] = panel
+	var concrete := ShaderMaterial.new()
+	concrete.shader = CONCRETE_SHADER
+	_mats["concrete"] = concrete
+	_mats["steel"] = _std(Color(0.2, 0.15, 0.12), 0.75, 0.45)       # charpente rouillée sombre
+	_mats["interior"] = _std(Color(0.09, 0.09, 0.1), 0.95, 0.0)      # ombre de l'intérieur du dôme
+	_mats["rail"] = _std(Color(0.62, 0.5, 0.18), 0.7, 0.3)           # garde-corps jaune usé (petite surface)
+	var tarp := _std(Color(0.5, 0.47, 0.39), 0.95, 0.0)
+	tarp.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mats["tarp"] = tarp
+	_mats["dark"] = _std(Color(0.05, 0.05, 0.055), 0.6, 0.5)          # grilles, fenêtres, ouvertures
+	var hazard := ShaderMaterial.new()
+	hazard.shader = HAZARD_SHADER
+	_mats["hazard"] = hazard
+	var rock := ShaderMaterial.new()
+	rock.shader = ROCK_SHADER
+	_mats["rock"] = rock
+	var mountain := ShaderMaterial.new()
+	mountain.shader = ROCK_SHADER
+	mountain.set_shader_parameter("snow_line", float(cfg.get("snow_line", 55.0)))
+	mountain.set_shader_parameter("snow_slope", 0.7)
+	mountain.set_shader_parameter("scale", 12.0)
+	_mats["mountain"] = mountain
+	_mats["barrel"] = _std(Color(0.28, 0.3, 0.26), 0.7, 0.4)
+	_mats["dish"] = _std(Color(0.78, 0.78, 0.76), 0.6, 0.2)
+
+
+static func _std(c: Color, rough: float, metal: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	m.metallic = metal
+	m.vertex_color_use_as_albedo = false
+	return m
+
+
+func _st(mat: String) -> SurfaceTool:
+	if not _tools.has(mat):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_tools[mat] = st
+	return _tools[mat]
+
+
+## Fusionne chaque SurfaceTool en un MeshInstance3D (un appel de dessin par matériau).
+func _flush() -> void:
+	for mat: String in _tools:
+		var st: SurfaceTool = _tools[mat]
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.name = "Decor_" + mat
+		mi.mesh = st.commit()
+		mi.material_override = _mats[mat]
+		if mat == "mountain":
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+	_tools.clear()
+
+
+# --- Primitives --------------------------------------------------------------------------------------------------
+
+## Triangle avec UV barycentriques (bords des panneaux) et couleur de sommet `c`.
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col := Color.WHITE) -> void:
+	st.set_color(col)
+	st.set_uv(Vector2(1, 0))
+	st.add_vertex(a)
+	st.set_uv(Vector2(0, 1))
+	st.add_vertex(b)
+	st.set_uv(Vector2(0, 0))
+	st.add_vertex(c)
+
+
+static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col := Color.WHITE) -> void:
+	_tri(st, a, b, c, col)
+	_tri(st, a, c, d, col)
+
+
+## Boîte orientée : centre, demi-tailles, base (axes). Faces tournées vers l'extérieur.
+static func _box(st: SurfaceTool, center: Vector3, half: Vector3, basis := Basis.IDENTITY, col := Color.WHITE) -> void:
+	var x := basis.x * half.x
+	var y := basis.y * half.y
+	var z := basis.z * half.z
+	var p := [center - x - y - z, center + x - y - z, center + x + y - z, center - x + y - z,
+		center - x - y + z, center + x - y + z, center + x + y + z, center - x + y + z]
+	_quad(st, p[4], p[5], p[6], p[7], col)   # +z
+	_quad(st, p[1], p[0], p[3], p[2], col)   # -z
+	_quad(st, p[5], p[1], p[2], p[6], col)   # +x
+	_quad(st, p[0], p[4], p[7], p[3], col)   # -x
+	_quad(st, p[3], p[7], p[6], p[2], col)   # +y
+	_quad(st, p[0], p[1], p[5], p[4], col)   # -y
+
+
+## Poutre de section carrée `w` entre deux points.
+static func _beam(st: SurfaceTool, a: Vector3, b: Vector3, w: float, col := Color.WHITE) -> void:
+	var dir := b - a
+	var length := dir.length()
+	if length < 0.001:
+		return
+	var z := dir / length
+	var up := Vector3.UP if absf(z.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
+	var x := up.cross(z).normalized()
+	var y := z.cross(x)
+	_box(st, (a + b) * 0.5, Vector3(w * 0.5, w * 0.5, length * 0.5), Basis(x, y, z), col)
+
+
+## Cylindre (ou anneau si `inner` > 0) vertical, `seg` côtés.
+static func _cylinder(st: SurfaceTool, center: Vector3, radius: float, height: float, seg: int, col := Color.WHITE,
+		caps := true) -> void:
+	for i in seg:
+		var a0 := TAU * i / seg
+		var a1 := TAU * (i + 1) / seg
+		var p0 := center + Vector3(cos(a0) * radius, 0, sin(a0) * radius)
+		var p1 := center + Vector3(cos(a1) * radius, 0, sin(a1) * radius)
+		var h := Vector3(0, height, 0)
+		_quad(st, p1, p0, p0 + h, p1 + h, col)
+		if caps:
+			_tri(st, center + h, p1 + h, p0 + h, col)
+
+
+static func _hash(v: float) -> float:
+	return fposmod(sin(v * 12.9898) * 43758.5453, 1.0)
+
+
+# --- Dôme -------------------------------------------------------------------------------------------------------
+
+## Sommets et faces d'un icosaèdre subdivisé (`freq` segments par arête), projetés sur la sphère unité.
+static func geodesic(freq: int) -> Dictionary:
+	var t := (1.0 + sqrt(5.0)) / 2.0
+	var v := [Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0), Vector3(0, -1, t),
+		Vector3(0, 1, t), Vector3(0, -1, -t), Vector3(0, 1, -t), Vector3(t, 0, -1), Vector3(t, 0, 1),
+		Vector3(-t, 0, -1), Vector3(-t, 0, 1)]
+	var f := [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2],
+		[10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11],
+		[6, 2, 10], [8, 6, 7], [9, 8, 1]]
+	var tris: Array = []
+	for face: Array in f:
+		var a: Vector3 = v[face[0]]
+		var b: Vector3 = v[face[1]]
+		var c: Vector3 = v[face[2]]
+		var grid := {}
+		for i in freq + 1:
+			for j in freq + 1 - i:
+				grid[Vector2i(i, j)] = (a + (b - a) * (float(i) / freq) + (c - a) * (float(j) / freq)).normalized()
+		for i in freq:
+			for j in freq - i:
+				tris.append([grid[Vector2i(i, j)], grid[Vector2i(i + 1, j)], grid[Vector2i(i, j + 1)]])
+				if j < freq - i - 1:
+					tris.append([grid[Vector2i(i + 1, j)], grid[Vector2i(i + 1, j + 1)], grid[Vector2i(i, j + 1)]])
+	return {"tris": tris}
+
+
+## Vrai si le panneau de direction `n` (unité) est arraché : dans la brèche (azimut et hauteur de
+## `decor_detail > breach`), avec un bord irrégulier par hachage déterministe.
+func is_missing(n: Vector3) -> bool:
+	var br: Dictionary = cfg.get("breach", {})
+	if br.is_empty():
+		return false
+	var az := rad_to_deg(atan2(n.z, n.x))
+	var da := absf(wrapf(az - float(br.get("azimuth", -20.0)), -180.0, 180.0))
+	var el := rad_to_deg(asin(clampf(n.y, -1.0, 1.0)))
+	var reach := float(br.get("half_width", 40.0)) * (1.0 - 0.35 * (el - float(br.get("min_el", -5.0))) / maxf(float(br.get("max_el", 55.0)) - float(br.get("min_el", -5.0)), 1.0)) \
+			* (0.9 + 0.2 * _hash(n.x * 31.0 + n.y * 17.0 + n.z * 7.0))
+	return da < reach and el > float(br.get("min_el", -5.0)) and el < float(br.get("max_el", 55.0))
+
+
+func _build_dome() -> void:
+	var dome: Dictionary = layout["dome"]
+	if dome.is_empty():
+		return
+	var radius := float(dome.get("radius", 23.0))
+	var center := Vector3(0, float(dome.get("center_y", 8.0)), float(dome.get("center_z", -55.0)))
+	var geo := geodesic(int(cfg.get("dome_frequency", 5)))
+	var inset := float(cfg.get("panel_gap", 0.1))
+	var panels := _st("panel")
+	var steel := _st("steel")
+	var interior := _st("interior")
+	var edges := {}
+	var cut := -center.y / radius + 0.02   # sous le sol : rien
+	for t: Array in geo["tris"]:
+		var a: Vector3 = t[0]
+		var b: Vector3 = t[1]
+		var c: Vector3 = t[2]
+		var mid := (a + b + c) / 3.0
+		if mid.y < cut:
+			continue
+		var pa := center + a * radius
+		var pb := center + b * radius
+		var pc := center + c * radius
+		for e: Array in [[pa, pb], [pb, pc], [pc, pa]]:
+			var key := _edge_key(e[0], e[1])
+			edges[key] = e
+		var n := mid.normalized()
+		if is_missing(n):
+			continue
+		var cm := (pa + pb + pc) / 3.0
+		var k := 1.0 - inset * 3.0 / maxf((pa - cm).length(), 0.1)
+		var shade := Color(_hash(cm.x * 0.37 + cm.y * 1.3 + cm.z * 0.71), 0, 0)
+		_tri(panels, cm + (pa - cm) * k, cm + (pb - cm) * k, cm + (pc - cm) * k, shade)
+	# Charpente : une poutre par arête (visible dans la brèche, liseré sombre entre les panneaux)
+	var strut := float(cfg.get("strut", 0.32))
+	for key: String in edges:
+		var e: Array = edges[key]
+		_beam(steel, e[0], e[1], strut)
+	# Intérieur : coque sombre un peu en retrait pour ne jamais voir le ciel par la brèche
+	for t: Array in geo["tris"]:
+		var mid2 := ((t[0] as Vector3) + (t[1] as Vector3) + (t[2] as Vector3)) / 3.0
+		if mid2.y < cut:
+			continue
+		var r2 := radius - 2.2
+		_tri(interior, center + (t[0] as Vector3) * r2, center + (t[2] as Vector3) * r2, center + (t[1] as Vector3) * r2)
+	_build_dome_floors(center, radius)
+	_build_tarp(center, radius)
+	_build_dome_base(center, radius)
+
+
+static func _edge_key(a: Vector3, b: Vector3) -> String:
+	var p := a.snapped(Vector3.ONE * 0.01)
+	var q := b.snapped(Vector3.ONE * 0.01)
+	return str(p) + str(q) if str(p) < str(q) else str(q) + str(p)
+
+
+## Étages et échafaudage visibles par la brèche (planche : passerelles et poteaux à l'intérieur).
+func _build_dome_floors(center: Vector3, radius: float) -> void:
+	var br: Dictionary = cfg.get("breach", {})
+	var az := deg_to_rad(float(br.get("azimuth", -20.0)))
+	var steel := _st("steel")
+	var rail := _st("rail")
+	for level: float in [10.0, 17.0]:
+		var y := level
+		var r := sqrt(maxf(radius * radius - pow(y - center.y, 2.0), 1.0)) - 3.0
+		# Passerelle en arc face à la brèche
+		var arc := 10
+		for i in arc:
+			var a0 := az + deg_to_rad(-45.0 + 90.0 * i / arc)
+			var a1 := az + deg_to_rad(-45.0 + 90.0 * (i + 1) / arc)
+			var o0 := center + Vector3(cos(a0) * r, y - center.y, sin(a0) * r)
+			var o1 := center + Vector3(cos(a1) * r, y - center.y, sin(a1) * r)
+			var i0 := center + Vector3(cos(a0) * (r - 3.0), y - center.y, sin(a0) * (r - 3.0))
+			var i1 := center + Vector3(cos(a1) * (r - 3.0), y - center.y, sin(a1) * (r - 3.0))
+			_box(steel, (o0 + o1 + i0 + i1) * 0.25, Vector3((o1 - o0).length() * 0.5 + 0.05, 0.15, 1.5),
+				Basis.looking_at((i0 - o0).normalized(), Vector3.UP).orthonormalized())
+			_beam(rail, o0 + Vector3.UP * 1.1, o1 + Vector3.UP * 1.1, 0.07)
+			_beam(steel, o0, Vector3(o0.x, 0.0, o0.z), 0.25)
+			if i % 2 == 0:
+				_beam(rail, o0, o0 + Vector3.UP * 1.1, 0.06)
+
+
+## Bâche claire accrochée au bas de la brèche (planche : toile qui pend sur la charpente), ondulée.
+func _build_tarp(center: Vector3, radius: float) -> void:
+	var br: Dictionary = cfg.get("breach", {})
+	if br.is_empty():
+		return
+	var st := _st("tarp")
+	var az := deg_to_rad(float(br.get("azimuth", -20.0)) + 18.0)
+	var top_el := deg_to_rad(14.0)
+	var cols := 8
+	var rows := 6
+	var width := deg_to_rad(17.0)
+	var pts := []
+	for j in rows + 1:
+		var row := []
+		for i in cols + 1:
+			var a := az - width * 0.5 + width * i / cols
+			var drop := float(j) / rows
+			var el := top_el - drop * deg_to_rad(16.0)
+			var r := radius + 0.25 + 0.9 * sin(float(i) * 1.7 + float(j) * 0.8) * drop
+			var p := center + Vector3(cos(a) * cos(el), sin(el), sin(a) * cos(el)) * r
+			p.y -= drop * drop * 1.5 * (0.6 + 0.4 * sin(float(i) * 0.9))
+			row.append(p)
+		pts.append(row)
+	for j in rows:
+		for i in cols:
+			if j == rows - 1 and (i * 7) % 3 == 0:
+				continue   # bas déchiré
+			_quad(st, pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i])
+
+
+## Base du dôme : tambour en béton avec nervures, galerie et garde-corps jaune (planche).
+func _build_dome_base(center: Vector3, radius: float) -> void:
+	var concrete := _st("concrete")
+	var rail := _st("rail")
+	var base_r := sqrt(maxf(radius * radius - center.y * center.y, 1.0)) + 0.4
+	var h := float(cfg.get("base_height", 5.0))
+	var seg := 40
+	var floor_c := Vector3(center.x, 0.0, center.z)
+	_cylinder(concrete, floor_c, base_r, h, seg, Color(0.95, 0.95, 0.95), false)
+	_cylinder(concrete, floor_c + Vector3(0, h, 0), base_r + 1.2, 0.35, seg, Color(0.9, 0.9, 0.9))   # galerie
+	for i in seg:
+		var a := TAU * i / seg
+		var d := Vector3(cos(a), 0, sin(a))
+		_box(concrete, floor_c + d * (base_r + 0.25) + Vector3(0, h * 0.5, 0), Vector3(0.3, h * 0.5, 0.3),
+			Basis(Vector3.UP, -a), Color(0.85, 0.85, 0.85))
+		var p0 := floor_c + d * (base_r + 1.1) + Vector3(0, h + 0.35, 0)
+		var a1 := TAU * (i + 1) / seg
+		var p1 := floor_c + Vector3(cos(a1), 0, sin(a1)) * (base_r + 1.1) + Vector3(0, h + 0.35, 0)
+		_beam(rail, p0 + Vector3.UP * 1.05, p1 + Vector3.UP * 1.05, 0.07)
+		_beam(rail, p0 + Vector3.UP * 0.5, p1 + Vector3.UP * 0.5, 0.05)
+		_beam(rail, p0, p0 + Vector3.UP * 1.05, 0.06)
+
+
+# --- Porche, annexes, portail -----------------------------------------------------------------------------------
+
+func _build_porch() -> void:
+	var porch: Dictionary = layout["porch"]
+	if porch.is_empty():
+		return
+	var s: Array = porch.get("size", [10.0, 6.0, 4.0])
+	var size := Vector3(float(s[0]), float(s[1]), float(s[2]))
+	var z := float(porch.get("center_z", -33.0))
+	var c := _st("concrete")
+	var dark := _st("dark")
+	var steel := _st("steel")
+	var hazard := _st("hazard")
+	# Corps du porche, plus large que le blocage, avec une corniche
+	var body := Vector3(size.x * 1.6, size.y, size.z)
+	_box(c, Vector3(0, body.y * 0.5, z), body * 0.5)
+	_box(c, Vector3(0, body.y + 0.25, z + 0.3), Vector3(body.x * 0.5 + 0.3, 0.25, body.z * 0.5 + 0.3), Basis.IDENTITY,
+		Color(0.8, 0.8, 0.8))
+	# Porte grillagée : fond noir + barreaux, cadre jaune et noir
+	var front := z + body.z * 0.5
+	var door := Vector2(size.x * 0.62, size.y * 0.7)
+	_box(dark, Vector3(0, door.y * 0.5, front - 0.05), Vector3(door.x * 0.5, door.y * 0.5, 0.08))
+	for i in 15:
+		var x := -door.x * 0.5 + door.x * (i + 0.5) / 15.0
+		_box(steel, Vector3(x, door.y * 0.5, front + 0.05), Vector3(0.05, door.y * 0.5, 0.05))
+	for k in 5:
+		_box(steel, Vector3(0, door.y * (k + 0.5) / 5.0, front + 0.08), Vector3(door.x * 0.5, 0.04, 0.04))
+	for side: float in [-1.0, 1.0]:
+		_box(hazard, Vector3(side * (door.x * 0.5 + 0.35), door.y * 0.5, front + 0.1), Vector3(0.3, door.y * 0.5, 0.12))
+	_box(hazard, Vector3(0, door.y + 0.2, front + 0.1), Vector3(door.x * 0.5 + 0.65, 0.2, 0.12))
+	# « 12 » peint à droite de la porte (planche), usé
+	var label := Label3D.new()
+	label.name = "Numero12"
+	label.text = "12"
+	label.font_size = 360
+	label.outline_size = 0
+	label.pixel_size = 0.01
+	label.modulate = Color(0.78, 0.77, 0.72, 0.85)
+	label.shaded = true
+	label.double_sided = false
+	label.position = Vector3(door.x * 0.5 + 2.8, size.y * 0.5, front + 0.03)
+	add_child(label)
+	# Rambarde de la galerie du porche
+	var rail := _st("rail")
+	_beam(rail, Vector3(-body.x * 0.5, body.y + 1.5, front + 0.2), Vector3(body.x * 0.5, body.y + 1.5, front + 0.2), 0.07)
+
+
+func _build_annexes() -> void:
+	var r := float(layout["play_radius"])
+	var c := _st("concrete")
+	var dark := _st("dark")
+	var steel := _st("steel")
+	var index := 0
+	for a: Dictionary in layout["annexes"]:
+		var s: Array = a.get("size", [12.0, 6.0, 10.0])
+		var size := Vector3(float(s[0]), float(s[1]), float(s[2]))
+		var ang := float(a.get("angle", 0.0))
+		var d := RadomeLayout.dir(ang) * float(a.get("distance", r + 10.0))
+		var basis := Basis(Vector3.UP, -deg_to_rad(ang) + PI * 0.5)
+		var o := Vector3(d.x, 0, d.y)
+		_box(c, o + Vector3(0, size.y * 0.5, 0), size * 0.5, basis)
+		# Acrotère, bouches d'aération, porte, fenêtres, échelle
+		_box(c, o + Vector3(0, size.y + 0.3, 0), Vector3(size.x * 0.5 + 0.15, 0.3, size.z * 0.5 + 0.15), basis,
+			Color(0.82, 0.82, 0.82))
+		_box(c, o + basis * Vector3(size.x * 0.2, size.y + 0.9, -size.z * 0.15), Vector3(1.4, 0.6, 1.0), basis)
+		_box(steel, o + basis * Vector3(-size.x * 0.25, size.y + 0.7, size.z * 0.1), Vector3(0.6, 0.5, 0.6), basis)
+		var face := basis * Vector3(0, 0, size.z * 0.5 + 0.06)
+		_box(dark, o + face + basis * Vector3(-size.x * 0.2, 1.3, 0), Vector3(1.0, 1.3, 0.05), basis)
+		_box(steel, o + face + basis * Vector3(size.x * 0.22, 1.6, 0), Vector3(1.6, 1.0, 0.05), basis)
+		for k in 3:
+			_box(dark, o + face + basis * Vector3(-size.x * 0.4 + k * 1.4, size.y * 0.7, 0), Vector3(0.45, 0.35, 0.04), basis)
+		var lx := o + face + basis * Vector3(size.x * 0.45, 0, 0.3)
+		for side: float in [-0.3, 0.3]:
+			_beam(_st("rail"), lx + basis * Vector3(side, 0, 0), lx + basis * Vector3(side, size.y + 1.0, 0), 0.06)
+		for k in int(size.y / 0.4):
+			_beam(_st("rail"), lx + basis * Vector3(-0.3, 0.3 + k * 0.4, 0), lx + basis * Vector3(0.3, 0.3 + k * 0.4, 0), 0.04)
+		if index == 0:
+			_build_mast(o + basis * Vector3(-size.x * 0.3, size.y, 0), basis)
+		else:
+			_build_barrels(o + face + basis * Vector3(-size.x * 0.1, 0, 1.4), basis)
+		_lamp(o + face + basis * Vector3(-size.x * 0.2, 2.9, 0.2))
+		index += 1
+
+
+## Mât d'antennes en treillis et parabole (planche : annexe de gauche).
+func _build_mast(base: Vector3, basis: Basis) -> void:
+	var steel := _st("steel")
+	var h := float(cfg.get("mast_height", 14.0))
+	var w := 0.7
+	var corners := [Vector3(-w, 0, -w), Vector3(w, 0, -w), Vector3(w, 0, w), Vector3(-w, 0, w)]
+	for i in 4:
+		var a: Vector3 = corners[i]
+		var b: Vector3 = corners[(i + 1) % 4]
+		_beam(steel, base + a, base + a * 0.35 + Vector3.UP * h, 0.1)
+		for k in 6:
+			var y0 := h * k / 6.0
+			var y1 := h * (k + 1) / 6.0
+			var s0 := 1.0 - 0.65 * y0 / h
+			var s1 := 1.0 - 0.65 * y1 / h
+			_beam(steel, base + a * s0 + Vector3.UP * y0, base + b * s1 + Vector3.UP * y1, 0.05)
+	_beam(steel, base + Vector3.UP * h, base + Vector3.UP * (h + 3.0), 0.08)
+	_beam(steel, base + Vector3(0, h - 1.0, 0), base + basis * Vector3(1.2, h - 1.0, 0), 0.05)
+	# Parabole : calotte tournée vers le ciel du sud
+	var dish := _st("dish")
+	var dc := base + basis * Vector3(3.0, 1.6, 2.0)
+	var axis := (basis * Vector3(0.0, 0.8, 1.0)).normalized()
+	var x := axis.cross(Vector3.UP).normalized()
+	var y := axis.cross(x)
+	var seg := 16
+	var rr := 1.4
+	for i in seg:
+		var a0 := TAU * i / seg
+		var a1 := TAU * (i + 1) / seg
+		var p0 := dc + (x * cos(a0) + y * sin(a0)) * rr
+		var p1 := dc + (x * cos(a1) + y * sin(a1)) * rr
+		_tri(dish, dc - axis * 0.5, p0, p1)
+		_tri(dish, dc - axis * 0.5, p1, p0)
+	_beam(steel, dc - axis * 0.5, dc - axis * 0.5 - Vector3.UP * 1.6, 0.12)
+
+
+func _build_barrels(at: Vector3, basis: Basis) -> void:
+	var st := _st("barrel")
+	for i in 6:
+		var p := at + basis * Vector3((i % 3) * 0.75, 0, (i / 3) * 0.75)
+		_cylinder(st, p, 0.3, 0.9, 10)
+	_box(_st("steel"), at + basis * Vector3(2.8, 0.5, 0.2), Vector3(0.6, 0.5, 0.6), basis)
+
+
+func _build_gate() -> void:
+	var gate: Dictionary = layout["gate"]
+	if gate.is_empty():
+		return
+	var r := float(layout["play_radius"])
+	var d := RadomeLayout.dir(float(gate.get("angle", 90.0)))
+	var width := float(gate.get("width", 8.0))
+	var height := float(gate.get("height", 5.0))
+	var tangent := Vector2(-d.y, d.x)
+	for side: float in [-1.0, 1.0]:
+		var p := d * (r + 2.5) + tangent * side * (width * 0.5 + 0.6)
+		_box(_st("concrete"), Vector3(p.x, height * 0.35, p.y), Vector3(0.6, height * 0.35, 0.6))
+		_box(_st("hazard"), Vector3(p.x, height * 0.7 + 0.4, p.y), Vector3(0.45, 0.4, 0.45))
+
+
+func _lamp(at: Vector3) -> void:
+	var light := OmniLight3D.new()
+	light.position = at + Vector3(0, 0, 0.6)
+	light.light_color = Color(1.0, 0.86, 0.62)
+	light.light_energy = 0.9
+	light.omni_range = 6.0
+	light.shadow_enabled = false
+	add_child(light)
+	var bulb := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.6, 0.12, 0.25)
+	bulb.mesh = box
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1.0, 0.92, 0.75)
+	m.emission_enabled = true
+	m.emission = Color(1.0, 0.88, 0.65)
+	m.emission_energy_multiplier = 2.5
+	bulb.material_override = m
+	bulb.position = at + Vector3(0, 0, 0.15)
+	add_child(bulb)
+
+
+# --- Sol, rochers, montagnes ------------------------------------------------------------------------------------
+
+func _build_ground() -> void:
+	var tundra := MeshInstance3D.new()
+	tundra.name = "Tundra"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(900, 900)
+	tundra.mesh = plane
+	var m := ShaderMaterial.new()
+	m.shader = TUNDRA_SHADER
+	tundra.material_override = m
+	tundra.position = Vector3(0, -0.01, 0)
+	add_child(tundra)
+	# Lac au nord-ouest (planche : eau froide entre les montagnes)
+	var lake := MeshInstance3D.new()
+	lake.name = "Lake"
+	var lp := PlaneMesh.new()
+	lp.size = Vector2(260, 120)
+	lake.mesh = lp
+	lake.material_override = _std(Color(0.42, 0.5, 0.58), 0.08, 0.0)
+	lake.position = Vector3(-180, 0.02, -200)
+	lake.rotation.y = 0.4
+	add_child(lake)
+
+
+## Rochers hors de la piste : surtout au sud (premier plan de la caméra) ; positions par hachage, jamais sur la piste.
+func _build_rocks() -> void:
+	var st := _st("rock")
+	var r := float(layout["play_radius"])
+	var count := int(cfg.get("rocks", 40))
+	var base := geodesic(1)
+	for i in count:
+		var ang := deg_to_rad(40.0 + 100.0 * _hash(i * 1.31)) if i % 3 != 0 else TAU * _hash(i * 2.7)
+		var dist := r + 3.0 + 22.0 * _hash(i * 3.17)
+		var center := Vector3(cos(ang) * dist, 0, sin(ang) * dist)
+		if Vector2(center.x, center.z - float((layout["dome"] as Dictionary).get("center_z", -55.0))).length() < 30.0:
+			continue
+		var size := 0.5 + 1.8 * pow(_hash(i * 5.03), 2.0)
+		var squash := Vector3(1.0 + 0.6 * _hash(i * 0.7), 0.55 + 0.3 * _hash(i * 1.9), 1.0 + 0.5 * _hash(i * 2.3)) * size
+		for t: Array in base["tris"]:
+			var pts := []
+			for v: Vector3 in t:
+				var bump := 0.8 + 0.4 * _hash(v.x * 13.0 + v.y * 7.0 + v.z * 3.0 + i)
+				pts.append(center + Vector3(v.x * squash.x, maxf(v.y, -0.2) * squash.y, v.z * squash.z) * bump)
+			_tri(st, pts[0], pts[1], pts[2])
+
+
+## Chaîne de montagnes enneigées en anneau lointain (planche : sommets blancs, vallée, lac) : grille polaire déformée
+## (crêtes par somme de sinus et pics par hachage), plus haute au fond qu'au premier plan.
+func _build_mountains() -> void:
+	var st := _st("mountain")
+	var cols := int(cfg.get("mountain_peaks", 48)) * 4
+	var rows := 7
+	var inner := float(cfg.get("mountain_inner", 320.0))
+	var depth := 220.0
+	var grid := []
+	for j in rows + 1:
+		var row := []
+		var v := float(j) / rows
+		for i in cols + 1:
+			var a := TAU * i / cols
+			var ridge := 0.55 + 0.25 * sin(a * 3.0 + 1.3) + 0.2 * sin(a * 7.0 + 0.4) + 0.15 * sin(a * 17.0)
+			var peak := pow(_hash(floor(float(i) / 4.0) * 1.7 + 0.3), 2.0)
+			var hgt := (40.0 + 90.0 * ridge + 50.0 * peak) * sin(v * PI) * (0.85 + 0.3 * _hash(i * 0.37 + j * 3.1))
+			var rr := inner + depth * v + 25.0 * sin(a * 5.0 + v * 3.0)
+			row.append(Vector3(cos(a) * rr, hgt - 2.0, sin(a) * rr))
+		grid.append(row)
+	for j in rows:
+		for i in cols:
+			_quad(st, grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i])
+
+
+func _build_lights() -> void:
+	var porch: Dictionary = layout["porch"]
+	if porch.is_empty():
+		return
+	var s: Array = porch.get("size", [10.0, 6.0, 4.0])
+	var z := float(porch.get("center_z", -33.0)) + float(s[2]) * 0.5
+	_lamp(Vector3(0, float(s[1]) * 0.7 + 0.6, z))

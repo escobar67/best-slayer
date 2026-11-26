@@ -3,14 +3,23 @@ extends Node
 ## scène de partie `radome_arena.tscn`, ce nœud remplace l'habillage de nuit de la Cour (`arena_look.gd`) : il pose son
 ## propre environnement et règle le soleil hérité. Éclairage provisoire du blocage (phase 1).
 
+const SKY_SHADER := preload("res://assets/shaders/radome/radome_sky.gdshader")
+const GameData := preload("res://src/core/game_data.gd")
+
+
 func _ready() -> void:
 	var arena := get_parent()
 	var we := arena.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	var data: Dictionary = GameData.get_domain("arena_radome") if GameData.get_state() != GameData.State.NOT_LOADED else {}
+	var detail: Dictionary = data.get("decor_detail", {})
+	var detailed := bool(detail.get("enabled", false))
 	if we != null:
-		we.environment = day_environment()
+		we.environment = day_environment(detailed)
 	var sun := arena.get_node_or_null("Sun") as DirectionalLight3D
 	if sun != null:
-		sun.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-50.0), deg_to_rad(30.0), 0.0)), Vector3(0, 20, 0))
+		# Décor détaillé : soleil plus bas venant de l'ouest (planche : dôme éclairé à gauche, ombres longues)
+		var euler := Vector3(deg_to_rad(-34.0), deg_to_rad(-62.0), 0.0) if detailed else Vector3(deg_to_rad(-50.0), deg_to_rad(30.0), 0.0)
+		sun.transform = Transform3D(Basis.from_euler(euler), Vector3(0, 20, 0))
 		sun.light_color = Color(1.0, 0.96, 0.9)
 		sun.light_energy = 1.0
 		sun.shadow_enabled = true
@@ -19,15 +28,28 @@ func _ready() -> void:
 
 
 ## Ciel de jour, lumière ambiante du ciel, léger brouillard bleuté au loin.
-static func day_environment() -> Environment:
+static func day_environment(detailed := false) -> Environment:
+	var sky := Sky.new()
+	if detailed:
+		var sm := ShaderMaterial.new()
+		sm.shader = SKY_SHADER
+		sky.sky_material = sm
+	else:
+		sky.sky_material = _procedural_sky()
+	return _environment(sky)
+
+
+static func _procedural_sky() -> ProceduralSkyMaterial:
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = Color(0.28, 0.46, 0.74)
 	sky_mat.sky_horizon_color = Color(0.66, 0.74, 0.84)
 	sky_mat.sky_curve = 0.15
 	sky_mat.ground_bottom_color = Color(0.2, 0.21, 0.2)
 	sky_mat.ground_horizon_color = Color(0.6, 0.66, 0.72)
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
+	return sky_mat
+
+
+static func _environment(sky: Sky) -> Environment:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -41,6 +63,6 @@ static func day_environment() -> Environment:
 	env.glow_bloom = 0.02
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.66, 0.73, 0.82)
-	env.fog_density = 0.0015
+	env.fog_density = 0.0015 if sky.sky_material is ProceduralSkyMaterial else 0.0007
 	env.fog_sky_affect = 0.3
 	return env

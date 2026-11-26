@@ -1,0 +1,55 @@
+extends SceneTree
+## Décor détaillé du Radôme 12 (2026-11-26) depuis la caméra de jeu : début de partie face au dôme, vague en cours,
+## et une vue large (caméra reculée) pour comparer à la planche design/art/PNG/arene_radome_12_jour.png.
+## Ligne « PERF » : appels de dessin, objets, primitives.
+##   xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan --resolution 1600x900 \
+##     --fixed-fps 30 --audio-driver Dummy -s res://tools/qa/capture_radome_decor.gd -- <suffixe>
+
+const MapCatalog := preload("res://src/core/map_catalog.gd")
+const GameData := preload("res://src/core/game_data.gd")
+var _suffix := "apres"
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		_suffix = args[0]
+	_run.call_deferred()
+
+
+func _shot(name: String) -> void:
+	for i in 2:
+		await process_frame
+	var file := "radome-decor-%s-%s-2026-11-26.jpg" % [name, _suffix]
+	var img := root.get_viewport().get_texture().get_image()
+	print("SHOT ", file, " ", img.save_jpg(ProjectSettings.globalize_path("res://production/qa/evidence/" + file), 0.88))
+	print("PERF %s draw=%d objets=%d prims=%d" % [name, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+
+
+func _run() -> void:
+	var settings := root.get_node("MatchSettings")
+	settings.set("map", "radome")
+	settings.set("hero", "fantassin")
+	settings.set("mutators", "off")
+	settings.set("mode", "tranche")
+	(root.get_node("Settings").get("video") as Dictionary)["fx_quality"] = 2
+	change_scene_to_file(MapCatalog.scene(GameData.get_domain("arena_maps"), "radome"))
+	for i in 60:
+		await process_frame
+	var player := get_first_node_in_group("player") as Node3D
+	player.set("hub_mode", true)
+	await _shot("1-debut")
+	for i in 300:
+		await process_frame
+	await _shot("2-vague")
+	# Vue large : la caméra de jeu reculée et relevée, comme la « vue en jeu » de la planche
+	var cam := player.get("camera") as Camera3D
+	var arm := player.get("spring_arm") as SpringArm3D
+	arm.spring_length = 14.0
+	arm.rotation.x = deg_to_rad(-6.0)
+	for i in 4:
+		await process_frame
+	await _shot("3-large")
+	quit()

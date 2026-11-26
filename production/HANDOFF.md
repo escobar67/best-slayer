@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-26 (Claude, conversation avec Juan David, branche `claude/2026-11-26-radome-decor`) : **décor détaillé du
+  Radôme 12** d'après la planche (point 6, choix de Juan David : le Radôme avant la Fonderie). `src/levels/radome/
+  radome_decor.gd` (présentation seule, aucune collision, un maillage par matériau) : dôme géodésique (fréquence 5,
+  panneaux blanc usé, charpente rouillée, brèche d'un seul tenant à l'est-sud-est avec étages, garde-corps et bâche),
+  base à galerie, porche « 12 » à porte grillagée et cadre jaune et noir, annexes (mât d'antennes, parabole, fûts,
+  échelles, lampes), toundra enneigée, rochers, lac, chaîne de montagnes ; piste en asphalte mat avec anneaux peints,
+  caillebotis, muret en béton et garde-corps jaune, blocs « jersey » (collisions inchangées) ; ciel nuageux et soleil
+  bas de l'ouest (`radome_look.gd`). Shaders `assets/shaders/radome/`. Réglages `arena_radome.json > decor_detail`
+  (`enabled: false` = blocage gris). `data_version` 68. Coût mesuré (rendu logiciel) : +19 appels de dessin (≈ 620),
+  +40 à 100 k primitives. Captures `production/qa/evidence/radome-decor-*-2026-11-26.jpg`, planche
+  `radome-decor-planche-avant-apres-2026-11-26.jpg` (`tools/qa/capture_radome_decor.gd`). Test
+  `tests/unit/levels/radome_decor_test.gd`. Reste : avis de Juan David sur carte graphique ; neige des sommets
+  discrète ; perf à 60 ennemis non mesurée sur cette carte ; coop en ligne sur le Radôme (inchangé).
 - 2026-11-26 (Claude, conversation avec Juan David, branche `claude/2026-11-26-ennemis-pesants`, partie de
   `claude/2026-11-26-telegraphes-impacts`) : **attaques ennemies pesantes** (anticipation, arrêt de frame,
   récupération : `src/gameplay/enemies/attack_weight_model.gd`, `enemy_animator.gd > _apply_weight`,
