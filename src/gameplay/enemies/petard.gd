@@ -73,9 +73,7 @@ func _explode(at: Vector3, killed_during_fuse: bool) -> void:
 	Audio.play("explosion", at)
 	blast(at, radius, damage, true, blast_knockback, credit)
 	Fx.ring(get_parent(), at, radius, Color(1.0, 0.55, 0.12, 0.95))
-	for node in get_tree().get_nodes_in_group("player"):
-		if node.has_method("add_shake") and (node as Node3D).global_position.distance_to(at) < 12.0:
-			node.call("add_shake", 0.4)
+	Feedback.shake_near("petard_explosion", at)   # trauma qui baisse avec la distance (feedback.json > shake_near)
 
 
 func _on_phase_entered(p: int) -> void:

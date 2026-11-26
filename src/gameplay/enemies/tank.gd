@@ -78,6 +78,7 @@ func _slam() -> void:
 		Combat.hit(hero, damage, global_position, slam_knockback, enemy_opts())
 	Fx.ring(get_parent(), global_position + fwd * slam_range * 0.6, slam_range * 0.6, Color(1.0, 0.25, 0.15, 0.8))
 	Audio.play("hit", global_position)
+	Feedback.shake_near("tank_slam", global_position + fwd * slam_range * 0.6)
 	on_attack_performed(global_position + fwd * 1.5)
 
 

@@ -467,6 +467,23 @@ puis dézoomer d'un coup lorsqu'elle frappe. La caméra aurait alors une sorte d
   apprend à lire les mouvements des ennemis. Les télégraphes actuels restent tels quels ; ne pas reproposer de
   marques au sol pour les ennemis communs sans sa demande.
 
+## Attaques ennemies pesantes et caméra (2026-11-26, demande de Juan David — à valider en jeu)
+
+- **R-W1. Anticipation** (préparation) : le modèle de l'ennemi recule le buste et se ramasse, le gros du geste en fin
+  de préparation (`pose = −lean_back × t²`, `crouch × t²`) ; le Pétard tremble sur sa mèche. Faucheur 14° / 12 cm,
+  Tank 16° / 15 cm, Tireur 6° / 5 cm.
+- **R-W2. Frappe et arrêt de frame** : bascule vers l'avant en 1/40 s (Faucheur 22°, Tank 20°, Tireur −10° = recul du
+  tir) ; quand le coup touche un héros, le geste de l'attaquant se fige `hit_hold_s` (70 ms, Tank 100 ms).
+- **R-W3. Récupération** : l'ennemi reste penché (`recover_lean` × frappe) pendant `recover_hold` de sa récupération,
+  puis se redresse en douceur ; le clip d'attaque est ralenti à `recover_rate` (0,75, Tank 0,6).
+  Réglages : `feedback.json > enemy_weight` (`enabled: false` = ancien comportement). Présentation seule : seules la
+  pose du nœud `Model` et la vitesse du clip changent, jamais les durées de l'IA ni la position simulée.
+  Héros non touchés (décision de Juan David : ennemis seulement).
+- **R-W4. Secousse des gros impacts ennemis proches** : `Feedback.shake_near` (claque du Tank 0,3 sous 8 m, explosion
+  du Pétard 0,5 sous 12 m), `trauma × (1 − d / rayon)²`, héros local seulement ; remplace la secousse fixe 0,4 du
+  Pétard. Les gros coups des héros secouaient déjà (`shake > finisher`, `ultimate`) ; le cadrage en combat de groupe
+  est déjà assuré par R-M3 (la caméra monte et recule quand la foule se resserre).
+
 ## Open Questions
 
 1. Faut-il un léger **ralenti** (pas un arrêt) au kill d'un boss et à la victoire ? (visuel local uniquement)
