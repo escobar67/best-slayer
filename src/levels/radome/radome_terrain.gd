@@ -10,6 +10,10 @@ extends Node3D
 
 const RadomeLayout := preload("res://src/levels/radome/radome_layout.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const RadomeDecor := preload("res://src/levels/radome/radome_decor.gd")
+const ASPHALT_SHADER := preload("res://assets/shaders/radome/radome_asphalt.gdshader")
+const CONCRETE_SHADER := preload("res://assets/shaders/radome/radome_concrete.gdshader")
+const GRATE_SHADER := preload("res://assets/shaders/fonderie_grate.gdshader")
 
 ## Couleurs du blocage : piste plus sombre et mate que la périphérie (art bible : centre sombre, mat, dégagé).
 const PAD_COLOR := Color(0.2, 0.21, 0.22)
@@ -19,12 +23,21 @@ const DOME_COLOR := Color(0.47, 0.46, 0.43)
 
 ## Disposition construite (voir RadomeLayout.build)
 var layout: Dictionary
+## Décor détaillé de la planche (phase 3, 2026-11-26) : arena_radome.json > decor_detail ; vide ou `enabled: false`
+## = volumes gris du blocage. Ne change aucune collision.
+var detail: Dictionary
+var _concrete_mat: Material
+var _rail_mat: Material
 
 
 func _ready() -> void:
 	if GameData.get_state() == GameData.State.NOT_LOADED:
 		GameData.load_all()
-	layout = RadomeLayout.build(GameData.get_domain("arena_radome"))
+	var data: Dictionary = GameData.get_domain("arena_radome")
+	layout = RadomeLayout.build(data)
+	detail = data.get("decor_detail", {})
+	if not bool(detail.get("enabled", false)):
+		detail = {}
 	_hide_inherited_bounds()
 	_build_geometry()
 
@@ -52,20 +65,42 @@ func _build_geometry() -> void:
 	_shape(floor_body, floor_shape, Vector3(0, -0.5, 0))
 	var ground := PlaneMesh.new()
 	ground.size = Vector2(200, 200)
-	_mesh(geo, ground, Vector3(0, 0, 0), GROUND_COLOR, "Ground")
+	var ground_mi := _mesh(geo, ground, Vector3(0, 0, 0), GROUND_COLOR, "Ground")
+	ground_mi.visible = detail.is_empty()   # le décor détaillé pose sa toundra
 	var pad := CylinderMesh.new()
 	pad.top_radius = r + 0.6
 	pad.bottom_radius = r + 0.6
 	pad.height = 0.04
 	pad.radial_segments = 96
-	_mesh(geo, pad, Vector3(0, 0.02, 0), PAD_COLOR, "Pad")
+	var pad_mi := _mesh(geo, pad, Vector3(0, 0.02, 0), PAD_COLOR, "Pad")
+	if not detail.is_empty():
+		var asphalt := ShaderMaterial.new()
+		asphalt.shader = ASPHALT_SHADER
+		asphalt.set_shader_parameter("line_r", r - 1.9)
+		asphalt.set_shader_parameter("inner_r", r - 4.0)
+		pad_mi.material_override = asphalt
 	var drain: Dictionary = layout["drain"]
 	if not drain.is_empty():
 		var ring := TorusMesh.new()
 		ring.inner_radius = float(drain.get("inner", r - 1.6))
 		ring.outer_radius = ring.inner_radius + float(drain.get("width", 0.9))
 		ring.rings = 96
-		_mesh(geo, ring, Vector3(0, 0.03, 0), PAD_COLOR.darkened(0.45), "Drain").scale = Vector3(1, 0.05, 1)
+		var drain_mi := _mesh(geo, ring, Vector3(0, 0.03, 0), PAD_COLOR.darkened(0.45), "Drain")
+		drain_mi.scale = Vector3(1, 0.05, 1)
+		if not detail.is_empty():
+			var grate := ShaderMaterial.new()
+			grate.shader = GRATE_SHADER
+			grate.set_shader_parameter("bars", 600.0)
+			drain_mi.material_override = grate
+	if not detail.is_empty():
+		var cm := ShaderMaterial.new()
+		cm.shader = CONCRETE_SHADER
+		_concrete_mat = cm
+		var rail := StandardMaterial3D.new()
+		rail.albedo_color = Color(0.62, 0.5, 0.18)
+		rail.roughness = 0.7
+		rail.metallic = 0.3
+		_rail_mat = rail
 	_build_wall(geo, r)
 	var barriers := Node3D.new()
 	barriers.name = "Barriers"
@@ -80,10 +115,19 @@ func _build_geometry() -> void:
 		var shape := BoxShape3D.new()
 		shape.size = size
 		_shape(body, shape, Vector3.ZERO)
-		var box := BoxMesh.new()
-		box.size = size
-		_mesh(body, box, Vector3.ZERO, CONCRETE_COLOR)
-	_build_decor(geo, r)
+		if detail.is_empty():
+			var box := BoxMesh.new()
+			box.size = size
+			_mesh(body, box, Vector3.ZERO, CONCRETE_COLOR)
+		else:
+			var jersey := _mesh(body, jersey_mesh(size), Vector3(0, -size.y * 0.5, 0), CONCRETE_COLOR)
+			jersey.material_override = _concrete_mat
+	if detail.is_empty():
+		_build_decor(geo, r)
+	else:
+		var decor: Node3D = RadomeDecor.new()
+		decor.call("setup", layout, detail)
+		geo.add_child(decor)
 
 
 ## Muret de la piste : `segments` pans ; collision haute (`block_height`) pour qu'on ne l'enjambe pas, muret visible bas.
@@ -110,16 +154,21 @@ func _build_wall(geo: Node3D, r: float) -> void:
 		_shape(body, shape, Vector3(0, block * 0.5, 0))
 		var box := BoxMesh.new()
 		box.size = Vector3(length, height, thick)
-		_mesh(body, box, Vector3(0, height * 0.5, 0), CONCRETE_COLOR)
+		var wall_mi := _mesh(body, box, Vector3(0, height * 0.5, 0), CONCRETE_COLOR)
+		if _concrete_mat != null:
+			wall_mi.material_override = _concrete_mat
 		# Garde-corps au-dessus du muret : montre qu'on ne l'enjambe pas (la collision monte à `block_height`)
 		var rail_h := float(w.get("rail_height", 0.0))
 		if rail_h > 0.0:
 			var rail := BoxMesh.new()
 			rail.size = Vector3(length, 0.08, 0.08)
-			_mesh(body, rail, Vector3(0, height + rail_h, 0), CONCRETE_COLOR.darkened(0.4))
+			var rail_mi := _mesh(body, rail, Vector3(0, height + rail_h, 0), CONCRETE_COLOR.darkened(0.4))
 			var post := BoxMesh.new()
 			post.size = Vector3(0.08, rail_h, 0.08)
-			_mesh(body, post, Vector3(0, height + rail_h * 0.5, 0), CONCRETE_COLOR.darkened(0.4))
+			var post_mi := _mesh(body, post, Vector3(0, height + rail_h * 0.5, 0), CONCRETE_COLOR.darkened(0.4))
+			if _rail_mat != null:
+				rail_mi.material_override = _rail_mat
+				post_mi.material_override = _rail_mat
 
 
 ## Périphérie sans collision : dôme géodésique (sphère facettée), annexes, portail du sud.
@@ -168,6 +217,47 @@ func _build_decor(geo: Node3D, r: float) -> void:
 			var post := BoxMesh.new()
 			post.size = Vector3(1.2, height, 1.2)
 			_mesh(decor, post, Vector3(p.x, height * 0.5, p.y), CONCRETE_COLOR.darkened(0.25), "GatePost")
+
+
+## Bloc « jersey » de la planche (« Couvert bas ») : profil trapézoïdal à pied élargi, posé au sol, même emprise
+## que la collision en boîte (`size`). Exemple : `jersey_mesh(Vector3(2.6, 0.75, 1.0))`.
+static func jersey_mesh(size: Vector3) -> ArrayMesh:
+	var hx := size.x * 0.5
+	var d := size.z * 0.5
+	var h := size.y
+	# Profil (z, y) de bas en haut : pied plein, pente, fût étroit
+	var prof := [Vector2(-d, 0.0), Vector2(-d, 0.12 * h), Vector2(-d * 0.62, 0.32 * h), Vector2(-d * 0.3, h),
+		Vector2(d * 0.3, h), Vector2(d * 0.62, 0.32 * h), Vector2(d, 0.12 * h), Vector2(d, 0.0)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in prof.size() - 1:
+		var a: Vector2 = prof[i]
+		var b: Vector2 = prof[i + 1]
+		var p := [Vector3(-hx, a.y, a.x), Vector3(hx, a.y, a.x), Vector3(hx, b.y, b.x), Vector3(-hx, b.y, b.x)]
+		st.add_vertex(p[0])
+		st.add_vertex(p[2])
+		st.add_vertex(p[1])
+		st.add_vertex(p[0])
+		st.add_vertex(p[3])
+		st.add_vertex(p[2])
+	for side: float in [-1.0, 1.0]:
+		for i in range(1, prof.size() - 1):
+			var a: Vector2 = prof[0]
+			var b: Vector2 = prof[i]
+			var c: Vector2 = prof[i + 1]
+			var pa := Vector3(side * hx, a.y, a.x)
+			var pb := Vector3(side * hx, b.y, b.x)
+			var pc := Vector3(side * hx, c.y, c.x)
+			if side > 0.0:
+				st.add_vertex(pa)
+				st.add_vertex(pc)
+				st.add_vertex(pb)
+			else:
+				st.add_vertex(pa)
+				st.add_vertex(pb)
+				st.add_vertex(pc)
+	st.generate_normals()
+	return st.commit()
 
 
 func _shape(body: CollisionObject3D, shape: Shape3D, offset: Vector3) -> void:
