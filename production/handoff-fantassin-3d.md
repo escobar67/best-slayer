@@ -477,3 +477,37 @@ en argile puis rendu : face, 3/4, profil sain, profil consumé, dos).
 - **Suite proposée** : cheveux : regrouper les mèches en nappes peignées (3 ou 4 mèches parallèles par nappe, même phase d'ondulation),
   spirale du dessus dessinée à la main comme la frange, ou sculpt haut-poly cuit ; cou : épaissir trapèzes / remonter les épaules sur le
   corps (décision de Juan David), prolonger la zone consumée sur le buste ; poids de peau de `T14` à transférer depuis le corps, puis rig.
+
+## Assemblage v15 — séance PC du 2026-11-26 (après-midi) : proportions tête / cou / corps, livré pour avis, PAS validé
+Motif : Juan David : « la tête intégrée au corps a un COU DE 3 MÈTRES, regarde les PROPORTIONS » ; juger sur le **corps entier**, pas sur un gros
+plan du cou ; « les cheveux, t'y es presque » (retouches légères seulement). Visage v13 inchangé (validé).
+Planches : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v15-corps-entier.jpg` (splash art, vue A de `corps_T_et_A_face.png`,
+puis corps entier face / 3/4 / profil / dos, tous à la même hauteur semelle → haut des cheveux ; lignes : bleu = sommet du crâne, rouge =
+menton, jaune = creux des clavicules 145 cm), `…-avant-apres-corps-entier.jpg` (v14 en haut, v15 en bas, même mise en page),
+`…-buste-controle.jpg` (contrôle secondaire, rendu et argile).
+- **Fichiers PC** (non commités) : `.scratch\fantassin-v15\15_modele.blend` (copie de `14_modele.blend`, intact). Objets neufs : `T15`,
+  `OEIL15_*`, `OREILLE15_*`, `Cheveux15` (5 886 tris), `CORPS15`, `ASSEMBLAGE15` (17 947 tris). Textures `tex15\` (tête et corps : albedo,
+  émission ; le matériau `Fantassin` du corps v5 n'est pas modifié, copie `Fantassin15`).
+- **Scripts** : `tools/blender/fantassin_refonte/v15/` = `.scratch\fantassin-v15\s15\`. Chaîne ≈ 15 s par `K.bg` :
+  `import v15_assemblage as A ; A.essai(1.04, 152.6) ; A.planche(sortie)` (mesures : `A.mesures()`, v14 : `A.mesures14()`).
+  - `v15_cou` : copie de `v14_cou` ; la tête est mise à l'échelle autour du menton (`ECH`) puis descendue (`DZ`) ; `poids_cou` s'adapte à la
+    hauteur restante entre mandibule et anneau (≈ 1 cm sous le menton quand la tête descend).
+  - `v15_assemblage` : corps coupé à 152 cm, base du cou élargie (côtés et nuque, +14 %, naissance des trapèzes) ; cou de la tête évasé
+    jusqu'à l'anneau du corps (plus haut vers la nuque) puis soudé sommet à sommet ; vêtements repoussés hors du cou ; cheveux resserrés
+    sur les côtés (`serre` 0,86) et mèches libres sous le lobe remontées de 45 % (racines fixes) ; `degager_cheveux` sort les pointes
+    entrées dans l'épaulière / le col (33 sommets) ; `consumer_corps` prolonge la peau consumée du cou vers la clavicule gauche.
+- **Mesures (cm ; « tête » = menton → sommet du crâne)** — v14 → v15 : tête 20,13 → 20,92 ; hauteur 177,7 → 174,3 ; **8,83 → 8,33 têtes** ;
+  menton 156,84 → 152,62 ; **cou visible menton → clavicules 11,8 → 7,6 cm (0,59 → 0,36 tête)** ; épaules (acromions 46,6) / largeur de tête
+  3,15 → 3,03 ; largeur des cheveux 34,2 → 30,6. Soudure : 138 sommets des deux côtés, écart 0,000 cm, 0 arête de bord.
+  Références lues au pixel (unité = œil → menton, plus fiable que le sommet du crâne caché par les cheveux) : sol → menton 18,4 (vue A) à
+  20,7 (4 vues) ; v14 16,0 ; v15 15,0. Cou menton → col : réf. 0,62 à 0,82 ; v14 1,21 ; v15 0,75.
+- **Jugement honnête** : le cou n'est plus long ; menton juste au-dessus du col, trapèzes qui montent, cou large. Les références sont
+  à ~9,5-10 têtes : la tête v15 y est **plus grosse** que sur l'illustration (sol → menton 15,0 contre 18,4) ; l'agrandir encore (×1,16
+  de l'essai précédent, 7,6 têtes) l'éloignait des références, la réduire changerait le visage validé : compromis × 1,04, à trancher par
+  Juan David. Épaules du corps v5 encore un peu basses par rapport au menton (réf. : deltoïdes plus hauts) ; chevelure encore plus
+  volumineuse que la référence sur les côtés et en profil.
+- **Pièges nouveaux** : une hauteur de fondu fixe sous la mandibule n'atteint jamais 1 à l'anneau quand la tête descend (crête) ; une
+  remontée de mèches appliquée sans masque `z < zr` écrase toute la chevelure au niveau du lobe ; un essai de proportion se juge avec
+  la référence à la même hauteur et une unité lisible (œil → menton), pas en gros plan du cou.
+- **Suite proposée** : décision de Juan David sur l'échelle (1,0 à 1,08) ; remonter légèrement deltoïdes / trapèzes du corps ;
+  chevelure en nappes ; poids de peau de `T15` depuis le corps, puis rig.
