@@ -1514,7 +1514,17 @@
 ## En cours
 - 2026-11-26 (Claude, conversation avec Juan David, branche `claude/2026-11-26-telegraphes-impacts`) : **télégraphes
   ennemis lisibles + impact commun sur coup touché + son d'impact 2 couches par type d'ennemi.** Hors périmètre :
-  attaques et sons du Fantassin, kits de Sévère, Brèche et Demain-9.
+  attaques et sons du Fantassin, kits de Sévère, Brèche et Demain-9 (aucun de leurs fichiers touché). PR #114.
+  Fait : (1) audit des télégraphes, mesuré (`tools/qa/capture_telegraphes.gd`, `mesure_telegraphes.py`, captures
+  `production/qa/evidence/telegraphes-*-avant-2026-11-26.jpg`), deux options A (marques au sol) / B (silhouette et
+  rythme) proposées, **décision de Juan David en attente : rien n'est codé pour les télégraphes** ; (2) impact commun :
+  recul visuel + sursaut (`hit_common.recoil`, `src/core/feedback/hit_recoil_model.gd`, `feedback_service.gd >
+  _hit_recoil`), particule en P3 ; captures `impact-commun-*-2026-11-26.jpg` (`tools/qa/capture_impact_commun.gd`) ;
+  (3) son d'impact 2 couches par type (`audio.json > enemy_impacts`, `imp_<type>_claque|masse`, clés `pitch`,
+  `length_s`, `fade_s` dans `audio_service.gd`), fichiers existants seulement. `data_version` 65. GDD R-I1 à R-I3.
+  Tests `tests/unit/feedback/hit_common_test.gd`, `tests/integration/feedback/hit_common_recoil_test.gd`,
+  `tests/unit/audio/enemy_impact_layers_test.gd`. Reste : télégraphes selon l'option choisie ; écoute des sons sur PC ;
+  constat hors périmètre : le flash d'un coup reçu teinte encore tout le corps en aplat saumon (Tank, Faucheur).
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >

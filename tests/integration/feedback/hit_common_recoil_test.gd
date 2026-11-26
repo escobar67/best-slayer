@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## Intégration de l'impact commun (2026-11-26) : un coup de héros fait reculer le corps visuel de l'ennemi dans le
-## sens du coup puis le remet en place ; la position simulée n'est pas touchée par cet effet (ADR-0005).
+## sens du coup (avec un petit sursaut) puis le remet en place ; la position simulée n'est pas touchée par cet effet (ADR-0005).
 
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const Rng := preload("res://src/core/rng.gd")
@@ -45,7 +45,10 @@ func test_hero_hit_moves_the_body_back_then_restores_it() -> void:
 	# Recul vers l'arrière de la cible (à l'opposé du héros), à plat
 	var away := (e.global_position - player.global_position)
 	away.y = 0.0
-	assert_float((e.global_basis * off).normalized().dot(away.normalized())).is_greater(0.9)
+	var flat := e.global_basis * off
+	assert_float(flat.y).is_greater_equal(0.0)   # sursaut vers le haut seulement (`lift`)
+	flat.y = 0.0
+	assert_float(flat.normalized().dot(away.normalized())).is_greater(0.9)
 	assert_vector(e.global_position).is_equal_approx(sim_before, Vector3.ONE * 0.001)
 	tw.custom_step(0.3)
 	assert_float(body.position.length()).is_less(0.005)

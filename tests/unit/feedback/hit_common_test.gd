@@ -20,7 +20,7 @@ func test_heavy_hit_pushes_twice_as_far_and_area_less() -> void:
 	assert_float(area.length()).is_equal_approx(0.05, 0.0001)   # zone prioritaire sur coup lourd
 
 
-func test_recoil_stays_flat_and_elites_move_less() -> void:
+func test_recoil_has_no_height_without_lift_and_elites_move_less() -> void:
 	var off := HitRecoilModel.offset(CFG, Vector3(0, 5, 2), Vector3(0, 0, 0), false, false, true)
 	assert_float(off.y).is_equal(0.0)
 	assert_float(off.length()).is_equal_approx(0.035, 0.0001)
@@ -31,6 +31,14 @@ func test_recoil_is_capped_and_zero_without_direction_or_config() -> void:
 	assert_float(HitRecoilModel.offset(big, Vector3(1, 0, 0), Vector3.ZERO, false, false).length()).is_equal_approx(0.2, 0.0001)
 	assert_vector(HitRecoilModel.offset(CFG, Vector3.ZERO, Vector3.ZERO, false, false)).is_equal(Vector3.ZERO)
 	assert_vector(HitRecoilModel.offset({}, Vector3(1, 0, 0), Vector3.ZERO, false, false)).is_equal(Vector3.ZERO)
+
+
+func test_lift_adds_a_small_hop_proportional_to_the_recoil() -> void:
+	var c := CFG.duplicate()
+	c["lift"] = 0.5
+	var off := HitRecoilModel.offset(c, Vector3(0, 0, 2), Vector3.ZERO, false, false)
+	assert_float(off.y).is_equal_approx(0.035, 0.0001)
+	assert_float(Vector2(off.x, off.z).length()).is_equal_approx(0.07, 0.0001)
 
 
 func test_particle_priority_defaults_to_ambient_without_common_block() -> void:

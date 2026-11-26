@@ -434,6 +434,36 @@ puis dézoomer d'un coup lorsqu'elle frappe. La caméra aurait alors une sorte d
 - **R-C3. Confort et coop** : caméra du joueur qui lance seulement (jamais celle d'un coéquipier), mis à l'échelle par
   la secousse des options (0 % = aucun mouvement de caméra), coupé à la mort ; aucun ralenti.
 
+## Impact commun et télégraphes (2026-11-26, demande de Juan David — à valider en jeu)
+
+> Objectif : télégraphes ennemis lisibles depuis la caméra de jeu, avec plusieurs ennemis à l'écran ; impact commun
+> sur chaque coup touché ; son d'impact en 2 couches par type d'ennemi. Hors périmètre : attaques et sons du
+> Fantassin, kits de Sévère, Brèche et Demain-9 (aucun de leurs fichiers n'est modifié).
+
+- **R-I1. Impact commun** (tout coup d'un héros qui fait des dégâts à un ennemi, hors boss et dégâts sur la durée) :
+  flash (existant : `flash.enemy_s`, `rim`), bascule (existant : `hit_react`), **recul visuel** du corps dans le sens
+  du coup avec un petit sursaut vertical, puis retour (`feedback.json > hit_common > recoil`,
+  `src/core/feedback/hit_recoil_model.gd`), et **particule courte** (`sparks`) passée en P3 (`particle_priority`).
+  Formule : `recul = dir_plat × a + HAUT × a × lift`, `a` = light 0,08 / heavy 0,15 / area 0,06 m (× `elite_mult`
+  0,5 pour un Élite), plafonné à `max_m` 0,2 ; aller `in_s` 0,04 s, retour `back_s` 0,16 s avec rebond.
+  Le sursaut existe parce que la caméra est derrière le héros : un recul seulement « vers l'arrière » est en
+  profondeur et se voyait à 0,7 px (mesure du 2026-11-26) ; avec `lift` 0,6 : 4 à 6 px.
+  Présentation seule (ADR-0005) : la position simulée, la collision et le `knockback` ne bougent pas ; rien n'est
+  écrit pendant un arrêt sur image (corps en `top_level`).
+- **R-I2. Son d'impact en 2 couches par type** (`audio.json > enemy_impacts`, `audio_service.gd > impact_layers`) :
+  « claque » (matière) + « masse » (poids), fichiers existants seulement, transposés (`pitch`) et coupés court
+  (`length_s`, `fade_s`). Faucheur : lame et os (`blade_catch`) + choc sourd ; Tireur : coquille qui tinte
+  (`reflect`) + choc léger ; Tank : plaque d'armure (`shield_block`) + poids (`boss_slam` coupé à 0,35 s) ; Pétard :
+  tôle creuse (`fuse_beep` grave) + souffle étouffé (`explosion` coupé à 0,16 s, −19 dB). Priorité 4 : ne passe
+  jamais devant les sons des héros. Spectre des mélanges : Tank le plus grave (72 % sous 200 Hz), Tireur le plus clair
+  (centroïde 6,2 kHz). Non écouté dans le cloud (pas de sortie son).
+- **R-I3. Audit des télégraphes** (outil `tools/qa/capture_telegraphes.gd` + `mesure_telegraphes.py`) : télégraphe =
+  couleur sur le corps seulement, un son commun aux 4 types ; rien au sol (portée, cône, rayon, visée) ; à un tiers de
+  la préparation du Faucheur, 2 à 5 % de ses pixels dans la teinte du télégraphe ; en fin de préparation, aplat de
+  couleur qui efface la silhouette ; pas de signal « esquive maintenant » ; ennemis cachés derrière le héros ; flèche
+  hors champ (`telegraph.offscreen_arrow_px`) non utilisée. Deux options proposées à Juan David (A : marques au sol
+  qui se remplissent ; B : silhouette et rythme) ; décision en attente.
+
 ## Open Questions
 
 1. Faut-il un léger **ralenti** (pas un arrêt) au kill d'un boss et à la victoire ? (visuel local uniquement)
