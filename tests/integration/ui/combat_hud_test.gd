@@ -2,6 +2,7 @@ extends GdUnitTestSuite
 ## HUD de combat dans l'arène (GDD HUD de combat) : disposition, touches, zone de vague / boss.
 
 const Rng := preload("res://src/core/rng.gd")
+const GameData_ := preload("res://src/core/game_data.gd")
 
 var arena: Node
 var wm: Node
@@ -138,3 +139,25 @@ func test_ability_ready_flashes_once() -> void:
 	flashes.erase("dash")
 	hud.call("_apply_icon", "dash", {"fill": 1.0, "barred": false, "ready": true})
 	assert_bool(flashes.has("dash")).is_false()
+
+
+## Demande de Juan David (2026-11-26) : pendant le K.O., la barre de compétences (icônes et nom de la compétence)
+## s'efface en fondu pour ne pas masquer le corps filmé par la caméra de mort ; elle revient à la réapparition.
+func test_ko_fades_the_skill_bar_out_then_back_on_respawn() -> void:
+	# Arrange
+	var row: Control = hud.get_node("HudRoot/Abilities") if hud.has_node("HudRoot/Abilities") else hud.find_child("Abilities", true, false)
+	var label: Control = hud.get("skill_label")
+	var cfg: Dictionary = GameData_.get_domain("hud").get("ko_skill_bar", {})
+	assert_dict(cfg).is_not_empty()
+	# Act : mort
+	player.emit_signal("died")
+	await get_tree().create_timer(float(cfg["fade_out_s"]) + 0.1).timeout   # le fondu suit le temps, pas les images
+	# Assert : effacée (et sans clic possible)
+	assert_float(row.modulate.a).is_equal_approx(0.0, 0.01)
+	assert_float(label.modulate.a).is_equal_approx(0.0, 0.01)
+	# Act : réapparition
+	player.emit_signal("respawned")
+	await get_tree().create_timer(float(cfg["fade_in_s"]) + 0.1).timeout
+	# Assert : de retour
+	assert_float(row.modulate.a).is_equal_approx(1.0, 0.01)
+	assert_float(label.modulate.a).is_equal_approx(1.0, 0.01)
