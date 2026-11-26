@@ -511,3 +511,43 @@ menton, jaune = creux des clavicules 145 cm), `…-avant-apres-corps-entier.jpg`
   la référence à la même hauteur et une unité lisible (œil → menton), pas en gros plan du cou.
 - **Suite proposée** : décision de Juan David sur l'échelle (1,0 à 1,08) ; remonter légèrement deltoïdes / trapèzes du corps ;
   chevelure en nappes ; poids de peau de `T15` depuis le corps, puis rig.
+
+## Bras, cou, cheveux v16 — séance PC du 2026-11-26 (après-midi) : livré pour avis, PAS validé
+Motif : Juan David sur la v15 : « Les BRAS et le COU sont vraiment bizarres. Ses CHEVEUX arrivent jusqu'à SOUS le cou. » Visage validé : intouché
+(déplacement maximal au-dessus de la mandibule = 0,000 cm). Échelle de tête v15 (× 1,04, menton 152,6) gardée : 8,33 têtes, cou visible menton →
+clavicules 7,6 cm, conforme aux mesures v15 ; aucun rendu du corps entier ne montre de problème d'échelle.
+Planches : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v16-corps-entier.jpg` (splash, vue A, face / 3-4 / profil / dos à la même
+hauteur ; lignes bleu = sommet du crâne, rouge = menton, jaune = clavicules) et `…/fantassin-v16-buste.jpg` (ligne 1 : vue A + v15 avant ;
+ligne 2 : splash + v16 après ; ligne 3 : buste de référence + v16 en argile ; même échelle).
+- **Fichiers PC** (non commités) : `.scratch\fantassin-v16\16_modele.blend` (copie de `15_modele.blend`, intact). Objets neufs : `CORPS16`, `T16`,
+  `Cheveux16`, `ASSEMBLAGE16` (22 742 tris, corps 18 456 dont bras subdivisés). Yeux / oreilles : objets v15. Textures : celles de la v15 (inchangées).
+- **Scripts** : `tools/blender/fantassin_refonte/v16/` = `.scratch\fantassin-v16\s16\` (+ copies des modules v15). Chaîne ≈ 2 s :
+  `import v16_chaine as V ; V.tout() ; V.planches('c3')`.
+  - `v16_corps` : un **champ de déplacement spatial** appliqué à la peau ET aux vêtements portés (brassards, bandes, gilet) de `CORPS16` et au cou de
+    `T16` ; l'anneau de soudure reçoit le même déplacement des deux côtés (138 sommets, écart 0,000 cm, 0 arête de bord). Bras : une
+    subdivision lissée de la peau des bras (788 faces → arrondis possibles), puis gonflements radiaux autour du centre réel de chaque section
+    (repère de l'os Mixamo) : deltoïde rond, biceps, triceps, brachial, coude net, masse de l'avant-bras + brachio-radial, poignet élargi, mains × 1,07 ;
+    lissage laplacien du champ à la racine du bras puis des positions au pli axillaire arrière (creux en coin hérité du v5, supprimé).
+    Cou : élargissement général, crêtes des sterno-cléido-mastoïdiens (sternum → mastoïde), trapèzes arrière-côtés plus forts en bas, nuque ;
+    trapèzes remontés de 1,7 cm max (pente cou → acromion), épaulière remontée de 1,36 cm (rigide, pas de pénétration), col repoussé hors du cou.
+  - `v16_cheveux` : chaque mèche est raccourcie **le long de son axe** racine → pointe (épaisseur, effilement et crochet gardés), ligne de coupe
+    selon l'angle autour de la tête : nuque 155,6 cm, côtés 160,0 (lobes dégagés), avant inchangé (frange intacte), + étagement 0 à 1,1 cm par mèche.
+  - `v16_mesure` (sections des bras), `v16_planche` (planches).
+- **Mesures (cm) v15 → v16** : biceps largeur × épaisseur 11,0 × 12,0 → **13,8 × 14,9** ; avant-bras (haut) 9,1 × 9,9 → **11,6 × 12,4** ; épaules
+  (acromions) 46,6 → 51,3 ; cou à 153,5 cm 13,3 → 15,1 de large, périmètre à l'anneau 44,1 → 48,0 ; cheveux point le plus bas 153,3 (0,7 cm au-dessus
+  du menton, sur le col) → **155,7 (3,1 cm au-dessus du menton, au-dessus du col)**. Référence (vue A, lue au pixel, unité œil → menton = 10,2 cm,
+  ± 10 %) : haut du bras ≈ 13 cm, avant-bras ≈ 11 cm, cou ≈ 13 cm sous la mâchoire (modèle à 155 cm : 11,9).
+- **Ressemble** : bras athlétiques (deltoïde rond, biceps / triceps lisibles, avant-bras épais), épaisseur proche de la référence, raccord épaule
+  propre de face et de dos ; cou plus large et plus musclé, trapèzes qui montent ; nuque courte au-dessus du col, plus aucune mèche sur le gilet.
+- **Ne ressemble pas (sans complaisance)** : pas de tendons ni de veines (le maillage reste bas-poly ; à faire en carte normale) ; texture v5 des
+  bras étirée : grosses taches cyan floues sur l'avant-bras droit et fissures aussi sur le bras gauche (sous l'épaulière) alors que le dessin ne
+  les met que sur le bras droit (côté image gauche de face) ; bord du gilet qui forme une petite coiffe au-dessus du deltoïde ; haut du cou encore
+  un peu fin juste sous l'oreille ; chevelure toujours plus large que la référence sur les côtés (30,6 cm), oreilles encore à moitié couvertes.
+- **Rig** : groupes de sommets conservés ; les sommets nés de la subdivision ont des poids **interpolés** (21 sommets ramenés à 4 influences,
+  normalisés, aucun sans poids) : à vérifier en pose (coude, épaule) ; l'os `Head`/`Neck` du rig v5 est toujours placé pour l'ancienne tête
+  (161,4 cm) : à recaler sur la tête v15/v16 avant le skinning de `T16`.
+- **Pièges nouveaux** : un champ qui touche `z` à l'anneau sort les sommets du plan de coupe (soudure perdue) : mettre le déplacement vertical à 0
+  à `ZC` ; `device_commit_files` peut envoyer l'ancienne version d'un fichier tout juste copié dans `/mnt/user-data/outputs` (attendre ~5 s) ;
+  repousser les pointes de cheveux hors d'un bord libre (col) sans limite de distance les envoie sous le col.
+- **Suite proposée** : avis de Juan David ; texture des bras (fissures seulement sur le bras droit, taches cyan nettes), tendons en carte normale ;
+  recaler `Neck`/`Head` du rig, transférer les poids de `T16` et `Cheveux16`, essai de poses.
