@@ -1507,7 +1507,21 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-11-25 (Claude) : **caméras cinématiques des arrivées, morts, réapparitions et relèves** — LIVRÉES EN PARTIE dans main (arrêt demandé par Juan David, limite d'usage). Fait : caméra de séquence (`src/gameplay/camera/`), plans par héros en données (`heroes/<id>.json > entrance > camera`), réglages communs (`feedback.json`), option « Plans cinématiques » Complet / Réduit / Désactivé, ADR-0017, tests, outils de capture ; captures regardées pour Brèche et Sévère (arrivée, relève, réapparition). Reste à faire (reprendre ici) : 1) captures et jugement de Demain-9 (arrivée, mort solo et coop, relève) et de la mort et la relève du Fantassin, planches `production/qa/evidence/camera-<héros>-<séquence>-planche-*.png` via `tools/qa/capture_entrance.gd` (temps piloté) + `tools/qa/planche_entree.py` ; 2) partie réelle depuis le menu pour au moins le Fantassin et Brèche (contrôle rendu pile à la fin du verrou, caméra de jeu normale ensuite, mort puis réapparition solo) ; 3) corriger les plans jugés plats, trop rapides ou qui traversent le décor ; 4) validation par Juan David en jeu sur carte graphique. Ne pas reprendre ailleurs.
+- 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
+  **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
+  de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
+  sequence_camera`, option « Plans cinématiques », ADR-0017). Repris le 26 : 1) **correctif** — en partie lancée depuis
+  le menu, l'arrivée se jouait sur la caméra de jeu (la caméra du plan, ajoutée en différé, n'était pas encore dans
+  l'arbre quand `MatchServer.start` lance l'arrivée) : `SequenceCamera._on_sequence_started` attend son entrée
+  (test `test_arrival_started_by_the_match_on_the_spawn_frame_still_plays_its_shot`, vu échouer avant) ; 2) mort en
+  coop : la caméra tourne pour que l'allié ne bouche plus le premier plan (`ShotRules.ally_clear_yaw`,
+  `coop.ally_clear_deg` 120°, `ally_yaw_k`, `ally_weight` 0,35) ; 3) corps cadré sous le décompte « Réapparition
+  dans… » (plans `defaults > death`, `aim_fwd`) ; 4) test `shot_rules_test` corrigé (reste flottant : 31e pas
+  fantôme). Vérifié par captures 1280×720 (rendu logiciel) : vraie partie depuis le menu pour le Fantassin et Brèche
+  (raccord 0 m / 0°, verrou 0, contrôle rendu, mort puis réapparition par le serveur), mort solo Fantassin, mort coop
+  Demain-9, relèves Demain-9 et Fantassin (`production/qa/evidence/camera-*-planche-2026-11-25.png`). Reste :
+  validation par Juan David sur carte graphique ; pendant la tenue de mort le corps frôle la barre de compétences du
+  HUD (le masquer pendant le K.O. ? décision d'interface) ; Demain-9 mort solo non capturée.
 - 2026-11-25 (Claude, PR #102 puis #105) : arrivées, morts et relèves jouées par le squelette (voir « Fait »). Reste : arrivée des invités réseau (leurs répliques n'ont que mort et relève), pose de canalisation du sauveteur pendant la relève, validation en jeu par Juan David sur carte graphique.
 - 2026-11-25 (Claude) : **Le Radôme 12** est jouable et choisi au lancement (PR #98). Reste : coop en ligne sur
   le Radôme (protocole de lancement : la carte n'est pas encore transmise aux invités), décor fidèle à la planche
