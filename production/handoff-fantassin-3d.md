@@ -279,3 +279,47 @@ consumé avec cheveux ; dernière rangée : les mêmes sans cheveux), `…-cote-
   une section en losange donne une arête centrale dure : section à deux épaules ; effiler trop tôt donne des aiguilles.
 - **Suite proposée** : refaire les cheveux de côté et de dos en 3 ou 4 grandes nappes sculptées (pas des mèches isolées) avec quelques
   mèches libres par-dessus, crochets plus longs en périphérie ; carte normale cuite ; œil sain ; puis raccord au corps v5 et rig.
+
+## Tête v11 — séance PC du 2026-11-26 (après-midi) : glabelle adoucie, cheveux qui naissent du crâne, livrée pour avis, PAS validée
+Motif : retours de Juan David sur la v10. Il garde la moitié consumée bleue et la mâchoire carrée (non modifiées : même projection, même
+`machoire`). À corriger : « un problème avec l'arcade, surtout l'espace juste au-dessus du nez, très prépondérant » ; cheveux « complètement
+décollés, une touffe posée au-dessus, et une sorte de ballon en dessous ».
+Planches : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v11-tete.jpg` (illustration en haut ; face, 3/4 sain, profil sain, profil
+consumé, dos), `…-six-vues.jpg` (les mêmes + vue du dessus), `…-relief-rasant.jpg` (matière grise, une seule lumière rasante : dessus, puis côté).
+- **Fichiers PC** (non commités) : `.scratch\fantassin-v11\11_modele.blend` (copie de `10_modele.blend`) : `H9_LO` 4 579 tris, yeux 2 × 208,
+  oreilles 2 × 242 : **tête 5 479 triangles** ; `Cheveux11` : **3 181 triangles** (45 mèches + nappe de 286). `Cheveux10` reste dans le fichier,
+  masqué. Textures `tex11\chr_fantassin_v11_*`.
+- **Scripts** : `tools/blender/fantassin_refonte/v11/` = `.scratch\fantassin-v11\s11\` (+ `reperes9.json` dans `fantassin-v11\`). Chaîne ≈ 18 s,
+  par `K.bg` : `V.former(); L.tout(); PE.peindre(2048); RE.mat_tete(); RE.mat_yeux(); RE.mat_oreilles(); RE.lumieres(); CH.construire();
+  CH.texture(); CH.materiau(); RE.planche11(sortie)`. Contrôles : `RE.controle11` (6 vues), `RE.rasante` (relief), `CH.controle()`, `CH.racines()`.
+  - `v11_visage.glabelle` : **la cause de la « barre » était géométrique** (glabelle 0,67 cm en avant du nasion sur 1,3 cm de haut, nasion en
+    creux). La ligne médiane front → dos du nez est ramenée sur une droite (angle nasofrontal à peine marqué), fondu latéral 1,6 cm, puis
+    lissage arcades + glabelle + racine du nez. Arcade reculée de 0,10 cm (au lieu d'avancée), globe reculé de 0,05 (au lieu de 0,22).
+    La texture projetée n'a pas été retouchée : les sourcils froncés du dessin restent, sans barre sombre entre eux.
+  - `v11_visage.crane` : dôme comprimé de 16 % au-dessus de z = 173,2 cm.
+  - `v11_cheveux` (réécrit) : tout est exprimé par rapport à la surface du crâne. Point de passage = (azimut, élévation, décollement) vu
+    du centre `F.C0` ; racine à décollement 0 (enfoncée de 0,15 cm). La **calotte ellipsoïdale de la v10 (le « ballon », jusqu'à 4-5 cm du
+    crâne) est supprimée** et remplacée par une nappe qui épouse le crâne (0,1 à 0,7 cm), bord en dents sur la ligne d'implantation
+    `F.LIGNE`. Mèches en tuiles : nuque, tour bas, tempes / dessus des oreilles / pattes, tour haut, couronne, dessus (raie côté consumé),
+    frange, épis. Un seul arc latéral par mèche (`courbures`, graine fixe), largeur tenue jusqu'à mi-longueur puis pointe en griffe,
+    repère transporté depuis la racine (sinon les rubans vrillent).
+  - `v11_peinture` : cuir chevelu brun foncé de racine, sur la même ligne `F.ligne` que la nappe (plus de peau nue sous les mèches).
+  - `v11_oreilles` : contour du haut du pavillon élargi et arrondi.
+- **Mesures** : racine de chaque mèche à 0,15 cm sous la surface (max = moyenne) ; nappe à 0,7 cm au plus ; œil sain caché 0,5 % ;
+  oreilles cachées 0 %. Ligne médiane après correction (y, z cm) : front −12,6 / 171,2 → −12,96 / 169,3 → nasion −13,03 / 167,7 → dos du
+  nez −13,5 / 166,4 (v10 : glabelle −13,30, nasion −12,63) : plus de bosse ni de marche. Sommet du crâne 177,0 cm (v10 : 177,7) ;
+  chevelure de x = −13,0 à +12,6 cm, sommet 181,4 cm (v10 : jusqu'à 184,2 cm et 12 cm derrière le crâne).
+- **Ressemble** : front → nez en pente douce de face, de 3/4 et de profil ; cheveux attachés à la tête, sans vide ni boule dessous, raie,
+  frange en travers du front, œil sain et oreilles visibles, brun foncé à pointes bleutées, volume sur les côtés et au sommet.
+- **Ne ressemble pas (sans complaisance)** : les mèches restent des **feuilles pointues presque droites**, pas les grandes vagues en S à
+  crochets du dessin (un essai de S + crochets marqués a donné des aiguilles et des rubans froissés : annulé) ; masse plus étroite et plus
+  basse que le dessin (≈ 375 px contre 440 de large, estimé à l'œil sur la planche) ; de dos, couronne de pointes régulière (« hérisson ») ; de profil, lecture de coupe
+  courte dégradée : bande sombre de nappe entre l'oreille et les mèches, tempe nue ; pas de mèches descendant derrière les oreilles
+  jusqu'à la mâchoire comme sur le dessin ; petite marche de teinte au bas du menton **non corrigée** ; œil sain et frontière arrière du
+  côté consumé inchangés ; toujours pas de carte normale.
+- **Pièges nouveaux** : `view_layer.material_override` n'a pas d'effet sur le rendu EEVEE lancé par script ici : remplacer les matériaux
+  des objets puis les remettre (`RE.rasante`) ; cloud → PC : `device_commit_files` depuis `/mnt/user-data/outputs/` (un nom neuf à chaque
+  fois), puis corrections par `python3` de remplacement dans `device_bash` ; un dernier point de passage qui saute en décollement donne une
+  aiguille : monter le décollement progressivement ; 7 segments par mèche ne tiennent pas une courbe en S.
+- **Suite proposée** : cheveux sculptés en 8 à 12 gros volumes fermés (touffes modelées, pas des rubans) pour obtenir les vagues et les
+  crochets du dessin, ou cartes cuites depuis un groom haut-poly ; marche du menton ; carte normale ; puis raccord au corps v5 et rig.
