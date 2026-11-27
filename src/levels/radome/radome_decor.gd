@@ -664,7 +664,7 @@ func _build_nature_modules() -> bool:
 				if mm.use_colors:
 					# herbe : de la paille claire à l'olive sombre, d'une touffe à l'autre
 					var t := _hash(k * 3.3 + nm.length())
-					mm.set_instance_color(k, Color(0.37, 0.36, 0.3).lerp(Color(0.5, 0.48, 0.41), t).lerp(Color(0.3, 0.31, 0.26), _hash(k * 1.9) * 0.5))
+					mm.set_instance_color(k, Color(0.38, 0.37, 0.33).lerp(Color(0.5, 0.49, 0.44), t).lerp(Color(0.31, 0.32, 0.29), _hash(k * 1.9) * 0.5))
 			var mmi := MultiMeshInstance3D.new()
 			mmi.name = "Nature_" + nm
 			mmi.multimesh = mm
