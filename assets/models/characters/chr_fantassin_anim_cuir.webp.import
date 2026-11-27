@@ -2,14 +2,11 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ewjyfj45upg3"
+uid="uid://k357f5dec87v"
 path.s3tc="res://.godot/imported/chr_fantassin_anim_cuir.webp-79231e759626a8372821c3f0f93b7680.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
-}
-generator_parameters={
-"md5": "d87f55ac3da305c2db50c300479c4443"
 }
 
 [deps]

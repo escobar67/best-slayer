@@ -2317,10 +2317,13 @@ func _try_bulwark_pulse() -> void:
 ## Remplace la lame du modèle animé par l'épée d'énergie (`wpn_epee_fantassin.glb`, même attache de main droite :
 ## +Y vers la pointe, poignée à l'origine), à l'échelle de `weapon.scale` (plus fine que le modèle source), avec un
 ## liseré et un reflet bleus, et la rallonge d'énergie qui suit `sword_reach_mult`.
+## `weapon.model_blade` (2026-11-27, modèle v22) : garde l'épée du modèle animé (sa matière, à `model_glow_rest`) au
+## lieu de la remplacer ; pulsations, aura et rallonge d'énergie restent les mêmes.
 func _fit_sword(model: Node) -> void:
 	var weapon: Dictionary = hero.get("weapon", {})
 	var size: Array = weapon.get("scale", [1.0, 1.0, 1.0])
-	_sword_glow_rest = float(weapon.get("glow_rest", _sword_glow_rest))
+	var keep := bool(weapon.get("model_blade", false))
+	_sword_glow_rest = float(weapon.get("model_glow_rest" if keep else "glow_rest", _sword_glow_rest))
 	var source := SWORD_MODEL.instantiate()
 	var blade := source.find_child("Epee", true, false) as MeshInstance3D
 	if blade == null and source is MeshInstance3D:
@@ -2328,11 +2331,14 @@ func _fit_sword(model: Node) -> void:
 	for mi: MeshInstance3D in model.find_children("Epee*", "MeshInstance3D", true, false):
 		if blade == null:
 			break
-		mi.mesh = blade.mesh
-		mi.scale = Vector3(float(size[0]), float(size[1]), float(size[2]))
-		for surface in mi.get_surface_override_material_count():
-			mi.set_surface_override_material(surface, null)
-		_sword_energy = (blade.mesh.surface_get_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
+		var base := mi.get_active_material(0) as StandardMaterial3D
+		if not keep or base == null:
+			mi.mesh = blade.mesh
+			mi.scale = Vector3(float(size[0]), float(size[1]), float(size[2]))
+			for surface in mi.get_surface_override_material_count():
+				mi.set_surface_override_material(surface, null)
+			base = blade.mesh.surface_get_material(0) as StandardMaterial3D
+		_sword_energy = base.duplicate() as StandardMaterial3D
 		_sword_energy.emission_energy_multiplier = _sword_glow_rest
 		mi.set_surface_override_material(0, _sword_energy)
 		_weapon_aura = WeaponAura.attach(mi, WeaponAura.BLADE)

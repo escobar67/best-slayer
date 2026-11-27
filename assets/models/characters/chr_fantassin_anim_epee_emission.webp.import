@@ -2,14 +2,11 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dtinhr8ws0nle"
+uid="uid://bqcx50t6c5pi6"
 path.s3tc="res://.godot/imported/chr_fantassin_anim_epee_emission.webp-e7ca68fba0fc68a3863139ae955c2e72.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
-}
-generator_parameters={
-"md5": "04de185bad38c539f277c980f028e8a1"
 }
 
 [deps]
