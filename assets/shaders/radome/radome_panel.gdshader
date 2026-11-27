@@ -48,6 +48,9 @@ void fragment() {
 	col = mix(col, rust, seam * (0.45 + 0.4 * (1.0 - h)) * step(0.3, rd_noise(wpos * 1.7)));
 	// coulures de rouille sous les rivets
 	col = mix(col, rust, smoothstep(0.72, 0.9, rd_fbm(vec3(wpos.x * 3.0, wpos.y * 0.25, wpos.z * 3.0))) * 0.5);
+	// taches de lichen jaune-vert en plaques sur tout le dôme (planche), plus denses vers le bas
+	float lich = smoothstep(0.62, 0.72, rd_fbm(wpos * 0.35 + vec3(13.0))) * (0.55 + 0.45 * (1.0 - h));
+	col = mix(col, vec3(0.55, 0.52, 0.3), lich * 0.55);
 	// mousse et lichen ocre au pied du dôme
 	col = mix(col, moss, smoothstep(0.35, 0.0, h) * smoothstep(0.4, 0.75, rd_fbm(wpos * 0.6)) * 0.6);
 	col *= mix(0.55, 1.0, smoothstep(0.0, 0.025, edge));   // joint sombre entre deux panneaux

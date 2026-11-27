@@ -34,7 +34,7 @@ void fragment() {
 	col *= 0.92 + 0.1 * rd_noise(p * 9.0);
 	float tex_r = 0.9;
 	if (use_tex) {
-		col = texture(tex_albedo, wpos.xz / tile).rgb * (0.85 + 0.3 * n);
+		col = texture(tex_albedo, wpos.xz / tile).rgb * (1.15 + 0.35 * n);   // planche : asphalte gris moyen, pas noir
 		tex_r = texture(tex_rough, wpos.xz / tile).r;
 		NORMAL_MAP = texture(tex_normal, wpos.xz / tile).rgb;
 		NORMAL_MAP_DEPTH = normal_depth;

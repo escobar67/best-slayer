@@ -21,6 +21,11 @@
   modèles) ; couleur d'herbe variée par touffe. **Bug corrigé** dans `tools/blender/radome/kit.py` : les poutres
   perdaient leur orientation et leur place à l'export (mât d'antennes, escaliers, croisillons de la brèche en
   « moustaches ») ; modules recuits. `data_version` 71. ≈ 920 appels de dessin en jeu (budget 2 000). Captures et
+  planche `production/qa/evidence/radome-decor-*-2026-11-26.jpg`. Second passage le même jour : la coque intérieure du
+  dôme bouchait la brèche (retirée) ; tôles arrachées pliées au bord de la brèche (`torn_margin_deg`), projecteurs
+  chauds sur les étages, lichen en plaques sur le dôme ; neige et givre moins blancs, asphalte gris moyen comme la
+  planche. Brouillard volumétrique **mesuré** (`capture_radome_decor.gd -- <suffixe> novol`) : 15 % des pixels changent
+  de plus de 8 niveaux (perspective aérienne sur le dôme et les montagnes). `data_version` 72.
   planche `production/qa/evidence/radome-decor-*-2026-11-26.jpg`. Écarts restants avec la planche (image de rendu non
   temps réel) : intérieur de la brèche peu lisible depuis la piste ; pas de rayons de soleil visibles dans le rendu
   logiciel du cloud (à juger sur carte graphique).

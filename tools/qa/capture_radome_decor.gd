@@ -8,12 +8,15 @@ extends SceneTree
 const MapCatalog := preload("res://src/core/map_catalog.gd")
 const GameData := preload("res://src/core/game_data.gd")
 var _suffix := "apres"
+## « novol » : brouillard volumétrique coupé (mesure de son effet, comparée à la même image avec)
+var _novol := false
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		_suffix = args[0]
+	_novol = args.size() > 1 and args[1] == "novol"
 	_run.call_deferred()
 
 
@@ -53,6 +56,13 @@ func _run() -> void:
 		await process_frame
 	await _shot("3-large")
 	# Cadrage de la « vue en jeu » de la planche : près du bord sud, à hauteur d'homme, face au dôme ; sans interface
+	if _novol:
+		var we := current_scene.get_node_or_null("WorldEnvironment") as WorldEnvironment
+		if we != null:
+			we.environment.volumetric_fog_enabled = false
+	var we2 := current_scene.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if we2 != null:
+		print("VOLFOG enabled=%s density=%.4f" % [we2.environment.volumetric_fog_enabled, we2.environment.volumetric_fog_density])
 	for layer in root.find_children("*", "CanvasLayer", true, false):
 		(layer as CanvasLayer).visible = false
 	var shot_cam := Camera3D.new()
