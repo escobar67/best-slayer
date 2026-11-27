@@ -57,7 +57,7 @@ def beam(name, mat, a, b, w):
     ob = bpy.context.active_object
     ob.name = name
     ob.scale = (w, w, length)
-    bpy.ops.object.transform_apply(scale=True)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)   # garder l'origine au milieu de la poutre
     ob.rotation_mode = "QUATERNION"
     from mathutils import Vector
     ob.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(Vector((dx, dy, dz)).normalized())
@@ -72,6 +72,10 @@ def finish(path, prefix="socle_", turn=True):
         bpy.context.view_layer.objects.active = ob
         for m in list(ob.modifiers):
             bpy.ops.object.modifier_apply(modifier=m.name)
+    # Fige rotations et échelles avant la fusion : une poutre tournée en quaternion perdait son orientation quand
+    # finish() repassait les objets en angles d'Euler (antennes en « moustaches », corrigé le 2026-11-27)
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     groups = {}
     for ob in list(bpy.data.objects):
         if ob.type == "MESH" and ob.data.materials:

@@ -2,7 +2,7 @@
 touffes d'herbe sèche, plaques de neige (semés par le jeu autour de la piste), et la chaîne de montagnes du fond
 (anneau de relief à crêtes d'érosion, neige portée par le shader du jeu).
 
-- env_radome_nature.glb : rocher_1 … rocher_6 (≈ 300-600 triangles), touffe_1 … touffe_3, neige_1 … neige_3,
+- env_radome_nature.glb : rocher_1 … rocher_8 (≈ 500-1 000 triangles, lissés, strates), touffe_1 … touffe_3, neige_1 … neige_3,
   chacun centré à l'origine, posé au sol.
 - env_radome_montagnes.glb : un anneau de relief (rayon intérieur 650 m, extérieur 1 150 m).
 Lancement : python3 tools/blender/radome/build_nature.py
@@ -27,7 +27,7 @@ def _mat(ob, name):
 def rock(index, seed):
     """Rocher : icosphère déformée par un bruit à crêtes, aplatie, base enfouie, facettes nettes."""
     random.seed(seed)
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1.0)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=1.0)
     ob = bpy.context.active_object
     ob.name = f"rocher_{index}"
     off = Vector((random.random() * 50, random.random() * 50, random.random() * 50))
@@ -50,9 +50,16 @@ def rock(index, seed):
             k = v.co.dot(nrm)
             if k > d:
                 v.co -= nrm * (k - d)
+    # Strates : légère ondulation horizontale (roche sédimentaire usée par le gel)
+    for v in ob.data.vertices:
+        v.co.z += 0.04 * math.sin(v.co.z * 9.0 + noise.noise(v.co * 2.0 + off) * 3.0)
     dec = ob.modifiers.new("dec", "DECIMATE")
-    dec.ratio = 0.55
+    dec.ratio = 0.4
     bpy.ops.object.modifier_apply(modifier="dec")
+    for p in ob.data.polygons:
+        p.use_smooth = True
+    # lissage par angle : arêtes vives gardées au-delà de 50°
+    ob.data.set_sharp_from_angle(angle=math.radians(50.0)) if hasattr(ob.data, "set_sharp_from_angle") else None
     _mat(ob, "roche")
     return ob
 
@@ -168,7 +175,7 @@ def export(path):
 
 if __name__ == "__main__":
     reset()
-    for k in range(6):
+    for k in range(8):
         rock(k + 1, 11 + k * 7)
     for k in range(3):
         tuft(k + 1, 5 + k)
