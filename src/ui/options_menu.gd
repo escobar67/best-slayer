@@ -220,6 +220,7 @@ func _build_video() -> void:
 		caps.append("Illimité" if c == 0 else "%d FPS" % c)
 	_option(page, "Limite d'images/s", caps, maxi(0, FPS_CAPS.find(int(Settings.video["fps_cap"]))), func(i: int) -> void: Settings.set_video("fps_cap", FPS_CAPS[i]))
 	_option(page, "Anticrénelage (MSAA)", MSAA, int(Settings.video["msaa_3d"]), func(i: int) -> void: Settings.set_video("msaa_3d", i))
+	_check(page, tr("options.taa"), bool(Settings.video["taa"]), func(on: bool) -> void: Settings.set_video("taa", on))
 	_slider(page, "Échelle de rendu 3D", 0.5, 1.0, 0.05, float(Settings.video["scale_3d"]), func(v: float) -> void: Settings.set_video("scale_3d", v))
 	_slider(page, "Champ de vision", 60.0, 110.0, 1.0, float(Settings.video["fov"]), func(v: float) -> void: Settings.set_video("fov", v))
 	_option(page, "Ombres", SHADOWS, int(Settings.video["shadows"]), func(i: int) -> void: Settings.set_video("shadows", i))

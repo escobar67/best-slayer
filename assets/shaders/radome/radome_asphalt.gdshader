@@ -10,6 +10,11 @@ uniform sampler2D tex_normal : hint_normal, filter_linear_mipmap_anisotropic, re
 uniform sampler2D tex_rough : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform float tile = 4.0;
 uniform float normal_depth = 1.0;
+// Anti-grain (2026-11-27) : les graviers de la texture font ~1 px depuis la caméra de jeu et scintillent ; on lit
+// l'albédo, la normale et la rugosité un peu plus floues (detail_bias en niveaux de mip) et on ne garde que `speckle`
+// du contraste des graviers.
+uniform float detail_bias = 1.0;
+uniform float speckle = 0.5;
 
 uniform vec3 asphalt : source_color = vec3(0.2, 0.2, 0.2);
 uniform vec3 asphalt_b : source_color = vec3(0.26, 0.255, 0.25);
@@ -21,6 +26,7 @@ uniform float inner_r = 25.6;
 uniform float inner_w = 0.08;
 uniform float puddles = 0.5;
 uniform float puddle_level = 0.68;   // seuil du bruit : plus bas = flaques plus grandes
+uniform float puddle_rough = 0.03;   // eau : lisse comme un miroir (reflets d'écran, sinon le ciel)
 uniform vec3 paver : source_color = vec3(0.5, 0.49, 0.46);   // bordure de pavés clairs (planche)
 uniform float paver_r = 28.0;   // rayon intérieur de la bordure
 uniform float paver_w = 0.0;    // largeur ; 0 = pas de bordure
@@ -38,9 +44,12 @@ void fragment() {
 	col *= 0.92 + 0.1 * rd_noise(p * 9.0);
 	float tex_r = 0.9;
 	if (use_tex) {
-		col = texture(tex_albedo, wpos.xz / tile).rgb * (1.15 + 0.35 * n);   // planche : asphalte gris moyen, pas noir
-		tex_r = texture(tex_rough, wpos.xz / tile).r;
-		NORMAL_MAP = texture(tex_normal, wpos.xz / tile).rgb;
+		vec2 uv = wpos.xz / tile;
+		vec3 fine = texture(tex_albedo, uv, detail_bias).rgb;
+		vec3 broad = texture(tex_albedo, uv, detail_bias + 2.0).rgb;
+		col = mix(broad, fine, speckle) * (1.15 + 0.35 * n);   // planche : asphalte gris moyen, pas noir
+		tex_r = texture(tex_rough, uv, detail_bias).r;
+		NORMAL_MAP = texture(tex_normal, uv, detail_bias).rgb;
 		NORMAL_MAP_DEPTH = normal_depth;
 	}
 	// fissures : lignes fines là où le bruit passe par 0,5
@@ -70,7 +79,11 @@ void fragment() {
 	float pud = smoothstep(puddle_level, puddle_level + 0.04, fp) * puddles * (1.0 - pv);
 	float damp = smoothstep(puddle_level - 0.07, puddle_level, fp) * puddles * (1.0 - pv);
 	col *= (1.0 - 0.25 * damp) * (1.0 - 0.45 * pud);
+	// L'eau est plate : plus de bosses de l'asphalte sous la flaque (elles éparpillaient le reflet en grain)
+	if (use_tex) {
+		NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), pud);
+	}
 	ALBEDO = col;
-	ROUGHNESS = mix(mix(tex_r, tex_r * 0.6, damp), 0.12, pud);
+	ROUGHNESS = mix(mix(tex_r, tex_r * 0.6, damp), puddle_rough, pud);
 	SPECULAR = mix(0.3, 0.36, pud);
 }

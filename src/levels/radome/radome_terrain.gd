@@ -81,10 +81,14 @@ func _build_geometry() -> void:
 		var wet: Dictionary = detail.get("puddles", {})
 		asphalt.set_shader_parameter("puddles", float(wet.get("amount", 0.5)))
 		asphalt.set_shader_parameter("puddle_level", float(wet.get("level", 0.68)))
+		asphalt.set_shader_parameter("puddle_rough", float(wet.get("rough", 0.03)))
+		var asphalt_cfg: Dictionary = detail.get("asphalt", {})
+		asphalt.set_shader_parameter("detail_bias", float(asphalt_cfg.get("detail_bias", 0.0)))
+		asphalt.set_shader_parameter("speckle", float(asphalt_cfg.get("speckle", 1.0)))
 		var pavers: Dictionary = detail.get("pavers", {})
 		asphalt.set_shader_parameter("paver_r", float(pavers.get("inner", r)))
 		asphalt.set_shader_parameter("paver_w", float(pavers.get("width", 0.0)))
-		pad_mi.material_override = RadomeDecor.textured(asphalt, "asphalt", 5.0, 0.8)
+		pad_mi.material_override = RadomeDecor.textured(asphalt, "asphalt", 5.0, float(asphalt_cfg.get("normal_depth", 0.8)))
 	var drain: Dictionary = layout["drain"]
 	if not drain.is_empty():
 		var ring := TorusMesh.new()

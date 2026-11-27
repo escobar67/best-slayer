@@ -49,3 +49,21 @@ func test_square_arena_is_unchanged_without_radius() -> void:
 	assert_bool(SpawnPlacer.in_arena(Vector3(20, 0, 20), square)).is_true()
 	assert_object(SpawnPlacer.clamp_to_arena(Vector3(40, 0, 0), square)).is_equal(
 		Vector3(float(square["arena_half_size"]), 0, 0))
+
+
+## Filet de sécurité (2026-11-27) : derrière le muret du Radôme (30 à 30,8 m) = sorti ; au pied du muret = dedans.
+func test_enemy_behind_the_radome_wall_counts_as_escaped() -> void:
+	assert_bool(SpawnPlacer.escaped(Vector3(31.5, 0, 0), cfg)).is_true()
+	assert_bool(SpawnPlacer.escaped(Vector3(0, 0, -40), cfg)).is_true()
+
+
+func test_enemy_against_the_inner_face_of_the_wall_is_not_escaped() -> void:
+	# centre d'un ennemi plaqué au muret : 30 m moins son rayon
+	assert_bool(SpawnPlacer.escaped(Vector3(0, 0, 29.5), cfg)).is_false()
+	assert_bool(SpawnPlacer.escaped(Vector3(20, 0, 20), cfg)).is_false()
+
+
+func test_square_arena_escape_starts_at_the_court_wall() -> void:
+	var square := GameData.get_domain("arena_waves")
+	assert_bool(SpawnPlacer.escaped(Vector3(30.5, 0, 0), square)).is_false()
+	assert_bool(SpawnPlacer.escaped(Vector3(0, 0, -32.0), square)).is_true()

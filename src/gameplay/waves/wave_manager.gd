@@ -94,6 +94,8 @@ var _group_timer := 0.0
 var _spawn_markers: Array[MeshInstance3D] = []
 var _announced: Array[Dictionary] = []
 var _anchor_cursor := 0
+## Ennemis sortis de l'arène (id d'instance → secondes passées dehors), voir `_recover_escaped`.
+var _escaped_time := {}
 var _normal_streak := 0
 var _last_special := false
 var _player: Node3D
@@ -470,6 +472,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if phase == Phase.BOSS:
 		_advance_markers()
+	_recover_escaped(delta)
 	match phase:
 		Phase.PREP:
 			if _phase_time >= float(cfg.get("prep_time", 5.0)):
@@ -754,6 +757,7 @@ func _spawn_enemy(entry: Dictionary, pos: Vector3) -> void:
 	enemy.set("affix2", str(entry.get("affix2", "")))
 	enemy.position = pos + Vector3(0.0, 0.3, 0.0)
 	enemy.set_meta("spawn_wave", current_wave)
+	enemy.set_meta("spawn_pos", pos)   # trace du filet de sécurité (`_recover_escaped`)
 	add_child(enemy)
 	enemy_spawned.emit(enemy)
 	enemy.connect("died", _on_enemy_died)
@@ -825,6 +829,34 @@ func _spawn_floor_free(pos: Vector3) -> bool:
 func wave_time_left() -> float:
 	return maxf(0.0, float(cfg.get("wave_duration", 65.0)) - _phase_time) if phase == Phase.WAVE else -1.0
 
+
+
+## Filet de sécurité (2026-11-27) : un ennemi resté plus de `escape_delay` s derrière le muret (`SpawnPlacer.escaped`)
+## est ramené sur la piste, à un point d'apparition valable autour de l'endroit où il est sorti. Sans lui, la vague ne
+## finit jamais (aucun héros ne peut l'atteindre). L'avertissement garde la trace pour trouver la cause.
+func _recover_escaped(delta: float) -> void:
+	var seen := {}
+	for e in get_tree().get_nodes_in_group("enemy"):
+		var enemy := e as Node3D
+		if enemy == null or not get_parent().is_ancestor_of(enemy) or not SpawnPlacer.escaped(enemy.global_position, cfg):
+			continue
+		var id := enemy.get_instance_id()
+		seen[id] = true
+		_escaped_time[id] = float(_escaped_time.get(id, 0.0)) + delta
+		if float(_escaped_time[id]) < float(cfg.get("escape_delay", 2.0)):
+			continue
+		var from := enemy.global_position
+		var pos := SpawnPlacer.pick(_clamp_to_arena(from), _hero_positions(), _hazard_positions(), cfg, Rng.stream("spawns"),
+			_spawn_floor_free)
+		enemy.global_position = pos + Vector3(0.0, 0.3, 0.0)
+		if enemy is CharacterBody3D:
+			(enemy as CharacterBody3D).velocity = Vector3.ZERO
+		seen.erase(id)
+		push_warning("WaveManager : %s sorti de l'arène en %s (vague %d, apparu en %s), ramené en %s" % [
+			str(enemy.get("enemy_id")), str(from), current_wave, str(enemy.get_meta("spawn_pos", "?")), str(pos)])
+	for id: int in _escaped_time.keys():
+		if not seen.has(id):
+			_escaped_time.erase(id)
 
 
 func _clamp_to_arena(p: Vector3) -> Vector3:

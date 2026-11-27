@@ -1221,6 +1221,9 @@ msgstr "Arme +%d requise"
 msgid "options.fx_quality"
 msgstr "Qualité des effets"
 
+msgid "options.taa"
+msgstr "Lissage temporel (TAA)"
+
 msgid "options.fx_quality.low"
 msgstr "Basse"
 

@@ -87,3 +87,10 @@ func test_f11_is_reserved_for_fullscreen() -> void:
 	f11.physical_keycode = KEY_F11
 	f11.pressed = true
 	assert_bool(M.is_capturable(f11)).is_false()
+
+
+## Grain du Radôme (2026-11-27) : lissage temporel activé par défaut, et gardé tel quel pour un profil d'avant.
+func test_taa_is_on_by_default_and_old_profiles_get_it() -> void:
+	assert_bool(bool(M.clamp_video({})["taa"])).is_true()
+	assert_bool(bool(M.clamp_video({"msaa_3d": 2})["taa"])).is_true()
+	assert_bool(bool(M.clamp_video({"taa": false})["taa"])).is_false()
