@@ -20,6 +20,10 @@ uniform float line_w = 0.28;
 uniform float inner_r = 25.6;
 uniform float inner_w = 0.08;
 uniform float puddles = 0.5;
+uniform float puddle_level = 0.68;   // seuil du bruit : plus bas = flaques plus grandes
+uniform vec3 paver : source_color = vec3(0.5, 0.49, 0.46);   // bordure de pavés clairs (planche)
+uniform float paver_r = 28.0;   // rayon intérieur de la bordure
+uniform float paver_w = 0.0;    // largeur ; 0 = pas de bordure
 
 varying vec3 wpos;
 
@@ -48,10 +52,25 @@ void fragment() {
 	float ring = (1.0 - smoothstep(line_w * 0.5, line_w * 0.5 + 0.02, abs(r - line_r)));
 	ring += (1.0 - smoothstep(inner_w * 0.5, inner_w * 0.5 + 0.02, abs(r - inner_r))) * 0.8;
 	col = mix(col, line_paint, clamp(ring, 0.0, 1.0) * wear);
-	// flaques : plus sombres et plus lisses, sans couleur
-	float pud = smoothstep(0.68, 0.71, rd_fbm(p * 0.45 + vec3(11.0))) * puddles;
-	col *= 1.0 - 0.55 * pud;
+	// bordure de pavés clairs au bord de la piste : joints en quinconce, pavés un peu décalés en teinte
+	float pv = step(paver_r, r) * step(r, paver_r + paver_w);
+	if (pv > 0.0) {
+		float ang = atan(wpos.z, wpos.x) * (paver_r + paver_w * 0.5);
+		float row = floor((r - paver_r) / 0.45);
+		float u = fract((ang + row * 0.3) / 0.9);
+		float v = fract((r - paver_r) / 0.45);
+		float joint = 1.0 - smoothstep(0.0, 0.04, min(min(u, 1.0 - u) * 0.9, min(v, 1.0 - v) * 0.45));
+		float tint = rd_noise(vec3(floor((ang + row * 0.3) / 0.9), row, 0.0) * 3.7);
+		vec3 pc = paver * (0.82 + 0.3 * tint) * (0.85 + 0.25 * n);
+		col = mix(pc, crack, joint * 0.8);
+		tex_r = mix(0.82, 0.95, joint);
+	}
+	// flaques : sombres et quasi miroirs (elles reflètent le ciel en qualité haute), halo humide autour
+	float fp = rd_fbm(p * 0.28 + vec3(11.0));
+	float pud = smoothstep(puddle_level, puddle_level + 0.04, fp) * puddles * (1.0 - pv);
+	float damp = smoothstep(puddle_level - 0.07, puddle_level, fp) * puddles * (1.0 - pv);
+	col *= (1.0 - 0.25 * damp) * (1.0 - 0.45 * pud);
 	ALBEDO = col;
-	ROUGHNESS = mix(tex_r, 0.32, pud);
-	SPECULAR = mix(0.3, 0.38, pud);
+	ROUGHNESS = mix(mix(tex_r, tex_r * 0.6, damp), 0.12, pud);
+	SPECULAR = mix(0.3, 0.36, pud);
 }

@@ -78,6 +78,12 @@ func _build_geometry() -> void:
 		asphalt.shader = ASPHALT_SHADER
 		asphalt.set_shader_parameter("line_r", r - 1.9)
 		asphalt.set_shader_parameter("inner_r", r - 4.0)
+		var wet: Dictionary = detail.get("puddles", {})
+		asphalt.set_shader_parameter("puddles", float(wet.get("amount", 0.5)))
+		asphalt.set_shader_parameter("puddle_level", float(wet.get("level", 0.68)))
+		var pavers: Dictionary = detail.get("pavers", {})
+		asphalt.set_shader_parameter("paver_r", float(pavers.get("inner", r)))
+		asphalt.set_shader_parameter("paver_w", float(pavers.get("width", 0.0)))
 		pad_mi.material_override = RadomeDecor.textured(asphalt, "asphalt", 5.0, 0.8)
 	var drain: Dictionary = layout["drain"]
 	if not drain.is_empty():
@@ -97,9 +103,17 @@ func _build_geometry() -> void:
 		cm.shader = CONCRETE_SHADER
 		_concrete_mat = RadomeDecor.textured(cm, "concrete", 3.0)
 		var rail := StandardMaterial3D.new()
-		rail.albedo_color = Color(0.62, 0.5, 0.18)
-		rail.roughness = 0.7
-		rail.metallic = 0.3
+		rail.albedo_color = Color(0.55, 0.44, 0.17)   # jaune de sécurité passé (planche), pas un aplat vif
+		rail.roughness = 0.6
+		rail.metallic = 0.25
+		var rust_n := "res://assets/textures/radome/rust_normal.png"
+		if ResourceLoader.exists(rust_n):   # écaillures et coups sur le tube
+			rail.normal_enabled = true
+			rail.normal_texture = load(rust_n)
+			rail.roughness_texture = load("res://assets/textures/radome/rust_rough.png")
+			rail.uv1_triplanar = true
+			rail.uv1_world_triplanar = true
+			rail.uv1_scale = Vector3.ONE / 0.8
 		_rail_mat = rail
 	_build_wall(geo, r)
 	var barriers := Node3D.new()
@@ -160,11 +174,16 @@ func _build_wall(geo: Node3D, r: float) -> void:
 		# Garde-corps au-dessus du muret : montre qu'on ne l'enjambe pas (la collision monte à `block_height`)
 		var rail_h := float(w.get("rail_height", 0.0))
 		if rail_h > 0.0:
-			var rail := BoxMesh.new()
-			rail.size = Vector3(length, 0.08, 0.08)
+			var rail := CylinderMesh.new()   # main courante ronde (tube de 5 cm)
+			rail.top_radius = 0.025
+			rail.bottom_radius = 0.025
+			rail.height = length
+			rail.radial_segments = 8
+			rail.rings = 1
 			var rail_mi := _mesh(body, rail, Vector3(0, height + rail_h, 0), CONCRETE_COLOR.darkened(0.4))
+			rail_mi.rotation.z = PI * 0.5
 			var post := BoxMesh.new()
-			post.size = Vector3(0.08, rail_h, 0.08)
+			post.size = Vector3(0.05, rail_h, 0.05)
 			var post_mi := _mesh(body, post, Vector3(0, height + rail_h * 0.5, 0), CONCRETE_COLOR.darkened(0.4))
 			if _rail_mat != null:
 				rail_mi.material_override = _rail_mat

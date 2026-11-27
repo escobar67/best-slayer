@@ -43,6 +43,10 @@
   rapproché sur le dôme avec le héros au premier plan, la caméra de jeu est plus haute et plus loin ; la plateforme
   circulaire pavée et ses bordures ne ressortent pas autant ; le jugement « AAA » attend Juan David sur son PC en
   qualité d'effets haute.
+  Huitième passage : flaques plus grandes et quasi miroirs (reflet du ciel, halo humide), bordure de pavés clairs au
+  bord de la piste (`decor_detail > puddles`, `pavers`), main courante en tube jaune passé au lieu d'un aplat vif ;
+  nouvelle vue de l'outil de capture au bord de la piste, cadrée comme la planche (`radome-decor-6-bord-de-piste-*`).
+  `data_version` 76. Reste : l'annexe est (angle 335) est un bloc nu ; les barrières basses lisent comme des éclats.
   planche `production/qa/evidence/radome-decor-*-2026-11-26.jpg`. Écarts restants avec la planche (image de rendu non
   temps réel) : intérieur de la brèche peu lisible depuis la piste ; pas de rayons de soleil visibles dans le rendu
   logiciel du cloud (à juger sur carte graphique).
