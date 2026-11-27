@@ -547,7 +547,8 @@ func _build_annex_modules() -> bool:
 		var size := Vector3(float(s[0]), float(s[1]), float(s[2]))
 		var ang := float(a.get("angle", 0.0))
 		var d := RadomeLayout.dir(ang) * float(a.get("distance", r + 10.0))
-		var basis := Basis(Vector3.UP, -deg_to_rad(ang) + PI * 0.5).scaled_local(size / (ANNEX_NOMINAL[index] as Vector3))
+		# façade (+Z du module) tournée vers le centre de la piste, comme sur la planche (elle regardait dehors)
+		var basis := Basis(Vector3.UP, -deg_to_rad(ang) - PI * 0.5).scaled_local(size / (ANNEX_NOMINAL[index] as Vector3))
 		if not _place_module(MODELS + ANNEX_FILES[index], "annexe_", Transform3D(basis, Vector3(d.x, 0, d.y)),
 				"Annexe%d" % index):
 			return false

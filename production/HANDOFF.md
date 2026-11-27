@@ -47,6 +47,10 @@
   bord de la piste (`decor_detail > puddles`, `pavers`), main courante en tube jaune passé au lieu d'un aplat vif ;
   nouvelle vue de l'outil de capture au bord de la piste, cadrée comme la planche (`radome-decor-6-bord-de-piste-*`).
   `data_version` 76. Reste : l'annexe est (angle 335) est un bloc nu ; les barrières basses lisent comme des éclats.
+  Neuvième passage, deux bugs corrigés : les **annexes tournaient leur façade vers l'extérieur** (portes, fenêtres,
+  escalier invisibles depuis la piste ; `radome_decor.gd > _build_annex_modules`, + 180°) et les **blocs jersey avaient
+  leurs faces à l'envers** (normales vers l'intérieur, blocs noirs ; `radome_terrain.gd > jersey_mesh`, ordre des
+  sommets et arêtes vives). Aucune donnée changée. Captures `radome-decor-*-v9-2026-11-26.jpg`.
   planche `production/qa/evidence/radome-decor-*-2026-11-26.jpg`. Écarts restants avec la planche (image de rendu non
   temps réel) : intérieur de la brèche peu lisible depuis la piste ; pas de rayons de soleil visibles dans le rendu
   logiciel du cloud (à juger sur carte graphique).
