@@ -6,6 +6,11 @@ extends Node
 const SKY_SHADER := preload("res://assets/shaders/radome/radome_sky.gdshader")
 const GameData := preload("res://src/core/game_data.gd")
 
+## Profil « AAA » lu au démarrage (vide sans le décor détaillé), environnement et soleil qu'il règle.
+var _look: Dictionary = {}
+var _we: WorldEnvironment
+var _sun: DirectionalLight3D
+
 
 func _ready() -> void:
 	var arena := get_parent()
@@ -17,12 +22,9 @@ func _ready() -> void:
 	var settings := get_node_or_null("/root/Settings")
 	if settings != null and settings.get("video") is Dictionary:
 		video = settings.get("video")
-	var quality := clampi(int(video.get("fx_quality", 2)), 0, 2)
 	var look: Dictionary = data.get("look_aaa", {}) if detailed else {}
 	if we != null:
 		we.environment = day_environment(detailed)
-		if not look.is_empty():
-			apply_aaa(we.environment, look, quality, video)
 	var sun := arena.get_node_or_null("Sun") as DirectionalLight3D
 	if sun != null:
 		# Décor détaillé : soleil plus bas venant de l'ouest (planche : dôme éclairé à gauche, ombres longues)
@@ -38,11 +40,37 @@ func _ready() -> void:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 			sun.directional_shadow_max_distance = float(look.get("shadow_distance", 160.0))
 			sun.shadow_opacity = float(look.get("shadow_opacity", 0.85))
-			sun.light_angular_distance = float(look.get("sun_soft_deg", 0.8)) if quality >= 2 else 0.0
 			sun.light_volumetric_fog_energy = float(look.get("sun_fog_energy", 1.4))
 			sun.light_energy = float(look.get("sun_energy", 1.6))
 			var sc: Array = look.get("sun_color", [1.0, 0.92, 0.8])
 			sun.light_color = Color(float(sc[0]), float(sc[1]), float(sc[2]))
+	_look = look
+	_we = we
+	_sun = sun
+	apply_quality(video)
+	# Réglages vidéo changés en pleine partie (signalement du 2026-11-27) : appliqués tout de suite, plus seulement à la
+	# partie suivante
+	if settings != null and settings.has_signal("video_changed") and not look.is_empty():
+		settings.connect("video_changed", _on_video_changed)
+
+
+func _on_video_changed() -> void:
+	var settings := get_node_or_null("/root/Settings")
+	if settings != null and settings.get("video") is Dictionary:
+		apply_quality(settings.get("video"))
+
+
+## Ce qui dépend des options vidéo : effets d'écran de l'environnement et pénombre du soleil. Sans effet sans le
+## profil « AAA » (décor détaillé coupé). Exemple : `look.apply_quality({"fx_quality": 0})` coupe SSR, SSIL, brouillard.
+func apply_quality(video: Dictionary) -> void:
+	if _look.is_empty():
+		return
+	var quality := clampi(int(video.get("fx_quality", 2)), 0, 2)
+	if _we != null and _we.environment != null:
+		apply_aaa(_we.environment, _look, quality, video)
+	if _sun != null:
+		# Pénombre douce : bruitée sans lissage temporel, donc coupée sans TAA (le grain du 2026-11-27)
+		_sun.light_angular_distance = float(_look.get("sun_soft_deg", 0.0)) if quality >= 2 and bool(video.get("taa", true)) else 0.0
 
 
 ## Rendu « AAA » du Radôme (2026-11-27, arena_radome.json > look_aaa) selon la qualité des effets des options :
@@ -54,8 +82,8 @@ static func apply_aaa(env: Environment, c: Dictionary, quality: int, video: Dict
 	env.ssao_radius = float(c.get("ssao_radius", 1.6))
 	env.ssao_intensity = float(c.get("ssao_intensity", 2.2))
 	env.ssao_power = float(c.get("ssao_power", 1.6))
-	env.ssao_detail = 0.6
-	env.ssil_enabled = high
+	env.ssao_detail = float(c.get("ssao_detail", 0.6))
+	env.ssil_enabled = high and bool(c.get("ssil", true))
 	env.ssil_radius = float(c.get("ssil_radius", 6.0))
 	env.ssil_intensity = float(c.get("ssil_intensity", 0.8))
 	env.ssr_enabled = high

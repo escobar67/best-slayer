@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"_doc": "Cartes proposées au lancement d'une partie (écran de lancement du menu principal, 2026-11-25). Chaque carte : scène de partie, textes (clés de traduction), moment de la journée affiché, et réglages de l'arène qui remplacent ceux de arena_waves.json pour cette carte (arena_overrides). arena_radius > 0 : arène ronde (apparitions et réapparitions dans ce disque, à 1,5 m du muret) ; boss_arena_edge : bord pour les boss qui raisonnent en carré (carré inscrit dans le disque). online : proposée en coop en ligne (sinon la coop en ligne joue la carte par défaut). Logique : src/core/map_catalog.gd.",
+	"_doc": "Cartes proposées au lancement d'une partie (écran de lancement du menu principal, 2026-11-25). Chaque carte : scène de partie, textes (clés de traduction), moment de la journée affiché, et réglages de l'arène qui remplacent ceux de arena_waves.json pour cette carte (arena_overrides). arena_radius > 0 : arène ronde (apparitions et réapparitions dans ce disque, à 1,5 m du muret) ; boss_arena_edge : bord pour les boss qui raisonnent en carré (carré inscrit dans le disque) ; escape_margin : au-delà de arena_radius + escape_margin, un ennemi est derrière le muret (28,5 + 2,2 = 30,7 m, dans l'épaisseur du muret de 30 à 30,8 m) et il est ramené sur la piste. online : proposée en coop en ligne (sinon la coop en ligne joue la carte par défaut). Logique : src/core/map_catalog.gd.",
 	"default": "cour",
 	"order": ["cour", "radome"],
 	"maps": {
@@ -18,7 +18,7 @@
 			"time_key": "map.time.day",
 			"scene": "res://src/levels/radome/radome_arena.tscn",
 			"online": false,
-			"arena_overrides": { "arena_radius": 28.5, "arena_half_size": 28.5, "boss_arena_edge": 20.0 }
+			"arena_overrides": { "arena_radius": 28.5, "arena_half_size": 28.5, "boss_arena_edge": 20.0, "escape_margin": 2.2 }
 		}
 	}
 }

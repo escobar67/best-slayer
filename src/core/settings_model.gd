@@ -56,6 +56,7 @@ const VIDEO_DEFAULTS := {
 	"window_mode": 1,        # 0 fenêtre, 1 plein écran (défaut depuis le 2026-11-15), 2 plein écran fenêtré
 	"vsync": true,
 	"msaa_3d": 1,            # 0 off, 1 2x, 2 4x, 3 8x
+	"taa": true,             # lissage temporel (2026-11-27) : efface le grain des effets d'écran (occlusion, reflets)
 	"scale_3d": 1.0,         # 0,5 à 1,0
 	"fps_cap": 0,            # 0 = illimité
 	"fov": 80.0,             # vertical ; 75 avant le 2026-11-12 (voir FOV_MIGRATION)

@@ -264,6 +264,9 @@ func apply_video() -> void:
 	var vp := get_viewport()
 	if vp:
 		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_8X][int(video["msaa_3d"])]
+		# Lissage temporel : sans lui, occlusion ambiante et reflets d'écran laissent un grain sur toute l'image (Radôme 12,
+		# signalement du 2026-11-27). Sans effet en rendu de compatibilité.
+		vp.use_taa = bool(video["taa"])
 		_apply_render_scale()
 	video_changed.emit()
 

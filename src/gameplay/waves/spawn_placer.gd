@@ -44,6 +44,18 @@ static func clamp_to_arena(p: Vector3, cfg: Dictionary) -> Vector3:
 	return Vector3(clampf(p.x, -h, h), p.y, clampf(p.z, -h, h))
 
 
+## Filet de sécurité (signalement du 2026-11-27 : un ennemi derrière le muret du Radôme 12 bloquait la vague) : vrai
+## si `p` est sorti de l'arène de plus de `escape_margin` m, donc derrière le muret, là où aucun héros ne l'atteint.
+## Exemple : `escaped(Vector3(32, 0, 0), {"arena_radius": 28.5, "escape_margin": 2.2})` → true (30,7 m au plus).
+static func escaped(p: Vector3, cfg: Dictionary) -> bool:
+	var margin := float(cfg.get("escape_margin", 4.0))
+	var r := float(cfg.get("arena_radius", 0.0))
+	if r > 0.0:
+		return Vector2(p.x, p.z).length() > r + margin
+	var h := float(cfg.get("arena_half_size", 27.0)) + margin
+	return absf(p.x) > h or absf(p.z) > h
+
+
 ## R9 : essai valable = dans l'arène, sol libre, à ≥ `spawn_min_distance` de tout héros et
 ## ≥ `spawn_hazard_distance` de toute zone dangereuse.
 static func is_valid(p: Vector3, heroes: Array, hazards: Array, cfg: Dictionary, is_free: Callable) -> bool:
