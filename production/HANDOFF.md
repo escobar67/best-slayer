@@ -51,6 +51,9 @@
   escalier invisibles depuis la piste ; `radome_decor.gd > _build_annex_modules`, + 180°) et les **blocs jersey avaient
   leurs faces à l'envers** (normales vers l'intérieur, blocs noirs ; `radome_terrain.gd > jersey_mesh`, ordre des
   sommets et arêtes vives). Aucune donnée changée. Captures `radome-decor-*-v9-2026-11-26.jpg`.
+- 2026-11-27 (Claude, branche `claude/2026-11-27-menu-noeud-orphelin`) : la suite sortait en code 101 (2 nœuds
+  orphelins dans `hero_selection_test.gd`). Cause : `main_menu.gd` créait un `TextureRect` jetable pour changer
+  l'ombre latérale ; remplacé par `_shade_texture()`. Suite revenue à 0.
   planche `production/qa/evidence/radome-decor-*-2026-11-26.jpg`. Écarts restants avec la planche (image de rendu non
   temps réel) : intérieur de la brèche peu lisible depuis la piste ; pas de rayons de soleil visibles dans le rendu
   logiciel du cloud (à juger sur carte graphique).
