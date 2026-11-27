@@ -6,6 +6,7 @@ extends SubViewportContainer
 ## Exemple : `stage.show_hero("severe")`
 
 const HeroAnimator := preload("res://src/gameplay/player/hero_animator.gd")
+const CapeVivante := preload("res://src/gameplay/player/cape_vivante.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const ObsidianShard := preload("res://src/vfx/obsidian_shard.gd")
 const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
@@ -129,6 +130,7 @@ func _play_rest_pose(model: Node3D, id: String) -> void:
 	if id == "fantassin":   # posture de repos du jeu (idle ancré, `hero_animator.gd > install_posture`)
 		var fp := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		var clip := HeroAnimator.install_posture(fp)
+		CapeVivante.install(model, Roster.data("fantassin").get("cape", {}))   # cape à ressorts, comme en jeu
 		if fp != null and fp.has_animation(clip):
 			fp.play(clip)
 			return

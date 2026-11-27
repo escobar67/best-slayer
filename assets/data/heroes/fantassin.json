@@ -169,14 +169,43 @@
 		"extension_from": 0.8,
 		"extension_width_ratio": 1.0
 	},
+	"cape": {
+		"_doc": "Cape vivante (2026-11-27, src/gameplay/player/cape_vivante.gd), présentation seule, sans effet sur la partie. Vraie cape v27 en volume (GLB chr_fantassin_anim.glb, tools/blender/fantassin_refonte/v27/v27_cape.py + tools/art/cape_fantassin_glb.py) : 3 chaînes de 4 os (bone_format % [chaîne, rang]) simulées par SpringBoneSimulator3D (Godot 4.7) dans le repère du monde. stiffness = retour vers la pose de repos, joint_stiffness = raideur par articulation de la racine au bout (remplace stiffness), drag = amortissement (0 à 1), gravity = pesanteur (m/s²), radius = rayon de collision des articulations (m), end_length = longueur du bout virtuel après le dernier os (m). collisions = capsules du segment os bone -> os to (têtes d'os au repos), radius (m), back = décalage vers l'arrière (m). flutter : force extérieure = -vitesse × drag_per_speed + rafale latérale sinusoïdale (gust_hz, amplitude idle_gust au repos -> run_gust à full_speed m/s, phase au hasard cosmétique) + run_lift vers le haut à la course. teleport_m = saut de position (m) au-delà duquel la simulation est remise au repos. enabled false = cape figée au repos.",
+		"enabled": true,
+		"bone_format": "cape_%s_%d",
+		"chains": ["d", "m", "g"],
+		"bones_per_chain": 4,
+		"end_length": 0.1,
+		"radius": 0.06,
+		"stiffness": 1.5,
+		"joint_stiffness": [6.0, 2.5, 1.5, 1.0, 1.0],
+		"drag": 0.35,
+		"gravity": 5.0,
+		"teleport_m": 2.0,
+		"collisions": [
+			{"bone": "mixamorig_RightUpLeg", "to": "mixamorig_LeftUpLeg", "radius": 0.11, "back": 0.0},
+			{"bone": "mixamorig_LeftUpLeg", "to": "mixamorig_LeftLeg", "radius": 0.095, "back": 0.0},
+			{"bone": "mixamorig_RightUpLeg", "to": "mixamorig_RightLeg", "radius": 0.095, "back": 0.0},
+			{"bone": "mixamorig_LeftLeg", "to": "mixamorig_LeftFoot", "radius": 0.075, "back": 0.0},
+			{"bone": "mixamorig_RightLeg", "to": "mixamorig_RightFoot", "radius": 0.075, "back": 0.0}
+		],
+		"flutter": {
+			"full_speed": 7.0,
+			"drag_per_speed": 0.6,
+			"gust_hz": 0.7,
+			"idle_gust": 0.4,
+			"run_gust": 1.5,
+			"run_lift": 1.0
+		}
+	},
 	"poses": {
 		"_doc": "Poses fabriquées à partir de cibles (src/gameplay/player/pose_builder.gd, 2026-11-24), présentation seulement. plunge = estoc plongeant : dive pendant la chute (lame pointée vers le sol, à deux mains, jambes repliées), plant à l'atterrissage (lame plantée, un genou à terre). Distances en mètres, angles en radians (pitch positif = penché en avant). hips_up / hips_forward = déplacement du bassin ; grip_forward / grip_up = poignée par rapport au haut du torse ; blade_forward = inclinaison de la pointe vers l'avant ; back_leg = jambe droite, front_leg = jambe gauche (forward, up = pied par rapport à la hanche ; knee_* = sens du genou ; toe_* = sens des orteils).",
 		"rest": {
-			"_doc": "Repos du Fantassin (2026-11-27, hero_animator.gd > _rest) : idle ancré « posture/idle » (assets/animations/fantassin_posture.res, fabriqué par tools/art/fabriquer_posture_fantassin.gd). Après delay_s secondes d'immobilité au sol (tirage entre min et max, hasard cosmétique Rng.cosmetic, sans effet sur la partie), une variante d'attente au hasard selon son poids, jamais deux fois la même de suite, puis retour à l'idle. Toute action l'interrompt. blend_in_s / blend_out_s = fondus vers et depuis la variante (s). Poids 0 = variante coupée ; variants vide = idle seul.",
-			"delay_s": [6.0, 11.0],
+			"_doc": "Repos du Fantassin (2026-11-27, hero_animator.gd > _rest) : idle ancré « posture/idle » (assets/animations/fantassin_posture.res, fabriqué par tools/art/fabriquer_posture_fantassin.gd). Après delay_s secondes d'immobilité au sol (tirage entre min et max, hasard cosmétique Rng.cosmetic, sans effet sur la partie), une variante d'attente au hasard selon son poids, jamais deux fois la même de suite, puis retour à l'idle. Toute action l'interrompt. blend_in_s / blend_out_s = fondus vers et depuis la variante (s). Poids 0 = variante coupée ; variants vide = idle seul. 2e passe (2026-11-27, « la pose est trop sérieuse ») : idle animé (rebond sur les appuis, épée qui se balance, tête qui penche), délai raccourci (variantes plus fréquentes), lancer plus fréquent, trois variantes ludiques : idle_epaule (épée sur l'épaule, tapote en sifflotant), idle_danse (petit saut sur place, « ta-da »), idle_poignet (tour de lame au poignet dans un sens puis dans l'autre, finit en garde).",
+			"delay_s": [3.5, 7.0],
 			"blend_in_s": 0.3,
 			"blend_out_s": 0.45,
-			"variants": {"idle_pointe": 1.0, "idle_canne": 0.8, "idle_nuque": 1.0, "idle_moulinet": 1.0, "idle_lancer": 0.7}
+			"variants": {"idle_pointe": 1.0, "idle_canne": 0.8, "idle_nuque": 1.0, "idle_moulinet": 1.0, "idle_lancer": 1.3, "idle_epaule": 1.3, "idle_danse": 0.9, "idle_poignet": 1.0}
 		},
 		"plunge": {
 			"dive_blend_s": 0.07, "plant_blend_s": 0.05, "plant_hold_s": 0.36,
