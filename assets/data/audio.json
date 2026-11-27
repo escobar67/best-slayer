@@ -372,7 +372,7 @@
 			"priority": 2,
 			"ui": true,
 			"files": [
-				"wave_start_boom.wav"
+				"wave_start_1.wav"
 			]
 		},
 		"breche_garde": {
@@ -710,12 +710,14 @@
 			]
 		},
 		"hero_hover": {
-			"volume_db": -12.0,
+			"volume_db": -17.0,
 			"bus": "Interface",
 			"priority": 4,
 			"ui": true,
 			"files": [
-				"hero_hover_impact.wav"
+				"hero_hover_1.wav",
+				"hero_hover_2.wav",
+				"hero_hover_3.wav"
 			]
 		},
 		"skill_hover": {
@@ -734,7 +736,7 @@
 			"priority": 2,
 			"ui": true,
 			"files": [
-				"hero_lock_clang.wav"
+				"hero_lock_1.wav"
 			]
 		},
 		"rarity_flash": {

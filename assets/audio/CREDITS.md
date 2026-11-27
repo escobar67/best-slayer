@@ -37,15 +37,3 @@ Montés par `tools/audio/build_select_sfx.py` à partir de prises réelles CC0 (
 | `sfx/hero_hover_1..3.wav` | `hero_hover` | survol ou focus d'une carte de héros (solo et coop) : note de carillon éolien sur un souffle léger |
 | `sfx/skill_hover_1..2.wav` | `skill_hover` | survol d'un médaillon de compétence : attaque brève de petite cloche, plus aiguë et plus discrète |
 | `sfx/hero_lock_1.wav` | `hero_lock` | bouton « Choisir » : crescendo retourné, gong très bas, boum grave, peau de tom, traîne de carillon (≈ 3 s) |
-
-## Sons d'interface : accueil, sélection, lancement (2026-11-27)
-
-Trois sons à impact remplacent le carillon faible de la sélection et du lancement. Source : BigSoundBank (Joseph Sardin, CC0) via le miroir `github.com/mydevspace2/free-sfx-download`. Conversion : mono 48 kHz, 16 bits, découpe et fondu de sortie avec `ffmpeg`.
-
-| Fichier | Source | Événement | Usage |
-|---|---|---|---|
-| `sfx/hero_hover_impact.wav` | `impacts-hits/heavy-metal-impact.wav` | `hero_hover` | survol d'une carte de héros, plus franc qu'avant (-12 dB) |
-| `sfx/hero_lock_clang.wav` | `impacts-hits/sci-fi-metal-clang.wav` | `hero_lock` | bouton « Choisir », clang métallique tronqué à 0,6 s |
-| `sfx/wave_start_boom.wav` | `booms-explosions/deep-bass-boom.wav` | `wave_start` | lancement de la vague, boum grave tronqué à 1,6 s |
-
-Les anciens fichiers (`hero_hover_1..3.wav`, `hero_lock_1.wav`, `wave_start_1.wav`) restent dans le dépôt, non référencés par `audio.json`.
