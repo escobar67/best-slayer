@@ -1001,3 +1001,60 @@ Branche `claude/2026-11-27-fantassin-idle-prestance`. Planches : `production/qa/
   v22) ; nuque peu lisible de dos ; pas d'étincelles quand la pointe gratte (VFX possible) ; transitions idle ↔ course à regarder en jeu.
 - **Retour arrière** : supprimer `assets/animations/fantassin_posture.res` (le jeu, le menu et la fiche reviennent seuls à l'`idle`
   du GLB, sans variantes), ou `poses > rest > variants` = {} pour garder l'idle sans variantes.
+
+## Cape vivante + idle joueur — 2026-11-27 (retours de Juan David en jeu : « la cape n'est pas du tout une cape mais une texture collée au personnage » ; « la pose est trop sérieuse, j'aimerais une pose un peu animée, ou limite il s'amuse un peu avec l'épée »)
+Branche `claude/2026-11-27-fantassin-cape-vivante`. Planches et mesures : `production/qa/evidence/fantassin-cape-vivante-2026-11-27/`.
+- **Diagnostic** : `Cape20` (1 598 tris) était un drap plaqué sur le dos (même peau que le gilet, aucun volume, aucune épaisseur) ; ses
+  4 os `cape_front_*` / `cape_back_*` (côté gauche seulement, parent Spine2) n'étaient animés par rien. Aucune cape n'est peinte dans les
+  atlas `gilet` / `tissu` (vérifié à l'image) : la « texture collée » était ce maillage.
+- **Méthode choisie** : `SpringBoneSimulator3D` (présent dans Godot 4.7.2, vérifié dans le binaire ; absent de `docs/engine-reference/`) sur
+  une VRAIE cape v27 modélisée dans Blender, 3 chaînes de 4 os. Pourquoi : natif (C++), ~17 µs par héros (mesuré), purement visuel
+  (modificateur de squelette, rien dans la simulation de partie), collisions capsules intégrées, réglable dans les données. Écartés :
+  simulation par code GDScript (plus lente, à maintenir), SoftBody3D (physique, coûteux, non déterministe côté rendu, inutile).
+- **Mesh v27** (Blender 4.5.17 sur le PC, `tools/blender/fantassin_refonte/v27/v27_cape.py`, fichier `.scratch/fantassin-cape-27/27_cape.blend`
+  sur le PC, NON versionné) : surface paramétrée posée sur le dos (rayons sur corps / gilet / équipement / vêtements), du col et des épaules
+  jusqu'au genou, glissée SOUS les lames dorsales (3,2 cm de jeu mini, 0 sommet par-dessus au repos), tombe ensuite librement en s'évasant ;
+  épaisseur 7 mm (deux faces + tranche, solidify), plis verticaux modélisés, ourlet en dents de scie, 2 lambeaux arrachés, 3 trous aux bords
+  effilochés ; haut-poly = bas-poly lissé (Catmull-Clark 3) + froissés fins, cuit en normale 1024 (Cycles). 1 844 tris (ancienne cape 1 598) :
+  **corps habillé hors tête ≈ 25 983 tris, +246 (+1,0 %) au-dessus des ≈ 25 737 de v22**.
+- **Os** : `cape_{d,m,g}_{1..4}` (parent `mixamorig_Hips`, racine à 0,92 m juste sous les pommeaux des lames), 82 os au total. Poids : partie
+  haute transférée du corps (rigide sous les lames), partie libre sur les chaînes (fondu entre colonnes et rangées).
+- **GLB de jeu** (cloud) : `python3 -I tools/art/cape_fantassin_glb.py <GLB v22 sans cape v27> <cape27.glb> <cape27_normal.png> assets/models/characters assets/models/characters`
+  -> `chr_fantassin_anim.glb` (contrat de nœuds inchangé, nœud `Cape` = maillage `Cape27`, matière `M27F_CAPE`, faces simples) + 4 textures
+  `chr_fantassin_anim_cape[_n|_orm|_emission].webp` (1024, ~0,4 Mo) : endroit = îlot turquoise de l'atlas `tissu` v22, envers + tranche =
+  îlot bordeaux (doublure visible dessous et dans les trous), trous d'atlas rebouchés, ourlet assombri, craquelures cyan qui luisent vers
+  l'ourlet (fissure turquoise). GLB v22 d'origine : `git show 8e9fe7c:assets/models/characters/chr_fantassin_anim.glb`.
+- **Jeu** : `src/gameplay/player/cape_vivante.gd` (installé par `player.gd`, `main_menu.gd`, `hero_stage.gd`), réglages `fantassin.json > cape`
+  (raideur par articulation, amortissement, gravité, rayon, capsules bassin / cuisses / mollets, flottement = force opposée à la vitesse +
+  rafale au hasard COSMÉTIQUE `Rng.cosmetic()`), garde de téléportation (modificateur avant les ressorts : coupe l'influence 3 images puis
+  reprend ; avant correction la chaîne partait à 89° l'image d'une réapparition). `data_version` 80.
+- **Mesures** (`tools/qa/mesure_cape_fantassin.gd`, modèle seul, 60 i/s ; `mesures-cape.txt`) : chaîne du milieu à ~5° au repos, ~52° vers
+  l'arrière en course, ~70° au dash, 30° de côté dans les virages ; retombée à ±3° du repos en 0,25 s après l'arrêt ; pas de NaN ; partie
+  libre (~600 sommets) : 0 à 3 sommets au contact de la hanche en locomotion (≤ 4,6 cm, transitoires), jusqu'à 17 sommets (≤ 3,2 cm) dans
+  l'attaque 1 (fente : la jambe arrière passe sous l'ourlet) ; lames : ≤ 0,6 cm au repos, 3 cm dans l'attaque 2. Coût : ~17 µs par héros
+  (8 héros : 354 µs l'image avec cape / 220 µs sans, rendu coupé) — négligeable devant 16,6 ms (ADR-0012 ; seuls les héros ont une cape).
+- **Idle 2e passe** (`tools/art/fabriquer_posture_fantassin.gd`) : `idle` 3,2 s en boucle, deux appuis nets (genoux qui plient d'un coup,
+  rebond 2,8 cm, pieds 0), épée qui se balance dans la main (sinus « carré », pointe ≥ 4,7 cm du sol), buste et regard qui suivent, tête qui
+  penche ; bassin latéral 0,5 cm, roulis 0,3° (pas de dandinement). Variantes ajoutées : `idle_epaule` (épée sur l'épaule, tapote 3 fois en
+  « sifflotant », main gauche sur la hanche, lame à 21 cm du corps et loin des lames dorsales), `idle_danse` (petit saut sur place, pieds
+  décollés de 7 cm, retombe aux mêmes appuis, « ta-da »), `idle_poignet` (tour de lame au poignet dans un sens puis l'autre, finit en garde) ;
+  délai 3,5 à 7 s (avant 6 à 11), lancer plus fréquent (poids 1,3). Doigts droits jamais animés. `mesures-idle.txt`.
+- **Tests** : `tests/unit/player/fantassin_cape_test.gd` (8 : os, maillage / budget / matière, installation, coupure, traîne puis retombe,
+  pas de pénétration corps / lames au repos et en course, sonde de mesure vue échouer puis corrigée, téléportation vue échouer puis
+  corrigée), `fantassin_posture_test.gd` (idle vivant sans dandinement, 8 variantes, saut : glissement horizontal seulement),
+  `fantassin_model_test.gd` (82 os).
+- **Pas au niveau / à juger sur PC** : collisions = capsules sur les articulations, pas sur chaque sommet (la toile entre deux colonnes peut
+  frôler une jambe en fente) ; colonnes `d` / `g` à ±17 cm, entre les jambes et les bords : 5 colonnes (ou colonnes posées sur les jambes)
+  supprimeraient les contacts d'attaque ; froissés cuits atténués (0,45) car trop réguliers ; pas de « sourire en coin » (tête sans
+  expressions) ; rendu Forward+ et Toon non vus (cloud = compatibilité opengl3) ; la cape reste turquoise vive comme l'atlas v22.
+- **Retour arrière** : `fantassin.json > cape > enabled = false` (cape v27 figée au repos), ou revenir au GLB v22
+  (`git show 8e9fe7c:assets/models/characters/chr_fantassin_anim.glb > assets/models/characters/chr_fantassin_anim.glb`, supprimer les 4 webp
+  `_cape` et remettre `fantassin_model_test` à 70 os) ; idle : `git show 8e9fe7c:assets/animations/fantassin_posture.res`.
+
+### Reprise sur le PC (Blender, la cape v27 est déjà faite ; seulement pour l'améliorer)
+1. Ouvrir `C:\Users\escoj\Documents\best-slayer\.scratch\fantassin-cape-27\27_cape.blend` (contient `Cape27`, `Cape27_HP`, les 12 os sur `Fantassin_Rig18`).
+2. Dans la console Python de Blender : `import sys; sys.path.insert(0, r'C:\Users\escoj\Documents\best-slayer\tools\blender\fantassin_refonte\v27'); import v27_cape as C`
+   puis, après réglage (ex. `C.COLS = {"d": 0.2, "dd": 0.35, "m": 0.5, "gg": 0.65, "g": 0.8}` pour 5 chaînes) : `C.construire(); C.cuire_normale(); C.os_et_poids(); C.exporter()`.
+3. Cloud ou PC : `python3 -I tools/art/cape_fantassin_glb.py <GLB v22 de 8e9fe7c> .scratch/fantassin-cape-27/cape27.glb .scratch/fantassin-cape-27/cape27_normal.png assets/models/characters assets/models/characters`
+   (5 chaînes : ajouter les noms à `NEW_BONES` et `fantassin.json > cape > chains`), import Godot, `tests/unit/player/fantassin_cape_test.gd`,
+   `godot --headless --fixed-fps 60 --path . -s tools/qa/mesure_cape_fantassin.gd`, captures `tools/qa/capture_cape_jeu.gd` / `capture_cape_fantassin.gd`.
