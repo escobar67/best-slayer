@@ -382,7 +382,7 @@ func _enter_settings() -> void:
 	_phase_tween.tween_property(_stage_ctl, "anchor_right", STAGE_SIDE_RECT.end.x, duration).set_delay(0.12)
 	_phase_tween.tween_property(_settings_panel, "modulate:a", 1.0, 0.35).set_delay(0.3)
 	_phase_tween.tween_property(_actions_box, "modulate:a", 1.0, 0.35).set_delay(0.3)
-	_shade.texture = _side_shade(true).texture
+	_shade.texture = _shade_texture(true)
 	_phase_tween.chain().tween_callback(func() -> void:
 		for node in [_choose_button, _back_hero, _sheet_panel(), _left_scroll()]:
 			node.hide()
@@ -407,7 +407,7 @@ func _enter_hero() -> void:
 	_phase_tween.tween_property(_stage_ctl, "anchor_right", HERO_RECT.end.x, 0.5)
 	for node in [_choose_button, _back_hero, _sheet_panel(), _left_scroll()]:
 		_phase_tween.tween_property(node, "modulate:a", 1.0, 0.35).set_delay(0.25)
-	_shade.texture = _side_shade(false).texture
+	_shade.texture = _shade_texture(false)
 	_phase_tween.chain().tween_callback(func() -> void:
 		_settings_panel.hide()
 		_actions_box.hide()
@@ -446,6 +446,18 @@ func _vertical_scroll() -> ScrollContainer:
 
 ## Voile sur le fond : sombre sous les colonnes de texte, transparent au centre où se tient le héros.
 func _side_shade(settings: bool) -> TextureRect:
+	var shade := TextureRect.new()
+	shade.name = "Shade"
+	shade.texture = _shade_texture(settings)
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return shade
+
+
+## Dégradé seul, pour changer l'ombre sans créer de nœud (un TextureRect jetable restait orphelin, 2026-11-27).
+func _shade_texture(settings: bool) -> GradientTexture2D:
 	var gradient := Gradient.new()
 	if settings:
 		gradient.offsets = PackedFloat32Array([0.0, 0.45, 0.55, 1.0])
@@ -458,14 +470,7 @@ func _side_shade(settings: bool) -> TextureRect:
 	texture.gradient = gradient
 	texture.width = 256
 	texture.height = 4
-	var shade := TextureRect.new()
-	shade.name = "Shade"
-	shade.texture = texture
-	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shade.stretch_mode = TextureRect.STRETCH_SCALE
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	return shade
+	return texture
 
 
 ## Réglages de la partie, sous les héros : mode, difficulté (avec sa description) et graine.
@@ -766,7 +771,7 @@ func _reset_phase() -> void:
 		node.show()
 	_settings_panel.hide()
 	_actions_box.hide()
-	_shade.texture = _side_shade(false).texture
+	_shade.texture = _shade_texture(false)
 
 
 func _hero_locked(id: String) -> bool:
