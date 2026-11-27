@@ -846,3 +846,97 @@ LES GLB : face, 3/4, profil, dos), `…-cou-camera-jeu.jpg` (caméra de jeu 80°
   `recalc_face_normals` avant toute cuisson ; `device_commit_files` puis import immédiat peut lire l'ancien fichier : relire / recharger.
 - **Suite proposée** : avis de Juan David sur le cou ; si validé : peindre le masque des fissures du cou (quelques veines côté consumé comme le
   buste), puis poses de test du cou (rotation tête ±40°), puis reprise des pièces (épaulière, écharpe drapée, jupe, garde de l'épée).
+
+## Réglages v22 — séance PC du 2026-11-27 (MCP Blender 4.5.17) : bottes, prise de l'épée, bras infesté, épée refaite — livré pour avis, PAS validé
+Motif : Juan David sur la v21 (« déjà beaucoup mieux ») : bottes encore trop carrées ; il ne tient pas bien l'épée ; le bras droit de la splash
+est envahi d'une vraie infestation turquoise (pas de filets fins) ; l'épée doit égaler les 2 nouvelles planches `fantassin_refs_2026-11-27/`
+(`epee_3_vues.png`, `epee_3q_gros_plans.png`). Tête, visage, cheveux, cou v21 : GELÉS (aucun sommet de la tête ni peau du cou touchés).
+Planches (`production/qa/evidence/fantassin-3d-2026-11-26/` et `/mnt/user-data/outputs/fantassin-v22/`) : `fantassin-v22-bottes-avant-apres.jpg`,
+`…-poing-3-angles.jpg`, `…-bras-vs-splash.jpg`, `…-epee-iou-hautpoly.jpg`, `…-epee-iou-baspoly.jpg`, `…-epee-34.jpg`, `…-corps-camera-jeu.jpg`
+(+ `-zoom`, simple recadrage x3 du même rendu). Tous les rendus du personnage viennent du GLB d'essai réimporté (ce que voit Godot).
+- **Fichiers PC** (non commités) : `.scratch\fantassin-v22\22_modele.blend` (copie de `21_modele.blend`, qui reste intact ; **1,76 Go**).
+  Collections `V22_HP` (épée haut-poly `W22_*`), `V22_BP` (épée bas-poly), `V22_FINAL` (`Epee22`, `Bottes22`, `Equipement22`) ; bottes
+  haut / bas-poly `B22_*` dans `V20_HP` / `V20_BP`. Atlas `tex22\chr_fantassin_v22_{epee,bottes}_{albedo,normal,ao,rough,metal,orm,emission}.png`
+  et `chr_fantassin_v22_peau_{albedo,orm,normal,emission}.png` (2048). GLB d'essai `glb\chr_fantassin_v22_test.glb` (115 Mo, hors `assets/`).
+  Rendus `r22\`.
+- **Scripts** : `tools/blender/fantassin_refonte/v22/` = `.scratch\fantassin-v22\s22\` (sys.path : s22, s21, s20, s19, s18, s17).
+  Cloud d'abord : `python3 v22_trace_epee.py <sortie>` puis `python3 v22_trace_epee.py <sortie> decalque` (silhouettes, masques, éclair
+  filtré -> `v22_epee_decalque.json`, `v22_epee_{face,dos}_{lum,coeur}.png`, à copier dans s22). Blender :
+  `v22_epee` (`matieres ; lame ; pierre ; garde ; poignee ; rivets ; bas_poly`) -> `v22_cuisson.preparer('epee', bp, hp)` + `cuire('epee', carte)`
+  (UNE carte par appel ; l'AO dépasse 140 s : la lancer par minuteur `bpy.app.timers`) `; assombrir ; orm ; final` ->
+  `v22_bras` (`copier ; rasteriser ; peindre ; appliquer` ; `remettre` repart des cartes v21) -> `v22_poing` (`restaurer` (os des doigts et
+  peaux depuis 21_modele.blend) `; regler ; appliquer ; attacher_epee`) -> `v22_bottes.tout()` puis cuisson `bottes` -> `v22_glb`
+  (`equipement ; epee ; exporter ; godot ; budget`) -> `v22_rendu` (`scene(tag) ; poing ; bras ; bottes ; corps`) et `v22_epee_rendu`
+  (vues ortho calées pixel pour pixel sur la planche) -> cloud : `v22_iou_epee.py <r22> <décalque> <hp|bp> <sortie.jpg>`,
+  `v22_planches_pil.py <r22> <sortie>`.
+- **1. Bottes** (`v22_bottes`) : empeigne refaite (sections super-ellipse : flancs n ≈ 3 au lieu de 5, arêtes plus arrondies), bout ARRONDI en plan
+  (quart d'ellipse sur les 22 derniers %), dessus facetté comme la planche (cou-de-pied en pente, cassure à 68 %, coque du bout, chanfrein
+  avant : hauteur du bout 5,8 -> 4,0 cm), bout relevé de 9 mm, couture du bout rapporté (sillon), tige resserrée à la cheville (-6 mm) et
+  évasée vers le revers (+7 mm) ; semelle qui suit le pied (plus de dalle rectangulaire), crampons 3 cm / 1,2 cm de profondeur, cambrure
+  avant ; revers, sangles croisées, rivets et boucle du revers droit : étape 3 de v20 relancée sur la nouvelle botte (inchangés).
+  Haut-poly 2 x (170 k + 80 k + 3 x 60 k) ; bas-poly 2 x (760 + 320 + 300) = **2 760 tris** (v20 : 2 592), atlas `bottes` 2048 séparé
+  (2e surface `M22F_BOTTES` du nœud `Equipement` ; les faces des anciennes bottes, z < 43 cm, sont retirées d'`Equipement20`).
+- **2. Prise de l'épée** (`v22_poing`, résultats dans `v22_poing.json`) : axe de la poignée posé contre la paume (rayon 15,5 mm = rayon de
+  la poignée v22, reculé de 2,6 cm vers le talon de la main, incliné de 40° sur la ligne des métacarpiens : prise de force en diagonale,
+  la lame descend de 21° sous l'horizontale en pose de repos) ; chaque phalange (MCP, PIP, DIP, rotation +X Mixamo) se ferme pas à pas
+  jusqu'au contact (index 73/58/10°, majeur 95/41/4°, annulaire 95/47/0°, auriculaire 95/52/0°) ; pouce cherché par grille + raffinement
+  (bout du pouce par-dessus l'index, 11,5 mm de la cible). **La pose des doigts devient la pose de REPOS** (matrices des os édités, os
+  « 4 » réalignés, pose remise à zéro) : poids de peau inchangés, contrôle maillage évalué = maillage de base (écart 0,000 mm), 70 os,
+  mêmes noms. **Décalage local d'`Epee` sous `mixamorig:RightHand`** (repère de l'os, m / quaternion wxyz) : translation
+  (0,02134 ; 0,06183 ; 0,03305), rotation (0,33781 ; -0,32194 ; -0,88033 ; 0,08519) = Euler XYZ (25,89° ; -147,32° ; -47,88°). Repère local de
+  l'épée : origine = centre du poing sur l'axe, +Y vers la pointe, +X vers l'arête A, +Z = face avant (vers le dos de la main).
+  Mesures : peau des doigts / paume à 10,8 mm minimum de l'axe (5 % sous 15,6 mm : la poignée de 15,5 mm s'enfonce de 0 à 5 mm dans les
+  coussinets, ce qui se lit comme une prise serrée) ; pouce à 8,7 mm de l'axe (il appuie sur la poignée, ~7 mm d'interpénétration).
+  **Attention animation** : la main est désormais FERMÉE au repos ; une animation Mixamo qui ferme aussi les doigts les fermera deux fois
+  (filtrer les pistes des doigts droits, ou les remettre à zéro, lors du reciblage).
+- **3. Bras droit infesté** (`v22_bras`, atlas peau copié en v22, matière `M22_PEAU` sur l'emplacement 0 de `Fantassin21`) : chaque texel
+  du bras relié à sa position 3D (rastérisation UV), réseau calculé EN 3D dans le repère « bras déroulé » (cellules ~2,4 fois plus longues
+  que larges le long du bras) : grandes veines (Worley gauchi 2 fois, largeur 2,4-4,6 mm), branches (1-1,5 mm) sur la moitié du bras,
+  radicelles près des grandes veines ; halo bleu-gris autour ; cœurs « tendon » turquoise sombre ; plages d'émission saturées par endroits
+  (bruit basse fréquence : surtout épaule / deltoïde / biceps, moins sur l'avant-bras, peu sur la main) ; sillon de 1,1 mm dans la normale.
+  Zone : de l'épaule (deltoïde et trapèze jusqu'à x = -10 cm) à la main ; tête et cou exclus (emplacement 1 `M15_TETE` non touché, aucun
+  texel à |x| < 10 cm). Les anciens filets fins v18 du bras (118 k texels d'émission + traits clairs) sont effacés avant (flou pondéré).
+  Turquoise d'émission = (0 ; 0,80 ; 0,72), le même que la cape, l'épaulière et l'épée (≠ bleu foudre).
+- **4. Épée refaite** (`v22_epee`) : DÉCALQUE des 3 vues (silhouette de face = contour exact de la lame, profil = épaisseur, éclair de face /
+  dos filtré (cœur + ramifications reliées, reflets d'arête retirés) + 14 ramifications procédurales) ; plaques de pierre relevées à la main
+  sur agrandissements (4 de face, 3 de dos, ailerons). Échelle : poignée 46 px = 31 mm -> 0,674 mm/px, épée 1,05 m, lame 9,9 cm de large.
+  Haut-poly **≈ 1,41 M tris** : lame obsidienne FACETTÉE (arête centrale, plans à faible pente jusqu'à 58 % de la demi-largeur puis biseau franc
+  vers un tranchant à 10 % d'épaisseur, pointe effilée), écailles cristallines (cellules de 14 mm inclinées une à une + sillons + liserés
+  cyan), éclair turquoise en sillon émissif ; fourreau de pierre traversant + 7 plaques imbriquées (couches décalées de 0,6 à 1,6 mm,
+  craquelures, éclats, cratères) ; garde en T laiton patiné (matière `M22_LAITON`, plus sombre / olive) : barre, chapeaux en équerre aux
+  deux bouts, traverses avant / arrière, 43 rivets + 4 trous ; contre-garde noire en 3 blocs ; collier ; virole rivetée, bague, poignée
+  enroulée en spirale (marche de 1,9 mm par tour, pas 2 cm), 2e virole, pommeau cylindrique riveté (6 rivets + bouton).
+  **IoU silhouette (rendu ortho calé sur la planche, trous du masque bouchés)** : haut-poly face **0,962**, dos **0,932**, profil **0,864** ;
+  bas-poly cuit 0,962 / 0,931 / 0,864. Bas-poly **1 136 tris** (budget 2,5 k : respecté ; v20 1 844), atlas `epee` 2048, matière `M22F_EPEE`.
+- **Budget** : peau hors tête 7 192 + gilet 6 077 + épaulière 1 906 + équipement 8 166 + pantalon 798 + cape 1 598 = **corps habillé hors tête
+  25 737 tris** (cible ≈ 25,6 k : **dépassé de ≈ 140 tris, +0,5 %**, dû aux bottes 2 760 au lieu de 2 592). Épée 1 136, lames 1 302 (hors corps).
+- **Contrôles réellement faits** : GLB d'essai exporté puis ouvert dans **Godot 4.7.2 headless** (`GLTFDocument`, `v22_godot_test.gd`) :
+  **err = 0**, 43 images, 14 matières, **70 os**, cape + épaulière = 5, nœuds `Fantassin_Rig` > `Skeleton3D` > `Fantassin` (2 surfaces
+  `M22_PEAU` + `M15_TETE`), `Gilet`, `Epauliere`, `Equipement` (2 surfaces `M20F_CUIR` + `M22F_BOTTES`), `Vetements`, `Cape`, `Epee` sous
+  `mixamorig_RightHand` (1 136 tris, `M22F_EPEE`), `Lames` sous `mixamorig_Spine2`, cheveux / yeux / oreilles sous `Head` (fuites RID en
+  sortie = mode headless). Poids `Equipement22` : 4 influences max, 0 sommet sans poids, sommes = 1. Recouvrement UV : épée 0, bottes 0,4 %.
+  Commande : `"C:\Program Files\Godot\Godot_v4.7.2-stable_win64.exe" --headless --path C:\Users\escoj\Documents\best-slayer\.scratch\fantassin-v22\glb -s v22_godot_test.gd`
+  (ou depuis Blender : `import v22_glb as GL ; GL.exporter() ; GL.godot()`). Pas de test GdUnit4 (aucun code de jeu touché).
+- **Ressemble** : épée — silhouette très proche des 3 vues (IoU 0,96 de face), lame large effilée facettée, pierre imbriquée, garde en T
+  à blocs rivetés, poignée enroulée et pommeau riveté ; poing réellement fermé autour de la poignée, garde juste au-dessus du poing,
+  pommeau qui dépasse sous la paume, lame vers le bas et l'avant en pose de repos ; bras droit couvert d'un réseau large ramifié lumineux
+  de l'épaule à la main, lisible à la caméra de jeu.
+- **Ne ressemble pas (sans complaisance)** : **bottes** — bout arrondi et plus bas, mais les flancs restent presque verticaux : la botte
+  garde une allure « bloc » au rendu bas-poly (le bas-poly de 760 tris lisse les facettes du haut-poly) ; sangles et revers seulement en
+  normale cuite sur le bas-poly (pas de relief de silhouette). **Épée** — l'obsidienne rend plus claire / turquoise pâle que le bleu-noir des
+  planches dans le rendu 3/4 (éclairage du banc de rendu ; la vue de face est plus juste), l'éclair est un sillon émissif net mais moins
+  « électrique » (pas de halo diffus sur la pierre ni d'étincelles) ; le rendu 3/4 de la planche est mal cadré (lame coupée, trop serré) ;
+  contre-garde et ailerons de pierre plus simples que les gros plans ; écailles plus régulières que la planche. **Bras** — réseau plus
+  « cellulaire » (mailles fermées) que les fissures en arborescence de la splash ; plages lumineuses moins saturées et moins larges que la
+  splash sur l'avant-bras ; la main reste peu touchée. **Prise** — pouce légèrement enfoncé dans la poignée (7 mm) et bout du pouce qui
+  se recourbe vu de l'extérieur ; l'inclinaison exacte de la splash (lame plus basse) demandera une rotation du poignet en animation.
+  Non vérifié : skinning du poing en mouvement (aucune pose de test), rendu dans Godot (seulement chargement headless).
+- **Pièges nouveaux** : exporter avec des scènes `GLB_*` importées dans le fichier fait partir leurs objets dans le GLB (doublons) :
+  `v22_glb.nettoyer()` avant `exporter()` ; `bpy.ops.pose.armature_apply` refuse le contexte du MCP : appliquer la pose au repos en
+  copiant `pose_bone.matrix` dans `edit_bone.matrix` (parents d'abord) ; `repere_paume()` remet la pose à zéro : l'appeler AVANT de
+  fermer les doigts ; un rendu qui dépasse 140 s laisse le serveur MCP « indisponible » quelques minutes puis Blender redémarre
+  (`sys.modules` vide : remettre les chemins s17-s22 dans `sys.path`) ; `K.only` (cuisson) masque au rendu les objets des scènes GLB :
+  `v22_rendu.montrer()` ; une copie de matière cuite déjà existante prend un suffixe `.005` (renommer avant `exporter`).
+- **Crédits** : aucun asset externe (tout procédural ; aucune IA payante).
+- **Suite proposée** : avis de Juan David sur les 4 points ; si validé : bottes (bas-poly plus fin sur le bout ou facettes marquées dans le
+  bas-poly), éclair de l'épée avec halo sur la pierre, poses de test (poing en mouvement, rotation du poignet de la splash), puis animations.
