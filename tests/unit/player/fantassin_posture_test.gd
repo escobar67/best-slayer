@@ -7,7 +7,10 @@ const MODEL := preload("res://assets/models/characters/chr_fantassin_anim.glb")
 const LIB := "res://assets/animations/fantassin_posture.res"
 const Measure := preload("res://tools/qa/posture_measure.gd")
 const HeroAnimator := preload("res://src/gameplay/player/hero_animator.gd")
-const VARIANTS := ["idle_pointe", "idle_canne", "idle_nuque", "idle_moulinet", "idle_lancer"]
+const VARIANTS := ["idle_pointe", "idle_canne", "idle_nuque", "idle_moulinet", "idle_lancer", "idle_epaule",
+	"idle_danse", "idle_poignet"]
+## Variante qui décolle les pieds (petit saut) : seul le glissement HORIZONTAL y est mesuré
+const HOPS := ["idle_danse"]
 const EPEE := "Fantassin_Rig/Skeleton3D/mixamorig_RightHand/Epee"
 
 var _model: Node3D
@@ -38,18 +41,31 @@ func test_library_has_the_idle_loop_and_the_variants() -> void:
 		assert_int(lib.get_animation(v).loop_mode).is_equal(Animation.LOOP_NONE)
 
 
+func test_every_rest_variant_in_the_data_exists_in_the_library() -> void:
+	var lib := load(LIB) as AnimationLibrary
+	var data: Dictionary = (load("res://src/core/game_data.gd") as GDScript).call("get_domain", "hero_fantassin")
+	var variants: Dictionary = data.poses.rest.variants
+	assert_int(variants.size()).is_greater_equal(8)
+	for v: String in variants:
+		assert_bool(lib.has_animation(v)).override_failure_message(v).is_true()
+		assert_float(float(variants[v])).is_greater(0.0)
+
+
 func test_install_posture_returns_the_new_idle() -> void:
 	assert_str(HeroAnimator.install_posture(_player)).is_equal("posture/idle")
 
 
-func test_idle_does_not_sway() -> void:
-	# Ancien idle Mixamo : épaules 19,9°, torse 24,7°, tête 29 cm, pieds 18 cm (mesure du 2026-11-27)
+## 2026-11-27, 2e passe (« la pose est trop sérieuse ») : l'idle est animé (rebond sur les appuis, épée qui se
+## balance, tête qui penche) mais ne se dandine pas : bassin sans balancement latéral ni roulis, pieds plantés.
+func test_idle_is_lively_but_does_not_sway() -> void:
 	var m := _measure("idle")
+	print("idle : ", m)
+	assert_float(m.hips_up_cm).override_failure_message("rebond %s" % m.hips_up_cm).is_greater_equal(2.0)
 	assert_float(m.hips_side_cm).is_less_equal(1.0)
-	assert_float(m.shoulder_roll_deg).is_less_equal(2.0)
 	assert_float(m.pelvis_roll_deg).is_less_equal(1.0)
-	assert_float(m.torso_yaw_deg).is_less_equal(2.0)
-	assert_float(m.head_cm).is_less_equal(3.0)
+	assert_float(m.shoulder_roll_deg).is_less_equal(2.0)
+	assert_float(m.torso_yaw_deg).is_less_equal(8.0)
+	assert_float(m.head_cm).is_less_equal(8.0)
 	assert_float(m.feet_slide_cm).is_less_equal(0.5)
 
 
@@ -64,7 +80,8 @@ func test_idle_loop_closes_and_keeps_the_blade_off_the_ground_and_body() -> void
 func test_variants_keep_feet_planted_blade_out_of_ground_and_body() -> void:
 	for v: String in VARIANTS:
 		var m := _measure(v)
-		assert_float(m.feet_slide_cm).override_failure_message("%s pieds %s" % [v, m.feet_slide_cm]).is_less_equal(0.5)
+		var slide: float = m.feet_slide_h_cm if v in HOPS else m.feet_slide_cm
+		assert_float(slide).override_failure_message("%s pieds %s" % [v, slide]).is_less_equal(0.5)
 		assert_float(m.tip_above_ground_cm).override_failure_message("%s pointe %s" % [v, m.tip_above_ground_cm]) \
 			.is_greater_equal(-0.5)
 		assert_float(m.blade_body_clear_cm).override_failure_message("%s lame/corps %s" % [v, m.blade_body_clear_cm]) \

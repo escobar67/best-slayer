@@ -7,6 +7,7 @@ extends Control
 ## restent accessibles par une ligne secondaire plus discrète.
 
 const HeroAnimator := preload("res://src/gameplay/player/hero_animator.gd")
+const CapeVivante := preload("res://src/gameplay/player/cape_vivante.gd")
 const BuildInfo := preload("res://src/core/build_info.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const SeedCode := preload("res://src/core/seed_code.gd")
@@ -710,6 +711,7 @@ func _play_rest_pose(model: Node3D, id: String) -> void:
 	if id == "fantassin":   # posture de repos du jeu (idle ancré, `hero_animator.gd > install_posture`)
 		var fp := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		var clip := HeroAnimator.install_posture(fp)
+		CapeVivante.install(model, Roster.data("fantassin").get("cape", {}))   # cape à ressorts, comme en jeu
 		if fp != null and fp.has_animation(clip):
 			fp.play(clip)
 			return

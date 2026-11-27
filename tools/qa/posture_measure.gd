@@ -111,8 +111,13 @@ static func measure(model: Node3D, player: AnimationPlayer, clip: String, sample
 		if first.has(b):
 			loop_deg = maxf(loop_deg, rad_to_deg((first[b] as Quaternion).angle_to(last[b] as Quaternion)))
 	var slide := 0.0
+	var slide_h := 0.0
 	for f: String in feet:
 		slide = maxf(slide, _extent(feet[f]))
+		var flat: Array = []
+		for q: Vector3 in feet[f]:
+			flat.append(Vector3(q.x, 0.0, q.z))
+		slide_h = maxf(slide_h, _extent(flat))
 	return {
 		"length_s": snappedf(anim.length, 0.01),
 		"hips_side_cm": snappedf(_range_along(hips, right) * 100.0, 0.1),
@@ -125,6 +130,7 @@ static func measure(model: Node3D, player: AnimationPlayer, clip: String, sample
 		"lean_mean_deg": snappedf(_mean(lean), 0.1),
 		"left_arm_from_down_deg": snappedf(_mean(arm_l), 0.1),
 		"feet_slide_cm": snappedf(slide * 100.0, 0.1),
+		"feet_slide_h_cm": snappedf(slide_h * 100.0, 0.1),
 		"loop_gap_deg": snappedf(loop_deg, 0.01),
 		"loop_gap_hips_cm": snappedf(((first["hips"] as Vector3) - (last["hips"] as Vector3)).length() * 100.0, 0.01),
 		"tip_above_ground_cm": snappedf((tip_min - ground) * 100.0, 0.1),

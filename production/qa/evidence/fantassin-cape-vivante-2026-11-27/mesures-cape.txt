@@ -1,0 +1,22 @@
+repos (avant simulation) : {}
+repos : {"angle_max":7.0,"angle_min":3.56,"angle_moy":4.78,"corps_max_cm":4.31,"corps_n":2,"ecart_max_cm":10.3,"lames_max_cm":0.0,"lames_n":0,"lateral_max":4.75,"nan":false,"retombe_s":-1.0}
+course : {"angle_max":56.98,"angle_min":24.16,"angle_moy":52.25,"corps_max_cm":3.97,"corps_n":2,"ecart_max_cm":18.35,"lames_max_cm":0.0,"lames_n":0,"lateral_max":22.31,"nan":false,"retombe_s":-1.0}
+arret : {"angle_max":43.0,"angle_min":4.67,"angle_moy":6.57,"corps_max_cm":3.91,"corps_n":2,"ecart_max_cm":10.5,"lames_max_cm":0.0,"lames_n":0,"lateral_max":8.66,"nan":false,"retombe_s":0.25}
+dash : {"angle_max":78.92,"angle_min":49.46,"angle_moy":69.43,"corps_max_cm":0.0,"corps_n":0,"ecart_max_cm":41.99,"lames_max_cm":0.0,"lames_n":0,"lateral_max":34.2,"nan":false,"retombe_s":-1.0}
+apres_dash : {"angle_max":46.22,"angle_min":4.67,"angle_moy":8.88,"corps_max_cm":0.0,"corps_n":0,"ecart_max_cm":26.83,"lames_max_cm":0.0,"lames_n":0,"lateral_max":11.84,"nan":false,"retombe_s":0.33}
+course_virage : {"angle_max":56.52,"angle_min":23.92,"angle_moy":50.05,"corps_max_cm":0.84,"corps_n":1,"ecart_max_cm":18.37,"lames_max_cm":0.0,"lames_n":0,"lateral_max":31.92,"nan":false,"retombe_s":-1.0}
+arret_2 : {"angle_max":44.17,"angle_min":4.67,"angle_moy":8.28,"corps_max_cm":1.44,"corps_n":2,"ecart_max_cm":9.94,"lames_max_cm":0.0,"lames_n":0,"lateral_max":5.55,"nan":false,"retombe_s":0.27}
+attaque_1 : {"angle_max":15.17,"angle_min":-4.4,"angle_moy":6.52,"corps_max_cm":3.25,"corps_n":10,"ecart_max_cm":20.28,"lames_max_cm":0.0,"lames_n":0,"lateral_max":16.13,"nan":false,"retombe_s":0.4}
+attaque_2 : {"angle_max":9.37,"angle_min":-0.17,"angle_moy":2.68,"corps_max_cm":1.62,"corps_n":4,"ecart_max_cm":16.31,"lames_max_cm":2.98,"lames_n":2,"lateral_max":14.86,"nan":false,"retombe_s":0.4}
+attaque_3 : {"angle_max":12.93,"angle_min":-9.56,"angle_moy":0.85,"corps_max_cm":1.61,"corps_n":4,"ecart_max_cm":18.72,"lames_max_cm":1.36,"lames_n":2,"lateral_max":19.57,"nan":false,"retombe_s":0.58}
+repos_2 : {"angle_max":6.42,"angle_min":1.13,"angle_moy":4.67,"corps_max_cm":0.98,"corps_n":2,"ecart_max_cm":13.53,"lames_max_cm":0.0,"lames_n":0,"lateral_max":8.09,"nan":false,"retombe_s":0.07}
+idle_pointe : {"angle_max":6.47,"angle_min":4.67,"angle_moy":5.7,"corps_max_cm":0.0,"corps_n":0,"ecart_max_cm":12.57,"lames_max_cm":0.0,"lames_n":0,"lateral_max":5.74,"nan":false,"retombe_s":0.02}
+idle_canne : {"angle_max":5.19,"angle_min":4.67,"angle_moy":5.06,"corps_max_cm":5.12,"corps_n":3,"ecart_max_cm":11.02,"lames_max_cm":0.0,"lames_n":0,"lateral_max":5.16,"nan":false,"retombe_s":0.02}
+idle_nuque : {"angle_max":4.69,"angle_min":4.67,"angle_moy":4.67,"corps_max_cm":0.0,"corps_n":0,"ecart_max_cm":9.94,"lames_max_cm":1.15,"lames_n":2,"lateral_max":5.55,"nan":false,"retombe_s":0.02}
+idle_moulinet : {"angle_max":4.69,"angle_min":4.67,"angle_moy":4.67,"corps_max_cm":0.0,"corps_n":0,"ecart_max_cm":10.05,"lames_max_cm":0.0,"lames_n":0,"lateral_max":5.69,"nan":false,"retombe_s":0.02}
+idle_lancer : {"angle_max":4.69,"angle_min":4.67,"angle_moy":4.67,"corps_max_cm":0.0,"corps_n":0,"ecart_max_cm":10.06,"lames_max_cm":0.96,"lames_n":2,"lateral_max":5.64,"nan":false,"retombe_s":0.02}
+idle_epaule : {"angle_max":4.8,"angle_min":4.58,"angle_moy":4.68,"corps_max_cm":0.0,"corps_n":0,"ecart_max_cm":10.38,"lames_max_cm":0.0,"lames_n":0,"lateral_max":5.99,"nan":false,"retombe_s":0.02}
+idle_danse : {"angle_max":6.19,"angle_min":3.61,"angle_moy":4.83,"corps_max_cm":3.63,"corps_n":2,"ecart_max_cm":11.6,"lames_max_cm":0.0,"lames_n":0,"lateral_max":5.72,"nan":false,"retombe_s":0.02}
+idle_poignet : {"angle_max":4.69,"angle_min":4.67,"angle_moy":4.67,"corps_max_cm":0.0,"corps_n":0,"ecart_max_cm":10.05,"lames_max_cm":0.0,"lames_n":0,"lateral_max":4.99,"nan":false,"retombe_s":0.02}
+teleport_ecart_max_cm : 0.0
+cout : 8 modeles, image 343 us (cape active) / 216 us (coupee), simulation ~ 15.9 us par heros

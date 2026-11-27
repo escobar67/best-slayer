@@ -69,6 +69,9 @@ func _run() -> void:
 	lib.add_animation("idle_nuque", _bake(_neck_keys(), false, false))
 	lib.add_animation("idle_moulinet", _bake(_twirl_keys(), false, true))
 	lib.add_animation("idle_lancer", _bake(_throw_keys(), false, true))
+	lib.add_animation("idle_epaule", _bake(_shoulder_keys(), false, false))
+	lib.add_animation("idle_danse", _bake(_hop_keys(), false, false))
+	lib.add_animation("idle_poignet", _bake(_flick_keys(), false, true))
 	var err := ResourceSaver.save(lib, OUT)
 	print("posture : ", lib.get_animation_list(), " -> ", OUT, " err=", err)
 	quit(err)
@@ -99,7 +102,7 @@ func base() -> Dictionary:
 		"tip": Vector3.ZERO, "tip_w": 0.0,
 		"l_hand": v(-0.27, 0.86, 0.10), "l_pole": dir(-0.7, -0.1, -0.7), "l_dir": dir(-0.05, -1.0, 0.2),
 		"l_pommel": 0.0,
-		"spin": 0.0, "fly": 0.0, "fly_h": 0.0, "fly_spin": 0.0,
+		"spin": 0.0, "fly": 0.0, "fly_h": 0.0, "fly_spin": 0.0, "feet_up": 0.0,
 	}
 
 
@@ -132,7 +135,7 @@ func _pose(p: Dictionary) -> PoseBuilder:
 	for side: String in FEET:
 		var f: Array = FEET[side]
 		var ankle: Vector3 = _rest_ankle[side]
-		var target := Vector3(0, ankle.y, 0) + _right * (float(f[0])) + _fwd * float(f[1])
+		var target := Vector3(0, ankle.y, 0) + _right * (float(f[0])) + _fwd * float(f[1]) + _up * float(p.feet_up)
 		var yaw := Basis(_up, deg_to_rad(float(f[2])))
 		var out := _right * signf(float(f[0]))
 		pb.reach("mixamorig_%sUpLeg" % side, "mixamorig_%sLeg" % side, "mixamorig_%sFoot" % side, target,
@@ -300,6 +303,8 @@ func _sample(spec: Dictionary, time: float) -> Dictionary:
 		var y: Variant = pb[k]
 		p[k] = lerp(x, y, s) if typeof(x) != TYPE_BOOL else x
 	_breathe(p, spec, time)
+	if spec.has("mod"):
+		(spec.mod as Callable).call(p, time)
 	return p
 
 
@@ -331,9 +336,55 @@ func _breathe(p: Dictionary, spec: Dictionary, time: float) -> void:
 
 # --- Clips -----------------------------------------------------------------------------------------------------------
 
-## Idle principal : 4,8 s, deux respirations lentes, rien d'autre.
+## Idle principal (2026-11-27, 2e passe, « la pose est trop sérieuse ») : 3,2 s en boucle, sur un rythme net de deux
+## appuis. À chaque appui les genoux plient d'un coup sec (rebond de 2,6 cm, pieds plantés) et la tête accuse le
+## temps avec un léger retard ; l'épée se balance dans la main une fois par boucle (avant puis arrière, mouvement
+## franc : sinus « carré »), le buste et le regard l'accompagnent, la tête penche du côté de la lame. Le bassin ne
+## part jamais sur le côté (pas de dandinement). Toutes les modulations valent 0 à t = 0 : les variantes, qui partent
+## de la pose de base, s'enchaînent sans saut.
+const IDLE_LEN := 3.2
+
+
 func _idle_keys() -> Dictionary:
-	return {"length": 4.8, "breath": 1.0, "breath_period": 2.4, "keys": [[0.0, {}]]}
+	return {"length": IDLE_LEN, "breath": 0.6, "breath_period": IDLE_LEN * 0.5, "keys": [[0.0, {}]],
+		"mod": _idle_mod}
+
+
+## Appui : descente sèche (14 % de la période) puis remontée (28 %), repos le reste du temps ; x en périodes.
+static func _beat(x: float) -> float:
+	x = fposmod(x, 1.0)
+	if x < 0.14:
+		var s := x / 0.14
+		return s * s * (3.0 - 2.0 * s)
+	if x < 0.42:
+		var s := (x - 0.14) / 0.28
+		return 1.0 - s * s * (3.0 - 2.0 * s)
+	return 0.0
+
+
+## Sinus « carré » : tient ses positions et passe de l'une à l'autre franchement ; 0 à x = 0.
+static func _square(x: float, k := 2.5) -> float:
+	return tanh(k * sin(TAU * x)) / tanh(k)
+
+
+func _idle_mod(p: Dictionary, time: float) -> void:
+	var ph := time / IDLE_LEN
+	var d := _beat(ph * 2.0)
+	var late := _beat(ph * 2.0 - 0.07)
+	var sq := _square(ph)
+	p.hips = (p.hips as Vector3) - _up * 0.026 * d
+	p.hips_pitch = float(p.hips_pitch) + 2.0 * d
+	p.chest_pitch = float(p.chest_pitch) + 1.5 * d
+	p.neck_pitch = float(p.neck_pitch) - 1.5 * d + 3.5 * late
+	p.chest_yaw = float(p.chest_yaw) + 3.5 * sq
+	p.neck_roll = float(p.neck_roll) + 7.0 * sq
+	p.head_roll = float(p.head_roll) + 3.0 * sq
+	p.head_yaw = float(p.head_yaw) - 8.0 * sq
+	# Balancement : la pointe monte franchement vers l'avant, recule à peine (jamais au ras du sol)
+	var swing := 15.0 * sq if sq > 0.0 else 5.0 * sq
+	p.blade = Basis(_right, deg_to_rad(swing)) * (p.blade as Vector3)
+	p.grip = (p.grip as Vector3) + _fwd * 0.045 * sq - _up * 0.02 * d + _up * 0.03 * maxf(-sq, 0.0)
+	p.l_hand = (p.l_hand as Vector3) - _fwd * 0.035 * sq - _up * 0.02 * d
 
 
 ## La pointe gratte le sol : il abaisse la lame, la pointe touche le sol devant à droite, la traîne lentement vers
@@ -424,6 +475,74 @@ func _throw_keys() -> Dictionary:
 		[1.9, _with(ready, {"grip": v(0.25, 1.03, 0.33), "neck_pitch": 3.0})],
 		[2.2, _with(ready, {"neck_pitch": 6.0})],
 		[3.4, {}],
+	]}
+
+
+## Épée sur l'épaule en sifflotant : il hisse la lame sur l'épaule droite (pointe en l'air derrière lui, loin des
+## lames dorsales), main gauche sur la hanche, tête penchée et menton levé ; il tapote trois fois l'épaule avec la
+## lame en rebondissant sur les genoux, puis la redescend en garde.
+func _shoulder_keys() -> Dictionary:
+	var rest := {"grip": v(0.25, 1.28, 0.17), "blade": dir(0.45, 0.50, -0.74), "r_pole": dir(0.9, -0.5, -0.1),
+		"l_hand": v(-0.24, 1.0, -0.05), "l_pole": dir(-0.9, 0.0, -0.6), "l_dir": dir(0.6, -0.5, 0.2),
+		"neck_roll": -9.0, "head_roll": -4.0, "head_yaw": 12.0, "neck_pitch": -3.0, "head_pitch": -6.0,
+		"chest_yaw": -5.0, "hips_roll": 1.5}
+	return {"length": 4.6, "mod": _tap_mod, "keys": [
+		[0.0, {}],
+		[0.5, {"grip": v(0.34, 1.12, 0.32), "blade": dir(0.25, 0.85, 0.45), "r_pole": dir(0.8, -0.5, -0.3)}],
+		[0.95, rest],
+		[3.5, rest],
+		[3.95, {"grip": v(0.36, 1.05, 0.30), "blade": dir(0.40, 0.20, 0.90), "r_pole": dir(0.8, -0.4, -0.4)}],
+		[4.6, {}],
+	]}
+
+
+func _tap_mod(p: Dictionary, time: float) -> void:
+	if time < 1.4 or time > 3.4:
+		return
+	var tap := _beat((time - 1.4) / 0.62) if time < 1.4 + 0.62 * 3.0 else 0.0
+	p.blade = Basis(_right, deg_to_rad(-12.0) * tap) * (p.blade as Vector3)
+	p.grip = (p.grip as Vector3) + _up * 0.03 * tap
+	p.hips = (p.hips as Vector3) - _up * 0.022 * tap
+	p.neck_roll = float(p.neck_roll) - 4.0 * tap
+
+
+## Petit saut sur place : il plie, saute (pieds décollés de 7 cm, lame levée), retombe sur les mêmes appuis, rebondit
+## et finit d'un moulinet du poignet pointe vers l'avant, « ta-da », avant de revenir en garde.
+func _hop_keys() -> Dictionary:
+	var tada := {"grip": v(0.42, 1.00, 0.32), "blade": dir(0.55, -0.20, 0.80), "r_pole": dir(0.8, -0.3, -0.4),
+		"chest_yaw": -6.0, "head_yaw": -9.0, "neck_roll": -7.0, "l_hand": v(-0.32, 0.95, 0.02)}
+	return {"length": 2.8, "keys": [
+		[0.0, {}],
+		[0.32, {"hips": v(0.0, -0.10, 0.0), "hips_pitch": 10.0, "chest_pitch": 4.0, "grip": v(0.33, 0.84, 0.22),
+			"neck_pitch": 10.0}],
+		[0.52, {"hips": v(0.0, 0.06, 0.0), "feet_up": 0.07, "grip": v(0.30, 1.22, 0.26), "blade": dir(0.20, 1.0, 0.20),
+			"r_pole": dir(0.8, -0.5, -0.3), "neck_pitch": -6.0, "l_hand": v(-0.36, 1.05, 0.05), "hips_pitch": 0.0}],
+		[0.72, {"hips": v(0.0, -0.09, 0.0), "hips_pitch": 9.0, "chest_pitch": 3.0, "grip": v(0.36, 0.92, 0.26),
+			"blade": dir(0.40, 0.10, 0.90), "r_pole": dir(0.8, -0.4, -0.4), "neck_pitch": 9.0}],
+		[0.95, _with(tada, {"hips": v(0.0, -0.025, 0.0)})],
+		[1.2, tada],
+		[1.9, tada],
+		[2.8, {}],
+	]}
+
+
+## Rotation au poignet : il présente la lame à plat devant lui, la fait tourner d'un tour complet sur le côté d'un coup
+## de poignet, puis d'un tour dans l'autre sens, et finit pointe vers l'ennemi, en garde, avant de la reposer.
+func _flick_keys() -> Dictionary:
+	var ready := {"grip": v(0.44, 1.12, 0.28), "blade": dir(0.10, 0.10, 1.0), "r_pole": dir(0.6, -0.6, -0.5),
+		"neck_yaw": -5.0, "head_yaw": -5.0, "neck_pitch": 6.0}
+	var guard := {"grip": v(0.40, 1.10, 0.36), "blade": dir(0.05, 0.12, 1.0), "r_pole": dir(0.6, -0.6, -0.5),
+		"chest_yaw": -5.0, "neck_pitch": -2.0, "head_pitch": -3.0}
+	return {"length": 3.0, "keys": [
+		[0.0, {}],
+		[0.4, ready],
+		[0.5, ready],
+		[1.0, _with(ready, {"spin": -360.0})],
+		[1.12, _with(ready, {"spin": -360.0})],
+		[1.65, _with(ready, {"spin": 0.0})],
+		[1.95, guard],
+		[2.35, guard],
+		[3.0, {}],
 	]}
 
 
