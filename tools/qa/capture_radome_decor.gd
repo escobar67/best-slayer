@@ -77,6 +77,12 @@ func _run() -> void:
 	for i in 4:
 		await process_frame
 	await _shot("4-cadrage-planche")
+	# Plan de la planche « vue en jeu » : au bord sud-ouest de la piste, à hauteur d'épaule, dôme à droite
+	shot_cam.global_position = Vector3(-10.0, 2.4, 31.5)
+	shot_cam.look_at(Vector3(8.0, 9.0, -60.0), Vector3.UP)
+	for i in 4:
+		await process_frame
+	await _shot("6-bord-de-piste")
 	# Contre-jour : face au soleil, le dôme entre la caméra et le soleil (rayons dans le brouillard et le ciel)
 	var sun := current_scene.get_node_or_null("Sun") as DirectionalLight3D
 	if sun != null:
