@@ -12,7 +12,7 @@ uniform sampler2D tex_rough : hint_default_white, filter_linear_mipmap, repeat_e
 uniform float tile = 4.0;
 uniform float normal_depth = 1.0;
 
-uniform vec3 paint : source_color = vec3(0.82, 0.79, 0.72);
+uniform vec3 paint : source_color = vec3(0.76, 0.74, 0.68);
 uniform vec3 paint_b : source_color = vec3(0.66, 0.63, 0.56);
 uniform vec3 grime : source_color = vec3(0.33, 0.31, 0.27);
 uniform vec3 rust : source_color = vec3(0.42, 0.27, 0.16);

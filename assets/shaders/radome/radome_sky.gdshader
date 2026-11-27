@@ -4,10 +4,11 @@
 shader_type sky;
 #include "res://assets/shaders/radome/radome_noise.gdshaderinc"
 
-uniform vec3 zenith : source_color = vec3(0.1, 0.27, 0.6);
+uniform vec3 zenith : source_color = vec3(0.08, 0.23, 0.55);
 uniform vec3 horizon : source_color = vec3(0.68, 0.76, 0.86);
 uniform vec3 ground : source_color = vec3(0.33, 0.35, 0.36);
 uniform vec3 cloud_lit : source_color = vec3(1.0, 0.98, 0.95);
+uniform float cloud_gain = 1.6;   // sommets des cumulus plus lumineux que le ciel (contraste de la planche)
 uniform vec3 cloud_shade : source_color = vec3(0.33, 0.37, 0.45);
 uniform float coverage = 0.36;
 uniform float sharpness = 0.1;
@@ -58,7 +59,7 @@ void sky() {
 		float c2 = clouds(uv + toward);
 		float shadow = clamp((c2 - c) * 6.0 + 0.5, 0.0, 1.0);
 		float lit = clamp(1.0 - shadow * 0.9, 0.0, 1.0);
-		vec3 cc = mix(cloud_shade, cloud_lit, lit);
+		vec3 cc = mix(cloud_shade, cloud_lit * cloud_gain, lit * lit);
 		float edge = dens * (1.0 - dens) * 4.0;
 		cc += vec3(1.0, 0.95, 0.85) * edge * pow(sun_dot, 4.0) * 0.8;   // liseré argenté à contre-jour
 		cc = mix(cc, horizon, smoothstep(0.25, 0.0, h) * 0.5);           // perspective aérienne

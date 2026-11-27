@@ -29,7 +29,7 @@
 	"decor_detail": { "enabled": true, "dome": { "radius": 32.0, "center_y": 14.0, "center_z": -64.0 },
 		"dome_frequency": 6, "panel_gap": 0.025, "panel_thickness": 0.09, "strut": 0.08, "base_height": 7.0, "base_depth": 4.0,
 		"breach": { "azimuth": 62.0, "half_width": 34.0, "min_el": 4.0, "max_el": 50.0 },
-		"mast_height": 14.0, "rocks": 40, "nature": { "rocks": 95, "boulders": 18, "tufts": 1800, "snow": 40, "outer": 80.0 }, "rock_moss": 0.4, "rock_frost": 0.55, "mountain_peaks": 64, "mountain_inner": 650.0, "snow_line": 70.0, "snow_slope": 0.8, "mountain_scale": [1.25, 0.55],
+		"mast_height": 14.0, "rocks": 40, "nature": { "rocks": 95, "boulders": 18, "tufts": 1800, "snow": 40, "outer": 80.0 }, "rock_moss": 0.3, "rock_frost": 0.55, "mountain_peaks": 64, "mountain_inner": 650.0, "snow_line": 70.0, "snow_slope": 0.8, "mountain_scale": [1.25, 0.55],
 		"annexes": [ { "angle": 205, "distance": 41.0, "size": [14.0, 7.0, 10.0] }, { "angle": 335, "distance": 40.0, "size": [12.0, 6.0, 10.0] } ] },
 	"_decor": "Périphérie, hors piste et sans collision. Dôme : sphère géodésique dont on voit le haut (centre sous le sol) ; porche : entrée du dôme marquée « 12 », point de mire depuis l'apparition ; annexes : bâtiments bas de part et d'autre du dôme ; portail : entrée du sud.",
 	"dome": { "radius": 23.0, "center_z": -55.0, "center_y": 8.0 },

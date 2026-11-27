@@ -36,7 +36,13 @@
   traînées (cellules de Worley érodées, plan de nuages en perspective) ; textures du dôme et du béton en 2048 px (colonies
   de lichen, rayures, auréoles, trous de banches, efflorescences, fissures fines). Sixième passage : étalonnage calé sur la
   planche par mesure (`tools/qa/mesure_colorimetrie.py`) : exposition 0,85, saturation 0,86, toundra, herbe et mousse
-  désaturées, ciel plus contrasté ; écarts de luminance < 0,05 par bande. `data_version` 74.
+  désaturées, ciel plus contrasté ; écarts de luminance < 0,05 par bande. `data_version` 74. Septième passage :
+  nuages plus lumineux côté soleil (`cloud_gain`), zénith plus bleu, toundra, herbe et mousse encore désaturées, peinture
+  du dôme plus claire. Mesure contre la planche : luminance ciel 0,61/0,60, milieu 0,43/0,38, sol 0,35/0,32 ; saturation
+  à ± 0,03. `data_version` 75. **Reste ouvert** (vu sur la planche comparative) : le cadrage de la planche est un plan
+  rapproché sur le dôme avec le héros au premier plan, la caméra de jeu est plus haute et plus loin ; la plateforme
+  circulaire pavée et ses bordures ne ressortent pas autant ; le jugement « AAA » attend Juan David sur son PC en
+  qualité d'effets haute.
   planche `production/qa/evidence/radome-decor-*-2026-11-26.jpg`. Écarts restants avec la planche (image de rendu non
   temps réel) : intérieur de la brèche peu lisible depuis la piste ; pas de rayons de soleil visibles dans le rendu
   logiciel du cloud (à juger sur carte graphique).
