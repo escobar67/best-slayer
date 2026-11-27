@@ -249,16 +249,19 @@ static func jersey_mesh(size: Vector3) -> ArrayMesh:
 		Vector2(d * 0.3, h), Vector2(d * 0.62, 0.32 * h), Vector2(d, 0.12 * h), Vector2(d, 0.0)]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)   # arêtes vives : normales plates par face
+	# Ordre horaire vu de l'extérieur (face avant Godot) : l'ancien ordre tournait les faces vers l'intérieur et le
+	# bloc paraissait noir (2026-11-27).
 	for i in prof.size() - 1:
 		var a: Vector2 = prof[i]
 		var b: Vector2 = prof[i + 1]
 		var p := [Vector3(-hx, a.y, a.x), Vector3(hx, a.y, a.x), Vector3(hx, b.y, b.x), Vector3(-hx, b.y, b.x)]
 		st.add_vertex(p[0])
-		st.add_vertex(p[2])
 		st.add_vertex(p[1])
-		st.add_vertex(p[0])
-		st.add_vertex(p[3])
 		st.add_vertex(p[2])
+		st.add_vertex(p[0])
+		st.add_vertex(p[2])
+		st.add_vertex(p[3])
 	for side: float in [-1.0, 1.0]:
 		for i in range(1, prof.size() - 1):
 			var a: Vector2 = prof[0]
@@ -269,12 +272,12 @@ static func jersey_mesh(size: Vector3) -> ArrayMesh:
 			var pc := Vector3(side * hx, c.y, c.x)
 			if side > 0.0:
 				st.add_vertex(pa)
-				st.add_vertex(pc)
 				st.add_vertex(pb)
+				st.add_vertex(pc)
 			else:
 				st.add_vertex(pa)
-				st.add_vertex(pb)
 				st.add_vertex(pc)
+				st.add_vertex(pb)
 	st.generate_normals()
 	return st.commit()
 
