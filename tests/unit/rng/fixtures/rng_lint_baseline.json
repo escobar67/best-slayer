@@ -3,6 +3,7 @@
 	"files": {
 		"res://src/core/fx.gd": 2,
 		"res://src/gameplay/player/player.gd": 2,
+		"res://src/gameplay/player/hero_animator.gd": 2,
 		"res://src/gameplay/progression/item_database.gd": 1,
 		"res://src/gameplay/progression/xp_gem.gd": 1,
 		"res://src/gameplay/waves/wave_manager.gd": 1,
