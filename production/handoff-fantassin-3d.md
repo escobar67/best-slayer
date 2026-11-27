@@ -966,3 +966,38 @@ jupe perfectibles). Branche `claude/2026-11-27-fantassin-integration-v22`. Planc
 - **Vu en jeu** (rendu opengl3 logiciel du cloud) : repos, course, dash, attaques 1 et 3, ultime, estoc plongeant, combos, sélection du héros, hub.
   **À regarder sur PC** : dos très turquoise (cape turquoise + liseré Toon + émission des fissures à 6) ; poignet droit plié de 52° dans certaines
   poses ; doigts gauches figés ouverts ; ombres / rendu Forward+ non vus (le cloud n'a que le rendu de compatibilité).
+
+## Idle avec prestance — 2026-11-27 (demande de Juan David : « une pose de base un peu mieux que celle-là : il se dandine dans tous les sens »)
+Branche `claude/2026-11-27-fantassin-idle-prestance`. Planches : `production/qa/evidence/fantassin-idle-prestance-2026-11-27/`.
+- **Diagnostic de l'ancien idle** (clip Mixamo reciblé, 2,63 s, `tools/qa/mesure_posture_fantassin.gd -- idle`) : épée tenue HAUTE
+  (pointe à 1,65 m), épaules qui roulent de 19,9°, torse qui pivote de 24,7°, tête qui se déplace de 29 cm, pieds qui glissent de 18 cm,
+  bras gauche écarté à 56° (bras « en A » du clip), bouclage imparfait (1,06°). Le bassin ne se déplaçait pas (roulis 4,8°) : le dandinement vient
+  du haut du corps et des pieds, pas d'un balancement du bassin.
+- **Banques** (CC0, crédits `assets/animations/CREDITS-fantassin-posture.md`) : Quaternius UAL 1 (copie glTF GitHub, téléchargée hors
+  dépôt dans `/home/claude/j-ponzo/…`) et UAL 2 (copie du PC `.scratch/roster-motion/`). Outil `tools/art/recibler_ual_fantassin.gd`
+  (reciblage par os, repère du modèle, doigts au repos). Regardés : `Sword_Idle` (accroupi, rejeté), `Idle_Loop` (référence du
+  repos), `Idle_Rail_Loop` (idée de l'appui), `Idle_Shield_Loop`, `Sword_Block`, `Idle_No_Loop` (rejetés). Aucun clip de banque
+  ne correspondait à un guerrier lourd à une épée : la posture est refaite par cibles.
+- **Fabrication** : `godot --headless --path . -s tools/art/fabriquer_posture_fantassin.gd` -> `assets/animations/fantassin_posture.res`.
+  Poses-clés (pieds plantés : écart 42 cm, gauche devant, pointes ouvertes ; bassin 4,5 cm plus bas, tourné de 9° ; buste droit, menton
+  baissé ; épée basse à droite, pointe vers l'avant à 7 cm du sol), cuites à 30 i/s. Garde-fous à chaque image : pointe jamais sous
+  le sol, lame jamais à moins de 1,5 cm des jambes (la poignée s'écarte). Main droite : doigts jamais animés.
+- **Clips** : `idle` (4,8 s, boucle, 2 respirations : buste, épaules, bassin ±4 mm), `idle_pointe` (4,6 s, pointe posée et traînée
+  sur ~40 cm en suivant des yeux, relevée d'un coup sec), `idle_canne` (5 s, lame plantée devant à droite, poids dessus, main gauche sur
+  la hanche), `idle_nuque` (3,4 s), `idle_moulinet` (3 s, épée qui tourne 2 fois autour de la poignée, sur le côté), `idle_lancer`
+  (3,4 s, l'épée QUITTE la main : piste du nœud `Epee`, parabole de 1,05 m, 2 tours dans le plan de face, rattrapée au poing).
+- **Mesures** (`production/qa/evidence/…/mesures.txt`) : nouvel idle épaules 0,3°, bassin 0°, torse 0°, tête 1,4 cm, pieds 0, bassin
+  latéral 0,8 cm, bouclage 0,06° ; toutes les variantes : pieds 0, pointe ≥ 0,3 cm au-dessus du sol (contact pointe / canne ≤ 1 cm
+  pendant plus d'1 s), lame / corps ≥ 10 cm, début et fin = pose de l'idle (< 2°).
+- **Jeu** : `hero_animator.gd` (`install_posture`, `pin_sword`, `_rest`, `play_rest_variant`), réglages `fantassin.json > poses > rest`
+  (délai 6 à 11 s, poids des variantes, fondus 0,3 / 0,45 s), hasard `Rng.cosmetic()` (ADR-0007). Le lecteur ne remet pas une piste
+  absente du clip suivant à sa valeur de départ (vérifié : épée restée en l'air à 1,56 m après un lancer interrompu) : `pin_sword`
+  ajoute une piste constante « épée en main » à chaque clip qui n'anime pas l'épée ; `suspend()` remet aussi l'épée en main.
+  Menu (`main_menu.gd`) et fiche du héros (`hero_stage.gd`) jouent `posture/idle` (sans variantes).
+- **Vérifs** : import Godot 4.7.2, tests `tests/unit/player/fantassin_posture_test.gd` (11) verts, suite complète (voir la PR),
+  captures studio et caméra de jeu (rendu opengl3 logiciel du cloud) : `tools/qa/capture_posture_fantassin.gd`,
+  `tools/qa/capture_posture_jeu.gd`.
+- **À juger sur PC** : poing droit fermé pendant le rattrapé (doigts non animés) ; main gauche ouverte (doigts gauches figés depuis
+  v22) ; nuque peu lisible de dos ; pas d'étincelles quand la pointe gratte (VFX possible) ; transitions idle ↔ course à regarder en jeu.
+- **Retour arrière** : supprimer `assets/animations/fantassin_posture.res` (le jeu, le menu et la fiche reviennent seuls à l'`idle`
+  du GLB, sans variantes), ou `poses > rest > variants` = {} pour garder l'idle sans variantes.
