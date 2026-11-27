@@ -32,7 +32,9 @@
   (`LIGHT0_DIRECTION` pointe vers le soleil dans un shader de ciel ; le signe était inversé, d'où soleil, halo, rayons
   et éclairage des nuages sous l'horizon) ; rayons adoucis ; toundra sans motif répété (deux échelles tournées, fondu
   vers la couleur large au-delà de 35 à 90 m) ; vue à contre-jour ajoutée à l'outil de capture
-  (`radome-decor-5-contre-jour-*`) : soleil et rayons vérifiés à l'image.
+  (`radome-decor-5-contre-jour-*`) : soleil et rayons vérifiés à l'image. Cinquième passage : cumulus détachés sans
+  traînées (cellules de Worley érodées, plan de nuages en perspective) ; textures du dôme et du béton en 2048 px (colonies
+  de lichen, rayures, auréoles, trous de banches, efflorescences, fissures fines).
   planche `production/qa/evidence/radome-decor-*-2026-11-26.jpg`. Écarts restants avec la planche (image de rendu non
   temps réel) : intérieur de la brèche peu lisible depuis la piste ; pas de rayons de soleil visibles dans le rendu
   logiciel du cloud (à juger sur carte graphique).
