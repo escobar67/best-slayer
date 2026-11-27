@@ -4,12 +4,12 @@
 shader_type sky;
 #include "res://assets/shaders/radome/radome_noise.gdshaderinc"
 
-uniform vec3 zenith : source_color = vec3(0.14, 0.33, 0.66);
+uniform vec3 zenith : source_color = vec3(0.1, 0.27, 0.6);
 uniform vec3 horizon : source_color = vec3(0.68, 0.76, 0.86);
 uniform vec3 ground : source_color = vec3(0.33, 0.35, 0.36);
 uniform vec3 cloud_lit : source_color = vec3(1.0, 0.98, 0.95);
-uniform vec3 cloud_shade : source_color = vec3(0.42, 0.47, 0.56);
-uniform float coverage = 0.42;
+uniform vec3 cloud_shade : source_color = vec3(0.33, 0.37, 0.45);
+uniform float coverage = 0.36;
 uniform float sharpness = 0.1;
 uniform float cirrus = 0.35;
 uniform float rays = 0.18;   // rayons crépusculaires dans les trouées autour du soleil
