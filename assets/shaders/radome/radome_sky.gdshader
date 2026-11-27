@@ -12,6 +12,7 @@ uniform vec3 cloud_shade : source_color = vec3(0.42, 0.47, 0.56);
 uniform float coverage = 0.55;
 uniform float sharpness = 0.07;
 uniform float cirrus = 0.35;
+uniform float rays = 0.35;   // rayons crépusculaires dans les trouées autour du soleil
 
 float clouds(vec2 uv) {
 	vec3 p = vec3(uv, 0.0) + vec3(TIME * 0.003, 0.0, 0.0);
@@ -47,6 +48,12 @@ void sky() {
 		float ci = smoothstep(0.55, 0.85, rd_fbm(vec3(uv.x * 0.4, uv.y * 2.5, 3.0))) * cirrus * smoothstep(0.05, 0.4, h);
 		col = mix(col, vec3(0.95, 0.96, 0.98), ci * (1.0 - dens));
 		col = mix(col, cc, dens);
+		// rayons : bandes angulaires autour du soleil, visibles là où les nuages sont minces, plus forts près du soleil
+		vec3 sx = normalize(cross(sun_dir, vec3(0.0, 1.0, 0.0)));
+		vec3 sy = cross(sx, sun_dir);
+		float ang = atan(dot(d, sy), dot(d, sx));
+		float beams = smoothstep(0.45, 0.8, rd_noise(vec3(ang * 9.0, 0.0, 1.0))) * pow(sun_dot, 3.0);
+		col += vec3(1.0, 0.95, 0.85) * beams * (1.0 - dens * 0.7) * rays * smoothstep(0.0, 0.3, h + 0.2);
 		float sun = pow(sun_dot, 1200.0);
 		col += vec3(1.0, 0.95, 0.85) * sun * (1.0 - dens) * 6.0;
 	}

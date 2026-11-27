@@ -25,7 +25,10 @@
   dôme bouchait la brèche (retirée) ; tôles arrachées pliées au bord de la brèche (`torn_margin_deg`), projecteurs
   chauds sur les étages, lichen en plaques sur le dôme ; neige et givre moins blancs, asphalte gris moyen comme la
   planche. Brouillard volumétrique **mesuré** (`capture_radome_decor.gd -- <suffixe> novol`) : 15 % des pixels changent
-  de plus de 8 niveaux (perspective aérienne sur le dôme et les montagnes). `data_version` 72.
+  de plus de 8 niveaux (perspective aérienne sur le dôme et les montagnes). `data_version` 72. Troisième passage :
+  gros blocs moussus et givrés au pied du muret sud (`nature > boulders`, `rock_moss`, `rock_frost`), plaques de neige
+  au bord déchiqueté (`radome_snow.gdshader`), normale de détail sur le béton, normale et coulures de rouille sur les
+  panneaux du dôme, rayons crépusculaires dans le ciel autour du soleil. `data_version` 73.
   planche `production/qa/evidence/radome-decor-*-2026-11-26.jpg`. Écarts restants avec la planche (image de rendu non
   temps réel) : intérieur de la brèche peu lisible depuis la piste ; pas de rayons de soleil visibles dans le rendu
   logiciel du cloud (à juger sur carte graphique).

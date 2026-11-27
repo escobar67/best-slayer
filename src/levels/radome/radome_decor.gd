@@ -14,6 +14,7 @@ const CONCRETE_SHADER := preload("res://assets/shaders/radome/radome_concrete.gd
 const TUNDRA_SHADER := preload("res://assets/shaders/radome/radome_tundra.gdshader")
 const ROCK_SHADER := preload("res://assets/shaders/radome/radome_rock.gdshader")
 const HAZARD_SHADER := preload("res://assets/shaders/radome/radome_hazard.gdshader")
+const SNOW_SHADER := preload("res://assets/shaders/radome/radome_snow.gdshader")
 
 var layout: Dictionary
 ## Réglages du décor détaillé (arena_radome.json > decor_detail).
@@ -70,7 +71,9 @@ func _make_materials() -> void:
 	_mats["hazard"] = hazard
 	var rock := ShaderMaterial.new()
 	rock.shader = ROCK_SHADER
-	rock.set_shader_parameter("snow_slope", 0.97)   # givre sur les seuls dessus plats des rochers
+	rock.set_shader_parameter("snow_slope", 0.97)   # neige sur les seuls dessus plats des rochers
+	rock.set_shader_parameter("moss_amount", float(cfg.get("rock_moss", 0.85)))
+	rock.set_shader_parameter("frost_amount", float(cfg.get("rock_frost", 0.5)))
 	_mats["rock"] = textured(rock, "rock", 2.5)
 	var mountain := ShaderMaterial.new()
 	mountain.shader = ROCK_SHADER
@@ -83,7 +86,9 @@ func _make_materials() -> void:
 	grass.vertex_color_use_as_albedo = true   # couleur par touffe (MultiMesh)
 	grass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mats["grass"] = grass
-	_mats["snow"] = _std(Color(0.66, 0.69, 0.74), 0.8, 0.0)   # neige tassée, salie, dans l'ombre du ciel
+	var snow_mat := ShaderMaterial.new()
+	snow_mat.shader = SNOW_SHADER
+	_mats["snow"] = snow_mat   # neige tassée, salie, bord déchiqueté
 	var lamp := _std(Color(1.0, 0.92, 0.75), 0.5, 0.0)
 	lamp.emission_enabled = true
 	lamp.emission = Color(1.0, 0.86, 0.62)
@@ -600,6 +605,7 @@ func _build_nature_modules() -> bool:
 	var dome_keep := sqrt(maxf(pow(float(dome.get("radius", 23.0)), 2.0) - pow(float(dome.get("center_y", 8.0)), 2.0), 1.0)) \
 		+ float(cfg.get("base_depth", 4.0)) + 1.5
 	var groups := {"rocher_": int(nat.get("rocks", 70)), "touffe_": int(nat.get("tufts", 700)), "neige_": int(nat.get("snow", 120))}
+	var boulders := int(nat.get("boulders", 0))   # gros blocs du premier plan (planche), au pied du muret sud
 	var seed := 0
 	for prefix: String in groups:
 		var names: Array = meshes.keys().filter(func(k: String) -> bool: return k.begins_with(prefix))
@@ -627,7 +633,16 @@ func _build_nature_modules() -> bool:
 			if p.distance_to(dome_c) < dome_keep or _near_annex(p):
 				continue
 			var nm: String = names[int(_hash(seed * 5.3) * names.size()) % names.size()]
+			if prefix == "rocher_" and placed < boulders:
+				# premier plan : arc sud du muret, blocs plus gros, à moitié enterrés
+				ang = deg_to_rad(55.0 + 70.0 * h1)
+				dist = wall + 1.0 + 4.0 * h2
+				p = Vector2(cos(ang) * dist, sin(ang) * dist)
+				if _near_annex(p):
+					continue
 			var scale := 0.6 + 1.6 * pow(_hash(seed * 7.1), 2.0)
+			if prefix == "rocher_" and placed < boulders:
+				scale = 1.6 + 1.4 * _hash(seed * 7.1)
 			if prefix == "touffe_":
 				scale = 0.45 + 0.5 * _hash(seed * 7.1)
 			elif prefix == "neige_":
