@@ -8,6 +8,10 @@ const PoseBuilder := preload("res://src/gameplay/player/pose_builder.gd")
 ## Bibliothèque des poses fabriquées au chargement (estoc plongeant : `proc/plunge_dive`, `proc/plunge_plant`)
 const PROC := "proc"
 const EXTRA_MOTION := preload("res://assets/animations/fantassin_quaternius.res")
+## Posture de repos (2026-11-27, `tools/art/fabriquer_posture_fantassin.gd`) : idle ancré + variantes d'attente.
+const POSTURE_PATH := "res://assets/animations/fantassin_posture.res"
+const POSTURE := "posture"
+const Rng := preload("res://src/core/rng.gd")
 ## Durée visée à l'écran pour chaque action ponctuelle (s) : les clips Mixamo sont accélérés pour tenir dedans.
 const ACTION_TIME := {"attack_1": 0.42, "attack_2": 0.42, "attack_3": 0.65, "throw": 0.45, "dash": 0.22, "hit": 0.3, "quaternius/ultimate": 0.56}
 ## Moment de l'impact dans chaque clip d'attaque (fraction de sa durée, mesuré dans Blender) :
@@ -24,6 +28,31 @@ var _spin: Tween
 ## Vrai pendant une séquence d'arrivée, de mort ou de relève (`HeroEntrance`) : l'animateur ne choisit plus de clip,
 ## les coups reçus et la locomotion n'interrompent pas la séquence.
 var suspended := false
+## Repos : clip d'attente (« posture/idle » si la bibliothèque est là, sinon « idle » du GLB) et variantes jouées
+## après quelques secondes d'immobilité (`heroes/fantassin.json > poses > rest`). Hasard cosmétique (ADR-0007) :
+## n'influe sur rien d'autre que l'image.
+var idle_clip := "idle"
+var _rest_cfg := {}
+var _still := 0.0
+var _wait := INF
+var _variant := ""
+var _last_variant := ""
+var _cosmetic: RandomNumberGenerator = Rng.cosmetic()
+
+
+## Installe la posture de repos du Fantassin sur `player` (jeu, menu, fiche du héros) et renvoie le clip d'attente
+## à jouer : « posture/idle », ou « idle » du modèle si la bibliothèque manque.
+static func install_posture(player: AnimationPlayer) -> String:
+	if player == null:
+		return "idle"
+	if not player.has_animation_library(POSTURE) and ResourceLoader.exists(POSTURE_PATH):
+		player.add_animation_library(POSTURE, load(POSTURE_PATH) as AnimationLibrary)
+	pin_sword(player)
+	var clip := POSTURE + "/idle"
+	if player.has_animation(clip):
+		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+		return clip
+	return "idle"
 
 
 ## Lecteur d'animation du modèle (lu par `HeroEntrance` pour y jouer ses séquences).
@@ -35,6 +64,10 @@ func anim_player() -> AnimationPlayer:
 func suspend() -> void:
 	suspended = true
 	_lock_left = INF
+	_variant = ""
+	var sword := _model.find_child("Epee", true, false) as Node3D if _model != null else null
+	if sword != null and sword.has_meta("rest_transform"):
+		sword.transform = sword.get_meta("rest_transform")   # épée remise en main (lancer interrompu)
 
 
 ## Reprend la main après une séquence : locomotion au prochain _process, avec le fondu habituel.
@@ -51,7 +84,10 @@ func setup(p_hero: CharacterBody3D, model: Node) -> void:
 	if player == null:
 		return
 	player.add_animation_library("quaternius", EXTRA_MOTION)
+	idle_clip = install_posture(player)
+	_rest_cfg = _rest_config()
 	_build_plunge_poses(model)
+	pin_sword(player)
 	for loop_name in ["idle", "run"]:
 		if player.has_animation(loop_name):
 			player.get_animation(loop_name).loop_mode = Animation.LOOP_LINEAR
@@ -190,7 +226,7 @@ func _action(clip: String) -> void:
 	_play(clip, player.get_animation(clip).length / t)
 
 
-func _play(clip: String, speed: float) -> void:
+func _play(clip: String, speed: float, blend := BLEND) -> void:
 	if suspended:
 		return
 	if player == null or not player.has_animation(clip):
@@ -199,7 +235,7 @@ func _play(clip: String, speed: float) -> void:
 		player.speed_scale = speed
 		return
 	_current = clip
-	player.play(clip, BLEND)
+	player.play(clip, blend)
 	player.speed_scale = speed
 
 
@@ -216,7 +252,112 @@ func _process(delta: float) -> void:
 	elif v > 0.6:
 		_play("run", clampf(v / 7.0, 0.6, 1.6))
 	else:
-		_play("idle", 1.0)
+		_rest(delta)
+
+
+## Le moulinet et le lancer animent le nœud `Epee` (l'épée tourne autour de la poignée ou quitte la main). Le lecteur
+## ne ramène pas une piste absente du clip suivant à sa valeur de départ : chaque clip qui n'anime pas l'épée reçoit
+## donc une piste constante « épée en main » (position et rotation de repos), et les fondus la ramènent proprement.
+## Idempotent ; à rappeler après l'ajout d'une bibliothèque (poses fabriquées).
+static func pin_sword(player: AnimationPlayer) -> void:
+	if player == null or player.get_node_or_null(player.root_node) == null:
+		return
+	var holder := player.get_node(player.root_node)
+	var sword := holder.find_child("Epee", true, false) as Node3D
+	if sword == null:
+		return
+	var path := NodePath(str(holder.get_path_to(sword)))
+	if not sword.has_meta("rest_transform"):
+		sword.set_meta("rest_transform", sword.transform)
+	var rest: Transform3D = sword.get_meta("rest_transform")
+	for clip: StringName in player.get_animation_list():
+		var anim := player.get_animation(clip)
+		if anim.find_track(path, Animation.TYPE_POSITION_3D) >= 0:
+			continue
+		var tp := anim.add_track(Animation.TYPE_POSITION_3D)
+		anim.track_set_path(tp, path)
+		anim.position_track_insert_key(tp, 0.0, rest.origin)
+		var tr := anim.add_track(Animation.TYPE_ROTATION_3D)
+		anim.track_set_path(tr, path)
+		anim.rotation_track_insert_key(tr, 0.0, rest.basis.get_rotation_quaternion())
+
+
+# --- Repos : idle ancré et variantes d'attente ----------------------------------------------------------------------
+
+## Réglages du repos (`fantassin.json > poses > rest`) : délai [min, max] avant une variante, variantes et poids,
+## fondus. Sans réglage : idle seul, jamais de variante.
+func _rest_config() -> Dictionary:
+	var data: Variant = hero.get("hero") if hero != null else null
+	if not (data is Dictionary):
+		return {}
+	return ((data as Dictionary).get("poses", {}) as Dictionary).get("rest", {})
+
+
+## Héros immobile au sol : l'idle tourne ; après `delay_s` secondes sans bouger, une variante au hasard (jamais deux
+## fois la même de suite), puis retour à l'idle. Toute autre action (course, coup, saut, dégâts) l'interrompt.
+func _rest(delta: float) -> void:
+	if _variant != "":
+		if player.current_animation == _variant and player.is_playing():
+			return
+		_variant = ""
+		_play(idle_clip, 1.0, float(_rest_cfg.get("blend_out_s", 0.4)))
+		_arm_variant()
+		return
+	if _current != idle_clip:
+		_arm_variant()
+	_play(idle_clip, 1.0, float(_rest_cfg.get("blend_in_s", 0.25)))
+	_still += delta
+	if _still >= _wait:
+		_start_variant()
+
+
+func _arm_variant() -> void:
+	_still = 0.0
+	var delay: Array = _rest_cfg.get("delay_s", [])
+	_wait = _cosmetic.randf_range(float(delay[0]), float(delay[1])) if delay.size() == 2 else INF
+
+
+## Joue tout de suite la variante d'attente `clip` (« idle_pointe »…), comme si le délai était écoulé : outils de
+## capture et essais. Faux si le clip n'existe pas.
+func play_rest_variant(clip: String) -> bool:
+	var full := POSTURE + "/" + clip
+	if player == null or not player.has_animation(full):
+		return false
+	_variant = full
+	_last_variant = full
+	_current = full
+	player.play(full, float(_rest_cfg.get("blend_in_s", 0.25)))
+	player.speed_scale = 1.0
+	return true
+
+
+func _start_variant() -> void:
+	var names: Array = []
+	var weights: Array = []
+	var variants: Dictionary = _rest_cfg.get("variants", {})
+	for clip: String in variants:
+		var full := POSTURE + "/" + clip
+		if player.has_animation(full) and (full != _last_variant or variants.size() == 1):
+			names.append(full)
+			weights.append(maxf(float(variants[clip]), 0.0))
+	if names.is_empty():
+		_wait = INF
+		return
+	var total := 0.0
+	for w: float in weights:
+		total += w
+	var roll := _cosmetic.randf() * total
+	var pick: String = names[names.size() - 1]
+	for i in names.size():
+		roll -= float(weights[i])
+		if roll <= 0.0:
+			pick = names[i]
+			break
+	_variant = pick
+	_last_variant = pick
+	_current = pick
+	player.play(pick, float(_rest_cfg.get("blend_in_s", 0.25)))
+	player.speed_scale = 1.0
 
 
 # --- Estoc plongeant : poses fabriquées ------------------------------------------------------------------------------

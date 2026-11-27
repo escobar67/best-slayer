@@ -6,6 +6,7 @@ extends Control
 ## (ADR-0009, ADR-0011), puis Tutoriel, Lancer une partie, Options, Quitter ; le hub et la Cour des Astres Morts
 ## restent accessibles par une ligne secondaire plus discrète.
 
+const HeroAnimator := preload("res://src/gameplay/player/hero_animator.gd")
 const BuildInfo := preload("res://src/core/build_info.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const SeedCode := preload("res://src/core/seed_code.gd")
@@ -696,7 +697,7 @@ func _preview_hero(id: String) -> void:
 
 
 ## Pose de repos animée plutôt que la pose en T : la même que le héros au repos en jeu (`roster_animator.gd` >
-## PROFILES > idle, ex. Demain-9 bras croisés) ; Fantassin : premier clip « idle » de son modèle.
+## PROFILES > idle, ex. Demain-9 bras croisés) ; Fantassin : « posture/idle » (idle ancré du jeu).
 func _play_rest_pose(model: Node3D, id: String) -> void:
 	var profile: Dictionary = RosterAnimator.PROFILES.get(id, {})
 	var playback := model.get_node_or_null("Rig/RosterMotion") as AnimationPlayer
@@ -706,6 +707,12 @@ func _play_rest_pose(model: Node3D, id: String) -> void:
 		playback.get_animation(profile["idle"]).loop_mode = Animation.LOOP_LINEAR
 		playback.play(profile["idle"])
 		return
+	if id == "fantassin":   # posture de repos du jeu (idle ancré, `hero_animator.gd > install_posture`)
+		var fp := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		var clip := HeroAnimator.install_posture(fp)
+		if fp != null and fp.has_animation(clip):
+			fp.play(clip)
+			return
 	for player: AnimationPlayer in model.find_children("*", "AnimationPlayer", true, false):
 		for anim_name: StringName in player.get_animation_list():
 			if str(anim_name).to_lower().contains("idle"):
