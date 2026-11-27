@@ -9,17 +9,35 @@ uniform vec3 horizon : source_color = vec3(0.68, 0.76, 0.86);
 uniform vec3 ground : source_color = vec3(0.33, 0.35, 0.36);
 uniform vec3 cloud_lit : source_color = vec3(1.0, 0.98, 0.95);
 uniform vec3 cloud_shade : source_color = vec3(0.42, 0.47, 0.56);
-uniform float coverage = 0.55;
-uniform float sharpness = 0.07;
+uniform float coverage = 0.42;
+uniform float sharpness = 0.1;
 uniform float cirrus = 0.35;
 uniform float rays = 0.18;   // rayons crépusculaires dans les trouées autour du soleil
 
+// Cellules de Worley 2D : distance au germe le plus proche (forme ronde et bourgeonnante des cumulus)
+float worley(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	float d = 1.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 o = vec2(rd_hash3(vec3(i + g, 1.0)), rd_hash3(vec3(i + g, 7.0)));
+			d = min(d, length(g + o - f));
+		}
+	}
+	return d;
+}
+
+// Densité des cumulus : grosses cellules arrondies érodées par un bruit fin (bords en chou-fleur), sans traînées
 float clouds(vec2 uv) {
-	vec3 p = vec3(uv, 0.0) + vec3(TIME * 0.003, 0.0, 0.0);
-	float mass = rd_fbm(p * 0.7);                                       // masses nuageuses
-	float billow = 1.0 - abs(rd_noise(p * 3.0) * 2.0 - 1.0);            // bourgeonnement des cumulus
-	float fine = rd_fbm(p * 4.0 + vec3(3.0));
-	return mass * 0.75 + billow * 0.15 + fine * 0.15;
+	vec2 p = uv + vec2(TIME * 0.003, 0.0);
+	float cells = 1.0 - worley(p * 1.1);
+	float cells2 = 1.0 - worley(p * 2.6 + vec2(3.7, 1.9));
+	float shape = cells * 0.65 + cells2 * 0.35;
+	float erode = rd_fbm(vec3(p * 5.0, 2.0));
+	float mask = smoothstep(0.35, 0.65, rd_fbm(vec3(p * 0.35, 5.0)));   // zones de ciel dégagé
+	return (shape - erode * 0.35) * (0.6 + 0.6 * mask);
 }
 
 void sky() {
@@ -32,11 +50,11 @@ void sky() {
 	if (h < 0.0) {
 		col = mix(horizon, ground, clamp(-h * 4.0, 0.0, 1.0));
 	} else {
-		vec2 uv = d.xz / (h + 0.38) * 1.3;
+		vec2 uv = d.xz / (h + 0.12) * 0.55;   // plan de nuages en perspective
 		float c = clouds(uv);
 		float dens = smoothstep(coverage, coverage + sharpness, c) * smoothstep(0.0, 0.1, h);
 		// auto-ombrage : densité un peu plus loin vers le soleil
-		vec2 toward = normalize(sun_dir.xz + vec2(1e-4)) * 0.06;
+		vec2 toward = normalize(sun_dir.xz + vec2(1e-4)) * 0.12;
 		float c2 = clouds(uv + toward);
 		float shadow = clamp((c2 - c) * 6.0 + 0.5, 0.0, 1.0);
 		float lit = clamp(1.0 - shadow * 0.9, 0.0, 1.0);

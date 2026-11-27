@@ -1,5 +1,5 @@
 """Textures du Radôme 12 cuites dans Blender (2026-11-26) : matériaux procéduraux (nœuds Cycles) cuits en jeux PBR
-tuilables (albédo sRGB, normale OpenGL, rugosité), 1024 px, d'après la planche design/art/PNG/arene_radome_12_jour.png.
+tuilables (albédo sRGB, normale OpenGL, rugosité), 1024 px (2048 pour le dôme et le béton), d'après la planche design/art/PNG/arene_radome_12_jour.png.
 
 Chaque matériau est un graphe de nœuds Blender (bruit, Voronoï, briques, rampes de couleur) ; l'albédo, la rugosité et
 la hauteur sont cuits en émission sur un plan (aucune lumière ne se mélange à la couleur), puis numpy rend l'image
@@ -19,6 +19,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")
 OUT = os.path.join(ROOT, "assets", "textures", "radome")
 SIZE = 1024
 BAKE = 2048  # cuisson plus grande, réduite ensuite (anticrénelage)
+## Surfaces vues de près (dôme, béton) : 2048 px (rendu « AAA », 2026-11-27), cuites en 4096
+SIZES = {"panel": 2048, "concrete": 2048}
 
 
 # --- Outils de graphe --------------------------------------------------------------------------------------------
@@ -133,9 +135,20 @@ def concrete(g):
     g.link(g.coord, brick.inputs["Vector"])
     joint = g.math("SUBTRACT", 1.0, brick.outputs["Fac"])
     col = g.mix(g.math("MULTIPLY", joint, 0.6), col, rgb(0.2, 0.2, 0.19))
+    # trous de banches en grille régulière, efflorescences blanchâtres, fissures fines
+    tie = g.node("ShaderNodeTexBrick", offset=0.5, **{"Scale": 8.0, "Mortar Size": 0.0, "Brick Width": 1.0, "Row Height": 1.0})
+    g.link(g.coord, tie.inputs["Vector"])
+    tie_d = g.voronoi(8.0, randomness=0.0)
+    hole = g.math("LESS_THAN", tie_d, 0.028)
+    col = g.mix(g.math("MULTIPLY", hole, 0.8), col, rgb(0.2, 0.2, 0.19))
+    eff = g.math("MULTIPLY", g.math("GREATER_THAN", g.noise(2.0, 6.0, 0.6, vec=g.vec((3.0, 0.6, 1.0), (2, 5, 0))), 0.6), 0.35)
+    col = g.mix(eff, col, rgb(0.66, 0.66, 0.63))
+    crack = g.math("MULTIPLY", g.math("LESS_THAN", g.voronoi(1.8, feature="DISTANCE_TO_EDGE", vec=g.warp(5.0, 0.06)), 0.0035),
+                   g.math("GREATER_THAN", g.noise(1.2, 3.0, 0.5, vec=g.vec(offset=(6, 1, 0))), 0.55))
+    col = g.mix(g.math("MULTIPLY", crack, 0.55), col, rgb(0.16, 0.16, 0.15))
     rough = g.math("ADD", 0.82, g.math("MULTIPLY", base, 0.15))
     height = g.math("SUBTRACT", g.math("ADD", g.math("MULTIPLY", base, 0.4), g.math("MULTIPLY", grain, 0.25)),
-                    g.math("ADD", g.math("MULTIPLY", pore, 0.5), joint))
+                    g.math("ADD", g.math("ADD", g.math("MULTIPLY", pore, 0.5), joint), g.math("ADD", hole, crack)))
     return col, rough, height
 
 
@@ -171,8 +184,20 @@ def panel(g):
     col = g.mix(chip, col, rust)
     lichen = g.math("GREATER_THAN", g.noise(6.0, 8.0, 0.6, vec=g.vec(offset=(3, 7, 1))), 0.7)
     col = g.mix(g.math("MULTIPLY", lichen, 0.5), col, rgb(0.55, 0.5, 0.28))
+    # colonies de lichen rondes (taches jaune-vert à bord net, comme sur la planche)
+    colony = g.math("LESS_THAN", g.voronoi(7.0, vec=g.warp(9.0, 0.03)), 0.16)
+    colony = g.math("MULTIPLY", colony, g.math("GREATER_THAN", g.noise(1.5, 3.0, 0.5, vec=g.vec(offset=(1, 9, 2))), 0.5))
+    col = g.mix(g.math("MULTIPLY", colony, 0.75), col, rgb(0.6, 0.58, 0.3))
+    # fines rayures horizontales et auréoles d'eau
+    scratch = g.math("GREATER_THAN", g.noise(1.0, 2.0, 0.5, vec=g.vec((90.0, 1.5, 1.0))), 0.72)
+    col = g.mix(g.math("MULTIPLY", scratch, 0.25), col, rgb(0.9, 0.89, 0.85))
+    ring = g.math("LESS_THAN", g.math("ABSOLUTE", g.math("SUBTRACT", g.voronoi(3.0, vec=g.warp(6.0, 0.05, g.vec(offset=(4, 4, 0)))), 0.3)), 0.006)
+    ring = g.math("MULTIPLY", ring, g.math("GREATER_THAN", g.noise(3.0, 4.0, 0.5), 0.5))
+    col = g.mix(g.math("MULTIPLY", ring, 0.15), col, rgb(0.45, 0.42, 0.36))
     rough = g.math("ADD", g.math("MULTIPLY", chip, 0.25), 0.62)
-    height = g.math("SUBTRACT", g.math("ADD", g.math("MULTIPLY", base, 0.2), g.math("MULTIPLY", g.noise(120.0, 2.0, 0.5), 0.15)), g.math("MULTIPLY", chip, 0.6))
+    height = g.math("SUBTRACT", g.math("ADD", g.math("ADD", g.math("MULTIPLY", base, 0.2), g.math("MULTIPLY", g.noise(120.0, 2.0, 0.5), 0.15)),
+                                         g.math("MULTIPLY", colony, 0.25)),
+                    g.math("ADD", g.math("MULTIPLY", chip, 0.6), g.math("MULTIPLY", scratch, 0.15)))
     return col, rough, height
 
 
@@ -225,7 +250,7 @@ NORMAL_STRENGTH = {"concrete": 2.0, "asphalt": 2.5, "panel": 1.5, "rust": 3.0, "
 
 # --- Cuisson et post-traitement ----------------------------------------------------------------------------------
 
-def _bake(build, channel):
+def _bake(build, channel, bake=BAKE):
     """Cuit un canal (0 albédo, 1 rugosité, 2 hauteur) en émission ; renvoie un tableau float (h, w, 3)."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scn = bpy.context.scene
@@ -246,13 +271,13 @@ def _bake(build, channel):
     out = g.node("ShaderNodeOutputMaterial")
     g.link(outs[channel], emit.inputs["Color"])
     g.link(emit.outputs["Emission"], out.inputs["Surface"])
-    img = bpy.data.images.new("bake", BAKE, BAKE, float_buffer=True)
+    img = bpy.data.images.new("bake", bake, bake, float_buffer=True)
     img.colorspace_settings.name = "Non-Color"
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = img
     nt.nodes.active = tex
     bpy.ops.object.bake(type="EMIT", margin=0)
-    px = np.array(img.pixels[:], dtype=np.float32).reshape(BAKE, BAKE, 4)[::-1, :, :3]
+    px = np.array(img.pixels[:], dtype=np.float32).reshape(bake, bake, 4)[::-1, :, :3]
     return px
 
 
@@ -267,16 +292,16 @@ def _tile(a):
     return a * (1.0 - m) + shifted * m
 
 
-def _down(a):
+def _down(a, size=SIZE):
     h, w = a.shape[:2]
-    f = h // SIZE
-    return a.reshape(SIZE, f, SIZE, f, -1).mean(axis=(1, 3))
+    f = h // size
+    return a.reshape(size, f, size, f, -1).mean(axis=(1, 3))
 
 
-def _normal(height, strength):
+def _normal(height, strength, size=SIZE):
     hm = height[..., 0]
-    dx = (np.roll(hm, -1, axis=1) - np.roll(hm, 1, axis=1)) * 0.5 * strength * SIZE / 256.0
-    dy = (np.roll(hm, -1, axis=0) - np.roll(hm, 1, axis=0)) * 0.5 * strength * SIZE / 256.0
+    dx = (np.roll(hm, -1, axis=1) - np.roll(hm, 1, axis=1)) * 0.5 * strength * size / 256.0
+    dy = (np.roll(hm, -1, axis=0) - np.roll(hm, 1, axis=0)) * 0.5 * strength * size / 256.0
     n = np.stack([-dx, dy, np.ones_like(hm)], axis=-1)   # OpenGL : vert vers le haut
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
     return n * 0.5 + 0.5
@@ -297,14 +322,16 @@ def _save(arr, path, srgb):
 
 def build(name):
     fn = MATERIALS[name]
-    albedo = _down(_tile(_bake(fn, 0)))
-    rough = _down(_tile(_bake(fn, 1)))
-    height = _down(_tile(_bake(fn, 2)))
+    size = SIZES.get(name, SIZE)
+    bake = size * 2
+    albedo = _down(_tile(_bake(fn, 0, bake)), size)
+    rough = _down(_tile(_bake(fn, 1, bake)), size)
+    height = _down(_tile(_bake(fn, 2, bake)), size)
     height = (height - height.min()) / max(float(height.max() - height.min()), 1e-6)
     os.makedirs(OUT, exist_ok=True)
     _save(albedo, os.path.join(OUT, f"{name}_albedo.png"), srgb=False)   # émission cuite déjà en valeurs d'affichage
     _save(rough, os.path.join(OUT, f"{name}_rough.png"), srgb=False)
-    _save(_normal(height, NORMAL_STRENGTH[name]), os.path.join(OUT, f"{name}_normal.png"), srgb=False)
+    _save(_normal(height, NORMAL_STRENGTH[name], size), os.path.join(OUT, f"{name}_normal.png"), srgb=False)
     print("TEXTURE", name, "ok")
 
 
