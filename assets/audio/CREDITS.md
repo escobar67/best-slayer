@@ -37,3 +37,9 @@ Montés par `tools/audio/build_select_sfx.py` à partir de prises réelles CC0 (
 | `sfx/hero_hover_1..3.wav` | `hero_hover` | survol ou focus d'une carte de héros (solo et coop) : note de carillon éolien sur un souffle léger |
 | `sfx/skill_hover_1..2.wav` | `skill_hover` | survol d'un médaillon de compétence : attaque brève de petite cloche, plus aiguë et plus discrète |
 | `sfx/hero_lock_1.wav` | `hero_lock` | bouton « Choisir » : crescendo retourné, gong très bas, boum grave, peau de tom, traîne de carillon (≈ 3 s) |
+
+## Son d'apparition de boss (2026-11-27)
+
+| Fichier | Source | Événement | Usage |
+|---|---|---|---|
+| `sfx/boss_spawn_bionic.wav` | `risers-sweeps/bionic-power-effect.wav` (BigSoundBank, CC0, via `github.com/mydevspace2/free-sfx-download`), tronqué à 2,5 s | `boss_spawn` | apparition d'un boss (`wave_manager.gd`, après `boss_spawned`) |
