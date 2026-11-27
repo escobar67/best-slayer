@@ -39,6 +39,8 @@ INNER_BOX = (700, 1300, 1100, 1850)
 SIZE = 1024
 ## Force des froissés cuits dans la normale (1 = carte brute : rayures trop régulières vues de dos en mouvement)
 BAKE_STRENGTH = 0.45
+## Part de la cuisse dans la bande des fesses (sous la racine des chaînes), voir `main`
+LEG_BLEND = 0.5
 
 
 def load(path):
@@ -275,6 +277,25 @@ def main():
     attrs["JOINTS_0"] = out.add(joints.astype(np.uint16), 5123, "VEC4", 34962)
     w = read_acc(cjs, cbin, cp["attributes"]["WEIGHTS_0"]).astype(np.float32)
     w /= w.sum(axis=1, keepdims=True)
+    # Bande sous la racine des chaînes (fesses) : le pantalon suit les cuisses, la cape non (poids des jambes retirés
+    # dans Blender) -> la cuisse qui recule à la course traversait la cape près de la racine (mesuré : 1 à 3 sommets,
+    # jusqu'à 4,6 cm). On y mêle une part de la cuisse du même côté, nulle au centre, maximale à 0,9 m.
+    pos = read_acc(cjs, cbin, cp["attributes"]["POSITION"]).astype(np.float32)
+    h = pos[:, 1]                                          # glTF : Y en haut (hauteur au repos, m)
+    band = np.clip((0.975 - h) / 0.075, 0.0, 1.0) * np.clip((h - 0.80) / 0.06, 0.0, 1.0)
+    side = np.clip(np.abs(pos[:, 0]) / 0.08, 0.0, 1.0)
+    w_leg = LEG_BLEND * band * side
+    left = gidx["mixamorig:LeftUpLeg"] if "mixamorig:LeftUpLeg" in gidx else None
+    right = gidx["mixamorig:RightUpLeg"] if "mixamorig:RightUpLeg" in gidx else None
+    n_leg = 0
+    for i in np.nonzero(w_leg > 1e-3)[0]:
+        leg_joint = skin["joints"].index(left if pos[i, 0] > 0 else right)
+        slot = int(np.argmin(w[i]))
+        w[i, slot] = 0.0
+        w[i] *= (1.0 - w_leg[i]) / max(float(w[i].sum()), 1e-6)
+        w[i, slot] = w_leg[i]
+        joints[i, slot] = leg_joint
+        n_leg += 1
     attrs["WEIGHTS_0"] = out.add(w, 5126, "VEC4", 34962)
     idx = read_acc(cjs, cbin, cp["indices"]).astype(np.uint32)
     ind = out.add(idx.astype(np.uint16) if idx.max() < 65535 else idx, 5123 if idx.max() < 65535 else 5125,
@@ -319,7 +340,7 @@ def main():
     glb += struct.pack("<II", len(jb), 0x4E4F534A) + jb + struct.pack("<II", len(out.bin), 0x004E4942) + bytes(out.bin)
     open(os.path.join(out_dir, "chr_fantassin_anim.glb"), "wb").write(glb)
     print(json.dumps({"glb_octets": len(glb), "os": len(skin["joints"]), "ecart_repos": worst,
-                      "cape_triangles": int(idx.size // 3), "cape_sommets": int(w.shape[0]),
+                      "cape_triangles": int(idx.size // 3), "sommets_cuisse": n_leg, "cape_sommets": int(w.shape[0]),
                       "textures": tex_report, "premiere_image": first_img}, ensure_ascii=False, indent=1))
 
 

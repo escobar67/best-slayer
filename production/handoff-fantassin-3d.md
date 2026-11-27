@@ -1021,7 +1021,8 @@ Branche `claude/2026-11-27-fantassin-cape-vivante`. Planches et mesures : `produ
   haute transférée du corps (rigide sous les lames), partie libre sur les chaînes (fondu entre colonnes et rangées).
 - **GLB de jeu** (cloud) : `python3 -I tools/art/cape_fantassin_glb.py <GLB v22 sans cape v27> <cape27.glb> <cape27_normal.png> assets/models/characters assets/models/characters`
   -> `chr_fantassin_anim.glb` (contrat de nœuds inchangé, nœud `Cape` = maillage `Cape27`, matière `M27F_CAPE`, faces simples) + 4 textures
-  `chr_fantassin_anim_cape[_n|_orm|_emission].webp` (1024, ~0,4 Mo) : endroit = îlot turquoise de l'atlas `tissu` v22, envers + tranche =
+  `chr_fantassin_anim_cape[_n|_orm|_emission].webp` (1024, ~0,4 Mo) ; bande des fesses (0,80 à 0,975 m, 185 sommets) mêlée à 50 %
+  max à la cuisse du même côté (`LEG_BLEND`) : sans cela la cuisse qui recule traversait la cape près de la racine ; endroit = îlot turquoise de l'atlas `tissu` v22, envers + tranche =
   îlot bordeaux (doublure visible dessous et dans les trous), trous d'atlas rebouchés, ourlet assombri, craquelures cyan qui luisent vers
   l'ourlet (fissure turquoise). GLB v22 d'origine : `git show 8e9fe7c:assets/models/characters/chr_fantassin_anim.glb`.
 - **Jeu** : `src/gameplay/player/cape_vivante.gd` (installé par `player.gd`, `main_menu.gd`, `hero_stage.gd`), réglages `fantassin.json > cape`
@@ -1030,8 +1031,10 @@ Branche `claude/2026-11-27-fantassin-cape-vivante`. Planches et mesures : `produ
   reprend ; avant correction la chaîne partait à 89° l'image d'une réapparition). `data_version` 80.
 - **Mesures** (`tools/qa/mesure_cape_fantassin.gd`, modèle seul, 60 i/s ; `mesures-cape.txt`) : chaîne du milieu à ~5° au repos, ~52° vers
   l'arrière en course, ~70° au dash, 30° de côté dans les virages ; retombée à ±3° du repos en 0,25 s après l'arrêt ; pas de NaN ; partie
-  libre (~600 sommets) : 0 à 3 sommets au contact de la hanche en locomotion (≤ 4,6 cm, transitoires), jusqu'à 17 sommets (≤ 3,2 cm) dans
-  l'attaque 1 (fente : la jambe arrière passe sous l'ourlet) ; lames : ≤ 0,6 cm au repos, 3 cm dans l'attaque 2. Coût : ~17 µs par héros
+  libre (~600 sommets) : 0 à 2 sommets au contact en locomotion (≤ 4 cm, transitoires échantillonnés une image sur trois), jusqu'à 10
+  sommets (≤ 3,3 cm) dans l'attaque 1 (fente : la jambe arrière passe sous l'ourlet), 3 dans `idle_canne` (5 cm) ; lames : 0 au repos,
+  3 cm dans l'attaque 2. Le test `fantassin_cape_test` (0 sommet au repos et en course) passe seul 3 fois sur 3 ; il a échoué une fois
+  dans la suite complète AVANT le mélange cuisse (1 sommet, 1,2 cm) : il dépend du pas de temps réel. Coût : ~17 µs par héros
   (8 héros : 354 µs l'image avec cape / 220 µs sans, rendu coupé) — négligeable devant 16,6 ms (ADR-0012 ; seuls les héros ont une cape).
 - **Idle 2e passe** (`tools/art/fabriquer_posture_fantassin.gd`) : `idle` 3,2 s en boucle, deux appuis nets (genoux qui plient d'un coup,
   rebond 2,8 cm, pieds 0), épée qui se balance dans la main (sinus « carré », pointe ≥ 4,7 cm du sol), buste et regard qui suivent, tête qui
