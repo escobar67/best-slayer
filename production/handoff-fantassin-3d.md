@@ -783,3 +783,66 @@ une planche de comparaison par pièce : référence | rendu | superposition + Io
 - **Suite proposée** : avis de Juan David pièce par pièce (planches `fantassin-v20-cmp-*.jpg`) ; puis épaulière (dalles du haut
   rentrées, halo plus large), écharpe drapée de la cape, pointes de la jupe, garde de l'épée en blocs ; décision 2048 / 4096 ;
   seulement ensuite : poses de test, animations, intégration.
+
+## Cou réparé v21 — séance PC du 2026-11-27 (MCP Blender 4.5.17) : livré pour avis, PAS validé
+Motif : Juan David sur le GLB v20 : « le COU est cassé : tête séparée du corps, cou énorme et inhumain, anneau noir autour » ; il veut une vraie
+réparation (proportions humaines, raccord continu, trapèzes naturels sous le col), visage et cheveux gelés.
+Planches : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v21-cou-gros-plans.jpg` (buste de référence, puis v20 / v21 rendus DEPUIS
+LES GLB : face, 3/4, profil, dos), `…-cou-camera-jeu.jpg` (caméra de jeu 80° / 3,9 m / -10°, tête agrandie + corps entier recadré),
+`…-cou-argile.jpg` (peau seule, grille 1 cm).
+- **Diagnostic (trois causes, mesurées)** :
+  1. *Tête « séparée » / blanche* : `CORPS18` (HBM18 + T16 joints) n'avait plus qu'UN emplacement de matière, `M18_PEAU` (procédurale) ;
+     les 4 234 faces de la tête avaient perdu `M15_TETE`. Toute la chaîne v18 -> v20 en hérite, et l'export glTF ne garde d'une matière
+     procédurale que sa couleur de base : dans le GLB v20, `Fantassin` = 1 surface `M18_PEAU`, `albedo_tex = aucune` (test Godot) -> tête
+     ET peau du corps blanches. Ce n'était ni l'échelle ni la position de la tête : identiques dans le .blend et le GLB (pas touchées en v21).
+  2. *Cou énorme* : base du cou de T16 évasée en v15 / v16 : 16,9 cm de large à l'anneau (z = 152), 17,1 à 150, plus large que la mâchoire ;
+     « étagère » visible à la nuque (marche du pont 62 -> 138 sommets).
+  3. *Anneau noir* : l'écharpe roulée de la cape. Son haut-poly `C20_CAPUCHE_HP` a ses 68 352 faces retournées (ordre des sommets de
+     `v20_pieces.capuche`) -> normale cuite inversée (canal B moyen 0,11 au lieu de ~1) ; cage tissu 4,5 cm trop épaisse pour un boudin de
+     5 cm en plus. Le « 20 normales incohérentes » du rapport v20 : 0 arête à enroulement incohérent mesurée sur `Fantassin20` ; il s'agissait
+     d'arêtes à pli fort (15 dans la tête autour des oreilles, intouchées).
+- **Correction** (`.scratch\fantassin-v21\21_modele.blend`, copie de `20_modele.blend` qui reste intact ; collection `V21_FINAL`) :
+  - `Fantassin21` = copie de `Fantassin20` (poids de peau et armature gardés). Cou ramené sur une ellipse cible (demi-largeur 6,0-6,4 cm,
+    avant 6,0, nuque 4,5-5,4) de 148,5 cm jusqu'à la mâchoire, raccord progressif vers les trapèzes / clavicules d'origine sous 148,5 (cachés
+    par le col montant du gilet), puis lissage de Taubin (sans retrait). Masque figé : 1 975 sommets de T16 au-dessus de la ligne
+    mâchoire -> oreille -> occiput, **déplacement max 0,000 mm** (visage, crâne, oreilles, yeux, cheveux intouchés ; tête ni agrandie ni déplacée).
+    Déplacement max du cou 3,19 cm. Topologie inchangée (11 840 tris) : soudure d'origine gardée.
+  - Matières : emplacement 1 `M15_TETE` (textures peintes v15, non modifiées) sur le visage et le crâne ; emplacement 0 `M21_PEAU` = atlas
+    2048 CUIT depuis `M18_PEAU` (albédo, émission des fissures, rugosité, normale ; UV neuves : les UV HBM sortaient de 0-1 jusqu'à 7,9 x 3,9 ;
+    recouvrement 0,3 %) sur le corps, le pont ET le cou de la tête (sa texture v14/v15 était striée avec une bande sombre à la nuque). La
+    couture de matière est sous la mâchoire et sous la lisière des cheveux ; sur 3,5 cm les texels du corps fondent vers la couleur de la
+    tête à la couture (lissée, puis exacte sur 8 mm ; émission prolongée sur 1 cm).
+  - Écharpe : normales du haut-poly recalculées, recuisson de la SEULE écharpe (cage 6 mm / 1,5 cm) recopiée dans des copies v21 de l'atlas
+    tissu (`tex21\chr_fantassin_v21_tissu_*`, matière `M21F_TISSU` sur `Cape20` et `Vetements20` ; texels hors écharpe identiques à v20).
+  - Aucune autre pièce d'équipement modifiée (gilet, épaulière, équipement, armes : objets v20 tels quels).
+- **Mesures (cm)** v20 -> v21 : largeur du cou à 154,5 (sous l'oreille) 12,7 -> **11,8** (cible 11,9-13 : en bas de fourchette) ; à 152
+  (anneau) 16,9 -> **12,5** ; à 150 (dans le col) 17,1 -> 13,3 ; à 148 18,2 -> 15,1 (trapèzes) ; périmètre à 152 47,9 -> **37,8** ;
+  menton 152,48 (inchangé) ; cou visible menton -> clavicules (145, ligne v15) **7,5** (inchangé) ; menton -> col du gilet devant 5,0.
+  Soudure : 138 sommets côté tête, 62 côté corps, 200 faces de pont, **0 arête de bord**, 0 arête à enroulement incohérent, ombrage lisse
+  partout (0 face plate) ; arêtes à pli > 60° dans 147-154 cm : 14 -> 10 (toutes sous le menton, angle mâchoire / gorge).
+  Budget : peau hors tête 7 192, corps habillé hors tête **25 569** tris (v20 25 567 ; cible ≤ ~25,6 k).
+- **GLB d'essai** `.scratch\fantassin-v21\glb\chr_fantassin_v21_test.glb` (84 Mo, hors `assets/`). Godot 4.7.2 headless (`GLTFDocument`,
+  `v21_godot_test.gd` = test v20 + matière / texture de chaque surface) : **err = 0**, 35 images, 12 matières, **70 os**, contrat de nœuds
+  identique à v20 ; `Fantassin` = 2 surfaces `M21_PEAU` (albédo 2048) + `M15_TETE` (albédo 2048) ; `Cape` / `Vetements` `M21F_TISSU`.
+  Même test sur le GLB v20 : `Fantassin` 1 surface `M18_PEAU albedo_tex=aucune` (cause 1 confirmée). Commande (depuis Blender, s21 en tête
+  de sys.path) : `import v21_glb as GL ; GL.exporter() ; GL.godot()` ; ou à la main :
+  `"C:\Program Files\Godot\Godot_v4.7.2-stable_win64.exe" --headless --path C:\Users\escoj\Documents\best-slayer\.scratch\fantassin-v21\glb -s v21_godot_test.gd`.
+- **Scripts** : `tools/blender/fantassin_refonte/v21/` = `.scratch\fantassin-v21\s21\` (sys.path : s21, s20, s19, s18, s17). Ordre :
+  `v21_cou.diagnostic() ; reparer() ; controle() ; mesures()` -> `v21_peau.matieres() ; deplier() ; cuire() ; raccord() ; final()` (≈ 16 s)
+  -> `v21_echarpe.copier_atlas() ; retourner_hp() ; cuire()` (≈ 22 s) -> `v21_glb.exporter() ; godot() ; budget()` -> `v21_rendu.tout()`
+  (via `K.bg`, ≈ 4 min) -> cloud : `python3 v21_planches_pil.py <r21> <sortie>`.
+- **Ressemble** : tête peinte dans le GLB (plus de tête blanche), cou continu de la mâchoire au col sans marche, sans couture de teinte ni
+  bande sombre, largeur humaine sous l'oreille, nuque droite qui rentre dans le col montant ; écharpe de couleur tissu (plus d'anneau noir).
+- **Ne ressemble pas / reste à valider (sans complaisance)** : la peau du corps est désormais cuite depuis la matière procédurale v18 :
+  fissures turquoise sur tout le côté gauche du cou et de la nuque (motif procédural, plus chargé que le buste de référence où le cou n'a que
+  quelques veines côté consumé) ; transition teinte visage sain / cou un peu plus claire sous le menton ; sterno-cléido-mastoïdiens et pomme
+  d'Adam peu marqués (lissage) ; trapèzes / clavicules : formes v18 gardées sous le col (le col montant du gilet les cache, non remodelés) ;
+  pli net sous le menton (angle mâchoire / gorge, 10 arêtes > 60°) ; l'écharpe reste le boudin régulier v20 (drapé à refaire, déjà noté) ;
+  la cuisson peau ne couvre que la peau visible (la peau couverte est retirée depuis v18). Non vérifié : poses / skinning du cou en mouvement.
+- **Pièges nouveaux** : `K.copie` puis `o.data.copy()` : un attribut ajouté APRÈS la copie n'existe pas sur la source -> stocker le masque
+  « tête » en attribut sur la copie (`tete`) car les sommets du cou bougent ; les faces du pont avec les UV d'anneau (`uv_pont`) étirent la
+  texture en traits verticaux : les déplier avec le corps ; `bake.use_clear` vide toute l'image : recuire une pièce dans une image temporaire
+  puis recopier sur son masque UV ; un haut-poly généré par script peut avoir toutes ses normales inversées : vérifier avec
+  `recalc_face_normals` avant toute cuisson ; `device_commit_files` puis import immédiat peut lire l'ancien fichier : relire / recharger.
+- **Suite proposée** : avis de Juan David sur le cou ; si validé : peindre le masque des fissures du cou (quelques veines côté consumé comme le
+  buste), puis poses de test du cou (rotation tête ±40°), puis reprise des pièces (épaulière, écharpe drapée, jupe, garde de l'épée).
