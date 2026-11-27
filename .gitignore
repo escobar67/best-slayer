@@ -27,3 +27,7 @@ __pycache__/
 
 # Fichiers de transfert Git posés par Claude pour mettre à jour la copie du PC (jamais à commiter)
 *.bundle
+
+# Fichiers que Godot recrée tout seul à chaque ouverture du projet pour les scripts et images de tools/blender : jamais à commiter
+tools/blender/**/*.import
+tools/blender/**/*.uid
