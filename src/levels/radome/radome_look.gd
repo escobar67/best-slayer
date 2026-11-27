@@ -3,31 +3,118 @@ extends Node
 ## scène de partie `radome_arena.tscn`, ce nœud remplace l'habillage de nuit de la Cour (`arena_look.gd`) : il pose son
 ## propre environnement et règle le soleil hérité. Éclairage provisoire du blocage (phase 1).
 
+const SKY_SHADER := preload("res://assets/shaders/radome/radome_sky.gdshader")
+const GameData := preload("res://src/core/game_data.gd")
+
+
 func _ready() -> void:
 	var arena := get_parent()
 	var we := arena.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	var data: Dictionary = GameData.get_domain("arena_radome") if GameData.get_state() != GameData.State.NOT_LOADED else {}
+	var detail: Dictionary = data.get("decor_detail", {})
+	var detailed := bool(detail.get("enabled", false))
+	var video: Dictionary = {}
+	var settings := get_node_or_null("/root/Settings")
+	if settings != null and settings.get("video") is Dictionary:
+		video = settings.get("video")
+	var quality := clampi(int(video.get("fx_quality", 2)), 0, 2)
+	var look: Dictionary = data.get("look_aaa", {}) if detailed else {}
 	if we != null:
-		we.environment = day_environment()
+		we.environment = day_environment(detailed)
+		if not look.is_empty():
+			apply_aaa(we.environment, look, quality, video)
 	var sun := arena.get_node_or_null("Sun") as DirectionalLight3D
 	if sun != null:
-		sun.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-50.0), deg_to_rad(30.0), 0.0)), Vector3(0, 20, 0))
-		sun.light_color = Color(1.0, 0.96, 0.9)
-		sun.light_energy = 1.0
+		# Décor détaillé : soleil plus bas venant de l'ouest (planche : dôme éclairé à gauche, ombres longues)
+		var euler := Vector3(deg_to_rad(-32.0), deg_to_rad(-38.0), 0.0) if detailed else Vector3(deg_to_rad(-50.0), deg_to_rad(30.0), 0.0)
+		sun.transform = Transform3D(Basis.from_euler(euler), Vector3(0, 20, 0))
+		sun.light_color = Color(1.0, 0.93, 0.82) if detailed else Color(1.0, 0.96, 0.9)
+		sun.light_energy = 1.45 if detailed else 1.0
 		sun.shadow_enabled = true
 		sun.shadow_opacity = 0.7
 		sun.directional_shadow_max_distance = 90.0
+		if not look.is_empty():
+			# Ombres du rendu « AAA » (2026-11-27) : 4 cascades, longue portée pour le dôme, pénombre douce
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+			sun.directional_shadow_max_distance = float(look.get("shadow_distance", 160.0))
+			sun.shadow_opacity = float(look.get("shadow_opacity", 0.85))
+			sun.light_angular_distance = float(look.get("sun_soft_deg", 0.8)) if quality >= 2 else 0.0
+			sun.light_volumetric_fog_energy = float(look.get("sun_fog_energy", 1.4))
+			sun.light_energy = float(look.get("sun_energy", 1.6))
+			var sc: Array = look.get("sun_color", [1.0, 0.92, 0.8])
+			sun.light_color = Color(float(sc[0]), float(sc[1]), float(sc[2]))
+
+
+## Rendu « AAA » du Radôme (2026-11-27, arena_radome.json > look_aaa) selon la qualité des effets des options :
+## haute = rebond de lumière (SSIL), reflets des flaques (SSR), brouillard volumétrique éclairé par le soleil (rayons),
+## occlusion forte ; moyenne = occlusion et lueur seulement ; basse = rien de coûteux. SSAO et lueur suivent leurs cases.
+static func apply_aaa(env: Environment, c: Dictionary, quality: int, video: Dictionary) -> void:
+	var high := quality >= 2
+	env.ssao_enabled = bool(video.get("ssao", true)) and quality >= 1
+	env.ssao_radius = float(c.get("ssao_radius", 1.6))
+	env.ssao_intensity = float(c.get("ssao_intensity", 2.2))
+	env.ssao_power = float(c.get("ssao_power", 1.6))
+	env.ssao_detail = 0.6
+	env.ssil_enabled = high
+	env.ssil_radius = float(c.get("ssil_radius", 6.0))
+	env.ssil_intensity = float(c.get("ssil_intensity", 0.8))
+	env.ssr_enabled = high
+	env.ssr_max_steps = int(c.get("ssr_steps", 64))
+	env.ssr_fade_in = 0.15
+	env.ssr_fade_out = 2.0
+	env.ssr_depth_tolerance = 0.25
+	env.volumetric_fog_enabled = high
+	env.volumetric_fog_density = float(c.get("vol_fog_density", 0.004))
+	var fa: Array = c.get("vol_fog_albedo", [0.85, 0.88, 0.95])
+	env.volumetric_fog_albedo = Color(float(fa[0]), float(fa[1]), float(fa[2]))
+	env.volumetric_fog_anisotropy = float(c.get("vol_fog_anisotropy", 0.7))
+	env.volumetric_fog_length = float(c.get("vol_fog_length", 120.0))
+	env.volumetric_fog_sky_affect = 0.0
+	env.glow_enabled = bool(video.get("glow", true))
+	env.glow_intensity = float(c.get("glow_intensity", 0.35))
+	env.glow_bloom = float(c.get("glow_bloom", 0.03))
+	env.glow_hdr_threshold = float(c.get("glow_threshold", 1.1))
+	env.tonemap_exposure = float(c.get("exposure", 1.05))
+	env.tonemap_white = float(c.get("white", 6.0))
+	env.adjustment_contrast = float(c.get("contrast", 1.12))
+	env.adjustment_saturation = float(c.get("saturation", 0.98))
+	env.ambient_light_energy = float(c.get("ambient_energy", 0.32))
+	env.ambient_light_sky_contribution = float(c.get("ambient_sky", 0.85))
 
 
 ## Ciel de jour, lumière ambiante du ciel, léger brouillard bleuté au loin.
-static func day_environment() -> Environment:
+static func day_environment(detailed := false) -> Environment:
+	var sky := Sky.new()
+	if detailed:
+		var sm := ShaderMaterial.new()
+		sm.shader = SKY_SHADER
+		sky.sky_material = sm
+	else:
+		sky.sky_material = _procedural_sky()
+	var env := _environment(sky)
+	if detailed:
+		env.ambient_light_energy = 0.38
+		env.fog_density = 0.00035
+		env.fog_sky_affect = 0.1
+		env.tonemap_mode = Environment.TONE_MAPPER_AGX
+		env.tonemap_exposure = 1.1
+		env.adjustment_enabled = true
+		env.adjustment_contrast = 1.08
+		env.adjustment_saturation = 0.95
+	return env
+
+
+static func _procedural_sky() -> ProceduralSkyMaterial:
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = Color(0.28, 0.46, 0.74)
 	sky_mat.sky_horizon_color = Color(0.66, 0.74, 0.84)
 	sky_mat.sky_curve = 0.15
 	sky_mat.ground_bottom_color = Color(0.2, 0.21, 0.2)
 	sky_mat.ground_horizon_color = Color(0.6, 0.66, 0.72)
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
+	return sky_mat
+
+
+static func _environment(sky: Sky) -> Environment:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -41,6 +128,6 @@ static func day_environment() -> Environment:
 	env.glow_bloom = 0.02
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.66, 0.73, 0.82)
-	env.fog_density = 0.0015
+	env.fog_density = 0.0015 if sky.sky_material is ProceduralSkyMaterial else 0.0007
 	env.fog_sky_affect = 0.3
 	return env

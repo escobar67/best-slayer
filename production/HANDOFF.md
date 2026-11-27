@@ -11,7 +11,79 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-27 (Claude, conversation avec Juan David, objectif « termine la tâche de l'arène avec un rendu AAA », branche
+  `claude/2026-11-27-radome-aaa`) : **rendu AAA du Radôme 12**. Profil d'éclairage `arena_radome.json > look_aaa`
+  (`radome_look.gd > apply_aaa`) : ombres 4 cascades sur 160 m, pénombre du soleil, SSAO renforcée, et en qualité
+  d'effets haute SSIL (rebond de lumière), SSR (reflets des flaques), brouillard volumétrique éclairé par le soleil ;
+  plaques du dôme épaisses et biseautées (`panel_thickness`) ; brèche élargie vers la piste, bâche drapée sur son bas ;
+  ciel à cumulus bourgeonnants auto-ombrés, liseré argenté, cirrus, halo du soleil ; rochers lissés à strates (8
+  modèles) ; couleur d'herbe variée par touffe. **Bug corrigé** dans `tools/blender/radome/kit.py` : les poutres
+  perdaient leur orientation et leur place à l'export (mât d'antennes, escaliers, croisillons de la brèche en
+  « moustaches ») ; modules recuits. `data_version` 71. ≈ 920 appels de dessin en jeu (budget 2 000). Captures et
+  planche `production/qa/evidence/radome-decor-*-2026-11-26.jpg`. Écarts restants avec la planche (image de rendu non
+  temps réel) : intérieur de la brèche peu lisible depuis la piste ; pas de rayons de soleil visibles dans le rendu
+  logiciel du cloud (à juger sur carte graphique).
 - 2026-11-26 nuit (Claude, PC + MCP Blender, branche `claude/2026-11-26-fantassin-equipement-v20`) : **Fantassin v20 — gilet / épaulière corrigés + TOUTES les pièces d'équipement modélisées (pantalon, bottes, jupe / ceinture, cape, brassard, bandage, épée, lames dorsales), livré pour avis, NON validé, rien dans le jeu.** Décalque automatique de la planche, haut-poly ≈ 6,4 M tris cuit sur bas-polys (atlas 2048 ; essai 4096 de la normale du gilet gardé à côté), corps habillé hors tête 25 567 tris, GLB d'essai Godot 4.7.2 err = 0 (contrat de nœuds respecté). IoU par pièce de 0,585 (bandage) à 0,889 (gilet) ; épaulière, écharpe de cape, pointes de la jupe et garde de l'épée encore en dessous de la planche. Détail : `production/handoff-fantassin-3d.md` > « Gilet / épaulière corrigés + TOUTES les pièces v20 ». Planches : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v20-*.jpg`. Branche poussée, non fusionnée.
+- 2026-11-26 (Claude, conversation avec Juan David, branche `claude/2026-11-26-radome-blender`) : **Radôme 12, chantier
+  « Blender » séance 1 : textures cuites**. Juan David a jugé le décor v2 « pas fini » face à la planche ; décidé : passer
+  par Blender (modules modélisés + vraies textures), sur Opus, en plusieurs séances. Fait : `tools/blender/radome/
+  textures.py` (bpy 5.3 en module Python, cuisson Cycles CPU, aucun téléchargement) cuit 6 jeux PBR tuilables 1024 px
+  (albédo, normale OpenGL, rugosité) dans `assets/textures/radome/` : béton, asphalte, peinture du dôme, acier rouillé,
+  toundra, roche ; branchés dans les shaders `assets/shaders/radome/` (triplanaire, `use_tex`) et par
+  `RadomeDecor.textured()` / `rusted_steel()`. Capture `production/qa/evidence/radome-decor-planche-avant-apres-2026-11-26.jpg`.
+  Séance 2 commencée le même jour : module « section de soubassement » modélisé (`tools/blender/radome/build_socle.py`,
+  variantes A porte / B grilles, ≈ 1 500 triangles, `assets/models/environment/radome/env_radome_socle_*.glb`) et
+  instancié en anneau par `RadomeDecor._build_socle_modules` (MultiMesh par matériau, +26 appels de dessin).
+  Séance 3 (même jour, « continue et termine ») : **chantier terminé**. Outils communs `tools/blender/radome/kit.py` ;
+  annexes modélisées (`build_annexe.py` : porte sectionnelle, escalier, fenêtres, climatiseurs, mât et parabole ;
+  cuve, fûts, échelle à crinoline ; 5 088 et 3 240 triangles), placées comme sur la planche de part et d'autre du dôme
+  (`decor_detail > annexes`, décor seul) ; rochers sculptés, touffes d'herbe et plaques de neige semés en MultiMesh
+  hors piste (`build_nature.py`, `decor_detail > nature`) ; anneau de montagnes à crêtes d'érosion (20 k triangles,
+  `mountain_scale`, `snow_slope`) ; intérieur de la brèche (`build_breche.py` : antenne radar, trois étages,
+  escaliers) ; flaques plus discrètes. Repli procédural gardé si un GLB manque. `data_version` 70. Coût : ≈ 840 appels
+  de dessin en jeu (budget 2 000). Reste pour Juan David : validation sur son PC ; écarts connus avec la planche :
+  rochers encore anguleux, intérieur de la brèche peu visible depuis la piste, ciel moins spectaculaire.
+- 2026-11-26 (Claude, conversation avec Juan David, branche `claude/2026-11-26-radome-decor`) : **décor détaillé du
+  Radôme 12** d'après la planche (point 6, choix de Juan David : le Radôme avant la Fonderie). `src/levels/radome/
+  radome_decor.gd` (présentation seule, aucune collision, un maillage par matériau) : dôme géodésique (fréquence 5,
+  panneaux blanc usé, charpente rouillée, brèche d'un seul tenant à l'est-sud-est avec étages, garde-corps et bâche),
+  base à galerie, porche « 12 » à porte grillagée et cadre jaune et noir, annexes (mât d'antennes, parabole, fûts,
+  échelles, lampes), toundra enneigée, rochers, lac, chaîne de montagnes ; piste en asphalte mat avec anneaux peints,
+  caillebotis, muret en béton et garde-corps jaune, blocs « jersey » (collisions inchangées) ; ciel nuageux et soleil
+  bas de l'ouest (`radome_look.gd`). Shaders `assets/shaders/radome/`. Réglages `arena_radome.json > decor_detail`
+  (`enabled: false` = blocage gris). `data_version` 68. Coût mesuré (rendu logiciel) : +19 appels de dessin (≈ 620),
+  +40 à 100 k primitives. Captures `production/qa/evidence/radome-decor-*-2026-11-26.jpg`, planche
+  `radome-decor-planche-avant-apres-2026-11-26.jpg` (`tools/qa/capture_radome_decor.gd`). Test
+  `tests/unit/levels/radome_decor_test.gd`. Reste : avis de Juan David sur carte graphique ; neige des sommets
+  discrète ; perf à 60 ennemis non mesurée sur cette carte ; coop en ligne sur le Radôme (inchangé).
+- 2026-11-26 (Claude, conversation avec Juan David, branche `claude/2026-11-26-ennemis-pesants`, partie de
+  `claude/2026-11-26-telegraphes-impacts`) : **attaques ennemies pesantes** (anticipation, arrêt de frame,
+  récupération : `src/gameplay/enemies/attack_weight_model.gd`, `enemy_animator.gd > _apply_weight`,
+  `feedback.json > enemy_weight`) et **secousse des gros impacts ennemis proches** (`Feedback.shake_near`,
+  `shake_near`, Tank et Pétard). Ennemis seulement (choix de Juan David). `data_version` 67. GDD R-W1 à R-W4. Planche
+  `production/qa/evidence/ennemi-pesant-faucheur-avant-apres-2026-11-26.jpg` (`tools/qa/capture_ennemi_pesant.gd`).
+  Suite : point 6 (finir la Fonderie et le Radôme d'après la bible d'art).
+- 2026-11-26 (Claude, conversation avec Juan David, branche `claude/2026-11-26-telegraphes-impacts`) : **télégraphes
+  ennemis lisibles + impact commun sur coup touché + son d'impact 2 couches par type d'ennemi.** Hors périmètre :
+  attaques et sons du Fantassin, kits de Sévère, Brèche et Demain-9 (aucun de leurs fichiers touché). PR #114.
+  Fait : (1) audit des télégraphes, mesuré (`tools/qa/capture_telegraphes.gd`, `mesure_telegraphes.py`, captures
+  `production/qa/evidence/telegraphes-*-avant-2026-11-26.jpg`), deux options A (marques au sol) / B (silhouette et
+  rythme) proposées ; **décision de Juan David : pas de refonte des télégraphes** (« on apprend à comprendre les
+  mouvements ennemis ») : ne pas la reproposer ; (2) impact commun :
+  recul visuel + sursaut (`hit_common.recoil`, `src/core/feedback/hit_recoil_model.gd`, `feedback_service.gd >
+  _hit_recoil`), particule en P3 ; captures `impact-commun-*-2026-11-26.jpg` (`tools/qa/capture_impact_commun.gd`) ;
+  (3) son d'impact 2 couches par type (`audio.json > enemy_impacts`, `imp_<type>_claque|masse`, clés `pitch`,
+  `length_s`, `fade_s` dans `audio_service.gd`), fichiers existants seulement. `data_version` 66 (65 pris par #115). GDD R-I1 à R-I3.
+  Tests `tests/unit/feedback/hit_common_test.gd`, `tests/integration/feedback/hit_common_recoil_test.gd`,
+  `tests/unit/audio/enemy_impact_layers_test.gd`. Fusionné dans `main` (PR #114). Reste : écoute des sons sur PC ;
+  constat hors périmètre : le flash d'un coup reçu teinte encore tout le corps en aplat saumon (Tank, Faucheur).
+- 2026-11-26 (Claude, branche `claude/2026-11-26-hud-ko-competences`) : **la barre de compétences s'efface au K.O.**
+  (décision de Juan David : « Oui cache ») — icônes, nom de la compétence et croissants de Sévère en fondu
+  (`src/ui/hud.gd > _fade_skill_bar`, `hud.json > ko_skill_bar`, `data_version` 65), retour à la réapparition ou à la
+  relève ; vie, XP et décompte restent. GDD `hud-de-combat.md` règle 2. Test `combat_hud_test.gd >
+  test_ko_fades_the_skill_bar_out_then_back_on_respawn` ; capture `production/qa/evidence/ko-fantassin-mort-planche-2026-11-25.png`.
+  **Rappel de Juan David (2026-11-26) : il veut des rendus de jeu AAA** — juger chaque changement visible depuis la
+  caméra de jeu à ce niveau d'exigence.
 - 2026-11-26 (Claude, PC + MCP Blender, branche `claude/2026-11-26-fantassin-tete-v8`) : **tête v8 du Fantassin (style peint de l'illustration), livrée pour avis, non validée, rien dans le jeu.** Forme recalée de face sur `tete_face_illustration.png` (écart moyen ≈ 0,7 %, max ≈ 2,6 %, lus sur grille), texture peinte par script sans projection, écailles en feuilles, 102 grandes mèches (3 060 tris), tête 5 262 + yeux 200 tris. Cheveux encore loin du dessin. Détail : `production/handoff-fantassin-3d.md` > « Tête v8 ».
 - 2026-11-26 (Claude, PC + MCP Blender, branche `claude/2026-11-26-fantassin-tete-v7`) : **tête v7 du Fantassin livrée pour avis, non validée, rien dans le jeu.** Calage sur trois vues (face 0,27 % moyen / 1,06 % max ; profils 1,5 à 1,9 % moyen, 3,1 à 3,7 % max), sculpt multires, bas-poly 5 382 tris à un îlot, peau projetée depuis les références, cheveux 3 300 tris encore insuffisants. Détail, défauts et suite : `production/handoff-fantassin-3d.md` > « Tête v7 — séance PC du 2026-11-26 ». Planche : `production/qa/evidence/fantassin-3d-2026-11-26/fantassin-v7-tete.jpg`. Commits locaux, non fusionnés.
 - 2026-11-25 soir (Claude, branche `claude/2026-11-25-fantassin-3d-passation`) : **chantier « refonte 3D du Fantassin Consumé »

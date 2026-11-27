@@ -50,6 +50,10 @@ ultime presque plein.
    - *Bas gauche* : relances restantes et **offres en attente** (multijoueur : « Offre ×2 [Tab/clic] »).
    - *Bas droite* : réapparitions restantes (solo, ex. ♥ ×2).
 2. **Le centre reste libre** : seul le réticule discret, les bannières (2 s) et les messages d'alerte y apparaissent.
+   **K.O. du héros local** (décision de Juan David, 2026-11-26) : les icônes de compétences, le nom de la compétence et
+   le compteur de croissants s'effacent en fondu (`hud.json > ko_skill_bar`, 0,25 s) pour laisser voir le corps filmé
+   par la caméra de mort ; ils reviennent en fondu (0,35 s) à la réapparition ou à la relève. La vie, l'XP, le niveau
+   et le décompte de réapparition restent affichés.
 3. **Barres au-dessus des ennemis** (existe) : visibles seulement quand l'ennemi a été touché ou est Élite ; affixe d'Élite
    au-dessus ; marques de Rouille du Fantassin sous la barre. Leur largeur à l'écran suit la perspective mais reste entre
    58 et 104 px pour un écran de 1080 px de haut (×1,3 pour un Élite) : un ennemi au premier plan ne couvre plus la mêlée

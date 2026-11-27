@@ -1288,6 +1288,96 @@
 			"files": [
 				"bos_astrarique_attack_dial_1.wav"
 			]
+		},
+		"imp_faucheur_claque": {
+			"volume_db": -10.0,
+			"bus": "Effets",
+			"priority": 4,
+			"files": [
+				"blade_catch_1.wav",
+				"blade_catch_2.wav"
+			],
+			"pitch": 0.8
+		},
+		"imp_faucheur_masse": {
+			"volume_db": -13.0,
+			"bus": "Effets",
+			"priority": 4,
+			"files": [
+				"shield_block_1.wav",
+				"shield_block_2.wav"
+			],
+			"pitch": 1.35,
+			"length_s": 0.2,
+			"fade_s": 0.08
+		},
+		"imp_tireur_claque": {
+			"volume_db": -11.0,
+			"bus": "Effets",
+			"priority": 4,
+			"files": [
+				"reflect_1.wav"
+			],
+			"pitch": 1.25,
+			"length_s": 0.22,
+			"fade_s": 0.08
+		},
+		"imp_tireur_masse": {
+			"volume_db": -16.0,
+			"bus": "Effets",
+			"priority": 4,
+			"files": [
+				"shield_block_1.wav",
+				"shield_block_2.wav"
+			],
+			"pitch": 1.7,
+			"length_s": 0.14,
+			"fade_s": 0.06
+		},
+		"imp_tank_claque": {
+			"volume_db": -7.0,
+			"bus": "Effets",
+			"priority": 4,
+			"files": [
+				"shield_block_1.wav",
+				"shield_block_2.wav"
+			],
+			"pitch": 0.9,
+			"length_s": 0.3,
+			"fade_s": 0.15
+		},
+		"imp_tank_masse": {
+			"volume_db": -13.0,
+			"bus": "Effets",
+			"priority": 4,
+			"files": [
+				"boss_slam_1.wav"
+			],
+			"pitch": 1.4,
+			"length_s": 0.35,
+			"fade_s": 0.2
+		},
+		"imp_petard_claque": {
+			"volume_db": -13.0,
+			"bus": "Effets",
+			"priority": 4,
+			"files": [
+				"fuse_beep_1.wav"
+			],
+			"pitch": 0.55
+		},
+		"imp_petard_masse": {
+			"volume_db": -19.0,
+			"bus": "Effets",
+			"priority": 4,
+			"files": [
+				"explosion_1.wav",
+				"explosion_2.wav",
+				"explosion_3.wav"
+			],
+			"pitch": 1.8,
+			"length_s": 0.16,
+			"fade_s": 0.08
 		}
 	},
 	"source": "tools/audio/build_sfx.py (Sonniss GDC 2026 + Flame Sound Free Cinematic SFX)",
@@ -1300,6 +1390,25 @@
 		"feu": "",
 		"foudre": "",
 		"faille": ""
+	},
+	"_enemy_impacts": "Son d'impact sur un ennemi touché par un héros, 2 couches par type (2026-11-26, audio_service.gd > _on_damage_taken) : « claque » = la matière du corps (os et lame du Faucheur, coquille du Tireur, plaque du Tank, tôle du Pétard), « masse » = le poids, plus grave et coupé court (length_s, fade_s). Fichiers existants seulement, transposés par « pitch ». Priorité 4 : jamais devant les sons des héros. Pas sur les boss (ils ont leur propre son), ni pour les dégâts sur la durée.",
+	"enemy_impacts": {
+		"faucheur": [
+			"imp_faucheur_claque",
+			"imp_faucheur_masse"
+		],
+		"tireur": [
+			"imp_tireur_claque",
+			"imp_tireur_masse"
+		],
+		"tank": [
+			"imp_tank_claque",
+			"imp_tank_masse"
+		],
+		"petard": [
+			"imp_petard_claque",
+			"imp_petard_masse"
+		]
 	},
 	"dedup_ms": 40,
 	"dedup_radius_m": 1.5,
