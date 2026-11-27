@@ -1,0 +1,57 @@
+[
+ {
+  "piece": "gilet",
+  "iou_iso": 0.889,
+  "iou_boite": 0.878
+ },
+ {
+  "piece": "epauliere",
+  "iou_iso": 0.738,
+  "iou_boite": 0.748
+ },
+ {
+  "piece": "cape",
+  "iou_iso": 0.874,
+  "iou_boite": 0.9
+ },
+ {
+  "piece": "jupe",
+  "iou_iso": 0.707,
+  "iou_boite": 0.792
+ },
+ {
+  "piece": "pantalon",
+  "iou_iso": 0.688,
+  "iou_boite": 0.845
+ },
+ {
+  "piece": "botte_g",
+  "iou_iso": 0.746,
+  "iou_boite": 0.748
+ },
+ {
+  "piece": "botte_d",
+  "iou_iso": 0.801,
+  "iou_boite": 0.817
+ },
+ {
+  "piece": "brassard",
+  "iou_iso": 0.707,
+  "iou_boite": 0.843
+ },
+ {
+  "piece": "bandage",
+  "iou_iso": 0.585,
+  "iou_boite": 0.575
+ },
+ {
+  "piece": "epee",
+  "iou_iso": 0.864,
+  "iou_boite": 0.861
+ },
+ {
+  "piece": "lames",
+  "iou_iso": 0.796,
+  "iou_boite": 0.796
+ }
+]
