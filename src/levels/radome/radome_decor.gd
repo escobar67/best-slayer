@@ -70,7 +70,7 @@ func _make_materials() -> void:
 	_mats["hazard"] = hazard
 	var rock := ShaderMaterial.new()
 	rock.shader = ROCK_SHADER
-	rock.set_shader_parameter("snow_slope", 0.92)   # neige sur les seuls dessus plats des rochers
+	rock.set_shader_parameter("snow_slope", 0.97)   # givre sur les seuls dessus plats des rochers
 	_mats["rock"] = textured(rock, "rock", 2.5)
 	var mountain := ShaderMaterial.new()
 	mountain.shader = ROCK_SHADER
@@ -83,7 +83,7 @@ func _make_materials() -> void:
 	grass.vertex_color_use_as_albedo = true   # couleur par touffe (MultiMesh)
 	grass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mats["grass"] = grass
-	_mats["snow"] = _std(Color(0.74, 0.77, 0.82), 0.75, 0.0)
+	_mats["snow"] = _std(Color(0.66, 0.69, 0.74), 0.8, 0.0)   # neige tassée, salie, dans l'ombre du ciel
 	var lamp := _std(Color(1.0, 0.92, 0.75), 0.5, 0.0)
 	lamp.emission_enabled = true
 	lamp.emission = Color(1.0, 0.86, 0.62)
@@ -253,6 +253,19 @@ static func geodesic(freq: int) -> Dictionary:
 
 ## Vrai si le panneau de direction `n` (unité) est arraché : dans la brèche (azimut et hauteur de
 ## `decor_detail > breach`), avec un bord irrégulier par hachage déterministe.
+## Marge (degrés) entre un panneau manquant et le bord de la brèche ; négatif hors de la brèche.
+func breach_margin(n: Vector3) -> float:
+	var br: Dictionary = cfg.get("breach", {})
+	if br.is_empty() or not is_missing(n):
+		return -1.0
+	var az := rad_to_deg(atan2(n.z, n.x))
+	var da := absf(wrapf(az - float(br.get("azimuth", -20.0)), -180.0, 180.0))
+	var el := rad_to_deg(asin(clampf(n.y, -1.0, 1.0)))
+	var reach := float(br.get("half_width", 40.0)) * (1.0 - 0.35 * (el - float(br.get("min_el", -5.0))) / maxf(float(br.get("max_el", 55.0)) - float(br.get("min_el", -5.0)), 1.0)) \
+			* (0.9 + 0.2 * _hash(n.x * 31.0 + n.y * 17.0 + n.z * 7.0))
+	return minf(minf(reach - da, el - float(br.get("min_el", -5.0))), float(br.get("max_el", 55.0)) - el)
+
+
 func is_missing(n: Vector3) -> bool:
 	var br: Dictionary = cfg.get("breach", {})
 	if br.is_empty():
@@ -300,6 +313,13 @@ func _build_dome() -> void:
 			edges[key] = e
 		var n := mid.normalized()
 		if is_missing(n):
+			# Bord de la brèche : un panneau sur deux reste accroché, plié vers l'extérieur et vers le bas (planche :
+			# tôles arrachées qui pendent). Rotation autour de son arête la plus haute.
+			var m := breach_margin(n)
+			var el_deg := rad_to_deg(asin(clampf(n.y, -1.0, 1.0)))
+			var top := float((cfg.get("breach", {}) as Dictionary).get("max_el", 50.0)) - 12.0
+			if m < float(cfg.get("torn_margin_deg", 7.0)) and el_deg < top and _hash(mid.x * 13.1 + mid.z * 7.7) < 0.6:
+				_torn_panel(panels, center + a * radius, center + b * radius, center + c * radius, n)
 			continue
 		var cm := (pa + pb + pc) / 3.0
 		var k := 1.0 - inset * 3.0 / maxf((pa - cm).length(), 0.1)
@@ -327,17 +347,33 @@ func _build_dome() -> void:
 	for key: String in edges:
 		var e: Array = edges[key]
 		_beam(steel, e[0], e[1], strut)
-	# Intérieur : coque sombre un peu en retrait pour ne jamais voir le ciel par la brèche
-	for t: Array in geo["tris"]:
-		var mid2 := ((t[0] as Vector3) + (t[1] as Vector3) + (t[2] as Vector3)) / 3.0
-		if mid2.y < cut:
-			continue
-		var r2 := radius - 2.2
-		_tri(interior, center + (t[0] as Vector3) * r2, center + (t[2] as Vector3) * r2, center + (t[1] as Vector3) * r2)
+	# Pas de coque intérieure (retirée le 2026-11-27) : elle bouchait la brèche et cachait étages et radar. Le dôme est
+	# fermé hors brèche et ses panneaux sont dessinés des deux côtés : on ne voit jamais le ciel par l'intérieur.
 	if not _build_breach_module(center):
 		_build_dome_floors(center, radius)
 	_build_tarp(center, radius)
 	_build_dome_base(center, radius)
+
+
+## Panneau arraché : tourne autour de son arête la plus haute, vers l'extérieur (14 à 36°), plié en son milieu.
+func _torn_panel(st: SurfaceTool, pa: Vector3, pb: Vector3, pc: Vector3, n: Vector3) -> void:
+	var pts := [pa, pb, pc]
+	pts.sort_custom(func(u: Vector3, v: Vector3) -> bool: return u.y > v.y)
+	var h0: Vector3 = pts[0]
+	var h1: Vector3 = pts[1]
+	var low: Vector3 = pts[2]
+	var axis := (h1 - h0).normalized()
+	var ang := deg_to_rad(14.0 + 22.0 * _hash(low.x * 3.1 + low.z * 1.3))
+	var pivot := (h0 + h1) * 0.5
+	var rot := Basis(axis, ang)
+	if (rot * (low - pivot)).dot(n) < (low - pivot).dot(n):
+		rot = Basis(axis, -ang)   # toujours vers l'extérieur du dôme
+	var bent := pivot + rot * (low - pivot)
+	var shade := Color(_hash(low.x * 0.37 + low.z * 0.71), 0, 0)
+	var mid := (h0 + h1) * 0.5 + (bent - pivot) * 0.45 + n * 0.25   # pli au milieu de la tôle
+	_tri(st, h0, h1, mid, shade)
+	_tri(st, h0, mid, bent, shade)
+	_tri(st, h1, bent, mid, shade)
 
 
 static func _edge_key(a: Vector3, b: Vector3) -> String:
@@ -595,7 +631,7 @@ func _build_nature_modules() -> bool:
 			if prefix == "touffe_":
 				scale = 0.45 + 0.5 * _hash(seed * 7.1)
 			elif prefix == "neige_":
-				scale = 0.4 + 0.7 * _hash(seed * 7.1)
+				scale = 0.3 + 0.45 * _hash(seed * 7.1)
 			var basis := Basis(Vector3.UP, TAU * _hash(seed * 9.7)).scaled(Vector3.ONE * scale)
 			(per[nm] as Array).append(Transform3D(basis, Vector3(p.x, 0.0, p.y)))
 			placed += 1
@@ -939,3 +975,15 @@ func _build_dome_light() -> void:
 	light.omni_range = 30.0
 	light.shadow_enabled = false
 	add_child(light)
+	# projecteurs de chantier sur les étages (planche : intérieur éclairé, chaud), visibles par la brèche
+	for k in 3:
+		var spot := OmniLight3D.new()
+		spot.name = "DomeWorkLamp%d" % k
+		var aa := az + deg_to_rad(-25.0 + 25.0 * k)
+		var rr := float(dome.get("radius", 23.0)) * 0.7
+		spot.position = Vector3(cos(aa) * rr, 9.5 + 7.0 * k, float(dome.get("center_z", -55.0)) + sin(aa) * rr)
+		spot.light_color = Color(1.0, 0.8, 0.55)
+		spot.light_energy = 2.5
+		spot.omni_range = 12.0
+		spot.shadow_enabled = false
+		add_child(spot)
