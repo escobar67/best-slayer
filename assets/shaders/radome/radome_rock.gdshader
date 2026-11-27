@@ -19,8 +19,8 @@ uniform float snow_slope = 0.75;
 uniform float scale = 1.0;
 uniform float moss_amount = 0.0;   // mousse sur les faces tournées vers le ciel (rochers du premier plan)
 uniform float frost_amount = 0.0;  // givre en poudre dans les creux et sur les arêtes hautes
-uniform vec3 moss : source_color = vec3(0.34, 0.37, 0.18);
-uniform vec3 moss_dry : source_color = vec3(0.52, 0.47, 0.25);
+uniform vec3 moss : source_color = vec3(0.34, 0.36, 0.26);
+uniform vec3 moss_dry : source_color = vec3(0.48, 0.45, 0.34);
 
 varying vec3 wpos;
 varying vec3 wnorm;
