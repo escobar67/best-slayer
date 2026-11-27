@@ -11,6 +11,18 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-27 (Claude, conversation avec Juan David, objectif « termine la tâche de l'arène avec un rendu AAA », branche
+  `claude/2026-11-27-radome-aaa`) : **rendu AAA du Radôme 12**. Profil d'éclairage `arena_radome.json > look_aaa`
+  (`radome_look.gd > apply_aaa`) : ombres 4 cascades sur 160 m, pénombre du soleil, SSAO renforcée, et en qualité
+  d'effets haute SSIL (rebond de lumière), SSR (reflets des flaques), brouillard volumétrique éclairé par le soleil ;
+  plaques du dôme épaisses et biseautées (`panel_thickness`) ; brèche élargie vers la piste, bâche drapée sur son bas ;
+  ciel à cumulus bourgeonnants auto-ombrés, liseré argenté, cirrus, halo du soleil ; rochers lissés à strates (8
+  modèles) ; couleur d'herbe variée par touffe. **Bug corrigé** dans `tools/blender/radome/kit.py` : les poutres
+  perdaient leur orientation et leur place à l'export (mât d'antennes, escaliers, croisillons de la brèche en
+  « moustaches ») ; modules recuits. `data_version` 71. ≈ 920 appels de dessin en jeu (budget 2 000). Captures et
+  planche `production/qa/evidence/radome-decor-*-2026-11-26.jpg`. Écarts restants avec la planche (image de rendu non
+  temps réel) : intérieur de la brèche peu lisible depuis la piste ; pas de rayons de soleil visibles dans le rendu
+  logiciel du cloud (à juger sur carte graphique).
 - 2026-11-26 (Claude, conversation avec Juan David, branche `claude/2026-11-26-radome-blender`) : **Radôme 12, chantier
   « Blender » séance 1 : textures cuites**. Juan David a jugé le décor v2 « pas fini » face à la planche ; décidé : passer
   par Blender (modules modélisés + vraies textures), sur Opus, en plusieurs séances. Fait : `tools/blender/radome/

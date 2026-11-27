@@ -1,31 +1,54 @@
-// Ciel de jour du Radôme 12 : bleu froid de haute latitude, nuages cotonneux (fbm) éclairés côté soleil, horizon
-// laiteux. Remplace le ciel procédural du blocage.
+// Ciel de jour du Radôme 12 (rendu « AAA », 2026-11-27) : bleu froid de haute latitude, deux couches de nuages
+// (cumulus bombés à bords lumineux et ventres gris, voile d'altitude), éclairage des nuages vers le soleil par
+// échantillonnage décalé (auto-ombrage), liseré argenté à contre-jour, halo du soleil, horizon laiteux.
 shader_type sky;
 #include "res://assets/shaders/radome/radome_noise.gdshaderinc"
 
-uniform vec3 zenith : source_color = vec3(0.16, 0.36, 0.68);
-uniform vec3 horizon : source_color = vec3(0.66, 0.75, 0.86);
-uniform vec3 ground : source_color = vec3(0.35, 0.37, 0.38);
-uniform vec3 cloud_lit : source_color = vec3(0.97, 0.97, 0.96);
-uniform vec3 cloud_shade : source_color = vec3(0.46, 0.51, 0.6);
-uniform float coverage = 0.4;
+uniform vec3 zenith : source_color = vec3(0.14, 0.33, 0.66);
+uniform vec3 horizon : source_color = vec3(0.68, 0.76, 0.86);
+uniform vec3 ground : source_color = vec3(0.33, 0.35, 0.36);
+uniform vec3 cloud_lit : source_color = vec3(1.0, 0.98, 0.95);
+uniform vec3 cloud_shade : source_color = vec3(0.42, 0.47, 0.56);
+uniform float coverage = 0.55;
+uniform float sharpness = 0.07;
+uniform float cirrus = 0.35;
+
+float clouds(vec2 uv) {
+	vec3 p = vec3(uv, 0.0) + vec3(TIME * 0.003, 0.0, 0.0);
+	float mass = rd_fbm(p * 0.7);                                       // masses nuageuses
+	float billow = 1.0 - abs(rd_noise(p * 3.0) * 2.0 - 1.0);            // bourgeonnement des cumulus
+	float fine = rd_fbm(p * 4.0 + vec3(3.0));
+	return mass * 0.75 + billow * 0.15 + fine * 0.15;
+}
 
 void sky() {
 	vec3 d = EYEDIR;
 	float h = d.y;
-	vec3 col = mix(horizon, zenith, pow(clamp(h, 0.0, 1.0), 0.55));
+	vec3 sun_dir = -LIGHT0_DIRECTION;
+	float sun_dot = max(dot(d, sun_dir), 0.0);
+	vec3 col = mix(horizon, zenith, pow(clamp(h, 0.0, 1.0), 0.5));
+	col += vec3(1.0, 0.9, 0.75) * pow(sun_dot, 8.0) * 0.25;   // halo
 	if (h < 0.0) {
 		col = mix(horizon, ground, clamp(-h * 4.0, 0.0, 1.0));
 	} else {
-		vec2 uv = d.xz / (h + 0.18) * 0.9;
-		float c = rd_fbm(vec3(uv, 0.0) + vec3(TIME * 0.004, 0.0, 0.0));
-		float dens = smoothstep(coverage, coverage + 0.16, c) * smoothstep(0.0, 0.08, h);
-		float light = clamp(dot(normalize(vec3(d.x, 0.2, d.z)), -LIGHT0_DIRECTION) * 0.5 + 0.5, 0.0, 1.0);
-		float top = 1.0 - smoothstep(coverage + 0.05, coverage + 0.45, c);   // bords lumineux, cœur plus sombre
-		vec3 cc = mix(cloud_shade, cloud_lit, clamp(light * 0.6 + top * 0.5, 0.0, 1.0));
+		vec2 uv = d.xz / (h + 0.38) * 1.3;
+		float c = clouds(uv);
+		float dens = smoothstep(coverage, coverage + sharpness, c) * smoothstep(0.0, 0.1, h);
+		// auto-ombrage : densité un peu plus loin vers le soleil
+		vec2 toward = normalize(sun_dir.xz + vec2(1e-4)) * 0.06;
+		float c2 = clouds(uv + toward);
+		float shadow = clamp((c2 - c) * 6.0 + 0.5, 0.0, 1.0);
+		float lit = clamp(1.0 - shadow * 0.9, 0.0, 1.0);
+		vec3 cc = mix(cloud_shade, cloud_lit, lit);
+		float edge = dens * (1.0 - dens) * 4.0;
+		cc += vec3(1.0, 0.95, 0.85) * edge * pow(sun_dot, 4.0) * 0.8;   // liseré argenté à contre-jour
+		cc = mix(cc, horizon, smoothstep(0.25, 0.0, h) * 0.5);           // perspective aérienne
+		// voile de cirrus en altitude
+		float ci = smoothstep(0.55, 0.85, rd_fbm(vec3(uv.x * 0.4, uv.y * 2.5, 3.0))) * cirrus * smoothstep(0.05, 0.4, h);
+		col = mix(col, vec3(0.95, 0.96, 0.98), ci * (1.0 - dens));
 		col = mix(col, cc, dens);
-		float sun = pow(max(dot(d, -LIGHT0_DIRECTION), 0.0), 900.0);
-		col += vec3(1.0, 0.95, 0.85) * sun * (1.0 - dens) * 4.0;
+		float sun = pow(sun_dot, 1200.0);
+		col += vec3(1.0, 0.95, 0.85) * sun * (1.0 - dens) * 6.0;
 	}
 	COLOR = col;
 }

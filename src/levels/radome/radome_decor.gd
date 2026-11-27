@@ -79,7 +79,8 @@ func _make_materials() -> void:
 	mountain.set_shader_parameter("scale", 12.0)
 	_mats["mountain"] = textured(mountain, "rock", 60.0, 0.6)
 	_mats["barrel"] = _std(Color(0.28, 0.3, 0.26), 0.7, 0.4)
-	var grass := _std(Color(0.36, 0.33, 0.21), 0.95, 0.0)
+	var grass := _std(Color(1, 1, 1), 0.95, 0.0)
+	grass.vertex_color_use_as_albedo = true   # couleur par touffe (MultiMesh)
 	grass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mats["grass"] = grass
 	_mats["snow"] = _std(Color(0.74, 0.77, 0.82), 0.75, 0.0)
@@ -303,7 +304,24 @@ func _build_dome() -> void:
 		var cm := (pa + pb + pc) / 3.0
 		var k := 1.0 - inset * 3.0 / maxf((pa - cm).length(), 0.1)
 		var shade := Color(_hash(cm.x * 0.37 + cm.y * 1.3 + cm.z * 0.71), 0, 0)
-		_tri(panels, cm + (pa - cm) * k, cm + (pb - cm) * k, cm + (pc - cm) * k, shade)
+		# Panneau en plaque épaisse (rendu « AAA », 2026-11-27) : face extérieure décollée de `panel_thickness`, chants
+		# biseautés qui accrochent la lumière ; léger voilage aléatoire (panneaux pas tous dans le même plan).
+		var thick := float(cfg.get("panel_thickness", 0.0))
+		var b0 := cm + (pa - cm) * k
+		var b1 := cm + (pb - cm) * k
+		var b2 := cm + (pc - cm) * k
+		if thick <= 0.0:
+			_tri(panels, b0, b1, b2, shade)
+		else:
+			var lift := n * (thick + 0.05 * _hash(cm.x * 2.1 + cm.z * 1.7))
+			var kt := 1.0 - (inset * 3.0 + thick * 1.2) / maxf((pa - cm).length(), 0.1)
+			var t0 := cm + (pa - cm) * kt + lift
+			var t1 := cm + (pb - cm) * kt + lift
+			var t2 := cm + (pc - cm) * kt + lift
+			_tri(panels, t0, t1, t2, shade)
+			_quad(panels, b0, b1, t1, t0, shade)
+			_quad(panels, b1, b2, t2, t1, shade)
+			_quad(panels, b2, b0, t0, t2, shade)
 	# Charpente : une poutre par arête (visible dans la brèche, liseré sombre entre les panneaux)
 	var strut := float(cfg.get("strut", 0.32))
 	for key: String in edges:
@@ -360,8 +378,8 @@ func _build_tarp(center: Vector3, radius: float) -> void:
 	if br.is_empty():
 		return
 	var st := _st("tarp")
-	var az := deg_to_rad(float(br.get("azimuth", -20.0)) + 18.0)
-	var top_el := deg_to_rad(9.0)
+	var az := deg_to_rad(float(br.get("azimuth", -20.0)) - 8.0)
+	var top_el := deg_to_rad(float(br.get("min_el", 4.0)) + 7.0)   # drapée sur le bas de la brèche
 	var cols := 8
 	var rows := 6
 	var width := deg_to_rad(11.0)
@@ -372,7 +390,7 @@ func _build_tarp(center: Vector3, radius: float) -> void:
 			var a := az - width * 0.5 + width * i / cols
 			var drop := float(j) / rows
 			var el := top_el - drop * deg_to_rad(16.0)
-			var r := radius + 0.25 + 0.9 * sin(float(i) * 1.7 + float(j) * 0.8) * drop
+			var r := radius + 0.25 + 0.9 * sin(float(i) * 1.7 + float(j) * 0.8) * drop + drop * 1.6
 			var p := center + Vector3(cos(a) * cos(el), sin(el), sin(a) * cos(el)) * r
 			p.y -= drop * drop * 1.5 * (0.6 + 0.4 * sin(float(i) * 0.9))
 			row.append(p)
@@ -587,10 +605,15 @@ func _build_nature_modules() -> bool:
 				continue
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = prefix == "touffe_"
 			mm.mesh = meshes[nm]["mesh"]
 			mm.instance_count = xfs.size()
 			for k in xfs.size():
 				mm.set_instance_transform(k, (xfs[k] as Transform3D) * (meshes[nm]["xf"] as Transform3D))
+				if mm.use_colors:
+					# herbe : de la paille claire à l'olive sombre, d'une touffe à l'autre
+					var t := _hash(k * 3.3 + nm.length())
+					mm.set_instance_color(k, Color(0.36, 0.33, 0.21).lerp(Color(0.55, 0.49, 0.32), t).lerp(Color(0.26, 0.3, 0.17), _hash(k * 1.9) * 0.5))
 			var mmi := MultiMeshInstance3D.new()
 			mmi.name = "Nature_" + nm
 			mmi.multimesh = mm
