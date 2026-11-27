@@ -35,6 +35,10 @@ void fragment() {
 		vec3 n = normalize(cross(dFdx(wpos), dFdy(wpos)));
 		col = rd_tri(tex_albedo, wpos + vec3(COLOR.r * 37.0), n, tile).rgb * mix(1.0, 0.82, COLOR.r);
 		tex_r = rd_tri(tex_rough, wpos, n, tile).r;
+		vec3 an = abs(n);
+		vec2 nuv = an.y > max(an.x, an.z) ? wpos.xz : (an.x > an.z ? wpos.zy : wpos.xy);
+		NORMAL_MAP = texture(tex_normal, nuv / tile).rgb;
+		NORMAL_MAP_DEPTH = 0.8;
 	}
 	// coulures : bruit étiré à la verticale
 	float streak = rd_fbm(vec3(wpos.x * 0.9, wpos.y * 0.12, wpos.z * 0.9));
@@ -46,6 +50,9 @@ void fragment() {
 	float h = clamp((wpos.y - base_y) / max(top_y - base_y, 0.01), 0.0, 1.0);
 	float seam = 1.0 - smoothstep(0.0, 0.06, edge);
 	col = mix(col, rust, seam * (0.45 + 0.4 * (1.0 - h)) * step(0.3, rd_noise(wpos * 1.7)));
+	// coulures de rouille qui partent des boulons du haut de chaque panneau (le long de la pente)
+	float drip = smoothstep(0.82, 0.95, rd_noise(vec3(wpos.x * 6.0, wpos.y * 0.6, wpos.z * 6.0))) * (1.0 - smoothstep(0.0, 0.35, edge));
+	col = mix(col, rust * 0.9, drip * 0.6);
 	// coulures de rouille sous les rivets
 	col = mix(col, rust, smoothstep(0.72, 0.9, rd_fbm(vec3(wpos.x * 3.0, wpos.y * 0.25, wpos.z * 3.0))) * 0.5);
 	// taches de lichen jaune-vert en plaques sur tout le dôme (planche), plus denses vers le bas

@@ -33,7 +33,10 @@ void fragment() {
 		tex_r = rd_tri(tex_rough, wpos, wnorm, tile).r;
 		vec3 aw = abs(wnorm);
 		vec2 nuv = aw.y > max(aw.x, aw.z) ? wpos.xz : (aw.x > aw.z ? wpos.zy : wpos.xy);
-		NORMAL_MAP = texture(tex_normal, nuv / tile).rgb;
+		// normale de détail (grain fin) mêlée à la normale de base : matière plus riche de près
+		vec3 n1 = texture(tex_normal, nuv / tile).rgb * 2.0 - 1.0;
+		vec3 n2 = texture(tex_normal, nuv / (tile * 0.21) + vec2(0.37)).rgb * 2.0 - 1.0;
+		NORMAL_MAP = normalize(vec3(n1.xy + n2.xy * 0.6, n1.z)) * 0.5 + 0.5;
 		NORMAL_MAP_DEPTH = normal_depth;
 	}
 	if (abs(wnorm.y) < 0.6) {

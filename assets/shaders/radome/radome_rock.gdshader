@@ -17,6 +17,10 @@ uniform vec3 snow : source_color = vec3(0.88, 0.9, 0.94);
 uniform float snow_line = 1e6;
 uniform float snow_slope = 0.75;
 uniform float scale = 1.0;
+uniform float moss_amount = 0.0;   // mousse sur les faces tournées vers le ciel (rochers du premier plan)
+uniform float frost_amount = 0.0;  // givre en poudre dans les creux et sur les arêtes hautes
+uniform vec3 moss : source_color = vec3(0.34, 0.37, 0.18);
+uniform vec3 moss_dry : source_color = vec3(0.52, 0.47, 0.25);
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -39,6 +43,15 @@ void fragment() {
 		NORMAL_MAP_DEPTH = normal_depth;
 	}
 	col = mix(col, lichen, smoothstep(0.6, 0.8, rd_fbm(p * 1.5 + vec3(3.0))) * 0.5);
+	if (moss_amount > 0.0) {
+		float upf = smoothstep(0.2, 0.75, wnorm.y);
+		float mn = rd_fbm(wpos * 2.2 + vec3(7.0));
+		float m = upf * smoothstep(0.42, 0.58, mn + upf * 0.25) * moss_amount;
+		vec3 mc = mix(moss, moss_dry, smoothstep(0.4, 0.7, rd_fbm(wpos * 6.0)));
+		col = mix(col, mc * (0.8 + 0.4 * rd_noise(wpos * 25.0)), m);
+		float fr = smoothstep(0.62, 0.75, rd_fbm(wpos * 4.5 + vec3(2.0))) * frost_amount * (0.4 + 0.6 * upf);
+		col = mix(col, vec3(0.8, 0.83, 0.88), fr);
+	}
 	float up = smoothstep(snow_slope - 0.1, snow_slope + 0.1, wnorm.y);
 	float high = smoothstep(snow_line - 6.0, snow_line + 6.0, wpos.y + (rd_fbm(p * 0.3) - 0.5) * 30.0);
 	float s = clamp(max(up * smoothstep(0.3, 0.5, rd_fbm(p * 0.7)), high * (0.75 + 0.25 * up)), 0.0, 1.0);
