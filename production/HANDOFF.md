@@ -11,6 +11,7 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-27 (Claude, tâche planifiée cloud « reprise des deux tâches en cours », PR #123) : **refonte 3D du Fantassin v10 à v20 intégrée dans `main`** (scripts `tools/blender/fantassin_refonte/v10`-`v20`, planches `production/qa/evidence/fantassin-3d-2026-11-26/`, références `design/art/concepts/fantassin_refs_2026-11-26/`, passation `production/handoff-fantassin-3d.md`). Rien dans le jeu ; v20 toujours en attente de l'avis de Juan David, les `.blend` restent sur son PC. Les mentions « non fusionnée » des lignes v10 à v20 ci-dessous datent d'avant cette PR. Suite complète 2119 / 2119 dans la session cloud avant fusion. Suite du chantier : séance PC (MCP Blender), voir `production/handoff-fantassin-3d.md` > v20 > « Suite proposée ».
 - 2026-11-27 (Claude, conversation avec Juan David, objectif « termine la tâche de l'arène avec un rendu AAA », branche
   `claude/2026-11-27-radome-aaa`) : **rendu AAA du Radôme 12**. Profil d'éclairage `arena_radome.json > look_aaa`
   (`radome_look.gd > apply_aaa`) : ombres 4 cascades sur 160 m, pénombre du soleil, SSAO renforcée, et en qualité
@@ -1601,6 +1602,7 @@
   Demain-9, relèves Demain-9 et Fantassin (`production/qa/evidence/camera-*-planche-2026-11-25.png`). Reste :
   validation par Juan David sur carte graphique ; pendant la tenue de mort le corps frôle la barre de compétences du
   HUD (le masquer pendant le K.O. ? décision d'interface) ; Demain-9 mort solo non capturée.
+  **2026-11-27 (Claude, tâche planifiée cloud, branche `claude/2026-11-27-camera-mort-demain9`)** : les deux restes faisables sans carte graphique sont clos. Barre de compétences pendant le K.O. : déjà réglée par la PR #115 (fondu à la mort, retour à la réapparition). Demain-9 mort solo capturée depuis la vraie caméra pilotée (`capture_entrance.gd -- demain_9 mort dos 8 camera`, 8 images, `err=0` à chaque image, passage au plan de réapparition à 3 s) : planche `production/qa/evidence/camera-demain_9-mort-planche-2026-11-25.png` (date du nom imposée par l'outil, prise le 27). Constat : visage et buste sous le décompte comme pour le Fantassin, mais Demain-9 tombe sur le dos jambes vers le haut de l'écran et le texte « Réapparition dans… » traverse ses jambes (images 3 à 7) ; aucun réglage changé (cadrage à juger par Juan David : `aim_fwd` propre à Demain-9 dans `heroes/demain_9.json > entrance > camera > death` si besoin). Reste : validation sur carte graphique.
 - 2026-11-25 (Claude, PR #102 puis #105) : arrivées, morts et relèves jouées par le squelette (voir « Fait »). Reste : arrivée des invités réseau (leurs répliques n'ont que mort et relève), pose de canalisation du sauveteur pendant la relève, validation en jeu par Juan David sur carte graphique.
 - 2026-11-25 (Claude) : **Le Radôme 12** est jouable et choisi au lancement (PR #98). Reste : coop en ligne sur
   le Radôme (protocole de lancement : la carte n'est pas encore transmise aux invités), décor fidèle à la planche
