@@ -2,14 +2,11 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dv5udeg6u27gy"
+uid="uid://dlsgpgsa50vyh"
 path.s3tc="res://.godot/imported/chr_fantassin_anim_tete.webp-ebb2d3f3db27800da2cef92cdaf8786e.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
-}
-generator_parameters={
-"md5": "4abc27aa38a6b7c2b965cf07e85a0ac1"
 }
 
 [deps]

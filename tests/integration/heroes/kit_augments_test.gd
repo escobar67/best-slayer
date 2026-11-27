@@ -389,5 +389,8 @@ func test_fantassin_sword_is_slimmer_and_grows_an_energy_extension_with_reach() 
 	# même largeur que la lame à sa base (pas de marche d'épaisseur), et pas plus large que la lame
 	assert_float(extension.position.y).is_less(sword.mesh.get_aabb().end.y)
 	assert_float(extension.scale.x).is_less_equal(sword.mesh.get_aabb().size.x)
-	# largeur mesurée sur la lame (pas la valeur de repli de _blade_section)
-	assert_float(extension.scale.x).is_greater(sword.mesh.get_aabb().size.x * 0.5)
+	# largeur mesurée sur la lame, pas la valeur de repli de _blade_section (0,1 m). Avant le 2026-11-27 : « plus de la
+	# moitié de la boîte de l'épée » ; l'épée du modèle v22 a une garde en T de 18 cm pour une lame de 6,6 cm à 80 %.
+	var ratio := float(hero.hero["weapon"].get("extension_width_ratio", 1.0))
+	assert_bool(absf(extension.scale.x - 0.1 * ratio) > 0.001).is_true()
+	assert_float(extension.scale.x).is_greater(0.02)

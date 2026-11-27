@@ -156,13 +156,15 @@
 		"control_bonus": 0.0
 	},
 	"weapon": {
-		"_doc": "Épée d'énergie (présentation seulement, la portée de jeu est attack.range). scale : [largeur, longueur, épaisseur] appliquée au modèle wpn_epee_fantassin.glb (épée du splash art refaite le 2026-11-23 à sa taille réelle : 1,38 m dont 1,02 m de lame, 17 cm de large, pointe en biseau ; l'échelle reste à 1). glow_rest : émission de la lame au repos. Rallonge d'énergie (lame de lumière qui prolonge la lame) : longueur au-delà de la pointe = (sword_reach_mult − 1) × attack.range × extension_per_reach (m) ; elle part à extension_from de la hauteur du modèle (0 = bas de la poignée, 1 = pointe : là où la pointe commence à s'effiler) avec la largeur de la lame à cet endroit × extension_width_ratio.",
+		"_doc": "Épée d'énergie (présentation seulement, la portée de jeu est attack.range). scale : [largeur, longueur, épaisseur] appliquée au modèle wpn_epee_fantassin.glb (épée du splash art refaite le 2026-11-23 à sa taille réelle : 1,38 m dont 1,02 m de lame, 17 cm de large, pointe en biseau ; l'échelle reste à 1). glow_rest : émission de la lame au repos. model_blade (2026-11-27) : true = garde l'épée du modèle v22 (chr_fantassin_anim.glb, 1,05 m, sa propre matière) au lieu de wpn_epee_fantassin.glb, scale ignoré ; model_glow_rest = émission de sa lame au repos (6 dans le GLB) ; false = retour à l'épée d'énergie. Rallonge d'énergie (lame de lumière qui prolonge la lame) : longueur au-delà de la pointe = (sword_reach_mult − 1) × attack.range × extension_per_reach (m) ; elle part à extension_from de la hauteur du modèle (0 = bas de la poignée, 1 = pointe : là où la pointe commence à s'effiler) avec la largeur de la lame à cet endroit × extension_width_ratio.",
 		"scale": [
 			1.0,
 			1.0,
 			1.0
 		],
 		"glow_rest": 1.15,
+		"model_blade": true,
+		"model_glow_rest": 3.0,
 		"extension_per_reach": 0.45,
 		"extension_from": 0.8,
 		"extension_width_ratio": 1.0

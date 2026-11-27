@@ -135,6 +135,8 @@ func _play_rest_pose(model: Node3D, id: String) -> void:
 
 ## Épée du Fantassin comme en jeu : lame d'énergie fine à l'échelle de `fantassin.json` > `weapon.scale`.
 func _fit_sword(model: Node) -> void:
+	if bool(Roster.data("fantassin").get("weapon", {}).get("model_blade", false)):
+		return   # épée du modèle v22 gardée, comme en jeu (`player.gd > _fit_sword`)
 	var size: Array = Roster.data("fantassin").get("weapon", {}).get("scale", [1.0, 1.0, 1.0])
 	var source := SWORD_MODEL.instantiate()
 	var blade := source.find_child("Epee", true, false) as MeshInstance3D

@@ -2,14 +2,11 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djq3uwxa0fpmp"
+uid="uid://c11ntf4fynbln"
 path.s3tc="res://.godot/imported/chr_fantassin_anim_epee_n.webp-6cd201f4f6dc2078d964ba4fd0135bb2.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
-}
-generator_parameters={
-"md5": "ea4a29c423d40fac125be34b4ee4e87b"
 }
 
 [deps]
@@ -29,8 +26,8 @@ compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
-roughness/mode=1
-roughness/src_normal="res://assets/models/characters/chr_fantassin_anim_epee_n.webp"
+roughness/mode=0
+roughness/src_normal=""
 process/channel_remap/red=0
 process/channel_remap/green=1
 process/channel_remap/blue=2

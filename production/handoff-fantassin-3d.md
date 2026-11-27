@@ -940,3 +940,29 @@ Planches (`production/qa/evidence/fantassin-3d-2026-11-26/` et `/mnt/user-data/o
 - **Crédits** : aucun asset externe (tout procédural ; aucune IA payante).
 - **Suite proposée** : avis de Juan David sur les 4 points ; si validé : bottes (bas-poly plus fin sur le bout ou facettes marquées dans le
   bas-poly), éclair de l'épée avec halo sur la pierre, poses de test (poing en mouvement, rotation du poignet de la splash), puis animations.
+
+## Intégration v22 DANS LE JEU — 2026-11-27 (demande explicite de Juan David : « pousse cette version du Fantassin pour que je puisse la jouer »)
+Validation d'intégration du modèle v22 TEL QUEL (défauts connus acceptés : bottes encore blocs, pouce 7 mm dans la poignée, épaulière / cape /
+jupe perfectibles). Branche `claude/2026-11-27-fantassin-integration-v22`. Planches : `production/qa/evidence/fantassin-integration-v22-2026-11-27/`.
+- **Installé** : `assets/models/characters/chr_fantassin_anim.glb` (2,9 Mo, géométrie + 10 clips) + 43 textures WebP EXTERNES
+  `chr_fantassin_anim_<pièce>[_n|_orm|_emission].webp` (2048, 15,3 Mo ; VRAM compressée, `_n` en carte normale) = **18,2 Mo**. Même `uid` que
+  l'ancien GLB. L'ancien modèle (GLB, 29 WebP, `.import`) et l'ancien clip d'ultime sont dans `assets/models/characters/legacy/` (`.gdignore`,
+  `LISEZMOI.md` = retour arrière).
+- **Fabrication** (cloud, sans Blender) : `python3 -I tools/art/fantassin_glb_jeu.py <chr_fantassin_v22_test.glb> assets/models/characters/legacy/chr_fantassin_anim.glb <sortie>`
+  puis `godot --headless --path . -s tools/art/recibler_ultime_fantassin.gd` (repart toujours de `legacy/fantassin_quaternius.res` : le copier
+  d'abord dans `assets/animations/`) puis contrôle `godot --headless --path . -s tools/qa/verif_fantassin_v22.gd`.
+- **Clips reciblés** (le GLB v22 n'en avait aucun) : les 10 clips Mixamo de l'ancien GLB + l'ultime Quaternius, os par os (repos différents :
+  rouleaux jusqu'à 94°, bras en A au lieu de T, hanche ×1,06). Écart de direction des membres vs ancien modèle **≤ 1,9°** sur tous les clips.
+  Doigts NON animés : la main droite v22 est fermée au repos (une piste de doigts Mixamo l'aurait fermée deux fois).
+- **Deux défauts trouvés et corrigés** : (1) la lame du GLB de Blender suit -Z du nœud `Epee`, le jeu l'attend sur +Y (`_fit_sword`, rallonge
+  d'énergie, estoc plongeant) -> repère tourné, rendu identique, test `tests/unit/player/fantassin_model_test.gd` (vu échouer sans la
+  correction) ; (2) la prise v22 sortait la lame à ~52° de l'ancienne dans TOUS les clips (épée à l'horizontale au repos) -> main droite
+  tournée de 52,5° (repère de la main) : direction de la lame ≤ 0,9° de l'ancien modèle.
+- **Épée** : `fantassin.json > weapon.model_blade = true` garde l'épée v22 (avant : remplacée par `wpn_epee_fantassin.glb`), émission au repos
+  `model_glow_rest` 3 ; pulsations, aura et rallonge d'énergie inchangées. Menu et fiche (`main_menu.gd`, `hero_stage.gd`) idem. `false` = retour
+  à l'épée d'énergie. `data_version` 78.
+- **Budget** : 39 609 tris (ancien 117 200), 15 surfaces (ancien 17), 14 matières ; VRAM des textures ≈ 115 Mo (ancien ≈ 64 Mo, +51 Mo sur
+  4 096 Mo provisoires d'ADR-0012) ; 70 os, 6 maillages skinnés (ancien 1). Taille : sommet du crâne 1,754 m (ancien 1,758), collision inchangée.
+- **Vu en jeu** (rendu opengl3 logiciel du cloud) : repos, course, dash, attaques 1 et 3, ultime, estoc plongeant, combos, sélection du héros, hub.
+  **À regarder sur PC** : dos très turquoise (cape turquoise + liseré Toon + émission des fissures à 6) ; poignet droit plié de 52° dans certaines
+  poses ; doigts gauches figés ouverts ; ombres / rendu Forward+ non vus (le cloud n'a que le rendu de compatibilité).
