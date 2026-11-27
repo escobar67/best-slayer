@@ -77,4 +77,14 @@ func _run() -> void:
 	for i in 4:
 		await process_frame
 	await _shot("4-cadrage-planche")
+	# Contre-jour : face au soleil, le dôme entre la caméra et le soleil (rayons dans le brouillard et le ciel)
+	var sun := current_scene.get_node_or_null("Sun") as DirectionalLight3D
+	if sun != null:
+		var to_sun := sun.global_basis.z.normalized()   # la lumière va vers -Z : le soleil est vers +Z
+		var dome_c := Vector3(0, 12, -64)
+		shot_cam.global_position = dome_c - Vector3(to_sun.x, 0, to_sun.z).normalized() * 75.0 + Vector3(0, 3.0, 0)
+		shot_cam.look_at(shot_cam.global_position + to_sun * 100.0 - Vector3(0, 25.0, 0), Vector3.UP)
+		for i in 4:
+			await process_frame
+		await _shot("5-contre-jour")
 	quit()

@@ -29,10 +29,21 @@ void fragment() {
 	col *= 0.85 + 0.25 * rd_noise(p * 6.0);
 	float tex_r = 0.97;
 	if (use_tex) {
-		vec3 t = texture(tex_albedo, wpos.xz / tile).rgb;
+		// casse la répétition : deux échelles tournées l'une par rapport à l'autre, fondues par un bruit large
+		vec2 uv1 = wpos.xz / tile;
+		vec2 uv2 = mat2(vec2(0.8, -0.6), vec2(0.6, 0.8)) * wpos.xz / (tile * 2.7) + vec2(0.37, 0.11);
+		float bl = smoothstep(0.35, 0.65, rd_fbm(p * 0.05 + vec3(4.0)));
+		vec3 t = mix(texture(tex_albedo, uv1).rgb, texture(tex_albedo, uv2).rgb, bl);
+		// les taches de neige de la texture se répètent : on ne garde que la neige large du shader
+		float tl = dot(t, vec3(0.333));
+		t = mix(t, t * vec3(0.55, 0.52, 0.42) / max(tl, 0.05) * 0.42, smoothstep(0.55, 0.75, tl));
 		col = mix(t, t * col / vec3(0.35, 0.33, 0.24), 0.35);
-		tex_r = texture(tex_rough, wpos.xz / tile).r;
-		NORMAL_MAP = texture(tex_normal, wpos.xz / tile).rgb;
+		tex_r = mix(texture(tex_rough, uv1).r, texture(tex_rough, uv2).r, bl);
+		NORMAL_MAP = mix(texture(tex_normal, uv1).rgb, texture(tex_normal, uv2).rgb, bl);
+		// au loin, la texture laisse place à la couleur large du shader (plus de motif répété à l'horizon)
+		float far = smoothstep(35.0, 90.0, length(VERTEX));
+		col = mix(col, mix(grass, moss, smoothstep(0.35, 0.65, rd_fbm(p * 0.25))) * (0.85 + 0.25 * rd_noise(p * 0.6)), far);
+		NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), far);
 		NORMAL_MAP_DEPTH = normal_depth;
 	}
 	float s = smoothstep(1.0 - snow_amount, 1.06 - snow_amount, rd_fbm(p * 0.18 + vec3(2.0)));
