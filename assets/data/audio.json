@@ -720,6 +720,14 @@
 				"hero_hover_3.wav"
 			]
 		},
+		"hero_arrival": {
+			"volume_db": -6.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"hero_arrival_spaceship.wav"
+			]
+		},
 		"boss_spawn": {
 			"volume_db": -4.0,
 			"bus": "Effets",
