@@ -988,6 +988,8 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1
 	lock_revives_on_phase_change(boss, server)
 	server.run_stats.note_boss_spawn(server.clock())
 	boss_spawned.emit(boss)
+	# Apparition du boss (2026-11-27) : son énergétique à sa position
+	Audio.play("boss_spawn", boss.global_position)
 	_spawn_twin_bosses(scene, twins, hp_mult, dmg_mult, xp_scale)
 
 

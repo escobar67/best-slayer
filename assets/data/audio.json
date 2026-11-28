@@ -728,6 +728,14 @@
 				"hero_arrival_spaceship.wav"
 			]
 		},
+		"boss_spawn": {
+			"volume_db": -4.0,
+			"bus": "Effets",
+			"priority": 1,
+			"files": [
+				"boss_spawn_bionic.wav"
+			]
+		},
 		"skill_hover": {
 			"volume_db": -24.0,
 			"bus": "Interface",

@@ -43,3 +43,9 @@ Montés par `tools/audio/build_select_sfx.py` à partir de prises réelles CC0 (
 | Fichier | Source | Événement | Usage |
 |---|---|---|---|
 | `sfx/hero_arrival_spaceship.wav` | `risers-sweeps/spaceship-rise-pass.wav` (BigSoundBank, CC0, via `github.com/mydevspace2/free-sfx-download`), tronqué à 2,5 s | `hero_arrival` | arrivée d'un héros dans l'arène, jouée au début de la phase `arrival` (`hero_entrance.gd`) |
+
+## Son d'apparition de boss (2026-11-27)
+
+| Fichier | Source | Événement | Usage |
+|---|---|---|---|
+| `sfx/boss_spawn_bionic.wav` | `risers-sweeps/bionic-power-effect.wav` (BigSoundBank, CC0, via `github.com/mydevspace2/free-sfx-download`), tronqué à 2,5 s | `boss_spawn` | apparition d'un boss (`wave_manager.gd`, après `boss_spawned`) |
