@@ -1,6 +1,8 @@
 extends Node
 ## Anime les maquettes articulées sans déplacer le corps de collision.
 
+const PoseBuilder := preload("res://src/gameplay/player/pose_builder.gd")
+const DEMAIN_CAST := "temps/incantation"
 const MOTION := preload("res://assets/animations/roster_quaternius.res")
 const PROFILES := {
 	"breche": {
@@ -39,6 +41,10 @@ var _lock_left := 0.0
 var _priority := 0
 var _hover := {}
 var _hover_clock := 0.0
+var _cast_left := 0.0
+var _cast_duration := 0.0
+var _cast_travelling := false
+var _cast_height := 0.0
 ## Vrai pendant une séquence d'arrivée, de mort ou de relève (`HeroEntrance`) : plus de choix de clip ; lévitation et
 ## remparts continuent d'être placés ici.
 var suspended := false
@@ -87,6 +93,8 @@ func setup(owner: CharacterBody3D, visual: Node3D, owner_kit: RefCounted) -> voi
 	if _playback == null:
 		_playback = prepare_visual(visual)
 	_hover = player.get("hero").get("levitation", {})
+	if kit.id == "demain_9":
+		_install_demain_cast()
 	if _profile.has("land"):
 		player.connect("landed", func() -> void: _action(_profile.land, 0.34, 1))
 	_playback.play(_profile.idle)
@@ -95,7 +103,8 @@ func setup(owner: CharacterBody3D, visual: Node3D, owner_kit: RefCounted) -> voi
 	if kit.id == "breche":
 		player.connect("plunge_landed", func(_hits: int) -> void: _slam_pose())
 	player.connect("skill_used", _on_skill)
-	player.connect("ultimate_windup", func(duration: float) -> void: _action(_profile.charge, duration, 3))
+	if kit.id != "demain_9":
+		player.connect("ultimate_windup", func(duration: float) -> void: _action(_profile.charge, duration, 3))
 	player.connect("ultimate_used", _on_ultimate)
 	player.connect("dashed", func(_direction: Vector3) -> void: _action(_profile.dash, 0.23, 1))
 	player.connect("jumped", func() -> void: _action(_profile.jump, float(_profile.get("jump_time", 0.35)), 1))
@@ -195,8 +204,19 @@ func _on_special(kind: String) -> void:
 				_priority = 0
 				_action("kick_drop", 0.20, 2)
 				_playback.seek(_playback.current_animation_length * 0.38)
+			"demain_ultimate_windup":
+				_cast_duration = float(kit.ultimate_data["windup"])
+				if bool(player.get("replica")) and not bool(player.get("predicted")):
+					Audio.play(player._attack_sfx("ult_windup", "ultimate"), player.global_position)
+				else:
+					_cast_duration = float(player.get("_ult_windup_left"))
+				_cast_left = _cast_duration
+				_cast_travelling = false
+				_action(DEMAIN_CAST if _playback.has_animation(DEMAIN_CAST) else _profile.charge, _cast_duration, 3)
+			"demain_ultimate_land":
+				_cast_travelling = false
 			"echo_step":
-				_action("kick_mma", 0.14, 3)
+				_action("kick_mma", float(kit.ultimate_data["step_interval"]), 3)
 				_playback.seek(0.20)
 		return
 	if kind == "ram_impact":
@@ -226,7 +246,13 @@ func _on_skill() -> void:
 
 
 func _on_ultimate() -> void:
-	_action(_profile.ultimate, 0.72 if kit.id != "demain_9" else 0.48, 3)
+	if kit.id == "demain_9":
+		_cast_left = 0.0
+		_cast_travelling = true
+		if bool(player.get("replica")) and not bool(player.get("predicted")):
+			Audio.play(player._attack_sfx("ult_release", "demain_echo"), player.global_position)
+	else:
+		_action(_profile.ultimate, 0.72, 3)
 	_attack = 1.0
 
 
@@ -266,6 +292,8 @@ func _process(delta: float) -> void:
 		_playback.speed_scale = clampf(speed / float(_profile.stride), 0.55, 1.65) if moving else 1.0
 		if _playback.assigned_animation != clip or not _playback.is_playing():
 			_playback.play(clip, BLEND)
+	if kit.id == "demain_9":
+		_update_demain_hover(delta)
 	if not _hover.is_empty():
 		# Lévitation : le modèle reste au-dessus du sol avec un léger balancement ; il se pose à la mort.
 		_hover_clock += delta
@@ -290,3 +318,62 @@ func _process(delta: float) -> void:
 			wall.position = wall.position.lerp(wall.get_parent_node_3d().to_local(destination), 1.0 - exp(-16.0 * delta))
 			wall.rotation.y = side * lerpf(0.55, 0.38 if guard else 0.08, _wall_spread)
 			wall.rotation.z = side * 1.35 * _wall_drop
+
+
+## Trois poses du squelette : bras près du torse, ouverts, puis au-dessus des épaules.
+func _install_demain_cast() -> void:
+	var rig := _visual.get_node_or_null("Rig")
+	var skeletons := rig.find_children("*", "Skeleton3D", true, false) if rig else []
+	if skeletons.is_empty():
+		return
+	var skeleton := skeletons[0] as Skeleton3D
+	for bone in ["LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand"]:
+		if skeleton.find_bone(bone) < 0:
+			return
+	var pose := PoseBuilder.new(skeleton, rig)
+	var rest := pose.get_locals()
+	var right := (pose.bone_position("RightArm") - pose.bone_position("LeftArm")).normalized()
+	var front := Vector3.UP.cross(right)
+	var root := _playback.get_node(_playback.root_node)
+	var path := str(root.get_path_to(skeleton))
+	var clip: Animation
+	for key in [0.0, 0.55, 1.0]:
+		pose.set_locals(rest)
+		for side in ["Left", "Right"]:
+			var out := right if side == "Right" else -right
+			var upper := (out * lerpf(0.22, 0.76, key) + Vector3.UP * lerpf(-0.96, 0.62, key) + front * 0.16).normalized()
+			var lower := (out * 0.19 + Vector3.UP * lerpf(-0.9, 0.91, key) + front * lerpf(0.34, 0.30, key)).normalized()
+			pose.aim(side + "Arm", side + "ForeArm", upper)
+			pose.aim(side + "ForeArm", side + "Hand", lower)
+		if clip == null:
+			clip = pose.to_animation(path, 1.0, "Hips")
+		else:
+			var sample := pose.to_animation(path, 1.0, "Hips")
+			for i in clip.get_track_count():
+				if clip.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+					clip.rotation_track_insert_key(i, key, sample.track_get_key_value(i, 0))
+	var library := AnimationLibrary.new()
+	library.add_animation("incantation", clip)
+	_playback.add_animation_library("temps", library)
+
+
+func _update_demain_hover(delta: float) -> void:
+	_cast_left = maxf(0.0, _cast_left - delta)
+	var local_sim := not bool(player.get("replica")) or bool(player.get("predicted"))
+	if local_sim and float(player.get("_ult_windup_left")) < 0.0:
+		_cast_left = 0.0
+	if local_sim:
+		_cast_travelling = kit.ultimate_travelling()
+	var height := 0.0
+	if bool(player.get("_dead")):
+		_cast_left = 0.0
+		_cast_travelling = false
+	if not suspended:
+		if _cast_left > 0.0:
+			height = float(kit.ultimate_data["hover_height"]) * smoothstep(0.0, 0.78,
+				1.0 - _cast_left / maxf(_cast_duration, 0.01))
+		elif _cast_travelling:
+			height = float(kit.ultimate_data["hover_height"])
+	_cast_height = move_toward(_cast_height, height, float(kit.ultimate_data["hover_height"])
+		* delta / float(kit.ultimate_data["landing_time"]))
+	_visual.position.y = _cast_height

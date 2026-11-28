@@ -1,6 +1,7 @@
 extends GdUnitTestSuite
 
 const Combat := preload("res://src/gameplay/combat/combat.gd")
+const Dummy := preload("res://src/levels/hub/training_dummy.gd")
 const Hub := preload("res://src/levels/hub/hub.tscn")
 const Menu := preload("res://src/ui/main_menu.tscn")
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
@@ -312,7 +313,7 @@ func test_breche_workshop_pulse_validates_a_charged_throw_without_health_loss() 
 	assert_bool(hub._completed_combos.has("remparts_charges")).is_true()
 
 
-func test_demain_return_consumes_mark_and_ultimate_replays_three_appuis() -> void:
+func test_demain_return_consumes_mark_and_ultimate_strikes_targets_then_returns() -> void:
 	var scene := await _practice("demain_9", 2.5)
 	var hero = scene[0]
 	var dummy = scene[1]
@@ -329,12 +330,38 @@ func test_demain_return_consumes_mark_and_ultimate_replays_three_appuis() -> voi
 	assert_int(dummy._last).is_equal(35)
 	assert_bool(kit._marks.is_empty()).is_true()
 	assert_float(hero.get_dash_cooldown_ratio()).is_equal_approx(0.73, 0.01)
+	var second := Dummy.new() as Node3D
+	hero.get_parent().add_child(second)
+	second.global_position = at + Vector3.RIGHT * 4.0
+	var far := Dummy.new() as Node3D
+	hero.get_parent().add_child(far)
+	far.global_position = at + Vector3.LEFT * 12.0
+	await get_tree().physics_frame
+	var playback := hero.get_node("Body/Model/Rig/RosterMotion") as AnimationPlayer
+	var skeleton := hero.get_node("Body/Model/Rig").find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	hero._begin_ultimate(-1, true)
+	assert_str(str(playback.assigned_animation)).is_equal("temps/incantation")
+	var arm := skeleton.find_bone("RightArm")
+	playback.advance(0.12)
+	playback.seek(0.1, true)
+	var folded := skeleton.get_bone_pose_rotation(arm)
+	playback.seek(0.9, true)
+	assert_float(folded.angle_to(skeleton.get_bone_pose_rotation(arm))).is_greater(0.7)
+	assert_float(at.distance_to(hero.global_position)).is_less(0.1)
+	hero._ult_windup_ticks = -1
 	hero._release_ultimate()
-	assert_int(kit._steps.size()).is_equal(3)
-	for i in 3:
-		kit.tick(0.11)
-	assert_int(kit._echoes.size()).is_equal(3)
-	for i in 3:
+	assert_int(kit._ultimate_targets.size()).is_equal(2)
+	kit.tick(0.2)
+	assert_float(hero.global_position.distance_to(dummy.global_position)).is_less(1.65)
+	kit.tick(0.2)
+	assert_float(hero.global_position.distance_to(second.global_position)).is_less(1.65)
+	assert_int(second._events.size()).is_equal(1)
+	assert_int(far._events.size()).is_equal(0)
+	kit.tick(0.2)
+	assert_float(at.distance_to(hero.global_position)).is_less(0.1)
+	assert_bool(kit.ultimate_travelling()).is_false()
+	assert_int(kit._echoes.size()).is_equal(2)
+	for i in 2:
 		kit.tick(0.4)
 	assert_bool(kit._echoes.is_empty()).is_true()
 
