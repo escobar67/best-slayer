@@ -121,6 +121,9 @@ func play(phase: String) -> bool:
 		anim_player.speed_scale = 0.0
 	set_process(true)
 	_apply()
+	# Son d'arrivée (2026-11-27) : vaisseau qui descend, joué à la position du héros, uniquement pour l'arrivée
+	if phase == "arrival":
+		Audio.play("hero_arrival", hero.global_position)
 	sequence_started.emit(phase)
 	return true
 
