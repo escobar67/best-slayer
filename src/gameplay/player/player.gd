@@ -24,6 +24,7 @@ const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const RosterKit := preload("res://src/gameplay/player/roster_kit.gd")
 const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
 const HeroEntrance := preload("res://src/gameplay/player/hero_entrance.gd")
+const CapeVivante := preload("res://src/gameplay/player/cape_vivante.gd")
 const UltimateGauge := preload("res://src/gameplay/player/ultimate_gauge.gd")
 const HeroKit := preload("res://src/gameplay/player/hero_kit.gd")
 const HeroMoves := preload("res://src/gameplay/player/hero_moves.gd")
@@ -345,6 +346,8 @@ func _ready() -> void:
 		animator.name = "HeroAnimator"
 		add_child(animator)
 		animator.setup(self, model)
+		# Cape vivante (2026-11-27, présentation seule) : chaînes à ressort du GLB v27, `fantassin.json > cape`
+		CapeVivante.install(model, hero.get("cape", {}))
 	_entrance = HeroEntrance.new()
 	_entrance.name = "HeroEntrance"
 	add_child(_entrance)

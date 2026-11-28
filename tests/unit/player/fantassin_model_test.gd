@@ -24,9 +24,9 @@ func test_nodes_read_by_the_game_are_where_the_scripts_look() -> void:
 	assert_object(_model.find_child("AnimationPlayer", true, false)).is_not_null()
 
 
-func test_skeleton_has_the_70_bones_of_the_v22_rig() -> void:
+func test_skeleton_has_the_70_bones_of_the_v22_rig_plus_the_12_cape_bones_of_v27() -> void:
 	var sk := _model.find_child("Skeleton3D", true, false) as Skeleton3D
-	assert_int(sk.get_bone_count()).is_equal(70)
+	assert_int(sk.get_bone_count()).is_equal(82)   # 70 os v22 + 3 chaînes de 4 os de cape (v27, 2026-11-27)
 	for bone in ["mixamorig_Hips", "mixamorig_RightHand", "mixamorig_LeftToeBase", "epauliere", "cape_back_1"]:
 		assert_int(sk.find_bone(bone)).is_greater_equal(0)
 
