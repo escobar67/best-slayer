@@ -577,6 +577,8 @@ func apply_status(tick: int, phase: int, wave: int, total: int, kills: int, stre
 		server.set("break_bonus_ticks", clampi(bonus_s, 0, 86400) * 60)
 	if is_instance_valid(wave_manager) and "mirror_break" in wave_manager:
 		wave_manager.set("mirror_break", [clampi(break_s, -1, 3600), waiting & 0x1E])
+		if "_boss_is_final" in wave_manager:
+			wave_manager.set("_boss_is_final", (waiting & EventBatch.STATUS_FINAL_BOSS) != 0)
 	if server.get("streak") != null and int(server.get("streak")) != streak:
 		server.set("streak", streak)
 		server.emit_signal("streak_changed", streak, MatchMath.streak_damage_bonus(streak))
@@ -588,6 +590,8 @@ func apply_status(tick: int, phase: int, wave: int, total: int, kills: int, stre
 		server.emit_signal("kills_changed", kills)
 	if is_instance_valid(wave_manager) and int(wave_manager.get("current_wave")) != wave and wave > 0:
 		wave_manager.set("current_wave", wave)
+		if wave == 1:
+			Audio.play("stage_start")
 		wave_manager.emit_signal("wave_started", wave, total)
 
 
