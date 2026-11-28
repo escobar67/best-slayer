@@ -1881,6 +1881,8 @@ func apply_replica_state(hp: float, hp_max: float, dead: bool) -> void:
 		health_changed.emit(health, max_health)
 	if dead != _dead:
 		_dead = dead
+		if not dead and hp < hp_max:
+			Audio.play("coop_revive", global_position)
 		# Même mort et même relève que chez l'hôte, sans signal (2026-11-25 : plus de corps aplati)
 		if _entrance != null:
 			if dead:

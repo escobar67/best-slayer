@@ -10,7 +10,16 @@
 		"Voix": 0.0,
 		"Interface": -3.0
 	},
+	"portal_hum_db": -16.0,
 	"events": {
+		"rift_close": {"files": ["qvantor_portal_close.wav"], "bus": "Effets", "volume_db": -8.0, "priority": 2},
+		"menu_mode_pick": {"local_only": true, "bus": "Interface", "volume_db": -12.0, "priority": 2},
+		"stage_start": {"local_only": true, "bus": "Effets", "volume_db": -14.0, "priority": 2},
+		"coop_revive": {"local_only": true, "bus": "Effets", "volume_db": -7.0, "priority": 2},
+		"breche_shockwave": {"local_only": true, "bus": "Effets", "volume_db": -9.0, "priority": 2},
+		"breche_skill_layer": {"local_only": true, "bus": "Effets", "volume_db": -16.0, "priority": 3},
+		"severe_fireball": {"local_only": true, "bus": "Effets", "volume_db": -11.0, "priority": 3},
+		"boss_projectile_impact": {"local_only": true, "bus": "Effets", "volume_db": -13.0, "priority": 3},
 		"severe_swing": {
 			"volume_db": -8.0,
 			"bus": "Effets",
@@ -814,7 +823,7 @@
 			"bus": "Effets",
 			"priority": 2,
 			"files": [
-				"severe_couronne_1.wav"
+				"qvantor_portal_open.wav"
 			]
 		},
 		"rift_enter": {
@@ -1434,6 +1443,8 @@
 		"p1_floor_db": -18.0
 	},
 	"music": {
+		"low_health_ratio": 0.2,
+		"low_health_db": -27.0,
 		"weights": [
 			0.5,
 			0.3,

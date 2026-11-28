@@ -12,6 +12,7 @@ const Rng := preload("res://src/core/rng.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const VoiceModel := preload("res://src/core/audio_voice_model.gd")
 const SFX_DIR := "res://assets/audio/sfx/"
+const LOCAL_AUDIO := "res://tools/audio/SFX/.integration/"
 
 var cfg := {}
 ## Décisions de voix (limites, priorités) — modèle pur
@@ -32,6 +33,12 @@ func _ready() -> void:
 	var events: Dictionary = cfg.get("events", {})
 	for id: String in events:
 		var ev: Dictionary = events[id]
+		var local := local_wav("sfx/" + id + ".wav")
+		if local != null:
+			_streams[id] = [local]
+			continue
+		if bool(ev.get("local_only", false)):
+			continue
 		var names: Array = ev.get("files", [ev.get("file", "")])
 		var list: Array = []
 		for file_name: Variant in names:
@@ -40,6 +47,14 @@ func _ready() -> void:
 				list.append(load(path))
 		if not list.is_empty():
 			_streams[id] = list
+
+
+## Les prises sous licence peuvent être essayées dans l'éditeur depuis le dossier local ignoré.
+static func local_wav(relative: String) -> AudioStreamWAV:
+	if not OS.has_feature("editor"):
+		return null
+	var path := ProjectSettings.globalize_path(LOCAL_AUDIO + relative)
+	return AudioStreamWAV.load_from_file(path) if FileAccess.file_exists(path) else null
 
 
 ## Les bus viennent de `res://default_bus_layout.tres` (Général ← Musique, Effets, Voix, Interface ; limiteur sur

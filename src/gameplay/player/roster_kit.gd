@@ -185,6 +185,7 @@ func use_skill(direction: Vector3) -> void:
 				})
 				stored_impact = 0.0
 				Audio.play(player._attack_sfx("skill_throw", "breche_lance"), origin)
+				Audio.play("breche_skill_layer", origin)
 			else:
 				stored_impact = 0.0
 				guard_left = float(skill_data.get("guard_time", 1.35))
@@ -201,6 +202,7 @@ func use_skill(direction: Vector3) -> void:
 			_pulse_in = 0.0
 			_show_seal()
 			Audio.play("severe_braise", player.global_position)
+			Audio.play("severe_fireball", _zone)
 		"demain_9":
 			if return_left > 0.0:
 				_return_to_anchor()
@@ -697,6 +699,7 @@ func ram_burst(config: Dictionary) -> void:
 		"damage": config["damage"], "knockback": config["knockback"], "tag": "dash_attack",
 	}, 0.35)
 	Audio.play(player._attack_sfx("quake", "breche_coup"), player.global_position)
+	Audio.play("breche_shockwave", player.global_position)
 	player.add_shake(0.62)
 
 

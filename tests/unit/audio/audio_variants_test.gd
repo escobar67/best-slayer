@@ -12,7 +12,12 @@ func _events() -> Dictionary:
 func test_every_event_lists_existing_variants() -> void:
 	var missing: Array[String] = []
 	for id: String in _events():
-		var files: Array = (_events()[id] as Dictionary).get("files", [])
+		var event: Dictionary = _events()[id]
+		var files: Array = event.get("files", [])
+		if bool(event.get("local_only", false)):
+			if not files.is_empty():
+				missing.append(id + " : variantes publiées sur un événement local")
+			continue
 		if files.is_empty():
 			missing.append(id + " : aucune variante")
 		for f: Variant in files:

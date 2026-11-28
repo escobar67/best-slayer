@@ -403,6 +403,8 @@ func _apply_event(a: Array) -> void:
 				_add(int(a[1]), poi, "poi")
 				if pk == "rift":
 					poi.add_child(EventMirrorScript.portal_visual())
+					Audio.play("rift_open", poi.global_position)
+					preload("res://src/gameplay/events/rift_director.gd").play_portal_hum(poi)
 				events_mirror.call("attach_poi", poi, pk)
 		EventBatch.E_FX:
 			if is_instance_valid(root):
@@ -536,6 +538,8 @@ func _gone(id: int) -> void:
 	var n: Node = e["node"]
 	if e["kind"] == "enemy" and _dead(n):
 		return   # animation de mort en cours : elle libère le nœud
+	if e["kind"] == "poi" and n.name == &"RiftPortal":
+		Audio.play("rift_close", (n as Node3D).global_position)
 	n.queue_free()
 
 

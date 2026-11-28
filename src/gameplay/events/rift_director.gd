@@ -179,6 +179,7 @@ func _slot_of(hero: Node3D) -> int:
 
 func _remove_portal() -> void:
 	if is_instance_valid(_portal):
+		Audio.play("rift_close", _portal.global_position)
 		_portal.queue_free()
 	_portal = null
 
@@ -198,6 +199,21 @@ func _spawn_portal() -> void:
 	_portal.position = _portal_position()
 	parent.add_child(_portal)
 	_portal.add_child(_portal_visual())
+	play_portal_hum(_portal)
+
+
+static func play_portal_hum(portal_node: Node3D) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var hum := preload("res://assets/audio/sfx/qvantor_portal_hum.wav").duplicate() as AudioStreamWAV
+	hum.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	hum.loop_end = roundi(hum.get_length() * hum.mix_rate)
+	var ambience := AudioStreamPlayer3D.new()
+	ambience.stream = hum
+	ambience.bus = &"Effets"
+	ambience.volume_db = float(GameData.get_domain("audio").get("portal_hum_db", -16.0))
+	portal_node.add_child(ambience)
+	ambience.play()
 
 
 ## Voile vertical qui tourne (shader du portail du hub, teinté violet), face à la caméra la plupart du temps.
