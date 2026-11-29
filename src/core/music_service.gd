@@ -23,9 +23,7 @@ var enabled := true
 var _manual := false
 
 
-## Musique temporaire locale : ce fichier ignoré sert de piste de test en boucle,
-## hors des parties qui ont un thème dédié dans audio.json.
-const LOCAL_OVERRIDE := "res://assets/audio/music/_local/override.mp3"
+## Piste externe des builds de test, activée par `music.test_track_file`.
 var _override: AudioStreamPlayer
 var _low_health: AudioStreamPlayer
 var _low_health_checked := false
@@ -48,11 +46,8 @@ func _ready() -> void:
 		_override.play()
 
 
-## Morceau qui remplace la musique adaptative : celui du dossier local (éditeur), sinon la musique de test posée à côté
-## de l'exécutable (build pour amis, `test_track_path`), sinon null.
+## Piste de test posée à côté de l'exécutable et activée dans `audio.json`.
 func _override_stream() -> AudioStreamMP3:
-	if ResourceLoader.exists(LOCAL_OVERRIDE):
-		return load(LOCAL_OVERRIDE) as AudioStreamMP3
 	var music: Dictionary = GameData.get_domain("audio").get("music", {})
 	var file := test_track_path(OS.get_executable_path(), str(music.get("test_track_file", "")))
 	if file != "" and FileAccess.file_exists(file):
