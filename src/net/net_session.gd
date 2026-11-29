@@ -1599,6 +1599,24 @@ func attach_match(server: Node) -> void:
 	match_running.emit()
 
 
+## L'invité ne joue pas la cinématique de l'hôte. Son signal local attend que
+## l'écran de chargement libère l'arène, sans retenir la simulation réseau.
+func _queue_guest_arrival(hero: Node3D) -> void:
+	if not is_instance_valid(hero):
+		return
+	var screen: Node = LoadingScreen.current
+	if is_instance_valid(screen):
+		screen.tree_exited.connect(_play_guest_arrival.bind(hero), CONNECT_ONE_SHOT)
+	else:
+		_play_guest_arrival(hero)
+
+
+func _play_guest_arrival(hero: Node3D) -> void:
+	if role == "guest" and state == State.RUNNING and not (_reconnecting or _awaiting_resume) \
+			and is_instance_valid(hero) and hero == _local_hero and hero.is_inside_tree():
+		Audio.play("hero_arrival", hero.global_position)
+
+
 ## Invité : appelé par le directeur de vagues en mode réplique, l'arène et les héros prêts. Répond « prêt » à l'hôte.
 func attach_arena(_arena: Node, heroes: Array, local_hero: Node3D) -> void:
 	if role != "guest" or state != State.LOADING:
@@ -2009,6 +2027,8 @@ func _rpc_go(info: Dictionary) -> void:
 		_rpc_snapshot_now(_pending_snapshot)
 		_pending_snapshot = PackedByteArray()
 	_start_running_tools()
+	if info.get("resume", false) != true and not _cold_rejoin and slots.has(my_slot):
+		_queue_guest_arrival(_local_hero)
 	match_running.emit()
 
 
