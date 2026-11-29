@@ -73,7 +73,6 @@ func _ready() -> void:
 	catcher.name = "EscapeCatcher"
 	catcher.on_cancel = _on_cancel
 	add_child(catcher)
-	Music.set_target("arena", [0.8, 0.0, 0.0])
 
 
 ## Parvis des Astres (refonte du 2026-11-15, référence `design/art/PNG/hub_concept.png`) : décor de nuit construit

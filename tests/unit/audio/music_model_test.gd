@@ -87,7 +87,8 @@ func test_configuration_comes_from_audio_json() -> void:
 	assert_float(float(M.setting("layer_fade_s"))).is_equal(1.5)
 
 
-func test_all_shipped_themes_have_their_three_layers() -> void:
-	for theme in M.all_themes():
-		var res := M.resolve_files(theme, func(p: String) -> bool: return FileAccess.file_exists(p))
-		assert_str(res["mode"]).override_failure_message(theme).is_equal("layers")
+func test_shipped_hub_music_replaces_the_old_arena_fallback() -> void:
+	var exists := func(p: String) -> bool: return FileAccess.file_exists(p)
+	var hub := M.resolve_files(M.HUB_THEME, exists)
+	assert_array(hub["files"]).is_equal([M.MUSIC_DIR + "hub.ogg"])
+	assert_str(M.resolve_files(M.ARENA_THEME, exists)["mode"]).is_equal("none")
