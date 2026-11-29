@@ -689,7 +689,8 @@ func _step(delta: float) -> void:
 		_ult_windup_ticks -= 1
 		if _ult_windup_ticks < 0:
 			_release_ultimate()
-	_moves.tick_input(frame)
+	if not _demain_casting():
+		_moves.tick_input(frame)
 	_moves.tick_echoes()
 	var ram_input: bool = (hero_id == "breche" and not is_dashing and frame.has(InputFrame.DASH)
 		and _dash_cd_ticks <= 0 and _stagger_ticks <= 0 and not _breche_locked()
@@ -820,7 +821,7 @@ func _process_movement(delta: float, input_dir: Vector3, jump_pressed := false) 
 			velocity.y -= gravity * gravity_multiplier * stat("gravity_mult") * delta
 
 	var speed := move_speed * stat("move_speed_mult") * (attack_move_factor if is_attacking else 1.0) * float(_moves.move_factor())
-	if _plunge_recover > 0 or _strike_recover > 0 or _breche_locked() or _severe_casting():
+	if _plunge_recover > 0 or _strike_recover > 0 or _breche_locked() or _severe_casting() or _demain_casting():
 		speed = 0.0
 	var target := input_dir * speed
 	var accel := acceleration if is_on_floor() else acceleration * air_control
@@ -944,7 +945,11 @@ func _severe_casting() -> bool:
 
 
 func _runner_locked() -> bool:
-	return hero_id == "demain_9" and _strike_recover > 0 and not _dash_strike_connected
+	return hero_id == "demain_9" and (_demain_casting() or (_strike_recover > 0 and not _dash_strike_connected))
+
+
+func _demain_casting() -> bool:
+	return hero_id == "demain_9" and (_ult_windup_ticks >= 0 or (_roster_kit != null and _roster_kit.ultimate_travelling()))
 
 
 func _end_dash() -> void:
@@ -957,7 +962,7 @@ func _end_dash() -> void:
 # --- Attaque ------------------------------------------------------------------
 
 func _request_attack() -> void:
-	if _dead or _stagger_ticks > 0 or _plunging or _plunge_recover > 0 or _breche_locked() or _severe_casting():
+	if _dead or _stagger_ticks > 0 or _plunging or _plunge_recover > 0 or _breche_locked() or _severe_casting() or _demain_casting():
 		return
 	if _moves.charging or _moves.diving:
 		return
@@ -1544,7 +1549,7 @@ func _kit_state(extra: Dictionary) -> Dictionary:
 func _use_skill() -> void:
 	var recast: bool = _roster_kit.has_recast() if _roster_kit else _has_boomerang_out()
 	if HeroKit.skill_refusal(_kit_state({"cooldown_left": _skill_cooldown_left, "recast": recast,
-			"locked": _breche_locked() or _severe_casting() or (hero_id == "breche" and is_dashing)})) != HeroKit.OK:
+			"locked": _breche_locked() or _severe_casting() or _demain_casting() or (hero_id == "breche" and is_dashing)})) != HeroKit.OK:
 		return
 	_moves.cancel()   # la compétence part : charge et piqué s'arrêtent
 	if _roster_kit:
@@ -2075,7 +2080,11 @@ func _resync_discrete(ack: Dictionary) -> void:
 		_begin_ultimate(maxi(host_ult - (_sim_tick - t), 0), false)
 		prediction.call("mark_ult", t)
 	elif host_ult < 0 and int(then[4]) >= 0 and _ult_windup_ticks >= 0:
-		_ult_windup_ticks = -1   # refusé chez l'hôte : la préparation s'arrête ici aussi (effets : ceux de l'hôte)
+		_ult_windup_ticks = -1   # refusé chez l'hôte : la préparation s'arrête ici aussi
+		_cast_cam.cancel()
+		spring_arm.spring_length = _camera_distance + camera_extra_distance
+		if _screen_punch != null:
+			_screen_punch.call("stop")
 		prediction.call("mark_ult", t)
 
 
@@ -2103,7 +2112,7 @@ func predicted_contact(from: Vector3, to: Vector3, radius: float) -> bool:
 ## Sévère ou de Brèche) : envoyé dans l'accusé (hôte) et noté dans l'historique (invité), E19.
 func net_lock_ticks() -> int:
 	var lock := maxi(_strike_recover, _plunge_recover)
-	if _ult_windup_ticks >= 0 and hero_id in ["severe", "breche"]:
+	if _ult_windup_ticks >= 0 and hero_id in ["severe", "breche", "demain_9"]:
 		lock = maxi(lock, _ult_windup_ticks + 1)
 	return lock
 
@@ -2891,14 +2900,14 @@ func _on_combat_interrupted(_target: Object, source: Object) -> void:
 
 func _use_ultimate() -> void:
 	if HeroKit.ultimate_refusal(_kit_state({"gauge_full": _ult.is_full(), "casting": _ult_windup_left >= 0.0,
-			"locked": _breche_locked() or (hero_id in ["breche", "severe"] and (is_dashing or _plunging or _strike_ticks_left > 0))})) != HeroKit.OK:
+			"locked": _breche_locked() or _demain_casting() or (hero_id in ["breche", "severe", "demain_9"] and (is_dashing or _plunging or _strike_ticks_left > 0))})) != HeroKit.OK:
 		return
 	_begin_ultimate(-1, true)
 
 
 ## Départ de l'ultime (préparation, visuels, arrêt ou bond). `windup_ticks` < 0 : la préparation des données du héros ;
 ## sinon celle qui reste (héros prédit qui apprend par l'accusé que l'hôte a lancé l'ultime, E19). `hop` : le bond du
-## Fantassin et de Demain-9 (sans lui pour un départ tardif : le rejeu de l'accusé a déjà donné la vitesse de l'hôte).
+## Fantassin (sans lui pour un départ tardif : le rejeu de l'accusé a déjà donné la vitesse de l'hôte).
 func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 	var u: Dictionary = hero.get("ultimate", {})
 	_moves.cancel()   # l'ultime part : charge et piqué s'arrêtent
@@ -2919,6 +2928,10 @@ func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		_squash(Vector3(1.12, 0.84, 1.12))
+	elif hero_id == "demain_9":
+		velocity.x = 0.0
+		velocity.z = 0.0
+		special_attack.emit("demain_ultimate_windup")
 	else:
 		if hop:
 			velocity.y = 5.0
@@ -2963,6 +2976,8 @@ func _release_ultimate() -> void:
 			Fx.nova(get_parent(), global_position, 4.5, Roster.COLORS[hero_id], 8)
 		add_shake(0.6)
 		ultimate_used.emit()
+		if hero_id == "demain_9" and not _roster_kit.ultimate_travelling():
+			special_attack.emit("demain_ultimate_land")
 		if hub_mode:
 			add_ult_charge(ult_max())
 		return

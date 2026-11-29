@@ -37,7 +37,9 @@ var _pulse_in := 0.0
 var _marks: Dictionary = {}
 var _clock := 0.0
 var _mark_sweep_in := 1.0
-var _steps: Array[Vector3] = []
+var _ultimate_targets: Array[WeakRef] = []
+var _ultimate_origin := Vector3.ZERO
+var _ultimate_return := false
 var _step_in := 0.0
 var _echoes: Array[Vector3] = []
 var _echo_left := 0.0
@@ -260,16 +262,8 @@ func tick(delta: float) -> void:
 			_launch_embers()
 			if _zone_left == 0:
 				_clear_seal()
-	if not _steps.is_empty():
-		_step_in -= delta
-		if _step_in <= 0.0:
-			_step_in = float(ultimate_data.get("step_interval", 0.095))
-			var stride: Vector3 = _steps.pop_front()
-			player.face_direction(stride)
-			_step(stride)
-			player.special_attack.emit("echo_step")
-			_echoes.append(player.global_position)
-			_area(player.global_position, float(ultimate_data.get("radius", 1.65)), _echo_damage, "appui")
+	if ultimate_travelling():
+		_tick_ultimate_travel(delta)
 	elif not _echoes.is_empty():
 		_echo_left -= delta
 		if _echo_left <= 0.0:
@@ -449,14 +443,74 @@ func ultimate(direction: Vector3) -> void:
 				_crown_echo_in = float(ultimate_data.get("echo_wave_delay", 0.5))
 				_crown_echo_dir = direction
 		"demain_9":
-			_steps.clear()
+			_ultimate_origin = player.global_position
+			_ultimate_targets.clear()
+			for enemy in _demain_targets(reach):
+				_ultimate_targets.append(weakref(enemy))
+			_ultimate_return = not _ultimate_targets.is_empty()
 			_echoes.clear()
-			for i in 3:
-				_steps.append(direction.rotated(Vector3.UP, float(i) * TAU / 3.0) * reach)
 			_echo_damage = damage
 			_echo_left = float(ultimate_data.get("echo_delay", 0.35))
 			_step_in = 0.0
-			Audio.play(player._attack_sfx("ult_release", "demain_echo"), player.global_position)
+			Audio.play(player._attack_sfx("ult_release", "demain_echo"), _ultimate_origin)
+
+
+func ultimate_travelling() -> bool:
+	return _ultimate_return
+
+
+## Cibles distinctes les plus proches du point d'incantation. Les répliques sans collision
+## restent utilisables pour la présentation côté invité. Combat garde l'autorité sur les dégâts.
+func _demain_targets(reach: float) -> Array[Node3D]:
+	var targets: Array[Node3D] = []
+	var candidates := player.get_tree().get_nodes_in_group("enemy")
+	if bool(player.get("hub_mode")):
+		candidates.append_array(player.get_tree().get_nodes_in_group("training_dummy"))
+	for enemy: Node in candidates:
+		if not targets.has(enemy) and enemy is Node3D and _demain_target_alive(enemy) and _ultimate_origin.distance_squared_to(enemy.global_position) <= reach * reach:
+			targets.append(enemy)
+	targets.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+		var a_dist := _ultimate_origin.distance_squared_to(a.global_position)
+		var b_dist := _ultimate_origin.distance_squared_to(b.global_position)
+		return str(a.name) < str(b.name) if a_dist == b_dist else a_dist < b_dist)
+	targets.resize(mini(targets.size(), int(ultimate_data["max_targets"])))
+	return targets
+
+
+func _demain_target_alive(enemy: Node3D) -> bool:
+	return is_instance_valid(enemy) and not enemy.is_queued_for_deletion() and enemy.get("is_dead") != true
+
+
+func _tick_ultimate_travel(delta: float) -> void:
+	_step_in -= delta
+	if _step_in > 0.0:
+		return
+	_step_in = float(ultimate_data["step_interval"])
+	while not _ultimate_targets.is_empty():
+		var reference: WeakRef = _ultimate_targets.pop_front()
+		var enemy := reference.get_ref() as Node3D
+		if not _demain_target_alive(enemy):
+			continue
+		var at := enemy.global_position
+		var advance := at - player.global_position
+		advance.y = 0.0
+		var spacing := minf(float(ultimate_data["strike_spacing"]), advance.length())
+		player.face_direction(advance)
+		_step(advance - advance.normalized() * spacing)
+		var radius := float(ultimate_data["radius"])
+		if player.global_position.distance_squared_to(at) <= radius * radius:
+			player.special_attack.emit("echo_step")
+			_hit(enemy, _echo_damage, player.global_position, "appui")
+			_echoes.append(at)
+		return
+	var offset := _ultimate_origin - player.global_position
+	offset.y = 0.0
+	_step(offset)
+	# Le trajet direct peut rencontrer un obstacle que les sauts d'aller avaient contourné.
+	# Le point d'incantation était occupé par le héros lui-même avant le premier saut.
+	player.global_position = _ultimate_origin
+	_ultimate_return = false
+	player.special_attack.emit("demain_ultimate_land")
 
 
 ## Réserve de soin de Temps volé : capacité de base, +`reserve_bonus_per_level` par niveau de « Temps rendu » au-delà
@@ -589,7 +643,8 @@ func reset() -> void:
 	return_left = 0.0
 	_zone_left = 0
 	_echoes.clear()
-	_steps.clear()
+	_ultimate_targets.clear()
+	_ultimate_return = false
 	for volley in _volleys:
 		for path: Dictionary in volley.paths:
 			path.wall.queue_free()
