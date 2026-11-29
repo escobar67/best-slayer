@@ -52,3 +52,24 @@ func test_dragging_on_the_hero_turns_it() -> void:
 	release.pressed = false
 	menu.call("_on_stage_input", release)
 	assert_bool(bool(menu.get("_dragging"))).is_false()
+
+
+func test_seed_error_clears_when_editing_or_reentering_settings() -> void:
+	var menu := await _open_menu()
+	menu.call("_enter_settings")
+	var field: LineEdit = menu.get("_seed_edit")
+	var error: Label = menu.get("_seed_error")
+	field.text = "BS-000"
+	menu.call("_play", "tranche")
+	assert_bool(error.visible).is_true()
+
+	field.text = "BSoleil"
+	field.text_changed.emit(field.text)
+	assert_bool(error.visible).is_false()
+
+	field.text = "BS-000"
+	menu.call("_play", "tranche")
+	assert_bool(error.visible).is_true()
+	menu.call("_enter_hero")
+	menu.call("_enter_settings")
+	assert_bool(error.visible).is_false()

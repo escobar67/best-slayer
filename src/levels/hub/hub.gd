@@ -569,6 +569,7 @@ func _make_door_panel() -> Control:
 	_seed_error = Label.new()
 	_seed_error.add_theme_color_override("font_color", Color(1, 0.4, 0.35))
 	box.add_child(_seed_error)
+	_seed_edit.text_changed.connect(func(_text: String) -> void: _seed_error.text = "")
 	_button(box, "Retour au hub", _close_panel)
 	return s[0]
 
@@ -664,8 +665,8 @@ class EscapeCatcher extends Node:
 
 func _launch(mode: String) -> void:
 	var parsed := LaunchModel.parse_seed(_seed_edit.text)
+	_seed_error.text = str(parsed["error"])
 	if not bool(parsed["ok"]):
-		_seed_error.text = str(parsed["error"])
 		return
 	if ProfileService.has_suspend():
 		# R12 : une nouvelle partie abandonne la partie suspendue — après confirmation

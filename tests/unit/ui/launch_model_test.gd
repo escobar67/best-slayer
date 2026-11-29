@@ -10,6 +10,18 @@ func test_parse_seed_cases() -> void:
 	assert_bool(free["ok"]).is_true()
 	assert_int(free["seed"]).is_equal(L.parse_seed("ferraille")["seed"])  # même texte, même partie
 	assert_bool(L.parse_seed("BS-XXXX")["ok"]).is_false()
+	assert_bool(L.parse_seed("BS XXXX")["ok"]).is_false()
+	var word := L.parse_seed("BSoleil")
+	assert_bool(word["ok"]).is_true()
+	assert_int(word["seed"]).is_equal("BSoleil".hash())
+	var code := L.seed_code_of({"seed": 4242})
+	assert_int(L.parse_seed(code)["seed"]).is_equal(4242)
+	var compact := code.replace("-", "")
+	assert_int(L.parse_seed(compact)["seed"]).is_equal(4242)
+	var wrong_control := compact.substr(0, 15) + ("0" if compact.substr(15, 1) != "0" else "1")
+	assert_bool(L.parse_seed(wrong_control)["ok"]).is_false()
+	assert_bool(L.parse_seed(compact.substr(0, 10) + "!" + compact.substr(11))["ok"]).is_false()
+	assert_bool(L.parse_seed(wrong_control.substr(0, 8) + " " + wrong_control.substr(8))["ok"]).is_false()
 
 
 func test_records_lines() -> void:

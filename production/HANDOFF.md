@@ -11,6 +11,7 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-30 (Codex, PR #152) : audit du parcours réel des quatre héros en Forward+ (`production/audits/2026-11-30.md`, captures). Le lancement du menu et de la porte du hub accepte les mots libres commençant par « BS », garde les codes partageables valides et refuse les codes incomplets ou compacts mal recopiés (`launch_model.gd`, `main_menu.gd`, `hub.gd`) ; les erreurs du champ s'effacent à la correction ou au retour dans les réglages. Relecture indépendante, essai graphique du menu vers l'arène et suite complète Godot 4.7.2 verte (2 151 / 2 151, code 0). Commits poussés sur `claude/2026-11-29-audit-jeu`, PR #152 ; prochaine étape : erreurs des effets d'arrivée et de combat de Brèche observées au Radôme.
 - 2026-11-29 (Codex, PR #151) : `AGENTS.md` et `.agents/skills/bs-avance/SKILL.md` raccordent « avance » au skill partagé de `.claude/skills/bs-avance/`. Codex détecte le skill et la règle dans son contexte. Fichiers de jeu et tests identiques au `main` validé à 2150/2150. Livraison via la PR #151. Prochaine étape à la prochaine demande « avance ».
 - 2026-11-29 (Codex, PR #149) : l’invité voit l’image rémanente et les éclats de Demain-9 à l’incantation puis au lancement de l’ultime (`demain_fx.gd`, `roster_animator.gd`, `player.gd`). Partie ENet locale vérifiée avec deux cibles touchées, retour au sol et les deux sons joués une fois chez l’invité. Test de régression en arène répliquée et suite locale 2150/2150, correctif livré via la PR #149. Reste à apprécier l’équilibre du mix sur deux postes.
 - 2026-11-29 (Codex, PR #150) : le hub et le tutoriel jouent « Cathedral in the Forest » (`assets/audio/music/hub.ogg`, congusbongus, CC0) via `MusicService`. La couche audible `arena_0.wav` a été retirée et le MP3 de test automatique désactivé. Vérifié de l’accueil au tutoriel, en pause et au retour. Le paquet Windows contient la nouvelle piste. Suite locale 2149/2149, correctif livré via la PR #150. Prochain contrôle lors du retour de Juan David sur le volume.
@@ -1722,6 +1723,7 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-11-30 (audit, Codex)** : corriger les erreurs `add_child()` / `!is_inside_tree()` des effets de Brèche au lancement d'une partie au Radôme et pendant la vague ; vérifier l'arrivée à la caméra du joueur et l'absence d'erreurs moteur. Puis réduire la place du texte de progression au centre du combat (capture Demain-9 dans `production/audits/2026-11-30/`).
 - **2026-11-24 (Claude) — PRIORITÉ de Juan David : attaques AAA de Sévère, Brèche, Demain-9** (mêmes consignes que le
   Fantassin, GDD `feedback-et-juice.md` § Attaques AAA), puis repasse à regard neuf sur les trois.
   **Sévère** : 1re tranche (PR #89) et 2e tranche (PR #91) livrées ; à valider par Juan David en jeu.
