@@ -11,6 +11,7 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-29 (Codex, PR #148) : `net_session.gd` joue le son d’arrivée à la position du héros invité quand l’écran de chargement disparaît. La reprise et le départ avant la fin du chargement restent silencieux. Déclenchement vérifié avec deux instances Godot reliées en ENet local et cas de reprise et d’annulation testés dans Godot. Suite locale 2149/2149. Code poussé dans la PR pour fusion dans `main`. Reste l’écoute du volume sur deux postes.
 - 2026-11-29 (Codex, PR #147) : `replica_world.gd > apply_status` joue le départ de nouvelle vague chez l’invité (et l’accent local de début de stage à la première) ; l’entrée en phase boss joue le signal à la position du premier boss, une seule fois pour des jumeaux ; `net_session.gd` applique l’image de reconnexion sans rejouer ces signaux. Vérifié en arène invitée avec des lots réseau simulés, dont répétition de statut, jumeaux et reconnexion ; suite locale 2149/2149 ; code poussé, reste écoute en coop sur deux postes.
 - 2026-11-29 (Codex, PR #146) : `tools/qa/cape_measure.gd` confirme les contacts de la cape sur les triangles de la peau animée ; la mesure de 1,32 cm provenait du plan prolongé d’un sommet voisin, sans face intersectée ; les contrôles de vraie pénétration passent et le test de course rejoue la phase de rafale 5,5 rad. Capture caméra de jeu dans `production/qa/evidence/cape-collisions-2026-11-29/`, quatre passages des tests de cape et suite complète 2149/2149 (Godot 4.7.2). Code poussé ; prochain contrôle lors d’un nouveau signalement, mesurer la pose concernée.
 - 2026-11-29 (Codex, PR #145) : `audio.json > music > match_theme` sélectionne « Call of Tyr » (BOOM Nordic War Horns) en boucle en partie, boss et vie basse compris, depuis `tools/audio/SFX/.integration/music/nordic_match.wav` (WAV local ignoré) ; sans ce WAV, silence en partie ; `music_service.gd`, `music_model.gd`, `data_version` 85. Lecture contrôlée dans Godot en préparation, vague, pause et boss final, et retour en musique à l’accueil. Suite locale : 2146 cas verts au premier passage ; les 8 cas de cape passent au dernier rejeu, couvrant aussi les deux cas interrompus par le test de pénétration instable déjà documenté. Code poussé, WAV disponible sur le PC ; reste l’écoute de Juan David en partie.
@@ -1634,7 +1635,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-11-29 (Codex) : jouer l’arrivée du héros local de l’invité à la sortie du chargement coop.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
