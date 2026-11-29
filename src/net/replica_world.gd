@@ -403,6 +403,8 @@ func _apply_event(a: Array) -> void:
 				_add(int(a[1]), poi, "poi")
 				if pk == "rift":
 					poi.add_child(EventMirrorScript.portal_visual())
+					Audio.play("rift_open", poi.global_position)
+					preload("res://src/gameplay/events/rift_director.gd").play_portal_hum(poi)
 				events_mirror.call("attach_poi", poi, pk)
 		EventBatch.E_FX:
 			if is_instance_valid(root):
@@ -536,6 +538,8 @@ func _gone(id: int) -> void:
 	var n: Node = e["node"]
 	if e["kind"] == "enemy" and _dead(n):
 		return   # animation de mort en cours : elle libère le nœud
+	if e["kind"] == "poi" and n.name == &"RiftPortal":
+		Audio.play("rift_close", (n as Node3D).global_position)
 	n.queue_free()
 
 
@@ -573,6 +577,8 @@ func apply_status(tick: int, phase: int, wave: int, total: int, kills: int, stre
 		server.set("break_bonus_ticks", clampi(bonus_s, 0, 86400) * 60)
 	if is_instance_valid(wave_manager) and "mirror_break" in wave_manager:
 		wave_manager.set("mirror_break", [clampi(break_s, -1, 3600), waiting & 0x1E])
+		if "_boss_is_final" in wave_manager:
+			wave_manager.set("_boss_is_final", (waiting & EventBatch.STATUS_FINAL_BOSS) != 0)
 	if server.get("streak") != null and int(server.get("streak")) != streak:
 		server.set("streak", streak)
 		server.emit_signal("streak_changed", streak, MatchMath.streak_damage_bonus(streak))
@@ -584,6 +590,8 @@ func apply_status(tick: int, phase: int, wave: int, total: int, kills: int, stre
 		server.emit_signal("kills_changed", kills)
 	if is_instance_valid(wave_manager) and int(wave_manager.get("current_wave")) != wave and wave > 0:
 		wave_manager.set("current_wave", wave)
+		if wave == 1:
+			Audio.play("stage_start")
 		wave_manager.emit_signal("wave_started", wave, total)
 
 

@@ -251,7 +251,9 @@ func _lob(at: Vector3, flight: float) -> void:
 	var tween := glob.create_tween()
 	tween.tween_method(func(k: float) -> void:
 		glob.global_position = from.lerp(at, k) + Vector3(0.0, sin(k * PI) * 6.0, 0.0), 0.0, 1.0, flight)
-	tween.tween_callback(glob.queue_free)
+	tween.tween_callback(func() -> void:
+		Audio.play("boss_projectile_impact", at)
+		glob.queue_free())
 
 
 # --- Jet sous pression --------------------------------------------------------------------------------

@@ -499,9 +499,12 @@ func _watch_changes(tick: int) -> void:
 	var wm := root.get_node_or_null("WaveManager") if is_instance_valid(root) else null
 	var streak: Variant = server.get("streak")
 	var pause: Array = wm.call("break_status") if wm != null and wm.has_method("break_status") else [-1, 0]
+	var flags := int(pause[1])
+	if wm != null and "_boss_is_final" in wm and bool(wm.get("_boss_is_final")):
+		flags |= EventBatch.STATUS_FINAL_BOSS
 	var status := [int(server.get("phase")), int(wm.get("current_wave")) if wm != null else 0,
 		int(wm.call("total_waves")) if wm != null else 0, int(server.get("kills")), int(streak) if streak != null else 0,
-		int(pause[0]), int(pause[1]), int(server.get("break_bonus_ticks")) / 60 if "break_bonus_ticks" in server else 0]
+		int(pause[0]), flags, int(server.get("break_bonus_ticks")) / 60 if "break_bonus_ticks" in server else 0]
 	if status != _status or tick - _last_status_tick >= STATUS_EVERY:
 		_status = status
 		_last_status_tick = tick

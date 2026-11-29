@@ -518,6 +518,8 @@ func _start_next_wave() -> void:
 	_group_timer = 0.0
 	_enter(Phase.WAVE)
 	Audio.play("wave_start")
+	if current_wave == 1:
+		Audio.play("stage_start")
 	wave_started.emit(current_wave, total_waves())
 	if current_special != "":
 		var sp: Dictionary = cfg["specials"][current_special]

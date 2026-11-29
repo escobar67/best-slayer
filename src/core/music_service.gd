@@ -9,6 +9,7 @@ const Model := preload("res://src/core/music_model.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const BUS := "Musique"
 const SILENT_DB := -80.0
+const LOCAL_MENU_THEME := "home"
 
 ## theme -> {"mode": "layers"|"single"|"none", "players": Array[AudioStreamPlayer], "vol": Array[float]}
 var _themes: Dictionary = {}
@@ -26,6 +27,8 @@ var _manual := false
 ## adaptative, en boucle. Pour tester avec un morceau dont on n'a pas les droits, sans jamais le publier.
 const LOCAL_OVERRIDE := "res://assets/audio/music/_local/override.mp3"
 var _override: AudioStreamPlayer
+var _low_health: AudioStreamPlayer
+var _low_health_checked := false
 
 
 func _ready() -> void:
@@ -35,7 +38,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var stream := _override_stream()
-	if stream != null:
+	if stream != null and Audio.local_wav("music/" + LOCAL_MENU_THEME + ".wav") == null:
 		stream.loop = true
 		_override = AudioStreamPlayer.new()
 		_override.stream = stream
@@ -104,6 +107,10 @@ func _process(delta: float) -> void:
 		return   # morceau local en boucle : la musique adaptative reste muette
 	if not _manual:
 		_follow_match(delta)
+	if _current_theme != "local_loading" and _themes.has("local_loading"):
+		for player: AudioStreamPlayer in _themes["local_loading"]["players"]:
+			if player.playing:
+				player.stop()
 	_apply_pause_filter(get_tree().paused)
 	var fade_theme := float(Model.setting("theme_fade_s"))
 	for theme: String in _themes.keys():
@@ -151,7 +158,13 @@ func _apply_volumes(t: Dictionary) -> void:
 func _follow_match(delta: float) -> void:
 	var scene := get_tree().current_scene
 	var server := scene.get_node_or_null("MatchServer") if scene else null
+	if get_tree().root.get_node_or_null("LoadingScreen") != null and _select_local_theme("loading"):
+		_update_low_health(delta, false)
+		return
 	if server == null:
+		_update_low_health(delta, false)
+		if scene != null and scene.has_method("audio_menu_theme") and _select_local_theme(scene.audio_menu_theme()):
+			return
 		var menu := Model.targets("MENU", 0.0)
 		_current_theme = _playable_theme(menu["theme"])
 		_target_layers = menu["layers"]
@@ -173,8 +186,64 @@ func _follow_match(delta: float) -> void:
 	raw_intensity = Model.intensity(get_tree().get_nodes_in_group("enemy").size(), max_alive, hp_ratio, wave)
 	intensity = Model.smooth(intensity, raw_intensity, delta)
 	var t := Model.targets(phase, intensity, boss_id, dead)
+	_update_low_health(delta, not dead and hp_ratio <= float(Model.setting("low_health_ratio"))
+		and phase in ["WAVE", "BOSS"])
+	if phase == "BOSS" and not boss_id.is_empty():
+		if wm != null and bool(wm.get("_boss_is_final")) and _select_local_theme("combat_final"):
+			return
+		if _select_local_theme("combat_" + boss_id):
+			return
 	_current_theme = _playable_theme(t["theme"])
 	_target_layers = t["layers"]
+
+
+func _select_local_theme(theme: String) -> bool:
+	var key := "local_" + theme
+	if not _themes.has(key):
+		var stream := Audio.local_wav("music/" + theme + ".wav")
+		var players: Array = []
+		if stream != null:
+			players.append(_local_player(stream if theme == "loading" else _looped(stream)))
+		_themes[key] = {"mode": "none" if players.is_empty() else "single", "players": players,
+			"vol": [0.0, 0.0, 0.0]}
+	if mode_of(key) == "none":
+		return false
+	if _current_theme != key:
+		_start_if_stopped(key)
+		if theme == "loading":
+			_themes[key]["vol"][0] = 1.0
+			for other: String in _themes:
+				if other != key:
+					for player: AudioStreamPlayer in _themes[other]["players"]:
+						player.stop()
+	_current_theme = key
+	_target_layers = [1.0, 0.0, 0.0]
+	return true
+
+
+func _local_player(stream: AudioStream) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.bus = BUS
+	player.stream = stream
+	player.volume_db = SILENT_DB
+	add_child(player)
+	return player
+
+
+func _update_low_health(delta: float, active: bool) -> void:
+	if active and not _low_health_checked and DisplayServer.get_name() != "headless":
+		_low_health_checked = true
+		var stream := Audio.local_wav("music/low_health.wav")
+		if stream != null:
+			_low_health = _local_player(_looped(stream))
+	if _low_health == null:
+		return
+	var target := float(Model.setting("low_health_db")) + Audio.bus_trim_db(BUS) if active else SILENT_DB
+	if active and not _low_health.playing:
+		_low_health.play()
+	_low_health.volume_db = move_toward(_low_health.volume_db, target, delta * 65.0)
+	if not active and _low_health.volume_db <= SILENT_DB:
+		_low_health.stop()
 
 
 ## Thème réellement jouable : lui-même s'il a des fichiers, sinon l'arène, sinon "" (silence propre).
