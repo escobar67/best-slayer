@@ -22,6 +22,7 @@ const EggScript := preload("res://src/gameplay/bosses/boss_egg.gd")
 const MarkerScript := preload("res://src/gameplay/match/revive_marker.gd")
 const WorldProps := preload("res://src/net/world_props.gd")
 const MatchMath := preload("res://src/gameplay/match/match_math.gd")
+const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
 const FxScript := preload("res://src/core/fx.gd")
 const EventPoiScript := preload("res://src/gameplay/events/event_poi.gd")
 const EventMirrorScript := preload("res://src/net/event_mirror.gd")
@@ -306,12 +307,12 @@ func _place(n: Variant, buf: InterpolationBuffer, t: float, delta: float) -> voi
 # --- Événements -----------------------------------------------------------------------------------
 
 ## Applique le lot d'événements du tick `tick` : coups (`hits`) et événements (`events`).
-func on_events(tick: int, hits: PackedByteArray, events: Array) -> void:
+func on_events(tick: int, hits: PackedByteArray, events: Array, live := true) -> void:
 	for ev: Variant in events:
 		if not EventBatch.valid(ev):
 			counters["bad_events"] = int(counters["bad_events"]) + 1
 			continue
-		_apply_event(ev)
+		_apply_event(ev, live)
 	for h: Dictionary in EventBatch.unpack_hits(hits, bounds):
 		_apply_hit(h)
 	_last_event_tick = maxi(_last_event_tick, tick)
@@ -319,7 +320,7 @@ func on_events(tick: int, hits: PackedByteArray, events: Array) -> void:
 	_compare_hash()
 
 
-func _apply_event(a: Array) -> void:
+func _apply_event(a: Array, live := true) -> void:
 	match int(a[0]):
 		EventBatch.E_ENEMY:
 			_spawn_enemy(int(a[1]), int(a[2]), a[3], float(a[4]), bool(a[5]), str(a[6]), str(a[7]), float(a[8]))
@@ -384,7 +385,7 @@ func _apply_event(a: Array) -> void:
 				b.set("_windup", float(a[4]))
 		EventBatch.E_STATUS:
 			apply_status(int(a[1]), int(a[2]), int(a[3]), int(a[4]), int(a[5]), int(a[6]), int(a[7]), int(a[8]),
-				int(a[9]))
+				int(a[9]), live)
 		EventBatch.E_EVT:
 			if is_instance_valid(events_mirror):
 				events_mirror.call("apply", str(a[1]), a[2])
@@ -569,7 +570,7 @@ func _apply_hit(h: Dictionary) -> void:
 ## `break_s`, `waiting` : pause en cours (WaveManager.break_status de l'hôte), montrée par le HUD de l'invité ;
 ## `bonus_s` : surplus de pause à plusieurs de l'hôte (horloge de rythme, temps de partie affiché).
 func apply_status(tick: int, phase: int, wave: int, total: int, kills: int, streak := 0, break_s := -1,
-		waiting := 0, bonus_s := 0) -> void:
+		waiting := 0, bonus_s := 0, live := true) -> void:
 	if not is_instance_valid(server):
 		return
 	server.set("tick", tick)
@@ -585,14 +586,29 @@ func apply_status(tick: int, phase: int, wave: int, total: int, kills: int, stre
 	if int(server.get("phase")) != phase:
 		server.set("phase", phase)
 		server.emit_signal("phase_changed", phase)
+		if live and phase == MatchServerScript.Phase.BOSS:
+			_play_boss_spawn()
 	if int(server.get("kills")) != kills:
 		server.set("kills", kills)
 		server.emit_signal("kills_changed", kills)
 	if is_instance_valid(wave_manager) and int(wave_manager.get("current_wave")) != wave and wave > 0:
+		var next_wave := wave > int(wave_manager.get("current_wave"))
 		wave_manager.set("current_wave", wave)
-		if wave == 1:
-			Audio.play("stage_start")
+		if live and next_wave and phase == MatchServerScript.Phase.WAVE:
+			Audio.play("wave_start")
+			if wave == 1:
+				Audio.play("stage_start")
 		wave_manager.emit_signal("wave_started", wave, total)
+
+
+## L'hôte annonce les entités avant l'état de la vague. Le premier boss est le principal,
+## ce qui donne un seul son une fois, même quand plusieurs jumeaux arrivent dans le lot.
+func _play_boss_spawn() -> void:
+	for entry: Dictionary in _entities.values():
+		var boss: Variant = entry["node"]
+		if bool(entry["boss"]) and is_instance_valid(boss) and not _dead(boss):
+			Audio.play("boss_spawn", (boss as Node3D).global_position)
+			return
 
 
 ## Fin de partie annoncée par l'hôte : le serveur local prend le résultat et l'écran de fin s'affiche (E16b).
