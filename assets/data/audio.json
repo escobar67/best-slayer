@@ -1443,6 +1443,7 @@
 		"p1_floor_db": -18.0
 	},
 	"music": {
+		"match_theme": "nordic_match",
 		"low_health_ratio": 0.2,
 		"low_health_db": -27.0,
 		"weights": [

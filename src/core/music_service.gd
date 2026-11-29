@@ -23,8 +23,8 @@ var enabled := true
 var _manual := false
 
 
-## Musique temporaire locale : si ce fichier existe (dossier ignoré par Git), il remplace toute la musique
-## adaptative, en boucle. Pour tester avec un morceau dont on n'a pas les droits, sans jamais le publier.
+## Musique temporaire locale : ce fichier ignoré sert de piste de test en boucle,
+## hors des parties qui ont un thème dédié dans audio.json.
 const LOCAL_OVERRIDE := "res://assets/audio/music/_local/override.mp3"
 var _override: AudioStreamPlayer
 var _low_health: AudioStreamPlayer
@@ -103,8 +103,8 @@ func mode_of(theme: String) -> String:
 func _process(delta: float) -> void:
 	if not enabled:
 		return
-	if _override != null:
-		return   # morceau local en boucle : la musique adaptative reste muette
+	if _override != null and str(Model.setting("match_theme")).is_empty():
+		return
 	if not _manual:
 		_follow_match(delta)
 	if _current_theme != "local_loading" and _themes.has("local_loading"):
@@ -158,6 +158,16 @@ func _apply_volumes(t: Dictionary) -> void:
 func _follow_match(delta: float) -> void:
 	var scene := get_tree().current_scene
 	var server := scene.get_node_or_null("MatchServer") if scene else null
+	var match_theme := str(Model.setting("match_theme"))
+	if _override != null:
+		if server == null:
+			if not _override.playing:
+				_override.play()
+			_current_theme = ""
+			_target_layers = [0.0, 0.0, 0.0]
+			return
+		if _override.playing:
+			_override.stop()
 	if get_tree().root.get_node_or_null("LoadingScreen") != null and _select_local_theme("loading"):
 		_update_low_health(delta, false)
 		return
@@ -171,6 +181,13 @@ func _follow_match(delta: float) -> void:
 		return
 	var phase_names: Array = server.get_script().get_script_constant_map()["Phase"].keys()
 	var phase: String = phase_names[int(server.get("phase"))]
+	if not match_theme.is_empty():
+		_update_low_health(delta, false)
+		if phase != "OVER" and _select_local_theme(match_theme):
+			return
+		_current_theme = ""
+		_target_layers = [0.0, 0.0, 0.0]
+		return
 	var boss_id := ""
 	var boss := get_tree().get_first_node_in_group("boss")
 	if boss != null:

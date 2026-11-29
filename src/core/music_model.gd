@@ -29,6 +29,7 @@ const DEFAULTS := {
 	"theme_fade_s": 2.0,             # fondu d'un thème à l'autre (boss)
 	"menu_layers": [0.8, 0.0, 0.0],  # hub / menus : base seule
 	"break_layers": [1.0, 0.25, 0.0],
+	"match_theme": "",
 	"low_health_ratio": 0.2,
 	"low_health_db": -27.0,
 }
