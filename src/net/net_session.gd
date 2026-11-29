@@ -1218,7 +1218,7 @@ func _rpc_resume(info: Dictionary) -> void:
 		return
 	_awaiting_resume = false
 	_world.call("reset_entities")
-	_world.call("on_events", int(info["tick"]), PackedByteArray(), info["image"])
+	_world.call("on_events", int(info["tick"]), PackedByteArray(), info["image"], false)
 	transport.call("configure_connection", _peer, 1, config, false)
 	if is_instance_valid(_local_hero):
 		var pred: Variant = _local_hero.get("prediction")
