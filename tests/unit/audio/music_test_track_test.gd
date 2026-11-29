@@ -21,7 +21,6 @@ func test_empty_or_folder_names_give_no_test_track() -> void:
 	assert_str(MusicService.test_track_path("", "musique-test.mp3")).is_empty()
 
 
-func test_data_names_the_test_track_file() -> void:
-	# La build de test (build_alpha.sh --musique-test) dépose ce nom-là à côté de l'exe
+func test_data_disables_the_external_test_track() -> void:
 	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/audio.json"))
-	assert_str(str((cfg["music"] as Dictionary).get("test_track_file", ""))).is_equal("musique-test.mp3")
+	assert_str(str((cfg["music"] as Dictionary)["test_track_file"])).is_empty()
