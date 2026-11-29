@@ -152,6 +152,8 @@ func test_cape_trails_when_running_then_falls_back_when_stopped() -> void:
 
 func test_cape_does_not_go_through_the_body_or_over_the_back_blades() -> void:
 	_install()
+	# Rejoue la phase de rafale qui a révélé le contact en course.
+	_cape.set("_phase", 5.5)
 	await _run_for(0.5, 0.0)
 	var at_rest := await _pen()
 	await _run_for(0.6, 7.0)
