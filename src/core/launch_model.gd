@@ -15,11 +15,13 @@ static func parse_seed(text: String) -> Dictionary:
 	var t := text.strip_edges()
 	if t == "":
 		return {"ok": true, "seed": 0, "error": ""}
-	if t.to_upper().begins_with("BS"):
-		var parsed := SeedCode.parse(t)
-		if not bool(parsed["ok"]):
-			return {"ok": false, "seed": 0, "error": "Code incomplet ou mal recopié."}
+	var parsed := SeedCode.parse(t)
+	if bool(parsed["ok"]):
 		return {"ok": true, "seed": int(parsed["master"]), "error": ""}
+	var upper := t.to_upper()
+	var normalized_code := upper.replace("-", "").replace(" ", "")
+	if upper.begins_with("BS-") or upper.begins_with("BS ") or (normalized_code.begins_with("BS") and normalized_code.length() == 16):
+		return {"ok": false, "seed": 0, "error": "Code incomplet ou mal recopié."}
 	var h := t.hash()
 	return {"ok": true, "seed": h if h != 0 else 1, "error": ""}
 

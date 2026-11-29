@@ -10,7 +10,6 @@ const HeroAnimator := preload("res://src/gameplay/player/hero_animator.gd")
 const CapeVivante := preload("res://src/gameplay/player/cape_vivante.gd")
 const BuildInfo := preload("res://src/core/build_info.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
-const SeedCode := preload("res://src/core/seed_code.gd")
 const TUTORIAL := "res://src/levels/tutorial/tutorial.tscn"
 const GameData := preload("res://src/core/game_data.gd")
 const LaunchModel := preload("res://src/core/launch_model.gd")
@@ -364,6 +363,7 @@ func _build_settings_panel() -> void:
 func _enter_settings() -> void:
 	if _hero_locked(_preview_id) or _phase == "settings":
 		return
+	_seed_error.hide()
 	Audio.play("hero_lock")
 	HeroLockFx.play(_stage_ctl, Roster.COLORS.get(_preview_id, Color.WHITE))
 	_phase = "settings"
@@ -526,6 +526,7 @@ func _build_launch_settings() -> VBoxContainer:
 	_seed_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_seed_error.visible = false
 	column.add_child(_seed_error)
+	_seed_edit.text_changed.connect(func(_text: String) -> void: _seed_error.hide())
 	return column
 
 
@@ -894,21 +895,13 @@ func _resume() -> void:
 
 
 func _play(mode: String) -> void:
-	var text := _seed_edit.text.strip_edges()
-	var seed := 0
-	if text != "":
-		if text.to_upper().begins_with("BS"):
-			var parsed := SeedCode.parse(text)
-			if not bool(parsed["ok"]):
-				_seed_error.text = "Code incomplet ou mal recopié."
-				_seed_error.visible = true
-				return
-			seed = int(parsed["master"])
-		else:
-			# Texte libre : même texte → même partie
-			seed = text.hash()
-			if seed == 0:
-				seed = 1
+	var parsed := LaunchModel.parse_seed(_seed_edit.text)
+	if not bool(parsed["ok"]):
+		_seed_error.text = str(parsed["error"])
+		_seed_error.show()
+		return
+	_seed_error.hide()
+	var seed := int(parsed["seed"])
 	if ProfileService.has_suspend():
 		# R12 : lancer une nouvelle partie abandonne la partie suspendue — après confirmation
 		var d: Control = ConfirmDialog.ask(self, "La partie suspendue sera comptée comme une défaite.", "Lancer quand même", "Annuler")
