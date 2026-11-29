@@ -4,11 +4,11 @@ extends RefCounted
 ## dorsales, écart des articulations au repos. Observations seulement : les seuils sont dans les tests.
 ## Partagé par `tools/qa/mesure_cape_fantassin.gd` et `tests/unit/player/fantassin_cape_test.gd`.
 ##
-## Pénétration « par colonnes » : on regarde le héros de dos. Pour chaque case de 1,5 cm (largeur x hauteur), le point
-## du corps le plus en arrière (torse, bassin, jambes ; bras exclus) ; un sommet de la cape dans la même case doit être
-## derrière lui. Lames : même principe, la cape doit rester DEVANT les lames (entre le dos et les lames).
+## Pour le corps, une grille de sommets repère les points suspects, puis les faces animées confirment le contact.
+## Pour les lames, des colonnes de 1,5 cm vérifient que la cape reste entre le dos et les lames.
 
 const CELL := 0.015
+const BODY_CELL := 0.02
 ## Hauteur (m, repère du modèle au repos) sous laquelle la cape est libre (racine des chaînes à 0,92 m + marge)
 const FREE_BELOW := 0.97
 ## Os dont les sommets comptent comme « corps » (bras, mains et tête exclus : ils passent légitimement sur les côtés)
@@ -78,12 +78,21 @@ func _prepare(mi: MeshInstance3D, filter: bool) -> Dictionary:
 	var norms := PackedVector3Array()
 	var bones := PackedInt32Array()
 	var weights := PackedFloat32Array()
+	var triangles: Array[Vector3i] = []
 	for s in mi.mesh.get_surface_count():
 		var a := mi.mesh.surface_get_arrays(s)
+		var offset := verts.size()
 		verts.append_array(a[Mesh.ARRAY_VERTEX])
 		norms.append_array(a[Mesh.ARRAY_NORMAL])
 		bones.append_array(a[Mesh.ARRAY_BONES])
 		weights.append_array(a[Mesh.ARRAY_WEIGHTS])
+		if filter and mi.mesh.surface_get_primitive_type(s) == Mesh.PRIMITIVE_TRIANGLES:
+			var indices: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			var count := indices.size() if not indices.is_empty() else verts.size() - offset
+			for k in range(0, count - 2, 3):
+				var face := Vector3i(k, k + 1, k + 2) if indices.is_empty() \
+					else Vector3i(indices[k], indices[k + 1], indices[k + 2])
+				triangles.append(face + Vector3i.ONE * offset)
 	var per := bones.size() / maxi(verts.size(), 1)
 	var skin := mi.skin
 	var bind_bone := PackedInt32Array()
@@ -108,7 +117,23 @@ func _prepare(mi: MeshInstance3D, filter: bool) -> Dictionary:
 			if name.ends_with(tag) and not name.contains("Hand"):
 				keep.append(i)
 				break
-	return {"v": verts, "n": norms, "b": bones, "w": weights, "per": per, "bind_bone": bind_bone, "bind_pose": bind_pose, "keep": keep}
+	var neighbors: Array[Array] = []
+	if filter:
+		var compact := PackedInt32Array()
+		compact.resize(verts.size())
+		compact.fill(-1)
+		for i in keep.size():
+			compact[keep[i]] = i
+			neighbors.append([])
+		for tri: Vector3i in triangles:
+			var face := Vector3i(compact[tri.x], compact[tri.y], compact[tri.z])
+			if mini(face.x, mini(face.y, face.z)) < 0:
+				continue
+			neighbors[face.x].append(face)
+			neighbors[face.y].append(face)
+			neighbors[face.z].append(face)
+	return {"v": verts, "n": norms, "b": bones, "w": weights, "per": per, "bind_bone": bind_bone,
+		"bind_pose": bind_pose, "keep": keep, "neighbors": neighbors}
 
 
 ## Sommets déformés (monde) d'un maillage skinné, pour les index `keep`.
@@ -167,22 +192,25 @@ func free_vertices() -> PackedVector3Array:
 
 
 ## Pénétrations à l'instant : {"corps_n", "corps_max_cm", "lames_n", "lames_max_cm", "nan"}.
-## Corps : pour chaque sommet de la cape, sommet du corps le plus proche (grille de 2 cm) ; il pénètre s'il est sous
-## la surface de plus de `tol` le long de la normale de ce sommet (torse, bassin, jambes ; bras et tête exclus).
+## Corps : une projection sous le plan du sommet voisin déclenche un rayon vers l'extérieur. La première face
+## animée rencontrée doit être une sortie à plus de `tol` ; un plan prolongé au-delà de ses faces ne compte pas.
 ## Lames : la cape doit rester côté dos ; colonnes de 1,5 cm dans le repère des lames (rigides sur Spine2).
 ## `points` : points à tester à la place des sommets de la cape (contrôle de la mesure).
 func penetration(tol := 0.005, points := PackedVector3Array()) -> Dictionary:
 	var grid := {}
 	var bn := PackedVector3Array()
 	var bp := PackedVector3Array()
+	var adjacent: Array = []
 	for mi: MeshInstance3D in _meshes:
 		if mi == cape:
 			continue
 		var pn := skinned_with_normals(mi)
+		for faces: Array in _meshes[mi].neighbors:
+			adjacent.append([Vector3i.ONE * bp.size(), faces])
 		bp.append_array(pn[0])
 		bn.append_array(pn[1])
 	for i in bp.size():
-		var key := Vector3i(floori(bp[i].x / 0.02), floori(bp[i].y / 0.02), floori(bp[i].z / 0.02))
+		var key := Vector3i((bp[i] / BODY_CELL).floor())
 		if not grid.has(key):
 			grid[key] = []   # Array (par référence) : un PackedInt32Array serait copié à chaque append
 		(grid[key] as Array).append(i)
@@ -192,15 +220,17 @@ func penetration(tol := 0.005, points := PackedVector3Array()) -> Dictionary:
 		if not p.is_finite():
 			res.nan = true
 			continue
-		var c := Vector3i(floori(p.x / 0.02), floori(p.y / 0.02), floori(p.z / 0.02))
+		var c := Vector3i((p / BODY_CELL).floor())
 		var best := -1
 		var bd := INF
+		var nearby: Array[int] = []
 		for dx in range(-1, 2):
 			for dy in range(-1, 2):
 				for dz in range(-1, 2):
 					var key := c + Vector3i(dx, dy, dz)
 					if grid.has(key):
 						for i: int in grid[key]:
+							nearby.append(i)
 							var d2 := p.distance_squared_to(bp[i])
 							if d2 < bd:
 								bd = d2
@@ -208,8 +238,10 @@ func penetration(tol := 0.005, points := PackedVector3Array()) -> Dictionary:
 		if best >= 0:
 			var depth := -(p - bp[best]).dot(bn[best])
 			if depth > tol:
-				res.corps_n += 1
-				res.corps_max_cm = maxf(res.corps_max_cm, depth * 100.0)
+				var surface := _surface_depth(p, bn[best], nearby, adjacent, bp, bn)
+				if surface > tol:
+					res.corps_n += 1
+					res.corps_max_cm = maxf(res.corps_max_cm, surface * 100.0)
 	if lames != null and not _lam_cols.is_empty():
 		var inv := (sk.global_transform * sk.get_bone_global_pose(_spine2) * _lam_rel).affine_inverse()
 		for p in (cape_vertices() if points.is_empty() else points):   # toute la cape : le haut passe sous les lames
@@ -221,6 +253,35 @@ func penetration(tol := 0.005, points := PackedVector3Array()) -> Dictionary:
 					res.lames_n += 1
 					res.lames_max_cm = maxf(res.lames_max_cm, pen * 100.0)
 	return res
+
+
+static func _surface_depth(point: Vector3, direction: Vector3, nearby: Array[int], adjacent: Array,
+		vertices: PackedVector3Array, normals: PackedVector3Array) -> float:
+	var seen := {}
+	var nearest := 3.0 * BODY_CELL
+	var exiting := false
+	for i: int in nearby:
+		var entry: Array = adjacent[i]
+		for local: Vector3i in entry[1]:
+			var face: Vector3i = local + entry[0]
+			if seen.has(face):
+				continue
+			seen[face] = true
+			var a := vertices[face.x]
+			var b := vertices[face.y]
+			var c := vertices[face.z]
+			var hit: Variant = Geometry3D.ray_intersects_triangle(point, direction, a, b, c)
+			if hit == null:
+				continue
+			var distance := point.distance_to(hit)
+			if distance >= nearest:
+				continue
+			nearest = distance
+			var normal := (b - a).cross(c - a)
+			if normal.dot(normals[face.x] + normals[face.y] + normals[face.z]) < 0.0:
+				normal = -normal
+			exiting = normal.dot(direction) > 0.0
+	return nearest if exiting else 0.0
 
 
 ## Écart des articulations de la cape à leur position de repos par rapport au bassin animé (m) : ce que la
