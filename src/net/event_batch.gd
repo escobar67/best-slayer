@@ -34,6 +34,8 @@ const E_BOSS := 8
 ## emplacements que la pause attend (bits 1 << emplacement), surplus de pause à plusieurs en s (horloge de rythme,
 ## MatchServer.break_bonus_ticks)] (protocole 4 : pause à plusieurs)
 const E_STATUS := 9
+## Bit libre de l'état de pause, utilisé pour synchroniser la musique du boss final.
+const STATUS_FINAL_BOSS := 1
 ## [E_DECO, id, description (WorldProps.describe), transformation globale, visible] : marque au sol ou accessoire de boss.
 const E_DECO := 10
 ## [E_XF, octets] : transformations, visibilité et opacité du décor qui a changé (WorldProps.pack_update).

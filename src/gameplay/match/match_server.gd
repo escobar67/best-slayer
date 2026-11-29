@@ -619,6 +619,7 @@ func _step_revive(slot: int, entry: Dictionary) -> bool:
 	_clear_down(slot)
 	hero.call("respawn", pos, float(_revive_cfg.get("invuln", 2.0)), ReviveRules.health_ratio(_revive_cfg))
 	hero_respawned.emit(hero)
+	Audio.play("coop_revive", hero.global_position)
 	hero_revived.emit(hero, int(st["rescuer"]))
 	return true
 

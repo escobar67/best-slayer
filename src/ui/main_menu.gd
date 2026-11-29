@@ -143,7 +143,9 @@ func _ready() -> void:
 		var info: Dictionary = ProfileService.suspend_info()
 		_resume_button = _button(LaunchModel.resume_label(info), _resume)
 		box.add_child(_resume_button)
-	_tutorial_button = _button(tr("menu.tutorial"), func() -> void: get_tree().change_scene_to_file(TUTORIAL))
+	_tutorial_button = _button(tr("menu.tutorial"), func() -> void:
+		Audio.play("menu_mode_pick")
+		get_tree().change_scene_to_file(TUTORIAL))
 	_tutorial_button.name = "TutorialButton"
 	box.add_child(_tutorial_button)
 	# « Lancer une partie » : le héros, le mode et la difficulté se choisissent ensuite, sur un seul écran
@@ -255,6 +257,7 @@ func _launch_from_command_line() -> void:
 ## Ouvre le salon réseau : `kind` = "host" (héberger ; tranche rapide par défaut, réglable dans le salon) ou "join"
 ## (saisir l'adresse).
 func _open_net(kind: String) -> void:
+	Audio.play("menu_mode_pick")
 	_main_box.visible = false
 	if kind == "host":
 		_net_panel.call("open_host", "tranche")
@@ -482,7 +485,7 @@ func _build_launch_settings() -> VBoxContainer:
 	column.add_child(_tech(_left(_label(tr("menu.mode"), 18, Color(0.95, 0.85, 0.6)))))
 	var mode_group := ButtonGroup.new()
 	for mode: String in LaunchModel.MODES:
-		var b := _button(LaunchModel.MODES[mode], _set_mode.bind(mode))
+		var b := _button(LaunchModel.MODES[mode], _pick_mode.bind(mode))
 		b.custom_minimum_size = Vector2(0, 40)
 		b.add_theme_font_size_override("font_size", 13)
 		UiTheme.compact_button(b, 6)
@@ -757,8 +760,17 @@ func _process(delta: float) -> void:
 		_preview_model.rotation.y = _preview_yaw + _drag_yaw + sin(_preview_angle) * 0.35
 
 
+func audio_menu_theme() -> String:
+	if is_instance_valid(_net_panel) and _net_panel.visible and str(_net_panel.get("view")) == "host":
+		return "coop"
+	if is_instance_valid(_roster_panel) and _roster_panel.visible:
+		return "hero_select"
+	return "home"
+
+
 ## Ouvre l'écran de lancement sur le héros, le mode et la difficulté de la dernière partie.
 func _open_launch() -> void:
+	Audio.play("menu_mode_pick")
 	_main_box.hide()
 	_roster_panel.show()
 	_reset_phase()
@@ -798,6 +810,11 @@ func _select_hero(id: String) -> void:
 	MatchSettings.hero = _preview_id
 	ProfileService.select_hero(MatchSettings.hero)
 	_refresh_launch()
+
+
+func _pick_mode(mode: String) -> void:
+	Audio.play("menu_mode_pick")
+	_set_mode(mode)
 
 
 func _set_mode(mode: String) -> void:
