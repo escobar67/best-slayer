@@ -184,8 +184,8 @@
 		"teleport_m": 2.0,
 		"collisions": [
 			{"bone": "mixamorig_RightUpLeg", "to": "mixamorig_LeftUpLeg", "radius": 0.11, "back": 0.0},
-			{"bone": "mixamorig_LeftUpLeg", "to": "mixamorig_LeftLeg", "radius": 0.11, "back": 0.0},
-			{"bone": "mixamorig_RightUpLeg", "to": "mixamorig_RightLeg", "radius": 0.11, "back": 0.0},
+			{"bone": "mixamorig_LeftUpLeg", "to": "mixamorig_LeftLeg", "radius": 0.095, "back": 0.0},
+			{"bone": "mixamorig_RightUpLeg", "to": "mixamorig_RightLeg", "radius": 0.095, "back": 0.0},
 			{"bone": "mixamorig_LeftLeg", "to": "mixamorig_LeftFoot", "radius": 0.075, "back": 0.0},
 			{"bone": "mixamorig_RightLeg", "to": "mixamorig_RightFoot", "radius": 0.075, "back": 0.0}
 		],

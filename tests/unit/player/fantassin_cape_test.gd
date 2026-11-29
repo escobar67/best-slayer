@@ -158,9 +158,10 @@ func test_cape_does_not_go_through_the_body_or_over_the_back_blades() -> void:
 	var at_rest := await _pen()
 	await _run_for(0.6, 7.0)
 	var running := await _pen()
-	for pen: Dictionary in [at_rest, running]:
+	for stage: String in ["repos", "course"]:
+		var pen := at_rest if stage == "repos" else running
 		assert_bool(pen.nan).is_false()
-		assert_int(pen.corps_n).override_failure_message("corps %s" % pen).is_equal(0)
+		assert_int(pen.corps_n).override_failure_message("%s : corps %s" % [stage, pen]).is_equal(0)
 		assert_float(pen.lames_max_cm).override_failure_message("lames %s" % pen).is_less_equal(1.5)
 
 
