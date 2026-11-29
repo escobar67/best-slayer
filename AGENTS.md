@@ -1,7 +1,11 @@
 # Règles de travail (Best Slayer)
 
-> Pointé par `CLAUDE.md`. Claude est le seul outil de développement actif (Codex n'est plus utilisé).
+> Pointé par `CLAUDE.md`. Claude et Codex suivent le même workflow de coordination.
 > Le jeu doit toujours avancer dans la même direction, sans écrasement.
+
+## Déclencheur « avance »
+
+- Quand la demande est « avance », « avance encore », « avance sur <sujet> » ou « continue le jeu », charger le skill `bs-avance` avant de choisir une tâche. Dans Codex, lire [le point d’entrée Codex](.agents/skills/bs-avance/SKILL.md). Dans Claude, utiliser [.claude/skills/bs-avance/SKILL.md](.claude/skills/bs-avance/SKILL.md).
 
 ## 1. Une seule version de référence : `main`
 - `main` est TOUJOURS la version la plus avancée du jeu (héros, modèles, forge, augments, arène, HUD…).

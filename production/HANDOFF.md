@@ -11,6 +11,7 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-11-29 (Codex, PR #151) : `AGENTS.md` et `.agents/skills/bs-avance/SKILL.md` raccordent « avance » au skill partagé de `.claude/skills/bs-avance/`. Codex détecte le skill et la règle dans son contexte. Fichiers de jeu et tests identiques au `main` validé à 2150/2150. Livraison via la PR #151. Prochaine étape à la prochaine demande « avance ».
 - 2026-11-29 (Codex, PR #149) : l’invité voit l’image rémanente et les éclats de Demain-9 à l’incantation puis au lancement de l’ultime (`demain_fx.gd`, `roster_animator.gd`, `player.gd`). Partie ENet locale vérifiée avec deux cibles touchées, retour au sol et les deux sons joués une fois chez l’invité. Test de régression en arène répliquée et suite locale 2150/2150, correctif livré via la PR #149. Reste à apprécier l’équilibre du mix sur deux postes.
 - 2026-11-29 (Codex, PR #150) : le hub et le tutoriel jouent « Cathedral in the Forest » (`assets/audio/music/hub.ogg`, congusbongus, CC0) via `MusicService`. La couche audible `arena_0.wav` a été retirée et le MP3 de test automatique désactivé. Vérifié de l’accueil au tutoriel, en pause et au retour. Le paquet Windows contient la nouvelle piste. Suite locale 2149/2149, correctif livré via la PR #150. Prochain contrôle lors du retour de Juan David sur le volume.
 - 2026-11-29 (Codex, PR #148) : `net_session.gd` joue le son d’arrivée à la position du héros invité quand l’écran de chargement disparaît. La reprise et le départ avant la fin du chargement restent silencieux. Déclenchement vérifié avec deux instances Godot reliées en ENet local et cas de reprise et d’annulation testés dans Godot. Suite locale 2149/2149. Code poussé dans la PR pour fusion dans `main`. Reste l’écoute du volume sur deux postes.
@@ -1637,7 +1638,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-11-29 (Codex) : raccorder le déclencheur « avance » de Codex au skill partagé `bs-avance`.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
