@@ -151,6 +151,15 @@ static func clock_mark(parent: Node, pos: Vector3, life := 0.7) -> void:
 
 # --- Pièces du kit -------------------------------------------------------------------------------------------------
 
+static func ultimate_windup(player: Node3D, duration: float) -> void:
+	afterimage(player)
+	time_shards(player.get_parent(), player.global_position + Vector3.UP, 12, 4.0, duration)
+
+
+static func ultimate_release(player: Node3D) -> void:
+	time_shards(player.get_parent(), player.global_position + Vector3.UP, 10 if aaa() else 16, 5.0, 0.4)
+
+
 ## Coup de pied du combo : image rémanente, lignes de vitesse dans le sens du coup, éclats de temps au bout.
 static func kick(parent: Node, player: Node, origin: Vector3, dir: Vector3, side: float, step: int, finisher: bool,
 		special := "") -> void:

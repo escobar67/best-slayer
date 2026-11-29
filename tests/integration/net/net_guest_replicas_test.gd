@@ -403,3 +403,27 @@ func test_predicted_hero_does_not_replay_its_own_skill_and_ultimate() -> void:
 	assert_array(mine).is_empty()
 	if other != null:
 		assert_array(theirs).is_equal(["skill"])
+
+
+func test_remote_demain_ultimate_shows_windup_and_release_shards() -> void:
+	MatchSettings.players[0]["hero_id"] = "demain_9"
+	await _load()
+	var hero := world.call("hero", 1) as Node3D
+	var effects_root := hero.get_parent()
+	var count_shards := func() -> int:
+		return effects_root.get_children().filter(func(child: Node) -> bool:
+			return child is MeshInstance3D and child.mesh is PrismMesh).size()
+	var initial := int(count_shards.call())
+	var windup := [EventBatch.E_HERO, 1, EventBatch.HERO_SPECIAL, "demain_ultimate_windup"]
+	var release := [EventBatch.E_HERO, 1, EventBatch.HERO_ULTIMATE, 0]
+
+	world.call("on_events", tick, PackedByteArray(), [windup])
+	var charged := int(count_shards.call())
+	assert_int(charged).is_greater(initial)
+	world.call("on_events", tick + 1, PackedByteArray(), [release])
+	var released := int(count_shards.call())
+	assert_int(released).is_greater(charged)
+
+	world.set("predicted_slot", 1)
+	world.call("on_events", tick + 2, PackedByteArray(), [windup, release])
+	assert_int(count_shards.call()).is_equal(released)

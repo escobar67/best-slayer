@@ -2,6 +2,7 @@ extends Node
 ## Anime les maquettes articulées sans déplacer le corps de collision.
 
 const PoseBuilder := preload("res://src/gameplay/player/pose_builder.gd")
+const DemainFx := preload("res://src/vfx/demain_fx.gd")
 const DEMAIN_CAST := "temps/incantation"
 const MOTION := preload("res://assets/animations/roster_quaternius.res")
 const PROFILES := {
@@ -208,6 +209,8 @@ func _on_special(kind: String) -> void:
 				_cast_duration = float(kit.ultimate_data["windup"])
 				if bool(player.get("replica")) and not bool(player.get("predicted")):
 					Audio.play(player._attack_sfx("ult_windup", "ultimate"), player.global_position)
+					if DemainFx.enabled(player):
+						DemainFx.ultimate_windup(player, _cast_duration)
 				else:
 					_cast_duration = float(player.get("_ult_windup_left"))
 				_cast_left = _cast_duration
@@ -251,6 +254,8 @@ func _on_ultimate() -> void:
 		_cast_travelling = true
 		if bool(player.get("replica")) and not bool(player.get("predicted")):
 			Audio.play(player._attack_sfx("ult_release", "demain_echo"), player.global_position)
+			if DemainFx.enabled(player):
+				DemainFx.ultimate_release(player)
 	else:
 		_action(_profile.ultimate, 0.72, 3)
 	_attack = 1.0

@@ -2946,8 +2946,7 @@ func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 		BrecheFx.citadel_windup(get_parent(), global_position, float(u.get("windup", 0.3)),
 			Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y))
 	elif hero_id == "demain_9" and DemainFx.enabled(self):
-		DemainFx.afterimage(self)
-		DemainFx.time_shards(get_parent(), global_position + Vector3.UP * 1.0, 12, 4.0, float(u.get("windup", 0.3)))
+		DemainFx.ultimate_windup(self, float(u.get("windup", 0.3)))
 	elif hero_id == "fantassin" and FantassinFx.enabled(self):
 		FantassinFx.ult_windup(get_parent(), global_position, int(u.get("blades", 8)),
 			float(FantassinFx.cfg().get("ultimate", {}).get("windup_radius", 1.3)), float(u.get("windup", 0.3)) + 0.1,
@@ -2970,7 +2969,7 @@ func _release_ultimate() -> void:
 		elif hero_id == "breche" and BrecheFx.enabled(self):
 			pass   # l'onde de la Citadelle porte déjà tout l'effet (pics, déchirures, éclats)
 		elif hero_id == "demain_9" and DemainFx.enabled(self):
-			DemainFx.time_shards(get_parent(), global_position + Vector3.UP * 1.0, 10 if DemainFx.aaa() else 16, 5.0, 0.4)
+			DemainFx.ultimate_release(self)
 		else:
 			Fx.pillar(get_parent(), global_position, Roster.COLORS[hero_id], 0.9, 8.0, 0.6)
 			Fx.nova(get_parent(), global_position, 4.5, Roster.COLORS[hero_id], 8)
