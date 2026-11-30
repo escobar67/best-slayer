@@ -150,7 +150,12 @@ func merchant_prompt(_hero: Node3D) -> String:
 func rift_prompt(_hero: Node3D) -> String:
 	if _accepted:
 		return tr("La Faille est ouverte")
-	return tr("[%s]  Entrer : vague plus dure  →  objet épique") % Settings.binding_label("interact", "kb")
+	var rift_cfg: Dictionary = GameData.get_domain("arena_waves").get("rift", {})
+	var gains: Dictionary = rift_cfg.get("reward", {})
+	var rarity := str((GameData.get_domain("loot_items").get("rarities", {}).get(
+		str(rift_cfg.get("reward_min_rarity", "rare")), {}) as Dictionary).get("label", "Rare"))
+	return tr("[%s] Entrer : vague plus dure\n+%d or, %d poussière et choix %s ou mieux") % [
+		Settings.binding_label("interact", "kb"), int(gains.get("gold", 0)), int(gains.get("rift_dust", 0)), rarity]
 
 
 func _altar_cfg() -> Dictionary:

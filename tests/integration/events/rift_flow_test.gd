@@ -35,6 +35,14 @@ func _force_rift_after(wave: int) -> void:
 	director._end_wave()
 
 
+func test_rift_prompt_announces_real_reward() -> void:
+	_force_rift_after(2)
+	var prompt := str(director.rift.call("rift_prompt", arena.get_node("Player")))
+	assert_str(prompt).contains("40 or")
+	assert_str(prompt).contains("1 poussière")
+	assert_str(prompt).contains("Rare ou mieux")
+
+
 func test_rift_portal_appears_and_lengthens_the_break() -> void:
 	_force_rift_after(2)
 	var rift: Node = director.rift

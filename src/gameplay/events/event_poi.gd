@@ -65,12 +65,14 @@ func _ready() -> void:
 	add_child(stone)
 	_build_beacon(gold)
 	_label = Label3D.new()
-	_label.position.y = 2.4
+	_label.position.y = 3.5 if prompt_method == "rift_prompt" else 2.4
 	_label.font_size = 52
 	_label.outline_size = 14
 	_label.modulate = gold
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = true
+	_label.render_priority = 127
+	_label.outline_render_priority = 126
 	add_child(_label)
 	body_entered.connect(func(b: Node3D) -> void: _set_hero(b, true))
 	body_exited.connect(func(b: Node3D) -> void: _set_hero(b, false))

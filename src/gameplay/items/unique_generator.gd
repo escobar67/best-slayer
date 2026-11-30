@@ -1,9 +1,7 @@
 extends RefCounted
 ## Générateur d'objets Uniques (GDD Objets & raretés F4, R9, CA-06). Logique pure : le hasard vient du flux
 ## `uniques:<slot>` fourni, l'état de partie (noms déjà tirés) est passé par l'appelant.
-## Budget B = int_range(6, 8) ; effet de ≤ 3 points (coût e) ; stat principale ceil(0,6 × (B − e)) points en couche
-## mult ; le reste en add/flat sur une autre stat. Total = B ≤ budget d'un légendaire : un Unique est différent,
-## jamais strictement meilleur.
+## Chaque héros reçoit son effet de compétence propre. Le budget 6–8 répartit les points restants entre deux stats.
 
 const PowerBudget := preload("res://src/gameplay/items/power_budget.gd")
 const ItemBudget := preload("res://src/gameplay/items/item_budget.gd")
@@ -13,15 +11,16 @@ const GameRngScript := preload("res://src/core/game_rng.gd")
 ## Génère un Unique. `used_names` (muté) : noms déjà tirés dans la partie ; `blocked_effects` : effets dont le
 ## joueur a atteint `max_stacks` (exclus du tirage). `n` : numéro de l'Unique dans la partie (id `unique:<slot>:<n>`).
 static func generate(rng: GameRngScript, gen: Dictionary, budget: Dictionary, stat_map: Dictionary, stats: Dictionary,
-		slot: int, n: int, used_names: Dictionary, blocked_effects: Array = []) -> Dictionary:
+		slot: int, n: int, used_names: Dictionary, blocked_effects: Array = [], hero_id := "") -> Dictionary:
 	var modern := budget.has("unit")
 	var bounds: Array = gen.get("budget_range", gen.get("budget", [6, 8]))
 	var b := rng.int_range(int(bounds[0]), int(bounds[1]))
-	# Effet : parmi ceux de ≤ effect_max_points (les effets à 8 points d'un légendaire sont exclus), triés par id.
+	# Le tirage en partie utilise l'effet de compétence du héros ; l'appel sans héros garde le pool historique.
 	var effect_points: Dictionary = budget.get("effect_points", {})
 	var effects: Array = []
+	var skill_effect := str((gen.get("skill_effects", {}) as Dictionary).get(hero_id, ""))
 	for id: String in effect_points:
-		if float(effect_points[id]) <= float(gen.get("max_effect_points", gen.get("effect_max_points", 3))) and not blocked_effects.has(id):
+		if float(effect_points[id]) <= float(gen.get("max_effect_points", gen.get("effect_max_points", 3))) and not blocked_effects.has(id) and (skill_effect == "" or id == skill_effect):
 			effects.append(id)
 	effects.sort()
 	var effect := ""

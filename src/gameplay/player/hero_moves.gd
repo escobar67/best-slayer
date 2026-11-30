@@ -340,13 +340,14 @@ func _release_fan(forward: Vector3, ratio: float) -> void:
 	var kit: RefCounted = player.get("_roster_kit")
 	if kit == null:
 		return
-	var count := roundi(scaled(c.get("count", [3, 7]), ratio))
+	var count := int(c.get("base_projectiles", 2)) + maxi(0, roundi(player.call("stat", "crescent_count_add")))
 	var spread := scaled(c.get("spread_deg", [30.0, 70.0]), ratio)
 	var origin: Vector3 = player.global_position + Vector3.UP * 1.2 + forward * 0.6
 	for direction: Vector3 in KitBolts.fan(forward, count, spread):
 		kit.get("bolts").spawn(player.get_parent(), origin, direction, {
 			"range": float(c.get("range", 9.0)), "speed": float(c.get("speed", 24.0)),
-			"radius": float(c.get("hit_radius", 0.5)), "damage": float(c.get("damage", 10.0)),
+			"radius": float(c.get("hit_radius", 0.5)), "damage": scaled(c.get("damage", [14.0, 28.0]), ratio),
+			"blast_radius": float(c.get("blast_radius", 1.5)), "blast_damage": scaled(c.get("blast_damage", [16.0, 40.0]), ratio), "piercing": true,
 			"knockback": float(c.get("knockback", 3.0)), "tag": "eventail", "skill": false})
 	if SevereFx.enabled(player) and SevereFx.aaa():
 		SevereFx.fan_release(player.get_parent(), origin, KitBolts.fan(forward, count, spread), ratio)

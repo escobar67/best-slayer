@@ -83,7 +83,11 @@ func break_time(base: float) -> float:
 func rift_prompt(_hero: Node3D) -> String:
 	if accepted:
 		return tr("La Faille est ouverte")
-	return tr("[%s]  Entrer : vague plus dure  →  objet épique") % Settings.binding_label("interact", "kb")
+	var gains: Dictionary = cfg.get("reward", {})
+	var rarity := str((GameData.get_domain("loot_items").get("rarities", {}).get(
+		str(cfg.get("reward_min_rarity", "rare")), {}) as Dictionary).get("label", "Rare"))
+	return tr("[%s] Entrer : vague plus dure\n+%d or, %d poussière et choix %s ou mieux") % [
+		Settings.binding_label("interact", "kb"), int(gains.get("gold", 0)), int(gains.get("rift_dust", 0)), rarity]
 
 
 ## R-F2, R-F5 : un joueur ouvre la Faille pour toute l'équipe (serveur seul). Renvoie {ok, reason}.

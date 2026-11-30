@@ -22,11 +22,20 @@ func after_test() -> void:
 	Rng.authority_override = -1
 
 
-func _gen(rng: GameRngScript, n: int, used: Dictionary, blocked: Array = []) -> Dictionary:
+func _gen(rng: GameRngScript, n: int, used: Dictionary, blocked: Array = [], hero_id := "") -> Dictionary:
 	var loot := GameData.get_domain("loot_items")
 	var stats := GameData.get_domain("stats")
 	return UniqueGenerator.generate(rng, loot["unique_generator"], loot["power_budget"], stats["item_stat_map"],
-			stats["stats"], 1, n, used, blocked)
+			stats["stats"], 1, n, used, blocked, hero_id)
+
+
+func test_each_hero_unique_transforms_its_skill() -> void:
+	var effects := {"fantassin": "unique_recall_blades", "breche": "unique_guard_burst",
+		"severe": "unique_seal_burst", "demain_9": "unique_anchor_burst"}
+	for hero_id: String in effects:
+		var item := _gen(GameRngScript.new(73), 1, {}, [], hero_id)
+		assert_bool(str(item["special"]) == str(effects[hero_id])).is_true()
+		assert_float(_points(item)).is_less_equal(LEGENDARY_POINTS + 0.0001)
 
 
 func _points(item: Dictionary) -> float:
@@ -105,6 +114,16 @@ func test_item_db_generate_unique_within_budget() -> void:
 		var item := ItemDB.generate_unique()
 		assert_float(ItemBudget.points(item, GameData.get_domain("loot_items")["budget"])).is_less_equal(LEGENDARY_POINTS + 0.0001)
 		assert_str(str(item["description"])).not_contains("_factor")
+
+
+func test_item_db_gives_each_hero_its_skill_effect() -> void:
+	Rng.authority_override = 1
+	Rng.begin_match(9002)
+	var effects := {"fantassin": "unique_recall_blades", "breche": "unique_guard_burst",
+		"severe": "unique_seal_burst", "demain_9": "unique_anchor_burst"}
+	for hero_id: String in effects:
+		var item := ItemDB.generate_unique("uniques:1", hero_id)
+		assert_str(str(item["special"])).is_equal(str(effects[hero_id]))
 
 
 func test_unique_sequence_survives_suspension() -> void:

@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"version": 7,
+	"version": 8,
 	"rarities": {
 		"commun": {
 			"label": "Commun",
@@ -1070,6 +1070,9 @@
 		}
 	],
 	"special_params": {
+		"unique_recall_blades": {"count": 4, "spread_rad": 0.6},
+		"unique_guard_burst": {"damage": 24, "radius": 3.2},
+		"unique_anchor_burst": {"damage": 30, "radius": 2.8},
 		"storm_undertow": {
 			"blades": 4,
 			"radius": 6.0,
@@ -1165,6 +1168,10 @@
 		"crit_damage": "dégâts critiques"
 	},
 	"special_labels": {
+		"unique_recall_blades": "Rappeler la lame projette quatre nouvelles lames dans la direction visée.",
+		"unique_guard_burst": "Le premier coup encaissé en garde déclenche une onde autour de Brèche.",
+		"unique_seal_burst": "Le Sceau de braise explose toujours à sa dernière pulsation.",
+		"unique_anchor_burst": "Revenir à l'ancre fait exploser le point de départ.",
 		"storm_undertow": "Quatre lames supplémentaires naissent aux abords de la Tempête et convergent vers toi.",
 		"citadel_gravity": "À la libération, attire les ennemis, puis frappe avec la Citadelle après 0,4 s. Les boss restent en place.",
 		"crown_pyres": "Laisse jusqu’à trois pièges de feu aux points d’impact de la Couronne. Ils explosent après une courte pause.",
@@ -1182,6 +1189,7 @@
 		"bulwark_pulse": "Un coup reçu libère une onde de choc."
 	},
 	"unique_generator": {
+		"skill_effects": {"fantassin": "unique_recall_blades", "breche": "unique_guard_burst", "severe": "unique_seal_burst", "demain_9": "unique_anchor_burst"},
 		"prefixes": [
 			"La Rancune",
 			"Le Pardon Tardif",
@@ -1361,6 +1369,10 @@
 			"return_reserve": 0.5
 		},
 		"effect_points": {
+			"unique_recall_blades": 3,
+			"unique_guard_burst": 3,
+			"unique_seal_burst": 3,
+			"unique_anchor_burst": 3,
 			"storm_undertow": 8,
 			"citadel_gravity": 8,
 			"crown_pyres": 8,
@@ -1387,6 +1399,10 @@
 		"fallback_item": "lame_aiguisee"
 	},
 	"special_heroes": {
+		"unique_recall_blades": "fantassin",
+		"unique_guard_burst": "breche",
+		"unique_seal_burst": "severe",
+		"unique_anchor_burst": "demain_9",
 		"storm_undertow": "fantassin",
 		"citadel_gravity": "breche",
 		"crown_pyres": "severe",
@@ -1427,6 +1443,10 @@
 			"pickup_radius_add": 2
 		},
 		"effect_points": {
+			"unique_recall_blades": 3,
+			"unique_guard_burst": 3,
+			"unique_seal_burst": 3,
+			"unique_anchor_burst": 3,
 			"storm_undertow": 8,
 			"citadel_gravity": 8,
 			"crown_pyres": 8,

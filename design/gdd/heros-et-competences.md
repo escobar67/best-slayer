@@ -345,17 +345,19 @@ La validation d’équilibre des rotations, les animations finales et le rendu f
 |---|---|---|---|
 | Fantassin | saut + clic | **Estoc plongeant** (refait le 2026-11-24) | Il reste suspendu 9 ticks en armant la lame pointée vers le sol, puis plonge et la plante 0,6 m devant lui. Sous la pointe (rayon 0,8 m) : coup d'estoc direct, 34 dégâts et 1 marque d'Emprise. Autour (2,6 m) : onde de choc, 20. Un ennemi n'est touché qu'une fois ; ouvre le finisher. |
 | Fantassin | clic puis saut | **Lame montante** | Taille ascendante devant lui (14), saut ×1,15 : enchaîne sur la Plongée. |
-| Fantassin | clic maintenu | **Estoc chargé** | Ruée de 8 à 13 ticks à 30 m/s, 22 à 48 dégâts, 2 marques d'Emprise ; s'il touche, le clic suivant est le finisher. |
+| Fantassin | clic maintenu | **Estoc chargé** | Ruée de 8 à 13 ticks à 30 m/s, 22 à 72 dégâts, 2 marques d'Emprise ; s'il touche, le clic suivant est le finisher. |
 | Fantassin | clic, clic, pause, clic | **Moulinet** (renforcé le 2026-11-24) | Finisher en tour complet qui dégage autour de lui : 1,25 × finisher (42,5), rayon 1,3 × portée de la lame, recul 14, 2 marques d'Emprise par ennemi touché (prépare la lame boomerang). Avant : 0,85 × finisher, portée normale, 1 marque — aucun intérêt face au finisher normal (retour de Juan David). |
 | Brèche | saut + clic | **Chute du rempart** | Cercle d'impact (inchangé) puis faille en ligne devant lui sur 4,5 m de plus (26 dégâts, recul 18) ; un ennemi pris dans le cercle n'est pas retouché par la faille. |
 | Brèche | clic puis saut | **Bond du bélier** | Bond (11 m/s) dans la direction voulue, vers l'avant sans direction ; un saut de repli vers l'arrière reste un saut. |
-| Brèche | clic maintenu | **Mur d'acier → Poussée des remparts** | Pendant la charge, coups d'ennemis venus de face (±70°) : −60 % et ni recul ni étourdissement (pas les dégâts sur la durée ni les pièges). Relâché : cône de 3 à 5 m, 18 à 40 dégâts, recul 16 à 32. |
+| Brèche | clic maintenu | **Mur d'acier → Poussée des remparts** | Pendant la charge, coups d'ennemis venus de face (±70°) : −60 % et ni recul ni étourdissement (pas les dégâts sur la durée ni les pièges). Relâché : cône de 3 à 5 m, 18 à 64 dégâts, recul 16 à 32. |
 | Sévère | saut + clic | **Frappe céleste** | L'onde des croissants tombe à `forward_offset` (3,2 m) devant elle, dans l'axe de la caméra. |
 | Sévère | clic puis saut (élévation) | **Envol de braise** | Couronne de braise sous elle (r 2,6 m, 10 dégâts, recul 10) : outil pour se dégager. |
-| Sévère | clic maintenu | **Éventail d'éclats** | De 3 à 7 éclats d'obsidienne en éventail (30° à 70°), 10 dégâts chacun. |
+| Sévère | clic maintenu | **Éventail d'éclats** | Un projectile par croissant possédé (2 + bonus de croissants), lancé devant elle en éventail serré (12° à 18°). Il traverse les ennemis une fois chacun (14 à 28 dégâts), puis explose à 9 m ou contre un mur (16 à 40 dégâts, rayon 1,5 m). Charge longue : dégâts renforcés, nombre conservé. |
 | Demain-9 | saut + clic | **Piqué** (remplace sa plongée, retirée des données) | Coup de pied en diagonale (18 m/s devant, 12 m/s vers le bas). À la touche : rebond, elle peut repiquer (3 fois avant de toucher le sol), +4 dégâts par rebond. Raté : petite récupération. |
-| Demain-9 | clic maintenu | **Élan** | Genou volant de 6 à 11 ticks à 28 m/s, 16 à 34 dégâts ; pleine charge : un écho rejoue le trajet 0,4 s plus tard (0,6 × dégâts). |
+| Demain-9 | clic maintenu | **Élan** | Genou volant de 6 à 11 ticks à 28 m/s, 16 à 54 dégâts ; pleine charge : un écho rejoue le trajet 0,4 s plus tard (0,6 × dégâts). |
 | Demain-9 | clic, clic, pause, clic | **Talon à retardement** | Le talon frappe puis son écho refrappe la même zone 0,35 s plus tard (0,7 × dégâts). |
+
+Les dégâts chargés utilisent le multiplicateur de dégâts du héros, niveaux et objets compris (v88).
 
 ### Critères d'acceptation
 

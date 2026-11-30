@@ -59,6 +59,7 @@ var crescents: SevereCrescents
 var bolts := KitBolts.new()
 ## Armure gagnée en garde pendant la partie (augment « Blindage réactif » de Brèche).
 var guard_armor := 0.0
+var _unique_guard_burst_used := false
 var _crown_echo_in := -1.0
 var _crown_echo_dir := Vector3.FORWARD
 var _crown_scale := 1.0
@@ -146,6 +147,12 @@ func guard_multiplier() -> float:
 
 
 func store_impact(damage: float, soft := false) -> void:
+	if not soft and not _unique_guard_burst_used and player.special_count("unique_guard_burst") > 0:
+		_unique_guard_burst_used = true
+		_area(player.global_position, ItemDB.special_param("unique_guard_burst", "radius", 3.2),
+			ItemDB.special_param("unique_guard_burst", "damage", 24.0), "unique_guard_burst")
+		Fx.ground_hit(player.get_parent(), player.global_position,
+			ItemDB.special_param("unique_guard_burst", "radius", 3.2), Color(accent, 0.9))
 	var cap: float = float(skill_data.get("impact_cap", 32.0)) * player.stat("rempart_guard_mult")
 	stored_impact = minf(stored_impact + damage * float(skill_data.get("impact_conversion", 2.0)), cap)
 	# Augment « Parade parfaite » : un vrai coup encaissé juste après la pose de la garde remplit le stock
@@ -196,6 +203,7 @@ func use_skill(direction: Vector3) -> void:
 				Audio.play("breche_skill_layer", origin)
 			else:
 				stored_impact = 0.0
+				_unique_guard_burst_used = false
 				guard_left = float(skill_data.get("guard_time", 1.35))
 				_guard_posed_at = _clock
 				if _breche_new_fx():
@@ -229,7 +237,7 @@ func tick(delta: float) -> void:
 	if crescents:
 		crescents.tick(delta)
 		_tick_crown_pyres()
-	bolts.tick(delta, player, _clip_path, _bolt_hit)
+	bolts.tick(delta, player, _clip_path, _bolt_hit, _bolt_end)
 	if _crown_echo_in >= 0.0:
 		_crown_echo_in -= delta
 		if _crown_echo_in < 0.0:
@@ -271,7 +279,10 @@ func tick(delta: float) -> void:
 				SevereFx.seal_pulse(player.get_parent(), _seal_scorch, _zone, _braise_radius())
 			_launch_embers()
 			if _zone_left == 0:
-				_clear_seal()
+				if player.special_count("unique_seal_burst") > 0:
+					_detonate_braise_at(_zone, false, true)
+				else:
+					_clear_seal()
 	if ultimate_travelling():
 		_tick_ultimate_travel(delta)
 	elif not _echoes.is_empty():
@@ -390,8 +401,8 @@ func severe_plunge() -> int:
 	return hits
 
 
-func _detonate_braise_at(point: Vector3, any_range := false) -> void:
-	if _zone_left <= 0 or (not any_range and point.distance_to(_zone) > _braise_radius()):
+func _detonate_braise_at(point: Vector3, any_range := false, completed := false) -> void:
+	if (_zone_left <= 0 and not completed) or (not any_range and point.distance_to(_zone) > _braise_radius()):
 		return
 	var pulses_left := _zone_left
 	_zone_left = 0
@@ -690,6 +701,19 @@ func _bolt_hit(enemy: Node3D, bolt: Dictionary, origin: Vector3) -> void:
 		Fx.flame(player.get_parent(), enemy.global_position + Vector3.UP * 0.7, Color(1.0, 0.5, 0.14, 0.9), 0.7, 0.3)
 
 
+func _bolt_end(bolt: Dictionary, position: Vector3, _struck: Node3D) -> void:
+	if str(bolt.get("tag", "")) != "eventail":
+		return
+	var radius := float(bolt.get("blast_radius", 1.5))
+	for enemy in HitQuery.disc(player.get_world_3d(), position, radius, HitQuery.LAYER_ENEMY, [player]):
+		Combat.hit(enemy, float(bolt.get("blast_damage", 12.0)), position, 0.0,
+			player._hero_opts({"tag": "eventail_explosion", "type": "feu", "area": true}))
+	if _severe_new_fx():
+		SevereFx.eruption(player.get_parent(), _floor_point(position), radius, 0.6)
+	else:
+		Fx.ground_hit(player.get_parent(), _floor_point(position), radius, Color(accent, 0.85))
+
+
 ## Augment « Double couronne » : seconde vague de la Couronne ardente, à `couronne_echo_mult` des dégâts.
 func _release_crown_echo() -> void:
 	_crown_echo_in = -1.0
@@ -750,6 +774,10 @@ func _return_to_anchor() -> void:
 	return_left = 0.0
 	_clear_anchor()
 	Audio.play(player._attack_sfx("skill_return", "demain_echo"), finish)
+	if player.special_count("unique_anchor_burst") > 0:
+		var radius := ItemDB.special_param("unique_anchor_burst", "radius", 2.8)
+		_area(start, radius, ItemDB.special_param("unique_anchor_burst", "damage", 30.0), "unique_anchor_burst")
+		Fx.ground_hit(player.get_parent(), start, radius, Color(accent, 0.9))
 	if start.distance_squared_to(finish) <= 0.01:
 		return
 	var marked_hit := false
