@@ -38,15 +38,16 @@ func _simulate(seed: int) -> Array:
 			var base := float((ecfg["types"][e["type"]] as Dictionary)["xp"]) * tier
 			gain += base * (float(ecfg["elite"]["xp_mult"]) if bool(e["elite"]) else 1.0)
 		for step in 10:  # répartition uniforme sur la vague
-			xp += gain / 10.0
-			points.append([t + dur * (step + 1) / 10.0 + KILL_LAG, xp])
+			points.append([t + dur * (step + 1) / 10.0 + KILL_LAG, gain / 10.0])
 		t += dur
 		for boss_t in [600.0, 1200.0]:
 			if t - dur < boss_t and t >= boss_t:
-				xp += 40.0 if boss_t == 600.0 else 80.0
-				points.append([boss_t, xp])
+				points.append([boss_t, 40.0 if boss_t == 600.0 else 80.0])
 		t += brk
 	points.sort_custom(func(a, b): return a[0] < b[0])
+	for point: Array in points:
+		xp += float(point[1])
+		point[1] = xp
 	return points
 
 

@@ -12,6 +12,7 @@ const UiFonts := preload("res://src/core/ui_fonts.gd")
 ## Hauteur de départ du texte au-dessus des pieds du héros (m), et décalage entre deux textes encore visibles.
 const TEXT_HEIGHT := 1.9
 const TEXT_STACK := 0.45
+const MAX_EFFECT_TEXT_LENGTH := 48
 
 
 ## Réglage de la rareté (repli : commun).
@@ -27,6 +28,8 @@ static func caption(item: Dictionary) -> String:
 	if desc == "":
 		return name
 	var first := desc.split("\n")[0]
+	if first.length() > MAX_EFFECT_TEXT_LENGTH:
+		return name
 	return "%s\n%s" % [name, first]
 
 

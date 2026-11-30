@@ -361,9 +361,11 @@ static func rotation_dps(hero_id: String, hero: Dictionary, block: RefCounted, s
 			var embers: float = block.get_stat(&"ember_count_add") * pulses * float(sk.get("ember_damage", 0.0)) * EMBER_HIT_SHARE
 			per_cast = (pulses * float(sk["damage"]) + det + embers) * sdm
 		_:
+			var outbound := 1.0 if block.get_stat(&"outbound_mark") >= 2.0 else 0.0
 			per_cast = (float(sk["damage"]) + float(sk.get("mark_bonus", 0.0)) + float(sk["damage"])
-				* float(sk.get("outbound_damage_ratio", 0.0)) * minf(block.get_stat(&"outbound_mark"), 1.0)) * sdm
-			cd = maxf(cd * (1.0 - block.get_stat(&"return_skill_refund")), 0.3)
+				* float(sk.get("outbound_damage_ratio", 0.0)) * outbound) * sdm
+			cd = HeroKit.cooldown_after_cut(cd, cd * block.get_stat(&"return_skill_refund"),
+				float(sk.get("cooldown_cut_floor", 0.0)))
 	var skill := per_cast * dmg / maxf(cd, 0.01)
 	var crit: float = 1.0 + minf(block.get_stat(&"crit_chance"), 1.0) * (block.get_stat(&"crit_damage") - 1.0)
 	detail["melee"] = melee * crit

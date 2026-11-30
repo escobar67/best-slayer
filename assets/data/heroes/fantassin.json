@@ -69,7 +69,7 @@
 	},
 	"skill": {
 		"name": "Lame boomerang",
-		"cooldown": 4.0,
+		"cooldown": 3.5,
 		"catch_refund": 0.5,
 		"damage": 12.0,
 		"range": 13.0,

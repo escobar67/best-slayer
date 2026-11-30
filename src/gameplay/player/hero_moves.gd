@@ -586,6 +586,7 @@ func tick_dive() -> void:
 	var from: Vector3 = player.global_position + Vector3.UP * 0.6
 	var to := from + player.velocity / float(Engine.physics_ticks_per_second)
 	var damage := dive_damage(float(c.get("damage", 18.0)), float(c.get("damage_per_bounce", 4.0)), dive_bounces)
+	damage *= float(player.call("stat", "pique_damage_mult"))
 	var hits := 0
 	for node: Node3D in HitQuery.sweep(player.get_world_3d(), from, to, float(c.get("hit_radius", 0.9)),
 			HitQuery.LAYER_ENEMY, [player]):

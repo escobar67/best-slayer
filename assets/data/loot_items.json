@@ -1,21 +1,21 @@
 {
 	"schema_version": 1,
-	"version": 6,
+	"version": 7,
 	"rarities": {
 		"commun": {
 			"label": "Commun",
 			"color": "#b8b8b8",
-			"weight": 55
+			"weight": 51
 		},
 		"rare": {
 			"label": "Rare",
 			"color": "#3fa0ff",
-			"weight": 28
+			"weight": 30
 		},
 		"super_rare": {
 			"label": "Super rare",
 			"color": "#2fe0c0",
-			"weight": 10
+			"weight": 12
 		},
 		"epique": {
 			"label": "Épique",
@@ -30,7 +30,7 @@
 		"unique": {
 			"label": "Unique",
 			"color": "#ff3c64",
-			"weight": 1.5
+			"weight": 1
 		}
 	},
 	"items": [
@@ -121,17 +121,6 @@
 			"family": "cadence"
 		},
 		{
-			"id": "plaques_blindage",
-			"name": "Plaques de Blindage",
-			"rarity": "rare",
-			"description": "+10 d'armure (≈ -9 % de dégâts subis, rendements décroissants).",
-			"stats": {
-				"armor": 10
-			},
-			"max_stacks": 6,
-			"family": "armure"
-		},
-		{
 			"id": "lame_affutee",
 			"name": "Catalyseur",
 			"rarity": "rare",
@@ -167,13 +156,13 @@
 			"id": "blade_count_epique",
 			"name": "Lame de renfort",
 			"rarity": "epique",
-			"description": "Le Fantassin lance une lame boomerang de plus, en éventail. Sans limite.",
+			"description": "Lance une lame boomerang de plus en éventail. Jusqu’à 4 exemplaires.",
 			"stats": {
 				"blade_count_add": 1
 			},
 			"family": "blade_count",
 			"hero": "fantassin",
-			"max_stacks": 0,
+			"max_stacks": 4,
 			"kit": "skill"
 		},
 		{
@@ -203,14 +192,6 @@
 			"rarity": "legendaire",
 			"description": "Un coup mortel te laisse à 1 PV et repousse tout ; 4 s où tes coups te soignent. Se recharge en 30 kills.",
 			"special": "last_breath",
-			"max_stacks": 1
-		},
-		{
-			"id": "sablier_fele",
-			"name": "Sablier Fêlé",
-			"rarity": "legendaire",
-			"description": "Chaque kill réduit la recharge du dash et de la lame de 0,5 s.",
-			"special": "hourglass",
 			"max_stacks": 1
 		},
 		{
@@ -488,25 +469,13 @@
 			"family": "recharge"
 		},
 		{
-			"id": "braise_detonation_mult_super_rare",
-			"name": "Cœur de fournaise",
-			"rarity": "super_rare",
-			"description": "+45 % de dégâts pour la détonation du sceau.",
-			"stats": {
-				"braise_detonation_mult": 0.45
-			},
-			"family": "braise_detonation_mult",
-			"hero": "severe",
-			"max_stacks": 2,
-			"kit": "skill"
-		},
-		{
 			"id": "ram_wave_mult_rare",
 			"name": "Bélier résonant",
 			"rarity": "rare",
-			"description": "+18 % de rayon pour l’onde déclenchée par l’attaque en dash.",
+			"description": "+9 % au rayon de l’onde du Bélier et +20 % à ses dégâts.",
 			"stats": {
-				"ram_wave_mult": 0.18
+				"ram_wave_mult": 0.09,
+				"ram_damage_mult": 0.2
 			},
 			"family": "ram_wave_mult",
 			"hero": "breche",
@@ -517,9 +486,10 @@
 			"id": "ram_wave_mult_epique",
 			"name": "Bélier résonant",
 			"rarity": "epique",
-			"description": "+42 % de rayon pour l’onde déclenchée par l’attaque en dash.",
+			"description": "+27 % au rayon de l’onde du Bélier et +40 % à ses dégâts.",
 			"stats": {
-				"ram_wave_mult": 0.42
+				"ram_wave_mult": 0.27,
+				"ram_damage_mult": 0.4
 			},
 			"family": "ram_wave_mult",
 			"hero": "breche",
@@ -530,7 +500,7 @@
 			"id": "crescent_count_epique",
 			"name": "Éclat d’obsidienne",
 			"rarity": "epique",
-			"description": "Un croissant de plus tourne autour de Sévère et part avec ses volées. Sans limite.",
+			"description": "Un croissant de plus rejoint tes volées. Jusqu’à 6 croissants bonus, forge comprise.",
 			"stats": {
 				"crescent_count_add": 1
 			},
@@ -696,7 +666,7 @@
 			"id": "kick_cooldown_cut_rare",
 			"name": "Mesure d’avance",
 			"rarity": "rare",
-			"description": "Chaque coup de Contretemps qui touche réduit la recharge de l’Aller-retour de 0,2 s.",
+			"description": "Un coup de Contretemps touché retire 0,2 s à l’Aller-retour. Recharge restante : au moins 1 s.",
 			"stats": {
 				"kick_cooldown_cut": 0.2
 			},
@@ -709,7 +679,7 @@
 			"id": "kick_cooldown_cut_epique",
 			"name": "Mesure d’avance",
 			"rarity": "epique",
-			"description": "Chaque coup de Contretemps qui touche réduit la recharge de l’Aller-retour de 0,45 s.",
+			"description": "Un coup de Contretemps touché retire 0,45 s à l’Aller-retour. Recharge restante : au moins 1 s.",
 			"stats": {
 				"kick_cooldown_cut": 0.45
 			},
@@ -826,7 +796,7 @@
 			"id": "seal_contained_rare",
 			"name": "Braise contenue",
 			"rarity": "rare",
-			"description": "Faire détoner le sceau ajoute ses pulsations restantes à l'explosion, flammèches comprises.",
+			"description": "Détoner le Sceau ajoute ses pulsations restantes et lance les flammèches débloquées.",
 			"stats": {
 				"seal_contained_mult": 1.0
 			},
@@ -839,7 +809,7 @@
 			"id": "seal_contained_epique",
 			"name": "Braise contenue",
 			"rarity": "epique",
-			"description": "Détoner le sceau ajoute deux fois les dégâts de ses pulsations restantes et lance leurs flammèches.",
+			"description": "Détoner le Sceau ajoute deux fois les dégâts des pulsations restantes et lance les flammèches débloquées.",
 			"stats": {
 				"seal_contained_mult": 2.0
 			},
@@ -878,7 +848,7 @@
 			"id": "outbound_mark_epique",
 			"name": "Premier pas",
 			"rarity": "epique",
-			"description": "L'aller de l'Aller-retour marque les ennemis traversés et leur inflige la moitié des dégâts du retour.",
+			"description": "L’aller marque et inflige 50 % des dégâts de base du retour. La marque bonifie le retour.",
 			"stats": {
 				"outbound_mark": 2
 			},
@@ -943,15 +913,183 @@
 			"id": "echo_marks_legendaire",
 			"name": "Trois temps",
 			"rarity": "legendaire",
-			"description": "Les échos de l'ultime frappent 50 % plus fort et marquent leurs cibles ; le dernier recharge l'Aller-retour.",
+			"description": "Après les téléportations, les échos frappent 50 % plus fort et marquent. Le dernier recharge l’Aller-retour.",
 			"special": "echo_marks",
 			"family": "echo_marks",
 			"hero": "demain_9",
 			"max_stacks": 1,
 			"kit": "ultimate"
+		},
+		{
+			"id": "pointe_plongeante",
+			"name": "Pointe plongeante",
+			"rarity": "commun",
+			"description": "+20 % de dégâts pour la pointe et l’onde de l’Estoc plongeant.",
+			"stats": {
+				"plunge_damage_mult": 0.2
+			},
+			"max_stacks": 3,
+			"family": "pointe_plongeante",
+			"hero": "fantassin",
+			"kit": "attack"
+		},
+		{
+			"id": "tranchant_de_retour",
+			"name": "Tranchant de retour",
+			"rarity": "super_rare",
+			"description": "+20 % aux dégâts de base au retour du boomerang et +33 % au bonus du coup armé par rappel.",
+			"stats": {
+				"blade_return_mult": 0.2,
+				"recall_cut_mult": 0.33
+			},
+			"max_stacks": 2,
+			"family": "tranchant_de_retour",
+			"hero": "fantassin",
+			"kit": "skill"
+		},
+		{
+			"id": "belier_de_siege",
+			"name": "Bélier de siège",
+			"rarity": "commun",
+			"description": "+20 % de dégâts pour la charge et l’onde du Bélier.",
+			"stats": {
+				"ram_damage_mult": 0.2
+			},
+			"max_stacks": 3,
+			"family": "belier_de_siege",
+			"hero": "breche",
+			"kit": "attack"
+		},
+		{
+			"id": "ligne_de_remparts",
+			"name": "Ligne de remparts",
+			"rarity": "super_rare",
+			"description": "+20 % de portée pour les remparts du combo et +9 % de rayon pour l’onde du Bélier.",
+			"stats": {
+				"rempart_range_mult": 0.2,
+				"ram_wave_mult": 0.09
+			},
+			"max_stacks": 2,
+			"family": "ligne_de_remparts",
+			"hero": "breche",
+			"kit": "attack"
+		},
+		{
+			"id": "eruption_ardente",
+			"name": "Éruption ardente",
+			"rarity": "commun",
+			"description": "+20 % de dégâts pour l’attaque aérienne de Sévère.",
+			"stats": {
+				"eruption_damage_mult": 0.2
+			},
+			"max_stacks": 3,
+			"family": "eruption_ardente",
+			"hero": "severe",
+			"kit": "attack"
+		},
+		{
+			"id": "fournaise_royale",
+			"name": "Fournaise royale",
+			"rarity": "super_rare",
+			"description": "La Couronne refrappe à 20 % des dégâts. +15 % aux dégâts de base de la détonation du Sceau.",
+			"stats": {
+				"couronne_echo_mult": 0.2,
+				"braise_detonation_mult": 0.15
+			},
+			"max_stacks": 1,
+			"family": "fournaise_royale",
+			"hero": "severe",
+			"kit": "ultimate"
+		},
+		{
+			"id": "contrebas",
+			"name": "Contrebas",
+			"rarity": "commun",
+			"description": "+20 % de dégâts au Piqué, bonus de rebond compris.",
+			"stats": {
+				"pique_damage_mult": 0.2
+			},
+			"max_stacks": 3,
+			"family": "contrebas",
+			"hero": "demain_9",
+			"kit": "attack"
+		},
+		{
+			"id": "repli_anticipe",
+			"name": "Repli anticipé",
+			"rarity": "super_rare",
+			"description": "+14 % de délai pour revenir. Le retour marqué rend 18 % de recharge du dash.",
+			"stats": {
+				"anchor_time_mult": 0.14,
+				"runner_dash_refund": 0.18
+			},
+			"max_stacks": 2,
+			"family": "repli_anticipe",
+			"hero": "demain_9",
+			"kit": "skill"
+		},
+		{
+			"id": "storm_undertow",
+			"name": "Ressac d’acier",
+			"rarity": "legendaire",
+			"description": "Quatre lames supplémentaires naissent aux abords de la Tempête et convergent vers toi.",
+			"special": "storm_undertow",
+			"max_stacks": 1,
+			"hero": "fantassin",
+			"kit": "ultimate"
+		},
+		{
+			"id": "citadel_gravity",
+			"name": "Citadelle inversée",
+			"rarity": "legendaire",
+			"description": "À la libération, attire les ennemis, puis frappe avec la Citadelle après 0,4 s. Les boss restent en place.",
+			"special": "citadel_gravity",
+			"max_stacks": 1,
+			"hero": "breche",
+			"kit": "ultimate"
+		},
+		{
+			"id": "crown_pyres",
+			"name": "Couronne des bûchers",
+			"rarity": "legendaire",
+			"description": "Laisse jusqu’à trois pièges de feu aux points d’impact de la Couronne. Ils explosent après une courte pause.",
+			"special": "crown_pyres",
+			"max_stacks": 1,
+			"hero": "severe",
+			"kit": "ultimate"
+		},
+		{
+			"id": "zero_point",
+			"name": "Point zéro",
+			"rarity": "legendaire",
+			"description": "Après les échos, le point de départ explose. Chaque téléportation réussie renforce l’explosion.",
+			"special": "zero_point",
+			"max_stacks": 1,
+			"hero": "demain_9",
+			"kit": "ultimate"
 		}
 	],
 	"special_params": {
+		"storm_undertow": {
+			"blades": 4,
+			"radius": 6.0,
+			"damage_ratio": 0.65
+		},
+		"citadel_gravity": {
+			"delay": 0.4,
+			"force": 16.0
+		},
+		"crown_pyres": {
+			"max_pyres": 3,
+			"radius": 2.2,
+			"delay": 0.55,
+			"damage_ratio": 0.6
+		},
+		"zero_point": {
+			"radius": 3.6,
+			"base_damage_ratio": 0.45,
+			"damage_per_echo": 0.2
+		},
 		"dash_echo": {
 			"damage": 10,
 			"radius": 2.8
@@ -1005,12 +1143,14 @@
 		}
 	},
 	"stat_labels": {
+		"skill_damage_factor": "dégâts de compétence",
+		"skill_cooldown_factor": "temps de recharge de la compétence",
 		"damage_mult": "dégâts",
 		"attack_speed_mult": "vitesse d'attaque",
 		"move_speed_mult": "vitesse de déplacement",
 		"dash_cooldown_mult": "recharge du dash",
-		"skill_cooldown_mult": "recharge de la lame",
-		"skill_damage_mult": "dégâts de la lame",
+		"skill_cooldown_mult": "recharge de la compétence",
+		"skill_damage_mult": "dégâts de compétence",
 		"crit_chance": "chance de critique",
 		"armor": "points d'armure",
 		"max_health_add": "PV max",
@@ -1019,12 +1159,16 @@
 		"attack_speed_mult_x": "vitesse d'attaque",
 		"move_speed_mult_x": "vitesse de déplacement",
 		"dash_cooldown_mult_x": "recharge du dash",
-		"skill_cooldown_mult_x": "recharge de la lame",
-		"skill_damage_mult_x": "dégâts de la lame",
+		"skill_cooldown_mult_x": "recharge de la compétence",
+		"skill_damage_mult_x": "dégâts de compétence",
 		"max_health_x": "PV max",
 		"crit_damage": "dégâts critiques"
 	},
 	"special_labels": {
+		"storm_undertow": "Quatre lames supplémentaires naissent aux abords de la Tempête et convergent vers toi.",
+		"citadel_gravity": "À la libération, attire les ennemis, puis frappe avec la Citadelle après 0,4 s. Les boss restent en place.",
+		"crown_pyres": "Laisse jusqu’à trois pièges de feu aux points d’impact de la Couronne. Ils explosent après une courte pause.",
+		"zero_point": "Après les échos, le point de départ explose. Chaque téléportation réussie renforce l’explosion.",
 		"dash_echo": "Ton dash laisse un écho qui frappe.",
 		"overcharge_chain": "Tous les 5 coups, un éclair rebondit.",
 		"vampire_kill": "Chaque kill te soigne.",
@@ -1165,6 +1309,10 @@
 		},
 		"tolerance": 0.25,
 		"unit": {
+			"plunge_damage_mult": 0.2,
+			"ram_damage_mult": 0.2,
+			"eruption_damage_mult": 0.2,
+			"pique_damage_mult": 0.2,
 			"damage_mult": 0.15,
 			"attack_speed_mult": 0.15,
 			"crit_chance": 0.15,
@@ -1213,6 +1361,10 @@
 			"return_reserve": 0.5
 		},
 		"effect_points": {
+			"storm_undertow": 8,
+			"citadel_gravity": 8,
+			"crown_pyres": 8,
+			"zero_point": 8,
 			"dash_echo": 1,
 			"overcharge_chain": 2,
 			"vampire_kill": 2,
@@ -1226,7 +1378,6 @@
 			"bulwark_pulse": 3
 		},
 		"exempt": [
-			"plaques_blindage",
 			"lame_aiguisee",
 			"puissance_rare",
 			"puissance_super_rare",
@@ -1236,6 +1387,10 @@
 		"fallback_item": "lame_aiguisee"
 	},
 	"special_heroes": {
+		"storm_undertow": "fantassin",
+		"citadel_gravity": "breche",
+		"crown_pyres": "severe",
+		"zero_point": "demain_9",
 		"twin_boomerang": "fantassin",
 		"storm_blades": "fantassin",
 		"storm_rust": "fantassin",
@@ -1272,6 +1427,10 @@
 			"pickup_radius_add": 2
 		},
 		"effect_points": {
+			"storm_undertow": 8,
+			"citadel_gravity": 8,
+			"crown_pyres": 8,
+			"zero_point": 8,
 			"dash_echo": 1,
 			"overcharge_chain": 2,
 			"vampire_kill": 2,

@@ -66,7 +66,7 @@ ennemi n'apparaisse : s'il se fait encercler, c'est qu'il s'est mal placé.
 11. **Boss** : à 10:00 et 20:00, la file en cours est annulée et les apparitions s'arrêtent (les ennemis déjà présents
     restent) ; le système Boss prend la main. Après la mort du boss : pause de 6 s, puis vague suivante. Après la vague 20 :
     boss final, plus aucune vague.
-12. **Montée des PV** : `PV = PV_type × (1 + 0,12 × (w − 1))`, Élites comprises (avant leur ×5).
+12. **Montée des PV** : les PV du type sont multipliés par la courbe F1b, puis par le bonus d'Élite le cas échéant.
 13. **Coop** (F7) : budget, nombre moyen d'Élites et plafond multipliés par `M(N) = 1 + 0,6 × (N − 1)`. Les PV ne changent pas.
 14. **Hasard à graine** : composition et type de vague dans `waves` ; positions, tailles de groupe, Élites et affixes dans
     `spawns`. Aucun `randf()` ni `shuffle()` global. Même graine + mêmes actions → mêmes vagues.
@@ -116,8 +116,7 @@ par minute. À vérifier par simulation (écart toléré : ±15 % sur `X(t)`).
 **F1b — Montée de fin de partie** *(décision 2026-11-12, retour de jeu : une fois le héros fort, les vagues tardives
 devenaient trop faciles, les boss restaient bien réglés)* : au-delà de la vague `late_from_wave` = 6, budget et PV gagnent
 un terme quadratique. `d = max(w − 6, 0)` ; `B(w) = 12 + 1,3 × (w − 1) + 0,05 × d²` ; PV (R12) :
-`1 + 0,58 × (w − 1) + 0,02 × d²`. w = 8 → 21,3 ; w = 20 → 46,5 (au lieu de 36,7). Simulation (`tests/balance`) : le
-nettoyage d'une vague par un joueur moyen passe de 31 % à 49 % de la vague 20 (vague 10 : 28 % → 30 %), boss inchangés.
+`1 + 0,58 × (w − 1) + 0,017 × d²`. Le budget vaut 21,3 en vague 8 et 46,5 en vague 20. Le coefficient de PV de fin de partie est passé de 0,02 à 0,017 en v87, soit environ 4 % de PV de moins à la vague 20. Voir le [bilan v87](../../production/audits/2026-11-30-equilibrage.md).
 
 **F8 — Dégâts des ennemis par vague** : un ennemi apparu à la vague `w` frappe avec
 `(1 + 0,04 × (w − 1)) × multiplicateur de difficulté` (vague 20 : ×1,76 en Normal) ; projectiles et flaques d'Élites
@@ -186,7 +185,8 @@ Dans `assets/data/arena_waves.json` (nouveau schéma) :
 | Vague de déblocage des types | 1 / 2 / 4 / 6 | — | Apprentissage progressif |
 | Élites `e(w)` | 0,45 + 0,03 w | — | Pics de menace |
 | `max_alive` | 6 → 30 en 20 min | 20 – 40 en fin | Chaos maximal |
-| `health_growth_per_wave` | 0,12 | 0,08 – 0,18 | Pression en fin de partie |
+| `health_growth_per_wave` | 0,58 | Courbe F1b | Croissance linéaire des PV |
+| `health_growth_late` | 0,017 | Courbe F1b | Croissance supplémentaire après la vague 6 |
 | Chance de vague spéciale / garantie | 25 % / après 5 | 15 – 35 % | Surprise |
 | `M(N)` par joueur en plus | 0,6 | 0,4 – 0,8 | Difficulté en coop |
 | Anneau d'apparition | 9 – 22 m, ≥ 8 m | — | Encerclement |
@@ -230,7 +230,7 @@ plafond de 60), `design/gdd/xp-et-niveaux.md` (F1 revenu, division par `M(N)`), 
 | CA-08 | R8 | **Étant donné** une vague complète, **quand** on compte les apparitions, **alors** chaque ennemi a été précédé d'un cercle de 36 ticks à sa position. | Intégration — `test_spawn_marker.gd` |
 | CA-09 | R10, R6 | **Étant donné** une vague dont 5 ennemis restent vivants à 65 s, **quand** la vague suivante commence, **alors** la file restante est annulée, les 5 restent, et les nouvelles apparitions respectent le plafond en les comptant. | Intégration — `test_wave_timeout.gd` |
 | CA-10 | R11 | **Étant donné** l'horloge qui atteint 10:00 en pleine vague, **quand** le boss arrive, **alors** plus aucune apparition jusqu'à sa mort, puis 6 s de pause et la vague suivante. | Intégration — `test_boss_pause.gd` |
-| CA-11 | R12 | **Étant donné** un Faucheur à la vague 11, **quand** il apparaît, **alors** 30 × 2,2 = 66 PV ; en Élite, 330 PV. | Logique — `test_wave_health.gd` |
+| CA-11 | R12 | En vague 11, un Faucheur en Normal solo a 216,75 PV selon F1b. En Élite, il a 1 083,75 PV avant affixe. | Logique — `tests/unit/waves/wave_composer_elites_test.gd` |
 | CA-12 | F7 | **Étant donné** N = 3 à la vague 1, **quand** on compose, **alors** budget 26,4 et plafond 13 (round(6 × 2,2)) ; la valeur d'une gemme de Faucheur vaut 1/2,2. | Logique — `test_coop_scaling.gd` |
 | CA-13 | R14 | **Étant donné** la même graine, **quand** on joue 10 vagues deux fois avec les mêmes entrées, **alors** compositions, types de vague, Élites, affixes et positions sont identiques ; le lint ne trouve aucun `randf()`/`shuffle()` global dans `src/gameplay/waves/`. | Intégration — `test_wave_determinism.gd` |
 | CA-14 | F1 ↔ XP | **Étant donné** une simulation d'un joueur qui nettoie chaque vague à 80 % de sa durée, **quand** on mesure l'XP cumulée à 3, 10 et 25 min, **alors** elle reste à ±15 % de `X(t)` (XP & niveaux F1). | Intégration — simulation d'équilibrage |

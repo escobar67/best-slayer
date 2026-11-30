@@ -73,7 +73,8 @@
     "gain_per_5_damage_taken": 1.0,
     "tags": [
       "appui",
-      "echo"
+      "echo",
+      "point_zero"
     ]
   },
   "passive": {
