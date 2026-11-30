@@ -478,12 +478,12 @@ func _physics_process(delta: float) -> void:
 			if _phase_time >= float(cfg.get("prep_time", 5.0)):
 				_start_next_wave()
 		Phase.WAVE:
-			if _phase_time >= float(cfg.get("wave_duration", 65.0)):
+			if current_wave < total_waves() and _phase_time >= float(cfg.get("wave_duration", 65.0)):
 				_end_wave()
 				return
 			_advance_markers()
 			var cleared := _queue.is_empty() and _announced.is_empty() and _wave_alive_count() == 0
-			if cleared or _phase_time >= float(cfg.get("wave_duration", 65.0)):
+			if cleared or (current_wave < total_waves() and _phase_time >= float(cfg.get("wave_duration", 65.0))):
 				_end_wave()
 			else:
 				_process_spawning(delta)
@@ -905,7 +905,7 @@ func _check_schedule() -> bool:
 		_start_mid_boss()
 		return true
 	var deadline := float(mode_cfg.get("final_boss_deadline", 0))
-	if deadline > 0.0 and elapsed >= deadline and not _final_started:
+	if deadline > 0.0 and elapsed >= deadline and not _final_started and (phase != Phase.WAVE or current_wave < total_waves()):
 		_start_final_boss()
 		return true
 	return false
