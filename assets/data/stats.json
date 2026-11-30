@@ -2,6 +2,26 @@
 	"schema_version": 1,
 	"_doc": "GDD Stats & modificateurs (F1, F2) et GDD Multijoueur PVE F12 (2026-11-22). soft_cap (K) : rendements décroissants sur la somme S > 0 de la couche add, S / (1 + S / K) (K = 3 : +2,0 → +1,2). kind haste : recharge = base × Πmult / (1 + R), R = somme des réductions, plancher 0,3 (−0,48 et −0,62 → × 0,476) ; kind cooldown : (1 + Σadd) × Πmult, plancher 0,3.",
 	"stats": {
+		"plunge_damage_mult": {
+			"base": 1,
+			"min": 1,
+			"max": 2
+		},
+		"ram_damage_mult": {
+			"base": 1,
+			"min": 1,
+			"max": 2
+		},
+		"eruption_damage_mult": {
+			"base": 1,
+			"min": 1,
+			"max": 2
+		},
+		"pique_damage_mult": {
+			"base": 1,
+			"min": 1,
+			"max": 2
+		},
 		"damage_mult": {
 			"base": 1.0,
 			"min": 0.1,
@@ -279,6 +299,22 @@
 		}
 	},
 	"item_stat_map": {
+		"plunge_damage_mult": {
+			"stat": "plunge_damage_mult",
+			"layer": "add"
+		},
+		"ram_damage_mult": {
+			"stat": "ram_damage_mult",
+			"layer": "add"
+		},
+		"eruption_damage_mult": {
+			"stat": "eruption_damage_mult",
+			"layer": "add"
+		},
+		"pique_damage_mult": {
+			"stat": "pique_damage_mult",
+			"layer": "add"
+		},
 		"damage_mult": {
 			"stat": "damage_mult",
 			"layer": "add"

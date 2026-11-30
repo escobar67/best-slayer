@@ -34,6 +34,8 @@ var hit_radius := 1.4
 var knockback := 3.0
 ## Lame de l'ultime : n'est pas rattrapée et ne remplit pas la jauge
 var from_ult := false
+## Les lames du Ressac partagent leurs touches pour que leur convergence ne multiplie pas les dégâts.
+var convergence_hits: RefCounted
 
 var _returning := false
 var _travelled := 0.0
@@ -207,7 +209,13 @@ func _physics_process(delta: float) -> void:
 				caught.emit()
 			queue_free()
 			return
-		global_position += to.normalized() * minf(return_speed * delta, to.length())
+		var next := global_position + to.normalized() * minf(return_speed * delta, to.length())
+		if convergence_hits != null:
+			var query := PhysicsRayQueryParameters3D.create(global_position, next, 1)
+			if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+				queue_free()
+				return
+		global_position = next
 	_hit_enemies(prev)
 
 
@@ -225,7 +233,9 @@ func _hit_enemies(prev: Vector3) -> void:
 	for enemy in HitQuery.sweep(world, prev, global_position, hit_radius, HitQuery.LAYER_ENEMY, [thrower]):
 		if not _hits.try_register(enemy):
 			continue
-		var bonus := float(thrower.call("blade_rust", enemy, from_ult)) if thrower.has_method("blade_rust") else 0.0
+		if convergence_hits != null and not convergence_hits.try_register(enemy):
+			continue
+		var bonus := float(thrower.call("blade_rust", enemy, from_ult)) if convergence_hits == null and thrower.has_method("blade_rust") else 0.0
 		var landed := Combat.hit(enemy, damage * (return_damage_mult if _returning else 1.0) + bonus, global_position, knockback,
 				{"source": thrower, "team": "hero", "damage_stat": stat, "tag": "blade_ult" if from_ult else "blade"})
 		if landed > 0:

@@ -10,7 +10,8 @@ const REMOVED := ["blade_range_mult_rare", "blade_return_mult_epique", "rempart_
 	"braise_radius_mult_epique", "seisme_radius_mult_super_rare", "echo_damage_mult_super_rare",
 	"couronne_echo_mult_super_rare", "braise_detonation_mult_legendaire", "armor_power_mult_rare",
 	"recall_cut_mult_rare", "rempart_guard_mult_epique", "anchor_time_mult_rare", "runner_heal_mult_epique",
-	"runner_dash_refund_super_rare", "braise_interval_mult_rare"]
+	"runner_dash_refund_super_rare", "braise_interval_mult_rare", "sablier_fele",
+	"plaques_blindage", "braise_detonation_mult_super_rare"]
 
 
 func _loot() -> Dictionary:

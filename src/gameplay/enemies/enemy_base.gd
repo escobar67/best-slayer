@@ -509,6 +509,14 @@ func on_damage(final: int, packet: RefCounted) -> void:
 	_take_damage(float(final), packet)
 
 
+func pull_toward(center: Vector3, strength: float) -> void:
+	if is_dead or is_in_group("boss"):
+		return
+	var toward := center - global_position
+	toward.y = 0.0
+	_knockback = toward.normalized() * strength * (1.0 - knockback_resist)
+
+
 func _take_damage(dmg: float, packet: RefCounted) -> void:
 	if is_dead:
 		return

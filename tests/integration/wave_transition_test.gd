@@ -105,6 +105,15 @@ func test_wave_twenty_leads_to_recycleur_even_before_the_deadline() -> void:
 	director.server.tick = 876 * 60
 	director._phase_time = float(director.cfg["wave_duration"])
 	await get_tree().physics_frame
+	assert_int(director.phase).is_equal(Director.Phase.WAVE)
+	director.server.tick = 1620 * 60
+	await get_tree().physics_frame
+	assert_int(director.phase).is_equal(Director.Phase.WAVE)
+	director.server.tick = 876 * 60
+	director._cancel_spawns()
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		enemy.queue_free()
+	await get_tree().process_frame
 	await get_tree().physics_frame
 	assert_int(director.phase).is_equal(Director.Phase.BREAK)
 	assert_float(director.final_boss_in()).is_greater(0.0)

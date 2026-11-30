@@ -6,6 +6,8 @@ extends GdUnitTestSuite
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const Hub := preload("res://src/levels/hub/hub.tscn")
 const Menu := preload("res://src/ui/main_menu.tscn")
+const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
+const Faucheur := preload("res://src/gameplay/enemies/enemy.tscn")
 
 var _root: Node3D
 var _previous_hero: String
@@ -40,6 +42,90 @@ func _practice(id: String, distance: float) -> Array:
 
 func _special(hero: Node, id: String, special: String) -> void:
 	hero.add_item({"id": id, "special": special})
+
+
+func _catalog_card(id: String) -> Dictionary:
+	for item: Dictionary in ItemDB.data()["items"]:
+		if item["id"] == id:
+			return item
+	return {}
+
+
+func test_fantassin_undertow_spawns_inward_blades_from_the_edge() -> void:
+	var hero: Node3D = (await _practice("fantassin", 2.0))[0]
+	hero.add_item(_catalog_card("storm_undertow"))
+	hero._release_ultimate()
+	var blades := []
+	for node: Node in hero.get_parent().get_children():
+		if node.get("convergence_hits") != null:
+			blades.append(node)
+	assert_int(blades.size()).is_equal(4)
+	for blade: Node3D in blades:
+		assert_bool(blade.get("convergence_hits") == blades[0].get("convergence_hits")).is_true()
+		assert_bool(bool(blade.get("_returning"))).is_true()
+		assert_float(blade.global_position.distance_to(hero.global_position)).is_greater(2.0)
+
+
+func test_breche_inverse_citadel_delays_the_outgoing_wave() -> void:
+	var scene := await _practice("breche", 2.5)
+	var hero: Node = scene[0]
+	var dummy: Node = scene[1]
+	var tags: Array[String] = []
+	dummy.struck.connect(func(packet: RefCounted) -> void: tags.append(str(packet.tag)))
+	var enemy := Faucheur.instantiate() as CharacterBody3D
+	_root.add_child(enemy)
+	enemy.set_physics_process(false)
+	enemy.global_position = hero.global_position + Vector3(2.0, 0.0, -1.5)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	hero.add_item(_catalog_card("citadel_gravity"))
+	hero._release_ultimate()
+	var inward: Vector3 = hero.global_position - enemy.global_position
+	assert_float(inward.dot(enemy.get("_knockback"))).is_greater(0.0)
+	enemy.set("_knockback", Vector3.ZERO)
+	enemy.add_to_group("boss")
+	enemy.call("pull_toward", hero.global_position, 16.0)
+	assert_vector(enemy.get("_knockback")).is_equal(Vector3.ZERO)
+	var kit: RefCounted = hero._roster_kit
+	kit.tick(0.2)
+	assert_int(dummy._last).is_equal(0)
+	kit.tick(0.3)
+	kit.tick(0.8)
+	assert_array(tags).contains(["citadelle"])
+
+
+func test_severe_crown_ignites_and_bursts_beneath_a_target() -> void:
+	var scene := await _practice("severe", 4.0)
+	var hero: Node = scene[0]
+	var dummy: Node = scene[1]
+	var tags: Array[String] = []
+	dummy.struck.connect(func(packet: RefCounted) -> void: tags.append(str(packet.tag)))
+	hero.add_item(_catalog_card("crown_pyres"))
+	hero._release_ultimate()
+	var kit: RefCounted = hero._roster_kit
+	for i in 30:
+		kit.tick(0.02)
+	assert_array(tags).contains(["couronne"])
+	assert_array(tags).not_contains(["bûcher"])
+	for i in 35:
+		kit.tick(0.02)
+	assert_int(tags.count("bûcher")).is_equal(1)
+
+
+func test_demain_zero_point_hits_at_the_cast_origin_after_the_echoes() -> void:
+	var scene := await _practice("demain_9", 2.5)
+	var hero: Node = scene[0]
+	var dummy: Node = scene[1]
+	var tags: Array[String] = []
+	dummy.struck.connect(func(packet: RefCounted) -> void: tags.append(str(packet.tag)))
+	var origin: Vector3 = hero.global_position
+	hero.add_item(_catalog_card("zero_point"))
+	hero._release_ultimate()
+	var kit: RefCounted = hero._roster_kit
+	for i in 30:
+		kit.tick(0.04)
+	assert_vector(hero.global_position).is_equal_approx(origin, Vector3.ONE * 0.03)
+	assert_int(tags.count("point_zero")).is_equal(1)
 
 
 func test_cape_second_wind_saves_once_heals_on_hits_then_needs_kills() -> void:

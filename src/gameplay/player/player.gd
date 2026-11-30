@@ -1140,16 +1140,17 @@ func _plunge_tip() -> Vector3:
 func _plunge_stab(radius: float) -> Array:
 	var tip := _plunge_tip()
 	var knockback := float(_plunge_cfg["knockback"])
+	var damage_mult := stat("plunge_damage_mult")
 	var touched: Array = []
 	for node: Node3D in HitQuery.disc(get_world_3d(), tip, float(_plunge_cfg["stab_radius"]), HitQuery.LAYER_ENEMY, [self]):
-		if Combat.hit(node, float(_plunge_cfg.get("stab_damage", _plunge_cfg["damage"])), global_position, knockback,
+		if Combat.hit(node, float(_plunge_cfg.get("stab_damage", _plunge_cfg["damage"])) * damage_mult, global_position, knockback,
 				_hero_opts({"tag": "plunge"})) > 0:
 			_add_rust(node, int(_plunge_cfg.get("stab_rust_marks", 1)))
 			touched.append(node)
 	for node: Node3D in HitQuery.disc(get_world_3d(), global_position, radius, HitQuery.LAYER_ENEMY, [self]):
 		if node in touched:
 			continue
-		if Combat.hit(node, float(_plunge_cfg["damage"]), global_position, knockback, _hero_opts({"area": true, "tag": "plunge"})) > 0:
+		if Combat.hit(node, float(_plunge_cfg["damage"]) * damage_mult, global_position, knockback, _hero_opts({"area": true, "tag": "plunge"})) > 0:
 			touched.append(node)
 	return touched
 
@@ -2985,15 +2986,10 @@ func _release_ultimate() -> void:
 	var count := int(u.get("blades", 8)) + special_count("storm_blades") * int(ItemDB.special_param("storm_blades", "blades_add", 4.0))
 	for i in count:
 		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * float(i) / float(count))
-		var blade := BoomerangScript.new() as Node3D
-		blade.set("thrower", self)
-		blade.set("direction", dir)
-		blade.set("damage", float(u.get("damage", 18.0)) * stat("skill_damage_mult") * storm_bonus)
-		blade.set("max_distance", float(u.get("distance", 9.0)))
-		blade.set("knockback", float(u.get("knockback", 5.0)))
-		blade.set("from_ult", true)
-		get_parent().add_child(blade)
-		blade.global_position = global_position + Vector3(0.0, 1.1, 0.0) + dir * 0.8
+		var start := global_position + Vector3(0.0, 1.1, 0.0) + dir * 0.8
+		_spawn_storm_blade(u, start, dir, storm_bonus)
+	if special_count("storm_undertow") > 0:
+		_spawn_storm_undertow(u)
 	# Légendaire « Tempête d’Emprise » : la lame est prête aussitôt, et les éclats ne rechargent pas la jauge un moment
 	if special_count("storm_rust") > 0:
 		_skill_cooldown_left = 0.0
@@ -3012,6 +3008,37 @@ func _release_ultimate() -> void:
 	ultimate_used.emit()
 	if hub_mode:
 		add_ult_charge(ult_max())
+
+
+func _spawn_storm_blade(config: Dictionary, start: Vector3, direction: Vector3, power: float,
+		convergence_hits: RefCounted = null) -> void:
+	var blade := BoomerangScript.new()
+	blade.thrower = self
+	blade.direction = direction
+	blade.damage = float(config.get("damage", 18.0)) * stat("skill_damage_mult") * power
+	blade.max_distance = float(config.get("distance", 9.0))
+	blade.knockback = float(config.get("knockback", 5.0))
+	blade.from_ult = true
+	blade.convergence_hits = convergence_hits
+	get_parent().add_child(blade)
+	blade.global_position = start
+	if convergence_hits != null:
+		blade.recall()
+
+
+func _spawn_storm_undertow(config: Dictionary) -> void:
+	var count := int(ItemDB.special_param("storm_undertow", "blades", 4.0))
+	var radius := ItemDB.special_param("storm_undertow", "radius", 6.0)
+	var power := ItemDB.special_param("storm_undertow", "damage_ratio", 0.65)
+	var hits := HitRegistry.new()
+	var center := global_position + Vector3.UP * 1.1
+	for i in count:
+		var outward := Vector3.FORWARD.rotated(Vector3.UP, TAU * (float(i) + 0.5) / float(count))
+		var query := PhysicsRayQueryParameters3D.create(center, center + outward * radius, 1)
+		var wall := get_world_3d().direct_space_state.intersect_ray(query)
+		var start: Vector3 = wall["position"] - outward * 0.2 if not wall.is_empty() else query.to
+		if start.distance_squared_to(center) > 1.0:
+			_spawn_storm_blade(config, start, -outward, power, hits)
 
 
 func get_ultimate_ratio() -> float:

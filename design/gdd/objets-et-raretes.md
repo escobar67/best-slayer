@@ -115,15 +115,17 @@ w'_i = int( w_i × (1 + luck × i) + 0,5 )      i = 0 (commun) … 5 (unique)
 
 | Variable | Type | Plage | Description |
 |---|---|---|---|
-| `w_i` | entier | 550 / 280 / 100 / 50 / 20 / 15 | Poids de base de la rareté `i` |
+| `w_i` | entier | 510 / 300 / 120 / 50 / 20 / 10 | Poids de base de la rareté `i` |
 | `luck` | float | 0 – **1,0** (plafond) | Stat Chance du joueur (couche `flat`, apportée par des objets) |
 
-| `luck` | Commun | Rare | Super rare | Épique | Légendaire | Unique | ≥ 1 épique+ par offre |
+| `luck` | Commun | Rare | Super rare | Épique | Légendaire | Unique | ≥ 1 épique+ en 3 tirages indépendants |
 |---|---|---|---|---|---|---|---|
-| 0 | 54,2 % | 27,6 % | 9,9 % | 4,9 % | 2,0 % | 1,5 % | 23,1 % |
-| 0,25 | 45,4 % | 28,9 % | 12,4 % | 7,3 % | 3,3 % | 2,8 % | 35,0 % |
-| 0,5 | 39,1 % | 29,9 % | 14,2 % | 8,9 % | 4,3 % | 3,7 % | 42,5 % |
-| 1,0 | 30,6 % | 31,1 % | 16,7 % | 11,1 % | 5,6 % | 5,0 % | 51,9 % |
+| 0 | 50,5 % | 29,7 % | 11,9 % | 5,0 % | 2,0 % | 1,0 % | 21,9 % |
+| 0,25 | 41,9 % | 30,8 % | 14,8 % | 7,2 % | 3,3 % | 1,9 % | 32,8 % |
+| 0,5 | 35,9 % | 31,7 % | 16,9 % | 8,8 % | 4,2 % | 2,5 % | 39,6 % |
+| 1,0 | 27,9 % | 32,8 % | 19,7 % | 10,9 % | 5,5 % | 3,3 % | 48,2 % |
+
+Les offres réelles excluent les familles ou exemplaires épuisés et peuvent avoir une rareté minimale. Le tableau isole la pondération de base.
 
 (La variante exponentielle `(1+luck)^i` a été écartée : 17,7 % d'Uniques à `luck` 1.)
 
@@ -134,13 +136,13 @@ w'_i = int( w_i × (1 + luck × i) + 0,5 )      i = 0 (commun) … 5 (unique)
 
 **F2 bis — Carte de kit** *(implémenté le 2026-11-12, `LootOffer.ensure_kit_card`)*. Un *augment de kit* est un objet
 qui porte `hero` et `kit` (GDD Héros R8). Après F2, si l'offre n'en contient aucun, on tire `kit_offer_chance`
-(`progression.json`, 0,3) dans le flux de l'offre. En cas de succès, une carte dont la rareté possède un augment de kit
+(`progression.json`, 0,42) dans le flux de l'offre. En cas de succès, une carte dont la rareté possède un augment de kit
 disponible est remplacée par cet augment (place et augment tirés dans le même flux, candidats triés par `id`).
 La rareté ne change jamais : la puissance moyenne d'une offre reste celle de F1. Règles liées :
 - un augment dont la stat est déjà à sa borne n'est plus proposé (`ItemDB.capped_kit_stats`) ;
 - la carte d'un augment porte pour étiquette la pièce de kit modifiée (Attaque, Compétence, Ultime, Passif) ;
 - à 0,6, le modèle de durée des boss (`tests/balance/boss_ttk_test.gd`) sortait de sa cible de 18 % : les cartes de
-  kit prenaient la place de cartes de dégâts bruts. 0,3 garde les durées dans la cible. Valeur à régler au ressenti.
+  kit prenaient la place de cartes de dégâts bruts. Le passage de 0,30 à 0,42 et l'ajout de cartes de kit communes sont documentés dans le [bilan v87](../../production/audits/2026-11-30-equilibrage.md).
 
 Rythme : XP cumulée pour `n` niveaux = `n² + 3n` → **5 montées de niveau** dans la tranche verticale actuelle
 (~50 XP) ; cible de la partie de 30 min : **20 à 25 montées** (une offre toutes les 70 – 90 s), soit ≈ 6,5 cartes
@@ -189,14 +191,13 @@ Le catalogue courant est dans `assets/data/loot_items.json`. Une offre contient 
 | Vampirisme Rouillé | rare | effet `vampire_kill` | — | 2 |
 | Réflexes Vifs | rare | `dash_cooldown` add −0,20 | 3 | 2 |
 | Frénésie | rare | `attack_speed` add **+0,25** (était +0,15) | — | 1,67 |
-| Plaques de Blindage | rare | `armor` flat **+10** | 15 | 0,5 *(sous-budget, voir Open Questions)* |
-| Lame Boomerang Affûtée | rare | `skill_damage` add +0,30 ; `skill_cooldown` add −0,10 | — | 1,67 |
+| Plaques de blindage | rare | `armor` flat **+27** | — | 1,8 |
+| Catalyseur | rare | `skill_damage` add +0,30, `skill_cooldown` add −0,10 | — | 1,67 |
 | Œil du Chasseur | super rare | `crit_chance` flat **+0,20** ; `crit_damage` flat **+0,5** | — | 2,33 |
 | Boomerang Jumeau | super rare | effet `twin_boomerang` | 3 | 3 |
 | Finisher Explosif | épique | effet `finisher_blast` | — | 5 |
 | Cœur de Réacteur Maudit | épique | `damage` **mult ×1,5** ; `max_health` flat −30 | 1 | 4,25 |
 | Cape du Dernier Souffle | légendaire | effet `last_breath` (« Second souffle », refait le 2026-11-13) | 1 | 8 |
-| Sablier Fêlé | légendaire | effet `hourglass` | **1** (était 2) | 8 |
 
 Le champ `special` devient `effect` ; les paramètres restent dans `special_params`.
 
@@ -245,10 +246,10 @@ Stats & modificateurs (4 — couches, stat `luck`), Combat & dégâts (5 — év
 
 | Réglage | Valeur | Effet |
 |---|---|---|
-| Poids des raretés | 550 / 280 / 100 / 50 / 20 / 15 | Fréquence de chaque rareté |
+| Poids des raretés | 510 / 300 / 120 / 50 / 20 / 10 | Fréquence de chaque rareté |
 | Plafond de `luck` | 1,0 | Puissance maximale de la Chance |
 | Choix par offre / relances par partie | 3 / 3 | Agentivité du joueur face au hasard |
-| `kit_offer_chance` | 0,3 | Part des offres sans augment de kit qui en reçoivent un (F2 bis) |
+| `kit_offer_chance` | 0,42 | Probabilité de tenter le remplacement d'une carte, si aucun augment de kit (F2 bis) |
 | Budgets de puissance | 1 / 2 / 3 / 5 / 8, Unique 6 – 8 | Équilibre entre raretés |
 | Valeur d'un point par stat | table F3 | Conversion stats ↔ puissance |
 | Seuil anti-malus | `max_health` ≥ 50 | Empêche les builds injouables |
@@ -284,7 +285,7 @@ Stats & modificateurs (4 — couches, stat `luck`), Combat & dégâts (5 — év
 
 | # | Source | Critère (Étant donné / Quand / Alors) |
 |---|---|---|
-| CA-01 | F1 | **Étant donné** `luck` 0, **quand** on tire 100 000 raretés, **alors** les fréquences sont proches de 54,2 / 27,6 / 9,9 / 4,9 / 2,0 / 1,5 % (tolérance 1 point) ; à `luck` 1,0 elles sont proches de 30,6 / 31,1 / 16,7 / 11,1 / 5,6 / 5,0 %. |
+| CA-01 | F1 | Sur 100 000 tirages à `luck` 0, les fréquences suivent les poids du tableau F1. À `luck` 1,0, les poids des raretés supérieures augmentent selon F1. |
 | CA-02 | R4, F2 | **Étant donné** une montée de niveau, **quand** l'offre est tirée, **alors** elle contient 3 objets distincts tirés dans le flux `loot:<slot>` du joueur. |
 | CA-03 | R5 | **Étant donné** 3 relances par partie, **quand** le joueur relance, **alors** les 3 objets sont remplacés par un tirage du flux `loot_reroll:<slot>` sans changer les offres déjà tirées ; à 0 relance restante, la relance est refusée. |
 | CA-04 | ADR-0007 | **Étant donné** la même graine et les mêmes choix, **quand** deux parties sont jouées, **alors** les offres proposées sont identiques. |
@@ -362,7 +363,7 @@ puissance (×0,8), cadence (×0,7) → probabilité armure 2 / 3,5 = 57 %.
 
 ## Open Questions
 
-1. **Plaques de Blindage** : l'auteur a validé +10 points d'armure (Stats & modificateurs) ; avec F3, l'objet vaut 0,5 point, soit la moitié du budget d'un commun, alors qu'il est rare. `economy-designer` proposait +30 points (5 exemplaires max). À trancher en test de jeu.
+1. **Plaques de blindage** : la carte rare à +27 armure couvre désormais cette famille. L'ancienne carte à +10 armure a été retirée des offres en v87.
 2. Objets qui donnent de la Chance (`luck`) : lesquels, et à quelle rareté ? (aucun dans le catalogue actuel)
 3. Valeur des effets en points : à recaler après les premiers tests de jeu.
 4. Contenu cible : combien d'objets par rareté pour la version 1 (aujourd'hui 17) ?

@@ -44,6 +44,7 @@ var _step_in := 0.0
 var _echoes: Array[Vector3] = []
 var _echo_left := 0.0
 var _echo_damage := 0.0
+var _zero_point_echoes := 0
 var _runner_passive: Dictionary
 var _heal_reserve := 0.0
 var _severe_attack: Dictionary
@@ -61,6 +62,9 @@ var guard_armor := 0.0
 var _crown_echo_in := -1.0
 var _crown_echo_dir := Vector3.FORWARD
 var _crown_scale := 1.0
+var _crown_pyres: Array[Dictionary] = []
+var _pyres_remaining := 0
+var _citadel_pending: Dictionary = {}
 ## Instant (horloge du kit) où Brèche a posé sa garde : fenêtre de l'augment « Parade parfaite ».
 var _guard_posed_at := -100.0
 ## Instant à partir duquel « Temps rendu » peut de nouveau remplir la réserve de Temps volé.
@@ -89,6 +93,8 @@ func _crescent_hit(enemy: Node3D, step: int, origin: Vector3) -> void:
 		if Combat.hit(enemy, float(ultimate_data["damage"]) * _crown_scale * player.stat("skill_damage_mult"), origin,
 				float(ultimate_data["knockback"]), player._hero_opts({"tag": "couronne", "type": "feu", "area": true})) > 0:
 			impact_feel(enemy, "ultimate")
+			if _pyres_remaining > 0:
+				_plant_crown_pyre(enemy.global_position)
 		return
 	var damage := float(_severe_attack["combo_damage"][step])
 	if step == 2:
@@ -222,6 +228,7 @@ func tick(delta: float) -> void:
 	_clock += delta
 	if crescents:
 		crescents.tick(delta)
+		_tick_crown_pyres()
 	bolts.tick(delta, player, _clip_path, _bolt_hit)
 	if _crown_echo_in >= 0.0:
 		_crown_echo_in -= delta
@@ -238,6 +245,9 @@ func tick(delta: float) -> void:
 	if id == "breche":
 		_tick_volley(delta)
 		_tick_waves(delta)
+		if not _citadel_pending.is_empty() and _clock >= float(_citadel_pending["release"]):
+			_release_citadel(_citadel_pending["center"], _citadel_pending["radius"], _citadel_pending["damage"])
+			_citadel_pending.clear()
 	if guard_left > 0.0:
 		guard_left = maxf(guard_left - delta, 0.0)
 		if _guard_wall != null:
@@ -274,6 +284,8 @@ func tick(delta: float) -> void:
 			if echo_marks:
 				echo_damage *= 1.0 + ItemDB.special_param("echo_marks", "damage_bonus", 0.5)
 			var touched := _area(echo, float(ultimate_data.get("radius", 1.65)), echo_damage, "echo")
+			if _echoes.is_empty() and _zero_point_echoes > 0:
+				_release_zero_point()
 			# Légendaire « Trois temps » : chaque écho marque ses cibles ; le dernier recharge l'Aller-retour
 			if echo_marks:
 				for enemy: Node3D in touched:
@@ -366,7 +378,7 @@ func severe_plunge() -> int:
 	Audio.play(player._attack_sfx("plunge", "severe_onde"), center)
 	var hits := 0
 	for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
-		if Combat.hit(enemy, float(cfg.get("damage", 28.0)), center, float(cfg.get("knockback", 14.0)),
+		if Combat.hit(enemy, float(cfg.get("damage", 28.0)) * player.stat("eruption_damage_mult"), center, float(cfg.get("knockback", 14.0)),
 				player._hero_opts({"tag": "plunge", "type": "feu", "area": true})) > 0:
 			hits += 1
 	# Augment « Chute ardente » : l'onde aérienne fait détoner le sceau à toute distance et rend de la recharge
@@ -417,11 +429,12 @@ func ultimate(direction: Vector3) -> void:
 			damage += stored_impact * charged
 			guard_left = 0.0
 			stored_impact = 0.0
-			_start_wave(_floor_point(player.global_position), reach * player.stat("seisme_radius_mult"),
-				float(ultimate_data["wave_time"]), {
-					"damage": damage, "knockback": float(ultimate_data["knockback"]),
-					"tag": "citadelle", "skill": true,
-				}, 1.0)
+			var center := _floor_point(player.global_position)
+			var radius: float = reach * player.stat("seisme_radius_mult")
+			if player.special_count("citadel_gravity") > 0:
+				_prepare_citadel_pull(center, radius, damage)
+			else:
+				_release_citadel(center, radius, damage)
 			if charged > 0.0:
 				guard_left = float(ultimate_data.get("charged_guard_time", 1.2))
 				_guard_posed_at = _clock
@@ -437,6 +450,8 @@ func ultimate(direction: Vector3) -> void:
 			player.add_shake(1.0)
 		"severe":
 			_crown_scale = 1.0
+			_crown_pyres.clear()
+			_pyres_remaining = int(ItemDB.special_param("crown_pyres", "max_pyres", 3.0)) if player.special_count("crown_pyres") > 0 else 0
 			crescents.release_ultimate(direction, ultimate_data, _floor_point(player.global_position))
 			Audio.play(player._attack_sfx("ult_release", "severe_couronne"), player.global_position)
 			if player.stat("couronne_echo_mult") > 0.0:
@@ -449,6 +464,7 @@ func ultimate(direction: Vector3) -> void:
 				_ultimate_targets.append(weakref(enemy))
 			_ultimate_return = not _ultimate_targets.is_empty()
 			_echoes.clear()
+			_zero_point_echoes = 0
 			_echo_damage = damage
 			_echo_left = float(ultimate_data.get("echo_delay", 0.35))
 			_step_in = 0.0
@@ -502,6 +518,8 @@ func _tick_ultimate_travel(delta: float) -> void:
 			player.special_attack.emit("echo_step")
 			_hit(enemy, _echo_damage, player.global_position, "appui")
 			_echoes.append(at)
+			if player.special_count("zero_point") > 0:
+				_zero_point_echoes += 1
 		return
 	var offset := _ultimate_origin - player.global_position
 	offset.y = 0.0
@@ -511,6 +529,64 @@ func _tick_ultimate_travel(delta: float) -> void:
 	player.global_position = _ultimate_origin
 	_ultimate_return = false
 	player.special_attack.emit("demain_ultimate_land")
+
+
+func _release_zero_point() -> void:
+	var center := _floor_point(_ultimate_origin)
+	var radius := ItemDB.special_param("zero_point", "radius", 3.6)
+	var base := ItemDB.special_param("zero_point", "base_damage_ratio", 0.45)
+	var per_echo := ItemDB.special_param("zero_point", "damage_per_echo", 0.20)
+	var damage := _echo_damage * (base + per_echo * _zero_point_echoes)
+	for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
+		if _clear_to_enemy(center + Vector3.UP * 0.65, enemy):
+			_hit(enemy, damage, center, "point_zero")
+	DemainFx.echo(player.get_parent(), center, radius)
+	Fx.pillar(player.get_parent(), center, accent, radius * 0.4, 3.2, 0.35)
+	Audio.play(player._attack_sfx("ult_release", "demain_echo"), center)
+	_zero_point_echoes = 0
+
+
+func _prepare_citadel_pull(center: Vector3, radius: float, damage: float) -> void:
+	var delay := ItemDB.special_param("citadel_gravity", "delay", 0.4)
+	var force := ItemDB.special_param("citadel_gravity", "force", 16.0)
+	for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
+		if enemy.has_method("pull_toward") and _clear_to_enemy(center + Vector3.UP * 0.65, enemy):
+			enemy.pull_toward(center, force)
+	Fx.ground_hit(player.get_parent(), center, radius, Color(accent, 0.72), delay)
+	_citadel_pending = {"center": center, "radius": radius, "damage": damage, "release": _clock + delay}
+
+
+func _release_citadel(center: Vector3, radius: float, damage: float) -> void:
+	_start_wave(center, radius, float(ultimate_data["wave_time"]), {
+		"damage": damage, "knockback": float(ultimate_data["knockback"]), "tag": "citadelle", "skill": true,
+	}, 1.0)
+
+
+func _plant_crown_pyre(position: Vector3) -> void:
+	var center := _floor_point(position)
+	var radius := ItemDB.special_param("crown_pyres", "radius", 2.2)
+	for pyre in _crown_pyres:
+		if center.distance_squared_to(pyre["center"]) < radius * radius:
+			return
+	var delay := ItemDB.special_param("crown_pyres", "delay", 0.55)
+	_crown_pyres.append({"center": center, "release": _clock + delay, "hits": _crown_pyres[0]["hits"] if not _crown_pyres.is_empty() else {}})
+	_pyres_remaining -= 1
+	SevereFx.scorch(player.get_parent(), center, radius, delay + 0.25)
+
+
+func _tick_crown_pyres() -> void:
+	while not _crown_pyres.is_empty() and _clock >= float(_crown_pyres[0]["release"]):
+		var pyre: Dictionary = _crown_pyres.pop_front()
+		var center: Vector3 = pyre["center"]
+		var radius := ItemDB.special_param("crown_pyres", "radius", 2.2)
+		var damage := float(ultimate_data["damage"]) * ItemDB.special_param("crown_pyres", "damage_ratio", 0.60)
+		SevereFx.eruption(player.get_parent(), center, radius)
+		Audio.play(player._attack_sfx("plunge", "severe_onde"), center)
+		for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
+			var key := enemy.get_instance_id()
+			if not pyre["hits"].has(key) and _clear_to_enemy(center + Vector3.UP * 0.65, enemy):
+				pyre["hits"][key] = true
+				_hit(enemy, damage, center, "bûcher")
 
 
 ## Réserve de soin de Temps volé : capacité de base, +`reserve_bonus_per_level` par niveau de « Temps rendu » au-delà
@@ -617,6 +693,7 @@ func _bolt_hit(enemy: Node3D, bolt: Dictionary, origin: Vector3) -> void:
 ## Augment « Double couronne » : seconde vague de la Couronne ardente, à `couronne_echo_mult` des dégâts.
 func _release_crown_echo() -> void:
 	_crown_echo_in = -1.0
+	_pyres_remaining = 0
 	_crown_scale = player.stat("couronne_echo_mult")
 	if _crown_scale <= 0.0 or bool(player.get("_dead")):
 		_crown_scale = 1.0
@@ -636,6 +713,10 @@ func reset() -> void:
 	bolts.clear()
 	_crown_echo_in = -1.0
 	_crown_scale = 1.0
+	_crown_pyres.clear()
+	_pyres_remaining = 0
+	_citadel_pending.clear()
+	_zero_point_echoes = 0
 	_heal_reserve = _heal_capacity()
 	_reserve_ready_at = 0.0
 	guard_left = 0.0
@@ -739,7 +820,7 @@ func ram_segment(start: Vector3, end: Vector3, config: Dictionary) -> void:
 		if _dash_hits.has(enemy.get_instance_id()):
 			continue
 		_dash_hits[enemy.get_instance_id()] = true
-		if _breche_hit(enemy, {"damage": config["damage"], "knockback": config["knockback"],
+		if _breche_hit(enemy, {"damage": float(config["damage"]) * player.stat("ram_damage_mult"), "knockback": config["knockback"],
 				"tag": "breche_belier"}, start - (end - start).normalized() * 0.25) > 0:
 			if _breche_new_fx():
 				BrecheFx.ram_hit(player.get_parent(), _floor_point(enemy.global_position), end - start)
@@ -751,7 +832,7 @@ func ram_segment(start: Vector3, end: Vector3, config: Dictionary) -> void:
 
 func ram_burst(config: Dictionary) -> void:
 	_start_wave(_floor_point(player.global_position), float(config["radius"]) * player.stat("ram_wave_mult"), 0.20, {
-		"damage": config["damage"], "knockback": config["knockback"], "tag": "dash_attack",
+		"damage": float(config["damage"]) * player.stat("ram_damage_mult"), "knockback": config["knockback"], "tag": "dash_attack",
 	}, 0.35)
 	Audio.play(player._attack_sfx("quake", "breche_coup"), player.global_position)
 	Audio.play("breche_shockwave", player.global_position)

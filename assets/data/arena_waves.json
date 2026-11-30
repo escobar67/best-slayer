@@ -40,7 +40,7 @@
 	"_doc_late": "Montée de fin de partie (F1b, F8) : à partir de la vague late_from_wave, budget et PV gagnent un terme quadratique (budget_growth_late × d², health_growth_late × d², d = w − late_from_wave) ; les dégâts des ennemis (hors boss) croissent de damage_growth_per_wave par vague.",
 	"late_from_wave": 6,
 	"budget_growth_late": 0.05,
-	"health_growth_late": 0.02,
+	"health_growth_late": 0.017,
 	"damage_growth_per_wave": 0.04,
 	"type_weights": {
 		"faucheur": 4,
