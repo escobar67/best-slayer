@@ -552,7 +552,7 @@ func _prepare_citadel_pull(center: Vector3, radius: float, damage: float) -> voi
 	for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
 		if enemy.has_method("pull_toward") and _clear_to_enemy(center + Vector3.UP * 0.65, enemy):
 			enemy.pull_toward(center, force)
-	Fx.ring(player.get_parent(), center, radius, Color(accent, 0.72), delay)
+	Fx.ground_hit(player.get_parent(), center, radius, Color(accent, 0.72), delay)
 	_citadel_pending = {"center": center, "radius": radius, "damage": damage, "release": _clock + delay}
 
 
@@ -571,7 +571,7 @@ func _plant_crown_pyre(position: Vector3) -> void:
 	var delay := ItemDB.special_param("crown_pyres", "delay", 0.55)
 	_crown_pyres.append({"center": center, "release": _clock + delay, "hits": _crown_pyres[0]["hits"] if not _crown_pyres.is_empty() else {}})
 	_pyres_remaining -= 1
-	Fx.ring(player.get_parent(), center, radius, Color(accent, 0.8), delay)
+	SevereFx.scorch(player.get_parent(), center, radius, delay + 0.25)
 
 
 func _tick_crown_pyres() -> void:

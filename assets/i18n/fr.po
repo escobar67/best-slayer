@@ -175,6 +175,18 @@ msgid "mutators.sheet_none"
 msgstr "Mutateurs : aucun"
 
 # Augments par kit (2026-11-12) : lignes de la fiche Tab et noms de coups du mannequin.
+msgid "sheet.plunge_damage"
+msgstr "Dégâts de l’Estoc plongeant"
+
+msgid "sheet.ram_damage"
+msgstr "Dégâts du Bélier"
+
+msgid "sheet.eruption_damage"
+msgstr "Dégâts de la frappe aérienne"
+
+msgid "sheet.pique_damage"
+msgstr "Dégâts du Piqué"
+
 msgid "sheet.sword_reach"
 msgstr "Portée du combo d’épée"
 

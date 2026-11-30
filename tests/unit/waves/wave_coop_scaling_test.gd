@@ -15,14 +15,14 @@ func _cfg() -> Dictionary:
 	return GameData.get_domain("arena_waves")
 
 
-## CA-02 : Faucheur de la vague 10, N = 4 → 30 × 6,54 × 1,6 = 314 PV (±1) ; N = 1 → 196.
-func test_faucheur_wave_ten_has_314_health_with_four_heroes() -> void:
+## CA-02 : Faucheur de la vague 10, N = 4 → 30 × 6,492 × 1,6 = 311,616 PV ; N = 1 → 194,76.
+func test_faucheur_wave_ten_has_312_health_with_four_heroes() -> void:
 	# Act
 	var solo := FAUCHEUR_HEALTH * WaveComposer.health_multiplier(10, _cfg(), 1)
 	var four := FAUCHEUR_HEALTH * WaveComposer.health_multiplier(10, _cfg(), 4)
 	# Assert
-	assert_float(solo).is_equal_approx(196.2, 1.0)
-	assert_float(four).is_equal_approx(314.0, 1.0)
+	assert_float(solo).is_equal_approx(194.76, 0.01)
+	assert_float(four).is_equal_approx(311.616, 0.01)
 	assert_float(WaveComposer.health_multiplier(10, _cfg())).is_equal_approx(solo / FAUCHEUR_HEALTH, 0.0001)
 
 
@@ -36,11 +36,11 @@ func test_coop_health_and_load_per_player_follow_f2_and_f3() -> void:
 		assert_float(load).override_failure_message("L(%d) = %.3f" % [n, load]).is_equal_approx(float(expected_load[n - 1]), 0.001)
 
 
-## CA-18 (règle commune 7) : Difficile × coop se multiplient : 30 × 6,54 × 1,15 × 1,6 = 361 PV (±1).
+## CA-18 (règle commune 7) : Difficile × coop se multiplient : 30 × 6,492 × 1,15 × 1,6 = 358,3584 PV.
 func test_difficulty_and_coop_health_multiply() -> void:
 	var cfg := _cfg().duplicate(true)
 	cfg["enemy_health_mult"] = float((cfg["difficulties"] as Dictionary)["difficile"]["enemy_health_mult"])
-	assert_float(FAUCHEUR_HEALTH * WaveComposer.health_multiplier(10, cfg, 4)).is_equal_approx(361.0, 1.0)
+	assert_float(FAUCHEUR_HEALTH * WaveComposer.health_multiplier(10, cfg, 4)).is_equal_approx(358.3584, 0.01)
 
 
 func _second_affix_share(heroes: int) -> Dictionary:

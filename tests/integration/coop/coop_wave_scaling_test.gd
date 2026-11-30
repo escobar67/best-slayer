@@ -40,7 +40,7 @@ func _spawn(entry: Dictionary) -> Node:
 	return get_tree().get_nodes_in_group("enemy").back()
 
 
-## CA-02 dans l'arène : vague 10 à 4 héros → Faucheur de 314 PV (30 × 6,54 × 1,6).
+## CA-02 dans l'arène : vague 10 à 4 héros → Faucheur de 311,616 PV (30 × 6,492 × 1,6).
 func test_faucheur_of_wave_ten_has_coop_health_with_four_heroes() -> void:
 	# Arrange
 	await _start_arena(Fixture.party(1, 3, true))
@@ -50,10 +50,10 @@ func test_faucheur_of_wave_ten_has_coop_health_with_four_heroes() -> void:
 	var enemy := _spawn({"type": "faucheur", "elite": false, "affix": ""})
 	# Assert
 	assert_int(int(wm.get("current_wave"))).is_equal(10)
-	assert_float(float(enemy.get("max_health"))).is_equal_approx(314.0, 1.0)
+	assert_float(float(enemy.get("max_health"))).is_equal_approx(311.616, 0.01)
 
 
-## V7 : la vague garde le N de son début ; le solo reste à H(1) = 1 (196 PV).
+## V7 : la vague garde le N de son début ; le solo reste à H(1) = 1 (194,76 PV).
 func test_solo_faucheur_of_wave_ten_keeps_solo_health() -> void:
 	await _start_arena(Fixture.party(1, 0, false))
 	wm.set("current_wave", 9)

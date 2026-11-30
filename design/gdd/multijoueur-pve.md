@@ -202,15 +202,15 @@ Un build qui pousse 4 ou 5 axes à ×1,5 – ×3,7 dépasse ×25 sur ses objets 
 
 ### A3. Ce que les ennemis opposent
 
-PV d'un ennemi à la vague `w` : `1 + 0,58 (w − 1) + 0,02 d²` (F1b). Dégâts : `1 + 0,04 (w − 1)` (F8).
+PV d'un ennemi à la vague `w` : `1 + 0,58 (w − 1) + 0,017 d²` (F1b, rééquilibrage v87). Dégâts : `1 + 0,04 (w − 1)` (F8).
 
 | Vague | Faucheur | Tireur | Tank | Pétard | Faucheur Élite | Dégâts ennemis |
 |---|---|---|---|---|---|---|
 | 1 | 30 | 20 | 70 | 12 | 150 | ×1,00 |
 | 5 | 100 | 66 | 232 | 40 | 498 | ×1,16 |
-| 10 | 196 | 131 | 458 | 78 | 981 | ×1,36 |
-| 15 | 322 | 215 | 752 | 129 | 1 611 | ×1,56 |
-| 20 | 478 | 319 | 1 116 | 191 | 2 391 | ×1,76 |
+| 10 | 195 | 130 | 454 | 78 | 974 | ×1,36 |
+| 15 | 315 | 210 | 735 | 126 | 1 575 | ×1,56 |
+| 20 | 461 | 307 | 1 075 | 184 | 2 303 | ×1,76 |
 
 **Croissance entre la vague 1 et 20 min** (vague 16 environ) :
 
@@ -958,7 +958,7 @@ Ordre proposé : arène coop, puis défi à graine, puis raid de boss, puis surv
 N = 1 → 1 ; 2 → 1,6 ; 3 → 2,2 ; 4 → 2,8.
 
 **F2 — PV des ennemis en coop (code, 2026-11-22)** : `PV = PV_type × mult_vague(w) × H(N)` avec `H(N) = 1 + h (N − 1)`,
-`h = 0,2`. Exemple : Faucheur à la vague 10, N = 4 → 30 × 6,54 × 1,6 = 314 PV (196 en solo).
+`h = 0,2`. Exemple : Faucheur à la vague 10, N = 4 → 30 × 6,492 × 1,6 = 311,616 PV (194,76 en solo).
 
 **F3 — Charge par joueur (indicateur)** : `L(N) = M(N) × H(N) / N`.
 
@@ -1212,7 +1212,7 @@ sans pause), Sessions & classement (défi à graine).
 | # | Couvre | Critère (**Étant donné** / **Quand** / **Alors**) | Type |
 |---|---|---|---|
 | CA-01 | F1, V2 | **Étant donné** N = 4 et t = 15 min, **quand** on calcule le plafond, **alors** il vaut 60 (et non 67), et le nombre d'ennemis vivants ne dépasse jamais 60 pendant 10 vagues simulées | Logique |
-| CA-02 | F2, V4 | **Étant donné** un Faucheur apparu à la vague 10 avec N = 4 et `h = 0,2`, **quand** il apparaît, **alors** il a 314 PV (±1) ; avec N = 1, 196 | Logique |
+| CA-02 | F2, V4 | **Étant donné** un Faucheur apparu à la vague 10 avec N = 4 et `h = 0,2`, **quand** il apparaît, **alors** il a 311,616 PV (±0,01) ; avec N = 1, 194,76 | Logique |
 | CA-03 | F4, V5 | **Étant donné** 10 000 Élites à N = 4, **quand** on compte les seconds affixes, **alors** 50 % ± 1,5 %, jamais deux fois le même affixe sur un Élite ; à N = 2, 0 | Logique |
 | CA-04 | F5, F6 | **Étant donné** N = 2 et les données (`k` = `s` = 1,35 en v28, un héros visé à la fois), **quand** le boss de 10:00 apparaît, **alors** 2,35 fois les PV du créneau (27 025) et un seuil de déséquilibre de 235 (avec `k` = `s` = 1 après B4 : ×2 et 200) | Logique |
 | CA-05 | B4, F8 | **Étant donné** N = 3 et un Mortier de phase 2, **quand** il est lancé, **alors** 5 cercles sont annoncés sous chacun des 3 héros vivants, chacun avec un télégraphe ≥ 0,5 s ; à N = 1, 8 cercles sous le héros | Intégration — **non retenu** (ancienne B4, remplacée par le ciblage à la menace le 2026-11-22) |
@@ -1224,7 +1224,7 @@ sans pause), Sessions & classement (défi à graine).
 | CA-10 | M3, F10 | **Étant donné** un allié qui reste 3 s près d'une stèle sans être touché, **quand** les 3 s finissent, **alors** le mort revient à 50 % de ses PV max, invulnérable 2 s. **Étant donné** un coup reçu à 2 s, **alors** le retour a lieu à 3,5 s. **Étant donné** une sortie du rayon à 2 s, **alors** le compteur repart de 0. Deux sauveteurs : toujours 3 s | Intégration |
 | CA-11 | M2 | **Étant donné** tous les héros morts, avec des délais en cours et une réanimation à 2,9 s, **quand** le tick se termine, **alors** défaite. **Étant donné** un héros qui réapparaît à ce tick, **alors** pas de défaite | Intégration |
 | CA-17 | M0, M1 | **Étant donné** 3 héros en coop qui meurent à 1 s d'écart à 15 min, **quand** on avance la simulation, **alors** chacun revient 12,5 s après sa propre mort, sans limite de vies (Normal) | Intégration |
-| CA-18 | Règle commune 7 | **Étant donné** un Faucheur de la vague 10 en Difficile à N = 4, **quand** il apparaît, **alors** 30 × 6,54 × 1,15 × 1,6 = 361 PV (±1), et le plafond d'ennemis à 10 min vaut 60 | Logique |
+| CA-18 | Règle commune 7 | **Étant donné** un Faucheur de la vague 10 en Difficile à N = 4, **quand** il apparaît, **alors** 30 × 6,492 × 1,15 × 1,6 = 358,3584 PV (±0,01), et le plafond d'ennemis à 10 min vaut 60 | Logique |
 | CA-19 | Règle commune 8, F14 | **Étant donné** une coop à 2 dont le joueur 2 a sa forge ouverte, **quand** la pause atteint 13 s, **alors** la vague suivante n'est pas partie, le HUD dit « on attend J2 », chaque tick au-delà de 6 s sort de l'horloge de rythme ; à 45 s elle part même forge ouverte ; un joueur à terre ou coupé ne retient rien ; en solo la pause reste de 6 s | Intégration |
 | CA-20 | Règle commune 9 | **Étant donné** une partie en ligne à 2 perdue, **quand** chacun appuie sur « Rejouer ensemble », **alors** tous deux sont au salon sans nouvelle connexion, chacun avec son héros, personne prêt ; quand l'invité se met prêt et que l'hôte lance, une seconde partie démarre et les commandes de l'invité arrivent à l'hôte | Intégration + harnais réseau |
 | CA-12 | F12 | **Étant donné** un héros avec +2,0 de dégâts en couche `add` et `K = 3`, **quand** on lit `damage_mult`, **alors** 2,2 (et non 3,0) ; avec −0,48 et −0,62 de recharge en hâte, la recharge vaut 0,476 × la base | Logique |

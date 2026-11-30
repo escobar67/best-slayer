@@ -93,4 +93,17 @@ La première calibration du nouveau catalogue donnait 185 s au Fantassin sur le 
 
 La baisse modélisée de Demain-9 inclut la correction de calcul du simulateur. Aucun chiffre de dégâts de son kit de base n’a baissé. Les douze durées moyennes sont dans la cible. Le final de Demain-9 s’en approche à 178 s pour une limite de 180 s. Les simulations omettent les ultimes, les déplacements et la coordination entre joueurs. Ces chiffres ne valident donc pas à eux seuls la force réelle de chaque légendaire.
 
+### Vérification des rôles ennemis v87
+
+| Ennemi | Rôle et arrivée | PV de base → PV en vague 20 (Normal, hors Élite) | Dégâts de référence en vague 20 |
+| --- | --- | ---: | ---: |
+| Faucheur | Pression proche, vague 1 | 30 → 461 | 26,4 |
+| Tireur | Projectile et espace à fermer, vague 2 | 20 → 307 | 17,6 |
+| Pétard | Explosion à éviter, vague 4 | 12 → 184 | 52,8 |
+| Tank | Armure et bouclier, vague 6 | 70 → 1 075 | 35,2 |
+
+Ces dégâts appliquent la croissance de vague aux chiffres de référence du type. Les attaques spécifiques, affixes, résistances et difficultés les modifient. Le Tank à 40 d’armure atteint environ 1 504 PV physiques effectifs avant bouclier. À composition comparable, le poids brut d’une vague en Difficile ou en Cauchemar vaut environ 1,61× ou 2,50× celui de Normal (budget × PV). Les dégâts valent 1,20× ou 1,35× et les réapparitions passent de 2 en Normal à 1 ou 0. Les plages de nettoyage mesurées concernent Normal. En Tranche rapide, le Contremaître et la Mère-Crachat ont respectivement 6 000 et 5 500 PV. Les tests des trois paliers de la partie complète ne prédisent pas leur durée de combat dans ce mode.
+
 Les [captures Forward+](2026-11-30-equilibrage/) montrent le composant d'offre et les variantes d’ultime lancées dans le hub. Les cas d’intégration vérifient les quatre variantes avec les vraies cartes du catalogue, et l’attraction d’un Faucheur par Brèche. L’apparence des nouveaux effets chez l’invité en coop et le ressenti d’une partie complète restent à vérifier. Les longues descriptions restent sur les cartes. Le texte flottant affiche le nom quand la première ligne est trop longue.
+
+La suite Windows complète Godot 4.7.2 passe 2 155 cas sur 2 155, sans échec. Les attentes de PV du Faucheur en coop ont été alignées sur le coefficient v87 ; les lignes de la fiche Tab ont été ajoutées au catalogue de traduction. Les deux nouveaux effets d'annonce de Brèche et Sévère utilisent une lueur et une tache de braises sans anneau fissuré. Les captures de ces deux ultimes ont été reprises après la correction. Le test d'or solo Linux attend une régénération et une vérification sur Linux après ce changement volontaire de catalogue ; le job GitHub Actions de la PR n'a pas démarré à cause de la facturation du compte.

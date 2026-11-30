@@ -1639,7 +1639,7 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-11-30 (Codex, PR #153) : audit et équilibrage v87 des quatre kits, douze nouveaux augments dont quatre légendaires d’ultime, trois anciennes cartes retirées, raretés et PV des vagues retouchés (`production/audits/2026-11-30-equilibrage.md`). Captures Forward+ et tests ciblés exécutés. Branche `claude/2026-11-30-equilibrage`. Reste à noter la suite Windows et à régénérer puis vérifier la référence du test d’or solo sur Linux, le job Actions est bloqué avant exécution par la facturation.
+- 2026-11-30 (Codex, PR #153) : audit et équilibrage v87 des quatre kits, douze nouveaux augments dont quatre légendaires d’ultime, trois anciennes cartes retirées, raretés et PV des vagues retouchés (`production/audits/2026-11-30-equilibrage.md`). Captures Forward+ corrigées et suite Windows 2 155/2 155 verte (Godot 4.7.2). Branche `claude/2026-11-30-equilibrage` poussée, PR brouillon. Reste à régénérer puis vérifier la référence du test d’or solo sur Linux avant fusion ; le job Actions est bloqué avant exécution par la facturation du compte.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >

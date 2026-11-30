@@ -34,10 +34,10 @@ const ARMOR_POWER_LABEL := "sheet.armor_power"
 const SOFT_CAP_LABEL := "sheet.source_soft_cap"
 
 const AUGMENT_ROWS: Array[Dictionary] = [
-	{"key": "plunge_damage_mult", "label": "Dégâts de l’Estoc plongeant", "fmt": "mult", "hero": "fantassin"},
-	{"key": "ram_damage_mult", "label": "Dégâts du Bélier", "fmt": "mult", "hero": "breche"},
-	{"key": "eruption_damage_mult", "label": "Dégâts de la frappe aérienne", "fmt": "mult", "hero": "severe"},
-	{"key": "pique_damage_mult", "label": "Dégâts du Piqué", "fmt": "mult", "hero": "demain_9"},
+	{"key": "plunge_damage_mult", "label": "sheet.plunge_damage", "fmt": "mult", "hero": "fantassin"},
+	{"key": "ram_damage_mult", "label": "sheet.ram_damage", "fmt": "mult", "hero": "breche"},
+	{"key": "eruption_damage_mult", "label": "sheet.eruption_damage", "fmt": "mult", "hero": "severe"},
+	{"key": "pique_damage_mult", "label": "sheet.pique_damage", "fmt": "mult", "hero": "demain_9"},
 	{"key": "rempart_range_mult", "label": "Portée des remparts", "fmt": "mult", "hero": "breche"},
 	{"key": "seisme_radius_mult", "label": "Portée du séisme", "fmt": "mult", "hero": "breche"},
 	{"key": "rempart_guard_mult", "label": "Impact maximal stocké", "fmt": "mult", "hero": "breche"},
