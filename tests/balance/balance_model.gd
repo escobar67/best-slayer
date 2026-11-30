@@ -347,6 +347,7 @@ static func rotation_dps(hero_id: String, hero: Dictionary, block: RefCounted, s
 	match hero_id:
 		"fantassin":
 			var blades: float = 1.0 + (float(specials.get("twin_boomerang", 0)) + block.get_stat(&"blade_count_add")) * EXTRA_BLADE_SHARE
+			blades += float(specials.get("unique_recall_blades", 0)) * ItemDB.special_param("unique_recall_blades", "count", 4.0) * EXTRA_BLADE_SHARE * RETURN_HIT_SHARE
 			var passive: Dictionary = hero.get("passive", {})
 			var marks: float = float(passive.get("max_marks", 0)) + block.get_stat(&"rust_marks_add")
 			var rip: float = marks * float(passive.get("rip_damage_per_mark", 0.0)) * sdm
@@ -355,6 +356,8 @@ static func rotation_dps(hero_id: String, hero: Dictionary, block: RefCounted, s
 				+ RETURN_HIT_SHARE * recall + rip
 		"breche":
 			per_cast = float(sk["damage"]) * BRECHE_SKILL_HITS * sdm
+			# Une garde sur deux encaisse un coup : cette estimation ne suppose pas un joueur immobile.
+			per_cast += float(specials.get("unique_guard_burst", 0)) * ItemDB.special_param("unique_guard_burst", "damage", 24.0) * 0.5 * sdm
 		"severe":
 			var pulses: float = float(sk.get("pulses", 3)) + block.get_stat(&"braise_pulses_add")
 			var det: float = float(sk.get("detonation_damage", 0.0)) * block.get_stat(&"braise_detonation_mult")
@@ -364,6 +367,8 @@ static func rotation_dps(hero_id: String, hero: Dictionary, block: RefCounted, s
 			var outbound := 1.0 if block.get_stat(&"outbound_mark") >= 2.0 else 0.0
 			per_cast = (float(sk["damage"]) + float(sk.get("mark_bonus", 0.0)) + float(sk["damage"])
 				* float(sk.get("outbound_damage_ratio", 0.0)) * outbound) * sdm
+			# Même disponibilité de cible que les autres dégâts de zone : un retour peut servir à fuir.
+			per_cast += float(specials.get("unique_anchor_burst", 0)) * ItemDB.special_param("unique_anchor_burst", "damage", 30.0) * 0.65 * sdm
 			cd = HeroKit.cooldown_after_cut(cd, cd * block.get_stat(&"return_skill_refund"),
 				float(sk.get("cooldown_cut_floor", 0.0)))
 	var skill := per_cast * dmg / maxf(cd, 0.01)

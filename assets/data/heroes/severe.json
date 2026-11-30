@@ -123,15 +123,14 @@
       "min_ticks": 18,
       "full_ticks": 60,
       "move_factor": 0.5,
-      "count": [
-        3,
-        7
-      ],
+      "base_projectiles": 2,
       "spread_deg": [
-        30.0,
-        70.0
+        12.0,
+        18.0
       ],
-      "damage": 10.0,
+      "damage": [14.0, 28.0],
+      "blast_damage": [16.0, 40.0],
+      "blast_radius": 1.5,
       "range": 9.0,
       "speed": 24.0,
       "hit_radius": 0.5,

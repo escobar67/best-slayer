@@ -1561,12 +1561,21 @@ func _use_skill() -> void:
 		skill_used.emit()
 		return
 	if recast:
+		var recalled_primary := false
 		for i in _boomerangs.size():
 			var b = _boomerangs[i]
 			if is_instance_valid(b):
 				var recalled: bool = b.call("recall")
 				if i == 0 and recalled:
 					_manual_recall = true
+					recalled_primary = true
+		if recalled_primary and special_count("unique_recall_blades") > 0:
+			var aim := Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
+			var count := int(ItemDB.special_param("unique_recall_blades", "count", 4.0))
+			var spread := ItemDB.special_param("unique_recall_blades", "spread_rad", 0.6)
+			for i in count:
+				var angle := lerpf(-spread * 0.5, spread * 0.5, float(i) / maxf(count - 1, 1))
+				_spawn_boomerang(aim.rotated(Vector3.UP, angle), false)
 		return
 	var dir := Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
 	_manual_recall = false

@@ -1640,7 +1640,7 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-11-30 (Codex, branche `claude/2026-11-30-uniques`) : rendre les Uniques générés transformateurs de compétences après le retour de Juan David ; `assets/data/loot_items.json`, `src/gameplay/items/unique_generator.gd` et kits à auditer ; PR brouillon à ouvrir, puis tester les quatre héros et livrer dans `main`.
+- 2026-11-30 (Codex, PR #154, branche `claude/2026-11-30-uniques`) : Uniques générés liés à la compétence de chaque héros (`loot_items.json`, `unique_generator.gd`, `player.gd`, `roster_kit.gd`), charges renforcées et éventail explosif de Sévère (`hero_moves.gd`, `kit_bolts.gd`, données des héros), récompense de la Faille explicitée dans l'invite du portail hôte et invité (`rift_director.gd`, `event_mirror.gd`) ; 70 tests ciblés verts, suite complète en cours ; prochaine étape : vérifier visuellement, livrer dans `main` et faire essayer à Juan David.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >

@@ -75,11 +75,15 @@ relancer une partie pour le retrouver.
    (`hit_landed`, `killed`, `dashed`, `damage_taken`…) ; il ne modifie jamais les PV ni les stats directement, mais
    émet des paquets de dégâts (Combat) ou des modificateurs (Stats). Ses paramètres sont dans les données.
 9. **Objets Uniques** : générés pour la partie à partir d'un gabarit (2 à 3 stats tirées dans un pool, dont la stat
-   principale en couche `mult`, + 1 effet tiré + un nom sarcastique « Préfixe de Propriétaire »). Règle de puissance :
+   principale en couche `mult`, + 1 transformation de compétence propre au héros + un nom sarcastique « Préfixe de Propriétaire »). Règle de puissance :
    **un Unique n'est jamais strictement meilleur qu'un légendaire** — son budget de puissance est plafonné à celui d'un
    légendaire (voir Formulas) ; il est *différent*. Un Unique n'apparaît qu'une fois par partie pour un joueur
    (code depuis le 2026-11-22 : `loot_items.json > unique_generator.max_per_match` = 1, lu par `ItemDB.roll_choices` ;
    un Unique pris, plus aucune offre n'en propose, GDD Multijoueur PVE CA-13).
+   Depuis v88, l'effet est garanti par héros (`unique_generator.skill_effects`) : Fantassin projette quatre lames
+   supplémentaires au rappel manuel ; Brèche libère une onde autour de lui au premier coup encaissé pendant sa garde ;
+   Sévère fait exploser son sceau après sa dernière pulsation sans devoir le déclencher avec ses croissants ;
+   Demain-9 laisse une explosion à l'endroit qu'elle quitte en revenant à son ancre. Les stats restent complémentaires.
 10. **Rien ne persiste** : inventaire, offres en attente et relances disparaissent en fin de partie.
 11. **Le serveur fait autorité** : le serveur tire les offres, valide le choix et applique l'objet ; le client affiche.
 

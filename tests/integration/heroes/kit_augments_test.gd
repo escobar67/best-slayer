@@ -59,6 +59,53 @@ func _fly(kit: Object, ticks := 90) -> void:
 
 # --- Sévère ---------------------------------------------------------------------------------------
 
+func test_unique_severe_seal_ends_with_an_explosion() -> void:
+	var scene := await _practice("severe", 4.7)
+	var hero = scene[0]
+	hero.add_item({"id": "unique:severe", "stats": {}, "special": "unique_seal_burst"})
+	hero._use_skill()
+	var kit = hero._roster_kit
+	for i in 3:
+		kit.tick(0.4)
+	assert_int(kit._zone_left).is_equal(0)
+	assert_int(scene[1]._events.size()).is_greater_equal(4)
+
+
+func test_unique_breche_guard_releases_a_burst_on_first_hit() -> void:
+	var scene := await _practice("breche", 2.0)
+	var hero = scene[0]
+	hero.add_item({"id": "unique:breche", "stats": {}, "special": "unique_guard_burst"})
+	hero._use_skill()
+	var kit = hero._roster_kit
+	kit.store_impact(10.0)
+	var first: int = scene[1]._events.size()
+	assert_int(first).is_greater(0)
+	kit.store_impact(10.0)
+	assert_int(scene[1]._events.size()).is_equal(first)
+
+
+func test_unique_fantassin_recall_launches_four_new_blades() -> void:
+	var scene := await _practice("fantassin", 9.0)
+	var hero = scene[0]
+	hero.add_item({"id": "unique:fantassin", "stats": {}, "special": "unique_recall_blades"})
+	hero._use_skill()
+	assert_int(hero._boomerangs.size()).is_equal(1)
+	hero._use_skill()
+	assert_int(hero._boomerangs.size()).is_equal(5)
+
+
+func test_unique_demain_return_bursts_at_departure() -> void:
+	var scene := await _practice("demain_9", 9.0)
+	var hero = scene[0]
+	hero.add_item({"id": "unique:demain", "stats": {}, "special": "unique_anchor_burst"})
+	assert_int(hero.special_count("unique_anchor_burst")).is_equal(1)
+	hero._use_skill()
+	assert_float(hero.global_position.distance_to(hero._roster_kit._anchor)).is_greater(1.0)
+	(scene[1] as Node3D).global_position = hero.global_position + Vector3.RIGHT * 1.8
+	await get_tree().physics_frame
+	hero._use_skill()
+	assert_int(scene[1]._events.size()).is_greater(0)
+
 func test_severe_seal_without_augment_launches_no_ember() -> void:
 	var scene := await _practice("severe", 4.7)
 	var kit = scene[0]._roster_kit

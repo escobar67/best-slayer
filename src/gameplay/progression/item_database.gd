@@ -136,9 +136,8 @@ static func _roll_rarity(rng, min_rarity := "") -> String:
 	return str(keys[start])
 
 
-## Objet UNIQUE : assemblé au hasard (2-3 stats boostées + 1 effet spécial + nom généré).
-## GDD Objets F4 : budget B ∈ [6, 8], effet de ≤ 3 points, stat principale en couche mult (60 % du reste),
-## stat secondaire en add/flat. Un Unique ne dépasse jamais le budget d'un légendaire.
+## Objet UNIQUE : effet de compétence du héros, stats complémentaires et nom généré.
+## Budget B ∈ [6, 8] ; la stat principale reçoit 60 % des points restant après l'effet.
 static func generate_unique(stream_name := "uniques:1", hero_id := "fantassin", blocked_effects: Array = []) -> Dictionary:
 	var rng := Rng.stream(stream_name)
 	var all := data()
@@ -151,7 +150,7 @@ static func generate_unique(stream_name := "uniques:1", hero_id := "fantassin", 
 	var slot := int(stream_name.get_slice(":", 1))
 	var catalog := GameData.get_domain("stats")
 	var item := UniqueGenerator.generate(rng, all.get("unique_generator", {}), all.get("budget", {}),
-		catalog["item_stat_map"], catalog["stats"], slot, int(state["count"]), state["names"], blocked)
+		catalog["item_stat_map"], catalog["stats"], slot, int(state["count"]), state["names"], blocked, hero_id)
 	item["description"] = describe(item["stats"], item["special"])
 	return item
 

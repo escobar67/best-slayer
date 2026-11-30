@@ -70,6 +70,29 @@ func _full_charge(hero: Node) -> void:
 	_tick(hero, 0, 1)
 
 
+func test_charged_hits_scale_with_levels_and_damage_items_for_every_hero() -> void:
+	for id in ["fantassin", "breche", "severe", "demain_9"]:
+		var scene := await _practice(id, Vector3.FORWARD * (9.0 if id == "severe" else 3.0))
+		var hero: Node = scene[0]
+		hero._apply_level_bonus(2)
+		var level_multiplier: float = hero.damage_multiplier()
+		assert_float(level_multiplier).is_greater(1.0)
+		hero.add_item({"id": "test:charge_damage", "stats": {"damage_mult": 0.5}})
+		var multiplier: float = hero.damage_multiplier()
+		assert_float(multiplier).is_greater(level_multiplier)
+		_packets.clear()
+		await _full_charge(hero)
+		_tick(hero, 0, 75)
+		var tag: String = {"fantassin": "estoc_charge", "breche": "poussee", "severe": "eventail_explosion", "demain_9": "elan"}[id]
+		var charged := _packets.filter(func(p: RefCounted) -> bool: return p.tag == tag)
+		assert_bool(charged.is_empty()).is_false()
+		for packet: RefCounted in charged:
+			assert_float(packet.damage_stat).is_equal_approx(multiplier, 0.001)
+		for child in _root.get_children():
+			child.queue_free()
+		await get_tree().process_frame
+
+
 # --- Fantassin ------------------------------------------------------------------------------------------------------
 
 func test_fantassin_held_click_charges_a_thrust_that_reaches_beyond_the_sword() -> void:
@@ -219,7 +242,7 @@ func test_severe_air_strike_lands_ahead_of_her() -> void:
 	assert_float(ahead).is_equal_approx(float(hero.hero["levitation"]["air_cast"]["forward_offset"]), 0.35)
 
 
-func test_severe_held_click_fans_more_shards_with_a_longer_charge() -> void:
+func test_severe_charge_fires_owned_projectiles_and_explodes_at_range() -> void:
 	var scene := await _practice("severe", Vector3.FORWARD * 6.0)
 	var hero: Node = scene[0]
 	var c := _charge_cfg(hero)
@@ -228,12 +251,16 @@ func test_severe_held_click_fans_more_shards_with_a_longer_charge() -> void:
 	_tick(hero, 0, int(c["hold_ticks"]) + int(c["min_ticks"]) + 1, A)
 	var before: int = kit.bolts.count()
 	_tick(hero, 0, 1)
-	assert_int(kit.bolts.count() - before).is_equal(int(c["count"][0]))
+	assert_int(kit.bolts.count() - before).is_equal(int(c["base_projectiles"]))
 	_tick(hero, 0, 60)
+	(scene[1] as Node3D).global_position = (hero as Node3D).global_position + Vector3.FORWARD * 9.0
+	await get_tree().physics_frame
+	hero.stat_block.add_modifier(&"crescent_count_add", "flat", 3.0, "test:charge")
 	await _full_charge(hero)
-	assert_int(kit.bolts.count()).is_greater_equal(int(c["count"][1]))
+	assert_int(kit.bolts.count()).is_greater_equal(int(c["base_projectiles"]) + 3)
 	_tick(hero, 0, 30)
 	assert_array(_tags()).contains(["eventail"])
+	assert_array(_tags()).contains(["eventail_explosion"])
 
 
 func test_severe_rising_during_the_combo_leaves_an_ember_crown() -> void:

@@ -93,13 +93,14 @@ func spawn(parent: Node, origin: Vector3, direction: Vector3, config: Dictionary
 	bolt["left"] = float(config.get("range", 6.0))
 	bolt["mesh"] = mesh
 	bolt["trail"] = 0.0
+	bolt["hits"] = {}
 	_bolts.append(bolt)
 
 
 ## Avance tous les projectiles de `delta` secondes. `clip_path(from, to) -> Vector3` arrête un trajet au premier
 ## mur ; `on_hit(enemy, bolt, origin)` applique les dégâts. Un projectile disparaît à la première touche, contre un
 ## mur ou au bout de sa portée.
-func tick(delta: float, player: CharacterBody3D, clip_path: Callable, on_hit: Callable) -> void:
+func tick(delta: float, player: CharacterBody3D, clip_path: Callable, on_hit: Callable, on_end: Callable = Callable()) -> void:
 	if _bolts.is_empty():
 		return
 	var world := player.get_world_3d()
@@ -113,7 +114,7 @@ func tick(delta: float, player: CharacterBody3D, clip_path: Callable, on_hit: Ca
 			if to.length_squared() > 0.01:
 				bolt["dir"] = to.normalized()
 		var direction: Vector3 = bolt["dir"]
-		var step := float(bolt["speed"]) * delta
+		var step := minf(float(bolt["speed"]) * delta, float(bolt["left"]))
 		var desired := pos + direction * step
 		var next: Vector3 = clip_path.call(pos, desired)
 		var touched := HitQuery.sweep(world, pos, next, float(bolt.get("radius", DEFAULT_HIT_RADIUS)),
@@ -133,10 +134,20 @@ func tick(delta: float, player: CharacterBody3D, clip_path: Callable, on_hit: Ca
 			elif float(bolt["trail"]) >= TRAIL_STEP:
 				bolt["trail"] = 0.0
 				Fx.flame(mesh.get_parent(), next, Color(COLOR, 0.8), 0.34, 0.22)
+		if bool(bolt.get("piercing", false)):
+			for enemy: Node3D in touched:
+				if not bolt["hits"].has(enemy.get_instance_id()):
+					bolt["hits"][enemy.get_instance_id()] = true
+					on_hit.call(enemy, bolt, pos)
+			struck = null
 		if struck != null:
 			on_hit.call(struck, bolt, pos)
+			if on_end.is_valid():
+				on_end.call(bolt, next, struck)
 			_remove(index)
 		elif float(bolt["left"]) <= 0.0 or not next.is_equal_approx(desired):
+			if on_end.is_valid():
+				on_end.call(bolt, next, null)
 			_remove(index)
 
 
