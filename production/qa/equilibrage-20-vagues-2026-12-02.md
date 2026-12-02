@@ -119,6 +119,9 @@ trois héros touche leur identité. Le bot meurt aussi bien trop souvent pour ju
 
 ## Limites
 
+- Mesuré sur `main` à `bcd4297`, avant l'esquive lue (#167), la projection contre un mur (#168) et les portes de
+  vagues (#165, pas encore fusionnée) : à relancer après ces changements, qui touchent le dash, le recul et l'arrivée
+  des ennemis.
 - Une seule arène (Cour), mode solo, difficulté normale ; Radôme et coop non mesurés.
 - Sans forge ni autels ni choix de carte réfléchi : la puissance mesurée est un plancher.
 - Le bot recule parfois contre un mur ou dans la zone qui brûle au bord de l'arène du Grand Recycleur : une partie des

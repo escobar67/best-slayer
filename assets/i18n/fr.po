@@ -403,6 +403,9 @@ msgstr "Recharge de l'Aller-retour rendue au retour marqué"
 msgid "cue.perfect_guard"
 msgstr "PARADE PARFAITE  ·  stock plein"
 
+msgid "cue.read_dodge"
+msgstr "ESQUIVE LUE  ·  dash prêt, coup suivant renforcé"
+
 msgid "cue.second_wind"
 msgstr "SECOND SOUFFLE  ·  frappe pour te soigner"
 
@@ -1443,3 +1446,55 @@ msgstr "Glisser pour tourner le héros"
 
 msgid "lobby.slot_tag"
 msgstr "J%d  ·  %s"
+
+# Récapitulatif de fin de partie (src/ui/end_recap_model.gd, end_recap_panel.gd), 2026-12-02
+msgid "recap.sources_title"
+msgstr "D'où viennent vos dégâts"
+
+msgid "recap.items_title"
+msgstr "Objets décisifs"
+
+msgid "recap.no_items"
+msgstr "Aucun objet ramassé pendant cette partie."
+
+msgid "recap.piece.attack"
+msgstr "Attaque"
+
+msgid "recap.piece.skill"
+msgstr "Compétence"
+
+msgid "recap.piece.ultimate"
+msgstr "Ultime"
+
+msgid "recap.piece.passive"
+msgstr "Passif"
+
+msgid "recap.piece.combos"
+msgstr "Combos, ruées, plongées"
+
+msgid "recap.piece.reflect"
+msgstr "Tirs renvoyés"
+
+msgid "recap.piece.item"
+msgstr "Effet d'objet"
+
+msgid "recap.source_item"
+msgstr "%s (objet)"
+
+msgid "recap.piece.other"
+msgstr "Autres coups"
+
+msgid "recap.percent"
+msgstr "%d %%"
+
+msgid "recap.percent_tiny"
+msgstr "< 1 %"
+
+msgid "recap.item_effect"
+msgstr "Son effet a infligé %d dégâts (%s de vos dégâts)."
+
+msgid "recap.item_kit"
+msgstr "Renforce %s, qui a fait %s de vos dégâts."
+
+msgid "recap.item_count"
+msgstr "%s ×%d"

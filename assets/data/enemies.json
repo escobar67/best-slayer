@@ -17,6 +17,8 @@
 		"_doc_skirt": "Contournement des obstacles bas (chantier arène 2026-11-14) : après avoir buté contre un socle ou un fût, l'ennemi longe sa face pendant skirt_memory_ticks ticks (60 par seconde) avant de repartir droit sur sa cible. Seuls les obstacles plus bas que skirt_max_height (m) sont longés : face à un grand mur, chaque type garde son comportement.",
 		"skirt_memory_ticks": 20,
 		"skirt_max_height": 1.6,
+		"_doc_wall_slam": "Projection contre le décor (idée retenue du 2026-12-02, enemy_base.gd > _check_wall_slam, enemy_rules.gd > wall_slam_*) : un coup de héros dont le recul après résistance atteint min_knockback m/s arme l'ennemi ; s'il heurte un mur ou un obstacle du décor (StaticBody3D, |normale.y| ≤ max_normal_y) avec au moins min_impact_speed m/s de recul dans la face, il est étourdi stun_s s (Élite : elite_stun_s). Pas de dégât bonus (GDD Combat, cas limites). Ni les boss ni le Pétard mèche allumée. Le recul retombe de 30 m/s² : à 14 m/s (finisher du Fantassin sur un Faucheur), il porte jusqu'à 3,1 m d'un mur ; à 10 m/s, 1,5 m. enabled false = ancien comportement.",
+		"wall_slam": {"enabled": true, "min_knockback": 9.5, "min_impact_speed": 3.0, "max_normal_y": 0.5, "stun_s": 1.0, "elite_stun_s": 0.5},
 		"_doc_targeting": "GDD IA ennemie F1 : score = distance − threat_bonus si le héros a frappé dans les threat_window s ; hystérésis switch_margin / switch_cooldown. Provocation de la garde de Brèche (GDD Multijoueur PVE S1, 2026-11-22) : pendant sa garde, à moins de guard_radius m, le bonus passe à guard_threat_bonus, même sans frapper.",
 		"targeting": { "threat_bonus": 6.0, "threat_window": 3.0, "switch_margin": 2.0, "switch_cooldown": 2.0, "guard_threat_bonus": 12.0, "guard_radius": 8.0 }
 	},

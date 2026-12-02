@@ -90,6 +90,13 @@ ressource qu'on gère : court, sec, invulnérable, avec un léger élargissement
    affichés interpolés. Le contrôleur est donc écrit pour **N héros**, sans supposer un joueur unique.
 9. **Télémétrie des actions.** Le contrôleur émet des événements (`jumped`, `dashed` avec direction, `landed`)
    consommés par Feedback, Sons, Tutoriel et, plus tard, les Boss adaptatifs (direction d'esquive favorite).
+10. **Esquive au dernier moment (« esquive lue », 2026-12-02, réglages `hero_controller.json > read_dodge`).** Un vrai
+   coup ennemi (paquet non « soft » : ni brûlure ni zone persistante) qui arrive pendant l'invulnérabilité du dash (ou de
+   la ruée invulnérable qui le prolonge) est « lu », **une fois par dash** : le dash redevient prêt peu après la fin du dash
+   en cours (formule F4b), et le prochain coup du héros dans les 1,5 s fait +50 % à toutes ses cibles du même tick, rendu
+   comme un coup lourd. Retour : éclat or plafonné à 60 % sur le héros, éclats or sur les côtés du buste, tintement ;
+   **aucun ralenti** (multijoueur). Détection côté serveur, dans `Combat.apply` (`on_hit_evaded`). Décision de conception
+   prise par Claude à partir de l'idée retenue par Juan David ; le plancher de recharge du 2026-11-21 est respecté.
 
 ### States and Transitions
 
@@ -152,6 +159,11 @@ Sortie : 0 à 17,5 m/s. De 0 à 7 m/s : 0,117 s au sol, 0,29 s en l'air.
 | Recharge | `max(dash_cooldown × max(dash_cooldown_mult, 0,3) ; durée du dash + 0,25 s)`, démarre **au début** du dash. Plancher absolu décidé par Juan David le 2026-11-21 (`hero_controller.json > dash > cooldown_min_extra_seconds`) : aucun héros n'enchaîne des dashs invulnérables presque sans pause (Demain-9 passait à 91 % du temps invulnérable, 40 % avec le plancher) | 0,40 s à 0,7 s (dash de 9 ticks) |
 | Vitesse de sortie | `dir × move_speed × move_speed_mult`, composante verticale 0 | 7 m/s |
 | Dash aérien | **1 par séquence en l'air**, rechargé à l'atterrissage | — |
+
+**F4b — Recharge après une esquive lue** : `recharge = min(recharge_restante ; durée_restante_du_dash +
+max(refill_after_dash_seconds ; cooldown_min_extra_seconds))`. Exemple (Fantassin, coup lu au 2e tick du dash de 9) :
+min(0,67 ; 0,117 + 0,25) = **0,37 s** au lieu de 0,67 s (mesuré dans l'arène sur un vrai tir de Tireur : 0,333 s, orbe traversée au 5e tick). Le dash
+n'est jamais prêt avant le plancher de F4 : pas de dash invulnérable enchaîné sans pause.
 
 **F5 — Rotation du corps** : `yaw = lerp_angle(yaw, cible, 1 − e^(−turn_speed·dt))` — indépendante du framerate ;
 95 % atteints en ln 20 / 14 = **0,21 s**.
@@ -219,6 +231,9 @@ Valeurs actuelles (code), à déplacer dans `assets/data/hero_controller.json` (
 | `dash_duration` | 0,16 s | 0,10 – 0,25 | Fenêtre d'invulnérabilité trop courte / esquive gratuite |
 | `dash_cooldown` | 0,7 s | 0,4 – 1,5 | Dash spammable / rare et frustrant |
 | `dash_fov_kick` | 12° | 0 – 20 | Pas de sensation de vitesse / nausée |
+| `read_dodge.refill_after_dash_seconds` | 0,25 s | plancher F4 – 0,5 | (jamais sous le plancher) / récompense imperceptible |
+| `read_dodge.empowered_seconds` | 1,5 s | 0,8 – 3 | Bonus perdu avant de frapper / bonus gardé sans lien avec l'esquive |
+| `read_dodge.damage_bonus` | +50 % | 0,25 – 1,0 | Récompense invisible / esquive plus rentable que l'attaque |
 | `mouse_sensitivity` | 0,0025 rad/px | réglable par le joueur | — |
 | `pitch_min` / `pitch_max` | −60° / +35° | — | Vue trop plongeante / caméra sous le sol |
 | `spring_length` (`camera.distance`) | 3,9 m (6,2 m avant le 2026-11-23) | 3,5 – 7 | Héros masque l'action / héros trop petit |
