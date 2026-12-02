@@ -421,6 +421,25 @@ func test_magnet_needs_cubes_then_pulls_them_back_and_destroys_them() -> void:
 	assert_int((boss.get("_pulled") as Array).size()).is_equal(0)
 
 
+## Régression (mesure « partie chargée », 2026-12-02) : un cube détruit pendant qu'il est rappelé (scie, coups du héros)
+## faisait échouer `item["node"] as Node3D` à chaque tick : erreur en boucle et les autres cubes restaient figés.
+func test_magnet_keeps_pulling_when_a_pulled_cube_is_destroyed() -> void:
+	# Arrange : des cubes posés puis rappelés par l'aimant
+	var boss := await _boss("grand_recycleur", Vector3(12.0, 0.0, 0.0))
+	_begin(boss, "cubes")
+	_release(boss)
+	await _place_hero(boss.global_position + FAR)
+	_begin(boss, "magnet")
+	_release(boss)
+	var pulled: Array = boss.get("_pulled")
+	assert_int(pulled.size()).is_greater(1)
+	# Act : le premier cube rappelé est détruit en route
+	((pulled[0] as Dictionary)["node"] as Node).free()
+	await _run(boss, 3.0)
+	# Assert : les autres cubes arrivent quand même, la liste se vide
+	assert_int((boss.get("_pulled") as Array).size()).is_equal(0)
+
+
 func test_saw_cuts_a_grounded_hero_and_passes_under_a_jumping_one() -> void:
 	# Arrange
 	var boss := await _boss("grand_recycleur", Vector3(12.0, 0.0, 0.0))
