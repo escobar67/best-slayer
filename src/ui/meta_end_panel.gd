@@ -46,6 +46,9 @@ func _label(size: int, color: Color, parent: Control = self) -> Label:
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	l.add_theme_constant_override("outline_size", 5)
+	if parent == self:
+		# Une ligne longue (bandeau « Débloqué : … ») passe à la ligne au lieu d'élargir l'écran de fin hors de l'écran
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(l)
 	return l
 
