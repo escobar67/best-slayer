@@ -23,8 +23,8 @@
   captures `production/qa/evidence/curseur-visee-2026-12-02/` (`tools/qa/capture_curseur_visee.gd`). Décisions prises
   seul : glyphe 2D à l'écran plutôt qu'un marquage au sol (les cercles au sol sont réservés aux télégraphes ennemis),
   ivoire neutre (aucune couleur réservée), toujours droit. Reste : avis de Juan David en jeu sur carte graphique
-  (taille 1,3 et opacité 0,7 à ajuster dans `hud.json` si trop ou pas assez visible). Suite complète : 2 193 cas, seul
-  échec `solo_golden_test`, identique sur `main` propre (référence périmée depuis la PR #154, régénérée par la PR #155).
+  (taille 1,3 et opacité 0,7 à ajuster dans `hud.json` si trop ou pas assez visible). Suite complète après fusion de
+  `main` : 2 202 cas, 0 échec. Commits poussés sur la branche `claude/2026-12-02-curseur-visee`, PR #162.
 - 2026-12-02 (Claude) : **un seul script de test + CI réparée** (feuille de route M0). `tools/run_tests.sh` (Linux,
   cloud, CI ; télécharge Godot s'il manque) et `tools/run_tests.bat` (Windows, double-clic) lancent la même suite sans
   écran ; ils affichent le détail de chaque échec (rapport + lignes du moteur). `.github/workflows/tests.yml` utilise le
