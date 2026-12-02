@@ -17,7 +17,8 @@ static var _plane: PlaneMesh
 ## `dust` règle le liseré de poussière (valeur du shader, 0,08 par défaut depuis le 2026-11-25 ; < 0 garde le défaut, 0 = air seul).
 static func spawn(parent: Node, center: Vector3, radius: float, life := 0.45, strength := 1.0,
 		dust_color := Color(0.75, 0.78, 0.85), dust := -1.0) -> MeshInstance3D:
-	if parent == null or not parent.is_inside_tree() or quality(parent) < 1:
+	# Parent encore en train de préparer ses enfants : `add_child()` serait refusé (audit du 2026-11-30)
+	if parent == null or not parent.is_inside_tree() or not parent.is_node_ready() or quality(parent) < 1:
 		return null
 	if _plane == null:
 		_plane = PlaneMesh.new()
