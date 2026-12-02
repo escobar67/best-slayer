@@ -1,0 +1,175 @@
+extends GdUnitTestSuite
+## Curseur de visée dans l'arène (GDD HUD de combat R2, idée retenue par Juan David le 2026-12-02) : il suit le héros
+## local, se pose devant lui dans la direction de la caméra, change de forme selon le héros et disparaît quand
+## l'option est coupée ou au K.O.
+
+const AimModel := preload("res://src/ui/aim_cursor_model.gd")
+const GameData_ := preload("res://src/core/game_data.gd")
+
+var arena: Node
+var player: Node3D
+var _saved_gameplay := {}
+var _saved_hero := ""
+
+
+func _start(hero_id: String) -> void:
+	_saved_hero = MatchSettings.hero
+	MatchSettings.hero = hero_id
+	arena = (load("res://src/levels/arena/arena.tscn") as PackedScene).instantiate()
+	add_child(arena)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	player = Feedback.local_hero_near(arena.get_node("HUD"))
+
+
+func before_test() -> void:
+	_saved_gameplay = Settings.gameplay.duplicate()
+	Settings.gameplay["aim_cursor"] = true
+
+
+func after_test() -> void:
+	Settings.gameplay = _saved_gameplay
+	if _saved_hero != "":
+		MatchSettings.hero = _saved_hero
+	get_tree().paused = false
+	if is_instance_valid(arena):
+		arena.queue_free()
+	await get_tree().process_frame
+
+
+func _cursor() -> Control:
+	for n in arena.find_children("AimCursor", "Control", true, false):
+		return n as Control
+	return null
+
+
+## Force la caméra du héros (une arrivée cinématique peut tenir la caméra au démarrage) puis laisse le fondu finir.
+func _settle(frames: int = 20) -> void:
+	(player.get("camera") as Camera3D).make_current()
+	for i in frames:
+		await get_tree().process_frame
+	await _wait(0.4)
+
+
+## Attend en temps réel : sans écran, les images s'enchaînent en quelques millisecondes et le fondu (0,15 s) dure
+## alors bien plus que 20 images.
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds, true, false, true).timeout
+
+
+func test_cursor_shows_in_front_of_local_hero() -> void:
+	# Arrange
+	await _start("fantassin")
+	var cursor := _cursor()
+	assert_object(cursor).is_not_null()
+	# Act : le héros a fini de se poser (le curseur est lissé à l'écran)
+	await _settle(60)
+	# Assert : visible, discret, et posé là où l'on projette le point visé
+	assert_bool(bool(cursor.call("wanted"))).is_true()
+	var a := float(cursor.call("shown_alpha"))
+	assert_float(a).is_greater(0.3)
+	assert_float(a).is_less(0.8)
+	var p: Dictionary = player.call("aim_preview")
+	var cam := player.get("camera") as Camera3D
+	var cfg: Dictionary = GameData_.get_domain("hud")["aim_cursor"]
+	var hcfg := AimModel.hero_cfg(cfg, "fantassin")
+	var point := AimModel.world_point(player.global_position, p["dir"],
+		AimModel.distance(hcfg, float(p["reach"]), 0.0, false), float(cfg["height"]))
+	var expected := cam.unproject_position(point)
+	assert_float((cursor.call("screen_position") as Vector2).distance_to(expected)).is_less(6.0)
+
+
+func test_cursor_hides_when_option_is_off() -> void:
+	# Arrange
+	await _start("fantassin")
+	await _settle()
+	# Act
+	Settings.gameplay["aim_cursor"] = false
+	await _wait(0.4)
+	# Assert
+	assert_float(float(_cursor().call("shown_alpha"))).is_equal(0.0)
+
+
+func test_cursor_hides_when_another_camera_takes_over() -> void:
+	# Arrange : un plan cinématique (arrivée, mort) pose sa propre caméra
+	await _start("fantassin")
+	await _settle()
+	var other := Camera3D.new()
+	arena.add_child(other)
+	# Act
+	other.make_current()
+	await _wait(0.4)
+	# Assert
+	assert_bool(bool(_cursor().call("wanted"))).is_false()
+	assert_float(float(_cursor().call("shown_alpha"))).is_equal(0.0)
+
+
+func test_breche_preview_gives_convergence_and_finisher_after_two_hits() -> void:
+	# Arrange
+	await _start("breche")
+	await _settle(2)
+	# Act : état « deuxième coup donné, fenêtre de combo ouverte »
+	player.set("_combo_step", 1)
+	(player.get("_attack_runner") as RefCounted).set("combo_window_left", 10)
+	var p: Dictionary = player.call("aim_preview")
+	# Assert : le prochain coup est le finisher, les remparts convergent au point des données de Brèche
+	var convergence := float(GameData_.get_domain("hero_breche")["attack"]["convergence"])
+	assert_int(int(p["step"])).is_equal(2)
+	assert_bool(bool(p["finisher"])).is_true()
+	assert_float(float(p["convergence"])).is_equal_approx(convergence, 0.01)
+
+
+func test_preview_starts_a_new_combo_when_window_is_closed() -> void:
+	# Arrange
+	await _start("demain_9")
+	await _settle(2)
+	# Act
+	player.set("_combo_step", 1)
+	(player.get("_attack_runner") as RefCounted).set("combo_window_left", 0)
+	var p: Dictionary = player.call("aim_preview")
+	# Assert
+	assert_int(int(p["step"])).is_equal(0)
+	assert_bool(bool(p["finisher"])).is_false()
+
+
+func test_preview_never_changes_the_combo() -> void:
+	# Arrange
+	await _start("fantassin")
+	await _settle(2)
+	player.set("_combo_step", 1)
+	(player.get("_attack_runner") as RefCounted).set("combo_window_left", 10)
+	# Act
+	for i in 5:
+		player.call("aim_preview")
+	# Assert : lecture seule
+	assert_int(int(player.get("_combo_step"))).is_equal(1)
+	assert_int(int((player.get("_attack_runner") as RefCounted).get("combo_window_left"))).is_equal(10)
+
+
+## Relecture G1 : clic, clic, pause, clic ouvre le finisher « pause » (Moulinet) alors que la fenêtre de combo est
+## refermée ; le curseur doit déjà l'annoncer.
+func test_preview_announces_pause_finisher() -> void:
+	# Arrange : 2e coup fini, fenêtre refermée, pause en cours dans la plage du finisher « pause »
+	await _start("fantassin")
+	await _settle(2)
+	var pause: Dictionary = GameData_.get_domain("hero_fantassin")["combos"]["pause_finisher"]
+	player.set("_combo_step", 1)
+	(player.get("_attack_runner") as RefCounted).set("combo_window_left", 0)
+	player.set("_pause_ready", true)
+	(player.get("_moves") as RefCounted).set("idle_ticks", int(pause["pause_min"]) + 1)
+	# Act
+	var p: Dictionary = player.call("aim_preview")
+	# Assert
+	assert_int(int(p["step"])).is_equal(2)
+	assert_bool(bool(p["finisher"])).is_true()
+
+
+func test_severe_preview_follows_her_crescents() -> void:
+	# Arrange
+	await _start("severe")
+	await _settle(2)
+	var crescents: Object = (player.get("_roster_kit") as Object).get("crescents")
+	# Act
+	var p: Dictionary = player.call("aim_preview")
+	# Assert : le prochain coup est celui du prochain croissant à lancer
+	assert_int(int(p["step"])).is_equal(int(crescents.call("next_step")))
