@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude) : **sons et musique présents dans le .exe** (feuille de route M1). Les 7 événements `local_only`
+  (prises « catalogue Edge », lues dans l'éditeur seulement) ont maintenant un fichier publié CC0
+  (`tools/audio/build_export_sfx.py`, crédits dans `assets/audio/CREDITS.md`) ; contrôle au spectre fait, écoute non.
+  Dans l'éditeur, une prise locale garde la priorité (Juan David entend encore l'ancienne). Musique : sans « Call of Tyr »
+  local, la partie se taisait ; elle joue maintenant la musique publiée, et en dernier recours `hub.ogg` (l'arène n'a
+  plus de couche de base publiée depuis la PR #150). **Décision prise seul** : `hub.ogg` en combat plutôt que le silence,
+  en attendant une vraie musique de combat sous licence (feuille de route : banques libres). Tests :
+  `audio_variants_test > test_no_event_is_silent_in_the_exported_game`, `match_music_fallback_test` (vu échouer avant).
+  Export Windows vérifié : les 7 sons et `hub.ogg` sont dans le paquet. `data_version` 94. PR #170.
 - 2026-12-02 (Claude, mission « à la demande » de la page Suivi, PR #168, branche `claude/2026-12-02-projection-mur`, commits poussés) :
   **projeter un ennemi contre un mur ou un obstacle l'étourdit** (idée retenue `2026-12-02-projection-mur`). Un coup de héros dont le
   recul après résistance atteint 9,5 m/s (finishers, charge et attaques en dash fortes ; jamais les coups de combo) arme l'ennemi ;
