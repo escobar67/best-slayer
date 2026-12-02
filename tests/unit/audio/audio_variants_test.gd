@@ -42,3 +42,16 @@ func test_audio_service_never_plays_the_same_variant_twice_in_a_row() -> void:
 		assert_bool(s == previous).is_false()
 		previous = s
 	service.queue_free()
+
+
+## Feuille de route M1 (2026-12-02) : le .exe ne lit pas le dossier local (`Audio.local_wav` → éditeur seulement).
+## Un événement `local_only` serait muet chez les testeurs : chaque événement doit avoir un fichier publié.
+func test_no_event_is_silent_in_the_exported_game() -> void:
+	# Arrange
+	var local: Array = []
+	# Act
+	for id: String in _events():
+		if bool((_events()[id] as Dictionary).get("local_only", false)):
+			local.append(id)
+	# Assert
+	assert_array(local).override_failure_message("Muets dans le .exe : %s" % str(local)).is_empty()

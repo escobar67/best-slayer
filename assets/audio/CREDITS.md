@@ -69,3 +69,19 @@ de cour de pierre. Licence : **CC0 / domaine public** (aucune mention requise).
 | `sfx/telegraph_tireur_1..2.wav` | `telegraph_tireur` | Tireur : gorge qui se remplit, bulles, aspiration juste avant le tir | gargarisme (#1652), bulles d'eau (#0150), ventouse sur vitre retournée (#1262), bouteille qu'on ouvre retournée (#0012) |
 | `sfx/telegraph_tank_1..2.wav` | `telegraph_tank` | Tank : acier qui se tend, claquements de verrou, grondement | porte qui grince (#3205, #0306), culasse de pistolet (#1984), chien de pistolet armé (#1992), gargouillis d'estomac très transposé vers le grave (#1280) |
 
+## Sons publiés des 7 événements « locaux » (2026-12-02)
+
+Les prises du « catalogue Edge » (origine inconnue) n'étaient lues que dans l'éditeur ; elles sont remplacées dans le jeu
+publié par des prises **CC0 1.0** (BigSoundBank, Kenney, OpenGameArt) via le miroir
+`github.com/mydevspace2/free-sfx-download`. Montage : `tools/audio/build_export_sfx.py` (mono, 48 kHz, 16 bits, longueur
+bornée, fondu de sortie).
+
+| Fichier | Source | Événement |
+|---|---|---|
+| `sfx/menu_mode_pick_1.wav` | `ui-clicks/ui-select` | choix du mode au menu |
+| `sfx/stage_start_1.wav` | `impacts-hits/gong-strike` | début de la vague 1 |
+| `sfx/coop_revive_1.wav` | `notifications-alerts/success-chime` | relève en coop |
+| `sfx/breche_shockwave_1.wav` | `booms-explosions/explosion-blast` | onde de Brèche |
+| `sfx/breche_skill_layer_1.wav` | `whooshes-transitions/metal-tube-whoosh-deep` | couche de compétence de Brèche |
+| `sfx/severe_fireball_1.wav` | `booms-explosions/fire-ignition-whoomp` | boule de feu de Sévère |
+| `sfx/boss_projectile_impact_1.wav` | `impacts-hits/punch-impact-dry` | impact des projectiles de la Mère Crachat |
