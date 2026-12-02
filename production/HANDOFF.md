@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission « Passer l'interface en Cinzel et Inter » de la page de suivi) : **typographie unique
+  Cinzel + Inter** dans les deux styles d'interface. `src/core/ui_fonts.gd` : `title()` / `tech()` = Cinzel,
+  `number()` = Inter gras à chiffres tabulaires (chiffres de dégâts, objets ramassés) ; style classique : titres à 75 %
+  (`UiTheme.heading_size` dans les deux styles), boutons en Inter. Chiffres lisibles : le 1 de Cinzel se lisait « I »,
+  donc vague et niveau du HUD (`hud.gd`), touche « [1] » des cartes d'offre (`levelup_card.gd`), valeurs « avant → après »
+  de la forge (`forge_shop.gd`) et touches sous les icônes (`hud_ability_icon.gd`) passent en Inter. Pirata One et
+  Oxanium ne sont plus chargées (fichiers gardés, exclus de l'export dans `export_presets.cfg`). Docs : art bible, guide
+  `design/ux/style-interface.md` § 3, `assets/ui/fonts/CREDITS.md`. Tests `tests/unit/ui/ui_theme_fonts_test.gd`
+  (dont balayage de `src/` contre les anciennes polices, vu échouer sur une référence plantée). Captures
+  `production/qa/evidence/typo-*-{classique,celeste}-{avant,apres}-1920x1080.jpg` (`tools/qa/capture_typographie.gd
+  -- <étiquette> <style> [hud-seul]`, avec `--fixed-fps 30` pour les chiffres de dégâts). Suite complète après fusion de
+  `main` (dont la CI réparée, #158) : 2 182 / 2 182, code 0 (Godot 4.7.2 Linux, cloud).
+  Relecture indépendante faite, ses points corrigés. Poussé sur `claude/2026-12-02-typo-cinzel-inter`, PR #160, fusionnée dans `main`.
+  Reste : validation par Juan David sur son PC ; page web `tools/release/page_alpha/` encore en Pirata One / Oxanium.
 - 2026-12-02 (Claude) : **un seul script de test + CI réparée** (feuille de route M0). `tools/run_tests.sh` (Linux,
   cloud, CI ; télécharge Godot s'il manque) et `tools/run_tests.bat` (Windows, double-clic) lancent la même suite sans
   écran ; ils affichent le détail de chaque échec (rapport + lignes du moteur). `.github/workflows/tests.yml` utilise le
