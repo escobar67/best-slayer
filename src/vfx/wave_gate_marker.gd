@@ -8,6 +8,12 @@ extends Node3D
 ## pendant la vague tant que la file d'apparition n'est pas vide (plus discret), `close()` (fondu puis libération).
 ## Présentation seulement : aucun hasard, aucun état de partie ; le nœud est dans le groupe `wave_gate` (flèches du
 ## HUD, `hud_gates.gd`). Réglages : `arena_waves.json > gates > look`.
+##
+## Son jumeau de chaque temps (2026-12-02) : `announce()` joue `gate_announce` (tambour de guerre et pierre, P1 :
+## audible hors champ, il dit d'où vient la vague), `open()` joue `gate_open` (herse qui claque), à la position de la
+## porte. Une seule fois par temps, chez l'hôte comme chez l'invité (`WaveManager.mirror_gates` passe par les mêmes
+## appels). Événements nommés par `look.sound_announce` et `look.sound_open` (absent ou vide = muet), réglés dans
+## `audio.json`.
 
 const GATE_SHADER := preload("res://assets/shaders/fx_wave_gate.gdshader")
 
@@ -21,6 +27,9 @@ var announcing := false
 var _frame_mat: ShaderMaterial
 var _veil_mat: ShaderMaterial
 var _ground_mat: ShaderMaterial
+## Sons demandés par la porte, dans l'ordre (`gate_announce`, `gate_open`). Sert aux tests seulement : le service
+## Audio est muet sans écran, cette liste prouve quel son part et combien de fois.
+var played: PackedStringArray = []
 ## Encadrement de pierre (matière du décor, éclairée) : la porte a une épaisseur et une matière, le rouge ne tient que
 ## l'arête intérieure (relecture DA du 2026-12-02 : « tube rouge plat, rendu de prototype »).
 var _stone_mat: StandardMaterial3D
@@ -115,18 +124,26 @@ func _build() -> void:
 	_apply()
 
 
-## Pendant la pause qui précède la vague : la porte s'allume, vive et pulsée.
-func announce() -> void:
+## Pendant la pause qui précède la vague : la porte s'allume, vive et pulsée. `with_sound` faux : porte tirée au
+## moment même où la vague part (reprise d'une partie suspendue qui saute la pause), `open()` suit et joue seul.
+func announce(with_sound := true) -> void:
+	if announcing and not _closing:
+		return   # déjà annoncée : pas de second son
 	announcing = true
 	_closing = false
 	_target = float(look.get("energy_announce", 1.0))
+	if with_sound:
+		_play(str(look.get("sound_announce", "")))
 
 
 ## Pendant la vague : la porte reste ouverte, plus discrète, tant que des ennemis doivent en sortir.
 func open() -> void:
+	var was_open := not announcing and not _closing and _target > 0.0
 	announcing = false
 	_closing = false
 	_target = float(look.get("energy_open", 0.55))
+	if not was_open:
+		_play(str(look.get("sound_open", "")))
 
 
 ## Fermeture : fondu puis libération du nœud.
@@ -135,6 +152,16 @@ func close() -> void:
 	_closing = true
 	_target = 0.0
 	remove_from_group(&"wave_gate")
+
+
+## Son du temps qui commence, à la position de la porte (présentation seulement ; `Audio` est muet sans écran).
+func _play(event_id: String) -> void:
+	if event_id == "":
+		return
+	played.append(event_id)
+	var audio := get_node_or_null(^"/root/Audio")
+	if audio != null:
+		audio.call("play", event_id, global_position if is_inside_tree() else position)
 
 
 ## Couleur de la porte (vague de Faille : violet), appliquée aux trois éléments.

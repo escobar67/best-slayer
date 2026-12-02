@@ -131,19 +131,18 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   l'année se lit dans le fichier de licence, pas dans une note du dépôt (Inter était « 2016 » au lieu de 2020).
 - Lint des chaînes de `src/ui/` : même `"%s — %s"` compte (lettre + accent) ; concaténer, codes d'erreur sans espace.
 
-## Parties mesurées par un bot (mission à la demande, 2026-12-02)
+## Missions à la demande du 2026-12-02 (bot de parties mesurées, signal de coop, FPS, son des portes)
 - Corriger le bot AVANT la série : trois relances perdues (recul permanent sous 35 % de PV alors qu'il n'y a pas de
   régénération = héros collé au mur 10 min ; héros à distance au contact ; fin de boss lue sur `tree_exiting`, que
   l'entrée en scène déclenche). Lire les journaux des deux premières parties avant d'en lancer douze.
 - Avec un bot, seuls les écarts entre héros (même bot) sont solides : ne régler ni les morts ni les PV des boss sur ses
   valeurs absolues. Ne pas mélanger dans un tableau deux versions de l'outil (champ absent ≠ 0).
-
-## Signal de coop (mission à la demande, 2026-12-02)
-- Mission sans message (4e fois) : base touchée avant de lire ces leçons → règle (Attentes, Pièges de `bs-avance`).
+- Signal de coop : mission sans message (4e fois) : base touchée avant de lire ces leçons → règle (Attentes, Pièges de `bs-avance`).
   Erreur de syntaxe = capture `-s` pendue : `timeout` + `SCRIPT ERROR`. Couleur seule ne dit pas QUI : étiquette « J3 ».
 - Jour et nuit : un jour « correct » à l'œil était terne (relecture DA : NON, « gris, smog ») : ciel plus clair que la scène = scène
   écrasée. Ce qui a marché : soleil bas et fort, ombres lavande, pierre gris lavande, ciel cobalt, comparé côte à côte.
-
-## FPS en partie chargée (mission à la demande, 2026-12-02)
-- Une vraie partie mesurée trouve ce qu'aucun test ne voit (aimant du Grand Recycleur : 4 491 erreurs) : lire le journal,
+- FPS : une vraie partie mesurée trouve ce qu'aucun test ne voit (aimant du Grand Recycleur : 4 491 erreurs) : lire le journal,
   pas seulement le tableau. Aller vite à la vague N : `--fixed-fps 60` sans écran + suspension (pas `time_scale`).
+- Son des portes : son jugé sur sa forme d'onde = faux : 97 % sous 400 Hz, muet sur portable et sans direction. Mesurer 400-5 000 Hz
+  (≈ −20 dB/300 ms) et ENREGISTRER le bus Master dans la vraie arène (`AudioEffectRecord`, Dummy) : niveau, gauche/droite.
+  Un temps sauté (pause sautée à la reprise) joue deux sons d'un coup : vu par la relecture, pas par moi.

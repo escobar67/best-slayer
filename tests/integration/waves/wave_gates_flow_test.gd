@@ -102,3 +102,44 @@ func test_gate_status_packs_announced_then_open_gates() -> void:
 	wm.call("_start_next_wave")
 	await _frames(1)
 	assert_int(int(wm.call("gate_status"))).is_equal(1 << (int(ids[0]) + 8))
+
+
+
+## Son jumeau des portes (2026-12-02) : la porte annoncée joue `gate_announce`, puis `gate_open` quand la vague part,
+## une seule fois chacun, dans la vraie partie (le service audio est muet sans écran : on lit `played`).
+func test_gate_plays_its_announce_then_its_open_sound_once_each() -> void:
+	await _frames(3)
+	var gate: Node = _gate_nodes()[0]
+	await _frames(10)   # la préparation continue : pas de second son d'annonce
+	assert_array(Array(gate.get("played"))).is_equal(["gate_announce"])
+	wm.call("_start_next_wave")
+	await _frames(30)
+	assert_array(Array(gate.get("played"))).is_equal(["gate_announce", "gate_open"])
+
+
+## Pause sautée (reprise d'une partie suspendue) : la porte est tirée au départ de la vague et s'ouvre aussitôt ; on
+## n'entend que l'ouverture, pas une annonce de 2 s par-dessus.
+func test_gate_drawn_at_wave_start_only_plays_the_open_sound() -> void:
+	await _frames(3)
+	wm.call("_close_gates")
+	(wm.get("_next_gate_ids") as Array).clear()   # pause sautée : rien de tiré d'avance (tableau typé : vider)
+	wm.call("_start_next_wave")
+	await _frames(2)
+	var gates := _gate_nodes()
+	assert_int(gates.size()).is_greater(0)
+	for gate: Node in gates:
+		assert_array(Array(gate.get("played"))).is_equal(["gate_open"])
+
+
+## Invité d'une coop en réseau : `mirror_gates` rejoue l'annonce puis l'ouverture de l'hôte, chacune une fois.
+func test_guest_mirror_plays_announce_then_open_once() -> void:
+	await _frames(3)
+	wm.call("_close_gates")
+	wm.set("_replica", true)
+	wm.call("mirror_gates", 1 << 2)            # porte 2 annoncée
+	wm.call("mirror_gates", 1 << 2)            # même état reçu à nouveau : rien
+	var gate: Node = (wm.get("_mirror_gates") as Dictionary)[2]
+	assert_array(Array(gate.get("played"))).is_equal(["gate_announce"])
+	wm.call("mirror_gates", (1 << 2) << 8)     # vague : porte 2 ouverte
+	wm.call("mirror_gates", (1 << 2) << 8)
+	assert_array(Array(gate.get("played"))).is_equal(["gate_announce", "gate_open"])
