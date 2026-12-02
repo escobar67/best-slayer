@@ -154,7 +154,8 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 
 	var rarity_line := label("[%d]  %s  %s" % [index + 1, rank_pips(rank), str(info.get("label", rarity)).to_upper()], body, color, width)
 	rarity_line.name = "Rarity"
-	rarity_line.add_theme_font_override("font", UiTheme.tech_font())
+	# Inter : la touche « [1] » doit se lire comme les touches 1 / 2 / 3 de l'aide (le 1 de Cinzel se lit I)
+	rarity_line.add_theme_font_override("font", UiTheme.number_font())
 	box.add_child(rarity_line)
 	var item_name := label(str(item.get("name", "?")), BAND_NAME_SIZE if band else NAME_SIZE, Color.WHITE, width)
 	item_name.name = "Name"

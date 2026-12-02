@@ -234,14 +234,14 @@ func _layout_scene_nodes() -> void:
 	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	level_label.add_theme_color_override("font_color", UiTheme.TEXT)
-	level_label.add_theme_font_override("font", UiTheme.tech_font())
+	level_label.add_theme_font_override("font", UiTheme.number_font())   # chiffres en Inter : le 1 de Cinzel se lit I
 	level_label.add_theme_font_size_override("font_size", 15)
 	level_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	level_label.add_theme_constant_override("outline_size", 4)
 	# Haut centre : numéro de vague (temps restant et chrono dessous, voir hud_extra.gd)
 	_plate_behind("WavePlate", Control.PRESET_CENTER_TOP, -250.0, 4.0, 250.0, 72.0)
 	place(wave_label, Control.PRESET_CENTER_TOP, -260.0, 10.0, 260.0, 40.0)
-	wave_label.theme_type_variation = &"TechLabel"
+	wave_label.theme_type_variation = &"NumberLabel"   # « Vague 1 / 20 » : chiffres en Inter (le 1 de Cinzel se lit I)
 	wave_label.add_theme_font_size_override("font_size", 22)
 	banner.theme_type_variation = &"TitleLabel"
 	banner.add_theme_font_size_override("font_size", 84)

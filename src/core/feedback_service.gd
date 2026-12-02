@@ -501,13 +501,13 @@ func number(target: Node3D, pos: Vector3, amount: float, type := "physique", cri
 	if register_effect(3, float(n.get("life_s", 0.6))) <= 0.0:
 		return
 	label = Label3D.new()
-	label.font = UiFonts.number()   # chiffres Oxanium de même largeur : le total fusionné ne « danse » pas
+	label.font = UiFonts.number()   # chiffres Inter de même largeur : le total fusionné ne « danse » pas
 	label.text = text
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.pixel_size = 0.012
 	label.font_size = _font_size(bool(r["crit"]))
-	label.outline_size = 10   # contour plus fin : un contour épais bouche les chiffres Oxanium
+	label.outline_size = 10   # contour plus fin : un contour épais bouche les chiffres
 	label.modulate = color
 	label.outline_modulate = Color(0.0, 0.0, 0.0)
 	label.render_priority = 20
