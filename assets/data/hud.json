@@ -35,5 +35,32 @@
 		"tip_seconds": 5.0,
 		"tip_count": 9,
 		"max_show_s": 120.0
+		},
+	"end_recap": {
+		"_doc": "Récapitulatif de fin de partie (src/ui/end_recap_model.gd) : à quelle pièce du kit revient chaque coup, d'après l'étiquette du coup (DamagePacket.tag). Une étiquette absente de « pieces » et d'« item_tags » compte dans « other ». « item_tags » : étiquette -> effet spécial d'objet (loot_items.json > special), le coup est crédité à l'objet qui porte cet effet.",
+		"max_sources": 6,
+		"max_items": 3,
+		"min_item_share": 0.05,
+		"bar_width": 220,
+		"name_width": 300,
+		"percent_width": 70,
+		"reason_width": 620,
+		"pieces": {
+			"attack": ["combo", "finisher", "tesson", "eventail", "eventail_explosion"],
+			"combos": ["moulinet", "estoc_charge", "elan", "poussee", "lame_montante", "envol_braise", "talon_echo", "elan_echo", "faille_ligne", "pique", "plunge", "dash_attack", "breche_belier", "braise_dash"],
+			"skill": ["blade", "remparts", "remparts_charges", "braise", "detonation_braise", "flammeche", "aller", "retour", "retour_marque"],
+			"ultimate": ["blade_ult", "citadelle", "couronne", "bûcher", "appui", "echo", "point_zero"],
+			"passive": ["rust_burst"],
+			"reflect": ["reflect", "giant_reflect"]
+		},
+		"item_tags": {
+			"dash_echo": "dash_echo",
+			"finisher_blast": "finisher_blast",
+			"chain": "overcharge_chain",
+			"second_souffle": "last_breath",
+			"bulwark_pulse": "bulwark_pulse",
+			"unique_guard_burst": "unique_guard_burst",
+			"unique_anchor_burst": "unique_anchor_burst"
+		}
 	}
 }

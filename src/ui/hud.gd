@@ -11,6 +11,8 @@ const GameData := preload("res://src/core/game_data.gd")
 const AbilityIcon := preload("res://src/ui/hud_ability_icon.gd")
 const Alerts := preload("res://src/ui/hud_alerts.gd")
 const EndScreen := preload("res://src/ui/hud_end_screen.gd")
+const EndRecap := preload("res://src/ui/end_recap_model.gd")
+const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const HudScaler := preload("res://src/ui/hud_scaler.gd")
 const CelestePlate := preload("res://src/ui/celeste_plate.gd")
 
@@ -544,8 +546,25 @@ func _show_end_screen(won: bool, reason: String, time: float, kills: int, wave: 
 		mine = server.call("player_stats", int(server.call("slot_of_hero", _player)))
 	screen.show_summary(Model.end_summary(won, reason, time, kills, level, wave, damage, mine))
 	screen.show_meta(ProfileService.last_meta_report)   # PM, objectifs, rang, déblocages (Méta-progression)
+	_show_recap(screen, server)
 	end_screen = screen
 	apply_hud_settings()   # l'illustration de fin reste opaque quel que soit le réglage d'opacité
+
+
+## Récapitulatif du joueur local (dégâts par source, objets décisifs) : lecture seule du serveur de partie et du héros.
+func _show_recap(screen: Control, server: Node) -> void:
+	if server == null or not is_instance_valid(_player) or not server.has_method("damage_sources") \
+			or not server.has_method("slot_of_hero"):
+		return
+	var slot := int(server.call("slot_of_hero", _player))
+	if slot < 1:
+		return   # héros local non inscrit : jamais les dégâts d'un autre joueur à sa place
+	var hero_id := str(_player.get("hero_id"))
+	var recap_cfg: Dictionary = cfg.get("end_recap", {})
+	var recap := EndRecap.build(server.call("damage_sources", slot), recap_cfg,
+		GameData.get_domain("hero_" + hero_id), _player.get("picked_items"))
+	screen.call("show_recap", recap, Roster.COLORS.get(hero_id, UiTheme.ACCENT),
+		GameData.get_domain("loot_items").get("rarities", {}), recap_cfg)
 
 
 ## Rejouer / hub depuis l'écran de fin : la pause est levée par le serveur (ADR-0011, plan multijoueur E06a) ; la
