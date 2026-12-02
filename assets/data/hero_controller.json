@@ -32,6 +32,18 @@
 		"fov_kick_deg": 12.0,
 		"fov_lerp_k": 20.0
 	},
+	"read_dodge": {
+		"_doc": "Esquive au dernier moment (2026-12-02, GDD Contrôleur du héros, Player Fantasy : « chaque esquive réussie donne la sensation d'avoir lu l'ennemi »). Un vrai coup ennemi (ni zone persistante ni brûlure : paquet non « soft ») qui arrive pendant l'invulnérabilité du dash est « lu » : une fois par dash, le dash redevient prêt refill_after_dash_seconds après la fin du dash en cours (jamais sous dash > cooldown_min_extra_seconds : décision du 2026-11-21, pas de dash enchaîné sans fin), et le prochain coup du héros dans les empowered_seconds inflige +damage_bonus (0,5 = +50 %) à toutes ses cibles de ce tick. Retour : éclat or sur le héros (flash_color, flash_strength = part de l'éclat habituel, sparks : nombre, vitesse m/s, durée s, taille), son event, puis étincelles or sur les côtés de la cible du coup renforcé (hit_sparks), rendu comme un coup lourd (Feedback : recul, étincelles, arrêt sur image). Aucun ralenti (multijoueur).",
+		"enabled": true,
+		"refill_after_dash_seconds": 0.25,
+		"empowered_seconds": 1.5,
+		"damage_bonus": 0.5,
+		"flash_color": "#ffc23a",
+		"flash_strength": 0.6,
+		"sparks": {"count": 18, "speed": 7.5, "life": 0.34, "size": 2.2},
+		"hit_sparks": {"count": 16, "speed": 8.5, "life": 0.3, "size": 2.8},
+		"sound": "esquive_lue"
+	},
 	"input": {
 		"buffer_seconds": 0.12
 	}
