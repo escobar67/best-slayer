@@ -187,3 +187,43 @@ func test_severe_preview_follows_her_crescents() -> void:
 	var p: Dictionary = player.call("aim_preview")
 	# Assert : le prochain coup est celui du prochain croissant à lancer
 	assert_int(int(p["step"])).is_equal(int(crescents.call("next_step")))
+
+
+## Retour de Juan David du 2026-12-02 : « il devrait faire cet effet de visé uniquement si un ennemi est à portée ».
+## Un Tank dans l'axe du viseur : hors de portée du coup de base, pas de coins ; à portée, les coins apparaissent.
+func test_target_corners_only_when_the_enemy_is_within_reach() -> void:
+	# Arrange
+	await _start("fantassin")
+	arena.get_node("WaveManager").set_physics_process(false)
+	await _settle(30)
+	var cursor := _cursor()
+	var cam := player.get("camera") as Camera3D
+	# Caméra à l'horizontale : le rayon du viseur ne rencontre pas le sol avant l'ennemi lointain
+	var arm := player.get("spring_arm") as Node3D
+	arm.rotation.x += asin(cam.global_basis.z.y)
+	await _wait(0.1)
+	var fwd := -cam.global_basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var reach := float((player.call("aim_preview") as Dictionary)["reach"])
+	var tank := (load("res://src/gameplay/enemies/tank.tscn") as PackedScene).instantiate() as Node3D
+	tank.set("health_multiplier", 60.0)
+	arena.add_child(tank)
+	# Dans l'axe du viseur : la caméra est décalée au-dessus de l'épaule, le centre de l'écran aussi
+	var side := (cam.global_position - player.global_position).dot(fwd.cross(Vector3.UP))
+	var axis := player.global_position + fwd.cross(Vector3.UP) * side
+	axis.y = cam.global_position.y - 1.0   # le rayon passe à 1 m au-dessus de ses pieds
+	# Act : loin devant le héros
+	tank.global_position = axis + fwd * (reach + 8.0)
+	await get_tree().physics_frame
+	tank.set_physics_process(false)
+	await _wait(0.3)
+	var far_target := bool(cursor.call("on_target"))
+	# Act : collé devant le héros
+	tank.global_position = axis + fwd * (reach * 0.6)
+	await get_tree().physics_frame
+	await _wait(0.3)
+	var near_target := bool(cursor.call("on_target"))
+	# Assert
+	assert_bool(far_target).is_false()
+	assert_bool(near_target).is_true()

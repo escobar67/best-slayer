@@ -16,11 +16,7 @@
     "knockback_resist": 0.4
   },
   "attack": {
-    "combo_damage": [
-      15.0,
-      18.0,
-      34.0
-    ],
+    "combo_damage": [16.0, 19.0, 40.0],
     "combo_knockback": [
       7.0,
       9.0,
@@ -42,11 +38,11 @@
     "move_factor": 0.64,
     "name": "Droite, gauche, rupture",
     "convergence": 3.1,
-    "shock_radius": 2.8
+    "shock_radius": 3.9
   },
   "skill": {
     "name": "Remparts impériaux",
-    "damage": 26.0,
+    "damage": 42.0,
     "range": 6.4,
     "cooldown": 5.0,
     "guard_time": 1.35,
@@ -143,7 +139,8 @@
     "_doc": "Rotation de référence F1 (GDD Héros & compétences) : touches de la compétence sur une cible par lancer et dégâts fixes en plus. Estimation à partir du kit, à remplacer par une mesure en jeu. Deux remparts qui convergent.",
     "skill_hits_per_cast": 2,
     "skill_bonus_per_cast": 0.0,
-    "control_bonus": 0.0
+    "control_bonus": 0.0,
+    "measured": {"_doc": "Mesure en jeu au banc d'essai (tools/balance/banc_mannequins.gd, 2026-12-02, niveau 1 sans objet, bot sans ultime) : DPS sur une cible au gabarit du Contremaître (boss_dps_l1, réparti entre combo et compétence ou passif : boss_melee / boss_skill) et moyenne d'un groupe serré et d'une vague étalée de 8 mannequins (wave_dps_l1). Recale le modèle des tests (balance_model.gd > calibration) et vérifie le profil de rôle (roles.json > damage_profile). À relancer après tout changement de kit.", "boss_dps_l1": 68.4, "wave_dps_l1": 401.2, "boss_melee_dps_l1": 60.2, "boss_skill_dps_l1": 8.2}
   },
   "sfx": {
     "_doc": "Sons d'attaque propres à Brèche (2026-11-25, événements de assets/data/audio.json, montés à partir de prises de son réelles par tools/audio/build_breche_sfx.py : pierre, acier lourd résonant, vide de la Faille ; aucune synthèse, GDD feedback-et-juice R-A9). swing = rempart lancé (coups 1 et 2), finisher = convergence des remparts, impact = rempart ou Bélier qui touche, thrust = Poussée des remparts (coup chargé), plunge = Chute du rempart et onde de l'attaque en dash, parry = coup encaissé en garde, dash = Bélier, ult_windup / ult_release = Citadelle de Faille. skill_throw = remparts lancés par la compétence, guard = garde posée, quake = onde de l'attaque en dash. Une clé absente rend l'ancien son. Visuel : vagues d'énergie (2026-11-25, choix de Juan David) ; sons : prises réelles.",

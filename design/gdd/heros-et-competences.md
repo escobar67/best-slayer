@@ -57,8 +57,13 @@ balaient l'écran.
    ne fait qu'ajouter une stat est refusé).
 6. **Rôles et stats très marquées** : chaque héros a un rôle (Rempart, Combattant, Assassin, Tireur, Arcaniste, Soutien)
    et des stats de base dans les bandes du rôle (tableau ci-dessous). Les écarts sont volontairement grands.
-7. **Règle d'équilibre** (F1) : malgré des stats très différentes, le **score de puissance** de chaque héros reste dans
-   [0,95 ; 1,05] du héros de référence (le Fantassin Consumé).
+7. **Règle d'équilibre : profil de dégâts par rôle** (décision de Juan David, 2026-12-02 : « il est normal que tous
+   les persos ne font pas les mêmes dégâts. Sur une partie coop on va forcément avoir ceux qui font des plus gros dégâts
+   aux boss et ceux qui sont là pour éliminer vite les vagues. D'autres la défense etc. Il y a un vrai juste milieu à
+   avoir »). Chaque rôle a une bande de dégâts **sur boss** et **en vague**, relative au Fantassin, mesurée en jeu
+   (tableau « Profil de dégâts par rôle ») ; **plancher solo** : aucun héros ne met plus de 1,5 fois la durée maximale
+   visée pour tuer un boss (GDD Boss scriptés F1). Le **score de puissance** F1 (fenêtre [0,95 ; 1,05]) est
+   **indicatif** depuis cette décision : calculé et affiché, il ne bloque plus, en attendant des parties à la main.
 8. **Les objets modifient le kit** : un objet peut changer une pièce (nombre de projectiles, forme, effet). Les modifications
    sont déclarées dans les données de l'objet et visées par une **étiquette** de pièce (`attack`, `skill`, `ultimate`,
    `passive`) et, si besoin, par l'identifiant d'un héros.
@@ -79,6 +84,30 @@ balaient l'écran.
 | **Tireur** | 80 – 90 | 6,8 – 7,0 | 0 – 5 | 0,7 s | Attaque à 12 – 18 m |
 | **Arcaniste** | 75 – 85 | 6,3 – 6,6 | 0 | 0,8 s | Dégâts de compétence élevés |
 | **Soutien** | 95 – 110 | 6,8 – 7,0 | 5 – 15 | 0,7 s | Effets sur les alliés (coop) |
+
+### Profil de dégâts par rôle (décision de Juan David, 2026-12-02)
+
+Rapports au Fantassin des dégâts par seconde **mesurés en jeu** au banc d'essai (`tools/balance/banc_mannequins.gd` :
+niveau 1, sans objet, bot sans ultime ; « boss » = une cible au gabarit du Contremaître, « vague » = moyenne d'un groupe
+serré et d'une vague étalée de 8 mannequins). Données : `heroes/roles.json > damage_profile`, mesures dans
+`heroes/<id>.json > balance > measured` (à relancer après tout changement de kit). Test :
+`tests/unit/heroes/heroes_balance_test.gd`.
+
+| Rôle (héros) | Boss | Vague | Mesuré le 2026-12-02 après réglage (boss / vague) |
+|---|---|---|---|
+| Combattant (Fantassin, référence) | 1 | 1 | 1 / 1 |
+| Rempart (Brèche) | 0,65 – 0,8 | 0,9 – 1,0 | 0,77 / 0,92 |
+| Assassin (Demain-9) | 1,2 – 1,35 | 0,8 – 0,9 | 1,29 / 0,82 |
+| Arcaniste (Sévère) | 0,8 – 0,9 | 1,2 – 1,35 | 0,84 / **0,80** au banc (écart connu) ; en partie réelle, vagues finies ≈ 1,3 fois plus vite que le Fantassin |
+
+Écart connu : au banc, Sévère reste à 0,80 en vague, mais le banc la sous-estime (de vrais ennemis convergent dans son
+Sceau) : en parties mesurées, ses vagues finissent en 23 à 49 s contre 46 à 65 s pour le Fantassin, et ses parties
+durent 17 à 21 min (cible 25 à 30). Une 1re passe plus forte (Sceau 42, rayon 3,8 m) les finissait deux fois plus vite :
+elle a été ramenée aux valeurs ci-dessous le même jour. Réglage appliqué
+le 2026-12-02 (avant → après) : Brèche combo 15/18/34 → 16/19/40, Remparts 26 → 42, onde de rupture 2,8 → 3,9 m ;
+Demain-9 combo 10/12/26 → 22/25/62, portée 2,15 → 2,4 m, Aller-retour 23 → 34, marque 12 → 22, recharge 3,6 → 3,0 s ;
+Sévère croissants 12/15/34 → 11/14/32, séparation 2,6 → 3,4 m, Sceau 3 → 4 pulsations de 12 → 32, détonation 26 → 70,
+rayon 2,5 → 3,2 m, recharge 5,5 → 3,6 s, flammèches 7 → 18. Rapport : `production/qa/equilibrage-roles-2026-12-02.md`.
 
 ### Héros 1 — Le Fantassin Consumé (Combattant, référence)
 
@@ -141,7 +170,8 @@ recharge). Coût : jauge pleine (100).
 `P = (EHP / EHP_ref)^0,4 × (DPS / DPS_ref)^0,4 × (vitesse / 7,0)^0,2 × (1 + C)`, avec
 `EHP = PV / (1 − min(A / (A + 100), 0,6))` (Combat F1, armure), `DPS` = dégâts moyens par seconde d'une rotation de
 référence de 10 s sur une cible (attaque + compétence, sans ultime ni objets) et `C` = **bonus de contrôle** (étourdissements,
-reculs forts, soins ; 0 pour le Fantassin). Exigence : `P ∈ [0,95 ; 1,05]`.
+reculs forts, soins ; 0 pour le Fantassin). Exigence : `P ∈ [0,95 ; 1,05]` — **indicative depuis le 2026-12-02**
+(voir R7 et « Profil de dégâts par rôle »).
 *Référence* : Fantassin → `EHP_ref = 100 / (1 − 10/110) = 110`, `P = 1,00`.
 *Exemples* : Rempart à 180 PV, 35 armure, 5,8 m/s → EHP ≈ 277 (×2,52) ; pour P ≤ 1,05 avec `C = 0`, son DPS doit être
 ≤ ~0,49 × DPS_ref. Assassin à 75 PV, 0 armure, 8,3 m/s → pour P ≥ 0,95, DPS ≥ ~1,18 × DPS_ref.

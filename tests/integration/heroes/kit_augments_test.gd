@@ -11,6 +11,7 @@ const HudModel := preload("res://src/ui/hud_model.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const Rng := preload("res://src/core/rng.gd")
+const GameData := preload("res://src/core/game_data.gd")
 const STEP := 1.0 / 60.0
 
 var _root: Node3D
@@ -65,10 +66,11 @@ func test_unique_severe_seal_ends_with_an_explosion() -> void:
 	hero.add_item({"id": "unique:severe", "stats": {}, "special": "unique_seal_burst"})
 	hero._use_skill()
 	var kit = hero._roster_kit
-	for i in 3:
+	var pulses := int(_kit("severe")["skill"]["pulses"])
+	for i in pulses:
 		kit.tick(0.4)
 	assert_int(kit._zone_left).is_equal(0)
-	assert_int(scene[1]._events.size()).is_greater_equal(4)
+	assert_int(scene[1]._events.size()).is_greater_equal(pulses + 1)
 
 
 func test_unique_breche_guard_releases_a_burst_on_first_hit() -> void:
@@ -124,7 +126,7 @@ func test_severe_seal_pulse_launches_an_ember_that_hits_for_its_own_damage() -> 
 	var kit = hero._roster_kit
 	kit.tick(0.02)
 	assert_int(kit.bolts.count()).is_equal(1)
-	assert_int(dummy._last).is_equal(12)
+	assert_int(dummy._last).is_equal(int(_kit("severe")["skill"]["damage"]))
 	kit._zone_left = 0
 	_fly(kit)
 	assert_int(kit.bolts.count()).is_equal(0)
@@ -441,3 +443,8 @@ func test_fantassin_sword_is_slimmer_and_grows_an_energy_extension_with_reach() 
 	var ratio := float(hero.hero["weapon"].get("extension_width_ratio", 1.0))
 	assert_bool(absf(extension.scale.x - 0.1 * ratio) > 0.001).is_true()
 	assert_float(extension.scale.x).is_greater(0.02)
+
+
+## Données du kit de `id` (heroes/<id>.json) : les valeurs attendues suivent les réglages au lieu d'être recopiées.
+func _kit(id: String) -> Dictionary:
+	return GameData.get_domain("hero_%s" % id)

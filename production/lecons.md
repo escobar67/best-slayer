@@ -145,6 +145,10 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   Erreur de syntaxe = capture `-s` pendue : `timeout` + `SCRIPT ERROR`. Couleur seule ne dit pas QUI : étiquette « J3 ».
 - Jour et nuit : un jour « correct » à l'œil était terne (relecture DA : NON, « gris, smog ») : ciel plus clair que la scène = scène
   écrasée. Ce qui a marché : soleil bas et fort, ombres lavande, pierre gris lavande, ciel cobalt, comparé côte à côte.
+- Équilibrage : un banc figé sous-estime les zones au sol (Sévère validée au banc vidait les vagues 2× trop vite en partie) ; confirmer tout réglage par 2 parties mesurées avant de le dire fini.
+
+## Son des portes (mission à la demande, 2026-12-02)
+- Son jugé sur sa forme d'onde = faux : 97 % sous 400 Hz, muet sur portable et sans direction. Mesurer 400-5 000 Hz
 - FPS : une vraie partie mesurée trouve ce qu'aucun test ne voit (aimant du Grand Recycleur : 4 491 erreurs) : lire le journal,
   pas seulement le tableau. Aller vite à la vague N : `--fixed-fps 60` sans écran + suspension (pas `time_scale`).
 - Son des portes : son jugé sur sa forme d'onde = faux : 97 % sous 400 Hz, muet sur portable et sans direction. Mesurer 400-5 000 Hz

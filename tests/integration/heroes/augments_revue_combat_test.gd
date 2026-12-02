@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 ## Premier pas, Boucle temporelle, Trois temps, Tempête d’Emprise, Tranche dévorante, plancher du Sablier.
 
 const Combat := preload("res://src/gameplay/combat/combat.gd")
+const GameData := preload("res://src/core/game_data.gd")
 const Hub := preload("res://src/levels/hub/hub.tscn")
 const Menu := preload("res://src/ui/main_menu.tscn")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
@@ -208,9 +209,11 @@ func test_severe_contained_seal_keeps_the_remaining_pulses_on_detonation() -> vo
 	hero._use_skill()
 	var kit = hero._roster_kit
 	kit.tick(0.02)
-	assert_int(kit._zone_left).is_equal(2)
+	var sk: Dictionary = _kit("severe")["skill"]
+	var left := int(sk["pulses"]) - 1
+	assert_int(kit._zone_left).is_equal(left)
 	kit.on_melee_hit(dummy, true)
-	assert_int(dummy._last).is_equal(26 + 2 * 12)
+	assert_int(dummy._last).is_equal(int(sk["detonation_damage"]) + left * int(sk["damage"]))
 
 
 func test_severe_bellows_adds_pulses_to_the_seal() -> void:
@@ -218,7 +221,7 @@ func test_severe_bellows_adds_pulses_to_the_seal() -> void:
 	var hero = scene[0]
 	hero.add_item({"id": "braise_pulses_add_epique", "stats": {"braise_pulses_add": 2}})
 	hero._use_skill()
-	assert_int(hero._roster_kit._zone_left).is_equal(5)
+	assert_int(hero._roster_kit._zone_left).is_equal(int(_kit("severe")["skill"]["pulses"]) + 2)
 
 
 func test_demain_first_step_marks_on_the_way_out() -> void:
@@ -293,3 +296,8 @@ func test_fantassin_rusted_cut_adds_marks_only_on_a_recall_armed_hit() -> void:
 	assert_int(hero._recall_rust_extra()).is_equal(0)
 	hero._return_cut = true
 	assert_int(hero._recall_rust_extra()).is_equal(2)
+
+
+## Données du kit de `id` (heroes/<id>.json) : les valeurs attendues suivent les réglages au lieu d'être recopiées.
+func _kit(id: String) -> Dictionary:
+	return GameData.get_domain("hero_%s" % id)

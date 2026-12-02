@@ -12,11 +12,7 @@
     "dash_cooldown": 0.8
   },
   "attack": {
-    "combo_damage": [
-      12.0,
-      15.0,
-      34.0
-    ],
+    "combo_damage": [11.0, 14.0, 32.0],
     "combo_knockback": [
       3.0,
       4.0,
@@ -40,7 +36,7 @@
     "hold_time": 0.55,
     "outbound_time": 0.27,
     "split_time": 0.24,
-    "split_width": 2.6,
+    "split_width": 3.4,
     "return_time": 0.25,
     "shard_damage": 8.0,
     "shard_range": 7.0,
@@ -56,15 +52,15 @@
   },
   "skill": {
     "name": "Sceau de braise",
-    "damage": 12.0,
+    "damage": 32.0,
     "range": 4.7,
-    "cooldown": 5.5,
-    "radius": 2.5,
-    "pulses": 3,
+    "cooldown": 3.6,
+    "radius": 3.2,
+    "pulses": 4,
     "pulse_interval": 0.35,
-    "detonation_damage": 26.0,
+    "detonation_damage": 70.0,
     "detonation_radius_bonus": 0.5,
-    "ember_damage": 7.0,
+    "ember_damage": 18.0,
     "ember_range": 10.0,
     "ember_speed": 18.0,
     "ember_flight": 15.0,
@@ -149,7 +145,8 @@
     "_doc": "Rotation de référence F1 (GDD Héros & compétences) : touches de la compétence sur une cible par lancer et dégâts fixes en plus. Estimation à partir du kit, à remplacer par une mesure en jeu. Trois pulsations puis détonation (detonation_damage).",
     "skill_hits_per_cast": 3,
     "skill_bonus_per_cast": 26.0,
-    "control_bonus": 0.0
+    "control_bonus": 0.0,
+    "measured": {"_doc": "Mesure en jeu au banc d'essai (tools/balance/banc_mannequins.gd, 2026-12-02, niveau 1 sans objet, bot sans ultime) : DPS sur une cible au gabarit du Contremaître (boss_dps_l1, réparti entre combo et compétence ou passif : boss_melee / boss_skill) et moyenne d'un groupe serré et d'une vague étalée de 8 mannequins (wave_dps_l1). Recale le modèle des tests (balance_model.gd > calibration) et vérifie le profil de rôle (roles.json > damage_profile). À relancer après tout changement de kit.", "boss_dps_l1": 74.5, "wave_dps_l1": 350.3, "boss_melee_dps_l1": 46.2, "boss_skill_dps_l1": 28.3}
   },
   "orbit": {
     "_doc": "Croissants au repos (inspiration : lames d'Irelia). Ils se suivent en chaîne à `gap` radians sur un motif qui change toutes les `pattern_time` s (fondu `blend_time`). Motif : ellipse `radius` [côté, avant] à `height` m, ondulation `wave` [amplitude, fréquence], `lobes` 2 = huit, inclinaison `tilt_deg`. L'ensemble tourne lentement à `spin` rad/s. Repère du modèle : origine aux pieds. Taille des croissants : size_first (les deux premiers), size_extra (les suivants).",

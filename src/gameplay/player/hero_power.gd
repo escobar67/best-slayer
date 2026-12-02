@@ -1,6 +1,7 @@
 extends RefCounted
-## Équilibre entre héros (GDD Héros & compétences R6, R7, F1) : logique pure, données dans `heroes/roles.json`
-## (bandes par rôle, réglages de F1) et `heroes/<id>.json` (stats, combo, compétence, bloc `balance`).
+## Équilibre entre héros (GDD Héros & compétences R6, R7, F1, profil de dégâts par rôle) : logique pure, données dans
+## `heroes/roles.json` (bandes par rôle, profil de dégâts, réglages de F1) et `heroes/<id>.json` (stats, combo,
+## compétence, bloc `balance` et ses mesures).
 ## Outil d'observation : il calcule, les tests décident.
 
 const CombatMath := preload("res://src/gameplay/combat/combat_math.gd")
@@ -57,7 +58,34 @@ static func power_score(hero: Dictionary, reference: Dictionary, cfg: Dictionary
 			* pow(speed, float(cfg.get("speed_weight", 0.2))) * (1.0 + control)
 
 
-## Vrai si P est dans la fenêtre `cfg.band` (R7).
+## Profil de dégâts par rôle (décision de Juan David, 2026-12-02 ; `roles.json > damage_profile`) : rapport du DPS
+## mesuré de `hero` à celui de `reference` (`balance.measured.<key>`, `key` = "boss_dps_l1" ou "wave_dps_l1").
+## 0 si l'un des deux n'a pas de mesure. Exemple : Demain-9 115 / Fantassin 89 sur boss → 1,29.
+static func measured_ratio(hero: Dictionary, reference: Dictionary, key: String) -> float:
+	var mine := float(((hero.get("balance", {}) as Dictionary).get("measured", {}) as Dictionary).get(key, 0.0))
+	var ref := float(((reference.get("balance", {}) as Dictionary).get("measured", {}) as Dictionary).get(key, 0.0))
+	return mine / ref if mine > 0.0 and ref > 0.0 else 0.0
+
+
+## Écarts de `hero` à son profil de rôle (`profile` = roles.json > damage_profile) : liste de « boss » / « wave » hors
+## bande, « mesure » si le héros n'a pas de mesure ; vide si son rôle n'a pas de profil ou s'il est dans les bandes.
+static func profile_violations(hero: Dictionary, reference: Dictionary, profile: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var bands: Dictionary = (profile.get("roles", {}) as Dictionary).get(str(hero.get("role_id", "")), {})
+	if bands.is_empty():
+		return out
+	for axis: String in ["boss", "wave"]:
+		var ratio := measured_ratio(hero, reference, axis + "_dps_l1")
+		var band: Array = bands.get(axis, [0.0, INF])
+		if ratio <= 0.0:
+			out.append("mesure")
+			return out
+		if ratio < float(band[0]) - 0.005 or ratio > float(band[1]) + 0.005:
+			out.append(axis)
+	return out
+
+
+## Vrai si P est dans la fenêtre `cfg.band` (R7). Indicatif depuis le 2026-12-02 (profil par rôle).
 static func in_band(score: float, cfg: Dictionary) -> bool:
 	var band: Array = cfg.get("band", [0.95, 1.05])
 	return score >= float(band[0]) - 0.0001 and score <= float(band[1]) + 0.0001
