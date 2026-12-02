@@ -26,6 +26,10 @@
   viseur (lame du Fantassin, charges, ultimes), arc d'épée incliné à l'image, aide à la visée manette (ralentissement +
   léger collage sur ennemi), bots qui visent en hauteur. Note décor : les fines lignes en croix de la sculpture d'anneaux
   de la Cour font un « second viseur » derrière le centre de l'écran.
+- 2026-12-02 (Claude) : **dash du Fantassin lisible** (feuille de route M1, choix laissé à Claude par Juan David) :
+  images rémanentes et sillon s'effacent près du héros, dès leur première image (`dash_trail.gd > near_fade`). Couverture
+  77 % → 36 % (Forward+). Toute la ligne M1 « héros jamais couvert à plus de 50 % » est tenue pour les 4 héros.
+  L'outil `mesure_couverture_heros.gd` nomme maintenant le groupe d'effets coupable au-dessus du seuil. PR à suivre.
 - 2026-12-02 (Claude, mission à la demande « Mesurer les FPS en partie chargée », page Suivi, PR #179, branche
   `claude/2026-12-02-fps-partie-chargee`) : **outil de mesure des images/s en vraie partie chargée** (complète la scène
   synthétique `tests/perf/arena_60_enemies.tscn` de #157, où 60 ennemis restent figés autour d'un héros qui tourne).
