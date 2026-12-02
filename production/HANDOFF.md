@@ -20,12 +20,26 @@
   présentation `src/vfx/wall_slam_fx.gd` (éclats et poussière depuis l'arête de l'obstacle, étincelles, éclat plaqué sur la face,
   corps figé 60 ms, trois étoiles ivoire #F0E2BE qui tournent autour de la tête pendant l'étourdissement, visibles aussi chez
   l'invité car elles suivent la phase répliquée). Données : `enemies.json > ai > wall_slam`, `feedback.json > wall_slam` et
-  `shake_near > wall_slam`, `audio.json > wall_slam` (boss_slam_1.wav coupé court, aucun son inventé) ; données v91 (v90 prise par #163 en parallèle). GDD Combat,
+  `shake_near > wall_slam`, `audio.json > wall_slam` (boss_slam_1.wav coupé court, aucun son inventé) ; données v92 (v90 et v91 prises en parallèle par #163 et #162). GDD Combat,
   cas limites, mis à jour. Tests : `tests/unit/enemies/wall_slam_rules_test.gd` (7), `tests/integration/enemies/wall_slam_test.gd`
   (8, physique réelle). Captures `production/qa/evidence/projection-mur-fantassin-*-v8-2026-12-02.jpg`
   (`tools/qa/capture_projection_mur.gd`, Radôme, rendu de compatibilité : Forward+ tué faute de mémoire dans le cloud).
   Relecture DA indépendante : « sonné » lisible après 3 passes ; reste NON sur le lien avec le bloc (le choc se voit peu depuis
   la caméra quand le héros cache la face du bloc, poussière invisible en compatibilité). À valider par Juan David sur PC.
+- 2026-12-02 (Claude, mission à la demande, PR #162) : **curseur de visée discret** (GDD HUD de combat R2, idée retenue
+  par Juan David). Petit glyphe ivoire cerné de noir, posé à l'écran là où part le prochain coup du héros local
+  (direction de la caméra, portée du héros, 1 m du sol) : entaille pleine en diagonale (Fantassin), crochets de remparts
+  qui se resserrent au point de convergence au finisher (Brèche), croissant de lune plein, presque effacé sans croissant
+  prêt (Sévère), chevron (Demain-9). Finisher prêt (y compris le finisher « pause ») : forme doublée, +35 %, plus
+  opaque. Masqué en plan cinématique, pause, K.O., écran de fin ; option « Curseur de visée » (Options > Jeu, activée
+  par défaut). Fichiers : `src/ui/aim_cursor_model.gd`, `src/ui/hud_aim_cursor.gd` (ajouté par `hud_extra.gd`),
+  `player.gd > aim_preview()` (lecture seule), `hud.json > aim_cursor` (`data_version` 91), réglage `aim_cursor`,
+  clé `options.aim_cursor`, tests `tests/unit/ui/aim_cursor_model_test.gd` et `tests/integration/ui/aim_cursor_test.gd`,
+  captures `production/qa/evidence/curseur-visee-2026-12-02/` (`tools/qa/capture_curseur_visee.gd`). Décisions prises
+  seul : glyphe 2D à l'écran plutôt qu'un marquage au sol (les cercles au sol sont réservés aux télégraphes ennemis),
+  ivoire neutre (aucune couleur réservée), toujours droit. Reste : avis de Juan David en jeu sur carte graphique
+  (taille 1,3 et opacité 0,7 à ajuster dans `hud.json` si trop ou pas assez visible). Suite complète après fusion de
+  `main` : 2 210 cas, 0 échec. Commits poussés sur la branche `claude/2026-12-02-curseur-visee`, PR #162.
 - 2026-12-02 (Claude, mission à la demande, PR #163, branche `claude/2026-12-02-alerte-sonore-ennemis`, commits poussés) :
   **chaque ennemi annonce son attaque avec son propre son** (GDD Sons & musique R6, CA-06). Faucheur : lame tirée du
   fourreau + tintement d'acier ; Tireur : gorge qui se remplit + aspiration ; Tank : acier qui grince + verrou qui

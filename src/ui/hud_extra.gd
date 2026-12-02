@@ -48,6 +48,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
 	add_child(preload("res://src/ui/hud_danger.gd").new())
+	var aim := preload("res://src/ui/hud_aim_cursor.gd").new()   # curseur de visée (2026-12-02)
+	aim.hud = hud
+	add_child(aim)
 	add_child(preload("res://src/ui/hud_sheet.gd").new())
 	var allies := HudAllies.new()   # coop : portraits des alliés en haut à droite (plan multijoueur E22)
 	allies.wave_manager = wave_manager
