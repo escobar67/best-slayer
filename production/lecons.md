@@ -44,9 +44,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   différents entre chaque personnage ». Leçons : un changement de rendu doit se voir au premier coup d'œil (sinon il
   n'existe pas) ; **plus de cercles + éclairs génériques au sol pour les héros** (réservés aux télégraphes ennemis) ;
   chaque héros a son propre langage visuel (formes, matières, couleur), jamais une fonction d'effet partagée.
-- Capture d'effets : **relâcher** les touches (`_tap`), sinon une attaque « appuyée » devient un coup chargé. Figer les ennemis et rendre le héros invulnérable pour juger un effet
-  (`tools/qa/capture_kit_fx.gd`) ; une fente au sol dans l'axe du coup est masquée par le héros vu de dos : la faire
-  aussi en travers.
+- Capture d'effets : **relâcher** les touches (`_tap`, sinon coup chargé), figer les ennemis (`capture_kit_fx.gd`) ;
+  une fente au sol dans l'axe du coup est cachée par le héros vu de dos : la faire aussi en travers.
 - Validé par Juan David (2026-11-22) : « le résultat me plaît » pour le Fantassin refait (coupes nettes, dalle fendue,
   plus de cercles). Méthode qui a marché : un langage visuel par héros, un module d'effets par héros, captures en
   rafale avec ennemis figés, relecture DA indépendante, itérer jusqu'à ce que l'avant/après soit évident.
@@ -70,18 +69,15 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   Chercher dans le code (`git grep`) et mesurer avant de construire ce qu'un audit dit manquant.
 - Les données chargées (`GameData`) sont en lecture seule : modifier `Feedback.cfg` en place lève une erreur de script
   qui fige une capture sans rien écrire. Copier le dictionnaire (`duplicate(true)`) et le reposer sur l'autoload.
-- Placer des éléments à l'écran avec une caméra qui bouge : mesurer les positions réelles au moment du placement, pas
-  un historique en pixels ; un chiffre qui monte occupe tout son couloir de montée.
+- Caméra qui bouge : placer à l'écran d'après les positions réelles du moment ; un chiffre qui monte occupe son couloir.
 - La relecture DA a dit NON à la 1re passe (trait blanc « autocollant », chiffres trop éparpillés, recul inutile quand
   des ennemis sont entre caméra et héros : monter vaut mieux que reculer). Itérer avec ses valeurs chiffrées a marché.
 
 ## Barres de vie et code couleur du HUD (2026-11-23)
 - Une capture qui « a l'air bonne » ne prouve pas la valeur visée (barres à 58 px au lieu de 104 : `PROJECTION_MATRIX[1][1]`
   négatif en Compatibilité, corrigé par `abs()`) : mesurer en pixels sur la capture la grandeur qu'on vient de régler.
-- Changer une couleur d'un élément de HUD oblige à revoir ses voisins : l'ivoire de la mi-vie effaçait la traînée
-  blanche de vie perdue (relecture DA). Vérifier chaque état voisin (traînée, texte, fond) sur la capture.
-- Un retour d'impact dans la couleur d'un télégraphe peut imiter le télégraphe : raccourcir la pulsation sous le
-  rythme du combo et laisser la couleur d'alerte prioritaire.
+- Changer une couleur de HUD oblige à revoir ses voisins (traînée, texte, fond) sur la capture ; un retour d'impact dans
+  la couleur d'un télégraphe peut l'imiter : pulsation courte, couleur d'alerte prioritaire.
 
 ## Attaques AAA de Sévère (session planifiée du 2026-11-24)
 - Un héros à distance ne se juge pas comme le Fantassin : ses coups éclatent derrière le groupe d'ennemis, cachés par
@@ -92,8 +88,7 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Feu en « pommes de pin » rayées = texture de filets lue dans le mauvais axe (`fx_noise.png` : B = filets le long de X).
 - Captures : héros invulnérable = il clignote (`body.visible`) ; ne pas le rendre invulnérable (ennemis figés).
 - Deux Godot en même temps affichent « profil en lecture seule » : attendre la ligne FIN d'une série avant la suivante.
-- La banque Oculus n'était pas téléchargeable depuis la session (dépôt source non autorisé) : sons de Sévère en synthèse
-  pure, contrôlés au spectre (`tools/audio/check_attack_sfx.py`). Le dire, ne pas prétendre l'avoir utilisée.
+- Banque Oculus non téléchargeable (dépôt non autorisé) : sons en synthèse contrôlés au spectre ; le dire.
 ## Arène du Radôme 12 (2026-11-24) et mesure de performance (2026-12-02)
 - Scène de test d'arène = géométrie seulement : vérifier `SpawnPlacer` ; passage avec marge (3,6 m pour 3 m).
 - Images/s mesurées dans le cloud = sans valeur : livrer l'outil, mesurer sur le PC ; précharger `GameData` hors partie.
@@ -116,7 +111,6 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   grille blanche (effet « tech »). Partir d'un albédo autour de 0,4 et vérifier sur une capture.
 - Une forme qui se lève entre la caméra et le héros le cache (relecture DA) : toute vague ou pièce centrée sur le héros
   part à l'opposé de la caméra du joueur local.
-- Les captures du kit complet en OpenGL logiciel prennent ~35 s par image à 1280×720 : `timeout` d'au moins 1 500 s.
 
 ## Attaques AAA, tâche planifiée du 2026-11-25 (Brèche « pierre », écartée)
 - **Faute de coordination** : la tâche planifiée a livré et fusionné une Brèche « pierre qui se soulève » alors que Juan
@@ -128,6 +122,7 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Un héros massif vu de dos cache ce qui part devant lui : faire porter l'effet par ce qui passe sur ses côtés.
 - `Basis.scaled()` met à l'échelle dans le repère du monde : pour étirer un bloc penché, multiplier les colonnes.
 - Suivre le chemin réel d'un son jusqu'à l'appel (un `return` plus haut rendait l'ultime muet).
+- Sons d'alerte (2026-12-02) : temps fort AVANT la plus courte préparation, niveaux sur ~300 ms ; sinon « à écouter ».
 
 ## Lancement de partie et audit (2026-11-30)
 - Un champ qui promet « code BS ou n'importe quel mot » doit essayer le décodage du code complet, puis traiter le texte libre ; les préfixes explicites `BS-` et `BS ` et la longueur compacte `BS` + 14 caractères signalent un code mal recopié, même avec une ponctuation accidentelle. La relecture a évité qu'un contrôle ou caractère invalide devienne une autre graine, voire déclenche l'abandon d'une partie suspendue. Tester le même contrat depuis le menu et le hub, et effacer une erreur dès la modification du champ ou une nouvelle visite.
@@ -146,3 +141,9 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Le 1 de Cinzel se lit « I » (« NIVEAU I », touche « [I] » face à l'aide « touches 1 / 2 / 3 ») : tout chiffre à lire
   va en Inter. Changer une police partagée oblige à revoir chaque écran qui l'utilisait, pas seulement le thème.
 - Capture de chiffres de dégâts : `--fixed-fps 30` et une cible par chiffre (deux chiffres sur la même cible fusionnent).
+
+## Curseur de visée (mission à la demande, 2026-12-02)
+- Relecture DA « NON » à la 1re passe : arc fin et croissant en « sourire » perdus sur une arène toute en courbes ;
+  le chevron ressortait. Signe en jeu : forme pleine ou anguleuse, asymétrique, contour sombre ≈ 90 %, trait ≥ 3 px.
+- Glyphe 2D tourné selon la perspective = couché : le garder droit. Sans écran, tester un fondu en temps réel.
+- Test d'or rouge : rejouer sur `main` propre (worktree) avant d'accuser son lot ; erreur refaite : deux Godot à la fois.
