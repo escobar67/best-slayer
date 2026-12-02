@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude) : **dash du Fantassin lisible** (feuille de route M1, choix laissé à Claude par Juan David) :
+  images rémanentes et sillon s'effacent près du héros, dès leur première image (`dash_trail.gd > near_fade`). Couverture
+  77 % → 36 % (Forward+). Toute la ligne M1 « héros jamais couvert à plus de 50 % » est tenue pour les 4 héros.
+  L'outil `mesure_couverture_heros.gd` nomme maintenant le groupe d'effets coupable au-dessus du seuil. PR à suivre.
 - 2026-12-02 (Claude) : **couverture du héros par ses propres effets mesurée** (feuille de route M1, seuil 50 %).
   Outil `tools/qa/mesure_couverture_heros.gd` (héros peint en magenta, rendus avec et sans effets, 10 captures à
   30 ennemis ; mesurer en Vulkan/Forward+). Résultats dans `production/qa/lisibilite/README.md`. Correctif : un chiffre

@@ -185,6 +185,24 @@ func _measure(label: String) -> void:
 	var m1 := await _render()
 	_set_visible(fx, false, saved_fx)
 	var m0 := await _render()
+	# Au-dessus du seuil : part de chaque groupe d'effets, affiché seul (les suspects nommés par `_group_of`)
+	var by_group := {}
+	if _quick_ratio(m0, m1) > LIMIT:
+		var groups := {}
+		for v in fx:
+			if is_instance_valid(v) and bool(saved_fx.get(v.get_instance_id(), false)):
+				var g := _group_of(v)
+				if not groups.has(g):
+					groups[g] = [] as Array[VisualInstance3D]
+				(groups[g] as Array[VisualInstance3D]).append(v)
+		for g in groups:
+			var list: Array[VisualInstance3D] = groups[g]
+			for v in list:
+				v.visible = true
+			var mg := await _render()
+			for v in list:
+				v.visible = false
+			by_group[g] = _quick_ratio(m0, mg)
 	_set_visible(fx, true, saved_fx)
 	for id in mats:
 		var pair: Array = mats[id]
@@ -194,9 +212,58 @@ func _measure(label: String) -> void:
 	var stats := _coverage(m0, m1, b)
 	stats["label"] = label
 	stats["effects"] = fx.size()
+	stats["near"] = _near_effects(fx)
+	var parts: PackedStringArray = []
+	for g in by_group:
+		if float(by_group[g]) >= 0.02:
+			parts.append("%s %.0f %%" % [g, float(by_group[g]) * 100.0])
+	stats["groups"] = ", ".join(parts)
 	_results.append(stats)
-	print("COUVERTURE %-22s silhouette %6d px  couverte %5.1f %%  effets %d" % [label, stats["silhouette"],
-		float(stats["ratio"]) * 100.0, fx.size()])
+	print("COUVERTURE %-22s silhouette %6d px  couverte %5.1f %%  effets %d  proches : %s" % [label, stats["silhouette"],
+		float(stats["ratio"]) * 100.0, fx.size(), stats["near"]])
+	if not str(stats["groups"]).is_empty():
+		print("COUVERTURE   part de chaque groupe seul : ", stats["groups"])
+
+
+## Nom de groupe d'un visuel d'effet : nom du nœud ancêtre direct sous la scène ou sous le héros, sans numéro.
+func _group_of(v: Node) -> String:
+	var n := v
+	while n.get_parent() != null and n.get_parent() != current_scene and n.get_parent() != _player:
+		n = n.get_parent()
+	var name := str(n.name).rstrip("0123456789@").trim_prefix("@")
+	return "%s (%s)" % [name, n.get_class()]
+
+
+## Part de la silhouette (magenta de m0) qui n'est plus magenta dans m1, sans image de contrôle.
+func _quick_ratio(m0: Image, m1: Image) -> float:
+	var sil := 0
+	var cov := 0
+	for y in range(0, m0.get_height(), 2):
+		for x in range(0, m0.get_width(), 2):
+			if _diff(m0.get_pixel(x, y), MAGENTA) > MASK_TOL:
+				continue
+			sil += 1
+			if _diff(m1.get_pixel(x, y), MAGENTA) > MASK_TOL:
+				cov += 1
+	return float(cov) / float(sil) if sil > 0 else 0.0
+
+
+## Effets visibles à moins de 1,5 m (au sol) du héros, par nom de nœud parent/nœud : les suspects d'une couverture.
+func _near_effects(fx: Array[VisualInstance3D]) -> String:
+	var counts := {}
+	for v in fx:
+		if not is_instance_valid(v) or not v.is_visible_in_tree():
+			continue
+		var d := Vector2(v.global_position.x - _player.global_position.x, v.global_position.z - _player.global_position.z)
+		if d.length() > 1.5:
+			continue
+		var key := "%s/%s" % [v.get_parent().name, v.name] if v.get_parent() != null else str(v.name)
+		key = key.rstrip("0123456789@")
+		counts[key] = int(counts.get(key, 0)) + 1
+	var parts: PackedStringArray = []
+	for k in counts:
+		parts.append("%s×%d" % [k, counts[k]])
+	return ", ".join(parts)
 
 
 var _mask: StandardMaterial3D
@@ -245,13 +312,14 @@ func _write_report() -> void:
 	lines.append("- Seuil de la feuille de route (M1) : au plus %d %% de la silhouette couverte sur chaque capture" % int(LIMIT * 100))
 	lines.append("- Méthode : `tools/qa/mesure_couverture_heros.gd` (images avec, sans effets, sans héros)")
 	lines.append("")
-	lines.append("| Capture | Silhouette (px) | Couverte | Effets | Seuil |")
-	lines.append("|---|---|---|---|---|")
+	lines.append("| Capture | Silhouette (px) | Couverte | Effets | Seuil | Part par effet (au-dessus du seuil), sinon effets à moins de 1,5 m |")
+	lines.append("|---|---|---|---|---|---|")
 	var worst := 0.0
 	for r in _results:
 		worst = maxf(worst, float(r["ratio"]))
-		lines.append("| %s | %d | %.0f %% | %d | %s |" % [r["label"], r["silhouette"], float(r["ratio"]) * 100.0,
-			r["effects"], "dépassé" if float(r["ratio"]) > LIMIT else "tenu"])
+		lines.append("| %s | %d | %.0f %% | %d | %s | %s |" % [r["label"], r["silhouette"], float(r["ratio"]) * 100.0,
+			r["effects"], "dépassé" if float(r["ratio"]) > LIMIT else "tenu",
+			r["groups"] if not str(r["groups"]).is_empty() else r["near"]])
 	lines.append("")
 	lines.append("Pire capture : %.0f %%." % (worst * 100.0))
 	var sorted := _results.duplicate()
