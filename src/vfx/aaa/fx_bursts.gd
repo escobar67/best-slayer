@@ -49,7 +49,7 @@ static func emit(parent: Node, kind: int, pos: Vector3, dir: Vector3, color: Col
 	if parent == null or not parent.is_inside_tree() or count <= 0:
 		return false
 	var p := _take(parent, kind)
-	if p == null:
+	if p == null or not p.is_inside_tree():
 		return false
 	var cfg: Dictionary = PRESETS[kind]
 	var pm := p.process_material as ParticleProcessMaterial
@@ -77,9 +77,17 @@ static func pool_size(parent: Node) -> int:
 
 static func _holder(parent: Node, create: bool) -> Node3D:
 	var host: Node = parent.get_tree().current_scene if parent.get_tree().current_scene != null else parent
-	if host.has_meta(POOL_META) and is_instance_valid(host.get_meta(POOL_META)):
-		return host.get_meta(POOL_META)
-	if not create:
+	if host.has_meta(POOL_META):
+		var kept: Variant = host.get_meta(POOL_META)
+		if is_instance_valid(kept) and (kept as Node).get_parent() == host:
+			return kept
+		# Réservoir resté hors de l'arbre (ajout refusé) : on le jette, sinon chaque gerbe suivante plaçait un émetteur
+		# hors de l'arbre (erreurs `!is_inside_tree()` en combat, audit du 2026-11-30)
+		if is_instance_valid(kept) and (kept as Node).get_parent() == null:
+			(kept as Node).free()
+		host.remove_meta(POOL_META)
+	# Scène encore en train de préparer ses enfants : `add_child()` serait refusé ; la gerbe est omise
+	if not create or not host.is_node_ready():
 		return null
 	var holder := Node3D.new()
 	holder.name = "FxBurstsPool"
@@ -90,6 +98,8 @@ static func _holder(parent: Node, create: bool) -> Node3D:
 
 static func _take(parent: Node, kind: int) -> GPUParticles3D:
 	var holder := _holder(parent, true)
+	if holder == null:
+		return null
 	var count := 0
 	for c in holder.get_children():
 		if int(c.get_meta(&"kind", -1)) != kind:
