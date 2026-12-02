@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission à la demande, PR #164) : **test de la cape du Fantassin déterministe.** `tests/unit/player/fantassin_cape_test.gd`
+  échouait au hasard en suite complète (1,2 à 1,3 cm de cape dans le corps, jamais seul) : il avançait la simulation au
+  temps réel (`Time.get_ticks_usec`) pendant que le moteur avançait l'animation et les ressorts avec le delta de l'image.
+  Maintenant le test pilote tout à pas fixe 1/60 s : `AnimationPlayer` et `Skeleton3D` en mode de mise à jour manuel
+  (`advance(DT)`), cape via `cape_vivante.gd > advance(delta)` (nouveau, appelé par `_process`, comportement en jeu
+  inchangé), phase de rafale fixée à 0 (5,5 pour le cas de pénétration), pénétration mesurée à la dernière mise à jour du
+  pas. Vérifié : 6 passages du fichier (3 au calme, 3 sous charge processeur) aux mesures identiques à 9 décimales ;
+  aucune pénétration non plus à 30 et 20 images/s régulières, l'ancien échec venait des à-coups du temps réel. Fichier
+  2,2 s au lieu de 5 s. Rien de visible en jeu. Commits poussés sur la branche `claude/2026-12-02-cape-test-deterministe`,
+  PR #164. Prochaine étape : aucune pour ce test ; s'il échoue encore, c'est un vrai changement de la cape ou du moteur.
 - 2026-12-02 (Claude) : **garde-fou Git, plus de push direct sur `main`** (feuille de route M0). `.claude/hooks/validate-push.sh` bloque désormais (exit 2) `git push origin main`, `HEAD:main`, `refs/heads/main` et un
   push sans branche nommée depuis `main` ; pousser une autre branche depuis `main` reste permis, `release/*` garde
   l'avertissement. `AGENTS.md` §6 aligné (la ligne « la VM de Claude n'a pas accès GitHub » contredisait `bs-livraison`),
@@ -1653,8 +1663,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-02 (Claude, mission à la demande « Rendre le test de la cape déterministe », branche `claude/2026-12-02-cape-test-deterministe`) :
-  `tests/unit/player/fantassin_cape_test.gd` avance la simulation à pas fixe (plus de temps réel) pour ne plus échouer au hasard.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >

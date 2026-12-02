@@ -61,7 +61,6 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Piège vu sur Brèche et Demain-9 : une déchirure trop en zigzag ou un arc presque fermé au sol **relisent comme
   l'éclair ou le cercle** que Juan David a refusés. Vérifier chaque forme contre ce refus avant de livrer.
 
-
 ## Chantier coop (21-22 novembre) — condensé le 2026-11-25
 - Test d'or du solo : ne le régénérer que pour un écart voulu, commit séparé. Jamais de fusion sans relecture indépendante.
 - Réseau : tester la prédiction avec des pertes en rafales ; le transport en mémoire livre tout dans le même poll (tester
@@ -107,11 +106,9 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Deux Godot en même temps affichent « profil en lecture seule » : attendre la ligne FIN d'une série avant la suivante.
 - La banque Oculus n'était pas téléchargeable depuis la session (dépôt source non autorisé) : sons de Sévère en synthèse
   pure, contrôlés au spectre (`tools/audio/check_attack_sfx.py`). Le dire, ne pas prétendre l'avoir utilisée.
-## Arène du Radôme 12 (2026-11-24)
+## Arène du Radôme 12 (2026-11-24) et mesure de performance (2026-12-02)
 - Une scène de test d'arène valide la géométrie, pas le jeu : vérifier le placement réel (`SpawnPlacer`) avant de brancher
   une arène non carrée ; un passage tout juste à la cote échoue au test de connexité : garder une marge (3,6 m pour 3 m).
-
-## Mesure de performance (2026-12-02)
 - Une mesure d'images/s dans le cloud (rendu logiciel, ~3 s par image) ne vaut rien : livrer l'outil vérifié, la mesure se
   fait sur le PC. Un script hors partie doit précharger `GameData` (ce n'est pas un autoload).
 
@@ -147,3 +144,6 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 ## Augments (2026-11-30)
 - « Je ne clique jamais dessus, je ne vois pas l'intérêt » pour le Sablier fêlé : tester la valeur d'un légendaire en mêlée et face à un boss sans renfort. Les cartes générales nomment la compétence, les cartes de kit nomment la vraie attaque. Vérifier la jauge, les plafonds et les effets réels des nouveaux ultimes avant d'évaluer leur puissance.
 
+## Tests de simulation (2026-12-02, cape)
+- Un test de ressorts / animation qui avance au chronomètre échoue au hasard sous charge : pas fixe (`Skeleton3D` et
+  `AnimationPlayer` en mode manuel + `advance(dt)`), phase cosmétique fixée ; prouver par des mesures identiques sous charge.
