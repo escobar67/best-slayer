@@ -108,10 +108,6 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Une scène de test d'arène valide la géométrie, pas le jeu : vérifier le placement réel (`SpawnPlacer`) avant de brancher
   une arène non carrée ; un passage tout juste à la cote échoue au test de connexité : garder une marge (3,6 m pour 3 m).
 
-## Mesure de performance (2026-12-02)
-- Une mesure d'images/s dans le cloud (rendu logiciel, ~3 s par image) ne vaut rien : livrer l'outil vérifié, la mesure se
-  fait sur le PC. Un script hors partie doit précharger `GameData` (ce n'est pas un autoload).
-
 ## Attaques AAA de Brèche (2026-11-24)
 - **Corrections de Juan David en cours de session, dans ses mots** : « j'aimerais bien que Brèche ait un kit plus
   noble et réserve tout l'aspect vraiment très Faille à un futur personnage » ; « il me fait penser à Galio : un rempart
@@ -144,7 +140,9 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 ## Augments (2026-11-30)
 - « Je ne clique jamais dessus, je ne vois pas l'intérêt » pour le Sablier fêlé : tester la valeur d'un légendaire en mêlée et face à un boss sans renfort. Les cartes générales nomment la compétence, les cartes de kit nomment la vraie attaque. Vérifier la jauge, les plafonds et les effets réels des nouveaux ultimes avant d'évaluer leur puissance.
 
-## Effets et texte d'objet (2026-12-02)
+## Sessions du 2026-12-02 (perf, effets, texte d'objet, esquive lue)
+- Une mesure d'images/s dans le cloud (rendu logiciel) ne vaut rien : livrer l'outil vérifié, mesurer sur le PC. `GameData` n'est pas un autoload : le précharger hors partie (scripts, tests).
 - Un effet lancé depuis `play`/`_ready` pendant le chargement d'une scène échoue (`add_child()` refusé) et peut laisser un nœud orphelin qui casse tout ce qui suit : déclencher à la première image. Reproduire avec le vrai chemin (`MatchSettings.intro = true`), pas une scène de test.
 - Une référence golden par système (`.linux.json`) vieillit quand l'autre outil ne tourne que sous Windows : la rejouer en début de session cloud.
 - Texte 3D : taille fixe à l'écran pour l'info du joueur ; toujours une capture avant/après, et une 2e passe si la 1re est illisible.
+- Esquive lue : 2e fois qu'un effet lancé vers l'avant est caché (par la cible, vue de dos) → règle dans `bs-team-vfx`. Un bonus de dégâts déplace le golden solo : prouver la cause en coupant le réglage avant de régénérer. Session lancée sans son message de mission : ne pas choisir au hasard parmi plusieurs lancements.
