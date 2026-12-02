@@ -139,6 +139,21 @@ static func is_perfect_guard(elapsed: float, window: float, soft: bool) -> bool:
 	return window > 0.0 and not soft and elapsed >= 0.0 and elapsed <= window
 
 
+## Esquive au dernier moment (`hero_controller.json > read_dodge`) : un coup ennemi qui arrive pendant
+## l'invulnérabilité du dash est « lu » s'il est un vrai coup (pas une zone persistante : `soft`) et si ce dash n'a pas
+## déjà été lu. Exemple : `is_read_dodge(true, false, false)` → vrai ; `is_read_dodge(true, true, false)` → faux.
+static func is_read_dodge(dashing: bool, already_read: bool, soft: bool) -> bool:
+	return dashing and not already_read and not soft
+
+
+## Recharge restante du dash après une esquive lue : le dash redevient prêt `refill` s après la fin du dash en cours
+## (`dash_left` s), jamais plus tard qu'avant (min avec `current`), jamais plus tôt que le plancher `floor_extra`
+## après la fin du dash (décision du 2026-11-21).
+## Exemple : `read_dodge_cooldown(0.6, 0.1, 0.25, 0.25)` → 0.35 ; `read_dodge_cooldown(0.2, 0.1, 0.25, 0.25)` → 0.2.
+static func read_dodge_cooldown(current: float, dash_left: float, refill: float, floor_extra: float) -> float:
+	return minf(current, maxf(dash_left, 0.0) + maxf(refill, floor_extra))
+
+
 ## Augment « Braise contenue » (Sévère) : dégâts ajoutés à la détonation = pulsations restantes × dégâts d'une
 ## pulsation × `mult` (0 = augment absent). Détoner tôt ne fait plus perdre de dégâts.
 ## Exemple : `contained_seal_bonus(2, 12.0, 1.5)` → 36 ; `contained_seal_bonus(2, 12.0, 0.0)` → 0.

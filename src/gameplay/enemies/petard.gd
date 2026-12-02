@@ -76,6 +76,11 @@ func _explode(at: Vector3, killed_during_fuse: bool) -> void:
 	Feedback.shake_near("petard_explosion", at)   # trauma qui baisse avec la distance (feedback.json > shake_near)
 
 
+## Mèche allumée : une projection contre le décor ne l'éteint pas (le repousser dans un groupe reste le contre prévu).
+func can_wall_stun() -> bool:
+	return super.can_wall_stun() and not _fuse_lit
+
+
 func _on_phase_entered(p: int) -> void:
 	super._on_phase_entered(p)
 	if p != Phase.DEAD:

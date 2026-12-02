@@ -290,6 +290,8 @@ func _show_combo_cue(kind: String) -> void:
 			_combo_cue.text = "ONDE BLOQUÉE  ·  [%s] pour relancer les remparts" % Settings.binding_label("skill", "kb")
 		"perfect_guard":
 			_combo_cue.text = tr("cue.perfect_guard")
+		"esquive_lue":
+			_combo_cue.text = tr("cue.read_dodge")
 		"second_wind":
 			_combo_cue.text = tr("cue.second_wind")
 		"second_wind_ready":

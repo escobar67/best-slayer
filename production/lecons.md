@@ -93,8 +93,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 ## Arène du Radôme 12 (2026-11-24) et mesure de performance (2026-12-02)
 - Scène de test d'arène = géométrie seulement : vérifier `SpawnPlacer` ; passage avec marge (3,6 m pour 3 m).
 - Images/s mesurées dans le cloud = sans valeur : livrer l'outil, mesurer sur le PC ; précharger `GameData` hors partie.
-- CI : un échec qui n'existe que sur la CI se diagnostique en faisant AFFICHER l'état par le test (message d'échec
-  détaillé, lignes du moteur dans le journal), pas en relisant le code : trois cycles à l'aveugle avant la vraie cause.
+- Échec propre à la CI : faire AFFICHER l'état par le test (message détaillé, journal moteur), pas relire le code à l'aveugle.
+- Écran qui grandit (récapitulatif de fin, 2026-12-02) : le juger avec les VRAIES données de fin (bandeau « Débloqué » : il débordait).
 
 ## Attaques AAA de Brèche (2026-11-24)
 - **Corrections de Juan David en cours de session, dans ses mots** : « j'aimerais bien que Brèche ait un kit plus
@@ -104,10 +104,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Leçon : la consigne écrite (« violet de la Faille, pierre qui se soulève ») ne dit pas le caractère du héros. Quand
   Juan David est là, montrer une planche de travail TÔT (une heure de travail, pas cinq) et proposer la direction en une
   phrase ; ses armes (ici les remparts qui volent) sont souvent la source naturelle des effets.
-- Une matière claire (marbre ivoire) sature en blanc sous l'éclairage de l'arène ; un joint lumineux de 4 cm devient une
-  grille blanche (effet « tech »). Partir d'un albédo autour de 0,4 et vérifier sur une capture.
-- Une forme qui se lève entre la caméra et le héros le cache (relecture DA) : toute vague ou pièce centrée sur le héros
-  part à l'opposé de la caméra du joueur local.
+- Une matière claire (marbre ivoire) sature en blanc sous l'éclairage de l'arène ; un joint lumineux de 4 cm devient une grille blanche (effet « tech »). Partir d'un albédo autour de 0,4 et vérifier sur une capture.
+- Une forme qui se lève entre la caméra et le héros le cache (relecture DA) : toute vague ou pièce centrée sur le héros part à l'opposé de la caméra du joueur local.
 
 ## Attaques AAA, tâche planifiée du 2026-11-25 (Brèche « pierre », écartée)
 - **Faute de coordination** : la tâche planifiée a livré et fusionné une Brèche « pierre qui se soulève » alors que Juan
@@ -128,25 +126,18 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 ## Augments (2026-11-30)
 - « Je ne clique jamais dessus, je ne vois pas l'intérêt » pour le Sablier fêlé : tester la valeur d'un légendaire en mêlée et face à un boss sans renfort. Les cartes générales nomment la compétence, les cartes de kit nomment la vraie attaque. Vérifier la jauge, les plafonds et les effets réels des nouveaux ultimes avant d'évaluer leur puissance.
 
-## Effets et texte d'objet (2026-12-02)
-- Un effet lancé depuis `play`/`_ready` pendant le chargement d'une scène échoue (`add_child()` refusé) et peut laisser un nœud orphelin qui casse tout ce qui suit : déclencher à la première image. Reproduire avec le vrai chemin (`MatchSettings.intro = true`), pas une scène de test.
-- Une référence golden par système (`.linux.json`) vieillit quand l'autre outil ne tourne que sous Windows : la rejouer en début de session cloud.
-- Texte 3D : taille fixe à l'écran pour l'info du joueur ; toujours une capture avant/après, et une 2e passe si la 1re est illisible.
+## Sessions du 2026-12-02 (effets, texte d'objet, cape, projection, typographie, curseur, esquive lue)
+- Effet lancé depuis `play`/`_ready` pendant le chargement : `add_child()` refusé, nœud orphelin → déclencher à la 1re image ; reproduire avec le vrai chemin (`MatchSettings.intro = true`). Golden `.linux.json` : la rejouer en début de session cloud. Texte 3D d'info joueur : taille fixe à l'écran, capture avant/après.
 - Test de simulation (cape) instable sous charge : pas fixe (`Skeleton3D`/`AnimationPlayer` en mode manuel + `advance(dt)`), phase cosmétique fixée, mesures identiques sous charge comme preuve.
-
-## Typographie Cinzel + Inter (2026-12-02)
-- Le 1 de Cinzel se lit « I » (« NIVEAU I », touche « [I] » face à l'aide « touches 1 / 2 / 3 ») : tout chiffre à lire
-  va en Inter. Changer une police partagée oblige à revoir chaque écran qui l'utilisait, pas seulement le thème.
-- Capture de chiffres de dégâts : `--fixed-fps 30` et une cible par chiffre (deux chiffres sur la même cible fusionnent).
-
-## Curseur de visée (mission à la demande, 2026-12-02)
-- Relecture DA « NON » à la 1re passe : arc fin et croissant en « sourire » perdus sur une arène toute en courbes ;
-  le chevron ressortait. Signe en jeu : forme pleine ou anguleuse, asymétrique, contour sombre ≈ 90 %, trait ≥ 3 px.
-- Glyphe 2D tourné selon la perspective = couché : le garder droit. Sans écran, tester un fondu en temps réel.
-- Test d'or rouge : rejouer sur `main` propre (worktree) avant d'accuser son lot ; erreur refaite : deux Godot à la fois.
+- Un panneau `BILLBOARD_ENABLED` ignore l'échelle du nœud sans `billboard_keep_scale = true` (étoiles de 1 m au lieu de 0,3) ; l'additif tourne au blanc pur en compatibilité et se confond avec les losanges blancs de posture. Un choc plaqué sur la face d'un bloc est caché par le héros et l'ennemi : le faire jaillir au-dessus de l'arête. Forward+ (lavapipe) est tué faute de mémoire au Radôme : captures en `opengl3`, et le dire.
+- Une mission lancée sans son message (id + intitulé) ne se devine pas : six missions lancées d'un coup, trois sessions à vide ; attendre la relance plutôt que risquer un doublon (c'était juste).
+- Typographie : le 1 de Cinzel se lit « I » : tout chiffre à lire va en Inter ; changer une police partagée oblige à revoir chaque écran. Chiffres de dégâts en capture : `--fixed-fps 30` et une cible par chiffre (ils fusionnent).
+- Curseur : relecture DA « NON » à la 1re passe (arc fin et croissant perdus sur une arène en courbes) ; signe en jeu = forme pleine ou anguleuse, asymétrique, contour sombre ≈ 90 %, trait ≥ 3 px ; glyphe 2D gardé droit.
+- Test d'or rouge : rejouer sur `main` propre (worktree) avant d'accuser son lot ; un nouveau bonus de dégâts le déplace : prouver la cause en coupant le réglage avant de régénérer. Jamais deux Godot à la fois.
+- Esquive lue : 2e fois qu'un effet lancé vers l'avant est caché (par la cible, vue de dos) → règle dans `bs-team-vfx`. Le même jour, `main` a avancé 5 fois pendant mes suites de 15 min : fusionner `main` et relancer à chaque fois, `data_version` suivant la plus haute.
 
 ## Jour et nuit selon la carte (mission à la demande, 2026-12-02)
-- Consigne de mission reçue sans identifiant (4 missions lancées ensemble) : prendre la plus prioritaire non réservée,
-  la réserver par une écriture pinnée (`if_version`) dans la base de la page puis la PR brouillon ; ne pas attendre.
+- Mission sans message, autre choix que d'attendre : la plus prioritaire non réservée, réservée par une écriture pinnée
+  (`if_version`) dans la base puis la PR brouillon, après 13 min sans réservation des autres. Pas de doublon cette fois.
 - Un jour « correct » à l'œil était terne (relecture DA : NON, « gris, smog ») : ciel plus clair que la scène = scène
   écrasée. Ce qui a marché : soleil bas et fort, ombres lavande, pierre gris lavande, ciel cobalt, comparé côte à côte.

@@ -16,6 +16,7 @@ signal hub_requested
 const UiThemeScript := preload("res://src/ui/ui_theme.gd")
 const Model := preload("res://src/ui/combat_hud_model.gd")
 const MetaEndPanel := preload("res://src/ui/meta_end_panel.gd")
+const EndRecapPanel := preload("res://src/ui/end_recap_panel.gd")
 ## Rouge de la cause d'une défaite (art bible : rouge = danger corps à corps / défaite), or d'une victoire.
 const DEFEAT_COLOR := Color("#e0331f")
 
@@ -24,6 +25,8 @@ var cause_label: Label
 var lines_label: Label
 ## Bloc « Maîtrise » (PM, objectifs, rang, déblocages — GDD Méta-progression) ; caché sans bilan.
 var meta_panel: VBoxContainer
+## Récapitulatif (dégâts par source, objets décisifs), colonne de droite ; caché sans dégât mesuré.
+var recap_panel: VBoxContainer
 var replay_button: Button
 var hub_button: Button
 
@@ -67,9 +70,21 @@ func _ready() -> void:
 	title_label = _label(box, 84, UiThemeScript.TEXT)
 	title_label.theme_type_variation = &"TitleLabel"
 	cause_label = _label(box, 30, DEFEAT_COLOR)
-	lines_label = _label(box, 24, UiThemeScript.TEXT)
+	# Deux colonnes : bilan et Maîtrise à gauche, récapitulatif à droite (il reste caché sans dégât mesuré, et le
+	# panneau retrouve alors sa largeur d'avant)
+	var columns := HBoxContainer.new()
+	columns.alignment = BoxContainer.ALIGNMENT_CENTER
+	columns.add_theme_constant_override("separation", 56)
+	box.add_child(columns)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size = Vector2(560, 0)
+	left.add_theme_constant_override("separation", 14)
+	columns.add_child(left)
+	lines_label = _label(left, 24, UiThemeScript.TEXT)
 	meta_panel = MetaEndPanel.new()
-	box.add_child(meta_panel)
+	left.add_child(meta_panel)
+	recap_panel = EndRecapPanel.new()
+	columns.add_child(recap_panel)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 18)
@@ -135,6 +150,16 @@ func show_summary(summary: Dictionary) -> void:
 ## Affiche le bilan de méta-progression de la partie (`ProfileService.last_meta_report`) sous le bilan de combat.
 func show_meta(report: Dictionary) -> void:
 	meta_panel.call("show_report", report)
+
+
+## Affiche le récapitulatif de la partie (`EndRecapModel.build`) à droite du bilan ; `accent` = couleur du héros,
+## `rarities` = `loot_items.json > rarities`, `layout` = `hud.json > end_recap` (largeurs `bar_width`, `name_width`,
+## `percent_width`, `reason_width`).
+func show_recap(recap: Dictionary, accent: Color, rarities: Dictionary, layout: Dictionary = {}) -> void:
+	for key: String in ["bar_width", "name_width", "percent_width", "reason_width"]:
+		if layout.has(key):
+			recap_panel.set(key, int(layout[key]))
+	recap_panel.call("show_recap", recap, accent, rarities)
 
 
 ## Secondes écoulées depuis l'affichage, en temps réel (insensible à la pause et au ralenti).
