@@ -7,6 +7,7 @@ extends RefCounted
 ## à gauche puis à droite en alternance, en s'écartant ; quand tous sont partis, le clic suivant les écarte (finisher).
 
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
+const AimRules := preload("res://src/gameplay/player/aim_rules.gd")
 const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
 const Fx := preload("res://src/core/fx.gd")
 const SevereFx := preload("res://src/vfx/severe_fx.gd")
@@ -178,9 +179,11 @@ func cast(step: int, direction: Vector3) -> bool:
 	var fragment := _next_to_throw()
 	var aim_origin := _player.global_position + Vector3.UP * 1.05
 	var reach := float(_attack["range"])
-	var lateral := direction.cross(Vector3.UP) * fragment.side
+	# `direction` suit le viseur en hauteur (2026-12-02) : écart latéral à plat, arrivée jamais sous le sol
+	var lateral := direction.cross(Vector3.UP).normalized() * fragment.side
 	var spread := 0.55 + 0.45 * float(fragment.rank)
-	var finish := aim_origin + direction * (reach - 0.25 * float(fragment.rank)) + lateral * spread
+	var finish := AimRules.clamp_above_floor(aim_origin, direction, reach - 0.25 * float(fragment.rank),
+		_player.global_position.y, float(_attack.get("floor_clearance", 0.35))) + lateral * spread
 	_trajectory(fragment, Phase.OUTBOUND, fragment.mesh.global_position,
 		aim_origin + direction * 2.0 + lateral * (3.05 + 0.3 * float(fragment.rank)), finish)
 	fragment.step = step

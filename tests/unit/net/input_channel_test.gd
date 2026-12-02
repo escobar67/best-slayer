@@ -149,15 +149,27 @@ func test_nine_frames_per_packet_cover_a_burst_of_eight_lost_packets() -> void:
 	assert_int(dash_at).is_equal(7)
 
 
-func test_packet_of_nine_frames_stays_under_sixty_bytes() -> void:
+func test_packet_of_nine_frames_with_aim_stays_under_a_hundred_bytes() -> void:
 	# Arrange
 	var tx := InputChannel.Sender.new()
 	var packet := PackedByteArray()
 	# Act
 	for t in range(1, 12):
 		packet = tx.push(_frame(t))
-	# Assert : 5 + 9 × 6 = 59 octets (≈ 3,5 ko/s à 60 paquets par seconde)
-	assert_int(packet.size()).is_equal(59)
+	# Assert : 5 + 9 × 10 = 95 octets avec la visée (≈ 5,7 ko/s à 60 paquets par seconde)
+	assert_int(packet.size()).is_equal(95)
+
+
+func test_aim_survives_the_network_within_a_hundredth_of_a_degree() -> void:
+	# Arrange : visée à droite et vers le haut, puis tangage absurde
+	var f: RefCounted = _frame(3).call("with_aim", 0.8, 0.6)
+	var wild: RefCounted = _frame(4).call("with_aim", 0.0, 9.0)
+	# Act
+	var got: Array = InputChannel.decode(InputChannel.encode([f, wild]))
+	# Assert
+	assert_float(float(got[0].get("aim_yaw"))).is_equal_approx(0.8, 0.0002)
+	assert_float(float(got[0].get("aim_pitch"))).is_equal_approx(0.6, 0.0002)
+	assert_float(float(got[1].get("aim_pitch"))).is_equal_approx(PI * 0.5, 0.0002)
 
 
 func test_encode_keeps_only_the_consecutive_ticks_ending_with_the_last_frame() -> void:

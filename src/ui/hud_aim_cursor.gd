@@ -1,29 +1,28 @@
 extends Control
-## Curseur de visée discret (GDD HUD de combat R2, idée retenue par Juan David le 2026-12-02) : un petit glyphe ivoire
-## posé là où part le prochain coup du héros LOCAL, avec une forme propre à chaque héros (voir `aim_cursor_model.gd`).
-## Le glyphe reste droit : la direction du coup est toujours celle de la caméra, donc « vers l'avant » = vers le haut
-## de l'écran (une rotation suivant la perspective le couchait sur le côté, capture du 2026-12-02).
-## Affichage seulement : il lit `aim_preview()` du héros, ne touche jamais la simulation. Masqué pendant un plan
-## cinématique (caméra du héros inactive), la pause, le K.O., l'écran de fin ou si l'option « Curseur de visée » est
-## coupée. Réglages : `assets/data/hud.json > aim_cursor`.
+## Viseur fixe type AAA (décision de Juan David du 2026-12-02, qui remplace le curseur flottant de la PR #162 : « le
+## viseur doit être fixe, et la complexité du perso vient du fait qu'il faut bien viser ») : au centre exact de l'écran,
+## un point et quatre traits ivoire cernés de noir. Tous les coups du héros local partent vers ce que montre son centre,
+## en hauteur aussi (`player.gd > _aimed`, `AimRules`). Le même viseur pour tous les héros.
+## - il s'écarte à chaque attaque puis se resserre (`spread_px`, `spread_back_s`) ;
+## - un ennemi sous le viseur, à portée de visée : quatre coins apparaissent autour (`target_*`).
+## Affichage seulement. Masqué pendant un plan cinématique (caméra du héros inactive), la pause, le K.O., l'écran de fin
+## ou si l'option « Viseur » est coupée. Réglages : `assets/data/hud.json > aim_cursor > crosshair`.
 
-const AimModel := preload("res://src/ui/aim_cursor_model.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const HudScaler := preload("res://src/ui/hud_scaler.gd")
+const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 
 ## Écran de fin et réglages de taille : le HUD parent (facultatif).
 var hud: Node
 
 var _player: Node3D
 var _cfg := {}
+var _xh := {}
 var _hud_cfg := {}
-var _hero_cfg := {}
-var _pos := Vector2.ZERO
-var _scale := 1.0
 var _alpha := 0.0
-var _shown := 0.0
-var _finisher := false
-var _has_pos := false
+var _spread := 0.0
+var _target := 0.0
+var _scale := 1.0
 
 
 func _ready() -> void:
@@ -32,23 +31,30 @@ func _ready() -> void:
 	name = "AimCursor"
 	_hud_cfg = GameData.get_domain("hud")
 	_cfg = _hud_cfg.get("aim_cursor", {})
+	_xh = _cfg.get("crosshair", {})
 	_find_player()
 
 
 ## Héros de CE poste (plan multijoueur E03b) ; recherché de nouveau tant qu'il manque (héros créé après le HUD).
 func _find_player() -> void:
 	_player = Feedback.local_hero_near(self)
-	if _player != null:
-		_hero_cfg = AimModel.hero_cfg(_cfg, str(_player.get("hero_id")))
+	if _player != null and _player.has_signal("attacked") and not _player.is_connected("attacked", _on_attacked):
+		_player.connect("attacked", _on_attacked)
 
 
-## Vrai si le curseur doit s'afficher cette image (option, héros vivant, caméra du héros active, ni pause ni fin).
+func _on_attacked(_step: int = 0) -> void:
+	_spread = 1.0
+
+
+## Vrai si le viseur doit s'afficher cette image (option, héros vivant, caméra du héros active, ni pause ni fin).
 func wanted() -> bool:
 	if not bool(_cfg.get("enabled", true)) or not bool(Settings.gameplay.get("aim_cursor", true)):
 		return false
 	if not is_instance_valid(_player):
 		_find_player()
-	if not is_instance_valid(_player) or not _player.is_inside_tree() or not _player.has_method("aim_preview"):
+	if not is_instance_valid(_player) or not _player.is_inside_tree():
+		return false
+	if bool(_player.get("_dead")):
 		return false
 	if get_tree().paused or (hud != null and hud.get("end_screen") != null):
 		return false
@@ -58,65 +64,72 @@ func wanted() -> bool:
 
 ## Opacité affichée (0 – 1, après fondu), pour les tests et les captures.
 func shown_alpha() -> float:
-	return _alpha * _shown
+	return _alpha
 
 
-## Position du glyphe à l'écran (pixels du viewport).
+## Position du viseur à l'écran (pixels du viewport) : toujours le centre.
 func screen_position() -> Vector2:
-	return _pos
+	return get_viewport().get_visible_rect().size * 0.5
+
+
+## Vrai si un ennemi est sous le viseur (coins affichés).
+func on_target() -> bool:
+	return _target > 0.5
 
 
 func _process(delta: float) -> void:
 	var on := wanted()
-	var target_alpha := 0.0
-	if on:
-		var p: Dictionary = _player.call("aim_preview")
-		if bool(p.get("dead", false)):
-			on = false
-		else:
-			var cam := get_viewport().get_camera_3d()
-			_finisher = bool(p["finisher"])
-			var dist := AimModel.distance(_hero_cfg, float(p["reach"]), float(p["convergence"]), _finisher)
-			var height := float(_cfg.get("height", 1.0))
-			var point := AimModel.world_point(_player.global_position, p["dir"], dist, height)
-			if cam.is_position_behind(point):
-				on = false
-			else:
-				var sp := cam.unproject_position(point)
-				_pos = AimModel.smooth(_pos, sp, float(_cfg.get("smooth_k", 28.0)), delta, float(_cfg.get("snap_px", 220.0))) \
-					if _has_pos else sp
-				_has_pos = true
-				var hud_scale := float(HudScaler.read(Settings.gameplay, _hud_cfg)["scale"])
-				_scale = AimModel.pixel_scale(_hero_cfg, get_viewport().get_visible_rect().size.y, hud_scale, _finisher) \
-					* float(_cfg.get("size", 1.0))
-				target_alpha = AimModel.target_alpha(_hero_cfg, int(p["step"]), _finisher)
 	var fade := maxf(float(_cfg.get("fade_s", 0.15)), 0.001)
-	_shown = move_toward(_shown, 1.0 if on else 0.0, delta / fade)
-	if on:
-		_alpha = move_toward(_alpha, target_alpha, delta / fade)
-	if _shown <= 0.0:
-		_has_pos = false
+	_alpha = move_toward(_alpha, float(_xh.get("alpha", 0.9)) if on else 0.0, delta / fade)
+	_spread = move_toward(_spread, 0.0, delta / maxf(float(_xh.get("spread_back_s", 0.18)), 0.001))
+	var over := on and _enemy_under()
+	_target = move_toward(_target, 1.0 if over else 0.0, delta / maxf(float(_xh.get("target_fade_s", 0.08)), 0.001))
+	var hud_scale := float(HudScaler.read(Settings.gameplay, _hud_cfg)["scale"])
+	_scale = get_viewport().get_visible_rect().size.y / 1080.0 * hud_scale * float(_cfg.get("size", 1.0))
 	queue_redraw()
 
 
+## Rayon du centre de l'écran : premier obstacle ou ennemi touché, à `target_range_m` au plus.
+func _enemy_under() -> bool:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return false
+	var from := cam.global_position
+	var to := from - cam.global_basis.z * float(_xh.get("target_range_m", 40.0))
+	var ray := PhysicsRayQueryParameters3D.create(from, to, 1 | HitQuery.LAYER_ENEMY,
+		[(_player as CollisionObject3D).get_rid()] if _player is CollisionObject3D else [])
+	var hit := cam.get_world_3d().direct_space_state.intersect_ray(ray)
+	var body: Variant = hit.get("collider")
+	return body is Node and ((body as Node).is_in_group(&"enemy") or (body as Node).is_in_group(&"boss"))
+
+
 func _draw() -> void:
-	var a := shown_alpha()
-	if a <= 0.01 or not _has_pos:
+	if _alpha <= 0.01:
 		return
-	# Le HUD peut être mis à l'échelle (taille du HUD) : on dessine dans le repère local d'un point d'écran.
-	var local := get_global_transform_with_canvas().affine_inverse() * _pos
+	var center := get_global_transform_with_canvas().affine_inverse() * screen_position()
+	var k := _scale / get_global_transform_with_canvas().get_scale().y
 	var c: Array = _cfg.get("color", [0.96, 0.93, 0.86])
-	var col := Color(float(c[0]), float(c[1]), float(c[2]), a)
-	var outline := Color(0.0, 0.0, 0.0, a * float(_cfg.get("outline_alpha", 0.55)))
-	var w := float(_cfg.get("width_px", 2.0))
-	draw_set_transform(local, 0.0, Vector2(_scale, _scale) / get_global_transform_with_canvas().get_scale())
-	var strokes := AimModel.glyph(str(_hero_cfg.get("shape", "arc")), _finisher)
-	for s in strokes:
-		draw_polyline(s, outline, w + 2.0, true)
-	for s in strokes:
-		if AimModel.is_filled(s):
-			var poly := s.slice(0, s.size() - 1)   # sans le point de fermeture répété
-			draw_colored_polygon(poly, col)
-		else:
-			draw_polyline(s, col, w, true)
-	draw_set_transform(Vector2.ZERO)
+	var col := Color(float(c[0]), float(c[1]), float(c[2]), _alpha)
+	var dark := Color(0.0, 0.0, 0.0, _alpha * float(_cfg.get("outline_alpha", 0.9)))
+	var w := float(_xh.get("width_px", 3.0)) * k
+	var gap := (float(_xh.get("gap_px", 9.0)) + float(_xh.get("spread_px", 9.0)) * _spread) * k
+	var arm := float(_xh.get("tick_px", 12.0)) * k
+	var dot := float(_xh.get("dot_px", 2.5)) * k
+	draw_circle(center, dot + 1.5 * k, dark)
+	draw_circle(center, dot, col)
+	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		var a := center + d * gap
+		var b := center + d * (gap + arm)
+		draw_line(a - d * 1.5 * k, b + d * 1.5 * k, dark, w + 3.0 * k, true)
+		draw_line(a, b, col, w, true)
+	if _target > 0.01:
+		# Ennemi sous le viseur : quatre coins autour, en fondu
+		var r := float(_xh.get("target_px", 30.0)) * k
+		var leg := r * 0.45
+		var tc := Color(col, col.a * _target)
+		var td := Color(dark, dark.a * _target)
+		for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var corner := center + s * r
+			var pts := PackedVector2Array([corner - Vector2(0, s.y * leg), corner, corner - Vector2(s.x * leg, 0)])
+			draw_polyline(pts, td, w + 3.0 * k, true)
+			draw_polyline(pts, tc, w, true)
