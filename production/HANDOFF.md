@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission à la demande `s-equilibrage-20`, PR #174) : **parties de 20 vagues mesurées**, aucune
+  valeur de jeu changée. Outil `tools/balance/partie_mesuree.gd` : une vraie partie complète jouée sans écran par un bot
+  (≈ 6 fois le temps réel), JSON par vague (horloge, durée, éliminations, dégâts, morts, niveau, DPS, PV des ennemis) et
+  par boss (arrivée, durée, DPS au contact, part au contact) ; `lancer_parties.sh` (2 parties à la fois, un profil
+  chacune), `rapport_parties.py` (tableau), `dps_modele.gd` (DPS prévu par `tests/balance/balance_model.gd`), mode
+  d'emploi `tools/balance/README.md`. Rapport `production/qa/equilibrage-20-vagues-2026-12-02.md` (12 parties de
+  référence, relu par un agent indépendant) : Fantassin dans la cible (27:35, boss en 65 / 112 / 137 s) ; Brèche,
+  Demain-9 et Sévère tapent 2 à 3 fois moins fort sur cible unique que le Fantassin et que le modèle (boss 2 à 5 fois
+  trop longs, parties de 32 à 40 min) alors qu'ils font jeu égal en vague ; en solo le 1er boss arrive vers 8 min, pas
+  à 10:00 que suppose le modèle. Le bot meurt bien plus qu'un humain : les morts ne sont pas jugées.
 - 2026-12-02 (Claude, mission à la demande, PR #175, branche `claude/2026-12-02-ecran-credits`) : **écran de crédits**.
   Accueil > ligne secondaire > « Crédits » (à côté du Hub et de la Cour : l'ordre validé de l'accueil ne bouge pas).
   Sections Création, Polices, Sons, Musique, Modèles/animations/matières, Moteur, lues dans `assets/ui/credits.json`
@@ -1857,6 +1867,10 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-12-02 (Claude, équilibrage mesuré)** : choisir parmi les options A / B / C du rapport
+  `production/qa/equilibrage-20-vagues-2026-12-02.md` (recommandée : A, essai au mannequin dans `partie_mesuree.gd`
+  pour départager modèle et bot, une partie à la main avec Brèche graine 1, puis recalage de `boss_ttk_test.gd` sur
+  les heures réelles d'arrivée des boss). Relancer les mesures après tout changement de kit ou de boss.
 - **2026-12-02 (Claude, projection contre le mur, PR #168)** : sur PC (Forward+), juger le choc au Radôme ; si le lien avec le bloc
   ne se lit pas, ajouter une pose « plaqué contre le mur, penché de 15° en arrière » pendant l'étourdissement (proposition de la
   relecture DA, non faite) et grossir la poussière. Le flash cyan du coup reçu (impact commun) atténue le rouge des Faucheurs :
