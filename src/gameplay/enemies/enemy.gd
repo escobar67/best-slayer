@@ -50,7 +50,7 @@ func _think(delta: float) -> Vector3:
 			face(to_player, delta)
 			if dist < attack_trigger_range and is_decision_tick():
 				_windup = prep_time(windup_base)
-				Audio.play("telegraph", global_position)
+				Audio.play_telegraph(enemy_id, global_position)
 				set_phase(Phase.WINDUP)
 		Phase.WINDUP:
 			face(to_player, delta)

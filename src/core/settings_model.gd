@@ -72,6 +72,8 @@ const GAMEPLAY_DEFAULTS := {"mouse_sensitivity": 0.0025, "gamepad_sensitivity": 
 	"hitstop": true, "photosensitive": false, "number_size": 1.0,
 	# Plans de caméra des arrivées, morts et relèves (2026-11-25, porte G3) : "full", "reduced" ou "off"
 	"cinematic_camera": "full",
+	# Curseur de visée discret qui montre où part le prochain coup (2026-12-02, hud.json > aim_cursor)
+	"aim_cursor": true,
 	# HUD de combat (story hud-007) : bornes 0,75 – 1,25 et 0,5 – 1,0 dans assets/data/hud.json
 	"hud_scale": 1.0, "hud_opacity": 1.0,
 	# Échelle de toute l'interface (ADR-0014) sur la base 1920×1080 : bornes ui_scale_min / ui_scale_max de hud.json

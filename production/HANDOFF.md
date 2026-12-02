@@ -11,7 +11,35 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
-- 2026-12-02 (Claude, mission à la demande, commits poussés sur la branche `claude/2026-12-02-recap-fin`, PR #169) : **récapitulatif de fin de partie**. À droite du bilan de l'écran de fin : « D'où viennent vos dégâts » (dégâts du joueur local par pièce de son kit, nommée comme en jeu, une ligne par effet d'objet suffixée « (objet) », 6 lignes au plus, « Autres coups » toujours en dernier) et « Objets décisifs » (3 au plus : apport mesuré ≥ 5 % d'abord, puis rareté). Fichiers : `src/ui/end_recap_model.gd` (logique pure), `src/ui/end_recap_panel.gd`, `hud_end_screen.gd` (deux colonnes), `hud.gd > _show_recap`, `match_server.gd` (`damage_sources(slot)`, compte par étiquette de coup), `wave_manager.gd` (gardé à la suspension), `hud.json > end_recap` (étiquette → pièce, `data_version` 90), `fr.po` (`recap.*`), `meta_end_panel.gd` (bandeau « Débloqué » à la ligne au lieu de faire déborder l'écran). GDD `hud-de-combat.md` R7 + CA-08b. Tests : `tests/unit/ui/end_recap_model_test.gd` (dont un garde-fou : toute étiquette de coup écrite en clair dans le code des héros doit être classée), `tests/integration/ui/end_recap_server_test.gd`. Captures `production/qa/evidence/recap-fin-2026-12-02/` (`tools/qa/capture_recap_fin.gd`, répartition des dégâts posée par l'outil, pas une partie jouée). Décisions de Claude à valider par Juan David : regroupement « Combos, ruées, plongées », définition des objets décisifs. Invité réseau : récapitulatif caché (les coups ne se résolvent que chez l'hôte) — à transmettre par l'hôte plus tard.
+- 2026-12-02 (Claude, mission à la demande, commits poussés sur la branche `claude/2026-12-02-recap-fin`, PR #169) : **récapitulatif de fin de partie**. À droite du bilan de l'écran de fin : « D'où viennent vos dégâts » (dégâts du joueur local par pièce de son kit, nommée comme en jeu, une ligne par effet d'objet suffixée « (objet) », 6 lignes au plus, « Autres coups » toujours en dernier) et « Objets décisifs » (3 au plus : apport mesuré ≥ 5 % d'abord, puis rareté). Fichiers : `src/ui/end_recap_model.gd` (logique pure), `src/ui/end_recap_panel.gd`, `hud_end_screen.gd` (deux colonnes), `hud.gd > _show_recap`, `match_server.gd` (`damage_sources(slot)`, compte par étiquette de coup), `wave_manager.gd` (gardé à la suspension), `hud.json > end_recap` (étiquette → pièce, `data_version` 92 après fusion avec le curseur de visée), `fr.po` (`recap.*`), `meta_end_panel.gd` (bandeau « Débloqué » à la ligne au lieu de faire déborder l'écran). GDD `hud-de-combat.md` R7 + CA-08b. Tests : `tests/unit/ui/end_recap_model_test.gd` (dont un garde-fou : toute étiquette de coup écrite en clair dans le code des héros doit être classée), `tests/integration/ui/end_recap_server_test.gd`. Captures `production/qa/evidence/recap-fin-2026-12-02/` (`tools/qa/capture_recap_fin.gd`, répartition des dégâts posée par l'outil, pas une partie jouée). Décisions de Claude à valider par Juan David : regroupement « Combos, ruées, plongées », définition des objets décisifs. Invité réseau : récapitulatif caché (les coups ne se résolvent que chez l'hôte) — à transmettre par l'hôte plus tard.
+- 2026-12-02 (Claude, mission à la demande, PR #162) : **curseur de visée discret** (GDD HUD de combat R2, idée retenue
+  par Juan David). Petit glyphe ivoire cerné de noir, posé à l'écran là où part le prochain coup du héros local
+  (direction de la caméra, portée du héros, 1 m du sol) : entaille pleine en diagonale (Fantassin), crochets de remparts
+  qui se resserrent au point de convergence au finisher (Brèche), croissant de lune plein, presque effacé sans croissant
+  prêt (Sévère), chevron (Demain-9). Finisher prêt (y compris le finisher « pause ») : forme doublée, +35 %, plus
+  opaque. Masqué en plan cinématique, pause, K.O., écran de fin ; option « Curseur de visée » (Options > Jeu, activée
+  par défaut). Fichiers : `src/ui/aim_cursor_model.gd`, `src/ui/hud_aim_cursor.gd` (ajouté par `hud_extra.gd`),
+  `player.gd > aim_preview()` (lecture seule), `hud.json > aim_cursor` (`data_version` 91), réglage `aim_cursor`,
+  clé `options.aim_cursor`, tests `tests/unit/ui/aim_cursor_model_test.gd` et `tests/integration/ui/aim_cursor_test.gd`,
+  captures `production/qa/evidence/curseur-visee-2026-12-02/` (`tools/qa/capture_curseur_visee.gd`). Décisions prises
+  seul : glyphe 2D à l'écran plutôt qu'un marquage au sol (les cercles au sol sont réservés aux télégraphes ennemis),
+  ivoire neutre (aucune couleur réservée), toujours droit. Reste : avis de Juan David en jeu sur carte graphique
+  (taille 1,3 et opacité 0,7 à ajuster dans `hud.json` si trop ou pas assez visible). Suite complète après fusion de
+  `main` : 2 210 cas, 0 échec. Commits poussés sur la branche `claude/2026-12-02-curseur-visee`, PR #162.
+- 2026-12-02 (Claude, mission à la demande, PR #163, branche `claude/2026-12-02-alerte-sonore-ennemis`, commits poussés) :
+  **chaque ennemi annonce son attaque avec son propre son** (GDD Sons & musique R6, CA-06). Faucheur : lame tirée du
+  fourreau + tintement d'acier ; Tireur : gorge qui se remplit + aspiration ; Tank : acier qui grince + verrou qui
+  claque. 2 variantes chacun, montées de prises réelles CC0 BigSoundBank par `tools/audio/build_telegraph_sfx.py`
+  (aucune synthèse). Câblage : `audio.json > enemy_telegraphs` + `Audio.play_telegraph(enemy_id, …)` dans `enemy.gd`,
+  `enemy_ranged.gd`, `tank.gd` ; repli sur `telegraph` pour un type absent. Le Pétard garde `fuse_beep`, les boss
+  gardent `telegraph` (porte la baisse de musique) sous leurs `bos_<id>_windup_*`. Temps forts calés avant la plus
+  courte préparation possible de chaque type ; niveaux égalisés sur 300 ms (relecture audio indépendante : 1re passe
+  NON, corrigée). Vérifié : suite GdUnit4 complète, outil `tools/qa/ecoute_telegraphes.gd` (vraie arène, vraie IA :
+  chaque type lance bien son fichier, variantes alternées ; preuves `production/qa/evidence/ecoute-telegraphes-*`).
+  **Non vérifié : l'écoute** (aucune sortie audio dans le cloud) — à juger à l'oreille par Juan David, volumes dans
+  `audio.json` (`telegraph_faucheur` −3,5 dB, `telegraph_tireur` +0,5, `telegraph_tank` −0,5). Limite connue,
+  antérieure : en coop, les invités n'entendent aucune préparation d'ennemi (l'IA tourne chez l'hôte, rien n'est
+  répliqué pour l'audio).
 - 2026-12-02 (Claude, mission « Passer l'interface en Cinzel et Inter » de la page de suivi) : **typographie unique
   Cinzel + Inter** dans les deux styles d'interface. `src/core/ui_fonts.gd` : `title()` / `tech()` = Cinzel,
   `number()` = Inter gras à chiffres tabulaires (chiffres de dégâts, objets ramassés) ; style classique : titres à 75 %

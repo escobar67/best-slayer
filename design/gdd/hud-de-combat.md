@@ -54,6 +54,16 @@ ultime presque plein.
    le compteur de croissants s'effacent en fondu (`hud.json > ko_skill_bar`, 0,25 s) pour laisser voir le corps filmé
    par la caméra de mort ; ils reviennent en fondu (0,35 s) à la réapparition ou à la relève. La vie, l'XP, le niveau
    et le décompte de réapparition restent affichés.
+   **Réticule = curseur de visée** (idée retenue par Juan David, 2026-12-02) : petit glyphe ivoire, trait fin cerné
+   de noir, posé là où part le prochain coup (direction de la caméra, portée du héros, à 1 m du sol) ; il suit le
+   héros local seulement. Sa forme dit le héros et son attaque : entaille pleine en diagonale (Fantassin), deux
+   crochets de remparts (Brèche, ils se resserrent au point de convergence quand le prochain coup est le finisher),
+   croissant de lune plein, cornes vers l'avant (Sévère, presque effacé quand aucun croissant n'est prêt), chevron de
+   coup de pied (Demain-9). Quand le prochain clic déclenche le finisher (y compris le finisher « pause »), le glyphe se
+   double (ou se resserre), grandit de 35 % et devient plus opaque. Masqué
+   pendant les plans cinématiques, la pause, le K.O. et l'écran de fin ; option « Curseur de visée » (Options > Jeu).
+   Jamais un cercle au sol (réservé aux télégraphes ennemis), jamais une couleur de lecture (rouge, vert, orange,
+   bleu, violet, or).
 3. **Barres au-dessus des ennemis** (existe) : visibles seulement quand l'ennemi a été touché ou est Élite ; affixe d'Élite
    au-dessus ; marques de Rouille du Fantassin sous la barre. Leur largeur à l'écran suit la perspective mais reste entre
    58 et 104 px pour un écran de 1080 px de haut (×1,3 pour un Élite) : un ennemi au premier plan ne couvre plus la mêlée
@@ -125,6 +135,7 @@ l'icône pleine et barrée tant qu'elle n'est pas revenue.
 | Affichage des barres ennemies | après coup ou Élite | toujours / après coup |
 | Largeur des barres ennemies à l'écran (`feedback.json` > `hero_readability.bar_size`) | 58 – 104 px à 1080p, Élite ×1,3 | min 40 – 80, max 80 – 160 (plus grand : barre qui couvre la mêlée ; plus petit : illisible de loin) |
 | Récapitulatif de fin (`hud.json` > `end_recap` : `max_sources`, `max_items`, `min_item_share`) | 6 / 3 / 5 % | 4 – 8 / 1 – 4 / 2 – 15 % (plus de lignes : l'écran déborde ; seuil plus bas : un effet anecdotique passe devant un légendaire) |
+| Curseur de visée (`hud.json` > `aim_cursor`) | taille 1,3, trait 3,5 px, contour noir 90 %, opacité 0,7 / 0,95 au finisher / 0,25 bloqué, distance = portée × 0,9 (Fantassin), 0,8 (Brèche), 1 (Sévère, Demain-9) | taille 1 – 1,8 (plus grand : il couvre la mêlée ; plus petit : on le perd en mouvement), opacité au repos 0,5 – 0,8 |
 | Verrou des écrans de fin (`hud.json` > `end_screen_lock`, `_quiet`, `_max`) | 0,8 s / 0,35 s / 2,5 s | 0,3 – 1,5 / 0,2 – 0,6 / 1,5 – 4 (plus court : relances accidentelles ; plus long : attente ressentie) |
 
 ## Visual/Audio Requirements
