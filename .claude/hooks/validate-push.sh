@@ -265,6 +265,34 @@ if [ -z "$MATCHED_BRANCH" ] && echo "$PUSH_SEG" | grep -qE "([[:space:]+:]|refs/
     MATCHED_BRANCH=$(echo "$PUSH_SEG" | grep -oE "release/[^[:space:]:]+" | head -1)
 fi
 
+# Best Slayer (feuille de route M0, 2026-12-02) : `main` et `master` ne
+# reçoivent jamais de push direct. Tout passe par une branche et une PR,
+# fusionnée côté GitHub une fois la suite GdUnit4 verte (AGENTS.md §6).
+# Bloqué : une cible explicite (`origin main`, `HEAD:main`, `refs/heads/main`),
+# ou un push sans branche nommée (`git push`, `git push origin`, `... HEAD`)
+# depuis `main`. Reste permis depuis `main` : `git push origin claude/x`.
+# `release/*` garde l'avertissement ci-dessous.
+if [ "$MATCHED_BRANCH" = "main" ] || [ "$MATCHED_BRANCH" = "master" ]; then
+    EXPLICIT=0
+    if echo "$PUSH_SEG" | grep -qE "([[:space:]+:]|refs/heads/)${MATCHED_BRANCH}([[:space:]]|$)"; then
+        EXPLICIT=1
+    fi
+    # Positional arguments after `push`: remote, then refspecs (options skipped).
+    POSITIONALS=$(printf '%s\n' "$PUSH_SEG" | awk '{
+        seen = 0; n = 0
+        for (i = 1; i <= NF; i++) {
+            if (!seen) { if ($i == "push") seen = 1; continue }
+            if ($i ~ /^-/) continue
+            n++; if (n > 1 && $i != "HEAD") print $i
+        }
+    }')
+    if [ "$EXPLICIT" = 1 ] || [ -z "$POSITIONALS" ]; then
+        echo "BLOQUÉ : pas de push direct sur '$MATCHED_BRANCH' (AGENTS.md §6). Pousse une branche claude/... puis ouvre une PR ; la fusion se fait par la PR, après la suite GdUnit4 verte." >&2
+        exit 2
+    fi
+    MATCHED_BRANCH=""
+fi
+
 if [ -n "$MATCHED_BRANCH" ]; then
     # Allow the push, but warn where it is seen. stderr on exit 0 goes to the
     # debug log only, so this warning reached neither the user nor Claude.
