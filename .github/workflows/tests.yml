@@ -1,5 +1,8 @@
 name: Automated Tests
 
+# Même suite que sur le PC et dans les sessions cloud : tools/run_tests.sh (Godot sans écran).
+# L'ancienne action gdUnit4 lançait Godot sous un faux écran à rendu logiciel : les tests qui affichent des images
+# devenaient très lents et le job était tué à 50 min (2026-12-02).
 on:
   push:
     branches: [main]
@@ -10,26 +13,26 @@ jobs:
   test:
     name: Run GdUnit4 Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
-      checks: write
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          lfs: true
+          lfs: false   # seuls des .blend sont dans LFS ; les tests n'en ont pas besoin
+
+      - name: Cache Godot
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/best-slayer
+          key: godot-4.7.2-linux
 
       - name: Run GdUnit4 Tests
-        uses: godot-gdunit-labs/gdUnit4-action@v1
-        with:
-          godot-version: '4.7.2'
-          version: 'installed'
-          paths: |
-            tests/unit
-            tests/integration
-          report-name: test-results
-          timeout: 50
+        run: tools/run_tests.sh res://tests
+        env:
+          BS_TEST_LOG: reports/test-log.txt
 
       - name: Upload Test Results
         if: always()
