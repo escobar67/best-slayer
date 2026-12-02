@@ -7,6 +7,7 @@ const NumberLayout := preload("res://src/core/feedback/number_layout.gd")
 const HeroReadability := preload("res://src/vfx/hero_readability.gd")
 const PlayerOutline := preload("res://src/core/player_outline.gd")
 const HealthBar := preload("res://src/ui/health_bar_3d.tscn")
+const GameData := preload("res://src/core/game_data.gd")
 
 ## Chiffre de 60 × 40 px (taille d'un « 10 » à mi-distance en 1080p, ordre de grandeur).
 const SIZE := Vector2(60, 40)
@@ -182,3 +183,28 @@ func test_numbers_never_go_further_above_their_target_than_the_limit() -> void:
 	var off := NumberLayout.place(ANCHOR, SIZE, occupied, 4.0, 0.0, 70.0)
 	# Assert : jamais plus de 70 px au-dessus, même si une place libre existait plus haut
 	assert_float(-off.y).is_less_equal(70.0)
+
+
+## Feuille de route M1 (2026-12-02) : un chiffre qui recouvre le héros devient presque transparent.
+func test_number_over_the_hero_becomes_transparent() -> void:
+	# Arrange
+	var hero := Rect2(100, 100, 40, 90)
+	var on_hero := Rect2(110, 120, 50, 30)
+	var away := Rect2(300, 100, 50, 30)
+	# Act / Assert
+	assert_float(NumberLayout.over_hero_transparency(on_hero, hero, 0.8)).is_equal(0.8)
+	assert_float(NumberLayout.over_hero_transparency(away, hero, 0.8)).is_equal(0.0)
+
+
+func test_number_transparency_needs_a_hero_on_screen() -> void:
+	# Arrange : héros hors champ (rectangle vide)
+	var none := Rect2()
+	# Act / Assert
+	assert_float(NumberLayout.over_hero_transparency(Rect2(0, 0, 50, 30), none, 0.8)).is_equal(0.0)
+
+
+func test_data_makes_numbers_over_the_hero_mostly_transparent() -> void:
+	# Arrange
+	var nc: Dictionary = (GameData.get_domain("feedback")["hero_readability"] as Dictionary)["numbers"]
+	# Assert : assez transparent pour que la silhouette reste lisible (seuil de couverture M1)
+	assert_float(float(nc.get("over_hero_transparency", 0.0))).is_greater_equal(0.6)

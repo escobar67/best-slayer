@@ -528,6 +528,7 @@ func _add(id: int, n: Node3D, kind: String, boss := false) -> void:
 	if kind in ["deco", "hazard", "egg", "marker", "poi"]:
 		counters["decor"] = int(counters["decor"]) + 1   # décor de combat reçu (mesure E17)
 	_entities[id] = {"node": n, "kind": kind, "boss": boss, "buf": InterpolationBuffer.new(), "hp_q": 65535}
+	n.set_meta(&"net_ref", id)   # signal de coop : l'invité désigne à l'hôte ce qu'il marque (`NetSession.ref_of_node`)
 	root.add_child(n)
 
 

@@ -12,9 +12,9 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   en le comparant vraiment à sa référence, depuis la caméra de jeu.
 - Juan David ne gère pas les fusions : tout doit être sur `main` quand il teste. Aucun doublon avec les autres sessions.
 - Pas de ralenti propre à un seul joueur (multijoueur).
-- **Mission de la page Suivi lancée sans son message** (règle, 5 sessions du 2026-12-02) : `TZ=UTC ps -o lstart= -p 1`
-  AVANT de choisir ; la mission dont le `run_at` tombe à la même seconde est la mienne. Recouper avec les PR brouillon
-  des autres sessions (attendre quelques minutes qu'elles réservent) ; ne jamais deviner sinon.
+- Mission « à la demande » lancée sans son message (id + intitulé) : lire `lecons.md` d'abord, puis `ps -o lstart -p 1`
+  = `run_at` d'UNE mission « running » de la base de la page ; recouper avec les PR brouillon (attendre quelques
+  minutes que les sessions lancées en même temps réservent) ; sinon ne rien deviner.
 
 ## Modèles 3D des héros (2026-11-17 au 2026-11-23) — détail dans `production/lecons-modeles-3d.md`
 - À lire EN ENTIER avant de toucher un modèle de héros : refus de Juan David point par point, causes, méthode approuvée
@@ -122,11 +122,12 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Curseur : relecture DA « NON » à la 1re passe (arc fin et croissant perdus sur une arène en courbes) ; signe en jeu = forme pleine ou anguleuse, asymétrique, contour sombre ≈ 90 %, trait ≥ 3 px ; glyphe 2D gardé droit.
 - Test d'or rouge : rejouer sur `main` propre (worktree) avant d'accuser son lot ; un nouveau bonus de dégâts le déplace : prouver la cause en coupant le réglage avant de régénérer. Jamais deux Godot à la fois.
 - Esquive lue : 2e fois qu'un effet lancé vers l'avant est caché (par la cible, vue de dos) → règle dans `bs-team-vfx`. Le même jour, `main` a avancé 5 fois pendant mes suites de 15 min : fusionner `main` et relancer à chaque fois, `data_version` suivant la plus haute.
+- Mesure visuelle (couverture du héros, 2026-12-02) : rendu Forward+ (Vulkan logiciel, comme le PC), jamais `opengl3` :
+  la compatibilité ignore `GeometryInstance3D.transparency` (Sévère mesurée à 60 % au lieu de 24 %). Sessions en parallèle :
+  reprendre `data_version` juste avant de fusionner.
 - Dissolution des ennemis : DA « NON » deux fois (grain blanc saturé ; croûte grise et taches blanches en mêlée : un bruit doux élargit le liseré).
   Marche : fil fin, émission ≤ 1, teinte du corps, bande calcinée ; juger une mêlée de 8 ; « haut » = os du squelette.
-
-## Écran de crédits (mission à la demande, 2026-12-02)
-- Licences : une mention ne suffit pas. OFL = texte complet LIVRÉ dans l'export ; CC BY = lien de licence + « modifié » ;
+- Écran de crédits — licences : une mention ne suffit pas. OFL = texte complet LIVRÉ dans l'export ; CC BY = lien de licence + « modifié » ;
   l'année se lit dans le fichier de licence, pas dans une note du dépôt (Inter était « 2016 » au lieu de 2020).
 - Lint des chaînes de `src/ui/` : même `"%s — %s"` compte (lettre + accent) ; concaténer, codes d'erreur sans espace.
 
@@ -137,13 +138,12 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Avec un bot, seuls les écarts entre héros (même bot) sont solides : ne régler ni les morts ni les PV des boss sur ses
   valeurs absolues. Ne pas mélanger dans un tableau deux versions de l'outil (champ absent ≠ 0).
 
-## Jour et nuit selon la carte (mission à la demande, 2026-12-02)
-- Un jour « correct » à l'œil était terne (relecture DA : NON, « gris, smog ») : ciel plus clair que la scène = scène
+## Signal de coop (mission à la demande, 2026-12-02)
+- Mission sans message (4e fois) : base touchée avant de lire ces leçons → règle (Attentes, Pièges de `bs-avance`).
+  Erreur de syntaxe = capture `-s` pendue : `timeout` + `SCRIPT ERROR`. Couleur seule ne dit pas QUI : étiquette « J3 ».
+- Jour et nuit : un jour « correct » à l'œil était terne (relecture DA : NON, « gris, smog ») : ciel plus clair que la scène = scène
   écrasée. Ce qui a marché : soleil bas et fort, ombres lavande, pierre gris lavande, ciel cobalt, comparé côte à côte.
 
 ## FPS en partie chargée (mission à la demande, 2026-12-02)
-- Une vraie partie mesurée trouve des bugs qu'aucun test ne voit (aimant du Grand Recycleur : 4 491 erreurs en boucle) :
-  lire les erreurs du journal d'une mesure longue, pas seulement le tableau. `Engine.time_scale` n'accélère pas une
-  simulation à ticks : pour aller vite à la vague N, sans écran `--fixed-fps 60` puis suspension et reprise.
-- Vérifier qu'un réglage par défaut atteint ce qu'il promet (« boss final compris ») par une passe réelle ; l'affichage
-  d'un outil se juge sur `get_texture().get_image()` (la capture xvfb retarde en rendu logiciel).
+- Une vraie partie mesurée trouve ce qu'aucun test ne voit (aimant du Grand Recycleur : 4 491 erreurs) : lire le journal,
+  pas seulement le tableau. Aller vite à la vague N : `--fixed-fps 60` sans écran + suspension (pas `time_scale`).
