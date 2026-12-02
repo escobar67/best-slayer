@@ -18,6 +18,7 @@ Charge d'abord le skill `bs-studio` (protocole commun, roster, portes G1-G8) et 
 - **Priorités** : P1 télégraphes ennemis/boss (jamais réduits, dessinés au-dessus), P2 coups reçus et danger au sol, P3 coups portés et effets d'objets, P4 ambiance. Budget de lisibilité : au-delà du seuil d'effets, P4 puis P3 sont réduits.
 - **Couleurs sémantiques** : rouge = corps à corps, vert acide = tirs, orange = feu/explosions, bleu électrique = foudre, violet = Faille, or = récompenses. Grandes surfaces du décor désaturées.
 - **Accessibilité** : respecter secousse 0-100 %, arrêt sur image on/off, mode photosensibilité (pas de flash plein écran, max 3 flashs/s).
+- **Vu de dos, ce qui part vers l'avant est caché** (leçon répétée les 2026-11-25 et 2026-12-02) : la caméra est derrière le héros, donc un effet lancé devant lui ou depuis une cible dans l'axe du coup est masqué par le héros ou la cible. Faire partir les gerbes sur les côtés et vers le haut, et le vérifier sur une capture depuis la caméra de jeu.
 - Toutes les durées, intensités et couleurs dans `assets/data/feedback.json`. Hasard cosmétique via `Rng.cosmetic()`.
 
 ## Préparation

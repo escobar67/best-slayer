@@ -403,6 +403,9 @@ msgstr "Recharge de l'Aller-retour rendue au retour marqué"
 msgid "cue.perfect_guard"
 msgstr "PARADE PARFAITE  ·  stock plein"
 
+msgid "cue.read_dodge"
+msgstr "ESQUIVE LUE  ·  dash prêt, coup suivant renforcé"
+
 msgid "cue.second_wind"
 msgstr "SECOND SOUFFLE  ·  frappe pour te soigner"
 

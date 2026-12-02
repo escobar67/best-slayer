@@ -4,6 +4,7 @@ extends RefCounted
 ##   combat_profile() -> {"armor": float (points), "resist": {type: 0..1}, "invulnerable": bool, "dead": bool, "team": String}
 ##   on_damage(final: int, packet) -> void      (perte de PV, recul, réactions)
 ##   incoming_multiplier(packet) -> float       (facultatif : bouclier, étourdissement…)
+##   on_hit_evaded(packet) -> void              (facultatif : coup ignoré par invulnérabilité, esquive lue)
 ## Les invulnérabilités sont vérifiées ICI, jamais par l'attaquant.
 
 const CombatMath := preload("res://src/gameplay/combat/combat_math.gd")
@@ -33,6 +34,9 @@ static func apply(packet: RefCounted, target: Object) -> int:
 	var profile: Dictionary = target.call("combat_profile")
 	var ally: bool = packet.team != "" and packet.team == str(profile.get("team", "")) and not packet.friendly_fire
 	if not CombatMath.can_be_hit(bool(profile.get("invulnerable", false)), bool(profile.get("dead", false)), ally):
+		# Coup évité par invulnérabilité (dash) : la cible peut y réagir (esquive au dernier moment du héros)
+		if not ally and not bool(profile.get("dead", false)) and target.has_method("on_hit_evaded"):
+			target.call("on_hit_evaded", packet)
 		return 0
 	var mult := 1.0
 	if target.has_method("incoming_multiplier"):
