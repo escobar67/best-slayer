@@ -23,7 +23,7 @@ Le code est prêt : il suffit de déposer le fichier et de remplir le nom d'év�
 
 | Fichier(s) | Événement / table | Usage (GDD Sons & musique) |
 |---|---|---|
-| `sfx/telegraph_faucheur_N.wav`, `telegraph_tireur_N.wav`, `telegraph_tank_N.wav`, `telegraph_boss_N.wav` | à déclarer, puis à appeler à la place de `telegraph` | R6, CA-06 : une préparation distincte par type (aujourd'hui les 4 partagent `telegraph_1.wav`, figé par `audio_coverage_test.gd`) |
+| `sfx/telegraph_boss_N.wav` | à déclarer, puis à appeler à la place de `telegraph` dans `boss_base.gd` | R6 : couche commune sous les préparations propres des boss (`bos_<id>_windup_*`) ; les ennemis ont les leurs depuis le 2026-12-02 (voir plus bas) |
 | `sfx/impact_feu_N.wav`, `impact_foudre_N.wav`, `impact_faille_N.wav` | `damage_types.feu / foudre / faille` | R6 : « couleur » sonore par type de dégâts à l'impact |
 | `sfx/offer_open_1.wav`, `card_hover_1.wav`, `rarity_flash_1.wav`, `rarity_flash_high_1.wav` | événements du même nom (réutilisent `card_pick_1.wav` / `level_up_1.wav`) | R8 : écran d'amélioration, éclat de rareté croissant |
 | `music/<thème>_0|1|2.ogg` (base, percussions, cuivres/chœurs ; même durée) | thèmes `arena`, `boss_<id>` | R9, F1 : musique adaptative par couches |
@@ -55,3 +55,17 @@ Montés par `tools/audio/build_select_sfx.py` à partir de prises réelles CC0 (
 ### Portail de Faille
 
 - Ouverture, fond sonore et fermeture par Qvantor, [Magic SFX: Spells, Sparkles, Teleports & Portals](https://qvantor.itch.io/magic-sfx-spells-sparkles-teleports-portals), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Le fond sonore a été ajusté pour le raccord en boucle.
+
+## Préparations propres à chaque ennemi (2026-12-02)
+
+Montées par `tools/audio/build_telegraph_sfx.py` à partir de **prises réelles uniquement** (aucune synthèse) de
+**BigSoundBank** de Joseph Sardin (bigsoundbank.com, lu depuis le miroir `github.com/mydevspace2/free-sfx-download`,
+dont `SOURCES.md` liste chaque original) : découpe, transposition, filtrage, retournement, superposition, réverbération
+de cour de pierre. Licence : **CC0 / domaine public** (aucune mention requise).
+
+| Fichier | Événement | Ennemi | Prises utilisées |
+|---|---|---|---|
+| `sfx/telegraph_faucheur_1..2.wav` | `telegraph_faucheur` | Faucheur : lame tirée du fourreau qui siffle, tintement d'acier aigu | épée sortie du fourreau (#0129), lame aiguisée sur la pierre (#0327), lame de couteau qui vibre (#2574) |
+| `sfx/telegraph_tireur_1..2.wav` | `telegraph_tireur` | Tireur : gorge qui se remplit, bulles, aspiration juste avant le tir | gargarisme (#1652), bulles d'eau (#0150), ventouse sur vitre retournée (#1262), bouteille qu'on ouvre retournée (#0012) |
+| `sfx/telegraph_tank_1..2.wav` | `telegraph_tank` | Tank : acier qui se tend, claquements de verrou, grondement | porte qui grince (#3205, #0306), culasse de pistolet (#1984), chien de pistolet armé (#1992), gargouillis d'estomac très transposé vers le grave (#1280) |
+

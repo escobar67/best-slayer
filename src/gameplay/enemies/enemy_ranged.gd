@@ -56,7 +56,7 @@ func _think(delta: float) -> Vector3:
 			_los_blocked_time = 0.0 if _has_los else _los_blocked_time + delta
 			if _fire_cooldown <= 0.0 and dist < preferred_max_distance + 4.0 and deciding and _has_los:
 				windup_time = prep_time(windup_base)
-				Audio.play("telegraph", global_position)
+				Audio.play_telegraph(enemy_id, global_position)
 				set_phase(Phase.WINDUP)
 				return Vector3.ZERO
 			if not _has_los:

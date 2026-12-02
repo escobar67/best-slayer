@@ -3,6 +3,7 @@
 extends GdUnitTestSuite
 
 const Voices := preload("res://src/core/audio_voice_model.gd")
+const AudioServiceScript := preload("res://src/core/audio_service.gd")
 
 
 func _cfg() -> Dictionary:
@@ -57,12 +58,51 @@ func test_distance_attenuation_follows_f2_with_p1_floor() -> void:
 	assert_float(Voices.attenuation_db(10.0, 1, 5.0, 40.0, -18.0)).is_greater(-18.0)
 
 
-## CA-06 (partiel) : la préparation des ennemis n'a pas encore de son propre à chaque type. Ce test fige la liste des
-## types qui partagent le son générique « telegraph » : il échouera (à mettre à jour) dès qu'un type aura le sien.
+## CA-06 : les ennemis ont chacun leur préparation (2026-12-02). Le « telegraph » générique ne reste que sous la
+## préparation propre de chaque boss (bos_<id>_windup_*), où il porte la baisse de la musique (R2).
 func test_shared_telegraph_users_are_known() -> void:
 	var shared: Array[String] = []
 	for path in ["res://src/gameplay/enemies/enemy.gd", "res://src/gameplay/enemies/enemy_ranged.gd",
 			"res://src/gameplay/enemies/tank.gd", "res://src/gameplay/bosses/boss_base.gd"]:
 		if FileAccess.get_file_as_string(path).contains("Audio.play(\"telegraph\""):
 			shared.append(path.get_file())
-	assert_array(shared).contains_exactly_in_any_order(["enemy.gd", "enemy_ranged.gd", "tank.gd", "boss_base.gd"])
+	assert_array(shared).contains_exactly_in_any_order(["boss_base.gd"])
+	for path in ["res://src/gameplay/enemies/enemy.gd", "res://src/gameplay/enemies/enemy_ranged.gd",
+			"res://src/gameplay/enemies/tank.gd"]:
+		assert_bool(FileAccess.get_file_as_string(path).contains("Audio.play_telegraph(enemy_id")) \
+			.override_failure_message("%s ne joue pas sa préparation propre" % path.get_file()).is_true()
+
+
+## CA-06 : chaque type d'ennemi qui prépare une attaque (tous sauf le Pétard, qui a son bip de mèche) a un événement de
+## préparation déclaré, dont les fichiers existent et ne sont partagés ni avec un autre type ni avec « telegraph ».
+func test_each_enemy_type_has_its_own_telegraph_files() -> void:
+	var cfg := _cfg()
+	var events: Dictionary = cfg["events"]
+	var table: Dictionary = cfg["enemy_telegraphs"]
+	var types: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/enemies.json"))["types"]
+	var file_owner := {}  # fichier -> type
+	for file: String in events["telegraph"]["files"]:
+		file_owner[file] = "telegraph"
+	for enemy_id: String in types:
+		if enemy_id == "petard":
+			continue
+		assert_bool(table.has(enemy_id)).override_failure_message("%s sans préparation propre" % enemy_id).is_true()
+		var ev := str(table.get(enemy_id, ""))
+		assert_bool(events.has(ev)).override_failure_message("%s → %s non déclaré" % [enemy_id, ev]).is_true()
+		var ev_cfg: Dictionary = events.get(ev, {})
+		assert_int(int(ev_cfg.get("priority", 3))).is_equal(1)
+		for file: String in ev_cfg.get("files", []):
+			assert_bool(FileAccess.file_exists("res://assets/audio/sfx/" + file)) \
+				.override_failure_message("fichier manquant : " + file).is_true()
+			assert_bool(file_owner.has(file)).override_failure_message("%s partagé avec %s" % [file, file_owner.get(file, "")]) \
+				.is_false()
+			file_owner[file] = enemy_id
+
+
+func test_telegraph_event_falls_back_to_the_generic_sound() -> void:
+	var cfg := {"events": {"telegraph": {}, "telegraph_tank": {}}, "enemy_telegraphs": {"tank": "telegraph_tank",
+			"tireur": "telegraph_inconnu"}}
+	assert_str(AudioServiceScript.telegraph_event(cfg, "tank")).is_equal("telegraph_tank")
+	assert_str(AudioServiceScript.telegraph_event(cfg, "tireur")).is_equal("telegraph")
+	assert_str(AudioServiceScript.telegraph_event(cfg, "petard")).is_equal("telegraph")
+	assert_str(AudioServiceScript.telegraph_event({}, "faucheur")).is_equal("telegraph")
