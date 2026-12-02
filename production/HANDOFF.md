@@ -24,7 +24,7 @@
   seul : glyphe 2D à l'écran plutôt qu'un marquage au sol (les cercles au sol sont réservés aux télégraphes ennemis),
   ivoire neutre (aucune couleur réservée), toujours droit. Reste : avis de Juan David en jeu sur carte graphique
   (taille 1,3 et opacité 0,7 à ajuster dans `hud.json` si trop ou pas assez visible). Suite complète après fusion de
-  `main` : 2 202 cas, 0 échec. Commits poussés sur la branche `claude/2026-12-02-curseur-visee`, PR #162.
+  `main` : 2 210 cas, 0 échec. Commits poussés sur la branche `claude/2026-12-02-curseur-visee`, PR #162.
 - 2026-12-02 (Claude, mission à la demande, PR #163, branche `claude/2026-12-02-alerte-sonore-ennemis`, commits poussés) :
   **chaque ennemi annonce son attaque avec son propre son** (GDD Sons & musique R6, CA-06). Faucheur : lame tirée du
   fourreau + tintement d'acier ; Tireur : gorge qui se remplit + aspiration ; Tank : acier qui grince + verrou qui
