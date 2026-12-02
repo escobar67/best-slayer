@@ -48,6 +48,10 @@ récompenses) ne change pas. Couleurs des héros : celles des concepts.
 
 Cinzel est réservée aux textes courts : elle est trop large pour un bouton de plus de trois mots.
 
+**Décision du 2026-12-02 (Juan David)** : Cinzel + Inter est la typographie de tout le jeu. Le style classique les
+utilise aussi (titres ramenés à 75 % comme ici, boutons en Inter) et les chiffres de dégâts au-dessus des ennemis
+passent en Inter gras à chiffres de même largeur. Pirata One et Oxanium ne sont plus affichées.
+
 ## 4. Composants
 
 - **Bouton** : pilule à liseré ivoire fin, étoile d'angle ; survol et focus : liseré et halo cyan. Appuyé : fond cyan sombre.

@@ -35,7 +35,29 @@ func test_hero_hit_moves_the_body_back_then_restores_it() -> void:
 	e.set_physics_process(false)   # IA figée : seul l'effet visuel bouge
 	var body := e.get("body") as Node3D
 	var sim_before := e.global_position
+	var seen: Array = []
+	var on_hit := func(packet: RefCounted, target: Object) -> void:
+		if target == e:
+			seen.append(packet)
+	Combat.events().damage_taken.connect(on_hit)
 	Combat.hit(e, 5.0, player.global_position, 0.0, {"source": player, "team": "hero"})
+	Combat.events().damage_taken.disconnect(on_hit)
+	# Diagnostic (CI du 2026-12-02 : recul absent sur la CI seulement) : dire quelle condition de `_hit_recoil` bloque
+	var sig: Signal = Combat.events().damage_taken
+	var why := "paquet reçu : %d, Feedback branché %s, écouteurs %d, Feedback dans l'arbre %s" % [seen.size(),
+		sig.is_connected(Feedback._on_damage_taken), sig.get_connections().size(), Feedback.is_inside_tree()]
+	for conn in sig.get_connections():
+		var cb: Callable = conn["callable"]
+		why += "\n  écouteur : %s.%s" % [cb.get_object(), cb.get_method()]
+	if not seen.is_empty():
+		var pk: RefCounted = seen[0]
+		why += ", dégâts finaux %s, équipe %s, doux %s, origine %s, cible %s, dans l'arbre %s, corps %s, réglage recul %s" % [
+			pk.get("final_damage"), pk.get("team"), pk.get("soft"), pk.get("origin"), e.global_position,
+			e.is_inside_tree(), e.get("body") != null,
+			not (((Feedback.cfg.get("hit_common", {}) as Dictionary).get("recoil", {})) as Dictionary).is_empty()]
+	assert_bool(e.has_meta(&"hit_recoil_tween")).override_failure_message("Pas de recul : " + why).is_true()
+	if not e.has_meta(&"hit_recoil_tween"):
+		return
 	# Avance du tween à la main : les images d'un test sans écran sont trop longues pour voir le pic
 	var tw: Tween = e.get_meta(&"hit_recoil_tween")
 	tw.pause()

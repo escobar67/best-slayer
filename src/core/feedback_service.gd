@@ -48,13 +48,14 @@ var _flash_gate: RefCounted
 ## Réglages d'accessibilité lus dans Settings.gameplay (clés facultatives : « photosensitive », « number_size »).
 var photosensitive := false
 var number_size := 1.0
+## Émetteur de Combat sur lequel Feedback est branché (voir `_bind_combat_events`).
+var _bound_events: RefCounted
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	cfg = GameData.get_domain("feedback")
-	Combat.events().damage_taken.connect(_on_damage_taken)
-	Combat.events().killed.connect(_on_killed)
+	_bind_combat_events()
 	_hitstop = HitstopModel.new(int(cfg.get("hitstop_budget_ms_per_s", 120)))
 	_roll = ShakeModel.new(float(cfg.get("shake_max_offset", 0.35)), float(cfg.get("shake_max_roll_deg", 2.0)),
 			float(cfg.get("shake_decay_per_s", 2.5)))
@@ -501,13 +502,13 @@ func number(target: Node3D, pos: Vector3, amount: float, type := "physique", cri
 	if register_effect(3, float(n.get("life_s", 0.6))) <= 0.0:
 		return
 	label = Label3D.new()
-	label.font = UiFonts.number()   # chiffres Oxanium de même largeur : le total fusionné ne « danse » pas
+	label.font = UiFonts.number()   # chiffres Inter de même largeur : le total fusionné ne « danse » pas
 	label.text = text
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.pixel_size = 0.012
 	label.font_size = _font_size(bool(r["crit"]))
-	label.outline_size = 10   # contour plus fin : un contour épais bouche les chiffres Oxanium
+	label.outline_size = 10   # contour plus fin : un contour épais bouche les chiffres
 	label.modulate = color
 	label.outline_modulate = Color(0.0, 0.0, 0.0)
 	label.render_priority = 20
@@ -616,7 +617,27 @@ func is_frozen() -> bool:
 	return _hitstop.is_frozen(Time.get_ticks_msec())
 
 
+## Branche Feedback sur l'émetteur d'événements courant de Combat. L'émetteur est une variable statique : s'il est
+## recréé (script de Combat déchargé puis rechargé, vu sur la CI du 2026-12-02), Feedback se rebranche à l'image suivante
+## au lieu de rester muet (plus de chiffres, d'étincelles ni de recul).
+func _bind_combat_events() -> void:
+	var ev: RefCounted = Combat.events()
+	if ev == _bound_events:
+		return
+	if _bound_events != null:
+		if _bound_events.damage_taken.is_connected(_on_damage_taken):
+			_bound_events.damage_taken.disconnect(_on_damage_taken)
+		if _bound_events.killed.is_connected(_on_killed):
+			_bound_events.killed.disconnect(_on_killed)
+	_bound_events = ev
+	if not ev.damage_taken.is_connected(_on_damage_taken):
+		ev.damage_taken.connect(_on_damage_taken)
+	if not ev.killed.is_connected(_on_killed):
+		ev.killed.connect(_on_killed)
+
+
 func _process(_delta: float) -> void:
+	_bind_combat_events()
 	var now := Time.get_ticks_msec()
 	if not _frozen.is_empty() and not _hitstop.is_frozen(now):
 		release_all()

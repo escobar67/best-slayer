@@ -169,7 +169,7 @@ func _bar(color: Color) -> ProgressBar:
 func _label(text: String, size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.text = text
-	# Gros libellés (vies, alertes) en chiffres Oxanium, stables en mouvement ; petits textes en police de lecture
+	# Gros libellés (vies, alertes) en chiffres Inter, stables en mouvement ; petits textes en police de lecture
 	if size >= 20:
 		l.add_theme_font_override("font", UiTheme.number_font())
 	l.add_theme_font_size_override("font_size", size)

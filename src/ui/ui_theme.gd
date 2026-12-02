@@ -3,21 +3,22 @@ extends Node
 ## Options > Jeu > « Style d'interface » (`Settings.gameplay["ui_style"]`) :
 ##   "celeste" (défaut depuis le 2026-11-23, choix de Juan David, guide `design/ux/style-interface.md`) : menus en
 ##     lignes fines, boutons-pilules et constellations, HUD de combat en éclats d'obsidienne fêlés de cyan ; cadres
-##     vectoriels `celeste_box.gd`, polices Cinzel (titres, boutons) et Inter (textes, chiffres) ;
+##     vectoriels `celeste_box.gd` ;
 ##   "classique" : l'ancien thème décrit ci-dessous, gardé pour comparer.
 ## Thème classique « Cour des Astres Morts » (référence : `design/art/PNG/`). Panneaux de verre sombre aux bords fissurés de cyan (`assets/ui/astral/*.png`, préparés par
-## `tools/ui/import_astral_ui.py`). Typographie « occulte futuriste » (2026-11-15), trois familles OFL au plus
-## (`assets/ui/fonts/`, licences et crédits dans `CREDITS.md`) :
-##   Pirata One : titres, grands titres, noms de boss, annonces (`title_font()`, `TitleLabel`, `HeaderLabel`) ;
-##   Oxanium    : boutons, onglets, libellés courts, compteurs (`tech_font()`, `TechLabel`) et chiffres stables
-##                (`number_font()`, `NumberLabel` : dégâts, ressources, chronomètre ; chiffres tabulaires d'origine) ;
-##   Inter      : descriptions, aides, statistiques détaillées (police par défaut, chiffres tabulaires activés).
+## `tools/ui/import_astral_ui.py`).
+## Typographie (décision de Juan David du 2026-12-02, la même dans les deux styles ; fichiers, licences et crédits dans
+## `assets/ui/fonts/CREDITS.md`) :
+##   Cinzel : titres, grands titres, noms de boss, annonces (`title_font()`, `TitleLabel`, `HeaderLabel`) et libellés
+##            courts (`tech_font()`, `TechLabel`, onglets) ;
+##   Inter  : boutons (`UiFonts.celeste_button()`), chiffres stables (`number_font()`, `NumberLabel` : ressources,
+##            chronomètre, compteurs ; chiffres tabulaires), descriptions, aides, statistiques (police par défaut).
 ##
 ## Variations de type disponibles pour les écrans :
 ##   label.theme_type_variation = &"TitleLabel"    # grand titre (bannières)
 ##   label.theme_type_variation = &"HeaderLabel"   # titre de section
-##   label.theme_type_variation = &"TechLabel"     # libellé court technique (Oxanium)
-##   label.theme_type_variation = &"NumberLabel"   # compteur, chronomètre, ressource (Oxanium gras)
+##   label.theme_type_variation = &"TechLabel"     # libellé court (Cinzel demi-gras)
+##   label.theme_type_variation = &"NumberLabel"   # compteur, chronomètre, ressource (Inter, chiffres de même largeur)
 ##   panel.theme_type_variation = &"PlatePanel"    # petite plaque (HUD, infobulles)
 
 const DIR := "res://assets/ui/astral/"
@@ -143,20 +144,20 @@ static func _build_classic() -> Theme:
 	t.default_font = body_font()
 	t.default_font_size = 18
 
-	# Textes (contours fins : un contour épais bouche les lettres de Pirata One et d'Oxanium)
+	# Textes (contours fins : un contour épais bouche les empattements fins de Cinzel)
 	t.set_color("font_color", "Label", TEXT)
 	t.set_color("font_outline_color", "Label", Color.BLACK)
 	t.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.6))
 	t.set_constant("shadow_offset_y", "Label", 2)
 	_variation(t, "TitleLabel", "Label")
 	t.set_font("font", "TitleLabel", title)
-	t.set_font_size("font_size", "TitleLabel", 84)
+	t.set_font_size("font_size", "TitleLabel", heading_size(84))
 	t.set_color("font_color", "TitleLabel", TEXT)
 	t.set_constant("outline_size", "TitleLabel", 4)
 	t.set_constant("shadow_offset_y", "TitleLabel", 3)
 	_variation(t, "HeaderLabel", "Label")
 	t.set_font("font", "HeaderLabel", title)
-	t.set_font_size("font_size", "HeaderLabel", 40)
+	t.set_font_size("font_size", "HeaderLabel", heading_size(40))
 	t.set_constant("outline_size", "HeaderLabel", 3)
 	_variation(t, "TechLabel", "Label")
 	t.set_font("font", "TechLabel", tech)
@@ -175,7 +176,7 @@ static func _build_classic() -> Theme:
 		off.modulate_color = Color(1, 1, 1, 0.45)
 		t.set_stylebox("disabled", type, off)
 		t.set_stylebox("focus", type, _plate("btn_hover", 46, 20, 30, 10))
-		t.set_font("font", type, tech)
+		t.set_font("font", type, UiFonts.celeste_button())   # Inter : Cinzel déborde des boutons longs
 		t.set_font_size("font_size", type, 21)
 		t.set_color("font_color", type, TEXT)
 		t.set_color("font_hover_color", type, Color.WHITE)
@@ -186,7 +187,7 @@ static func _build_classic() -> Theme:
 		t.set_color("font_outline_color", type, Color.BLACK)
 		t.set_constant("outline_size", type, 2)
 	for type in ["CheckBox", "CheckButton"]:
-		t.set_font("font", type, tech)
+		t.set_font("font", type, body_font())
 		t.set_color("font_color", type, TEXT)
 		t.set_color("font_hover_color", type, Color.WHITE)
 		t.set_color("font_pressed_color", type, TEXT)
@@ -260,7 +261,7 @@ static func _build_classic() -> Theme:
 
 
 ## Thème Céleste (2026-11-23) : pilules à liseré fin, panneaux sombres translucides à ornement de constellation,
-## éclats d'obsidienne pour les plaques du HUD ; Cinzel pour titres et boutons, Inter pour les textes.
+## éclats d'obsidienne pour les plaques du HUD ; Cinzel pour les titres, Inter pour les boutons, textes et chiffres.
 static func _build_celeste() -> Theme:
 	var t := Theme.new()
 	t.default_font = body_font()
@@ -554,10 +555,11 @@ static func menu_strip(state: String, pad_y := 16) -> StyleBox:
 	return b
 
 
-## Taille d'un grand titre posé par un écran : Cinzel est plus large que les polices du style classique, ses titres
-## sont donc ramenés à ~75 % pour tenir sur la même largeur.
+## Taille d'un grand titre posé par un écran : Cinzel est plus large que Pirata One, pour laquelle les tailles des
+## écrans ont été écrites ; ses titres sont donc ramenés à ~75 % pour tenir sur la même largeur, dans les deux styles
+## (même typographie depuis le 2026-12-02). Ex. `l.add_theme_font_size_override("font_size", UiTheme.heading_size(64))`.
 static func heading_size(px: int) -> int:
-	return int(round(px * 0.75)) if is_celeste() else px
+	return int(round(px * 0.75))
 
 
 static func faille_plate(seed := 1, pad_x := 18, pad_y := 8) -> StyleBox:
@@ -663,19 +665,19 @@ static func card_style(rarity := Color.WHITE, hover := false) -> StyleBox:
 	return sb
 
 
-## Police des titres (Pirata One) : grands titres, noms de boss, annonces. Ex. `l.add_theme_font_override("font",
-## UiTheme.title_font())`. À garder au-dessus de 22 px : en dessous, les lettres brisées se lisent mal.
+## Police des titres (Cinzel) : grands titres, noms de boss, annonces. Ex. `l.add_theme_font_override("font",
+## UiTheme.title_font())`. Textes courts seulement : ses minuscules sont des petites capitales, larges.
 static func title_font() -> Font:
-	return UiFonts.celeste_title() if is_celeste() else UiFonts.title()
+	return UiFonts.title()
 
 
-## Police technique (Oxanium demi-gras) : boutons, onglets, libellés courts.
+## Police des libellés courts (Cinzel demi-gras) : onglets, touches, intitulés ; pas pour un bouton long.
 ## Ex. `button.add_theme_font_override("font", UiTheme.tech_font())`.
 static func tech_font() -> Font:
-	return UiFonts.celeste_tech() if is_celeste() else UiFonts.tech()
+	return UiFonts.tech()
 
 
-## Police des chiffres (Oxanium gras, chiffres tous de même largeur) : dégâts, ressources, chronomètre, compteurs.
+## Police des chiffres (Inter, chiffres tous de même largeur) : dégâts, ressources, chronomètre, compteurs.
 ## Ex. `label.add_theme_font_override("font", UiTheme.number_font())` : le nombre ne « danse » pas quand il change.
 static func number_font() -> Font:
 	return UiFonts.celeste_number() if is_celeste() else UiFonts.number()

@@ -15,20 +15,58 @@
   **les vagues arrivent par des portes annoncées** (GDD Vagues & apparitions R9b, F6b ; idée retenue par Juan David le
   2026-12-02). Une porte par vague (deux dès la vague 4 et toujours à plusieurs), tirée dans le flux `spawns` parmi les
   portes de la carte (Cour : 8 à 24 m ; Radôme : 6 à 25 m, dont l'entrée sud), jamais celle de la vague précédente,
-  deux portes d'une vague à ≥ 30 m. Annoncée pendant la préparation ou la pause : arche rouge tournée vers le centre,
-  voile, chevrons au sol, lueur (`src/vfx/wave_gate_marker.gd`, `assets/shaders/fx_wave_gate.gdshader`) et double
-  flèche rouge hors écran placée « radar » au-dessus de la barre de vie (`src/ui/hud_gates.gd`). Les groupes sortent à
+  deux portes d'une vague à ≥ 30 m. Annoncée pendant la préparation ou la pause : arche de 5,2 × 7 m tournée vers le
+  centre, encadrement de pierre, arête et voile cramoisis `#C81E2E`, chevrons et lueur au sol
+  (`src/vfx/wave_gate_marker.gd`, `assets/shaders/fx_wave_gate.gdshader`) ; hors écran, pastille « arche + chevron »
+  au bord de l'écran, dans un coin bas quand la porte est derrière (`src/ui/hud_gates.gd`). Les groupes sortent à
   tour de rôle des portes (`src/gameplay/waves/wave_gates.gd`, `wave_manager.gd > _pick_gate_position`) ; héros sur la
   porte → l'autre porte, sinon l'anneau F6 ; les renforts de boss et le filet de sécurité gardent l'anneau. Portes
   sauvegardées avec la partie suspendue (`gates_prev`, `gates_next`) ; coop en réseau : envoyées aux invités dans les
   bits libres de l'état de pause (`EventBatch.STATUS_GATES_SHIFT`, `WaveManager.gate_status` / `mirror_gates`). Données
-  `arena_waves.json > gates`, `gate_points`, `arena_maps.json` (Radôme), `data_version` 89. Décisions prises seul (à
-  valider en jeu) : nombre de portes, séparation 30 m, rayon de sortie 3 m, rouge des apparitions, flèches HUD.
+  `arena_waves.json > gates`, `gate_points`, `arena_maps.json` (Radôme), `data_version` 90 (89 pris en même temps sur `main`). Décisions prises seul (à
+  valider en jeu) : nombre de portes, séparation 30 m, rayon de sortie 3 m, cramoisi (le `#E0331F` virait à l'orange de jour), repère HUD.
   Vérifié : suite GdUnit4 complète 2 189 cas, seul le test d'or échouait (écart voulu) → référence Linux régénérée à
   part, stable sur deux passages ; 16 nouveaux tests ; captures 1280×720 (Compatibilité, rendu logiciel) Cour et Radôme
-  dans `production/qa/evidence/portes-vagues-2026-12-02/` (passe1 = première version, trop pâle). Non vérifié : rendu
+  dans `production/qa/evidence/portes-vagues-2026-12-02/` (passe1 à passe4 = versions précédentes ; relecture DA indépendante : NON puis « oui avec réserves »). Non vérifié : rendu
   Forward+ sur carte graphique, coop en réseau en vrai (le relais des portes n'est testé que côté hôte), son d'annonce
-  (aucun son dédié).
+  (aucun son dédié), bandeaux « VAGUE n » et d'événement qui couvrent la porte 2 s (HUD partagé, non touché).
+  Commits poussés sur la branche `claude/2026-12-02-portes-vagues`, PR #165.
+- 2026-12-02 (Claude, mission « Passer l'interface en Cinzel et Inter » de la page de suivi) : **typographie unique
+  Cinzel + Inter** dans les deux styles d'interface. `src/core/ui_fonts.gd` : `title()` / `tech()` = Cinzel,
+  `number()` = Inter gras à chiffres tabulaires (chiffres de dégâts, objets ramassés) ; style classique : titres à 75 %
+  (`UiTheme.heading_size` dans les deux styles), boutons en Inter. Chiffres lisibles : le 1 de Cinzel se lisait « I »,
+  donc vague et niveau du HUD (`hud.gd`), touche « [1] » des cartes d'offre (`levelup_card.gd`), valeurs « avant → après »
+  de la forge (`forge_shop.gd`) et touches sous les icônes (`hud_ability_icon.gd`) passent en Inter. Pirata One et
+  Oxanium ne sont plus chargées (fichiers gardés, exclus de l'export dans `export_presets.cfg`). Docs : art bible, guide
+  `design/ux/style-interface.md` § 3, `assets/ui/fonts/CREDITS.md`. Tests `tests/unit/ui/ui_theme_fonts_test.gd`
+  (dont balayage de `src/` contre les anciennes polices, vu échouer sur une référence plantée). Captures
+  `production/qa/evidence/typo-*-{classique,celeste}-{avant,apres}-1920x1080.jpg` (`tools/qa/capture_typographie.gd
+  -- <étiquette> <style> [hud-seul]`, avec `--fixed-fps 30` pour les chiffres de dégâts). Suite complète après fusion de
+  `main` (dont la CI réparée, #158) : 2 182 / 2 182, code 0 (Godot 4.7.2 Linux, cloud).
+  Relecture indépendante faite, ses points corrigés. Poussé sur `claude/2026-12-02-typo-cinzel-inter`, PR #160, fusionnée dans `main`.
+  Reste : validation par Juan David sur son PC ; page web `tools/release/page_alpha/` encore en Pirata One / Oxanium.
+- 2026-12-02 (Claude) : **un seul script de test + CI réparée** (feuille de route M0). `tools/run_tests.sh` (Linux,
+  cloud, CI ; télécharge Godot s'il manque) et `tools/run_tests.bat` (Windows, double-clic) lancent la même suite sans
+  écran ; ils affichent le détail de chaque échec (rapport + lignes du moteur). `.github/workflows/tests.yml` utilise le
+  script : la CI va au bout en ~13 min (avant : faux écran à rendu logiciel, job tué à 50 min). `project.yaml >
+  commands.test` pointe sur le script. Bug trouvé grâce à la CI : **Feedback restait branché sur un ancien émetteur
+  d'événements de Combat** (variable statique recréée pendant la suite) et ne montrait plus chiffres, étincelles ni
+  recul ; il se rebranche maintenant tout seul (`feedback_service.gd > _bind_combat_events`, test
+  `feedback_events_rebind_test.gd` vu échouer avant). Cause exacte de la recréation non trouvée (rien dans les tests ni
+  gdUnit ne remplace le cache) : à creuser si un autre service statique se comporte pareil. PR #155 (effets de Brèche,
+  référence d'or Linux) fusionnée après résolution du conflit de HANDOFF et suite verte 2172/2172. PR #158.
+- 2026-12-02 (Claude, PR #161, branche `claude/2026-12-02-fins-boutons`, partie de #156) : **écrans de fin vérifiés par les vrais boutons** (priorité 5 de l'audit du 30). Outil `tools/qa/parcours_fins.gd` : trois parties lancées comme depuis le menu, fins validées par de vraies entrées envoyées à la fenêtre (clic souris sur « Rejouer », Échap, flèche droite puis Entrée sur « Hub ») ; 14 / 14 en headless, et avec fenêtre (xvfb) la souris est bien recapturée après « Rejouer ». Aucun bug de navigation trouvé. Seul défaut vu sur les captures : « Kills » en anglais sur l'écran de fin et au menu → « Éliminations », comme la légende du HUD (`assets/i18n/fr.po`, `main_menu.gd`, trois tests mis à jour, l'un vu échouer avec l'ancien mot). Captures `production/qa/evidence/fins-boutons-2026-12-02/planche.jpg`. Suite complète 2168 / 2168 (cloud, Godot 4.7.2). Note : le verrou de l'écran de fin se compte en temps réel, un outil en `--fixed-fps` doit attendre en millisecondes. Reste : la capture du hub après la fin n'a pas été prise (rendu logiciel trop lent), le passage au hub est vérifié sans fenêtre.
+- 2026-12-02 (Claude, mission à la demande, PR #164) : **test de la cape du Fantassin déterministe.** `tests/unit/player/fantassin_cape_test.gd`
+  échouait au hasard en suite complète (1,2 à 1,3 cm de cape dans le corps, jamais seul) : il avançait la simulation au
+  temps réel (`Time.get_ticks_usec`) pendant que le moteur avançait l'animation et les ressorts avec le delta de l'image.
+  Maintenant le test pilote tout à pas fixe 1/60 s : `AnimationPlayer` et `Skeleton3D` en mode de mise à jour manuel
+  (`advance(DT)`), cape via `cape_vivante.gd > advance(delta)` (nouveau, appelé par `_process`, comportement en jeu
+  inchangé), phase de rafale fixée à 0 (5,5 pour le cas de pénétration), pénétration mesurée à la dernière mise à jour du
+  pas. Vérifié : 6 passages du fichier (3 au calme, 3 sous charge processeur) aux mesures identiques à 9 décimales ;
+  aucune pénétration non plus à 30 et 20 images/s régulières, l'ancien échec venait des à-coups du temps réel. Fichier
+  2,2 s au lieu de 5 s. Rien de visible en jeu. Commits poussés sur la branche `claude/2026-12-02-cape-test-deterministe`,
+  PR #164. Prochaine étape : aucune pour ce test ; s'il échoue encore, c'est un vrai changement de la cape ou du moteur.
+- 2026-12-02 (Claude, PR #156, branche `claude/2026-12-02-texte-objets`, fusionnée dans `main` le 2026-12-02 après #155) : **le texte de prise d'objet ne masque plus le combat** (priorité 2 de l'audit du 30). Taille constante à l'écran quelle que soit la distance (`Label3D.fixed_size`), plus haut (2,6 m au-dessus des pieds), plus court (1,2 s) ; réglages dans `loot_items.json > pickup_fx > text_*`, données v89 ; `item_pickup_fx.gd`. Test `tests/unit/vfx/item_pickup_text_test.gd` (vu échouer avant). Captures avant/après en vraie partie au Radôme avec Demain-9 (`tools/qa/capture_texte_objet.gd`, `production/qa/evidence/texte-objet-2026-12-02/planche-*.jpg`) ; une première passe à 0,0008 était illisible, retenue : 0,0025. Relecture indépendante : « OK avec réserve » — le texte peut croiser la bannière « VAGUE N » si un objet est pris à cet instant ; le cas caméra collée n'est pas capturé (la taille fixe est vérifiée par le test). Suite complète 2168 / 2168 (cloud, Godot 4.7.2). Reste : avis de Juan David en jeu sur la taille ; décaler le texte pendant la bannière si ça gêne. Fusion (mission « Fusionner #155, #156 ») : suite complète rejouée dans le cloud sur chaque PR mise à jour avec `main`, #155 2172/2172 et #156 2174/2174, code 0 (#159 fusionnée ensuite ne touche que les hooks et la doc).
 - 2026-12-02 (Claude) : **garde-fou Git, plus de push direct sur `main`** (feuille de route M0). `.claude/hooks/validate-push.sh` bloque désormais (exit 2) `git push origin main`, `HEAD:main`, `refs/heads/main` et un
   push sans branche nommée depuis `main` ; pousser une autre branche depuis `main` reste permis, `release/*` garde
   l'avertissement. `AGENTS.md` §6 aligné (la ligne « la VM de Claude n'a pas accès GitHub » contredisait `bs-livraison`),
