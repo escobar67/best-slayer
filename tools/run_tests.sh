@@ -51,6 +51,8 @@ timeout "${BS_TEST_TIMEOUT:-2400}" "$G" --headless --path . -s -d --remote-debug
 CODE=${PIPESTATUS[0]}
 
 grep -nE " FAILED| ERROR|SCRIPT ERROR|Parse Error" "$LOG" | cut -c1-220 | head -40
+# Détail de chaque test en échec (rapport, erreur et suite précédente) : lisible dans le journal de la CI sans l'artefact
+awk '/^Run Test Suite:/ {prev=cur; cur=$0} / FAILED/ && !/^Statistics/ {print "---- " $0; print "     (suite précédente : " prev ")"; n=18; next} n>0 {print "     " $0; n--}' "$LOG" | cut -c1-240 | head -200
 grep -E "^Overall Summary|^Total execution" "$LOG" | tail -2
 if ! grep -q "^Overall Summary" "$LOG"; then
 	echo "La suite ne s'est pas terminée (code ${CODE}) : voir ${LOG}" >&2
