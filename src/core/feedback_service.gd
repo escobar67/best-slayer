@@ -96,7 +96,8 @@ func _hit_react(packet: RefCounted, target: Node3D) -> void:
 	var body := target.get("body") as Node3D
 	if body == null:
 		return
-	var heavy := bool(packet.is_crit) or str(packet.tag) in ((cfg.get("impact", {}) as Dictionary).get("heavy_tags", []) as Array)
+	var heavy := bool(packet.is_crit) or bool(packet.empowered) \
+		or str(packet.tag) in ((cfg.get("impact", {}) as Dictionary).get("heavy_tags", []) as Array)
 	var amp := float(c.get("area" if bool(packet.area) else ("heavy" if heavy else "light"), 0.15))
 	var local := body.global_basis.inverse() * SparkModel.direction(packet.origin, target.global_position)
 	var lean := Vector2(local.z, -local.x).normalized() * amp if Vector2(local.z, local.x).length() > 0.01 else Vector2(amp, 0.0)
@@ -126,7 +127,8 @@ func _hit_recoil(packet: RefCounted, target: Node3D) -> void:
 	var body := target.get("body") as Node3D
 	if body == null:
 		return
-	var heavy := bool(packet.is_crit) or str(packet.tag) in ((cfg.get("impact", {}) as Dictionary).get("heavy_tags", []) as Array)
+	var heavy := bool(packet.is_crit) or bool(packet.empowered) \
+		or str(packet.tag) in ((cfg.get("impact", {}) as Dictionary).get("heavy_tags", []) as Array)
 	var world := HitRecoilModel.offset(c, packet.origin, target.global_position, heavy, bool(packet.area),
 			bool(target.get("is_elite")))
 	if world == Vector3.ZERO:
@@ -175,7 +177,7 @@ func _impact(packet: RefCounted, target: Node3D) -> void:
 		return
 	if bool(packet.soft) or str(packet.team) != "hero" or int(packet.final_damage) <= 0:
 		return
-	var heavy := bool(packet.is_crit) or str(packet.tag) in (c.get("heavy_tags", []) as Array)
+	var heavy := bool(packet.is_crit) or bool(packet.empowered) or str(packet.tag) in (c.get("heavy_tags", []) as Array)
 	var strength := HitImpact.AREA if bool(packet.area) else (HitImpact.HEAVY if heavy else HitImpact.LIGHT)
 	var scale := register_effect(ReadabilityModel.P3, float((c.get("light", {}) as Dictionary).get("life_s", 0.14)))
 	if scale <= 0.0:

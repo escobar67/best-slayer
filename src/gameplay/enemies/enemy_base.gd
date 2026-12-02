@@ -18,10 +18,15 @@ const RimFlash := preload("res://src/vfx/rim_flash.gd")
 const TargetSelector := preload("res://src/gameplay/enemies/target_selector.gd")
 const EliteRules := preload("res://src/gameplay/enemies/elite_rules.gd")
 const Separation := preload("res://src/gameplay/enemies/separation.gd")
+const EnemyRulesScript := preload("res://src/gameplay/enemies/enemy_rules.gd")
+const WallSlamFx := preload("res://src/vfx/wall_slam_fx.gd")
 const Phase := EnemyPhases.Phase
 
 signal ai_phase_changed(phase: int, tick: int)
 signal interrupted(enemy: Node3D)
+## Projeté contre le décor et étourdi (`enemies.json > ai > wall_slam`) : `at` = point de contact, `source` = le héros
+## dont le coup a projeté l'ennemi. Émis par le serveur seulement.
+signal wall_slammed(enemy: Node3D, at: Vector3, source: Node3D)
 
 static var profile_ai := false
 static var profile_usec := 0
@@ -63,6 +68,11 @@ var _sep_cell := 2.4
 var _out_y := -5.0
 var _out_delay := 1.0
 var _below_arena_time := 0.0
+## Projection contre le décor : réglages (`ai.wall_slam`), vrai tant que le recul d'un coup de héros assez fort peut
+## encore étourdir l'ennemi s'il heurte un mur ou un obstacle, et repère d'étourdissement affiché au-dessus de lui.
+var _slam_cfg := {}
+var _slam_armed := false
+var _stun_mark: Node3D
 
 signal died(enemy: Node3D)
 
@@ -138,6 +148,9 @@ func _ready() -> void:
 	_sep_cell = float(ai_cfg.get("separation_cell", 2.4))
 	_out_y = float(ai_cfg.get("out_of_arena_y", -5.0))
 	_out_delay = float(ai_cfg.get("out_of_arena_delay", 1.0))
+	_slam_cfg = ai_cfg.get("wall_slam", {})
+	# Repère « sonné » : suit la phase, qu'elle soit décidée ici (serveur) ou reçue de l'hôte (invité, replica_world)
+	ai_phase_changed.connect(_update_stun_mark)
 	_selector.configure(ai_cfg.get("targeting", {}))
 	_configure_targeting_profile()
 	if match_context == null:
@@ -300,8 +313,11 @@ func _physics_process(delta: float) -> void:
 	if profile_ai:
 		profile_usec += Time.get_ticks_usec() - t0
 	var before := global_position
+	var push := _knockback
 	move_and_slide()
 	prev_pos = before
+	if _slam_armed:
+		_check_wall_slam(push)
 	ticks_alive += 1
 	_check_out_of_arena(delta)
 
@@ -534,6 +550,8 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 	dir.y = 0.0
 	var effective: float = packet.knockback * (1.0 - knockback_resist)
 	_knockback = dir.normalized() * effective
+	_slam_armed = can_wall_stun() and dir.length_squared() > 0.0001 and EnemyRulesScript.wall_slam_arms(_slam_cfg,
+			effective, is_instance_valid(src) and src.is_in_group("player"))
 	_flash()
 	if health <= 0.0:
 		_die(true)
@@ -760,6 +778,78 @@ func set_phase(p: int) -> bool:
 	_on_phase_entered(p)
 	ai_phase_changed.emit(p, phase_start_tick)
 	return true
+
+
+## Projection contre le décor (idée retenue du 2026-12-02, `enemies.json > ai > wall_slam`) : après le déplacement,
+## si le recul `push` d'un coup de héros armé rentre dans un mur ou un obstacle du décor (StaticBody3D) à au moins
+## `min_impact_speed` m/s, l'ennemi est étourdi `stun_s` s (Élite : `elite_stun_s`), son recul s'arrête et le choc est
+## annoncé (son, poussière, secousse proche, `wall_slammed`). Pas de dégât bonus (GDD Combat, cas limites). Le recul
+## retombé sous ce seuil désarme l'ennemi : seul le coup qui le projette compte.
+func _check_wall_slam(push: Vector3) -> void:
+	var min_speed := float(_slam_cfg.get("min_impact_speed", 3.0))
+	if is_dead or not can_wall_stun():
+		_slam_armed = false
+		return
+	if is_on_wall():
+		var max_ny := float(_slam_cfg.get("max_normal_y", 0.5))
+		for i in get_slide_collision_count():
+			var col := get_slide_collision(i)
+			if not (col.get_collider() is StaticBody3D):
+				continue
+			var speed := EnemyRulesScript.wall_impact_speed(push, col.get_normal(), max_ny)
+			var duration := EnemyRulesScript.wall_slam_stun(_slam_cfg, speed, is_elite)
+			if duration <= 0.0:
+				continue
+			_slam_armed = false
+			_knockback = Vector3.ZERO
+			stun(duration)
+			_on_wall_slam(col.get_position(), col.get_normal(), speed)
+			return
+	if Vector2(_knockback.x, _knockback.z).length() < min_speed:
+		_slam_armed = false
+
+
+## Vrai si une projection contre le décor peut étourdir cet ennemi maintenant (le Pétard mèche allumée : non, son
+## explosion reste le contre prévu par le GDD).
+func can_wall_stun() -> bool:
+	return _uses_skeleton()
+
+
+## Choc de la projection (serveur) : son, poussière au point de contact, secousse si le héros local est proche.
+func _on_wall_slam(at: Vector3, normal: Vector3, speed: float) -> void:
+	var present: Dictionary = _wall_slam_present()
+	Audio.play("wall_slam", at)
+	WallSlamFx.impact(get_parent(), at, normal, speed, present, _obstacle_top(at, normal))
+	Feedback.shake_near("wall_slam", at)
+	Feedback.hitstop(int(present.get("hitstop_ms", 60)), [body])   # le corps se fige un instant au choc
+	wall_slammed.emit(self, at, last_pusher)
+
+
+## Hauteur du sommet de l'obstacle touché en `at` (normale `n`), ou NAN s'il est plus haut que 3 m (grand mur).
+func _obstacle_top(at: Vector3, n: Vector3) -> float:
+	var flat := Vector3(n.x, 0.0, n.z).normalized()
+	var probe := Vector3(at.x - flat.x * 0.1, global_position.y + 3.0, at.z - flat.z * 0.1)
+	var ray := PhysicsRayQueryParameters3D.create(probe, Vector3(probe.x, global_position.y - 0.2, probe.z), 1)
+	ray.hit_from_inside = true
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty() or (hit["position"] as Vector3).y >= probe.y - 0.01:
+		return NAN
+	return (hit["position"] as Vector3).y
+
+
+## Réglages de présentation de la projection (feedback.json > wall_slam).
+func _wall_slam_present() -> Dictionary:
+	return GameData.get_domain("feedback").get("wall_slam", {})
+
+
+func _update_stun_mark(p: int, _tick: int) -> void:
+	if p == Phase.STUNNED and not is_dead:
+		if _stun_mark == null or not is_instance_valid(_stun_mark):
+			var present := _wall_slam_present()
+			_stun_mark = WallSlamFx.stun_mark(self, health_bar.position.y - float(present.get("mark_below_bar_m", 0.5)), present)
+	elif _stun_mark != null and is_instance_valid(_stun_mark):
+		_stun_mark.queue_free()
+		_stun_mark = null
 
 
 func stun(duration: float) -> void:

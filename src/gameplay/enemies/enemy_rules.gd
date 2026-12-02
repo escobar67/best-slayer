@@ -35,3 +35,31 @@ static func blast_credit(killer: Object, killed_during_fuse: bool, pusher: Objec
 	if is_instance_valid(pusher) and now - pushed_at <= window:
 		return pusher
 	return null
+
+
+## Projection contre le décor (idée retenue du 2026-12-02, `enemies.json > ai > wall_slam`) : vrai si un coup dont le
+## recul après résistance vaut `effective_knockback` (m/s) « arme » l'ennemi, c'est-à-dire peut l'étourdir s'il heurte
+## un mur ou un obstacle avant que son recul ne retombe. Seul un coup de héros arme (`from_hero`).
+static func wall_slam_arms(cfg: Dictionary, effective_knockback: float, from_hero: bool) -> bool:
+	return bool(cfg.get("enabled", true)) and from_hero \
+			and effective_knockback >= float(cfg.get("min_knockback", 9.5))
+
+
+## Vitesse (m/s) avec laquelle le recul `knockback` rentre dans une surface de normale `normal`, projetées au sol ;
+## 0 si la surface est un sol ou une pente (|n.y| > `max_normal_y`) ou si le recul n'entre pas dedans.
+## Exemple : recul (−8, 0, 0) contre un mur de normale (1, 0, 0) → 8.
+static func wall_impact_speed(knockback: Vector3, normal: Vector3, max_normal_y: float) -> float:
+	if absf(normal.y) > max_normal_y:
+		return 0.0
+	var n := Vector3(normal.x, 0.0, normal.z)
+	if n.length_squared() < 0.0001:
+		return 0.0
+	return maxf(-Vector3(knockback.x, 0.0, knockback.z).dot(n.normalized()), 0.0)
+
+
+## Durée d'étourdissement (s) d'un ennemi armé qui heurte le décor à `impact_speed` m/s : `stun_s` (Élite :
+## `elite_stun_s`) si l'impact atteint `min_impact_speed`, sinon 0.
+static func wall_slam_stun(cfg: Dictionary, impact_speed: float, is_elite: bool) -> float:
+	if impact_speed < float(cfg.get("min_impact_speed", 3.0)):
+		return 0.0
+	return float(cfg.get("elite_stun_s" if is_elite else "stun_s", 0.5 if is_elite else 1.0))
