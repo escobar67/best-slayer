@@ -2,7 +2,8 @@ extends Node3D
 ## Directeur de partie (GDD Vagues & apparitions + Gestion de partie, version tranche verticale).
 ## Préparation → vagues (budget de points tiré au hasard à graine, vagues spéciales, Élites à affixe)
 ## → boss final → victoire. Réapparitions solo, défaite quand il n'y a plus de vie.
-## Chaque apparition est annoncée par un cercle au sol. Réglages : assets/data/arena_waves.json.
+## Chaque apparition est annoncée par un cercle au sol ; chaque vague arrive par une ou deux portes annoncées pendant la
+## pause qui la précède (R9b, `wave_gates.gd`). Réglages : assets/data/arena_waves.json.
 
 const LoadPolicy := preload("res://src/core/load_policy.gd")
 const Rng := preload("res://src/core/rng.gd")
@@ -13,6 +14,8 @@ const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
 const WaveSchedule := preload("res://src/gameplay/waves/wave_schedule.gd")
 const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
+const WaveGates := preload("res://src/gameplay/waves/wave_gates.gd")
+const WaveGateMarker := preload("res://src/vfx/wave_gate_marker.gd")
 const MapCatalog := preload("res://src/core/map_catalog.gd")
 const BossRules := preload("res://src/gameplay/bosses/boss_rules.gd")
 const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
@@ -31,6 +34,8 @@ signal kills_changed(kills: int)
 signal enemy_killed(enemy: Node3D)
 signal boss_spawned(boss: Node3D)
 signal spawn_announced(entry: Dictionary, pos: Vector3)
+## Portes de la vague qui vient (R9b), annoncées pendant la pause qui la précède : centres au sol.
+signal gates_announced(points: Array)
 signal enemy_spawned(enemy: Node3D)
 signal hero_respawning(seconds: float, lives_left: int)
 signal lives_changed(lives_left: int)
@@ -94,6 +99,13 @@ var _group_timer := 0.0
 var _spawn_markers: Array[MeshInstance3D] = []
 var _announced: Array[Dictionary] = []
 var _anchor_cursor := 0
+## Portes (R9b, `WaveGates`) : indices dans `gate_points` des portes annoncées pour la vague qui vient, de la vague en
+## cours et de la vague précédente (jamais reprises si possible) ; porte du prochain groupe (à tour de rôle).
+var _next_gate_ids: Array[int] = []
+var _gate_ids: Array[int] = []
+var _prev_gate_ids: Array[int] = []
+var _gate_cursor := 0
+var _gate_markers: Array[Node3D] = []
 ## Ennemis sortis de l'arène (id d'instance → secondes passées dehors), voir `_recover_escaped`.
 var _escaped_time := {}
 var _normal_streak := 0
@@ -475,6 +487,7 @@ func _physics_process(delta: float) -> void:
 	_recover_escaped(delta)
 	match phase:
 		Phase.PREP:
+			_prepare_gates()
 			if _phase_time >= float(cfg.get("prep_time", 5.0)):
 				_start_next_wave()
 		Phase.WAVE:
@@ -487,7 +500,11 @@ func _physics_process(delta: float) -> void:
 				_end_wave()
 			else:
 				_process_spawning(delta)
+				if _queue.is_empty() and not _gate_markers.is_empty():
+					_close_gates()   # tout est sorti : les portes se referment
 		Phase.BREAK:
+			if not _boss_after_break():
+				_prepare_gates()
 			if _coop_break() and _phase_time > _solo_break_time():
 				server.note_break_bonus_tick()   # au-delà de la pause du solo : hors de l'horloge de rythme
 			if _phase_time >= _break_time() and not break_held():
@@ -516,6 +533,7 @@ func _start_next_wave() -> void:
 	_wave_heroes = _hero_count()
 	_queue = compose_wave(current_wave, current_special, _wave_heroes)
 	_group_timer = 0.0
+	_open_gates()
 	_enter(Phase.WAVE)
 	Audio.play("wave_start")
 	if current_wave == 1:
@@ -662,7 +680,7 @@ func _process_spawning(delta: float) -> void:
 	var first: Dictionary = _queue[0]
 	var size := 1 if bool(first["elite"]) else spawns.int_range(1, int(cfg.get("group_size_max", 4)))
 	size = mini(size, room)
-	var center := _pick_spawn_position()
+	var center := _pick_gate_position() if not _gate_ids.is_empty() else _pick_spawn_position()
 	var placed := 0
 	while placed < size and not _queue.is_empty():
 		var entry: Dictionary = _queue[0]
@@ -732,6 +750,9 @@ func _cancel_spawns() -> void:
 		marker.hide()
 		marker.queue_free()
 	_spawn_markers.clear()
+	_close_gates()
+	_gate_ids.clear()
+	_next_gate_ids.clear()
 
 
 func _marker_color(type_id: String) -> Color:
@@ -796,6 +817,75 @@ func _pick_spawn_position(prefer_front := false) -> Vector3:
 		anchor = (heroes[SpawnPlacer.anchor_index(_anchor_cursor, heroes.size())] as Node3D).global_position
 		_anchor_cursor += 1
 	return SpawnPlacer.pick(anchor, hero_positions, hazards, cfg, spawns, _spawn_floor_free)
+
+
+# --- Portes des vagues (R9b) -------------------------------------------------------------
+
+## Pendant la préparation ou la pause qui précède une vague : tire ses portes (flux `spawns`, une fois) et les annonce.
+## Sans porte pour cette carte (`gates.enabled` faux ou `gate_points` vide), rien : l'anneau F6 reste la règle.
+func _prepare_gates() -> void:
+	if not _next_gate_ids.is_empty() or not WaveGates.enabled(cfg) or not _any_hero_alive():
+		return
+	var pts := WaveGates.points(cfg)
+	var n := WaveGates.count(current_wave + 1, _hero_count(), cfg)
+	_next_gate_ids = WaveGates.pick(pts, n, _prev_gate_ids, cfg, Rng.stream("spawns"), _spawn_floor_free)
+	var centers: Array = []
+	for i in _next_gate_ids:
+		centers.append(pts[i])
+		var marker := WaveGateMarker.new()
+		add_child(marker)
+		marker.setup(pts[i], Vector3.ZERO, _gate_color(), WaveGates.settings(cfg).get("look", {}))
+		marker.announce()
+		_gate_markers.append(marker)
+	gates_announced.emit(centers)
+
+
+## Début de la vague : les portes annoncées deviennent celles de la vague (tirées maintenant si la pause a été sautée,
+## ex. reprise d'une partie suspendue) et restent ouvertes tant que la file n'est pas vide.
+func _open_gates() -> void:
+	if _next_gate_ids.is_empty():
+		_prepare_gates()
+	_gate_ids = _next_gate_ids.duplicate()
+	_next_gate_ids.clear()
+	_prev_gate_ids = _gate_ids.duplicate()
+	_gate_cursor = 0
+	for marker in _gate_markers:
+		if is_instance_valid(marker):
+			marker.call("set_color", _gate_color())
+			marker.call("open")
+
+
+## Ferme les portes affichées (fondu) ; les portes de la vague restent la règle d'apparition jusqu'à sa fin.
+func _close_gates() -> void:
+	for marker in _gate_markers:
+		if is_instance_valid(marker):
+			marker.call("close")
+	_gate_markers.clear()
+
+
+## Couleur des portes : `gates.color` (rouge des apparitions), violet de la Faille pendant une vague de Faille.
+func _gate_color() -> Color:
+	if _rift_wave and rift:
+		return rift.call("color")
+	return Color(str(WaveGates.settings(cfg).get("color", "#e0331f")))
+
+
+## F6b — centre d'un groupe : à la porte suivante (à tour de rôle), sinon à l'autre porte si un héros campe sur la
+## première, sinon l'anneau habituel autour d'un héros (F6).
+func _pick_gate_position() -> Vector3:
+	var pts := WaveGates.points(cfg)
+	var spawns := Rng.stream("spawns")
+	var n := _gate_ids.size()
+	var heroes := _hero_positions()
+	var hazards := _hazard_positions()
+	for k in n:
+		var gate := pts[_gate_ids[(_gate_cursor + k) % n]]
+		var pos := WaveGates.spawn_at(gate, heroes, hazards, cfg, spawns, _spawn_floor_free)
+		if pos != Vector3.INF:
+			_gate_cursor += 1
+			return pos
+	_gate_cursor += 1
+	return _pick_spawn_position()
 
 
 func _hero_positions() -> Array:
@@ -1080,7 +1170,7 @@ func suspend() -> bool:
 		"rng": Rng.snapshot(), "wave": current_wave, "elapsed": elapsed, "kills": kills,
 		"lives": lives_left, "mid_index": _mid_index, "used_mid": _used_mid_bosses,
 		"final_started": _final_started, "normal_streak": _normal_streak, "last_special": _last_special,
-		"next_wave_after_boss": _next_wave_after_boss, "anchor_cursor": _anchor_cursor,
+		"next_wave_after_boss": _next_wave_after_boss, "anchor_cursor": _anchor_cursor, "gates_prev": _prev_gate_ids,
 		"rerolls_used": server.rerolls_used, "damage_dealt": server.damage_dealt,
 		"forge": server.forge_state(), "mutators": server.mutators.snapshot(),
 		"player": _player.call("save_state"),
@@ -1111,6 +1201,7 @@ func _restore(data: Dictionary) -> void:
 	_last_special = bool(data.get("last_special", false))
 	_next_wave_after_boss = bool(data.get("next_wave_after_boss", false))
 	_anchor_cursor = int(data.get("anchor_cursor", 0))
+	_prev_gate_ids.assign((data.get("gates_prev", []) as Array).map(func(i: Variant) -> int: return int(i)))
 	if events:
 		events.call("restore", data.get("events", {}))   # pactes reposés avant les PV sauvegardés
 	if rift:

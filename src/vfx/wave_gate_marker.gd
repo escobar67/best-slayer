@@ -1,0 +1,208 @@
+extends Node3D
+## Porte de vague à l'écran (GDD Vagues & apparitions R9b, 2026-12-02) : arche lumineuse dressée au bord de l'arène,
+## tournée vers le centre, voile qui la remplit et chevrons au sol qui défilent vers l'intérieur (« ils sortent d'ici,
+## ils viennent vers toi »). Doublon de forme du code couleur : une porte et des flèches, jamais une colonne (les
+## balises d'événement) ni un disque (les télégraphes).
+##
+## Trois temps, pilotés par WaveManager : `announce()` pendant la pause qui précède la vague (vif, pulsé), `open()`
+## pendant la vague tant que la file d'apparition n'est pas vide (plus discret), `close()` (fondu puis libération).
+## Présentation seulement : aucun hasard, aucun état de partie ; le nœud est dans le groupe `wave_gate` (flèches du
+## HUD, `hud_gates.gd`). Réglages : `arena_waves.json > gates > look`.
+
+const GATE_SHADER := preload("res://assets/shaders/fx_wave_gate.gdshader")
+
+## Réglages d'aspect (`gates.look`) : width, height, frame, chevrons, chevron_size, chevron_gap, energy_announce,
+## energy_open, fade, light_energy, light_range.
+var look := {}
+var color := Color(0.88, 0.2, 0.12)
+## Vrai pendant l'annonce (avant la vague) : les flèches du HUD ne montrent que ces portes-là et la vague en cours.
+var announcing := false
+
+var _frame_mat: ShaderMaterial
+var _veil_mat: ShaderMaterial
+var _chevrons: Array[MeshInstance3D] = []
+var _light: OmniLight3D
+var _energy := 0.0
+var _target := 0.0
+var _time := 0.0
+var _closing := false
+
+
+## Construit la porte au point `pos` (au sol), tournée vers `face_to` (le centre de l'arène).
+func setup(pos: Vector3, face_to: Vector3, gate_color: Color, look_cfg: Dictionary) -> void:
+	look = look_cfg
+	color = gate_color
+	position = Vector3(pos.x, 0.0, pos.z)
+	var inward := Vector3(face_to.x - pos.x, 0.0, face_to.z - pos.z)
+	if inward.length() > 0.01:
+		# -Z local vers le centre : les chevrons avancent sur -Z, l'arche est dans le plan XY
+		rotation.y = atan2(-inward.x, -inward.z)
+	add_to_group(&"wave_gate")
+	_build()
+
+
+func _build() -> void:
+	var width := float(look.get("width", 3.6))
+	var height := float(look.get("height", 4.6))
+	var frame := float(look.get("frame", 0.24))
+	_frame_mat = _gate_material(false, height)
+	_veil_mat = _gate_material(true, height)
+	var arch := MeshInstance3D.new()
+	arch.name = "Arch"
+	arch.mesh = _arch_mesh(width, height, frame)
+	arch.material_override = _frame_mat
+	arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(arch)
+	var veil := MeshInstance3D.new()
+	veil.name = "Veil"
+	veil.mesh = _veil_mesh(width - frame, height - frame)
+	veil.material_override = _veil_mat
+	veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(veil)
+	# lueur rouge au pied de la porte : elle éclaire le sol et les murs proches et accroche l'œil de loin
+	_light = OmniLight3D.new()
+	_light.name = "Glow"
+	_light.light_color = color
+	_light.omni_range = float(look.get("light_range", 7.0))
+	_light.shadow_enabled = false
+	_light.position = Vector3(0.0, 1.2, -0.8)
+	add_child(_light)
+	var size := float(look.get("chevron_size", 1.3))
+	var gap := float(look.get("chevron_gap", 1.5))
+	for i in int(look.get("chevrons", 3)):
+		var chev := MeshInstance3D.new()
+		chev.name = "Chevron%d" % i
+		chev.mesh = _chevron_mesh(size, size * 0.26)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.albedo_color = Color(color, 0.0)
+		chev.material_override = mat
+		chev.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		chev.position = Vector3(0.0, 0.04, -(1.2 + i * gap))
+		add_child(chev)
+		_chevrons.append(chev)
+	_apply()
+
+
+## Pendant la pause qui précède la vague : la porte s'allume, vive et pulsée.
+func announce() -> void:
+	announcing = true
+	_closing = false
+	_target = float(look.get("energy_announce", 1.0))
+
+
+## Pendant la vague : la porte reste ouverte, plus discrète, tant que des ennemis doivent en sortir.
+func open() -> void:
+	announcing = false
+	_closing = false
+	_target = float(look.get("energy_open", 0.55))
+
+
+## Fermeture : fondu puis libération du nœud.
+func close() -> void:
+	announcing = false
+	_closing = true
+	_target = 0.0
+	remove_from_group(&"wave_gate")
+
+
+## Couleur de la porte (vague de Faille : violet), appliquée aux trois éléments.
+func set_color(c: Color) -> void:
+	color = c
+	_frame_mat.set_shader_parameter("color", Color(c, 1.0))
+	_veil_mat.set_shader_parameter("color", Color(c, 1.0))
+	_light.light_color = c
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	var fade := maxf(float(look.get("fade", 0.35)), 0.01)
+	_energy = move_toward(_energy, _target, delta / fade * maxf(float(look.get("energy_announce", 1.0)), 0.01))
+	_apply()
+	if _closing and _energy <= 0.0:
+		queue_free()
+
+
+func _apply() -> void:
+	_frame_mat.set_shader_parameter("energy", _energy)
+	_veil_mat.set_shader_parameter("energy", _energy)
+	_light.light_energy = float(look.get("light_energy", 2.0)) * _energy
+	_light.visible = _energy > 0.01
+	# chevrons : une vague de lumière qui part de la porte et avance vers l'arène
+	var n := _chevrons.size()
+	for i in n:
+		var phase := fposmod(_time * 1.6 - float(i) / maxf(n, 1), 1.0)
+		var a := (0.3 + 0.7 * pow(1.0 - phase, 2.0)) * clampf(_energy, 0.0, 1.0)
+		(_chevrons[i].material_override as StandardMaterial3D).albedo_color = Color(color, a * 0.85)
+
+
+func _gate_material(is_veil: bool, height: float) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = GATE_SHADER
+	mat.set_shader_parameter("color", Color(color, 1.0))
+	mat.set_shader_parameter("height", height)
+	mat.set_shader_parameter("veil", is_veil)
+	mat.set_shader_parameter("energy", 0.0)
+	return mat
+
+
+## Arche en ruban plat (plan XY local) : deux montants verticaux et un arc en plein cintre, largeur de bande `frame`.
+static func _arch_mesh(width: float, height: float, frame: float) -> ArrayMesh:
+	var half := width * 0.5
+	var spring := height - half                 # naissance de l'arc
+	var path: Array[Vector2] = [Vector2(-half, 0.0), Vector2(-half, spring)]
+	var steps := 16
+	for k in range(1, steps):
+		var ang := PI - PI * k / steps
+		path.append(Vector2(cos(ang) * half, spring + sin(ang) * half))
+	path.append(Vector2(half, spring))
+	path.append(Vector2(half, 0.0))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in path.size() - 1:
+		var a := path[i]
+		var b := path[i + 1]
+		var n := (b - a).normalized().orthogonal() * frame * 0.5
+		var quad := [a - n, b - n, b + n, a + n]
+		for idx: int in [0, 1, 2, 0, 2, 3]:
+			var p: Vector2 = quad[idx]
+			st.add_vertex(Vector3(p.x, maxf(p.y, 0.0), 0.0))
+	return st.commit()
+
+
+## Voile : l'intérieur de l'arche (rectangle + demi-disque), en éventail depuis le pied.
+static func _veil_mesh(width: float, height: float) -> ArrayMesh:
+	var half := width * 0.5
+	var spring := height - half
+	var outline: Array[Vector2] = [Vector2(-half, 0.0), Vector2(-half, spring)]
+	var steps := 16
+	for k in range(1, steps):
+		var ang := PI - PI * k / steps
+		outline.append(Vector2(cos(ang) * half, spring + sin(ang) * half))
+	outline.append(Vector2(half, spring))
+	outline.append(Vector2(half, 0.0))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var center := Vector2(0.0, 0.0)
+	for i in outline.size() - 1:
+		for p: Vector2 in [center, outline[i], outline[i + 1]]:
+			st.add_vertex(Vector3(p.x, p.y, 0.0))
+	return st.commit()
+
+
+## Chevron au sol (plan XZ local) pointant vers -Z : un V de largeur `size`, bras d'épaisseur `arm`.
+static func _chevron_mesh(size: float, arm: float) -> ArrayMesh:
+	var h := size * 0.5
+	var tip := Vector2(0.0, -h * 0.8)
+	var outer := [Vector2(-h, h * 0.4), tip, Vector2(h, h * 0.4)]
+	var inner := [Vector2(-h, h * 0.4 + arm * 1.4), tip + Vector2(0.0, arm * 1.6), Vector2(h, h * 0.4 + arm * 1.4)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 2:
+		var q := [outer[i], outer[i + 1], inner[i + 1], inner[i]]
+		for idx: int in [0, 1, 2, 0, 2, 3]:
+			var p: Vector2 = q[idx]
+			st.add_vertex(Vector3(p.x, 0.0, p.y))
+	return st.commit()
