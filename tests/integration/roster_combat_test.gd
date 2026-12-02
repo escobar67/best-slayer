@@ -5,6 +5,7 @@ const Dummy := preload("res://src/levels/hub/training_dummy.gd")
 const Hub := preload("res://src/levels/hub/hub.tscn")
 const Menu := preload("res://src/ui/main_menu.tscn")
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
+const GameData := preload("res://src/core/game_data.gd")
 
 var _root: Node3D
 var _previous_hero: String
@@ -199,7 +200,7 @@ func test_severe_crescents_park_return_and_split_once_per_target() -> void:
 	_tick_hero(hero, InputFrame.ATTACK, 17)
 	_tick_hero(hero, InputFrame.ATTACK, 42)
 	assert_int(dummy._events.size() - count).is_equal(3)
-	assert_int(dummy._last).is_equal(34)
+	assert_int(dummy._last).is_equal(int(_kit("severe")["attack"]["combo_damage"][2]))
 	assert_int(moves.next_step()).is_equal(0)
 
 
@@ -234,9 +235,9 @@ func test_severe_finisher_consumes_her_braise_zone() -> void:
 	hero._use_skill()
 	var kit = hero._roster_kit
 	kit.tick(0.02)
-	assert_int(dummy._last).is_equal(12)
+	assert_int(dummy._last).is_equal(int(_kit("severe")["skill"]["damage"]))
 	kit.on_melee_hit(dummy, true)
-	assert_int(dummy._last).is_equal(26)
+	assert_int(dummy._last).is_equal(int(_kit("severe")["skill"]["detonation_damage"]))
 	assert_int(kit._zone_left).is_equal(0)
 
 
@@ -258,7 +259,8 @@ func test_severe_each_click_throws_one_crescent_before_the_finisher() -> void:
 		assert_int(out).is_equal(i + 1)
 	assert_int(moves.next_step()).is_equal(2)
 	_tick_hero(hero, InputFrame.ATTACK, 42)
-	assert_int(scene[1]._last).is_equal(50)
+	var atk: Dictionary = _kit("severe")["attack"]
+	assert_int(scene[1]._last).is_equal(int(atk["combo_damage"][2]) + 2 * int(atk["finisher_bonus_per_extra"]))
 	assert_int(moves.next_step()).is_equal(0)
 
 
@@ -274,7 +276,8 @@ func test_severe_ten_crescents_take_ten_clicks_then_the_finisher() -> void:
 		_tick_hero(hero, InputFrame.ATTACK, 17)
 	assert_int(moves.next_step()).is_equal(2)
 	_tick_hero(hero, InputFrame.ATTACK, 60)
-	assert_int(scene[1]._last).is_equal(34 + 8 * 8)
+	var atk: Dictionary = _kit("severe")["attack"]
+	assert_int(scene[1]._last).is_equal(int(atk["combo_damage"][2]) + 8 * int(atk["finisher_bonus_per_extra"]))
 
 
 func test_severe_jump_attack_explodes_the_braise_seal() -> void:
@@ -327,7 +330,8 @@ func test_demain_return_consumes_mark_and_ultimate_strikes_targets_then_returns(
 	kit.on_melee_hit(dummy, true)
 	hero._use_skill()
 	assert_float(at.distance_to(hero.global_position)).is_less(0.1)
-	assert_int(dummy._last).is_equal(35)
+	var sk: Dictionary = _kit("demain_9")["skill"]
+	assert_int(dummy._last).is_equal(int(float(sk["damage"]) + float(sk["mark_bonus"])))
 	assert_bool(kit._marks.is_empty()).is_true()
 	assert_float(hero.get_dash_cooldown_ratio()).is_equal_approx(0.73, 0.01)
 	var second := Dummy.new() as Node3D
@@ -504,3 +508,8 @@ func test_severe_air_attack_hovers_then_shocks_the_ground_ahead() -> void:
 	_tick_hero(hero, InputFrame.ATTACK, 1)
 	assert_bool(hero.is_air_casting()).is_false()
 	assert_float(hero.velocity.y).is_greater_equal(-float(hero.hero["levitation"]["fall_speed_max"]) - 0.01)
+
+
+## Données du kit de `id` (heroes/<id>.json) : les valeurs attendues suivent les réglages au lieu d'être recopiées.
+func _kit(id: String) -> Dictionary:
+	return GameData.get_domain("hero_%s" % id)

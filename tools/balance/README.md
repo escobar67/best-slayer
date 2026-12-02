@@ -40,6 +40,24 @@ du placement fin (le bot recule parfois contre un mur ou dans une zone dangereus
 Les morts ne terminent pas la mesure : la partie reçoit autant de vies que nécessaire, et la défaite réelle
 (3e mort en solo) est notée à son heure dans `real_defeat`.
 
+## Banc d'essai au mannequin (2026-12-02)
+
+`banc_mannequins.gd` mesure dans le jeu les dégâts par seconde de chaque kit, au niveau 1 sans objet ni ultime. Il fait
+trois essais : une cible au gabarit du Contremaître (boss), 8 mannequins serrés (groupe) et 8 étalés (vague). Il donne
+aussi la part des dégâts par source (combo, finisher, compétence, passif). Ses chiffres vont dans
+`assets/data/heroes/<id>.json > balance > measured` : ils recalent le modèle des tests
+(`tests/balance/balance_model.gd > calibration`) et vérifient le profil de dégâts par rôle
+(`heroes/roles.json > damage_profile`, `tests/unit/heroes/heroes_balance_test.gd`). Relancer le banc après tout
+changement de kit. Une passe prend environ 30 secondes.
+
+```
+<godot> --headless --path . --fixed-fps 60 --audio-driver Dummy -s res://tools/balance/banc_mannequins.gd \
+  -- /tmp/banc.json [fantassin,severe] [secondes=20] [trace]
+```
+
+Limite connue : la « vague » du banc est figée. De vrais ennemis convergent vers le héros, ce qui sous-estime les zones
+posées au sol comme le Sceau de Sévère. Pour la vague, les parties mesurées font foi.
+
 ## Calculs multijoueur (2026-11-21)
 
 Voir `multijoueur/README.md`.

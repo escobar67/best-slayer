@@ -3,12 +3,16 @@ extends GdUnitTestSuite
 ## Modèle : `tests/balance/balance_model.gd` (Failles, Autels, forge, Uniques comptés ; vrai code des offres et des stats).
 
 const BalanceModel := preload("res://tests/balance/balance_model.gd")
+const GameData := preload("res://src/core/game_data.gd")
 
 const SEEDS := 40
-## CA-16 : à build moyen réel et 20 min, DPS de chaque héros dans [0,85 ; 1,15] × moyenne des quatre.
+## CA-16 : à build moyen réel et 20 min, DPS de chaque héros rapporté au Fantassin dans la bande « boss » de son rôle.
 const PARITY_MINUTE := 20.0
-const PARITY_LOW := 0.85
-const PARITY_HIGH := 1.15
+## Tolérance autour des bandes du profil par rôle à 20 min (objets et niveaux).
+const PROFILE_DRIFT := 0.1
+## Écarts connus au 2026-12-02 (liste EXACTE) : à 20 min le modèle voit Demain-9 sous sa bande (ses objets la font moins
+## monter que le Fantassin) ; à traiter par les objets (rapport production/qa/equilibrage-roles-2026-12-02.md).
+const KNOWN_LATE_GAPS := {"demain_9": "bas"}
 const REPORT_MINUTES: Array[float] = [5.0, 10.0, 15.0, 20.0, 25.0]
 
 
@@ -28,17 +32,26 @@ func test_power_curves_report_prints_every_hero_and_build() -> void:
 			assert_float(BalanceModel.mean(runs, 20.0, "dps")).is_greater(0.0)
 
 
-## CA-16 (B10) : parité des héros à 20 min, build moyen réel.
-func test_hero_parity_at_twenty_minutes_stays_within_band() -> void:
+## CA-16 (B10), profil par rôle (décision de Juan David, 2026-12-02) : à 20 min, build moyen réel, le DPS sur cible
+## unique de chaque héros rapporté à celui du Fantassin reste dans la bande « boss » de son rôle élargie de
+## PROFILE_DRIFT (les objets n'agissent pas pareil sur chaque kit), sauf les écarts connus (liste EXACTE). Avant : tous
+## les héros à ±15 % de la moyenne.
+func test_hero_damage_at_twenty_minutes_follows_role_profile() -> void:
+	var profile: Dictionary = GameData.get_domain("hero_roles")["damage_profile"]
 	var dps := {}
-	var total := 0.0
 	for hero: String in BalanceModel.HEROES:
 		dps[hero] = BalanceModel.mean(BalanceModel.runs(hero, BalanceModel.MOYEN_REEL, SEEDS), PARITY_MINUTE, "dps")
-		total += float(dps[hero])
-	var avg := total / float(BalanceModel.HEROES.size())
+	var ref := float(dps["fantassin"])
 	var report: Array[String] = []
+	var gaps := {}
 	for hero: String in BalanceModel.HEROES:
-		report.append("%s %.0f (×%.2f)" % [hero, dps[hero], float(dps[hero]) / avg])
-	print("[balance] parité 20 min, moyen réel : %s, moyenne %.0f" % [", ".join(report), avg])
-	for hero: String in BalanceModel.HEROES:
-		assert_float(float(dps[hero]) / avg).override_failure_message("%s hors parité : %s" % [hero, ", ".join(report)]).is_between(PARITY_LOW, PARITY_HIGH)
+		var ratio := float(dps[hero]) / ref
+		var role := str(GameData.get_domain("hero_%s" % hero).get("role_id", ""))
+		var band: Array = ((profile["roles"] as Dictionary).get(role, {}) as Dictionary).get("boss", [1.0, 1.0])
+		report.append("%s %.0f (×%.2f, rôle %.2f-%.2f)" % [hero, dps[hero], ratio, band[0], band[1]])
+		if ratio < float(band[0]) - PROFILE_DRIFT:
+			gaps[hero] = "bas"
+		elif ratio > float(band[1]) + PROFILE_DRIFT:
+			gaps[hero] = "haut"
+	print("[balance] profil à 20 min, moyen réel : %s" % ", ".join(report))
+	assert_dict(gaps).override_failure_message("Écarts : %s (%s)" % [gaps, ", ".join(report)]).is_equal(KNOWN_LATE_GAPS)
