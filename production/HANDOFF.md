@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, fil « prochaine étape », PR #183, branche `claude/project-thread-rnc5we`) : **tutoriel complété**
+  (feuille de route M1 : télégraphes, cartes, Faille ; validé par Juan David). 3 étapes de plus dans la checklist (10) :
+  1) **zone rouge à esquiver** : quand c'est la consigne en cours, un cercle rouge (couleur du corps à corps,
+  `feedback.json > telegraph > colors > faucheur`) s'annonce sous le héros 1,2 s puis frappe ; hors de 2,5 m à l'impact =
+  réussi, sinon bandeau « TOUCHÉ · [Shift] » ; 2) **autel des cartes** (x 6, z 3 ; socle, trois cartes de verre aux
+  couleurs des raretés) : panneau avec 3 vraies cartes (commun, rare, épique du héros), en choisir une valide ;
+  3) **la Faille** (x −6, z 3 ; voile violet de l'arène réduit) : l'ouvrir explique risque et récompense. Fichiers :
+  `tutorial.gd`, `tutorial_model.gd` (`telegraph_dodged`, `sample_cards`, classe `Drill`), `tutorial.json`
+  (`telegraph`, `cards`, `rift`), `fr.po`, `rift_director.gd > portal_visual` (statique, réutilisé), `hub.gd` (bandeau
+  `tutorial_telegraph_missed`). Tests : `tutorial_model_test.gd`, `tests/integration/menus/tutorial_test.gd`.
+  Captures Forward+ `production/qa/evidence/tuto-etapes-2026-12-02/` (outil `tools/qa/capture_tuto_etapes.gd`).
+  Non vérifié : en jeu au clavier sur le PC (timing de la zone rouge, son). Reste : l'autel est un socle simple
+  (à remplacer par un vrai modèle) ; chronométrer un inconnu jusqu'à la vague 1 (critère M1 : < 3 min).
 - 2026-12-02 (Claude) : **dash du Fantassin lisible** (feuille de route M1, choix laissé à Claude par Juan David) :
   images rémanentes et sillon s'effacent près du héros, dès leur première image (`dash_trail.gd > near_fade`). Couverture
   77 % → 36 % (Forward+). Toute la ligne M1 « héros jamais couvert à plus de 50 % » est tenue pour les 4 héros.
@@ -1895,9 +1908,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-02 (Claude, fil « prochaine étape », branche `claude/project-thread-rnc5we`) : **tutoriel complété** —
-  étapes télégraphes (esquiver une attaque annoncée), cartes (choisir une amélioration) et Faille (feuille de route M1 :
-  un inconnu atteint la vague 1 en moins de 3 min). `src/levels/tutorial/`, `assets/data/tutorial.json`. Validé par Juan David.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >

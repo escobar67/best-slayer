@@ -9,7 +9,8 @@ extends RefCounted
 ##   m.current()                 # la consigne à afficher : première action pas encore réussie
 
 ## Événements reconnus (signaux du héros et du mannequin, traduits par la scène du tutoriel).
-const EVENTS := ["move", "jumped", "dashed", "dummy_hit", "combo_finisher", "skill_used", "ultimate_used"]
+const EVENTS := ["move", "jumped", "dashed", "dummy_hit", "combo_finisher", "skill_used", "ultimate_used",
+		"telegraph_dodged", "card_picked", "rift_opened"]
 
 var goals: Array[Dictionary] = []
 ## Identifiant de la dernière action réussie (« » tant qu'aucune) : la scène la montre cochée un instant.
@@ -109,3 +110,54 @@ static func key_rows(config: Dictionary, translate: Callable, binding: Callable)
 			keys.append(str(binding.call(str(action))))
 		out.append(PackedStringArray([str(translate.call(str(r.get("label", "")))), " ".join(keys)]))
 	return out
+
+
+## Vrai si le héros en `hero` est hors de la zone annoncée (centre `center`, rayon `radius` m, distance au sol) au
+## moment de l'impact : l'attaque est esquivée (étape « télégraphe », 2026-12-02). Pure.
+static func telegraph_dodged(center: Vector3, hero: Vector3, radius: float) -> bool:
+	return Vector2(hero.x - center.x, hero.z - center.z).length() > radius
+
+
+## Cartes d'exemple de l'autel (étape « cartes ») : pour chaque rareté de `rarities`, dans l'ordre, le premier objet
+## de `items` de cette rareté. Rareté absente : sautée. Déterministe (pas de hasard au tutoriel). Pure.
+static func sample_cards(items: Array, rarities: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for r: Variant in rarities:
+		for item: Variant in items:
+			if item is Dictionary and str((item as Dictionary).get("rarity", "")) == str(r):
+				out.append(item)
+				break
+	return out
+
+
+## Exercice du télégraphe (étape « télégraphe ») : une zone rouge s'annonce sous le héros pendant `windup` s, puis
+## frappe ; `interval` s de calme entre deux annonces. Logique pure, la scène dessine et juge l'esquive.
+## États : IDLE (calme, compte jusqu'à l'annonce) → WINDUP (zone posée, compte jusqu'à l'impact) → IDLE.
+## `step(delta, active)` renvoie "announce" à la pose de la zone, "strike" à l'impact, "" sinon. Inactif : revient au
+## calme et repart de zéro (une annonce en cours est annulée).
+class Drill extends RefCounted:
+	enum Phase { IDLE, WINDUP }
+	var windup := 1.2
+	var interval := 1.5
+	var phase := Phase.IDLE
+	var _t := 0.0
+
+	func _init(cfg: Dictionary = {}) -> void:
+		windup = float(cfg.get("windup", windup))
+		interval = float(cfg.get("interval", interval))
+
+	func step(delta: float, active: bool) -> String:
+		if not active:
+			phase = Phase.IDLE
+			_t = 0.0
+			return ""
+		_t += delta
+		if phase == Phase.IDLE and _t >= interval:
+			phase = Phase.WINDUP
+			_t = 0.0
+			return "announce"
+		if phase == Phase.WINDUP and _t >= windup:
+			phase = Phase.IDLE
+			_t = 0.0
+			return "strike"
+		return ""

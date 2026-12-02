@@ -108,7 +108,8 @@ func test_finished_checklist_says_so_and_points_to_the_stations() -> void:
 	var t := await _tutorial()
 	var where := t.find_child("Where", true, false) as Control
 	assert_bool(where.visible).is_false()
-	for event: String in ["jumped", "dashed", "dummy_hit", "combo_finisher", "skill_used", "ultimate_used"]:
+	for event: String in ["jumped", "dashed", "dummy_hit", "combo_finisher", "skill_used", "ultimate_used",
+			"telegraph_dodged", "card_picked", "rift_opened"]:
 		t.call("_record", event)
 	t.call("_record", "move", 99.0)
 	await get_tree().create_timer(float(t.get("DONE_FLASH")) + 0.2).timeout
@@ -226,3 +227,69 @@ func test_changing_hero_reloads_the_tutorial_with_an_empty_checklist() -> void:
 	await await_idle_frame()
 	assert_int(fresh.get("model").done_count()).is_equal(0)
 	fresh.queue_free()
+
+
+# --- Étapes du 2026-12-02 (feuille de route M1 : télégraphes, cartes, Faille) ---------------------------------
+
+## Valide toutes les actions d'avant l'étape `id` (elle devient la consigne en cours).
+func _reach(t: Node, id: String) -> void:
+	var m: RefCounted = t.get("model")
+	for g: Dictionary in m.goals:
+		if str(g["id"]) == id:
+			return
+		t.call("_record", str(g["event"]), float(g.get("amount", 1.0)))
+
+
+func test_new_stations_cards_altar_and_rift_portal_exist() -> void:
+	var t := await _tutorial()
+	var ids: Array = []
+	for c in t.get_children():
+		if c.get("station_id") != null:
+			ids.append(str(c.get("station_id")))
+	assert_array(ids).contains(["cards", "rift"])
+	assert_object(t.find_child("RiftVeil", false, false)).is_not_null()
+
+
+func test_opening_the_rift_ticks_its_step() -> void:
+	var t := await _tutorial()
+	t.call("_on_station_used", "rift")
+	assert_bool(t.get("model").is_done("rift")).is_true()
+	assert_bool((t.get("_panels")["rift"] as Control).visible).is_true()
+
+
+func test_cards_altar_shows_three_real_cards_and_picking_one_ticks_the_step() -> void:
+	var t := await _tutorial()
+	t.call("_on_station_used", "cards")
+	var row := (t.get("_panels")["cards"] as Node).find_child("Cards", true, false)
+	assert_int(row.get_child_count()).is_equal(3)
+	(row.get_child(1) as Button).pressed.emit()
+	assert_bool(t.get("model").is_done("card")).is_true()
+	assert_bool(get_tree().paused).is_false()   # le choix referme l'autel
+
+
+func test_telegraph_drill_runs_only_when_it_is_the_current_goal() -> void:
+	var t := await _tutorial()
+	var drill: RefCounted = t.get("drill")
+	t.call("_step_drill", 10.0)
+	assert_int(int(drill.get("phase"))).is_equal(0)   # pas encore la consigne : aucune zone
+	_reach(t, "telegraph")
+	t.call("_step_drill", float(drill.get("interval")) + 0.01)
+	assert_int(int(drill.get("phase"))).is_equal(1)   # zone annoncée sous le héros
+
+
+func test_staying_in_the_red_zone_does_not_count_leaving_it_does() -> void:
+	var t := await _tutorial()
+	_reach(t, "telegraph")
+	var drill: RefCounted = t.get("drill")
+	var p: Node3D = t.get("player")
+	var radius := float((GameData.get_domain("tutorial")["telegraph"] as Dictionary)["radius"])
+	# Reste dans la zone : touché
+	t.call("_step_drill", float(drill.get("interval")) + 0.01)
+	t.call("_step_drill", float(drill.get("windup")) + 0.01)
+	assert_bool(t.get("model").is_done("telegraph")).is_false()
+	# Annonce suivante, puis le héros sort de la zone avant l'impact
+	t.call("_step_drill", float(drill.get("interval")) + 0.01)
+	var center: Vector3 = t.get("_drill_center")
+	p.global_position = Vector3(center.x + radius + 1.0, p.global_position.y, center.z)
+	t.call("_step_drill", float(drill.get("windup")) + 0.01)
+	assert_bool(t.get("model").is_done("telegraph")).is_true()
