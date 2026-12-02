@@ -122,9 +122,7 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 ## Lancement de partie et audit (2026-11-30)
 - Un champ qui promet « code BS ou n'importe quel mot » doit essayer le décodage du code complet, puis traiter le texte libre ; les préfixes explicites `BS-` et `BS ` et la longueur compacte `BS` + 14 caractères signalent un code mal recopié, même avec une ponctuation accidentelle. La relecture a évité qu'un contrôle ou caractère invalide devienne une autre graine, voire déclenche l'abandon d'une partie suspendue. Tester le même contrat depuis le menu et le hub, et effacer une erreur dès la modification du champ ou une nouvelle visite.
 - Un parcours automatisé qui force boss et fin prouve que les scènes s'affichent, pas la durée d'une partie ni le retour par les vrais boutons ; consigner les limites de chaque capture. Les erreurs moteur pendant l'arrivée de Brèche sont une priorité même si la partie continue.
-
-## Augments (2026-11-30)
-- « Je ne clique jamais dessus, je ne vois pas l'intérêt » pour le Sablier fêlé : tester la valeur d'un légendaire en mêlée et face à un boss sans renfort. Les cartes générales nomment la compétence, les cartes de kit nomment la vraie attaque. Vérifier la jauge, les plafonds et les effets réels des nouveaux ultimes avant d'évaluer leur puissance.
+- Augments (2026-11-30) : « Je ne clique jamais dessus, je ne vois pas l'intérêt » pour le Sablier fêlé : tester la valeur d'un légendaire en mêlée et face à un boss sans renfort. Les cartes générales nomment la compétence, les cartes de kit nomment la vraie attaque. Vérifier la jauge, les plafonds et les effets réels des nouveaux ultimes avant d'évaluer leur puissance.
 
 ## Sessions du 2026-12-02 (effets, texte d'objet, cape, projection, typographie, curseur, esquive lue)
 - Effet lancé depuis `play`/`_ready` pendant le chargement : `add_child()` refusé, nœud orphelin → déclencher à la 1re image ; reproduire avec le vrai chemin (`MatchSettings.intro = true`). Golden `.linux.json` : la rejouer en début de session cloud. Texte 3D d'info joueur : taille fixe à l'écran, capture avant/après.
@@ -135,6 +133,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Curseur : relecture DA « NON » à la 1re passe (arc fin et croissant perdus sur une arène en courbes) ; signe en jeu = forme pleine ou anguleuse, asymétrique, contour sombre ≈ 90 %, trait ≥ 3 px ; glyphe 2D gardé droit.
 - Test d'or rouge : rejouer sur `main` propre (worktree) avant d'accuser son lot ; un nouveau bonus de dégâts le déplace : prouver la cause en coupant le réglage avant de régénérer. Jamais deux Godot à la fois.
 - Esquive lue : 2e fois qu'un effet lancé vers l'avant est caché (par la cible, vue de dos) → règle dans `bs-team-vfx`. Le même jour, `main` a avancé 5 fois pendant mes suites de 15 min : fusionner `main` et relancer à chaque fois, `data_version` suivant la plus haute.
+- Dissolution des ennemis : DA « NON » deux fois (grain blanc saturé ; croûte grise et taches blanches en mêlée : un bruit doux élargit le liseré).
+  Marche : fil fin, émission ≤ 1, teinte du corps, bande calcinée ; juger une mêlée de 8 ; « haut » = os du squelette.
 
 ## Jour et nuit selon la carte (mission à la demande, 2026-12-02)
 - Mission sans message, autre choix que d'attendre : la plus prioritaire non réservée, réservée par une écriture pinnée
