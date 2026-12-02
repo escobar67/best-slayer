@@ -5,13 +5,18 @@ extends Node3D
 ## Clips attendus dans le GLB (tools/blender/build_enemies.py) : idle, move, attack_windup, attack, hit, death.
 ##
 ## À la mort, l'ennemi est libéré par son propre code (~0,23 s, inchangé) : le modèle passe alors dans une
-## « dépouille » posée dans le monde, qui joue `death` puis s'enfonce dans le sol et disparaît (présentation seule :
-## ni collision, ni groupe, ni signal). Le Pétard qui explose n'en laisse pas : l'explosion le remplace.
+## « dépouille » posée dans le monde, qui joue `death` et se dissout pendant la chute (src/vfx/enemy_dissolve.gd,
+## feedback.json > enemy_dissolve ; avant le 2026-12-02 elle s'enfonçait d'un bloc dans le sol). Présentation seule :
+## ni collision, ni groupe, ni signal. Le Pétard qui explose n'en laisse pas : l'explosion le remplace.
 
 const Phase := preload("res://src/gameplay/enemies/enemy_phases.gd").Phase
 const AttackWeight := preload("res://src/gameplay/enemies/attack_weight_model.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const EnemyDissolve := preload("res://src/vfx/enemy_dissolve.gd")
+const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
+## Priorité « ambiance » du budget de lisibilité (readability_model.gd > P4) pour les braises de la dissolution.
+const P4_AMBIENT := 4
 
 ## Clips obligatoires d'un modèle d'ennemi riggé.
 const CLIPS: Array[String] = ["idle", "move", "attack_windup", "attack", "hit", "death"]
@@ -243,7 +248,63 @@ func _make_corpse(xf: Transform3D) -> void:
 	player.play("death", 0.05)
 	current = "death"
 	var length := player.get_animation("death").length if player.has_animation("death") else 0.5
-	tween.tween_interval(length + CORPSE_HOLD)
-	tween.tween_property(corpse, "position:y", corpse.position.y - CORPSE_SINK_DEPTH, CORPSE_SINK_TIME) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var cfg := EnemyDissolve.config(GameData.get_domain("feedback"))
+	if not bool(cfg.get("enabled", true)):
+		# Ancien comportement (réglage enabled = false) : le corps reste au sol puis s'enfonce d'un bloc
+		tween.tween_interval(length + CORPSE_HOLD)
+		tween.tween_property(corpse, "position:y", corpse.position.y - CORPSE_SINK_DEPTH, CORPSE_SINK_TIME) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.tween_callback(corpse.queue_free)
+		return
+	# Dissolution (2026-12-02, GDD Feedback & juice) : commence pendant la chute, se termine corps dissous
+	var plan := EnemyDissolve.timeline(cfg, length)
+	var body_color: Variant = enemy.get("_base_color") if is_instance_valid(enemy) else null
+	var tint := EnemyDissolve.edge_tint(body_color if body_color is Color else Color.WHITE, cfg)
+	var size := float(enemy.get("_visual_scale")) if is_instance_valid(enemy) and enemy.get("_visual_scale") != null else 1.0
+	var pattern_seed := EnemyDissolve.seed_for(corpse.get_instance_id())
+	var dissolve := corpse.create_tween()
+	dissolve.tween_interval(float(plan["start"]))
+	dissolve.tween_callback(_start_dissolve.bind(corpse, cfg, tint, pattern_seed, size, float(plan["duration"])))
+
+
+## Début de la dissolution : matériaux remplacés, avancement 0 → 1, léger affaissement, braises et suie ; la
+## dépouille est libérée quand le corps a entièrement disparu.
+func _start_dissolve(corpse: Node3D, cfg: Dictionary, tint: Color, pattern_seed: float, size: float, duration: float) -> void:
+	if not is_instance_valid(corpse) or not corpse.is_inside_tree():
+		return
+	var mats := EnemyDissolve.apply(self, cfg, tint, pattern_seed)
+	_ash(corpse, cfg, tint, size, duration)
+	var tween := corpse.create_tween()
+	var found := find_children("*", "Skeleton3D", true, false)
+	var skeleton: Skeleton3D = found[0] as Skeleton3D if not found.is_empty() else null
+	var step := func(v: float) -> void:
+		EnemyDissolve.set_progress(mats, v)
+		if is_instance_valid(skeleton) and is_instance_valid(corpse):
+			EnemyDissolve.set_axis(mats, EnemyDissolve.body_axis(skeleton, corpse.global_position))
+	step.call(0.0)
+	tween.tween_method(step, 0.0, 1.0, duration)
+	tween.parallel().tween_property(corpse, "position:y", corpse.position.y - float(cfg.get("sink_m", 0.12)) * size,
+		duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tween.tween_callback(corpse.queue_free)
+
+
+## Braises pâles et suie qui montent du corps (P4 : réduites puis coupées par le budget de lisibilité, et absentes
+## en qualité d'effets basse).
+func _ash(corpse: Node3D, cfg: Dictionary, tint: Color, size: float, duration: float) -> void:
+	var fb := corpse.get_node_or_null("/root/Feedback")
+	var budget := 1.0
+	if fb != null:
+		if fb.has_method("fx_quality") and int(fb.call("fx_quality")) <= 0:
+			return
+		if fb.has_method("register_effect"):
+			budget = float(fb.call("register_effect", P4_AMBIENT, duration))
+	if budget <= 0.0:
+		return
+	var world := corpse.get_parent()
+	var at := corpse.global_position + Vector3.UP * 0.7 * size
+	FxBursts.emit(world, FxBursts.EMBERS, at, Vector3.UP, tint, roundi(float(cfg.get("embers", 10)) * budget),
+		1.0, float(cfg.get("ember_size", 0.9)) * size, duration)
+	var soot := Color(str(cfg.get("smoke_color", "#2B2523")))
+	soot.a = float(cfg.get("smoke_alpha", 0.55))
+	FxBursts.emit(world, FxBursts.SMOKE, at, Vector3.UP, soot, roundi(float(cfg.get("smoke", 4)) * budget),
+		0.6, 0.6 * size, duration)
