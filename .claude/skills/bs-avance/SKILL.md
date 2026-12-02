@@ -83,6 +83,7 @@ Termine chaque déroulé par ce résumé, en langage de joueur d'abord :
 - Une tâche qui grossit en cours de route (plus de 500 lignes) se coupe : livre la tranche jouable, et inscris le reste en « Prochaine étape » du HANDOFF.
 - Attendre que Juan David signale un défaut visible est un échec : si une capture montre un problème, c'est à toi de le voir et de le corriger, ou de le signaler en tête du résumé.
 - Un document qui dit qu'une chose est faite ne prouve pas qu'elle marche : juge le jeu en le lançant, pas en lisant les rapports.
+- Mission de la page Suivi lancée sans son message (identifiant + intitulé) : `TZ=UTC ps -o lstart= -p 1` avant de choisir ; la mission dont le `run_at` tombe à la même seconde est la tienne. Recoupe avec les PR brouillon des autres sessions lancées en même temps. Sans correspondance nette, ne devine pas (règle de `lecons.md`, 5 sessions du 2026-12-02).
 
 ## Ne jamais
 force push, reset --hard, supprimer une branche, committer `assets/audio/music/_local/` ou des `.blend` sans git-lfs, pousser un secret, inventer des fichiers audio, déclarer vert un test qui n'a pas tourné.

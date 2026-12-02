@@ -11,6 +11,33 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission à la demande « Mesurer les FPS en partie chargée », page Suivi, PR #179, branche
+  `claude/2026-12-02-fps-partie-chargee`) : **outil de mesure des images/s en vraie partie chargée** (complète la scène
+  synthétique `tests/perf/arena_60_enemies.tscn` de #157, où 60 ennemis restent figés autour d'un héros qui tourne).
+  `tests/perf/partie_chargee.gd` (hérite du bot de `tools/balance/partie_mesuree.gd`, profil « moyen ») : passe
+  `preparer` sans écran et accélérée jusqu'à la pause avant la vague 14, puis suspension (sauvegarde de reprise) ;
+  passe `mesurer` avec rendu, V-Sync coupée, reprise de la partie et mesure de chaque image jusqu'à la victoire ou
+  15 min réelles (vagues 14 à 20, 2e boss, boss final). Rapport `production/qa/perf/partie_chargee_<héros>_<date>.md`
+  (logique pure `tests/perf/partie_chargee_rapport.gd`) : par vague, par boss et entre les vagues, images/s, 1 % bas,
+  95e centile, saccades > 33 ms, GPU, traitement, simulation (IA + serveur + Jolt), appels de dessin, ennemis, et les
+  10 images les plus longues avec leur moment. Profil à part `user://mesure_partie_chargee/` (progression et partie
+  suspendue du joueur intactes) ; héros soigné sous 90 % des PV. Lanceur `tools/perf/mesure_partie_chargee.bat`
+  (≈ 3 + 15 min ; `… severe`, `… breche carte=radome`). Doc `tests/README.md`. Tests
+  `tests/unit/perf/partie_chargee_rapport_test.gd` (8).
+  **Bug trouvé par la mesure et corrigé** : l'aimant du Grand Recycleur figeait tous les cubes rappelés et crachait une
+  erreur à chaque tick dès qu'un cube rappelé était détruit en route (`grand_recycleur.gd > _tick_pulled`, transtypage
+  d'un objet libéré ; 4 491 erreurs pendant un boss final). Test `boss_new_attacks_test >
+  test_magnet_keeps_pulling_when_a_pulled_cube_is_destroyed`, vu échouer avant le correctif.
+  **Mesure cloud sans rendu** (Xeon 2,1 GHz, 2 cœurs ; seuls les temps CPU ont un sens, indicatifs) :
+  `production/qa/perf/partie_chargee_fantassin_2026-12-02_cloud-sans-rendu.md`. Pas de simulation (IA + serveur + Jolt)
+  5,5 à 8,8 ms en moyenne par vague, 8 à 10 ms dans les pics de 20 à 30 ennemis, pour 6 ms prévus (ADR-0012 : simulation
+  3,0 + physique 3,0) sur un processeur de serveur nettement plus lent qu'un processeur de PC de jeu ; traitement hors physique 3 à 5 ms.
+  Réglage par défaut vérifié : boss final atteint à 27:57, 92 s mesurées avant le plafond ; 0 erreur de script.
+  **À-coups** de 110 à 215 ms à l'arrivée des boss (Mère-Crachat, Grand Recycleur ; les scènes sont déjà préchargées :
+  instanciation et `_ready`) et en vague 12 à 14 : à confirmer sur le PC, où ils seront plus courts mais sans doute
+  visibles. Vérifié : suite complète 2 320 / 2 320 (après fusion de `main` #173), passe avec fenêtre sous xvfb (rendu
+  logiciel : affichage et rapport OK, chiffres sans valeur). **Non vérifié : la mesure sur la RTX 4060** — c'est elle
+  qui dit si l'objectif 60 images/s est tenu. Commits poussés sur la branche, PR #179.
 - 2026-12-02 (Claude, mission à la demande « Jour et nuit selon la carte choisie avant la partie », page de suivi,
   PR #173, branche `claude/2026-12-02-jour-nuit`) : **la Cour des Astres existe aussi en plein jour** (chantier 4 de la
   priorité lisibilité du 2026-11-23 ; Juan David : « le jour et la nuit […] ça va dépendre de la map qu'on choisit avant
@@ -1823,9 +1850,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-02 (Claude, mission à la demande « Mesurer les FPS en partie chargée », branche
-  `claude/2026-12-02-fps-partie-chargee`) : mesure des images/s dans une vraie partie chargée (vagues tardives,
-  objets cumulés, boss), en complément de la scène synthétique `tests/perf/arena_60_enemies.tscn` (#157).
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
@@ -1910,6 +1934,12 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-12-02 (Claude, FPS en partie chargée, PR #179)** : Juan David double-clique
+  `tools/perf/mesure_partie_chargee.bat` sur son PC (≈ 18 min, ne rien toucher) et commite le rapport
+  `production/qa/perf/partie_chargee_fantassin_*.md`. Selon ce rapport : si le 95e centile tient 16,6 ms, l'objectif 60
+  est atteint en solo ; sinon la colonne la plus haute (GPU ou simulation) dit où chercher (`bs-team-performance`).
+  Dans tous les cas, regarder les saccades à l'arrivée des boss (110 à 215 ms dans le cloud) : instancier le boss
+  pendant la pause d'avant, ou étaler son `_ready`.
 - **2026-12-02 (Claude, portes des vagues)** : à valider par Juan David en jeu (taille et rouge de l'arche, lisibilité
   depuis la caméra, deux portes dès la vague 4). Suite possible : un son d'annonce de porte (`bs-team-son`, banque
   existante), de vraies ouvertures dans le décor de la Cour (galeries) pour que les portes soient des passages bâtis,

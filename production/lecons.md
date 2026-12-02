@@ -12,6 +12,9 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   en le comparant vraiment à sa référence, depuis la caméra de jeu.
 - Juan David ne gère pas les fusions : tout doit être sur `main` quand il teste. Aucun doublon avec les autres sessions.
 - Pas de ralenti propre à un seul joueur (multijoueur).
+- **Mission de la page Suivi lancée sans son message** (règle, 5 sessions du 2026-12-02) : `TZ=UTC ps -o lstart= -p 1`
+  AVANT de choisir ; la mission dont le `run_at` tombe à la même seconde est la mienne. Recouper avec les PR brouillon
+  des autres sessions (attendre quelques minutes qu'elles réservent) ; ne jamais deviner sinon.
 
 ## Modèles 3D des héros (2026-11-17 au 2026-11-23) — détail dans `production/lecons-modeles-3d.md`
 - À lire EN ENTIER avant de toucher un modèle de héros : refus de Juan David point par point, causes, méthode approuvée
@@ -115,7 +118,6 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Effet lancé depuis `play`/`_ready` pendant le chargement : `add_child()` refusé, nœud orphelin → déclencher à la 1re image ; reproduire avec le vrai chemin (`MatchSettings.intro = true`). Golden `.linux.json` : la rejouer en début de session cloud. Texte 3D d'info joueur : taille fixe à l'écran, capture avant/après.
 - Test de simulation (cape) instable sous charge : pas fixe (`Skeleton3D`/`AnimationPlayer` en mode manuel + `advance(dt)`), phase cosmétique fixée, mesures identiques sous charge comme preuve.
 - Un panneau `BILLBOARD_ENABLED` ignore l'échelle du nœud sans `billboard_keep_scale = true` (étoiles de 1 m au lieu de 0,3) ; l'additif tourne au blanc pur en compatibilité et se confond avec les losanges blancs de posture. Un choc plaqué sur la face d'un bloc est caché par le héros et l'ennemi : le faire jaillir au-dessus de l'arête. Forward+ (lavapipe) est tué faute de mémoire au Radôme : captures en `opengl3`, et le dire.
-- Une mission lancée sans son message (id + intitulé) ne se devine pas : six missions lancées d'un coup, trois sessions à vide ; attendre la relance plutôt que risquer un doublon (c'était juste).
 - Typographie : le 1 de Cinzel se lit « I » : tout chiffre à lire va en Inter ; changer une police partagée oblige à revoir chaque écran. Chiffres de dégâts en capture : `--fixed-fps 30` et une cible par chiffre (ils fusionnent).
 - Curseur : relecture DA « NON » à la 1re passe (arc fin et croissant perdus sur une arène en courbes) ; signe en jeu = forme pleine ou anguleuse, asymétrique, contour sombre ≈ 90 %, trait ≥ 3 px ; glyphe 2D gardé droit.
 - Test d'or rouge : rejouer sur `main` propre (worktree) avant d'accuser son lot ; un nouveau bonus de dégâts le déplace : prouver la cause en coupant le réglage avant de régénérer. Jamais deux Godot à la fois.
@@ -124,8 +126,6 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   Marche : fil fin, émission ≤ 1, teinte du corps, bande calcinée ; juger une mêlée de 8 ; « haut » = os du squelette.
 
 ## Écran de crédits (mission à la demande, 2026-12-02)
-- Mission lancée sans identifiant (3 sessions à la même seconde) : attendre que les deux autres réservent leur PR
-  brouillon a désigné la mienne sans doublon. Ne jamais deviner une mission quand un autre lancement peut la prendre.
 - Licences : une mention ne suffit pas. OFL = texte complet LIVRÉ dans l'export ; CC BY = lien de licence + « modifié » ;
   l'année se lit dans le fichier de licence, pas dans une note du dépôt (Inter était « 2016 » au lieu de 2020).
 - Lint des chaînes de `src/ui/` : même `"%s — %s"` compte (lettre + accent) ; concaténer, codes d'erreur sans espace.
@@ -136,12 +136,14 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   l'entrée en scène déclenche). Lire les journaux des deux premières parties avant d'en lancer douze.
 - Avec un bot, seuls les écarts entre héros (même bot) sont solides : ne régler ni les morts ni les PV des boss sur ses
   valeurs absolues. Ne pas mélanger dans un tableau deux versions de l'outil (champ absent ≠ 0).
-- Mission lancée sans son message : l'heure de démarrage du conteneur (`ps -o lstart -p 1`) tombait à la seconde du
-  `run_at` d'une seule mission de la base de la page ; recoupé avec les PR brouillon des autres sessions avant de réserver.
 
 ## Jour et nuit selon la carte (mission à la demande, 2026-12-02)
-- Mission sans message : j'ai pris la plus prioritaire non réservée (réservation pinnée `if_version` dans la base, puis
-  PR brouillon). Après coup, `ps -o lstart -p 1` (16:07:14) désignait l'écran de crédits, fait par une relance (#175) :
-  pas de doublon, mais vérifier l'heure du conteneur AVANT de choisir.
 - Un jour « correct » à l'œil était terne (relecture DA : NON, « gris, smog ») : ciel plus clair que la scène = scène
   écrasée. Ce qui a marché : soleil bas et fort, ombres lavande, pierre gris lavande, ciel cobalt, comparé côte à côte.
+
+## FPS en partie chargée (mission à la demande, 2026-12-02)
+- Une vraie partie mesurée trouve des bugs qu'aucun test ne voit (aimant du Grand Recycleur : 4 491 erreurs en boucle) :
+  lire les erreurs du journal d'une mesure longue, pas seulement le tableau. `Engine.time_scale` n'accélère pas une
+  simulation à ticks : pour aller vite à la vague N, sans écran `--fixed-fps 60` puis suspension et reprise.
+- Vérifier qu'un réglage par défaut atteint ce qu'il promet (« boss final compris ») par une passe réelle ; l'affichage
+  d'un outil se juge sur `get_texture().get_image()` (la capture xvfb retarde en rendu logiciel).
