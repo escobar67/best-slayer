@@ -186,7 +186,7 @@ reste une compétence).
 | Coup pendant la mort de l'attaquant | Coups et projectiles déjà lancés restent valides ; plus de nouveaux ticks actifs |
 | Plusieurs touches sur la même cible en un coup | Une seule (liste des cibles du coup) ; les zones d'effet ont leur propre liste |
 | Zone d'effet à travers un mur | Ligne de vue vérifiée depuis le centre (géométrie uniquement) |
-| Recul contre un mur ou au bord d'un vide | La collision arrête la vitesse, sans dégât bonus ; glissement le long du bord sauf zone de chute marquée |
+| Recul contre un mur ou au bord d'un vide | La collision arrête la vitesse, sans dégât bonus ; glissement le long du bord sauf zone de chute marquée. **Projection (idée retenue le 2026-12-02)** : un ennemi (hors boss) armé par un coup de héros dont le recul après résistance atteint `enemies.json > ai > wall_slam > min_knockback` (9,5 m/s : les finishers, pas les coups de combo) et qui heurte un mur ou un obstacle du décor à au moins `min_impact_speed` (3 m/s) dans la face est étourdi `stun_s` (1 s ; Élite `elite_stun_s` 0,5 s). Toujours sans dégât bonus. Pas le Pétard mèche allumée (son explosion reste le contre). |
 | Dégâts nuls après résistances | Minimum 1 (le plafond de 0,75 empêche l'immunité) |
 | Surplus de dégâts et effets « à l'élimination » doublés | Drapeau de mort posé avant les événements ; `killed` émis une seule fois, au premier tueur ; surplus jeté |
 | Effets en chaîne (éclair → effet au coup → éclair…) | Un paquet issu d'un effet porte une profondeur ; pas de nouvel effet au-delà de 1 ; 32 effets maximum par tick |
