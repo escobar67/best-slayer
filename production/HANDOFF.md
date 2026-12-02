@@ -11,6 +11,21 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission « à la demande » de la page Suivi, PR #168, branche `claude/2026-12-02-projection-mur`, commits poussés) :
+  **projeter un ennemi contre un mur ou un obstacle l'étourdit** (idée retenue `2026-12-02-projection-mur`). Un coup de héros dont le
+  recul après résistance atteint 9,5 m/s (finishers, charge et attaques en dash fortes ; jamais les coups de combo) arme l'ennemi ;
+  s'il heurte un mur ou un obstacle du décor (StaticBody3D) à 3 m/s au moins dans la face, il est étourdi 1 s (Élite 0,5 s), sans
+  dégât bonus. Ni les boss, ni le Pétard mèche allumée (son explosion reste le contre). Code : `enemy_base.gd` > `_check_wall_slam`,
+  `can_wall_stun`, `_on_wall_slam`, signal `wall_slammed` ; règles pures `enemy_rules.gd` > `wall_slam_*` ; `petard.gd` > `can_wall_stun` ;
+  présentation `src/vfx/wall_slam_fx.gd` (éclats et poussière depuis l'arête de l'obstacle, étincelles, éclat plaqué sur la face,
+  corps figé 60 ms, trois étoiles ivoire #F0E2BE qui tournent autour de la tête pendant l'étourdissement, visibles aussi chez
+  l'invité car elles suivent la phase répliquée). Données : `enemies.json > ai > wall_slam`, `feedback.json > wall_slam` et
+  `shake_near > wall_slam`, `audio.json > wall_slam` (boss_slam_1.wav coupé court, aucun son inventé) ; données v93 (v90 à v92 prises en parallèle par #163, #162 et #169). GDD Combat,
+  cas limites, mis à jour. Tests : `tests/unit/enemies/wall_slam_rules_test.gd` (7), `tests/integration/enemies/wall_slam_test.gd`
+  (8, physique réelle). Captures `production/qa/evidence/projection-mur-fantassin-*-v8-2026-12-02.jpg`
+  (`tools/qa/capture_projection_mur.gd`, Radôme, rendu de compatibilité : Forward+ tué faute de mémoire dans le cloud).
+  Relecture DA indépendante : « sonné » lisible après 3 passes ; reste NON sur le lien avec le bloc (le choc se voit peu depuis
+  la caméra quand le héros cache la face du bloc, poussière invisible en compatibilité). À valider par Juan David sur PC.
 - 2026-12-02 (Claude, mission à la demande, commits poussés sur la branche `claude/2026-12-02-recap-fin`, PR #169) : **récapitulatif de fin de partie**. À droite du bilan de l'écran de fin : « D'où viennent vos dégâts » (dégâts du joueur local par pièce de son kit, nommée comme en jeu, une ligne par effet d'objet suffixée « (objet) », 6 lignes au plus, « Autres coups » toujours en dernier) et « Objets décisifs » (3 au plus : apport mesuré ≥ 5 % d'abord, puis rareté). Fichiers : `src/ui/end_recap_model.gd` (logique pure), `src/ui/end_recap_panel.gd`, `hud_end_screen.gd` (deux colonnes), `hud.gd > _show_recap`, `match_server.gd` (`damage_sources(slot)`, compte par étiquette de coup), `wave_manager.gd` (gardé à la suspension), `hud.json > end_recap` (étiquette → pièce, `data_version` 92 après fusion avec le curseur de visée), `fr.po` (`recap.*`), `meta_end_panel.gd` (bandeau « Débloqué » à la ligne au lieu de faire déborder l'écran). GDD `hud-de-combat.md` R7 + CA-08b. Tests : `tests/unit/ui/end_recap_model_test.gd` (dont un garde-fou : toute étiquette de coup écrite en clair dans le code des héros doit être classée), `tests/integration/ui/end_recap_server_test.gd`. Captures `production/qa/evidence/recap-fin-2026-12-02/` (`tools/qa/capture_recap_fin.gd`, répartition des dégâts posée par l'outil, pas une partie jouée). Décisions de Claude à valider par Juan David : regroupement « Combos, ruées, plongées », définition des objets décisifs. Invité réseau : récapitulatif caché (les coups ne se résolvent que chez l'hôte) — à transmettre par l'hôte plus tard.
 - 2026-12-02 (Claude, mission à la demande, PR #162) : **curseur de visée discret** (GDD HUD de combat R2, idée retenue
   par Juan David). Petit glyphe ivoire cerné de noir, posé à l'écran là où part le prochain coup du héros local
@@ -1802,6 +1817,10 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-12-02 (Claude, projection contre le mur, PR #168)** : sur PC (Forward+), juger le choc au Radôme ; si le lien avec le bloc
+  ne se lit pas, ajouter une pose « plaqué contre le mur, penché de 15° en arrière » pendant l'étourdissement (proposition de la
+  relecture DA, non faite) et grossir la poussière. Le flash cyan du coup reçu (impact commun) atténue le rouge des Faucheurs :
+  à arbitrer à part (relecture DA).
 - **2026-11-30 (audit, Codex)** : corriger les erreurs `add_child()` / `!is_inside_tree()` des effets de Brèche au lancement d'une partie au Radôme et pendant la vague ; vérifier l'arrivée à la caméra du joueur et l'absence d'erreurs moteur. Puis réduire la place du texte de progression au centre du combat (capture Demain-9 dans `production/audits/2026-11-30/`).
 - **2026-11-24 (Claude) — PRIORITÉ de Juan David : attaques AAA de Sévère, Brèche, Demain-9** (mêmes consignes que le
   Fantassin, GDD `feedback-et-juice.md` § Attaques AAA), puis repasse à regard neuf sur les trois.
