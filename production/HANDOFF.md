@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission à la demande, PR #162) : **curseur de visée discret** (GDD HUD de combat R2, idée retenue
+  par Juan David). Petit glyphe ivoire cerné de noir, posé à l'écran là où part le prochain coup du héros local
+  (direction de la caméra, portée du héros, 1 m du sol) : entaille pleine en diagonale (Fantassin), crochets de remparts
+  qui se resserrent au point de convergence au finisher (Brèche), croissant de lune plein, presque effacé sans croissant
+  prêt (Sévère), chevron (Demain-9). Finisher prêt (y compris le finisher « pause ») : forme doublée, +35 %, plus
+  opaque. Masqué en plan cinématique, pause, K.O., écran de fin ; option « Curseur de visée » (Options > Jeu, activée
+  par défaut). Fichiers : `src/ui/aim_cursor_model.gd`, `src/ui/hud_aim_cursor.gd` (ajouté par `hud_extra.gd`),
+  `player.gd > aim_preview()` (lecture seule), `hud.json > aim_cursor` (`data_version` 89), réglage `aim_cursor`,
+  clé `options.aim_cursor`, tests `tests/unit/ui/aim_cursor_model_test.gd` et `tests/integration/ui/aim_cursor_test.gd`,
+  captures `production/qa/evidence/curseur-visee-2026-12-02/` (`tools/qa/capture_curseur_visee.gd`). Décisions prises
+  seul : glyphe 2D à l'écran plutôt qu'un marquage au sol (les cercles au sol sont réservés aux télégraphes ennemis),
+  ivoire neutre (aucune couleur réservée), toujours droit. Reste : avis de Juan David en jeu sur carte graphique
+  (taille 1,3 et opacité 0,7 à ajuster dans `hud.json` si trop ou pas assez visible). Suite complète : 2 193 cas, seul
+  échec `solo_golden_test`, identique sur `main` propre (référence périmée depuis la PR #154, régénérée par la PR #155).
 - 2026-12-02 (Claude) : **scène de mesure de performance réelle** (feuille de route M0). `tests/perf/arena_60_enemies.tscn`
   (+ `perf_driver.gd`, `perf_stats.gd`), lanceur Windows `tools/perf/mesure_perf.bat`, tests `tests/unit/perf/`,
   section dans `tests/README.md`. Mesure le vrai rendu (V-Sync coupée) sur la Cour puis le Radôme : vide, 30, 60 ennemis,
@@ -1647,9 +1661,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-02 (Claude, mission à la demande, branche `claude/2026-12-02-curseur-visee`) : **curseur de visée discret**
-  qui montre où part le prochain coup, avec une forme propre à chaque héros (idée retenue par Juan David). Ne pas
-  reprendre ailleurs.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >

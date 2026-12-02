@@ -82,17 +82,11 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - La relecture DA a dit NON à la 1re passe (trait blanc « autocollant », chiffres trop éparpillés, recul inutile quand
   des ennemis sont entre caméra et héros : monter vaut mieux que reculer). Itérer avec ses valeurs chiffrées a marché.
 
-## Barres de vie à taille fixe (2026-11-23)
-- Une capture qui « a l'air bonne » ne prouve pas la valeur visée : la 1re capture montrait toutes les barres à 58 px
-  (borne basse) au lieu de 104 au premier plan, parce que `PROJECTION_MATRIX[1][1]` était négatif en Compatibilité
-  (opengl3). Le relecteur l'a soupçonné ; la recapture après `abs()` l'a prouvé. Mesurer en pixels sur la capture la
-  grandeur qu'on vient de régler avant de dire que c'est bon.
-
-## Code couleur (2026-11-23)
-- Changer une couleur d'un élément de HUD oblige à revoir ses voisins : l'ivoire de la mi-vie effaçait la traînée
-  blanche de vie perdue (relecture DA). Vérifier chaque état voisin (traînée, texte, fond) sur la capture.
-- Un retour d'impact dans la couleur d'un télégraphe peut imiter le télégraphe : raccourcir la pulsation sous le
-  rythme du combo et laisser la couleur d'alerte prioritaire.
+## Barres de vie et code couleur (2026-11-23)
+- Une capture qui « a l'air bonne » ne prouve pas la valeur visée : mesurer en pixels la grandeur réglée (barres à 58 px
+  au lieu de 104 : `PROJECTION_MATRIX[1][1]` négatif en Compatibilité, corrigé par `abs()`).
+- Changer une couleur du HUD oblige à revoir ses voisins (traînée, texte, fond) ; un retour d'impact dans la couleur
+  d'un télégraphe peut l'imiter : pulsation plus courte que le combo, couleur d'alerte prioritaire.
 
 ## Attaques AAA de Sévère (session planifiée du 2026-11-24)
 - Un héros à distance ne se juge pas comme le Fantassin : ses coups éclatent derrière le groupe d'ennemis, cachés par
@@ -112,8 +106,7 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   une arène non carrée ; un passage tout juste à la cote échoue au test de connexité : garder une marge (3,6 m pour 3 m).
 
 ## Mesure de performance (2026-12-02)
-- Une mesure d'images/s dans le cloud (rendu logiciel, ~3 s par image) ne vaut rien : livrer l'outil vérifié, la mesure se
-  fait sur le PC. Un script hors partie doit précharger `GameData` (ce n'est pas un autoload).
+- Images/s mesurées dans le cloud (rendu logiciel) : sans valeur ; livrer l'outil, mesurer sur le PC. Hors partie, précharger `GameData`.
 
 ## Attaques AAA de Brèche (2026-11-24)
 - **Corrections de Juan David en cours de session, dans ses mots** : « j'aimerais bien que Brèche ait un kit plus
@@ -147,3 +140,11 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 ## Augments (2026-11-30)
 - « Je ne clique jamais dessus, je ne vois pas l'intérêt » pour le Sablier fêlé : tester la valeur d'un légendaire en mêlée et face à un boss sans renfort. Les cartes générales nomment la compétence, les cartes de kit nomment la vraie attaque. Vérifier la jauge, les plafonds et les effets réels des nouveaux ultimes avant d'évaluer leur puissance.
 
+
+## Curseur de visée (mission à la demande, 2026-12-02)
+- Relecture DA « NON » à la 1re passe : arc fin et croissant en « sourire » perdus sur une arène toute en courbes ;
+  le chevron ressortait. Signe en jeu : forme pleine ou anguleuse, asymétrique, contour sombre ≈ 90 %, trait ≥ 3 px.
+- Un glyphe 2D tourné selon la perspective se couche sur le côté : si la direction suit la caméra, le garder droit.
+- Sans écran, les images s'enchaînent en quelques ms : un fondu en secondes se teste avec une attente en temps réel.
+- Échec du test d'or : le relancer sur un `main` propre (worktree + copie de `.godot`) avant d'accuser son lot. Erreur
+  refaite : ce contrôle a tourné EN MÊME TEMPS que la suite complète (deux Godot) ; attendre la fin de la suite.
