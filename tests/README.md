@@ -89,6 +89,23 @@ dessin, verdict par rapport au budget ADR-0012 (16,6 ms, 2 000 appels).
 - Dans le cloud (rendu logiciel), les chiffres ne veulent rien dire : seule la mesure sur le PC compte.
   `tools/qa/bench_arena.gd` reste le banc de simulation sans rendu.
 
+### Partie chargée (vraie fin de partie)
+
+`tests/perf/partie_chargee.gd` mesure une **vraie partie** à partir de la vague 14, jusqu'à la victoire ou au plafond de
+15 min réelles (boss final compris) (vraies vagues, élites, portes,
+objets et niveaux cumulés, butin, deux boss, HUD complet), jouée par le bot de `tools/balance/partie_mesuree.gd`.
+Rapport vague par vague et boss par boss : images/s, 1 % bas, 95e centile, saccades (> 33 ms), temps GPU, traitement
+et simulation, appels de dessin, ennemis en vie, et les 10 images les plus longues avec leur moment.
+
+- Windows : double-clic sur `tools/perf/mesure_partie_chargee.bat` (≈ 3 min de préparation sans fenêtre, puis
+  15 min de mesure avec la fenêtre du jeu ; ne pas toucher au clavier). Autre héros : `mesure_partie_chargee.bat severe`.
+- Deux passes : `-- preparer [heros=…] [graine=1] [depuis=14] [carte=cour|radome]` (sans écran, `--fixed-fps 60`,
+  suspend la partie avant la vague `depuis`) puis `-- mesurer [minutes=15]` (avec rendu, V-Sync coupée).
+- Profil à part (`user://mesure_partie_chargee/`) : la progression et la partie suspendue du joueur ne sont pas touchées.
+  Héros soigné sous 90 % des PV (aucune mort ne coupe la mesure). Plafond solo : 30 ennemis en vie.
+- Rapport : `production/qa/perf/partie_chargee_<héros>_<date>.md` depuis l'éditeur, sinon `user://perf/`.
+- Sans écran (`--headless`), seules les colonnes « Traitement » et « Simulation » ont un sens (temps CPU).
+
 ## Test Naming
 
 - Fichier `[système]_[fonctionnalité]_test.gd`, fonction `test_[scénario]_[attendu]`.
