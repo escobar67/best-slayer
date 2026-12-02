@@ -61,7 +61,6 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Piège vu sur Brèche et Demain-9 : une déchirure trop en zigzag ou un arc presque fermé au sol **relisent comme
   l'éclair ou le cercle** que Juan David a refusés. Vérifier chaque forme contre ce refus avant de livrer.
 
-
 ## Chantier coop (21-22 novembre) — condensé le 2026-11-25
 - Test d'or du solo : ne le régénérer que pour un écart voulu, commit séparé. Jamais de fusion sans relecture indépendante.
 - Réseau : tester la prédiction avec des pertes en rafales ; le transport en mémoire livre tout dans le même poll (tester
@@ -70,6 +69,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   drapeau d'écran envoyé par un client est borné par l'état du serveur et un plafond de temps.
 - Deux conversations fusionnent en parallèle : relire `origin/main` juste avant de fusionner, `data_version` +1 si les
   deux l'ont montée. Exe Windows contrôlable par Wine (`tools/release/wine_run.sh`).
+- 2026-12-02 : #155 a été fusionnée par une autre session pendant mes 14 min de suite. Pas besoin de rejouer : si
+  `git diff <arbre testé> origin/main` est vide (ou ne touche que hooks et docs), la suite déjà passée vaut pour `main`.
 - `-d` sans `--remote-debug` : la moindre erreur ouvre le débogueur et la suite attend pour toujours.
 
 ## Lisibilité en mêlée (session planifiée du 2026-11-23)
@@ -82,19 +83,13 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - La relecture DA a dit NON à la 1re passe (trait blanc « autocollant », chiffres trop éparpillés, recul inutile quand
   des ennemis sont entre caméra et héros : monter vaut mieux que reculer). Itérer avec ses valeurs chiffrées a marché.
 
-## Barres de vie à taille fixe (2026-11-23)
-- Une capture qui « a l'air bonne » ne prouve pas la valeur visée : la 1re capture montrait toutes les barres à 58 px
-  (borne basse) au lieu de 104 au premier plan, parce que `PROJECTION_MATRIX[1][1]` était négatif en Compatibilité
-  (opengl3). Le relecteur l'a soupçonné ; la recapture après `abs()` l'a prouvé. Mesurer en pixels sur la capture la
-  grandeur qu'on vient de régler avant de dire que c'est bon.
-
-## Code couleur (2026-11-23)
-- Changer une couleur de HUD oblige à revoir ses voisins (traînée, texte, fond) sur la capture ; un retour d'impact dans
-  la couleur d'un télégraphe peut l'imiter : pulsation courte, couleur d'alerte prioritaire.
-
-## Sons d'alerte des ennemis (2026-12-02)
-- Temps fort d'un son de préparation AVANT la plus courte préparation possible ; niveaux égalisés sur ~300 ms, pas sur un
-  clic (relecture audio : NON en 1re passe). Sans sortie audio : prouver le câblage en jeu et dire « à écouter ».
+## Barres de vie et code couleur du HUD (2026-11-23)
+- Une capture qui « a l'air bonne » ne prouve pas la valeur visée (barres à 58 px au lieu de 104 : `PROJECTION_MATRIX[1][1]`
+  négatif en Compatibilité, corrigé par `abs()`) : mesurer en pixels sur la capture la grandeur qu'on vient de régler.
+- Changer une couleur d'un élément de HUD oblige à revoir ses voisins : l'ivoire de la mi-vie effaçait la traînée
+  blanche de vie perdue (relecture DA). Vérifier chaque état voisin (traînée, texte, fond) sur la capture.
+- Un retour d'impact dans la couleur d'un télégraphe peut imiter le télégraphe : raccourcir la pulsation sous le
+  rythme du combo et laisser la couleur d'alerte prioritaire.
 
 ## Attaques AAA de Sévère (session planifiée du 2026-11-24)
 - Un héros à distance ne se juge pas comme le Fantassin : ses coups éclatent derrière le groupe d'ennemis, cachés par
@@ -102,18 +97,17 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   marché : un signe près d'elle (flammes qui jaillissent des mains au finisher), une lame de feu en volume qui tourne
   sur chaque croissant lancé, et la pièce jouée seule à découvert (scénario `pieces` de `capture_fx_lab.gd`) pour juger
   sa forme avant de la juger en mêlée.
-- Un shader de feu qui lit la texture de filets dans le mauvais axe donne des « pommes de pin » rayées : vérifier le sens
-  des canaux de `fx_noise.png` (B = filets le long de X) avant de les poser sur un maillage.
-- Les outils de capture rendaient le héros invulnérable, ce qui le fait clignoter (`player.gd > body.visible`) : il
-  disparaissait d'une image sur deux. Les ennemis étant figés, l'invulnérabilité est inutile (retirée le 2026-11-24).
+- Feu en « pommes de pin » rayées = texture de filets lue dans le mauvais axe (`fx_noise.png` : B = filets le long de X).
+- Captures : héros invulnérable = il clignote (`body.visible`) ; ne pas le rendre invulnérable (ennemis figés).
 - Deux Godot en même temps affichent « profil en lecture seule » : attendre la ligne FIN d'une série avant la suivante.
 - La banque Oculus n'était pas téléchargeable depuis la session (dépôt source non autorisé) : sons de Sévère en synthèse
   pure, contrôlés au spectre (`tools/audio/check_attack_sfx.py`). Le dire, ne pas prétendre l'avoir utilisée.
-## Arène du Radôme 12 (2026-11-24)
-- Scène de test = géométrie, pas jeu : vérifier `SpawnPlacer` sur une arène non carrée ; marge de passage (3,6 m pour 3).
-
-## Mesure de performance (2026-12-02)
+## Arène du Radôme 12 (2026-11-24) et mesure de performance (2026-12-02)
+- Une scène de test d'arène valide la géométrie, pas le jeu : vérifier le placement réel (`SpawnPlacer`) avant de brancher
+  une arène non carrée ; un passage tout juste à la cote échoue au test de connexité : garder une marge (3,6 m pour 3 m).
 - Images/s mesurées dans le cloud (rendu logiciel) = sans valeur : livrer l'outil, mesurer sur le PC ; précharger `GameData`.
+- CI : un échec qui n'existe que sur la CI se diagnostique en faisant AFFICHER l'état par le test (message d'échec
+  détaillé, lignes du moteur dans le journal), pas en relisant le code : trois cycles à l'aveugle avant la vraie cause.
 
 ## Attaques AAA de Brèche (2026-11-24)
 - **Corrections de Juan David en cours de session, dans ses mots** : « j'aimerais bien que Brèche ait un kit plus
@@ -139,6 +133,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Un héros massif vu de dos cache ce qui part devant lui : faire porter l'effet par ce qui passe sur ses côtés.
 - `Basis.scaled()` met à l'échelle dans le repère du monde : pour étirer un bloc penché, multiplier les colonnes.
 - Suivre le chemin réel d'un son jusqu'à l'appel (un `return` plus haut rendait l'ultime muet).
+- Sons d'alerte (2026-12-02) : temps fort AVANT la plus courte préparation possible ; niveaux égalisés sur ~300 ms, pas
+  sur un clic (relecture audio : NON en 1re passe) ; sans sortie audio, prouver le câblage en jeu et dire « à écouter ».
 
 ## Lancement de partie et audit (2026-11-30)
 - Un champ qui promet « code BS ou n'importe quel mot » doit essayer le décodage du code complet, puis traiter le texte libre ; les préfixes explicites `BS-` et `BS ` et la longueur compacte `BS` + 14 caractères signalent un code mal recopié, même avec une ponctuation accidentelle. La relecture a évité qu'un contrôle ou caractère invalide devienne une autre graine, voire déclenche l'abandon d'une partie suspendue. Tester le même contrat depuis le menu et le hub, et effacer une erreur dès la modification du champ ou une nouvelle visite.
@@ -147,3 +143,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 ## Augments (2026-11-30)
 - « Je ne clique jamais dessus, je ne vois pas l'intérêt » pour le Sablier fêlé : tester la valeur d'un légendaire en mêlée et face à un boss sans renfort. Les cartes générales nomment la compétence, les cartes de kit nomment la vraie attaque. Vérifier la jauge, les plafonds et les effets réels des nouveaux ultimes avant d'évaluer leur puissance.
 
+## Effets et texte d'objet (2026-12-02)
+- Un effet lancé depuis `play`/`_ready` pendant le chargement d'une scène échoue (`add_child()` refusé) et peut laisser un nœud orphelin qui casse tout ce qui suit : déclencher à la première image. Reproduire avec le vrai chemin (`MatchSettings.intro = true`), pas une scène de test.
+- Une référence golden par système (`.linux.json`) vieillit quand l'autre outil ne tourne que sous Windows : la rejouer en début de session cloud.
+- Texte 3D : taille fixe à l'écran pour l'info du joueur ; toujours une capture avant/après, et une 2e passe si la 1re est illisible.
+- Test de simulation (cape) instable sous charge : pas fixe (`Skeleton3D`/`AnimationPlayer` en mode manuel + `advance(dt)`), phase cosmétique fixée, mesures identiques sous charge comme preuve.
