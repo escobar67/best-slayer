@@ -138,3 +138,10 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   valeurs absolues. Ne pas mélanger dans un tableau deux versions de l'outil (champ absent ≠ 0).
 - Mission lancée sans son message : l'heure de démarrage du conteneur (`ps -o lstart -p 1`) tombait à la seconde du
   `run_at` d'une seule mission de la base de la page ; recoupé avec les PR brouillon des autres sessions avant de réserver.
+
+## Jour et nuit selon la carte (mission à la demande, 2026-12-02)
+- Mission sans message : j'ai pris la plus prioritaire non réservée (réservation pinnée `if_version` dans la base, puis
+  PR brouillon). Après coup, `ps -o lstart -p 1` (16:07:14) désignait l'écran de crédits, fait par une relance (#175) :
+  pas de doublon, mais vérifier l'heure du conteneur AVANT de choisir.
+- Un jour « correct » à l'œil était terne (relecture DA : NON, « gris, smog ») : ciel plus clair que la scène = scène
+  écrasée. Ce qui a marché : soleil bas et fort, ombres lavande, pierre gris lavande, ciel cobalt, comparé côte à côte.
