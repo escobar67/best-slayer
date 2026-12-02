@@ -23,7 +23,7 @@
   porte → l'autre porte, sinon l'anneau F6 ; les renforts de boss et le filet de sécurité gardent l'anneau. Portes
   sauvegardées avec la partie suspendue (`gates_prev`, `gates_next`) ; coop en réseau : envoyées aux invités dans les
   bits libres de l'état de pause (`EventBatch.STATUS_GATES_SHIFT`, `WaveManager.gate_status` / `mirror_gates`). Données
-  `arena_waves.json > gates`, `gate_points`, `arena_maps.json` (Radôme), `data_version` 96 (89 à 95 pris en même temps sur `main`). Décisions prises seul (à
+  `arena_waves.json > gates`, `gate_points`, `arena_maps.json` (Radôme), `data_version` 97 (89 à 96 pris en même temps sur `main`). Décisions prises seul (à
   valider en jeu) : nombre de portes, séparation 30 m, rayon de sortie 3 m, cramoisi (le `#E0331F` virait à l'orange de jour), repère HUD.
   Vérifié : suite GdUnit4 complète 2 189 cas, seul le test d'or échouait (écart voulu) → référence Linux régénérée à
   part, stable sur deux passages ; 16 nouveaux tests ; captures 1280×720 (Compatibilité, rendu logiciel) Cour et Radôme
@@ -31,6 +31,21 @@
   Forward+ sur carte graphique, coop en réseau en vrai (le relais des portes n'est testé que côté hôte), son d'annonce
   (aucun son dédié), bandeaux « VAGUE n » et d'événement qui couvrent la porte 2 s (HUD partagé, non touché).
   Commits poussés sur la branche `claude/2026-12-02-portes-vagues`, PR #165.
+- 2026-12-02 (Claude, mission à la demande `s-dissolution`, PR #172, branche `claude/2026-12-02-dissolution-ennemis`) :
+  **ennemis qui se dissolvent à la mort** (GDD Feedback & juice « Mort d'un ennemi : dissolution »). La dépouille ne
+  s'enfonce plus d'un bloc dans le sol. Dès 30 % du clip de mort, elle part en gros morceaux, de la tête vers les pieds
+  (l'axe suit l'os le plus haut du squelette, même couché). Un fil clair teinté de la couleur du corps borde la
+  découpe, avec une bande calcinée derrière, et quelques braises et un peu de suie en P4. Le corps a disparu en
+  1,1 à 1,3 s, contre 1,7 à 2,1 s avant.
+  Fichiers : `src/vfx/enemy_dissolve.gd`, `assets/shaders/enemy_dissolve.gdshader`, `enemy_animator.gd` > `_make_corpse`
+  / `_start_dissolve` / `_ash`, `feedback.json` > `enemy_dissolve` (`enabled: false` = ancien enfoncement).
+  Tests : `tests/unit/vfx/enemy_dissolve_test.gd`, vu échouer sur l'ancien code. Captures Forward+ :
+  `production/qa/evidence/dissolution-2026-12-02/` (outil `tools/qa/capture_dissolution.gd`, avant/après et mêlée de
+  8 ennemis). La relecture DA indépendante a dit NON deux fois (grain blanc saturé, puis croûte gris pâle en mêlée),
+  puis OUI à la 3e passe.
+  Reste à valider par Juan David en jeu sur carte graphique : effet jugé « discret » en plein écran (si trop sage :
+  `edge_energy` 0,8 → 1,0, pas plus), braises et suie à juger en mouvement, absence d'à-coup au premier ennemi tué
+  (shader compilé à la première mort). Les boss gardent leur propre dépouille.
 - 2026-12-02 (Claude, mission à la demande « Esquive au dernier moment », PR #167, branche `claude/2026-12-02-esquive-lue`) : **esquive lue**. Un vrai coup ennemi (non « soft ») ignoré pendant l'invulnérabilité du dash (ou de la ruée du Fantassin) est lu, une fois par dash : le dash redevient prêt 0,25 s après la fin du dash en cours (plancher du 2026-11-21 respecté, `HeroKit.read_dodge_cooldown`), et le prochain coup du héros dans les 1,5 s fait +50 % à toutes ses cibles du tick, rendu comme un coup lourd (`DamagePacket.empowered`, `feedback_service.gd`). Retour : éclat or #ffc23a plafonné à 60 % sur le héros, éclats or de part et d'autre du buste puis sur les côtés de la cible, tintement (événement `esquive_lue` qui réutilise `blade_catch_*.wav`, aucun nouveau fichier), indication « ESQUIVE LUE » au hub ; aucun ralenti. Détection serveur dans `Combat.apply` (`on_hit_evaded`), réglages `hero_controller.json > read_dodge`, données v95 (v90 à v94 prises par les PR fusionnées le même jour), GDD Contrôleur règle 10 + F4b + réglages. Tests : `tests/unit/heroes/read_dodge_rules_test.gd` (7), `tests/integration/heroes/read_dodge_test.gd` (6, par le vrai `Combat.apply`). Vérifié dans l'arène avec un vrai Tireur (`tools/qa/capture_esquive_lue.gd`, scénarios `esquive`, `controle`, `dash_seul`) : sans dash l'orbe fait 10 dégâts ; dash à 1,9 m de l'orbe → 0 dégât, recharge 0,333 s au lieu d'environ 0,6, coup suivant 30 au lieu de 20, bonus consommé. Planche `production/qa/evidence/esquive-lue-planche-2026-12-02.jpg` (dash ordinaire / esquive lue / coup renforcé). Relecture DA indépendante : 1re passe « visible de justesse, flash trop blanc, coup renforcé indistinct » → or saturé, flash plafonné, éclats ×1,6 sur les côtés (vers l'avant, la cible les cachait), coup lourd. Golden solo Linux régénéré à part (424 → 429 dégâts : le bot lit une esquive ; vu revenir à 424 avec `read_dodge.enabled = false`). Suite complète 2187 tests, seul écart le golden attendu, régénéré puis repassé vert ; après fusion de `main` (#158, #161, #164) : `tools/run_tests.sh` 2189 / 2189, puis 2195 / 2195 après #160, 2223 / 2223 après #162 et #163, 2241 / 2241 après #169, puis relancée après #168 et #170, code 0. Commits poussés sur la branche `claude/2026-12-02-esquive-lue`, PR #167, fusionnée dans `main` par Claude. Reste : avis de Juan David en jeu (manette, mêlée, boss) ; pas encore de signe sur l'arme entre l'esquive et le coup renforcé (idée de la relecture, à décider) ; en coop l'éclat et le son ne se jouent que chez l'hôte (le bonus et la recharge, eux, passent par l'autorité et l'accusé de prédiction) ; le chiffre de dégâts reste blanc (l'or est déjà pris par les critiques) ; air dash non rendu par l'esquive lue.
 - 2026-12-02 (Claude) : **sons et musique présents dans le .exe** (feuille de route M1). Les 7 événements `local_only`
   (prises « catalogue Edge », lues dans l'éditeur seulement) ont maintenant un fichier publié CC0
