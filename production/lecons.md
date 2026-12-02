@@ -126,8 +126,6 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   Marche : fil fin, émission ≤ 1, teinte du corps, bande calcinée ; juger une mêlée de 8 ; « haut » = os du squelette.
 
 ## Écran de crédits (mission à la demande, 2026-12-02)
-- Mission lancée sans identifiant (3 sessions à la même seconde) : attendre que les deux autres réservent leur PR
-  brouillon a désigné la mienne sans doublon. Ne jamais deviner une mission quand un autre lancement peut la prendre.
 - Licences : une mention ne suffit pas. OFL = texte complet LIVRÉ dans l'export ; CC BY = lien de licence + « modifié » ;
   l'année se lit dans le fichier de licence, pas dans une note du dépôt (Inter était « 2016 » au lieu de 2020).
 - Lint des chaînes de `src/ui/` : même `"%s — %s"` compte (lettre + accent) ; concaténer, codes d'erreur sans espace.
@@ -138,18 +136,11 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   l'entrée en scène déclenche). Lire les journaux des deux premières parties avant d'en lancer douze.
 - Avec un bot, seuls les écarts entre héros (même bot) sont solides : ne régler ni les morts ni les PV des boss sur ses
   valeurs absolues. Ne pas mélanger dans un tableau deux versions de l'outil (champ absent ≠ 0).
-- Mission lancée sans son message : l'heure de démarrage du conteneur (`ps -o lstart -p 1`) tombait à la seconde du
-  `run_at` d'une seule mission de la base de la page ; recoupé avec les PR brouillon des autres sessions avant de réserver.
 
 ## Signal de coop (mission à la demande, 2026-12-02)
-- Mission sans message (4e fois) : j'ai d'abord réservé la mauvaise dans la base, avant de lire ces leçons ; l'heure du
-  conteneur désignait « signal ». Devenu règle (Attentes + Pièges de `bs-avance`).
-- Une erreur de syntaxe GDScript fait pendre une capture `-s` sans fin : toujours `timeout` + chercher `SCRIPT ERROR`.
-- Relecture DA du signal : la couleur seule ne dit pas QUI (J1 blanc cassé ≈ J3 gris-bleu de nuit) → étiquette « J3 ».
+- Mission sans message (4e fois) : base touchée avant de lire ces leçons → règle (Attentes, Pièges de `bs-avance`).
+  Erreur de syntaxe = capture `-s` pendue : `timeout` + `SCRIPT ERROR`. Couleur seule ne dit pas QUI : étiquette « J3 ».
 
 ## Jour et nuit selon la carte (mission à la demande, 2026-12-02)
-- Mission sans message : j'ai pris la plus prioritaire non réservée (réservation pinnée `if_version` dans la base, puis
-  PR brouillon). Après coup, `ps -o lstart -p 1` (16:07:14) désignait l'écran de crédits, fait par une relance (#175) :
-  pas de doublon, mais vérifier l'heure du conteneur AVANT de choisir.
 - Un jour « correct » à l'œil était terne (relecture DA : NON, « gris, smog ») : ciel plus clair que la scène = scène
   écrasée. Ce qui a marché : soleil bas et fort, ombres lavande, pierre gris lavande, ciel cobalt, comparé côte à côte.
