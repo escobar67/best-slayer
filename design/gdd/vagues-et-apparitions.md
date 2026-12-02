@@ -238,7 +238,14 @@ Dans `assets/data/arena_waves.json` (nouveau schéma) :
   violette en vague de Faille), voile rouge qui la remplit, lueur douce au sol devant elle, trois chevrons au sol qui
   défilent vers l'arène ; vive pendant la pause, plus
   discrète pendant la vague, fondu à la fermeture (`arena_waves.json > gates > look`). Forme d'une porte, jamais une
-  colonne (balises des événements) ni un disque (télégraphes). Son d'annonce : à faire (aucun son dédié).
+  colonne (balises des événements) ni un disque (télégraphes).
+- Son des portes (2026-12-02), joué à la position de chaque porte, une fois par temps : **annonce** `gate_announce`
+  (P1 : jamais coupé, audible hors champ, il dit d'où vient la vague — deux coups de tambour de guerre, pierre qui frotte,
+  sol qui gronde ; ni cloche ni cuivre, réservés à `wave_start`) ; **ouverture** `gate_open` au début de la vague (P2 —
+  herse de métal qui grince et claque, coup sourd, air qui s'engouffre), sous la cloche de `wave_start`. Événements
+  nommés par `gates.look.sound_announce` / `sound_open` (vide = muet), niveaux dans `audio.json`, montage
+  `tools/audio/build_gate_sfx.py` (prises réelles CC0). Même son en vague de Faille. Chez l'invité, mêmes sons par
+  `mirror_gates`.
 - Bannière de vague : « Vague 7 » ; vague spéciale : nom + couleur propre + son distinctif, 2 s avant la première apparition.
 - Fin de vague : son de soulagement et gemmes qui volent vers les héros (existe).
 

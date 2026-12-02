@@ -102,3 +102,20 @@ func test_gate_status_packs_announced_then_open_gates() -> void:
 	wm.call("_start_next_wave")
 	await _frames(1)
 	assert_int(int(wm.call("gate_status"))).is_equal(1 << (int(ids[0]) + 8))
+
+
+## Son jumeau des portes (2026-12-02) : la porte annoncée joue `gate_announce`, puis `gate_open` quand la vague part,
+## une seule fois chacun, dans la vraie partie (le service audio est muet sans écran : on lit `last_sound`).
+func test_gate_plays_its_announce_then_its_open_sound() -> void:
+	await _frames(3)
+	var gate: Node = _gate_nodes()[0]
+	assert_str(str(gate.get("last_sound"))).is_equal("gate_announce")
+	gate.set("last_sound", "")
+	await _frames(10)   # la préparation continue : pas de second son d'annonce
+	assert_str(str(gate.get("last_sound"))).is_equal("")
+	wm.call("_start_next_wave")
+	await _frames(2)
+	assert_str(str(gate.get("last_sound"))).is_equal("gate_open")
+	gate.set("last_sound", "")
+	await _frames(30)
+	assert_str(str(gate.get("last_sound"))).is_equal("")

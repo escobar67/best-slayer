@@ -345,6 +345,24 @@
 			],
 			"duck": "boss"
 		},
+		"gate_announce": {
+			"volume_db": 0.0,
+			"bus": "Effets",
+			"priority": 1,
+			"files": [
+				"gate_announce_1.wav",
+				"gate_announce_2.wav"
+			]
+		},
+		"gate_open": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"gate_open_1.wav",
+				"gate_open_2.wav"
+			]
+		},
 		"level_up": {
 			"volume_db": -0.2,
 			"bus": "Interface",
