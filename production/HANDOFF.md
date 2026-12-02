@@ -35,9 +35,9 @@
   Réglage par défaut vérifié : boss final atteint à 27:57, 92 s mesurées avant le plafond ; 0 erreur de script.
   **À-coups** de 110 à 215 ms à l'arrivée des boss (Mère-Crachat, Grand Recycleur ; les scènes sont déjà préchargées :
   instanciation et `_ready`) et en vague 12 à 14 : à confirmer sur le PC, où ils seront plus courts mais sans doute
-  visibles. Vérifié : suite complète 2 320 / 2 320 (après fusion de `main` #173), passe avec fenêtre sous xvfb (rendu
+  visibles. Vérifié : suite complète 2 345 / 2 345 (après fusion de `main` jusqu'à #180), passe avec fenêtre sous xvfb (rendu
   logiciel : affichage et rapport OK, chiffres sans valeur). **Non vérifié : la mesure sur la RTX 4060** — c'est elle
-  qui dit si l'objectif 60 images/s est tenu. Commits poussés sur la branche, PR #179.
+  qui dit si l'objectif 60 images/s est tenu. Commits poussés sur la branche, PR #179, fusionnée dans `main` par Claude.
 - 2026-12-02 (Claude, mission à la demande `s-son-portes`, page de suivi, PR #180, branche `claude/2026-12-02-son-portes`) :
   **les portes des vagues s'entendent** (suite de la PR #165 ; GDD Vagues R9b § Visual/Audio, Sons & musique R2).
   Quand une porte se dresse pendant la pause : `gate_announce` à la position de la porte (deux coups de tambour de
