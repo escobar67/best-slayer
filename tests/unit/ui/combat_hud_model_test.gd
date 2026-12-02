@@ -136,7 +136,7 @@ func test_end_summary_time_defeat_lists_cause_and_stats() -> void:
 	var s := M.end_summary(false, "time", 754.0, 120, 9, 7, 4321)
 	assert_str(s["title"]).is_equal("DÉFAITE")
 	assert_str(s["cause"]).is_equal("Temps écoulé")
-	assert_array(s["lines"]).is_equal(["Temps : 12:34", "Kills : 120", "Niveau : 9", "Vague atteinte : 7",
+	assert_array(s["lines"]).is_equal(["Temps : 12:34", "Éliminations : 120", "Niveau : 9", "Vague atteinte : 7",
 		"Dégâts infligés : 4321"])
 
 

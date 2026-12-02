@@ -58,7 +58,7 @@ func test_time_defeat_shows_cause_stats_and_focuses_replay() -> void:
 	assert_bool(screen.visible).is_true()
 	assert_str((screen.get("cause_label") as Label).text).is_equal("Temps écoulé")
 	var lines := (screen.get("lines_label") as Label).text
-	for part in ["Temps : ", "Kills : 0", "Niveau : 1", "Vague atteinte : 7", "Dégâts infligés : "]:
+	for part in ["Temps : ", "Éliminations : 0", "Niveau : 1", "Vague atteinte : 7", "Dégâts infligés : "]:
 		assert_str(lines).contains(part)
 	var replay: Button = screen.get("replay_button")
 	assert_bool(replay.has_focus()).is_true()

@@ -11,6 +11,7 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, PR #161, branche `claude/2026-12-02-fins-boutons`, partie de #156) : **écrans de fin vérifiés par les vrais boutons** (priorité 5 de l'audit du 30). Outil `tools/qa/parcours_fins.gd` : trois parties lancées comme depuis le menu, fins validées par de vraies entrées envoyées à la fenêtre (clic souris sur « Rejouer », Échap, flèche droite puis Entrée sur « Hub ») ; 14 / 14 en headless, et avec fenêtre (xvfb) la souris est bien recapturée après « Rejouer ». Aucun bug de navigation trouvé. Seul défaut vu sur les captures : « Kills » en anglais sur l'écran de fin et au menu → « Éliminations », comme la légende du HUD (`assets/i18n/fr.po`, `main_menu.gd`, trois tests mis à jour, l'un vu échouer avec l'ancien mot). Captures `production/qa/evidence/fins-boutons-2026-12-02/planche.jpg`. Suite complète 2168 / 2168 (cloud, Godot 4.7.2). Note : le verrou de l'écran de fin se compte en temps réel, un outil en `--fixed-fps` doit attendre en millisecondes. Reste : la capture du hub après la fin n'a pas été prise (rendu logiciel trop lent), le passage au hub est vérifié sans fenêtre.
 - 2026-12-02 (Claude, mission à la demande, PR #164) : **test de la cape du Fantassin déterministe.** `tests/unit/player/fantassin_cape_test.gd`
   échouait au hasard en suite complète (1,2 à 1,3 cm de cape dans le corps, jamais seul) : il avançait la simulation au
   temps réel (`Time.get_ticks_usec`) pendant que le moteur avançait l'animation et les ressorts avec le delta de l'image.
