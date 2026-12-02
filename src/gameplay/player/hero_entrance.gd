@@ -120,7 +120,10 @@ func play(phase: String) -> bool:
 	if _waiting:
 		anim_player.speed_scale = 0.0
 	set_process(true)
-	_apply()
+	# Pose seule : les effets de l'instant 0 partent à la première image de `_process`. `play` est souvent appelé
+	# pendant le `_ready` de l'arène (`MatchServer.start`), quand son nœud refuse tout `add_child()` (audit du
+	# 2026-11-30, arrivée de Brèche au Radôme) ; derrière l'écran de chargement, ils attendent aussi qu'il s'efface.
+	_apply(false)
 	# Son d'arrivée (2026-11-27) : vaisseau qui descend, joué à la position du héros, uniquement pour l'arrivée
 	if phase == "arrival":
 		Audio.play("hero_arrival", hero.global_position)
@@ -201,7 +204,8 @@ func _player_moving() -> bool:
 	return Vector2(hero.velocity.x, hero.velocity.z).length() > 0.6 or bool(hero.get("is_attacking")) or bool(hero.get("is_dashing"))
 
 
-func _apply() -> void:
+## Pose la séquence au temps courant ; `fire` à faux n'émet pas les effets dont l'instant est atteint.
+func _apply(fire := true) -> void:
 	var offset: Variant = _block.get("offset", [])
 	var up := Rules.track(offset, _time, "up", 0.0)
 	var back := Rules.track(offset, _time, "back", 0.0)
@@ -210,7 +214,8 @@ func _apply() -> void:
 	var walls: Variant = _block.get("walls", [])
 	if walls is Array and not (walls as Array).is_empty() and _animator.has_method("set_walls"):
 		_animator.call("set_walls", Rules.track(walls, _time, "spread", 1.0), Rules.track(walls, _time, "drop", 0.0))
-	_fire_events(_time / maxf(_length, 0.001))
+	if fire:
+		_fire_events(_time / maxf(_length, 0.001))
 
 
 ## Effets aux instants `fx` de la phase (`[{"at": 0.45, "kind": "slam"}, ...]`, fraction de la durée), une fois chacun.

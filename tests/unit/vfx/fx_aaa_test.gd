@@ -72,6 +72,49 @@ func test_burst_outside_the_tree_or_empty_is_refused() -> void:
 	assert_bool(FxBursts.emit(host, FxBursts.EMBERS, Vector3.ZERO, Vector3.UP, Color.WHITE, 0)).is_false()
 
 
+## Audit du 2026-11-30 : un réservoir créé pendant que la scène préparait ses enfants restait hors de l'arbre, et
+## chaque gerbe suivante plaçait un émetteur hors de l'arbre (`!is_inside_tree()` en combat avec Brèche).
+func test_orphan_pool_left_by_a_refused_add_is_replaced_by_one_in_the_tree() -> void:
+	# Arrange
+	var host := Node3D.new()
+	add_child(host)
+	auto_free(host)
+	var scene: Node = get_tree().current_scene if get_tree().current_scene != null else host
+	var previous: Variant = scene.get_meta(FxBursts.POOL_META, null)
+	var orphan := Node3D.new()
+	scene.set_meta(FxBursts.POOL_META, orphan)
+	# Act
+	var sent := FxBursts.emit(host, FxBursts.SPARKS, Vector3.ZERO, Vector3.UP, Color.WHITE, 8)
+	# Assert
+	var holder := scene.get_meta(FxBursts.POOL_META) as Node
+	assert_bool(sent).is_true()
+	assert_bool(holder.is_inside_tree()).is_true()
+	assert_bool(is_instance_valid(orphan)).is_false()
+	if is_instance_valid(previous) and previous != holder:
+		(previous as Node).queue_free()
+
+
+func test_shockwave_asked_while_its_parent_sets_up_children_is_skipped() -> void:
+	# Arrange : un enfant qui demande l'onde dans son `_ready`, quand le parent refuse tout `add_child()`
+	var script := GDScript.new()
+	script.source_code = """extends Node3D
+var result: Variant = 0
+func _ready() -> void:
+	result = load("res://src/vfx/aaa/fx_shock.gd").spawn(get_parent(), Vector3.ZERO, 2.0)
+"""
+	script.reload()
+	var parent := Node3D.new()
+	var child := Node3D.new()
+	child.set_script(script)
+	parent.add_child(child)
+	# Act
+	add_child(parent)
+	auto_free(parent)
+	# Assert
+	assert_object(child.get("result")).is_null()
+	assert_int(parent.get_child_count()).is_equal(1)
+
+
 func test_every_hero_attack_sound_points_to_a_known_event() -> void:
 	var events: Dictionary = GameData.get_domain("audio").get("events", {})
 	for domain in ["hero_fantassin", "hero_severe", "hero_breche", "hero_demain_9"]:
