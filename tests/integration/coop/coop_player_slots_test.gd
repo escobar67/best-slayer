@@ -196,7 +196,7 @@ func test_end_summary_lists_the_local_player_after_the_team() -> void:
 	assert_bool(lines.has(tr("hud.end_team_kills") % 10)).is_true()
 	assert_bool(lines.has(tr("hud.end_my_kills") % 3)).is_true()
 	assert_bool(lines.has(tr("hud.end_my_damage") % 250)).is_true()
-	assert_array(solo["lines"] as Array).is_equal(["Temps : 5:00", "Kills : 10", "Niveau : 5", "Vague atteinte : 4",
+	assert_array(solo["lines"] as Array).is_equal(["Temps : 5:00", "Éliminations : 10", "Niveau : 5", "Vague atteinte : 4",
 		"Dégâts infligés : 900"])
 
 

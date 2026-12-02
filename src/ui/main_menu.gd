@@ -926,7 +926,7 @@ func _show_stats() -> void:
 	if st.is_empty():
 		return
 	var best := float(st.get("best_time", 0.0))
-	_stats.text = "Parties : %d   ·   Victoires : %d   ·   Kills : %d   ·   Meilleur temps : %s   ·   Meilleur niveau : %d" % [
+	_stats.text = "Parties : %d   ·   Victoires : %d   ·   Éliminations : %d   ·   Meilleur temps : %s   ·   Meilleur niveau : %d" % [
 		int(st.get("played", 0)), int(st.get("won", 0)), int(st.get("kills", 0)),
 		("%d:%02d" % [int(best) / 60, int(best) % 60]) if best > 0.0 else "—", int(st.get("best_level", 0))]
 
