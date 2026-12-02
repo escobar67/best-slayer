@@ -11,6 +11,21 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission à la demande `s-dissolution`, PR #172, branche `claude/2026-12-02-dissolution-ennemis`) :
+  **ennemis qui se dissolvent à la mort** (GDD Feedback & juice « Mort d'un ennemi : dissolution »). La dépouille ne
+  s'enfonce plus d'un bloc dans le sol. Dès 30 % du clip de mort, elle part en gros morceaux, de la tête vers les pieds
+  (l'axe suit l'os le plus haut du squelette, même couché). Un fil clair teinté de la couleur du corps borde la
+  découpe, avec une bande calcinée derrière, et quelques braises et un peu de suie en P4. Le corps a disparu en
+  1,1 à 1,3 s, contre 1,7 à 2,1 s avant.
+  Fichiers : `src/vfx/enemy_dissolve.gd`, `assets/shaders/enemy_dissolve.gdshader`, `enemy_animator.gd` > `_make_corpse`
+  / `_start_dissolve` / `_ash`, `feedback.json` > `enemy_dissolve` (`enabled: false` = ancien enfoncement).
+  Tests : `tests/unit/vfx/enemy_dissolve_test.gd`, vu échouer sur l'ancien code. Captures Forward+ :
+  `production/qa/evidence/dissolution-2026-12-02/` (outil `tools/qa/capture_dissolution.gd`, avant/après et mêlée de
+  8 ennemis). La relecture DA indépendante a dit NON deux fois (grain blanc saturé, puis croûte gris pâle en mêlée),
+  puis OUI à la 3e passe.
+  Reste à valider par Juan David en jeu sur carte graphique : effet jugé « discret » en plein écran (si trop sage :
+  `edge_energy` 0,8 → 1,0, pas plus), braises et suie à juger en mouvement, absence d'à-coup au premier ennemi tué
+  (shader compilé à la première mort). Les boss gardent leur propre dépouille.
 - 2026-12-02 (Claude, mission à la demande, PR #162) : **curseur de visée discret** (GDD HUD de combat R2, idée retenue
   par Juan David). Petit glyphe ivoire cerné de noir, posé à l'écran là où part le prochain coup du héros local
   (direction de la caméra, portée du héros, 1 m du sol) : entaille pleine en diagonale (Fantassin), crochets de remparts
@@ -1717,9 +1732,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-02 (Claude, mission à la demande `s-dissolution`, branche `claude/2026-12-02-dissolution-ennemis`) :
-  **ennemis qui se dissolvent à la mort** au lieu de s'enfoncer d'un coup dans le sol (dépouille de
-  `src/gameplay/enemies/enemy_animator.gd`, nouveau shader de dissolution, réglages `feedback.json`). Ne pas reprendre ailleurs.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
