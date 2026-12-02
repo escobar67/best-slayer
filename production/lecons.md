@@ -22,40 +22,24 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   honnêtement ce qui ne va pas encore.
 
 ## Sessions de conception (nuit du 2026-11-21, multijoueur)
-- Réussite : agents en parallèle (état des lieux, technique, coop, augments, prototype) puis **relecture croisée par un
-  agent qui n'a rien écrit** : elle a trouvé 4 vrais bloquants (sécurité de l'hôte, jeton de reconnexion, réapparition coop
-  absente du code, stick droit partagé caméra / choix de carte). Garder ce schéma pour tout document de conception.
-- Une estimation ne vaut pas une mesure : le prototype jetable a donné 230 ko/s en « naïf » quand l'estimation disait 148.
-  Pour une question technique chiffrable, mesurer avec un prototype dans `prototypes/` avant d'écrire la recommandation.
-- Les relecteurs indépendants ont aussi trouvé des **erreurs de calcul dans mes propres modèles** (dash « relançable »
-  qui n'existe pas dans le code, recul calculé avec une formule de GDD inexacte) : toute affirmation chiffrée sur le
-  comportement du jeu doit citer la ligne de code qui la prouve, et les scripts de calcul vont dans le dépôt
-  (`tools/balance/`), pas dans le bloc-notes.
+- Agents en parallèle puis **relecture croisée par un agent qui n'a rien écrit** (4 vrais bloquants trouvés, et des
+  erreurs de calcul dans mes propres modèles) : garder ce schéma pour tout document de conception.
+- Une estimation ne vaut pas une mesure (230 ko/s mesurés pour 148 estimés) : prototype dans `prototypes/` d'abord ;
+  toute affirmation chiffrée sur le jeu cite la ligne de code qui la prouve ; scripts de calcul dans `tools/balance/`.
+- Coûts évitables : consigne d'agent trop large, agent en worktree hors du dépôt, captures PNG (JPEG), web = titres seuls.
 
-## Graphismes (session planifiée du 2026-11-22, priorité « niveau LoL »)
-- Réussite : **captures Forward+ dans le cloud** — `apt-get install mesa-vulkan-drivers` (lavapipe) puis
-  `--rendering-driver vulkan` : SSR, SSIL, brouillard volumétrique et glow s'affichent comme sur le PC (opengl3 bascule en
-  Compatibility et ne montre rien de tout ça). Avec `--fixed-fps 30`, chaque image avance le jeu de 1/30 s : les effets
-  de 0,1 s tombent enfin dans les captures (`tools/qa/capture_graphismes.gd`).
-- Erreur corrigée avant livraison : ma 1re passe noyait l'image (brouillard volumétrique 0,014 = scène laiteuse, reflet
-  du contre-jour = tache blanche au sol, éclats d'impact qui effaçaient le rouge des ennemis). Le relecteur indépendant
-  l'a vu tout de suite. Leçon : un effet d'impact ne doit jamais effacer la couleur de lecture de la cible (cœur blanc
-  plafonné) ; un brouillard global se règle à quelques millièmes ; pas de spéculaire sur une lumière face caméra.
-- Le relecteur a répondu « NON, pas au niveau de LoL » : l'écart principal vient des modèles et de l'échelle des
-  personnages à l'écran, pas seulement de la lumière. Le dire honnêtement dans le rapport plutôt que d'annoncer un
-  « niveau LoL » atteint.
-- **Correction de Juan David (même jour)** : « ya aucun changement pratiquement graphiquement parlant », « on voit juste
-  des cercles avec des sortes d'éclairs par terre », « ça sent un jeu qui a 2 jours », « des effets vraiment très
-  différents entre chaque personnage ». Leçons : un changement de rendu doit se voir au premier coup d'œil (sinon il
-  n'existe pas) ; **plus de cercles + éclairs génériques au sol pour les héros** (réservés aux télégraphes ennemis) ;
-  chaque héros a son propre langage visuel (formes, matières, couleur), jamais une fonction d'effet partagée.
-- Capture d'effets : **relâcher** les touches (`_tap`, sinon coup chargé), figer les ennemis (`capture_kit_fx.gd`) ;
-  une fente au sol dans l'axe du coup est cachée par le héros vu de dos : la faire aussi en travers.
-- Validé par Juan David (2026-11-22) : « le résultat me plaît » pour le Fantassin refait (coupes nettes, dalle fendue,
-  plus de cercles). Méthode qui a marché : un langage visuel par héros, un module d'effets par héros, captures en
-  rafale avec ennemis figés, relecture DA indépendante, itérer jusqu'à ce que l'avant/après soit évident.
-- Piège vu sur Brèche et Demain-9 : une déchirure trop en zigzag ou un arc presque fermé au sol **relisent comme
-  l'éclair ou le cercle** que Juan David a refusés. Vérifier chaque forme contre ce refus avant de livrer.
+## Graphismes (session planifiée du 2026-11-22, priorité « niveau LoL ») — condensé le 2026-12-02
+- Captures Forward+ dans le cloud : `apt-get install mesa-vulkan-drivers` puis `--rendering-driver vulkan` (opengl3 =
+  Compatibility, sans SSR/SSIL/brouillard/glow) ; `--fixed-fps 30` pour que les effets brefs tombent dans les captures.
+- Effet d'impact : jamais effacer la couleur de lecture de la cible (cœur blanc plafonné) ; brouillard global à quelques
+  millièmes ; pas de spéculaire sur une lumière face caméra. Dire honnêtement « pas au niveau LoL » quand c'est le cas.
+- **Juan David** : « ya aucun changement pratiquement graphiquement parlant », « on voit juste des cercles avec des
+  sortes d'éclairs par terre », « des effets vraiment très différents entre chaque personnage ». Un changement de rendu
+  se voit au premier coup d'œil ; plus de cercles + éclairs au sol pour les héros (réservés aux télégraphes ennemis) ;
+  un langage visuel et un module d'effets par héros. Validé (« le résultat me plaît ») pour le Fantassin refait :
+  captures en rafale ennemis figés (`capture_kit_fx.gd`, touches relâchées), relecture DA indépendante, itérer.
+- Une déchirure en zigzag ou un arc presque fermé au sol relit comme l'éclair ou le cercle refusés : vérifier.
+  Une fente dans l'axe du coup est cachée par le héros vu de dos : la faire aussi en travers.
 
 ## Chantier coop (21-22 novembre) — condensé le 2026-11-25
 - Test d'or du solo : ne le régénérer que pour un écart voulu, commit séparé. Jamais de fusion sans relecture indépendante.
@@ -65,22 +49,18 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   drapeau d'écran envoyé par un client est borné par l'état du serveur et un plafond de temps.
 - Deux conversations fusionnent en parallèle : relire `origin/main` juste avant de fusionner, `data_version` +1 si les
   deux l'ont montée. Exe Windows contrôlable par Wine (`tools/release/wine_run.sh`).
-- 2026-12-02 : #155 a été fusionnée par une autre session pendant mes 14 min de suite. Pas besoin de rejouer : si
-  `git diff <arbre testé> origin/main` est vide (ou ne touche que hooks et docs), la suite déjà passée vaut pour `main`.
+- Fusion concurrente pendant la suite : si `git diff <arbre testé> origin/main` est vide (ou hooks/docs), pas de rejeu.
 - `-d` sans `--remote-debug` : la moindre erreur ouvre le débogueur et la suite attend pour toujours.
 
 ## Lisibilité en mêlée (session planifiée du 2026-11-23)
-- Un constat d'audit n'est pas un fait : « aucune répulsion entre ennemis » était faux (R6 existe, 1,2 m mesurés).
-  Chercher dans le code (`git grep`) et mesurer avant de construire ce qu'un audit dit manquant.
-- Les données chargées (`GameData`) sont en lecture seule : modifier `Feedback.cfg` en place lève une erreur de script
-  qui fige une capture sans rien écrire. Copier le dictionnaire (`duplicate(true)`) et le reposer sur l'autoload.
-- Caméra qui bouge : placer à l'écran d'après les positions réelles du moment ; un chiffre qui monte occupe son couloir.
-- La relecture DA a dit NON à la 1re passe (trait blanc « autocollant », chiffres trop éparpillés, recul inutile quand
-  des ennemis sont entre caméra et héros : monter vaut mieux que reculer). Itérer avec ses valeurs chiffrées a marché.
-- Barres de vie et code couleur du HUD (2026-11-23) : une capture qui « a l'air bonne » ne prouve pas la valeur visée (barres à 58 px au lieu de 104 : `PROJECTION_MATRIX[1][1]`
-  négatif en Compatibilité, corrigé par `abs()`) : mesurer en pixels sur la capture la grandeur qu'on vient de régler.
-- Changer une couleur de HUD oblige à revoir ses voisins (traînée, texte, fond) sur la capture ; un retour d'impact dans
-  la couleur d'un télégraphe peut l'imiter : pulsation courte, couleur d'alerte prioritaire.
+- Un constat d'audit n'est pas un fait (« aucune répulsion entre ennemis » était faux) : `git grep` et mesurer avant.
+- `GameData` est en lecture seule : copier (`duplicate(true)`) et reposer sur l'autoload, sinon la capture fige.
+- Caméra qui bouge : placer à l'écran d'après les positions du moment. Relecture DA « NON » à la 1re passe (trait blanc
+  « autocollant », recul inutile : monter vaut mieux que reculer) ; itérer avec ses valeurs chiffrées a marché.
+
+## Barres de vie et code couleur du HUD (2026-11-23)
+- Mesurer en pixels sur la capture la grandeur réglée (barres à 58 px au lieu de 104 : `PROJECTION_MATRIX[1][1]` négatif
+  en Compatibilité) ; changer une couleur oblige à revoir ses voisins ; un retour d'impact ne doit pas imiter un télégraphe.
 
 ## Attaques AAA de Sévère (session planifiée du 2026-11-24)
 - Un héros à distance ne se juge pas comme le Fantassin : ses coups éclatent derrière le groupe d'ennemis, cachés par
@@ -88,8 +68,10 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   marché : un signe près d'elle (flammes qui jaillissent des mains au finisher), une lame de feu en volume qui tourne
   sur chaque croissant lancé, et la pièce jouée seule à découvert (scénario `pieces` de `capture_fx_lab.gd`) pour juger
   sa forme avant de la juger en mêlée.
-- Feu en « pommes de pin » rayées = `fx_noise.png` lue dans le mauvais axe (B = filets le long de X).
-- Captures : héros invulnérable = il clignote (ennemis figés plutôt) ; jamais deux Godot à la fois (profil en lecture seule).
+- Feu en « pommes de pin » rayées = texture de filets lue dans le mauvais axe (`fx_noise.png` : B = filets le long de X).
+- Captures : héros invulnérable = il clignote (`body.visible`) ; ne pas le rendre invulnérable (ennemis figés).
+- Deux Godot en même temps affichent « profil en lecture seule » : attendre la ligne FIN d'une série avant la suivante.
+- Banque Oculus non téléchargeable (dépôt non autorisé) : sons en synthèse contrôlés au spectre ; le dire.
 ## Arène du Radôme 12 (2026-11-24) et mesure de performance (2026-12-02)
 - Scène de test d'arène = géométrie seulement : vérifier `SpawnPlacer` ; passage avec marge (3,6 m pour 3 m).
 - Images/s mesurées dans le cloud = sans valeur : livrer l'outil, mesurer sur le PC ; précharger `GameData` hors partie.
@@ -120,7 +102,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Sons d'alerte (2026-12-02) : temps fort AVANT la plus courte préparation, niveaux sur ~300 ms ; sinon « à écouter ».
 
 ## Lancement de partie et audit (2026-11-30)
-- Un champ qui promet « code BS ou n'importe quel mot » doit essayer le décodage du code complet, puis traiter le texte libre ; les préfixes explicites `BS-` et `BS ` et la longueur compacte `BS` + 14 caractères signalent un code mal recopié, même avec une ponctuation accidentelle. La relecture a évité qu'un contrôle ou caractère invalide devienne une autre graine, voire déclenche l'abandon d'une partie suspendue. Tester le même contrat depuis le menu et le hub, et effacer une erreur dès la modification du champ ou une nouvelle visite.
+- Champ « code BS ou n'importe quel mot » : décoder le code complet d'abord, traiter `BS-`, `BS ` et `BS`+14 caractères
+  comme un code mal recopié ; tester le même contrat depuis le menu et le hub, effacer l'erreur dès la modification.
 - Un parcours automatisé qui force boss et fin prouve que les scènes s'affichent, pas la durée d'une partie ni le retour par les vrais boutons ; consigner les limites de chaque capture. Les erreurs moteur pendant l'arrivée de Brèche sont une priorité même si la partie continue.
 - Augments (2026-11-30) : « Je ne clique jamais dessus, je ne vois pas l'intérêt » pour le Sablier fêlé : tester la valeur d'un légendaire en mêlée et face à un boss sans renfort. Les cartes générales nomment la compétence, les cartes de kit nomment la vraie attaque. Vérifier la jauge, les plafonds et les effets réels des nouveaux ultimes avant d'évaluer leur puissance.
 
@@ -136,8 +119,25 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Dissolution des ennemis : DA « NON » deux fois (grain blanc saturé ; croûte grise et taches blanches en mêlée : un bruit doux élargit le liseré).
   Marche : fil fin, émission ≤ 1, teinte du corps, bande calcinée ; juger une mêlée de 8 ; « haut » = os du squelette.
 
+## Écran de crédits (mission à la demande, 2026-12-02)
+- Mission lancée sans identifiant (3 sessions à la même seconde) : attendre que les deux autres réservent leur PR
+  brouillon a désigné la mienne sans doublon. Ne jamais deviner une mission quand un autre lancement peut la prendre.
+- Licences : une mention ne suffit pas. OFL = texte complet LIVRÉ dans l'export ; CC BY = lien de licence + « modifié » ;
+  l'année se lit dans le fichier de licence, pas dans une note du dépôt (Inter était « 2016 » au lieu de 2020).
+- Lint des chaînes de `src/ui/` : même `"%s — %s"` compte (lettre + accent) ; concaténer, codes d'erreur sans espace.
+
+## Parties mesurées par un bot (mission à la demande, 2026-12-02)
+- Corriger le bot AVANT la série : trois relances perdues (recul permanent sous 35 % de PV alors qu'il n'y a pas de
+  régénération = héros collé au mur 10 min ; héros à distance au contact ; fin de boss lue sur `tree_exiting`, que
+  l'entrée en scène déclenche). Lire les journaux des deux premières parties avant d'en lancer douze.
+- Avec un bot, seuls les écarts entre héros (même bot) sont solides : ne régler ni les morts ni les PV des boss sur ses
+  valeurs absolues. Ne pas mélanger dans un tableau deux versions de l'outil (champ absent ≠ 0).
+- Mission lancée sans son message : l'heure de démarrage du conteneur (`ps -o lstart -p 1`) tombait à la seconde du
+  `run_at` d'une seule mission de la base de la page ; recoupé avec les PR brouillon des autres sessions avant de réserver.
+
 ## Jour et nuit selon la carte (mission à la demande, 2026-12-02)
-- Mission sans message, autre choix que d'attendre : la plus prioritaire non réservée, réservée par une écriture pinnée
-  (`if_version`) dans la base puis la PR brouillon, après 13 min sans réservation des autres. Pas de doublon cette fois.
+- Mission sans message : j'ai pris la plus prioritaire non réservée (réservation pinnée `if_version` dans la base, puis
+  PR brouillon). Après coup, `ps -o lstart -p 1` (16:07:14) désignait l'écran de crédits, fait par une relance (#175) :
+  pas de doublon, mais vérifier l'heure du conteneur AVANT de choisir.
 - Un jour « correct » à l'œil était terne (relecture DA : NON, « gris, smog ») : ciel plus clair que la scène = scène
   écrasée. Ce qui a marché : soleil bas et fort, ombres lavande, pierre gris lavande, ciel cobalt, comparé côte à côte.
