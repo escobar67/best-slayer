@@ -14,7 +14,8 @@ verified-by: Juan David
 
 > **Status**: Approved
 > **Author**: Juan David + Claude (mode lean)
-> **Last Updated**: 2026-11-08
+> **Last Updated**: 2026-12-02 (portes des vagues, R9b et F6b : idée retenue par Juan David le 2026-12-02 ; valeurs
+> choisies par Claude, à valider en jeu)
 > **Last Verified**: 2026-11-08
 > **Implements Pillar**: Pilier 2 — Le hasard au service du joueur (chaque partie différente) ; Pilier 1 — lisibilité
 > (on n'est jamais pris par surprise)
@@ -23,8 +24,9 @@ verified-by: Juan David
 
 Vagues & apparitions décide **quels** ennemis arrivent, **combien**, **quand** et **où**. Chaque vague reçoit un **budget
 de points** qui grandit ; le jeu y « achète » des ennemis au hasard à graine, dans les limites de règles de mélange. Environ
-une vague sur quatre est **spéciale** (Horde, Feu d'artifice, Garde, Chasse à l'Élite). Les ennemis apparaissent en
-**anneau autour des héros**, toujours annoncés par un cercle au sol. En coop, il y a simplement **plus d'ennemis**.
+une vague sur quatre est **spéciale** (Horde, Feu d'artifice, Garde, Chasse à l'Élite). Chaque vague sort d'**une ou
+deux portes** au bord de l'arène, annoncées pendant la pause et différentes à chaque vague (R9b, 2026-12-02) ; chaque
+ennemi reste annoncé par un cercle au sol. En coop, il y a simplement **plus d'ennemis**.
 
 ## Overview
 
@@ -38,7 +40,9 @@ apparaître les ennemis par petits groupes, en respectant un plafond d'ennemis v
 
 « Ça monte, et je ne sais jamais tout à fait ce qui arrive. » Les premières vagues laissent respirer, puis l'arène se
 remplit. Une bannière « Feu d'artifice ! » fait sourire puis paniquer. Le joueur voit toujours un cercle au sol avant qu'un
-ennemi n'apparaisse : s'il se fait encercler, c'est qu'il s'est mal placé.
+ennemi n'apparaisse : s'il se fait encercler, c'est qu'il s'est mal placé. Pendant la pause, une porte rouge s'allume au
+bord de l'arène : « ils vont sortir de là ». Il choisit où les attendre, tient le passage ou se poste entre deux portes,
+et les vingt vagues ne se ressemblent plus.
 
 ## Detailed Design
 
@@ -60,7 +64,18 @@ ennemi n'apparaisse : s'il se fait encercler, c'est qu'il s'est mal placé.
 8. **Toujours annoncés** : chaque apparition est précédée d'un cercle au sol de 0,6 s (rouge pour le corps à corps, vert pour
    les tireurs, orange pour les Pétards, plus grand pour les Élites). Aucun ennemi n'apparaît sans cercle.
 9. **Position en anneau** (F6) : entre 9 et 22 m d'un héros choisi, jamais à moins de 8 m d'**aucun** héros, sur un sol libre,
-   dans l'arène, hors des zones dangereuses.
+   dans l'arène, hors des zones dangereuses. *Depuis le 2026-12-02, l'anneau n'est plus que le repli des portes (R9b) ;
+   il reste la règle des renforts de boss, des ennemis ramenés dans l'arène et des cartes sans porte.*
+9b. **Portes des vagues** (F6b, 2026-12-02) : chaque vague arrive par **une porte** (vagues 1 à 3 en solo) ou **deux**
+   (à partir de la vague 4, et toujours à plusieurs), choisies parmi les portes de la carte, au bord de l'arène (Cour :
+   8 portes à 24 m du centre ; Radôme 12 : 6 portes à 25 m, dont son entrée sud). Les portes sont tirées pendant la
+   préparation ou la pause qui précède la vague et **affichées aussitôt** (arche rouge tournée vers le centre,
+   chevrons au sol, lueur ; double flèche au bord de l'écran quand la porte n'est pas visible). Aucune porte de la vague
+   précédente n'est reprise, et deux portes d'une même vague sont à au moins 30 m l'une de l'autre. Pendant la vague,
+   les groupes sortent à tour de rôle de chaque porte ; la porte s'éteint quand toute la file est sortie. Les
+   contraintes de R9 restent vraies à la sortie (8 m des héros, sol libre, hors danger) : un héros qui campe sur une
+   porte fait sortir le groupe par l'autre porte, sinon par l'anneau (R9). Vague de Faille : portes violettes. Pas de
+   porte avant un boss (pause qui débouche sur un boss).
 10. **Fin de vague** (Gestion de partie F1) : tous les ennemis de la file sont apparus et morts, **ou** 65 s écoulées. À la
     fin, la file restante est annulée et toutes les gemmes au sol sont aimantées vers les héros (existant).
 11. **Boss** : à 10:00 et 20:00, la file en cours est annulée et les apparitions s'arrêtent (les ennemis déjà présents
@@ -142,6 +157,16 @@ emplacement tiré dans `spawns`), puis jusqu'à 25 essais : angle uniforme, rayo
 Un essai est valide s'il est à ≥ 8 m de tout héros, sur un sol libre, dans l'arène et à ≥ 4 m de toute zone dangereuse.
 Sans essai valide : l'essai le plus éloigné de tous les héros.
 
+**F6b — Porte et point de sortie** (2026-12-02) : nombre de portes `g(w, N) = 1` si `w < 4` et `N = 1`, sinon 2
+(`gates.count`, `count_late`, `late_from_wave`, `coop_count`). Tirage dans `spawns`, une fois par vague, pendant la pause :
+candidates = portes sur sol libre, privées de celles de la vague précédente (toutes si moins de `g` restent) ; première
+porte uniforme ; seconde uniforme parmi les candidates à ≥ `min_separation` = 30 m de la première (toutes les restantes à
+défaut). Point de sortie d'un groupe : jusqu'à `attempts` = 10 essais, angle uniforme, rayon uniforme dans
+[0 ; `spread` = 3] m autour de la porte, valide selon R9 ; sinon l'autre porte ; sinon F6. Les membres du groupe suivent
+R7 autour de ce point (donc à ≤ 3 + 1,4 m de la porte).
+*Exemple* (Cour, vague 4 solo) : portes 0 (0 ; −24) et 2 (24 ; 0), distantes de 33,9 m ; la porte 1 (17 ; −17), à
+18,4 m de la porte 0, n'aurait pas pu l'accompagner. Vague 5 : ni 0 ni 2.
+
 **F7 — Coop** : `M(N) = 1 + 0,6 × (N − 1)` → N = 2 : ×1,6 ; N = 3 : ×2,2 ; N = 4 : ×2,8. S'applique au budget (F1),
 aux Élites (F3) et au plafond (F5). Les gemmes sont divisées par `M(N)` (XP & niveaux), donc l'XP totale par joueur ne
 gonfle pas.
@@ -157,6 +182,15 @@ gonfle pas.
   de F4 l'excluent.
 - **Ennemi apparu dans un mur** (arène procédurale) : la validation de sol libre l'évite ; en dernier recours, il est
   téléporté au point valide le plus proche.
+- **Héros sur une porte** (R9b) : aucun point de cette porte n'est à 8 m de lui ; le groupe sort par l'autre porte,
+  sinon par l'anneau F6. Tenir une porte la « ferme » donc, mais pas la vague.
+- **Héros solo mort pendant la pause** : les portes sont tirées et annoncées quand même (R9 est vérifié à la sortie).
+- **Boss à l'heure pendant une pause où des portes sont annoncées** : les portes s'éteignent avec la file ; elles sont
+  tirées de nouveau dans la pause qui suit le boss.
+- **Partie suspendue pendant une pause** : les portes déjà annoncées sont sauvegardées (`gates_next`) et réaffichées à la
+  reprise sans nouveau tirage ; la mémoire de la vague précédente aussi (`gates_prev`).
+- **Coop en réseau** : l'hôte tire les portes ; les invités les reçoivent dans l'état de la partie (bits de l'état de
+  pause, `EventBatch.STATUS_GATES_SHIFT`) et les affichent seulement.
 - **Mutateur qui change les coûts** (VS) : les règles de mélange s'appliquent après le changement.
 - **Écarts avec le code actuel** : composition écrite à la main (5 vagues) au lieu du budget ; victoire à la vague 5 ;
   fin de vague au nettoyage seulement ; `max_alive` fixe à 6 ; pause de 3 s et préparation de 2 s ; `shuffle()` et
@@ -189,12 +223,20 @@ Dans `assets/data/arena_waves.json` (nouveau schéma) :
 | `health_growth_late` | 0,017 | Courbe F1b | Croissance supplémentaire après la vague 6 |
 | Chance de vague spéciale / garantie | 25 % / après 5 | 15 – 35 % | Surprise |
 | `M(N)` par joueur en plus | 0,6 | 0,4 – 0,8 | Difficulté en coop |
-| Anneau d'apparition | 9 – 22 m, ≥ 8 m | — | Encerclement |
+| Anneau d'apparition | 9 – 22 m, ≥ 8 m | — | Encerclement (repli des portes) |
+| Portes : nombre (`gates.count` / `count_late` / `late_from_wave` / `coop_count`) | 1 / 2 / vague 4 / 2 | `late_from_wave` 3 – 8 | Une seule entrée à tenir au début, deux fronts ensuite |
+| Portes : `min_separation` | 30 m | 20 – 40 | Deux portes d'une vague jamais côte à côte |
+| Portes : `spread` | 3 m | 2 – 5 | Au-delà, on ne lit plus d'où ils sortent |
+| Portes de la carte (`gate_points`) | Cour 8, Radôme 6 | ≥ 2 × `count_late` + 1 | Variété d'une vague à l'autre |
 | Taille des groupes / intervalle | 1 – 4 / 0,7 s | — | Rythme |
 
 ## Visual/Audio Requirements
 
 - Cercle d'apparition coloré par famille, qui grandit en 0,6 s (existe ; couleurs à étendre).
+- Porte de vague (R9b) : arche rouge (`#E0331F`, violette en vague de Faille) de 4,2 × 5,6 m tournée vers le centre,
+  voile qui la remplit, trois chevrons au sol qui défilent vers l'arène, lueur au pied ; vive pendant la pause, plus
+  discrète pendant la vague, fondu à la fermeture (`arena_waves.json > gates > look`). Forme d'une porte, jamais une
+  colonne (balises des événements) ni un disque (télégraphes). Son d'annonce : à faire (aucun son dédié).
 - Bannière de vague : « Vague 7 » ; vague spéciale : nom + couleur propre + son distinctif, 2 s avant la première apparition.
 - Fin de vague : son de soulagement et gemmes qui volent vers les héros (existe).
 
@@ -233,6 +275,8 @@ plafond de 60), `design/gdd/xp-et-niveaux.md` (F1 revenu, division par `M(N)`), 
 | CA-11 | R12 | En vague 11, un Faucheur en Normal solo a 216,75 PV selon F1b. En Élite, il a 1 083,75 PV avant affixe. | Logique — `tests/unit/waves/wave_composer_elites_test.gd` |
 | CA-12 | F7 | **Étant donné** N = 3 à la vague 1, **quand** on compose, **alors** budget 26,4 et plafond 13 (round(6 × 2,2)) ; la valeur d'une gemme de Faucheur vaut 1/2,2. | Logique — `test_coop_scaling.gd` |
 | CA-13 | R14 | **Étant donné** la même graine, **quand** on joue 10 vagues deux fois avec les mêmes entrées, **alors** compositions, types de vague, Élites, affixes et positions sont identiques ; le lint ne trouve aucun `randf()`/`shuffle()` global dans `src/gameplay/waves/`. | Intégration — `test_wave_determinism.gd` |
+| CA-15 | R9b, F6b | **Étant donné** 200 vagues de suite sur chaque carte, **quand** on tire les portes, **alors** aucune porte de la vague précédente n'est reprise, deux portes d'une même vague sont à ≥ 30 m, une porte sur sol bloqué n'est jamais tirée, et la même graine donne les mêmes portes. | Logique — `tests/unit/waves/wave_gates_test.gd` |
+| CA-16 | R9b | **Étant donné** la Cour au début d'une partie, **quand** la préparation commence, **alors** une porte est annoncée ; chaque apparition de la vague 1 est à ≤ `spread` + `group_radius` de cette porte ; la pause suivante annonce d'autres portes ; les portes s'éteignent quand la file est vide. | Intégration — `tests/integration/waves/wave_gates_flow_test.gd` |
 | CA-14 | F1 ↔ XP | **Étant donné** une simulation d'un joueur qui nettoie chaque vague à 80 % de sa durée, **quand** on mesure l'XP cumulée à 3, 10 et 25 min, **alors** elle reste à ±15 % de `X(t)` (XP & niveaux F1). | Intégration — simulation d'équilibrage |
 
 **Classement** : 8 **Logique** et 6 **Intégration**, tous bloquants pour le MVP (CA-12 en attente jusqu'à l'Alpha).

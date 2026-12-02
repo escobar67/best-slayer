@@ -821,14 +821,20 @@ func _pick_spawn_position(prefer_front := false) -> Vector3:
 
 # --- Portes des vagues (R9b) -------------------------------------------------------------
 
-## Pendant la préparation ou la pause qui précède une vague : tire ses portes (flux `spawns`, une fois) et les annonce.
+## Pendant la préparation ou la pause qui précède une vague : tire ses portes (flux `spawns`, une seule fois, même si
+## le héros attend sa réapparition : R9 est vérifié à la sortie de chaque groupe) puis les annonce. Après une reprise de
+## partie suspendue, les portes déjà annoncées sont reprises de la sauvegarde (`gates_next`) et seulement réaffichées.
+## Le test « sol libre » ne voit que le décor (couche 1 ; héros 2, ennemis 4) : même graine, mêmes portes.
 ## Sans porte pour cette carte (`gates.enabled` faux ou `gate_points` vide), rien : l'anneau F6 reste la règle.
 func _prepare_gates() -> void:
-	if not _next_gate_ids.is_empty() or not WaveGates.enabled(cfg) or not _any_hero_alive():
+	if not WaveGates.enabled(cfg):
 		return
 	var pts := WaveGates.points(cfg)
-	var n := WaveGates.count(current_wave + 1, _hero_count(), cfg)
-	_next_gate_ids = WaveGates.pick(pts, n, _prev_gate_ids, cfg, Rng.stream("spawns"), _spawn_floor_free)
+	if _next_gate_ids.is_empty():
+		var n := WaveGates.count(current_wave + 1, _hero_count(), cfg)
+		_next_gate_ids = WaveGates.pick(pts, n, _prev_gate_ids, cfg, Rng.stream("spawns"), _spawn_floor_free)
+	if not _gate_markers.is_empty():
+		return
 	var centers: Array = []
 	for i in _next_gate_ids:
 		centers.append(pts[i])
@@ -847,7 +853,8 @@ func _open_gates() -> void:
 		_prepare_gates()
 	_gate_ids = _next_gate_ids.duplicate()
 	_next_gate_ids.clear()
-	_prev_gate_ids = _gate_ids.duplicate()
+	if not _gate_ids.is_empty():
+		_prev_gate_ids = _gate_ids.duplicate()
 	_gate_cursor = 0
 	for marker in _gate_markers:
 		if is_instance_valid(marker):
@@ -861,6 +868,48 @@ func _close_gates() -> void:
 		if is_instance_valid(marker):
 			marker.call("close")
 	_gate_markers.clear()
+
+
+## État des portes pour les invités d'une coop en réseau (`host_replicator.gd`, état de la partie) : bits 0-7 =
+## portes annoncées pour la vague qui vient, bits 8-15 = portes ouvertes pendant la vague (indices dans `gate_points`).
+func gate_status() -> int:
+	var bits := 0
+	if phase == Phase.PREP or phase == Phase.BREAK:
+		for i in _next_gate_ids:
+			bits |= (1 << i) & 0xFF
+	elif phase == Phase.WAVE and not _gate_markers.is_empty():
+		for i in _gate_ids:
+			bits |= ((1 << i) & 0xFF) << 8
+	return bits
+
+
+## Portes affichées chez l'invité, par indice (miroir de `gate_status` de l'hôte).
+var _mirror_gates := {}
+
+
+## Invité : affiche les portes de l'hôte (`bits` de `gate_status`), sans tirage ni effet sur la partie.
+func mirror_gates(bits: int) -> void:
+	if not _replica:
+		return
+	var pts := WaveGates.points(cfg)
+	for i in pts.size():
+		var announced := bits & (1 << i) != 0
+		var opened := bits & (1 << (i + 8)) != 0
+		var marker: Node3D = _mirror_gates.get(i)
+		if not announced and not opened:
+			if marker != null and is_instance_valid(marker):
+				marker.call("close")
+			_mirror_gates.erase(i)
+			continue
+		if marker == null or not is_instance_valid(marker):
+			marker = WaveGateMarker.new()
+			add_child(marker)
+			marker.call("setup", pts[i], Vector3.ZERO, _gate_color(), WaveGates.settings(cfg).get("look", {}))
+			_mirror_gates[i] = marker
+		var state := "announce" if announced else "open"
+		if str(marker.get_meta("mirror_state", "")) != state:
+			marker.set_meta("mirror_state", state)
+			marker.call(state)
 
 
 ## Couleur des portes : `gates.color` (rouge des apparitions), violet de la Faille pendant une vague de Faille.
@@ -1170,7 +1219,8 @@ func suspend() -> bool:
 		"rng": Rng.snapshot(), "wave": current_wave, "elapsed": elapsed, "kills": kills,
 		"lives": lives_left, "mid_index": _mid_index, "used_mid": _used_mid_bosses,
 		"final_started": _final_started, "normal_streak": _normal_streak, "last_special": _last_special,
-		"next_wave_after_boss": _next_wave_after_boss, "anchor_cursor": _anchor_cursor, "gates_prev": _prev_gate_ids,
+		"next_wave_after_boss": _next_wave_after_boss, "anchor_cursor": _anchor_cursor, "gates_prev": _prev_gate_ids.duplicate(),
+		"gates_next": _next_gate_ids.duplicate(),
 		"rerolls_used": server.rerolls_used, "damage_dealt": server.damage_dealt,
 		"forge": server.forge_state(), "mutators": server.mutators.snapshot(),
 		"player": _player.call("save_state"),
@@ -1202,6 +1252,9 @@ func _restore(data: Dictionary) -> void:
 	_next_wave_after_boss = bool(data.get("next_wave_after_boss", false))
 	_anchor_cursor = int(data.get("anchor_cursor", 0))
 	_prev_gate_ids.assign((data.get("gates_prev", []) as Array).map(func(i: Variant) -> int: return int(i)))
+	# portes déjà annoncées au moment de la sauvegarde : reprises telles quelles (aucun nouveau tirage)
+	_close_gates()
+	_next_gate_ids.assign((data.get("gates_next", []) as Array).map(func(i: Variant) -> int: return int(i)))
 	if events:
 		events.call("restore", data.get("events", {}))   # pactes reposés avant les PV sauvegardés
 	if rift:

@@ -91,3 +91,14 @@ func test_gates_close_once_the_queue_is_empty() -> void:
 	var left := arena.find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool:
 		return n.get_script() == preload("res://src/vfx/wave_gate_marker.gd"))
 	assert_array(left).is_empty()
+
+
+## Coop en réseau : l'état des portes part chez les invités dans l'état de la partie (bits 0-7 annoncées, 8-15 ouvertes).
+func test_gate_status_packs_announced_then_open_gates() -> void:
+	await _frames(3)
+	var ids: Array = (wm.get("_next_gate_ids") as Array).duplicate()
+	assert_int(ids.size()).is_equal(1)
+	assert_int(int(wm.call("gate_status"))).is_equal(1 << int(ids[0]))
+	wm.call("_start_next_wave")
+	await _frames(1)
+	assert_int(int(wm.call("gate_status"))).is_equal(1 << (int(ids[0]) + 8))
