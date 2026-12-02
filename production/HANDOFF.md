@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude) : **garde-fou Git, plus de push direct sur `main`** (feuille de route M0). `.claude/hooks/validate-push.sh` bloque désormais (exit 2) `git push origin main`, `HEAD:main`, `refs/heads/main` et un
+  push sans branche nommée depuis `main` ; pousser une autre branche depuis `main` reste permis, `release/*` garde
+  l'avertissement. `AGENTS.md` §6 aligné (la ligne « la VM de Claude n'a pas accès GitHub » contredisait `bs-livraison`),
+  `.claude/docs/hooks-reference.md` mis à jour. Vérifié : 11 commandes passées au hook (5 bloquées, 6 permises). Ne
+  touche pas Codex ni Juan David (le hook ne tourne que dans Claude Code). Poussé, PR ouverte.
 - 2026-12-02 (Claude) : **scène de mesure de performance réelle** (feuille de route M0). `tests/perf/arena_60_enemies.tscn`
   (+ `perf_driver.gd`, `perf_stats.gd`), lanceur Windows `tools/perf/mesure_perf.bat`, tests `tests/unit/perf/`,
   section dans `tests/README.md`. Mesure le vrai rendu (V-Sync coupée) sur la Cour puis le Radôme : vide, 30, 60 ennemis,
