@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude) : **sons et musique présents dans le .exe** (feuille de route M1). Les 7 événements `local_only`
+  (prises « catalogue Edge », lues dans l'éditeur seulement) ont maintenant un fichier publié CC0
+  (`tools/audio/build_export_sfx.py`, crédits dans `assets/audio/CREDITS.md`) ; contrôle au spectre fait, écoute non.
+  Dans l'éditeur, une prise locale garde la priorité (Juan David entend encore l'ancienne). Musique : sans « Call of Tyr »
+  local, la partie se taisait ; elle joue maintenant la musique publiée, et en dernier recours `hub.ogg` (l'arène n'a
+  plus de couche de base publiée depuis la PR #150). **Décision prise seul** : `hub.ogg` en combat plutôt que le silence,
+  en attendant une vraie musique de combat sous licence (feuille de route : banques libres). Tests :
+  `audio_variants_test > test_no_event_is_silent_in_the_exported_game`, `match_music_fallback_test` (vu échouer avant).
+  Export Windows vérifié : les 7 sons et `hub.ogg` sont dans le paquet. `data_version` 91. PR #170.
 - 2026-12-02 (Claude, mission à la demande, PR #163, branche `claude/2026-12-02-alerte-sonore-ennemis`, commits poussés) :
   **chaque ennemi annonce son attaque avec son propre son** (GDD Sons & musique R6, CA-06). Faucheur : lame tirée du
   fourreau + tintement d'acier ; Tireur : gorge qui se remplit + aspiration ; Tank : acier qui grince + verrou qui
@@ -1703,7 +1712,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-02 (Claude) : **sons et musique présents dans le .exe** (feuille de route M1) : 7 sons `local_only` remplacés par des prises CC0, musique publiée en repli quand le WAV local manque. Branche `claude/2026-12-02-sons-export`. Ne pas reprendre ailleurs.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
