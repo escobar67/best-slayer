@@ -1508,6 +1508,28 @@ func melee_reach() -> float:
 	return attack_range * (stat("sword_reach_mult") if hero_id == "fantassin" else 1.0)
 
 
+## Curseur de visée du HUD (2026-12-02), lecture seule : direction du prochain coup (celle de la caméra, comme
+## `_start_attack`), portée, point de convergence des remparts, prochain coup du combo (`step`, −1 quand Sévère n'a
+## aucun croissant prêt) et s'il s'agit du finisher. Aucun effet sur la simulation.
+func aim_preview() -> Dictionary:
+	var n := combo_damage.size()
+	var cs := _combo_as_host()   # héros prédit : le combo tel que l'hôte le compte (il fait foi)
+	var step := 0
+	if _pause_ready and _moves != null and _moves.pause_finisher_ready(cs, n, _attack_runner.combo_window_left):
+		step = n - 1   # clic, clic, pause : le prochain clic ouvre le finisher « pause » (comme `_start_attack`)
+	elif n > 0 and cs >= 0 and (is_attacking or _attack_runner.combo_window_left > 0):
+		step = (cs + 1) % n
+	var reach := melee_reach()
+	var convergence := 0.0
+	if hero_id == "severe" and _roster_kit != null and _roster_kit.crescents != null:
+		step = _roster_kit.crescents.next_step()
+	elif hero_id == "breche":
+		reach = attack_range * stat("rempart_range_mult")
+		convergence = float(hero.get("attack", {}).get("convergence", 0.0)) * stat("rempart_range_mult")
+	return {"dir": Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y), "reach": reach, "convergence": convergence,
+		"step": step, "finisher": n > 0 and step == n - 1, "dead": _dead}
+
+
 func _hero_opts(extra: Dictionary = {}) -> Dictionary:
 	var o := {"source": self, "team": "hero", "damage_stat": damage_multiplier(), "crit_damage": stat("crit_damage")}
 	if _read_ticks > 0 and not bool(extra.get("soft", false)):
