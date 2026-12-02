@@ -21,9 +21,9 @@
   `design/ux/style-interface.md` § 3, `assets/ui/fonts/CREDITS.md`. Tests `tests/unit/ui/ui_theme_fonts_test.gd`
   (dont balayage de `src/` contre les anciennes polices, vu échouer sur une référence plantée). Captures
   `production/qa/evidence/typo-*-{classique,celeste}-{avant,apres}-1920x1080.jpg` (`tools/qa/capture_typographie.gd
-  -- <étiquette> <style> [hud-seul]`, avec `--fixed-fps 30` pour les chiffres de dégâts). Suite complète : 2 175 cas,
-  1 échec préexistant (test d'or du solo, identique sur `main` ; référence régénérée dans les PR #156 et #158).
-  Relecture indépendante faite, ses points corrigés. Poussé sur `claude/2026-12-02-typo-cinzel-inter`, PR #160.
+  -- <étiquette> <style> [hud-seul]`, avec `--fixed-fps 30` pour les chiffres de dégâts). Suite complète après fusion de
+  `main` : 2 180 / 2 180, code 0 (Godot 4.7.2 Linux, cloud).
+  Relecture indépendante faite, ses points corrigés. Poussé sur `claude/2026-12-02-typo-cinzel-inter`, PR #160, fusionnée dans `main`.
   Reste : validation par Juan David sur son PC ; page web `tools/release/page_alpha/` encore en Pirata One / Oxanium.
 - 2026-12-02 (Claude, PR #161, branche `claude/2026-12-02-fins-boutons`, partie de #156) : **écrans de fin vérifiés par les vrais boutons** (priorité 5 de l'audit du 30). Outil `tools/qa/parcours_fins.gd` : trois parties lancées comme depuis le menu, fins validées par de vraies entrées envoyées à la fenêtre (clic souris sur « Rejouer », Échap, flèche droite puis Entrée sur « Hub ») ; 14 / 14 en headless, et avec fenêtre (xvfb) la souris est bien recapturée après « Rejouer ». Aucun bug de navigation trouvé. Seul défaut vu sur les captures : « Kills » en anglais sur l'écran de fin et au menu → « Éliminations », comme la légende du HUD (`assets/i18n/fr.po`, `main_menu.gd`, trois tests mis à jour, l'un vu échouer avec l'ancien mot). Captures `production/qa/evidence/fins-boutons-2026-12-02/planche.jpg`. Suite complète 2168 / 2168 (cloud, Godot 4.7.2). Note : le verrou de l'écran de fin se compte en temps réel, un outil en `--fixed-fps` doit attendre en millisecondes. Reste : la capture du hub après la fin n'a pas été prise (rendu logiciel trop lent), le passage au hub est vérifié sans fenêtre.
 - 2026-12-02 (Claude, mission à la demande, PR #164) : **test de la cape du Fantassin déterministe.** `tests/unit/player/fantassin_cape_test.gd`
