@@ -948,7 +948,7 @@ func _left(l: Label) -> Label:
 	return l
 
 
-## Libellé court (titre de réglage) en police technique Oxanium.
+## Libellé court (titre de réglage) en police des libellés courts (Cinzel).
 func _tech(l: Label) -> Label:
 	l.theme_type_variation = &"TechLabel"
 	return l

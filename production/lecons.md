@@ -51,8 +51,7 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   différents entre chaque personnage ». Leçons : un changement de rendu doit se voir au premier coup d'œil (sinon il
   n'existe pas) ; **plus de cercles + éclairs génériques au sol pour les héros** (réservés aux télégraphes ennemis) ;
   chaque héros a son propre langage visuel (formes, matières, couleur), jamais une fonction d'effet partagée.
-- Capture d'effets : l'outil doit **relâcher** les touches (`_tap`) — la dernière trame est répétée, une attaque
-  « appuyée » devient un coup chargé. Figer les ennemis et rendre le héros invulnérable pour juger un effet
+- Capture d'effets : **relâcher** les touches (`_tap`), sinon une attaque « appuyée » devient un coup chargé. Figer les ennemis et rendre le héros invulnérable pour juger un effet
   (`tools/qa/capture_kit_fx.gd`) ; une fente au sol dans l'axe du coup est masquée par le héros vu de dos : la faire
   aussi en travers.
 - Validé par Juan David (2026-11-22) : « le résultat me plaît » pour le Fantassin refait (coupes nettes, dalle fendue,
@@ -103,10 +102,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - La banque Oculus n'était pas téléchargeable depuis la session (dépôt source non autorisé) : sons de Sévère en synthèse
   pure, contrôlés au spectre (`tools/audio/check_attack_sfx.py`). Le dire, ne pas prétendre l'avoir utilisée.
 ## Arène du Radôme 12 (2026-11-24) et mesure de performance (2026-12-02)
-- Une scène de test d'arène valide la géométrie, pas le jeu : vérifier le placement réel (`SpawnPlacer`) avant de brancher
-  une arène non carrée ; un passage tout juste à la cote échoue au test de connexité : garder une marge (3,6 m pour 3 m).
-- Une mesure d'images/s dans le cloud (rendu logiciel, ~3 s par image) ne vaut rien : livrer l'outil vérifié, la mesure se
-  fait sur le PC. Un script hors partie doit précharger `GameData` (ce n'est pas un autoload).
+- Scène de test d'arène = géométrie seulement : vérifier `SpawnPlacer` ; passage avec marge (3,6 m pour 3 m).
+- Images/s mesurées dans le cloud = sans valeur : livrer l'outil, mesurer sur le PC ; précharger `GameData` hors partie.
 - CI : un échec qui n'existe que sur la CI se diagnostique en faisant AFFICHER l'état par le test (message d'échec
   détaillé, lignes du moteur dans le journal), pas en relisant le code : trois cycles à l'aveugle avant la vraie cause.
 
@@ -142,9 +139,12 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 ## Augments (2026-11-30)
 - « Je ne clique jamais dessus, je ne vois pas l'intérêt » pour le Sablier fêlé : tester la valeur d'un légendaire en mêlée et face à un boss sans renfort. Les cartes générales nomment la compétence, les cartes de kit nomment la vraie attaque. Vérifier la jauge, les plafonds et les effets réels des nouveaux ultimes avant d'évaluer leur puissance.
 
-## Sessions du 2026-12-02 (effets, texte d'objet, cape, esquive lue)
+## Sessions du 2026-12-02 (effets, texte d'objet, cape, esquive lue, typographie)
 - Un effet lancé depuis `play`/`_ready` pendant le chargement d'une scène échoue (`add_child()` refusé) et peut laisser un nœud orphelin qui casse tout ce qui suit : déclencher à la première image. Reproduire avec le vrai chemin (`MatchSettings.intro = true`), pas une scène de test.
 - Une référence golden par système (`.linux.json`) vieillit quand l'autre outil ne tourne que sous Windows : la rejouer en début de session cloud.
 - Texte 3D : taille fixe à l'écran pour l'info du joueur ; toujours une capture avant/après, et une 2e passe si la 1re est illisible.
 - Test de simulation (cape) instable sous charge : pas fixe (`Skeleton3D`/`AnimationPlayer` en mode manuel + `advance(dt)`), phase cosmétique fixée, mesures identiques sous charge comme preuve.
 - Esquive lue : 2e fois qu'un effet lancé vers l'avant est caché (par la cible, vue de dos) → règle dans `bs-team-vfx`. Un bonus de dégâts déplace le golden solo : prouver la cause en coupant le réglage avant de régénérer. Session lancée sans son message de mission : ne pas choisir au hasard parmi plusieurs lancements.
+- Typographie Cinzel + Inter : le 1 de Cinzel se lit « I » (« NIVEAU I », touche « [I] » face à l'aide « touches 1 / 2 / 3 ») : tout chiffre à lire
+  va en Inter. Changer une police partagée oblige à revoir chaque écran qui l'utilisait, pas seulement le thème.
+- Capture de chiffres de dégâts : `--fixed-fps 30` et une cible par chiffre (deux chiffres sur la même cible fusionnent).
