@@ -94,7 +94,9 @@ func _run() -> void:
 			_skill = arg.trim_prefix("jeu=")
 	var hero_data: Dictionary = GameData.load_json("res://assets/data/heroes/%s.json" % _hero_id)
 	var reach := float((hero_data.get("attack", {}) as Dictionary).get("range", 2.6))
-	_ranged = reach >= 5.0
+	# Brèche (Rempart) a une portée de 5,8 m mais se joue au contact : avant le 2026-12-02 le bot la jouait comme une
+	# héroïne à distance qui recule dès qu'un ennemi approche (rapport equilibrage-roles-2026-12-02)
+	_ranged = reach >= 5.0 and str(hero_data.get("role_id", "")) != "rempart"
 	_keep_range = maxf(reach * (KEEP_RANGE_RATIO_RANGED if _ranged else KEEP_RANGE_RATIO), 1.2)
 	var settings := root.get_node("MatchSettings")
 	settings.set("hero", _hero_id)

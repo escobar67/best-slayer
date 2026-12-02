@@ -2,11 +2,15 @@ extends SceneTree
 ## Banc d'essai au mannequin (option A du rapport `production/qa/equilibrage-20-vagues-2026-12-02.md`, 2026-12-02) :
 ## mesure les dégâts par seconde RÉELS de chaque kit, dans le jeu, à niveau et objets égaux (niveau 1, aucun objet),
 ## sur des mannequins immobiles, et les compare au DPS de rotation que prévoit le modèle d'équilibrage
-## (`tests/balance/balance_model.gd > rotation_dps`, même niveau et mêmes objets).
+## (`tests/balance/balance_model.gd > raw_rotation_dps`, même niveau et mêmes objets). Ses résultats se reportent dans
+## `heroes/<id>.json > balance > measured`, qui recale le modèle des tests.
 ##
-## Deux essais par héros :
+## Trois essais par héros :
 ## - « cible » : un seul mannequin (le boss) ;
-## - « groupe » : 8 mannequins serrés devant le héros (la vague).
+## - « groupe » : 8 mannequins serrés devant le héros (une meute au contact) ;
+## - « vague » : 8 mannequins étalés sur deux rangs de 5,4 m de large (une vague qui arrive, plus favorable aux
+##   héros à distance et aux zones). La puissance en vague retenue est la moyenne de « groupe » et « vague ».
+## Chaque essai donne aussi la part des dégâts par source (étiquette du coup : combo, compétence, passif…).
 ## Les mannequins sont des Faucheurs figés (ni mouvement, ni attaque), sans armure ni résistance et avec des PV sans
 ## fin ; celui de la « cible » a le gabarit de collision du Contremaître (capsule de 1,7 m de rayon), comme un vrai boss. Le bot frappe comme celui de `partie_mesuree.gd` (appuis brefs toutes les 9 images, compétence toutes les
 ## 61 images), sans ultime, comme la rotation du modèle. Il se place à sa portée de frappe, sans reculer : ce banc mesure
@@ -35,6 +39,9 @@ const DUMMY_HEALTH_MULT := 100000.0
 ## Groupe : nombre de mannequins et rayon du cercle (m) autour du centre du groupe.
 const GROUP_SIZE := 8
 const GROUP_RADIUS := 1.6
+## Vague étalée : écart latéral entre deux mannequins et écart entre les deux rangs (m).
+const WAVE_SPACING := 1.8
+const WAVE_ROW_GAP := 2.0
 ## Gabarit de la cible unique : capsule du Contremaître (src/gameplay/bosses/contremaitre.tscn), rayon et hauteur (m).
 const BOSS_RADIUS := 1.7
 const BOSS_HEIGHT := 5.2
@@ -45,6 +52,8 @@ var _seconds := 20.0
 var _out_path := ""
 var _heroes: Array[String] = []
 var _dealt := 0.0
+## Dégâts de l'essai en cours par étiquette de coup (« » = coup sans étiquette, en général le combo).
+var _by_tag := {}
 var _player: CharacterBody3D
 var _dummies: Array[Node3D] = []
 ## Rayon de collision des mannequins de l'essai en cours et distance de frappe du héros (m, depuis leur surface).
@@ -79,7 +88,7 @@ func _run() -> void:
 	var results := {}
 	for hero: String in _heroes:
 		results[hero] = {}
-		for trial: String in ["cible", "groupe"]:
+		for trial: String in ["cible", "groupe", "vague"]:
 			results[hero][trial] = await _trial(hero, trial)
 		results[hero]["modele"] = _model_dps(hero)
 	_report(results)
@@ -113,15 +122,19 @@ func _trial(hero: String, trial: String) -> Dictionary:
 	_dummy_radius = BOSS_RADIUS if trial == "cible" else 0.0
 	var center := _player.global_position + fwd * (keep + (GROUP_RADIUS if trial == "groupe" else BOSS_RADIUS))
 	_dummies.clear()
-	var count := GROUP_SIZE if trial == "groupe" else 1
+	var count := 1 if trial == "cible" else GROUP_SIZE
 	for i in count:
 		var d := (load(DUMMY) as PackedScene).instantiate() as Node3D
 		d.set("health_multiplier", DUMMY_HEALTH_MULT)
 		current_scene.add_child(d)
 		var at := center
-		if count > 1:
+		if trial == "groupe":
 			var angle := TAU * float(i) / float(count)
 			at += Vector3(cos(angle), 0.0, sin(angle)) * GROUP_RADIUS
+		elif trial == "vague":
+			var row := i / 4
+			var col := float(i % 4) - 1.5 + 0.5 * float(row)
+			at = _player.global_position + fwd * (keep + 0.5 + WAVE_ROW_GAP * float(row)) + Vector3(col * WAVE_SPACING, 0.0, 0.0)
 		d.global_position = Vector3(at.x, _player.global_position.y, at.z)
 		# Mannequin neutre : ni armure ni résistance (le Faucheur craint le feu), figé
 		var data := (d.get("data") as Dictionary).duplicate(true)
@@ -140,6 +153,7 @@ func _trial(hero: String, trial: String) -> Dictionary:
 		_drive(i)
 		await physics_frame
 	_dealt = 0.0
+	_by_tag = {}
 	var ticks := roundi(_seconds * 60.0)
 	for i in ticks:
 		_drive(i)
@@ -151,8 +165,12 @@ func _trial(hero: String, trial: String) -> Dictionary:
 					_player.global_position.distance_to(d0.global_position)])
 	var dps := _dealt / _seconds
 	print("BANC %s %s : %.1f dégâts/s sur %.0f s" % [hero, trial, dps, _seconds])
+	var shares := {}
+	for tag: String in _by_tag:
+		shares[tag if tag != "" else "combo"] = snappedf(float(_by_tag[tag]) / maxf(_dealt, 1.0), 0.01)
+	print("BANC %s %s : part par source %s" % [hero, trial, shares])
 	return {"dps": snappedf(dps, 0.1), "dealt": roundf(_dealt), "seconds": _seconds, "dummies": count,
-			"keep_range": snappedf(keep, 0.01)}
+			"keep_range": snappedf(keep, 0.01), "sources": shares}
 
 
 ## Frappe en continu la cible la plus proche, à sa distance de frappe, compétence dès que possible, jamais l'ultime.
@@ -189,31 +207,37 @@ func _drive(tick: int) -> void:
 
 func _on_damage(packet: RefCounted, target: Object) -> void:
 	if target in _dummies and str(packet.get("team")) != "enemy":
-		_dealt += float(packet.get("final_damage"))
+		var amount := float(packet.get("final_damage"))
+		_dealt += amount
+		var tag := str(packet.get("tag"))
+		_by_tag[tag] = float(_by_tag.get(tag, 0.0)) + amount
 
 
-## DPS de rotation du modèle, niveau 1 sans objet (même essai que la « cible »).
+## DPS de rotation ESTIMÉ par le modèle (sans recalage sur la mesure), niveau 1 sans objet (même essai que la « cible »).
 func _model_dps(hero: String) -> float:
 	var b := BalanceModel.Build.new(hero)
-	return snappedf(BalanceModel.rotation_dps(hero, b.hero, b.block, b.specials), 0.1)
+	return snappedf(BalanceModel.raw_rotation_dps(hero, b.hero, b.block, b.specials), 0.1)
 
 
 func _report(results: Dictionary) -> void:
 	var ref: Dictionary = results.get("fantassin", {})
-	var lines: Array[String] = ["| Héros | Cible (DPS) | Groupe (DPS) | Modèle (DPS cible) | Cible / modèle | Cible / Fantassin | Groupe / Fantassin |",
-			"|---|---|---|---|---|---|---|"]
+	var lines: Array[String] = ["| Héros | Cible (DPS) | Groupe (DPS) | Vague (DPS) | Modèle (DPS cible) | Cible / modèle | Boss / Fantassin | Vague / Fantassin |",
+			"|---|---|---|---|---|---|---|---|"]
 	for hero: String in results:
 		var r: Dictionary = results[hero]
 		var single := float((r["cible"] as Dictionary)["dps"])
-		var group := float((r["groupe"] as Dictionary)["dps"])
+		var group := (float((r["groupe"] as Dictionary)["dps"]) + float((r["vague"] as Dictionary)["dps"])) * 0.5
+		var spread := float((r["vague"] as Dictionary)["dps"])
 		var model := float(r["modele"])
 		var ref_single := float((ref.get("cible", {}) as Dictionary).get("dps", 0.0)) if not ref.is_empty() else 0.0
-		var ref_group := float((ref.get("groupe", {}) as Dictionary).get("dps", 0.0)) if not ref.is_empty() else 0.0
+		var ref_group := (float((ref.get("groupe", {}) as Dictionary).get("dps", 0.0))
+				+ float((ref.get("vague", {}) as Dictionary).get("dps", 0.0))) * 0.5 if not ref.is_empty() else 0.0
 		r["cible_sur_modele"] = snappedf(single / maxf(model, 0.1), 0.01)
-		r["cible_sur_fantassin"] = snappedf(single / maxf(ref_single, 0.1), 0.01) if ref_single > 0.0 else null
-		r["groupe_sur_fantassin"] = snappedf(group / maxf(ref_group, 0.1), 0.01) if ref_group > 0.0 else null
-		lines.append("| %s | %.0f | %.0f | %.0f | %.2f | %s | %s |" % [hero, single, group, model, r["cible_sur_modele"],
-				str(r["cible_sur_fantassin"]), str(r["groupe_sur_fantassin"])])
+		r["boss_sur_fantassin"] = snappedf(single / maxf(ref_single, 0.1), 0.01) if ref_single > 0.0 else null
+		r["vague_sur_fantassin"] = snappedf(group / maxf(ref_group, 0.1), 0.01) if ref_group > 0.0 else null
+		lines.append("| %s | %.0f | %.0f | %.0f | %.0f | %.2f | %s | %s |" % [hero, single,
+				float((r["groupe"] as Dictionary)["dps"]), spread, model, r["cible_sur_modele"],
+				str(r["boss_sur_fantassin"]), str(r["vague_sur_fantassin"])])
 	for line in lines:
 		print("BANC " + line)
 	var f := FileAccess.open(_out_path, FileAccess.WRITE)

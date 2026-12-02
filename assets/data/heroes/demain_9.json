@@ -16,17 +16,13 @@
     "crit_chance": 0.15
   },
   "attack": {
-    "combo_damage": [
-      10,
-      12,
-      26
-    ],
+    "combo_damage": [22, 25, 62],
     "combo_knockback": [
       1.2,
       1.8,
       5.5
     ],
-    "range": 2.15,
+    "range": 2.4,
     "half_angle_deg": 65.0,
     "phases": [
       4,
@@ -44,12 +40,12 @@
   },
   "skill": {
     "name": "Aller-retour",
-    "damage": 23.0,
+    "damage": 34.0,
     "range": 4.8,
-    "cooldown": 3.6,
+    "cooldown": 3.0,
     "return_time": 1.35,
     "mark_time": 3.0,
-    "mark_bonus": 12.0,
+    "mark_bonus": 22.0,
     "cooldown_cut_floor": 1.0,
     "outbound_damage_ratio": 0.5
   },
@@ -149,7 +145,8 @@
     "_doc": "Rotation de référence F1 (GDD Héros & compétences) : touches de la compétence sur une cible par lancer et dégâts fixes en plus. Estimation à partir du kit, à remplacer par une mesure en jeu. Retour sur une cible marquée (mark_bonus).",
     "skill_hits_per_cast": 1,
     "skill_bonus_per_cast": 12.0,
-    "control_bonus": 0.0
+    "control_bonus": 0.0,
+    "measured": {"_doc": "Mesure en jeu au banc d'essai (tools/balance/banc_mannequins.gd, 2026-12-02, niveau 1 sans objet, bot sans ultime) : DPS sur une cible au gabarit du Contremaître (boss_dps_l1, réparti entre combo et compétence ou passif : boss_melee / boss_skill) et moyenne d'un groupe serré et d'une vague étalée de 8 mannequins (wave_dps_l1). Recale le modèle des tests (balance_model.gd > calibration) et vérifie le profil de rôle (roles.json > damage_profile). À relancer après tout changement de kit.", "boss_dps_l1": 115.1, "wave_dps_l1": 358.8, "boss_melee_dps_l1": 96.7, "boss_skill_dps_l1": 18.4}
   },
   "dash": {
     "_doc": "Dash de Demain-9 (valeurs sorties du code par l'audit du 2026-11-13, inchangées).",

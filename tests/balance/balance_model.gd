@@ -38,7 +38,7 @@ const MOYEN_REEL := "moyen_reel"
 const OPTIMISE := "optimise"
 
 ## Minutes mesurées. 10,5 / 20,5 / 26 : heure moyenne des combats de boss (GDD Multijoueur PVE A4).
-const CHECKPOINTS: Array[float] = [5.0, 10.0, 10.5, 15.0, 20.0, 20.5, 25.0, 26.0]
+const CHECKPOINTS: Array[float] = [5.0, 8.0, 10.0, 10.5, 15.0, 19.0, 20.0, 20.5, 25.0, 25.5, 26.0]
 
 ## Table F2 du GDD XP & niveaux : (minute, niveau atteint). Au-delà de 27 min : +0,7 niveau par minute (sim.py).
 const LEVEL_TABLE: Array = [[0.0, 1.0], [2.4, 5.0], [8.3, 10.0], [15.3, 15.0], [22.7, 20.0], [27.0, 23.0]]
@@ -60,6 +60,8 @@ const REROLL_IF_BEST_AT_MOST := 1
 const MID_BOSS_FIGHT := 70.0
 
 static var _cache := {}
+## Recalage mesure / estimation par héros (voir `calibration`).
+static var _calibration := {}
 
 
 ## Une partie simulée. Renvoie {minute: {"dps", "ehp", "items", "uniques", "rifts", "altars", "forge_rank",
@@ -148,6 +150,7 @@ static func runs(hero_id: String, policy: String, seeds: int) -> Array:
 ## Vide le cache (un test qui modifie les données en mémoire doit l'appeler).
 static func clear_cache() -> void:
 	_cache.clear()
+	_calibration.clear()
 
 
 ## Moyenne de `field` à la minute `minute` sur des parties de `runs`.
@@ -303,9 +306,44 @@ static func _sum_ticks(phases: Array, asp: float) -> float:
 	return total
 
 
-## DPS de rotation sur cible unique (sim.py, rotation()). `specials` : {effet: exemplaires} (objets + transformations).
-## `detail` (facultatif, rempli) : {"melee", "skill", "crit"} pour les rapports.
+## DPS de rotation sur cible unique, recalé sur la mesure en jeu (2026-12-02, option A du rapport d'équilibrage) :
+## la part « combo » et la part « compétence » (passif compris) estimées par `raw_rotation_dps` sont multipliées chacune
+## par leur rapport mesure / estimation au niveau 1 sans objet (`heroes/<id>.json > balance > measured`, banc d'essai
+## `tools/balance/banc_mannequins.gd`). La croissance avec les niveaux et les objets reste celle du modèle, chaque objet
+## agissant sur la part qu'il touche. Exemple : Sévère, compétence estimée 80 au niveau 1, mesurée 37 → × 0,46.
 static func rotation_dps(hero_id: String, hero: Dictionary, block: RefCounted, specials: Dictionary, detail: Dictionary = {}) -> float:
+	var k := calibration(hero_id, hero)
+	var parts := {}
+	raw_rotation_dps(hero_id, hero, block, specials, parts)
+	var melee := float(parts.get("melee", 0.0)) * float(k["melee"])
+	var skill := float(parts.get("skill", 0.0)) * float(k["skill"])
+	detail["melee"] = melee
+	detail["skill"] = skill
+	detail["crit"] = parts.get("crit", 1.0)
+	return melee + skill
+
+
+## Rapports mesure / estimation au niveau 1 sans objet, {"melee", "skill"} (1 sans mesure). Calculés une fois par héros
+## et par version de données.
+static func calibration(hero_id: String, hero: Dictionary) -> Dictionary:
+	var key := "%s@%d" % [hero_id, GameData.data_version]
+	if _calibration.has(key):
+		return _calibration[key]
+	var measured: Dictionary = (hero.get("balance", {}) as Dictionary).get("measured", {})
+	var k := {"melee": 1.0, "skill": 1.0}
+	if measured.has("boss_melee_dps_l1") and measured.has("boss_skill_dps_l1"):
+		var base := Build.new(hero_id)
+		var parts := {}
+		raw_rotation_dps(hero_id, base.hero, base.block, base.specials, parts)
+		k["melee"] = float(measured["boss_melee_dps_l1"]) / maxf(float(parts.get("melee", 0.0)), 0.001)
+		k["skill"] = float(measured["boss_skill_dps_l1"]) / maxf(float(parts.get("skill", 0.0)), 0.001)
+	_calibration[key] = k
+	return k
+
+
+## DPS de rotation ESTIMÉ sur cible unique (sim.py, rotation()), sans recalage. `specials` : {effet: exemplaires}
+## (objets + transformations). `detail` (facultatif, rempli) : {"melee", "skill", "crit"} pour les rapports.
+static func raw_rotation_dps(hero_id: String, hero: Dictionary, block: RefCounted, specials: Dictionary, detail: Dictionary = {}) -> float:
 	var atk: Dictionary = hero["attack"]
 	var asp: float = block.get_stat(&"attack_speed_mult")
 	var dmg: float = block.get_stat(&"damage_mult")

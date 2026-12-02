@@ -11,6 +11,23 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 soir (Claude, conversation avec Juan David, PR #177, branche `claude/2026-12-02-equilibrage-roles`) :
+  **équilibrage par rôle** (option A du rapport de la PR #174). Rapport : `production/qa/equilibrage-roles-2026-12-02.md`.
+  - Décisions de Juan David : profil de dégâts par rôle relatif au Fantassin (`heroes/roles.json > damage_profile`) :
+    Rempart boss 0,65–0,8 et vague 0,9–1 ; Assassin 1,2–1,35 et 0,8–0,9 ; Arcaniste 0,8–0,9 et 1,2–1,35. Plancher
+    solo : ×1,5 la durée maximale d'un boss. F1 devient indicatif. GDD Héros R7 et § « Profil de dégâts par rôle ».
+  - Banc d'essai au mannequin : `tools/balance/banc_mannequins.gd`, mesures dans `heroes/<id>.json > balance > measured`.
+    Le modèle des tests est recalé dessus (`balance_model.gd > calibration`).
+  - Kits réglés : Brèche (combo, Remparts 26 → 42, onde 3,9 m), Demain-9 (combo 22/25/62, portée 2,4 m, Aller-retour),
+    Sévère (Sceau 4 × 32, détonation 70, rayon 3,2 m, recharge 3,6 s ; croissants 11/14/32). La 1re passe de Sévère
+    (Sceau 42, rayon 3,8 m) était trop forte en vraie partie et a été ramenée le même jour.
+  - Tests réécrits sur la nouvelle règle, avec des listes exactes d'écarts connus (Sévère en vague au banc ; boss 2 et
+    final « courts » selon le modèle ; Demain-9 sous sa bande à 20 min selon le modèle) :
+    `heroes_balance_test.gd`, `boss_ttk_test.gd` (heures d'arrivée 8 / 19 / 25,5 min), `power_curve_test.gd`.
+  - Le bot de `partie_mesuree.gd` ne joue plus Brèche comme une héroïne à distance.
+  - Reste : partie à la main de Juan David (Demain-9 puis Sévère, graine 1 : durée du 1er boss, ressenti), qui tranche
+    les PV des boss ; rythme de partie quand les vagues tombent vite (Sévère 17 à 21 min) ; objets de Demain-9 ;
+    contrôle visuel de l'onde de Brèche et du Sceau agrandis.
 - 2026-12-02 (Claude) : **couverture du héros par ses propres effets mesurée** (feuille de route M1, seuil 50 %).
   Outil `tools/qa/mesure_couverture_heros.gd` (héros peint en magenta, rendus avec et sans effets, 10 captures à
   30 ennemis ; mesurer en Vulkan/Forward+). Résultats dans `production/qa/lisibilite/README.md`. Correctif : un chiffre
@@ -1846,9 +1863,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-02 (Claude, conversation avec Juan David, branche `claude/2026-12-02-equilibrage-roles`) : **option A du rapport
-  d'équilibrage (PR #174) dans un cadre par rôle**, décidé par Juan David : banc d'essai au mannequin (cible unique et
-  groupe), profil par rôle avec plancher solo, test des boss recalé. Ne pas reprendre ailleurs.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >

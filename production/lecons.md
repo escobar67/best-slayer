@@ -147,3 +147,4 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 ## Jour et nuit selon la carte (mission à la demande, 2026-12-02)
 - Un jour « correct » à l'œil était terne (relecture DA : NON, « gris, smog ») : ciel plus clair que la scène = scène
   écrasée. Ce qui a marché : soleil bas et fort, ombres lavande, pierre gris lavande, ciel cobalt, comparé côte à côte.
+- Équilibrage : un banc figé sous-estime les zones au sol (Sévère validée au banc vidait les vagues 2× trop vite en partie) ; confirmer tout réglage par 2 parties mesurées avant de le dire fini.
