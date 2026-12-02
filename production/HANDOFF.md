@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, fil « Affiner le viseur », branche `claude/project-thread-0iwhod`) : **viseur discret** (Juan David :
+  « beaucoup trop épais et pas assez discret » ; « effet de visé uniquement si un ennemi est à portée »). Traits, point et
+  coins plus fins, plus petits et moins contrastés (`hud.json > aim_cursor > crosshair`, nouvelles clés `outline_px`,
+  `outline_alpha`, `target_alpha`, `target_margin_m`). Les coins n'apparaissent plus que si l'ennemi sous le viseur est à
+  portée du coup de base du héros (`aim_preview().reach` + marge, mesurée depuis le héros). Test
+  `aim_cursor_test.gd > test_target_corners_only_when_the_enemy_is_within_reach`, captures avant/après
+  `production/qa/evidence/viseur-discret-2026-12-02/` (outil `tools/qa/capture_viseur_discret.gd`).
 - 2026-12-02 soir (Claude, conversation avec Juan David, PR #177, branche `claude/2026-12-02-equilibrage-roles`) :
   **équilibrage par rôle** (option A du rapport de la PR #174). Rapport : `production/qa/equilibrage-roles-2026-12-02.md`.
   - Décisions de Juan David : profil de dégâts par rôle relatif au Fantassin (`heroes/roles.json > damage_profile`) :
