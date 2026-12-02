@@ -7,12 +7,12 @@ extends "res://tools/balance/partie_mesuree.gd"
 ##
 ## Deux passes, enchaînées par `tools/perf/mesure_partie_chargee.bat` :
 ## 1. « preparer » (sans écran, accéléré) : le bot joue depuis la vague 1 jusqu'à la pause qui précède la vague
-##    `depuis` (12 par défaut), puis la partie est suspendue comme par le menu de pause (sauvegarde de reprise).
+##    `depuis` (14 par défaut), puis la partie est suspendue comme par le menu de pause (sauvegarde de reprise).
 ##    <godot> --headless --path . --fixed-fps 60 --audio-driver Dummy -s res://tests/perf/partie_chargee.gd
-##      -- preparer [héros=fantassin] [graine=1] [depuis=12] [carte=cour|radome] [jeu=moyen|habile]
+##      -- preparer [héros=fantassin] [graine=1] [depuis=14] [carte=cour|radome] [jeu=moyen|habile]
 ## 2. « mesurer » (avec rendu, temps réel, V-Sync coupée) : reprend cette partie et mesure chaque image jusqu'à la
 ##    victoire ou `minutes` minutes réelles, puis écrit le rapport (`production/qa/perf/` depuis l'éditeur).
-##    <godot> --path . -s res://tests/perf/partie_chargee.gd -- mesurer [minutes=14]
+##    <godot> --path . -s res://tests/perf/partie_chargee.gd -- mesurer [minutes=15]
 ## Le héros est soigné dès qu'il passe sous 90 % de ses PV : aucune mort ni plan de relève ne coupe la mesure (le bot
 ## meurt bien plus qu'un humain). Les deux passes utilisent un profil à part (`user://mesure_partie_chargee/`) : le
 ## profil du joueur (progression, partie suspendue) n'est ni lu ni modifié. Les réglages vidéo restent ceux du joueur.
@@ -33,8 +33,8 @@ const PEAK_ENEMIES := 20
 const PREPARE_MAX_S := 1800.0
 
 var _mode := ""
-var _from_wave := 12
-var _cap_minutes := 14.0
+var _from_wave := 14
+var _cap_minutes := 15.0
 var _measuring := false
 var _measure_start_us := 0
 var _last_frame_us := 0
