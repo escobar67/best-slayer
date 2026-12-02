@@ -33,30 +33,18 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   comportement du jeu doit citer la ligne de code qui la prouve, et les scripts de calcul vont dans le dépôt
   (`tools/balance/`), pas dans le bloc-notes.
 
-## Graphismes (session planifiée du 2026-11-22, priorité « niveau LoL »)
-- Réussite : **captures Forward+ dans le cloud** — `apt-get install mesa-vulkan-drivers` (lavapipe) puis
-  `--rendering-driver vulkan` : SSR, SSIL, brouillard volumétrique et glow s'affichent comme sur le PC (opengl3 bascule en
-  Compatibility et ne montre rien de tout ça). Avec `--fixed-fps 30`, chaque image avance le jeu de 1/30 s : les effets
-  de 0,1 s tombent enfin dans les captures (`tools/qa/capture_graphismes.gd`).
-- Erreur corrigée avant livraison : ma 1re passe noyait l'image (brouillard volumétrique 0,014 = scène laiteuse, reflet
-  du contre-jour = tache blanche au sol, éclats d'impact qui effaçaient le rouge des ennemis). Le relecteur indépendant
-  l'a vu tout de suite. Leçon : un effet d'impact ne doit jamais effacer la couleur de lecture de la cible (cœur blanc
-  plafonné) ; un brouillard global se règle à quelques millièmes ; pas de spéculaire sur une lumière face caméra.
-- Le relecteur a répondu « NON, pas au niveau de LoL » : l'écart principal vient des modèles et de l'échelle des
-  personnages à l'écran, pas seulement de la lumière. Le dire honnêtement dans le rapport plutôt que d'annoncer un
-  « niveau LoL » atteint.
-- **Correction de Juan David (même jour)** : « ya aucun changement pratiquement graphiquement parlant », « on voit juste
-  des cercles avec des sortes d'éclairs par terre », « ça sent un jeu qui a 2 jours », « des effets vraiment très
-  différents entre chaque personnage ». Leçons : un changement de rendu doit se voir au premier coup d'œil (sinon il
-  n'existe pas) ; **plus de cercles + éclairs génériques au sol pour les héros** (réservés aux télégraphes ennemis) ;
-  chaque héros a son propre langage visuel (formes, matières, couleur), jamais une fonction d'effet partagée.
-- Capture d'effets : **relâcher** les touches (`_tap`, sinon coup chargé), figer les ennemis (`capture_kit_fx.gd`) ;
-  une fente au sol dans l'axe du coup est cachée par le héros vu de dos : la faire aussi en travers.
-- Validé par Juan David (2026-11-22) : « le résultat me plaît » pour le Fantassin refait (coupes nettes, dalle fendue,
-  plus de cercles). Méthode qui a marché : un langage visuel par héros, un module d'effets par héros, captures en
-  rafale avec ennemis figés, relecture DA indépendante, itérer jusqu'à ce que l'avant/après soit évident.
-- Piège vu sur Brèche et Demain-9 : une déchirure trop en zigzag ou un arc presque fermé au sol **relisent comme
-  l'éclair ou le cercle** que Juan David a refusés. Vérifier chaque forme contre ce refus avant de livrer.
+## Graphismes (session planifiée du 2026-11-22, priorité « niveau LoL ») — condensé le 2026-12-02
+- Captures Forward+ dans le cloud : `apt-get install mesa-vulkan-drivers` puis `--rendering-driver vulkan` (opengl3 =
+  Compatibility, sans SSR/SSIL/brouillard/glow) ; `--fixed-fps 30` pour que les effets brefs tombent dans les captures.
+- Effet d'impact : jamais effacer la couleur de lecture de la cible (cœur blanc plafonné) ; brouillard global à quelques
+  millièmes ; pas de spéculaire sur une lumière face caméra. Dire honnêtement « pas au niveau LoL » quand c'est le cas.
+- **Juan David** : « ya aucun changement pratiquement graphiquement parlant », « on voit juste des cercles avec des
+  sortes d'éclairs par terre », « des effets vraiment très différents entre chaque personnage ». Un changement de rendu
+  se voit au premier coup d'œil ; plus de cercles + éclairs au sol pour les héros (réservés aux télégraphes ennemis) ;
+  un langage visuel et un module d'effets par héros. Validé (« le résultat me plaît ») pour le Fantassin refait :
+  captures en rafale ennemis figés (`capture_kit_fx.gd`, touches relâchées), relecture DA indépendante, itérer.
+- Une déchirure en zigzag ou un arc presque fermé au sol relit comme l'éclair ou le cercle refusés : vérifier.
+  Une fente dans l'axe du coup est cachée par le héros vu de dos : la faire aussi en travers.
 
 ## Chantier coop (21-22 novembre) — condensé le 2026-11-25
 - Test d'or du solo : ne le régénérer que pour un écart voulu, commit séparé. Jamais de fusion sans relecture indépendante.
@@ -66,8 +54,7 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   drapeau d'écran envoyé par un client est borné par l'état du serveur et un plafond de temps.
 - Deux conversations fusionnent en parallèle : relire `origin/main` juste avant de fusionner, `data_version` +1 si les
   deux l'ont montée. Exe Windows contrôlable par Wine (`tools/release/wine_run.sh`).
-- 2026-12-02 : #155 a été fusionnée par une autre session pendant mes 14 min de suite. Pas besoin de rejouer : si
-  `git diff <arbre testé> origin/main` est vide (ou ne touche que hooks et docs), la suite déjà passée vaut pour `main`.
+- Fusion concurrente pendant la suite : si `git diff <arbre testé> origin/main` est vide (ou hooks/docs), pas de rejeu.
 - `-d` sans `--remote-debug` : la moindre erreur ouvre le débogueur et la suite attend pour toujours.
 
 ## Lisibilité en mêlée (session planifiée du 2026-11-23)
@@ -149,3 +136,10 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   le chevron ressortait. Signe en jeu : forme pleine ou anguleuse, asymétrique, contour sombre ≈ 90 %, trait ≥ 3 px.
 - Glyphe 2D tourné selon la perspective = couché : le garder droit. Sans écran, tester un fondu en temps réel.
 - Test d'or rouge : rejouer sur `main` propre (worktree) avant d'accuser son lot ; erreur refaite : deux Godot à la fois.
+
+## Écran de crédits (mission à la demande, 2026-12-02)
+- Mission lancée sans identifiant (3 sessions à la même seconde) : attendre que les deux autres réservent leur PR
+  brouillon a désigné la mienne sans doublon. Ne jamais deviner une mission quand un autre lancement peut la prendre.
+- Licences : une mention ne suffit pas. OFL = texte complet LIVRÉ dans l'export ; CC BY = lien de licence + « modifié » ;
+  l'année se lit dans le fichier de licence, pas dans une note du dépôt (Inter était « 2016 » au lieu de 2020).
+- Lint des chaînes de `src/ui/` : même `"%s — %s"` compte (lettre + accent) ; concaténer, codes d'erreur sans espace.

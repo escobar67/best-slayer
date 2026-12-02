@@ -11,6 +11,21 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission à la demande, PR #175, branche `claude/2026-12-02-ecran-credits`) : **écran de crédits**.
+  Accueil > ligne secondaire > « Crédits » (à côté du Hub et de la Cour : l'ordre validé de l'accueil ne bouge pas).
+  Sections Création, Polices, Sons, Musique, Modèles/animations/matières, Moteur, lues dans `assets/ui/credits.json`
+  (mentions exigées mot pour mot : Oculus Audio Pack 01 et Fireball de qubodup en CC BY 4.0 avec lien de licence et
+  « modifié », Cinzel et Inter OFL, Godot MIT, FreeType). « Licences complètes » déplie les textes OFL des polices
+  (désormais livrés à l'export : `include_filter` de `export_presets.cfg`) puis la licence MIT de Godot et les 102
+  composants tiers lus dans le moteur. Code : `src/ui/credits_model.gd`, `src/ui/credits_screen.gd`, branchement dans
+  `src/ui/main_menu.gd`, clés `menu.credits` / `credits.*` dans `fr.po`. Correction : Inter est « © 2020 » (et non
+  2016) dans `assets/ui/fonts/CREDITS.md`. Tests : `tests/unit/ui/credits_model_test.gd`,
+  `tests/integration/menus/credits_screen_test.gd` (dont l'année FreeType comparée au moteur et le filtre d'export).
+  Captures : `production/qa/evidence/credits-*-2026-12-02-1920x1080.jpg` (`tools/qa/capture_credits.gd`).
+  **Règle** : toute nouvelle ressource sous CC BY ou OFL s'ajoute à `assets/ui/credits.json` le jour où elle entre dans
+  le jeu. À ajouter quand la PR #170 sera fusionnée : Kenney et OpenGameArt (CC0, mention de courtoisie).
+  Décision prise seul : ligne « Création : Juan David — conception, direction artistique et développement » (à
+  ajuster par Juan David : nom de studio, autres contributeurs).
 - 2026-12-02 (Claude, mission à la demande, PR #162) : **curseur de visée discret** (GDD HUD de combat R2, idée retenue
   par Juan David). Petit glyphe ivoire cerné de noir, posé à l'écran là où part le prochain coup du héros local
   (direction de la caméra, portée du héros, 1 m du sol) : entaille pleine en diagonale (Fantassin), crochets de remparts
@@ -1717,8 +1732,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-02 (Claude, mission à la demande, branche `claude/2026-12-02-ecran-credits`) : **écran de crédits** ouvert
-  depuis l'accueil (polices, sons, musique, modèles et animations sous licence, moteur Godot). En cours.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
