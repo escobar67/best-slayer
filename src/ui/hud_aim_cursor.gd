@@ -21,6 +21,7 @@ var _xh := {}
 var _hud_cfg := {}
 var _alpha := 0.0
 var _spread := 0.0
+var _spread_hold := 0.0
 var _target := 0.0
 var _scale := 1.0
 
@@ -44,6 +45,7 @@ func _find_player() -> void:
 
 func _on_attacked(_step: int = 0) -> void:
 	_spread = 1.0
+	_spread_hold = float(_xh.get("spread_hold_s", 0.08))
 
 
 ## Vrai si le viseur doit s'afficher cette image (option, héros vivant, caméra du héros active, ni pause ni fin).
@@ -81,7 +83,9 @@ func _process(delta: float) -> void:
 	var on := wanted()
 	var fade := maxf(float(_cfg.get("fade_s", 0.15)), 0.001)
 	_alpha = move_toward(_alpha, float(_xh.get("alpha", 0.9)) if on else 0.0, delta / fade)
-	_spread = move_toward(_spread, 0.0, delta / maxf(float(_xh.get("spread_back_s", 0.18)), 0.001))
+	_spread_hold -= delta
+	if _spread_hold <= 0.0:   # écart tenu un instant (sinon invisible : relecture du 2026-12-02), puis retour
+		_spread = move_toward(_spread, 0.0, delta / maxf(float(_xh.get("spread_back_s", 0.15)), 0.001))
 	var over := on and _enemy_under()
 	_target = move_toward(_target, 1.0 if over else 0.0, delta / maxf(float(_xh.get("target_fade_s", 0.08)), 0.001))
 	var hud_scale := float(HudScaler.read(Settings.gameplay, _hud_cfg)["scale"])
@@ -128,8 +132,9 @@ func _draw() -> void:
 		var leg := r * 0.45
 		var tc := Color(col, col.a * _target)
 		var td := Color(dark, dark.a * _target)
+		var tw := float(_xh.get("target_width_px", 4.0)) * k
 		for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 			var corner := center + s * r
 			var pts := PackedVector2Array([corner - Vector2(0, s.y * leg), corner, corner - Vector2(s.x * leg, 0)])
-			draw_polyline(pts, td, w + 3.0 * k, true)
-			draw_polyline(pts, tc, w, true)
+			draw_polyline(pts, td, tw + 3.0 * k, true)
+			draw_polyline(pts, tc, tw, true)
