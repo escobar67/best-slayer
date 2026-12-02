@@ -296,6 +296,8 @@ func _show_combo_cue(kind: String) -> void:
 			_combo_cue.text = tr("cue.second_wind")
 		"second_wind_ready":
 			_combo_cue.text = tr("cue.second_wind_ready")
+		"tutorial_telegraph_missed":   # tutoriel : touché par la zone rouge d'entraînement
+			_combo_cue.text = tr("cue.telegraph_missed") % Settings.binding_label("dash", "kb")
 		_:
 			return
 	if _combo_cue_tween:

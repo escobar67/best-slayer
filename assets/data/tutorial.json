@@ -8,7 +8,10 @@
 		{"id": "hit", "label": "tuto.goal.hit", "event": "dummy_hit", "amount": 1, "actions": ["attack"]},
 		{"id": "combo", "label": "tuto.goal.combo", "event": "combo_finisher", "amount": 1, "actions": ["attack"]},
 		{"id": "skill", "label": "tuto.goal.skill", "event": "skill_used", "amount": 1, "actions": ["skill"]},
-		{"id": "ult", "label": "tuto.goal.ult", "event": "ultimate_used", "amount": 1, "actions": ["ultimate"]}
+		{"id": "ult", "label": "tuto.goal.ult", "event": "ultimate_used", "amount": 1, "actions": ["ultimate"]},
+		{"id": "telegraph", "label": "tuto.goal.telegraph", "event": "telegraph_dodged", "amount": 1, "actions": ["dash"]},
+		{"id": "card", "label": "tuto.goal.card", "event": "card_picked", "amount": 1, "actions": ["interact"]},
+		{"id": "rift", "label": "tuto.goal.rift", "event": "rift_opened", "amount": 1, "actions": ["interact"]}
 	],
 	"keys": [
 		{"label": "tuto.key.move", "actions": ["move_forward", "move_left", "move_back", "move_right"]},
@@ -20,5 +23,9 @@
 		{"label": "tuto.key.interact", "actions": ["interact"]}
 	],
 	"dummies": [[-7.5, -5.5], [-2.5, -6.5], [2.5, -6.5], [7.5, -5.5]],
-	"forge": ["tuto.forge.what", "tuto.forge.when", "tuto.forge.how", "tuto.forge.cost"]
+	"forge": ["tuto.forge.what", "tuto.forge.when", "tuto.forge.how", "tuto.forge.cost"],
+	"_drills": "Étapes ajoutées le 2026-12-02 (feuille de route M1 : télégraphes, cartes, Faille ; validé par Juan David). telegraph : quand c'est la consigne en cours, une zone rouge (couleur du corps à corps, feedback.json > telegraph > colors > faucheur) s'annonce sous le héros pendant windup s puis frappe ; être à plus de radius m de son centre à l'impact = esquive ; interval s de calme entre deux annonces. cards : autel des cartes en position [x, z] ; une carte d'exemple par rareté de rarities (premier objet de loot_items.json de cette rareté permis au héros). rift : portail violet de la Faille en position [x, z] ; l'ouvrir ([Interagir]) explique la Faille et valide l'étape.",
+	"telegraph": {"radius": 2.5, "windup": 1.2, "interval": 1.5},
+	"cards": {"position": [6.0, 3.0], "rarities": ["commun", "rare", "epique"], "lines": ["tuto.cards.what", "tuto.cards.when"]},
+	"rift": {"position": [-6.0, 3.0], "lines": ["tuto.rift.what", "tuto.rift.risk", "tuto.rift.reward"]}
 }

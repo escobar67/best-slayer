@@ -6,6 +6,8 @@ extends "res://src/levels/hub/hub.gd"
 ##     sur une petite plaque en haut à gauche ; bandeau de touches sur une ligne en bas (suit le remappage) ;
 ##   - Vestiaire : changer de héros recharge la scène, donc repart d'une checklist vide ;
 ##   - Enclume : explication simple de la forge ;
+##   - étapes du 2026-12-02 (feuille de route M1) : esquiver un télégraphe (zone rouge annoncée sous le héros quand
+##     c'est la consigne en cours), choisir une carte à l'autel des cartes, ouvrir la Faille (portail violet) ;
 ##   - « Échap : menu » sous la plaque ; Échap ouvre le menu de pause en mode tutoriel (Reprendre, Retour à
 ##     l'accueil avec confirmation, Options ; pas d'abandon).
 ## Données : `assets/data/tutorial.json`. Captures : `tools/qa/capture_accueil_tutoriel.gd`.
@@ -13,6 +15,9 @@ extends "res://src/levels/hub/hub.gd"
 const TutorialModel := preload("res://src/levels/tutorial/tutorial_model.gd")
 const PauseMenu := preload("res://src/ui/pause_menu.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
+const LevelupCard := preload("res://src/ui/levelup_card.gd")
+const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
+const RiftDirector := preload("res://src/gameplay/events/rift_director.gd")
 const TUTORIAL_SCENE := "res://src/levels/tutorial/tutorial.tscn"
 ## Marge du bandeau de touches sous l'écran, et durée d'affichage d'une action qui vient d'être réussie.
 const KEYS_MARGIN := 14.0
@@ -31,11 +36,15 @@ var _keys_box: HBoxContainer
 var _flash: Tween
 var _done_banner: Label
 var _last_pos := Vector3.INF
+## Exercice du télégraphe : état, centre de la zone en cours.
+var drill: TutorialModel.Drill
+var _drill_center := Vector3.ZERO
 
 
 func _ready() -> void:
 	_config = GameData.get_domain("tutorial")
 	model = TutorialModel.new(_config)
+	drill = TutorialModel.Drill.new(_config.get("telegraph", {}))
 	super._ready()
 	player.jumped.connect(func() -> void: _record("jumped"))
 	player.dashed.connect(func(_dir: Vector3) -> void: _record("dashed"))
@@ -55,6 +64,85 @@ func _build_stations() -> void:
 		add_child(dummy)
 		dummies.append(dummy)
 	_dummy = dummies[0] if not dummies.is_empty() else null
+	var cards_at: Array = (_config.get("cards", {}) as Dictionary).get("position", [6.0, 3.0])
+	var cards_pos := Vector3(float(cards_at[0]), 0, float(cards_at[1]))
+	_station("cards", tr("tuto.station.cards"), cards_pos, UiTheme.GOLD)
+	var altar := _card_altar()
+	altar.position = cards_pos
+	add_child(altar)
+	var rift_at: Array = (_config.get("rift", {}) as Dictionary).get("position", [-6.0, 3.0])
+	var rift_pos := Vector3(float(rift_at[0]), 0, float(rift_at[1]))
+	_station("rift", tr("tuto.station.rift"), rift_pos, rift_color())
+	var veil := RiftDirector.portal_visual(rift_color())
+	veil.name = "RiftVeil"
+	veil.position = rift_pos
+	veil.scale = Vector3.ONE * 0.6   # portail plus petit que celui de l'arène : l'atelier est étroit
+	add_child(veil)
+
+
+## Autel des cartes : socle de pierre sombre et trois cartes de verre en éventail qui flottent au-dessus, aux couleurs
+## des raretés montrées (`tutorial.json > cards > rarities`, couleurs de `loot_items.json`), liseré d'or (récompense).
+func _card_altar() -> Node3D:
+	var root := Node3D.new()
+	root.name = "CardAltar"
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Color(0.32, 0.3, 0.33)
+	stone.roughness = 0.9
+	var base := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.55
+	cyl.bottom_radius = 0.7
+	cyl.height = 1.0
+	base.mesh = cyl
+	base.material_override = stone
+	base.position.y = 0.5
+	root.add_child(base)
+	var rim := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.5
+	ring.outer_radius = 0.58
+	rim.mesh = ring
+	rim.material_override = Fx.glow_material(UiTheme.GOLD)
+	rim.position.y = 1.0
+	root.add_child(rim)
+	var fan := Node3D.new()
+	fan.name = "Cartes"
+	fan.position.y = 1.75
+	root.add_child(fan)
+	var rarities: Array = (_config.get("cards", {}) as Dictionary).get("rarities", [])
+	for i in rarities.size():
+		var c := Color(str(ItemDB.rarity_info(str(rarities[i])).get("color", "#ffffff")))
+		var card := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.42, 0.62, 0.03)
+		card.mesh = box
+		var glass := StandardMaterial3D.new()
+		glass.albedo_color = Color(c.darkened(0.55), 0.85)
+		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glass.emission_enabled = true
+		glass.emission = c
+		glass.emission_energy_multiplier = 0.9
+		card.material_override = glass
+		var k := float(i) - (rarities.size() - 1) * 0.5
+		card.position = Vector3(k * 0.36, absf(k) * -0.08, absf(k) * 0.05)
+		card.rotation.z = -k * 0.28
+		card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fan.add_child(card)
+	var light := OmniLight3D.new()
+	light.light_color = UiTheme.GOLD
+	light.light_energy = 1.2
+	light.omni_range = 3.5
+	light.position.y = 1.8
+	root.add_child(light)
+	var bob := fan.create_tween().set_loops()
+	bob.tween_property(fan, "position:y", 1.85, 1.4).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(fan, "position:y", 1.75, 1.4).set_trans(Tween.TRANS_SINE)
+	return root
+
+
+## Violet de la Faille (`arena_waves.json > rift > color`, art bible : violet réservé à la Faille).
+func rift_color() -> Color:
+	return Color(str((GameData.get_domain("arena_waves").get("rift", {}) as Dictionary).get("color", "#a45cff")))
 
 
 func _build_ui() -> void:
@@ -167,6 +255,8 @@ func _build_ui() -> void:
 	# Panneaux des stations, ajoutés en dernier : ils passent devant la checklist et le panneau de touches
 	_panels["wardrobe"] = _make_locker_panel()
 	_panels["forge"] = _make_forge_panel()
+	_panels["cards"] = _make_cards_panel()
+	_panels["rift"] = _make_text_panel(tr("tuto.rift_title"), _lines_of("rift"))
 	for p: Control in _panels.values():
 		p.visible = false
 	# Menu Échap (mode tutoriel)
@@ -187,6 +277,50 @@ func _make_forge_panel() -> Control:
 			text = text % Settings.binding_label("interact", "kb")
 		lines.append(text)
 	return _make_text_panel(tr("tuto.forge_title"), lines)
+
+
+## Textes traduits d'une station des données (`tutorial.json > <id> > lines`).
+func _lines_of(id: String) -> Array:
+	var out: Array = []
+	for key: Variant in (_config.get(id, {}) as Dictionary).get("lines", []):
+		out.append(tr(str(key)))
+	return out
+
+
+## Autel des cartes : ce qu'est une carte d'amélioration, puis trois vraies cartes d'exemple (une par rareté) à
+## choisir. Le choix valide l'étape ; il ne donne rien au tutoriel (en partie, l'objet rejoint le héros).
+func _make_cards_panel() -> Control:
+	var s := _shell(tr("tuto.cards_title"))
+	var box: VBoxContainer = s[1]
+	for text: Variant in _lines_of("cards"):
+		var l := Label.new()
+		l.text = str(text)
+		l.add_theme_font_size_override("font_size", 20)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(l)
+	var row := HBoxContainer.new()
+	row.name = "Cards"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 18)
+	box.add_child(row)
+	var items := ItemDB.items_for_hero(ItemDB.data(), str(player.get("hero_id")))
+	var rarities: Array = (_config.get("cards", {}) as Dictionary).get("rarities", [])
+	var picks := TutorialModel.sample_cards(items, rarities)
+	for i in picks.size():
+		row.add_child(LevelupCard.build(picks[i], i, player, _on_card_picked))
+	_button(box, tr("tuto.close"), _close_panel)
+	return s[0]
+
+
+func _on_card_picked(_index: int) -> void:
+	_close_panel()
+	_record("card_picked")
+
+
+func _on_station_used(id: String) -> void:
+	super(id)
+	if id == "rift":
+		_record("rift_opened")
 
 
 func _small_label(text: String, color: Color) -> Label:
@@ -301,6 +435,31 @@ func _physics_process(_delta: float) -> void:
 		if step < 2.0:
 			_record("move", step)
 	_last_pos = here
+	_step_drill(_delta)
+
+
+## Exercice du télégraphe, actif seulement quand esquiver est la consigne en cours et qu'aucun panneau n'est ouvert.
+func _step_drill(delta: float) -> void:
+	var active := str(model.current().get("id", "")) == "telegraph" and _open_panel == "" and not get_tree().paused
+	var radius := float((_config.get("telegraph", {}) as Dictionary).get("radius", 2.5))
+	match drill.step(delta, active):
+		"announce":
+			_drill_center = Vector3(player.global_position.x, 0.05, player.global_position.z)
+			Fx.ring(self, _drill_center, radius, _melee_color(), drill.windup)
+			Audio.play("telegraph_faucheur", _drill_center)
+		"strike":
+			Fx.ground_hit(self, _drill_center, radius, _melee_color(), 0.35)
+			Audio.play("imp_faucheur_masse", _drill_center)
+			if TutorialModel.telegraph_dodged(_drill_center, player.global_position, radius):
+				_record("telegraph_dodged")
+			else:
+				_show_combo_cue("tutorial_telegraph_missed")
+
+
+## Rouge du corps à corps (`feedback.json > telegraph > colors > faucheur`).
+func _melee_color() -> Color:
+	var colors: Dictionary = (GameData.get_domain("feedback").get("telegraph", {}) as Dictionary).get("colors", {})
+	return Color(str(colors.get("faucheur", "#E0331F")))
 
 
 ## Échap ferme un panneau ouvert (Vestiaire, Enclume) ; sinon il revient au menu Échap (`pause_menu.gd`), jamais

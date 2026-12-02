@@ -28,6 +28,19 @@
   - Reste : partie à la main de Juan David (Demain-9 puis Sévère, graine 1 : durée du 1er boss, ressenti), qui tranche
     les PV des boss ; rythme de partie quand les vagues tombent vite (Sévère 17 à 21 min) ; objets de Demain-9 ;
     contrôle visuel de l'onde de Brèche et du Sceau agrandis.
+- 2026-12-02 (Claude, fil « prochaine étape », PR #183, branche `claude/project-thread-rnc5we`) : **tutoriel complété**
+  (feuille de route M1 : télégraphes, cartes, Faille ; validé par Juan David). 3 étapes de plus dans la checklist (10) :
+  1) **zone rouge à esquiver** : quand c'est la consigne en cours, un cercle rouge (couleur du corps à corps,
+  `feedback.json > telegraph > colors > faucheur`) s'annonce sous le héros 1,2 s puis frappe ; hors de 2,5 m à l'impact =
+  réussi, sinon bandeau « TOUCHÉ · [Shift] » ; 2) **autel des cartes** (x 6, z 3 ; socle, trois cartes de verre aux
+  couleurs des raretés) : panneau avec 3 vraies cartes (commun, rare, épique du héros), en choisir une valide ;
+  3) **la Faille** (x −6, z 3 ; voile violet de l'arène réduit) : l'ouvrir explique risque et récompense. Fichiers :
+  `tutorial.gd`, `tutorial_model.gd` (`telegraph_dodged`, `sample_cards`, classe `Drill`), `tutorial.json`
+  (`telegraph`, `cards`, `rift`), `fr.po`, `rift_director.gd > portal_visual` (statique, réutilisé), `hub.gd` (bandeau
+  `tutorial_telegraph_missed`). Tests : `tutorial_model_test.gd`, `tests/integration/menus/tutorial_test.gd`.
+  Captures Forward+ `production/qa/evidence/tuto-etapes-2026-12-02/` (outil `tools/qa/capture_tuto_etapes.gd`).
+  Non vérifié : en jeu au clavier sur le PC (timing de la zone rouge, son). Reste : l'autel est un socle simple
+  (à remplacer par un vrai modèle) ; chronométrer un inconnu jusqu'à la vague 1 (critère M1 : < 3 min).
 - 2026-12-02 (Claude, conversation avec Juan David, PR #181, branche `claude/2026-12-02-viseur-fixe`) : **viseur fixe
   type AAA, morceau 1** (Juan David : « Pas un grand fan du tout du viseur […] Le viseur doit être fixe […] Même si on vise
   vers le haut eh bien le projectile part vers le haut » ; décidé : tout suit le viseur, mêlée comprise, aide légère à la
