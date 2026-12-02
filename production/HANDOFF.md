@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude) : **un seul script de test + CI réparée** (feuille de route M0). `tools/run_tests.sh` (Linux,
+  cloud, CI ; télécharge Godot s'il manque) et `tools/run_tests.bat` (Windows, double-clic) lancent la même suite sans
+  écran ; ils affichent le détail de chaque échec (rapport + lignes du moteur). `.github/workflows/tests.yml` utilise le
+  script : la CI va au bout en ~13 min (avant : faux écran à rendu logiciel, job tué à 50 min). `project.yaml >
+  commands.test` pointe sur le script. Bug trouvé grâce à la CI : **Feedback restait branché sur un ancien émetteur
+  d'événements de Combat** (variable statique recréée pendant la suite) et ne montrait plus chiffres, étincelles ni
+  recul ; il se rebranche maintenant tout seul (`feedback_service.gd > _bind_combat_events`, test
+  `feedback_events_rebind_test.gd` vu échouer avant). Cause exacte de la recréation non trouvée (rien dans les tests ni
+  gdUnit ne remplace le cache) : à creuser si un autre service statique se comporte pareil. PR #155 (effets de Brèche,
+  référence d'or Linux) fusionnée après résolution du conflit de HANDOFF et suite verte 2172/2172. PR #158.
 - 2026-12-02 (Claude, tâche planifiée cloud « reprise des tâches en cours », PR #155, branche `claude/2026-11-30-breche-effets`, réservée par Codex le 30) : **erreurs moteur des effets de Brèche corrigées** (priorité 1 de l’audit `production/audits/2026-11-30.md`). Cause : l’arrivée de Brèche a un effet « rift » à l’instant 0, lancé par `HeroEntrance.play` pendant le `_ready` de l’arène (`MatchServer.start`) ; `add_child()` était refusé (« parent busy »), l’effet perdu, et le réservoir de gerbes `FxBursts` créé à ce moment restait hors de l’arbre : chaque gerbe de combat suivante (garde, charge, onde) plaçait un émetteur hors de l’arbre (`!is_inside_tree()`). Correctifs : `hero_entrance.gd` pose la séquence sans effets dans `play` (`_apply(false)`), les effets de l’instant 0 partent à la première image (et, derrière l’écran de chargement, quand il s’efface) ; `fx_bursts.gd` jette un réservoir orphelin et omet la gerbe tant que la scène prépare ses enfants ; `fx_shock.gd` omet l’onde dans ce cas. Aucun réglage, modèle ni mécanique changé. Tests de régression vus échouer avant le correctif : `hero_entrance_test > test_arrival_effect_at_time_zero_fires_on_the_first_frame_not_inside_play`, `fx_aaa_test > test_orphan_pool_…`, `test_shockwave_asked_while_its_parent_sets_up_children_is_skipped`. Outil de contrôle `tools/qa/audit_breche_fx.gd` (vraie partie lancée au Radôme avec arrivée, combat piloté) : 64 erreurs avant, 0 après pour Brèche, Sévère et Demain-9 (le Fantassin garde 9 lignes `material_get_instance_shader_parameters` propres au rendu factice du mode headless, sans lien). Captures sous xvfb, rendu Compatibility : `production/qa/evidence/breche-effets-2026-12-02/planche.jpg` (pilier violet de la Faille visible à l’arrivée, onde et bouclier en combat). **Référence golden Linux régénérée** (`tests/integration/match/fixtures/solo_golden_fantassin.linux.json`, commit à part) : `solo_golden_test` échouait déjà sur `main`, avec ou sans ce correctif (référence du 25/11, offres et objets changés par les données v87/v88 des PR #153/#154, validées sous Windows où il n’y a pas de référence) ; nouveau déroulé identique sur deux passages. Reste : avis de Juan David sur carte graphique (Forward+, onde de distorsion non visible en Compatibility) ; une référence `solo_golden_fantassin.windows.json` à enregistrer un jour sur le PC (`BS_UPDATE_GOLDEN=1`).
 - 2026-12-02 (Claude) : **scène de mesure de performance réelle** (feuille de route M0). `tests/perf/arena_60_enemies.tscn`
   (+ `perf_driver.gd`, `perf_stats.gd`), lanceur Windows `tools/perf/mesure_perf.bat`, tests `tests/unit/perf/`,
@@ -1648,7 +1658,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-02 (Claude) : **script de test unique + CI réparée** (feuille de route M0). Branche `claude/2026-12-02-script-tests-ci`. Ne pas reprendre ailleurs.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
