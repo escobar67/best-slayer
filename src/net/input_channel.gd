@@ -62,7 +62,8 @@ static func encode(frames: Array) -> PackedByteArray:
 		out.encode_u16(o + 2, _q16_yaw(float(f.get("yaw"))))
 		out[o + 4] = int(f.get("buttons")) & 0xFF
 		out[o + 5] = int(f.get("held")) & 0xFF
-		out.encode_u16(o + 6, _q16_yaw(float(f.get("aim_yaw"))))
+		var aim_yaw := float(f.get("aim_yaw"))
+		out.encode_u16(o + 6, _q16_yaw(aim_yaw if is_finite(aim_yaw) else float(f.get("yaw"))))   # sans visée : le lacet
 		out.encode_s16(o + 8, _q16_pitch(float(f.get("aim_pitch"))))
 		o += FRAME_BYTES
 	return out

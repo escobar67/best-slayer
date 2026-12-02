@@ -69,8 +69,14 @@ ressource qu'on gère : court, sec, invulnérable, avec un léger élargissement
 5. **Caméra orbitale 3e personne.** Souris (ou stick droit) : lacet libre, tangage borné `[pitch_min, pitch_max]`.
    Bras à ressort (`spring_length`) qui se raccourcit contre les murs et ignore le héros. **Vue à l'épaule**
    (2026-11-23) : le bras part à `shoulder_offset` m à droite du pivot, le héros se tient à gauche de l'écran ; un
-   rayon vers la droite réduit ce décalage pour garder `shoulder_wall_margin` m devant un mur. Les attaques visent
-   toujours le lacet de la caméra (droit devant le héros), sans effet de parallaxe. En mêlée, Feedback & juice
+   rayon vers la droite réduit ce décalage pour garder `shoulder_wall_margin` m devant un mur. **Visée au viseur fixe**
+   (décision de Juan David du 2026-12-02, remplace « les attaques visent le lacet de la caméra, à l'horizontale ») : le
+   centre de l'écran désigne un point (décor ou ennemi touché par le rayon de la caméra, `aim.max_range_m`) ; le héros
+   vise ce point depuis sa poitrine (`aim.origin_height`), ce qui corrige la parallaxe de la vue à l'épaule. Tout part
+   vers ce point, **en hauteur aussi** : tirs (croissants, remparts), et mêlée (le secteur de coup s'incline autour de
+   la poitrine : viser le ciel ne touche plus les ennemis au sol éloignés). La visée voyage dans la trame d'entrées
+   (`InputFrame.aim_yaw`, `aim_pitch`). Morceau 1 (2026-12-02) : attaques de base ; compétences, ultimes et aide à la
+   visée à la manette (« aide légère », décidée le même jour) suivent. En mêlée, Feedback & juice
    (`hero_readability.camera_crowd`) recule, monte et recentre la caméra. Champ de vision
    élargi de `dash_fov_kick` pendant le dash. Tremblements (shake) fournis par Feedback & juice.
    La souris est capturée en jeu, libérée par Échap et sur les menus.

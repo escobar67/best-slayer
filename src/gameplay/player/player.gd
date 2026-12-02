@@ -692,13 +692,14 @@ func _step(delta: float) -> void:
 			frame = InputFrame.make(frame.tick, Vector2.ZERO, frame.yaw, 0).call("with_aim", frame.aim_yaw, frame.aim_pitch)
 		frame = InputChannel.as_received(frame)   # mêmes valeurs que celles que l'hôte appliquera
 	last_frame = frame
-	aim_yaw = frame.aim_yaw
-	aim_pitch = frame.aim_pitch
 	if not is_local or (predicted and frame_source.is_valid()):
 		# Héros piloté par des trames (invité chez l'hôte, bot) : le lacet de la trame oriente aussi les attaques, les
 		# ruées et les plongées (lues sur le pivot), comme la caméra du joueur chez lui. Sans cela, l'hôte frappait dans la
 		# direction du pivot immobile et le héros prédit de l'invité divergeait à chaque coup (E19).
 		pivot.rotation.y = frame.yaw
+	# Visée du viseur fixe ; trame sans visée (bot, rejeu) : à l'horizontale dans l'axe du pivot, comme avant
+	aim_yaw = frame.aim_yaw if bool(frame.call("has_aim")) else pivot.rotation.y
+	aim_pitch = frame.aim_pitch if bool(frame.call("has_aim")) else 0.0
 	if predicted:
 		frame.tick = _sim_tick
 		replica_frame.emit(frame)   # la trame simulée ici est celle qui part vers l'hôte
