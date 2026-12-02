@@ -108,9 +108,9 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Une scène de test d'arène valide la géométrie, pas le jeu : vérifier le placement réel (`SpawnPlacer`) avant de brancher
   une arène non carrée ; un passage tout juste à la cote échoue au test de connexité : garder une marge (3,6 m pour 3 m).
 
-## Mesure de performance (2026-12-02)
-- Une mesure d'images/s dans le cloud (rendu logiciel, ~3 s par image) ne vaut rien : livrer l'outil vérifié, la mesure se
-  fait sur le PC. Un script hors partie doit précharger `GameData` (ce n'est pas un autoload).
+## Mesure de performance et récapitulatif de fin (2026-12-02)
+- Images/s mesurées dans le cloud (rendu logiciel) : sans valeur, livrer l'outil, mesurer sur le PC. Hors partie, précharger `GameData`.
+- Écran qui grandit : le juger avec les VRAIES données de fin (bandeau « Débloqué »), il débordait. Captures en fond : ni code modifié ni 2e Godot.
 
 ## Attaques AAA de Brèche (2026-11-24)
 - **Corrections de Juan David en cours de session, dans ses mots** : « j'aimerais bien que Brèche ait un kit plus
