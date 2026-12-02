@@ -177,12 +177,16 @@ func _follow_match(delta: float) -> void:
 	var phase_names: Array = server.get_script().get_script_constant_map()["Phase"].keys()
 	var phase: String = phase_names[int(server.get("phase"))]
 	if not match_theme.is_empty():
-		_update_low_health(delta, false)
-		if phase != "OVER" and _select_local_theme(match_theme):
+		if phase == "OVER":
+			_update_low_health(delta, false)
+			_current_theme = ""
+			_target_layers = [0.0, 0.0, 0.0]
 			return
-		_current_theme = ""
-		_target_layers = [0.0, 0.0, 0.0]
-		return
+		if _select_local_theme(match_theme):
+			_update_low_health(delta, false)
+			return
+		# Thème de partie absent (le .exe ne lit pas le dossier local) : musique publiée adaptative ci-dessous,
+		# jamais le silence (feuille de route M1, 2026-12-02).
 	var boss_id := ""
 	var boss := get_tree().get_first_node_in_group("boss")
 	if boss != null:
@@ -267,6 +271,12 @@ func _playable_theme(theme: String) -> String:
 		_ensure_theme(Model.ARENA_THEME)
 		if mode_of(Model.ARENA_THEME) != "none":
 			return Model.ARENA_THEME
+	# Dernier recours : la piste publiée du hub plutôt que le silence (l'arène n'a plus de couche de base publiée
+	# depuis le 2026-11-29 ; le .exe ne lit pas la musique locale). Feuille de route M1, 2026-12-02.
+	if theme != Model.HUB_THEME:
+		_ensure_theme(Model.HUB_THEME)
+		if mode_of(Model.HUB_THEME) != "none":
+			return Model.HUB_THEME
 	return ""
 
 

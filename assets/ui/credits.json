@@ -86,6 +86,13 @@
 					"role": "Portail de Faille"
 				},
 				{
+					"name": "Kenney et OpenGameArt",
+					"author": "Kenney (kenney.nl) et contributeurs d'OpenGameArt",
+					"license": "CC0 1.0",
+					"url": "kenney.nl  ·  opengameart.org",
+					"role": "Choix du mode, début de partie, relève en coop, ondes et boules de feu, impacts de projectiles de boss"
+				},
+				{
 					"name": "Sonniss #GameAudioGDC Bundle",
 					"author": "344 Audio, David Dumais Audio, Epic Stock Media, Cinematic Sound Design, Alexander Kopeikin, InMotionAudio, Ivo Vicic, Jake Fielding, Federico Soler, The Noisery, SoundBits",
 					"license": "Libre de droits (Sonniss)",
