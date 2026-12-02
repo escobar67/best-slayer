@@ -92,8 +92,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 ## Arène du Radôme 12 (2026-11-24) et mesure de performance (2026-12-02)
 - Scène de test d'arène = géométrie seulement : vérifier `SpawnPlacer` ; passage avec marge (3,6 m pour 3 m).
 - Images/s mesurées dans le cloud = sans valeur : livrer l'outil, mesurer sur le PC ; précharger `GameData` hors partie.
-- CI : un échec qui n'existe que sur la CI se diagnostique en faisant AFFICHER l'état par le test (message d'échec
-  détaillé, lignes du moteur dans le journal), pas en relisant le code : trois cycles à l'aveugle avant la vraie cause.
+- Échec propre à la CI : faire AFFICHER l'état par le test (message détaillé, journal moteur), pas relire le code à l'aveugle.
+- Écran qui grandit (récapitulatif de fin, 2026-12-02) : le juger avec les VRAIES données de fin (bandeau « Débloqué » : il débordait).
 
 ## Portes des vagues (2026-12-02)
 - Repère lu de jour comme de nuit : pas d'additif (rose sur ciel clair), pas de rouge éclairci (orange du feu) ; un

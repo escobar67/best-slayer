@@ -23,7 +23,7 @@
   porte → l'autre porte, sinon l'anneau F6 ; les renforts de boss et le filet de sécurité gardent l'anneau. Portes
   sauvegardées avec la partie suspendue (`gates_prev`, `gates_next`) ; coop en réseau : envoyées aux invités dans les
   bits libres de l'état de pause (`EventBatch.STATUS_GATES_SHIFT`, `WaveManager.gate_status` / `mirror_gates`). Données
-  `arena_waves.json > gates`, `gate_points`, `arena_maps.json` (Radôme), `data_version` 92 (89 à 91 pris en même temps sur `main`). Décisions prises seul (à
+  `arena_waves.json > gates`, `gate_points`, `arena_maps.json` (Radôme), `data_version` 93 (89 à 92 pris en même temps sur `main`). Décisions prises seul (à
   valider en jeu) : nombre de portes, séparation 30 m, rayon de sortie 3 m, cramoisi (le `#E0331F` virait à l'orange de jour), repère HUD.
   Vérifié : suite GdUnit4 complète 2 189 cas, seul le test d'or échouait (écart voulu) → référence Linux régénérée à
   part, stable sur deux passages ; 16 nouveaux tests ; captures 1280×720 (Compatibilité, rendu logiciel) Cour et Radôme
@@ -31,6 +31,7 @@
   Forward+ sur carte graphique, coop en réseau en vrai (le relais des portes n'est testé que côté hôte), son d'annonce
   (aucun son dédié), bandeaux « VAGUE n » et d'événement qui couvrent la porte 2 s (HUD partagé, non touché).
   Commits poussés sur la branche `claude/2026-12-02-portes-vagues`, PR #165.
+- 2026-12-02 (Claude, mission à la demande, commits poussés sur la branche `claude/2026-12-02-recap-fin`, PR #169) : **récapitulatif de fin de partie**. À droite du bilan de l'écran de fin : « D'où viennent vos dégâts » (dégâts du joueur local par pièce de son kit, nommée comme en jeu, une ligne par effet d'objet suffixée « (objet) », 6 lignes au plus, « Autres coups » toujours en dernier) et « Objets décisifs » (3 au plus : apport mesuré ≥ 5 % d'abord, puis rareté). Fichiers : `src/ui/end_recap_model.gd` (logique pure), `src/ui/end_recap_panel.gd`, `hud_end_screen.gd` (deux colonnes), `hud.gd > _show_recap`, `match_server.gd` (`damage_sources(slot)`, compte par étiquette de coup), `wave_manager.gd` (gardé à la suspension), `hud.json > end_recap` (étiquette → pièce, `data_version` 92 après fusion avec le curseur de visée), `fr.po` (`recap.*`), `meta_end_panel.gd` (bandeau « Débloqué » à la ligne au lieu de faire déborder l'écran). GDD `hud-de-combat.md` R7 + CA-08b. Tests : `tests/unit/ui/end_recap_model_test.gd` (dont un garde-fou : toute étiquette de coup écrite en clair dans le code des héros doit être classée), `tests/integration/ui/end_recap_server_test.gd`. Captures `production/qa/evidence/recap-fin-2026-12-02/` (`tools/qa/capture_recap_fin.gd`, répartition des dégâts posée par l'outil, pas une partie jouée). Décisions de Claude à valider par Juan David : regroupement « Combos, ruées, plongées », définition des objets décisifs. Invité réseau : récapitulatif caché (les coups ne se résolvent que chez l'hôte) — à transmettre par l'hôte plus tard.
 - 2026-12-02 (Claude, mission à la demande, PR #162) : **curseur de visée discret** (GDD HUD de combat R2, idée retenue
   par Juan David). Petit glyphe ivoire cerné de noir, posé à l'écran là où part le prochain coup du héros local
   (direction de la caméra, portée du héros, 1 m du sol) : entaille pleine en diagonale (Fantassin), crochets de remparts
