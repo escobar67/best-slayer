@@ -97,16 +97,18 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   marché : un signe près d'elle (flammes qui jaillissent des mains au finisher), une lame de feu en volume qui tourne
   sur chaque croissant lancé, et la pièce jouée seule à découvert (scénario `pieces` de `capture_fx_lab.gd`) pour juger
   sa forme avant de la juger en mêlée.
-- Un shader de feu qui lit la texture de filets dans le mauvais axe donne des « pommes de pin » rayées : vérifier le sens
-  des canaux de `fx_noise.png` (B = filets le long de X) avant de les poser sur un maillage.
-- Les outils de capture rendaient le héros invulnérable, ce qui le fait clignoter (`player.gd > body.visible`) : il
-  disparaissait d'une image sur deux. Les ennemis étant figés, l'invulnérabilité est inutile (retirée le 2026-11-24).
+- Feu en « pommes de pin » rayées = texture de filets lue dans le mauvais axe (`fx_noise.png` : B = filets le long de X).
+- Captures : héros invulnérable = il clignote (`body.visible`) ; ne pas le rendre invulnérable (ennemis figés).
 - Deux Godot en même temps affichent « profil en lecture seule » : attendre la ligne FIN d'une série avant la suivante.
 - La banque Oculus n'était pas téléchargeable depuis la session (dépôt source non autorisé) : sons de Sévère en synthèse
   pure, contrôlés au spectre (`tools/audio/check_attack_sfx.py`). Le dire, ne pas prétendre l'avoir utilisée.
-## Arène du Radôme 12 (2026-11-24)
+## Arène du Radôme 12 (2026-11-24) et mesure de performance (2026-12-02)
 - Une scène de test d'arène valide la géométrie, pas le jeu : vérifier le placement réel (`SpawnPlacer`) avant de brancher
   une arène non carrée ; un passage tout juste à la cote échoue au test de connexité : garder une marge (3,6 m pour 3 m).
+- Une mesure d'images/s dans le cloud (rendu logiciel, ~3 s par image) ne vaut rien : livrer l'outil vérifié, la mesure se
+  fait sur le PC. Un script hors partie doit précharger `GameData` (ce n'est pas un autoload).
+- CI : un échec qui n'existe que sur la CI se diagnostique en faisant AFFICHER l'état par le test (message d'échec
+  détaillé, lignes du moteur dans le journal), pas en relisant le code : trois cycles à l'aveugle avant la vraie cause.
 
 ## Attaques AAA de Brèche (2026-11-24)
 - **Corrections de Juan David en cours de session, dans ses mots** : « j'aimerais bien que Brèche ait un kit plus
@@ -140,9 +142,9 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 ## Augments (2026-11-30)
 - « Je ne clique jamais dessus, je ne vois pas l'intérêt » pour le Sablier fêlé : tester la valeur d'un légendaire en mêlée et face à un boss sans renfort. Les cartes générales nomment la compétence, les cartes de kit nomment la vraie attaque. Vérifier la jauge, les plafonds et les effets réels des nouveaux ultimes avant d'évaluer leur puissance.
 
-## Sessions du 2026-12-02 (perf, effets, texte d'objet, esquive lue)
-- Une mesure d'images/s dans le cloud (rendu logiciel) ne vaut rien : livrer l'outil vérifié, mesurer sur le PC. `GameData` n'est pas un autoload : le précharger hors partie (scripts, tests).
+## Sessions du 2026-12-02 (effets, texte d'objet, cape, esquive lue)
 - Un effet lancé depuis `play`/`_ready` pendant le chargement d'une scène échoue (`add_child()` refusé) et peut laisser un nœud orphelin qui casse tout ce qui suit : déclencher à la première image. Reproduire avec le vrai chemin (`MatchSettings.intro = true`), pas une scène de test.
 - Une référence golden par système (`.linux.json`) vieillit quand l'autre outil ne tourne que sous Windows : la rejouer en début de session cloud.
 - Texte 3D : taille fixe à l'écran pour l'info du joueur ; toujours une capture avant/après, et une 2e passe si la 1re est illisible.
+- Test de simulation (cape) instable sous charge : pas fixe (`Skeleton3D`/`AnimationPlayer` en mode manuel + `advance(dt)`), phase cosmétique fixée, mesures identiques sous charge comme preuve.
 - Esquive lue : 2e fois qu'un effet lancé vers l'avant est caché (par la cible, vue de dos) → règle dans `bs-team-vfx`. Un bonus de dégâts déplace le golden solo : prouver la cause en coupant le réglage avant de régénérer. Session lancée sans son message de mission : ne pas choisir au hasard parmi plusieurs lancements.

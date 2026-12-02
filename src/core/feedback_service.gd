@@ -48,13 +48,14 @@ var _flash_gate: RefCounted
 ## Réglages d'accessibilité lus dans Settings.gameplay (clés facultatives : « photosensitive », « number_size »).
 var photosensitive := false
 var number_size := 1.0
+## Émetteur de Combat sur lequel Feedback est branché (voir `_bind_combat_events`).
+var _bound_events: RefCounted
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	cfg = GameData.get_domain("feedback")
-	Combat.events().damage_taken.connect(_on_damage_taken)
-	Combat.events().killed.connect(_on_killed)
+	_bind_combat_events()
 	_hitstop = HitstopModel.new(int(cfg.get("hitstop_budget_ms_per_s", 120)))
 	_roll = ShakeModel.new(float(cfg.get("shake_max_offset", 0.35)), float(cfg.get("shake_max_roll_deg", 2.0)),
 			float(cfg.get("shake_decay_per_s", 2.5)))
@@ -618,7 +619,27 @@ func is_frozen() -> bool:
 	return _hitstop.is_frozen(Time.get_ticks_msec())
 
 
+## Branche Feedback sur l'émetteur d'événements courant de Combat. L'émetteur est une variable statique : s'il est
+## recréé (script de Combat déchargé puis rechargé, vu sur la CI du 2026-12-02), Feedback se rebranche à l'image suivante
+## au lieu de rester muet (plus de chiffres, d'étincelles ni de recul).
+func _bind_combat_events() -> void:
+	var ev: RefCounted = Combat.events()
+	if ev == _bound_events:
+		return
+	if _bound_events != null:
+		if _bound_events.damage_taken.is_connected(_on_damage_taken):
+			_bound_events.damage_taken.disconnect(_on_damage_taken)
+		if _bound_events.killed.is_connected(_on_killed):
+			_bound_events.killed.disconnect(_on_killed)
+	_bound_events = ev
+	if not ev.damage_taken.is_connected(_on_damage_taken):
+		ev.damage_taken.connect(_on_damage_taken)
+	if not ev.killed.is_connected(_on_killed):
+		ev.killed.connect(_on_killed)
+
+
 func _process(_delta: float) -> void:
+	_bind_combat_events()
 	var now := Time.get_ticks_msec()
 	if not _frozen.is_empty() and not _hitstop.is_frozen(now):
 		release_all()
