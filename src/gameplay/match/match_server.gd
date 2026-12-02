@@ -149,6 +149,9 @@ var _left := {}
 ## que dans le total d'équipe. Mesure seulement : sans effet sur le jeu.
 var _kills_by_slot := {}
 var _damage_by_slot := {}
+## Dégâts finaux par emplacement ET par étiquette de coup (`DamagePacket.tag`) : slot → {tag: int}. Lu par le
+## récapitulatif de l'écran de fin (`damage_sources`, `src/ui/end_recap_model.gd`). Mesure seulement : sans effet sur le jeu.
+var _sources_by_slot := {}
 ## Écouteurs liés à chaque héros inscrit (identifiant d'instance → {"died", "leveled"}) : les mêmes Callable servent à
 ## la connexion et à la déconnexion (`leave`).
 var _hero_links := {}
@@ -202,6 +205,7 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int, p_team_mod
 	damage_dealt = 0
 	_kills_by_slot.clear()
 	_damage_by_slot.clear()
+	_sources_by_slot.clear()
 	_left.clear()
 	if not Combat.events().hit_landed.is_connected(_on_hit_landed):
 		Combat.events().hit_landed.connect(_on_hit_landed)
@@ -247,6 +251,10 @@ func _on_hit_landed(packet: RefCounted, _target: Object) -> void:
 	var slot := _credited_slot(packet.get("source"))
 	if slot > 0:
 		_damage_by_slot[slot] = int(_damage_by_slot.get(slot, 0)) + dealt
+		if dealt > 0:
+			var by_tag: Dictionary = _sources_by_slot.get_or_add(slot, {})
+			var tag := str(packet.get("tag"))
+			by_tag[tag] = int(by_tag.get(tag, 0)) + dealt
 
 
 ## Élimination d'un ennemi (Combat.events().killed) : créditée au joueur dont le héros a porté le coup (E07).
@@ -282,6 +290,12 @@ func _credited_slot(source: Variant) -> int:
 ## Bilan du joueur `slot` pour l'écran de fin (plan multijoueur E07) : {"kills": int, "damage": int}.
 func player_stats(slot: int) -> Dictionary:
 	return {"kills": int(_kills_by_slot.get(slot, 0)), "damage": int(_damage_by_slot.get(slot, 0))}
+
+
+## Dégâts du joueur `slot` par étiquette de coup ({tag: int}, copie) pour le récapitulatif de fin. Vide chez l'invité
+## réseau (les coups ne se résolvent que chez l'hôte) : le récapitulatif reste alors caché.
+func damage_sources(slot: int) -> Dictionary:
+	return (_sources_by_slot.get(slot, {}) as Dictionary).duplicate()
 
 
 ## Mesures de méta-progression du joueur `slot` (plan multijoueur E27, MetaModel) : celles de la partie (vague, plus
@@ -1580,6 +1594,10 @@ func restore(data: Dictionary) -> void:
 	suspended = false
 	kills = int(data.get("kills", 0))
 	damage_dealt = int(data.get("damage_dealt", damage_dealt))
+	# Reprise d'une partie suspendue : la suspension n'existe qu'en solo, d'où l'emplacement 1
+	var saved_sources: Variant = data.get("damage_sources")
+	if saved_sources is Dictionary:
+		_sources_by_slot[1] = (saved_sources as Dictionary).duplicate()
 	respawns_used = int(data.get("respawns_used", 0))
 	run_stats.from_dict(data.get("run_stats", {}))
 	rerolls_used = int(data.get("rerolls_used", rerolls_used))
