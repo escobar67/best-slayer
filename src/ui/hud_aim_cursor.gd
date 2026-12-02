@@ -4,7 +4,10 @@ extends Control
 ## un point et quatre traits ivoire cernés de noir. Tous les coups du héros local partent vers ce que montre son centre,
 ## en hauteur aussi (`player.gd > _aimed`, `AimRules`). Le même viseur pour tous les héros.
 ## - il s'écarte à chaque attaque puis se resserre (`spread_px`, `spread_back_s`) ;
-## - un ennemi sous le viseur, à portée de visée : quatre coins apparaissent autour (`target_*`).
+## - un ennemi sous le viseur ET à portée du coup de base du héros (`aim_preview().reach` + `target_margin_m`) : quatre
+##   petits coins apparaissent autour (`target_*`). Hors portée, le viseur reste neutre (retour de Juan David du 2026-12-02 :
+##   « il devrait faire cet effet de visé uniquement si un ennemi est à portée »).
+## Trait fin, petit et peu contrasté (même retour : « beaucoup trop épais et pas assez discret ») : `outline_px`.
 ## Affichage seulement. Masqué pendant un plan cinématique (caméra du héros inactive), la pause, le K.O., l'écran de fin
 ## ou si l'option « Viseur » est coupée. Réglages : `assets/data/hud.json > aim_cursor > crosshair`.
 
@@ -93,18 +96,28 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## Rayon du centre de l'écran : premier obstacle ou ennemi touché, à `target_range_m` au plus.
+## Rayon du centre de l'écran : premier obstacle ou ennemi touché ; vrai seulement si c'est un ennemi à portée du coup
+## de base du héros (mesurée depuis le héros, pas depuis la caméra).
 func _enemy_under() -> bool:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return false
 	var from := cam.global_position
-	var to := from - cam.global_basis.z * float(_xh.get("target_range_m", 40.0))
+	var to := from - cam.global_basis.z * float(_xh.get("target_range_m", 40.0))   # plafond du rayon
 	var ray := PhysicsRayQueryParameters3D.create(from, to, 1 | HitQuery.LAYER_ENEMY,
 		[(_player as CollisionObject3D).get_rid()] if _player is CollisionObject3D else [])
 	var hit := cam.get_world_3d().direct_space_state.intersect_ray(ray)
 	var body: Variant = hit.get("collider")
-	return body is Node and ((body as Node).is_in_group(&"enemy") or (body as Node).is_in_group(&"boss"))
+	if not (body is Node and ((body as Node).is_in_group(&"enemy") or (body as Node).is_in_group(&"boss"))):
+		return false
+	return _player.global_position.distance_to(hit["position"]) <= _reach() + float(_xh.get("target_margin_m", 0.5))
+
+
+## Portée du prochain coup de base du héros (Brèche : remparts, Fantassin : épée rallongée), lue dans `aim_preview`.
+func _reach() -> float:
+	if _player.has_method("aim_preview"):
+		return float((_player.call("aim_preview") as Dictionary).get("reach", 3.0))
+	return float(_player.get("attack_range")) if _player.get("attack_range") != null else 3.0
 
 
 func _draw() -> void:
@@ -114,27 +127,29 @@ func _draw() -> void:
 	var k := _scale / get_global_transform_with_canvas().get_scale().y
 	var c: Array = _cfg.get("color", [0.96, 0.93, 0.86])
 	var col := Color(float(c[0]), float(c[1]), float(c[2]), _alpha)
-	var dark := Color(0.0, 0.0, 0.0, _alpha * float(_cfg.get("outline_alpha", 0.9)))
+	var dark := Color(0.0, 0.0, 0.0, _alpha * float(_xh.get("outline_alpha", _cfg.get("outline_alpha", 0.9))))
+	var o := float(_xh.get("outline_px", 1.5)) * k   # liseré sombre de chaque côté du trait
 	var w := float(_xh.get("width_px", 3.0)) * k
 	var gap := (float(_xh.get("gap_px", 9.0)) + float(_xh.get("spread_px", 9.0)) * _spread) * k
 	var arm := float(_xh.get("tick_px", 12.0)) * k
 	var dot := float(_xh.get("dot_px", 2.5)) * k
-	draw_circle(center, dot + 1.5 * k, dark)
+	draw_circle(center, dot + o, dark)
 	draw_circle(center, dot, col)
 	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		var a := center + d * gap
 		var b := center + d * (gap + arm)
-		draw_line(a - d * 1.5 * k, b + d * 1.5 * k, dark, w + 3.0 * k, true)
+		draw_line(a - d * o, b + d * o, dark, w + 2.0 * o, true)
 		draw_line(a, b, col, w, true)
 	if _target > 0.01:
 		# Ennemi sous le viseur : quatre coins autour, en fondu
 		var r := float(_xh.get("target_px", 30.0)) * k
 		var leg := r * 0.45
-		var tc := Color(col, col.a * _target)
-		var td := Color(dark, dark.a * _target)
+		var ta := _target * float(_xh.get("target_alpha", 1.0))
+		var tc := Color(col, col.a * ta)
+		var td := Color(dark, dark.a * ta)
 		var tw := float(_xh.get("target_width_px", 4.0)) * k
 		for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 			var corner := center + s * r
 			var pts := PackedVector2Array([corner - Vector2(0, s.y * leg), corner, corner - Vector2(s.x * leg, 0)])
-			draw_polyline(pts, td, tw + 3.0 * k, true)
+			draw_polyline(pts, td, tw + 2.0 * o, true)
 			draw_polyline(pts, tc, tw, true)

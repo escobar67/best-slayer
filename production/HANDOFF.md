@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, fil « Affiner le viseur », branche `claude/project-thread-0iwhod`) : **viseur discret** (Juan David :
+  « beaucoup trop épais et pas assez discret » ; « effet de visé uniquement si un ennemi est à portée »). Traits, point et
+  coins plus fins, plus petits et moins contrastés (`hud.json > aim_cursor > crosshair`, nouvelles clés `outline_px`,
+  `outline_alpha`, `target_alpha`, `target_margin_m`). Les coins n'apparaissent plus que si l'ennemi sous le viseur est à
+  portée du coup de base du héros (`aim_preview().reach` + marge, mesurée depuis le héros). Test
+  `aim_cursor_test.gd > test_target_corners_only_when_the_enemy_is_within_reach`, captures avant/après
+  `production/qa/evidence/viseur-discret-2026-12-02/` (outil `tools/qa/capture_viseur_discret.gd`).
 - 2026-12-02 (Claude, conversation avec Juan David, PR #181, branche `claude/2026-12-02-viseur-fixe`) : **viseur fixe
   type AAA, morceau 1** (Juan David : « Pas un grand fan du tout du viseur […] Le viseur doit être fixe […] Même si on vise
   vers le haut eh bien le projectile part vers le haut » ; décidé : tout suit le viseur, mêlée comprise, aide légère à la
