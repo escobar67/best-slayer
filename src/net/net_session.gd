@@ -68,6 +68,7 @@ const GameData := preload("res://src/core/game_data.gd")
 const Rng := preload("res://src/core/rng.gd")
 const RejoinTicket := preload("res://src/net/rejoin_ticket.gd")
 const MarkMirror := preload("res://src/net/mark_mirror.gd")
+const TeamSignalRules := preload("res://src/gameplay/match/team_signal_rules.gd")
 
 const NODE_NAME := "NetSession"
 const GROUP := &"net_session"
@@ -250,6 +251,11 @@ const MAX_RESUME_ITEMS := 512
 ## Hôte : messages reçus par emplacement et par genre dans la fenêtre d'une seconde en cours (limite de débit).
 var _rate := {}
 var _rate_window_ms := 0
+## Hôte : dernier signal de coop accepté de chaque invité ({emplacement: ms}, `TeamSignalRules.allow`).
+var _signal_ms := {}
+## Affichage des signaux de coop (`hud_signals.gd`, méthode `receive`) ; vide : le nœud du groupe `team_signals`.
+## Injecté par les tests, où l'hôte et l'invité partagent un arbre.
+var signals_hud: Node
 ## Hôte : tampon des entrées de chaque invité depuis son dernier accusé de prédiction (E19) : emplacement →
 ## [somme des trames en attente après chaque tick, ticks comptés, ticks sans trame].
 var _depth := {}
@@ -2206,6 +2212,8 @@ func _rpc_request(kind: String, args: Dictionary) -> void:
 			_on_offer_reserved(slot, id)   # nouvelles cartes : l'offre repart chez l'invité AVANT la réponse
 		_slot_states.erase(slot)   # relances restantes renvoyées au prochain envoi
 		_answer(slot, id, "reroll", bool(rolled.get("ok", false)), str(rolled.get("reason", "")), -1)
+	elif kind == "signal":
+		_guest_signal(slot, args)
 	elif kind == "merchant_buy" and args.get("index") is int and args.get("item") is String:
 		_guest_buy(slot, int(args["index"]), str(args["item"]))
 	elif (kind == "offer_shown" or kind == "forge_shown") and args.get("on") is bool:
@@ -2340,6 +2348,78 @@ func _rpc_ended(info: Dictionary) -> void:
 
 
 ## Invité : demande d'un joueur de ce poste à l'hôte (MatchServer.remote > send_request).
+## Signal de coop (`hud_signals.gd`) posé ici par le joueur de `slot` : un invité le demande à l'hôte, l'hôte le
+## renvoie à tous les invités. `ref` : référence réseau de l'ennemi ou de l'objet marqué (`ref_of_node`), 0 sinon.
+func send_signal(slot: int, kind: String, pos: Vector3, ref: int) -> void:
+	if role == "guest":
+		send_request("signal", {"kind": kind, "pos": pos, "ref": ref})
+	elif role == "host" and state == State.RUNNING:
+		_broadcast_signal(slot, kind, pos, ref)
+
+
+## Hôte : signal demandé par l'invité de `slot`, filtré (`TeamSignalRules.sanitize`, un toutes les `cooldown_s`),
+## montré ici puis renvoyé aux autres invités.
+func _guest_signal(slot: int, args: Dictionary) -> void:
+	var cfg: Dictionary = GameData.get_domain("hud").get("team_signal", {})
+	var sig := TeamSignalRules.sanitize(args, float(cfg.get("bound_m", 300.0)))
+	if sig.is_empty() or not TeamSignalRules.allow(_signal_ms, slot, Time.get_ticks_msec(), cfg):
+		counters["refused_requests"] = int(counters.get("refused_requests", 0)) + 1
+		return
+	var hud := _signals_hud()
+	if hud != null:
+		hud.call("receive", slot, str(sig["kind"]), sig["pos"], int(sig["ref"]))
+	_broadcast_signal(slot, str(sig["kind"]), sig["pos"], int(sig["ref"]))
+
+
+## Hôte → chaque invité sauf celui de `slot` (il l'a déjà affiché) : un signal de coop.
+func _broadcast_signal(slot: int, kind: String, pos: Vector3, ref: int) -> void:
+	for s: int in registry.call("guest_slots"):
+		var pid := int(registry.call("peer_of", s))
+		if s != slot and pid > 0 and multiplayer.get_peers().has(pid):
+			_rpc_signal.rpc_id(pid, {"slot": slot, "kind": kind, "pos": pos, "ref": ref})
+
+
+## Hôte → invité : signal de coop d'un autre joueur, affiché par `hud_signals.gd`.
+@rpc("authority", "call_remote", "reliable")
+func _rpc_signal(info: Dictionary) -> void:
+	if role != "guest" or state != State.RUNNING or not (info.get("slot") is int):
+		return
+	var cfg: Dictionary = GameData.get_domain("hud").get("team_signal", {})
+	var sig := TeamSignalRules.sanitize(info, float(cfg.get("bound_m", 300.0)))
+	var hud := _signals_hud()
+	if sig.is_empty() or hud == null:
+		return
+	hud.call("receive", int(info["slot"]), str(sig["kind"]), sig["pos"], int(sig["ref"]))
+
+
+func _signals_hud() -> Node:
+	if is_instance_valid(signals_hud):
+		return signals_hud
+	return get_tree().get_first_node_in_group(&"team_signals")
+
+
+## Référence réseau d'un ennemi ou d'un objet de l'arène (0 : aucun, hors ligne, ou non répliqué).
+func ref_of_node(n: Variant) -> int:
+	if n == null or not is_instance_valid(n) or not (n is Node):
+		return 0
+	if role == "host" and _replicator != null:
+		return int(_replicator.call("ref_of", n))
+	if role == "guest":
+		return int((n as Node).get_meta(&"net_ref", 0))
+	return 0
+
+
+## Nœud de l'arène désigné par une référence réseau d'entité (`ref_of_node`), ou null.
+func node_of_ref(ref: int) -> Node:
+	if ref <= 0:
+		return null
+	if role == "host" and _replicator != null:
+		return _replicator.call("node_of", ref) as Node
+	if role == "guest" and _world != null:
+		return _world.call("entity", ref) as Node
+	return null
+
+
 func send_request(kind: String, args: Dictionary) -> void:
 	if role == "guest" and state == State.RUNNING and multiplayer.get_peers().has(1):
 		_rpc_request.rpc_id(1, kind, args)

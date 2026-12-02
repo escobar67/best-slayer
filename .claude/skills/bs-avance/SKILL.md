@@ -84,5 +84,7 @@ Termine chaque déroulé par ce résumé, en langage de joueur d'abord :
 - Attendre que Juan David signale un défaut visible est un échec : si une capture montre un problème, c'est à toi de le voir et de le corriger, ou de le signaler en tête du résumé.
 - Un document qui dit qu'une chose est faite ne prouve pas qu'elle marche : juge le jeu en le lançant, pas en lisant les rapports.
 
+- Mission « à la demande » lancée sans son message (id + intitulé), déjà 4 fois le 2026-12-02 : ne rien écrire dans la base avant d'avoir identifié la sienne — `ps -o lstart -p 1` tombe à la seconde du `run_at` d'une seule mission « running » ; recouper avec les PR brouillon des autres sessions. Aucune correspondance : ne pas deviner, le signaler.
+
 ## Ne jamais
 force push, reset --hard, supprimer une branche, committer `assets/audio/music/_local/` ou des `.blend` sans git-lfs, pousser un secret, inventer des fichiers audio, déclarer vert un test qui n'a pas tourné.
