@@ -1,20 +1,25 @@
 extends GdUnitTestSuite
-## Couvre : typographie « occulte futuriste » (tâche de nuit du 2026-11-15, mission 1) — trois familles au plus,
-## chacune à sa place (art bible > Typographie), accents et signes présents, chiffres de même largeur.
-## Réf. : design/art/art-bible.md, assets/ui/fonts/CREDITS.md
+## Couvre : typographie unique Cinzel + Inter (décision de Juan David du 2026-12-02, mission « Passer l'interface en
+## Cinzel et Inter ») — mêmes familles dans les deux styles d'interface, Pirata One et Oxanium plus jamais affichées,
+## accents et signes présents, chiffres de même largeur, boutons en Inter (Cinzel déborde des boutons longs).
+## Réf. : design/ux/style-interface.md § 3, design/art/art-bible.md, assets/ui/fonts/CREDITS.md
 
 const UiTheme := preload("res://src/ui/ui_theme.gd")
+const UiFonts := preload("res://src/core/ui_fonts.gd")
 const FRENCH := "éèêëàâäîïôöùûüçœÉÈÊËÀÂÎÏÔÙÛÇŒ«»’"
 const SIGNS := "+−-%×/:·!?0123456789→…"
+const STYLES := ["celeste", "classique"]
+const RETIRED := ["PirataOne-Regular.ttf", "Oxanium-Variable.ttf"]
+## Marques des polices retirées dans le code et les scènes : nom de fichier ou uid de leur import.
+const RETIRED_MARKS := ["PirataOne", "Oxanium", "uid://b2e6pv8csic3e", "uid://25movxrl6rlp"]
+## Lignes de code (hors commentaires) autorisées à nommer une police retirée : aucune.
+const SCAN_DIRS := ["res://src"]
 
 var _style_before := ""
 
 
-## Ces règles décrivent la typographie du style classique (Pirata One, Oxanium, Inter) ; celle du style nouveau est
-## couverte par ui_style_test.gd.
 func before_test() -> void:
 	_style_before = UiTheme.style
-	UiTheme.set_style("classique")
 
 
 func after_test() -> void:
@@ -25,48 +30,94 @@ func _base_path(font: Font) -> String:
 	return ((font as FontVariation).base_font as FontFile).resource_path
 
 
-func test_title_font_is_pirata_one() -> void:
-	assert_str(_base_path(UiTheme.title_font())).ends_with("PirataOne-Regular.ttf")
+## Polices que l'interface peut afficher dans le style courant (thème + accès directs aux chiffres 3D).
+func _shown_fonts() -> Array[Font]:
+	var t := UiTheme.build()
+	var fonts: Array[Font] = [UiTheme.title_font(), UiTheme.tech_font(), UiTheme.number_font(), UiTheme.body_font(),
+		UiFonts.number(), t.default_font]
+	for type in ["TitleLabel", "HeaderLabel", "TechLabel", "NumberLabel", "Button", "OptionButton", "MenuButton",
+			"CheckBox", "CheckButton", "TabContainer", "ProgressBar"]:
+		if t.has_font("font", type):
+			fonts.append(t.get_font("font", type))
+	return fonts
 
 
-func test_tech_and_number_fonts_are_oxanium_with_number_bolder() -> void:
-	var wght := TextServerManager.get_primary_interface().name_to_tag("wght")
-	assert_str(_base_path(UiTheme.tech_font())).ends_with("Oxanium-Variable.ttf")
-	assert_str(_base_path(UiTheme.number_font())).ends_with("Oxanium-Variable.ttf")
-	var tech_w: int = (UiTheme.tech_font() as FontVariation).variation_opentype[wght]
-	var number_w: int = (UiTheme.number_font() as FontVariation).variation_opentype[wght]
-	assert_int(number_w).is_greater(tech_w)
+func test_titles_and_short_labels_are_cinzel_in_both_styles() -> void:
+	for s: String in STYLES:
+		UiTheme.set_style(s)
+		assert_str(_base_path(UiTheme.title_font())).override_failure_message(s).ends_with("Cinzel-Variable.ttf")
+		assert_str(_base_path(UiTheme.tech_font())).override_failure_message(s).ends_with("Cinzel-Variable.ttf")
 
 
-func test_body_font_is_inter_with_tabular_figures() -> void:
+func test_numbers_and_body_are_inter_with_tabular_figures_in_both_styles() -> void:
 	var tnum := TextServerManager.get_primary_interface().name_to_tag("tnum")
-	assert_str(_base_path(UiTheme.body_font())).ends_with("Inter-Variable.ttf")
-	assert_int(int((UiTheme.body_font() as FontVariation).opentype_features.get(tnum, 0))).is_equal(1)
+	for s: String in STYLES:
+		UiTheme.set_style(s)
+		for f: Font in [UiTheme.number_font(), UiTheme.body_font()]:
+			assert_str(_base_path(f)).override_failure_message(s).ends_with("Inter-Variable.ttf")
+			assert_int(int((f as FontVariation).opentype_features.get(tnum, 0))).override_failure_message(s).is_equal(1)
 
 
-func test_theme_places_each_family_on_its_controls() -> void:
+func test_damage_numbers_use_bold_inter_with_tabular_figures() -> void:
+	var ts := TextServerManager.get_primary_interface()
+	var f := UiFonts.number() as FontVariation
+	assert_str(_base_path(f)).ends_with("Inter-Variable.ttf")
+	assert_int(int(f.opentype_features.get(ts.name_to_tag("tnum"), 0))).is_equal(1)
+	assert_int(int(f.variation_opentype[ts.name_to_tag("wght")])).is_greater_equal(600)
+
+
+func test_no_retired_font_is_shown_in_either_style() -> void:
+	for s: String in STYLES:
+		UiTheme.set_style(s)
+		for f: Font in _shown_fonts():
+			for retired: String in RETIRED:
+				assert_bool(_base_path(f).ends_with(retired)).override_failure_message(
+					"style %s : %s encore affichée" % [s, retired]).is_false()
+
+
+func test_buttons_are_inter_in_both_styles() -> void:
+	for s: String in STYLES:
+		UiTheme.set_style(s)
+		var t := UiTheme.build()
+		assert_object(t.get_font("font", "Button")).override_failure_message(s).is_same(UiFonts.celeste_button())
+		assert_str(_base_path(t.get_font("font", "Button"))).ends_with("Inter-Variable.ttf")
+
+
+func test_classic_theme_places_each_family_on_its_controls() -> void:
+	UiTheme.set_style("classique")
 	var t := UiTheme.build()
 	assert_object(t.default_font).is_same(UiTheme.body_font())
 	assert_object(t.get_font("font", "TitleLabel")).is_same(UiTheme.title_font())
 	assert_object(t.get_font("font", "HeaderLabel")).is_same(UiTheme.title_font())
-	assert_object(t.get_font("font", "Button")).is_same(UiTheme.tech_font())
 	assert_object(t.get_font("font", "TabContainer")).is_same(UiTheme.tech_font())
 	assert_object(t.get_font("font", "TechLabel")).is_same(UiTheme.tech_font())
 	assert_object(t.get_font("font", "NumberLabel")).is_same(UiTheme.number_font())
 
 
-func test_theme_uses_no_more_than_three_font_files() -> void:
-	var files := {}
-	for f: Font in [UiTheme.title_font(), UiTheme.tech_font(), UiTheme.number_font(), UiTheme.body_font()]:
-		files[_base_path(f)] = true
-	assert_int(files.size()).is_equal(3)
+## Titres du thème classique ramenés à 75 % comme dans le style nouveau : Cinzel est plus large que Pirata One.
+func test_classic_titles_use_the_cinzel_heading_scale() -> void:
+	UiTheme.set_style("classique")
+	var t := UiTheme.build()
+	assert_int(t.get_font_size("font_size", "TitleLabel")).is_equal(UiTheme.heading_size(84))
+	assert_int(t.get_font_size("font_size", "HeaderLabel")).is_equal(UiTheme.heading_size(40))
+
+
+func test_interface_uses_only_two_font_files() -> void:
+	for s: String in STYLES:
+		UiTheme.set_style(s)
+		var files := {}
+		for f: Font in _shown_fonts():
+			files[_base_path(f)] = true
+		assert_int(files.size()).override_failure_message("%s : %s" % [s, files.keys()]).is_equal(2)
 
 
 func test_every_family_has_french_accents_and_math_signs() -> void:
-	for f: Font in [UiTheme.title_font(), UiTheme.tech_font(), UiTheme.body_font()]:
-		for c in FRENCH + SIGNS:
-			assert_bool(_covers(f, c.unicode_at(0))).override_failure_message(
-				"%s : glyphe manquant « %s »" % [_base_path(f), c]).is_true()
+	for s: String in STYLES:
+		UiTheme.set_style(s)
+		for f: Font in [UiTheme.title_font(), UiTheme.tech_font(), UiTheme.body_font(), UiFonts.number()]:
+			for c in FRENCH + SIGNS:
+				assert_bool(_covers(f, c.unicode_at(0))).override_failure_message(
+					"%s (%s) : glyphe manquant « %s »" % [_base_path(f), s, c]).is_true()
 
 
 ## Vrai si la police ou l'une de ses polices de secours du thème a le glyphe (pas la police du système).
@@ -80,27 +131,80 @@ func _covers(f: Font, ch: int) -> bool:
 
 
 func test_display_families_fall_back_to_inter_for_missing_signs() -> void:
-	for f: Font in [UiTheme.title_font(), UiTheme.tech_font(), UiTheme.number_font()]:
-		assert_array(f.fallbacks).contains([UiTheme.body_font()])
+	for s: String in STYLES:
+		UiTheme.set_style(s)
+		for f: Font in [UiTheme.title_font(), UiTheme.tech_font(), UiTheme.number_font(), UiFonts.number()]:
+			assert_array(f.fallbacks).contains([UiTheme.body_font()])
 
 
 func test_end_screen_title_keeps_a_thin_outline() -> void:
+	UiTheme.set_style("classique")
 	var screen: Node = auto_free(load("res://src/ui/hud_end_screen.gd").new())
 	add_child(screen)
 	await await_idle_frame()
 	var title: Label = screen.get("title_label")
-	assert_object(title.get_theme_font("font")).is_same(UiTheme.title_font())
+	assert_str(_base_path(title.get_theme_font("font"))).ends_with("Cinzel-Variable.ttf")
 	assert_int(title.get_theme_constant("outline_size")).is_less_equal(4)
 
 
-func test_number_font_digits_share_one_width() -> void:
-	var font := UiTheme.number_font()
-	var width := font.get_string_size("0", HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x
-	for d in "123456789":
-		assert_float(font.get_string_size(d, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x).is_equal_approx(width, 0.01)
+func test_number_fonts_digits_share_one_width() -> void:
+	for s: String in STYLES:
+		UiTheme.set_style(s)
+		for font: Font in [UiTheme.number_font(), UiFonts.number()]:
+			var width := font.get_string_size("0", HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x
+			for d in "123456789":
+				assert_float(font.get_string_size(d, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x).is_equal_approx(width, 0.01)
+
+
+## L'estimation de place des chiffres de dégâts (`number_layout.gd` : 0,6 × la hauteur par caractère) reste juste
+## avec Inter gras : l'écart à la largeur réelle d'un chiffre reste sous 15 %.
+func test_damage_number_width_estimate_matches_bold_inter() -> void:
+	var width := UiFonts.number().get_string_size("0", HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0
+	assert_float(width).is_between(0.6 * 0.85, 0.6 * 1.15)
 
 
 func test_titles_keep_thin_outlines() -> void:
-	var t := UiTheme.build()
-	assert_int(t.get_constant("outline_size", "TitleLabel")).is_less_equal(4)
-	assert_int(t.get_constant("outline_size", "HeaderLabel")).is_less_equal(4)
+	for s: String in STYLES:
+		UiTheme.set_style(s)
+		var t := UiTheme.build()
+		assert_int(t.get_constant("outline_size", "TitleLabel")).is_less_equal(4)
+		assert_int(t.get_constant("outline_size", "HeaderLabel")).is_less_equal(4)
+
+
+## Aucun script ni aucune scène du jeu ne charge Pirata One ou Oxanium (par chemin ou par uid) : un écran qui
+## reprendrait une ancienne police par son fichier échapperait aux tests du thème.
+func test_no_game_file_loads_a_retired_font() -> void:
+	var hits: Array[String] = []
+	for dir: String in SCAN_DIRS:
+		_scan(dir, hits)
+	assert_array(hits).override_failure_message("anciennes polices encore chargées : %s" % [hits]).is_empty()
+
+
+func _scan(dir: String, hits: Array[String]) -> void:
+	for sub: String in DirAccess.get_directories_at(dir):
+		_scan(dir.path_join(sub), hits)
+	for f: String in DirAccess.get_files_at(dir):
+		if not (f.ends_with(".gd") or f.ends_with(".tscn") or f.ends_with(".tres")):
+			continue
+		var path := dir.path_join(f)
+		var n := 0
+		for line: String in FileAccess.get_file_as_string(path).split("\n"):
+			n += 1
+			var code := line.split("#")[0] if f.ends_with(".gd") else line
+			for mark: String in RETIRED_MARKS:
+				if code.contains(mark):
+					hits.append("%s:%d" % [path, n])
+
+
+## La touche « [1] » des cartes d'offre et les chiffres du HUD (vague, niveau) sont en Inter : le 1 de Cinzel se lit
+## comme un I.
+func test_card_key_and_hud_numbers_are_not_cinzel() -> void:
+	for s: String in STYLES:
+		UiTheme.set_style(s)
+		var t := UiTheme.build()
+		assert_str(_base_path(t.get_font("font", "NumberLabel"))).override_failure_message(s).ends_with("Inter-Variable.ttf")
+		var icon: Control = auto_free(load("res://src/ui/hud_ability_icon.gd").new())
+		add_child(icon)
+		await await_idle_frame()
+		var key := icon.get("_key_label") as Label
+		assert_str(_base_path(key.get_theme_font("font"))).override_failure_message(s).ends_with("Inter-Variable.ttf")

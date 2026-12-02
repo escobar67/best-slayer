@@ -3,15 +3,21 @@ extends SceneTree
 ## Écrans : accueil, sélection des héros, augments (offre), forge, pause, options, fin (victoire et défaite),
 ## HUD (combat, boss), noms longs et accents (carte d'augment au nom le plus long).
 ## Linux : xvfb-run -a -s "-screen 0 1920x1080x24" <godot> --path . --rendering-driver opengl3 --resolution 1920x1080 \
-##   --audio-driver Dummy -s res://tools/qa/capture_typographie.gd -- <étiquette>   (ex. « avant », « apres »)
+##   --audio-driver Dummy -s res://tools/qa/capture_typographie.gd -- <étiquette> [celeste|classique]
+##   (ex. « avant », « apres » ; sans style : celui des réglages). Le HUD de combat porte des chiffres de dégâts :
+##   ajouter --fixed-fps 30 pour qu'ils soient encore à l'écran au moment de la capture. Troisième argument
+##   « hud-seul » : s'arrête après la capture du HUD de combat (2 min au lieu de 15 en rendu logiciel).
 ## Fichiers : production/qa/evidence/typo-<écran>-<étiquette>-<largeur>x<hauteur>.png
 
 const OUT := "res://production/qa/evidence/"
+const UiTheme := preload("res://src/ui/ui_theme.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 ## Noms d'objets les plus longs du catalogue (23 lettres) et un Unique généré : retours à la ligne des cartes.
 const LONG_NAMES := ["cape_dernier_souffle", "coeur_reacteur_maudit"]
 
 var _tag := "apres"
+var _style := ""
+var _hud_only := false
 var _player: Node
 var _started := false
 
@@ -20,6 +26,9 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():
 		_tag = args[0]
+	if args.size() > 1 and args[1] in UiTheme.STYLES:
+		_style = args[1]
+	_hud_only = "hud-seul" in args
 	_run.call_deferred()
 
 
@@ -49,6 +58,8 @@ func _run() -> void:
 	if _started:
 		return
 	_started = true
+	if _style != "":
+		UiTheme.set_style(_style)
 	# 3D rendue à mi-résolution (llvmpipe : ~2,5 s par image en plein écran) ; l'interface reste à la taille de l'écran.
 	root.scaling_3d_scale = 0.5
 	var ps: Node = root.get_node("ProfileService")
@@ -70,7 +81,25 @@ func _run() -> void:
 	await _arena("fantassin")
 	var wm: Node = current_scene.get_node("WaveManager")
 	await _wait(60)
+	# Chiffres de dégâts (police des chiffres 3D) devant la caméra, chacun sur sa propre cible (deux chiffres sur la
+	# même cible fusionnent) : normal, feu, critique, gros total. Avec --fixed-fps 30, les 3 images d'attente font
+	# 0,1 s de jeu : les chiffres sont encore à l'écran.
+	var fb: Node = root.get_node_or_null("Feedback")
+	var cam := root.get_viewport().get_camera_3d()
+	var amounts := [[48.0, "physique", false], [125.0, "feu", false], [312.0, "physique", true], [1874.0, "foudre", true]]
+	if fb != null and cam != null:
+		var fwd := -cam.global_transform.basis.z
+		var right := cam.global_transform.basis.x
+		for i in amounts.size():
+			var dummy := Node3D.new()
+			current_scene.add_child(dummy)
+			dummy.global_position = cam.global_position + fwd * 7.0 + right * ((i - 1.5) * 2.2) + Vector3.UP * (0.4 * (i % 2))
+			fb.call("number", dummy, dummy.global_position, amounts[i][0], amounts[i][1], amounts[i][2], amounts[i][0])
+	await _wait(3)
 	await _shot("hud")
+	if _hud_only:
+		quit()
+		return
 	wm.set("_boss_is_final", false)
 	wm.call("_spawn_boss", "contremaitre", 1.0, 1.0, 1)
 	var boss := wm.get("boss") as Node3D
