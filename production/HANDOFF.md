@@ -19,7 +19,7 @@
   plus de couche de base publiée depuis la PR #150). **Décision prise seul** : `hub.ogg` en combat plutôt que le silence,
   en attendant une vraie musique de combat sous licence (feuille de route : banques libres). Tests :
   `audio_variants_test > test_no_event_is_silent_in_the_exported_game`, `match_music_fallback_test` (vu échouer avant).
-  Export Windows vérifié : les 7 sons et `hub.ogg` sont dans le paquet. `data_version` 91. PR #170.
+  Export Windows vérifié : les 7 sons et `hub.ogg` sont dans le paquet. `data_version` 92. PR #170.
 - 2026-12-02 (Claude, mission à la demande, PR #162) : **curseur de visée discret** (GDD HUD de combat R2, idée retenue
   par Juan David). Petit glyphe ivoire cerné de noir, posé à l'écran là où part le prochain coup du héros local
   (direction de la caméra, portée du héros, 1 m du sol) : entaille pleine en diagonale (Fantassin), crochets de remparts
