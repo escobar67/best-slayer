@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## Curseur de visée dans l'arène (GDD HUD de combat R2, idée retenue par Juan David le 2026-12-02) : il suit le héros
-## local, se pose devant lui dans la direction de la caméra, change de forme selon le héros et disparaît quand
-## l'option est coupée ou au K.O.
+## Viseur dans l'arène (viseur fixe type AAA, décision de Juan David du 2026-12-02) : au centre exact de l'écran quelle
+## que soit la caméra, la visée du héros suit son tangage, et il disparaît quand l'option est coupée ou au K.O.
 
 const AimModel := preload("res://src/ui/aim_cursor_model.gd")
 const GameData_ := preload("res://src/core/game_data.gd")
@@ -57,26 +56,41 @@ func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds, true, false, true).timeout
 
 
-func test_cursor_shows_in_front_of_local_hero() -> void:
+func test_crosshair_is_fixed_at_the_screen_center() -> void:
 	# Arrange
 	await _start("fantassin")
 	var cursor := _cursor()
 	assert_object(cursor).is_not_null()
-	# Act : le héros a fini de se poser (le curseur est lissé à l'écran)
+	# Act : le héros a fini de se poser, puis la caméra tourne
 	await _settle(60)
-	# Assert : visible, discret, et posé là où l'on projette le point visé
+	var before: Vector2 = cursor.call("screen_position")
+	(player.get("pivot") as Node3D).rotation.y += 0.8
+	await _wait(0.2)
+	# Assert : visible, et toujours au centre exact de l'écran (viseur fixe, décision du 2026-12-02)
 	assert_bool(bool(cursor.call("wanted"))).is_true()
-	var a := float(cursor.call("shown_alpha"))
-	assert_float(a).is_greater(0.3)
-	assert_float(a).is_less(0.8)
-	var p: Dictionary = player.call("aim_preview")
-	var cam := player.get("camera") as Camera3D
-	var cfg: Dictionary = GameData_.get_domain("hud")["aim_cursor"]
-	var hcfg := AimModel.hero_cfg(cfg, "fantassin")
-	var point := AimModel.world_point(player.global_position, p["dir"],
-		AimModel.distance(hcfg, float(p["reach"]), 0.0, false), float(cfg["height"]))
-	var expected := cam.unproject_position(point)
-	assert_float((cursor.call("screen_position") as Vector2).distance_to(expected)).is_less(6.0)
+	assert_float(float(cursor.call("shown_alpha"))).is_greater(0.5)
+	var center := cursor.get_viewport().get_visible_rect().size * 0.5
+	assert_vector(before).is_equal(center)
+	assert_vector(cursor.call("screen_position") as Vector2).is_equal(center)
+
+
+func test_looking_up_aims_the_hero_upward_and_looking_down_aims_lower() -> void:
+	# Arrange
+	await _start("severe")
+	await _settle()
+	var arm := player.get("spring_arm") as Node3D
+	# Act : caméra levée au maximum, puis baissée
+	arm.rotation.x = deg_to_rad(30.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var up := float(player.get("aim_pitch"))
+	arm.rotation.x = deg_to_rad(-30.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var down := float(player.get("aim_pitch"))
+	# Assert : la visée du héros suit le viseur en hauteur
+	assert_float(up).is_greater(deg_to_rad(15.0))
+	assert_float(down).is_less(deg_to_rad(-5.0))
 
 
 func test_cursor_hides_when_option_is_off() -> void:

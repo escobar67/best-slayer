@@ -7,7 +7,8 @@ extends RefCounted
 ## Format d'un paquet (v2, E19) : nombre de trames N u8 (1 à MAX_FRAMES), tick de la plus ancienne u32 (compteur de
 ## l'invité ; les suivantes ont les ticks qui suivent), puis N trames de FRAME_BYTES octets, de la plus ancienne à la plus
 ## récente : direction x et y en s8 (±127 = ±1), lacet u16 (tour complet sur 65 536 pas, ±0,003°), boutons u8 (fronts
-## montants), boutons tenus u8. 9 trames = 59 octets. L'hôte renumérote et borne chaque trame
+## montants), boutons tenus u8, puis la visée (viseur fixe, 2026-12-02) : lacet visé u16 et tangage visé s16 (±32 767 =
+## ±π/2). 9 trames = 95 octets. L'hôte renumérote et borne chaque trame
 ## (`MatchServer.sanitize_frame`) : rien de ce que l'invité écrit n'est cru (tick, boutons inconnus, direction trop
 ## longue, lacet).
 ##
@@ -27,7 +28,7 @@ const SCRIPT_PATH := "res://src/net/input_channel.gd"
 const CHANNEL := 2
 ## Octets de l'en-tête d'un paquet (nombre de trames, tick de la première) et d'une trame encodée.
 const HEADER_BYTES := 5
-const FRAME_BYTES := 6
+const FRAME_BYTES := 10
 ## Trames au plus dans un paquet (au-delà, paquet illisible : protection de l'hôte).
 const MAX_FRAMES := 16
 ## Un tick plus ancien de plus de RESET_GAP ticks que le dernier reçu = compteur de l'invité remis à zéro (nouveau
@@ -61,6 +62,9 @@ static func encode(frames: Array) -> PackedByteArray:
 		out.encode_u16(o + 2, _q16_yaw(float(f.get("yaw"))))
 		out[o + 4] = int(f.get("buttons")) & 0xFF
 		out[o + 5] = int(f.get("held")) & 0xFF
+		var aim_yaw := float(f.get("aim_yaw"))
+		out.encode_u16(o + 6, _q16_yaw(aim_yaw if is_finite(aim_yaw) else float(f.get("yaw"))))   # sans visée : le lacet
+		out.encode_s16(o + 8, _q16_pitch(float(f.get("aim_pitch"))))
 		o += FRAME_BYTES
 	return out
 
@@ -78,7 +82,8 @@ static func decode(bytes: PackedByteArray) -> Array:
 	for i in count:
 		out.append(InputFrame.make(tick + i,
 			Vector2(float(bytes.decode_s8(o)) / 127.0, float(bytes.decode_s8(o + 1)) / 127.0),
-			float(bytes.decode_u16(o + 2)) / 65536.0 * TAU - PI, int(bytes[o + 4]), int(bytes[o + 5])))
+			float(bytes.decode_u16(o + 2)) / 65536.0 * TAU - PI, int(bytes[o + 4]), int(bytes[o + 5])).call("with_aim",
+			float(bytes.decode_u16(o + 6)) / 65536.0 * TAU - PI, float(bytes.decode_s16(o + 8)) / 32767.0 * PI * 0.5))
 		o += FRAME_BYTES
 	return out
 
@@ -102,6 +107,13 @@ static func _q16_yaw(yaw: float) -> int:
 	if not is_finite(yaw):
 		yaw = 0.0
 	return roundi((wrapf(yaw, -PI, PI) + PI) / TAU * 65536.0) & 0xFFFF
+
+
+## Tangage visé borné à ±π/2 puis sur 16 bits signés (un tangage non fini vaut 0).
+static func _q16_pitch(pitch: float) -> int:
+	if not is_finite(pitch):
+		pitch = 0.0
+	return clampi(roundi(pitch / (PI * 0.5) * 32767.0), -32767, 32767)
 
 
 ## Côté invité : garde les dernières trames et fabrique le paquet du tick.

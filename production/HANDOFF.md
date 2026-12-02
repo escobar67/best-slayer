@@ -11,6 +11,21 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, conversation avec Juan David, PR #181, branche `claude/2026-12-02-viseur-fixe`) : **viseur fixe
+  type AAA, morceau 1** (Juan David : « Pas un grand fan du tout du viseur […] Le viseur doit être fixe […] Même si on vise
+  vers le haut eh bien le projectile part vers le haut » ; décidé : tout suit le viseur, mêlée comprise, aide légère à la
+  manette). Viseur au centre exact (point + 4 traits, écart à l'attaque, coins sur un ennemi visé) dans
+  `src/ui/hud_aim_cursor.gd` (remplace le curseur flottant ; `aim_cursor_model.gd` ne sert plus qu'à `aim_preview`),
+  option renommée « Viseur ». Visée : `player.gd > _aimed` (rayon du centre de l'écran → point visé → lacet et tangage
+  depuis la poitrine, `aim_rules.gd`, `hero_controller.json > aim`), portée par la trame (`InputFrame.aim_yaw/aim_pitch`,
+  paquet réseau 6 → 10 octets par trame, `MatchServer.sanitize_frame` borne le tangage à ±85°). Attaques de BASE : mêlée
+  du Fantassin et de Demain-9 (secteur incliné, `HitQuery.wedge(... pitch)`), croissants de Sévère (vers le point visé,
+  arrêtés au ras du sol), remparts de Brèche (3D). Trame sans visée (bot, rejeu, test d'or) : comme avant. Vérifié :
+  suite complète verte, 10 nouveaux tests, captures `production/qa/evidence/viseur-fixe-2026-12-02/`, relecture
+  indépendante « oui avec réserves » puis corrections. **Prochaine étape (morceau 2)** : compétences et ultimes vers le
+  viseur (lame du Fantassin, charges, ultimes), arc d'épée incliné à l'image, aide à la visée manette (ralentissement +
+  léger collage sur ennemi), bots qui visent en hauteur. Note décor : les fines lignes en croix de la sculpture d'anneaux
+  de la Cour font un « second viseur » derrière le centre de l'écran.
 - 2026-12-02 (Claude) : **dash du Fantassin lisible** (feuille de route M1, choix laissé à Claude par Juan David) :
   images rémanentes et sillon s'effacent près du héros, dès leur première image (`dash_trail.gd > near_fade`). Couverture
   77 % → 36 % (Forward+). Toute la ligne M1 « héros jamais couvert à plus de 50 % » est tenue pour les 4 héros.
