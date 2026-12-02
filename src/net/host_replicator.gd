@@ -502,6 +502,8 @@ func _watch_changes(tick: int) -> void:
 	var flags := int(pause[1])
 	if wm != null and "_boss_is_final" in wm and bool(wm.get("_boss_is_final")):
 		flags |= EventBatch.STATUS_FINAL_BOSS
+	if wm != null and wm.has_method("gate_status"):
+		flags |= int(wm.call("gate_status")) << EventBatch.STATUS_GATES_SHIFT   # portes des vagues (R9b)
 	var status := [int(server.get("phase")), int(wm.get("current_wave")) if wm != null else 0,
 		int(wm.call("total_waves")) if wm != null else 0, int(server.get("kills")), int(streak) if streak != null else 0,
 		int(pause[0]), flags, int(server.get("break_bonus_ticks")) / 60 if "break_bonus_ticks" in server else 0]

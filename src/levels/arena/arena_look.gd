@@ -4,8 +4,13 @@ extends Node
 ## Nuit froide (ciel d'ardoise, clair de lune bleuté, brume de profondeur et brouillard bas dans le vide), bougies
 ## chaudes en périphérie, décor gothique (ArenaCour) ; le relief et le sol viennent du nœud Terrain.
 ## Désaturation progressive du décor au fil de la partie pour faire ressortir les effets.
+## Carte « cour_jour » (moment de la journée de la carte, `arena_maps.json > time`, 2026-12-02) : la même Cour en plein
+## jour — ciel de cumulus, soleil chaud, sol sec (`arena_layout.json > lighting_jour`, `lighting_peint_jour`).
 
 const SKY_SHADER := preload("res://assets/shaders/arena_ciel.gdshader")
+## Ciel de jour : les cumulus du Radôme, recolorés par `lighting_jour > sky`
+const DAY_SKY_SHADER := preload("res://assets/shaders/radome/radome_sky.gdshader")
+const MapCatalog := preload("res://src/core/map_catalog.gd")
 const ArenaCour := preload("res://src/levels/arena/arena_cour.gd")
 const ArenaMaterials := preload("res://src/levels/arena/arena_materials.gd")
 const GameData := preload("res://src/core/game_data.gd")
@@ -42,12 +47,17 @@ var _hero_retry := 0.0
 var look := 0
 ## Qualité des effets appliquée : 0 bas, 1 moyen, 2 haut
 var quality := 2
+## Cour en plein jour (carte dont `time` vaut « day ») : éclairage `lighting_jour` / `lighting_peint_jour`
+var day := false
 
 
 func _ready() -> void:
 	var arena := get_parent()
 	_waves = arena.get_node_or_null("WaveManager")
+	day = is_day_map(arena)
 	_dress_environment(arena)
+	if day:
+		_dress_day(arena, GameData.get_domain("arena_layout").get("lighting_jour", {}))
 	_dress_walls(arena)
 	var terrain := arena.get_node_or_null("Terrain")
 	var mats: ArenaMaterials = terrain.get("materials") if terrain != null else null
@@ -117,6 +127,47 @@ func _dress_environment(arena: Node) -> void:
 		sun.directional_shadow_max_distance = 70.0
 
 
+## Vrai si la scène de l'arène est une carte de jour (métadonnée `map_id` de la racine, « cour » sinon ;
+## `arena_maps.json > time`). Exemple : la racine de `arena_jour.tscn` déclare « cour_jour » → vrai.
+static func is_day_map(arena: Node) -> bool:
+	if arena == null or GameData.get_state() == GameData.State.NOT_LOADED:
+		return false
+	var id := str(arena.get_meta(&"map_id", "cour"))
+	return MapCatalog.time_of_day(GameData.get_domain("arena_maps"), id) == "day"
+
+
+## Réglages du rendu « peint » selon le moment de la journée de la carte.
+func _painted_cfg() -> Dictionary:
+	return GameData.get_domain("arena_layout").get("lighting_peint_jour" if day else "lighting_peint", {})
+
+
+## Plein jour, par-dessus l'habillage de nuit : ciel de cumulus, lumière ambiante lavande, brouillard clair, soleil
+## chaud. Base des deux rendus (le rendu « Classique » s'arrête là, le « peint » ajoute `lighting_peint_jour`).
+func _dress_day(arena: Node, c: Dictionary) -> void:
+	if _env != null:
+		var sm := ShaderMaterial.new()
+		sm.shader = DAY_SKY_SHADER
+		var sky_cfg: Dictionary = c.get("sky", {})
+		for k: String in sky_cfg:
+			var v: Variant = sky_cfg[k]
+			sm.set_shader_parameter(k, Color(str(v)) if v is String else v)
+		_env.sky.sky_material = sm
+		_env.ambient_light_color = Color(str(c.get("ambient_color", "#9EA5C2")))
+		_env.ambient_light_energy = float(c.get("ambient_energy", 0.7))
+		_env.fog_light_color = Color(str(c.get("fog_color", "#A9B2CC")))
+		_env.fog_density = float(c.get("fog_density", 0.003))
+		_env.fog_sky_affect = float(c.get("fog_sky_affect", 0.2))
+		_env.fog_height_density = float(c.get("fog_height_density", 0.05))
+		_env.tonemap_exposure = float(c.get("exposure", 1.0))
+	var sun := arena.get_node_or_null("Sun") as DirectionalLight3D
+	if sun != null:
+		sun.light_color = Color(str(c.get("sun_color", "#FFE8C8")))
+		sun.light_energy = float(c.get("sun_energy", 1.6))
+		var r: Array = c.get("sun_rotation_deg", [-48.0, 25.0, 0.0])
+		if r.size() == 3:
+			sun.rotation_degrees = Vector3(float(r[0]), float(r[1]), float(r[2]))
+
+
 func _dress_walls(arena: Node) -> void:
 	for n in ["WallN", "WallS", "WallE", "WallW"]:
 		var mi := arena.get_node_or_null(n + "/Mesh") as MeshInstance3D
@@ -162,6 +213,8 @@ func _build_painted_nodes(arena: Node) -> void:
 	_rim.shadow_enabled = false
 	# Pas de reflet spéculaire : venu face à la caméra, il ferait une grande tache blanche sur le sol mouillé
 	_rim.light_specular = 0.0
+	# Invisible pour le ciel : le ciel de jour prend la direction du soleil (LIGHT0), pas celle du contre-jour
+	_rim.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	_rim.visible = false
 	arena.add_child.call_deferred(_rim)
 	_hero_light = OmniLight3D.new()
@@ -206,7 +259,7 @@ func apply_look() -> void:
 	if look == 0:
 		_apply_classic(video)
 	else:
-		_apply_painted(GameData.get_domain("arena_layout").get("lighting_peint", {}), video)
+		_apply_painted(_painted_cfg(), video)
 	if night_on:
 		night.call("_darken")
 
@@ -364,6 +417,6 @@ func _set_candles(energy: float) -> void:
 
 
 func _refresh_candles() -> void:
-	var c: Dictionary = GameData.get_domain("arena_layout").get("lighting_peint", {})
+	var c := _painted_cfg()
 	_set_candles(-1.0)
 	_set_candles(_candle_energy if look == 0 else float(c.get("candle_energy", 3.0)))

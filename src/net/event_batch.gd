@@ -36,6 +36,9 @@ const E_BOSS := 8
 const E_STATUS := 9
 ## Bit libre de l'état de pause, utilisé pour synchroniser la musique du boss final.
 const STATUS_FINAL_BOSS := 1
+## Portes des vagues (R9b, 2026-12-02), dans les bits libres de l'état de pause à partir de ce rang : 8 bits de portes
+## annoncées puis 8 bits de portes ouvertes (WaveManager.gate_status).
+const STATUS_GATES_SHIFT := 8
 ## [E_DECO, id, description (WorldProps.describe), transformation globale, visible] : marque au sol ou accessoire de boss.
 const E_DECO := 10
 ## [E_XF, octets] : transformations, visibilité et opacité du décor qui a changé (WorldProps.pack_update).

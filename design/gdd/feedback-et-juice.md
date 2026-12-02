@@ -186,6 +186,32 @@ C'est le cœur du « juicy ». Référence : impacts de *Super Smash Bros. Ultim
 - Captures : `production/qa/evidence/combat-etats-*` (gros plans avant / après) et `combat-fantassin-*` (combat réel) ;
   outils `tools/qa/capture_combat_etats.gd`, `tools/qa/capture_combat.gd`.
 
+## Mort d'un ennemi : dissolution (2026-12-02, Claude — à valider par Juan David)
+
+> Mission « Ennemis qui se dissolvent à la mort au lieu de disparaître d'un coup » (HANDOFF du 2026-11-22). Réglages :
+> `assets/data/feedback.json` > `enemy_dissolve`. Code : `src/vfx/enemy_dissolve.gd`, `assets/shaders/enemy_dissolve.gdshader`,
+> dépouille de `src/gameplay/enemies/enemy_animator.gd`. Local et visuel (ADR-0005) : l'ennemi lui-même est toujours
+> libéré en 0,25 s (GDD IA ennemie), seule sa dépouille animée change. Hors boss.
+
+- **Avant** : la dépouille jouait `death`, restait 0,35 s au sol puis s'enfonçait d'un bloc de 0,9 m.
+- **Maintenant** : à `start_frac` (30 %) du clip `death`, pendant la chute, la matière part en gros morceaux irréguliers,
+  **de la tête vers les pieds**. L'axe suit l'os le plus haut du squelette à chaque image : un corps couché part aussi
+  de la tête. Un fil clair borde la découpe, teinté surtout de la couleur du corps (`body_mix` 0,85), donc jamais une
+  couleur réservée. Derrière ce fil, une bande calcinée sombre étroite. Quelques braises pâles et un peu de suie
+  montent. Le corps a disparu après `duration_s` (0,9 s) : 1,1 à 1,3 s après le coup mortel selon l'ennemi, contre
+  1,7 à 2,1 s avant.
+- **Règle de seuil** (shader et `EnemyDissolve.threshold`) : valeur d'un point
+  `v = mix(bruit, 1 − hauteur relative, height_bias)`. Le point disparaît quand
+  `v < mix(−(edge_width + char_width), 1, avancement)`. À 0, rien ne brûle ; à 1, tout est parti.
+- **Lisibilité** : les braises et la suie sont en P4 (réduites puis coupées par le budget de lisibilité, absentes en
+  qualité d'effets basse). Le fil clair reste fin et peu lumineux (`edge_energy` 0,8). La relecture DA indépendante a
+  refusé deux passes : grain blanc saturé, puis croûte gris pâle et taches blanches en mêlée. Il ne doit jamais
+  produire de taches blanches dans une meute.
+- `enabled: false` rend l'ancien enfoncement (comparaison, repli).
+- **Tests** : `tests/unit/vfx/enemy_dissolve_test.gd`.
+- **Captures** : `production/qa/evidence/dissolution-2026-12-02/` (outil `tools/qa/capture_dissolution.gd`, avant /
+  après, ligne et mêlée).
+
 ## Impacts riches et rendu peint (2026-11-22, Claude — à valider par Juan David)
 
 > Priorité de Juan David : « Niveau rendu j'attends quelque chose du niveau de LoL. » Réglages :

@@ -18,6 +18,86 @@
   `NumberLayout.over_hero_transparency`, `feedback.json > hero_readability > numbers`) : Sévère 63 % → 24 %.
   **Reste dépassé : dash du Fantassin, 77 %** (images rémanentes, `dash_trail.gd`, effets du Fantassin à régler avec
   Juan David). `data_version` à jour. PR #176.
+- 2026-12-02 (Claude, mission à la demande « Jour et nuit selon la carte choisie avant la partie », page de suivi,
+  PR #173, branche `claude/2026-12-02-jour-nuit`) : **la Cour des Astres existe aussi en plein jour** (chantier 4 de la
+  priorité lisibilité du 2026-11-23 ; Juan David : « le jour et la nuit […] ça va dépendre de la map qu'on choisit avant
+  chaque game »). Écran « Nouvelle partie » : Cour des Astres · nuit / Cour des Astres · jour / Radôme 12 · jour.
+  Champ `time` par carte (`arena_maps.json`, données v98, `MapCatalog.time_of_day`) ; scène `src/levels/arena/
+  arena_jour.tscn` (hérite de l'arène, `map_id` « cour_jour ») ; `arena_look.gd > _dress_day` : ciel de cumulus du
+  Radôme recoloré (cobalt, nuages dorés à ombres lavande), soleil chaud bas qui projette de longues ombres, ambiante
+  lavande, sol sec et pierre gris lavande (`arena_layout.json > lighting_jour`, `lighting_peint_jour`, référence
+  `design/art/concepts/ambiance_jour_v1.png`). Le contre-jour ne s'affiche plus dans le ciel (`sky_mode`). Écran de
+  chargement : « Cour des Astres · jour ». Coop en ligne : Cour de nuit tant que la carte n'est pas transmise aux
+  invités (même limite que le Radôme, mission « Coop sur le Radôme »). Décisions prises seul : une carte « Cour ·
+  jour » plutôt qu'un choix d'heure séparé (la consigne lie l'heure à la carte) ; ciel de jour réutilisé du Radôme
+  plutôt qu'un 3e shader. Relecture DA indépendante : NON à la 1re passe (« terne, gris, smog », ciel délavé), ses
+  valeurs chiffrées appliquées en 2e passe. Tests `tests/integration/levels/cour_jour_test.gd`, `map_catalog_test.gd`.
+  Captures Forward+ (lavapipe) `production/qa/evidence/jour-nuit-2026-12-02/` (planche, menu, chargement) ; outils
+  `capture_graphismes.gd -- … <carte> <date>` et `capture_choix_carte.gd -- <carte>`. Reste : avis de Juan David en
+  jeu ; chiffres de dégâts blancs un peu justes devant les nuages clairs (contour à épaissir si ça gêne, ticket UI).
+  Au passage : `coop_bots_test` échouait au hasard en suite complète (erreur moteur « p.d == 0 » de
+  `unproject_position` pour un ennemi pile dans le plan de la caméra) ; `hud_danger.gd` ignore ce cas pour l'image,
+  test `tests/unit/ui/hud_danger_camera_plane_test.gd` vu échouer avant le correctif.
+- 2026-12-02 (Claude, mission à la demande « Suivi Best Slayer », PR #165, branche `claude/2026-12-02-portes-vagues`) :
+  **les vagues arrivent par des portes annoncées** (GDD Vagues & apparitions R9b, F6b ; idée retenue par Juan David le
+  2026-12-02). Une porte par vague (deux dès la vague 4 et toujours à plusieurs), tirée dans le flux `spawns` parmi les
+  portes de la carte (Cour : 8 à 24 m ; Radôme : 6 à 25 m, dont l'entrée sud), jamais celle de la vague précédente,
+  deux portes d'une vague à ≥ 30 m. Annoncée pendant la préparation ou la pause : arche de 5,2 × 7 m tournée vers le
+  centre, encadrement de pierre, arête et voile cramoisis `#C81E2E`, chevrons et lueur au sol
+  (`src/vfx/wave_gate_marker.gd`, `assets/shaders/fx_wave_gate.gdshader`) ; hors écran, pastille « arche + chevron »
+  au bord de l'écran, dans un coin bas quand la porte est derrière (`src/ui/hud_gates.gd`). Les groupes sortent à
+  tour de rôle des portes (`src/gameplay/waves/wave_gates.gd`, `wave_manager.gd > _pick_gate_position`) ; héros sur la
+  porte → l'autre porte, sinon l'anneau F6 ; les renforts de boss et le filet de sécurité gardent l'anneau. Portes
+  sauvegardées avec la partie suspendue (`gates_prev`, `gates_next`) ; coop en réseau : envoyées aux invités dans les
+  bits libres de l'état de pause (`EventBatch.STATUS_GATES_SHIFT`, `WaveManager.gate_status` / `mirror_gates`). Données
+  `arena_waves.json > gates`, `gate_points`, `arena_maps.json` (Radôme), `data_version` 97 (89 à 96 pris en même temps sur `main`). Décisions prises seul (à
+  valider en jeu) : nombre de portes, séparation 30 m, rayon de sortie 3 m, cramoisi (le `#E0331F` virait à l'orange de jour), repère HUD.
+  Vérifié : suite GdUnit4 complète 2 189 cas, seul le test d'or échouait (écart voulu) → référence Linux régénérée à
+  part, stable sur deux passages ; 16 nouveaux tests ; captures 1280×720 (Compatibilité, rendu logiciel) Cour et Radôme
+  dans `production/qa/evidence/portes-vagues-2026-12-02/` (passe1 à passe4 = versions précédentes ; relecture DA indépendante : NON puis « oui avec réserves »). Non vérifié : rendu
+  Forward+ sur carte graphique, coop en réseau en vrai (le relais des portes n'est testé que côté hôte), son d'annonce
+  (aucun son dédié), bandeaux « VAGUE n » et d'événement qui couvrent la porte 2 s (HUD partagé, non touché).
+  Commits poussés sur la branche `claude/2026-12-02-portes-vagues`, PR #165.
+- 2026-12-02 (Claude, mission à la demande `s-equilibrage-20`, PR #174) : **parties de 20 vagues mesurées**, aucune
+  valeur de jeu changée. Outil `tools/balance/partie_mesuree.gd` : une vraie partie complète jouée sans écran par un bot
+  (≈ 6 fois le temps réel), JSON par vague (horloge, durée, éliminations, dégâts, morts, niveau, DPS, PV des ennemis) et
+  par boss (arrivée, durée, DPS au contact, part au contact) ; `lancer_parties.sh` (2 parties à la fois, un profil
+  chacune), `rapport_parties.py` (tableau), `dps_modele.gd` (DPS prévu par `tests/balance/balance_model.gd`), mode
+  d'emploi `tools/balance/README.md`. Rapport `production/qa/equilibrage-20-vagues-2026-12-02.md` (12 parties de
+  référence, relu par un agent indépendant) : Fantassin dans la cible (27:35, boss en 65 / 112 / 137 s) ; Brèche,
+  Demain-9 et Sévère tapent 2 à 3 fois moins fort sur cible unique que le Fantassin et que le modèle (boss 2 à 5 fois
+  trop longs, parties de 32 à 40 min) alors qu'ils font jeu égal en vague ; en solo le 1er boss arrive vers 8 min, pas
+  à 10:00 que suppose le modèle. Le bot meurt bien plus qu'un humain : les morts ne sont pas jugées.
+- 2026-12-02 (Claude, mission à la demande, PR #175, branche `claude/2026-12-02-ecran-credits`) : **écran de crédits**.
+  Accueil > ligne secondaire > « Crédits » (à côté du Hub et de la Cour : l'ordre validé de l'accueil ne bouge pas).
+  Sections Création, Polices, Sons, Musique, Modèles/animations/matières, Moteur, lues dans `assets/ui/credits.json`
+  (mentions exigées mot pour mot : Oculus Audio Pack 01 et Fireball de qubodup en CC BY 4.0 avec lien de licence et
+  « modifié », Cinzel et Inter OFL, Godot MIT, FreeType). « Licences complètes » déplie les textes OFL des polices
+  (désormais livrés à l'export : `include_filter` de `export_presets.cfg`) puis la licence MIT de Godot et les 102
+  composants tiers lus dans le moteur. Code : `src/ui/credits_model.gd`, `src/ui/credits_screen.gd`, branchement dans
+  `src/ui/main_menu.gd`, clés `menu.credits` / `credits.*` dans `fr.po`. Correction : Inter est « © 2020 » (et non
+  2016) dans `assets/ui/fonts/CREDITS.md`. Tests : `tests/unit/ui/credits_model_test.gd`,
+  `tests/integration/menus/credits_screen_test.gd` (dont l'année FreeType comparée au moteur et le filtre d'export).
+  Captures : `production/qa/evidence/credits-*-2026-12-02-1920x1080.jpg` (`tools/qa/capture_credits.gd`).
+  **Règle** : toute nouvelle ressource sous CC BY ou OFL s'ajoute à `assets/ui/credits.json` le jour où elle entre dans
+  le jeu (Kenney et OpenGameArt, arrivés avec la PR #170, y sont déjà).
+  Décision prise seul : ligne « Création : Juan David — conception, direction artistique et développement » (à
+  ajuster par Juan David : nom de studio, autres contributeurs).
+- 2026-12-02 (Claude, mission à la demande `s-dissolution`, PR #172, branche `claude/2026-12-02-dissolution-ennemis`) :
+  **ennemis qui se dissolvent à la mort** (GDD Feedback & juice « Mort d'un ennemi : dissolution »). La dépouille ne
+  s'enfonce plus d'un bloc dans le sol. Dès 30 % du clip de mort, elle part en gros morceaux, de la tête vers les pieds
+  (l'axe suit l'os le plus haut du squelette, même couché). Un fil clair teinté de la couleur du corps borde la
+  découpe, avec une bande calcinée derrière, et quelques braises et un peu de suie en P4. Le corps a disparu en
+  1,1 à 1,3 s, contre 1,7 à 2,1 s avant.
+  Fichiers : `src/vfx/enemy_dissolve.gd`, `assets/shaders/enemy_dissolve.gdshader`, `enemy_animator.gd` > `_make_corpse`
+  / `_start_dissolve` / `_ash`, `feedback.json` > `enemy_dissolve` (`enabled: false` = ancien enfoncement).
+  Tests : `tests/unit/vfx/enemy_dissolve_test.gd`, vu échouer sur l'ancien code. Captures Forward+ :
+  `production/qa/evidence/dissolution-2026-12-02/` (outil `tools/qa/capture_dissolution.gd`, avant/après et mêlée de
+  8 ennemis). La relecture DA indépendante a dit NON deux fois (grain blanc saturé, puis croûte gris pâle en mêlée),
+  puis OUI à la 3e passe.
+  Reste à valider par Juan David en jeu sur carte graphique : effet jugé « discret » en plein écran (si trop sage :
+  `edge_energy` 0,8 → 1,0, pas plus), braises et suie à juger en mouvement, absence d'à-coup au premier ennemi tué
+  (shader compilé à la première mort). Les boss gardent leur propre dépouille.
 - 2026-12-02 (Claude, mission à la demande « Esquive au dernier moment », PR #167, branche `claude/2026-12-02-esquive-lue`) : **esquive lue**. Un vrai coup ennemi (non « soft ») ignoré pendant l'invulnérabilité du dash (ou de la ruée du Fantassin) est lu, une fois par dash : le dash redevient prêt 0,25 s après la fin du dash en cours (plancher du 2026-11-21 respecté, `HeroKit.read_dodge_cooldown`), et le prochain coup du héros dans les 1,5 s fait +50 % à toutes ses cibles du tick, rendu comme un coup lourd (`DamagePacket.empowered`, `feedback_service.gd`). Retour : éclat or #ffc23a plafonné à 60 % sur le héros, éclats or de part et d'autre du buste puis sur les côtés de la cible, tintement (événement `esquive_lue` qui réutilise `blade_catch_*.wav`, aucun nouveau fichier), indication « ESQUIVE LUE » au hub ; aucun ralenti. Détection serveur dans `Combat.apply` (`on_hit_evaded`), réglages `hero_controller.json > read_dodge`, données v95 (v90 à v94 prises par les PR fusionnées le même jour), GDD Contrôleur règle 10 + F4b + réglages. Tests : `tests/unit/heroes/read_dodge_rules_test.gd` (7), `tests/integration/heroes/read_dodge_test.gd` (6, par le vrai `Combat.apply`). Vérifié dans l'arène avec un vrai Tireur (`tools/qa/capture_esquive_lue.gd`, scénarios `esquive`, `controle`, `dash_seul`) : sans dash l'orbe fait 10 dégâts ; dash à 1,9 m de l'orbe → 0 dégât, recharge 0,333 s au lieu d'environ 0,6, coup suivant 30 au lieu de 20, bonus consommé. Planche `production/qa/evidence/esquive-lue-planche-2026-12-02.jpg` (dash ordinaire / esquive lue / coup renforcé). Relecture DA indépendante : 1re passe « visible de justesse, flash trop blanc, coup renforcé indistinct » → or saturé, flash plafonné, éclats ×1,6 sur les côtés (vers l'avant, la cible les cachait), coup lourd. Golden solo Linux régénéré à part (424 → 429 dégâts : le bot lit une esquive ; vu revenir à 424 avec `read_dodge.enabled = false`). Suite complète 2187 tests, seul écart le golden attendu, régénéré puis repassé vert ; après fusion de `main` (#158, #161, #164) : `tools/run_tests.sh` 2189 / 2189, puis 2195 / 2195 après #160, 2223 / 2223 après #162 et #163, 2241 / 2241 après #169, puis relancée après #168 et #170, code 0. Commits poussés sur la branche `claude/2026-12-02-esquive-lue`, PR #167, fusionnée dans `main` par Claude. Reste : avis de Juan David en jeu (manette, mêlée, boss) ; pas encore de signe sur l'arme entre l'esquive et le coup renforcé (idée de la relecture, à décider) ; en coop l'éclat et le son ne se jouent que chez l'hôte (le bonus et la recharge, eux, passent par l'autorité et l'accusé de prédiction) ; le chiffre de dégâts reste blanc (l'or est déjà pris par les critiques) ; air dash non rendu par l'esquive lue.
 - 2026-12-02 (Claude) : **sons et musique présents dans le .exe** (feuille de route M1). Les 7 événements `local_only`
   (prises « catalogue Edge », lues dans l'éditeur seulement) ont maintenant un fichier publié CC0
@@ -1834,6 +1914,16 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-12-02 (Claude, portes des vagues)** : à valider par Juan David en jeu (taille et rouge de l'arche, lisibilité
+  depuis la caméra, deux portes dès la vague 4). Suite possible : un son d'annonce de porte (`bs-team-son`, banque
+  existante), de vraies ouvertures dans le décor de la Cour (galeries) pour que les portes soient des passages bâtis,
+  relancer les parties mesurées de l'équilibrage (#174, `tools/balance/lancer_parties.sh`) : elles datent d'avant les
+  portes, qui changent d'où arrivent les ennemis,
+  et un test réseau qui vérifie l'affichage des portes chez l'invité (`tests/integration/net/`).
+- **2026-12-02 (Claude, équilibrage mesuré)** : choisir parmi les options A / B / C du rapport
+  `production/qa/equilibrage-20-vagues-2026-12-02.md` (recommandée : A, essai au mannequin dans `partie_mesuree.gd`
+  pour départager modèle et bot, une partie à la main avec Brèche graine 1, puis recalage de `boss_ttk_test.gd` sur
+  les heures réelles d'arrivée des boss). Relancer les mesures après tout changement de kit ou de boss.
 - **2026-12-02 (Claude, projection contre le mur, PR #168)** : sur PC (Forward+), juger le choc au Radôme ; si le lien avec le bloc
   ne se lit pas, ajouter une pose « plaqué contre le mur, penché de 15° en arrière » pendant l'étourdissement (proposition de la
   relecture DA, non faite) et grossir la poussière. Le flash cyan du coup reçu (impact commun) atténue le rouge des Faucheurs :

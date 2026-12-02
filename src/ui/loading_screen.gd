@@ -256,7 +256,10 @@ func _header(waves: Dictionary) -> Control:
 	var map_id := str(_info.get("map", ""))
 	if map_id != "":
 		var maps: Dictionary = GameData.get_domain("arena_maps")
-		parts.append(tr(str(MapCatalog.entry(maps, map_id).get("label_key", map_id))))
+		var m := MapCatalog.entry(maps, map_id)
+		# Carte et moment de la journée (« Cour des Astres · jour ») : la même cour existe de jour et de nuit
+		parts.append(tr("map.button") % [tr(str(m.get("label_key", map_id))), tr(str(m.get("time_key", "")))]
+			if m.has("time_key") else tr(str(m.get("label_key", map_id))))
 	var line := Label.new()
 	line.text = "  ·  ".join(parts)
 	line.theme_type_variation = &"TechLabel"

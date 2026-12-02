@@ -537,6 +537,30 @@ msgstr "Hub"
 msgid "menu.court"
 msgstr "Cour des Astres Morts"
 
+msgid "menu.credits"
+msgstr "Crédits"
+
+msgid "credits.title"
+msgstr "Crédits"
+
+msgid "credits.subtitle"
+msgstr "Auteurs et licences"
+
+msgid "credits.license"
+msgstr "Licence : %s"
+
+msgid "credits.scroll_hint"
+msgstr "Molette, flèches ou croix pour faire défiler  ·  Échap ou B pour revenir"
+
+msgid "credits.engine_show"
+msgstr "Licences complètes"
+
+msgid "credits.engine_hide"
+msgstr "Masquer les licences"
+
+msgid "credits.engine_title"
+msgstr "Licences complètes : polices, Godot Engine et ses composants"
+
 msgid "pause.back_home"
 msgstr "Retour à l'accueil"
 
@@ -1317,6 +1341,9 @@ msgstr "Cour des Astres"
 
 msgid "map.cour.sub"
 msgstr "Cour gothique sous les étoiles, estrades et bassins."
+
+msgid "map.cour_jour.sub"
+msgstr "La même cour en plein jour, sous un ciel de nuages : on lit le terrain de loin."
 
 msgid "map.radome"
 msgstr "Radôme 12"

@@ -5,11 +5,13 @@ extends SceneTree
 ## Rendu : 0 = classique (avant), 1 = peint (après). Qualité des effets : 0 bas, 1 moyen, 2 haut.
 ## Linux (Forward+ logiciel, Vulkan lavapipe) :
 ##   xvfb-run -a -s "-screen 0 1600x900x24" <godot> --path . --rendering-driver vulkan --resolution 1600x900 --fixed-fps 30 \
-##     -s res://tools/qa/capture_graphismes.gd -- <suffixe> <héros> <rendu> <qualité>
+##     -s res://tools/qa/capture_graphismes.gd -- <suffixe> <héros> <rendu> <qualité> [carte] [date]
+## carte : identifiant de arena_maps.json (« cour » par défaut, « cour_jour » = la Cour en plein jour, 2026-12-02).
 ## Écrit aussi une ligne « PERF » par capture : appels de dessin, objets, primitives, temps CPU de l'image.
 
 const OUT := "res://production/qa/evidence/"
-const DATE := "2026-11-22"
+const MapCatalog := preload("res://src/core/map_catalog.gd")
+const GameData := preload("res://src/core/game_data.gd")
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const SCENES := {
 	"faucheur": "res://src/gameplay/enemies/enemy.tscn",
@@ -25,6 +27,8 @@ var _suffix := "apres"
 var _hero := "fantassin"
 var _look := 1
 var _quality := 2
+var _map := "cour"
+var _date := "2026-11-22"
 var _player: Node3D
 
 
@@ -38,6 +42,10 @@ func _initialize() -> void:
 		_look = int(args[2])
 	if args.size() > 3:
 		_quality = int(args[3])
+	if args.size() > 4:
+		_map = args[4]
+	if args.size() > 5:
+		_date = args[5]
 	_run.call_deferred()
 
 
@@ -49,7 +57,7 @@ func _frames(n: int) -> void:
 func _shot(name: String) -> void:
 	await process_frame
 	var img := root.get_viewport().get_texture().get_image()
-	var file := "gfx-%s-%s-%s-%s.jpg" % [_hero, name, _suffix, DATE]
+	var file := "gfx-%s-%s-%s-%s.jpg" % [_hero, name, _suffix, _date]
 	# JPEG : une série PNG pèse plus de 10 Mo (leçon du 2026-11-21)
 	print("SHOT ", file, " ", img.save_jpg(ProjectSettings.globalize_path(OUT + file), 0.85))
 	print("PERF %s draw=%d objets=%d prims=%d cpu_ms=%.2f" % [name,
@@ -82,7 +90,7 @@ func _run() -> void:
 	(settings.get("video") as Dictionary)["fx_quality"] = _quality
 	root.get_node("MatchSettings").set("mutators", "off")
 	root.get_node("MatchSettings").set("hero", _hero)
-	change_scene_to_file("res://src/levels/arena/arena.tscn")
+	change_scene_to_file(MapCatalog.scene(GameData.get_domain("arena_maps"), _map))
 	await _frames(12)
 	var arena := current_scene
 	var waves: Node = arena.get_node("WaveManager")
