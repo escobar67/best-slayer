@@ -27,6 +27,7 @@ func _process(_delta: float) -> void:
 		return
 	var size := get_viewport_rect().size
 	var found: Array = []
+	var to_cam := cam.global_transform.affine_inverse()
 	for group in ["boss", "enemy", "enemy_projectile"]:
 		for n in get_tree().get_nodes_in_group(group):
 			var node := n as Node3D
@@ -34,6 +35,10 @@ func _process(_delta: float) -> void:
 				continue
 			var dist := _player.global_position.distance_to(node.global_position)
 			if dist > FAR:
+				continue
+			# Pile dans le plan de la caméra (profondeur nulle) : aucune projection possible (erreur moteur « p.d == 0 »
+			# vue en coop, 2026-12-02) ; pas de flèche pour cette image
+			if absf((to_cam * node.global_position).z) < 0.001:
 				continue
 			var behind := cam.is_position_behind(node.global_position)
 			var sp := cam.unproject_position(node.global_position)

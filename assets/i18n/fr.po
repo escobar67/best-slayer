@@ -1351,6 +1351,9 @@ msgstr "Cour des Astres"
 msgid "map.cour.sub"
 msgstr "Cour gothique sous les étoiles, estrades et bassins."
 
+msgid "map.cour_jour.sub"
+msgstr "La même cour en plein jour, sous un ciel de nuages : on lit le terrain de loin."
+
 msgid "map.radome"
 msgstr "Radôme 12"
 

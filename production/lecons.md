@@ -12,6 +12,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   en le comparant vraiment à sa référence, depuis la caméra de jeu.
 - Juan David ne gère pas les fusions : tout doit être sur `main` quand il teste. Aucun doublon avec les autres sessions.
 - Pas de ralenti propre à un seul joueur (multijoueur).
+- Mission « à la demande » lancée sans son message (id + intitulé) : lire `lecons.md` d'abord, puis `ps -o lstart -p 1`
+  = `run_at` d'UNE mission « running » de la base de la page ; recouper avec les PR brouillon ; sinon ne rien deviner.
 
 ## Modèles 3D des héros (2026-11-17 au 2026-11-23) — détail dans `production/lecons-modeles-3d.md`
 - À lire EN ENTIER avant de toucher un modèle de héros : refus de Juan David point par point, causes, méthode approuvée
@@ -140,9 +142,14 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   `run_at` d'une seule mission de la base de la page ; recoupé avec les PR brouillon des autres sessions avant de réserver.
 
 ## Signal de coop (mission à la demande, 2026-12-02)
-- Mission lancée sans son message : `ps -o lstart -p 1` = 18:12:59 = `run_at` de la mission « signal » ; j'avais d'abord
-  réservé la mauvaise (FPS) dans la base avant de lire `lecons.md` : lire les leçons AVANT de toucher la base, et
-  remettre aussitôt la mission d'autrui dans son état.
+- Mission sans message (4e fois) : j'ai d'abord réservé la mauvaise dans la base, avant de lire ces leçons ; l'heure du
+  conteneur désignait « signal ». Devenu règle (Attentes + Pièges de `bs-avance`).
 - Une erreur de syntaxe GDScript fait pendre une capture `-s` sans fin : toujours `timeout` + chercher `SCRIPT ERROR`.
 - Relecture DA du signal : la couleur seule ne dit pas QUI (J1 blanc cassé ≈ J3 gris-bleu de nuit) → étiquette « J3 ».
 
+## Jour et nuit selon la carte (mission à la demande, 2026-12-02)
+- Mission sans message : j'ai pris la plus prioritaire non réservée (réservation pinnée `if_version` dans la base, puis
+  PR brouillon). Après coup, `ps -o lstart -p 1` (16:07:14) désignait l'écran de crédits, fait par une relance (#175) :
+  pas de doublon, mais vérifier l'heure du conteneur AVANT de choisir.
+- Un jour « correct » à l'œil était terne (relecture DA : NON, « gris, smog ») : ciel plus clair que la scène = scène
+  écrasée. Ce qui a marché : soleil bas et fort, ombres lavande, pierre gris lavande, ciel cobalt, comparé côte à côte.
