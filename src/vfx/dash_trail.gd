@@ -15,6 +15,10 @@ const PALE := Color(0.8, 1.0, 1.0)
 @export var ghost_every_ticks := 3
 @export var ghost_life := 0.4
 @export var streak_life := 0.45
+## Lisibilité (feuille de route M1, mesure du 2026-12-02 : le dash couvrait 77 % du Fantassin) : une image rémanente
+## et le sillon au sol s'effacent à moins de `near_fade_to` m du héros (invisibles sous `near_fade_from` m).
+@export var near_fade_from := 0.9
+@export var near_fade_to := 2.0
 ## Faux : aucune image rémanente ni sillon (héros qui a son propre dash, ex. Sévère en rendu AAA, 2026-11-24).
 var active := true
 
@@ -77,7 +81,7 @@ func _process(delta: float) -> void:
 			continue
 		ghost.age = float(ghost.age) + delta
 		var progress := clampf(float(ghost.age) / ghost_life, 0.0, 1.0)
-		ghost.material.set_shader_parameter("alpha", (1.0 - progress) * 0.7)
+		ghost.material.set_shader_parameter("alpha", (1.0 - progress) * 0.7 * _near_fade(ghost.root))
 		ghost.root.scale = ghost.base_scale * (1.0 + progress * 0.06)
 		if progress >= 1.0:
 			ghost.root.hide()
@@ -89,7 +93,7 @@ func _process(delta: float) -> void:
 		match e[3]:
 			"streak":
 				var m := (n as MeshInstance3D).material_override as StandardMaterial3D
-				m.albedo_color.a = (1.0 - t) * 0.55
+				m.albedo_color.a = (1.0 - t) * 0.55 * _near_fade(n)
 				n.scale.x = 1.0 - t * 0.7
 			"spark":
 				n.position += (n.get_meta("v") as Vector3) * delta
@@ -165,7 +169,8 @@ func _spawn_ghost() -> void:
 	ghost.root.show()
 	ghost.warming = false
 	ghost.age = 0.0
-	ghost.material.set_shader_parameter("alpha", 0.7)
+	# Né sur le héros : invisible dès sa première image (l'effacement par la distance ne vaut pas qu'aux suivantes)
+	ghost.material.set_shader_parameter("alpha", 0.7 * _near_fade(ghost.root))
 	for pair: Dictionary in ghost.meshes:
 		var source: MeshInstance3D = pair.source
 		var mesh: MeshInstance3D = pair.mesh
@@ -199,6 +204,7 @@ func _spawn_streak_segment() -> void:
 	seg.global_position = Vector3(p.x, p.y + 0.06, p.z)
 	var dir: Vector3 = _player.get("_dash_direction") if _player.get("_dash_direction") != null else Vector3.FORWARD
 	seg.global_rotation.y = atan2(dir.x, dir.z)
+	m.albedo_color.a = 0.8 * _near_fade(seg)
 	_fx.append([seg, 0.0, streak_life, "streak"])
 
 
@@ -223,3 +229,17 @@ func _spawn_sparks(direction: Vector3) -> void:
 
 func _h(i: int, k: int) -> float:
 	return fposmod(sin(float(_burst * 131 + i * 17 + k * 7)) * 43758.5453, 1.0)
+
+
+## Facteur d'opacité (0..1) d'une image rémanente selon sa distance au sol au héros : elle ne le recouvre pas.
+func _near_fade(ghost_root: Node3D) -> float:
+	if _player == null or not is_instance_valid(_player):
+		return 1.0
+	return near_fade(ghost_root.global_position, _player.global_position, near_fade_from, near_fade_to)
+
+
+## Exemple : near_fade(Vector3(0.3, 0, 0), Vector3.ZERO, 0.6, 1.4) → 0.0 ; à 2 m → 1.0
+static func near_fade(ghost: Vector3, hero: Vector3, from_m: float, to_m: float) -> float:
+	var d := Vector2(ghost.x - hero.x, ghost.z - hero.z).length()
+	return smoothstep(from_m, maxf(to_m, from_m + 0.01), d)
+
