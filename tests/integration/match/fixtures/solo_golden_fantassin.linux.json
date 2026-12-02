@@ -1,67 +1,55 @@
 {
-	"damage_dealt": 952,
-	"enemies_alive": 5,
-	"health_x100": 13200,
+	"damage_dealt": 424,
+	"enemies_alive": 7,
+	"health_x100": 10900,
 	"hero": "fantassin",
 	"inventory": [
-		"cadence_commun",
-		"coeur_robuste",
-		"lame_aiguisee",
-		"rust_marks_add_super_rare"
+		"recall_rust_marks_rare",
+		"recharge_rare",
+		"sword_reach_mult_rare"
 	],
-	"kills": 19,
-	"level": 5,
+	"kills": 12,
+	"level": 4,
 	"offers": [
 		{
 			"boss": false,
 			"id": 1,
 			"items": [
-				"cadence_commun",
-				"canalisation_super_rare",
-				"coeur_robuste"
+				"recall_rust_marks_rare",
+				"vampirisme_rouille",
+				"lame_aiguisee"
 			],
-			"picked": "cadence_commun",
+			"picked": "recall_rust_marks_rare",
 			"tick": 898
 		},
 		{
 			"boss": false,
 			"id": 2,
 			"items": [
+				"sword_reach_mult_rare",
 				"coeur_robuste",
-				"aimant_rouille",
-				"armure_commun"
+				"lame_affutee"
 			],
-			"picked": "coeur_robuste",
-			"tick": 1243
+			"picked": "sword_reach_mult_rare",
+			"tick": 1253
 		},
 		{
 			"boss": false,
 			"id": 3,
 			"items": [
-				"lame_aiguisee",
-				"plaques_blindage",
-				"cadence_commun"
+				"recharge_rare",
+				"canalisation_commun",
+				"tranchant_de_retour"
 			],
-			"picked": "lame_aiguisee",
-			"tick": 1467
-		},
-		{
-			"boss": false,
-			"id": 4,
-			"items": [
-				"rust_marks_add_super_rare",
-				"lame_aiguisee",
-				"armure_rare"
-			],
-			"picked": "rust_marks_add_super_rare",
-			"tick": 2862
+			"picked": "recharge_rare",
+			"tick": 1758
 		}
 	],
 	"phase": 1,
 	"position_cm": [
-		555,
+		-810,
 		0,
-		43
+		341
 	],
 	"result": "",
 	"seed": 20261121,
@@ -70,7 +58,7 @@
 		"forge": {
 			"bones": 0,
 			"ferrite": 2,
-			"gold": 78,
+			"gold": 64,
 			"mutations": [],
 			"rank": 0,
 			"tracks": {},
@@ -79,17 +67,17 @@
 					"ash": 0,
 					"bones": 0,
 					"ferrite": 2,
-					"gold": 78,
+					"gold": 64,
 					"rift_dust": 0,
 					"sap": 0
 				},
 				"earned": {
 					"ferrite": 1,
-					"gold": 38
+					"gold": 24
 				}
 			}
 		},
-		"kills": 19,
+		"kills": 12,
 		"mutators": [],
 		"rerolls_used": 0,
 		"respawns_used": 1,
@@ -97,11 +85,11 @@
 			"best_boss_time": 0.0,
 			"boss_started": -1.0,
 			"bosses_killed": 0,
-			"max_streak": 8,
+			"max_streak": 4,
 			"wave": 2
 		},
 		"tick": 3600
 	},
 	"wave": 2,
-	"xp": 10
+	"xp": 6
 }
