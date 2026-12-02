@@ -83,14 +83,27 @@ static func sweep(world: World3D, from: Vector3, to: Vector3, radius: float, mas
 
 
 ## Secteur (arc de cercle) devant `origin`, orienté selon `dir` (plan horizontal). Demi-angle ≤ 90°.
+## `pitch` (radians, positif = haut) incline le secteur vers le viseur autour de la poitrine (`pivot_height` au-dessus de
+## `origin`) : visée au viseur fixe, mêlée comprise (2026-12-02). À 0, le secteur est exactement l'ancien.
 static func wedge(world: World3D, origin: Vector3, dir: Vector3, reach: float, half_angle_deg: float, mask: int,
-		exclude: Array = [], height := 2.6, y_offset := -0.4) -> Array[Node3D]:
+		exclude: Array = [], height := 2.6, y_offset := -0.4, pitch := 0.0, pivot_height := 1.2) -> Array[Node3D]:
+	return _run(world, wedge_shape(reach, minf(half_angle_deg, 89.0), height),
+		wedge_transform(origin, dir, y_offset, pitch, pivot_height), mask, exclude)
+
+
+## Placement du secteur de `wedge` (pur, testé seul).
+static func wedge_transform(origin: Vector3, dir: Vector3, y_offset: float, pitch: float, pivot_height: float) -> Transform3D:
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	if flat.length() < 0.001:
 		flat = Vector3.FORWARD
-	var shape := wedge_shape(reach, minf(half_angle_deg, 89.0), height)
 	var basis := Basis.looking_at(flat.normalized(), Vector3.UP)
-	return _run(world, shape, Transform3D(basis, origin + Vector3(0.0, y_offset, 0.0)), mask, exclude)
+	var xf := Transform3D(basis, origin + Vector3(0.0, y_offset, 0.0))
+	if absf(pitch) < 0.00001:
+		return xf
+	# Rotation autour de l'axe « droite » du secteur, passant par la poitrine
+	var pivot := origin + Vector3.UP * pivot_height
+	var tilt := Basis(basis.x.normalized(), pitch)
+	return Transform3D(tilt * basis, pivot + tilt * (xf.origin - pivot))
 
 
 static func wedge_shape(reach: float, half_angle_deg: float, height: float) -> ConvexPolygonShape3D:

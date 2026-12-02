@@ -54,14 +54,12 @@ ultime presque plein.
    le compteur de croissants s'effacent en fondu (`hud.json > ko_skill_bar`, 0,25 s) pour laisser voir le corps filmé
    par la caméra de mort ; ils reviennent en fondu (0,35 s) à la réapparition ou à la relève. La vie, l'XP, le niveau
    et le décompte de réapparition restent affichés.
-   **Réticule = curseur de visée** (idée retenue par Juan David, 2026-12-02) : petit glyphe ivoire, trait fin cerné
-   de noir, posé là où part le prochain coup (direction de la caméra, portée du héros, à 1 m du sol) ; il suit le
-   héros local seulement. Sa forme dit le héros et son attaque : entaille pleine en diagonale (Fantassin), deux
-   crochets de remparts (Brèche, ils se resserrent au point de convergence quand le prochain coup est le finisher),
-   croissant de lune plein, cornes vers l'avant (Sévère, presque effacé quand aucun croissant n'est prêt), chevron de
-   coup de pied (Demain-9). Quand le prochain clic déclenche le finisher (y compris le finisher « pause »), le glyphe se
-   double (ou se resserre), grandit de 35 % et devient plus opaque. Masqué
-   pendant les plans cinématiques, la pause, le K.O. et l'écran de fin ; option « Curseur de visée » (Options > Jeu).
+   **Réticule = viseur fixe type AAA** (décision de Juan David du 2026-12-02, qui remplace le curseur flottant posé
+   devant le héros : « pas un grand fan du tout du viseur […] le viseur doit être fixe ») : au centre exact de l'écran,
+   un point et quatre traits ivoire cernés de noir, le même pour tous les héros ; il s'écarte un instant à chaque
+   attaque, et quatre coins l'entourent quand un ennemi est dessous. Tous les coups partent vers lui, en hauteur aussi
+   (Contrôleur du héros, règle 5). Masqué pendant les plans cinématiques, la pause, le K.O. et l'écran de fin ; option
+   « Viseur » (Options > Jeu). Réglages `hud.json > aim_cursor > crosshair`.
    Jamais un cercle au sol (réservé aux télégraphes ennemis), jamais une couleur de lecture (rouge, vert, orange,
    bleu, violet, or).
 3. **Barres au-dessus des ennemis** (existe) : visibles seulement quand l'ennemi a été touché ou est Élite ; affixe d'Élite

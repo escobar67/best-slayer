@@ -28,6 +28,25 @@
   - Reste : partie à la main de Juan David (Demain-9 puis Sévère, graine 1 : durée du 1er boss, ressenti), qui tranche
     les PV des boss ; rythme de partie quand les vagues tombent vite (Sévère 17 à 21 min) ; objets de Demain-9 ;
     contrôle visuel de l'onde de Brèche et du Sceau agrandis.
+- 2026-12-02 (Claude, conversation avec Juan David, PR #181, branche `claude/2026-12-02-viseur-fixe`) : **viseur fixe
+  type AAA, morceau 1** (Juan David : « Pas un grand fan du tout du viseur […] Le viseur doit être fixe […] Même si on vise
+  vers le haut eh bien le projectile part vers le haut » ; décidé : tout suit le viseur, mêlée comprise, aide légère à la
+  manette). Viseur au centre exact (point + 4 traits, écart à l'attaque, coins sur un ennemi visé) dans
+  `src/ui/hud_aim_cursor.gd` (remplace le curseur flottant ; `aim_cursor_model.gd` ne sert plus qu'à `aim_preview`),
+  option renommée « Viseur ». Visée : `player.gd > _aimed` (rayon du centre de l'écran → point visé → lacet et tangage
+  depuis la poitrine, `aim_rules.gd`, `hero_controller.json > aim`), portée par la trame (`InputFrame.aim_yaw/aim_pitch`,
+  paquet réseau 6 → 10 octets par trame, `MatchServer.sanitize_frame` borne le tangage à ±85°). Attaques de BASE : mêlée
+  du Fantassin et de Demain-9 (secteur incliné, `HitQuery.wedge(... pitch)`), croissants de Sévère (vers le point visé,
+  arrêtés au ras du sol), remparts de Brèche (3D). Trame sans visée (bot, rejeu, test d'or) : comme avant. Vérifié :
+  suite complète verte, 10 nouveaux tests, captures `production/qa/evidence/viseur-fixe-2026-12-02/`, relecture
+  indépendante « oui avec réserves » puis corrections. **Prochaine étape (morceau 2)** : compétences et ultimes vers le
+  viseur (lame du Fantassin, charges, ultimes), arc d'épée incliné à l'image, aide à la visée manette (ralentissement +
+  léger collage sur ennemi), bots qui visent en hauteur. Note décor : les fines lignes en croix de la sculpture d'anneaux
+  de la Cour font un « second viseur » derrière le centre de l'écran.
+- 2026-12-02 (Claude) : **dash du Fantassin lisible** (feuille de route M1, choix laissé à Claude par Juan David) :
+  images rémanentes et sillon s'effacent près du héros, dès leur première image (`dash_trail.gd > near_fade`). Couverture
+  77 % → 36 % (Forward+). Toute la ligne M1 « héros jamais couvert à plus de 50 % » est tenue pour les 4 héros.
+  L'outil `mesure_couverture_heros.gd` nomme maintenant le groupe d'effets coupable au-dessus du seuil. PR à suivre.
 - 2026-12-02 (Claude, mission à la demande « Mesurer les FPS en partie chargée », page Suivi, PR #179, branche
   `claude/2026-12-02-fps-partie-chargee`) : **outil de mesure des images/s en vraie partie chargée** (complète la scène
   synthétique `tests/perf/arena_60_enemies.tscn` de #157, où 60 ennemis restent figés autour d'un héros qui tourne).
