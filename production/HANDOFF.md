@@ -11,6 +11,21 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission à la demande, PR #175, branche `claude/2026-12-02-ecran-credits`) : **écran de crédits**.
+  Accueil > ligne secondaire > « Crédits » (à côté du Hub et de la Cour : l'ordre validé de l'accueil ne bouge pas).
+  Sections Création, Polices, Sons, Musique, Modèles/animations/matières, Moteur, lues dans `assets/ui/credits.json`
+  (mentions exigées mot pour mot : Oculus Audio Pack 01 et Fireball de qubodup en CC BY 4.0 avec lien de licence et
+  « modifié », Cinzel et Inter OFL, Godot MIT, FreeType). « Licences complètes » déplie les textes OFL des polices
+  (désormais livrés à l'export : `include_filter` de `export_presets.cfg`) puis la licence MIT de Godot et les 102
+  composants tiers lus dans le moteur. Code : `src/ui/credits_model.gd`, `src/ui/credits_screen.gd`, branchement dans
+  `src/ui/main_menu.gd`, clés `menu.credits` / `credits.*` dans `fr.po`. Correction : Inter est « © 2020 » (et non
+  2016) dans `assets/ui/fonts/CREDITS.md`. Tests : `tests/unit/ui/credits_model_test.gd`,
+  `tests/integration/menus/credits_screen_test.gd` (dont l'année FreeType comparée au moteur et le filtre d'export).
+  Captures : `production/qa/evidence/credits-*-2026-12-02-1920x1080.jpg` (`tools/qa/capture_credits.gd`).
+  **Règle** : toute nouvelle ressource sous CC BY ou OFL s'ajoute à `assets/ui/credits.json` le jour où elle entre dans
+  le jeu (Kenney et OpenGameArt, arrivés avec la PR #170, y sont déjà).
+  Décision prise seul : ligne « Création : Juan David — conception, direction artistique et développement » (à
+  ajuster par Juan David : nom de studio, autres contributeurs).
 - 2026-12-02 (Claude, mission à la demande `s-dissolution`, PR #172, branche `claude/2026-12-02-dissolution-ennemis`) :
   **ennemis qui se dissolvent à la mort** (GDD Feedback & juice « Mort d'un ennemi : dissolution »). La dépouille ne
   s'enfonce plus d'un bloc dans le sol. Dès 30 % du clip de mort, elle part en gros morceaux, de la tête vers les pieds

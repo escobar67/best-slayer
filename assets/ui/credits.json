@@ -1,0 +1,187 @@
+{
+	"schema_version": 1,
+	"_doc": "Écran de crédits (accueil > Crédits). Une section par famille ; « required » = mention exigée par la licence (CC BY, OFL…), « notice » = texte exact à afficher. Sources détaillées : assets/ui/fonts/CREDITS.md, assets/audio/CREDITS.md, assets/animations/CREDITS-fantassin-posture.md, tools/blender/fantassin_refonte/CREDITS-fantassin-v18.md. Toute nouvelle source sous licence CC BY ou OFL s'ajoute ici le jour où elle entre dans le jeu. Les licences du moteur Godot et de ses composants sont lues à l'exécution (Engine.get_license_text, get_copyright_info, get_license_info) ; « license_files » = textes de licence livrés avec le jeu (export_presets.cfg les inclut) et affichés en entier.",
+	"license_files": [
+		{"title": "Cinzel — SIL Open Font License 1.1", "path": "res://assets/ui/fonts/Cinzel-OFL.txt"},
+		{"title": "Inter — SIL Open Font License 1.1", "path": "res://assets/ui/fonts/Inter-OFL.txt"}
+	],
+	"sections": [
+		{
+			"id": "creation",
+			"title": "Création",
+			"entries": [
+				{"name": "Juan David", "role": "Conception, direction artistique et développement"}
+			]
+		},
+		{
+			"id": "polices",
+			"title": "Polices",
+			"entries": [
+				{
+					"name": "Cinzel",
+					"author": "Natanael Gama (The Cinzel Project Authors)",
+					"license": "SIL Open Font License 1.1",
+					"notice": "Cinzel © 2020 The Cinzel Project Authors",
+					"url": "github.com/google/fonts (ofl/cinzel)",
+					"required": true
+				},
+				{
+					"name": "Inter",
+					"author": "Rasmus Andersson (The Inter Project Authors)",
+					"license": "SIL Open Font License 1.1",
+					"notice": "Inter © 2020 The Inter Project Authors",
+					"url": "github.com/google/fonts (ofl/inter)",
+					"required": true
+				}
+			]
+		},
+		{
+			"id": "sons",
+			"title": "Sons",
+			"entries": [
+				{
+					"name": "Oculus Audio Pack 01",
+					"author": "Oculus VR, LLC",
+					"license": "CC BY 4.0",
+					"notice": "\"Oculus Audio Pack 01\" by Oculus VR, LLC, licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Sons découpés, transposés, filtrés et superposés pour le jeu.",
+					"url": "developers.meta.com/vr/downloads/package/oculus-audio-pack-1",
+					"role": "Sons d'attaque du Fantassin, coups critiques, étoffes de Sévère",
+					"required": true
+				},
+				{
+					"name": "Fireball",
+					"author": "qubodup",
+					"license": "CC BY 4.0",
+					"notice": "Fireball by qubodup (freesound.org/s/442827), licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Son découpé, filtré et superposé pour le jeu.",
+					"url": "freesound.org/s/442827",
+					"role": "Feu de Sévère",
+					"required": true
+				},
+				{
+					"name": "BigSoundBank",
+					"author": "Joseph Sardin",
+					"license": "CC0 1.0",
+					"url": "bigsoundbank.com",
+					"role": "Sons de Brèche, de Demain-9, de Sévère, alertes des ennemis, sélection des héros, arrivées"
+				},
+				{
+					"name": "Prises Freesound",
+					"author": "DanielVega, Electroviolence, EpicSoundEffects, GrimGrum, julianmateo_, Julien Matthey, kingsrow, Kreastricon62, LilMati, LookIMadeAThing, magnuswaker, NearTheAtmoshphere, qubodup, ReadeOnly, Sauron974, sergeeo, Za-Games",
+					"license": "CC0 1.0",
+					"url": "freesound.org",
+					"role": "Feu de Sévère"
+				},
+				{
+					"name": "Bamboo stick weapon swooshes",
+					"author": "qubodup",
+					"license": "CC0 1.0",
+					"url": "opengameart.org",
+					"role": "Sélection des héros"
+				},
+				{
+					"name": "Magic SFX: Spells, Sparkles, Teleports & Portals",
+					"author": "Qvantor",
+					"license": "CC0 1.0",
+					"url": "qvantor.itch.io",
+					"role": "Portail de Faille"
+				},
+				{
+					"name": "Kenney et OpenGameArt",
+					"author": "Kenney (kenney.nl) et contributeurs d'OpenGameArt",
+					"license": "CC0 1.0",
+					"url": "kenney.nl  ·  opengameart.org",
+					"role": "Choix du mode, début de partie, relève en coop, ondes et boules de feu, impacts de projectiles de boss"
+				},
+				{
+					"name": "Sonniss #GameAudioGDC Bundle",
+					"author": "344 Audio, David Dumais Audio, Epic Stock Media, Cinematic Sound Design, Alexander Kopeikin, InMotionAudio, Ivo Vicic, Jake Fielding, Federico Soler, The Noisery, SoundBits",
+					"license": "Libre de droits (Sonniss)",
+					"url": "sonniss.com/gameaudiogdc",
+					"role": "Sons communs : interface, alertes, explosions"
+				},
+				{
+					"name": "Free Cinematic SFX (Firestarter, Inferno)",
+					"author": "Flame Sound",
+					"license": "Libre de droits (Flame Sound)",
+					"role": "Sons de feu"
+				}
+			]
+		},
+		{
+			"id": "musique",
+			"title": "Musique",
+			"entries": [
+				{
+					"name": "Cathedral in the forest",
+					"author": "congusbongus",
+					"license": "CC0 1.0",
+					"url": "opengameart.org/content/cathedral-in-the-forest-ambient-loop",
+					"role": "Hub et tutoriel"
+				}
+			]
+		},
+		{
+			"id": "modeles",
+			"title": "Modèles, animations et matières",
+			"entries": [
+				{
+					"name": "Universal Animation Library",
+					"author": "Quaternius",
+					"license": "CC0 1.0",
+					"url": "quaternius.itch.io/universal-animation-library",
+					"role": "Animations reciblées de l'ultime du Fantassin et de Brèche, référence de posture"
+				},
+				{
+					"name": "Mixamo",
+					"author": "Adobe",
+					"license": "Conditions d'utilisation de Mixamo",
+					"url": "mixamo.com",
+					"role": "Squelette des héros et animations d'origine"
+				},
+				{
+					"name": "MakeHuman",
+					"author": "The MakeHuman Team",
+					"license": "CC0 1.0 (ressources)",
+					"url": "makehumancommunity.org",
+					"role": "Corps, têtes et mains de base des héros"
+				},
+				{
+					"name": "Human Base Meshes",
+					"author": "Blender Studio",
+					"license": "CC0 1.0",
+					"url": "blender.org/download/demo-files",
+					"role": "Anatomie de base du Fantassin"
+				},
+				{
+					"name": "ambientCG",
+					"author": "Lennart Demes",
+					"license": "CC0 1.0",
+					"url": "ambientcg.com",
+					"role": "Relief du cuir et de la pierre du Fantassin (Leather030, Concrete034, Rock035)"
+				}
+			]
+		},
+		{
+			"id": "moteur",
+			"title": "Moteur",
+			"entries": [
+				{
+					"name": "Godot Engine",
+					"author": "Juan Linietsky, Ariel Manzur et les contributeurs de Godot Engine",
+					"license": "MIT",
+					"notice": "Ce jeu utilise Godot Engine, disponible sous licence MIT (godotengine.org/license).",
+					"url": "godotengine.org",
+					"required": true
+				},
+				{
+					"name": "FreeType",
+					"author": "The FreeType Project",
+					"license": "FreeType License",
+					"notice": "Portions of this software are copyright © 2025 The FreeType Project (www.freetype.org). All rights reserved.",
+					"url": "freetype.org",
+					"required": true
+				}
+			]
+		}
+	]
+}
