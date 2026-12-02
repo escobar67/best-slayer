@@ -5,7 +5,7 @@ faucheur  préparation 2 (image 9 après l'apparition) → telegraph_faucheur_2.
 faucheur  2 préparation(s) observée(s), sons : telegraph_faucheur_1.wav, telegraph_faucheur_2.wav
 tireur    préparation 1 (image 17 après l'apparition) → telegraph_tireur_1.wav
 CAPTURE ecoute-telegraphes-tireur-2026-12-02.png 0
-tireur    préparation 2 (image 38 après l'apparition) → telegraph_tireur_2.wav
+tireur    préparation 2 (image 37 après l'apparition) → telegraph_tireur_2.wav
 tireur    2 préparation(s) observée(s), sons : telegraph_tireur_1.wav, telegraph_tireur_2.wav
 tank      préparation 1 (image 5 après l'apparition) → telegraph_tank_1.wav
 CAPTURE ecoute-telegraphes-tank-2026-12-02.png 0

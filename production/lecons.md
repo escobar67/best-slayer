@@ -89,10 +89,12 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   grandeur qu'on vient de régler avant de dire que c'est bon.
 
 ## Code couleur (2026-11-23)
-- Changer une couleur d'un élément de HUD oblige à revoir ses voisins : l'ivoire de la mi-vie effaçait la traînée
-  blanche de vie perdue (relecture DA). Vérifier chaque état voisin (traînée, texte, fond) sur la capture.
-- Un retour d'impact dans la couleur d'un télégraphe peut imiter le télégraphe : raccourcir la pulsation sous le
-  rythme du combo et laisser la couleur d'alerte prioritaire.
+- Changer une couleur de HUD oblige à revoir ses voisins (traînée, texte, fond) sur la capture ; un retour d'impact dans
+  la couleur d'un télégraphe peut l'imiter : pulsation courte, couleur d'alerte prioritaire.
+
+## Sons d'alerte des ennemis (2026-12-02)
+- Temps fort d'un son de préparation AVANT la plus courte préparation possible ; niveaux égalisés sur ~300 ms, pas sur un
+  clic (relecture audio : NON en 1re passe). Sans sortie audio : prouver le câblage en jeu et dire « à écouter ».
 
 ## Attaques AAA de Sévère (session planifiée du 2026-11-24)
 - Un héros à distance ne se juge pas comme le Fantassin : ses coups éclatent derrière le groupe d'ennemis, cachés par
@@ -108,12 +110,10 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - La banque Oculus n'était pas téléchargeable depuis la session (dépôt source non autorisé) : sons de Sévère en synthèse
   pure, contrôlés au spectre (`tools/audio/check_attack_sfx.py`). Le dire, ne pas prétendre l'avoir utilisée.
 ## Arène du Radôme 12 (2026-11-24)
-- Une scène de test d'arène valide la géométrie, pas le jeu : vérifier le placement réel (`SpawnPlacer`) avant de brancher
-  une arène non carrée ; un passage tout juste à la cote échoue au test de connexité : garder une marge (3,6 m pour 3 m).
+- Scène de test = géométrie, pas jeu : vérifier `SpawnPlacer` sur une arène non carrée ; marge de passage (3,6 m pour 3).
 
 ## Mesure de performance (2026-12-02)
-- Une mesure d'images/s dans le cloud (rendu logiciel, ~3 s par image) ne vaut rien : livrer l'outil vérifié, la mesure se
-  fait sur le PC. Un script hors partie doit précharger `GameData` (ce n'est pas un autoload).
+- Images/s mesurées dans le cloud (rendu logiciel) = sans valeur : livrer l'outil, mesurer sur le PC ; précharger `GameData`.
 
 ## Attaques AAA de Brèche (2026-11-24)
 - **Corrections de Juan David en cours de session, dans ses mots** : « j'aimerais bien que Brèche ait un kit plus

@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission à la demande, PR #163, branche `claude/2026-12-02-alerte-sonore-ennemis`, commits poussés) :
+  **chaque ennemi annonce son attaque avec son propre son** (GDD Sons & musique R6, CA-06). Faucheur : lame tirée du
+  fourreau + tintement d'acier ; Tireur : gorge qui se remplit + aspiration ; Tank : acier qui grince + verrou qui
+  claque. 2 variantes chacun, montées de prises réelles CC0 BigSoundBank par `tools/audio/build_telegraph_sfx.py`
+  (aucune synthèse). Câblage : `audio.json > enemy_telegraphs` + `Audio.play_telegraph(enemy_id, …)` dans `enemy.gd`,
+  `enemy_ranged.gd`, `tank.gd` ; repli sur `telegraph` pour un type absent. Le Pétard garde `fuse_beep`, les boss
+  gardent `telegraph` (porte la baisse de musique) sous leurs `bos_<id>_windup_*`. Temps forts calés avant la plus
+  courte préparation possible de chaque type ; niveaux égalisés sur 300 ms (relecture audio indépendante : 1re passe
+  NON, corrigée). Vérifié : suite GdUnit4 complète, outil `tools/qa/ecoute_telegraphes.gd` (vraie arène, vraie IA :
+  chaque type lance bien son fichier, variantes alternées ; preuves `production/qa/evidence/ecoute-telegraphes-*`).
+  **Non vérifié : l'écoute** (aucune sortie audio dans le cloud) — à juger à l'oreille par Juan David, volumes dans
+  `audio.json` (`telegraph_faucheur` −3,5 dB, `telegraph_tireur` +0,5, `telegraph_tank` −0,5). Limite connue,
+  antérieure : en coop, les invités n'entendent aucune préparation d'ennemi (l'IA tourne chez l'hôte, rien n'est
+  répliqué pour l'audio).
 - 2026-12-02 (Claude) : **garde-fou Git, plus de push direct sur `main`** (feuille de route M0). `.claude/hooks/validate-push.sh` bloque désormais (exit 2) `git push origin main`, `HEAD:main`, `refs/heads/main` et un
   push sans branche nommée depuis `main` ; pousser une autre branche depuis `main` reste permis, `release/*` garde
   l'avertissement. `AGENTS.md` §6 aligné (la ligne « la VM de Claude n'a pas accès GitHub » contredisait `bs-livraison`),
@@ -1653,7 +1667,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-02 (Claude, mission à la demande « Un son d'alerte propre à chaque ennemi avant son attaque », branche `claude/2026-12-02-alerte-sonore-ennemis`) : remplacer le `telegraph` partagé par une préparation sonore distincte pour le Faucheur, le Tireur et le Tank (GDD Sons & musique R6, CA-06 ; fichiers attendus dans `assets/audio/CREDITS.md`), prises réelles CC0 uniquement.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
