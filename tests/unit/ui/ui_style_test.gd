@@ -52,12 +52,13 @@ func test_kills_display_follows_style() -> void:
 	assert_str(Hud.kills_display(17)).is_equal(Model.kills_text(17))
 
 
-## Grands titres ramenés à 75 % en style nouveau (Cinzel plus large), inchangés en classique.
-func test_heading_size_shrinks_only_in_new_style() -> void:
+## Grands titres ramenés à 75 % (Cinzel plus large que Pirata One) dans les deux styles : même typographie depuis
+## le 2026-12-02.
+func test_heading_size_shrinks_in_both_styles() -> void:
 	UiTheme.set_style("celeste")
 	assert_int(UiTheme.heading_size(44)).is_equal(33)
 	UiTheme.set_style("classique")
-	assert_int(UiTheme.heading_size(44)).is_equal(44)
+	assert_int(UiTheme.heading_size(44)).is_equal(33)
 
 
 ## Bandeau de menu : transparent aux deux bouts, plein au centre, montée linéaire sur 22 % de la largeur.

@@ -49,7 +49,7 @@ static func sweep(r: Rect2, rise_px: float) -> Rect2:
 
 
 ## Rectangle (px) d'un chiffre `Label3D` à l'écran, à sa position et à son échelle du moment (largeur estimée à
-## 0,6 × la hauteur par caractère, police Oxanium à chiffres de même largeur). `ppm` : pixels par mètre à sa profondeur.
+## 0,6 × la hauteur par caractère, police Inter gras à chiffres de même largeur). `ppm` : pixels par mètre à sa profondeur.
 static func label_rect(screen_center: Vector2, text: String, font_size: int, pixel_size: float, scale: float,
 		ppm: float) -> Rect2:
 	var h := float(font_size) * pixel_size * scale * ppm
