@@ -11,6 +11,23 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission à la demande « Jour et nuit selon la carte choisie avant la partie », page de suivi,
+  PR #173, branche `claude/2026-12-02-jour-nuit`) : **la Cour des Astres existe aussi en plein jour** (chantier 4 de la
+  priorité lisibilité du 2026-11-23 ; Juan David : « le jour et la nuit […] ça va dépendre de la map qu'on choisit avant
+  chaque game »). Écran « Nouvelle partie » : Cour des Astres · nuit / Cour des Astres · jour / Radôme 12 · jour.
+  Champ `time` par carte (`arena_maps.json`, données v92, `MapCatalog.time_of_day`) ; scène `src/levels/arena/
+  arena_jour.tscn` (hérite de l'arène, `map_id` « cour_jour ») ; `arena_look.gd > _dress_day` : ciel de cumulus du
+  Radôme recoloré (cobalt, nuages dorés à ombres lavande), soleil chaud bas qui projette de longues ombres, ambiante
+  lavande, sol sec et pierre gris lavande (`arena_layout.json > lighting_jour`, `lighting_peint_jour`, référence
+  `design/art/concepts/ambiance_jour_v1.png`). Le contre-jour ne s'affiche plus dans le ciel (`sky_mode`). Écran de
+  chargement : « Cour des Astres · jour ». Coop en ligne : Cour de nuit tant que la carte n'est pas transmise aux
+  invités (même limite que le Radôme, mission « Coop sur le Radôme »). Décisions prises seul : une carte « Cour ·
+  jour » plutôt qu'un choix d'heure séparé (la consigne lie l'heure à la carte) ; ciel de jour réutilisé du Radôme
+  plutôt qu'un 3e shader. Relecture DA indépendante : NON à la 1re passe (« terne, gris, smog », ciel délavé), ses
+  valeurs chiffrées appliquées en 2e passe. Tests `tests/integration/levels/cour_jour_test.gd`, `map_catalog_test.gd`.
+  Captures Forward+ (lavapipe) `production/qa/evidence/jour-nuit-2026-12-02/` (planche, menu, chargement) ; outils
+  `capture_graphismes.gd -- … <carte> <date>` et `capture_choix_carte.gd -- <carte>`. Reste : avis de Juan David en
+  jeu ; chiffres de dégâts blancs un peu justes devant les nuages clairs (contour à épaissir si ça gêne, ticket UI).
 - 2026-12-02 (Claude, mission à la demande, PR #162) : **curseur de visée discret** (GDD HUD de combat R2, idée retenue
   par Juan David). Petit glyphe ivoire cerné de noir, posé à l'écran là où part le prochain coup du héros local
   (direction de la caméra, portée du héros, 1 m du sol) : entaille pleine en diagonale (Fantassin), crochets de remparts
@@ -1717,9 +1734,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-02 (Claude, mission à la demande « Jour et nuit selon la carte choisie avant la partie », page de suivi,
-  branche `claude/2026-12-02-jour-nuit`) : chantier 4 de la priorité lisibilité du 2026-11-23 — moment de la journée
-  choisi avec la carte avant la partie, sans perdre la lisibilité du combat.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >

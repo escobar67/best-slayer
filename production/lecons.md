@@ -27,7 +27,6 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   absente du code, stick droit partagé caméra / choix de carte). Garder ce schéma pour tout document de conception.
 - Une estimation ne vaut pas une mesure : le prototype jetable a donné 230 ko/s en « naïf » quand l'estimation disait 148.
   Pour une question technique chiffrable, mesurer avec un prototype dans `prototypes/` avant d'écrire la recommandation.
-- Coûts évitables : consigne d'agent trop large, agent en worktree hors du dépôt, captures PNG (JPEG), web = titres seuls.
 - Les relecteurs indépendants ont aussi trouvé des **erreurs de calcul dans mes propres modèles** (dash « relançable »
   qui n'existe pas dans le code, recul calculé avec une formule de GDD inexacte) : toute affirmation chiffrée sur le
   comportement du jeu doit citer la ligne de code qui la prouve, et les scripts de calcul vont dans le dépôt
@@ -78,9 +77,7 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Caméra qui bouge : placer à l'écran d'après les positions réelles du moment ; un chiffre qui monte occupe son couloir.
 - La relecture DA a dit NON à la 1re passe (trait blanc « autocollant », chiffres trop éparpillés, recul inutile quand
   des ennemis sont entre caméra et héros : monter vaut mieux que reculer). Itérer avec ses valeurs chiffrées a marché.
-
-## Barres de vie et code couleur du HUD (2026-11-23)
-- Une capture qui « a l'air bonne » ne prouve pas la valeur visée (barres à 58 px au lieu de 104 : `PROJECTION_MATRIX[1][1]`
+- Barres de vie et code couleur du HUD (2026-11-23) : une capture qui « a l'air bonne » ne prouve pas la valeur visée (barres à 58 px au lieu de 104 : `PROJECTION_MATRIX[1][1]`
   négatif en Compatibilité, corrigé par `abs()`) : mesurer en pixels sur la capture la grandeur qu'on vient de régler.
 - Changer une couleur de HUD oblige à revoir ses voisins (traînée, texte, fond) sur la capture ; un retour d'impact dans
   la couleur d'un télégraphe peut l'imiter : pulsation courte, couleur d'alerte prioritaire.
@@ -91,10 +88,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   marché : un signe près d'elle (flammes qui jaillissent des mains au finisher), une lame de feu en volume qui tourne
   sur chaque croissant lancé, et la pièce jouée seule à découvert (scénario `pieces` de `capture_fx_lab.gd`) pour juger
   sa forme avant de la juger en mêlée.
-- Feu en « pommes de pin » rayées = texture de filets lue dans le mauvais axe (`fx_noise.png` : B = filets le long de X).
-- Captures : héros invulnérable = il clignote (`body.visible`) ; ne pas le rendre invulnérable (ennemis figés).
-- Deux Godot en même temps affichent « profil en lecture seule » : attendre la ligne FIN d'une série avant la suivante.
-- Banque Oculus non téléchargeable (dépôt non autorisé) : sons en synthèse contrôlés au spectre ; le dire.
+- Feu en « pommes de pin » rayées = `fx_noise.png` lue dans le mauvais axe (B = filets le long de X).
+- Captures : héros invulnérable = il clignote (ennemis figés plutôt) ; jamais deux Godot à la fois (profil en lecture seule).
 ## Arène du Radôme 12 (2026-11-24) et mesure de performance (2026-12-02)
 - Scène de test d'arène = géométrie seulement : vérifier `SpawnPlacer` ; passage avec marge (3,6 m pour 3 m).
 - Images/s mesurées dans le cloud = sans valeur : livrer l'outil, mesurer sur le PC ; précharger `GameData` hors partie.
@@ -149,3 +144,9 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   le chevron ressortait. Signe en jeu : forme pleine ou anguleuse, asymétrique, contour sombre ≈ 90 %, trait ≥ 3 px.
 - Glyphe 2D tourné selon la perspective = couché : le garder droit. Sans écran, tester un fondu en temps réel.
 - Test d'or rouge : rejouer sur `main` propre (worktree) avant d'accuser son lot ; erreur refaite : deux Godot à la fois.
+
+## Jour et nuit selon la carte (mission à la demande, 2026-12-02)
+- Consigne de mission reçue sans identifiant (4 missions lancées ensemble) : prendre la plus prioritaire non réservée,
+  la réserver par une écriture pinnée (`if_version`) dans la base de la page puis la PR brouillon ; ne pas attendre.
+- Un jour « correct » à l'œil était terne (relecture DA : NON, « gris, smog ») : ciel plus clair que la scène = scène
+  écrasée. Ce qui a marché : soleil bas et fort, ombres lavande, pierre gris lavande, ciel cobalt, comparé côte à côte.
