@@ -72,9 +72,10 @@ static func glyph(shape: String, finisher: bool) -> Array[PackedVector2Array]:
 				out.append(_sliver(Vector2(-15.0, 9.0), Vector2(-5.0, -9.0), Vector2(15.0, -11.0), 5.0, Vector2(5.0, 7.0), 0.85))
 		"brackets":
 			# Remparts de Brèche : deux crochets ; au finisher ils se rapprochent (les remparts convergent)
-			var gap := 7.0 if finisher else 13.0
-			out.append(PackedVector2Array([Vector2(-gap + 4.0, -8.0), Vector2(-gap, -8.0), Vector2(-gap, 8.0), Vector2(-gap + 4.0, 8.0)]))
-			out.append(PackedVector2Array([Vector2(gap - 4.0, -8.0), Vector2(gap, -8.0), Vector2(gap, 8.0), Vector2(gap - 4.0, 8.0)]))
+			# (relecture DA : crochets plus hauts et plus proches, le signe le plus maigre des quatre)
+			var gap := 6.0 if finisher else 10.5
+			out.append(PackedVector2Array([Vector2(-gap + 5.0, -10.0), Vector2(-gap, -10.0), Vector2(-gap, 10.0), Vector2(-gap + 5.0, 10.0)]))
+			out.append(PackedVector2Array([Vector2(gap - 5.0, -10.0), Vector2(gap, -10.0), Vector2(gap, 10.0), Vector2(gap - 5.0, 10.0)]))
 			if finisher:
 				out.append(PackedVector2Array([Vector2(-2.5, 0.0), Vector2(2.5, 0.0)]))
 		"crescent":
