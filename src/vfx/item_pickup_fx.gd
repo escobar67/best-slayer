@@ -46,8 +46,15 @@ static func play(world: Node, hero: Node3D, item: Dictionary, catalog: Dictionar
 	var pillar_height := float(cfg.get("pillar", 0.0))
 	if pillar_height > 0.0:
 		Fx.pillar(world, pos, color, 0.9, pillar_height, seconds)
-	float_text(world, pos + Vector3(0.0, TEXT_HEIGHT + TEXT_STACK * float(stack), 0.0), caption(item), color,
-		float(catalog.get("pickup_fx", {}).get("text_seconds", 1.6)), float(catalog.get("pickup_fx", {}).get("text_rise", 1.2)))
+	var t: Dictionary = catalog.get("pickup_fx", {})
+	var height := float(t.get("text_height", TEXT_HEIGHT)) + float(t.get("text_stack", TEXT_STACK)) * float(stack)
+	var label := float_text(world, pos + Vector3(0.0, height, 0.0), caption(item), color,
+		float(t.get("text_seconds", 1.6)), float(t.get("text_rise", 1.2)), int(t.get("text_font_size", 40)))
+	# Taille constante à l'écran (audit du 2026-11-30 : près de la caméra d'épaule, le texte couvrait le héros et les
+	# ennemis) ; `text_pixel_size` est alors la taille d'un pixel de police rapportée à la hauteur de l'écran.
+	if label != null and bool(t.get("text_fixed_size", false)):
+		label.fixed_size = true
+		label.pixel_size = float(t.get("text_pixel_size", 0.001))
 
 
 ## Éclat d'une transformation : grande colonne, double anneau et éclairs au sol à sa couleur (le nom est dans la
@@ -63,9 +70,9 @@ static func transformation(world: Node, hero: Node3D, t: Dictionary) -> void:
 	Fx.nova(world, pos, 3.5, color, 9, 0.35)
 
 
-## Texte 3D qui monte et s'efface (toujours face caméra, au-dessus du décor).
+## Texte 3D qui monte et s'efface (toujours face caméra, au-dessus du décor). Renvoie le texte créé.
 static func float_text(world: Node, pos: Vector3, text: String, color: Color, seconds: float, rise: float,
-		size := 40) -> void:
+		size := 40) -> Label3D:
 	var label := Label3D.new()
 	label.text = text
 	label.font = UiFonts.number()
@@ -86,3 +93,4 @@ static func float_text(world: Node, pos: Vector3, text: String, color: Color, se
 	tween.tween_property(label, "global_position", pos + Vector3(0.0, rise, 0.0), seconds).set_ease(Tween.EASE_OUT)
 	tween.tween_property(label, "modulate:a", 0.0, seconds * 0.4).set_delay(seconds * 0.6)
 	tween.chain().tween_callback(label.queue_free)
+	return label
