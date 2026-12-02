@@ -15,6 +15,51 @@
   images rémanentes et sillon s'effacent près du héros, dès leur première image (`dash_trail.gd > near_fade`). Couverture
   77 % → 36 % (Forward+). Toute la ligne M1 « héros jamais couvert à plus de 50 % » est tenue pour les 4 héros.
   L'outil `mesure_couverture_heros.gd` nomme maintenant le groupe d'effets coupable au-dessus du seuil. PR à suivre.
+- 2026-12-02 (Claude, mission à la demande « Mesurer les FPS en partie chargée », page Suivi, PR #179, branche
+  `claude/2026-12-02-fps-partie-chargee`) : **outil de mesure des images/s en vraie partie chargée** (complète la scène
+  synthétique `tests/perf/arena_60_enemies.tscn` de #157, où 60 ennemis restent figés autour d'un héros qui tourne).
+  `tests/perf/partie_chargee.gd` (hérite du bot de `tools/balance/partie_mesuree.gd`, profil « moyen ») : passe
+  `preparer` sans écran et accélérée jusqu'à la pause avant la vague 14, puis suspension (sauvegarde de reprise) ;
+  passe `mesurer` avec rendu, V-Sync coupée, reprise de la partie et mesure de chaque image jusqu'à la victoire ou
+  15 min réelles (vagues 14 à 20, 2e boss, boss final). Rapport `production/qa/perf/partie_chargee_<héros>_<date>.md`
+  (logique pure `tests/perf/partie_chargee_rapport.gd`) : par vague, par boss et entre les vagues, images/s, 1 % bas,
+  95e centile, saccades > 33 ms, GPU, traitement, simulation (IA + serveur + Jolt), appels de dessin, ennemis, et les
+  10 images les plus longues avec leur moment. Profil à part `user://mesure_partie_chargee/` (progression et partie
+  suspendue du joueur intactes) ; héros soigné sous 90 % des PV. Lanceur `tools/perf/mesure_partie_chargee.bat`
+  (≈ 3 + 15 min ; `… severe`, `… breche carte=radome`). Doc `tests/README.md`. Tests
+  `tests/unit/perf/partie_chargee_rapport_test.gd` (8).
+  **Bug trouvé par la mesure et corrigé** : l'aimant du Grand Recycleur figeait tous les cubes rappelés et crachait une
+  erreur à chaque tick dès qu'un cube rappelé était détruit en route (`grand_recycleur.gd > _tick_pulled`, transtypage
+  d'un objet libéré ; 4 491 erreurs pendant un boss final). Test `boss_new_attacks_test >
+  test_magnet_keeps_pulling_when_a_pulled_cube_is_destroyed`, vu échouer avant le correctif.
+  **Mesure cloud sans rendu** (Xeon 2,1 GHz, 2 cœurs ; seuls les temps CPU ont un sens, indicatifs) :
+  `production/qa/perf/partie_chargee_fantassin_2026-12-02_cloud-sans-rendu.md`. Pas de simulation (IA + serveur + Jolt)
+  5,5 à 8,8 ms en moyenne par vague, 8 à 10 ms dans les pics de 20 à 30 ennemis, pour 6 ms prévus (ADR-0012 : simulation
+  3,0 + physique 3,0) sur un processeur de serveur nettement plus lent qu'un processeur de PC de jeu ; traitement hors physique 3 à 5 ms.
+  Réglage par défaut vérifié : boss final atteint à 27:57, 92 s mesurées avant le plafond ; 0 erreur de script.
+  **À-coups** de 110 à 215 ms à l'arrivée des boss (Mère-Crachat, Grand Recycleur ; les scènes sont déjà préchargées :
+  instanciation et `_ready`) et en vague 12 à 14 : à confirmer sur le PC, où ils seront plus courts mais sans doute
+  visibles. Vérifié : suite complète 2 345 / 2 345 (après fusion de `main` jusqu'à #180), passe avec fenêtre sous xvfb (rendu
+  logiciel : affichage et rapport OK, chiffres sans valeur). **Non vérifié : la mesure sur la RTX 4060** — c'est elle
+  qui dit si l'objectif 60 images/s est tenu. Commits poussés sur la branche, PR #179, fusionnée dans `main` par Claude.
+- 2026-12-02 (Claude, mission à la demande `s-son-portes`, page de suivi, PR #180, branche `claude/2026-12-02-son-portes`) :
+  **les portes des vagues s'entendent** (suite de la PR #165 ; GDD Vagues R9b § Visual/Audio, Sons & musique R2).
+  Quand une porte se dresse pendant la pause : `gate_announce` à la position de la porte (deux coups de tambour de
+  guerre, pierre qui frotte, sol qui gronde ; P1 donc audible hors champ avec la direction, ni cloche ni cuivre réservés
+  à `wave_start`) ; quand la vague part : `gate_open` (herse de métal qui grince et claque, coup sourd, air ; P2), sous
+  la cloche de `wave_start`. Une fois par temps ; pause sautée (reprise de partie suspendue) = ouverture seule ; invité
+  en coop : mêmes sons par `mirror_gates`. Sons montés par `tools/audio/build_gate_sfx.py` (prises réelles CC0 :
+  BigSoundBank #2338, #0580, #3179, #2359, Kenney, qubodup ; aucune synthèse), crédits `assets/audio/CREDITS.md` et
+  écran de crédits. Données : `audio.json` (`gate_announce` 0 dB, `gate_open` −5 dB), `arena_waves.json > gates.look >
+  sound_announce / sound_open` (vide = muet), `data_version` 101. Code : `wave_gate_marker.gd` (`announce(with_sound)`,
+  `open()`, liste `played` pour les tests), `wave_manager.gd > _prepare_gates(with_sound)`. Vérifié : suite GdUnit4
+  complète 2 333 / 2 333 avant la relecture puis suite complète finale (voir PR) ; tests `wave_gate_sound_test.gd`,
+  `wave_gates_flow_test.gd` (pause sautée vue échouer avant le correctif) ; vraie arène sous xvfb (pilote audio Dummy,
+  bus Master enregistré) : annonce à 0,15 s de la préparation à 25 m de la caméra, nettement à gauche pour une porte à
+  gauche (G −27 dB / D −32 dB), ouverture avec `wave_start` et `stage_start` au départ de la vague. Relecture de code
+  indépendante : 0 bloquant, 3 points corrigés. **Non vérifié : à l'oreille** (pas de sortie audio dans le cloud) —
+  caractère (tambour + pierre), niveau de l'annonce pendant la pause et sous la musique, ouverture pas noyée sous la
+  cloche. Décisions prises seul : annonce en P1, pas de son propre aux vagues de Faille.
 - 2026-12-02 (Claude) : **couverture du héros par ses propres effets mesurée** (feuille de route M1, seuil 50 %).
   Outil `tools/qa/mesure_couverture_heros.gd` (héros peint en magenta, rendus avec et sans effets, 10 captures à
   30 ennemis ; mesurer en Vulkan/Forward+). Résultats dans `production/qa/lisibilite/README.md`. Correctif : un chiffre
@@ -1934,6 +1979,12 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-12-02 (Claude, FPS en partie chargée, PR #179)** : Juan David double-clique
+  `tools/perf/mesure_partie_chargee.bat` sur son PC (≈ 18 min, ne rien toucher) et commite le rapport
+  `production/qa/perf/partie_chargee_fantassin_*.md`. Selon ce rapport : si le 95e centile tient 16,6 ms, l'objectif 60
+  est atteint en solo ; sinon la colonne la plus haute (GPU ou simulation) dit où chercher (`bs-team-performance`).
+  Dans tous les cas, regarder les saccades à l'arrivée des boss (110 à 215 ms dans le cloud) : instancier le boss
+  pendant la pause d'avant, ou étaler son `_ready`.
 - **2026-12-02 (Claude, portes des vagues)** : à valider par Juan David en jeu (taille et rouge de l'arche, lisibilité
   depuis la caméra, deux portes dès la vague 4). Suite possible : un son d'annonce de porte (`bs-team-son`, banque
   existante), de vraies ouvertures dans le décor de la Cour (galeries) pour que les portes soient des passages bâtis,

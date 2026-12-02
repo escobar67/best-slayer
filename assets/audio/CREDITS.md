@@ -85,3 +85,14 @@ bornée, fondu de sortie).
 | `sfx/breche_skill_layer_1.wav` | `whooshes-transitions/metal-tube-whoosh-deep` | couche de compétence de Brèche |
 | `sfx/severe_fireball_1.wav` | `booms-explosions/fire-ignition-whoomp` | boule de feu de Sévère |
 | `sfx/boss_projectile_impact_1.wav` | `impacts-hits/punch-impact-dry` | impact des projectiles de la Mère Crachat |
+
+## Portes des vagues (2026-12-02)
+
+Montés par `tools/audio/build_gate_sfx.py` à partir de **prises réelles uniquement** (aucune synthèse), lues depuis le
+miroir `github.com/mydevspace2/free-sfx-download` (`SOURCES.md` liste chaque original) : découpe, transposition vers le
+grave, filtrage, superposition, réverbération de cour de pierre. Licence : **CC0 1.0** (aucune mention requise).
+
+| Fichier | Événement | Usage | Prises utilisées |
+|---|---|---|---|
+| `sfx/gate_announce_1..2.wav` | `gate_announce` (P1, spatialisé) | une porte de vague se dresse pendant la pause : deux coups de tambour de guerre, pierre qui frotte, sol qui gronde | Bass Tom #1 (BigSoundBank #2338), Tombstone: Opening (#0580), Thunder #6 (#3179) |
+| `sfx/gate_open_1..2.wav` | `gate_open` (P2, spatialisé) | la vague commence, la porte s'ouvre : herse de métal qui grince et claque, coup sourd, air qui s'engouffre | Metal Barrier: Closure #2 (BigSoundBank #2359), Kenney Sci-fi Sounds `lowFrequency_explosion_001`, « Wind, hit, time morph » de qubodup (OpenGameArt) |

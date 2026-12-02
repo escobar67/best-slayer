@@ -13,7 +13,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Juan David ne gère pas les fusions : tout doit être sur `main` quand il teste. Aucun doublon avec les autres sessions.
 - Pas de ralenti propre à un seul joueur (multijoueur).
 - Mission « à la demande » lancée sans son message (id + intitulé) : lire `lecons.md` d'abord, puis `ps -o lstart -p 1`
-  = `run_at` d'UNE mission « running » de la base de la page ; recouper avec les PR brouillon ; sinon ne rien deviner.
+  = `run_at` d'UNE mission « running » de la base de la page ; recouper avec les PR brouillon (attendre quelques
+  minutes que les sessions lancées en même temps réservent) ; sinon ne rien deviner.
 
 ## Modèles 3D des héros (2026-11-17 au 2026-11-23) — détail dans `production/lecons-modeles-3d.md`
 - À lire EN ENTIER avant de toucher un modèle de héros : refus de Juan David point par point, causes, méthode approuvée
@@ -117,7 +118,6 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Effet lancé depuis `play`/`_ready` pendant le chargement : `add_child()` refusé, nœud orphelin → déclencher à la 1re image ; reproduire avec le vrai chemin (`MatchSettings.intro = true`). Golden `.linux.json` : la rejouer en début de session cloud. Texte 3D d'info joueur : taille fixe à l'écran, capture avant/après.
 - Test de simulation (cape) instable sous charge : pas fixe (`Skeleton3D`/`AnimationPlayer` en mode manuel + `advance(dt)`), phase cosmétique fixée, mesures identiques sous charge comme preuve.
 - Un panneau `BILLBOARD_ENABLED` ignore l'échelle du nœud sans `billboard_keep_scale = true` (étoiles de 1 m au lieu de 0,3) ; l'additif tourne au blanc pur en compatibilité et se confond avec les losanges blancs de posture. Un choc plaqué sur la face d'un bloc est caché par le héros et l'ennemi : le faire jaillir au-dessus de l'arête. Forward+ (lavapipe) est tué faute de mémoire au Radôme : captures en `opengl3`, et le dire.
-- Une mission lancée sans son message (id + intitulé) ne se devine pas : six missions lancées d'un coup, trois sessions à vide ; attendre la relance plutôt que risquer un doublon (c'était juste).
 - Typographie : le 1 de Cinzel se lit « I » : tout chiffre à lire va en Inter ; changer une police partagée oblige à revoir chaque écran. Chiffres de dégâts en capture : `--fixed-fps 30` et une cible par chiffre (ils fusionnent).
 - Curseur : relecture DA « NON » à la 1re passe (arc fin et croissant perdus sur une arène en courbes) ; signe en jeu = forme pleine ou anguleuse, asymétrique, contour sombre ≈ 90 %, trait ≥ 3 px ; glyphe 2D gardé droit.
 - Test d'or rouge : rejouer sur `main` propre (worktree) avant d'accuser son lot ; un nouveau bonus de dégâts le déplace : prouver la cause en coupant le réglage avant de régénérer. Jamais deux Godot à la fois.
@@ -127,23 +127,22 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   reprendre `data_version` juste avant de fusionner.
 - Dissolution des ennemis : DA « NON » deux fois (grain blanc saturé ; croûte grise et taches blanches en mêlée : un bruit doux élargit le liseré).
   Marche : fil fin, émission ≤ 1, teinte du corps, bande calcinée ; juger une mêlée de 8 ; « haut » = os du squelette.
-
-## Écran de crédits (mission à la demande, 2026-12-02)
-- Licences : une mention ne suffit pas. OFL = texte complet LIVRÉ dans l'export ; CC BY = lien de licence + « modifié » ;
+- Écran de crédits — licences : une mention ne suffit pas. OFL = texte complet LIVRÉ dans l'export ; CC BY = lien de licence + « modifié » ;
   l'année se lit dans le fichier de licence, pas dans une note du dépôt (Inter était « 2016 » au lieu de 2020).
 - Lint des chaînes de `src/ui/` : même `"%s — %s"` compte (lettre + accent) ; concaténer, codes d'erreur sans espace.
 
-## Parties mesurées par un bot (mission à la demande, 2026-12-02)
+## Missions à la demande du 2026-12-02 (bot de parties mesurées, signal de coop, FPS, son des portes)
 - Corriger le bot AVANT la série : trois relances perdues (recul permanent sous 35 % de PV alors qu'il n'y a pas de
   régénération = héros collé au mur 10 min ; héros à distance au contact ; fin de boss lue sur `tree_exiting`, que
   l'entrée en scène déclenche). Lire les journaux des deux premières parties avant d'en lancer douze.
 - Avec un bot, seuls les écarts entre héros (même bot) sont solides : ne régler ni les morts ni les PV des boss sur ses
   valeurs absolues. Ne pas mélanger dans un tableau deux versions de l'outil (champ absent ≠ 0).
-
-## Signal de coop (mission à la demande, 2026-12-02)
-- Mission sans message (4e fois) : base touchée avant de lire ces leçons → règle (Attentes, Pièges de `bs-avance`).
+- Signal de coop : mission sans message (4e fois) : base touchée avant de lire ces leçons → règle (Attentes, Pièges de `bs-avance`).
   Erreur de syntaxe = capture `-s` pendue : `timeout` + `SCRIPT ERROR`. Couleur seule ne dit pas QUI : étiquette « J3 ».
-
-## Jour et nuit selon la carte (mission à la demande, 2026-12-02)
-- Un jour « correct » à l'œil était terne (relecture DA : NON, « gris, smog ») : ciel plus clair que la scène = scène
+- Jour et nuit : un jour « correct » à l'œil était terne (relecture DA : NON, « gris, smog ») : ciel plus clair que la scène = scène
   écrasée. Ce qui a marché : soleil bas et fort, ombres lavande, pierre gris lavande, ciel cobalt, comparé côte à côte.
+- FPS : une vraie partie mesurée trouve ce qu'aucun test ne voit (aimant du Grand Recycleur : 4 491 erreurs) : lire le journal,
+  pas seulement le tableau. Aller vite à la vague N : `--fixed-fps 60` sans écran + suspension (pas `time_scale`).
+- Son des portes : son jugé sur sa forme d'onde = faux : 97 % sous 400 Hz, muet sur portable et sans direction. Mesurer 400-5 000 Hz
+  (≈ −20 dB/300 ms) et ENREGISTRER le bus Master dans la vraie arène (`AudioEffectRecord`, Dummy) : niveau, gauche/droite.
+  Un temps sauté (pause sautée à la reprise) joue deux sons d'un coup : vu par la relecture, pas par moi.
