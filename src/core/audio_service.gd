@@ -121,6 +121,21 @@ static func impact_layers(config: Dictionary, packet: RefCounted, target: Object
 	return (config.get("enemy_impacts", {}) as Dictionary).get(str(target.get("enemy_id")), []) as Array
 
 
+## Son de préparation d'un type d'ennemi (audio.json > enemy_telegraphs, GDD Sons & musique R6, CA-06 ; 2026-12-02) :
+## chaque type a le sien pour qu'on sache à l'oreille qui va frapper. Un type absent de la table, ou dont l'événement
+## n'est pas déclaré, garde le « telegraph » générique. Statique et pure pour être testée sans lecteur audio.
+##   AudioService.telegraph_event(cfg, "tank")   # → "telegraph_tank"
+static func telegraph_event(config: Dictionary, enemy_id: String) -> String:
+	var ev := str((config.get("enemy_telegraphs", {}) as Dictionary).get(enemy_id, ""))
+	return ev if ev != "" and (config.get("events", {}) as Dictionary).has(ev) else "telegraph"
+
+
+## Joue la préparation d'attaque d'un ennemi (son de priorité 1, jamais coupé).
+## Exemple : `Audio.play_telegraph(enemy_id, global_position)` au passage en phase WINDUP.
+func play_telegraph(enemy_id: String, at: Vector3) -> void:
+	play(telegraph_event(cfg, enemy_id), at)
+
+
 ## Joue un événement. `at` = position 3D (ignorée pour les sons d'interface ou si null).
 ## Un même son déclenché deux fois pour le même coup (appel direct + écouteur) n'est joué qu'une fois (`dedup_ms`).
 func play(event_id: String, at: Variant = null) -> void:

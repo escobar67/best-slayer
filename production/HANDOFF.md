@@ -20,12 +20,26 @@
   présentation `src/vfx/wall_slam_fx.gd` (éclats et poussière depuis l'arête de l'obstacle, étincelles, éclat plaqué sur la face,
   corps figé 60 ms, trois étoiles ivoire #F0E2BE qui tournent autour de la tête pendant l'étourdissement, visibles aussi chez
   l'invité car elles suivent la phase répliquée). Données : `enemies.json > ai > wall_slam`, `feedback.json > wall_slam` et
-  `shake_near > wall_slam`, `audio.json > wall_slam` (boss_slam_1.wav coupé court, aucun son inventé) ; données v90. GDD Combat,
+  `shake_near > wall_slam`, `audio.json > wall_slam` (boss_slam_1.wav coupé court, aucun son inventé) ; données v91 (v90 prise par #163 en parallèle). GDD Combat,
   cas limites, mis à jour. Tests : `tests/unit/enemies/wall_slam_rules_test.gd` (7), `tests/integration/enemies/wall_slam_test.gd`
   (8, physique réelle). Captures `production/qa/evidence/projection-mur-fantassin-*-v8-2026-12-02.jpg`
   (`tools/qa/capture_projection_mur.gd`, Radôme, rendu de compatibilité : Forward+ tué faute de mémoire dans le cloud).
   Relecture DA indépendante : « sonné » lisible après 3 passes ; reste NON sur le lien avec le bloc (le choc se voit peu depuis
   la caméra quand le héros cache la face du bloc, poussière invisible en compatibilité). À valider par Juan David sur PC.
+- 2026-12-02 (Claude, mission à la demande, PR #163, branche `claude/2026-12-02-alerte-sonore-ennemis`, commits poussés) :
+  **chaque ennemi annonce son attaque avec son propre son** (GDD Sons & musique R6, CA-06). Faucheur : lame tirée du
+  fourreau + tintement d'acier ; Tireur : gorge qui se remplit + aspiration ; Tank : acier qui grince + verrou qui
+  claque. 2 variantes chacun, montées de prises réelles CC0 BigSoundBank par `tools/audio/build_telegraph_sfx.py`
+  (aucune synthèse). Câblage : `audio.json > enemy_telegraphs` + `Audio.play_telegraph(enemy_id, …)` dans `enemy.gd`,
+  `enemy_ranged.gd`, `tank.gd` ; repli sur `telegraph` pour un type absent. Le Pétard garde `fuse_beep`, les boss
+  gardent `telegraph` (porte la baisse de musique) sous leurs `bos_<id>_windup_*`. Temps forts calés avant la plus
+  courte préparation possible de chaque type ; niveaux égalisés sur 300 ms (relecture audio indépendante : 1re passe
+  NON, corrigée). Vérifié : suite GdUnit4 complète, outil `tools/qa/ecoute_telegraphes.gd` (vraie arène, vraie IA :
+  chaque type lance bien son fichier, variantes alternées ; preuves `production/qa/evidence/ecoute-telegraphes-*`).
+  **Non vérifié : l'écoute** (aucune sortie audio dans le cloud) — à juger à l'oreille par Juan David, volumes dans
+  `audio.json` (`telegraph_faucheur` −3,5 dB, `telegraph_tireur` +0,5, `telegraph_tank` −0,5). Limite connue,
+  antérieure : en coop, les invités n'entendent aucune préparation d'ennemi (l'IA tourne chez l'hôte, rien n'est
+  répliqué pour l'audio).
 - 2026-12-02 (Claude, mission « Passer l'interface en Cinzel et Inter » de la page de suivi) : **typographie unique
   Cinzel + Inter** dans les deux styles d'interface. `src/core/ui_fonts.gd` : `title()` / `tech()` = Cinzel,
   `number()` = Inter gras à chiffres tabulaires (chiffres de dégâts, objets ramassés) ; style classique : titres à 75 %
