@@ -195,6 +195,14 @@ func _on_exiting(key: int) -> void:
 		ids.release(int(e["id"]))
 
 
+## Nœud suivi dont l'identifiant d'entité annoncé est `id` (signal de coop d'un invité), ou null.
+func node_of(id: int) -> Node:
+	for e: Dictionary in _entries.values():
+		if int(e["id"]) == id and bool(e["announced"]) and is_instance_valid(e["node"]):
+			return e["node"] as Node
+	return null
+
+
 ## Référence réseau d'un nœud : identifiant d'entité, −emplacement d'un héros, 0 sinon.
 func ref_of(n: Variant) -> int:
 	if n == null or not is_instance_valid(n) or not (n is Node):

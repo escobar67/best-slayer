@@ -11,6 +11,49 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude) : **couverture du héros par ses propres effets mesurée** (feuille de route M1, seuil 50 %).
+  Outil `tools/qa/mesure_couverture_heros.gd` (héros peint en magenta, rendus avec et sans effets, 10 captures à
+  30 ennemis ; mesurer en Vulkan/Forward+). Résultats dans `production/qa/lisibilite/README.md`. Correctif : un chiffre
+  de dégâts qui recouvre le héros local devient transparent à 80 % (`feedback_service.gd > _fade_numbers_over_hero`,
+  `NumberLayout.over_hero_transparency`, `feedback.json > hero_readability > numbers`) : Sévère 63 % → 24 %.
+  **Reste dépassé : dash du Fantassin, 77 %** (images rémanentes, `dash_trail.gd`, effets du Fantassin à régler avec
+  Juan David). `data_version` à jour. PR #176.
+- 2026-12-02 (Claude, mission à la demande « Suivi Best Slayer » `idee-2026-12-02-signal-coop`, PR #178, branche
+  `claude/2026-12-02-signal-coop`) : **signal de coop** (GDD Multijoueur PVE L8). Action `team_signal` (clic molette,
+  G en plus, croix bas ; `settings_model.gd`, remappable) : le centre de l'écran désigne un ennemi (pointe au-dessus de
+  la tête + cadre en coins autour du corps), sinon un objet (autel, marchand, portail, stèle, butin : losange évidé),
+  sinon le sol (fanion sur sa hampe). Couleur du joueur, étiquette « J2 · 15 m », halo sombre, rien au sol ; hors écran,
+  pastille au bord, un cran plus près du centre que les portes de vague. Un signal par joueur, 5 s, effacé à la mort de
+  l'ennemi ; un toutes les 0,6 s. Fichiers : `src/ui/hud_signals.gd` (visée, dessin, groupe `team_signals`),
+  `src/gameplay/match/team_signal_rules.gd` (choix de la cible, cadence, filtre), `NetSession.send_signal` /
+  `_guest_signal` / `_rpc_signal` / `ref_of_node` / `node_of_ref` (l'invité demande par `_rpc_request` « signal »,
+  l'hôte filtre et renvoie aux autres), `HostReplicator.node_of`, méta `net_ref` sur les répliques, son `team_signal`
+  (réutilise `hero_lock_1.wav`), `hud.json > team_signal`. Vérifié : suite GdUnit4 complète verte (2 318 cas), 14
+  nouveaux tests (règles + hôte/invité en mémoire) ; captures Cour (nuit) et Radôme (jour) dans
+  `production/qa/evidence/signal-coop-2026-12-02/` (outil `tools/qa/capture_signal_coop.gd`) ; relecture DA
+  indépendante « oui avec réserves » puis corrections (étiquette J1-J4, contour, hampe du fanion, pastilles décalées).
+  Non vérifié : vraie partie en ligne à deux PC, son à écouter, rendu Forward+. Reste noté par la relecture : style
+  encore « plat » à côté du HUD gothique (pas d'ornement), pointe blanche un peu proche du chevron de [Clic D].
+- 2026-12-02 (Claude, mission à la demande « Jour et nuit selon la carte choisie avant la partie », page de suivi,
+  PR #173, branche `claude/2026-12-02-jour-nuit`) : **la Cour des Astres existe aussi en plein jour** (chantier 4 de la
+  priorité lisibilité du 2026-11-23 ; Juan David : « le jour et la nuit […] ça va dépendre de la map qu'on choisit avant
+  chaque game »). Écran « Nouvelle partie » : Cour des Astres · nuit / Cour des Astres · jour / Radôme 12 · jour.
+  Champ `time` par carte (`arena_maps.json`, données v98, `MapCatalog.time_of_day`) ; scène `src/levels/arena/
+  arena_jour.tscn` (hérite de l'arène, `map_id` « cour_jour ») ; `arena_look.gd > _dress_day` : ciel de cumulus du
+  Radôme recoloré (cobalt, nuages dorés à ombres lavande), soleil chaud bas qui projette de longues ombres, ambiante
+  lavande, sol sec et pierre gris lavande (`arena_layout.json > lighting_jour`, `lighting_peint_jour`, référence
+  `design/art/concepts/ambiance_jour_v1.png`). Le contre-jour ne s'affiche plus dans le ciel (`sky_mode`). Écran de
+  chargement : « Cour des Astres · jour ». Coop en ligne : Cour de nuit tant que la carte n'est pas transmise aux
+  invités (même limite que le Radôme, mission « Coop sur le Radôme »). Décisions prises seul : une carte « Cour ·
+  jour » plutôt qu'un choix d'heure séparé (la consigne lie l'heure à la carte) ; ciel de jour réutilisé du Radôme
+  plutôt qu'un 3e shader. Relecture DA indépendante : NON à la 1re passe (« terne, gris, smog », ciel délavé), ses
+  valeurs chiffrées appliquées en 2e passe. Tests `tests/integration/levels/cour_jour_test.gd`, `map_catalog_test.gd`.
+  Captures Forward+ (lavapipe) `production/qa/evidence/jour-nuit-2026-12-02/` (planche, menu, chargement) ; outils
+  `capture_graphismes.gd -- … <carte> <date>` et `capture_choix_carte.gd -- <carte>`. Reste : avis de Juan David en
+  jeu ; chiffres de dégâts blancs un peu justes devant les nuages clairs (contour à épaissir si ça gêne, ticket UI).
+  Au passage : `coop_bots_test` échouait au hasard en suite complète (erreur moteur « p.d == 0 » de
+  `unproject_position` pour un ennemi pile dans le plan de la caméra) ; `hud_danger.gd` ignore ce cas pour l'image,
+  test `tests/unit/ui/hud_danger_camera_plane_test.gd` vu échouer avant le correctif.
 - 2026-12-02 (Claude, mission à la demande « Suivi Best Slayer », PR #165, branche `claude/2026-12-02-portes-vagues`) :
   **les vagues arrivent par des portes annoncées** (GDD Vagues & apparitions R9b, F6b ; idée retenue par Juan David le
   2026-12-02). Une porte par vague (deux dès la vague 4 et toujours à plusieurs), tirée dans le flux `spawns` parmi les

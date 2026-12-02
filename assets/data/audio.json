@@ -397,6 +397,14 @@
 				"shield_block_2.wav"
 			]
 		},
+		"team_signal": {
+			"_doc": "Signal de coop (hud_signals.gd) : tintement court de verrouillage, réutilisé (aucun nouveau fichier).",
+			"volume_db": -12.0,
+			"bus": "Interface",
+			"priority": 3,
+			"ui": true,
+			"files": ["hero_lock_1.wav"]
+		},
 		"esquive_lue": {
 			"_doc": "Esquive au dernier moment (hero_controller.json > read_dodge) : tintement de la lame rattrapée, réutilisé (aucun nouveau fichier).",
 			"volume_db": -2.0,
