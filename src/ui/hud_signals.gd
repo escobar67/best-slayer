@@ -120,7 +120,7 @@ func _process(delta: float) -> void:
 		var behind := cam.is_position_behind(anchor)
 		var sp := cam.unproject_position(anchor)
 		var off := HudModel.is_offscreen(sp, size, behind)
-		var d := {"kind": s["kind"], "screen": sp, "off": off, "color": s["color"],
+		var d := {"kind": s["kind"], "slot": slot, "screen": sp, "off": off, "color": s["color"],
 			"alpha": clampf((life - age) / maxf(fade, 0.01), 0.0, 1.0),
 			"pop": 1.0 + float(cfg.get("pop", 0.6)) * maxf(0.0, 1.0 - age / float(cfg.get("pop_s", 0.25))),
 			"dist": cam.global_position.distance_to(anchor)}
@@ -134,7 +134,9 @@ func _process(delta: float) -> void:
 				d["feet"] = cam.unproject_position(feet)
 		if off:
 			var e := HudGates.radar_arrow(cam.global_transform, anchor, size)
-			d["screen"] = e["pos"]
+			# Un cran plus près du centre que les portes de vague (même ellipse) : les pastilles ne se chevauchent pas
+			var inset := float(cfg.get("edge_inset_px", 60.0)) * size.y / 720.0
+			d["screen"] = (e["pos"] as Vector2) + ((size * 0.5) - (e["pos"] as Vector2)).normalized() * inset
 			d["angle"] = e["angle"]
 		_draws.append(d)
 	queue_redraw()
@@ -190,11 +192,14 @@ func _draw() -> void:
 			draw_line(g, p, Color(col, a), 3.0 * u, true)
 		draw_circle(p, r * 1.55, Color(0.0, 0.0, 0.0, 0.42 * a))   # halo sombre : lu sur le ciel clair comme sur la nuit
 		_glyph(str(d["kind"]), p, r, col, a, u)
-		if font != null and float(d["dist"]) >= float(cfg.get("show_distance_from_m", 8.0)):
-			var txt := tr("hud.signal.distance") % int(round(float(d["dist"])))
-			var fs := int(round(float(cfg.get("distance_font_px", 15.0)) * u))
+		if font != null:
+			# Qui l'a posé (J1 à J4) et à quelle distance : la couleur seule ne suffit pas (J1 et J3 proches de nuit)
+			var txt := tr("hud.signal.who") % int(d["slot"])
+			if float(d["dist"]) >= float(cfg.get("show_distance_from_m", 8.0)):
+				txt = tr("hud.signal.label") % [int(d["slot"]), int(round(float(d["dist"])))]
+			var fs := int(round(float(cfg.get("distance_font_px", 17.0)) * u))
 			var at := p + Vector2(r * 1.7, fs * 0.35)   # à droite du pictogramme : jamais sur la cible
-			draw_string_outline(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(4 * u), dark)
+			draw_string_outline(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(round(6.0 * u)), dark)
 			draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col, a))
 
 
@@ -227,8 +232,14 @@ func _glyph(kind: String, p: Vector2, r: float, col: Color, a: float, u: float) 
 		_:
 			pts = PackedVector2Array([p + Vector2(-r * 0.55, -r * 1.1), p + Vector2(r * 1.05, -r * 0.55),
 				p + Vector2(-r * 0.55, r * 0.05)])
+	if kind == "rally":
+		# hampe du fanion, aussi dans la pastille du bord (sinon il se lit comme un bouton « lecture »)
+		var top := p + Vector2(-r * 0.55, -r * 1.1)
+		var foot := p + Vector2(-r * 0.55, r * 1.25)
+		draw_line(top, foot, dark, maxf(5.0 * u, 3.0), true)
+		draw_line(top, foot, fill, maxf(2.0 * u, 1.5), true)
+	draw_polyline(pts + PackedVector2Array([pts[0]]), dark, maxf(5.0 * u, 3.0), true)   # contour sombre ≈ 2,5 px
 	draw_colored_polygon(pts, fill)
-	draw_polyline(pts + PackedVector2Array([pts[0]]), dark, maxf(3.0 * u, 2.0), true)
 	if kind == "object":
 		var inner := PackedVector2Array()
 		for q in pts:

@@ -11,6 +11,22 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission à la demande « Suivi Best Slayer » `idee-2026-12-02-signal-coop`, PR #178, branche
+  `claude/2026-12-02-signal-coop`) : **signal de coop** (GDD Multijoueur PVE L8). Action `team_signal` (clic molette,
+  G en plus, croix bas ; `settings_model.gd`, remappable) : le centre de l'écran désigne un ennemi (pointe au-dessus de
+  la tête + cadre en coins autour du corps), sinon un objet (autel, marchand, portail, stèle, butin : losange évidé),
+  sinon le sol (fanion sur sa hampe). Couleur du joueur, étiquette « J2 · 15 m », halo sombre, rien au sol ; hors écran,
+  pastille au bord, un cran plus près du centre que les portes de vague. Un signal par joueur, 5 s, effacé à la mort de
+  l'ennemi ; un toutes les 0,6 s. Fichiers : `src/ui/hud_signals.gd` (visée, dessin, groupe `team_signals`),
+  `src/gameplay/match/team_signal_rules.gd` (choix de la cible, cadence, filtre), `NetSession.send_signal` /
+  `_guest_signal` / `_rpc_signal` / `ref_of_node` / `node_of_ref` (l'invité demande par `_rpc_request` « signal »,
+  l'hôte filtre et renvoie aux autres), `HostReplicator.node_of`, méta `net_ref` sur les répliques, son `team_signal`
+  (réutilise `hero_lock_1.wav`), `hud.json > team_signal`. Vérifié : suite GdUnit4 complète verte (2 318 cas), 14
+  nouveaux tests (règles + hôte/invité en mémoire) ; captures Cour (nuit) et Radôme (jour) dans
+  `production/qa/evidence/signal-coop-2026-12-02/` (outil `tools/qa/capture_signal_coop.gd`) ; relecture DA
+  indépendante « oui avec réserves » puis corrections (étiquette J1-J4, contour, hampe du fanion, pastilles décalées).
+  Non vérifié : vraie partie en ligne à deux PC, son à écouter, rendu Forward+. Reste noté par la relecture : style
+  encore « plat » à côté du HUD gothique (pas d'ornement), pointe blanche un peu proche du chevron de [Clic D].
 - 2026-12-02 (Claude, mission à la demande « Suivi Best Slayer », PR #165, branche `claude/2026-12-02-portes-vagues`) :
   **les vagues arrivent par des portes annoncées** (GDD Vagues & apparitions R9b, F6b ; idée retenue par Juan David le
   2026-12-02). Une porte par vague (deux dès la vague 4 et toujours à plusieurs), tirée dans le flux `spawns` parmi les
@@ -1803,8 +1819,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-02 (Claude, mission à la demande « Suivi Best Slayer », branche `claude/2026-12-02-signal-coop`) :
-  **signal de coop** — marquer un ennemi, un objet ou un point de ralliement en un clic, vu par tous les joueurs. En cours.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >

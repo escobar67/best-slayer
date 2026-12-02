@@ -138,3 +138,11 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   valeurs absolues. Ne pas mélanger dans un tableau deux versions de l'outil (champ absent ≠ 0).
 - Mission lancée sans son message : l'heure de démarrage du conteneur (`ps -o lstart -p 1`) tombait à la seconde du
   `run_at` d'une seule mission de la base de la page ; recoupé avec les PR brouillon des autres sessions avant de réserver.
+
+## Signal de coop (mission à la demande, 2026-12-02)
+- Mission lancée sans son message : `ps -o lstart -p 1` = 18:12:59 = `run_at` de la mission « signal » ; j'avais d'abord
+  réservé la mauvaise (FPS) dans la base avant de lire `lecons.md` : lire les leçons AVANT de toucher la base, et
+  remettre aussitôt la mission d'autrui dans son état.
+- Une erreur de syntaxe GDScript fait pendre une capture `-s` sans fin : toujours `timeout` + chercher `SCRIPT ERROR`.
+- Relecture DA du signal : la couleur seule ne dit pas QUI (J1 blanc cassé ≈ J3 gris-bleu de nuit) → étiquette « J3 ».
+
