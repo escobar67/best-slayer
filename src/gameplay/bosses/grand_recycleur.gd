@@ -344,10 +344,12 @@ func _tick_pulled(delta: float) -> void:
 		return
 	var cfg := _attack_data("magnet")
 	for item: Dictionary in _pulled.duplicate():
-		var cube := item["node"] as Node3D
-		if not is_instance_valid(cube):
+		# Cube détruit en route (scie, coups du héros) : le tester AVANT le transtypage, qui échoue sur un objet libéré
+		# et coupait la boucle à chaque tick (mesure « partie chargée », 2026-12-02).
+		if not is_instance_valid(item["node"]):
 			_pulled.erase(item)
 			continue
+		var cube := item["node"] as Node3D
 		var to := global_position - cube.global_position
 		to.y = 0.0
 		if to.length() <= float(cfg.get("arrive", 3.5)):
