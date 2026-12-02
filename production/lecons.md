@@ -131,19 +131,12 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 ## Augments (2026-11-30)
 - « Je ne clique jamais dessus, je ne vois pas l'intérêt » pour le Sablier fêlé : tester la valeur d'un légendaire en mêlée et face à un boss sans renfort. Les cartes générales nomment la compétence, les cartes de kit nomment la vraie attaque. Vérifier la jauge, les plafonds et les effets réels des nouveaux ultimes avant d'évaluer leur puissance.
 
-## Effets, texte d'objet, cape, projection contre le mur (2026-12-02)
+## Sessions du 2026-12-02 (effets, texte d'objet, cape, projection, typographie, curseur, esquive lue)
 - Effet lancé depuis `play`/`_ready` pendant le chargement : `add_child()` refusé, nœud orphelin → déclencher à la 1re image ; reproduire avec le vrai chemin (`MatchSettings.intro = true`). Golden `.linux.json` : la rejouer en début de session cloud. Texte 3D d'info joueur : taille fixe à l'écran, capture avant/après.
 - Test de simulation (cape) instable sous charge : pas fixe (`Skeleton3D`/`AnimationPlayer` en mode manuel + `advance(dt)`), phase cosmétique fixée, mesures identiques sous charge comme preuve.
 - Un panneau `BILLBOARD_ENABLED` ignore l'échelle du nœud sans `billboard_keep_scale = true` (étoiles de 1 m au lieu de 0,3) ; l'additif tourne au blanc pur en compatibilité et se confond avec les losanges blancs de posture. Un choc plaqué sur la face d'un bloc est caché par le héros et l'ennemi : le faire jaillir au-dessus de l'arête. Forward+ (lavapipe) est tué faute de mémoire au Radôme : captures en `opengl3`, et le dire.
 - Une mission lancée sans son message (id + intitulé) ne se devine pas : six missions lancées d'un coup, trois sessions à vide ; attendre la relance plutôt que risquer un doublon (c'était juste).
-
-## Typographie Cinzel + Inter (2026-12-02)
-- Le 1 de Cinzel se lit « I » (« NIVEAU I », touche « [I] » face à l'aide « touches 1 / 2 / 3 ») : tout chiffre à lire
-  va en Inter. Changer une police partagée oblige à revoir chaque écran qui l'utilisait, pas seulement le thème.
-- Capture de chiffres de dégâts : `--fixed-fps 30` et une cible par chiffre (deux chiffres sur la même cible fusionnent).
-
-## Curseur de visée (mission à la demande, 2026-12-02)
-- Relecture DA « NON » à la 1re passe : arc fin et croissant en « sourire » perdus sur une arène toute en courbes ;
-  le chevron ressortait. Signe en jeu : forme pleine ou anguleuse, asymétrique, contour sombre ≈ 90 %, trait ≥ 3 px.
-- Glyphe 2D tourné selon la perspective = couché : le garder droit. Sans écran, tester un fondu en temps réel.
-- Test d'or rouge : rejouer sur `main` propre (worktree) avant d'accuser son lot ; erreur refaite : deux Godot à la fois.
+- Typographie : le 1 de Cinzel se lit « I » : tout chiffre à lire va en Inter ; changer une police partagée oblige à revoir chaque écran. Chiffres de dégâts en capture : `--fixed-fps 30` et une cible par chiffre (ils fusionnent).
+- Curseur : relecture DA « NON » à la 1re passe (arc fin et croissant perdus sur une arène en courbes) ; signe en jeu = forme pleine ou anguleuse, asymétrique, contour sombre ≈ 90 %, trait ≥ 3 px ; glyphe 2D gardé droit.
+- Test d'or rouge : rejouer sur `main` propre (worktree) avant d'accuser son lot ; un nouveau bonus de dégâts le déplace : prouver la cause en coupant le réglage avant de régénérer. Jamais deux Godot à la fois.
+- Esquive lue : 2e fois qu'un effet lancé vers l'avant est caché (par la cible, vue de dos) → règle dans `bs-team-vfx`. Le même jour, `main` a avancé 5 fois pendant mes suites de 15 min : fusionner `main` et relancer à chaque fois, `data_version` suivant la plus haute.

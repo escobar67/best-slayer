@@ -397,6 +397,13 @@
 				"shield_block_2.wav"
 			]
 		},
+		"esquive_lue": {
+			"_doc": "Esquive au dernier moment (hero_controller.json > read_dodge) : tintement de la lame rattrapée, réutilisé (aucun nouveau fichier).",
+			"volume_db": -2.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": ["blade_catch_1.wav", "blade_catch_2.wav"]
+		},
 		"reflect": {
 			"volume_db": -1.5,
 			"bus": "Effets",
