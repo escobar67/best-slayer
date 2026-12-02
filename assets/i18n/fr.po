@@ -1370,7 +1370,7 @@ msgid "options.cinematic_camera.off"
 msgstr "Désactivés"
 
 msgid "options.aim_cursor"
-msgstr "Curseur de visée"
+msgstr "Viseur"
 
 msgid "options.ui_style"
 msgstr "Style d'interface"

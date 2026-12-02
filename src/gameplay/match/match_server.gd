@@ -977,6 +977,11 @@ static func sanitize_frame(frame: RefCounted, at_tick: int) -> RefCounted:
 	# Lacet fini et ramené dans [−π, π] (un lacet énorme d'un client garderait une direction imprécise)
 	yaw = wrapf(yaw, -PI, PI) if is_finite(yaw) else 0.0
 	var out := InputFrame.make(at_tick, mv, yaw, int(frame.get("buttons")) & mask, int(frame.get("held")) & mask)
+	# Visée (viseur fixe) : lacet ramené dans [−π, π], tangage borné à ±85° (un tangage absurde ne vise rien)
+	var aim_yaw := float(frame.get("aim_yaw"))
+	var aim_pitch := float(frame.get("aim_pitch"))
+	out.call("with_aim", wrapf(aim_yaw, -PI, PI) if is_finite(aim_yaw) else yaw,
+		clampf(aim_pitch, -deg_to_rad(85.0), deg_to_rad(85.0)) if is_finite(aim_pitch) else 0.0)
 	out.set("origin", int(frame.get("tick")))   # tick de l'invité, renvoyé dans l'accusé de prédiction (E19)
 	return out
 

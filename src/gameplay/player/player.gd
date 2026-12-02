@@ -19,6 +19,7 @@ const StatFormulas := preload("res://src/gameplay/stats/stat_formulas.gd")
 const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
+const AimRules := preload("res://src/gameplay/player/aim_rules.gd")
 const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const RosterKit := preload("res://src/gameplay/player/roster_kit.gd")
@@ -176,6 +177,11 @@ var _dash_cooldown_left: float:
 		_dash_cd_ticks = _cooldown_ticks(value)
 var _dash_direction := Vector3.FORWARD
 var _attack_dir := Vector3.FORWARD
+## Visée au viseur fixe (2026-12-02) : lacet et tangage de la dernière trame (`InputFrame.aim_yaw`, `aim_pitch`), et
+## direction 3D du coup en cours (`_attack_dir` reste à plat : corps, ruées, effets au sol).
+var aim_yaw := 0.0
+var aim_pitch := 0.0
+var _aim_dir := Vector3.FORWARD
 var _attack_buffered := false
 var _dash_strike_connected := false
 var _manual_recall := false
@@ -539,6 +545,29 @@ var _shoulder_margin := 0.3
 var _shoulder_k := 6.0
 
 
+## Héros local : pose sur la trame la visée du viseur fixe (centre de l'écran). Le rayon de la caméra touche le décor
+## ou un ennemi (sinon il s'arrête à `max_range_m`) ; le héros vise ce point depuis sa poitrine (`AimRules.aim_from`).
+func _aimed(frame: RefCounted) -> RefCounted:
+	if camera == null or not camera.is_inside_tree():
+		return frame
+	var cfg := _aim_cfg()
+	var from := camera.global_position
+	var dir := -camera.global_basis.z
+	var reach := float(cfg.get("max_range_m", 80.0))
+	var point := from + dir * reach
+	var ray := PhysicsRayQueryParameters3D.create(from, point, 1 | HitQuery.LAYER_ENEMY, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if not hit.is_empty():
+		point = hit["position"]
+	var aim := AimRules.aim_from(global_position + Vector3.UP * float(cfg.get("origin_height", 1.2)), point, dir,
+		float(cfg.get("min_point_m", 2.0)))
+	return frame.call("with_aim", aim.x, aim.y)
+
+
+func _aim_cfg() -> Dictionary:
+	return GameData.get_domain("hero_controller").get("aim", {})
+
+
 ## Caméra : distance et hauteur depuis hero_controller.json > camera, champ de vision depuis Options > Vidéo.
 func _apply_camera_settings() -> void:
 	var cam_cfg: Dictionary = GameData.get_domain("hero_controller").get("camera", {})
@@ -608,9 +637,10 @@ func _next_frame() -> RefCounted:
 	if predicted and frame_source.is_valid():
 		return frame_source.call()   # bot du harnais réseau : ses trames sont simulées ici ET envoyées à l'hôte
 	if _local_input != null:
-		return _local_input.build_frame(_sim_tick, pivot.rotation.y)
+		return _aimed(_local_input.build_frame(_sim_tick, pivot.rotation.y))
 	if last_frame != null:
-		return InputFrame.make(_sim_tick, last_frame.move, last_frame.yaw, 0, last_frame.held)
+		return InputFrame.make(_sim_tick, last_frame.move, last_frame.yaw, 0, last_frame.held).call("with_aim",
+			last_frame.aim_yaw, last_frame.aim_pitch)
 	return InputFrame.make(_sim_tick, Vector2.ZERO, pivot.rotation.y, 0)
 
 
@@ -644,7 +674,7 @@ func _step(delta: float) -> void:
 	if replica and not predicted:
 		# Invité réseau : la trame locale part vers l'hôte, rien n'est simulé ici (la position vient de l'hôte)
 		if _local_input != null:
-			replica_frame.emit(_local_input.build_frame(_sim_tick, pivot.rotation.y))
+			replica_frame.emit(_aimed(_local_input.build_frame(_sim_tick, pivot.rotation.y)))
 		# Sol détecté par un petit pas vers le bas (la position vient de l'hôte) : l'animateur ne joue pas « saut » sans fin
 		var shown := velocity
 		velocity = Vector3(0.0, -1.0, 0.0)
@@ -659,7 +689,7 @@ func _step(delta: float) -> void:
 		if not bool(prediction.call("is_aligned")):
 			# Départ : tant que le premier accusé n'a pas posé le héros au point de l'hôte, il attend sans geste (un coup
 			# lancé ici pendant que le héros de l'hôte tombe encore de son point d'apparition deviendrait une plongée là-bas)
-			frame = InputFrame.make(frame.tick, Vector2.ZERO, frame.yaw, 0)
+			frame = InputFrame.make(frame.tick, Vector2.ZERO, frame.yaw, 0).call("with_aim", frame.aim_yaw, frame.aim_pitch)
 		frame = InputChannel.as_received(frame)   # mêmes valeurs que celles que l'hôte appliquera
 	last_frame = frame
 	if not is_local or (predicted and frame_source.is_valid()):
@@ -667,6 +697,9 @@ func _step(delta: float) -> void:
 		# ruées et les plongées (lues sur le pivot), comme la caméra du joueur chez lui. Sans cela, l'hôte frappait dans la
 		# direction du pivot immobile et le héros prédit de l'invité divergeait à chaque coup (E19).
 		pivot.rotation.y = frame.yaw
+	# Visée du viseur fixe ; trame sans visée (bot, rejeu) : à l'horizontale dans l'axe du pivot, comme avant
+	aim_yaw = frame.aim_yaw if bool(frame.call("has_aim")) else pivot.rotation.y
+	aim_pitch = frame.aim_pitch if bool(frame.call("has_aim")) else 0.0
 	if predicted:
 		frame.tick = _sim_tick
 		replica_frame.emit(frame)   # la trame simulée ici est celle qui part vers l'hôte
@@ -1261,9 +1294,10 @@ func _start_attack() -> void:
 	_pause_ready = false
 	var finisher := _is_finisher()
 	_attack_runner.start(AttackRunner.scaled_phases(_finisher_phases if finisher else _attack_phases, stat("attack_speed_mult")))
-	# On frappe là où regarde la caméra
-	_attack_dir = Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
-	body.rotation.y = pivot.rotation.y
+	# On frappe vers le viseur (centre de l'écran), en hauteur aussi (décision de Juan David du 2026-12-02)
+	_attack_dir = Vector3.FORWARD.rotated(Vector3.UP, aim_yaw)
+	_aim_dir = AimRules.vector(aim_yaw, aim_pitch)
+	body.rotation.y = aim_yaw
 	if hero_id == "severe":
 		_roster_kit.crescents.reserve(float(_attack_runner.phases[0]) / float(Engine.physics_ticks_per_second))
 	elif hero_id != "breche":
@@ -1296,7 +1330,7 @@ func _process_attack(_delta: float) -> void:
 				_fire_rempart_combo()
 		elif hero_id == "severe":
 			if _attack_runner.active_index == 1:
-				var thrown: bool = _roster_kit.crescents.cast(_combo_step, _attack_dir)
+				var thrown: bool = _roster_kit.crescents.cast(_combo_step, _aim_dir)
 				# Attaques AAA (2026-11-24) : souffle du lancer et flamme au poing (le finisher a son propre son)
 				if thrown and _combo_step < 2 and _attack_sfx("swing") != "":
 					Audio.play(_attack_sfx("swing"), global_position)
@@ -1323,7 +1357,7 @@ func _process_attack(_delta: float) -> void:
 
 func _fire_rempart_combo() -> void:
 	var hit := _current_hit()
-	_roster_kit.rempart_combo(_attack_dir, _combo_step, attack_range, hero["attack"], {
+	_roster_kit.rempart_combo(_aim_dir, _combo_step, attack_range, hero["attack"], {
 		"damage": hit[0], "knockback": hit[1], "tag": hit[2], "combo_link": _combo_link,
 	})
 	if _is_finisher():
@@ -1415,7 +1449,9 @@ func _deal_attack_hits(k: int, n: int) -> void:
 		var sec: Vector2 = AttackRunner.sector(k, n, hero_angle, _combo_step == 1)
 		var sec_dir := _attack_dir.rotated(Vector3.UP, -deg_to_rad((sec.x + sec.y) * 0.5))
 		var sec_half := absf(sec.y - sec.x) * 0.5 + 2.0
-		targets = HitQuery.wedge(world, global_position, sec_dir, hero_range, sec_half, HitQuery.LAYER_ENEMY, [self])
+		# Secteur incliné vers le viseur autour de la poitrine : viser le ciel ne touche plus les ennemis au sol éloignés
+		targets = HitQuery.wedge(world, global_position, sec_dir, hero_range, sec_half, HitQuery.LAYER_ENEMY, [self],
+			2.6, -0.4, aim_pitch, float(_aim_cfg().get("origin_height", 1.2)))
 		if k == 1:
 			targets.append_array(HitQuery.disc(world, global_position, 0.4, HitQuery.LAYER_ENEMY, [self]))
 	if _variant == "pause" and hero_id == "demain_9" and k == 1:
