@@ -1,21 +1,32 @@
 {
 	"schema_version": 1,
-	"_doc": "Cartes proposées au lancement d'une partie (écran de lancement du menu principal, 2026-11-25). Chaque carte : scène de partie, textes (clés de traduction), moment de la journée affiché, et réglages de l'arène qui remplacent ceux de arena_waves.json pour cette carte (arena_overrides). arena_radius > 0 : arène ronde (apparitions et réapparitions dans ce disque, à 1,5 m du muret) ; boss_arena_edge : bord pour les boss qui raisonnent en carré (carré inscrit dans le disque) ; escape_margin : au-delà de arena_radius + escape_margin, un ennemi est derrière le muret (28,5 + 2,2 = 30,7 m, dans l'épaisseur du muret de 30 à 30,8 m) et il est ramené sur la piste. online : proposée en coop en ligne (sinon la coop en ligne joue la carte par défaut). Logique : src/core/map_catalog.gd.",
+	"_doc": "Cartes proposées au lancement d'une partie (écran de lancement du menu principal, 2026-11-25). Chaque carte : scène de partie, textes (clés de traduction), moment de la journée affiché, et réglages de l'arène qui remplacent ceux de arena_waves.json pour cette carte (arena_overrides). arena_radius > 0 : arène ronde (apparitions et réapparitions dans ce disque, à 1,5 m du muret) ; boss_arena_edge : bord pour les boss qui raisonnent en carré (carré inscrit dans le disque) ; escape_margin : au-delà de arena_radius + escape_margin, un ennemi est derrière le muret (28,5 + 2,2 = 30,7 m, dans l'épaisseur du muret de 30 à 30,8 m) et il est ramené sur la piste. online : proposée en coop en ligne (sinon la coop en ligne joue la carte par défaut). time : moment de la journée de la carte, « day » ou « night » (demande de Juan David du 2026-11-23 : « le jour et la nuit dépendent de la map qu'on choisit avant chaque game ») ; il choisit l'éclairage de la Cour (arena_layout.json > lighting_jour et lighting_peint_jour le jour, src/levels/arena/arena_look.gd). cour_jour : la même Cour en plein jour (référence design/art/concepts/ambiance_jour_v1.png), scène arena_jour.tscn ; hors coop en ligne tant que la carte n'est pas transmise aux invités. Logique : src/core/map_catalog.gd.",
 	"default": "cour",
-	"order": ["cour", "radome"],
+	"order": ["cour", "cour_jour", "radome"],
 	"maps": {
 		"cour": {
 			"label_key": "map.cour",
 			"sub_key": "map.cour.sub",
 			"time_key": "map.time.night",
+			"time": "night",
 			"scene": "res://src/levels/arena/arena.tscn",
 			"online": true,
+			"arena_overrides": {}
+		},
+		"cour_jour": {
+			"label_key": "map.cour",
+			"sub_key": "map.cour_jour.sub",
+			"time_key": "map.time.day",
+			"time": "day",
+			"scene": "res://src/levels/arena/arena_jour.tscn",
+			"online": false,
 			"arena_overrides": {}
 		},
 		"radome": {
 			"label_key": "map.radome",
 			"sub_key": "map.radome.sub",
 			"time_key": "map.time.day",
+			"time": "day",
 			"scene": "res://src/levels/radome/radome_arena.tscn",
 			"online": false,
 			"arena_overrides": { "arena_radius": 28.5, "arena_half_size": 28.5, "boss_arena_edge": 20.0, "escape_margin": 2.2 }

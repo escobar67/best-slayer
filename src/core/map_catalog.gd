@@ -35,6 +35,12 @@ static func scene(maps: Dictionary, id: String) -> String:
 	return str(entry(maps, id).get("scene", "res://src/levels/arena/arena.tscn"))
 
 
+## Moment de la journée de la carte : « day » ou « night » (champ `time`, « night » s'il manque). Il choisit
+## l'éclairage de la Cour (`arena_look.gd`). Exemple : `MapCatalog.time_of_day(maps, "cour_jour")` → "day".
+static func time_of_day(maps: Dictionary, id: String) -> String:
+	return "day" if str(entry(maps, id).get("time", "night")) == "day" else "night"
+
+
 ## Carte jouée en coop en ligne : la carte demandée si elle y est proposée, sinon la carte par défaut.
 static func online_id(maps: Dictionary, id: String) -> String:
 	var wanted := resolve(maps, id)
