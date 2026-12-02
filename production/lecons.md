@@ -85,10 +85,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 ## Barres de vie et code couleur du HUD (2026-11-23)
 - Une capture qui « a l'air bonne » ne prouve pas la valeur visée (barres à 58 px au lieu de 104 : `PROJECTION_MATRIX[1][1]`
   négatif en Compatibilité, corrigé par `abs()`) : mesurer en pixels sur la capture la grandeur qu'on vient de régler.
-- Changer une couleur d'un élément de HUD oblige à revoir ses voisins : l'ivoire de la mi-vie effaçait la traînée
-  blanche de vie perdue (relecture DA). Vérifier chaque état voisin (traînée, texte, fond) sur la capture.
-- Un retour d'impact dans la couleur d'un télégraphe peut imiter le télégraphe : raccourcir la pulsation sous le
-  rythme du combo et laisser la couleur d'alerte prioritaire.
+- Changer une couleur de HUD oblige à revoir ses voisins (traînée, texte, fond) sur la capture ; un retour d'impact dans
+  la couleur d'un télégraphe peut l'imiter : pulsation courte, couleur d'alerte prioritaire.
 
 ## Attaques AAA de Sévère (session planifiée du 2026-11-24)
 - Un héros à distance ne se juge pas comme le Fantassin : ses coups éclatent derrière le groupe d'ennemis, cachés par
@@ -131,6 +129,7 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Un héros massif vu de dos cache ce qui part devant lui : faire porter l'effet par ce qui passe sur ses côtés.
 - `Basis.scaled()` met à l'échelle dans le repère du monde : pour étirer un bloc penché, multiplier les colonnes.
 - Suivre le chemin réel d'un son jusqu'à l'appel (un `return` plus haut rendait l'ultime muet).
+- Sons d'alerte (2026-12-02) : temps fort AVANT la plus courte préparation, niveaux sur ~300 ms ; sinon « à écouter ».
 
 ## Lancement de partie et audit (2026-11-30)
 - Un champ qui promet « code BS ou n'importe quel mot » doit essayer le décodage du code complet, puis traiter le texte libre ; les préfixes explicites `BS-` et `BS ` et la longueur compacte `BS` + 14 caractères signalent un code mal recopié, même avec une ponctuation accidentelle. La relecture a évité qu'un contrôle ou caractère invalide devienne une autre graine, voire déclenche l'abandon d'une partie suspendue. Tester le même contrat depuis le menu et le hub, et effacer une erreur dès la modification du champ ou une nouvelle visite.

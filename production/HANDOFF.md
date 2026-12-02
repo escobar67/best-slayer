@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission à la demande, PR #163, branche `claude/2026-12-02-alerte-sonore-ennemis`, commits poussés) :
+  **chaque ennemi annonce son attaque avec son propre son** (GDD Sons & musique R6, CA-06). Faucheur : lame tirée du
+  fourreau + tintement d'acier ; Tireur : gorge qui se remplit + aspiration ; Tank : acier qui grince + verrou qui
+  claque. 2 variantes chacun, montées de prises réelles CC0 BigSoundBank par `tools/audio/build_telegraph_sfx.py`
+  (aucune synthèse). Câblage : `audio.json > enemy_telegraphs` + `Audio.play_telegraph(enemy_id, …)` dans `enemy.gd`,
+  `enemy_ranged.gd`, `tank.gd` ; repli sur `telegraph` pour un type absent. Le Pétard garde `fuse_beep`, les boss
+  gardent `telegraph` (porte la baisse de musique) sous leurs `bos_<id>_windup_*`. Temps forts calés avant la plus
+  courte préparation possible de chaque type ; niveaux égalisés sur 300 ms (relecture audio indépendante : 1re passe
+  NON, corrigée). Vérifié : suite GdUnit4 complète, outil `tools/qa/ecoute_telegraphes.gd` (vraie arène, vraie IA :
+  chaque type lance bien son fichier, variantes alternées ; preuves `production/qa/evidence/ecoute-telegraphes-*`).
+  **Non vérifié : l'écoute** (aucune sortie audio dans le cloud) — à juger à l'oreille par Juan David, volumes dans
+  `audio.json` (`telegraph_faucheur` −3,5 dB, `telegraph_tireur` +0,5, `telegraph_tank` −0,5). Limite connue,
+  antérieure : en coop, les invités n'entendent aucune préparation d'ennemi (l'IA tourne chez l'hôte, rien n'est
+  répliqué pour l'audio).
 - 2026-12-02 (Claude, mission « Passer l'interface en Cinzel et Inter » de la page de suivi) : **typographie unique
   Cinzel + Inter** dans les deux styles d'interface. `src/core/ui_fonts.gd` : `title()` / `tech()` = Cinzel,
   `number()` = Inter gras à chiffres tabulaires (chiffres de dégâts, objets ramassés) ; style classique : titres à 75 %
