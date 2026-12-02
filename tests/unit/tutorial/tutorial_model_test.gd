@@ -105,3 +105,46 @@ func test_shipped_data_lists_the_common_checklist_and_several_dummies() -> void:
 		actions.append_array(row.get("actions", []))
 	for needed in ["move_forward", "jump", "dash", "attack", "skill", "ultimate", "interact"]:
 		assert_array(actions).contains([needed])
+
+
+# --- Étapes du 2026-12-02 (feuille de route M1 : télégraphes, cartes, Faille) ---------------------------------
+
+func test_telegraph_is_dodged_only_outside_the_zone() -> void:
+	assert_bool(TutorialModel.telegraph_dodged(Vector3.ZERO, Vector3(2.0, 0, 0), 2.5)).is_false()
+	assert_bool(TutorialModel.telegraph_dodged(Vector3.ZERO, Vector3(2.6, 0, 0), 2.5)).is_true()
+	# La hauteur ne compte pas : sauter sur place ne sort pas de la zone
+	assert_bool(TutorialModel.telegraph_dodged(Vector3.ZERO, Vector3(0, 5.0, 0), 2.5)).is_false()
+
+
+func test_sample_cards_take_the_first_item_of_each_rarity_in_order() -> void:
+	var items := [{"id": "a", "rarity": "rare"}, {"id": "b", "rarity": "commun"}, {"id": "c", "rarity": "rare"},
+			{"id": "d", "rarity": "epique"}]
+	var picks := TutorialModel.sample_cards(items, ["commun", "rare", "epique", "legendaire"])
+	assert_array(picks.map(func(i: Dictionary) -> String: return str(i["id"]))).is_equal(["b", "a", "d"])
+
+
+func test_drill_announces_after_the_calm_then_strikes_after_the_windup() -> void:
+	var d := TutorialModel.Drill.new({"windup": 1.0, "interval": 2.0})
+	assert_str(d.step(1.9, true)).is_equal("")
+	assert_str(d.step(0.2, true)).is_equal("announce")
+	assert_str(d.step(0.9, true)).is_equal("")
+	assert_str(d.step(0.2, true)).is_equal("strike")
+	assert_str(d.step(1.0, true)).is_equal("")
+
+
+func test_drill_inactive_cancels_the_zone_and_restarts_the_calm() -> void:
+	var d := TutorialModel.Drill.new({"windup": 1.0, "interval": 2.0})
+	d.step(2.1, true)   # zone annoncée
+	assert_str(d.step(5.0, false)).is_equal("")
+	assert_int(d.phase).is_equal(TutorialModel.Drill.Phase.IDLE)
+	assert_str(d.step(1.5, true)).is_equal("")   # le calme repart de zéro
+
+
+func test_shipped_data_adds_telegraph_card_and_rift_steps() -> void:
+	var cfg: Dictionary = GameData.get_domain("tutorial")
+	var m := TutorialModel.new(cfg)
+	for id in ["telegraph", "card", "rift"]:
+		assert_dict(m.goal(id)).is_not_empty()
+	var items := preload("res://src/gameplay/progression/item_database.gd").items_for_hero(
+			preload("res://src/gameplay/progression/item_database.gd").data(), "fantassin")
+	assert_int(TutorialModel.sample_cards(items, (cfg["cards"] as Dictionary)["rarities"]).size()).is_equal(3)
