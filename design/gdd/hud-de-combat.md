@@ -78,6 +78,12 @@ ultime presque plein.
    l'écran apparaît en fondu, puis tant que le joueur martèle une touche (avec un plafond) : saut et « valider »
    partagent Espace / A, un appui lancé en combat ne doit pas relancer la partie avant qu'on ait vu le bilan. Seul
    l'écran de fin réagit à Entrée / Échap. Une seule fin par partie ; aucune offre d'amélioration après la fin.
+   **Récapitulatif** (2026-12-02, décision de Claude en mission autonome, à valider par Juan David) : à droite du bilan,
+   « D'où viennent vos dégâts » (dégâts du joueur local regroupés par pièce de SON kit, nommée comme dans le jeu, plus
+   une ligne par effet d'objet suffixée « (objet) », au plus 6 lignes, le reste dans « Autres coups ») et « Objets
+   décisifs » (3 au plus : d'abord ceux dont l'apport est mesuré et pèse ≥ 5 % des dégâts — leurs propres coups, ou la
+   pièce qu'un augment renforce —, puis par rareté, exemplaires et ordre de ramassage ; rareté écrite en toutes lettres).
+   Classement par l'étiquette du coup (`hud.json > end_recap`) ; caché sans dégât mesuré (invité réseau).
 8. **Mise à l'échelle et options** : taille du HUD 75 – 125 %, opacité 50 – 100 % ; textes lisibles à 1080p sur un écran de 24".
 9. **Lisibilité des couleurs** : vie verte → ivoire → rouge (l'ivoire remplace le jaune doré, trop proche de l'or des
    récompenses, 2026-11-23) ; jamais l'information par la couleur seule (formes, icônes, chiffres).
@@ -128,6 +134,7 @@ l'icône pleine et barrée tant qu'elle n'est pas revenue.
 | Taille / opacité du HUD | 100 % / 100 % | 75 – 125 / 50 – 100 |
 | Affichage des barres ennemies | après coup ou Élite | toujours / après coup |
 | Largeur des barres ennemies à l'écran (`feedback.json` > `hero_readability.bar_size`) | 58 – 104 px à 1080p, Élite ×1,3 | min 40 – 80, max 80 – 160 (plus grand : barre qui couvre la mêlée ; plus petit : illisible de loin) |
+| Récapitulatif de fin (`hud.json` > `end_recap` : `max_sources`, `max_items`, `min_item_share`) | 6 / 3 / 5 % | 4 – 8 / 1 – 4 / 2 – 15 % (plus de lignes : l'écran déborde ; seuil plus bas : un effet anecdotique passe devant un légendaire) |
 | Curseur de visée (`hud.json` > `aim_cursor`) | taille 1,3, trait 3,5 px, contour noir 90 %, opacité 0,7 / 0,95 au finisher / 0,25 bloqué, distance = portée × 0,9 (Fantassin), 0,8 (Brèche), 1 (Sévère, Demain-9) | taille 1 – 1,8 (plus grand : il couvre la mêlée ; plus petit : on le perd en mouvement), opacité au repos 0,5 – 0,8 |
 | Verrou des écrans de fin (`hud.json` > `end_screen_lock`, `_quiet`, `_max`) | 0,8 s / 0,35 s / 2,5 s | 0,3 – 1,5 / 0,2 – 0,6 / 1,5 – 4 (plus court : relances accidentelles ; plus long : attente ressentie) |
 
@@ -161,6 +168,7 @@ Ce document est lui-même l'exigence d'UI ; maquettes à produire avant impléme
 | CA-06 | R4 | **Étant donné** 12 objets, **quand** on maintient Tab en solo, **alors** le tableau de bord les liste par rareté avec les exemplaires, et le jeu n'est pas en pause. | Intégration — `test_dashboard.gd` |
 | CA-07 | R1 boss | **Étant donné** l'arrivée d'un boss, **quand** il apparaît, **alors** la barre de boss remplace la zone de vague et affiche les marqueurs de phase et la jauge de déséquilibre. | Visuel — capture |
 | CA-08 | R7 | **Étant donné** une défaite par temps écoulé, **quand** l'écran de fin s'affiche, **alors** il indique « Temps écoulé », temps, kills, niveau, vague, et Entrée relance une partie. | Intégration — `test_end_screen.gd` |
+| CA-08b | R7 | **Étant donné** une partie finie où la Lame boomerang a fait 75 % des dégâts du joueur, **quand** l'écran de fin s'affiche, **alors** le récapitulatif montre « Lame boomerang » en tête avec 75 %, et chaque objet décisif porte sa rareté en toutes lettres. | Intégration — `tests/integration/ui/end_recap_server_test.gd` |
 | CA-09 | R3 | **Étant donné** un Faucheur jamais touché, **quand** on le regarde, **alors** pas de barre ; après un coup, sa barre apparaît ; un Élite a toujours sa barre et son affixe. | Logique — `test_enemy_bar_visibility.gd` |
 
 ## Open Questions
