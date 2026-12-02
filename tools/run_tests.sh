@@ -52,7 +52,8 @@ CODE=${PIPESTATUS[0]}
 
 grep -nE " FAILED| ERROR|SCRIPT ERROR|Parse Error" "$LOG" | cut -c1-220 | head -40
 # Détail de chaque test en échec (rapport, erreur et suite précédente) : lisible dans le journal de la CI sans l'artefact
-awk '/^Run Test Suite:/ {prev=cur; cur=$0} / FAILED/ && !/^Statistics/ {print "---- " $0; print "     (suite précédente : " prev ")"; n=18; next} n>0 {print "     " $0; n--}' "$LOG" | cut -c1-240 | head -200
+# (lignes du moteur entre le début du test et son échec comprises : une erreur dans un signal n'arrête pas le test)
+awk '/^Run Test Suite:/ {prev=cur; cur=$0} / STARTED$/ {buf=""; k=0; next} / FAILED/ && !/^Statistics/ {print "---- " $0; print "     (suite précédente : " prev ")"; if (buf != "") printf "%s", buf; n=18; next} n>0 {print "     " $0; n--; next} {if (k < 40) {buf = buf "     | " $0 "\n"; k++}}' "$LOG" | cut -c1-240 | head -300
 grep -E "^Overall Summary|^Total execution" "$LOG" | tail -2
 if ! grep -q "^Overall Summary" "$LOG"; then
 	echo "La suite ne s'est pas terminée (code ${CODE}) : voir ${LOG}" >&2
