@@ -4,7 +4,13 @@ extends GdUnitTestSuite
 ## A4, B1, B2, B7, CA-04, CA-07). Modèle : `tests/balance/balance_model.gd`, build « moyen réel » (une fois sur deux la
 ## carte la plus offensive ; niveaux, boss, Failles, forge et Uniques comptés), pour CHACUN des quatre héros
 ## (recommandation 1 du GDD Multijoueur PVE : l'ancien modèle ne voyait que le Fantassin sans Failles ni forge).
-## Durée = PV ÷ (DPS × UPTIME), DPS à l'heure moyenne du combat (10,5 / 20,5 / 26 min).
+## Durée = PV ÷ (DPS × UPTIME), DPS à l'heure réelle d'arrivée du boss en solo (8 / 19 / 25,5 min, mesurée par
+## `tools/balance/partie_mesuree.gd` le 2026-12-02 ; 10,5 / 20,5 / 26 min avant). DPS du modèle recalé sur le banc
+## d'essai (`balance_model.gd > calibration`).
+## Profil par rôle (décision de Juan David, 2026-12-02) : les héros ne tuent plus les boss dans la même fenêtre. Pour un
+## héros de rôle r, la durée doit rester entre `min / boss_max(r)` (un spécialiste peut aller plus vite que la cible,
+## pas plus que son rôle) et `max × solo_boss_floor_mult` (plancher solo : jamais plus de 1,5 fois la cible), bandes de
+## `heroes/roles.json > damage_profile`.
 
 const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
@@ -21,10 +27,16 @@ const UPTIME := 0.6
 const BUILDS := 40
 ## créneau -> minute du combat, durée min / max (s) (GDD Boss scriptés F1)
 const FIGHTS := {
-	"10:00": {"minute": 10.5, "min": 60.0, "max": 90.0},
-	"20:00": {"minute": 20.5, "min": 60.0, "max": 90.0},
-	"final": {"minute": 26.0, "min": 120.0, "max": 180.0},
+	"10:00": {"minute": 8.0, "min": 60.0, "max": 90.0},
+	"20:00": {"minute": 19.0, "min": 60.0, "max": 90.0},
+	"final": {"minute": 25.5, "min": 120.0, "max": 180.0},
 }
+## Écarts connus au 2026-12-02 (à garder EXACTS : le test échoue si un autre apparaît ou si l'un d'eux disparaît).
+## « court » = sous `min / boss_max(rôle)`. Le modèle « moyen réel » (forge, Failles, Uniques) voit les boss 2 et final
+## trop courts pour le Fantassin et Sévère, alors que les parties mesurées par le bot (sans forge) les voient longues
+## (Fantassin 95 à 173 s et 136 à 191 s) : les PV des boss ne changent pas avant la partie à la main de Juan David
+## (option A, étape 2). Rapport : production/qa/equilibrage-roles-2026-12-02.md.
+const KNOWN_GAPS := {"20:00 fantassin": "court", "20:00 severe": "court", "final fantassin": "court", "final severe": "court"}
 ## Coop (GDD Multijoueur PVE F7, hypothèse de calibrage) : le héros visé par le boss frappe 60 % du temps, les autres 80 %.
 const COOP_UPTIME_TARGETED := 0.6
 const COOP_UPTIME_OTHERS := 0.8
@@ -44,16 +56,28 @@ func _solo_seconds(hero: String, fight: String) -> float:
 	return float(_boss_health()[fight]) / (dps * UPTIME)
 
 
-## CA-07 (solo) : chaque héros, build moyen réel, tue chaque boss dans la cible du GDD Boss scriptés F1.
-func test_solo_boss_durations_stay_in_target_for_every_hero() -> void:
+## CA-07 (solo), profil par rôle : chaque héros, build moyen réel, tue chaque boss entre `min / boss_max(rôle)` et
+## `max × plancher solo`, sauf les écarts connus ci-dessus.
+func test_solo_boss_durations_fit_each_role_and_the_solo_floor() -> void:
 	var hp := _boss_health()
+	var profile: Dictionary = GameData.get_domain("hero_roles")["damage_profile"]
+	var floor_mult := float(profile["solo_boss_floor_mult"])
+	var gaps := {}
 	for fight: String in FIGHTS:
 		for hero: String in BalanceModel.HEROES:
+			var role := str(GameData.get_domain("hero_%s" % hero).get("role_id", ""))
+			var boss_band: Array = ((profile["roles"] as Dictionary).get(role, {}) as Dictionary).get("boss", [1.0, 1.0])
+			var low := float(FIGHTS[fight]["min"]) / float(boss_band[1])
+			var high := float(FIGHTS[fight]["max"]) * floor_mult
 			var seconds := _solo_seconds(hero, fight)
 			var dps := float(hp[fight]) / seconds / UPTIME
-			print("[balance] boss %s, %s : DPS %.0f, PV %.0f -> %.0f s (cible %d-%d)" % [fight, hero, dps, hp[fight], seconds,
-				FIGHTS[fight]["min"], FIGHTS[fight]["max"]])
-			assert_float(seconds).override_failure_message("boss %s, %s : %.0f s" % [fight, hero, seconds]).is_between(float(FIGHTS[fight]["min"]), float(FIGHTS[fight]["max"]))
+			print("[balance] boss %s, %s (%s) : DPS %.0f, PV %.0f -> %.0f s (rôle %.0f-%.0f)" % [fight, hero, role, dps,
+					hp[fight], seconds, low, high])
+			if seconds < low:
+				gaps["%s %s" % [fight, hero]] = "court"
+			elif seconds > high:
+				gaps["%s %s" % [fight, hero]] = "long"
+	assert_dict(gaps).override_failure_message("Écarts : %s" % gaps).is_equal(KNOWN_GAPS)
 
 
 ## CA-07 (coop) : à N = 2, 3, 4 héros, chaque boss dure 0,9 à 1,1 fois le solo (build moyen réel, moyenne des héros).

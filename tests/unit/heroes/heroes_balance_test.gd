@@ -6,10 +6,11 @@ const HeroPower := preload("res://src/gameplay/player/hero_power.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const GameData := preload("res://src/core/game_data.gd")
 
-## Héros connus HORS de la fenêtre [0,95 ; 1,05] au 2026-11-12, en attente d'un arbitrage de Juan David.
-## Ce test échoue si un AUTRE héros sort de la fenêtre, ou si l'un d'eux y revient (le retirer alors de la liste).
-## Brèche : P ≈ 1,36 (PV effectifs ×1,98 pour un DPS de rotation ≈ référence) — voir story-004.
-const KNOWN_OUT_OF_BAND := ["breche"]
+## Profil de dégâts par rôle (décision de Juan David, 2026-12-02) : écarts connus, à garder EXACTS (le test échoue si un
+## autre écart apparaît ou si l'un d'eux disparaît : le retirer alors). Sévère, Arcaniste : 0,80 du Fantassin en vague
+## au banc pour 1,2 visé, mais le banc la sous-estime : en partie réelle ses vagues finissent ≈ 1,3 fois plus vite
+## (rapport production/qa/equilibrage-roles-2026-12-02.md).
+const KNOWN_PROFILE_GAPS := {"severe": ["wave"]}
 
 
 func _roles() -> Dictionary:
@@ -66,15 +67,44 @@ func test_control_bonus_raises_the_score() -> void:
 	assert_float(HeroPower.power_score(data, ref, cfg, _crit_damage())).is_equal_approx(1.05, 0.0001)
 
 
-## CA-09 : P ∈ [0,95 ; 1,05] pour chaque héros, sauf la liste d'attente ci-dessus (qui doit rester exacte).
-func test_every_hero_power_score_is_in_band() -> void:
-	var cfg: Dictionary = _roles()["power"]
-	var outside: Array = []
+## CA-09 : F1 est INDICATIF depuis le 2026-12-02 (décision de Juan David : le profil par rôle fait la règle). Le score
+## est calculé et affiché pour chaque héros, sans exiger la fenêtre [0,95 ; 1,05].
+func test_every_hero_power_score_is_reported() -> void:
 	var report: Array[String] = []
 	for id in Roster.IDS:
 		var p := _score(id)
 		report.append("%s P=%.3f" % [id, p])
-		if not HeroPower.in_band(p, cfg):
-			outside.append(id)
-	assert_array(outside).override_failure_message("Hors fenêtre F1 : %s (%s)" % [outside, ", ".join(report)]) \
-			.is_equal(KNOWN_OUT_OF_BAND)
+		assert_float(p).override_failure_message("%s : score F1 non calculable" % id).is_greater(0.0)
+	print("[balance] F1 indicatif : %s" % ", ".join(report))
+
+
+## Profil de dégâts par rôle (2026-12-02) : chaque héros mesuré au banc est dans les bandes de son rôle, sauf les écarts
+## connus ci-dessus (liste exacte).
+func test_every_hero_measured_damage_fits_its_role_profile() -> void:
+	var profile: Dictionary = _roles()["damage_profile"]
+	var ref: Dictionary = Roster.data(str(_roles()["power"]["reference_hero"]))
+	var gaps := {}
+	var report: Array[String] = []
+	for id in Roster.IDS:
+		var hero: Dictionary = Roster.data(id)
+		report.append("%s boss ×%.2f vague ×%.2f" % [id, HeroPower.measured_ratio(hero, ref, "boss_dps_l1"),
+				HeroPower.measured_ratio(hero, ref, "wave_dps_l1")])
+		var v := HeroPower.profile_violations(hero, ref, profile)
+		if not v.is_empty():
+			gaps[id] = v
+	print("[balance] profil par rôle : %s" % ", ".join(report))
+	assert_dict(gaps).override_failure_message("Écarts au profil : %s (%s)" % [gaps, ", ".join(report)]) \
+			.is_equal(KNOWN_PROFILE_GAPS)
+
+
+func test_profile_violations_reports_each_axis_out_of_band() -> void:
+	var profile := {"roles": {"assassin": {"boss": [1.2, 1.35], "wave": [0.8, 0.9]}}}
+	var ref := {"balance": {"measured": {"boss_dps_l1": 100.0, "wave_dps_l1": 400.0}}}
+	var hero := {"role_id": "assassin", "balance": {"measured": {"boss_dps_l1": 100.0, "wave_dps_l1": 340.0}}}
+	assert_array(HeroPower.profile_violations(hero, ref, profile)).is_equal(["boss"])
+	hero["balance"]["measured"]["boss_dps_l1"] = 125.0
+	assert_array(HeroPower.profile_violations(hero, ref, profile)).is_empty()
+	hero["balance"]["measured"]["wave_dps_l1"] = 300.0
+	assert_array(HeroPower.profile_violations(hero, ref, profile)).is_equal(["wave"])
+	assert_array(HeroPower.profile_violations({"role_id": "soutien"}, ref, profile)).is_empty()
+	assert_array(HeroPower.profile_violations({"role_id": "assassin"}, ref, profile)).is_equal(["mesure"])
