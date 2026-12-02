@@ -22,16 +22,11 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   honnêtement ce qui ne va pas encore.
 
 ## Sessions de conception (nuit du 2026-11-21, multijoueur)
-- Réussite : agents en parallèle (état des lieux, technique, coop, augments, prototype) puis **relecture croisée par un
-  agent qui n'a rien écrit** : elle a trouvé 4 vrais bloquants (sécurité de l'hôte, jeton de reconnexion, réapparition coop
-  absente du code, stick droit partagé caméra / choix de carte). Garder ce schéma pour tout document de conception.
-- Une estimation ne vaut pas une mesure : le prototype jetable a donné 230 ko/s en « naïf » quand l'estimation disait 148.
-  Pour une question technique chiffrable, mesurer avec un prototype dans `prototypes/` avant d'écrire la recommandation.
+- Agents en parallèle puis **relecture croisée par un agent qui n'a rien écrit** (4 vrais bloquants trouvés, et des
+  erreurs de calcul dans mes propres modèles) : garder ce schéma pour tout document de conception.
+- Une estimation ne vaut pas une mesure (230 ko/s mesurés pour 148 estimés) : prototype dans `prototypes/` d'abord ;
+  toute affirmation chiffrée sur le jeu cite la ligne de code qui la prouve ; scripts de calcul dans `tools/balance/`.
 - Coûts évitables : consigne d'agent trop large, agent en worktree hors du dépôt, captures PNG (JPEG), web = titres seuls.
-- Les relecteurs indépendants ont aussi trouvé des **erreurs de calcul dans mes propres modèles** (dash « relançable »
-  qui n'existe pas dans le code, recul calculé avec une formule de GDD inexacte) : toute affirmation chiffrée sur le
-  comportement du jeu doit citer la ligne de code qui la prouve, et les scripts de calcul vont dans le dépôt
-  (`tools/balance/`), pas dans le bloc-notes.
 
 ## Graphismes (session planifiée du 2026-11-22, priorité « niveau LoL »)
 - Réussite : **captures Forward+ dans le cloud** — `apt-get install mesa-vulkan-drivers` (lavapipe) puis
@@ -71,19 +66,14 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - `-d` sans `--remote-debug` : la moindre erreur ouvre le débogueur et la suite attend pour toujours.
 
 ## Lisibilité en mêlée (session planifiée du 2026-11-23)
-- Un constat d'audit n'est pas un fait : « aucune répulsion entre ennemis » était faux (R6 existe, 1,2 m mesurés).
-  Chercher dans le code (`git grep`) et mesurer avant de construire ce qu'un audit dit manquant.
-- Les données chargées (`GameData`) sont en lecture seule : modifier `Feedback.cfg` en place lève une erreur de script
-  qui fige une capture sans rien écrire. Copier le dictionnaire (`duplicate(true)`) et le reposer sur l'autoload.
-- Caméra qui bouge : placer à l'écran d'après les positions réelles du moment ; un chiffre qui monte occupe son couloir.
-- La relecture DA a dit NON à la 1re passe (trait blanc « autocollant », chiffres trop éparpillés, recul inutile quand
-  des ennemis sont entre caméra et héros : monter vaut mieux que reculer). Itérer avec ses valeurs chiffrées a marché.
+- Un constat d'audit n'est pas un fait (« aucune répulsion entre ennemis » était faux) : `git grep` et mesurer avant.
+- `GameData` est en lecture seule : copier (`duplicate(true)`) et reposer sur l'autoload, sinon la capture fige.
+- Caméra qui bouge : placer à l'écran d'après les positions du moment. Relecture DA « NON » à la 1re passe (trait blanc
+  « autocollant », recul inutile : monter vaut mieux que reculer) ; itérer avec ses valeurs chiffrées a marché.
 
 ## Barres de vie et code couleur du HUD (2026-11-23)
-- Une capture qui « a l'air bonne » ne prouve pas la valeur visée (barres à 58 px au lieu de 104 : `PROJECTION_MATRIX[1][1]`
-  négatif en Compatibilité, corrigé par `abs()`) : mesurer en pixels sur la capture la grandeur qu'on vient de régler.
-- Changer une couleur de HUD oblige à revoir ses voisins (traînée, texte, fond) sur la capture ; un retour d'impact dans
-  la couleur d'un télégraphe peut l'imiter : pulsation courte, couleur d'alerte prioritaire.
+- Mesurer en pixels sur la capture la grandeur réglée (barres à 58 px au lieu de 104 : `PROJECTION_MATRIX[1][1]` négatif
+  en Compatibilité) ; changer une couleur oblige à revoir ses voisins ; un retour d'impact ne doit pas imiter un télégraphe.
 
 ## Attaques AAA de Sévère (session planifiée du 2026-11-24)
 - Un héros à distance ne se juge pas comme le Fantassin : ses coups éclatent derrière le groupe d'ennemis, cachés par
@@ -127,7 +117,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Sons d'alerte (2026-12-02) : temps fort AVANT la plus courte préparation, niveaux sur ~300 ms ; sinon « à écouter ».
 
 ## Lancement de partie et audit (2026-11-30)
-- Un champ qui promet « code BS ou n'importe quel mot » doit essayer le décodage du code complet, puis traiter le texte libre ; les préfixes explicites `BS-` et `BS ` et la longueur compacte `BS` + 14 caractères signalent un code mal recopié, même avec une ponctuation accidentelle. La relecture a évité qu'un contrôle ou caractère invalide devienne une autre graine, voire déclenche l'abandon d'une partie suspendue. Tester le même contrat depuis le menu et le hub, et effacer une erreur dès la modification du champ ou une nouvelle visite.
+- Champ « code BS ou n'importe quel mot » : décoder le code complet d'abord, traiter `BS-`, `BS ` et `BS`+14 caractères
+  comme un code mal recopié ; tester le même contrat depuis le menu et le hub, effacer l'erreur dès la modification.
 - Un parcours automatisé qui force boss et fin prouve que les scènes s'affichent, pas la durée d'une partie ni le retour par les vrais boutons ; consigner les limites de chaque capture. Les erreurs moteur pendant l'arrivée de Brèche sont une priorité même si la partie continue.
 
 ## Augments (2026-11-30)
@@ -149,3 +140,10 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   le chevron ressortait. Signe en jeu : forme pleine ou anguleuse, asymétrique, contour sombre ≈ 90 %, trait ≥ 3 px.
 - Glyphe 2D tourné selon la perspective = couché : le garder droit. Sans écran, tester un fondu en temps réel.
 - Test d'or rouge : rejouer sur `main` propre (worktree) avant d'accuser son lot ; erreur refaite : deux Godot à la fois.
+
+## Parties mesurées par un bot (mission à la demande, 2026-12-02)
+- Corriger le bot AVANT la série : trois relances perdues (recul permanent sous 35 % de PV alors qu'il n'y a pas de
+  régénération = héros collé au mur 10 min ; héros à distance au contact ; fin de boss lue sur `tree_exiting`, que
+  l'entrée en scène déclenche). Lire les journaux des deux premières parties avant d'en lancer douze.
+- Avec un bot, seuls les écarts entre héros (même bot) sont solides : ne régler ni les morts ni les PV des boss sur ses
+  valeurs absolues. Ne pas mélanger dans un tableau deux versions de l'outil (champ absent ≠ 0).

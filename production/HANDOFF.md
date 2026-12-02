@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission à la demande `s-equilibrage-20`, PR #174) : **parties de 20 vagues mesurées**, aucune
+  valeur de jeu changée. Outil `tools/balance/partie_mesuree.gd` : une vraie partie complète jouée sans écran par un bot
+  (≈ 6 fois le temps réel), JSON par vague (horloge, durée, éliminations, dégâts, morts, niveau, DPS, PV des ennemis) et
+  par boss (arrivée, durée, DPS au contact, part au contact) ; `lancer_parties.sh` (2 parties à la fois, un profil
+  chacune), `rapport_parties.py` (tableau), `dps_modele.gd` (DPS prévu par `tests/balance/balance_model.gd`), mode
+  d'emploi `tools/balance/README.md`. Rapport `production/qa/equilibrage-20-vagues-2026-12-02.md` (12 parties de
+  référence, relu par un agent indépendant) : Fantassin dans la cible (27:35, boss en 65 / 112 / 137 s) ; Brèche,
+  Demain-9 et Sévère tapent 2 à 3 fois moins fort sur cible unique que le Fantassin et que le modèle (boss 2 à 5 fois
+  trop longs, parties de 32 à 40 min) alors qu'ils font jeu égal en vague ; en solo le 1er boss arrive vers 8 min, pas
+  à 10:00 que suppose le modèle. Le bot meurt bien plus qu'un humain : les morts ne sont pas jugées.
 - 2026-12-02 (Claude, mission à la demande, PR #162) : **curseur de visée discret** (GDD HUD de combat R2, idée retenue
   par Juan David). Petit glyphe ivoire cerné de noir, posé à l'écran là où part le prochain coup du héros local
   (direction de la caméra, portée du héros, 1 m du sol) : entaille pleine en diagonale (Fantassin), crochets de remparts
@@ -1717,9 +1727,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-02 (Claude, mission à la demande `s-equilibrage-20`, branche `claude/2026-12-02-equilibrage-20-vagues`) :
-  **partie de 20 vagues équilibrée par des mesures** (durée, morts, puissance) : parties complètes jouées par un bot
-  en accéléré, rapport chiffré, réglages dans `assets/data/`. Ne pas reprendre ailleurs.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
@@ -1804,6 +1811,10 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-12-02 (Claude, équilibrage mesuré)** : choisir parmi les options A / B / C du rapport
+  `production/qa/equilibrage-20-vagues-2026-12-02.md` (recommandée : A, essai au mannequin dans `partie_mesuree.gd`
+  pour départager modèle et bot, une partie à la main avec Brèche graine 1, puis recalage de `boss_ttk_test.gd` sur
+  les heures réelles d'arrivée des boss). Relancer les mesures après tout changement de kit ou de boss.
 - **2026-11-30 (audit, Codex)** : corriger les erreurs `add_child()` / `!is_inside_tree()` des effets de Brèche au lancement d'une partie au Radôme et pendant la vague ; vérifier l'arrivée à la caméra du joueur et l'absence d'erreurs moteur. Puis réduire la place du texte de progression au centre du combat (capture Demain-9 dans `production/audits/2026-11-30/`).
 - **2026-11-24 (Claude) — PRIORITÉ de Juan David : attaques AAA de Sévère, Brèche, Demain-9** (mêmes consignes que le
   Fantassin, GDD `feedback-et-juice.md` § Attaques AAA), puis repasse à regard neuf sur les trois.
