@@ -11,6 +11,24 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission à la demande `s-son-portes`, page de suivi, PR #180, branche `claude/2026-12-02-son-portes`) :
+  **les portes des vagues s'entendent** (suite de la PR #165 ; GDD Vagues R9b § Visual/Audio, Sons & musique R2).
+  Quand une porte se dresse pendant la pause : `gate_announce` à la position de la porte (deux coups de tambour de
+  guerre, pierre qui frotte, sol qui gronde ; P1 donc audible hors champ avec la direction, ni cloche ni cuivre réservés
+  à `wave_start`) ; quand la vague part : `gate_open` (herse de métal qui grince et claque, coup sourd, air ; P2), sous
+  la cloche de `wave_start`. Une fois par temps ; pause sautée (reprise de partie suspendue) = ouverture seule ; invité
+  en coop : mêmes sons par `mirror_gates`. Sons montés par `tools/audio/build_gate_sfx.py` (prises réelles CC0 :
+  BigSoundBank #2338, #0580, #3179, #2359, Kenney, qubodup ; aucune synthèse), crédits `assets/audio/CREDITS.md` et
+  écran de crédits. Données : `audio.json` (`gate_announce` 0 dB, `gate_open` −5 dB), `arena_waves.json > gates.look >
+  sound_announce / sound_open` (vide = muet), `data_version` 101. Code : `wave_gate_marker.gd` (`announce(with_sound)`,
+  `open()`, liste `played` pour les tests), `wave_manager.gd > _prepare_gates(with_sound)`. Vérifié : suite GdUnit4
+  complète 2 333 / 2 333 avant la relecture puis suite complète finale (voir PR) ; tests `wave_gate_sound_test.gd`,
+  `wave_gates_flow_test.gd` (pause sautée vue échouer avant le correctif) ; vraie arène sous xvfb (pilote audio Dummy,
+  bus Master enregistré) : annonce à 0,15 s de la préparation à 25 m de la caméra, nettement à gauche pour une porte à
+  gauche (G −27 dB / D −32 dB), ouverture avec `wave_start` et `stage_start` au départ de la vague. Relecture de code
+  indépendante : 0 bloquant, 3 points corrigés. **Non vérifié : à l'oreille** (pas de sortie audio dans le cloud) —
+  caractère (tambour + pierre), niveau de l'annonce pendant la pause et sous la musique, ouverture pas noyée sous la
+  cloche. Décisions prises seul : annonce en P1, pas de son propre aux vagues de Faille.
 - 2026-12-02 (Claude) : **couverture du héros par ses propres effets mesurée** (feuille de route M1, seuil 50 %).
   Outil `tools/qa/mesure_couverture_heros.gd` (héros peint en magenta, rendus avec et sans effets, 10 captures à
   30 ennemis ; mesurer en Vulkan/Forward+). Résultats dans `production/qa/lisibilite/README.md`. Correctif : un chiffre
