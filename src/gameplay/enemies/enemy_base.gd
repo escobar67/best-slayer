@@ -819,9 +819,22 @@ func can_wall_stun() -> bool:
 func _on_wall_slam(at: Vector3, normal: Vector3, speed: float) -> void:
 	var present: Dictionary = _wall_slam_present()
 	Audio.play("wall_slam", at)
-	WallSlamFx.impact(get_parent(), at, normal, speed, present)
+	WallSlamFx.impact(get_parent(), at, normal, speed, present, _obstacle_top(at, normal))
 	Feedback.shake_near("wall_slam", at)
+	Feedback.hitstop(int(present.get("hitstop_ms", 60)), [body])   # le corps se fige un instant au choc
 	wall_slammed.emit(self, at, last_pusher)
+
+
+## Hauteur du sommet de l'obstacle touché en `at` (normale `n`), ou NAN s'il est plus haut que 3 m (grand mur).
+func _obstacle_top(at: Vector3, n: Vector3) -> float:
+	var flat := Vector3(n.x, 0.0, n.z).normalized()
+	var probe := Vector3(at.x - flat.x * 0.1, global_position.y + 3.0, at.z - flat.z * 0.1)
+	var ray := PhysicsRayQueryParameters3D.create(probe, Vector3(probe.x, global_position.y - 0.2, probe.z), 1)
+	ray.hit_from_inside = true
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty() or (hit["position"] as Vector3).y >= probe.y - 0.01:
+		return NAN
+	return (hit["position"] as Vector3).y
 
 
 ## Réglages de présentation de la projection (feedback.json > wall_slam).
@@ -832,7 +845,8 @@ func _wall_slam_present() -> Dictionary:
 func _update_stun_mark(p: int, _tick: int) -> void:
 	if p == Phase.STUNNED and not is_dead:
 		if _stun_mark == null or not is_instance_valid(_stun_mark):
-			_stun_mark = WallSlamFx.stun_mark(self, health_bar.position.y + 0.25, _wall_slam_present())
+			var present := _wall_slam_present()
+			_stun_mark = WallSlamFx.stun_mark(self, health_bar.position.y - float(present.get("mark_below_bar_m", 0.5)), present)
 	elif _stun_mark != null and is_instance_valid(_stun_mark):
 		_stun_mark.queue_free()
 		_stun_mark = null

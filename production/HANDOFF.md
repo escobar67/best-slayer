@@ -11,6 +11,21 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission « à la demande » de la page Suivi, PR #168, branche `claude/2026-12-02-projection-mur`, commits poussés) :
+  **projeter un ennemi contre un mur ou un obstacle l'étourdit** (idée retenue `2026-12-02-projection-mur`). Un coup de héros dont le
+  recul après résistance atteint 9,5 m/s (finishers, charge et attaques en dash fortes ; jamais les coups de combo) arme l'ennemi ;
+  s'il heurte un mur ou un obstacle du décor (StaticBody3D) à 3 m/s au moins dans la face, il est étourdi 1 s (Élite 0,5 s), sans
+  dégât bonus. Ni les boss, ni le Pétard mèche allumée (son explosion reste le contre). Code : `enemy_base.gd` > `_check_wall_slam`,
+  `can_wall_stun`, `_on_wall_slam`, signal `wall_slammed` ; règles pures `enemy_rules.gd` > `wall_slam_*` ; `petard.gd` > `can_wall_stun` ;
+  présentation `src/vfx/wall_slam_fx.gd` (éclats et poussière depuis l'arête de l'obstacle, étincelles, éclat plaqué sur la face,
+  corps figé 60 ms, trois étoiles ivoire #F0E2BE qui tournent autour de la tête pendant l'étourdissement, visibles aussi chez
+  l'invité car elles suivent la phase répliquée). Données : `enemies.json > ai > wall_slam`, `feedback.json > wall_slam` et
+  `shake_near > wall_slam`, `audio.json > wall_slam` (boss_slam_1.wav coupé court, aucun son inventé) ; données v90. GDD Combat,
+  cas limites, mis à jour. Tests : `tests/unit/enemies/wall_slam_rules_test.gd` (7), `tests/integration/enemies/wall_slam_test.gd`
+  (8, physique réelle). Captures `production/qa/evidence/projection-mur-fantassin-*-v8-2026-12-02.jpg`
+  (`tools/qa/capture_projection_mur.gd`, Radôme, rendu de compatibilité : Forward+ tué faute de mémoire dans le cloud).
+  Relecture DA indépendante : « sonné » lisible après 3 passes ; reste NON sur le lien avec le bloc (le choc se voit peu depuis
+  la caméra quand le héros cache la face du bloc, poussière invisible en compatibilité). À valider par Juan David sur PC.
 - 2026-12-02 (Claude, PR #156, branche `claude/2026-12-02-texte-objets`, fusionnée dans `main` le 2026-12-02 après #155) : **le texte de prise d'objet ne masque plus le combat** (priorité 2 de l'audit du 30). Taille constante à l'écran quelle que soit la distance (`Label3D.fixed_size`), plus haut (2,6 m au-dessus des pieds), plus court (1,2 s) ; réglages dans `loot_items.json > pickup_fx > text_*`, données v89 ; `item_pickup_fx.gd`. Test `tests/unit/vfx/item_pickup_text_test.gd` (vu échouer avant). Captures avant/après en vraie partie au Radôme avec Demain-9 (`tools/qa/capture_texte_objet.gd`, `production/qa/evidence/texte-objet-2026-12-02/planche-*.jpg`) ; une première passe à 0,0008 était illisible, retenue : 0,0025. Relecture indépendante : « OK avec réserve » — le texte peut croiser la bannière « VAGUE N » si un objet est pris à cet instant ; le cas caméra collée n'est pas capturé (la taille fixe est vérifiée par le test). Suite complète 2168 / 2168 (cloud, Godot 4.7.2). Reste : avis de Juan David en jeu sur la taille ; décaler le texte pendant la bannière si ça gêne. Fusion (mission « Fusionner #155, #156 ») : suite complète rejouée dans le cloud sur chaque PR mise à jour avec `main`, #155 2172/2172 et #156 2174/2174, code 0 (#159 fusionnée ensuite ne touche que les hooks et la doc).
 - 2026-12-02 (Claude) : **garde-fou Git, plus de push direct sur `main`** (feuille de route M0). `.claude/hooks/validate-push.sh` bloque désormais (exit 2) `git push origin main`, `HEAD:main`, `refs/heads/main` et un
   push sans branche nommée depuis `main` ; pousser une autre branche depuis `main` reste permis, `release/*` garde
@@ -1654,8 +1669,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-02 (Claude, mission « à la demande » de la page Suivi, branche `claude/2026-12-02-projection-mur`) :
-  **projeter un ennemi contre un mur ou un obstacle l'étourdit** (idée retenue `2026-12-02-projection-mur`). En cours.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
@@ -1740,6 +1753,10 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-12-02 (Claude, projection contre le mur, PR #168)** : sur PC (Forward+), juger le choc au Radôme ; si le lien avec le bloc
+  ne se lit pas, ajouter une pose « plaqué contre le mur, penché de 15° en arrière » pendant l'étourdissement (proposition de la
+  relecture DA, non faite) et grossir la poussière. Le flash cyan du coup reçu (impact commun) atténue le rouge des Faucheurs :
+  à arbitrer à part (relecture DA).
 - **2026-11-30 (audit, Codex)** : corriger les erreurs `add_child()` / `!is_inside_tree()` des effets de Brèche au lancement d'une partie au Radôme et pendant la vague ; vérifier l'arrivée à la caméra du joueur et l'absence d'erreurs moteur. Puis réduire la place du texte de progression au centre du combat (capture Demain-9 dans `production/audits/2026-11-30/`).
 - **2026-11-24 (Claude) — PRIORITÉ de Juan David : attaques AAA de Sévère, Brèche, Demain-9** (mêmes consignes que le
   Fantassin, GDD `feedback-et-juice.md` § Attaques AAA), puis repasse à regard neuf sur les trois.
