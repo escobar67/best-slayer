@@ -11,6 +11,21 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, conversation avec Juan David, PR #181, branche `claude/2026-12-02-viseur-fixe`) : **viseur fixe
+  type AAA, morceau 1** (Juan David : « Pas un grand fan du tout du viseur […] Le viseur doit être fixe […] Même si on vise
+  vers le haut eh bien le projectile part vers le haut » ; décidé : tout suit le viseur, mêlée comprise, aide légère à la
+  manette). Viseur au centre exact (point + 4 traits, écart à l'attaque, coins sur un ennemi visé) dans
+  `src/ui/hud_aim_cursor.gd` (remplace le curseur flottant ; `aim_cursor_model.gd` ne sert plus qu'à `aim_preview`),
+  option renommée « Viseur ». Visée : `player.gd > _aimed` (rayon du centre de l'écran → point visé → lacet et tangage
+  depuis la poitrine, `aim_rules.gd`, `hero_controller.json > aim`), portée par la trame (`InputFrame.aim_yaw/aim_pitch`,
+  paquet réseau 6 → 10 octets par trame, `MatchServer.sanitize_frame` borne le tangage à ±85°). Attaques de BASE : mêlée
+  du Fantassin et de Demain-9 (secteur incliné, `HitQuery.wedge(... pitch)`), croissants de Sévère (vers le point visé,
+  arrêtés au ras du sol), remparts de Brèche (3D). Trame sans visée (bot, rejeu, test d'or) : comme avant. Vérifié :
+  suite complète verte, 10 nouveaux tests, captures `production/qa/evidence/viseur-fixe-2026-12-02/`, relecture
+  indépendante « oui avec réserves » puis corrections. **Prochaine étape (morceau 2)** : compétences et ultimes vers le
+  viseur (lame du Fantassin, charges, ultimes), arc d'épée incliné à l'image, aide à la visée manette (ralentissement +
+  léger collage sur ennemi), bots qui visent en hauteur. Note décor : les fines lignes en croix de la sculpture d'anneaux
+  de la Cour font un « second viseur » derrière le centre de l'écran.
 - 2026-12-02 (Claude, mission à la demande `s-son-portes`, page de suivi, PR #180, branche `claude/2026-12-02-son-portes`) :
   **les portes des vagues s'entendent** (suite de la PR #165 ; GDD Vagues R9b § Visual/Audio, Sons & musique R2).
   Quand une porte se dresse pendant la pause : `gate_announce` à la position de la porte (deux coups de tambour de
@@ -1864,8 +1879,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-02 (Claude, conversation avec Juan David, branche `claude/2026-12-02-viseur-fixe`) : **viseur fixe type AAA au
-  centre, toutes les attaques visent le viseur en 3D (mêlée comprise)**, morceau 1 : viseur + attaques de base. En cours.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
