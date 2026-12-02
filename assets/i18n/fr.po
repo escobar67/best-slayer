@@ -600,8 +600,17 @@ msgstr "Utiliser la compétence"
 msgid "tuto.goal.ult"
 msgstr "Lancer l'ultime"
 
+msgid "tuto.goal.telegraph"
+msgstr "Sortir de la zone rouge avant l'impact"
+
+msgid "tuto.goal.card"
+msgstr "Choisir une carte à l'autel"
+
+msgid "tuto.goal.rift"
+msgstr "Ouvrir la Faille violette"
+
 msgid "tuto.where"
-msgstr "Vestiaire (à gauche) : changer de héros   ·   Enclume (à droite) : la forge"
+msgstr "Vestiaire (à gauche) : changer de héros   ·   Enclume (à droite) : la forge   ·   Échap : retour à l'accueil pour lancer une partie"
 
 msgid "tuto.keys_title"
 msgstr "Touches"
@@ -653,6 +662,39 @@ msgstr "Elle coûte de l'or et de la ferrite (élites, boss, parfois les ennemis
 
 msgid "tuto.done"
 msgstr "Entraînement réussi !"
+
+msgid "tuto.station.cards"
+msgstr "AUTEL DES CARTES"
+
+msgid "tuto.station.rift"
+msgstr "LA FAILLE"
+
+msgid "tuto.cards_title"
+msgstr "Les cartes d'amélioration"
+
+msgid "tuto.cards.what"
+msgstr "À chaque niveau gagné, la partie se met en pause et t'offre 3 cartes : tu en gardes une. Le cadre et les losanges donnent la rareté."
+
+msgid "tuto.cards.when"
+msgstr "Les relances sont limitées par partie. Essaie : choisis une carte."
+
+msgid "tuto.rift_title"
+msgstr "La Faille"
+
+msgid "tuto.rift.what"
+msgstr "Entre deux vagues, un portail violet peut s'ouvrir dans l'arène. L'ignorer ne coûte rien."
+
+msgid "tuto.rift.risk"
+msgstr "L'ouvrir rend la vague suivante plus dure, pour toute l'équipe."
+
+msgid "tuto.rift.reward"
+msgstr "La survivre rapporte de l'or, de la poussière de Faille et une carte rare ou mieux."
+
+msgid "tuto.close"
+msgstr "Fermer"
+
+msgid "cue.telegraph_missed"
+msgstr "TOUCHÉ  ·  [%s] pour sortir de la zone rouge avant l'impact"
 
 msgid "forge.available"
 msgstr "Forge ouverte entre les vagues"

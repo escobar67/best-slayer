@@ -222,6 +222,11 @@ static func play_portal_hum(portal_node: Node3D) -> void:
 
 ## Voile vertical qui tourne (shader du portail du hub, teinté violet), face à la caméra la plupart du temps.
 func _portal_visual() -> Node3D:
+	return portal_visual(color())
+
+
+## Voile de la Faille à la couleur `c`, sans logique de partie (aussi posé par le tutoriel, 2026-12-02).
+static func portal_visual(c: Color) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Voile"
 	var veil := MeshInstance3D.new()
@@ -231,7 +236,6 @@ func _portal_visual() -> Node3D:
 	veil.position.y = 2.2
 	var mat := ShaderMaterial.new()
 	mat.shader = PORTAL_SHADER
-	var c := color()
 	mat.set_shader_parameter("core", Vector3(c.r * 1.2, c.g * 0.9, c.b))
 	mat.set_shader_parameter("rim", Vector3(c.r * 0.6, c.g * 0.3, c.b * 0.9))
 	mat.set_shader_parameter("strength", 1.6)

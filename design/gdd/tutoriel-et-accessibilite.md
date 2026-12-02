@@ -105,3 +105,17 @@ Retour de Juan David : la checklist complète et le panneau de touches couvraien
   remappage (R3).
 - Encombrement garanti par test : plaque de moins de 560 × 110, bandeau de moins de 40 de haut (repère 1920 × 1080).
 - Captures : `tools/qa/capture_hud_tutoriel.gd`.
+
+## Étapes télégraphe, cartes et Faille (2026-12-02)
+Feuille de route M1 (« tutoriel incomplet : télégraphes, cartes, Faille »), validé par Juan David. La checklist passe à
+dix actions ; les trois nouvelles se valident comme les autres, dans n'importe quel ordre, sauf la zone rouge qui ne
+s'annonce que quand elle est la consigne en cours.
+- **Télégraphe** : un cercle rouge s'annonce sous le héros (`windup` 1,2 s), puis frappe ; être à plus de `radius`
+  2,5 m du centre à l'impact valide l'étape. Touché : bandeau « TOUCHÉ · [Dash] », nouvelle annonce après `interval`.
+  Aucun dégât (tutoriel).
+- **Cartes** : autel des cartes ; son panneau explique l'écran d'amélioration et montre trois vraies cartes (une par
+  rareté de `cards.rarities`). En choisir une valide l'étape ; elle ne donne rien au tutoriel.
+- **Faille** : portail violet (même voile qu'en partie) ; l'ouvrir montre risque (vague suivante plus dure) et
+  récompense (or, poussière de Faille, carte rare ou mieux).
+Réglages : `assets/data/tutorial.json > telegraph, cards, rift`. Code : `tutorial.gd`, `tutorial_model.gd`.
+
