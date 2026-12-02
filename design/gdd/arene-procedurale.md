@@ -57,6 +57,8 @@ Hasard (2) : flux `arena`. Vagues (11) : anneau d'apparition = cases valides. IA
 
 ## Dependencies
 **Amont** : Hasard (2), Données (1), Gestion de partie (9). **Aval** : Vagues (11), IA (10), Événements (15), Réseau.
+Chaque carte déclare ses **portes de vague** (`gate_points`, Vagues & apparitions R9b, 2026-12-02) : au bord de la piste, sur
+sol plat, à ≥ 22 m du centre ; une nouvelle arène en déclare au moins 5.
 
 ## Tuning Knobs
 Familles de gabarits, bornes de surface, largeur de passage, nombre de coffres/POI, `retries` — `assets/data/arena_gen.json`.

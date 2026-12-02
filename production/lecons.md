@@ -78,6 +78,10 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Échec propre à la CI : faire AFFICHER l'état par le test (message détaillé, journal moteur), pas relire le code à l'aveugle.
 - Écran qui grandit (récapitulatif de fin, 2026-12-02) : le juger avec les VRAIES données de fin (bandeau « Débloqué » : il débordait).
 
+## Portes des vagues (2026-12-02)
+- Repère lu de jour comme de nuit : pas d'additif (rose sur ciel clair), pas de rouge éclairci (orange du feu) ; un
+  repère HUD « bord d'écran » pour une cible derrière tombe sous la barre de vie. Juger chaque capture, pas le code.
+
 ## Attaques AAA de Brèche (2026-11-24)
 - **Corrections de Juan David en cours de session, dans ses mots** : « j'aimerais bien que Brèche ait un kit plus
   noble et réserve tout l'aspect vraiment très Faille à un futur personnage » ; « il me fait penser à Galio : un rempart

@@ -1,0 +1,104 @@
+extends GdUnitTestSuite
+## GDD Vagues & apparitions R9b, F6b (portes des vagues, 2026-12-02) dans l'arène réelle (Cour), MatchServer à 60 Hz :
+## les portes de la vague 1 sont annoncées pendant la préparation, les ennemis sortent de ces portes, les portes se
+## referment, puis la pause annonce d'autres portes pour la vague suivante.
+
+const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
+
+var arena: Node
+var wm: Node3D
+var server: Node
+var announced_gates: Array = []
+var announces: Array = []
+
+
+func before_test() -> void:
+	arena = (load("res://src/levels/arena/arena.tscn") as PackedScene).instantiate()
+	add_child(arena)
+	wm = arena.get_node("WaveManager") as Node3D
+	announced_gates = []
+	announces = []
+	wm.connect("gates_announced", func(points: Array) -> void: announced_gates.append(points.duplicate()))
+	wm.connect("spawn_announced", func(_entry: Dictionary, pos: Vector3) -> void: announces.append(pos))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	server = arena.get_node("MatchServer")
+
+
+func after_test() -> void:
+	get_tree().paused = false
+	if is_instance_valid(arena):
+		arena.queue_free()
+	await get_tree().process_frame
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func _gate_nodes() -> Array:
+	return get_tree().get_nodes_in_group(&"wave_gate").filter(func(n: Node) -> bool: return arena.is_ancestor_of(n))
+
+
+func test_gates_are_announced_during_prep_and_enemies_come_out_of_them() -> void:
+	await _frames(3)
+	assert_int(int(server.phase)).is_equal(0)   # PREP
+	assert_int(announced_gates.size()).is_equal(1)
+	var gates: Array = announced_gates[0]
+	assert_int(gates.size()).is_equal(1)   # vague 1 en solo : une porte
+	assert_int(_gate_nodes().size()).is_equal(1)
+	assert_bool(bool(_gate_nodes()[0].get("announcing"))).is_true()
+	wm.call("_start_next_wave")
+	await _frames(120)
+	assert_int(announces.size()).is_greater(0)
+	var cfg: Dictionary = wm.get("cfg")
+	var reach := float(cfg["gates"]["spread"]) + float(cfg["group_radius"]) + 0.01
+	for pos: Vector3 in announces:
+		var near := false
+		for g: Vector3 in gates:
+			near = near or SpawnPlacer.flat_distance(pos, g) <= reach
+		assert_bool(near).override_failure_message("apparition en %s loin des portes %s" % [pos, gates]).is_true()
+
+
+func test_next_wave_gets_other_gates_announced_in_the_break() -> void:
+	await _frames(3)
+	var first: Array = announced_gates[0]
+	wm.call("_start_next_wave")
+	await _frames(30)
+	# fin de vague forcée : la pause annonce les portes de la vague 2, jamais celles de la vague 1
+	wm.set("_phase_time", float((wm.get("cfg") as Dictionary)["wave_duration"]))
+	await _frames(4)
+	assert_int(int(server.phase)).is_equal(2)   # BREAK
+	assert_int(announced_gates.size()).is_equal(2)
+	var second: Array = announced_gates[1]
+	for g: Vector3 in second:
+		assert_bool(first.has(g)).override_failure_message("porte %s reprise" % g).is_false()
+	var announcing := _gate_nodes().filter(func(n: Node) -> bool: return bool(n.get("announcing")))
+	assert_int(announcing.size()).is_equal(second.size())
+
+
+func test_gates_close_once_the_queue_is_empty() -> void:
+	await _frames(3)
+	wm.call("_start_next_wave")
+	await _frames(90)   # premiers ennemis sortis et vivants : la vague continue
+	assert_int(_gate_nodes().size()).is_equal(1)
+	(wm.get("_queue") as Array).clear()
+	await _frames(2)
+	assert_int(int(server.phase)).is_equal(1)   # WAVE
+	assert_array(_gate_nodes()).is_empty()
+	await _frames(40)   # fondu de fermeture puis libération
+	var left := arena.find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool:
+		return n.get_script() == preload("res://src/vfx/wave_gate_marker.gd"))
+	assert_array(left).is_empty()
+
+
+## Coop en réseau : l'état des portes part chez les invités dans l'état de la partie (bits 0-7 annoncées, 8-15 ouvertes).
+func test_gate_status_packs_announced_then_open_gates() -> void:
+	await _frames(3)
+	var ids: Array = (wm.get("_next_gate_ids") as Array).duplicate()
+	assert_int(ids.size()).is_equal(1)
+	assert_int(int(wm.call("gate_status"))).is_equal(1 << int(ids[0]))
+	wm.call("_start_next_wave")
+	await _frames(1)
+	assert_int(int(wm.call("gate_status"))).is_equal(1 << (int(ids[0]) + 8))

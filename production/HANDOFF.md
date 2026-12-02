@@ -15,7 +15,7 @@
   PR #173, branche `claude/2026-12-02-jour-nuit`) : **la Cour des Astres existe aussi en plein jour** (chantier 4 de la
   priorité lisibilité du 2026-11-23 ; Juan David : « le jour et la nuit […] ça va dépendre de la map qu'on choisit avant
   chaque game »). Écran « Nouvelle partie » : Cour des Astres · nuit / Cour des Astres · jour / Radôme 12 · jour.
-  Champ `time` par carte (`arena_maps.json`, données v97, `MapCatalog.time_of_day`) ; scène `src/levels/arena/
+  Champ `time` par carte (`arena_maps.json`, données v98, `MapCatalog.time_of_day`) ; scène `src/levels/arena/
   arena_jour.tscn` (hérite de l'arène, `map_id` « cour_jour ») ; `arena_look.gd > _dress_day` : ciel de cumulus du
   Radôme recoloré (cobalt, nuages dorés à ombres lavande), soleil chaud bas qui projette de longues ombres, ambiante
   lavande, sol sec et pierre gris lavande (`arena_layout.json > lighting_jour`, `lighting_peint_jour`, référence
@@ -31,6 +31,26 @@
   Au passage : `coop_bots_test` échouait au hasard en suite complète (erreur moteur « p.d == 0 » de
   `unproject_position` pour un ennemi pile dans le plan de la caméra) ; `hud_danger.gd` ignore ce cas pour l'image,
   test `tests/unit/ui/hud_danger_camera_plane_test.gd` vu échouer avant le correctif.
+- 2026-12-02 (Claude, mission à la demande « Suivi Best Slayer », PR #165, branche `claude/2026-12-02-portes-vagues`) :
+  **les vagues arrivent par des portes annoncées** (GDD Vagues & apparitions R9b, F6b ; idée retenue par Juan David le
+  2026-12-02). Une porte par vague (deux dès la vague 4 et toujours à plusieurs), tirée dans le flux `spawns` parmi les
+  portes de la carte (Cour : 8 à 24 m ; Radôme : 6 à 25 m, dont l'entrée sud), jamais celle de la vague précédente,
+  deux portes d'une vague à ≥ 30 m. Annoncée pendant la préparation ou la pause : arche de 5,2 × 7 m tournée vers le
+  centre, encadrement de pierre, arête et voile cramoisis `#C81E2E`, chevrons et lueur au sol
+  (`src/vfx/wave_gate_marker.gd`, `assets/shaders/fx_wave_gate.gdshader`) ; hors écran, pastille « arche + chevron »
+  au bord de l'écran, dans un coin bas quand la porte est derrière (`src/ui/hud_gates.gd`). Les groupes sortent à
+  tour de rôle des portes (`src/gameplay/waves/wave_gates.gd`, `wave_manager.gd > _pick_gate_position`) ; héros sur la
+  porte → l'autre porte, sinon l'anneau F6 ; les renforts de boss et le filet de sécurité gardent l'anneau. Portes
+  sauvegardées avec la partie suspendue (`gates_prev`, `gates_next`) ; coop en réseau : envoyées aux invités dans les
+  bits libres de l'état de pause (`EventBatch.STATUS_GATES_SHIFT`, `WaveManager.gate_status` / `mirror_gates`). Données
+  `arena_waves.json > gates`, `gate_points`, `arena_maps.json` (Radôme), `data_version` 97 (89 à 96 pris en même temps sur `main`). Décisions prises seul (à
+  valider en jeu) : nombre de portes, séparation 30 m, rayon de sortie 3 m, cramoisi (le `#E0331F` virait à l'orange de jour), repère HUD.
+  Vérifié : suite GdUnit4 complète 2 189 cas, seul le test d'or échouait (écart voulu) → référence Linux régénérée à
+  part, stable sur deux passages ; 16 nouveaux tests ; captures 1280×720 (Compatibilité, rendu logiciel) Cour et Radôme
+  dans `production/qa/evidence/portes-vagues-2026-12-02/` (passe1 à passe4 = versions précédentes ; relecture DA indépendante : NON puis « oui avec réserves »). Non vérifié : rendu
+  Forward+ sur carte graphique, coop en réseau en vrai (le relais des portes n'est testé que côté hôte), son d'annonce
+  (aucun son dédié), bandeaux « VAGUE n » et d'événement qui couvrent la porte 2 s (HUD partagé, non touché).
+  Commits poussés sur la branche `claude/2026-12-02-portes-vagues`, PR #165.
 - 2026-12-02 (Claude, mission à la demande `s-equilibrage-20`, PR #174) : **parties de 20 vagues mesurées**, aucune
   valeur de jeu changée. Outil `tools/balance/partie_mesuree.gd` : une vraie partie complète jouée sans écran par un bot
   (≈ 6 fois le temps réel), JSON par vague (horloge, durée, éliminations, dégâts, morts, niveau, DPS, PV des ennemis) et
@@ -1887,6 +1907,12 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-12-02 (Claude, portes des vagues)** : à valider par Juan David en jeu (taille et rouge de l'arche, lisibilité
+  depuis la caméra, deux portes dès la vague 4). Suite possible : un son d'annonce de porte (`bs-team-son`, banque
+  existante), de vraies ouvertures dans le décor de la Cour (galeries) pour que les portes soient des passages bâtis,
+  relancer les parties mesurées de l'équilibrage (#174, `tools/balance/lancer_parties.sh`) : elles datent d'avant les
+  portes, qui changent d'où arrivent les ennemis,
+  et un test réseau qui vérifie l'affichage des portes chez l'invité (`tests/integration/net/`).
 - **2026-12-02 (Claude, équilibrage mesuré)** : choisir parmi les options A / B / C du rapport
   `production/qa/equilibrage-20-vagues-2026-12-02.md` (recommandée : A, essai au mannequin dans `partie_mesuree.gd`
   pour départager modèle et bot, une partie à la main avec Brèche graine 1, puis recalage de `boss_ttk_test.gd` sur
