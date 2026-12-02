@@ -826,6 +826,16 @@
 				"qvantor_portal_open.wav"
 			]
 		},
+		"wall_slam": {
+			"volume_db": -7.0,
+			"bus": "Effets",
+			"priority": 3,
+			"length_s": 0.3,
+			"fade_s": 0.08,
+			"files": [
+				"boss_slam_1.wav"
+			]
+		},
 		"rift_enter": {
 			"volume_db": -2.0,
 			"bus": "Effets",
