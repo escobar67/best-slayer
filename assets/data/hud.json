@@ -35,5 +35,24 @@
 		"tip_seconds": 5.0,
 		"tip_count": 9,
 		"max_show_s": 120.0
+	},
+	"aim_cursor": {
+		"_doc": "Curseur de visée discret (GDD HUD de combat R2, idée retenue par Juan David le 2026-12-02) : posé là où part le prochain coup (direction de la caméra, portée du héros × distance_mult, à height m du sol), forme propre à chaque héros (arc = entaille pleine du Fantassin, brackets, crescent = croissant de lune plein, chevron). Au finisher : forme doublée ou resserrée, finisher_scale, alpha_finisher ; Brèche se place au point de convergence de ses remparts (finisher_at_convergence). alpha_blocked : Sévère sans croissant prêt. size : taille du glyphe (1 = dessin de base à 1080p) ; width_px : épaisseur du trait à 1080p. smooth_k (1/s) et snap_px : lissage à l'écran. fade_s : fondu d'apparition. Option « Curseur de visée » dans Options > Jeu.",
+		"enabled": true,
+		"color": [0.96, 0.93, 0.86],
+		"outline_alpha": 0.9,
+		"size": 1.3,
+		"width_px": 3.5,
+		"height": 1.0,
+		"smooth_k": 28.0,
+		"snap_px": 220.0,
+		"fade_s": 0.15,
+		"defaults": { "shape": "arc", "distance_mult": 1.0, "min_distance": 1.5, "alpha": 0.7, "alpha_finisher": 0.95, "alpha_blocked": 0.25, "finisher_scale": 1.35 },
+		"heroes": {
+			"fantassin": { "shape": "arc", "distance_mult": 0.9 },
+			"breche": { "shape": "brackets", "distance_mult": 0.8, "finisher_at_convergence": true },
+			"severe": { "shape": "crescent", "distance_mult": 1.0 },
+			"demain_9": { "shape": "chevron", "distance_mult": 1.0 }
+		}
 	}
 }
