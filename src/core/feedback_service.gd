@@ -520,6 +520,7 @@ func number(target: Node3D, pos: Vector3, amount: float, type := "physique", cri
 	label.global_position = _number_position(label, pos, id)
 	_live_labels.append(label)
 	label.set_meta("base_y", label.position.y)
+	_fade_numbers_over_hero(0.0)
 	_labels[id] = label
 	_animate_number(label, 1.0, false)
 	_numbers.prune(now_s)
@@ -640,6 +641,7 @@ func _bind_combat_events() -> void:
 
 func _process(_delta: float) -> void:
 	_bind_combat_events()
+	_fade_numbers_over_hero(_delta)
 	var now := Time.get_ticks_msec()
 	if not _frozen.is_empty() and not _hitstop.is_frozen(now):
 		release_all()
@@ -647,6 +649,39 @@ func _process(_delta: float) -> void:
 
 
 ## Roulis de caméra (F2, ≤ 2°) dérivé du trauma du héros local ; le héros garde les décalages h/v.
+
+## Chiffres de dégâts qui passent sur le héros local : presque transparents tant qu'ils le recouvrent
+## (`feedback.json > hero_readability > numbers > over_hero_transparency`, fondu `over_hero_fade_per_s`).
+## Présentation locale (ADR-0005) : chaque poste estompe les chiffres sur SON héros.
+func _fade_numbers_over_hero(delta: float) -> void:
+	if _live_labels.is_empty():
+		return
+	var hr := HeroReadability.config(get_tree())
+	var nc: Dictionary = hr.get("numbers", {}) if hr.get("numbers") is Dictionary else {}
+	var over := float(nc.get("over_hero_transparency", 0.0))
+	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+	var hero := local_hero()
+	var rect := Rect2()
+	if bool(hr.get("enabled", false)) and over > 0.0 and cam != null and hero != null:
+		var hc: Dictionary = hr.get("hero", {}) if hr.get("hero") is Dictionary else {}
+		rect = HeroReadability.hero_screen_rect(cam, hero, float(hc.get("height_m", 1.9)), float(hc.get("width_m", 0.9)))
+	var step := float(nc.get("over_hero_fade_per_s", 6.0)) * delta
+	for v: Variant in _live_labels:
+		if not is_instance_valid(v):
+			continue
+		var l := v as Label3D
+		var target := 0.0
+		if rect.has_area() and not cam.is_position_behind(l.global_position):
+			var lr := NumberLayout.label_rect(cam.unproject_position(l.global_position), l.text, l.font_size,
+				l.pixel_size, l.scale.y, HeroReadability.pixels_per_meter(cam, l.global_position))
+			target = NumberLayout.over_hero_transparency(lr, rect, over)
+		# Un chiffre qui naît sur le héros est transparent tout de suite (le fondu ne vaut que pour les suivants)
+		if not l.has_meta(&"over_hero_seen"):
+			l.set_meta(&"over_hero_seen", true)
+			l.transparency = target
+		else:
+			l.transparency = move_toward(l.transparency, target, step)
+
 func _apply_roll(now: int) -> void:
 	var hero := local_hero()
 	if hero == null or not ("_shake" in hero) or not ("camera" in hero):

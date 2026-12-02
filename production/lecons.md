@@ -122,6 +122,9 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Curseur : relecture DA « NON » à la 1re passe (arc fin et croissant perdus sur une arène en courbes) ; signe en jeu = forme pleine ou anguleuse, asymétrique, contour sombre ≈ 90 %, trait ≥ 3 px ; glyphe 2D gardé droit.
 - Test d'or rouge : rejouer sur `main` propre (worktree) avant d'accuser son lot ; un nouveau bonus de dégâts le déplace : prouver la cause en coupant le réglage avant de régénérer. Jamais deux Godot à la fois.
 - Esquive lue : 2e fois qu'un effet lancé vers l'avant est caché (par la cible, vue de dos) → règle dans `bs-team-vfx`. Le même jour, `main` a avancé 5 fois pendant mes suites de 15 min : fusionner `main` et relancer à chaque fois, `data_version` suivant la plus haute.
+- Mesure visuelle (couverture du héros, 2026-12-02) : rendu Forward+ (Vulkan logiciel, comme le PC), jamais `opengl3` :
+  la compatibilité ignore `GeometryInstance3D.transparency` (Sévère mesurée à 60 % au lieu de 24 %). Sessions en parallèle :
+  reprendre `data_version` juste avant de fusionner.
 - Dissolution des ennemis : DA « NON » deux fois (grain blanc saturé ; croûte grise et taches blanches en mêlée : un bruit doux élargit le liseré).
   Marche : fil fin, émission ≤ 1, teinte du corps, bande calcinée ; juger une mêlée de 8 ; « haut » = os du squelette.
 

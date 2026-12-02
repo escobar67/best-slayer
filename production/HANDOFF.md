@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude) : **couverture du héros par ses propres effets mesurée** (feuille de route M1, seuil 50 %).
+  Outil `tools/qa/mesure_couverture_heros.gd` (héros peint en magenta, rendus avec et sans effets, 10 captures à
+  30 ennemis ; mesurer en Vulkan/Forward+). Résultats dans `production/qa/lisibilite/README.md`. Correctif : un chiffre
+  de dégâts qui recouvre le héros local devient transparent à 80 % (`feedback_service.gd > _fade_numbers_over_hero`,
+  `NumberLayout.over_hero_transparency`, `feedback.json > hero_readability > numbers`) : Sévère 63 % → 24 %.
+  **Reste dépassé : dash du Fantassin, 77 %** (images rémanentes, `dash_trail.gd`, effets du Fantassin à régler avec
+  Juan David). `data_version` à jour. PR #176.
 - 2026-12-02 (Claude, mission à la demande « Suivi Best Slayer » `idee-2026-12-02-signal-coop`, PR #178, branche
   `claude/2026-12-02-signal-coop`) : **signal de coop** (GDD Multijoueur PVE L8). Action `team_signal` (clic molette,
   G en plus, croix bas ; `settings_model.gd`, remappable) : le centre de l'écran désigne un ennemi (pointe au-dessus de
