@@ -22,7 +22,7 @@
   (dont balayage de `src/` contre les anciennes polices, vu échouer sur une référence plantée). Captures
   `production/qa/evidence/typo-*-{classique,celeste}-{avant,apres}-1920x1080.jpg` (`tools/qa/capture_typographie.gd
   -- <étiquette> <style> [hud-seul]`, avec `--fixed-fps 30` pour les chiffres de dégâts). Suite complète après fusion de
-  `main` : 2 180 / 2 180, code 0 (Godot 4.7.2 Linux, cloud).
+  `main` (dont la CI réparée, #158) : 2 182 / 2 182, code 0 (Godot 4.7.2 Linux, cloud).
   Relecture indépendante faite, ses points corrigés. Poussé sur `claude/2026-12-02-typo-cinzel-inter`, PR #160, fusionnée dans `main`.
   Reste : validation par Juan David sur son PC ; page web `tools/release/page_alpha/` encore en Pirata One / Oxanium.
 - 2026-12-02 (Claude) : **un seul script de test + CI réparée** (feuille de route M0). `tools/run_tests.sh` (Linux,
