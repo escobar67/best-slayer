@@ -21,12 +21,11 @@ production/qa/
 
 ## Running Tests
 
-Depuis le dossier du projet (PowerShell ou terminal) :
+**Un seul script, partout** (PC, sessions cloud, CI GitHub) — la suite tourne sans écran :
 
-```
-"C:/Program Files/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --import
-"C:/Program Files/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless -s -d --remote-debug tcp://127.0.0.1:0 res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://tests --ignoreHeadlessMode
-```
+- Windows : double-clic sur `tools\run_tests.bat` (ou `tools\run_tests.bat res://tests/unit/perf` pour un dossier).
+- Linux, cloud, CI : `tools/run_tests.sh [chemins…]` (télécharge Godot 4.7.2 s'il manque ; `GODOT=<binaire>` pour en choisir un).
+- Journal : `reports/test-log.txt` ; code de sortie 0 = vert.
 
 Ou dans l'éditeur : onglet **GdUnit** (en bas) → clic droit sur `tests/` → *Run Tests*.
 Activer le plugin une fois : Projet → Paramètres du projet → Plugins → GdUnit4 ✓.
@@ -106,4 +105,6 @@ dessin, verdict par rapport au budget ADR-0012 (16,6 ms, 2 000 appels).
 
 ## CI
 
-Les tests tournent à chaque push sur `main` et à chaque pull request.
+Les tests tournent à chaque push sur `main` et à chaque pull request (`.github/workflows/tests.yml`), avec
+`tools/run_tests.sh` : exactement la même suite que sur le PC. Ne pas revenir à un lancement sous faux écran (xvfb) :
+le rendu logiciel rend les tests qui affichent des images des centaines de fois plus lents (job tué à 50 min le 2026-12-02).

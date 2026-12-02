@@ -194,7 +194,7 @@ func _close() -> void:
 # --- Construction ---------------------------------------------------------------------------------------------------
 
 func _build() -> void:
-	# Boutons, badges et valeurs « avant → après » : chiffres Oxanium gras, de même largeur (typographie 2026-11-15)
+	# Boutons, badges et valeurs « avant → après » : chiffres Inter de même largeur (typographie du 2026-12-02)
 	_strong_font = UiTheme.number_font() as FontVariation
 	_panel = ColorRect.new()
 	_panel.add_to_group(&"ui_modal")   # visible = forge au premier plan (bande d'offre en coop : elle lui laisse les touches)
@@ -482,7 +482,7 @@ func _build_footer(box: VBoxContainer) -> void:
 	footer.add_child(_close_button)
 
 
-## Bandeau compact et contrasté : plaque sombre liserée d'or, titre en Oxanium doré, touche en blanc.
+## Bandeau compact et contrasté : plaque sombre liserée d'or, titre en chiffres Inter dorés, touche en blanc.
 func _build_notice() -> PanelContainer:
 	var plate := PanelContainer.new()
 	plate.name = "ForgeNotice"
@@ -681,7 +681,7 @@ func _fill_effects(box: VBoxContainer, item_stats: Dictionary, centered: bool, c
 			size = SIZE_SMALL + 2
 		values.add_theme_font_size_override("normal_font_size", size)
 		values.add_theme_font_size_override("bold_font_size", size)
-		values.add_theme_font_override("normal_font", UiTheme.tech_font())
+		values.add_theme_font_override("normal_font", UiTheme.number_font())   # « avant » et « après » dans la même police
 		values.add_theme_font_override("bold_font", _strong_font)
 		values.add_theme_color_override("default_color", UiTheme.TEXT)
 		values.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -802,7 +802,7 @@ func _card(parent: Control, card_name: String, pad_y := 14) -> PanelContainer:
 	return card
 
 
-## Bouton d'achat : Oxanium gras (chiffres du prix stables), assez haut pour la manette.
+## Bouton d'achat : chiffres Inter (chiffres du prix stables), assez haut pour la manette.
 func _action_button(parent: VBoxContainer, action: Callable) -> Button:
 	var button := Button.new()
 	button.custom_minimum_size.y = 50

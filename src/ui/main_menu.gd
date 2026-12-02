@@ -926,7 +926,7 @@ func _show_stats() -> void:
 	if st.is_empty():
 		return
 	var best := float(st.get("best_time", 0.0))
-	_stats.text = "Parties : %d   ·   Victoires : %d   ·   Kills : %d   ·   Meilleur temps : %s   ·   Meilleur niveau : %d" % [
+	_stats.text = "Parties : %d   ·   Victoires : %d   ·   Éliminations : %d   ·   Meilleur temps : %s   ·   Meilleur niveau : %d" % [
 		int(st.get("played", 0)), int(st.get("won", 0)), int(st.get("kills", 0)),
 		("%d:%02d" % [int(best) / 60, int(best) % 60]) if best > 0.0 else "—", int(st.get("best_level", 0))]
 
@@ -948,7 +948,7 @@ func _left(l: Label) -> Label:
 	return l
 
 
-## Libellé court (titre de réglage) en police technique Oxanium.
+## Libellé court (titre de réglage) en police des libellés courts (Cinzel).
 func _tech(l: Label) -> Label:
 	l.theme_type_variation = &"TechLabel"
 	return l

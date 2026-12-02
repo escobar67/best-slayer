@@ -104,11 +104,13 @@ Règles : les couleurs de danger ne dépassent jamais 5 % de la surface du déco
 > direction « ferraille » et restent à réécrire ; les codes couleur de danger (section 4) restent valables.
 
 - **HUD en écran** (pas diégétique) : plaques de métal peint aux coins biseautés, semi-transparentes ; centre de l'écran vide.
-- **Typographie** (direction « occulte futuriste », validée par Juan David le 2026-11-15) : trois familles OFL au plus.
-  **Pirata One** pour les titres, noms de boss et annonces (lettres gravées, anguleuses) ; **Oxanium** pour les boutons,
-  onglets, libellés courts et tous les chiffres qui bougent (dégâts, ressources, chronomètre : chiffres de même largeur) ;
-  **Inter** pour les descriptions, aides et statistiques détaillées. Pas toute l'interface en gothique. Contours fins
-  (un contour épais bouche les lettres). Crédits et licences : `assets/ui/fonts/CREDITS.md`.
+- **Typographie** (décision de Juan David du 2026-12-02, remplace la direction « occulte futuriste » du 2026-11-15) :
+  deux familles OFL, les mêmes dans les deux styles d'interface. **Cinzel** pour les titres, noms de héros et de boss,
+  annonces et libellés courts (capitales romaines gravées ; ses minuscules sont des petites capitales) ; **Inter** pour
+  les boutons, les descriptions, aides, statistiques et tous les chiffres qui bougent (dégâts, ressources, chronomètre :
+  chiffres de même largeur). Cinzel est trop large pour un bouton de plus de trois mots. Contours fins (un contour épais
+  bouche les empattements). Détail des tailles : `design/ux/style-interface.md` § 3. Pirata One et Oxanium ne sont plus
+  affichées. Crédits et licences : `assets/ui/fonts/CREDITS.md`.
 - **Icônes** : silhouettes pleines sur fond rond, une couleur d'accent ; lisibles à 32 px.
 - **Animations d'interface** : rapides (≤ 0,15 s), légers rebonds ; les cartes d'objets « claquent » à l'apparition.
 - **Bannières** : texte très gros, court, avec une touche d'ironie dans le sous-titre.

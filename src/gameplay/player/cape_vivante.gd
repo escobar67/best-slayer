@@ -143,6 +143,12 @@ func _back_dir(sk: Skeleton3D) -> Vector3:
 
 
 func _process(delta: float) -> void:
+	advance(delta)
+
+
+## Avance le flottement de la cape de `delta` s : vitesse lissée du modèle, rafale, force extérieure des ressorts.
+## Appelé à chaque image par `_process` ; un test l'appelle à pas fixe après `set_process(false)` (résultat déterministe).
+func advance(delta: float) -> void:
 	if simulator == null or _model == null or not _model.is_inside_tree() or delta <= 0.0:
 		return
 	var pos := _model.global_position
