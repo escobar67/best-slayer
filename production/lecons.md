@@ -82,13 +82,9 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - La relecture DA a dit NON à la 1re passe (trait blanc « autocollant », chiffres trop éparpillés, recul inutile quand
   des ennemis sont entre caméra et héros : monter vaut mieux que reculer). Itérer avec ses valeurs chiffrées a marché.
 
-## Barres de vie à taille fixe (2026-11-23)
-- Une capture qui « a l'air bonne » ne prouve pas la valeur visée : la 1re capture montrait toutes les barres à 58 px
-  (borne basse) au lieu de 104 au premier plan, parce que `PROJECTION_MATRIX[1][1]` était négatif en Compatibilité
-  (opengl3). Le relecteur l'a soupçonné ; la recapture après `abs()` l'a prouvé. Mesurer en pixels sur la capture la
-  grandeur qu'on vient de régler avant de dire que c'est bon.
-
-## Code couleur (2026-11-23)
+## Barres de vie à taille fixe et code couleur (2026-11-23)
+- Mesurer en pixels sur la capture la grandeur réglée : barres à 58 px au lieu de 104 (`PROJECTION_MATRIX[1][1]` < 0 en
+  Compatibilité), vu seulement à la mesure.
 - Changer une couleur d'un élément de HUD oblige à revoir ses voisins : l'ivoire de la mi-vie effaçait la traînée
   blanche de vie perdue (relecture DA). Vérifier chaque état voisin (traînée, texte, fond) sur la capture.
 - Un retour d'impact dans la couleur d'un télégraphe peut imiter le télégraphe : raccourcir la pulsation sous le
@@ -104,7 +100,6 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   des canaux de `fx_noise.png` (B = filets le long de X) avant de les poser sur un maillage.
 - Les outils de capture rendaient le héros invulnérable, ce qui le fait clignoter (`player.gd > body.visible`) : il
   disparaissait d'une image sur deux. Les ennemis étant figés, l'invulnérabilité est inutile (retirée le 2026-11-24).
-- Deux Godot en même temps affichent « profil en lecture seule » : attendre la ligne FIN d'une série avant la suivante.
 - La banque Oculus n'était pas téléchargeable depuis la session (dépôt source non autorisé) : sons de Sévère en synthèse
   pure, contrôlés au spectre (`tools/audio/check_attack_sfx.py`). Le dire, ne pas prétendre l'avoir utilisée.
 ## Arène du Radôme 12 (2026-11-24)
@@ -112,8 +107,13 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   une arène non carrée ; un passage tout juste à la cote échoue au test de connexité : garder une marge (3,6 m pour 3 m).
 
 ## Mesure de performance (2026-12-02)
-- Une mesure d'images/s dans le cloud (rendu logiciel, ~3 s par image) ne vaut rien : livrer l'outil vérifié, la mesure se
-  fait sur le PC. Un script hors partie doit précharger `GameData` (ce n'est pas un autoload).
+- Images/s mesurées dans le cloud (rendu logiciel) = sans valeur : livrer l'outil, mesurer sur le PC ; précharger `GameData`.
+
+## Portes des vagues (2026-12-02)
+- Un repère qui doit se lire de jour (Radôme) comme de nuit (Cour) : pas d'additif (rose pâle sur ciel clair) ; un rouge
+  éclairci vers le blanc chaud vire à l'orange du feu. Une flèche HUD « bord d'écran » pour une cible pile derrière tombe
+  sous la barre de vie : regarder chaque capture, la relecture de code ne le voit pas. Jamais deux Godot à la fois
+  (suite et capture : « profil en lecture seule ») : attendre la ligne FIN.
 
 ## Attaques AAA de Brèche (2026-11-24)
 - **Corrections de Juan David en cours de session, dans ses mots** : « j'aimerais bien que Brèche ait un kit plus

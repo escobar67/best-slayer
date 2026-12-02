@@ -11,6 +11,24 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission à la demande « Suivi Best Slayer », PR #165, branche `claude/2026-12-02-portes-vagues`) :
+  **les vagues arrivent par des portes annoncées** (GDD Vagues & apparitions R9b, F6b ; idée retenue par Juan David le
+  2026-12-02). Une porte par vague (deux dès la vague 4 et toujours à plusieurs), tirée dans le flux `spawns` parmi les
+  portes de la carte (Cour : 8 à 24 m ; Radôme : 6 à 25 m, dont l'entrée sud), jamais celle de la vague précédente,
+  deux portes d'une vague à ≥ 30 m. Annoncée pendant la préparation ou la pause : arche rouge tournée vers le centre,
+  voile, chevrons au sol, lueur (`src/vfx/wave_gate_marker.gd`, `assets/shaders/fx_wave_gate.gdshader`) et double
+  flèche rouge hors écran placée « radar » au-dessus de la barre de vie (`src/ui/hud_gates.gd`). Les groupes sortent à
+  tour de rôle des portes (`src/gameplay/waves/wave_gates.gd`, `wave_manager.gd > _pick_gate_position`) ; héros sur la
+  porte → l'autre porte, sinon l'anneau F6 ; les renforts de boss et le filet de sécurité gardent l'anneau. Portes
+  sauvegardées avec la partie suspendue (`gates_prev`, `gates_next`) ; coop en réseau : envoyées aux invités dans les
+  bits libres de l'état de pause (`EventBatch.STATUS_GATES_SHIFT`, `WaveManager.gate_status` / `mirror_gates`). Données
+  `arena_waves.json > gates`, `gate_points`, `arena_maps.json` (Radôme), `data_version` 89. Décisions prises seul (à
+  valider en jeu) : nombre de portes, séparation 30 m, rayon de sortie 3 m, rouge des apparitions, flèches HUD.
+  Vérifié : suite GdUnit4 complète 2 189 cas, seul le test d'or échouait (écart voulu) → référence Linux régénérée à
+  part, stable sur deux passages ; 16 nouveaux tests ; captures 1280×720 (Compatibilité, rendu logiciel) Cour et Radôme
+  dans `production/qa/evidence/portes-vagues-2026-12-02/` (passe1 = première version, trop pâle). Non vérifié : rendu
+  Forward+ sur carte graphique, coop en réseau en vrai (le relais des portes n'est testé que côté hôte), son d'annonce
+  (aucun son dédié).
 - 2026-12-02 (Claude) : **garde-fou Git, plus de push direct sur `main`** (feuille de route M0). `.claude/hooks/validate-push.sh` bloque désormais (exit 2) `git push origin main`, `HEAD:main`, `refs/heads/main` et un
   push sans branche nommée depuis `main` ; pousser une autre branche depuis `main` reste permis, `release/*` garde
   l'avertissement. `AGENTS.md` §6 aligné (la ligne « la VM de Claude n'a pas accès GitHub » contredisait `bs-livraison`),
@@ -1653,9 +1671,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-02 (Claude, mission à la demande « Suivi Best Slayer », branche `claude/2026-12-02-portes-vagues`) :
-  **vagues qui arrivent par des portes annoncées**, une ou deux entrées au bord de l'arène, différentes à chaque vague,
-  signalées pendant la pause qui précède (`src/gameplay/waves/`, `assets/data/arena_waves.json`, `arena_maps.json`).
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
@@ -1740,6 +1755,10 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-12-02 (Claude, portes des vagues)** : à valider par Juan David en jeu (taille et rouge de l'arche, lisibilité
+  depuis la caméra, deux portes dès la vague 4). Suite possible : un son d'annonce de porte (`bs-team-son`, banque
+  existante), de vraies ouvertures dans le décor de la Cour (galeries) pour que les portes soient des passages bâtis,
+  et un test réseau qui vérifie l'affichage des portes chez l'invité (`tests/integration/net/`).
 - **2026-11-30 (audit, Codex)** : corriger les erreurs `add_child()` / `!is_inside_tree()` des effets de Brèche au lancement d'une partie au Radôme et pendant la vague ; vérifier l'arrivée à la caméra du joueur et l'absence d'erreurs moteur. Puis réduire la place du texte de progression au centre du combat (capture Demain-9 dans `production/audits/2026-11-30/`).
 - **2026-11-24 (Claude) — PRIORITÉ de Juan David : attaques AAA de Sévère, Brèche, Demain-9** (mêmes consignes que le
   Fantassin, GDD `feedback-et-juice.md` § Attaques AAA), puis repasse à regard neuf sur les trois.
