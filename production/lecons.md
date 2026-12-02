@@ -69,6 +69,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   drapeau d'écran envoyé par un client est borné par l'état du serveur et un plafond de temps.
 - Deux conversations fusionnent en parallèle : relire `origin/main` juste avant de fusionner, `data_version` +1 si les
   deux l'ont montée. Exe Windows contrôlable par Wine (`tools/release/wine_run.sh`).
+- 2026-12-02 : #155 a été fusionnée par une autre session pendant mes 14 min de suite. Pas besoin de rejouer : si
+  `git diff <arbre testé> origin/main` est vide (ou ne touche que hooks et docs), la suite déjà passée vaut pour `main`.
 - `-d` sans `--remote-debug` : la moindre erreur ouvre le débogueur et la suite attend pour toujours.
 
 ## Lisibilité en mêlée (session planifiée du 2026-11-23)
@@ -81,13 +83,9 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - La relecture DA a dit NON à la 1re passe (trait blanc « autocollant », chiffres trop éparpillés, recul inutile quand
   des ennemis sont entre caméra et héros : monter vaut mieux que reculer). Itérer avec ses valeurs chiffrées a marché.
 
-## Barres de vie à taille fixe (2026-11-23)
-- Une capture qui « a l'air bonne » ne prouve pas la valeur visée : la 1re capture montrait toutes les barres à 58 px
-  (borne basse) au lieu de 104 au premier plan, parce que `PROJECTION_MATRIX[1][1]` était négatif en Compatibilité
-  (opengl3). Le relecteur l'a soupçonné ; la recapture après `abs()` l'a prouvé. Mesurer en pixels sur la capture la
-  grandeur qu'on vient de régler avant de dire que c'est bon.
-
-## Code couleur (2026-11-23)
+## Barres de vie et code couleur du HUD (2026-11-23)
+- Une capture qui « a l'air bonne » ne prouve pas la valeur visée (barres à 58 px au lieu de 104 : `PROJECTION_MATRIX[1][1]`
+  négatif en Compatibilité, corrigé par `abs()`) : mesurer en pixels sur la capture la grandeur qu'on vient de régler.
 - Changer une couleur d'un élément de HUD oblige à revoir ses voisins : l'ivoire de la mi-vie effaçait la traînée
   blanche de vie perdue (relecture DA). Vérifier chaque état voisin (traînée, texte, fond) sur la capture.
 - Un retour d'impact dans la couleur d'un télégraphe peut imiter le télégraphe : raccourcir la pulsation sous le
@@ -144,6 +142,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 ## Augments (2026-11-30)
 - « Je ne clique jamais dessus, je ne vois pas l'intérêt » pour le Sablier fêlé : tester la valeur d'un légendaire en mêlée et face à un boss sans renfort. Les cartes générales nomment la compétence, les cartes de kit nomment la vraie attaque. Vérifier la jauge, les plafonds et les effets réels des nouveaux ultimes avant d'évaluer leur puissance.
 
-## Tests de simulation (2026-12-02, cape)
-- Un test de ressorts / animation qui avance au chronomètre échoue au hasard sous charge : pas fixe (`Skeleton3D` et
-  `AnimationPlayer` en mode manuel + `advance(dt)`), phase cosmétique fixée ; prouver par des mesures identiques sous charge.
+## Effets et texte d'objet (2026-12-02)
+- Un effet lancé depuis `play`/`_ready` pendant le chargement d'une scène échoue (`add_child()` refusé) et peut laisser un nœud orphelin qui casse tout ce qui suit : déclencher à la première image. Reproduire avec le vrai chemin (`MatchSettings.intro = true`), pas une scène de test.
+- Une référence golden par système (`.linux.json`) vieillit quand l'autre outil ne tourne que sous Windows : la rejouer en début de session cloud.
+- Texte 3D : taille fixe à l'écran pour l'info du joueur ; toujours une capture avant/après, et une 2e passe si la 1re est illisible.
+- Test de simulation (cape) instable sous charge : pas fixe (`Skeleton3D`/`AnimationPlayer` en mode manuel + `advance(dt)`), phase cosmétique fixée, mesures identiques sous charge comme preuve.
