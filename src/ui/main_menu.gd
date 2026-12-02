@@ -36,6 +36,7 @@ const SWORD_MODEL := preload("res://assets/models/weapons/wpn_epee_fantassin.glb
 var _resume_button: Button
 var _tutorial_button: Button
 const OptionsMenu := preload("res://src/ui/options_menu.gd")
+const CreditsScreen := preload("res://src/ui/credits_screen.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const ROSTER_CONCEPT := preload("res://assets/ui/roster/roster_eres_faille.png")
 const FANTASSIN_CONCEPT := preload("res://assets/ui/roster/fantassin_splash.png")
@@ -52,6 +53,9 @@ var _seed_error: Label
 var _stats: Label
 var _main_box: VBoxContainer
 var _options: VBoxContainer
+## Écran de crédits (polices, sons, modèles sous licence, moteur), ouvert depuis la ligne secondaire de l'accueil.
+var _credits: VBoxContainer
+var _credits_button: Button
 var _roster_panel: Control
 var _hero_button: Button
 var _roster_choices: VBoxContainer
@@ -123,6 +127,10 @@ func _ready() -> void:
 	_options.closed.connect(func() -> void:
 		_options.visible = false
 		_main_box.visible = true)
+	_credits = CreditsScreen.new()
+	_credits.visible = false
+	center.add_child(_credits)
+	_credits.connect("closed", _close_credits)
 	_build_roster_panel()
 	_net_panel = NetLobbyPanel.new()
 	_net_panel.name = "NetLobbyPanel"
@@ -170,7 +178,8 @@ func _ready() -> void:
 	extra_row.add_theme_constant_override("separation", 8)
 	for b: Button in [_button(tr("menu.hub"), func() -> void: get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")),
 			_button(tr("menu.court"), func() -> void:
-				get_tree().change_scene_to_file("res://src/levels/astres_morts/cour_des_astres_morts.tscn"))]:
+				get_tree().change_scene_to_file("res://src/levels/astres_morts/cour_des_astres_morts.tscn")),
+			_credits_entry()]:
 		b.custom_minimum_size = Vector2(0, 38)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 15)
@@ -860,6 +869,25 @@ func _mark(buttons: Dictionary, selected: String) -> void:
 		b.text = ("◆  " + base) if id == selected else base
 		for key in ["font_pressed_color", "font_hover_pressed_color"]:
 			b.add_theme_color_override(key, Color(1.0, 0.86, 0.5))
+
+
+## Bouton « Crédits » de la ligne secondaire (à côté du hub et de la Cour) : l'ordre validé de l'accueil ne change pas.
+func _credits_entry() -> Button:
+	_credits_button = _button(tr("menu.credits"), _open_credits)
+	_credits_button.name = "CreditsButton"
+	return _credits_button
+
+
+func _open_credits() -> void:
+	_main_box.visible = false
+	_credits.visible = true
+	_credits.call("focus_first")
+
+
+func _close_credits() -> void:
+	_credits.visible = false
+	_main_box.visible = true
+	_credits_button.grab_focus()
 
 
 func _close_roster() -> void:
