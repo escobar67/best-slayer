@@ -104,16 +104,16 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   des canaux de `fx_noise.png` (B = filets le long de X) avant de les poser sur un maillage.
 - Les outils de capture rendaient le héros invulnérable, ce qui le fait clignoter (`player.gd > body.visible`) : il
   disparaissait d'une image sur deux. Les ennemis étant figés, l'invulnérabilité est inutile (retirée le 2026-11-24).
-- Deux Godot en même temps (deux séries de captures qui se chevauchent) affichent « profil en lecture seule » dans
-  l'image : attendre la ligne FIN d'une série avant d'en lancer une autre.
+- Deux Godot en même temps affichent « profil en lecture seule » : attendre la ligne FIN d'une série avant la suivante.
 - La banque Oculus n'était pas téléchargeable depuis la session (dépôt source non autorisé) : sons de Sévère en synthèse
   pure, contrôlés au spectre (`tools/audio/check_attack_sfx.py`). Le dire, ne pas prétendre l'avoir utilisée.
 ## Arène du Radôme 12 (2026-11-24)
-- Une scène de test d'arène valide la géométrie, pas le jeu réel : les apparitions en partie passent par `SpawnPlacer`
-  (carré de 27 m), pas par les marqueurs de la scène. Pour une arène qui n'est pas carrée, vérifier le placement réel
-  avant de la brancher (relecture level design).
-- Un test de connexité sur grille échoue pour un passage tout juste à la cote (3,2 m pour 3 m) : laisser une marge
-  (3,6 m) plutôt que de tricher sur la grille.
+- Une scène de test d'arène valide la géométrie, pas le jeu : vérifier le placement réel (`SpawnPlacer`) avant de brancher
+  une arène non carrée ; un passage tout juste à la cote échoue au test de connexité : garder une marge (3,6 m pour 3 m).
+
+## Mesure de performance (2026-12-02)
+- Une mesure d'images/s dans le cloud (rendu logiciel, ~3 s par image) ne vaut rien : livrer l'outil vérifié, la mesure se
+  fait sur le PC. Un script hors partie doit précharger `GameData` (ce n'est pas un autoload).
 
 ## Attaques AAA de Brèche (2026-11-24)
 - **Corrections de Juan David en cours de session, dans ses mots** : « j'aimerais bien que Brèche ait un kit plus

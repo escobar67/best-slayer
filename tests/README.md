@@ -77,6 +77,19 @@ après le départ, sans dégâts), capture du télégraphe vu par l'invité avec
 `decor`, mode d'emploi en tête du fichier). `tests/integration/net/net_guest_replicas_test.gd` rejoue 60 s de partie dans la
 vraie arène d'un invité (≈ 75 s).
 
+## Mesure de performance réelle (feuille de route M0)
+
+`tests/perf/arena_60_enemies.tscn` mesure le **vrai rendu** sur la machine (V-Sync coupée) : Cour des Astres puis
+Radôme 12, arène vide, 30 puis 60 ennemis, combo, compétence. Images/s, 1 % bas, 95e centile, temps GPU, appels de
+dessin, verdict par rapport au budget ADR-0012 (16,6 ms, 2 000 appels).
+
+- Windows : double-clic sur `tools/perf/mesure_perf.bat` (≈ 2 min, ne pas toucher au clavier).
+- Éditeur : ouvrir la scène, F6 (héros, nombre d'ennemis, cartes et durée réglables dans l'inspecteur).
+- Ligne de commande : `<godot> --path . res://tests/perf/arena_60_enemies.tscn -- <héros> <ennemis> <secondes> --quit`.
+- Rapport : `production/qa/perf/arena_60_ennemis_<date>.md` (dossier utilisateur du jeu hors éditeur).
+- Dans le cloud (rendu logiciel), les chiffres ne veulent rien dire : seule la mesure sur le PC compte.
+  `tools/qa/bench_arena.gd` reste le banc de simulation sans rendu.
+
 ## Test Naming
 
 - Fichier `[système]_[fonctionnalité]_test.gd`, fonction `test_[scénario]_[attendu]`.
