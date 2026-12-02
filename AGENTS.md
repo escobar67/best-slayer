@@ -47,7 +47,10 @@ Une phrase par ligne dans `production/HANDOFF.md` : quoi, où (fichiers), état,
   Pour remplacer `main`, garder d'abord l'ancien dans une branche `backup/...`.
 - Jamais de copie de dossier ni de ZIP du projet comme « nouvelle base » : toujours une branche issue de `main`.
 - Ne pas commiter `design/art/animation-workshop/*.blend` sans git-lfs actif (sinon on pousse un pointeur cassé).
-  La VM de Claude n'a ni git-lfs ni accès GitHub : Juan David pousse depuis son PC.
+  La VM de Claude n'a pas git-lfs : les `.blend` se poussent depuis le PC de Juan David.
+- Jamais de push direct sur `main` : chaque outil pousse sa branche (`claude/...`, `codex/...`) et passe par une PR,
+  fusionnée seulement quand la suite GdUnit4 complète a tourné et est verte (`bs-livraison` §6). Côté Claude Code,
+  `.claude/hooks/validate-push.sh` bloque ce push (2026-12-02, feuille de route M0).
 - Fichiers locaux jamais publiés : `assets/audio/music/_local/` (musique sous droits).
 - Quand un outil termine, il écrit dans `production/HANDOFF.md` si ses commits sont poussés ou seulement locaux.
 
