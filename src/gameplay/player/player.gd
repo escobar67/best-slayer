@@ -61,6 +61,8 @@ const HERO_ENERGY := Color(0.25, 0.95, 0.85)
 signal special_attack(kind: String)
 signal plunge_landed(hits: int)
 signal combo_cue(kind: String)
+## Esquive au dernier moment : un vrai coup ennemi a été évité pendant le dash (`hero_controller.json > read_dodge`).
+signal read_dodge
 
 @export_group("Vie")
 @export var max_health := 100.0
@@ -258,6 +260,12 @@ var _riposte_left: float:
 	set(value):
 		_riposte_ticks = _cooldown_ticks(value)
 var _riposte_healed := 0.0
+## Esquive au dernier moment (`hero_controller.json > read_dodge`, 2026-12-02) : ce dash a déjà été lu ; ticks restants
+## du coup renforcé ; vrai quand un coup renforcé a touché pendant ce tick (le bonus tombe au tick suivant : toutes
+## les cibles du même coup en profitent).
+var _read_this_dash := false
+var _read_ticks := 0
+var _read_spent := false
 ## Légendaire « Tempête d’Emprise » : ticks pendant lesquels les éclats d’Emprise ne remplissent pas la jauge.
 var _burst_gain_lock_ticks := 0
 ## Plafond de réduction de recharge qu'il reste au lancer de lame en cours (< 0 = pas de plafond).
@@ -682,6 +690,11 @@ func _step(delta: float) -> void:
 	_return_cut_ticks = maxi(_return_cut_ticks - 1, 0)
 	_burst_gain_lock_ticks = maxi(_burst_gain_lock_ticks - 1, 0)
 	_riposte_ticks = maxi(_riposte_ticks - 1, 0)
+	if _read_spent:
+		_read_spent = false
+		_read_ticks = 0
+	else:
+		_read_ticks = maxi(_read_ticks - 1, 0)
 	if not is_dashing:
 		_ticks_since_dash += 1
 	_skill_cd_ticks = maxi(_skill_cd_ticks - 1, 0)
@@ -877,6 +890,7 @@ func _start_dash(input_dir: Vector3) -> void:
 	_dash_direction.y = 0.0
 	_dash_direction = _dash_direction.normalized()
 	is_dashing = true
+	_read_this_dash = false
 	Audio.play("severe_glisse" if levitates() else _attack_sfx("dash", "dash"), global_position)
 	if hero_id == "severe" and SevereFx.enabled(self):
 		SevereFx.dash(get_parent(), global_position, _dash_direction, self)
@@ -1496,6 +1510,10 @@ func melee_reach() -> float:
 
 func _hero_opts(extra: Dictionary = {}) -> Dictionary:
 	var o := {"source": self, "team": "hero", "damage_stat": damage_multiplier(), "crit_damage": stat("crit_damage")}
+	if _read_ticks > 0 and not bool(extra.get("soft", false)):
+		# Coup renforcé par une esquive lue : bonus de dégâts, rendu comme un coup lourd
+		o["damage_stat"] = float(o["damage_stat"]) * (1.0 + float(_read_cfg().get("damage_bonus", 0.0)))
+		o["empowered"] = true
 	o.merge(extra, true)
 	return o
 
@@ -1691,6 +1709,71 @@ func practice_guard_impact() -> bool:
 	_roster_kit.store_impact(8.0)
 	Audio.play(_attack_sfx("parry", "shield_block"), global_position)
 	return true
+
+
+# --- Esquive au dernier moment ---------------------------------------------------
+
+## Réglages de l'esquive lue (`hero_controller.json > read_dodge`).
+func _read_cfg() -> Dictionary:
+	return GameData.get_domain("hero_controller").get("read_dodge", {})
+
+
+## Vrai tant que le prochain coup du héros est renforcé par une esquive lue (HUD, tests).
+func is_read_empowered() -> bool:
+	return _read_ticks > 0
+
+
+## Appelé par `Combat.apply` (serveur seulement) quand un coup est ignoré parce que le héros est invulnérable.
+## Un vrai coup ennemi évité pendant le dash (ou la ruée invulnérable qui le prolonge) est « lu », une fois par dash :
+## le dash redevient prêt peu après la fin du dash en cours et le prochain coup est renforcé (GDD Contrôleur du héros,
+## Player Fantasy). Aucun ralenti : le multijoueur partage le temps.
+func on_hit_evaded(packet: RefCounted) -> void:
+	var cfg := _read_cfg()
+	if _dead or not bool(cfg.get("enabled", false)):
+		return
+	var dodging := is_dashing or (_strike_ticks_left > 0 and _special_kind == "dash")
+	if not HeroKit.is_read_dodge(dodging, _read_this_dash, packet.soft):
+		return
+	_read_this_dash = true
+	var dash_left := float(_dash_ticks_left) / TICKS_PER_SECOND if is_dashing else 0.0
+	var floor_extra := float(GameData.get_domain("hero_controller").get("dash", {}).get("cooldown_min_extra_seconds", 0.25))
+	_dash_cooldown_left = HeroKit.read_dodge_cooldown(_dash_cooldown_left, dash_left,
+		float(cfg.get("refill_after_dash_seconds", 0.25)), floor_extra)
+	_read_ticks = _cooldown_ticks(float(cfg.get("empowered_seconds", 1.5)))
+	_read_spent = false
+	read_dodge.emit()
+	combo_cue.emit("esquive_lue")
+	var color := Color(str(cfg.get("flash_color", "#ffd25a")))
+	_flash(color, float(cfg.get("flash_strength", 1.0)))
+	Audio.play(str(cfg.get("sound", "esquive_lue")), global_position)
+	# Éclat or de part et d'autre du buste, en travers du dash (jamais un cercle au sol : leçon du 2026-11-22)
+	var sp: Dictionary = cfg.get("sparks", {})
+	var side := _dash_direction.cross(Vector3.UP)
+	if side.length() < 0.1:
+		side = Vector3.RIGHT
+	for s in [-1.0, 1.0]:
+		ImpactSparks.spawn(get_parent(), global_position + Vector3(0.0, 1.1, 0.0), side * s + Vector3(0.0, 0.6, 0.0),
+			color, int(float(sp.get("count", 14)) * 0.5), float(sp.get("speed", 7.5)), float(sp.get("life", 0.32)),
+			float(sp.get("size", 1.0)))
+
+
+## Le coup renforcé a touché `target` : étincelles or sur la première cible, bonus retiré au tick suivant.
+func _spend_read_dodge(target: Object) -> void:
+	if _read_spent:
+		return
+	_read_spent = true
+	var cfg := _read_cfg()
+	var hs: Dictionary = cfg.get("hit_sparks", {})
+	if target is Node3D and is_instance_valid(target):
+		# Gerbes sur les côtés et vers le haut : vers l'avant, la cible elle-même les cacherait à la caméra
+		var at: Vector3 = (target as Node3D).global_position + Vector3(0.0, 1.0, 0.0)
+		var side := (at - global_position).cross(Vector3.UP).normalized()
+		if side.length() < 0.1:
+			side = Vector3.RIGHT
+		for s in [-1.0, 1.0]:
+			ImpactSparks.spawn(get_parent(), at, side * s + Vector3(0.0, 0.8, 0.0), Color(str(cfg.get("flash_color", "#ffd25a"))),
+				int(float(hs.get("count", 10)) * 0.5), float(hs.get("speed", 8.0)), float(hs.get("life", 0.28)),
+				float(hs.get("size", 1.0)))
 
 
 # --- Dégâts reçus -------------------------------------------------------------
@@ -2690,8 +2773,9 @@ func _hit_stop(duration_ms: int, extra_nodes: Array = []) -> void:
 	Feedback.hitstop(duration_ms, nodes)
 
 
-func _flash(color: Color) -> void:
-	var intensity := Feedback.flash_strength(false)
+## `strength` : part de l'éclat habituel (0,6 pour l'esquive lue : le visage et le bras restent lisibles).
+func _flash(color: Color, strength := 1.0) -> void:
+	var intensity := Feedback.flash_strength(false) * strength
 	if intensity <= 0.0:
 		return
 	if not _model_mats.is_empty():
@@ -2898,6 +2982,8 @@ func add_ult_charge(amount: float) -> void:
 func _on_hit_landed_for_ult(packet: RefCounted, target: Object) -> void:
 	if packet.source == self and not _dead and target != self:
 		_ult.gain_hit(packet.tag)
+		if _read_ticks > 0 and not packet.soft:
+			_spend_read_dodge(target)
 		if _riposte_left > 0.0:
 			_riposte_heal(float(packet.final_damage))
 
