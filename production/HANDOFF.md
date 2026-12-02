@@ -18,13 +18,41 @@
   prêt (Sévère), chevron (Demain-9). Finisher prêt (y compris le finisher « pause ») : forme doublée, +35 %, plus
   opaque. Masqué en plan cinématique, pause, K.O., écran de fin ; option « Curseur de visée » (Options > Jeu, activée
   par défaut). Fichiers : `src/ui/aim_cursor_model.gd`, `src/ui/hud_aim_cursor.gd` (ajouté par `hud_extra.gd`),
-  `player.gd > aim_preview()` (lecture seule), `hud.json > aim_cursor` (`data_version` 90), réglage `aim_cursor`,
+  `player.gd > aim_preview()` (lecture seule), `hud.json > aim_cursor` (`data_version` 91), réglage `aim_cursor`,
   clé `options.aim_cursor`, tests `tests/unit/ui/aim_cursor_model_test.gd` et `tests/integration/ui/aim_cursor_test.gd`,
   captures `production/qa/evidence/curseur-visee-2026-12-02/` (`tools/qa/capture_curseur_visee.gd`). Décisions prises
   seul : glyphe 2D à l'écran plutôt qu'un marquage au sol (les cercles au sol sont réservés aux télégraphes ennemis),
   ivoire neutre (aucune couleur réservée), toujours droit. Reste : avis de Juan David en jeu sur carte graphique
   (taille 1,3 et opacité 0,7 à ajuster dans `hud.json` si trop ou pas assez visible). Suite complète après fusion de
   `main` : 2 202 cas, 0 échec. Commits poussés sur la branche `claude/2026-12-02-curseur-visee`, PR #162.
+- 2026-12-02 (Claude, mission à la demande, PR #163, branche `claude/2026-12-02-alerte-sonore-ennemis`, commits poussés) :
+  **chaque ennemi annonce son attaque avec son propre son** (GDD Sons & musique R6, CA-06). Faucheur : lame tirée du
+  fourreau + tintement d'acier ; Tireur : gorge qui se remplit + aspiration ; Tank : acier qui grince + verrou qui
+  claque. 2 variantes chacun, montées de prises réelles CC0 BigSoundBank par `tools/audio/build_telegraph_sfx.py`
+  (aucune synthèse). Câblage : `audio.json > enemy_telegraphs` + `Audio.play_telegraph(enemy_id, …)` dans `enemy.gd`,
+  `enemy_ranged.gd`, `tank.gd` ; repli sur `telegraph` pour un type absent. Le Pétard garde `fuse_beep`, les boss
+  gardent `telegraph` (porte la baisse de musique) sous leurs `bos_<id>_windup_*`. Temps forts calés avant la plus
+  courte préparation possible de chaque type ; niveaux égalisés sur 300 ms (relecture audio indépendante : 1re passe
+  NON, corrigée). Vérifié : suite GdUnit4 complète, outil `tools/qa/ecoute_telegraphes.gd` (vraie arène, vraie IA :
+  chaque type lance bien son fichier, variantes alternées ; preuves `production/qa/evidence/ecoute-telegraphes-*`).
+  **Non vérifié : l'écoute** (aucune sortie audio dans le cloud) — à juger à l'oreille par Juan David, volumes dans
+  `audio.json` (`telegraph_faucheur` −3,5 dB, `telegraph_tireur` +0,5, `telegraph_tank` −0,5). Limite connue,
+  antérieure : en coop, les invités n'entendent aucune préparation d'ennemi (l'IA tourne chez l'hôte, rien n'est
+  répliqué pour l'audio).
+- 2026-12-02 (Claude, mission « Passer l'interface en Cinzel et Inter » de la page de suivi) : **typographie unique
+  Cinzel + Inter** dans les deux styles d'interface. `src/core/ui_fonts.gd` : `title()` / `tech()` = Cinzel,
+  `number()` = Inter gras à chiffres tabulaires (chiffres de dégâts, objets ramassés) ; style classique : titres à 75 %
+  (`UiTheme.heading_size` dans les deux styles), boutons en Inter. Chiffres lisibles : le 1 de Cinzel se lisait « I »,
+  donc vague et niveau du HUD (`hud.gd`), touche « [1] » des cartes d'offre (`levelup_card.gd`), valeurs « avant → après »
+  de la forge (`forge_shop.gd`) et touches sous les icônes (`hud_ability_icon.gd`) passent en Inter. Pirata One et
+  Oxanium ne sont plus chargées (fichiers gardés, exclus de l'export dans `export_presets.cfg`). Docs : art bible, guide
+  `design/ux/style-interface.md` § 3, `assets/ui/fonts/CREDITS.md`. Tests `tests/unit/ui/ui_theme_fonts_test.gd`
+  (dont balayage de `src/` contre les anciennes polices, vu échouer sur une référence plantée). Captures
+  `production/qa/evidence/typo-*-{classique,celeste}-{avant,apres}-1920x1080.jpg` (`tools/qa/capture_typographie.gd
+  -- <étiquette> <style> [hud-seul]`, avec `--fixed-fps 30` pour les chiffres de dégâts). Suite complète après fusion de
+  `main` (dont la CI réparée, #158) : 2 182 / 2 182, code 0 (Godot 4.7.2 Linux, cloud).
+  Relecture indépendante faite, ses points corrigés. Poussé sur `claude/2026-12-02-typo-cinzel-inter`, PR #160, fusionnée dans `main`.
+  Reste : validation par Juan David sur son PC ; page web `tools/release/page_alpha/` encore en Pirata One / Oxanium.
 - 2026-12-02 (Claude) : **un seul script de test + CI réparée** (feuille de route M0). `tools/run_tests.sh` (Linux,
   cloud, CI ; télécharge Godot s'il manque) et `tools/run_tests.bat` (Windows, double-clic) lancent la même suite sans
   écran ; ils affichent le détail de chaque échec (rapport + lignes du moteur). `.github/workflows/tests.yml` utilise le
