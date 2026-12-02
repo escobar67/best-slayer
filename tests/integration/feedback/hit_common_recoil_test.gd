@@ -43,7 +43,12 @@ func test_hero_hit_moves_the_body_back_then_restores_it() -> void:
 	Combat.hit(e, 5.0, player.global_position, 0.0, {"source": player, "team": "hero"})
 	Combat.events().damage_taken.disconnect(on_hit)
 	# Diagnostic (CI du 2026-12-02 : recul absent sur la CI seulement) : dire quelle condition de `_hit_recoil` bloque
-	var why := "paquet reçu : %d" % seen.size()
+	var sig: Signal = Combat.events().damage_taken
+	var why := "paquet reçu : %d, Feedback branché %s, écouteurs %d, Feedback dans l'arbre %s" % [seen.size(),
+		sig.is_connected(Feedback._on_damage_taken), sig.get_connections().size(), Feedback.is_inside_tree()]
+	for conn in sig.get_connections():
+		var cb: Callable = conn["callable"]
+		why += "\n  écouteur : %s.%s" % [cb.get_object(), cb.get_method()]
 	if not seen.is_empty():
 		var pk: RefCounted = seen[0]
 		why += ", dégâts finaux %s, équipe %s, doux %s, origine %s, cible %s, dans l'arbre %s, corps %s, réglage recul %s" % [
