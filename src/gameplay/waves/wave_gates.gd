@@ -1,0 +1,102 @@
+extends RefCounted
+## Portes des vagues (GDD Vagues & apparitions, R9b et F6b ; idée retenue le 2026-12-02 « Vagues qui arrivent par des
+## portes annoncées, différentes à chaque vague »). Chaque vague arrive par une ou deux entrées au bord de l'arène,
+## tirées parmi les portes de la carte (`gate_points` de `arena_waves.json`, remplacées par celles de la carte dans
+## `arena_maps.json`). Aucune porte de la vague précédente n'est reprise quand il en reste assez, et deux portes de
+## la même vague sont séparées d'au moins `gates.min_separation` m. Les groupes sortent ensuite à tour de rôle d'un
+## cercle de `gates.spread` m autour de leur porte.
+##
+## Logique pure : configuration, flux de hasard `spawns` et test « sol libre » injectés (même schéma que SpawnPlacer).
+##
+## Exemple :
+##   var ids := WaveGates.pick(WaveGates.points(cfg), WaveGates.count(w, n, cfg), previous, cfg, Rng.stream("spawns"), is_free)
+
+const GameRng := preload("res://src/core/game_rng.gd")
+const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
+
+
+## Réglages des portes (`gates` de la configuration des vagues) ; vide si absents.
+static func settings(cfg: Dictionary) -> Dictionary:
+	var g: Variant = cfg.get("gates", {})
+	return g if g is Dictionary else {}
+
+
+## Vrai si les vagues de cette carte arrivent par des portes (réglage actif et au moins une porte).
+static func enabled(cfg: Dictionary) -> bool:
+	return bool(settings(cfg).get("enabled", false)) and not points(cfg).is_empty()
+
+
+## Centres des portes de la carte, au sol (y = 0), dans l'ordre des données : `gate_points` = [[x, z], …].
+static func points(cfg: Dictionary) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for p: Variant in cfg.get("gate_points", []):
+		if p is Array and (p as Array).size() >= 2:
+			out.append(Vector3(float(p[0]), 0.0, float(p[1])))
+	return out
+
+
+## Nombre de portes ouvertes à la vague `w` avec `heroes` héros : `gates.count` (1), puis `gates.count_late` (2) à
+## partir de la vague `gates.late_from_wave`, et au moins `gates.coop_count` (2) à plusieurs.
+## Exemple (1 / 2 dès la vague 4 / 2 en coop) : count(1, 1) → 1 ; count(4, 1) → 2 ; count(1, 2) → 2.
+static func count(w: int, heroes: int, cfg: Dictionary) -> int:
+	var g := settings(cfg)
+	var n := int(g.get("count", 1))
+	if w >= int(g.get("late_from_wave", 999)):
+		n = int(g.get("count_late", n))
+	if heroes > 1:
+		n = maxi(n, int(g.get("coop_count", n)))
+	return maxi(n, 1)
+
+
+## Tire `n` portes (indices dans `gate_points`) pour la vague qui vient.
+## 1. Candidates : les portes utilisables (`usable(centre)`, ex. sol libre) qui n'étaient PAS ouvertes à la vague
+##    précédente (`previous`) ; s'il en reste moins de `n`, toutes les portes utilisables ; sans porte utilisable,
+##    toutes les portes.
+## 2. La première porte est tirée uniformément ; chaque porte suivante est tirée parmi les candidates restantes à au
+##    moins `gates.min_separation` m de toutes celles déjà prises, ou, s'il n'y en a pas, parmi toutes les restantes.
+## Le résultat est trié (ordre des données) pour que la suite de la vague ne dépende pas de l'ordre du tirage.
+static func pick(gate_points: Array[Vector3], n: int, previous: Array, cfg: Dictionary, rng: GameRng,
+		usable: Callable = Callable()) -> Array[int]:
+	var out: Array[int] = []
+	if gate_points.is_empty() or n <= 0:
+		return out
+	var all_ids: Array[int] = []
+	for i in gate_points.size():
+		if not usable.is_valid() or bool(usable.call(gate_points[i])):
+			all_ids.append(i)
+	if all_ids.is_empty():
+		for i in gate_points.size():
+			all_ids.append(i)
+	var candidates: Array[int] = []
+	candidates.assign(all_ids.filter(func(i: int) -> bool: return not previous.has(i)))
+	if candidates.size() < mini(n, all_ids.size()):
+		candidates = all_ids.duplicate()
+	var min_sep := float(settings(cfg).get("min_separation", 0.0))
+	while out.size() < n and not candidates.is_empty():
+		var far: Array = candidates.filter(func(i: int) -> bool:
+			for j in out:
+				if SpawnPlacer.flat_distance(gate_points[i], gate_points[j]) < min_sep:
+					return false
+			return true)
+		var choice := int(rng.pick(far if not far.is_empty() else candidates))
+		out.append(choice)
+		candidates.erase(choice)
+	out.sort()
+	return out
+
+
+## Point d'arrivée d'un groupe à la porte `gate` : jusqu'à `gates.attempts` essais (angle uniforme, rayon uniforme dans
+## [0 ; `gates.spread`]) qui respectent R9 (dans l'arène, sol libre, à ≥ `spawn_min_distance` de tout héros, hors
+## danger, `SpawnPlacer.is_valid`). Renvoie Vector3.INF si aucun essai n'est valable (un héros campe sur la porte) :
+## l'appelant essaie alors l'autre porte, puis l'anneau habituel (F6).
+static func spawn_at(gate: Vector3, heroes: Array, hazards: Array, cfg: Dictionary, rng: GameRng,
+		is_free: Callable) -> Vector3:
+	var g := settings(cfg)
+	var spread := float(g.get("spread", 3.0))
+	for attempt in int(g.get("attempts", 10)):
+		var a := rng.range_f(0.0, TAU)
+		var r := rng.range_f(0.0, spread)
+		var pos := Vector3(gate.x + cos(a) * r, 0.0, gate.z + sin(a) * r)
+		if SpawnPlacer.is_valid(pos, heroes, hazards, cfg, is_free):
+			return pos
+	return Vector3.INF

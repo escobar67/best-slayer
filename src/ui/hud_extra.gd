@@ -48,6 +48,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
 	add_child(preload("res://src/ui/hud_danger.gd").new())
+	add_child(preload("res://src/ui/hud_gates.gd").new())   # portes de la vague qui vient (R9b, 2026-12-02)
 	var aim := preload("res://src/ui/hud_aim_cursor.gd").new()   # curseur de visée (2026-12-02)
 	aim.hud = hud
 	add_child(aim)
