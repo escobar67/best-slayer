@@ -12,6 +12,10 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   en le comparant vraiment à sa référence, depuis la caméra de jeu.
 - Juan David ne gère pas les fusions : tout doit être sur `main` quand il teste. Aucun doublon avec les autres sessions.
 - Pas de ralenti propre à un seul joueur (multijoueur).
+- Visée (Juan David, 2026-12-02, sur le curseur flottant de la PR #162) : « Pas un grand fan du tout du viseur, j'imaginais
+  vraiment plus un viseur comme dans les jeux AAA. Le viseur doit être fixe […] il faut bien viser avec le viseur. Même si
+  on vise vers le haut, le projectile part vers le haut » (ennemis volants à venir). Décidé : un viseur unique, tout suit
+  le viseur en 3D, mêlée comprise ; aide légère à la manette.
 - Mission « à la demande » lancée sans son message (id + intitulé) : lire `lecons.md` d'abord, puis `ps -o lstart -p 1`
   = `run_at` d'UNE mission « running » de la base de la page ; recouper avec les PR brouillon ; sinon ne rien deviner.
 
