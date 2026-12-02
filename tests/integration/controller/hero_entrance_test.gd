@@ -99,3 +99,22 @@ func test_replica_death_is_not_flattened() -> void:
 	assert_str(str(p.get_node("HeroEntrance").call("current_phase"))).is_equal("death")
 	p.call("apply_replica_state", 50.0, 100.0, false)
 	assert_str(str(p.get_node("HeroEntrance").call("current_phase"))).is_equal("revive")
+
+
+## Audit du 2026-11-30 : l'arrivée de Brèche a un effet à l'instant 0 ; lancé depuis `play` pendant le `_ready` de
+## l'arène, il appelait `add_child()` sur un nœud occupé (erreurs moteur, effet perdu). Il part à la première image.
+func test_arrival_effect_at_time_zero_fires_on_the_first_frame_not_inside_play() -> void:
+	# Arrange
+	var p := _hero("breche")
+	await get_tree().process_frame
+	var ent := p.get_node("HeroEntrance")
+	var events: Array = Rules.resolve((p.get("hero") as Dictionary)["entrance"], "arrival").get("fx", [])
+	assert_float(float((events[0] as Dictionary).get("at", 1.0))).is_equal(0.0)
+	# Act
+	assert_bool(bool(ent.call("play", "arrival"))).is_true()
+	var fired_in_play := (ent.get("_fired") as Dictionary).size()
+	await get_tree().process_frame
+	# Assert
+	assert_int(fired_in_play).is_equal(0)
+	assert_bool((ent.get("_fired") as Dictionary).has(0)).is_true()
+	ent.call("stop")

@@ -7,6 +7,8 @@ const CapeVivante := preload("res://src/gameplay/player/cape_vivante.gd")
 const CapeMeasure := preload("res://tools/qa/cape_measure.gd")
 const HeroAnimator := preload("res://src/gameplay/player/hero_animator.gd")
 const CHAINS := ["d", "m", "g"]
+## Pas de simulation des tests : une image à 60 i/s, la cible du jeu.
+const DT := 1.0 / 60.0
 
 var _model: Node3D
 var _sk: Skeleton3D
@@ -35,6 +37,14 @@ func _install() -> void:
 	ap.play(HeroAnimator.install_posture(ap))
 	_cape = CapeVivante.install(_model, _cfg())
 	_m = CapeMeasure.new(_model)
+	# Pas fixe (2026-12-02) : le test pilote lui-même l'animation, la cape et le squelette, à `DT` par pas. Au temps
+	# réel, la durée des images (charge de la suite complète) changeait le résultat : 1,2 à 1,3 cm de cape dans le corps
+	# une fois sur deux en suite complète, jamais seul.
+	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_sk.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	_cape.set_process(false)
+	# Phase de rafale fixée : en jeu elle est tirée au hasard cosmétique (`Rng.cosmetic()`, différent à chaque lancement)
+	_cape.set("_phase", 0.0)
 	_sk.skeleton_updated.connect(_on_updated)
 
 
@@ -53,25 +63,30 @@ var _want_pen := false
 var _last_pen := {}
 
 
-## Avance la simulation de `seconds` (temps réel du moteur), le modèle avançant à `speed` m/s vers l'avant.
-func _run_for(seconds: float, speed: float) -> Dictionary:
+## Avance la simulation de `seconds` à pas fixe `DT` (aucun temps réel), le modèle avançant à `speed` m/s vers
+## l'avant. Ordre d'une image de jeu : le héros bouge, la cape lit sa vitesse (`process_priority` -100), l'animation
+## pose le squelette, puis les ressorts tournent dans la mise à jour différée du squelette. `pen` : mesure la
+## pénétration (`CapeMeasure.penetration`) à la dernière mise à jour, résultat dans `res.pen`.
+func _run_for(seconds: float, speed: float, pen := false) -> Dictionary:
 	# Clip joué comme en jeu : course en mouvement, idle à l'arrêt
 	var ap := _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	var clip := "run" if speed > 0.0 else "posture/idle"
 	if ap.current_animation != clip:
 		ap.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 		ap.play(clip, 0.12)
-	var res := {"nan": false, "max_off": 0.0, "ang_max": -999.0, "ang_last": 0.0}
-	var t := 0.0
+	var res := {"nan": false, "max_off": 0.0, "ang_max": -999.0, "ang_last": 0.0, "pen": {}}
 	var fwd := _model.global_basis.z
-	var last := Time.get_ticks_usec()
-	while t < seconds:
+	var steps := maxi(1, roundi(seconds / DT))
+	for k in steps:
+		_model.global_position += fwd * speed * DT
+		_cape.call("advance", DT)
+		ap.advance(DT)
+		_last_pen = {}
+		_want_pen = pen and k == steps - 1
+		_snap = {}
+		_sk.advance(DT)
 		await get_tree().process_frame
-		var now := Time.get_ticks_usec()
-		var dt := float(now - last) / 1000000.0
-		last = now
-		t += dt
-		_model.global_position += fwd * speed * dt
+		assert_bool(_snap.has("off")).override_failure_message("pas %d : squelette non mis à jour" % k).is_true()
 		if _snap.has("off"):
 			for x: float in _snap.off:
 				res.nan = res.nan or is_nan(x)
@@ -80,17 +95,8 @@ func _run_for(seconds: float, speed: float) -> Dictionary:
 			res.nan = res.nan or is_nan(a.x)
 			res.ang_max = maxf(res.ang_max, a.x)
 			res.ang_last = a.x
+	res.pen = _last_pen
 	return res
-
-
-func _pen() -> Dictionary:
-	_last_pen = {}
-	_want_pen = true
-	for i in 20:
-		await get_tree().process_frame
-		if not _last_pen.is_empty():
-			break
-	return _last_pen
 
 
 func test_glb_has_three_chains_of_four_cape_bones_under_the_hips() -> void:
@@ -154,12 +160,11 @@ func test_cape_does_not_go_through_the_body_or_over_the_back_blades() -> void:
 	_install()
 	# Rejoue la phase de rafale qui a révélé le contact en course.
 	_cape.set("_phase", 5.5)
-	await _run_for(0.5, 0.0)
-	var at_rest := await _pen()
-	await _run_for(0.6, 7.0)
-	var running := await _pen()
+	var at_rest: Dictionary = (await _run_for(0.5, 0.0, true)).pen
+	var running: Dictionary = (await _run_for(0.6, 7.0, true)).pen
 	for stage: String in ["repos", "course"]:
 		var pen := at_rest if stage == "repos" else running
+		assert_bool(pen.is_empty()).override_failure_message("%s : pas de mesure" % stage).is_false()
 		assert_bool(pen.nan).is_false()
 		assert_int(pen.corps_n).override_failure_message("%s : corps %s" % [stage, pen]).is_equal(0)
 		assert_float(pen.lames_max_cm).override_failure_message("lames %s" % pen).is_less_equal(1.5)
