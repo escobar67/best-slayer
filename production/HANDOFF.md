@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-02 (Claude, mission « Passer l'interface en Cinzel et Inter » de la page de suivi) : **typographie unique
+  Cinzel + Inter** dans les deux styles d'interface. `src/core/ui_fonts.gd` : `title()` / `tech()` = Cinzel,
+  `number()` = Inter gras à chiffres tabulaires (chiffres de dégâts, objets ramassés) ; style classique : titres à 75 %
+  (`UiTheme.heading_size` dans les deux styles), boutons en Inter. Chiffres lisibles : le 1 de Cinzel se lisait « I »,
+  donc vague et niveau du HUD (`hud.gd`), touche « [1] » des cartes d'offre (`levelup_card.gd`), valeurs « avant → après »
+  de la forge (`forge_shop.gd`) et touches sous les icônes (`hud_ability_icon.gd`) passent en Inter. Pirata One et
+  Oxanium ne sont plus chargées (fichiers gardés, exclus de l'export dans `export_presets.cfg`). Docs : art bible, guide
+  `design/ux/style-interface.md` § 3, `assets/ui/fonts/CREDITS.md`. Tests `tests/unit/ui/ui_theme_fonts_test.gd`
+  (dont balayage de `src/` contre les anciennes polices, vu échouer sur une référence plantée). Captures
+  `production/qa/evidence/typo-*-{classique,celeste}-{avant,apres}-1920x1080.jpg` (`tools/qa/capture_typographie.gd
+  -- <étiquette> <style> [hud-seul]`, avec `--fixed-fps 30` pour les chiffres de dégâts). Suite complète : 2 175 cas,
+  1 échec préexistant (test d'or du solo, identique sur `main` ; référence régénérée dans les PR #156 et #158).
+  Relecture indépendante faite, ses points corrigés. Poussé sur `claude/2026-12-02-typo-cinzel-inter`, PR #160.
+  Reste : validation par Juan David sur son PC ; page web `tools/release/page_alpha/` encore en Pirata One / Oxanium.
 - 2026-12-02 (Claude) : **scène de mesure de performance réelle** (feuille de route M0). `tests/perf/arena_60_enemies.tscn`
   (+ `perf_driver.gd`, `perf_stats.gd`), lanceur Windows `tools/perf/mesure_perf.bat`, tests `tests/unit/perf/`,
   section dans `tests/README.md`. Mesure le vrai rendu (V-Sync coupée) sur la Cour puis le Radôme : vide, 30, 60 ennemis,
@@ -1647,7 +1661,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-02 (Claude, mission « Passer l'interface en Cinzel et Inter » lancée depuis la page de suivi) : **typographie unique Cinzel + Inter** dans les deux styles d'interface et sur les chiffres de dégâts (Pirata One et Oxanium retirées de l'affichage). Branche `claude/2026-12-02-typo-cinzel-inter`. Ne pas reprendre ailleurs.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
