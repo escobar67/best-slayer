@@ -826,7 +826,8 @@ func _pick_spawn_position(prefer_front := false) -> Vector3:
 ## partie suspendue, les portes déjà annoncées sont reprises de la sauvegarde (`gates_next`) et seulement réaffichées.
 ## Le test « sol libre » ne voit que le décor (couche 1 ; héros 2, ennemis 4) : même graine, mêmes portes.
 ## Sans porte pour cette carte (`gates.enabled` faux ou `gate_points` vide), rien : l'anneau F6 reste la règle.
-func _prepare_gates() -> void:
+## `with_sound` faux : appelé par `_open_gates` quand la pause a été sautée, la porte s'ouvre aussitôt (un seul son).
+func _prepare_gates(with_sound := true) -> void:
 	if not WaveGates.enabled(cfg):
 		return
 	var pts := WaveGates.points(cfg)
@@ -841,7 +842,7 @@ func _prepare_gates() -> void:
 		var marker := WaveGateMarker.new()
 		add_child(marker)
 		marker.setup(pts[i], Vector3.ZERO, _gate_color(), WaveGates.settings(cfg).get("look", {}))
-		marker.announce()
+		marker.announce(with_sound)
 		_gate_markers.append(marker)
 	gates_announced.emit(centers)
 
@@ -850,7 +851,7 @@ func _prepare_gates() -> void:
 ## ex. reprise d'une partie suspendue) et restent ouvertes tant que la file n'est pas vide.
 func _open_gates() -> void:
 	if _next_gate_ids.is_empty():
-		_prepare_gates()
+		_prepare_gates(false)
 	_gate_ids = _next_gate_ids.duplicate()
 	_next_gate_ids.clear()
 	if not _gate_ids.is_empty():
