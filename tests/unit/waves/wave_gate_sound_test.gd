@@ -42,27 +42,32 @@ func test_gate_sounds_are_declared_spatial_and_have_files() -> void:
 func test_announce_then_open_each_play_their_sound_once() -> void:
 	var m := _marker(_look("cour"))
 	m.call("announce")
-	assert_str(str(m.get("last_sound"))).is_equal("gate_announce")
-	m.set("last_sound", "")
 	m.call("announce")
-	assert_str(str(m.get("last_sound"))).is_equal("")
 	m.call("open")
-	assert_str(str(m.get("last_sound"))).is_equal("gate_open")
-	m.set("last_sound", "")
 	m.call("open")
-	assert_str(str(m.get("last_sound"))).is_equal("")
+	assert_array(Array(m.get("played"))).is_equal(["gate_announce", "gate_open"])
 
 
-func test_guest_mirror_opening_a_gate_directly_plays_the_open_sound() -> void:
-	# Invité arrivé pendant la vague : `mirror_gates` crée la porte puis l'ouvre sans annonce
+func test_announce_without_sound_then_open_plays_only_the_open() -> void:
 	var m := _marker(_look("cour"))
+	m.call("announce", false)
 	m.call("open")
-	assert_str(str(m.get("last_sound"))).is_equal("gate_open")
+	assert_array(Array(m.get("played"))).is_equal(["gate_open"])
 
 
-func test_empty_event_name_keeps_the_gate_silent() -> void:
+func test_closing_gate_announced_again_plays_again() -> void:
+	var m := _marker(_look("cour"))
+	m.call("announce")
+	m.call("close")
+	m.call("announce")
+	assert_array(Array(m.get("played"))).is_equal(["gate_announce", "gate_announce"])
+
+
+func test_missing_or_empty_event_name_keeps_the_gate_silent() -> void:
 	var look := _look("cour").duplicate(true)
 	look["sound_announce"] = ""
+	look.erase("sound_open")
 	var m := _marker(look)
 	m.call("announce")
-	assert_str(str(m.get("last_sound"))).is_equal("")
+	m.call("open")
+	assert_array(Array(m.get("played"))).is_empty()

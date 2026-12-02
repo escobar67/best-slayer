@@ -40,7 +40,7 @@ remplit.
 
 1. **Bus** : Général → (Musique, Effets, Voix, Interface). Curseurs dans les options (Menus R8), sauvegardés dans
    `settings.cfg`. Un **limiteur** sur Général évite la saturation.
-2. **Priorités** (même échelle que le Feedback) : P1 télégraphes ennemis/boss et alertes de vie ; P2 coups reçus ; P3 coups
+2. **Priorités** (même échelle que le Feedback) : P1 télégraphes ennemis/boss, alertes de vie et annonce des portes de vague (`gate_announce`, 2026-12-02 : elle dit d'où vient la vague, hors champ compris) ; P2 coups reçus ; P3 coups
    portés, compétences, objets ; P4 ambiance, gemmes. Quand la musique et beaucoup d'effets jouent, les P1 sont toujours
    audibles : la musique et les P4 baissent de 4 dB pendant un télégraphe de boss (*ducking*).
 3. **Limite de voix** : au plus 48 sons simultanés ; au plus 4 instances du même son (les plus anciennes ou les plus lointaines
