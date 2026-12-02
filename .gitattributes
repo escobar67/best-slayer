@@ -1,3 +1,4 @@
 # Normalize EOL for all files that Git considers text files.
 * text=auto eol=lf
 design/art/animation-workshop/Atelier[[:space:]]animations.blend filter=lfs diff=lfs merge=lfs -text
+*.bat text eol=crlf
