@@ -55,3 +55,14 @@ static func label_rect(screen_center: Vector2, text: String, font_size: int, pix
 	var h := float(font_size) * pixel_size * scale * ppm
 	var w := h * 0.6 * float(maxi(text.length(), 1))
 	return Rect2(screen_center - Vector2(w, h) * 0.5, Vector2(w, h))
+
+
+## Transparence visée d'un chiffre de dégâts (`GeometryInstance3D.transparency`, 0 = opaque) : `over` s'il recouvre
+## le héros à l'écran, 0 sinon. Le placement évite le héros à l'apparition, mais le héros peut ensuite dasher sous un
+## chiffre ; mesuré le 2026-12-02 : un chiffre critique couvrait 62 % de Sévère (feuille de route M1, seuil 50 %).
+## Exemple : over_hero_transparency(Rect2(0, 0, 40, 20), Rect2(10, 10, 30, 60), 0.8) → 0.8
+static func over_hero_transparency(label: Rect2, hero: Rect2, over: float) -> float:
+	if not hero.has_area() or not label.intersects(hero):
+		return 0.0
+	return clampf(over, 0.0, 1.0)
+
