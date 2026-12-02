@@ -117,7 +117,6 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Effet lancé depuis `play`/`_ready` pendant le chargement : `add_child()` refusé, nœud orphelin → déclencher à la 1re image ; reproduire avec le vrai chemin (`MatchSettings.intro = true`). Golden `.linux.json` : la rejouer en début de session cloud. Texte 3D d'info joueur : taille fixe à l'écran, capture avant/après.
 - Test de simulation (cape) instable sous charge : pas fixe (`Skeleton3D`/`AnimationPlayer` en mode manuel + `advance(dt)`), phase cosmétique fixée, mesures identiques sous charge comme preuve.
 - Un panneau `BILLBOARD_ENABLED` ignore l'échelle du nœud sans `billboard_keep_scale = true` (étoiles de 1 m au lieu de 0,3) ; l'additif tourne au blanc pur en compatibilité et se confond avec les losanges blancs de posture. Un choc plaqué sur la face d'un bloc est caché par le héros et l'ennemi : le faire jaillir au-dessus de l'arête. Forward+ (lavapipe) est tué faute de mémoire au Radôme : captures en `opengl3`, et le dire.
-- Une mission lancée sans son message (id + intitulé) ne se devine pas : six missions lancées d'un coup, trois sessions à vide ; attendre la relance plutôt que risquer un doublon (c'était juste).
 - Typographie : le 1 de Cinzel se lit « I » : tout chiffre à lire va en Inter ; changer une police partagée oblige à revoir chaque écran. Chiffres de dégâts en capture : `--fixed-fps 30` et une cible par chiffre (ils fusionnent).
 - Curseur : relecture DA « NON » à la 1re passe (arc fin et croissant perdus sur une arène en courbes) ; signe en jeu = forme pleine ou anguleuse, asymétrique, contour sombre ≈ 90 %, trait ≥ 3 px ; glyphe 2D gardé droit.
 - Test d'or rouge : rejouer sur `main` propre (worktree) avant d'accuser son lot ; un nouveau bonus de dégâts le déplace : prouver la cause en coupant le réglage avant de régénérer. Jamais deux Godot à la fois.
@@ -147,3 +146,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 ## Jour et nuit selon la carte (mission à la demande, 2026-12-02)
 - Un jour « correct » à l'œil était terne (relecture DA : NON, « gris, smog ») : ciel plus clair que la scène = scène
   écrasée. Ce qui a marché : soleil bas et fort, ombres lavande, pierre gris lavande, ciel cobalt, comparé côte à côte.
+
+## Son des portes (mission à la demande, 2026-12-02)
+- Son jugé sur sa forme d'onde = faux : 97 % sous 400 Hz, muet sur portable et sans direction. Mesurer 400-5 000 Hz
+  (≈ −20 dB/300 ms) et ENREGISTRER le bus Master dans la vraie arène (`AudioEffectRecord`, Dummy) : niveau, gauche/droite.
+  Un temps sauté (pause sautée à la reprise) joue deux sons d'un coup : vu par la relecture, pas par moi.

@@ -105,7 +105,7 @@
 		"spread": 3.0,
 		"attempts": 10,
 		"color": "#c81e2e",
-		"look": { "width": 5.2, "height": 7.0, "frame": 0.26, "stone": 0.7, "stone_color": "#56606b", "ground_reach": 4.0, "chevrons": 3, "chevron_size": 1.8, "chevron_gap": 1.9, "energy_announce": 1.0, "energy_open": 0.55, "fade": 0.35, "light_energy": 3.0, "light_range": 8.0 }
+		"look": { "width": 5.2, "height": 7.0, "frame": 0.26, "stone": 0.7, "stone_color": "#56606b", "ground_reach": 4.0, "chevrons": 3, "chevron_size": 1.8, "chevron_gap": 1.9, "energy_announce": 1.0, "energy_open": 0.55, "fade": 0.35, "light_energy": 3.0, "light_range": 8.0, "sound_announce": "gate_announce", "sound_open": "gate_open" }
 	},
 	"_doc_gate_points": "Portes de la Cour des Astres Morts : milieux des quatre côtés et quatre diagonales, à 24 m du centre (sol plat, en deçà des terrasses est et ouest qui commencent à 26,2 m).",
 	"gate_points": [[0.0, -24.0], [17.0, -17.0], [24.0, 0.0], [17.0, 17.0], [0.0, 24.0], [-17.0, 17.0], [-24.0, 0.0], [-17.0, -17.0]],
