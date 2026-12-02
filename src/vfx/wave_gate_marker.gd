@@ -12,7 +12,7 @@ extends Node3D
 const GATE_SHADER := preload("res://assets/shaders/fx_wave_gate.gdshader")
 
 ## Réglages d'aspect (`gates.look`) : width, height, frame, chevrons, chevron_size, chevron_gap, energy_announce,
-## energy_open, fade, light_energy, light_range.
+## energy_open, fade, light_energy, light_range, stone, stone_color, ground_reach.
 var look := {}
 var color := Color(0.88, 0.2, 0.12)
 ## Vrai pendant l'annonce (avant la vague) : les flèches du HUD ne montrent que ces portes-là et la vague en cours.
@@ -20,6 +20,10 @@ var announcing := false
 
 var _frame_mat: ShaderMaterial
 var _veil_mat: ShaderMaterial
+var _ground_mat: ShaderMaterial
+## Encadrement de pierre (matière du décor, éclairée) : la porte a une épaisseur et une matière, le rouge ne tient que
+## l'arête intérieure (relecture DA du 2026-12-02 : « tube rouge plat, rendu de prototype »).
+var _stone_mat: StandardMaterial3D
 var _chevrons: Array[MeshInstance3D] = []
 var _light: OmniLight3D
 var _energy := 0.0
@@ -45,14 +49,39 @@ func _build() -> void:
 	var width := float(look.get("width", 3.6))
 	var height := float(look.get("height", 4.6))
 	var frame := float(look.get("frame", 0.24))
-	_frame_mat = _gate_material(false, height)
-	_veil_mat = _gate_material(true, height)
+	var stone := float(look.get("stone", 0.7))
+	_frame_mat = _gate_material(0, height)
+	_veil_mat = _gate_material(1, height)
+	_ground_mat = _gate_material(2, height)
+	_stone_mat = StandardMaterial3D.new()
+	_stone_mat.albedo_color = Color(str(look.get("stone_color", "#3a4048")))
+	_stone_mat.roughness = 0.9
+	_stone_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_stone_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var stone_arch := MeshInstance3D.new()
+	stone_arch.name = "Stone"
+	stone_arch.mesh = _arch_mesh(width + stone, height + stone * 0.5, stone)
+	stone_arch.material_override = _stone_mat
+	stone_arch.position.z = 0.06   # juste derrière l'arête rouge
+	stone_arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(stone_arch)
 	var arch := MeshInstance3D.new()
 	arch.name = "Arch"
 	arch.mesh = _arch_mesh(width, height, frame)
 	arch.material_override = _frame_mat
 	arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(arch)
+	# lueur au sol devant la porte : dégradé doux sans bord (un télégraphe, lui, a un bord net)
+	var ground := MeshInstance3D.new()
+	ground.name = "GroundGlow"
+	var plane := PlaneMesh.new()
+	var reach := float(look.get("ground_reach", 4.0))
+	plane.size = Vector2(width * 1.3, reach)
+	ground.mesh = plane
+	ground.material_override = _ground_mat
+	ground.position = Vector3(0.0, 0.03, -reach * 0.5)
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ground)
 	var veil := MeshInstance3D.new()
 	veil.name = "Veil"
 	veil.mesh = _veil_mesh(width - frame, height - frame)
@@ -113,6 +142,7 @@ func set_color(c: Color) -> void:
 	color = c
 	_frame_mat.set_shader_parameter("color", Color(c, 1.0))
 	_veil_mat.set_shader_parameter("color", Color(c, 1.0))
+	_ground_mat.set_shader_parameter("color", Color(c, 1.0))
 	_light.light_color = c
 
 
@@ -128,6 +158,8 @@ func _process(delta: float) -> void:
 func _apply() -> void:
 	_frame_mat.set_shader_parameter("energy", _energy)
 	_veil_mat.set_shader_parameter("energy", _energy)
+	_ground_mat.set_shader_parameter("energy", _energy)
+	_stone_mat.albedo_color.a = clampf(_energy * 1.6, 0.0, 1.0)   # la pierre apparaît plus vite que la lueur
 	_light.light_energy = float(look.get("light_energy", 2.0)) * _energy
 	_light.visible = _energy > 0.01
 	# chevrons : une vague de lumière qui part de la porte et avance vers l'arène
@@ -138,12 +170,14 @@ func _apply() -> void:
 		(_chevrons[i].material_override as StandardMaterial3D).albedo_color = Color(color, a * 0.85)
 
 
-func _gate_material(is_veil: bool, height: float) -> ShaderMaterial:
+## `part` : 0 = arête rouge de l'arche, 1 = voile, 2 = lueur au sol (voir fx_wave_gate.gdshader).
+func _gate_material(part: int, height: float) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = GATE_SHADER
 	mat.set_shader_parameter("color", Color(color, 1.0))
 	mat.set_shader_parameter("height", height)
-	mat.set_shader_parameter("veil", is_veil)
+	mat.set_shader_parameter("part", part)
+	mat.set_shader_parameter("reach", float(look.get("ground_reach", 4.0)))
 	mat.set_shader_parameter("energy", 0.0)
 	return mat
 

@@ -69,8 +69,8 @@ et les vingt vagues ne se ressemblent plus.
 9b. **Portes des vagues** (F6b, 2026-12-02) : chaque vague arrive par **une porte** (vagues 1 à 3 en solo) ou **deux**
    (à partir de la vague 4, et toujours à plusieurs), choisies parmi les portes de la carte, au bord de l'arène (Cour :
    8 portes à 24 m du centre ; Radôme 12 : 6 portes à 25 m, dont son entrée sud). Les portes sont tirées pendant la
-   préparation ou la pause qui précède la vague et **affichées aussitôt** (arche rouge tournée vers le centre,
-   chevrons au sol, lueur ; double flèche au bord de l'écran quand la porte n'est pas visible). Aucune porte de la vague
+   préparation ou la pause qui précède la vague et **affichées aussitôt** (arche de pierre à arête cramoisie tournée
+   vers le centre, voile, chevrons et lueur au sol ; hors écran, une pastille « arche + flèche » au bord de l'écran). Aucune porte de la vague
    précédente n'est reprise, et deux portes d'une même vague sont à au moins 30 m l'une de l'autre. Pendant la vague,
    les groupes sortent à tour de rôle de chaque porte ; la porte s'éteint quand toute la file est sortie. Les
    contraintes de R9 restent vraies à la sortie (8 m des héros, sol libre, hors danger) : un héros qui campe sur une
@@ -233,8 +233,10 @@ Dans `assets/data/arena_waves.json` (nouveau schéma) :
 ## Visual/Audio Requirements
 
 - Cercle d'apparition coloré par famille, qui grandit en 0,6 s (existe ; couleurs à étendre).
-- Porte de vague (R9b) : arche rouge (`#E0331F`, violette en vague de Faille) de 4,2 × 5,6 m tournée vers le centre,
-  voile qui la remplit, trois chevrons au sol qui défilent vers l'arène, lueur au pied ; vive pendant la pause, plus
+- Porte de vague (R9b) : arche de 5,2 × 7 m tournée vers le centre, encadrement de pierre sombre et arête intérieure
+  cramoisie (`#C81E2E` : le rouge des apparitions tiré vers le carmin, car `#E0331F` virait à l'orange en plein jour ;
+  violette en vague de Faille), voile rouge qui la remplit, lueur douce au sol devant elle, trois chevrons au sol qui
+  défilent vers l'arène ; vive pendant la pause, plus
   discrète pendant la vague, fondu à la fermeture (`arena_waves.json > gates > look`). Forme d'une porte, jamais une
   colonne (balises des événements) ni un disque (télégraphes). Son d'annonce : à faire (aucun son dédié).
 - Bannière de vague : « Vague 7 » ; vague spéciale : nom + couleur propre + son distinctif, 2 s avant la première apparition.
