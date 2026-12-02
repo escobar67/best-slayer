@@ -861,6 +861,12 @@ msgstr "Offre : carte suivante"
 msgid "input.offer_reroll"
 msgstr "Offre : relancer (maintenir)"
 
+msgid "input.team_signal"
+msgstr "Signal (ennemi, objet ou ralliement)"
+
+msgid "hud.signal.distance"
+msgstr "%d m"
+
 msgid "offer.indicator_one"
 msgstr "◆ OFFRE ×%d   [%s]"
 

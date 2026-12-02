@@ -43,6 +43,10 @@ const ACTIONS: Array[Dictionary] = [
 		"extra": [{"t": "key", "c": KEY_RIGHT}, {"t": "pad", "c": JOY_BUTTON_DPAD_RIGHT}]},
 	{"id": "offer_reroll", "label": "input.offer_reroll", "group": "input.group_offers", "context": "offer",
 		"kb": {"t": "key", "c": KEY_R}, "pad": {"t": "pad", "c": JOY_BUTTON_DPAD_UP}},
+	# Signal de coop (2026-12-02) : marquer un ennemi, un objet ou un point de ralliement (`hud_signals.gd`)
+	{"id": "team_signal", "label": "input.team_signal", "group": "Interface",
+		"kb": {"t": "mouse", "c": MOUSE_BUTTON_MIDDLE}, "pad": {"t": "pad", "c": JOY_BUTTON_DPAD_DOWN},
+		"extra": [{"t": "key", "c": KEY_G}]},
 ]
 
 ## Actions suspendues tant qu'une offre est affichée en coop (le stick droit choisit la carte au lieu de tourner la

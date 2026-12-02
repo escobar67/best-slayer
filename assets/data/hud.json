@@ -81,5 +81,28 @@
 			"unique_guard_burst": "unique_guard_burst",
 			"unique_anchor_burst": "unique_anchor_burst"
 		}
+	},
+	"team_signal": {
+		"_doc": "Signal de coop (idée retenue par Juan David le 2026-12-02, src/ui/hud_signals.gd) : un appui sur « Signal » marque ce que vise le centre de l'écran. Ennemi à moins de enemy_pick_px du centre (px à 720p), sinon objet (autel, marchand, portail, stèle, butin) à moins de object_pick_px, sinon point du sol visé (ralliement), à max_range_m au plus. Un signal par joueur, effacé après lifetime_s (fondu fade_s) ou à la mort de l'ennemi marqué ; un toutes les cooldown_s au plus (chez l'hôte aussi). Dessin : glyph_px (rayon à 720p), cadre en coins autour de l'ennemi marqué (largeur = bracket_aspect × hauteur), pop et pop_s (grossit à l'apparition), au-dessus de la barre de vie (above_bar_m), des objets (object_height_m), des boss (boss_height_m), fanion à rally_height_m au-dessus du point visé ; distance affichée dès show_distance_from_m ; pastille au bord de l'écran edge_radius_px. bound_m : position refusée par l'hôte au-delà. sound : événement de audio.json.",
+		"enabled": true,
+		"enemy_pick_px": 70.0,
+		"object_pick_px": 60.0,
+		"max_range_m": 45.0,
+		"lifetime_s": 5.0,
+		"fade_s": 0.6,
+		"cooldown_s": 0.6,
+		"glyph_px": 19.0,
+		"bracket_aspect": 0.8,
+		"pop": 0.6,
+		"pop_s": 0.25,
+		"above_bar_m": 0.55,
+		"object_height_m": 2.2,
+		"boss_height_m": 5.0,
+		"rally_height_m": 2.4,
+		"show_distance_from_m": 8.0,
+		"distance_font_px": 15.0,
+		"edge_radius_px": 24.0,
+		"bound_m": 300.0,
+		"sound": "team_signal"
 	}
 }
