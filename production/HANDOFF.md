@@ -11,6 +11,27 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, fil « Ajouter un ennemi ou une arène », PR #193, branche `claude/project-thread-iarfik`) :
+  **La Fonderie jouable**, 3e arène (4e choix au lancement, après la Cour de nuit, la Cour de jour et le Radôme) (bible d'art § La Fonderie, moodboard
+  `arene-industrielle.png` ; GDD Arène procédurale règles 3, 4b, 4e, 7 et Dependencies « portes ≥ 5 »). Scène de partie
+  `src/levels/fonderie/fonderie_arena.tscn` (héritée de `arena.tscn`, comme le Radôme) : `fonderie_terrain.gd` (cour
+  48 × 48 m, muret de collision, deux socles bas, habillage `fonderie_decor.gd` de la scène de test, inchangé) et
+  `fonderie_look.gd` (ciel couvert froid, brume, réglages de la scène de test). Données `arena_fonderie.json` (nouveau
+  domaine), `arena_maps.json > fonderie` (demi-côté d'apparition 22,5 m, bord des boss 24 m, 8 portes), `fr.po`,
+  data_version 108 (107 pris par la PR #191). **Perf** : le décor de la scène de test faisait ≈ 3 400 appels de dessin ;
+  en partie ses boîtes sont fusionnées par matériau et par côté (`merge_by_material`) → ≈ 600 (budget 2 000) ; les
+  ogives ne sont pas fusionnées (elles disparaissaient). Hors coop en ligne (`online: false`, comme le Radôme). Relecture indépendante : deux points de la grille de
+  réapparition (`match_server.gd > safe_point`) tombaient dans les socles → `respawn_probe` (données de la carte) les
+  écarte par un test de collision ; texte du menu corrigé (socles de 0,6 m trop bas pour arrêter un tir, qui part à 1 m). Tests
+  `tests/unit/levels/fonderie_layout_test.gd`, `tests/integration/levels/fonderie_arena_match_test.gd`,
+  `map_catalog_test`, `wave_gates_test`. Captures `production/qa/evidence/fonderie-jouable-2026-12-03/` (outil
+  `tools/qa/capture_fonderie.gd`, rendu logiciel). Reste : partie à la main sur le PC (Forward+, ressenti des socles
+  comme couvert contre les Tireurs, 60 ennemis) ; primitives ≈ 2,4 M à l'image (ombres du décor) à mesurer sur la
+  RTX 4060 ; boss sur cette cour plus petite (48 m) à essayer ; après la PR #189, vérifier que les portes bâties
+  s'affichent bien sur la Fonderie ; décor en primitives (à remplacer par de vrais modules, comme au Radôme) ; mutateur « Nuit Néon » sans effet sur la
+  Fonderie (comme au Radôme : il vit dans `arena_look.gd`) ; décider si les socles doivent servir de couvert (les
+  monter à ~1,3 m) ; `breche_aaa_fx_test > test_energy_wave_grows…` a échoué une fois dans la suite complète, vert 4 fois
+  seul (fichier non touché, à surveiller).
 - 2026-12-03 (Claude, fil « Ajouter l'événement Convoi Écrasé », branche `claude/project-thread-coqchj`) : **Convoi
   Écrasé** (GDD Événements aléatoires, R2, 4e événement). Piller ([Interagir]) = or tout de suite + embuscade annoncée
   par les anneaux d'arrivée (aussi pendant la pause : `wave_manager.gd > AMBUSH_ANY_PHASE`) ; rester près = escorte, le
@@ -1956,7 +1977,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-03 (Claude, fil « Ajouter un ennemi ou une arène », branche `claude/project-thread-iarfik`) : **La Fonderie jouable** — 3e carte proposée au lancement (scène de partie héritée de `arena.tscn`, géométrie et décor de la scène de test `src/levels/fonderie/`, portes des vagues, réglages d'arène, tests). En cours.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >

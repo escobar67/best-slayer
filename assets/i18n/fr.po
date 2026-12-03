@@ -1402,6 +1402,12 @@ msgstr "Radôme 12"
 msgid "map.radome.sub"
 msgstr "Station d'écoute en haute montagne, grande piste ronde pour jouer à plusieurs."
 
+msgid "map.fonderie"
+msgstr "La Fonderie"
+
+msgid "map.fonderie.sub"
+msgstr "Cour de forteresse changée en usine : dalles sombres, cour plus serrée, deux socles bas à franchir."
+
 msgid "map.time.night"
 msgstr "nuit"
 
