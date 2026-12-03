@@ -4,6 +4,8 @@ extends RefCounted
 ## marques plates dessinées au sol pendant la préparation (visuel local, ADR-0005 : elles ne décident rien).
 ## Convention d'angle : un angle `a` (radians) vaut la direction (cos a, 0, sin a).
 
+const TelegraphDecal := preload("res://src/vfx/telegraph_decal.gd")
+
 const MARK_HEIGHT := 0.06
 
 
@@ -94,19 +96,10 @@ static func sector_triangles(a0: float, width: float, r_in: float, r_out: float,
 
 # --- Marques au sol (visuel local) ------------------------------------------------------------------
 
-static func _material(color: Color) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = color
-	return mat
-
-
-static func _mark(parent: Node, mesh: Mesh, at: Vector3, color: Color) -> MeshInstance3D:
+static func _mark(parent: Node, mesh: Mesh, at: Vector3, mat: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
-	node.material_override = _material(color)
+	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)
 	node.global_position = Vector3(at.x, MARK_HEIGHT, at.z)
@@ -121,7 +114,7 @@ static func mark_sector(parent: Node, center: Vector3, a0: float, width: float, 
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = sector_triangles(a0, width, r_in, r_out, maxi(6, int(36.0 * width / TAU)))
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return _mark(parent, mesh, center, color)
+	return _mark(parent, mesh, center, TelegraphDecal.sector(color, r_in, r_out, a0, width))
 
 
 ## Couloir plat partant de `origin` vers `dir`.
@@ -130,15 +123,22 @@ static func mark_corridor(parent: Node, origin: Vector3, dir: Vector3, length: f
 	var box := BoxMesh.new()
 	box.size = Vector3(width, 0.02, length)
 	var flat := Vector3(dir.x, 0.0, dir.z).normalized()
-	var node := _mark(parent, box, origin + flat * length * 0.5, color)
+	var node := _mark(parent, box, origin + flat * length * 0.5, TelegraphDecal.corridor(color, length, width))
 	node.rotation.y = atan2(-flat.x, -flat.z)
 	return node
 
 
-## Change l'opacité d'une marque (le télégraphe se densifie pendant la préparation).
+## Avance la jauge de timing d'une marque : 0 au début de la préparation, 1 quand le coup tombe (zone active).
+## La marque se remplit de son origine vers son bord (TelegraphDecal, audit visuel du 2026-12-03).
+static func set_progress(mark: MeshInstance3D, t: float) -> void:
+	if is_instance_valid(mark):
+		TelegraphDecal.set_progress(mark.material_override, t)
+
+
+## Change l'opacité d'ensemble d'une marque (0,3 = référence), sans toucher à sa jauge.
 static func set_alpha(mark: MeshInstance3D, alpha: float) -> void:
 	if is_instance_valid(mark):
-		(mark.material_override as StandardMaterial3D).albedo_color.a = alpha
+		TelegraphDecal.set_opacity(mark.material_override, alpha)
 
 
 ## Libère une liste de marques et la vide.
