@@ -1373,6 +1373,9 @@ msgstr "Désactivés"
 msgid "options.aim_cursor"
 msgstr "Viseur"
 
+msgid "options.aim_assist"
+msgstr "Aide à la visée (manette)"
+
 msgid "options.ui_style"
 msgstr "Style d'interface"
 

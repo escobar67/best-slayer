@@ -277,7 +277,7 @@ func _release_charge() -> void:
 		player.emit_signal("special_attack", "charge_cancel")
 		return
 	charge_ticks = 0
-	var forward := Vector3.FORWARD.rotated(Vector3.UP, (player.get("pivot") as Node3D).rotation.y)
+	var forward: Vector3 = player.call("aim_forward")   # vers le viseur (morceau 2 du viseur fixe)
 	player.set("_attack_dir", forward)
 	(player.get("body") as Node3D).rotation.y = atan2(-forward.x, -forward.z)
 	player.emit_signal("special_attack", "charge_release")
@@ -367,7 +367,7 @@ func on_jump(was_attacking: bool, window_open: bool, was_on_floor: bool) -> bool
 	if not cfg.has("jump_cancel") or not was_on_floor or not (was_attacking or window_open):
 		return false
 	var c: Dictionary = cfg["jump_cancel"]
-	var forward := Vector3.FORWARD.rotated(Vector3.UP, (player.get("pivot") as Node3D).rotation.y)
+	var forward: Vector3 = player.call("aim_forward")   # vers le viseur (morceau 2 du viseur fixe)
 	match hero_id:
 		"fantassin":
 			_rising_slash(forward, c)
@@ -570,7 +570,7 @@ func start_dive() -> void:
 	diving = true
 	dive_ticks = 0
 	_dive_hit.clear()
-	dive_dir = Vector3.FORWARD.rotated(Vector3.UP, (player.get("pivot") as Node3D).rotation.y)
+	dive_dir = player.call("aim_forward")   # vers le viseur (morceau 2 du viseur fixe)
 	player.set("_attack_dir", dive_dir)
 	(player.get("body") as Node3D).rotation.y = atan2(-dive_dir.x, -dive_dir.z)
 	player.emit_signal("special_attack", "dive")

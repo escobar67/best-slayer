@@ -69,7 +69,12 @@ func gamepad_look(delta: float) -> void:
 	if v.length_squared() < 0.0001:
 		return
 	var sens := float(hero.call("_setting_gameplay", "gamepad_sensitivity", 2.6))
+	var assist: Dictionary = hero.call("gamepad_aim_assist", v.length(), delta)
+	sens *= float(assist.get("slow", 1.0))
 	hero.call("_rotate_camera", -v.x * sens * delta, -v.y * sens * delta)
+	var nudge: Vector2 = assist.get("pull", Vector2.ZERO)
+	if nudge != Vector2.ZERO:
+		hero.call("nudge_camera", nudge.x, nudge.y)
 
 
 ## Construit le paquet du tick et vide les appuis mémorisés.
