@@ -25,12 +25,43 @@
   30 m : caméra × 0,55 au centre (1 au bord du cône) et glissement vers lui à 14°/s au plus selon l'appui ; option
   « Aide à la visée (manette) » (Options > Jeu, `aim_assist`, `fr.po`). Présentation locale : la visée de la trame vient
   toujours de la caméra (rien de neuf côté réseau). Trame sans visée (bot, rejeu, test d'or) : inchangé. `data_version`
-  105. Tests : `aim_rules_test.gd` (+4), `aim_assist_rules_test.gd` (6), `tests/integration/heroes/aim_skills_test.gd`
+  109 (105 sur la branche, après la 108 de main). Tests : `aim_rules_test.gd` (+4), `aim_assist_rules_test.gd` (6), `tests/integration/heroes/aim_skills_test.gd`
   (vus échouer avant le changement ; dont trame avec / sans visée, Sévère en lévitation, pas d'aide à travers un mur).
   Relecture de code indépendante : 0 bloquant ; Sceau trop court en l'air, lames du rappel à plat, doc et tests faibles
   corrigés. Décisions prises seul : Sceau sous le viseur (et non toujours à pleine portée), lame à plat quand on vise
   bas, réglages de l'aide (6°, × 0,55, 14°/s), aide active par défaut. **Non vérifié : à la manette sur le PC** (force
   du collage et du ralentissement, ressenti), captures (aucun changement d'image fixe : à juger en mouvement).
+- 2026-12-03 (Claude, fil « Avancer les tâches Best Slayer », PR #195, branche `claude/project-thread-raw3eq`) :
+  **Faille Instable**, événement du GDD (R2, F3) absent du code. Portail violet (poids 7, dès la vague 6, solo) ;
+  [Interagir] l'ouvre : 3 + ⌊vague ÷ 5⌋ coffres (max 8) à rafler AU CONTACT en 25 s (source de gains « chest »),
+  et des ennemis sortent (moitié du budget d'une vague, `WaveComposer.compose`). Tous ramassés ou 25 s écoulées : elle
+  se referme. Fichiers : `event_director.gd` (section Faille Instable, `open_breach`, `open_chest`), `event_rules.gd`
+  (`breach_chest_count`, `breach_danger`), `breach_chest.gd`, `events.json > faille_instable`, données v107, modèle
+  d'équilibrage (`balance_model.gd` : occupe la pause, le bot rafle l'or des coffres). GDD § Faille Instable.
+  Tests `tests/unit/events/breach_rules_test.gd` (3), `tests/integration/events/breach_event_test.gd` (6, dont un
+  vrai contact physique). Captures `production/qa/evidence/faille-instable-2026-12-03/`
+  (`tools/qa/capture_faille_instable.gd`). Reste : chez l'invité (coop), son d'ouverture et de coffre, vrai modèle de
+  coffre (primitives), test à la main sur PC.
+- 2026-12-03 (Claude, fil « Ajouter un contenu du GDD au jeu », branche `claude/project-thread-oh4q77`) : **boss
+  adaptatifs, morceau 1** (GDD n° 13, jamais codé jusque-là ; Juan David veut avancer la construction du jeu). Le jeu compte
+  la direction des esquives de chaque joueur (vue de sa caméra) pendant toute la partie, avec décroissance toutes les
+  3 min ; à son apparition et à chaque phase, le boss fige les habitudes (≥ 55 % sur ≥ 12 esquives) et multiplie le poids
+  de l'attaque-contre (×2 au plus), puis le dit une fois en sous-titre (« Tu esquives toujours à gauche. »). Contremaître :
+  gauche/droite → Chaîne, arrière → Crochet, avant → Pilon (à valider). Fichiers : `boss_adaptive.gd`, `boss_observer.gd`,
+  `boss_base.gd`, `wave_manager.gd` (création + suspension), `hud_extra.gd`, `bosses.json > adaptive`, data_version 107 (après la fusion du Convoi Écrasé).
+  Tests : `tests/unit/bosses/boss_adaptive_test.gd`, `tests/integration/bosses/boss_adaptive_flow_test.gd`. Non vérifié :
+  en jeu au clavier (sentir la chaîne revenir plus souvent, lisibilité du sous-titre). Prochaine étape : contres des
+  autres boss, variantes (R5), part de dégâts par source.
+- 2026-12-03 (Claude, PR #187, branche `claude/project-thread-61rjus`) : **« Rejouer » passe par l'écran de chargement** (audit 2026-11-30, chantier 5). Avant : `reload_current_scene` gelait l'écran de fin pendant la construction de l'arène et l'arrivée du héros se jouait sans écran. Maintenant `hud.gd > _replay` relance la scène de la partie (la plus haute qui contient le HUD : le Radôme relance le Radôme, pas l'arène qu'il instancie, `match_scene_path`) par `LoadingScreen.launch`, comme depuis le hub. « Hub » inchangé (changement direct). Sorties injectables (`hud.leave_match`) : 3 tests de `end_screen_test.gd` pressent les vrais boutons (Entrée, droite + Entrée) et vérifient la scène visée, une seule sortie, la pause levée, aucun ralenti laissé. Suite complète 2 374 / 2 374. Captures `production/qa/evidence/rejouer-*-2026-12-03.jpg` (Cour et Radôme : fin, chargement, arène relancée ; `tools/qa/capture_rejouer.gd`). Écart GDD signalé, non tranché : Menus & hub R10 dit « Rejouer relance avec une nouvelle graine (ou la même si l'option est cochée) » ; le code garde la graine choisie (code BS saisi ou partie reprise : même graine à chaque Rejouer ; graine 0 = nouvelle graine) et l'option « même graine » n'existe pas. À valider par Juan David : enchaîner Rejouer sur son PC (durée de l'écran, arrivée du héros).
+- 2026-12-03 (Claude, fil « Ajouter l'événement Convoi Écrasé », branche `claude/project-thread-coqchj`) : **Convoi
+  Écrasé** (GDD Événements aléatoires, R2, 4e événement). Piller ([Interagir]) = or tout de suite + embuscade annoncée
+  par les anneaux d'arrivée (aussi pendant la pause : `wave_manager.gd > AMBUSH_ANY_PHASE`) ; rester près = escorte, le
+  convoi avance vers le centre, au bout : double or + offre d'objets (`convoy_escorted` → `_grant_reward_offer`). Données
+  `events.json > convoi_ecrase` (`solo_only` : écarté à plusieurs, pas encore répliqué), data_version 106 (105 pris par la PR #191 des boss adaptatifs). Règles pures
+  `event_rules.gd > convoy_*`, épave procédurale `event_director.gd > convoy_visual()`. Tests `convoy_rules_test.gd`,
+  `tests/integration/events/convoy_event_test.gd` ; captures `production/qa/evidence/convoi-ecrase-2026-12-03/`
+  (outil `tools/qa/capture_convoi.gd`). Reste : test à la main (ressenti piller/escorter, taille de l'embuscade),
+  réplication coop, vrai modèle d'épave, le convoi traverse les obstacles bas (pas de collision).
 - 2026-12-02 (Claude, fil « Affiner le viseur », branche `claude/project-thread-0iwhod`) : **viseur discret** (Juan David :
   « beaucoup trop épais et pas assez discret » ; « effet de visé uniquement si un ennemi est à portée »). Traits, point et
   coins plus fins, plus petits et moins contrastés (`hud.json > aim_cursor > crosshair`, nouvelles clés `outline_px`,

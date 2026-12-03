@@ -15,6 +15,7 @@ const EndRecap := preload("res://src/ui/end_recap_model.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const HudScaler := preload("res://src/ui/hud_scaler.gd")
 const CelestePlate := preload("res://src/ui/celeste_plate.gd")
+const LoadingScreen := preload("res://src/ui/loading_screen.gd")
 
 ## Emplacements de capacités (bas centre, à droite de la vie). `ratio` : méthode du héros qui renvoie
 ## restant / total ; `flight` : méthode optionnelle « compétence en vol » ; `signal` : jauge pilotée par signal
@@ -64,6 +65,9 @@ var _ready_state := {}
 var alerts: Control
 ## Écran de fin affiché (story hud-006), null pendant la partie
 var end_screen: Control
+## Sortie de la partie depuis l'écran de fin (« Rejouer », « Hub ») : reçoit le chemin de la scène visée. Injecté par
+## les tests pour suivre les vrais boutons sans quitter l'arène ; invalide = vrai changement de scène.
+var leave_match: Callable = Callable()
 ## Traînée blanche de la vie perdue : ratio affiché, écart au moment du coup, temps depuis le coup
 var trail_ratio := 1.0
 var _hp_ratio := 1.0
@@ -574,10 +578,16 @@ func _replay() -> void:
 	Engine.time_scale = 1.0
 	_unpause()
 	var target := replay_target(wave_manager.get("server") if wave_manager else null)
-	if target.is_empty():
+	if not target.is_empty():
+		_leave(target, false)
+		return
+	# Même arène, relancée derrière l'écran de chargement comme depuis le hub : plus de gel sur l'écran de fin, et
+	# l'arrivée du héros attend la fin du chargement (GDD Menus & hub R10-R11)
+	var path := match_scene_path()
+	if path.is_empty() and not leave_match.is_valid():
 		get_tree().reload_current_scene()
 	else:
-		get_tree().change_scene_to_file(target)
+		_leave(path, true)
 
 
 ## Où mène « Rejouer » : "" = relancer la même arène (solo, coop locale) ; l'accueil après une coop EN RÉSEAU : la session
@@ -592,7 +602,28 @@ static func replay_target(server: Object) -> String:
 func _go_hub() -> void:
 	Engine.time_scale = 1.0
 	_unpause()
-	get_tree().change_scene_to_file(HUB_SCENE)
+	_leave(HUB_SCENE, false)
+
+
+## Fichier de la scène de la partie : la plus haute scène qui contient le HUD (le Radôme instancie l'arène, son
+## fichier est celui du Radôme). "" si le HUD n'est dans aucune scène enregistrée.
+func match_scene_path() -> String:
+	var path := ""
+	var n: Node = self
+	while n != null:
+		if not n.scene_file_path.is_empty():
+			path = n.scene_file_path
+		n = n.get_parent()
+	return path
+
+
+func _leave(path: String, with_loading_screen: bool) -> void:
+	if leave_match.is_valid():
+		leave_match.call(path)
+	elif with_loading_screen:
+		LoadingScreen.launch(get_tree(), path, LoadingScreen.solo_info())
+	else:
+		get_tree().change_scene_to_file(path)
 
 
 func _unpause() -> void:

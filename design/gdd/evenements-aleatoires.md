@@ -81,6 +81,12 @@ Indicateur au bord de l'écran (flèche de danger réutilisée en couleur « int
 ## Implémentation (2026-11-12, Claude, session autonome — décisions à valider)
 Premier lot jouable : `EventDirector` (serveur, flux `events`), données `assets/data/events.json`, **Autel du Pacte** et
 **Anomalie** (deux règles : *Apesanteur*, *Rage du Sang*), puis **Marchand Louche**. Faille Instable et Convoi Écrasé restent à faire.
+**Convoi Écrasé (2026-12-03, Claude, décisions à valider)** : point d'intérêt (épave + colonne d'or) qui reste 75 s.
+[Interagir] = **piller** : `20 + 4 × vague` or tout de suite, puis une **embuscade** de `2 + vague / 3` ennemis (max 6,
+Faucheurs et Tireurs) annoncée autour de l'épave. **Escorter** : tant qu'un héros vivant reste à moins de 5 m, le convoi
+avance de 0,5 m/s vers le centre ; au bout de 14 m, chaque héros vivant reçoit le double de l'or du pillage et une
+offre d'objets. On peut piller en pleine escorte. Ignoré : il disparaît sans coût. **Solo seulement** pour l'instant
+(`solo_only`) : le convoi n'est pas encore répliqué chez les invités. Valeurs : `events.json > convoi_ecrase`.
 Décisions prises :
 - **Question 1** : les événements **s'ajoutent** à la pause entre vagues ; l'autel reste 60 s et peut donc déborder sur la
   vague suivante (« parfois pendant »).
@@ -146,6 +152,27 @@ Valeurs de départ : budget ×1,4, PV ×1,25, dégâts ×1,15, Élites +0,2 ; r�
 | CA-F2 | Pas de Faille avant `from_wave`, ni avant un boss, ni deux pauses de suite. |
 | CA-F3 | Faille ouverte ⇒ vague suivante : budget ×1,4 et PV ×1,25 ; vague d'après normale. |
 | CA-F4 | Vague de Faille finie ⇒ +40 or, +1 poussière et une offre épique par héros. |
+
+## Faille Instable (2026-12-03, Claude — à valider par Juan David)
+
+> GDD R2 (« portail vers une zone de butin chronométrée ») et F3. Valeurs : `assets/data/events.json` >
+> `faille_instable`. Code : `event_director.gd` (section Faille Instable), `event_rules.gd` (`breach_*`), coffre
+> `src/gameplay/events/breach_chest.gd`.
+
+### Règles
+- **R-I1 Apparition** : tirée comme les autres événements (poids 7, dès la vague 6, solo seulement). Un portail violet
+  (voile de la Faille, couleur `rift.color`) se dresse dans l'arène ; ignoré, il se referme après `poi_seconds`.
+- **R-I2 Ouverture** : [Interagir] au contact l'ouvre. `3 + ⌊vague ÷ 5⌋` coffres (max 8) jaillissent entre 3 et 7 m du
+  portail et un compte à rebours de 25 s commence (affiché sur le portail).
+- **R-I3 Coffres** : un coffre s'ouvre au simple contact d'un héros (on rafle en courant) ; il paie la source de gains
+  « chest » de `currencies.json` (40 or, chances de ferrite, cendre, sève). Tous ramassés : la Faille se referme.
+- **R-I4 Danger** : à l'ouverture, des ennemis sortent de la Faille, achetés avec la moitié du budget de la vague
+  (`danger_budget_mult`, même achat pondéré et mêmes Élites qu'une vague), annoncés par les repères habituels.
+- **R-I5 Fin** : 25 s écoulées, les coffres restants disparaissent. Un boss ou la fin de partie retire tout.
+
+### Décision prise seul (à valider)
+- La « zone de butin » est un anneau autour du portail dans l'arène, pas une salle à part (structure validée :
+  arène unique). Distincte de **La Faille** (vague renforcée) : celle-ci est un pillage éclair.
 
 ## Open Questions
 1. Les événements remplacent-ils la pause entre vagues ou s'y ajoutent-ils ?
