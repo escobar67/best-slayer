@@ -27,6 +27,7 @@
 		"arena_layout": "arena_layout.json",
 		"arena_maps": "arena_maps.json",
 		"arena_radome": "arena_radome.json",
+		"arena_fonderie": "arena_fonderie.json",
 		"tutorial": "tutorial.json",
 		"alpha": "alpha.json",
 		"net": "net.json"
