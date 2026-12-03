@@ -113,3 +113,37 @@ func test_severe_ultimate_cone_opens_toward_the_aim() -> void:
 	assert_vector(hero._roster_kit.crescents._cone_direction).is_equal_approx(Vector3.LEFT,
 		Vector3(0.0001, 0.0001, 0.0001))
 
+
+
+# --- Aide à la visée à la manette ---
+
+func _enemy_near_crosshair(hero: Node, side_deg: float, dist: float) -> Node3D:
+	var cam: Camera3D = hero.camera
+	var dir := (-cam.global_basis.z).rotated(Vector3.UP, deg_to_rad(side_deg))
+	var target := cam.global_position + dir * (dist + cam.global_position.distance_to(hero.global_position))
+	var enemy := Node3D.new()
+	enemy.add_to_group("enemy")
+	_root.add_child(enemy)
+	var height := float(GameData.get_domain("hero_controller")["aim"]["assist"]["target_height"])
+	enemy.global_position = target - Vector3.UP * height
+	return enemy
+
+
+func test_gamepad_assist_slows_and_pulls_toward_an_enemy_near_the_crosshair() -> void:
+	var hero := await _hero("fantassin")
+	_enemy_near_crosshair(hero, 2.0, 8.0)   # 2° à gauche du centre de l'écran
+	var assist: Dictionary = hero.gamepad_aim_assist(1.0, 1.0 / 60.0)
+	assert_float(float(assist.get("slow", 1.0))).is_less(1.0)
+	assert_float((assist.get("pull", Vector2.ZERO) as Vector2).x).is_greater(0.0)
+
+
+func test_gamepad_assist_does_nothing_away_from_enemies_or_when_turned_off() -> void:
+	var hero := await _hero("fantassin")
+	_enemy_near_crosshair(hero, 25.0, 8.0)   # loin du centre de l'écran
+	assert_bool(hero.gamepad_aim_assist(1.0, 1.0 / 60.0).is_empty()).is_true()
+	_enemy_near_crosshair(hero, 1.0, 8.0)
+	var before := bool(Settings.gameplay.get("aim_assist", true))
+	Settings.gameplay["aim_assist"] = false
+	var off: Dictionary = hero.gamepad_aim_assist(1.0, 1.0 / 60.0)
+	Settings.gameplay["aim_assist"] = before
+	assert_bool(off.is_empty()).is_true()

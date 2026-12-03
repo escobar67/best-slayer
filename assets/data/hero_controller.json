@@ -37,7 +37,15 @@
 		"origin_height": 1.2,
 		"max_range_m": 80.0,
 		"min_point_m": 2.0,
-		"ground_min_m": 1.5
+		"ground_min_m": 1.5,
+		"assist": {
+			"_doc": "Aide à la visée à la manette (aim_assist_rules.gd, local_input.gd > gamepad_look) : seulement quand le stick droit bouge, jamais à la souris. Cible : l'ennemi visible le plus proche du centre de l'écran dans cone_deg, à moins de max_range_m du héros, visé à target_height m au-dessus de ses pieds. Ralentissement : vitesse de la caméra × slow_factor au centre, 1 au bord du cône. Collage : la caméra glisse vers la cible à pull_deg_s au plus, en proportion de l'appui sur le stick. Option « Aide à la visée (manette) ».",
+			"cone_deg": 6.0,
+			"max_range_m": 30.0,
+			"target_height": 1.0,
+			"slow_factor": 0.55,
+			"pull_deg_s": 14.0
+		}
 	},
 	"read_dodge": {
 		"_doc": "Esquive au dernier moment (2026-12-02, GDD Contrôleur du héros, Player Fantasy : « chaque esquive réussie donne la sensation d'avoir lu l'ennemi »). Un vrai coup ennemi (ni zone persistante ni brûlure : paquet non « soft ») qui arrive pendant l'invulnérabilité du dash est « lu » : une fois par dash, le dash redevient prêt refill_after_dash_seconds après la fin du dash en cours (jamais sous dash > cooldown_min_extra_seconds : décision du 2026-11-21, pas de dash enchaîné sans fin), et le prochain coup du héros dans les empowered_seconds inflige +damage_bonus (0,5 = +50 %) à toutes ses cibles de ce tick. Retour : éclat or sur le héros (flash_color, flash_strength = part de l'éclat habituel, sparks : nombre, vitesse m/s, durée s, taille), son event, puis étincelles or sur les côtés de la cible du coup renforcé (hit_sparks), rendu comme un coup lourd (Feedback : recul, étincelles, arrêt sur image). Aucun ralenti (multijoueur).",

@@ -20,6 +20,7 @@ const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const AimRules := preload("res://src/gameplay/player/aim_rules.gd")
+const AimAssistRules := preload("res://src/gameplay/player/aim_assist_rules.gd")
 const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const RosterKit := preload("res://src/gameplay/player/roster_kit.gd")
@@ -566,6 +567,46 @@ func _aimed(frame: RefCounted) -> RefCounted:
 
 func _aim_cfg() -> Dictionary:
 	return GameData.get_domain("hero_controller").get("aim", {})
+
+
+## Aide à la visée à la manette (viseur fixe, morceau 2 ; `AimAssistRules`, `aim > assist`) pour ce tick de stick droit
+## appuyé à `stick` (0 à 1) : `{"slow": facteur de vitesse de la caméra, "pull": Vector2(lacet, tangage) de collage}`.
+## Rien (`{}`) sans caméra, option coupée ou aucun ennemi visible près du centre de l'écran.
+func gamepad_aim_assist(stick: float, delta: float) -> Dictionary:
+	if camera == null or not camera.is_inside_tree() or not bool(_setting_gameplay("aim_assist", true)):
+		return {}
+	var cfg: Dictionary = _aim_cfg().get("assist", {})
+	if cfg.is_empty():
+		return {}
+	var cam_pos := camera.global_position
+	var cam_dir := -camera.global_basis.z
+	var reach := float(cfg.get("max_range_m", 30.0))
+	var points: Array = []
+	for enemy: Node in get_tree().get_nodes_in_group("enemy"):
+		var e := enemy as Node3D
+		if e == null or not e.is_inside_tree() or e.get("is_dead") == true \
+				or e.global_position.distance_to(global_position) > reach:
+			continue
+		points.append(e.global_position + Vector3.UP * float(cfg.get("target_height", 1.0)))
+	var cone := float(cfg.get("cone_deg", 6.0))
+	var i := AimAssistRules.pick(cam_pos, cam_dir, points, cone, reach + spring_arm.spring_length + 2.0)
+	if i < 0:
+		return {}
+	var target: Vector3 = points[i]
+	# Pas d'aide à travers un mur : la cible doit être vue depuis la caméra
+	var ray := PhysicsRayQueryParameters3D.create(cam_pos, target, 1, [get_rid()])
+	if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+		return {}
+	var angle := rad_to_deg(cam_dir.angle_to(target - cam_pos))
+	return {"slow": AimAssistRules.slowdown(angle, cone, float(cfg.get("slow_factor", 0.55))),
+		"pull": AimAssistRules.pull(AimAssistRules.error_to(cam_pos, cam_dir, target), stick,
+			float(cfg.get("pull_deg_s", 14.0)), delta)}
+
+
+## Tourne la caméra de `yaw` et `pitch` radians (positif = gauche, haut) sans l'inversion de l'axe vertical des options :
+## sert aux corrections automatiques (aide à la visée), pas aux gestes du joueur.
+func nudge_camera(yaw: float, pitch: float) -> void:
+	_rotate_camera(yaw, -pitch if bool(_setting_gameplay("invert_y", false)) else pitch)
 
 
 ## Direction à plat de la visée (viseur fixe, morceau 2 du 2026-12-03) : compétences, charges, ultimes, plongée et
