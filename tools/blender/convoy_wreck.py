@@ -170,7 +170,7 @@ def build():
     wheel(B, (1.55, -1.55, 0.09), (0, 90, 25), seed=4)
     # --- Débris au sol : caisses renversées, une éventrée et son couvercle, tonneau couché
     crate(B, (0.55, 0.55, 0.5), (-1.75, 0.35, 0.25), (0, 0, 35), seed=5)
-    crate(B, (0.48, 0.48, 0.44), (1.30, 1.90, 0.20), (0, -14, -8), seed=6, open_top=True)
+    crate(B, (0.48, 0.48, 0.44), (1.30, 1.90, 0.29), (0, -14, -8), seed=6, open_top=True)
     box(B, (0.48, 0.48, 0.03), (1.75, 1.45, 0.03), "wood", "root", rot=(4, 0, 30), bevel=0.006)
     crate(B, (0.42, 0.42, 0.38), (-1.40, -1.65, 0.19), (0, 0, 50), seed=7)
     barrel(B, (-1.55, 1.55, 0.31), (90, 0, 70))
