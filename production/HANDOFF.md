@@ -22,11 +22,31 @@
   (`world_props.gd`, clé « g ») et la jauge voyage dans l'octet d'opacité. 2) Arènes : `src/levels/arena/arena_grade.gd`
   + `assets/data/arena_grade.json` (profils night / day) : courbe ombres froides / hautes lumières or sur la Cour et le
   Radôme, brume et ciel teintés le jour. **Choix artistique en attente de Juan David** (option recommandée « jour
-  céleste » appliquée). data_version 111 (109 et 110 pris par La Fonderie et l'impact). Tests : `telegraph_decal_test.gd`,
+  céleste » appliquée). data_version 112 (109 à 111 pris par d'autres fusions). Tests : `telegraph_decal_test.gd`,
   `arena_grade_test.gd`, `world_props_test.gd` (+2), `net_replication_test.gd` adapté. Captures avant/après :
   `production/qa/evidence/telegraphes-2026-12-03/` (outil `tools/qa/capture_telegraphes_sol.gd`). Reste : test à la
   main (lisibilité en mouvement, mêlée), La Fonderie (PR #193) à brancher sur `ArenaGrade` quand elle sera fusionnée ;
   hors lot : impact (axe 4) et HUD (axe 6) dans d'autres fils, occlusion caméra, placeholders 3D, cartes illustrées.
+- 2026-12-03 nuit (Claude, tâche planifiée « Grand chantier de nuit », PR #186, branche `claude/project-thread-i675rk`) :
+  **viseur fixe, morceau 2** (suite de #181 ; décision de Juan David du 2026-12-02 : « tout part vers le viseur »).
+  1) Compétences, charges (lâcher et orientation), ultimes (et leurs montées en charge), plongée, piqué de Demain-9,
+  attaque en dash sans dash, frappe aérienne de Sévère et parade de face de Brèche suivent la visée de la trame
+  (`player.gd > aim_forward`, lacet du viseur) au lieu du pivot de la caméra (les deux diffèrent en vue à l'épaule).
+  2) Le Sceau de Sévère se pose sous le viseur, entre `aim.ground_min_m` (1,5 m) et sa portée (`player.gd >
+  aim_ground_distance`, `AimRules.ground_distance`, hauteur mesurée au-dessus du vrai sol : juste aussi en lévitation).
+  3) La lame du Fantassin (et l'éventail de `unique_recall_blades`) monte quand on vise vers le haut ; viseur baissé :
+  à plat (à 1,1 m elle touche déjà les ennemis au sol). 4) **Aide à la visée à la manette** (`aim_assist_rules.gd`,
+  `player.gd > gamepad_aim_assist / nudge_camera`, `local_input.gd > gamepad_look`, `hero_controller.json > aim >
+  assist`) : seulement quand le stick droit bouge, jamais à la souris ; ennemi visible à moins de 6° du centre et
+  30 m : caméra × 0,55 au centre (1 au bord du cône) et glissement vers lui à 14°/s au plus selon l'appui ; option
+  « Aide à la visée (manette) » (Options > Jeu, `aim_assist`, `fr.po`). Présentation locale : la visée de la trame vient
+  toujours de la caméra (rien de neuf côté réseau). Trame sans visée (bot, rejeu, test d'or) : inchangé. `data_version`
+  111 (105 sur la branche, puis après la 110 de main). Tests : `aim_rules_test.gd` (+4), `aim_assist_rules_test.gd` (6), `tests/integration/heroes/aim_skills_test.gd`
+  (vus échouer avant le changement ; dont trame avec / sans visée, Sévère en lévitation, pas d'aide à travers un mur).
+  Relecture de code indépendante : 0 bloquant ; Sceau trop court en l'air, lames du rappel à plat, doc et tests faibles
+  corrigés. Décisions prises seul : Sceau sous le viseur (et non toujours à pleine portée), lame à plat quand on vise
+  bas, réglages de l'aide (6°, × 0,55, 14°/s), aide active par défaut. **Non vérifié : à la manette sur le PC** (force
+  du collage et du ralentissement, ressenti), captures (aucun changement d'image fixe : à juger en mouvement).
 - 2026-12-03 (Claude, fil « Ajouter de l'impact aux coups », PR #198, branche `claude/project-thread-uqolav`) : **impact des
   coups du héros** (audit visuel du 2026-12-03, axe 4 : « seul le chiffre réagit »). Tout existait mais trop faible ou
   coupé ; repris en feedback local (ADR-0005), sans toucher aux dégâts ni au serveur. 1) **Flash** : pic blanc de 2 images
@@ -2122,6 +2142,11 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-12-03 (Claude, viseur fixe morceau 2, PR #186)** : Juan David essaie à la manette (Fantassin puis Sévère) :
+  l'aide colle-t-elle trop ou pas assez ? (`hero_controller.json > aim > assist` : `slow_factor`, `pull_deg_s`,
+  `cone_deg`). À la souris : le Sceau de Sévère tombe-t-il bien sous le viseur ? Reste du morceau 2 : arc d'épée incliné
+  à l'image quand on vise en hauteur (effets `FantassinFx.slash`, `SwordArc`), bots qui visent en hauteur (quand les
+  ennemis volants arriveront), `target_height` propre à chaque ennemi (Tank plus haut).
 - **2026-12-02 (Claude, FPS en partie chargée, PR #179)** : Juan David double-clique
   `tools/perf/mesure_partie_chargee.bat` sur son PC (≈ 18 min, ne rien toucher) et commite le rapport
   `production/qa/perf/partie_chargee_fantassin_*.md`. Selon ce rapport : si le 95e centile tient 16,6 ms, l'objectif 60
