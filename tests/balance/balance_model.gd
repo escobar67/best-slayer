@@ -120,11 +120,15 @@ static func simulate(hero_id: String, policy: String, seed: int) -> Dictionary:
 				if EventRules.is_window(w, events_cfg, "complete"):
 					var id := EventRules.draw(events_cfg, w, Rng.stream("events"))
 					var ev: Dictionary = (events_cfg.get("events", {}) as Dictionary).get(id, {})
-					busy = str(ev.get("kind", "")) in ["altar", "merchant"]
+					busy = str(ev.get("kind", "")) in ["altar", "merchant", "convoy"]
 					if str(ev.get("kind", "")) == "altar" and takes_altars:
 						var cost := EventRules.pact_cost(b.altars, ev)
 						b.block.add_modifier(&"max_health", "mult", 1.0 - cost, "event:altar:%d" % b.altars)
 						b.altars += 1
+						rerolls = _offer(b, "epique", policy, coin, rerolls)
+					# Convoi Écrasé : le joueur optimisé l'escorte (or, ferrite et offre épique) ; les autres l'ignorent
+					if str(ev.get("kind", "")) == "convoy" and takes_altars:
+						b.forge.wallet.earn(ev.get("escort_reward", {}))
 						rerolls = _offer(b, "epique", policy, coin, rerolls)
 				var boss_next := boss_waves.has(w)
 				if RiftRules.should_open(rift_cfg, "complete", w, boss_next, busy, rift_state, Rng.stream("rift")):
