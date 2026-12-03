@@ -2,7 +2,8 @@
 	"schema_version": 1,
 	"_doc": "Cartes proposées au lancement d'une partie (écran de lancement du menu principal, 2026-11-25). Chaque carte : scène de partie, textes (clés de traduction), moment de la journée affiché, et réglages de l'arène qui remplacent ceux de arena_waves.json pour cette carte (arena_overrides). arena_radius > 0 : arène ronde (apparitions et réapparitions dans ce disque, à 1,5 m du muret) ; boss_arena_edge : bord pour les boss qui raisonnent en carré (carré inscrit dans le disque) ; escape_margin : au-delà de arena_radius + escape_margin, un ennemi est derrière le muret (28,5 + 2,2 = 30,7 m, dans l'épaisseur du muret de 30 à 30,8 m) et il est ramené sur la piste. gate_points : portes des vagues de la carte (R9b, voir arena_waves.json > gates) ; Radôme : six portes à 25 m du centre, tous les 60°, dont l'entrée sud (porte du décor, +z). online : proposée en coop en ligne (sinon la coop en ligne joue la carte par défaut). time : moment de la journée de la carte, « day » ou « night » (demande de Juan David du 2026-11-23 : « le jour et la nuit dépendent de la map qu'on choisit avant chaque game ») ; il choisit l'éclairage de la Cour (arena_layout.json > lighting_jour et lighting_peint_jour le jour, src/levels/arena/arena_look.gd). cour_jour : la même Cour en plein jour (référence design/art/concepts/ambiance_jour_v1.png), scène arena_jour.tscn ; hors coop en ligne tant que la carte n'est pas transmise aux invités. Logique : src/core/map_catalog.gd.",
 	"default": "cour",
-	"order": ["cour", "cour_jour", "radome"],
+	"_doc_fonderie": "La Fonderie (2026-12-03, bible d'art § La Fonderie) : cour carrée de 48 m (muret à 24 m du centre, arena_fonderie.json). arena_half_size 22,5 : apparitions et réapparitions à 1,5 m du muret (comme au Radôme) ; escape_margin 2,5 : au-delà de 25 m l'ennemi est derrière le muret (épaisseur 24 à 25 m) et il est ramené ; boss_arena_edge 24 : la face du muret, comme dans la scène de test. respawn_probe : les points de réapparition de la grille (match_server.gd > safe_point) qui touchent un socle sont écartés. Portes : milieux des côtés à 22,5 m et diagonales à 22,6 m (au-delà de l'anneau d'apparition de 22 m), sur les dalles plates, loin des deux socles.",
+	"order": ["cour", "cour_jour", "radome", "fonderie"],
 	"maps": {
 		"cour": {
 			"label_key": "map.cour",
@@ -32,6 +33,17 @@
 			"arena_overrides": { "arena_radius": 28.5, "arena_half_size": 28.5, "boss_arena_edge": 20.0, "escape_margin": 2.2,
 				"gate_points": [[0.0, 25.0], [21.65, 12.5], [21.65, -12.5], [0.0, -25.0], [-21.65, -12.5], [-21.65, 12.5]],
 				"gate_portals": { "enabled": true, "collide": true, "pillar_width": 1.0, "depth": 1.6, "head_extra": 0.8, "plinth_height": 0.5, "plinth_margin": 0.15, "impost_height": 0.35, "impost_margin": 0.12, "keystone_width": 0.7, "keystone_height": 1.0, "keystone_out": 0.12, "cornice_height": 0.45, "cornice_margin": 0.2, "arch_steps": 16, "tint": "#a9adb1", "void_color": "#0c0e13", "void_inset": 0.35 } }
+		},
+		"fonderie": {
+			"label_key": "map.fonderie",
+			"sub_key": "map.fonderie.sub",
+			"time_key": "map.time.day",
+			"time": "day",
+			"scene": "res://src/levels/fonderie/fonderie_arena.tscn",
+			"online": false,
+			"arena_overrides": { "arena_half_size": 22.5, "boss_arena_edge": 24.0, "escape_margin": 2.5, "respawn_probe": true,
+				"gate_points": [[0.0, -22.5], [16.0, -16.0], [22.5, 0.0], [16.0, 16.0], [0.0, 22.5], [-16.0, 16.0], [-22.5, 0.0], [-16.0, -16.0]],
+				"gate_portals": { "enabled": false } }
 		}
 	}
 }
