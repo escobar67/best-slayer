@@ -297,7 +297,7 @@ func apply_gameplay() -> void:
 	Feedback.enabled = bool(gameplay["hitstop"])
 	apply_ui_scale()
 	for hero in get_tree().get_nodes_in_group("player"):
-		hero.set("shake_strength", 0.35 * float(gameplay["screen_shake"]))
+		hero.set("shake_strength", float(Feedback.cfg.get("shake_max_offset", 0.35)) * float(gameplay["screen_shake"]))
 	gameplay_changed.emit()
 
 

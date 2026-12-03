@@ -14,7 +14,8 @@ uniform vec3 color : source_color = vec3(1.0, 0.95, 0.85);
 uniform float strength : hint_range(0.0, 4.0) = 0.0;
 // Finesse du bord : plus haut = liseré plus fin
 uniform float sharpness : hint_range(0.5, 8.0) = 3.0;
-// Part de remplissage léger au centre (0 = bord seul)
+// Part de remplissage au centre (0 = bord seul) ; montée au pic blanc d'un coup reçu (feedback.json > flash > core,
+// 2026-12-03), retombe à 0 avec le déclin : le corps entier s'allume 2 images puis seul le bord reste
 uniform float core : hint_range(0.0, 1.0) = 0.0;
 // Léger gonflement le long de la normale (m) : évite le scintillement avec la surface d'origine
 uniform float grow = 0.004;

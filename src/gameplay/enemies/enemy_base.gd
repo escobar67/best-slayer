@@ -15,6 +15,9 @@ const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const EnemyPhases := preload("res://src/gameplay/enemies/enemy_phases.gd")
 const Telegraph := preload("res://src/gameplay/enemies/telegraph.gd")
 const RimFlash := preload("res://src/vfx/rim_flash.gd")
+const HitFlashCurve := preload("res://src/vfx/hit_flash_curve.gd")
+const HitSquash := preload("res://src/vfx/hit_squash.gd")
+const FlashGate := preload("res://src/core/feedback/flash_gate.gd")
 const TargetSelector := preload("res://src/gameplay/enemies/target_selector.gd")
 const EliteRules := preload("res://src/gameplay/enemies/elite_rules.gd")
 const Separation := preload("res://src/gameplay/enemies/separation.gd")
@@ -129,6 +132,12 @@ var _model_mats: Array = []
 var _glow := 0.0
 ## Liseré lumineux du modèle (coup reçu, préparation d'attaque) : présentation seulement (visuels du combat 2026-11-15)
 var _rim: RefCounted
+var _squash_tween: Tween
+var _squash_amount := 0.0
+## Écrasement appliqué en ce moment (ampleur a) et facteur du pop d'apparition (0.1 → 1) : body.scale = leur produit
+var _squash_now := 0.0
+var _pop_k := 1.0
+var _pop_tween: Tween
 ## Position au début du tick précédent (pour les capsules balayées : bond, charge)
 var prev_pos := Vector3.ZERO
 var _player: Node3D
@@ -189,9 +198,10 @@ func _ready() -> void:
 	if not _uses_skeleton():
 		ai_phase = Phase.MOVE
 	# Apparition : petit "pop"
-	body.scale = Vector3.ONE * 0.1 * _visual_scale
-	create_tween().tween_property(body, "scale", Vector3.ONE * _visual_scale, 0.3) \
-		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# (revue 2026-12-03) : le pop pilote un facteur, composé avec l'écrasement par _apply_body_scale
+	_set_pop(0.1)
+	_pop_tween = create_tween()
+	_pop_tween.tween_method(_set_pop, 0.1, 1.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _make_elite() -> void:
@@ -552,7 +562,8 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 	_knockback = dir.normalized() * effective
 	_slam_armed = can_wall_stun() and dir.length_squared() > 0.0001 and EnemyRulesScript.wall_slam_arms(_slam_cfg,
 			effective, is_instance_valid(src) and src.is_in_group("player"))
-	_flash()
+	_flash(bool(packet.is_crit))
+	play_hit_squash(packet)
 	if health <= 0.0:
 		_die(true)
 		return
@@ -580,22 +591,78 @@ func drop_xp() -> void:
 	get_parent().add_child(gem)
 
 
-func _flash() -> void:
-	var intensity := Feedback.flash_strength(false)
-	if intensity <= 0.0:
+## Flash d'un coup reçu (feedback local, ADR-0005 ; courbe AAA du 2026-12-03). `crit` : plus fort et plus long.
+## Modèle 3D : pic blanc franc sur tout le corps (hold_ms) puis déclin expo (decay_ms) vers la couleur d'attaque
+## éclaircie (code couleur du 2026-11-23), le tout porté par la passe `rim_flash` partagée de l'ennemi.
+## Formes simples (et boss, sans passe) : fondu d'albédo de l'ancien flash.
+## Mode photosensibilité : pas de pic blanc ; au-delà de 3 flashs/s, liseré faible (FlashGate.resolve).
+func _flash(crit := false) -> void:
+	var fb: Dictionary = GameData.get_domain("feedback")
+	var flash: Dictionary = fb.get("flash", {})
+	var grant := FlashGate.resolve(Feedback.flash_strength(false), bool(Feedback.get("photosensitive")), flash)
+	var mix := float(grant["mix"])
+	if mix <= 0.0:
 		return
-	var duration := Feedback.enemy_flash_time()
 	var rim := _rim_cfg()
 	var hit := hit_flash_color(_telegraph_color(), Color(str(rim.get("hit_color", "#FFF3DD"))), float(rim.get("hit_tint", 1.0)))
-	_mat.albedo_color = _base_color.lerp(hit, intensity * 0.5)
-	create_tween().tween_property(_mat, "albedo_color", _base_color, duration)
-	if _rim != null:
-		# Coup reçu : liseré de la couleur d'attaque éclaircie qui retombe et léger éclat du corps de la même teinte ;
-		# le rouge d'un Faucheur reste rouge (code couleur) et le détail peint reste lisible
-		_rim.call("pulse", hit, float(rim.get("hit_strength", 1.8)) * intensity, duration * float(rim.get("hit_time_mult", 1.4)))
-		Toon.flash(self, _model_mats, hit, duration, float(rim.get("hit_emission", 0.45)) * intensity)
-	elif not _model_mats.is_empty():
-		Toon.flash(self, _model_mats, _base_color.lerp(hit, intensity), duration, 1.6)
+	if _model_mats.is_empty() or _rim == null:
+		# Formes simples visibles : le corps lui-même clignote (inutile dès qu'un modèle 3D les cache)
+		if bool(grant["rim_only"]):
+			return
+		_mat.albedo_color = _base_color.lerp(hit, mix * 0.5)
+		create_tween().tween_property(_mat, "albedo_color", _base_color, Feedback.enemy_flash_time())
+		return
+	var s := HitFlashCurve.settings(flash, rim, crit, mix, bool(grant["peak"]), bool(grant["rim_only"]))
+	_rim.call("hit", Color(str(flash.get("peak_color", "#FFFFFF"))), hit, float(s["strength"]), float(s["core"]),
+			float(s["hold_s"]), float(s["decay_s"]), str(s["curve"]), float(s["emission"]))
+
+
+## Écrasement léger du corps visuel d'un ennemi touché par un héros (2026-12-03, feedback.json > hit_common > squash) :
+## Y−, XZ+ à volume constant, puis retour à l'échelle de repos. Seule `body.scale` change (le recul et la bascule de
+## feedback_service.gd tiennent `position` et `rotation`) ; jamais le corps physique ni la collision. Pas sur les boss
+## (visuels hors gabarit), ni pendant une préparation (le gonflement du télégraphe tient l'échelle), ni sur un mort.
+func play_hit_squash(packet: RefCounted) -> void:
+	var c: Dictionary = (GameData.get_domain("feedback").get("hit_common", {}) as Dictionary).get("squash", {})
+	if c.is_empty() or is_dead or body == null or is_in_group("boss") or ai_phase == Phase.WINDUP:
+		return
+	if bool(packet.soft) or str(packet.team) != "hero" or int(packet.final_damage) <= 0:
+		return
+	var heavy := bool(packet.is_crit) or bool(packet.empowered) \
+		or str(packet.tag) in ((GameData.get_domain("feedback").get("impact", {}) as Dictionary).get("heavy_tags", []) as Array)
+	var hit := HitSquash.amount(c, heavy)
+	if hit <= 0.0:
+		return
+	# Relance (revue 2026-12-03) : pic = max(courant, nouveau), l'aller repart du facteur courant (pas de retour à 1,0)
+	_squash_amount = HitSquash.peak(_squash_now, hit)
+	var from := HitSquash.start_fraction(_squash_now, _squash_amount)
+	if _squash_tween != null and _squash_tween.is_valid():
+		_squash_tween.kill()
+	_squash_tween = create_tween()
+	_squash_tween.tween_method(_set_squash, from, 1.0, maxf(float(c.get("in_s", 0.03)) * (1.0 - from), 0.001)) \
+		.set_ease(Tween.EASE_OUT)
+	_squash_tween.tween_method(_set_squash, 1.0, 0.0, maxf(float(c.get("back_s", 0.12)), 0.001)) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _set_squash(f: float) -> void:
+	if is_dead or ai_phase == Phase.WINDUP or not is_instance_valid(body):
+		_squash_now = 0.0   # écrasement annulé : le gonflement du télégraphe ou la mort tiennent l'échelle
+		return
+	_squash_now = _squash_amount * f
+	_apply_body_scale()
+
+
+## Facteur du pop d'apparition (tween de _ready) ; sans effet sur un mort (l'animation de mort tient l'échelle).
+func _set_pop(k: float) -> void:
+	if is_dead or not is_instance_valid(body):
+		return
+	_pop_k = k
+	_apply_body_scale()
+
+
+## Seul point d'écriture de body.scale pour le pop et l'écrasement : repos × pop × écrasement (HitSquash.body_scale).
+func _apply_body_scale() -> void:
+	body.scale = HitSquash.body_scale(_visual_scale, _pop_k, 0.0 if ai_phase == Phase.WINDUP else _squash_now)
 
 
 ## Couleur d'un coup reçu : couleur d'attaque `attack` éclaircie de `tint` vers `light` (0 = couleur d'attaque pure,
@@ -610,6 +677,15 @@ func _die(killed_by_hero := true) -> void:
 	if is_dead:
 		return
 	is_dead = true
+	if _squash_tween != null and _squash_tween.is_valid():
+		_squash_tween.kill()
+	if _pop_tween != null and _pop_tween.is_valid():
+		_pop_tween.kill()
+	# (revue 2026-12-03) : un corps tué en plein écrasement repart de son échelle sans écrasement ; l'animation de
+	# mort ci-dessous part de là (un gonflement de télégraphe n'est pas touché : _squash_now y vaut déjà 0)
+	if _squash_now > 0.0 and is_instance_valid(body):
+		_squash_now = 0.0
+		body.scale = HitSquash.body_scale(_visual_scale, _pop_k, 0.0)
 	if _rim != null:
 		_rim.call("clear")   # le corps survit à l'ennemi : pas de liseré figé sur le cadavre
 	if _uses_skeleton():
