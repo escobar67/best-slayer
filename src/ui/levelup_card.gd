@@ -10,8 +10,10 @@ const HudModel := preload("res://src/ui/hud_model.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const LevelupModel := preload("res://src/ui/levelup_model.gd")
 const Transformations := preload("res://src/gameplay/items/transformations.gd")
+const CardArt := preload("res://src/ui/levelup_card_art.gd")
 
-const CARD_SIZE := Vector2(330, 380)
+## Hauteur minimale avec l'illustration (audit visuel 2026-12-03, axe 8 : 380 → 450)
+const CARD_SIZE := Vector2(330, 450)
 const TEXT_WIDTH := 262.0
 ## Tailles en pixels de la fenêtre de base 1152×648 (étirée ×1,67 à 1080p) : 13 → ~22 px, 17 → ~28 px à 1080p (R9 : ≥ 18 px)
 const BODY := 13
@@ -140,6 +142,16 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 22)
 	button.add_child(shade)
 
+	# Illustration (solo seulement : la bande coop reste compacte pour ne pas couvrir le héros)
+	var art: Control = null
+	if not band:
+		art = CardArt.build(item, color)
+		button.add_child(art)
+		for sig: Signal in [button.mouse_entered, button.focus_entered]:
+			sig.connect(CardArt.set_highlight.bind(art, true))
+		for sig: Signal in [button.mouse_exited, button.focus_exited]:
+			sig.connect(CardArt.set_highlight.bind(art, false))
+
 	var frame := RarityFrame.new()
 	frame.name = "Frame"
 	frame.rank = rank
@@ -151,6 +163,12 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 	box.add_theme_constant_override("separation", 5)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(box)
+	if art != null:
+		var art_space := Control.new()
+		art_space.name = "ArtSpace"
+		art_space.custom_minimum_size = Vector2(0, CardArt.text_offset())
+		art_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(art_space)
 
 	var rarity_line := label("[%d]  %s  %s" % [index + 1, rank_pips(rank), str(info.get("label", rarity)).to_upper()], body, color, width)
 	rarity_line.name = "Rarity"

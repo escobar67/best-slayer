@@ -249,6 +249,7 @@ func _build_gameplay() -> void:
 		maxi(0, CINEMATIC.find(str(Settings.gameplay.get("cinematic_camera", "full")))),
 		func(i: int) -> void: Settings.set_gameplay("cinematic_camera", CINEMATIC[i]))
 	_check(page, tr("options.aim_cursor"), bool(Settings.gameplay.get("aim_cursor", true)), func(on: bool) -> void: Settings.set_gameplay("aim_cursor", on))
+	_check(page, tr("options.aim_assist"), bool(Settings.gameplay.get("aim_assist", true)), func(on: bool) -> void: Settings.set_gameplay("aim_assist", on))
 	_check(page, "Arrêt sur image à l'impact", bool(Settings.gameplay["hitstop"]), func(on: bool) -> void: Settings.set_gameplay("hitstop", on))
 	_check(page, "Atténuer les flashs", bool(Settings.gameplay["photosensitive"]), func(on: bool) -> void: Settings.set_gameplay("photosensitive", on))
 	_slider(page, "Taille des chiffres de dégâts", 0.5, 2.0, 0.1, float(Settings.gameplay["number_size"]), func(v: float) -> void: Settings.set_gameplay("number_size", v))
