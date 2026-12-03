@@ -12,6 +12,7 @@ extends "res://src/levels/hub/hub.gd"
 ##     l'accueil avec confirmation, Options ; pas d'abandon).
 ## Données : `assets/data/tutorial.json`. Captures : `tools/qa/capture_accueil_tutoriel.gd`.
 
+const TelegraphDecal := preload("res://src/vfx/telegraph_decal.gd")
 const TutorialModel := preload("res://src/levels/tutorial/tutorial_model.gd")
 const PauseMenu := preload("res://src/ui/pause_menu.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
@@ -445,7 +446,7 @@ func _step_drill(delta: float) -> void:
 	match drill.step(delta, active):
 		"announce":
 			_drill_center = Vector3(player.global_position.x, 0.05, player.global_position.z)
-			Fx.ring(self, _drill_center, radius, _melee_color(), drill.windup)
+			TelegraphDecal.spawn_disc(self, _drill_center, radius, _melee_color(), drill.windup)
 			Audio.play("telegraph_faucheur", _drill_center)
 		"strike":
 			Fx.ground_hit(self, _drill_center, radius, _melee_color(), 0.35)

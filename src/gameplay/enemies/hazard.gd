@@ -2,6 +2,8 @@ extends Node3D
 
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
+const BossZones := preload("res://src/gameplay/bosses/boss_zones.gd")
+const TelegraphDecal := preload("res://src/vfx/telegraph_decal.gd")
 ## Danger au sol télégraphié : cercle d'avertissement, puis soit une explosion unique (burst_damage > 0),
 ## soit une zone qui brûle pendant `duration` (dps). Touche seulement les héros.
 
@@ -16,10 +18,16 @@ var burst_knockback := 8.0
 var color := Color(1.0, 0.5, 0.1)
 ## Opacité de la zone active (flaque, brûlure). Plus bas quand beaucoup de zones se chevauchent.
 var active_alpha := 0.65
+## Opacité de référence de `active_alpha` : à 0,65, la zone a la force normale d'un télégraphe (TelegraphDecal)
+const ACTIVE_ALPHA_REF := 0.65
+## Hauteur du disque au-dessus du sol (au-dessus des marques des boss, sous les pieds)
+const DISC_HEIGHT := 0.04
 var sound := ""
 
 var _t := 0.0
-var _mat: StandardMaterial3D
+## Télégraphe au sol (audit visuel du 2026-12-03, axe 2) : la jauge se remplit pendant l'avertissement, puis la
+## zone reste pleine tant qu'elle brûle
+var _mat: ShaderMaterial
 var _disc: MeshInstance3D
 var _tick := 0.0
 
@@ -27,15 +35,14 @@ var _tick := 0.0
 func _ready() -> void:
 	add_to_group("hazard")
 	_disc = MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = radius
-	cyl.bottom_radius = radius
-	cyl.height = 0.03
-	_disc.mesh = cyl
-	_mat = StandardMaterial3D.new()
-	_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_mat.albedo_color = Color(color.r, color.g, color.b, 0.25)
+	var disc := ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = BossZones.sector_triangles(0.0, TAU, 0.0, radius, 36)
+	disc.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_disc.mesh = disc
+	_disc.position.y = DISC_HEIGHT
+	_mat = TelegraphDecal.sector(Color(color.r, color.g, color.b, 0.3), 0.0, radius)
 	_disc.material_override = _mat
 	_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_disc)
@@ -44,7 +51,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_t += delta
 	if _t < warn_time:
-		_mat.albedo_color.a = 0.2 + 0.3 * (_t / warn_time)
+		TelegraphDecal.set_progress(_mat, _t / warn_time)
 		return
 	if burst_damage > 0.0:
 		if sound != "":
@@ -53,7 +60,8 @@ func _physics_process(delta: float) -> void:
 		Fx_ring()
 		queue_free()
 		return
-	_mat.albedo_color = Color(color.r, color.g, color.b, active_alpha)
+	TelegraphDecal.set_progress(_mat, 1.0)
+	TelegraphDecal.set_opacity(_mat, 0.3 * active_alpha / ACTIVE_ALPHA_REF)
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = tick_interval
