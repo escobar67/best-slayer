@@ -412,6 +412,8 @@ func _setup_events() -> void:
 	events.call("setup", server, mode, _spawn_floor_free)
 	get_parent().add_child.call_deferred(events)
 	events.connect("pact_made", _on_pact_made)
+	events.connect("convoy_escorted", _on_convoy_escorted)
+	events.connect("ambush_requested", _on_ambush_requested)
 	rift = RiftDirector.new()
 	rift.name = "RiftDirector"
 	rift.call("setup", server, mode, _spawn_floor_free)
@@ -422,6 +424,21 @@ func _setup_events() -> void:
 ## Récompense de la Faille (R-F4, R-F5 : chaque héros vivant) : une offre pour l'emplacement `slot`.
 func _on_rift_rewarded(slot: int, _gains: Dictionary, _min_rarity: String) -> void:
 	_grant_reward_offer(slot)
+
+
+## Convoi Écrasé escorté jusqu'au bout : l'escorteur reçoit son offre épique (même chemin que l'Autel).
+func _on_convoy_escorted(slot: int, _gains: Dictionary) -> void:
+	_grant_reward_offer(slot)
+
+
+## Embuscade du pillage du Convoi Écrasé : chaque ennemi s'annonce par son repère d'arrivée, dans la phase en cours
+## (pause ou vague) ; une phase qui change avant l'arrivée l'annule, comme les autres apparitions.
+func _on_ambush_requested(entries: Array) -> void:
+	if game_over or phase == Phase.BOSS or phase == Phase.OVER:
+		return
+	for entry: Dictionary in entries:
+		_spawn_with_marker({"type": str(entry["type"]), "elite": false, "affix": ""},
+			_clamp_to_arena(entry["pos"] as Vector3), phase)
 
 
 ## Autel du Pacte : l'offre épique revient au joueur qui a conclu le pacte.

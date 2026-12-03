@@ -80,7 +80,7 @@ Indicateur au bord de l'écran (flèche de danger réutilisée en couleur « int
 
 ## Implémentation (2026-11-12, Claude, session autonome — décisions à valider)
 Premier lot jouable : `EventDirector` (serveur, flux `events`), données `assets/data/events.json`, **Autel du Pacte** et
-**Anomalie** (deux règles : *Apesanteur*, *Rage du Sang*), puis **Marchand Louche**. Faille Instable et Convoi Écrasé restent à faire.
+**Anomalie** (deux règles : *Apesanteur*, *Rage du Sang*), puis **Marchand Louche**. Faille Instable reste à faire ; Convoi Écrasé fait le 2026-12-03 (section dédiée).
 Décisions prises :
 - **Question 1** : les événements **s'ajoutent** à la pause entre vagues ; l'autel reste 60 s et peut donc déborder sur la
   vague suivante (« parfois pendant »).
@@ -146,6 +146,36 @@ Valeurs de départ : budget ×1,4, PV ×1,25, dégâts ×1,15, Élites +0,2 ; r�
 | CA-F2 | Pas de Faille avant `from_wave`, ni avant un boss, ni deux pauses de suite. |
 | CA-F3 | Faille ouverte ⇒ vague suivante : budget ×1,4 et PV ×1,25 ; vague d'après normale. |
 | CA-F4 | Vague de Faille finie ⇒ +40 or, +1 poussière et une offre épique par héros. |
+
+## Convoi Écrasé (2026-12-03, Claude — à valider par Juan David)
+
+> GDD R2 : « piller vite/risqué ou escorter long/mieux payé ». Valeurs dans `assets/data/events.json` >
+> `convoi_ecrase`. Code : `event_director.gd` (section Convoi), `event_rules.gd` (`convoy_*`), épave
+> `src/gameplay/events/convoy_wreck.gd`.
+
+### Règles
+- **R-C1 Apparition** : tiré comme les autres événements (poids 8, dès la vague 6). Un chariot renversé apparaît dans
+  l'arène, colonne dorée, invite au contact. L'ignorer ne coûte rien (60 s, CA-04).
+- **R-C2 Piller** : [Interagir] au contact verse tout de suite `loot_reward` (45 or + 2 ferrite) au héros, puis une
+  embuscade s'annonce autour du convoi (repères d'arrivée habituels) et l'événement se termine.
+- **R-C3 Escorter** : un héros vivant à moins de `escort_radius` (5 m) fait avancer le convoi ; il traverse l'arène vers
+  le centre et au-delà sur `escort_distance` (14 m) en `escort_seconds` (30 s) d'escorte. Sans escorte il s'arrête.
+  Une escorte commencée ne disparaît plus à la fin des 60 s ; elle peut déborder sur la vague suivante (le risque).
+- **R-C4 Arrivée** : chaque héros à portée reçoit `escort_reward` (70 or + 4 ferrite) et une offre au moins épique
+  (même chemin que l'Autel du Pacte).
+- **R-C5 Abandon** : escorte commencée puis aucun héros à portée pendant `abandon_seconds` (8 s) : convoi perdu, rien
+  n'est dû. Piller reste possible pendant l'escorte (on renonce à la grosse récompense).
+- **R-C6 Coop** : pas encore montré chez l'invité ; `solo_only` l'exclut du tirage hors solo.
+
+### Formules
+`ennemis de l'embuscade = min(ambush_base + ⌊vague ÷ ambush_per_waves⌋, ambush_max)` = min(3 + ⌊v/4⌋, 8), types aux
+poids `ambush_types` (Faucheur 3, Pétard 1), à 5–8 m du convoi. Avancée par seconde d'escorte = 1 ÷ `escort_seconds`.
+
+### Décisions prises seul (à valider)
+- Choix à une seule touche : Interagir = piller ; rester près = escorter (pas de panneau, GDD Game Feel « < 10 s »).
+- Les ennemis ne visent pas le convoi (pas de nouveau comportement d'IA) : le risque de l'escorte vient de la vague
+  qui reprend pendant qu'on reste collé au chariot.
+- Épave en primitives (base de travail), à remplacer par un vrai modèle.
 
 ## Open Questions
 1. Les événements remplacent-ils la pause entre vagues ou s'y ajoutent-ils ?

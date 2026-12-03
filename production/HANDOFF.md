@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, fil « Avancer les tâches Best Slayer », PR #188, branche `claude/project-thread-raw3eq`) :
+  **Convoi Écrasé**, 5e événement aléatoire du GDD (absent du code jusqu'ici ; audit du jour annulé par Juan David :
+  « construire le jeu »). Un chariot renversé apparaît (poids 8, dès la vague 6, colonne dorée). [Interagir] = **piller** :
+  +45 or +2 ferrite tout de suite, puis embuscade de 3 + ⌊vague ÷ 4⌋ ennemis (max 8, Faucheurs et Pétards) à 5–8 m.
+  **Rester à 5 m = escorter** : le convoi traverse l'arène (14 m en 30 s d'escorte), paie +70 or +4 ferrite et une
+  offre épique à l'arrivée ; laissé seul 8 s après le départ, il est perdu. Une escorte en cours survit aux 60 s du
+  point d'intérêt. Solo seulement (`solo_only`, pas encore montré chez l'invité). Fichiers : `event_director.gd`
+  (section Convoi, signaux `convoy_looted`, `ambush_requested`, `convoy_escorted`), `event_rules.gd` (`convoy_*`,
+  `pool/draw(..., solo)`), `convoy_wreck.gd` (épave en primitives, base de travail), `wave_manager.gd`
+  (`_on_ambush_requested`, `_on_convoy_escorted`), `events.json > convoi_ecrase`, `data_version` 105. GDD
+  Événements § Convoi Écrasé (décisions prises seul). Tests `tests/unit/events/convoy_rules_test.gd` (6),
+  `tests/integration/events/convoy_event_test.gd` (5). Captures `production/qa/evidence/convoi-ecrase-2026-12-03/`
+  (`tools/qa/capture_convoi.gd`, rendu Compatibilité). Reste : vrai modèle de chariot, montrer le convoi chez l'invité
+  (coop), son d'apparition, le bandeau d'annonce recouvre l'invite 3D pendant 2 s (commun aux événements).
 - 2026-12-02 (Claude, fil « Affiner le viseur », branche `claude/project-thread-0iwhod`) : **viseur discret** (Juan David :
   « beaucoup trop épais et pas assez discret » ; « effet de visé uniquement si un ennemi est à portée »). Traits, point et
   coins plus fins, plus petits et moins contrastés (`hud.json > aim_cursor > crosshair`, nouvelles clés `outline_px`,
@@ -1947,9 +1961,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-03 (Claude, fil « Avancer les tâches Best Slayer », branche `claude/project-thread-raw3eq`) : **regard
-  extérieur du 3 décembre** (`production/audits/2026-12-03.md`), puis le plus petit correctif utile qu'il désigne.
-  Ne pas reprendre ailleurs.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >

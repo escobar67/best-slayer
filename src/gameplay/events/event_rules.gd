@@ -18,22 +18,25 @@ static func is_window(wave: int, cfg: Dictionary, mode: String) -> bool:
 	return false
 
 
-## Événements débloqués à cette vague (`min_wave`), triés par identifiant pour un tirage stable.
-static func pool(cfg: Dictionary, wave: int) -> Array:
+## Événements débloqués à cette vague (`min_wave`), triés par identifiant pour un tirage stable. Hors solo
+## (`solo` faux), les événements marqués `solo_only` (pas encore montrés chez l'invité, ex. Convoi Écrasé) sont exclus.
+static func pool(cfg: Dictionary, wave: int, solo: bool = true) -> Array:
 	var out: Array = []
 	var events: Dictionary = cfg.get("events", {})
 	var ids := events.keys()
 	ids.sort()
 	for id: Variant in ids:
 		var e: Dictionary = events[id]
+		if not solo and bool(e.get("solo_only", false)):
+			continue
 		if wave >= int(e.get("min_wave", 0)) and float(e.get("weight", 0.0)) > 0.0:
 			out.append({"id": str(id), "weight": float(e["weight"])})
 	return out
 
 
 ## Tire UN événement parmi ceux débloqués (poids). "" si aucun.
-static func draw(cfg: Dictionary, wave: int, rng: RefCounted) -> String:
-	var candidates := pool(cfg, wave)
+static func draw(cfg: Dictionary, wave: int, rng: RefCounted, solo: bool = true) -> String:
+	var candidates := pool(cfg, wave, solo)
 	if candidates.is_empty():
 		return ""
 	return str((rng.pick_weighted(candidates) as Dictionary)["id"])
@@ -117,3 +120,42 @@ static func merchant_stock(items: Array, merchant: Dictionary, rng: RefCounted) 
 		})
 	return stock
 
+
+
+# --- Convoi Écrasé (2026-12-03) -------------------------------------------------------------------------
+
+## Embuscade du pillage : `ambush_base` + vague ÷ `ambush_per_waves` ennemis (plafonné à `ambush_max`), types tirés
+## aux poids `ambush_types` dans le flux passé (`events`). Exemple (base 3, +1 toutes les 4 vagues) : vague 6 → 4.
+static func convoy_ambush_types(convoy: Dictionary, wave: int, rng: RefCounted) -> Array[String]:
+	var per := maxi(int(convoy.get("ambush_per_waves", 4)), 1)
+	var count := mini(int(convoy.get("ambush_base", 3)) + floori(float(maxi(wave, 0)) / per), int(convoy.get("ambush_max", 8)))
+	var weights: Dictionary = convoy.get("ambush_types", {"faucheur": 1})
+	var items: Array = []
+	for id: Variant in weights:
+		items.append({"id": str(id), "weight": int(weights[id])})
+	var out: Array[String] = []
+	for i in maxi(count, 0):
+		var picked: Variant = rng.pick_weighted(items)
+		if picked != null:
+			out.append(str((picked as Dictionary)["id"]))
+	return out
+
+
+## Avancée de l'escorte (0 → 1) : elle progresse de `delta / escort_seconds` seulement si un héros escorte le convoi.
+static func convoy_step(progress: float, delta: float, escorted: bool, convoy: Dictionary) -> float:
+	if not escorted:
+		return progress
+	return minf(progress + delta / maxf(float(convoy.get("escort_seconds", 30.0)), 0.01), 1.0)
+
+
+## Convoi perdu : escorte commencée puis plus aucun héros à portée depuis `abandon_seconds`.
+static func convoy_lost(unescorted_time: float, convoy: Dictionary) -> bool:
+	return unescorted_time >= float(convoy.get("abandon_seconds", 8.0))
+
+
+## Point d'arrivée du convoi : il traverse l'arène vers le centre puis au-delà, sur `escort_distance` mètres.
+## Départ au centre (cas dégénéré) : il part vers +X.
+static func convoy_destination(start: Vector3, convoy: Dictionary) -> Vector3:
+	var flat := Vector3(-start.x, 0.0, -start.z)
+	var dir := flat.normalized() if flat.length() > 0.01 else Vector3.RIGHT
+	return Vector3(start.x, 0.0, start.z) + dir * float(convoy.get("escort_distance", 14.0))
