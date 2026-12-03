@@ -18,7 +18,7 @@
   48 × 48 m, muret de collision, deux socles bas, habillage `fonderie_decor.gd` de la scène de test, inchangé) et
   `fonderie_look.gd` (ciel couvert froid, brume, réglages de la scène de test). Données `arena_fonderie.json` (nouveau
   domaine), `arena_maps.json > fonderie` (demi-côté d'apparition 22,5 m, bord des boss 24 m, 8 portes), `fr.po`,
-  data_version 108 (107 pris par la PR #191). **Perf** : le décor de la scène de test faisait ≈ 3 400 appels de dessin ;
+  data_version 109 (107 et 108 pris par #191 et #195). **Perf** : le décor de la scène de test faisait ≈ 3 400 appels de dessin ;
   en partie ses boîtes sont fusionnées par matériau et par côté (`merge_by_material`) → ≈ 600 (budget 2 000) ; les
   ogives ne sont pas fusionnées (elles disparaissaient). Hors coop en ligne (`online: false`, comme le Radôme). Relecture indépendante : deux points de la grille de
   réapparition (`match_server.gd > safe_point`) tombaient dans les socles → `respawn_probe` (données de la carte) les
@@ -32,6 +32,17 @@
   Fonderie (comme au Radôme : il vit dans `arena_look.gd`) ; décider si les socles doivent servir de couvert (les
   monter à ~1,3 m) ; `breche_aaa_fx_test > test_energy_wave_grows…` a échoué une fois dans la suite complète, vert 4 fois
   seul (fichier non touché, à surveiller).
+- 2026-12-03 (Claude, fil « Avancer les tâches Best Slayer », PR #195, branche `claude/project-thread-raw3eq`) :
+  **Faille Instable**, événement du GDD (R2, F3) absent du code. Portail violet (poids 7, dès la vague 6, solo) ;
+  [Interagir] l'ouvre : 3 + ⌊vague ÷ 5⌋ coffres (max 8) à rafler AU CONTACT en 25 s (source de gains « chest »),
+  et des ennemis sortent (moitié du budget d'une vague, `WaveComposer.compose`). Tous ramassés ou 25 s écoulées : elle
+  se referme. Fichiers : `event_director.gd` (section Faille Instable, `open_breach`, `open_chest`), `event_rules.gd`
+  (`breach_chest_count`, `breach_danger`), `breach_chest.gd`, `events.json > faille_instable`, données v107, modèle
+  d'équilibrage (`balance_model.gd` : occupe la pause, le bot rafle l'or des coffres). GDD § Faille Instable.
+  Tests `tests/unit/events/breach_rules_test.gd` (3), `tests/integration/events/breach_event_test.gd` (6, dont un
+  vrai contact physique). Captures `production/qa/evidence/faille-instable-2026-12-03/`
+  (`tools/qa/capture_faille_instable.gd`). Reste : chez l'invité (coop), son d'ouverture et de coffre, vrai modèle de
+  coffre (primitives), test à la main sur PC.
 - 2026-12-03 (Claude, fil « Ajouter un contenu du GDD au jeu », branche `claude/project-thread-oh4q77`) : **boss
   adaptatifs, morceau 1** (GDD n° 13, jamais codé jusque-là ; Juan David veut avancer la construction du jeu). Le jeu compte
   la direction des esquives de chaque joueur (vue de sa caméra) pendant toute la partie, avec décroissance toutes les
