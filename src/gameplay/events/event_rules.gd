@@ -19,21 +19,25 @@ static func is_window(wave: int, cfg: Dictionary, mode: String) -> bool:
 
 
 ## Événements débloqués à cette vague (`min_wave`), triés par identifiant pour un tirage stable.
-static func pool(cfg: Dictionary, wave: int) -> Array:
+## `solo_only` : vrai en solo ; faux à plusieurs, où les événements marqués `"solo_only": true` sont écartés
+## (le Convoi Écrasé n'est pas encore répliqué chez les invités).
+static func pool(cfg: Dictionary, wave: int, solo := true) -> Array:
 	var out: Array = []
 	var events: Dictionary = cfg.get("events", {})
 	var ids := events.keys()
 	ids.sort()
 	for id: Variant in ids:
 		var e: Dictionary = events[id]
+		if not solo and bool(e.get("solo_only", false)):
+			continue
 		if wave >= int(e.get("min_wave", 0)) and float(e.get("weight", 0.0)) > 0.0:
 			out.append({"id": str(id), "weight": float(e["weight"])})
 	return out
 
 
 ## Tire UN événement parmi ceux débloqués (poids). "" si aucun.
-static func draw(cfg: Dictionary, wave: int, rng: RefCounted) -> String:
-	var candidates := pool(cfg, wave)
+static func draw(cfg: Dictionary, wave: int, rng: RefCounted, solo := true) -> String:
+	var candidates := pool(cfg, wave, solo)
 	if candidates.is_empty():
 		return ""
 	return str((rng.pick_weighted(candidates) as Dictionary)["id"])
@@ -117,3 +121,60 @@ static func merchant_stock(items: Array, merchant: Dictionary, rng: RefCounted) 
 		})
 	return stock
 
+
+
+# --- Convoi Écrasé (R2 : piller vite et risqué, ou escorter long et mieux payé) -----------------------------
+
+## Or du pillage à la vague `wave` : `loot_gold_base + loot_gold_per_wave × vague`, arrondi.
+## Exemple (données de base 20 + 4 × vague) : vague 3 → 32 or ; vague 12 → 68 or.
+static func convoy_loot_gold(wave: int, convoy: Dictionary) -> int:
+	return maxi(roundi(float(convoy.get("loot_gold_base", 20.0)) + float(convoy.get("loot_gold_per_wave", 4.0)) * maxi(wave, 0)), 0)
+
+
+## Or de l'escorte menée à bout : or du pillage × `escort_gold_mult` (en plus de l'offre d'objets).
+## Exemple (× 2) : vague 3 → 64 or.
+static func convoy_escort_gold(wave: int, convoy: Dictionary) -> int:
+	return roundi(convoy_loot_gold(wave, convoy) * float(convoy.get("escort_gold_mult", 2.0)))
+
+
+## Taille de l'embuscade déclenchée par un pillage : `ambush_base + vague / ambush_per_waves` (division entière),
+## plafonnée à `ambush_max`. Exemple (2 + vague / 3, max 6) : vague 3 → 3 ; vague 18 → 6.
+static func convoy_ambush_count(wave: int, convoy: Dictionary) -> int:
+	var per := maxi(int(convoy.get("ambush_per_waves", 3)), 1)
+	return clampi(int(convoy.get("ambush_base", 2)) + maxi(wave, 0) / per, 0, int(convoy.get("ambush_max", 6)))
+
+
+## Avancée de l'escorte (mètres parcourus) après `delta` secondes : le convoi n'avance que si un héros vivant est à
+## moins de `escort_radius` ; jamais au-delà de `escort_distance`.
+static func convoy_advance(progress: float, delta: float, escorted: bool, convoy: Dictionary) -> float:
+	var total := float(convoy.get("escort_distance", 14.0))
+	if not escorted:
+		return minf(progress, total)
+	return minf(progress + float(convoy.get("escort_speed", 0.6)) * maxf(delta, 0.0), total)
+
+
+## Vrai quand le convoi est arrivé au bout de sa route.
+static func convoy_arrived(progress: float, convoy: Dictionary) -> bool:
+	return progress >= float(convoy.get("escort_distance", 14.0)) - 0.0001
+
+
+## Vrai si un des points `heroes` (positions des héros VIVANTS) est à moins de `escort_radius` du convoi (plan XZ).
+static func convoy_escorted(convoy_pos: Vector3, heroes: Array, convoy: Dictionary) -> bool:
+	var r := float(convoy.get("escort_radius", 5.0))
+	for p: Variant in heroes:
+		var v := p as Vector3
+		if Vector2(v.x - convoy_pos.x, v.z - convoy_pos.z).length() <= r:
+			return true
+	return false
+
+
+## Composition de l'embuscade : `count` entrées {type, elite, affix} tirées dans `ambush_types` (poids, flux `rng`).
+static func convoy_ambush_entries(count: int, convoy: Dictionary, rng: RefCounted) -> Array:
+	var out: Array = []
+	var types: Array = convoy.get("ambush_types", [])
+	if types.is_empty():
+		return out
+	for i in maxi(count, 0):
+		var pick: Dictionary = rng.pick_weighted(types)
+		out.append({"type": str(pick.get("id", "faucheur")), "elite": false, "affix": ""})
+	return out

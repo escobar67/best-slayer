@@ -81,6 +81,12 @@ Indicateur au bord de l'écran (flèche de danger réutilisée en couleur « int
 ## Implémentation (2026-11-12, Claude, session autonome — décisions à valider)
 Premier lot jouable : `EventDirector` (serveur, flux `events`), données `assets/data/events.json`, **Autel du Pacte** et
 **Anomalie** (deux règles : *Apesanteur*, *Rage du Sang*), puis **Marchand Louche**. Faille Instable et Convoi Écrasé restent à faire.
+**Convoi Écrasé (2026-12-03, Claude, décisions à valider)** : point d'intérêt (épave + colonne d'or) qui reste 75 s.
+[Interagir] = **piller** : `20 + 4 × vague` or tout de suite, puis une **embuscade** de `2 + vague / 3` ennemis (max 6,
+Faucheurs et Tireurs) annoncée autour de l'épave. **Escorter** : tant qu'un héros vivant reste à moins de 5 m, le convoi
+avance de 0,5 m/s vers le centre ; au bout de 14 m, chaque héros vivant reçoit le double de l'or du pillage et une
+offre d'objets. On peut piller en pleine escorte. Ignoré : il disparaît sans coût. **Solo seulement** pour l'instant
+(`solo_only`) : le convoi n'est pas encore répliqué chez les invités. Valeurs : `events.json > convoi_ecrase`.
 Décisions prises :
 - **Question 1** : les événements **s'ajoutent** à la pause entre vagues ; l'autel reste 60 s et peut donc déborder sur la
   vague suivante (« parfois pendant »).

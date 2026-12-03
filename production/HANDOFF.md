@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, fil « Ajouter l'événement Convoi Écrasé », branche `claude/project-thread-coqchj`) : **Convoi
+  Écrasé** (GDD Événements aléatoires, R2, 4e événement). Piller ([Interagir]) = or tout de suite + embuscade annoncée
+  par les anneaux d'arrivée (aussi pendant la pause : `wave_manager.gd > AMBUSH_ANY_PHASE`) ; rester près = escorte, le
+  convoi avance vers le centre, au bout : double or + offre d'objets (`convoy_escorted` → `_grant_reward_offer`). Données
+  `events.json > convoi_ecrase` (`solo_only` : écarté à plusieurs, pas encore répliqué), data_version 105. Règles pures
+  `event_rules.gd > convoy_*`, épave procédurale `event_director.gd > convoy_visual()`. Tests `convoy_rules_test.gd`,
+  `tests/integration/events/convoy_event_test.gd` ; captures `production/qa/evidence/convoi-ecrase-2026-12-03/`
+  (outil `tools/qa/capture_convoi.gd`). Reste : test à la main (ressenti piller/escorter, taille de l'embuscade),
+  réplication coop, vrai modèle d'épave, le convoi traverse les obstacles bas (pas de collision).
 - 2026-12-02 (Claude, fil « Affiner le viseur », branche `claude/project-thread-0iwhod`) : **viseur discret** (Juan David :
   « beaucoup trop épais et pas assez discret » ; « effet de visé uniquement si un ennemi est à portée »). Traits, point et
   coins plus fins, plus petits et moins contrastés (`hud.json > aim_cursor > crosshair`, nouvelles clés `outline_px`,
