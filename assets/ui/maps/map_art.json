@@ -1,0 +1,11 @@
+{
+	"_doc": "Vignettes illustrées des cartes, écran de préparation de la partie (main_menu.gd, src/ui/map_vignette.gd ; audit visuel du 2026-12-03, axe 8). maps : identifiant de carte (arena_maps.json) -> image 960×400 ; fallback : image d'une carte sans vignette. Images générées par tools/art/gen_map_art.py à partir des illustrations validées (sources dans le script). height : hauteur de la vignette (px, avant la taille de l'interface).",
+	"height": 168,
+	"fallback": "res://assets/ui/maps/defaut.jpg",
+	"maps": {
+		"cour": "res://assets/ui/maps/cour.jpg",
+		"cour_jour": "res://assets/ui/maps/cour_jour.jpg",
+		"radome": "res://assets/ui/maps/radome.jpg",
+		"fonderie": "res://assets/ui/maps/fonderie.jpg"
+	}
+}

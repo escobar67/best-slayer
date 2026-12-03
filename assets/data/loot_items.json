@@ -1622,7 +1622,7 @@
 		}
 	},
 	"pickup_fx": {
-		"_doc": "GDD Objets & raretés R12 : retour visuel et sonore à la prise d'un objet (présentation locale, aucune pause). ring : rayon de l'anneau au sol (m) ; pillar : hauteur de la colonne (m, 0 = aucune) ; seconds : durée ; sound : événement audio. Texte du nom et de l'effet (2026-12-02, audit du 30 : il couvrait le héros et les ennemis près de la caméra d'épaule) : text_seconds durée (s), text_rise montée (m), text_height hauteur de départ au-dessus des pieds (m), text_stack décalage entre deux textes (m), text_font_size taille de police, text_fixed_size taille constante à l'écran quelle que soit la distance, text_pixel_size taille d'un pixel de police (avec text_fixed_size, rapportée à l'écran).",
+		"_doc": "GDD Objets & raretés R12 : retour visuel et sonore à la prise d'un objet (présentation locale, aucune pause). ring : rayon de l'anneau au sol (m) ; pillar : hauteur de la colonne (m, 0 = aucune) ; seconds : durée ; sound : événement audio. Texte du nom et de l'effet (2026-12-02, audit du 30 : il couvrait le héros et les ennemis près de la caméra d'épaule) : text_seconds durée (s), text_rise montée (m), text_height hauteur de départ au-dessus des pieds (m), text_stack décalage entre deux textes (m), text_font_size taille de police, text_fixed_size taille constante à l'écran quelle que soit la distance, text_pixel_size taille d'un pixel de police (avec text_fixed_size, rapportée à l'écran). Audit visuel du 2026-12-03 (axe 3) : nom en Cinzel (text_font_size), ligne d'effet dessous en Inter plus petite (text_effect_font_size), texte décalé à droite du héros de text_offset_x pixels de police pour ne plus couvrir sa tête ni l'action devant lui.",
 		"commun": {
 			"ring": 1.4,
 			"pillar": 0.0,
@@ -1661,9 +1661,11 @@
 		},
 		"text_seconds": 1.2,
 		"text_rise": 0.5,
-		"text_height": 2.6,
+		"text_height": 2.2,
 		"text_stack": 0.35,
-		"text_font_size": 32,
+		"text_font_size": 24,
+		"text_effect_font_size": 17,
+		"text_offset_x": 150,
 		"text_fixed_size": true,
 		"text_pixel_size": 0.0025
 	}
