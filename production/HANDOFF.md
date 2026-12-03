@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, fil « Ajouter un contenu du GDD au jeu », branche `claude/project-thread-oh4q77`) : **boss
+  adaptatifs, morceau 1** (GDD n° 13, jamais codé jusque-là ; Juan David veut avancer la construction du jeu). Le jeu compte
+  la direction des esquives de chaque joueur (vue de sa caméra) pendant toute la partie, avec décroissance toutes les
+  3 min ; à son apparition et à chaque phase, le boss fige les habitudes (≥ 55 % sur ≥ 12 esquives) et multiplie le poids
+  de l'attaque-contre (×2 au plus), puis le dit une fois en sous-titre (« Tu esquives toujours à gauche. »). Contremaître :
+  gauche/droite → Chaîne, arrière → Crochet, avant → Pilon (à valider). Fichiers : `boss_adaptive.gd`, `boss_observer.gd`,
+  `boss_base.gd`, `wave_manager.gd` (création + suspension), `hud_extra.gd`, `bosses.json > adaptive`, data_version 107 (après la fusion du Convoi Écrasé).
+  Tests : `tests/unit/bosses/boss_adaptive_test.gd`, `tests/integration/bosses/boss_adaptive_flow_test.gd`. Non vérifié :
+  en jeu au clavier (sentir la chaîne revenir plus souvent, lisibilité du sous-titre). Prochaine étape : contres des
+  autres boss, variantes (R5), part de dégâts par source.
 - 2026-12-03 (Claude, PR #187, branche `claude/project-thread-61rjus`) : **« Rejouer » passe par l'écran de chargement** (audit 2026-11-30, chantier 5). Avant : `reload_current_scene` gelait l'écran de fin pendant la construction de l'arène et l'arrivée du héros se jouait sans écran. Maintenant `hud.gd > _replay` relance la scène de la partie (la plus haute qui contient le HUD : le Radôme relance le Radôme, pas l'arène qu'il instancie, `match_scene_path`) par `LoadingScreen.launch`, comme depuis le hub. « Hub » inchangé (changement direct). Sorties injectables (`hud.leave_match`) : 3 tests de `end_screen_test.gd` pressent les vrais boutons (Entrée, droite + Entrée) et vérifient la scène visée, une seule sortie, la pause levée, aucun ralenti laissé. Suite complète 2 374 / 2 374. Captures `production/qa/evidence/rejouer-*-2026-12-03.jpg` (Cour et Radôme : fin, chargement, arène relancée ; `tools/qa/capture_rejouer.gd`). Écart GDD signalé, non tranché : Menus & hub R10 dit « Rejouer relance avec une nouvelle graine (ou la même si l'option est cochée) » ; le code garde la graine choisie (code BS saisi ou partie reprise : même graine à chaque Rejouer ; graine 0 = nouvelle graine) et l'option « même graine » n'existe pas. À valider par Juan David : enchaîner Rejouer sur son PC (durée de l'écran, arrivée du héros).
 - 2026-12-03 (Claude, fil « Ajouter l'événement Convoi Écrasé », branche `claude/project-thread-coqchj`) : **Convoi
   Écrasé** (GDD Événements aléatoires, R2, 4e événement). Piller ([Interagir]) = or tout de suite + embuscade annoncée

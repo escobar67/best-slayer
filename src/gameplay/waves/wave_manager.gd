@@ -23,6 +23,7 @@ const EnemyShapes := preload("res://src/gameplay/enemies/enemy_shapes.gd")
 const LootPickup := preload("res://src/gameplay/economy/loot_pickup.gd")
 const EventDirector := preload("res://src/gameplay/events/event_director.gd")
 const RiftDirector := preload("res://src/gameplay/events/rift_director.gd")
+const BossObserver := preload("res://src/gameplay/bosses/boss_observer.gd")
 const RiftRules := preload("res://src/gameplay/events/rift_rules.gd")
 const PLAYER_SCENE := preload("res://src/gameplay/player/player.tscn")
 const BotDriver := preload("res://src/gameplay/player/bot_driver.gd")
@@ -74,6 +75,8 @@ var server: Node
 var events: Node
 ## La Faille entre les vagues (GDD Événements aléatoires, « La Faille ») : créée au démarrage de la partie
 var rift: Node
+## Observateur des boss adaptatifs (GDD Boss adaptatifs) : esquives des héros, lu par les boss au tirage d'attaque.
+var boss_observer: Node
 var phase: int:
 	get: return server.phase if server else Phase.PREP
 var kills: int:
@@ -421,6 +424,10 @@ func _setup_events() -> void:
 	rift.call("setup", server, mode, _spawn_floor_free)
 	get_parent().add_child.call_deferred(rift)
 	rift.connect("rift_rewarded", _on_rift_rewarded)
+	boss_observer = BossObserver.new()
+	boss_observer.name = "BossObserver"
+	boss_observer.call("setup", server)
+	get_parent().add_child.call_deferred(boss_observer)
 
 
 ## Récompense de la Faille (R-F4, R-F5 : chaque héros vivant) : une offre pour l'emplacement `slot`.
@@ -1247,6 +1254,7 @@ func suspend() -> bool:
 		"player": _player.call("save_state"),
 		"events": events.call("snapshot") if events else {},
 		"rift": rift.call("snapshot") if rift else {},
+		"boss_observer": boss_observer.call("snapshot") if boss_observer else {},
 		"saved_at": Time.get_datetime_string_from_system(true),
 	}
 	data["run_stats"] = server.run_stats.to_dict()   # mesures des objectifs de maîtrise (Méta-progression)
@@ -1281,6 +1289,8 @@ func _restore(data: Dictionary) -> void:
 		events.call("restore", data.get("events", {}))   # pactes reposés avant les PV sauvegardés
 	if rift:
 		rift.call("restore", data.get("rift", {}))
+	if boss_observer:
+		boss_observer.call("restore", data.get("boss_observer", {}))
 	_player.call("load_state", data.get("player", {}))
 	if current_wave == 0:
 		_enter(Phase.PREP)
