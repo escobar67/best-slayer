@@ -47,10 +47,12 @@ func test_zero_or_negative_duration_ignored() -> void:
 
 func test_values_come_from_feedback_json() -> void:
 	var cfg := (JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/feedback.json")) as Dictionary)
-	assert_int(int(cfg["hitstop_budget_ms_per_s"])).is_equal(120)
+	assert_int(int(cfg["hitstop_budget_ms_per_s"])).is_equal(160)   # paliers de force de frappe du 2026-12-03
 	var ms: Dictionary = cfg["hitstop_ms"]
-	assert_int(int(ms["hit"])).is_equal(45)
-	assert_int(int(ms["heavy"])).is_equal(90)
+	assert_int(int(ms["hit"])).is_equal(50)
+	assert_int(int(ms["heavy"])).is_equal(80)
+	assert_int(int(ms["crit"])).is_equal(90)
+	assert_int(int(ms["finisher"])).is_equal(100)
 	assert_int(int(ms["hurt"])).is_equal(80)
 
 

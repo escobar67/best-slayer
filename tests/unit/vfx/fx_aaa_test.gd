@@ -268,3 +268,37 @@ func test_rock_slab_and_rift_volume_keep_their_thickness() -> void:
 	var rift := FxMeshes.rift_volume(2.0, 0.8, 3).get_aabb()
 	assert_float(rift.end.y).is_equal_approx(2.0, 0.01)
 	assert_float(rift.size.z).is_greater(0.2)
+
+
+## Revue du 2026-12-03 : le plafond SPARKS est passé de 24 à 28 (finisher) ; une gerbe demandée par un autre effet
+## (Fantassin : 20 étincelles) doit toujours compter exactement le nombre demandé.
+func test_sparks_requested_are_the_sparks_emitted_whatever_the_cap() -> void:
+	# Arrange
+	var requested := 20
+	var old_cap := 24
+	var cap := int(FxBursts.PRESETS[FxBursts.SPARKS]["amount"])
+	# Act / Assert : même nombre de particules qu'avec l'ancien plafond, borné au plafond au-delà
+	assert_int(roundi(FxBursts.emit_ratio(cap, requested) * cap)).is_equal(requested)
+	assert_int(roundi(FxBursts.emit_ratio(cap, requested) * cap)) \
+		.is_equal(roundi(FxBursts.emit_ratio(old_cap, requested) * old_cap))
+	assert_float(FxBursts.emit_ratio(cap, cap + 10)).is_equal(1.0)
+	assert_float(FxBursts.emit_ratio(0, requested)).is_equal(0.0)
+
+
+func test_burst_ratio_uses_the_emitter_real_amount() -> void:
+	# Arrange
+	var host := Node3D.new()
+	add_child(host)
+	auto_free(host)
+	var pos := Vector3(123.0, 4.0, -77.0)
+	# Act
+	if not FxBursts.emit(host, FxBursts.SPARKS, pos, Vector3.UP, Color.WHITE, 20):
+		return   # réservoir plein (gerbes d'un autre test encore en vol) : le calcul est couvert par le test précédent
+	# Assert
+	var scene: Node = get_tree().current_scene if get_tree().current_scene != null else host
+	var used: GPUParticles3D = null
+	for c in (scene.get_meta(FxBursts.POOL_META) as Node).get_children():
+		if int(c.get_meta(&"kind", -1)) == FxBursts.SPARKS and (c as Node3D).global_position.is_equal_approx(pos):
+			used = c
+	assert_object(used).is_not_null()
+	assert_int(roundi(used.amount_ratio * used.amount)).is_equal(20)
