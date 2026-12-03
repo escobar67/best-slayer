@@ -15,7 +15,7 @@
   Écrasé** (GDD Événements aléatoires, R2, 4e événement). Piller ([Interagir]) = or tout de suite + embuscade annoncée
   par les anneaux d'arrivée (aussi pendant la pause : `wave_manager.gd > AMBUSH_ANY_PHASE`) ; rester près = escorte, le
   convoi avance vers le centre, au bout : double or + offre d'objets (`convoy_escorted` → `_grant_reward_offer`). Données
-  `events.json > convoi_ecrase` (`solo_only` : écarté à plusieurs, pas encore répliqué), data_version 105. Règles pures
+  `events.json > convoi_ecrase` (`solo_only` : écarté à plusieurs, pas encore répliqué), data_version 106 (105 pris par la PR #191 des boss adaptatifs). Règles pures
   `event_rules.gd > convoy_*`, épave procédurale `event_director.gd > convoy_visual()`. Tests `convoy_rules_test.gd`,
   `tests/integration/events/convoy_event_test.gd` ; captures `production/qa/evidence/convoi-ecrase-2026-12-03/`
   (outil `tools/qa/capture_convoi.gd`). Reste : test à la main (ressenti piller/escorter, taille de l'embuscade),
