@@ -22,12 +22,23 @@
   convoi** : épave modélisée `assets/models/props/prp_convoi_epave.glb` (`tools/blender/convoy_wreck.py` : chariot couché,
   roues cerclées, caisses en planches à cornières, tonneau, bâche, corde ; 13 156 tris, 4,2 × 4,8 × 1,5 m, origine au
   sol, timon vers +Z), chargée par `event_director.convoy_visual(events.json > convoi_ecrase > model)`, repli sur les
-  primitives ; data_version 108. Tests : `tests/unit/vfx/toon_pbr_test.gd`, `tests/integration/events/convoy_wreck_model_test.gd`,
+  primitives ; data_version 109. Tests : `tests/unit/vfx/toon_pbr_test.gd`, `tests/integration/events/convoy_wreck_model_test.gd`,
   `boss_models_test.gd > test_boss_painted_material_keeps_its_baked_pbr_maps` (vu échouer sur les anciens modèles).
   Captures `production/qa/evidence/materiaux-2026-12-03/` (`tools/qa/capture_materiaux.gd`, planche avant/après).
   À juger sur PC (Forward+, les captures sont en OpenGL logiciel) : boss métalliques plus sombres (lisibilité de nuit),
   reflets en mouvement. Reste : l'épave n'a toujours pas de collision (elle avance pendant l'escorte) ; ennemis
   (`build_enemies.py`, même pipeline : `pbr = True` sur le Builder) et dalles des arènes non traités.
+- 2026-12-03 (Claude, fil « Avancer les tâches Best Slayer », PR #195, branche `claude/project-thread-raw3eq`) :
+  **Faille Instable**, événement du GDD (R2, F3) absent du code. Portail violet (poids 7, dès la vague 6, solo) ;
+  [Interagir] l'ouvre : 3 + ⌊vague ÷ 5⌋ coffres (max 8) à rafler AU CONTACT en 25 s (source de gains « chest »),
+  et des ennemis sortent (moitié du budget d'une vague, `WaveComposer.compose`). Tous ramassés ou 25 s écoulées : elle
+  se referme. Fichiers : `event_director.gd` (section Faille Instable, `open_breach`, `open_chest`), `event_rules.gd`
+  (`breach_chest_count`, `breach_danger`), `breach_chest.gd`, `events.json > faille_instable`, données v107, modèle
+  d'équilibrage (`balance_model.gd` : occupe la pause, le bot rafle l'or des coffres). GDD § Faille Instable.
+  Tests `tests/unit/events/breach_rules_test.gd` (3), `tests/integration/events/breach_event_test.gd` (6, dont un
+  vrai contact physique). Captures `production/qa/evidence/faille-instable-2026-12-03/`
+  (`tools/qa/capture_faille_instable.gd`). Reste : chez l'invité (coop), son d'ouverture et de coffre, vrai modèle de
+  coffre (primitives), test à la main sur PC.
 - 2026-12-03 (Claude, fil « Ajouter un contenu du GDD au jeu », branche `claude/project-thread-oh4q77`) : **boss
   adaptatifs, morceau 1** (GDD n° 13, jamais codé jusque-là ; Juan David veut avancer la construction du jeu). Le jeu compte
   la direction des esquives de chaque joueur (vue de sa caméra) pendant toute la partie, avec décroissance toutes les
