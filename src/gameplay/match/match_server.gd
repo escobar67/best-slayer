@@ -714,6 +714,10 @@ func safe_point() -> Vector3:
 			# Arène ronde (Radôme 12) : les coins du carré sortent du muret
 			if float(cfg.get("arena_radius", 0.0)) > 0.0 and Vector2(x, z).length() > float(cfg["arena_radius"]) - 3.0:
 				continue
+			# Carte qui le demande (`respawn_probe`, La Fonderie : un point de la grille tombe dans un socle) : point
+			# écarté s'il touche le décor
+			if bool(cfg.get("respawn_probe", false)) and not _respawn_point_free(pos):
+				continue
 			candidates.append({"index": index, "pos": pos})
 			index += 1
 	var enemies: Array = []
@@ -727,6 +731,21 @@ func safe_point() -> Vector3:
 		allies.append(a.global_position)
 	var best := MatchMath.choose_safe_point(candidates, enemies, hazards, allies, Vector3.ZERO)
 	return (candidates[best]["pos"] as Vector3) if best >= 0 else Vector3(0.0, 0.1, 0.0)
+
+
+## Vrai si une sphère de la taille d'un héros (rayon 0,6 m, posée 0,3 m au-dessus du sol) au point `pos` ne touche
+## aucun décor (calque 1 : murs, socles, obstacles).
+func _respawn_point_free(pos: Vector3) -> bool:
+	var world := get_viewport().find_world_3d() if is_inside_tree() else null
+	if world == null:
+		return true
+	var query := PhysicsShapeQueryParameters3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 0.6
+	query.shape = sphere
+	query.transform = Transform3D(Basis(), Vector3(pos.x, 0.9, pos.z))
+	query.collision_mask = 1
+	return world.direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 # --- Fin de partie ---------------------------------------------------------------------------------
