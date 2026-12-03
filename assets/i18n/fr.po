@@ -870,7 +870,8 @@ msgid "hud.end_team_wiped"
 msgstr "Toute l'équipe est tombée"
 
 # Bilan de fin et compteur du HUD (2026-12-02) : même mot que la légende « Éliminations » du HUD, pas « Kills ».
-msgid "Kills : %d"
+# Le texte source est français depuis l'audit visuel du 2026-12-03 (un seul lexique, même sans traduction chargée).
+msgid "Éliminations : %d"
 msgstr "Éliminations : %d"
 
 # Écran de fin en coop (plan multijoueur E07) : bilan du joueur local sous celui de l'équipe.

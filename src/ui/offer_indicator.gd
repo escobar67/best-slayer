@@ -20,7 +20,7 @@ const INSISTENT_SIZE := 22
 ## Écran d'amélioration lu (posé par hud_extra.gd ; repli : nœud « LevelUpUI » de la scène courante).
 var levelup: Node
 var _label: Label
-var _style: StyleBoxFlat
+var _style: StyleBox
 var _cfg := {}
 ## Dernier périphérique utilisé : vrai = manette.
 var _last_pad := false
@@ -36,14 +36,8 @@ func _ready() -> void:
 	name = "OfferIndicator"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cfg = GameData.get_domain("progression").get("offer_band", {})
-	_style = StyleBoxFlat.new()
-	_style.bg_color = Color(UiTheme.INK, 0.72)
-	_style.border_color = UiTheme.GOLD
-	_style.set_corner_radius_all(4)
-	_style.content_margin_left = 10.0
-	_style.content_margin_right = 10.0
-	_style.content_margin_top = 3.0
-	_style.content_margin_bottom = 3.0
+	# Cadre unique du HUD (audit visuel du 2026-12-03) : plaque à étoile dorée (récompense)
+	_style = UiTheme.hud_plate(0, UiTheme.GOLD, 14, 4)
 	add_theme_stylebox_override("panel", _style)
 	_label = Label.new()
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -115,8 +109,16 @@ func _apply(count: int, boss: int, key: String) -> void:
 	visible = count > 0
 	var insistent := count >= int(_cfg.get("insistent_from", 3))
 	_label.add_theme_font_size_override("font_size", INSISTENT_SIZE if insistent else TEXT_SIZE)
-	_style.set_border_width_all(3 if insistent else 1)
+	_set_insistent_frame(insistent)
 	reset_size()
+
+
+## Offres qui s'accumulent : le filet du cadre passe à l'or (style nouveau) ou la plaque se teinte d'or (classique).
+func _set_insistent_frame(insistent: bool) -> void:
+	if "ink" in _style:
+		_style.set("ink", UiTheme.GOLD if insistent else UiTheme.IVORY)
+	elif _style is StyleBoxTexture:
+		(_style as StyleBoxTexture).modulate_color = UiTheme.GOLD if insistent else Color.WHITE
 
 
 ## Pulsation douce (luminosité), une fois ; coupée en mode photosensible (réglage d'accessibilité).

@@ -203,7 +203,7 @@ static func label_of(d: Dictionary) -> String:
 	var code := int(d.get("c", 0))
 	match str(d.get("t", "")):
 		"key":
-			return OS.get_keycode_string(code as Key)
+			return key_label(code)
 		"mouse":
 			if MOUSE_NAMES.has(code):
 				return _tr(MOUSE_NAMES[code])
@@ -218,6 +218,24 @@ static func label_of(d: Dictionary) -> String:
 				return _tr((AXIS_NAMES[code] as Array)[1 if positive else 0])
 			return _tr("input.axis.n") % [code, "+" if positive else "−"]
 	return "—"
+
+
+## Nom affiché de la touche physique `code` sur la disposition du clavier du joueur : la touche W d'un clavier
+## QWERTY s'écrit Z sur un AZERTY (les liaisons sont physiques, audit visuel du 2026-12-03 : « ZQSD à côté de WASD »).
+## Sans écran (tests, serveur), ou si la disposition ne connaît pas la touche : le nom QWERTY.
+static func key_label(code: int) -> String:
+	var shown := code
+	if DisplayServer.get_name() != "headless":
+		var mapped := DisplayServer.keyboard_get_label_from_physical(code as Key)
+		if mapped != KEY_NONE:
+			shown = mapped
+	if KEY_NAMES.has(shown):
+		return _tr(KEY_NAMES[shown])
+	return OS.get_keycode_string(shown as Key)
+
+
+## Touches dont le nom anglais du moteur se lit mal dans un jeu en français (msgid français, ADR-0014).
+const KEY_NAMES := {KEY_SPACE: "Espace", KEY_ESCAPE: "Échap", KEY_ENTER: "Entrée", KEY_BACKSPACE: "Retour"}
 
 
 static func _tr(key: String) -> String:

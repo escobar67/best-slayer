@@ -12,6 +12,7 @@ const HudModel := preload("res://src/ui/combat_hud_model.gd")
 const PlayerColors := preload("res://src/core/player_colors.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const UiTheme := preload("res://src/ui/ui_theme.gd")
 
 ## Relecture du serveur (s) : assez pour un délai en secondes, sans travail à chaque image.
 const REFRESH_S := 0.1
@@ -97,15 +98,8 @@ func _card(slot: int) -> Dictionary:
 	root.name = "Ally%d" % slot
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.custom_minimum_size = Vector2(WIDTH, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.04, 0.05, 0.07, 0.72)
-	style.border_color = color
-	style.border_width_left = 5
-	style.set_corner_radius_all(4)
-	style.content_margin_left = 12
-	style.content_margin_right = 10
-	style.content_margin_top = 5
-	style.content_margin_bottom = 6
+	# Cadre unique du HUD (audit visuel du 2026-12-03) : étoile d'angle et liseré à la couleur du joueur
+	var style := UiTheme.hud_plate(0, color, 14, 6)
 	root.add_theme_stylebox_override("panel", style)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 3)
@@ -130,11 +124,8 @@ func _card(slot: int) -> Dictionary:
 	bar.custom_minimum_size = Vector2(0, 9)
 	bar.max_value = 1.0
 	bar.step = 0.001
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0, 0, 0, 0.6)
-	bg.set_corner_radius_all(2)
-	var fill := StyleBoxFlat.new()
-	fill.set_corner_radius_all(2)
+	var bg := UiTheme.bar_background()
+	var fill := UiTheme.bar_fill(HudModel.HP_HIGH_COLOR)
 	bar.add_theme_stylebox_override("background", bg)
 	bar.add_theme_stylebox_override("fill", fill)
 	box.add_child(bar)
