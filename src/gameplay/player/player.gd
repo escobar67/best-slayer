@@ -617,12 +617,18 @@ func aim_forward() -> Vector3:
 
 
 ## Distance à l'horizontale du point du sol sous le viseur, bornée à [`aim.ground_min_m`, `max_m`] : une zone posée au
-## sol (Sceau de Sévère, frappe aérienne) tombe sous le viseur, sans dépasser sa portée. Viseur à l'horizontale ou
-## vers le haut : `max_m` (comportement d'avant).
+## sol (Sceau de Sévère) tombe sous le viseur, sans dépasser sa portée. Viseur à l'horizontale ou vers le haut :
+## `max_m` (comportement d'avant). La hauteur de la poitrine se mesure au-dessus du sol réel (Sévère qui lévite, rebord).
 func aim_ground_distance(max_m: float) -> float:
 	var cfg := _aim_cfg()
-	return AimRules.ground_distance(aim_pitch, float(cfg.get("origin_height", 1.2)),
-		minf(float(cfg.get("ground_min_m", 1.5)), max_m), max_m)
+	var chest := global_position + Vector3.UP * float(cfg.get("origin_height", 1.2))
+	var height := float(cfg.get("origin_height", 1.2))
+	if is_inside_tree():
+		var ray := PhysicsRayQueryParameters3D.create(chest, chest + Vector3.DOWN * 50.0, 1, [get_rid()])
+		var floor_hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		if not floor_hit.is_empty():
+			height = chest.y - float((floor_hit["position"] as Vector3).y)
+	return AimRules.ground_distance(aim_pitch, height, minf(float(cfg.get("ground_min_m", 1.5)), max_m), max_m)
 
 
 ## Caméra : distance et hauteur depuis hero_controller.json > camera, champ de vision depuis Options > Vidéo.
@@ -1703,7 +1709,7 @@ func _use_skill() -> void:
 					_manual_recall = true
 					recalled_primary = true
 		if recalled_primary and special_count("unique_recall_blades") > 0:
-			var aim := aim_forward()
+			var aim := AimRules.vector(aim_yaw, maxf(aim_pitch, 0.0))   # même hauteur que la lame principale
 			var count := int(ItemDB.special_param("unique_recall_blades", "count", 4.0))
 			var spread := ItemDB.special_param("unique_recall_blades", "spread_rad", 0.6)
 			for i in count:

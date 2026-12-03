@@ -8,6 +8,7 @@ const Hub := preload("res://src/levels/hub/hub.tscn")
 const Menu := preload("res://src/ui/main_menu.tscn")
 const AimRules := preload("res://src/gameplay/player/aim_rules.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 
 const LEFT := PI / 2.0   # lacet 90° : vers −X (convention du jeu, lacet 0 = −Z)
 
@@ -39,17 +40,18 @@ func _hero(id: String) -> CharacterBody3D:
 	await get_tree().physics_frame
 	hero.hub_mode = false
 	hero.pivot.rotation.y = 0.0
+	# Physique coupée : le héros peut flotter au-dessus du sol du hub ; on le pose dessus (le Sceau mesure le vrai sol)
+	var from := hero.global_position + Vector3.UP * 2.0
+	var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 20.0, 1, [hero.get_rid()])
+	var hit := hero.get_world_3d().direct_space_state.intersect_ray(ray)
+	if not hit.is_empty():
+		hero.global_position.y = (hit["position"] as Vector3).y
+	await get_tree().physics_frame
 	return hero
 
 
 func _skill_range(hero: Node) -> float:
 	return float(hero.hero["skill"].get("range", 4.7))
-
-
-func test_aim_forward_follows_the_aim_not_the_camera_pivot() -> void:
-	var hero := await _hero("fantassin")
-	hero.aim_yaw = LEFT
-	assert_vector(hero.aim_forward()).is_equal_approx(Vector3.LEFT, Vector3(0.0001, 0.0001, 0.0001))
 
 
 func test_severe_seal_lands_under_the_crosshair() -> void:
@@ -147,3 +149,55 @@ func test_gamepad_assist_does_nothing_away_from_enemies_or_when_turned_off() -> 
 	var off: Dictionary = hero.gamepad_aim_assist(1.0, 1.0 / 60.0)
 	Settings.gameplay["aim_assist"] = before
 	assert_bool(off.is_empty()).is_true()
+
+
+# --- Par la trame, comme en jeu (hôte, invité, bot) ---
+
+func test_a_frame_with_aim_sends_the_skill_toward_the_aim() -> void:
+	var hero := await _hero("demain_9")
+	var at := hero.global_position
+	hero.submit_frame(InputFrame.make(0, Vector2.ZERO, 0.0, InputFrame.SKILL).call("with_aim", LEFT, 0.0))
+	hero._physics_process(1.0 / 60.0)
+	var moved := hero.global_position - at
+	assert_float(moved.x).is_less(-1.0)
+	assert_float(absf(moved.z)).is_less(absf(moved.x) * 0.2)
+
+
+func test_a_frame_without_aim_keeps_the_camera_pivot_like_before() -> void:
+	# Bot, rejeu, test d'or : la trame n'a pas de visée, la compétence part dans l'axe du pivot (lacet de la trame)
+	var hero := await _hero("demain_9")
+	var at := hero.global_position
+	hero.submit_frame(InputFrame.make(0, Vector2.ZERO, 0.0, InputFrame.SKILL))
+	hero._physics_process(1.0 / 60.0)
+	var moved := hero.global_position - at
+	assert_float(moved.z).is_less(-1.0)
+	assert_float(absf(moved.x)).is_less(absf(moved.z) * 0.2)
+
+
+func test_severe_seal_lands_under_the_crosshair_while_hovering() -> void:
+	# Sévère en lévitation à 2 m : le sol visé à 4 m reste à 4 m (hauteur mesurée au-dessus du vrai sol)
+	var hero := await _hero("severe")
+	var height := float(GameData.get_domain("hero_controller")["aim"]["origin_height"])
+	hero.global_position += Vector3.UP * 2.0
+	hero.aim_yaw = LEFT
+	hero.aim_pitch = -atan2(height + 2.0, 4.0)
+	hero._use_skill()
+	var offset: Vector3 = hero._roster_kit._zone - hero.global_position
+	assert_float(Vector2(offset.x, offset.z).length()).is_equal_approx(4.0, 0.1)
+
+
+func test_gamepad_assist_does_not_pull_through_a_wall() -> void:
+	var hero := await _hero("fantassin")
+	_enemy_near_crosshair(hero, 1.0, 8.0)
+	var cam: Camera3D = hero.camera
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(6.0, 6.0, 0.3)
+	wall.add_child(shape)
+	_root.add_child(wall)
+	var ahead := -cam.global_basis.z
+	wall.global_position = hero.global_position + Vector3(ahead.x, 0.0, ahead.z).normalized() * 3.0 + Vector3.UP
+	wall.look_at(wall.global_position + Vector3(ahead.x, 0.0, ahead.z), Vector3.UP)
+	await get_tree().physics_frame
+	assert_bool(hero.gamepad_aim_assist(1.0, 1.0 / 60.0).is_empty()).is_true()

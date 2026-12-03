@@ -570,7 +570,7 @@ func start_dive() -> void:
 	diving = true
 	dive_ticks = 0
 	_dive_hit.clear()
-	dive_dir = Vector3.FORWARD.rotated(Vector3.UP, (player.get("pivot") as Node3D).rotation.y)
+	dive_dir = player.call("aim_forward")   # vers le viseur (morceau 2 du viseur fixe)
 	player.set("_attack_dir", dive_dir)
 	(player.get("body") as Node3D).rotation.y = atan2(-dive_dir.x, -dive_dir.z)
 	player.emit_signal("special_attack", "dive")
