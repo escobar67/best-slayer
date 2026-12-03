@@ -11,6 +11,7 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, PR #187, branche `claude/project-thread-61rjus`) : **« Rejouer » passe par l'écran de chargement** (audit 2026-11-30, chantier 5). Avant : `reload_current_scene` gelait l'écran de fin pendant la construction de l'arène et l'arrivée du héros se jouait sans écran. Maintenant `hud.gd > _replay` relance la scène de la partie (la plus haute qui contient le HUD : le Radôme relance le Radôme, pas l'arène qu'il instancie, `match_scene_path`) par `LoadingScreen.launch`, comme depuis le hub. « Hub » inchangé (changement direct). Sorties injectables (`hud.leave_match`) : 3 tests de `end_screen_test.gd` pressent les vrais boutons (Entrée, droite + Entrée) et vérifient la scène visée, une seule sortie, la pause levée, aucun ralenti laissé. Suite complète 2 374 / 2 374. Captures `production/qa/evidence/rejouer-*-2026-12-03.jpg` (Cour et Radôme : fin, chargement, arène relancée ; `tools/qa/capture_rejouer.gd`). Écart GDD signalé, non tranché : Menus & hub R10 dit « Rejouer relance avec une nouvelle graine (ou la même si l'option est cochée) » ; le code garde la graine choisie (code BS saisi ou partie reprise : même graine à chaque Rejouer ; graine 0 = nouvelle graine) et l'option « même graine » n'existe pas. À valider par Juan David : enchaîner Rejouer sur son PC (durée de l'écran, arrivée du héros).
 - 2026-12-02 (Claude, fil « Affiner le viseur », branche `claude/project-thread-0iwhod`) : **viseur discret** (Juan David :
   « beaucoup trop épais et pas assez discret » ; « effet de visé uniquement si un ennemi est à portée »). Traits, point et
   coins plus fins, plus petits et moins contrastés (`hud.json > aim_cursor > crosshair`, nouvelles clés `outline_px`,
@@ -1947,7 +1948,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-03 (Claude, branche `claude/project-thread-61rjus`) : **« Rejouer » passe par l'écran de chargement** (plus de gel sur l'écran de fin, arrivée du héros comme au lancement) et retour au hub / rejouer vérifiés par les vrais boutons (audit 2026-11-30, chantier 5). Fichiers : `src/ui/hud.gd`, `tests/integration/ui/end_screen_test.gd`.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
