@@ -25,6 +25,21 @@
   juger au PC : trame du trou avec le TAA, force de la translucidité, trou dans le décor du Radôme en partie réelle.
   Note : une suite d'intégration lancée SEULE en premier affiche des erreurs `wave_gates.gd:81` (Rng non semé au premier
   chargement d'arène) ; déjà vrai sur `main` pour `hero_readability_melee_test.gd`, sans lien avec ce lot.
+- 2026-12-03 (Claude, fil « Ajouter une nouvelle mécanique de combat », PR #194, branche `claude/project-thread-5i9zju`) :
+  **se mettre à couvert** (GDD Combat & dégâts, cas limite « Zone d'effet à travers un mur : ligne de vue vérifiée depuis
+  le centre », jamais codé jusqu'ici). Une zone d'effet (paquet `area`) ne touche plus une cible si un élément fixe du
+  décor (StaticBody3D du calque 1 sans `combat_profile` : mur, colonne, fût, socle, estrade) coupe le segment du centre
+  du coup (+0,6 m) au buste de la cible (+0,9 m ; boss +2 m). Dans les deux sens : explosion du Pétard, onde de choc des
+  boss, zones des héros. Exceptions (décision de Claude) : zones douces, cible à < 0,5 m du centre, et zones de boss à
+  forme exacte (`exempt_tags` : pendule, cadran, alignement, presse, scie, aimant, jet, pièges…) pour que leur télégraphe
+  ne mente pas. Code `src/gameplay/combat/area_cover.gd`, appel dans `Combat.apply` (serveur). Données
+  `enemies.json > ai > area_cover` (`enabled` false = ancien comportement), data_version 113 (107 à 112 déjà pris sur main).
+  Tests `tests/unit/combat/area_cover_test.gd` (6), `tests/integration/combat/area_cover_test.gd` (7, vraie physique) ;
+  suite complète 2 397 / 2 397 (test d'or du solo inchangé). Vraie arène (Cour, socle de 0,9 m, Pétard qui explose) :
+  derrière le socle 100 → 100 PV, à découvert à même distance 100 → 70 ; captures
+  `production/qa/evidence/couvert-2026-12-03/` (outil `tools/qa/capture_couvert.gd`). Reste : ressenti à la main
+  (rien ne montre encore au joueur que le couvert l'a protégé : petit éclat de pierre sur l'obstacle à envisager) ;
+  le cercle du Pétard englobe toujours un héros à couvert.
 - 2026-12-03 (Claude, fil « Illustrer les cartes d'amélioration », branche `claude/project-thread-wmtvl1`) : **cartes
   d'amélioration illustrées** (audit visuel du 2026-12-03, axe 8, première moitié : le menu n'est pas traité ici). Chaque
   carte solo a une zone d'illustration en haut : fond commun « Cour des Astres Morts », halo additif de la couleur de
@@ -101,7 +116,7 @@
   48 × 48 m, muret de collision, deux socles bas, habillage `fonderie_decor.gd` de la scène de test, inchangé) et
   `fonderie_look.gd` (ciel couvert froid, brume, réglages de la scène de test). Données `arena_fonderie.json` (nouveau
   domaine), `arena_maps.json > fonderie` (demi-côté d'apparition 22,5 m, bord des boss 24 m, 8 portes), `fr.po`,
-  data_version 109 (107 et 108 pris par #191 et #195). **Perf** : le décor de la scène de test faisait ≈ 3 400 appels de dessin ;
+  data_version 113 (107 à 112 déjà pris sur main). **Perf** : le décor de la scène de test faisait ≈ 3 400 appels de dessin ;
   en partie ses boîtes sont fusionnées par matériau et par côté (`merge_by_material`) → ≈ 600 (budget 2 000) ; les
   ogives ne sont pas fusionnées (elles disparaissaient). Hors coop en ligne (`online: false`, comme le Radôme). Relecture indépendante : deux points de la grille de
   réapparition (`match_server.gd > safe_point`) tombaient dans les socles → `respawn_probe` (données de la carte) les
