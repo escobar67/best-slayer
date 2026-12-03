@@ -12,8 +12,8 @@ func before_test() -> void:
 	maps = GameData.get_domain("arena_maps")
 
 
-func test_three_maps_in_display_order() -> void:
-	assert_array(MapCatalog.ids(maps)).is_equal(["cour", "cour_jour", "radome"])
+func test_four_maps_in_display_order() -> void:
+	assert_array(MapCatalog.ids(maps)).is_equal(["cour", "cour_jour", "radome", "fonderie"])
 
 
 ## Demande de Juan David (2026-11-23) : le jour ou la nuit dépend de la carte choisie avant la partie.
@@ -47,6 +47,7 @@ func test_each_map_has_a_loadable_scene_and_texts() -> void:
 
 func test_online_coop_plays_the_default_map_for_offline_only_maps() -> void:
 	assert_str(MapCatalog.online_id(maps, "radome")).is_equal("cour")
+	assert_str(MapCatalog.online_id(maps, "fonderie")).is_equal("cour")   # pas encore transmise aux invités
 	assert_str(MapCatalog.online_id(maps, "cour")).is_equal("cour")
 	# La Cour de jour n'est pas encore transmise aux invités : la coop en ligne joue la Cour de nuit
 	assert_str(MapCatalog.online_id(maps, "cour_jour")).is_equal("cour")

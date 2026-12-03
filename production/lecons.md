@@ -84,6 +84,9 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Images/s mesurées dans le cloud = sans valeur : livrer l'outil, mesurer sur le PC ; précharger `GameData` hors partie.
 - Échec propre à la CI : faire AFFICHER l'état par le test (message détaillé, journal moteur), pas relire le code à l'aveugle.
 - Écran qui grandit (récapitulatif de fin, 2026-12-02) : le juger avec les VRAIES données de fin (bandeau « Débloqué » : il débordait).
+- La Fonderie jouable (2026-12-03) : une scène de test « validée » n'est pas prête pour la partie. Son décor fait de petites
+  boîtes coûtait 3 400 appels de dessin (budget 2 000) : lire la ligne PERF dès la 1re capture. Fusion par matériau ET
+  par côté (culling) ; ne fusionner que des primitives : les ogives (ArrayMesh) disparaissaient, vu seulement à l'image.
 
 ## Portes des vagues (2026-12-02)
 - Repère lu de jour comme de nuit : pas d'additif (rose sur ciel clair), pas de rouge éclairci (orange du feu) ; un
