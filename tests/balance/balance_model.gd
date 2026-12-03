@@ -120,7 +120,10 @@ static func simulate(hero_id: String, policy: String, seed: int) -> Dictionary:
 				if EventRules.is_window(w, events_cfg, "complete"):
 					var id := EventRules.draw(events_cfg, w, Rng.stream("events"))
 					var ev: Dictionary = (events_cfg.get("events", {}) as Dictionary).get(id, {})
-					busy = str(ev.get("kind", "")) in ["altar", "merchant"]
+					busy = str(ev.get("kind", "")) in ["altar", "merchant", "convoy"]
+					# Convoi Écrasé : le bot pille (or du pillage ; l'embuscade n'est pas simulée)
+					if str(ev.get("kind", "")) == "convoy" and extras:
+						b.forge.wallet.earn({"gold": EventRules.convoy_loot_gold(w, ev)})
 					if str(ev.get("kind", "")) == "altar" and takes_altars:
 						var cost := EventRules.pact_cost(b.altars, ev)
 						b.block.add_modifier(&"max_health", "mult", 1.0 - cost, "event:altar:%d" % b.altars)
