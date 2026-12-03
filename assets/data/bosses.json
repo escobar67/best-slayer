@@ -219,6 +219,15 @@
 				"recover": 0.4
 			}
 		},
+		"adaptive": {
+			"_doc": "Contres du Contremaître (GDD Boss adaptatifs R3) : habitude d'esquive du héros visé -> attaque dont le poids est multiplié par (1 + force). Gauche / droite : la chaîne tournoyante balaie les côtés ; arrière : le crochet attrape à distance ; avant : le pilon frappe au contact. À valider par Juan David (le GDD citait une « Charge » que ce boss n'a pas).",
+			"counters": {
+				"dodge_left": "chain",
+				"dodge_right": "chain",
+				"dodge_back": "hook",
+				"dodge_forward": "pilon"
+			}
+		},
 		"phase2_adds": 2,
 		"phase2_add_type": "faucheur",
 		"phase2_add_distance": 6.0,
@@ -466,6 +475,24 @@
 		"push_radius": 8.0,
 		"push_speed": 14.0,
 		"push_time": 0.3
+	},
+	"adaptive": {
+		"_doc": "Boss adaptatifs (GDD n° 13). Chaque esquive (dash) d'un héros est comptée selon la direction tenue, vue de sa caméra (dead_zone : longueur d'entrée minimale, sinon non comptée). F1 : une habitude est active si sa part >= threshold sur au moins min_observations esquives. F2 : force = clamp((part - threshold) / (1 - threshold), 0, 1) x force_max ; au plus max_habits habitudes, la 2e à second_force de sa force. F3 : poids de l'attaque-contre x (1 + force), seulement les poids (ni PV, ni dégâts, ni télégraphe). F4 : compteurs x decay_factor toutes les decay_period s de partie. Profils figés à l'apparition du boss et à chaque phase. lines : sous-titre dit une fois par habitude et par partie (un boss peut les remplacer dans son bloc adaptive.lines). enabled : false = boss scriptés purs.",
+		"enabled": true,
+		"min_observations": 12,
+		"threshold": 0.55,
+		"force_max": 1.0,
+		"second_force": 0.6,
+		"max_habits": 2,
+		"decay_period": 180.0,
+		"decay_factor": 0.5,
+		"dead_zone": 0.3,
+		"lines": {
+			"dodge_left": "« Tu esquives toujours à gauche. »",
+			"dodge_right": "« Toujours à droite. Prévisible. »",
+			"dodge_back": "« Tu recules encore ? Je viens te chercher. »",
+			"dodge_forward": "« Tu fonces toujours dans le tas. Parfait. »"
+		}
 	},
 	"targeting": {
 		"_doc": "Ciblage des boss (décision de Juan David du 2026-11-22 : « le boss change de cible en fonction de qui est le plus proche ou qui l'attire le plus », GDD Multijoueur PVE B4, GDD IA ennemie F1). Par-dessus enemies.json > ai.targeting : score = distance − threat_bonus (a frappé dans les 3 s) − damage_threat_bonus × part des dégâts récents (le plus gros auteur de dégâts gagne damage_threat_bonus m ; dégâts divisés par deux toutes les damage_half_life s). Hystérésis : changement seulement si le nouveau score est meilleur de switch_margin m et switch_cooldown s après le dernier changement. La garde de Brèche (guard_radius) reste prioritaire. lock_states : états du boss (enum State) pendant lesquels la cible ne change pas (de la préparation à la fin de l'attaque).",

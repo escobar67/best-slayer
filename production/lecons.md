@@ -118,6 +118,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Un parcours automatisé qui force boss et fin prouve que les scènes s'affichent, pas la durée d'une partie ni le retour par les vrais boutons ; consigner les limites de chaque capture. Les erreurs moteur pendant l'arrivée de Brèche sont une priorité même si la partie continue.
 - Augments (2026-11-30) : « Je ne clique jamais dessus, je ne vois pas l'intérêt » pour le Sablier fêlé : tester la valeur d'un légendaire en mêlée et face à un boss sans renfort. Les cartes générales nomment la compétence, les cartes de kit nomment la vraie attaque. Vérifier la jauge, les plafonds et les effets réels des nouveaux ultimes avant d'évaluer leur puissance.
 
+- Sortie de partie (2026-12-03) : une capture d'arène sous llvmpipe à 240 images dépasse 5 min ; 40 images + `--fixed-fps 30` en 720p suffisent. Un chemin de scène se prend sur la plus HAUTE scène qui contient le nœud (le Radôme instancie l'arène).
+
 ## Sessions du 2026-12-02 (effets, texte d'objet, cape, projection, typographie, curseur, esquive lue)
 - Effet lancé depuis `play`/`_ready` pendant le chargement : `add_child()` refusé, nœud orphelin → déclencher à la 1re image ; reproduire avec le vrai chemin (`MatchSettings.intro = true`). Golden `.linux.json` : la rejouer en début de session cloud. Texte 3D d'info joueur : taille fixe à l'écran, capture avant/après.
 - Test de simulation (cape) instable sous charge : pas fixe (`Skeleton3D`/`AnimationPlayer` en mode manuel + `advance(dt)`), phase cosmétique fixée, mesures identiques sous charge comme preuve.

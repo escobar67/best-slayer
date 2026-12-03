@@ -79,6 +79,22 @@ Sous-titre du HUD ; en fin de partie, l'écran de résultats peut lister « Habi
 | CA-04 | Le temps de télégraphe minimal (0,5 s) et les PV du boss ne changent jamais. | Logique |
 | CA-05 | Un contre n'est annoncé qu'une fois par habitude. | Intégration |
 
+## Implémentation, premier morceau (2026-12-03, Claude — à valider par Juan David)
+Fait : observation des **esquives** (R1, direction seulement), décroissance F4, habitudes F1/F2, poids F3, annonce R6,
+compteurs par joueur et sauvegarde de suspension. Logique pure `src/gameplay/bosses/boss_adaptive.gd`, observateur serveur
+`boss_observer.gd` (créé par le directeur de vagues), branchement au tirage dans `boss_base.gd > _choose_attack`, sous-titre
+dans `hud_extra.gd`. Réglages : `bosses.json > adaptive` ; contres par boss : `bosses.json > <boss> > adaptive > counters`.
+Décisions prises (écarts au GDD signalés) :
+- **Direction d'esquive** = direction tenue au moment du dash, vue depuis la caméra du joueur (« gauche » = ce que le
+  joueur appuie). Un dash sans direction tenue n'est pas compté.
+- **Contres du Contremaître** : le GDD citait une « Charge décalée », que ce boss n'a pas. Choix : gauche / droite → Chaîne
+  tournoyante, arrière → Crochet, avant → Pilon. Seul le Contremaître a des contres pour l'instant ; les autres boss
+  restent scriptés purs.
+- **R8 coop** : le contre vise l'habitude du héros que le boss **cible** (ciblage par menace, `bosses.json > targeting`),
+  pas forcément du plus proche.
+- Pas encore fait : part de dégâts par source, distance de combat, objet marquant, variantes de boss (R5, faiblesse
+  ×1,15), son « il a compris », liste des habitudes en fin de partie.
+
 ## Open Questions
 1. Le boss final apprend-il aussi pendant son propre combat, ou seulement avant ? (Proposition : oui, recalcul à chaque phase.)
 2. Combien de variantes par boss pour la VS (2 ou 3) ? Impact : volume de contenu.
