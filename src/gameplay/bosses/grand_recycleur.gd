@@ -97,7 +97,7 @@ func _windup_visual(t: float, delta: float, to_player: Vector3) -> void:
 	if _attack != "press":
 		face(to_player, delta)
 	for mark: MeshInstance3D in _marks:
-		BossZones.set_alpha(mark, lerpf(0.30, 0.62, t))
+		BossZones.set_progress(mark, t)
 
 
 func _on_release(attack_id: String) -> bool:
@@ -228,7 +228,9 @@ func _tick_claws(delta: float) -> void:
 		_marks.append(BossZones.mark_sector(get_parent(), _spots[2], 0.0, TAU, 0.0,
 				float(_attack_cfg.get("final_radius", 4.5)), Color(RED, 0.55)))
 		_claw_step = 2
-	elif _claw_step == 2 and _claw_time >= gap + last:
+	if _claw_step == 2 and not _marks.is_empty():
+		BossZones.set_progress(_marks[0], (_claw_time - gap) / last)
+	if _claw_step == 2 and _claw_time >= gap + last:
 		_claw_hit(_spots[2], float(_attack_cfg.get("final_radius", 4.5)))
 		BossZones.free_marks(_marks)
 		spawn_shockwave(float(_attack_cfg.get("ring_start", 2.5)), float(_attack_cfg.get("ring_end", 12.0)),
