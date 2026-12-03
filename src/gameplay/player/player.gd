@@ -212,6 +212,9 @@ var _finisher_phases: Array = AttackRunner.DEFAULT_FINISHER_PHASES
 var _base_fov := 75.0
 var _was_on_floor := true
 var _shake := 0.0
+## Secousse (bruit lisse, F2) et coup de caméra directionnel des coups du héros, lus dans feedback.json (2026-12-03).
+var _shake_model: RefCounted = null
+var _kick: RefCounted = null
 ## Plan d'ultime (2026-11-25) : zoom pendant la préparation, éjection et coup de lentille à la frappe ; réglages par
 ## héros dans `heroes/<héros>.json > vfx > aaa > ult_camera` (absent = pas de plan). Caméra locale seulement.
 var _cast_cam := CastCamera.new()
@@ -222,6 +225,8 @@ const SwordArc := preload("res://src/vfx/sword_arc.gd")
 const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
 const SevereFx := preload("res://src/vfx/severe_fx.gd")
 const CastCamera := preload("res://src/gameplay/player/cast_camera.gd")
+const ShakeModel := preload("res://src/core/feedback/shake_model.gd")
+const CameraKickModel := preload("res://src/core/feedback/camera_kick_model.gd")
 const SequenceCamera := preload("res://src/gameplay/camera/sequence_camera.gd")
 const ScreenPunch := preload("res://src/vfx/screen_punch.gd")
 const BrecheFx := preload("res://src/vfx/breche_fx.gd")
@@ -393,7 +398,8 @@ func _ready() -> void:
 		# Héros distant ou bot (plan multijoueur E03a) : ni clavier, ni souris capturée, ni caméra courante. S'il est
 		# entré le premier dans l'arbre, sa caméra a pu devenir courante : elle passe la main (au héros local).
 		camera.current = false
-	shake_strength = 0.35 * float(_setting_gameplay("screen_shake", 1.0))
+	_build_shake_models()
+	shake_strength = float(_shake_model.max_offset) * float(_setting_gameplay("screen_shake", 1.0))
 	_progression = GameData.get_domain("progression")
 	_build_stat_block()
 	health = max_health
@@ -1119,9 +1125,12 @@ func _process_dash_strike() -> void:
 		# Revue AAA (2026-11-25) : le son de touche du héros (avant : « hit » commun) ; l'attaque en dash et le coup
 		# chargé sont des coups lourds (arrêt « heavy », secousse de finisher), comme le dit `feedback.json > heavy_tags`
 		Audio.play(_attack_sfx("impact", "hit"), global_position)
-		var heavy_strike := any_crit or _special_kind in ["dash", "charge"]
-		_hit_stop(Feedback.ms("heavy") if heavy_strike else Feedback.ms("hit"), hit_bodies)
-		add_shake(Feedback.trauma("finisher") if heavy_strike else Feedback.trauma("hit"))
+		# Paliers (2026-12-03) : critique > coup spécial lourd > coup pour l'arrêt ; secousse de finisher pour le spécial
+		var special := _special_kind in ["dash", "charge"]
+		var stop_kind := "crit" if any_crit else ("heavy" if special else "hit")
+		_hit_stop(Feedback.ms(stop_kind), hit_bodies)
+		add_shake(Feedback.trauma("finisher" if special else stop_kind))
+		add_kick("finisher" if special else ("crit" if any_crit else "light"), _attack_dir)
 	if _strike_ticks_left <= 0:
 		_strike_recover = int(_strike_cfg.get("recover_ticks", 8))
 		if hero_id == "demain_9" and not _dash_strike_connected and _special_kind == "dash":
@@ -1518,8 +1527,13 @@ func _deal_attack_hits(k: int, n: int) -> void:
 	if orb_count > 0:
 		Audio.play("reflect", global_position)
 	if hit_count + orb_count > 0:
-		_hit_stop(Feedback.ms("heavy") if finisher or any_crit else Feedback.ms("hit"), hit_bodies)
-		add_shake(0.5 if finisher else 0.25)
+		# Paliers de force de frappe (2026-12-03) : finisher > critique > coup ; arrêt, secousse et kick lus dans
+		# feedback.json (hitstop_ms, shake, shake > kick). Présentation locale seulement (ADR-0005).
+		var tier := "finisher" if finisher else ("crit" if any_crit else "hit")
+		_hit_stop(Feedback.ms(tier), hit_bodies)
+		add_shake(Feedback.trauma(tier))
+		if hit_count > 0:
+			add_kick("light" if tier == "hit" else tier, _attack_dir)
 
 
 ## Options communes des coups du héros (équipe, source, stats d'attaque).
@@ -1918,7 +1932,7 @@ func on_damage(final: int, packet: RefCounted) -> void:
 	_moves.cancel()
 	_flash(Color(1.0, 0.15, 0.1))
 	Audio.play("hurt", global_position)
-	add_shake(0.7)
+	add_shake(Feedback.trauma("hurt"))
 	_hit_stop(Feedback.ms("hurt"))
 	if health <= 0.0:
 		_die()
@@ -2783,11 +2797,17 @@ func _update_camera(delta: float) -> void:
 		if not _cast_cam.active():
 			spring_arm.spring_length = _camera_distance + camera_extra_distance
 	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-fov_rate * delta))
-	_shake = maxf(_shake - delta * 2.5, 0.0)
-	var s := _shake * _shake * shake_strength
-	var cr := Rng.cosmetic()
-	camera.h_offset = cr.randf_range(-1.0, 1.0) * s
-	camera.v_offset = cr.randf_range(-1.0, 1.0) * s
+	# Secousse F2 (2026-12-03) : décroissance et bruit lisse du ShakeModel (même horloge que le roulis de
+	# Feedback._apply_roll), plus le kick directionnel ; horloge réelle : la caméra bouge pendant l'arrêt sur image.
+	if _shake_model == null:
+		_build_shake_models()
+	_shake = maxf(_shake - delta * float(_shake_model.decay), 0.0)
+	_shake_model.trauma = _shake
+	var now_s := Time.get_ticks_msec() / 1000.0
+	var o: Vector3 = _shake_model.offset(now_s, shake_strength / maxf(float(_shake_model.max_offset), 0.001))
+	var k: Vector2 = _kick.offset(now_s, _motion_scale())
+	camera.h_offset = o.x + k.x
+	camera.v_offset = o.y + k.y
 
 
 ## Décalage d'épaule voulu (m) : `offset × part` (part bornée à [0, 1]), réduit pour garder `margin` m devant un
@@ -2821,6 +2841,34 @@ func _update_shoulder(delta: float) -> void:
 
 func add_shake(amount: float) -> void:
 	_shake = minf(_shake + amount, 1.0)
+
+
+## Coup de caméra directionnel (« kick ») d'un coup du héros : `kind` = "light", "crit" ou "finisher"
+## (`feedback.json > shake > kick > <kind>_m`), `world_dir` = sens du coup. Réduit ou coupé par Options > Secousse de
+## l'écran (appliqué dans `_update_camera`). Présentation locale seulement (ADR-0005).
+##   add_kick("crit", _attack_dir)
+func add_kick(kind: String, world_dir: Vector3) -> void:
+	if not is_local or camera == null:
+		return
+	if _kick == null:
+		_build_shake_models()
+	var amount := float(_kick_cfg().get(kind + "_m", 0.0))
+	_kick.kick(Time.get_ticks_msec() / 1000.0, amount, CameraKickModel.screen_dir(world_dir, camera.global_basis))
+
+
+## Réglages du kick : `feedback.json > shake > kick` ({} si absent : pas de kick).
+func _kick_cfg() -> Dictionary:
+	var sh: Variant = Feedback.cfg.get("shake", {})
+	var kc: Variant = (sh as Dictionary).get("kick", {}) if sh is Dictionary else {}
+	return kc if kc is Dictionary else {}
+
+
+func _build_shake_models() -> void:
+	var fb: Dictionary = Feedback.cfg
+	_shake_model = ShakeModel.new(float(fb.get("shake_max_offset", 0.35)), float(fb.get("shake_max_roll_deg", 2.0)),
+			float(fb.get("shake_decay_per_s", 2.5)))
+	var kc := _kick_cfg()
+	_kick = CameraKickModel.new(float(kc.get("in_s", 0.03)), float(kc.get("out_s", 0.12)))
 
 
 ## Arrêt sur image LOCAL (ADR-0005) : fige l'affichage du héros, de la caméra et des cibles touchées ;
