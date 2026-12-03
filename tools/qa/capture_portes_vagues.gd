@@ -2,13 +2,14 @@ extends SceneTree
 ## Portes des vagues (R9b, 2026-12-02) depuis la caméra de jeu : annonce pendant la préparation (caméra de départ, puis
 ## tournée vers la porte), sortie des ennemis pendant la vague 1, puis pause qui annonce deux portes (vague 4).
 ## Linux : xvfb-run -a -s "-screen 0 1280x720x24" <godot> --path . --rendering-driver opengl3 --resolution 1280x720 \
-##   --fixed-fps 30 -s res://tools/qa/capture_portes_vagues.gd -- <cour|radome> [héros]
-## Sortie : production/qa/evidence/portes-vagues-2026-12-02/<carte>-<n°>-<moment>.jpg
+##   --fixed-fps 30 -s res://tools/qa/capture_portes_vagues.gd -- <cour|radome> [héros] [dossier]
+## Sortie : production/qa/evidence/<dossier, défaut portes-vagues-2026-12-02>/<carte>-<n°>-<moment>.jpg
+## (2026-12-03, portes bâties : une 6e image face à un portail éteint.)
 ## Chaque image avance le jeu de 1/30 s (--fixed-fps 30) : les attentes sont en images, pas en secondes réelles.
 
 const MapCatalog := preload("res://src/core/map_catalog.gd")
 const GameData := preload("res://src/core/game_data.gd")
-const OUT := "res://production/qa/evidence/portes-vagues-2026-12-02/"
+var OUT := "res://production/qa/evidence/portes-vagues-2026-12-02/"
 
 var _map := "cour"
 var _hero := "fantassin"
@@ -20,6 +21,8 @@ func _initialize() -> void:
 		_map = args[0]
 	if args.size() > 1:
 		_hero = args[1]
+	if args.size() > 2:
+		OUT = "res://production/qa/evidence/%s/" % args[2]
 	_run.call_deferred()
 
 
@@ -80,4 +83,12 @@ func _run() -> void:
 		_face(player, (_gates()[0] as Node3D).global_position)
 	await _frames(15)
 	await _shot(5, "pause-deux-portes")
+	# portail éteint (porte bâtie hors de la vague) : le décor seul
+	var lit: Array = _gates().map(func(g: Node3D) -> Vector3: return g.global_position)
+	for p: Node3D in get_nodes_in_group(&"wave_gate_portal"):
+		if not lit.any(func(v: Vector3) -> bool: return v.distance_to(p.global_position) < 1.0):
+			_face(player, p.global_position)
+			break
+	await _frames(15)
+	await _shot(6, "portail-eteint")
 	quit()

@@ -143,3 +143,25 @@ func test_guest_mirror_plays_announce_then_open_once() -> void:
 	wm.call("mirror_gates", (1 << 2) << 8)     # vague : porte 2 ouverte
 	wm.call("mirror_gates", (1 << 2) << 8)
 	assert_array(Array(gate.get("played"))).is_equal(["gate_announce", "gate_open"])
+
+
+func test_every_gate_point_has_a_built_portal_and_the_lit_gate_sits_inside_one() -> void:
+	# Arrange : portes bâties (2026-12-03), une par point de porte de la Cour
+	var cfg: Dictionary = wm.get("cfg")
+	var points: Array = cfg["gate_points"]
+	var portals := get_tree().get_nodes_in_group(&"wave_gate_portal").filter(func(n: Node) -> bool: return arena.is_ancestor_of(n))
+	# Act : la porte de la vague 1 s'annonce pendant la préparation
+	await _frames(3)
+	# Assert
+	assert_int(portals.size()).is_equal(points.size())
+	var gates := _gate_nodes()
+	assert_int(gates.size()).is_greater(0)
+	for g: Node3D in gates:
+		var inside := portals.any(func(p: Node3D) -> bool: return p.global_position.distance_to(g.global_position) < 0.01)
+		assert_bool(inside).is_true()
+		assert_object(g.get_node_or_null("Stone")).is_null()   # pas d'encadrement fantôme dans un portail bâti
+	# un point d'apparition dans un pilier est refusé par le test « sol libre »
+	var p0 := portals[0] as Node3D
+	var pillar := (p0.get_node("Pillars").get_child(0) as Node3D).global_position
+	assert_bool(bool(wm.call("_spawn_floor_free", Vector3(pillar.x, 0.0, pillar.z)))).is_false()
+	assert_bool(bool(wm.call("_spawn_floor_free", Vector3(p0.global_position.x, 0.0, p0.global_position.z)))).is_true()
