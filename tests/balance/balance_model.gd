@@ -120,7 +120,13 @@ static func simulate(hero_id: String, policy: String, seed: int) -> Dictionary:
 				if EventRules.is_window(w, events_cfg, "complete"):
 					var id := EventRules.draw(events_cfg, w, Rng.stream("events"))
 					var ev: Dictionary = (events_cfg.get("events", {}) as Dictionary).get(id, {})
-					busy = str(ev.get("kind", "")) in ["altar", "merchant", "convoy"]
+					busy = str(ev.get("kind", "")) in ["altar", "merchant", "convoy", "breach"]
+					# Faille Instable : le bot l'ouvre et rafle les coffres (or fixe de la source « chest » ; le danger
+					# et les matériaux tirés au hasard ne sont pas simulés)
+					if str(ev.get("kind", "")) == "breach" and extras:
+						var chest_gold := int(((GameData.get_domain("currencies").get("sources", {}) as Dictionary)
+							.get("chest", {}) as Dictionary).get("gold_flat", 0))
+						b.forge.wallet.earn({"gold": chest_gold * EventRules.breach_chest_count(w, ev)})
 					# Convoi Écrasé : le bot pille (or du pillage ; l'embuscade n'est pas simulée)
 					if str(ev.get("kind", "")) == "convoy" and extras:
 						b.forge.wallet.earn({"gold": EventRules.convoy_loot_gold(w, ev)})
