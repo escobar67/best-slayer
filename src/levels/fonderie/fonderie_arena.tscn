@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/levels/arena/arena.tscn" id="1_arena"]
+[ext_resource type="Script" path="res://src/levels/fonderie/fonderie_terrain.gd" id="2_terrain"]
+[ext_resource type="Script" path="res://src/levels/fonderie/fonderie_look.gd" id="3_look"]
+
+[node name="Arena" instance=ExtResource("1_arena")]
+metadata/map_id = "fonderie"
+
+[node name="Player" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 9)
+
+[node name="Terrain" parent="."]
+script = ExtResource("2_terrain")
+
+[node name="ArenaLook" parent="."]
+script = ExtResource("3_look")

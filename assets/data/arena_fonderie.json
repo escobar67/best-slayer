@@ -1,0 +1,14 @@
+{
+	"schema_version": 1,
+	"_doc": "Carte « La Fonderie » (biome 1, bible d'art § La Fonderie, moodboard/arene-industrielle.png), jouable depuis le 2026-12-03 (scène src/levels/fonderie/fonderie_arena.tscn, héritée de arena.tscn ; terrain src/levels/fonderie/fonderie_terrain.gd). Même géométrie que la scène de test src/levels/fonderie/fonderie_test.tscn : cour carrée de 48 × 48 m (face intérieure du muret à half = 24 m, 2 304 m², GDD Arène procédurale F1), deux socles bas et larges (0,6 m : sautables ; trop bas pour arrêter un tir, qui part à 1 m), remparts, machines et château en périphérie sans collision (fonderie_decor.gd). Réglages des vagues de la carte (arena_half_size, portes…) : arena_maps.json > maps > fonderie > arena_overrides.",
+	"half": 24.0,
+	"_wall": "Muret de collision tout autour de la cour (hauteur en m, épaisseur en m ; face intérieure à half).",
+	"wall": {"height": 6.0, "thickness": 1.0},
+	"_plinths": "Socles octogonaux (x, z du centre en m, rayon en m, hauteur en m) : 0,6 m de haut = sautables, ennemis les longent ; passages ≥ 3 m avec le muret et entre eux (GDD règle 4b).",
+	"plinths": [
+		{"pos": [-9.0, 2.0], "radius": 2.6, "height": 0.6},
+		{"pos": [9.0, -10.0], "radius": 2.6, "height": 0.6}
+	],
+	"_steam": "Vapeur animée du décor (désactivable sur machine modeste ; présentation seulement).",
+	"steam": true
+}
