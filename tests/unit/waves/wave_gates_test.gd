@@ -9,7 +9,7 @@ const MapCatalog := preload("res://src/core/map_catalog.gd")
 const WaveGates := preload("res://src/gameplay/waves/wave_gates.gd")
 const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
 
-const MAPS := ["cour", "radome"]
+const MAPS := ["cour", "radome", "fonderie"]
 
 
 func _cfg(map_id: String) -> Dictionary:

@@ -21,6 +21,27 @@
   héros (`item_pickup_fx.gd`, `loot_items.json > pickup_fx`). Tests : `map_vignette_test.gd`, `hero_card_visual_test.gd`,
   `item_pickup_text_test.gd`. Captures : `production/qa/evidence/menu-illustre-2026-12-03/` (`tools/qa/capture_menu_illustre.gd`).
   À juger au PC : vignettes en mouvement, taille du texte de prise en combat. Hors champ : HUD (#200), cartes (#201).
+- 2026-12-03 (Claude, fil « Ajouter un ennemi ou une arène », PR #193, branche `claude/project-thread-iarfik`) :
+  **La Fonderie jouable**, 3e arène (4e choix au lancement, après la Cour de nuit, la Cour de jour et le Radôme) (bible d'art § La Fonderie, moodboard
+  `arene-industrielle.png` ; GDD Arène procédurale règles 3, 4b, 4e, 7 et Dependencies « portes ≥ 5 »). Scène de partie
+  `src/levels/fonderie/fonderie_arena.tscn` (héritée de `arena.tscn`, comme le Radôme) : `fonderie_terrain.gd` (cour
+  48 × 48 m, muret de collision, deux socles bas, habillage `fonderie_decor.gd` de la scène de test, inchangé) et
+  `fonderie_look.gd` (ciel couvert froid, brume, réglages de la scène de test). Données `arena_fonderie.json` (nouveau
+  domaine), `arena_maps.json > fonderie` (demi-côté d'apparition 22,5 m, bord des boss 24 m, 8 portes), `fr.po`,
+  data_version 109 (107 et 108 pris par #191 et #195). **Perf** : le décor de la scène de test faisait ≈ 3 400 appels de dessin ;
+  en partie ses boîtes sont fusionnées par matériau et par côté (`merge_by_material`) → ≈ 600 (budget 2 000) ; les
+  ogives ne sont pas fusionnées (elles disparaissaient). Hors coop en ligne (`online: false`, comme le Radôme). Relecture indépendante : deux points de la grille de
+  réapparition (`match_server.gd > safe_point`) tombaient dans les socles → `respawn_probe` (données de la carte) les
+  écarte par un test de collision ; texte du menu corrigé (socles de 0,6 m trop bas pour arrêter un tir, qui part à 1 m). Tests
+  `tests/unit/levels/fonderie_layout_test.gd`, `tests/integration/levels/fonderie_arena_match_test.gd`,
+  `map_catalog_test`, `wave_gates_test`. Captures `production/qa/evidence/fonderie-jouable-2026-12-03/` (outil
+  `tools/qa/capture_fonderie.gd`, rendu logiciel). Reste : partie à la main sur le PC (Forward+, ressenti des socles
+  comme couvert contre les Tireurs, 60 ennemis) ; primitives ≈ 2,4 M à l'image (ombres du décor) à mesurer sur la
+  RTX 4060 ; boss sur cette cour plus petite (48 m) à essayer ; après la PR #189, vérifier que les portes bâties
+  s'affichent bien sur la Fonderie ; décor en primitives (à remplacer par de vrais modules, comme au Radôme) ; mutateur « Nuit Néon » sans effet sur la
+  Fonderie (comme au Radôme : il vit dans `arena_look.gd`) ; décider si les socles doivent servir de couvert (les
+  monter à ~1,3 m) ; `breche_aaa_fx_test > test_energy_wave_grows…` a échoué une fois dans la suite complète, vert 4 fois
+  seul (fichier non touché, à surveiller).
 - 2026-12-03 (Claude, fil « Avancer les tâches Best Slayer », PR #195, branche `claude/project-thread-raw3eq`) :
   **Faille Instable**, événement du GDD (R2, F3) absent du code. Portail violet (poids 7, dès la vague 6, solo) ;
   [Interagir] l'ouvre : 3 + ⌊vague ÷ 5⌋ coffres (max 8) à rafler AU CONTACT en 25 s (source de gains « chest »),
