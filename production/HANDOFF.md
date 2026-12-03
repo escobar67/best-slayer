@@ -22,7 +22,7 @@
   (`world_props.gd`, clé « g ») et la jauge voyage dans l'octet d'opacité. 2) Arènes : `src/levels/arena/arena_grade.gd`
   + `assets/data/arena_grade.json` (profils night / day) : courbe ombres froides / hautes lumières or sur la Cour et le
   Radôme, brume et ciel teintés le jour. **Choix artistique en attente de Juan David** (option recommandée « jour
-  céleste » appliquée). data_version 109 (108 pris par plusieurs PR ouvertes). Tests : `telegraph_decal_test.gd`,
+  céleste » appliquée). data_version 110 (109 pris par La Fonderie). Tests : `telegraph_decal_test.gd`,
   `arena_grade_test.gd`, `world_props_test.gd` (+2), `net_replication_test.gd` adapté. Captures avant/après :
   `production/qa/evidence/telegraphes-2026-12-03/` (outil `tools/qa/capture_telegraphes_sol.gd`). Reste : test à la
   main (lisibilité en mouvement, mêlée), La Fonderie (PR #193) à brancher sur `ArenaGrade` quand elle sera fusionnée ;
