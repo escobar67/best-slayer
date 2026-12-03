@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, fil « Corriger l'occlusion caméra en mêlée », branche `claude/project-thread-x1hq5e`) : **occlusion
+  caméra** (audit visuel du 2026-12-03, axe 5 : « dans la mêlée, le premier plan bouche la vue »). Présentation seulement
+  (ADR-0005), bras de caméra et collisions inchangés. 1) Un ennemi plus proche de la caméra que le héros qui le recouvre
+  à l'écran, ou collé à l'objectif, devient translucide (`GeometryInstance3D.transparency`, max 0,65, boss exclus) puis
+  redevient opaque. 2) Le décor (pierre de la Cour, pierre/murs/grilles de la Fonderie, panneaux/béton/roche/balisage du
+  Radôme) est percé d'un trou tramé autour du héros quand il est entre la caméra et lui, et s'efface à moins de 0,35–0,9 m
+  de l'objectif ; sols et dessus jamais percés, ombres intactes. Fichiers : `src/vfx/hero_occlusion.gd` (piloté par
+  `hero_readability.gd`), `assets/shaders/occlusion_cutout.gdshaderinc` (+ 2 lignes dans 8 shaders de décor),
+  `project.godot [shader_globals] occl_*`, `feedback.json > hero_readability > occlusion`, GDD Contrôleur R5 et cas
+  limites. Tests : `tests/unit/feedback/hero_occlusion_test.gd` (14), `tests/integration/combat/hero_occlusion_melee_test.gd`
+  (4). Captures `production/qa/evidence/occlusion-camera-2026-12-03/` (outil `tools/qa/capture_occlusion.gd`). Reste à
+  juger au PC : trame du trou avec le TAA, force de la translucidité, trou dans le décor du Radôme en partie réelle.
+  Note : une suite d'intégration lancée SEULE en premier affiche des erreurs `wave_gates.gd:81` (Rng non semé au premier
+  chargement d'arène) ; déjà vrai sur `main` pour `hero_readability_melee_test.gd`, sans lien avec ce lot.
 - 2026-12-03 (Claude, fil « Ajouter un contenu du GDD au jeu », branche `claude/project-thread-oh4q77`) : **boss
   adaptatifs, morceau 1** (GDD n° 13, jamais codé jusque-là ; Juan David veut avancer la construction du jeu). Le jeu compte
   la direction des esquives de chaque joueur (vue de sa caméra) pendant toute la partie, avec décroissance toutes les
