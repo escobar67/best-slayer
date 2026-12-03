@@ -77,7 +77,11 @@ ressource qu'on gère : court, sec, invulnérable, avec un léger élargissement
    la poitrine : viser le ciel ne touche plus les ennemis au sol éloignés). La visée voyage dans la trame d'entrées
    (`InputFrame.aim_yaw`, `aim_pitch`). Morceau 1 (2026-12-02) : attaques de base ; compétences, ultimes et aide à la
    visée à la manette (« aide légère », décidée le même jour) suivent. En mêlée, Feedback & juice
-   (`hero_readability.camera_crowd`) recule, monte et recentre la caméra. Champ de vision
+   (`hero_readability.camera_crowd`) recule, monte et recentre la caméra. **Occlusion** (2026-12-03, audit visuel
+   axe 5) : ce qui se trouve entre la caméra et le héros s'efface au lieu de déplacer la caméra : un ennemi devant le
+   héros (ou collé à l'objectif) devient translucide, le décor est percé d'un trou tramé autour du héros (sols jamais
+   percés), le décor qui frôle l'objectif s'efface (`hero_readability.occlusion`, présentation seulement ; bras et
+   collisions inchangés). Champ de vision
    élargi de `dash_fov_kick` pendant le dash. Tremblements (shake) fournis par Feedback & juice.
    La souris est capturée en jeu, libérée par Échap et sur les menus.
    **Séquences** (2026-11-25, Feedback & juice R-F8, ADR-0017) : pendant l'arrivée, la mort, la réapparition ou la
@@ -195,7 +199,8 @@ officielle : `e < 0,05 m` → ignoré ; `0,05 – 1,0 m` → lissage visuel sur 
 | Dash au même tick qu'un coup ennemi | Le joueur est traité **avant** les ennemis (priorité physique `-10`) : le dash part avant les zones de coup |
 | Saut juste après avoir quitté un rebord | Coyote time 0,10 s (F7) |
 | Étourdissement pendant un dash | Impossible : le dash est invulnérable, le coup est ignoré |
-| Caméra bloquée par des ennemis | Le bras à ressort ne collisionne qu'avec le décor |
+| Caméra bloquée par des ennemis | Le bras à ressort ne collisionne qu'avec le décor ; un ennemi entre la caméra et le héros devient translucide (boss exceptés) |
+| Décor entre la caméra et le héros (hors du rayon du bras) | Percé d'un trou tramé autour du héros ; le bras ne bouge pas |
 | Alt-tab | Perte de focus : souris libérée et pause en solo ; le clic de recapture ne déclenche pas d'attaque |
 | Framerate très haut ou très bas | Lissages indépendants du framerate ; physique verrouillée à 60 Hz (distance du dash constante) ; sous ~7,5 i/s le jeu ralentit plutôt que de sauter des collisions |
 | Diagonales clavier / manette | Longueur bornée à 1 ; direction du dash normalisée |

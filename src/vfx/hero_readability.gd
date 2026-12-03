@@ -7,6 +7,8 @@ extends Node
 ##   2. Caméra : quand des ennemis se pressent autour du héros, le bras recule et monte un peu (`crowd_weight`),
 ##      puis revient lentement quand la mêlée se desserre.
 ##   3. Barres de vie : une barre d'ennemi posée sur le héros à l'écran s'efface presque (`health_bar_3d.set_occluding`).
+##   4. Occlusion (audit visuel du 2026-12-03) : ennemis translucides et décor percé quand ils sont entre la caméra et
+##      le héros (`hero_occlusion.gd`, `hero_readability.occlusion`).
 ## Les chiffres de dégâts évitent le héros dans `FeedbackService.number` (`NumberLayout`, via `hero_screen_rect`).
 ## Tout se règle dans `feedback.json > hero_readability` ; `enabled: false` rend l'ancien comportement.
 ##
@@ -14,6 +16,7 @@ extends Node
 
 const GameData := preload("res://src/core/game_data.gd")
 const PlayerColors := preload("res://src/core/player_colors.gd")
+const HeroOcclusion := preload("res://src/vfx/hero_occlusion.gd")
 
 ## Méta posée sur un héros cerné de la couleur de son emplacement (aussi par le HUD des alliés en coop).
 const OUTLINE_META := &"outline_slot"
@@ -31,6 +34,9 @@ var _crowd_target := 0.0
 ## Tampons réutilisés (aucune allocation par image)
 var _positions := PackedVector3Array()
 var _bars: Array[Node3D] = []
+## Ennemis translucides et trou de décor devant le héros (audit visuel du 2026-12-03, axe 5).
+var occlusion := HeroOcclusion.new()
+var _hero_rect := Rect2()
 
 
 ## Réglages actifs (`feedback.json > hero_readability`), lus via l'autoload Feedback quand il existe (une capture
@@ -94,6 +100,11 @@ func _ready() -> void:
 		_hero = get_parent() as Node3D
 
 
+## Héros retiré (fin de partie, changement de scène) : ennemis opaques et trou fermé.
+func _exit_tree() -> void:
+	occlusion.release()
+
+
 func _process(delta: float) -> void:
 	if _hero == null:
 		return
@@ -115,6 +126,7 @@ func _process(delta: float) -> void:
 		return
 	if (_frame - 1) % SCAN_EVERY == 0:
 		_scan(cam)
+	_tick_occlusion(cam, delta)
 	var c: Dictionary = _cfg.get("camera_crowd", {})
 	_crowd = smooth(_crowd, _crowd_target, float(c.get("rise_k", 2.5)), float(c.get("fall_k", 0.8)), delta)
 	if _hero.has_method("set_camera_assist"):
@@ -174,13 +186,36 @@ func _scan(cam: Camera3D) -> void:
 		if Rect2(c - size * 0.5, size).intersects(hero_r):
 			bar.call("set_occluding", true, faded, speed)
 			_bars.append(bar)
+	var oc := occlusion_config(_cfg)
+	if bool(oc.get("enabled", false)):
+		occlusion.scan(cam, _hero, hero_screen_rect(cam, _hero, float(hc.get("height_m", 1.9)),
+			float(hc.get("width_m", 0.9))), get_tree().get_nodes_in_group(&"enemy"), oc)
 	var cc: Dictionary = _cfg.get("camera_crowd", {})
 	_crowd_target = crowd_weight(_hero.global_position, _positions, float(cc.get("radius", 4.5)),
 		float(cc.get("start", 1.5)), float(cc.get("full", 4.5)))
 
 
+## Réglages de l'occlusion (`hero_readability.occlusion`), vides si absents.
+static func occlusion_config(cfg: Dictionary) -> Dictionary:
+	var o: Variant = cfg.get("occlusion", {})
+	return o if o is Dictionary else {}
+
+
+## Chaque image : rectangle du héros à l'écran, puis fondu des ennemis et trou du décor. Seule la caméra qui dessine
+## la fenêtre principale pose le trou (en écran partagé, chaque vue garderait sinon le trou d'un autre héros).
+func _tick_occlusion(cam: Camera3D, delta: float) -> void:
+	var oc := occlusion_config(_cfg)
+	if not bool(oc.get("enabled", false)) or cam.get_viewport() != get_tree().root:
+		occlusion.release()
+		return
+	var hc: Dictionary = _cfg.get("hero", {})
+	_hero_rect = hero_screen_rect(cam, _hero, float(hc.get("height_m", 1.9)), float(hc.get("width_m", 0.9)))
+	occlusion.tick(cam, _hero, _hero_rect, delta)
+
+
 ## Barres rendues opaques et caméra rendue au joueur (caméra d'un autre point de vue, aides coupées).
 func _release_view() -> void:
+	occlusion.release()
 	for b in _bars:
 		if is_instance_valid(b):
 			b.call("set_occluding", false)
