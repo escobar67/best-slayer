@@ -100,15 +100,16 @@ func _crescent_hit(enemy: Node3D, step: int, origin: Vector3) -> void:
 	var damage := float(_severe_attack["combo_damage"][step])
 	if step == 2:
 		damage += crescents.finisher_bonus()
+	var crit := Combat.roll_crit(player.stat("crit_chance"))   # même tirage, au même moment qu'avant
 	var landed := Combat.hit(enemy, damage, origin,
 		float(_severe_attack["combo_knockback"][step]), player._hero_opts({
 			"tag": "finisher" if step == 2 else "combo", "type": "feu",
-			"is_crit": Combat.roll_crit(player.stat("crit_chance")),
+			"is_crit": crit,
 		}))
 	if landed > 0:
 		on_melee_hit(enemy, step == 2)
 		player.ranged_attack_connected(enemy)
-		impact_feel(enemy, "heavy" if step == 2 else "projectile")
+		impact_feel(enemy, "heavy" if step == 2 else "projectile", crit)
 		Audio.play(player._attack_sfx("impact", "severe_coup"), enemy.global_position)
 		if _severe_new_fx():
 			SevereFx.crescent_hit(player.get_parent(), enemy.global_position + Vector3.UP * 0.8, enemy.global_position - origin,
@@ -212,7 +213,8 @@ func use_skill(direction: Vector3) -> void:
 					Fx.ground_hit(player.get_parent(), player.global_position, 1.55, Color(accent, 0.8))
 				Audio.play(player._attack_sfx("guard", "breche_garde"), player.global_position)
 		"severe":
-			_zone = _ground_ahead(direction * float(skill_data.get("range", 4.7)))
+			# Le Sceau se pose sous le viseur, sans dépasser sa portée (viseur fixe, morceau 2)
+			_zone = _ground_ahead(direction * float(player.call("aim_ground_distance", float(skill_data.get("range", 4.7)))))
 			# Augment « Soufflet ardent » : pulsations en plus
 			_zone_left = int(skill_data.get("pulses", 3)) + roundi(player.stat("braise_pulses_add"))
 			_pulse_in = 0.0
@@ -311,16 +313,24 @@ func tick(delta: float) -> void:
 
 ## Force de frappe d'un coup du kit (revue AAA du 2026-11-25) : arrêt sur image local (corps du héros, caméra et cible)
 ## et secousse, lus dans `feedback.json` (`hitstop_ms`, `shake`) ; présentation seulement (ADR-0005), le budget
-## d'arrêt sur image par seconde absorbe les touches multiples. `kind` : "projectile", "hit", "heavy", "ultimate".
-func impact_feel(target: Node3D, kind: String) -> void:
+## d'arrêt sur image par seconde absorbe les touches multiples. `kind` : "projectile", "hit", "heavy", "ultimate" ;
+## `is_crit` : un critique « projectile » ou « hit » passe au palier « crit » (2026-12-03). Kick de caméra vers la
+## cible (`feedback.json > shake > kick`), sauf pour un simple projectile.
+func impact_feel(target: Node3D, kind: String, is_crit := false) -> void:
+	if is_crit and kind in ["projectile", "hit"]:
+		kind = "crit"
 	var bodies: Array = []
 	var eb := target.get_node_or_null("Body") if target != null else null
 	if eb != null:
 		bodies.append(eb)
 	player._hit_stop(Feedback.ms(kind), bodies)
-	var shake_kind := {"projectile": "", "hit": "hit", "heavy": "finisher", "ultimate": "ultimate"}.get(kind, "") as String
+	var shake_kind := {"projectile": "projectile", "hit": "hit", "crit": "crit", "heavy": "finisher",
+		"ultimate": "ultimate"}.get(kind, "") as String
 	if shake_kind != "":
 		player.add_shake(Feedback.trauma(shake_kind))
+	var kick_kind := {"hit": "light", "crit": "crit", "heavy": "finisher", "ultimate": "finisher"}.get(kind, "") as String
+	if kick_kind != "" and target != null:
+		player.add_kick(kick_kind, target.global_position - player.global_position)
 
 
 func on_melee_hit(target: Node3D, finisher: bool) -> void:
@@ -344,7 +354,7 @@ var _air_target := Vector3.INF
 ## (`air_cast.forward_offset` m dans l'axe de la caméra, 2026-11-14) en `impact_time` s.
 func severe_air_cast_begin(impact_time: float) -> void:
 	var cast: Dictionary = Roster.data(id).get("levitation", {}).get("air_cast", {})
-	var forward := Vector3.FORWARD.rotated(Vector3.UP, (player.get("pivot") as Node3D).rotation.y)
+	var forward: Vector3 = player.call("aim_forward")   # vers le viseur (morceau 2 du viseur fixe)
 	var ground := _ground_ahead(forward * float(cast.get("forward_offset", 0.0)))
 	_air_target = ground
 	var radius := float(cast.get("radius", 3.4))

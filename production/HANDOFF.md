@@ -25,6 +25,75 @@
   (`tools/qa/capture_enchant.gd`). Décisions de Claude à valider : 8 effets de stats (pas encore feu/foudre/vol de vie
   sur coup), puissance par rareté, prix. Reste : invité réseau (section cachée), relance des propositions (R6),
   garde-fou F4, son et éclat à l'enchantement, icône de la sève dans la bourse (losange provisoire), fusion (R2).
+- 2026-12-03 (Claude, fil « Illustrer les cartes d'amélioration », branche `claude/project-thread-wmtvl1`) : **cartes
+  d'amélioration illustrées** (audit visuel du 2026-12-03, axe 8, première moitié : le menu n'est pas traité ici). Chaque
+  carte solo a une zone d'illustration en haut : fond commun « Cour des Astres Morts », halo additif de la couleur de
+  rareté (plus fort au survol / à la sélection), emblème en métal peint avec ligne d'énergie, fondu vers l'encre sous la
+  ligne de rareté. 14 emblèmes (6 familles, 4 héros, mobilité, aimant, Unique, repli) produits sans IA par
+  `tools/art/gen_card_art.py` → `assets/ui/cards/` ; choix de l'emblème et mise en page dans `assets/ui/cards/card_art.json`
+  (Unique → objet → héros → famille → repli). Code : `src/ui/levelup_card_art.gd`, `levelup_card.gd` (carte 380 → 450 px
+  de base). La bande coop reste sans image (compacte). Tests `tests/unit/ui/levelup_card_art_test.gd` ; captures
+  `production/qa/evidence/levelup-{offer,rarities}-2026-12-03.png`. À juger au PC : taille des emblèmes, cartes d'un même
+  héros qui partagent l'emblème, hauteur de l'écran à 1280×720.
+- 2026-12-03 (Claude, fil « Appliquer l'audit visuel du jeu », branche `claude/project-thread-doj4of`, PR #199 fusionnée) :
+  **audit visuel, lot 1 : télégraphes au sol et étalonnage commun des arènes** (`/mnt/project-files/audits/audit-visuel-2026-12-03.md`,
+  axes 2 et 1). 1) Télégraphes : la bande rouge pure du grappin du Contremaître (et toutes les marques des boss) devient
+  un décal translucide : voile léger plus dense près du bord, bord lumineux fin, **jauge de timing** qui se remplit de
+  l'origine vers le bord (front lumineux, pulsation à la fin), zone pleine quand l'attaque est active. Shader
+  `assets/shaders/fx_telegraph_decal.gdshader`, matière `src/vfx/telegraph_decal.gd`, réglages `feedback.json >
+  telegraph > decal`. Branché sur `BossZones.mark_*` (+ `set_progress`) et les 4 boss, les flaques `hazard.gd`, la zone
+  du tutoriel et l'entraînement du hub (`TelegraphDecal.spawn_disc`). Réseau : l'invité reconstruit la même matière
+  (`world_props.gd`, clé « g ») et la jauge voyage dans l'octet d'opacité. 2) Arènes : `src/levels/arena/arena_grade.gd`
+  + `assets/data/arena_grade.json` (profils night / day) : courbe ombres froides / hautes lumières or sur la Cour et le
+  Radôme, brume et ciel teintés le jour. **Choix artistique en attente de Juan David** (option recommandée « jour
+  céleste » appliquée). data_version 112 (109 à 111 pris par d'autres fusions). Tests : `telegraph_decal_test.gd`,
+  `arena_grade_test.gd`, `world_props_test.gd` (+2), `net_replication_test.gd` adapté. Captures avant/après :
+  `production/qa/evidence/telegraphes-2026-12-03/` (outil `tools/qa/capture_telegraphes_sol.gd`). Reste : test à la
+  main (lisibilité en mouvement, mêlée), La Fonderie (PR #193) à brancher sur `ArenaGrade` quand elle sera fusionnée ;
+  hors lot : impact (axe 4) et HUD (axe 6) dans d'autres fils, occlusion caméra, placeholders 3D, cartes illustrées.
+- 2026-12-03 nuit (Claude, tâche planifiée « Grand chantier de nuit », PR #186, branche `claude/project-thread-i675rk`) :
+  **viseur fixe, morceau 2** (suite de #181 ; décision de Juan David du 2026-12-02 : « tout part vers le viseur »).
+  1) Compétences, charges (lâcher et orientation), ultimes (et leurs montées en charge), plongée, piqué de Demain-9,
+  attaque en dash sans dash, frappe aérienne de Sévère et parade de face de Brèche suivent la visée de la trame
+  (`player.gd > aim_forward`, lacet du viseur) au lieu du pivot de la caméra (les deux diffèrent en vue à l'épaule).
+  2) Le Sceau de Sévère se pose sous le viseur, entre `aim.ground_min_m` (1,5 m) et sa portée (`player.gd >
+  aim_ground_distance`, `AimRules.ground_distance`, hauteur mesurée au-dessus du vrai sol : juste aussi en lévitation).
+  3) La lame du Fantassin (et l'éventail de `unique_recall_blades`) monte quand on vise vers le haut ; viseur baissé :
+  à plat (à 1,1 m elle touche déjà les ennemis au sol). 4) **Aide à la visée à la manette** (`aim_assist_rules.gd`,
+  `player.gd > gamepad_aim_assist / nudge_camera`, `local_input.gd > gamepad_look`, `hero_controller.json > aim >
+  assist`) : seulement quand le stick droit bouge, jamais à la souris ; ennemi visible à moins de 6° du centre et
+  30 m : caméra × 0,55 au centre (1 au bord du cône) et glissement vers lui à 14°/s au plus selon l'appui ; option
+  « Aide à la visée (manette) » (Options > Jeu, `aim_assist`, `fr.po`). Présentation locale : la visée de la trame vient
+  toujours de la caméra (rien de neuf côté réseau). Trame sans visée (bot, rejeu, test d'or) : inchangé. `data_version`
+  111 (105 sur la branche, puis après la 110 de main). Tests : `aim_rules_test.gd` (+4), `aim_assist_rules_test.gd` (6), `tests/integration/heroes/aim_skills_test.gd`
+  (vus échouer avant le changement ; dont trame avec / sans visée, Sévère en lévitation, pas d'aide à travers un mur).
+  Relecture de code indépendante : 0 bloquant ; Sceau trop court en l'air, lames du rappel à plat, doc et tests faibles
+  corrigés. Décisions prises seul : Sceau sous le viseur (et non toujours à pleine portée), lame à plat quand on vise
+  bas, réglages de l'aide (6°, × 0,55, 14°/s), aide active par défaut. **Non vérifié : à la manette sur le PC** (force
+  du collage et du ralentissement, ressenti), captures (aucun changement d'image fixe : à juger en mouvement).
+- 2026-12-03 (Claude, fil « Ajouter de l'impact aux coups », PR #198, branche `claude/project-thread-uqolav`) : **impact des
+  coups du héros** (audit visuel du 2026-12-03, axe 4 : « seul le chiffre réagit »). Tout existait mais trop faible ou
+  coupé ; repris en feedback local (ADR-0005), sans toucher aux dégâts ni au serveur. 1) **Flash** : pic blanc de 2 images
+  sur tout le corps puis déclin expo vers la couleur d'attaque (décision du 2026-11-23 gardée pour la traîne) ; critique
+  plus fort et ×1,3 plus long ; repli photosensible = liseré faible plafonné (6/s), jamais de pic blanc
+  (`src/vfx/hit_flash_curve.gd`, `rim_flash.gd > hit`, `flash_gate.gd > resolve`, `enemy_base.gd > _flash(crit)`,
+  `replica_world.gd`). 2) **Écrasement** du corps visuel qui garde le volume (`hit_squash.gd`, `hit_common.squash`, pas
+  sur les boss). 3) **Hit-stop par paliers** hit 50 / heavy 80 / crit 90 / finisher 100 ms, budget 160 ms/s ; Sévère :
+  projectile critique = « crit » (`player._deal_attack_hits`, `roster_kit.impact_feel(…, is_crit)`). 4) **Secousse** :
+  la caméra lit enfin `feedback.json` (ShakeModel, bruit lisse, roulis aussi pendant le gel) au lieu de 0,35 / 2,5 en
+  dur ; combo 0,25, crit 0,4, projectile 0,15 (Sévère secoue enfin) ; **kick directionnel** (`camera_kick_model.gd`,
+  `shake.kick`), coupé avec l'option secousse 0. 5) **Étincelles** : plus de doublon CPU+GPU (la gerbe CPU ne sert
+  qu'en secours), gerbes GPU par palier light 10 / heavy 18 / crit 24 / finisher 28, cône 30–45°, vie 0,28 s ;
+  photosensible : éclat ×0,5, pas de lumière. 6) **Chiffre critique** : pop d'échelle 1,8 → 1, vie 0,85 s, contour
+  14 px (lu du JSON). data_version 110 (après la 109 de La Fonderie jouable). Tests : `hit_flash_curve_test`,
+  `hit_feel_tiers_test`, `hit_spark_tiers_test`, `enemy_rim_flash_test` (+), suite complète 2 445 / 2 445.
+  Captures avant/après depuis la caméra de jeu : `production/qa/evidence/impact-coups-2026-12-03/` (planches
+  `planche-*-avant-apres.jpg`, outil `tools/qa/capture_impact_coups.gd -- <avant|apres> <héros> <crit 0|1>`).
+  Reste à juger sur le PC (carte graphique, en mouvement, plusieurs ennemis) : intensité du pic blanc
+  (`flash.core` 0,22, `rim.hit_emission` 0,5 : en rendu logiciel la silhouette devient blanche pleine 2 images),
+  ressenti du hit-stop et du kick, couleur du chiffre critique #FFD933 proche de l'or des récompenses #FFC93C
+  (arbitrage), taux de critique de base à 0 (les critiques n'existent qu'avec des objets). Non fait : hit-stop prédit
+  côté invité en coop, critiques de Brèche non transmis à `impact_feel`, autres secousses en dur (ultimes, objets).
 - 2026-12-03 (Claude, fil « Ajouter un ennemi ou une arène », PR #193, branche `claude/project-thread-iarfik`) :
   **La Fonderie jouable**, 3e arène (4e choix au lancement, après la Cour de nuit, la Cour de jour et le Radôme) (bible d'art § La Fonderie, moodboard
   `arene-industrielle.png` ; GDD Arène procédurale règles 3, 4b, 4e, 7 et Dependencies « portes ≥ 5 »). Scène de partie
@@ -2097,6 +2166,11 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-12-03 (Claude, viseur fixe morceau 2, PR #186)** : Juan David essaie à la manette (Fantassin puis Sévère) :
+  l'aide colle-t-elle trop ou pas assez ? (`hero_controller.json > aim > assist` : `slow_factor`, `pull_deg_s`,
+  `cone_deg`). À la souris : le Sceau de Sévère tombe-t-il bien sous le viseur ? Reste du morceau 2 : arc d'épée incliné
+  à l'image quand on vise en hauteur (effets `FantassinFx.slash`, `SwordArc`), bots qui visent en hauteur (quand les
+  ennemis volants arriveront), `target_height` propre à chaque ennemi (Tank plus haut).
 - **2026-12-02 (Claude, FPS en partie chargée, PR #179)** : Juan David double-clique
   `tools/perf/mesure_partie_chargee.bat` sur son PC (≈ 18 min, ne rien toucher) et commite le rapport
   `production/qa/perf/partie_chargee_fantassin_*.md`. Selon ce rapport : si le 95e centile tient 16,6 ms, l'objectif 60

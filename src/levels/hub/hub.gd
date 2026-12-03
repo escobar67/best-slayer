@@ -3,6 +3,7 @@ extends Node3D
 ## Stations : Porte de l'Arène (mode, graine, lancer), Vestiaire (choix du héros), Tableau des records, mannequin.
 ## Géométrie construite en code (blocs provisoires — habillage = direction artistique).
 
+const TelegraphDecal := preload("res://src/vfx/telegraph_decal.gd")
 const PlayerScene := preload("res://src/gameplay/player/player.tscn")
 const Station := preload("res://src/levels/hub/hub_station.gd")
 const Dummy := preload("res://src/levels/hub/training_dummy.gd")
@@ -225,7 +226,7 @@ func _physics_process(delta: float) -> void:
 		_practice_next -= delta
 		if _practice_next <= 0.0:
 			_practice_windup = 0.85
-			Fx.ring(self, _dummy.global_position, 4.0, Color(0.8, 0.28, 0.14, 0.7), _practice_windup)
+			TelegraphDecal.spawn_disc(self, _dummy.global_position, 4.0, Color(0.8, 0.28, 0.14), _practice_windup)
 			_show_combo_cue("practice_windup")
 
 

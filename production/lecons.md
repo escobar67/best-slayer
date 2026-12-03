@@ -166,3 +166,6 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Retirer puis reposer une source de stats rend des PV dès qu'elle touche les PV max (F5) : ne poser qu'une fois.
 - Une nouvelle clé dans un instantané casse le test d'or : ne l'écrire que si elle sert.
 
+## Viseur fixe, morceau 2 (nuit du 2026-12-03)
+- Hauteur constante fausse dès que le héros quitte le sol (lévitation, rebord) : mesurer au-dessus du vrai sol. Tester
+  par la trame (`submit_frame`), avec ET sans visée, pas en écrivant `aim_yaw` à la main (vu par la relecture).

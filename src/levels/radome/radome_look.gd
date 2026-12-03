@@ -5,6 +5,7 @@ extends Node
 
 const SKY_SHADER := preload("res://assets/shaders/radome/radome_sky.gdshader")
 const GameData := preload("res://src/core/game_data.gd")
+const ArenaGrade := preload("res://src/levels/arena/arena_grade.gd")
 
 ## Profil « AAA » lu au démarrage (vide sans le décor détaillé), environnement et soleil qu'il règle.
 var _look: Dictionary = {}
@@ -48,6 +49,9 @@ func _ready() -> void:
 	_we = we
 	_sun = sun
 	apply_quality(video)
+	# Étalonnage commun des arènes (audit visuel du 2026-12-03, axe 1) : le jour garde la palette cyan / or du jeu
+	if we != null:
+		ArenaGrade.apply(we.environment, "day")
 	# Réglages vidéo changés en pleine partie (signalement du 2026-11-27) : appliqués tout de suite, plus seulement à la
 	# partie suivante
 	if settings != null and settings.has_signal("video_changed") and not look.is_empty():
@@ -68,6 +72,7 @@ func apply_quality(video: Dictionary) -> void:
 	var quality := clampi(int(video.get("fx_quality", 2)), 0, 2)
 	if _we != null and _we.environment != null:
 		apply_aaa(_we.environment, _look, quality, video)
+		ArenaGrade.apply(_we.environment, "day")
 	if _sun != null:
 		# Pénombre douce : bruitée sans lissage temporel, donc coupée sans TAA (le grain du 2026-11-27)
 		_sun.light_angular_distance = float(_look.get("sun_soft_deg", 0.0)) if quality >= 2 and bool(video.get("taa", true)) else 0.0

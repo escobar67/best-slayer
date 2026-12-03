@@ -445,7 +445,7 @@ func _step_drill(delta: float) -> void:
 	match drill.step(delta, active):
 		"announce":
 			_drill_center = Vector3(player.global_position.x, 0.05, player.global_position.z)
-			Fx.ring(self, _drill_center, radius, _melee_color(), drill.windup)
+			TelegraphDecal.spawn_disc(self, _drill_center, radius, _melee_color(), drill.windup)
 			Audio.play("telegraph_faucheur", _drill_center)
 		"strike":
 			Fx.ground_hit(self, _drill_center, radius, _melee_color(), 0.35)

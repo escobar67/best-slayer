@@ -101,7 +101,7 @@ func _windup_visual(t: float, delta: float, to_player: Vector3) -> void:
 		if _attack == "gulp":   # l'anneau se resserre sur elle
 			mark.scale = Vector3.ONE * lerpf(1.0, 0.25, t)
 		elif mark != _marks[0] or _attack != "jet":
-			BossZones.set_alpha(mark, lerpf(0.30, 0.62, t))
+			BossZones.set_progress(mark, t)
 
 
 func _on_release(attack_id: String) -> bool:
@@ -117,6 +117,7 @@ func _on_release(attack_id: String) -> bool:
 			BossZones.free_marks(_marks)
 			_beam = BossZones.mark_corridor(get_parent(), global_position, _jet_dir, float(_attack_cfg.get("length", 16.0)),
 					float(_attack_cfg.get("width", 1.6)), Color(GREEN, 0.75))
+			BossZones.set_progress(_beam, 1.0)   # jet actif : zone pleine
 			return true
 		"brood":
 			BossZones.free_marks(_marks)
