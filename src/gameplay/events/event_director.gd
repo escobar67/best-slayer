@@ -5,6 +5,8 @@ extends Node
 ##   - `merchant` : le Marchand Louche vend quelques objets à prix cassé contre de l'or, parfois maudits ;
 ##   - `convoy` : le Convoi Écrasé — le piller (Interagir) paie tout de suite mais déclenche une embuscade ; rester près
 ##     de lui le fait avancer, et au bout de sa route il paie plus et ouvre une offre d'objets (solo seulement) ;
+##   - `breach` : la Faille Instable — l'ouvrir (Interagir) fait jaillir des coffres à rafler au contact en 25 s,
+##     et sortir des ennemis (moitié du budget d'une vague). Solo seulement.
 ##   - `anomaly` : une règle temporaire est posée sur tous les héros (source `event:<id>`) pendant `anomaly_seconds`.
 ## Jamais pendant un boss : pas de fenêtre si le boss arrive après la pause, et tout est retiré à l'arrivée d'un boss.
 ## Aucune référence à l'interface : `event_announced` (bandeau) et `pact_made` (offre épique) sont des signaux.
@@ -19,6 +21,8 @@ const EventRules := preload("res://src/gameplay/events/event_rules.gd")
 const EventPoi := preload("res://src/gameplay/events/event_poi.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const LootOffer := preload("res://src/gameplay/items/loot_offer.gd")
+const RiftDirector := preload("res://src/gameplay/events/rift_director.gd")
+const BreachChest := preload("res://src/gameplay/events/breach_chest.gd")
 
 ## Un événement apparaît (bandeau du HUD) : libellé et sous-titre viennent des données.
 signal event_announced(event_id: String, label: String, sub: String)
@@ -36,6 +40,8 @@ signal convoy_looted(slot: int, gold: int)
 signal convoy_escorted(slot: int, gold: int)
 ## Embuscade du pillage : le directeur de vagues fait surgir `entries[i]` ({type, elite, affix}) en `positions[i]`.
 signal ambush_requested(entries: Array, positions: Array)
+## Faille Instable : le joueur `slot` a ouvert un coffre et reçu `gains` (monnaies, source « chest »).
+signal breach_chest_opened(slot: int, gains: Dictionary)
 
 var cfg := {}
 var mode := "complete"
@@ -65,6 +71,9 @@ var convoy_to := Vector3.ZERO
 var convoy_progress := 0.0
 ## Dernière vague terminée (fenêtre d'événement) : sert aux formules du convoi.
 var event_wave := 0
+## Faille Instable : ouverte (coffres posés, compte à rebours de `loot_seconds`) et coffres encore au sol.
+var breach_open := false
+var breach_chests: Array[Area3D] = []
 
 
 ## Branche le directeur sur la partie. `is_free(pos)` : sol libre (requête physique du directeur de vagues).
@@ -111,6 +120,13 @@ func start_event(id: String) -> bool:
 			time_left = float(e.get("seconds", cfg.get("poi_seconds", 60.0)))
 			_spawn_poi("EventConvoy", str(e.get("label", "Convoi Écrasé")), "convoy_prompt", "request_loot", false)
 			_setup_convoy_route(e)
+		"breach":
+			breach_open = false
+			time_left = float(cfg.get("poi_seconds", 60.0))
+			_spawn_poi("EventBreach", str(e.get("label", "Faille Instable")), "breach_prompt", "open_breach", false,
+				_rift_color())
+			if is_instance_valid(_altar):
+				_altar.add_child(RiftDirector.portal_visual(_rift_color()))
 		"anomaly":
 			time_left = float(cfg.get("anomaly_seconds", 60.0))
 			_apply_anomaly(e)
@@ -133,6 +149,7 @@ func clear(why: String = "removed") -> void:
 	stocks = {}
 	_remove_anomaly()
 	convoy_progress = 0.0
+	_remove_chests()
 	active_id = ""
 	active_kind = ""
 	time_left = 0.0
@@ -148,8 +165,10 @@ func _physics_process(delta: float) -> void:
 	if active_kind == "convoy" and _advance_convoy(delta):
 		return
 	time_left -= delta
+	if active_kind == "breach" and breach_open:
+		_tick_breach()
 	if time_left <= 0.0:
-		clear("expired")
+		clear("closed" if breach_open else "expired")
 
 
 # --- Autel du Pacte (F2) ------------------------------------------------------------------------------
@@ -253,7 +272,8 @@ func _apply_pact(hero: Node3D, index: int) -> void:
 	block.add_modifier(&"max_health", "mult", 1.0 - cost, EventRules.source("autel_pacte", index))
 
 
-func _spawn_poi(node_name: String, title: String, prompt_method: String, interact_method: String, pedestal := true) -> void:
+func _spawn_poi(node_name: String, title: String, prompt_method: String, interact_method: String, pedestal := true,
+		accent := Color("#ffc93c")) -> void:
 	var parent := get_parent()
 	if parent == null:
 		return
@@ -264,6 +284,7 @@ func _spawn_poi(node_name: String, title: String, prompt_method: String, interac
 	_altar.prompt_method = prompt_method
 	_altar.interact_method = interact_method
 	_altar.pedestal = pedestal
+	_altar.accent = accent
 	_altar.position = _altar_position()
 	parent.add_child(_altar)
 
@@ -600,6 +621,135 @@ static func _box(size: Vector3, mat: Material) -> MeshInstance3D:
 	m.mesh = b
 	m.material_override = mat
 	return m
+
+
+# --- Faille Instable (R2, F3) ---------------------------------------------------------------------------
+
+## Violet de la Faille (art bible), lu dans `arena_waves.json > rift > color`.
+static func _rift_color() -> Color:
+	return Color(str((GameData.get_domain("arena_waves").get("rift", {}) as Dictionary).get("color", "#a45cff")))
+
+
+func _breach_cfg() -> Dictionary:
+	return (cfg.get("events", {}) as Dictionary).get(active_id, {})
+
+
+## Raison du refus d'ouvrir la Faille Instable ("" = accepté).
+func breach_refusal(hero: Node3D) -> String:
+	if active_kind != "breach" or not is_instance_valid(_altar):
+		return "no_breach"
+	if breach_open:
+		return "already_open"
+	if server == null or bool(server.call("is_over")):
+		return "match_over"
+	if not is_instance_valid(hero) or bool(hero.get("_dead")):
+		return "dead"
+	if buyer_slot(hero) < 1:
+		return "not_in_match"
+	return ""
+
+
+## Invite du portail : avant l'ouverture, ce qu'on y gagne et ce qu'on risque ; après, coffres et temps restants.
+func breach_prompt(hero: Node3D) -> String:
+	var e := _breach_cfg()
+	if breach_open:
+		return tr("%d coffre(s)  ·  %d s") % [breach_chests.size(), ceili(maxf(time_left, 0.0))]
+	if breach_refusal(hero) != "":
+		return ""
+	return tr("[%s]  Ouvrir : %d coffres en %d s… et ce qui en sort") % [Settings.binding_label("interact", "kb"),
+		EventRules.breach_chest_count(event_wave, e), roundi(float(e.get("loot_seconds", 25.0)))]
+
+
+## Ouverture (serveur seul) : les coffres jaillissent autour du portail pour `loot_seconds`, et des ennemis sortent
+## de la Faille (danger F3, `ambush_requested`). Renvoie {ok, reason}.
+func open_breach(hero: Node3D) -> Dictionary:
+	if not Rng.is_authority():
+		return {"ok": false, "reason": "not_authority"}
+	var refusal := breach_refusal(hero)
+	if refusal != "":
+		return {"ok": false, "reason": refusal}
+	var e := _breach_cfg()
+	breach_open = true
+	time_left = float(e.get("loot_seconds", 25.0))
+	var rng: RefCounted = Rng.stream("events")
+	var center := _altar.global_position
+	var n := EventRules.breach_chest_count(event_wave, e)
+	for i in n:
+		_spawn_chest(_ring_position(center, i, n, float(e.get("chest_ring_min", 3.0)),
+			float(e.get("chest_ring_max", 7.0)), rng))
+	var danger := EventRules.breach_danger(event_wave, e, GameData.get_domain("arena_waves"),
+		GameData.get_domain("enemies"), rng)
+	var positions: Array = []
+	for i in danger.size():
+		positions.append(_ring_position(center, i, danger.size(), float(e.get("danger_ring_min", 2.0)),
+			float(e.get("danger_ring_max", 4.0)), rng))
+	_altar.call("refresh_prompt")
+	if not danger.is_empty():
+		ambush_requested.emit(danger, positions)
+	return {"ok": true, "reason": ""}
+
+
+## Coffre ouvert par `hero` (contact, serveur) : gains de la source « chest » tirés pour son emplacement, puis le
+## coffre disparaît. Faille vidée : l'événement se termine. Renvoie les gains ({} si refusé).
+func open_chest(chest: Area3D, hero: Node3D) -> Dictionary:
+	if not Rng.is_authority() or not breach_open or not breach_chests.has(chest):
+		return {}
+	if not is_instance_valid(hero) or bool(hero.get("_dead")) or buyer_slot(hero) < 1:
+		return {}
+	var slot := buyer_slot(hero)
+	var gains: Dictionary = server.call("roll_drops", "chest", event_wave, "", slot) if server != null else {}
+	if not gains.is_empty():
+		server.call("grant", slot, gains)
+	breach_chests.erase(chest)
+	if is_instance_valid(chest):
+		chest.queue_free()
+	breach_chest_opened.emit(slot, gains)
+	if breach_chests.is_empty():
+		clear("emptied")
+	elif is_instance_valid(_altar):
+		_altar.call("refresh_prompt")
+	return gains
+
+
+## Compte à rebours affiché sur le portail, une fois par seconde entière.
+func _tick_breach() -> void:
+	if is_instance_valid(_altar) and ceili(time_left) != ceili(time_left + get_physics_process_delta_time()):
+		_altar.call("refresh_prompt")
+
+
+func _spawn_chest(pos: Vector3) -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var chest := BreachChest.new()
+	chest.director = self
+	chest.position = pos
+	parent.add_child(chest)
+	breach_chests.append(chest)
+
+
+func _remove_chests() -> void:
+	for chest in breach_chests:
+		if is_instance_valid(chest):
+			chest.queue_free()
+	breach_chests.clear()
+	breach_open = false
+
+
+## Place `index` sur `count` dans un anneau autour de `center`, réparti en secteurs, sol libre si possible.
+func _ring_position(center: Vector3, index: int, count: int, rmin: float, rmax: float, rng: RefCounted) -> Vector3:
+	var sector := TAU / float(maxi(count, 1))
+	var fallback := center
+	for attempt in int(cfg.get("poi_attempts", 20)):
+		var angle: float = sector * index + float(rng.call("range_f", 0.0, sector))
+		var radius: float = rng.call("range_f", rmin, rmax)
+		var pos := center + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+		pos.y = 0.0
+		if attempt == 0:
+			fallback = pos
+		if not _is_free.is_valid() or bool(_is_free.call(pos)):
+			return pos
+	return fallback
 
 
 # --- Anomalie (F4) ------------------------------------------------------------------------------------
