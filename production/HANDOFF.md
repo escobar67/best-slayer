@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, fil « Ajouter une mécanique de progression », PR #192, branche `claude/project-thread-4yhjcu`) :
+  **enchantement d'objets chez le Forgeron** (GDD Artisanat d'objets R3, F3 ; la Sève de Néon tombait sans servir).
+  Écran du Forgeron en deux onglets (« Arme » : voies et mutations, inchangé ; « Objets · N sève » : enchantements ;
+  les deux ensemble débordaient en 1080p). Sélecteur « ◀ objet ▶ » puis 3 propositions tirées dans le nouveau flux
+  `craft:<slot>` au premier affichage de l'objet et gardées (rouvrir ne relance pas) ; un enchantement par objet,
+  1 sève + 30 or, stats × rareté (`forge.json > enchant`, data_version 108). Stats sous `enchant:<objet>`, posées une
+  seule fois (sinon un enchantement de PV max soignait à chaque achat : trouvé par la relecture). Sauvegardé avec la
+  forge (suspension). Code : `src/gameplay/items/enchantments.gd` (règles pures), `run_forge.gd`, `match_server.gd`
+  (`enchant_items`, `enchant_choices`, `buy_enchant`…), `forge_shop.gd`, `forge_shop_model.gd`, `fr.po`, `rng.gd`.
+  Tests `tests/unit/items/enchantments_test.gd`, `tests/unit/ui/forge_enchant_model_test.gd`,
+  `tests/integration/forge_enchant_test.gd` ; captures `production/qa/evidence/enchantement-2026-12-03/`
+  (`tools/qa/capture_enchant.gd`). Décisions de Claude à valider : 8 effets de stats (pas encore feu/foudre/vol de vie
+  sur coup), puissance par rareté, prix. Reste : invité réseau (section cachée), relance des propositions (R6),
+  garde-fou F4, son et éclat à l'enchantement, icône de la sève dans la bourse (losange provisoire), fusion (R2).
 - 2026-12-03 (Claude, fil « Corriger l'occlusion caméra en mêlée », branche `claude/project-thread-x1hq5e`) : **occlusion
   caméra** (audit visuel du 2026-12-03, axe 5 : « dans la mêlée, le premier plan bouche la vue »). Présentation seulement
   (ADR-0005), bras de caméra et collisions inchangés. 1) Un ennemi plus proche de la caméra que le héros qui le recouvre

@@ -157,5 +157,87 @@
 				}
 			]
 		}
+	},
+	"enchant": {
+		"_doc": "Enchantement d'objets (GDD Artisanat d'objets n° 19, règle 3 et F3). Un objet détenu reçoit UN effet secondaire choisi parmi `choices` propositions tirées (flux craft:<slot>, pondérées par `weight` (entier), gardées pour cet objet : rouvrir l'écran ne relance pas). Puissance = stats × rarity_power[rareté de l'objet] (commun ×1 ≈ la moitié d'un objet commun de la même stat). Coût : `cost` (Sève de Néon + or). Stats en clés d'objet (item_stat_map de stats.json), posées sous la source enchant:<objet>.",
+		"cost": {
+			"sap": 1,
+			"gold": 30
+		},
+		"choices": 3,
+		"rarity_power": {
+			"commun": 1.0,
+			"rare": 2.0,
+			"super_rare": 3.0,
+			"epique": 4.0,
+			"legendaire": 5.0,
+			"unique": 4.0
+		},
+		"list": {
+			"fil_astre": {
+				"label": "Fil d'astre",
+				"desc": "L'objet aiguise tous tes coups.",
+				"stats": {
+					"damage_mult": 0.05
+				},
+				"weight": 5
+			},
+			"foudre": {
+				"label": "Foudre",
+				"desc": "L'objet accélère tes attaques.",
+				"stats": {
+					"attack_speed_mult": 0.07
+				},
+				"weight": 5
+			},
+			"vif_argent": {
+				"label": "Vif-argent",
+				"desc": "L'objet allège tes pas.",
+				"stats": {
+					"move_speed_mult": 0.05
+				},
+				"weight": 5
+			},
+			"oeil_faille": {
+				"label": "Œil de Faille",
+				"desc": "L'objet trouve les points faibles.",
+				"stats": {
+					"crit_chance": 0.04
+				},
+				"weight": 5
+			},
+			"braise": {
+				"label": "Braise",
+				"desc": "Tes coups critiques brûlent plus fort.",
+				"stats": {
+					"crit_damage": 0.1
+				},
+				"weight": 4
+			},
+			"acier_rouille": {
+				"label": "Acier rouillé",
+				"desc": "L'objet se couvre d'une croûte protectrice.",
+				"stats": {
+					"armor": 7
+				},
+				"weight": 5
+			},
+			"seve_vive": {
+				"label": "Sève vive",
+				"desc": "L'objet nourrit ta vitalité.",
+				"stats": {
+					"max_health_add": 10
+				},
+				"weight": 5
+			},
+			"echo": {
+				"label": "Écho",
+				"desc": "Tes compétences reviennent plus vite.",
+				"stats": {
+					"skill_cooldown_mult": -0.07
+				},
+				"weight": 4
+			}
+		}
 	}
 }
