@@ -153,6 +153,27 @@ Valeurs de départ : budget ×1,4, PV ×1,25, dégâts ×1,15, Élites +0,2 ; r�
 | CA-F3 | Faille ouverte ⇒ vague suivante : budget ×1,4 et PV ×1,25 ; vague d'après normale. |
 | CA-F4 | Vague de Faille finie ⇒ +40 or, +1 poussière et une offre épique par héros. |
 
+## Faille Instable (2026-12-03, Claude — à valider par Juan David)
+
+> GDD R2 (« portail vers une zone de butin chronométrée ») et F3. Valeurs : `assets/data/events.json` >
+> `faille_instable`. Code : `event_director.gd` (section Faille Instable), `event_rules.gd` (`breach_*`), coffre
+> `src/gameplay/events/breach_chest.gd`.
+
+### Règles
+- **R-I1 Apparition** : tirée comme les autres événements (poids 7, dès la vague 6, solo seulement). Un portail violet
+  (voile de la Faille, couleur `rift.color`) se dresse dans l'arène ; ignoré, il se referme après `poi_seconds`.
+- **R-I2 Ouverture** : [Interagir] au contact l'ouvre. `3 + ⌊vague ÷ 5⌋` coffres (max 8) jaillissent entre 3 et 7 m du
+  portail et un compte à rebours de 25 s commence (affiché sur le portail).
+- **R-I3 Coffres** : un coffre s'ouvre au simple contact d'un héros (on rafle en courant) ; il paie la source de gains
+  « chest » de `currencies.json` (40 or, chances de ferrite, cendre, sève). Tous ramassés : la Faille se referme.
+- **R-I4 Danger** : à l'ouverture, des ennemis sortent de la Faille, achetés avec la moitié du budget de la vague
+  (`danger_budget_mult`, même achat pondéré et mêmes Élites qu'une vague), annoncés par les repères habituels.
+- **R-I5 Fin** : 25 s écoulées, les coffres restants disparaissent. Un boss ou la fin de partie retire tout.
+
+### Décision prise seul (à valider)
+- La « zone de butin » est un anneau autour du portail dans l'arène, pas une salle à part (structure validée :
+  arène unique). Distincte de **La Faille** (vague renforcée) : celle-ci est un pillage éclair.
+
 ## Open Questions
 1. Les événements remplacent-ils la pause entre vagues ou s'y ajoutent-ils ?
 2. Faut-il un événement « soin » pour les parties difficiles, ou le comeback (17) s'en charge-t-il ?
