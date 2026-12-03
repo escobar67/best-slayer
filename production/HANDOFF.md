@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, fil « Trouver une banque d'animations pour les héros », branche `claude/project-thread-ym473q`,
+  **non commité** en attente de l'accord de Juan David) : **prototype banque d'animations pro sur Sévère** (choix de Juan
+  David). Plan et inventaire : https://claude.ai/artifact/4wV8FNqCte9cTYYnUGu5DZ. Outil `tools/art/recibler_ual_severe.gd`
+  (Quaternius UAL Standard, CC0, copie glTF J-Ponzo hors dépôt) -> `assets/animations/severe_banque.res` (11 clips) ;
+  branchement par données `heroes/severe.json > animation_bank` (enabled faux = clips d'origine) via
+  `roster_animator.gd > apply_bank` (+ clés « hit » et « death ») ; données v108. Repos, combo 3 coups, charge, impact
+  et mort remplacés ; lévitation, élévation, dash, plongeon, sceau et couronne gardent leurs clips. Tests :
+  `tests/integration/heroes/severe_animation_bank_test.gd`, suite complète 2411 verts. Captures :
+  `production/qa/evidence/severe-banque-avant-apres-2026-12-03.png` (planche), `severe-banque-jeu-avant-apres-2026-12-03.png`.
+  Reste : avis de Juan David en jeu ; menu et fiche du héros lisent encore PROFILES (repos d'origine) ; prochaine étape
+  logique = UAL 2 + Mixamo pour sceau/couronne, puis re-rig humanoïde de Brèche et Demain-9.
 - 2026-12-03 (Claude, fil « Ajouter un contenu du GDD au jeu », branche `claude/project-thread-oh4q77`) : **boss
   adaptatifs, morceau 1** (GDD n° 13, jamais codé jusque-là ; Juan David veut avancer la construction du jeu). Le jeu compte
   la direction des esquives de chaque joueur (vue de sa caméra) pendant toute la partie, avec décroissance toutes les

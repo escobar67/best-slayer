@@ -94,6 +94,7 @@ func setup(owner: CharacterBody3D, visual: Node3D, owner_kit: RefCounted) -> voi
 	if _playback == null:
 		_playback = prepare_visual(visual)
 	_hover = player.get("hero").get("levitation", {})
+	_profile = apply_bank(_profile, player.get("hero").get("animation_bank", {}), _playback)
 	if kit.id == "demain_9":
 		_install_demain_cast()
 	if _profile.has("land"):
@@ -110,12 +111,42 @@ func setup(owner: CharacterBody3D, visual: Node3D, owner_kit: RefCounted) -> voi
 	player.connect("dashed", func(_direction: Vector3) -> void: _action(_profile.dash, 0.23, 1))
 	player.connect("jumped", func() -> void: _action(_profile.jump, float(_profile.get("jump_time", 0.35)), 1))
 	player.connect("health_changed", _on_health)
-	player.connect("died", func() -> void: _action("Death01", 0.85, 4))
+	player.connect("died", func() -> void: _action(str(_profile.get("death", "Death01")), 0.85, 4))
 	player.connect("respawned", func() -> void:
 		_lock_left = 0.0
 		_priority = 0
 		_attack = 0.0
 		_playback.stop())
+
+
+## Banque d'animations pro (prototype du 2026-12-03, `heroes/<id>.json > animation_bank`) : installe la bibliothèque
+## reciblée (ex. `severe_banque.res`, Quaternius UAL, CC0) sur `playback` et renvoie une copie de `profile` dont les
+## clips listés dans `cfg.clips` (même clés que PROFILES, plus « hit » et « death ») pointent vers elle. Section absente,
+## `enabled` faux ou bibliothèque manquante : `profile` inchangé (clips d'origine du modèle).
+static func apply_bank(profile: Dictionary, cfg: Dictionary, playback: AnimationPlayer) -> Dictionary:
+	if playback == null or not bool(cfg.get("enabled", false)) or not ResourceLoader.exists(str(cfg.get("library", ""))):
+		return profile
+	var lib_name := str(cfg.get("name", "banque"))
+	if not playback.has_animation_library(lib_name):
+		playback.add_animation_library(lib_name, load(str(cfg.library)) as AnimationLibrary)
+	var out := profile.duplicate(true)
+	var clips: Dictionary = cfg.get("clips", {})
+	for key: String in clips:
+		var value: Variant = clips[key]
+		if value is Array:
+			var list: Array = []
+			for clip: String in value:
+				list.append(lib_name + "/" + clip)
+			out[key] = list
+		else:
+			out[key] = lib_name + "/" + str(value)
+	for key: String in out:
+		var v: Variant = out[key]
+		for clip: String in (v if v is Array else [v] if v is String else []):
+			if clip.begins_with(lib_name + "/") and not playback.has_animation(clip):
+				push_warning("animation_bank : clip absent %s, profil d'origine gardé" % clip)
+				return profile
+	return out
 
 
 static func prepare_visual(visual: Node3D) -> AnimationPlayer:
@@ -263,7 +294,7 @@ func _on_ultimate() -> void:
 
 func _on_health(current: float, _maximum: float) -> void:
 	if _last_health >= 0.0 and current < _last_health and current > 0.0:
-		_action("Hit_Chest", 0.26, 1)
+		_action(str(_profile.get("hit", "Hit_Chest")), 0.26, 1)
 	_last_health = current
 
 
