@@ -65,3 +65,28 @@ func test_melee_wedge_tilts_up_around_the_chest() -> void:
 	assert_vector(-xf.basis.z).is_equal_approx(AimRules.vector(0.0, pitch), EPS)
 	var chest_local := Vector3(0, 1.6, 0)   # poitrine dans le repère d'origine du secteur (1,2 + 0,4)
 	assert_vector(xf * chest_local).is_equal_approx(Vector3(0, 1.2, 0), EPS)
+
+
+# --- Morceau 2 (2026-12-03) : zones posées au sol sous le viseur ---
+
+func test_ground_distance_hits_the_floor_where_the_aim_points() -> void:
+	# Arrange : poitrine à 1,2 m, viseur baissé vers un point du sol à 3 m
+	var pitch := -atan2(1.2, 3.0)
+	# Act / Assert : la zone tombe à 3 m, sous le viseur
+	assert_float(AimRules.ground_distance(pitch, 1.2, 1.5, 6.0)).is_equal_approx(3.0, 0.0001)
+
+
+func test_ground_distance_never_exceeds_the_skill_range() -> void:
+	# Viseur à peine baissé (le sol est touché à 20 m) : la zone reste à la portée de la compétence
+	assert_float(AimRules.ground_distance(-atan2(1.2, 20.0), 1.2, 1.5, 4.7)).is_equal(4.7)
+
+
+func test_ground_distance_keeps_a_minimum_when_aiming_at_the_feet() -> void:
+	assert_float(AimRules.ground_distance(-PI / 2.0 + 0.01, 1.2, 1.5, 4.7)).is_equal(1.5)
+
+
+func test_ground_distance_is_the_range_when_aiming_level_or_up() -> void:
+	# Sans visée (bot, rejeu : tangage 0) ou vers le ciel : portée pleine, comme avant le viseur
+	assert_float(AimRules.ground_distance(0.0, 1.2, 1.5, 4.7)).is_equal(4.7)
+	assert_float(AimRules.ground_distance(0.4, 1.2, 1.5, 4.7)).is_equal(4.7)
+	assert_float(AimRules.ground_distance(NAN, 1.2, 1.5, 4.7)).is_equal(4.7)
