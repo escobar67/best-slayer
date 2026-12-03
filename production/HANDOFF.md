@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, fil « Prendre la prochaine story du sprint », PR #189, branche `claude/project-thread-gh4n1m`) :
+  **portes des vagues bâties dans le décor** (suite des portes du 2026-12-02). Un portail de pierre permanent à chaque
+  point de porte, tourné vers le centre (`src/levels/wave_gate_portal.gd`, construit par `WaveManager._build_gate_portals`,
+  hôte et invité) : piliers solides (couche 1 : on ne les traverse pas, aucune apparition n'y tombe), socle, imposte,
+  tête en plein cintre, clé, corniche, fond sombre. Annoncée, l'arche rouge s'allume pile dans l'ouverture, sans son
+  ancien encadrement fantôme (`look.stone_hidden`) ; les ennemis sortent de l'ombre. Réglages `arena_waves.json >
+  gate_portals` (Cour, pierre claire) et `arena_maps.json > radome > gate_portals` (béton gris) ; `data_version` 115 ; La Fonderie (#193) sans portails pour l'instant (`gate_portals.enabled` faux, à habiller en style industriel).
+  Tests `tests/unit/waves/wave_gate_portal_test.gd` (5) + CA-16 étendu (`wave_gates_flow_test.gd`). Suite complète
+  2 377 cas : seul `solo_golden_test` changeait (piliers = nouveaux obstacles : le parcours scripté et les apparitions
+  bougent ; le Fantassin y meurt une fois) → référence Linux régénérée (commit à part), stable sur 2 passages.
+  Captures `production/qa/evidence/portes-baties-2026-12-03/` (rendu Compatibility, Cour et Radôme).
+  Reste : avis de Juan David en Forward+ (teinte de la pierre la nuit, portails proches de la caméra au Radôme) ;
+  la référence golden Windows éventuelle.
 - 2026-12-03 (Claude, fil « Ajouter une mécanique de progression », PR #192, branche `claude/project-thread-4yhjcu`) :
   **enchantement d'objets chez le Forgeron** (GDD Artisanat d'objets R3, F3 ; la Sève de Néon tombait sans servir).
   Écran du Forgeron en deux onglets (« Arme » : voies et mutations, inchangé ; « Objets · N sève » : enchantements ;
