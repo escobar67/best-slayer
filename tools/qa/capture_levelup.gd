@@ -7,7 +7,7 @@ extends SceneTree
 ## Fichiers : production/qa/evidence/levelup-<scénario>-<date>.png
 
 const OUT := "res://production/qa/evidence/"
-const DATE := "2026-11-12"
+const DATE := "2026-12-03"
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 
 var player: Node

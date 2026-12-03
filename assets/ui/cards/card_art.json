@@ -1,0 +1,37 @@
+{
+	"_doc": "Illustration des cartes de l'écran d'amélioration (audit visuel 2026-12-03, axe 8). Ordre de résolution : Unique → objet (items) → héros du kit (heroes) → famille (families) → repli. Clé = emblème `emblem_<clé>.png`, produit par tools/art/gen_card_art.py.",
+	"emblem_path": "res://assets/ui/cards/emblem_%s.png",
+	"background": "res://assets/ui/cards/art_bg.png",
+	"unique": "unique",
+	"fallback": "defaut",
+	"items": {
+		"bottes_legeres": "mobilite",
+		"aimant_rouille": "aimant",
+		"cape_dernier_souffle": "vitalite"
+	},
+	"heroes": {
+		"fantassin": "fantassin",
+		"severe": "severe",
+		"breche": "breche",
+		"demain_9": "demain_9"
+	},
+	"families": {
+		"puissance": "puissance",
+		"cadence": "cadence",
+		"vitalite": "vitalite",
+		"armure": "armure",
+		"canalisation": "canalisation",
+		"recharge": "recharge"
+	},
+	"layout": {
+		"_doc": "Pixels de la fenêtre de base 1152×648. Zone d'illustration en haut de la carte ; le texte commence sur son fondu sombre.",
+		"height": 118,
+		"inset": 16,
+		"emblem_size": 104,
+		"halo_alpha": 0.55,
+		"halo_alpha_selected": 0.85,
+		"fade_from": 0.45,
+		"fade_alpha": 0.96,
+		"text_overlap": 22
+	}
+}
