@@ -11,6 +11,22 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, fil « Appliquer l'audit visuel du jeu », branche `claude/project-thread-doj4of`, PR #199 fusionnée) :
+  **audit visuel, lot 1 : télégraphes au sol et étalonnage commun des arènes** (`/mnt/project-files/audits/audit-visuel-2026-12-03.md`,
+  axes 2 et 1). 1) Télégraphes : la bande rouge pure du grappin du Contremaître (et toutes les marques des boss) devient
+  un décal translucide : voile léger plus dense près du bord, bord lumineux fin, **jauge de timing** qui se remplit de
+  l'origine vers le bord (front lumineux, pulsation à la fin), zone pleine quand l'attaque est active. Shader
+  `assets/shaders/fx_telegraph_decal.gdshader`, matière `src/vfx/telegraph_decal.gd`, réglages `feedback.json >
+  telegraph > decal`. Branché sur `BossZones.mark_*` (+ `set_progress`) et les 4 boss, les flaques `hazard.gd`, la zone
+  du tutoriel et l'entraînement du hub (`TelegraphDecal.spawn_disc`). Réseau : l'invité reconstruit la même matière
+  (`world_props.gd`, clé « g ») et la jauge voyage dans l'octet d'opacité. 2) Arènes : `src/levels/arena/arena_grade.gd`
+  + `assets/data/arena_grade.json` (profils night / day) : courbe ombres froides / hautes lumières or sur la Cour et le
+  Radôme, brume et ciel teintés le jour. **Choix artistique en attente de Juan David** (option recommandée « jour
+  céleste » appliquée). data_version 112 (109 à 111 pris par d'autres fusions). Tests : `telegraph_decal_test.gd`,
+  `arena_grade_test.gd`, `world_props_test.gd` (+2), `net_replication_test.gd` adapté. Captures avant/après :
+  `production/qa/evidence/telegraphes-2026-12-03/` (outil `tools/qa/capture_telegraphes_sol.gd`). Reste : test à la
+  main (lisibilité en mouvement, mêlée), La Fonderie (PR #193) à brancher sur `ArenaGrade` quand elle sera fusionnée ;
+  hors lot : impact (axe 4) et HUD (axe 6) dans d'autres fils, occlusion caméra, placeholders 3D, cartes illustrées.
 - 2026-12-03 nuit (Claude, tâche planifiée « Grand chantier de nuit », PR #186, branche `claude/project-thread-i675rk`) :
   **viseur fixe, morceau 2** (suite de #181 ; décision de Juan David du 2026-12-02 : « tout part vers le viseur »).
   1) Compétences, charges (lâcher et orientation), ultimes (et leurs montées en charge), plongée, piqué de Demain-9,
