@@ -3,6 +3,7 @@
 // normale et rugosité, suie au pied, poussière sur les faces du dessus, variation à grande échelle.
 // `tint` règle la valeur : pierre claire en périphérie, plus sombre au centre (estrades, socles).
 shader_type spatial;
+#include "res://assets/shaders/occlusion_cutout.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -30,6 +31,11 @@ void vertex() {
 }
 
 void fragment() {
+	// Occlusion caméra : percé autour du héros quand il est devant lui (occlusion_cutout.gdshaderinc)
+	if (occlusion_cut(SCREEN_UV, VIEWPORT_SIZE, VERTEX, FRAGCOORD.xy, CAMERA_POSITION_WORLD,
+			(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)) {
+		discard;
+	}
 	vec3 w = pow(abs(wnorm), vec3(4.0));
 	w /= (w.x + w.y + w.z);
 	vec2 uv_x = vec2(wpos.z, -wpos.y) / tile_m;

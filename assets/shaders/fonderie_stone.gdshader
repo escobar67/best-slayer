@@ -3,6 +3,7 @@
 // Double face : sert aussi aux ogives construites à la main.
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://assets/shaders/occlusion_cutout.gdshaderinc"
 
 uniform vec3 block_a : source_color = vec3(0.17, 0.18, 0.20);
 uniform vec3 block_b : source_color = vec3(0.21, 0.22, 0.245);
@@ -25,6 +26,11 @@ void vertex() {
 }
 
 void fragment() {
+	// Occlusion caméra : percé autour du héros quand il est devant lui (occlusion_cutout.gdshaderinc)
+	if (occlusion_cut(SCREEN_UV, VIEWPORT_SIZE, VERTEX, FRAGCOORD.xy, CAMERA_POSITION_WORLD,
+			(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)) {
+		discard;
+	}
 	vec2 uv;
 	if (abs(wnorm.y) > 0.7) {
 		uv = wpos.xz / vec2(block_w, block_w);           // dessus : dalles carrées
