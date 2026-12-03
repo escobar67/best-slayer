@@ -19,13 +19,34 @@
   boss, zones des héros. Exceptions (décision de Claude) : zones douces, cible à < 0,5 m du centre, et zones de boss à
   forme exacte (`exempt_tags` : pendule, cadran, alignement, presse, scie, aimant, jet, pièges…) pour que leur télégraphe
   ne mente pas. Code `src/gameplay/combat/area_cover.gd`, appel dans `Combat.apply` (serveur). Données
-  `enemies.json > ai > area_cover` (`enabled` false = ancien comportement), data_version 108 (107 pris par la PR #191).
+  `enemies.json > ai > area_cover` (`enabled` false = ancien comportement), data_version 109 (107 et 108 pris par #191 et #195).
   Tests `tests/unit/combat/area_cover_test.gd` (6), `tests/integration/combat/area_cover_test.gd` (7, vraie physique) ;
   suite complète 2 397 / 2 397 (test d'or du solo inchangé). Vraie arène (Cour, socle de 0,9 m, Pétard qui explose) :
   derrière le socle 100 → 100 PV, à découvert à même distance 100 → 70 ; captures
   `production/qa/evidence/couvert-2026-12-03/` (outil `tools/qa/capture_couvert.gd`). Reste : ressenti à la main
   (rien ne montre encore au joueur que le couvert l'a protégé : petit éclat de pierre sur l'obstacle à envisager) ;
   le cercle du Pétard englobe toujours un héros à couvert.
+- 2026-12-03 (Claude, fil « Avancer les tâches Best Slayer », PR #195, branche `claude/project-thread-raw3eq`) :
+  **Faille Instable**, événement du GDD (R2, F3) absent du code. Portail violet (poids 7, dès la vague 6, solo) ;
+  [Interagir] l'ouvre : 3 + ⌊vague ÷ 5⌋ coffres (max 8) à rafler AU CONTACT en 25 s (source de gains « chest »),
+  et des ennemis sortent (moitié du budget d'une vague, `WaveComposer.compose`). Tous ramassés ou 25 s écoulées : elle
+  se referme. Fichiers : `event_director.gd` (section Faille Instable, `open_breach`, `open_chest`), `event_rules.gd`
+  (`breach_chest_count`, `breach_danger`), `breach_chest.gd`, `events.json > faille_instable`, données v107, modèle
+  d'équilibrage (`balance_model.gd` : occupe la pause, le bot rafle l'or des coffres). GDD § Faille Instable.
+  Tests `tests/unit/events/breach_rules_test.gd` (3), `tests/integration/events/breach_event_test.gd` (6, dont un
+  vrai contact physique). Captures `production/qa/evidence/faille-instable-2026-12-03/`
+  (`tools/qa/capture_faille_instable.gd`). Reste : chez l'invité (coop), son d'ouverture et de coffre, vrai modèle de
+  coffre (primitives), test à la main sur PC.
+- 2026-12-03 (Claude, fil « Ajouter un contenu du GDD au jeu », branche `claude/project-thread-oh4q77`) : **boss
+  adaptatifs, morceau 1** (GDD n° 13, jamais codé jusque-là ; Juan David veut avancer la construction du jeu). Le jeu compte
+  la direction des esquives de chaque joueur (vue de sa caméra) pendant toute la partie, avec décroissance toutes les
+  3 min ; à son apparition et à chaque phase, le boss fige les habitudes (≥ 55 % sur ≥ 12 esquives) et multiplie le poids
+  de l'attaque-contre (×2 au plus), puis le dit une fois en sous-titre (« Tu esquives toujours à gauche. »). Contremaître :
+  gauche/droite → Chaîne, arrière → Crochet, avant → Pilon (à valider). Fichiers : `boss_adaptive.gd`, `boss_observer.gd`,
+  `boss_base.gd`, `wave_manager.gd` (création + suspension), `hud_extra.gd`, `bosses.json > adaptive`, data_version 107 (après la fusion du Convoi Écrasé).
+  Tests : `tests/unit/bosses/boss_adaptive_test.gd`, `tests/integration/bosses/boss_adaptive_flow_test.gd`. Non vérifié :
+  en jeu au clavier (sentir la chaîne revenir plus souvent, lisibilité du sous-titre). Prochaine étape : contres des
+  autres boss, variantes (R5), part de dégâts par source.
 - 2026-12-03 (Claude, PR #187, branche `claude/project-thread-61rjus`) : **« Rejouer » passe par l'écran de chargement** (audit 2026-11-30, chantier 5). Avant : `reload_current_scene` gelait l'écran de fin pendant la construction de l'arène et l'arrivée du héros se jouait sans écran. Maintenant `hud.gd > _replay` relance la scène de la partie (la plus haute qui contient le HUD : le Radôme relance le Radôme, pas l'arène qu'il instancie, `match_scene_path`) par `LoadingScreen.launch`, comme depuis le hub. « Hub » inchangé (changement direct). Sorties injectables (`hud.leave_match`) : 3 tests de `end_screen_test.gd` pressent les vrais boutons (Entrée, droite + Entrée) et vérifient la scène visée, une seule sortie, la pause levée, aucun ralenti laissé. Suite complète 2 374 / 2 374. Captures `production/qa/evidence/rejouer-*-2026-12-03.jpg` (Cour et Radôme : fin, chargement, arène relancée ; `tools/qa/capture_rejouer.gd`). Écart GDD signalé, non tranché : Menus & hub R10 dit « Rejouer relance avec une nouvelle graine (ou la même si l'option est cochée) » ; le code garde la graine choisie (code BS saisi ou partie reprise : même graine à chaque Rejouer ; graine 0 = nouvelle graine) et l'option « même graine » n'existe pas. À valider par Juan David : enchaîner Rejouer sur son PC (durée de l'écran, arrivée du héros).
 - 2026-12-03 (Claude, fil « Ajouter l'événement Convoi Écrasé », branche `claude/project-thread-coqchj`) : **Convoi
   Écrasé** (GDD Événements aléatoires, R2, 4e événement). Piller ([Interagir]) = or tout de suite + embuscade annoncée
