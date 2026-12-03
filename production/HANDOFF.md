@@ -21,6 +21,31 @@
   héros (`item_pickup_fx.gd`, `loot_items.json > pickup_fx`). Tests : `map_vignette_test.gd`, `hero_card_visual_test.gd`,
   `item_pickup_text_test.gd`. Captures : `production/qa/evidence/menu-illustre-2026-12-03/` (`tools/qa/capture_menu_illustre.gd`).
   À juger au PC : vignettes en mouvement, taille du texte de prise en combat. Hors champ : HUD (#200), cartes (#201).
+- 2026-12-03 (Claude, fil « Ajouter une nouvelle mécanique de combat », PR #194, branche `claude/project-thread-5i9zju`) :
+  **se mettre à couvert** (GDD Combat & dégâts, cas limite « Zone d'effet à travers un mur : ligne de vue vérifiée depuis
+  le centre », jamais codé jusqu'ici). Une zone d'effet (paquet `area`) ne touche plus une cible si un élément fixe du
+  décor (StaticBody3D du calque 1 sans `combat_profile` : mur, colonne, fût, socle, estrade) coupe le segment du centre
+  du coup (+0,6 m) au buste de la cible (+0,9 m ; boss +2 m). Dans les deux sens : explosion du Pétard, onde de choc des
+  boss, zones des héros. Exceptions (décision de Claude) : zones douces, cible à < 0,5 m du centre, et zones de boss à
+  forme exacte (`exempt_tags` : pendule, cadran, alignement, presse, scie, aimant, jet, pièges…) pour que leur télégraphe
+  ne mente pas. Code `src/gameplay/combat/area_cover.gd`, appel dans `Combat.apply` (serveur). Données
+  `enemies.json > ai > area_cover` (`enabled` false = ancien comportement), data_version 113 (107 à 112 déjà pris sur main).
+  Tests `tests/unit/combat/area_cover_test.gd` (6), `tests/integration/combat/area_cover_test.gd` (7, vraie physique) ;
+  suite complète 2 397 / 2 397 (test d'or du solo inchangé). Vraie arène (Cour, socle de 0,9 m, Pétard qui explose) :
+  derrière le socle 100 → 100 PV, à découvert à même distance 100 → 70 ; captures
+  `production/qa/evidence/couvert-2026-12-03/` (outil `tools/qa/capture_couvert.gd`). Reste : ressenti à la main
+  (rien ne montre encore au joueur que le couvert l'a protégé : petit éclat de pierre sur l'obstacle à envisager) ;
+  le cercle du Pétard englobe toujours un héros à couvert.
+- 2026-12-03 (Claude, fil « Illustrer les cartes d'amélioration », branche `claude/project-thread-wmtvl1`) : **cartes
+  d'amélioration illustrées** (audit visuel du 2026-12-03, axe 8, première moitié : le menu n'est pas traité ici). Chaque
+  carte solo a une zone d'illustration en haut : fond commun « Cour des Astres Morts », halo additif de la couleur de
+  rareté (plus fort au survol / à la sélection), emblème en métal peint avec ligne d'énergie, fondu vers l'encre sous la
+  ligne de rareté. 14 emblèmes (6 familles, 4 héros, mobilité, aimant, Unique, repli) produits sans IA par
+  `tools/art/gen_card_art.py` → `assets/ui/cards/` ; choix de l'emblème et mise en page dans `assets/ui/cards/card_art.json`
+  (Unique → objet → héros → famille → repli). Code : `src/ui/levelup_card_art.gd`, `levelup_card.gd` (carte 380 → 450 px
+  de base). La bande coop reste sans image (compacte). Tests `tests/unit/ui/levelup_card_art_test.gd` ; captures
+  `production/qa/evidence/levelup-{offer,rarities}-2026-12-03.png`. À juger au PC : taille des emblèmes, cartes d'un même
+  héros qui partagent l'emblème, hauteur de l'écran à 1280×720.
 - 2026-12-03 (Claude, fil « Appliquer l'audit visuel du jeu », branche `claude/project-thread-doj4of`, PR #199 fusionnée) :
   **audit visuel, lot 1 : télégraphes au sol et étalonnage commun des arènes** (`/mnt/project-files/audits/audit-visuel-2026-12-03.md`,
   axes 2 et 1). 1) Télégraphes : la bande rouge pure du grappin du Contremaître (et toutes les marques des boss) devient
@@ -87,7 +112,7 @@
   48 × 48 m, muret de collision, deux socles bas, habillage `fonderie_decor.gd` de la scène de test, inchangé) et
   `fonderie_look.gd` (ciel couvert froid, brume, réglages de la scène de test). Données `arena_fonderie.json` (nouveau
   domaine), `arena_maps.json > fonderie` (demi-côté d'apparition 22,5 m, bord des boss 24 m, 8 portes), `fr.po`,
-  data_version 109 (107 et 108 pris par #191 et #195). **Perf** : le décor de la scène de test faisait ≈ 3 400 appels de dessin ;
+  data_version 113 (107 à 112 déjà pris sur main). **Perf** : le décor de la scène de test faisait ≈ 3 400 appels de dessin ;
   en partie ses boîtes sont fusionnées par matériau et par côté (`merge_by_material`) → ≈ 600 (budget 2 000) ; les
   ogives ne sont pas fusionnées (elles disparaissaient). Hors coop en ligne (`online: false`, comme le Radôme). Relecture indépendante : deux points de la grille de
   réapparition (`match_server.gd > safe_point`) tombaient dans les socles → `respawn_probe` (données de la carte) les
