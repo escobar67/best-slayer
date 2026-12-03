@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"_doc": "Événements aléatoires (GDD Événements aléatoires, n° 15). windows_after_waves : vagues après lesquelles une fenêtre tire UN événement (poids, min_wave). kind : altar (point d'intérêt où l'on sacrifie des PV max contre une offre d'objets au moins épique), merchant (point d'intérêt : offer_count objets de rareté min_rarity au moins, payés en or, prix = base_price[rareté] × (1 − remise), remise tirée dans [discount_min, discount_max], malédiction avec la probabilité curse_chance : les stats de la malédiction s'ajoutent à celles de l'objet et son libellé est affiché avant l'achat ; pitches = boniments du marchand, le ton ment, jamais les chiffres) convoy (Convoi Écrasé, point d'intérêt qui reste `seconds` s : [Interagir] = piller tout de suite, loot_gold_base + loot_gold_per_wave × vague en or, mais une embuscade de ambush_base + vague / ambush_per_waves ennemis (max ambush_max, types ambush_types) surgit à ambush_ring_min–ambush_ring_max m du convoi ; rester à moins de escort_radius m le fait avancer à escort_speed m/s, et au bout de escort_distance m chaque héros vivant reçoit l'or du pillage × escort_gold_mult et une offre d'objets ; solo_only : écarté à plusieurs tant que le convoi n'est pas répliqué) ou anomaly (règle temporaire posée sur les héros sous la source event:<id>). Les modificateurs suivent le format des mutateurs (stat, layer, value). Durées en secondes.",
+	"_doc": "Événements aléatoires (GDD Événements aléatoires, n° 15). windows_after_waves : vagues après lesquelles une fenêtre tire UN événement (poids, min_wave). kind : altar (point d'intérêt où l'on sacrifie des PV max contre une offre d'objets au moins épique), merchant (point d'intérêt : offer_count objets de rareté min_rarity au moins, payés en or, prix = base_price[rareté] × (1 − remise), remise tirée dans [discount_min, discount_max], malédiction avec la probabilité curse_chance : les stats de la malédiction s'ajoutent à celles de l'objet et son libellé est affiché avant l'achat ; pitches = boniments du marchand, le ton ment, jamais les chiffres) breach (Faille Instable, portail violet qui reste poi_seconds s : [Interagir] l'ouvre ; chests_base + vague ÷ chests_per_waves coffres (max chests_max, source de gains « chest » de currencies.json) jaillissent entre chest_ring_min et chest_ring_max m et se ramassent au contact pendant loot_seconds s ; danger = vague de danger_budget_mult × le budget de la vague, entre danger_ring_min et danger_ring_max m ; solo_only), convoy (Convoi Écrasé, point d'intérêt qui reste `seconds` s : [Interagir] = piller tout de suite, loot_gold_base + loot_gold_per_wave × vague en or, mais une embuscade de ambush_base + vague / ambush_per_waves ennemis (max ambush_max, types ambush_types) surgit à ambush_ring_min–ambush_ring_max m du convoi ; rester à moins de escort_radius m le fait avancer à escort_speed m/s, et au bout de escort_distance m chaque héros vivant reçoit l'or du pillage × escort_gold_mult et une offre d'objets ; solo_only : écarté à plusieurs tant que le convoi n'est pas répliqué) ou anomaly (règle temporaire posée sur les héros sous la source event:<id>). Les modificateurs suivent le format des mutateurs (stat, layer, value). Durées en secondes.",
 	"modes": ["complete", "tranche"],
 	"windows_after_waves": [3, 6, 9, 12, 15, 18],
 	"announce_delay": 1.2,
@@ -67,6 +67,23 @@
 			"ambush_ring_min": 4.0,
 			"ambush_ring_max": 7.0,
 			"ambush_types": [{"id": "faucheur", "weight": 2}, {"id": "tireur", "weight": 1}]
+		},
+		"faille_instable": {
+			"kind": "breach",
+			"label": "Faille Instable",
+			"sub": "Ouvrez-la : des coffres à rafler en 25 s… et ce qui en sort",
+			"weight": 7,
+			"min_wave": 6,
+			"solo_only": true,
+			"loot_seconds": 25.0,
+			"chests_base": 3,
+			"chests_per_waves": 5,
+			"chests_max": 8,
+			"chest_ring_min": 3.0,
+			"chest_ring_max": 7.0,
+			"danger_budget_mult": 0.5,
+			"danger_ring_min": 2.0,
+			"danger_ring_max": 4.0
 		},
 		"anomalie_apesanteur": {
 			"kind": "anomaly",
