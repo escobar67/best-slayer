@@ -3,6 +3,8 @@ extends Node
 ## Après les vagues listées dans `events.json` (`windows_after_waves`), il tire UN événement dans le flux `events` :
 ##   - `altar` : un Autel du Pacte apparaît dans l'arène pour `poi_seconds`, puis disparaît (l'ignorer ne coûte rien) ;
 ##   - `merchant` : le Marchand Louche vend quelques objets à prix cassé contre de l'or, parfois maudits ;
+##   - `convoy` : le Convoi Écrasé — le piller (Interagir) paie tout de suite mais déclenche une embuscade ; rester près
+##     de lui le fait avancer, et au bout de sa route il paie plus et ouvre une offre d'objets (solo seulement) ;
 ##   - `anomaly` : une règle temporaire est posée sur tous les héros (source `event:<id>`) pendant `anomaly_seconds`.
 ## Jamais pendant un boss : pas de fenêtre si le boss arrive après la pause, et tout est retiré à l'arrivée d'un boss.
 ## Aucune référence à l'interface : `event_announced` (bandeau) et `pact_made` (offre épique) sont des signaux.
@@ -28,6 +30,12 @@ signal pact_made(slot: int, pacts_done: int)
 signal merchant_requested(slot: int)
 ## L'étal a changé (achat) : l'interface se rafraîchit.
 signal merchant_changed
+## Convoi pillé par le joueur `slot` : `gold` or gagné ; une embuscade suit (`ambush_requested`).
+signal convoy_looted(slot: int, gold: int)
+## Convoi escorté jusqu'au bout : le joueur `slot` reçoit `gold` or et une offre d'objets (branchée par le directeur de vagues).
+signal convoy_escorted(slot: int, gold: int)
+## Embuscade du pillage : le directeur de vagues fait surgir `entries[i]` ({type, elite, affix}) en `positions[i]`.
+signal ambush_requested(entries: Array, positions: Array)
 
 var cfg := {}
 var mode := "complete"
@@ -51,6 +59,12 @@ var stocks := {}
 var _altar: Area3D
 var _is_free: Callable
 var _anomaly_heroes: Array[Node3D] = []
+## Convoi Écrasé : départ et arrivée de sa route, mètres déjà parcourus.
+var convoy_from := Vector3.ZERO
+var convoy_to := Vector3.ZERO
+var convoy_progress := 0.0
+## Dernière vague terminée (fenêtre d'événement) : sert aux formules du convoi.
+var event_wave := 0
 
 
 ## Branche le directeur sur la partie. `is_free(pos)` : sol libre (requête physique du directeur de vagues).
@@ -68,7 +82,9 @@ func on_wave_cleared(wave: int, boss_next: bool) -> String:
 		return ""
 	if active_id != "" or not EventRules.is_window(wave, cfg, mode):
 		return ""
-	var id := EventRules.draw(cfg, wave, Rng.stream("events"))
+	event_wave = wave
+	var solo: bool = server == null or not server.has_method("is_solo") or bool(server.call("is_solo"))
+	var id := EventRules.draw(cfg, wave, Rng.stream("events"), solo)
 	if id == "":
 		return ""
 	start_event(id)
@@ -91,6 +107,10 @@ func start_event(id: String) -> bool:
 			time_left = float(cfg.get("poi_seconds", 60.0))
 			_roll_stocks(e)
 			_spawn_poi("EventMerchant", str(e.get("label", "Marchand Louche")), "merchant_prompt", "open_merchant")
+		"convoy":
+			time_left = float(e.get("seconds", cfg.get("poi_seconds", 60.0)))
+			_spawn_poi("EventConvoy", str(e.get("label", "Convoi Écrasé")), "convoy_prompt", "request_loot", false)
+			_setup_convoy_route(e)
 		"anomaly":
 			time_left = float(cfg.get("anomaly_seconds", 60.0))
 			_apply_anomaly(e)
@@ -112,6 +132,7 @@ func clear(why: String = "removed") -> void:
 	stock = []
 	stocks = {}
 	_remove_anomaly()
+	convoy_progress = 0.0
 	active_id = ""
 	active_kind = ""
 	time_left = 0.0
@@ -123,6 +144,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if server != null and bool(server.call("is_over")):
 		clear("match_over")
+		return
+	if active_kind == "convoy" and _advance_convoy(delta):
 		return
 	time_left -= delta
 	if time_left <= 0.0:
@@ -230,7 +253,7 @@ func _apply_pact(hero: Node3D, index: int) -> void:
 	block.add_modifier(&"max_health", "mult", 1.0 - cost, EventRules.source("autel_pacte", index))
 
 
-func _spawn_poi(node_name: String, title: String, prompt_method: String, interact_method: String) -> void:
+func _spawn_poi(node_name: String, title: String, prompt_method: String, interact_method: String, pedestal := true) -> void:
 	var parent := get_parent()
 	if parent == null:
 		return
@@ -240,6 +263,7 @@ func _spawn_poi(node_name: String, title: String, prompt_method: String, interac
 	_altar.title = title
 	_altar.prompt_method = prompt_method
 	_altar.interact_method = interact_method
+	_altar.pedestal = pedestal
 	_altar.position = _altar_position()
 	parent.add_child(_altar)
 
@@ -381,6 +405,201 @@ func request_buy(hero: Node3D, index: int) -> Dictionary:
 	hero.call("add_item", entry["item"])
 	merchant_changed.emit()
 	return {"ok": true, "reason": ""}
+
+
+# --- Convoi Écrasé (R2) ---------------------------------------------------------------------------------
+
+func _convoy_cfg() -> Dictionary:
+	return (cfg.get("events", {}) as Dictionary).get(active_id, {})
+
+
+## Convoi posé (null sinon).
+func convoy() -> Area3D:
+	return poi() if active_kind == "convoy" else null
+
+
+## Route du convoi : du point d'apparition vers le centre de l'arène (sombre et dégagé), sur `escort_distance` m.
+func _setup_convoy_route(e: Dictionary) -> void:
+	convoy_progress = 0.0
+	convoy_from = _altar.position if is_instance_valid(_altar) else Vector3.ZERO
+	var dir := Vector3(-convoy_from.x, 0.0, -convoy_from.z)
+	dir = dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD
+	convoy_to = convoy_from + dir * float(e.get("escort_distance", 14.0))
+	if is_instance_valid(_altar):
+		_altar.add_child(convoy_visual())
+		_altar.rotation.y = atan2(dir.x, dir.z)   # le chariot pointe vers sa destination
+
+
+## Positions (XZ) des héros vivants de la partie.
+func _living_positions() -> Array:
+	var out: Array = []
+	var heroes: Array = server.call("heroes") if server != null else []
+	for h: Variant in heroes:
+		if is_instance_valid(h) and not bool((h as Node).get("_dead")):
+			out.append((h as Node3D).global_position)
+	return out
+
+
+## Fait avancer le convoi tant qu'un héros vivant l'escorte ; vrai s'il vient d'arriver (et de payer).
+func _advance_convoy(delta: float) -> bool:
+	if not is_instance_valid(_altar) or not Rng.is_authority():
+		return false
+	var e := _convoy_cfg()
+	var escorted := EventRules.convoy_escorted(_altar.global_position, _living_positions(), e)
+	convoy_progress = EventRules.convoy_advance(convoy_progress, delta, escorted, e)
+	var total := maxf(float(e.get("escort_distance", 14.0)), 0.001)
+	_altar.position = convoy_from.lerp(convoy_to, convoy_progress / total)
+	if not EventRules.convoy_arrived(convoy_progress, e):
+		return false
+	_pay_escort(e)
+	return true
+
+
+## Escorte menée à bout : chaque héros vivant reçoit l'or de l'escorte et une offre (`convoy_escorted`).
+func _pay_escort(e: Dictionary) -> void:
+	var gold := EventRules.convoy_escort_gold(_wave(), e)
+	var heroes: Array = server.call("heroes") if server != null else []
+	for h: Variant in heroes:
+		if not is_instance_valid(h) or bool((h as Node).get("_dead")):
+			continue
+		var slot := slot_of(h as Node3D)
+		if server.has_method("grant"):
+			server.call("grant", slot, {"gold": gold})
+		convoy_escorted.emit(slot, gold)
+	clear("escorted")
+
+
+## Vague dont la fin a ouvert l'événement (base des gains et de l'embuscade du convoi).
+func _wave() -> int:
+	return event_wave
+
+
+## Raison du refus d'un pillage ("" = accepté).
+func loot_refusal(hero: Node3D) -> String:
+	if active_kind != "convoy" or not is_instance_valid(_altar):
+		return "no_convoy"
+	if server == null or bool(server.call("is_over")):
+		return "match_over"
+	if not is_instance_valid(hero) or bool(hero.get("_dead")):
+		return "dead"
+	if buyer_slot(hero) < 1:
+		return "not_in_match"
+	return ""
+
+
+## Invite du convoi au contact : or du pillage et rappel de l'escorte.
+func convoy_prompt(hero: Node3D) -> String:
+	if loot_refusal(hero) != "":
+		return ""
+	var e := _convoy_cfg()
+	return tr("[%s]  Piller (%d or, embuscade)  ·  Rester près : escorter") % [
+		Settings.binding_label("interact", "kb"), EventRules.convoy_loot_gold(_wave(), e)]
+
+
+## Pillage (serveur seul) : l'or tout de suite pour ce héros, puis une embuscade autour du convoi, qui disparaît.
+## Renvoie {ok, reason, gold}.
+func request_loot(hero: Node3D) -> Dictionary:
+	if not Rng.is_authority():
+		return {"ok": false, "reason": "not_authority", "gold": 0}
+	var refusal := loot_refusal(hero)
+	if refusal != "":
+		return {"ok": false, "reason": refusal, "gold": 0}
+	var e := _convoy_cfg()
+	var slot := buyer_slot(hero)
+	var gold := EventRules.convoy_loot_gold(_wave(), e)
+	if server.has_method("grant"):
+		server.call("grant", slot, {"gold": gold})
+	var center := _altar.global_position
+	var rng: RefCounted = Rng.stream("events")
+	var entries := EventRules.convoy_ambush_entries(EventRules.convoy_ambush_count(_wave(), e), e, rng)
+	var positions: Array = []
+	for i in entries.size():
+		positions.append(_ambush_position(center, i, entries.size(), e, rng))
+	convoy_looted.emit(slot, gold)
+	clear("looted")
+	if not entries.is_empty():
+		ambush_requested.emit(entries, positions)
+	return {"ok": true, "reason": "", "gold": gold}
+
+
+## Place d'un embusqué : anneau autour du convoi, réparti en secteurs, sol libre si possible (flux `events`).
+func _ambush_position(center: Vector3, index: int, count: int, e: Dictionary, rng: RefCounted) -> Vector3:
+	var rmin := float(e.get("ambush_ring_min", 4.0))
+	var rmax := float(e.get("ambush_ring_max", 7.0))
+	var sector := TAU / float(maxi(count, 1))
+	var fallback := center
+	for attempt in int(cfg.get("poi_attempts", 20)):
+		var angle: float = sector * index + float(rng.call("range_f", 0.0, sector))
+		var radius: float = rng.call("range_f", rmin, rmax)
+		var pos := center + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+		pos.y = 0.0
+		if attempt == 0:
+			fallback = pos
+		if not _is_free.is_valid() or bool(_is_free.call(pos)):
+			return pos
+	return fallback
+
+
+## Épave du convoi : chariot couché et caisses éparses, teintes de rouille désaturées (art bible : le décor reste
+## terne, l'or de la colonne signale la récompense). Visuel seulement, aucune collision.
+static func convoy_visual() -> Node3D:
+	var root := Node3D.new()
+	root.name = "ConvoyWreck"
+	var rust := StandardMaterial3D.new()
+	rust.albedo_color = Color(0.30, 0.22, 0.17)
+	rust.roughness = 0.85
+	rust.metallic = 0.35
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.26, 0.21, 0.16)
+	wood.roughness = 0.95
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.14, 0.14, 0.15)
+	iron.roughness = 0.6
+	iron.metallic = 0.7
+	# Plateau du chariot, incliné (essieu cassé)
+	var bed := _box(Vector3(1.8, 0.25, 3.0), rust)
+	bed.position = Vector3(0.0, 0.55, 0.0)
+	bed.rotation = Vector3(0.0, 0.0, deg_to_rad(-9.0))
+	root.add_child(bed)
+	# Ridelles
+	for side in [-1.0, 1.0]:
+		var rail := _box(Vector3(0.12, 0.5, 3.0), wood)
+		rail.position = Vector3(0.85 * side, 0.85 + 0.12 * side, 0.0)
+		rail.rotation = bed.rotation
+		root.add_child(rail)
+	# Roues : trois debout, une tombée
+	var wheels := [[Vector3(-1.0, 0.45, 1.0), 0.0], [Vector3(-1.0, 0.45, -1.0), 0.0], [Vector3(1.0, 0.3, -1.0), 0.0],
+		[Vector3(1.6, 0.08, 1.4), 90.0]]
+	for w: Array in wheels:
+		var wheel := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.45
+		cyl.bottom_radius = 0.45
+		cyl.height = 0.14
+		cyl.radial_segments = 16
+		wheel.mesh = cyl
+		wheel.material_override = iron
+		wheel.position = w[0]
+		wheel.rotation = Vector3(0.0, 0.0, deg_to_rad(90.0 - float(w[1])))
+		root.add_child(wheel)
+	# Caisses renversées autour
+	var crates := [[Vector3(0.2, 1.0, 0.6), 0.55, 12.0], [Vector3(-0.3, 0.95, -0.7), 0.5, -20.0],
+		[Vector3(-1.7, 0.25, 0.4), 0.5, 35.0], [Vector3(1.3, 0.22, 1.9), 0.45, -8.0], [Vector3(-1.4, 0.2, -1.6), 0.4, 50.0]]
+	for c: Array in crates:
+		var crate := _box(Vector3.ONE * float(c[1]), wood)
+		crate.position = c[0]
+		crate.rotation = Vector3(0.0, deg_to_rad(float(c[2])), deg_to_rad(float(c[2]) * 0.3))
+		root.add_child(crate)
+	return root
+
+
+static func _box(size: Vector3, mat: Material) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = size
+	m.mesh = b
+	m.material_override = mat
+	return m
 
 
 # --- Anomalie (F4) ------------------------------------------------------------------------------------

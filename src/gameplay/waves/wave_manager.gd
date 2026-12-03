@@ -65,6 +65,8 @@ const BOSSES := {
 }
 
 enum Phase { PREP, WAVE, BREAK, BOSS, OVER }
+## Phase d'un anneau d'arrivée d'embuscade (Convoi Écrasé) : l'ennemi arrive quelle que soit la phase en cours.
+const AMBUSH_ANY_PHASE := -1
 
 var cfg := {}
 var enemy_cfg := {}
@@ -415,6 +417,8 @@ func _setup_events() -> void:
 	events.call("setup", server, mode, _spawn_floor_free)
 	get_parent().add_child.call_deferred(events)
 	events.connect("pact_made", _on_pact_made)
+	events.connect("convoy_escorted", _on_convoy_escorted)
+	events.connect("ambush_requested", _on_ambush_requested)
 	rift = RiftDirector.new()
 	rift.name = "RiftDirector"
 	rift.call("setup", server, mode, _spawn_floor_free)
@@ -432,7 +436,21 @@ func _on_pact_made(slot: int, _pacts_done: int) -> void:
 	_grant_reward_offer(slot)
 
 
-## Offre de récompense (boss, Faille, Autel) pour le joueur `slot` (plan multijoueur E05a). Solo : l'écran
+## Convoi Écrasé escorté jusqu'au bout : une offre pour le joueur `slot` (l'or est déjà versé par le directeur).
+func _on_convoy_escorted(slot: int, _gold: int) -> void:
+	_grant_reward_offer(slot)
+
+
+## Convoi pillé : l'embuscade surgit autour de l'épave, annoncée par les anneaux d'arrivée habituels. Ces ennemis
+## gardent la vague en cours comme vague d'origine : pendant la pause ils ne retiennent pas la vague suivante.
+func _on_ambush_requested(entries: Array, positions: Array) -> void:
+	if game_over:
+		return
+	for i in mini(entries.size(), positions.size()):
+		_spawn_with_marker(entries[i], _clamp_to_arena(positions[i]), AMBUSH_ANY_PHASE)
+
+
+## Offre de récompense (boss, Faille, Autel, Convoi) pour le joueur `slot` (plan multijoueur E05a). Solo : l'écran
 ## d'amélioration local l'ouvre et la tire à l'ouverture, comme avant (test d'or). Coop / PVP : le serveur la tire
 ## tout de suite et la range dans la réserve de ce joueur (GDD Multijoueur PVE, Améliorations, règles 1 à 3).
 func _grant_reward_offer(slot: int) -> void:
@@ -485,8 +503,8 @@ func _physics_process(delta: float) -> void:
 	_phase_time += delta
 	if _check_schedule():
 		return
-	if phase == Phase.BOSS:
-		_advance_markers()
+	if phase == Phase.BOSS or phase == Phase.BREAK:
+		_advance_markers()   # pause : seules les embuscades du Convoi Écrasé y sont annoncées
 	_recover_escaped(delta)
 	match phase:
 		Phase.PREP:
@@ -737,7 +755,8 @@ func _advance_markers() -> void:
 		_announced.erase(announcement)
 		_spawn_markers.erase(marker)
 		marker.queue_free()
-		if phase == int(announcement["phase"]) and not game_over:
+		var due_phase := int(announcement["phase"])
+		if (phase == due_phase or due_phase == AMBUSH_ANY_PHASE) and not game_over:
 			_spawn_enemy(announcement["entry"], announcement["pos"])
 
 
