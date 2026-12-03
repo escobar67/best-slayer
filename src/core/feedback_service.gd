@@ -59,7 +59,7 @@ func _ready() -> void:
 	_hitstop = HitstopModel.new(int(cfg.get("hitstop_budget_ms_per_s", 120)))
 	_roll = ShakeModel.new(float(cfg.get("shake_max_offset", 0.35)), float(cfg.get("shake_max_roll_deg", 2.0)),
 			float(cfg.get("shake_decay_per_s", 2.5)))
-	_numbers = DamageNumberModel.new(float(_ncfg().get("merge_window_s", 0.25)))
+	_numbers = DamageNumberModel.new(float(_ncfg().get("merge_window_s", 0.25)), float(_ncfg().get("merge_max_s", 0.0)))
 	_readability = ReadabilityModel.new(cfg.get("readability", {}))
 	var f: Dictionary = cfg.get("flash", {})
 	_flash_gate = FlashGate.new(false, int(f.get("photosensitive_max_per_s", 3)), float(f.get("photosensitive_enemy_mix", 0.45)))
@@ -73,7 +73,8 @@ func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 	# Chiffres colorés par type et regroupés (story feedback-002) ; « raw » = dégâts avant armure pour le gris « réduit »
 	var raw := DamageNumberModel.raw_damage(float(packet.base), float(packet.damage_stat),
 		bool(packet.is_crit), float(packet.crit_damage))
-	number(target as Node3D, target.call("damage_number_anchor"), float(packet.final_damage), str(packet.type), bool(packet.is_crit), raw)
+	if int(packet.final_damage) > 0:   # coup absorbé au seuil de phase d'un boss : impact sans chiffre « 0 »
+		number(target as Node3D, target.call("damage_number_anchor"), float(packet.final_damage), str(packet.type), bool(packet.is_crit), raw)
 	_sparks(packet, target as Node3D)
 	_hit_react(packet, target as Node3D)
 	_hit_recoil(packet, target as Node3D)

@@ -116,6 +116,33 @@ func test_threshold_during_stun_changes_phase_after_stun() -> void:
 	assert_int(int(boss.get("state"))).is_equal(5)  # TRANSITION
 
 
+## Retour du test coop du 2026-12-03 : le chiffre de dégâts affiché (et le total de dégâts) disait le coup entier alors
+## que le boss, arrêté à son seuil de phase, n'en perdait qu'une partie (ou rien pendant l'Étourdi qui attend la
+## transition) : « 50 000 de dégâts et la barre bouge à peine ». Les dégâts annoncés sont ceux réellement retirés.
+func test_hit_stopped_at_phase_threshold_reports_only_health_removed() -> void:
+	# Arrange : boss étourdi à 52 % (le seuil sera atteint pendant l'Étourdi)
+	var boss := await _spawn("contremaitre")
+	boss.call("_enter", 1)
+	var max_hp: float = boss.get("max_health")
+	boss.set("health", max_hp * 0.52)
+	for i in 13:
+		Combat.hit(boss, 1.0, player.global_position, 0.0, {"team": "hero", "tag": "finisher"})
+	var announced := []
+	var listen := func(packet: RefCounted, _target: Object) -> void: announced.append(int(packet.final_damage))
+	Combat.events().damage_taken.connect(listen)
+	var before: float = boss.get("health")
+	# Act : un coup énorme (arrêté au seuil), puis un second pendant que le boss attend sa transition au seuil
+	_hero_hit(boss, max_hp)
+	var removed := before - float(boss.get("health"))
+	_hero_hit(boss, 500.0)
+	Combat.events().damage_taken.disconnect(listen)
+	# Assert : le coup touche toujours (contact, rebonds, marques), mais n'annonce que ce qu'il retire
+	assert_array(announced).has_size(2)
+	assert_int(int(announced[0])).is_equal(roundi(removed))
+	assert_int(int(announced[1])).is_equal(0)
+	assert_float(float(boss.get("health"))).is_equal_approx(max_hp * 0.5, 0.01)
+
+
 ## Story boss-003 (CA-06) : jauge pleine → Étourdi 3 s, dégâts reçus ×1,25 ; le recul ne l'interrompt pas.
 func test_full_gauge_stuns_boss_and_increases_damage_taken() -> void:
 	var boss := await _spawn("contremaitre")

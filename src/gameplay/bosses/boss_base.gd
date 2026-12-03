@@ -279,6 +279,9 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 	# Pas de saut de phase : les PV s'arrêtent au seuil, le reste est perdu
 	var next_t: float = phases.call("next_threshold_hp", max_health)
 	dmg = float(phases.call("clamp_damage", health, max_health, dmg))
+	# Dégâts annoncés (chiffre, total de la partie, réseau) = PV réellement retirés : le reste du coup est perdu au seuil
+	# (retour du test coop du 2026-12-03 : « 50 000 affichés, la barre bouge à peine »)
+	packet.final_damage = mini(int(packet.final_damage), roundi(dmg))
 	if dmg > 0.0:
 		super._take_damage(dmg, packet)
 		health_bar.visible = false  # la vie du boss est affichée en haut de l'écran (HUD), pas au-dessus de lui
