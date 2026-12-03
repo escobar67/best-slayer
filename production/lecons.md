@@ -154,3 +154,10 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Son des portes : son jugé sur sa forme d'onde = faux : 97 % sous 400 Hz, muet sur portable et sans direction. Mesurer 400-5 000 Hz
   (≈ −20 dB/300 ms) et ENREGISTRER le bus Master dans la vraie arène (`AudioEffectRecord`, Dummy) : niveau, gauche/droite.
   Un temps sauté (pause sautée à la reprise) joue deux sons d'un coup : vu par la relecture, pas par moi.
+
+## Couvert contre les zones d'effet (2026-12-03)
+- Un outil de capture `extends SceneTree` ne peut pas `preload` une scène dont le script appelle un autoload (Audio) :
+  `load()` au moment de l'utiliser. Le cœur du combat (`combat.gd` et ce qu'il précharge) passe par
+  `preload("res://src/core/game_data.gd")`, pas par l'autoload `GameData`.
+- Trouver une mécanique « dans le GDD, pas dans le code » : les cas limites des GDD sont la mine (ici la ligne de vue).
+
