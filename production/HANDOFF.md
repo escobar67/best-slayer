@@ -12,16 +12,27 @@
 
 ## Fait
 - 2026-12-03 (Claude, fil « Trouver une banque d'animations pour les héros », branche `claude/project-thread-ym473q`,
-  **non commité** en attente de l'accord de Juan David) : **prototype banque d'animations pro sur Sévère** (choix de Juan
+  PR #197, fusionnée sur demande de Juan David) : **prototype banque d'animations pro sur Sévère** (choix de Juan
   David). Plan et inventaire : https://claude.ai/artifact/4wV8FNqCte9cTYYnUGu5DZ. Outil `tools/art/recibler_ual_severe.gd`
   (Quaternius UAL Standard, CC0, copie glTF J-Ponzo hors dépôt) -> `assets/animations/severe_banque.res` (11 clips) ;
   branchement par données `heroes/severe.json > animation_bank` (enabled faux = clips d'origine) via
-  `roster_animator.gd > apply_bank` (+ clés « hit » et « death ») ; données v108. Repos, combo 3 coups, charge, impact
+  `roster_animator.gd > apply_bank` (+ clés « hit » et « death ») ; données v109. Repos, combo 3 coups, charge, impact
   et mort remplacés ; lévitation, élévation, dash, plongeon, sceau et couronne gardent leurs clips. Tests :
   `tests/integration/heroes/severe_animation_bank_test.gd`, suite complète 2411 verts. Captures :
   `production/qa/evidence/severe-banque-avant-apres-2026-12-03.png` (planche), `severe-banque-jeu-avant-apres-2026-12-03.png`.
   Reste : avis de Juan David en jeu ; menu et fiche du héros lisent encore PROFILES (repos d'origine) ; prochaine étape
   logique = UAL 2 + Mixamo pour sceau/couronne, puis re-rig humanoïde de Brèche et Demain-9.
+- 2026-12-03 (Claude, fil « Avancer les tâches Best Slayer », PR #195, branche `claude/project-thread-raw3eq`) :
+  **Faille Instable**, événement du GDD (R2, F3) absent du code. Portail violet (poids 7, dès la vague 6, solo) ;
+  [Interagir] l'ouvre : 3 + ⌊vague ÷ 5⌋ coffres (max 8) à rafler AU CONTACT en 25 s (source de gains « chest »),
+  et des ennemis sortent (moitié du budget d'une vague, `WaveComposer.compose`). Tous ramassés ou 25 s écoulées : elle
+  se referme. Fichiers : `event_director.gd` (section Faille Instable, `open_breach`, `open_chest`), `event_rules.gd`
+  (`breach_chest_count`, `breach_danger`), `breach_chest.gd`, `events.json > faille_instable`, données v107, modèle
+  d'équilibrage (`balance_model.gd` : occupe la pause, le bot rafle l'or des coffres). GDD § Faille Instable.
+  Tests `tests/unit/events/breach_rules_test.gd` (3), `tests/integration/events/breach_event_test.gd` (6, dont un
+  vrai contact physique). Captures `production/qa/evidence/faille-instable-2026-12-03/`
+  (`tools/qa/capture_faille_instable.gd`). Reste : chez l'invité (coop), son d'ouverture et de coffre, vrai modèle de
+  coffre (primitives), test à la main sur PC.
 - 2026-12-03 (Claude, fil « Ajouter un contenu du GDD au jeu », branche `claude/project-thread-oh4q77`) : **boss
   adaptatifs, morceau 1** (GDD n° 13, jamais codé jusque-là ; Juan David veut avancer la construction du jeu). Le jeu compte
   la direction des esquives de chaque joueur (vue de sa caméra) pendant toute la partie, avec décroissance toutes les
