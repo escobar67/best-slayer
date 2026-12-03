@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, fil « Ajouter une mécanique de progression », PR #192, branche `claude/project-thread-4yhjcu`) :
+  **enchantement d'objets chez le Forgeron** (GDD Artisanat d'objets R3, F3 ; la Sève de Néon tombait sans servir).
+  Écran du Forgeron en deux onglets (« Arme » : voies et mutations, inchangé ; « Objets · N sève » : enchantements ;
+  les deux ensemble débordaient en 1080p). Sélecteur « ◀ objet ▶ » puis 3 propositions tirées dans le nouveau flux
+  `craft:<slot>` au premier affichage de l'objet et gardées (rouvrir ne relance pas) ; un enchantement par objet,
+  1 sève + 30 or, stats × rareté (`forge.json > enchant`, data_version 107). Stats sous `enchant:<objet>`, posées une
+  seule fois (sinon un enchantement de PV max soignait à chaque achat : trouvé par la relecture). Sauvegardé avec la
+  forge (suspension). Code : `src/gameplay/items/enchantments.gd` (règles pures), `run_forge.gd`, `match_server.gd`
+  (`enchant_items`, `enchant_choices`, `buy_enchant`…), `forge_shop.gd`, `forge_shop_model.gd`, `fr.po`, `rng.gd`.
+  Tests `tests/unit/items/enchantments_test.gd`, `tests/unit/ui/forge_enchant_model_test.gd`,
+  `tests/integration/forge_enchant_test.gd` ; captures `production/qa/evidence/enchantement-2026-12-03/`
+  (`tools/qa/capture_enchant.gd`). Décisions de Claude à valider : 8 effets de stats (pas encore feu/foudre/vol de vie
+  sur coup), puissance par rareté, prix. Reste : invité réseau (section cachée), relance des propositions (R6),
+  garde-fou F4, son et éclat à l'enchantement, icône de la sève dans la bourse (losange provisoire), fusion (R2).
 - 2026-12-03 (Claude, fil « Ajouter l'événement Convoi Écrasé », branche `claude/project-thread-coqchj`) : **Convoi
   Écrasé** (GDD Événements aléatoires, R2, 4e événement). Piller ([Interagir]) = or tout de suite + embuscade annoncée
   par les anneaux d'arrivée (aussi pendant la pause : `wave_manager.gd > AMBUSH_ANY_PHASE`) ; rester près = escorte, le
@@ -1956,8 +1970,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-03 (Claude, fil « Ajouter une mécanique de progression », branche `claude/project-thread-4yhjcu`) :
-  **enchantement d'objets chez le forgeron** (GDD Artisanat d'objets R3, F3) : la Sève de Néon tombe déjà mais ne sert à rien.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >

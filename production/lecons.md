@@ -154,3 +154,10 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Son des portes : son jugé sur sa forme d'onde = faux : 97 % sous 400 Hz, muet sur portable et sans direction. Mesurer 400-5 000 Hz
   (≈ −20 dB/300 ms) et ENREGISTRER le bus Master dans la vraie arène (`AudioEffectRecord`, Dummy) : niveau, gauche/droite.
   Un temps sauté (pause sautée à la reprise) joue deux sons d'un coup : vu par la relecture, pas par moi.
+
+## Enchantement d'objets (2026-12-03)
+- Un écran déjà plein (Forgeron) ne prend pas une section de plus : la 1re capture débordait en 1080p, passé en onglets.
+  Capturer dès la 1re version d'un ajout d'interface, avant les tests fins.
+- Retirer puis reposer une source de stats rend des PV dès qu'elle touche les PV max (F5) : ne poser qu'une fois.
+- Une nouvelle clé dans un instantané casse le test d'or : ne l'écrire que si elle sert.
+

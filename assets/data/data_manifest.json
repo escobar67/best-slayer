@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"data_version": 106,
+	"data_version": 107,
 	"files": {
 		"arena_waves": "arena_waves.json",
 		"loot_items": "loot_items.json",
@@ -100,7 +100,8 @@
 			"max_rank": "integer",
 			"cost": "dictionary",
 			"mutations": "dictionary",
-			"heroes": "dictionary"
+			"heroes": "dictionary",
+			"enchant": "dictionary"
 		},
 		"enemies": {
 			"types": "dictionary",
