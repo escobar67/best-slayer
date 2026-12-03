@@ -12,7 +12,10 @@ const PARITY_MINUTE := 20.0
 const PROFILE_DRIFT := 0.1
 ## Écarts connus au 2026-12-02 (liste EXACTE) : à 20 min le modèle voit Demain-9 sous sa bande (ses objets la font moins
 ## monter que le Fantassin) ; à traiter par les objets (rapport production/qa/equilibrage-roles-2026-12-02.md).
-const KNOWN_LATE_GAPS := {"demain_9": "bas"}
+## 2026-12-03 (Faille Instable, décision de Juan David) : Sévère était déjà à ×0.99 pour une bande 0.80-0.90 (limite
+## 1.00 avec la tolérance) ; un 5e événement rebat les tirages des 40 graines (l'or des coffres n'y change rien,
+## vérifié à 0) et le passe à ×1.07. Écart réel du kit, noté comme connu ; le réglage de Sévère reste à faire.
+const KNOWN_LATE_GAPS := {"demain_9": "bas", "severe": "haut"}
 const REPORT_MINUTES: Array[float] = [5.0, 10.0, 15.0, 20.0, 25.0]
 
 

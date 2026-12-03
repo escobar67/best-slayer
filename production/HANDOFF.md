@@ -26,11 +26,22 @@
   couches qui montent de phase en phase (`music_model.gd > boss_layers / boss_phase_of`, `audio.json > music >
   boss_layers`). PC (`tools/audio/SFX/.integration/music/`) : `combat_contremaitre.wav` et `combat_final.wav`
   présents ; manquent `combat_mere_crachat.wav` et `combat_astrarique.wav` ; l'Astrarique n'a aucun thème publié
-  (joue la musique d'arène). data_version 108. Tests : `boss_bar_model_test.gd`, `music_model_test.gd`,
+  (joue la musique d’arène). data_version 109 (108 pris par la Faille Instable). Tests : `boss_bar_model_test.gd`, `music_model_test.gd`,
   `boss_fight_test.gd > test_epic_boss_bar_fills_during_intro_then_phase_card_and_death_effects_play`. Captures
   `production/qa/evidence/boss-epique-2026-12-03/` (outil `tools/qa/capture_boss_epique.gd`). Reste : invité en coop
   (pas de signal de phase répliqué : la barre change de phase mais la carte de phase ne s'affiche pas chez lui) ;
   juger au PC le rythme des cartes, l'intensité du flash et du gel, le volume des couches.
+- 2026-12-03 (Claude, fil « Avancer les tâches Best Slayer », PR #195, branche `claude/project-thread-raw3eq`) :
+  **Faille Instable**, événement du GDD (R2, F3) absent du code. Portail violet (poids 7, dès la vague 6, solo) ;
+  [Interagir] l'ouvre : 3 + ⌊vague ÷ 5⌋ coffres (max 8) à rafler AU CONTACT en 25 s (source de gains « chest »),
+  et des ennemis sortent (moitié du budget d'une vague, `WaveComposer.compose`). Tous ramassés ou 25 s écoulées : elle
+  se referme. Fichiers : `event_director.gd` (section Faille Instable, `open_breach`, `open_chest`), `event_rules.gd`
+  (`breach_chest_count`, `breach_danger`), `breach_chest.gd`, `events.json > faille_instable`, données v107, modèle
+  d'équilibrage (`balance_model.gd` : occupe la pause, le bot rafle l'or des coffres). GDD § Faille Instable.
+  Tests `tests/unit/events/breach_rules_test.gd` (3), `tests/integration/events/breach_event_test.gd` (6, dont un
+  vrai contact physique). Captures `production/qa/evidence/faille-instable-2026-12-03/`
+  (`tools/qa/capture_faille_instable.gd`). Reste : chez l'invité (coop), son d'ouverture et de coffre, vrai modèle de
+  coffre (primitives), test à la main sur PC.
 - 2026-12-03 (Claude, fil « Ajouter un contenu du GDD au jeu », branche `claude/project-thread-oh4q77`) : **boss
   adaptatifs, morceau 1** (GDD n° 13, jamais codé jusque-là ; Juan David veut avancer la construction du jeu). Le jeu compte
   la direction des esquives de chaque joueur (vue de sa caméra) pendant toute la partie, avec décroissance toutes les
