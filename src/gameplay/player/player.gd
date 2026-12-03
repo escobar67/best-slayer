@@ -20,6 +20,7 @@ const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const AimRules := preload("res://src/gameplay/player/aim_rules.gd")
+const AimAssistRules := preload("res://src/gameplay/player/aim_assist_rules.gd")
 const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const RosterKit := preload("res://src/gameplay/player/roster_kit.gd")
@@ -212,6 +213,9 @@ var _finisher_phases: Array = AttackRunner.DEFAULT_FINISHER_PHASES
 var _base_fov := 75.0
 var _was_on_floor := true
 var _shake := 0.0
+## Secousse (bruit lisse, F2) et coup de caméra directionnel des coups du héros, lus dans feedback.json (2026-12-03).
+var _shake_model: RefCounted = null
+var _kick: RefCounted = null
 ## Plan d'ultime (2026-11-25) : zoom pendant la préparation, éjection et coup de lentille à la frappe ; réglages par
 ## héros dans `heroes/<héros>.json > vfx > aaa > ult_camera` (absent = pas de plan). Caméra locale seulement.
 var _cast_cam := CastCamera.new()
@@ -222,6 +226,8 @@ const SwordArc := preload("res://src/vfx/sword_arc.gd")
 const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
 const SevereFx := preload("res://src/vfx/severe_fx.gd")
 const CastCamera := preload("res://src/gameplay/player/cast_camera.gd")
+const ShakeModel := preload("res://src/core/feedback/shake_model.gd")
+const CameraKickModel := preload("res://src/core/feedback/camera_kick_model.gd")
 const SequenceCamera := preload("res://src/gameplay/camera/sequence_camera.gd")
 const ScreenPunch := preload("res://src/vfx/screen_punch.gd")
 const BrecheFx := preload("res://src/vfx/breche_fx.gd")
@@ -393,7 +399,8 @@ func _ready() -> void:
 		# Héros distant ou bot (plan multijoueur E03a) : ni clavier, ni souris capturée, ni caméra courante. S'il est
 		# entré le premier dans l'arbre, sa caméra a pu devenir courante : elle passe la main (au héros local).
 		camera.current = false
-	shake_strength = 0.35 * float(_setting_gameplay("screen_shake", 1.0))
+	_build_shake_models()
+	shake_strength = float(_shake_model.max_offset) * float(_setting_gameplay("screen_shake", 1.0))
 	_progression = GameData.get_domain("progression")
 	_build_stat_block()
 	health = max_health
@@ -566,6 +573,68 @@ func _aimed(frame: RefCounted) -> RefCounted:
 
 func _aim_cfg() -> Dictionary:
 	return GameData.get_domain("hero_controller").get("aim", {})
+
+
+## Aide à la visée à la manette (viseur fixe, morceau 2 ; `AimAssistRules`, `aim > assist`) pour ce tick de stick droit
+## appuyé à `stick` (0 à 1) : `{"slow": facteur de vitesse de la caméra, "pull": Vector2(lacet, tangage) de collage}`.
+## Rien (`{}`) sans caméra, option coupée ou aucun ennemi visible près du centre de l'écran.
+func gamepad_aim_assist(stick: float, delta: float) -> Dictionary:
+	if camera == null or not camera.is_inside_tree() or not bool(_setting_gameplay("aim_assist", true)):
+		return {}
+	var cfg: Dictionary = _aim_cfg().get("assist", {})
+	if cfg.is_empty():
+		return {}
+	var cam_pos := camera.global_position
+	var cam_dir := -camera.global_basis.z
+	var reach := float(cfg.get("max_range_m", 30.0))
+	var points: Array = []
+	for enemy: Node in get_tree().get_nodes_in_group("enemy"):
+		var e := enemy as Node3D
+		if e == null or not e.is_inside_tree() or e.get("is_dead") == true \
+				or e.global_position.distance_to(global_position) > reach:
+			continue
+		points.append(e.global_position + Vector3.UP * float(cfg.get("target_height", 1.0)))
+	var cone := float(cfg.get("cone_deg", 6.0))
+	var i := AimAssistRules.pick(cam_pos, cam_dir, points, cone, reach + spring_arm.spring_length + 2.0)
+	if i < 0:
+		return {}
+	var target: Vector3 = points[i]
+	# Pas d'aide à travers un mur : la cible doit être vue depuis la caméra
+	var ray := PhysicsRayQueryParameters3D.create(cam_pos, target, 1, [get_rid()])
+	if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+		return {}
+	var angle := rad_to_deg(cam_dir.angle_to(target - cam_pos))
+	return {"slow": AimAssistRules.slowdown(angle, cone, float(cfg.get("slow_factor", 0.55))),
+		"pull": AimAssistRules.pull(AimAssistRules.error_to(cam_pos, cam_dir, target), stick,
+			float(cfg.get("pull_deg_s", 14.0)), delta)}
+
+
+## Tourne la caméra de `yaw` et `pitch` radians (positif = gauche, haut) sans l'inversion de l'axe vertical des options :
+## sert aux corrections automatiques (aide à la visée), pas aux gestes du joueur.
+func nudge_camera(yaw: float, pitch: float) -> void:
+	_rotate_camera(yaw, -pitch if bool(_setting_gameplay("invert_y", false)) else pitch)
+
+
+## Direction à plat de la visée (viseur fixe, morceau 2 du 2026-12-03) : compétences, charges, ultimes, plongée et
+## attaque en dash partent vers le viseur, pas vers le pivot de la caméra (les deux diffèrent en vue à l'épaule). Trame
+## sans visée (bot, rejeu, test d'or) : `aim_yaw` vaut le lacet du pivot, donc rien ne change.
+func aim_forward() -> Vector3:
+	return Vector3.FORWARD.rotated(Vector3.UP, aim_yaw)
+
+
+## Distance à l'horizontale du point du sol sous le viseur, bornée à [`aim.ground_min_m`, `max_m`] : une zone posée au
+## sol (Sceau de Sévère) tombe sous le viseur, sans dépasser sa portée. Viseur à l'horizontale ou vers le haut :
+## `max_m` (comportement d'avant). La hauteur de la poitrine se mesure au-dessus du sol réel (Sévère qui lévite, rebord).
+func aim_ground_distance(max_m: float) -> float:
+	var cfg := _aim_cfg()
+	var chest := global_position + Vector3.UP * float(cfg.get("origin_height", 1.2))
+	var height := float(cfg.get("origin_height", 1.2))
+	if is_inside_tree():
+		var ray := PhysicsRayQueryParameters3D.create(chest, chest + Vector3.DOWN * 50.0, 1, [get_rid()])
+		var floor_hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		if not floor_hit.is_empty():
+			height = chest.y - float((floor_hit["position"] as Vector3).y)
+	return AimRules.ground_distance(aim_pitch, height, minf(float(cfg.get("ground_min_m", 1.5)), max_m), max_m)
 
 
 ## Caméra : distance et hauteur depuis hero_controller.json > camera, champ de vision depuis Options > Vidéo.
@@ -1046,7 +1115,7 @@ func _request_attack() -> void:
 ## et frappe chaque ennemi traversé (une fois chacun). Petite récupération à la fin : c'est un engagement.
 func _start_dash_attack() -> void:
 	var dir := _dash_direction if (is_dashing or _ticks_since_dash < 999) and _dash_direction.length() > 0.1 \
-			else Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
+			else aim_forward()
 	is_dashing = false
 	_ticks_since_dash = 999   # une seule attaque en dash par dash
 	_consume_return_cut()
@@ -1119,9 +1188,12 @@ func _process_dash_strike() -> void:
 		# Revue AAA (2026-11-25) : le son de touche du héros (avant : « hit » commun) ; l'attaque en dash et le coup
 		# chargé sont des coups lourds (arrêt « heavy », secousse de finisher), comme le dit `feedback.json > heavy_tags`
 		Audio.play(_attack_sfx("impact", "hit"), global_position)
-		var heavy_strike := any_crit or _special_kind in ["dash", "charge"]
-		_hit_stop(Feedback.ms("heavy") if heavy_strike else Feedback.ms("hit"), hit_bodies)
-		add_shake(Feedback.trauma("finisher") if heavy_strike else Feedback.trauma("hit"))
+		# Paliers (2026-12-03) : critique > coup spécial lourd > coup pour l'arrêt ; secousse de finisher pour le spécial
+		var special := _special_kind in ["dash", "charge"]
+		var stop_kind := "crit" if any_crit else ("heavy" if special else "hit")
+		_hit_stop(Feedback.ms(stop_kind), hit_bodies)
+		add_shake(Feedback.trauma("finisher" if special else stop_kind))
+		add_kick("finisher" if special else ("crit" if any_crit else "light"), _attack_dir)
 	if _strike_ticks_left <= 0:
 		_strike_recover = int(_strike_cfg.get("recover_ticks", 8))
 		if hero_id == "demain_9" and not _dash_strike_connected and _special_kind == "dash":
@@ -1160,7 +1232,7 @@ func _start_plunge() -> void:
 	_cancel_attack()
 	_clear_combo_flags()
 	_plunging = true
-	_plunge_dir = Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
+	_plunge_dir = aim_forward()
 	velocity.x *= 0.3
 	velocity.z *= 0.3
 	_plunge_windup = int(_plunge_cfg.get("windup_ticks", 0))
@@ -1211,7 +1283,7 @@ func _start_air_cast() -> void:
 	_air_cast_left = int(cfg["hover_ticks"])
 	_air_cast_tick = 0
 	velocity = Vector3.ZERO
-	body.rotation.y = pivot.rotation.y
+	body.rotation.y = aim_yaw
 	_roster_kit.severe_air_cast_begin(float(cfg["impact_tick"]) / float(Engine.physics_ticks_per_second))
 	special_attack.emit("plunge")
 
@@ -1518,8 +1590,13 @@ func _deal_attack_hits(k: int, n: int) -> void:
 	if orb_count > 0:
 		Audio.play("reflect", global_position)
 	if hit_count + orb_count > 0:
-		_hit_stop(Feedback.ms("heavy") if finisher or any_crit else Feedback.ms("hit"), hit_bodies)
-		add_shake(0.5 if finisher else 0.25)
+		# Paliers de force de frappe (2026-12-03) : finisher > critique > coup ; arrêt, secousse et kick lus dans
+		# feedback.json (hitstop_ms, shake, shake > kick). Présentation locale seulement (ADR-0005).
+		var tier := "finisher" if finisher else ("crit" if any_crit else "hit")
+		_hit_stop(Feedback.ms(tier), hit_bodies)
+		add_shake(Feedback.trauma(tier))
+		if hit_count > 0:
+			add_kick("light" if tier == "hit" else tier, _attack_dir)
 
 
 ## Options communes des coups du héros (équipe, source, stats d'attaque).
@@ -1562,7 +1639,7 @@ func aim_preview() -> Dictionary:
 	elif hero_id == "breche":
 		reach = attack_range * stat("rempart_range_mult")
 		convergence = float(hero.get("attack", {}).get("convergence", 0.0)) * stat("rempart_range_mult")
-	return {"dir": Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y), "reach": reach, "convergence": convergence,
+	return {"dir": aim_forward(), "reach": reach, "convergence": convergence,
 		"step": step, "finisher": n > 0 and step == n - 1, "dead": _dead}
 
 
@@ -1630,7 +1707,7 @@ func _use_skill() -> void:
 		return
 	_moves.cancel()   # la compétence part : charge et piqué s'arrêtent
 	if _roster_kit:
-		var aim := Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
+		var aim := aim_forward()
 		_roster_kit.use_skill(aim)
 		if not recast:
 			_skill_cooldown_left = _skill_cooldown_total()
@@ -1646,16 +1723,17 @@ func _use_skill() -> void:
 					_manual_recall = true
 					recalled_primary = true
 		if recalled_primary and special_count("unique_recall_blades") > 0:
-			var aim := Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
+			var aim := AimRules.vector(aim_yaw, maxf(aim_pitch, 0.0))   # même hauteur que la lame principale
 			var count := int(ItemDB.special_param("unique_recall_blades", "count", 4.0))
 			var spread := ItemDB.special_param("unique_recall_blades", "spread_rad", 0.6)
 			for i in count:
 				var angle := lerpf(-spread * 0.5, spread * 0.5, float(i) / maxf(count - 1, 1))
 				_spawn_boomerang(aim.rotated(Vector3.UP, angle), false)
 		return
-	var dir := Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
+	# Lame vers le viseur, en hauteur aussi (un viseur baissé la garde à plat : à 1,1 m elle touche déjà les ennemis au sol)
+	var dir := AimRules.vector(aim_yaw, maxf(aim_pitch, 0.0))
 	_manual_recall = false
-	body.rotation.y = pivot.rotation.y
+	body.rotation.y = aim_yaw
 	_boomerangs.clear()
 	# « Boomerang Jumeau » et « Lame de renfort » : lames supplémentaires en éventail, sans limite de nombre
 	var total := 1 + special_count("twin_boomerang") + roundi(stat("blade_count_add"))
@@ -1855,7 +1933,7 @@ func _front_block(packet: RefCounted) -> float:
 	if packet.soft or packet.source == null or not is_instance_valid(packet.source):
 		return 1.0
 	var c: Dictionary = hero["combos"]["charge"]
-	return HeroMoves.front_block_multiplier(global_position, Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y),
+	return HeroMoves.front_block_multiplier(global_position, aim_forward(),
 		packet.origin, float(c.get("front_half_angle_deg", 70.0)), float(c.get("front_block", 0.6)))
 
 
@@ -1918,7 +1996,7 @@ func on_damage(final: int, packet: RefCounted) -> void:
 	_moves.cancel()
 	_flash(Color(1.0, 0.15, 0.1))
 	Audio.play("hurt", global_position)
-	add_shake(0.7)
+	add_shake(Feedback.trauma("hurt"))
 	_hit_stop(Feedback.ms("hurt"))
 	if health <= 0.0:
 		_die()
@@ -2752,11 +2830,11 @@ func _fantassin_slash_fx(origin: Vector3) -> void:
 
 func _update_body_rotation(delta: float, input_dir: Vector3) -> void:
 	if _severe_casting():
-		body.rotation.y = pivot.rotation.y
+		body.rotation.y = aim_yaw
 		return
 	var look_dir := input_dir
 	if is_charging():
-		look_dir = Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)   # la charge vise où regarde la caméra
+		look_dir = aim_forward()   # la charge vise le viseur
 	elif _moves != null and _moves.diving:
 		look_dir = _moves.dive_dir
 	elif is_dashing:
@@ -2783,11 +2861,17 @@ func _update_camera(delta: float) -> void:
 		if not _cast_cam.active():
 			spring_arm.spring_length = _camera_distance + camera_extra_distance
 	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-fov_rate * delta))
-	_shake = maxf(_shake - delta * 2.5, 0.0)
-	var s := _shake * _shake * shake_strength
-	var cr := Rng.cosmetic()
-	camera.h_offset = cr.randf_range(-1.0, 1.0) * s
-	camera.v_offset = cr.randf_range(-1.0, 1.0) * s
+	# Secousse F2 (2026-12-03) : décroissance et bruit lisse du ShakeModel (même horloge que le roulis de
+	# Feedback._apply_roll), plus le kick directionnel ; horloge réelle : la caméra bouge pendant l'arrêt sur image.
+	if _shake_model == null:
+		_build_shake_models()
+	_shake = maxf(_shake - delta * float(_shake_model.decay), 0.0)
+	_shake_model.trauma = _shake
+	var now_s := Time.get_ticks_msec() / 1000.0
+	var o: Vector3 = _shake_model.offset(now_s, shake_strength / maxf(float(_shake_model.max_offset), 0.001))
+	var k: Vector2 = _kick.offset(now_s, _motion_scale())
+	camera.h_offset = o.x + k.x
+	camera.v_offset = o.y + k.y
 
 
 ## Décalage d'épaule voulu (m) : `offset × part` (part bornée à [0, 1]), réduit pour garder `margin` m devant un
@@ -2821,6 +2905,34 @@ func _update_shoulder(delta: float) -> void:
 
 func add_shake(amount: float) -> void:
 	_shake = minf(_shake + amount, 1.0)
+
+
+## Coup de caméra directionnel (« kick ») d'un coup du héros : `kind` = "light", "crit" ou "finisher"
+## (`feedback.json > shake > kick > <kind>_m`), `world_dir` = sens du coup. Réduit ou coupé par Options > Secousse de
+## l'écran (appliqué dans `_update_camera`). Présentation locale seulement (ADR-0005).
+##   add_kick("crit", _attack_dir)
+func add_kick(kind: String, world_dir: Vector3) -> void:
+	if not is_local or camera == null:
+		return
+	if _kick == null:
+		_build_shake_models()
+	var amount := float(_kick_cfg().get(kind + "_m", 0.0))
+	_kick.kick(Time.get_ticks_msec() / 1000.0, amount, CameraKickModel.screen_dir(world_dir, camera.global_basis))
+
+
+## Réglages du kick : `feedback.json > shake > kick` ({} si absent : pas de kick).
+func _kick_cfg() -> Dictionary:
+	var sh: Variant = Feedback.cfg.get("shake", {})
+	var kc: Variant = (sh as Dictionary).get("kick", {}) if sh is Dictionary else {}
+	return kc if kc is Dictionary else {}
+
+
+func _build_shake_models() -> void:
+	var fb: Dictionary = Feedback.cfg
+	_shake_model = ShakeModel.new(float(fb.get("shake_max_offset", 0.35)), float(fb.get("shake_max_roll_deg", 2.0)),
+			float(fb.get("shake_decay_per_s", 2.5)))
+	var kc := _kick_cfg()
+	_kick = CameraKickModel.new(float(kc.get("in_s", 0.03)), float(kc.get("out_s", 0.12)))
 
 
 ## Arrêt sur image LOCAL (ADR-0005) : fige l'affichage du héros, de la caméra et des cibles touchées ;
@@ -3095,10 +3207,10 @@ func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 	# Montée en charge : les fissures turquoise s'embrasent, colonne d'énergie autour du héros
 	if hero_id == "severe" and SevereFx.enabled(self):
 		SevereFx.crown_windup(get_parent(), global_position, float(u.get("windup", 0.3)),
-			Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y))
+			aim_forward())
 	elif hero_id == "breche" and BrecheFx.enabled(self):
 		BrecheFx.citadel_windup(get_parent(), global_position, float(u.get("windup", 0.3)),
-			Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y))
+			aim_forward())
 	elif hero_id == "demain_9" and DemainFx.enabled(self):
 		DemainFx.ultimate_windup(self, float(u.get("windup", 0.3)))
 	elif hero_id == "fantassin" and FantassinFx.enabled(self):
@@ -3116,9 +3228,9 @@ func _release_ultimate() -> void:
 	_release_cast_camera()
 	_hurt_ticks = maxi(_hurt_ticks, _sec_to_ticks(float(u.get("invulnerability", 0.5)) - float(u.get("windup", 0.3))))
 	if _roster_kit:
-		_roster_kit.ultimate(Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y))
+		_roster_kit.ultimate(aim_forward())
 		if hero_id == "severe" and SevereFx.enabled(self):
-			SevereFx.crown_release(get_parent(), global_position, Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y),
+			SevereFx.crown_release(get_parent(), global_position, aim_forward(),
 				float(u.get("half_angle_deg", 33.0)))
 		elif hero_id == "breche" and BrecheFx.enabled(self):
 			pass   # l'onde de la Citadelle porte déjà tout l'effet (pics, déchirures, éclats)
