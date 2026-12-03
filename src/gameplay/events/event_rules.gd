@@ -6,6 +6,7 @@ extends RefCounted
 ##   var pct := EventRules.pact_cost(pacts_done, cfg["events"]["autel_pacte"])   # 0,10 puis 0,20 puis 0,30
 
 const SOURCE_PREFIX := "event:"
+const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
 
 
 ## Vrai si une fenêtre d'événement s'ouvre après la vague `wave` dans ce mode (R1).
@@ -178,3 +179,25 @@ static func convoy_ambush_entries(count: int, convoy: Dictionary, rng: RefCounte
 		var pick: Dictionary = rng.pick_weighted(types)
 		out.append({"type": str(pick.get("id", "faucheur")), "elite": false, "affix": ""})
 	return out
+
+
+# --- Faille Instable (R2, F3) ---------------------------------------------------------------------------
+
+## F3 — coffres de la Faille Instable : `chests_base` + ⌊vague ÷ `chests_per_waves`⌋, plafonné à `chests_max`.
+## Exemple (3, 5, 8) : vague 3 → 3 ; vague 10 → 5 ; vague 30 → 8.
+static func breach_chest_count(wave: int, breach: Dictionary) -> int:
+	var per := maxi(int(breach.get("chests_per_waves", 5)), 1)
+	return clampi(int(breach.get("chests_base", 3)) + floori(float(maxi(wave, 0)) / per), 0,
+		int(breach.get("chests_max", 8)))
+
+
+## F3 — danger : ennemis supplémentaires achetés avec `danger_budget_mult` × le budget de la vague `wave`
+## (même achat pondéré et mêmes Élites qu'une vague, `WaveComposer.compose`), entrées {type, elite, affix}.
+## `waves` : flux du tirage (`events`). `waves_cfg` / `enemy_cfg` : domaines `arena_waves` / `enemies`.
+static func breach_danger(wave: int, breach: Dictionary, waves_cfg: Dictionary, enemy_cfg: Dictionary,
+		waves: RefCounted) -> Array:
+	var cfg := waves_cfg.duplicate()
+	var specials: Dictionary = (cfg.get("specials", {}) as Dictionary).duplicate()
+	specials["faille_instable"] = {"budget_mult": float(breach.get("danger_budget_mult", 0.5))}
+	cfg["specials"] = specials
+	return WaveComposer.compose(maxi(wave, 1), "faille_instable", 1, cfg, enemy_cfg, waves, waves)
