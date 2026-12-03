@@ -31,6 +31,9 @@
 	},
 	"astrarique": {
 		"name": "L’ASTRARIQUE",
+		"epithet": "Gardienne des astres morts",
+		"sub": "« Le ciel a ses horaires. »",
+		"phase_titles": {"2": "Les astres s’alignent. Pas pour toi."},
 		"model": {
 			"_doc": "Modèle 3D riggé (tools/blender/build_bosses.py, src/gameplay/bosses/boss_model.gd) : scene = GLB ; scale = agrandissement en jeu (le modèle est construit à 2 m environ) ; loops = clips d'attaque joués en boucle pendant la phase active ; step_interval = secondes entre deux pas sonores en marche (0 = aucun) ; telegraph = couleur du liseré de préparation ; glow = éclat au repos du matériau lumineux (yeux, gueule, cœur) ; glow_boost = éclat ajouté en fin de préparation (×(1 + glow_boost)) ; brightness = éclaircissement de la texture peinte (1 = tel quel, absent = 1) ; offset_y = décalage vertical du modèle en mètres (absent = 0).",
 			"scene": "res://assets/models/bosses/bos_astrarique_rig.glb",
@@ -138,6 +141,8 @@
 			"brightness": 1.15
 		},
 		"sub": "« Pause café terminée. »",
+		"epithet": "Maître des presses de la Fonderie",
+		"phase_titles": {"2": "Heures supplémentaires. Non payées."},
 		"health": 6000.0,
 		"damage_mult": 1.0,
 		"intro_time": 2.0,
@@ -248,6 +253,8 @@
 			"glow_boost": 1.5
 		},
 		"sub": "« Ouvrez grand. »",
+		"epithet": "Matrice des cuves",
+		"phase_titles": {"2": "Elle a encore faim."},
 		"health": 5500.0,
 		"damage_mult": 1.0,
 		"intro_time": 2.0,
@@ -351,6 +358,8 @@
 			"brightness": 1.15
 		},
 		"sub": "« Tout se recycle. Surtout toi. »",
+		"epithet": "La mâchoire de l’arène",
+		"phase_titles": {"2": "Rien ne se perd.", "3": "Tout se transforme. En toi."},
 		"health": 94000.0,
 		"damage_mult": 1.6,
 		"intro_time": 2.5,

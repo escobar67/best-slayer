@@ -30,6 +30,7 @@ const DEFAULTS := {
 	"menu_layers": [0.8, 0.0, 0.0],  # hub / menus : base seule
 	"break_layers": [1.0, 0.25, 0.0],
 	"match_theme": "",
+	"boss_layers": {"intro": [1.0, 0.0, 0.0], "first": [1.0, 1.0, 0.0], "last": [1.0, 1.0, 1.0]},
 	"low_health_ratio": 0.2,
 	"low_health_db": -27.0,
 }
@@ -143,3 +144,40 @@ static func step_volume(current: float, target: float, dt: float, fade_s: float 
 	if target > current:
 		return minf(current + rate * dt, target)
 	return maxf(current - rate * dt, target)
+
+
+## Couches d'un thème de boss selon le moment du combat (boss épiques, 2026-12-03 ; `audio.json > music >
+## boss_layers`) : pendant l'entrée, la base seule ; puis `first` en phase 1 et `last` à la dernière phase, les phases
+## intermédiaires à mi-chemin. Héros local mort : mêmes réductions que `targets`.
+##   MusicModel.boss_layers(false, 2, 2, false)   # [1, 1, 1]
+static func boss_layers(intro: bool, phase: int, phase_count: int, hero_dead := false) -> Array:
+	var cfg: Dictionary = setting("boss_layers") if setting("boss_layers") is Dictionary else {}
+	var l: Array
+	if intro:
+		l = (cfg.get("intro", [1.0, 0.0, 0.0]) as Array).duplicate()
+	else:
+		var first: Array = cfg.get("first", [1.0, 1.0, 0.0])
+		var last: Array = cfg.get("last", [1.0, 1.0, 1.0])
+		var k := 1.0 if phase_count <= 1 else clampf(float(phase - 1) / float(phase_count - 1), 0.0, 1.0)
+		l = []
+		for i in LAYER_COUNT:
+			l.append(lerpf(float(first[i]), float(last[i]), k))
+	if hero_dead:
+		l[2] = 0.0
+		l[1] = minf(float(l[1]), 0.4)
+	return l
+
+
+## Phase d'un boss lue sur sa vie (x = phase courante, y = nombre de phases) : un seuil `t` de ]0, 1[ est franchi quand
+## la vie relative est ≤ t. Fonctionne aussi chez l'invité, qui ne reçoit que la vie.
+##   MusicModel.boss_phase_of(0.4, [0.66, 0.33])   # Vector2i(2, 3)
+static func boss_phase_of(health_ratio: float, thresholds: Array) -> Vector2i:
+	var count := 1
+	var passed := 0
+	for t in thresholds:
+		var f := float(t)
+		if f > 0.0 and f < 1.0:
+			count += 1
+			if health_ratio <= f + 0.0005:
+				passed += 1
+	return Vector2i(passed + 1, count)

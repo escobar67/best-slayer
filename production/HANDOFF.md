@@ -11,6 +11,26 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, fil « Rendre les combats de boss épiques », PR #196, branche `claude/project-thread-49rl36`) :
+  **boss épiques** (Juan David : « la barre de vie […] super simple », « rendre le boss beaucoup plus épique »).
+  1) **Barre de vie** dessinée en code (`src/ui/hud_boss_bar.gd`, réglages `hud.json > boss_bar`) : cadre en pointe,
+  dégradé, traîne claire des dégâts, graduations, marques de phase en losange qui éclatent au franchissement,
+  « PHASE II » et pourcentage ; elle se remplit pendant l'entrée (`fill_share` × `intro_time`). Phase lue sur la vie :
+  marche aussi chez l'invité. Logique pure `boss_bar_model.gd` (`fill_ratio`, `trail_step`, `markers_passed`,
+  `roman`, `phase_line`). 2) **Mise en scène** locale (`src/ui/hud_boss_show.gd`, `feedback.json > boss_show`) :
+  entrée = bandes cinéma + flash à la couleur du boss + secousse + carte (épithète, NOM, sous-titre) ; phase = flash,
+  gel d'image 180 ms du boss et de la caméra (hitstop, pas de ralenti global, ADR-0005), carte « PHASE II » + titre ;
+  mort = gel 260 ms, flash, secousse (pas de carte : l'offre ou l'écran de fin s'ouvrent aussitôt). Remplace les
+  bannières génériques boss/phase de `hud_extra.gd`. 3) **Textes** `bosses.json > epithet, phase_titles` (+ `sub` de
+  l'Astrarique) : propositions à valider. 4) **Musique** : thèmes par couches = base seule pendant l'entrée, puis
+  couches qui montent de phase en phase (`music_model.gd > boss_layers / boss_phase_of`, `audio.json > music >
+  boss_layers`). PC (`tools/audio/SFX/.integration/music/`) : `combat_contremaitre.wav` et `combat_final.wav`
+  présents ; manquent `combat_mere_crachat.wav` et `combat_astrarique.wav` ; l'Astrarique n'a aucun thème publié
+  (joue la musique d'arène). data_version 108. Tests : `boss_bar_model_test.gd`, `music_model_test.gd`,
+  `boss_fight_test.gd > test_epic_boss_bar_fills_during_intro_then_phase_card_and_death_effects_play`. Captures
+  `production/qa/evidence/boss-epique-2026-12-03/` (outil `tools/qa/capture_boss_epique.gd`). Reste : invité en coop
+  (pas de signal de phase répliqué : la barre change de phase mais la carte de phase ne s'affiche pas chez lui) ;
+  juger au PC le rythme des cartes, l'intensité du flash et du gel, le volume des couches.
 - 2026-12-03 (Claude, fil « Ajouter un contenu du GDD au jeu », branche `claude/project-thread-oh4q77`) : **boss
   adaptatifs, morceau 1** (GDD n° 13, jamais codé jusque-là ; Juan David veut avancer la construction du jeu). Le jeu compte
   la direction des esquives de chaque joueur (vue de sa caméra) pendant toute la partie, avec décroissance toutes les
@@ -1967,7 +1987,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-03 (Claude, fil « Rendre les combats de boss épiques », branche `claude/project-thread-49rl36`) : **boss épiques** — barre de vie de boss retravaillée (remplissage à l'arrivée, traîne de dégâts, marques de phase), annonce nom + titre à l'entrée et à chaque phase, effets d'entrée/phase (flash, ralenti court, secousse), musique de boss par phase. Fichiers visés : `hud_extra.gd`, `boss_bar_model.gd`, `boss_base.gd`, `music_*`, `bosses.json`, `hud.json`, `feedback.json`.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
