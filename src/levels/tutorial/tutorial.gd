@@ -12,7 +12,6 @@ extends "res://src/levels/hub/hub.gd"
 ##     l'accueil avec confirmation, Options ; pas d'abandon).
 ## Données : `assets/data/tutorial.json`. Captures : `tools/qa/capture_accueil_tutoriel.gd`.
 
-const TelegraphDecal := preload("res://src/vfx/telegraph_decal.gd")
 const TutorialModel := preload("res://src/levels/tutorial/tutorial_model.gd")
 const PauseMenu := preload("res://src/ui/pause_menu.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
