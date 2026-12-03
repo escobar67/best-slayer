@@ -1,0 +1,87 @@
+extends SceneTree
+## La Fonderie jouable (2026-12-03) depuis la caméra de jeu : début de partie, héros en mouvement pendant une vague,
+## dash, puis vue large (caméra reculée) à comparer au moodboard `moodboard/arene-industrielle.png`.
+## Lignes « PERF » : appels de dessin, objets, primitives. « ENEMIES » : ennemis vivants, et combien sont hors du muret.
+##   xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 --resolution 1600x900 \
+##     --fixed-fps 30 --audio-driver Dummy -s res://tools/qa/capture_fonderie.gd -- <suffixe>
+
+const MapCatalog := preload("res://src/core/map_catalog.gd")
+const GameData := preload("res://src/core/game_data.gd")
+const OUT := "res://production/qa/evidence/fonderie-jouable-2026-12-03/"
+var _suffix := "v1"
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		_suffix = args[0]
+	_run.call_deferred()
+
+
+func _shot(name: String) -> void:
+	for i in 2:
+		await process_frame
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	var file := "fonderie-%s-%s.jpg" % [name, _suffix]
+	var img := root.get_viewport().get_texture().get_image()
+	print("SHOT ", file, " ", img.save_jpg(ProjectSettings.globalize_path(OUT + file), 0.88))
+	print("PERF %s draw=%d objets=%d prims=%d" % [name, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+	var out := 0
+	var enemies := get_nodes_in_group("enemy")
+	for e: Node in enemies:
+		var p := (e as Node3D).global_position
+		if maxf(absf(p.x), absf(p.z)) > 24.0:
+			out += 1
+	print("ENEMIES %s vivants=%d hors_muret=%d" % [name, enemies.size(), out])
+
+
+## Maintient une action d'entrée pendant `frames` images.
+func _hold(action: StringName, frames: int) -> void:
+	Input.action_press(action)
+	for i in frames:
+		await process_frame
+	Input.action_release(action)
+
+
+func _run() -> void:
+	var settings := root.get_node("MatchSettings")
+	settings.set("map", "fonderie")
+	settings.set("hero", "fantassin")
+	settings.set("mutators", "off")
+	settings.set("mode", "tranche")
+	change_scene_to_file(MapCatalog.scene(GameData.get_domain("arena_maps"), "fonderie"))
+	for i in 90:
+		await process_frame
+	var player := get_first_node_in_group("player") as Node3D
+	player.set("hub_mode", true)   # invulnérable : on regarde l'arène, pas l'équilibrage
+	await _shot("1-debut")
+	# Attendre la vague, puis courir vers le nord-ouest (entre le socle et le muret) et dasher
+	for i in 240:
+		await process_frame
+	await _hold(&"move_forward", 45)
+	await _shot("2-vague-course")
+	Input.action_press(&"move_left")
+	Input.action_press(&"move_forward")
+	for i in 8:
+		await process_frame
+	Input.action_press(&"dash")
+	for i in 4:
+		await process_frame
+	Input.action_release(&"dash")
+	await _shot("3-dash")
+	Input.action_release(&"move_left")
+	Input.action_release(&"move_forward")
+	for i in 150:
+		await process_frame
+	await _shot("4-vague-plus-tard")
+	# Vue large : la caméra de jeu reculée et relevée
+	var arm := player.get("spring_arm") as SpringArm3D
+	if arm != null:
+		arm.spring_length = 16.0
+		arm.rotation.x = deg_to_rad(-22.0)
+	for i in 4:
+		await process_frame
+	await _shot("5-large")
+	quit()
