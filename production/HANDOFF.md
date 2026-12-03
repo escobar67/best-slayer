@@ -16,12 +16,38 @@
   David). Plan et inventaire : https://claude.ai/artifact/4wV8FNqCte9cTYYnUGu5DZ. Outil `tools/art/recibler_ual_severe.gd`
   (Quaternius UAL Standard, CC0, copie glTF J-Ponzo hors dépôt) -> `assets/animations/severe_banque.res` (11 clips) ;
   branchement par données `heroes/severe.json > animation_bank` (enabled faux = clips d'origine) via
-  `roster_animator.gd > apply_bank` (+ clés « hit » et « death ») ; données v112. Repos, combo 3 coups, charge, impact
+  `roster_animator.gd > apply_bank` (+ clés « hit » et « death ») ; données v113. Repos, combo 3 coups, charge, impact
   et mort remplacés ; lévitation, élévation, dash, plongeon, sceau et couronne gardent leurs clips. Tests :
   `tests/integration/heroes/severe_animation_bank_test.gd`, suite complète 2411 verts. Captures :
   `production/qa/evidence/severe-banque-avant-apres-2026-12-03.png` (planche), `severe-banque-jeu-avant-apres-2026-12-03.png`.
   Reste : avis de Juan David en jeu ; menu et fiche du héros lisent encore PROFILES (repos d'origine) ; prochaine étape
   logique = UAL 2 + Mixamo pour sceau/couronne, puis re-rig humanoïde de Brèche et Demain-9.
+- 2026-12-03 (Claude, fil « Illustrer les cartes d'amélioration », branche `claude/project-thread-wmtvl1`) : **cartes
+  d'amélioration illustrées** (audit visuel du 2026-12-03, axe 8, première moitié : le menu n'est pas traité ici). Chaque
+  carte solo a une zone d'illustration en haut : fond commun « Cour des Astres Morts », halo additif de la couleur de
+  rareté (plus fort au survol / à la sélection), emblème en métal peint avec ligne d'énergie, fondu vers l'encre sous la
+  ligne de rareté. 14 emblèmes (6 familles, 4 héros, mobilité, aimant, Unique, repli) produits sans IA par
+  `tools/art/gen_card_art.py` → `assets/ui/cards/` ; choix de l'emblème et mise en page dans `assets/ui/cards/card_art.json`
+  (Unique → objet → héros → famille → repli). Code : `src/ui/levelup_card_art.gd`, `levelup_card.gd` (carte 380 → 450 px
+  de base). La bande coop reste sans image (compacte). Tests `tests/unit/ui/levelup_card_art_test.gd` ; captures
+  `production/qa/evidence/levelup-{offer,rarities}-2026-12-03.png`. À juger au PC : taille des emblèmes, cartes d'un même
+  héros qui partagent l'emblème, hauteur de l'écran à 1280×720.
+- 2026-12-03 (Claude, fil « Appliquer l'audit visuel du jeu », branche `claude/project-thread-doj4of`, PR #199 fusionnée) :
+  **audit visuel, lot 1 : télégraphes au sol et étalonnage commun des arènes** (`/mnt/project-files/audits/audit-visuel-2026-12-03.md`,
+  axes 2 et 1). 1) Télégraphes : la bande rouge pure du grappin du Contremaître (et toutes les marques des boss) devient
+  un décal translucide : voile léger plus dense près du bord, bord lumineux fin, **jauge de timing** qui se remplit de
+  l'origine vers le bord (front lumineux, pulsation à la fin), zone pleine quand l'attaque est active. Shader
+  `assets/shaders/fx_telegraph_decal.gdshader`, matière `src/vfx/telegraph_decal.gd`, réglages `feedback.json >
+  telegraph > decal`. Branché sur `BossZones.mark_*` (+ `set_progress`) et les 4 boss, les flaques `hazard.gd`, la zone
+  du tutoriel et l'entraînement du hub (`TelegraphDecal.spawn_disc`). Réseau : l'invité reconstruit la même matière
+  (`world_props.gd`, clé « g ») et la jauge voyage dans l'octet d'opacité. 2) Arènes : `src/levels/arena/arena_grade.gd`
+  + `assets/data/arena_grade.json` (profils night / day) : courbe ombres froides / hautes lumières or sur la Cour et le
+  Radôme, brume et ciel teintés le jour. **Choix artistique en attente de Juan David** (option recommandée « jour
+  céleste » appliquée). data_version 112 (109 à 111 pris par d'autres fusions). Tests : `telegraph_decal_test.gd`,
+  `arena_grade_test.gd`, `world_props_test.gd` (+2), `net_replication_test.gd` adapté. Captures avant/après :
+  `production/qa/evidence/telegraphes-2026-12-03/` (outil `tools/qa/capture_telegraphes_sol.gd`). Reste : test à la
+  main (lisibilité en mouvement, mêlée), La Fonderie (PR #193) à brancher sur `ArenaGrade` quand elle sera fusionnée ;
+  hors lot : impact (axe 4) et HUD (axe 6) dans d'autres fils, occlusion caméra, placeholders 3D, cartes illustrées.
 - 2026-12-03 nuit (Claude, tâche planifiée « Grand chantier de nuit », PR #186, branche `claude/project-thread-i675rk`) :
   **viseur fixe, morceau 2** (suite de #181 ; décision de Juan David du 2026-12-02 : « tout part vers le viseur »).
   1) Compétences, charges (lâcher et orientation), ultimes (et leurs montées en charge), plongée, piqué de Demain-9,
