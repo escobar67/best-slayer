@@ -1947,6 +1947,10 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-12-03 (Claude, fil « Prendre la prochaine story du sprint », branche `claude/project-thread-gh4n1m`) :
+  **portes des vagues bâties dans le décor** (suite de « Prochaine étape » des portes du 2026-12-02 : « de vraies
+  ouvertures dans le décor pour que les portes soient des passages bâtis »). Un portail de pierre permanent à chaque
+  point de porte (piliers solides, arc, fond sombre), qui s'allume quand la vague est annoncée. PR brouillon `[En cours]`.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
