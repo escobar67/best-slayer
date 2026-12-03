@@ -18,6 +18,7 @@ const MatchMath := preload("res://src/gameplay/match/match_math.gd")
 const Rng := preload("res://src/core/rng.gd")
 const CoopFixture := preload("res://tests/integration/coop/coop_fixture.gd")
 const BossZones := preload("res://src/gameplay/bosses/boss_zones.gd")
+const TelegraphDecal := preload("res://src/vfx/telegraph_decal.gd")
 const HazardScript := preload("res://src/gameplay/enemies/hazard.gd")
 const EggScript := preload("res://src/gameplay/bosses/boss_egg.gd")
 const MarkerScript := preload("res://src/gameplay/match/revive_marker.gd")
@@ -428,25 +429,28 @@ func test_boss_marks_hazards_eggs_and_props_appear_on_the_guest_and_follow_the_h
 			guest_mark = d
 		else:
 			guest_orb = d
-	# Act : l'orbe file, la marque se densifie puis s'éteint
+	# Act : l'orbe file, la jauge de la marque avance puis la marque s'éteint
 	(made["orb"] as Node3D).global_position = Vector3(6.0, 1.0, -3.0)
-	BossZones.set_alpha(made["mark"], 0.8)
+	BossZones.set_progress(made["mark"], 0.8)
 	(made["mark"] as Node3D).visible = false
 	for i in 12:
 		await get_tree().physics_frame
 	var orb_after := guest_orb.global_position
-	var mark_after := [guest_mark.visible, ((guest_mark as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a]
+	var mark_after := [guest_mark.visible, TelegraphDecal.progress_of((guest_mark as MeshInstance3D).material_override)]
 	for k: String in made:
 		(made[k] as Node).queue_free()
 	await fx.call("wait_until", func() -> bool:
 		return _guest_kind("deco").is_empty() and _guest_kind("hazard").is_empty() and _guest_kind("egg").is_empty())
 	# Assert
-	var mat := (guest_mark as MeshInstance3D).material_override as StandardMaterial3D
-	assert_bool(mat.albedo_color.is_equal_approx(Color(VIOLET, 0.8))).is_true()
+	# Télégraphe au sol (audit visuel du 2026-12-03) : même matière que chez l'hôte, même couleur, jauge transmise
+	var mat := (guest_mark as MeshInstance3D).material_override
+	assert_bool(TelegraphDecal.is_decal(mat)).is_true()
+	assert_bool(TelegraphDecal.color_of(mat).is_equal_approx(VIOLET)).is_true()
 	assert_float(guest_mark.global_position.distance_to(Vector3(MARK_AT.x, BossZones.MARK_HEIGHT, MARK_AT.z))) \
 		.is_less_equal(POS_TOLERANCE)
 	assert_float(orb_after.distance_to(Vector3(6.0, 1.0, -3.0))).is_less_equal(POS_TOLERANCE)
-	assert_array(mark_after).is_equal([false, mat.albedo_color.a])
+	assert_bool(mark_after[0]).is_false()
+	assert_float(float(mark_after[1])).is_equal_approx(0.8, 1.0 / 255.0 + 0.001)
 	assert_bool(_guest_kind("deco").is_empty()).is_true()
 	assert_int(int((host.get("_replicator") as RefCounted).call("ref_of", local_fx))).is_equal(0)
 	local_fx.queue_free()

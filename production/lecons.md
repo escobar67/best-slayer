@@ -159,3 +159,7 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Son des portes : son jugé sur sa forme d'onde = faux : 97 % sous 400 Hz, muet sur portable et sans direction. Mesurer 400-5 000 Hz
   (≈ −20 dB/300 ms) et ENREGISTRER le bus Master dans la vraie arène (`AudioEffectRecord`, Dummy) : niveau, gauche/droite.
   Un temps sauté (pause sautée à la reprise) joue deux sons d'un coup : vu par la relecture, pas par moi.
+
+## Viseur fixe, morceau 2 (nuit du 2026-12-03)
+- Hauteur constante fausse dès que le héros quitte le sol (lévitation, rebord) : mesurer au-dessus du vrai sol. Tester
+  par la trame (`submit_frame`), avec ET sans visée, pas en écrivant `aim_yaw` à la main (vu par la relecture).

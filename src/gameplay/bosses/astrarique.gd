@@ -68,7 +68,8 @@ func _on_windup_start(attack_id: String) -> void:
 				mark.visible = false
 				_marks.append(mark)
 			var line := BossZones.mark_corridor(get_parent(), _axis_from, _axis_dir, float(_attack_cfg.get("length", 30.0)),
-					float(_attack_cfg.get("width", 2.2)), Color(VIOLET, 0.0))
+					float(_attack_cfg.get("width", 2.2)), Color(VIOLET, 0.5))
+			line.visible = false
 			_marks.append(line)
 		"dial":
 			_dial_start = rng.range_f(0.0, TAU)
@@ -83,12 +84,14 @@ func _windup_visual(t: float, delta: float, to_player: Vector3) -> void:
 			var count := _marks.size() - 1
 			for i in count:   # les marques s'allument une à une, puis la droite se dessine
 				(_marks[i] as Node3D).visible = t >= float(i) / float(count + 1)
-			BossZones.set_alpha(_marks[count], lerpf(0.0, 0.5, clampf((t - 0.6) / 0.4, 0.0, 1.0)))
+				BossZones.set_progress(_marks[i], t)
+			(_marks[count] as Node3D).visible = t >= 0.6
+			BossZones.set_progress(_marks[count], (t - 0.6) / 0.4)
 		"pendulum":
 			_fade_lines()
 		_:
 			for mark: MeshInstance3D in _marks:
-				BossZones.set_alpha(mark, lerpf(0.28, 0.6, t))
+				BossZones.set_progress(mark, t)
 
 
 func _on_release(attack_id: String) -> bool:
@@ -115,6 +118,7 @@ func _on_release(attack_id: String) -> bool:
 			_beam_hit.clear()
 			_marks.append(BossZones.mark_corridor(get_parent(), _axis_from, _axis_dir, float(_attack_cfg.get("length", 30.0)),
 					float(_attack_cfg.get("width", 2.2)), Color(0.82, 0.55, 1.0, 0.85)))
+			BossZones.set_progress(_marks[-1], 1.0)   # faisceau actif : zone pleine
 			Audio.play("boss_slam", global_position)
 			add_shake_to_heroes(0.5)
 		"dial":
@@ -148,7 +152,7 @@ func _active_tick(delta: float) -> Vector3:
 		"dial":
 			var wait := maxf(float(_attack_cfg.get("second_delay", 0.8)), float(GameData.get_domain("bosses").get("min_telegraph", 0.5)))
 			for mark: MeshInstance3D in _marks:
-				BossZones.set_alpha(mark, lerpf(0.28, 0.6, clampf(_time / wait, 0.0, 1.0)))
+				BossZones.set_progress(mark, _time / wait)
 			if _time >= wait:
 				_detonate(1)
 				BossZones.free_marks(_marks)
@@ -223,7 +227,7 @@ func _line_clock() -> float:
 func _fade_lines() -> void:
 	for line: Dictionary in _lines:
 		var span := maxf(float(line["at"]) - float(line["made"]), 0.01)
-		BossZones.set_alpha(line["mark"], lerpf(0.28, 0.62, clampf((_line_clock() - float(line["made"])) / span, 0.0, 1.0)))
+		BossZones.set_progress(line["mark"], (_line_clock() - float(line["made"])) / span)
 
 
 func _tick_pendulum() -> void:
