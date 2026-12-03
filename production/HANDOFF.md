@@ -11,6 +11,22 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, fil « Corriger les bugs de coop et des dégâts », branche `claude/project-thread-iwxn82`, PR non
+  fusionnée) : **retours du test coop à 3 (Sévère hôte, Fantassin, Demain-9)**. 1) **Saut de Demain-9** : saut + attaque
+  = piqué qui rebondit sur l'ennemi, décidé chez l'hôte ; quand l'invité prédisait autrement, il plongeait au sol, était
+  reposé 2 m plus haut puis faisait le yo-yo. L'élan de l'hôte est rejoué en entier et gommé comme un recul
+  (`src/net/prediction.gd`, `player.gd > _apply_net_acks`) ; test `tests/integration/net/prediction_demain_dive_test.gd`.
+  2) **Dégâts trop hauts / barre du boss** : le chiffre additionnait sans fin les coups de TOUS les joueurs sur la même
+  cible tant qu'ils ne s'arrêtaient pas (0,25-0,5 s) → « 50 000 » ; plafonné à 0,6 s de coups (`feedback.json > numbers >
+  merge_max_s`). Et un boss arrêté à son seuil de phase annonçait le coup entier alors qu'il n'en perdait qu'une partie
+  (ou rien pendant l'Étourdi au seuil) : `boss_base.gd` corrige `final_damage` (chiffre, total de partie, coups réseau).
+  PV des boss en coop inchangés (bosses.json > coop, ×3,7 à 3 joueurs : choix de design, non touché). 3) **Attaques des
+  autres invisibles en coop** : les invités ne recevaient que des « gestes » (animation) ; l'hôte envoie maintenant les
+  trames de chaque héros (`EventBatch.E_FRAMES`, protocole réseau 5) et l'invité les rejoue sur la réplique au tick
+  d'affichage (`player.gd > puppet` : présentation seulement, position/PV/dégâts de l'hôte ; `replica_world.gd`,
+  `host_replicator.gd`). Corrige aussi les croissants de Sévère figés. Test à 3 joueurs
+  `tests/integration/net/net_guest_puppets_test.gd`. 4) **Mode infini** noté dans `design/gdd/game-concept.md` > Idées à
+  explorer (rien de codé). Reste à valider à 2-3 PC : voir la PR (liste de vérifications).
 - 2026-12-03 (Claude, fil « Corriger l'occlusion caméra en mêlée », branche `claude/project-thread-x1hq5e`) : **occlusion
   caméra** (audit visuel du 2026-12-03, axe 5 : « dans la mêlée, le premier plan bouche la vue »). Présentation seulement
   (ADR-0005), bras de caméra et collisions inchangés. 1) Un ennemi plus proche de la caméra que le héros qui le recouvre

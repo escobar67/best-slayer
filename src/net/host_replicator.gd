@@ -8,6 +8,8 @@ extends RefCounted
 
 const SnapshotCodec := preload("res://src/net/snapshot_codec.gd")
 const EventBatch := preload("res://src/net/event_batch.gd")
+const InputChannel := preload("res://src/net/input_channel.gd")
+const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const NetIds := preload("res://src/net/net_ids.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const ProjectileScript := preload("res://src/gameplay/enemies/projectile.gd")
@@ -72,6 +74,12 @@ var skipped_decor := 0
 ## Nœuds posés près d'un boss HORS de sa physique (call_deferred, tween, minuteur) : non répliqués, comptés (E17).
 var decor_outside := 0
 var _hero_slots := {}
+## Trames appliquées à chaque héros depuis l'envoi précédent : emplacement → Array d'InputFrame (copies, renumérotées à
+## l'envoi). Envoyées en E_FRAMES : les invités rejouent les gestes des autres héros (retour du test coop du 2026-12-03).
+var _frames := {}
+## Dernière trame lue sur chaque héros (identifiant d'instance → trame) : un héros qui attend (pas de pas ce tick) garde
+## la même, qui n'est pas renvoyée.
+var _last_frames := {}
 
 
 ## Commence à suivre l'arène `arena_root` de la partie `match_server` (appelé au départ de la partie de l'hôte).
@@ -84,7 +92,10 @@ func attach(tree: SceneTree, match_server: Node, arena_root: Node, cfg: Dictiona
 		gate.name = "NetBossGate%d" % int(pair[0])
 		gate.process_physics_priority = int(pair[0])
 		var open: bool = pair[1]
-		gate.on_tick = func() -> void: _boss_window = open
+		gate.on_tick = func() -> void:
+			_boss_window = open
+			if open:
+				capture_frames()   # les héros ont joué leur tick (priorité 0) : leurs trames sont notées
 		root.add_child(gate)
 		_gates.append(gate)
 	tree.node_added.connect(_on_node_added)
@@ -116,6 +127,44 @@ func detach(tree: SceneTree) -> void:
 	_boss_parents.clear()
 	_entries.clear()
 	_order.clear()
+	_frames.clear()
+	_last_frames.clear()
+
+
+## Note la trame que chaque héros vient d'appliquer (une fois par tick, après les héros). Lecture seule.
+func capture_frames() -> void:
+	if server == null or not is_instance_valid(server):
+		return
+	for h: Node in server.call("heroes"):
+		if not is_instance_valid(h):
+			continue
+		var f: Variant = h.get("last_frame")
+		var key := h.get_instance_id()
+		if not (f is RefCounted) or _last_frames.get(key) == f:
+			continue   # aucune trame, ou héros qui attend sa trame (même trame qu'au tick précédent)
+		_last_frames[key] = f
+		var list: Array = _frames.get_or_add(int(h.get("slot")), [])
+		list.append(copy_frame(f))
+		if list.size() > InputChannel.MAX_FRAMES:
+			list.pop_front()
+
+
+## Copie d'une trame (le héros garde la sienne). Pure.
+static func copy_frame(f: RefCounted) -> RefCounted:
+	return InputFrame.make(int(f.get("tick")), f.get("move"), float(f.get("yaw")), int(f.get("buttons")),
+		int(f.get("held"))).call("with_aim", float(f.get("aim_yaw")), float(f.get("aim_pitch")))
+
+
+## Événements E_FRAMES des trames notées depuis l'envoi précédent, la dernière datée du tick `tick` ; vide les listes.
+func _frames_events(tick: int) -> void:
+	for slot: int in _frames:
+		var list: Array = _frames[slot]
+		if list.is_empty() or slot < 1 or slot > 8:
+			continue
+		for i in list.size():
+			(list[i] as RefCounted).set("tick", tick - (list.size() - 1 - i))   # suite continue : le paquet garde tout
+		_events.append([EventBatch.E_FRAMES, slot, tick, InputChannel.encode(list)])
+		list.clear()
 
 
 static func _walk(n: Node) -> Array[Node]:
@@ -282,6 +331,7 @@ func _link_hero(h: Node) -> void:
 func build(tick: int) -> Dictionary:
 	_announce()
 	_watch_changes(tick)
+	_frames_events(tick)
 	var heroes: Array = []
 	var slots := {}
 	for h: Node in server.call("heroes"):
