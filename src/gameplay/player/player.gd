@@ -568,6 +568,22 @@ func _aim_cfg() -> Dictionary:
 	return GameData.get_domain("hero_controller").get("aim", {})
 
 
+## Direction à plat de la visée (viseur fixe, morceau 2 du 2026-12-03) : compétences, charges, ultimes, plongée et
+## attaque en dash partent vers le viseur, pas vers le pivot de la caméra (les deux diffèrent en vue à l'épaule). Trame
+## sans visée (bot, rejeu, test d'or) : `aim_yaw` vaut le lacet du pivot, donc rien ne change.
+func aim_forward() -> Vector3:
+	return Vector3.FORWARD.rotated(Vector3.UP, aim_yaw)
+
+
+## Distance à l'horizontale du point du sol sous le viseur, bornée à [`aim.ground_min_m`, `max_m`] : une zone posée au
+## sol (Sceau de Sévère, frappe aérienne) tombe sous le viseur, sans dépasser sa portée. Viseur à l'horizontale ou
+## vers le haut : `max_m` (comportement d'avant).
+func aim_ground_distance(max_m: float) -> float:
+	var cfg := _aim_cfg()
+	return AimRules.ground_distance(aim_pitch, float(cfg.get("origin_height", 1.2)),
+		minf(float(cfg.get("ground_min_m", 1.5)), max_m), max_m)
+
+
 ## Caméra : distance et hauteur depuis hero_controller.json > camera, champ de vision depuis Options > Vidéo.
 func _apply_camera_settings() -> void:
 	var cam_cfg: Dictionary = GameData.get_domain("hero_controller").get("camera", {})
@@ -1046,7 +1062,7 @@ func _request_attack() -> void:
 ## et frappe chaque ennemi traversé (une fois chacun). Petite récupération à la fin : c'est un engagement.
 func _start_dash_attack() -> void:
 	var dir := _dash_direction if (is_dashing or _ticks_since_dash < 999) and _dash_direction.length() > 0.1 \
-			else Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
+			else aim_forward()
 	is_dashing = false
 	_ticks_since_dash = 999   # une seule attaque en dash par dash
 	_consume_return_cut()
@@ -1160,7 +1176,7 @@ func _start_plunge() -> void:
 	_cancel_attack()
 	_clear_combo_flags()
 	_plunging = true
-	_plunge_dir = Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
+	_plunge_dir = aim_forward()
 	velocity.x *= 0.3
 	velocity.z *= 0.3
 	_plunge_windup = int(_plunge_cfg.get("windup_ticks", 0))
@@ -1211,7 +1227,7 @@ func _start_air_cast() -> void:
 	_air_cast_left = int(cfg["hover_ticks"])
 	_air_cast_tick = 0
 	velocity = Vector3.ZERO
-	body.rotation.y = pivot.rotation.y
+	body.rotation.y = aim_yaw
 	_roster_kit.severe_air_cast_begin(float(cfg["impact_tick"]) / float(Engine.physics_ticks_per_second))
 	special_attack.emit("plunge")
 
@@ -1562,7 +1578,7 @@ func aim_preview() -> Dictionary:
 	elif hero_id == "breche":
 		reach = attack_range * stat("rempart_range_mult")
 		convergence = float(hero.get("attack", {}).get("convergence", 0.0)) * stat("rempart_range_mult")
-	return {"dir": Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y), "reach": reach, "convergence": convergence,
+	return {"dir": aim_forward(), "reach": reach, "convergence": convergence,
 		"step": step, "finisher": n > 0 and step == n - 1, "dead": _dead}
 
 
@@ -1630,7 +1646,7 @@ func _use_skill() -> void:
 		return
 	_moves.cancel()   # la compétence part : charge et piqué s'arrêtent
 	if _roster_kit:
-		var aim := Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
+		var aim := aim_forward()
 		_roster_kit.use_skill(aim)
 		if not recast:
 			_skill_cooldown_left = _skill_cooldown_total()
@@ -1646,16 +1662,17 @@ func _use_skill() -> void:
 					_manual_recall = true
 					recalled_primary = true
 		if recalled_primary and special_count("unique_recall_blades") > 0:
-			var aim := Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
+			var aim := aim_forward()
 			var count := int(ItemDB.special_param("unique_recall_blades", "count", 4.0))
 			var spread := ItemDB.special_param("unique_recall_blades", "spread_rad", 0.6)
 			for i in count:
 				var angle := lerpf(-spread * 0.5, spread * 0.5, float(i) / maxf(count - 1, 1))
 				_spawn_boomerang(aim.rotated(Vector3.UP, angle), false)
 		return
-	var dir := Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)
+	# Lame vers le viseur, en hauteur aussi (un viseur baissé la garde à plat : à 1,1 m elle touche déjà les ennemis au sol)
+	var dir := AimRules.vector(aim_yaw, maxf(aim_pitch, 0.0))
 	_manual_recall = false
-	body.rotation.y = pivot.rotation.y
+	body.rotation.y = aim_yaw
 	_boomerangs.clear()
 	# « Boomerang Jumeau » et « Lame de renfort » : lames supplémentaires en éventail, sans limite de nombre
 	var total := 1 + special_count("twin_boomerang") + roundi(stat("blade_count_add"))
@@ -1855,7 +1872,7 @@ func _front_block(packet: RefCounted) -> float:
 	if packet.soft or packet.source == null or not is_instance_valid(packet.source):
 		return 1.0
 	var c: Dictionary = hero["combos"]["charge"]
-	return HeroMoves.front_block_multiplier(global_position, Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y),
+	return HeroMoves.front_block_multiplier(global_position, aim_forward(),
 		packet.origin, float(c.get("front_half_angle_deg", 70.0)), float(c.get("front_block", 0.6)))
 
 
@@ -2752,11 +2769,11 @@ func _fantassin_slash_fx(origin: Vector3) -> void:
 
 func _update_body_rotation(delta: float, input_dir: Vector3) -> void:
 	if _severe_casting():
-		body.rotation.y = pivot.rotation.y
+		body.rotation.y = aim_yaw
 		return
 	var look_dir := input_dir
 	if is_charging():
-		look_dir = Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y)   # la charge vise où regarde la caméra
+		look_dir = aim_forward()   # la charge vise le viseur
 	elif _moves != null and _moves.diving:
 		look_dir = _moves.dive_dir
 	elif is_dashing:
@@ -3095,10 +3112,10 @@ func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 	# Montée en charge : les fissures turquoise s'embrasent, colonne d'énergie autour du héros
 	if hero_id == "severe" and SevereFx.enabled(self):
 		SevereFx.crown_windup(get_parent(), global_position, float(u.get("windup", 0.3)),
-			Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y))
+			aim_forward())
 	elif hero_id == "breche" and BrecheFx.enabled(self):
 		BrecheFx.citadel_windup(get_parent(), global_position, float(u.get("windup", 0.3)),
-			Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y))
+			aim_forward())
 	elif hero_id == "demain_9" and DemainFx.enabled(self):
 		DemainFx.ultimate_windup(self, float(u.get("windup", 0.3)))
 	elif hero_id == "fantassin" and FantassinFx.enabled(self):
@@ -3116,9 +3133,9 @@ func _release_ultimate() -> void:
 	_release_cast_camera()
 	_hurt_ticks = maxi(_hurt_ticks, _sec_to_ticks(float(u.get("invulnerability", 0.5)) - float(u.get("windup", 0.3))))
 	if _roster_kit:
-		_roster_kit.ultimate(Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y))
+		_roster_kit.ultimate(aim_forward())
 		if hero_id == "severe" and SevereFx.enabled(self):
-			SevereFx.crown_release(get_parent(), global_position, Vector3.FORWARD.rotated(Vector3.UP, pivot.rotation.y),
+			SevereFx.crown_release(get_parent(), global_position, aim_forward(),
 				float(u.get("half_angle_deg", 33.0)))
 		elif hero_id == "breche" and BrecheFx.enabled(self):
 			pass   # l'onde de la Citadelle porte déjà tout l'effet (pics, déchirures, éclats)
