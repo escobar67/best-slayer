@@ -267,6 +267,9 @@ func _connect_events() -> void:
 	if rift != null and not rift.is_connected("rift_announced", _on_rift):
 		rift.connect("rift_announced", _on_rift)
 		rift.connect("rift_rewarded", _on_rift_reward)
+	var observer: Node = wave_manager.get("boss_observer") if wave_manager else null
+	if observer != null and not observer.is_connected("habit_announced", _on_boss_habit):
+		observer.connect("habit_announced", _on_boss_habit)
 
 
 ## La Faille s'ouvre (GDD Événements aléatoires, « La Faille ») : bandeau après l'annonce de fin de vague.
@@ -288,6 +291,13 @@ func _on_rift_reward(slot: int, gains: Dictionary, _min_rarity: String) -> void:
 		parts.append(tr("+%d %s") % [int(gains[id]), tr(str(res.get("short", id)))])
 	var label := str((rift.get("cfg") as Dictionary).get("reward_label", "")) if rift else ""
 	hud.call("_show_banner", tr(label), tr("  ·  ").join(parts), false)
+
+
+## Boss adaptatifs (GDD Boss adaptatifs R6) : le boss dit une fois qu'il a repéré une habitude du joueur local.
+func _on_boss_habit(slot: int, _habit: String, boss_name: String, line: String) -> void:
+	if slot != Feedback.local_slot(self) or hud == null or line == "" or bool(wave_manager.get("game_over")):
+		return
+	hud.call("_show_banner", tr(boss_name), tr(line), false)
 
 
 func _on_event(id: String, label: String, sub: String) -> void:
