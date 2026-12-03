@@ -26,11 +26,34 @@
   couches qui montent de phase en phase (`music_model.gd > boss_layers / boss_phase_of`, `audio.json > music >
   boss_layers`). PC (`tools/audio/SFX/.integration/music/`) : `combat_contremaitre.wav` et `combat_final.wav`
   présents ; manquent `combat_mere_crachat.wav` et `combat_astrarique.wav` ; l'Astrarique n'a aucun thème publié
-  (joue la musique d’arène). data_version 110 (108 et 109 pris par la Faille Instable et La Fonderie). Tests : `boss_bar_model_test.gd`, `music_model_test.gd`,
+  (joue la musique d’arène). data_version 111 (108, 109 et 110 pris par la Faille Instable, La Fonderie et l'impact des coups). Tests : `boss_bar_model_test.gd`, `music_model_test.gd`,
   `boss_fight_test.gd > test_epic_boss_bar_fills_during_intro_then_phase_card_and_death_effects_play`. Captures
   `production/qa/evidence/boss-epique-2026-12-03/` (outil `tools/qa/capture_boss_epique.gd`). Reste : invité en coop
   (pas de signal de phase répliqué : la barre change de phase mais la carte de phase ne s'affiche pas chez lui) ;
   juger au PC le rythme des cartes, l'intensité du flash et du gel, le volume des couches.
+- 2026-12-03 (Claude, fil « Ajouter de l'impact aux coups », PR #198, branche `claude/project-thread-uqolav`) : **impact des
+  coups du héros** (audit visuel du 2026-12-03, axe 4 : « seul le chiffre réagit »). Tout existait mais trop faible ou
+  coupé ; repris en feedback local (ADR-0005), sans toucher aux dégâts ni au serveur. 1) **Flash** : pic blanc de 2 images
+  sur tout le corps puis déclin expo vers la couleur d'attaque (décision du 2026-11-23 gardée pour la traîne) ; critique
+  plus fort et ×1,3 plus long ; repli photosensible = liseré faible plafonné (6/s), jamais de pic blanc
+  (`src/vfx/hit_flash_curve.gd`, `rim_flash.gd > hit`, `flash_gate.gd > resolve`, `enemy_base.gd > _flash(crit)`,
+  `replica_world.gd`). 2) **Écrasement** du corps visuel qui garde le volume (`hit_squash.gd`, `hit_common.squash`, pas
+  sur les boss). 3) **Hit-stop par paliers** hit 50 / heavy 80 / crit 90 / finisher 100 ms, budget 160 ms/s ; Sévère :
+  projectile critique = « crit » (`player._deal_attack_hits`, `roster_kit.impact_feel(…, is_crit)`). 4) **Secousse** :
+  la caméra lit enfin `feedback.json` (ShakeModel, bruit lisse, roulis aussi pendant le gel) au lieu de 0,35 / 2,5 en
+  dur ; combo 0,25, crit 0,4, projectile 0,15 (Sévère secoue enfin) ; **kick directionnel** (`camera_kick_model.gd`,
+  `shake.kick`), coupé avec l'option secousse 0. 5) **Étincelles** : plus de doublon CPU+GPU (la gerbe CPU ne sert
+  qu'en secours), gerbes GPU par palier light 10 / heavy 18 / crit 24 / finisher 28, cône 30–45°, vie 0,28 s ;
+  photosensible : éclat ×0,5, pas de lumière. 6) **Chiffre critique** : pop d'échelle 1,8 → 1, vie 0,85 s, contour
+  14 px (lu du JSON). data_version 110 (après la 109 de La Fonderie jouable). Tests : `hit_flash_curve_test`,
+  `hit_feel_tiers_test`, `hit_spark_tiers_test`, `enemy_rim_flash_test` (+), suite complète 2 445 / 2 445.
+  Captures avant/après depuis la caméra de jeu : `production/qa/evidence/impact-coups-2026-12-03/` (planches
+  `planche-*-avant-apres.jpg`, outil `tools/qa/capture_impact_coups.gd -- <avant|apres> <héros> <crit 0|1>`).
+  Reste à juger sur le PC (carte graphique, en mouvement, plusieurs ennemis) : intensité du pic blanc
+  (`flash.core` 0,22, `rim.hit_emission` 0,5 : en rendu logiciel la silhouette devient blanche pleine 2 images),
+  ressenti du hit-stop et du kick, couleur du chiffre critique #FFD933 proche de l'or des récompenses #FFC93C
+  (arbitrage), taux de critique de base à 0 (les critiques n'existent qu'avec des objets). Non fait : hit-stop prédit
+  côté invité en coop, critiques de Brèche non transmis à `impact_feel`, autres secousses en dur (ultimes, objets).
 - 2026-12-03 (Claude, fil « Ajouter un ennemi ou une arène », PR #193, branche `claude/project-thread-iarfik`) :
   **La Fonderie jouable**, 3e arène (4e choix au lancement, après la Cour de nuit, la Cour de jour et le Radôme) (bible d'art § La Fonderie, moodboard
   `arene-industrielle.png` ; GDD Arène procédurale règles 3, 4b, 4e, 7 et Dependencies « portes ≥ 5 »). Scène de partie
