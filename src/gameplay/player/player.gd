@@ -2262,6 +2262,13 @@ func _apply_net_acks() -> void:
 				_moves.cancel()
 			_stagger_ticks = stagger
 			velocity = r["vel"]
+		elif bool(r.get("carried", false)):
+			# Élan vertical de l'hôte (rebond du piqué, chute) rejoué : le héros le reprend, sinon il retombait de sa vitesse
+			# prédite et chaque accusé suivant le recorrigeait (yo-yo de Demain-9 en coop, 2026-12-03). Rebond chez l'hôte
+			# seulement : le piqué prédit ici s'arrête (il imposait sa vitesse vers le bas à chaque tick).
+			velocity = r["vel"]
+			if _moves.diving and velocity.y > 0.0:
+				_moves.diving = false
 		# Correction douce : le corps et la caméra restent où ils étaient et rejoignent le héros en quelques ticks
 		_net_offset = Vector3.ZERO if bool(r["snap"]) else _net_offset - (r["move"] as Vector3)
 	_net_acks.clear()
