@@ -19,6 +19,7 @@ const EventRules := preload("res://src/gameplay/events/event_rules.gd")
 const EventPoi := preload("res://src/gameplay/events/event_poi.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const LootOffer := preload("res://src/gameplay/items/loot_offer.gd")
+const Toon := preload("res://src/core/toon.gd")
 
 ## Un événement apparaît (bandeau du HUD) : libellé et sous-titre viennent des données.
 signal event_announced(event_id: String, label: String, sub: String)
@@ -426,7 +427,7 @@ func _setup_convoy_route(e: Dictionary) -> void:
 	dir = dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD
 	convoy_to = convoy_from + dir * float(e.get("escort_distance", 14.0))
 	if is_instance_valid(_altar):
-		_altar.add_child(convoy_visual())
+		_altar.add_child(convoy_visual(str(e.get("model", ""))))
 		_altar.rotation.y = atan2(dir.x, dir.z)   # le chariot pointe vers sa destination
 
 
@@ -542,7 +543,16 @@ func _ambush_position(center: Vector3, index: int, count: int, e: Dictionary, rn
 
 ## Épave du convoi : chariot couché et caisses éparses, teintes de rouille désaturées (art bible : le décor reste
 ## terne, l'or de la colonne signale la récompense). Visuel seulement, aucune collision.
-static func convoy_visual() -> Node3D:
+## `model_path` (`events.json > convoi_ecrase > model`) : épave modélisée (tools/blender/convoy_wreck.py, audit visuel
+## 2026-12-03, lot 7), origine au sol, timon vers +Z ; sans fichier, repli sur les primitives ci-dessous.
+static func convoy_visual(model_path := "") -> Node3D:
+	if model_path != "" and ResourceLoader.exists(model_path):
+		var scene := load(model_path) as PackedScene
+		if scene != null:
+			var wreck := scene.instantiate() as Node3D
+			wreck.name = "ConvoyWreck"
+			Toon.stylize(wreck)   # même éclairage enveloppé que les boss ; cartes rugosité/métal gardées (Toon.is_pbr)
+			return wreck
 	var root := Node3D.new()
 	root.name = "ConvoyWreck"
 	var rust := StandardMaterial3D.new()

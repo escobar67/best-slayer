@@ -11,6 +11,23 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, fil « Remplacer les placeholders 3D », PR #202, branche `claude/project-thread-az743d`) :
+  **audit visuel, lot 7 : placeholders et matériaux**. 1) **Boss « plastique »** : cause = rendu, pas modèle (rugosité
+  ≥ 0,75 et métal ≤ 0,15 partout, aucun relief). `tools/blender/pbr_bake.py` cuit en plus de la texture peinte une carte
+  ORM (G rugosité, B métal : arêtes usées en métal nu poli, rouille et suie mates, peinture semi-mate, saleté rugueuse
+  dans les creux ; mêmes masques de bruit que la texture peinte) et une carte normale (arêtes arrondies, tôle martelée,
+  rayures, piqûres, trame, grain). Les 4 boss et les 5 accessoires (`bos_prop_*`) reconstruits avec `build_bosses.py` /
+  `boss_props.py` (bpy 5.3) : géométrie, os et clips identiques (triangles et bornes vérifiés). `toon.gd > is_pbr` :
+  un matériau à cartes garde rugosité/métal (spéculaire 0,5) ; `boss_model.gd` ne les écrase plus. 2) **Caisses du
+  convoi** : épave modélisée `assets/models/props/prp_convoi_epave.glb` (`tools/blender/convoy_wreck.py` : chariot couché,
+  roues cerclées, caisses en planches à cornières, tonneau, bâche, corde ; 13 156 tris, 4,2 × 4,8 × 1,5 m, origine au
+  sol, timon vers +Z), chargée par `event_director.convoy_visual(events.json > convoi_ecrase > model)`, repli sur les
+  primitives ; data_version 108. Tests : `tests/unit/vfx/toon_pbr_test.gd`, `tests/integration/events/convoy_wreck_model_test.gd`,
+  `boss_models_test.gd > test_boss_painted_material_keeps_its_baked_pbr_maps` (vu échouer sur les anciens modèles).
+  Captures `production/qa/evidence/materiaux-2026-12-03/` (`tools/qa/capture_materiaux.gd`, planche avant/après).
+  À juger sur PC (Forward+, les captures sont en OpenGL logiciel) : boss métalliques plus sombres (lisibilité de nuit),
+  reflets en mouvement. Reste : l'épave n'a toujours pas de collision (elle avance pendant l'escorte) ; ennemis
+  (`build_enemies.py`, même pipeline : `pbr = True` sur le Builder) et dalles des arènes non traités.
 - 2026-12-03 (Claude, fil « Ajouter un contenu du GDD au jeu », branche `claude/project-thread-oh4q77`) : **boss
   adaptatifs, morceau 1** (GDD n° 13, jamais codé jusque-là ; Juan David veut avancer la construction du jeu). Le jeu compte
   la direction des esquives de chaque joueur (vue de sa caméra) pendant toute la partie, avec décroissance toutes les
@@ -1967,10 +1984,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-03 (Claude, fil « Remplacer les placeholders 3D », branche `claude/project-thread-az743d`) : **audit visuel,
-  lot 7** — boss « plastique » (cartes rugosité/métal + relief cuites, `tools/blender/pbr_bake.py`) et caisses du
-  convoi en cubes (épave modélisée `tools/blender/convoy_wreck.py`). Ne pas toucher : `assets/models/bosses/`,
-  `assets/models/props/`, `src/core/toon.gd`, `event_director.convoy_visual`.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
