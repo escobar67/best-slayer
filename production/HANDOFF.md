@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, fil « Ajouter un contenu du GDD au jeu », branche `claude/project-thread-oh4q77`) : **boss
+  adaptatifs, morceau 1** (GDD n° 13, jamais codé jusque-là ; Juan David veut avancer la construction du jeu). Le jeu compte
+  la direction des esquives de chaque joueur (vue de sa caméra) pendant toute la partie, avec décroissance toutes les
+  3 min ; à son apparition et à chaque phase, le boss fige les habitudes (≥ 55 % sur ≥ 12 esquives) et multiplie le poids
+  de l'attaque-contre (×2 au plus), puis le dit une fois en sous-titre (« Tu esquives toujours à gauche. »). Contremaître :
+  gauche/droite → Chaîne, arrière → Crochet, avant → Pilon (à valider). Fichiers : `boss_adaptive.gd`, `boss_observer.gd`,
+  `boss_base.gd`, `wave_manager.gd` (création + suspension), `hud_extra.gd`, `bosses.json > adaptive`, data_version 105.
+  Tests : `tests/unit/bosses/boss_adaptive_test.gd`, `tests/integration/bosses/boss_adaptive_flow_test.gd`. Non vérifié :
+  en jeu au clavier (sentir la chaîne revenir plus souvent, lisibilité du sous-titre). Prochaine étape : contres des
+  autres boss, variantes (R5), part de dégâts par source.
 - 2026-12-02 (Claude, fil « Affiner le viseur », branche `claude/project-thread-0iwhod`) : **viseur discret** (Juan David :
   « beaucoup trop épais et pas assez discret » ; « effet de visé uniquement si un ennemi est à portée »). Traits, point et
   coins plus fins, plus petits et moins contrastés (`hud.json > aim_cursor > crosshair`, nouvelles clés `outline_px`,

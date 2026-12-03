@@ -18,6 +18,7 @@ const BossAttackSelector := preload("res://src/gameplay/bosses/boss_attack_selec
 const BossPhases := preload("res://src/gameplay/bosses/boss_phases.gd")
 const BossStagger := preload("res://src/gameplay/bosses/boss_stagger.gd")
 const BossModel := preload("res://src/gameplay/bosses/boss_model.gd")
+const BossAdaptive := preload("res://src/gameplay/bosses/boss_adaptive.gd")
 
 var phases: RefCounted
 var stagger_gauge: RefCounted
@@ -53,6 +54,8 @@ var _windup := 0.8
 var damage_scale := 1.0
 var arena_edge := 30.0
 var _waves: Array = []
+## Boss adaptatifs (GDD n° 13) : profils figés à l'apparition et à chaque phase, emplacement -> [{habit, share, force}].
+var adaptive_profiles := {}
 
 
 func _setup() -> void:
@@ -101,6 +104,7 @@ func _telegraph_color() -> Color:
 func _ready() -> void:
 	add_to_group("boss")
 	super._ready()
+	freeze_adaptive_profiles()
 	health_bar.visible = false
 	boss_health_changed.emit(health, max_health)
 
@@ -180,8 +184,57 @@ func _choose_attack(dist: float) -> void:
 	if options.is_empty():
 		_attack = ""
 		return
-	var weights: Array = options.map(func(id: String) -> float: return selector.weight_of(id))
-	_begin_attack(str(Rng.stream("boss").pick_weighted_values(options, weights)))
+	var mults := adaptive_mults()
+	var weights: Array = options.map(func(id: String) -> float: return selector.weight_of(id) * float(mults.get(id, 1.0)))
+	var id := str(Rng.stream("boss").pick_weighted_values(options, weights))
+	if float(mults.get(id, 1.0)) > 1.0:
+		_announce_counter(id)
+	_begin_attack(id)
+
+
+# --- Boss adaptatifs (GDD Boss adaptatifs, n° 13) -------------------------------------------------------
+
+## Observateur de la partie (null hors partie : boss scripté pur).
+func adaptive_observer() -> Node:
+	return get_tree().get_first_node_in_group("boss_observer") if is_inside_tree() else null
+
+
+## Contres déclarés dans les données du boss : habitude -> attaque (vide : boss non adaptatif).
+func adaptive_counters() -> Dictionary:
+	return (boss.get("adaptive", {}) as Dictionary).get("counters", {})
+
+
+## R3 : fige les profils des joueurs (apparition, changement de phase).
+func freeze_adaptive_profiles() -> void:
+	var obs := adaptive_observer()
+	adaptive_profiles = obs.call("profiles") if obs != null and not adaptive_counters().is_empty() else {}
+
+
+## Emplacement du héros visé (R8 : le contre vise le héros que le boss attaque ; 0 sans cible).
+func _target_slot() -> int:
+	if not has_target():
+		return 0
+	var obs := adaptive_observer()
+	return int(obs.call("slot_of", _player)) if obs != null else 1
+
+
+## F3 : multiplicateurs de poids (attaque -> 1 + force) pour le héros visé ; vide si aucune habitude.
+func adaptive_mults() -> Dictionary:
+	if adaptive_profiles.is_empty():
+		return {}
+	return BossAdaptive.weight_mults(adaptive_profiles.get(_target_slot(), []), adaptive_counters())
+
+
+## R6 : l'attaque tirée contre une habitude → sous-titre, une fois par habitude.
+func _announce_counter(attack_id: String) -> void:
+	var obs := adaptive_observer()
+	var slot := _target_slot()
+	if obs == null:
+		return
+	var counters := adaptive_counters()
+	for h: Dictionary in adaptive_profiles.get(slot, []):
+		if str(counters.get(str(h["habit"]), "")) == attack_id:
+			obs.call("announce", slot, str(h["habit"]), boss)
 
 
 func _begin_attack(id: String) -> void:
@@ -347,6 +400,7 @@ func _start_phase_change() -> void:
 	add_shake_to_heroes(0.8)
 	_push_ticks_left = BossRules.to_ticks(float(phase_change_cfg.get("push_time", 0.3)))
 	Fx.ring(get_parent(), global_position, float(phase_change_cfg.get("push_radius", 8.0)), Color(1.0, 0.85, 0.6, 0.8))
+	freeze_adaptive_profiles()   # GDD Boss adaptatifs R3 : profil recalculé à chaque phase
 	_on_phase_changed(phase)
 	phase_changed.emit(phase)
 
