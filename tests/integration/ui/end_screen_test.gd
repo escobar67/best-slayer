@@ -233,3 +233,65 @@ func test_end_screen_hides_kills_caption() -> void:
 	await get_tree().process_frame
 	# Assert
 	assert_bool(caption.visible).is_false()
+
+
+# --- Sortie par les vrais boutons (audit 2026-11-30, chantier 5) -------------------------------------------------
+
+## Écran de fin déverrouillé, sorties suivies : `leave_match` reçoit la scène visée au lieu de quitter l'arène.
+func _unlocked_screen_with_exits(exits: Array) -> Control:
+	hud.set("leave_match", func(path: String) -> void: exits.append(path))
+	var screen: Control = hud.get("end_screen")
+	screen.set("lock", 0.0)
+	screen.set("lock_quiet", 0.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	return screen
+
+
+## « Hub » au clavier (droite puis Entrée) : une seule sortie, vers le hub, partie dépausée, aucun ralenti laissé.
+func test_hub_button_leaves_for_the_hub_unpaused() -> void:
+	# Arrange
+	(wm.get("server") as Node).call("lose", "time")
+	await get_tree().process_frame
+	var exits: Array = []
+	await _unlocked_screen_with_exits(exits)
+	# Act
+	await _tap("ui_right")
+	await _tap("ui_accept")
+	await _tap("ui_accept")
+	# Assert
+	assert_array(exits).is_equal(["res://src/levels/hub/hub.tscn"])
+	assert_bool(get_tree().paused).is_false()
+	assert_float(Engine.time_scale).is_equal(1.0)
+
+
+## « Rejouer » (Entrée) : relance la scène de la partie (par l'écran de chargement), une seule fois, partie dépausée.
+func test_replay_button_relaunches_the_match_scene_once() -> void:
+	# Arrange
+	(wm.get("server") as Node).call("win")
+	await get_tree().process_frame
+	var exits: Array = []
+	await _unlocked_screen_with_exits(exits)
+	# Act
+	await _tap("ui_accept")
+	await _tap("ui_accept")
+	# Assert
+	assert_array(exits).is_equal(["res://src/levels/arena/arena.tscn"])
+	assert_bool(get_tree().paused).is_false()
+
+
+## Une carte qui instancie l'arène (Radôme) : « Rejouer » relance la carte, pas l'arène qu'elle contient.
+func test_match_scene_path_is_the_outermost_scene() -> void:
+	# Arrange
+	var outer := Node.new()
+	outer.scene_file_path = "res://src/levels/radome/radome_arena.tscn"
+	var inner := Node.new()
+	inner.scene_file_path = "res://src/levels/arena/arena.tscn"
+	var probe: CanvasLayer = (load("res://src/ui/hud.gd") as GDScript).new()
+	outer.add_child(inner)
+	inner.add_child(probe)
+	# Act
+	var path := str(probe.call("match_scene_path"))
+	# Assert
+	assert_str(path).is_equal("res://src/levels/radome/radome_arena.tscn")
+	outer.free()
