@@ -561,7 +561,9 @@ func _apply_hit(h: Dictionary) -> void:
 	if p.is_crit:
 		Combat.events().crit.emit(p, target)
 	if target.has_method("_flash") and not target.is_in_group("player"):
-		target.call("_flash")
+		target.call("_flash", p.is_crit)
+	if target.has_method("play_hit_squash"):
+		target.call("play_hit_squash", p)
 
 
 # --- HUD et fin -----------------------------------------------------------------------------------
