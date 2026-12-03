@@ -164,4 +164,14 @@ func test_every_gate_point_has_a_built_portal_and_the_lit_gate_sits_inside_one()
 	var p0 := portals[0] as Node3D
 	var pillar := (p0.get_node("Pillars").get_child(0) as Node3D).global_position
 	assert_bool(bool(wm.call("_spawn_floor_free", Vector3(pillar.x, 0.0, pillar.z)))).is_false()
-	assert_bool(bool(wm.call("_spawn_floor_free", Vector3(p0.global_position.x, 0.0, p0.global_position.z)))).is_true()
+	# l'ouverture, elle, n'est pas bouchée par le portail (le relief tiré au hasard peut y poser autre chose)
+	var query := PhysicsShapeQueryParameters3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.5
+	capsule.height = 1.8
+	query.shape = capsule
+	query.transform.origin = Vector3(p0.global_position.x, 0.95, p0.global_position.z)
+	query.collision_mask = 1
+	var hits := wm.get_world_3d().direct_space_state.intersect_shape(query, 16)
+	var own := hits.filter(func(h: Dictionary) -> bool: return h["collider"] == p0.get_node("Pillars"))
+	assert_int(own.size()).is_equal(0)
