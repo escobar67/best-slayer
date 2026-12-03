@@ -213,7 +213,8 @@ func use_skill(direction: Vector3) -> void:
 					Fx.ground_hit(player.get_parent(), player.global_position, 1.55, Color(accent, 0.8))
 				Audio.play(player._attack_sfx("guard", "breche_garde"), player.global_position)
 		"severe":
-			_zone = _ground_ahead(direction * float(skill_data.get("range", 4.7)))
+			# Le Sceau se pose sous le viseur, sans dépasser sa portée (viseur fixe, morceau 2)
+			_zone = _ground_ahead(direction * float(player.call("aim_ground_distance", float(skill_data.get("range", 4.7)))))
 			# Augment « Soufflet ardent » : pulsations en plus
 			_zone_left = int(skill_data.get("pulses", 3)) + roundi(player.stat("braise_pulses_add"))
 			_pulse_in = 0.0
@@ -353,7 +354,7 @@ var _air_target := Vector3.INF
 ## (`air_cast.forward_offset` m dans l'axe de la caméra, 2026-11-14) en `impact_time` s.
 func severe_air_cast_begin(impact_time: float) -> void:
 	var cast: Dictionary = Roster.data(id).get("levitation", {}).get("air_cast", {})
-	var forward := Vector3.FORWARD.rotated(Vector3.UP, (player.get("pivot") as Node3D).rotation.y)
+	var forward: Vector3 = player.call("aim_forward")   # vers le viseur (morceau 2 du viseur fixe)
 	var ground := _ground_ahead(forward * float(cast.get("forward_offset", 0.0)))
 	_air_target = ground
 	var radius := float(cast.get("radius", 3.4))

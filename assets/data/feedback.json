@@ -129,7 +129,34 @@
 			"boss": "#E0331F"
 		},
 		"offscreen_arrow_px": 34,
-		"offscreen_margin_px": 48
+		"offscreen_margin_px": 48,
+		"decal": {
+			"_doc": "Télégraphes au sol des boss, des flaques d'ennemis et des entraînements (audit visuel du 2026-12-03, axe 2 : « la bande rouge pure troue l'image »). src/vfx/telegraph_decal.gd + assets/shaders/fx_telegraph_decal.gdshader. Trois couches à la couleur de l'attaque : voile translucide (veil_alpha, plus dense près du bord : rim_veil_alpha), bord lumineux fin (edge_m de cœur, halo glow_m, en mètres) qui monte avec la préparation, jauge de timing qui se remplit de l'origine vers le bord (filled_alpha, plus dense derrière le front qu'à l'origine : fill_tail, front lumineux front_m / front_alpha) ; pulsation au-delà de pulse_from (fraction de la préparation, pulse_hz). progress = 1 : zone active (live_alpha en plus). hdr_boost > 1 : le bord et le front nourrissent le glow ; whiten : part de blanc au cœur ; body_shade : teinte assombrie du voile et du remplissage (lisible sur un sol clair de jour). hatch_* : hachures lentes très discrètes. strength = opacité de la couleur passée / reference_alpha, bornée à max_strength. max_alpha : plafond d'opacité (le sol reste visible). fade_s : effacement des disques d'entraînement.",
+			"reference_alpha": 0.3,
+			"max_strength": 2.2,
+			"veil_alpha": 0.08,
+			"rim_veil_alpha": 0.1,
+			"filled_alpha": 0.2,
+			"fill_tail": 0.35,
+			"live_alpha": 0.12,
+			"edge_m": 0.09,
+			"glow_m": 0.3,
+			"edge_alpha": 0.85,
+			"glow_alpha": 0.22,
+			"front_m": 0.28,
+			"front_alpha": 0.5,
+			"hdr_boost": 1.8,
+			"whiten": 0.5,
+			"body_shade": 0.7,
+			"hatch_m": 0.8,
+			"hatch_alpha": 0.05,
+			"hatch_speed": 0.5,
+			"pulse_from": 0.72,
+			"pulse_hz": 6.0,
+			"pulse_alpha": 0.14,
+			"max_alpha": 0.85,
+			"fade_s": 0.12
+		}
 	},
 	"sparks": {
 		"count": 9,
