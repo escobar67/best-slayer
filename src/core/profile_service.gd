@@ -394,15 +394,35 @@ func save(reason: String = "") -> bool:
 	if _read_valid(tmp).is_empty():
 		save_failed.emit("Sauvegarde illisible après écriture")
 		return false
+	# Audit 2026-12-04, point 32 : chaque renommage est vérifié ; « Sauvegardé » n'est annoncé que si le profil
+	# a bien pris la place de l'ancien. Un secours qui ne tourne pas n'empêche pas la sauvegarde (avertissement).
 	var d := DirAccess.open(base_dir())
+	if d == null:
+		save_failed.emit("Impossible d'ouvrir le dossier de sauvegarde")
+		return false
 	for k in range(backup_count, 1, -1):
 		if d.file_exists("profile.json.bak%d" % (k - 1)):
-			d.rename("profile.json.bak%d" % (k - 1), "profile.json.bak%d" % k)
+			var bak_err := d.rename("profile.json.bak%d" % (k - 1), "profile.json.bak%d" % k)
+			if bak_err != OK:
+				push_warning("Secours profile.json.bak%d non décalé (erreur %d)" % [k - 1, bak_err])
 	if d.file_exists("profile.json"):
-		d.rename("profile.json", "profile.json.bak1")
-	d.rename("profile.json.tmp", "profile.json")
+		var keep_err := d.rename("profile.json", "profile.json.bak1")
+		if keep_err != OK:
+			push_warning("Secours profile.json.bak1 non écrit (erreur %d)" % keep_err)
+	if not _replace(d, "profile.json.tmp", "profile.json"):
+		save_failed.emit("Impossible de remplacer la sauvegarde")
+		return false
 	saved.emit(reason)
 	return true
+
+
+## Remplace `target` par `tmp` dans `d` (supprime l'ancien `target` s'il existe). Renvoie false si une étape échoue :
+## l'appelant signale alors l'échec au lieu d'annoncer un succès (audit 2026-12-04, point 32).
+## Exemple : `_replace(DirAccess.open(base_dir()), "suspend.json.tmp", "suspend.json")`.
+static func _replace(d: DirAccess, tmp: String, target: String) -> bool:
+	if d.file_exists(target) and d.remove(target) != OK:
+		return false
+	return d.rename(tmp, target) == OK
 
 
 # --- Suspension (solo, entre deux vagues) — GDD Profil R10 – R12, F4 ---------------------------
@@ -433,9 +453,9 @@ func save_suspend(data: Dictionary) -> bool:
 		save_failed.emit("Partie suspendue illisible après écriture")
 		return false
 	var d := DirAccess.open(base_dir())
-	if d.file_exists("suspend.json"):
-		d.remove("suspend.json")
-	d.rename("suspend.json.tmp", "suspend.json")
+	if d == null or not _replace(d, "suspend.json.tmp", "suspend.json"):
+		save_failed.emit("Impossible d'enregistrer la partie suspendue")
+		return false
 	_clear_marker()  # une partie suspendue n'est pas un abandon
 	return true
 
@@ -639,9 +659,8 @@ func note_multi_progress(run: Dictionary) -> void:
 	f.store_string(JSON.stringify({"match_id": _multi_id, "run": clean_run(run)}))
 	f.close()
 	var d := DirAccess.open(base_dir())
-	if d.file_exists(MULTI_RUN_FILE):
-		d.remove(MULTI_RUN_FILE)
-	d.rename(MULTI_RUN_FILE + ".tmp", MULTI_RUN_FILE)
+	if d == null or not _replace(d, MULTI_RUN_FILE + ".tmp", MULTI_RUN_FILE):
+		save_failed.emit("Impossible de noter la progression de la partie en réseau")
 
 
 ## Fin d'une partie en réseau pour le joueur de ce poste : gains de méta appliqués une seule fois (`result` : "won",
