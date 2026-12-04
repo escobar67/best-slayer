@@ -28,6 +28,7 @@ func _ready() -> void:
 	_panel.anchor_top = 0.0
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_panel.offset_top = 176.0
+	_panel.add_theme_stylebox_override("panel", UiTheme.hud_plate(0, UiTheme.ACCENT, 26, 12))   # cadre unique du HUD
 	add_child(_panel)
 	_box = VBoxContainer.new()
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE

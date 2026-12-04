@@ -31,8 +31,11 @@ const ACCENT := Color("#5FE3F2")
 const GOLD := Color("#FFC93C")
 const INK := Color(0.03, 0.05, 0.07)
 const CelesteBox := preload("res://src/ui/celeste_box.gd")
+const CelestePlate := preload("res://src/ui/celeste_plate.gd")
 ## Style Céleste : liseré ivoire des menus, texte ivoire, cyan des éléments actifs (même cyan que ACCENT)
 const LINE := Color(0.88, 0.84, 0.76)
+## Opacité du fond des plaques du HUD : 0,88 au moins pour lire un texte sur le décor le plus clair (style-interface § 5).
+const HUD_PLATE_ALPHA := 0.88
 const IVORY := Color8(236, 230, 218)   # #ECE6DA (écrit en composantes : la vérification des textes en dur lit les hexas en capitales comme du texte)
 const STYLES := ["celeste", "classique"]
 
@@ -525,6 +528,26 @@ static func celeste_panel(ornament := true, corner := 14.0, pad := 24) -> StyleB
 	if ornament:
 		b.ornament_color = Color(IVORY, 0.9)
 	return b
+
+
+## Cadre unique du HUD de combat (audit visuel du 2026-12-03, axe 6 : « un seul style de cadre ») : compteurs de coin,
+## offres en attente, alliés, mutateurs, annonces, sauvegarde et aide des touches. Style nouveau : plaque `CelestePlate`
+## (même fond à 88 %, même filet ivoire, même étoile d'angle) ; `side` 0 = carte à coins coupés, -1 = plaque de coin
+## gauche, 1 = plaque de coin droit (fond qui s'estompe vers le centre de l'écran) ; `accent` teinte l'étoile et le
+## liseré (cyan par défaut, or pour une récompense, couleur du joueur en coop). Style classique : la petite plaque PNG.
+## Exemple : panel.add_theme_stylebox_override("panel", UiTheme.hud_plate(0, UiTheme.GOLD))
+static func hud_plate(side := 0, accent := ACCENT, pad_x := 18, pad_y := 8) -> StyleBox:
+	if not is_celeste():
+		return _plate("btn_normal", 46, 20, pad_x, pad_y)
+	var variant := CelestePlate.Variant.CARD
+	if side < 0:
+		variant = CelestePlate.Variant.LEFT
+	elif side > 0:
+		variant = CelestePlate.Variant.RIGHT
+	var p := CelestePlate.make(variant, pad_x, pad_y)
+	p.set("accent", accent)
+	p.set("fill_alpha", HUD_PLATE_ALPHA)
+	return p
 
 
 ## Éclat d'obsidienne fêlé de cyan (plaques du HUD de combat, planche ui_hud_faille_organique_v1). `seed` change la

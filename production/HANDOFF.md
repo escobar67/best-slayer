@@ -21,6 +21,20 @@
   héros (`item_pickup_fx.gd`, `loot_items.json > pickup_fx`). Tests : `map_vignette_test.gd`, `hero_card_visual_test.gd`,
   `item_pickup_text_test.gd`. Captures : `production/qa/evidence/menu-illustre-2026-12-03/` (`tools/qa/capture_menu_illustre.gd`).
   À juger au PC : vignettes en mouvement, taille du texte de prise en combat. Hors champ : HUD (#200), cartes (#201).
+- 2026-12-03 (Claude, fil « Unifier le HUD de combat », branche `claude/project-thread-me86ec`, PR non fusionnée) :
+  **HUD unifié** (audit visuel du 2026-12-03, axes 3 et 6). Un seul cadre : `UiTheme.hud_plate` (plaque `CelestePlate`,
+  fond 88 %) pour les coins (éliminations, relances, vies), les offres en attente (étoile or), les alliés (couleur du
+  joueur), les mutateurs, la sauvegarde, les annonces et l'aide des touches ; plus de `StyleBoxFlat` à bord net dans le
+  HUD. Lexique : « Éliminations » partout (compteur classique, bilan, « Série d'éliminations », textes d'objets et de
+  mutateur). Vie haute vert jade `#4CB88A` (`combat_hud_model.gd`). Touches : `settings_model.gd > key_label` affiche la
+  touche physique dans la disposition du joueur (AZERTY : Z Q S D, plus de « WASD » dans le tutoriel et les icônes) et
+  « Espace / Échap / Entrée » en français. Aide des touches : construite d'après `tutorial.json > keys` (plus de « ZQSD »
+  en dur), seulement pour les profils à moins de 3 parties, 25 s (`hud.json > controls_hint`). Annonces : bandeau de
+  40 px en haut sous la vague, sur plaque (`hud.json > banner`), au lieu de 84 px au centre. Tests
+  `tests/unit/ui/hud_unify_test.gd`. Captures `production/qa/evidence/hud-{unifie,layout,top-and-corners}-apres.png`
+  et `hud-unifie-avant.png` (`tools/qa/capture_hud.gd -- unifie apres`). À juger au PC : ZQSD sur clavier AZERTY, teinte
+  jade, densité de l'aide, bandeau d'annonce en mouvement. Non touché : `arena.tscn` (texte en dur masqué par le code),
+  `fonderie_test.tscn`, `cour_des_astres_morts.tscn` (aides propres aux scènes de test).
 - 2026-12-03 (Claude, fil « Corriger les bugs de coop et des dégâts », branche `claude/project-thread-iwxn82`, PR non
   fusionnée) : **retours du test coop à 3 (Sévère hôte, Fantassin, Demain-9)**. 1) **Saut de Demain-9** : saut + attaque
   = piqué qui rebondit sur l'ennemi, décidé chez l'hôte ; quand l'invité prédisait autrement, il plongeait au sol, était

@@ -16,6 +16,7 @@ const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const HudScaler := preload("res://src/ui/hud_scaler.gd")
 const CelestePlate := preload("res://src/ui/celeste_plate.gd")
 const LoadingScreen := preload("res://src/ui/loading_screen.gd")
+const TutorialModel := preload("res://src/levels/tutorial/tutorial_model.gd")
 
 ## Emplacements de capacités (bas centre, à droite de la vie). `ratio` : méthode du héros qui renvoie
 ## restant / total ; `flight` : méthode optionnelle « compétence en vol » ; `signal` : jauge pilotée par signal
@@ -77,6 +78,10 @@ var _trail_rect: ColorRect
 var _flash_age := {}
 var _xp_glow_left := 0.0
 var _last_xp := -1
+## Plaque sombre derrière les annonces (vague, boss, événement) : suit le fondu de la bannière
+var _banner_plate: PanelContainer
+## Aide des touches (premières parties seulement) : secondes avant son fondu, < 0 = rien à effacer
+var _hint_left := -1.0
 
 
 func _ready() -> void:
@@ -249,17 +254,9 @@ func _layout_scene_nodes() -> void:
 	place(wave_label, Control.PRESET_CENTER_TOP, -260.0, 10.0, 260.0, 40.0)
 	wave_label.theme_type_variation = &"NumberLabel"   # « Vague 1 / 20 » : chiffres en Inter (le 1 de Cinzel se lit I)
 	wave_label.add_theme_font_size_override("font_size", 22)
-	banner.theme_type_variation = &"TitleLabel"
-	banner.add_theme_font_size_override("font_size", 84)
-	banner.add_theme_color_override("font_color", UiTheme.TEXT)
+	_layout_banner()
 	# Aide des touches : sous les compteurs du coin haut gauche, pour ne plus chevaucher la vague et les kills
-	var hint := get_node_or_null("Controls") as Label
-	if hint:
-		place(hint, Control.PRESET_TOP_LEFT, 20.0, 78.0, 560.0, 130.0)
-		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		hint.add_theme_font_size_override("font_size", 14)
-		hint.add_theme_constant_override("outline_size", 4)
-		hint.add_theme_color_override("font_outline_color", Color.BLACK)
+	_layout_controls_hint()
 	# Haut gauche : kills
 	_plate_behind("KillsPlate", Control.PRESET_TOP_LEFT, 8.0, 4.0, 230.0, 60.0)
 	place(kills_label, Control.PRESET_TOP_LEFT, 40.0, 16.0, 220.0, 48.0)
@@ -288,12 +285,16 @@ func _layout_scene_nodes() -> void:
 ## Le style est lu à la création du HUD : un changement dans les options vaut pour la partie suivante.
 func _layout_celeste() -> void:
 	# Céleste v2 (2026-11-25, choix de Juan David) : plaques ornées (arche, filets, constellations), `celeste_plate.gd`.
-	var variants := {"VitalsPlate": CelestePlate.Variant.VITALS, "WavePlate": CelestePlate.Variant.ARCH,
-			"KillsPlate": CelestePlate.Variant.LEFT}
+	# Un seul style de cadre (audit visuel du 2026-12-03) : toutes les plaques du HUD sont des `CelestePlate` au même
+	# fond (UiTheme.HUD_PLATE_ALPHA) ; coins = `UiTheme.hud_plate`, comme les relances, les vies et la bourse.
+	var variants := {"VitalsPlate": CelestePlate.Variant.VITALS, "WavePlate": CelestePlate.Variant.ARCH}
 	for plate_name: String in variants:
 		var plate := root.get_node_or_null(plate_name) as PanelContainer
 		if plate != null:
-			plate.add_theme_stylebox_override("panel", CelestePlate.make(variants[plate_name], 18, 8))
+			var sb := CelestePlate.make(variants[plate_name], 18, 8)
+			sb.set("fill_alpha", UiTheme.HUD_PLATE_ALPHA)
+			plate.add_theme_stylebox_override("panel", sb)
+	(root.get_node("KillsPlate") as PanelContainer).add_theme_stylebox_override("panel", UiTheme.hud_plate(-1))
 	place(root.get_node("KillsPlate") as Control, Control.PRESET_TOP_LEFT, 10.0, 8.0, 196.0, 78.0)
 	var caption := Label.new()
 	caption.name = "KillsCaption"
@@ -310,9 +311,129 @@ func _layout_celeste() -> void:
 	place(root.get_node("WavePlate") as Control, Control.PRESET_CENTER_TOP, -200.0, 6.0, 200.0, 72.0)
 	place(wave_label, Control.PRESET_CENTER_TOP, -210.0, 12.0, 210.0, 40.0)
 	wave_label.add_theme_color_override("font_color", UiTheme.IVORY)
-	var hint := get_node_or_null("Controls") as Control
-	if hint:
-		place(hint, Control.PRESET_TOP_LEFT, 20.0, 88.0, 560.0, 140.0)
+
+
+## Annonces (vague, boss, événement, transformation) : bandeau court en haut, sous la vague, sur une plaque sombre
+## (audit visuel du 2026-12-03, axe 3 : « VAGUE 1 » écrasait l'action au centre de l'écran). Réglages `hud.json > banner`.
+func _layout_banner() -> void:
+	var b: Dictionary = cfg.get("banner", {})
+	var top := float(b.get("top_px", 104.0))
+	var title_px := int(b.get("title_px", 40))
+	var sub_px := int(b.get("sub_px", 19))
+	banner.theme_type_variation = &"TitleLabel"
+	banner.add_theme_font_size_override("font_size", title_px)
+	banner.add_theme_constant_override("outline_size", 6)
+	banner.add_theme_color_override("font_color", UiTheme.TEXT)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	place(banner, Control.PRESET_CENTER_TOP, -600.0, top, 600.0, top + title_px * 1.35)
+	subtitle.add_theme_font_size_override("font_size", sub_px)
+	subtitle.add_theme_constant_override("outline_size", 4)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	place(subtitle, Control.PRESET_CENTER_TOP, -600.0, top + title_px * 1.35, 600.0, top + title_px * 1.35 + sub_px * 1.6)
+	_banner_plate = PanelContainer.new()
+	_banner_plate.name = "BannerPlate"
+	_banner_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner_plate.add_theme_stylebox_override("panel", UiTheme.hud_plate(0))
+	_banner_plate.set_meta(HudScaler.FIXED_META, true)   # suit la bannière, qui garde sa propre taille
+	_banner_plate.visible = false
+	add_child(_banner_plate)
+	move_child(_banner_plate, banner.get_index())   # derrière le titre et le sous-titre
+
+
+## Ajuste la plaque des annonces à la largeur du texte (titre ou sous-titre, le plus long) et à sa hauteur.
+func _fit_banner_plate() -> void:
+	if _banner_plate == null:
+		return
+	var b: Dictionary = cfg.get("banner", {})
+	var pad := float(b.get("pad_px", 34.0))
+	var width := _text_width(banner, banner.text)
+	if subtitle.text != "":
+		width = maxf(width, _text_width(subtitle, subtitle.text))
+	var half := minf(width * 0.5 + pad, 600.0)
+	var bottom := subtitle.offset_bottom if subtitle.text != "" else banner.offset_bottom
+	place(_banner_plate, Control.PRESET_CENTER_TOP, -half, banner.offset_top - 6.0, half, bottom + 6.0)
+
+
+static func _text_width(label: Label, text: String) -> float:
+	var font := label.get_theme_font("font")
+	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+
+
+## Aide des touches (audit visuel du 2026-12-03, axe 3 : la retirer après le tuto) : écrite d'après les liaisons
+## (suit le remappage et la disposition du clavier, plus de « ZQSD » en dur), sur la plaque commune du HUD, et
+## seulement pendant les premières parties du profil (`hud.json > controls_hint > max_matches`). Elle s'efface au
+## bout de `show_s` secondes.
+func _layout_controls_hint() -> void:
+	var hint := get_node_or_null("Controls") as Label
+	if hint == null:
+		return
+	hint.visible = false   # texte en dur de la scène (« ZQSD… ») : remplacé par la plaque ci-dessous
+	var h: Dictionary = cfg.get("controls_hint", {})
+	if not show_controls_hint(_played_matches(), int(h.get("max_matches", 3))):
+		return
+	var settings := get_node_or_null("/root/Settings")
+	var rows := controls_hint_rows(GameData.get_domain("tutorial"), tr, func(action: String) -> String:
+		return str(settings.call("binding_label", action, "kb")) if settings != null and settings.has_method("binding_label") else "—")
+	var plate := PanelContainer.new()
+	plate.name = "ControlsPlate"
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_theme_stylebox_override("panel", UiTheme.hud_plate(0, UiTheme.ACCENT, 16, 10))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 3)
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_child(grid)
+	for row: PackedStringArray in rows:
+		var key := Label.new()
+		key.text = row[1]
+		key.theme_type_variation = &"NumberLabel"
+		key.add_theme_font_size_override("font_size", 15)
+		key.add_theme_color_override("font_color", UiTheme.IVORY)
+		key.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var what := Label.new()
+		what.text = row[0]
+		what.add_theme_font_size_override("font_size", 15)
+		what.add_theme_color_override("font_color", Color(UiTheme.IVORY, 0.7))
+		for l: Label in [key, what]:
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			grid.add_child(l)
+	root.add_child(plate)
+	plate.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	plate.position = Vector2(10.0, float(h.get("top_px", 96.0)))
+	_hint_left = float(h.get("show_s", 25.0))
+
+
+## Vrai si l'aide des touches s'affiche : profil qui a joué moins de `max_matches` parties (le tutoriel compte à part).
+static func show_controls_hint(played: int, max_matches: int) -> bool:
+	return played < max_matches
+
+
+## Lignes de l'aide des touches : [libellé, touches] par entrée de `tutorial.json > keys` (mêmes libellés et mêmes
+## touches que le tutoriel). `binding` : touche affichée d'une action (suit le remappage).
+static func controls_hint_rows(tutorial: Dictionary, translate: Callable, binding: Callable) -> Array[PackedStringArray]:
+	return TutorialModel.key_rows(tutorial, translate, binding)
+
+
+func _played_matches() -> int:
+	var profile_service := get_node_or_null("/root/ProfileService")
+	if profile_service == null:
+		return 0
+	var stats: Variant = (profile_service.get("profile") as Dictionary).get("stats", {}) if profile_service.get("profile") is Dictionary else {}
+	return int((stats as Dictionary).get("played", 0)) if stats is Dictionary else 0
+
+
+## Efface l'aide des touches et sa plaque en fondu (`hud.json > controls_hint > fade_s`).
+func _fade_controls_hint() -> void:
+	_hint_left = -1.0
+	var plate := root.get_node_or_null("ControlsPlate") as CanvasItem
+	if plate == null or not plate.visible:
+		return
+	var tw := create_tween()
+	tw.tween_property(plate, "modulate:a", 0.0, float((cfg.get("controls_hint", {}) as Dictionary).get("fade_s", 0.6)))
+	tw.tween_callback(func() -> void: plate.visible = false)
 
 
 ## Texte du compteur d'éliminations selon le style d'interface (nouveau : « 037 » sous la légende ; classique :
@@ -392,6 +513,13 @@ func _refresh_keys() -> void:
 
 func _process(delta: float) -> void:
 	_update_feedback(delta)
+	if _banner_plate != null:
+		_banner_plate.modulate.a = banner.modulate.a
+		_banner_plate.visible = banner.modulate.a > 0.01
+	if _hint_left > 0.0:
+		_hint_left -= delta
+		if _hint_left <= 0.0:
+			_fade_controls_hint()
 	if wave_manager and not _game_over:
 		if wave_manager.phase == wave_manager.Phase.BOSS:
 			wave_label.text = "Boss final" if wave_manager._boss_is_final else "Boss intermédiaire"
@@ -486,12 +614,8 @@ func _on_kills_changed(kills: int) -> void:
 
 func _on_wave_started(wave: int, total: int) -> void:
 	wave_label.text = Model.wave_text(wave, total)
-	# Centre et haut dégagés en combat (CA-02) : l'aide des touches s'efface à la première vague
-	var hint := get_node_or_null("Controls") as CanvasItem
-	if hint and hint.visible:
-		var tw := create_tween()
-		tw.tween_property(hint, "modulate:a", 0.0, 0.6)
-		tw.tween_callback(func() -> void: hint.visible = false)
+	# L'aide des touches (haut gauche, hors du tiers central de CA-02) reste ses `show_s` secondes, même en vague :
+	# auparavant effacée au début de la vague 1, elle n'était lisible que quelques secondes.
 	var sub := tr("Dernière vague avant le boss !") if wave == total else ""
 	_show_banner(tr("VAGUE %d") % wave, sub, false)
 
@@ -642,7 +766,7 @@ func _end_backdrop(texture_name: String) -> void:
 	bg.modulate = Color(0.8, 0.8, 0.85, 0.0)   # légèrement assombrie pour que la bannière reste lisible
 	create_tween().tween_property(bg, "modulate:a", 1.0, 0.8)
 	for c: CanvasItem in [health_bar, xp_bar, level_label, kills_label, wave_label, skill_label, get_node_or_null("Controls"),
-			get_node_or_null("KillsCaption")]:
+			get_node_or_null("KillsCaption"), root.get_node_or_null("ControlsPlate")]:
 		if c:
 			c.visible = false
 
@@ -656,8 +780,9 @@ func _show_banner(title: String, sub: String, persistent: bool) -> void:
 		_banner_tween.kill()
 	banner.text = title
 	subtitle.text = sub
+	_fit_banner_plate()
 	banner.pivot_offset = banner.size * 0.5
-	banner.scale = Vector2.ONE * 1.5
+	banner.scale = Vector2.ONE * float((cfg.get("banner", {}) as Dictionary).get("pop_scale", 1.15))
 	banner.modulate.a = 1.0
 	subtitle.modulate.a = 1.0
 	_banner_tween = create_tween()

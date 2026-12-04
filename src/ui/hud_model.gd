@@ -216,7 +216,7 @@ static func source_label(source: String, item_names: Dictionary = {}) -> String:
 	match source:
 		"kit:blindage_reactif": return _t("sheet.source_guard_armor")
 		"forge:arme": return "Forge"
-		"streak": return "Série de kills"
+		"streak": return "Série d'éliminations"
 		"wave", "growth": return "Croissance"
 		"hero", "base": return "Héros"
 	return source
