@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-04 (Claude, fil « Corriger les défauts de l'audit ») : **audit complet, dernier lot (4 points)** :
+  14 — désaturation progressive portée par le décor de la Cour (paramètre global `decor_saturation`, shaders du décor),
+  plus par l'Environment ; la Fonderie garde son plafond sur l'Environment ; 44 — métal, rugosité, usure procédurale et
+  détails chauds ambre par matériau (`enemies.json > materials > tank`, `bosses.json > contremaitre > model > materials`),
+  cartes PBR cuites prioritaires ; 45 — une ReflectionProbe par carte (`arena_maps.json > maps.<carte>.reflection_probe`),
+  coupée en qualité basse, LightmapGI et SDFGI non faits (bake éditeur, mesure GPU) ; 47 — TAA sans MSAA par défaut,
+  FSR 2 sous l'échelle 1, option « Résolution native », réglages v4 (migration de l'ancien MSAA 2x). À valider sur le PC
+  en Forward+ : sonde (Cour de nuit plus sombre ?), Tank de nuit, FSR 2, ciel de jour non désaturé. data_version 126.
 - 2026-12-04 (Claude, fil « Corriger les défauts de l'audit ») : **audit complet, lot 11 (8 points)** :
   37 — valeur affichée à côté des curseurs, mode daltonien des codes danger (`feedback.json > colorblind`,
   `src/core/danger_palette.gd` : télégraphes, lueurs d'ennemis et de boss, flaques, alertes du HUD ; l'hôte envoie la couleur

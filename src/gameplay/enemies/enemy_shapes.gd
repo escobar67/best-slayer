@@ -102,8 +102,8 @@ static func _use_model(enemy: Node3D, body: Node3D, id: String) -> Array:
 	var mats: Array = Toon.stylize(model, {"outline": 0.0, "brightness": 1.0, "rim": 0.3, "rim_tint": 0.2,
 			"materials": block})
 	for m: BaseMaterial3D in mats:
-		if m.has_meta(Toon.PBR_META):
-			continue                            # réglé par les données
+		if Toon.is_pbr(m) or m.has_meta(Toon.PBR_META):
+			continue                            # cartes cuites ou réglé par les données
 		m.metallic *= 0.5                       # moins de reflets parasites sur la texture générée
 		m.roughness = maxf(m.roughness, 0.7)
 	return mats
