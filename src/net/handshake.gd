@@ -31,7 +31,9 @@ const ArenaLayout := preload("res://src/levels/arena/arena_layout.gd")
 ## 4 (2026-11-22, retours du premier test entre amis) : pause à plusieurs dans l'état de la partie (E_STATUS : secondes,
 ## joueurs attendus, surplus de pause), demandes « offer_shown » / « forge_shown », retour au salon après la partie
 ## (« Rejouer ensemble » : la session reste ouverte).
-const PROTOCOL_VERSION := 4
+## 5 (2026-12-03, retours du test coop à 3) : trames des héros envoyées aux invités (E_FRAMES) pour qu'ils voient les
+## attaques des autres joueurs.
+const PROTOCOL_VERSION := 5
 ## Taille au plus d'un bonjour ou d'une réponse (octets) : au-delà, message illisible (protection de l'hôte).
 const MAX_BYTES := 1024
 ## Taille d'un secret de reconnexion (octets).

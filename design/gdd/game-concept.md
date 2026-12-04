@@ -182,6 +182,14 @@ jouer entre amis et rejouer souvent. *Tranche d'âge et habitudes de session : �
 4. Modèle économique.
 5. Liste des personnages et de leurs compétences propres.
 
+### Idées à explorer (non validées, rien de codé)
+- **Mode infini** (idée de Juan David, retour du test coop du 2026-12-03) : des vagues sans fin après la partie normale
+  (ou un mode à part), de plus en plus dures, jusqu'à la mort de l'équipe ; score = vague atteinte et temps.
+  À trancher avant tout code : mode à part ou suite d'une partie gagnée, solo et coop, montée de difficulté
+  (PV, nombre, Élites, boss en boucle), récompenses de méta-progression, plafond d'objets et de performance
+  (60 ennemis, ADR-0012), classement par graine. GDD concernés : `gestion-de-partie.md`, `arene-procedurale.md`,
+  `meta-progression.md`.
+
 ---
 
 ## MVP Definition

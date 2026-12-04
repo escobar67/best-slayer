@@ -29,6 +29,25 @@ func test_hits_round_trip_in_twelve_bytes_each() -> void:
 	assert_str(str(hits[1]["type"])).is_equal("physique")
 
 
+func test_hit_carries_the_attacking_hero_slot() -> void:
+	# Arrange
+	var out := PackedByteArray()
+	var flags := EventBatch.with_attacker(EventBatch.HIT_CRIT | EventBatch.HIT_HERO_TEAM, 3)
+	# Act
+	EventBatch.pack_hit(out, 17, 40, "feu", flags, ORIGIN)
+	EventBatch.pack_hit(out, -2, 40, "feu", EventBatch.with_attacker(0, 0), ORIGIN)
+	EventBatch.pack_hit(out, 18, 40, "feu", EventBatch.with_attacker(EventBatch.HIT_AREA, 9), ORIGIN)
+	var hits := EventBatch.unpack_hits(out)
+	# Assert : emplacement 3 relu, drapeaux d'origine intacts ; 0 et hors bornes = aucun héros
+	assert_int(EventBatch.attacker_of(int(hits[0]["flags"]))).is_equal(3)
+	assert_int(int(hits[0]["flags"]) & EventBatch.HIT_CRIT).is_equal(EventBatch.HIT_CRIT)
+	assert_int(int(hits[0]["flags"]) & EventBatch.HIT_HERO_TEAM).is_equal(EventBatch.HIT_HERO_TEAM)
+	assert_int(int(hits[1]["target"])).is_equal(-2)
+	assert_int(EventBatch.attacker_of(int(hits[1]["flags"]))).is_equal(0)
+	assert_int(EventBatch.attacker_of(int(hits[2]["flags"]))).is_equal(0)
+	assert_int(int(hits[2]["flags"])).is_equal(EventBatch.HIT_AREA)
+
+
 func test_a_hits_packet_of_wrong_size_is_refused() -> void:
 	var out := PackedByteArray()
 	EventBatch.pack_hit(out, 1, 1, "physique", 0, Vector3.ZERO)
