@@ -1598,6 +1598,8 @@ func attach_match(server: Node) -> void:
 	if director != null:
 		director.connect("merchant_requested", func(slot: int) -> void: _send_shop(slot, true))
 		director.connect("merchant_changed", func() -> void:
+			if registry == null or role != "host":   # audit 2026-12-04 point 69 : session fermée, directeur encore vivant
+				return
 			for s: int in registry.call("guest_slots"):
 				if not (director.call("stock_of", s) as Array).is_empty():
 					_send_shop(s, false))
@@ -2228,7 +2230,13 @@ func _rpc_request(kind: String, args: Dictionary) -> void:
 		var info: Dictionary = match_server.call("offer_info", id)
 		var items: Array = info.get("items", [])
 		var answer := {"ok": false, "reason": "unknown_offer"}
-		if not items.is_empty() and (index < 0 or index >= items.size()
+		# Audit 2026-12-04 point 68 : l'offre doit être celle de CET emplacement, encore ouverte, avant tout « stale »
+		# (sinon l'offre d'un autre joueur partirait chez cet invité)
+		var ledger: Variant = match_server.get("offers")
+		var owner_refusal := str(ledger.call("refusal", slot, id)) if ledger is RefCounted else ""
+		if owner_refusal != "":
+			answer["reason"] = owner_refusal
+		elif not items.is_empty() and (index < 0 or index >= items.size()
 				or str((items[index] as Dictionary).get("id", "")) != str(args["item"])):
 			answer["reason"] = "stale"   # la carte vue par l'invité n'est plus celle de l'hôte (relance, carte refaite)
 		elif not items.is_empty():

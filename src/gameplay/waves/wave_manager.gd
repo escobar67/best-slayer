@@ -1260,7 +1260,9 @@ func _on_combat_killed(victim: Object, _killer: Object) -> void:
 
 
 func _on_enemy_died(enemy: Node3D) -> void:
-	server.register_kill()
+	# Audit 2026-12-04 point 57 : une chute hors de l'arène n'est pas un kill (ni compteur ni série)
+	if not is_instance_valid(enemy) or enemy.get("died_by_hero") != false:
+		server.register_kill()
 	enemy_killed.emit(enemy)
 
 

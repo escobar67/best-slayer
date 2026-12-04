@@ -19,6 +19,15 @@
   (`src/gameplay/waves/boss_preload.gd`, `WaveManager._preload_bosses`/`_boss_model_ready`) et tenu toute la partie.
   Tests : `tests/unit/waves/boss_preload_paths_test.gd`, `tests/integration/waves/boss_arrival_preload_test.gd`,
   `arena_load_policy_test.gd` étendu aux modèles. Non mesurable ici : la 1re image avec rendu (shaders, effets d'arrivée).
+- 2026-12-04 (Claude, fil « Corriger les défauts de l'audit », branche `claude/project-thread-h25jp2`) : **audit complet,
+  lot 2 (5 points)** : 5 — dash et saut tamponnés (`hero_controller.json > input.buffer_seconds`, `player.gd >
+  _tick_input_buffers`) ; 31 — profil en lecture seule : plus de défaite d'abandon ni de suppression des marqueurs, et
+  marqueurs effacés seulement si la sauvegarde réussit (`profile_service.gd`) ; 57 — un ennemi tombé hors de l'arène ne
+  compte plus comme un kill (`enemy_base.gd > died_by_hero`, `wave_manager.gd > _on_enemy_died`) ; 68 — coop : un choix
+  « périmé » sur l'offre d'un autre joueur est refusé sans lui envoyer cette offre (`net_session.gd`, offer_choice) ;
+  69 — coop : changement d'étal du Marchand après fermeture de la session sans erreur (`net_session.gd`).
+  Tests : `hero_input_buffer_test.gd`, `profile_read_only_test.gd`, `fallen_enemy_kill_test.gd`,
+  `net_offers_test.gd` (+2) (vus en échec avant correction).
 - 2026-12-03 (Claude, fil « Remplacer les placeholders 3D », PR #202, branche `claude/project-thread-az743d`) :
   **audit visuel, lot 7 : placeholders et matériaux**. 1) **Boss « plastique »** : cause = rendu, pas modèle (rugosité
   ≥ 0,75 et métal ≤ 0,15 partout, aucun relief). `tools/blender/pbr_bake.py` cuit en plus de la texture peinte une carte
