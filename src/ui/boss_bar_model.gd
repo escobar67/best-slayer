@@ -63,17 +63,3 @@ static func roman(n: int) -> String:
 	if n == 9 or n == 4:
 		return "I" + ("X" if n == 9 else "V")
 	return ("V" if n >= 5 else "") + "I".repeat(n % 5)
-
-
-## Texte de l'annonce d'une phase : titre de `bosses.json > <boss> > phase_titles > "<n>"`, sinon le repli d'origine
-## (« Il s'énerve. » en phase 2, « Dernière ligne droite. » ensuite).
-static func phase_line(boss: Dictionary, phase: int) -> String:
-	var titles: Dictionary = boss.get("phase_titles", {})
-	var t := str(titles.get(str(phase), ""))
-	if t != "":
-		return t
-	return _t("Il s'énerve.") if phase == 2 else _t("Dernière ligne droite.")
-
-
-static func _t(msgid: String) -> String:
-	return TranslationServer.translate(msgid)

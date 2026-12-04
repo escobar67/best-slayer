@@ -42,6 +42,10 @@ partie est un vrai combat de fin, pas une vague de plus.
    version « renforcée » (PV et dégâts de son créneau, F1).
 2. **Entrée en scène** : bannière avec nom et sous-titre sarcastique, 2 s pendant lesquelles le boss apparaît (invulnérable,
    n'attaque pas). Les ennemis encore présents restent.
+   **Décision de Juan David (2026-12-04)** : plus de sous-titre sarcastique (« c'est ridicule ») et une vraie arrivée :
+   `intro_time` passe à 4 s (4,5 s pour le boss final). Le boss sort de terre pendant que le sol gronde et tremble,
+   puis un impact (onde d'air, débris, éclair) lance la carte NOM et le remplissage de la barre
+   (`src/vfx/boss_arrival.gd`, `feedback.json > boss_arrival`). CA-02 suit `intro_time`, pas « 2 s ».
 3. **Télégraphes** : toute attaque de boss a une préparation visible d'au moins **0,5 s** (30 ticks), avec forme au sol
    quand elle touche une zone. Aucune attaque instantanée.
 4. **Sélection des attaques** : à chaque fin de récupération, tirage pondéré (flux `boss`) parmi les attaques **prêtes**
@@ -263,8 +267,8 @@ Le déséquilibre transforme la maîtrise (renvois, finishers, dos) en un moment
   `hud.json > boss_bar`) a un cadre en pointe, une vie en dégradé, une traîne claire des dégâts récents, des marques de
   phase en losange qui éclatent au franchissement, « PHASE II » à gauche et le pourcentage à droite ; elle se remplit de
   0 à 100 % pendant l'entrée. L'entrée et chaque phase ont une carte plein écran (`hud_boss_show.gd`,
-  `feedback.json > boss_show`) : épithète, NOM, sous-titre (`bosses.json > epithet, sub`), puis « PHASE II » + titre de
-  phase (`phase_titles`) ; à la mort, gel plus long sans carte (l'offre de récompense ou l'écran de fin s'ouvrent aussitôt) ; bandes cinéma, flash à la couleur du boss (photosensibilité respectée),
+  `feedback.json > boss_show`) : épithète au-dessus et NOM, puis NOM + « PHASE II » (sous-titres et titres de phase
+  retirés le 2026-12-04 à la demande de Juan David) ; à la mort, gel plus long sans carte (l'offre de récompense ou l'écran de fin s'ouvrent aussitôt) ; bandes cinéma, flash à la couleur du boss (photosensibilité respectée),
   secousse, gel d'image court du boss et de la caméra (pas de ralenti global : ADR-0005). Épithètes et titres de phase :
   propositions, à valider (Open Questions n° 3).
 

@@ -1,9 +1,12 @@
 extends Control
-## Mise en scène locale des boss (ADR-0005 : présentation seule, jamais d'écriture dans la simulation ; demande de
-## Juan David du 2026-12-03 : « rendre le boss beaucoup plus épique »).
-## - Entrée : bandes cinéma, flash à la couleur du boss, carte-titre (épithète, NOM, sous-titre sarcastique).
+## Mise en scène locale des boss (ADR-0005 : présentation seule, jamais d'écriture dans la simulation ; demandes de
+## Juan David du 2026-12-03 « rendre le boss beaucoup plus épique » et du 2026-12-04 « enlève ces phrases »,
+## « un temps d'apparition »).
+## - Entrée : bandes cinéma dès l'apparition, pendant que le boss sort de terre (src/vfx/boss_arrival.gd) ; à l'impact
+##   (`feedback.json > boss_arrival > reveal_share` × intro_time) : flash à la couleur du boss, secousse, gel d'image
+##   court et carte-titre (épithète au-dessus, NOM ; aucune phrase dessous).
 ## - Changement de phase : flash, gel d'image court du boss et de la caméra (hitstop, jamais Engine.time_scale),
-##   carte « PHASE II » + titre de phase (`bosses.json > <boss> > phase_titles`).
+##   carte NOM + « PHASE II ».
 ## - Mort : gel plus long, flash et secousse, sans carte : l'offre de récompense (boss intermédiaire) ou l'écran de
 ##   fin (boss final) s'ouvrent aussitôt et ont la priorité.
 ## Secousse et flash passent par Feedback (photosensibilité, héros local). Réglages : `feedback.json > boss_show`.
@@ -20,9 +23,9 @@ var _card: VBoxContainer
 var _epithet: Label
 var _name: Label
 var _rule: ColorRect
-var _sub: Label
 var _tween: Tween
 var _bars_tween: Tween
+var _reveal_tween: Tween
 ## Dernière carte montrée (« intro », « phase », « death ») : lue par les tests et les outils de capture.
 var last_card := ""
 
@@ -60,11 +63,9 @@ func _ready() -> void:
 	_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rule.custom_minimum_size = Vector2(0, 2)
 	_rule.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_sub = _label(int(cfg.get("sub_font_px", 22)), UiTheme.body_font())
 	_card.add_child(_epithet)
 	_card.add_child(_name)
 	_card.add_child(_rule)
-	_card.add_child(_sub)
 
 
 func _band(top: bool) -> ColorRect:
@@ -100,13 +101,25 @@ static func accent_of(boss_data: Dictionary) -> Color:
 	return Color(c) if c != "" else Color("#E0331F")
 
 
-## Entrée du boss : bandes, flash, secousse et carte-titre.
-func show_intro(boss_data: Dictionary, boss: Node = null) -> void:
+## Entrée du boss : bandes tout de suite ; flash, secousse et carte-titre à l'impact, `reveal_delay` s plus tard.
+func show_intro(boss_data: Dictionary, boss: Node = null, reveal_delay := 0.0) -> void:
 	var accent := accent_of(boss_data)
-	_letterbox(float(cfg.get("card_seconds", 3.0)))
-	_effects(cfg.get("intro", {}), accent, boss)
+	var card := float(cfg.get("card_seconds", 3.0))
+	clear()
+	_letterbox(reveal_delay + card)
+	if reveal_delay <= 0.0:
+		_reveal(boss_data, boss, accent, card)
+		return
+	last_card = "arrival"
+	_reveal_tween = create_tween()
+	_reveal_tween.tween_interval(reveal_delay)
+	_reveal_tween.tween_callback(func() -> void: _reveal(boss_data, boss, accent, card))
+
+
+func _reveal(boss_data: Dictionary, boss: Node, accent: Color, card: float) -> void:
+	_effects(cfg.get("intro", {}), accent, boss if is_instance_valid(boss) else null)
 	_show_card("intro", str(boss_data.get("epithet", "")).to_upper(), str(boss_data.get("name", tr("Boss"))),
-		str(boss_data.get("sub", "")), accent, float(cfg.get("card_seconds", 3.0)))
+		accent, card)
 
 
 ## Changement de phase `phase` (2, 3…) : gel d'image court, flash, carte « PHASE II ».
@@ -114,7 +127,7 @@ func show_phase(boss_data: Dictionary, phase: int, boss: Node = null) -> void:
 	var accent := accent_of(boss_data)
 	_effects(cfg.get("phase", {}), accent, boss)
 	_show_card("phase", str(boss_data.get("name", "")), tr("PHASE %s") % BossBarModel.roman(phase),
-		BossBarModel.phase_line(boss_data, phase), accent, float(cfg.get("phase_card_seconds", 2.2)))
+		accent, float(cfg.get("phase_card_seconds", 2.2)))
 
 
 ## Mort du boss : gel plus long, flash et secousse (la carte en cours s'efface : la récompense prend la place).
@@ -126,7 +139,7 @@ func show_death(boss_data: Dictionary, boss: Node = null) -> void:
 
 ## Efface tout (fin de partie : l'écran de fin prend la place).
 func clear() -> void:
-	for t in [_tween, _bars_tween]:
+	for t in [_tween, _bars_tween, _reveal_tween]:
 		if t != null and t.is_valid():
 			t.kill()
 	_card.modulate.a = 0.0
@@ -172,16 +185,13 @@ func _letterbox(hold: float) -> void:
 	_bars_tween.parallel().tween_property(_bottom, "offset_top", 0.0, t_in)
 
 
-func _show_card(kind: String, small: String, big: String, sub: String, accent: Color, seconds: float) -> void:
+func _show_card(kind: String, small: String, big: String, accent: Color, seconds: float) -> void:
 	last_card = kind
 	_epithet.text = small
 	_epithet.visible = small != ""
 	_epithet.add_theme_color_override("font_color", accent.lerp(Color.WHITE, 0.35))
 	_name.text = big
 	_name.add_theme_color_override("font_color", UiTheme.IVORY)
-	_sub.text = sub
-	_sub.visible = sub != ""
-	_sub.add_theme_color_override("font_color", UiTheme.TEXT_DIM.lerp(UiTheme.TEXT, 0.4))
 	_rule.color = accent
 	_rule.custom_minimum_size.x = 0.0
 	if _tween != null and _tween.is_valid():

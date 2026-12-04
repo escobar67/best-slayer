@@ -163,21 +163,33 @@ func test_boss_bar_shows_phase_markers_and_stun_state() -> void:
 	assert_bool((hud.get("_stun_label") as Label).visible).is_false()
 
 
-## Boss épiques (2026-12-03) : la barre part vide et se remplit pendant l'entrée, la carte-titre s'affiche, puis
-## la carte de phase au changement de phase, puis les effets de mort.
+## Boss épiques (2026-12-03, arrivée du 2026-12-04) : le boss sort de terre, la barre reste vide ; à l'impact la
+## carte-titre s'affiche et la barre se remplit ; puis la carte de phase au changement de phase, puis les effets de mort.
 func test_epic_boss_bar_fills_during_intro_then_phase_card_and_death_effects_play() -> void:
 	# Arrange
 	var hud := _hud_extra()
 	var boss := await _spawn("contremaitre")
 	var bar := hud.get("_boss_bar") as Control
 	var show := hud.get("_boss_show") as Control
-	# Assert : entrée — carte-titre, barre qui se remplit
+	var intro := float((boss.get("boss") as Dictionary)["intro_time"])
+	var reveal := intro * float((GameData.get_domain("feedback")["boss_arrival"] as Dictionary)["reveal_share"])
+	await _frames(2)
+	var model := boss.get_node("Body/Model") as Node3D
+	# Assert : arrivée — boss enfoui, pas encore de carte, barre vide
+	assert_object(model.get("arrival")).is_not_null()
+	assert_float(model.position.y).is_less(-1.0)
+	assert_str(str(show.get("last_card"))).is_equal("arrival")
+	assert_float(float(bar.get("shown"))).is_equal(0.0)
+	# Act : jusqu'à l'impact
+	await _frames(BossRules.to_ticks(reveal) + 4)
+	# Assert : carte-titre sans phrase dessous, boss sorti, barre qui se remplit
 	assert_str(str(show.get("last_card"))).is_equal("intro")
+	assert_float(model.position.y).is_greater(-0.5)
 	assert_bool(bool(bar.call("is_filling"))).is_true()
-	assert_float(float(bar.get("shown"))).is_less(0.5)
-	await _frames(BossRules.to_ticks(2.2))
+	await _frames(BossRules.to_ticks(intro - reveal) + 6)
 	assert_bool(bool(bar.call("is_filling"))).is_false()
 	assert_float(float(bar.get("shown"))).is_equal(1.0)
+	assert_int(int(boss.get("state"))).is_not_equal(0)
 	# Act : passage à 50 % → phase 2
 	boss.call("_enter", 1)
 	var mx := float(boss.get("max_health"))

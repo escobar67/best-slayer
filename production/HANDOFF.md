@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-04 (Claude, même fil et même PR #196) : retours de Juan David sur les boss épiques. 1) **Phrases retirées**
+  sous le nom (sous-titres `sub` et `phase_titles` supprimés de `bosses.json`, carte = épithète + NOM ; phase = NOM +
+  « PHASE II »). 2) **Arrivée des boss** (`src/vfx/boss_arrival.gd`, posé par `boss_model.gd`, réglages
+  `feedback.json > boss_arrival`) : `intro_time` 4 s (4,5 s le Grand Recycleur) ; le boss est enfoui puis sort de terre
+  en accélérant, à-coups de secousse croissants, poussière, éclats et braises, lueur du sol à sa couleur, grondement
+  `boss_arrival_rumble` (synthèse, `tools/audio/gen_boss_arrival_sfx.py`) ; à l'impact (55 % de l'entrée) onde d'air,
+  débris, fumée, éclair, petit bond, `boss_slam`, puis rugissement (clip `intro`), carte-titre, flash, gel 90 ms, et la
+  barre se remplit. Bandes cinéma dès l'apparition. Présentation seule (ADR-0005). Captures
+  `production/qa/evidence/boss-arrivee-2026-12-04/` (outil `tools/qa/capture_boss_arrivee.gd -- <boss>`). Reste : juger
+  au PC la durée (4 s), la profondeur et l'intensité ; pas de plan de caméra dédié (piste suivante si besoin).
 - 2026-12-03 (Claude, fil « Rendre les combats de boss épiques », PR #196, branche `claude/project-thread-49rl36`) :
   **boss épiques** (Juan David : « la barre de vie […] super simple », « rendre le boss beaucoup plus épique »).
   1) **Barre de vie** dessinée en code (`src/ui/hud_boss_bar.gd`, réglages `hud.json > boss_bar`) : cadre en pointe,

@@ -14,6 +14,7 @@ const OfferIndicator := preload("res://src/ui/offer_indicator.gd")
 const HudAllies := preload("res://src/ui/hud_allies.gd")
 const HudBossBar := preload("res://src/ui/hud_boss_bar.gd")
 const HudBossShow := preload("res://src/ui/hud_boss_show.gd")
+const BossArrival := preload("res://src/vfx/boss_arrival.gd")
 
 ## Couleurs de la jauge de déséquilibre : en charge, puis Étourdi (éclatante)
 const STAGGER_COLOR := Color(1.0, 0.85, 0.3)
@@ -330,11 +331,16 @@ func _on_boss(boss: Node) -> void:
 	var data: Dictionary = boss.get("boss")
 	_boss_name.text = str(data.get("name", "BOSS"))
 	_set_boss_mode(true)
-	# La barre se remplit pendant l'entrée du boss (part `fill_share` de intro_time), puis suit sa vie
+	# Arrivée (2026-12-04) : le boss sort de terre ; à l'impact (`boss_arrival > reveal_share` de intro_time) la carte
+	# s'affiche et la barre se remplit sur la part `fill_share` du temps d'entrée qui reste, puis suit sa vie
 	var bar_cfg: Dictionary = GameData.get_domain("hud").get("boss_bar", {})
+	var arrival_cfg: Dictionary = GameData.get_domain("feedback").get("boss_arrival", {})
+	var intro := float(data.get("intro_time", 2.0))
+	var reveal := BossArrival.reveal_time(intro, arrival_cfg) if bool(arrival_cfg.get("enabled", true)) \
+			and int(boss.get("state")) == 0 else 0.0
 	var thresholds: Array = boss.call("phase_thresholds") if boss.has_method("phase_thresholds") else []
-	_boss_bar.call("start", thresholds,
-		float(data.get("intro_time", 2.0)) * float(bar_cfg.get("fill_share", 0.9)), HudBossShow.accent_of(data))
+	_boss_bar.call("start", thresholds, (intro - reveal) * float(bar_cfg.get("fill_share", 0.9)),
+		HudBossShow.accent_of(data), reveal)
 	boss.connect("boss_health_changed", func(c: float, m: float) -> void: _boss_bar.call("set_health", c, m))
 	boss.connect("stagger_changed", func(v: float, m: float) -> void:
 		_stagger_bar.max_value = m
@@ -357,7 +363,7 @@ func _on_boss(boss: Node) -> void:
 		# La carte-titre du boss remplace l'annonce en cours (vague, événement) au lieu de s'y superposer
 		for key in ["banner", "subtitle"]:
 			(hud.get(key) as Control).modulate.a = 0.0
-	_boss_show.call("show_intro", data, boss)
+	_boss_show.call("show_intro", data, boss, reveal)
 
 
 ## Mort du boss : gel d'image, flash et secousse, sauf si la partie vient de finir (l'écran de fin prend la place).

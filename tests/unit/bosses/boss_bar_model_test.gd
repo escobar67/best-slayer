@@ -60,10 +60,3 @@ func test_roman_numerals_for_phases() -> void:
 	assert_str(BossBarModel.roman(2)).is_equal("II")
 	assert_str(BossBarModel.roman(3)).is_equal("III")
 	assert_str(BossBarModel.roman(12)).is_equal("12")
-
-
-func test_phase_line_reads_the_data_then_falls_back() -> void:
-	var boss := {"phase_titles": {"2": "Heures supplémentaires."}}
-	assert_str(BossBarModel.phase_line(boss, 2)).is_equal("Heures supplémentaires.")
-	assert_str(BossBarModel.phase_line(boss, 3)).is_equal("Dernière ligne droite.")
-	assert_str(BossBarModel.phase_line({}, 2)).is_equal("Il s'énerve.")

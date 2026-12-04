@@ -41,17 +41,18 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(_w(), _h() + TEXT_STRIP)
 
 
-## Remet la barre à zéro pour un nouveau boss : elle se remplira en `fill_seconds`.
-func start(phase_thresholds: Array, fill_seconds: float, accent_color: Color) -> void:
+## Remet la barre à zéro pour un nouveau boss : elle reste vide `delay` s (le boss sort de terre), puis se remplit
+## en `fill_seconds`.
+func start(phase_thresholds: Array, fill_seconds: float, accent_color: Color, delay := 0.0) -> void:
 	thresholds = phase_thresholds
 	_anchors = BossBarModel.phase_marker_anchors(thresholds)
 	fill_time = maxf(fill_seconds, 0.0)
 	accent = accent_color
 	health_ratio = 1.0
-	shown = 0.0 if fill_time > 0.0 else 1.0
+	shown = 0.0 if fill_time > 0.0 or delay > 0.0 else 1.0
 	trail = shown
 	phase = 1
-	_fill_elapsed = 0.0
+	_fill_elapsed = -maxf(delay, 0.0)
 	_hold = 0.0
 	_hit_flash = 0.0
 	_bursts.clear()
@@ -78,7 +79,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	if is_filling():
 		_fill_elapsed += delta
-		shown = minf(BossBarModel.fill_ratio(_fill_elapsed, fill_time), health_ratio)
+		shown = 0.0 if _fill_elapsed < 0.0 else minf(BossBarModel.fill_ratio(_fill_elapsed, fill_time), health_ratio)
 		trail = shown
 	else:
 		shown = health_ratio

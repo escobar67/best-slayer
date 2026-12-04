@@ -800,6 +800,7 @@
 				"hero_arrival_spaceship.wav"
 			]
 		},
+		"boss_arrival_rumble": {"volume_db": -3.0, "bus": "Effets", "priority": 1, "duck": true, "files": ["boss_arrival_rumble_1.wav"]},
 		"boss_spawn": {
 			"volume_db": -4.0,
 			"bus": "Effets",
