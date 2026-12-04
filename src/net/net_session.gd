@@ -365,6 +365,8 @@ func _exit_tree() -> void:
 	if _owns_quit():
 		get_tree().set_auto_accept_quit(true)
 	leave(true)
+	# Fermeture du jeu : attente bornée de la suppression de la redirection UPnP partie dans un fil (audit point 72).
+	UpnpHelper.reap(int(config.get("upnp_stop_wait_ms", 500)))
 	for p: MultiplayerPeer in _retiring:
 		p.close()
 	_retiring.clear()
@@ -468,7 +470,7 @@ func _start_upnp(port: int) -> void:
 
 func _stop_upnp() -> void:
 	if _upnp != null:
-		_upnp.call("stop")   # redirection supprimée (attend au plus upnp_discover_ms une recherche en cours)
+		_upnp.call("stop")   # redirection supprimée dans un fil : aucune attente (audit point 72)
 		_upnp = null
 
 

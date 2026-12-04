@@ -52,6 +52,7 @@
 			"upnp_enabled": "bool",
 			"upnp_discover_ms": "integer",
 			"upnp_lease_s": "integer",
+			"upnp_stop_wait_ms": "integer",
 			"timeout_limit": "integer",
 			"timeout_min_ms": "integer",
 			"timeout_max_ms": "integer",
