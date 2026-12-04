@@ -58,6 +58,9 @@ msgstr "Le forgeron est disponible entre les vagues"
 msgid "pause.abandon_warning_coop"
 msgstr "Vous quittez la partie ; vos alliés continuent sans vous."
 
+msgid "pause.abandon_warning_host"
+msgstr "Vous êtes l'hôte : la partie se termine pour tous les joueurs."
+
 msgid "pause.suspend"
 msgstr "Suspendre et quitter"
 

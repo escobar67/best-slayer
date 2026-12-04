@@ -93,6 +93,10 @@ var lives_left: int:
 var defeat_reason: String:
 	get: return server.defeat_reason if server else ""
 var current_wave := 0
+## Vrai une fois `server.start` appelé (graine posée). Avant, `_ready` attend encore des images (coop : héros à placer)
+## et `_physics_process` ne doit rien tirer : audit du 2026-12-04, point 75 (portes tirées sans graine ou avec celle
+## de la partie précédente).
+var _match_started := false
 var current_special := ""
 var boss: Node3D
 ## Scènes de boss déjà obtenues (gardées pour les boss suivants de la partie).
@@ -184,6 +188,7 @@ func _ready() -> void:
 		_settle_party(party)
 		_focus_local_camera()
 	server.start(mode, cfg, chosen_seed, team_mode)
+	_match_started = true
 	server.kills_changed.connect(func(k: int) -> void: kills_changed.emit(k))
 	server.respawns_changed.connect(func(n: int) -> void: lives_changed.emit(n))
 	server.hero_respawning.connect(func(s: float, n: int) -> void: hero_respawning.emit(s, n))
@@ -505,7 +510,7 @@ func _enter(p: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if server == null or game_over or _replica:
+	if server == null or not _match_started or game_over or _replica:
 		return
 	_phase_time += delta
 	if _check_schedule():
