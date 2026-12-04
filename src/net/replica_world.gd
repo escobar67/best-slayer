@@ -605,6 +605,7 @@ func _apply_hit(h: Dictionary) -> void:
 	p.soft = flags & EventBatch.HIT_SOFT != 0
 	p.team = "hero" if flags & EventBatch.HIT_HERO_TEAM != 0 else "enemy"
 	p.final_damage = int(h["amount"])
+	p.attacker_slot = EventBatch.attacker_of(flags)   # affichage seulement (pas de `source` : rien de gameplay ici)
 	Combat.events().damage_taken.emit(p, target)   # chiffres, étincelles, entaille (Feedback), sons
 	if p.is_crit:
 		Combat.events().crit.emit(p, target)

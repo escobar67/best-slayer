@@ -274,6 +274,7 @@ func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 		return
 	var flags := (EventBatch.HIT_CRIT if bool(packet.is_crit) else 0) | (EventBatch.HIT_AREA if bool(packet.area) else 0) \
 		| (EventBatch.HIT_SOFT if bool(packet.soft) else 0) | (EventBatch.HIT_HERO_TEAM if str(packet.team) == "hero" else 0)
+	flags = EventBatch.with_attacker(flags, Feedback.attacker_slot(packet))
 	EventBatch.pack_hit(_hits, ref, int(packet.final_damage), str(packet.type), flags, packet.origin, bounds)
 	_hit_count += 1
 

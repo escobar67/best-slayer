@@ -96,6 +96,20 @@ const HIT_SOFT := 4
 const HIT_HERO_TEAM := 8
 ## La cible est un héros (le champ cible porte son emplacement) ; sinon un identifiant d'entité (1 à 65 535).
 const HIT_TARGET_HERO := 16
+## Bits 5 à 7 des drapeaux : emplacement (1 à 7) du héros qui frappe, 0 = pas un héros (chiffres de dégâts : chacun ne
+## voit que les siens, décision de Juan David du 2026-12-04).
+const HIT_ATTACKER_SHIFT := 5
+const HIT_ATTACKER_MASK := 0xE0
+
+
+## Drapeaux `flags` avec l'emplacement du héros qui frappe (hors bornes 1 à 7 : aucun). Pure.
+static func with_attacker(flags: int, slot: int) -> int:
+	return (flags & ~HIT_ATTACKER_MASK) | ((slot << HIT_ATTACKER_SHIFT) & HIT_ATTACKER_MASK if slot >= 1 and slot <= 7 else 0)
+
+
+## Emplacement du héros qui frappe lu dans les drapeaux d'un coup (0 : pas un héros). Pure.
+static func attacker_of(flags: int) -> int:
+	return (flags & HIT_ATTACKER_MASK) >> HIT_ATTACKER_SHIFT
 
 
 ## Coup serré : cible u16 (identifiant d'entité, ou emplacement si HIT_TARGET_HERO), dégâts u16, type u8, drapeaux u8,

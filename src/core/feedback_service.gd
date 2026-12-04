@@ -73,7 +73,9 @@ func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 	# Chiffres colorés par type et regroupés (story feedback-002) ; « raw » = dégâts avant armure pour le gris « réduit »
 	var raw := DamageNumberModel.raw_damage(float(packet.base), float(packet.damage_stat),
 		bool(packet.is_crit), float(packet.crit_damage))
-	if int(packet.final_damage) > 0:   # coup absorbé au seuil de phase d'un boss : impact sans chiffre « 0 »
+	# Coup absorbé au seuil de phase d'un boss : impact sans chiffre « 0 ». Coup d'un AUTRE joueur : impact sans chiffre
+	# (chacun ne voit que ses propres dégâts, décision de Juan David du 2026-12-04, après le test coop à 3).
+	if int(packet.final_damage) > 0 and shows_number_for(attacker_slot(packet), local_slot(target as Node)):
 		number(target as Node3D, target.call("damage_number_anchor"), float(packet.final_damage), str(packet.type), bool(packet.is_crit), raw)
 	_sparks(packet, target as Node3D)
 	_hit_react(packet, target as Node3D)
@@ -82,6 +84,24 @@ func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 		_impact(packet, target as Node3D)
 	else:
 		_slash(packet, target as Node3D)
+
+
+## Emplacement du héros qui a porté le coup `packet` : celui de `source` si c'est un héros, sinon `attacker_slot`
+## (coup reçu du réseau chez l'invité) ; 0 si ce n'est pas un héros ou s'il est inconnu.
+static func attacker_slot(packet: RefCounted) -> int:
+	var src: Variant = packet.get("source")
+	if src is Node and is_instance_valid(src) and (src as Node).is_in_group("player"):
+		var slot: Variant = (src as Node).get("slot")
+		if slot != null and int(slot) >= 1:
+			return int(slot)
+	var given: Variant = packet.get("attacker_slot")
+	return int(given) if given != null else 0
+
+
+## Vrai si ce poste affiche le chiffre d'un coup du héros `attacker` (0 = pas un héros : coups des ennemis, pièges,
+## explosions, toujours affichés) quand le héros local est `local`. Pure.
+static func shows_number_for(attacker: int, local: int) -> bool:
+	return attacker <= 0 or attacker == local
 
 
 ## Réaction du corps touché (chantier « attaques AAA », 2026-11-23) : l'ennemi frappé par un héros bascule un court

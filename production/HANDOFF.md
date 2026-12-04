@@ -26,7 +26,11 @@
   d'affichage (`player.gd > puppet` : présentation seulement, position/PV/dégâts de l'hôte ; `replica_world.gd`,
   `host_replicator.gd`). Corrige aussi les croissants de Sévère figés. Test à 3 joueurs
   `tests/integration/net/net_guest_puppets_test.gd`. 4) **Mode infini** noté dans `design/gdd/game-concept.md` > Idées à
-  explorer (rien de codé). Reste à valider à 2-3 PC : voir la PR (liste de vérifications).
+  explorer (rien de codé). Suite du 2026-12-04 (réponse de Juan David) : 5) **chacun ne voit que ses propres
+  chiffres de dégâts** (`DamagePacket.attacker_slot`, emplacement du héros dans les drapeaux des coups réseau
+  `EventBatch.with_attacker`, `Feedback.shows_number_for`) ; 6) **PV des boss en coop** `k` = `s` = 1,0 (×2 / ×3 / ×4,
+  données v116 ; choix délégué, analyse dans le GDD Multijoueur PVE > Boss en coop, CA-07 révisé à [0,78 ; 1,05]).
+  Reste à valider à 2-3 PC : voir la PR (liste de vérifications).
 - 2026-12-03 (Claude, fil « Prendre la prochaine story du sprint », PR #189, branche `claude/project-thread-gh4n1m`) :
   **portes des vagues bâties dans le décor** (suite des portes du 2026-12-02). Un portail de pierre permanent à chaque
   point de porte, tourné vers le centre (`src/levels/wave_gate_portal.gd`, construit par `WaveManager._build_gate_portals`,
