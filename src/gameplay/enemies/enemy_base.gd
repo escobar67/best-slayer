@@ -144,6 +144,8 @@ var _pop_tween: Tween
 var prev_pos := Vector3.ZERO
 var _player: Node3D
 var _all_data := {}
+## Multiplicateur de gravité en l'air (audit, point 52) : `enemies.json > ai > gravity_multiplier`.
+var gravity_multiplier := 2.0
 
 
 func _ready() -> void:
@@ -158,6 +160,7 @@ func _ready() -> void:
 	_sep_look = float(ai_cfg.get("separation_lookahead", 1.25))
 	_sep_cell = float(ai_cfg.get("separation_cell", 2.4))
 	_out_y = float(ai_cfg.get("out_of_arena_y", -5.0))
+	gravity_multiplier = float(ai_cfg.get("gravity_multiplier", gravity_multiplier))
 	_out_delay = float(ai_cfg.get("out_of_arena_delay", 1.0))
 	_slam_cfg = ai_cfg.get("wall_slam", {})
 	# Repère « sonné » : suit la phase, qu'elle soit décidée ici (serveur) ou reçue de l'hôte (invité, replica_world)
@@ -299,7 +302,7 @@ func _physics_process(delta: float) -> void:
 		return  # ADR-0006 : un client ne décide rien ; il affiche l'état reçu du serveur
 	var t0 := Time.get_ticks_usec() if profile_ai else 0
 	if not is_on_floor():
-		velocity.y -= gravity * 2.0 * delta
+		velocity.y -= gravity * gravity_multiplier * delta
 	phase_time += delta
 	if (is_decision_tick() and not is_target_locked()) or not has_target():
 		_player = _find_target()

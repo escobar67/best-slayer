@@ -73,6 +73,8 @@ signal read_dodge
 @export var hurt_stagger_ticks := 15
 ## F5 : décélération du recul (m/s²)
 const KNOCKBACK_DECEL := 30.0
+## Vitesse du retour du champ de vision (1/s) ; vraie valeur : `hero_controller.json > dash > fov_lerp_k` (audit, point 52)
+var fov_lerp_k := 12.0
 
 @export_group("Déplacement")
 @export var move_speed := 7.0
@@ -332,6 +334,7 @@ static func _cooldown_ticks(seconds: float) -> int:
 func _ready() -> void:
 	add_to_group("player")
 	_setup_input_map()
+	load_controller_settings()
 	hero_id = Roster.valid_id(MatchSettings.hero if use_roster_selection else hero_id)
 	_load_hero()
 	_moves = HeroMoves.new(self, hero_id, hero.get("combos", {}), Roster.COLORS.get(hero_id, Color.WHITE))
@@ -2953,7 +2956,7 @@ func _update_body_rotation(delta: float, input_dir: Vector3) -> void:
 func _update_camera(delta: float) -> void:
 	_update_shoulder(delta)
 	var target_fov := _base_fov + (dash_fov_kick if is_dashing else 0.0)
-	var fov_rate := 12.0
+	var fov_rate := fov_lerp_k
 	if _cast_cam.active():
 		var o := _cast_cam.tick(delta) * _motion_scale()
 		target_fov += o.x
@@ -3109,6 +3112,25 @@ func _add_mouse_action(action: StringName, button: MouseButton) -> void:
 
 
 # --- Fiche du héros ---------------------------------------------------------------
+
+## Réglages communs du contrôleur (audit, point 52) : `hero_controller.json > movement, jump, dash`. Les valeurs
+## `@export` ne sont que des valeurs de secours. Appelé au début de `_ready()`, avant `_load_hero()` : la fiche du
+## héros (`dash.speed`, `dash.ticks`) garde le dernier mot.
+func load_controller_settings() -> void:
+	var cfg: Dictionary = GameData.get_domain("hero_controller")
+	var mv: Dictionary = cfg.get("movement", {})
+	acceleration = float(mv.get("acceleration", acceleration))
+	air_control = float(mv.get("air_control", air_control))
+	turn_speed = float(mv.get("turn_speed", turn_speed))
+	var jp: Dictionary = cfg.get("jump", {})
+	jump_velocity = float(jp.get("velocity", jump_velocity))
+	gravity_multiplier = float(jp.get("gravity_multiplier", gravity_multiplier))
+	var ds: Dictionary = cfg.get("dash", {})
+	dash_speed = float(ds.get("speed", dash_speed))
+	dash_ticks = int(ds.get("duration_ticks", dash_ticks))
+	dash_fov_kick = float(ds.get("fov_kick_deg", dash_fov_kick))
+	fov_lerp_k = float(ds.get("fov_lerp_k", fov_lerp_k))
+
 
 func _load_hero() -> void:
 	hero = GameData.get_domain("hero_%s" % hero_id)

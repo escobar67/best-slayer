@@ -3,6 +3,8 @@
 	"min_telegraph": 0.4,
 	"prep_jitter": 0.15,
 	"ai": {
+		"_doc_gravity": "Physique commune des ennemis (enemy_base.gd > _physics_process) : la gravité du projet est multipliée par gravity_multiplier quand l'ennemi est en l'air.",
+		"gravity_multiplier": 2.0,
 		"spawn_time": 0.3,
 		"decision_interval": 3,
 		"out_of_arena_y": -5.0,
