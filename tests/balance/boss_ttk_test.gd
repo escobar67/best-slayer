@@ -40,9 +40,13 @@ const KNOWN_GAPS := {"20:00 fantassin": "court", "20:00 severe": "court", "final
 ## Coop (GDD Multijoueur PVE F7, hypothèse de calibrage) : le héros visé par le boss frappe 60 % du temps, les autres 80 %.
 const COOP_UPTIME_TARGETED := 0.6
 const COOP_UPTIME_OTHERS := 0.8
-## CA-07 : durée (et fréquence d'étourdissement) en coop / solo.
-const COOP_RATIO_MIN := 0.9
-const COOP_RATIO_MAX := 1.1
+## CA-07 (révisé le 2026-12-04, k = s = 1,0) : durée en coop / solo. La coop ne dure jamais plus que le solo (au test à
+## 3 du 2026-12-03, la barre du boss bougeait à peine) et au moins 0,78 fois (non visés à 80 % du temps).
+const COOP_RATIO_MIN := 0.78
+const COOP_RATIO_MAX := 1.05
+## B2 : étourdissements par combat en coop / solo.
+const STAGGER_RATIO_MIN := 0.9
+const STAGGER_RATIO_MAX := 1.1
 func _boss_health() -> Dictionary:
 	var waves := GameData.get_domain("arena_waves")["modes"]["complete"] as Dictionary
 	var mid: Array = waves["mid_boss_health"]
@@ -80,9 +84,8 @@ func test_solo_boss_durations_fit_each_role_and_the_solo_floor() -> void:
 	assert_dict(gaps).override_failure_message("Écarts : %s" % gaps).is_equal(KNOWN_GAPS)
 
 
-## CA-07 (coop) : à N = 2, 3, 4 héros, chaque boss dure 0,9 à 1,1 fois le solo (build moyen réel, moyenne des héros).
-## Hypothèse de ciblage du code actuel (B4 non codé, `src/gameplay/bosses/` hors périmètre) : le boss vise UN héros, qui
-## frappe 60 % du temps ; les autres, non visés, 80 % (F7). PV du boss × (1 + k (N − 1)), `bosses.json > coop`.
+## CA-07 (coop) : à N = 2, 3, 4 héros, chaque boss dure 0,78 à 1,05 fois le solo (build moyen réel, moyenne des héros).
+## Ciblage à la menace (B4) : le boss vise UN héros, qui frappe 60 % du temps ; les autres, non visés, 80 % (F7). PV du boss × (1 + k (N − 1)), `bosses.json > coop`.
 func test_coop_boss_durations_stay_close_to_solo() -> void:
 	var coop: Dictionary = GameData.get_domain("bosses")["coop"]
 	var hp := _boss_health()
@@ -106,7 +109,7 @@ func test_coop_boss_durations_stay_close_to_solo() -> void:
 
 ## CA-07 (coop), ciblage à la menace (décision de Juan David du 2026-11-22) : le boss vise le héros qui lui inflige le
 ## plus de dégâts, qui frappe donc 60 % du temps pendant que les autres frappent 80 %. Pour chaque équipe de N héros
-## différents (toutes les combinaisons des quatre), durée coop / durée solo à DPS moyen de l'équipe ∈ [0,9 ; 1,1].
+## différents (toutes les combinaisons des quatre), durée coop / durée solo à DPS moyen de l'équipe ∈ [0,78 ; 1,05].
 func test_coop_boss_durations_stay_close_to_solo_when_the_top_damage_dealer_is_targeted() -> void:
 	var k := float(GameData.get_domain("bosses")["coop"]["health_per_extra_hero"])
 	for fight: String in FIGHTS:
@@ -144,13 +147,15 @@ func _teams(heroes: Array) -> Array:
 	return out
 
 
-## B2 : à N héros, le boss est étourdi aussi souvent qu'en solo (0,9 à 1,1 fois), avec la même hypothèse de frappe :
-## gain de déséquilibre ∝ N × u(N), seuil × (1 + s (N − 1)).
-func test_coop_stagger_frequency_matches_solo() -> void:
-	var s := float(GameData.get_domain("bosses")["coop"]["stagger_per_extra_hero"])
+## B2 (révisé le 2026-12-04) : à N héros, le boss est étourdi autant de fois PAR COMBAT qu'en solo (0,9 à 1,1 fois) :
+## le déséquilibre suit les dégâts, donc les PV du boss × (1 + k (N − 1)), et le seuil × (1 + s (N − 1)). Le combat
+## étant plus court qu'en solo, les étourdissements y sont un peu plus rapprochés.
+func test_coop_staggers_per_fight_match_solo() -> void:
+	var coop: Dictionary = GameData.get_domain("bosses")["coop"]
 	for n in range(2, 5):
-		var frequency := float(n) * _coop_uptime(n) / COOP_UPTIME_TARGETED / (1.0 + s * float(n - 1))
-		assert_float(frequency).override_failure_message("étourdissements à N = %d : ×%.2f le solo" % [n, frequency]).is_between(COOP_RATIO_MIN, COOP_RATIO_MAX)
+		var per_fight := BossRules.coop_health_mult(n, float(coop["health_per_extra_hero"])) \
+			/ (1.0 + float(coop["stagger_per_extra_hero"]) * float(n - 1))
+		assert_float(per_fight).override_failure_message("étourdissements par combat à N = %d : ×%.2f le solo" % [n, per_fight]).is_between(STAGGER_RATIO_MIN, STAGGER_RATIO_MAX)
 
 
 ## F7 : temps de frappe moyen d'un héros à N joueurs (un seul visé).

@@ -158,7 +158,8 @@ func predicted_at(tick: int) -> Variant:
 ## Applique l'accusé `ack` (forme de `decode_ack`) ; `current` : position actuelle du héros. Renvoie {} si rien ne
 ## change, sinon {"pos" (position rejouée), "vel" (vitesse au bout du rejeu), "stagger" (ticks d'étourdissement
 ## restants, 0 si aucun), "err" (écart au tick confirmé), "move" (déplacement imposé au héros), "snap" (vrai au-delà de
-## smooth_max_m, ou de knockback_smooth_max_m pendant un recul), "replayed" (ticks rejoués)}.
+## smooth_max_m, ou de knockback_smooth_max_m pendant un recul ou un élan vertical de l'hôte), "replayed" (ticks rejoués),
+## "carried" (vrai si le rejeu a suivi la vitesse verticale de l'hôte : le héros doit la reprendre)}.
 func reconcile(ack: Dictionary, current: Vector3) -> Dictionary:
 	counters["acks"] = int(counters["acks"]) + 1
 	var t := int(ack.get("tick", -1))
@@ -188,6 +189,7 @@ func reconcile(ack: Dictionary, current: Vector3) -> Dictionary:
 	# Élan vertical décidé chez l'hôte (bond de l'ultime, recul, rebond) : rejoué en chute libre jusqu'au sol
 	var host_vy: Vector3 = ack.get("vel", Vector3.ZERO)
 	var carry_vy := absf(host_vy.y - (base[10] as Vector3).y) > VERTICAL_CARRY_MIN
+	var carried := carry_vy
 	if err.length() < deadzone_m and not knocked and lock <= 0 and not carry_vy:
 		if err.length() < 0.0005:
 			return {}
@@ -220,7 +222,10 @@ func reconcile(ack: Dictionary, current: Vector3) -> Dictionary:
 			var hl := Vector3(v.x, 0.0, v.z).move_toward(Vector3.ZERO, (lock_decel_floor if on_floor else lock_decel_air) * DT)
 			vin = Vector3(hl.x, v.y if on_floor else v.y - gravity * DT, hl.z)
 		elif carry_vy and not on_floor:
-			vin.y = v.y - gravity * DT   # en l'air : la vitesse verticale de l'hôte, sous la gravité, jusqu'au sol
+			# En l'air : l'élan de l'hôte, sous la gravité, jusqu'au sol. L'horizontale aussi : les vitesses notées ici
+			# étaient celles d'un geste que l'hôte n'a pas fait (piqué prédit sans rebond, ou l'inverse)
+			vin = Vector3(v.x, v.y - gravity * DT, v.z)
+			e[2] = vin   # gardée : l'accusé suivant rejoue ce tick avec la même vitesse
 		elif carry_vy:
 			carry_vy = false   # posé : la suite reprend les vitesses notées ici
 		var pre: Vector3 = e[7]
@@ -238,18 +243,21 @@ func reconcile(ack: Dictionary, current: Vector3) -> Dictionary:
 			p += pre + vin * DT + post
 			v = vin
 		e[1] = p
+		e[10] = v   # vitesse rejouée : l'accusé suivant compare l'élan de l'hôte à celle-ci, pas à l'ancienne prédiction
 	var move := p - current
-	var snap := move.length() > (knockback_smooth_max_m if knocked else smooth_max_m)
+	# Élan vertical décidé chez l'hôte (rebond du piqué de Demain-9 sur un ennemi, bond) : comme un recul, il arrive un
+	# aller-retour en retard et son écart est gommé au lieu d'être posé d'un coup (retour du test coop du 2026-12-03)
+	var snap := move.length() > (knockback_smooth_max_m if knocked or carried else smooth_max_m)
 	if first:
 		counters["aligned"] = int(counters["aligned"]) + 1   # départ ou réapparition : point de l'hôte, pas une erreur
-	elif knocked and move.length() > smooth_max_m:
+	elif (knocked or carried) and move.length() > smooth_max_m:
 		counters["knockbacks"] = int(counters["knockbacks"]) + 1
 	elif snap:
 		counters["snaps"] = int(counters["snaps"]) + 1
 	elif move.length() > 0.02:
 		counters["smooth"] = int(counters["smooth"]) + 1
 	return {"pos": p, "vel": v, "stagger": stagger, "err": err, "move": move, "snap": snap,
-		"replayed": _history.size() - 1}
+		"replayed": _history.size() - 1, "carried": carried}
 
 
 ## Profondeur moyenne `depth` du tampon de l'hôte (trames en attente après son tick) et trames manquées `starved`
