@@ -40,6 +40,18 @@ func total_ticks() -> int:
 	return int(phases[0]) + int(phases[1]) + int(phases[2])
 
 
+## Ticks restants avant la fin du coup en cours (0 au repos). Sert à borner la mémoire de clic (audit 2026-12-04, point 6).
+func ticks_left() -> int:
+	match phase:
+		Phase.WINDUP:
+			return _left + int(phases[1]) + int(phases[2])
+		Phase.ACTIVE:
+			return _left + int(phases[2])
+		Phase.RECOVERY:
+			return _left
+	return 0
+
+
 func start(p_phases: Array) -> void:
 	phases = p_phases.duplicate()
 	phase = Phase.WINDUP
