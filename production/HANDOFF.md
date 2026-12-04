@@ -22,6 +22,16 @@
   `production/qa/evidence/severe-banque-avant-apres-2026-12-03.png` (planche), `severe-banque-jeu-avant-apres-2026-12-03.png`.
   Reste : avis de Juan David en jeu ; menu et fiche du héros lisent encore PROFILES (repos d'origine) ; prochaine étape
   logique = UAL 2 + Mixamo pour sceau/couronne, puis re-rig humanoïde de Brèche et Demain-9.
+- 2026-12-04 (Claude, fil « Corriger les défauts de l'audit », branche `claude/project-thread-h25jp2`) : **audit complet
+  du jeu** (75 points, `/mnt/project-files/audits/audit-complet-2026-12-04.md` du projet ; points manette mis de côté par
+  Juan David, point 43 « on garde ») puis **lot 1 de corrections (5 points)** : 75 — en coop, les portes de la vague 1
+  étaient tirées pendant l'attente du démarrage, sans graine ou avec celle du hub (`wave_manager.gd > _match_started`) ;
+  9 — défaite d'équipe : un invité coupé (`net_absent`) comptait comme vivant (`match_server.gd > _team_wiped_now`) ;
+  21 — tué pendant un coup ou une ruée, le héros reprenait ce coup à sa réapparition (`player.gd > _die`, `respawn`) ;
+  22 — le Mur d'acier de Brèche pare aussi les orbes des Tireurs (`player.gd > _front_block`) ; 12 — avertissement
+  d'abandon propre à l'hôte en ligne (`pause_menu.gd > abandon_warning_key`, `fr.po > pause.abandon_warning_host`).
+  Tests : `coop_start_gates_test.gd`, `coop_team_wipe_test.gd`, `hero_death_attack_test.gd`,
+  `hero_advanced_combos_test.gd` (+1), `pause_abandon_warning_test.gd` (vus en échec avant correction).
 - 2026-12-03 (Claude, fil « Illustrer le menu et alléger les textes », branche `claude/project-thread-bivjs1`) : **audit
   visuel, axe 8 (menu) et reste de l'axe 3 (textes en jeu)**. Écran de préparation : vignette illustrée de la carte choisie
   (nom en Cinzel, badge jour/nuit, description) qui remplit le panneau à moitié vide (`src/ui/map_vignette.gd`, images
