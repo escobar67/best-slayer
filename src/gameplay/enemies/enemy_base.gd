@@ -118,6 +118,8 @@ var xp_value := 1
 var xp_scale := 1.0
 var health := 0.0
 var is_dead := false
+## Audit 2026-12-04 point 57 : faux si l'ennemi est mort sans héros (chute hors de l'arène) ; lu par WaveManager.
+var died_by_hero := true
 ## Résistance au recul (0 = recul complet, 1 = aucun recul)
 var knockback_resist: float:
 	get: return stat_block.get_stat(&"knockback_resist") if stat_block else 0.0
@@ -677,6 +679,7 @@ func _die(killed_by_hero := true) -> void:
 	if is_dead:
 		return
 	is_dead = true
+	died_by_hero = killed_by_hero
 	if _squash_tween != null and _squash_tween.is_valid():
 		_squash_tween.kill()
 	if _pop_tween != null and _pop_tween.is_valid():

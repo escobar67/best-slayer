@@ -64,9 +64,12 @@ func take_pending_notices() -> Array[String]:
 func _ready() -> void:
 	_read_config()
 	load_profile()
-	_check_abandon()
-	launch_leftover(RejoinTicket.read(), int(Time.get_unix_time_from_system()),
-		RejoinTicket.window_s(GameData.get_domain("net")))
+	# Profil en lecture seule (une autre instance du jeu tient le verrou, ex. deux fenêtres pour tester la coop) : ses
+	# marqueurs de partie en cours appartiennent à cette instance, on n'y touche pas (audit du 2026-12-04, point 31)
+	if not read_only:
+		_check_abandon()
+		launch_leftover(RejoinTicket.read(), int(Time.get_unix_time_from_system()),
+			RejoinTicket.window_s(GameData.get_domain("net")))
 	var heartbeat := Timer.new()
 	heartbeat.name = "LockHeartbeat"
 	heartbeat.wait_time = LOCK_HEARTBEAT
@@ -538,8 +541,10 @@ func record_match(result: String, duration: float, kills: int, level: int, seed:
 		"damage_dealt": damage_dealt}, true)
 	last_meta_report = MetaModel.apply_match(profile, run, GameData.get_domain("meta"))
 	history[0]["pm"] = int(last_meta_report["pm_gained"])
-	_clear_marker()
-	save("match_" + result)
+	# Marqueur effacé seulement une fois la partie bien comptée sur le disque (point 31 : sinon, un échec ou un profil
+	# en lecture seule perdait la partie en cours d'une autre instance)
+	if save("match_" + result):
+		_clear_marker()
 
 
 ## Statistiques par héros (Tableau des records, GDD Menus & hub R5) : clé optionnelle `hero_stats`, absente des
@@ -647,14 +652,15 @@ func record_multi(result: String, run: Dictionary) -> Dictionary:
 		return {}
 	var id := _multi_id
 	_multi_id = ""
-	_clear_multi_run()
 	if profile.is_empty() or str(profile.get("last_multi_match_id", "")) == id:
+		_clear_multi_run()
 		return {}
 	var r := clean_run(run)
 	r["result"] = result
 	last_meta_report = MetaModel.apply_match(profile, r, GameData.get_domain("meta"))
 	profile["last_multi_match_id"] = id
-	save("multi_" + result)
+	if save("multi_" + result):
+		_clear_multi_run()   # progression notée gardée tant que la partie n'est pas comptée sur le disque (point 31)
 	return last_meta_report
 
 
