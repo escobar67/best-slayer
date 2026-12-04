@@ -1009,7 +1009,7 @@ func _breche_hit(enemy: Node3D, impact: Dictionary, origin: Vector3) -> int:
 	var damage := float(impact.damage) * (float(player.stat("skill_damage_mult")) if skill else 1.0)
 	var opts: Dictionary = player._hero_opts({
 		"tag": impact.tag, "type": "faille", "area": skill or impact.has("convergence") or impact.tag == "dash_attack",
-		"combo_link": impact.get("combo_link", ""), "is_crit": not skill and Combat.roll_crit(player.stat("crit_chance")),
+		"combo_link": impact.get("combo_link", ""), "is_crit": Combat.roll_crit(player.stat("crit_chance")),
 	})
 	var landed := Combat.hit(enemy, damage, origin, float(impact.knockback), opts)
 	if landed > 0 and not skill:
@@ -1077,10 +1077,11 @@ func _area(center: Vector3, radius: float, damage: float, tag: String) -> Array[
 
 
 func _hit(enemy: Node3D, damage: float, origin: Vector3, tag: String) -> int:
-	return Combat.hit(enemy, damage * float(player.call("stat", "skill_damage_mult")), origin, 5.0, {
-		"team": "hero", "source": player, "tag": tag, "type": "feu" if id == "severe" else "faille", "area": tag not in ["retour", "retour_marque"],
-		"damage_stat": float(player.call("stat", "damage_mult")),
-	})
+	# Audit 2026-12-04 point 24 : options du héros (critique, `crit_damage`, esquive lue) comme ses autres coups
+	return Combat.hit(enemy, damage * float(player.call("stat", "skill_damage_mult")), origin, 5.0, player._hero_opts({
+		"tag": tag, "type": "feu" if id == "severe" else "faille", "area": tag not in ["retour", "retour_marque"],
+		"is_crit": Combat.roll_crit(float(player.call("stat", "crit_chance"))),
+	}))
 
 
 func _show_anchor() -> void:

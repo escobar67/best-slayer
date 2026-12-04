@@ -156,3 +156,28 @@ func test_scrap_storm_throws_eight_blades_that_hit_twice() -> void:
 	assert_float(float(ult_hits[1]["base"])).is_equal(float(u["damage"]))
 	assert_int(int(e.get_node("RustMarks").get("count"))).is_equal(0)
 	assert_float(player.get("ult_charge")).is_equal(0.0)
+
+
+## Audit 2026-12-04 point 24 : la lame (compétence du Fantassin) tire le critique et porte `crit_damage`,
+## comme les autres coups du héros (GDD Combat & dégâts F2 : un tirage par coup, flux `combat`).
+func test_blade_with_full_crit_chance_lands_crits() -> void:
+	# Arrange : critique certain, partie à graine (flux `combat`)
+	Rng.begin_match(424242)
+	Rng.authority_override = 1
+	player.stat_block.add_modifier(&"crit_chance", "flat", 1.0, "test_crit")
+	var e := await _dummy(Vector3(0, 0, -5))
+	var packets: Array = []
+	var spy := func(packet: RefCounted, target: Object) -> void:
+		if target == e and packet.tag == "blade":
+			packets.append({"crit": packet.is_crit, "crit_damage": packet.crit_damage})
+	Combat.events().hit_landed.connect(spy)
+	# Act
+	player.call("_use_skill")
+	await _wait_blade_back()
+	Combat.events().hit_landed.disconnect(spy)
+	Rng.authority_override = -1
+	# Assert
+	assert_int(packets.size()).is_greater(0)
+	for p: Dictionary in packets:
+		assert_bool(bool(p["crit"])).is_true()
+		assert_float(float(p["crit_damage"])).is_equal_approx(float(player.call("stat", "crit_damage")), 0.0001)

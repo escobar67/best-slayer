@@ -104,6 +104,7 @@ func test_empowered_hit_is_spent_the_tick_after_it_lands() -> void:
 	var packet: RefCounted = DamagePacket.make(10.0, Vector3.ZERO)
 	packet.source = player
 	packet.team = "hero"
+	packet.empowered = true
 	var target := Node3D.new()
 	add_child(target)
 	# Act : le coup renforcé touche, le bonus vaut encore pour les autres cibles du même tick
@@ -122,3 +123,23 @@ func test_empowerment_expires_without_a_hit() -> void:
 	_enemy_hit()
 	_steps(int(ceil(float(_cfg()["empowered_seconds"]) * 60.0)) + 1)
 	assert_bool(player.call("is_read_empowered")).is_false()
+
+
+## Audit 2026-12-04 point 24 : un coup du héros qui ne porte pas le bonus (`empowered` faux) ne dépense pas
+## l'esquive lue ; le prochain vrai coup renforcé en profite encore.
+func test_hit_without_empowered_flag_does_not_spend_the_read() -> void:
+	# Arrange
+	player.call("_start_dash", Vector3.FORWARD)
+	_steps(1)
+	_enemy_hit()
+	var packet: RefCounted = DamagePacket.make(10.0, Vector3.ZERO)
+	packet.source = player
+	packet.team = "hero"
+	var target := Node3D.new()
+	add_child(target)
+	# Act
+	Combat.events().hit_landed.emit(packet, target)
+	_steps(1)
+	# Assert
+	assert_bool(player.call("is_read_empowered")).is_true()
+	target.queue_free()

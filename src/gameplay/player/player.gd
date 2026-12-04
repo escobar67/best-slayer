@@ -3278,7 +3278,8 @@ func add_ult_charge(amount: float) -> void:
 func _on_hit_landed_for_ult(packet: RefCounted, target: Object) -> void:
 	if packet.source == self and not _dead and target != self:
 		_ult.gain_hit(packet.tag)
-		if _read_ticks > 0 and not packet.soft:
+		# Seul un coup qui a vraiment reçu le bonus dépense l'esquive lue (audit 2026-12-04 point 24)
+		if _read_ticks > 0 and packet.empowered:
 			_spend_read_dodge(target)
 		if _riposte_left > 0.0:
 			_riposte_heal(float(packet.final_damage))
