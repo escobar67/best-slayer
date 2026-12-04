@@ -1,0 +1,147 @@
+# Occlusion caméra en mêlée (audit visuel du 2026-12-03, axe 5) : règles pures de `HeroOcclusion` (ennemis
+# translucides devant le héros, trou de décor) et branchement du trou dans les matériaux du décor.
+extends GdUnitTestSuite
+
+const HeroOcclusion := preload("res://src/vfx/hero_occlusion.gd")
+const GameData := preload("res://src/core/game_data.gd")
+
+## Réglages de référence des tests (indépendants des données jouées).
+const CFG := {"enemy_depth_margin_m": 0.4, "enemy_max_transparency": 0.6, "coverage_gain": 2.0,
+	"enemy_near_camera_m": [2.0, 3.0], "decor_radius_scale": 1.5, "decor_radius_min": 0.05, "decor_radius_max": 0.3,
+	"decor_aspect": 1.3, "decor_depth_margin_m": 0.7, "decor_feather": 0.35}
+## Matériaux du décor qui doivent se percer devant le héros (pierre, murs, grilles, panneaux des trois arènes).
+const DECOR_SHADERS := ["res://assets/shaders/arena_stone.gdshader", "res://assets/shaders/fonderie_stone.gdshader",
+	"res://assets/shaders/fonderie_wall.gdshader", "res://assets/shaders/fonderie_grate.gdshader",
+	"res://assets/shaders/radome/radome_panel.gdshader", "res://assets/shaders/radome/radome_concrete.gdshader",
+	"res://assets/shaders/radome/radome_rock.gdshader", "res://assets/shaders/radome/radome_hazard.gdshader"]
+## Sols : jamais percés (on ne marche pas sur du vide).
+const FLOOR_SHADERS := ["res://assets/shaders/arena_floor.gdshader", "res://assets/shaders/fonderie_floor.gdshader"]
+
+
+func test_enemy_behind_the_hero_stays_opaque() -> void:
+	# Arrange / Act : ennemi à 6 m de la caméra, héros à 5 m, il recouvre tout le héros
+	var t := HeroOcclusion.enemy_fade_target(6.0, 5.0, 1.0, CFG)
+	# Assert
+	assert_float(t).is_equal(0.0)
+
+
+func test_enemy_level_with_the_hero_stays_opaque() -> void:
+	# Arrange / Act : dans la marge de profondeur (0,4 m), même en recouvrant le héros
+	var t := HeroOcclusion.enemy_fade_target(4.7, 5.0, 1.0, CFG)
+	# Assert
+	assert_float(t).is_equal(0.0)
+
+
+func test_enemy_in_front_covering_the_hero_reaches_max_transparency() -> void:
+	# Arrange / Act : la moitié du héros couverte × gain 2 = part 1
+	var t := HeroOcclusion.enemy_fade_target(3.5, 5.0, 0.5, CFG)
+	# Assert
+	assert_float(t).is_equal_approx(0.6, 0.0001)
+
+
+func test_partial_cover_gives_partial_transparency() -> void:
+	# Arrange / Act : 20 % couverts × gain 2 = 40 % de 0,6
+	var t := HeroOcclusion.enemy_fade_target(3.5, 5.0, 0.2, CFG)
+	# Assert
+	assert_float(t).is_equal_approx(0.24, 0.0001)
+
+
+func test_enemy_right_in_front_of_the_lens_fades_even_without_covering_the_hero() -> void:
+	# Arrange / Act : à 1,5 m de l'objectif (sous le seuil « entièrement » de 2 m), ne recouvre pas le héros
+	var near := HeroOcclusion.enemy_fade_target(1.5, 5.0, 0.0, CFG)
+	var mid := HeroOcclusion.enemy_fade_target(2.5, 5.0, 0.0, CFG)
+	var far := HeroOcclusion.enemy_fade_target(3.5, 5.0, 0.0, CFG)
+	# Assert
+	assert_float(near).is_equal_approx(0.6, 0.0001)
+	assert_float(mid).is_between(0.01, 0.59)
+	assert_float(far).is_equal(0.0)
+
+
+func test_transparency_is_capped_so_an_enemy_never_vanishes() -> void:
+	# Arrange
+	var cfg := CFG.duplicate()
+	cfg["enemy_max_transparency"] = 1.0
+	# Act
+	var t := HeroOcclusion.enemy_fade_target(1.0, 5.0, 1.0, cfg)
+	# Assert
+	assert_float(t).is_less_equal(0.95)
+
+
+func test_coverage_is_the_covered_share_of_the_hero() -> void:
+	# Arrange
+	var hero := Rect2(100, 100, 50, 100)
+	# Act / Assert
+	assert_float(HeroOcclusion.coverage(hero, Rect2(100, 100, 50, 50))).is_equal_approx(0.5, 0.0001)
+	assert_float(HeroOcclusion.coverage(hero, Rect2(0, 0, 400, 400))).is_equal_approx(1.0, 0.0001)
+	assert_float(HeroOcclusion.coverage(hero, Rect2(300, 300, 10, 10))).is_equal(0.0)
+	assert_float(HeroOcclusion.coverage(Rect2(), Rect2(0, 0, 400, 400))).is_equal(0.0)
+
+
+func test_fade_comes_in_faster_than_it_goes() -> void:
+	# Arrange / Act : même écart, même durée
+	var up := HeroOcclusion.approach(0.0, 1.0, 12.0, 6.0, 0.1)
+	var down := 1.0 - HeroOcclusion.approach(1.0, 0.0, 12.0, 6.0, 0.1)
+	# Assert
+	assert_float(up).is_greater(down)
+
+
+func test_fade_is_frame_rate_independent() -> void:
+	# Arrange
+	var at_30 := 0.0
+	var at_120 := 0.0
+	# Act : une demi-seconde à 30 puis à 120 images par seconde
+	for i in 15:
+		at_30 = HeroOcclusion.approach(at_30, 0.6, 12.0, 6.0, 1.0 / 30.0)
+	for i in 60:
+		at_120 = HeroOcclusion.approach(at_120, 0.6, 12.0, 6.0, 1.0 / 120.0)
+	# Assert
+	assert_float(at_30).is_equal_approx(at_120, 0.0001)
+
+
+func test_decor_hole_is_centred_on_the_hero_and_sized_from_it() -> void:
+	# Arrange : héros de 180 px de haut au centre d'un écran 1600 × 900, à 5,4 m
+	var rect := Rect2(770, 360, 60, 180)
+	# Act
+	var p := HeroOcclusion.cutout_params(rect, Vector2(1600, 900), 5.4, 1.0, CFG)
+	# Assert : centre (0,5 ; 0,5), rayon = 90 px × 1,5 / 900 = 0,15
+	assert_vector(Vector2(p[0].x, p[0].y)).is_equal_approx(Vector2(0.5, 0.5), Vector2(0.0001, 0.0001))
+	assert_float(p[0].z).is_equal_approx(5.4, 0.0001)
+	assert_float(p[0].w).is_equal(1.0)
+	assert_float(p[1].x).is_equal_approx(0.15, 0.0001)
+	assert_float(p[1].z).is_equal_approx(0.7, 0.0001)
+
+
+func test_decor_hole_radius_is_bounded() -> void:
+	# Arrange : héros minuscule (au loin) puis immense (collé à la caméra)
+	var tiny := HeroOcclusion.cutout_params(Rect2(800, 450, 2, 6), Vector2(1600, 900), 30.0, 1.0, CFG)
+	var huge := HeroOcclusion.cutout_params(Rect2(0, 0, 900, 900), Vector2(1600, 900), 0.5, 1.0, CFG)
+	# Assert
+	assert_float(tiny[1].x).is_equal_approx(0.05, 0.0001)
+	assert_float(huge[1].x).is_equal_approx(0.3, 0.0001)
+
+
+func test_decor_materials_cut_around_the_hero_and_floors_do_not() -> void:
+	# Arrange / Act / Assert : chaque matériau du décor inclut le trou et l'appelle en tête de fragment()
+	for path: String in DECOR_SHADERS:
+		var code := (load(path) as Shader).code
+		assert_str(code).contains("occlusion_cutout.gdshaderinc")
+		assert_str(code).contains("if (occlusion_cut(")
+	for path: String in FLOOR_SHADERS:
+		assert_str((load(path) as Shader).code).not_contains("occlusion_cut")
+
+
+func test_shader_globals_are_declared_by_the_project() -> void:
+	# Arrange / Act / Assert : sans eux, les matériaux du décor ne compilent pas
+	for g in ["occl_hero", "occl_shape", "occl_cam", "occl_near"]:
+		assert_bool(ProjectSettings.has_setting("shader_globals/" + g)).is_true()
+
+
+func test_settings_are_in_the_data_and_on_by_default() -> void:
+	# Arrange / Act
+	var o: Dictionary = (GameData.get_domain("feedback")["hero_readability"] as Dictionary)["occlusion"]
+	# Assert
+	assert_bool(bool(o["enabled"])).is_true()
+	assert_bool(bool(o["enemies"])).is_true()
+	assert_bool(bool(o["decor"])).is_true()
+	assert_bool(bool(o["include_bosses"])).is_false()
+	assert_float(float(o["enemy_max_transparency"])).is_between(0.3, 0.8)

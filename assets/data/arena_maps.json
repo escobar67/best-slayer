@@ -31,7 +31,8 @@
 			"scene": "res://src/levels/radome/radome_arena.tscn",
 			"online": false,
 			"arena_overrides": { "arena_radius": 28.5, "arena_half_size": 28.5, "boss_arena_edge": 20.0, "escape_margin": 2.2,
-				"gate_points": [[0.0, 25.0], [21.65, 12.5], [21.65, -12.5], [0.0, -25.0], [-21.65, -12.5], [-21.65, 12.5]] }
+				"gate_points": [[0.0, 25.0], [21.65, 12.5], [21.65, -12.5], [0.0, -25.0], [-21.65, -12.5], [-21.65, 12.5]],
+				"gate_portals": { "enabled": true, "collide": true, "pillar_width": 1.0, "depth": 1.6, "head_extra": 0.8, "plinth_height": 0.5, "plinth_margin": 0.15, "impost_height": 0.35, "impost_margin": 0.12, "keystone_width": 0.7, "keystone_height": 1.0, "keystone_out": 0.12, "cornice_height": 0.45, "cornice_margin": 0.2, "arch_steps": 16, "tint": "#a9adb1", "void_color": "#0c0e13", "void_inset": 0.35 } }
 		},
 		"fonderie": {
 			"label_key": "map.fonderie",
@@ -41,7 +42,8 @@
 			"scene": "res://src/levels/fonderie/fonderie_arena.tscn",
 			"online": false,
 			"arena_overrides": { "arena_half_size": 22.5, "boss_arena_edge": 24.0, "escape_margin": 2.5, "respawn_probe": true,
-				"gate_points": [[0.0, -22.5], [16.0, -16.0], [22.5, 0.0], [16.0, 16.0], [0.0, 22.5], [-16.0, 16.0], [-22.5, 0.0], [-16.0, -16.0]] }
+				"gate_points": [[0.0, -22.5], [16.0, -16.0], [22.5, 0.0], [16.0, 16.0], [0.0, 22.5], [-16.0, 16.0], [-22.5, 0.0], [-16.0, -16.0]],
+				"gate_portals": { "enabled": false } }
 		}
 	}
 }

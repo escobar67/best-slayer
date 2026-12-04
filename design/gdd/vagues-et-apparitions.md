@@ -233,6 +233,12 @@ Dans `assets/data/arena_waves.json` (nouveau schéma) :
 ## Visual/Audio Requirements
 
 - Cercle d'apparition coloré par famille, qui grandit en 0,6 s (existe ; couleurs à étendre).
+- Portes bâties (R9b, 2026-12-03) : chaque point de porte de la carte porte un **portail de pierre permanent** tourné
+  vers le centre (piliers solides avec socle et imposte, tête en plein cintre à écoinçons pleins, clé, corniche, fond
+  sombre dans l'ouverture ; `arena_waves.json > gate_portals`, remplacé par carte). Éteint, c'est du décor désaturé ;
+  annoncée, la porte rouge s'allume exactement dans son ouverture (sans encadrement fantôme, `look.stone_hidden`) et
+  les ennemis sortent de l'ombre. Les piliers sont des obstacles (couche 1) : on ne les traverse pas et aucune
+  apparition n'y tombe. Vérifié par `tests/unit/waves/wave_gate_portal_test.gd` et CA-16 (intégration).
 - Porte de vague (R9b) : arche de 5,2 × 7 m tournée vers le centre, encadrement de pierre sombre et arête intérieure
   cramoisie (`#C81E2E` : le rouge des apparitions tiré vers le carmin, car `#E0331F` virait à l'orange en plein jour ;
   violette en vague de Faille), voile rouge qui la remplit, lueur douce au sol devant elle, trois chevrons au sol qui

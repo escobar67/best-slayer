@@ -10,6 +10,7 @@ const GameData := preload("res://src/core/game_data.gd")
 const GameRng := preload("res://src/core/game_rng.gd")
 
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
+const Enchantments := preload("res://src/gameplay/items/enchantments.gd")
 
 ## Forge de l'arme (GDD Monnaies & matériaux, « Forge de l'arme ») : chaque héros a ses voies (`forge.json`), chaque
 ## achat monte une voie d'un rang et le rang de l'arme est leur somme. Les mutations (or + os) restent communes.
@@ -40,6 +41,10 @@ var bones: int:
 ## Rang par voie : {"rallonge": 2, ...}. Le rang de l'arme est leur somme.
 var tracks: Dictionary = {}
 var mutations: Array[String] = []
+## Enchantements posés (GDD Artisanat d'objets, R3) : {id de l'objet: {"id": enchantement, "rarity": rareté}}.
+var enchants: Dictionary = {}
+## Propositions gardées par objet : {id de l'objet: [ids]}. Tirées une fois ; rouvrir l'écran ne relance pas.
+var enchant_offers: Dictionary = {}
 var rank: int:
 	get:
 		var total := 0
@@ -178,6 +183,58 @@ func apply(block: RefCounted, hero_id: String) -> void:
 	var listed: Dictionary = (config().get("mutations", {}) as Dictionary).get("list", {})
 	for branch in mutations:
 		add_stats(block, (listed.get(branch, {}) as Dictionary).get("stats", {}), 1)
+	# Un enchantement ne change plus une fois posé : on ne le pose que s'il manque. Le retirer puis le reposer ferait
+	# remonter les PV d'un enchantement de PV max à chaque achat (F5 : le max qui baisse plafonne les PV, celui qui
+	# remonte les rend), relecture du 2026-12-03.
+	for item_id: String in enchants:
+		var source := Enchantments.SOURCE_PREFIX + item_id
+		var e: Dictionary = enchants[item_id]
+		var stats := Enchantments.scaled_stats(str(e.get("id", "")), str(e.get("rarity", "commun")))
+		if not _has_source(block, stats, source):
+			StatCatalog.apply_item(block, {"id": item_id, "stats": stats}, {}, source)
+
+
+## Vrai si `block` porte déjà un modificateur de `source` sur l'une des stats `item_stats` (clés d'objet).
+static func _has_source(block: RefCounted, item_stats: Dictionary, source: String) -> bool:
+	for key: String in item_stats:
+		var target := StatCatalog.item_target(key)
+		if target.is_empty():
+			continue
+		for m: Dictionary in block.get_breakdown(StringName(str(target["stat"])))["modifiers"]:
+			if str(m.get("source", "")) == source:
+				return true
+	return false
+
+
+# --- Enchantement d'objets (GDD Artisanat d'objets, R3 et F3) ------------------------------------------------------
+
+## Propositions pour l'objet `item_id` : tirées dans `rng` (flux `craft:<slot>`) au premier appel, puis gardées.
+## Objet déjà enchanté : aucune proposition. Sans flux (client) : les propositions déjà gardées seulement.
+func enchant_choices(item_id: String, rng: GameRng = null) -> Array:
+	if enchants.has(item_id):
+		return []
+	if not enchant_offers.has(item_id) and rng != null:
+		enchant_offers[item_id] = Enchantments.draw(rng)
+	return (enchant_offers.get(item_id, []) as Array).duplicate()
+
+
+## Motif de refus de l'enchantement `enchant_id` sur `item_id` ("" = possible), coût compris.
+func enchant_refusal(item_id: String, enchant_id: String, owned: Dictionary) -> String:
+	var reason := Enchantments.refusal(item_id, enchant_id, owned, enchants, enchant_offers.get(item_id, []))
+	if reason == "" and not wallet.refusal(Enchantments.cost()).is_empty():
+		return REFUSAL_COST
+	return reason
+
+
+## Pose l'enchantement (paie, enregistre) ; renvoie "" ou le motif du refus. Les stats se posent avec `apply`.
+func enchant(item_id: String, enchant_id: String, rarity: String, owned: Dictionary) -> String:
+	var reason := enchant_refusal(item_id, enchant_id, owned)
+	if reason != "":
+		return reason
+	wallet.spend(Enchantments.cost())
+	enchants[item_id] = {"id": enchant_id, "rarity": rarity}
+	enchant_offers.erase(item_id)
+	return ""
 
 
 ## Ajoute `times` fois des stats exprimées en clés d'objet (couche add/flat : valeur × fois ; mult : valeur^fois).
@@ -192,8 +249,14 @@ static func add_stats(block: RefCounted, item_stats: Dictionary, times: int) -> 
 
 
 func snapshot() -> Dictionary:
-	return {"gold": gold, "ferrite": ferrite, "bones": bones, "rank": rank, "tracks": tracks.duplicate(),
+	var out := {"gold": gold, "ferrite": ferrite, "bones": bones, "rank": rank, "tracks": tracks.duplicate(),
 		"mutations": mutations.duplicate(), "wallet": wallet.snapshot()}
+	# Enchantements seulement s'il y en a : une partie sans enchantement garde le même instantané qu'avant (test d'or)
+	if not enchants.is_empty():
+		out["enchants"] = enchants.duplicate(true)
+	if not enchant_offers.is_empty():
+		out["enchant_offers"] = enchant_offers.duplicate(true)
+	return out
 
 
 func restore(data: Dictionary) -> void:
@@ -222,3 +285,17 @@ func restore(data: Dictionary) -> void:
 		if listed.has(branch) and not mutations.has(branch) \
 				and rank >= int(required[mini(mutations.size(), required.size() - 1)]):
 			mutations.append(branch)
+	# Enchantements : seuls ceux du catalogue actuel sont repris (données changées entre deux versions).
+	enchants.clear()
+	enchant_offers.clear()
+	var known := Enchantments.catalog()
+	var saved_enchants: Dictionary = data.get("enchants", {})
+	for item_id in saved_enchants:
+		var e: Variant = saved_enchants[item_id]
+		if e is Dictionary and known.has(str((e as Dictionary).get("id", ""))):
+			enchants[str(item_id)] = {"id": str(e["id"]), "rarity": str((e as Dictionary).get("rarity", "commun"))}
+	var saved_offers: Dictionary = data.get("enchant_offers", {})
+	for item_id in saved_offers:
+		if not enchants.has(str(item_id)) and saved_offers[item_id] is Array:
+			enchant_offers[str(item_id)] = (saved_offers[item_id] as Array).filter(
+				func(id: Variant) -> bool: return known.has(str(id))).map(func(id: Variant) -> String: return str(id))

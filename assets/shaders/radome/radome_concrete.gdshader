@@ -2,6 +2,7 @@
 // moussu. Projection triplanaire en coordonnées du monde ; COLOR teinte chaque pièce. Mat, désaturé.
 shader_type spatial;
 #include "res://assets/shaders/radome/radome_noise.gdshaderinc"
+#include "res://assets/shaders/occlusion_cutout.gdshaderinc"
 
 uniform bool use_tex = false;
 uniform sampler2D tex_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -25,6 +26,11 @@ void vertex() {
 }
 
 void fragment() {
+	// Occlusion caméra : percé autour du héros quand il est devant lui (occlusion_cutout.gdshaderinc)
+	if (occlusion_cut(SCREEN_UV, VIEWPORT_SIZE, VERTEX, FRAGCOORD.xy, CAMERA_POSITION_WORLD,
+			(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)) {
+		discard;
+	}
 	vec3 col = concrete * COLOR.rgb;
 	col *= 0.86 + 0.2 * rd_fbm(wpos * 1.3);
 	float tex_r = 0.93;

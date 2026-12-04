@@ -4,6 +4,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://assets/shaders/radome/radome_noise.gdshaderinc"
+#include "res://assets/shaders/occlusion_cutout.gdshaderinc"
 
 uniform bool use_tex = false;
 uniform sampler2D tex_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -27,6 +28,11 @@ void vertex() {
 }
 
 void fragment() {
+	// Occlusion caméra : percé autour du héros quand il est devant lui (occlusion_cutout.gdshaderinc)
+	if (occlusion_cut(SCREEN_UV, VIEWPORT_SIZE, VERTEX, FRAGCOORD.xy, CAMERA_POSITION_WORLD,
+			(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)) {
+		discard;
+	}
 	vec3 bary = vec3(UV, 1.0 - UV.x - UV.y);
 	float edge = min(bary.x, min(bary.y, bary.z));
 	vec3 col = mix(paint, paint_b, COLOR.r);

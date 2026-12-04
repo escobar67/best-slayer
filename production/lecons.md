@@ -160,6 +160,17 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   (≈ −20 dB/300 ms) et ENREGISTRER le bus Master dans la vraie arène (`AudioEffectRecord`, Dummy) : niveau, gauche/droite.
   Un temps sauté (pause sautée à la reprise) joue deux sons d'un coup : vu par la relecture, pas par moi.
 
+## Enchantement d'objets (2026-12-03)
+- Un écran déjà plein (Forgeron) ne prend pas une section de plus : la 1re capture débordait en 1080p, passé en onglets.
+  Capturer dès la 1re version d'un ajout d'interface, avant les tests fins.
+- Retirer puis reposer une source de stats rend des PV dès qu'elle touche les PV max (F5) : ne poser qu'une fois.
+- Une nouvelle clé dans un instantané casse le test d'or : ne l'écrire que si elle sert.
+## Couvert contre les zones d'effet (2026-12-03)
+- Un outil de capture `extends SceneTree` ne peut pas `preload` une scène dont le script appelle un autoload (Audio) :
+  `load()` au moment de l'utiliser. Le cœur du combat (`combat.gd` et ce qu'il précharge) passe par
+  `preload("res://src/core/game_data.gd")`, pas par l'autoload `GameData`.
+- Trouver une mécanique « dans le GDD, pas dans le code » : les cas limites des GDD sont la mine (ici la ligne de vue).
+
 ## Viseur fixe, morceau 2 (nuit du 2026-12-03)
 - Hauteur constante fausse dès que le héros quitte le sol (lévitation, rebord) : mesurer au-dessus du vrai sol. Tester
   par la trame (`submit_frame`), avec ET sans visée, pas en écrivant `aim_yaw` à la main (vu par la relecture).
