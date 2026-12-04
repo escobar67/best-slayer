@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-04 (Claude, fil « Corriger les défauts de l'audit ») : **audit complet, lot 11 (8 points)** :
+  37 — valeur affichée à côté des curseurs, mode daltonien des codes danger (`feedback.json > colorblind`,
+  `src/core/danger_palette.gd` : télégraphes, lueurs d'ennemis et de boss, flaques, alertes du HUD ; l'hôte envoie la couleur
+  d'origine) ; 41 — file d'annonces bornée en bande haute (`hud.json > announce`), carte du boss sous sa barre, ramassages
+  dans le bandeau (texte 3D coupé) ; 46 — un seul tonemapper AgX pour les arènes (`arena_grade.json > tonemap`, exposition
+  1,15) ; 65 — compresseur sur Général, réverbération par carte (`arena_maps.json > reverb`), bus Voix prêt (aucune voix
+  encore) ; 66 — fondus musicaux calés sur la mesure (`audio.json > music > tempo`) ; 67 — le Radôme sans décor détaillé
+  suit SSAO et lueur ; 74 — GDD alignés sur les durées d'arrêt sur image de `feedback.json` ; 76 — relief semé avec la
+  graine de la partie en local. À régler en jeu : réverbération, attente de mesure (jusqu'à 2,5 s), palettes daltoniennes,
+  exposition commune. data_version 125.
 - 2026-12-04 (Claude, fil « Corriger les défauts de l'audit ») : **audit complet, lots 8 à 10 (19 points)** :
   7 — pendant l'Étourdi, les coups passent jusqu'au seuil de phase suivant, boss à 2 phases gardé à 1 PV (décision de
   Juan David, GDD boss-scriptes mis à jour), pas de `hit_landed` à 0 dégât ; 8 — gains de déséquilibre par étiquette pour
