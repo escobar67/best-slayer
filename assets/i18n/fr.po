@@ -61,6 +61,18 @@ msgstr "Vous quittez la partie ; vos alliés continuent sans vous."
 msgid "pause.abandon_warning_host"
 msgstr "Vous êtes l'hôte : la partie se termine pour tous les joueurs."
 
+msgid "pause.quit_warning"
+msgstr "Quitter le jeu ? La partie en cours sera perdue."
+
+msgid "pause.quit_warning_coop"
+msgstr "Quitter le jeu ? Vous quittez la partie ; vos alliés continuent sans vous."
+
+msgid "pause.quit_warning_host"
+msgstr "Quitter le jeu ? La partie se termine pour tous les joueurs."
+
+msgid "pause.quit_yes"
+msgstr "Oui, quitter le jeu"
+
 msgid "pause.suspend"
 msgstr "Suspendre et quitter"
 

@@ -45,6 +45,10 @@ var _held_input: Node
 ## Changement de scène (retour au hub, à l'accueil). Les tests le remplacent pour ne jamais quitter la scène de test ;
 ## invalide = `change_scene_to_file`.
 var change_scene: Callable = Callable()
+## Fermeture du jeu (« Quitter » confirmé). Les tests la remplacent pour ne jamais fermer le jeu de test ;
+## invalide = `NetSession.quit_game` (l'adieu réseau part d'abord en coop).
+var quit_fn: Callable = Callable()
+var _quit_button: Button
 
 
 func _ready() -> void:
@@ -142,6 +146,15 @@ static func abandon_warning_key(solo: bool, online_host: bool) -> String:
 	return "pause.abandon_warning_host" if online_host else "pause.abandon_warning_coop"
 
 
+## Clé du texte de confirmation de « Quitter » (audit du 2026-12-04, point 54). Solo : fermer le jeu n'enregistre ni
+## abandon ni suspension, la partie en cours est perdue. Invité en ligne : les alliés continuent sans lui. Hôte en
+## ligne ou coop locale (`ends_for_all`) : fermer le jeu termine la partie de tous.
+static func quit_warning_key(solo: bool, ends_for_all: bool) -> String:
+	if solo:
+		return "pause.quit_warning"
+	return "pause.quit_warning_host" if ends_for_all else "pause.quit_warning_coop"
+
+
 ## Vrai sur l'hôte d'une partie en ligne : son départ ferme la session des invités.
 func _is_online_host() -> bool:
 	var session := get_tree().get_first_node_in_group(&"net_session")
@@ -225,7 +238,9 @@ func _build() -> void:
 			_set_paused(false)
 			_go(HUB_SCENE))))
 	# Coop : l'adieu part avant la fermeture (délai borné, audit point 10) ; solo : immédiat
-	_match_buttons.append(_button(_main, tr("pause.quit"), func() -> void: NetSession.quit_game(get_tree())))
+	# Audit point 54 : en partie, « Quitter » demande confirmation (en pleine vague, un clic perdait la partie)
+	_quit_button = _button(_main, tr("pause.quit"), _ask_quit)
+	_match_buttons.append(_quit_button)
 	_options = OptionsMenu.new()
 	stack.add_child(_options)
 	_options.closed.connect(func() -> void: _show(_main))
@@ -278,6 +293,22 @@ func _abandon_and_leave() -> void:
 		return
 	_set_paused(false)
 	_go(HUB_SCENE)
+
+
+## « Quitter » : boîte de confirmation ; confirmer ferme le jeu, annuler rend le focus au bouton.
+func _ask_quit() -> void:
+	var session := get_tree().get_first_node_in_group(&"net_session")
+	var online := session != null and session.has_method("is_online") and bool(session.call("is_online"))
+	var key := quit_warning_key(_is_solo(), _is_online_host() or not online)
+	var d: Control = ConfirmDialog.ask(_root, key, "pause.quit_yes", "pause.abandon_no")
+	d.connect("confirmed", func() -> void:
+		if quit_fn.is_valid():
+			quit_fn.call()
+		else:
+			NetSession.quit_game(get_tree()))
+	d.connect("cancelled", func() -> void:
+		if is_instance_valid(_quit_button) and _quit_button.is_visible_in_tree():
+			_quit_button.grab_focus())
 
 
 func _suspend() -> void:
