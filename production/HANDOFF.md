@@ -12,6 +12,16 @@
 
 ## Fait
 - 2026-12-04 (Claude, fil « Corriger les défauts de l'audit », branche `claude/project-thread-h25jp2`) : **audit complet,
+  lots 6 et 7 (10 points)** : 60 — bourse sur une ligne, à côté des onglets ; 62 — textes visibles passés en clés de
+  traduction ; 64 — télégraphe sonore propre au Pétard ; 70 — logique de partie réservée à l'hôte ; 71 — gains de méta de
+  l'invité bornés ; 48 — matériaux d'effets partagés et réservoir audio ; 49 — étincelles de mort plafonnées (10
+  émetteurs) et grands effets sous plafond ; 50 — quota de coups répliqués partagé par frappeur
+  (`host_replicator.gd > take_hits`) ; 51 — l'invité redemande l'image complète après 3 écarts d'empreinte de suite
+  (`net.json > hash_resync_after`, `image_request_cooldown_s`) ; 52 — réglages du héros lus dans `hero_controller.json`
+  (seul écart : `dash.fov_lerp_k` 20 → 12, valeur réelle du jeu), gravité des ennemis dans `enemies.json > ai`.
+  Restent à trancher (52) : `hero_dash.gd` inutilisé mais testé, `step_forward` non lus, `coyote_ticks` contraire à la
+  règle « à la Smash ». data_version 122. Tests de régression vus en échec avant correction.
+- 2026-12-04 (Claude, fil « Corriger les défauts de l'audit », branche `claude/project-thread-h25jp2`) : **audit complet,
   lots 4 et 5 (11 points)** : 29 — pause possible sur l'écran d'amélioration en solo (`pause_menu.gd`, `levelup_ui.gd`) ;
   30 — relance liée à l'action `offer_reroll` et texte composé avec `binding_label` (à la manette en solo : croix haut,
   plus Y) ; 32 — échecs de renommage signalés (`save_failed`), options écrites via `.tmp` (`profile_service.gd`,
