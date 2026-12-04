@@ -1960,8 +1960,12 @@ func incoming_multiplier(packet: RefCounted) -> float:
 func _front_block(packet: RefCounted) -> float:
 	if not is_charging() or not (hero.get("combos", {}) as Dictionary).get("charge", {}).has("front_block"):
 		return 1.0
-	# Seuls les coups d'un ennemi sont parés : pas les dégâts sur la durée ni les pièges du décor
-	if packet.soft or packet.source == null or not is_instance_valid(packet.source):
+	# Seuls les coups d'un ennemi sont parés : pas les dégâts sur la durée ni les pièges du décor. Les orbes des tireurs
+	# (`projectile`, sans source : le tireur peut être mort) sont des coups d'ennemi venus de face (audit 2026-12-04, point 22)
+	if packet.soft:
+		return 1.0
+	var enemy_shot: bool = packet.tag == "projectile" and packet.team == "enemy"
+	if not enemy_shot and (packet.source == null or not is_instance_valid(packet.source)):
 		return 1.0
 	var c: Dictionary = hero["combos"]["charge"]
 	return HeroMoves.front_block_multiplier(global_position, aim_forward(),
@@ -2119,7 +2123,10 @@ func _die() -> void:
 	if hero_id == "breche":
 		is_dashing = false
 		_ram_armed = false
-		_cancel_attack()
+	# Tous les héros (audit 2026-12-04, point 21) : tué pendant un coup ou une ruée (Estoc chargé, attaque en dash), le
+	# héros reprenait ce coup à sa réapparition
+	_cancel_attack()
+	_strike_ticks_left = 0
 	if _roster_kit:
 		_roster_kit.reset()
 	_ult_windup_left = -1.0
@@ -3398,6 +3405,8 @@ func respawn(at: Vector3, invulnerability: float, health_ratio := 1.0) -> void:
 	last_respawn_revived = health_ratio < 1.0
 	_moves.cancel(true)
 	_clear_combo_flags()
+	_cancel_attack()   # sécurité (audit 2026-12-04, point 21) : aucun coup en cours ne survit à la réapparition
+	_strike_ticks_left = 0
 	_combo_step = -1
 	global_position = at
 	velocity = Vector3.ZERO
