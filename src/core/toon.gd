@@ -13,15 +13,29 @@ const METALLIC_MAX := 0.15
 const SPECULAR := 0.3
 const RIM := 0.3
 const RIM_TINT := 0.5
+## Reflet spéculaire des matériaux à cartes PBR (0,5 = valeur physique par défaut de Godot).
+const PBR_SPECULAR := 0.5
+
+
+## Vrai si le matériau porte des cartes de rugosité ou de métal cuites (audit visuel 2026-12-03, lot 7).
+static func is_pbr(mat: BaseMaterial3D) -> bool:
+	return mat.roughness_texture != null or mat.metallic_texture != null
 
 
 ## Stylise un matériau (modifié sur place). Renvoie le matériau.
 static func stylize_material(mat: BaseMaterial3D, opts: Dictionary = {}) -> BaseMaterial3D:
 	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 	mat.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
-	mat.roughness = maxf(mat.roughness, ROUGHNESS_MIN)
-	mat.metallic = minf(mat.metallic, METALLIC_MAX)
-	mat.metallic_specular = minf(mat.metallic_specular, SPECULAR)
+	if is_pbr(mat):
+		# Cartes rugosité/métal cuites (boss, accessoires : tools/blender/pbr_bake.py) : elles portent la matière,
+		# texel par texel ; les plafonds du rendu peint les écraseraient en un reflet uniforme « plastique »
+		mat.roughness = 1.0
+		mat.metallic = 1.0
+		mat.metallic_specular = PBR_SPECULAR
+	else:
+		mat.roughness = maxf(mat.roughness, ROUGHNESS_MIN)
+		mat.metallic = minf(mat.metallic, METALLIC_MAX)
+		mat.metallic_specular = minf(mat.metallic_specular, SPECULAR)
 	mat.rim_enabled = true
 	mat.rim = float(opts.get("rim", RIM))
 	mat.rim_tint = float(opts.get("rim_tint", RIM_TINT))

@@ -107,6 +107,8 @@ func setup(p_boss: Node3D, model_cfg: Dictionary) -> Array:
 	var mats: Array = Toon.stylize(model, {"outline": 0.0, "brightness": float(cfg.get("brightness", 1.0)), "rim": 0.3,
 			"rim_tint": 0.2})
 	for m: BaseMaterial3D in mats:
+		if Toon.is_pbr(m):
+			continue   # rugosité et métal viennent des cartes cuites (tools/blender/pbr_bake.py)
 		m.metallic *= 0.5
 		m.roughness = maxf(m.roughness, 0.7)
 	for mi: Node in model.find_children("*", "MeshInstance3D", true, false):

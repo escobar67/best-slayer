@@ -11,6 +11,23 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, fil « Remplacer les placeholders 3D », PR #202, branche `claude/project-thread-az743d`) :
+  **audit visuel, lot 7 : placeholders et matériaux**. 1) **Boss « plastique »** : cause = rendu, pas modèle (rugosité
+  ≥ 0,75 et métal ≤ 0,15 partout, aucun relief). `tools/blender/pbr_bake.py` cuit en plus de la texture peinte une carte
+  ORM (G rugosité, B métal : arêtes usées en métal nu poli, rouille et suie mates, peinture semi-mate, saleté rugueuse
+  dans les creux ; mêmes masques de bruit que la texture peinte) et une carte normale (arêtes arrondies, tôle martelée,
+  rayures, piqûres, trame, grain). Les 4 boss et les 5 accessoires (`bos_prop_*`) reconstruits avec `build_bosses.py` /
+  `boss_props.py` (bpy 5.3) : géométrie, os et clips identiques (triangles et bornes vérifiés). `toon.gd > is_pbr` :
+  un matériau à cartes garde rugosité/métal (spéculaire 0,5) ; `boss_model.gd` ne les écrase plus. 2) **Caisses du
+  convoi** : épave modélisée `assets/models/props/prp_convoi_epave.glb` (`tools/blender/convoy_wreck.py` : chariot couché,
+  roues cerclées, caisses en planches à cornières, tonneau, bâche, corde ; 13 156 tris, 4,2 × 4,8 × 1,5 m, origine au
+  sol, timon vers +Z), chargée par `event_director.convoy_visual(events.json > convoi_ecrase > model)`, repli sur les
+  primitives ; data_version 119. Tests : `tests/unit/vfx/toon_pbr_test.gd`, `tests/integration/events/convoy_wreck_model_test.gd`,
+  `boss_models_test.gd > test_boss_painted_material_keeps_its_baked_pbr_maps` (vu échouer sur les anciens modèles).
+  Captures `production/qa/evidence/materiaux-2026-12-03/` (`tools/qa/capture_materiaux.gd`, planche avant/après).
+  À juger sur PC (Forward+, les captures sont en OpenGL logiciel) : boss métalliques plus sombres (lisibilité de nuit),
+  reflets en mouvement. Reste : l'épave n'a toujours pas de collision (elle avance pendant l'escorte) ; ennemis
+  (`build_enemies.py`, même pipeline : `pbr = True` sur le Builder) et dalles des arènes non traités.
 - 2026-12-03 (Claude, fil « Trouver une banque d'animations pour les héros », branche `claude/project-thread-ym473q`,
   PR #197, fusionnée sur demande de Juan David) : **prototype banque d'animations pro sur Sévère** (choix de Juan
   David). Plan et inventaire : https://claude.ai/artifact/4wV8FNqCte9cTYYnUGu5DZ. Outil `tools/art/recibler_ual_severe.gd`
