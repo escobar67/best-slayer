@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, fil « Trouver une banque d'animations pour les héros », branche `claude/project-thread-ym473q`,
+  PR #197, fusionnée sur demande de Juan David) : **prototype banque d'animations pro sur Sévère** (choix de Juan
+  David). Plan et inventaire : https://claude.ai/artifact/4wV8FNqCte9cTYYnUGu5DZ. Outil `tools/art/recibler_ual_severe.gd`
+  (Quaternius UAL Standard, CC0, copie glTF J-Ponzo hors dépôt) -> `assets/animations/severe_banque.res` (11 clips) ;
+  branchement par données `heroes/severe.json > animation_bank` (enabled faux = clips d'origine) via
+  `roster_animator.gd > apply_bank` (+ clés « hit » et « death ») ; données v118. Repos, combo 3 coups, charge, impact
+  et mort remplacés ; lévitation, élévation, dash, plongeon, sceau et couronne gardent leurs clips. Tests :
+  `tests/integration/heroes/severe_animation_bank_test.gd`, suite complète 2411 verts. Captures :
+  `production/qa/evidence/severe-banque-avant-apres-2026-12-03.png` (planche), `severe-banque-jeu-avant-apres-2026-12-03.png`.
+  Reste : avis de Juan David en jeu ; menu et fiche du héros lisent encore PROFILES (repos d'origine) ; prochaine étape
+  logique = UAL 2 + Mixamo pour sceau/couronne, puis re-rig humanoïde de Brèche et Demain-9.
 - 2026-12-04 (Claude, fil « Corriger les défauts de l'audit », branche `claude/project-thread-h25jp2`) : **audit complet
   du jeu** (75 points, `/mnt/project-files/audits/audit-complet-2026-12-04.md` du projet ; points manette mis de côté par
   Juan David, point 43 « on garde ») puis **lot 1 de corrections (5 points)** : 75 — en coop, les portes de la vague 1
