@@ -82,7 +82,7 @@ func open() -> void:
 	for b in _match_buttons:
 		b.visible = not tutorial_mode
 	_coop_note.visible = not _is_solo()
-	_abandon_warning.text = tr("pause.abandon_warning") if _is_solo() else tr("pause.abandon_warning_coop")
+	_abandon_warning.text = tr(abandon_warning_key(_is_solo(), _is_online_host()))
 	_set_paused(true)
 	_paused_by_me = get_tree().paused
 	if _held_input == null:
@@ -116,6 +116,20 @@ func _server() -> Node:
 
 
 ## Vrai hors coop / PVP (sans serveur : tutoriel, scènes de test → solo).
+## Clé du texte d'avertissement d'« Abandonner » (audit du 2026-12-04, point 12) : solo = défaite ; coop = les alliés
+## continuent ; hôte d'une coop en ligne = la partie se termine pour tous (pas de migration d'hôte, ADR-0015).
+static func abandon_warning_key(solo: bool, online_host: bool) -> String:
+	if solo:
+		return "pause.abandon_warning"
+	return "pause.abandon_warning_host" if online_host else "pause.abandon_warning_coop"
+
+
+## Vrai sur l'hôte d'une partie en ligne : son départ ferme la session des invités.
+func _is_online_host() -> bool:
+	var session := get_tree().get_first_node_in_group(&"net_session")
+	return session != null and session.has_method("is_host") and bool(session.call("is_host"))
+
+
 func _is_solo() -> bool:
 	var server := _server()
 	return server == null or not server.has_method("is_solo") or bool(server.call("is_solo"))
