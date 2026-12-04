@@ -9,7 +9,7 @@
 		"agx_contrast": 1.4
 	},
 	"decor_desaturation": {
-		"_doc": "Désaturation progressive de la Cour (arena_look.gd > _process, via l'Environment) pour faire ressortir les effets : saturation start au début, end à time_s secondes de partie, toujours bornée par le saturation_cap du profil (audit du 2026-12-04, point 14). Passe par l'Environment : touche encore les effets (voir l'audit, point 14, partie 2).",
+		"_doc": "Désaturation progressive du décor de la Cour (arena_look.gd > _process) pour faire ressortir les effets : saturation start au début, end à time_s secondes de partie, toujours bornée par le saturation_cap du profil (audit du 2026-12-04, point 14). Posée sur les matériaux du décor par le paramètre global de shader decor_saturation (assets/shaders/decor_saturation.gdshaderinc), plus par l'Environment : effets, télégraphes, ennemis, héros et HUD gardent leur saturation (point 14, partie 2).",
 		"start": 1.0,
 		"end": 0.72,
 		"time_s": 1500.0

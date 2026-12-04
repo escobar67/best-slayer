@@ -11,6 +11,8 @@ const CLOTH_FALLBACK := "#2E2522"
 
 const FLOOR_SHADER := preload("res://assets/shaders/arena_floor.gdshader")
 const STONE_SHADER := preload("res://assets/shaders/arena_stone.gdshader")
+const FLAT_SHADER := preload("res://assets/shaders/arena_decor_flat.gdshader")
+const CLOTH_SHADER := preload("res://assets/shaders/arena_decor_cloth.gdshader")
 const DALLES_ALBEDO := preload("res://assets/textures/arena/dalles_albedo.png")
 const DALLES_NORMAL := preload("res://assets/textures/arena/dalles_normal.png")
 const DALLES_ROUGH := preload("res://assets/textures/arena/dalles_rough.png")
@@ -25,12 +27,16 @@ var floor_mat: ShaderMaterial
 var stone_pale: ShaderMaterial
 ## Pierre des éléments du centre (estrades, socles, fûts) : plus sombre que la périphérie, plus claire que le sol
 var stone_mid: ShaderMaterial
-## Pierre lointaine (tours, îles) : sans détail fin
+## Pierre lointaine (tours, îles) : sans détail fin. Gris quasi neutre : pas de désaturation progressive (sans effet).
 var stone_far: StandardMaterial3D
-var cloth: StandardMaterial3D
-var bronze: StandardMaterial3D
+## Draperies, bronze, cire : matériaux unis qui suivent la désaturation progressive du décor (`decor_saturation`,
+## audit du 2026-12-04, point 14) ; même rendu que leurs anciens StandardMaterial3D à saturation 1.
+var cloth: ShaderMaterial
+var bronze: ShaderMaterial
+## Fer presque noir et neutre : pas de désaturation progressive (sans effet)
 var iron: StandardMaterial3D
-var wax: StandardMaterial3D
+var wax: ShaderMaterial
+## Flammes des bougies : source de lumière, gardent leur couleur (pas du décor désaturé)
 var flame: StandardMaterial3D
 
 
@@ -46,26 +52,17 @@ func _init() -> void:
 	stone_far = StandardMaterial3D.new()
 	stone_far.albedo_color = Color(0.12, 0.122, 0.13)
 	stone_far.roughness = 1.0
-	cloth = StandardMaterial3D.new()
 	var decor := GameData.get_domain("arena_layout").get("decor_colors", {}) as Dictionary
-	cloth.albedo_color = Color(str(decor.get("cloth", CLOTH_FALLBACK)))
-	cloth.roughness = 0.95
-	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
-	cloth.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
-	bronze = StandardMaterial3D.new()
-	bronze.albedo_color = Color(0.32, 0.25, 0.17)
-	bronze.metallic = 0.75
-	bronze.roughness = 0.5
+	# tissu vu des deux côtés, diffusion enveloppante (arena_decor_cloth.gdshader)
+	cloth = flat(CLOTH_SHADER, Color(str(decor.get("cloth", CLOTH_FALLBACK))), 0.0, 0.95)
+	bronze = flat(FLAT_SHADER, Color(0.32, 0.25, 0.17), 0.75, 0.5)
 	iron = StandardMaterial3D.new()
 	iron.albedo_color = Color(0.09, 0.09, 0.1)
 	iron.metallic = 0.6
 	iron.roughness = 0.6
-	wax = StandardMaterial3D.new()
-	wax.albedo_color = Color(0.75, 0.70, 0.6)
-	wax.roughness = 0.7
-	wax.emission_enabled = true
-	wax.emission = Color(1.0, 0.65, 0.35)
-	wax.emission_energy_multiplier = 0.25
+	wax = flat(FLAT_SHADER, Color(0.75, 0.70, 0.6), 0.0, 0.7)
+	wax.set_shader_parameter("emission", Color(1.0, 0.65, 0.35))
+	wax.set_shader_parameter("emission_energy", 0.25)
 	flame = StandardMaterial3D.new()
 	flame.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	flame.albedo_color = Color(1.0, 0.78, 0.45)
@@ -74,6 +71,17 @@ func _init() -> void:
 	flame.emission_energy_multiplier = 4.0
 	flame.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 	flame.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+
+## Matériau uni du décor (`arena_decor_flat.gdshaderinc`) : couleur, métal, rugosité ; suit `decor_saturation`.
+## Exemple : `flat(FLAT_SHADER, Color(0.32, 0.25, 0.17), 0.75, 0.5)` pour le bronze.
+func flat(shader: Shader, albedo: Color, metallic: float, roughness: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.set_shader_parameter("albedo", albedo)
+	m.set_shader_parameter("metallic", metallic)
+	m.set_shader_parameter("roughness", roughness)
+	return m
 
 
 ## Pierre de taille triplanaire teintée ; `soot_base` = hauteur du sol au pied de l'élément.

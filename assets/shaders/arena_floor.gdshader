@@ -5,6 +5,7 @@
 // Bible artistique §6 : sol mat, sombre et peu contrasté au centre pour que télégraphes et cercles ressortent ;
 // aucune couleur de danger.
 shader_type spatial;
+#include "res://assets/shaders/decor_saturation.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -60,7 +61,7 @@ void fragment() {
 	col *= mix(center_dark, 1.0, smoothstep(center_radius * 0.5, center_radius, r));
 	vec3 n = normalize(wnorm + vec3(tn.x, 0.0, -tn.y) * normal_strength);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	ALBEDO = col;
+	ALBEDO = decor_desaturate(col);   // désaturation progressive du décor (audit du 2026-12-04, point 14)
 	ROUGHNESS = rough;
 	SPECULAR = 0.45;
 }

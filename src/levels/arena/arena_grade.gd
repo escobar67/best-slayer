@@ -12,6 +12,9 @@ extends RefCounted
 
 const GameData := preload("res://src/core/game_data.gd")
 const TelegraphDecal := preload("res://src/vfx/telegraph_decal.gd")
+## Paramètre global de shader lu par les matériaux du décor (`decor_saturation.gdshaderinc`, project.godot
+## [shader_globals]) : la désaturation progressive passe par lui, plus par l'Environment (audit du 2026-12-04, point 14).
+const DECOR_GLOBAL := &"decor_saturation"
 
 ## Profil par moment de la journée ({} si absent ou données non chargées).
 static func profile(id: String) -> Dictionary:
@@ -44,7 +47,14 @@ static func apply_tonemap(env: Environment) -> void:
 	env.tonemap_agx_contrast = float(t.get("agx_contrast", 1.25))
 
 
-## Saturation de l'environnement à `elapsed` secondes de partie : rampe `start` → `end` sur `time_s`, toujours bornée
+## Pose la saturation du décor (paramètre global `decor_saturation`) ; ignoré si le projet ne le déclare pas.
+## Exemple : `ArenaGrade.set_decor_saturation(1.0)` en quittant la Cour (hub et autres arènes en pleine couleur).
+static func set_decor_saturation(value: float) -> void:
+	if ProjectSettings.has_setting("shader_globals/" + DECOR_GLOBAL):
+		RenderingServer.global_shader_parameter_set(DECOR_GLOBAL, value)
+
+
+## Saturation du décor à `elapsed` secondes de partie : rampe `start` → `end` sur `time_s`, toujours bornée
 ## par le `saturation_cap` du profil `p` (audit du 2026-12-04, point 14 : la rampe écrasait le plafond). Pure.
 ## Exemple : profil de jour (plafond 0,94), rampe 1,0 → 0,72 sur 1500 s : 0,94 à 0 s, 0,86 à 750 s, 0,72 à 1500 s.
 static func saturation_at(elapsed: float, ramp: Dictionary, p: Dictionary) -> float:
@@ -69,7 +79,9 @@ static func curve(p: Dictionary) -> GradientTexture1D:
 
 ## Pose l'étalonnage du profil `id` sur `env`. Sans profil, ne change rien. Les arènes rappellent cette fonction après
 ## chaque réglage vidéo qui réécrit leur environnement ; elle n'accumule rien (valeurs absolues, saturation bornée).
-static func apply(env: Environment, id: String) -> void:
+## `cap_environment` faux : le plafond de saturation n'est pas posé sur l'environnement, l'arène le porte sur son décor
+## (`saturation_at` → `set_decor_saturation`, la Cour) ; effets, ennemis, héros gardent alors leur saturation.
+static func apply(env: Environment, id: String, cap_environment := true) -> void:
 	# Les télégraphes au sol suivent le même moment de la journée (audit du 2026-12-04, point 26)
 	TelegraphDecal.set_light_profile(id)
 	var p := profile(id)
@@ -77,7 +89,7 @@ static func apply(env: Environment, id: String) -> void:
 		return
 	env.adjustment_enabled = true
 	env.adjustment_color_correction = curve(p)
-	if p.has("saturation_cap"):
+	if cap_environment and p.has("saturation_cap"):
 		env.adjustment_saturation = minf(env.adjustment_saturation, float(p["saturation_cap"]))
 	if p.has("fog_color"):
 		env.fog_enabled = true
