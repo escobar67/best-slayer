@@ -4,32 +4,32 @@
 	"rarities": {
 		"commun": {
 			"label": "Commun",
-			"color": "#b8b8b8",
+			"color": "#9aa0a6",
 			"weight": 51
 		},
 		"rare": {
 			"label": "Rare",
-			"color": "#3fa0ff",
+			"color": "#3d7bff",
 			"weight": 30
 		},
 		"super_rare": {
 			"label": "Super rare",
-			"color": "#2fe0c0",
+			"color": "#a35bff",
 			"weight": 12
 		},
 		"epique": {
 			"label": "Épique",
-			"color": "#b45cff",
+			"color": "#ff3fa4",
 			"weight": 5
 		},
 		"legendaire": {
 			"label": "Légendaire",
-			"color": "#ffa020",
+			"color": "#ffc93c",
 			"weight": 2
 		},
 		"unique": {
 			"label": "Unique",
-			"color": "#ff3c64",
+			"color": "#f4eeff",
 			"weight": 1
 		}
 	},
