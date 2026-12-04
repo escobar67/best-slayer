@@ -858,7 +858,16 @@ func _step(delta: float) -> void:
 	var input_dir := HeroMovement.camera_relative_direction(frame.move, frame.yaw)
 	_last_input_dir = input_dir
 
-	if _strike_ticks_left > 0:
+	if _strike_ticks_left > 0 and _special_kind == "charge" and dash_pressed and _dash_ready():
+		# Audit 2026-12-04, point 56 (GDD Contrôleur règle 3, « Annule une attaque en cours » ; GDD Héros & compétences >
+		# Règles communes) : le dash annule aussi la ruée d'un coup chargé (Estoc, Élan), pas seulement sa charge
+		_strike_ticks_left = 0
+		_cancel_attack()
+		_dash_buffer = 0
+		_start_dash(input_dir)
+		if ram_input and frame.has(InputFrame.ATTACK):
+			_request_attack()
+	elif _strike_ticks_left > 0:
 		_process_dash_strike()
 	elif is_dashing:
 		if jump_pressed and _can_jump() and not _ram_armed:
@@ -884,8 +893,7 @@ func _step(delta: float) -> void:
 			_moves.tick_dive()
 		if _air_cast_left > 0:
 			_process_air_cast()
-		if dash_pressed and _dash_cd_ticks <= 0 and _stagger_ticks <= 0 \
-				and (is_on_floor() or not _air_dash_used) and not _breche_locked() and not _runner_locked() and not _severe_casting():
+		if dash_pressed and _dash_ready():
 			_cancel_attack()  # dash-cancel : on garde le combo en cours (technique avancée)
 			_dash_buffer = 0
 			_start_dash(input_dir)
@@ -1106,6 +1114,12 @@ func _finish_ram_tick(start: Vector3) -> void:
 		velocity.z = 0.0
 		special_attack.emit("ram_impact")
 		_roster_kit.ram_burst(_dash_attack_cfg)
+
+
+## Vrai si un dash peut partir maintenant (recharge finie, pas étourdi, dash aérien libre, pas de verrou de héros).
+func _dash_ready() -> bool:
+	return _dash_cd_ticks <= 0 and _stagger_ticks <= 0 and (is_on_floor() or not _air_dash_used) \
+			and not _breche_locked() and not _runner_locked() and not _severe_casting()
 
 
 func _breche_locked() -> bool:
