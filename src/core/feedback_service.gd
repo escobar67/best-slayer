@@ -63,7 +63,8 @@ func _ready() -> void:
 	_hitstop = HitstopModel.new(int(cfg.get("hitstop_budget_ms_per_s", 120)))
 	_roll = ShakeModel.new(float(cfg.get("shake_max_offset", 0.35)), float(cfg.get("shake_max_roll_deg", 2.0)),
 			float(cfg.get("shake_decay_per_s", 2.5)))
-	_numbers = DamageNumberModel.new(float(_ncfg().get("merge_window_s", 0.25)), float(_ncfg().get("merge_max_s", 0.0)))
+	_numbers = DamageNumberModel.new(float(_ncfg().get("merge_window_s", 0.25)), float(_ncfg().get("merge_max_s", 0.0)),
+		float(_ncfg().get("stack_merge_s", 0.0)))
 	_readability = ReadabilityModel.new(cfg.get("readability", {}))
 	var f: Dictionary = cfg.get("flash", {})
 	_flash_gate = FlashGate.new(false, int(f.get("photosensitive_max_per_s", 3)), float(f.get("photosensitive_enemy_mix", 0.45)))
@@ -618,7 +619,7 @@ func _number_position(label: Label3D, pos: Vector3, id: int) -> Vector3:
 	var ppm := HeroReadability.pixels_per_meter(cam, pos)
 	var size := NumberLayout.label_rect(Vector2.ZERO, label.text, label.font_size, label.pixel_size, 1.0, ppm).size
 	var off := NumberLayout.place(cam.unproject_position(pos), size, occupied, float(nc.get("gap_px", 4.0)),
-		rise_m * ppm, float(nc.get("max_up_px", INF)))
+		rise_m * ppm, float(nc.get("max_up_px", INF)), float(nc.get("max_side_px", INF)))
 	var basis := cam.global_basis
 	return pos + basis.x * (off.x / ppm) - basis.y * (off.y / ppm)
 
