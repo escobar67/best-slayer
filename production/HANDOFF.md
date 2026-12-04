@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-04 nuit (Claude, tâche planifiée, PR #206) : **à-coups à l'arrivée des boss**. Sonde
+  `tools/perf/mesure_arrivee_boss.gd` (chronomètre scène, `_ready`, `_spawn_boss` et les 30 images suivantes). Constat :
+  les pics de 145 et 170 ms du rapport cloud de #179 viennent du chargement direct de la **scène** du boss (75 à 330 ms),
+  qui n'arrive que **sans écran** (préchargement en tâche de fond coupé par `LoadPolicy`). Sur le PC, la scène est déjà
+  préchargée ; seul le modèle 3D (`bos_<id>_rig.glb`, ≈ 5 ms) se chargeait à l'entrée. Il est maintenant préchargé aussi
+  (`src/gameplay/waves/boss_preload.gd`, `WaveManager._preload_bosses`/`_boss_model_ready`) et tenu toute la partie.
+  Tests : `tests/unit/waves/boss_preload_paths_test.gd`, `tests/integration/waves/boss_arrival_preload_test.gd`,
+  `arena_load_policy_test.gd` étendu aux modèles. Non mesurable ici : la 1re image avec rendu (shaders, effets d'arrivée).
 - 2026-12-04 (Claude, même fil et même PR #196) : retours de Juan David sur les boss épiques. 1) **Phrases retirées**
   sous le nom (sous-titres `sub` et `phase_titles` supprimés de `bosses.json`, carte = épithète + NOM ; phase = NOM +
   « PHASE II »). 2) **Arrivée des boss** (`src/vfx/boss_arrival.gd`, posé par `boss_model.gd`, réglages
@@ -2188,9 +2196,6 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
-- 2026-12-04 nuit (Claude, tâche planifiée « Grand chantier de nuit », branche `claude/project-thread-i675rk`) :
-  **à-coups à l'arrivée des boss** (110 à 215 ms mesurés par #179) : préparer le boss avant son entrée pour que la partie
-  ne gèle pas. Ne pas reprendre ailleurs.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
@@ -2275,6 +2280,10 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-12-04 (Claude, à-coups des boss, PR #206)** : sur le PC, lancer `tools/perf/mesure_partie_chargee.bat` (rapport
+  avec rendu) et regarder les images autour des boss (18:14 et 27:57 dans le rapport cloud). Si une arrivée dépasse
+  33 ms avec rendu, c'est la 1re image (shaders, effets) : piste suivante, préchauffer matières et particules de
+  l'arrivée pendant la pause qui précède le boss. Serveur sans écran : l'à-coup de chargement de scène y reste.
 - **2026-12-03 (Claude, viseur fixe morceau 2, PR #186)** : Juan David essaie à la manette (Fantassin puis Sévère) :
   l'aide colle-t-elle trop ou pas assez ? (`hero_controller.json > aim > assist` : `slow_factor`, `pull_deg_s`,
   `cone_deg`). À la souris : le Sceau de Sévère tombe-t-il bien sous le viseur ? Reste du morceau 2 : arc d'épée incliné
