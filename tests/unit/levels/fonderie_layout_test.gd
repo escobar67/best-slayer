@@ -64,9 +64,15 @@ func test_at_least_five_gates_inside_the_wall_away_from_the_plinths() -> void:
 func test_spawn_square_stays_inside_and_escape_lies_behind_the_wall() -> void:
 	var inner := float(cfg["arena_half_size"])
 	assert_float(inner).is_less(half)
-	# un ennemi collé à la face du muret n'est pas « échappé » ; derrière le muret (épaisseur 1 m), il l'est
+	# un ennemi collé à la face du muret n'est pas « échappé » ; derrière le muret, il l'est
 	assert_bool(SpawnPlacer.escaped(Vector3(half - 0.3, 0, 0), cfg)).is_false()
 	assert_bool(SpawnPlacer.escaped(Vector3(half + float(data["wall"]["thickness"]) + 0.5, 0, 0), cfg)).is_true()
+	# bug du 2026-12-04 : un ennemi enfoncé dans le muret (centre 0,5 m dans la collision) est ramené lui aussi ;
+	# un ennemi plaqué contre la face (centre à un rayon, 0,45 m, devant) ne l'est pas
+	assert_bool(SpawnPlacer.escaped(Vector3(half + 0.5, 0, 0), cfg)).is_true()
+	assert_bool(SpawnPlacer.escaped(Vector3(0, 0, -(half - 0.45)), cfg)).is_false()
+	# muret assez épais pour qu'une mêlée repoussée fort ne le traverse pas (1 m était traversé dès 70 m/s)
+	assert_float(float(data["wall"]["thickness"])).is_greater_equal(3.0)
 	assert_float(float(cfg["boss_arena_edge"])).is_equal(half)
 	# cohérence avec le muret (relecture du 2026-12-03) : apparitions au moins 1,5 m devant la face du muret ; le filet
 	# « échappé » commence au plus tard au dos du muret

@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-04 (Claude, fil « Corriger les défauts de l'audit ») : **ennemi coincé dans le mur de la Fonderie** (bug signalé
+  par Juan David). Cause : collision du muret épaisse de 1 m, une mêlée repoussée fort la traversait (Jolt) ; le filet
+  `SpawnPlacer.escaped` ne ramenait pas un ennemi enfoncé dans le muret (seuil au dos du mur). Correction en données :
+  `arena_fonderie.json > wall.thickness` 1 → 4 m (face intérieure inchangée), `arena_maps.json > escape_margin` 2,5 → 1,8.
+  Test `fonderie_arena_match_test.gd > test_wall_holds_a_crowd_knocked_hard_against_it`. Cour et Radôme ont le même seuil
+  au dos du mur, non modifiés. data_version 123.
 - 2026-12-04 (Claude, fil « Corriger les défauts de l'audit », branche `claude/project-thread-h25jp2`) : **audit complet,
   lots 6 et 7 (10 points)** : 60 — bourse sur une ligne, à côté des onglets ; 62 — textes visibles passés en clés de
   traduction ; 64 — télégraphe sonore propre au Pétard ; 70 — logique de partie réservée à l'hôte ; 71 — gains de méta de
