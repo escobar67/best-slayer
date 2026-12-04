@@ -29,6 +29,28 @@ func test_hits_after_window_open_new_number() -> void:
 	assert_bool(m.add(1, 0.30, 10.0)["merge"]).is_false()
 
 
+## Retour du test coop du 2026-12-03 : un boss frappé sans pause par 3 joueurs gardait un seul chiffre sans fin.
+func test_continuous_hits_open_new_number_after_max_span() -> void:
+	# Arrange : un coup tous les 0,1 s pendant 2 s (fenêtre jamais close), regroupement limité à 0,55 s
+	var m: RefCounted = M.new(WINDOW, 0.55)
+	var opened := 0
+	var biggest := 0.0
+	# Act
+	for i in 20:
+		var r: Dictionary = m.add(7, i * 0.1, 100.0)
+		if not bool(r["merge"]):
+			opened += 1
+		biggest = maxf(biggest, float(r["total"]))
+	# Assert : un nouveau chiffre toutes les 0,6 s (6 coups), jamais un seul chiffre pour les 20
+	assert_int(opened).is_equal(4)
+	assert_float(biggest).is_equal(600.0)
+
+
+func test_data_limits_merge_span() -> void:
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/feedback.json"))
+	assert_float(float(cfg["numbers"]["merge_max_s"])).is_greater(0.0)
+
+
 func test_different_targets_never_merge() -> void:
 	var m: RefCounted = M.new(WINDOW)
 	m.add(1, 0.0, 10.0)

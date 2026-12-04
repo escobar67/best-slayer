@@ -246,7 +246,7 @@ msgstr "Passif"
 
 # Forge de l'arme (refonte 2026-11-12) : textes encore utilisés par l'écran du Forgeron.
 msgid "forge.materials"
-msgstr "Ferrite : élites, boss, parfois les ennemis  ·  Os de rouille : %s"
+msgstr "Ferrite : élites, boss, parfois les ennemis  ·  Os de rouille : %s  ·  Sève de néon : élites rapides ou instables, boss, coffres"
 
 msgid "forge.bones_tranche"
 msgstr "vagues 4 et 6"
@@ -326,6 +326,40 @@ msgstr "Active"
 
 msgid "forge.mutation_requires"
 msgstr "Rang %d de l’arme requis"
+
+# Enchantement d'objets (GDD Artisanat d'objets, R3) : section de l'écran du Forgeron.
+msgid "forge.tab_weapon"
+msgstr "Arme"
+
+msgid "forge.tab_items"
+msgstr "Objets  ·  %d sève"
+
+msgid "forge.enchants_header"
+msgstr "Enchantements"
+
+msgid "forge.enchant_open"
+msgstr "Un effet en plus sur un objet, payé en sève de néon. Plus l’objet est rare, plus l’effet est fort."
+
+msgid "forge.enchant_none"
+msgstr "Aucun objet à enchanter pour l’instant : choisis-en un en montant de niveau."
+
+msgid "forge.enchant_done"
+msgstr "Tous tes objets sont enchantés."
+
+msgid "forge.enchant_item"
+msgstr "%s (%s) · %d / %d"
+
+msgid "forge.enchant_button"
+msgstr "Enchanter  ·  %s"
+
+msgid "forge.enchant_on"
+msgstr "Enchanté : %s"
+
+msgid "forge.enchanted"
+msgstr "Objet enchanté."
+
+msgid "forge.cost_sap"
+msgstr "%d sève"
 
 msgid "forge.resume"
 msgstr "Reprendre la partie"
@@ -870,7 +904,8 @@ msgid "hud.end_team_wiped"
 msgstr "Toute l'équipe est tombée"
 
 # Bilan de fin et compteur du HUD (2026-12-02) : même mot que la légende « Éliminations » du HUD, pas « Kills ».
-msgid "Kills : %d"
+# Le texte source est français depuis l'audit visuel du 2026-12-03 (un seul lexique, même sans traduction chargée).
+msgid "Éliminations : %d"
 msgstr "Éliminations : %d"
 
 # Écran de fin en coop (plan multijoueur E07) : bilan du joueur local sous celui de l'équipe.
@@ -1311,6 +1346,18 @@ msgstr "Mutation active"
 
 msgid "forge.refusal.rank_required"
 msgstr "Arme +%d requise"
+
+msgid "forge.refusal.enchant_not_owned"
+msgstr "Objet absent"
+
+msgid "forge.refusal.enchanted"
+msgstr "Déjà enchanté"
+
+msgid "forge.refusal.enchant_not_offered"
+msgstr "Proposition expirée"
+
+msgid "forge.refusal.enchant_host_only"
+msgstr "Réservé à l’hôte pour l’instant"
 
 msgid "options.fx_quality"
 msgstr "Qualité des effets"

@@ -12,6 +12,7 @@ extends Node3D
 const Toon := preload("res://src/core/toon.gd")
 const RimFlash := preload("res://src/vfx/rim_flash.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const BossArrival := preload("res://src/vfx/boss_arrival.gd")
 
 ## États de boss_base.gd (State).
 enum { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED, REPOSITION }
@@ -38,6 +39,8 @@ var _step_left := 0.0
 var _dead := false
 var _glow_mats: Array = []
 var _glow_rest: Array = []
+## Arrivée du boss (sortie de terre, grondement, impact) tant qu'elle se joue ; null ensuite ou si elle est coupée.
+var arrival: Node
 
 
 ## Scène du modèle déclarée pour ce boss (null s'il n'en a pas ou si le fichier manque).
@@ -123,6 +126,7 @@ func setup(p_boss: Node3D, model_cfg: Dictionary) -> Array:
 			player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR if looped else Animation.LOOP_NONE
 		_play("idle")
 	_last_health = float(boss.get("health"))
+	_start_arrival.call_deferred()
 	if boss.has_signal("died"):
 		boss.connect("died", _on_died)
 	return mats
@@ -161,14 +165,37 @@ func _process(delta: float) -> void:
 			var seconds := maxf(float(boss.get("_windup")), 0.2)
 			_play(want, player.get_animation(want).length / seconds, true)
 	elif state == INTRO:
+		var intro := maxf(float((boss.get("boss") as Dictionary).get("intro_time", 2.0)), 0.2)
+		if is_instance_valid(arrival) and not bool(arrival.get("_revealed")):
+			want = "idle"   # sous terre et pendant la sortie : le clip d'entrée part à l'impact
+		elif is_instance_valid(arrival) and want != current:
+			# Le clip d'entrée (rugissement) remplit le temps qui reste après l'impact
+			var left := maxf(intro - float(arrival.get("t")), 0.4)
+			_play(want, clampf(player.get_animation(want).length / left, 0.7, 1.6), true)
+			return
 		if want != current:
-			var intro := maxf(float((boss.get("boss") as Dictionary).get("intro_time", 2.0)), 0.2)
 			_play(want, player.get_animation(want).length / intro, true)
 	elif want != current:
 		_play(want, 1.0, want.begins_with("attack") or want == "phase")
 	elif want == "move":
 		player.speed_scale = clampf(speed / maxf(float(boss.get("move_speed")), 0.1), 0.6, 1.6)
 		_steps(delta)
+
+
+## Lance l'arrivée du boss s'il vient d'apparaître (état INTRO) et si `feedback.json > boss_arrival` l'active.
+func _start_arrival() -> void:
+	if not is_instance_valid(boss) or not boss.is_inside_tree() or int(boss.get("state")) != INTRO:
+		return
+	var c: Dictionary = GameData.get_domain("feedback").get("boss_arrival", {})
+	if not bool(c.get("enabled", true)):
+		return
+	var color := str(cfg.get("telegraph", ""))
+	arrival = BossArrival.new()
+	arrival.name = "Arrival"
+	add_child(arrival)
+	arrival.call("setup", boss, self, float(cfg.get("scale", 2.0)),
+			float((boss.get("boss") as Dictionary).get("intro_time", 2.0)), c,
+			Color(color) if color != "" else Color("#E0331F"))
 
 
 ## L'éclat du matériau « lueur » (yeux, gueule, cœur) monte pendant la préparation d'une attaque.

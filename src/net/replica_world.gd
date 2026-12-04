@@ -27,6 +27,7 @@ const FxScript := preload("res://src/core/fx.gd")
 const EventPoiScript := preload("res://src/gameplay/events/event_poi.gd")
 const EventMirrorScript := preload("res://src/net/event_mirror.gd")
 const RustMarksScript := preload("res://src/gameplay/player/rust_marks.gd")
+const InputChannel := preload("res://src/net/input_channel.gd")
 
 const TICK_MS := 1000.0 / 60.0
 
@@ -56,6 +57,13 @@ var predicted_slot := -1
 ## effets décidés par l'hôte).
 const PREDICTED_GESTURES := [EventBatch.HERO_ATTACK, EventBatch.HERO_DASH, EventBatch.HERO_JUMP, EventBatch.HERO_SPECIAL,
 	EventBatch.HERO_SKILL, EventBatch.HERO_ULTIMATE]
+
+## Trames des AUTRES héros reçues de l'hôte (E_FRAMES), en attente de leur tick d'affichage : emplacement →
+## [[tick, trame]…]. Un héros qui en reçoit passe en marionnette (`player.gd > puppet`) : il rejoue ses gestes ici,
+## en présentation seulement, au même retard que sa position (retour du test coop du 2026-12-03).
+var _puppet_frames := {}
+## Trames au plus en attente par héros marionnette (au-delà, les plus anciennes sont jetées : affichage en retard).
+const PUPPET_QUEUE_MAX := 32
 
 ## id → {"node", "kind", "boss", "buf", "hp_q", "phase"}
 var _entities := {}
@@ -95,6 +103,7 @@ func keep_heroes(slots: Array) -> void:
 func hero_left(slot: int) -> void:
 	var e: Dictionary = _heroes.get(slot, {})
 	_heroes.erase(slot)
+	_puppet_frames.erase(slot)
 	if not e.is_empty() and is_instance_valid(e["node"]):
 		var h: Node = e["node"]
 		if h.is_in_group("player"):
@@ -283,12 +292,49 @@ func process(delta: float, now_ms: int) -> void:
 			continue   # héros prédit : il se déplace lui-même (E19)
 		var e: Dictionary = _heroes[slot]
 		_place(e["node"], e["buf"], t, delta)
+		_release_frames(slot, e["node"], t)
 	for id: int in _entities:
 		var e: Dictionary = _entities[id]
 		if e["kind"] == "enemy":
 			_place(e["node"], e["buf"], t, delta)
 			if bool(e["boss"]) and is_instance_valid(e["node"]):
 				(e["node"] as Node).set("_state_time", float((e["node"] as Node).get("_state_time")) + delta)
+
+
+## Marionnette : donne au héros `node` les trames de l'emplacement `slot` arrivées au tick d'affichage `t` (son pas de
+## physique, juste après, les joue).
+func _release_frames(slot: int, node: Variant, t: float) -> void:
+	var q: Array = _puppet_frames.get(slot, [])
+	if q.is_empty() or not is_instance_valid(node):
+		return
+	while not q.is_empty() and float(q[0][0]) <= t:
+		(node as Node).call("submit_puppet_frame", q.pop_front()[1])
+
+
+## Trames E_FRAMES de l'emplacement `slot`, la dernière datée du tick `last_tick` de l'hôte. Ignorées pour le héros
+## prédit de ce poste (il joue les siennes) ou un héros inconnu.
+func _queue_frames(slot: int, last_tick: int, bytes: PackedByteArray) -> void:
+	var h := hero(slot)
+	if slot == predicted_slot or h == null or not h.has_method("submit_puppet_frame"):
+		return
+	var frames: Array = InputChannel.decode(bytes)
+	if frames.is_empty():
+		return
+	h.set("puppet", true)
+	var q: Array = _puppet_frames.get_or_add(slot, [])
+	var newest := int(q[q.size() - 1][0]) if not q.is_empty() else -1
+	for i in frames.size():
+		var at := last_tick - (frames.size() - 1 - i)
+		if at > newest:
+			q.append([at, frames[i]])
+	while q.size() > PUPPET_QUEUE_MAX:
+		q.pop_front()
+
+
+## Vrai si le héros de `slot` rejoue lui-même ses gestes (marionnette).
+func is_puppet(slot: int) -> bool:
+	var h := hero(slot)
+	return h != null and bool(h.get("puppet"))
 
 
 func _place(n: Variant, buf: InterpolationBuffer, t: float, delta: float) -> void:
@@ -342,6 +388,8 @@ func _apply_event(a: Array, live := true) -> void:
 					_:
 						if victim.has_method("_die"):
 							victim.call("_die", false)
+		EventBatch.E_FRAMES:
+			_queue_frames(int(a[1]), int(a[2]), a[3])
 		EventBatch.E_SHOT:
 			_shot(int(a[1]), a[2], a[3], float(a[4]), float(a[5]), str(a[6]), float(a[7]), bool(a[8]))
 		EventBatch.E_GEM:
@@ -364,8 +412,8 @@ func _apply_event(a: Array, live := true) -> void:
 			elif int(a[2]) == EventBatch.HERO_TRANSFORM:
 				if h != null and h.has_method("apply_replica_transformation") and a[3] is String:
 					h.call("apply_replica_transformation", str(a[3]))   # aura, taille, bannière (E13d)
-			elif int(a[1]) == predicted_slot and PREDICTED_GESTURES.has(int(a[2])):
-				pass   # déjà joué ici au tick même de l'entrée (E19)
+			elif (int(a[1]) == predicted_slot or is_puppet(int(a[1]))) and PREDICTED_GESTURES.has(int(a[2])):
+				pass   # déjà joué ici : au tick de l'entrée (E19), ou rejoué par la marionnette d'après ses trames
 			elif h != null and h.has_signal(sig):
 				match sig:
 					"attacked":
@@ -557,6 +605,7 @@ func _apply_hit(h: Dictionary) -> void:
 	p.soft = flags & EventBatch.HIT_SOFT != 0
 	p.team = "hero" if flags & EventBatch.HIT_HERO_TEAM != 0 else "enemy"
 	p.final_damage = int(h["amount"])
+	p.attacker_slot = EventBatch.attacker_of(flags)   # affichage seulement (pas de `source` : rien de gameplay ici)
 	Combat.events().damage_taken.emit(p, target)   # chiffres, étincelles, entaille (Feedback), sons
 	if p.is_crit:
 		Combat.events().crit.emit(p, target)

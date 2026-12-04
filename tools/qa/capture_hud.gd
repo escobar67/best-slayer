@@ -5,7 +5,8 @@ extends SceneTree
 ## Scénarios : layout (défaut), corners, boss, lowhp, pause, end, scale75, scale125. Fichiers : production/qa/evidence/hud-<scénario>-<date>.png
 
 const OUT := "res://production/qa/evidence/"
-const DATE := "2026-11-12"
+## Suffixe des fichiers : 2e argument (ex. « avant », « apres »), sinon la date de la première série de captures.
+var DATE := "2026-11-12"
 
 var player: Node
 var arena: Node
@@ -44,6 +45,8 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		scenario = args[0]
+	if args.size() > 1:
+		DATE = args[1]
 	change_scene_to_file("res://src/levels/arena/arena.tscn")
 	await _wait(2)
 	arena = current_scene
@@ -145,3 +148,22 @@ func _scenario_pause() -> void:
 	_keep_alive()
 	_pause_menu().call("open")
 	await _shot("pause-mid-wave-%s.png" % DATE)
+
+
+## HUD unifié (audit visuel du 2026-12-03) : aide des touches des premières parties, annonce de vague en bandeau,
+## plaques de coin (éliminations, bourse, relances, vies), vie haute.
+func _scenario_unifie() -> void:
+	var hud := arena.get_node("HUD")
+	# Aide des touches : profil « nouveau joueur » le temps de la capture (rien n'est sauvegardé)
+	var stats: Dictionary = (root.get_node("ProfileService").get("profile") as Dictionary).get("stats", {})
+	var played := int(stats.get("played", 0))
+	stats["played"] = 0
+	if hud.has_method("_layout_controls_hint") and hud.get("root").get_node_or_null("ControlsPlate") == null:
+		hud.call("_layout_controls_hint")
+	stats["played"] = played
+	hud.call("_show_banner", "VAGUE 3", "Dernière vague avant le boss !", false)
+	await _wait(6)
+	_keep_alive()
+	_set_health(0.85)
+	await _wait(2)
+	await _shot("hud-unifie-%s.png" % DATE)

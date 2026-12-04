@@ -11,6 +11,7 @@ const CombatMath := preload("res://src/gameplay/combat/combat_math.gd")
 const DamagePacket := preload("res://src/gameplay/combat/damage_packet.gd")
 const Rng := preload("res://src/core/rng.gd")
 const CombatEvents := preload("res://src/gameplay/combat/combat_events.gd")
+const AreaCover := preload("res://src/gameplay/combat/area_cover.gd")
 
 static var _events: RefCounted
 
@@ -37,6 +38,9 @@ static func apply(packet: RefCounted, target: Object) -> int:
 		# Coup évité par invulnérabilité (dash) : la cible peut y réagir (esquive au dernier moment du héros)
 		if not ally and not bool(profile.get("dead", false)) and target.has_method("on_hit_evaded"):
 			target.call("on_hit_evaded", packet)
+		return 0
+	# Couvert : une zone d'effet ne traverse pas le décor (GDD Combat, cas limites ; `enemies.json > ai > area_cover`)
+	if packet.area and AreaCover.blocks(packet, target):
 		return 0
 	var mult := 1.0
 	if target.has_method("incoming_multiplier"):

@@ -56,3 +56,22 @@ locale/fallback="fr"
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+
+[shader_globals]
+
+occl_hero={
+"type": "vec4",
+"value": Vector4(0.5, 0.5, 0, 0)
+}
+occl_shape={
+"type": "vec4",
+"value": Vector4(0.15, 1.3, 0.7, 0.35)
+}
+occl_cam={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+occl_near={
+"type": "vec2",
+"value": Vector2(0, 0)
+}

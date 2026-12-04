@@ -42,6 +42,10 @@ partie est un vrai combat de fin, pas une vague de plus.
    version « renforcée » (PV et dégâts de son créneau, F1).
 2. **Entrée en scène** : bannière avec nom et sous-titre sarcastique, 2 s pendant lesquelles le boss apparaît (invulnérable,
    n'attaque pas). Les ennemis encore présents restent.
+   **Décision de Juan David (2026-12-04)** : plus de sous-titre sarcastique (« c'est ridicule ») et une vraie arrivée :
+   `intro_time` passe à 4 s (4,5 s pour le boss final). Le boss sort de terre pendant que le sol gronde et tremble,
+   puis un impact (onde d'air, débris, éclair) lance la carte NOM et le remplissage de la barre
+   (`src/vfx/boss_arrival.gd`, `feedback.json > boss_arrival`). CA-02 suit `intro_time`, pas « 2 s ».
 3. **Télégraphes** : toute attaque de boss a une préparation visible d'au moins **0,5 s** (30 ticks), avec forme au sol
    quand elle touche une zone. Aucune attaque instantanée.
 4. **Sélection des attaques** : à chaque fin de récupération, tirage pondéré (flux `boss`) parmi les attaques **prêtes**
@@ -202,6 +206,9 @@ Hasard à graine (2), XP (7), Objets (8).
 
 - Silhouettes immenses et lisibles (×3 – ×5 la taille d'un héros) ; télégraphes de couleur selon le danger (rouge, vert, orange).
 - Chaque boss a un thème musical orchestral qui monte d'intensité à chaque phase.
+  Comportement actuel (2026-12-03) : pour un thème par couches, base seule pendant l'entrée, base + percussions en
+  phase 1, toutes les couches à la dernière phase (`audio.json > music > boss_layers`). Les pistes locales du PC
+  (`combat_<boss>.wav`, `combat_final.wav`) restent des pistes uniques.
 - Étourdi : boss à genoux, étoiles/étincelles, son grave ; c'est le moment de tout lâcher.
 
 ### Modèles, animations et sons (comportement actuel, 2026-11-18)
@@ -256,6 +263,14 @@ Le déséquilibre transforme la maîtrise (renvois, finishers, dos) en un moment
 
 - Barre de vie du boss en haut de l'écran, avec nom, marqueurs de phase et jauge de déséquilibre en dessous.
 - Bannière d'entrée (nom + sous-titre sarcastique), annonce de phase.
+- **Boss épiques (comportement actuel, 2026-12-03, à valider par Juan David)** : la barre de vie (`hud_boss_bar.gd`,
+  `hud.json > boss_bar`) a un cadre en pointe, une vie en dégradé, une traîne claire des dégâts récents, des marques de
+  phase en losange qui éclatent au franchissement, « PHASE II » à gauche et le pourcentage à droite ; elle se remplit de
+  0 à 100 % pendant l'entrée. L'entrée et chaque phase ont une carte plein écran (`hud_boss_show.gd`,
+  `feedback.json > boss_show`) : épithète au-dessus et NOM, puis NOM + « PHASE II » (sous-titres et titres de phase
+  retirés le 2026-12-04 à la demande de Juan David) ; à la mort, gel plus long sans carte (l'offre de récompense ou l'écran de fin s'ouvrent aussitôt) ; bandes cinéma, flash à la couleur du boss (photosensibilité respectée),
+  secousse, gel d'image court du boss et de la caméra (pas de ralenti global : ADR-0005). Épithètes et titres de phase :
+  propositions, à valider (Open Questions n° 3).
 
 ## Cross-References
 

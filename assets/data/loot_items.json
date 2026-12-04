@@ -94,7 +94,7 @@
 			"id": "vampirisme_rouille",
 			"name": "Vampirisme Rouillé",
 			"rarity": "rare",
-			"description": "Chaque kill te rend 2 PV.",
+			"description": "Chaque élimination te rend 2 PV.",
 			"special": "vampire_kill",
 			"family": "vitalite",
 			"max_stacks": 2
@@ -190,7 +190,7 @@
 			"id": "cape_dernier_souffle",
 			"name": "Cape du Dernier Souffle",
 			"rarity": "legendaire",
-			"description": "Un coup mortel te laisse à 1 PV et repousse tout ; 4 s où tes coups te soignent. Se recharge en 30 kills.",
+			"description": "Un coup mortel te laisse à 1 PV et repousse tout ; 4 s où tes coups te soignent. Se recharge en 30 éliminations.",
 			"special": "last_breath",
 			"max_stacks": 1
 		},
@@ -1178,10 +1178,10 @@
 		"zero_point": "Après les échos, le point de départ explose. Chaque téléportation réussie renforce l’explosion.",
 		"dash_echo": "Ton dash laisse un écho qui frappe.",
 		"overcharge_chain": "Tous les 5 coups, un éclair rebondit.",
-		"vampire_kill": "Chaque kill te soigne.",
+		"vampire_kill": "Chaque élimination te soigne.",
 		"twin_boomerang": "Une lame boomerang de plus.",
 		"finisher_blast": "Le 3e coup du combo explose.",
-		"hourglass": "Chaque kill réduit tes recharges.",
+		"hourglass": "Chaque élimination réduit tes recharges.",
 		"storm_blades": "La Tempête dévorante projette plus de lames.",
 		"last_breath": "Un coup mortel te laisse debout ; tes coups te soignent un moment.",
 		"storm_rust": "La Tempête dévorante pose l'Emprise.",
@@ -1534,7 +1534,7 @@
 			"vitalite": {
 				"id": "colosse",
 				"name": "Colosse",
-				"sub": "+30 PV max ; chaque kill te soigne.",
+				"sub": "+30 PV max ; chaque élimination te soigne.",
 				"color": "#efe3c2",
 				"stats": {
 					"max_health_add": 30
@@ -1622,7 +1622,7 @@
 		}
 	},
 	"pickup_fx": {
-		"_doc": "GDD Objets & raretés R12 : retour visuel et sonore à la prise d'un objet (présentation locale, aucune pause). ring : rayon de l'anneau au sol (m) ; pillar : hauteur de la colonne (m, 0 = aucune) ; seconds : durée ; sound : événement audio. Texte du nom et de l'effet (2026-12-02, audit du 30 : il couvrait le héros et les ennemis près de la caméra d'épaule) : text_seconds durée (s), text_rise montée (m), text_height hauteur de départ au-dessus des pieds (m), text_stack décalage entre deux textes (m), text_font_size taille de police, text_fixed_size taille constante à l'écran quelle que soit la distance, text_pixel_size taille d'un pixel de police (avec text_fixed_size, rapportée à l'écran).",
+		"_doc": "GDD Objets & raretés R12 : retour visuel et sonore à la prise d'un objet (présentation locale, aucune pause). ring : rayon de l'anneau au sol (m) ; pillar : hauteur de la colonne (m, 0 = aucune) ; seconds : durée ; sound : événement audio. Texte du nom et de l'effet (2026-12-02, audit du 30 : il couvrait le héros et les ennemis près de la caméra d'épaule) : text_seconds durée (s), text_rise montée (m), text_height hauteur de départ au-dessus des pieds (m), text_stack décalage entre deux textes (m), text_font_size taille de police, text_fixed_size taille constante à l'écran quelle que soit la distance, text_pixel_size taille d'un pixel de police (avec text_fixed_size, rapportée à l'écran). Audit visuel du 2026-12-03 (axe 3) : nom en Cinzel (text_font_size), ligne d'effet dessous en Inter plus petite (text_effect_font_size), texte décalé à droite du héros de text_offset_x pixels de police pour ne plus couvrir sa tête ni l'action devant lui.",
 		"commun": {
 			"ring": 1.4,
 			"pillar": 0.0,
@@ -1661,9 +1661,11 @@
 		},
 		"text_seconds": 1.2,
 		"text_rise": 0.5,
-		"text_height": 2.6,
+		"text_height": 2.2,
 		"text_stack": 0.35,
-		"text_font_size": 32,
+		"text_font_size": 24,
+		"text_effect_font_size": 17,
+		"text_offset_x": 150,
 		"text_fixed_size": true,
 		"text_pixel_size": 0.0025
 	}

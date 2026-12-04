@@ -13,6 +13,8 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const VoiceModel := preload("res://src/core/audio_voice_model.gd")
 const SFX_DIR := "res://assets/audio/sfx/"
 const LOCAL_AUDIO := "res://tools/audio/SFX/.integration/"
+## Dossier posé à côté de l'exécutable d'une build privée pour amis (musiques sous droits non acquis).
+const PRIVATE_AUDIO_DIR := "audio-prive"
 
 var cfg := {}
 ## Décisions de voix (limites, priorités) — modèle pur
@@ -49,12 +51,25 @@ func _ready() -> void:
 			_streams[id] = list
 
 
-## Les prises sous licence peuvent être essayées dans l'éditeur depuis le dossier local ignoré.
+## Les prises sous licence peuvent être essayées dans l'éditeur depuis le dossier local ignoré. Dans un .exe, seule
+## une build privée pour amis en a : le dossier `audio-prive/` posé à côté de l'exécutable (build_alpha.sh
+## --audio-prive, page itch.io protégée par mot de passe). Jamais dans le pck ; sans ce dossier, rien ne change.
 static func local_wav(relative: String) -> AudioStreamWAV:
-	if not OS.has_feature("editor"):
-		return null
-	var path := ProjectSettings.globalize_path(LOCAL_AUDIO + relative)
-	return AudioStreamWAV.load_from_file(path) if FileAccess.file_exists(path) else null
+	var path := local_wav_path(OS.has_feature("editor"), OS.get_executable_path(), relative)
+	return AudioStreamWAV.load_from_file(path) if path != "" and FileAccess.file_exists(path) else null
+
+
+## Chemin d'une prise locale. Éditeur : dossier local ignoré du projet. Exécutable : `<dossier de l'exe>/audio-prive/`.
+## Pure. Exemple : local_wav_path(false, "C:/Jeux/BS/BestSlayer.exe", "music/home.wav")
+##   → "C:/Jeux/BS/audio-prive/music/home.wav"
+static func local_wav_path(editor: bool, exe_path: String, relative: String) -> String:
+	if relative == "" or relative.begins_with("/") or ".." in relative:
+		return ""
+	if editor:
+		return ProjectSettings.globalize_path(LOCAL_AUDIO + relative)
+	if exe_path == "":
+		return ""
+	return exe_path.get_base_dir().path_join(PRIVATE_AUDIO_DIR).path_join(relative)
 
 
 ## Les bus viennent de `res://default_bus_layout.tres` (Général ← Musique, Effets, Voix, Interface ; limiteur sur

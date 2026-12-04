@@ -16,6 +16,8 @@ const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
 const WaveGates := preload("res://src/gameplay/waves/wave_gates.gd")
 const WaveGateMarker := preload("res://src/vfx/wave_gate_marker.gd")
+const WaveGatePortal := preload("res://src/levels/wave_gate_portal.gd")
+const ArenaMaterials := preload("res://src/levels/arena/arena_materials.gd")
 const MapCatalog := preload("res://src/core/map_catalog.gd")
 const BossRules := preload("res://src/gameplay/bosses/boss_rules.gd")
 const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
@@ -151,6 +153,7 @@ func _ready() -> void:
 	# ses réglages d'arène (arène ronde du Radôme 12…) passent par-dessus ceux des vagues
 	cfg = MapCatalog.arena_cfg(cfg, GameData.get_domain("arena_maps"), map_id())
 	enemy_cfg = GameData.get_domain("enemies")
+	_build_gate_portals()   # décor : avant les héros et le premier tirage de porte (collision des piliers)
 	mode = str(MatchSettings.mode) if MatchSettings.mode != "" else str(cfg.get("default_mode", "complete"))
 	mode_cfg = (cfg.get("modes", {}) as Dictionary).get(mode, {})
 	var chosen_seed := seed_override if seed_override != 0 else int(MatchSettings.seed)
@@ -867,7 +870,7 @@ func _prepare_gates(with_sound := true) -> void:
 		centers.append(pts[i])
 		var marker := WaveGateMarker.new()
 		add_child(marker)
-		marker.setup(pts[i], Vector3.ZERO, _gate_color(), WaveGates.settings(cfg).get("look", {}))
+		marker.setup(pts[i], Vector3.ZERO, _gate_color(), _gate_look())
 		marker.announce(with_sound)
 		_gate_markers.append(marker)
 	gates_announced.emit(centers)
@@ -931,12 +934,48 @@ func mirror_gates(bits: int) -> void:
 		if marker == null or not is_instance_valid(marker):
 			marker = WaveGateMarker.new()
 			add_child(marker)
-			marker.call("setup", pts[i], Vector3.ZERO, _gate_color(), WaveGates.settings(cfg).get("look", {}))
+			marker.call("setup", pts[i], Vector3.ZERO, _gate_color(), _gate_look())
 			_mirror_gates[i] = marker
 		var state := "announce" if announced else "open"
 		if str(marker.get_meta("mirror_state", "")) != state:
 			marker.set_meta("mirror_state", state)
 			marker.call(state)
+
+
+## Réglages des portails bâtis (`gate_portals`, remplacés par carte) ; vide si absents.
+func _portal_cfg() -> Dictionary:
+	var p: Variant = cfg.get("gate_portals", {})
+	return p if p is Dictionary else {}
+
+
+## Vrai si les portes de cette carte sont bâties dans le décor (`gate_portals.enabled` et portes actives).
+func gates_built() -> bool:
+	return WaveGates.enabled(cfg) and bool(_portal_cfg().get("enabled", false))
+
+
+## Aspect d'une porte allumée (`gates.look`), sans son encadrement de pierre fantôme si la porte est bâtie.
+func _gate_look() -> Dictionary:
+	var look: Dictionary = (WaveGates.settings(cfg).get("look", {}) as Dictionary).duplicate()
+	if gates_built():
+		look["stone_hidden"] = true
+	return look
+
+
+## Portails de pierre permanents à chaque point de porte (`wave_gate_portal.gd`, 2026-12-03), hôte comme invité :
+## même carte, mêmes portails. Construits une fois ; une seule matière de pierre pour tous (un lot de rendu).
+func _build_gate_portals() -> void:
+	if not gates_built() or get_node_or_null(^"GatePortals") != null:
+		return
+	var pc := _portal_cfg()
+	var holder := Node3D.new()
+	holder.name = "GatePortals"
+	add_child(holder)
+	var stone: Material = ArenaMaterials.new().stone(Color(str(pc.get("tint", "#8f8c88"))), 0.0)
+	var look: Dictionary = WaveGates.settings(cfg).get("look", {})
+	for p: Vector3 in WaveGates.points(cfg):
+		var portal := WaveGatePortal.new()
+		holder.add_child(portal)
+		portal.setup(p, Vector3.ZERO, look, pc, stone)
 
 
 ## Couleur des portes : `gates.color` (rouge des apparitions), violet de la Faille pendant une vague de Faille.

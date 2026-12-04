@@ -92,3 +92,25 @@ func test_shipped_hub_music_replaces_the_old_arena_fallback() -> void:
 	var hub := M.resolve_files(M.HUB_THEME, exists)
 	assert_array(hub["files"]).is_equal([M.MUSIC_DIR + "hub.ogg"])
 	assert_str(M.resolve_files(M.ARENA_THEME, exists)["mode"]).is_equal("none")
+
+
+# --- Boss épiques (2026-12-03) : couches par moment du combat ----------------------------------------------
+
+func test_boss_layers_intro_plays_the_base_alone() -> void:
+	assert_array(M.boss_layers(true, 1, 2)).is_equal([1.0, 0.0, 0.0])
+
+
+func test_boss_layers_rise_from_first_to_last_phase() -> void:
+	assert_array(M.boss_layers(false, 1, 2)).is_equal([1.0, 1.0, 0.0])
+	assert_array(M.boss_layers(false, 2, 2)).is_equal([1.0, 1.0, 1.0])
+	assert_array(M.boss_layers(false, 2, 3)).is_equal([1.0, 1.0, 0.5])
+
+
+func test_boss_layers_quiet_down_when_the_local_hero_is_dead() -> void:
+	assert_array(M.boss_layers(false, 2, 2, true)).is_equal([1.0, 0.4, 0.0])
+
+
+func test_boss_phase_is_read_from_health() -> void:
+	assert_object(M.boss_phase_of(1.0, [0.5])).is_equal(Vector2i(1, 2))
+	assert_object(M.boss_phase_of(0.5, [0.5])).is_equal(Vector2i(2, 2))
+	assert_object(M.boss_phase_of(0.4, [0.66, 0.33])).is_equal(Vector2i(2, 3))

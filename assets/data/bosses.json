@@ -31,6 +31,7 @@
 	},
 	"astrarique": {
 		"name": "L’ASTRARIQUE",
+		"epithet": "Gardienne des astres morts",
 		"model": {
 			"_doc": "Modèle 3D riggé (tools/blender/build_bosses.py, src/gameplay/bosses/boss_model.gd) : scene = GLB ; scale = agrandissement en jeu (le modèle est construit à 2 m environ) ; loops = clips d'attaque joués en boucle pendant la phase active ; step_interval = secondes entre deux pas sonores en marche (0 = aucun) ; telegraph = couleur du liseré de préparation ; glow = éclat au repos du matériau lumineux (yeux, gueule, cœur) ; glow_boost = éclat ajouté en fin de préparation (×(1 + glow_boost)) ; brightness = éclaircissement de la texture peinte (1 = tel quel, absent = 1) ; offset_y = décalage vertical du modèle en mètres (absent = 0).",
 			"scene": "res://assets/models/bosses/bos_astrarique_rig.glb",
@@ -42,7 +43,7 @@
 			"glow_boost": 1.5
 		},
 		"health": 850.0,
-		"intro_time": 2.0,
+		"intro_time": 4.0,
 		"phase2_at": 0.5,
 		"phase_transition": 1.5,
 		"speed": 2.8,
@@ -137,10 +138,10 @@
 			"glow_boost": 1.5,
 			"brightness": 1.15
 		},
-		"sub": "« Pause café terminée. »",
+		"epithet": "Maître des presses de la Fonderie",
 		"health": 6000.0,
 		"damage_mult": 1.0,
-		"intro_time": 2.0,
+		"intro_time": 4.0,
 		"phase2_at": 0.5,
 		"phase_transition": 1.5,
 		"speed": 2.8,
@@ -247,10 +248,10 @@
 			"glow": 0.7,
 			"glow_boost": 1.5
 		},
-		"sub": "« Ouvrez grand. »",
+		"epithet": "Matrice des cuves",
 		"health": 5500.0,
 		"damage_mult": 1.0,
-		"intro_time": 2.0,
+		"intro_time": 4.0,
 		"phase2_at": 0.5,
 		"phase_transition": 1.5,
 		"speed": 2.4,
@@ -350,10 +351,10 @@
 			"glow_boost": 1.5,
 			"brightness": 1.15
 		},
-		"sub": "« Tout se recycle. Surtout toi. »",
+		"epithet": "La mâchoire de l’arène",
 		"health": 94000.0,
 		"damage_mult": 1.6,
-		"intro_time": 2.5,
+		"intro_time": 4.5,
 		"phases": [
 			0.66,
 			0.33
@@ -503,8 +504,8 @@
 		"lock_states": ["WINDUP", "ACTIVE"]
 	},
 	"coop": {
-		"_doc": "Coop (GDD Boss scriptés F2, F4 ; GDD Multijoueur PVE B1, B2, décision Q3 A du 2026-11-22) : PV × (1 + health_per_extra_hero × (N − 1)), seuil de déséquilibre × (1 + stagger_per_extra_hero × (N − 1)). 1,35 / 1,35 depuis le 2026-11-22 soir (1,0 / 1,0 le matin, décision Q3 A) : le boss ne vise qu'un héros (B4 non codé) et les autres frappent plus (80 % du temps contre 60 %, GDD Multijoueur PVE F7), donc N héros font 1 + 4/3 (N − 1) fois les dégâts du solo ; k = s = 1,35 garde la durée et la fréquence d'étourdissement du solo (0,9 à 1,1, tests/balance/boss_ttk_test.gd). Revenir vers 1,0 quand B4 sera codé.",
-		"health_per_extra_hero": 1.35,
-		"stagger_per_extra_hero": 1.35
+		"_doc": "Coop (GDD Boss scriptés F2, F4 ; GDD Multijoueur PVE B1, B2, B7) : PV × (1 + health_per_extra_hero × (N − 1)), seuil de déséquilibre × (1 + stagger_per_extra_hero × (N − 1)). 1,0 / 1,0 depuis le 2026-12-04 (×2 / ×3 / ×4 ; 1,35 du 2026-11-22 au 2026-12-03, 0,75 / 0,5 avant) : au test coop à 3 du 2026-12-03, la barre du boss bougeait à peine ; avec le ciblage à la menace (B4, `targeting`), un seul héros est visé, les autres frappent 60 à 80 % du temps, donc la coop dure 0,8 à 1,0 fois le solo (tests/balance/boss_ttk_test.gd) au lieu de 1,0 à 1,26 fois. k = s garde le nombre d'étourdissements par combat du solo. Choix délégué par Juan David le 2026-12-04, analyse dans design/gdd/multijoueur-pve.md > B7.",
+		"health_per_extra_hero": 1.0,
+		"stagger_per_extra_hero": 1.0
 	}
 }

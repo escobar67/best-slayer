@@ -116,6 +116,33 @@ func test_threshold_during_stun_changes_phase_after_stun() -> void:
 	assert_int(int(boss.get("state"))).is_equal(5)  # TRANSITION
 
 
+## Retour du test coop du 2026-12-03 : le chiffre de dégâts affiché (et le total de dégâts) disait le coup entier alors
+## que le boss, arrêté à son seuil de phase, n'en perdait qu'une partie (ou rien pendant l'Étourdi qui attend la
+## transition) : « 50 000 de dégâts et la barre bouge à peine ». Les dégâts annoncés sont ceux réellement retirés.
+func test_hit_stopped_at_phase_threshold_reports_only_health_removed() -> void:
+	# Arrange : boss étourdi à 52 % (le seuil sera atteint pendant l'Étourdi)
+	var boss := await _spawn("contremaitre")
+	boss.call("_enter", 1)
+	var max_hp: float = boss.get("max_health")
+	boss.set("health", max_hp * 0.52)
+	for i in 13:
+		Combat.hit(boss, 1.0, player.global_position, 0.0, {"team": "hero", "tag": "finisher"})
+	var announced := []
+	var listen := func(packet: RefCounted, _target: Object) -> void: announced.append(int(packet.final_damage))
+	Combat.events().damage_taken.connect(listen)
+	var before: float = boss.get("health")
+	# Act : un coup énorme (arrêté au seuil), puis un second pendant que le boss attend sa transition au seuil
+	_hero_hit(boss, max_hp)
+	var removed := before - float(boss.get("health"))
+	_hero_hit(boss, 500.0)
+	Combat.events().damage_taken.disconnect(listen)
+	# Assert : le coup touche toujours (contact, rebonds, marques), mais n'annonce que ce qu'il retire
+	assert_array(announced).has_size(2)
+	assert_int(int(announced[0])).is_equal(roundi(removed))
+	assert_int(int(announced[1])).is_equal(0)
+	assert_float(float(boss.get("health"))).is_equal_approx(max_hp * 0.5, 0.01)
+
+
 ## Story boss-003 (CA-06) : jauge pleine → Étourdi 3 s, dégâts reçus ×1,25 ; le recul ne l'interrompt pas.
 func test_full_gauge_stuns_boss_and_increases_damage_taken() -> void:
 	var boss := await _spawn("contremaitre")
@@ -161,3 +188,46 @@ func test_boss_bar_shows_phase_markers_and_stun_state() -> void:
 	assert_bool((hud.get("_stun_label") as Label).visible).is_true()
 	await _frames(BossRules.to_ticks(float((GameData.get_domain("bosses")["stagger"] as Dictionary)["stun_time"])) + 3)
 	assert_bool((hud.get("_stun_label") as Label).visible).is_false()
+
+
+## Boss épiques (2026-12-03, arrivée du 2026-12-04) : le boss sort de terre, la barre reste vide ; à l'impact la
+## carte-titre s'affiche et la barre se remplit ; puis la carte de phase au changement de phase, puis les effets de mort.
+func test_epic_boss_bar_fills_during_intro_then_phase_card_and_death_effects_play() -> void:
+	# Arrange
+	var hud := _hud_extra()
+	var boss := await _spawn("contremaitre")
+	var bar := hud.get("_boss_bar") as Control
+	var show := hud.get("_boss_show") as Control
+	var intro := float((boss.get("boss") as Dictionary)["intro_time"])
+	var reveal := intro * float((GameData.get_domain("feedback")["boss_arrival"] as Dictionary)["reveal_share"])
+	await _frames(2)
+	var model := boss.get_node("Body/Model") as Node3D
+	# Assert : arrivée — boss enfoui, pas encore de carte, barre vide
+	assert_object(model.get("arrival")).is_not_null()
+	assert_float(model.position.y).is_less(-1.0)
+	assert_str(str(show.get("last_card"))).is_equal("arrival")
+	assert_float(float(bar.get("shown"))).is_equal(0.0)
+	# Act : jusqu'à l'impact
+	await _frames(BossRules.to_ticks(reveal) + 4)
+	# Assert : carte-titre sans phrase dessous, boss sorti, barre qui se remplit
+	assert_str(str(show.get("last_card"))).is_equal("intro")
+	assert_float(model.position.y).is_greater(-0.5)
+	assert_bool(bool(bar.call("is_filling"))).is_true()
+	await _frames(BossRules.to_ticks(intro - reveal) + 6)
+	assert_bool(bool(bar.call("is_filling"))).is_false()
+	assert_float(float(bar.get("shown"))).is_equal(1.0)
+	assert_int(int(boss.get("state"))).is_not_equal(0)
+	# Act : passage à 50 % → phase 2
+	boss.call("_enter", 1)
+	var mx := float(boss.get("max_health"))
+	Combat.hit(boss, mx * 0.6, player.global_position, 0.0, {"team": "hero", "tag": "finisher"})
+	await _frames(BossRules.to_ticks(3.5))
+	# Assert : carte de phase, marque franchie, phase II affichée
+	assert_int(int(boss.get("phase"))).is_equal(2)
+	assert_str(str(show.get("last_card"))).is_equal("phase")
+	assert_int(int(bar.get("phase"))).is_equal(2)
+	# Act : mort
+	boss.call("_die", true)
+	await _frames(3)
+	# Assert
+	assert_str(str(show.get("last_card"))).is_equal("death")

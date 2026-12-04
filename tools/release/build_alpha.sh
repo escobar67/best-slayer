@@ -24,13 +24,18 @@ cd "$(dirname "$0")/../.."
 GODOT="${GODOT:-godot}"
 VERIF=0
 TEST_MUSIC=0
+PRIVATE_AUDIO=""
 for a in "$@"; do
 	case "$a" in
 		--verif) VERIF=1;;
 		--musique-test) TEST_MUSIC=1;;
-		*) echo "Option inconnue : $a (« --verif » et « --musique-test » existent)"; exit 2;;
+		--audio-prive=*) PRIVATE_AUDIO="${a#--audio-prive=}";;
+		*) echo "Option inconnue : $a (« --verif », « --musique-test » et « --audio-prive=<dossier> » existent)"; exit 2;;
 	esac
 done
+if [ -n "$PRIVATE_AUDIO" ] && [ ! -d "$PRIVATE_AUDIO/music" ]; then
+	echo "--audio-prive : $PRIVATE_AUDIO/music introuvable (attendu : le dossier tools/audio/SFX/.integration du PC)"; exit 2
+fi
 TEST_MUSIC_SRC="${MUSIQUE_TEST:-assets/audio/music/_local/override.mp3}"
 TEST_MUSIC_NAME=$(python3 -I -c 'import json;print(json.load(open("assets/data/audio.json"))["music"]["test_track_file"])')
 if [ "$TEST_MUSIC" = "1" ] && [ ! -s "$TEST_MUSIC_SRC" ]; then
@@ -48,6 +53,7 @@ PORT=$(python3 -I -c 'import json;print(json.load(open("assets/data/net.json"))[
 LABEL="${VERSION} (build ${BUILD}, données v${DATA})"
 NAME="BestSlayer-alpha-${VERSION}-b${BUILD}"
 [ "$TEST_MUSIC" = "1" ] && NAME="${NAME}-musique-test"   # jamais confondu avec la build publique
+[ -n "$PRIVATE_AUDIO" ] && NAME="${NAME}-prive"            # idem : musiques sous droits non acquis à côté de l'exe
 
 # 1. Version de l'exe Windows (Propriétés > Détails) = version.build d'alpha.json
 python3 -I - "${VERSION}.${BUILD}" <<'PY'
@@ -78,7 +84,9 @@ zip_dir() {   # zip_dir <zip> <dossier> <nom du dossier dans le zip> <windows|li
 import os, sys, time, zipfile
 out, stage, name, kind = sys.argv[1:5]
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-    for f in sorted(os.listdir(stage)):
+    files = sorted(os.path.relpath(os.path.join(d, f), stage).replace(os.sep, "/")
+                   for d, _, fs in os.walk(stage) for f in fs)   # sous-dossiers compris (audio-prive/)
+    for f in files:
         path = os.path.join(stage, f)
         info = zipfile.ZipInfo(f"{name}/{f}", time.localtime()[:6])
         info.compress_type = zipfile.ZIP_DEFLATED
@@ -116,6 +124,14 @@ if [ "$TEST_MUSIC" = "1" ]; then   # build de test : morceau sous droits à côt
 	cp "$TEST_MUSIC_SRC" "$STAGE/windows/$TEST_MUSIC_NAME"
 	cp "$TEST_MUSIC_SRC" "$STAGE/linux/$TEST_MUSIC_NAME"
 	echo "Build de TEST : $TEST_MUSIC_NAME ajouté aux zips (à ne jamais publier)"
+fi
+if [ -n "$PRIVATE_AUDIO" ]; then   # build privée : dossier audio-prive/ à côté de l'exe (AudioService.local_wav)
+	for os_dir in windows linux; do
+		mkdir -p "$STAGE/$os_dir/audio-prive"
+		cp -r "$PRIVATE_AUDIO/music" "$STAGE/$os_dir/audio-prive/"
+		[ -d "$PRIVATE_AUDIO/sfx" ] && cp -r "$PRIVATE_AUDIO/sfx" "$STAGE/$os_dir/audio-prive/"
+	done
+	echo "Build PRIVÉE : audio-prive/ ajouté aux zips (page itch.io protégée par mot de passe seulement)"
 fi
 zip_dir "build/${NAME}-windows.zip" "$STAGE/windows" "$NAME" windows
 zip_dir "build/${NAME}-linux.zip" "$STAGE/linux" "$NAME" linux

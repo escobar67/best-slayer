@@ -19,6 +19,8 @@
 	"hud_opacity_max": 1.0,
 	"enemy_bars": "after_hit",
 	"banner_seconds": 2.0,
+	"banner": { "_doc": "Annonces (vague, boss, événement, transformation ; audit visuel du 2026-12-03, axe 3) : bandeau court en haut sous la vague, sur la plaque commune du HUD, au lieu d'un titre de 84 px au centre. top_px : haut du titre à 1080p ; title_px / sub_px : tailles du titre et du sous-titre ; pad_px : marge de la plaque autour du texte ; pop_scale : grossissement à l'apparition (1 = aucun).", "top_px": 106, "title_px": 40, "sub_px": 19, "pad_px": 34, "pop_scale": 1.12 },
+	"controls_hint": { "_doc": "Aide des touches en haut à gauche (audit visuel du 2026-12-03 : la retirer après le tuto) : lignes de tutorial.json > keys, touches lues dans les liaisons. Affichée seulement si le profil a joué moins de max_matches parties ; s'efface après show_s secondes, en fade_s secondes. top_px : haut de la plaque à 1080p.", "max_matches": 3, "show_s": 25.0, "fade_s": 0.6, "top_px": 96 },
 	"save_icon_seconds": 1.0,
 	"save_notice_seconds": 5.0,
 	"save_fade_seconds": 0.25,
@@ -107,5 +109,23 @@
 		"edge_inset_px": 60.0,
 		"bound_m": 300.0,
 		"sound": "team_signal"
+	},
+	"boss_bar": {
+		"_doc": "Barre de vie du boss (2026-12-03). Remplissage pendant l'entrée : fill_share × intro_time du boss. Traîne de dégâts : attend trail_hold s puis rejoint la vie à trail_speed (part de barre / s). Couleurs : vie, traîne claire, fond.",
+		"width_px": 720.0,
+		"height_px": 26.0,
+		"fill_share": 0.9,
+		"trail_hold": 0.45,
+		"trail_speed": 0.55,
+		"hit_flash_s": 0.12,
+		"marker_burst_s": 0.7,
+		"low_ratio": 0.25,
+		"low_pulse_hz": 2.2,
+		"color_fill": "#C4201A",
+		"color_fill_top": "#FF5A3C",
+		"color_trail": "#F4E6C8",
+		"color_back": "#120C0E",
+		"color_frame": "#B9A88A",
+		"color_marker": "#F4E6C8"
 	}
 }
