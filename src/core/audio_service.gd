@@ -215,7 +215,7 @@ func _make_player(ev: Dictionary, stream: AudioStream, at: Variant) -> Node:
 			players_created += 1
 		p3.stream = stream
 		player = p3
-	var v: Dictionary = VoiceModel.variation(_u(), _u(), float(cfg.get("pitch_variation", 0.05)),
+	var v: Dictionary = VoiceModel.variation(_u(), _u(), pitch_var_of(cfg, ev),
 		float(cfg.get("volume_variation_db", 2.0)))
 	var bus := str(ev.get("bus", ""))
 	var distance_db := 0.0 if ui else _distance_db(at as Vector3, int(ev.get("priority", 3)))
@@ -227,6 +227,18 @@ func _make_player(ev: Dictionary, stream: AudioStream, at: Variant) -> Node:
 	if not ui:
 		(player as Node3D).global_position = at
 	return player
+
+
+## Variation de hauteur d'un événement (± fraction, audit point 28, 2026-12-04) : `pitch_var` de l'événement dans
+## audio.json, sinon `pitch_variation` global. Hasard cosmétique seulement (aucun flux de gameplay). Statique et pure.
+##   AudioService.event_pitch_var(cfg, "hit")   # → 0.09
+static func event_pitch_var(config: Dictionary, event_id: String) -> float:
+	return pitch_var_of(config, (config.get("events", {}) as Dictionary).get(event_id, {}))
+
+
+## Même lecture à partir de l'entrée de l'événement déjà extraite d'audio.json.
+static func pitch_var_of(config: Dictionary, ev: Dictionary) -> float:
+	return float(ev.get("pitch_var", config.get("pitch_variation", 0.05)))
 
 
 ## Atténuation de ducking en cours (dB, ≤ 0) : appliquée par MusicService à la musique et ici aux sons P4.
