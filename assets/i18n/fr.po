@@ -875,6 +875,9 @@ msgstr "Signaler un bug"
 msgid "menu.version_label"
 msgstr "Alpha %s · build %d · données v%d"
 
+msgid "menu.data_degraded"
+msgstr "Données de jeu abîmées (%s) : certaines valeurs peuvent manquer. Signale-le aux développeurs."
+
 # HUD de combat, coop (plan multijoueur E04 : mort, réapparition par héros, réanimation par un allié).
 msgid "hud.coop_respawn_in"
 msgstr "Réapparition dans %.1f s"

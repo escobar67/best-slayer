@@ -95,6 +95,8 @@ var _map_info: Label
 var _map_vignette: Control
 var _preview_frame: SubViewportContainer
 var _watermark: Label
+## Avertissement « données cassées » déjà montré pendant ce lancement (audit point 63).
+static var _data_notice_shown := false
 var _preview_art: TextureRect
 ## Salon réseau provisoire (plan multijoueur E10a) : « Héberger une coop » / « Rejoindre… ».
 var _net_panel: VBoxContainer
@@ -224,6 +226,7 @@ func _ready() -> void:
 	version.offset_top = -40.0
 	version.offset_bottom = -14.0
 	_main_box.visibility_changed.connect(func() -> void: version.visible = _main_box.visible)
+	_show_data_notice()
 	# Les écrans larges (choix du héros, options) reprennent toute la largeur, avec leur propre fond
 	var relayout := func() -> void:
 		center.anchor_right = 0.43 if _main_box.visible else 1.0
@@ -971,6 +974,29 @@ func _show_stats() -> void:
 	_stats.text = "Parties : %d   ·   Victoires : %d   ·   Éliminations : %d   ·   Meilleur temps : %s   ·   Meilleur niveau : %d" % [
 		int(st.get("played", 0)), int(st.get("won", 0)), int(st.get("kills", 0)),
 		("%d:%02d" % [int(best) / 60, int(best) % 60]) if best > 0.0 else "—", int(st.get("best_level", 0))]
+
+
+## Données d'équilibrage cassées (GameData DEGRADED) : avertissement discret, une fois par lancement, au-dessus
+## de la version, avec le nom des fichiers en cause (audit point 63). Ne bloque rien.
+func _show_data_notice() -> void:
+	if _data_notice_shown:
+		return
+	var text := GameData.degraded_notice(tr("menu.data_degraded"))
+	if text.is_empty():
+		return
+	_data_notice_shown = true
+	var notice := _label(text, 13, Color(1.0, 0.72, 0.45, 0.9))
+	notice.name = "DataDegradedLabel"
+	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(notice)
+	notice.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	notice.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	notice.offset_left = 16.0
+	notice.offset_right = 616.0
+	notice.offset_top = -64.0
+	notice.offset_bottom = -40.0
+	_main_box.visibility_changed.connect(func() -> void: notice.visible = _main_box.visible)
 
 
 func _label(text: String, size: int, color: Color) -> Label:
