@@ -107,7 +107,7 @@ func _init() -> void:
 	pips_label.mouse_filter = Control.MOUSE_FILTER_STOP   # l'infobulle donne le niveau en toutes lettres
 	head.add_child(pips_label)
 	style_label = Label.new()
-	style_label.add_theme_font_size_override("font_size", 15)
+	style_label.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 	style_label.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 	style_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(style_label)
@@ -119,7 +119,7 @@ func _init() -> void:
 		var caption := Label.new()
 		caption.theme_type_variation = &"TechLabel"
 		caption.text = tr("hero.stat.%s" % key)
-		caption.add_theme_font_size_override("font_size", 13)
+		caption.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 		caption.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 		caption.custom_minimum_size.x = 104
 		row.add_child(caption)
@@ -134,7 +134,7 @@ func _init() -> void:
 		fill.anchor_bottom = 1.0
 		track.add_child(fill)
 		var value := Label.new()
-		value.add_theme_font_size_override("font_size", 13)
+		value.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 		value.add_theme_color_override("font_color", UiTheme.IVORY)
 		value.custom_minimum_size.x = 54
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -157,7 +157,7 @@ func _init() -> void:
 		var tag := Label.new()
 		tag.theme_type_variation = &"TechLabel"
 		tag.text = tr("hero.kit.%s" % piece)
-		tag.add_theme_font_size_override("font_size", 11)
+		tag.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 		tag.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cell.add_child(tag)
@@ -168,7 +168,7 @@ func _init() -> void:
 	caption_name.add_theme_color_override("font_color", UiTheme.IVORY)
 	box.add_child(caption_name)
 	caption_desc = Label.new()
-	caption_desc.add_theme_font_size_override("font_size", 14)
+	caption_desc.add_theme_font_size_override("font_size", UiTheme.TEXT_MIN)
 	caption_desc.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 	caption_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	caption_desc.max_lines_visible = 3

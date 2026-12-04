@@ -113,11 +113,11 @@ func _build() -> void:
 	_offers.grow_horizontal = Control.GROW_DIRECTION_END
 	add_child(_offers)
 	_rerolls_plate = _corner_plate("RerollsPlate", -1, Control.PRESET_BOTTOM_LEFT, 10.0, -46.0, 190.0, -8.0)
-	_rerolls_label = _label("", 15, Color(UiTheme.IVORY, 0.9))
+	_rerolls_label = _label("", UiTheme.TEXT_SECONDARY_MIN, Color(UiTheme.IVORY, 0.9))
 	_place(_rerolls_label, Control.PRESET_BOTTOM_LEFT, 26.0, -38.0, 360.0, -14.0)
 	add_child(_rerolls_label)
 	# Graine : déplacée dans le tableau de bord (Tab) ; conservée ici masquée pour les outils
-	_seed_label = _label("", 12, Color(0.8, 0.8, 0.85, 0.7))
+	_seed_label = _label("", UiTheme.TEXT_SECONDARY_MIN, Color(0.8, 0.8, 0.85, 0.7))
 	_seed_label.visible = false
 	add_child(_seed_label)
 	# Compte à rebours de réapparition, au centre (message d'alerte temporaire)
@@ -127,7 +127,7 @@ func _build() -> void:
 	_respawn_label.visible = false
 	add_child(_respawn_label)
 	# Coop : alliés à terre, discret, sous le chrono (alerte) ; portraits détaillés en haut à droite (hud_allies.gd)
-	_allies_label = _label("", 15, Color(0.86, 0.86, 0.9, 0.9))
+	_allies_label = _label("", UiTheme.TEXT_SECONDARY_MIN, Color(0.86, 0.86, 0.9, 0.9))
 	_place(_allies_label, Control.PRESET_CENTER_TOP, -260.0, 68.0, 260.0, 140.0)
 	_allies_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_allies_label.visible = false

@@ -24,19 +24,19 @@ var _t := 0.0
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(SIZE, SIZE + 18.0)
+	custom_minimum_size = Vector2(SIZE, SIZE + 22.0)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_key_label = Label.new()
 	_key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# Touche en police de lecture (Inter), dans les deux styles : les petites capitales de Cinzel sont trop larges
 	# pour « [Clic D] » sous une icône
-	_key_label.add_theme_font_size_override("font_size", 12)
+	_key_label.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 	_key_label.add_theme_color_override("font_color", Color(0.92, 0.92, 0.95))
 	_key_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_key_label.add_theme_constant_override("outline_size", 3)
 	_key_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_key_label.position = Vector2(-14.0, SIZE)
-	_key_label.size = Vector2(SIZE + 28.0, 18.0)
+	_key_label.position = Vector2(-16.0, SIZE)
+	_key_label.size = Vector2(SIZE + 32.0, 22.0)
 	add_child(_key_label)
 
 

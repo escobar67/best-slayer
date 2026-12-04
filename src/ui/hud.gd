@@ -246,7 +246,7 @@ func _layout_scene_nodes() -> void:
 	level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	level_label.add_theme_color_override("font_color", UiTheme.TEXT)
 	level_label.add_theme_font_override("font", UiTheme.number_font())   # chiffres en Inter : le 1 de Cinzel se lit I
-	level_label.add_theme_font_size_override("font_size", 15)
+	level_label.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 	level_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	level_label.add_theme_constant_override("outline_size", 4)
 	# Haut centre : numéro de vague (temps restant et chrono dessous, voir hud_extra.gd)
@@ -300,7 +300,7 @@ func _layout_celeste() -> void:
 	caption.name = "KillsCaption"
 	caption.text = tr("hud.kills_caption")
 	caption.theme_type_variation = &"TechLabel"
-	caption.add_theme_font_size_override("font_size", 13)
+	caption.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 	caption.add_theme_color_override("font_color", Color(UiTheme.IVORY, 0.72))
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(caption)
@@ -390,12 +390,12 @@ func _layout_controls_hint() -> void:
 		var key := Label.new()
 		key.text = row[1]
 		key.theme_type_variation = &"NumberLabel"
-		key.add_theme_font_size_override("font_size", 15)
+		key.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 		key.add_theme_color_override("font_color", UiTheme.IVORY)
 		key.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		var what := Label.new()
 		what.text = row[0]
-		what.add_theme_font_size_override("font_size", 15)
+		what.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 		what.add_theme_color_override("font_color", Color(UiTheme.IVORY, 0.7))
 		for l: Label in [key, what]:
 			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
