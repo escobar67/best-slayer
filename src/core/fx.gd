@@ -16,6 +16,18 @@ static func glow_material(color: Color) -> StandardMaterial3D:
 	return mat
 
 
+
+## Matériau lumineux partagé pour `color` (à ne pas modifier : faire varier l'instance, p. ex. `transparency`).
+## Cache borné à GLOW_CACHE_MAX couleurs ; au-delà, un matériau neuf est rendu (comportement d'avant).
+static func shared_glow_material(color: Color) -> StandardMaterial3D:
+	var mat: StandardMaterial3D = _glow_cache.get(color)
+	if mat == null:
+		mat = glow_material(color)
+		if _glow_cache.size() < GLOW_CACHE_MAX:
+			_glow_cache[color] = mat
+	return mat
+
+
 ## Anneau qui s'élargit au sol (explosions, écho de dash, montée de niveau…)
 static func ring(parent: Node, pos: Vector3, radius: float, color: Color, duration := 0.3) -> void:
 	# Anneau bref = effet d'ambiance (coupé au-delà du plafond) ; anneau long = télégraphe, toujours affiché
@@ -23,8 +35,8 @@ static func ring(parent: Node, pos: Vector3, radius: float, color: Color, durati
 		return
 	var ring_mesh := MeshInstance3D.new()
 	ring_mesh.mesh = _shared_torus()
-	var mat := glow_material(color)
-	ring_mesh.material_override = mat
+	# Matériau partagé par couleur ; le fondu passe par la transparence de l'instance (audit point 48)
+	ring_mesh.material_override = shared_glow_material(color)
 	ring_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Réseau (ADR-0005, plan multijoueur E13c) : un anneau posé par un boss chez l'hôte est rejoué ICI chez l'invité par
 	# ses paramètres, jamais envoyé comme nœud ; le groupe « fx » est posé avant l'entrée dans l'arbre
@@ -36,7 +48,7 @@ static func ring(parent: Node, pos: Vector3, radius: float, color: Color, durati
 	var tween := ring_mesh.create_tween().set_parallel()
 	tween.tween_property(ring_mesh, "scale", Vector3(radius, 0.3, radius), duration) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tween.tween_property(mat, "albedo_color:a", 0.0, duration)
+	tween.tween_property(ring_mesh, "transparency", 1.0, duration).from(0.0)
 	tween.chain().tween_callback(ring_mesh.queue_free)
 	# Anneau bref = impact (les anneaux longs sont des télégraphes et restent sobres) : éclat au sol et fissures
 	if duration <= 0.36 and radius >= 0.5:
@@ -271,6 +283,8 @@ static func flame(parent: Node, pos: Vector3, color: Color, size := 0.4, duratio
 # --- Outils internes ----------------------------------------------------------------------
 
 static var _n := 0
+const GLOW_CACHE_MAX := 64
+static var _glow_cache := {}  # Color -> StandardMaterial3D (anneaux)
 static var _radial: GradientTexture2D
 ## Effets d'ambiance vivants et plafond (`feedback.json` > `readability.fx_max_alive`), audit du 2026-11-13 : sans
 ## plafond, une grosse mêlée empilait des centaines de nœuds transparents (coût GPU et lisibilité).

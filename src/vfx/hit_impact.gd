@@ -4,7 +4,7 @@ extends RefCounted
 ## sol. Les trois couches partagent un shader (`assets/shaders/fx_hit_impact.gdshader`). Présentation seulement
 ## (ADR-0005) : aucune lecture de hasard de jeu, la variété vient d'un compteur global (`_count`), donc l'angle
 ## d'une entaille peut différer d'une partie à l'autre pour le même coup — sans effet sur la simulation.
-## Coût : un ShaderMaterial et un tween par panneau ; au plus `layers_max` panneaux et `lights_max` lumières vivants.
+## Coût : un seul ShaderMaterial partagé (paramètres par instance, audit point 48) et un tween par panneau ; au plus `layers_max` panneaux et `lights_max` lumières vivants.
 ##
 ## Exemple :
 ##   HitImpact.spawn(parent, point, sens, Color("#40F2D9"), HitImpact.HEAVY, cfg, 2)
@@ -18,6 +18,8 @@ const HEAVY := 1
 const AREA := 2
 
 static var _quad: QuadMesh
+## Matériau unique de tous les panneaux : couleur, mode, taille… sont des `instance uniform` (audit point 48)
+static var _mat: ShaderMaterial
 static var _count := 0
 static var _lights_alive := 0
 static var _layers_alive := 0
@@ -144,6 +146,14 @@ static func _screen_angle(cam: Camera3D, dir: Vector3) -> float:
 	return atan2(side.dot(b.y) + 0.0001, side.dot(b.x))
 
 
+## Matériau partagé par tous les panneaux d'impact (créé au premier appel).
+static func shared_material() -> ShaderMaterial:
+	if _mat == null:
+		_mat = ShaderMaterial.new()
+		_mat.shader = SHADER
+	return _mat
+
+
 static func _layer(parent: Node, pos: Vector3, mode: int, color: Color, size: float, life: float, spin: float,
 		energy: float, white_cap := 1.0) -> int:
 	if _quad == null:
@@ -154,22 +164,21 @@ static func _layer(parent: Node, pos: Vector3, mode: int, color: Color, size: fl
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Le panneau est redimensionné dans le shader : élargir l'AABB pour ne pas être coupé au bord de l'écran
 	mi.extra_cull_margin = size * 2.0
-	var mat := ShaderMaterial.new()
-	mat.shader = SHADER
-	mat.set_shader_parameter("color", color)
-	mat.set_shader_parameter("mode", mode)
-	mat.set_shader_parameter("size", size)
-	mat.set_shader_parameter("spin", spin)
-	mat.set_shader_parameter("energy", energy)
-	mat.set_shader_parameter("seed", float(_count % 13) * 2.3)
-	mat.set_shader_parameter("white_cap", white_cap)
-	mi.material_override = mat
+	mi.material_override = shared_material()
+	mi.set_instance_shader_parameter("color", color)
+	mi.set_instance_shader_parameter("mode", mode)
+	mi.set_instance_shader_parameter("size", size)
+	mi.set_instance_shader_parameter("spin", spin)
+	mi.set_instance_shader_parameter("energy", energy)
+	mi.set_instance_shader_parameter("seed", float(_count % 13) * 2.3)
+	mi.set_instance_shader_parameter("white_cap", white_cap)
+	mi.set_instance_shader_parameter("life", 0.0)
 	parent.add_child(mi)
 	mi.global_position = pos
 	_layers_alive += 1
 	mi.tree_exiting.connect(func() -> void: _layers_alive = maxi(_layers_alive - 1, 0))
 	var tw := mi.create_tween()
-	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("life", v), 0.0, 1.0, maxf(life, 0.02))
+	tw.tween_method(func(v: float) -> void: mi.set_instance_shader_parameter("life", v), 0.0, 1.0, maxf(life, 0.02))
 	tw.tween_callback(mi.queue_free)
 	return 1
 

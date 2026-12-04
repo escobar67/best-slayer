@@ -8,13 +8,13 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 uniform sampler2D noise_tex : hint_default_black, filter_linear_mipmap, repeat_enable;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 // 0 → 1 sur la durée de l'onde
-uniform float life = 0.0;
+instance uniform float life = 0.0;
 // Épaisseur de l'anneau (part du rayon) et décalage d'écran maximal (part de l'écran)
 uniform float ring_width = 0.16;
-uniform float distortion = 0.03;
+instance uniform float distortion = 0.03;
 // Liseré de poussière (0 = invisible)
-uniform vec4 dust_color : source_color = vec4(0.75, 0.78, 0.85, 1.0);
-uniform float dust = 0.08;
+instance uniform vec4 dust_color : source_color = vec4(0.75, 0.78, 0.85, 1.0);
+instance uniform float dust = 0.08;
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
