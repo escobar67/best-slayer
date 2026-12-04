@@ -123,6 +123,7 @@ func _ready() -> void:
 	LOCK_QUIET = float(progression.get("offer_lock_quiet", LOCK_QUIET))
 	LOCK_MAX = float(progression.get("offer_lock_max", LOCK_MAX))
 	_band_cfg = progression.get("offer_band", {})
+	add_to_group(&"offer_screen")   # le menu pause s'ouvre par-dessus en solo (audit point 29)
 	_build_ui()
 	var settings := get_node_or_null(^"/root/Settings")
 	if settings != null and settings.has_signal("bindings_changed"):
@@ -406,10 +407,8 @@ func _input(event: InputEvent) -> void:
 			_open_next()
 			get_viewport().set_input_as_handled()
 		return
-	# Multijoueur : Échap remet l'offre en attente (pas de refus : elle reste due, R6)
-	if not _solo() and event.is_action_pressed("ui_cancel", false, true):
-		shelve()
-		get_viewport().set_input_as_handled()
+	# Menu pause (ou options) ouvert par-dessus : il prend toutes les touches, Échap compris (audit point 29)
+	if _modal_open():
 		return
 	# Tant que c'est verrouillé, tout appui (clic, touche, bouton manette) prolonge le verrou et est absorbé
 	if not _unlocked():
@@ -724,6 +723,11 @@ func _reserve_count() -> int:
 
 
 ## Vrai si la partie est solo (mode d'équipe du serveur, décidé au démarrage) : écran centré avec pause.
+## Vrai si une offre est affichée (lu par le menu pause, qui peut s'ouvrir par-dessus en solo).
+func is_offer_open() -> bool:
+	return model.is_open()
+
+
 func _solo() -> bool:
 	var srv := _server()
 	return srv == null or bool(srv.call("is_solo"))

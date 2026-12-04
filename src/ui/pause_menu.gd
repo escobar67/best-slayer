@@ -27,6 +27,8 @@ var _options: VBoxContainer  # OptionsMenu
 var _confirm: VBoxContainer
 var _open := false
 var _paused_by_me := false
+## Vrai si le menu a été ouvert alors que l'écran d'amélioration tenait déjà le jeu en pause (solo).
+var _over_offer := false
 var _suspend_button: Button
 ## Vrai dans le tutoriel : le menu n'offre que Reprendre, Retour à l'accueil et Options.
 var tutorial_mode := false
@@ -64,8 +66,10 @@ func _input(event: InputEvent) -> void:
 			close()
 		get_viewport().set_input_as_handled()
 		return
-	# Pas pendant l'écran d'amélioration (il a déjà mis le jeu en pause) ni après la fin
-	if get_tree().paused or (wave_manager and bool(wave_manager.get("game_over"))):
+	# Pas après la fin, ni par-dessus une autre pause que celle de l'écran d'amélioration (solo : audit point 29)
+	if wave_manager and bool(wave_manager.get("game_over")):
+		return
+	if get_tree().paused and not _offer_screen_open():
 		return
 	open()
 	get_viewport().set_input_as_handled()
@@ -84,8 +88,11 @@ func open() -> void:
 		b.visible = not tutorial_mode
 	_coop_note.visible = not _is_solo()
 	_abandon_warning.text = tr(abandon_warning_key(_is_solo(), _is_online_host()))
+	# Mémorise qui a mis le jeu en pause : ouvert par-dessus l'écran d'amélioration (déjà en pause), fermer le menu
+	# ne doit pas relancer le jeu tant que l'écran reste ouvert (audit point 29)
+	_over_offer = get_tree().paused
 	_set_paused(true)
-	_paused_by_me = get_tree().paused
+	_paused_by_me = get_tree().paused and not _over_offer
 	if _held_input == null:
 		_held_input = LocalInput.hold(Feedback.local_hero_near(self))
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -99,7 +106,17 @@ func close() -> void:
 	_paused_by_me = false
 	LocalInput.release(_held_input)
 	_held_input = null
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	# Retour à l'écran d'amélioration : il garde la souris visible
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if _over_offer and _offer_screen_open() else Input.MOUSE_MODE_CAPTURED
+	_over_offer = false
+
+
+## Vrai si un écran d'amélioration (groupe « offer_screen ») est ouvert : en solo, il a mis le jeu en pause.
+func _offer_screen_open() -> bool:
+	for node in get_tree().get_nodes_in_group(&"offer_screen"):
+		if node.has_method("is_offer_open") and bool(node.call("is_offer_open")):
+			return true
+	return false
 
 
 ## Quitte la partie vers `path` (hub ou accueil), par `change_scene` s'il est fourni.
