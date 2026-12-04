@@ -55,6 +55,8 @@
 	"time_dilation_max": 0.05,
 	"_rewind_max_ms": "Plafond de la compensation de latence en coop PVE (= l'historique de 250 ms).",
 	"rewind_max_ms": 250,
+	"_hits_per_batch_max": "Audit point 50 : chiffres de dégâts (coups) au plus par lot d'événements de l'hôte, tous frappeurs confondus. Partagés à parts égales entre les frappeurs du lot (chaque héros, et les ennemis et pièges) ; la part inutilisée de l'un revient aux autres. Au-delà : chiffres perdus (compteur dropped_hits), jamais l'état. 48 coups × 12 octets = 576 octets par lot au plus.",
+	"hits_per_batch_max": 48,
 	"_input": "Canal des entrées (non fiable ordonné, canal 2) : les N dernières trames par paquet (redondance contre la perte : 9 couvrent une rafale de 8 paquets perdus de suite, trames de 6 octets, 59 octets par paquet) ; au-delà de input_packets_per_s_max paquets par seconde, un invité est limité (paquets ignorés et comptés). reliable_rpcs_per_s_max : même limite pour ses demandes fiables.",
 	"input_frames_per_packet": 9,
 	"input_packets_per_s_max": 120,
