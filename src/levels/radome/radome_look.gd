@@ -54,7 +54,7 @@ func _ready() -> void:
 		ArenaGrade.apply(we.environment, "day")
 	# Réglages vidéo changés en pleine partie (signalement du 2026-11-27) : appliqués tout de suite, plus seulement à la
 	# partie suivante
-	if settings != null and settings.has_signal("video_changed") and not look.is_empty():
+	if settings != null and settings.has_signal("video_changed"):
 		settings.connect("video_changed", _on_video_changed)
 
 
@@ -64,12 +64,15 @@ func _on_video_changed() -> void:
 		apply_quality(settings.get("video"))
 
 
-## Ce qui dépend des options vidéo : effets d'écran de l'environnement et pénombre du soleil. Sans effet sans le
-## profil « AAA » (décor détaillé coupé). Exemple : `look.apply_quality({"fx_quality": 0})` coupe SSR, SSIL, brouillard.
+## Ce qui dépend des options vidéo : effets d'écran de l'environnement et pénombre du soleil. Sans le profil « AAA »
+## (décor détaillé coupé), seules les cases SSAO et lueur et la qualité s'appliquent (audit du 2026-12-04, point 67).
+## Exemple : `look.apply_quality({"fx_quality": 0})` coupe SSR, SSIL, brouillard et SSAO.
 func apply_quality(video: Dictionary) -> void:
-	if _look.is_empty():
-		return
 	var quality := clampi(int(video.get("fx_quality", 2)), 0, 2)
+	if _look.is_empty():
+		if _we != null and _we.environment != null:
+			apply_toggles(_we.environment, video, quality)
+		return
 	if _we != null and _we.environment != null:
 		apply_aaa(_we.environment, _look, quality, video)
 		ArenaGrade.apply(_we.environment, "day")
@@ -83,7 +86,7 @@ func apply_quality(video: Dictionary) -> void:
 ## occlusion forte ; moyenne = occlusion et lueur seulement ; basse = rien de coûteux. SSAO et lueur suivent leurs cases.
 static func apply_aaa(env: Environment, c: Dictionary, quality: int, video: Dictionary) -> void:
 	var high := quality >= 2
-	env.ssao_enabled = bool(video.get("ssao", true)) and quality >= 1
+	apply_toggles(env, video, quality)
 	env.ssao_radius = float(c.get("ssao_radius", 1.6))
 	env.ssao_intensity = float(c.get("ssao_intensity", 2.2))
 	env.ssao_power = float(c.get("ssao_power", 1.6))
@@ -103,7 +106,6 @@ static func apply_aaa(env: Environment, c: Dictionary, quality: int, video: Dict
 	env.volumetric_fog_anisotropy = float(c.get("vol_fog_anisotropy", 0.7))
 	env.volumetric_fog_length = float(c.get("vol_fog_length", 120.0))
 	env.volumetric_fog_sky_affect = 0.0
-	env.glow_enabled = bool(video.get("glow", true))
 	env.glow_intensity = float(c.get("glow_intensity", 0.35))
 	env.glow_bloom = float(c.get("glow_bloom", 0.03))
 	env.glow_hdr_threshold = float(c.get("glow_threshold", 1.1))
@@ -111,6 +113,13 @@ static func apply_aaa(env: Environment, c: Dictionary, quality: int, video: Dict
 	env.adjustment_saturation = float(c.get("saturation", 0.98))
 	env.ambient_light_energy = float(c.get("ambient_energy", 0.32))
 	env.ambient_light_sky_contribution = float(c.get("ambient_sky", 0.85))
+
+
+## Cases SSAO et lueur des options vidéo, communes aux deux habillages du Radôme (avec ou sans décor détaillé) ;
+## SSAO coupé aussi en qualité basse. Exemple : `apply_toggles(env, {"glow": false}, 2)` coupe la lueur.
+static func apply_toggles(env: Environment, video: Dictionary, quality: int) -> void:
+	env.ssao_enabled = bool(video.get("ssao", true)) and quality >= 1
+	env.glow_enabled = bool(video.get("glow", true))
 
 
 ## Ciel de jour, lumière ambiante du ciel, léger brouillard bleuté au loin.
