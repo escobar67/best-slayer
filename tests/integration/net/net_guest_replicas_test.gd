@@ -165,11 +165,12 @@ func test_hits_kill_and_removal_play_on_the_replica() -> void:
 	var shown: Array = []
 	var on_hit := func(p: RefCounted, target: Object) -> void:
 		if target == replica:
-			shown.append([int(p.get("final_damage")), str(p.get("type")), bool(p.get("is_crit"))])
+			shown.append([int(p.get("final_damage")), str(p.get("type")), bool(p.get("is_crit")), int(p.get("attacker_slot"))])
 	Combat.events().damage_taken.connect(on_hit)
-	# Act 1 : un coup critique de feu, l'ennemi à moitié de ses PV
+	# Act 1 : un coup critique de feu du héros 2, l'ennemi à moitié de ses PV
 	var hits := PackedByteArray()
-	EventBatch.pack_hit(hits, 30, 18, "feu", EventBatch.HIT_CRIT | EventBatch.HIT_HERO_TEAM, Vector3(4.0, 1.0, -5.0))
+	EventBatch.pack_hit(hits, 30, 18, "feu", EventBatch.with_attacker(EventBatch.HIT_CRIT | EventBatch.HIT_HERO_TEAM, 2),
+		Vector3(4.0, 1.0, -5.0))
 	host[30]["hp"] = 0.5
 	await _send([], hits)
 	var half := float(replica.get("health"))
@@ -182,7 +183,7 @@ func test_hits_kill_and_removal_play_on_the_replica() -> void:
 		await get_tree().physics_frame
 	Combat.events().damage_taken.disconnect(on_hit)
 	# Assert
-	assert_array(shown).is_equal([[18, "feu", true]])
+	assert_array(shown).is_equal([[18, "feu", true, 2]])
 	assert_float(half).is_equal_approx(ENEMY_HP * 0.5, 0.01)
 	assert_bool(dead_on_kill).is_true()
 	assert_bool(is_instance_valid(replica)).is_false()

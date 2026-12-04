@@ -207,7 +207,7 @@ func _on_special(kind: String) -> void:
 				_playback.seek(_playback.current_animation_length * 0.38)
 			"demain_ultimate_windup":
 				_cast_duration = float(kit.ultimate_data["windup"])
-				if bool(player.get("replica")) and not bool(player.get("predicted")):
+				if not bool(player.call("simulates_locally")):
 					Audio.play(player._attack_sfx("ult_windup", "ultimate"), player.global_position)
 					if DemainFx.enabled(player):
 						DemainFx.ultimate_windup(player, _cast_duration)
@@ -252,7 +252,7 @@ func _on_ultimate() -> void:
 	if kit.id == "demain_9":
 		_cast_left = 0.0
 		_cast_travelling = true
-		if bool(player.get("replica")) and not bool(player.get("predicted")):
+		if not bool(player.call("simulates_locally")):
 			Audio.play(player._attack_sfx("ult_release", "demain_echo"), player.global_position)
 			if DemainFx.enabled(player):
 				DemainFx.ultimate_release(player)
@@ -364,7 +364,7 @@ func _install_demain_cast() -> void:
 
 func _update_demain_hover(delta: float) -> void:
 	_cast_left = maxf(0.0, _cast_left - delta)
-	var local_sim := not bool(player.get("replica")) or bool(player.get("predicted"))
+	var local_sim := bool(player.call("simulates_locally"))
 	if local_sim and float(player.get("_ult_windup_left")) < 0.0:
 		_cast_left = 0.0
 	if local_sim:

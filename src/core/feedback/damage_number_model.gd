@@ -2,7 +2,9 @@ extends RefCounted
 ## Chiffres de dégâts — logique pure (GDD Feedback & juice R2, R5).
 ##   - couleur par type : blanc physique, orange feu, bleu foudre, violet faille ; jaune + « ! » en critique ;
 ##     gris si fortement réduit (armure, bouclier : dégâts finaux < reduced_ratio × dégâts bruts) ;
-##   - regroupement : plusieurs coups sur la même cible en moins de `window_s` s'additionnent dans un seul chiffre.
+##   - regroupement : plusieurs coups sur la même cible en moins de `window_s` s'additionnent dans un seul chiffre ;
+##     un chiffre ne regroupe pas plus de `max_span_s` secondes de coups (0 : sans limite), sinon une cible frappée sans
+##     pause (boss en coop) gardait un seul chiffre qui grossissait sans fin (retour du test coop du 2026-12-03).
 ##
 ## Exemple :
 ##   var m := DamageNumberModel.new(0.25)
@@ -15,25 +17,29 @@ const DEFAULT_COLORS := {
 }
 
 var window_s := 0.25
-## target_id -> {"total": float, "hits": int, "last": float, "crit": bool}
+## Durée maximale (s) entre le premier coup d'un chiffre et un coup qui s'y ajoute ; 0 = sans limite.
+var max_span_s := 0.0
+## target_id -> {"total": float, "hits": int, "last": float, "first": float, "crit": bool}
 var _open := {}
 
 
-func _init(window := 0.25) -> void:
+func _init(window := 0.25, max_span := 0.0) -> void:
 	window_s = window
+	max_span_s = max_span
 
 
 ## Enregistre un coup ; renvoie {"merge": bool, "total": float, "hits": int, "crit": bool}.
 ## « merge » = vrai si le coup s'ajoute au chiffre déjà affiché de cette cible.
 func add(target_id: int, now_s: float, amount: float, crit := false) -> Dictionary:
 	var e: Dictionary = _open.get(target_id, {})
-	if not e.is_empty() and now_s - float(e["last"]) < window_s:
+	if not e.is_empty() and now_s - float(e["last"]) < window_s \
+			and (max_span_s <= 0.0 or now_s - float(e["first"]) < max_span_s):
 		e["total"] = float(e["total"]) + amount
 		e["hits"] = int(e["hits"]) + 1
 		e["last"] = now_s
 		e["crit"] = bool(e["crit"]) or crit
 		return {"merge": true, "total": e["total"], "hits": e["hits"], "crit": e["crit"]}
-	_open[target_id] = {"total": amount, "hits": 1, "last": now_s, "crit": crit}
+	_open[target_id] = {"total": amount, "hits": 1, "last": now_s, "first": now_s, "crit": crit}
 	return {"merge": false, "total": amount, "hits": 1, "crit": crit}
 
 

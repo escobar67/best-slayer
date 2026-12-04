@@ -31,6 +31,9 @@ var combo_link := ""
 var recall_charged := false
 ## Rempli par Combat.apply : dégâts réellement infligés
 var final_damage := 0
+## Emplacement du héros qui frappe quand `source` n'est pas disponible (coup reçu du réseau chez l'invité) ; 0 = inconnu.
+## Sert seulement à l'affichage : chaque joueur ne voit que ses propres chiffres de dégâts (Feedback).
+var attacker_slot := 0
 
 
 static func make(base_damage: float, from: Vector3, kb := 0.0) -> RefCounted:
