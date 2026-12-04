@@ -78,6 +78,38 @@ func test_enemy_stuck_behind_the_wall_is_brought_back_in_the_court() -> void:
 	assert_float(absf(enemy.global_position.x)).is_less_equal(float(cfg["arena_half_size"]) + 0.01)
 
 
+## Bug du 2026-12-04 (Juan David : « l'ennemi était bloqué dans le mur et glitchait », Faucheur derrière le
+## garde-corps) : une mêlée de Faucheurs plaquée au muret est repoussée fort (80 m/s) ; à 1 m d'épaisseur, la collision
+## était traversée (ennemis sortis à 29,5 m, dans l'alcôve). Le filet de sécurité des vagues est coupé ici : c'est le
+## muret lui-même qui doit tenir.
+func test_wall_holds_a_crowd_knocked_hard_against_it() -> void:
+	var waves := arena.get_node("WaveManager")
+	waves.set_physics_process(false)
+	(arena.get_node("Player") as Node3D).global_position = Vector3(10.0, 0.1, 0.0)
+	var enemies: Array[Node3D] = []
+	for i in 12:
+		waves.call("_spawn_enemy", {"type": "faucheur", "elite": false, "affix": ""},
+			Vector3(21.0 + (i % 3) * 0.6, 0.0, -3.0 + i * 0.5))
+	for n: Node in waves.get_children():
+		if n.is_in_group("enemy"):
+			enemies.append(n as Node3D)
+	assert_int(enemies.size()).is_equal(12)
+	var worst := 0.0
+	for t in 300:
+		if t % 20 == 0:
+			for e in enemies:
+				if is_instance_valid(e):
+					e.set("_knockback", Vector3(80.0, 0.0, 0.0))
+		await get_tree().physics_frame
+		for e in enemies:
+			if is_instance_valid(e):
+				worst = maxf(worst, e.global_position.x)
+	# face intérieure du muret à 24 m : un centre d'ennemi n'y entre pas de plus de deux rayons (0,9 m)
+	assert_float(worst).override_failure_message("ennemi passé dans le muret : x = %.2f" % worst).is_less(24.0 + 0.9)
+	for e in enemies:
+		assert_bool(is_instance_valid(e) and not bool(e.get("is_dead"))).is_true()
+
+
 ## Budget de performance : en partie, les petites boîtes du décor sont fusionnées par matériau (des centaines d'appels de
 ## dessin en moins) ; les ogives faites à la main ne sont pas fusionnées (elles disparaissaient : capture du 2026-12-03).
 func test_decor_boxes_are_merged_and_the_gothic_arches_kept() -> void:
