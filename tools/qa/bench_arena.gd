@@ -4,6 +4,10 @@ extends SceneTree
 ## avance de 1/60 s quel que soit le temps réel (la durée réelle d'une image = son coût).
 ## Linux : <godot> --headless --path . --fixed-fps 60 --audio-driver Dummy -s res://tools/qa/bench_arena.gd -- <héros> <ennemis>
 ## Sortie : lignes « BENCH … » (moyenne, 95e centile, pire image en ms ; nœuds ; objets ; orphelins).
+## Mode rendu (audit 2026-12-04, point 47) : 4e argument « rendu », AVEC écran (pas de --headless). Après l'arrivée des
+## ennemis, mesure le temps d'image complet (rendu compris) pour chaque pile vidéo de RENDER_CONFIGS.
+## Linux : xvfb-run -a -s "-screen 0 2560x1440x24" <godot> --path . --fixed-fps 60 --rendering-driver opengl3
+##   --audio-driver Dummy -s res://tools/qa/bench_arena.gd -- fantassin 60 0.3 rendu
 
 const ARENA := "res://src/levels/arena/arena.tscn"
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
@@ -13,6 +17,16 @@ var _hero := "fantassin"
 var _count := 60
 ## Facteur sur le nombre d'images mesurées (rendu logiciel : 0,2 suffit).
 var _scale := 1.0
+## Balayage des piles vidéo (4e argument « rendu »).
+var _render_sweep := false
+## Piles comparées en mode rendu : réglages vidéo posés via Settings (jamais écrits : begin_edit sans end_edit).
+const RENDER_CONFIGS := [
+	{"label": "ancien defaut MSAA2x+TAA", "video": {"msaa_3d": 1, "taa": true, "scale_3d": 1.0, "native_resolution": false}},
+	{"label": "nouveau defaut TAA", "video": {"msaa_3d": 0, "taa": true, "scale_3d": 1.0, "native_resolution": false}},
+	{"label": "TAA echelle 0,75", "video": {"msaa_3d": 0, "taa": true, "scale_3d": 0.75, "native_resolution": false}},
+	{"label": "resolution native TAA", "video": {"msaa_3d": 0, "taa": true, "scale_3d": 1.0, "native_resolution": true}},
+	{"label": "sans lissage", "video": {"msaa_3d": 0, "taa": false, "scale_3d": 1.0, "native_resolution": false}},
+]
 var _player: CharacterBody3D
 var _manager: Node
 
@@ -25,6 +39,8 @@ func _initialize() -> void:
 		_count = int(args[1])
 	if args.size() > 2:
 		_scale = float(args[2])
+	if args.size() > 3:
+		_render_sweep = str(args[3]) == "rendu"
 	_run.call_deferred()
 
 
@@ -107,6 +123,10 @@ func _run() -> void:
 	_report("%d ennemis" % (_count / 2), await _frames(300))
 	_spawn(_count - _count / 2)
 	_report("%d ennemis" % _count, await _frames(300))
+	if _render_sweep:
+		await _sweep_render()
+		quit()
+		return
 	_report("%d ennemis + combo" % _count, await _frames(300, 6, InputFrame.ATTACK))
 	_report("%d ennemis + competence" % _count, await _frames(300, 30, InputFrame.SKILL))
 	# Fuite : après une longue période de combat, les objets reviennent-ils au niveau de départ ?
@@ -115,3 +135,19 @@ func _run() -> void:
 		e.queue_free()
 	_report("apres nettoyage", await _frames(180))
 	quit()
+
+
+## Mesure chaque pile de RENDER_CONFIGS avec les ennemis présents (combo en continu pour animer l'écran).
+func _sweep_render() -> void:
+	var settings := root.get_node("Settings")
+	settings.call("begin_edit")   # aucune écriture de settings.cfg pendant le banc
+	var vp := root.get_viewport()
+	print("BENCH fenetre %s  rendu %s" % [DisplayServer.window_get_size(), RenderingServer.get_current_rendering_method()])
+	for cfg: Dictionary in RENDER_CONFIGS:
+		var video: Dictionary = cfg["video"]
+		for k: String in video:
+			settings.call("set_video", k, video[k])
+		await _frames(60)   # chauffe : historique du TAA, caches de shaders
+		var label := "%s [msaa %d taa %s echelle %.2f mode %d]" % [cfg["label"], vp.msaa_3d, vp.use_taa,
+			vp.scaling_3d_scale, vp.scaling_3d_mode]
+		_report(label, await _frames(300, 6, InputFrame.ATTACK))

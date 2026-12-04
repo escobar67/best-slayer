@@ -59,9 +59,10 @@ const RESERVED_KEYS: Array[int] = [KEY_ESCAPE, KEY_F11]
 const VIDEO_DEFAULTS := {
 	"window_mode": 1,        # 0 fenêtre, 1 plein écran (défaut depuis le 2026-11-15), 2 plein écran fenêtré
 	"vsync": true,
-	"msaa_3d": 1,            # 0 off, 1 2x, 2 4x, 3 8x
+	"msaa_3d": 0,            # 0 off, 1 2x, 2 4x, 3 8x ; off par défaut depuis le 2026-12-04 (audit 47 : le TAA lisse déjà)
 	"taa": true,             # lissage temporel (2026-11-27) : efface le grain des effets d'écran (occlusion, reflets)
 	"scale_3d": 1.0,         # 0,5 à 1,0
+	"native_resolution": false,  # vrai : 3D à la taille de l'écran, sans plafond RENDER_HEIGHT ni réduction (audit 47)
 	"fps_cap": 0,            # 0 = illimité
 	"fov": 70.0,             # vertical (≈ 102° horizontal en 16:9) ; 80 du 2026-11-12 au 2026-12-04 (audit point 34),
 	                         # 75 avant ; un réglage déjà sauvegardé est gardé tel quel
@@ -92,10 +93,13 @@ const GAMEPLAY_DEFAULTS := {"mouse_sensitivity": 0.0025, "gamepad_sensitivity": 
 	"colorblind_mode": "none"}
 ## Version du fichier de réglages. 2 (2026-11-12) : le champ de vision par défaut passe de 75 à 80 ; un ancien
 ## fichier qui garde l'ancien défaut prend le nouveau (un choix différent du joueur est conservé).
-const SETTINGS_VERSION := 3
+const SETTINGS_VERSION := 4
 const FOV_MIGRATION := {"from": 75.0, "to": 80.0}
 ## Version 3 (2026-11-15, jeu remis aux testeurs) : la fenêtre, ancien défaut, passe en plein écran.
 const WINDOW_MIGRATION := {"from": 0, "to": 1}
+## Version 4 (2026-12-04, audit 47) : MSAA 2x + TAA était redondant ; un ancien fichier qui garde exactement l'ancien
+## défaut (MSAA 2x avec TAA actif) passe en TAA seul. MSAA 4x/8x, ou MSAA sans TAA, sont des choix du joueur : gardés.
+const MSAA_MIGRATION := {"from": 1, "to": 0}
 ## Hauteur de rendu de la 3D : Full HD. Sur un écran plus grand (1440p, 4K), la 3D est calculée en 1920×1080 puis
 ## agrandie ; l'interface reste nette à la taille de l'écran. Même image et même coût pour tous les testeurs.
 const RENDER_HEIGHT := 1080
@@ -331,11 +335,43 @@ static func merge_bindings(saved: Dictionary) -> Dictionary:
 
 
 ## Échelle 3D réellement appliquée : celle des options, réduite pour que la 3D ne dépasse pas RENDER_HEIGHT lignes.
-## Exemple : `effective_scale_3d(2160, 1.0)` → 0.5 (4K rendu en 1080p) ; `effective_scale_3d(1080, 0.8)` → 0.8.
-static func effective_scale_3d(window_height: int, user_scale: float) -> float:
+## `native` (option « Résolution native ») : 1.0, quels que soient l'écran et le curseur d'échelle.
+## Exemple : `effective_scale_3d(2160, 1.0)` → 0.5 (4K rendu en 1080p) ; `effective_scale_3d(1080, 0.8)` → 0.8 ;
+## `effective_scale_3d(2160, 0.7, true)` → 1.0.
+static func effective_scale_3d(window_height: int, user_scale: float, native := false) -> float:
+	if native:
+		return 1.0
 	if window_height <= RENDER_HEIGHT:
 		return user_scale
 	return clampf(user_scale * float(RENDER_HEIGHT) / float(window_height), 0.25, 1.0)
+
+
+## Mode d'agrandissement de la 3D pour l'échelle `scale` : FSR 2 (temporel, remplace aussi le TAA) sous 1, bilinéaire
+## (aucun agrandissement) à 1. Le rendu de compatibilité (« gl_compatibility ») n'a pas FSR : toujours bilinéaire.
+## Exemple : `scaling_3d_mode(0.75, "forward_plus")` → Viewport.SCALING_3D_MODE_FSR2 ;
+## `scaling_3d_mode(1.0, "forward_plus")` → Viewport.SCALING_3D_MODE_BILINEAR.
+static func scaling_3d_mode(scale: float, rendering_method: String) -> Viewport.Scaling3DMode:
+	if scale < 1.0 and rendering_method != "gl_compatibility":
+		return Viewport.SCALING_3D_MODE_FSR2
+	return Viewport.SCALING_3D_MODE_BILINEAR
+
+
+## Migration douce d'un ancien settings.cfg (section vidéo lue telle quelle, `version` du fichier) : seuls les anciens
+## défauts encore en place prennent les nouveaux ; tout choix différent du joueur est conservé.
+## Exemple : `migrate_video({"msaa_3d": 1, "taa": true}, 3)` → {"msaa_3d": 0, "taa": true}.
+static func migrate_video(saved: Dictionary, version: int) -> Dictionary:
+	var out := saved.duplicate()
+	if version < 2 and is_equal_approx(float(out.get("fov", 0.0)), float(FOV_MIGRATION["from"])):
+		out["fov"] = float(FOV_MIGRATION["to"])
+	if version < 3 and int(out.get("window_mode", -1)) == int(WINDOW_MIGRATION["from"]):
+		out["window_mode"] = int(WINDOW_MIGRATION["to"])
+	# Types vérifiés : un fichier abîmé (texte, dictionnaire) ne doit pas interrompre le chargement
+	var msaa: Variant = out.get("msaa_3d")
+	var taa: Variant = out.get("taa", true)
+	if version < 4 and typeof(msaa) == TYPE_INT and msaa == int(MSAA_MIGRATION["from"]) \
+			and typeof(taa) == TYPE_BOOL and taa:
+		out["msaa_3d"] = int(MSAA_MIGRATION["to"])
+	return out
 
 
 static func clamp_video(v: Dictionary) -> Dictionary:

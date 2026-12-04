@@ -61,11 +61,7 @@ func load_settings(path: String = "") -> void:
 			saved_video[k] = cfg.get_value("video", k)
 	bindings = Model.merge_bindings(saved_bind)
 	var version := int(cfg.get_value("meta", "version", 1)) if ok else Model.SETTINGS_VERSION
-	if version < 2 and is_equal_approx(float(saved_video.get("fov", 0.0)), float(Model.FOV_MIGRATION["from"])):
-		saved_video["fov"] = float(Model.FOV_MIGRATION["to"])
-	if version < 3 and int(saved_video.get("window_mode", -1)) == int(Model.WINDOW_MIGRATION["from"]):
-		saved_video["window_mode"] = int(Model.WINDOW_MIGRATION["to"])
-	video = Model.clamp_video(saved_video)
+	video = Model.clamp_video(Model.migrate_video(saved_video, version))
 	audio = Model.AUDIO_DEFAULTS.duplicate()
 	for k: String in audio:
 		if ok and cfg.has_section_key("audio", k):
@@ -326,16 +322,21 @@ func apply_gameplay() -> void:
 	gameplay_changed.emit()
 
 
-## 3D calculée en 1920×1080 au plus (Model.RENDER_HEIGHT) puis agrandie, avec FSR quand le moteur le permet ;
-## rappelée quand la fenêtre change de taille (passage en plein écran, autre écran).
+## 3D calculée en 1920×1080 au plus (Model.RENDER_HEIGHT) puis agrandie en FSR 2 quand le moteur le permet, ou à la
+## taille de l'écran avec « Résolution native » ; rappelée quand la fenêtre change de taille (plein écran, autre écran).
 func _apply_render_scale() -> void:
 	var vp := get_viewport()
 	if vp == null or DisplayServer.get_name() == "headless":
 		return
-	var scale := Model.effective_scale_3d(DisplayServer.window_get_size().y, float(video["scale_3d"]))
+	apply_render_scale_to(vp, DisplayServer.window_get_size().y, RenderingServer.get_current_rendering_method())
+
+
+## Pose l'échelle et le mode d'agrandissement 3D de `vp` pour une fenêtre de `window_height` lignes (testable sans
+## écran). Exemple : `Settings.apply_render_scale_to(get_viewport(), 2160, "forward_plus")` → échelle 0,5 en FSR 2.
+func apply_render_scale_to(vp: Viewport, window_height: int, rendering_method: String) -> void:
+	var scale := Model.effective_scale_3d(window_height, float(video["scale_3d"]), bool(video["native_resolution"]))
 	vp.scaling_3d_scale = scale
-	var fsr := scale < 1.0 and RenderingServer.get_current_rendering_method() != "gl_compatibility"
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if fsr else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_mode = Model.scaling_3d_mode(scale, rendering_method)
 
 
 ## Échelle de toute l'interface (ADR-0014) : facteur du contenu 2D de la fenêtre, base 1920×1080, borné par hud.json.
