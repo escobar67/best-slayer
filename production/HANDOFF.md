@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-03 (Claude, fil « Illustrer le menu et alléger les textes », branche `claude/project-thread-bivjs1`) : **audit
+  visuel, axe 8 (menu) et reste de l'axe 3 (textes en jeu)**. Écran de préparation : vignette illustrée de la carte choisie
+  (nom en Cinzel, badge jour/nuit, description) qui remplit le panneau à moitié vide (`src/ui/map_vignette.gd`, images
+  `assets/ui/maps/*.jpg` + `map_art.json`, générées sans IA par `tools/art/gen_map_art.py` depuis les illustrations
+  validées ; La Fonderie déjà prévue pour la PR #193). Choix du héros (solo et coop) : une seule carte a l'air choisie
+  (cyan, halo, barre d'accent, losange) ; survol et focus clavier = liseré ivoire et équerres, sans cyan
+  (`hero_card.gd > visual()`). Texte de prise d'objet : nom en Cinzel puis effet plus petit en Inter, décalé à droite du
+  héros (`item_pickup_fx.gd`, `loot_items.json > pickup_fx`). Tests : `map_vignette_test.gd`, `hero_card_visual_test.gd`,
+  `item_pickup_text_test.gd`. Captures : `production/qa/evidence/menu-illustre-2026-12-03/` (`tools/qa/capture_menu_illustre.gd`).
+  À juger au PC : vignettes en mouvement, taille du texte de prise en combat. Hors champ : HUD (#200), cartes (#201).
 - 2026-12-04 (Claude, même fil et même PR #196) : retours de Juan David sur les boss épiques. 1) **Phrases retirées**
   sous le nom (sous-titres `sub` et `phase_titles` supprimés de `bosses.json`, carte = épithète + NOM ; phase = NOM +
   « PHASE II »). 2) **Arrivée des boss** (`src/vfx/boss_arrival.gd`, posé par `boss_model.gd`, réglages
