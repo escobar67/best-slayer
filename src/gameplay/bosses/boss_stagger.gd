@@ -42,9 +42,9 @@ func _init(cfg: Dictionary = {}, heroes: int = 1, per_extra_hero: float = 0.5) -
 		"normal": float(cfg.get("gain_normal", 1.0)),
 		"finisher": float(cfg.get("gain_finisher", 8.0)),
 		"blade": float(cfg.get("gain_blade", 3.0)),
-		"blade_back": float(cfg.get("gain_blade_back", cfg.get("gain_blade_rear", 6.0))),
+		"blade_back": float(cfg.get("gain_blade_back", 6.0)),
 		"reflect": float(cfg.get("gain_reflect", 25.0)),
-		"reflect_giant": float(cfg.get("gain_reflect_giant", cfg.get("gain_giant_reflect", 35.0))),
+		"reflect_giant": float(cfg.get("gain_reflect_giant", 35.0)),
 	}
 	tag_gains = (cfg.get("tag_gains", {}) as Dictionary).duplicate()
 
