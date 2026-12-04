@@ -56,3 +56,11 @@ static func arena_cfg(waves_cfg: Dictionary, maps: Dictionary, id: String) -> Di
 		out[k] = overrides[k]
 	out["map"] = resolve(maps, id)
 	return out
+
+
+## Réverbération de la carte (`maps.<id>.reverb`, audit point 65, 2026-12-04) : room_size, damping, wet… recopiés sur
+## l'effet du bus Effets par `Audio.set_arena_reverb` au chargement de l'arène. {} si la carte n'en déclare pas (sèche).
+## Exemple : `MapCatalog.reverb(maps, "radome")["room_size"]` → 0.8.
+static func reverb(maps: Dictionary, id: String) -> Dictionary:
+	var r: Variant = entry(maps, id).get("reverb", {})
+	return (r as Dictionary).duplicate() if r is Dictionary else {}

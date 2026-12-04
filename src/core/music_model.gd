@@ -33,6 +33,10 @@ const DEFAULTS := {
 	"boss_layers": {"intro": [1.0, 0.0, 0.0], "first": [1.0, 1.0, 0.0], "last": [1.0, 1.0, 1.0]},
 	"low_health_ratio": 0.2,
 	"low_health_db": -27.0,
+	"bar_sync": true,                # fondus calés sur la prochaine mesure (audit point 66)
+	"bpm": 120.0,                    # tempo par défaut d'un thème absent de `tempo`
+	"beats_per_bar": 4,              # temps par mesure par défaut (4/4)
+	"tempo": {},                     # thème -> {"bpm", "beats_per_bar"} ; bpm 0 = pas de calage
 }
 
 static var _cfg := DEFAULTS.duplicate(true)
@@ -181,3 +185,39 @@ static func boss_phase_of(health_ratio: float, thresholds: Array) -> Vector2i:
 			if health_ratio <= f + 0.0005:
 				passed += 1
 	return Vector2i(passed + 1, count)
+
+
+## Tempo d'un thème (audit point 66, 2026-12-04 ; `audio.json > music > tempo`) : x = BPM, y = temps par mesure.
+## Un thème local (« local_<nom> ») prend le réglage de <nom>. Absent : `bpm` / `beats_per_bar` par défaut.
+##   MusicModel.tempo_of("arena")   # Vector2(96, 4) avec les données publiées
+static func tempo_of(theme: String) -> Vector2:
+	var table: Dictionary = setting("tempo") if setting("tempo") is Dictionary else {}
+	var key := theme
+	if not table.has(key) and key.begins_with("local_"):
+		key = key.substr(6)
+	var t: Dictionary = table.get(key, {}) if table.get(key, {}) is Dictionary else {}
+	return Vector2(float(t.get("bpm", setting("bpm"))), float(t.get("beats_per_bar", setting("beats_per_bar"))))
+
+
+## Temps (s) jusqu'à la prochaine barre de mesure, à partir de la position de lecture `position_s` d'une piste au tempo
+## `bpm` en `beats_per_bar` temps par mesure. 0 si on est sur la barre (à 1 ms près) ou si le tempo est inconnu (≤ 0) :
+## le fondu part tout de suite.
+##   MusicModel.seconds_to_next_bar(2.5, 120.0, 4)   # mesure de 2 s → 1,5 s
+static func seconds_to_next_bar(position_s: float, bpm: float, beats_per_bar: int) -> float:
+	if bpm <= 0.0 or beats_per_bar <= 0 or position_s < 0.0:
+		return 0.0
+	var bar := 60.0 / bpm * float(beats_per_bar)
+	var into := fmod(position_s, bar)
+	if into < 0.001 or bar - into < 0.001:
+		return 0.0
+	return bar - into
+
+
+## Deux jeux de couches égaux (à 0,001 près ; entiers et réels confondus).
+static func layers_equal(a: Array, b: Array) -> bool:
+	if a.size() != b.size():
+		return false
+	for i in a.size():
+		if absf(float(a[i]) - float(b[i])) > 0.001:
+			return false
+	return true

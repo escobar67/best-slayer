@@ -98,7 +98,9 @@ func _attach_model() -> void:
 ## Couleur du liseré de préparation : celle du boss (model.telegraph), sinon celle des ennemis.
 func _telegraph_color() -> Color:
 	var color := str((boss.get("model", {}) as Dictionary).get("telegraph", ""))
-	return Color(color) if color != "" else super._telegraph_color()
+	if color == "":
+		return super._telegraph_color()
+	return preload("res://src/core/danger_palette.gd").adapt(Color(color))   # mode daltonien (audit point 37)
 
 
 func _ready() -> void:

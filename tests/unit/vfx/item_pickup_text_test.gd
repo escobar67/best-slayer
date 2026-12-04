@@ -7,6 +7,26 @@ const ItemPickupFx := preload("res://src/vfx/item_pickup_fx.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 
 
+## Catalogue avec le texte dans le monde : en jeu, il est dans le bandeau du HUD (`text_in_world` false, point 41).
+func _catalog() -> Dictionary:
+	var catalog := ItemDB.data().duplicate(true)
+	(catalog["pickup_fx"] as Dictionary)["text_in_world"] = true
+	return catalog
+
+
+func test_pickup_text_stays_out_of_the_world_with_the_game_data() -> void:
+	# Arrange
+	var world := Node3D.new()
+	add_child(world)
+	auto_free(world)
+	var hero := Node3D.new()
+	world.add_child(hero)
+	# Act
+	ItemPickupFx.play(world, hero, {"name": "Puissance brute", "rarity": "commun"}, ItemDB.data())
+	# Assert
+	assert_int(_texts(world).size()).is_equal(0)
+
+
 ## Textes de prise posés dans le monde (le nom ; sa ligne d'effet est un Label3D enfant du nom).
 func _texts(world: Node) -> Array:
 	return world.find_children("*", "Label3D", false, false)
@@ -19,7 +39,7 @@ func test_pickup_text_keeps_a_constant_screen_size_from_the_data() -> void:
 	auto_free(world)
 	var hero := Node3D.new()
 	world.add_child(hero)
-	var catalog := ItemDB.data()
+	var catalog := _catalog()
 	var cfg: Dictionary = catalog.get("pickup_fx", {})
 	var item := {"name": "Puissance brute", "description": "+10 % de dégâts.", "rarity": "commun"}
 	# Act
@@ -42,7 +62,7 @@ func test_second_pickup_text_stacks_above_the_first() -> void:
 	auto_free(world)
 	var hero := Node3D.new()
 	world.add_child(hero)
-	var catalog := ItemDB.data()
+	var catalog := _catalog()
 	var item := {"name": "Puissance brute", "description": "+10 % de dégâts.", "rarity": "commun"}
 	# Act
 	ItemPickupFx.play(world, hero, item, catalog, 0)
@@ -61,7 +81,7 @@ func test_pickup_text_puts_the_effect_on_a_smaller_line_beside_the_hero() -> voi
 	auto_free(world)
 	var hero := Node3D.new()
 	world.add_child(hero)
-	var catalog := ItemDB.data()
+	var catalog := _catalog()
 	var cfg: Dictionary = catalog["pickup_fx"]
 	var item := {"name": "Puissance brute", "description": "+10 % de dégâts.", "rarity": "commun"}
 	# Act
@@ -90,7 +110,7 @@ func test_pickup_text_without_short_effect_shows_the_name_alone() -> void:
 	var long_desc := "x".repeat(ItemPickupFx.MAX_EFFECT_TEXT_LENGTH + 1)
 	var item := {"name": "Lame du Néant", "description": long_desc, "rarity": "epique"}
 	# Act
-	ItemPickupFx.play(world, hero, item, ItemDB.data())
+	ItemPickupFx.play(world, hero, item, _catalog())
 	# Assert
 	var name_label := _texts(world)[0] as Label3D
 	assert_int(name_label.find_children("*", "Label3D", false, false).size()).is_equal(0)

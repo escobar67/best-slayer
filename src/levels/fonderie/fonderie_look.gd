@@ -69,8 +69,7 @@ static func overcast_environment() -> Environment:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.56, 0.61, 0.7)
 	env.ambient_light_energy = 0.6
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.95
+	preload("res://src/levels/arena/arena_grade.gd").apply_tonemap(env)   # audit du 2026-12-04, point 46
 	env.ssao_enabled = true
 	env.glow_enabled = true
 	env.glow_intensity = 0.6

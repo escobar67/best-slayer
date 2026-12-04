@@ -19,6 +19,14 @@ const UI_STYLE_LABELS := ["options.ui_style.celeste", "options.ui_style.classic"
 const CINEMATIC := ["full", "reduced", "off"]
 const CINEMATIC_LABELS := ["options.cinematic_camera.full", "options.cinematic_camera.reduced", "options.cinematic_camera.off"]
 const FPS_CAPS := [0, 30, 60, 120, 144, 240]
+## Mode daltonien des codes danger (audit point 37) : valeurs de `Settings.gameplay["colorblind_mode"]` (ordre de
+## `DangerPalette.MODES`) et leurs libellés
+const DangerPalette := preload("res://src/core/danger_palette.gd")
+const COLORBLIND_LABELS := ["options.colorblind.none", "options.colorblind.protanopia",
+	"options.colorblind.deuteranopia", "options.colorblind.tritanopia"]
+## Format de la valeur affichée à côté d'un curseur (audit point 37) : pourcentage d'une base, ou degrés
+const VALUE_PERCENT := "percent"
+const VALUE_DEGREES := "degrees"
 
 var _tabs: TabContainer
 var _binding_buttons: Dictionary = {}   # "action:slot" -> Button
@@ -222,7 +230,8 @@ func _build_video() -> void:
 	_option(page, tr("options.anticrenelage_msaa"), MSAA.map(func(k: String) -> String: return tr(k)), int(Settings.video["msaa_3d"]), func(i: int) -> void: Settings.set_video("msaa_3d", i))
 	_check(page, tr("options.taa"), bool(Settings.video["taa"]), func(on: bool) -> void: Settings.set_video("taa", on))
 	_slider(page, tr("options.echelle_de_rendu_d"), 0.5, 1.0, 0.05, float(Settings.video["scale_3d"]), func(v: float) -> void: Settings.set_video("scale_3d", v))
-	_slider(page, tr("options.champ_de_vision"), 60.0, 110.0, 1.0, float(Settings.video["fov"]), func(v: float) -> void: Settings.set_video("fov", v))
+	_slider(page, tr("options.champ_de_vision"), 60.0, 110.0, 1.0, float(Settings.video["fov"]), func(v: float) -> void: Settings.set_video("fov", v),
+			VALUE_DEGREES)
 	_option(page, tr("options.ombres"), SHADOWS.map(func(k: String) -> String: return tr(k)), int(Settings.video["shadows"]), func(i: int) -> void: Settings.set_video("shadows", i))
 	_check(page, tr("options.occlusion_ambiante_ssao"), bool(Settings.video["ssao"]), func(on: bool) -> void: Settings.set_video("ssao", on))
 	_check(page, tr("options.halo_lumineux_glow"), bool(Settings.video["glow"]), func(on: bool) -> void: Settings.set_video("glow", on))
@@ -241,8 +250,11 @@ func _build_audio() -> void:
 
 func _build_gameplay() -> void:
 	var page := _page(tr("options.jeu"))
-	_slider(page, tr("options.sensibilite_souris"), 0.0005, 0.008, 0.0001, float(Settings.gameplay["mouse_sensitivity"]), func(v: float) -> void: Settings.set_gameplay("mouse_sensitivity", v))
-	_slider(page, tr("options.sensibilite_manette"), 0.5, 6.0, 0.1, float(Settings.gameplay["gamepad_sensitivity"]), func(v: float) -> void: Settings.set_gameplay("gamepad_sensitivity", v))
+	# Sensibilités affichées en % de la valeur par défaut (100 % = réglage d'origine)
+	_slider(page, tr("options.sensibilite_souris"), 0.0005, 0.008, 0.0001, float(Settings.gameplay["mouse_sensitivity"]), func(v: float) -> void: Settings.set_gameplay("mouse_sensitivity", v),
+			VALUE_PERCENT, float(Model.GAMEPLAY_DEFAULTS["mouse_sensitivity"]))
+	_slider(page, tr("options.sensibilite_manette"), 0.5, 6.0, 0.1, float(Settings.gameplay["gamepad_sensitivity"]), func(v: float) -> void: Settings.set_gameplay("gamepad_sensitivity", v),
+			VALUE_PERCENT, float(Model.GAMEPLAY_DEFAULTS["gamepad_sensitivity"]))
 	_check(page, tr("options.inverser_l_axe_vertical"), bool(Settings.gameplay["invert_y"]), func(on: bool) -> void: Settings.set_gameplay("invert_y", on))
 	_slider(page, tr("options.secousse_de_l_ecran"), 0.0, 1.0, 0.05, float(Settings.gameplay["screen_shake"]), func(v: float) -> void: Settings.set_gameplay("screen_shake", v))
 	_option(page, tr("options.cinematic_camera"), CINEMATIC_LABELS.map(func(k: String) -> String: return tr(k)),
@@ -252,6 +264,9 @@ func _build_gameplay() -> void:
 	_check(page, tr("options.aim_assist"), bool(Settings.gameplay.get("aim_assist", true)), func(on: bool) -> void: Settings.set_gameplay("aim_assist", on))
 	_check(page, tr("options.arret_sur_image_a"), bool(Settings.gameplay["hitstop"]), func(on: bool) -> void: Settings.set_gameplay("hitstop", on))
 	_check(page, tr("options.attenuer_les_flashs"), bool(Settings.gameplay["photosensitive"]), func(on: bool) -> void: Settings.set_gameplay("photosensitive", on))
+	_option(page, tr("options.colorblind_mode"), COLORBLIND_LABELS.map(func(k: String) -> String: return tr(k)),
+		maxi(0, DangerPalette.MODES.find(str(Settings.gameplay.get("colorblind_mode", DangerPalette.MODE_NONE)))),
+		func(i: int) -> void: Settings.set_gameplay("colorblind_mode", DangerPalette.MODES[i]))
 	_slider(page, tr("options.taille_des_chiffres_de"), 0.5, 2.0, 0.1, float(Settings.gameplay["number_size"]), func(v: float) -> void: Settings.set_gameplay("number_size", v))
 	var hud_cfg: Dictionary = GameData.get_domain("hud")
 	_option(page, tr("options.ui_style"), UI_STYLE_LABELS.map(func(k: String) -> String: return tr(k)),
@@ -277,7 +292,18 @@ func _row(parent: Control, text: String) -> HBoxContainer:
 	return row
 
 
-func _slider(parent: Control, text: String, lo: float, hi: float, step: float, value: float, on_change: Callable) -> void:
+## Texte de la valeur d'un curseur (audit point 37) : `VALUE_PERCENT` = valeur / base en % arrondi (« 75 % »),
+## `VALUE_DEGREES` = degrés entiers (« 80° »). Formats dans fr.po. Exemple : `slider_text(0.75)` → « 75 % ».
+static func slider_text(value: float, kind: String = VALUE_PERCENT, base: float = 1.0) -> String:
+	if kind == VALUE_DEGREES:
+		return TranslationServer.translate("options.value_degrees") % roundi(value)
+	return TranslationServer.translate("options.value_percent") % roundi(value / maxf(base, 0.000001) * 100.0)
+
+
+## Curseur + valeur affichée à sa droite, mise à jour en direct. La valeur est le nœud « Value » de la ligne
+## (méta `value_label` du curseur).
+func _slider(parent: Control, text: String, lo: float, hi: float, step: float, value: float, on_change: Callable,
+		kind: String = VALUE_PERCENT, base: float = 1.0) -> HSlider:
 	var row := _row(parent, text)
 	var s := HSlider.new()
 	s.min_value = lo
@@ -285,8 +311,18 @@ func _slider(parent: Control, text: String, lo: float, hi: float, step: float, v
 	s.step = step
 	s.value = value
 	s.custom_minimum_size = Vector2(300, 32)
-	s.value_changed.connect(on_change)
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(s)
+	var shown := Label.new()
+	shown.name = "Value"
+	shown.custom_minimum_size = Vector2(90, 0)
+	shown.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	shown.text = slider_text(s.value, kind, base)
+	row.add_child(shown)
+	s.set_meta(&"value_label", shown)
+	s.value_changed.connect(func(v: float) -> void: shown.text = slider_text(v, kind, base))
+	s.value_changed.connect(on_change)
+	return s
 
 
 func _check(parent: Control, text: String, on: bool, on_change: Callable) -> void:

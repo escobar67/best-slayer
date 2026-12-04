@@ -1,13 +1,26 @@
 [gd_resource type="AudioBusLayout" format=3 uid="uid://1cjw0pckchmg"]
 
+[sub_resource type="AudioEffectCompressor" id="AudioEffectCompressor_m4st3"]
+threshold = -12.0
+ratio = 3.0
+
 [sub_resource type="AudioEffectHardLimiter" id="AudioEffectHardLimiter_j3pel"]
 
 [sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_g28q7"]
 cutoff_hz = 900.0
 
+[sub_resource type="AudioEffectReverb" id="AudioEffectReverb_ar3na"]
+room_size = 0.45
+damping = 0.6
+spread = 0.8
+hipass = 0.1
+wet = 0.08
+
 [resource]
-bus/0/effect/0/effect = SubResource("AudioEffectHardLimiter_j3pel")
+bus/0/effect/0/effect = SubResource("AudioEffectCompressor_m4st3")
 bus/0/effect/0/enabled = true
+bus/0/effect/1/effect = SubResource("AudioEffectHardLimiter_j3pel")
+bus/0/effect/1/enabled = true
 bus/1/name = &"Musique"
 bus/1/solo = false
 bus/1/mute = false
@@ -22,6 +35,8 @@ bus/2/mute = false
 bus/2/bypass_fx = false
 bus/2/volume_db = 0.0
 bus/2/send = &"Master"
+bus/2/effect/0/effect = SubResource("AudioEffectReverb_ar3na")
+bus/2/effect/0/enabled = false
 bus/3/name = &"Voix"
 bus/3/solo = false
 bus/3/mute = false

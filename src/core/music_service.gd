@@ -30,6 +30,12 @@ var _low_health_checked := false
 ## Boss épiques : boss entendu en dernier et heure locale de son arrivée (couches de l'entrée).
 var _boss_seen_id := 0
 var _boss_seen_at := 0.0
+## Calage sur la mesure (audit point 66, 2026-12-04) : `_current_theme` / `_target_layers` sont la cible demandée ;
+## `_applied_theme` / `_applied_layers` celle qu'on entend. Un changement attend la prochaine barre de mesure du thème
+## entendu (`audio.json > music > tempo`) avant que ses fondus ne commencent. `_bar_wait` < 0 : rien en attente.
+var _applied_theme := ""
+var _applied_layers: Array = [0.0, 0.0, 0.0]
+var _bar_wait := -1.0
 
 
 func _ready() -> void:
@@ -110,19 +116,73 @@ func _process(delta: float) -> void:
 			if player.playing:
 				player.stop()
 	_apply_pause_filter(get_tree().paused)
+	_update_bar_sync(delta)
 	var fade_theme := float(Model.setting("theme_fade_s"))
 	for theme: String in _themes.keys():
 		var t: Dictionary = _themes[theme]
 		var vols: Array = t["vol"]
 		var any_audible := false
 		for i in Model.LAYER_COUNT:
-			var target := float(_target_layers[i]) if theme == _current_theme else 0.0
-			vols[i] = Model.step_volume(float(vols[i]), target, delta, -1.0 if theme == _current_theme else fade_theme)
+			var target := float(_applied_layers[i]) if theme == _applied_theme else 0.0
+			vols[i] = Model.step_volume(float(vols[i]), target, delta, -1.0 if theme == _applied_theme else fade_theme)
 			any_audible = any_audible or vols[i] > 0.001
 		_apply_volumes(t)
-		if not any_audible and theme != _current_theme:
+		if not any_audible and theme != _applied_theme and theme != _current_theme:
 			for p: AudioStreamPlayer in t["players"]:
 				p.stop()
+
+
+## Calage des fondus sur la mesure (audit point 66) : un changement de thème ou de couches demandé attend la prochaine
+## barre de mesure du thème entendu, puis devient la cible des fondus. Sans piste qui joue (sans écran, silence), sans
+## tempo (`bpm` 0), avec `bar_sync` faux ou vers l'écran de chargement : tout de suite.
+func _update_bar_sync(delta: float) -> void:
+	if _current_theme == _applied_theme and Model.layers_equal(_target_layers, _applied_layers):
+		_bar_wait = -1.0
+		return
+	if _bar_wait < 0.0:
+		_bar_wait = wait_for_bar()
+	_bar_wait -= delta
+	if _bar_wait > 0.0:
+		return
+	var theme_changed := _current_theme != _applied_theme
+	_applied_theme = _current_theme
+	_applied_layers = _target_layers.duplicate()
+	_bar_wait = -1.0
+	if theme_changed:
+		_restart_if_silent(_applied_theme)
+
+
+## Secondes avant que la cible demandée ne s'applique (0 = tout de suite) : prochaine mesure du thème entendu.
+func wait_for_bar() -> float:
+	if not bool(Model.setting("bar_sync")) or _current_theme == "local_loading":
+		return 0.0
+	var pos := _clock_position(_applied_theme)
+	if pos < 0.0:
+		return 0.0
+	var tempo := Model.tempo_of(_applied_theme)
+	return Model.seconds_to_next_bar(pos, tempo.x, int(tempo.y))
+
+
+## Position de lecture (s) du thème : sa première couche qui joue ; −1 si rien ne joue.
+func _clock_position(theme: String) -> float:
+	if not _themes.has(theme):
+		return -1.0
+	for p: AudioStreamPlayer in _themes[theme]["players"]:
+		if p.playing:
+			return p.get_playback_position()
+	return -1.0
+
+
+## Un thème qui entre alors qu'il est muet repart du début : son premier temps tombe sur la barre du thème sortant.
+func _restart_if_silent(theme: String) -> void:
+	if DisplayServer.get_name() == "headless" or not _themes.has(theme):
+		return
+	for v: Variant in _themes[theme]["vol"]:
+		if float(v) > 0.001:
+			return
+	for p: AudioStreamPlayer in _themes[theme]["players"]:
+		if p.stream != null:
+			p.play(0.0)
 
 
 ## Pause solo (Edge Cases) : la musique continue, étouffée par le passe-bas du bus Musique (default_bus_layout.tres)

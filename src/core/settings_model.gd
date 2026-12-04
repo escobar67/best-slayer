@@ -86,7 +86,10 @@ const GAMEPLAY_DEFAULTS := {"mouse_sensitivity": 0.0025, "gamepad_sensitivity": 
 	# Échelle de toute l'interface (ADR-0014) sur la base 1920×1080 : bornes ui_scale_min / ui_scale_max de hud.json
 	"ui_scale": 1.25,
 	# Style d'interface (2026-11-23) : "celeste" (nouveau, défaut) ou "classique" (ancien, pour comparer)
-	"ui_style": "celeste"}
+	"ui_style": "celeste",
+	# Mode daltonien des codes danger (audit point 37) : "none", "protanopia", "deuteranopia" ou "tritanopia"
+	# (palettes dans feedback.json > colorblind, src/core/danger_palette.gd)
+	"colorblind_mode": "none"}
 ## Version du fichier de réglages. 2 (2026-11-12) : le champ de vision par défaut passe de 75 à 80 ; un ancien
 ## fichier qui garde l'ancien défaut prend le nouveau (un choix différent du joueur est conservé).
 const SETTINGS_VERSION := 3

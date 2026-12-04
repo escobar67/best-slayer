@@ -159,8 +159,9 @@ l'ennemi n'est pas Élite. Le finisher interrompt donc les ennemis de `kr ≤ 0,
 **F8 — Projectile renvoyé** : vitesse ×1,8 (11 → 19,8 m/s), dégâts `base × 2 × damage` du héros qui renvoie,
 pas de critique, type conservé, recul 6 ; le héros devient la source ; un projectile n'est renvoyé qu'une fois.
 
-**F9 — Micro-pause d'impact (hit-stop)** : coup donné 3 ticks ; critique ou finisher 5 ticks ; coup reçu 5 ticks.
-Chevauchement : `fin = max(fin_actuelle, maintenant + d)` (jamais de remise à zéro anticipée) ; plafond glissant défini par Feedback & juice (`feedback.json`, 120 ms par seconde ; ADR-0005). **En multijoueur, la micro-pause est visuelle et locale** (animation et effets
+**F9 — Micro-pause d'impact (hit-stop)** : durées en ms lues dans `feedback.json > hitstop_ms` : coup donné 50 ms
+(≈ 3 ticks), coup lourd 80, critique 90, finisher 100, ultime 110, projectile 30 ; coup reçu 80 ms (≈ 5 ticks). *(2026-12-04 : aligné sur feedback.json, audit point 74.)*
+Chevauchement : `fin = max(fin_actuelle, maintenant + d)` (jamais de remise à zéro anticipée) ; plafond glissant défini par Feedback & juice (`feedback.json > hitstop_budget_ms_per_s`, 160 ms par seconde ; ADR-0005). **En multijoueur, la micro-pause est visuelle et locale** (animation et effets
 figés côté client, rattrapés par interpolation) ; le temps du serveur ne s'arrête jamais. `Engine.time_scale`
 n'est utilisé qu'en solo hors ligne.
 
@@ -228,7 +229,7 @@ Dans `assets/data/` (`combat_attacks.json` pour les attaques, `combat_rules.json
 | Étourdissement / invulnérabilité | 15 / 36 ticks | 6 – 30 / 24 – 60 | Punition d'un coup reçu / anti-enchaînement |
 | Seuil d'interruption | 10 | 6 – 14 | Fréquence des interruptions |
 | Renvoi : vitesse / dégâts | ×1,8 / ×2 | ×1,2 – 2,5 | Valeur du renvoi |
-| Micro-pause | 3 / 5 / 5 ticks, plafond 8 / 30 | 0 – 8 | Lourdeur des coups |
+| Micro-pause (`feedback.json > hitstop_ms`, aligné le 2026-12-04, audit point 74) | coup 50, lourd 80, critique 90, finisher 100, ultime 110, projectile 30, reçu 80 ms ; plafond 160 ms/s | 0 – 8 ticks (≈ 0 – 133 ms) | Lourdeur des coups |
 | Rembobinage max (PVP) | 150 ms | 100 – 200 ms | Équité attaquant / défenseur |
 
 ## Visual/Audio Requirements

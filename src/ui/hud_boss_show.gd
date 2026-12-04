@@ -47,13 +47,15 @@ func _ready() -> void:
 	_card.add_theme_constant_override("separation", 4)
 	_card.anchor_left = 0.05
 	_card.anchor_right = 0.95
-	# Au-dessus du boss, sous sa barre de vie : la carte ne cache ni le boss ni le héros
-	_card.anchor_top = 0.25
-	_card.anchor_bottom = 0.25
+	# Bande haute, sous la barre de vie du boss (audit du 2026-12-04, point 41 : au quart de l'écran, la carte couvrait
+	# le boss) : `hud.json > announce > boss_top_px` / `boss_card_px`, place réservée dans la file des annonces
+	var announce: Dictionary = GameData.get_domain("hud").get("announce", {})
+	_card.anchor_top = 0.0
+	_card.anchor_bottom = 0.0
 	_card.offset_left = 0.0
 	_card.offset_right = 0.0
-	_card.offset_top = -60.0
-	_card.offset_bottom = 100.0
+	_card.offset_top = float(announce.get("boss_top_px", 150.0))
+	_card.offset_bottom = _card.offset_top + float(announce.get("boss_card_px", 140.0))
 	_card.modulate.a = 0.0
 	add_child(_card)
 	_epithet = _label(int(cfg.get("epithet_font_px", 20)), UiTheme.tech_font())

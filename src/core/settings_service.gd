@@ -4,6 +4,7 @@ extends Node
 
 const Model := preload("res://src/core/settings_model.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const DangerPalette := preload("res://src/core/danger_palette.gd")
 const PATH := "user://settings.cfg"
 const DEADZONE := 0.25
 
@@ -82,6 +83,9 @@ func load_settings(path: String = "") -> void:
 				gameplay[k] = v
 			elif typeof(gameplay[k]) == TYPE_FLOAT and typeof(v) == TYPE_INT:
 				gameplay[k] = float(v)
+	# Mode daltonien inconnu (fichier édité à la main, version future) : couleurs de l'art bible (audit point 37)
+	if not DangerPalette.MODES.has(str(gameplay["colorblind_mode"])):
+		gameplay["colorblind_mode"] = DangerPalette.MODE_NONE
 	# Ancien format du menu pause : section « feedback »
 	if ok and cfg.has_section_key("feedback", "shake") and not cfg.has_section_key("gameplay", "screen_shake"):
 		var shake: Variant = cfg.get_value("feedback", "shake")

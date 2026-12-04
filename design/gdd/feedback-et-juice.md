@@ -48,7 +48,8 @@ rougir avant de bondir.
    cible pendant sa durée, la simulation continue. La **caméra n'est jamais figée** (elle suit la visée) et le corps
    rejoint sa place en 0,08 s au lieu de sauter (`feedback.json > hitstop_return`, audit 2026-12-04 point 33). En multijoueur, chaque client joue ses propres effets.
 2. **Bibliothèque d'effets** (existants sauf mention) :
-   - *Arrêt sur image* : 45 ms (coup normal), 90 ms (finisher ou critique), 80 ms (coup reçu).
+   - *Arrêt sur image* (`feedback.json > hitstop_ms`) : 30 ms (projectile), 50 ms (coup normal), 80 ms (coup lourd),
+     90 ms (critique), 100 ms (finisher), 110 ms (ultime), 80 ms (coup reçu). *(2026-12-04 : aligné sur feedback.json, audit point 74.)*
    - *Secousse d'écran* (trauma, s'atténue au carré) : 0,25 coup, 0,5 finisher, 0,4 explosion, 0,7 coup reçu, 0,8 sauvetage ;
      décroissance 2,5 par seconde.
    - *Écrasement / étirement* du héros : saut, atterrissage, dash, lancer.
@@ -65,7 +66,7 @@ rougir avant de bondir.
 5. **Regroupement des chiffres** : plusieurs coups sur la même cible en moins de 0,25 s s'additionnent dans un seul chiffre
    qui grossit, au lieu d'empiler 10 chiffres.
 6. **Cumul des arrêts sur image** : un nouvel arrêt pendant un autre **prolonge** jusqu'au plus long, sans s'additionner
-   (corrige le chevauchement du code actuel) ; plafond 120 ms par seconde.
+   (corrige le chevauchement du code actuel) ; plafond 160 ms par seconde (`hitstop_budget_ms_per_s`). *(2026-12-04 : aligné sur feedback.json, audit point 74.)*
 7. **Cumul des secousses** : le trauma s'additionne et plafonne à 1,0.
 8. **Accessibilité** (options, enregistrées dans `settings.cfg`) : secousse 0 – 100 %, arrêt sur image on/off, flashs
    atténués (mode photosensibilité : pas de flash plein écran, flashs limités à 3 par seconde), taille des chiffres.
@@ -95,8 +96,8 @@ Si `charge > 60` : P4 à 50 % (particules, durée) ; si `charge > 90` : P4 coup�
 **F2 — Secousse** : `décalage = trauma² × force_max × réglage_joueur`, `force_max` = 0,35 m ; bruit lisse sur 2 axes + petite
 rotation (≤ 2°) ; `trauma -= 2,5 × dt`.
 
-**F3 — Arrêt sur image** : `fin = max(fin_actuelle, maintenant + durée)` ; budget glissant : au plus 120 ms gelés par
-fenêtre de 1 s, au-delà les nouveaux arrêts sont ignorés.
+**F3 — Arrêt sur image** : `fin = max(fin_actuelle, maintenant + durée)` ; budget glissant : au plus 160 ms gelés par
+fenêtre de 1 s (`feedback.json > hitstop_budget_ms_per_s`), au-delà les nouveaux arrêts sont ignorés. *(2026-12-04 : aligné sur feedback.json, audit point 74.)*
 
 ## Edge Cases
 
@@ -123,14 +124,14 @@ XP (7), Profil (21).
 
 | Réglage | Valeur | Plage sûre | Effet |
 |---|---|---|---|
-| Arrêts sur image | 45 / 90 / 80 ms | 30 – 120 | Poids des coups |
+| Arrêts sur image (`hitstop_ms`, aligné sur feedback.json le 2026-12-04, audit point 74) | projectile 30, coup 50, lourd 80, critique 90, finisher 100, ultime 110, reçu 80 ms | 30 – 120 | Poids des coups |
 | Secousses | 0,25 / 0,5 / 0,7 | 0 – 1 | Intensité |
 | `force_max` secousse, décroissance | 0,35 m, 2,5/s | — | Confort |
 | Flash ennemi | 0,15 s | 0,08 – 0,25 | Confirmation du coup |
 | FOV du dash | +12° | 6 – 18 | Vitesse ressentie |
 | Seuils du budget | 60 / 90 / 50 | — | Lisibilité |
 | Fenêtre de regroupement des chiffres | 0,25 s | 0,1 – 0,5 | Clarté |
-| Plafond d'arrêt sur image | 120 ms/s | 60 – 200 | Fluidité |
+| Plafond d'arrêt sur image (`hitstop_budget_ms_per_s`, aligné sur feedback.json le 2026-12-04, audit point 74) | 160 ms/s | 60 – 200 | Fluidité |
 
 ## Visual/Audio Requirements
 
@@ -157,7 +158,7 @@ C'est le cœur du « juicy ». Référence : impacts de *Super Smash Bros. Ultim
 | # | Couvre | Critère (**Étant donné** / **Quand** / **Alors**) | Type de test |
 |---|---|---|---|
 | CA-01 | R1 | **Étant donné** deux simulations identiques, l'une avec effets et l'autre sans, **quand** on joue 3 vagues, **alors** l'état de la simulation est identique tick par tick ; `Engine.time_scale` reste à 1. | Intégration — `test_feedback_pure.gd` |
-| CA-02 | R6, F3 | **Étant donné** un arrêt de 90 ms puis un de 45 ms 20 ms plus tard, **quand** on mesure, **alors** le gel dure 90 ms au total ; 10 finishers en 1 s ne gèlent pas plus de 120 ms. | Logique — `test_hitstop_stack.gd` |
+| CA-02 | R6, F3 | **Étant donné** un arrêt de 90 ms (critique) puis un de 50 ms (coup) 20 ms plus tard, **quand** on mesure, **alors** le gel dure 90 ms au total ; 10 finishers en 1 s ne gèlent pas plus de 160 ms (valeurs de `feedback.json`, alignées le 2026-12-04, audit point 74). | Logique — `test_hitstop_stack.gd` |
 | CA-03 | R7, F2 | **Étant donné** 5 coups reçus d'affilée, **quand** on lit le trauma, **alors** il ne dépasse pas 1,0 et revient à 0 en ≤ 0,4 s sans nouveau coup ; avec le réglage à 0 %, le décalage de caméra est nul. | Logique — `test_shake.gd` |
 | CA-04 | R2 | **Étant donné** un coup de feu, de foudre, de faille et un critique physique, **quand** les chiffres apparaissent, **alors** ils sont orange, bleu, violet, et jaune avec « ! ». | Visuel — capture d'écran |
 | CA-05 | R5 | **Étant donné** 8 coups sur la même cible en 0,2 s, **quand** on compte les chiffres, **alors** un seul chiffre affiche la somme. | Logique — `test_number_merge.gd` |
@@ -377,6 +378,8 @@ la sensation de force de frappe, les bruits ». Audits indépendants (game feel,
 - **R-F1. Hiérarchie d'arrêt sur image** (`feedback.json > hitstop_ms`) : projectile 30 ms < coup léger 45 < coup
   lourd 90 < ultime 110 (l'ultime valait 60, moins qu'un coup lourd). Toujours local (corps, caméra, cible), dans le
   budget de 120 ms par seconde ; aucun ralenti.
+  *(2026-12-04, audit point 74 : valeurs historiques de cette revue ; `feedback.json` fait foi aujourd'hui : coup
+  léger 50, lourd 80, critique 90, finisher 100, ultime 110, projectile 30 ms, budget 160 ms par seconde.)*
 - **R-F2. Sévère et Brèche frappent aussi** : leurs coups passaient par le kit sans aucun arrêt sur image ni secousse.
   `roster_kit.gd > impact_feel` : croissant qui touche = projectile, finisher = lourd, Couronne = ultime ; rempart qui
   percute = léger, convergence / compétence / attaque en dash / chute = lourd, Citadelle = ultime (une fois par onde).
