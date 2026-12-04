@@ -6,6 +6,8 @@ extends "res://src/levels/arena/arena_look.gd"
 ## effets des options vidéo (SSR, SSIL, brouillard volumétrique, contre-jour, lumière du héros, vignette), étalonnage
 ## `ArenaGrade`, désaturation progressive du décor et mutateur « Nuit Néon ». Tout cela vient de `arena_look.gd` ;
 ## seuls l'environnement, le soleil et les réglages du rendu peint (`arena_fonderie.json > lighting_peint`) changent.
+## Sonde de reflets de la carte (`arena_maps.json > fonderie > reflection_probe`, audit du 2026-12-04 point 45),
+## posée par `arena_look.gd > apply_look` selon la qualité des effets.
 
 
 func _ready() -> void:
@@ -51,6 +53,11 @@ func _painted_cfg() -> Dictionary:
 	if GameData.get_state() == GameData.State.NOT_LOADED:
 		return {}
 	return GameData.get_domain("arena_fonderie").get("lighting_peint", {})
+
+
+## Carte de repli de la sonde de reflets (point 45) quand l'arène ne porte pas `map_id`.
+func _probe_map_id() -> String:
+	return "fonderie"
 
 
 ## Environnement couvert de la Fonderie (centre sombre et mat, bible d'art § 6 ; les télégraphes ressortent).

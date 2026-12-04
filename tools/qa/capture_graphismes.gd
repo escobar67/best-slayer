@@ -7,6 +7,8 @@ extends SceneTree
 ##   xvfb-run -a -s "-screen 0 1600x900x24" <godot> --path . --rendering-driver vulkan --resolution 1600x900 --fixed-fps 30 \
 ##     -s res://tools/qa/capture_graphismes.gd -- <suffixe> <héros> <rendu> <qualité> [carte] [date]
 ## carte : identifiant de arena_maps.json (« cour » par défaut, « cour_jour » = la Cour en plein jour, 2026-12-02).
+## dossier (facultatif, 2026-12-04) : sous-dossier de production/qa/evidence/ ; s'il est donné, une seule vue (« 1-ambiance »)
+## est prise puis l'outil s'arrête (rendu logiciel lent : une vue par arène pour les avant / après d'éclairage).
 ## Écrit aussi une ligne « PERF » par capture : appels de dessin, objets, primitives, temps CPU de l'image.
 
 const OUT := "res://production/qa/evidence/"
@@ -29,6 +31,7 @@ var _look := 1
 var _quality := 2
 var _map := "cour"
 var _date := "2026-11-22"
+var _dir := ""
 var _player: Node3D
 
 
@@ -46,6 +49,8 @@ func _initialize() -> void:
 		_map = args[4]
 	if args.size() > 5:
 		_date = args[5]
+	if args.size() > 6:
+		_dir = args[6].trim_suffix("/") + "/"
 	_run.call_deferred()
 
 
@@ -57,9 +62,11 @@ func _frames(n: int) -> void:
 func _shot(name: String) -> void:
 	await process_frame
 	var img := root.get_viewport().get_texture().get_image()
-	var file := "gfx-%s-%s-%s-%s.jpg" % [_hero, name, _suffix, _date]
+	var file := "gfx-%s-%s-%s-%s.jpg" % [_hero, name, _suffix, _date] if _dir.is_empty() else \
+		"%s-%s-%s.jpg" % [_map, name, _suffix]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT + _dir))
 	# JPEG : une série PNG pèse plus de 10 Mo (leçon du 2026-11-21)
-	print("SHOT ", file, " ", img.save_jpg(ProjectSettings.globalize_path(OUT + file), 0.85))
+	print("SHOT ", file, " ", img.save_jpg(ProjectSettings.globalize_path(OUT + _dir + file), 0.85))
 	print("PERF %s draw=%d objets=%d prims=%d cpu_ms=%.2f" % [name,
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
@@ -109,6 +116,9 @@ func _run() -> void:
 		_spawn(arena, str(entry[0]), _player.global_position + fwd * float(entry[1]) + right * float(entry[2]))
 	await _frames(20)
 	await _shot("1-ambiance")
+	if not _dir.is_empty():
+		quit()
+		return
 	# Combo : premier coup, impact pris 3 images (0,1 s) après l'appui
 	_press(InputFrame.ATTACK)
 	await _frames(3)

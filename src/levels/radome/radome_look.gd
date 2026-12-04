@@ -6,11 +6,15 @@ extends Node
 const SKY_SHADER := preload("res://assets/shaders/radome/radome_sky.gdshader")
 const GameData := preload("res://src/core/game_data.gd")
 const ArenaGrade := preload("res://src/levels/arena/arena_grade.gd")
+const ArenaProbe := preload("res://src/levels/arena/arena_probe.gd")
 
 ## Profil « AAA » lu au démarrage (vide sans le décor détaillé), environnement et soleil qu'il règle.
 var _look: Dictionary = {}
 var _we: WorldEnvironment
 var _sun: DirectionalLight3D
+## Sonde de reflets posée (`arena_maps.json > radome > reflection_probe`, audit du 2026-12-04 point 45 ; null en
+## qualité basse ou sans données)
+var probe: ReflectionProbe
 
 
 func _ready() -> void:
@@ -69,6 +73,7 @@ func _on_video_changed() -> void:
 ## Exemple : `look.apply_quality({"fx_quality": 0})` coupe SSR, SSIL, brouillard et SSAO.
 func apply_quality(video: Dictionary) -> void:
 	var quality := clampi(int(video.get("fx_quality", 2)), 0, 2)
+	probe = ArenaProbe.sync(self, probe, ArenaProbe.config_for(get_parent(), "radome"), quality)
 	if _look.is_empty():
 		if _we != null and _we.environment != null:
 			apply_toggles(_we.environment, video, quality)

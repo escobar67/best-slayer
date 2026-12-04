@@ -17,6 +17,7 @@ const GameData := preload("res://src/core/game_data.gd")
 const VIGNETTE_SHADER := preload("res://assets/shaders/post_vignette.gdshader")
 const ArenaGrade := preload("res://src/levels/arena/arena_grade.gd")
 const FloorWetMask := preload("res://src/levels/arena/floor_wet_mask.gd")
+const ArenaProbe := preload("res://src/levels/arena/arena_probe.gd")
 
 ## Énergie de la lumière ambiante de nuit (sans mutateur) : les zones à l'ombre de la lune restent lisibles
 const AMBIENT_ENERGY := 0.55
@@ -56,6 +57,9 @@ var look := 0
 var quality := 2
 ## Cour en plein jour (carte dont `time` vaut « day ») : éclairage `lighting_jour` / `lighting_peint_jour`
 var day := false
+## Sonde de reflets de la carte (`arena_maps.json > maps.<carte>.reflection_probe`, audit du 2026-12-04 point 45) ;
+## null en qualité basse ou sans données. Sa capture unique se fait au premier rendu, Cour déjà posée (ajout différé).
+var probe: ReflectionProbe
 
 
 func _ready() -> void:
@@ -151,6 +155,11 @@ static func is_day_map(arena: Node) -> bool:
 
 ## Profil d'étalonnage commun (`arena_grade.json > profiles`) : celui du moment de la journée de la carte. Les arènes
 ## qui héritent de cet habillage (la Fonderie) peuvent nommer le leur.
+## Carte de repli de la sonde de reflets quand l'arène ne porte pas `map_id` (point 45). Les sous-classes la changent.
+func _probe_map_id() -> String:
+	return "cour_jour" if day else "cour"
+
+
 func _grade_id() -> String:
 	return "day" if day else "night"
 
@@ -284,6 +293,7 @@ func apply_look() -> void:
 	_applied_key = key
 	look = clampi(int(video.get("render_look", 1)), 0, 1)
 	quality = clampi(int(video.get("fx_quality", 2)), 0, 2)
+	probe = ArenaProbe.sync(self, probe, ArenaProbe.config_for(get_parent(), _probe_map_id()), quality)
 	if _env == null:
 		return
 	var night := get_node_or_null("NeonNight")
