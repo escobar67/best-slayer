@@ -171,6 +171,11 @@ var _air_cast_used := false
 ## flottants). Recharge du dash restante ; `_dash_cooldown_left` la lit et l'écrit en secondes (objets, augments, tests),
 ## arrondie au tick supérieur : une recharge de 0,7 s dure 42 ticks.
 var _dash_cd_ticks := 0
+## Mémoire d'entrée (GDD Contrôleur F7, `hero_controller.json > input > buffer_seconds`) : ticks pendant lesquels un
+## appui sur dash ou saut reste valable s'il ne pouvait pas partir tout de suite (recharge, étourdissement, coup).
+## Audit du 2026-12-04, point 5.
+var _dash_buffer := 0
+var _jump_buffer := 0
 var _dash_cooldown_left: float:
 	get:
 		return float(_dash_cd_ticks) / TICKS_PER_SECOND
@@ -838,6 +843,9 @@ func _step(delta: float) -> void:
 	if not _demain_casting():
 		_moves.tick_input(frame)
 	_moves.tick_echoes()
+	_tick_input_buffers(frame)
+	var dash_pressed := _dash_buffer > 0
+	var jump_pressed := _jump_buffer > 0
 	var ram_input: bool = (hero_id == "breche" and not is_dashing and frame.has(InputFrame.DASH)
 		and _dash_cd_ticks <= 0 and _stagger_ticks <= 0 and not _breche_locked()
 		and (is_on_floor() or not _air_dash_used))
@@ -853,15 +861,16 @@ func _step(delta: float) -> void:
 	if _strike_ticks_left > 0:
 		_process_dash_strike()
 	elif is_dashing:
-		if frame.has(InputFrame.JUMP) and _can_jump() and not _ram_armed:
+		if jump_pressed and _can_jump() and not _ram_armed:
 			_end_dash()          # saut pendant le dash : le dash s'arrête, l'élan horizontal est gardé
+			_jump_buffer = 0
 			_do_jump()
 		else:
 			_process_dash(delta)
 	else:
 		_process_attack(delta)
 		_process_strike_recover()
-		_process_movement(delta, input_dir, frame.has(InputFrame.JUMP))
+		_process_movement(delta, input_dir, jump_pressed)
 		if _plunging:
 			if _plunge_windup > 0:
 				# Suspension : il arme l'estoc au sommet du saut, lame pointée vers le sol, puis tombe
@@ -875,9 +884,10 @@ func _step(delta: float) -> void:
 			_moves.tick_dive()
 		if _air_cast_left > 0:
 			_process_air_cast()
-		if frame.has(InputFrame.DASH) and _dash_cd_ticks <= 0 and _stagger_ticks <= 0 \
+		if dash_pressed and _dash_cd_ticks <= 0 and _stagger_ticks <= 0 \
 				and (is_on_floor() or not _air_dash_used) and not _breche_locked() and not _runner_locked() and not _severe_casting():
 			_cancel_attack()  # dash-cancel : on garde le combo en cours (technique avancée)
+			_dash_buffer = 0
 			_start_dash(input_dir)
 			if ram_input and frame.has(InputFrame.ATTACK):
 				_request_attack()
@@ -923,6 +933,15 @@ func _step(delta: float) -> void:
 
 ## Saut (règle « à la Smash ») : au sol, ou en l'air tant que le saut n'a pas été consommé depuis le dernier
 ## contact avec le sol — tomber d'une plateforme sans sauter garde le saut, même après un dash.
+## Mémoire d'entrée (F7) : un appui recharge sa mémoire, qui s'use d'un tick à chaque tick sans appui. Les ticks de
+## simulation sont fixes (60 Hz) : la durée est la même chez l'hôte et l'invité qui rejouent les mêmes trames.
+func _tick_input_buffers(frame: RefCounted) -> void:
+	var keep := _sec_to_ticks(float((GameData.get_domain("hero_controller").get("input", {}) as Dictionary)
+		.get("buffer_seconds", 0.0))) + 1
+	_dash_buffer = keep if frame.has(InputFrame.DASH) else maxi(_dash_buffer - 1, 0)
+	_jump_buffer = keep if frame.has(InputFrame.JUMP) else maxi(_jump_buffer - 1, 0)
+
+
 func _can_jump() -> bool:
 	return _stagger_ticks <= 0 and not _breche_locked() and not _runner_locked() and not _severe_casting() and not _plunging and _plunge_recover <= 0 and (is_on_floor() or not _jumped_since_floor)
 
@@ -958,6 +977,7 @@ func is_air_casting() -> bool:
 
 func _process_movement(delta: float, input_dir: Vector3, jump_pressed := false) -> void:
 	if jump_pressed and _can_jump():
+		_jump_buffer = 0
 		_do_jump()
 	elif not is_on_floor():
 		if levitates():
@@ -3407,6 +3427,8 @@ func respawn(at: Vector3, invulnerability: float, health_ratio := 1.0) -> void:
 	_clear_combo_flags()
 	_cancel_attack()   # sécurité (audit 2026-12-04, point 21) : aucun coup en cours ne survit à la réapparition
 	_strike_ticks_left = 0
+	_dash_buffer = 0
+	_jump_buffer = 0
 	_combo_step = -1
 	global_position = at
 	velocity = Vector3.ZERO

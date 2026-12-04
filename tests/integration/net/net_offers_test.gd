@@ -184,6 +184,22 @@ func test_another_players_offer_is_refused_by_the_host() -> void:
 	assert_array(catcher.errors).is_empty()
 
 
+## Audit 2026-12-04 point 68 : une demande sur l'offre d'un autre joueur avec une carte qui ne correspond pas n'est pas
+## « périmée » : refus « wrong_slot », et l'offre de l'autre joueur n'est PAS envoyée à l'invité.
+func test_stale_choice_on_another_players_offer_is_refused_without_sending_that_offer() -> void:
+	# Arrange : une offre de l'hôte (emplacement 1) ; l'invité forge une demande avec une carte inconnue
+	assert_bool(await _start()).is_true()
+	var id: int = await _reserve(1, _items(PLAIN))
+	# Act
+	guest.call("send_request", "offer_choice", {"id": id, "index": 0, "item": "carte_inconnue"})
+	await fx.call("wait_until", func() -> bool: return not answers.is_empty())
+	await get_tree().physics_frame
+	# Assert
+	assert_array(answers).is_equal([[GUEST_SLOT, id, "choice", false, "wrong_slot"]])
+	assert_bool(bool((guest_server.get("offers") as RefCounted).call("has_offer", id))).is_false()
+	assert_array(catcher.errors).is_empty()
+
+
 func test_maxed_item_is_refused_by_the_host_and_its_card_replaced() -> void:
 	# Arrange : chez l'hôte, le héros de l'invité a déjà le gant 2 fois (l'invité ne le sait pas encore)
 	assert_bool(await _start()).is_true()
@@ -252,6 +268,20 @@ func test_unanswered_request_frees_the_offer_after_the_delay() -> void:
 	# Assert
 	assert_array([first["reason"], locked["reason"], freed["reason"]]).is_equal(["sent", "pending", "sent"])
 	assert_int(silent.sent).is_equal(2)
+
+
+## Audit 2026-12-04 point 69 : l'hôte quitte la session, l'étal du Marchand change ensuite (directeur encore vivant) :
+## aucune erreur (la fonction branchée à `merchant_changed` ne lit plus `registry`, remis à nul).
+func test_merchant_change_after_the_host_left_raises_no_error() -> void:
+	# Arrange
+	assert_bool(await _start()).is_true()
+	host.call("leave", true)
+	await get_tree().physics_frame
+	# Act
+	director.emit_signal("merchant_changed")
+	await get_tree().physics_frame
+	# Assert
+	assert_array(catcher.errors).is_empty()
 
 
 func _guest_poi(node_name: String) -> Node:

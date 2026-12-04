@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-04 (Claude, fil « Corriger les défauts de l'audit », branche `claude/project-thread-h25jp2`) : **audit complet,
+  lot 2 (5 points)** : 5 — dash et saut tamponnés (`hero_controller.json > input.buffer_seconds`, `player.gd >
+  _tick_input_buffers`) ; 31 — profil en lecture seule : plus de défaite d'abandon ni de suppression des marqueurs, et
+  marqueurs effacés seulement si la sauvegarde réussit (`profile_service.gd`) ; 57 — un ennemi tombé hors de l'arène ne
+  compte plus comme un kill (`enemy_base.gd > died_by_hero`, `wave_manager.gd > _on_enemy_died`) ; 68 — coop : un choix
+  « périmé » sur l'offre d'un autre joueur est refusé sans lui envoyer cette offre (`net_session.gd`, offer_choice) ;
+  69 — coop : changement d'étal du Marchand après fermeture de la session sans erreur (`net_session.gd`).
+  Tests : `hero_input_buffer_test.gd`, `profile_read_only_test.gd`, `fallen_enemy_kill_test.gd`,
+  `net_offers_test.gd` (+2) (vus en échec avant correction).
 - 2026-12-04 (Claude, fil « Corriger les défauts de l'audit », branche `claude/project-thread-h25jp2`) : **audit complet
   du jeu** (75 points, `/mnt/project-files/audits/audit-complet-2026-12-04.md` du projet ; points manette mis de côté par
   Juan David, point 43 « on garde ») puis **lot 1 de corrections (5 points)** : 75 — en coop, les portes de la vague 1
