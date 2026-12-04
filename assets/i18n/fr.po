@@ -1078,7 +1078,7 @@ msgid "input.axis.n"
 msgstr "Axe %d%s"
 
 msgid "levelup.hint"
-msgstr "Clic, touches 1 / 2 / 3 ou manette (gauche/droite + A) pour choisir  ·  Relancer : R / Y"
+msgstr "Clic, touches 1 / 2 / 3 ou manette (gauche/droite + A) pour choisir  ·  Relancer : %s / %s"
 
 msgid "levelup.hint_locked"
 msgstr "Arrête de cliquer pour choisir…"
@@ -1090,10 +1090,10 @@ msgid "levelup.later"
 msgstr "Échap : plus tard"
 
 msgid "levelup.reroll_one"
-msgstr "Relancer [R / Y]  —  %d restante"
+msgstr "Relancer [%s / %s]  —  %d restante"
 
 msgid "levelup.reroll_many"
-msgstr "Relancer [R / Y]  —  %d restantes"
+msgstr "Relancer [%s / %s]  —  %d restantes"
 
 msgid "offer.reroll_denied"
 msgstr "Plus de relance"
