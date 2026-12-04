@@ -4,6 +4,8 @@ extends SceneTree
 ## Windows : "<Godot_v4.7.2-stable_win64_console.exe>" --path . -s res://tools/qa/capture_boss_bar.gd
 
 const OUT := "res://production/qa/evidence/"
+## Date des noms de fichiers : premier argument après `--` (ex. `-- 2026-12-04`), sinon celle de la story boss-006.
+const DEFAULT_DATE := "2026-11-10"
 
 
 func _initialize() -> void:
@@ -20,6 +22,11 @@ func _shot(name: String) -> void:
 	var img := root.get_viewport().get_texture().get_image()
 	var err := img.save_png(ProjectSettings.globalize_path(OUT + name))
 	print("SHOT ", name, " ", err, " ", img.get_size())
+
+
+func _date() -> String:
+	var args := OS.get_cmdline_user_args()
+	return args[0] if args.size() > 0 else DEFAULT_DATE
 
 
 func _run() -> void:
@@ -41,11 +48,11 @@ func _run() -> void:
 	for i in 6:
 		gauge.call("add_hit", "finisher", false)
 	boss.call("_emit_stagger")
-	await _shot("boss-bar-phase1-2026-11-10.png")
+	await _shot("boss-bar-phase1-%s.png" % _date())
 	# Étourdi
 	for i in 8:
 		_combat_hit(boss, player)
-	await _shot("boss-bar-stunned-2026-11-10.png")
+	await _shot("boss-bar-stunned-%s.png" % _date())
 	quit()
 
 

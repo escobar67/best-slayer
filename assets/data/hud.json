@@ -113,6 +113,7 @@
 		"bound_m": 300.0,
 		"sound": "team_signal"
 	},
+	"boss_stagger": { "_doc": "Jauge de déséquilibre du boss sous la barre de vie (audit point 40) : width_px × height_px à 1080p, libellé « ◆ DÉSÉQUILIBRE » (hud.desequilibre) en label_px à gauche. Remplissage ivoire (UiTheme.IVORY, l'or est réservé aux récompenses) ; pendant l'étourdissement : blanc pur et « ÉTOURDI ! » (hud.etourdi).", "width_px": 520.0, "height_px": 12.0, "label_px": 14 },
 	"boss_bar": {
 		"_doc": "Barre de vie du boss (2026-12-03). Remplissage pendant l'entrée : fill_share × intro_time du boss. Traîne de dégâts : attend trail_hold s puis rejoint la vie à trail_speed (part de barre / s). Couleurs : vie, traîne claire, fond.",
 		"width_px": 720.0,

@@ -16,9 +16,10 @@ const HudBossBar := preload("res://src/ui/hud_boss_bar.gd")
 const HudBossShow := preload("res://src/ui/hud_boss_show.gd")
 const BossArrival := preload("res://src/vfx/boss_arrival.gd")
 
-## Couleurs de la jauge de déséquilibre : en charge, puis Étourdi (éclatante)
-const STAGGER_COLOR := Color(1.0, 0.85, 0.3)
-const STUNNED_COLOR := Color(1.0, 0.97, 0.75)
+## Couleurs de la jauge de déséquilibre : ivoire en charge, blanc pur quand le boss est Étourdi. Jamais l'or,
+## réservé aux récompenses (audit point 40).
+const STAGGER_COLOR := UiTheme.IVORY
+const STUNNED_COLOR := Color(1.0, 1.0, 1.0)
 
 var hud: Node
 var wave_manager: Node
@@ -36,6 +37,8 @@ var _boss_name: Label
 var _boss_bar: Control
 var _boss_show: Control
 var _stagger_bar: ProgressBar
+## Libellé « ◆ DÉSÉQUILIBRE » à gauche de la jauge (audit point 40).
+var _stagger_caption: Label
 var _stun_label: Label
 ## Ancres des marques de phase de la barre (dessinées par hud_boss_bar.gd).
 var _phase_markers: Array = []
@@ -145,11 +148,22 @@ func _build() -> void:
 	_boss_box.add_child(_boss_name)
 	_boss_bar = HudBossBar.new()
 	_boss_box.add_child(_boss_bar)
+	# Jauge de déséquilibre : libellé + barre ivoire (réglages hud.json > boss_stagger, audit point 40)
+	var stagger_cfg: Dictionary = GameData.get_domain("hud").get("boss_stagger", {})
+	var stagger_row := HBoxContainer.new()
+	stagger_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stagger_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	stagger_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	stagger_row.add_theme_constant_override("separation", 8)
+	_boss_box.add_child(stagger_row)
+	_stagger_caption = _label(tr("hud.desequilibre"), int(stagger_cfg.get("label_px", 14)), UiTheme.IVORY)
+	_stagger_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	stagger_row.add_child(_stagger_caption)
 	_stagger_bar = _bar(STAGGER_COLOR)
-	_stagger_bar.custom_minimum_size = Vector2(560, 7)
-	_stagger_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_boss_box.add_child(_stagger_bar)
-	_stun_label = _label(tr("ÉTOURDI !"), 20, STUNNED_COLOR)
+	_stagger_bar.custom_minimum_size = Vector2(float(stagger_cfg.get("width_px", 520.0)), float(stagger_cfg.get("height_px", 12.0)))
+	_stagger_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	stagger_row.add_child(_stagger_bar)
+	_stun_label = _label(tr("hud.etourdi"), 20, STUNNED_COLOR)
 	_stun_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stun_label.visible = false
 	_boss_box.add_child(_stun_label)

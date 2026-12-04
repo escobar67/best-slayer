@@ -1957,6 +1957,12 @@ msgstr "Encore %d réapparitions"
 msgid "hud.boss"
 msgstr "BOSS"
 
+msgid "hud.desequilibre"
+msgstr "◆ DÉSÉQUILIBRE"
+
+msgid "hud.etourdi"
+msgstr "ÉTOURDI !"
+
 msgid "menu.partie_suspendue_illisible_ou"
 msgstr "Partie suspendue illisible ou d'une autre version : comptée comme une défaite."
 
