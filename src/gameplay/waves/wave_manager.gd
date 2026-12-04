@@ -8,6 +8,7 @@ extends Node3D
 const LoadPolicy := preload("res://src/core/load_policy.gd")
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const BossPreload := preload("res://src/gameplay/waves/boss_preload.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
@@ -99,7 +100,8 @@ var current_wave := 0
 var _match_started := false
 var current_special := ""
 var boss: Node3D
-## Scènes de boss déjà obtenues (gardées pour les boss suivants de la partie).
+## Scènes et modèles de boss déjà obtenus (gardés pour les boss suivants de la partie : le cache de Godot ne garde
+## une ressource que tant qu'une référence la tient).
 var _boss_scenes := {}
 
 var _phase_time := 0.0
@@ -1151,23 +1153,38 @@ func _start_final_boss() -> void:
 	_spawn_boss(boss_id, 1.0, 1.0)
 
 
-## Lance le chargement en tâche de fond des scènes des boss (si ce poste le permet, `LoadPolicy`).
+## Lance le chargement en tâche de fond des scènes des boss et de leurs modèles 3D (si ce poste le permet,
+## `LoadPolicy`). Le modèle était jusque-là chargé d'un coup dans `BossModel.scene_for` à l'entrée (`BossPreload`).
 func _preload_bosses() -> void:
 	if not LoadPolicy.threaded_allowed():
 		return
-	for path: String in BOSSES.values():
+	for path: String in BossPreload.paths(BOSSES, GameData.get_domain("bosses")):
 		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			ResourceLoader.load_threaded_request(path)
 
 
 ## Scène d'un boss : celle chargée en tâche de fond depuis le début de la partie si elle existe, sinon chargement direct.
 func _boss_scene(path: String) -> PackedScene:
+	return _boss_resource(path) as PackedScene
+
+
+## Ressource de boss (scène ou modèle) : prise au chargement en tâche de fond s'il a eu lieu, sinon chargée
+## directement ; gardée ensuite dans `_boss_scenes` pour que `load(path)` la retrouve en cache.
+func _boss_resource(path: String) -> Resource:
 	if not _boss_scenes.has(path):
-		var scene: PackedScene = null
+		var res: Resource = null
 		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			scene = ResourceLoader.load_threaded_get(path) as PackedScene
-		_boss_scenes[path] = scene if scene != null else load(path) as PackedScene
+			res = ResourceLoader.load_threaded_get(path)
+		_boss_scenes[path] = res if res != null else load(path)
 	return _boss_scenes[path]
+
+
+## Récupère le modèle 3D préchargé du boss `boss_id` avant son `_ready` (qui le recharge par `load`, alors
+## trouvé en cache). Rien si le boss n'a pas de modèle déclaré ou si le fichier manque.
+func _boss_model_ready(boss_id: String) -> void:
+	var path := BossPreload.model_path(boss_id, GameData.get_domain("bosses"))
+	if path != "" and ResourceLoader.exists(path):
+		_boss_resource(path)
 
 
 func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1) -> void:
@@ -1184,6 +1201,7 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1
 	_cancel_spawns()
 	_enter(Phase.BOSS)
 	var scene := _boss_scene(BOSSES[boss_id])
+	_boss_model_ready(boss_id)
 	# Mutateur Double Boss : plusieurs boss, chacun à PV réduits (crochets boss_count, boss_health_mult)
 	var twins := maxi(int(server.mutator_hook("boss_count", 1.0)), 1) - 1
 	if twins > 0:

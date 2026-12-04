@@ -174,3 +174,7 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 ## Viseur fixe, morceau 2 (nuit du 2026-12-03)
 - Hauteur constante fausse dès que le héros quitte le sol (lévitation, rebord) : mesurer au-dessus du vrai sol. Tester
   par la trame (`submit_frame`), avec ET sans visée, pas en écrivant `aim_yaw` à la main (vu par la relecture).
+
+## À-coups des boss (nuit du 2026-12-04)
+- Un rapport de perf sans écran (`--headless`) ne dit rien des à-coups de chargement du PC : le préchargement en tâche
+  de fond y est coupé. Chronométrer chaque morceau (scène, modèle, `_ready`) avant d'accuser un fichier.

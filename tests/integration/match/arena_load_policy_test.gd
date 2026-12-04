@@ -5,6 +5,8 @@ extends GdUnitTestSuite
 
 const LoadPolicy := preload("res://src/core/load_policy.gd")
 const WaveManagerScript := preload("res://src/gameplay/waves/wave_manager.gd")
+const BossPreload := preload("res://src/gameplay/waves/boss_preload.gd")
+const GameData := preload("res://src/core/game_data.gd")
 
 var arena: Node
 
@@ -28,6 +30,7 @@ func test_arena_does_not_load_boss_scenes_in_background_without_a_screen() -> vo
 	add_child(arena)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	# Assert : aucun chargement de boss en arrière-plan n'a été demandé
-	for path: String in WaveManagerScript.BOSSES.values():
+	# Assert : aucun chargement de boss en arrière-plan n'a été demandé, ni scène ni modèle 3D (les GLB créent des
+	# maillages, précisément ce que le rendu factice ne supporte pas dans un autre fil)
+	for path: String in BossPreload.paths(WaveManagerScript.BOSSES, GameData.get_domain("bosses")):
 		assert_int(ResourceLoader.load_threaded_get_status(path)).is_equal(ResourceLoader.THREAD_LOAD_INVALID_RESOURCE)
