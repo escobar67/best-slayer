@@ -476,6 +476,12 @@ func _physics_process(_delta: float) -> void:
 	if is_over():
 		return
 	tick += 1
+	# Invité réseau (audit du 2026-12-04, point 70) : l'horloge avance seulement pour l'affichage entre deux états de
+	# l'hôte (`ReplicaWorld.apply_status` la recale). Série, réapparitions, défaite d'équipe et limite de temps ne se
+	# jugent que chez l'hôte : ici, `_tick_streak` remettait à 0 la série répliquée (son dernier kill local n'existe pas),
+	# retirait le bonus de dégâts des héros et émettait `streak_changed(0)` à chaque tick.
+	if not Rng.is_authority():
+		return
 	_tick_respawn()
 	# Coop : défaite si aucun héros connecté n'est vivant après les morts du tick précédent ET les réapparitions de ce
 	# tick, résolues en premier (GDD Multijoueur PVE M2, CA-11 ; GDD Gestion CA-09 : un héros qui revient à ce tick
