@@ -3,28 +3,41 @@ extends SceneTree
 ## dash, puis vue large (caméra reculée) à comparer au moodboard `moodboard/arene-industrielle.png`.
 ## Lignes « PERF » : appels de dessin, objets, primitives. « ENEMIES » : ennemis vivants, et combien sont hors du muret.
 ##   xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 --resolution 1600x900 \
-##     --fixed-fps 30 --audio-driver Dummy -s res://tools/qa/capture_fonderie.gd -- <suffixe>
+##     --fixed-fps 30 --audio-driver Dummy -s res://tools/qa/capture_fonderie.gd -- <suffixe> [png] [rapide] [out=<dossier>]
+## Options : `png` enregistre en PNG (sans perte) ; `rapide` ne prend que le début de partie et la vue large (le rendu
+## logiciel de xvfb est lent) ; `out=res://production/qa/evidence/<dossier>/` change le dossier de sortie.
 
 const MapCatalog := preload("res://src/core/map_catalog.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const OUT := "res://production/qa/evidence/fonderie-jouable-2026-12-03/"
 var _suffix := "v1"
+var _out := OUT
+var _png := false
+var _quick := false
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		_suffix = args[0]
+	for a: String in args.slice(1):
+		if a == "png":
+			_png = true
+		elif a == "rapide":
+			_quick = true
+		elif a.begins_with("out="):
+			_out = a.substr(4)
 	_run.call_deferred()
 
 
 func _shot(name: String) -> void:
 	for i in 2:
 		await process_frame
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
-	var file := "fonderie-%s-%s.jpg" % [name, _suffix]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out))
+	var file := "fonderie-%s-%s.%s" % [name, _suffix, "png" if _png else "jpg"]
 	var img := root.get_viewport().get_texture().get_image()
-	print("SHOT ", file, " ", img.save_jpg(ProjectSettings.globalize_path(OUT + file), 0.88))
+	var path := ProjectSettings.globalize_path(_out + file)
+	print("SHOT ", file, " ", img.save_png(path) if _png else img.save_jpg(path, 0.88))
 	print("PERF %s draw=%d objets=%d prims=%d" % [name, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
@@ -57,6 +70,10 @@ func _run() -> void:
 	var player := get_first_node_in_group("player") as Node3D
 	player.set("hub_mode", true)   # invulnérable : on regarde l'arène, pas l'équilibrage
 	await _shot("1-debut")
+	if _quick:
+		await _wide_shot(player)
+		quit()
+		return
 	# Attendre la vague, puis courir vers le nord-ouest (entre le socle et le muret) et dasher
 	for i in 240:
 		await process_frame
@@ -76,7 +93,12 @@ func _run() -> void:
 	for i in 150:
 		await process_frame
 	await _shot("4-vague-plus-tard")
-	# Vue large : la caméra de jeu reculée et relevée
+	await _wide_shot(player)
+	quit()
+
+
+## Vue large : la caméra de jeu reculée et relevée.
+func _wide_shot(player: Node3D) -> void:
 	var arm := player.get("spring_arm") as SpringArm3D
 	if arm != null:
 		arm.spring_length = 16.0
@@ -84,4 +106,3 @@ func _run() -> void:
 	for i in 4:
 		await process_frame
 	await _shot("5-large")
-	quit()

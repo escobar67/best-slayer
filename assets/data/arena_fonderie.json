@@ -10,5 +10,19 @@
 		{"pos": [9.0, -10.0], "radius": 2.6, "height": 0.6}
 	],
 	"_steam": "Vapeur animée du décor (désactivable sur machine modeste ; présentation seulement).",
-	"steam": true
+	"steam": true,
+	"_grade_profile": "Profil d'étalonnage commun de la carte (arena_grade.json > profiles, audit du 2026-12-04, point 13) : « fonderie » = la courbe de couleur du jour, avec une brume grise de ciel couvert (le bleu céleste du profil « day » délavait la cour).",
+	"grade_profile": "fonderie",
+	"_lighting_peint": "Rendu « peint » de la Fonderie (audit du 2026-12-04, point 13 : la carte passe par le pipeline commun de la Cour, src/levels/arena/arena_look.gd, via src/levels/fonderie/fonderie_look.gd). Mêmes clés que arena_layout.json > lighting_peint (moon_* = le soleil couvert) ; les clés de sol, de pierre et de bougies de la Cour sont sans objet ici. Ciel couvert du moodboard arene-industrielle.png : soleil froid et diffus (pénombre large), ambiance gris-bleu, centre sombre et mat (sol sec, lueur modérée), contre-jour et lumière du héros discrets, vignette légère. Qualité haute seulement : SSIL, SSR, brouillard volumétrique ; moyenne et plus : contre-jour et lumière du héros. Étalonnage par-dessus : arena_grade.json > profiles > fonderie (clé grade_profile). Valeurs à valider en jeu par Juan David.",
+	"lighting_peint": {
+		"ambient_color": "#8F9CB3", "ambient_energy": 0.5,
+		"moon_color": "#D1DEF2", "moon_energy": 0.7, "moon_soft_deg": 1.2,
+		"rim_color": "#DCE2EE", "rim_energy": 0.35, "rim_elevation_deg": 14.0,
+		"hero_light_color": "#DCE6FF", "hero_light_energy": 1.2, "hero_light_range": 6.5, "hero_light_offset": [0.6, 2.6, 2.2],
+		"glow_intensity": 0.6, "glow_bloom": 0.04, "glow_threshold": 1.0,
+		"ssao_intensity": 1.8, "ssao_radius": 1.4, "contrast": 1.08, "brightness": 0.97,
+		"ssil_intensity": 0.7, "ssr_steps": 32,
+		"vol_fog_density": 0.004, "vol_fog_albedo": "#8E99AA", "vol_fog_anisotropy": 0.3, "vol_fog_length": 64.0,
+		"vignette_alpha": 0.3, "vignette_color": "#070A10"
+	}
 }

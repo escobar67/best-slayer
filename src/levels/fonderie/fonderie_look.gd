@@ -1,45 +1,56 @@
-extends Node
+extends "res://src/levels/arena/arena_look.gd"
 ## Lumière de « La Fonderie » (moodboard `arene-industrielle.png` : ciel couvert gris-bleu, lumière froide et diffuse,
 ## brume légère, néons blancs dans les alcôves). Dans la scène de partie `fonderie_arena.tscn`, ce nœud remplace
-## l'habillage de nuit de la Cour (`arena_look.gd`) : il pose son propre environnement et règle le soleil hérité.
-## Réglages repris de la scène de test validée (`fonderie_test.tscn`). Les cases SSAO et lueur des options vidéo
-## sont suivies, aussi en pleine partie.
-
-var _we: WorldEnvironment
+## l'habillage de la Cour : il pose son propre environnement couvert et règle le soleil hérité, puis passe par le
+## pipeline de rendu commun des arènes (audit du 2026-12-04, point 13) : rendu « classique » / « peint » et qualité des
+## effets des options vidéo (SSR, SSIL, brouillard volumétrique, contre-jour, lumière du héros, vignette), étalonnage
+## `ArenaGrade`, désaturation progressive du décor et mutateur « Nuit Néon ». Tout cela vient de `arena_look.gd` ;
+## seuls l'environnement, le soleil et les réglages du rendu peint (`arena_fonderie.json > lighting_peint`) changent.
 
 
 func _ready() -> void:
 	var arena := get_parent()
-	_we = arena.get_node_or_null("WorldEnvironment") as WorldEnvironment
-	if _we != null:
-		_we.environment = overcast_environment()
-	var sun := arena.get_node_or_null("Sun") as DirectionalLight3D
-	if sun != null:
-		sun.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-40.0), deg_to_rad(35.0), 0.0)), Vector3(0, 14, 0))
-		sun.light_color = Color(0.82, 0.87, 0.95)
-		sun.light_energy = 0.6
-		sun.shadow_enabled = true
-		sun.shadow_opacity = 0.55
-		sun.directional_shadow_max_distance = 80.0
+	_waves = arena.get_node_or_null("WaveManager")
+	day = is_day_map(arena)
+	_sat_ramp = ArenaGrade.desaturation()
+	_sat_profile = ArenaGrade.profile(_grade_id())
+	var we := arena.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if we != null:
+		_env = overcast_environment()
+		we.environment = _env
+	_sun = arena.get_node_or_null("Sun") as DirectionalLight3D
+	if _sun != null:
+		_sun.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-40.0), deg_to_rad(35.0), 0.0)), Vector3(0, 14, 0))
+		_sun.light_color = Color(0.82, 0.87, 0.95)
+		_sun.light_energy = 0.6
+		_sun.shadow_enabled = true
+		_sun.shadow_opacity = 0.55
+		_sun.directional_shadow_max_distance = 80.0
+	# Pas de matériaux de la Cour (pierre, sol mouillé) ni de bougies : `_mats` reste nul, `_set_candles` ne trouve rien
+	_snapshot_classic()
+	_build_painted_nodes(arena)
+	apply_look()
 	var settings := get_node_or_null("/root/Settings")
-	if settings != null and settings.get("video") is Dictionary:
-		apply_quality(settings.get("video"))
 	if settings != null and settings.has_signal("video_changed"):
-		settings.connect("video_changed", _on_video_changed)
+		settings.connect("video_changed", apply_look)
+	var night := preload("res://src/levels/arena/neon_night.gd").new()
+	night.name = "NeonNight"
+	add_child(night)
 
 
-func _on_video_changed() -> void:
-	var settings := get_node_or_null("/root/Settings")
-	if settings != null and settings.get("video") is Dictionary:
-		apply_quality(settings.get("video"))
+## Profil d'étalonnage de la Fonderie (`arena_fonderie.json > grade_profile`, « day » par défaut) : même courbe de
+## couleur que les autres arènes, brume grise de ciel couvert au lieu du bleu céleste du profil de jour.
+func _grade_id() -> String:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		return super()
+	return str(GameData.get_domain("arena_fonderie").get("grade_profile", super()))
 
 
-## Cases SSAO et lueur des options vidéo. Exemple : `look.apply_quality({"ssao": false})` coupe l'occlusion.
-func apply_quality(video: Dictionary) -> void:
-	if _we == null or _we.environment == null:
-		return
-	_we.environment.ssao_enabled = bool(video.get("ssao", true))
-	_we.environment.glow_enabled = bool(video.get("glow", true))
+## Réglages du rendu « peint » de la Fonderie (`arena_fonderie.json > lighting_peint`, mêmes clés que la Cour).
+func _painted_cfg() -> Dictionary:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		return {}
+	return GameData.get_domain("arena_fonderie").get("lighting_peint", {})
 
 
 ## Environnement couvert de la Fonderie (centre sombre et mat, bible d'art § 6 ; les télégraphes ressortent).

@@ -59,7 +59,7 @@ func _ready() -> void:
 	_waves = arena.get_node_or_null("WaveManager")
 	day = is_day_map(arena)
 	_sat_ramp = ArenaGrade.desaturation()
-	_sat_profile = ArenaGrade.profile("day" if day else "night")
+	_sat_profile = ArenaGrade.profile(_grade_id())
 	_dress_environment(arena)
 	if day:
 		_dress_day(arena, GameData.get_domain("arena_layout").get("lighting_jour", {}))
@@ -142,6 +142,12 @@ static func is_day_map(arena: Node) -> bool:
 		return false
 	var id := str(arena.get_meta(&"map_id", "cour"))
 	return MapCatalog.time_of_day(GameData.get_domain("arena_maps"), id) == "day"
+
+
+## Profil d'étalonnage commun (`arena_grade.json > profiles`) : celui du moment de la journée de la carte. Les arènes
+## qui héritent de cet habillage (la Fonderie) peuvent nommer le leur.
+func _grade_id() -> String:
+	return "day" if day else "night"
 
 
 ## Réglages du rendu « peint » selon le moment de la journée de la carte.
@@ -269,7 +275,7 @@ func apply_look() -> void:
 	else:
 		_apply_painted(_painted_cfg(), video)
 	# Étalonnage commun des arènes (audit visuel du 2026-12-03) : même signature de couleur que le Radôme
-	ArenaGrade.apply(_env, "day" if day else "night")
+	ArenaGrade.apply(_env, _grade_id())
 	if night_on:
 		night.call("_darken")
 
