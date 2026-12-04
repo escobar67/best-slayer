@@ -20,9 +20,10 @@ const ArenaGrade := preload("res://src/levels/arena/arena_grade.gd")
 ## Énergie de la lumière ambiante de nuit (sans mutateur) : les zones à l'ombre de la lune restent lisibles
 const AMBIENT_ENERGY := 0.55
 
-## Saturation du décor : 1,0 au début, SAT_END à SAT_TIME secondes
-const SAT_END := 0.72
-const SAT_TIME := 1500.0
+## Désaturation progressive : rampe `arena_grade.json > decor_desaturation`, bornée par le `saturation_cap` du profil
+## d'étalonnage (relevés une fois dans `_ready`, lus à chaque image par `_process`)
+var _sat_ramp := {}
+var _sat_profile := {}
 
 var _env: Environment
 var _waves: Node
@@ -56,6 +57,8 @@ func _ready() -> void:
 	var arena := get_parent()
 	_waves = arena.get_node_or_null("WaveManager")
 	day = is_day_map(arena)
+	_sat_ramp = ArenaGrade.desaturation()
+	_sat_profile = ArenaGrade.profile("day" if day else "night")
 	_dress_environment(arena)
 	if day:
 		_dress_day(arena, GameData.get_domain("arena_layout").get("lighting_jour", {}))
@@ -180,8 +183,8 @@ func _process(_delta: float) -> void:
 	_follow_camera()
 	if _env == null or _waves == null:
 		return
-	var t := clampf(float(_waves.get("elapsed")) / SAT_TIME, 0.0, 1.0)
-	_env.adjustment_saturation = lerpf(1.0, SAT_END, t)
+	# Bornée par le plafond de l'étalonnage : ne l'écrase plus (audit du 2026-12-04, point 14)
+	_env.adjustment_saturation = ArenaGrade.saturation_at(float(_waves.get("elapsed")), _sat_ramp, _sat_profile)
 
 
 # --- Rendu « peint » (graphismes du 2026-11-22) ----------------------------------------------------------------------

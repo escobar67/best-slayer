@@ -1,6 +1,12 @@
 {
 	"schema_version": 1,
 	"_doc": "Étalonnage commun des arènes (audit visuel du 2026-12-03, axe 1 : le Radôme de jour, gris et photoréaliste, sortait de l'univers). src/levels/arena/arena_grade.gd, appliqué par arena_look.gd (Cour, nuit et jour) et radome_look.gd (Radôme). Un profil par moment de la journée (arena_maps.json > time). Courbe de couleur par canal (table 1D) : noir → shadow, gris moyen (à mid_at) → mid, blanc → highlight ; ombres froides bleu nuit / cyan, hautes lumières chaudes or, la palette de l'écran de préparation. saturation_cap : plafond de saturation (grandes surfaces désaturées, art bible). fog_color / fog_density_min / fog_sky_affect / fog_aerial_perspective : brume de profondeur teintée, qui teinte aussi le ciel ; vol_fog_albedo : couleur du brouillard volumétrique (qualité haute). Choix artistique à valider par Juan David (option « jour céleste » recommandée, en attente).",
+	"decor_desaturation": {
+		"_doc": "Désaturation progressive de la Cour (arena_look.gd > _process, via l'Environment) pour faire ressortir les effets : saturation start au début, end à time_s secondes de partie, toujours bornée par le saturation_cap du profil (audit du 2026-12-04, point 14). Passe par l'Environment : touche encore les effets (voir l'audit, point 14, partie 2).",
+		"start": 1.0,
+		"end": 0.72,
+		"time_s": 1500.0
+	},
 	"profiles": {
 		"night": {
 			"shadow": "#03070D",
