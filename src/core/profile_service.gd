@@ -656,7 +656,7 @@ func note_multi_progress(run: Dictionary) -> void:
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"match_id": _multi_id, "run": clean_run(run)}))
+	f.store_string(JSON.stringify({"match_id": _multi_id, "run": bound_run(clean_run(run), run_limits())}))
 	f.close()
 	var d := DirAccess.open(base_dir())
 	if d == null or not _replace(d, MULTI_RUN_FILE + ".tmp", MULTI_RUN_FILE):
@@ -674,7 +674,7 @@ func record_multi(result: String, run: Dictionary) -> Dictionary:
 	if profile.is_empty() or str(profile.get("last_multi_match_id", "")) == id:
 		_clear_multi_run()
 		return {}
-	var r := clean_run(run)
+	var r := bound_run(clean_run(run), run_limits())   # mesures venues de l'hôte : bornées (audit point 71)
 	r["result"] = result
 	last_meta_report = MetaModel.apply_match(profile, r, GameData.get_domain("meta"))
 	profile["last_multi_match_id"] = id
@@ -690,6 +690,56 @@ static func clean_run(run: Dictionary) -> Dictionary:
 		var v: Variant = run[k]
 		if k is String and (v is int or v is float or (v is String and (v as String).length() <= 64)):
 			out[k] = v
+	return out
+
+
+## Mesures de partie qui peuvent être fractionnaires (secondes) ; les autres mesures bornées sont des entiers.
+const FRACTIONAL_RUN_METRICS := ["duration", "best_boss_time"]
+
+
+## Bornes des mesures d'une partie (audit point 71) : `meta.json > run_limits`, resserrées par les règles de jeu
+## (vague finale et boss des modes d'`arena_waves.json`, `progression.json > max_level`).
+## Exemple : `run_limits()["wave"]` → 20 (vague finale de la partie complète).
+static func run_limits() -> Dictionary:
+	var out: Dictionary = (GameData.get_domain("meta").get("run_limits", {}) as Dictionary).duplicate()
+	var modes: Variant = GameData.get_domain("arena_waves").get("modes", {})
+	if modes is Dictionary and not (modes as Dictionary).is_empty():
+		var waves := 0
+		var bosses := 0
+		for m: Variant in (modes as Dictionary).values():
+			if m is Dictionary:
+				var mode: Dictionary = m
+				waves = maxi(waves, int(mode.get("final_wave", 0)))
+				var mids: Variant = mode.get("mid_boss_after_waves", mode.get("mid_boss_times", []))
+				bosses = maxi(bosses, ((mids as Array).size() if mids is Array else 0) + 1)
+		if waves > 0:
+			out["wave"] = mini(int(out.get("wave", waves)), waves)
+		out["bosses_killed"] = mini(int(out.get("bosses_killed", bosses)), bosses)
+	var max_level := int(GameData.get_domain("progression").get("max_level", 0))
+	if max_level > 0:
+		out["level"] = mini(int(out.get("level", max_level)), max_level)
+	return out
+
+
+## Mesures `run` bornées par `limits` ({mesure: maximum}) : une mesure bornée négative, non numérique ou non entière
+## (hors `FRACTIONAL_RUN_METRICS`) est écartée, une mesure au-delà du maximum y est ramenée. Les autres clés passent.
+## Pure. Exemple : `bound_run({"wave": 999, "kills": -3}, {"wave": 20, "kills": 10000})` → {"wave": 20}.
+static func bound_run(run: Dictionary, limits: Dictionary) -> Dictionary:
+	var out := {}
+	for k: Variant in run:
+		var v: Variant = run[k]
+		if not limits.has(k):
+			out[k] = v
+			continue
+		if not (v is int or v is float) or is_nan(float(v)) or float(v) < 0.0:
+			continue
+		var cap := float(limits[k])
+		if k in FRACTIONAL_RUN_METRICS:
+			out[k] = minf(float(v), cap)
+		elif v is float and (is_inf(float(v)) or float(v) != floorf(float(v))):
+			continue
+		else:
+			out[k] = int(minf(float(v), cap))
 	return out
 
 
