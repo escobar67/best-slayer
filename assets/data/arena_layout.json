@@ -4,6 +4,8 @@
 	"half_size": 30.0,
 	"grid_step": 0.5,
 	"center_clear_radius": 12.0,
+	"_decor_colors": "Teintes du décor de la Cour lues par src/levels/arena/arena_materials.gd. cloth : draperies (bannières, festons) en brun bordeaux éteint, saturation HSV ≤ 0,4 (audit du 2026-12-04, point 26 : les tentures rouge sombre saturé, #330E0F, concurrençaient les télégraphes ; le rouge est réservé au danger corps à corps, bible artistique §1). Test : tests/unit/levels/decor_reserved_red_test.gd.",
+	"decor_colors": { "cloth": "#2E2522" },
 	"feature_ring_max": 24.0,
 	"min_gap": 3.0,
 	"max_slope_deg": 30.0,

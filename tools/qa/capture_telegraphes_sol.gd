@@ -53,7 +53,8 @@ func _shot(name: String) -> void:
 	await _wait(3)
 	var img := root.get_viewport().get_texture().get_image()
 	var file := "%s-%s.png" % [name, _suffix]
-	print("SHOT ", file, " ", img.save_png(ProjectSettings.globalize_path(OUT + file))   # PNG ; converties en JPG 1280×720 avant commit)
+	# PNG ; converties en JPG 1280×720 avant commit
+	print("SHOT ", file, " ", img.save_png(ProjectSettings.globalize_path(OUT + file)))
 
 
 func _run() -> void:
@@ -75,6 +76,10 @@ func _run() -> void:
 		for shot: Array in SHOTS:
 			if _only_hazards:
 				break
+			# Mode rapide : BS_TELE_ONLY=pilon ne prend que les attaques nommées (séparées par des virgules)
+			var only := OS.get_environment("BS_TELE_ONLY")
+			if only != "" and not (str(shot[1]) in only.split(",")):
+				continue
 			await _attack_shot(arena_id, waves.get_parent() if waves != null else arena, player, fwd, shot)
 		await _hazard_shot(arena_id, player, fwd)
 		change_scene_to_file("res://main.tscn")

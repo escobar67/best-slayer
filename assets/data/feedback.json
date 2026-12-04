@@ -158,7 +158,21 @@
 			"pulse_hz": 6.0,
 			"pulse_alpha": 0.14,
 			"max_alpha": 0.85,
-			"fade_s": 0.12
+			"fade_s": 0.12,
+			"_doc_profiles": "Profils de lumière (audit du 2026-12-04, point 26 : sur le sol clair du Radôme de jour, le bord blanchi et surexposé et le voile léger donnaient un rose saumon). Clés qui remplacent les réglages ci-dessus selon le moment de la journée de l'arène (arena_maps.json > time), posé par ArenaGrade.apply. day : bord peu blanchi (whiten) et peu poussé (hdr_boost) pour rester rouge, bande plus dense et plus sombre (veil_alpha, rim_veil_alpha, filled_alpha, body_shade) pour couvrir le sol clair. reference_floor : couleur du sol du Radôme relevée à l'écran (capture du 2026-12-03), sert au test de régression (tests/unit/vfx/telegraph_decal_test.gd : teinte rouge ±15°, saturation du bord ≥ 0,7 et de la bande ≥ 0,4).",
+			"profiles": {
+				"day": {
+					"reference_floor": "#405161",
+					"veil_alpha": 0.22,
+					"rim_veil_alpha": 0.18,
+					"filled_alpha": 0.3,
+					"fill_tail": 0.5,
+					"body_shade": 0.6,
+					"whiten": 0.12,
+					"hdr_boost": 1.15,
+					"max_alpha": 0.88
+				}
+			}
 		}
 	},
 	"sparks": {

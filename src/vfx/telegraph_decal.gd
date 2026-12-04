@@ -22,9 +22,49 @@ const LOOK_KEYS := ["veil_alpha", "rim_veil_alpha", "filled_alpha", "fill_tail",
 		"pulse_from", "pulse_hz", "pulse_alpha", "max_alpha"]
 
 
-## Réglages `feedback.json > telegraph > decal` ({} si absents : valeurs par défaut du shader).
+## Profil de lumière de l'arène en cours ("day", "night" ou "" = réglages de base). Posé par `ArenaGrade.apply`
+## (audit du 2026-12-04, point 26 : de jour, sur un sol clair, le télégraphe virait au rose saumon).
+static var light_profile := ""
+
+
+## Réglages `feedback.json > telegraph > decal` ({} si absents : valeurs par défaut du shader), complétés par ceux du
+## profil de lumière en cours (`decal > profiles > <profil>`, clés remplacées une à une).
 static func config() -> Dictionary:
+	var base := base_config()
+	var out := base.duplicate()
+	out.erase("profiles")
+	var profiles := base.get("profiles", {}) as Dictionary
+	if light_profile != "" and profiles.has(light_profile):
+		out.merge(profiles[light_profile] as Dictionary, true)
+	return out
+
+
+## Réglages bruts `feedback.json > telegraph > decal`, profils compris.
+static func base_config() -> Dictionary:
 	return (GameData.get_domain("feedback").get("telegraph", {}) as Dictionary).get("decal", {})
+
+
+## Choisit le profil de lumière des télégraphes créés ensuite ("day" / "night" ; inconnu ou "" = base).
+static func set_light_profile(id: String) -> void:
+	light_profile = id
+
+
+## Couleur du cœur du bord lumineux au maximum de la préparation, bornée à 1 comme à l'écran (même calcul que le
+## shader : teinte mêlée de blanc par `whiten`, puis poussée par `hdr_boost`). Pure ; sert aux tests de lisibilité.
+static func edge_color(color: Color, cfg: Dictionary) -> Color:
+	var c := Color(color.r, color.g, color.b).lerp(Color.WHITE, float(cfg.get("whiten", 0.5)))
+	var boost := float(cfg.get("hdr_boost", 1.8))
+	return Color(minf(c.r * boost, 1.0), minf(c.g * boost, 1.0), minf(c.b * boost, 1.0))
+
+
+## Couleur approchée de la bande remplie près du bord (voile + voile de bord + remplissage, teinte assombrie par
+## `body_shade`) posée sur un sol `ground` : mélange alpha du shader, opacité bornée par `max_alpha`. Pure.
+static func band_over(color: Color, ground: Color, cfg: Dictionary) -> Color:
+	var a := (float(cfg.get("veil_alpha", 0.12)) + float(cfg.get("rim_veil_alpha", 0.16)) + float(cfg.get("filled_alpha", 0.2))) \
+			* strength_of(color.a, cfg)
+	a = clampf(a, 0.0, float(cfg.get("max_alpha", 0.92)))
+	var body := Color(color.r, color.g, color.b) * float(cfg.get("body_shade", 0.7))
+	return Color(ground.r, ground.g, ground.b).lerp(Color(body.r, body.g, body.b), a)
 
 
 ## Force d'ensemble d'une couleur d'appel : son opacité rapportée à l'opacité de référence des marques (0,3), bornée.
