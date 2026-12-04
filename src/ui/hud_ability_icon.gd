@@ -20,6 +20,7 @@ var glow := false
 var flash := 0.0
 
 var _key_label: Label
+var _count_label: Label
 var _t := 0.0
 
 
@@ -38,6 +39,18 @@ func _ready() -> void:
 	_key_label.position = Vector2(-16.0, SIZE)
 	_key_label.size = Vector2(SIZE + 32.0, 22.0)
 	add_child(_key_label)
+	# Secondes restantes / pourcentage d'ultime au centre (audit du 2026-12-04, point 39) ; texte poussé par le HUD
+	_count_label = Label.new()
+	_count_label.name = "Count"
+	_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_count_label.add_theme_color_override("font_color", Color(0.97, 0.97, 1.0))
+	_count_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_count_label.add_theme_constant_override("outline_size", 5)
+	_count_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_count_label.position = Vector2.ZERO
+	_count_label.size = Vector2(SIZE, SIZE)
+	add_child(_count_label)
 
 
 ## Met à jour l'état affiché.
@@ -57,6 +70,19 @@ func set_key(text: String) -> void:
 
 func key_text() -> String:
 	return _key_label.text if _key_label else ""
+
+
+## Texte au centre de l'icône (secondes restantes ou pourcentage d'ultime ; vide : rien), taille `px` (16 minimum).
+func set_count(text: String, px: int) -> void:
+	if _count_label == null:
+		return
+	_count_label.text = text
+	_count_label.add_theme_font_size_override("font_size", maxi(px, 16))
+
+
+## Halo net de l'ultime plein (point 39) : anneau plein et fixe sous le liseré qui pulse.
+func has_full_halo() -> bool:
+	return glow
 
 
 func _process(delta: float) -> void:
@@ -96,10 +122,19 @@ func _draw() -> void:
 		draw_line(c + Vector2(-r, r) * 0.62, c + Vector2(r, -r) * 0.62, Color(0.05, 0.05, 0.05, 0.9), 6.0, true)
 		draw_line(c + Vector2(-r, r) * 0.62, c + Vector2(r, -r) * 0.62, Color(1.0, 0.95, 0.9), 3.0, true)
 	if glow:
+		_draw_full_halo(c, r + 2.0)
 		var w := 2.5 + 1.5 * (0.5 + 0.5 * sin(_t * 7.0))
 		draw_arc(c, r + 2.0, 0.0, TAU, 48, Color(accent, 0.95), w, true)
 	if flash > 0.0:
 		draw_circle(c, r, Color(1.0, 1.0, 1.0, 0.45 * flash))
+
+
+## Halo net de l'ultime plein (audit du 2026-12-04, point 39) : large couronne douce fixe, puis anneau ivoire plein et
+## fin bordé de noir, lisible sur n'importe quel fond ; le liseré animé passe par-dessus.
+func _draw_full_halo(c: Vector2, r: float) -> void:
+	draw_arc(c, r + 3.0, 0.0, TAU, 56, Color(accent, 0.35), 8.0, true)
+	draw_arc(c, r + 1.5, 0.0, TAU, 56, Color(0.0, 0.0, 0.0, 0.85), 4.5, true)
+	draw_arc(c, r + 1.5, 0.0, TAU, 56, Color(1.0, 0.97, 0.9), 2.5, true)
 
 
 ## Céleste v2 (2026-11-25, planche ui_hud_celeste_v2) : anneau fin à fond sombre, glyphe ivoire, arc de recharge dans
@@ -134,6 +169,7 @@ func _draw_ring_icon() -> void:
 		draw_line(c + Vector2(-r, r) * 0.5, c + Vector2(r, -r) * 0.5, Color(0.05, 0.05, 0.05, 0.9), 6.0, true)
 		draw_line(c + Vector2(-r, r) * 0.5, c + Vector2(r, -r) * 0.5, Color(1.0, 0.95, 0.9), 3.0, true)
 	if glow:
+		_draw_full_halo(c, r + 3.0)
 		var w := 2.0 + 1.5 * (0.5 + 0.5 * sin(_t * 7.0))
 		draw_arc(c, r + 3.0, 0.0, TAU, 56, Color(accent, 0.95), w, true)
 	if flash > 0.0:

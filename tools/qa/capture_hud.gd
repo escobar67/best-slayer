@@ -70,6 +70,22 @@ func _scenario_layout() -> void:
 	await _shot("hud-layout-%s.png" % DATE)
 
 
+## Audit du 2026-12-04, point 39 : recharges chiffrées (dash 3,2 s → « 4 », compétence), ultime en pourcentage,
+## puis ultime plein (halo net, sans chiffre).
+func _scenario_recharges() -> void:
+	_set_health(0.8)
+	player.set("ult_charge", 0.0)
+	player.call("add_ult_charge", float(player.call("ult_max")) * 0.64)
+	for i in 3:
+		player.set("_dash_cooldown_left", 3.2)
+		player.set("_skill_cooldown_left", float(player.call("_skill_cooldown_total")) * 0.7)
+		await _wait(1)
+	await _shot("hud-recharges-%s.png" % DATE)
+	player.call("add_ult_charge", float(player.call("ult_max")))
+	player.set("_dash_cooldown_left", 0.6)
+	await _shot("hud-ultime-plein-%s.png" % DATE)
+
+
 func _scenario_corners() -> void:
 	wm.call("_start_next_wave")
 	await _wait(60)

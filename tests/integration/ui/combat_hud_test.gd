@@ -161,3 +161,32 @@ func test_ko_fades_the_skill_bar_out_then_back_on_respawn() -> void:
 	# Assert : de retour
 	assert_float(row.modulate.a).is_equal_approx(1.0, 0.01)
 	assert_float(label.modulate.a).is_equal_approx(1.0, 0.01)
+
+
+## Audit du 2026-12-04, point 39 : le HUD chiffre les recharges (secondes entières au-delà d'1 s) et la charge de
+## l'ultime (pourcentage), et ne montre plus de chiffre quand l'ultime est plein.
+func test_cooldowns_show_seconds_and_ult_shows_percent() -> void:
+	var icons: Dictionary = hud.get("icons")
+	var dash := (icons["dash"] as Control).get("_count_label") as Label
+	var ult := (icons["ult"] as Control).get("_count_label") as Label
+	# Recharge du dash à 3,2 s
+	player.set("_dash_cooldown_left", 3.2)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_str(dash.text).is_equal("4")
+	player.set("_dash_cooldown_left", 0.6)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_str(dash.text).is_empty()
+	# Ultime à moitié puis plein
+	var max_v := float(player.call("ult_max"))
+	player.set("ult_charge", 0.0)
+	player.call("add_ult_charge", max_v * 0.5)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_str(ult.text).is_equal("50 %")
+	player.call("add_ult_charge", max_v)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_str(ult.text).is_empty()
+	assert_bool(bool((icons["ult"] as Control).call("has_full_halo"))).is_true()

@@ -1636,6 +1636,9 @@ msgstr "%s (objet)"
 msgid "recap.piece.other"
 msgstr "Autres coups"
 
+msgid "hud.ult_percent"
+msgstr "%d %%"
+
 msgid "recap.percent"
 msgstr "%d %%"
 

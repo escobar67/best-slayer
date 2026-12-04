@@ -24,9 +24,10 @@ const TutorialModel := preload("res://src/levels/tutorial/tutorial_model.gd")
 ## plus d'orange feu pour tous, voir `Model.hero_ability_accent`). Une autre capacité (héros futurs) s'ajoute ici sans
 ## toucher au reste du HUD.
 const ABILITY_SLOTS: Array[Dictionary] = [
-	{"id": "dash", "action": "dash", "glyph": "dash", "color": Color("#c8d6e5"), "ratio": "get_dash_cooldown_ratio"},
+	{"id": "dash", "action": "dash", "glyph": "dash", "color": Color("#c8d6e5"), "ratio": "get_dash_cooldown_ratio",
+		"seconds": "get_dash_cooldown_seconds"},
 	{"id": "skill", "action": "skill", "glyph": "skill", "ratio": "get_skill_cooldown_ratio",
-		"flight": "is_skill_in_flight"},
+		"flight": "is_skill_in_flight", "seconds": "get_skill_cooldown_seconds"},
 	{"id": "ult", "action": "ultimate", "glyph": "ult", "signal": "ultimate_changed"},
 ]
 
@@ -614,6 +615,13 @@ func _process(delta: float) -> void:
 		var in_flight := slot.has("flight") and _player.has_method(slot["flight"]) and bool(_player.call(slot["flight"]))
 		var st := Model.ability_state(float(_player.call(slot["ratio"])), in_flight)
 		_apply_icon(str(slot["id"]), st)
+		# Secondes restantes au-delà d'1 s (audit du 2026-12-04, point 39) ; rien quand la compétence est en vol
+		var secs := 0.0
+		if not in_flight and slot.has("seconds") and _player.has_method(slot["seconds"]):
+			secs = float(_player.call(slot["seconds"]))
+		var ic: Dictionary = cfg.get("ability_icon", {})
+		(icons[slot["id"]] as Control).call("set_count", Model.cooldown_text(secs, float(ic.get("seconds_min_s", 1.0))),
+			int(ic.get("seconds_px", 20)))
 
 
 func _apply_icon(id: String, st: Dictionary) -> void:
@@ -658,6 +666,9 @@ func _on_gauge(id: String, value: float, maximum: float) -> void:
 	var icon: Control = icons[id]
 	icon.set("glow", st["ready"])
 	_apply_icon(id, {"fill": st["fill"], "barred": false, "ready": st["ready"]})
+	# Pourcentage pendant la charge, rien quand l'ultime est plein (halo net) : audit du 2026-12-04, point 39
+	icon.call("set_count", Model.ult_percent_text(float(st["fill"]), tr),
+		int((cfg.get("ability_icon", {}) as Dictionary).get("percent_px", 16)))
 
 
 ## Fin de partie : Entrée / Échap sont gérés par l'écran de fin seul (`hud_end_screen.gd`), derrière son verrou.

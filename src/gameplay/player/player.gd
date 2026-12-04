@@ -1901,6 +1901,16 @@ func get_skill_cooldown_ratio() -> float:
 	return _skill_cooldown_left / _skill_cooldown_total()
 
 
+## Secondes de recharge restantes du dash, pour l'affichage chiffré du HUD (audit du 2026-12-04, point 39).
+func get_dash_cooldown_seconds() -> float:
+	return get_dash_cooldown_ratio() * _dash_cooldown_total()
+
+
+## Secondes de recharge restantes de la compétence, pour l'affichage chiffré du HUD (point 39).
+func get_skill_cooldown_seconds() -> float:
+	return get_skill_cooldown_ratio() * _skill_cooldown_total()
+
+
 func is_skill_in_flight() -> bool:
 	return hero_id == "fantassin" and _has_boomerang_out()
 

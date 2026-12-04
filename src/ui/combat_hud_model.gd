@@ -69,6 +69,22 @@ static func ult_state(value: float, maximum: float) -> Dictionary:
 	return {"fill": fill, "ready": fill >= 1.0}
 
 
+## Secondes restantes d'une recharge (audit du 2026-12-04, point 39) : entier arrondi au-dessus (3,2 s → « 4 ») tant
+## qu'il reste plus de `min_s` secondes (`hud.json > ability_icon > seconds_min_s`), rien en dessous ni quand c'est prêt.
+static func cooldown_text(seconds_left: float, min_s: float) -> String:
+	if seconds_left <= min_s:
+		return ""
+	return str(ceili(seconds_left - 0.0001))
+
+
+## Charge de l'ultime en pourcentage (point 39) : arrondi en dessous (99,6 % reste « 99 % » tant qu'il n'est pas prêt) ;
+## rien quand il est plein (le halo prend le relais). `translate` : `tr` (clé `hud.ult_percent`, « %d %% »).
+static func ult_percent_text(fill: float, translate: Callable) -> String:
+	if fill >= 1.0:
+		return ""
+	return str(translate.call("hud.ult_percent")) % clampi(floori(fill * 100.0), 0, 99)
+
+
 ## Vrai au moment précis où une recharge devient prête (front montant) : un seul flash par recharge.
 static func just_ready(was_ready: bool, is_ready: bool) -> bool:
 	return is_ready and not was_ready
