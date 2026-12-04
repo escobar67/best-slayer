@@ -12,9 +12,9 @@ func test_hp_color_bands_follow_f1_thresholds() -> void:
 	assert_str(M.hp_band(0.61)).is_equal("high")
 	assert_str(M.hp_band(0.45)).is_equal("mid")
 	assert_str(M.hp_band(0.25)).is_equal("low")
-	assert_object(M.hp_color(0.61)).is_equal(M.HP_HIGH_COLOR)
-	assert_object(M.hp_color(0.45)).is_equal(M.HP_MID_COLOR)
-	assert_object(M.hp_color(0.25)).is_equal(M.HP_LOW_COLOR)
+	assert_object(M.hp_color(0.61, 0.3, 0.6, "none")).is_equal(M.HP_HIGH_COLOR)
+	assert_object(M.hp_color(0.45, 0.3, 0.6, "none")).is_equal(M.HP_MID_COLOR)
+	assert_object(M.hp_color(0.25, 0.3, 0.6, "none")).is_equal(M.HP_LOW_COLOR)
 
 
 ## Bornes exactes de F1 : 0,6 est jaune, 0,3 est rouge.
