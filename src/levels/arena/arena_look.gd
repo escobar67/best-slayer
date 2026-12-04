@@ -329,7 +329,7 @@ func _apply_painted(c: Dictionary, video: Dictionary) -> void:
 	_env.glow_enabled = bool(video.get("glow", true))
 	_env.glow_intensity = float(c.get("glow_intensity", 0.85))
 	_env.glow_bloom = float(c.get("glow_bloom", 0.04))
-	_env.glow_hdr_threshold = float(c.get("glow_threshold", 0.95))
+	_env.glow_hdr_threshold = float(c.get("glow_threshold", 1.05))
 	_env.ssao_enabled = bool(video.get("ssao", true))
 	_env.ssao_intensity = float(c.get("ssao_intensity", 2.0))
 	_env.ssao_radius = float(c.get("ssao_radius", 1.4))

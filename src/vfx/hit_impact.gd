@@ -28,6 +28,16 @@ static var _sparks_frame := -1
 static var _sparks_points: Array[Vector3] = []
 
 
+## Couleur de l'éclat en étoile AAA : couleur du coup éclaircie de `flare_white` (clé du palier `a`, sinon `aaa`) et
+## opacité `flare_alpha` (palier, sinon `aaa`, sinon 1). Le critique est adouci (audit du 2026-12-04, point 36 : son
+## éclat effaçait la cible et le héros). Mélange additif : l'opacité module directement la lumière ajoutée.
+##   HitImpact.flare_color(aaa, aaa["crit"], Color.CYAN).a == aaa["crit"]["flare_alpha"]
+static func flare_color(aaa: Dictionary, a: Dictionary, color: Color) -> Color:
+	var c := color.lerp(Color.WHITE, float(a.get("flare_white", aaa.get("flare_white", 0.3))))
+	c.a = clampf(float(a.get("flare_alpha", aaa.get("flare_alpha", 1.0))), 0.0, 1.0)
+	return c
+
+
 ## Crée l'impact. `cfg` = feedback.json > impact ; `quality` 0 bas, 1 moyen, 2 haut ; `scale` = budget de lisibilité.
 ## `tier` « crit » ou « finisher » (coups directs) prend la gerbe `aaa > <tier>` : éclat plus gros, entaille plus marquée,
 ## plus d'étincelles. `photo` (mode photosensible, lu sur FlashGate) : `photosensitive > flare_mult` sur l'éclat et
@@ -60,7 +70,7 @@ static func spawn(parent: Node, pos: Vector3, dir: Vector3, color: Color, streng
 		tier_cut = float(a.get("cut", -1.0))
 		var flat := Vector3(dir.x, 0.0, dir.z)
 		flat = flat.normalized() if flat.length() > 0.01 else Vector3.UP
-		if FxBursts.emit(parent, FxBursts.FLARE, pos, Vector3.UP, color.lerp(Color.WHITE, float(aaa.get("flare_white", 0.3))),
+		if FxBursts.emit(parent, FxBursts.FLARE, pos, Vector3.UP, flare_color(aaa, a, color),
 				1, 1.0, float(a.get("flare", 1.0)) * scale * flare_k):
 			layers += 1
 		var sparks := roundi(float(a.get("sparks", 10)) * scale)

@@ -77,7 +77,7 @@
 		"stone_mid_tint": "#7A7A80",
 		"glow_intensity": 0.85,
 		"glow_bloom": 0.04,
-		"glow_threshold": 0.95,
+		"glow_threshold": 1.05,
 		"ssao_intensity": 2.0,
 		"ssao_radius": 1.4,
 		"contrast": 1.12,

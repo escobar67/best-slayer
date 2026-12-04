@@ -123,7 +123,8 @@ func test_spark_tiers_come_from_json_and_crit_beats_heavy_beats_light() -> void:
 	var crit := int(aaa["crit"]["sparks"])
 	assert_int(light).is_equal(10)
 	assert_bool(crit > heavy and heavy > light).is_true()
-	assert_float(float(aaa["crit"]["flare"])).is_greater(float(aaa["heavy"]["flare"]))
+	# Éclat critique adouci (audit du 2026-12-04, point 36) : il n'est plus le plus gros ; plafonds : crit_flash_test.gd
+	assert_float(float(aaa["crit"]["flare"])).is_less_equal(float(aaa["heavy"]["flare"]))
 	assert_float(float(aaa["crit"]["cut"])).is_greater(float(aaa.get("cut", 0.4)))
 	assert_int(int(aaa["finisher"]["sparks"])).is_less_equal(int(FxBursts.PRESETS[FxBursts.SPARKS]["amount"]))
 	assert_float(float(aaa["spread_deg"]["light"])).is_less(float(aaa["spread_deg"]["heavy"]))
