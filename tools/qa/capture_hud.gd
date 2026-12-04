@@ -2,7 +2,7 @@ extends SceneTree
 ## Captures du HUD de combat depuis la caméra de jeu (preuves UI, epic HUD de combat).
 ## Linux : xvfb-run -a -s "-screen 0 1920x1080x24" <godot> --path . --rendering-driver opengl3 --resolution 1920x1080 -s res://tools/qa/capture_hud.gd -- <scénario>
 ## Windows : "<Godot_v4.7.2-stable_win64_console.exe>" --path . --resolution 1920x1080 -s res://tools/qa/capture_hud.gd -- <scénario>
-## Scénarios : layout (défaut), corners, boss, lowhp, pause, end, scale75, scale125. Fichiers : production/qa/evidence/hud-<scénario>-<date>.png
+## 3e argument optionnel : héros joué. Scénarios : layout (défaut), corners, boss, lowhp, pause, end, scale75, scale125. Fichiers : production/qa/evidence/hud-<scénario>-<date>.png
 
 const OUT := "res://production/qa/evidence/"
 ## Suffixe des fichiers : 2e argument (ex. « avant », « apres »), sinon la date de la première série de captures.
@@ -47,6 +47,8 @@ func _run() -> void:
 		scenario = args[0]
 	if args.size() > 1:
 		DATE = args[1]
+	if args.size() > 2:   # 3e argument : héros joué (fantassin, breche, severe, demain_9 ; audit 2026-12-04 point 18)
+		root.get_node("MatchSettings").set("hero", args[2])
 	change_scene_to_file("res://src/levels/arena/arena.tscn")
 	await _wait(2)
 	arena = current_scene

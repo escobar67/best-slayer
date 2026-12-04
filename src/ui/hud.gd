@@ -20,12 +20,14 @@ const TutorialModel := preload("res://src/levels/tutorial/tutorial_model.gd")
 
 ## Emplacements de capacités (bas centre, à droite de la vie). `ratio` : méthode du héros qui renvoie
 ## restant / total ; `flight` : méthode optionnelle « compétence en vol » ; `signal` : jauge pilotée par signal
-## (value, max). Une autre capacité (héros futurs) s'ajoute ici sans toucher au reste du HUD.
+## (value, max). `color` : accent fixe ; sans `color`, l'accent est celui du héros (audit du 2026-12-04, point 18 :
+## plus d'orange feu pour tous, voir `Model.hero_ability_accent`). Une autre capacité (héros futurs) s'ajoute ici sans
+## toucher au reste du HUD.
 const ABILITY_SLOTS: Array[Dictionary] = [
 	{"id": "dash", "action": "dash", "glyph": "dash", "color": Color("#c8d6e5"), "ratio": "get_dash_cooldown_ratio"},
-	{"id": "skill", "action": "skill", "glyph": "skill", "color": Color("#ff8a1f"), "ratio": "get_skill_cooldown_ratio",
+	{"id": "skill", "action": "skill", "glyph": "skill", "ratio": "get_skill_cooldown_ratio",
 		"flight": "is_skill_in_flight"},
-	{"id": "ult", "action": "ultimate", "glyph": "ult", "color": Color("#ff8a1f"), "signal": "ultimate_changed"},
+	{"id": "ult", "action": "ultimate", "glyph": "ult", "signal": "ultimate_changed"},
 ]
 
 const HUB_SCENE := "res://src/levels/hub/hub.tscn"
@@ -92,6 +94,7 @@ func _ready() -> void:
 	_build_icons()
 	_player = Feedback.local_hero_near(self)   # le héros de CE poste, même s'il n'est pas premier du groupe (E03b)
 	if _player:
+		_apply_hero_accent(str(_player.get("hero_id")))
 		_player.connect("health_changed", _on_health_changed)
 		_on_health_changed(_player.get("health"), _player.get("max_health"))
 		_player.connect("xp_changed", _on_xp_changed)
@@ -464,10 +467,22 @@ func _build_icons() -> void:
 		var icon: Control = AbilityIcon.new()
 		icon.name = "Icon_%s" % slot["id"]
 		icon.set("glyph", slot["glyph"])
-		icon.set("accent", slot["color"])
+		icon.set("accent", slot.get("color", UiTheme.IVORY))   # accent du héros posé par _apply_hero_accent
 		row.add_child(icon)
 		icons[slot["id"]] = icon
 		_ready_state[slot["id"]] = true
+
+
+## Accent des icônes sans couleur fixe (compétence, ultime) : couleur du héros, ou ivoire neutre si elle tombe dans
+## un code réservé de la bible (audit du 2026-12-04, point 18).
+func _apply_hero_accent(hero_id: String) -> void:
+	var accent := Model.hero_ability_accent(Roster.COLORS.get(hero_id, UiTheme.IVORY),
+		GameData.get_domain("feedback"), cfg)
+	for slot: Dictionary in ABILITY_SLOTS:
+		if not slot.has("color") and icons.has(slot["id"]):
+			var icon: Control = icons[slot["id"]]
+			icon.set("accent", accent)
+			icon.queue_redraw()
 
 
 ## Fondu de la barre de compétences au K.O. du héros local (demande de Juan David, 2026-11-26 : le corps filmé par
