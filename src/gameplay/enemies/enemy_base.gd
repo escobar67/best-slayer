@@ -217,10 +217,15 @@ func _make_elite() -> void:
 	var extra_resist := float(stats["knockback_resist"]) - knockback_resist
 	if extra_resist > 0.0:
 		stat_block.add_modifier(&"knockback_resist", "flat", extra_resist, "elite")
-	_base_color = _base_color.lerp(Color(0.75, 0.12, 0.1), 0.55)
-	_mat.albedo_color = _base_color
-	for material: BaseMaterial3D in _model_mats:
-		material.albedo_color = Color(1.0, 0.62, 0.55)
+	# Audit point 16 : l'Élite garde la teinte de son type (bible §4, le rouge est réservé au corps à corps) ;
+	# il est signalé par sa taille et un liseré neutre blanc-argent (enemies.json > elite > visual)
+	var visual: Dictionary = elite.get("visual", {})
+	var rim := float(visual.get("rim", 0.9))
+	var rim_tint := float(visual.get("rim_tint", 0.0))
+	for material: BaseMaterial3D in [_mat] + _model_mats:
+		material.rim_enabled = true
+		material.rim = rim
+		material.rim_tint = rim_tint
 	var shape_node := $CollisionShape3D as CollisionShape3D
 	var shape := shape_node.shape.duplicate() as Shape3D
 	if shape is CapsuleShape3D:
