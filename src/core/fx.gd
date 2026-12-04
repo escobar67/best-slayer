@@ -104,6 +104,16 @@ static func ground_hit(parent: Node, pos: Vector3, radius: float, color: Color, 
 ## Éclair bref entre deux points : trait brisé à cœur blanc et halo coloré, visible sous tous les angles.
 ## `jag` règle la brisure : 1 = éclair (énergie, Faille), proche de 0 = trait de braise ou de lumière.
 static func beam(parent: Node, from: Vector3, to: Vector3, color: Color, duration := 0.18, jag := 1.0) -> void:
+	if from.distance_to(to) < 0.05 or parent == null or not parent.is_inside_tree() or _over_cap():
+		return
+	# Budget de lisibilité (audit point 49, 2026-12-04) : l'éclair était seulement plafonné, jamais réduit en mêlée
+	if _budget(parent, duration) <= 0.0:
+		return
+	_beam(parent, from, to, color, duration, jag)
+
+
+## Tracé de l'éclair sans passer par le budget (déjà accordé par `beam` ou `nova`) ; plafonné et suivi.
+static func _beam(parent: Node, from: Vector3, to: Vector3, color: Color, duration: float, jag: float) -> void:
 	var length := from.distance_to(to)
 	if length < 0.05 or parent == null or not parent.is_inside_tree() or _over_cap():
 		return
@@ -226,7 +236,10 @@ static func impact(parent: Node, pos: Vector3, radius: float, color: Color, dura
 
 ## Colonne de lumière (ultimes, montée de niveau, réapparition) : jaillit, s'affine et s'éteint.
 static func pillar(parent: Node, pos: Vector3, color: Color, radius := 1.0, height := 7.0, duration := 0.55) -> void:
-	if parent == null or not parent.is_inside_tree():
+	# Compté au plafond et au budget de lisibilité comme les autres effets (audit point 49, 2026-12-04)
+	if parent == null or not parent.is_inside_tree() or _over_cap():
+		return
+	if _budget(parent, duration) <= 0.0:
 		return
 	var node := MeshInstance3D.new()
 	node.mesh = _shared_pillar()
@@ -235,7 +248,7 @@ static func pillar(parent: Node, pos: Vector3, color: Color, radius := 1.0, heig
 	mat.set_shader_parameter("color", Color(color.r, color.g, color.b, 0.6 * color.a))
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.add_to_group(&"fx")   # effet local, jamais répliqué (ADR-0005)
+	_track(node)   # groupe « fx » (effet local, jamais répliqué, ADR-0005) et compte du plafond
 	parent.add_child(node)
 	node.global_position = pos + Vector3(0.0, height * 0.5, 0.0)
 	node.scale = Vector3(radius * 0.3, height, radius * 0.3)
@@ -249,11 +262,20 @@ static func pillar(parent: Node, pos: Vector3, color: Color, radius := 1.0, heig
 
 
 ## Éclairs rayonnants au sol autour d'un point (libération d'ultime, explosion d'énergie).
+## Un seul passage au budget pour toute la nova (audit point 49) : à demi-budget, moitié moins d'éclairs ; chaque
+## éclair reste compté au plafond (`_beam`).
 static func nova(parent: Node, pos: Vector3, radius: float, color: Color, bolts := 7, duration := 0.28) -> void:
-	for i in bolts:
-		var angle := TAU * (float(i) + 0.5 * _h(i, 5)) / float(bolts)
+	if parent == null or not parent.is_inside_tree() or bolts <= 0 or _over_cap():
+		return
+	var scale := _budget(parent, duration)
+	if scale <= 0.0:
+		return
+	var shown := maxi(roundi(float(bolts) * scale), 1)
+	for i in shown:
+		var angle := TAU * (float(i) + 0.5 * _h(i, 5)) / float(shown)
 		var dir := Vector3(cos(angle), 0.0, sin(angle))
-		beam(parent, pos + Vector3(0.0, 0.25, 0.0) + dir * 0.4, pos + Vector3(0.0, 0.15, 0.0) + dir * radius, color, duration)
+		_beam(parent, pos + Vector3(0.0, 0.25, 0.0) + dir * 0.4, pos + Vector3(0.0, 0.15, 0.0) + dir * radius, color,
+			duration, 1.0)
 
 
 ## Bouffée de flamme : halo additif qui monte, rétrécit et s'éteint (traînée des croissants de Sévère).

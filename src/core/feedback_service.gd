@@ -24,6 +24,7 @@ const HeroReadability := preload("res://src/vfx/hero_readability.gd")
 const FlashGate := preload("res://src/core/feedback/flash_gate.gd")
 const SparkModel := preload("res://src/core/feedback/spark_model.gd")
 const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
+const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
 const HitImpact := preload("res://src/vfx/hit_impact.gd")
 const HitRecoilModel := preload("res://src/core/feedback/hit_recoil_model.gd")
 
@@ -276,8 +277,14 @@ func _on_killed(victim: Object, _killer: Object) -> void:
 	var size := float(v.get("_visual_scale")) if v.get("_visual_scale") != null else 1.0
 	var elite := bool(v.get("is_elite"))
 	var mult := float(c.get("elite_mult", 1.6)) if elite else 1.0
-	ImpactSparks.spawn(parent, pos + Vector3(0.0, 0.9 * size, 0.0), Vector3.UP, tint,
-		roundi(float(c.get("sparks", 16)) * mult * scale), float(c.get("speed", 7.5)), life, float(c.get("spark_size", 1.3)))
+	# Gerbe GPU du réservoir partagé (audit point 49, 2026-12-04) : avant, un nœud ImpactSparks par mort recalculait son
+	# maillage à chaque image, hors plafond (30 morts = 30 nœuds). Le réservoir borne les émetteurs (POOL_MAX) ; une
+	# gerbe demandée quand tous sont occupés est omise. Vitesse ramenée à l'échelle des préréglages (÷ 9, comme
+	# FantassinFx._spark), vie rapportée à celle des étincelles du réservoir.
+	var life_mult := life / float((FxBursts.PRESETS[FxBursts.SPARKS] as Dictionary)["life"])
+	FxBursts.emit(parent, FxBursts.SPARKS, pos + Vector3(0.0, 0.9 * size, 0.0), Vector3.UP, tint,
+		roundi(float(c.get("sparks", 16)) * mult * scale), float(c.get("speed", 7.5)) / 9.0,
+		float(c.get("spark_size", 1.3)), life_mult)
 	# Plus d'anneau blanc ni de fissures (2026-11-25, retour de Juan David) : onde d'air, poussière, lueur douce
 	Fx.ground_hit(parent, pos, float(c.get("ring", 1.6)) * size * mult, tint, float(c.get("ground_s", 0.35)))
 
