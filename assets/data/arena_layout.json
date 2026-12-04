@@ -111,7 +111,6 @@
 		"fog_density": 0.0018,
 		"fog_sky_affect": 0.2,
 		"fog_height_density": 0.05,
-		"exposure": 1.0,
 		"sun_color": "#FFE8C8",
 		"sun_energy": 2.2,
 		"sun_rotation_deg": [-32.0, 45.0, 0.0]

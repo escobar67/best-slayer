@@ -1,6 +1,13 @@
 {
 	"schema_version": 1,
 	"_doc": "Étalonnage commun des arènes (audit visuel du 2026-12-03, axe 1 : le Radôme de jour, gris et photoréaliste, sortait de l'univers). src/levels/arena/arena_grade.gd, appliqué par arena_look.gd (Cour, nuit et jour ; Fonderie via fonderie_look.gd, profil « fonderie ») et radome_look.gd (Radôme). Un profil par moment de la journée (arena_maps.json > time). Courbe de couleur par canal (table 1D) : noir → shadow, gris moyen (à mid_at) → mid, blanc → highlight ; ombres froides bleu nuit / cyan, hautes lumières chaudes or, la palette de l'écran de préparation. saturation_cap : plafond de saturation (grandes surfaces désaturées, art bible). fog_color / fog_density_min / fog_sky_affect / fog_aerial_perspective : brume de profondeur teintée, qui teinte aussi le ciel ; vol_fog_albedo : couleur du brouillard volumétrique (qualité haute). Choix artistique à valider par Juan David (option « jour céleste » recommandée, en attente).",
+	"tonemap": {
+		"_doc": "Tonemapper commun de toutes les arènes (audit du 2026-12-04, point 46 : la Cour et la Fonderie étaient en ACES, le Radôme en AgX, chacun avec son exposition). Lu par ArenaGrade.apply_tonemap (arena_grade.gd), appelé par arena_look.gd (Cour, nuit et jour), fonderie_look.gd et radome_look.gd (blocage et rendu « AAA ») ; aucune arène ne règle plus sa propre exposition. mode : agx (seul accepté). exposure : Environment.tonemap_exposure. white : point blanc AgX (Environment.tonemap_agx_white, Godot 4.6+ ; tonemap_white ne sert pas en AgX). agx_contrast : Environment.tonemap_agx_contrast (Godot 4.6+, 1,25 par défaut). L'effet néon de nuit (neon_night.gd) multiplie cette exposition, il ne la remplace pas.",
+		"mode": "agx",
+		"exposure": 1.15,
+		"white": 12.0,
+		"agx_contrast": 1.4
+	},
 	"decor_desaturation": {
 		"_doc": "Désaturation progressive de la Cour (arena_look.gd > _process, via l'Environment) pour faire ressortir les effets : saturation start au début, end à time_s secondes de partie, toujours bornée par le saturation_cap du profil (audit du 2026-12-04, point 14). Passe par l'Environment : touche encore les effets (voir l'audit, point 14, partie 2).",
 		"start": 1.0,

@@ -105,8 +105,8 @@ func _dress_environment(arena: Node) -> void:
 	_env.ambient_light_color = Color(0.5, 0.51, 0.57)
 	_env.ambient_light_energy = AMBIENT_ENERGY
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 1.05
+	# Tonemapper commun des arènes (audit du 2026-12-04, point 46) : arena_grade.json > tonemap
+	ArenaGrade.apply_tonemap(_env)
 	_env.glow_enabled = true
 	_env.glow_intensity = 0.55
 	_env.glow_bloom = 0.0
@@ -172,7 +172,6 @@ func _dress_day(arena: Node, c: Dictionary) -> void:
 		_env.fog_density = float(c.get("fog_density", 0.003))
 		_env.fog_sky_affect = float(c.get("fog_sky_affect", 0.2))
 		_env.fog_height_density = float(c.get("fog_height_density", 0.05))
-		_env.tonemap_exposure = float(c.get("exposure", 1.0))
 	var sun := arena.get_node_or_null("Sun") as DirectionalLight3D
 	if sun != null:
 		sun.light_color = Color(str(c.get("sun_color", "#FFE8C8")))

@@ -28,6 +28,22 @@ static func desaturation() -> Dictionary:
 	return GameData.get_domain("arena_grade").get("decor_desaturation", {})
 
 
+## Tonemapper commun des arènes (`arena_grade.json > tonemap`, audit du 2026-12-04, point 46) : AgX, exposition et point
+## blanc AgX identiques pour la Cour, la Fonderie et le Radôme. Valeurs absolues : rappelable sans rien accumuler.
+## Sans données chargées, pose AgX avec les réglages par défaut de Godot. Exemple : `ArenaGrade.apply_tonemap(env)`.
+## API Godot 4.6+ : `tonemap_agx_white` et `tonemap_agx_contrast` (vérifiées sur 4.7.2, ClassDB).
+static func apply_tonemap(env: Environment) -> void:
+	if env == null:
+		return
+	var t: Dictionary = {}
+	if GameData.get_state() != GameData.State.NOT_LOADED:
+		t = GameData.get_domain("arena_grade").get("tonemap", {})
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = float(t.get("exposure", 1.0))
+	env.tonemap_agx_white = float(t.get("white", 16.29))
+	env.tonemap_agx_contrast = float(t.get("agx_contrast", 1.25))
+
+
 ## Saturation de l'environnement à `elapsed` secondes de partie : rampe `start` → `end` sur `time_s`, toujours bornée
 ## par le `saturation_cap` du profil `p` (audit du 2026-12-04, point 14 : la rampe écrasait le plafond). Pure.
 ## Exemple : profil de jour (plafond 0,94), rampe 1,0 → 0,72 sur 1500 s : 0,94 à 0 s, 0,86 à 750 s, 0,72 à 1500 s.

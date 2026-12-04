@@ -107,8 +107,6 @@ static func apply_aaa(env: Environment, c: Dictionary, quality: int, video: Dict
 	env.glow_intensity = float(c.get("glow_intensity", 0.35))
 	env.glow_bloom = float(c.get("glow_bloom", 0.03))
 	env.glow_hdr_threshold = float(c.get("glow_threshold", 1.1))
-	env.tonemap_exposure = float(c.get("exposure", 1.05))
-	env.tonemap_white = float(c.get("white", 6.0))
 	env.adjustment_contrast = float(c.get("contrast", 1.12))
 	env.adjustment_saturation = float(c.get("saturation", 0.98))
 	env.ambient_light_energy = float(c.get("ambient_energy", 0.32))
@@ -129,8 +127,6 @@ static func day_environment(detailed := false) -> Environment:
 		env.ambient_light_energy = 0.38
 		env.fog_density = 0.00035
 		env.fog_sky_affect = 0.1
-		env.tonemap_mode = Environment.TONE_MAPPER_AGX
-		env.tonemap_exposure = 1.1
 		env.adjustment_enabled = true
 		env.adjustment_contrast = 1.08
 		env.adjustment_saturation = 0.95
@@ -154,7 +150,8 @@ static func _environment(sky: Sky) -> Environment:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.5
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	# Tonemapper commun des arènes (audit du 2026-12-04, point 46) : arena_grade.json > tonemap
+	ArenaGrade.apply_tonemap(env)
 	env.ssao_enabled = true
 	env.glow_enabled = true
 	env.glow_intensity = 0.4
