@@ -17,14 +17,19 @@ const GameData := preload("res://src/core/game_data.gd")
 const VIGNETTE_SHADER := preload("res://assets/shaders/post_vignette.gdshader")
 const ArenaGrade := preload("res://src/levels/arena/arena_grade.gd")
 const FloorWetMask := preload("res://src/levels/arena/floor_wet_mask.gd")
+const ArenaProbe := preload("res://src/levels/arena/arena_probe.gd")
 
 ## Énergie de la lumière ambiante de nuit (sans mutateur) : les zones à l'ombre de la lune restent lisibles
 const AMBIENT_ENERGY := 0.55
 
 ## Désaturation progressive : rampe `arena_grade.json > decor_desaturation`, bornée par le `saturation_cap` du profil
-## d'étalonnage (relevés une fois dans `_ready`, lus à chaque image par `_process`)
+## d'étalonnage (relevés une fois dans `_ready`, lus à chaque image par `_process`). Posée sur les matériaux du décor
+## (paramètre global `decor_saturation`), jamais sur l'Environment : effets, télégraphes, ennemis, héros et HUD
+## gardent leur saturation (audit du 2026-12-04, point 14).
 var _sat_ramp := {}
 var _sat_profile := {}
+## Dernière saturation du décor envoyée au rendu (-1 : aucune) : n'écrit le paramètre global que s'il change
+var _decor_sat := -1.0
 
 var _env: Environment
 var _waves: Node
@@ -52,6 +57,9 @@ var look := 0
 var quality := 2
 ## Cour en plein jour (carte dont `time` vaut « day ») : éclairage `lighting_jour` / `lighting_peint_jour`
 var day := false
+## Sonde de reflets de la carte (`arena_maps.json > maps.<carte>.reflection_probe`, audit du 2026-12-04 point 45) ;
+## null en qualité basse ou sans données. Sa capture unique se fait au premier rendu, Cour déjà posée (ajout différé).
+var probe: ReflectionProbe
 
 
 func _ready() -> void:
@@ -60,6 +68,7 @@ func _ready() -> void:
 	day = is_day_map(arena)
 	_sat_ramp = ArenaGrade.desaturation()
 	_sat_profile = ArenaGrade.profile(_grade_id())
+	_update_decor_saturation(0.0)
 	_dress_environment(arena)
 	if day:
 		_dress_day(arena, GameData.get_domain("arena_layout").get("lighting_jour", {}))
@@ -146,6 +155,17 @@ static func is_day_map(arena: Node) -> bool:
 
 ## Profil d'étalonnage commun (`arena_grade.json > profiles`) : celui du moment de la journée de la carte. Les arènes
 ## qui héritent de cet habillage (la Fonderie) peuvent nommer le leur.
+## Carte de repli de la sonde de reflets quand l'arène ne porte pas `map_id` (point 45). Les sous-classes la changent.
+func _probe_map_id() -> String:
+	return "cour_jour" if day else "cour"
+
+
+## Vrai : le plafond de saturation du profil est posé sur l'Environment. La Cour le porte sur ses matériaux de décor
+## (`decor_saturation`, point 14) et renvoie faux ; une arène dont le décor ne lit pas ce paramètre (Fonderie) le garde.
+func _cap_on_environment() -> bool:
+	return false
+
+
 func _grade_id() -> String:
 	return "day" if day else "night"
 
@@ -190,10 +210,26 @@ func _dress_walls(arena: Node) -> void:
 
 func _process(_delta: float) -> void:
 	_follow_camera()
-	if _env == null or _waves == null:
+	if _waves == null:
 		return
-	# Bornée par le plafond de l'étalonnage : ne l'écrase plus (audit du 2026-12-04, point 14)
-	_env.adjustment_saturation = ArenaGrade.saturation_at(float(_waves.get("elapsed")), _sat_ramp, _sat_profile)
+	_update_decor_saturation(float(_waves.get("elapsed")))
+
+
+## Saturation du décor à `elapsed` secondes : rampe bornée par le plafond (`ArenaGrade.saturation_at`), posée sur le
+## paramètre global `decor_saturation` seulement quand elle change (audit du 2026-12-04, point 14).
+func _update_decor_saturation(elapsed: float) -> void:
+	var sat := ArenaGrade.saturation_at(elapsed, _sat_ramp, _sat_profile)
+	if absf(sat - _decor_sat) < 0.0005:
+		return
+	_decor_sat = sat
+	ArenaGrade.set_decor_saturation(sat)
+
+
+## Le paramètre global survit à la scène : le hub et les autres arènes (mêmes matériaux de pierre) repartent en
+## pleine couleur.
+func _exit_tree() -> void:
+	ArenaGrade.set_decor_saturation(1.0)
+	_decor_sat = -1.0
 
 
 # --- Rendu « peint » (graphismes du 2026-11-22) ----------------------------------------------------------------------
@@ -263,6 +299,7 @@ func apply_look() -> void:
 	_applied_key = key
 	look = clampi(int(video.get("render_look", 1)), 0, 1)
 	quality = clampi(int(video.get("fx_quality", 2)), 0, 2)
+	probe = ArenaProbe.sync(self, probe, ArenaProbe.config_for(get_parent(), _probe_map_id()), quality)
 	if _env == null:
 		return
 	var night := get_node_or_null("NeonNight")
@@ -274,7 +311,8 @@ func apply_look() -> void:
 	else:
 		_apply_painted(_painted_cfg(), video)
 	# Étalonnage commun des arènes (audit visuel du 2026-12-03) : même signature de couleur que le Radôme
-	ArenaGrade.apply(_env, _grade_id())
+	# Plafond de saturation porté par le décor (`_update_decor_saturation`), pas par l'Environment (point 14)
+	ArenaGrade.apply(_env, _grade_id(), _cap_on_environment())
 	if night_on:
 		night.call("_darken")
 

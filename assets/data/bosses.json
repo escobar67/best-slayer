@@ -141,9 +141,20 @@
 			"loops": ["attack_pilon", "attack_chain"],
 			"step_interval": 0.55,
 			"telegraph": "#E0331F",
-			"glow": 1.2,
+			"glow": 0.6,
 			"glow_boost": 1.5,
-			"brightness": 1.15
+			"brightness": 1.0,
+			"materials": {
+				"_doc": "Audit 2026-12-04 point 44 (src/core/toon.gd > material_settings) : acier patiné au lieu du plâtre rosé (brightness 1,15 et bridage rugosité ≥ 0,75 / métal ≤ 0,15 blanchissaient la texture) ; glow abaissé de 1,2 à 0,6 : la grille rouge saturait en rose. Mêmes clés que enemies.json > materials.",
+				"surfaces": {
+					"contremaitre_peint": {
+						"metallic": 0.35,
+						"roughness": 0.55,
+						"specular": 0.45,
+						"wear": { "size": 256, "seed": 45, "roughness_frequency": 0.08, "roughness_min": 0.6, "grime": 0.3, "grime_frequency": 0.025, "grime_scale": 0.8 }
+					}
+				}
+			}
 		},
 		"epithet": "Maître des presses de la Fonderie",
 		"health": 6000.0,

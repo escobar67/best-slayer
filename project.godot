@@ -59,6 +59,10 @@ rendering_device/driver.windows="d3d12"
 
 [shader_globals]
 
+decor_saturation={
+"type": "float",
+"value": 1.0
+}
 occl_hero={
 "type": "vec4",
 "value": Vector4(0.5, 0.5, 0, 0)

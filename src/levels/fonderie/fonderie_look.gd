@@ -6,6 +6,8 @@ extends "res://src/levels/arena/arena_look.gd"
 ## effets des options vidéo (SSR, SSIL, brouillard volumétrique, contre-jour, lumière du héros, vignette), étalonnage
 ## `ArenaGrade`, désaturation progressive du décor et mutateur « Nuit Néon ». Tout cela vient de `arena_look.gd` ;
 ## seuls l'environnement, le soleil et les réglages du rendu peint (`arena_fonderie.json > lighting_peint`) changent.
+## Sonde de reflets de la carte (`arena_maps.json > fonderie > reflection_probe`, audit du 2026-12-04 point 45),
+## posée par `arena_look.gd > apply_look` selon la qualité des effets.
 
 
 func _ready() -> void:
@@ -53,6 +55,11 @@ func _painted_cfg() -> Dictionary:
 	return GameData.get_domain("arena_fonderie").get("lighting_peint", {})
 
 
+## Carte de repli de la sonde de reflets (point 45) quand l'arène ne porte pas `map_id`.
+func _probe_map_id() -> String:
+	return "fonderie"
+
+
 ## Environnement couvert de la Fonderie (centre sombre et mat, bible d'art § 6 ; les télégraphes ressortent).
 static func overcast_environment() -> Environment:
 	var sky_mat := ProceduralSkyMaterial.new()
@@ -81,3 +88,14 @@ static func overcast_environment() -> Environment:
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.05
 	return env
+
+
+## Le décor de la Fonderie ne lit pas `decor_saturation` : son plafond de saturation reste sur l'Environment (point 14).
+func _cap_on_environment() -> bool:
+	return true
+
+
+## Sonde de reflets selon la qualité des effets (point 45), sans repasser tout le rendu.
+## Exemple : `look.apply_quality({"fx_quality": 0})` retire la sonde.
+func apply_quality(video: Dictionary) -> void:
+	probe = ArenaProbe.sync(self, probe, ArenaProbe.config_for(get_parent(), _probe_map_id()), clampi(int(video.get("fx_quality", 2)), 0, 2))

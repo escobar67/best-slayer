@@ -163,3 +163,45 @@ func test_f11_and_alt_enter_toggle_fullscreen_and_window() -> void:
 	alt_enter.pressed = true
 	svc.call("_input", alt_enter)
 	assert_int(int((svc.get("video") as Dictionary)["window_mode"])).is_equal(1)
+
+
+# --- Pile de rendu (audit 2026-12-04, point 47) ------------------------------------------------------
+
+## Un profil de la version 3 (MSAA 2x + TAA, ancien défaut) se charge en TAA seul et garde ses autres réglages.
+func test_old_profile_with_msaa_and_taa_loads_as_taa_only() -> void:
+	var p := _dir.path_join("settings.cfg")
+	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "version", 3)
+	cfg.set_value("video", "msaa_3d", 1)
+	cfg.set_value("video", "taa", true)
+	cfg.set_value("video", "scale_3d", 0.8)
+	cfg.set_value("video", "fov", 95.0)
+	cfg.save(p)
+	var svc: Node = auto_free(ServiceScript.new())
+	svc.call("load_settings", p)
+	var video: Dictionary = svc.get("video")
+	assert_int(int(video["msaa_3d"])).is_equal(0)
+	assert_bool(bool(video["taa"])).is_true()
+	assert_float(float(video["scale_3d"])).is_equal_approx(0.8, 0.0001)
+	assert_float(float(video["fov"])).is_equal(95.0)
+	assert_bool(bool(video["native_resolution"])).is_false()
+
+
+## « Résolution native » : appliquée au viewport (échelle 1, pas de FSR même en 4K) et écrite dans settings.cfg.
+func test_native_resolution_is_applied_and_saved() -> void:
+	var p := _dir.path_join("settings.cfg")
+	var svc: Node = auto_free(ServiceScript.new())
+	svc.call("load_settings", p)
+	var vp: SubViewport = auto_free(SubViewport.new())
+	svc.call("apply_render_scale_to", vp, 2160, "forward_plus")
+	assert_float(vp.scaling_3d_scale).is_equal_approx(0.5, 0.0001)
+	assert_int(vp.scaling_3d_mode).is_equal(Viewport.SCALING_3D_MODE_FSR2)
+	svc.call("set_video", "native_resolution", true)
+	svc.call("apply_render_scale_to", vp, 2160, "forward_plus")
+	assert_float(vp.scaling_3d_scale).is_equal(1.0)
+	assert_int(vp.scaling_3d_mode).is_equal(Viewport.SCALING_3D_MODE_BILINEAR)
+	var reloaded: Node = auto_free(ServiceScript.new())
+	reloaded.call("load_settings", p)
+	var video: Dictionary = reloaded.get("video")
+	assert_bool(bool(video["native_resolution"])).is_true()
+	assert_int(int(video["msaa_3d"])).is_equal(0)

@@ -1720,6 +1720,9 @@ msgstr "Anticrénelage (MSAA)"
 msgid "options.echelle_de_rendu_d"
 msgstr "Échelle de rendu 3D"
 
+msgid "options.resolution_native"
+msgstr "Résolution native (3D à la taille de l’écran)"
+
 msgid "options.champ_de_vision"
 msgstr "Champ de vision"
 

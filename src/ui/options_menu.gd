@@ -230,6 +230,8 @@ func _build_video() -> void:
 	_option(page, tr("options.anticrenelage_msaa"), MSAA.map(func(k: String) -> String: return tr(k)), int(Settings.video["msaa_3d"]), func(i: int) -> void: Settings.set_video("msaa_3d", i))
 	_check(page, tr("options.taa"), bool(Settings.video["taa"]), func(on: bool) -> void: Settings.set_video("taa", on))
 	_slider(page, tr("options.echelle_de_rendu_d"), 0.5, 1.0, 0.05, float(Settings.video["scale_3d"]), func(v: float) -> void: Settings.set_video("scale_3d", v))
+	# Audit 47 : 3D à la taille de l'écran (pas de plafond 1080p, curseur d'échelle ignoré), plus net mais plus coûteux
+	_check(page, tr("options.resolution_native"), bool(Settings.video["native_resolution"]), func(on: bool) -> void: Settings.set_video("native_resolution", on))
 	_slider(page, tr("options.champ_de_vision"), 60.0, 110.0, 1.0, float(Settings.video["fov"]), func(v: float) -> void: Settings.set_video("fov", v),
 			VALUE_DEGREES)
 	_option(page, tr("options.ombres"), SHADOWS.map(func(k: String) -> String: return tr(k)), int(Settings.video["shadows"]), func(i: int) -> void: Settings.set_video("shadows", i))

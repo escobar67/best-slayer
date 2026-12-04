@@ -68,3 +68,59 @@ func test_unknown_profile_changes_nothing() -> void:
 	ArenaGrade.apply(env, "aube")
 	assert_bool(env.adjustment_enabled).is_false()
 	assert_object(env.adjustment_color_correction).is_null()
+
+
+# --- Audit du 2026-12-04, point 14, partie 2 : la désaturation touche le décor, pas les effets -----------------------
+
+## Matériaux du décor des arènes qui suivent `decor_saturation`
+const DECOR_SHADERS := ["res://assets/shaders/arena_floor.gdshader", "res://assets/shaders/arena_stone.gdshader",
+	"res://assets/shaders/arena_decor_flat.gdshader", "res://assets/shaders/arena_decor_cloth.gdshader"]
+
+
+func test_apply_without_environment_cap_leaves_the_environment_saturated() -> void:
+	# Arrange
+	var env := Environment.new()
+	env.adjustment_saturation = 1.0
+	# Act : la Cour porte le plafond sur son décor
+	ArenaGrade.apply(env, "day", false)
+	# Assert : courbe posée, saturation de l'image intacte
+	assert_object(env.adjustment_color_correction).is_not_null()
+	assert_float(env.adjustment_saturation).is_equal_approx(1.0, 0.0001)
+
+
+func test_decor_saturation_global_is_declared_at_full_colour() -> void:
+	var key := "shader_globals/" + String(ArenaGrade.DECOR_GLOBAL)
+	assert_bool(ProjectSettings.has_setting(key)).is_true()
+	var g: Dictionary = ProjectSettings.get_setting(key)
+	assert_str(str(g["type"])).is_equal("float")
+	assert_float(float(g["value"])).is_equal_approx(1.0, 0.0001)
+
+
+func test_decor_materials_read_the_global_and_effects_do_not() -> void:
+	# Le décor passe son albédo par decor_desaturate (directement ou par l'include commun)
+	var flat_inc := FileAccess.get_file_as_string("res://assets/shaders/arena_decor_flat.gdshaderinc")
+	assert_str(flat_inc).contains("ALBEDO = decor_desaturate(")
+	for path: String in DECOR_SHADERS:
+		var code := (load(path) as Shader).code
+		assert_bool(code.contains("ALBEDO = decor_desaturate(") or code.contains("arena_decor_flat.gdshaderinc")) \
+			.override_failure_message(path).is_true()
+	# Aucun shader d'effet, de télégraphe, de héros ou d'ennemi ne lit la désaturation du décor
+	for file: String in DirAccess.get_files_at("res://assets/shaders/"):
+		if not file.ends_with(".gdshader"):
+			continue
+		if file.begins_with("fx_") or file.begins_with("enemy_") or file.begins_with("hero_") or file in [
+				"energy_blade.gdshader", "slash_arc.gdshader", "weapon_aura.gdshader", "health_bar.gdshader",
+				"rim_flash.gdshader", "outline.gdshader", "transfo_ring.gdshader"]:
+			var code := FileAccess.get_file_as_string("res://assets/shaders/" + file)
+			assert_str(code).override_failure_message(file).not_contains("decor_saturation")
+
+
+func test_arena_materials_desaturable_ones_use_the_decor_shaders() -> void:
+	var mats := preload("res://src/levels/arena/arena_materials.gd").new()
+	for m: ShaderMaterial in [mats.floor_mat, mats.stone_pale, mats.stone_mid, mats.cloth, mats.bronze, mats.wax]:
+		assert_bool(m.shader.resource_path in DECOR_SHADERS).override_failure_message(m.shader.resource_path).is_true()
+	# Les flammes des bougies (source de lumière) gardent leur couleur
+	assert_object(mats.flame).is_instanceof(StandardMaterial3D)
+	# Même couleur qu'avant la conversion (StandardMaterial3D du 2026-11-14)
+	assert_bool((mats.bronze.get_shader_parameter("albedo") as Color).is_equal_approx(Color(0.32, 0.25, 0.17))).is_true()
+	assert_float(float(mats.cloth.get_shader_parameter("roughness"))).is_equal_approx(0.95, 0.0001)

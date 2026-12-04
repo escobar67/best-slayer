@@ -4,6 +4,7 @@
 	"default": "cour",
 	"_doc_fonderie": "La Fonderie (2026-12-03, bible d'art § La Fonderie) : cour carrée de 48 m (muret à 24 m du centre, arena_fonderie.json). arena_half_size 22,5 : apparitions et réapparitions à 1,5 m du muret (comme au Radôme) ; escape_margin 1,8 : au-delà de 24,3 m le centre de l'ennemi (rayon 0,45 m) est dans le muret ou derrière (collision de 24 à 28 m) et il est ramené ; un ennemi plaqué contre la face reste à 23,55 m (bug du 2026-12-04 : à 2,5, un ennemi enfoncé dans le muret n'était jamais ramené) ; boss_arena_edge 24 : la face du muret, comme dans la scène de test. respawn_probe : les points de réapparition de la grille (match_server.gd > safe_point) qui touchent un socle sont écartés. Portes : milieux des côtés à 22,5 m et diagonales à 22,6 m (au-delà de l'anneau d'apparition de 22 m), sur les dalles plates, loin des deux socles.",
 	"_doc_reverb": "Réverbération par carte (audit point 65, 2026-12-04) : « reverb » de chaque carte, recopié sur l'AudioEffectReverb du bus Effets (default_bus_layout.tres, désactivé hors arène) par Audio.set_arena_reverb au chargement de l'arène (wave_manager.gd), coupé à sa sortie. Champs Godot de AudioEffectReverb : room_size 0..1 (taille de la salle), damping 0..1 (absorption des aigus : faible = métal qui sonne), spread 0..1 (largeur stéréo), hipass 0..1 (coupe le grave de la queue, garde les impacts nets), dry / wet 0..1 (son direct / réverbéré : wet ≤ 0,2 pour ne pas noyer les télégraphes P1), predelay_msec (écart avant la première réflexion, ms ; grand = grand volume), predelay_feedback 0..1. Cour : cour ouverte, queue courte et sombre ; Radôme 12 : grand dôme, la plus longue ; Fonderie : cour murée de métal, réflexions vives. Carte sans « reverb » : sèche. Valeurs de départ, à régler à l'oreille.",
+	"_doc_reflection_probe": "Sonde de reflets de chaque carte (audit du 2026-12-04, point 45 : ambiance plate, aucune sonde ; src/levels/arena/arena_probe.gd). Une ReflectionProbe capturée une fois (UPDATE_ONCE) au chargement de l'arène. size = boîte entière en m [x, y, z] (l'arène, ses murets et ses galeries) ; center = centre de la boîte ; origin_offset = point de capture par rapport au centre (vers 2 m du sol, hauteur des héros) ; intensity = force des reflets ; blend_distance = fondu au bord de la boîte ; box_projection = reflets recalés sur les murs de la boîte (cours carrées) ; interior false = le ciel reste dans la capture ; shadows = ombres dans la capture (coût payé une fois) ; ambient_mode « environment » = lumière ambiante tirée de la capture, différente selon l'orientation des surfaces (casse l'ambiance plate de la couleur unique ; « color » utilise ambient_color × ambient_energy, « disabled » garde l'ambiance de l'environnement) ; min_quality = qualité des effets minimale (0 bas, 1 moyen, 2 haut) : coupée en qualité basse. LightmapGI non posé : bake à faire dans l'éditeur sur GPU. SDFGI non activé : coût non mesurable ici (pas de Vulkan), à mesurer sur le PC de référence.",
 	"order": ["cour", "cour_jour", "radome", "fonderie"],
 	"maps": {
 		"cour": {
@@ -12,6 +13,7 @@
 			"time_key": "map.time.night",
 			"time": "night",
 			"scene": "res://src/levels/arena/arena.tscn",
+			"reflection_probe": { "enabled": true, "min_quality": 1, "size": [64.0, 24.0, 64.0], "center": [0.0, 10.0, 0.0], "origin_offset": [0.0, -8.0, 0.0], "intensity": 1.0, "blend_distance": 2.0, "box_projection": true, "interior": false, "shadows": true, "ambient_mode": "environment", "ambient_color": "#000000", "ambient_energy": 1.0 },
 			"online": true,
 			"arena_overrides": {},
 			"reverb": { "room_size": 0.45, "damping": 0.6, "spread": 0.8, "hipass": 0.1, "dry": 1.0, "wet": 0.08, "predelay_msec": 30.0, "predelay_feedback": 0.2 }
@@ -22,6 +24,7 @@
 			"time_key": "map.time.day",
 			"time": "day",
 			"scene": "res://src/levels/arena/arena_jour.tscn",
+			"reflection_probe": { "enabled": true, "min_quality": 1, "size": [64.0, 24.0, 64.0], "center": [0.0, 10.0, 0.0], "origin_offset": [0.0, -8.0, 0.0], "intensity": 1.0, "blend_distance": 2.0, "box_projection": true, "interior": false, "shadows": true, "ambient_mode": "environment", "ambient_color": "#000000", "ambient_energy": 1.0 },
 			"online": false,
 			"arena_overrides": {},
 			"reverb": { "room_size": 0.45, "damping": 0.6, "spread": 0.8, "hipass": 0.1, "dry": 1.0, "wet": 0.08, "predelay_msec": 30.0, "predelay_feedback": 0.2 }
@@ -32,6 +35,7 @@
 			"time_key": "map.time.day",
 			"time": "day",
 			"scene": "res://src/levels/radome/radome_arena.tscn",
+			"reflection_probe": { "enabled": true, "min_quality": 1, "size": [66.0, 20.0, 66.0], "center": [0.0, 8.0, 0.0], "origin_offset": [0.0, -6.0, 0.0], "intensity": 1.0, "blend_distance": 2.0, "box_projection": false, "interior": false, "shadows": true, "ambient_mode": "environment", "ambient_color": "#000000", "ambient_energy": 1.0 },
 			"online": false,
 			"arena_overrides": { "arena_radius": 28.5, "arena_half_size": 28.5, "boss_arena_edge": 20.0, "escape_margin": 2.2,
 				"gate_points": [[0.0, 25.0], [21.65, 12.5], [21.65, -12.5], [0.0, -25.0], [-21.65, -12.5], [-21.65, 12.5]],
@@ -44,6 +48,7 @@
 			"time_key": "map.time.day",
 			"time": "day",
 			"scene": "res://src/levels/fonderie/fonderie_arena.tscn",
+			"reflection_probe": { "enabled": true, "min_quality": 1, "size": [52.0, 16.0, 52.0], "center": [0.0, 6.0, 0.0], "origin_offset": [0.0, -4.0, 0.0], "intensity": 1.0, "blend_distance": 2.0, "box_projection": true, "interior": false, "shadows": true, "ambient_mode": "environment", "ambient_color": "#000000", "ambient_energy": 1.0 },
 			"online": false,
 			"arena_overrides": { "arena_half_size": 22.5, "boss_arena_edge": 24.0, "escape_margin": 1.8, "respawn_probe": true,
 				"gate_points": [[0.0, -22.5], [16.0, -16.0], [22.5, 0.0], [16.0, 16.0], [0.0, 22.5], [-16.0, 16.0], [-22.5, 0.0], [-16.0, -16.0]],

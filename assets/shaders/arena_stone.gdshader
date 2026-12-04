@@ -4,6 +4,7 @@
 // `tint` règle la valeur : pierre claire en périphérie, plus sombre au centre (estrades, socles).
 shader_type spatial;
 #include "res://assets/shaders/occlusion_cutout.gdshaderinc"
+#include "res://assets/shaders/decor_saturation.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -57,7 +58,7 @@ void fragment() {
 	col *= mix(soot_dark, 1.0, smoothstep(0.0, soot_height, wpos.y - soot_base));
 	col = mix(col, col * 1.35 + vec3(0.02), smoothstep(0.6, 0.95, wnorm.y) * top_dust * 4.0 * m_mid);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	ALBEDO = col;
+	ALBEDO = decor_desaturate(col);   // désaturation progressive du décor (audit du 2026-12-04, point 14)
 	ROUGHNESS = rough;
 	SPECULAR = 0.35;
 }

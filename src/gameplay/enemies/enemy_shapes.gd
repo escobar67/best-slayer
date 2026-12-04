@@ -8,6 +8,7 @@ extends RefCounted
 ##   Pétard (kamikaze) : petit, rond, cerclé, pattes courtes.
 
 const Toon := preload("res://src/core/toon.gd")
+const GameData := preload("res://src/core/game_data.gd")
 
 
 ## Modèles riggés et animés (Chantier 3, 2026-11-14 ; tools/blender/build_enemies.py) : pièces dures sur squelette,
@@ -96,8 +97,13 @@ static func _use_model(enemy: Node3D, body: Node3D, id: String) -> Array:
 	else:
 		holder.call("setup", enemy, id)
 	# Pas de contour : sur un maillage généré et allégé, la coque inversée crée des points noirs
-	var mats: Array = Toon.stylize(model, {"outline": 0.0, "brightness": 1.0, "rim": 0.3, "rim_tint": 0.2})
+	# Métal, rugosité, usure et détails chauds par type (enemies.json > materials, audit 2026-12-04 point 44)
+	var block: Dictionary = (GameData.get_domain("enemies").get("materials", {}) as Dictionary).get(id, {})
+	var mats: Array = Toon.stylize(model, {"outline": 0.0, "brightness": 1.0, "rim": 0.3, "rim_tint": 0.2,
+			"materials": block})
 	for m: BaseMaterial3D in mats:
+		if Toon.is_pbr(m) or m.has_meta(Toon.PBR_META):
+			continue                            # cartes cuites ou réglé par les données
 		m.metallic *= 0.5                       # moins de reflets parasites sur la texture générée
 		m.roughness = maxf(m.roughness, 0.7)
 	return mats
