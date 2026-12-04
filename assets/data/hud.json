@@ -109,5 +109,23 @@
 		"edge_inset_px": 60.0,
 		"bound_m": 300.0,
 		"sound": "team_signal"
+	},
+	"boss_bar": {
+		"_doc": "Barre de vie du boss (2026-12-03). Remplissage pendant l'entrée : fill_share × intro_time du boss. Traîne de dégâts : attend trail_hold s puis rejoint la vie à trail_speed (part de barre / s). Couleurs : vie, traîne claire, fond.",
+		"width_px": 720.0,
+		"height_px": 26.0,
+		"fill_share": 0.9,
+		"trail_hold": 0.45,
+		"trail_speed": 0.55,
+		"hit_flash_s": 0.12,
+		"marker_burst_s": 0.7,
+		"low_ratio": 0.25,
+		"low_pulse_hz": 2.2,
+		"color_fill": "#C4201A",
+		"color_fill_top": "#FF5A3C",
+		"color_trail": "#F4E6C8",
+		"color_back": "#120C0E",
+		"color_frame": "#B9A88A",
+		"color_marker": "#F4E6C8"
 	}
 }
