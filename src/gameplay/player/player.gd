@@ -3042,10 +3042,10 @@ func _build_shake_models() -> void:
 	_kick = CameraKickModel.new(float(kc.get("in_s", 0.03)), float(kc.get("out_s", 0.12)))
 
 
-## Arrêt sur image LOCAL (ADR-0005) : fige l'affichage du héros, de la caméra et des cibles touchées ;
-## la simulation n'est jamais ralentie.
+## Arrêt sur image LOCAL (ADR-0005) : fige l'affichage du corps du héros (arme comprise) et des cibles touchées ;
+## la caméra continue de suivre la visée (audit 2026-12-04 point 33). La simulation n'est jamais ralentie.
 func _hit_stop(duration_ms: int, extra_nodes: Array = []) -> void:
-	var nodes: Array = [body, camera]
+	var nodes: Array = [body]
 	nodes.append_array(extra_nodes)
 	Feedback.hitstop(duration_ms, nodes)
 
