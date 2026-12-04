@@ -105,10 +105,10 @@ func setup(p_boss: Node3D, model_cfg: Dictionary) -> Array:
 	model.scale = Vector3.ONE * float(cfg.get("scale", 2.0))
 	model.position.y = float(cfg.get("offset_y", 0.0))
 	var mats: Array = Toon.stylize(model, {"outline": 0.0, "brightness": float(cfg.get("brightness", 1.0)), "rim": 0.3,
-			"rim_tint": 0.2})
+			"rim_tint": 0.2, "materials": cfg.get("materials", {})})
 	for m: BaseMaterial3D in mats:
-		if Toon.is_pbr(m):
-			continue   # rugosité et métal viennent des cartes cuites (tools/blender/pbr_bake.py)
+		if Toon.is_pbr(m) or m.has_meta(Toon.PBR_META):
+			continue   # cartes cuites (pbr_bake.py) ou métal et rugosité réglés par les données (point 44)
 		m.metallic *= 0.5
 		m.roughness = maxf(m.roughness, 0.7)
 	for mi: Node in model.find_children("*", "MeshInstance3D", true, false):

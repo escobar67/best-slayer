@@ -44,6 +44,16 @@
 			"instable": { "label": "Instable", "radius": 3.5, "damage": 25, "delay": 0.8, "knockback": 8.0, "damage_type": "foudre" }
 		}
 	},
+	"materials": {
+		"_doc": "Matières des modèles 3D par type (audit 2026-12-04 point 44, src/core/toon.gd > material_settings) : metallic, roughness, specular remplacent le bridage par défaut du rendu peint (rugosité ≥ 0,75, métal ≤ 0,15) ; un type absent le garde. surfaces > <nom du matériau du GLB> : réglages propres à ce matériau. wear : usure procédurale sans image (bruit en rugosité × [roughness_min, 1] ; grime = assombrissement maximal en salissure, grime_scale = répétitions par mètre). warm_glow : les parties laiton / ambre de la texture (teinte hue_min à hue_max, 0-1) s'allument en color à energy — ambre discret, hors du rouge (corps à corps) et de l'orange vif (feu), bible artistique §4.",
+		"tank": {
+			"metallic": 0.2,
+			"roughness": 0.6,
+			"specular": 0.5,
+			"wear": { "size": 256, "seed": 44, "roughness_frequency": 0.08, "roughness_min": 0.6, "grime": 0.15, "grime_frequency": 0.025, "grime_scale": 1.5 },
+			"warm_glow": { "color": "#D9902E", "energy": 1.1, "hue_min": 0.09, "hue_max": 0.17, "saturation_min": 0.35, "value_min": 0.3 }
+		}
+	},
 	"types": {
 		"faucheur": {
 			"health": 30, "speed": 4.0, "damage": 15, "armor": 0, "knockback_resist": 0.0, "xp": 2, "cost": 1.0,

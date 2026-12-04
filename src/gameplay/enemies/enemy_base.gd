@@ -507,8 +507,10 @@ func set_glow(amount: float) -> void:
 	var body_mix := float(rim.get("telegraph_body_mix", 0.35)) if _rim != null else 0.35
 	for m: BaseMaterial3D in _model_mats:
 		m.emission_enabled = true
-		m.emission = _mat.emission
-		m.emission_energy_multiplier = amount * body_mix
+		# Détails lumineux au repos (détails chauds du Tank, Toon.GLOW_META) : ils se rallument à la fin de l'alerte
+		var rest := float(m.get_meta(Toon.GLOW_META, 0.0))
+		m.emission = _mat.emission if amount > 0.0 or rest <= 0.0 else Color.BLACK
+		m.emission_energy_multiplier = amount * body_mix if amount > 0.0 else rest
 	if _rim != null:
 		_rim.call("hold", _telegraph_color(), amount * float(rim.get("telegraph_per_glow", 0.45)))
 

@@ -7,7 +7,11 @@ extends RefCounted
 
 ## Métadonnée d'un matériau : énergie d'émission au repos de sa texture de détails lumineux.
 const GLOW_META := &"toon_glow"
-## Réglages du rendu peint (peu de reflets : la lumière est déjà peinte dans les textures)
+## Métadonnée d'un matériau : vrai si son métal et sa rugosité viennent des données (bloc `materials`), que
+## l'appelant ne doit plus brider.
+const PBR_META := &"toon_pbr"
+## Réglages du rendu peint (peu de reflets : la lumière est déjà peinte dans les textures). Bridage par défaut,
+## appliqué à toute matière qui n'a pas de valeur dans les données.
 const ROUGHNESS_MIN := 0.75
 const METALLIC_MAX := 0.15
 const SPECULAR := 0.3
@@ -20,22 +24,43 @@ const PBR_SPECULAR := 0.5
 ## Vrai si le matériau porte des cartes de rugosité ou de métal cuites (audit visuel 2026-12-03, lot 7).
 static func is_pbr(mat: BaseMaterial3D) -> bool:
 	return mat.roughness_texture != null or mat.metallic_texture != null
+## Textures procédurales partagées (usure, détails chauds), une par réglage : jamais régénérées par ennemi.
+static var _wear_cache := {}
+static var _warm_cache := {}
 
 
 ## Stylise un matériau (modifié sur place). Renvoie le matériau.
+## Option `pbr` (audit 2026-12-04, point 44) : réglages de la matière lus dans les données (voir `material_settings`) —
+## `metallic`, `roughness`, `specular` remplacent le bridage par défaut ; `wear` ajoute l'usure procédurale.
 static func stylize_material(mat: BaseMaterial3D, opts: Dictionary = {}) -> BaseMaterial3D:
+	var pbr: Dictionary = opts.get("pbr", {})
 	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 	mat.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
-	if is_pbr(mat):
+	# Cartes cuites seulement : une rugosité d'usure posée par `apply_wear` (méta PBR_META) n'en est pas une
+	var baked := is_pbr(mat) and not mat.has_meta(PBR_META)
+	if baked:
 		# Cartes rugosité/métal cuites (boss, accessoires : tools/blender/pbr_bake.py) : elles portent la matière,
 		# texel par texel ; les plafonds du rendu peint les écraseraient en un reflet uniforme « plastique »
 		mat.roughness = 1.0
 		mat.metallic = 1.0
 		mat.metallic_specular = PBR_SPECULAR
 	else:
-		mat.roughness = maxf(mat.roughness, ROUGHNESS_MIN)
-		mat.metallic = minf(mat.metallic, METALLIC_MAX)
-		mat.metallic_specular = minf(mat.metallic_specular, SPECULAR)
+		if pbr.has("roughness"):
+			mat.roughness = clampf(float(pbr["roughness"]), 0.0, 1.0)
+		else:
+			mat.roughness = maxf(mat.roughness, ROUGHNESS_MIN)
+		if pbr.has("metallic"):
+			mat.metallic = clampf(float(pbr["metallic"]), 0.0, 1.0)
+		else:
+			mat.metallic = minf(mat.metallic, METALLIC_MAX)
+		if pbr.has("specular"):
+			mat.metallic_specular = clampf(float(pbr["specular"]), 0.0, 1.0)
+		else:
+			mat.metallic_specular = minf(mat.metallic_specular, SPECULAR)
+		if pbr.has("roughness") or pbr.has("metallic"):
+			mat.set_meta(PBR_META, true)
+	if not baked:
+		apply_wear(mat, pbr.get("wear", {}) as Dictionary)
 	mat.rim_enabled = true
 	mat.rim = float(opts.get("rim", RIM))
 	mat.rim_tint = float(opts.get("rim_tint", RIM_TINT))
@@ -49,10 +74,13 @@ static func stylize_material(mat: BaseMaterial3D, opts: Dictionary = {}) -> Base
 
 
 ## Stylise tous les maillages sous `root` (matériaux dupliqués : propres à cette instance).
-## Options : outline, rim, rim_tint, brightness, et glow (multiplicateur de l'éclat des textures d'émission).
+## Options : outline, rim, rim_tint, brightness, glow (multiplicateur de l'éclat des textures d'émission), et
+## materials (bloc de données, voir `material_settings` : métal, rugosité, usure, détails chauds par matériau).
 ## Renvoie les matériaux, pour les effets (flash de dégâts).
+## Exemple : `Toon.stylize(model, {"rim": 0.3, "materials": {"metallic": 0.5, "surfaces": {"tank_peint": {...}}}})`.
 static func stylize(root: Node, opts: Dictionary = {}) -> Array[BaseMaterial3D]:
 	var out: Array[BaseMaterial3D] = []
+	var block: Dictionary = opts.get("materials", {})
 	for mi in _meshes(root):
 		var count := mi.mesh.get_surface_count() if mi.mesh else 0
 		for i in count:
@@ -62,12 +90,17 @@ static func stylize(root: Node, opts: Dictionary = {}) -> Array[BaseMaterial3D]:
 			if not (m is BaseMaterial3D):
 				continue
 			var mat := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
+			var mat_opts := opts
+			var pbr := material_settings(block, m.resource_name) if not block.is_empty() else {}
+			if not pbr.is_empty():
+				mat_opts = _merge(opts, {"pbr": pbr})
+				apply_warm_glow(mat, pbr.get("warm_glow", {}) as Dictionary)
 			# Détails lumineux peints dans une texture d'émission (fissures, gemmes des modèles de héros) : la matière
 			# garde contour, teinte et flash de dégâts ; la texture reste allumée au niveau `glow`
 			var painted_glow := mat.emission_enabled and mat.emission_texture != null
 			# Les surfaces lumineuses (fissures d'énergie) gardent leur éclat, sans contour
 			var emissive := mat.emission_enabled and not painted_glow and mat.emission.get_luminance() > 0.2
-			stylize_material(mat, opts if not emissive else _merge(opts, {"outline": 0.0, "brightness": 1.0}))
+			stylize_material(mat, mat_opts if not emissive else _merge(mat_opts, {"outline": 0.0, "brightness": 1.0}))
 			mi.set_surface_override_material(i, mat)
 			if painted_glow:
 				mat.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
@@ -109,6 +142,125 @@ static func look_options(defaults: Dictionary, look: Dictionary) -> Dictionary:
 		if not key.begins_with("_"):
 			out[key] = look[key]
 	return out
+
+
+## Réglages d'un matériau tirés d'un bloc `materials` (audit 2026-12-04, point 44) : les clés communes du bloc
+## (metallic, roughness, specular, wear, warm_glow), remplacées clé par clé par `surfaces > <nom du matériau>`.
+## Les clés « _ » sont des notes. Renvoie {} si rien ne vise ce matériau : il garde alors le bridage par défaut.
+## Exemple : `material_settings({"metallic": 0.4, "surfaces": {"lueur": {"metallic": 0.0}}}, "lueur")` → metallic 0.
+static func material_settings(block: Dictionary, mat_name: String) -> Dictionary:
+	var out := {}
+	for key: String in block:
+		if key != "surfaces" and not key.begins_with("_"):
+			out[key] = block[key]
+	var own: Dictionary = (block.get("surfaces", {}) as Dictionary).get(mat_name, {})
+	for key: String in own:
+		if not key.begins_with("_"):
+			out[key] = own[key]
+	return out
+
+
+## Usure procédurale (sans image) : bruit en rugosité (UV du modèle) et salissure en détail multiplié (UV2 en
+## projection triplanaire, pour une échelle identique sur toutes les pièces de l'atlas). Réglages `wear` :
+## size, seed, roughness_frequency, roughness_min (rugosité × [roughness_min, 1]), grime (assombrissement maximal,
+## 0 = pas de salissure), grime_frequency, grime_scale (répétitions par mètre). {} = aucune usure.
+## Exemple : `apply_wear(mat, {"roughness_min": 0.6, "grime": 0.3})`.
+static func apply_wear(mat: BaseMaterial3D, wear: Dictionary) -> void:
+	if wear.is_empty():
+		return
+	var size := int(wear.get("size", 256))
+	var seed := int(wear.get("seed", 0))
+	var rough_min := clampf(float(wear.get("roughness_min", 0.6)), 0.0, 1.0)
+	if rough_min < 1.0:
+		mat.roughness_texture = _noise_texture(size, seed, float(wear.get("roughness_frequency", 0.08)), rough_min)
+		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		mat.set_meta(PBR_META, true)   # pas une carte cuite : `stylize_material` ne la prend pas pour du PBR
+	var grime := clampf(float(wear.get("grime", 0.0)), 0.0, 1.0)
+	if grime > 0.0:
+		mat.detail_enabled = true
+		mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+		mat.detail_albedo = _noise_texture(size, seed + 1, float(wear.get("grime_frequency", 0.025)), 1.0 - grime)
+		mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+		mat.uv2_triplanar = true
+		mat.uv2_scale = Vector3.ONE * float(wear.get("grime_scale", 1.5))
+
+
+## Détails chauds discrets (audit 2026-12-04, point 44) : les parties peintes laiton / ambre de la texture du modèle
+## (teinte entre hue_min et hue_max, assez saturées et claires) deviennent une texture d'émission teintée `color`,
+## allumée à `energy`. Le rouge (corps à corps) et la rouille, hors de la plage de teinte, ne s'allument pas.
+## Sans texture lisible (serveur sans rendu), rien ne change. Exemple :
+## `apply_warm_glow(mat, {"color": "#D9902E", "energy": 0.8, "hue_min": 0.09, "hue_max": 0.17})`.
+static func apply_warm_glow(mat: BaseMaterial3D, cfg: Dictionary) -> void:
+	if cfg.is_empty() or mat.albedo_texture == null or mat.emission_texture != null:
+		return
+	var key := "%s|%s" % [mat.albedo_texture.resource_path if mat.albedo_texture.resource_path != "" \
+			else str(mat.albedo_texture.get_instance_id()), str(cfg)]
+	if not _warm_cache.has(key):
+		var tex: Texture2D = null
+		var img := mat.albedo_texture.get_image()
+		if img != null and not img.is_empty():
+			img = img.duplicate() as Image
+			if img.is_compressed():
+				img.decompress()
+			if not img.is_compressed():
+				var mask := warm_mask(img, cfg)
+				mask.generate_mipmaps()
+				tex = ImageTexture.create_from_image(mask)
+		_warm_cache[key] = tex
+	var glow: Texture2D = _warm_cache[key]
+	if glow == null:
+		return
+	mat.emission_enabled = true
+	mat.emission = Color.BLACK
+	mat.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+	mat.emission_texture = glow
+	mat.emission_energy_multiplier = float(cfg.get("energy", 0.8))
+
+
+## Masque des détails chauds (logique pure, testée) : image `size`² RGB, `color` × poids, le poids montant en
+## douceur avec la teinte (dans [hue_min, hue_max], bords de `hue_soft`), la saturation (au-dessus de saturation_min)
+## et la luminosité (au-dessus de value_min).
+static func warm_mask(src: Image, cfg: Dictionary) -> Image:
+	var size := int(cfg.get("size", 256))
+	var img := src.duplicate() as Image
+	img.clear_mipmaps()
+	img.convert(Image.FORMAT_RGB8)
+	img.resize(size, size, Image.INTERPOLATE_BILINEAR)
+	var color := Color(str(cfg.get("color", "#D9902E")))
+	var h0 := float(cfg.get("hue_min", 0.09))
+	var h1 := float(cfg.get("hue_max", 0.17))
+	var soft := maxf(float(cfg.get("hue_soft", 0.02)), 0.001)
+	var s0 := float(cfg.get("saturation_min", 0.35))
+	var v0 := float(cfg.get("value_min", 0.3))
+	var out := Image.create(size, size, false, Image.FORMAT_RGB8)
+	for y in size:
+		for x in size:
+			var c := img.get_pixel(x, y)
+			var w := clampf((c.h - h0 + soft) / soft, 0.0, 1.0) * clampf((h1 + soft - c.h) / soft, 0.0, 1.0)
+			w *= clampf((c.s - s0) / 0.15, 0.0, 1.0) * clampf((c.v - v0) / 0.15, 0.0, 1.0)
+			if w > 0.0:
+				out.set_pixel(x, y, Color(color.r * w, color.g * w, color.b * w))
+	return out
+
+
+## Bruit gris dans [low, 1] (NoiseTexture2D, sans raccord), partagé par réglage.
+static func _noise_texture(size: int, seed: int, frequency: float, low: float) -> NoiseTexture2D:
+	var key := "%d|%d|%f|%f" % [size, seed, frequency, low]
+	if not _wear_cache.has(key):
+		var noise := FastNoiseLite.new()
+		noise.seed = seed
+		noise.frequency = frequency
+		var ramp := Gradient.new()
+		ramp.set_color(0, Color(low, low, low))
+		ramp.set_color(1, Color.WHITE)
+		var tex := NoiseTexture2D.new()
+		tex.width = size
+		tex.height = size
+		tex.seamless = true
+		tex.color_ramp = ramp
+		tex.noise = noise
+		_wear_cache[key] = tex
+	return _wear_cache[key]
 
 
 static func _merge(a: Dictionary, b: Dictionary) -> Dictionary:
