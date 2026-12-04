@@ -39,9 +39,12 @@ var bounds := {}
 var delay_ticks := 6.0
 ## Au-delà de ce saut d'un tick à l'autre (m), une réplique est posée sans vitesse (net.json > replica_snap_m).
 var snap_m := 3.0
+## Audit point 51 : empreintes différentes de suite avant de demander une image complète (net.json >
+## hash_resync_after ; 0 : jamais).
+var resync_after := 0
 ## Mesures : instantanés appliqués, anciens jetés, illisibles ; événements invalides ; empreintes égales / différentes.
 var counters := {"snapshots": 0, "old": 0, "bad": 0, "bad_events": 0, "hash_ok": 0, "hash_diff": 0, "hash_skipped": 0,
-	"replicas_max": 0, "decor": 0}
+	"replicas_max": 0, "decor": 0, "resync_requests": 0, "images": 0}
 var last_tick := -1
 ## Dernier instantané appliqué, décodé une seule fois (lu par NetSession pour ses signaux).
 var last_snapshot := {}
@@ -75,6 +78,13 @@ var _pending_hash := {}
 
 
 ## Prépare le monde de l'arène `arena_root` (directeur de vagues `wm`, serveur local `match_server`, héros `heroes`).
+## Audit point 51 : `resync_after` empreintes différentes de suite ; NetSession demande une image complète à l'hôte.
+signal resync_needed
+
+## Empreintes différentes de suite depuis la dernière égale ou la dernière demande d'image.
+var _diff_streak := 0
+
+
 func attach(arena_root: Node, wm: Node, match_server: Node, heroes: Array, cfg: Dictionary) -> void:
 	root = arena_root
 	wave_manager = wm
@@ -82,6 +92,7 @@ func attach(arena_root: Node, wm: Node, match_server: Node, heroes: Array, cfg: 
 	bounds = SnapshotCodec.bounds_from(cfg)
 	delay_ticks = float(cfg.get("interp_delay_ms", 100.0)) / TICK_MS
 	snap_m = float(cfg.get("replica_snap_m", snap_m))
+	resync_after = maxi(int(cfg.get("hash_resync_after", 0)), 0)
 	for h: Variant in heroes:
 		if is_instance_valid(h):
 			_heroes[int((h as Node).get("slot"))] = {"node": h, "buf": InterpolationBuffer.new()}
@@ -280,6 +291,11 @@ func _compare_hash() -> void:
 	var key := "hash_ok" if SnapshotCodec.fingerprint(pairs) == int(_pending_hash["hash"]) else "hash_diff"
 	counters[key] = int(counters[key]) + 1
 	_pending_hash = {}
+	_diff_streak = _diff_streak + 1 if key == "hash_diff" else 0
+	if resync_after > 0 and _diff_streak >= resync_after:
+		_diff_streak = 0   # une demande par série ; l'hôte borne aussi leur fréquence
+		counters["resync_requests"] = int(counters["resync_requests"]) + 1
+		resync_needed.emit()
 
 
 ## Place les répliques au tick d'affichage (`interp_delay_ms` en arrière de l'hôte). À appeler à chaque tick.
@@ -570,6 +586,15 @@ func reset_entities() -> void:
 	_entities.clear()
 	_pending_hash = {}
 	_last_event_tick = -1
+
+
+## Image complète de l'hôte (reconnexion E26, écarts d'empreinte audit point 51) : toutes les répliques d'entités sont
+## reconstruites d'après l'état de l'hôte au tick `tick` ; leurs PV suivent au prochain instantané.
+func apply_image(tick: int, image: Array) -> void:
+	reset_entities()
+	_diff_streak = 0
+	counters["images"] = int(counters["images"]) + 1
+	on_events(tick, PackedByteArray(), image, false)
 
 
 func _add(id: int, n: Node3D, kind: String, boss := false) -> void:
