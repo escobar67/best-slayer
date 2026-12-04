@@ -1608,6 +1608,7 @@
 			"seconds": 1.0,
 			"sound": "item_gain_high"
 		},
+		"text_in_world": false,
 		"text_seconds": 1.2,
 		"text_rise": 0.5,
 		"text_height": 2.2,

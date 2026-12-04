@@ -187,6 +187,8 @@ func _set_boss_mode(on: bool) -> void:
 	_clock.visible = not on
 	if hud and hud.get("wave_label") != null:
 		(hud.get("wave_label") as Control).visible = not on
+	if hud and hud.has_method("set_boss_mode"):
+		hud.call("set_boss_mode", on)
 
 
 func _bar(color: Color) -> ProgressBar:
@@ -300,7 +302,8 @@ func _on_respawning(seconds: float, lives: int) -> void:
 	_respawn_label.visible = true
 	_on_lives(lives)
 	if hud and hud.has_method("_show_banner"):
-		hud.call("_show_banner", tr("hud.ko_title"), (tr("hud.ko_lives_many") if lives > 1 else tr("hud.ko_lives_one")) % lives, false)
+		hud.call("_show_banner", tr("hud.ko_title"), (tr("hud.ko_lives_many") if lives > 1 else tr("hud.ko_lives_one")) % lives, false,
+			"ko")
 
 
 ## Événements aléatoires (GDD Événements aléatoires, UI) : bandeau à l'apparition, après un court délai pour ne pas
@@ -323,7 +326,7 @@ func _on_rift(label: String, sub: String) -> void:
 	await get_tree().create_timer(float(GameData.get_domain("events").get("announce_delay", 1.2)), false).timeout
 	var rift: Node = wave_manager.get("rift") if wave_manager else null
 	if hud and rift != null and bool(rift.call("portal_open")) and not bool(wave_manager.get("game_over")):
-		hud.call("_show_banner", label, sub, false)
+		hud.call("_show_banner", label, sub, false, "event")
 
 
 ## Récompense de la Faille pour le joueur local : bandeau avec les gains.
@@ -336,14 +339,14 @@ func _on_rift_reward(slot: int, gains: Dictionary, _min_rarity: String) -> void:
 		var res: Dictionary = (GameData.get_domain("currencies").get("resources", {}) as Dictionary).get(id, {})
 		parts.append(tr("+%d %s") % [int(gains[id]), tr(str(res.get("short", id)))])
 	var label := str((rift.get("cfg") as Dictionary).get("reward_label", "")) if rift else ""
-	hud.call("_show_banner", tr(label), tr("  ·  ").join(parts), false)
+	hud.call("_show_banner", tr(label), tr("  ·  ").join(parts), false, "event")
 
 
 ## Boss adaptatifs (GDD Boss adaptatifs R6) : le boss dit une fois qu'il a repéré une habitude du joueur local.
 func _on_boss_habit(slot: int, _habit: String, boss_name: String, line: String) -> void:
 	if slot != Feedback.local_slot(self) or hud == null or line == "" or bool(wave_manager.get("game_over")):
 		return
-	hud.call("_show_banner", tr(boss_name), tr(line), false)
+	hud.call("_show_banner", tr(boss_name), tr(line), false, "boss")
 
 
 func _on_event(id: String, label: String, sub: String) -> void:
@@ -352,7 +355,7 @@ func _on_event(id: String, label: String, sub: String) -> void:
 	var director: Node = wave_manager.get("events") if wave_manager else null
 	# Un événement remplacé ou retiré (boss, fin) pendant le délai n'est plus annoncé
 	if hud and director != null and str(director.get("active_id")) == id and not bool(wave_manager.get("game_over")):
-		hud.call("_show_banner", label, sub, false)
+		hud.call("_show_banner", label, sub, false, "event")
 
 
 func _on_special(label: String, sub: String) -> void:
@@ -360,7 +363,7 @@ func _on_special(label: String, sub: String) -> void:
 	var wave: int = wave_manager.current_wave
 	await get_tree().create_timer(1.6, false).timeout
 	if hud and wave_manager.phase == wave_manager.Phase.WAVE and wave_manager.current_wave == wave:
-		hud.call("_show_banner", label, sub, false)
+		hud.call("_show_banner", label, sub, false, "event")
 
 
 func _on_boss(boss: Node) -> void:
@@ -387,7 +390,9 @@ func _on_boss(boss: Node) -> void:
 		boss.connect("staggered", func() -> void: _set_stun_display(true))
 	_set_stun_display(false)
 	_build_phase_markers(thresholds)
-	boss.connect("phase_changed", func(p: int) -> void: _boss_show.call("show_phase", data, p, boss))
+	boss.connect("phase_changed", func(p: int) -> void:
+		_reserve_card(float(_boss_show.get("cfg").get("phase_card_seconds", 2.2)))
+		_boss_show.call("show_phase", data, p, boss))
 	boss.connect("died", func(_b: Node) -> void:
 		_set_boss_mode(false)
 		_boss_died.call_deferred(data, boss))
@@ -395,11 +400,15 @@ func _on_boss(boss: Node) -> void:
 	var stagger_config: Dictionary = boss.get("stagger_cfg")
 	_stagger_bar.max_value = float(stagger_config.get("threshold", 100.0))
 	_stagger_bar.value = float(boss.get("stagger"))
-	if hud and hud.get("banner") != null:
-		# La carte-titre du boss remplace l'annonce en cours (vague, événement) au lieu de s'y superposer
-		for key in ["banner", "subtitle"]:
-			(hud.get(key) as Control).modulate.a = 0.0
+	# La carte-titre du boss prend la première place de la bande des annonces (point 41) : les autres s'empilent dessous
+	_reserve_card(reveal + float(_boss_show.get("cfg").get("card_seconds", 3.0)))
 	_boss_show.call("show_intro", data, boss, reveal)
+
+
+## Place de la carte-titre du boss dans la file des annonces du HUD, pendant `seconds`.
+func _reserve_card(seconds: float) -> void:
+	if hud != null and hud.has_method("reserve_boss_card"):
+		hud.call("reserve_boss_card", seconds)
 
 
 ## Mort du boss : gel d'image, flash et secousse, sauf si la partie vient de finir (l'écran de fin prend la place).

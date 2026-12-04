@@ -53,6 +53,8 @@ static func play(world: Node, hero: Node3D, item: Dictionary, catalog: Dictionar
 	if pillar_height > 0.0:
 		Fx.pillar(world, pos, color, 0.9, pillar_height, seconds)
 	var t: Dictionary = catalog.get("pickup_fx", {})
+	if not bool(t.get("text_in_world", true)):
+		return   # nom et effet dans le bandeau d'annonces du HUD (audit du 2026-12-04, point 41)
 	var height := float(t.get("text_height", TEXT_HEIGHT)) + float(t.get("text_stack", TEXT_STACK)) * float(stack)
 	var label := float_text(world, pos + Vector3(0.0, height, 0.0), str(item.get("name", "?")), color,
 		float(t.get("text_seconds", 1.6)), float(t.get("text_rise", 1.2)), int(t.get("text_font_size", 40)),

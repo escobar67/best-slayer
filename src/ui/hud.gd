@@ -17,6 +17,9 @@ const HudScaler := preload("res://src/ui/hud_scaler.gd")
 const CelestePlate := preload("res://src/ui/celeste_plate.gd")
 const LoadingScreen := preload("res://src/ui/loading_screen.gd")
 const TutorialModel := preload("res://src/levels/tutorial/tutorial_model.gd")
+const AnnounceQueue := preload("res://src/ui/hud_announce_queue.gd")
+const ItemPickupFx := preload("res://src/vfx/item_pickup_fx.gd")
+const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 
 ## Emplacements de capacités (bas centre, à droite de la vie). `ratio` : méthode du héros qui renvoie
 ## restant / total ; `flight` : méthode optionnelle « compétence en vol » ; `signal` : jauge pilotée par signal
@@ -56,7 +59,6 @@ var cfg := {}
 
 var _player: Node
 var _game_over := false
-var _banner_tween: Tween
 ## Transformations gagnées (noms, ordre d'obtention), en tête de la liste des objets.
 var _transfo_names: Array[String] = []
 var _item_counts := {}
@@ -83,6 +85,11 @@ var _xp_glow_left := 0.0
 var _last_xp := -1
 ## Plaque sombre derrière les annonces (vague, boss, événement) : suit le fondu de la bannière
 var _banner_plate: PanelContainer
+## File des annonces (audit du 2026-12-04, point 41) : au plus `announce > max_visible` lignes empilées en bande haute,
+## par priorité. Les lignes affichées : {title, sub, plate} ; la première réutilise Banner / Subtitle / BannerPlate.
+var announce_queue: AnnounceQueue
+var _rows: Array[Dictionary] = []
+var _boss_mode := false
 ## Aide des touches (premières parties seulement) : secondes avant son fondu, < 0 = rien à effacer
 var _hint_left := -1.0
 ## Fondu du HUD sous l'écran d'amélioration (audit point 42) : facteur d'opacité 0 – 1 appliqué par-dessus le réglage
@@ -401,20 +408,56 @@ func _layout_banner() -> void:
 	_banner_plate.visible = false
 	add_child(_banner_plate)
 	move_child(_banner_plate, banner.get_index())   # derrière le titre et le sous-titre
+	var a: Dictionary = cfg.get("announce", {})
+	announce_queue = AnnounceQueue.new(a)
+	_rows = [{"title": banner, "sub": subtitle, "plate": _banner_plate}]
+	for i in range(1, announce_queue.max_visible):
+		var row := {"plate": _banner_plate.duplicate() as PanelContainer, "title": banner.duplicate() as Label,
+			"sub": subtitle.duplicate() as Label}
+		for key: String in ["plate", "title", "sub"]:
+			var c := row[key] as Control
+			c.name = "Announce%d%s" % [i, key.capitalize()]
+			c.set_meta(HudScaler.FIXED_META, true)
+			c.modulate.a = 0.0
+			add_child(c)
+		(row["plate"] as Control).visible = false
+		_rows.append(row)
 
 
-## Ajuste la plaque des annonces à la largeur du texte (titre ou sous-titre, le plus long) et à sa hauteur.
-func _fit_banner_plate() -> void:
-	if _banner_plate == null:
-		return
+## Tailles (titre, sous-titre) d'une annonce de genre `kind` : `announce > kinds > <kind>`, sinon `banner`.
+func _kind_px(kind: String) -> Vector2i:
 	var b: Dictionary = cfg.get("banner", {})
-	var pad := float(b.get("pad_px", 34.0))
-	var width := _text_width(banner, banner.text)
-	if subtitle.text != "":
-		width = maxf(width, _text_width(subtitle, subtitle.text))
+	var k: Dictionary = ((cfg.get("announce", {}) as Dictionary).get("kinds", {}) as Dictionary).get(kind, {})
+	return Vector2i(int(k.get("title_px", b.get("title_px", 40))), int(k.get("sub_px", b.get("sub_px", 19))))
+
+
+## Hauteur de la ligne d'une annonce (plaque comprise) : sert à les empiler sans chevauchement.
+func _row_height(kind: String, has_sub: bool) -> float:
+	var px := _kind_px(kind)
+	return px.x * 1.35 + (px.y * 1.6 if has_sub else 0.0) + 12.0
+
+
+## Pose une ligne d'annonce en haut de l'écran à `e.y` (px, 1080p) et ajuste sa plaque à la largeur du texte.
+func _place_row(row: Dictionary, e: Dictionary) -> void:
+	var title := row["title"] as Label
+	var sub := row["sub"] as Label
+	var px := _kind_px(str(e["kind"]))
+	var y := float(e["y"]) + 6.0
+	title.text = str(e["title"])
+	sub.text = str(e["sub"])
+	title.add_theme_font_size_override("font_size", px.x)
+	sub.add_theme_font_size_override("font_size", px.y)
+	title.add_theme_color_override("font_color", e.get("color", UiTheme.TEXT))
+	place(title, Control.PRESET_CENTER_TOP, -600.0, y, 600.0, y + px.x * 1.35)
+	place(sub, Control.PRESET_CENTER_TOP, -600.0, y + px.x * 1.35, 600.0, y + px.x * 1.35 + px.y * 1.6)
+	var pad := float((cfg.get("banner", {}) as Dictionary).get("pad_px", 34.0))
+	var width := _text_width(title, title.text)
+	if sub.text != "":
+		width = maxf(width, _text_width(sub, sub.text))
 	var half := minf(width * 0.5 + pad, 600.0)
-	var bottom := subtitle.offset_bottom if subtitle.text != "" else banner.offset_bottom
-	place(_banner_plate, Control.PRESET_CENTER_TOP, -half, banner.offset_top - 6.0, half, bottom + 6.0)
+	var bottom := sub.offset_bottom if sub.text != "" else title.offset_bottom
+	place(row["plate"] as Control, Control.PRESET_CENTER_TOP, -half, title.offset_top - 6.0, half, bottom + 6.0)
+	title.pivot_offset = Vector2(600.0, px.x * 0.675)
 
 
 static func _text_width(label: Label, text: String) -> float:
@@ -589,9 +632,7 @@ func _refresh_keys() -> void:
 
 func _process(delta: float) -> void:
 	_update_feedback(delta)
-	if _banner_plate != null:
-		_banner_plate.modulate.a = banner.modulate.a
-		_banner_plate.visible = banner.modulate.a > 0.01
+	_tick_announces(delta)
 	if _hint_left > 0.0:
 		_hint_left -= delta
 		if _hint_left <= 0.0:
@@ -738,10 +779,9 @@ func _show_end_screen(won: bool, reason: String, time: float, kills: int, wave: 
 	var server: Node = wave_manager.get("server") if wave_manager else null
 	var damage := int(server.get("damage_dealt")) if server != null else -1
 	# Les annonces en cours (vague, boss) s'effacent : l'écran de fin les remplace
-	if _banner_tween and _banner_tween.is_valid():
-		_banner_tween.kill()
-	banner.modulate.a = 0.0
-	subtitle.modulate.a = 0.0
+	if announce_queue != null:
+		announce_queue.clear()
+		_refresh_rows()
 	var screen := EndScreen.new()
 	screen.set_meta("hud_fixed", true)   # ni mise à l'échelle ni opacité du HUD (story hud-007)
 	screen.lock = float(cfg.get("end_screen_lock", 0.8))
@@ -857,27 +897,99 @@ func _end_backdrop(texture_name: String) -> void:
 			c.visible = false
 
 
-func _show_banner(title: String, sub: String, persistent: bool) -> void:
-	# Une annonce passagère (vague, K.O., vague spéciale) ne doit jamais effacer l'écran de fin de partie
-	if _game_over and not persistent:
+## Annonce passagère (vague, K.O., événement…) ; `persistent` : reste jusqu'à l'écran de fin. Passe par la file.
+func _show_banner(title: String, sub: String, persistent: bool, kind := "wave", color := UiTheme.TEXT) -> void:
+	announce(kind, title, sub, color, persistent)
+
+
+## Ajoute une annonce à la file (audit du 2026-12-04, point 41) : `kind` donne sa priorité et sa durée
+## (`hud.json > announce > kinds`). Rien pendant l'écran de fin, sauf une annonce persistante.
+func announce(kind: String, title: String, sub: String, color := UiTheme.TEXT, persistent := false) -> void:
+	if (_game_over and not persistent) or announce_queue == null:
 		return
-	banner.add_theme_color_override("font_color", UiTheme.TEXT)   # la couleur d'une transformation ne vaut que pour sa bannière
-	if _banner_tween and _banner_tween.is_valid():
-		_banner_tween.kill()
-	banner.text = title
-	subtitle.text = sub
-	_fit_banner_plate()
-	banner.pivot_offset = banner.size * 0.5
-	banner.scale = Vector2.ONE * float((cfg.get("banner", {}) as Dictionary).get("pop_scale", 1.15))
-	banner.modulate.a = 1.0
-	subtitle.modulate.a = 1.0
-	_banner_tween = create_tween()
-	_banner_tween.tween_property(banner, "scale", Vector2.ONE, 0.25) \
-		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	if not persistent:
-		_banner_tween.tween_interval(maxf(float(cfg.get("banner_seconds", 2.0)) - 0.6, 0.2))
-		_banner_tween.tween_property(banner, "modulate:a", 0.0, 0.4)
-		_banner_tween.parallel().tween_property(subtitle, "modulate:a", 0.0, 0.4)
+	var k: Dictionary = ((cfg.get("announce", {}) as Dictionary).get("kinds", {}) as Dictionary).get(kind, {})
+	var seconds := -1.0 if persistent else float(k.get("seconds", cfg.get("banner_seconds", 2.0)))
+	announce_queue.push(kind, title, sub, int(k.get("priority", 1)), seconds, _row_height(kind, sub != ""),
+		{"color": color})
+	_refresh_rows()
+
+
+## Réserve la place de la carte-titre du boss (hud_boss_show.gd, posée à `announce > boss_top_px`) pendant `seconds` :
+## les autres annonces s'empilent dessous au lieu de s'y superposer.
+func reserve_boss_card(seconds: float) -> void:
+	if announce_queue == null:
+		return
+	announce_queue.remove_kind("boss_card")
+	var a: Dictionary = cfg.get("announce", {})
+	var k: Dictionary = (a.get("kinds", {}) as Dictionary).get("boss_card", {})
+	announce_queue.push("boss_card", "", "", int(k.get("priority", 4)), seconds, float(a.get("boss_card_px", 140.0)))
+	_refresh_rows()
+
+
+## Combat de boss : la bande des annonces descend sous la barre de vie du boss.
+func set_boss_mode(on: bool) -> void:
+	_boss_mode = on
+	if not on and announce_queue != null:
+		announce_queue.remove_kind("boss_card")
+	_refresh_rows()
+
+
+## Lignes d'annonce affichées (titre, sous-titre, plaque), de haut en bas.
+func announce_rows() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for row: Dictionary in _rows:
+		if row.has("entry"):
+			out.append(row)
+	return out
+
+
+func _tick_announces(delta: float) -> void:
+	if announce_queue == null:
+		return
+	var before: Array = announce_queue.visible.map(func(e: Dictionary) -> int: return int(e["serial"]))
+	announce_queue.tick(delta)
+	var after: Array = announce_queue.visible.map(func(e: Dictionary) -> int: return int(e["serial"]))
+	if after != before:
+		_refresh_rows()
+	var a: Dictionary = cfg.get("announce", {})
+	var fade := float(a.get("fade_s", 0.4))
+	var pop_s := float(a.get("pop_s", 0.25))
+	var pop := float((cfg.get("banner", {}) as Dictionary).get("pop_scale", 1.15))
+	for row: Dictionary in _rows:
+		if not row.has("entry"):
+			continue
+		var e: Dictionary = row["entry"]
+		var alpha := AnnounceQueue.alpha_of(e, fade)
+		for key: String in ["title", "sub", "plate"]:
+			(row[key] as CanvasItem).modulate.a = alpha
+		var t := clampf(float(e["age"]) / maxf(pop_s, 0.001), 0.0, 1.0)
+		(row["title"] as Control).scale = Vector2.ONE * lerpf(pop, 1.0, 1.0 - pow(1.0 - t, 3.0))
+
+
+## Répartit les annonces affichées sur les lignes (la carte du boss n'a pas de ligne : sa place reste vide).
+func _refresh_rows() -> void:
+	if announce_queue == null:
+		return
+	var a: Dictionary = cfg.get("announce", {})
+	var top := float(a.get("boss_top_px", 150.0)) if _boss_mode else float(a.get("top_px", 106.0))
+	announce_queue.layout(top)
+	var shown: Array[Dictionary] = []
+	for e: Dictionary in announce_queue.visible:
+		if e["kind"] != "boss_card":
+			shown.append(e)
+	for i in _rows.size():
+		var row := _rows[i]
+		var on := i < shown.size()
+		if on:
+			row["entry"] = shown[i]
+			_place_row(row, shown[i])
+			for key: String in ["title", "sub", "plate"]:
+				(row[key] as CanvasItem).modulate.a = AnnounceQueue.alpha_of(shown[i], float(a.get("fade_s", 0.4)))
+		else:
+			row.erase("entry")
+			for key: String in ["title", "sub", "plate"]:
+				(row[key] as CanvasItem).modulate.a = 0.0
+		(row["plate"] as Control).visible = on
 
 
 func _on_xp_changed(xp: int, needed: int, level: int) -> void:
@@ -896,6 +1008,10 @@ func _on_item_added(item: Dictionary) -> void:
 		_item_order.append(item_name)
 	_item_counts[item_name] = int(_item_counts.get(item_name, 0)) + 1
 	_refresh_items_label()
+	# Ramassage dans le bandeau (point 41) : plus de texte flottant au milieu de l'action ; rien à la reprise d'une partie
+	if _player != null and not bool(_player.get("_replaying_items")):
+		var info: Dictionary = ItemDB.rarity_info(str(item.get("rarity", "commun")))
+		announce("pickup", item_name, ItemPickupFx.effect_line(item), Color(str(info.get("color", "#ffffff"))))
 
 
 ## Transformation de build (GDD Objets & raretés R14, R15) : bannière à sa couleur et ligne en tête de la liste.
@@ -906,8 +1022,8 @@ func _on_transformation_gained(info: Dictionary) -> void:
 	if _player != null and bool(_player.get("_replaying_items")):
 		return
 	var kind := tr("ÉVEIL") if str(info.get("kind", "")) == "awakening" else tr("TRANSFORMATION")
-	_show_banner(tr("%s : %s") % [kind, str(info.get("name", "")).to_upper()], tr(str(info.get("sub", ""))), false)
-	banner.add_theme_color_override("font_color", Color(str(info.get("color", "#ffffff"))))
+	_show_banner(tr("%s : %s") % [kind, str(info.get("name", "")).to_upper()], tr(str(info.get("sub", ""))), false,
+		"transformation", Color(str(info.get("color", "#ffffff"))))
 
 
 func _refresh_items_label() -> void:
