@@ -31,6 +31,7 @@ const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
 const NetSession := preload("res://src/net/net_session.gd")
 const NetLaunch := preload("res://src/net/net_launch.gd")
 const NetLobbyPanel := preload("res://src/ui/net_lobby_panel.gd")
+const MapVignette := preload("res://src/ui/map_vignette.gd")
 const SWORD_MODEL := preload("res://assets/models/weapons/wpn_epee_fantassin.glb")
 
 var _resume_button: Button
@@ -90,6 +91,8 @@ var _difficulty_info: Label
 ## Choix de la carte (arena_maps.json) : boutons par carte et ligne de description sous eux.
 var _map_buttons := {}
 var _map_info: Label
+## Vignette illustrée de la carte choisie (nom, moment de la journée, description), sous les boutons des cartes.
+var _map_vignette: Control
 var _preview_frame: SubViewportContainer
 var _watermark: Label
 var _preview_art: TextureRect
@@ -561,9 +564,16 @@ func _build_map_choice(column: VBoxContainer) -> void:
 		b.button_group = group
 		row.add_child(b)
 		_map_buttons[id] = b
+	# l'illustration porte le nom et la description de la carte (audit du 2026-12-03 : panneau à moitié vide) ;
+	# la ligne de texte reste pour la lecture d'écran et les tests, masquée
+	column.add_child(_spacer(4))
+	_map_vignette = MapVignette.new()
+	_map_vignette.name = "MapVignette"
+	column.add_child(_map_vignette)
 	_map_info = _left(_label("", 13, Color(0.82, 0.84, 0.9)))
 	_map_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_map_info.custom_minimum_size = Vector2(0, 18)
+	_map_info.visible = false
 	column.add_child(_map_info)
 
 
@@ -573,7 +583,10 @@ func _set_map(id: String) -> void:
 	if _map_buttons.has(MatchSettings.map):
 		(_map_buttons[MatchSettings.map] as Button).set_pressed_no_signal(true)
 	_mark(_map_buttons, MatchSettings.map)
-	_map_info.text = tr(str(MapCatalog.entry(maps, MatchSettings.map).get("sub_key", "")))
+	var entry := MapCatalog.entry(maps, MatchSettings.map)
+	_map_info.text = tr(str(entry.get("sub_key", "")))
+	_map_vignette.call("show_map", MatchSettings.map, tr(str(entry.get("label_key", MatchSettings.map))),
+			tr(str(entry.get("time_key", ""))), _map_info.text)
 
 
 ## Scène du héros, au centre et en grand : socle, anneau à la couleur du héros, lumière de contour de la même
