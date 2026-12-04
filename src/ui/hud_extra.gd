@@ -25,6 +25,7 @@ var wave_manager: Node
 var _player: Node
 
 var _lives_label: Label
+var _lives_plate: PanelContainer
 var _shown_lives := -1
 var _respawn_label: Label
 ## Coop : alliés à terre (ligne discrète sous le chrono), plan multijoueur E04.
@@ -46,6 +47,7 @@ var _streak_label: Label
 ## Offres en réserve (« ◆ OFFRE ×N [C] », plan multijoueur E05b).
 var _offers: Control
 var _rerolls_label: Label
+var _rerolls_plate: PanelContainer
 var _special := ""
 
 
@@ -99,18 +101,20 @@ func _build() -> void:
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_clock)
 	# Bas droite : réapparitions restantes (♥ ×N)
+	_lives_plate = _corner_plate("LivesPlate", 1, Control.PRESET_BOTTOM_RIGHT, -190.0, -58.0, -10.0, -8.0)
 	_lives_label = _label("", 24, Color(1, 0.45, 0.45))
-	_place(_lives_label, Control.PRESET_BOTTOM_RIGHT, -260.0, -50.0, -20.0, -14.0)
+	_place(_lives_label, Control.PRESET_BOTTOM_RIGHT, -260.0, -50.0, -26.0, -14.0)
 	_lives_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_lives_label)
 	# Bas gauche : offres en réserve (indicateur, la touche liée à `open_offer`) au-dessus des relances restantes
 	_offers = OfferIndicator.new()
-	_place(_offers, Control.PRESET_BOTTOM_LEFT, 16.0, -40.0, 16.0, -40.0)
+	_place(_offers, Control.PRESET_BOTTOM_LEFT, 16.0, -58.0, 16.0, -58.0)
 	_offers.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_offers.grow_horizontal = Control.GROW_DIRECTION_END
 	add_child(_offers)
-	_rerolls_label = _label("", 15, Color(0.85, 0.85, 0.9))
-	_place(_rerolls_label, Control.PRESET_BOTTOM_LEFT, 16.0, -36.0, 360.0, -14.0)
+	_rerolls_plate = _corner_plate("RerollsPlate", -1, Control.PRESET_BOTTOM_LEFT, 10.0, -46.0, 190.0, -8.0)
+	_rerolls_label = _label("", 15, Color(UiTheme.IVORY, 0.9))
+	_place(_rerolls_label, Control.PRESET_BOTTOM_LEFT, 26.0, -38.0, 360.0, -14.0)
 	add_child(_rerolls_label)
 	# Graine : déplacée dans le tableau de bord (Tab) ; conservée ici masquée pour les outils
 	_seed_label = _label("", 12, Color(0.8, 0.8, 0.85, 0.7))
@@ -180,6 +184,23 @@ func _bar(color: Color) -> ProgressBar:
 	return bar
 
 
+## Plaque de coin du HUD (cadre unique, `UiTheme.hud_plate`), posée sous le texte qu'elle porte ; `side` -1 / 1 :
+## coin gauche / droit. Elle suit la visibilité de son texte (`_sync_corner_plates`).
+func _corner_plate(node_name: String, side: int, preset: Control.LayoutPreset, l: float, t: float, r: float, b: float) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.name = node_name
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_theme_stylebox_override("panel", UiTheme.hud_plate(side))
+	_place(p, preset, l, t, r, b)
+	add_child(p)
+	return p
+
+
+func _sync_corner_plates() -> void:
+	_lives_plate.visible = _lives_label.visible and _lives_label.text != ""
+	_rerolls_plate.visible = _rerolls_label.visible and _rerolls_label.text != ""
+
+
 func _label(text: String, size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -212,6 +233,7 @@ func _process(delta: float) -> void:
 		_clock.text = "   ·   ".join(parts)
 		_refresh_corner_counters()
 	_refresh_coop_downs()
+	_sync_corner_plates()
 	if _respawn_left >= 0.0 and not get_tree().paused:
 		_respawn_left = maxf(_respawn_left - delta, 0.0)
 		_respawn_label.text = tr("Réapparition dans %.1f s") % _respawn_left

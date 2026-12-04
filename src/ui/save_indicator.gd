@@ -67,15 +67,8 @@ func _build() -> void:
 	_message_panel.offset_right = 440
 	_message_panel.offset_top = 96
 	_message_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(UiThemeScript.INK, 0.92)
-	style.border_color = UiThemeScript.ACCENT
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 22
-	style.content_margin_right = 22
-	style.content_margin_top = 14
-	style.content_margin_bottom = 14
+	# Cadre unique du HUD (audit visuel du 2026-12-03)
+	var style := UiThemeScript.hud_plate(0, UiThemeScript.ACCENT, 22, 14)
 	_message_panel.add_theme_stylebox_override("panel", style)
 	root.add_child(_message_panel)
 	_message = Label.new()

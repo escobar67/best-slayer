@@ -94,7 +94,7 @@
 			"id": "vampirisme_rouille",
 			"name": "Vampirisme Rouillé",
 			"rarity": "rare",
-			"description": "Chaque kill te rend 2 PV.",
+			"description": "Chaque élimination te rend 2 PV.",
 			"special": "vampire_kill",
 			"family": "vitalite",
 			"max_stacks": 2
@@ -190,7 +190,7 @@
 			"id": "cape_dernier_souffle",
 			"name": "Cape du Dernier Souffle",
 			"rarity": "legendaire",
-			"description": "Un coup mortel te laisse à 1 PV et repousse tout ; 4 s où tes coups te soignent. Se recharge en 30 kills.",
+			"description": "Un coup mortel te laisse à 1 PV et repousse tout ; 4 s où tes coups te soignent. Se recharge en 30 éliminations.",
 			"special": "last_breath",
 			"max_stacks": 1
 		},
@@ -1178,10 +1178,10 @@
 		"zero_point": "Après les échos, le point de départ explose. Chaque téléportation réussie renforce l’explosion.",
 		"dash_echo": "Ton dash laisse un écho qui frappe.",
 		"overcharge_chain": "Tous les 5 coups, un éclair rebondit.",
-		"vampire_kill": "Chaque kill te soigne.",
+		"vampire_kill": "Chaque élimination te soigne.",
 		"twin_boomerang": "Une lame boomerang de plus.",
 		"finisher_blast": "Le 3e coup du combo explose.",
-		"hourglass": "Chaque kill réduit tes recharges.",
+		"hourglass": "Chaque élimination réduit tes recharges.",
 		"storm_blades": "La Tempête dévorante projette plus de lames.",
 		"last_breath": "Un coup mortel te laisse debout ; tes coups te soignent un moment.",
 		"storm_rust": "La Tempête dévorante pose l'Emprise.",
@@ -1534,7 +1534,7 @@
 			"vitalite": {
 				"id": "colosse",
 				"name": "Colosse",
-				"sub": "+30 PV max ; chaque kill te soigne.",
+				"sub": "+30 PV max ; chaque élimination te soigne.",
 				"color": "#efe3c2",
 				"stats": {
 					"max_health_add": 30
