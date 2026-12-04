@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-04 (Claude, fil « Corriger les défauts de l'audit », branche `claude/project-thread-h25jp2`) : **audit complet,
+  lots 4 et 5 (11 points)** : 29 — pause possible sur l'écran d'amélioration en solo (`pause_menu.gd`, `levelup_ui.gd`) ;
+  30 — relance liée à l'action `offer_reroll` et texte composé avec `binding_label` (à la manette en solo : croix haut,
+  plus Y) ; 32 — échecs de renommage signalés (`save_failed`), options écrites via `.tmp` (`profile_service.gd`,
+  `settings_service.gd`) ; 54 — confirmation avant Quitter en partie (`pause_menu.gd > quit_warning_key`) ; 56 — le dash
+  annule la ruée de l'Estoc chargé (`player.gd > _dash_ready`) ; 59 — élision dans les noms d'Uniques
+  (`unique_generator.gd > compose_name`) ; 58 — plancher de recharge du dash pour le Sablier (`player.gd >
+  _dash_floor_left`) ; 61 — noms des stations du hub gardés à l'écran (`hub_station.gd > clamp_label_center`,
+  `hud.json > hub_station_label`) ; 63 — données cassées signalées au menu titre, objets lus une fois (`game_data.gd`,
+  `item_database.gd`) ; 72 — fermeture UPnP sans gel (`upnp_helper.gd`, `net.json > upnp_stop_wait_ms`) ; 73 — lame
+  boomerang sans fonction anonyme qui capture le héros. data_version 121. Tests de régression vus en échec avant
+  correction ; suite complète 2690 cas (2 échecs de `profile_save_perf_test.gd` dus à un autre Godot qui tenait le
+  profil, verts relancés seuls).
 - 2026-12-04 nuit (Claude, tâche planifiée, PR #206) : **à-coups à l'arrivée des boss**. Sonde
   `tools/perf/mesure_arrivee_boss.gd` (chronomètre scène, `_ready`, `_spawn_boss` et les 30 images suivantes). Constat :
   les pics de 145 et 170 ms du rapport cloud de #179 viennent du chargement direct de la **scène** du boss (75 à 330 ms),

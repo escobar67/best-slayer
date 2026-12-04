@@ -3,6 +3,12 @@ extends Area3D
 
 signal used(station_id: String)
 
+const GameData := preload("res://src/core/game_data.gd")
+## Hauteur du nom de la station au-dessus du sol.
+const LABEL_HEIGHT := 2.2
+## Marge par défaut (px à 1080p) si `hud.json > hub_station_label` manque (jamais utilisée avec les données du jeu).
+const DEFAULT_LABEL_MARGIN_PX := 24.0
+
 var station_id := ""
 var title := ""
 var radius := 2.2
@@ -12,6 +18,7 @@ var color := Color(1.0, 0.7, 0.25)
 var show_post := true
 var _label: Label3D
 var _inside := false
+var _label_margin_px := DEFAULT_LABEL_MARGIN_PX
 
 
 func _ready() -> void:
@@ -31,12 +38,14 @@ func _ready() -> void:
 		add_child(_ground_ring())
 	_label = Label3D.new()
 	_label.text = title
-	_label.position.y = 2.2
+	_label.position.y = LABEL_HEIGHT
 	_label.font_size = 56
 	_label.outline_size = 14
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = true
 	add_child(_label)
+	var cfg: Dictionary = GameData.get_domain("hud").get("hub_station_label", {})
+	_label_margin_px = float(cfg.get("margin_px", DEFAULT_LABEL_MARGIN_PX))
 	body_entered.connect(func(b: Node3D) -> void: _set_inside(b, true))
 	body_exited.connect(func(b: Node3D) -> void: _set_inside(b, false))
 
@@ -76,6 +85,50 @@ func _ground_ring() -> MeshInstance3D:
 	ring.material_override = mat
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return ring
+
+
+func _process(_delta: float) -> void:
+	keep_label_on_screen()
+
+
+## Audit point 61 : garde le nom entièrement à l'écran. Le nom est ancré au-dessus de la station ; si son rectangle
+## projeté sort de la zone visible (moins la marge), il est glissé vers l'intérieur à la même profondeur, sans changer
+## sa taille. Station hors champ (ancre hors de l'image ou derrière la caméra) : le nom reste à son ancre.
+func keep_label_on_screen() -> void:
+	if _label == null:
+		return
+	_label.position = Vector3(0.0, LABEL_HEIGHT, 0.0)
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var anchor := _label.global_position
+	if cam.is_position_behind(anchor):
+		return
+	var view := get_viewport().get_visible_rect()
+	var center := cam.unproject_position(anchor)
+	if not view.has_point(center):
+		return   # station hors champ : son nom n'a pas à être ramené à l'écran
+	var box := _label.get_aabb()
+	var right := cam.global_basis.x * box.size.x * 0.5
+	var up := cam.global_basis.y * box.size.y * 0.5
+	var half := Vector2(absf(cam.unproject_position(anchor + right).x - center.x),
+		absf(cam.unproject_position(anchor + up).y - center.y))
+	var margin := _label_margin_px * view.size.y / 1080.0
+	var target := clamp_label_center(center, half, view, margin)
+	if target.is_equal_approx(center):
+		return
+	var depth := -(cam.global_transform.affine_inverse() * anchor).z
+	_label.global_position = cam.project_position(target, depth)
+
+
+## Calcul pur (testable) : centre d'un rectangle de demi-taille `half` déplacé au plus court pour tenir dans `view`
+## à `margin` pixels des bords. Plus large que la zone utile : centré sur cet axe.
+static func clamp_label_center(center: Vector2, half: Vector2, view: Rect2, margin: float) -> Vector2:
+	var lo := view.position + half + Vector2(margin, margin)
+	var hi := view.end - half - Vector2(margin, margin)
+	var mid := view.get_center()
+	return Vector2(clampf(center.x, lo.x, hi.x) if lo.x <= hi.x else mid.x,
+		clampf(center.y, lo.y, hi.y) if lo.y <= hi.y else mid.y)
 
 
 func _set_inside(body: Node3D, value: bool) -> void:

@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"data_version": 120,
+	"data_version": 121,
 	"files": {
 		"arena_waves": "arena_waves.json",
 		"loot_items": "loot_items.json",
@@ -52,6 +52,7 @@
 			"upnp_enabled": "bool",
 			"upnp_discover_ms": "integer",
 			"upnp_lease_s": "integer",
+			"upnp_stop_wait_ms": "integer",
 			"timeout_limit": "integer",
 			"timeout_min_ms": "integer",
 			"timeout_max_ms": "integer",

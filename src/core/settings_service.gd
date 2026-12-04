@@ -10,6 +10,8 @@ const DEADZONE := 0.25
 signal bindings_changed
 signal video_changed
 signal gameplay_changed
+## Émis quand settings.cfg n'a pas pu être écrit ou remplacé (audit 2026-12-04, point 32).
+signal save_failed(reason: String)
 
 var bindings: Dictionary = {}
 var video: Dictionary = {}
@@ -126,7 +128,10 @@ static func _is_plain_config(file: String) -> bool:
 	return true
 
 
-func save_settings() -> void:
+## Écrit settings.cfg de façon atomique (.tmp puis renommage, comme le profil). Renvoie false et émet
+## `save_failed` si l'écriture ou le remplacement échoue (audit 2026-12-04, point 32).
+## Exemple : `if not save_settings(): push_warning("options non enregistrées")`.
+func save_settings() -> bool:
 	_dirty = false
 	write_count += 1
 	var cfg := ConfigFile.new()
@@ -138,7 +143,23 @@ func save_settings() -> void:
 		cfg.set_value("audio", k, audio[k])
 	for k: String in gameplay:
 		cfg.set_value("gameplay", k, gameplay[k])
-	cfg.save(save_path)
+	var tmp := save_path + ".tmp"
+	var err := cfg.save(tmp)
+	if err == OK:
+		var d := DirAccess.open(save_path.get_base_dir())
+		if d == null:
+			err = ERR_CANT_OPEN
+		else:
+			var target := save_path.get_file()
+			if d.file_exists(target):
+				err = d.remove(target)
+			if err == OK:
+				err = d.rename(tmp.get_file(), target)
+	if err != OK:
+		push_warning("settings.cfg non enregistré (erreur %d)" % err)
+		save_failed.emit("Impossible d'enregistrer les options")
+		return false
+	return true
 
 
 func apply_all() -> void:

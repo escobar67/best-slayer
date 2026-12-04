@@ -123,6 +123,7 @@ func _ready() -> void:
 	LOCK_QUIET = float(progression.get("offer_lock_quiet", LOCK_QUIET))
 	LOCK_MAX = float(progression.get("offer_lock_max", LOCK_MAX))
 	_band_cfg = progression.get("offer_band", {})
+	add_to_group(&"offer_screen")   # le menu pause s'ouvre par-dessus en solo (audit point 29)
 	_build_ui()
 	var settings := get_node_or_null(^"/root/Settings")
 	if settings != null and settings.has_signal("bindings_changed"):
@@ -270,7 +271,7 @@ func _build_ui() -> void:
 	_compare.custom_minimum_size = Vector2(0, 24)
 	column.add_child(_compare)
 	_hint = Label.new()
-	_hint.text = tr(HINT_KEY)
+	_hint.text = _solo_hint()
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.modulate = Color(1, 1, 1, 0.7)
 	column.add_child(_hint)
@@ -406,10 +407,8 @@ func _input(event: InputEvent) -> void:
 			_open_next()
 			get_viewport().set_input_as_handled()
 		return
-	# Multijoueur : Échap remet l'offre en attente (pas de refus : elle reste due, R6)
-	if not _solo() and event.is_action_pressed("ui_cancel", false, true):
-		shelve()
-		get_viewport().set_input_as_handled()
+	# Menu pause (ou options) ouvert par-dessus : il prend toutes les touches, Échap compris (audit point 29)
+	if _modal_open():
 		return
 	# Tant que c'est verrouillé, tout appui (clic, touche, bouton manette) prolonge le verrou et est absorbé
 	if not _unlocked():
@@ -417,8 +416,8 @@ func _input(event: InputEvent) -> void:
 			_last_press_ms = Time.get_ticks_msec()
 			get_viewport().set_input_as_handled()
 		return
-	var pad := event as InputEventJoypadButton
-	if pad != null and pad.pressed and pad.button_index == JOY_BUTTON_Y:
+	# Relance : action remappable `offer_reroll` (clavier et manette, audit point 30)
+	if event.is_action_pressed(&"offer_reroll", false, true):
 		_reroll()
 		get_viewport().set_input_as_handled()
 		return
@@ -441,8 +440,6 @@ func _input(event: InputEvent) -> void:
 			_pick(1)
 		KEY_3, KEY_KP_3:
 			_pick(2)
-		KEY_R:
-			_reroll()
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -612,7 +609,7 @@ func _process(delta: float) -> void:
 				_hint.text = tr("offer.band_locked") if locked else _band_hint().replace("  ·  ", "\n")
 		return
 	_reroll_button.disabled = locked or rerolls_left <= 0
-	_hint.text = tr("levelup.hint_locked") if not _unlocked() else tr(HINT_KEY)
+	_hint.text = tr("levelup.hint_locked") if not _unlocked() else _solo_hint()
 
 
 ## Bande : gestes du stick droit, maintien de la relance (jauge), tableau de bord maintenu (la bande se cache, AM-11).
@@ -651,6 +648,11 @@ func _band_process(delta: float) -> void:
 func _deny_reroll() -> void:
 	_denied_left = float(_band_cfg.get("denied_feedback", 0.8))
 	_hint.text = tr("offer.reroll_denied")
+
+
+## Ligne d'aide de l'écran solo, avec les touches liées à `offer_reroll` (clavier puis manette).
+func _solo_hint() -> String:
+	return tr(HINT_KEY) % [_binding("offer_reroll", SettingsModel.SLOT_KB), _binding("offer_reroll", SettingsModel.SLOT_PAD)]
 
 
 ## Ligne d'aide de la bande, avec les touches réellement liées (clavier ou manette selon le dernier appui).
@@ -724,6 +726,11 @@ func _reserve_count() -> int:
 
 
 ## Vrai si la partie est solo (mode d'équipe du serveur, décidé au démarrage) : écran centré avec pause.
+## Vrai si une offre est affichée (lu par le menu pause, qui peut s'ouvrir par-dessus en solo).
+func is_offer_open() -> bool:
+	return model.is_open()
+
+
 func _solo() -> bool:
 	var srv := _server()
 	return srv == null or bool(srv.call("is_solo"))
@@ -898,7 +905,8 @@ func _show_cards() -> void:
 		tw.tween_property(card, "modulate:a", _card_alpha(), 0.15)
 		card.set_meta("fade", tw)
 	_select(clampi(model.selected, 0, maxi(items.size() - 1, 0)))
-	_reroll_button.text = tr("levelup.reroll_many" if rerolls_left > 1 else "levelup.reroll_one") % rerolls_left
+	_reroll_button.text = tr("levelup.reroll_many" if rerolls_left > 1 else "levelup.reroll_one") % [
+		_binding("offer_reroll", SettingsModel.SLOT_KB), _binding("offer_reroll", SettingsModel.SLOT_PAD), rerolls_left]
 	_reroll_button.disabled = rerolls_left <= 0
 	# Éclat de rareté : la meilleure carte « sonne » (épique et au-dessus)
 	var best := LevelupModel.best_rarity_rank(items)

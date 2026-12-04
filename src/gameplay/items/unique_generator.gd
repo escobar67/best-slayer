@@ -79,7 +79,7 @@ static func draw_name(rng: GameRngScript, prefixes: Array, owners: Array, used_n
 	var all: Array = []
 	for pre in prefixes:
 		for own in owners:
-			all.append("%s de %s" % [str(pre), str(own)])
+			all.append(compose_name(str(pre), str(own)))
 	var free: Array = all.filter(func(nm: Variant) -> bool: return not used_names.has(nm))
 	var name: String
 	if free.is_empty():
@@ -88,6 +88,19 @@ static func draw_name(rng: GameRngScript, prefixes: Array, owners: Array, used_n
 		name = str(rng.pick(free))
 	used_names[name] = true
 	return name
+
+
+## Compose « <préfixe> de <propriétaire> » avec l'élision française : « de » + voyelle ou h muet → « d' »,
+## « de le » → « du », « de les » → « des ». Fonction pure (audit point 59).
+static func compose_name(prefix: String, owner: String) -> String:
+	var low := owner.to_lower()
+	if low.begins_with("le "):
+		return "%s du %s" % [prefix, owner.substr(3)]
+	if low.begins_with("les "):
+		return "%s des %s" % [prefix, owner.substr(4)]
+	if not low.is_empty() and "aeiouyàâäéèêëîïôöùûüœæh".contains(low[0]):
+		return "%s d'%s" % [prefix, owner]
+	return "%s de %s" % [prefix, owner]
 
 
 ## Arrondi au centième vers zéro (un Unique ne gagne jamais de points à l'arrondi).

@@ -12,8 +12,10 @@ const UNIQUE_SLOT := "__unique__"
 
 
 
+## Domaine « loot_items » de GameData (lecture seule) : le fichier n'est lu qu'une fois, au chargement des données
+## (audit point 63). Même texte JSON, donc mêmes objets dans le même ordre que l'ancienne lecture directe.
 static func data() -> Dictionary:
-	return GameData.load_json(ITEMS_PATH)
+	return GameData.get_domain("loot_items")
 
 
 static func rarity_info(rarity: String) -> Dictionary:

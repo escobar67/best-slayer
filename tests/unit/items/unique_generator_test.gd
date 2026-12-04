@@ -150,3 +150,17 @@ func test_health_multiplier_stays_proportional() -> void:
 	var factor := ItemBudget.mult_for_points("max_health_x", 3.0, units)
 	assert_float(factor).is_equal_approx(1.4, 0.001)
 	assert_float(ItemBudget.stat_points("max_health_x", factor, units)).is_equal_approx(3.0, 0.001)
+
+
+# Audit point 59 : élision française dans « <préfixe> de <propriétaire> ».
+func test_compose_name_elides_de_before_vowel_or_mute_h() -> void:
+	assert_str(UniqueGenerator.compose_name("Lame", "un dieu fatigué")).is_equal("Lame d'un dieu fatigué")
+	assert_str(UniqueGenerator.compose_name("Lame", "Hélios")).is_equal("Lame d'Hélios")
+	assert_str(UniqueGenerator.compose_name("Lame", "habitant")).is_equal("Lame d'habitant")
+
+
+func test_compose_name_contracts_articles() -> void:
+	assert_str(UniqueGenerator.compose_name("Lame", "le roi")).is_equal("Lame du roi")
+	assert_str(UniqueGenerator.compose_name("Lame", "les anciens")).is_equal("Lame des anciens")
+	assert_str(UniqueGenerator.compose_name("Lame", "la reine")).is_equal("Lame de la reine")
+	assert_str(UniqueGenerator.compose_name("Lame", "Brise")).is_equal("Lame de Brise")

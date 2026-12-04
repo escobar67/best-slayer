@@ -276,6 +276,24 @@ func test_hourglass_respects_demain_cooldown_floor() -> void:
 	assert_float(hero._skill_cooldown_left).is_equal_approx(1.0, 0.0001)
 
 
+## Audit point 58 : un kill juste après un dash ne rend pas le dash prêt avant le plancher de F4
+## (durée du dash + `hero_controller.json > dash > cooldown_min_extra_seconds`, compté depuis le début du dash).
+func test_hourglass_respects_dash_cooldown_floor() -> void:
+	var scene := await _practice("fantassin", 2.5)
+	var hero = scene[0]
+	_special(hero, "sablier_fele", "hourglass")
+	hero.call("_start_dash", Vector3.FORWARD)
+	var floor_left: float = hero.dash_cooldown_min()
+	hero.on_enemy_killed(null)
+	assert_float(hero._dash_cooldown_left).is_greater_equal(floor_left - 0.0001)
+	# Hors du plancher, le Sablier coupe toujours : recharge longue, kill bien après le dash
+	hero._dash_age_ticks = 999
+	hero._dash_cooldown_left = 3.0
+	hero.on_enemy_killed(null)
+	assert_float(hero._dash_cooldown_left).is_equal_approx(
+		3.0 - ItemDB.special_param("hourglass", "cooldown_cut", 0.5), 0.02)
+
+
 func test_fantassin_rust_storm_readies_the_blade_and_locks_burst_gain() -> void:
 	var scene := await _practice("fantassin", 2.0)
 	var hero = scene[0]
@@ -301,3 +319,19 @@ func test_fantassin_rusted_cut_adds_marks_only_on_a_recall_armed_hit() -> void:
 ## Données du kit de `id` (heroes/<id>.json) : les valeurs attendues suivent les réglages au lieu d'être recopiées.
 func _kit(id: String) -> Dictionary:
 	return GameData.get_domain("hero_%s" % id)
+
+
+## Audit point 73 : la lame primaire ne relie pas `tree_exited` à une fonction anonyme qui capture le héros
+## (appel sur un héros libéré), mais à une méthode liée ; la croix du dos réapparaît quand la lame quitte l'arbre.
+func test_boomerang_tree_exited_uses_bound_method_not_lambda() -> void:
+	var scene := await _practice("fantassin", 2.5)
+	var hero = scene[0]
+	hero.call("_spawn_boomerang", Vector3.FORWARD, true)
+	var blade: Node3D = hero._boomerangs[0]
+	for c: Dictionary in blade.tree_exited.get_connections():
+		assert_bool((c["callable"] as Callable).is_custom() and not (c["callable"] as Callable).get_bound_arguments_count() > 0) \
+			.override_failure_message("tree_exited relié à une fonction anonyme").is_false()
+	var blades := hero.get_node_or_null("Body/Model/Fantassin_Rig/Skeleton3D/mixamorig_Spine2/Lames") as Node3D
+	blade.free()
+	if blades:
+		assert_bool(blades.visible).is_true()

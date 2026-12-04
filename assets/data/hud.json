@@ -21,6 +21,7 @@
 	"banner_seconds": 2.0,
 	"banner": { "_doc": "Annonces (vague, boss, événement, transformation ; audit visuel du 2026-12-03, axe 3) : bandeau court en haut sous la vague, sur la plaque commune du HUD, au lieu d'un titre de 84 px au centre. top_px : haut du titre à 1080p ; title_px / sub_px : tailles du titre et du sous-titre ; pad_px : marge de la plaque autour du texte ; pop_scale : grossissement à l'apparition (1 = aucun).", "top_px": 106, "title_px": 40, "sub_px": 19, "pad_px": 34, "pop_scale": 1.12 },
 	"controls_hint": { "_doc": "Aide des touches en haut à gauche (audit visuel du 2026-12-03 : la retirer après le tuto) : lignes de tutorial.json > keys, touches lues dans les liaisons. Affichée seulement si le profil a joué moins de max_matches parties ; s'efface après show_s secondes, en fade_s secondes. top_px : haut de la plaque à 1080p.", "max_matches": 3, "show_s": 25.0, "fade_s": 0.6, "top_px": 96 },
+	"hub_station_label": { "_doc": "Noms des stations du hub (audit point 61) : le libellé 3D reste entièrement à l'écran, à margin_px pixels du bord (à 1080p, mis à l'échelle de la hauteur de la fenêtre) quand la station est près du bord.", "margin_px": 24 },
 	"save_icon_seconds": 1.0,
 	"save_notice_seconds": 5.0,
 	"save_fade_seconds": 0.25,
