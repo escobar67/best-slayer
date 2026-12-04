@@ -1597,8 +1597,20 @@
 			0.0
 		],
 		"_doc_test_track": "Nom facultatif d’une piste de test externe pour une build privée. Laisser vide pour utiliser les musiques du jeu.",
-		"test_track_file": ""
+		"test_track_file": "",
+		"_doc_tempo": "Calage des fondus sur la mesure (audit point 66, 2026-12-04 ; music_service.gd > _update_bar_sync) : un changement de couche ou de thème attend la prochaine barre de mesure du thème entendu, puis ses fondus (layer_fade_s, theme_fade_s) commencent. bar_sync : interrupteur. bpm / beats_per_bar : tempo par défaut d'un thème absent de tempo. tempo : par thème (nom sans « local_ ») ; bpm 0 = pas de calage (nappe sans pulsation, fondu immédiat). Couches provisoires : tempos de tools/gen_music_placeholders.py, toutes en 4/4.",
+		"bar_sync": true,
+		"bpm": 120.0,
+		"beats_per_bar": 4,
+		"tempo": {
+			"arena": {"bpm": 96.0, "beats_per_bar": 4},
+			"boss_contremaitre": {"bpm": 110.0, "beats_per_bar": 4},
+			"boss_grand_recycleur": {"bpm": 120.0, "beats_per_bar": 4},
+			"boss_mere_crachat": {"bpm": 104.0, "beats_per_bar": 4},
+			"hub": {"bpm": 0.0, "beats_per_bar": 4}
+		}
 	},
 	"duck_db": -4.0,
-	"duck_hold_s": 1.0
+	"duck_hold_s": 1.0,
+	"_doc_voix": "Bus Voix (audit point 65, 2026-12-04) : réservé aux répliques parlées du héros et des boss (GDD Sons & musique R10, VS). Aucun son de voix n'existe encore : les murmures de l'Emprise sont mêlés aux sons d'attaque (bus Effets), et gate_announce est un tambour, pas une voix (P1 sur Effets). Une réplique se déclare comme tout événement avec \"bus\": \"Voix\" ; AudioService.resolve_bus la joue alors sur ce bus (repli Master s'il manque)."
 }

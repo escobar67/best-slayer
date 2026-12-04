@@ -106,6 +106,9 @@ lissée sur 2 s. Couche base toujours ; percussions à `I ≥ 0,35` ; cuivres/ch
 | Seuils de couches musicales | 0,35 / 0,7 | — |
 | Distance d'atténuation | 5 → 40 m | — |
 | Intervalle mini entre répliques | 8 s | 5 – 15 |
+| Tempo des thèmes (calage des fondus sur la prochaine mesure, audit 66) | `audio.json > music > tempo`, défaut 120 BPM 4/4 ; 0 = sans calage | — |
+| Réverbération par arène (bus Effets, audit 65) | `arena_maps.json > maps.<id>.reverb`, wet 0,08 – 0,16 | wet ≤ 0,2 |
+| Compresseur de Général (avant le limiteur, audit 65) | seuil −12 dB, ratio 3:1 (`default_bus_layout.tres`) | — |
 
 ## Visual/Audio Requirements
 

@@ -77,8 +77,8 @@ static func local_wav_path(editor: bool, exe_path: String, relative: String) -> 
 	return exe_path.get_base_dir().path_join(PRIVATE_AUDIO_DIR).path_join(relative)
 
 
-## Les bus viennent de `res://default_bus_layout.tres` (Général ← Musique, Effets, Voix, Interface ; limiteur sur
-## Général). Repli : un bus déclaré dans `audio.json` mais absent du fichier est créé ici, envoyé vers Master.
+## Les bus viennent de `res://default_bus_layout.tres` (Général ← Musique, Effets, Voix, Interface ; compresseur puis
+## limiteur sur Général, réverbération d'arène sur Effets — audit point 65). Repli : un bus déclaré dans `audio.json` mais absent du fichier est créé ici, envoyé vers Master.
 ## Le volume des bus appartient aux réglages du joueur (Settings.apply_audio) : il n'est jamais écrit ici.
 func _ensure_buses() -> void:
 	var buses: Dictionary = cfg.get("buses", {})
@@ -88,6 +88,38 @@ func _ensure_buses() -> void:
 			var idx := AudioServer.bus_count - 1
 			AudioServer.set_bus_name(idx, bus_name)
 			AudioServer.set_bus_send(idx, "Master")
+
+
+## Bus réel d'un événement (`audio.json` → `events.<id>.bus`) : lui-même s'il existe, sinon Master. Une réplique
+## déclarée `"bus": "Voix"` joue sur le bus Voix (audit point 65 ; aucune voix produite à ce jour, voir `_doc_voix`).
+## Exemple : `AudioService.resolve_bus("Voix")` → "Voix" ; `resolve_bus("Inconnu")` → "Master".
+static func resolve_bus(bus_name: String) -> String:
+	return bus_name if bus_name != "" and AudioServer.get_bus_index(bus_name) != -1 else "Master"
+
+
+## Clés d'un réglage de réverbération d'arène (`arena_maps.json` → `maps.<id>.reverb`) recopiées sur l'effet.
+const REVERB_KEYS: Array[String] = ["room_size", "damping", "spread", "hipass", "dry", "wet", "predelay_msec",
+	"predelay_feedback"]
+
+
+## Réverbération de l'arène (audit point 65, 2026-12-04) : règle la réverbération du bus `bus_name` (Effets, effet
+## désactivé dans `default_bus_layout.tres`) avec `settings` (`MapCatalog.reverb`) et l'active ; un réglage vide la
+## coupe (hub, menus). Appelée au chargement de l'arène et à sa sortie (WaveManager). Renvoie l'effet réglé (null :
+## bus ou effet absent).
+## Exemple : `Audio.set_arena_reverb({"room_size": 0.8, "wet": 0.18})` ; `Audio.set_arena_reverb({})` → coupée.
+func set_arena_reverb(settings: Dictionary, bus_name := "Effets") -> AudioEffectReverb:
+	var bus := AudioServer.get_bus_index(bus_name)
+	if bus < 0:
+		return null
+	for i in AudioServer.get_bus_effect_count(bus):
+		var fx := AudioServer.get_bus_effect(bus, i)
+		if fx is AudioEffectReverb:
+			for k: String in REVERB_KEYS:
+				if settings.has(k):
+					fx.set(k, float(settings[k]))
+			AudioServer.set_bus_effect_enabled(bus, i, not settings.is_empty())
+			return fx as AudioEffectReverb
+	return null
 
 
 ## Compensation de mixage d'un bus en dB (`audio.json` → `buses`), ajoutée au volume de chaque son qui y joue.
@@ -221,7 +253,7 @@ func _make_player(ev: Dictionary, stream: AudioStream, at: Variant) -> Node:
 	var distance_db := 0.0 if ui else _distance_db(at as Vector3, int(ev.get("priority", 3)))
 	player.set("pitch_scale", float(v["pitch"]) * float(ev.get("pitch", 1.0)))   # « pitch » : transposition fixe
 	player.set("volume_db", float(ev.get("volume_db", 0.0)) + bus_trim_db(bus) + float(v["volume_db"]) + distance_db)
-	player.set("bus", bus if AudioServer.get_bus_index(bus) != -1 else "Master")
+	player.set("bus", resolve_bus(bus))
 	if player.get_parent() == null:
 		add_child(player)
 	if not ui:
