@@ -36,3 +36,13 @@ static func clamp_above_floor(origin: Vector3, dir: Vector3, reach: float, floor
 		p = origin + dir * clampf(t, 0.0, reach)
 		p.y = maxf(p.y, lowest)
 	return p
+
+
+## Distance à l'horizontale (m) où un regard parti de `height` m au-dessus d'un sol plat, incliné de `pitch` radians
+## (négatif = vers le bas), touche ce sol ; bornée à [`min_m`, `max_m`]. Regard horizontal ou vers le haut : `max_m`.
+## Sert aux zones posées au sol sous le viseur (`player.gd > aim_ground_distance`).
+##   AimRules.ground_distance(-PI / 4.0, 1.2, 1.5, 6.0)   # 1.5 (le sol est touché à 1,2 m, relevé au minimum)
+static func ground_distance(pitch: float, height: float, min_m: float, max_m: float) -> float:
+	if not is_finite(pitch) or pitch > -0.0001 or height <= 0.0:
+		return max_m
+	return clampf(height / tan(-pitch), min_m, max_m)

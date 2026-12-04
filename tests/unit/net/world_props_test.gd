@@ -5,6 +5,7 @@ extends GdUnitTestSuite
 
 const WorldProps := preload("res://src/net/world_props.gd")
 const BossZones := preload("res://src/gameplay/bosses/boss_zones.gd")
+const TelegraphDecal := preload("res://src/vfx/telegraph_decal.gd")
 
 const COLOR := Color(0.62, 0.2, 1.0, 0.45)
 const POS_TOLERANCE := 0.002
@@ -113,3 +114,44 @@ func test_compact_updates_round_trip() -> void:
 	assert_float(float(ups[0]["alpha"])).is_equal_approx(128.0 / 255.0, 0.001)
 	assert_float(float(ups[1]["alpha"])).is_equal(-1.0)
 	assert_array(WorldProps.unpack_updates(out.slice(0, 5))).is_empty()
+
+
+## Audit visuel du 2026-12-03 (axe 2) : les marques des boss sont des télégraphes au sol (TelegraphDecal). L'invité
+## reconstruit la même matière (forme, couleur) et la jauge voyage dans l'octet d'opacité.
+func test_a_ground_telegraph_is_rebuilt_with_its_shape_color_and_progress() -> void:
+	# Arrange : une couronne et un couloir de boss, jauges à 40 % et 70 %
+	var parent: Node3D = auto_free(Node3D.new())
+	add_child(parent)
+	var ring := BossZones.mark_sector(parent, Vector3(2.0, 0.0, -1.0), 0.0, TAU, 4.0, 9.0, COLOR)
+	var lane := BossZones.mark_corridor(parent, Vector3.ZERO, Vector3(1.0, 0.0, 1.0), 14.0, 1.4, COLOR)
+	BossZones.set_progress(ring, 0.4)
+	BossZones.set_progress(lane, 0.7)
+	# Act
+	var ring_copy: MeshInstance3D = auto_free(WorldProps.build(WorldProps.describe(ring)))
+	var lane_copy: MeshInstance3D = auto_free(WorldProps.build(WorldProps.describe(lane)))
+	# Assert
+	for pair: Array in [[ring, ring_copy, 0.4], [lane, lane_copy, 0.7]]:
+		var copy := pair[1] as MeshInstance3D
+		assert_bool(WorldProps.valid_desc(WorldProps.describe(pair[0]))).is_true()
+		assert_bool(TelegraphDecal.is_decal(copy.material_override)).is_true()
+		assert_bool(TelegraphDecal.color_of(copy.material_override).is_equal_approx(COLOR)).is_true()
+		assert_float(WorldProps.alpha_of(copy)).is_equal_approx(float(pair[2]), 0.0001)
+	var rm := ring_copy.material_override as ShaderMaterial
+	assert_float(float(rm.get_shader_parameter("r_in"))).is_equal_approx(4.0, 0.001)
+	assert_float(float(rm.get_shader_parameter("r_out"))).is_equal_approx(9.0, 0.001)
+	var lm := lane_copy.material_override as ShaderMaterial
+	assert_int(int(lm.get_shader_parameter("shape"))).is_equal(TelegraphDecal.SHAPE_CORRIDOR)
+	assert_float(float(lm.get_shader_parameter("length_m"))).is_equal_approx(14.0, 0.001)
+	assert_float(float(lm.get_shader_parameter("half_w"))).is_equal_approx(0.7, 0.001)
+	# La mise à jour serrée de l'hôte fait avancer la jauge de l'invité
+	WorldProps.set_alpha(ring_copy, 1.0)
+	assert_float(TelegraphDecal.progress_of(ring_copy.material_override)).is_equal(1.0)
+
+
+func test_a_ground_telegraph_progress_out_of_range_is_refused() -> void:
+	var desc := {"m": ["box", 1.4, 0.02, 14.0], "c": COLOR, "g": 1.5}
+	assert_bool(WorldProps.valid_desc(desc)).is_false()
+	desc["g"] = NAN
+	assert_bool(WorldProps.valid_desc(desc)).is_false()
+	desc["g"] = 0.25
+	assert_bool(WorldProps.valid_desc(desc)).is_true()

@@ -47,7 +47,7 @@ static func mutation_gate(state: Dictionary, mutation_cfg: Dictionary) -> Dictio
 ## (ressources connues : `gold`, `ferrite`, `bones`).
 static func cost_parts(cost: Dictionary) -> Array:
 	var out: Array = []
-	for id: String in ["gold", "ferrite", "bones"]:
+	for id: String in ["gold", "ferrite", "bones", "sap"]:
 		var n := int(cost.get(id, 0))
 		if n > 0:
 			out.append([n, id])
@@ -94,3 +94,28 @@ static func tidy_number(text: String) -> String:
 		out += text.substr(last, m.get_start() - last) + m.get_string(1) + ("," + decimals if decimals != "" else "")
 		last = m.get_end()
 	return out + text.substr(last)
+
+
+# --- Enchantement d'objets (GDD Artisanat d'objets, R3) ------------------------------------------------------------
+
+## Phrase d'en-tête de la section (clé de traduction) selon les objets détenus (`MatchServer.enchant_items`).
+static func enchant_hint(items: Array) -> String:
+	if items.is_empty():
+		return "forge.enchant_none"
+	for item: Dictionary in items:
+		if str(item.get("enchant", "")) == "":
+			return "forge.enchant_open"
+	return "forge.enchant_done"
+
+
+## Objet montré par le sélecteur : `index` borné ; −1 (aucun choix encore) = premier objet pas encore enchanté.
+static func enchant_cursor(items: Array, index: int) -> int:
+	if items.is_empty():
+		return -1
+	if index >= 0:
+		return clampi(index, 0, items.size() - 1)
+	for i in items.size():
+		if str((items[i] as Dictionary).get("enchant", "")) == "":
+			return i
+	return 0
+

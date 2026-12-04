@@ -22,12 +22,158 @@
   convoi** : épave modélisée `assets/models/props/prp_convoi_epave.glb` (`tools/blender/convoy_wreck.py` : chariot couché,
   roues cerclées, caisses en planches à cornières, tonneau, bâche, corde ; 13 156 tris, 4,2 × 4,8 × 1,5 m, origine au
   sol, timon vers +Z), chargée par `event_director.convoy_visual(events.json > convoi_ecrase > model)`, repli sur les
-  primitives ; data_version 109. Tests : `tests/unit/vfx/toon_pbr_test.gd`, `tests/integration/events/convoy_wreck_model_test.gd`,
+  primitives ; data_version 116. Tests : `tests/unit/vfx/toon_pbr_test.gd`, `tests/integration/events/convoy_wreck_model_test.gd`,
   `boss_models_test.gd > test_boss_painted_material_keeps_its_baked_pbr_maps` (vu échouer sur les anciens modèles).
   Captures `production/qa/evidence/materiaux-2026-12-03/` (`tools/qa/capture_materiaux.gd`, planche avant/après).
   À juger sur PC (Forward+, les captures sont en OpenGL logiciel) : boss métalliques plus sombres (lisibilité de nuit),
   reflets en mouvement. Reste : l'épave n'a toujours pas de collision (elle avance pendant l'escorte) ; ennemis
   (`build_enemies.py`, même pipeline : `pbr = True` sur le Builder) et dalles des arènes non traités.
+- 2026-12-03 (Claude, fil « Prendre la prochaine story du sprint », PR #189, branche `claude/project-thread-gh4n1m`) :
+  **portes des vagues bâties dans le décor** (suite des portes du 2026-12-02). Un portail de pierre permanent à chaque
+  point de porte, tourné vers le centre (`src/levels/wave_gate_portal.gd`, construit par `WaveManager._build_gate_portals`,
+  hôte et invité) : piliers solides (couche 1 : on ne les traverse pas, aucune apparition n'y tombe), socle, imposte,
+  tête en plein cintre, clé, corniche, fond sombre. Annoncée, l'arche rouge s'allume pile dans l'ouverture, sans son
+  ancien encadrement fantôme (`look.stone_hidden`) ; les ennemis sortent de l'ombre. Réglages `arena_waves.json >
+  gate_portals` (Cour, pierre claire) et `arena_maps.json > radome > gate_portals` (béton gris) ; `data_version` 115 ; La Fonderie (#193) sans portails pour l'instant (`gate_portals.enabled` faux, à habiller en style industriel).
+  Tests `tests/unit/waves/wave_gate_portal_test.gd` (5) + CA-16 étendu (`wave_gates_flow_test.gd`). Suite complète
+  2 377 cas : seul `solo_golden_test` changeait (piliers = nouveaux obstacles : le parcours scripté et les apparitions
+  bougent ; le Fantassin y meurt une fois) → référence Linux régénérée (commit à part), stable sur 2 passages.
+  Captures `production/qa/evidence/portes-baties-2026-12-03/` (rendu Compatibility, Cour et Radôme).
+  Reste : avis de Juan David en Forward+ (teinte de la pierre la nuit, portails proches de la caméra au Radôme) ;
+  la référence golden Windows éventuelle.
+- 2026-12-03 (Claude, fil « Ajouter une mécanique de progression », PR #192, branche `claude/project-thread-4yhjcu`) :
+  **enchantement d'objets chez le Forgeron** (GDD Artisanat d'objets R3, F3 ; la Sève de Néon tombait sans servir).
+  Écran du Forgeron en deux onglets (« Arme » : voies et mutations, inchangé ; « Objets · N sève » : enchantements ;
+  les deux ensemble débordaient en 1080p). Sélecteur « ◀ objet ▶ » puis 3 propositions tirées dans le nouveau flux
+  `craft:<slot>` au premier affichage de l'objet et gardées (rouvrir ne relance pas) ; un enchantement par objet,
+  1 sève + 30 or, stats × rareté (`forge.json > enchant`, data_version 108). Stats sous `enchant:<objet>`, posées une
+  seule fois (sinon un enchantement de PV max soignait à chaque achat : trouvé par la relecture). Sauvegardé avec la
+  forge (suspension). Code : `src/gameplay/items/enchantments.gd` (règles pures), `run_forge.gd`, `match_server.gd`
+  (`enchant_items`, `enchant_choices`, `buy_enchant`…), `forge_shop.gd`, `forge_shop_model.gd`, `fr.po`, `rng.gd`.
+  Tests `tests/unit/items/enchantments_test.gd`, `tests/unit/ui/forge_enchant_model_test.gd`,
+  `tests/integration/forge_enchant_test.gd` ; captures `production/qa/evidence/enchantement-2026-12-03/`
+  (`tools/qa/capture_enchant.gd`). Décisions de Claude à valider : 8 effets de stats (pas encore feu/foudre/vol de vie
+  sur coup), puissance par rareté, prix. Reste : invité réseau (section cachée), relance des propositions (R6),
+  garde-fou F4, son et éclat à l'enchantement, icône de la sève dans la bourse (losange provisoire), fusion (R2).
+- 2026-12-03 (Claude, fil « Corriger l'occlusion caméra en mêlée », branche `claude/project-thread-x1hq5e`) : **occlusion
+  caméra** (audit visuel du 2026-12-03, axe 5 : « dans la mêlée, le premier plan bouche la vue »). Présentation seulement
+  (ADR-0005), bras de caméra et collisions inchangés. 1) Un ennemi plus proche de la caméra que le héros qui le recouvre
+  à l'écran, ou collé à l'objectif, devient translucide (`GeometryInstance3D.transparency`, max 0,65, boss exclus) puis
+  redevient opaque. 2) Le décor (pierre de la Cour, pierre/murs/grilles de la Fonderie, panneaux/béton/roche/balisage du
+  Radôme) est percé d'un trou tramé autour du héros quand il est entre la caméra et lui, et s'efface à moins de 0,35–0,9 m
+  de l'objectif ; sols et dessus jamais percés, ombres intactes. Fichiers : `src/vfx/hero_occlusion.gd` (piloté par
+  `hero_readability.gd`), `assets/shaders/occlusion_cutout.gdshaderinc` (+ 2 lignes dans 8 shaders de décor),
+  `project.godot [shader_globals] occl_*`, `feedback.json > hero_readability > occlusion`, GDD Contrôleur R5 et cas
+  limites. Tests : `tests/unit/feedback/hero_occlusion_test.gd` (14), `tests/integration/combat/hero_occlusion_melee_test.gd`
+  (4). Captures `production/qa/evidence/occlusion-camera-2026-12-03/` (outil `tools/qa/capture_occlusion.gd`). Reste à
+  juger au PC : trame du trou avec le TAA, force de la translucidité, trou dans le décor du Radôme en partie réelle.
+  Note : une suite d'intégration lancée SEULE en premier affiche des erreurs `wave_gates.gd:81` (Rng non semé au premier
+  chargement d'arène) ; déjà vrai sur `main` pour `hero_readability_melee_test.gd`, sans lien avec ce lot.
+- 2026-12-03 (Claude, fil « Ajouter une nouvelle mécanique de combat », PR #194, branche `claude/project-thread-5i9zju`) :
+  **se mettre à couvert** (GDD Combat & dégâts, cas limite « Zone d'effet à travers un mur : ligne de vue vérifiée depuis
+  le centre », jamais codé jusqu'ici). Une zone d'effet (paquet `area`) ne touche plus une cible si un élément fixe du
+  décor (StaticBody3D du calque 1 sans `combat_profile` : mur, colonne, fût, socle, estrade) coupe le segment du centre
+  du coup (+0,6 m) au buste de la cible (+0,9 m ; boss +2 m). Dans les deux sens : explosion du Pétard, onde de choc des
+  boss, zones des héros. Exceptions (décision de Claude) : zones douces, cible à < 0,5 m du centre, et zones de boss à
+  forme exacte (`exempt_tags` : pendule, cadran, alignement, presse, scie, aimant, jet, pièges…) pour que leur télégraphe
+  ne mente pas. Code `src/gameplay/combat/area_cover.gd`, appel dans `Combat.apply` (serveur). Données
+  `enemies.json > ai > area_cover` (`enabled` false = ancien comportement), data_version 113 (107 à 112 déjà pris sur main).
+  Tests `tests/unit/combat/area_cover_test.gd` (6), `tests/integration/combat/area_cover_test.gd` (7, vraie physique) ;
+  suite complète 2 397 / 2 397 (test d'or du solo inchangé). Vraie arène (Cour, socle de 0,9 m, Pétard qui explose) :
+  derrière le socle 100 → 100 PV, à découvert à même distance 100 → 70 ; captures
+  `production/qa/evidence/couvert-2026-12-03/` (outil `tools/qa/capture_couvert.gd`). Reste : ressenti à la main
+  (rien ne montre encore au joueur que le couvert l'a protégé : petit éclat de pierre sur l'obstacle à envisager) ;
+  le cercle du Pétard englobe toujours un héros à couvert.
+- 2026-12-03 (Claude, fil « Illustrer les cartes d'amélioration », branche `claude/project-thread-wmtvl1`) : **cartes
+  d'amélioration illustrées** (audit visuel du 2026-12-03, axe 8, première moitié : le menu n'est pas traité ici). Chaque
+  carte solo a une zone d'illustration en haut : fond commun « Cour des Astres Morts », halo additif de la couleur de
+  rareté (plus fort au survol / à la sélection), emblème en métal peint avec ligne d'énergie, fondu vers l'encre sous la
+  ligne de rareté. 14 emblèmes (6 familles, 4 héros, mobilité, aimant, Unique, repli) produits sans IA par
+  `tools/art/gen_card_art.py` → `assets/ui/cards/` ; choix de l'emblème et mise en page dans `assets/ui/cards/card_art.json`
+  (Unique → objet → héros → famille → repli). Code : `src/ui/levelup_card_art.gd`, `levelup_card.gd` (carte 380 → 450 px
+  de base). La bande coop reste sans image (compacte). Tests `tests/unit/ui/levelup_card_art_test.gd` ; captures
+  `production/qa/evidence/levelup-{offer,rarities}-2026-12-03.png`. À juger au PC : taille des emblèmes, cartes d'un même
+  héros qui partagent l'emblème, hauteur de l'écran à 1280×720.
+- 2026-12-03 (Claude, fil « Appliquer l'audit visuel du jeu », branche `claude/project-thread-doj4of`, PR #199 fusionnée) :
+  **audit visuel, lot 1 : télégraphes au sol et étalonnage commun des arènes** (`/mnt/project-files/audits/audit-visuel-2026-12-03.md`,
+  axes 2 et 1). 1) Télégraphes : la bande rouge pure du grappin du Contremaître (et toutes les marques des boss) devient
+  un décal translucide : voile léger plus dense près du bord, bord lumineux fin, **jauge de timing** qui se remplit de
+  l'origine vers le bord (front lumineux, pulsation à la fin), zone pleine quand l'attaque est active. Shader
+  `assets/shaders/fx_telegraph_decal.gdshader`, matière `src/vfx/telegraph_decal.gd`, réglages `feedback.json >
+  telegraph > decal`. Branché sur `BossZones.mark_*` (+ `set_progress`) et les 4 boss, les flaques `hazard.gd`, la zone
+  du tutoriel et l'entraînement du hub (`TelegraphDecal.spawn_disc`). Réseau : l'invité reconstruit la même matière
+  (`world_props.gd`, clé « g ») et la jauge voyage dans l'octet d'opacité. 2) Arènes : `src/levels/arena/arena_grade.gd`
+  + `assets/data/arena_grade.json` (profils night / day) : courbe ombres froides / hautes lumières or sur la Cour et le
+  Radôme, brume et ciel teintés le jour. **Choix artistique en attente de Juan David** (option recommandée « jour
+  céleste » appliquée). data_version 112 (109 à 111 pris par d'autres fusions). Tests : `telegraph_decal_test.gd`,
+  `arena_grade_test.gd`, `world_props_test.gd` (+2), `net_replication_test.gd` adapté. Captures avant/après :
+  `production/qa/evidence/telegraphes-2026-12-03/` (outil `tools/qa/capture_telegraphes_sol.gd`). Reste : test à la
+  main (lisibilité en mouvement, mêlée), La Fonderie (PR #193) à brancher sur `ArenaGrade` quand elle sera fusionnée ;
+  hors lot : impact (axe 4) et HUD (axe 6) dans d'autres fils, occlusion caméra, placeholders 3D, cartes illustrées.
+- 2026-12-03 nuit (Claude, tâche planifiée « Grand chantier de nuit », PR #186, branche `claude/project-thread-i675rk`) :
+  **viseur fixe, morceau 2** (suite de #181 ; décision de Juan David du 2026-12-02 : « tout part vers le viseur »).
+  1) Compétences, charges (lâcher et orientation), ultimes (et leurs montées en charge), plongée, piqué de Demain-9,
+  attaque en dash sans dash, frappe aérienne de Sévère et parade de face de Brèche suivent la visée de la trame
+  (`player.gd > aim_forward`, lacet du viseur) au lieu du pivot de la caméra (les deux diffèrent en vue à l'épaule).
+  2) Le Sceau de Sévère se pose sous le viseur, entre `aim.ground_min_m` (1,5 m) et sa portée (`player.gd >
+  aim_ground_distance`, `AimRules.ground_distance`, hauteur mesurée au-dessus du vrai sol : juste aussi en lévitation).
+  3) La lame du Fantassin (et l'éventail de `unique_recall_blades`) monte quand on vise vers le haut ; viseur baissé :
+  à plat (à 1,1 m elle touche déjà les ennemis au sol). 4) **Aide à la visée à la manette** (`aim_assist_rules.gd`,
+  `player.gd > gamepad_aim_assist / nudge_camera`, `local_input.gd > gamepad_look`, `hero_controller.json > aim >
+  assist`) : seulement quand le stick droit bouge, jamais à la souris ; ennemi visible à moins de 6° du centre et
+  30 m : caméra × 0,55 au centre (1 au bord du cône) et glissement vers lui à 14°/s au plus selon l'appui ; option
+  « Aide à la visée (manette) » (Options > Jeu, `aim_assist`, `fr.po`). Présentation locale : la visée de la trame vient
+  toujours de la caméra (rien de neuf côté réseau). Trame sans visée (bot, rejeu, test d'or) : inchangé. `data_version`
+  111 (105 sur la branche, puis après la 110 de main). Tests : `aim_rules_test.gd` (+4), `aim_assist_rules_test.gd` (6), `tests/integration/heroes/aim_skills_test.gd`
+  (vus échouer avant le changement ; dont trame avec / sans visée, Sévère en lévitation, pas d'aide à travers un mur).
+  Relecture de code indépendante : 0 bloquant ; Sceau trop court en l'air, lames du rappel à plat, doc et tests faibles
+  corrigés. Décisions prises seul : Sceau sous le viseur (et non toujours à pleine portée), lame à plat quand on vise
+  bas, réglages de l'aide (6°, × 0,55, 14°/s), aide active par défaut. **Non vérifié : à la manette sur le PC** (force
+  du collage et du ralentissement, ressenti), captures (aucun changement d'image fixe : à juger en mouvement).
+- 2026-12-03 (Claude, fil « Ajouter de l'impact aux coups », PR #198, branche `claude/project-thread-uqolav`) : **impact des
+  coups du héros** (audit visuel du 2026-12-03, axe 4 : « seul le chiffre réagit »). Tout existait mais trop faible ou
+  coupé ; repris en feedback local (ADR-0005), sans toucher aux dégâts ni au serveur. 1) **Flash** : pic blanc de 2 images
+  sur tout le corps puis déclin expo vers la couleur d'attaque (décision du 2026-11-23 gardée pour la traîne) ; critique
+  plus fort et ×1,3 plus long ; repli photosensible = liseré faible plafonné (6/s), jamais de pic blanc
+  (`src/vfx/hit_flash_curve.gd`, `rim_flash.gd > hit`, `flash_gate.gd > resolve`, `enemy_base.gd > _flash(crit)`,
+  `replica_world.gd`). 2) **Écrasement** du corps visuel qui garde le volume (`hit_squash.gd`, `hit_common.squash`, pas
+  sur les boss). 3) **Hit-stop par paliers** hit 50 / heavy 80 / crit 90 / finisher 100 ms, budget 160 ms/s ; Sévère :
+  projectile critique = « crit » (`player._deal_attack_hits`, `roster_kit.impact_feel(…, is_crit)`). 4) **Secousse** :
+  la caméra lit enfin `feedback.json` (ShakeModel, bruit lisse, roulis aussi pendant le gel) au lieu de 0,35 / 2,5 en
+  dur ; combo 0,25, crit 0,4, projectile 0,15 (Sévère secoue enfin) ; **kick directionnel** (`camera_kick_model.gd`,
+  `shake.kick`), coupé avec l'option secousse 0. 5) **Étincelles** : plus de doublon CPU+GPU (la gerbe CPU ne sert
+  qu'en secours), gerbes GPU par palier light 10 / heavy 18 / crit 24 / finisher 28, cône 30–45°, vie 0,28 s ;
+  photosensible : éclat ×0,5, pas de lumière. 6) **Chiffre critique** : pop d'échelle 1,8 → 1, vie 0,85 s, contour
+  14 px (lu du JSON). data_version 110 (après la 109 de La Fonderie jouable). Tests : `hit_flash_curve_test`,
+  `hit_feel_tiers_test`, `hit_spark_tiers_test`, `enemy_rim_flash_test` (+), suite complète 2 445 / 2 445.
+  Captures avant/après depuis la caméra de jeu : `production/qa/evidence/impact-coups-2026-12-03/` (planches
+  `planche-*-avant-apres.jpg`, outil `tools/qa/capture_impact_coups.gd -- <avant|apres> <héros> <crit 0|1>`).
+  Reste à juger sur le PC (carte graphique, en mouvement, plusieurs ennemis) : intensité du pic blanc
+  (`flash.core` 0,22, `rim.hit_emission` 0,5 : en rendu logiciel la silhouette devient blanche pleine 2 images),
+  ressenti du hit-stop et du kick, couleur du chiffre critique #FFD933 proche de l'or des récompenses #FFC93C
+  (arbitrage), taux de critique de base à 0 (les critiques n'existent qu'avec des objets). Non fait : hit-stop prédit
+  côté invité en coop, critiques de Brèche non transmis à `impact_feel`, autres secousses en dur (ultimes, objets).
+- 2026-12-03 (Claude, fil « Ajouter un ennemi ou une arène », PR #193, branche `claude/project-thread-iarfik`) :
+  **La Fonderie jouable**, 3e arène (4e choix au lancement, après la Cour de nuit, la Cour de jour et le Radôme) (bible d'art § La Fonderie, moodboard
+  `arene-industrielle.png` ; GDD Arène procédurale règles 3, 4b, 4e, 7 et Dependencies « portes ≥ 5 »). Scène de partie
+  `src/levels/fonderie/fonderie_arena.tscn` (héritée de `arena.tscn`, comme le Radôme) : `fonderie_terrain.gd` (cour
+  48 × 48 m, muret de collision, deux socles bas, habillage `fonderie_decor.gd` de la scène de test, inchangé) et
+  `fonderie_look.gd` (ciel couvert froid, brume, réglages de la scène de test). Données `arena_fonderie.json` (nouveau
+  domaine), `arena_maps.json > fonderie` (demi-côté d'apparition 22,5 m, bord des boss 24 m, 8 portes), `fr.po`,
+  data_version 113 (107 à 112 déjà pris sur main). **Perf** : le décor de la scène de test faisait ≈ 3 400 appels de dessin ;
+  en partie ses boîtes sont fusionnées par matériau et par côté (`merge_by_material`) → ≈ 600 (budget 2 000) ; les
+  ogives ne sont pas fusionnées (elles disparaissaient). Hors coop en ligne (`online: false`, comme le Radôme). Relecture indépendante : deux points de la grille de
+  réapparition (`match_server.gd > safe_point`) tombaient dans les socles → `respawn_probe` (données de la carte) les
+  écarte par un test de collision ; texte du menu corrigé (socles de 0,6 m trop bas pour arrêter un tir, qui part à 1 m). Tests
+  `tests/unit/levels/fonderie_layout_test.gd`, `tests/integration/levels/fonderie_arena_match_test.gd`,
+  `map_catalog_test`, `wave_gates_test`. Captures `production/qa/evidence/fonderie-jouable-2026-12-03/` (outil
+  `tools/qa/capture_fonderie.gd`, rendu logiciel). Reste : partie à la main sur le PC (Forward+, ressenti des socles
+  comme couvert contre les Tireurs, 60 ennemis) ; primitives ≈ 2,4 M à l'image (ombres du décor) à mesurer sur la
+  RTX 4060 ; boss sur cette cour plus petite (48 m) à essayer ; après la PR #189, vérifier que les portes bâties
+  s'affichent bien sur la Fonderie ; décor en primitives (à remplacer par de vrais modules, comme au Radôme) ; mutateur « Nuit Néon » sans effet sur la
+  Fonderie (comme au Radôme : il vit dans `arena_look.gd`) ; décider si les socles doivent servir de couvert (les
+  monter à ~1,3 m) ; `breche_aaa_fx_test > test_energy_wave_grows…` a échoué une fois dans la suite complète, vert 4 fois
+  seul (fichier non touché, à surveiller).
 - 2026-12-03 (Claude, fil « Avancer les tâches Best Slayer », PR #195, branche `claude/project-thread-raw3eq`) :
   **Faille Instable**, événement du GDD (R2, F3) absent du code. Portail violet (poids 7, dès la vague 6, solo) ;
   [Interagir] l'ouvre : 3 + ⌊vague ÷ 5⌋ coffres (max 8) à rafler AU CONTACT en 25 s (source de gains « chest »),
@@ -2079,6 +2225,11 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-12-03 (Claude, viseur fixe morceau 2, PR #186)** : Juan David essaie à la manette (Fantassin puis Sévère) :
+  l'aide colle-t-elle trop ou pas assez ? (`hero_controller.json > aim > assist` : `slow_factor`, `pull_deg_s`,
+  `cone_deg`). À la souris : le Sceau de Sévère tombe-t-il bien sous le viseur ? Reste du morceau 2 : arc d'épée incliné
+  à l'image quand on vise en hauteur (effets `FantassinFx.slash`, `SwordArc`), bots qui visent en hauteur (quand les
+  ennemis volants arriveront), `target_height` propre à chaque ennemi (Tank plus haut).
 - **2026-12-02 (Claude, FPS en partie chargée, PR #179)** : Juan David double-clique
   `tools/perf/mesure_partie_chargee.bat` sur son PC (≈ 18 min, ne rien toucher) et commite le rapport
   `production/qa/perf/partie_chargee_fantassin_*.md`. Selon ce rapport : si le 95e centile tient 16,6 ms, l'objectif 60

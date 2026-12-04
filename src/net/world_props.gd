@@ -12,6 +12,7 @@ extends RefCounted
 ## Genres : ["box", sx, sy, sz] ["sphere", r, h] ["cyl", haut, bas, h] ["torus", int, ext]
 ##          ["sector", a0, largeur, r_int, r_ext, pas] (marque plate de BossZones) ["scene", rang] ["none"].
 
+const TelegraphDecal := preload("res://src/vfx/telegraph_decal.gd")
 const BossZones := preload("res://src/gameplay/bosses/boss_zones.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const SnapshotCodec := preload("res://src/net/snapshot_codec.gd")
@@ -23,7 +24,7 @@ const MAX_DEPTH := 2
 const MAX_SIZE := 200.0
 const MAX_STEPS := 72
 const KINDS := ["box", "sphere", "cyl", "torus", "sector", "scene", "none"]
-const KEYS := ["m", "c", "u", "t", "d", "e", "s", "x", "k"]
+const KEYS := ["m", "c", "u", "t", "d", "e", "s", "x", "k", "g"]
 ## Mise à jour serrée : id u16, position 3 × u16, base 9 × demi-flottant, opacité u8, drapeaux u8 (bit 0 : visible).
 const UPDATE_BYTES := 28
 
@@ -62,7 +63,11 @@ static func describe(n: Node, depth := 0) -> Dictionary:
 		d["m"] = m
 		d["s"] = mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var mat := mi.material_override as StandardMaterial3D
-		if mat != null:
+		if TelegraphDecal.is_decal(mi.material_override):
+			# Télégraphe au sol (audit visuel du 2026-12-03) : couleur et jauge ; la forme vient du maillage
+			d["c"] = TelegraphDecal.color_of(mi.material_override)
+			d["g"] = TelegraphDecal.progress_of(mi.material_override)
+		elif mat != null:
 			d["c"] = mat.albedo_color
 			d["u"] = mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED
 			d["t"] = mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
@@ -163,6 +168,10 @@ static func valid_desc(d: Variant, depth := 0) -> bool:
 	if dict.has("e") and not ((dict["e"] is float or dict["e"] is int) and is_finite(float(dict["e"])) and float(dict["e"]) >= 0.0
 			and float(dict["e"]) <= 16.0):
 		return false
+	# Jauge d'un télégraphe au sol (TelegraphDecal) : un nombre fini dans [0, 1]
+	if dict.has("g") and not ((dict["g"] is float or dict["g"] is int) and is_finite(float(dict["g"]))
+			and float(dict["g"]) >= 0.0 and float(dict["g"]) <= 1.0):
+		return false
 	if dict.has("x") and not (dict["x"] as Transform3D).is_finite():
 		return false
 	if dict.has("k"):
@@ -187,6 +196,13 @@ static func build(d: Dictionary) -> Node3D:
 		_:
 			var mi := MeshInstance3D.new()
 			mi.mesh = _mesh_of(m)
+			var decal := _decal_of(m, d)
+			if decal != null:
+				mi.material_override = decal
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if d.has("x"):
+					mi.transform = d["x"]
+				return mi
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = d.get("c", Color.WHITE)
 			if bool(d.get("u", false)):
@@ -208,6 +224,23 @@ static func build(d: Dictionary) -> Node3D:
 	for c: Dictionary in d.get("k", []):
 		node.add_child(build(c))
 	return node
+
+
+## Matière de télégraphe d'une description qui en porte une (clé « g » = jauge), sinon null.
+static func _decal_of(m: Array, d: Dictionary) -> Material:
+	if not d.has("g"):
+		return null
+	var color: Color = d.get("c", Color.WHITE)
+	var mat: ShaderMaterial
+	match str(m[0]):
+		"box":
+			mat = TelegraphDecal.corridor(color, float(m[3]), float(m[1]))
+		"sector":
+			mat = TelegraphDecal.sector(color, float(m[3]), float(m[4]), float(m[1]), float(m[2]))
+		_:
+			return null
+	TelegraphDecal.set_progress(mat, float(d["g"]))
+	return mat
 
 
 static func _mesh_of(m: Array) -> Mesh:
@@ -243,8 +276,11 @@ static func _mesh_of(m: Array) -> Mesh:
 # --- État changeant -----------------------------------------------------------------------------------
 
 ## Opacité affichée du nœud (sa matière, ou celle du premier enfant qui en a une) ; −1 sans matière.
+## Pour un télégraphe au sol, c'est sa jauge (0 → 1) qui voyage dans cet octet : c'est elle qui change.
 static func alpha_of(n: Node) -> float:
 	for c: Node in [n] + n.get_children():
+		if c is MeshInstance3D and TelegraphDecal.is_decal((c as MeshInstance3D).material_override):
+			return TelegraphDecal.progress_of((c as MeshInstance3D).material_override)
 		if c is MeshInstance3D and (c as MeshInstance3D).material_override is StandardMaterial3D:
 			return ((c as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a
 	return -1.0
@@ -252,6 +288,9 @@ static func alpha_of(n: Node) -> float:
 
 static func set_alpha(n: Node, alpha: float) -> void:
 	for c: Node in [n] + n.get_children():
+		if c is MeshInstance3D and TelegraphDecal.is_decal((c as MeshInstance3D).material_override):
+			TelegraphDecal.set_progress((c as MeshInstance3D).material_override, alpha)
+			return
 		if c is MeshInstance3D and (c as MeshInstance3D).material_override is StandardMaterial3D:
 			((c as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = alpha
 			return

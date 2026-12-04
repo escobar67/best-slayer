@@ -33,6 +33,7 @@ const MutatorSet := preload("res://src/gameplay/mutators/mutator_set.gd")
 const ReviveRules := preload("res://src/gameplay/match/revive_rules.gd")
 const ReviveMarker := preload("res://src/gameplay/match/revive_marker.gd")
 const LootOffer := preload("res://src/gameplay/items/loot_offer.gd")
+const Enchantments := preload("res://src/gameplay/items/enchantments.gd")
 
 signal phase_changed(phase: int)
 signal kills_changed(kills: int)
@@ -713,6 +714,10 @@ func safe_point() -> Vector3:
 			# Arène ronde (Radôme 12) : les coins du carré sortent du muret
 			if float(cfg.get("arena_radius", 0.0)) > 0.0 and Vector2(x, z).length() > float(cfg["arena_radius"]) - 3.0:
 				continue
+			# Carte qui le demande (`respawn_probe`, La Fonderie : un point de la grille tombe dans un socle) : point
+			# écarté s'il touche le décor
+			if bool(cfg.get("respawn_probe", false)) and not _respawn_point_free(pos):
+				continue
 			candidates.append({"index": index, "pos": pos})
 			index += 1
 	var enemies: Array = []
@@ -726,6 +731,21 @@ func safe_point() -> Vector3:
 		allies.append(a.global_position)
 	var best := MatchMath.choose_safe_point(candidates, enemies, hazards, allies, Vector3.ZERO)
 	return (candidates[best]["pos"] as Vector3) if best >= 0 else Vector3(0.0, 0.1, 0.0)
+
+
+## Vrai si une sphère de la taille d'un héros (rayon 0,6 m, posée 0,3 m au-dessus du sol) au point `pos` ne touche
+## aucun décor (calque 1 : murs, socles, obstacles).
+func _respawn_point_free(pos: Vector3) -> bool:
+	var world := get_viewport().find_world_3d() if is_inside_tree() else null
+	if world == null:
+		return true
+	var query := PhysicsShapeQueryParameters3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 0.6
+	query.shape = sphere
+	query.transform = Transform3D(Basis(), Vector3(pos.x, 0.9, pos.z))
+	query.collision_mask = 1
+	return world.direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 # --- Fin de partie ---------------------------------------------------------------------------------
@@ -1439,6 +1459,101 @@ func buy_at_forge(action: String, slot: int = 1) -> String:
 	_apply_forge(slot)
 	forge_changed.emit()
 	return ""
+
+
+# --- Enchantement d'objets (GDD Artisanat d'objets n° 19, R3 et F3) ---------------------------------------------
+# Même fenêtre que la forge de l'arme (préparation et pauses, héros vivant), même portefeuille. Invité réseau : pas
+# encore répliqué (refus `forge.refusal.enchant_host_only`, section cachée chez lui) — étape suivante.
+
+## Clé de refus quand l'enchantement n'est pas disponible sur ce poste (invité réseau).
+const ENCHANT_HOST_ONLY := "forge.refusal.enchant_host_only"
+
+
+## Objets détenus par le héros du joueur `slot`, dans l'ordre de prise, un par identifiant :
+## [{"id", "name", "rarity", "count", "enchant": id ou "", "enchant_label"}]. Vide pour un invité réseau.
+func enchant_items(slot: int = 1) -> Array:
+	var hero := forge_hero(slot)
+	var forge := _forge_for(slot) if remote == null else null
+	if hero == null or forge == null:
+		return []
+	var owned: Dictionary = hero.get("inventory") if hero.get("inventory") is Dictionary else {}
+	var listed := Enchantments.catalog()
+	var seen := {}
+	var out: Array = []
+	for item: Dictionary in hero.get("picked_items"):
+		var id := str(item.get("id", ""))
+		if id == "" or seen.has(id) or int(owned.get(id, 0)) <= 0:
+			continue
+		seen[id] = true
+		var e: Dictionary = forge.enchants.get(id, {})
+		out.append({"id": id, "name": str(item.get("name", id)), "rarity": str(item.get("rarity", "commun")),
+			"count": int(owned[id]), "enchant": str(e.get("id", "")),
+			"enchant_label": str((listed.get(str(e.get("id", "")), {}) as Dictionary).get("label", ""))})
+	return out
+
+
+## Propositions d'enchantement pour l'objet `item_id` du joueur `slot` (tirées au premier appel dans `craft:<slot>`,
+## puis gardées) : [{"id", "label", "desc", "stats"}] avec les stats déjà multipliées par la rareté de l'objet (F3).
+func enchant_choices(slot: int, item_id: String) -> Array:
+	var forge := _forge_for(slot) if remote == null else null
+	var item := _owned_item(slot, item_id)
+	if forge == null or item.is_empty() or not Rng.is_authority():
+		return []
+	var listed := Enchantments.catalog()
+	var out: Array = []
+	for id: String in forge.enchant_choices(item_id, Rng.stream("craft:%d" % slot)):
+		var entry: Dictionary = listed.get(id, {})
+		out.append({"id": id, "label": str(entry.get("label", id)), "desc": str(entry.get("desc", "")),
+			"stats": Enchantments.scaled_stats(id, str(item.get("rarity", "commun")))})
+	return out
+
+
+## Prix d'un enchantement ({"sap", "gold"}).
+func enchant_cost() -> Dictionary:
+	return Enchantments.cost()
+
+
+## Motif de refus de l'enchantement `enchant_id` sur `item_id` pour le joueur `slot` ("" = possible).
+func enchant_refusal(slot: int, item_id: String, enchant_id: String) -> String:
+	if remote != null:
+		return ENCHANT_HOST_ONLY
+	if not can_use_forge(slot):
+		return "forge.unavailable"
+	var hero := forge_hero(slot)
+	var owned: Dictionary = hero.get("inventory") if hero.get("inventory") is Dictionary else {}
+	return _forge_for(slot).enchant_refusal(item_id, enchant_id, owned)
+
+
+## Texte du refus `code` d'un enchantement, dans la langue de ce poste (manque calculé sur SON portefeuille).
+func enchant_text(code: String, slot: int = 1) -> String:
+	return RunForge.refusal_text(code, wallet(slot), Enchantments.cost())
+
+
+## Enchante l'objet `item_id` du joueur `slot` (validé ici, payé avec SON portefeuille, stats posées sous
+## `enchant:<objet>`). Renvoie "" ou le motif du refus.
+func buy_enchant(slot: int, item_id: String, enchant_id: String) -> String:
+	var reason := enchant_refusal(slot, item_id, enchant_id)
+	if reason != "":
+		return reason
+	var hero := forge_hero(slot)
+	reason = _forge_for(slot).enchant(item_id, enchant_id, str(_owned_item(slot, item_id).get("rarity", "commun")),
+		hero.get("inventory"))
+	if reason == "":
+		_apply_forge(slot)
+		forge_changed.emit()
+	return reason
+
+
+## Dernier exemplaire pris de l'objet `item_id` par le héros du joueur `slot` ({} s'il ne le détient pas).
+func _owned_item(slot: int, item_id: String) -> Dictionary:
+	var hero := forge_hero(slot)
+	if hero == null or not (hero.get("inventory") is Dictionary) or int(hero.get("inventory").get(item_id, 0)) <= 0:
+		return {}
+	var items: Array = hero.get("picked_items")
+	for i in range(items.size() - 1, -1, -1):
+		if str((items[i] as Dictionary).get("id", "")) == item_id:
+			return items[i]
+	return {}
 
 
 ## Pose les rangs de la forge `slot` sur le héros servi (solo : le premier héros inscrit, comme avant).

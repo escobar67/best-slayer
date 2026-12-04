@@ -184,7 +184,11 @@ func _impact(packet: RefCounted, target: Node3D) -> void:
 		return
 	var dir := SparkModel.direction(packet.origin, target.global_position)
 	var at := SparkModel.impact_point(target.global_position, target.call("damage_number_anchor"), dir)
-	HitImpact.spawn(target.get_parent(), at, dir, impact_color(packet), strength, c, fx_quality(), scale)
+	# Palier visible (2026-12-03) : un critique ou un finisher a sa propre gerbe (impact > aaa > crit / finisher)
+	var tier := "crit" if bool(packet.is_crit) else ("finisher" if str(packet.tag) == "finisher" else "")
+	# Mode photosensible lu sur la porte des flashs (FlashGate) : éclat réduit, pas de lumière (impact > photosensitive)
+	var photo := bool(_flash_gate.get("photosensitive")) if _flash_gate != null else photosensitive
+	HitImpact.spawn(target.get_parent(), at, dir, impact_color(packet), strength, c, fx_quality(), scale, tier, photo)
 
 
 ## Couleur d'un impact : type de dégâts (feu orange, foudre bleue, Faille violette), ou énergie du héros qui frappe
@@ -262,16 +266,28 @@ func _sparks(packet: RefCounted, target: Node3D) -> void:
 	var s: Dictionary = cfg.get("sparks", {})
 	if s.is_empty() or target == null or not target.is_inside_tree() or bool(packet.soft) or int(packet.final_damage) <= 0:
 		return
-	# Impact commun (2026-11-26) : la particule courte d'un coup passe en P3 (réduite plus tard que l'ambiance)
-	var priority := HitRecoilModel.particle_priority(cfg.get("hit_common", {}))
-	var scale := register_effect(priority, float(s.get("life_s", 0.26)))
-	var plan := SparkModel.plan(s, str(packet.type), bool(packet.is_crit), str(packet.tag), target.is_in_group("player"), scale)
-	if int(plan["count"]) <= 0:
-		return
 	var dir := SparkModel.direction(packet.origin, target.global_position)
 	var at := SparkModel.impact_point(target.global_position, target.call("damage_number_anchor"), dir)
-	ImpactSparks.spawn(target.get_parent(), at, dir, plan["color"], int(plan["count"]), float(plan["speed"]),
-		float(plan["life"]), float(plan["size"]))
+	var throw := func() -> void:
+		# Impact commun (2026-11-26) : la particule courte d'un coup passe en P3 (réduite plus tard que l'ambiance)
+		var priority := HitRecoilModel.particle_priority(cfg.get("hit_common", {}))
+		var scale := register_effect(priority, float(s.get("life_s", 0.26)))
+		var plan := SparkModel.plan(s, str(packet.type), bool(packet.is_crit), str(packet.tag), target.is_in_group("player"), scale)
+		if int(plan["count"]) <= 0:
+			return
+		ImpactSparks.spawn(target.get_parent(), at, dir, plan["color"], int(plan["count"]), float(plan["speed"]),
+			float(plan["life"]), float(plan["size"]))
+	# Un seul jet d'étincelles par coup (2026-12-03) : en style riche, le coup du héros sur un ennemi a déjà la gerbe GPU
+	# de HitImpact ; la gerbe CPU reste pour le héros blessé (hero_hurt) et le style classique. `sparks.hero_hits`.
+	if not bool(s.get("hero_hits", true)) and str(packet.team) == "hero" and not target.is_in_group("player") \
+			and impact_style() == "riche":
+		# Secours : `_impact` passe juste après ; si HitImpact n'a lancé aucune gerbe GPU à ce point (impact > aaa vide,
+		# budget P3 épuisé, réservoir plein), la gerbe CPU part en fin d'image, sinon rien (pas de doublon)
+		(func() -> void:
+			if is_instance_valid(target) and target.is_inside_tree() and not HitImpact.sparks_emitted_at(at):
+				throw.call()).call_deferred()
+		return
+	throw.call()
 
 
 func _connect_settings() -> void:
@@ -497,11 +513,12 @@ func number(target: Node3D, pos: Vector3, amount: float, type := "physique", cri
 		label.text = text
 		label.modulate = color
 		label.font_size = _font_size(bool(r["crit"]))
+		label.outline_size = _outline_px(bool(r["crit"]))
 		var grow := minf(1.0 + float(n.get("merge_grow_per_hit", 0.08)) * (int(r["hits"]) - 1),
 				float(n.get("merge_grow_max", 1.6)))
-		_animate_number(label, grow, true)
+		_animate_number(label, grow, true, bool(r["crit"]))
 		return
-	if register_effect(3, float(n.get("life_s", 0.6))) <= 0.0:
+	if register_effect(3, _number_life(bool(r["crit"]))) <= 0.0:
 		return
 	label = Label3D.new()
 	label.font = UiFonts.number()   # chiffres Inter de même largeur : le total fusionné ne « danse » pas
@@ -510,7 +527,7 @@ func number(target: Node3D, pos: Vector3, amount: float, type := "physique", cri
 	label.no_depth_test = true
 	label.pixel_size = 0.012
 	label.font_size = _font_size(bool(r["crit"]))
-	label.outline_size = 10   # contour plus fin : un contour épais bouche les chiffres
+	label.outline_size = _outline_px(bool(r["crit"]))   # numbers.outline_px / crit_outline_px (fin : épais, il bouche)
 	label.modulate = color
 	label.outline_modulate = Color(0.0, 0.0, 0.0)
 	label.render_priority = 20
@@ -522,7 +539,7 @@ func number(target: Node3D, pos: Vector3, amount: float, type := "physique", cri
 	label.set_meta("base_y", label.position.y)
 	_fade_numbers_over_hero(0.0)
 	_labels[id] = label
-	_animate_number(label, 1.0, false)
+	_animate_number(label, 1.0, false, bool(r["crit"]))
 	_numbers.prune(now_s)
 	if _labels.size() > 64:
 		for k in _labels.keys():
@@ -593,9 +610,34 @@ func number_scale() -> float:
 	return number_size
 
 
-func _animate_number(label: Label3D, grow: float, merged: bool) -> void:
+## Épaisseur du contour noir d'un chiffre (px) : numbers.outline_px, ou crit_outline_px pour un critique.
+func _outline_px(crit: bool) -> int:
 	var n := _ncfg()
-	var life := float(n.get("life_s", 0.6))
+	return int(n.get("crit_outline_px", 14)) if crit else int(n.get("outline_px", 10))
+
+
+## Durée d'un chiffre (s) : numbers.life_s, ou crit_life_s (un critique reste un peu plus longtemps).
+func _number_life(crit: bool) -> float:
+	var n := _ncfg()
+	return float(n.get("crit_life_s", n.get("life_s", 0.6))) if crit else float(n.get("life_s", 0.6))
+
+
+## Courbe de tween nommée dans le JSON (« back », « elastic », « cubic », « quad », « sine », sinon linéaire).
+static func _trans(trans_name: String) -> Tween.TransitionType:
+	match trans_name:
+		"back": return Tween.TRANS_BACK
+		"elastic": return Tween.TRANS_ELASTIC
+		"cubic": return Tween.TRANS_CUBIC
+		"quad": return Tween.TRANS_QUAD
+		"sine": return Tween.TRANS_SINE
+	return Tween.TRANS_LINEAR
+
+
+## Anime un chiffre : montée et fondu ; pop d'échelle quand il est regroupé (`merged`) ou, à sa naissance, quand c'est
+## un critique (numbers.crit_pop : de `from` à 1 en `s` secondes, courbe `trans`).
+func _animate_number(label: Label3D, grow: float, merged: bool, crit := false) -> void:
+	var n := _ncfg()
+	var life := _number_life(crit)
 	if label.has_meta("tween"):
 		var old: Tween = label.get_meta("tween")
 		if old != null and old.is_valid():
@@ -611,6 +653,11 @@ func _animate_number(label: Label3D, grow: float, merged: bool) -> void:
 	else:
 		tween.tween_property(label, "position:y", float(label.get_meta("base_y")) + number_rise(), life) \
 				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		var pop: Dictionary = n.get("crit_pop", {}) if n.get("crit_pop") is Dictionary else {}
+		if crit and not pop.is_empty():
+			label.scale = Vector3.ONE * grow * float(pop.get("from", 1.8))
+			tween.tween_property(label, "scale", Vector3.ONE * grow, float(pop.get("s", 0.14))) \
+					.set_trans(_trans(str(pop.get("trans", "back")))).set_ease(Tween.EASE_OUT)
 	tween.tween_property(label, "modulate:a", 0.0, life * 0.5).set_delay(life * 0.5)
 	tween.tween_property(label, "outline_modulate:a", 0.0, life * 0.5).set_delay(life * 0.5)
 	tween.chain().tween_callback(label.queue_free)
@@ -687,7 +734,9 @@ func _apply_roll(now: int) -> void:
 	if hero == null or not ("_shake" in hero) or not ("camera" in hero):
 		return
 	var cam := hero.get("camera") as Camera3D
-	if cam == null or not is_instance_valid(cam) or _frozen.has(cam.get_instance_id()):
+	# La caméra roule aussi pendant un arrêt sur image (2026-12-03) : c'est l'image d'impact. Figée, elle est top_level ;
+	# son roulis global = roulis local (aucun roulis hérité), et release_all la rend à son repère local.
+	if cam == null or not is_instance_valid(cam):
 		return
 	_roll_camera = cam
 	_roll.trauma = clampf(float(hero.get("_shake")), 0.0, 1.0)

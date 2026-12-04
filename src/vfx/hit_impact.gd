@@ -21,12 +21,19 @@ static var _quad: QuadMesh
 static var _count := 0
 static var _lights_alive := 0
 static var _layers_alive := 0
+# Points où une gerbe GPU d'étincelles est partie pendant l'image en cours (secours CPU de feedback_service._sparks)
+static var _sparks_frame := -1
+static var _sparks_points: Array[Vector3] = []
 
 
 ## Crée l'impact. `cfg` = feedback.json > impact ; `quality` 0 bas, 1 moyen, 2 haut ; `scale` = budget de lisibilité.
+## `tier` « crit » ou « finisher » (coups directs) prend la gerbe `aaa > <tier>` : éclat plus gros, entaille plus marquée,
+## plus d'étincelles. `photo` (mode photosensible, lu sur FlashGate) : `photosensitive > flare_mult` sur l'éclat et
+## aucune lumière si `photosensitive > lights` est faux. Toujours au plus UNE lumière par coup.
 ## Renvoie le nombre de couches créées (0 si rien n'est affiché).
+##   HitImpact.spawn(parent, point, sens, couleur, HitImpact.HEAVY, cfg, 2, 1.0, "crit", false)
 static func spawn(parent: Node, pos: Vector3, dir: Vector3, color: Color, strength: int, cfg: Dictionary,
-		quality := 2, scale := 1.0) -> int:
+		quality := 2, scale := 1.0, tier := "", photo := false) -> int:
 	if parent == null or not parent.is_inside_tree() or scale <= 0.0 or cfg.is_empty():
 		return 0
 	_count += 1
@@ -38,20 +45,31 @@ static func spawn(parent: Node, pos: Vector3, dir: Vector3, color: Color, streng
 	# Plafond de panneaux vivants (coup de zone sur 60 ennemis) : au-delà, seul l'éclat est dessiné
 	var crowded := _layers_alive >= int(cfg.get("layers_max", 48))
 	var cam := parent.get_viewport().get_camera_3d() if parent.get_viewport() != null else null
+	var ps: Dictionary = cfg.get("photosensitive", {}) if photo and cfg.get("photosensitive") is Dictionary else {}
+	var flare_k := float(ps.get("flare_mult", 1.0))
 	# Impact AAA (2026-11-23, `impact > aaa`) : éclat en étoile animé et gerbe d'étincelles GPU étirées dans le sens
 	# du coup ; braises et fumée sur les coups lourds. Les émetteurs sont réutilisés (fx_bursts.gd).
 	var aaa: Dictionary = cfg.get("aaa", {})
+	var tier_cut := -1.0
 	if not aaa.is_empty():
 		var a: Dictionary = aaa.get("heavy" if heavy else ("area" if strength == AREA else "light"), {})
+		if tier != "" and strength != AREA and aaa.get(tier) is Dictionary:
+			a = aaa[tier]
+		tier_cut = float(a.get("cut", -1.0))
 		var flat := Vector3(dir.x, 0.0, dir.z)
 		flat = flat.normalized() if flat.length() > 0.01 else Vector3.UP
 		if FxBursts.emit(parent, FxBursts.FLARE, pos, Vector3.UP, color.lerp(Color.WHITE, float(aaa.get("flare_white", 0.3))),
-				1, 1.0, float(a.get("flare", 1.0)) * scale):
+				1, 1.0, float(a.get("flare", 1.0)) * scale * flare_k):
 			layers += 1
 		var sparks := roundi(float(a.get("sparks", 10)) * scale)
+		# Gerbe nette et directionnelle (2026-12-03) : cône étroit (spread_deg) et vie courte (life_s), lus du JSON
+		var spreads: Dictionary = aaa.get("spread_deg", {}) if aaa.get("spread_deg") is Dictionary else {}
+		var spread := float(spreads.get("heavy" if heavy else "light", -1.0))
+		var spark_life := float(aaa.get("life_s", 0.0)) / float(FxBursts.PRESETS[FxBursts.SPARKS]["life"])
 		if sparks > 0 and FxBursts.emit(parent, FxBursts.SPARKS, pos, (flat + Vector3.UP * 0.45).normalized(), color,
-				sparks, float(a.get("spark_speed", 1.0)), 1.0):
+				sparks, float(a.get("spark_speed", 1.0)), 1.0, spark_life if spark_life > 0.0 else 1.0, spread):
 			layers += 1
+			_note_sparks(pos)
 		if quality >= 1 and int(a.get("embers", 0)) > 0:
 			FxBursts.emit(parent, FxBursts.EMBERS, pos, Vector3.UP, color, int(a.get("embers", 0)))
 		if quality >= 1 and int(a.get("smoke", 0)) > 0:
@@ -59,14 +77,14 @@ static func spawn(parent: Node, pos: Vector3, dir: Vector3, color: Color, streng
 				int(a.get("smoke", 0)), 1.0, 0.8)
 	else:
 		# Éclat en étoile (rendu du 2026-11-22)
-		layers += _layer(parent, pos, 0, color, float(cfg.get("star_size", 0.7)) * mult, life, float(_count) * 0.7,
+		layers += _layer(parent, pos, 0, color, float(cfg.get("star_size", 0.7)) * mult * flare_k, life, float(_count) * 0.7,
 			float(cfg.get("energy", 2.2)), float(cfg.get("star_mix", 0.45)))
 	if crowded:
 		return layers
 	# Entaille : coups directs seulement, orientée dans le plan de l'écran perpendiculairement au coup
 	# En style AAA, l'entaille plate est réduite (`aaa > cut`) et réservée aux coups lourds : en grand, elle formait
 	# deux « ailes » blanches qui cachaient l'ennemi touché (capture du 2026-11-23)
-	var cut := 1.0 if aaa.is_empty() else (float(aaa.get("cut", 0.4)) if heavy else 0.0)
+	var cut := 1.0 if aaa.is_empty() else ((tier_cut if tier_cut >= 0.0 else float(aaa.get("cut", 0.4))) if heavy else 0.0)
 	if strength != AREA and cut > 0.0:
 		var spin := _screen_angle(cam, dir) + (0.35 if _count % 2 == 0 else -0.35)
 		layers += _layer(parent, pos, 1, color, float(cfg.get("cut_size", 1.0)) * mult * cut, life * float(cfg.get("cut_life_mult", 1.6)),
@@ -76,11 +94,33 @@ static func spawn(parent: Node, pos: Vector3, dir: Vector3, color: Color, streng
 		layers += _layer(parent, pos, 2, color, float(cfg.get("wave_size", 1.1)) * mult, life * float(cfg.get("wave_life_mult", 1.8)),
 			0.0, float(cfg.get("energy", 2.2)) * 0.8)
 	# Lumière brève : qualité haute (tous les coups) ou moyenne (coups lourds), plafonnée
-	if (quality >= 2 or (quality == 1 and heavy)) and _lights_alive < int(cfg.get("lights_max", 4)):
+	if bool(ps.get("lights", true)) and (quality >= 2 or (quality == 1 and heavy)) \
+			and _lights_alive < int(cfg.get("lights_max", 4)):
 		_flash_light(parent, pos, color, float(k.get("light_energy", 2.0)) * scale, float(cfg.get("light_range", 4.0)),
 			float(cfg.get("light_s", 0.12)))
 		layers += 1
 	return layers
+
+
+## Vrai si `spawn` a lancé une gerbe GPU d'étincelles au point `pos` (à 1 cm près) pendant l'image en cours.
+## Sert au secours de `Feedback._sparks` : sans gerbe GPU (impact > aaa absent, budget P3 épuisé, réservoir plein),
+## le coup du héros reprend la gerbe CPU au lieu de rester sans étincelle.
+##   if not HitImpact.sparks_emitted_at(point): ImpactSparks.spawn(...)
+static func sparks_emitted_at(pos: Vector3) -> bool:
+	if _sparks_frame != Engine.get_process_frames():
+		return false
+	for p in _sparks_points:
+		if p.distance_squared_to(pos) < 0.0001:
+			return true
+	return false
+
+
+static func _note_sparks(pos: Vector3) -> void:
+	var frame := Engine.get_process_frames()
+	if frame != _sparks_frame:
+		_sparks_frame = frame
+		_sparks_points.clear()
+	_sparks_points.append(pos)
 
 
 ## Nombre de panneaux d'impact vivants (tests et diagnostic).

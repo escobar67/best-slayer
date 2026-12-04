@@ -21,7 +21,7 @@ const POOL_META := &"fx_bursts_pool"
 
 ## Réglages de base par type : [quantité max, vie (s), vitesse min, vitesse max, gravité, étalement (°), taille min, max]
 const PRESETS := {
-	SPARKS: {"amount": 24, "life": 0.42, "v": [6.0, 15.0], "gravity": -16.0, "spread": 38.0, "size": [0.06, 0.12],
+	SPARKS: {"amount": 28, "life": 0.42, "v": [6.0, 15.0], "gravity": -16.0, "spread": 38.0, "size": [0.06, 0.12],
 		"damping": 6.0},
 	EMBERS: {"amount": 20, "life": 0.9, "v": [0.8, 3.2], "gravity": 1.2, "spread": 180.0, "size": [0.08, 0.16],
 		"damping": 2.5},
@@ -42,10 +42,11 @@ static var _iron: StandardMaterial3D
 
 
 ## Lance une gerbe de `count` particules (borné à la quantité max du type) au point `pos`, vers `dir` (le cône
-## d'étalement est autour de `dir` ; Vector3.UP par défaut). `speed` et `size` multiplient les réglages de base.
+## d'étalement est autour de `dir` ; Vector3.UP par défaut). `speed`, `size` et `life` multiplient les réglages de base ;
+## `spread_deg` ≥ 0 remplace l'étalement du type pour cette gerbe (impact > aaa > spread_deg), sinon celui du type.
 ## Renvoie vrai si la gerbe est partie.
 static func emit(parent: Node, kind: int, pos: Vector3, dir: Vector3, color: Color, count: int, speed := 1.0,
-		size := 1.0, life := 1.0) -> bool:
+		size := 1.0, life := 1.0, spread_deg := -1.0) -> bool:
 	if parent == null or not parent.is_inside_tree() or count <= 0:
 		return false
 	var p := _take(parent, kind)
@@ -55,6 +56,8 @@ static func emit(parent: Node, kind: int, pos: Vector3, dir: Vector3, color: Col
 	var pm := p.process_material as ParticleProcessMaterial
 	var d := dir.normalized() if dir.length() > 0.01 else Vector3.UP
 	pm.direction = d
+	# Émetteur réutilisé : l'étalement est toujours réécrit (sinon une gerbe étroite resterait étroite pour la suivante)
+	pm.spread = spread_deg if spread_deg >= 0.0 else float(cfg["spread"])
 	var v: Array = cfg["v"]
 	pm.initial_velocity_min = float(v[0]) * speed
 	pm.initial_velocity_max = float(v[1]) * speed
@@ -63,10 +66,20 @@ static func emit(parent: Node, kind: int, pos: Vector3, dir: Vector3, color: Col
 	pm.scale_max = float(s[1]) * size
 	pm.color = color
 	p.lifetime = float(cfg["life"]) * life
-	p.amount_ratio = clampf(float(count) / float(cfg["amount"]), 0.0, 1.0)
+	p.amount_ratio = emit_ratio(p.amount, count)
 	p.global_position = pos
 	p.restart()
 	return true
+
+
+## Part de `amount` à émettre pour que la gerbe compte exactement `count` particules (bornée à `amount`).
+## Calculée sur la quantité RÉELLE de l'émetteur, jamais sur le préréglage : relever le plafond d'un type
+## (SPARKS 24 → 28 le 2026-12-03) ne change pas le nombre émis par les appelants existants.
+##   FxBursts.emit_ratio(28, 20) * 28 == 20
+static func emit_ratio(amount: int, count: int) -> float:
+	if amount <= 0:
+		return 0.0
+	return clampf(float(count) / float(amount), 0.0, 1.0)
 
 
 ## Nombre d'émetteurs créés dans la scène de `parent` (tests, diagnostic).

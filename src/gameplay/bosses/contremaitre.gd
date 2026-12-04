@@ -26,6 +26,8 @@ var _hooked: Node3D
 # Marche du pilon
 var _pilon_done := 0
 var _pilon_wait := 0.0
+## Durée de l'attente de l'impact en cours (jauge du télégraphe)
+var _pilon_span := 0.5
 var _pilon_center := Vector3.ZERO
 # Moulinet
 var _chain_time := 0.0
@@ -73,7 +75,7 @@ func _on_windup_start(attack_id: String) -> void:
 func _windup_visual(t: float, delta: float, to_player: Vector3) -> void:
 	face(_hook_dir if _attack == "hook" else to_player, delta)
 	for mark: MeshInstance3D in _marks:
-		BossZones.set_alpha(mark, lerpf(0.30, 0.62, t))
+		BossZones.set_progress(mark, t)
 
 
 func _on_release(attack_id: String) -> bool:
@@ -96,7 +98,7 @@ func _on_release(attack_id: String) -> bool:
 			_burn_left = float(_attack_cfg.get("burn_time", 2.0))
 			_burn_tick = 0.0
 			for mark: MeshInstance3D in _marks:
-				BossZones.set_alpha(mark, 0.8)
+				BossZones.set_progress(mark, 1.0)
 			_burn(boss_damage(float(_attack_cfg.get("damage", 30.0))), float(_attack_cfg.get("knockback", 8.0)))
 			Audio.play("boss_slam", global_position)
 			add_shake_to_heroes(0.6)
@@ -196,6 +198,8 @@ func _tick_hook(delta: float) -> void:
 			_place_hook(_hooked.global_position + Vector3(0.0, 1.0, 0.0))
 		"slam":
 			var wait := maxf(float(cfg.get("slam_windup", 0.5)), float(GameData.get_domain("bosses").get("min_telegraph", 0.5)))
+			for mark: MeshInstance3D in _marks:
+				BossZones.set_progress(mark, _step_time / wait)
 			if _step_time >= wait:
 				_impact(_pilon_center, _attack_data("pilon"))
 				_end_hook(false)
@@ -288,6 +292,7 @@ func _pilon_strike() -> void:
 			finish_active()
 		return
 	_pilon_wait = maxf(float(cfg.get("interval", 0.55)), float(GameData.get_domain("bosses").get("min_telegraph", 0.5)))
+	_pilon_span = _pilon_wait
 
 
 func _tick_pilon(delta: float) -> Vector3:
@@ -300,6 +305,8 @@ func _tick_pilon(delta: float) -> Vector3:
 		_marks.append(BossZones.mark_sector(get_parent(), _pilon_center, 0.0, TAU, 0.0, float(cfg.get("radius", 3.5)),
 				Color(RED, 0.5)))
 	_pilon_wait -= delta
+	if not _marks.is_empty():
+		BossZones.set_progress(_marks[0], 1.0 - _pilon_wait / maxf(_pilon_span, 0.01))
 	if _pilon_wait <= 0.0:
 		_pilon_strike()
 		return Vector3.ZERO

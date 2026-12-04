@@ -15,6 +15,7 @@ const ArenaCour := preload("res://src/levels/arena/arena_cour.gd")
 const ArenaMaterials := preload("res://src/levels/arena/arena_materials.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const VIGNETTE_SHADER := preload("res://assets/shaders/post_vignette.gdshader")
+const ArenaGrade := preload("res://src/levels/arena/arena_grade.gd")
 
 ## Énergie de la lumière ambiante de nuit (sans mutateur) : les zones à l'ombre de la lune restent lisibles
 const AMBIENT_ENERGY := 0.55
@@ -260,6 +261,8 @@ func apply_look() -> void:
 		_apply_classic(video)
 	else:
 		_apply_painted(_painted_cfg(), video)
+	# Étalonnage commun des arènes (audit visuel du 2026-12-03) : même signature de couleur que le Radôme
+	ArenaGrade.apply(_env, "day" if day else "night")
 	if night_on:
 		night.call("_darken")
 

@@ -18,7 +18,7 @@ extends Node3D
 const GATE_SHADER := preload("res://assets/shaders/fx_wave_gate.gdshader")
 
 ## Réglages d'aspect (`gates.look`) : width, height, frame, chevrons, chevron_size, chevron_gap, energy_announce,
-## energy_open, fade, light_energy, light_range, stone, stone_color, ground_reach.
+## energy_open, fade, light_energy, light_range, stone, stone_color, ground_reach, stone_hidden (vrai quand la carte a des portails bâtis : pas d'encadrement de pierre qui apparaît).
 var look := {}
 var color := Color(0.88, 0.2, 0.12)
 ## Vrai pendant l'annonce (avant la vague) : les flèches du HUD ne montrent que ces portes-là et la vague en cours.
@@ -67,13 +67,15 @@ func _build() -> void:
 	_stone_mat.roughness = 0.9
 	_stone_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_stone_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var stone_arch := MeshInstance3D.new()
-	stone_arch.name = "Stone"
-	stone_arch.mesh = _arch_mesh(width + stone, height + stone * 0.5, stone)
-	stone_arch.material_override = _stone_mat
-	stone_arch.position.z = 0.06   # juste derrière l'arête rouge
-	stone_arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(stone_arch)
+	# Porte bâtie dans le décor (`wave_gate_portal.gd`, 2026-12-03) : la pierre est déjà là, pas d'encadrement fantôme
+	if not bool(look.get("stone_hidden", false)):
+		var stone_arch := MeshInstance3D.new()
+		stone_arch.name = "Stone"
+		stone_arch.mesh = _arch_mesh(width + stone, height + stone * 0.5, stone)
+		stone_arch.material_override = _stone_mat
+		stone_arch.position.z = 0.06   # juste derrière l'arête rouge
+		stone_arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(stone_arch)
 	var arch := MeshInstance3D.new()
 	arch.name = "Arch"
 	arch.mesh = _arch_mesh(width, height, frame)
