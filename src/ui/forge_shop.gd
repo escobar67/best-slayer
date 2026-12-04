@@ -16,6 +16,8 @@ const WalletBar := preload("res://src/ui/wallet_bar.gd")
 const CelestePlate := preload("res://src/ui/celeste_plate.gd")
 const Model := preload("res://src/ui/forge_shop_model.gd")
 const LocalInput := preload("res://src/gameplay/player/local_input.gd")
+const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
+const Enchantments := preload("res://src/gameplay/items/enchantments.gd")
 
 ## Valeur « après » d'une amélioration (même vert que les aperçus des cartes d'objet).
 const BETTER := Color(0.55, 0.95, 0.6)
@@ -71,6 +73,34 @@ var _mutation_cards: Dictionary = {}
 var _mutation_active: Dictionary = {}
 var _mutation_lock: Label
 var _mutation_row: HBoxContainer
+## Enchantements (GDD Artisanat d'objets, R3) : sélecteur d'objet (◀ objet ▶) puis trois propositions.
+var _enchant_section: VBoxContainer
+var _enchant_hint: Label
+var _enchant_picker: HBoxContainer
+var _enchant_prev: Button
+var _enchant_next: Button
+var _enchant_item: Label
+var _enchant_row: HBoxContainer
+var _enchant_done: CenterContainer
+var _enchant_done_label: Label
+## Par emplacement de proposition (0 à 2) : bouton, boîte d'effets, nom, carte.
+var _enchant_buttons: Array[Button] = []
+var _enchant_previews: Array[VBoxContainer] = []
+var _enchant_names: Array[Label] = []
+var _enchant_cards: Array[PanelContainer] = []
+## Onglets « Arme » / « Objets » : l'écran ne tient pas les deux à la fois en 1080p (capture du 2026-12-03).
+var _tab_weapon: Button
+var _tab_items: Button
+var _tab := "weapon"
+var _steps: Control
+var _mutations: Control
+## Description de chaque proposition (sous l'effet).
+var _enchant_descs: Array[Label] = []
+## Objet montré (index dans `MatchServer.enchant_items`, −1 : premier objet pas encore enchanté).
+var _enchant_index := -1
+## Propositions affichées : id de l'objet et ids des enchantements, dans l'ordre des cartes.
+var _enchant_item_id := ""
+var _enchant_ids: Array[String] = []
 var _close_button: Button
 var _resume_hint: Label
 var _reasons: Dictionary = {}
@@ -219,12 +249,14 @@ func _build() -> void:
 	box.add_theme_constant_override("separation", 10)
 	plate.add_child(box)
 	_build_header(box)
+	_build_tabs(box)
 	_tracks_row = HBoxContainer.new()
 	_tracks_row.name = "Tracks"
 	_tracks_row.add_theme_constant_override("separation", 24)
 	box.add_child(_tracks_row)
 	_build_tracks()
 	_build_mutations(box)
+	_build_enchants(box)
 	_build_footer(box)
 	_panel.hide()
 
@@ -264,12 +296,41 @@ func _build_header(box: VBoxContainer) -> void:
 	box.add_child(_rule())
 
 
+## Onglets sous l'en-tête : « Arme » (voies et mutations) et « Objets » (enchantements). Trois clics au plus par action.
+func _build_tabs(box: VBoxContainer) -> void:
+	var tabs := HBoxContainer.new()
+	tabs.name = "Tabs"
+	tabs.add_theme_constant_override("separation", 16)
+	box.add_child(tabs)
+	var group := ButtonGroup.new()
+	_tab_weapon = _tab_button(tabs, group, "weapon")
+	_tab_items = _tab_button(tabs, group, "items")
+	_tab_weapon.button_pressed = true
+
+
+func _tab_button(parent: HBoxContainer, group: ButtonGroup, tab: String) -> Button:
+	var button := Button.new()
+	button.name = "Tab_" + tab
+	button.toggle_mode = true
+	button.button_group = group
+	button.custom_minimum_size = Vector2(300, 46)
+	button.add_theme_font_size_override("font_size", SIZE_BUTTON)
+	button.add_theme_font_override("font", UiTheme.tech_font())
+	button.pressed.connect(func() -> void:
+		_tab = tab
+		_refresh()
+		_focus_available())
+	parent.add_child(button)
+	return button
+
+
 ## Mode d'emploi en une ligne : trois étapes numérotées.
 func _build_steps(box: VBoxContainer) -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 4
 	box.add_child(gap)
 	var steps := HBoxContainer.new()
+	_steps = steps
 	steps.name = "Steps"
 	steps.add_theme_constant_override("separation", 40)
 	box.add_child(steps)
@@ -386,6 +447,7 @@ func _align_names(names: Array[Label], width: float) -> void:
 ## Section secondaire des mutations : une phrase tant qu'elles sont verrouillées, sinon deux cartes compactes.
 func _build_mutations(box: VBoxContainer) -> void:
 	var section := VBoxContainer.new()
+	_mutations = section
 	section.name = "Mutations"
 	section.add_theme_constant_override("separation", 10)
 	box.add_child(section)
@@ -447,6 +509,96 @@ func _mutation_card(branch: String) -> Button:
 	_mutation_previews[branch] = effects
 	_mutation_cards[branch] = card
 	_mutation_active[branch] = active
+	return button
+
+
+## Section des enchantements : titre et phrase, sélecteur « ◀ objet ▶ », puis trois cartes compactes (nom, effet
+## « avant → après » déjà multiplié par la rareté de l'objet, bouton « Enchanter » avec son prix). Trois clics au plus.
+func _build_enchants(box: VBoxContainer) -> void:
+	_enchant_section = VBoxContainer.new()
+	_enchant_section.name = "Enchants"
+	_enchant_section.add_theme_constant_override("separation", 8)
+	# Hauteur de la section avec ses cartes : la plaque ne saute pas d'un objet enchanté à un autre
+	_enchant_section.custom_minimum_size.y = 450
+	box.add_child(_enchant_section)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 18)
+	_enchant_section.add_child(head)
+	var title := _label(tr("forge.enchants_header"), SIZE_SECTION, UiTheme.TEXT)
+	title.add_theme_font_override("font", UiTheme.title_font())
+	head.add_child(title)
+	_enchant_hint = _label("", SIZE_SMALL + 1, UiTheme.TEXT_DIM)
+	_enchant_hint.name = "EnchantHint"
+	_enchant_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_enchant_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.add_child(_enchant_hint)
+	_enchant_picker = HBoxContainer.new()
+	_enchant_picker.name = "EnchantPicker"
+	_enchant_picker.add_theme_constant_override("separation", 12)
+	head.add_child(_enchant_picker)
+	_enchant_prev = _picker_button("◀", -1)
+	_enchant_item = _label("", SIZE_BUTTON, UiTheme.TEXT)
+	_enchant_item.name = "EnchantItem"
+	_enchant_item.custom_minimum_size.x = 380
+	_enchant_item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_enchant_item.add_theme_font_override("font", UiTheme.tech_font())
+	_enchant_picker.add_child(_enchant_item)
+	_enchant_next = _picker_button("▶", 1)
+	_enchant_row = HBoxContainer.new()
+	_enchant_row.name = "EnchantCards"
+	_enchant_row.add_theme_constant_override("separation", 24)
+	_enchant_section.add_child(_enchant_row)
+	for i in 3:
+		var card := _card(_enchant_row, "Enchant_%d" % i, 14)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var content := card.get_child(0).get_child(0) as VBoxContainer
+		content.add_theme_constant_override("separation", 4)
+		var name_label := _label("", SIZE_SECTION - 2, UiTheme.TEXT)
+		name_label.add_theme_font_override("font", UiTheme.tech_font())
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		content.add_child(name_label)
+		var effects := VBoxContainer.new()
+		effects.name = "Effects"
+		effects.add_theme_constant_override("separation", 0)
+		content.add_child(effects)
+		var desc := _label("", SIZE_SMALL, UiTheme.TEXT_DIM)
+		desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		content.add_child(desc)
+		_enchant_descs.append(desc)
+		var spacer := Control.new()
+		spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		content.add_child(spacer)   # boutons alignés d'une carte à l'autre
+		var reason := _label("", SIZE_SMALL, WARN)
+		reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		content.add_child(reason)
+		var button := _action_button(content, _enchant.bind(i))
+		_reasons[button] = reason
+		_highlight_on_focus(button, card)
+		_enchant_buttons.append(button)
+		_enchant_previews.append(effects)
+		_enchant_names.append(name_label)
+		_enchant_cards.append(card)
+	_enchant_done = CenterContainer.new()
+	_enchant_done.name = "EnchantDone"
+	var badge := _badge("")
+	_enchant_done_label = badge.get_child(0) as Label
+	_enchant_done.add_child(badge)
+	_enchant_section.add_child(_enchant_done)
+
+
+func _picker_button(text: String, step: int) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(50, 44)
+	button.add_theme_font_size_override("font_size", SIZE_BUTTON)
+	button.pressed.connect(func() -> void:
+		var items: Array = server.enchant_items(_slot())
+		if items.is_empty():
+			return
+		_enchant_index = posmod(Model.enchant_cursor(items, _enchant_index) + step, items.size())
+		_refresh())
+	_enchant_picker.add_child(button)
 	return button
 
 
@@ -582,6 +734,8 @@ func _refresh() -> void:
 		(_track_mastered[id] as Control).visible = mastered
 		_set_availability(button, RunForge.TRACK_PREFIX + id)
 	_refresh_mutations(state)
+	_refresh_tabs()
+	_refresh_enchants()
 
 
 func _refresh_mutations(state: Dictionary) -> void:
@@ -614,6 +768,97 @@ func _refresh_mutations(state: Dictionary) -> void:
 			var note: Label = _reasons[button]
 			note.text = tr("forge.mutation_requires") % int(gate["required"])
 			note.visible = true
+
+
+## Un seul onglet visible ; « Objets » rappelle s'il reste des objets à enchanter et la sève en poche.
+func _refresh_tabs() -> void:
+	var host := server.get("remote") == null
+	if not host:
+		_tab = "weapon"
+	_tab_weapon.text = tr("forge.tab_weapon")
+	_tab_items.text = tr("forge.tab_items") % server.wallet(_slot()).amount("sap")
+	_tab_items.visible = host
+	var weapon := _tab == "weapon"
+	_tab_weapon.set_pressed_no_signal(weapon)
+	_tab_items.set_pressed_no_signal(not weapon)
+	_steps.visible = weapon
+	_tracks_row.visible = weapon
+	_mutations.visible = weapon
+	_enchant_section.visible = not weapon and host
+
+
+func _refresh_enchants() -> void:
+	# Invité réseau : l'enchantement n'est pas encore répliqué (MatchServer.ENCHANT_HOST_ONLY) ; section cachée.
+	# Rien n'est tiré tant que l'onglet « Objets » n'est pas affiché : les propositions suivent ce que le joueur regarde
+	if server.get("remote") != null or _tab != "items":
+		return
+	var items: Array = server.enchant_items(_slot())
+	_enchant_hint.text = tr(Model.enchant_hint(items))
+	_enchant_picker.visible = not items.is_empty()
+	var cursor := Model.enchant_cursor(items, _enchant_index)
+	_enchant_ids.clear()
+	_enchant_item_id = ""
+	var item: Dictionary = items[cursor] if cursor >= 0 else {}
+	if not item.is_empty():
+		_enchant_item_id = str(item["id"])
+		var info := ItemDB.rarity_info(str(item["rarity"]))
+		_enchant_item.text = tr("forge.enchant_item") % [str(item["name"]), str(info.get("label", "")),
+			cursor + 1, items.size()]
+		_enchant_item.add_theme_color_override("font_color", Color(str(info.get("color", "#ffffff"))))
+		_enchant_prev.disabled = items.size() < 2
+		_enchant_next.disabled = items.size() < 2
+	var enchanted := str(item.get("enchant", "")) != ""
+	_enchant_done.visible = enchanted
+	if enchanted:
+		_enchant_done_label.text = tr("forge.enchant_on") % str(item.get("enchant_label", ""))
+	var choices: Array = [] if item.is_empty() or enchanted else server.enchant_choices(_slot(), _enchant_item_id)
+	if enchanted:
+		# Objet déjà enchanté : une seule carte, l'effet acquis (valeur actuelle), sans bouton
+		var e := str(item["enchant"])
+		var entry: Dictionary = Enchantments.catalog().get(e, {})
+		choices = [{"id": e, "label": str(entry.get("label", e)), "desc": str(entry.get("desc", "")),
+			"stats": Enchantments.scaled_stats(e, str(item["rarity"])), "owned": true}]
+	_enchant_row.visible = not choices.is_empty()
+	var cost := _cost_text(server.enchant_cost())
+	for i in _enchant_buttons.size():
+		var shown := i < choices.size()
+		_enchant_cards[i].visible = shown
+		if not shown:
+			continue
+		var choice: Dictionary = choices[i]
+		var owned := bool(choice.get("owned", false))
+		if not owned:
+			_enchant_ids.append(str(choice["id"]))
+		_enchant_names[i].text = str(choice["label"])
+		_enchant_descs[i].text = str(choice.get("desc", ""))
+		_fill_effects(_enchant_previews[i], choice.get("stats", {}), true, owned)
+		var button := _enchant_buttons[i]
+		button.visible = not owned
+		if owned:
+			(_reasons[button] as Label).visible = false
+			continue
+		button.text = tr("forge.enchant_button") % cost
+		var reason: String = server.enchant_refusal(_slot(), _enchant_item_id, str(choice["id"]))
+		button.disabled = reason != ""
+		var note: Label = _reasons[button]
+		note.text = server.enchant_text(reason, _slot())
+		note.visible = button.disabled and not reason.is_empty()
+
+
+func _enchant(index: int) -> void:
+	if index >= _enchant_ids.size() or _enchant_item_id == "":
+		return
+	# L'écran reste sur l'objet enchanté (sinon il sauterait au suivant et le tirerait)
+	_enchant_index = Model.enchant_cursor(server.enchant_items(_slot()), _enchant_index)
+	var reason: String = server.buy_enchant(_slot(), _enchant_item_id, _enchant_ids[index])
+	_status.text = tr("forge.enchanted")
+	_status.add_theme_color_override("font_color", BETTER if reason == "" else WARN)
+	if reason != "":
+		_status.text = server.enchant_text(reason, _slot())
+	_refresh()
+	var focused := get_viewport().gui_get_focus_owner() as Button
+	if focused == null or focused.disabled or not focused.is_visible_in_tree():
+		_focus_available()
 
 
 ## Pastilles de rang : losanges pleins (acquis) ou creux (à forger), doublés du texte « Rang 1 / 3 ».
@@ -739,7 +984,8 @@ static func _bb(text: String) -> String:
 
 ## Coût lisible : « 56 or · 2 ferrite ».
 func _cost_text(cost: Dictionary) -> String:
-	var keys := {"gold": "forge.cost_gold", "ferrite": "forge.cost_ferrite", "bones": "forge.cost_bones"}
+	var keys := {"gold": "forge.cost_gold", "ferrite": "forge.cost_ferrite", "bones": "forge.cost_bones",
+		"sap": "forge.cost_sap"}
 	var parts: PackedStringArray = []
 	for part: Array in Model.cost_parts(cost):
 		parts.append(tr(keys[part[1]]) % int(part[0]))
@@ -770,8 +1016,14 @@ func _buy(action: String) -> void:
 
 
 func _focus_available() -> void:
-	var order: Array = _track_buttons.values()
-	order.append_array([_edge, _echo, _close_button])
+	var order: Array = []
+	if _tab == "items":
+		order.append_array(_enchant_buttons)
+		order.append_array([_enchant_next, _tab_weapon])
+	else:
+		order.append_array(_track_buttons.values())
+		order.append_array([_edge, _echo])
+	order.append(_close_button)
 	for button: Button in order:
 		if button and not button.disabled and button.is_visible_in_tree():
 			button.grab_focus()

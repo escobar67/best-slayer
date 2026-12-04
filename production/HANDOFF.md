@@ -25,6 +25,62 @@
   et `hud-unifie-avant.png` (`tools/qa/capture_hud.gd -- unifie apres`). À juger au PC : ZQSD sur clavier AZERTY, teinte
   jade, densité de l'aide, bandeau d'annonce en mouvement. Non touché : `arena.tscn` (texte en dur masqué par le code),
   `fonderie_test.tscn`, `cour_des_astres_morts.tscn` (aides propres aux scènes de test).
+- 2026-12-03 (Claude, fil « Prendre la prochaine story du sprint », PR #189, branche `claude/project-thread-gh4n1m`) :
+  **portes des vagues bâties dans le décor** (suite des portes du 2026-12-02). Un portail de pierre permanent à chaque
+  point de porte, tourné vers le centre (`src/levels/wave_gate_portal.gd`, construit par `WaveManager._build_gate_portals`,
+  hôte et invité) : piliers solides (couche 1 : on ne les traverse pas, aucune apparition n'y tombe), socle, imposte,
+  tête en plein cintre, clé, corniche, fond sombre. Annoncée, l'arche rouge s'allume pile dans l'ouverture, sans son
+  ancien encadrement fantôme (`look.stone_hidden`) ; les ennemis sortent de l'ombre. Réglages `arena_waves.json >
+  gate_portals` (Cour, pierre claire) et `arena_maps.json > radome > gate_portals` (béton gris) ; `data_version` 115 ; La Fonderie (#193) sans portails pour l'instant (`gate_portals.enabled` faux, à habiller en style industriel).
+  Tests `tests/unit/waves/wave_gate_portal_test.gd` (5) + CA-16 étendu (`wave_gates_flow_test.gd`). Suite complète
+  2 377 cas : seul `solo_golden_test` changeait (piliers = nouveaux obstacles : le parcours scripté et les apparitions
+  bougent ; le Fantassin y meurt une fois) → référence Linux régénérée (commit à part), stable sur 2 passages.
+  Captures `production/qa/evidence/portes-baties-2026-12-03/` (rendu Compatibility, Cour et Radôme).
+  Reste : avis de Juan David en Forward+ (teinte de la pierre la nuit, portails proches de la caméra au Radôme) ;
+  la référence golden Windows éventuelle.
+- 2026-12-03 (Claude, fil « Ajouter une mécanique de progression », PR #192, branche `claude/project-thread-4yhjcu`) :
+  **enchantement d'objets chez le Forgeron** (GDD Artisanat d'objets R3, F3 ; la Sève de Néon tombait sans servir).
+  Écran du Forgeron en deux onglets (« Arme » : voies et mutations, inchangé ; « Objets · N sève » : enchantements ;
+  les deux ensemble débordaient en 1080p). Sélecteur « ◀ objet ▶ » puis 3 propositions tirées dans le nouveau flux
+  `craft:<slot>` au premier affichage de l'objet et gardées (rouvrir ne relance pas) ; un enchantement par objet,
+  1 sève + 30 or, stats × rareté (`forge.json > enchant`, data_version 108). Stats sous `enchant:<objet>`, posées une
+  seule fois (sinon un enchantement de PV max soignait à chaque achat : trouvé par la relecture). Sauvegardé avec la
+  forge (suspension). Code : `src/gameplay/items/enchantments.gd` (règles pures), `run_forge.gd`, `match_server.gd`
+  (`enchant_items`, `enchant_choices`, `buy_enchant`…), `forge_shop.gd`, `forge_shop_model.gd`, `fr.po`, `rng.gd`.
+  Tests `tests/unit/items/enchantments_test.gd`, `tests/unit/ui/forge_enchant_model_test.gd`,
+  `tests/integration/forge_enchant_test.gd` ; captures `production/qa/evidence/enchantement-2026-12-03/`
+  (`tools/qa/capture_enchant.gd`). Décisions de Claude à valider : 8 effets de stats (pas encore feu/foudre/vol de vie
+  sur coup), puissance par rareté, prix. Reste : invité réseau (section cachée), relance des propositions (R6),
+  garde-fou F4, son et éclat à l'enchantement, icône de la sève dans la bourse (losange provisoire), fusion (R2).
+- 2026-12-03 (Claude, fil « Corriger l'occlusion caméra en mêlée », branche `claude/project-thread-x1hq5e`) : **occlusion
+  caméra** (audit visuel du 2026-12-03, axe 5 : « dans la mêlée, le premier plan bouche la vue »). Présentation seulement
+  (ADR-0005), bras de caméra et collisions inchangés. 1) Un ennemi plus proche de la caméra que le héros qui le recouvre
+  à l'écran, ou collé à l'objectif, devient translucide (`GeometryInstance3D.transparency`, max 0,65, boss exclus) puis
+  redevient opaque. 2) Le décor (pierre de la Cour, pierre/murs/grilles de la Fonderie, panneaux/béton/roche/balisage du
+  Radôme) est percé d'un trou tramé autour du héros quand il est entre la caméra et lui, et s'efface à moins de 0,35–0,9 m
+  de l'objectif ; sols et dessus jamais percés, ombres intactes. Fichiers : `src/vfx/hero_occlusion.gd` (piloté par
+  `hero_readability.gd`), `assets/shaders/occlusion_cutout.gdshaderinc` (+ 2 lignes dans 8 shaders de décor),
+  `project.godot [shader_globals] occl_*`, `feedback.json > hero_readability > occlusion`, GDD Contrôleur R5 et cas
+  limites. Tests : `tests/unit/feedback/hero_occlusion_test.gd` (14), `tests/integration/combat/hero_occlusion_melee_test.gd`
+  (4). Captures `production/qa/evidence/occlusion-camera-2026-12-03/` (outil `tools/qa/capture_occlusion.gd`). Reste à
+  juger au PC : trame du trou avec le TAA, force de la translucidité, trou dans le décor du Radôme en partie réelle.
+  Note : une suite d'intégration lancée SEULE en premier affiche des erreurs `wave_gates.gd:81` (Rng non semé au premier
+  chargement d'arène) ; déjà vrai sur `main` pour `hero_readability_melee_test.gd`, sans lien avec ce lot.
+- 2026-12-03 (Claude, fil « Ajouter une nouvelle mécanique de combat », PR #194, branche `claude/project-thread-5i9zju`) :
+  **se mettre à couvert** (GDD Combat & dégâts, cas limite « Zone d'effet à travers un mur : ligne de vue vérifiée depuis
+  le centre », jamais codé jusqu'ici). Une zone d'effet (paquet `area`) ne touche plus une cible si un élément fixe du
+  décor (StaticBody3D du calque 1 sans `combat_profile` : mur, colonne, fût, socle, estrade) coupe le segment du centre
+  du coup (+0,6 m) au buste de la cible (+0,9 m ; boss +2 m). Dans les deux sens : explosion du Pétard, onde de choc des
+  boss, zones des héros. Exceptions (décision de Claude) : zones douces, cible à < 0,5 m du centre, et zones de boss à
+  forme exacte (`exempt_tags` : pendule, cadran, alignement, presse, scie, aimant, jet, pièges…) pour que leur télégraphe
+  ne mente pas. Code `src/gameplay/combat/area_cover.gd`, appel dans `Combat.apply` (serveur). Données
+  `enemies.json > ai > area_cover` (`enabled` false = ancien comportement), data_version 113 (107 à 112 déjà pris sur main).
+  Tests `tests/unit/combat/area_cover_test.gd` (6), `tests/integration/combat/area_cover_test.gd` (7, vraie physique) ;
+  suite complète 2 397 / 2 397 (test d'or du solo inchangé). Vraie arène (Cour, socle de 0,9 m, Pétard qui explose) :
+  derrière le socle 100 → 100 PV, à découvert à même distance 100 → 70 ; captures
+  `production/qa/evidence/couvert-2026-12-03/` (outil `tools/qa/capture_couvert.gd`). Reste : ressenti à la main
+  (rien ne montre encore au joueur que le couvert l'a protégé : petit éclat de pierre sur l'obstacle à envisager) ;
+  le cercle du Pétard englobe toujours un héros à couvert.
 - 2026-12-03 (Claude, fil « Illustrer les cartes d'amélioration », branche `claude/project-thread-wmtvl1`) : **cartes
   d'amélioration illustrées** (audit visuel du 2026-12-03, axe 8, première moitié : le menu n'est pas traité ici). Chaque
   carte solo a une zone d'illustration en haut : fond commun « Cour des Astres Morts », halo additif de la couleur de
@@ -101,7 +157,7 @@
   48 × 48 m, muret de collision, deux socles bas, habillage `fonderie_decor.gd` de la scène de test, inchangé) et
   `fonderie_look.gd` (ciel couvert froid, brume, réglages de la scène de test). Données `arena_fonderie.json` (nouveau
   domaine), `arena_maps.json > fonderie` (demi-côté d'apparition 22,5 m, bord des boss 24 m, 8 portes), `fr.po`,
-  data_version 109 (107 et 108 pris par #191 et #195). **Perf** : le décor de la scène de test faisait ≈ 3 400 appels de dessin ;
+  data_version 113 (107 à 112 déjà pris sur main). **Perf** : le décor de la scène de test faisait ≈ 3 400 appels de dessin ;
   en partie ses boîtes sont fusionnées par matériau et par côté (`merge_by_material`) → ≈ 600 (budget 2 000) ; les
   ogives ne sont pas fusionnées (elles disparaissaient). Hors coop en ligne (`online: false`, comme le Radôme). Relecture indépendante : deux points de la grille de
   réapparition (`match_server.gd > safe_point`) tombaient dans les socles → `respawn_probe` (données de la carte) les
