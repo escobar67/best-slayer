@@ -166,7 +166,15 @@ func _ready() -> void:
 	mode = str(MatchSettings.mode) if MatchSettings.mode != "" else str(cfg.get("default_mode", "complete"))
 	mode_cfg = (cfg.get("modes", {}) as Dictionary).get(mode, {})
 	var chosen_seed := seed_override if seed_override != 0 else int(MatchSettings.seed)
-	server = get_parent().get_node_or_null("MatchServer")
+	# Audit 2026-12-04 point 76 : la graine de la partie est semée ICI, avant le `_ready` du relief (nœud Terrain, après
+	# ce nœud) et avant toute attente, comme l'hôte en ligne le fait avant de charger l'arène (net_session.gd). Sinon,
+	# en partie locale à plusieurs héros (start() une image plus tard), le relief lisait la graine laissée par le hub.
+	# Graine 0 = tirée maintenant, pour que relief et partie partagent la même. L'invité en ligne ne sème rien ici.
+	if Rng.is_authority():
+		if chosen_seed == 0:
+			chosen_seed = Rng.random_master_seed()
+		Rng.begin_match(chosen_seed)
+	server =get_parent().get_node_or_null("MatchServer")
 	if server == null:
 		server = MatchServerScript.new()
 		server.name = "MatchServer"
