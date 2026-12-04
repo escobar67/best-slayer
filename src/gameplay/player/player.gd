@@ -456,6 +456,14 @@ var net_input_tick := -1
 ## autorité, `Combat.apply` ne fait rien ici et `HeroKit` refuse compétence et ultime. Posé par `enable_prediction`
 ## (NetSession, héros listés dans net.json > prediction_heroes) ; toujours faux en solo et chez l'hôte.
 var predicted := false
+## Marionnette (invité réseau, retour du test coop du 2026-12-03) : héros d'un AUTRE joueur dont l'hôte envoie les
+## trames (E_FRAMES). Il les rejoue au tick d'affichage pour montrer ses gestes ici (slashs, croissants de Sévère,
+## coups de pied, compétences) : PRÉSENTATION SEULEMENT. Sa position reste celle de l'hôte (reposée après chaque pas),
+## ses PV et ses dégâts aussi (`Combat.apply` ne fait rien sans autorité). Posé par ReplicaWorld ; faux en solo et chez
+## l'hôte.
+var puppet := false
+## Trames de marionnette en attente au plus : au-delà, la plus ancienne est fondue dans la suivante (aucun appui perdu).
+const PUPPET_FRAMES_MAX := 4
 ## Historique, rejeu et horloge du héros prédit (`src/net/prediction.gd`).
 var prediction: RefCounted
 ## Source des trames du héros prédit à la place du clavier (bot du harnais réseau) ; vide : LocalInput.
@@ -693,6 +701,23 @@ func submit_frame(frame: RefCounted) -> void:
 	_frame_queue.append(frame)
 
 
+## Marionnette (`puppet`) : trame reçue de l'hôte pour ce héros, à jouer au prochain pas. File courte : en retard, la plus
+## ancienne est fondue dans la suivante (ses fronts montants et ses boutons tenus sont gardés).
+func submit_puppet_frame(frame: RefCounted) -> void:
+	_frame_queue.append(frame)
+	while _frame_queue.size() > PUPPET_FRAMES_MAX:
+		var old: RefCounted = _frame_queue.pop_front()
+		var nxt: RefCounted = _frame_queue[0]
+		nxt.set("buttons", int(nxt.get("buttons")) | int(old.get("buttons")))
+		nxt.set("held", int(nxt.get("held")) | int(old.get("held")))
+
+
+## Vrai si ce héros simule ses gestes sur ce poste (solo, hôte, héros prédit, marionnette) ; faux pour une réplique qui
+## ne fait que suivre l'hôte (ses effets viennent alors des événements E_HERO).
+func simulates_locally() -> bool:
+	return not replica or predicted or puppet
+
+
 ## Trame du tick : file injectée d'abord (réseau, rejeu, bots, tests), sinon le clavier/la manette du héros local.
 ## Sans trame ni entrée locale (paquet perdu, héros distant), la DERNIÈRE trame est répétée — direction, lacet et
 ## boutons tenus — sans ses fronts montants, pour ne jamais redéclencher un dash ou un saut (ADR-0015 §4, plan E02a).
@@ -714,6 +739,12 @@ func _next_frame() -> RefCounted:
 
 
 func _physics_process(delta: float) -> void:
+	if puppet and not predicted:
+		# Marionnette : un pas pour les gestes, puis la position de l'hôte (posée par NetSession avant ce pas) est remise
+		var placed := global_position
+		_step(delta)
+		global_position = placed
+		return
 	if not predicted:
 		if not net_hold:
 			_step(delta)
@@ -740,7 +771,7 @@ func _step(delta: float) -> void:
 	_rec_from = global_position
 	if _local_input != null:
 		_local_input.gamepad_look(delta)
-	if replica and not predicted:
+	if replica and not predicted and not puppet:
 		# Invité réseau : la trame locale part vers l'hôte, rien n'est simulé ici (la position vient de l'hôte)
 		if _local_input != null:
 			replica_frame.emit(_aimed(_local_input.build_frame(_sim_tick, pivot.rotation.y)))
@@ -880,7 +911,7 @@ func _step(delta: float) -> void:
 	# Clignotement pendant l'invulnérabilité après un coup reçu ; pas pendant une relève ou une réapparition jouée par le
 	# squelette (HeroEntrance, 2026-11-25) : le clignotement cachait la moitié des images du relevé
 	body.visible = _hurt_ticks <= 0 or (_hurt_ticks / 3) % 2 == 0 or _sequence_playing()
-	if predicted and _net_blink and not _dead and not _sequence_playing():
+	if (predicted or puppet) and _net_blink and not _dead and not _sequence_playing():
 		body.visible = (_sim_tick / 3) % 2 == 0   # invulnérabilité décidée chez l'hôte (coup reçu, réapparition)
 
 	_update_body_rotation(delta, input_dir)
@@ -1181,7 +1212,7 @@ func _process_dash_strike() -> void:
 		if eb:
 			hit_bodies.append(eb)
 		hit_count += 1
-	if hit_count == 0 and predicted and not _dash_strike_connected and predicted_contact(from, to, float(_strike_cfg.get("hit_radius", 1.3))):
+	if hit_count == 0 and (predicted or puppet) and not _dash_strike_connected and predicted_contact(from, to, float(_strike_cfg.get("hit_radius", 1.3))):
 		_dash_strike_connected = true   # invité : contact prédit (récupération de la percée de Demain-9), l'hôte décide du coup
 	if hit_count > 0:
 		_dash_strike_connected = true
@@ -1695,7 +1726,7 @@ func _skill_cooldown_total() -> float:
 ## recharges y sont une PRÉDICTION ; l'hôte décide de leurs effets (dégâts : `Combat.apply` ne fait rien sans
 ## autorité) et ses accusés recalent recharges et jauge.
 func _kit_state(extra: Dictionary) -> Dictionary:
-	var state := {"authority": Rng.is_authority() or predicted, "dead": _dead, "stunned": _stagger_ticks > 0}
+	var state := {"authority": Rng.is_authority() or predicted or puppet, "dead": _dead, "stunned": _stagger_ticks > 0}
 	state.merge(extra, true)
 	return state
 
@@ -2056,8 +2087,8 @@ func _motion_scale() -> float:
 
 func _start_cast_camera(windup: float) -> void:
 	var c := _cast_camera_cfg()
-	if c.is_empty():
-		return
+	if c.is_empty() or puppet:
+		return   # marionnette : l'ultime d'un autre joueur ne prend ni la caméra ni l'écran de ce poste
 	_cast_cam.begin(windup, c)
 	if _screen_punch == null:
 		_screen_punch = ScreenPunch.attach(self)
@@ -2262,6 +2293,13 @@ func _apply_net_acks() -> void:
 				_moves.cancel()
 			_stagger_ticks = stagger
 			velocity = r["vel"]
+		elif bool(r.get("carried", false)):
+			# Élan vertical de l'hôte (rebond du piqué, chute) rejoué : le héros le reprend, sinon il retombait de sa vitesse
+			# prédite et chaque accusé suivant le recorrigeait (yo-yo de Demain-9 en coop, 2026-12-03). Rebond chez l'hôte
+			# seulement : le piqué prédit ici s'arrête (il imposait sa vitesse vers le bas à chaque tick).
+			velocity = r["vel"]
+			if _moves.diving and velocity.y > 0.0:
+				_moves.diving = false
 		# Correction douce : le corps et la caméra restent où ils étaient et rejoignent le héros en quelques ticks
 		_net_offset = Vector3.ZERO if bool(r["snap"]) else _net_offset - (r["move"] as Vector3)
 	_net_acks.clear()

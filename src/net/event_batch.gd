@@ -7,6 +7,7 @@ extends RefCounted
 ## Les scènes et scripts sont désignés par un NUMÉRO de liste blanche, jamais par un chemin venu du réseau.
 
 const SnapshotCodec := preload("res://src/net/snapshot_codec.gd")
+const InputChannel := preload("res://src/net/input_channel.gd")
 const WorldProps := preload("res://src/net/world_props.gd")
 const EventMirror := preload("res://src/net/event_mirror.gd")
 
@@ -60,6 +61,11 @@ const E_POI := 18
 ## [E_TEAM, [[emplacement, niveau, offres en attente]…]] : portraits des alliés chez l'invité (MatchServer.team_info,
 ## plan multijoueur E22). Envoyé quand la liste change.
 const E_TEAM := 19
+## [E_FRAMES, emplacement, tick de la dernière trame, paquet InputChannel] : trames appliquées au héros de cet emplacement
+## chez l'hôte depuis l'envoi précédent (retour du test coop du 2026-12-03 : les invités ne voyaient pas les attaques des
+## autres). L'invité les rejoue sur la réplique de ce héros au tick d'affichage, en présentation seulement
+## (`player.gd > puppet` : slashs, croissants de Sévère, coups de pied) ; position, PV et dégâts restent ceux de l'hôte.
+const E_FRAMES := 20
 const POI_KINDS: Array[String] = ["altar", "merchant", "rift"]
 
 ## Actions de héros rejouées par l'invité (signaux de player.gd, présentation seulement).
@@ -90,6 +96,20 @@ const HIT_SOFT := 4
 const HIT_HERO_TEAM := 8
 ## La cible est un héros (le champ cible porte son emplacement) ; sinon un identifiant d'entité (1 à 65 535).
 const HIT_TARGET_HERO := 16
+## Bits 5 à 7 des drapeaux : emplacement (1 à 7) du héros qui frappe, 0 = pas un héros (chiffres de dégâts : chacun ne
+## voit que les siens, décision de Juan David du 2026-12-04).
+const HIT_ATTACKER_SHIFT := 5
+const HIT_ATTACKER_MASK := 0xE0
+
+
+## Drapeaux `flags` avec l'emplacement du héros qui frappe (hors bornes 1 à 7 : aucun). Pure.
+static func with_attacker(flags: int, slot: int) -> int:
+	return (flags & ~HIT_ATTACKER_MASK) | ((slot << HIT_ATTACKER_SHIFT) & HIT_ATTACKER_MASK if slot >= 1 and slot <= 7 else 0)
+
+
+## Emplacement du héros qui frappe lu dans les drapeaux d'un coup (0 : pas un héros). Pure.
+static func attacker_of(flags: int) -> int:
+	return (flags & HIT_ATTACKER_MASK) >> HIT_ATTACKER_SHIFT
 
 
 ## Coup serré : cible u16 (identifiant d'entité, ou emplacement si HIT_TARGET_HERO), dégâts u16, type u8, drapeaux u8,
@@ -137,6 +157,9 @@ static func valid(e: Variant) -> bool:
 				and (a[8] is float or a[8] is int)
 		E_GONE:
 			return a.size() == 2 and a[1] is int
+		E_FRAMES:
+			return a.size() == 4 and a[1] is int and int(a[1]) >= 1 and int(a[1]) <= 8 and a[2] is int \
+				and a[3] is PackedByteArray and not InputChannel.decode(a[3]).is_empty()
 		E_KILL:
 			return a.size() == 4 and a[1] is int and a[2] is int and a[3] is int and int(a[3]) >= KILL_HIT \
 				and int(a[3]) <= KILL_FALL
