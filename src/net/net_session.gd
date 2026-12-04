@@ -741,6 +741,7 @@ func _back_to_lobby() -> void:
 func _new_receiver() -> RefCounted:
 	var rx := InputChannel.Receiver.new()
 	rx.buffer_ticks = int(config.get("jitter_buffer_ticks", 3))
+	rx.max_lead_ticks = int(config.get("input_max_lead_ticks", 45))
 	return rx
 
 
@@ -1793,20 +1794,32 @@ func _host_tick() -> void:
 ##   que l'invité a prédite, un tick plus tard ; au-delà de prediction_hold_max_ticks ticks de suite (invité très en
 ##   retard), il repart en répétant (ADR-0015 point 4) ;
 ## - après une rafale perdue, les trames rattrapées arrivent d'un coup : au-delà de prediction_catchup_above trames en
-##   attente, il en joue DEUX à ce tick (même trajectoire, rattrapée) au lieu de garder ce retard ou d'en fusionner ;
+##   attente, il en joue DEUX à ce tick (même trajectoire, rattrapée) au lieu de garder ce retard ou d'en fusionner,
+##   dans la limite de son budget (audit point 11) : un tick d'attente rend un pas de rattrapage, au plus
+##   input_step_budget_margin d'avance (`rx.step_credit`). Au plus N + marge pas sur toute fenêtre de N ticks de l'hôte :
+##   un invité modifié qui envoie deux trames par tick ne fait pas courir son héros deux fois plus vite ;
 ## - son tampon garde jusqu'à prediction_jitter_buffer_ticks trames avant d'en fusionner.
 ## `held_before` : ticks d'attente de suite jusqu'ici. Renvoie {"frames": Array (0 à 2 trames, dans l'ordre), "held":
 ## ticks d'attente de suite après ce tick, "hold": bool (le héros attend), "extra": bool (deux pas à ce tick)}.
 static func host_inputs(rx: RefCounted, predicted: bool, held_before: int, cfg: Dictionary) -> Dictionary:
 	if predicted:
 		rx.set("buffer_ticks", int(cfg.get("prediction_jitter_buffer_ticks", 20)))
+	var margin := maxi(int(cfg.get("input_step_budget_margin", 20)), 0)
+	var credit: int = mini(int(rx.get("step_credit")), margin) if int(rx.get("step_credit")) >= 0 else margin
 	var frames: Array = []
 	var f: RefCounted = rx.call("pop")
 	if f != null:
 		frames.append(f)
 		if predicted and int(rx.call("pending")) > int(cfg.get("prediction_catchup_above", 4)):
-			frames.append(rx.call("pop"))
+			if credit > 0:
+				frames.append(rx.call("pop"))
+				credit -= 1
+			else:
+				rx.set("budget_denied", int(rx.get("budget_denied")) + 1)
 	var held := held_before + 1 if f == null and predicted else 0
+	if held > 0 and held <= int(cfg.get("prediction_hold_max_ticks", 10)):
+		credit = mini(credit + 1, margin)   # tick sans pas : un pas de rattrapage permis plus tard
+	rx.set("step_credit", credit)
 	return {"frames": frames, "held": held, "hold": held > 0 and held <= int(cfg.get("prediction_hold_max_ticks", 10)),
 		"extra": frames.size() == 2}
 
@@ -2113,7 +2126,8 @@ func _rpc_input(packet: PackedByteArray) -> void:
 
 func _receive_input(slot: int, packet: PackedByteArray) -> void:
 	if state == State.RUNNING and _receivers.has(slot):
-		(_receivers[slot] as RefCounted).call("receive", packet)
+		var tick := int(match_server.get("tick")) if is_instance_valid(match_server) else -1
+		(_receivers[slot] as RefCounted).call("receive", packet, tick)   # trames trop en avance rejetées (audit point 11)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)   # canal 1 = instantanés
@@ -2562,11 +2576,17 @@ func _tick_stats(now: int) -> void:
 		net_stats["dropped_hits"] = int(_replicator.get("dropped_hits"))
 		var merged := 0
 		var dupes := 0
+		var ahead := 0
+		var denied := 0
 		for slot: int in _receivers:
 			merged += int((_receivers[slot] as RefCounted).get("merged"))
 			dupes += int((_receivers[slot] as RefCounted).get("duplicates"))
+			ahead += int((_receivers[slot] as RefCounted).get("ahead"))
+			denied += int((_receivers[slot] as RefCounted).get("budget_denied"))
 		net_stats["in_merged"] = merged   # trames d'invités fusionnées (tampon plein) : appuis décalés d'un tick
 		net_stats["in_dupes"] = dupes
+		net_stats["in_ahead"] = ahead   # trames trop en avance du tick de l'hôte, rejetées (audit point 11)
+		net_stats["in_budget_denied"] = denied   # pas de rattrapage refusés : budget de pas épuisé (audit point 11)
 	elif _world != null:
 		var wc: Dictionary = _world.get("counters")
 		net_stats["entities"] = int(_world.call("replica_count"))

@@ -64,3 +64,44 @@ func test_guest_without_prediction_keeps_the_j1_rule() -> void:
 	assert_int((step["frames"] as Array).size()).is_equal(1)
 	assert_int(int(rx.get("buffer_ticks"))).is_equal(3)
 	assert_bool(bool(empty["hold"])).is_false()
+
+
+## Audit point 11 : deux trames par tick en continu ne donnent pas plus de N + marge pas sur N ticks.
+func test_double_rate_guest_is_held_to_the_step_budget() -> void:
+	# Arrange : marge de 5, tampon déjà plein
+	var cfg := CFG.duplicate()
+	cfg["input_step_budget_margin"] = 5
+	var tx := InputChannel.Sender.new()
+	var rx := InputChannel.Receiver.new()
+	var t := 0
+	var steps := 0
+	# Act : 100 ticks, deux trames nouvelles par tick
+	for i in 100:
+		t += 1
+		tx.push(InputFrame.make(t, Vector2.ZERO, 0.0, 0))
+		t += 1
+		rx.receive(tx.push(InputFrame.make(t, Vector2.ZERO, 0.0, 0)))
+		steps += (NetSession.host_inputs(rx, true, 0, cfg)["frames"] as Array).size()
+	# Assert
+	assert_int(steps).is_equal(105)
+	assert_int(int(rx.get("budget_denied"))).is_greater(0)
+
+
+## Audit point 11 : les ticks d'attente rendent des pas de rattrapage (un invité honnête n'est pas freiné).
+func test_waiting_ticks_give_back_catch_up_steps() -> void:
+	# Arrange : budget épuisé, puis 3 ticks d'attente sans trame
+	var rx := _rx_with(0)
+	rx.step_credit = 0
+	var held := 0
+	for i in 3:
+		held = int(NetSession.host_inputs(rx, true, held, CFG)["held"])
+	# Act : une rafale de 7 trames arrive
+	var tx := InputChannel.Sender.new()
+	var packet := PackedByteArray()
+	for k in range(1, 8):
+		packet = tx.push(InputFrame.make(k, Vector2.ZERO, 0.0, 0))
+	rx.receive(packet)
+	var step := NetSession.host_inputs(rx, true, held, CFG)
+	# Assert
+	assert_bool(bool(step["extra"])).is_true()
+	assert_int(int(rx.get("step_credit"))).is_equal(2)
