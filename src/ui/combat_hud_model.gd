@@ -13,6 +13,7 @@ const HP_HIGH_COLOR := Color("#4cb88a")
 ## de l'art bible, audit du 2026-11-21, chantier 2 du 2026-11-23).
 const HP_MID_COLOR := Color("#e8dfc6")
 const HP_LOW_COLOR := Color("#e0331f")
+const UiTheme := preload("res://src/ui/ui_theme.gd")
 
 
 ## Texte localisable (ADR-0014) : msgid français, traduit si une traduction est chargée, sinon tel quel.
@@ -66,6 +67,22 @@ static func ult_state(value: float, maximum: float) -> Dictionary:
 		return {"fill": 0.0, "ready": false}
 	var fill := clampf(value / maximum, 0.0, 1.0)
 	return {"fill": fill, "ready": fill >= 1.0}
+
+
+## Secondes restantes d'une recharge (audit du 2026-12-04, point 39) : entier arrondi au-dessus (3,2 s → « 4 ») tant
+## qu'il reste plus de `min_s` secondes (`hud.json > ability_icon > seconds_min_s`), rien en dessous ni quand c'est prêt.
+static func cooldown_text(seconds_left: float, min_s: float) -> String:
+	if seconds_left <= min_s:
+		return ""
+	return str(ceili(seconds_left - 0.0001))
+
+
+## Charge de l'ultime en pourcentage (point 39) : arrondi en dessous (99,6 % reste « 99 % » tant qu'il n'est pas prêt) ;
+## rien quand il est plein (le halo prend le relais). `translate` : `tr` (clé `hud.ult_percent`, « %d %% »).
+static func ult_percent_text(fill: float, translate: Callable) -> String:
+	if fill >= 1.0:
+		return ""
+	return str(translate.call("hud.ult_percent")) % clampi(floori(fill * 100.0), 0, 99)
 
 
 ## Vrai au moment précis où une recharge devient prête (front montant) : un seul flash par recharge.
@@ -255,3 +272,53 @@ static func clamp_setting(value: float, lo: float, hi: float) -> float:
 static func scaled_root(viewport: Vector2, scale: float) -> Dictionary:
 	var s := maxf(scale, 0.01)
 	return {"size": viewport / s, "scale": Vector2(s, s)}
+
+
+# --- Accent des icônes compétence et ultime (audit du 2026-12-04, point 18) ------------------
+
+## Codes couleur réservés de la bible (§ 4), lus dans `feedback.json` : couleurs des dégâts (`numbers.colors`,
+## `sparks.colors`), flashs (`flash.hero_hurt`, `save`, `catch`) et télégraphes (`telegraph.colors`). Les couleurs peu saturées (blanc
+## « physique », gris « réduit ») sont filtrées plus tard par `ability_accent`.
+static func reserved_colors(feedback: Dictionary) -> Array[Color]:
+	var out: Array[Color] = []
+	var flash: Dictionary = feedback.get("flash", {})
+	var sources: Array = []
+	for group: String in ["numbers", "sparks", "telegraph"]:
+		sources.append((feedback.get(group, {}) as Dictionary).get("colors", {}))
+	var extra := {}
+	for key: String in ["hero_hurt", "save", "catch"]:
+		if flash.has(key):
+			extra[key] = flash[key]
+	sources.append(extra)
+	for table: Dictionary in sources:
+		for v: Variant in table.values():
+			if v is String and Color.html_is_valid(v):
+				out.append(Color(v))
+	return out
+
+
+## Écart de teinte en degrés (0 – 180).
+static func _hue_gap_deg(a: Color, b: Color) -> float:
+	var d := absf(a.h - b.h) * 360.0
+	return minf(d, 360.0 - d)
+
+
+## Accent d'une icône : `hero_color` s'il ne tombe dans aucun code réservé, sinon `neutral`.
+## Une couleur tombe dans un code réservé quand elle et le code sont saturés (≥ `min_saturation`) et que leurs teintes
+## sont à moins de `hue_margin_deg` degrés. Une couleur peu saturée (blanc argenté) est toujours gardée.
+static func ability_accent(hero_color: Color, reserved: Array[Color], neutral: Color, hue_margin_deg: float,
+		min_saturation: float) -> Color:
+	if hero_color.s < min_saturation:
+		return hero_color
+	for code: Color in reserved:
+		if code.s >= min_saturation and _hue_gap_deg(hero_color, code) < hue_margin_deg:
+			return neutral
+	return hero_color
+
+
+## Accent des icônes compétence et ultime du héros : sa couleur (`hero_roster.gd > COLORS`), ou l'ivoire neutre de
+## l'interface (`UiTheme.IVORY`) si elle tombe dans un code réservé. Marges : `hud.json > ability_accent`.
+static func hero_ability_accent(hero_color: Color, feedback: Dictionary, hud_cfg: Dictionary) -> Color:
+	var c: Dictionary = hud_cfg.get("ability_accent", {})
+	return ability_accent(hero_color, reserved_colors(feedback), UiTheme.IVORY,
+		float(c.get("hue_margin_deg", 20.0)), float(c.get("min_saturation", 0.25)))

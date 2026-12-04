@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-04 (Claude, fil « Corriger les défauts de l'audit ») : **audit complet, lots 8 à 10 (19 points)** :
+  7 — pendant l'Étourdi, les coups passent jusqu'au seuil de phase suivant, boss à 2 phases gardé à 1 PV (décision de
+  Juan David, GDD boss-scriptes mis à jour), pas de `hit_landed` à 0 dégât ; 8 — gains de déséquilibre par étiquette pour
+  chaque kit (`bosses.json > stagger > tag_gains`) ; 13 — la Fonderie hérite d'`arena_look.gd` (ArenaGrade, qualité,
+  profil `fonderie`) ; 15 — sol mat au centre (masque radial d'humidité) ; 17 — couleurs de rareté de la bible ;
+  18 — accent des icônes dans la couleur du héros ; 20 — planchers de texte 18/16 px (`UiTheme`) ; 24 — les compétences
+  critiquent, l'esquive lue n'est dépensée que par un coup `empowered` ; 25 — Tank : orientation figée à 55 % de la
+  préparation, cône rouge au sol ; 26 — télégraphe rouge franc de jour, tentures de la Cour désaturées ; 28 —
+  `pitch_var` par événement, couches d'impact feu et faille (foudre : son manquant) ; 33 — l'arrêt sur image ne fige plus
+  la caméra ; 34 — kick de FOV du dash soumis à « Secousse », FOV par défaut 70° ; 35 — chiffres de dégâts bornés à
+  90 px et fusionnés ; 36 — éclat critique réduit, seuil de lueur 1,05 ; 39 — recharges en secondes, ultime en % puis
+  halo ; 40 — jauge de déséquilibre 12 px ivoire avec libellé ; 42 — HUD en fondu sous l'écran d'amélioration ; 53 —
+  une seule table de budget (`budget`), clés de secours retirées. Point 23 (Sévère au banc) : banc avec vague
+  convergente sur la branche locale `lot9-p23-wip`, non intégré (tests rouges, Sévère 0,71). data_version 124.
 - 2026-12-04 (Claude, fil « Corriger les défauts de l'audit ») : **ennemi coincé dans le mur de la Fonderie** (bug signalé
   par Juan David). Cause : collision du muret épaisse de 1 m, une mêlée repoussée fort la traversait (Jolt) ; le filet
   `SpawnPlacer.escaped` ne ramenait pas un ennemi enfoncé dans le muret (seuil au dos du mur). Correction en données :

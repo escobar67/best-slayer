@@ -4,6 +4,8 @@
 	"half_size": 30.0,
 	"grid_step": 0.5,
 	"center_clear_radius": 12.0,
+	"_decor_colors": "Teintes du décor de la Cour lues par src/levels/arena/arena_materials.gd. cloth : draperies (bannières, festons) en brun bordeaux éteint, saturation HSV ≤ 0,4 (audit du 2026-12-04, point 26 : les tentures rouge sombre saturé, #330E0F, concurrençaient les télégraphes ; le rouge est réservé au danger corps à corps, bible artistique §1). Test : tests/unit/levels/decor_reserved_red_test.gd.",
+	"decor_colors": { "cloth": "#2E2522" },
 	"feature_ring_max": 24.0,
 	"min_gap": 3.0,
 	"max_slope_deg": 30.0,
@@ -52,6 +54,8 @@
 		"inner_edge": 26.2,
 		"half_length": 21.0
 	},
+	"_floor_wet_mask": "Masque radial de l'humidité du sol de la Cour (audit 2026-12-04, point 15 ; bible §6 : centre mat ; src/levels/arena/floor_wet_mask.gd). Humidité effective = mix(min(floor_wet, center), floor_wet, smoothstep(inner, outer, r)), r en m depuis le centre : au plus center au milieu, floor_wet de l'éclairage au-delà de outer (périphérie, pied des terrasses). Vaut pour tous les rendus (peint, classique, jour, nuit).",
+	"floor_wet_mask": { "center": 0.1, "inner": 9.0, "outer": 20.0 },
 	"lighting_peint": {
 		"_doc": "Rendu « peint » de la Cour (graphismes 2026-11-22, src/levels/arena/arena_look.gd). Réglage vidéo « Rendu : Classique » = valeurs d'avant (codées dans arena_look.gd). Ambiance plus sombre et bleutée pour que la lune sculpte les volumes, contre-jour chaud qui suit la caméra (liseré des silhouettes), lumière douce qui accompagne le héros local (le retrouver dans la mêlée ; hero_light_offset en mètres : côté, hauteur, vers la caméra), pierre de la périphérie et sol assombris, sol plus mouillé (floor_wet, reflets SSR), bougies plus fortes (candle_energy), halo plus fort sur les effets émissifs, vignette. Qualité haute seulement : ombres douces, SSIL, SSR (sol mouillé), brouillard volumétrique.",
 		"ambient_color": "#5E6B85",
@@ -73,7 +77,7 @@
 		"stone_mid_tint": "#7A7A80",
 		"glow_intensity": 0.85,
 		"glow_bloom": 0.04,
-		"glow_threshold": 0.95,
+		"glow_threshold": 1.05,
 		"ssao_intensity": 2.0,
 		"ssao_radius": 1.4,
 		"contrast": 1.12,

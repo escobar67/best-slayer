@@ -236,8 +236,15 @@ func _hit_enemies(prev: Vector3) -> void:
 		if convergence_hits != null and not convergence_hits.try_register(enemy):
 			continue
 		var bonus := float(thrower.call("blade_rust", enemy, from_ult)) if convergence_hits == null and thrower.has_method("blade_rust") else 0.0
+		# Audit 2026-12-04 point 24 : la lame passe par les options du héros (critique tiré dans le flux `combat`,
+		# `crit_damage`, bonus de l'esquive lue) comme ses autres coups (GDD Combat & dégâts F2)
+		var tag := "blade_ult" if from_ult else "blade"
+		var opts: Dictionary = {"source": thrower, "team": "hero", "damage_stat": stat, "tag": tag}
+		if thrower.has_method("_hero_opts"):
+			opts = thrower.call("_hero_opts", {"tag": tag,
+				"is_crit": Combat.roll_crit(float(thrower.call("stat", "crit_chance")))})
 		var landed := Combat.hit(enemy, damage * (return_damage_mult if _returning else 1.0) + bonus, global_position, knockback,
-				{"source": thrower, "team": "hero", "damage_stat": stat, "tag": "blade_ult" if from_ult else "blade"})
+				opts)
 		if landed > 0:
 			if thrower.has_method("on_blade_hit"):
 				thrower.call("on_blade_hit", from_ult)

@@ -1,5 +1,5 @@
 // Piste du Radôme 12 : asphalte sombre et MAT (art bible : sol peu texturé pour que les cercles et télégraphes
-// ressortent), fissures, flaques à peine plus lisses, et les deux anneaux peints de la planche (trait blanc usé près du
+// ressortent), fissures, flaques à peine plus lisses et en périphérie seulement (centre mat), et les deux anneaux peints de la planche (trait blanc usé près du
 // bord, trait fin intérieur). Coordonnées du monde, centre de la piste à l'origine.
 shader_type spatial;
 #include "res://assets/shaders/radome/radome_noise.gdshaderinc"
@@ -27,6 +27,11 @@ uniform float inner_w = 0.08;
 uniform float puddles = 0.5;
 uniform float puddle_level = 0.68;   // seuil du bruit : plus bas = flaques plus grandes
 uniform float puddle_rough = 0.03;   // eau : lisse comme un miroir (reflets d'écran, sinon le ciel)
+// Masque radial (audit 2026-12-04, point 15 ; src/levels/arena/floor_wet_mask.gd) : flaques au plus wet_center au
+// centre de la piste, pleines au-delà de wet_outer m. Défauts neutres ; réglages : arena_radome.json > puddles.
+uniform float wet_center = 1.0;
+uniform float wet_inner = 0.0;
+uniform float wet_outer = 1.0;
 uniform vec3 paver : source_color = vec3(0.5, 0.49, 0.46);   // bordure de pavés clairs (planche)
 uniform float paver_r = 28.0;   // rayon intérieur de la bordure
 uniform float paver_w = 0.0;    // largeur ; 0 = pas de bordure
@@ -76,8 +81,9 @@ void fragment() {
 	}
 	// flaques : sombres et quasi miroirs (elles reflètent le ciel en qualité haute), halo humide autour
 	float fp = rd_fbm(p * 0.28 + vec3(11.0));
-	float pud = smoothstep(puddle_level, puddle_level + 0.04, fp) * puddles * (1.0 - pv);
-	float damp = smoothstep(puddle_level - 0.07, puddle_level, fp) * puddles * (1.0 - pv);
+	float wet_here = mix(min(puddles, wet_center), puddles, smoothstep(wet_inner, max(wet_outer, wet_inner + 0.001), r));
+	float pud = smoothstep(puddle_level, puddle_level + 0.04, fp) * wet_here * (1.0 - pv);
+	float damp = smoothstep(puddle_level - 0.07, puddle_level, fp) * wet_here * (1.0 - pv);
 	col *= (1.0 - 0.25 * damp) * (1.0 - 0.45 * pud);
 	// L'eau est plate : plus de bosses de l'asphalte sous la flaque (elles éparpillaient le reflet en grain)
 	if (use_tex) {

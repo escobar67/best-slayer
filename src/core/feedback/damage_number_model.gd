@@ -4,7 +4,10 @@ extends RefCounted
 ##     gris si fortement réduit (armure, bouclier : dégâts finaux < reduced_ratio × dégâts bruts) ;
 ##   - regroupement : plusieurs coups sur la même cible en moins de `window_s` s'additionnent dans un seul chiffre ;
 ##     un chiffre ne regroupe pas plus de `max_span_s` secondes de coups (0 : sans limite), sinon une cible frappée sans
-##     pause (boss en coop) gardait un seul chiffre qui grossissait sans fin (retour du test coop du 2026-12-03).
+##     pause (boss en coop) gardait un seul chiffre qui grossissait sans fin (retour du test coop du 2026-12-03) ;
+##   - empilement (audit point 35, 2026-12-04) : un coup qui arrive moins de `stack_s` secondes après le PREMIER coup du
+##     chiffre s'y ajoute aussi, même après une pause plus longue que `window_s` (cadence d'attaque de 0,3 s) : on
+##     fusionne au lieu de faire naître un second chiffre que le placement poussait loin de sa cible. 0 = sans effet.
 ##
 ## Exemple :
 ##   var m := DamageNumberModel.new(0.25)
@@ -19,20 +22,23 @@ const DEFAULT_COLORS := {
 var window_s := 0.25
 ## Durée maximale (s) entre le premier coup d'un chiffre et un coup qui s'y ajoute ; 0 = sans limite.
 var max_span_s := 0.0
+## Fenêtre d'empilement (s), comptée depuis le premier coup du chiffre ; 0 = seule `window_s` compte.
+var stack_s := 0.0
 ## target_id -> {"total": float, "hits": int, "last": float, "first": float, "crit": bool}
 var _open := {}
 
 
-func _init(window := 0.25, max_span := 0.0) -> void:
+func _init(window := 0.25, max_span := 0.0, stack := 0.0) -> void:
 	window_s = window
 	max_span_s = max_span
+	stack_s = stack
 
 
 ## Enregistre un coup ; renvoie {"merge": bool, "total": float, "hits": int, "crit": bool}.
 ## « merge » = vrai si le coup s'ajoute au chiffre déjà affiché de cette cible.
 func add(target_id: int, now_s: float, amount: float, crit := false) -> Dictionary:
 	var e: Dictionary = _open.get(target_id, {})
-	if not e.is_empty() and now_s - float(e["last"]) < window_s \
+	if not e.is_empty() and _open_for(e, now_s) \
 			and (max_span_s <= 0.0 or now_s - float(e["first"]) < max_span_s):
 		e["total"] = float(e["total"]) + amount
 		e["hits"] = int(e["hits"]) + 1
@@ -46,8 +52,14 @@ func add(target_id: int, now_s: float, amount: float, crit := false) -> Dictiona
 ## Oublie les chiffres fermés (appel périodique, évite la croissance du dictionnaire).
 func prune(now_s: float) -> void:
 	for id in _open.keys():
-		if now_s - float(_open[id]["last"]) >= window_s:
+		if not _open_for(_open[id], now_s):
 			_open.erase(id)
+
+
+## Vrai si le chiffre `e` accepte encore un coup à `now_s` : moins de `window_s` depuis le dernier coup, ou moins de
+## `stack_s` depuis le premier (empilement).
+func _open_for(e: Dictionary, now_s: float) -> bool:
+	return now_s - float(e["last"]) < window_s or now_s - float(e["first"]) < stack_s
 
 
 func open_count() -> int:

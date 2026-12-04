@@ -174,8 +174,13 @@ suivant ; interdiction de 3 répétitions de suite ; si aucune attaque n'est pr�
   pendant tout combat de boss, l'horloge de partie (rage, plafond de 40:00) continue.
 - **Grappin du Contremaître raté** : le crochet se plante au bout de sa course, il reste ancré 1,6 s (voulu : fenêtre de punition).
 - **Œuf ou cube détruit** : ce n'est pas un ennemi, sa casse ne compte ni comme élimination ni pour les effets « à la mort ».
-- **Seuil de phase franchi pendant l'Étourdi** : l'étourdissement se termine d'abord, puis le changement de phase.
+- **Seuil de phase franchi pendant l'Étourdi** : l'étourdissement se termine d'abord, puis le changement de phase
+  (une seule phase à la fois). D'ici là, les coups continuent de faire des dégâts (×1,25) jusqu'au seuil suivant ;
+  avant la dernière phase, le boss reste à 1 PV au moins. Un coup qui ne retire aucun PV ne compte pas comme touché
+  (pas de jauge d'ultime). *2026-12-04, décision de Juan David (audit point 7) : avant, tous ces coups faisaient 0.*
 - **Dégâts qui feraient sauter une phase** (gros coup) : les PV s'arrêtent au seuil, le reste est perdu (pas de saut de phase).
+  Pendant l'Étourdi avec un changement en attente, l'arrêt se fait au seuil suivant : jamais deux phases d'un coup
+  (2026-12-04, décision de Juan David).
 - **Héros qui se cache derrière un obstacle** : les attaques à distance du boss visent le point visible le plus proche ;
   les invocations le trouvent.
 - **Écarts avec le code actuel** : aucun boss.

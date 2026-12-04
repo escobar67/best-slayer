@@ -86,3 +86,40 @@ func test_training_disc_fills_then_frees_itself() -> void:
 	assert_float(mid).is_less(1.0)
 	await get_tree().create_timer(0.4).timeout
 	assert_bool(is_instance_valid(disc)).is_false()
+
+
+## Audit du 2026-12-04, point 26 : de jour, le télégraphe virait au rose saumon (bord blanchi et surexposé, voile
+## trop léger sur le sol clair). Le profil « day » doit garder un vrai rouge danger : bord saturé, bande colorée
+## (voile + remplissage) rouge et saturée sur le sol de référence du Radôme.
+func test_day_profile_keeps_a_saturated_danger_red() -> void:
+	# Arrange
+	var melee := Color(str(((GameData.get_domain("feedback").get("telegraph", {}) as Dictionary)["colors"] as Dictionary)["faucheur"]))
+	var day := ((TelegraphDecal.base_config().get("profiles", {}) as Dictionary).get("day", {}) as Dictionary)
+	assert_bool(day.has("reference_floor")).is_true()
+	# Act
+	TelegraphDecal.set_light_profile("day")
+	var cfg := TelegraphDecal.config()
+	TelegraphDecal.set_light_profile("")
+	var edge := TelegraphDecal.edge_color(Color(melee, 0.3), cfg)
+	var band := TelegraphDecal.band_over(Color(melee, 0.3), Color(str(day.get("reference_floor", "#405161"))), cfg)
+	# Assert
+	_assert_danger_red(edge, 0.7)
+	_assert_danger_red(band, 0.4)
+
+
+func test_light_profile_overrides_only_while_it_is_set() -> void:
+	var base := TelegraphDecal.config()
+	TelegraphDecal.set_light_profile("day")
+	var day := TelegraphDecal.config()
+	TelegraphDecal.set_light_profile("night")
+	var night := TelegraphDecal.config()
+	TelegraphDecal.set_light_profile("")
+	assert_float(float(day["whiten"])).is_less(float(base["whiten"]))
+	assert_float(float(night["whiten"])).is_equal(float(base["whiten"]))
+	assert_bool(day.has("profiles")).is_false()
+
+
+func _assert_danger_red(c: Color, min_sat: float) -> void:
+	var hue_deg := c.h * 360.0
+	assert_bool(hue_deg <= 15.0 or hue_deg >= 345.0).override_failure_message("teinte %.0f° hors du rouge" % hue_deg).is_true()
+	assert_float(c.s).override_failure_message("saturation %.2f < %.2f" % [c.s, min_sat]).is_greater_equal(min_sat)

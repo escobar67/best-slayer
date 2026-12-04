@@ -15,14 +15,14 @@ const CardArt := preload("res://src/ui/levelup_card_art.gd")
 ## Hauteur minimale avec l'illustration (audit visuel 2026-12-03, axe 8 : 380 → 450)
 const CARD_SIZE := Vector2(330, 450)
 const TEXT_WIDTH := 262.0
-## Tailles en pixels de la fenêtre de base 1152×648 (étirée ×1,67 à 1080p) : 13 → ~22 px, 17 → ~28 px à 1080p (R9 : ≥ 18 px)
-const BODY := 13
+## Tailles en pixels sur la base 1920×1080 : texte courant au plancher UiTheme.TEXT_MIN (R9, audit 2026-12-04 point 20)
+const BODY := UiTheme.TEXT_MIN
 const NAME_SIZE := 24
 ## Bande de cartes en coop (plan multijoueur E05c ; GDD Multijoueur PVE, Améliorations, règle 5) : cartes plus
 ## étroites, texte d'au moins 18 px à 1080p (échelle d'interface 1,25) ; seule la carte sélectionnée montre ses détails.
 const BAND_WIDTH := 260.0
 const BAND_TEXT_WIDTH := 216.0
-const BAND_BODY := 15
+const BAND_BODY := UiTheme.TEXT_MIN
 const BAND_NAME_SIZE := 20
 ## Teinte des cartes non choisies dans la bande (1 = pleine lumière).
 const BAND_DIM := 0.62

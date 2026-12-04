@@ -8,7 +8,7 @@ extends Node
 ##   - ReadabilityModel (R3, R4, F1) : budget de lisibilité par priorité (P1 jamais réduit).
 ##
 ## Exemple :
-##   Feedback.hitstop(Feedback.ms("heavy"), [hero_body, camera, enemy_body])
+##   Feedback.hitstop(Feedback.ms("heavy"), [hero_body, enemy_body])   # une Camera3D est ignorée
 ##   Feedback.shake(Feedback.trauma("explosion"), self)   # ignoré si `self` est un héros non local (R9)
 
 const GameData := preload("res://src/core/game_data.gd")
@@ -36,6 +36,9 @@ var _hitstop: RefCounted
 var _roll: RefCounted
 ## node_id -> {node, local: Transform3D}
 var _frozen := {}
+## node_id -> {node, offset (repère du parent), shown (décalage encore appliqué), t, dur} : retour en douceur d'un
+## corps libéré (audit 2026-12-04 point 33, feedback.json > hitstop_return).
+var _returning := {}
 var _roll_camera: Camera3D = null
 var _numbers: RefCounted
 ## target_id -> Label3D du chiffre ouvert (regroupement R5)
@@ -60,7 +63,8 @@ func _ready() -> void:
 	_hitstop = HitstopModel.new(int(cfg.get("hitstop_budget_ms_per_s", 120)))
 	_roll = ShakeModel.new(float(cfg.get("shake_max_offset", 0.35)), float(cfg.get("shake_max_roll_deg", 2.0)),
 			float(cfg.get("shake_decay_per_s", 2.5)))
-	_numbers = DamageNumberModel.new(float(_ncfg().get("merge_window_s", 0.25)), float(_ncfg().get("merge_max_s", 0.0)))
+	_numbers = DamageNumberModel.new(float(_ncfg().get("merge_window_s", 0.25)), float(_ncfg().get("merge_max_s", 0.0)),
+		float(_ncfg().get("stack_merge_s", 0.0)))
 	_readability = ReadabilityModel.new(cfg.get("readability", {}))
 	var f: Dictionary = cfg.get("flash", {})
 	_flash_gate = FlashGate.new(false, int(f.get("photosensitive_max_per_s", 3)), float(f.get("photosensitive_enemy_mix", 0.45)))
@@ -378,8 +382,10 @@ func trauma(kind: String) -> float:
 	return float((cfg.get("shake", {}) as Dictionary).get(kind, 0.25))
 
 
-## Fige l'affichage de `nodes` (Node3D visuels : corps, caméra) pendant `duration_ms`. La simulation continue :
-## seuls les transforms affichés sont gelés (top_level), puis restaurés.
+## Fige l'affichage de `nodes` (Node3D visuels : corps du héros avec son arme, corps des cibles) pendant `duration_ms`.
+## La simulation continue : seuls les transforms affichés sont gelés (top_level), puis restaurés en douceur
+## (`step_returns`). La caméra n'est JAMAIS figée (audit 2026-12-04 point 33) : une Camera3D passée est ignorée, la
+## visée à la souris reste immédiate.
 func hitstop(duration_ms: int, nodes: Array) -> void:
 	if not enabled or duration_ms <= 0:
 		return
@@ -389,10 +395,11 @@ func hitstop(duration_ms: int, nodes: Array) -> void:
 		return  # budget épuisé et aucun gel en cours
 	for n in nodes:
 		var node := n as Node3D
-		if node == null or not is_instance_valid(node) or _frozen.has(node.get_instance_id()):
+		if node == null or not is_instance_valid(node) or node is Camera3D or _frozen.has(node.get_instance_id()):
 			continue
-		var local := node.transform
 		var glob := node.global_transform
+		_cancel_return(node)   # regelé pendant son retour : on fige la pose affichée, sans le décalage résiduel
+		var local := node.transform
 		node.top_level = true
 		node.global_transform = glob
 		_frozen[node.get_instance_id()] = {"node": node, "local": local}
@@ -612,7 +619,7 @@ func _number_position(label: Label3D, pos: Vector3, id: int) -> Vector3:
 	var ppm := HeroReadability.pixels_per_meter(cam, pos)
 	var size := NumberLayout.label_rect(Vector2.ZERO, label.text, label.font_size, label.pixel_size, 1.0, ppm).size
 	var off := NumberLayout.place(cam.unproject_position(pos), size, occupied, float(nc.get("gap_px", 4.0)),
-		rise_m * ppm, float(nc.get("max_up_px", INF)))
+		rise_m * ppm, float(nc.get("max_up_px", INF)), float(nc.get("max_side_px", INF)))
 	var basis := cam.global_basis
 	return pos + basis.x * (off.x / ppm) - basis.y * (off.y / ppm)
 
@@ -720,6 +727,7 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	if not _frozen.is_empty() and not _hitstop.is_frozen(now):
 		release_all()
+	step_returns(_delta)
 	_apply_roll(now)
 
 
@@ -762,8 +770,8 @@ func _apply_roll(now: int) -> void:
 	if hero == null or not ("_shake" in hero) or not ("camera" in hero):
 		return
 	var cam := hero.get("camera") as Camera3D
-	# La caméra roule aussi pendant un arrêt sur image (2026-12-03) : c'est l'image d'impact. Figée, elle est top_level ;
-	# son roulis global = roulis local (aucun roulis hérité), et release_all la rend à son repère local.
+	# La caméra roule aussi pendant un arrêt sur image (2026-12-03) : c'est l'image d'impact. Elle n'est jamais figée
+	# (audit 2026-12-04 point 33) : elle suit la visée pendant le gel.
 	if cam == null or not is_instance_valid(cam):
 		return
 	_roll_camera = cam
@@ -772,12 +780,56 @@ func _apply_roll(now: int) -> void:
 	cam.rotation_degrees.z = _roll.offset(now / 1000.0, strength).z
 
 
-## Libère tout (changement de scène, fin d'un arrêt).
-func release_all() -> void:
+## Libère tout (fin d'un arrêt ; `smooth` = false : changement de scène, retour sec).
+## Le corps reste d'abord là où il était affiché, puis rejoint son repère en `hitstop_return > s` secondes
+## (audit 2026-12-04 point 33 : plus de saut). Au-delà de `max_m` (réapparition, téléporteur), retour sec.
+func release_all(smooth := true) -> void:
+	var rc: Dictionary = cfg.get("hitstop_return", {}) if cfg.get("hitstop_return") is Dictionary else {}
+	var dur := float(rc.get("s", 0.0)) if smooth else 0.0
+	var max_m := float(rc.get("max_m", 1.5))
 	for id in _frozen.keys():
 		var entry: Dictionary = _frozen[id]
-		if is_instance_valid(entry["node"]):
-			var node := entry["node"] as Node3D
-			node.top_level = false
-			node.transform = entry["local"]
+		if not is_instance_valid(entry["node"]):
+			continue
+		var node := entry["node"] as Node3D
+		var shown := node.global_position
+		node.top_level = false
+		node.transform = entry["local"]
+		var gap := shown - node.global_position
+		if dur <= 0.0 or gap.length() > max_m or gap.is_zero_approx():
+			continue
+		var parent := node.get_parent() as Node3D
+		var offset := parent.global_transform.basis.inverse() * gap if parent != null else gap
+		node.position += offset
+		_returning[id] = {"node": node, "offset": offset, "shown": offset, "t": 0.0, "dur": dur}
 	_frozen.clear()
+	if not smooth:
+		for id in _returning.keys():
+			_cancel_return(_returning[id]["node"])
+
+
+## Fait avancer le retour en douceur des corps libérés (ease-out quadratique). Additif : n'écrase pas les autres
+## décalages visuels du corps (recul, accroupi) écrits pendant le retour.
+func step_returns(delta: float) -> void:
+	for id in _returning.keys():
+		var r: Dictionary = _returning[id]
+		var node: Node3D = r["node"] if is_instance_valid(r["node"]) else null
+		if node == null:
+			_returning.erase(id)
+			continue
+		r["t"] = float(r["t"]) + delta
+		var x := clampf(float(r["t"]) / maxf(float(r["dur"]), 0.001), 0.0, 1.0)
+		var now_off: Vector3 = (r["offset"] as Vector3) * (1.0 - x) * (1.0 - x)
+		node.position += now_off - (r["shown"] as Vector3)
+		r["shown"] = now_off
+		if x >= 1.0:
+			_returning.erase(id)
+
+
+func _cancel_return(node: Node3D) -> void:
+	var id := node.get_instance_id()
+	if not _returning.has(id):
+		return
+	if is_instance_valid(node):
+		node.position -= _returning[id]["shown"] as Vector3
+	_returning.erase(id)

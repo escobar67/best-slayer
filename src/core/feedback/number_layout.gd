@@ -21,14 +21,17 @@ const SLOTS := [Vector2(0, 0), Vector2(0, -1), Vector2(-0.75, -0.5), Vector2(0.7
 ## `rise_px` : montée du chiffre pendant sa vie ; tout le couloir qu'il parcourt doit être libre (sinon un chiffre posé
 ## sous un autre le rattrape en montant). Les rectangles occupés sont, de même, ceux du couloir qui reste à parcourir.
 ## `max_up_px` : les places plus hautes que cet écart au-dessus de la cible sont écartées (un chiffre trop loin ne dit
-## plus à qui il appartient) ; INF = aucune limite.
+## plus à qui il appartient) ; INF = aucune limite. `max_side_px` : de même pour l'écart horizontal (audit point 35 :
+## les places en quinconce comptent en largeurs de chiffre, et un critique large finissait à ~700 px de sa cible).
+## La place sur la cible (0, 0) reste toujours permise : faute de place libre dans les bornes, le chiffre recouvre un
+## voisin plutôt que de se décrocher.
 static func place(anchor: Vector2, size: Vector2, occupied: Array[Rect2], gap_px := 4.0, rise_px := 0.0,
-		max_up_px := INF) -> Vector2:
+		max_up_px := INF, max_side_px := INF) -> Vector2:
 	var best := Vector2.ZERO
 	var best_cover := INF
 	for s: Vector2 in SLOTS:
 		var off := Vector2(s.x * size.x, s.y * size.y)
-		if -off.y > max_up_px:
+		if -off.y > max_up_px or absf(off.x) > max_side_px:
 			continue
 		var r := sweep(Rect2(anchor + off - size * 0.5, size), rise_px).grow(gap_px * 0.5)
 		var cover := 0.0

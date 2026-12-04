@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"_doc": "Étalonnage commun des arènes (audit visuel du 2026-12-03, axe 1 : le Radôme de jour, gris et photoréaliste, sortait de l'univers). src/levels/arena/arena_grade.gd, appliqué par arena_look.gd (Cour, nuit et jour) et radome_look.gd (Radôme). Un profil par moment de la journée (arena_maps.json > time). Courbe de couleur par canal (table 1D) : noir → shadow, gris moyen (à mid_at) → mid, blanc → highlight ; ombres froides bleu nuit / cyan, hautes lumières chaudes or, la palette de l'écran de préparation. saturation_cap : plafond de saturation (grandes surfaces désaturées, art bible). fog_color / fog_density_min / fog_sky_affect / fog_aerial_perspective : brume de profondeur teintée, qui teinte aussi le ciel ; vol_fog_albedo : couleur du brouillard volumétrique (qualité haute). Choix artistique à valider par Juan David (option « jour céleste » recommandée, en attente).",
+	"_doc": "Étalonnage commun des arènes (audit visuel du 2026-12-03, axe 1 : le Radôme de jour, gris et photoréaliste, sortait de l'univers). src/levels/arena/arena_grade.gd, appliqué par arena_look.gd (Cour, nuit et jour ; Fonderie via fonderie_look.gd, profil « fonderie ») et radome_look.gd (Radôme). Un profil par moment de la journée (arena_maps.json > time). Courbe de couleur par canal (table 1D) : noir → shadow, gris moyen (à mid_at) → mid, blanc → highlight ; ombres froides bleu nuit / cyan, hautes lumières chaudes or, la palette de l'écran de préparation. saturation_cap : plafond de saturation (grandes surfaces désaturées, art bible). fog_color / fog_density_min / fog_sky_affect / fog_aerial_perspective : brume de profondeur teintée, qui teinte aussi le ciel ; vol_fog_albedo : couleur du brouillard volumétrique (qualité haute). Choix artistique à valider par Juan David (option « jour céleste » recommandée, en attente).",
 	"decor_desaturation": {
 		"_doc": "Désaturation progressive de la Cour (arena_look.gd > _process, via l'Environment) pour faire ressortir les effets : saturation start au début, end à time_s secondes de partie, toujours bornée par le saturation_cap du profil (audit du 2026-12-04, point 14). Passe par l'Environment : touche encore les effets (voir l'audit, point 14, partie 2).",
 		"start": 1.0,
@@ -25,6 +25,18 @@
 			"fog_sky_affect": 0.4,
 			"fog_aerial_perspective": 0.35,
 			"vol_fog_albedo": "#A7BFDC"
+		},
+		"fonderie": {
+			"_doc": "La Fonderie (audit du 2026-12-04, point 13 ; moodboard/arene-industrielle.png : ciel couvert gris-bleu, centre sombre et mat, décor désaturé). Même courbe que le jour (signature commune), plafond de saturation plus bas, brume gris-bleu sombre au lieu du bleu céleste. Choisi par arena_fonderie.json > grade_profile. À valider par Juan David.",
+			"shadow": "#0C2130",
+			"mid": "#727F8C",
+			"mid_at": 0.5,
+			"highlight": "#FFE6BC",
+			"saturation_cap": 0.9,
+			"fog_color": "#4A535F",
+			"fog_sky_affect": 0.5,
+			"fog_aerial_perspective": 0.35,
+			"vol_fog_albedo": "#8E99AA"
 		}
 	}
 }

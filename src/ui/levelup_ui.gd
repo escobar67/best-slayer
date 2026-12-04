@@ -11,6 +11,10 @@ extends CanvasLayer
 ## stick droit ou croix changent de carte, `open_offer` de nouveau, clic molette ou 1 / 2 / 3 prennent, R ou croix ↑
 ## MAINTENUS relancent, Échap / B remet en réserve. Elle s'ouvre seule à la mort du héros.
 
+## L'écran s'affiche (`shown` vrai) ou se ferme : le HUD de combat s'efface en fondu dessous (audit point 42). Émis aux
+## changements seulement (un enchaînement d'offres ne le réémet pas). Présentation locale, aucun état de partie.
+signal screen_shown(shown: bool)
+
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const Fx := preload("res://src/core/fx.gd")
 const GameData := preload("res://src/core/game_data.gd")
@@ -113,6 +117,8 @@ var _denied_left := 0.0
 var _srv_cache: Node
 ## Menus modaux de la scène (groupe « ui_modal »), relus quand la bande est fermée.
 var _modals: Array[Node] = []
+## Dernier état annoncé par `screen_shown`.
+var _screen_shown := false
 
 
 func _ready() -> void:
@@ -783,6 +789,7 @@ func _open_next() -> void:
 	_show_cards()
 	_prof("cartes")
 	_root.visible = true
+	_notify_shown(true)
 	_root.modulate.a = 0.0
 	create_tween().tween_property(_root, "modulate:a", 1.0, 0.15)
 	Audio.play("offer_open")
@@ -816,6 +823,7 @@ func _open_band(continuing: bool = false) -> void:
 	_shown_locked = 1
 	_show_cards()
 	_root.visible = true
+	_notify_shown(true)
 	if not continuing:
 		_root.modulate.a = 0.0
 		create_tween().tween_property(_root, "modulate:a", 1.0, 0.15)
@@ -869,6 +877,18 @@ func shelve() -> void:
 	if not model.shelve_current():
 		return
 	_close()
+
+
+## Vrai pendant que l'écran est affiché (ce qu'annonce `screen_shown`), pour un HUD branché après l'ouverture.
+func is_screen_shown() -> bool:
+	return _screen_shown
+
+
+func _notify_shown(shown: bool) -> void:
+	if shown == _screen_shown:
+		return
+	_screen_shown = shown
+	screen_shown.emit(shown)
 
 
 func _server() -> Node:
@@ -1035,6 +1055,7 @@ func _after_pick() -> void:
 func _close() -> void:
 	_set_offer_open(false)
 	_root.visible = false
+	_notify_shown(false)
 	if _band:
 		# Coop : ni pause ni souris à rendre (elle est restée capturée pour le combat)
 		_set_look_suspended(false)
@@ -1059,6 +1080,7 @@ func _on_match_ended(_outcome: int, _result: String, _reason: String) -> void:
 	if was_open:
 		_set_offer_open(false)
 		_root.visible = false
+		_notify_shown(false)
 		_paused_by_me = false
 		if _band:
 			_set_look_suspended(false)

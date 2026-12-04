@@ -44,8 +44,9 @@ rougir avant de bondir.
 ### Core Rules
 
 1. **Visuel et local uniquement.** Aucun effet ne modifie la simulation. L'**arrêt sur image** ne ralentit plus le jeu entier
-   (`Engine.time_scale` dans le code actuel) : il fige **l'affichage** de l'attaquant, de la cible et de la caméra
-   pendant sa durée, la simulation continue. En multijoueur, chaque client joue ses propres effets.
+   (`Engine.time_scale` dans le code actuel) : il fige **l'affichage** du corps de l'attaquant (arme comprise) et de la
+   cible pendant sa durée, la simulation continue. La **caméra n'est jamais figée** (elle suit la visée) et le corps
+   rejoint sa place en 0,08 s au lieu de sauter (`feedback.json > hitstop_return`, audit 2026-12-04 point 33). En multijoueur, chaque client joue ses propres effets.
 2. **Bibliothèque d'effets** (existants sauf mention) :
    - *Arrêt sur image* : 45 ms (coup normal), 90 ms (finisher ou critique), 80 ms (coup reçu).
    - *Secousse d'écran* (trauma, s'atténue au carré) : 0,25 coup, 0,5 finisher, 0,4 explosion, 0,7 coup reçu, 0,8 sauvetage ;

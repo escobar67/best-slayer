@@ -1,7 +1,13 @@
 extends RefCounted
 ## Matériaux de la Cour des Astres Morts (chantier arène, 2026-11-14), partagés par le relief (`arena_terrain.gd`)
 ## et le décor (`arena_cour.gd`). Créés une fois par arène : un même matériau = un seul lot après StaticBatch.
-## Décor désaturé (bible artistique §4) : rouge sombre éteint pour les draperies (périphérie seulement), bronze terne.
+## Décor désaturé (bible artistique §4) : draperies brun bordeaux éteint (périphérie seulement ; le rouge est réservé au
+## danger corps à corps, audit du 2026-12-04, point 26), bronze terne. Teinte des draperies : `arena_layout.json >
+## decor_colors > cloth`.
+
+const GameData := preload("res://src/core/game_data.gd")
+## Teinte des draperies si les données manquent (même valeur que `arena_layout.json > decor_colors > cloth`)
+const CLOTH_FALLBACK := "#2E2522"
 
 const FLOOR_SHADER := preload("res://assets/shaders/arena_floor.gdshader")
 const STONE_SHADER := preload("res://assets/shaders/arena_stone.gdshader")
@@ -41,7 +47,8 @@ func _init() -> void:
 	stone_far.albedo_color = Color(0.12, 0.122, 0.13)
 	stone_far.roughness = 1.0
 	cloth = StandardMaterial3D.new()
-	cloth.albedo_color = Color(0.20, 0.055, 0.06)
+	var decor := GameData.get_domain("arena_layout").get("decor_colors", {}) as Dictionary
+	cloth.albedo_color = Color(str(decor.get("cloth", CLOTH_FALLBACK)))
 	cloth.roughness = 0.95
 	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
 	cloth.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP

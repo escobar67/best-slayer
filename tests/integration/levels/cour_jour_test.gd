@@ -77,3 +77,12 @@ func test_night_court_keeps_its_night_sky_and_wet_floor() -> void:
 	var c: Dictionary = GameData.get_domain("arena_layout")["lighting_peint"]
 	var mats: Object = arena.get_node("Terrain").get("materials")
 	assert_float(float(mats.get("floor_mat").get_shader_parameter("wet_amount"))).is_equal_approx(float(c["floor_wet"]), 0.001)
+
+
+## Audit du 2026-12-04, point 15 : le masque radial de l'humidité est poussé dans le sol (centre mat, bible §6)
+func test_court_floor_receives_the_radial_wet_mask() -> void:
+	await _open(NIGHT_SCENE)
+	var mask: Dictionary = GameData.get_domain("arena_layout")["floor_wet_mask"]
+	var floor_mat: ShaderMaterial = arena.get_node("Terrain").get("materials").get("floor_mat")
+	assert_float(float(floor_mat.get_shader_parameter("wet_center"))).is_equal_approx(float(mask["center"]), 0.0001)
+	assert_float(float(floor_mat.get_shader_parameter("wet_outer"))).is_equal_approx(float(mask["outer"]), 0.0001)

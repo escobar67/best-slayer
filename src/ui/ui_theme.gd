@@ -36,6 +36,10 @@ const CelestePlate := preload("res://src/ui/celeste_plate.gd")
 const LINE := Color(0.88, 0.84, 0.76)
 ## Opacité du fond des plaques du HUD : 0,88 au moins pour lire un texte sur le décor le plus clair (style-interface § 5).
 const HUD_PLATE_ALPHA := 0.88
+## Planchers de taille de texte sur la base 1920×1080 (audit 2026-12-04, point 20) : texte courant / secondaire
+## (légendes, touches, étiquettes). Les écrans posent `maxi(px, TEXT_MIN)` ou ces constantes plutôt qu'un chiffre plus petit.
+const TEXT_MIN := 18
+const TEXT_SECONDARY_MIN := 16
 const IVORY := Color8(236, 230, 218)   # #ECE6DA (écrit en composantes : la vérification des textes en dur lit les hexas en capitales comme du texte)
 const STYLES := ["celeste", "classique"]
 

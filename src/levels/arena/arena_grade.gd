@@ -11,6 +11,7 @@ extends RefCounted
 ## Exemple : `ArenaGrade.apply(env, "day")` à la fin de l'habillage d'une arène de jour.
 
 const GameData := preload("res://src/core/game_data.gd")
+const TelegraphDecal := preload("res://src/vfx/telegraph_decal.gd")
 
 ## Profil par moment de la journée ({} si absent ou données non chargées).
 static func profile(id: String) -> Dictionary:
@@ -53,6 +54,8 @@ static func curve(p: Dictionary) -> GradientTexture1D:
 ## Pose l'étalonnage du profil `id` sur `env`. Sans profil, ne change rien. Les arènes rappellent cette fonction après
 ## chaque réglage vidéo qui réécrit leur environnement ; elle n'accumule rien (valeurs absolues, saturation bornée).
 static func apply(env: Environment, id: String) -> void:
+	# Les télégraphes au sol suivent le même moment de la journée (audit du 2026-12-04, point 26)
+	TelegraphDecal.set_light_profile(id)
 	var p := profile(id)
 	if env == null or p.is_empty():
 		return

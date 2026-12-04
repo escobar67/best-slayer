@@ -16,6 +16,7 @@ const ArenaMaterials := preload("res://src/levels/arena/arena_materials.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const VIGNETTE_SHADER := preload("res://assets/shaders/post_vignette.gdshader")
 const ArenaGrade := preload("res://src/levels/arena/arena_grade.gd")
+const FloorWetMask := preload("res://src/levels/arena/floor_wet_mask.gd")
 
 ## Énergie de la lumière ambiante de nuit (sans mutateur) : les zones à l'ombre de la lune restent lisibles
 const AMBIENT_ENERGY := 0.55
@@ -58,7 +59,7 @@ func _ready() -> void:
 	_waves = arena.get_node_or_null("WaveManager")
 	day = is_day_map(arena)
 	_sat_ramp = ArenaGrade.desaturation()
-	_sat_profile = ArenaGrade.profile("day" if day else "night")
+	_sat_profile = ArenaGrade.profile(_grade_id())
 	_dress_environment(arena)
 	if day:
 		_dress_day(arena, GameData.get_domain("arena_layout").get("lighting_jour", {}))
@@ -66,6 +67,9 @@ func _ready() -> void:
 	var terrain := arena.get_node_or_null("Terrain")
 	var mats: ArenaMaterials = terrain.get("materials") if terrain != null else null
 	_mats = mats
+	# Sol mat au centre, humide en périphérie seulement, pour tous les rendus (audit du 2026-12-04, point 15)
+	if _mats != null:
+		FloorWetMask.apply(_mats.floor_mat, GameData.get_domain("arena_layout").get("floor_wet_mask", {}))
 	_sun = arena.get_node_or_null("Sun") as DirectionalLight3D
 	_snapshot_classic()
 	_build_painted_nodes(arena)
@@ -138,6 +142,12 @@ static func is_day_map(arena: Node) -> bool:
 		return false
 	var id := str(arena.get_meta(&"map_id", "cour"))
 	return MapCatalog.time_of_day(GameData.get_domain("arena_maps"), id) == "day"
+
+
+## Profil d'étalonnage commun (`arena_grade.json > profiles`) : celui du moment de la journée de la carte. Les arènes
+## qui héritent de cet habillage (la Fonderie) peuvent nommer le leur.
+func _grade_id() -> String:
+	return "day" if day else "night"
 
 
 ## Réglages du rendu « peint » selon le moment de la journée de la carte.
@@ -265,7 +275,7 @@ func apply_look() -> void:
 	else:
 		_apply_painted(_painted_cfg(), video)
 	# Étalonnage commun des arènes (audit visuel du 2026-12-03) : même signature de couleur que le Radôme
-	ArenaGrade.apply(_env, "day" if day else "night")
+	ArenaGrade.apply(_env, _grade_id())
 	if night_on:
 		night.call("_darken")
 
@@ -319,7 +329,7 @@ func _apply_painted(c: Dictionary, video: Dictionary) -> void:
 	_env.glow_enabled = bool(video.get("glow", true))
 	_env.glow_intensity = float(c.get("glow_intensity", 0.85))
 	_env.glow_bloom = float(c.get("glow_bloom", 0.04))
-	_env.glow_hdr_threshold = float(c.get("glow_threshold", 0.95))
+	_env.glow_hdr_threshold = float(c.get("glow_threshold", 1.05))
 	_env.ssao_enabled = bool(video.get("ssao", true))
 	_env.ssao_intensity = float(c.get("ssao_intensity", 2.0))
 	_env.ssao_radius = float(c.get("ssao_radius", 1.4))

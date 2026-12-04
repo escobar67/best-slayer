@@ -1901,6 +1901,16 @@ func get_skill_cooldown_ratio() -> float:
 	return _skill_cooldown_left / _skill_cooldown_total()
 
 
+## Secondes de recharge restantes du dash, pour l'affichage chiffré du HUD (audit du 2026-12-04, point 39).
+func get_dash_cooldown_seconds() -> float:
+	return get_dash_cooldown_ratio() * _dash_cooldown_total()
+
+
+## Secondes de recharge restantes de la compétence, pour l'affichage chiffré du HUD (point 39).
+func get_skill_cooldown_seconds() -> float:
+	return get_skill_cooldown_ratio() * _skill_cooldown_total()
+
+
 func is_skill_in_flight() -> bool:
 	return hero_id == "fantassin" and _has_boomerang_out()
 
@@ -2953,9 +2963,15 @@ func _update_body_rotation(delta: float, input_dir: Vector3) -> void:
 		body.rotation.y = lerp_angle(body.rotation.y, target_yaw, 1.0 - exp(-turn_speed * delta))
 
 
+## FOV visé hors caméra d'ultime : base du joueur, plus le kick du dash réduit par l'option « Secousse de l'écran »
+## (audit 2026-12-04, point 34 : à 0, le dash n'élargit plus le champ de vision).
+func _dash_fov_target(dashing: bool) -> float:
+	return _base_fov + (dash_fov_kick * _motion_scale() if dashing else 0.0)
+
+
 func _update_camera(delta: float) -> void:
 	_update_shoulder(delta)
-	var target_fov := _base_fov + (dash_fov_kick if is_dashing else 0.0)
+	var target_fov := _dash_fov_target(is_dashing)
 	var fov_rate := fov_lerp_k
 	if _cast_cam.active():
 		var o := _cast_cam.tick(delta) * _motion_scale()
@@ -3042,10 +3058,10 @@ func _build_shake_models() -> void:
 	_kick = CameraKickModel.new(float(kc.get("in_s", 0.03)), float(kc.get("out_s", 0.12)))
 
 
-## Arrêt sur image LOCAL (ADR-0005) : fige l'affichage du héros, de la caméra et des cibles touchées ;
-## la simulation n'est jamais ralentie.
+## Arrêt sur image LOCAL (ADR-0005) : fige l'affichage du corps du héros (arme comprise) et des cibles touchées ;
+## la caméra continue de suivre la visée (audit 2026-12-04 point 33). La simulation n'est jamais ralentie.
 func _hit_stop(duration_ms: int, extra_nodes: Array = []) -> void:
-	var nodes: Array = [body, camera]
+	var nodes: Array = [body]
 	nodes.append_array(extra_nodes)
 	Feedback.hitstop(duration_ms, nodes)
 
@@ -3278,7 +3294,8 @@ func add_ult_charge(amount: float) -> void:
 func _on_hit_landed_for_ult(packet: RefCounted, target: Object) -> void:
 	if packet.source == self and not _dead and target != self:
 		_ult.gain_hit(packet.tag)
-		if _read_ticks > 0 and not packet.soft:
+		# Seul un coup qui a vraiment reçu le bonus dépense l'esquive lue (audit 2026-12-04 point 24)
+		if _read_ticks > 0 and packet.empowered:
 			_spend_read_dodge(target)
 		if _riposte_left > 0.0:
 			_riposte_heal(float(packet.final_damage))

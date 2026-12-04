@@ -27,7 +27,7 @@ func _ready() -> void:
 	_build_visual()
 	_label = Label3D.new()
 	_label.position.y = 2.6
-	_label.font_size = 48
+	_label.font_size = 64   # audit 2026-12-04 point 20 : 48 trop petit à distance de caméra
 	_label.outline_size = 12
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = true

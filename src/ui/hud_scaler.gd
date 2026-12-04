@@ -57,14 +57,30 @@ static func apply(hud: CanvasLayer, root: Control, settings: Dictionary) -> void
 		root.position = Vector2.ZERO
 		root.size = r["size"]
 		root.scale = r["scale"]
-		root.modulate.a = o
-	for child in hud.get_children():
-		var c := child as Control
-		if c == null or c == root or c.has_meta(FIXED_META) or is_full_screen(c):
-			continue
+	for c in scaled_children(hud, root):
 		var anchors := Rect2(Vector2(c.anchor_left, c.anchor_top), Vector2.ZERO)
 		anchors.end = Vector2(c.anchor_right, c.anchor_bottom)
 		c.pivot_offset = pivot_for(anchors, c.position, viewport)
 		c.scale = Vector2(s, s)
+	apply_opacity(hud, root, o)
+
+
+## Éléments directs du HUD mis à l'échelle (hors racine, contrôles fixes et calques plein écran).
+static func scaled_children(hud: CanvasLayer, root: Control) -> Array[Control]:
+	var out: Array[Control] = []
+	for child in hud.get_children():
+		var c := child as Control
+		if c == null or c == root or c.has_meta(FIXED_META) or is_full_screen(c):
+			continue
+		out.append(c)
+	return out
+
+
+## Opacité `o` seule (sans recalcul d'échelle) : racine et éléments directs, sauf ceux à fondu propre (bannières).
+## Sert aussi au fondu du HUD sous l'écran d'amélioration (audit point 42), appelé à chaque image du fondu.
+static func apply_opacity(hud: CanvasLayer, root: Control, o: float) -> void:
+	if root != null:
+		root.modulate.a = o
+	for c in scaled_children(hud, root):
 		if not c.has_meta(KEEP_ALPHA_META):
 			c.modulate.a = o

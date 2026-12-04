@@ -3,6 +3,7 @@
 	"max_voices": 48,
 	"max_per_sound": 4,
 	"pitch_variation": 0.04,
+	"_pitch_var": "Variation de hauteur par défaut (± fraction). Un événement peut la remplacer par « pitch_var » (audit point 28, 2026-12-04) : ±9 % sur les impacts et les pas, ±10 % sur les couches élémentaires. Hasard cosmétique seulement.",
 	"volume_variation_db": 2.0,
 	"buses": {
 		"Musique": -6.0,
@@ -19,7 +20,7 @@
 		"breche_shockwave": {"files": ["breche_shockwave_1.wav"], "bus": "Effets", "volume_db": -9.0, "priority": 2},
 		"breche_skill_layer": {"files": ["breche_skill_layer_1.wav"], "bus": "Effets", "volume_db": -16.0, "priority": 3},
 		"severe_fireball": {"files": ["severe_fireball_1.wav"], "bus": "Effets", "volume_db": -11.0, "priority": 3},
-		"boss_projectile_impact": {"files": ["boss_projectile_impact_1.wav"], "bus": "Effets", "volume_db": -4.0, "priority": 3},
+		"boss_projectile_impact": {"pitch_var": 0.09, "files": ["boss_projectile_impact_1.wav"], "bus": "Effets", "volume_db": -4.0, "priority": 3},
 		"severe_swing": {
 			"volume_db": -8.0,
 			"bus": "Effets",
@@ -32,6 +33,7 @@
 			]
 		},
 		"severe_impact": {
+			"pitch_var": 0.09,
 			"volume_db": -4.0,
 			"bus": "Effets",
 			"priority": 3,
@@ -136,6 +138,7 @@
 			]
 		},
 		"fantassin_impact": {
+			"pitch_var": 0.09,
 			"volume_db": -2.5,
 			"bus": "Effets",
 			"priority": 3,
@@ -221,6 +224,7 @@
 			]
 		},
 		"hit": {
+			"pitch_var": 0.09,
 			"volume_db": -1.5,
 			"bus": "Effets",
 			"priority": 3,
@@ -487,6 +491,7 @@
 			]
 		},
 		"breche_impact": {
+			"pitch_var": 0.09,
 			"volume_db": -3.5,
 			"bus": "Effets",
 			"priority": 3,
@@ -651,6 +656,7 @@
 			]
 		},
 		"demain_impact": {
+			"pitch_var": 0.09,
 			"volume_db": -3.5,
 			"bus": "Effets",
 			"priority": 3,
@@ -732,6 +738,7 @@
 			]
 		},
 		"severe_pose": {
+			"pitch_var": 0.09,
 			"volume_db": -12.0,
 			"bus": "Effets",
 			"priority": 4,
@@ -917,6 +924,7 @@
 			]
 		},
 		"bos_contremaitre_step": {
+			"pitch_var": 0.09,
 			"volume_db": -13.0,
 			"bus": "Effets",
 			"priority": 3,
@@ -925,6 +933,7 @@
 			]
 		},
 		"bos_contremaitre_hit": {
+			"pitch_var": 0.09,
 			"volume_db": -11.0,
 			"bus": "Effets",
 			"priority": 3,
@@ -965,6 +974,7 @@
 			]
 		},
 		"bos_mere_crachat_step": {
+			"pitch_var": 0.09,
 			"volume_db": -13.0,
 			"bus": "Effets",
 			"priority": 3,
@@ -973,6 +983,7 @@
 			]
 		},
 		"bos_mere_crachat_hit": {
+			"pitch_var": 0.09,
 			"volume_db": -11.0,
 			"bus": "Effets",
 			"priority": 3,
@@ -1037,6 +1048,7 @@
 			]
 		},
 		"bos_astrarique_hit": {
+			"pitch_var": 0.09,
 			"volume_db": -11.0,
 			"bus": "Effets",
 			"priority": 3,
@@ -1061,6 +1073,7 @@
 			]
 		},
 		"bos_grand_recycleur_step": {
+			"pitch_var": 0.09,
 			"volume_db": -13.0,
 			"bus": "Effets",
 			"priority": 3,
@@ -1069,6 +1082,7 @@
 			]
 		},
 		"bos_grand_recycleur_hit": {
+			"pitch_var": 0.09,
 			"volume_db": -11.0,
 			"bus": "Effets",
 			"priority": 3,
@@ -1389,6 +1403,7 @@
 			]
 		},
 		"imp_faucheur_claque": {
+			"pitch_var": 0.09,
 			"volume_db": -10.0,
 			"bus": "Effets",
 			"priority": 4,
@@ -1399,6 +1414,7 @@
 			"pitch": 0.8
 		},
 		"imp_faucheur_masse": {
+			"pitch_var": 0.09,
 			"volume_db": -13.0,
 			"bus": "Effets",
 			"priority": 4,
@@ -1411,6 +1427,7 @@
 			"fade_s": 0.08
 		},
 		"imp_tireur_claque": {
+			"pitch_var": 0.09,
 			"volume_db": -11.0,
 			"bus": "Effets",
 			"priority": 4,
@@ -1422,6 +1439,7 @@
 			"fade_s": 0.08
 		},
 		"imp_tireur_masse": {
+			"pitch_var": 0.09,
 			"volume_db": -16.0,
 			"bus": "Effets",
 			"priority": 4,
@@ -1434,6 +1452,7 @@
 			"fade_s": 0.06
 		},
 		"imp_tank_claque": {
+			"pitch_var": 0.09,
 			"volume_db": -7.0,
 			"bus": "Effets",
 			"priority": 4,
@@ -1446,6 +1465,7 @@
 			"fade_s": 0.15
 		},
 		"imp_tank_masse": {
+			"pitch_var": 0.09,
 			"volume_db": -13.0,
 			"bus": "Effets",
 			"priority": 4,
@@ -1457,6 +1477,7 @@
 			"fade_s": 0.2
 		},
 		"imp_petard_claque": {
+			"pitch_var": 0.09,
 			"volume_db": -13.0,
 			"bus": "Effets",
 			"priority": 4,
@@ -1466,6 +1487,7 @@
 			"pitch": 0.55
 		},
 		"imp_petard_masse": {
+			"pitch_var": 0.09,
 			"volume_db": -19.0,
 			"bus": "Effets",
 			"priority": 4,
@@ -1477,6 +1499,27 @@
 			"pitch": 1.8,
 			"length_s": 0.16,
 			"fade_s": 0.08
+		},
+		"impact_feu": {
+			"_doc": "Couche élémentaire du feu (damage_types.feu, audit point 28) : attaque crépitante de la braise et de la boule de feu de Sévère, coupée court. Fichiers existants seulement.",
+			"pitch_var": 0.1,
+			"volume_db": -14.0,
+			"bus": "Effets",
+			"priority": 4,
+			"length_s": 0.25,
+			"fade_s": 0.1,
+			"files": ["severe_braise_1.wav", "severe_fireball_1.wav"]
+		},
+		"impact_faille": {
+			"_doc": "Couche élémentaire de la faille (damage_types.faille, audit point 28) : aspiration du portail de Faille (fermeture, ouverture), transposée vers l'aigu et coupée court. Fichiers existants seulement.",
+			"pitch_var": 0.1,
+			"volume_db": -15.0,
+			"bus": "Effets",
+			"priority": 4,
+			"pitch": 1.3,
+			"length_s": 0.22,
+			"fade_s": 0.08,
+			"files": ["qvantor_portal_close.wav", "qvantor_portal_open.wav"]
 		}
 	},
 	"source": "tools/audio/build_sfx.py (Sonniss GDC 2026 + Flame Sound Free Cinematic SFX)",
@@ -1485,10 +1528,11 @@
 		"projectile_reflected": "reflect",
 		"crit": "crit"
 	},
+	"_damage_types": "Couche élémentaire jouée sur un ennemi touché selon le type de dégâts (GDD Sons & musique R6). Vide = aucun son existant adapté : la foudre attend un crépitement électrique à produire (audit point 28).",
 	"damage_types": {
-		"feu": "",
+		"feu": "impact_feu",
 		"foudre": "",
-		"faille": ""
+		"faille": "impact_faille"
 	},
 	"_enemy_impacts": "Son d'impact sur un ennemi touché par un héros, 2 couches par type (2026-11-26, audio_service.gd > _on_damage_taken) : « claque » = la matière du corps (os et lame du Faucheur, coquille du Tireur, plaque du Tank, tôle du Pétard), « masse » = le poids, plus grave et coupé court (length_s, fade_s). Fichiers existants seulement, transposés par « pitch ». Priorité 4 : jamais devant les sons des héros. Pas sur les boss (ils ont leur propre son), ni pour les dégâts sur la durée.",
 	"_enemy_telegraphs": "Son de préparation propre à chaque type d'ennemi (GDD Sons & musique R6, CA-06 ; 2026-12-02) : joué au début de la préparation de l'attaque, à la place du « telegraph » générique. Un type absent de cette table garde « telegraph » (les boss ont leurs préparations bos_<id>_windup_*). Le Pétard pointe sur son bip de mèche « fuse_beep », sans baisse de la musique (audit point 64, 2026-12-04 : le générique baissait la musique à chaque Pétard en combat de boss).",

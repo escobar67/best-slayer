@@ -3,7 +3,6 @@ extends GdUnitTestSuite
 
 const UniqueGenerator := preload("res://src/gameplay/items/unique_generator.gd")
 const ItemBudget := preload("res://src/gameplay/items/item_budget.gd")
-const PowerBudget := preload("res://src/gameplay/items/power_budget.gd")
 const GameRngScript := preload("res://src/core/game_rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
@@ -25,7 +24,7 @@ func after_test() -> void:
 func _gen(rng: GameRngScript, n: int, used: Dictionary, blocked: Array = [], hero_id := "") -> Dictionary:
 	var loot := GameData.get_domain("loot_items")
 	var stats := GameData.get_domain("stats")
-	return UniqueGenerator.generate(rng, loot["unique_generator"], loot["power_budget"], stats["item_stat_map"],
+	return UniqueGenerator.generate(rng, loot["unique_generator"], loot["budget"], stats["item_stat_map"],
 			stats["stats"], 1, n, used, blocked, hero_id)
 
 
@@ -39,9 +38,7 @@ func test_each_hero_unique_transforms_its_skill() -> void:
 
 
 func _points(item: Dictionary) -> float:
-	var stats := GameData.get_domain("stats")
-	return PowerBudget.item_points(item, GameData.get_domain("loot_items")["power_budget"], stats["item_stat_map"],
-			stats["stats"])
+	return ItemBudget.points(item, GameData.get_domain("loot_items")["budget"])
 
 
 ## CA-06 : sur 500 tirages, aucun Unique ne dépasse le budget d'un légendaire ; tous restent dans le budget Unique.
@@ -52,7 +49,7 @@ func test_unique_never_exceeds_legendary() -> void:
 		var item := _gen(rng, n + 1, used)
 		var pts := _points(item)
 		assert_float(pts).is_less_equal(LEGENDARY_POINTS + 0.0001)
-		assert_bool(PowerBudget.within_budget(pts, "unique", GameData.get_domain("loot_items")["power_budget"])).is_true()
+		assert_bool(ItemBudget.within_budget(item, GameData.get_domain("loot_items")["budget"])).is_true()
 
 
 func test_unique_budget_is_six_to_eight() -> void:

@@ -42,12 +42,34 @@ func test_final_boss_three_phases_cannot_skip_a_phase() -> void:
 	assert_int(ph.advance()).is_equal(3)  # pas de 4ᵉ phase
 
 
-func test_damage_at_threshold_is_lost_while_change_is_pending() -> void:
+## Audit 2026-12-04 point 7 (décision de Juan David) : seuil atteint pendant l'Étourdi → les coups suivants font
+## des dégâts jusqu'au seuil SUIVANT (jamais deux phases sautées), au lieu de 0.
+func test_pending_change_lets_damage_through_down_to_the_following_threshold() -> void:
+	var ph: RefCounted = Phases.new([0.66, 0.33])
+	var max_hp := 40000.0
+	var health := max_hp * 0.66
+	ph.pending = true
+	# Un petit coup passe en entier
+	assert_float(ph.clamp_damage(health, max_hp, 500.0)).is_equal(500.0)
+	# Un coup énorme s'arrête au seuil suivant (33 %), le reste est perdu
+	health -= ph.clamp_damage(health, max_hp, max_hp)
+	assert_float(health).is_equal_approx(max_hp * 0.33, 0.01)
+	assert_bool(ph.reached(health, max_hp)).is_true()
+	# Une seule phase à la fois : la fin de l'Étourdi joue la phase 2, pas la 3
+	assert_int(ph.advance()).is_equal(2)
+	assert_bool(ph.pending).is_false()
+
+
+func test_pending_change_before_last_phase_never_kills_the_boss() -> void:
+	# Boss à 2 phases : pas de seuil suivant, il ne peut pas mourir avant d'avoir joué sa dernière phase
 	var ph: RefCounted = Phases.new([0.5])
 	ph.pending = true
-	assert_float(ph.clamp_damage(MID_HP * 0.5, MID_HP, 300.0)).is_equal(0.0)
-	ph.advance()
-	assert_bool(ph.pending).is_false()
+	var health := MID_HP * 0.5
+	assert_float(ph.clamp_damage(health, MID_HP, 300.0)).is_equal(300.0)
+	health -= ph.clamp_damage(health, MID_HP, MID_HP)
+	assert_float(health).is_greater(0.0)
+	assert_bool(ph.reached(health, MID_HP)).is_false()
+	assert_int(ph.advance()).is_equal(2)
 
 
 func test_boss_data_thresholds_match_gdd() -> void:

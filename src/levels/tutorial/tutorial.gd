@@ -172,7 +172,7 @@ func _build_ui() -> void:
 	box.add_child(head)
 	_checklist_title = Label.new()
 	_checklist_title.theme_type_variation = &"TechLabel"
-	_checklist_title.add_theme_font_size_override("font_size", 13)
+	_checklist_title.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 	_checklist_title.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 	_checklist_title.uppercase = true
 	head.add_child(_checklist_title)
@@ -197,7 +197,7 @@ func _build_ui() -> void:
 	_where = Label.new()
 	_where.name = "Where"
 	_where.text = tr("tuto.where")
-	_where.add_theme_font_size_override("font_size", 13)
+	_where.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 	_where.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 	_where.hide()   # montré une fois l'entraînement réussi : « et maintenant ? »
 	box.add_child(_where)
@@ -327,7 +327,7 @@ func _small_label(text: String, color: Color) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.theme_type_variation = &"TechLabel"
-	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 	l.add_theme_color_override("font_color", color)
 	return l
 
@@ -359,11 +359,11 @@ func _refresh_keys() -> void:
 		pair.add_theme_constant_override("separation", 7)
 		_keys_box.add_child(pair)
 		var keys := _small_label(row[1], UiTheme.ACCENT)
-		keys.add_theme_font_size_override("font_size", 14)
+		keys.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 		pair.add_child(keys)
 		var label := Label.new()
 		label.text = row[0]
-		label.add_theme_font_size_override("font_size", 14)
+		label.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 		label.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 		pair.add_child(label)
 	if _checklist_lines != null:

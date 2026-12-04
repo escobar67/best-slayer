@@ -2,7 +2,7 @@ extends SceneTree
 ## Captures du HUD de combat depuis la caméra de jeu (preuves UI, epic HUD de combat).
 ## Linux : xvfb-run -a -s "-screen 0 1920x1080x24" <godot> --path . --rendering-driver opengl3 --resolution 1920x1080 -s res://tools/qa/capture_hud.gd -- <scénario>
 ## Windows : "<Godot_v4.7.2-stable_win64_console.exe>" --path . --resolution 1920x1080 -s res://tools/qa/capture_hud.gd -- <scénario>
-## Scénarios : layout (défaut), corners, boss, lowhp, pause, end, scale75, scale125. Fichiers : production/qa/evidence/hud-<scénario>-<date>.png
+## 3e argument optionnel : héros joué. Scénarios : layout (défaut), corners, boss, lowhp, pause, end, scale75, scale125. Fichiers : production/qa/evidence/hud-<scénario>-<date>.png
 
 const OUT := "res://production/qa/evidence/"
 ## Suffixe des fichiers : 2e argument (ex. « avant », « apres »), sinon la date de la première série de captures.
@@ -47,6 +47,8 @@ func _run() -> void:
 		scenario = args[0]
 	if args.size() > 1:
 		DATE = args[1]
+	if args.size() > 2:   # 3e argument : héros joué (fantassin, breche, severe, demain_9 ; audit 2026-12-04 point 18)
+		root.get_node("MatchSettings").set("hero", args[2])
 	change_scene_to_file("res://src/levels/arena/arena.tscn")
 	await _wait(2)
 	arena = current_scene
@@ -66,6 +68,22 @@ func _scenario_layout() -> void:
 	player.call("_use_skill")
 	await _wait(2)
 	await _shot("hud-layout-%s.png" % DATE)
+
+
+## Audit du 2026-12-04, point 39 : recharges chiffrées (dash 3,2 s → « 4 », compétence), ultime en pourcentage,
+## puis ultime plein (halo net, sans chiffre).
+func _scenario_recharges() -> void:
+	_set_health(0.8)
+	player.set("ult_charge", 0.0)
+	player.call("add_ult_charge", float(player.call("ult_max")) * 0.64)
+	for i in 3:
+		player.set("_dash_cooldown_left", 3.2)
+		player.set("_skill_cooldown_left", float(player.call("_skill_cooldown_total")) * 0.7)
+		await _wait(1)
+	await _shot("hud-recharges-%s.png" % DATE)
+	player.call("add_ult_charge", float(player.call("ult_max")))
+	player.set("_dash_cooldown_left", 0.6)
+	await _shot("hud-ultime-plein-%s.png" % DATE)
 
 
 func _scenario_corners() -> void:

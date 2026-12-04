@@ -53,13 +53,16 @@ static func apply(packet: RefCounted, target: Object) -> int:
 	packet.final_damage = final
 	target.call("on_damage", final, packet)
 	var ev := events()
-	ev.hit_landed.emit(packet, target)
+	# La cible peut n'en retirer qu'une partie (boss arrêté à un seuil de phase) : un coup qui ne retire rien ne
+	# « touche » pas (pas de jauge d'ultime ni d'effets au toucher ; audit 2026-12-04 point 7)
+	if int(packet.final_damage) > 0:
+		ev.hit_landed.emit(packet, target)
 	ev.damage_taken.emit(packet, target)
 	if packet.is_crit:
 		ev.crit.emit(packet, target)
 	if is_instance_valid(target) and bool((target.call("combat_profile") as Dictionary).get("dead", false)):
 		ev.killed.emit(target, packet.source)   # le drapeau de mort était faux avant ce coup : émis une seule fois
-	return final
+	return int(packet.final_damage)
 
 
 ## Raccourci : construit un paquet et l'applique. `opts` : type, damage_stat, is_crit, crit_damage, source,

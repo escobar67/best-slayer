@@ -20,12 +20,15 @@ const TutorialModel := preload("res://src/levels/tutorial/tutorial_model.gd")
 
 ## Emplacements de capacités (bas centre, à droite de la vie). `ratio` : méthode du héros qui renvoie
 ## restant / total ; `flight` : méthode optionnelle « compétence en vol » ; `signal` : jauge pilotée par signal
-## (value, max). Une autre capacité (héros futurs) s'ajoute ici sans toucher au reste du HUD.
+## (value, max). `color` : accent fixe ; sans `color`, l'accent est celui du héros (audit du 2026-12-04, point 18 :
+## plus d'orange feu pour tous, voir `Model.hero_ability_accent`). Une autre capacité (héros futurs) s'ajoute ici sans
+## toucher au reste du HUD.
 const ABILITY_SLOTS: Array[Dictionary] = [
-	{"id": "dash", "action": "dash", "glyph": "dash", "color": Color("#c8d6e5"), "ratio": "get_dash_cooldown_ratio"},
-	{"id": "skill", "action": "skill", "glyph": "skill", "color": Color("#ff8a1f"), "ratio": "get_skill_cooldown_ratio",
-		"flight": "is_skill_in_flight"},
-	{"id": "ult", "action": "ultimate", "glyph": "ult", "color": Color("#ff8a1f"), "signal": "ultimate_changed"},
+	{"id": "dash", "action": "dash", "glyph": "dash", "color": Color("#c8d6e5"), "ratio": "get_dash_cooldown_ratio",
+		"seconds": "get_dash_cooldown_seconds"},
+	{"id": "skill", "action": "skill", "glyph": "skill", "ratio": "get_skill_cooldown_ratio",
+		"flight": "is_skill_in_flight", "seconds": "get_skill_cooldown_seconds"},
+	{"id": "ult", "action": "ultimate", "glyph": "ult", "signal": "ultimate_changed"},
 ]
 
 const HUB_SCENE := "res://src/levels/hub/hub.tscn"
@@ -82,6 +85,13 @@ var _last_xp := -1
 var _banner_plate: PanelContainer
 ## Aide des touches (premières parties seulement) : secondes avant son fondu, < 0 = rien à effacer
 var _hint_left := -1.0
+## Fondu du HUD sous l'écran d'amélioration (audit point 42) : facteur d'opacité 0 – 1 appliqué par-dessus le réglage
+## joueur, et opacité du réglage joueur (hud_opacity) en vigueur.
+var offer_alpha := 1.0
+var _base_opacity := 1.0
+var _offer_tween: Tween
+## Barre de compétences effacée au K.O. (le fondu de l'écran d'amélioration ne la fait pas revenir).
+var _skill_bar_hidden := false
 
 
 func _ready() -> void:
@@ -92,6 +102,7 @@ func _ready() -> void:
 	_build_icons()
 	_player = Feedback.local_hero_near(self)   # le héros de CE poste, même s'il n'est pas premier du groupe (E03b)
 	if _player:
+		_apply_hero_accent(str(_player.get("hero_id")))
 		_player.connect("health_changed", _on_health_changed)
 		_on_health_changed(_player.get("health"), _player.get("max_health"))
 		_player.connect("xp_changed", _on_xp_changed)
@@ -160,6 +171,7 @@ func _ready() -> void:
 		settings.connect("gameplay_changed", apply_hud_settings)
 	get_viewport().size_changed.connect(apply_hud_settings)
 	apply_hud_settings.call_deferred()
+	_connect_offer_screen.call_deferred()
 
 
 ## Applique `hud_scale` / `hud_opacity` des réglages joueur (bornés par hud.json) ; pleine opacité en fin de partie.
@@ -170,11 +182,60 @@ func apply_hud_settings() -> void:
 	var values := HudScaler.read(settings.get("gameplay") if settings != null else {}, cfg)
 	if _game_over:
 		values["opacity"] = 1.0
+	_base_opacity = float(values["opacity"])
+	values["opacity"] = _base_opacity * (1.0 if _game_over else offer_alpha)
 	HudScaler.apply(self, root, values)
+	_hide_skill_bar_if_ko()
 	# Compteurs de la forge (coin haut droit) : même taille ; opacité pleine (la boutique est un menu)
 	var forge := get_node_or_null("ForgeShop") as CanvasLayer
 	if forge != null:
 		HudScaler.apply(forge, null, {"scale": values["scale"], "opacity": 1.0})
+
+
+## Écran d'amélioration de la même arène (groupe « offer_screen ») : son signal `screen_shown` pilote le fondu du HUD
+## (audit point 42). Aucun lien avec le jeu : l'écran annonce qu'il s'affiche, le HUD s'efface.
+func _connect_offer_screen() -> void:
+	if not is_inside_tree():
+		return
+	for screen in get_tree().get_nodes_in_group(&"offer_screen"):
+		if screen.get_parent() != get_parent() or not screen.has_signal("screen_shown"):
+			continue
+		if not screen.is_connected("screen_shown", _on_offer_screen_shown):
+			screen.connect("screen_shown", _on_offer_screen_shown)
+		if screen.has_method("is_screen_shown") and bool(screen.call("is_screen_shown")):
+			_on_offer_screen_shown(true)
+
+
+## Fondu de sortie (écran ouvert) ou de retour (écran fermé) du texte et des icônes du HUD. Durées : `hud.json >
+## offer_screen`. Le tween tourne aussi jeu en pause (solo : l'écran met le jeu en pause à l'ouverture).
+func _on_offer_screen_shown(shown: bool) -> void:
+	var fade: Dictionary = cfg.get("offer_screen", {})
+	var target := 0.0 if shown else 1.0
+	var seconds := float(fade.get("fade_out_s" if shown else "fade_in_s", 0.2))
+	if _offer_tween and _offer_tween.is_valid():
+		_offer_tween.kill()
+	if seconds <= 0.0 or is_equal_approx(offer_alpha, target):
+		_set_offer_alpha(target)
+		return
+	_offer_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_trans(Tween.TRANS_SINE) \
+		.set_ease(Tween.EASE_OUT)
+	_offer_tween.tween_method(_set_offer_alpha, offer_alpha, target, seconds)
+
+
+func _set_offer_alpha(value: float) -> void:
+	offer_alpha = clampf(value, 0.0, 1.0)
+	if _game_over:
+		return   # écran de fin : pleine opacité (apply_hud_settings)
+	HudScaler.apply_opacity(self, root, _base_opacity * offer_alpha)
+	_hide_skill_bar_if_ko()
+
+
+func _hide_skill_bar_if_ko() -> void:
+	if not _skill_bar_hidden or (_skill_bar_tween and _skill_bar_tween.is_running()):
+		return
+	for c: CanvasItem in [skill_label, _crescent_label]:
+		if c != null:
+			c.modulate.a = 0.0
 
 
 # --- Construction ---------------------------------------------------------------------
@@ -246,7 +307,7 @@ func _layout_scene_nodes() -> void:
 	level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	level_label.add_theme_color_override("font_color", UiTheme.TEXT)
 	level_label.add_theme_font_override("font", UiTheme.number_font())   # chiffres en Inter : le 1 de Cinzel se lit I
-	level_label.add_theme_font_size_override("font_size", 15)
+	level_label.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 	level_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	level_label.add_theme_constant_override("outline_size", 4)
 	# Haut centre : numéro de vague (temps restant et chrono dessous, voir hud_extra.gd)
@@ -300,7 +361,7 @@ func _layout_celeste() -> void:
 	caption.name = "KillsCaption"
 	caption.text = tr("hud.kills_caption")
 	caption.theme_type_variation = &"TechLabel"
-	caption.add_theme_font_size_override("font_size", 13)
+	caption.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 	caption.add_theme_color_override("font_color", Color(UiTheme.IVORY, 0.72))
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(caption)
@@ -390,12 +451,12 @@ func _layout_controls_hint() -> void:
 		var key := Label.new()
 		key.text = row[1]
 		key.theme_type_variation = &"NumberLabel"
-		key.add_theme_font_size_override("font_size", 15)
+		key.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 		key.add_theme_color_override("font_color", UiTheme.IVORY)
 		key.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		var what := Label.new()
 		what.text = row[0]
-		what.add_theme_font_size_override("font_size", 15)
+		what.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 		what.add_theme_color_override("font_color", Color(UiTheme.IVORY, 0.7))
 		for l: Label in [key, what]:
 			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -464,10 +525,22 @@ func _build_icons() -> void:
 		var icon: Control = AbilityIcon.new()
 		icon.name = "Icon_%s" % slot["id"]
 		icon.set("glyph", slot["glyph"])
-		icon.set("accent", slot["color"])
+		icon.set("accent", slot.get("color", UiTheme.IVORY))   # accent du héros posé par _apply_hero_accent
 		row.add_child(icon)
 		icons[slot["id"]] = icon
 		_ready_state[slot["id"]] = true
+
+
+## Accent des icônes sans couleur fixe (compétence, ultime) : couleur du héros, ou ivoire neutre si elle tombe dans
+## un code réservé de la bible (audit du 2026-12-04, point 18).
+func _apply_hero_accent(hero_id: String) -> void:
+	var accent := Model.hero_ability_accent(Roster.COLORS.get(hero_id, UiTheme.IVORY),
+		GameData.get_domain("feedback"), cfg)
+	for slot: Dictionary in ABILITY_SLOTS:
+		if not slot.has("color") and icons.has(slot["id"]):
+			var icon: Control = icons[slot["id"]]
+			icon.set("accent", accent)
+			icon.queue_redraw()
 
 
 ## Fondu de la barre de compétences au K.O. du héros local (demande de Juan David, 2026-11-26 : le corps filmé par
@@ -476,12 +549,15 @@ func _build_icons() -> void:
 func _fade_skill_bar(shown: bool) -> void:
 	var ko: Dictionary = cfg.get("ko_skill_bar", {})
 	var seconds := float(ko.get("fade_in_s" if shown else "fade_out_s", 0.3))
+	_skill_bar_hidden = not shown
 	if _skill_bar_tween and _skill_bar_tween.is_valid():
 		_skill_bar_tween.kill()
 	_skill_bar_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	for c: CanvasItem in [root.get_node_or_null("Abilities"), skill_label, _crescent_label]:
 		if c != null:
-			_skill_bar_tween.tween_property(c, "modulate:a", 1.0 if shown else 0.0, maxf(seconds, 0.01))
+			# Retour au réglage d'opacité, sans réapparaître sous un écran d'amélioration ouvert (audit point 42)
+			var shown_alpha := (_base_opacity * offer_alpha) if c != root.get_node_or_null("Abilities") else 1.0
+			_skill_bar_tween.tween_property(c, "modulate:a", shown_alpha if shown else 0.0, maxf(seconds, 0.01))
 
 
 ## Emplacements pilotés par signal (jauge d'ultime) : si le héros n'a pas le signal, l'icône est masquée.
@@ -539,6 +615,13 @@ func _process(delta: float) -> void:
 		var in_flight := slot.has("flight") and _player.has_method(slot["flight"]) and bool(_player.call(slot["flight"]))
 		var st := Model.ability_state(float(_player.call(slot["ratio"])), in_flight)
 		_apply_icon(str(slot["id"]), st)
+		# Secondes restantes au-delà d'1 s (audit du 2026-12-04, point 39) ; rien quand la compétence est en vol
+		var secs := 0.0
+		if not in_flight and slot.has("seconds") and _player.has_method(slot["seconds"]):
+			secs = float(_player.call(slot["seconds"]))
+		var ic: Dictionary = cfg.get("ability_icon", {})
+		(icons[slot["id"]] as Control).call("set_count", Model.cooldown_text(secs, float(ic.get("seconds_min_s", 1.0))),
+			int(ic.get("seconds_px", 20)))
 
 
 func _apply_icon(id: String, st: Dictionary) -> void:
@@ -583,6 +666,9 @@ func _on_gauge(id: String, value: float, maximum: float) -> void:
 	var icon: Control = icons[id]
 	icon.set("glow", st["ready"])
 	_apply_icon(id, {"fill": st["fill"], "barred": false, "ready": st["ready"]})
+	# Pourcentage pendant la charge, rien quand l'ultime est plein (halo net) : audit du 2026-12-04, point 39
+	icon.call("set_count", Model.ult_percent_text(float(st["fill"]), tr),
+		int((cfg.get("ability_icon", {}) as Dictionary).get("percent_px", 16)))
 
 
 ## Fin de partie : Entrée / Échap sont gérés par l'écran de fin seul (`hud_end_screen.gd`), derrière son verrou.
