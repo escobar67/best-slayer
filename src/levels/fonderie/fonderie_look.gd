@@ -88,3 +88,14 @@ static func overcast_environment() -> Environment:
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.05
 	return env
+
+
+## Le décor de la Fonderie ne lit pas `decor_saturation` : son plafond de saturation reste sur l'Environment (point 14).
+func _cap_on_environment() -> bool:
+	return true
+
+
+## Sonde de reflets selon la qualité des effets (point 45), sans repasser tout le rendu.
+## Exemple : `look.apply_quality({"fx_quality": 0})` retire la sonde.
+func apply_quality(video: Dictionary) -> void:
+	probe = ArenaProbe.sync(self, probe, ArenaProbe.config_for(get_parent(), _probe_map_id()), clampi(int(video.get("fx_quality", 2)), 0, 2))

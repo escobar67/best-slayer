@@ -18,7 +18,7 @@ func test_cour_cloth_comes_from_data_and_is_desaturated() -> void:
 	# Arrange
 	var colors := GameData.get_domain("arena_layout").get("decor_colors", {}) as Dictionary
 	# Act
-	var cloth := ArenaMaterials.new().cloth.albedo_color
+	var cloth: Color = ArenaMaterials.new().cloth.get_shader_parameter("albedo")
 	# Assert
 	assert_bool(colors.has("cloth")).is_true()
 	assert_bool(cloth.is_equal_approx(Color(str(colors.get("cloth", "#000000"))))).is_true()

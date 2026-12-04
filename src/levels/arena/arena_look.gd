@@ -160,6 +160,12 @@ func _probe_map_id() -> String:
 	return "cour_jour" if day else "cour"
 
 
+## Vrai : le plafond de saturation du profil est posé sur l'Environment. La Cour le porte sur ses matériaux de décor
+## (`decor_saturation`, point 14) et renvoie faux ; une arène dont le décor ne lit pas ce paramètre (Fonderie) le garde.
+func _cap_on_environment() -> bool:
+	return false
+
+
 func _grade_id() -> String:
 	return "day" if day else "night"
 
@@ -306,7 +312,7 @@ func apply_look() -> void:
 		_apply_painted(_painted_cfg(), video)
 	# Étalonnage commun des arènes (audit visuel du 2026-12-03) : même signature de couleur que le Radôme
 	# Plafond de saturation porté par le décor (`_update_decor_saturation`), pas par l'Environment (point 14)
-	ArenaGrade.apply(_env, _grade_id(), false)
+	ArenaGrade.apply(_env, _grade_id(), _cap_on_environment())
 	if night_on:
 		night.call("_darken")
 
