@@ -49,7 +49,8 @@ func _think(delta: float) -> Vector3:
 			_beep_left -= delta
 			if _beep_left <= 0.0:
 				_beep_left = lerpf(0.3, 0.08, t)
-				Audio.play("fuse_beep", global_position)
+				# Préparation propre (audio.json > enemy_telegraphs.petard = bip de mèche, sans baisse de musique ; audit 64)
+				Audio.play_telegraph(enemy_id, global_position)
 			body.scale = Vector3.ONE * _visual_scale * (1.0 + 0.3 * t)
 			if phase_time >= _fuse:
 				set_phase(Phase.ACTIVE)

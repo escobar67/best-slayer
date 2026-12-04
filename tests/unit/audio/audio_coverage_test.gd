@@ -99,6 +99,26 @@ func test_each_enemy_type_has_its_own_telegraph_files() -> void:
 			file_owner[file] = enemy_id
 
 
+## Audit point 64 (2026-12-04) : le Pétard a sa propre entrée (son de mèche existant) et ne baisse pas la musique,
+## même en combat de boss ; sa mèche passe par la table au lieu du « telegraph » générique.
+func test_petard_telegraph_is_its_own_and_never_ducks() -> void:
+	var cfg := _cfg()
+	var events: Dictionary = cfg["events"]
+	var table: Dictionary = cfg["enemy_telegraphs"]
+	assert_bool(table.has("petard")).override_failure_message("petard sans préparation propre").is_true()
+	var ev := AudioServiceScript.telegraph_event(cfg, "petard")
+	assert_str(ev).is_not_equal("telegraph")
+	var ev_cfg: Dictionary = events.get(ev, {})
+	assert_array(ev_cfg.get("files", []) as Array).is_not_empty()
+	for file: String in ev_cfg.get("files", []):
+		assert_bool(FileAccess.file_exists("res://assets/audio/sfx/" + file)) \
+			.override_failure_message("fichier manquant : " + file).is_true()
+	assert_bool(Voices.ducks(ev_cfg.get("duck", false), true)).is_false()
+	var src := FileAccess.get_file_as_string("res://src/gameplay/enemies/petard.gd")
+	assert_bool(src.contains("Audio.play_telegraph(enemy_id")).is_true()
+	assert_bool(src.contains("Audio.play(\"telegraph\"")).is_false()
+
+
 func test_telegraph_event_falls_back_to_the_generic_sound() -> void:
 	var cfg := {"events": {"telegraph": {}, "telegraph_tank": {}}, "enemy_telegraphs": {"tank": "telegraph_tank",
 			"tireur": "telegraph_inconnu"}}
