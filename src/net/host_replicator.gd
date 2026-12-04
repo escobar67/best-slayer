@@ -287,7 +287,7 @@ func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 ## Coups du lot à envoyer (audit point 50), puis file vidée. Au plus `max_hits` en tout, partagés à parts égales entre
 ## les frappeurs (emplacements croissants) ; la part qu'un frappeur n'use pas revient aux autres. Les coups au-delà de
 ## sa part sont comptés dans `dropped_hits` (chiffres perdus, jamais l'état). Déterministe : aucun hasard.
-func take_hits() -> PackedByteArray:
+func drain_hit_batch() -> PackedByteArray:
 	var slots: Array = _hits.keys()
 	slots.sort()
 	var counts := {}
@@ -398,7 +398,7 @@ func build(tick: int) -> Dictionary:
 	var entities := bosses + others
 	cut_entities += maxi(entities.size() - SnapshotCodec.max_entities(heroes.size()), 0)
 	var fp := SnapshotCodec.fingerprint(pairs) if tick % HASH_EVERY == 0 else -1
-	var out := {"events": _events, "hits": take_hits(), "snapshot": SnapshotCodec.encode(tick, heroes, entities, fp, bounds),
+	var out := {"events": _events, "hits": drain_hit_batch(), "snapshot": SnapshotCodec.encode(tick, heroes, entities, fp, bounds),
 		"hash": fp, "count": pairs.size(), "heroes": heroes}
 	_events = []
 	return out

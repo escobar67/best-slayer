@@ -28,6 +28,9 @@ func after_test() -> void:
 func _set_active(ids: Array) -> void:
 	var meta: Dictionary = (svc.get("profile") as Dictionary).get("meta", {})
 	meta["active"] = ids
+	# Curseur fixe : le complément jusqu'à active_objectives part de « level_15 », hors d'atteinte ici (sinon le curseur,
+	# dérivé de l'identifiant de profil aléatoire, pouvait ajouter « streak_30 » et rendre le test instable).
+	meta["cursor"] = 13
 	(svc.get("profile") as Dictionary)["meta"] = meta
 
 

@@ -55,7 +55,7 @@ func test_guest_hits_are_sent_when_the_host_hits_a_lot_in_one_tick() -> void:
 		_hit(rep, 1, 10 + i)
 	for i in 5:
 		_hit(rep, 2, 500 + i)
-	var counts := _by_attacker(rep.call("take_hits"))
+	var counts := _by_attacker(rep.call("drain_hit_batch"))
 	# Assert
 	assert_int(int(counts.get(2, 0))).is_equal(5)
 	assert_int(int(counts.get(1, 0))).is_equal(CAP - 5)
@@ -69,7 +69,7 @@ func test_cap_is_shared_equally_when_every_striker_saturates_it() -> void:
 	for slot in [0, 1, 2]:
 		for i in 60:
 			_hit(rep, slot, 1)
-	var counts := _by_attacker(rep.call("take_hits"))
+	var counts := _by_attacker(rep.call("drain_hit_batch"))
 	# Assert
 	assert_int(int(counts[0]) + int(counts[1]) + int(counts[2])).is_equal(CAP)
 	for slot in [0, 1, 2]:
@@ -83,8 +83,8 @@ func test_under_the_cap_every_hit_is_sent_and_the_batch_is_emptied() -> void:
 		_hit(rep, 1, 7)
 	_hit(rep, 3, 9)
 	# Act
-	var first: PackedByteArray = rep.call("take_hits")
-	var second: PackedByteArray = rep.call("take_hits")
+	var first: PackedByteArray = rep.call("drain_hit_batch")
+	var second: PackedByteArray = rep.call("drain_hit_batch")
 	# Assert
 	assert_int(first.size()).is_equal(11 * EventBatch.HIT_BYTES)
 	assert_int(second.size()).is_equal(0)
