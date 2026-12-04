@@ -21,6 +21,36 @@
   héros (`item_pickup_fx.gd`, `loot_items.json > pickup_fx`). Tests : `map_vignette_test.gd`, `hero_card_visual_test.gd`,
   `item_pickup_text_test.gd`. Captures : `production/qa/evidence/menu-illustre-2026-12-03/` (`tools/qa/capture_menu_illustre.gd`).
   À juger au PC : vignettes en mouvement, taille du texte de prise en combat. Hors champ : HUD (#200), cartes (#201).
+- 2026-12-04 (Claude, même fil et même PR #196) : retours de Juan David sur les boss épiques. 1) **Phrases retirées**
+  sous le nom (sous-titres `sub` et `phase_titles` supprimés de `bosses.json`, carte = épithète + NOM ; phase = NOM +
+  « PHASE II »). 2) **Arrivée des boss** (`src/vfx/boss_arrival.gd`, posé par `boss_model.gd`, réglages
+  `feedback.json > boss_arrival`) : `intro_time` 4 s (4,5 s le Grand Recycleur) ; le boss est enfoui puis sort de terre
+  en accélérant, à-coups de secousse croissants, poussière, éclats et braises, lueur du sol à sa couleur, grondement
+  `boss_arrival_rumble` (synthèse, `tools/audio/gen_boss_arrival_sfx.py`) ; à l'impact (55 % de l'entrée) onde d'air,
+  débris, fumée, éclair, petit bond, `boss_slam`, puis rugissement (clip `intro`), carte-titre, flash, gel 90 ms, et la
+  barre se remplit. Bandes cinéma dès l'apparition. Présentation seule (ADR-0005). Captures
+  `production/qa/evidence/boss-arrivee-2026-12-04/` (outil `tools/qa/capture_boss_arrivee.gd -- <boss>`). Reste : juger
+  au PC la durée (4 s), la profondeur et l'intensité ; pas de plan de caméra dédié (piste suivante si besoin).
+- 2026-12-03 (Claude, fil « Rendre les combats de boss épiques », PR #196, branche `claude/project-thread-49rl36`) :
+  **boss épiques** (Juan David : « la barre de vie […] super simple », « rendre le boss beaucoup plus épique »).
+  1) **Barre de vie** dessinée en code (`src/ui/hud_boss_bar.gd`, réglages `hud.json > boss_bar`) : cadre en pointe,
+  dégradé, traîne claire des dégâts, graduations, marques de phase en losange qui éclatent au franchissement,
+  « PHASE II » et pourcentage ; elle se remplit pendant l'entrée (`fill_share` × `intro_time`). Phase lue sur la vie :
+  marche aussi chez l'invité. Logique pure `boss_bar_model.gd` (`fill_ratio`, `trail_step`, `markers_passed`,
+  `roman`, `phase_line`). 2) **Mise en scène** locale (`src/ui/hud_boss_show.gd`, `feedback.json > boss_show`) :
+  entrée = bandes cinéma + flash à la couleur du boss + secousse + carte (épithète, NOM, sous-titre) ; phase = flash,
+  gel d'image 180 ms du boss et de la caméra (hitstop, pas de ralenti global, ADR-0005), carte « PHASE II » + titre ;
+  mort = gel 260 ms, flash, secousse (pas de carte : l'offre ou l'écran de fin s'ouvrent aussitôt). Remplace les
+  bannières génériques boss/phase de `hud_extra.gd`. 3) **Textes** `bosses.json > epithet, phase_titles` (+ `sub` de
+  l'Astrarique) : propositions à valider. 4) **Musique** : thèmes par couches = base seule pendant l'entrée, puis
+  couches qui montent de phase en phase (`music_model.gd > boss_layers / boss_phase_of`, `audio.json > music >
+  boss_layers`). PC (`tools/audio/SFX/.integration/music/`) : `combat_contremaitre.wav` et `combat_final.wav`
+  présents ; manquent `combat_mere_crachat.wav` et `combat_astrarique.wav` ; l'Astrarique n'a aucun thème publié
+  (joue la musique d’arène). data_version 117 (108 à 116 pris par d'autres fusions). Tests : `boss_bar_model_test.gd`, `music_model_test.gd`,
+  `boss_fight_test.gd > test_epic_boss_bar_fills_during_intro_then_phase_card_and_death_effects_play`. Captures
+  `production/qa/evidence/boss-epique-2026-12-03/` (outil `tools/qa/capture_boss_epique.gd`). Reste : invité en coop
+  (pas de signal de phase répliqué : la barre change de phase mais la carte de phase ne s'affiche pas chez lui) ;
+  juger au PC le rythme des cartes, l'intensité du flash et du gel, le volume des couches.
 - 2026-12-03 (Claude, fil « Unifier le HUD de combat », branche `claude/project-thread-me86ec`, PR non fusionnée) :
   **HUD unifié** (audit visuel du 2026-12-03, axes 3 et 6). Un seul cadre : `UiTheme.hud_plate` (plaque `CelestePlate`,
   fond 88 %) pour les coins (éliminations, relances, vies), les offres en attente (étoile or), les alliés (couleur du

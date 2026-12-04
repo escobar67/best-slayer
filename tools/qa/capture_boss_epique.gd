@@ -1,0 +1,98 @@
+extends SceneTree
+## Captures des boss épiques depuis la caméra de jeu (2026-12-03) : entrée (carte-titre, barre qui se remplit),
+## combat (traîne de dégâts), changement de phase, boss final à 3 phases.
+## Linux : xvfb-run -a -s "-screen 0 1600x900x24" <godot> --path . --rendering-driver opengl3 --resolution 1600x900 \
+##   -s res://tools/qa/capture_boss_epique.gd
+## Windows : "<Godot_v4.7.2-stable_win64_console.exe>" --path . -s res://tools/qa/capture_boss_epique.gd
+
+const OUT := "res://production/qa/evidence/boss-epique-2026-12-03/"
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _wait(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _shot(name: String) -> void:
+	await process_frame
+	var img := root.get_viewport().get_texture().get_image()
+	img.convert(Image.FORMAT_RGB8)
+	var err := img.save_jpg(ProjectSettings.globalize_path(OUT + name), 0.9)
+	print("SHOT ", name, " ", err, " ", img.get_size())
+
+
+func _hit(boss: Node, player: Node3D, dmg: float) -> void:
+	var combat := load("res://src/gameplay/combat/combat.gd")
+	combat.call("hit", boss, dmg, player.global_position, 0.0, {"team": "hero", "tag": "finisher"})
+
+
+func _boss(wm: Node, player: Node3D, id: String, final: bool) -> Node3D:
+	wm.set("_boss_is_final", final)
+	wm.call("_spawn_boss", id, 1.0, 1.0, 1)
+	var boss := wm.get("boss") as Node3D
+	boss.global_position = player.global_position + Vector3(0.0, 0.0, -11.0)
+	return boss
+
+
+## Fige les animations de la carte (rendu logiciel lent : sans ça, elle est déjà en train de s'effacer).
+func _freeze_card(on: bool) -> void:
+	for n in root.find_children("*", "Control", true, false):
+		if n.has_method("show_intro"):
+			for key in ["_tween", "_bars_tween"]:
+				var t := n.get(key) as Tween
+				if t != null and t.is_valid():
+					t.set_speed_scale(0.0 if on else 1.0)
+
+
+func _run() -> void:
+	change_scene_to_file("res://src/levels/arena/arena.tscn")
+	await _wait(40)
+	var wm := current_scene.get_node("WaveManager")
+	var player := get_first_node_in_group("player") as Node3D
+	for e in get_nodes_in_group("enemy"):
+		if not e.is_in_group("boss"):
+			e.queue_free()
+	var boss := _boss(wm, player, "contremaitre", false)
+	await _wait(4)
+	_freeze_card(true)
+	await _wait(2)
+	await _shot("1-entree-carte-titre.jpg")
+	_freeze_card(false)
+	await _wait(40)
+	await _shot("2-entree-barre-pleine.jpg")
+	await _wait(90)
+	var mx := float(boss.get("max_health"))
+	_hit(boss, player, mx * 0.12)
+	await _wait(4)
+	_hit(boss, player, mx * 0.12)
+	await _wait(1)
+	await _shot("3-combat-traine-de-degats.jpg")
+	_hit(boss, player, mx * 0.4)
+	await _wait(4)
+	_freeze_card(true)
+	await _wait(2)
+	await _shot("4-phase-2-carte.jpg")
+	_freeze_card(false)
+	await _wait(60)
+	await _shot("5-phase-2-barre.jpg")
+	boss.call("_die", true)
+	await _wait(10)
+	# L'offre de récompense du boss met le jeu en pause : la refermer pour enchaîner sur le boss final
+	var offer := current_scene.get_node_or_null("LevelUpUI")
+	if offer != null:
+		offer.set("visible", false)
+	paused = false
+	await _wait(30)
+	boss = _boss(wm, player, "grand_recycleur", true)
+	await _wait(90)
+	mx = float(boss.get("max_health"))
+	_hit(boss, player, mx * 0.4)
+	await _wait(60)
+	_hit(boss, player, mx * 0.05)
+	await _wait(30)
+	await _shot("6-final-3-phases.jpg")
+	quit()
