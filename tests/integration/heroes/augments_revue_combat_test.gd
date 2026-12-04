@@ -319,3 +319,19 @@ func test_fantassin_rusted_cut_adds_marks_only_on_a_recall_armed_hit() -> void:
 ## Données du kit de `id` (heroes/<id>.json) : les valeurs attendues suivent les réglages au lieu d'être recopiées.
 func _kit(id: String) -> Dictionary:
 	return GameData.get_domain("hero_%s" % id)
+
+
+## Audit point 73 : la lame primaire ne relie pas `tree_exited` à une fonction anonyme qui capture le héros
+## (appel sur un héros libéré), mais à une méthode liée ; la croix du dos réapparaît quand la lame quitte l'arbre.
+func test_boomerang_tree_exited_uses_bound_method_not_lambda() -> void:
+	var scene := await _practice("fantassin", 2.5)
+	var hero = scene[0]
+	hero.call("_spawn_boomerang", Vector3.FORWARD, true)
+	var blade: Node3D = hero._boomerangs[0]
+	for c: Dictionary in blade.tree_exited.get_connections():
+		assert_bool((c["callable"] as Callable).is_custom() and not (c["callable"] as Callable).get_bound_arguments_count() > 0) \
+			.override_failure_message("tree_exited relié à une fonction anonyme").is_false()
+	var blades := hero.get_node_or_null("Body/Model/Fantassin_Rig/Skeleton3D/mixamorig_Spine2/Lames") as Node3D
+	blade.free()
+	if blades:
+		assert_bool(blades.visible).is_true()

@@ -1851,7 +1851,8 @@ func _spawn_boomerang(dir: Vector3, primary: bool) -> void:
 		boomerang.connect("caught", _on_boomerang_caught)
 		# La croix quitte le dos du Fantassin pendant le vol (bible §5)
 		_set_back_blades_visible(false)
-		boomerang.tree_exited.connect(func() -> void: _set_back_blades_visible(true))
+		# Méthode liée, pas de fonction anonyme qui capture le héros : la connexion meurt avec lui (audit point 73)
+		boomerang.tree_exited.connect(_set_back_blades_visible.bind(true))
 	_boomerangs.append(boomerang)
 
 
