@@ -84,6 +84,13 @@ var _last_xp := -1
 var _banner_plate: PanelContainer
 ## Aide des touches (premières parties seulement) : secondes avant son fondu, < 0 = rien à effacer
 var _hint_left := -1.0
+## Fondu du HUD sous l'écran d'amélioration (audit point 42) : facteur d'opacité 0 – 1 appliqué par-dessus le réglage
+## joueur, et opacité du réglage joueur (hud_opacity) en vigueur.
+var offer_alpha := 1.0
+var _base_opacity := 1.0
+var _offer_tween: Tween
+## Barre de compétences effacée au K.O. (le fondu de l'écran d'amélioration ne la fait pas revenir).
+var _skill_bar_hidden := false
 
 
 func _ready() -> void:
@@ -163,6 +170,7 @@ func _ready() -> void:
 		settings.connect("gameplay_changed", apply_hud_settings)
 	get_viewport().size_changed.connect(apply_hud_settings)
 	apply_hud_settings.call_deferred()
+	_connect_offer_screen.call_deferred()
 
 
 ## Applique `hud_scale` / `hud_opacity` des réglages joueur (bornés par hud.json) ; pleine opacité en fin de partie.
@@ -173,11 +181,60 @@ func apply_hud_settings() -> void:
 	var values := HudScaler.read(settings.get("gameplay") if settings != null else {}, cfg)
 	if _game_over:
 		values["opacity"] = 1.0
+	_base_opacity = float(values["opacity"])
+	values["opacity"] = _base_opacity * (1.0 if _game_over else offer_alpha)
 	HudScaler.apply(self, root, values)
+	_hide_skill_bar_if_ko()
 	# Compteurs de la forge (coin haut droit) : même taille ; opacité pleine (la boutique est un menu)
 	var forge := get_node_or_null("ForgeShop") as CanvasLayer
 	if forge != null:
 		HudScaler.apply(forge, null, {"scale": values["scale"], "opacity": 1.0})
+
+
+## Écran d'amélioration de la même arène (groupe « offer_screen ») : son signal `screen_shown` pilote le fondu du HUD
+## (audit point 42). Aucun lien avec le jeu : l'écran annonce qu'il s'affiche, le HUD s'efface.
+func _connect_offer_screen() -> void:
+	if not is_inside_tree():
+		return
+	for screen in get_tree().get_nodes_in_group(&"offer_screen"):
+		if screen.get_parent() != get_parent() or not screen.has_signal("screen_shown"):
+			continue
+		if not screen.is_connected("screen_shown", _on_offer_screen_shown):
+			screen.connect("screen_shown", _on_offer_screen_shown)
+		if screen.has_method("is_screen_shown") and bool(screen.call("is_screen_shown")):
+			_on_offer_screen_shown(true)
+
+
+## Fondu de sortie (écran ouvert) ou de retour (écran fermé) du texte et des icônes du HUD. Durées : `hud.json >
+## offer_screen`. Le tween tourne aussi jeu en pause (solo : l'écran met le jeu en pause à l'ouverture).
+func _on_offer_screen_shown(shown: bool) -> void:
+	var fade: Dictionary = cfg.get("offer_screen", {})
+	var target := 0.0 if shown else 1.0
+	var seconds := float(fade.get("fade_out_s" if shown else "fade_in_s", 0.2))
+	if _offer_tween and _offer_tween.is_valid():
+		_offer_tween.kill()
+	if seconds <= 0.0 or is_equal_approx(offer_alpha, target):
+		_set_offer_alpha(target)
+		return
+	_offer_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_trans(Tween.TRANS_SINE) \
+		.set_ease(Tween.EASE_OUT)
+	_offer_tween.tween_method(_set_offer_alpha, offer_alpha, target, seconds)
+
+
+func _set_offer_alpha(value: float) -> void:
+	offer_alpha = clampf(value, 0.0, 1.0)
+	if _game_over:
+		return   # écran de fin : pleine opacité (apply_hud_settings)
+	HudScaler.apply_opacity(self, root, _base_opacity * offer_alpha)
+	_hide_skill_bar_if_ko()
+
+
+func _hide_skill_bar_if_ko() -> void:
+	if not _skill_bar_hidden or (_skill_bar_tween and _skill_bar_tween.is_running()):
+		return
+	for c: CanvasItem in [skill_label, _crescent_label]:
+		if c != null:
+			c.modulate.a = 0.0
 
 
 # --- Construction ---------------------------------------------------------------------
@@ -491,12 +548,15 @@ func _apply_hero_accent(hero_id: String) -> void:
 func _fade_skill_bar(shown: bool) -> void:
 	var ko: Dictionary = cfg.get("ko_skill_bar", {})
 	var seconds := float(ko.get("fade_in_s" if shown else "fade_out_s", 0.3))
+	_skill_bar_hidden = not shown
 	if _skill_bar_tween and _skill_bar_tween.is_valid():
 		_skill_bar_tween.kill()
 	_skill_bar_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	for c: CanvasItem in [root.get_node_or_null("Abilities"), skill_label, _crescent_label]:
 		if c != null:
-			_skill_bar_tween.tween_property(c, "modulate:a", 1.0 if shown else 0.0, maxf(seconds, 0.01))
+			# Retour au réglage d'opacité, sans réapparaître sous un écran d'amélioration ouvert (audit point 42)
+			var shown_alpha := (_base_opacity * offer_alpha) if c != root.get_node_or_null("Abilities") else 1.0
+			_skill_bar_tween.tween_property(c, "modulate:a", shown_alpha if shown else 0.0, maxf(seconds, 0.01))
 
 
 ## Emplacements pilotés par signal (jauge d'ultime) : si le héros n'a pas le signal, l'icône est masquée.

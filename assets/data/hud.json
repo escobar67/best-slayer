@@ -27,6 +27,7 @@
 	"save_notice_seconds": 5.0,
 	"save_fade_seconds": 0.25,
 	"ko_skill_bar": { "_doc": "K.O. du héros local (demande de Juan David, 2026-11-26) : les icônes de compétences, le nom de la compétence et le compteur de croissants s'effacent en fondu pour ne pas masquer le corps filmé par la caméra de mort ; ils reviennent à la réapparition ou à la relève. Durées en s.", "fade_out_s": 0.25, "fade_in_s": 0.35 },
+	"offer_screen": { "_doc": "Écran d'amélioration ouvert (audit point 42, 2026-12-04) : le texte et les icônes du HUD de combat s'effacent en fade_out_s pour ne pas transparaître sous les cartes, et reviennent en fade_in_s à la fermeture (solo et bande coop). Durées en s (0 = immédiat).", "fade_out_s": 0.15, "fade_in_s": 0.25 },
 	"end_screen_lock": 0.8,
 	"end_screen_lock_quiet": 0.35,
 	"end_screen_lock_max": 2.5,
