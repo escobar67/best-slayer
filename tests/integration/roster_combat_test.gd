@@ -322,7 +322,8 @@ func test_demain_return_consumes_mark_and_ultimate_strikes_targets_then_returns(
 	var dummy = scene[1]
 	var at: Vector3 = hero.global_position
 	var kit = hero._roster_kit
-	hero.add_item({"id": "test_refund", "stats": {"runner_dash_refund": 0.27}})
+	# Critique coupé : la compétence peut critiquer (audit point 24) et le flux de combat peut être amorcé par un test précédent
+	hero.add_item({"id": "test_refund", "stats": {"runner_dash_refund": 0.27, "crit_chance": -1.0}})
 	hero._dash_cooldown_left = hero._dash_cooldown_total()
 	hero._use_skill()
 	assert_float(at.distance_to(hero.global_position)).is_greater(3.0)
