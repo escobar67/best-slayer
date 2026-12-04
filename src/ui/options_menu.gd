@@ -7,9 +7,9 @@ signal closed
 const Model := preload("res://src/core/settings_model.gd")
 const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
 const GameData := preload("res://src/core/game_data.gd")
-const WINDOW_MODES := ["Fenêtré", "Plein écran", "Plein écran fenêtré"]
-const MSAA := ["Désactivé", "2x", "4x", "8x"]
-const SHADOWS := ["Désactivées", "Moyennes", "Élevées"]
+const WINDOW_MODES := ["options.fenetre", "options.plein_ecran", "options.plein_ecran_fenetre"]
+const MSAA := ["options.desactive", "2x", "4x", "8x"]
+const SHADOWS := ["options.desactivees", "options.moyennes", "options.elevees"]
 const FX_QUALITY := ["options.fx_quality.low", "options.fx_quality.medium", "options.fx_quality.high"]
 const RENDER_LOOK := ["options.render_look.classic", "options.render_look.painted"]
 ## Style d'interface (2026-11-23) : valeurs de `Settings.gameplay["ui_style"]` et leurs libellés, dans le même ordre
@@ -33,7 +33,7 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(760, 520)
 	add_theme_constant_override("separation", 10)
 	var title := Label.new()
-	title.text = "OPTIONS"
+	title.text = tr("options.title")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.theme_type_variation = &"HeaderLabel"
 	title.add_theme_font_size_override("font_size", 60)
@@ -51,7 +51,7 @@ func _ready() -> void:
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_hint)
 	var back := Button.new()
-	back.text = "Retour"
+	back.text = tr("menu.back")
 	back.custom_minimum_size = Vector2(420, 52)
 	back.add_theme_font_size_override("font_size", 28)
 	back.pressed.connect(func() -> void: _cancel_capture(); closed.emit())
@@ -120,13 +120,13 @@ func request_rebind(action_id: String, d: Dictionary) -> Control:
 		return null
 	var label_of := func(id: String) -> String: return tr(str(Model.action_info(id).get("label", id)))
 	var dialog: Control = ConfirmDialog.ask(_dialog_host(),
-			"« %s » est déjà utilisé par « %s ».\nÉchanger les touches de « %s » et « %s » ?" % [
+			tr("options.est_deja_utilise_par") % [
 			Model.label_of(d), label_of.call(conflict), label_of.call(action_id), label_of.call(conflict)],
-			"Échanger", "Annuler")
+			tr("options.echanger"), tr("confirm.cancel"))
 	dialog.connect("confirmed", func() -> void:
 		Settings.rebind(action_id, d)
-		_hint.text = "Échangé avec « %s »" % label_of.call(conflict))
-	dialog.connect("cancelled", func() -> void: _hint.text = "Remappage annulé.")
+		_hint.text = tr("options.echange_avec") % label_of.call(conflict))
+	dialog.connect("cancelled", func() -> void: _hint.text = tr("options.remappage_annule"))
 	return dialog
 
 
@@ -160,7 +160,7 @@ func _page(name: String) -> VBoxContainer:
 # --- Commandes -------------------------------------------------------------------
 
 func _build_controls() -> void:
-	var page := _page("Commandes")
+	var page := _page(tr("options.commandes"))
 	var group := ""
 	for a in Model.ACTIONS:
 		if a["group"] != group:
@@ -187,7 +187,7 @@ func _build_controls() -> void:
 			_binding_buttons["%s:%s" % [a["id"], slot]] = b
 		page.add_child(row)
 	var reset := Button.new()
-	reset.text = "Rétablir les commandes par défaut"
+	reset.text = tr("options.retablir_les_commandes_par")
 	reset.pressed.connect(func() -> void: Settings.reset_bindings())
 	page.add_child(reset)
 
@@ -195,7 +195,7 @@ func _build_controls() -> void:
 func _start_capture(action_id: String, slot: String) -> void:
 	_capturing_action = action_id
 	_capturing_slot = slot
-	_hint.text = "Appuyez sur la nouvelle commande… (Échap pour annuler)"
+	_hint.text = tr("options.appuyez_sur_la_nouvelle")
 	_refresh_labels()
 
 
@@ -212,20 +212,20 @@ func _refresh_labels() -> void:
 # --- Vidéo -----------------------------------------------------------------------
 
 func _build_video() -> void:
-	var page := _page("Vidéo")
-	_option(page, "Mode d'affichage", WINDOW_MODES, int(Settings.video["window_mode"]), func(i: int) -> void: Settings.set_video("window_mode", i))
-	_check(page, "Synchronisation verticale", bool(Settings.video["vsync"]), func(on: bool) -> void: Settings.set_video("vsync", on))
+	var page := _page(tr("options.video"))
+	_option(page, tr("options.mode_d_affichage"), WINDOW_MODES.map(func(k: String) -> String: return tr(k)), int(Settings.video["window_mode"]), func(i: int) -> void: Settings.set_video("window_mode", i))
+	_check(page, tr("options.synchronisation_verticale"), bool(Settings.video["vsync"]), func(on: bool) -> void: Settings.set_video("vsync", on))
 	var caps: Array = []
 	for c in FPS_CAPS:
-		caps.append("Illimité" if c == 0 else "%d FPS" % c)
-	_option(page, "Limite d'images/s", caps, maxi(0, FPS_CAPS.find(int(Settings.video["fps_cap"]))), func(i: int) -> void: Settings.set_video("fps_cap", FPS_CAPS[i]))
-	_option(page, "Anticrénelage (MSAA)", MSAA, int(Settings.video["msaa_3d"]), func(i: int) -> void: Settings.set_video("msaa_3d", i))
+		caps.append(tr("options.illimite") if c == 0 else tr("options.fps") % c)
+	_option(page, tr("options.limite_d_images_s"), caps, maxi(0, FPS_CAPS.find(int(Settings.video["fps_cap"]))), func(i: int) -> void: Settings.set_video("fps_cap", FPS_CAPS[i]))
+	_option(page, tr("options.anticrenelage_msaa"), MSAA.map(func(k: String) -> String: return tr(k)), int(Settings.video["msaa_3d"]), func(i: int) -> void: Settings.set_video("msaa_3d", i))
 	_check(page, tr("options.taa"), bool(Settings.video["taa"]), func(on: bool) -> void: Settings.set_video("taa", on))
-	_slider(page, "Échelle de rendu 3D", 0.5, 1.0, 0.05, float(Settings.video["scale_3d"]), func(v: float) -> void: Settings.set_video("scale_3d", v))
-	_slider(page, "Champ de vision", 60.0, 110.0, 1.0, float(Settings.video["fov"]), func(v: float) -> void: Settings.set_video("fov", v))
-	_option(page, "Ombres", SHADOWS, int(Settings.video["shadows"]), func(i: int) -> void: Settings.set_video("shadows", i))
-	_check(page, "Occlusion ambiante (SSAO)", bool(Settings.video["ssao"]), func(on: bool) -> void: Settings.set_video("ssao", on))
-	_check(page, "Halo lumineux (glow)", bool(Settings.video["glow"]), func(on: bool) -> void: Settings.set_video("glow", on))
+	_slider(page, tr("options.echelle_de_rendu_d"), 0.5, 1.0, 0.05, float(Settings.video["scale_3d"]), func(v: float) -> void: Settings.set_video("scale_3d", v))
+	_slider(page, tr("options.champ_de_vision"), 60.0, 110.0, 1.0, float(Settings.video["fov"]), func(v: float) -> void: Settings.set_video("fov", v))
+	_option(page, tr("options.ombres"), SHADOWS.map(func(k: String) -> String: return tr(k)), int(Settings.video["shadows"]), func(i: int) -> void: Settings.set_video("shadows", i))
+	_check(page, tr("options.occlusion_ambiante_ssao"), bool(Settings.video["ssao"]), func(on: bool) -> void: Settings.set_video("ssao", on))
+	_check(page, tr("options.halo_lumineux_glow"), bool(Settings.video["glow"]), func(on: bool) -> void: Settings.set_video("glow", on))
 	_option(page, tr("options.fx_quality"), FX_QUALITY.map(func(k: String) -> String: return tr(k)), int(Settings.video["fx_quality"]),
 		func(i: int) -> void: Settings.set_video("fx_quality", i))
 	_option(page, tr("options.render_look"), RENDER_LOOK.map(func(k: String) -> String: return tr(k)), int(Settings.video["render_look"]),
@@ -233,26 +233,26 @@ func _build_video() -> void:
 
 
 func _build_audio() -> void:
-	var page := _page("Audio")
-	for pair in [["Volume général", "master"], ["Musique", "music"], ["Effets", "sfx"], ["Interface", "ui"]]:
+	var page := _page(tr("options.audio"))
+	for pair in [[tr("options.volume_general"), "master"], [tr("options.musique"), "music"], [tr("options.effets"), "sfx"], [tr("options.interface"), "ui"]]:
 		var key: String = pair[1]
 		_slider(page, pair[0], 0.0, 1.0, 0.05, float(Settings.audio[key]), func(v: float) -> void: Settings.set_audio(key, v))
 
 
 func _build_gameplay() -> void:
-	var page := _page("Jeu")
-	_slider(page, "Sensibilité souris", 0.0005, 0.008, 0.0001, float(Settings.gameplay["mouse_sensitivity"]), func(v: float) -> void: Settings.set_gameplay("mouse_sensitivity", v))
-	_slider(page, "Sensibilité manette", 0.5, 6.0, 0.1, float(Settings.gameplay["gamepad_sensitivity"]), func(v: float) -> void: Settings.set_gameplay("gamepad_sensitivity", v))
-	_check(page, "Inverser l'axe vertical", bool(Settings.gameplay["invert_y"]), func(on: bool) -> void: Settings.set_gameplay("invert_y", on))
-	_slider(page, "Secousse de l'écran", 0.0, 1.0, 0.05, float(Settings.gameplay["screen_shake"]), func(v: float) -> void: Settings.set_gameplay("screen_shake", v))
+	var page := _page(tr("options.jeu"))
+	_slider(page, tr("options.sensibilite_souris"), 0.0005, 0.008, 0.0001, float(Settings.gameplay["mouse_sensitivity"]), func(v: float) -> void: Settings.set_gameplay("mouse_sensitivity", v))
+	_slider(page, tr("options.sensibilite_manette"), 0.5, 6.0, 0.1, float(Settings.gameplay["gamepad_sensitivity"]), func(v: float) -> void: Settings.set_gameplay("gamepad_sensitivity", v))
+	_check(page, tr("options.inverser_l_axe_vertical"), bool(Settings.gameplay["invert_y"]), func(on: bool) -> void: Settings.set_gameplay("invert_y", on))
+	_slider(page, tr("options.secousse_de_l_ecran"), 0.0, 1.0, 0.05, float(Settings.gameplay["screen_shake"]), func(v: float) -> void: Settings.set_gameplay("screen_shake", v))
 	_option(page, tr("options.cinematic_camera"), CINEMATIC_LABELS.map(func(k: String) -> String: return tr(k)),
 		maxi(0, CINEMATIC.find(str(Settings.gameplay.get("cinematic_camera", "full")))),
 		func(i: int) -> void: Settings.set_gameplay("cinematic_camera", CINEMATIC[i]))
 	_check(page, tr("options.aim_cursor"), bool(Settings.gameplay.get("aim_cursor", true)), func(on: bool) -> void: Settings.set_gameplay("aim_cursor", on))
 	_check(page, tr("options.aim_assist"), bool(Settings.gameplay.get("aim_assist", true)), func(on: bool) -> void: Settings.set_gameplay("aim_assist", on))
-	_check(page, "Arrêt sur image à l'impact", bool(Settings.gameplay["hitstop"]), func(on: bool) -> void: Settings.set_gameplay("hitstop", on))
-	_check(page, "Atténuer les flashs", bool(Settings.gameplay["photosensitive"]), func(on: bool) -> void: Settings.set_gameplay("photosensitive", on))
-	_slider(page, "Taille des chiffres de dégâts", 0.5, 2.0, 0.1, float(Settings.gameplay["number_size"]), func(v: float) -> void: Settings.set_gameplay("number_size", v))
+	_check(page, tr("options.arret_sur_image_a"), bool(Settings.gameplay["hitstop"]), func(on: bool) -> void: Settings.set_gameplay("hitstop", on))
+	_check(page, tr("options.attenuer_les_flashs"), bool(Settings.gameplay["photosensitive"]), func(on: bool) -> void: Settings.set_gameplay("photosensitive", on))
+	_slider(page, tr("options.taille_des_chiffres_de"), 0.5, 2.0, 0.1, float(Settings.gameplay["number_size"]), func(v: float) -> void: Settings.set_gameplay("number_size", v))
 	var hud_cfg: Dictionary = GameData.get_domain("hud")
 	_option(page, tr("options.ui_style"), UI_STYLE_LABELS.map(func(k: String) -> String: return tr(k)),
 		maxi(0, UI_STYLES.find(str(Settings.gameplay.get("ui_style", "celeste")))),

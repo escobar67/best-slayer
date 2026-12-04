@@ -286,7 +286,7 @@ func _on_respawning(seconds: float, lives: int) -> void:
 	_respawn_label.visible = true
 	_on_lives(lives)
 	if hud and hud.has_method("_show_banner"):
-		hud.call("_show_banner", "K.O. !", "Encore %d réapparition%s" % [lives, "s" if lives > 1 else ""], false)
+		hud.call("_show_banner", tr("hud.ko_title"), (tr("hud.ko_lives_many") if lives > 1 else tr("hud.ko_lives_one")) % lives, false)
 
 
 ## Événements aléatoires (GDD Événements aléatoires, UI) : bandeau à l'apparition, après un court délai pour ne pas
@@ -351,7 +351,7 @@ func _on_special(label: String, sub: String) -> void:
 
 func _on_boss(boss: Node) -> void:
 	var data: Dictionary = boss.get("boss")
-	_boss_name.text = str(data.get("name", "BOSS"))
+	_boss_name.text = str(data.get("name", tr("hud.boss")))
 	_set_boss_mode(true)
 	# Arrivée (2026-12-04) : le boss sort de terre ; à l'impact (`boss_arrival > reveal_share` de intro_time) la carte
 	# s'affiche et la barre se remplit sur la part `fill_share` du temps d'entrée qui reste, puis suit sa vie

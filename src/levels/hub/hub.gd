@@ -25,21 +25,21 @@ const NetSession := preload("res://src/net/net_session.gd")
 
 const SIZE := Vector2(30.0, 20.0)
 const COMBO_GOALS := {
-	"finisher": "Toucher avec un finisher",
-	"dash": "Toucher avec la reprise après une percée",
-	"plunge": "Toucher avec le finisher après une plongée",
-	"return_cut": "Toucher avec une tranche chargée au rappel",
-	"return_dash": "Toucher avec une percée chargée au rappel",
+	"finisher": "goal.toucher_avec_un_finisher",
+	"dash": "goal.toucher_avec_la_reprise",
+	"plunge": "goal.toucher_avec_le_finisher",
+	"return_cut": "goal.toucher_avec_une_tranche",
+	"return_dash": "goal.toucher_avec_une_percee",
 	"lame_montante": "goal.lame_montante",
 	"estoc_charge": "goal.estoc_charge",
 	"moulinet": "goal.moulinet",
 }
 const ROSTER_GOALS := {
-	"breche": {"finisher": "Toucher avec un finisher", "remparts_charges": "Bloquer l’onde puis toucher au lancer", "citadelle": "Toucher avec la Citadelle de Faille",
+	"breche": {"finisher": "goal.toucher_avec_un_finisher", "remparts_charges": "goal.bloquer_l_onde_puis", "citadelle": "goal.toucher_avec_la_citadelle",
 		"faille_ligne": "goal.faille_ligne", "poussee": "goal.poussee"},
-	"severe": {"braise": "Toucher avec le Sceau de braise", "detonation_braise": "Faire détoner le sceau avec un finisher", "couronne": "Toucher avec la Couronne ardente",
+	"severe": {"braise": "goal.toucher_avec_le_sceau", "detonation_braise": "goal.faire_detoner_le_sceau", "couronne": "goal.toucher_avec_la_couronne",
 		"eventail": "goal.eventail", "envol_braise": "goal.envol_braise"},
-	"demain_9": {"retour_marque": "Revenir en frappant une cible marquée", "appui": "Toucher avec un appui de l’ultime", "echo": "Toucher avec un écho retardé",
+	"demain_9": {"retour_marque": "goal.revenir_en_frappant_une", "appui": "goal.toucher_avec_un_appui", "echo": "goal.toucher_avec_un_echo",
 		"pique": "goal.pique", "elan": "goal.elan", "talon_echo": "goal.talon_echo"},
 }
 
@@ -125,12 +125,12 @@ func _spawn_player() -> void:
 
 
 func _build_stations() -> void:
-	_station("arena_door", "PORTE DE L'ARÈNE", Vector3(0, 0, -8.0), Color(1.0, 0.4, 0.2))
-	_station("wardrobe", "VESTIAIRE",Vector3(-11.0, 0, 3.0), Color(0.4, 0.8, 1.0))
-	_station("records", "TABLEAU DES RECORDS", Vector3(11.0, 0, 3.0), Color(1.0, 0.85, 0.3))
-	_station("options", "ÉTABLI (OPTIONS)", Vector3(11.0, 0, -6.0), Color(0.6, 1.0, 0.6))
+	_station("arena_door", tr("hub.porte_de_l_arene"), Vector3(0, 0, -8.0), Color(1.0, 0.4, 0.2))
+	_station("wardrobe", tr("hub.vestiaire"),Vector3(-11.0, 0, 3.0), Color(0.4, 0.8, 1.0))
+	_station("records", tr("hub.tableau_des_records"), Vector3(11.0, 0, 3.0), Color(1.0, 0.85, 0.3))
+	_station("options", tr("hub.etabli_options"), Vector3(11.0, 0, -6.0), Color(0.6, 1.0, 0.6))
 	var hero_id := str(player.get("hero_id"))
-	_station("combos", "GUIDE DU FANTASSIN" if hero_id == "fantassin" else "GUIDE DE COMBAT",
+	_station("combos", tr("hub.guide_du_fantassin") if hero_id == "fantassin" else tr("hub.guide_de_combat"),
 			Vector3(-11.5, 0, -7.8), Roster.COLORS[hero_id])
 	var dummy := Dummy.new()
 	dummy.position = Vector3(-9.0, 0.0, -5.0)
@@ -162,11 +162,11 @@ func _build_ui() -> void:
 	_panels["records"] = _make_records_panel()
 	_panels["mastery"] = _make_mastery_panel()
 	_panels["options"] = _make_options_panel()
-	_panels["combos"] = _make_text_panel(str(_hero_data().get("name", "Guide de combat")), _combo_lines(), _start_combo_training)
+	_panels["combos"] = _make_text_panel(str(_hero_data().get("name", tr("hub.guide_title_default"))), _combo_lines(), _start_combo_training)
 	for p: Control in _panels.values():
 		p.visible = false
 	var hint := Label.new()
-	hint.text = "Hub  —  explore, entraîne-toi sur le mannequin, puis franchis la Porte de l'Arène.   [%s] interagir   [Échap] menu" % Settings.binding_label("interact", "kb")
+	hint.text = tr("hub.intro_hint") % Settings.binding_label("interact", "kb")
 	hint.position = Vector2(20, 12)
 	hint.add_theme_color_override("font_outline_color", Color.BLACK)
 	hint.add_theme_constant_override("outline_size", 6)
@@ -256,11 +256,11 @@ func _record_training_hit(packet: RefCounted) -> void:
 func _refresh_training_card() -> void:
 	var goals := _training_goals()
 	var complete := _completed_combos.size() == goals.size()
-	var title := "ATELIER TERMINÉ" if complete else "ATELIER DE COMBOS"
-	var lines := PackedStringArray(["%s  ·  %d/%d" % [title, _completed_combos.size(), goals.size()]])
+	var title := tr("hub.atelier_termine") if complete else tr("hub.atelier_de_combos")
+	var lines := PackedStringArray([tr("hub.combo_title_progress") % [title, _completed_combos.size(), goals.size()]])
 	for goal: String in goals:
 		var mark := "✓" if _completed_combos.has(goal) else "○"
-		lines.append("%s  %s" % [mark, tr(goals[goal])])
+		lines.append(tr("hub.combo_goal_line") % [mark, tr(goals[goal])])
 	_training_text.text = "\n".join(lines)
 
 
@@ -272,13 +272,13 @@ func _show_combo_cue(kind: String) -> void:
 	var attack := Settings.binding_label("attack", "kb")
 	match kind:
 		"dash_followup":
-			_combo_cue.text = "PERCÉE TOUCHÉE  ·  [%s] pour enchaîner" % attack
+			_combo_cue.text = tr("hub.percee_touchee_pour_enchainer") % attack
 		"plunge_followup":
-			_combo_cue.text = "PLONGÉE TOUCHÉE  ·  [%s] après la réception pour le finisher" % attack
+			_combo_cue.text = tr("hub.plongee_touchee_apres_la") % attack
 		"return_cut_ready":
-			_combo_cue.text = "LAME RÉCEPTIONNÉE  ·  [%s] maintenant" % attack
+			_combo_cue.text = tr("hub.lame_receptionnee_maintenant") % attack
 		"return_cut_spent":
-			_combo_cue.text = "CHARGE DE RAPPEL UTILISÉE"
+			_combo_cue.text = tr("hub.charge_de_rappel_utilisee")
 		"charge_ready":
 			_combo_cue.text = tr("cue.charge_ready") % attack
 		"charge_full":
@@ -286,9 +286,9 @@ func _show_combo_cue(kind: String) -> void:
 		"charge_followup":
 			_combo_cue.text = tr("cue.charge_followup") % attack
 		"practice_windup":
-			_combo_cue.text = "ONDE D’ENTRAÎNEMENT  ·  [%s] pour lever la garde" % Settings.binding_label("skill", "kb")
+			_combo_cue.text = tr("hub.onde_d_entrainement_pour") % Settings.binding_label("skill", "kb")
 		"practice_block":
-			_combo_cue.text = "ONDE BLOQUÉE  ·  [%s] pour relancer les remparts" % Settings.binding_label("skill", "kb")
+			_combo_cue.text = tr("hub.onde_bloquee_pour_relancer") % Settings.binding_label("skill", "kb")
 		"perfect_guard":
 			_combo_cue.text = tr("cue.perfect_guard")
 		"esquive_lue":
@@ -330,10 +330,10 @@ func _combo_lines() -> Array[String]:
 	match player.get("hero_id"):
 		"breche":
 			return [
-				"Acier résonant · Chaque point d’armure gagné donne +0,5 %% de dégâts (max. +40 %%). [%s] referme les arches." % skill,
-				"Lancer · [%s] à nouveau avant la fin de la garde. Vise la cible pour que les arches la traversent." % skill,
-				"Rupture · Trois [%s] lancent droite, gauche, puis les deux arches. Leur rencontre déclenche une onde." % attack,
-				"Bélier · [%s] traverse en frappant. [%s] pendant le dash déclenche une onde à l’arrêt." % [dash, attack],
+				tr("guide.breche.acier_resonant_chaque_point") % skill,
+				tr("guide.breche.lancer_a_nouveau_avant") % skill,
+				tr("guide.breche.rupture_trois_lancent_droite") % attack,
+				tr("guide.breche.belier_traverse_en_frappant") % [dash, attack],
 				tr("guide.breche.chute") % [jump, attack],
 				tr("guide.breche.bond") % [attack, jump],
 				tr("guide.breche.mur") % attack,
@@ -341,41 +341,41 @@ func _combo_lines() -> Array[String]:
 			]
 		"severe":
 			return [
-				"Croissants · chaque [%s] en lance un, à gauche puis à droite. Quand tous sont partis, un clic de plus les écarte." % attack,
+				tr("guide.severe.croissants_chaque_en_lance") % attack,
 				tr("guide.severe.frappe") % [jump, attack],
 				tr("guide.severe.envol") % [attack, jump],
 				tr("guide.severe.eventail") % [attack, int(_combo_cfg("charge").get("count", [3, 7])[0]), int(_combo_cfg("charge").get("count", [3, 7])[1])],
-				"Sceau de braise · [%s] pour placer trois pulsations de feu devant toi." % skill,
-				"Détonation · Fais toucher la séparation à une cible dans le sceau.",
-				"Couronne ardente · [%s] charge une seconde, puis frappe et repousse en cône devant toi." % ultimate,
+				tr("guide.severe.sceau_de_braise_pour") % skill,
+				tr("guide.severe.detonation_fais_toucher_la"),
+				tr("guide.severe.couronne_ardente_charge_une") % ultimate,
 			]
 		"demain_9":
 			return [
-				"Aller-retour · [%s] laisse un appui. Rejoue [%s] pour revenir en frappant sur le trajet." % [skill, skill],
-				"Contretemps · Trois [%s] enchaînent coup de pied frontal, crochet et talon retourné. Le talon marque la cible pour le retour." % attack,
+				tr("guide.demain.aller_retour_laisse_un") % [skill, skill],
+				tr("guide.demain.contretemps_trois_enchainent_coup") % attack,
 				tr("guide.demain.talon") % [attack, attack, attack],
 				tr("guide.demain.pique") % [jump, attack, int(_combo_cfg("dive").get("max_bounces", 3))],
 				tr("guide.demain.elan") % attack,
-				"Temps volé · Les dégâts au contact te soignent. Un coup de pied en dash raté te laisse exposée plus longtemps.",
-				"Trois secondes d’avance · [%s] déclenche trois appuis puis rejoue leurs coups. Ajuste l’angle pour toucher avec un appui et son écho." % ultimate,
+				tr("guide.demain.temps_vole_les_degats"),
+				tr("guide.demain.trois_secondes_d_avance") % ultimate,
 			]
 	var skill_data: Dictionary = _hero_data().get("skill", {})
 	var window_ms := roundi(float(skill_data.get("return_cut_ticks", 18)) * 1000.0 / Engine.physics_ticks_per_second)
 	return [
-		"Combo de base · [%s] × 3. Le troisième coup est le finisher." % attack,
-		"Percée enchaînée · [%s] → [%s] → [%s]. Si la percée touche, la reprise commence au deuxième coup." % [dash, attack, attack],
-		"Plongée · [%s] → [%s] en l’air. Si l’impact touche, attaque après l’atterrissage pour placer le finisher." % [jump, attack],
+		tr("guide.fantassin.combo_de_base_le") % attack,
+		tr("guide.fantassin.percee_enchainee_si_la") % [dash, attack, attack],
+		tr("guide.fantassin.plongee_en_l_air") % [jump, attack],
 		tr("guide.fantassin.lame_montante") % [attack, jump, attack],
 		tr("guide.fantassin.estoc") % [attack, attack],
 		tr("guide.fantassin.moulinet") % [attack, attack, attack],
-		"Tranche de rappel · [%s] pour lancer, puis [%s] pour rappeler. À la réception, l’épée pulse. Attaque dans les %d ms." % [skill, skill, window_ms],
-		"Percée de rappel · Au même signal, [%s] → [%s] pour dépenser la charge en te déplaçant." % [dash, attack],
+		tr("guide.fantassin.tranche_de_rappel_pour") % [skill, skill, window_ms],
+		tr("guide.fantassin.percee_de_rappel_au") % [dash, attack],
 	]
 
 
 ## Tableau des records : statistiques puis historique des 20 dernières parties avec « Copier la graine ».
 func _make_records_panel() -> Control:
-	var s := _shell("TABLEAU DES RECORDS")
+	var s := _shell(tr("hub.tableau_des_records"))
 	var box: VBoxContainer = s[1]
 	box.custom_minimum_size.x = 900.0
 	var profile: Dictionary = ProfileService.profile
@@ -429,7 +429,7 @@ func _make_records_panel() -> Control:
 			_seed_edit.text = code)
 		row.add_child(replay)
 		list.add_child(row)
-	_button(box, "Fermer", _close_panel)
+	_button(box, tr("meta.close"), _close_panel)
 	return s[0]
 
 
@@ -496,8 +496,8 @@ func _make_text_panel(title: String, lines: Array, training_action := Callable()
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(l)
 	if training_action.is_valid():
-		_button(box, "Commencer / recommencer l’atelier", training_action)
-	_button(box, "Fermer", _close_panel)
+		_button(box, tr("hub.commencer_recommencer_l_atelier"), training_action)
+	_button(box, tr("meta.close"), _close_panel)
 	return s[0]
 
 
@@ -513,16 +513,16 @@ func locker_entries() -> Array[Dictionary]:
 
 ## Vestiaire : un bouton par héros ; un héros verrouillé montre sa condition et ne peut pas être choisi.
 func _make_locker_panel() -> Control:
-	var s := _shell("VESTIAIRE")
+	var s := _shell(tr("hub.vestiaire"))
 	var box: VBoxContainer = s[1]
 	var current := str(player.get("hero_id"))
 	for e: Dictionary in locker_entries():
 		var id := str(e["id"])
 		var text := str(e["name"])
 		if id == current:
-			text += "   ·   choisi"
+			text += tr("hub.choisi")
 		elif not bool(e["unlocked"]):
-			text += "   ·   verrouillé : " + str(e["condition"])
+			text += tr("hub.verrouille") + str(e["condition"])
 		var b := _button(box, text, choose_hero.bind(id))
 		b.disabled = not bool(e["unlocked"])
 		b.add_theme_color_override("font_color", Roster.COLORS.get(id, Color.WHITE) if id == current else UiTheme.TEXT)
@@ -533,7 +533,7 @@ func _make_locker_panel() -> Control:
 		l.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(l)
-	_button(box, "Fermer", _close_panel)
+	_button(box, tr("meta.close"), _close_panel)
 	return s[0]
 
 
@@ -554,7 +554,7 @@ func choose_hero(id: String) -> String:
 
 
 func _make_door_panel() -> Control:
-	var s := _shell("PORTE DE L'ARÈNE")
+	var s := _shell(tr("hub.porte_de_l_arene"))
 	var box: VBoxContainer = s[1]
 	if ProfileService.has_suspend():
 		var info: Dictionary = ProfileService.suspend_info()
@@ -564,10 +564,10 @@ func _make_door_panel() -> Control:
 		_button(box, LaunchModel.MODES[mode], _launch.bind(mode))
 	var row := HBoxContainer.new()
 	var l := Label.new()
-	l.text = "Graine :"
+	l.text = tr("hub.graine")
 	row.add_child(l)
 	_seed_edit = LineEdit.new()
-	_seed_edit.placeholder_text = "vide = au hasard  (code BS-… ou n'importe quel mot)"
+	_seed_edit.placeholder_text = tr("hub.vide_au_hasard_code")
 	_seed_edit.custom_minimum_size = Vector2(440, 40)
 	row.add_child(_seed_edit)
 	box.add_child(row)
@@ -575,7 +575,7 @@ func _make_door_panel() -> Control:
 	_seed_error.add_theme_color_override("font_color", Color(1, 0.4, 0.35))
 	box.add_child(_seed_error)
 	_seed_edit.text_changed.connect(func(_text: String) -> void: _seed_error.text = "")
-	_button(box, "Retour au hub", _close_panel)
+	_button(box, tr("hub.retour_au_hub"), _close_panel)
 	return s[0]
 
 
@@ -675,7 +675,7 @@ func _launch(mode: String) -> void:
 		return
 	if ProfileService.has_suspend():
 		# R12 : une nouvelle partie abandonne la partie suspendue — après confirmation
-		var d: Control = ConfirmDialog.ask(_ui, "La partie suspendue sera comptée comme une défaite.", "Lancer quand même", "Annuler")
+		var d: Control = ConfirmDialog.ask(_ui, tr("hub.la_partie_suspendue_sera"), tr("hub.lancer_quand_meme"), tr("confirm.cancel"))
 		d.connect("confirmed", func() -> void:
 			ProfileService.take_suspend(-1, "")
 			_start(mode, int(parsed["seed"])))
@@ -697,7 +697,7 @@ func _start(mode: String, seed: int) -> void:
 func _resume() -> void:
 	var data: Dictionary = ProfileService.take_suspend(GameData.data_version, GameData.content_hash)
 	if data.is_empty():
-		_seed_error.text = "Partie suspendue illisible ou d'une autre version : comptée comme abandon."
+		_seed_error.text = tr("hub.partie_suspendue_illisible_ou")
 		if _resume_button != null:
 			_resume_button.queue_free()   # la reprise refusée disparaît (story menus-001)
 			_resume_button = null
