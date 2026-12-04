@@ -2953,9 +2953,15 @@ func _update_body_rotation(delta: float, input_dir: Vector3) -> void:
 		body.rotation.y = lerp_angle(body.rotation.y, target_yaw, 1.0 - exp(-turn_speed * delta))
 
 
+## FOV visé hors caméra d'ultime : base du joueur, plus le kick du dash réduit par l'option « Secousse de l'écran »
+## (audit 2026-12-04, point 34 : à 0, le dash n'élargit plus le champ de vision).
+func _dash_fov_target(dashing: bool) -> float:
+	return _base_fov + (dash_fov_kick * _motion_scale() if dashing else 0.0)
+
+
 func _update_camera(delta: float) -> void:
 	_update_shoulder(delta)
-	var target_fov := _base_fov + (dash_fov_kick if is_dashing else 0.0)
+	var target_fov := _dash_fov_target(is_dashing)
 	var fov_rate := fov_lerp_k
 	if _cast_cam.active():
 		var o := _cast_cam.tick(delta) * _motion_scale()
