@@ -1650,3 +1650,318 @@ msgstr "Renforce %s, qui a fait %s de vos dégâts."
 
 msgid "recap.item_count"
 msgstr "%s ×%d"
+
+msgid "options.fenetre"
+msgstr "Fenêtré"
+
+msgid "options.plein_ecran"
+msgstr "Plein écran"
+
+msgid "options.plein_ecran_fenetre"
+msgstr "Plein écran fenêtré"
+
+msgid "options.desactive"
+msgstr "Désactivé"
+
+msgid "options.desactivees"
+msgstr "Désactivées"
+
+msgid "options.elevees"
+msgstr "Élevées"
+
+msgid "options.title"
+msgstr "OPTIONS"
+
+msgid "options.est_deja_utilise_par"
+msgstr "« %s » est déjà utilisé par « %s ».\nÉchanger les touches de « %s » et « %s » ?"
+
+msgid "options.echanger"
+msgstr "Échanger"
+
+msgid "options.echange_avec"
+msgstr "Échangé avec « %s »"
+
+msgid "options.remappage_annule"
+msgstr "Remappage annulé."
+
+msgid "options.commandes"
+msgstr "Commandes"
+
+msgid "options.retablir_les_commandes_par"
+msgstr "Rétablir les commandes par défaut"
+
+msgid "options.appuyez_sur_la_nouvelle"
+msgstr "Appuyez sur la nouvelle commande… (Échap pour annuler)"
+
+msgid "options.video"
+msgstr "Vidéo"
+
+msgid "options.mode_d_affichage"
+msgstr "Mode d'affichage"
+
+msgid "options.synchronisation_verticale"
+msgstr "Synchronisation verticale"
+
+msgid "options.illimite"
+msgstr "Illimité"
+
+msgid "options.fps"
+msgstr "%d FPS"
+
+msgid "options.limite_d_images_s"
+msgstr "Limite d'images/s"
+
+msgid "options.anticrenelage_msaa"
+msgstr "Anticrénelage (MSAA)"
+
+msgid "options.echelle_de_rendu_d"
+msgstr "Échelle de rendu 3D"
+
+msgid "options.champ_de_vision"
+msgstr "Champ de vision"
+
+msgid "options.ombres"
+msgstr "Ombres"
+
+msgid "options.occlusion_ambiante_ssao"
+msgstr "Occlusion ambiante (SSAO)"
+
+msgid "options.halo_lumineux_glow"
+msgstr "Halo lumineux (glow)"
+
+msgid "options.audio"
+msgstr "Audio"
+
+msgid "options.volume_general"
+msgstr "Volume général"
+
+msgid "options.musique"
+msgstr "Musique"
+
+msgid "options.effets"
+msgstr "Effets"
+
+msgid "options.interface"
+msgstr "Interface"
+
+msgid "options.jeu"
+msgstr "Jeu"
+
+msgid "options.sensibilite_souris"
+msgstr "Sensibilité souris"
+
+msgid "options.sensibilite_manette"
+msgstr "Sensibilité manette"
+
+msgid "options.inverser_l_axe_vertical"
+msgstr "Inverser l'axe vertical"
+
+msgid "options.secousse_de_l_ecran"
+msgstr "Secousse de l'écran"
+
+msgid "options.arret_sur_image_a"
+msgstr "Arrêt sur image à l'impact"
+
+msgid "options.attenuer_les_flashs"
+msgstr "Atténuer les flashs"
+
+msgid "options.taille_des_chiffres_de"
+msgstr "Taille des chiffres de dégâts"
+
+msgid "goal.toucher_avec_un_finisher"
+msgstr "Toucher avec un finisher"
+
+msgid "goal.toucher_avec_la_reprise"
+msgstr "Toucher avec la reprise après une percée"
+
+msgid "goal.toucher_avec_le_finisher"
+msgstr "Toucher avec le finisher après une plongée"
+
+msgid "goal.toucher_avec_une_tranche"
+msgstr "Toucher avec une tranche chargée au rappel"
+
+msgid "goal.toucher_avec_une_percee"
+msgstr "Toucher avec une percée chargée au rappel"
+
+msgid "goal.bloquer_l_onde_puis"
+msgstr "Bloquer l’onde puis toucher au lancer"
+
+msgid "goal.toucher_avec_la_citadelle"
+msgstr "Toucher avec la Citadelle de Faille"
+
+msgid "goal.toucher_avec_le_sceau"
+msgstr "Toucher avec le Sceau de braise"
+
+msgid "goal.faire_detoner_le_sceau"
+msgstr "Faire détoner le sceau avec un finisher"
+
+msgid "goal.toucher_avec_la_couronne"
+msgstr "Toucher avec la Couronne ardente"
+
+msgid "goal.revenir_en_frappant_une"
+msgstr "Revenir en frappant une cible marquée"
+
+msgid "goal.toucher_avec_un_appui"
+msgstr "Toucher avec un appui de l’ultime"
+
+msgid "goal.toucher_avec_un_echo"
+msgstr "Toucher avec un écho retardé"
+
+msgid "hub.porte_de_l_arene"
+msgstr "PORTE DE L'ARÈNE"
+
+msgid "hub.vestiaire"
+msgstr "VESTIAIRE"
+
+msgid "hub.tableau_des_records"
+msgstr "TABLEAU DES RECORDS"
+
+msgid "hub.etabli_options"
+msgstr "ÉTABLI (OPTIONS)"
+
+msgid "hub.guide_du_fantassin"
+msgstr "GUIDE DU FANTASSIN"
+
+msgid "hub.guide_de_combat"
+msgstr "GUIDE DE COMBAT"
+
+msgid "hub.guide_title_default"
+msgstr "Guide de combat"
+
+msgid "hub.intro_hint"
+msgstr "Hub  —  explore, entraîne-toi sur le mannequin, puis franchis la Porte de l'Arène.   [%s] interagir   [Échap] menu"
+
+msgid "hub.atelier_termine"
+msgstr "ATELIER TERMINÉ"
+
+msgid "hub.atelier_de_combos"
+msgstr "ATELIER DE COMBOS"
+
+msgid "hub.combo_title_progress"
+msgstr "%s  ·  %d/%d"
+
+msgid "hub.combo_goal_line"
+msgstr "%s  %s"
+
+msgid "hub.percee_touchee_pour_enchainer"
+msgstr "PERCÉE TOUCHÉE  ·  [%s] pour enchaîner"
+
+msgid "hub.plongee_touchee_apres_la"
+msgstr "PLONGÉE TOUCHÉE  ·  [%s] après la réception pour le finisher"
+
+msgid "hub.lame_receptionnee_maintenant"
+msgstr "LAME RÉCEPTIONNÉE  ·  [%s] maintenant"
+
+msgid "hub.charge_de_rappel_utilisee"
+msgstr "CHARGE DE RAPPEL UTILISÉE"
+
+msgid "hub.onde_d_entrainement_pour"
+msgstr "ONDE D’ENTRAÎNEMENT  ·  [%s] pour lever la garde"
+
+msgid "hub.onde_bloquee_pour_relancer"
+msgstr "ONDE BLOQUÉE  ·  [%s] pour relancer les remparts"
+
+msgid "guide.breche.acier_resonant_chaque_point"
+msgstr "Acier résonant · Chaque point d’armure gagné donne +0,5 %% de dégâts (max. +40 %%). [%s] referme les arches."
+
+msgid "guide.breche.lancer_a_nouveau_avant"
+msgstr "Lancer · [%s] à nouveau avant la fin de la garde. Vise la cible pour que les arches la traversent."
+
+msgid "guide.breche.rupture_trois_lancent_droite"
+msgstr "Rupture · Trois [%s] lancent droite, gauche, puis les deux arches. Leur rencontre déclenche une onde."
+
+msgid "guide.breche.belier_traverse_en_frappant"
+msgstr "Bélier · [%s] traverse en frappant. [%s] pendant le dash déclenche une onde à l’arrêt."
+
+msgid "guide.severe.croissants_chaque_en_lance"
+msgstr "Croissants · chaque [%s] en lance un, à gauche puis à droite. Quand tous sont partis, un clic de plus les écarte."
+
+msgid "guide.severe.sceau_de_braise_pour"
+msgstr "Sceau de braise · [%s] pour placer trois pulsations de feu devant toi."
+
+msgid "guide.severe.detonation_fais_toucher_la"
+msgstr "Détonation · Fais toucher la séparation à une cible dans le sceau."
+
+msgid "guide.severe.couronne_ardente_charge_une"
+msgstr "Couronne ardente · [%s] charge une seconde, puis frappe et repousse en cône devant toi."
+
+msgid "guide.demain.aller_retour_laisse_un"
+msgstr "Aller-retour · [%s] laisse un appui. Rejoue [%s] pour revenir en frappant sur le trajet."
+
+msgid "guide.demain.contretemps_trois_enchainent_coup"
+msgstr "Contretemps · Trois [%s] enchaînent coup de pied frontal, crochet et talon retourné. Le talon marque la cible pour le retour."
+
+msgid "guide.demain.temps_vole_les_degats"
+msgstr "Temps volé · Les dégâts au contact te soignent. Un coup de pied en dash raté te laisse exposée plus longtemps."
+
+msgid "guide.demain.trois_secondes_d_avance"
+msgstr "Trois secondes d’avance · [%s] déclenche trois appuis puis rejoue leurs coups. Ajuste l’angle pour toucher avec un appui et son écho."
+
+msgid "guide.fantassin.combo_de_base_le"
+msgstr "Combo de base · [%s] × 3. Le troisième coup est le finisher."
+
+msgid "guide.fantassin.percee_enchainee_si_la"
+msgstr "Percée enchaînée · [%s] → [%s] → [%s]. Si la percée touche, la reprise commence au deuxième coup."
+
+msgid "guide.fantassin.plongee_en_l_air"
+msgstr "Plongée · [%s] → [%s] en l’air. Si l’impact touche, attaque après l’atterrissage pour placer le finisher."
+
+msgid "guide.fantassin.tranche_de_rappel_pour"
+msgstr "Tranche de rappel · [%s] pour lancer, puis [%s] pour rappeler. À la réception, l’épée pulse. Attaque dans les %d ms."
+
+msgid "guide.fantassin.percee_de_rappel_au"
+msgstr "Percée de rappel · Au même signal, [%s] → [%s] pour dépenser la charge en te déplaçant."
+
+msgid "hub.commencer_recommencer_l_atelier"
+msgstr "Commencer / recommencer l’atelier"
+
+msgid "hub.choisi"
+msgstr "   ·   choisi"
+
+msgid "hub.verrouille"
+msgstr "   ·   verrouillé : "
+
+msgid "hub.graine"
+msgstr "Graine :"
+
+msgid "hub.vide_au_hasard_code"
+msgstr "vide = au hasard  (code BS-… ou n'importe quel mot)"
+
+msgid "hub.retour_au_hub"
+msgstr "Retour au hub"
+
+msgid "hub.la_partie_suspendue_sera"
+msgstr "La partie suspendue sera comptée comme une défaite."
+
+msgid "hub.lancer_quand_meme"
+msgstr "Lancer quand même"
+
+msgid "hub.partie_suspendue_illisible_ou"
+msgstr "Partie suspendue illisible ou d'une autre version : comptée comme abandon."
+
+msgid "hud.boss_final"
+msgstr "Boss final"
+
+msgid "hud.boss_intermediaire"
+msgstr "Boss intermédiaire"
+
+msgid "hud.ko_title"
+msgstr "K.O. !"
+
+msgid "hud.ko_lives_one"
+msgstr "Encore %d réapparition"
+
+msgid "hud.ko_lives_many"
+msgstr "Encore %d réapparitions"
+
+msgid "hud.boss"
+msgstr "BOSS"
+
+msgid "menu.partie_suspendue_illisible_ou"
+msgstr "Partie suspendue illisible ou d'une autre version : comptée comme une défaite."
+
+msgid "menu.parties_victoires_eliminations_meilleur"
+msgstr "Parties : %d   ·   Victoires : %d   ·   Éliminations : %d   ·   Meilleur temps : %s   ·   Meilleur niveau : %d"
+
+msgid "options.moyennes"
+msgstr "Moyennes"

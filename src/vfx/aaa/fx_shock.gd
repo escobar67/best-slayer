@@ -11,6 +11,8 @@ const SHOCK_SHADER := preload("res://assets/shaders/fx_shockwave.gdshader")
 const NOISE_TEX := preload("res://assets/vfx/textures/fx_noise.png")
 
 static var _plane: PlaneMesh
+## Matériau unique des ondes : vie, distorsion et poussière sont des `instance uniform` (audit point 48)
+static var _mat: ShaderMaterial
 
 
 ## Lance une onde jusqu'à `radius` m en `life` s. Renvoie le nœud, ou null si la qualité d'effets est basse.
@@ -26,21 +28,28 @@ static func spawn(parent: Node, center: Vector3, radius: float, life := 0.45, st
 	var mi := MeshInstance3D.new()
 	mi.mesh = _plane
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := ShaderMaterial.new()
-	mat.shader = SHOCK_SHADER
-	mat.set_shader_parameter("noise_tex", NOISE_TEX)
-	mat.set_shader_parameter("distortion", 0.03 * strength)
-	mat.set_shader_parameter("dust_color", dust_color)
+	mi.material_override = shared_material()
+	mi.set_instance_shader_parameter("distortion", 0.03 * strength)
+	mi.set_instance_shader_parameter("dust_color", dust_color)
 	if dust >= 0.0:
-		mat.set_shader_parameter("dust", dust)
-	mi.material_override = mat
+		mi.set_instance_shader_parameter("dust", dust)
+	mi.set_instance_shader_parameter("life", 0.0)
 	parent.add_child(mi)
 	mi.global_position = center + Vector3.UP * 0.06
 	mi.scale = Vector3(radius, 1.0, radius)
 	var tw := mi.create_tween()
-	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("life", v), 0.0, 1.0, life)
+	tw.tween_method(func(v: float) -> void: mi.set_instance_shader_parameter("life", v), 0.0, 1.0, life)
 	tw.tween_callback(mi.queue_free)
 	return mi
+
+
+## Matériau partagé par toutes les ondes (créé au premier appel).
+static func shared_material() -> ShaderMaterial:
+	if _mat == null:
+		_mat = ShaderMaterial.new()
+		_mat.shader = SHOCK_SHADER
+		_mat.set_shader_parameter("noise_tex", NOISE_TEX)
+	return _mat
 
 
 ## Qualité d'effets des options vidéo (0 basse, 1 moyenne, 2 haute) ; haute hors partie (captures, tests).

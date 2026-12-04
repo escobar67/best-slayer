@@ -22,6 +22,11 @@ var voices: RefCounted
 var _streams := {}  # événement -> Array[AudioStream] (variantes)
 var _last_variant := {}
 var _players := {}  # id de voix -> lecteur
+## Réservoir (audit point 48) : lecteurs arrêtés prêts à resservir, au plus `max_voices` lecteurs au total
+var _free_2d: Array[AudioStreamPlayer] = []
+var _free_3d: Array[AudioStreamPlayer3D] = []
+## Lecteurs réellement instanciés depuis le départ (mesure du réservoir, lue par les tests)
+var players_created := 0
 var _cosmetic: RandomNumberGenerator
 
 
@@ -183,6 +188,7 @@ func play(event_id: String, at: Variant = null) -> void:
 	var length := float(ev.get("length_s", 0.0))
 	if length > 0.0:
 		var tw := player.create_tween()
+		player.set_meta(&"cut_tween", tw)
 		tw.tween_interval(length)
 		tw.tween_property(player, "volume_db", -60.0, maxf(float(ev.get("fade_s", 0.05)), 0.01))
 		tw.tween_callback(_stop.bind(id))
@@ -192,16 +198,22 @@ func _make_player(ev: Dictionary, stream: AudioStream, at: Variant) -> Node:
 	var player: Node
 	var ui := bool(ev.get("ui", false)) or at == null
 	if ui:
-		var p2 := AudioStreamPlayer.new()
+		var p2: AudioStreamPlayer = _free_2d.pop_back() if not _free_2d.is_empty() else null
+		if p2 == null:
+			p2 = AudioStreamPlayer.new()
+			players_created += 1
 		p2.stream = stream
 		player = p2
 	else:
 		# F2 : atténuation calculée au départ du son par le modèle (plein ≤ 5 m, silence ≥ 40 m, plancher P1) ;
 		# le lecteur 3D garde la direction (panoramique) sans ajouter sa propre atténuation.
-		var p3 := AudioStreamPlayer3D.new()
+		var p3: AudioStreamPlayer3D = _free_3d.pop_back() if not _free_3d.is_empty() else null
+		if p3 == null:
+			p3 = AudioStreamPlayer3D.new()
+			p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+			p3.process_mode = Node.PROCESS_MODE_PAUSABLE  # pause solo : les effets du monde se figent (Edge Cases)
+			players_created += 1
 		p3.stream = stream
-		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
-		p3.process_mode = Node.PROCESS_MODE_PAUSABLE  # pause solo : les effets du monde se figent (Edge Cases)
 		player = p3
 	var v: Dictionary = VoiceModel.variation(_u(), _u(), float(cfg.get("pitch_variation", 0.05)),
 		float(cfg.get("volume_variation_db", 2.0)))
@@ -210,7 +222,8 @@ func _make_player(ev: Dictionary, stream: AudioStream, at: Variant) -> Node:
 	player.set("pitch_scale", float(v["pitch"]) * float(ev.get("pitch", 1.0)))   # « pitch » : transposition fixe
 	player.set("volume_db", float(ev.get("volume_db", 0.0)) + bus_trim_db(bus) + float(v["volume_db"]) + distance_db)
 	player.set("bus", bus if AudioServer.get_bus_index(bus) != -1 else "Master")
-	add_child(player)
+	if player.get_parent() == null:
+		add_child(player)
 	if not ui:
 		(player as Node3D).global_position = at
 	return player
@@ -258,7 +271,27 @@ func _stop(id: int) -> void:
 	_players.erase(id)
 	voices.release(id)
 	if is_instance_valid(p):
+		_release_player(p)
+
+
+## Rend un lecteur au réservoir (arrêté, coupe courte annulée, signal détaché) ; détruit au-delà de `max_voices`.
+func _release_player(p: Node) -> void:
+	if p.has_meta(&"cut_tween"):
+		var tw: Tween = p.get_meta(&"cut_tween")
+		if tw != null and tw.is_valid():
+			tw.kill()
+		p.remove_meta(&"cut_tween")
+	for c: Dictionary in p.get_signal_connection_list(&"finished"):
+		p.disconnect(&"finished", c["callable"])
+	p.call("stop")
+	p.set("stream", null)
+	if _free_2d.size() + _free_3d.size() + _players.size() >= int(cfg.get("max_voices", 48)) \
+			or p.is_queued_for_deletion():
 		p.queue_free()
+	elif p is AudioStreamPlayer3D:
+		_free_3d.append(p)
+	else:
+		_free_2d.append(p)
 
 
 ## Voix actives (sons en cours).

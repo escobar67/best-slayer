@@ -10,15 +10,15 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, depth_test_disabled;
 
-uniform vec4 color : source_color = vec4(0.25, 0.95, 0.85, 1.0);
-uniform int mode = 0;
-uniform float life = 0.0;
-uniform float spin = 0.0;
-uniform float size = 1.0;
-uniform float energy = 2.2;
-uniform float seed = 0.0;
+instance uniform vec4 color : source_color = vec4(0.25, 0.95, 0.85, 1.0);
+instance uniform int mode = 0;
+instance uniform float life = 0.0;
+instance uniform float spin = 0.0;
+instance uniform float size = 1.0;
+instance uniform float energy = 2.2;
+instance uniform float seed = 0.0;
 // Part de blanc maximale du cœur de l'éclat : l'ennemi touché garde sa couleur de lecture (rouge, vert…)
-uniform float white_cap = 0.45;
+instance uniform float white_cap = 0.45;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);

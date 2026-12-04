@@ -925,7 +925,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _resume() -> void:
 	var data: Dictionary = ProfileService.take_suspend(GameData.data_version, GameData.content_hash)
 	if data.is_empty():
-		_seed_error.text = "Partie suspendue illisible ou d'une autre version : comptée comme une défaite."
+		_seed_error.text = tr("menu.partie_suspendue_illisible_ou")
 		_seed_error.visible = true
 		if _resume_button:
 			_resume_button.queue_free()
@@ -949,7 +949,7 @@ func _play(mode: String) -> void:
 	var seed := int(parsed["seed"])
 	if ProfileService.has_suspend():
 		# R12 : lancer une nouvelle partie abandonne la partie suspendue — après confirmation
-		var d: Control = ConfirmDialog.ask(self, "La partie suspendue sera comptée comme une défaite.", "Lancer quand même", "Annuler")
+		var d: Control = ConfirmDialog.ask(self, tr("hub.la_partie_suspendue_sera"), tr("hub.lancer_quand_meme"), tr("confirm.cancel"))
 		d.connect("confirmed", func() -> void:
 			ProfileService.take_suspend(-1, "")
 			_start(mode, seed))
@@ -971,7 +971,7 @@ func _show_stats() -> void:
 	if st.is_empty():
 		return
 	var best := float(st.get("best_time", 0.0))
-	_stats.text = "Parties : %d   ·   Victoires : %d   ·   Éliminations : %d   ·   Meilleur temps : %s   ·   Meilleur niveau : %d" % [
+	_stats.text = tr("menu.parties_victoires_eliminations_meilleur") % [
 		int(st.get("played", 0)), int(st.get("won", 0)), int(st.get("kills", 0)),
 		("%d:%02d" % [int(best) / 60, int(best) % 60]) if best > 0.0 else "—", int(st.get("best_level", 0))]
 

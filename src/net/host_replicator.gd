@@ -23,7 +23,7 @@ const EventPoiScript := preload("res://src/gameplay/events/event_poi.gd")
 ## Genre d'un point d'intérêt d'après la méthode d'invite que son directeur lui a donnée.
 const POI_BY_PROMPT := {"altar_prompt": "altar", "merchant_prompt": "merchant", "rift_prompt": "rift"}
 
-## Coups au plus par lot (au-delà : chiffres de dégâts perdus, jamais l'état).
+## Coups au plus par lot par défaut (net.json > hits_per_batch_max ; au-delà : chiffres de dégâts perdus, jamais l'état).
 const MAX_HITS := 48
 ## Une empreinte d'état toutes les `HASH_EVERY` ticks (1 s).
 const HASH_EVERY := 60
@@ -48,14 +48,16 @@ var root: Node
 var ids := NetIds.new()
 ## Mesures : entités suivies, coups coupés, entités coupées de l'instantané.
 var dropped_hits := 0
+## Coups au plus par lot, tous frappeurs confondus (net.json > hits_per_batch_max).
+var max_hits := MAX_HITS
 var cut_entities := 0
 
 ## instance_id → {"id", "node", "kind": "enemy"|"shot"|"gem"|"loot", "scene": int, "announced", "boss", "last"}
 var _entries := {}
 var _order: Array[int] = []
 var _events: Array = []
-var _hits := PackedByteArray()
-var _hit_count := 0
+## Coups en attente du prochain lot, par frappeur (emplacement du héros, 0 : ennemis et pièges) → octets serrés.
+var _hits := {}
 var _status := []
 var _last_status_tick := -1000
 var _hero_links: Array = []
@@ -87,6 +89,7 @@ func attach(tree: SceneTree, match_server: Node, arena_root: Node, cfg: Dictiona
 	server = match_server
 	root = arena_root
 	bounds = SnapshotCodec.bounds_from(cfg)
+	max_hits = maxi(int(cfg.get("hits_per_batch_max", MAX_HITS)), 1)
 	for pair: Array in [[BOSS_PRIORITY - 1, true], [BOSS_PRIORITY + 1, false]]:
 		var gate := Gate.new()
 		gate.name = "NetBossGate%d" % int(pair[0])
@@ -269,14 +272,49 @@ func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 	var ref := ref_of(target)
 	if ref == 0:
 		return
-	if _hit_count >= MAX_HITS:
-		dropped_hits += 1
+	var attacker := Feedback.attacker_slot(packet)
+	var bucket: PackedByteArray = _hits.get(attacker, PackedByteArray())
+	if bucket.size() >= max_hits * EventBatch.HIT_BYTES:
+		dropped_hits += 1   # ce frappeur a déjà de quoi remplir tout le lot
 		return
 	var flags := (EventBatch.HIT_CRIT if bool(packet.is_crit) else 0) | (EventBatch.HIT_AREA if bool(packet.area) else 0) \
 		| (EventBatch.HIT_SOFT if bool(packet.soft) else 0) | (EventBatch.HIT_HERO_TEAM if str(packet.team) == "hero" else 0)
-	flags = EventBatch.with_attacker(flags, Feedback.attacker_slot(packet))
-	EventBatch.pack_hit(_hits, ref, int(packet.final_damage), str(packet.type), flags, packet.origin, bounds)
-	_hit_count += 1
+	flags = EventBatch.with_attacker(flags, attacker)
+	EventBatch.pack_hit(bucket, ref, int(packet.final_damage), str(packet.type), flags, packet.origin, bounds)
+	_hits[attacker] = bucket
+
+
+## Coups du lot à envoyer (audit point 50), puis file vidée. Au plus `max_hits` en tout, partagés à parts égales entre
+## les frappeurs (emplacements croissants) ; la part qu'un frappeur n'use pas revient aux autres. Les coups au-delà de
+## sa part sont comptés dans `dropped_hits` (chiffres perdus, jamais l'état). Déterministe : aucun hasard.
+func drain_hit_batch() -> PackedByteArray:
+	var slots: Array = _hits.keys()
+	slots.sort()
+	var counts := {}
+	var granted := {}
+	for slot: int in slots:
+		counts[slot] = (_hits[slot] as PackedByteArray).size() / EventBatch.HIT_BYTES
+		granted[slot] = 0
+	# Partage max-min : à chaque tour, chaque frappeur encore servi reçoit une part égale du reste (au moins un coup)
+	var left := max_hits
+	var hungry: Array = slots.filter(func(sl: int) -> bool: return int(counts[sl]) > 0)
+	while left > 0 and not hungry.is_empty():
+		var share := maxi(left / hungry.size(), 1)
+		for slot: int in hungry.duplicate():
+			var give := mini(mini(share, int(counts[slot]) - int(granted[slot])), left)
+			granted[slot] = int(granted[slot]) + give
+			left -= give
+			if int(granted[slot]) >= int(counts[slot]):
+				hungry.erase(slot)
+			if left <= 0:
+				break
+	var out := PackedByteArray()
+	for slot: int in slots:
+		var bytes: PackedByteArray = _hits[slot]
+		out.append_array(bytes.slice(0, int(granted[slot]) * EventBatch.HIT_BYTES))
+		dropped_hits += int(counts[slot]) - int(granted[slot])
+	_hits = {}
+	return out
 
 
 func _on_killed(victim: Object, killer: Object) -> void:
@@ -360,11 +398,9 @@ func build(tick: int) -> Dictionary:
 	var entities := bosses + others
 	cut_entities += maxi(entities.size() - SnapshotCodec.max_entities(heroes.size()), 0)
 	var fp := SnapshotCodec.fingerprint(pairs) if tick % HASH_EVERY == 0 else -1
-	var out := {"events": _events, "hits": _hits, "snapshot": SnapshotCodec.encode(tick, heroes, entities, fp, bounds),
+	var out := {"events": _events, "hits": drain_hit_batch(), "snapshot": SnapshotCodec.encode(tick, heroes, entities, fp, bounds),
 		"hash": fp, "count": pairs.size(), "heroes": heroes}
 	_events = []
-	_hits = PackedByteArray()
-	_hit_count = 0
 	return out
 
 

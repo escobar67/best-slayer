@@ -1491,11 +1491,12 @@
 		"faille": ""
 	},
 	"_enemy_impacts": "Son d'impact sur un ennemi touché par un héros, 2 couches par type (2026-11-26, audio_service.gd > _on_damage_taken) : « claque » = la matière du corps (os et lame du Faucheur, coquille du Tireur, plaque du Tank, tôle du Pétard), « masse » = le poids, plus grave et coupé court (length_s, fade_s). Fichiers existants seulement, transposés par « pitch ». Priorité 4 : jamais devant les sons des héros. Pas sur les boss (ils ont leur propre son), ni pour les dégâts sur la durée.",
-	"_enemy_telegraphs": "Son de préparation propre à chaque type d'ennemi (GDD Sons & musique R6, CA-06 ; 2026-12-02) : joué au début de la préparation de l'attaque, à la place du « telegraph » générique. Un type absent de cette table garde « telegraph » (le Pétard a son bip de mèche, les boss leurs préparations bos_<id>_windup_*).",
+	"_enemy_telegraphs": "Son de préparation propre à chaque type d'ennemi (GDD Sons & musique R6, CA-06 ; 2026-12-02) : joué au début de la préparation de l'attaque, à la place du « telegraph » générique. Un type absent de cette table garde « telegraph » (les boss ont leurs préparations bos_<id>_windup_*). Le Pétard pointe sur son bip de mèche « fuse_beep », sans baisse de la musique (audit point 64, 2026-12-04 : le générique baissait la musique à chaque Pétard en combat de boss).",
 	"enemy_telegraphs": {
 		"faucheur": "telegraph_faucheur",
 		"tireur": "telegraph_tireur",
-		"tank": "telegraph_tank"
+		"tank": "telegraph_tank",
+		"petard": "fuse_beep"
 	},
 	"enemy_impacts": {
 		"faucheur": [

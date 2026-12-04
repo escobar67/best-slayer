@@ -30,7 +30,7 @@
 		"cooldown_min_extra_seconds": 0.25,
 		"air_dashes": 1,
 		"fov_kick_deg": 12.0,
-		"fov_lerp_k": 20.0
+		"fov_lerp_k": 12.0
 	},
 	"aim": {
 		"_doc": "Visée au viseur fixe (décision de Juan David du 2026-12-02 : tout part vers le viseur, en hauteur aussi, mêlée comprise ; player.gd > _aimed, aim_rules.gd). Le rayon du centre de l'écran touche le décor ou un ennemi, à max_range_m au plus ; le héros vise ce point depuis origin_height m au-dessus de ses pieds (parallaxe de la vue à l'épaule corrigée) ; un point à moins de min_point_m à l'horizontale fait viser dans l'axe de la caméra. La mêlée incline son secteur autour de la même hauteur. Morceau 2 (2026-12-03) : compétences, charges, ultimes, plongée et attaque en dash partent aussi vers le viseur (player.gd > aim_forward) ; une zone posée au sol (Sceau de Sévère) tombe sous le viseur, entre ground_min_m et sa portée (aim_ground_distance).",

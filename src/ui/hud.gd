@@ -522,7 +522,7 @@ func _process(delta: float) -> void:
 			_fade_controls_hint()
 	if wave_manager and not _game_over:
 		if wave_manager.phase == wave_manager.Phase.BOSS:
-			wave_label.text = "Boss final" if wave_manager._boss_is_final else "Boss intermédiaire"
+			wave_label.text = tr("hud.boss_final") if wave_manager._boss_is_final else tr("hud.boss_intermediaire")
 		elif wave_manager.phase == wave_manager.Phase.BREAK:
 			# Compte à rebours, ou joueurs que la pause attend en coop (retour du test du 2026-11-22)
 			wave_label.text = Model.break_text(wave_manager.break_left(), wave_manager.break_waiting_slots(),

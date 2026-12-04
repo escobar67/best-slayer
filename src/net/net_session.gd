@@ -223,6 +223,10 @@ var _noted_run := {}
 var _join_text := ""
 var _reconnecting := false
 var _awaiting_resume := false
+## Invité (audit point 51) : image complète demandée à l'hôte après des écarts d'empreinte, pas encore reçue.
+var _awaiting_image := false
+## Hôte (audit point 51) : dernier envoi d'une image complète demandée, par emplacement ({emplacement: ms}).
+var _image_sent_ms := {}
 var _reconnect_deadline_ms := 0
 var _reconnect_next_ms := 0
 var _rejoin_peers := {}
@@ -1287,8 +1291,8 @@ func _rpc_resume(info: Dictionary) -> void:
 			or not (info.get("tick") is int and info.get("image") is Array):
 		return
 	_awaiting_resume = false
-	_world.call("reset_entities")
-	_world.call("on_events", int(info["tick"]), PackedByteArray(), info["image"], false)
+	_awaiting_image = false
+	_world.call("apply_image", int(info["tick"]), info["image"])
 	transport.call("configure_connection", _peer, 1, config, false)
 	if is_instance_valid(_local_hero):
 		var pred: Variant = _local_hero.get("prediction")
@@ -1704,6 +1708,8 @@ func attach_arena(_arena: Node, heroes: Array, local_hero: Node3D) -> void:
 	var server: Node = _arena.get("server") if is_instance_valid(_arena) else null
 	_world = ReplicaWorld.new()
 	_world.call("attach", _arena.get_parent() if is_instance_valid(_arena) else null, _arena, server, heroes, config)
+	_world.connect("resync_needed", _on_world_resync)
+	_awaiting_image = false
 	var mirror: Variant = _arena.get("events") if is_instance_valid(_arena) else null
 	if mirror is Node and (mirror as Node).has_method("set_stock"):
 		(mirror as Node).set("remote", self)   # achats au Marchand demandés à l'hôte
@@ -2166,6 +2172,51 @@ func _rpc_events_now(tick: int, hits: PackedByteArray, events: Array) -> void:
 		return
 	_stat_acc["event_bytes"] = int(_stat_acc["event_bytes"]) + hits.size()
 	_world.call("on_events", tick, hits, events)
+
+
+## Invité (audit point 51) : ses PV d'entités diffèrent de ceux de l'hôte `hash_resync_after` fois de suite ; il
+## demande une image complète (une par série de `hash_resync_after` écarts : une demande perdue ou refusée est refaite
+## à la série suivante ; aucune pendant une reconnexion, dont la reprise en apporte une).
+func _on_world_resync() -> void:
+	if role != "guest" or state != State.RUNNING or _awaiting_resume or _reconnecting:
+		return
+	_awaiting_image = true
+	_rpc_request_image.rpc_id(1)
+
+
+## Hôte (audit point 51) : un invité demande une image complète des entités. Accordée au plus une fois toutes les
+## `image_request_cooldown_s` par emplacement (au-delà : ignorée et comptée) ; l'hôte reste seul juge de l'état.
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_request_image() -> void:
+	var slot := _verified_slot("reliable")
+	if slot < 1 or state != State.RUNNING or _replicator == null or _cold_slots.has(slot):
+		return
+	var now := Time.get_ticks_msec()
+	var cooldown_ms := int(float(config.get("image_request_cooldown_s", 5.0)) * 1000.0)
+	if _image_sent_ms.has(slot) and now - int(_image_sent_ms[slot]) < cooldown_ms:
+		counters["images_refused"] = int(counters.get("images_refused", 0)) + 1
+		return
+	_image_sent_ms[slot] = now
+	var tick := int(match_server.get("tick")) if is_instance_valid(match_server) else 0
+	counters["images_sent"] = int(counters.get("images_sent", 0)) + 1
+	_rpc_image.rpc_id(multiplayer.get_remote_sender_id(), {"tick": tick, "image": _replicator.call("full_image", tick)})
+
+
+## Hôte → invité (audit point 51) : image complète demandée ; même canal fiable que les lots d'événements, donc
+## appliquée dans l'ordre (retard simulé compris).
+@rpc("authority", "call_remote", "reliable")
+func _rpc_image(info: Dictionary) -> void:
+	if _lagged(_rpc_image_now.bind(info), false):
+		return
+	_rpc_image_now(info)
+
+
+func _rpc_image_now(info: Dictionary) -> void:
+	if role != "guest" or state != State.RUNNING or _world == null or not _awaiting_image or _awaiting_resume \
+			or not (info.get("tick") is int and info.get("image") is Array):
+		return
+	_awaiting_image = false
+	_world.call("apply_image", int(info["tick"]), info["image"])
 
 
 ## Hôte → invité : accusé de prédiction (E19, `Prediction.encode_ack`) de SON héros, envoyé avec chaque instantané.
