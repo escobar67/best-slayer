@@ -1,7 +1,7 @@
 extends VBoxContainer
 ## Barre compacte des ressources du HUD (GDD Monnaies & matériaux n° 20) : une icône et un nombre par
-## ressource détenue, trois par ligne pour ne pas recouvrir le bandeau de vague (la seconde ligne n'apparaît
-## que si un matériau supplémentaire est détenu). Les ressources sans icône ont un losange à leur couleur. Un gain rare fait
+## ressource détenue, trois par ligne au HUD pour ne pas recouvrir le bandeau de vague (la seconde ligne n'apparaît
+## que si un matériau supplémentaire est détenu) ; sur une seule ligne à l'écran du Forgeron (`per_row = 0`, audit p60). Les ressources sans icône ont un losange à leur couleur. Un gain rare fait
 ## pulser son compteur ; un gain au plafond affiche un message discret (surplus converti en XP).
 ## Lit `MatchServer.wallet(slot)` ; ne modifie jamais le portefeuille.
 
@@ -15,6 +15,9 @@ var server: Node
 var slot := 0
 
 const PER_ROW := 3
+
+## Ressources par ligne (à régler avant l'ajout à l'arbre) ; 0 = toutes sur une seule ligne (écran du Forgeron).
+var per_row := PER_ROW
 
 ## Taille des nombres et des icônes (à régler avant l'ajout à l'arbre). HUD : 20 px ; écran du Forgeron : plus grand.
 var count_font_size := 20
@@ -30,7 +33,7 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 2)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_grid = GridContainer.new()
-	_grid.columns = PER_ROW * 2
+	_grid.columns = (per_row if per_row > 0 else maxi(_rows().size(), 1)) * 2
 	_grid.add_theme_constant_override("h_separation", 8)
 	_grid.add_theme_constant_override("v_separation", 0)
 	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE

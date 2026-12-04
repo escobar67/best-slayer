@@ -261,7 +261,7 @@ func _build() -> void:
 	_panel.hide()
 
 
-## En-tête : titre et présentation de Vulcain 2.0 à gauche, bourse et arme à droite.
+## En-tête : titre et présentation de Vulcain 2.0 à gauche, arme à droite (la bourse est sur la ligne des onglets).
 func _build_header(box: VBoxContainer) -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 32)
@@ -282,13 +282,6 @@ func _build_header(box: VBoxContainer) -> void:
 	right.add_theme_constant_override("separation", 6)
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
 	header.add_child(right)
-	_screen_bar = WalletBar.new()
-	_screen_bar.name = "ForgeWalletBar"
-	_screen_bar.server = server
-	_screen_bar.count_font_size = 28
-	_screen_bar.icon_size = Vector2(40, 44)
-	_screen_bar.size_flags_horizontal = Control.SIZE_SHRINK_END
-	right.add_child(_screen_bar)
 	_weapon = _label("", SIZE_WEAPON, UiTheme.ACCENT)
 	_weapon.name = "Weapon"
 	_weapon.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -306,6 +299,20 @@ func _build_tabs(box: VBoxContainer) -> void:
 	_tab_weapon = _tab_button(tabs, group, "weapon")
 	_tab_items = _tab_button(tabs, group, "items")
 	_tab_weapon.button_pressed = true
+	# Bourse à droite des onglets, sur une seule ligne (audit p60) : dans l'en-tête, à côté du texte de Vulcain,
+	# elle passait à la ligne dès la quatrième ressource, et sur une ligne elle élargissait le plateau hors de l'écran.
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tabs.add_child(gap)
+	_screen_bar = WalletBar.new()
+	_screen_bar.name = "ForgeWalletBar"
+	_screen_bar.server = server
+	_screen_bar.count_font_size = 28
+	_screen_bar.icon_size = Vector2(40, 44)
+	_screen_bar.per_row = 0
+	_screen_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tabs.add_child(_screen_bar)
 
 
 func _tab_button(parent: HBoxContainer, group: ButtonGroup, tab: String) -> Button:
