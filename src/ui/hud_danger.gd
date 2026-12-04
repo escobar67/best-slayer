@@ -59,6 +59,7 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	for a in _arrows:
 		var col := Color(1.0, 0.2, 0.15, a["alpha"]) if a["boss"] else Color(1.0, 0.6, 0.15, a["alpha"])
+		col = preload("res://src/core/danger_palette.gd").adapt(col)   # mode daltonien (audit point 37)
 		var p: Vector2 = a["pos"]
 		var ang: float = a["angle"]
 		var tip := p + Vector2.from_angle(ang) * 18.0

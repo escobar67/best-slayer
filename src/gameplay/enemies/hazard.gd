@@ -78,4 +78,5 @@ func _hurt(amount: float) -> void:
 
 func Fx_ring() -> void:
 	var fx := preload("res://src/core/fx.gd")
-	fx.ring(get_parent(), global_position, radius, Color(color.r, color.g, color.b, 0.9))
+	var shown := preload("res://src/core/danger_palette.gd").adapt(color)   # mode daltonien (audit point 37)
+	fx.ring(get_parent(), global_position, radius, Color(shown.r, shown.g, shown.b, 0.9))

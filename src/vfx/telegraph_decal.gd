@@ -13,6 +13,7 @@ extends RefCounted
 
 const SHADER := preload("res://assets/shaders/fx_telegraph_decal.gdshader")
 const GameData := preload("res://src/core/game_data.gd")
+const DangerPalette := preload("res://src/core/danger_palette.gd")
 
 const SHAPE_SECTOR := 0
 const SHAPE_CORRIDOR := 1
@@ -109,11 +110,12 @@ static func progress_of(mat: Material) -> float:
 	return float((mat as ShaderMaterial).get_shader_parameter("progress"))
 
 
-## Couleur de la marque (alpha = opacité demandée par l'appelant, avant `strength_of`).
+## Couleur de la marque (alpha = opacité demandée par l'appelant, avant `strength_of`). C'est la couleur demandée,
+## avant le mode daltonien (`DangerPalette`) : l'hôte la transmet telle quelle, chaque invité applique sa palette.
 static func color_of(mat: Material) -> Color:
 	if not is_decal(mat):
 		return Color.WHITE
-	var c: Color = (mat as ShaderMaterial).get_shader_parameter("tint")
+	var c: Color = (mat as ShaderMaterial).get_meta(&"source_color", (mat as ShaderMaterial).get_shader_parameter("tint"))
 	return Color(c.r, c.g, c.b, float((mat as ShaderMaterial).get_meta(&"alpha", c.a)))
 
 
@@ -167,7 +169,10 @@ static func _base(color: Color, shape: int) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
 	mat.set_shader_parameter("shape", shape)
-	mat.set_shader_parameter("tint", Color(color.r, color.g, color.b, 1.0))
+	# Mode daltonien (audit point 37) : couleur de danger remplacée par la palette des options, visuel local
+	var shown := DangerPalette.adapt(color)
+	mat.set_shader_parameter("tint", Color(shown.r, shown.g, shown.b, 1.0))
+	mat.set_meta(&"source_color", Color(color.r, color.g, color.b, 1.0))
 	mat.set_meta(&"alpha", color.a)
 	mat.set_shader_parameter("strength", strength_of(color.a, cfg))
 	mat.set_shader_parameter("progress", 0.0)

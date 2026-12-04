@@ -177,6 +177,16 @@
 			}
 		}
 	},
+	"colorblind": {
+		"_doc": "Mode daltonien des codes danger (audit point 37, art bible § 4 ; src/core/danger_palette.gd). Options > Jeu > Mode daltonien : none (couleurs de l'art bible), protanopia, deuteranopia, tritanopia. base = couleurs de danger de l'art bible par rôle (melee rouge corps à corps, ranged vert acide des tirs, fire orange feu, lightning bleu foudre, rift violet Faille) ; une couleur à moins de match_tolerance (distance RVB 0-1) d'une couleur de base prend la couleur du même rôle dans la palette du mode (alpha gardé). Palettes : axe bleu-jaune et luminance pour protanopie et deutéranopie, axe rouge-vert et luminance pour la tritanopie ; la forme reste le premier code (art bible). Branché sur les télégraphes au sol (telegraph_decal.gd), le liseré de préparation des ennemis et des boss, les anneaux des flaques, la vie basse, l'alerte de vie basse et les flèches de danger du HUD. Palettes à valider au simulateur par la DA.",
+		"match_tolerance": 0.25,
+		"base": { "melee": "#E0331F", "ranged": "#6CFF4F", "fire": "#FF8A1F", "lightning": "#3FA8FF", "rift": "#9B4DFF" },
+		"palettes": {
+			"protanopia": { "melee": "#FFB000", "ranged": "#4F8BFF", "fire": "#FE6100", "lightning": "#EAF2FF", "rift": "#8F5BD9" },
+			"deuteranopia": { "melee": "#FFC20A", "ranged": "#3E7CFF", "fire": "#E66100", "lightning": "#EAF2FF", "rift": "#9A6BE0" },
+			"tritanopia": { "melee": "#F0203A", "ranged": "#3BE87A", "fire": "#FF7FBF", "lightning": "#F2F2F2", "rift": "#7D2BB5" }
+		}
+	},
 	"sparks": {
 		"count": 9,
 		"speed": 10.0,

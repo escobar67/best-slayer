@@ -45,7 +45,8 @@ func _draw() -> void:
 		return
 	var a := current_alpha()
 	var rect := Rect2(Vector2.ZERO, size)
+	var color := preload("res://src/core/danger_palette.gd").adapt(ALERT_COLOR)   # mode daltonien (audit point 37)
 	for i in BANDS:
 		var k := 1.0 - float(i) / BANDS
 		var r := rect.grow(-BAND_WIDTH * (i + 0.5))
-		draw_rect(r, Color(ALERT_COLOR, a * k * k), false, BAND_WIDTH)
+		draw_rect(r, Color(color, a * k * k), false, BAND_WIDTH)

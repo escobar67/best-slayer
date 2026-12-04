@@ -518,10 +518,11 @@ func _rim_cfg() -> Dictionary:
 	return GameData.get_domain("feedback").get("rim", {})
 
 
-## Couleur sémantique du télégraphe de ce type (feedback.json > telegraph > colors).
+## Couleur sémantique du télégraphe de ce type (feedback.json > telegraph > colors), adaptée au mode daltonien
+## des options (`DangerPalette`, audit point 37).
 func _telegraph_color() -> Color:
 	var colors: Dictionary = (GameData.get_domain("feedback").get("telegraph", {}) as Dictionary).get("colors", {})
-	return Color(str(colors.get(enemy_id, "#E0331F")))
+	return preload("res://src/core/danger_palette.gd").adapt(Color(str(colors.get(enemy_id, "#E0331F"))))
 
 
 ## Profil lu par Combat.apply (armure en points, résistances par type).

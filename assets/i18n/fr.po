@@ -1974,3 +1974,25 @@ msgstr "Parties : %d   ·   Victoires : %d   ·   Éliminations : %d   ·   Meil
 
 msgid "options.moyennes"
 msgstr "Moyennes"
+
+# Audit point 37 (2026-12-04) : valeur affichée à côté des curseurs, mode daltonien des codes danger
+msgid "options.value_percent"
+msgstr "%d %%"
+
+msgid "options.value_degrees"
+msgstr "%d°"
+
+msgid "options.colorblind_mode"
+msgstr "Mode daltonien"
+
+msgid "options.colorblind.none"
+msgstr "Aucun"
+
+msgid "options.colorblind.protanopia"
+msgstr "Protanopie"
+
+msgid "options.colorblind.deuteranopia"
+msgstr "Deutéranopie"
+
+msgid "options.colorblind.tritanopia"
+msgstr "Tritanopie"

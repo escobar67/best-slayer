@@ -32,11 +32,13 @@ static func hp_band(ratio: float, low: float = 0.3, mid: float = 0.6) -> String:
 	return "low"
 
 
-static func hp_color(ratio: float, low: float = 0.3, mid: float = 0.6) -> Color:
+## Couleur de la barre de vie. Vie basse : rouge « danger corps à corps », adapté au mode daltonien `colorblind_mode`
+## ("" = celui des options, `DangerPalette`, audit point 37).
+static func hp_color(ratio: float, low: float = 0.3, mid: float = 0.6, colorblind_mode: String = "") -> Color:
 	match hp_band(ratio, low, mid):
 		"high": return HP_HIGH_COLOR
 		"mid": return HP_MID_COLOR
-	return HP_LOW_COLOR
+	return preload("res://src/core/danger_palette.gd").adapt(HP_LOW_COLOR, colorblind_mode)
 
 
 ## Alerte de vie basse (bord rouge qui pulse) : vivant et ratio ≤ seuil.
