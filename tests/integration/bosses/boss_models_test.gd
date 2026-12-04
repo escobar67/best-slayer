@@ -5,6 +5,7 @@ extends GdUnitTestSuite
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const BossModel := preload("res://src/gameplay/bosses/boss_model.gd")
+const Toon := preload("res://src/core/toon.gd")
 
 const BOSSES := ["contremaitre", "mere_crachat", "astrarique", "grand_recycleur"]
 ## Clips que tout modèle de boss doit avoir, en plus de windup_<attaque> et attack_<attaque>.
@@ -254,3 +255,23 @@ func test_boss_freed_right_after_dying_leaves_no_corpse_behind() -> void:
 	assert_bool(is_instance_valid(model)).is_false()
 	var holder := world.get_node_or_null("Depouilles")
 	assert_int(holder.get_child_count() if holder != null else 0).is_equal(0)
+
+
+## Audit visuel 2026-12-03, lot 7 : le boss n'a plus un reflet uniforme « plastique ». Son matériau peint porte des
+## cartes rugosité/métal et relief cuites (tools/blender/pbr_bake.py), que le rendu peint garde telles quelles.
+func test_boss_painted_material_keeps_its_baked_pbr_maps() -> void:
+	for boss_id: String in BOSSES:
+		# Arrange / Act
+		var boss := (load("res://src/gameplay/bosses/%s.tscn" % boss_id) as PackedScene).instantiate() as Node3D
+		arena.add_child(boss)
+		await get_tree().process_frame
+		# Assert
+		var pbr: Array = (boss.get("_model_mats") as Array).filter(func(m: BaseMaterial3D) -> bool: return Toon.is_pbr(m))
+		assert_array(pbr).override_failure_message("%s : aucun matériau PBR" % boss_id).is_not_empty()
+		for m: BaseMaterial3D in pbr:
+			assert_object(m.normal_texture).override_failure_message(boss_id).is_not_null()
+			assert_float(m.metallic).override_failure_message(boss_id).is_equal(1.0)
+			assert_float(m.roughness).override_failure_message(boss_id).is_equal(1.0)
+		boss.queue_free()
+		await get_tree().process_frame
+

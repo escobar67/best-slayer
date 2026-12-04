@@ -51,6 +51,8 @@ class Boss(be.Builder):
     max_tris = 50000
     # Éclat exporté du matériau « lueur » ; le niveau en jeu se règle dans bosses.json > model > glow, sans reconstruire.
     glow_strength = 1.0
+    # Cartes rugosité/métal et normale cuites (pbr_bake.py) : la matière ne paraît plus en plastique
+    pbr = True
 
     def __init__(self, boss_id, glow_color):
         super().__init__(boss_id, glow_color)

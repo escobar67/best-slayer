@@ -412,6 +412,16 @@ def bake_material(mat, kind, image, glow_color):
         nt.links.new(coord.outputs["Object"], wave.inputs["Vector"])
         stripes = _range(nt, wave.outputs["Fac"], 0.48, 0.52, 0.0, 1.0)
         col = _mix(nt, "MIX", stripes, base, srgb((0.10, 0.09, 0.09)))
+    elif kind.startswith("wood"):   # veinage des planches, fibres le long de Y (épave du convoi, convoy_wreck.py)
+        grain = nt.nodes.new("ShaderNodeTexNoise")
+        grain.inputs["Scale"].default_value = 1.0
+        grain.inputs["Detail"].default_value = 6.0
+        grain.inputs["Roughness"].default_value = 0.6
+        stretch = nt.nodes.new("ShaderNodeMapping")
+        stretch.inputs["Scale"].default_value = (38.0, 1.2, 38.0)
+        nt.links.new(coord.outputs["Object"], stretch.inputs["Vector"])
+        nt.links.new(stretch.outputs[0], grain.inputs["Vector"])
+        col = _mix(nt, "MULTIPLY", 1.0, base, _range(nt, grain.outputs["Fac"], 0.3, 0.7, 0.68, 1.12))
     else:
         col = base
     # variation large de teinte
@@ -494,6 +504,12 @@ def finish(B, rig, clips, out_path):
     bpy.context.view_layer.objects.active = body
     bpy.ops.object.bake(type="EMIT", margin=6, use_clear=True)
     image.pack()
+    # Boss et accessoires : cartes rugosité/métal et normale cuites sur les mêmes UV (pbr_bake.py, audit 2026-12-03)
+    pbr_maps = None
+    if getattr(B, "pbr", False):
+        import pbr_bake
+        kinds = [slot.material.name[2:].split(".")[0] for slot in body.material_slots]
+        pbr_maps = pbr_bake.bake_maps(body, kinds, tex_size)
     # matériaux finaux : 0 = peint (texture), 1 = lueur (émissif)
     peint = bpy.data.materials.new("%s_peint" % B.id)
     peint.use_nodes = True
@@ -503,6 +519,8 @@ def finish(B, rig, clips, out_path):
     peint.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
     bsdf.inputs["Metallic"].default_value = 0.25
     bsdf.inputs["Roughness"].default_value = 0.72
+    if pbr_maps is not None:
+        pbr_bake.wire_material(peint, *pbr_maps)
     lueur = bpy.data.materials.new("%s_lueur" % B.id)
     lueur.use_nodes = True
     lb = lueur.node_tree.nodes["Principled BSDF"]
