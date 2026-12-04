@@ -27,7 +27,17 @@
 		"decay_delay": 1.0,
 		"gain_blade_back": 6.0,
 		"gain_reflect_giant": 35.0,
-		"back_angle_deg": 120.0
+		"back_angle_deg": 120.0,
+		"_tag_gains_doc": "Gains par étiquette des autres kits (audit du 2026-12-04, point 8 : seuls la lame, le finisher et le renvoi du Fantassin avaient un gain, les autres kits remplissaient la jauge 1,3 à 1,5 fois plus lentement). Calibrés pour qu'à niveau 1 sans objet, sans ultime ni renvoi, chaque héros gagne autant de jauge par seconde que le Fantassin (~12/s) à ±15 % : coups/s = DPS mesuré au banc (heroes/<id>.json > balance > measured) ÷ dégâts moyens du coup, × gain. Brèche 11,5/s (×0,96), Sévère 12,0/s (×1,00), Demain-9 12,2/s (×1,01). Test : tests/unit/bosses/boss_stagger_kits_test.gd. Étiquette absente : gain_normal.",
+		"tag_gains": {
+			"remparts": 18.0,
+			"remparts_charges": 24.0,
+			"braise": 3.0,
+			"detonation_braise": 15.0,
+			"aller": 3.0,
+			"retour": 8.0,
+			"retour_marque": 10.0
+		}
 	},
 	"astrarique": {
 		"name": "L’ASTRARIQUE",

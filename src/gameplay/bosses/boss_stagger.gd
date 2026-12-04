@@ -2,7 +2,8 @@ extends RefCounted
 ## Jauge de déséquilibre d'un boss (GDD Boss scriptés R6, F2, R10). Logique pure, en ticks (ADR-0006).
 ##
 ## Gains par coup qui touche : normal +1, finisher +8, lame +3 (+6 dans le dos : angle > 120° avec l'avant du boss),
-## projectile renvoyé +25, orbe géant renvoyé +35. Seuil `threshold × (1 + per_extra × (N − 1))`.
+## projectile renvoyé +25, orbe géant renvoyé +35 ; gains propres aux autres kits par étiquette (`tag_gains`, audit du
+## 2026-12-04 point 8 : Brèche, Sévère et Demain-9 n'avaient que +1). Seuil `threshold × (1 + per_extra × (N − 1))`.
 ## Jauge pleine → Étourdi `stun_time` s, dégâts reçus × `damage_taken_mult`, puis jauge à 0.
 ## Hors Étourdi et **hors attaque** (aucun coup reçu depuis `decay_delay` s), la jauge baisse de `decay_per_s`
 ## par seconde. Pendant l'Étourdi, les coups ne remplissent rien.
@@ -24,6 +25,8 @@ var stun_ticks := 180
 var damage_taken_mult := 1.25
 var back_angle_deg := 120.0
 var gains: Dictionary = {}
+## Gains par étiquette des autres kits ({étiquette: gain}, `bosses.json > stagger > tag_gains`)
+var tag_gains: Dictionary = {}
 ## Ticks d'étourdissement restants (0 = pas étourdi)
 var stun_left := 0
 
@@ -43,6 +46,7 @@ func _init(cfg: Dictionary = {}, heroes: int = 1, per_extra_hero: float = 0.5) -
 		"reflect": float(cfg.get("gain_reflect", 25.0)),
 		"reflect_giant": float(cfg.get("gain_reflect_giant", cfg.get("gain_giant_reflect", 35.0))),
 	}
+	tag_gains = (cfg.get("tag_gains", {}) as Dictionary).duplicate()
 
 
 ## F2 / R10 : seuil de la jauge pour N héros.
@@ -61,7 +65,8 @@ static func is_back_hit(boss_forward: Vector3, boss_pos: Vector3, origin: Vector
 	return rad_to_deg(fwd.normalized().angle_to(to_hit.normalized())) > angle_deg
 
 
-## Gain pour une étiquette de coup (« finisher », « blade », « blade_ult », « reflect », « reflect_giant »…).
+## Gain pour une étiquette de coup (« finisher », « blade », « blade_ult », « reflect », « reflect_giant », puis
+## `tag_gains` : « remparts », « braise », « retour_marque »…). Étiquette inconnue : gain normal.
 func gain_for(tag: String, from_back: bool) -> float:
 	match tag:
 		"finisher":
@@ -72,7 +77,7 @@ func gain_for(tag: String, from_back: bool) -> float:
 			return gains["reflect"]
 		"reflect_giant", "giant_reflect":
 			return gains["reflect_giant"]
-	return gains["normal"]
+	return float(tag_gains.get(tag, gains["normal"]))
 
 
 func is_stunned() -> bool:
