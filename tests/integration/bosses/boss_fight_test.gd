@@ -136,11 +136,57 @@ func test_hit_stopped_at_phase_threshold_reports_only_health_removed() -> void:
 	var removed := before - float(boss.get("health"))
 	_hero_hit(boss, 500.0)
 	Combat.events().damage_taken.disconnect(listen)
-	# Assert : le coup touche toujours (contact, rebonds, marques), mais n'annonce que ce qu'il retire
+	# Assert : chaque coup n'annonce que ce qu'il retire ; pendant l'Étourdi le second passe (audit 2026-12-04 point 7)
 	assert_array(announced).has_size(2)
 	assert_int(int(announced[0])).is_equal(roundi(removed))
-	assert_int(int(announced[1])).is_equal(0)
-	assert_float(float(boss.get("health"))).is_equal_approx(max_hp * 0.5, 0.01)
+	assert_int(int(announced[1])).is_greater(0)
+	assert_float(float(boss.get("health"))).is_equal_approx(max_hp * 0.5 - float(announced[1]), 0.6)
+
+
+## Audit 2026-12-04 point 7 (décision de Juan David) : seuil atteint pendant l'Étourdi → la fenêtre ×1,25 n'est pas
+## perdue, les coups suivants retirent des PV jusqu'au seuil SUIVANT, jamais deux phases d'un coup.
+func test_hits_during_stun_after_threshold_deal_damage_down_to_following_threshold() -> void:
+	var boss := await _spawn("grand_recycleur", true)
+	boss.call("_enter", 1)
+	var max_hp: float = boss.get("max_health")
+	boss.set("health", max_hp * 0.67)
+	boss.call("add_stagger", 1000.0)
+	assert_int(int(boss.get("state"))).is_equal(6)
+	_hero_hit(boss, max_hp)   # atteint 66 % pendant l'Étourdi : changement différé
+	assert_float(float(boss.get("health"))).is_equal_approx(max_hp * 0.66, 0.01)
+	# Act : un coup normal, puis un coup énorme
+	var dealt := _hero_hit(boss, 500.0)
+	assert_int(dealt).is_greater(0)
+	assert_float(float(boss.get("health"))).is_less(max_hp * 0.66 - 1.0)
+	_hero_hit(boss, max_hp)
+	# Assert : arrêt au seuil suivant (33 %), toujours phase 1 et Étourdi
+	assert_float(float(boss.get("health"))).is_equal_approx(max_hp * 0.33, 0.01)
+	assert_int(int(boss.get("phase"))).is_equal(1)
+	assert_int(int(boss.get("state"))).is_equal(6)
+	# Fin de l'Étourdi : une seule phase à la fois (phase 2, pas 3)
+	var stun := BossRules.to_ticks(float((GameData.get_domain("bosses")["stagger"] as Dictionary)["stun_time"]))
+	await _frames(stun + 2)
+	assert_int(int(boss.get("phase"))).is_equal(2)
+	assert_int(int(boss.get("state"))).is_equal(5)
+
+
+## Audit 2026-12-04 point 7 : un coup qui ne retire aucun PV n'émet pas `hit_landed` (ne remplit pas l'ultime).
+func test_zero_damage_hit_does_not_emit_hit_landed() -> void:
+	var boss := await _spawn("grand_recycleur", true)
+	boss.call("_enter", 1)
+	var max_hp: float = boss.get("max_health")
+	boss.set("health", max_hp * 0.67)
+	boss.call("add_stagger", 1000.0)
+	_hero_hit(boss, max_hp)
+	_hero_hit(boss, max_hp)   # PV au seuil suivant : plus rien ne passe pendant l'Étourdi
+	var landed := []
+	var listen := func(packet: RefCounted, _target: Object) -> void: landed.append(int(packet.final_damage))
+	Combat.events().hit_landed.connect(listen)
+	var dealt := _hero_hit(boss, 500.0)
+	Combat.events().hit_landed.disconnect(listen)
+	assert_int(dealt).is_equal(0)
+	assert_array(landed).is_empty()
+	assert_float(float(boss.get("health"))).is_equal_approx(max_hp * 0.33, 0.01)
 
 
 ## Story boss-003 (CA-06) : jauge pleine → Étourdi 3 s, dégâts reçus ×1,25 ; le recul ne l'interrompt pas.

@@ -285,6 +285,8 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 	if dmg > 0.0:
 		super._take_damage(dmg, packet)
 		health_bar.visible = false  # la vie du boss est affichée en haut de l'écran (HUD), pas au-dessus de lui
+	# Pendant l'Étourdi, un changement déjà en attente reste unique : le seuil suivant ne fait qu'arrêter les PV
+	# (audit 2026-12-04 point 7 : une phase à la fois, jouée à la fin de l'Étourdi)
 	if not is_dead and bool(phases.call("reached", health, max_health)):
 		health = next_t
 		if state == State.STUNNED:

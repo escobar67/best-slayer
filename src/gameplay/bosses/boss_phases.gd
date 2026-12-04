@@ -4,6 +4,8 @@ extends RefCounted
 ## - Les seuils sont des fractions décroissantes des PV max (ex. [0.5] ou [0.66, 0.33]).
 ## - **Pas de saut de phase** : un coup ne descend jamais sous le prochain seuil, le reste est perdu.
 ## - Seuil atteint pendant l'Étourdi : le changement est **différé** (`pending`) jusqu'à la fin de l'Étourdi.
+##   En attendant, les dégâts passent jusqu'au seuil **suivant** (audit 2026-12-04 point 7, décision de Juan David) ;
+##   avant la dernière phase, ils s'arrêtent à `MIN_PENDING_HP` : le boss ne meurt pas sans avoir joué sa phase.
 ##
 ## Exemple :
 ##   var ph := BossPhases.new([0.5])
@@ -14,6 +16,8 @@ var thresholds: Array[float] = []
 var phase := 1
 ## Seuil atteint mais changement de phase pas encore joué (Étourdi en cours)
 var pending := false
+## PV plancher quand un changement vers la dernière phase est en attente (aucun seuil suivant)
+const MIN_PENDING_HP := 1.0
 
 
 func _init(fractions: Array = []) -> void:
@@ -26,9 +30,11 @@ func phase_count() -> int:
 
 
 ## PV du prochain seuil, ou -1 s'il n'y en a plus (dernière phase).
+## Pendant un changement en attente (`pending`), c'est le seuil d'après : celui de la phase en attente est déjà atteint.
 func next_threshold_hp(max_health: float) -> float:
-	if phase - 1 < thresholds.size():
-		return max_health * thresholds[phase - 1]
+	var i := phase - 1 + (1 if pending else 0)
+	if i < thresholds.size():
+		return max_health * thresholds[i]
 	return -1.0
 
 
@@ -36,6 +42,8 @@ func next_threshold_hp(max_health: float) -> float:
 func clamp_damage(health: float, max_health: float, dmg: float) -> float:
 	var t := next_threshold_hp(max_health)
 	if t < 0.0:
+		if pending:
+			return minf(dmg, maxf(health - MIN_PENDING_HP, 0.0))
 		return dmg
 	return minf(dmg, maxf(health - t, 0.0))
 
