@@ -211,6 +211,25 @@ func test_breche_steel_wall_blocks_from_the_front_then_pushes_far() -> void:
 	assert_float(push.knockback).is_equal_approx(float(c["knockback"][1]), 0.01)
 
 
+## Audit du 2026-12-04, point 22 : l'orbe d'un Tireur (étiquette `projectile`, équipe ennemie, sans source) venue de
+## face est parée par le Mur d'acier ; dans le dos, elle ne l'est pas.
+func test_breche_steel_wall_blocks_an_enemy_shot_from_the_front() -> void:
+	var scene := await _practice("breche", Vector3.FORWARD * 3.5)
+	var hero: Node = scene[0]
+	var c := _charge_cfg(hero)
+	_tick(hero, A, 1, A)
+	_tick(hero, 0, int(c["hold_ticks"]) + int(c["full_ticks"]) + 2, A)
+	assert_bool(hero.is_charging()).is_true()
+	var front := _fake_packet(hero.global_position + Vector3.FORWARD * 3.0, null)
+	front.tag = "projectile"
+	front.team = "enemy"
+	var back := _fake_packet(hero.global_position + Vector3.BACK * 3.0, null)
+	back.tag = "projectile"
+	back.team = "enemy"
+	assert_float(hero._front_block(front)).is_equal_approx(1.0 - float(c["front_block"]), 0.001)
+	assert_float(hero._front_block(back)).is_equal(1.0)
+
+
 func _fake_packet(origin: Vector3, source: Node) -> RefCounted:
 	var packet: RefCounted = (load("res://src/gameplay/combat/damage_packet.gd") as GDScript).new()
 	packet.origin = origin

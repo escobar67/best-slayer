@@ -650,12 +650,13 @@ func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 	_hits_by_slot[slot] = int(_hits_by_slot.get(slot, 0)) + 1
 
 
-## Défaite d'équipe à la fin d'un tick (M2) : vivant / mort / déconnecté (héros libéré ou `connected` faux).
+## Défaite d'équipe à la fin d'un tick (M2) : vivant / mort / déconnecté (héros libéré, ou joueur coupé en attente de
+## reconnexion : `net_absent` vrai, posé par la session réseau). Audit du 2026-12-04, point 9 : l'ancienne lecture de
+## `connected`, propriété absente du héros, comptait un invité coupé (invulnérable) comme vivant.
 func _team_wiped_now() -> bool:
 	var states: Array = []
 	for h in _heroes:
-		var connected: Variant = h.get("connected") if is_instance_valid(h) else false
-		if not is_instance_valid(h) or (connected is bool and not connected):
+		if not is_instance_valid(h) or h.get("net_absent") == true:
 			states.append("disconnected")
 		elif bool(h.get("_dead")):
 			states.append("dead")
