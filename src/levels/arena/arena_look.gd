@@ -16,6 +16,7 @@ const ArenaMaterials := preload("res://src/levels/arena/arena_materials.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const VIGNETTE_SHADER := preload("res://assets/shaders/post_vignette.gdshader")
 const ArenaGrade := preload("res://src/levels/arena/arena_grade.gd")
+const FloorWetMask := preload("res://src/levels/arena/floor_wet_mask.gd")
 
 ## Énergie de la lumière ambiante de nuit (sans mutateur) : les zones à l'ombre de la lune restent lisibles
 const AMBIENT_ENERGY := 0.55
@@ -66,6 +67,9 @@ func _ready() -> void:
 	var terrain := arena.get_node_or_null("Terrain")
 	var mats: ArenaMaterials = terrain.get("materials") if terrain != null else null
 	_mats = mats
+	# Sol mat au centre, humide en périphérie seulement, pour tous les rendus (audit du 2026-12-04, point 15)
+	if _mats != null:
+		FloorWetMask.apply(_mats.floor_mat, GameData.get_domain("arena_layout").get("floor_wet_mask", {}))
 	_sun = arena.get_node_or_null("Sun") as DirectionalLight3D
 	_snapshot_classic()
 	_build_painted_nodes(arena)

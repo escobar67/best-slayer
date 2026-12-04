@@ -16,6 +16,11 @@ uniform float normal_strength = 1.0;
 // Humidité : part du sol mouillée (flaques diffuses) et rugosité des zones mouillées
 uniform float wet_amount = 0.55;
 uniform float wet_roughness = 0.22;
+// Masque radial (audit 2026-12-04, point 15 ; src/levels/arena/floor_wet_mask.gd) : humidité au plus wet_center au
+// centre, pleine au-delà de wet_outer m. Défauts neutres (pas de masque) ; réglages : arena_layout.json > floor_wet_mask.
+uniform float wet_center = 1.0;
+uniform float wet_inner = 0.0;
+uniform float wet_outer = 1.0;
 // Assombrissement du centre (lisibilité) : facteur au centre, rayon où il s'estompe
 uniform float center_dark = 0.82;
 uniform float center_radius = 16.0;
@@ -46,7 +51,8 @@ void fragment() {
 	float edge = smoothstep(dust_edge, dust_edge + 8.0, max(abs(wpos.x), abs(wpos.z)));
 	col = mix(col, dust * (0.6 + 0.4 * m_mid), edge * 0.35 * smoothstep(0.3, 0.7, m_mid));
 	// humidité : flaques diffuses + fond des bassins
-	float wet = smoothstep(0.52, 0.72, m_wet) * wet_amount;
+	float wet_here = mix(min(wet_amount, wet_center), wet_amount, smoothstep(wet_inner, max(wet_outer, wet_inner + 0.001), r));
+	float wet = smoothstep(0.52, 0.72, m_wet) * wet_here;
 	wet = max(wet, smoothstep(-0.05, -0.25, wpos.y) * 0.9);
 	col *= mix(1.0, 0.62, wet);
 	rough = mix(rough, wet_roughness, wet);
