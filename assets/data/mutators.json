@@ -41,7 +41,7 @@
 		},
 		"sang_chaud": {
 			"label": "Sang Chaud",
-			"desc": "Chaque kill vous soigne de 2 % ; dégâts subis ×1,5.",
+			"desc": "Chaque élimination vous soigne de 2 % ; dégâts subis ×1,5.",
 			"weight": 10,
 			"threat": 1,
 			"incompatible": ["double_boss"],

@@ -52,6 +52,7 @@ Montés par `tools/audio/build_select_sfx.py` à partir de prises réelles CC0 (
 | Fichier | Source | Événement | Usage |
 |---|---|---|---|
 | `sfx/boss_spawn_bionic.wav` | `risers-sweeps/bionic-power-effect.wav` (BigSoundBank, CC0, via `github.com/mydevspace2/free-sfx-download`), tronqué à 2,5 s | `boss_spawn` | apparition d'un boss (`wave_manager.gd`, après `boss_spawned`) |
+| `sfx/boss_arrival_rumble_1.wav` | synthèse maison (`tools/audio/gen_boss_arrival_sfx.py`, 2026-12-04) : grave filtré, sous-basse, craquements de roche ; aucun échantillon tiers | `boss_arrival_rumble` | grondement du sol pendant que le boss sort de terre (`src/vfx/boss_arrival.gd`) |
 ### Portail de Faille
 
 - Ouverture, fond sonore et fermeture par Qvantor, [Magic SFX: Spells, Sparkles, Teleports & Portals](https://qvantor.itch.io/magic-sfx-spells-sparkles-teleports-portals), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Le fond sonore a été ajusté pour le raccord en boucle.

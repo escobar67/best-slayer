@@ -97,7 +97,7 @@ func test_second_wind_parameters_are_data_driven_and_cape_text_matches() -> void
 	var params: Dictionary = _loot()["special_params"]["last_breath"]
 	for key in ["invuln", "riposte_time", "riposte_heal", "riposte_heal_cap", "recharge_kills", "burst_radius"]:
 		assert_bool(params.has(key)).override_failure_message(key).is_true()
-	assert_str(str(cape["description"])).contains("%d kills" % int(params["recharge_kills"]))
+	assert_str(str(cape["description"])).contains("%d éliminations" % int(params["recharge_kills"]))
 	assert_str(str(cape["description"])).contains("%d s" % int(params["riposte_time"]))
 
 

@@ -5,7 +5,10 @@ extends RefCounted
 ## Les seuils et durées viennent de `assets/data/hud.json` (passés en paramètres).
 
 ## Couleurs (art bible §4) : la vie basse reprend le rouge « danger corps à corps ».
-const HP_HIGH_COLOR := Color("#5ccf4f")
+## Vie haute : vert jade mat, tiré de la palette (audit visuel du 2026-12-03 : « barre de vie vert pur ») ; plus le
+## vert franc #5ccf4f, trop proche du vert acide réservé aux tirs (#6CFF4F, art bible § 4). Teinte ~155°, entre ce
+## vert acide et le turquoise du Fantassin (#40F2D9), saturation moyenne pour rester une grande surface calme du HUD.
+const HP_HIGH_COLOR := Color("#4cb88a")
 ## Mi-vie : ivoire chaud et non plus jaune doré (#f2c230), trop proche de l'or réservé aux récompenses (code couleur
 ## de l'art bible, audit du 2026-11-21, chantier 2 du 2026-11-23).
 const HP_MID_COLOR := Color("#e8dfc6")
@@ -103,7 +106,7 @@ static func wave_time_text(seconds_left: float) -> String:
 
 
 static func kills_text(kills: int) -> String:
-	return _t("Kills : %d") % kills
+	return _t("Éliminations : %d") % kills
 
 
 ## Style d'interface nouveau (2026-11-23) : le nombre seul sur trois chiffres (« 037 »), sous la légende
@@ -212,7 +215,7 @@ static func end_summary(won: bool, reason: String, time_s: float, kills: int, le
 	var team := not mine.is_empty()
 	var lines: Array[String] = [
 		_t("Temps : %s") % format_clock(time_s),
-		(_t("hud.end_team_kills") if team else _t("Kills : %d")) % kills,
+		(_t("hud.end_team_kills") if team else _t("Éliminations : %d")) % kills,
 		_t("Niveau : %d") % level,
 		_t("Vague atteinte : %d") % wave,
 	]

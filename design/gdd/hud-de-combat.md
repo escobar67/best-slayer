@@ -49,7 +49,12 @@ ultime presque plein.
    - *Haut droite* (coop) : portraits des alliés avec vie, niveau, état (mort, réapparition + temps).
    - *Bas gauche* : relances restantes et **offres en attente** (multijoueur : « Offre ×2 [Tab/clic] »).
    - *Bas droite* : réapparitions restantes (solo, ex. ♥ ×2).
-2. **Le centre reste libre** : seul le réticule discret, les bannières (2 s) et les messages d'alerte y apparaissent.
+2. **Le centre reste libre** : seul le réticule discret et les messages d'alerte y apparaissent. Les **annonces** (vague,
+   boss, événement, transformation, 2 s) sont un bandeau court en haut, sous la vague, sur la plaque commune du HUD
+   (audit visuel du 2026-12-03 : « VAGUE 1 » en 84 px au centre écrasait l'action ; réglages `hud.json > banner`).
+   **Aide des touches** : en haut à gauche, sur la plaque commune, écrite d'après les liaisons et la disposition du
+   clavier (AZERTY : Z Q S D), seulement pendant les premières parties du profil et 25 s au plus
+   (`hud.json > controls_hint`).
    **K.O. du héros local** (décision de Juan David, 2026-11-26) : les icônes de compétences, le nom de la compétence et
    le compteur de croissants s'effacent en fondu (`hud.json > ko_skill_bar`, 0,25 s) pour laisser voir le corps filmé
    par la caméra de mort ; ils reviennent en fondu (0,35 s) à la réapparition ou à la relève. La vie, l'XP, le niveau
@@ -83,7 +88,11 @@ ultime presque plein.
    pièce qu'un augment renforce —, puis par rareté, exemplaires et ordre de ramassage ; rareté écrite en toutes lettres).
    Classement par l'étiquette du coup (`hud.json > end_recap`) ; caché sans dégât mesuré (invité réseau).
 8. **Mise à l'échelle et options** : taille du HUD 75 – 125 %, opacité 50 – 100 % ; textes lisibles à 1080p sur un écran de 24".
-9. **Lisibilité des couleurs** : vie verte → ivoire → rouge (l'ivoire remplace le jaune doré, trop proche de l'or des
+9. **Un seul cadre, un seul lexique** (audit visuel du 2026-12-03) : toutes les plaques du HUD viennent de
+   `UiTheme.hud_plate` / `CelestePlate` (même fond à 88 %, même filet ivoire, même étoile d'angle ; l'accent seul change :
+   or pour les offres, couleur du joueur pour les alliés). On écrit « Éliminations », jamais « Kills », dans le HUD,
+   les bilans et les textes d'objets.
+10. **Lisibilité des couleurs** : vie vert jade `#4CB88A` (et non plus vert franc, trop proche du vert acide des tirs) → ivoire → rouge (l'ivoire remplace le jaune doré, trop proche de l'or des
    récompenses, 2026-11-23) ; jamais l'information par la couleur seule (formes, icônes, chiffres).
 
 ### Interactions with Other Systems
@@ -100,7 +109,7 @@ ultime presque plein.
 
 ## Formulas
 
-**F1 — Couleur de vie** : ratio `r = PV / PV_max` ; vert si r > 0,6, ivoire si 0,3 < r ≤ 0,6, rouge si r ≤ 0,3 (+ pulsation du
+**F1 — Couleur de vie** : ratio `r = PV / PV_max` ; vert jade si r > 0,6, ivoire si 0,3 < r ≤ 0,6, rouge si r ≤ 0,3 (+ pulsation du
 bord de l'écran sous 0,3).
 
 **F2 — Affichage des recharges** : `remplissage = 1 − restant / total` (existant) ; une compétence « en vol » (lame) affiche

@@ -1,8 +1,12 @@
 extends Button
 ## Carte de héros Céleste (liste de gauche de la sélection, solo et coop). Dessinée à la main : fond de verre sombre,
 ## nom en capitales espacées, rôle en petit, buste qui se fond dans la carte.
-## Survol : la carte avance et s'éclaire ; sélection : liseré cyan, halo et lueur intérieure. Les sons de survol
-## (`hero_hover`) sont joués ici pour que le solo et la coop sonnent pareil.
+## Un seul état « choisi » à l'écran (audit visuel du 2026-12-03, axe 8 : deux cartes avaient l'air sélectionnées, la
+## carte choisie et la carte survolée). Choisie : liseré cyan, halo, barre d'accent à gauche, losange devant le nom,
+## buste en pleine lumière. Survol ou focus clavier : la carte s'éclaire un peu et avance de quelques pixels, liseré
+## ivoire, ni cyan ni halo ; le focus clavier ajoute deux équerres fines aux coins. Les autres cartes sont en retrait
+## (buste assombri). Détail des valeurs : `visual()`. Les sons de survol (`hero_hover`) sont joués ici pour que le
+## solo et la coop sonnent pareil.
 ##
 ## Utilisation : `var card := HeroCard.new(); card.setup(id, name, role, bust_texture, accent)`, puis `toggle_mode`
 ## et `button_group` comme pour un Button ordinaire. `set_picks()` affiche les places des autres joueurs (coop).
@@ -55,6 +59,24 @@ func setup(id: String, title: String, role: String, bust: Texture2D, hero_color:
 	accent = hero_color
 	_portrait.texture = bust
 	queue_redraw()
+
+
+## Apparence d'une carte selon son survol `hover` et sa sélection `sel` (0 à 1, déjà lissés) : décalage `lift` (px),
+## couleur et épaisseur du liseré, halo, luminosité du buste `dim`, barre d'accent `bar` (0 à 1). Seule la
+## sélection donne du cyan, un halo et la barre : une carte survolée ne ressemble jamais à la carte choisie.
+static func visual(hover: float, sel: float, disabled := false) -> Dictionary:
+	var h := hover * (1.0 - sel)   # le survol d'une carte déjà choisie n'ajoute rien
+	var border := Color(Orn.IVORY, 0.16 + 0.3 * h).lerp(Color(Orn.CYAN, 0.98), sel)
+	return {
+		"lift": 3.0 * h + 6.0 * sel,
+		"border": border,
+		"border_width": 2 if sel >= 0.5 else 1,
+		"glow": 0.38 * sel,
+		"shadow": 16.0 * sel,
+		"dim": (0.45 if disabled and sel < 0.5 else 0.58) + 0.17 * h + 0.42 * sel,
+		"bar": sel,
+		"bg": Color(0.03, 0.038, 0.055, 0.86).lerp(Color(0.045, 0.06, 0.08, 0.9), h).lerp(Color(0.035, 0.12, 0.15, 0.95), sel),
+	}
 
 
 func set_picks(picks: Array) -> void:
@@ -116,9 +138,9 @@ func _process(delta: float) -> void:
 		changed = true
 	if changed:
 		queue_redraw()
-	var lit := maxf(_hover * 0.6, _sel)
-	_material.set_shader_parameter("dim", (0.55 if disabled and not button_pressed else 0.8) + 0.25 * lit)
-	_material.set_shader_parameter("glow", _sel)
+	var v := visual(_ease(_hover), _ease(_sel), disabled)
+	_material.set_shader_parameter("dim", float(v["dim"]))
+	_material.set_shader_parameter("glow", _ease(_sel))
 	_material.set_shader_parameter("tint", Color(accent.lerp(Orn.CYAN, 0.5)))
 	_sync_portrait()
 
@@ -127,25 +149,25 @@ func _draw() -> void:
 	var rect := _card_rect()
 	_portrait.offset_left = rect.position.x + size.x * 0.0
 	var sel := _ease(_sel)
-	var hov := _ease(_hover)
-	# fond de verre sombre ; la sélection y fait monter une lueur cyan
+	var v := visual(_ease(_hover), sel, disabled)
+	# fond de verre sombre ; seule la sélection y fait monter une lueur cyan
 	var box := StyleBoxFlat.new()
 	box.set_corner_radius_all(16)
-	box.bg_color = Color(0.035, 0.045, 0.065, 0.9).lerp(Color(0.04, 0.12, 0.15, 0.94), maxf(sel, hov * 0.35))
-	box.border_color = Color(Orn.IVORY, 0.26 + 0.22 * hov).lerp(Color(Orn.CYAN, 0.98), sel)
-	box.set_border_width_all(1 if sel < 0.5 else 2)
-	box.shadow_color = Color(Orn.CYAN, 0.34 * sel + 0.1 * hov)
-	box.shadow_size = int(14.0 * sel + 5.0 * hov)
+	box.bg_color = v["bg"]
+	box.border_color = v["border"]
+	box.set_border_width_all(int(v["border_width"]))
+	box.shadow_color = Color(Orn.CYAN, float(v["glow"]))
+	box.shadow_size = int(float(v["shadow"]))
 	box.anti_aliasing = true
 	draw_style_box(box, rect)
 	# filet de lumière en haut de la carte
 	draw_line(rect.position + Vector2(18, 1.5), Vector2(rect.end.x - 18, rect.position.y + 1.5),
-			Color(1, 1, 1, 0.06 + 0.1 * sel), 1.0)
+			Color(1, 1, 1, 0.05 + 0.1 * sel), 1.0)
 	_overlay.queue_redraw()
 
 
 func _card_rect() -> Rect2:
-	var lift := 8.0 * _ease(_hover) + 4.0 * _ease(_sel)
+	var lift := float(visual(_ease(_hover), _ease(_sel))["lift"])
 	return Rect2(Vector2(lift, 0.0), size - Vector2(lift, 0.0)).grow(-2.0)
 
 
@@ -171,7 +193,22 @@ func _draw_front() -> void:
 	var has_picks := not _picks.is_empty()
 	var block := fs * lines.size() + 22.0 + (18.0 if has_picks else 0.0)
 	var name_y := base_y - block * 0.5 + fs * 0.85
-	var name_color := Color(Orn.IVORY, 0.9).lerp(Color(1.0, 1.0, 1.0), maxf(sel, hov))
+	var name_color := Color(Orn.IVORY, 0.72 + 0.14 * hov).lerp(Color(1.0, 1.0, 1.0), sel)
+	# barre d'accent du héros choisi, le long du bord gauche, et losange devant le nom
+	if sel > 0.01:
+		var bar := Rect2(rect.position + Vector2(7.0, 16.0), Vector2(3.0, rect.size.y - 32.0))
+		ci.draw_rect(bar, Color(accent.lerp(Orn.CYAN, 0.35), 0.95 * sel))
+		ci.draw_rect(bar.grow(2.0), Color(Orn.CYAN, 0.18 * sel))
+		var d := Vector2(text_x - 12.0, name_y - fs * 0.36)
+		var k := 4.0 * sel
+		ci.draw_colored_polygon(PackedVector2Array([d + Vector2(0, -k), d + Vector2(k, 0), d + Vector2(0, k), d + Vector2(-k, 0)]),
+				Color(Orn.CYAN, sel))
+	# focus clavier ou manette sur une carte non choisie : deux équerres fines, pas de cyan
+	if has_focus() and sel < 0.5:
+		var c := Color(Orn.IVORY, 0.7)
+		var a := rect.grow(-5.0)
+		ci.draw_polyline(PackedVector2Array([a.position + Vector2(0, 14), a.position, a.position + Vector2(14, 0)]), c, 1.5)
+		ci.draw_polyline(PackedVector2Array([a.end - Vector2(0, 14), a.end, a.end - Vector2(14, 0)]), c, 1.5)
 	for i in lines.size():
 		ci.draw_string(title_font, Vector2(text_x, name_y + i * (fs + 2.0)), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, name_color)
 	name_y += (lines.size() - 1) * (fs + 2.0)

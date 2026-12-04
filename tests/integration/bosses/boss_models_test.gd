@@ -133,7 +133,9 @@ func test_spawned_boss_wears_its_model_and_hides_its_primitives() -> void:
 		var model := boss.get_node_or_null("Body/Model")
 		assert_object(model).override_failure_message(boss_id).is_not_null()
 		assert_object(model.get("player")).is_not_null()
-		assert_str(str(model.get("current"))).is_equal("intro")
+		# Arrivée (2026-12-04) : le boss sort de terre au repos, le clip d'entrée part à l'impact
+		assert_object(model.get("arrival")).is_not_null()
+		assert_str(str(model.get("current"))).is_equal("idle")
 		assert_array(boss.get("_model_mats")).is_not_empty()
 		assert_object(boss.get("_rim")).is_not_null()
 		# Les primitives restent dans la scène (le code de jeu les lit) mais ne sont plus dessinées
