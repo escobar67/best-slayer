@@ -800,6 +800,7 @@
 				"hero_arrival_spaceship.wav"
 			]
 		},
+		"boss_arrival_rumble": {"volume_db": -3.0, "bus": "Effets", "priority": 1, "duck": true, "files": ["boss_arrival_rumble_1.wav"]},
 		"boss_spawn": {
 			"volume_db": -4.0,
 			"bus": "Effets",
@@ -1523,6 +1524,8 @@
 	},
 	"music": {
 		"match_theme": "nordic_match",
+		"_doc_boss_layers": "Couches d’un thème de boss par moment du combat (2026-12-03) : entrée (la base monte seule pendant que la barre se remplit), première phase, dernière phase ; les phases intermédiaires prennent la moyenne. Sans effet sur une piste unique.",
+		"boss_layers": {"intro": [1.0, 0.0, 0.0], "first": [1.0, 1.0, 0.0], "last": [1.0, 1.0, 1.0]},
 		"low_health_ratio": 0.2,
 		"low_health_db": -27.0,
 		"weights": [

@@ -12,6 +12,9 @@ const Model := preload("res://src/ui/combat_hud_model.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const OfferIndicator := preload("res://src/ui/offer_indicator.gd")
 const HudAllies := preload("res://src/ui/hud_allies.gd")
+const HudBossBar := preload("res://src/ui/hud_boss_bar.gd")
+const HudBossShow := preload("res://src/ui/hud_boss_show.gd")
+const BossArrival := preload("res://src/vfx/boss_arrival.gd")
 
 ## Couleurs de la jauge de déséquilibre : en charge, puis Étourdi (éclatante)
 const STAGGER_COLOR := Color(1.0, 0.85, 0.3)
@@ -22,16 +25,20 @@ var wave_manager: Node
 var _player: Node
 
 var _lives_label: Label
+var _lives_plate: PanelContainer
 var _shown_lives := -1
 var _respawn_label: Label
 ## Coop : alliés à terre (ligne discrète sous le chrono), plan multijoueur E04.
 var _allies_label: Label
 var _boss_box: VBoxContainer
 var _boss_name: Label
-var _boss_bar: ProgressBar
+## Barre de vie épique (hud_boss_bar.gd, 2026-12-03) et mise en scène des entrées, phases et morts (hud_boss_show.gd).
+var _boss_bar: Control
+var _boss_show: Control
 var _stagger_bar: ProgressBar
 var _stun_label: Label
-var _phase_markers: Array[Control] = []
+## Ancres des marques de phase de la barre (dessinées par hud_boss_bar.gd).
+var _phase_markers: Array = []
 var _showing_stun := false
 var _seed_label: Label
 var _respawn_left := -1.0
@@ -40,6 +47,7 @@ var _streak_label: Label
 ## Offres en réserve (« ◆ OFFRE ×N [C] », plan multijoueur E05b).
 var _offers: Control
 var _rerolls_label: Label
+var _rerolls_plate: PanelContainer
 var _special := ""
 
 
@@ -93,18 +101,20 @@ func _build() -> void:
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_clock)
 	# Bas droite : réapparitions restantes (♥ ×N)
+	_lives_plate = _corner_plate("LivesPlate", 1, Control.PRESET_BOTTOM_RIGHT, -190.0, -58.0, -10.0, -8.0)
 	_lives_label = _label("", 24, Color(1, 0.45, 0.45))
-	_place(_lives_label, Control.PRESET_BOTTOM_RIGHT, -260.0, -50.0, -20.0, -14.0)
+	_place(_lives_label, Control.PRESET_BOTTOM_RIGHT, -260.0, -50.0, -26.0, -14.0)
 	_lives_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_lives_label)
 	# Bas gauche : offres en réserve (indicateur, la touche liée à `open_offer`) au-dessus des relances restantes
 	_offers = OfferIndicator.new()
-	_place(_offers, Control.PRESET_BOTTOM_LEFT, 16.0, -40.0, 16.0, -40.0)
+	_place(_offers, Control.PRESET_BOTTOM_LEFT, 16.0, -58.0, 16.0, -58.0)
 	_offers.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_offers.grow_horizontal = Control.GROW_DIRECTION_END
 	add_child(_offers)
-	_rerolls_label = _label("", 15, Color(0.85, 0.85, 0.9))
-	_place(_rerolls_label, Control.PRESET_BOTTOM_LEFT, 16.0, -36.0, 360.0, -14.0)
+	_rerolls_plate = _corner_plate("RerollsPlate", -1, Control.PRESET_BOTTOM_LEFT, 10.0, -46.0, 190.0, -8.0)
+	_rerolls_label = _label("", 15, Color(UiTheme.IVORY, 0.9))
+	_place(_rerolls_label, Control.PRESET_BOTTOM_LEFT, 26.0, -38.0, 360.0, -14.0)
 	add_child(_rerolls_label)
 	# Graine : déplacée dans le tableau de bord (Tab) ; conservée ici masquée pour les outils
 	_seed_label = _label("", 12, Color(0.8, 0.8, 0.85, 0.7))
@@ -126,23 +136,27 @@ func _build() -> void:
 	_boss_box = VBoxContainer.new()
 	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_box.add_theme_constant_override("separation", 3)
-	_place(_boss_box, Control.PRESET_CENTER_TOP, -300.0, 8.0, 300.0, 100.0)
+	_place(_boss_box, Control.PRESET_CENTER_TOP, -380.0, 6.0, 380.0, 130.0)
 	_boss_box.visible = false
 	add_child(_boss_box)
 	_boss_name = _label("", 30, Color(1, 0.85, 0.6))
 	_boss_name.add_theme_font_override("font", UiTheme.title_font())   # nom de boss : caractère occulte
 	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_box.add_child(_boss_name)
-	_boss_bar = _bar(Color(0.85, 0.15, 0.12))
-	_boss_bar.custom_minimum_size = Vector2(600, 20)
+	_boss_bar = HudBossBar.new()
 	_boss_box.add_child(_boss_bar)
 	_stagger_bar = _bar(STAGGER_COLOR)
-	_stagger_bar.custom_minimum_size = Vector2(600, 8)
+	_stagger_bar.custom_minimum_size = Vector2(560, 7)
+	_stagger_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_boss_box.add_child(_stagger_bar)
 	_stun_label = _label(tr("ÉTOURDI !"), 20, STUNNED_COLOR)
 	_stun_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stun_label.visible = false
 	_boss_box.add_child(_stun_label)
+	# Mise en scène des boss : plein écran, au-dessus du reste du HUD
+	_boss_show = HudBossShow.new()
+	add_child(_boss_show)
+	move_child(_boss_show, 0)   # sous le reste du HUD : la barre reste visible par-dessus les bandes cinéma
 
 
 static func _place(c: Control, preset: Control.LayoutPreset, l: float, t: float, r: float, b: float) -> void:
@@ -168,6 +182,23 @@ func _bar(color: Color) -> ProgressBar:
 	bar.add_theme_stylebox_override("background", UiTheme.bar_background())
 	bar.add_theme_stylebox_override("fill", UiTheme.bar_fill(color))
 	return bar
+
+
+## Plaque de coin du HUD (cadre unique, `UiTheme.hud_plate`), posée sous le texte qu'elle porte ; `side` -1 / 1 :
+## coin gauche / droit. Elle suit la visibilité de son texte (`_sync_corner_plates`).
+func _corner_plate(node_name: String, side: int, preset: Control.LayoutPreset, l: float, t: float, r: float, b: float) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.name = node_name
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_theme_stylebox_override("panel", UiTheme.hud_plate(side))
+	_place(p, preset, l, t, r, b)
+	add_child(p)
+	return p
+
+
+func _sync_corner_plates() -> void:
+	_lives_plate.visible = _lives_label.visible and _lives_label.text != ""
+	_rerolls_plate.visible = _rerolls_label.visible and _rerolls_label.text != ""
 
 
 func _label(text: String, size: int, color: Color) -> Label:
@@ -202,6 +233,7 @@ func _process(delta: float) -> void:
 		_clock.text = "   ·   ".join(parts)
 		_refresh_corner_counters()
 	_refresh_coop_downs()
+	_sync_corner_plates()
 	if _respawn_left >= 0.0 and not get_tree().paused:
 		_respawn_left = maxf(_respawn_left - delta, 0.0)
 		_respawn_label.text = tr("Réapparition dans %.1f s") % _respawn_left
@@ -321,9 +353,17 @@ func _on_boss(boss: Node) -> void:
 	var data: Dictionary = boss.get("boss")
 	_boss_name.text = str(data.get("name", "BOSS"))
 	_set_boss_mode(true)
-	boss.connect("boss_health_changed", func(c: float, m: float) -> void:
-		_boss_bar.max_value = m
-		_boss_bar.value = c)
+	# Arrivée (2026-12-04) : le boss sort de terre ; à l'impact (`boss_arrival > reveal_share` de intro_time) la carte
+	# s'affiche et la barre se remplit sur la part `fill_share` du temps d'entrée qui reste, puis suit sa vie
+	var bar_cfg: Dictionary = GameData.get_domain("hud").get("boss_bar", {})
+	var arrival_cfg: Dictionary = GameData.get_domain("feedback").get("boss_arrival", {})
+	var intro := float(data.get("intro_time", 2.0))
+	var reveal := BossArrival.reveal_time(intro, arrival_cfg) if bool(arrival_cfg.get("enabled", true)) \
+			and int(boss.get("state")) == 0 else 0.0
+	var thresholds: Array = boss.call("phase_thresholds") if boss.has_method("phase_thresholds") else []
+	_boss_bar.call("start", thresholds, (intro - reveal) * float(bar_cfg.get("fill_share", 0.9)),
+		HudBossShow.accent_of(data), reveal)
+	boss.connect("boss_health_changed", func(c: float, m: float) -> void: _boss_bar.call("set_health", c, m))
 	boss.connect("stagger_changed", func(v: float, m: float) -> void:
 		_stagger_bar.max_value = m
 		_stagger_bar.value = v
@@ -332,36 +372,34 @@ func _on_boss(boss: Node) -> void:
 	if boss.has_signal("staggered"):
 		boss.connect("staggered", func() -> void: _set_stun_display(true))
 	_set_stun_display(false)
-	_build_phase_markers(boss.call("phase_thresholds") if boss.has_method("phase_thresholds") else [])
-	boss.connect("phase_changed", func(p: int) -> void:
-		if hud: hud.call("_show_banner", "PHASE %d" % p, "Il s'énerve." if p == 2 else "Dernière ligne droite.", false))
-	boss.connect("died", func(_b: Node) -> void: _set_boss_mode(false))
-	_boss_bar.max_value = float(boss.get("max_health"))
-	_boss_bar.value = float(boss.get("health"))
+	_build_phase_markers(thresholds)
+	boss.connect("phase_changed", func(p: int) -> void: _boss_show.call("show_phase", data, p, boss))
+	boss.connect("died", func(_b: Node) -> void:
+		_set_boss_mode(false)
+		_boss_died.call_deferred(data, boss))
+	_boss_bar.call("set_health", float(boss.get("health")), float(boss.get("max_health")))
 	var stagger_config: Dictionary = boss.get("stagger_cfg")
 	_stagger_bar.max_value = float(stagger_config.get("threshold", 100.0))
 	_stagger_bar.value = float(boss.get("stagger"))
-	if hud:
-		hud.call("_show_banner", str(data.get("name", "BOSS")), str(data.get("sub", "")), false)
+	if hud and hud.get("banner") != null:
+		# La carte-titre du boss remplace l'annonce en cours (vague, événement) au lieu de s'y superposer
+		for key in ["banner", "subtitle"]:
+			(hud.get(key) as Control).modulate.a = 0.0
+	_boss_show.call("show_intro", data, boss, reveal)
 
 
-## Traits verticaux sur la barre de PV du boss, aux seuils de phase (50 % ; 66 / 33 % pour le final).
+## Mort du boss : gel d'image, flash et secousse, sauf si la partie vient de finir (l'écran de fin prend la place).
+func _boss_died(data: Dictionary, boss: Node) -> void:
+	var over := (wave_manager != null and bool(wave_manager.get("game_over"))) or (hud != null and bool(hud.get("_game_over")))
+	if over:
+		_boss_show.call("clear")
+	else:
+		_boss_show.call("show_death", data, boss if is_instance_valid(boss) else null)
+
+
+## Marques de phase de la barre de PV du boss, aux seuils de phase (50 % ; 66 / 33 % pour le final).
 func _build_phase_markers(thresholds: Array) -> void:
-	for m in _phase_markers:
-		m.queue_free()
-	_phase_markers.clear()
-	for a in BossBarModel.phase_marker_anchors(thresholds):
-		var mark := ColorRect.new()
-		mark.color = Color(1.0, 0.95, 0.85, 0.9)
-		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		mark.anchor_left = a
-		mark.anchor_right = a
-		mark.anchor_top = 0.0
-		mark.anchor_bottom = 1.0
-		mark.offset_left = -1.5
-		mark.offset_right = 1.5
-		_boss_bar.add_child(mark)
-		_phase_markers.append(mark)
+	_phase_markers = BossBarModel.phase_marker_anchors(thresholds)
 
 
 ## État « Étourdi » de la jauge : couleur éclatante et libellé pendant les 3 s, retour à la normale ensuite.

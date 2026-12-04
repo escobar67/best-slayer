@@ -27,6 +27,9 @@ var _manual := false
 var _override: AudioStreamPlayer
 var _low_health: AudioStreamPlayer
 var _low_health_checked := false
+## Boss épiques : boss entendu en dernier et heure locale de son arrivée (couches de l'entrée).
+var _boss_seen_id := 0
+var _boss_seen_at := 0.0
 
 
 func _ready() -> void:
@@ -202,6 +205,18 @@ func _follow_match(delta: float) -> void:
 	raw_intensity = Model.intensity(get_tree().get_nodes_in_group("enemy").size(), max_alive, hp_ratio, wave)
 	intensity = Model.smooth(intensity, raw_intensity, delta)
 	var t := Model.targets(phase, intensity, boss_id, dead)
+	if phase == "BOSS" and boss != null and boss.has_method("phase_thresholds"):
+		# Boss épiques (2026-12-03) : la base seule pendant l'entrée, puis les couches montent de phase en phase.
+		# Lu sur l'horloge locale et la vie du boss (répliquée), pour que l'invité entende la même chose que l'hôte.
+		var now := Time.get_ticks_msec() / 1000.0
+		if _boss_seen_id != boss.get_instance_id():
+			_boss_seen_id = boss.get_instance_id()
+			_boss_seen_at = now
+		var data: Dictionary = boss.get("boss")
+		var thresholds: Array = boss.call("phase_thresholds")
+		var mx := maxf(float(boss.get("max_health")), 1.0)
+		var ph := Model.boss_phase_of(float(boss.get("health")) / mx, thresholds)
+		t["layers"] = Model.boss_layers(now - _boss_seen_at < float(data.get("intro_time", 2.0)), ph.x, ph.y, dead)
 	_update_low_health(delta, not dead and hp_ratio <= float(Model.setting("low_health_ratio"))
 		and phase in ["WAVE", "BOSS"])
 	if phase == "BOSS" and not boss_id.is_empty():
