@@ -33,6 +33,18 @@ Un **atelier** (station dans l'arène entre deux vagues, ou panneau du Tab en pa
 7. **Information** : coût, ancêtres, résultat attendu toujours visibles.
 8. **Autorité** : toute action est validée par le serveur ; effets posés dans le StatBlock du héros.
 
+### Implémenté (2026-12-03) — enchantement, règle 3
+- **Où** : section « Enchantements » de l'écran du Forgeron (même fenêtre que la forge de l'arme : préparation et pauses
+  entre les vagues, héros vivant). Sélecteur « ◀ objet ▶ », puis 3 cartes ; 2 clics (choisir l'objet, enchanter).
+- **Propositions** : 3 tirées dans le flux `craft:<slot>` au premier affichage de l'objet, puis **gardées** pour cet objet
+  (rouvrir l'écran ne relance pas ; la relance de R6 n'est pas encore branchée).
+- **Effets** (décision de Claude, à valider) : 8 effets de stats (dégâts, vitesse d'attaque, vitesse, chance et dégâts
+  critiques, armure, PV, recharge des compétences), de la moitié d'un objet commun ; F3 : × `rarity_power`
+  (commun 1, rare 2, super rare 3, épique 4, légendaire 5, unique 4). Les effets « feu, foudre, vol de vie » sur coup
+  demandent des effets de combat qui n'existent pas encore : reportés.
+- **Coût** : 1 Sève de Néon + 30 or (`forge.json > enchant > cost`). Stats posées sous `enchant:<objet>` (ADR-0008).
+- **Pas encore** : invité réseau (section cachée, refus `forge.refusal.enchant_host_only`), garde-fou F4, son et flash.
+
 ### States and Transitions
 `Fermé` → `Sélection` (objets/matériaux) → `Aperçu` → `Confirmé` (résultat appliqué) / `Annulé`. L'atelier est indisponible pendant un boss et pendant une vague, sauf le panneau Tab en lecture seule.
 
