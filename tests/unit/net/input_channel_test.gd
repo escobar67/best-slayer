@@ -199,3 +199,33 @@ func test_yaw_is_wrapped_and_quantised_identically_on_both_sides() -> void:
 	# Assert : ramené dans [−π, π), à 0,0001 rad près, et stable (l'invité simule ce que l'hôte lit)
 	assert_float(float(once.get("yaw"))).is_equal_approx(4.0 - TAU, 0.0001)
 	assert_float(float(twice.get("yaw"))).is_equal(float(once.get("yaw")))
+
+
+## Audit point 11 : une trame trop en avance du tick de l'hôte est rejetée (puis reprise une fois le tick rattrapé).
+func test_frame_too_far_ahead_of_the_host_tick_is_rejected() -> void:
+	# Arrange : référence prise à la première trame (tick 10 reçu au tick 100 de l'hôte), avance au plus 45 ticks
+	var rx := InputChannel.Receiver.new()
+	rx.max_lead_ticks = 45
+	rx.receive(InputChannel.encode([_frame(10)]), 100)
+	# Act : tick 100 reçu au tick 101 de l'hôte (89 ticks d'avance), puis au tick 150 (40 ticks : permis)
+	var early := rx.receive(InputChannel.encode([_frame(100)]), 101)
+	var later := rx.receive(InputChannel.encode([_frame(100)]), 150)
+	# Assert
+	assert_int(early).is_equal(0)
+	assert_int(int(rx.get("ahead"))).is_equal(1)
+	assert_int(later).is_equal(1)
+
+
+## Audit point 11 : un invité en avance pendant max_lead_ticks ticks de suite (hôte figé) n'est pas bloqué pour toujours.
+func test_guest_ahead_for_long_after_a_host_freeze_is_reanchored() -> void:
+	# Arrange : l'hôte a perdu 120 ticks (figé) : l'invité est 120 ticks en avance
+	var rx := InputChannel.Receiver.new()
+	rx.max_lead_ticks = 45
+	rx.receive(InputChannel.encode([_frame(10)]), 100)
+	# Act : une trame neuve par tick de l'hôte
+	var accepted := 0
+	for i in 60:
+		accepted += rx.receive(InputChannel.encode([_frame(131 + i)]), 101 + i)
+	# Assert : rejetées pendant 45 ticks, puis reprises
+	assert_int(int(rx.get("reanchored"))).is_equal(1)
+	assert_int(accepted).is_greater(0)

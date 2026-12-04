@@ -12,6 +12,16 @@
 
 ## Fait
 - 2026-12-04 (Claude, fil « Corriger les défauts de l'audit », branche `claude/project-thread-h25jp2`) : **audit complet,
+  lot 3 (5 points)** : 6 — mémoire de clic bornée à `input.buffer_seconds` avant la fin du coup, Sévère garde le clic
+  jusqu'au retour d'un croissant (`player.gd`, `attack_runner.gd > ticks_left`) ; 10 — coop : Quitter et la fermeture de
+  fenêtre envoient l'adieu avant de quitter (`net_session.gd > quit_game`, `leave_then`) ; 11 — coop : budget de pas par
+  invité côté hôte et trames trop en avance rejetées (`input_channel.gd`, `net.json > input_step_budget_margin`,
+  `input_max_lead_ticks`) ; 14 — plafond de saturation respecté (`arena_grade.gd > saturation_at`,
+  `arena_grade.json > decor_desaturation`) — la désaturation par matériaux du décor reste à faire ; 16 — élites signalées
+  par la taille et un liseré neutre, teinte du type gardée (`enemy_base.gd > _make_elite`, `enemies.json > elite.visual`).
+  data_version 120. Tests : `hero_attack_buffer_test.gd`, `net_quit_test.gd`, `net_input_budget_test.gd`,
+  `arena_saturation_test.gd`, `elite_tint_test.gd` (vus en échec avant correction). Suite complète : 2658 cas verts.
+- 2026-12-04 (Claude, fil « Corriger les défauts de l'audit », branche `claude/project-thread-h25jp2`) : **audit complet,
   lot 2 (5 points)** : 5 — dash et saut tamponnés (`hero_controller.json > input.buffer_seconds`, `player.gd >
   _tick_input_buffers`) ; 31 — profil en lecture seule : plus de défaite d'abandon ni de suppression des marqueurs, et
   marqueurs effacés seulement si la sauvegarde réussit (`profile_service.gd`) ; 57 — un ennemi tombé hors de l'arène ne

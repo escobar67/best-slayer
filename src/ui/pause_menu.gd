@@ -16,6 +16,7 @@ const OptionsMenu := preload("res://src/ui/options_menu.gd")
 
 const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
 const LocalInput := preload("res://src/gameplay/player/local_input.gd")
+const NetSession := preload("res://src/net/net_session.gd")
 const HUB_SCENE := "res://src/levels/hub/hub.tscn"
 const HOME_SCENE := "res://src/ui/main_menu.tscn"
 
@@ -206,7 +207,8 @@ func _build() -> void:
 			_abandon()
 			_set_paused(false)
 			_go(HUB_SCENE))))
-	_match_buttons.append(_button(_main, tr("pause.quit"), func() -> void: get_tree().quit()))
+	# Coop : l'adieu part avant la fermeture (délai borné, audit point 10) ; solo : immédiat
+	_match_buttons.append(_button(_main, tr("pause.quit"), func() -> void: NetSession.quit_game(get_tree())))
 	_options = OptionsMenu.new()
 	stack.add_child(_options)
 	_options.closed.connect(func() -> void: _show(_main))

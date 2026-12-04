@@ -174,7 +174,8 @@ func _ready() -> void:
 		var bug := _button(tr("menu.report_bug"), func() -> void: OS.shell_open(bug_url))
 		bug.name = "BugReportButton"
 		box.add_child(bug)
-	box.add_child(_button(tr("pause.quit"), func() -> void: get_tree().quit()))
+	# Salon en ligne : l'adieu part avant la fermeture (délai borné, audit point 10) ; hors session : immédiat
+	box.add_child(_button(tr("pause.quit"), func() -> void: NetSession.quit_game(get_tree())))
 	# Ligne secondaire : le hub (records, vestiaire, maîtrise) et la Cour des Astres Morts, plus discrets
 	var extra_row := HBoxContainer.new()
 	extra_row.name = "ExtraRow"

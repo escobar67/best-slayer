@@ -19,6 +19,25 @@ static func profile(id: String) -> Dictionary:
 	return (GameData.get_domain("arena_grade").get("profiles", {}) as Dictionary).get(id, {})
 
 
+## Rampe de désaturation progressive du décor (`arena_grade.json > decor_desaturation` : start, end, time_s ; {} si
+## absente ou données non chargées).
+static func desaturation() -> Dictionary:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		return {}
+	return GameData.get_domain("arena_grade").get("decor_desaturation", {})
+
+
+## Saturation de l'environnement à `elapsed` secondes de partie : rampe `start` → `end` sur `time_s`, toujours bornée
+## par le `saturation_cap` du profil `p` (audit du 2026-12-04, point 14 : la rampe écrasait le plafond). Pure.
+## Exemple : profil de jour (plafond 0,94), rampe 1,0 → 0,72 sur 1500 s : 0,94 à 0 s, 0,86 à 750 s, 0,72 à 1500 s.
+static func saturation_at(elapsed: float, ramp: Dictionary, p: Dictionary) -> float:
+	var time_s := maxf(float(ramp.get("time_s", 1500.0)), 0.001)
+	var sat := lerpf(float(ramp.get("start", 1.0)), float(ramp.get("end", 0.72)), clampf(elapsed / time_s, 0.0, 1.0))
+	if p.has("saturation_cap"):
+		sat = minf(sat, float(p["saturation_cap"]))
+	return sat
+
+
 ## Table de couleur d'un profil : 3 arrêts (0, `mid_at`, 1). Pure, testable sans rendu.
 static func curve(p: Dictionary) -> GradientTexture1D:
 	var g := Gradient.new()

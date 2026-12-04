@@ -275,6 +275,8 @@ var _lag_queue: Array = []
 ## Simulateur de perte (`loss_model.gd`, générateur congruentiel à graine fixe, hors des flux de hasard du jeu : règle
 ## `rng_lint_test`), créé au premier message.
 var _loss: RefCounted
+## Fermeture du jeu demandée (audit point 10) : l'adieu est parti, le jeu se ferme au bout de `quit_delay_s`.
+var _quitting := false
 
 
 # --- Accès ----------------------------------------------------------------------------------------
@@ -360,10 +362,68 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if get_tree().scene_changed.is_connected(_on_scene_changed):
 		get_tree().scene_changed.disconnect(_on_scene_changed)
+	if _owns_quit():
+		get_tree().set_auto_accept_quit(true)
 	leave(true)
 	for p: MultiplayerPeer in _retiring:
 		p.close()
 	_retiring.clear()
+
+
+## Fermeture de la fenêtre en session (audit point 10) : l'adieu part, puis le jeu se ferme après le délai borné.
+## Hors session, la fermeture automatique du moteur reste active (`_sync_accept_quit`) : rien n'est retardé.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and _owns_quit() and (is_online() or _quitting):
+		leave_then(get_tree().quit)
+
+
+# --- Quitter le jeu (audit point 10) --------------------------------------------------------------
+
+## Bouton Quitter et fermeture de la fenêtre : en session, quitte en envoyant l'adieu puis ferme le jeu après le délai
+## borné (`quit_delay_s`) ; en solo ou hors session, ferme tout de suite.
+static func quit_game(tree: SceneTree) -> void:
+	var s := find(tree)
+	if s != null and s.has_method("leave_then"):
+		s.call("leave_then", tree.quit)
+	else:
+		tree.quit()
+
+
+## Attente avant de fermer le jeu pour que l'adieu (« au revoir », « host_left ») parte, en secondes : le délai de la
+## session (net.json > refusal_linger_ms) avec une liaison ouverte, 0 sinon (solo, hors session, liaison déjà coupée,
+## fermeture déjà demandée : on ne bloque jamais plus que ce délai).
+func quit_delay_s() -> float:
+	if _quitting or state == State.OFFLINE or _peer == null:
+		return 0.0
+	if _peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return 0.0
+	return _linger_s()
+
+
+## Quitte la session en douceur (l'adieu part) puis appelle `quit_fn` après `quit_delay_s` (tout de suite si 0, ou si
+## une fermeture est déjà en cours). Renvoie l'attente choisie, en secondes.
+func leave_then(quit_fn: Callable) -> float:
+	var delay := quit_delay_s()
+	if delay <= 0.0 or not is_inside_tree():
+		leave(true)
+		quit_fn.call()
+		return 0.0
+	_quitting = true
+	leave()
+	# Toujours servi (pause comprise), en temps réel : jamais plus long que le délai, même au ralenti.
+	get_tree().create_timer(delay, true, false, true).timeout.connect(quit_fn)
+	return delay
+
+
+## Vrai pour la session posée à la racine (celle du jeu) : seule elle règle la fermeture automatique de l'arbre.
+func _owns_quit() -> bool:
+	return is_inside_tree() and get_parent() == get_tree().root
+
+
+## En session, la fermeture de fenêtre passe par `_notification` (adieu d'abord) ; hors session, le moteur ferme seul.
+func _sync_accept_quit() -> void:
+	if _owns_quit():
+		get_tree().set_auto_accept_quit(state == State.OFFLINE and not _quitting)
 
 
 # --- Ouvrir et fermer -----------------------------------------------------------------------------
@@ -681,6 +741,7 @@ func _back_to_lobby() -> void:
 func _new_receiver() -> RefCounted:
 	var rx := InputChannel.Receiver.new()
 	rx.buffer_ticks = int(config.get("jitter_buffer_ticks", 3))
+	rx.max_lead_ticks = int(config.get("input_max_lead_ticks", 45))
 	return rx
 
 
@@ -696,6 +757,7 @@ func _set_state(next: State) -> void:
 		push_warning("NetSession : transition refusée %s → %s" % [State.keys()[state], State.keys()[next]])
 		return
 	state = next
+	_sync_accept_quit()
 	state_changed.emit(state)
 
 
@@ -1732,20 +1794,32 @@ func _host_tick() -> void:
 ##   que l'invité a prédite, un tick plus tard ; au-delà de prediction_hold_max_ticks ticks de suite (invité très en
 ##   retard), il repart en répétant (ADR-0015 point 4) ;
 ## - après une rafale perdue, les trames rattrapées arrivent d'un coup : au-delà de prediction_catchup_above trames en
-##   attente, il en joue DEUX à ce tick (même trajectoire, rattrapée) au lieu de garder ce retard ou d'en fusionner ;
+##   attente, il en joue DEUX à ce tick (même trajectoire, rattrapée) au lieu de garder ce retard ou d'en fusionner,
+##   dans la limite de son budget (audit point 11) : un tick d'attente rend un pas de rattrapage, au plus
+##   input_step_budget_margin d'avance (`rx.step_credit`). Au plus N + marge pas sur toute fenêtre de N ticks de l'hôte :
+##   un invité modifié qui envoie deux trames par tick ne fait pas courir son héros deux fois plus vite ;
 ## - son tampon garde jusqu'à prediction_jitter_buffer_ticks trames avant d'en fusionner.
 ## `held_before` : ticks d'attente de suite jusqu'ici. Renvoie {"frames": Array (0 à 2 trames, dans l'ordre), "held":
 ## ticks d'attente de suite après ce tick, "hold": bool (le héros attend), "extra": bool (deux pas à ce tick)}.
 static func host_inputs(rx: RefCounted, predicted: bool, held_before: int, cfg: Dictionary) -> Dictionary:
 	if predicted:
 		rx.set("buffer_ticks", int(cfg.get("prediction_jitter_buffer_ticks", 20)))
+	var margin := maxi(int(cfg.get("input_step_budget_margin", 20)), 0)
+	var credit: int = mini(int(rx.get("step_credit")), margin) if int(rx.get("step_credit")) >= 0 else margin
 	var frames: Array = []
 	var f: RefCounted = rx.call("pop")
 	if f != null:
 		frames.append(f)
 		if predicted and int(rx.call("pending")) > int(cfg.get("prediction_catchup_above", 4)):
-			frames.append(rx.call("pop"))
+			if credit > 0:
+				frames.append(rx.call("pop"))
+				credit -= 1
+			else:
+				rx.set("budget_denied", int(rx.get("budget_denied")) + 1)
 	var held := held_before + 1 if f == null and predicted else 0
+	if held > 0 and held <= int(cfg.get("prediction_hold_max_ticks", 10)):
+		credit = mini(credit + 1, margin)   # tick sans pas : un pas de rattrapage permis plus tard
+	rx.set("step_credit", credit)
 	return {"frames": frames, "held": held, "hold": held > 0 and held <= int(cfg.get("prediction_hold_max_ticks", 10)),
 		"extra": frames.size() == 2}
 
@@ -2052,7 +2126,8 @@ func _rpc_input(packet: PackedByteArray) -> void:
 
 func _receive_input(slot: int, packet: PackedByteArray) -> void:
 	if state == State.RUNNING and _receivers.has(slot):
-		(_receivers[slot] as RefCounted).call("receive", packet)
+		var tick := int(match_server.get("tick")) if is_instance_valid(match_server) else -1
+		(_receivers[slot] as RefCounted).call("receive", packet, tick)   # trames trop en avance rejetées (audit point 11)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)   # canal 1 = instantanés
@@ -2501,11 +2576,17 @@ func _tick_stats(now: int) -> void:
 		net_stats["dropped_hits"] = int(_replicator.get("dropped_hits"))
 		var merged := 0
 		var dupes := 0
+		var ahead := 0
+		var denied := 0
 		for slot: int in _receivers:
 			merged += int((_receivers[slot] as RefCounted).get("merged"))
 			dupes += int((_receivers[slot] as RefCounted).get("duplicates"))
+			ahead += int((_receivers[slot] as RefCounted).get("ahead"))
+			denied += int((_receivers[slot] as RefCounted).get("budget_denied"))
 		net_stats["in_merged"] = merged   # trames d'invités fusionnées (tampon plein) : appuis décalés d'un tick
 		net_stats["in_dupes"] = dupes
+		net_stats["in_ahead"] = ahead   # trames trop en avance du tick de l'hôte, rejetées (audit point 11)
+		net_stats["in_budget_denied"] = denied   # pas de rattrapage refusés : budget de pas épuisé (audit point 11)
 	elif _world != null:
 		var wc: Dictionary = _world.get("counters")
 		net_stats["entities"] = int(_world.call("replica_count"))

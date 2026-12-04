@@ -936,10 +936,15 @@ func _step(delta: float) -> void:
 ## Mémoire d'entrée (F7) : un appui recharge sa mémoire, qui s'use d'un tick à chaque tick sans appui. Les ticks de
 ## simulation sont fixes (60 Hz) : la durée est la même chez l'hôte et l'invité qui rejouent les mêmes trames.
 func _tick_input_buffers(frame: RefCounted) -> void:
-	var keep := _sec_to_ticks(float((GameData.get_domain("hero_controller").get("input", {}) as Dictionary)
-		.get("buffer_seconds", 0.0))) + 1
+	var keep := _input_buffer_ticks() + 1
 	_dash_buffer = keep if frame.has(InputFrame.DASH) else maxi(_dash_buffer - 1, 0)
 	_jump_buffer = keep if frame.has(InputFrame.JUMP) else maxi(_jump_buffer - 1, 0)
+
+
+## Mémoire d'entrée (F7) en ticks : `hero_controller.json > input > buffer_seconds`. Sert aussi au clic (audit, point 6).
+func _input_buffer_ticks() -> int:
+	return _sec_to_ticks(float((GameData.get_domain("hero_controller").get("input", {}) as Dictionary)
+		.get("buffer_seconds", 0.0)))
 
 
 func _can_jump() -> bool:
@@ -1157,7 +1162,11 @@ func _request_attack() -> void:
 			_start_plunge()
 		return
 	if is_attacking:
-		_attack_buffered = true  # le clic est gardé en mémoire : l'enchaînement reste fluide
+		# Le clic est gardé en mémoire pour un enchaînement fluide, mais seulement dans la mémoire d'entrée (F7) avant
+		# la fin d'un coup du combo : un clic au début d'un finisher ne déclenche plus un coup de plus (audit, point 6).
+		# Les ruées (percée, coup chargé) le gardent sur toute leur durée (GDD, « Percée enchaînée »).
+		if _special_kind != "" or _attack_runner.ticks_left() <= _input_buffer_ticks():
+			_attack_buffered = true
 		return
 	_start_attack()
 
@@ -1396,6 +1405,9 @@ func _start_attack() -> void:
 	if hero_id == "severe":
 		var crescent_step: int = _roster_kit.crescents.next_step()
 		if crescent_step < 0:
+			# Aucun croissant prêt (retour, séparation) : le clic reste en mémoire et part au retour d'un croissant
+			# (`_process_attack` le relance à chaque tick ; un dash ou un étourdissement l'efface). Audit, point 6.
+			_attack_buffered = true
 			return
 		_combo_step = crescent_step
 	_consume_return_cut()

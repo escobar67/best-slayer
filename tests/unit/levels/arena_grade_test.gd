@@ -41,6 +41,28 @@ func test_apply_sets_the_curve_and_the_day_haze_without_accumulating() -> void:
 	assert_bool(env.fog_light_color.is_equal_approx(Color(str(p["fog_color"])))).is_true()
 
 
+func test_saturation_ramp_is_bounded_by_the_day_cap() -> void:
+	# Audit du 2026-12-04, point 14 : la rampe ne dépasse jamais le plafond, elle descend en dessous en fin de partie
+	var ramp := {"start": 1.0, "end": 0.72, "time_s": 1500.0}
+	var p := {"saturation_cap": 0.94}
+	assert_float(ArenaGrade.saturation_at(0.0, ramp, p)).is_equal_approx(0.94, 0.0001)
+	assert_float(ArenaGrade.saturation_at(750.0, ramp, p)).is_equal_approx(0.86, 0.0001)
+	assert_float(ArenaGrade.saturation_at(1500.0, ramp, p)).is_equal_approx(0.72, 0.0001)
+	assert_float(ArenaGrade.saturation_at(9000.0, ramp, p)).is_equal_approx(0.72, 0.0001)
+
+
+func test_saturation_ramp_without_cap_follows_the_ramp() -> void:
+	var ramp := {"start": 1.0, "end": 0.72, "time_s": 1500.0}
+	assert_float(ArenaGrade.saturation_at(0.0, ramp, {})).is_equal_approx(1.0, 0.0001)
+	assert_float(ArenaGrade.saturation_at(1500.0, ramp, {})).is_equal_approx(0.72, 0.0001)
+
+
+func test_desaturation_ramp_comes_from_the_data() -> void:
+	var ramp := ArenaGrade.desaturation()
+	assert_bool(ramp.has("start") and ramp.has("end") and ramp.has("time_s")).is_true()
+	assert_float(float(ramp["end"])).is_less(float(ramp["start"]))
+
+
 func test_unknown_profile_changes_nothing() -> void:
 	var env := Environment.new()
 	ArenaGrade.apply(env, "aube")

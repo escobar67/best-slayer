@@ -147,10 +147,29 @@ class Receiver extends RefCounted:
 	var duplicates := 0
 	var malformed := 0
 	var merged := 0
+	## Audit point 11 : avance au plus, en ticks, d'une trame sur le tick de l'hôte (net.json > input_max_lead_ticks,
+	## 0 = pas de contrôle). Le tick de l'invité (compteur de son héros) n'est pas celui de l'hôte : l'écart
+	## « tick de la trame − tick de l'hôte » de référence est pris à la première trame (et à chaque remise à zéro), puis
+	## abaissé quand l'invité prend du retard ; une trame au-delà de référence + max_lead_ticks est rejetée (`ahead`,
+	## elle reviendra dans les paquets suivants, redondance). Si l'invité reste en avance max_lead_ticks ticks de suite
+	## (l'hôte s'est figé et a perdu des ticks), la référence est reprise (`reanchored`) : le budget de pas
+	## (`step_credit`) borne de toute façon ce que joue son héros.
+	var max_lead_ticks := 0
+	## Compteurs (journal réseau) : trames rejetées trop en avance, références reprises, pas de rattrapage refusés.
+	var ahead := 0
+	var reanchored := 0
+	var budget_denied := 0
+	## Audit point 11 : pas de rattrapage encore permis au héros (host_inputs, net.json > input_step_budget_margin ;
+	## −1 : pas encore initialisé, vaut alors la marge). Au plus N + marge pas sur toute fenêtre de N ticks de l'hôte.
+	var step_credit := -1
 	var _buffer: Array = []
+	var _lead_base := 0
+	var _has_lead_base := false
+	var _ahead_since := -1
 
 	## Lit un paquet : garde ses trames nouvelles. Renvoie leur nombre (0 pour un paquet illisible ou déjà vu).
-	func receive(bytes: PackedByteArray) -> int:
+	## `host_tick` : tick de l'hôte à la réception (contrôle d'avance, `max_lead_ticks`) ; −1 : pas de contrôle.
+	func receive(bytes: PackedByteArray, host_tick := -1) -> int:
 		var frames: Array = load(SCRIPT_PATH).decode(bytes)
 		if frames.is_empty():
 			malformed += 1
@@ -161,6 +180,8 @@ class Receiver extends RefCounted:
 			if t <= last_tick and t >= last_tick - RESET_GAP:
 				duplicates += 1
 				continue
+			if host_tick >= 0 and max_lead_ticks > 0 and not _lead_ok(t, host_tick):
+				continue
 			last_tick = t
 			_buffer.append(f)
 			added += 1
@@ -168,6 +189,26 @@ class Receiver extends RefCounted:
 			_merge_oldest()
 		received += added
 		return added
+
+	## Contrôle d'avance d'une trame nouvelle `t` reçue au tick `host_tick` de l'hôte (voir `max_lead_ticks`). Vrai si
+	## elle est gardée.
+	func _lead_ok(t: int, host_tick: int) -> bool:
+		var offset := t - host_tick
+		if not _has_lead_base or t < last_tick - RESET_GAP:   # première trame ou compteur de l'invité remis à zéro
+			_lead_base = offset
+			_has_lead_base = true
+		elif offset > _lead_base + max_lead_ticks:
+			if _ahead_since < 0:
+				_ahead_since = host_tick
+			if host_tick - _ahead_since < max_lead_ticks:
+				ahead += 1
+				return false
+			_lead_base = offset   # en avance depuis max_lead_ticks ticks : l'hôte a perdu des ticks, référence reprise
+			reanchored += 1
+		else:
+			_lead_base = mini(_lead_base, offset)
+		_ahead_since = -1
+		return true
 
 	## Fusionne la plus ancienne trame en attente dans la suivante (ses appuis gardés, sa direction remplacée).
 	func _merge_oldest() -> void:

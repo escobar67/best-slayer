@@ -33,6 +33,8 @@
 		"targeting": { "damage_threat_bonus": 6.0, "damage_half_life": 3.0 },
 		"knockback_resist": 0.7,
 		"scale": 1.6,
+		"_doc_visual": "Signalement d'un Élite (audit point 16, 2026-12-04, enemy_base.gd > _make_elite) : il garde la teinte de son type (bible artistique §4 : rouge = corps à corps, vert acide = tirs, orange = feu) ; il se reconnaît à sa taille (scale) et à un liseré neutre blanc-argent : rim = intensité du liseré (StandardMaterial3D.rim, 0 à 1), rim_tint = part de la couleur du corps dans le liseré (0 = blanc de la lumière, neutre). Pas d'or : réservé aux récompenses.",
+		"visual": { "rim": 0.9, "rim_tint": 0.0 },
 		"affixes": {
 			"rapide": { "label": "Rapide", "speed_mult": 1.35, "prep_mult": 0.85 },
 			"blinde": { "label": "Blindé", "armor": 50 },
