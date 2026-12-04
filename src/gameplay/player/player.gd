@@ -171,6 +171,9 @@ var _air_cast_used := false
 ## flottants). Recharge du dash restante ; `_dash_cooldown_left` la lit et l'écrit en secondes (objets, augments, tests),
 ## arrondie au tick supérieur : une recharge de 0,7 s dure 42 ticks.
 var _dash_cd_ticks := 0
+## Ticks écoulés depuis le DÉBUT du dernier dash (borné) : sert au plancher de F4 pour les réductions de recharge
+## (Sablier). Audit du 2026-12-04, point 58.
+var _dash_age_ticks := 999
 ## Mémoire d'entrée (GDD Contrôleur F7, `hero_controller.json > input > buffer_seconds`) : ticks pendant lesquels un
 ## appui sur dash ou saut reste valable s'il ne pouvait pas partir tout de suite (recharge, étourdissement, coup).
 ## Audit du 2026-12-04, point 5.
@@ -822,6 +825,7 @@ func _step(delta: float) -> void:
 		_roster_kit.tick(delta)
 	_tick_entrance_lock(frame)
 	_dash_cd_ticks = maxi(_dash_cd_ticks - 1, 0)
+	_dash_age_ticks = mini(_dash_age_ticks + 1, 999)
 	_hurt_ticks = maxi(_hurt_ticks - 1, 0)
 	_stagger_ticks = maxi(_stagger_ticks - 1, 0)
 	_plunge_recover = maxi(_plunge_recover - 1, 0)
@@ -1028,6 +1032,12 @@ func dash_cooldown_min() -> float:
 		+ float(dash_cfg.get("cooldown_min_extra_seconds", 0.25))
 
 
+## Part du plancher de F4 qui reste à courir : le dash n'est jamais prêt avant `dash_cooldown_min()` après son début.
+## Exemple : Fantassin (dash de 9 ticks), kill au tick du départ → 0,4 s ; 30 ticks plus tard → 0,4 − 0,5 → 0.
+func _dash_floor_left() -> float:
+	return maxf(dash_cooldown_min() - float(_dash_age_ticks) / TICKS_PER_SECOND, 0.0)
+
+
 func refund_dash_cooldown(fraction: float) -> void:
 	_dash_cooldown_left = maxf(0.0, _dash_cooldown_left - _dash_cooldown_total() * fraction)
 
@@ -1082,6 +1092,7 @@ func _start_dash(input_dir: Vector3) -> void:
 	if not is_on_floor():
 		_air_dash_used = true
 	_dash_cooldown_left = _dash_cooldown_total()
+	_dash_age_ticks = 0
 	_squash(Vector3(1.25, 0.8, 1.25))
 	# Objet « Dague Phase » : écho qui frappe au point de départ
 	var echo := special_count("dash_echo")
@@ -2487,7 +2498,8 @@ func on_enemy_killed(_enemy: Node3D) -> void:
 	var hourglass := special_count("hourglass")
 	if hourglass > 0:
 		var cut := ItemDB.special_param("hourglass", "cooldown_cut", 0.5) * hourglass
-		_dash_cooldown_left = maxf(_dash_cooldown_left - cut, 0.0)
+		# Plancher de F4 (Contrôleur du héros) pour le dash, audit du 2026-12-04 point 58
+		_dash_cooldown_left = HeroKit.cooldown_after_cut(_dash_cooldown_left, cut, _dash_floor_left())
 		# Le plancher de recharge du héros (Demain-9 : 1 s) vaut aussi pour le Sablier
 		_skill_cooldown_left = HeroKit.cooldown_after_cut(_skill_cooldown_left, cut,
 			float(hero.get("skill", {}).get("cooldown_cut_floor", 0.0)))
