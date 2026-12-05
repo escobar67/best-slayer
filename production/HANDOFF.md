@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-05 nuit (Claude, fil « Rééquilibrer les kits des 4 héros ») : **Sceau de Sévère** (audit des héros, priorité 2).
+  Pulsation 32 → 20, rayon 3,6 ; la détonation monte avec les pulsations déjà tombées : 40 + 25 par pulsation
+  (`roster_kit.gd > _zone_total`). Poser plusieurs Sceaux d'affilée ne paie plus. data_version 141. Non joué à la main.
 - 2026-12-05 nuit (Claude, fil « Rééquilibrer les kits des 4 héros ») : **abus de Brèche corrigés** (audit des héros,
   priorité 2). La garde stocke les dégâts avant armure (`packet.base`), conversion 0,6, plafond 40 ; pas d'attaque
   pendant la garde ; déplacement ×0,7 en garde ; à l'expiration, un stock non lancé part tout seul (`auto_throw`).
