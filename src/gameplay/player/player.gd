@@ -3272,7 +3272,7 @@ func rust_rip(enemy: Node3D, reduce_cooldown: bool) -> float:
 		# Audit des héros 2026-12-05 : un éclat dans le vide ne charge plus l'ultime (un ultime toutes les 18 s sur un boss)
 		if _burst_gain_lock_ticks <= 0 and not others.is_empty():
 			_ult.gain("burst")
-	return float(p.get("rip_damage_per_mark", 8.0)) * marks * stat("skill_damage_mult")
+	return float(p.get("rip_damage_per_mark", 12.0)) * marks * stat("skill_damage_mult")
 
 
 ## La lame (ou l'ultime) a touché un ennemi. La jauge est remplie par `_on_hit_landed_for_ult` (tous les coups).

@@ -167,7 +167,7 @@
   "balance": {
     "_doc": "Rotation de référence F1 (GDD Héros & compétences) : touches de la compétence sur une cible par lancer et dégâts fixes en plus. Estimation à partir du kit, à remplacer par une mesure en jeu. Trois pulsations puis détonation (detonation_damage).",
     "skill_hits_per_cast": 3,
-    "skill_bonus_per_cast": 26.0,
+    "skill_bonus_per_cast": 115.0,
     "control_bonus": 0.0,
     "measured": {"_doc": "Mesure en jeu au banc d'essai (tools/balance/banc_mannequins.gd, 2026-12-02, niveau 1 sans objet, bot sans ultime) : DPS sur une cible au gabarit du Contremaître (boss_dps_l1, réparti entre combo et compétence ou passif : boss_melee / boss_skill) et moyenne d'un groupe serré et d'une vague étalée de 8 mannequins (wave_dps_l1). Recale le modèle des tests (balance_model.gd > calibration) et vérifie le profil de rôle (roles.json > damage_profile). À relancer après tout changement de kit.", "boss_dps_l1": 74.5, "wave_dps_l1": 350.3, "boss_melee_dps_l1": 46.2, "boss_skill_dps_l1": 28.3}
   },

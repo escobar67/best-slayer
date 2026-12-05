@@ -60,7 +60,7 @@ malin que lui. Quand on encaisse, on comprend pourquoi : on a ignoré un télég
    (quelques ticks pendant lesquels une zone de frappe balaie l'arc et touche ce qu'elle croise, une fois par cible
    par attaque), **récupération**. Les durées viennent des données de l'attaque ; elles sont mises à l'échelle par
    `attack_speed`.
-5. **Combo du Fantassin Rouillé** (héros n°1) : 3 coups (10 / 10 / 22 de base, recul 4 / 4 / 12), arc de ±70°,
+5. **Combo du Fantassin Rouillé** (héros n°1) : 3 coups (12 / 12 / 30 de base depuis l'audit des héros du 2026-12-05, recul 4 / 4 / 14), arc de ±70°,
    portée 2,8 m, dans la direction de la caméra, avec un petit pas en avant. Le 3e coup (**finisher**) est plus lent
    (×1,4), plus large, repousse fort et **interrompt** la préparation d'un ennemi non-Élite. Un clic pendant un coup
    est mémorisé ; la fenêtre de combo après un coup est de 0,4 s ; un dash annule l'attaque et conserve le combo
@@ -220,7 +220,7 @@ Dans `assets/data/` (`combat_attacks.json` pour les attaques, `combat_rules.json
 
 | Réglage | Valeur | Plage sûre | Effet |
 |---|---|---|---|
-| Dégâts du combo | 10 / 10 / 22 | ±50 % | Rythme de mise à mort |
+| Dégâts du combo | 12 / 12 / 30 | ±50 % | Rythme de mise à mort |
 | Recul du combo | 4 / 4 / 12 | 2 – 16 | Contrôle de foule, seuil d'interruption |
 | Phases (ticks) | 3/3/8 et 6/4/10 | ±2 ticks | Réactivité / lisibilité pour l'adversaire |
 | Arc / portée | 140° / 2,8 m | 90 – 180° / 2 – 4 m | Facilité de toucher |
