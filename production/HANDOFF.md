@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-05 soir (Claude, fil « Régler l'éclairage et le post-traitement », branche `claude/project-thread-o1aq0k`) :
+  **éclairage chaud / froid de la Fonderie** (note du rendu du 2026-12-05, point 1 : « lumière bleue plate », note 4/10,
+  post-traitement 3/10). Constat en Forward+ (Vulkan logiciel) : un voile bleu de brouillard volumétrique (0,004) et
+  une brume exponentielle forte (0,009) noyaient toute l'arène, soleil froid à 0,7. Maintenant : lumière principale
+  chaude et basse (ombres longues), nouvelle lumière d'appoint froide sans ombre à l'opposé (nœud `Appoint`,
+  `arena_look.gd`, clés `fill_*` du rendu peint, absente si `fill_energy` manque : Cour et Radôme inchangés), ambiance
+  plus basse, brume de profondeur légère (`fog_density` 0,0045), brouillard volumétrique clair qui prend les rayons du
+  soleil (`moon_fog_energy`), SSAO et lueur un peu plus forts. Le rendu « classique » rend le soleil, son orientation et
+  la brume d'origine. Réglages : `arena_fonderie.json > lighting_peint`. Étalonnage `ArenaGrade` inchangé.
+  Captures avant / après : `production/qa/evidence/eclairage-2026-12-05/`. data_version 133. À valider sur le PC (GPU).
 - 2026-12-05 (Claude, fil « Appliquer l'avis sur les portails », branche `claude/renforts-distance-*`) : **renforts de
   boss à 4 m minimum du héros** (avis extérieur, priorité 2). `SpawnPlacer.keep_away` (pur, sans hasard) écarte le point
   demandé par le boss (Contremaître, Grand Recycleur, œufs de la Mère Crachat), `arena_waves.json > boss_add_min_distance`.
