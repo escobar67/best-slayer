@@ -6,6 +6,7 @@ extends Node
 ##   NETPROBE refused code=data_version guest=27 host=29
 ##   NETPROBE running role=guest                    la partie a démarré
 ##   NETPROBE roster 1:fantassin,2:breche           héros présents dans l'arène de ce poste
+##   NETPROBE scene res://src/levels/radome/…       scène de partie chargée par ce poste (carte de l'hôte, `--map`)
 ##   NETPROBE pos tick=240 1:0.00,0.10,3.00 2:…     état des héros envoyé (hôte) ou appliqué (invité), toutes les secondes
 ##   NETPROBE stats {…}                             mesures de la seconde (débits, instantanés, empreintes)
 ##   NETPROBE result role=host code=0 reason=done … dernière ligne (code de sortie du processus)
@@ -105,6 +106,8 @@ func _on_running() -> void:
 		_say("round n=%d" % _round)
 	_say("running role=%s" % str(session.get("role")))
 	_say("roster %s" % ",".join(session.call("hero_roster")))
+	var scene := get_tree().current_scene
+	_say("scene %s" % (scene.scene_file_path if scene != null else ""))
 
 
 func _on_state(tick: int, heroes: Array) -> void:

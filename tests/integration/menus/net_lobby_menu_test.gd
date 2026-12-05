@@ -8,8 +8,9 @@ const NetSession := preload("res://src/net/net_session.gd")
 const FakeTransport := preload("res://src/net/fake_transport.gd")
 const NetLobbyPanel := preload("res://src/ui/net_lobby_panel.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const MapCatalog := preload("res://src/core/map_catalog.gd")
 const PlayerColors := preload("res://src/core/player_colors.gd")
-const SETTINGS_KEYS := ["mode", "seed", "hero", "difficulty", "mutators", "resume", "team_mode"]
+const SETTINGS_KEYS := ["mode", "seed", "hero", "difficulty", "map", "mutators", "resume", "team_mode"]
 
 var session: Node
 var _saved := {}
@@ -50,6 +51,7 @@ func _root_session(loaded: Array = []) -> Dictionary:
 func _host_panel(addresses: Array = ["192.168.1.20"]) -> Control:
 	MatchSettings.hero = "fantassin"
 	MatchSettings.difficulty = "normal"
+	MatchSettings.map = "cour"
 	var menu := await _menu()
 	var panel := menu.find_child("NetLobbyPanel", true, false) as Control
 	panel.set("local_addresses", addresses)
@@ -188,7 +190,7 @@ func test_host_hero_mode_and_difficulty_buttons_cycle_with_press_and_left() -> v
 	# Assert
 	assert_array(session.call("lobby_players")).is_equal([{"slot": 1, "hero_id": "breche"}])
 	assert_str(hero.text).contains("Brèche")
-	assert_dict(session.get("lobby_options")).is_equal({"mode": "complete", "difficulty": "difficile"})
+	assert_dict(session.get("lobby_options")).is_equal({"mode": "complete", "difficulty": "difficile", "map": "cour"})
 	assert_str((panel.get_node("DifficultyButton") as Button).text).is_equal(
 		tr("net.lobby.difficulty").format({"difficulty": "Difficile"}))
 	# Gauche → précédent (manette, clavier)
@@ -212,6 +214,54 @@ func test_start_uses_the_lobby_mode_and_difficulty() -> void:
 	assert_str(str(setup.get("mode"))).is_equal("complete")
 	assert_str(str(setup.get("difficulty"))).is_equal("cauchemar")
 	assert_array(loaded).contains([NetSession.ARENA])
+
+
+func test_host_map_button_cycles_and_start_loads_that_map() -> void:
+	# Arrange : salon ouvert depuis le menu, carte du menu = Cour
+	var loaded: Array = []
+	_root_session(loaded)
+	var panel := await _host_panel()
+	var map_button := panel.get_node("MapButton") as Button
+	assert_bool(map_button.visible).is_true()
+	var maps := GameData.get_domain("arena_maps")
+	var order := NetSession.online_maps(maps)
+	# Act : appui → carte suivante jouable en ligne
+	map_button.pressed.emit()
+	var next := order[1]
+	# Assert : la carte change et son nom est affiché ; « Lancer » charge sa scène
+	assert_str(str((session.get("lobby_options") as Dictionary)["map"])).is_equal(next)
+	assert_str(map_button.text).is_equal(tr("net.lobby.map").format({"map": NetLobbyPanel.map_label(maps, next, tr)}))
+	(panel.get_node("StartButton") as Button).pressed.emit()
+	assert_str(str((session.get("setup") as Dictionary)["map"])).is_equal(next)
+	assert_array(loaded).contains([MapCatalog.scene(maps, next)])
+
+
+func test_start_announces_the_map_the_host_really_loads() -> void:
+	# Arrange : carte inconnue posée sans passer par `set_lobby_options`
+	var loaded: Array = []
+	_root_session(loaded)
+	var panel := await _host_panel()
+	session.set("lobby_options", {"mode": "tranche", "difficulty": "normal", "map": "volcan"})
+	# Act
+	(panel.get_node("StartButton") as Button).pressed.emit()
+	# Assert : l'hôte annonce la carte par défaut, celle qu'il charge
+	assert_str(str((session.get("setup") as Dictionary)["map"])).is_equal("cour")
+	assert_array(loaded).contains([NetSession.ARENA])
+
+
+func test_host_lobby_starts_on_the_map_chosen_in_the_menu() -> void:
+	# Arrange : le Radôme choisi sur l'écran de lancement
+	_root_session()
+	MatchSettings.map = "radome"
+	var menu := await _menu()
+	var panel := menu.find_child("NetLobbyPanel", true, false) as Control
+	panel.set("local_addresses", ["192.168.1.20"])
+	# Act
+	(menu.find_child("NetHostButton", true, false) as Button).pressed.emit()
+	await await_idle_frame()
+	# Assert
+	assert_str(str((session.get("lobby_options") as Dictionary)["map"])).is_equal("radome")
+	MatchSettings.map = "cour"
 
 
 func test_share_line_lists_the_local_and_private_network_addresses() -> void:
@@ -250,7 +300,7 @@ func test_guest_lobby_shows_hero_ready_and_the_host_options() -> void:
 	session.set("role", "guest")
 	session.set("my_slot", 2)
 	session.set("lobby", {1: {"hero_id": "fantassin"}, 2: {"hero_id": "severe"}})
-	session.set("lobby_options", {"mode": "complete", "difficulty": "difficile"})
+	session.set("lobby_options", {"mode": "complete", "difficulty": "difficile", "map": "radome"})
 	session.set("state", NetSession.State.LOBBY)
 	# Act
 	session.emit_signal("lobby_changed")
@@ -261,6 +311,8 @@ func test_guest_lobby_shows_hero_ready_and_the_host_options() -> void:
 	assert_bool(ready.visible).is_true()
 	assert_str(ready.text).is_equal(tr("net.lobby.ready"))
 	assert_str((panel.get_node("Options") as Label).text).contains("Difficile")
+	assert_str((panel.get_node("Options") as Label).text).contains(tr("map.radome"))
+	assert_bool((panel.get_node("MapButton") as Button).visible).is_false()
 	assert_bool((panel.get_node("StartButton") as Button).visible).is_false()
 	assert_bool((panel.get_node("ModeButton") as Button).visible).is_false()
 	assert_bool((panel.get_node("ConnectButton") as Button).visible).is_false()

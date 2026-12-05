@@ -45,12 +45,16 @@ func test_each_map_has_a_loadable_scene_and_texts() -> void:
 			assert_str(tr(str(m[key]))).is_not_equal(str(m[key]))
 
 
-func test_online_coop_plays_the_default_map_for_offline_only_maps() -> void:
-	assert_str(MapCatalog.online_id(maps, "radome")).is_equal("cour")
-	assert_str(MapCatalog.online_id(maps, "fonderie")).is_equal("cour")   # pas encore transmise aux invités
-	assert_str(MapCatalog.online_id(maps, "cour")).is_equal("cour")
-	# La Cour de jour n'est pas encore transmise aux invités : la coop en ligne joue la Cour de nuit
-	assert_str(MapCatalog.online_id(maps, "cour_jour")).is_equal("cour")
+func test_online_coop_plays_every_map_since_the_map_is_sent_to_guests() -> void:
+	# Depuis le 2026-12-05, l'hôte transmet la carte aux invités (`net_session.gd > setup.map`)
+	for id: String in ["cour", "cour_jour", "radome", "fonderie"]:
+		assert_str(MapCatalog.online_id(maps, id)).is_equal(id)
+
+
+func test_online_coop_plays_the_default_map_for_an_offline_only_map() -> void:
+	var data := {"default": "a", "order": ["a", "b"], "maps": {"a": {"online": true}, "b": {"online": false}}}
+	assert_str(MapCatalog.online_id(data, "b")).is_equal("a")
+	assert_str(MapCatalog.online_id(data, "a")).is_equal("a")
 
 
 func test_arena_cfg_applies_overrides_without_touching_the_data() -> void:

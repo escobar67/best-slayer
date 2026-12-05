@@ -20,6 +20,10 @@ def fail(msg):
     sys.exit(1)
 
 
+def scene(ls):
+    return next((l.split(" ", 1)[1] for l in ls if l.startswith("scene ")), "")
+
+
 def roster(ls):
     return next((l.split(" ", 1)[1] for l in ls if l.startswith("roster ")), "")
 
@@ -73,6 +77,8 @@ for n, g, code in guests:
         fail("la partie n'a pas démarré chez l'hôte et l'invité %d" % n)
     if roster(g) != roster(host) or roster(host) == "":
         fail("héros différents : hôte « %s », invité %d « %s »" % (roster(host), n, roster(g)))
+    if scene(g) != scene(host) or scene(host) == "":
+        fail("cartes différentes : hôte « %s », invité %d « %s »" % (scene(host), n, scene(g)))
     gp = positions(last_round(g))
     common = sorted(set(hp) & set(gp))
     if len(common) < 3:
@@ -171,4 +177,4 @@ for n, g, code in guests:
     summary.append("invité %d → emplacement %d, %d états comparés, déplacé de %.1f m%s" % (n, slot, len(common), moved, extra))
 if host_code != 0:
     fail("l'hôte s'est terminé avec le code %d" % host_code)
-print("OK : héros « %s » identiques partout ; %s" % (roster(host), " ; ".join(summary)))
+print("OK : héros « %s » identiques partout, carte %s ; %s" % (roster(host), scene(host), " ; ".join(summary)))

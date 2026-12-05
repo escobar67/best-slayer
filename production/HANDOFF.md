@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-05 nuit (Claude, tâche planifiée, branche `claude/project-thread-i675rk`) : **coop en ligne sur toutes les
+  cartes**. Avant : la coop en ligne jouait toujours la Cour de nuit (`net_session.gd` chargeait `ARENA`). Maintenant
+  l'hôte choisit la carte au salon (bouton « Carte », départ = carte de l'écran de lancement), elle part aux invités
+  dans `setup.map` avec la graine, l'invité la valide (`parse_setup` : carte connue et `online`) et charge la même scène
+  (`NetSession.arena_path`). `arena_maps.json` : `online: true` partout, `data_version` 127. Harnais : `--map=<id>`
+  (`tools/net/run_two.sh`), la sonde écrit la scène chargée et le verdict la compare. Vérifié à deux jeux reliés
+  (connect, match, predict) sur Cour de jour, Radôme et Fonderie : même scène, empreintes identiques, prédiction OK.
+  Captures `production/qa/evidence/net-salon-*-carte-2026-12-05.png`. Constat hors chantier : la pointe de débit du
+  scénario `match` dépasse parfois 40 ko/s sur la Cour, aussi sur `main` (46,5 ko/s mesurés dans le cloud).
 - 2026-12-04 (Claude, fil « Corriger les défauts de l'audit ») : **audit complet, dernier lot (4 points)** :
   14 — désaturation progressive portée par le décor de la Cour (paramètre global `decor_saturation`, shaders du décor),
   plus par l'Environment ; la Fonderie garde son plafond sur l'Environment ; 44 — métal, rugosité, usure procédurale et
@@ -2341,8 +2350,8 @@
   HUD (le masquer pendant le K.O. ? décision d'interface) ; Demain-9 mort solo non capturée.
   **2026-11-27 (Claude, tâche planifiée cloud, branche `claude/2026-11-27-camera-mort-demain9`)** : les deux restes faisables sans carte graphique sont clos. Barre de compétences pendant le K.O. : déjà réglée par la PR #115 (fondu à la mort, retour à la réapparition). Demain-9 mort solo capturée depuis la vraie caméra pilotée (`capture_entrance.gd -- demain_9 mort dos 8 camera`, 8 images, `err=0` à chaque image, passage au plan de réapparition à 3 s) : planche `production/qa/evidence/camera-demain_9-mort-planche-2026-11-25.png` (date du nom imposée par l'outil, prise le 27). Constat : visage et buste sous le décompte comme pour le Fantassin, mais Demain-9 tombe sur le dos jambes vers le haut de l'écran et le texte « Réapparition dans… » traverse ses jambes (images 3 à 7) ; aucun réglage changé (cadrage à juger par Juan David : `aim_fwd` propre à Demain-9 dans `heroes/demain_9.json > entrance > camera > death` si besoin). Reste : validation sur carte graphique.
 - 2026-11-25 (Claude, PR #102 puis #105) : arrivées, morts et relèves jouées par le squelette (voir « Fait »). Reste : arrivée des invités réseau (leurs répliques n'ont que mort et relève), pose de canalisation du sauveteur pendant la relève, validation en jeu par Juan David sur carte graphique.
-- 2026-11-25 (Claude) : **Le Radôme 12** est jouable et choisi au lancement (PR #98). Reste : coop en ligne sur
-  le Radôme (protocole de lancement : la carte n'est pas encore transmise aux invités), décor fidèle à la planche
+- 2026-11-25 (Claude) : **Le Radôme 12** est jouable et choisi au lancement (PR #98). Reste (coop en ligne faite
+  le 2026-12-05, voir « Fait ») : décor fidèle à la planche
   (dôme géodésique, modules), lumière de jour finale. Ne pas reprendre ailleurs.
 - 2026-11-23 (Claude) : **style d'interface nouveau en attente de validation** par Juan David
   (`design/ux/style-interface.md`, statut brouillon). La tâche du matin ne restyle aucun autre écran tant que ce guide
@@ -2408,6 +2417,10 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-12-05 (Claude, coop sur toutes les cartes)** : Juan David lance une coop en ligne avec un ami sur le Radôme
+  puis la Fonderie (bouton « Carte » du salon). Vérifier : même décor chez les deux, collisions des socles de la
+  Fonderie chez l'invité, portails du Radôme, écran de chargement. Le retour après redémarrage d'un invité sur une autre
+  carte que la Cour n'est pas encore couvert par un test automatique.
 - **2026-12-04 (Claude, à-coups des boss, PR #206)** : sur le PC, lancer `tools/perf/mesure_partie_chargee.bat` (rapport
   avec rendu) et regarder les images autour des boss (18:14 et 27:57 dans le rapport cloud). Si une arrivée dépasse
   33 ms avec rendu, c'est la 1re image (shaders, effets) : piste suivante, préchauffer matières et particules de
