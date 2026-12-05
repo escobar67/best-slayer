@@ -93,14 +93,14 @@
     "name": "Braise royale"
   },
   "animation_bank": {
-    "_doc": "Prototype du 2026-12-03 : clips pro reciblés depuis Quaternius UAL (CC0) par tools/art/recibler_ual_severe.gd, à la place des clips écrits à la main (tools/blender/severe_motion.py). enabled = false : retour aux clips d'origine. clips : clé du profil de roster_animator.gd (idle, combo, charge, skill, ultimate, hit, death…) -> nom du clip dans la bibliothèque. Lévitation, élévation, dash et plongeon gardent leurs clips propres (aucun équivalent dans la banque).",
+    "_doc": "Prototype du 2026-12-03 : clips pro reciblés depuis Quaternius UAL (CC0) par tools/art/recibler_ual_severe.gd, à la place des clips écrits à la main (tools/blender/severe_motion.py). enabled = false : retour aux clips d'origine. clips : clé du profil de roster_animator.gd (idle, combo, charge, skill, ultimate, hit, death…) -> nom du clip dans la bibliothèque. Lévitation, élévation, dash et plongeon gardent leurs clips propres (aucun équivalent dans la banque), l'ultime aussi (Couronne, validée par Juan David le 2026-12-05). Combo : lancers alternés main gauche, main droite, puis « Explosion » (bras levés puis frappe des deux bras) ; clic droit tenu : « Incantation », bras levé (tools/art/composer_severe.gd).",
     "enabled": true,
     "library": "res://assets/animations/severe_banque.res",
     "name": "banque",
     "clips": {
       "idle": "Spell_Simple_Idle_Loop",
-      "combo": ["Punch_Jab", "Punch_Cross", "Spell_Simple_Shoot"],
-      "charge": "Spell_Simple_Enter", "skill": "Interact", "ultimate": "Spell_Simple_Shoot", "charge_hold": "Spell_Simple_Enter", "release": "Punch_Cross",
+      "combo": ["Punch_Cross_Gauche", "Punch_Cross", "Explosion"],
+      "charge": "Spell_Simple_Enter", "skill": "Interact", "charge_hold": "Incantation", "release": "Punch_Cross",
       "hit": "Hit_Chest",
       "death": "Death01"
     }
