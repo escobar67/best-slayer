@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-05 soir (Claude, fil « Rééquilibrer les kits des 4 héros ») : **ultimes du Fantassin, de Brèche et de Sévère
+  renforcés** (audit des héros). Fantassin : lames 18 → 30 par passage, l'éclat d'Emprise ne charge plus l'ultime s'il ne
+  touche personne (`player.gd > rust_rip`). Brèche : Citadelle 76 → 90, stock de garde ajouté (`ultimate.stock_ratio`).
+  Sévère : Couronne 82 → 95, préparation 1,0 → 0,7 s. data_version 139. Non joué à la main.
 - 2026-12-05 soir (Claude, fil « Rééquilibrer les kits des 4 héros », branche `claude/project-thread-dk9sdl`) :
   **ultime de Demain-9 refait** (audit des héros `audits/heros-2026-12-05/`, priorité 1). Avant : 1 appui de 18 + 1 écho
   sur une cible seule (36 dégâts, moins qu'un talon), préparation 1,1 s, trajet vulnérable. Maintenant `strikes` 4 appuis

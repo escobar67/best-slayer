@@ -447,7 +447,8 @@ func ultimate(direction: Vector3) -> void:
 			# Légendaire « Citadelle chargée » : le stock de garde s'ajoute à la vague (× `citadel_stock_mult`),
 			# puis Brèche reste en garde un instant pour encaisser la riposte (stock du prochain lancer)
 			var charged: float = player.stat("citadel_stock_mult")
-			damage += stored_impact * charged
+			# Audit des héros 2026-12-05 : sans le légendaire, le stock de garde s'ajoute aussi (× `stock_ratio`) au lieu d'être jeté
+			damage += stored_impact * (charged + float(ultimate_data.get("stock_ratio", 0.0)))
 			guard_left = 0.0
 			stored_impact = 0.0
 			var center := _floor_point(player.global_position)

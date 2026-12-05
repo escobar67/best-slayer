@@ -181,6 +181,27 @@ func test_breche_plunge_and_ultimate_deliver_strong_knockback() -> void:
 	assert_float(impacts[1].knockback).is_greater(impacts[0].knockback)
 
 
+func test_breche_ultimate_adds_the_guard_stock_instead_of_discarding_it() -> void:
+	# Audit des héros 2026-12-05 : le stock de garde s'ajoute à la Citadelle (× `stock_ratio`) au lieu d'être jeté
+	var scene := await _practice("breche", 3.0)
+	var hero = scene[0]
+	var dummy = scene[1]
+	var impacts: Array[RefCounted] = []
+	dummy.struck.connect(func(packet: RefCounted) -> void: impacts.append(packet))
+	var kit = hero._roster_kit
+	kit.stored_impact = 20.0
+	hero._ult_windup_ticks = -1
+	hero._release_ultimate()
+	for i in 40:
+		kit.tick(1.0 / 60.0)
+	assert_float(kit.stored_impact).is_equal(0.0)
+	assert_int(impacts.size()).is_equal(1)
+	if impacts.is_empty():
+		return
+	var u: Dictionary = _kit("breche")["ultimate"]
+	assert_float(impacts[0].base).is_equal_approx(float(u["damage"]) + 20.0 * float(u["stock_ratio"]), 0.01)
+
+
 func test_severe_crescents_park_return_and_split_once_per_target() -> void:
 	var scene := await _practice("severe", 6.4)
 	var hero = scene[0]
@@ -216,13 +237,15 @@ func test_severe_ultimate_charges_before_hitting_the_forward_cone() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_tick_hero(hero, 0, 24)
-	_tick_hero(hero, InputFrame.ULTIMATE, 59)
+	var u: Dictionary = _kit("severe")["ultimate"]
+	var windup_ticks := roundi(float(u["windup"]) * 60.0)
+	_tick_hero(hero, InputFrame.ULTIMATE, windup_ticks - 1)
 	assert_bool(hero._severe_casting()).is_true()
 	assert_int(front._events.size()).is_equal(0)
 	_tick_hero(hero, 0, 25)
 	assert_bool(hero._severe_casting()).is_false()
 	assert_int(front._events.size()).is_equal(1)
-	assert_int(front._last).is_equal(82)
+	assert_int(front._last).is_equal(int(u["damage"]))
 	assert_int(rear._events.size()).is_equal(0)
 	if not packets.is_empty():
 		assert_float(packets[0].knockback).is_equal(24.0)
