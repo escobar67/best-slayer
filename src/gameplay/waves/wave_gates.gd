@@ -38,14 +38,54 @@ static func points(cfg: Dictionary) -> Array[Vector3]:
 ## Nombre de portes ouvertes à la vague `w` avec `heroes` héros : `gates.count` (1), puis `gates.count_late` (2) à
 ## partir de la vague `gates.late_from_wave`, et au moins `gates.coop_count` (2) à plusieurs.
 ## Exemple (1 / 2 dès la vague 4 / 2 en coop) : count(1, 1) → 1 ; count(4, 1) → 2 ; count(1, 2) → 2.
-static func count(w: int, heroes: int, cfg: Dictionary) -> int:
+## Vague de Faille (`rift` vrai, avis extérieur du 2026-12-05 retenu par Juan David) : au moins `gates.rift_count` (2), puis
+## `gates.rift_count_late` (3) à partir de la vague `gates.rift_late_from_wave` (12). Toujours plafonné à `gates.max_count`
+## (4 : le plafond du mode infini, au-delà les portes ne se lisent plus et l'arène devient un anneau d'apparition).
+## Exemple : count(5, 1, cfg, true) → 2 ; count(12, 1, cfg, true) → 3.
+static func count(w: int, heroes: int, cfg: Dictionary, rift := false) -> int:
 	var g := settings(cfg)
 	var n := int(g.get("count", 1))
 	if w >= int(g.get("late_from_wave", 999)):
 		n = int(g.get("count_late", n))
 	if heroes > 1:
 		n = maxi(n, int(g.get("coop_count", n)))
-	return maxi(n, 1)
+	if rift:
+		var r := int(g.get("rift_count", n))
+		if w >= int(g.get("rift_late_from_wave", 999)):
+			r = int(g.get("rift_count_late", r))
+		n = maxi(n, r)
+	return clampi(n, 1, maxi(int(g.get("max_count", 4)), 1))
+
+
+## Complète les portes `chosen` jusqu'à `n` (vague de Faille qui ouvre une porte de plus au début de la vague) : mêmes
+## règles que `pick` (porte utilisable, pas une porte de la vague précédente s'il en reste, `min_separation` si possible),
+## sans jamais reprendre une porte déjà choisie. Résultat trié.
+static func pick_more(gate_points: Array[Vector3], chosen: Array, n: int, previous: Array, cfg: Dictionary,
+		rng: GameRng, usable: Callable = Callable()) -> Array[int]:
+	var out: Array[int] = []
+	out.assign(chosen)
+	if out.size() >= n or gate_points.is_empty():
+		return out
+	var all_ids: Array[int] = []
+	for i in gate_points.size():
+		if not out.has(i) and (not usable.is_valid() or bool(usable.call(gate_points[i]))):
+			all_ids.append(i)
+	var candidates: Array[int] = []
+	candidates.assign(all_ids.filter(func(i: int) -> bool: return not previous.has(i)))
+	if candidates.size() < mini(n - out.size(), all_ids.size()):
+		candidates = all_ids.duplicate()
+	var min_sep := float(settings(cfg).get("min_separation", 0.0))
+	while out.size() < n and not candidates.is_empty():
+		var far: Array = candidates.filter(func(i: int) -> bool:
+			for j in out:
+				if SpawnPlacer.flat_distance(gate_points[i], gate_points[j]) < min_sep:
+					return false
+			return true)
+		var choice := int(rng.pick(far if not far.is_empty() else candidates))
+		out.append(choice)
+		candidates.erase(choice)
+	out.sort()
+	return out
 
 
 ## Tire `n` portes (indices dans `gate_points`) pour la vague qui vient.
