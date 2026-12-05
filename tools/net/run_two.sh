@@ -4,7 +4,7 @@
 # Les deux jouent avec le bot scripté (--bot) ; la sonde du jeu (src/net/net_probe.gd) écrit des lignes « NETPROBE »
 # que ce script compare. Une seule commande, un verdict : « OK » (code 0) ou « ÉCHEC : motif » (code 1).
 #
-# Usage : tools/net/run_two.sh connect|match|predict|reconnect|replay <secondes> [--guest-data-version=N] [--guest-hero=ID] [--burst]
+# Usage : tools/net/run_two.sh connect|match|predict|reconnect|replay <secondes> [--guest-data-version=N] [--guest-hero=ID] [--burst] [--map=ID]
 #   connect 10                          OK si l'invité est accepté, que la partie démarre et que les deux postes voient
 #                                       les mêmes héros (même liste, mêmes positions aux mêmes ticks, héros de l'invité
 #                                       qui bouge chez l'hôte d'après SES entrées)
@@ -64,6 +64,7 @@ for EXTRA in "${@:3}"; do
 	case "$EXTRA" in
 		--guest-data-version=*) GUEST_ARGS="$GUEST_ARGS --net-fake-data-version=${EXTRA#--guest-data-version=}";;
 		--guest-hero=*) GUEST_HERO="${EXTRA#--guest-hero=}";;
+		--map=*) HOST_EXTRA="$HOST_EXTRA $EXTRA";;
 		--burst) LINK="$LINK --net-burst=3-8";;
 		*) echo "Option inconnue : $EXTRA"; exit 2;;
 	esac

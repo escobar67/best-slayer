@@ -1182,7 +1182,10 @@ msgid "net.lobby.difficulty"
 msgstr "Difficulté : {difficulty}"
 
 msgid "net.lobby.options"
-msgstr "Mode : {mode}  ·  Difficulté : {difficulty}"
+msgstr "Mode : {mode}  ·  Difficulté : {difficulty}  ·  Carte : {map}"
+
+msgid "net.lobby.map"
+msgstr "Carte : {map}"
 
 msgid "net.lobby.wait_ready"
 msgstr "En attente des joueurs ({ready}/{count} prêts)"

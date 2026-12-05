@@ -178,3 +178,8 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 ## À-coups des boss (nuit du 2026-12-04)
 - Un rapport de perf sans écran (`--headless`) ne dit rien des à-coups de chargement du PC : le préchargement en tâche
   de fond y est coupé. Chronométrer chaque morceau (scène, modèle, `_ready`) avant d'accuser un fichier.
+
+## Coop sur toutes les cartes (nuit du 2026-12-05)
+- Un test qui lit les vraies données (`map_catalog_test` sur `online`) casse quand on change la donnée : tester le
+  repli avec des données de test, et chercher les tests qui lisent la clé avant de la changer.
+- Un outil de capture `extends SceneTree` qui `preload` la session réseau ne compile pas (autoloads) : `load()` dans `_run`.

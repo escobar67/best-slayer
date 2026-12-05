@@ -23,3 +23,13 @@ func test_during_a_match_leaving_the_arena_closes_the_session() -> void:
 func test_without_a_match_scene_changes_do_nothing() -> void:
 	assert_str(NetSession.scene_change_action(false, false, NetSession.MENU)).is_empty()
 	assert_str(NetSession.scene_change_action(false, false, HUB)).is_empty()
+
+
+func test_the_match_map_scene_counts_as_the_arena() -> void:
+	# Arrange
+	var radome := "res://src/levels/radome/radome_arena.tscn"
+	# Act / Assert : pendant une partie au Radôme, le Radôme est l'arène ; la Cour ne l'est plus
+	assert_str(NetSession.scene_change_action(false, true, radome, radome)).is_empty()
+	assert_str(NetSession.scene_change_action(false, true, NetSession.ARENA, radome)).is_equal("leave")
+	# Après la partie, `setup` est vidé (arène par défaut) : l'écran de fin du Radôme ne ferme pas la session
+	assert_str(NetSession.scene_change_action(true, false, radome)).is_empty()

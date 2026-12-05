@@ -14,6 +14,7 @@ signal hero_picked(hero_id: String)
 signal action_pressed
 signal mode_step(step: int)
 signal difficulty_step(step: int)
+signal map_step(step: int)
 signal leave_pressed
 
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
@@ -41,6 +42,7 @@ var _root: Control
 var _title_status: Label
 var _mode_button: Button
 var _difficulty_button: Button
+var _map_button: Button
 var _options_label: Label
 var _slots_box: VBoxContainer
 var _stage: HeroStage
@@ -84,8 +86,10 @@ func apply(view: Dictionary) -> void:
 	_title_status.visible = _title_status.text != "" and _phase == "settings"
 	_mode_button.visible = is_host
 	_difficulty_button.visible = is_host
+	_map_button.visible = is_host
 	_mode_button.text = str(view.get("mode_text", ""))
 	_difficulty_button.text = str(view.get("difficulty_text", ""))
+	_map_button.text = str(view.get("map_text", ""))
 	_options_label.visible = not is_host
 	_options_label.text = str(view.get("options_text", ""))
 	_fill_slots(Model.slots(players, int(view.get("max_players", 4)), view.get("ready_slots", []),
@@ -369,6 +373,9 @@ func _settings_column() -> Control:
 	_difficulty_button = _cycler(func(step: int) -> void: difficulty_step.emit(step))
 	_difficulty_button.name = "DifficultyButton"
 	box.add_child(_difficulty_button)
+	_map_button = _cycler(func(step: int) -> void: map_step.emit(step))
+	_map_button.name = "MapButton"
+	box.add_child(_map_button)
 	_options_label = Label.new()
 	_options_label.name = "Options"
 	_options_label.theme_type_variation = &"TechLabel"

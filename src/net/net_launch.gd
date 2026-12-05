@@ -6,6 +6,7 @@ extends RefCounted
 ##   --bot                      le héros de ce poste est joué par le bot scripté (`scripted_input.gd`)
 ##   --mode=tranche|complete    mode de la partie (hôte ; tranche par défaut)
 ##   --hero=<id>                héros de ce poste (fantassin, breche, severe, demain_9)
+##   --map=<id>                 carte de la partie (hôte ; `arena_maps.json`, jouable en ligne ; Cour par défaut)
 ## Harnais seulement (builds de debug, `tools/net/run_two.sh`) :
 ##   --quit-after=S             sonde : journal « NETPROBE », quitte S secondes après le départ de la partie
 ##   --net-fake-data-version=N  le bonjour annonce cette data_version (pour voir le refus de l'hôte)
@@ -28,7 +29,7 @@ const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 ## Options lues dans `args` (OS.get_cmdline_user_args()). `net` vide = aucun lancement réseau. Fonction pure.
 static func parse_args(args: PackedStringArray) -> Dictionary:
 	var out := {"net": "", "port": 0, "address": "", "bot": false, "expect": 0, "quit_after": 0.0,
-		"fake_data_version": -1, "mode": "tranche", "hero": "", "stress": 0, "boss": "", "lag_ms": 0, "loss": 0.0,
+		"fake_data_version": -1, "mode": "tranche", "map": "", "hero": "", "stress": 0, "boss": "", "lag_ms": 0, "loss": 0.0,
 		"burst": false, "burst_min": 3, "burst_max": 8, "cut_at": 0.0, "cut_for": 0.0, "replay_after": 0.0}
 	for a in args:
 		if a == "--net=host" or a.begins_with("--net=host:"):
@@ -71,6 +72,9 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 		elif a.begins_with("--mode="):
 			var m := a.substr(len("--mode="))
 			out["mode"] = m if m in ["tranche", "complete"] else "tranche"
+		elif a.begins_with("--map="):
+			var id := a.substr(len("--map="))
+			out["map"] = id if id.is_valid_identifier() else ""
 		elif a.begins_with("--hero="):
 			out["hero"] = Roster.valid_id(a.substr(len("--hero=")))
 	return out
@@ -86,6 +90,8 @@ static func start(tree: SceneTree, opts: Dictionary) -> Node:
 	var settings := tree.root.get_node_or_null("MatchSettings")
 	if settings != null and str(opts.get("hero", "")) != "":
 		settings.set("hero", str(opts["hero"]))
+	if settings != null and str(opts.get("map", "")) != "":
+		settings.set("map", str(opts["map"]))   # le salon de l'hôte part de la carte du menu (`net_lobby_panel.open_host`)
 	if OS.is_debug_build():
 		if int(opts.get("fake_data_version", -1)) >= 0:
 			session.set("hello_override", {"data_version": int(opts["fake_data_version"])})

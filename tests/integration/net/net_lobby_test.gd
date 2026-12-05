@@ -93,7 +93,21 @@ func test_host_mode_and_difficulty_are_shown_to_the_guest() -> void:
 		return (guest.get("lobby_options") as Dictionary).get("difficulty") == "cauchemar")
 	# Assert
 	assert_bool(seen).is_true()
-	assert_dict(guest.get("lobby_options")).is_equal({"mode": "complete", "difficulty": "cauchemar"})
+	assert_dict(guest.get("lobby_options")).is_equal({"mode": "complete", "difficulty": "cauchemar", "map": "cour"})
+
+
+func test_host_map_is_shown_to_the_guest() -> void:
+	# Arrange
+	var pair := await _pair()
+	var host := pair[0]
+	var guest := pair[1]
+	# Act
+	assert_bool(bool(host.call("set_lobby_options", "tranche", "normal", "radome"))).is_true()
+	var seen: bool = await fx.call("wait_until", func() -> bool:
+		return (guest.get("lobby_options") as Dictionary).get("map") == "radome")
+	# Assert : la carte arrive, mode et difficulté restent
+	assert_bool(seen).is_true()
+	assert_dict(guest.get("lobby_options")).is_equal({"mode": "tranche", "difficulty": "normal", "map": "radome"})
 
 
 func test_unknown_hero_or_option_and_guest_options_are_refused() -> void:
@@ -106,7 +120,8 @@ func test_unknown_hero_or_option_and_guest_options_are_refused() -> void:
 	assert_bool(bool(host.call("set_lobby_options", "marathon", "normal"))).is_false()
 	assert_bool(bool(host.call("set_lobby_options", "tranche", "facile"))).is_false()
 	assert_bool(bool(guest.call("set_lobby_options", "complete", "normal"))).is_false()   # seul l'hôte choisit
-	assert_dict(host.get("lobby_options")).is_equal({"mode": "tranche", "difficulty": "normal"})
+	assert_bool(bool(host.call("set_lobby_options", "tranche", "normal", "volcan"))).is_false()   # carte inconnue
+	assert_dict(host.get("lobby_options")).is_equal({"mode": "tranche", "difficulty": "normal", "map": "cour"})
 	# Un « choix » de salon forgé avec un héros inconnu est ignoré par l'hôte
 	Callable(guest, "_rpc_lobby_choice").rpc_id(1, "dragon", true)
 	await fx.call("frames", 6)

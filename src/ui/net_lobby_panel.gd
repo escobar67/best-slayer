@@ -19,6 +19,7 @@ const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const PlayerColors := preload("res://src/core/player_colors.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const MapCatalog := preload("res://src/core/map_catalog.gd")
 const LobbyScreen := preload("res://src/ui/lobby_select_screen.gd")
 const LoadingScreen := preload("res://src/ui/loading_screen.gd")
 
@@ -42,6 +43,7 @@ var _hero_button: Button
 var _ready_button: Button
 var _mode_button: Button
 var _difficulty_button: Button
+var _map_button: Button
 var _start_button: Button
 var _cancel_button: Button
 ## Écran de sélection plein cadre (sur un poste avec écran seulement ; sans écran, le salon ci-dessous reste le seul).
@@ -73,6 +75,8 @@ func _ready() -> void:
 	_rows.add_theme_constant_override("separation", 2)
 	add_child(_rows)
 	_options = _label("", 17)
+	_options.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # mode, difficulté et carte : la ligne peut être longue
+	_options.custom_minimum_size = Vector2(620, 0)
 	_options.name = "Options"
 	add_child(_options)
 	_address = LineEdit.new()
@@ -92,6 +96,8 @@ func _ready() -> void:
 	_mode_button.name = "ModeButton"
 	_difficulty_button = _cycler(_cycle_difficulty)
 	_difficulty_button.name = "DifficultyButton"
+	_map_button = _cycler(_cycle_map)
+	_map_button.name = "MapButton"
 	_start_button = _button("", _on_start)
 	_start_button.name = "StartButton"
 	_cancel_button = _button(tr("net.cancel"), cancel)
@@ -109,7 +115,9 @@ func open_host(mode: String = "tranche") -> void:
 	if not bool(session.call("is_online")):
 		session.call("host", 0, str(MatchSettings.hero))
 	var difficulty := DifficultyRules.resolve(GameData.get_domain("arena_waves"), str(MatchSettings.difficulty))
-	session.call("set_lobby_options", mode if LaunchModel.MODES.has(mode) else "tranche", difficulty)
+	# Carte choisie au menu si elle est jouable en ligne, sinon la carte par défaut (`MapCatalog.online_id`)
+	var map := MapCatalog.online_id(GameData.get_domain("arena_maps"), str(MatchSettings.map))
+	session.call("set_lobby_options", mode if LaunchModel.MODES.has(mode) else "tranche", difficulty, map)
 	_refresh()
 	visible = true
 	_update_screen()
@@ -286,6 +294,26 @@ func _cycle_difficulty(step: int) -> void:
 	session.call("set_lobby_options", str(opts["mode"]), next)
 
 
+## Carte suivante (`step` = 1) ou précédente (−1) parmi celles jouables en ligne (hôte, au salon).
+func _cycle_map(step: int) -> void:
+	if view != "host" or not _in_lobby():
+		return
+	var opts: Dictionary = session.get("lobby_options")
+	var ids := NetSession.online_maps(GameData.get_domain("arena_maps"))
+	if ids.is_empty():
+		return
+	var next := ids[posmod(ids.find(str(opts.get("map", ""))) + step, ids.size())]
+	session.call("set_lobby_options", str(opts["mode"]), str(opts["difficulty"]), next)
+
+
+## Nom affiché d'une carte : « Cour des Astres · nuit » (`map.button`, comme l'écran de lancement).
+static func map_label(maps: Dictionary, id: String, translate: Callable) -> String:
+	var m := MapCatalog.entry(maps, id)
+	if not m.has("time_key"):
+		return str(translate.call(str(m.get("label_key", id))))
+	return str(translate.call("map.button")) % [translate.call(str(m.get("label_key", id))), translate.call(str(m["time_key"]))]
+
+
 func _on_state(_s: int) -> void:
 	_refresh()
 
@@ -316,16 +344,17 @@ func _refresh() -> void:
 	var in_lobby := _in_lobby()
 	var players: Array = session.call("lobby_players") if online else []
 	var waves: Dictionary = GameData.get_domain("arena_waves")
-	var opts: Dictionary = session.get("lobby_options") if online else {"mode": "tranche", "difficulty": "normal"}
+	var opts: Dictionary = session.get("lobby_options") if online else {"mode": "tranche", "difficulty": "normal", "map": "cour"}
 	var mode_label: String = LaunchModel.MODES.get(str(opts["mode"]), str(opts["mode"]))
 	var difficulty_label := str(DifficultyRules.level(waves, str(opts["difficulty"])).get("label", opts["difficulty"]))
+	var map_text := map_label(GameData.get_domain("arena_maps"), str(opts.get("map", "")), tr)
 	_title.text = tr("net.host_title") if view == "host" else (tr("net.join_title") if view == "join" else tr("net.notice_title"))
 	# Joueurs : résumé, puis une ligne par joueur à sa couleur
 	var max_players := int((session.get("config") as Dictionary).get("max_players", 4)) if online else 4
 	_players.text = tr("net.lobby.players").format({"count": players.size(), "max": max_players})
 	_players.visible = not players.is_empty()
 	_fill_rows(players, waves)
-	_options.text = tr("net.lobby.options").format({"mode": mode_label, "difficulty": difficulty_label})
+	_options.text = tr("net.lobby.options").format({"mode": mode_label, "difficulty": difficulty_label, "map": map_text})
 	_options.visible = view == "join" and online and not players.is_empty()
 	# Rejoindre
 	_address.visible = view == "join" and (st == NetSession.State.OFFLINE or st == NetSession.State.JOINING)
@@ -342,6 +371,9 @@ func _refresh() -> void:
 	_difficulty_button.visible = view == "host"
 	_difficulty_button.text = tr("net.lobby.difficulty").format({"difficulty": difficulty_label})
 	_difficulty_button.disabled = not in_lobby
+	_map_button.visible = view == "host"
+	_map_button.text = tr("net.lobby.map").format({"map": map_text})
+	_map_button.disabled = not in_lobby
 	_start_button.visible = view == "host"
 	var all_ready := online and bool(session.call("all_guests_ready"))
 	if all_ready or not in_lobby:
@@ -448,7 +480,7 @@ func screen_view() -> Dictionary:
 		if bool(session.call("is_ready", int(p["slot"]))):
 			ready_slots.append(int(p["slot"]))
 	var is_host := view == "host"
-	var opts: Dictionary = session.get("lobby_options") if online else {"mode": "tranche", "difficulty": "normal"}
+	var opts: Dictionary = session.get("lobby_options") if online else {"mode": "tranche", "difficulty": "normal", "map": "cour"}
 	var waves: Dictionary = GameData.get_domain("arena_waves")
 	var me_ready := _me_ready()
 	return {
@@ -464,6 +496,7 @@ func screen_view() -> Dictionary:
 		"action_disabled": _start_button.disabled if is_host else false,
 		"mode_text": _mode_button.text,
 		"difficulty_text": _difficulty_button.text,
+		"map_text": _map_button.text,
 		"options_text": _options.text,
 		"status_text": _share.text if is_host else _status.text,
 	}
@@ -481,6 +514,7 @@ func _update_screen() -> void:
 			_screen.connect("action_pressed", _on_screen_action)
 			_screen.connect("mode_step", _cycle_mode)
 			_screen.connect("difficulty_step", _cycle_difficulty)
+			_screen.connect("map_step", _cycle_map)
 			_screen.connect("leave_pressed", cancel)
 		_screen.call("set_shown", true)
 		_screen.call("apply", screen_view())

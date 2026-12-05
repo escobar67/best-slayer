@@ -18,7 +18,7 @@ extends Node
 ##     messages par pair non authentifié, un pair refusé est ignoré, une poignée inachevée rend sa place ;
 ##   - les RPC « authority » (hôte → invité) sont refusés par Godot s'ils viennent d'un autre pair que l'hôte.
 ##
-## Démarrage synchronisé (E10a) : l'hôte envoie à chaque invité `{seed, mode, difficulty, players: [{slot, hero_id,
+## Démarrage synchronisé (E10a) : l'hôte envoie à chaque invité `{seed, mode, difficulty, map, players: [{slot, hero_id,
 ## me}]}` ; l'invité appelle `Rng.begin_match(seed)` (il ne tire JAMAIS dans les flux de gameplay, ADR-0007), charge
 ## l'arène EN ARRIÈRE-PLAN (le réseau reste servi ; signe de vie toutes les `ready_timeout_s` / 4) en mode réplique et
 ## répond « prêt » ; l'hôte charge son arène quand tous sont prêts, ou renvoie au menu un invité MUET (ni « prêt » ni signe
@@ -52,6 +52,7 @@ const LossModel := preload("res://src/net/loss_model.gd")
 const LoadPolicy := preload("res://src/core/load_policy.gd")
 const LoadingScreen := preload("res://src/ui/loading_screen.gd")
 const LaunchModel := preload("res://src/core/launch_model.gd")
+const MapCatalog := preload("res://src/core/map_catalog.gd")
 const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const HostReplicator := preload("res://src/net/host_replicator.gd")
 const ReplicaWorld := preload("res://src/net/replica_world.gd")
@@ -72,6 +73,7 @@ const TeamSignalRules := preload("res://src/gameplay/match/team_signal_rules.gd"
 
 const NODE_NAME := "NetSession"
 const GROUP := &"net_session"
+## Arène par défaut (Cour de nuit). La scène réellement chargée est celle de la carte de la partie (`arena_path`).
 const ARENA := "res://src/levels/arena/arena.tscn"
 const MENU := "res://src/ui/main_menu.tscn"
 ## Après MatchServer (−100), avant les héros (0) : les trames reçues sont appliquées au tick même (comme BotDriver).
@@ -142,7 +144,7 @@ var my_secret := PackedByteArray()
 var lobby := {}
 ## Salon (E23) : emplacement → vrai quand ce joueur est prêt ; réglages de la partie choisis par l'hôte.
 var lobby_ready := {}
-var lobby_options := {"mode": "tranche", "difficulty": "normal"}
+var lobby_options := {"mode": "tranche", "difficulty": "normal", "map": "cour"}
 ## Hôte : adresse publique trouvée par l'ouverture automatique du port (UPnP, E28), "" si inconnue.
 var public_address := ""
 ## Hôte : résultat de l'ouverture automatique du port (`UpnpHelper.status`, E28) : "" pas tentée, "searching", "open",
@@ -643,7 +645,7 @@ func _reset() -> void:
 	my_secret = PackedByteArray()
 	lobby = {}
 	lobby_ready = {}
-	lobby_options = {"mode": "tranche", "difficulty": "normal"}
+	lobby_options = {"mode": "tranche", "difficulty": "normal", "map": "cour"}
 	public_address = ""
 	nat_status = ""
 	_pending_heroes = {}
@@ -783,10 +785,11 @@ func _load(path: String) -> void:
 	if scene_loader.is_valid():
 		scene_loader.call(path)
 	elif is_inside_tree():
-		if path == ARENA:
+		var arena := is_arena_path(path)
+		if arena:
 			_open_loading_screen()   # sans écran (harnais, serveur dédié) : rien n'est créé
 		# Sans écran (harnais, serveur dédié), chargement direct : le rendu factice ne supporte pas deux fils (LoadPolicy)
-		if path == ARENA and LoadPolicy.threaded_allowed() and ResourceLoader.load_threaded_request(path) == OK:
+		if arena and LoadPolicy.threaded_allowed() and ResourceLoader.load_threaded_request(path) == OK:
 			_loading_path = path
 			_last_beat_ms = 0
 		else:
@@ -799,7 +802,7 @@ func _load(path: String) -> void:
 func _open_loading_screen() -> void:
 	var me := SlotRegistry.HOST_SLOT if role == "host" else my_slot
 	var info := {"mode": str(setup.get("mode", "")), "difficulty": str(setup.get("difficulty", "")),
-			"players": setup.get("players", []), "my_slot": me}
+			"map": str(setup.get("map", "")), "players": setup.get("players", []), "my_slot": me}
 	if LoadingScreen.begin(get_tree(), info) != null:
 		LoadingScreen.keep_while(func() -> bool: return state == State.LOADING)
 
@@ -835,7 +838,8 @@ func _on_scene_changed() -> void:
 	if state == State.OFFLINE:
 		return
 	var scene := get_tree().current_scene
-	match scene_change_action(_post_match, _expect_arena, scene.scene_file_path if scene != null else ""):
+	match scene_change_action(_post_match, _expect_arena, scene.scene_file_path if scene != null else "",
+			arena_path(str(setup.get("map", "")))):
 		"lobby":
 			_post_match = false   # « Rejouer ensemble » : le salon s'ouvre à l'accueil
 		"leave":
@@ -845,12 +849,14 @@ func _on_scene_changed() -> void:
 ## Que faire quand la scène devient `scene_path` (pur) : "lobby" (partie finie, `post_match`, arrivée à l'accueil : la
 ## session reste, son salon s'ouvre), "leave" (fermer la session : hors de l'arène d'une partie en cours, ou partie finie
 ## et autre scène que l'accueil, comme le hub), "" (rien : arène de la partie, ou session sans partie).
-static func scene_change_action(post_match: bool, expect_arena: bool, scene_path: String) -> String:
+## `arena` : scène de la carte de la partie (`arena_path`), la Cour par défaut.
+static func scene_change_action(post_match: bool, expect_arena: bool, scene_path: String, arena := ARENA) -> String:
 	if post_match:
 		if scene_path == MENU:
 			return "lobby"
-		return "" if scene_path == ARENA else "leave"
-	if expect_arena and scene_path != ARENA:
+		# après la partie, `setup` est vidé : toute scène de carte compte (l'écran de fin reste sur l'arène jouée)
+		return "" if scene_path == arena or is_arena_path(scene_path) else "leave"
+	if expect_arena and scene_path != arena:
 		return "leave"
 	return ""
 
@@ -1378,7 +1384,8 @@ func _lobby_info() -> Dictionary:
 			ready.append(slot)
 	ready.sort()
 	return {"players": lobby_players(), "max": int(config.get("max_players", 4)), "ready": ready,
-		"mode": str(lobby_options.get("mode", "tranche")), "difficulty": str(lobby_options.get("difficulty", "normal"))}
+		"mode": str(lobby_options.get("mode", "tranche")), "difficulty": str(lobby_options.get("difficulty", "normal")),
+		"map": str(lobby_options.get("map", "cour"))}
 
 
 ## Salon (plan multijoueur E23) : héros choisi par CE joueur (« fantassin », « breche »…). Un même héros peut être pris
@@ -1434,13 +1441,17 @@ func all_guests_ready() -> bool:
 	return true
 
 
-## Salon, hôte : mode (« tranche », « complete ») et difficulté (`arena_waves.json > difficulties`) de la partie, montrés
-## aux invités. Renvoie faux hors salon de l'hôte ou pour une valeur inconnue.
-func set_lobby_options(mode: String, difficulty: String) -> bool:
+## Salon, hôte : mode (« tranche », « complete »), difficulté (`arena_waves.json > difficulties`) et carte
+## (`arena_maps.json`, proposée en ligne : `online_maps`) de la partie, montrés aux invités. `map` vide : carte inchangée.
+## Renvoie faux hors salon de l'hôte ou pour une valeur inconnue.
+## Exemple : `session.set_lobby_options("complete", "difficile", "radome")`.
+func set_lobby_options(mode: String, difficulty: String, map := "") -> bool:
+	var next_map := map if map != "" else str(lobby_options.get("map", "cour"))
 	if role != "host" or state != State.HOSTING or not LaunchModel.MODES.has(mode) \
-			or not DifficultyRules.ids(GameData.get_domain("arena_waves")).has(difficulty):
+			or not DifficultyRules.ids(GameData.get_domain("arena_waves")).has(difficulty) \
+			or not online_maps(GameData.get_domain("arena_maps")).has(next_map):
 		return false
-	lobby_options = {"mode": mode, "difficulty": difficulty}
+	lobby_options = {"mode": mode, "difficulty": difficulty, "map": next_map}
 	_broadcast_lobby()
 	return true
 
@@ -1463,7 +1474,9 @@ func start_match(mode: String, difficulty: String, seed_value := 0) -> Error:
 		if not lobby.has(slot):
 			_kick(slot, Handshake.CODE_IN_PROGRESS)
 	setup = {"seed": seed_value if seed_value != 0 else Rng.random_master_seed(), "mode": mode,
-		"difficulty": difficulty, "players": lobby_players()}
+		"difficulty": difficulty, "players": lobby_players(),
+		# carte normalisée : celle que l'hôte chargera (`arena_path`) est exactement celle annoncée aux invités
+		"map": MapCatalog.online_id(GameData.get_domain("arena_maps"), str(lobby_options.get("map", "")))}
 	_ready_slots = {}
 	_set_state(State.LOADING)
 	for slot: int in registry.call("guest_slots"):
@@ -1485,14 +1498,17 @@ static func setup_for(base: Dictionary, slot: int) -> Dictionary:
 	for p: Dictionary in base.get("players", []):
 		players.append({"slot": int(p["slot"]), "hero_id": str(p["hero_id"]), "me": int(p["slot"]) == slot})
 	return {"seed": int(base.get("seed", 0)), "mode": str(base.get("mode", "")),
-		"difficulty": str(base.get("difficulty", "")), "players": players}
+		"difficulty": str(base.get("difficulty", "")), "map": str(base.get("map", "")), "players": players}
 
 
 ## Réglages reçus par l'invité de l'emplacement `my_slot_value`, validés (types, emplacements uniques de 1 à 4, héros
-## connus, un seul « moi » et c'est bien lui). Renvoie la version propre, ou {} s'ils sont invalides. Pure.
-static func parse_setup(data: Dictionary, my_slot_value: int, max_players := 4) -> Dictionary:
+## connus, un seul « moi » et c'est bien lui, carte proposée en ligne : `online_maps` de `maps`, `arena_maps.json` si vide).
+## Renvoie la version propre, ou {} s'ils sont invalides. Pure.
+static func parse_setup(data: Dictionary, my_slot_value: int, max_players := 4, maps: Dictionary = {}) -> Dictionary:
 	if not (data.get("seed") is int and data.get("mode") is String and data.get("difficulty") is String
-			and data.get("players") is Array):
+			and data.get("players") is Array and data.get("map") is String):
+		return {}
+	if not online_maps(maps if not maps.is_empty() else GameData.get_domain("arena_maps")).has(str(data["map"])):
 		return {}
 	var players: Array = []
 	var seen: Array[int] = []
@@ -1514,7 +1530,35 @@ static func parse_setup(data: Dictionary, my_slot_value: int, max_players := 4) 
 	if mine != 1 or players.size() > max_players or str(data["mode"]).is_empty():
 		return {}
 	return {"seed": int(data["seed"]), "mode": str(data["mode"]), "difficulty": str(data["difficulty"]),
-		"players": players}
+		"map": str(data["map"]), "players": players}
+
+
+## Cartes jouables en coop en ligne (`online` de `arena_maps.json`), dans l'ordre d'affichage. Pure.
+## Exemple : `NetSession.online_maps(GameData.get_domain("arena_maps"))` → ["cour", "cour_jour", "radome", "fonderie"].
+static func online_maps(maps: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for id: String in MapCatalog.ids(maps):
+		if bool(MapCatalog.entry(maps, id).get("online", false)):
+			out.append(id)
+	return out
+
+
+## Scène de la carte `map` en coop en ligne (la carte par défaut si elle n'y est pas proposée).
+## Exemple : `arena_path("radome")` → "res://src/levels/radome/radome_arena.tscn".
+static func arena_path(map: String) -> String:
+	var maps := GameData.get_domain("arena_maps")
+	return MapCatalog.scene(maps, MapCatalog.online_id(maps, map))
+
+
+## Vrai si `path` est la scène de partie d'une carte (`arena_maps.json`) : chargée en arrière-plan, avec écran de chargement.
+static func is_arena_path(path: String) -> bool:
+	if path == ARENA:
+		return true
+	var maps := GameData.get_domain("arena_maps")
+	for id: String in MapCatalog.ids(maps):
+		if MapCatalog.scene(maps, id) == path:
+			return true
+	return false
 
 
 ## Joueurs de MatchSettings pour une partie réseau vue de l'emplacement `local_slot` : héros local = `local_slot`, les
@@ -1533,6 +1577,7 @@ func _apply_settings(players: Array, local_slot: int, mutators: String) -> void:
 		return
 	settings.set("mode", str(setup["mode"]))
 	settings.set("difficulty", str(setup["difficulty"]))
+	settings.set("map", str(setup.get("map", "cour")))
 	settings.set("seed", int(setup["seed"]))
 	settings.set("mutators", mutators)
 	settings.set("resume", {})
@@ -1562,7 +1607,7 @@ func _launch_host_arena() -> void:
 	_apply_settings(players, SlotRegistry.HOST_SLOT, "auto")
 	Rng.begin_match(int(setup["seed"]))   # le relief de l'arène lit la graine à son chargement : le même que chez l'invité
 	_expect_arena = true
-	_load(ARENA)
+	_load(arena_path(str(setup.get("map", ""))))
 
 
 func _process(_delta: float) -> void:
@@ -2025,9 +2070,11 @@ func _rpc_lobby(info: Dictionary) -> void:
 	lobby_ready = ready
 	var mode: Variant = info.get("mode")
 	var difficulty: Variant = info.get("difficulty")
+	var map: Variant = info.get("map")
 	if mode is String and LaunchModel.MODES.has(mode) and difficulty is String \
-			and DifficultyRules.ids(GameData.get_domain("arena_waves")).has(difficulty):
-		lobby_options = {"mode": mode, "difficulty": difficulty}
+			and DifficultyRules.ids(GameData.get_domain("arena_waves")).has(difficulty) \
+			and map is String and online_maps(GameData.get_domain("arena_maps")).has(map):
+		lobby_options = {"mode": mode, "difficulty": difficulty, "map": map}
 	lobby_changed.emit()
 
 
@@ -2046,7 +2093,7 @@ func _rpc_lobby_choice(hero_id: String, ready: bool) -> void:
 func _rpc_setup(data: Dictionary) -> void:
 	if role != "guest" or state != State.LOBBY:
 		return
-	var parsed := parse_setup(data, my_slot, int(config.get("max_players", 4)))
+	var parsed := parse_setup(data, my_slot, int(config.get("max_players", 4)), GameData.get_domain("arena_maps"))
 	if parsed.is_empty():
 		_drop_to_menu("bad_setup")
 		return
@@ -2060,7 +2107,7 @@ func _rpc_setup(data: Dictionary) -> void:
 	# ne viendra plus
 	_deadline_ms = Time.get_ticks_msec() + 3 * _ready_timeout_ms()
 	_expect_arena = true
-	_load(ARENA)
+	_load(arena_path(str(parsed["map"])))
 
 
 @rpc("any_peer", "call_remote", "reliable")

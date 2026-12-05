@@ -5,6 +5,8 @@ extends GdUnitTestSuite
 const NetLaunch := preload("res://src/net/net_launch.gd")
 const DirectLobby := preload("res://src/net/direct_lobby.gd")
 const NetSession := preload("res://src/net/net_session.gd")
+const GameData := preload("res://src/core/game_data.gd")
+const MapCatalog := preload("res://src/core/map_catalog.gd")
 
 
 func test_host_and_join_arguments_are_read() -> void:
@@ -37,17 +39,18 @@ func test_typed_addresses_are_parsed() -> void:
 
 func test_each_guest_gets_the_setup_with_its_own_slot_marked() -> void:
 	# Arrange
-	var base := {"seed": 99, "mode": "tranche", "difficulty": "normal",
+	var base := {"seed": 99, "mode": "tranche", "difficulty": "normal", "map": "radome",
 		"players": [{"slot": 1, "hero_id": "fantassin"}, {"slot": 2, "hero_id": "breche"}]}
 	# Act
 	var for_two := NetSession.setup_for(base, 2)
 	# Assert
 	assert_array((for_two["players"] as Array).map(func(p: Dictionary) -> bool: return bool(p["me"]))).is_equal([false, true])
 	assert_dict(NetSession.parse_setup(for_two, 2)).is_equal(for_two)
+	assert_str(str(for_two["map"])).is_equal("radome")
 
 
 func test_invalid_setups_are_refused() -> void:
-	var good := NetSession.setup_for({"seed": 5, "mode": "tranche", "difficulty": "normal",
+	var good := NetSession.setup_for({"seed": 5, "mode": "tranche", "difficulty": "normal", "map": "cour",
 		"players": [{"slot": 1, "hero_id": "fantassin"}, {"slot": 2, "hero_id": "breche"}]}, 2)
 	# « moi » n'est pas mon emplacement
 	assert_dict(NetSession.parse_setup(good, 3)).is_empty()
@@ -55,7 +58,7 @@ func test_invalid_setups_are_refused() -> void:
 	for bad in [{"players": [{"slot": 2, "hero_id": "dragon", "me": true}]},
 			{"players": [{"slot": 7, "hero_id": "breche", "me": true}]},
 			{"players": [{"slot": 2, "hero_id": "breche", "me": true}, {"slot": 2, "hero_id": "severe"}]},
-			{"seed": "5"}]:
+			{"seed": "5"}, {"map": "volcan"}, {"map": 3}, {"map": ""}]:
 		var d := good.duplicate(true)
 		d.merge(bad, true)
 		assert_dict(NetSession.parse_setup(d, 2)).override_failure_message("devait être refusé : %s" % bad).is_empty()
@@ -80,3 +83,38 @@ func test_replay_after_an_online_match_goes_home() -> void:
 	assert_str(str(Hud.call("replay_target", null))).is_empty()
 	online.free()
 	local.free()
+
+
+func test_setup_without_map_is_refused() -> void:
+	# Arrange : réglages d'un hôte qui n'enverrait pas de carte
+	var d := NetSession.setup_for({"seed": 5, "mode": "tranche", "difficulty": "normal", "map": "cour",
+		"players": [{"slot": 1, "hero_id": "fantassin"}, {"slot": 2, "hero_id": "breche"}]}, 2)
+	d.erase("map")
+	# Act / Assert
+	assert_dict(NetSession.parse_setup(d, 2)).is_empty()
+
+
+func test_map_offline_only_is_refused_and_online_maps_follow_the_data() -> void:
+	# Arrange : une carte connue mais non proposée en ligne
+	var maps := {"default": "a", "order": ["a", "b"], "maps": {"a": {"online": true}, "b": {"online": false}}}
+	var d := NetSession.setup_for({"seed": 5, "mode": "tranche", "difficulty": "normal", "map": "b",
+		"players": [{"slot": 1, "hero_id": "fantassin"}, {"slot": 2, "hero_id": "breche"}]}, 2)
+	# Act / Assert
+	assert_array(NetSession.online_maps(maps)).contains_exactly(["a"])
+	assert_dict(NetSession.parse_setup(d, 2, 4, maps)).is_empty()
+	d["map"] = "a"
+	assert_str(str(NetSession.parse_setup(d, 2, 4, maps)["map"])).is_equal("a")
+
+
+func test_every_map_is_played_online_on_its_own_scene() -> void:
+	var maps := GameData.get_domain("arena_maps")
+	for id: String in MapCatalog.ids(maps):
+		assert_bool(NetSession.online_maps(maps).has(id)).override_failure_message(id).is_true()
+		assert_str(NetSession.arena_path(id)).is_equal(MapCatalog.scene(maps, id))
+		assert_bool(NetSession.is_arena_path(NetSession.arena_path(id))).override_failure_message(id).is_true()
+	assert_bool(NetSession.is_arena_path(NetSession.MENU)).is_false()
+
+
+func test_map_argument_is_read() -> void:
+	assert_str(str(NetLaunch.parse_args(PackedStringArray(["--net=host", "--map=fonderie"]))["map"])).is_equal("fonderie")
+	assert_str(str(NetLaunch.parse_args(PackedStringArray(["--net=host", "--map=../x"]))["map"])).is_equal("")
