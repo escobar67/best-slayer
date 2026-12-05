@@ -81,6 +81,8 @@
 	"spawn_ring_min": 9.0,
 	"spawn_ring_max": 22.0,
 	"spawn_min_distance": 8.0,
+	"_doc_boss_add_min_distance": "Renforts des boss (Contremaître, Grand Recycleur, œufs de la Mère Crachat) : au moins boss_add_min_distance m de tout héros, point écarté sans hasard (SpawnPlacer.keep_away). Avis extérieur du 2026-12-05 : avant, aucune distance minimale, un renfort pouvait apparaître collé au héros. 0 = comme avant. Plage sûre : 3 à 6 (au-delà, le renfort ne menace plus).",
+	"boss_add_min_distance": 4.0,
 	"spawn_hazard_distance": 4.0,
 	"spawn_attempts": 25,
 	"spawn_free_probe_height": 0.5,

@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-05 (Claude, fil « Appliquer l'avis sur les portails », branche `claude/renforts-distance-*`) : **renforts de
+  boss à 4 m minimum du héros** (avis extérieur, priorité 2). `SpawnPlacer.keep_away` (pur, sans hasard) écarte le point
+  demandé par le boss (Contremaître, Grand Recycleur, œufs de la Mère Crachat), `arena_waves.json > boss_add_min_distance`.
+  Test d'intégration vu en échec sans le correctif.
 - 2026-12-05 nuit (Claude, tâche planifiée, branche `claude/project-thread-i675rk`) : **coop en ligne sur toutes les
   cartes**. Avant : la coop en ligne jouait toujours la Cour de nuit (`net_session.gd` chargeait `ARENA`). Maintenant
   l'hôte choisit la carte au salon (bouton « Carte », départ = carte de l'écran de lancement), elle part aux invités
