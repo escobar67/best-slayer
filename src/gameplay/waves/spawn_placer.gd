@@ -56,6 +56,41 @@ static func escaped(p: Vector3, cfg: Dictionary) -> bool:
 	return absf(p.x) > h or absf(p.z) > h
 
 
+## Renforts des boss (avis extérieur du 2026-12-05, priorité 2) : écarte `p` à au moins `min_d` m de tout héros, sans
+## hasard. Le point est poussé hors du héros le plus proche, dans l'axe héros → point (ou, s'ils sont confondus, à
+## l'opposé du centre de l'arène), puis ramené dans l'arène ; si le muret le recolle au héros, il tourne autour de lui
+## par pas de 30° (alternés gauche/droite) jusqu'au premier point dans l'arène et loin de tous les héros. Sans point
+## valable, le plus éloigné des héros parmi les essais. `min_d` ≤ 0 ou aucun héros : `p` inchangé.
+## Exemple : `keep_away(Vector3(1, 0, 0), [Vector3.ZERO], 4.0, cfg)` → Vector3(4, 0, 0).
+static func keep_away(p: Vector3, heroes: Array, min_d: float, cfg: Dictionary) -> Vector3:
+	if min_d <= 0.0 or heroes.is_empty() or nearest(p, heroes) >= min_d:
+		return p
+	var hero: Vector3 = heroes[0]
+	for h: Vector3 in heroes:
+		if flat_distance(p, h) < flat_distance(p, hero):
+			hero = h
+	var dir := Vector2(p.x - hero.x, p.z - hero.z)
+	if dir.length() < 0.01:
+		dir = Vector2(hero.x, hero.z)
+		if dir.length() < 0.01:
+			dir = Vector2(0.0, 1.0)
+	dir = dir.normalized()
+	var best := p
+	var best_d := nearest(p, heroes)
+	var margin := min_d + 0.05
+	for k in 13:
+		var turn := deg_to_rad(30.0) * ceili(k / 2.0) * (1.0 if k % 2 == 1 else -1.0)
+		var d := dir.rotated(turn)
+		var c := clamp_to_arena(Vector3(hero.x + d.x * margin, p.y, hero.z + d.y * margin), cfg)
+		var dist := nearest(c, heroes)
+		if dist >= min_d:
+			return c
+		if dist > best_d:
+			best = c
+			best_d = dist
+	return best
+
+
 ## R9 : essai valable = dans l'arène, sol libre, à ≥ `spawn_min_distance` de tout héros et
 ## ≥ `spawn_hazard_distance` de toute zone dangereuse.
 static func is_valid(p: Vector3, heroes: Array, hazards: Array, cfg: Dictionary, is_free: Callable) -> bool:
