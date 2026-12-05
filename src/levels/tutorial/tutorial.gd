@@ -51,6 +51,17 @@ func _ready() -> void:
 	player.skill_used.connect(func() -> void: _record("skill_used"))
 	player.ultimate_used.connect(func() -> void: _record("ultimate_used"))
 	Settings.bindings_changed.connect(_refresh_keys)
+	_add_aim_cursor()
+
+
+## Viseur fixe au centre de l'écran, comme en partie (retour de Juan David du 2026-12-05 : « en mode tutoriel, on ne
+## le voit pas ») : le hub n'a pas de HUD de combat, on pose donc le même `hud_aim_cursor.gd` sur sa propre couche.
+func _add_aim_cursor() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "AimLayer"
+	layer.layer = 5   # sous la plaque et les panneaux du tutoriel (couche 15)
+	add_child(layer)
+	layer.add_child(preload("res://src/ui/hud_aim_cursor.gd").new())
 
 
 func _build_stations() -> void:

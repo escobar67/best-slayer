@@ -294,3 +294,22 @@ func test_staying_in_the_red_zone_does_not_count_leaving_it_does() -> void:
 	p.global_position = Vector3(center.x + radius + 1.0, p.global_position.y, center.z)
 	t.call("_step_drill", float(drill.get("windup")) + 0.01)
 	assert_bool(t.get("model").is_done("telegraph")).is_true()
+
+
+## Retour de Juan David du 2026-12-05 : le viseur n'apparaissait qu'en partie, pas dans le tutoriel.
+func test_tutorial_shows_the_crosshair_at_screen_center() -> void:
+	# Arrange
+	var saved: Variant = Settings.gameplay.get("aim_cursor", true)
+	Settings.gameplay["aim_cursor"] = true
+	await _tutorial()
+	var player := tuto.get("player") as Node3D
+	(player.get("camera") as Camera3D).make_current()
+	# Act : le fondu d'apparition se termine
+	await get_tree().create_timer(0.5, true, false, true).timeout
+	var found := tuto.find_children("AimCursor", "Control", true, false)
+	Settings.gameplay["aim_cursor"] = saved
+	# Assert
+	assert_int(found.size()).is_equal(1)
+	var cursor := found[0] as Control
+	assert_bool(bool(cursor.call("wanted"))).is_true()
+	assert_float(float(cursor.call("shown_alpha"))).is_greater(0.5)
