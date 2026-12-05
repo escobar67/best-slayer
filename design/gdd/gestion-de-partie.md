@@ -122,7 +122,7 @@ victoire méritée ou une défaite dont on comprend la cause, et l'envie immédi
 |---|---|---|---|
 | `prep_time` | 5 s | 3 – 10 | 2 s |
 | `wave_duration` (fin = nettoyage **ou** durée écoulée) | 65 s | 45 – 90 | fin au nettoyage seulement |
-| `break_time` | 6 s | 3 – 10 | 3 s |
+| `break_time` | 8 s (6 s avant l'avis extérieur du 2026-12-05) | 3 – 10 | 3 s |
 | `boss_times` | 10:00 / 20:00 | ±2 min | aucun |
 | `final_boss_window` | 25:00 – 27:00 | 24 – 28 | aucun |
 | `enrage_start` | 30:00 | 28 – 35 | — |
