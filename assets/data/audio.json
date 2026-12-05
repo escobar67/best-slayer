@@ -358,6 +358,16 @@
 				"gate_announce_2.wav"
 			]
 		},
+		"spawn_group": {
+			"_doc": "Apparition d'un groupe d'ennemis (arena_waves.json > spawn_sound, avis extérieur du 2026-12-05) : zap de distorsion et souffle bref, spatialisé, plus discret que la porte. Monté par tools/audio/build_spawn_sfx.py depuis la banque locale (BOOM Library Cinematic Series).",
+			"volume_db": -4.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"spawn_group_1.wav",
+				"spawn_group_2.wav"
+			]
+		},
 		"gate_open": {
 			"volume_db": -5.0,
 			"bus": "Effets",

@@ -137,3 +137,36 @@ func test_disabled_gates_mean_ring_only() -> void:
 	assert_bool(WaveGates.enabled(cfg)).is_false()
 	cfg.erase("gates")
 	assert_bool(WaveGates.enabled(cfg)).is_false()
+
+
+## Faille (2026-12-05) : 2 portes avant la vague 12, 3 à partir de la vague 12 ; jamais plus de `max_count` (4).
+func test_rift_wave_opens_two_then_three_gates_and_never_more_than_four() -> void:
+	var cfg := _cfg("cour")
+	var g := WaveGates.settings(cfg)
+	var late := int(g["rift_late_from_wave"])
+	assert_int(WaveGates.count(2, 1, cfg, true)).is_equal(int(g["rift_count"]))
+	assert_int(WaveGates.count(late - 1, 1, cfg, true)).is_equal(2)
+	assert_int(WaveGates.count(late, 1, cfg, true)).is_equal(3)
+	assert_int(WaveGates.count(late, 1, cfg, false)).is_equal(2)
+	var lots := cfg.duplicate(true)
+	lots["gates"]["count_late"] = 9
+	lots["gates"]["rift_count_late"] = 9
+	for w in [1, 4, 12, 50, 200]:
+		for heroes in [1, 4]:
+			assert_int(WaveGates.count(w, heroes, lots, true)).is_less_equal(int(g["max_count"]))
+
+
+## Les portes en plus d'une Faille complètent celles déjà annoncées, sans en reprendre une, et restent écartées.
+func test_rift_extra_gates_complete_the_announced_ones() -> void:
+	var cfg := _cfg("cour")
+	var pts := WaveGates.points(cfg)
+	for s in 20:
+		var chosen := WaveGates.pick(pts, 2, [], cfg, GameRng.new(1000 + s), _always_free)
+		var more := WaveGates.pick_more(pts, chosen, 3, [], cfg, GameRng.new(2000 + s), _always_free)
+		assert_int(more.size()).is_equal(3)
+		for i in chosen:
+			assert_bool(more.has(i)).is_true()
+		var uniq := {}
+		for i in more:
+			uniq[i] = true
+		assert_int(uniq.size()).is_equal(3)

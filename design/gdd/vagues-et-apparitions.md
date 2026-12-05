@@ -74,7 +74,9 @@ et les vingt vagues ne se ressemblent plus.
    précédente n'est reprise, et deux portes d'une même vague sont à au moins 30 m l'une de l'autre. Pendant la vague,
    les groupes sortent à tour de rôle de chaque porte ; la porte s'éteint quand toute la file est sortie. Les
    contraintes de R9 restent vraies à la sortie (8 m des héros, sol libre, hors danger) : un héros qui campe sur une
-   porte fait sortir le groupe par l'autre porte, sinon par l'anneau (R9). Vague de Faille : portes violettes. Pas de
+   porte fait sortir le groupe par l'autre porte, sinon par l'anneau (R9). Vague de Faille : portes violettes, au
+   moins 2, et 3 à partir de la vague 12 (les portes en plus s'ouvrent au début de la vague, quand la Faille est prise ;
+   2026-12-05). Jamais plus de 4 portes ouvertes à la fois, mode infini compris. Pas de
    porte avant un boss (pause qui débouche sur un boss).
 10. **Fin de vague** (Gestion de partie F1) : tous les ennemis de la file sont apparus et morts, **ou** 65 s écoulées. À la
     fin, la file restante est annulée et toutes les gemmes au sol sont aimantées vers les héros (existant).
@@ -164,6 +166,9 @@ porte uniforme ; seconde uniforme parmi les candidates à ≥ `min_separation` =
 défaut). Point de sortie d'un groupe : jusqu'à `attempts` = 10 essais, angle uniforme, rayon uniforme dans
 [0 ; `spread` = 3] m autour de la porte, valide selon R9 ; sinon l'autre porte ; sinon F6. Les membres du groupe suivent
 R7 autour de ce point (donc à ≤ 3 + 1,4 m de la porte).
+Vague de Faille (2026-12-05) : `g_F(w, N) = max(g(w, N), 2)` si `w < 12`, sinon `max(g(w, N), 3)` (`rift_count`,
+`rift_count_late`, `rift_late_from_wave`) ; les portes en plus sont tirées au début de la vague avec les mêmes règles.
+Toujours `min(g, max_count = 4)`.
 *Exemple* (Cour, vague 4 solo) : portes 0 (0 ; −24) et 2 (24 ; 0), distantes de 33,9 m ; la porte 1 (17 ; −17), à
 18,4 m de la porte 0, n'aurait pas pu l'accompagner. Vague 5 : ni 0 ni 2.
 
@@ -225,6 +230,8 @@ Dans `assets/data/arena_waves.json` (nouveau schéma) :
 | `M(N)` par joueur en plus | 0,6 | 0,4 – 0,8 | Difficulté en coop |
 | Anneau d'apparition | 9 – 22 m, ≥ 8 m | — | Encerclement (repli des portes) |
 | Portes : nombre (`gates.count` / `count_late` / `late_from_wave` / `coop_count`) | 1 / 2 / vague 4 / 2 | `late_from_wave` 3 – 8 | Une seule entrée à tenir au début, deux fronts ensuite |
+| Portes de Faille (`rift_count` / `rift_count_late` / `rift_late_from_wave`) | 2 / 3 / vague 12 | 3 – 4 | Une vague de Faille se lit plus dure : un front de plus |
+| Portes ouvertes au plus (`max_count`) | 4 | 3 – 4 | Au-delà, plus de front lisible (mode infini compris) |
 | Portes : `min_separation` | 30 m | 20 – 40 | Deux portes d'une vague jamais côte à côte |
 | Portes : `spread` | 3 m | 2 – 5 | Au-delà, on ne lit plus d'où ils sortent |
 | Portes de la carte (`gate_points`) | Cour 8, Radôme 6 | ≥ 2 × `count_late` + 1 | Variété d'une vague à l'autre |
