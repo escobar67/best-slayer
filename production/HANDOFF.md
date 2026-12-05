@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-05 (Claude, fil « Appliquer l'avis sur les portails », branche `claude/apparition-son-*`) : **son à chaque
+  apparition de groupe** (avis extérieur, priorité 1). `wave_manager.gd > _announce_group_sound` joue
+  `arena_waves.json > spawn_sound.event` (`spawn_group`, P2, spatialisé) une fois par groupe et pour chaque renfort de boss,
+  sans rafale (`min_gap` 0,6 s, `merge_radius` 6 m). Sons montés par `tools/audio/build_spawn_sfx.py` depuis la banque
+  locale (BOOM Library Cinematic Series, crédits mis à jour). Non écouté dans le cloud : à régler au casque
+  (`audio.json > spawn_group.volume_db`). L'invité d'une coop en ligne ne l'entend pas encore (apparitions côté hôte).
 - 2026-12-05 nuit (Claude, tâche planifiée, branche `claude/project-thread-i675rk`) : **coop en ligne sur toutes les
   cartes**. Avant : la coop en ligne jouait toujours la Cour de nuit (`net_session.gd` chargeait `ARENA`). Maintenant
   l'hôte choisit la carte au salon (bouton « Carte », départ = carte de l'écran de lancement), elle part aux invités
