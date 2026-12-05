@@ -15,7 +15,7 @@
   **ultime de Demain-9 refait** (audit des héros `audits/heros-2026-12-05/`, priorité 1). Avant : 1 appui de 18 + 1 écho
   sur une cible seule (36 dégâts, moins qu'un talon), préparation 1,1 s, trajet vulnérable. Maintenant `strikes` 4 appuis
   de 26 répartis à tour de rôle (`roster_kit.gd > ultimate`), un écho par appui : 208 en duel, 52 par ennemi sur 4 ;
-  préparation 0,6 s, `invulnerability` 1,4 s jusqu'au retour. data_version 137. Non joué à la main : à ressentir en jeu.
+  préparation 0,6 s, `invulnerability` 1,4 s jusqu'au retour. data_version 138. Non joué à la main : à ressentir en jeu.
   Suite : ultimes du Fantassin, de Brèche et de Sévère, puis les abus (Bélier, Sceau, combo de Demain-9, estoc).
 - 2026-12-05 soir (Claude, fil « Régler l'éclairage et le post-traitement », branche `claude/project-thread-o1aq0k`) :
   **éclairage chaud / froid de la Fonderie** (note du rendu du 2026-12-05, point 1 : « lumière bleue plate », note 4/10,
