@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-05 nuit (Claude, fil « Rééquilibrer les kits des 4 héros ») : **abus de Brèche corrigés** (audit des héros,
+  priorité 2). La garde stocke les dégâts avant armure (`packet.base`), conversion 0,6, plafond 40 ; pas d'attaque
+  pendant la garde ; déplacement ×0,7 en garde ; à l'expiration, un stock non lancé part tout seul (`auto_throw`).
+  Le Bélier prend sa récupération dans sa recharge (`dash_attack.cooldown_after_recover`). data_version 140.
+  Non joué à la main. Build armure (augments) non touché : attend l'accord de Juan David.
 - 2026-12-05 soir (Claude, fil « Rééquilibrer les kits des 4 héros ») : **ultimes du Fantassin, de Brèche et de Sévère
   renforcés** (audit des héros). Fantassin : lames 18 → 30 par passage, l'éclat d'Emprise ne charge plus l'ultime s'il ne
   touche personne (`player.gd > rust_rip`). Brèche : Citadelle 76 → 90, stock de garde ajouté (`ultimate.stock_ratio`).
