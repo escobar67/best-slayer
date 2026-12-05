@@ -20,7 +20,11 @@
   plus basse, brume de profondeur légère (`fog_density` 0,0045), brouillard volumétrique clair qui prend les rayons du
   soleil (`moon_fog_energy`), SSAO et lueur un peu plus forts. Le rendu « classique » rend le soleil, son orientation et
   la brume d'origine. Réglages : `arena_fonderie.json > lighting_peint`. Étalonnage `ArenaGrade` inchangé.
-  Captures avant / après : `production/qa/evidence/eclairage-2026-12-05/`. data_version 132. À valider sur le PC (GPU).
+  Captures avant / après : `production/qa/evidence/eclairage-2026-12-05/`. data_version 133. À valider sur le PC (GPU).
+- 2026-12-05 (Claude, fil « Appliquer l'avis sur les portails », branche `claude/renforts-distance-*`) : **renforts de
+  boss à 4 m minimum du héros** (avis extérieur, priorité 2). `SpawnPlacer.keep_away` (pur, sans hasard) écarte le point
+  demandé par le boss (Contremaître, Grand Recycleur, œufs de la Mère Crachat), `arena_waves.json > boss_add_min_distance`.
+  Test d'intégration vu en échec sans le correctif.
 - 2026-12-05 (Claude, fil « Appliquer l'avis sur les portails », branche `claude/apparition-son-*`) : **son à chaque
   apparition de groupe** (avis extérieur, priorité 1). `wave_manager.gd > _announce_group_sound` joue
   `arena_waves.json > spawn_sound.event` (`spawn_group`, P2, spatialisé) une fois par groupe et pour chaque renfort de boss,

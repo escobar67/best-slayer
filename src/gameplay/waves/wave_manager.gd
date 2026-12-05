@@ -788,8 +788,11 @@ func _advance_markers() -> void:
 
 
 
+## Renfort de boss au point `pos` demandé par le boss, écarté à au moins `boss_add_min_distance` m de tout héros (avis
+## extérieur du 2026-12-05 : avant, un renfort pouvait apparaître collé au héros).
 func spawn_boss_add(type: String, pos: Vector3) -> void:
-	var at := _clamp_to_arena(pos)
+	var at := SpawnPlacer.keep_away(_clamp_to_arena(pos), _hero_positions(),
+		float(cfg.get("boss_add_min_distance", 0.0)), cfg)
 	_spawn_with_marker({"type": type, "elite": false, "affix": ""}, at, Phase.BOSS)
 	_announce_group_sound(at)
 
