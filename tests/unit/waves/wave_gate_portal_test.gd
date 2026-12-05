@@ -58,7 +58,7 @@ func test_portal_faces_the_arena_center() -> void:
 	var cfg := _cfg("cour")
 	var p := _portal(cfg, Vector3(17.0, 0.0, 17.0))
 	# -Z local (vers l'intérieur de l'arche) pointe vers le centre
-	var forward := -p.global_transform.basis.z
+	var forward := -p.global_transform.basis.z.normalized()   # repère mis à l'échelle (gates.look.scale)
 	assert_float(forward.dot(Vector3(-1.0, 0.0, -1.0).normalized())).is_greater(0.999)
 	assert_bool(p.is_in_group(&"wave_gate_portal")).is_true()
 	assert_bool(p.is_in_group(&"wave_gate")).is_false()   # jamais pris pour une porte allumée (flèches du HUD)
@@ -81,3 +81,18 @@ func test_lit_gate_in_a_built_portal_has_no_ghost_stone_frame() -> void:
 	assert_object(plain.get_node_or_null("Stone")).is_not_null()
 	assert_object(built.get_node_or_null("Stone")).is_null()
 	assert_object(built.get_node_or_null("Arch")).is_not_null()
+
+
+## Avis extérieur du 2026-12-05 : le portail et la porte allumée suivent la même échelle (`gates.look.scale`), l'arête
+## rouge reste donc posée dans l'ouverture.
+func test_portal_and_lit_gate_share_the_gate_scale() -> void:
+	var cfg := _cfg("cour")
+	var look: Dictionary = cfg["gates"]["look"]
+	var k := float(look.get("scale", 1.0))
+	assert_float(k).is_less(1.0)
+	var p := _portal(cfg, Vector3(0.0, 0.0, -24.0))
+	assert_vector(p.scale).is_equal_approx(Vector3.ONE * k, Vector3.ONE * 0.001)
+	var marker: Node3D = auto_free(WaveGateMarker.new())
+	add_child(marker)
+	marker.call("setup", Vector3(0.0, 0.0, -24.0), Vector3.ZERO, Color.RED, look)
+	assert_vector(marker.scale).is_equal_approx(Vector3.ONE * k, Vector3.ONE * 0.001)

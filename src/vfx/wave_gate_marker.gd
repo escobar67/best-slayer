@@ -50,6 +50,8 @@ func setup(pos: Vector3, face_to: Vector3, gate_color: Color, look_cfg: Dictiona
 	if inward.length() > 0.01:
 		# -Z local vers le centre : les chevrons avancent sur -Z, l'arche est dans le plan XY
 		rotation.y = atan2(-inward.x, -inward.z)
+	# échelle de la porte (`gates.look.scale`, 0,7 depuis le 2026-12-05) : mesures et lueur au sol en repère local
+	scale = Vector3.ONE * maxf(float(look.get("scale", 1.0)), 0.1)
 	add_to_group(&"wave_gate")
 	_build()
 
