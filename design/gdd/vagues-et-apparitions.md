@@ -30,7 +30,7 @@ ennemi reste annoncé par un cercle au sol. En coop, il y a simplement **plus d'
 
 ## Overview
 
-Le système suit le déroulé fixé par Gestion de partie (vagues de 65 s au plus, pause de 6 s, boss à 10 et 20 min, boss final
+Le système suit le déroulé fixé par Gestion de partie (vagues de 65 s au plus, pause de 8 s, boss à 10 et 20 min, boss final
 après la vague 20). Au début de chaque vague, il tire la composition dans le flux `waves` ; pendant la vague, il fait
 apparaître les ennemis par petits groupes, en respectant un plafond d'ennemis vivants, et tire leur position dans le flux
 `spawns`. Il applique la montée des PV par vague et choisit les Élites et leurs affixes. Les valeurs sont dans
@@ -74,12 +74,14 @@ et les vingt vagues ne se ressemblent plus.
    précédente n'est reprise, et deux portes d'une même vague sont à au moins 30 m l'une de l'autre. Pendant la vague,
    les groupes sortent à tour de rôle de chaque porte ; la porte s'éteint quand toute la file est sortie. Les
    contraintes de R9 restent vraies à la sortie (8 m des héros, sol libre, hors danger) : un héros qui campe sur une
-   porte fait sortir le groupe par l'autre porte, sinon par l'anneau (R9). Vague de Faille : portes violettes. Pas de
+   porte fait sortir le groupe par l'autre porte, sinon par l'anneau (R9). Vague de Faille : portes violettes, au
+   moins 2, et 3 à partir de la vague 12 (les portes en plus s'ouvrent au début de la vague, quand la Faille est prise ;
+   2026-12-05). Jamais plus de 4 portes ouvertes à la fois, mode infini compris. Pas de
    porte avant un boss (pause qui débouche sur un boss).
 10. **Fin de vague** (Gestion de partie F1) : tous les ennemis de la file sont apparus et morts, **ou** 65 s écoulées. À la
     fin, la file restante est annulée et toutes les gemmes au sol sont aimantées vers les héros (existant).
 11. **Boss** : à 10:00 et 20:00, la file en cours est annulée et les apparitions s'arrêtent (les ennemis déjà présents
-    restent) ; le système Boss prend la main. Après la mort du boss : pause de 6 s, puis vague suivante. Après la vague 20 :
+    restent) ; le système Boss prend la main. Après la mort du boss : pause de 8 s, puis vague suivante. Après la vague 20 :
     boss final, plus aucune vague.
 12. **Montée des PV** : les PV du type sont multipliés par la courbe F1b, puis par le bonus d'Élite le cas échéant.
 13. **Coop** (F7) : budget, nombre moyen d'Élites et plafond multipliés par `M(N) = 1 + 0,6 × (N − 1)`. Les PV ne changent pas.
@@ -104,7 +106,7 @@ et les vingt vagues ne se ressemblent plus.
 | *Composition* | début de vague | liste figée (même tick) → *Apparitions* |
 | *Apparitions* | file non vide | file vide → *Nettoyage* ; 65 s → *Fin de vague* ; heure d'un boss → *Boss* |
 | *Nettoyage* | tout est apparu | plus aucun ennemi de la vague → *Fin de vague* ; 65 s → *Fin de vague* |
-| *Fin de vague* | gemmes aimantées | pause de 6 s → *Composition* (ou *Boss final* après la vague 20) |
+| *Fin de vague* | gemmes aimantées | pause de 8 s → *Composition* (ou *Boss final* après la vague 20) |
 | *Boss* | 10:00 / 20:00 | mort du boss → *Fin de vague* |
 | *Boss final* | après la vague 20 (au plus tard 27:00) | géré par Boss et Gestion de partie |
 
@@ -164,6 +166,9 @@ porte uniforme ; seconde uniforme parmi les candidates à ≥ `min_separation` =
 défaut). Point de sortie d'un groupe : jusqu'à `attempts` = 10 essais, angle uniforme, rayon uniforme dans
 [0 ; `spread` = 3] m autour de la porte, valide selon R9 ; sinon l'autre porte ; sinon F6. Les membres du groupe suivent
 R7 autour de ce point (donc à ≤ 3 + 1,4 m de la porte).
+Vague de Faille (2026-12-05) : `g_F(w, N) = max(g(w, N), 2)` si `w < 12`, sinon `max(g(w, N), 3)` (`rift_count`,
+`rift_count_late`, `rift_late_from_wave`) ; les portes en plus sont tirées au début de la vague avec les mêmes règles.
+Toujours `min(g, max_count = 4)`.
 *Exemple* (Cour, vague 4 solo) : portes 0 (0 ; −24) et 2 (24 ; 0), distantes de 33,9 m ; la porte 1 (17 ; −17), à
 18,4 m de la porte 0, n'aurait pas pu l'accompagner. Vague 5 : ni 0 ni 2.
 
@@ -225,6 +230,8 @@ Dans `assets/data/arena_waves.json` (nouveau schéma) :
 | `M(N)` par joueur en plus | 0,6 | 0,4 – 0,8 | Difficulté en coop |
 | Anneau d'apparition | 9 – 22 m, ≥ 8 m | — | Encerclement (repli des portes) |
 | Portes : nombre (`gates.count` / `count_late` / `late_from_wave` / `coop_count`) | 1 / 2 / vague 4 / 2 | `late_from_wave` 3 – 8 | Une seule entrée à tenir au début, deux fronts ensuite |
+| Portes de Faille (`rift_count` / `rift_count_late` / `rift_late_from_wave`) | 2 / 3 / vague 12 | 3 – 4 | Une vague de Faille se lit plus dure : un front de plus |
+| Portes ouvertes au plus (`max_count`) | 4 | 3 – 4 | Au-delà, plus de front lisible (mode infini compris) |
 | Portes : `min_separation` | 30 m | 20 – 40 | Deux portes d'une vague jamais côte à côte |
 | Portes : `spread` | 3 m | 2 – 5 | Au-delà, on ne lit plus d'où ils sortent |
 | Portes de la carte (`gate_points`) | Cour 8, Radôme 6 | ≥ 2 × `count_late` + 1 | Variété d'une vague à l'autre |
@@ -257,7 +264,7 @@ Dans `assets/data/arena_waves.json` (nouveau schéma) :
 
 ## Game Feel
 
-Alternance tension / respiration : la pause de 6 s doit faire du bien. Les vagues spéciales cassent la routine sans être
+Alternance tension / respiration : la pause de 8 s doit faire du bien. Les vagues spéciales cassent la routine sans être
 injustes : chacune a un contre évident (Horde → finisher et zone ; Feu d'artifice → reculer et renvoyer les Pétards ;
 Garde → contourner ; Chasse → se concentrer sur une cible).
 
@@ -286,7 +293,7 @@ plafond de 60), `design/gdd/xp-et-niveaux.md` (F1 revenu, division par `M(N)`), 
 | CA-07 | F6, R9 | **Étant donné** 2 héros à 10 m l'un de l'autre, **quand** 500 positions sont tirées, **alors** toutes sont à ≥ 8 m des deux héros, entre 9 et 22 m du héros choisi, sur un sol libre et dans l'arène. | Intégration — `test_spawn_ring.gd` |
 | CA-08 | R8 | **Étant donné** une vague complète, **quand** on compte les apparitions, **alors** chaque ennemi a été précédé d'un cercle de 36 ticks à sa position. | Intégration — `test_spawn_marker.gd` |
 | CA-09 | R10, R6 | **Étant donné** une vague dont 5 ennemis restent vivants à 65 s, **quand** la vague suivante commence, **alors** la file restante est annulée, les 5 restent, et les nouvelles apparitions respectent le plafond en les comptant. | Intégration — `test_wave_timeout.gd` |
-| CA-10 | R11 | **Étant donné** l'horloge qui atteint 10:00 en pleine vague, **quand** le boss arrive, **alors** plus aucune apparition jusqu'à sa mort, puis 6 s de pause et la vague suivante. | Intégration — `test_boss_pause.gd` |
+| CA-10 | R11 | **Étant donné** l'horloge qui atteint 10:00 en pleine vague, **quand** le boss arrive, **alors** plus aucune apparition jusqu'à sa mort, puis 8 s de pause et la vague suivante. | Intégration — `test_boss_pause.gd` |
 | CA-11 | R12 | En vague 11, un Faucheur en Normal solo a 216,75 PV selon F1b. En Élite, il a 1 083,75 PV avant affixe. | Logique — `tests/unit/waves/wave_composer_elites_test.gd` |
 | CA-12 | F7 | **Étant donné** N = 3 à la vague 1, **quand** on compose, **alors** budget 26,4 et plafond 13 (round(6 × 2,2)) ; la valeur d'une gemme de Faucheur vaut 1/2,2. | Logique — `test_coop_scaling.gd` |
 | CA-13 | R14 | **Étant donné** la même graine, **quand** on joue 10 vagues deux fois avec les mêmes entrées, **alors** compositions, types de vague, Élites, affixes et positions sont identiques ; le lint ne trouve aucun `randf()`/`shuffle()` global dans `src/gameplay/waves/`. | Intégration — `test_wave_determinism.gd` |

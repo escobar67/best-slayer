@@ -1078,7 +1078,7 @@ modèle du jeu dans A6.
 **F14 — Pause à plusieurs et horloge de rythme (code, données v41, 2026-11-22 ; règle commune 8)** :
 `fin de la pause = t ≥ T_base et (aucun joueur occupé ou t ≥ T_max)`, avec `t` le temps depuis le début de la pause,
 `T_base = max(coop_break.base ; rift.decision_time si une Faille attend)` = 12 s, `T_max = coop_break.hold_max` = 45 s,
-« occupé » = vivant, présent, forge, étal ou offre ouvert (`MatchServer.break_busy_slots`). En solo, `T_base = break_time` = 6 s
+« occupé » = vivant, présent, forge, étal ou offre ouvert (`MatchServer.break_busy_slots`). En solo, `T_base = break_time` = 8 s
 et rien n'attend. **Horloge de rythme** : `t_rythme = (tick − bonus) / 60`, où `bonus` compte les ticks de pause à
 plusieurs au-delà de `break_time` (`MatchServer.pace_clock`). Elle remplace l'horloge brute pour `max_alive(t)`, la valeur
 de l'XP, les boss à l'heure, l'enrage, la limite de temps, le délai de réapparition et la durée comptée par la
