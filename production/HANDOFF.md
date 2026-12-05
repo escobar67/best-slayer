@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-05 nuit (Claude, fil « Rééquilibrer les kits des 4 héros ») : **combo de Demain-9 rabotée** (audit des héros,
+  priorité 2). Combo 21/23/55, Ricochet 38, recharge 2,6 s, bonus de marque 34, plancher de recharge 1,4 s
+  (`cooldown_cut_floor`) : Premier pas + Boucle temporelle ne descendent plus sous 1,4 s. Banc : cible 120,1 → 115,8,
+  vague 360,4 → 355,2. data_version 142. Non joué à la main.
 - 2026-12-05 nuit (Claude, fil « Rééquilibrer les kits des 4 héros ») : **Sceau de Sévère** (audit des héros, priorité 2).
   Pulsation 32 → 20, rayon 3,6 ; la détonation monte avec les pulsations déjà tombées : 40 + 25 par pulsation
   (`roster_kit.gd > _zone_total`). Poser plusieurs Sceaux d'affilée ne paie plus. data_version 141. Non joué à la main.
