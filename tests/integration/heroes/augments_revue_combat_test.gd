@@ -214,7 +214,7 @@ func test_severe_contained_seal_keeps_the_remaining_pulses_on_detonation() -> vo
 	var left := int(sk["pulses"]) - 1
 	assert_int(kit._zone_left).is_equal(left)
 	kit.on_melee_hit(dummy, true)
-	assert_int(dummy._last).is_equal(int(sk["detonation_damage"]) + left * int(sk["damage"]))
+	assert_int(dummy._last).is_equal(int(sk["detonation_damage"]) + int(sk["detonation_per_pulse"]) + left * int(sk["damage"]))
 
 
 func test_severe_bellows_adds_pulses_to_the_seal() -> void:

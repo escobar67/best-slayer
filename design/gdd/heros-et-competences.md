@@ -108,6 +108,9 @@ le 2026-12-02 (avant → après) : Brèche combo 15/18/34 → 16/19/40, Remparts
 Demain-9 combo 10/12/26 → 22/25/62, portée 2,15 → 2,4 m, Aller-retour 23 → 34, marque 12 → 22, recharge 3,6 → 3,0 s ;
 Sévère croissants 12/15/34 → 11/14/32, séparation 2,6 → 3,4 m, Sceau 3 → 4 pulsations de 12 → 32, détonation 26 → 70,
 rayon 2,5 → 3,2 m, recharge 5,5 → 3,6 s, flammèches 7 → 18. Rapport : `production/qa/equilibrage-roles-2026-12-02.md`.
+Audit des héros 2026-12-05 (`audits/heros-2026-12-05/severe.md` §2.8) : une pulsation de 32 tuait Faucheur, Tireur et Pétard, la
+détonation ne servait à rien en vague. Sceau : pulsation 32 → 20, rayon 3,2 → 3,6 m, détonation = 40 + 25 × pulsations déjà
+tombées (65 / 90 / 115) ; maximum 175 (166 avant), Sceau laissé seul 80 (128 avant).
 
 ### Héros 1 — Le Fantassin Consumé (Combattant, référence)
 

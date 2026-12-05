@@ -303,8 +303,26 @@ func test_severe_finisher_consumes_her_braise_zone() -> void:
 	kit.tick(0.02)
 	assert_int(dummy._last).is_equal(int(_kit("severe")["skill"]["damage"]))
 	kit.on_melee_hit(dummy, true)
-	assert_int(dummy._last).is_equal(int(_kit("severe")["skill"]["detonation_damage"]))
+	# Audit des héros 2026-12-05 : + detonation_per_pulse par pulsation déjà tombée (1 ici)
+	var sk: Dictionary = _kit("severe")["skill"]
+	assert_int(dummy._last).is_equal(int(float(sk["detonation_damage"]) + float(sk["detonation_per_pulse"])))
 	assert_int(kit._zone_left).is_equal(0)
+
+
+func test_severe_seal_detonation_grows_with_the_pulses_already_fallen() -> void:
+	# Audit des héros 2026-12-05 : détoner tard rapporte plus (40 + 25 par pulsation tombée)
+	var scene := await _practice("severe", 4.7)
+	var hero = scene[0]
+	var dummy = scene[1]
+	var sk: Dictionary = _kit("severe")["skill"]
+	hero._use_skill()
+	var kit = hero._roster_kit
+	kit.tick(0.02)
+	for i in 2:
+		kit.tick(float(sk["pulse_interval"]))
+	assert_int(kit._zone_left).is_equal(int(sk["pulses"]) - 3)
+	kit.on_melee_hit(dummy, true)
+	assert_int(dummy._last).is_equal(int(float(sk["detonation_damage"]) + 3.0 * float(sk["detonation_per_pulse"])))
 
 
 ## 2026-11-12 : un clic gauche lance UN croissant ; le finisher vient quand tous sont partis.
