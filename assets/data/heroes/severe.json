@@ -100,7 +100,7 @@
     "clips": {
       "idle": "Spell_Simple_Idle_Loop",
       "combo": ["Punch_Jab", "Punch_Cross", "Spell_Simple_Shoot"],
-      "charge": "Spell_Simple_Enter",
+      "charge": "Spell_Simple_Enter", "skill": "Interact", "ultimate": "Spell_Simple_Shoot", "charge_hold": "Spell_Simple_Enter", "release": "Punch_Cross",
       "hit": "Hit_Chest",
       "death": "Death01"
     }

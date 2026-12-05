@@ -29,6 +29,8 @@ func test_severe_bank_enabled_points_every_profile_clip_to_an_existing_animation
 	assert_bool(bool(cfg.get("enabled", false))).is_true()
 	assert_str(str(profile.idle)).is_equal("banque/Spell_Simple_Idle_Loop")
 	assert_str(str(profile.death)).is_equal("banque/Death01")
+	for key in ["skill", "ultimate", "charge_hold", "release"]:
+		assert_str(str(profile[key])).override_failure_message("pas branché : " + key).starts_with("banque/")
 	for key: String in profile:
 		var value: Variant = profile[key]
 		for clip: String in (value if value is Array else [value] if value is String else []):

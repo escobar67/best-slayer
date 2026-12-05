@@ -121,7 +121,8 @@ func setup(owner: CharacterBody3D, visual: Node3D, owner_kit: RefCounted) -> voi
 
 ## Banque d'animations pro (prototype du 2026-12-03, `heroes/<id>.json > animation_bank`) : installe la bibliothèque
 ## reciblée (ex. `severe_banque.res`, Quaternius UAL, CC0) sur `playback` et renvoie une copie de `profile` dont les
-## clips listés dans `cfg.clips` (même clés que PROFILES, plus « hit » et « death ») pointent vers elle. Section absente,
+## clips listés dans `cfg.clips` (mêmes clés que PROFILES, plus « hit », « death », « charge_hold » et « release »,
+## la pose tenue et le coup de l'attaque chargée) pointent vers elle. Section absente,
 ## `enabled` faux ou bibliothèque manquante : `profile` inchangé (clips d'origine du modèle).
 static func apply_bank(profile: Dictionary, cfg: Dictionary, playback: AnimationPlayer) -> Dictionary:
 	if playback == null or not bool(cfg.get("enabled", false)) or not ResourceLoader.exists(str(cfg.get("library", ""))):
@@ -208,7 +209,7 @@ func _on_special(kind: String) -> void:
 			_priority = 2
 			_lock_left = 30.0
 			_playback.speed_scale = 1.0
-			_playback.play(CHARGE_CLIPS[kit.id], BLEND)
+			_playback.play(str(_profile.get("charge_hold", CHARGE_CLIPS[kit.id])), BLEND)
 			return
 		"charge_cancel":
 			_lock_left = 0.0
@@ -216,7 +217,7 @@ func _on_special(kind: String) -> void:
 			return
 		"charge_release":
 			_priority = 0
-			_action(RELEASE_CLIPS[kit.id][0], float(RELEASE_CLIPS[kit.id][1]), 2)
+			_action(str(_profile.get("release", RELEASE_CLIPS[kit.id][0])), float(RELEASE_CLIPS[kit.id][1]), 2)
 			_attack = 1.0
 			return
 		"leap", "ember_rise", "echo", "heel_echo", "spin", "rising":
