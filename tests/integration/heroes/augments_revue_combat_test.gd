@@ -182,13 +182,13 @@ func test_breche_perfect_guard_fills_the_stock_only_with_the_augment() -> void:
 	hero._use_skill()
 	Combat.hit(hero, 10.0, hero.global_position + Vector3.FORWARD, 0.0, {"team": "enemy"})
 	var plain: float = kit.stored_impact
-	assert_float(plain).is_less(32.0)
+	assert_float(plain).is_less(float(hero.hero["skill"]["impact_cap"]))
 	hero._use_skill()
 	hero._skill_cooldown_left = 0.0
 	hero.add_item({"id": "perfect_guard_rare", "stats": {"perfect_guard_time": 0.17}})
 	hero._use_skill()
 	Combat.hit(hero, 10.0, hero.global_position + Vector3.FORWARD, 0.0, {"team": "enemy"})
-	assert_float(kit.stored_impact).is_equal_approx(32.0, 0.001)
+	assert_float(kit.stored_impact).is_equal_approx(float(hero.hero["skill"]["impact_cap"]), 0.001)
 
 
 func test_breche_charged_citadel_keeps_her_on_guard_after_the_wave() -> void:

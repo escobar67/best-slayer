@@ -1006,7 +1006,8 @@ func _process_movement(delta: float, input_dir: Vector3, jump_pressed := false) 
 		else:
 			velocity.y -= gravity * gravity_multiplier * stat("gravity_mult") * delta
 
-	var speed := move_speed * stat("move_speed_mult") * (attack_move_factor if is_attacking else 1.0) * float(_moves.move_factor())
+	var speed := move_speed * stat("move_speed_mult") * (attack_move_factor if is_attacking else 1.0) * float(_moves.move_factor()) \
+		* (float(hero.get("skill", {}).get("guard_move_mult", 1.0)) if is_guarding() else 1.0)
 	if _plunge_recover > 0 or _strike_recover > 0 or _breche_locked() or _severe_casting() or _demain_casting():
 		speed = 0.0
 	var target := input_dir * speed
@@ -1124,6 +1125,10 @@ func _finish_ram_tick(start: Vector3) -> void:
 	if _ram_armed:
 		_ram_armed = false
 		_plunge_recover = int(_dash_attack_cfg["recover_ticks"])
+		# Audit des héros 2026-12-05 : avec l'onde, la recharge court depuis la fin de sa récupération
+		# (boucle Bélier + onde invulnérable toutes les secondes, environ 80 DPS)
+		if bool(_dash_attack_cfg.get("cooldown_after_recover", false)):
+			_dash_cooldown_left = _dash_cooldown_total() + float(_plunge_recover) / TICKS_PER_SECOND
 		velocity.x = 0.0
 		velocity.z = 0.0
 		special_attack.emit("ram_impact")
@@ -1165,6 +1170,10 @@ func _request_attack() -> void:
 	if _dead or _stagger_ticks > 0 or _plunging or _plunge_recover > 0 or _breche_locked() or _severe_casting() or _demain_casting():
 		return
 	if _moves.charging or _moves.diving:
+		return
+	# Audit des héros 2026-12-05 : la garde (−75 % de dégâts subis) ne laisse plus frapper au combo ;
+	# on en sort par le lancer (2e appui), le dash ou l'expiration
+	if is_guarding() and not is_dashing:
 		return
 	if hero_id == "breche" and is_dashing:
 		if not _ram_armed:
@@ -2075,7 +2084,9 @@ func on_damage(final: int, packet: RefCounted) -> void:
 	if not soft and health > 0.0:
 		_try_bulwark_pulse()
 	if _roster_kit and _roster_kit.guard_left > 0.0:
-		_roster_kit.store_impact(dmg, soft)
+		# Audit des héros 2026-12-05 : le stock part du coup reçu avant la garde et l'armure (`packet.base`),
+		# sinon plus Brèche avait d'armure, moins elle stockait
+		_roster_kit.store_impact(maxf(float(packet.base), dmg), soft)
 		Audio.play(_attack_sfx("parry", "shield_block"), global_position)
 		if health <= 0.0:
 			_die()

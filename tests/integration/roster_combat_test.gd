@@ -64,6 +64,49 @@ func test_breche_blocks_and_a_thrown_rempart_spends_stored_impact() -> void:
 	assert_int(dummy._events.size()).is_equal(1)
 
 
+func test_breche_guard_stocks_the_raw_hit_and_blocks_the_combo() -> void:
+	# Audit des héros 2026-12-05 : stock = coup reçu avant garde et armure × impact_conversion ; pas de combo en garde
+	var scene := await _practice("breche", 2.5)
+	var hero = scene[0]
+	hero.hub_mode = false
+	var kit = hero._roster_kit
+	var sk: Dictionary = _kit("breche")["skill"]
+	hero._use_skill()
+	Combat.hit(hero, 40.0, hero.global_position + Vector3.FORWARD, 0.0, {"team": "enemy"})
+	assert_float(kit.stored_impact).is_equal_approx(40.0 * float(sk["impact_conversion"]), 0.01)
+	hero._request_attack()
+	assert_bool(hero.is_attacking).is_false()
+
+
+func test_breche_guard_expiring_with_a_stock_throws_the_remparts() -> void:
+	var scene := await _practice("breche", 3.0)
+	var hero = scene[0]
+	var dummy = scene[1]
+	hero.hub_mode = false
+	var kit = hero._roster_kit
+	hero._use_skill()
+	kit.stored_impact = 20.0
+	for i in roundi(float(_kit("breche")["skill"]["guard_time"]) * 60.0) + 30:
+		kit.tick(1.0 / 60.0)
+	assert_float(kit.guard_left).is_equal(0.0)
+	assert_float(kit.stored_impact).is_equal(0.0)
+	assert_int(dummy._events.size()).is_equal(1)
+
+
+func test_breche_ram_wave_restarts_the_dash_cooldown_after_its_recovery() -> void:
+	var scene := await _practice("breche", 6.0)
+	var hero = scene[0]
+	_tick_hero(hero, InputFrame.DASH, 2)
+	_tick_hero(hero, InputFrame.ATTACK)
+	for i in 10:
+		if hero._plunge_recover > 0:
+			break
+		_tick_hero(hero)
+	assert_int(hero._plunge_recover).is_greater(0)
+	var recover := float(_kit("breche")["dash_attack"]["recover_ticks"]) / 60.0
+	assert_float(hero._dash_cooldown_left).is_greater(hero._dash_cooldown_total() + recover - 0.05)
+
+
 func test_breche_guard_and_throw_animate_the_new_skeleton() -> void:
 	var scene := await _practice("breche", 2.5)
 	var hero = scene[0]

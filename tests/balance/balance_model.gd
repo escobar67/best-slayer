@@ -49,7 +49,7 @@ const SHARD_HIT_SHARE := 0.35       # tessons de Sévère (éventail)
 const EMBER_HIT_SHARE := 0.5        # flammèches de Sévère
 const EXTRA_BLADE_SHARE := 0.7      # lames boomerang en plus du Fantassin
 const RETURN_HIT_SHARE := 0.5       # retour de la lame et coup de rappel (un sur deux)
-const BRECHE_SKILL_HITS := 2.0      # aller et retour des remparts
+const BRECHE_SKILL_HITS := 1.0      # une touche par cible et par lancer (volée partagée, audit des héros 2026-12-05)
 ## Pondération de la puissance F1 (GDD Héros) pour la politique optimisée.
 const EHP_WEIGHT := 0.4
 const DPS_WEIGHT := 0.6
