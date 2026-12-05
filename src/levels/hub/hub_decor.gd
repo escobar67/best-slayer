@@ -22,7 +22,10 @@ const HUB_GF := 0.4                 # sol des galeries
 const TERRACE := 2.0                # hauteur de la terrasse du portail
 const STAIR_TOP := -14.2            # haut du grand escalier (z)
 const PORTAL_Z := -19.0
-const PORTAL_R := 5.4
+## Rayon du portail circulaire : 3,5 m depuis l'avis extérieur du 2026-12-05 (5,4 avant : l'anneau bleu attirait
+## l'œil avant les stations). Épaisseurs des claveaux et lumière réduites dans la même proportion.
+const PORTAL_R := 3.5
+const PORTAL_K := PORTAL_R / 5.4
 ## Couleur froide du portail et des fêlures (référence : lueur cyan pâle ; aucune couleur de combat dans le hub)
 const COLD := Color(0.45, 0.85, 1.0)
 
@@ -106,8 +109,10 @@ func build_hub(materials: ArenaMaterials = null) -> void:
 	_portal()
 	_astrolabe()
 	var astro := get_node("Astrolabe") as Node3D
-	astro.position = Vector3(-21.0, 19.0, -38.0)
-	astro.scale = Vector3.ONE * 0.6
+	# 2026-12-05 (avis extérieur) : échelle 0,3 au lieu de 0,6, reculé et descendu ; sommet vers 16 m, sous le corps des
+	# tours (17,6 m) : décor lointain, il ne concurrence plus les stations
+	astro.position = Vector3(-19.0, 10.0, -46.0)
+	astro.scale = Vector3.ONE * 0.3
 	_flames_multimesh()
 	_particles()
 
@@ -305,20 +310,20 @@ func _portal() -> void:
 			var s1 := a0 + (i + 1) * step - 0.012
 			var mid := (s0 + s1) * 0.5
 			var loose := clampf(3.0 - absf(mid - top_end) / step, 0.0, 3.0)   # 0 loin de la brèche, ~3 au bout
-			_mesh(piece, ArenaMesh.ring(PORTAL_R + loose * 0.14, 1.25 - loose * 0.08, 1.5 - loose * 0.15, s0, s1, 6), mats.stone_pale)
-		_mesh(piece, ArenaMesh.ring(PORTAL_R - 0.55, 0.1, 0.7, a0, a1, 48), mats.bronze)
-		var edge := _mesh(piece, ArenaMesh.ring(PORTAL_R - 0.66, 0.06, 0.24, a0 + 0.04, a1 - 0.04, 48), _glow)
+			_mesh(piece, ArenaMesh.ring(PORTAL_R + loose * 0.14 * PORTAL_K, (1.25 - loose * 0.08) * PORTAL_K, (1.5 - loose * 0.15) * PORTAL_K, s0, s1, 6), mats.stone_pale)
+		_mesh(piece, ArenaMesh.ring(PORTAL_R - 0.55 * PORTAL_K, 0.1, 0.7 * PORTAL_K, a0, a1, 48), mats.bronze)
+		var edge := _mesh(piece, ArenaMesh.ring(PORTAL_R - 0.66 * PORTAL_K, 0.06, 0.24 * PORTAL_K, a0 + 0.04, a1 - 0.04, 48), _glow)
 		edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# éclats de pierre qui flottent au-dessus de la brèche
 		for k in 3:
 			var a := top_end + (0.12 + 0.1 * k) * (1.0 if top_end == a1 else -1.0)
-			var shard := _box(piece, Vector3(0.7 - 0.16 * k, 0.7 - 0.16 * k, 0.7 - 0.16 * k),
-				Vector3(cos(a), 0, sin(a)) * (PORTAL_R + 0.3 + 0.2 * k), mats.stone_pale)
+			var shard := _box(piece, Vector3.ONE * (0.7 - 0.16 * k) * PORTAL_K,
+				Vector3(cos(a), 0, sin(a)) * (PORTAL_R + (0.3 + 0.2 * k) * PORTAL_K), mats.stone_pale)
 			shard.rotation = Vector3(0.3 * k + 0.2, 0.5 * k, 0.25)
 	var veil := MeshInstance3D.new()
 	veil.name = "Voile"
 	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * (PORTAL_R - 0.66) * 2.0
+	quad.size = Vector2.ONE * (PORTAL_R - 0.66 * PORTAL_K) * 2.0
 	veil.mesh = quad
 	var vm := ShaderMaterial.new()
 	vm.shader = PORTAL_SHADER
@@ -330,8 +335,8 @@ func _portal() -> void:
 	var light := OmniLight3D.new()
 	light.name = "LumierePortail"
 	light.light_color = COLD
-	light.light_energy = 2.4
-	light.omni_range = 15.0
+	light.light_energy = 1.4
+	light.omni_range = 10.0
 	light.omni_attenuation = 1.2
 	light.shadow_enabled = false
 	light.position = Vector3(0, -PORTAL_R * 0.4, 2.0)
