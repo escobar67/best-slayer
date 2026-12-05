@@ -47,8 +47,11 @@
     "cooldown": 5.0,
     "guard_time": 1.35,
     "guard_damage_mult": 0.25,
-    "impact_conversion": 2.0,
-    "impact_cap": 32.0,
+    "_doc_audit": "Audit des héros 2026-12-05 : stock = coup reçu AVANT garde et armure × impact_conversion (0,6), plafond 40 (avant : dégâts finaux × 2, plafond 32, soit 6 à 16 par coup). auto_throw : la garde qui expire avec un stock relance les remparts au lieu de le jeter. guard_move_mult : vitesse en garde ; on ne frappe plus au combo en garde (la garde n'est plus gratuite).",
+    "impact_conversion": 0.6,
+    "impact_cap": 40.0,
+    "auto_throw": true,
+    "guard_move_mult": 0.7,
     "guard_armor_step": 2.0,
     "guard_armor_cap": 20.0
   },
@@ -88,7 +91,8 @@
     "damage": 29.0,
     "knockback": 20.0,
     "radius": 3.1,
-    "recover_ticks": 9
+    "recover_ticks": 9,
+    "cooldown_after_recover": true
   },
   "plunge": {
     "damage": 35.0,
@@ -139,7 +143,7 @@
   },
   "balance": {
     "_doc": "Rotation de référence F1 (GDD Héros & compétences) : touches de la compétence sur une cible par lancer et dégâts fixes en plus. Estimation à partir du kit, à remplacer par une mesure en jeu. Deux remparts qui convergent.",
-    "skill_hits_per_cast": 2,
+    "skill_hits_per_cast": 1,
     "skill_bonus_per_cast": 0.0,
     "control_bonus": 0.0,
     "measured": {"_doc": "Mesure en jeu au banc d'essai (tools/balance/banc_mannequins.gd, 2026-12-02, niveau 1 sans objet, bot sans ultime) : DPS sur une cible au gabarit du Contremaître (boss_dps_l1, réparti entre combo et compétence ou passif : boss_melee / boss_skill) et moyenne d'un groupe serré et d'une vague étalée de 8 mannequins (wave_dps_l1). Recale le modèle des tests (balance_model.gd > calibration) et vérifie le profil de rôle (roles.json > damage_profile). À relancer après tout changement de kit.", "boss_dps_l1": 68.4, "wave_dps_l1": 401.2, "boss_melee_dps_l1": 60.2, "boss_skill_dps_l1": 8.2}

@@ -179,6 +179,23 @@ func store_impact(damage: float, soft := false) -> void:
 
 ## Fixe l'armure gagnée en garde (augment « Blindage réactif ») : un seul modificateur, remplacé à chaque gain.
 ## Elle dure toute la partie et alimente le passif « Acier résonant ».
+## Lancer des Remparts impériaux depuis la garde : le stock s'ajoute aux dégâts. 2e appui ou, avec `auto_throw`,
+## expiration de la garde avec un stock (audit des héros 2026-12-05 : le stock n'est plus perdu).
+func _throw_guard(direction: Vector3) -> void:
+	guard_left = 0.0
+	_guard_close()
+	var reach := float(skill_data.get("range", 6.4))
+	var origin := player.global_position
+	var tag := "remparts_charges" if stored_impact > 0.0 else "remparts"
+	_launch_remparts(direction, reach, [0, 1], {
+		"damage": float(skill_data.get("damage", 26.0)) + stored_impact,
+		"tag": tag, "knockback": 5.0, "skill": true,
+	})
+	stored_impact = 0.0
+	Audio.play(player._attack_sfx("skill_throw", "breche_lance"), origin)
+	Audio.play("breche_skill_layer", origin)
+
+
 func set_guard_armor(value: float) -> void:
 	guard_armor = maxf(value, 0.0)
 	player.stat_block.remove_source(GUARD_ARMOR_SOURCE)
@@ -190,18 +207,7 @@ func use_skill(direction: Vector3) -> void:
 	match id:
 		"breche":
 			if guard_left > 0.0:
-				guard_left = 0.0
-				_guard_close()
-				var reach := float(skill_data.get("range", 6.4))
-				var origin := player.global_position
-				var tag := "remparts_charges" if stored_impact > 0.0 else "remparts"
-				_launch_remparts(direction, reach, [0, 1], {
-					"damage": float(skill_data.get("damage", 26.0)) + stored_impact,
-					"tag": tag, "knockback": 5.0, "skill": true,
-				})
-				stored_impact = 0.0
-				Audio.play(player._attack_sfx("skill_throw", "breche_lance"), origin)
-				Audio.play("breche_skill_layer", origin)
+				_throw_guard(direction)
 			else:
 				stored_impact = 0.0
 				_unique_guard_burst_used = false
@@ -265,8 +271,11 @@ func tick(delta: float) -> void:
 			if body != null:
 				BrecheFx.face_guard(_guard_wall, -body.global_basis.z)
 		if guard_left <= 0.0:
-			stored_impact = 0.0
-			_guard_close()
+			if stored_impact > 0.0 and bool(skill_data.get("auto_throw", false)):
+				_throw_guard(player.aim_forward())
+			else:
+				stored_impact = 0.0
+				_guard_close()
 	if return_left > 0.0:
 		return_left = maxf(return_left - delta, 0.0)
 		if return_left <= 0.0:
