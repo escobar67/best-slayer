@@ -21,11 +21,15 @@ func _portal(cfg: Dictionary, pos: Vector3) -> Node3D:
 	return p
 
 
-func test_both_maps_have_built_portals_enabled() -> void:
-	for map_id: String in ["cour", "cour_jour", "radome"]:
+## Avis extérieur du 2026-12-05 retenu par Juan David : les portails permanents laissent la place aux déchirures et aux
+## dalles gravées sur toutes les cartes à portes (le script du portail reste, `gate_portals.enabled` le rallume).
+func test_maps_use_tears_and_slabs_instead_of_built_portals() -> void:
+	for map_id: String in ["cour", "cour_jour", "radome", "fonderie"]:
 		var cfg := _cfg(map_id)
 		assert_bool(WaveGates.enabled(cfg)).override_failure_message(map_id).is_true()
-		assert_bool(bool(cfg["gate_portals"]["enabled"])).override_failure_message(map_id).is_true()
+		assert_bool(bool(cfg["gate_portals"]["enabled"])).override_failure_message(map_id).is_false()
+		assert_bool(bool(cfg["gate_slabs"]["enabled"])).override_failure_message(map_id).is_true()
+		assert_str(str(WaveGates.settings(cfg)["look"]["style"])).override_failure_message(map_id).is_equal("tear")
 
 
 func test_opening_frames_the_red_arch_exactly() -> void:
@@ -67,6 +71,7 @@ func test_portal_faces_the_arena_center() -> void:
 func test_lit_gate_in_a_built_portal_has_no_ghost_stone_frame() -> void:
 	# Arrange
 	var look: Dictionary = (WaveGates.settings(_cfg("cour"))["look"] as Dictionary).duplicate()
+	look["style"] = "arch"   # l'arche d'avant les déchirures (2026-12-05)
 	var plain: Node3D = auto_free(WaveGateMarker.new())
 	add_child(plain)
 	plain.call("setup", Vector3(0.0, 0.0, -24.0), Vector3.ZERO, Color("#c81e2e"), look)
@@ -87,10 +92,13 @@ func test_lit_gate_in_a_built_portal_has_no_ghost_stone_frame() -> void:
 ## rouge reste donc posée dans l'ouverture.
 func test_portal_and_lit_gate_share_the_gate_scale() -> void:
 	var cfg := _cfg("cour")
-	var look: Dictionary = cfg["gates"]["look"]
-	var k := float(look.get("scale", 1.0))
-	assert_float(k).is_less(1.0)
-	var p := _portal(cfg, Vector3(0.0, 0.0, -24.0))
+	var look: Dictionary = (cfg["gates"]["look"] as Dictionary).duplicate()
+	look["style"] = "arch"
+	look["scale"] = 0.7   # réglage des portails du 2026-12-05, avant les déchirures
+	var k := float(look["scale"])
+	var p: Node3D = auto_free(WaveGatePortal.new())
+	add_child(p)
+	p.call("setup", Vector3(0.0, 0.0, -24.0), Vector3.ZERO, look, cfg["gate_portals"])
 	assert_vector(p.scale).is_equal_approx(Vector3.ONE * k, Vector3.ONE * 0.001)
 	var marker: Node3D = auto_free(WaveGateMarker.new())
 	add_child(marker)

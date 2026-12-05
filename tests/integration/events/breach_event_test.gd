@@ -128,6 +128,10 @@ func test_running_into_a_chest_opens_it() -> void:
 	_open_at_wave(3)
 	var chests: Array = director.get("breach_chests")
 	var target := chests[0] as Node3D
+	# Les coffres sont tirés au hasard sur l'anneau : deux voisins peuvent se toucher presque. On écarte les autres
+	# pour que le contact n'en ouvre qu'un (le test d'avant échouait ainsi de temps en temps, 2026-12-05).
+	for i in range(1, chests.size()):
+		(chests[i] as Node3D).global_position = target.global_position + Vector3(20.0 + 5.0 * i, 0.0, 0.0)
 	var gold_before := _gold()
 	# Act
 	player.global_position = Vector3(target.global_position.x, player.global_position.y, target.global_position.z)

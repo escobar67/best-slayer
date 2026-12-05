@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-05 (Claude, fil « Appliquer l'avis sur les portails », branche `claude/dechirures-*`) : **déchirures à la place
+  des portails** (avis extérieur, retenu par Juan David). `gates.look.style = tear` : fente cramoisie de 2,5 × 4 m
+  (`assets/shaders/fx_wave_tear.gdshader`, `wave_gate_marker.gd`) qui s'ouvre en 1 s à l'annonce, pulse pendant la pause,
+  se referme en 0,5 s quand la file est vide ; violette en Faille ; chevrons gardés, lumière 6 m. Portails de pierre
+  retirés (`gate_portals.enabled` false, script gardé) ; dalle gravée à chaque point (`src/levels/wave_gate_slab.gd`,
+  `gate_slabs`, 6 cm, sans collision), Fonderie comprise. Captures `production/qa/evidence/dechirures-2026-12-05/`.
+  Référence Linux du test d'or mise à jour (commit à part).
 - 2026-12-05 (Claude, fil « Appliquer l'avis sur les portails », branche `claude/project-thread-d8od4w`) : **portails
   allégés** (avis extérieur `audits/avis-portails-apparitions-2026-12-05.md`). Cour et Radôme : 4 points de porte au lieu
   de 8 et 6 (milieux des côtés, 24 et 25 m), porte allumée et portail de pierre à l'échelle `gates.look.scale` 0,7
