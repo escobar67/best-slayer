@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-05 (Claude, fil « Appliquer l'avis sur les portails », branche `claude/apparition-son-*`) : **son à chaque
+  apparition de groupe** (avis extérieur, priorité 1). `wave_manager.gd > _announce_group_sound` joue
+  `arena_waves.json > spawn_sound.event` (`spawn_group`, P2, spatialisé) une fois par groupe et pour chaque renfort de boss,
+  sans rafale (`min_gap` 0,6 s, `merge_radius` 6 m). Sons montés par `tools/audio/build_spawn_sfx.py` depuis la banque
+  locale (BOOM Library Cinematic Series, crédits mis à jour). Non écouté dans le cloud : à régler au casque
+  (`audio.json > spawn_group.volume_db`). L'invité d'une coop en ligne ne l'entend pas encore (apparitions côté hôte).
 - 2026-12-05 (Claude, fil « Appliquer l'avis sur les portails », branche `claude/project-thread-d8od4w`) : **portails
   allégés** (avis extérieur `audits/avis-portails-apparitions-2026-12-05.md`). Cour et Radôme : 4 points de porte au lieu
   de 8 et 6 (milieux des côtés, 24 et 25 m), porte allumée et portail de pierre à l'échelle `gates.look.scale` 0,7
