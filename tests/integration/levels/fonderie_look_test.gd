@@ -89,3 +89,39 @@ func test_fonderie_keeps_its_overcast_sky_and_no_court() -> void:
 	assert_object(_env().sky.sky_material).is_instanceof(ProceduralSkyMaterial)
 	await get_tree().process_frame
 	assert_object(arena.get_node_or_null("Cour")).is_null()
+
+
+## Éclairage chaud / froid (2026-12-05) : lumière principale chaude et basse, appoint froid sans ombre à l'opposé.
+func test_painted_look_has_a_warm_key_and_a_cold_fill() -> void:
+	_apply(1, 2)
+	var c: Dictionary = GameData.get_domain("arena_fonderie")["lighting_peint"]
+	var sun := arena.get_node("Sun") as DirectionalLight3D
+	var fill := arena.get_node("Appoint") as DirectionalLight3D
+	assert_bool(fill.visible).is_true()
+	assert_bool(fill.shadow_enabled).is_false()
+	assert_float(fill.light_energy).is_equal_approx(float(c["fill_energy"]), 0.001)
+	# chaud : plus de rouge que de bleu ; froid : l'inverse
+	assert_float(sun.light_color.r - sun.light_color.b).is_greater(0.1)
+	assert_float(fill.light_color.b - fill.light_color.r).is_greater(0.1)
+	# les deux lumières se font face (au moins à 90° l'une de l'autre au sol)
+	var a := Vector2(-sun.global_basis.z.x, -sun.global_basis.z.z).normalized()
+	var b := Vector2(-fill.global_basis.z.x, -fill.global_basis.z.z).normalized()
+	assert_float(a.dot(b)).is_less(0.0)
+	assert_float(_env().fog_density).is_equal_approx(float(c["fog_density"]), 0.0001)
+
+
+## Le rendu « classique » rend la lumière d'origine : soleil, orientation et brume d'avant, pas d'appoint.
+func test_classic_look_restores_the_original_sun_and_hides_the_fill() -> void:
+	_apply(0, 2)
+	var sun_basis := (arena.get_node("Sun") as DirectionalLight3D).basis
+	var fog := _env().fog_density
+	_apply(1, 2)
+	_apply(0, 2)
+	assert_bool((arena.get_node("Appoint") as Light3D).visible).is_false()
+	assert_bool((arena.get_node("Sun") as DirectionalLight3D).basis.is_equal_approx(sun_basis)).is_true()
+	assert_float(_env().fog_density).is_equal_approx(fog, 0.00001)
+
+
+func test_low_quality_drops_the_fill() -> void:
+	_apply(1, 0)
+	assert_bool((arena.get_node("Appoint") as Light3D).visible).is_false()
