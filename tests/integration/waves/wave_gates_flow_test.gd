@@ -175,3 +175,22 @@ func test_every_gate_point_has_a_built_portal_and_the_lit_gate_sits_inside_one()
 	var hits := wm.get_world_3d().direct_space_state.intersect_shape(query, 16)
 	var own := hits.filter(func(h: Dictionary) -> bool: return h["collider"] == p0.get_node("Pillars"))
 	assert_int(own.size()).is_equal(0)
+
+
+## Faille à partir de la vague 12 (2026-12-05) : au début de la vague, les portes annoncées sont complétées jusqu'à 3,
+## toutes affichées.
+func test_rift_wave_twelve_opens_three_gates() -> void:
+	await _frames(3)
+	wm.call("_close_gates")
+	var announced: Array[int] = [0, 2]   # deux portes annoncées pendant la pause (tirage de la vague 12 en solo)
+	wm.set("_next_gate_ids", announced)
+	wm.call("_prepare_gates", false)   # affiche les deux portes annoncées
+	assert_int(_gate_nodes().size()).is_equal(2)
+	wm.set("_rift_wave", true)
+	wm.set("current_wave", 12)
+	wm.call("_open_gates")
+	for i in announced:
+		assert_bool(Array(wm.get("_gate_ids")).has(i)).is_true()
+	assert_int(Array(wm.get("_gate_ids")).size()).is_equal(3)
+	assert_int(_gate_nodes().size()).is_equal(3)
+	wm.set("_rift_wave", false)

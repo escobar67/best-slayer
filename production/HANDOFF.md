@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-05 (Claude, fil « Appliquer l'avis sur les portails », branche `claude/faille-portails-*`) : **Faille à 2 puis
+  3 portes, 4 portes au plus** (avis extérieur, retenu par Juan David). `WaveGates.count(..., rift)` + `pick_more`,
+  `wave_manager.gd > _add_rift_gates` ouvre les portes en plus au début de la vague de Faille (violettes).
+  `arena_waves.json > gates.rift_count / rift_count_late / rift_late_from_wave / max_count`. GDD R9b, F6b, réglages.
+  Captures `production/qa/evidence/faille-portes-2026-12-05/` (`tools/qa/capture_faille_portes.gd`).
 - 2026-12-05 nuit (Claude, tâche planifiée, branche `claude/project-thread-i675rk`) : **coop en ligne sur toutes les
   cartes**. Avant : la coop en ligne jouait toujours la Cour de nuit (`net_session.gd` chargeait `ARENA`). Maintenant
   l'hôte choisit la carte au salon (bouton « Carte », départ = carte de l'écran de lancement), elle part aux invités

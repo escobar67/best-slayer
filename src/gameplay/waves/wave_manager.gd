@@ -901,6 +901,7 @@ func _open_gates() -> void:
 		_prepare_gates(false)
 	_gate_ids = _next_gate_ids.duplicate()
 	_next_gate_ids.clear()
+	_add_rift_gates()
 	if not _gate_ids.is_empty():
 		_prev_gate_ids = _gate_ids.duplicate()
 	_gate_cursor = 0
@@ -908,6 +909,29 @@ func _open_gates() -> void:
 		if is_instance_valid(marker):
 			marker.call("set_color", _gate_color())
 			marker.call("open")
+
+
+## Vague de Faille : ouvre les portes en plus (`WaveGates.count(..., rift = true)` : 2, puis 3 dès la vague 12), tirées
+## dans le flux `spawns` au début de la vague (la Faille n'est décidée qu'à ce moment), affichées en violet par
+## `_open_gates`. Rien hors d'une vague de Faille ni sans porte.
+func _add_rift_gates() -> void:
+	if not _rift_wave or not WaveGates.enabled(cfg) or _gate_ids.is_empty():
+		return
+	var n := WaveGates.count(current_wave, _hero_count(), cfg, true)
+	if n <= _gate_ids.size():
+		return
+	var pts := WaveGates.points(cfg)
+	var before := _gate_ids.duplicate()
+	var prev_wave := _prev_gate_ids.filter(func(i: int) -> bool: return not before.has(i))
+	_gate_ids = WaveGates.pick_more(pts, before, n, prev_wave, cfg, Rng.stream("spawns"), _spawn_floor_free)
+	for i in _gate_ids:
+		if before.has(i):
+			continue
+		var marker := WaveGateMarker.new()
+		add_child(marker)
+		marker.setup(pts[i], Vector3.ZERO, _gate_color(), _gate_look())
+		marker.announce(false)
+		_gate_markers.append(marker)
 
 
 ## Ferme les portes affichées (fondu) ; les portes de la vague restent la règle d'apparition jusqu'à sa fin.
