@@ -21,7 +21,8 @@ var portal := {}
 var look := {}
 
 
-## Mesures du portail, en mètres, dans son repère local (arche dans le plan XY, -Z vers le centre de l'arène).
+## Mesures du portail, en mètres, dans son repère local, avant l'échelle `gates.look.scale` du nœud (arche dans le plan XY,
+## -Z vers le centre de l'arène).
 ## half : demi-ouverture (l'arête rouge de la porte allumée est posée juste dedans) ; spring : naissance de l'arc ;
 ## top : sommet de l'intrados ; pillar_x : centre de chaque pilier ; outer : demi-largeur hors tout des piliers ;
 ## head_top : dessus de la tête (sous la corniche) ; depth : épaisseur du mur.
@@ -54,6 +55,8 @@ func setup(pos: Vector3, face_to: Vector3, look_cfg: Dictionary, portal_cfg: Dic
 	var inward := Vector3(face_to.x - pos.x, 0.0, face_to.z - pos.z)
 	if inward.length() > 0.01:
 		rotation.y = atan2(-inward.x, -inward.z)   # même convention que wave_gate_marker.gd
+	# même échelle que la porte allumée (`gates.look.scale`) : l'arête rouge reste posée dans l'ouverture
+	scale = Vector3.ONE * maxf(float(look_cfg.get("scale", 1.0)), 0.1)
 	add_to_group(&"wave_gate_portal")
 	_build(stone)
 
