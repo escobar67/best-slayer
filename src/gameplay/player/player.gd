@@ -3248,7 +3248,8 @@ func rust_rip(enemy: Node3D, reduce_cooldown: bool) -> float:
 		# L'Emprise éclate autour de l'ennemi
 		var radius := float(p.get("burst_radius", 2.0))
 		var burst := float(p.get("burst_damage", 10.0))
-		for other in HitQuery.disc(get_world_3d(), enemy.global_position, radius, HitQuery.LAYER_ENEMY, [self, enemy]):
+		var others := HitQuery.disc(get_world_3d(), enemy.global_position, radius, HitQuery.LAYER_ENEMY, [self, enemy])
+		for other in others:
 			Combat.hit(other, burst, enemy.global_position, 4.0, _hero_opts({"area": true, "tag": "rust_burst"}))
 		if new_fx:
 			FantassinFx.emprise_burst(get_parent(), enemy.global_position, radius)
@@ -3257,7 +3258,8 @@ func rust_rip(enemy: Node3D, reduce_cooldown: bool) -> float:
 		if _attack_sfx("emprise_burst") != "":
 			Audio.play(_attack_sfx("emprise_burst"), enemy.global_position)
 		add_shake(0.3)
-		if _burst_gain_lock_ticks <= 0:
+		# Audit des héros 2026-12-05 : un éclat dans le vide ne charge plus l'ultime (un ultime toutes les 18 s sur un boss)
+		if _burst_gain_lock_ticks <= 0 and not others.is_empty():
 			_ult.gain("burst")
 	return float(p.get("rip_damage_per_mark", 8.0)) * marks * stat("skill_damage_mult")
 

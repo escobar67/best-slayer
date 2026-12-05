@@ -118,6 +118,24 @@ func test_blade_rips_three_marks_into_bonus_and_burst() -> void:
 	assert_int(_hits_on(e, "rust_burst").size()).is_equal(0)
 
 
+## Audit des héros 2026-12-05 : un éclat qui ne touche personne ne charge plus l'ultime ; un éclat sur un voisin, si.
+func test_burst_with_no_neighbour_gives_no_ultimate_charge() -> void:
+	var e := await _dummy(Vector3(0, 0, -5))
+	var ult: RefCounted = player.get("_ult")
+	for i in 3:
+		player.call("_add_rust", e)
+	var before: float = ult.charge
+	player.call("rust_rip", e, true)
+	assert_float(ult.charge - before).is_less(float(Roster.data("fantassin")["ultimate"]["gain_burst"]))
+	var neighbour := await _dummy(Vector3(1.5, 0, -5))
+	for i in 3:
+		player.call("_add_rust", e)
+	before = ult.charge
+	player.call("rust_rip", e, true)
+	assert_float(ult.charge - before).is_greater_equal(float(Roster.data("fantassin")["ultimate"]["gain_burst"]))
+	assert_int(_hits_on(neighbour, "rust_burst").size()).is_equal(1)
+
+
 ## Aller sur 3 marques : 12 + 3 × rip_damage_per_mark (12 + 36 = 48 depuis le 2026-11-22) ; retour : 12.
 func test_thrown_blade_on_marked_enemy_adds_three_rips() -> void:
 	var e := await _dummy(Vector3(0, 0, -5))

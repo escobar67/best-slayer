@@ -10,6 +10,7 @@ const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const HudModel := preload("res://src/ui/hud_model.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
+const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const STEP := 1.0 / 60.0
@@ -192,14 +193,15 @@ func test_severe_double_crown_hits_a_second_time_at_reduced_damage() -> void:
 	var hero = scene[0]
 	var dummy = scene[1]
 	hero.add_item({"id": "test_crown", "stats": {"couronne_echo_mult": 0.5}})
+	var u: Dictionary = Roster.data("severe")["ultimate"]
 	_tick_hero(hero, 0, 24)
-	_tick_hero(hero, InputFrame.ULTIMATE, 59)
+	_tick_hero(hero, InputFrame.ULTIMATE, roundi(float(u["windup"]) * 60.0) - 1)
 	_tick_hero(hero, 0, 25)
 	assert_int(dummy._events.size()).is_equal(1)
-	assert_int(dummy._last).is_equal(82)
+	assert_int(dummy._last).is_equal(int(u["damage"]))
 	_tick_hero(hero, 0, 50)
 	assert_int(dummy._events.size()).is_equal(2)
-	assert_int(dummy._last).is_equal(41)
+	assert_int(dummy._last).is_between(floori(float(u["damage"]) * 0.5), ceili(float(u["damage"]) * 0.5))
 
 
 func test_severe_crown_without_augment_hits_once() -> void:

@@ -69,10 +69,11 @@
   },
   "ultimate": {
     "name": "Couronne ardente",
-    "damage": 82.0,
+    "_doc_audit": "Audit des héros 2026-12-05 : 82 → 95, préparation 1,0 → 0,7 s (1 s d'attente pour 82 décevait sur un boss).",
+    "damage": 95.0,
     "distance": 10.5,
     "charge_max": 100.0,
-    "windup": 1.0,
+    "windup": 0.7,
     "knockback": 24.0,
     "half_angle_deg": 33.0,
     "travel_time": 0.34,

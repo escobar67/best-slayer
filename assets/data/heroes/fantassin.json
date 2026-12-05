@@ -98,7 +98,8 @@
 		"invulnerability": 0.5,
 		"blades": 8,
 		"distance": 9.0,
-		"damage": 18.0,
+		"_doc_audit": "Audit des héros 2026-12-05 : 18 → 30 par passage (72-144 → 120-240 sur un boss) ; l'éclat d'Emprise ne donne gain_burst que s'il touche un autre ennemi.",
+		"damage": 30.0,
 		"knockback": 5.0,
 		"gain_interrupt": 10.0,
 		"tags": [

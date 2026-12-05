@@ -140,7 +140,7 @@ les arrache tous.
 
 **Ultime — Tempête dévorante** (ex-« Tempête de ferraille ») : le héros bondit légèrement (0,3 s de préparation visible, invulnérable
 0,5 s), puis projette **8 lames en étoile** (360°) qui partent à 9 m et reviennent vers lui. Chaque lame touche à l'aller
-et au retour : 18 dégâts par passage, recul 5, et **arrache les marques** comme la Lame boomerang (sans réduire sa
+et au retour : 30 dégâts par passage (18 avant l'audit des héros du 2026-12-05), recul 5, et **arrache les marques** comme la Lame boomerang (sans réduire sa
 recharge). Coût : jauge pleine (100).
 
 ### States and Transitions (par pièce du kit)
@@ -208,8 +208,8 @@ La garde-robe affiche les caractéristiques et le guide près du mannequin perme
 
 | Héros | Attaque | Compétence et passif | Ultime |
 |---|---|---|---|
-| Brèche | Droite, gauche, rupture. Projette chaque rempart à mi-distance, puis les fait converger pour déclencher une onde | Referme les arches. Les dégâts subis en garde alimentent le lancer, déclenché par une seconde pression | Citadelle de Faille. Un séisme violet s’étend depuis Brèche et repousse les ennemis sur son passage |
-| Sévère | Lance la première moitié de ses croissants, puis la seconde, en arc et en file. Les croissants restent en place brièvement. Le troisième clic les écarte et inflige davantage de dégâts | Pose un Sceau de braise à trois pulsations. Une séparation qui touche dans le sceau déclenche sa détonation | Couronne ardente. Les fragments tournent une seconde devant Sévère avant de projeter un cône qui blesse et repousse |
+| Brèche | Droite, gauche, rupture. Projette chaque rempart à mi-distance, puis les fait converger pour déclencher une onde | Referme les arches. Les dégâts subis en garde alimentent le lancer, déclenché par une seconde pression | Citadelle de Faille. Un séisme violet s’étend depuis Brèche et repousse les ennemis sur son passage (90 dégâts, plus le stock de garde ; audit des héros 2026-12-05) |
+| Sévère | Lance la première moitié de ses croissants, puis la seconde, en arc et en file. Les croissants restent en place brièvement. Le troisième clic les écarte et inflige davantage de dégâts | Pose un Sceau de braise à trois pulsations. Une séparation qui touche dans le sceau déclenche sa détonation | Couronne ardente (95 dégâts, préparation 0,7 s depuis l'audit des héros 2026-12-05). Les fragments tournent devant Sévère avant de projeter un cône qui blesse et repousse |
 | Demain-9 | Trois coups de pied rapides. Le dernier marque la cible | Bondit et pose un appui. Une seconde pression la ramène et frappe sur le retour, avec un bonus sur les cibles marquées | Trois secondes d’avance : 4 appuis de 26 répartis à tour de rôle sur les 4 cibles les plus proches (tous sur une cible seule), puis un écho par appui ; préparation 0,6 s, invulnérable jusqu’au retour (audit des héros 2026-12-05 : 36 → 208 dégâts en duel) aux mêmes positions |
 
 Le dash de Brèche est court et invulnérable. Le Bélier percute les ennemis sur sa trajectoire. Une attaque pendant le dash déclenche une onde à l’arrivée, suivie d’une brève récupération. Une attaque en l’air fend le sol à l’atterrissage, repousse les ennemis et ouvre directement la Rupture si elle touche.
