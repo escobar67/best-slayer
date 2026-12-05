@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-05 (Claude, fil « Appliquer l'avis sur les portails », branche `claude/pause-solo-*`) : **pause solo 6 → 8 s**
+  (`arena_waves.json > break_time`, avis extérieur). GDD alignés ; référence Linux du test d'or du solo mise à jour (écart
+  voulu, commit à part). La coop garde `coop_break`.
 - 2026-12-05 nuit (Claude, tâche planifiée, branche `claude/project-thread-i675rk`) : **coop en ligne sur toutes les
   cartes**. Avant : la coop en ligne jouait toujours la Cour de nuit (`net_session.gd` chargeait `ARENA`). Maintenant
   l'hôte choisit la carte au salon (bouton « Carte », départ = carte de l'écran de lancement), elle part aux invités
