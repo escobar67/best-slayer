@@ -1,5 +1,6 @@
 extends GdUnitTestSuite
-## Couvre : prototype « banque d'animations pro » de Sévère (2026-12-03, `heroes/severe.json > animation_bank`,
+## Couvre : prototype « banque d'animations pro » de Sévère (retouches du 2026-12-05 : combo gauche / droite / explosion,
+## incantation du clic droit, ultime d'origine gardé) (2026-12-03, `heroes/severe.json > animation_bank`,
 ## `roster_animator.gd > apply_bank`). Verrouille : la banque reciblée se branche sur le lecteur du modèle, chaque clip
 ## demandé par les données existe, et la section désactivée (ou une bibliothèque absente) rend le profil d'origine.
 
@@ -29,7 +30,7 @@ func test_severe_bank_enabled_points_every_profile_clip_to_an_existing_animation
 	assert_bool(bool(cfg.get("enabled", false))).is_true()
 	assert_str(str(profile.idle)).is_equal("banque/Spell_Simple_Idle_Loop")
 	assert_str(str(profile.death)).is_equal("banque/Death01")
-	for key in ["skill", "ultimate", "charge_hold", "release"]:
+	for key in ["skill", "charge_hold", "release"]:
 		assert_str(str(profile[key])).override_failure_message("pas branché : " + key).starts_with("banque/")
 	for key: String in profile:
 		var value: Variant = profile[key]
@@ -38,9 +39,16 @@ func test_severe_bank_enabled_points_every_profile_clip_to_an_existing_animation
 	assert_int(playback.get_animation(str(profile.idle)).loop_mode).is_equal(Animation.LOOP_LINEAR)
 
 
+func test_severe_bank_combo_alternates_left_right_then_explosion() -> void:
+	# Retour de Juan David du 2026-12-05 : lancers gauche, droite, puis un geste du corps entier pour l'explosion.
+	var profile := RosterAnimator.apply_bank(RosterAnimator.PROFILES["severe"], _bank_cfg(), _playback())
+	assert_array(profile.combo).is_equal(["banque/Punch_Cross_Gauche", "banque/Punch_Cross", "banque/Explosion"])
+	assert_str(str(profile.charge_hold)).is_equal("banque/Incantation")
+
+
 func test_severe_bank_keeps_own_clips_for_levitation_moves() -> void:
 	var profile := RosterAnimator.apply_bank(RosterAnimator.PROFILES["severe"], _bank_cfg(), _playback())
-	for key in ["run", "air", "jump", "dash", "plunge", "land"]:
+	for key in ["run", "air", "jump", "dash", "plunge", "land", "ultimate"]:
 		assert_str(str(profile[key])).is_equal(str(RosterAnimator.PROFILES["severe"][key]))
 
 
