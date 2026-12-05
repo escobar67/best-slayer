@@ -56,7 +56,7 @@ pouvoir tricher en rechargeant.
 9. **Abandon = défaite** : au démarrage, si le marqueur existe sans `suspend.json` valide, la partie est enregistrée comme
    **défaite (abandon)** dans les stats et l'historique, puis le marqueur est effacé.
 10. **Suspendre (solo uniquement)** : l'option « Suspendre et quitter » du menu pause n'est active qu'**entre deux
-    vagues** (pause de 6 s ou préparation de 5 s). Au milieu d'une vague, elle est grisée avec « Disponible à la fin
+    vagues** (pause de 8 s ou préparation de 5 s). Au milieu d'une vague, elle est grisée avec « Disponible à la fin
     de la vague ». Le jeu se met en pause dès l'ouverture du menu.
 11. **Reprendre** : le hub propose « Reprendre la partie ». Au chargement, `suspend.json` est **effacé avant** que la
     partie reprenne : un crash ou un abandon après la reprise compte comme une défaite (règle 9).

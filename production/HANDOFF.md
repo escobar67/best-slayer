@@ -20,7 +20,10 @@
   plus basse, brume de profondeur légère (`fog_density` 0,0045), brouillard volumétrique clair qui prend les rayons du
   soleil (`moon_fog_energy`), SSAO et lueur un peu plus forts. Le rendu « classique » rend le soleil, son orientation et
   la brume d'origine. Réglages : `arena_fonderie.json > lighting_peint`. Étalonnage `ArenaGrade` inchangé.
-  Captures avant / après : `production/qa/evidence/eclairage-2026-12-05/`. data_version 135. À valider sur le PC (GPU).
+  Captures avant / après : `production/qa/evidence/eclairage-2026-12-05/`. data_version 136. À valider sur le PC (GPU).
+- 2026-12-05 (Claude, fil « Appliquer l'avis sur les portails », branche `claude/pause-solo-*`) : **pause solo 6 → 8 s**
+  (`arena_waves.json > break_time`, avis extérieur). GDD alignés ; référence Linux du test d'or du solo mise à jour (écart
+  voulu, commit à part). La coop garde `coop_break`.
 - 2026-12-05 (Claude, fil « Appliquer l'avis sur les portails », branche `claude/faille-portails-*`) : **Faille à 2 puis
   3 portes, 4 portes au plus** (avis extérieur, retenu par Juan David). `WaveGates.count(..., rift)` + `pick_more`,
   `wave_manager.gd > _add_rift_gates` ouvre les portes en plus au début de la vague de Faille (violettes).

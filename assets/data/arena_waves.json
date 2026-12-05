@@ -7,7 +7,8 @@
 	"spawn_clearance_radius": 0.5,
 	"spawn_clearance_height": 1.8,
 	"wave_duration": 65.0,
-	"break_time": 6.0,
+	"_doc_break_time": "Pause entre deux vagues en solo (s). 8 depuis l'avis extérieur du 2026-12-05 (6 s était court en solo pour souffler et lire les portes annoncées). Plage sûre : 6 à 10. La coop a sa propre pause (coop_break).",
+	"break_time": 8.0,
 	"coop_break": {
 		"_doc": "Pause entre les vagues à plusieurs (retour du premier test entre amis, 2026-11-22 : 6 s trop court pour les offres et la forge, rien ne se met en pause en coop). Au moins base s ; ensuite, tant qu'un joueur vivant a sa forge, l'étal du Marchand ou son offre ouvert (MatchServer.break_busy_slots), la pause l'attend, jusqu'à hold_max s depuis son début. Une Faille ouverte l'allonge à rift.decision_time comme en solo. Le temps passé au-delà de break_time (pause du solo) est retiré de l'horloge de rythme (MatchServer.pace_clock) : boss à l'heure, enrage, limite de temps, ennemis vivants et valeur de l'XP suivent le rythme du solo. Solo : break_time seul (la forge et l'offre y mettent le jeu en pause). Plages sûres : base 8 à 20, hold_max 20 à 60 (au-delà, un joueur absent bloque l'équipe trop longtemps).",
 		"base": 12.0,
