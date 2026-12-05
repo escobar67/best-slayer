@@ -146,36 +146,32 @@ func test_guest_mirror_plays_announce_then_open_once() -> void:
 	assert_array(Array(gate.get("played"))).is_equal(["gate_announce", "gate_open"])
 
 
-func test_every_gate_point_has_a_built_portal_and_the_lit_gate_sits_inside_one() -> void:
-	# Arrange : portes bâties (2026-12-03), une par point de porte de la Cour
+func test_every_gate_point_has_a_slab_and_the_lit_gate_is_a_tear_that_opens() -> void:
+	# Arrange : déchirures et dalles gravées (avis extérieur du 2026-12-05), plus de portail permanent
 	var cfg: Dictionary = wm.get("cfg")
 	var points: Array = cfg["gate_points"]
-	var portals := get_tree().get_nodes_in_group(&"wave_gate_portal").filter(func(n: Node) -> bool: return arena.is_ancestor_of(n))
+	var mine := func(n: Node) -> bool: return arena.is_ancestor_of(n)
+	var slabs := get_tree().get_nodes_in_group(&"wave_gate_slab").filter(mine)
+	var portals := get_tree().get_nodes_in_group(&"wave_gate_portal").filter(mine)
 	# Act : la porte de la vague 1 s'annonce pendant la préparation
 	await _frames(3)
-	# Assert
-	assert_int(portals.size()).is_equal(points.size())
+	# Assert : une dalle par point, basse (on marche dessus), aucune collision ; aucun portail de pierre
+	assert_int(slabs.size()).is_equal(points.size())
+	assert_int(portals.size()).is_equal(0)
+	for sl: Node3D in slabs:
+		assert_float(float(sl.call("thickness"))).is_less(0.1)
+		assert_int(sl.find_children("*", "CollisionObject3D", true, false).size()).is_equal(0)
 	var gates := _gate_nodes()
 	assert_int(gates.size()).is_greater(0)
-	for g: Node3D in gates:
-		var inside := portals.any(func(p: Node3D) -> bool: return p.global_position.distance_to(g.global_position) < 0.01)
-		assert_bool(inside).is_true()
-		assert_object(g.get_node_or_null("Stone")).is_null()   # pas d'encadrement fantôme dans un portail bâti
-	# un point d'apparition dans un pilier est refusé par le test « sol libre »
-	var p0 := portals[0] as Node3D
-	var pillar := (p0.get_node("Pillars").get_child(0) as Node3D).global_position
-	assert_bool(bool(wm.call("_spawn_floor_free", Vector3(pillar.x, 0.0, pillar.z)))).is_false()
-	# l'ouverture, elle, n'est pas bouchée par le portail (le relief tiré au hasard peut y poser autre chose)
-	var query := PhysicsShapeQueryParameters3D.new()
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.5
-	capsule.height = 1.8
-	query.shape = capsule
-	query.transform.origin = Vector3(p0.global_position.x, 0.95, p0.global_position.z)
-	query.collision_mask = 1
-	var hits := wm.get_world_3d().direct_space_state.intersect_shape(query, 16)
-	var own := hits.filter(func(h: Dictionary) -> bool: return h["collider"] == p0.get_node("Pillars"))
-	assert_int(own.size()).is_equal(0)
+	var g := gates[0] as Node3D
+	assert_bool(bool(g.call("is_tear"))).is_true()
+	assert_object(g.get_node_or_null("Tear")).is_not_null()
+	assert_object(g.get_node_or_null("Arch")).is_null()
+	assert_bool(slabs.any(func(sl: Node3D) -> bool: return sl.global_position.distance_to(g.global_position) < 0.01)).is_true()
+	# elle s'ouvre en open_time s (à peine commencée au bout de 3 images, ouverte une seconde plus tard)
+	assert_float(float(g.call("opening"))).is_less(0.5)
+	await _frames(int(float(cfg["gates"]["look"]["open_time"]) * 60.0) + 10)
+	assert_float(float(g.call("opening"))).is_equal_approx(1.0, 0.001)
 
 
 ## Faille à partir de la vague 12 (2026-12-05) : au début de la vague, les portes annoncées sont complétées jusqu'à 3,
