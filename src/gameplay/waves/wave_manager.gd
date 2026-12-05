@@ -18,6 +18,7 @@ const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
 const WaveGates := preload("res://src/gameplay/waves/wave_gates.gd")
 const WaveGateMarker := preload("res://src/vfx/wave_gate_marker.gd")
 const WaveGatePortal := preload("res://src/levels/wave_gate_portal.gd")
+const WaveGateSlab := preload("res://src/levels/wave_gate_slab.gd")
 const ArenaMaterials := preload("res://src/levels/arena/arena_materials.gd")
 const MapCatalog := preload("res://src/core/map_catalog.gd")
 const BossRules := preload("res://src/gameplay/bosses/boss_rules.gd")
@@ -982,6 +983,7 @@ func _gate_look() -> Dictionary:
 ## Portails de pierre permanents à chaque point de porte (`wave_gate_portal.gd`, 2026-12-03), hôte comme invité :
 ## même carte, mêmes portails. Construits une fois ; une seule matière de pierre pour tous (un lot de rendu).
 func _build_gate_portals() -> void:
+	_build_gate_slabs()
 	if not gates_built() or get_node_or_null(^"GatePortals") != null:
 		return
 	var pc := _portal_cfg()
@@ -994,6 +996,23 @@ func _build_gate_portals() -> void:
 		var portal := WaveGatePortal.new()
 		holder.add_child(portal)
 		portal.setup(p, Vector3.ZERO, look, pc, stone)
+
+
+## Dalles gravées des points de porte (`gate_slabs`, avis extérieur du 2026-12-05 : les déchirures remplacent les
+## portails permanents, chaque emplacement garde un repère au sol). Hôte comme invité ; une seule matière de pierre.
+func _build_gate_slabs() -> void:
+	var sc: Variant = cfg.get("gate_slabs", {})
+	if not (sc is Dictionary) or not bool((sc as Dictionary).get("enabled", false)) or not WaveGates.enabled(cfg) \
+			or get_node_or_null(^"GateSlabs") != null:
+		return
+	var holder := Node3D.new()
+	holder.name = "GateSlabs"
+	add_child(holder)
+	var stone: Material = ArenaMaterials.new().stone(Color(str((sc as Dictionary).get("tint", "#4a4d52"))), 0.0)
+	for p: Vector3 in WaveGates.points(cfg):
+		var s := WaveGateSlab.new()
+		holder.add_child(s)
+		s.setup(p, Vector3.ZERO, sc, stone)
 
 
 ## Couleur des portes : `gates.color` (rouge des apparitions), violet de la Faille pendant une vague de Faille.

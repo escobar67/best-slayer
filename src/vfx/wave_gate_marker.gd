@@ -16,6 +16,7 @@ extends Node3D
 ## `audio.json`.
 
 const GATE_SHADER := preload("res://assets/shaders/fx_wave_gate.gdshader")
+const TEAR_SHADER := preload("res://assets/shaders/fx_wave_tear.gdshader")
 
 ## Réglages d'aspect (`gates.look`) : width, height, frame, chevrons, chevron_size, chevron_gap, energy_announce,
 ## energy_open, fade, light_energy, light_range, stone, stone_color, ground_reach, stone_hidden (vrai quand la carte a des portails bâtis : pas d'encadrement de pierre qui apparaît).
@@ -26,6 +27,10 @@ var announcing := false
 
 var _frame_mat: ShaderMaterial
 var _veil_mat: ShaderMaterial
+## Déchirure (`look.style` = "tear", avis extérieur du 2026-12-05) : fente verticale qui s'ouvre en `look.open_time` s,
+## à la place de l'arche et du voile. `_open` va de 0 (fermée) à 1 (ouverte).
+var _tear_mat: ShaderMaterial
+var _open := 0.0
 var _ground_mat: ShaderMaterial
 ## Sons demandés par la porte, dans l'ordre (`gate_announce`, `gate_open`). Sert aux tests seulement : le service
 ## Audio est muet sans écran, cette liste prouve quel son part et combien de fois.
@@ -69,8 +74,29 @@ func _build() -> void:
 	_stone_mat.roughness = 0.9
 	_stone_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_stone_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var tear := is_tear()
+	if tear:
+		width = float(look.get("tear_width", 2.5))
+		_tear_mat = ShaderMaterial.new()
+		_tear_mat.shader = TEAR_SHADER
+		_tear_mat.set_shader_parameter("color", Color(color, 1.0))
+		_tear_mat.set_shader_parameter("width", width)
+		_tear_mat.set_shader_parameter("height", float(look.get("tear_height", 4.0)))
+		_tear_mat.set_shader_parameter("max_open", float(look.get("tear_open", 0.34)))
+		_tear_mat.set_shader_parameter("open", 0.0)
+		_tear_mat.set_shader_parameter("energy", 0.0)
+		var slit := MeshInstance3D.new()
+		slit.name = "Tear"
+		var quad := QuadMesh.new()
+		var th := float(look.get("tear_height", 4.0))
+		quad.size = Vector2(width * 1.6, th)   # marge de côté pour le halo autour de la fente
+		slit.mesh = quad
+		slit.material_override = _tear_mat
+		slit.position.y = float(look.get("tear_lift", 0.15)) + th * 0.5
+		slit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(slit)
 	# Porte bâtie dans le décor (`wave_gate_portal.gd`, 2026-12-03) : la pierre est déjà là, pas d'encadrement fantôme
-	if not bool(look.get("stone_hidden", false)):
+	if not tear and not bool(look.get("stone_hidden", false)):
 		var stone_arch := MeshInstance3D.new()
 		stone_arch.name = "Stone"
 		stone_arch.mesh = _arch_mesh(width + stone, height + stone * 0.5, stone)
@@ -78,12 +104,13 @@ func _build() -> void:
 		stone_arch.position.z = 0.06   # juste derrière l'arête rouge
 		stone_arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(stone_arch)
-	var arch := MeshInstance3D.new()
-	arch.name = "Arch"
-	arch.mesh = _arch_mesh(width, height, frame)
-	arch.material_override = _frame_mat
-	arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(arch)
+	if not tear:
+		var arch := MeshInstance3D.new()
+		arch.name = "Arch"
+		arch.mesh = _arch_mesh(width, height, frame)
+		arch.material_override = _frame_mat
+		arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(arch)
 	# lueur au sol devant la porte : dégradé doux sans bord (un télégraphe, lui, a un bord net)
 	var ground := MeshInstance3D.new()
 	ground.name = "GroundGlow"
@@ -95,12 +122,13 @@ func _build() -> void:
 	ground.position = Vector3(0.0, 0.03, -reach * 0.5)
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ground)
-	var veil := MeshInstance3D.new()
-	veil.name = "Veil"
-	veil.mesh = _veil_mesh(width - frame, height - frame)
-	veil.material_override = _veil_mat
-	veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(veil)
+	if not tear:
+		var veil := MeshInstance3D.new()
+		veil.name = "Veil"
+		veil.mesh = _veil_mesh(width - frame, height - frame)
+		veil.material_override = _veil_mat
+		veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(veil)
 	# lueur rouge au pied de la porte : elle éclaire le sol et les murs proches et accroche l'œil de loin
 	_light = OmniLight3D.new()
 	_light.name = "Glow"
@@ -126,6 +154,16 @@ func _build() -> void:
 		add_child(chev)
 		_chevrons.append(chev)
 	_apply()
+
+
+## Vrai si la porte est une déchirure (`look.style` = "tear") plutôt qu'une arche.
+func is_tear() -> bool:
+	return str(look.get("style", "arch")) == "tear"
+
+
+## Ouverture de la déchirure, de 0 (fermée) à 1 (ouverte) ; toujours 1 pour une arche.
+func opening() -> float:
+	return _open if is_tear() else 1.0
 
 
 ## Pendant la pause qui précède la vague : la porte s'allume, vive et pulsée. `with_sound` faux : porte tirée au
@@ -174,6 +212,8 @@ func set_color(c: Color) -> void:
 	_frame_mat.set_shader_parameter("color", Color(c, 1.0))
 	_veil_mat.set_shader_parameter("color", Color(c, 1.0))
 	_ground_mat.set_shader_parameter("color", Color(c, 1.0))
+	if _tear_mat != null:
+		_tear_mat.set_shader_parameter("color", Color(c, 1.0))
 	_light.light_color = c
 
 
@@ -181,8 +221,13 @@ func _process(delta: float) -> void:
 	_time += delta
 	var fade := maxf(float(look.get("fade", 0.35)), 0.01)
 	_energy = move_toward(_energy, _target, delta / fade * maxf(float(look.get("energy_announce", 1.0)), 0.01))
+	if is_tear():
+		# s'ouvre en open_time s, se referme en close_time s (la lueur s'éteint avec elle)
+		var goal := 0.0 if _closing else 1.0
+		var t := float(look.get("close_time", 0.5)) if _closing else float(look.get("open_time", 1.0))
+		_open = move_toward(_open, goal, delta / maxf(t, 0.01))
 	_apply()
-	if _closing and _energy <= 0.0:
+	if _closing and _energy <= 0.0 and (not is_tear() or _open <= 0.0):
 		queue_free()
 
 
@@ -190,6 +235,10 @@ func _apply() -> void:
 	_frame_mat.set_shader_parameter("energy", _energy)
 	_veil_mat.set_shader_parameter("energy", _energy)
 	_ground_mat.set_shader_parameter("energy", _energy)
+	if _tear_mat != null:
+		# la déchirure garde sa lisière pleine pendant la vague (energy_open est fait pour le voile d'une arche)
+		_tear_mat.set_shader_parameter("energy", clampf(_energy / maxf(float(look.get("energy_open", 0.55)), 0.01), 0.0, 1.0) if not _closing else _open)
+		_tear_mat.set_shader_parameter("open", _open)
 	_stone_mat.albedo_color.a = clampf(_energy * 1.6, 0.0, 1.0)   # la pierre apparaît plus vite que la lueur
 	_light.light_energy = float(look.get("light_energy", 2.0)) * _energy
 	_light.visible = _energy > 0.01
