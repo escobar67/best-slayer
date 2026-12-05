@@ -398,12 +398,13 @@ func test_demain_kick_never_cuts_the_skill_cooldown_below_its_floor() -> void:
 	var scene := await _practice("demain_9", 1.6)
 	var hero = scene[0]
 	hero.add_item({"id": "test_tempo", "stats": {"kick_cooldown_cut": 0.9}})
-	hero._skill_cooldown_left = 1.5
+	var floor_s := float(Roster.data("demain_9")["skill"]["cooldown_cut_floor"])
+	hero._skill_cooldown_left = floor_s + 0.5
 	_tick_hero(hero, InputFrame.ATTACK, 16)
 	assert_int(scene[1]._events.size()).is_greater_equal(1)
-	# sans plancher : 1,5 − 0,9 = 0,6 s ; avec le plancher de 1 s, il reste 1 s moins le temps écoulé depuis le coup
-	assert_float(hero._skill_cooldown_left).is_greater(1.0 - 16.0 * STEP - 0.001)
-	assert_float(hero._skill_cooldown_left).is_less(1.0 + 0.001)
+	# sans plancher : plancher + 0,5 − 0,9 ; avec le plancher, il reste le plancher moins le temps écoulé depuis le coup
+	assert_float(hero._skill_cooldown_left).is_greater(floor_s - 16.0 * STEP - 0.001)
+	assert_float(hero._skill_cooldown_left).is_less(floor_s + 0.001)
 
 
 func test_severe_shards_and_embers_do_not_fill_her_ultimate_gauge() -> void:

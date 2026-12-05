@@ -274,9 +274,10 @@ func test_hourglass_respects_demain_cooldown_floor() -> void:
 	var scene := await _practice("demain_9", 2.5)
 	var hero = scene[0]
 	_special(hero, "sablier_fele", "hourglass")
-	hero._skill_cooldown_left = 1.2
+	var floor_s := float(hero.hero["skill"]["cooldown_cut_floor"])
+	hero._skill_cooldown_left = floor_s + 0.2
 	hero.on_enemy_killed(null)
-	assert_float(hero._skill_cooldown_left).is_equal_approx(1.0, 0.0001)
+	assert_float(hero._skill_cooldown_left).is_equal_approx(floor_s, 0.0001)
 
 
 ## Audit point 58 : un kill juste après un dash ne rend pas le dash prêt avant le plancher de F4
