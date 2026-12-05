@@ -113,6 +113,9 @@ détonation ne servait à rien en vague. Sceau : pulsation 32 → 20, rayon 3,2 
 tombées (65 / 90 / 115) ; maximum 175 (166 avant), Sceau laissé seul 80 (128 avant).
 Audit des héros 2026-12-05 (`demain_9.md` §7) : Demain-9 combo 22/25/62 → 21/23/55, Aller-retour 34 → 38, marque 22 → 34, recharge
 3,0 → 2,6 s, plancher de recharge 1,0 → 1,4 s. Banc (cloud) : cible 120 → 116 DPS, part de la compétence 15 → 21 %.
+Audit des héros 2026-12-05 (`fantassin.md` §2.1, §2.4, §2.5) : Fantassin combo 10/10/34 → 12/12/30 (même total ; le coup 1 tue le
+Pétard), Estoc plongeant 34 → 26 et récupération 14 → 18, Lame montante seulement dans la fenêtre d'enchaînement
+(elle effaçait la récupération du coup : saut + estoc + finisher à 59-74 DPS contre 47,6). Banc du Fantassin inchangé.
 
 ### Héros 1 — Le Fantassin Consumé (Combattant, référence)
 

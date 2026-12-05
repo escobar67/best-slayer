@@ -168,13 +168,22 @@ func test_fantassin_regular_rhythm_keeps_the_forward_finisher() -> void:
 	assert_array(_tags()).not_contains(["moulinet"])
 
 
-func test_fantassin_jump_during_the_combo_is_a_rising_slash() -> void:
+func test_fantassin_jump_in_the_combo_window_is_a_rising_slash() -> void:
+	var scene := await _practice("fantassin", Vector3.FORWARD * 2.0)
+	var hero: Node = scene[0]
+	_tick(hero, A, 15)
+	_tick(hero, InputFrame.JUMP, 1)
+	assert_array(_tags()).contains(["lame_montante"])
+	assert_float(hero.velocity.y).is_greater(float(hero.jump_velocity))
+
+
+## Audit des héros 2026-12-05 : sauter pendant la récupération d'un coup ne l'efface plus par une Lame montante.
+func test_fantassin_jump_during_a_hit_recovery_is_a_plain_jump() -> void:
 	var scene := await _practice("fantassin", Vector3.FORWARD * 2.0)
 	var hero: Node = scene[0]
 	_tick(hero, A, 6)
 	_tick(hero, InputFrame.JUMP, 1)
-	assert_array(_tags()).contains(["lame_montante"])
-	assert_float(hero.velocity.y).is_greater(float(hero.jump_velocity))
+	assert_array(_tags()).not_contains(["lame_montante"])
 
 
 # --- Brèche ---------------------------------------------------------------------------------------------------------
