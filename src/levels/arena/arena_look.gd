@@ -37,6 +37,9 @@ var _sun: DirectionalLight3D
 var _mats: ArenaMaterials
 ## Contre-jour du rendu « peint » : suit la caméra pour dessiner un liseré chaud sur les silhouettes
 var _rim: DirectionalLight3D
+## Lumière d'appoint froide du rendu « peint » (2026-12-05, éclairage chaud / froid) : directionnelle sans ombre, à
+## l'opposé de la lumière principale ; absente (invisible) si le profil ne donne pas `fill_energy`
+var _fill: DirectionalLight3D
 var _vignette: CanvasLayer
 ## Lumière douce qui accompagne le héros local (rendu « peint », qualité moyenne et plus)
 var _hero_light: OmniLight3D
@@ -247,6 +250,9 @@ func _snapshot_classic() -> void:
 		_classic["moon_color"] = _sun.light_color
 		_classic["moon_energy"] = _sun.light_energy
 		_classic["moon_soft"] = _sun.light_angular_distance
+		_classic["moon_basis"] = _sun.basis
+		_classic["moon_fog_energy"] = _sun.light_volumetric_fog_energy
+	_classic["fog_density"] = _env.fog_density
 	if _mats != null:
 		_classic["stone_pale_tint"] = _mats.stone_pale.get_shader_parameter("tint")
 		_classic["stone_mid_tint"] = _mats.stone_mid.get_shader_parameter("tint")
@@ -266,6 +272,13 @@ func _build_painted_nodes(arena: Node) -> void:
 	_rim.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	_rim.visible = false
 	arena.add_child.call_deferred(_rim)
+	_fill = DirectionalLight3D.new()
+	_fill.name = "Appoint"
+	_fill.shadow_enabled = false
+	_fill.light_specular = 0.15
+	_fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	_fill.visible = false
+	arena.add_child.call_deferred(_fill)
 	_hero_light = OmniLight3D.new()
 	_hero_light.name = "LumiereHeros"
 	_hero_light.shadow_enabled = false
@@ -341,10 +354,15 @@ func _apply_classic(video: Dictionary) -> void:
 	_env.ssil_enabled = false
 	_env.ssr_enabled = false
 	_env.volumetric_fog_enabled = false
+	_env.fog_density = _classic.get("fog_density", _env.fog_density)
 	if _sun != null and _classic.has("moon_color"):
 		_sun.light_color = _classic["moon_color"]
 		_sun.light_energy = _classic["moon_energy"]
 		_sun.light_angular_distance = _classic["moon_soft"]
+		_sun.basis = _classic["moon_basis"]
+		_sun.light_volumetric_fog_energy = _classic["moon_fog_energy"]
+	if _fill != null:
+		_fill.visible = false
 	if _mats != null and _classic.has("stone_pale_tint"):
 		_mats.stone_pale.set_shader_parameter("tint", _classic["stone_pale_tint"])
 		_mats.stone_mid.set_shader_parameter("tint", _classic["stone_mid_tint"])
@@ -386,6 +404,24 @@ func _apply_painted(c: Dictionary, video: Dictionary) -> void:
 		_sun.light_color = Color(str(c.get("moon_color", "#C2D2FF")))
 		_sun.light_energy = float(c.get("moon_energy", 1.35))
 		_sun.light_angular_distance = float(c.get("moon_soft_deg", 0.9)) if high else 0.0
+		# Lumière principale basse (ombres longues, bible § 2 « Arène (début) ») : orientation du profil, sinon celle
+		# de la scène ; et part de lumière qu'elle donne au brouillard volumétrique (rayons dans la brume)
+		var r: Array = c.get("moon_rotation_deg", [])
+		_sun.basis = Basis.from_euler(Vector3(deg_to_rad(float(r[0])), deg_to_rad(float(r[1])), deg_to_rad(float(r[2])))) \
+			if r.size() == 3 else _classic.get("moon_basis", _sun.basis)
+		_sun.light_volumetric_fog_energy = float(c.get("moon_fog_energy", _classic.get("moon_fog_energy", 1.0)))
+	if c.has("fog_density"):
+		_env.fog_density = float(c["fog_density"])
+	elif _classic.has("fog_density"):
+		_env.fog_density = _classic["fog_density"]
+	if _fill != null:
+		var fe := float(c.get("fill_energy", 0.0))
+		_fill.light_color = Color(str(c.get("fill_color", "#8FB0E0")))
+		_fill.light_energy = fe
+		var fr: Array = c.get("fill_rotation_deg", [-30.0, 215.0, 0.0])
+		if fr.size() == 3:
+			_fill.basis = Basis.from_euler(Vector3(deg_to_rad(float(fr[0])), deg_to_rad(float(fr[1])), deg_to_rad(float(fr[2]))))
+		_fill.visible = fe > 0.0 and quality >= 1
 	if _mats != null:
 		_mats.stone_pale.set_shader_parameter("tint", Color(str(c.get("stone_pale_tint", "#8C8B8E"))))
 		_mats.stone_mid.set_shader_parameter("tint", Color(str(c.get("stone_mid_tint", "#7A7A80"))))
