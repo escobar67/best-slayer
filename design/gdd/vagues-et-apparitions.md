@@ -30,7 +30,7 @@ ennemi reste annoncé par un cercle au sol. En coop, il y a simplement **plus d'
 
 ## Overview
 
-Le système suit le déroulé fixé par Gestion de partie (vagues de 65 s au plus, pause de 6 s, boss à 10 et 20 min, boss final
+Le système suit le déroulé fixé par Gestion de partie (vagues de 65 s au plus, pause de 8 s, boss à 10 et 20 min, boss final
 après la vague 20). Au début de chaque vague, il tire la composition dans le flux `waves` ; pendant la vague, il fait
 apparaître les ennemis par petits groupes, en respectant un plafond d'ennemis vivants, et tire leur position dans le flux
 `spawns`. Il applique la montée des PV par vague et choisit les Élites et leurs affixes. Les valeurs sont dans
@@ -79,7 +79,7 @@ et les vingt vagues ne se ressemblent plus.
 10. **Fin de vague** (Gestion de partie F1) : tous les ennemis de la file sont apparus et morts, **ou** 65 s écoulées. À la
     fin, la file restante est annulée et toutes les gemmes au sol sont aimantées vers les héros (existant).
 11. **Boss** : à 10:00 et 20:00, la file en cours est annulée et les apparitions s'arrêtent (les ennemis déjà présents
-    restent) ; le système Boss prend la main. Après la mort du boss : pause de 6 s, puis vague suivante. Après la vague 20 :
+    restent) ; le système Boss prend la main. Après la mort du boss : pause de 8 s, puis vague suivante. Après la vague 20 :
     boss final, plus aucune vague.
 12. **Montée des PV** : les PV du type sont multipliés par la courbe F1b, puis par le bonus d'Élite le cas échéant.
 13. **Coop** (F7) : budget, nombre moyen d'Élites et plafond multipliés par `M(N) = 1 + 0,6 × (N − 1)`. Les PV ne changent pas.
@@ -104,7 +104,7 @@ et les vingt vagues ne se ressemblent plus.
 | *Composition* | début de vague | liste figée (même tick) → *Apparitions* |
 | *Apparitions* | file non vide | file vide → *Nettoyage* ; 65 s → *Fin de vague* ; heure d'un boss → *Boss* |
 | *Nettoyage* | tout est apparu | plus aucun ennemi de la vague → *Fin de vague* ; 65 s → *Fin de vague* |
-| *Fin de vague* | gemmes aimantées | pause de 6 s → *Composition* (ou *Boss final* après la vague 20) |
+| *Fin de vague* | gemmes aimantées | pause de 8 s → *Composition* (ou *Boss final* après la vague 20) |
 | *Boss* | 10:00 / 20:00 | mort du boss → *Fin de vague* |
 | *Boss final* | après la vague 20 (au plus tard 27:00) | géré par Boss et Gestion de partie |
 
@@ -257,7 +257,7 @@ Dans `assets/data/arena_waves.json` (nouveau schéma) :
 
 ## Game Feel
 
-Alternance tension / respiration : la pause de 6 s doit faire du bien. Les vagues spéciales cassent la routine sans être
+Alternance tension / respiration : la pause de 8 s doit faire du bien. Les vagues spéciales cassent la routine sans être
 injustes : chacune a un contre évident (Horde → finisher et zone ; Feu d'artifice → reculer et renvoyer les Pétards ;
 Garde → contourner ; Chasse → se concentrer sur une cible).
 
@@ -286,7 +286,7 @@ plafond de 60), `design/gdd/xp-et-niveaux.md` (F1 revenu, division par `M(N)`), 
 | CA-07 | F6, R9 | **Étant donné** 2 héros à 10 m l'un de l'autre, **quand** 500 positions sont tirées, **alors** toutes sont à ≥ 8 m des deux héros, entre 9 et 22 m du héros choisi, sur un sol libre et dans l'arène. | Intégration — `test_spawn_ring.gd` |
 | CA-08 | R8 | **Étant donné** une vague complète, **quand** on compte les apparitions, **alors** chaque ennemi a été précédé d'un cercle de 36 ticks à sa position. | Intégration — `test_spawn_marker.gd` |
 | CA-09 | R10, R6 | **Étant donné** une vague dont 5 ennemis restent vivants à 65 s, **quand** la vague suivante commence, **alors** la file restante est annulée, les 5 restent, et les nouvelles apparitions respectent le plafond en les comptant. | Intégration — `test_wave_timeout.gd` |
-| CA-10 | R11 | **Étant donné** l'horloge qui atteint 10:00 en pleine vague, **quand** le boss arrive, **alors** plus aucune apparition jusqu'à sa mort, puis 6 s de pause et la vague suivante. | Intégration — `test_boss_pause.gd` |
+| CA-10 | R11 | **Étant donné** l'horloge qui atteint 10:00 en pleine vague, **quand** le boss arrive, **alors** plus aucune apparition jusqu'à sa mort, puis 8 s de pause et la vague suivante. | Intégration — `test_boss_pause.gd` |
 | CA-11 | R12 | En vague 11, un Faucheur en Normal solo a 216,75 PV selon F1b. En Élite, il a 1 083,75 PV avant affixe. | Logique — `tests/unit/waves/wave_composer_elites_test.gd` |
 | CA-12 | F7 | **Étant donné** N = 3 à la vague 1, **quand** on compose, **alors** budget 26,4 et plafond 13 (round(6 × 2,2)) ; la valeur d'une gemme de Faucheur vaut 1/2,2. | Logique — `test_coop_scaling.gd` |
 | CA-13 | R14 | **Étant donné** la même graine, **quand** on joue 10 vagues deux fois avec les mêmes entrées, **alors** compositions, types de vague, Élites, affixes et positions sont identiques ; le lint ne trouve aucun `randf()`/`shuffle()` global dans `src/gameplay/waves/`. | Intégration — `test_wave_determinism.gd` |
