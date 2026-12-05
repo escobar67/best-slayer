@@ -38,7 +38,8 @@ func _skill_cast(hero_id: String, hero: Dictionary) -> Dictionary:
 		"severe":
 			var pulses := float(sk["pulses"])
 			return {"hits": {"braise": pulses, "detonation_braise": 1.0},
-				"damage": pulses * float(sk["damage"]) + float(sk["detonation_damage"])}
+				"damage": pulses * float(sk["damage"]) + float(sk["detonation_damage"])
+					+ float(sk.get("detonation_per_pulse", 0.0)) * (pulses - 1.0)}
 		_:
 			return {"hits": {"retour_marque": 1.0}, "damage": float(sk["damage"]) + float(sk["mark_bonus"])}
 

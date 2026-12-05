@@ -33,6 +33,8 @@ var _anchor_fx: MeshInstance3D
 var _zone := Vector3.ZERO
 var _zone_fx: MeshInstance3D
 var _zone_left := 0
+## Pulsations du Sceau posé (pour compter celles déjà tombées à la détonation)
+var _zone_total := 0
 var _pulse_in := 0.0
 var _marks: Dictionary = {}
 var _clock := 0.0
@@ -223,6 +225,7 @@ func use_skill(direction: Vector3) -> void:
 			_zone = _ground_ahead(direction * float(player.call("aim_ground_distance", float(skill_data.get("range", 4.7)))))
 			# Augment « Soufflet ardent » : pulsations en plus
 			_zone_left = int(skill_data.get("pulses", 3)) + roundi(player.stat("braise_pulses_add"))
+			_zone_total = _zone_left
 			_pulse_in = 0.0
 			_show_seal()
 			Audio.play("severe_braise", player.global_position)
@@ -429,8 +432,12 @@ func _detonate_braise_at(point: Vector3, any_range := false, completed := false)
 	# Augment « Braise contenue » : les pulsations restantes ne sont plus perdues, elles s'ajoutent à la détonation
 	var contained: float = player.stat("seal_contained_mult")
 	var bonus := HeroKit.contained_seal_bonus(pulses_left, float(skill_data.get("damage", 12.0)), contained)
+	# Audit des héros 2026-12-05 : la détonation grandit avec les pulsations déjà tombées (`detonation_per_pulse`),
+	# pour que la placer au bon moment soit la vraie décision du Sceau
+	var fallen := maxi(_zone_total - pulses_left, 0)
+	var detonation := float(skill_data.get("detonation_damage", 26.0)) + float(skill_data.get("detonation_per_pulse", 0.0)) * fallen
 	_area(_zone, _braise_radius() + float(skill_data.get("detonation_radius_bonus", 0.5)),
-		float(skill_data.get("detonation_damage", 26.0)) * player.stat("braise_detonation_mult") + bonus, "detonation_braise")
+		detonation * player.stat("braise_detonation_mult") + bonus, "detonation_braise")
 	if _severe_new_fx():
 		SevereFx.eruption(player.get_parent(), _zone, _braise_radius() + float(skill_data.get("detonation_radius_bonus", 0.5)), 0.9)
 	if contained > 0.0:

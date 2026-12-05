@@ -407,7 +407,9 @@ static func raw_rotation_dps(hero_id: String, hero: Dictionary, block: RefCounte
 			per_cast += float(specials.get("unique_guard_burst", 0)) * ItemDB.special_param("unique_guard_burst", "damage", 24.0) * 0.5 * sdm
 		"severe":
 			var pulses: float = float(sk.get("pulses", 3)) + block.get_stat(&"braise_pulses_add")
-			var det: float = float(sk.get("detonation_damage", 0.0)) * block.get_stat(&"braise_detonation_mult")
+			# Détonation après pulses − 1 pulsations tombées (audit des héros 2026-12-05 : detonation_per_pulse)
+			var det: float = (float(sk.get("detonation_damage", 0.0)) + float(sk.get("detonation_per_pulse", 0.0)) * (pulses - 1.0)) \
+				* block.get_stat(&"braise_detonation_mult")
 			var embers: float = block.get_stat(&"ember_count_add") * pulses * float(sk.get("ember_damage", 0.0)) * EMBER_HIT_SHARE
 			per_cast = (pulses * float(sk["damage"]) + det + embers) * sdm
 		_:
