@@ -1,5 +1,5 @@
 {
-	"damage_dealt": 429,
+	"damage_dealt": 441,
 	"enemies_alive": 7,
 	"health_x100": 9500,
 	"hero": "fantassin",
@@ -20,7 +20,7 @@
 				"lame_aiguisee"
 			],
 			"picked": "recall_rust_marks_rare",
-			"tick": 1301
+			"tick": 1442
 		},
 		{
 			"boss": false,
@@ -31,7 +31,7 @@
 				"lame_affutee"
 			],
 			"picked": "sword_reach_mult_rare",
-			"tick": 1517
+			"tick": 1649
 		},
 		{
 			"boss": false,
@@ -42,14 +42,14 @@
 				"tranchant_de_retour"
 			],
 			"picked": "recharge_rare",
-			"tick": 2748
+			"tick": 3014
 		}
 	],
 	"phase": 1,
 	"position_cm": [
-		485,
+		-2120,
 		0,
-		-315
+		59
 	],
 	"result": "",
 	"seed": 20261121,
@@ -85,7 +85,7 @@
 			"best_boss_time": 0.0,
 			"boss_started": -1.0,
 			"bosses_killed": 0,
-			"max_streak": 4,
+			"max_streak": 5,
 			"wave": 2
 		},
 		"tick": 3600

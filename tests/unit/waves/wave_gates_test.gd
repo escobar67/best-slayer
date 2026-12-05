@@ -25,7 +25,8 @@ func test_gates_are_enabled_on_both_maps_with_points_inside_the_arena() -> void:
 		var cfg := _cfg(map_id)
 		assert_bool(WaveGates.enabled(cfg)).override_failure_message(map_id).is_true()
 		var pts := WaveGates.points(cfg)
-		assert_int(pts.size()).override_failure_message(map_id).is_greater_equal(6)
+		# quatre portes depuis l'avis extérieur du 2026-12-05 (une ou deux servent par vague)
+		assert_int(pts.size()).override_failure_message(map_id).is_greater_equal(4)
 		for p in pts:
 			assert_bool(SpawnPlacer.in_arena(p, cfg)).override_failure_message("%s %s" % [map_id, p]).is_true()
 			# au bord : plus loin du centre que l'anneau d'apparition minimal, pour qu'on la voie arriver
