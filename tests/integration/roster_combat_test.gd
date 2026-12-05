@@ -325,6 +325,41 @@ func test_severe_seal_detonation_grows_with_the_pulses_already_fallen() -> void:
 	assert_int(dummy._last).is_equal(int(float(sk["detonation_damage"]) + 3.0 * float(sk["detonation_per_pulse"])))
 
 
+func test_severe_braise_royale_stacks_on_crescent_hits_and_burns_on_detonation() -> void:
+	# Audit des héros 2026-12-05 : passif « Braise royale » (il était vide)
+	var scene := await _practice("severe", 4.7)
+	var hero = scene[0]
+	var dummy = scene[1]
+	hero.add_item({"id": "test_no_crit", "stats": {"crit_chance": -1.0}})
+	var kit = hero._roster_kit
+	var cfg: Dictionary = _kit("severe")["passive"]["braise"]
+	var packets: Array[RefCounted] = []
+	dummy.struck.connect(func(packet: RefCounted) -> void: packets.append(packet))
+	for i in int(cfg["max_stacks"]) + 1:
+		kit._crescent_hit(dummy, 0, hero.global_position)
+	assert_int(kit.braise_count(dummy)).is_equal(int(cfg["max_stacks"]))
+	hero._use_skill()
+	kit.tick(0.02)
+	kit.on_melee_hit(dummy, true)
+	var burns := packets.filter(func(p: RefCounted) -> bool: return str(p.tag) == "braise_royale")
+	assert_int(burns.size()).is_equal(1)
+	if burns.is_empty():
+		return
+	assert_float(burns[0].base).is_equal_approx(float(cfg["damage_per_stack"]) * int(cfg["max_stacks"]), 0.01)
+	assert_int(kit.braise_count(dummy)).is_equal(0)
+
+
+func test_severe_braises_fade_after_their_duration() -> void:
+	var scene := await _practice("severe", 4.7)
+	var hero = scene[0]
+	var dummy = scene[1]
+	var kit = hero._roster_kit
+	kit._crescent_hit(dummy, 0, hero.global_position)
+	assert_int(kit.braise_count(dummy)).is_equal(1)
+	kit.tick(float(_kit("severe")["passive"]["braise"]["duration"]) + 0.1)
+	assert_int(kit.braise_count(dummy)).is_equal(0)
+
+
 ## 2026-11-12 : un clic gauche lance UN croissant ; le finisher vient quand tous sont partis.
 func test_severe_each_click_throws_one_crescent_before_the_finisher() -> void:
 	var scene := await _practice("severe", 6.4)

@@ -18,7 +18,7 @@ const RustMarks := preload("res://src/gameplay/player/rust_marks.gd")
 const RATE := 0.005
 const CAP := 0.4
 const KIT_PIECES := ["attack", "skill", "ultimate", "passive"]
-## Sévère n'a pas encore de passif jouable (« Braise royale » n'est qu'un nom) : pas d'augment de passif pour elle.
+## Sévère : « Braise royale » est jouable depuis l'audit des héros du 2026-12-05, mais n'a pas encore d'augment de passif.
 const PIECES_WITHOUT_AUGMENT := {"severe": ["passive"]}
 
 
