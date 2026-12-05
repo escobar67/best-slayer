@@ -123,7 +123,8 @@ func test_demain_zero_point_hits_at_the_cast_origin_after_the_echoes() -> void:
 	hero.add_item(_catalog_card("zero_point"))
 	hero._release_ultimate()
 	var kit: RefCounted = hero._roster_kit
-	for i in 30:
+	# Audit des héros 2026-12-05 : `strikes` appuis puis autant d'échos avant le Point zéro
+	for i in 60:
 		kit.tick(0.04)
 	assert_vector(hero.global_position).is_equal_approx(origin, Vector3.ONE * 0.03)
 	assert_int(tags.count("point_zero")).is_equal(1)
@@ -259,9 +260,11 @@ func test_demain_three_beats_echoes_reset_the_skill() -> void:
 	_special(hero, "echo_marks_legendaire", "echo_marks")
 	hero._release_ultimate()
 	hero._skill_cooldown_left = 3.0
-	for i in 3:
-		kit.tick(0.11)
-	for i in 3:
+	# Audit des héros 2026-12-05 : `strikes` appuis (un saut par pas) puis le retour, puis un écho par appui
+	var strikes := int(hero.hero["ultimate"]["strikes"])
+	for i in strikes + 1:
+		kit.tick(0.15)
+	for i in strikes + 1:
 		kit.tick(0.4)
 	assert_bool(kit._echoes.is_empty()).is_true()
 	assert_float(hero._skill_cooldown_left).is_equal(0.0)
