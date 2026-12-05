@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-05 (Claude, fil « Appliquer l'avis sur les portails », branche `claude/pause-solo-*`) : **pause solo 6 → 8 s**
+  (`arena_waves.json > break_time`, avis extérieur). GDD alignés ; référence Linux du test d'or du solo mise à jour (écart
+  voulu, commit à part). La coop garde `coop_break`.
 - 2026-12-05 (Claude, fil « Appliquer l'avis sur les portails », branche `claude/project-thread-d8od4w`) : **portails
   allégés** (avis extérieur `audits/avis-portails-apparitions-2026-12-05.md`). Cour et Radôme : 4 points de porte au lieu
   de 8 et 6 (milieux des côtés, 24 et 25 m), porte allumée et portail de pierre à l'échelle `gates.look.scale` 0,7
