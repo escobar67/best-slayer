@@ -14,6 +14,13 @@
 - 2026-12-05 (Claude, fil « Appliquer l'avis sur les portails », branche `claude/pause-solo-*`) : **pause solo 6 → 8 s**
   (`arena_waves.json > break_time`, avis extérieur). GDD alignés ; référence Linux du test d'or du solo mise à jour (écart
   voulu, commit à part). La coop garde `coop_break`.
+- 2026-12-05 (Claude, fil « Appliquer l'avis sur les portails », branche `claude/project-thread-d8od4w`) : **portails
+  allégés** (avis extérieur `audits/avis-portails-apparitions-2026-12-05.md`). Cour et Radôme : 4 points de porte au lieu
+  de 8 et 6 (milieux des côtés, 24 et 25 m), porte allumée et portail de pierre à l'échelle `gates.look.scale` 0,7
+  (`wave_gate_marker.gd`, `wave_gate_portal.gd`), `gates.spread` 3 → 2,2 m. Hub : Astrolabe 0,6 → 0,3, reculé et descendu
+  sous les tours ; anneau bleu `PORTAL_R` 5,4 → 3,5 m, lumière 2,4 → 1,4 (portée 15 → 10). Fonderie inchangée (pas de
+  portail bâti). Captures `production/qa/evidence/portails-{avant,apres}-2026-12-05/`, `hub-*-portails-2026-12-05.png`.
+  data_version 130. Suite : son par apparition, renforts de boss à 4 m, pause solo 8 s, Faille à 3 portes, déchirures.
 - 2026-12-05 nuit (Claude, tâche planifiée, branche `claude/project-thread-i675rk`) : **coop en ligne sur toutes les
   cartes**. Avant : la coop en ligne jouait toujours la Cour de nuit (`net_session.gd` chargeait `ARENA`). Maintenant
   l'hôte choisit la carte au salon (bouton « Carte », départ = carte de l'écran de lancement), elle part aux invités
