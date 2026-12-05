@@ -355,20 +355,45 @@ func test_demain_return_consumes_mark_and_ultimate_strikes_targets_then_returns(
 	assert_float(at.distance_to(hero.global_position)).is_less(0.1)
 	hero._ult_windup_ticks = -1
 	hero._release_ultimate()
-	assert_int(kit._ultimate_targets.size()).is_equal(2)
+	# Audit des héros 2026-12-05 : `strikes` appuis répartis à tour de rôle (A, B, A, B), le lointain ignoré
+	var strikes := int(_kit("demain_9")["ultimate"]["strikes"])
+	assert_int(kit._ultimate_targets.size()).is_equal(strikes)
 	kit.tick(0.2)
 	assert_float(hero.global_position.distance_to(dummy.global_position)).is_less(1.65)
 	kit.tick(0.2)
 	assert_float(hero.global_position.distance_to(second.global_position)).is_less(1.65)
 	assert_int(second._events.size()).is_equal(1)
+	for i in strikes - 2:
+		kit.tick(0.2)
+	assert_int(second._events.size()).is_equal(strikes / 2)
 	assert_int(far._events.size()).is_equal(0)
 	kit.tick(0.2)
 	assert_float(at.distance_to(hero.global_position)).is_less(0.1)
 	assert_bool(kit.ultimate_travelling()).is_false()
-	assert_int(kit._echoes.size()).is_equal(2)
-	for i in 2:
+	assert_int(kit._echoes.size()).is_equal(strikes)
+	for i in strikes:
 		kit.tick(0.4)
 	assert_bool(kit._echoes.is_empty()).is_true()
+
+func test_demain_ultimate_on_a_lone_target_lands_every_strike_on_it() -> void:
+	# Audit des héros 2026-12-05 : seule, la cible reçoit tous les appuis et leurs échos (avant : 1 appui, 36 dégâts)
+	var scene := await _practice("demain_9", 3.0)
+	var hero = scene[0]
+	var dummy = scene[1]
+	var kit = hero._roster_kit
+	hero.add_item({"id": "test_no_crit", "stats": {"crit_chance": -1.0}})
+	var strikes := int(_kit("demain_9")["ultimate"]["strikes"])
+	hero._ult_windup_ticks = -1
+	hero._release_ultimate()
+	assert_int(kit._ultimate_targets.size()).is_equal(strikes)
+	for i in strikes + 1:
+		kit.tick(0.2)
+	assert_bool(kit.ultimate_travelling()).is_false()
+	for i in strikes:
+		kit.tick(0.4)
+	assert_int(dummy._events.size()).is_equal(strikes * 2)
+	assert_int(hero._hurt_ticks).is_greater(0)
+
 
 func test_dash_trail_shares_meshes_and_freezes_only_the_skeleton() -> void:
 	var scene := await _practice("demain_9", 14.0)

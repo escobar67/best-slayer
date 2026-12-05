@@ -481,8 +481,12 @@ func ultimate(direction: Vector3) -> void:
 		"demain_9":
 			_ultimate_origin = player.global_position
 			_ultimate_targets.clear()
-			for enemy in _demain_targets(reach):
-				_ultimate_targets.append(weakref(enemy))
+			# Audit des héros 2026-12-05 : `strikes` appuis répartis à tour de rôle sur les cibles (GDD « trois
+			# appuis ») ; seule, une cible les reçoit tous, au lieu d'un appui unique qui rendait l'ultime inutile en duel.
+			var picked := _demain_targets(reach)
+			var strikes := maxi(int(ultimate_data.get("strikes", picked.size())), picked.size())
+			for i in strikes if not picked.is_empty() else 0:
+				_ultimate_targets.append(weakref(picked[i % picked.size()]))
 			_ultimate_return = not _ultimate_targets.is_empty()
 			_echoes.clear()
 			_zero_point_echoes = 0
