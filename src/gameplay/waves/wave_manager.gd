@@ -738,6 +738,8 @@ func _process_spawning(delta: float) -> void:
 			offset = SpawnPlacer.group_member(center, _hero_positions(), _hazard_positions(), cfg, spawns, _spawn_floor_free) - center
 		_spawn_with_marker(entry, _clamp_to_arena(center + offset))
 		placed += 1
+	if placed > 0:
+		_announce_group_sound(_clamp_to_arena(center))
 
 
 func _spawn_with_marker(entry: Dictionary, pos: Vector3, spawn_phase := Phase.WAVE) -> void:
@@ -787,7 +789,40 @@ func _advance_markers() -> void:
 
 
 func spawn_boss_add(type: String, pos: Vector3) -> void:
-	_spawn_with_marker({"type": type, "elite": false, "affix": ""}, _clamp_to_arena(pos), Phase.BOSS)
+	var at := _clamp_to_arena(pos)
+	_spawn_with_marker({"type": type, "elite": false, "affix": ""}, at, Phase.BOSS)
+	_announce_group_sound(at)
+
+
+## Sons d'apparition de groupe joués (identifiants d'événement), pour les tests : présentation seulement.
+var group_sounds_played: Array[String] = []
+var _group_sound_at := Vector3.INF
+var _group_sound_tick := -1000000
+
+
+## Avis extérieur du 2026-12-05 (priorité 1) : une apparition hors du champ de la caméra doit s'entendre. Joue
+## `spawn_sound.event` (arena_waves.json) une fois par groupe, à sa position (son spatialisé : il dit d'où vient le danger),
+## quand ses anneaux d'arrivée s'allument. Un groupe qui sort au même endroit moins de `spawn_sound.min_gap` s après le
+## précédent (à moins de `spawn_sound.merge_radius` m) ne rejoue pas le son : une porte qui crache plusieurs groupes à
+## la suite ne fait pas une rafale. Présentation seulement : aucun hasard de partie, aucun effet sur les apparitions.
+func _announce_group_sound(pos: Vector3) -> void:
+	var sc: Variant = cfg.get("spawn_sound", {})
+	if not (sc is Dictionary) or not bool((sc as Dictionary).get("enabled", false)):
+		return
+	var event_id := str((sc as Dictionary).get("event", ""))
+	if event_id == "":
+		return
+	var tick := int(server.tick) if server != null else 0
+	var gap_ticks := roundi(float((sc as Dictionary).get("min_gap", 0.6)) * MatchServerScript.TICKS_PER_SECOND)
+	if tick - _group_sound_tick < gap_ticks and _group_sound_at != Vector3.INF \
+			and SpawnPlacer.flat_distance(_group_sound_at, pos) < float((sc as Dictionary).get("merge_radius", 6.0)):
+		return
+	_group_sound_tick = tick
+	_group_sound_at = pos
+	group_sounds_played.append(event_id)
+	var audio := get_node_or_null(^"/root/Audio")
+	if audio != null:
+		audio.call("play", event_id, pos + Vector3(0.0, 1.0, 0.0))
 
 
 func _cancel_spawns() -> void:

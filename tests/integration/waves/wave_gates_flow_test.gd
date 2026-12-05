@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 ## referment, puis la pause annonce d'autres portes pour la vague suivante.
 
 const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
+const GameData := preload("res://src/core/game_data.gd")
 
 var arena: Node
 var wm: Node3D
@@ -194,3 +195,29 @@ func test_rift_wave_twelve_opens_three_gates() -> void:
 	assert_int(Array(wm.get("_gate_ids")).size()).is_equal(3)
 	assert_int(_gate_nodes().size()).is_equal(3)
 	wm.set("_rift_wave", false)
+
+
+## Avis extérieur du 2026-12-05 (priorité 1) : chaque groupe qui sort joue le son d'apparition (spawn_sound), une seule
+## fois par groupe, et jamais en rafale quand une porte enchaîne les groupes au même endroit.
+func test_each_group_plays_one_spawn_sound_without_bursts() -> void:
+	await _frames(3)
+	var cfg: Dictionary = wm.get("cfg")
+	var sc: Dictionary = cfg["spawn_sound"]
+	assert_bool(GameData.get_domain("audio")["events"].has(str(sc["event"]))).is_true()
+	wm.call("_start_next_wave")
+	await _frames(120)
+	var played: Array = Array(wm.get("group_sounds_played"))
+	assert_int(played.size()).is_greater(0)
+	assert_int(played.size()).is_less_equal(announces.size())   # au plus un son par ennemi annoncé, jamais plus
+	assert_str(str(played[0])).is_equal(str(sc["event"]))
+
+
+## Le même groupe au même endroit, deux fois de suite dans `min_gap` : un seul son ; ailleurs : un second son.
+func test_spawn_sound_merges_close_groups_only() -> void:
+	await _frames(3)
+	var before := Array(wm.get("group_sounds_played")).size()
+	wm.call("_announce_group_sound", Vector3(0.0, 0.0, -20.0))
+	wm.call("_announce_group_sound", Vector3(1.0, 0.0, -20.0))
+	assert_int(Array(wm.get("group_sounds_played")).size() - before).is_equal(1)
+	wm.call("_announce_group_sound", Vector3(0.0, 0.0, 20.0))
+	assert_int(Array(wm.get("group_sounds_played")).size() - before).is_equal(2)
