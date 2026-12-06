@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 nuit (Claude, fil « Rééquilibrer les kits des 4 héros ») : **passif de Sévère « Braise royale »** (audit des
+  héros, priorité 3 : passif vide). Croissants et tessons/éventail posent une braise (3 max, 4 s) ; la détonation du Sceau
+  les consomme, 10 dégâts par braise (`roster_kit.gd > _consume_braises`, `passive.braise`). Ligne du guide du hub et
+  textes du Sceau mis à jour (fr.po). data_version 144. Non joué à la main.
 - 2026-12-06 nuit (Claude, fil « Rééquilibrer les kits des 4 héros ») : **saut et estoc du Fantassin** (audit des héros,
   priorité 2). Combo 12/12/30 (le coup 1 tue le Pétard), estoc plongeant 34 → 26, récupération 14 → 18 ; la Lame montante
   ne sort que dans la fenêtre de combo (`jump_cancel.window_only`, `hero_moves.gd > on_jump`). Référence du test d'or
