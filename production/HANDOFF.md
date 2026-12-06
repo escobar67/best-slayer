@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 (Claude, fil « Adopter le nouveau modèle du Fantassin ») : Juan David adopte le modèle Tripo. Correctifs du
+  modèle (avec le fil d'essai, qui cuit les clips) : `tools/art/patch_fantassin_tripo_glb.py` retouche le GLB en place
+  (squelette et sommets intacts) : carte d'émission cyan tirée de la couleur de base, matériau double face (les éclats
+  flottants étaient la cape d'une seule épaisseur vue de dos), poids de la cape et du tablier retirés de l'avant-bras,
+  de la main, des doigts et des cuisses (auto-rig) vers le tronc, textures 4K -> 2K (GLB 10,6 -> 6,9 Mo). Erreur de
+  reciblage trouvée (premier enfant d'os différent : hanches, Spine2, mains), corrigée dans `rig_retarget.gd`. Épée
+  et lames du dos de l'ancien modèle attachées dans `chr_fantassin_tripo.tscn` (`tools/art/extraire_armes_fantassin.gd`),
+  menus et hub via `TripoSwap.scene()`. Pieds : `tools/qa/mesure_pieds_fantassin.gd`. Captures
+  `production/qa/evidence/fantassin-tripo-2026-12-06/correctifs-*.jpg`. Reste : petit pan sombre à la taille sur
+  certains coups, mort couchée un peu dans le sol. PR prête à revoir, test en jeu par Juan David avant fusion.
 - 2026-12-06 (Claude, fil « Tester le nouveau Fantassin en jeu ») : **ESSAI, branche de test seulement (PR brouillon,
   ne pas fusionner)**. Le GLB Tripo « fantasy warrior » habille le Fantassin en jeu : `chr_fantassin_tripo.glb` (carte
   rugosité/métal ramenée de PNG 4K à JPEG 2K : 38 → 10,6 Mo), `src/gameplay/player/tripo_swap.gd` (`ENABLED`).

@@ -4,7 +4,7 @@ extends SceneTree
 ## xvfb-run -a -s "-screen 0 1280x720x24" <godot> --path . --rendering-driver opengl3 --resolution 1280x720 \
 ##   --audio-driver Dummy -s res://tools/qa/capture_fantassin_eclats.gd -- <dossier absolu>
 const MODEL := "res://assets/models/characters/chr_fantassin_tripo.tscn"
-const SHOTS := [["idle", 0.2], ["run", 0.2], ["run", 0.5], ["attack_2", 0.2], ["attack_3", 0.8], ["attack_1", 0.5]]
+const SHOTS := [["death", 0.95], ["dash", 0.5], ["idle", 0.2], ["run", 0.2], ["run", 0.5], ["attack_2", 0.2], ["attack_3", 0.8], ["attack_1", 0.5]]
 const VIEWS := {"dos": Vector3(-1.2, 1.3, -3.2), "face": Vector3(1.4, 1.4, 3.4)}
 
 var _out := "/tmp"
