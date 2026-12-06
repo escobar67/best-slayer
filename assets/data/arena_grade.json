@@ -8,6 +8,15 @@
 		"white": 12.0,
 		"agx_contrast": 1.4
 	},
+	"finish": {
+		"_doc": "Finition de l'image des arènes en rendu peint (rendu AAA du 2026-12-06), dernière passe sous l'interface : assets/shaders/post_finish.gdshader, posée par ArenaGrade.apply_finish (arena_grade.gd) depuis arena_look.gd (Cour, nuit et jour, et Fonderie). sharpen : netteté adaptative façon CAS (0 = aucune, rend le détail adouci par le TAA, halos au-delà de 0,8). aberration : décalage rouge / bleu dans les coins, en part de la largeur (0 = aucune), à partir de aberration_inner (part de la demi-diagonale) ; le centre reste net. grain : amplitude du grain de film (0 = aucun), grain_highlights : part gardée dans les hautes lumières, grain_fps : cadence du grain. Qualité basse : vignette seule. La vignette garde ses réglages par carte (lighting_peint > vignette_alpha, vignette_color).",
+		"sharpen": 0.35,
+		"aberration": 0.0018,
+		"aberration_inner": 0.5,
+		"grain": 0.025,
+		"grain_highlights": 0.3,
+		"grain_fps": 24.0
+	},
 	"decor_desaturation": {
 		"_doc": "Désaturation progressive du décor de la Cour (arena_look.gd > _process) pour faire ressortir les effets : saturation start au début, end à time_s secondes de partie, toujours bornée par le saturation_cap du profil (audit du 2026-12-04, point 14). Posée sur les matériaux du décor par le paramètre global de shader decor_saturation (assets/shaders/decor_saturation.gdshaderinc), plus par l'Environment : effets, télégraphes, ennemis, héros et HUD gardent leur saturation (point 14, partie 2).",
 		"start": 1.0,

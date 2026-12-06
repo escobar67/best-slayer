@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA ») : **finition de l'image** (rendu AAA, écart n° 2 :
+  image molle sous le TAA, aplats sans grain). La vignette de la Cour et de la Fonderie devient une passe de finition
+  `assets/shaders/post_finish.gdshader` : netteté adaptative façon CAS, aberration chromatique légère dans les coins,
+  grain de film fin (surtout dans les ombres), vignette inchangée. Réglages `arena_grade.json > finish`, posés par
+  `ArenaGrade.apply_finish` ; qualité basse : vignette seule. `post_vignette.gdshader` gardé (plus utilisé). Radôme non
+  branché (pas de vignette). Captures `production/qa/evidence/rendu-aaa-2026-12-06/`. data_version 147. À juger sur le PC.
 - 2026-12-06 (Claude, fil « Avancer le jeu chaque nuit ») : **à-coup de l'invité au premier boss** (suite du débit
   coop). L'apparition du premier boss figeait l'invité 320 à 480 ms : le préchauffage montrait le boss puis le libérait,
   et son modèle `bos_<id>_rig.glb` partait avec. `ReplicaWorld.prewarm` garde désormais une référence sur chaque modèle
