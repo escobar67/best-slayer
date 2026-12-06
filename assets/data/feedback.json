@@ -215,7 +215,10 @@
 		"_hit_tint": "Code couleur (chantier 2 du 2026-11-23) : le liseré et l'éclat d'un coup reçu prennent la couleur d'attaque de l'ennemi (telegraph.colors) éclaircie de hit_tint vers hit_color, au lieu d'un blanc qui délavait le rouge des Faucheurs et noyait le héros. 1 = ancien blanc.",
 		"hit_tint": 0.35,
 		"telegraph_per_glow": 0.6,
-		"telegraph_body_mix": 0.04
+		"telegraph_body_mix": 0.015,
+		"_sharpness": "Finesse du liseré (exposant de Fresnel de rim_flash.gdshader, 0,5 à 8 ; 3 = ancien rendu). Rendu AAA du 2026-12-06 : à 3, le liseré de préparation couvrait tout le corps fin des Faucheurs (membres, lames) et la mêlée devenait un amas rose uni ; à 6, seul le bord de la silhouette s'allume et la texture peinte reste lisible ; telegraph_body_mix baissé de 0,04 à 0,015 (le corps entier virait au rouge sous l'éclat 4). telegraph_sharpness : préparation d'attaque ; hit_sharpness : coup reçu.",
+		"telegraph_sharpness": 6.0,
+		"hit_sharpness": 3.0
 	},
 	"slash": {
 		"_doc": "Entaille d'impact (P3) : trait chauffé à blanc qui barre le point d'impact d'un coup direct du héros. length et width en mètres, tilt = pente de la diagonale, couleur = sparks.colors du type de dégât.",
