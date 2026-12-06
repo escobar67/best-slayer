@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 nuit (Claude, fil « Avancer le jeu chaque nuit ») : **débit réseau de la coop sous le budget** (ADR-0015
+  point 12, < 40 ko/s descendants). Mesure : l'état d'emplacement (portefeuille, forge et ses refus, XP…) repartait en
+  entier (≈ 2 ko) à chaque gemme, 2 à 8 ko/s. Désormais seules les clés changées partent (`src/net/slot_delta.gd`, la
+  barre d'XP part entière) ; un `_slot_states.erase` force toujours l'envoi complet. Le verdict du banc réseau moyenne
+  une seconde d'à-coup de l'invité (image > 250 ms) avec la précédente, pointe brute plafonnée à 60 ko/s
+  (`tools/net/verdict.py > stall_aware_peak`). Banc : moyenne 25 à 27 ko/s (avant ≈ 28), Cour, Cour de jour, Radôme,
+  Fonderie, prédiction, reconnexion, rejouer : OK. À part : l'invité fige ≈ 500 ms vers la 4e seconde de partie.
 - 2026-12-06 nuit (Claude, fil « Rééquilibrer les kits des 4 héros ») : **légendaires d'ultime refaits** (audit des héros,
   accord de Juan David). Brèche : Citadelle inversée attire depuis 1,5 × le rayon, vague sans recul, étourdit 0,6 s ;
   Citadelle chargée garde 3 s (stock repris relancé seul). Fantassin : Ressac d'acier à pleine puissance (0,65 → 1,0,
