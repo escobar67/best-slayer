@@ -31,3 +31,13 @@ func test_model_path_malformed_entries_give_empty() -> void:
 	assert_str(BossPreload.model_path("a", {"a": {"model": "x"}})).is_empty()
 	assert_str(BossPreload.model_path("absent", {})).is_empty()
 
+
+
+func test_model_paths_lists_each_declared_model_once() -> void:
+	# Arrange : un boss sans modèle, deux qui partagent le même, une entrée de réglage
+	var data := {"a": {"model": {"scene": "res://a.glb"}}, "b": {"hp": 3}, "c": {"model": {"scene": "res://a.glb"}},
+		"d": {"model": {"scene": "res://d.glb"}}, "stagger": 0.5}
+	# Act
+	var paths := BossPreload.model_paths(data)
+	# Assert
+	assert_array(paths).contains_exactly(["res://a.glb", "res://d.glb"])

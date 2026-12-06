@@ -189,3 +189,5 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   d'emplacement complet renvoyé à chaque gemme pesait autant que la moitié des événements.
 - Une pointe de débit dans la seconde où l'invité fige (image > 250 ms) est un rattrapage, pas du trafic en plus :
   regarder `frame_max_ms` de la même seconde avant d'accuser un message.
+- Un préchauffage qui instancie puis libère une scène ne garde rien de ce que son `_ready` a chargé : tenir une
+  référence sur chaque ressource lourde (modèle GLB), sinon le cache la libère et la vraie apparition la recharge.

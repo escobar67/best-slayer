@@ -21,6 +21,15 @@ static func paths(scenes: Dictionary, bosses_data: Dictionary) -> Array[String]:
 	return out
 
 
+## Modèles 3D de tous les boss déclarés dans `bosses_data`, sans doublon, dans l'ordre des données. Sert à l'invité
+## réseau (`ReplicaWorld.prewarm`) qui garde une référence sur chacun pour toute la partie.
+static func model_paths(bosses_data: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for id: Variant in bosses_data:
+		_add(out, model_path(str(id), bosses_data))
+	return out
+
+
 ## Chemin du modèle 3D déclaré pour le boss `id` dans `bosses_data`, ou "" s'il n'en a pas.
 static func model_path(id: String, bosses_data: Dictionary) -> String:
 	var entry: Variant = bosses_data.get(id, {})

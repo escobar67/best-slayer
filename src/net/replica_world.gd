@@ -28,6 +28,8 @@ const EventPoiScript := preload("res://src/gameplay/events/event_poi.gd")
 const EventMirrorScript := preload("res://src/net/event_mirror.gd")
 const RustMarksScript := preload("res://src/gameplay/player/rust_marks.gd")
 const InputChannel := preload("res://src/net/input_channel.gd")
+const GameData := preload("res://src/core/game_data.gd")
+const BossPreload := preload("res://src/gameplay/waves/boss_preload.gd")
 
 const TICK_MS := 1000.0 / 60.0
 
@@ -200,6 +202,11 @@ func prewarm(frames := 2) -> int:
 			(n as CollisionObject3D).collision_mask = 0
 		n.process_mode = Node.PROCESS_MODE_DISABLED
 		shown.append(n)
+	# Modèles 3D des boss (chargés par le `_ready` du boss) : gardés pour toute la partie. Sans référence, ils partaient
+	# avec l'instance de préchauffage et le premier boss les rechargeait : 320 à 480 ms figées (mesure du 2026-12-06).
+	for path in BossPreload.model_paths(GameData.get_domain("bosses")):
+		if not _scenes.has(path):
+			_scenes[path] = load(path) if ResourceLoader.exists(path) else null
 	for i in frames:
 		await tree.process_frame
 	for n in shown:
