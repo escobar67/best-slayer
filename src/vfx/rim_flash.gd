@@ -31,6 +31,10 @@ var _hit_hold := 0.0
 var _hit_decay := 0.0
 var _hit_curve := "expo_out"
 var _hit_emission := 0.0
+## Finesse du liseré (exposant de Fresnel du shader) en préparation d'attaque et au coup reçu (rendu AAA du
+## 2026-12-06 : à 3, le liseré rouge de préparation couvrait tout le corps fin des Faucheurs, devenus roses unis).
+var hold_sharpness := 3.0
+var pulse_sharpness := 3.0
 
 
 func _init(host: Node, materials: Array) -> void:
@@ -38,6 +42,13 @@ func _init(host: Node, materials: Array) -> void:
 	_mats = materials
 	_mat = ShaderMaterial.new()
 	_mat.shader = SHADER
+
+
+## Règle la finesse du liseré depuis `feedback.json > rim` (clés `telegraph_sharpness`, `hit_sharpness` ; 3 par
+## défaut, l'ancien rendu). Exemple : `rim.configure({"telegraph_sharpness": 6.0})`.
+func configure(cfg: Dictionary) -> void:
+	hold_sharpness = clampf(float(cfg.get("telegraph_sharpness", hold_sharpness)), 0.5, 8.0)
+	pulse_sharpness = clampf(float(cfg.get("hit_sharpness", pulse_sharpness)), 0.5, 8.0)
 
 
 ## Matériau de la passe (tests, réglages).
@@ -139,6 +150,7 @@ func _apply() -> void:
 	var c := _hold_color if _hold > 0.001 else _pulse_color
 	_mat.set_shader_parameter("color", Vector3(c.r, c.g, c.b))
 	_mat.set_shader_parameter("strength", level)
+	_mat.set_shader_parameter("sharpness", hold_sharpness if _hold > 0.001 else pulse_sharpness)
 	# Cœur allumé seulement par le pic d'un coup reçu (0 au télégraphe : le détail peint reste lisible)
 	_mat.set_shader_parameter("core", _core if _pulse > 0.001 else 0.0)
 	_attach()

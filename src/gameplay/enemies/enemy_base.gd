@@ -188,6 +188,7 @@ func _ready() -> void:
 		_model_mats = preload("res://src/gameplay/enemies/enemy_shapes.gd").decorate(self, _mat)
 		if not _model_mats.is_empty():
 			_rim = RimFlash.new(self, _model_mats)
+			_rim.call("configure", GameData.get_domain("feedback").get("rim", {}))
 	if is_elite:
 		_make_elite()
 	# Croissance par vague et Élite : un modificateur multiplicatif étiqueté, comme les autres
