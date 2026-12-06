@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA ») : **liseré de préparation plus fin** (rendu AAA, écart
+  n° 3 : en préparation d'attaque, le liseré rouge additif couvrait tout le corps fin des Faucheurs, la mêlée devenait un
+  amas rose uni). Éclat du corps en préparation `telegraph_body_mix` 0,04 → 0,015. `RimFlash.configure` lit `feedback.json > rim > telegraph_sharpness` (6) et `hit_sharpness` (3,
+  inchangé) ; seul le bord de la silhouette s'allume en préparation, la texture peinte reste lisible. Ennemis et boss.
+  Planche repos / avant / après `production/qa/evidence/rendu-aaa-2026-12-06/liseret-preparation-repos-avant-apres.jpg`
+  (`tools/qa/capture_liseret.gd`). data_version 149. Lisibilité du télégraphe à confirmer en jeu.
 - 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA ») : **relief de la pierre de la Fonderie** (rendu AAA,
   écart n° 1 relevé en Forward+ : sol et arcades en aplats sans normale, loin du moodboard aux dalles biseautées).
   Nouvel include `assets/shaders/stone_relief.gdshaderinc` (biseau des arêtes, dalles gondolées, grain, taches,

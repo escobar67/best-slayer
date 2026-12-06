@@ -3,6 +3,7 @@ extends GdUnitTestSuite
 ## préparation d'attaque ou un coup reçu, prend la couleur du télégraphe, et ne reste jamais sur un cadavre.
 
 const RimFlash := preload("res://src/vfx/rim_flash.gd")
+const GameData := preload("res://src/core/game_data.gd")
 const Enemy := preload("res://src/gameplay/enemies/enemy.tscn")
 const Ranged := preload("res://src/gameplay/enemies/enemy_ranged.tscn")
 const Rng := preload("res://src/core/rng.gd")
@@ -181,3 +182,27 @@ func test_crit_hit_flash_is_stronger() -> void:
 	var crit := float(rim.call("material").get_shader_parameter("strength"))
 	assert_float(crit).is_greater(normal)
 	rim.call("clear")
+
+
+## Rendu AAA du 2026-12-06 : en préparation, le liseré est plus fin qu'au coup reçu (feedback.json > rim >
+## telegraph_sharpness) ; à l'ancienne finesse 3, il couvrait tout le corps des Faucheurs.
+func test_telegraph_rim_is_sharper_than_hit_rim() -> void:
+	var mat := StandardMaterial3D.new()
+	var rim := RimFlash.new(_root, [mat])
+	rim.configure({"telegraph_sharpness": 6.0, "hit_sharpness": 3.0})
+	rim.hold(Color.RED, 1.0)
+	assert_float(float(rim.material().get_shader_parameter("sharpness"))).is_equal_approx(6.0, 0.0001)
+	rim.hold(Color.RED, 0.0)
+	rim.pulse(Color.WHITE, 1.0, 0.2)
+	assert_float(float(rim.material().get_shader_parameter("sharpness"))).is_equal_approx(3.0, 0.0001)
+	rim.clear()
+
+
+func test_spawned_enemy_reads_telegraph_sharpness_from_data() -> void:
+	var e := _spawn(Enemy)
+	var rim: RefCounted = e.get("_rim")
+	if rim == null:
+		return   # ennemi en primitives (sans modèle) : pas de liseré
+	var want := float((GameData.get_domain("feedback").get("rim", {}) as Dictionary).get("telegraph_sharpness", 3.0))
+	assert_float(float(rim.get("hold_sharpness"))).is_equal_approx(want, 0.0001)
+	assert_float(want).is_greater(3.0)
