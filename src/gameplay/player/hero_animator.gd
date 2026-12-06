@@ -10,6 +10,10 @@ const PROC := "proc"
 const EXTRA_MOTION := preload("res://assets/animations/fantassin_quaternius.res")
 ## Posture de repos (2026-11-27, `tools/art/fabriquer_posture_fantassin.gd`) : idle ancré + variantes d'attente.
 const POSTURE_PATH := "res://assets/animations/fantassin_posture.res"
+## Mêmes clips cuits sur le squelette du modèle Tripo (2026-12-06, `tools/art/cuire_animations_tripo.gd`) : choisis
+## quand la scène du modèle porte la méta `rig = "tripo"` (`chr_fantassin_tripo.tscn`).
+const TRIPO_MOTION_PATH := "res://assets/animations/fantassin_tripo_quaternius.res"
+const TRIPO_POSTURE_PATH := "res://assets/animations/fantassin_tripo_posture.res"
 const POSTURE := "posture"
 const Rng := preload("res://src/core/rng.gd")
 ## Durée visée à l'écran pour chaque action ponctuelle (s) : les clips Mixamo sont accélérés pour tenir dedans.
@@ -45,14 +49,21 @@ var _cosmetic: RandomNumberGenerator = Rng.cosmetic()
 static func install_posture(player: AnimationPlayer) -> String:
 	if player == null:
 		return "idle"
-	if not player.has_animation_library(POSTURE) and ResourceLoader.exists(POSTURE_PATH):
-		player.add_animation_library(POSTURE, load(POSTURE_PATH) as AnimationLibrary)
+	var posture_path := TRIPO_POSTURE_PATH if is_tripo(player) else POSTURE_PATH
+	if not player.has_animation_library(POSTURE) and ResourceLoader.exists(posture_path):
+		player.add_animation_library(POSTURE, load(posture_path) as AnimationLibrary)
 	pin_sword(player)
 	var clip := POSTURE + "/idle"
 	if player.has_animation(clip):
 		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 		return clip
 	return "idle"
+
+
+## Vrai si le lecteur anime le modèle Tripo du Fantassin (méta `rig` de la scène du modèle).
+static func is_tripo(p: AnimationPlayer) -> bool:
+	var holder := p.get_node_or_null(p.root_node) if p != null else null
+	return holder != null and str(holder.get_meta("rig", "")) == "tripo"
 
 
 ## Lecteur d'animation du modèle (lu par `HeroEntrance` pour y jouer ses séquences).
@@ -83,7 +94,8 @@ func setup(p_hero: CharacterBody3D, model: Node) -> void:
 	player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if player == null:
 		return
-	player.add_animation_library("quaternius", EXTRA_MOTION)
+	player.add_animation_library("quaternius",
+		load(TRIPO_MOTION_PATH) as AnimationLibrary if is_tripo(player) else EXTRA_MOTION)
 	idle_clip = install_posture(player)
 	_rest_cfg = _rest_config()
 	_build_plunge_poses(model)

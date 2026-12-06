@@ -18,6 +18,12 @@
   `PoseMirror` (SkeletonModifier3D) recopie chaque image sa pose sur le squelette Tripo, échelle ×1,71 calculée.
   Captures `production/qa/evidence/fantassin-tripo-2026-12-06/` (`tools/qa/capture_fantassin_tripo.gd`,
   `capture_cape_jeu.gd`). Tests héros et joueur verts (336). Menus et hub gardent l'ancien modèle.
+  Puis **clips recalibrés en natif** : `tools/art/cuire_animations_tripo.gd` cuit les 10 clips, l'ultime et la posture sur
+  le squelette Tripo (`assets/animations/fantassin_tripo{,_quaternius,_posture}.res`, reciblage `rig_retarget.gd`, os
+  orientés par un enfant de même nom des deux côtés). Échelle mise dans l'import (`root_scale` 1,712844). Le Fantassin
+  utilise `chr_fantassin_tripo.tscn` (`TripoSwap.replace_model`), HeroAnimator prend les bibliothèques Tripo (méta
+  `rig`). Épée, lames, lueur, cape, menus : fil « Adopter le nouveau modèle du Fantassin ». Sans épée, le test
+  `kit_augments_test > test_fantassin_sword_is_slimmer…` échoue (attendu jusqu'à l'attache de l'épée).
 - 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos de Demain-9** (audit des
   héros 2026-12-05, §3.2 de `demain_9.md`). Paradoxe (retour qui traverse un écho en attente : il part tout de suite à
   100 % et marque), Ancre plongeante (Piqué ancre posée : l'ancre attend l'atterrissage, 3e rebond −0,5 s sur
