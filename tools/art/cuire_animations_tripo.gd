@@ -29,6 +29,11 @@ const FOOT_ANCHOR := ["posture", "quaternius"]
 ## de piste de hanche et flottait déjà de 5 cm.
 const FOOT_GROUND := ["quaternius"]
 const FEET := ["mixamorig_LeftFoot", "mixamorig_RightFoot"]
+## Clips où le corps ne doit jamais passer sous le sol (demande de Juan David, 2026-12-06 : le corps couché de la mort
+## s'enfonçait d'environ 10 cm) : à chaque image, la hanche remonte si un sommet du maillage passe sous y = 0.
+const NO_SINK := ["death"]
+## Un sommet sur SKIN_STEP suffit pour la mesure (72 000 sommets au total).
+const SKIN_STEP := 4
 
 
 func _initialize() -> void:
@@ -92,6 +97,8 @@ func _run() -> void:
 				retarget.apply()
 				if lib_name in FOOT_ANCHOR:
 					_anchor_feet(old_sk, new_sk, lib_name in FOOT_GROUND)
+				if str(clip) in NO_SINK:
+					_keep_above_ground(new_sk, tripo)
 				for b in new_sk.get_bone_count():
 					anim.rotation_track_insert_key(rot_tracks[b], time, new_sk.get_bone_pose_rotation(b))
 				anim.position_track_insert_key(hips_track, time, new_sk.get_bone_pose_position(new_sk.find_bone(RigRetarget.HIPS)))
@@ -132,3 +139,48 @@ func _anchor_feet(old_sk: Skeleton3D, new_sk: Skeleton3D, ground: bool) -> void:
 	var hips := new_sk.find_bone(RigRetarget.HIPS)
 	var local_up := new_sk.global_basis.inverse() * Vector3(0.0, delta, 0.0)
 	new_sk.set_bone_pose_position(hips, new_sk.get_bone_pose_position(hips) + local_up)
+
+
+var _skin_cache := {}
+
+
+## Remonte la hanche si le point le plus bas du maillage skinné passe sous le sol (y = 0, pieds du modèle).
+func _keep_above_ground(sk: Skeleton3D, model: Node3D) -> void:
+	var low := _lowest_vertex(sk, model)
+	if low >= 0.0:
+		return
+	var hips := sk.find_bone(RigRetarget.HIPS)
+	var local_up := sk.global_basis.inverse() * Vector3(0.0, -low, 0.0)
+	sk.set_bone_pose_position(hips, sk.get_bone_pose_position(hips) + local_up)
+
+
+## Hauteur monde du sommet le plus bas des maillages skinnés de `model` (skinning linéaire calculé ici).
+func _lowest_vertex(sk: Skeleton3D, model: Node3D) -> float:
+	var low := INF
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin == null or mi.mesh == null:
+			continue
+		if not _skin_cache.has(mi):
+			var arr := mi.mesh.surface_get_arrays(0)
+			_skin_cache[mi] = arr
+		var arrays: Array = _skin_cache[mi]
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var per := bones.size() / verts.size()
+		var mats: Array[Transform3D] = []
+		for i in mi.skin.get_bind_count():
+			var b := mi.skin.get_bind_bone(i)
+			if b < 0:
+				b = sk.find_bone(mi.skin.get_bind_name(i))
+			mats.append(sk.global_transform * sk.get_bone_global_pose(b) * mi.skin.get_bind_pose(i))
+		var v := 0
+		while v < verts.size():
+			var y := 0.0
+			for k in per:
+				var w := weights[v * per + k]
+				if w > 0.0:
+					y += w * (mats[bones[v * per + k]] * verts[v]).y
+			low = minf(low, y)
+			v += SKIN_STEP
+	return low

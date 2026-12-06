@@ -9,7 +9,7 @@ const HeroAnimator := preload("res://src/gameplay/player/hero_animator.gd")
 const OLD := "res://assets/models/characters/chr_fantassin_anim.glb"
 const CLIPS := ["idle", "run", "attack_1", "attack_2", "attack_3", "dash", "throw", "jump", "hit", "death",
 	"quaternius/ultimate", "posture/idle", "posture/idle_lancer", "posture/idle_moulinet"]
-const PHASES := [0.2, 0.5, 0.8]
+const PHASES := [0.2, 0.5, 0.8, 0.95]
 
 var _out := "/tmp"
 
