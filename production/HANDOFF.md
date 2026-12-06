@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 (Claude, fil « Tester le nouveau Fantassin en jeu ») : **ESSAI, branche de test seulement (PR brouillon,
+  ne pas fusionner)**. Le GLB Tripo « fantasy warrior » habille le Fantassin en jeu : `chr_fantassin_tripo.glb` (carte
+  rugosité/métal ramenée de PNG 4K à JPEG 2K : 38 → 10,6 Mo), `src/gameplay/player/tripo_swap.gd` (`ENABLED`).
+  L'ancien modèle reste dessous et joue ses 10 clips ; son corps est masqué (épée et lames du dos gardées) ; un
+  `PoseMirror` (SkeletonModifier3D) recopie chaque image sa pose sur le squelette Tripo, échelle ×1,71 calculée.
+  Captures `production/qa/evidence/fantassin-tripo-2026-12-06/` (`tools/qa/capture_fantassin_tripo.gd`,
+  `capture_cape_jeu.gd`). Tests héros et joueur verts (336). Menus et hub gardent l'ancien modèle.
 - 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos de Demain-9** (audit des
   héros 2026-12-05, §3.2 de `demain_9.md`). Paradoxe (retour qui traverse un écho en attente : il part tout de suite à
   100 % et marque), Ancre plongeante (Piqué ancre posée : l'ancre attend l'atterrissage, 3e rebond −0,5 s sur
