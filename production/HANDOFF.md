@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos du Fantassin** (audit des
+  héros 2026-12-05, §3.2 de `fantassin.md`). Rattrapage en dash (dash à ≤ 1,2 m de la lame en vol depuis ≥ 0,25 s :
+  rattrapage −50 % et clic suivant = finisher), Estoc dévorant (pointe de l'estoc plongeant sur une cible à 3 marques :
+  arrachage 36 + éclat, sans réduire la recharge), Moulinet-Lame (lame lancée pendant les ticks actifs du Moulinet
+  + 6 ticks de tolérance : 8 lames en cercle, ½ dégâts, 6 m), Estoc chargé armé (relâché dans la fenêtre de rappel :
+  bonus de rappel ×2 et 4 premiers ticks invulnérables ; le rappel ne coupe plus la charge), Lame montante ×1,5 après
+  un finisher qui touche. Réglages `fantassin.json > combos` (`dash_catch`, `plunge_devour`, `spin_throw`,
+  `armed_thrust`, `jump_cancel.finisher_mult`) ; code `player.gd`, `hero_moves.gd`, `boomerang.gd` ; tests
+  `tests/integration/heroes/fantassin_audit_combos_test.gd` (11). data_version 151. Non joué à la main.
 - 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA ») : **liseré de préparation plus fin** (rendu AAA, écart
   n° 3 : en préparation d'attaque, le liseré rouge additif couvrait tout le corps fin des Faucheurs, la mêlée devenait un
   amas rose uni). Éclat du corps en préparation `telegraph_body_mix` 0,04 → 0,015. `RimFlash.configure` lit `feedback.json > rim > telegraph_sharpness` (6) et `hit_sharpness` (3,
