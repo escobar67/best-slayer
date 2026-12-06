@@ -84,6 +84,10 @@ var _riposte_until := -100.0
 ## Ancre de rempart : instant et point de la dernière convergence de la Rupture
 var last_convergence_at := -100.0
 var last_convergence_point := Vector3.ZERO
+## Ancre plongeante (Demain-9) : le temps de l'ancre est suspendu tant qu'un Piqué lancé ancre posée n'a pas atterri
+var anchor_held := false
+## Talon suspendu (Demain-9) : instant (horloge du kit) à partir duquel la remise de dash peut revenir
+var _heel_ready_at := 0.0
 ## Bastion relevé : murs debout ({center, dir, visual}) et temps restant
 var _bastion_walls: Array[Dictionary] = []
 var _bastion_left := 0.0
@@ -316,7 +320,7 @@ func tick(delta: float) -> void:
 			else:
 				stored_impact = 0.0
 				_guard_close()
-	if return_left > 0.0:
+	if return_left > 0.0 and not anchor_held:
 		return_left = maxf(return_left - delta, 0.0)
 		if return_left <= 0.0:
 			_clear_anchor()
@@ -493,6 +497,12 @@ func on_dash_hit(target: Node3D) -> void:
 		"severe":
 			_area(target.global_position, 1.4, 7.0, "braise_dash")
 		"demain_9":
+			# Talon suspendu (audit des héros 2026-12-05, §3.2 n° 5) : percée sur une cible marquée, remise de dash
+			var heel := _combo("heel_refund")
+			if not heel.is_empty() and is_marked(target) and _clock >= _heel_ready_at:
+				_heel_ready_at = _clock + float(heel.get("cooldown_s", 2.0))
+				player.refund_dash_cooldown(float(heel.get("dash_refund", 0.5)))
+				player.combo_cue.emit("heel_refund")
 			_marks[target.get_instance_id()] = _clock + float(skill_data.get("mark_time", 3.0))
 			Fx.ground_hit(player.get_parent(), target.global_position, 0.55, Color(accent, 0.85), 0.2)
 
@@ -1038,8 +1048,24 @@ func reset() -> void:
 	_clear_seal()
 
 
+## Vrai si `enemy` porte la marque de l'Aller-retour (Demain-9).
+func is_marked(enemy: Node3D) -> bool:
+	return float(_marks.get(enemy.get_instance_id(), -1.0)) >= _clock
+
+
+## Pose la marque de l'Aller-retour (Paradoxe : cibles d'un écho déclenché par le retour).
+func mark(enemy: Node3D) -> void:
+	_mark(enemy)
+
+
+## Point de l'ancre posée, `Vector3.INF` sans ancre (Élan inversé).
+func anchor_point() -> Vector3:
+	return _anchor if return_left > 0.0 else Vector3.INF
+
+
 func _return_to_anchor() -> void:
 	var start := player.global_position
+	anchor_held = false
 	var offset := _anchor - start
 	offset.y = 0.0
 	player.face_direction(offset)
@@ -1059,11 +1085,20 @@ func _return_to_anchor() -> void:
 			finish + Vector3.UP * 0.9, 0.85, HitQuery.LAYER_ENEMY, [player]):
 		var key := enemy.get_instance_id()
 		var bonus := float(skill_data.get("mark_bonus", 34.0)) if float(_marks.get(key, -1.0)) >= _clock else 0.0
+		# Contre-temps (audit des héros 2026-12-05, §3.2 n° 4) : le retour interrompt une préparation, quel que soit le recul
+		var in_windup: bool = not _combo("counter_time").is_empty() and enemy.has_method("interrupt_windup") \
+			and bool(enemy.call("is_winding_up"))
 		var landed := _hit(enemy, float(skill_data.get("damage", 38.0)) + bonus, start,
 			"retour_marque" if bonus > 0.0 else "retour")
+		if landed > 0 and in_windup and bool(enemy.call("interrupt_windup", player)):
+			player.combo_cue.emit("counter_time")
 		if landed > 0 and bonus > 0.0:
 			_marks.erase(key)
 			marked_hit = true
+	# Paradoxe (audit des héros 2026-12-05, §3.2 n° 1) : le retour qui traverse un écho en attente le déclenche
+	var moves: RefCounted = player.get("_moves")
+	if moves != null and not _combo("paradox").is_empty():
+		moves.call("trigger_paradox", start, finish, float(_combo("paradox").get("damage_ratio", 1.0)))
 	if marked_hit:
 		player.refund_dash_cooldown(player.stat("runner_dash_refund"))
 		# Augment « Boucle temporelle » : le retour marqué rend une part de la recharge de l'Aller-retour

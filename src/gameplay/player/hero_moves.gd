@@ -47,6 +47,8 @@ var _dive_hit: Dictionary = {}
 var echoes: Array[Dictionary] = []
 ## Écho à poser à la fin de la ruée en cours (Élan chargé à fond)
 var _echo_on_strike_end := false
+## Ancre plongeante : la chaîne de Piqués en cours a été lancée ancre posée
+var _anchored_chain := false
 
 
 func _init(owner: CharacterBody3D, p_hero_id: String, p_cfg: Dictionary, p_accent := Color.WHITE) -> void:
@@ -468,7 +470,7 @@ func schedule_heel_echo(origin: Vector3, dir: Vector3, reach: float, half_angle:
 	var c := pause_cfg()
 	echoes.append({"ticks": int(c.get("echo_delay_ticks", 21)), "kind": "wedge", "from": origin, "dir": dir,
 		"reach": reach, "half_angle": half_angle, "damage": damage * float(c.get("echo_damage_ratio", 0.7)),
-		"knockback": knockback, "tag": "talon_echo"})
+		"full_damage": damage, "knockback": knockback, "tag": "talon_echo"})
 	Fx.ground_hit(player.get_parent(), origin + dir * reach * 0.5, reach * 0.5, Color(accent, 0.45),
 		float(c.get("echo_delay_ticks", 21)) / float(Engine.physics_ticks_per_second))
 
@@ -481,11 +483,57 @@ func on_strike_end(kind: String, from: Vector3, to: Vector3, damage: float, knoc
 		return
 	_echo_on_strike_end = false
 	var c := _charge_cfg()
+	var tag := "elan_echo"
+	# Élan inversé (audit des héros 2026-12-05, §3.2 n° 3) : ancre posée, l'écho part de l'ancre vers Demain-9
+	var kit: RefCounted = player.get("_roster_kit")
+	if cfg.has("reverse_elan") and kit != null and kit.has_method("anchor_point"):
+		var anchor: Vector3 = kit.call("anchor_point")
+		if anchor != Vector3.INF and anchor.distance_to(to) > 0.5:
+			from = anchor
+			tag = "elan_inverse"
+			player.emit_signal("combo_cue", "reverse_elan")
 	echoes.append({"ticks": int(c.get("echo_delay_ticks", 24)), "kind": "sweep", "from": from, "to": to,
 		"radius": float(c.get("hit_radius", 1.2)), "damage": damage * float(c.get("echo_damage_ratio", 0.6)),
-		"knockback": knockback, "tag": "elan_echo"})
+		"full_damage": damage, "knockback": knockback, "tag": tag})
 	Fx.streak(player.get_parent(), from + Vector3.UP * 0.4, to + Vector3.UP * 0.4, Color(accent, 0.5), 0.1,
 		float(c.get("echo_delay_ticks", 24)) / float(Engine.physics_ticks_per_second))
+
+
+## Paradoxe (Demain-9, audit des héros 2026-12-05, §3.2 n° 1) : un retour de `from` à `to` qui passe dans la zone d'un
+## écho en attente le fait partir tout de suite, à `ratio` × les dégâts du coup d'origine, et marque ses cibles.
+func trigger_paradox(from: Vector3, to: Vector3, ratio: float) -> void:
+	if echoes.is_empty():
+		return
+	var keep: Array[Dictionary] = []
+	var fired: Array[Dictionary] = []
+	var a := Vector2(from.x, from.z)
+	var b := Vector2(to.x, to.z)
+	for echo: Dictionary in echoes:
+		var center: Vector3
+		var radius: float
+		if str(echo["kind"]) == "sweep":
+			# zone de l'Élan : le segment de la ruée, épaissi de son rayon
+			var p := Geometry2D.get_closest_points_between_segments(a, b,
+				Vector2((echo["from"] as Vector3).x, (echo["from"] as Vector3).z), Vector2((echo["to"] as Vector3).x, (echo["to"] as Vector3).z))
+			if p[0].distance_to(p[1]) <= float(echo["radius"]):
+				fired.append(echo)
+			else:
+				keep.append(echo)
+			continue
+		center = (echo["from"] as Vector3) + (echo["dir"] as Vector3) * float(echo["reach"]) * 0.5
+		radius = float(echo["reach"]) * 0.5
+		var c2 := Vector2(center.x, center.z)
+		if Geometry2D.get_closest_point_to_segment(c2, a, b).distance_to(c2) <= radius:
+			fired.append(echo)
+		else:
+			keep.append(echo)
+	echoes = keep
+	for echo: Dictionary in fired:
+		echo["damage"] = float(echo.get("full_damage", echo["damage"])) * ratio
+		echo["tag"] = "paradoxe"
+		echo["mark"] = true
+		player.emit_signal("combo_cue", "paradox")
+		_fire_echo(echo)
 
 
 ## Fait avancer les échos ; un écho arrivé à terme frappe sa zone (une touche par ennemi).
@@ -526,6 +574,8 @@ func _fire_echo(echo: Dictionary) -> void:
 		if Combat.hit(node, float(echo["damage"]), origin, float(echo["knockback"]),
 				player.call("_hero_opts", {"tag": str(echo["tag"])})) > 0:
 			hits += 1
+			if bool(echo.get("mark", false)) and player.get("_roster_kit") != null:
+				(player.get("_roster_kit") as RefCounted).call("mark", node)
 	Audio.play(str(player.call("_attack_sfx", "echo", "demain_echo")), origin)
 	if hits > 0:
 		player.call("_hit_stop", Feedback.ms("hit"))
@@ -588,6 +638,12 @@ func start_dive() -> void:
 	diving = true
 	dive_ticks = 0
 	_dive_hit.clear()
+	# Ancre plongeante (audit des héros 2026-12-05, §3.2 n° 2) : un Piqué lancé ancre posée la garde ouverte en l'air
+	var kit: RefCounted = player.get("_roster_kit")
+	if cfg.has("anchored_dive") and kit != null and float(kit.get("return_left")) > 0.0 and not bool(kit.get("anchor_held")):
+		kit.set("anchor_held", true)
+		_anchored_chain = true
+		player.emit_signal("combo_cue", "anchored_dive")
 	dive_dir = player.call("aim_forward")   # vers le viseur (morceau 2 du viseur fixe)
 	player.set("_attack_dir", dive_dir)
 	(player.get("body") as Node3D).rotation.y = atan2(-dive_dir.x, -dive_dir.z)
@@ -629,6 +685,10 @@ func tick_dive() -> void:
 func _bounce(c: Dictionary) -> void:
 	diving = false
 	dive_bounces += 1
+	var anchored: Dictionary = cfg.get("anchored_dive", {})
+	if _anchored_chain and dive_bounces == int(anchored.get("bounce", 3)):
+		player.call("cut_skill_cooldown", float(anchored.get("refund_s", 0.5)))
+		player.emit_signal("combo_cue", "anchored_dive_refund")
 	player.velocity = -dive_dir * float(c.get("bounce_back", 3.0)) + Vector3.UP * float(c.get("bounce_up", 8.5))
 	# Rebond en l'air sur la cible : éclats de temps au point de contact, rien au sol (2026-11-25, plus d'anneau)
 	if DemainFx.enabled(player):
@@ -657,6 +717,11 @@ func dive_land() -> void:
 ## Au sol : les rebonds du piqué se rechargent.
 func on_floor() -> void:
 	dive_bounces = 0
+	if _anchored_chain:
+		_anchored_chain = false
+		var kit: RefCounted = player.get("_roster_kit")
+		if kit != null:
+			kit.set("anchor_held", false)
 
 
 ## Tout s'arrête (dash, mort, réapparition) ; les échos déjà lancés continuent sauf `clear_echoes`.

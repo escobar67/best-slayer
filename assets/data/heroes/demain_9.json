@@ -143,7 +143,32 @@
       "pause_max": 40,
       "echo_delay_ticks": 21,
       "echo_damage_ratio": 0.7
-    }
+    },
+		"paradox": {
+			"_doc": "Paradoxe (audit des héros 2026-12-05, §3.2 n° 1) : un retour de l'Aller-retour qui traverse la zone d'un écho en attente (Talon à retardement ou Élan) le fait partir tout de suite à damage_ratio × les dégâts du coup d'origine (au lieu de 0,6 ou 0,7) ; ses cibles sont marquées (marque de l'Aller-retour).",
+			"name": "Paradoxe",
+			"damage_ratio": 1.0
+		},
+		"anchored_dive": {
+			"_doc": "Ancre plongeante (audit des héros 2026-12-05, §3.2 n° 2) : un Piqué lancé pendant que l'ancre est posée la garde ouverte jusqu'à l'atterrissage (son temps est suspendu en l'air) ; le rebond n° bounce de cette chaîne rend refund_s s de recharge à l'Aller-retour.",
+			"name": "Ancre plongeante",
+			"bounce": 3,
+			"refund_s": 0.5
+		},
+		"reverse_elan": {
+			"_doc": "Élan inversé (audit des héros 2026-12-05, §3.2 n° 3) : l'écho d'un Élan à pleine charge déclenché pendant que l'ancre est posée part de l'ancre vers la position de Demain-9 à la fin de la ruée (au lieu de refaire le trajet de la ruée). Mêmes dégâts que l'écho normal.",
+			"name": "Élan inversé"
+		},
+		"counter_time": {
+			"_doc": "Contre-temps (audit des héros 2026-12-05, §3.2 n° 4) : un retour de l'Aller-retour qui touche un ennemi en préparation d'attaque (télégraphe) l'interrompt, quel que soit le recul (pas un Élite ni un boss, comme l'interruption normale), et rapporte ultimate.gain_interrupt à la jauge.",
+			"name": "Contre-temps"
+		},
+		"heel_refund": {
+			"_doc": "Talon suspendu (audit des héros 2026-12-05, §3.2 n° 5) : une percée (attaque en dash) qui touche une cible marquée rend dash_refund (part) de la recharge du dash, au plus une fois toutes les cooldown_s s.",
+			"name": "Talon suspendu",
+			"dash_refund": 0.5,
+			"cooldown_s": 2.0
+		}
   },
   "balance": {
     "_doc": "Rotation de référence F1 (GDD Héros & compétences) : touches de la compétence sur une cible par lancer et dégâts fixes en plus. Estimation à partir du kit, à remplacer par une mesure en jeu. Retour sur une cible marquée (mark_bonus).",
