@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA », écart 2) : **vapeur de la Fonderie en volutes.** Elle
+  sortait en petites boules rondes et nettes (texture radiale linéaire ; panneau face caméra qui ignorait la courbe de
+  taille). Texture de nuage fractal partagée, panneaux de particules (taille et rotation suivies), fondu au contact du
+  décor, panaches plus hauts (`fonderie_decor.gd > _steam`). Test `fonderie_steam_test.gd`. Planche :
+  `production/qa/evidence/rendu-aaa-2026-12-06/vapeur-planche.jpg`.
 - 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA », écart 1) : **voile bleu-vert de la Fonderie retiré.** Le
   profil d'étalonnage `fonderie` (`arena_grade.json`) relevait les noirs au bleu nuit (#0C2130) : toute la cour baignait
   dans un bleu-vert sans contraste, loin du moodboard. Noirs francs, gris neutre, blanc chaud ; soleil moins orangé et

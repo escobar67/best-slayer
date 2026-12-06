@@ -152,7 +152,7 @@ func _side(side: int) -> void:
 			var x := -half + bay * (i + 0.5)
 			_floor_grate(h, Vector3(x, 0, -1.4), Vector2(3.2, 1.1))
 			if steam:
-				_steam(h, Vector3(x + 0.6, 0.05, -1.3), 8, 0.55)
+				_steam(h, Vector3(x + 0.6, 0.05, -1.3), 10, 0.55)
 
 
 func _pier(h: Node3D, x: float, i: int, side: int) -> void:
@@ -216,7 +216,7 @@ func _bay(h: Node3D, x: float, bay: float, kind: int, i: int) -> void:
 			_pipe(h, Vector3(x - 0.8, 1.1, ALCOVE - 1.2), Vector3(x - 0.8, 2.8, ALCOVE - 1.2), 0.2, rust)
 			_pipe(h, Vector3(x + 0.8, 1.1, ALCOVE - 1.2), Vector3(x + 0.8, 4.1, ALCOVE - 1.2), 0.14, steel)
 	if steam:
-		_steam(h, Vector3(x + 1.6 * (1 if i % 2 == 0 else -1), 0.3, ALCOVE - 2.0), 12, 0.8)
+		_steam(h, Vector3(x + 1.6 * (1 if i % 2 == 0 else -1), 0.3, ALCOVE - 2.0), 14, 0.8)
 
 
 func _press(h: Node3D, p: Vector3, i: int) -> void:
@@ -395,50 +395,90 @@ func _pipe(parent: Node3D, a: Vector3, b: Vector3, r: float, mat: Material) -> v
 		ring.basis = mi.basis
 
 
+## Vapeur des grilles et des machines (rendu AAA du 2026-12-06, écart 2) : des volutes douces qui gonflent et tournent
+## en montant, au lieu des boules rondes et nettes d'avant (texture radiale linéaire, et le panneau toujours face caméra
+## ignorait la courbe de taille des particules : chaque bouffée gardait la même petite taille). Texture de nuage partagée
+## (`_steam_material`), panneaux de particules qui suivent taille et rotation, fondu doux au contact du décor.
 func _steam(parent: Node3D, p: Vector3, amount: int, size: float) -> void:
 	var ps := CPUParticles3D.new()
 	ps.amount = amount
-	ps.lifetime = 3.4
-	ps.preprocess = 3.4
+	ps.lifetime = 4.2
+	ps.preprocess = 4.2
 	ps.direction = Vector3(0, 1, 0)
-	ps.spread = 16.0
-	ps.initial_velocity_min = 0.4
-	ps.initial_velocity_max = 0.9
-	ps.gravity = Vector3(0, 0.12, 0)
+	ps.spread = 14.0
+	ps.initial_velocity_min = 0.6
+	ps.initial_velocity_max = 1.1
+	ps.gravity = Vector3(0, 0.22, 0)
+	ps.damping_min = 0.05
+	ps.damping_max = 0.12
 	ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	ps.emission_box_extents = Vector3(0.6, 0.05, 0.3)
-	ps.scale_amount_min = 0.8
-	ps.scale_amount_max = 1.5
+	ps.angle_min = 0.0
+	ps.angle_max = 360.0
+	ps.angular_velocity_min = -14.0
+	ps.angular_velocity_max = 14.0
+	ps.scale_amount_min = 0.7
+	ps.scale_amount_max = 1.3
 	var curve := Curve.new()
-	curve.add_point(Vector2(0, 0.4))
-	curve.add_point(Vector2(1, 2.4))
+	curve.add_point(Vector2(0, 0.35))
+	curve.add_point(Vector2(0.5, 1.9))
+	curve.add_point(Vector2(1, 3.4))
 	ps.scale_amount_curve = curve
 	var grad := Gradient.new()
-	grad.set_color(0, Color(0.86, 0.89, 0.92, 0.0))
-	grad.add_point(0.2, Color(0.86, 0.89, 0.92, 0.2))
-	grad.set_color(grad.get_point_count() - 1, Color(0.86, 0.89, 0.92, 0.0))
+	grad.set_color(0, Color(0.8, 0.82, 0.85, 0.0))
+	grad.add_point(0.18, Color(0.8, 0.82, 0.85, 0.22))
+	grad.add_point(0.55, Color(0.72, 0.74, 0.77, 0.12))
+	grad.set_color(grad.get_point_count() - 1, Color(0.66, 0.68, 0.7, 0.0))
 	ps.color_ramp = grad
 	var q := QuadMesh.new()
-	q.size = Vector2(1.3, 1.3) * size / 0.8
+	q.size = Vector2(2.2, 2.2) * size / 0.8
+	q.material = _steam_material()
+	ps.mesh = q
+	parent.add_child(ps)
+	ps.position = p
+
+
+static var _steam_mat: StandardMaterial3D
+
+
+## Matériau partagé de la vapeur : nuage de bruit fractal fondu sur un disque (pas de bord net), panneau de particules
+## (taille et rotation des particules respectées), fondu de proximité avec le sol et les murs. Créé une fois.
+static func _steam_material() -> StandardMaterial3D:
+	if _steam_mat != null:
+		return _steam_mat
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.vertex_color_use_as_albedo = true
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	var tex := GradientTexture2D.new()
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	var g2 := Gradient.new()
-	g2.set_color(0, Color(1, 1, 1, 1))
-	g2.set_color(1, Color(1, 1, 1, 0))
-	tex.gradient = g2
-	m.albedo_texture = tex
-	q.material = m
-	ps.mesh = q
-	parent.add_child(ps)
-	ps.position = p
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.proximity_fade_enabled = true
+	m.proximity_fade_distance = 0.8
+	m.albedo_texture = ImageTexture.create_from_image(steam_wisp_image(96))
+	_steam_mat = m
+	return m
+
+
+## Image d'une volute de vapeur (`res` px de côté) : bruit fractal (FastNoiseLite, graine fixe : même image à chaque
+## partie) multiplié par un disque au bord très progressif. Blanc ; l'opacité porte la forme. Pure, testable.
+static func steam_wisp_image(res: int) -> Image:
+	var noise := FastNoiseLite.new()
+	noise.seed = 7
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	noise.fractal_octaves = 4
+	noise.frequency = 2.4 / float(res)
+	var img := Image.create(res, res, false, Image.FORMAT_RGBA8)
+	var c := (res - 1) * 0.5
+	for y in res:
+		for x in res:
+			var d := Vector2(x - c, y - c).length() / c
+			var disc := 1.0 - smoothstep(0.15, 1.0, d)
+			var n := clampf(noise.get_noise_2d(x, y) * 0.5 + 0.5, 0.0, 1.0)
+			var a := clampf(pow(disc, 1.5) * (0.35 + 0.65 * smoothstep(0.2, 0.8, n)), 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	return img
 
 
 ## Hauteur sous clé d'une ogive de portée `span` (arcs de rayon 0,85 × portée).
