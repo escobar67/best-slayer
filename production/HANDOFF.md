@@ -15,7 +15,13 @@
   profil d'étalonnage `fonderie` (`arena_grade.json`) relevait les noirs au bleu nuit (#0C2130) : toute la cour baignait
   dans un bleu-vert sans contraste, loin du moodboard. Noirs francs, gris neutre, blanc chaud ; soleil moins orangé et
   ambiance gris neutre (`arena_fonderie.json`). Test `test_fonderie_keeps_deep_blacks_and_neutral_greys`. Captures
-  Forward+ : `production/qa/evidence/rendu-aaa-2026-12-06/etalonnage-*`. À valider en jeu par Juan David.
+  Forward+ : `production/qa/evidence/rendu-aaa-2026-12-06/etalonnage-*`. data_version 148. À valider en jeu par Juan David.
+- 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA ») : **relief de la pierre de la Fonderie** (rendu AAA,
+  écart n° 1 relevé en Forward+ : sol et arcades en aplats sans normale, loin du moodboard aux dalles biseautées).
+  Nouvel include `assets/shaders/stone_relief.gdshaderinc` (biseau des arêtes, dalles gondolées, grain, taches,
+  arêtes usées plus claires) branché sur `fonderie_floor` et `fonderie_stone` ; réglages `arena_fonderie.json > relief`
+  (`floor`, `stone`), posés par `src/levels/arena/stone_relief.gd`. Défauts neutres : la Cour qui réutilise le sol est
+  inchangée. Captures `production/qa/evidence/rendu-aaa-2026-12-06/`. data_version 147. À juger sur le PC (GPU).
 - 2026-12-06 (Claude, fil « Avancer le jeu chaque nuit ») : **à-coup de l'invité au premier boss** (suite du débit
   coop). L'apparition du premier boss figeait l'invité 320 à 480 ms : le préchauffage montrait le boss puis le libérait,
   et son modèle `bos_<id>_rig.glb` partait avec. `ReplicaWorld.prewarm` garde désormais une référence sur chaque modèle
