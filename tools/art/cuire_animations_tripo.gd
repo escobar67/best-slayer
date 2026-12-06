@@ -21,6 +21,14 @@ const SOURCES := {
 	"posture": "res://assets/animations/fantassin_posture.res",
 }
 const HAND := "mixamorig_RightHand"
+## Bibliothèques recalées au sol image par image : la hanche est déplacée pour que le pied le plus bas soit à la même
+## hauteur, relative à son repos, que sur l'ancien modèle (les jambes Tripo n'ont pas les mêmes proportions ; sans ce
+## recalage la posture flottait de 2,5 cm et l'ultime de 5 cm, mesuré par tools/qa/mesure_pieds_fantassin.gd).
+const FOOT_ANCHOR := ["posture", "quaternius"]
+## Bibliothèques posées au sol (pied le plus bas à sa hauteur de repos) : l'ultime Quaternius de l'ancien modèle n'a pas
+## de piste de hanche et flottait déjà de 5 cm.
+const FOOT_GROUND := ["quaternius"]
+const FEET := ["mixamorig_LeftFoot", "mixamorig_RightFoot"]
 
 
 func _initialize() -> void:
@@ -82,6 +90,8 @@ func _run() -> void:
 				ap.seek(time, true)
 				ap.pause()
 				retarget.apply()
+				if lib_name in FOOT_ANCHOR:
+					_anchor_feet(old_sk, new_sk, lib_name in FOOT_GROUND)
 				for b in new_sk.get_bone_count():
 					anim.rotation_track_insert_key(rot_tracks[b], time, new_sk.get_bone_pose_rotation(b))
 				anim.position_track_insert_key(hips_track, time, new_sk.get_bone_pose_position(new_sk.find_bone(RigRetarget.HIPS)))
@@ -102,3 +112,23 @@ func _sword_in_new_hand(old_sk: Skeleton3D, new_sk: Skeleton3D, sword_local: Tra
 	var world := old_sk.global_transform * old_sk.get_bone_global_pose(old_sk.find_bone(HAND)) * sword_local
 	var hand := new_sk.global_transform * new_sk.get_bone_global_pose(new_sk.find_bone(HAND))
 	return (hand.affine_inverse() * world).orthonormalized()
+
+
+## Hauteur du pied le plus bas au-dessus de sa hauteur de repos (m, monde).
+func _foot_lift(sk: Skeleton3D) -> float:
+	var lift := INF
+	for f: String in FEET:
+		var b := sk.find_bone(f)
+		var now := (sk.global_transform * sk.get_bone_global_pose(b)).origin.y
+		var rest := (sk.global_transform * sk.get_bone_global_rest(b)).origin.y
+		lift = minf(lift, now - rest)
+	return lift
+
+
+## Monte ou descend la hanche Tripo pour que son pied le plus bas suive celui de l'ancien modèle.
+## `ground` : pied le plus bas posé à sa hauteur de repos, quel que soit l'ancien modèle.
+func _anchor_feet(old_sk: Skeleton3D, new_sk: Skeleton3D, ground: bool) -> void:
+	var delta := (0.0 if ground else _foot_lift(old_sk)) - _foot_lift(new_sk)
+	var hips := new_sk.find_bone(RigRetarget.HIPS)
+	var local_up := new_sk.global_basis.inverse() * Vector3(0.0, delta, 0.0)
+	new_sk.set_bone_pose_position(hips, new_sk.get_bone_pose_position(hips) + local_up)
