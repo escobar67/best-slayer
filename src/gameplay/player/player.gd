@@ -367,6 +367,9 @@ func _ready() -> void:
 	if hero_id == "breche":
 		_ram_cfg = hero_dash
 	var model := get_node_or_null("Body/Model")
+	if hero_id == "fantassin" and model != null:
+		# ESSAI (branche de test) : modèle Tripo du Fantassin, clips cuits sur son squelette (tripo_swap.gd)
+		model = TripoSwap.replace_model(model as Node3D)
 	if hero_id != "fantassin":
 		_roster_kit = RosterKit.new(self, hero_id, hero)
 		var scene: PackedScene = Roster.MODELS[hero_id]
@@ -398,10 +401,6 @@ func _ready() -> void:
 		animator.setup(self, model)
 		# Cape vivante (2026-11-27, présentation seule) : chaînes à ressort du GLB v27, `fantassin.json > cape`
 		CapeVivante.install(model, hero.get("cape", {}))
-		# ESSAI (branche de test) : nouveau corps Tripo piloté par l'ancien squelette, voir tripo_swap.gd
-		var tripo := TripoSwap.install(model)
-		if tripo != null:
-			_model_mats.append_array(Toon.stylize(tripo, _look({"outline": 0.012, "rim": 0.6, "rim_tint": 0.25})))
 	_entrance = HeroEntrance.new()
 	_entrance.name = "HeroEntrance"
 	add_child(_entrance)

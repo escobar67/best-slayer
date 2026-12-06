@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/characters/chr_fantassin_tripo.glb" id="1_glb"]
+[ext_resource type="AnimationLibrary" path="res://assets/animations/fantassin_tripo.res" id="2_clips"]
+
+[node name="Fantassin_Tripo" instance=ExtResource("1_glb")]
+metadata/rig = "tripo"
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." index="0"]
+libraries = {
+&"": ExtResource("2_clips")
+}
