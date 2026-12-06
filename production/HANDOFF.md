@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 nuit (Claude, fil « Rééquilibrer les kits des 4 héros ») : **légendaires d'ultime refaits** (audit des héros,
+  accord de Juan David). Brèche : Citadelle inversée attire depuis 1,5 × le rayon, vague sans recul, étourdit 0,6 s ;
+  Citadelle chargée garde 3 s (stock repris relancé seul). Fantassin : Ressac d'acier à pleine puissance (0,65 → 1,0,
+  bonus de la Tempête d'Emprise), arrache l'Emprise, aspire la meute. Sévère : Double couronne 0,8 → 1,0, la seconde
+  vague pose 3 braises ; Couronne des bûchers 0,6 → 0,75, une touche par bûcher. Demain-9 : Point zéro rejoue 50 % de
+  l'ultime sur le dernier écho (104 en duel, avant 11,7) ; Trois temps échos ×2 et marques de 6 s. data_version 146.
+  Non joué à la main.
 - 2026-12-06 nuit (Claude, fil « Rééquilibrer les kits des 4 héros ») : **écarts GDD / données** (audit des héros). GDD
   aligné sur les données (combo du Fantassin 12/12/30, recharge de la lame 3,5 s, marques 12, Sceau en quatre pulsations,
   flammèches 18, Frappe céleste devant elle, Piqué de Demain-9) ; valeurs de repli du code alignées sur les JSON ;

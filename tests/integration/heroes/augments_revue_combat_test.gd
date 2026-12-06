@@ -9,6 +9,7 @@ const Hub := preload("res://src/levels/hub/hub.tscn")
 const Menu := preload("res://src/ui/main_menu.tscn")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const Faucheur := preload("res://src/gameplay/enemies/enemy.tscn")
+const SevereCrescents := preload("res://src/gameplay/player/severe_crescents.gd")
 
 var _root: Node3D
 var _previous_hero: String
@@ -67,6 +68,28 @@ func test_fantassin_undertow_spawns_inward_blades_from_the_edge() -> void:
 		assert_float(blade.global_position.distance_to(hero.global_position)).is_greater(2.0)
 
 
+## Refonte du légendaire (audit des héros 2026-12-05) : lames à pleine puissance, et le ressac aspire la meute.
+func test_fantassin_undertow_blades_hit_at_full_power_and_pull_the_pack_inward() -> void:
+	# Arrange : un Faucheur à 4 m, dans le cercle du ressac
+	var hero: Node3D = (await _practice("fantassin", 30.0))[0]
+	var enemy := Faucheur.instantiate() as CharacterBody3D
+	_root.add_child(enemy)
+	enemy.set_physics_process(false)
+	enemy.global_position = hero.global_position + Vector3(4.0, 0.0, 0.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	hero.add_item(_catalog_card("storm_undertow"))
+	# Act
+	hero._release_ultimate()
+	# Assert : aspiré vers le héros, et chaque lame du ressac vaut une lame de Tempête
+	var inward: Vector3 = hero.global_position - enemy.global_position
+	assert_float(inward.dot(enemy.get("_knockback"))).is_greater(0.0)
+	var full := float(hero.hero["ultimate"]["damage"]) * float(hero.stat("skill_damage_mult"))
+	for node: Node in hero.get_parent().get_children():
+		if node.get("convergence_hits") != null:
+			assert_float(float(node.get("damage"))).is_equal_approx(full, 0.001)
+
+
 func test_breche_inverse_citadel_delays_the_outgoing_wave() -> void:
 	var scene := await _practice("breche", 2.5)
 	var hero: Node = scene[0]
@@ -95,6 +118,39 @@ func test_breche_inverse_citadel_delays_the_outgoing_wave() -> void:
 	assert_array(tags).contains(["citadelle"])
 
 
+## Refonte du légendaire (audit des héros 2026-12-05) : il attire hors du rayon de la Citadelle, puis la vague
+## étourdit au lieu de disperser le groupe.
+func test_breche_inverse_citadel_pulls_from_beyond_its_radius_and_stuns_without_knockback() -> void:
+	# Arrange : un Faucheur à 1,3 × le rayon de la Citadelle, hors de la vague
+	var scene := await _practice("breche", 30.0)
+	var hero: Node = scene[0]
+	var radius := float(GameData.load_json("res://assets/data/heroes/breche.json")["ultimate"]["distance"])
+	var enemy := Faucheur.instantiate() as CharacterBody3D
+	_root.add_child(enemy)
+	enemy.set_physics_process(false)
+	enemy.global_position = hero.global_position + Vector3(radius * 1.3, 0.0, 0.0)
+	enemy.set("ai_phase", enemy.Phase.MOVE)
+	enemy.set("max_health", 1000.0)
+	enemy.set("health", 1000.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	hero.add_item(_catalog_card("citadel_gravity"))
+	# Act : libération, puis on rapproche l'ennemi comme l'aurait fait l'attraction
+	hero._release_ultimate()
+	var inward: Vector3 = hero.global_position - enemy.global_position
+	assert_float(inward.dot(enemy.get("_knockback"))).is_greater(0.0)
+	enemy.set("_knockback", Vector3.ZERO)
+	enemy.global_position = hero.global_position + Vector3(1.5, 0.0, 0.0)
+	await get_tree().physics_frame
+	var kit: RefCounted = hero._roster_kit
+	for i in 12:
+		kit.tick(0.1)
+	# Assert : touché, étourdi, pas repoussé
+	assert_float(float(enemy.get("health"))).is_less(float(enemy.get("max_health")))
+	assert_int(int(enemy.get("ai_phase"))).is_equal(int(enemy.Phase.STUNNED))
+	assert_float((enemy.get("_knockback") as Vector3).length()).is_less(0.01)
+
+
 func test_severe_crown_ignites_and_bursts_beneath_a_target() -> void:
 	var scene := await _practice("severe", 4.0)
 	var hero: Node = scene[0]
@@ -113,21 +169,68 @@ func test_severe_crown_ignites_and_bursts_beneath_a_target() -> void:
 	assert_int(tags.count("bûcher")).is_equal(1)
 
 
-func test_demain_zero_point_hits_at_the_cast_origin_after_the_echoes() -> void:
-	var scene := await _practice("demain_9", 2.5)
+## Refonte du légendaire (audit des héros 2026-12-05) : un ennemi pris dans deux bûchers est touché par les deux.
+func test_severe_crown_pyres_each_hit_an_enemy_standing_in_both() -> void:
+	# Arrange : deux bûchers à 2,4 m l'un de l'autre, la cible entre les deux
+	var scene := await _practice("severe", 30.0)
 	var hero: Node = scene[0]
-	var dummy: Node = scene[1]
+	var dummy: Node3D = scene[1]
 	var tags: Array[String] = []
 	dummy.struck.connect(func(packet: RefCounted) -> void: tags.append(str(packet.tag)))
+	hero.add_item(_catalog_card("crown_pyres"))
+	var kit: RefCounted = hero._roster_kit
+	var spot: Vector3 = hero.global_position + Vector3(0.0, 0.0, -6.0)
+	dummy.global_position = spot
+	await get_tree().physics_frame
+	kit._pyres_remaining = 2
+	# Act
+	kit._plant_crown_pyre(spot + Vector3(1.2, 0.0, 0.0))
+	kit._plant_crown_pyre(spot - Vector3(1.2, 0.0, 0.0))
+	for i in 40:
+		kit.tick(0.02)
+	# Assert
+	assert_int(tags.count("bûcher")).is_equal(2)
+
+
+## Refonte du légendaire (audit des héros 2026-12-05) : la seconde vague de Double couronne pose 3 braises.
+func test_severe_double_crown_echo_wave_lays_three_embers() -> void:
+	# Arrange
+	var scene := await _practice("severe", 3.0)
+	var hero: Node = scene[0]
+	var dummy: Node3D = scene[1]
+	hero.add_item(_catalog_card("couronne_echo_mult_legendaire"))
+	var kit: RefCounted = hero._roster_kit
+	kit._crown_echo_wave = true
+	# Act : une touche de la vague d'écho
+	kit._crescent_hit(dummy, SevereCrescents.ULTIMATE_HIT, hero.global_position)
+	# Assert
+	assert_int(kit.braise_count(dummy)).is_equal(int(hero.hero["ultimate"]["echo_braises"]))
+
+
+## Refonte du légendaire (audit des héros 2026-12-05) : le Point zéro se referme sur le dernier écho (ici loin du
+## point d'incantation) et rejoue la moitié des dégâts nominaux de l'ultime.
+func test_demain_zero_point_closes_on_the_last_echo_and_replays_half_the_ultimate() -> void:
+	# Arrange : le mannequin à 6 m, hors du rayon du Point zéro autour du point d'incantation
+	var scene := await _practice("demain_9", 6.0)
+	var hero: Node = scene[0]
+	var dummy: Node = scene[1]
+	var zero: Array[float] = []
+	dummy.struck.connect(func(packet: RefCounted) -> void:
+		if str(packet.tag) == "point_zero":
+			zero.append(float(packet.base)))
 	var origin: Vector3 = hero.global_position
 	hero.add_item(_catalog_card("zero_point"))
+	# Act
 	hero._release_ultimate()
 	var kit: RefCounted = hero._roster_kit
-	# Audit des héros 2026-12-05 : `strikes` appuis puis autant d'échos avant le Point zéro
 	for i in 60:
 		kit.tick(0.04)
+	# Assert : retour au point d'incantation, une explosion sur la cible, la moitié des 4 appuis + 4 échos
+	var u: Dictionary = hero.hero["ultimate"]
+	var pool := float(u["damage"]) * 2.0 * float(u["strikes"])
 	assert_vector(hero.global_position).is_equal_approx(origin, Vector3.ONE * 0.03)
-	assert_int(tags.count("point_zero")).is_equal(1)
+	assert_int(zero.size()).is_equal(1)
+	assert_float(zero[0]).is_equal_approx(pool * 0.5 * float(hero.stat("skill_damage_mult")), 0.5)
 
 
 func test_cape_second_wind_saves_once_heals_on_hits_then_needs_kills() -> void:
@@ -199,7 +302,7 @@ func test_breche_charged_citadel_keeps_her_on_guard_after_the_wave() -> void:
 	assert_float(kit.guard_left).is_equal(0.0)
 	hero.add_item({"id": "citadel_charged_legendaire", "stats": {"citadel_stock_mult": 3}})
 	hero._release_ultimate()
-	assert_float(kit.guard_left).is_equal_approx(1.2, 0.001)
+	assert_float(kit.guard_left).is_equal_approx(float(hero.hero["ultimate"]["charged_guard_time"]), 0.001)
 
 
 func test_severe_contained_seal_keeps_the_remaining_pulses_on_detonation() -> void:
@@ -268,6 +371,24 @@ func test_demain_three_beats_echoes_reset_the_skill() -> void:
 		kit.tick(0.4)
 	assert_bool(kit._echoes.is_empty()).is_true()
 	assert_float(hero._skill_cooldown_left).is_equal(0.0)
+
+
+## Refonte du légendaire (audit des héros 2026-12-05) : les marques des échos tiennent 6 s, pas 3.
+func test_demain_three_beats_echo_marks_last_six_seconds() -> void:
+	# Arrange
+	var scene := await _practice("demain_9", 2.5)
+	var hero = scene[0]
+	var dummy = scene[1]
+	var kit = hero._roster_kit
+	_special(hero, "echo_marks_legendaire", "echo_marks")
+	# Act : l'ultime, ses appuis et ses échos
+	hero._release_ultimate()
+	for i in 60:
+		kit.tick(0.04)
+	# Assert : la marque tient encore 5 s plus tard
+	for i in 50:
+		kit.tick(0.1)
+	assert_bool(float(kit._marks.get(dummy.get_instance_id(), -1.0)) >= kit._clock).is_true()
 
 
 func test_hourglass_respects_demain_cooldown_floor() -> void:

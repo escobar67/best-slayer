@@ -90,7 +90,8 @@
       "flammeche"
     ],
     "echo_wave_delay": 0.5,
-    "echo_wave_reach": 1.4
+    "echo_wave_reach": 1.4,
+    "echo_braises": 3
   },
   "passive": {
     "name": "Braise royale",

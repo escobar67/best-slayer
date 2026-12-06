@@ -575,9 +575,9 @@
 			"id": "couronne_echo_mult_legendaire",
 			"name": "Double couronne",
 			"rarity": "legendaire",
-			"description": "La Couronne ardente frappe une seconde fois, à 80 % de ses dégâts.",
+			"description": "La Couronne ardente frappe une seconde fois à pleins dégâts, et cette vague pose 3 braises.",
 			"stats": {
-				"couronne_echo_mult": 0.8
+				"couronne_echo_mult": 1.0
 			},
 			"family": "couronne_echo_mult",
 			"hero": "severe",
@@ -757,7 +757,7 @@
 			"id": "citadel_charged_legendaire",
 			"name": "Citadelle chargée",
 			"rarity": "legendaire",
-			"description": "La Citadelle ajoute 3 fois ton stock de garde à ses dégâts, puis te laisse 1,2 s en garde.",
+			"description": "La Citadelle ajoute 3 fois ton stock de garde, puis 3 s de garde ; le stock repris repart seul à la fin.",
 			"stats": {
 				"citadel_stock_mult": 3
 			},
@@ -913,7 +913,7 @@
 			"id": "echo_marks_legendaire",
 			"name": "Trois temps",
 			"rarity": "legendaire",
-			"description": "Après les téléportations, les échos frappent 50 % plus fort et marquent. Le dernier recharge l’Aller-retour.",
+			"description": "Les échos frappent deux fois plus fort et marquent 6 s. Le dernier recharge l’Aller-retour.",
 			"special": "echo_marks",
 			"family": "echo_marks",
 			"hero": "demain_9",
@@ -1032,7 +1032,7 @@
 			"id": "storm_undertow",
 			"name": "Ressac d’acier",
 			"rarity": "legendaire",
-			"description": "Quatre lames supplémentaires naissent aux abords de la Tempête et convergent vers toi.",
+			"description": "Quatre lames naissent aux abords de la Tempête, aspirent la meute vers toi et arrachent l'Emprise.",
 			"special": "storm_undertow",
 			"max_stacks": 1,
 			"hero": "fantassin",
@@ -1042,7 +1042,7 @@
 			"id": "citadel_gravity",
 			"name": "Citadelle inversée",
 			"rarity": "legendaire",
-			"description": "À la libération, attire les ennemis, puis frappe avec la Citadelle après 0,4 s. Les boss restent en place.",
+			"description": "Attire les ennemis de loin, puis la Citadelle frappe 0,4 s après sans repousser et étourdit 0,6 s.",
 			"special": "citadel_gravity",
 			"max_stacks": 1,
 			"hero": "breche",
@@ -1062,7 +1062,7 @@
 			"id": "zero_point",
 			"name": "Point zéro",
 			"rarity": "legendaire",
-			"description": "Après les échos, le point de départ explose. Chaque téléportation réussie renforce l’explosion.",
+			"description": "Le dernier écho se referme en explosion qui rejoue la moitié des dégâts de l’ultime autour de lui.",
 			"special": "zero_point",
 			"max_stacks": 1,
 			"hero": "demain_9",
@@ -1074,24 +1074,31 @@
 		"unique_guard_burst": {"damage": 24, "radius": 3.2},
 		"unique_anchor_burst": {"damage": 30, "radius": 2.8},
 		"storm_undertow": {
+			"_doc": "Refonte (audit des héros 2026-12-05) : pleine puissance (0,65 → 1,0) avec le bonus de la Tempête d'Emprise, arrachement autorisé, aspiration vers le héros (boss exclus).",
 			"blades": 4,
 			"radius": 6.0,
-			"damage_ratio": 0.65
+			"damage_ratio": 1.0,
+			"pull_force": 14.0
 		},
 		"citadel_gravity": {
+			"_doc": "Refonte (audit des héros 2026-12-05) : attire depuis 1,5 × le rayon, la vague n'éjecte plus (recul 0) et étourdit 0,6 s.",
 			"delay": 0.4,
-			"force": 16.0
+			"force": 16.0,
+			"pull_radius_mult": 1.5,
+			"release_knockback": 0.0,
+			"stun": 0.6
 		},
 		"crown_pyres": {
+			"_doc": "Refonte (audit des héros 2026-12-05) : 0,6 → 0,75, et chaque bûcher touche pour son compte (avant : une touche au total par ennemi).",
 			"max_pyres": 3,
 			"radius": 2.2,
 			"delay": 0.55,
-			"damage_ratio": 0.6
+			"damage_ratio": 0.75
 		},
 		"zero_point": {
+			"_doc": "Refonte (audit des héros 2026-12-05) : rejoue 50 % des dégâts de l'ultime (appuis + échos) en zone sur le dernier écho. Avant : 11,7 sur une cible seule.",
 			"radius": 3.6,
-			"base_damage_ratio": 0.45,
-			"damage_per_echo": 0.2
+			"pool_ratio": 0.5
 		},
 		"dash_echo": {
 			"damage": 10,
@@ -1135,7 +1142,9 @@
 			"damage_bonus": 0.5
 		},
 		"echo_marks": {
-			"damage_bonus": 0.5
+			"_doc": "Refonte (audit des héros 2026-12-05) : échos ×2 (avant ×1,5) et marques de 6 s qui nourrissent plusieurs retours marqués.",
+			"damage_bonus": 1.0,
+			"mark_time": 6.0
 		},
 		"bulwark_pulse": {
 			"damage": 18,
@@ -1172,10 +1181,10 @@
 		"unique_guard_burst": "Le premier coup encaissé en garde déclenche une onde autour de Brèche.",
 		"unique_seal_burst": "Le Sceau de braise explose toujours à sa dernière pulsation.",
 		"unique_anchor_burst": "Revenir à l'ancre fait exploser le point de départ.",
-		"storm_undertow": "Quatre lames supplémentaires naissent aux abords de la Tempête et convergent vers toi.",
-		"citadel_gravity": "À la libération, attire les ennemis, puis frappe avec la Citadelle après 0,4 s. Les boss restent en place.",
+		"storm_undertow": "Quatre lames naissent aux abords de la Tempête, aspirent la meute vers toi et arrachent l'Emprise.",
+		"citadel_gravity": "Attire les ennemis de loin, puis la Citadelle frappe 0,4 s après sans repousser et étourdit 0,6 s.",
 		"crown_pyres": "Laisse jusqu’à trois pièges de feu aux points d’impact de la Couronne. Ils explosent après une courte pause.",
-		"zero_point": "Après les échos, le point de départ explose. Chaque téléportation réussie renforce l’explosion.",
+		"zero_point": "Le dernier écho se referme en explosion qui rejoue la moitié des dégâts de l’ultime autour de lui.",
 		"dash_echo": "Ton dash laisse un écho qui frappe.",
 		"overcharge_chain": "Tous les 5 coups, un éclair rebondit.",
 		"vampire_kill": "Chaque élimination te soigne.",

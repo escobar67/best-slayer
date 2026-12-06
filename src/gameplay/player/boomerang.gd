@@ -235,7 +235,8 @@ func _hit_enemies(prev: Vector3) -> void:
 			continue
 		if convergence_hits != null and not convergence_hits.try_register(enemy):
 			continue
-		var bonus := float(thrower.call("blade_rust", enemy, from_ult)) if convergence_hits == null and thrower.has_method("blade_rust") else 0.0
+		# Les lames du Ressac (convergence) arrachent aussi l'Emprise depuis la refonte du légendaire (audit 2026-12-05)
+		var bonus := float(thrower.call("blade_rust", enemy, from_ult)) if thrower.has_method("blade_rust") else 0.0
 		# Audit 2026-12-04 point 24 : la lame passe par les options du héros (critique tiré dans le flux `combat`,
 		# `crit_damage`, bonus de l'esquive lue) comme ses autres coups (GDD Combat & dégâts F2)
 		var tag := "blade_ult" if from_ult else "blade"

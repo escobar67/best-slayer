@@ -278,16 +278,19 @@ en créer qui servent le kit et le style de chaque héros. Revue et équilibrage
 |---|---|---|---|
 | Fantassin | Compétence | Tranche dévorante (`recall_rust_marks` R 2, É 2 + `recall_cut_mult` +1) | Le coup armé par le rappel pose des marques d'Emprise en plus ; l'épique double son bonus (+6 → +12) |
 | Fantassin | Ultime | Tempête d'Emprise (L, effet `storm_rust`) | Lames d'ultime +50 % ; elles arrachent l'Emprise puis la reposent (3 marques) ; lame rechargée ; les éclats ne remplissent pas la jauge pendant 5 s (`burst_gain_lock`) |
+| Fantassin | Ultime | Ressac d'acier (L, effet `storm_undertow`) | 4 lames naissent au bord (6 m) et convergent vers le héros à pleine puissance (`damage_ratio` 1,0, bonus de la Tempête d'Emprise compris), elles arrachent l'Emprise ; le ressac aspire les ennemis du cercle (`pull_force` 14, boss exclus) |
 | Fantassin | Passif (règle) | Plafond par lancer (`passive.cooldown_cut_max_per_throw` 2,4 s) | Un arrachement ne rend plus de recharge au-delà de 2,4 s par lancer |
 | Brèche | Compétence | Parade parfaite (`perfect_guard_time` R 0,17 s, É 0,27 s + stock ×1,3) | Un vrai coup (pas un tick de zone) encaissé juste après la pose de la garde remplit le stock |
-| Brèche | Ultime | Citadelle chargée (L, `citadel_stock_mult` 3) | Le stock de garde ×3 s'ajoute à la vague, puis 1,2 s de garde (`ultimate.charged_guard_time`) |
+| Brèche | Ultime | Citadelle chargée (L, `citadel_stock_mult` 3) | Le stock de garde ×3 s'ajoute à la vague, puis 3 s de garde (`ultimate.charged_guard_time`) ; le stock repris repart seul à la fin (`auto_throw`) |
+| Brèche | Ultime | Citadelle inversée (L, effet `citadel_gravity`) | Attire depuis 1,5 × le rayon (`pull_radius_mult`), puis la vague frappe 0,4 s plus tard sans recul (`release_knockback` 0) et étourdit 0,6 s (`stun`) ; boss non attirés ni étourdis |
 | Sévère | Compétence | Soufflet ardent (`braise_pulses_add` R +1, É +2, borne 3) | Pulsations du sceau en plus, flammèches comprises |
 | Sévère | Compétence | Braise contenue (`seal_contained_mult` R 1, É 2) | Détoner le sceau ajoute ses pulsations restantes × facteur et lance leurs flammèches : détoner tôt ne fait plus perdre de dégâts |
 | Sévère | Attaque | Chute ardente (`air_detonate` R) | L'onde de l'attaque aérienne fait détoner le sceau à toute distance et rend 1 s de recharge (`levitation.air_cast.seal_refund`) |
 | Demain-9 | Compétence | Premier pas (`outbound_mark` R 1, É 2) | L'aller marque les ennemis traversés ; épique : + 50 % des dégâts du retour (`skill.outbound_damage_ratio`) |
 | Demain-9 | Compétence | Boucle temporelle (`return_skill_refund` SR 0,35, L 0,7) | Un retour marqué rend cette part de la recharge de l'Aller-retour, jamais sous le plancher de 1 s |
 | Demain-9 | Passif | Temps rendu (`return_reserve` R 1, É 2) | Un retour marqué remplit la réserve de Temps volé (épique : réserve ×1,5), au plus toutes les 3,6 s (`passive.return_reserve_icd`) |
-| Demain-9 | Ultime | Trois temps (L, effet `echo_marks`) | Échos +50 %, ils marquent leurs cibles ; le dernier recharge l'Aller-retour |
+| Demain-9 | Ultime | Trois temps (L, effet `echo_marks`) | Échos ×2 (`damage_bonus` 1,0), ils marquent leurs cibles 6 s (`mark_time`) ; le dernier recharge l'Aller-retour |
+| Demain-9 | Ultime | Point zéro (L, effet `zero_point`) | Le dernier écho se referme en explosion (3,6 m) qui rejoue `pool_ratio` 0,5 des dégâts nominaux de l'ultime (appuis + échos) : 104 en duel |
 
 Correctif : le Sablier Fêlé respecte le plancher de recharge du héros (Demain-9 : 1 s).
 
@@ -299,7 +302,8 @@ de Sévère, qui n'existe pas encore. Audit et relectures : `design/audits/heros
 |---|---|---|---|
 | Sévère | Compétence | Flammèches (`ember_count_add`, rare +1, épique +2, au plus 4 au total : `stats.json`, 2026-11-22) | Chaque pulsation du Sceau de braise projette des flammèches à tête chercheuse, d'abord vers les ennemis hors du sceau (`skill.ember_*` : 18 dégâts de compétence depuis le passage des rôles du 2026-12-02 (7 le 2026-11-22, 9 avant), portée 10 m, sans recul) |
 | Sévère | Attaque | Gerbe de tessons (`shard_count_add`, rare +2, épique +5, sans limite) | La séparation des croissants projette des tessons en éventail depuis le point de séparation (`attack.shard_*` : 8 dégâts d'attaque, 7 m, 12° entre deux tessons, 50° au plus) |
-| Sévère | Ultime | Double couronne (`couronne_echo_mult`, super rare 0,3, légendaire 0,8, borne 1) | Seconde vague 0,5 s après la Couronne, à cette part des dégâts, portée ×1,4 pour rattraper les cibles repoussées |
+| Sévère | Ultime | Double couronne (`couronne_echo_mult`, légendaire 1,0, borne 1) | Seconde vague 0,5 s après la Couronne, à cette part des dégâts, portée ×1,4 ; chaque touche de cette vague pose `ultimate.echo_braises` × la part braises (3 au légendaire, 1 avec la Fournaise royale seule) |
+| Sévère | Ultime | Couronne des bûchers (L, effet `crown_pyres`) | Jusqu'à 3 bûchers aux points d'impact, 0,55 s puis 0,75 × la Couronne en zone de 2,2 m ; chaque bûcher touche pour son compte (avant : une touche au total) |
 | Brèche | Passif | Acier vivant (`armor_power_mult`, rare +0,3, épique +0,7, borne 2) | Multiplie le taux et le plafond d'Acier résonant |
 | Brèche | Compétence | Blindage réactif (`guard_armor_add`, rare 1, épique 2, borne 3) | Chaque coup encaissé en garde donne +2 d'armure × niveau pour toute la partie, plafond 20 × niveau ; conservé à la mort et à la reprise |
 | Fantassin | Attaque | Rallonge d'énergie (`sword_reach_mult`, rare +15 %, épique +35 %, borne +90 % avec la forge) | Une lame d'énergie prolonge l'épée ; portée du combo, du renvoi d'orbes et de l'arc affiché |
