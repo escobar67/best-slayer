@@ -76,7 +76,9 @@ func _make_materials() -> void:
 	# Relief des blocs (rendu AAA du 2026-12-06) : biseaux, grain, taches (arena_fonderie.json > relief > stone)
 	StoneRelief.apply(stone, _relief("stone"))
 	stone_dark = _toon(Color(0.04, 0.045, 0.055), 0.0, 1.0, 0.0)
-	rust = _toon(Color(0.19, 0.105, 0.07), 0.4, 0.8, 0.08)
+	# Rouille brune patinée, pas rouge (rendu AAA du 2026-12-06, écart 4 : le rouge est réservé au corps à corps, bible § 4 ;
+	# avec les noirs francs de l’étalonnage, l’ancien brun-rouge virait au rouge danger sur les treillis et les socles).
+	rust = _toon(Color(0.145, 0.118, 0.098), 0.45, 0.78, 0.06)
 	steel = _toon(Color(0.17, 0.18, 0.195), 0.4, 0.5, 0.15)
 	far = _toon(Color(0.13, 0.15, 0.19), 0.0, 1.0, 0.0)
 	neon = StandardMaterial3D.new()
