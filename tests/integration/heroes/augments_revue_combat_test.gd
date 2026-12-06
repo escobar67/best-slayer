@@ -95,6 +95,39 @@ func test_breche_inverse_citadel_delays_the_outgoing_wave() -> void:
 	assert_array(tags).contains(["citadelle"])
 
 
+## Refonte du légendaire (audit des héros 2026-12-05) : il attire hors du rayon de la Citadelle, puis la vague
+## étourdit au lieu de disperser le groupe.
+func test_breche_inverse_citadel_pulls_from_beyond_its_radius_and_stuns_without_knockback() -> void:
+	# Arrange : un Faucheur à 1,3 × le rayon de la Citadelle, hors de la vague
+	var scene := await _practice("breche", 30.0)
+	var hero: Node = scene[0]
+	var radius := float(GameData.load_json("res://assets/data/heroes/breche.json")["ultimate"]["distance"])
+	var enemy := Faucheur.instantiate() as CharacterBody3D
+	_root.add_child(enemy)
+	enemy.set_physics_process(false)
+	enemy.global_position = hero.global_position + Vector3(radius * 1.3, 0.0, 0.0)
+	enemy.set("ai_phase", enemy.Phase.MOVE)
+	enemy.set("max_health", 1000.0)
+	enemy.set("health", 1000.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	hero.add_item(_catalog_card("citadel_gravity"))
+	# Act : libération, puis on rapproche l'ennemi comme l'aurait fait l'attraction
+	hero._release_ultimate()
+	var inward: Vector3 = hero.global_position - enemy.global_position
+	assert_float(inward.dot(enemy.get("_knockback"))).is_greater(0.0)
+	enemy.set("_knockback", Vector3.ZERO)
+	enemy.global_position = hero.global_position + Vector3(1.5, 0.0, 0.0)
+	await get_tree().physics_frame
+	var kit: RefCounted = hero._roster_kit
+	for i in 12:
+		kit.tick(0.1)
+	# Assert : touché, étourdi, pas repoussé
+	assert_float(float(enemy.get("health"))).is_less(float(enemy.get("max_health")))
+	assert_int(int(enemy.get("ai_phase"))).is_equal(int(enemy.Phase.STUNNED))
+	assert_float((enemy.get("_knockback") as Vector3).length()).is_less(0.01)
+
+
 func test_severe_crown_ignites_and_bursts_beneath_a_target() -> void:
 	var scene := await _practice("severe", 4.0)
 	var hero: Node = scene[0]
@@ -199,7 +232,7 @@ func test_breche_charged_citadel_keeps_her_on_guard_after_the_wave() -> void:
 	assert_float(kit.guard_left).is_equal(0.0)
 	hero.add_item({"id": "citadel_charged_legendaire", "stats": {"citadel_stock_mult": 3}})
 	hero._release_ultimate()
-	assert_float(kit.guard_left).is_equal_approx(1.2, 0.001)
+	assert_float(kit.guard_left).is_equal_approx(float(hero.hero["ultimate"]["charged_guard_time"]), 0.001)
 
 
 func test_severe_contained_seal_keeps_the_remaining_pulses_on_detonation() -> void:

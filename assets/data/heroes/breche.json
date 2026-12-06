@@ -73,7 +73,7 @@
     "tags": [
       "citadelle"
     ],
-    "charged_guard_time": 1.2
+    "charged_guard_time": 3.0
   },
   "passive": {
     "name": "Acier résonant",

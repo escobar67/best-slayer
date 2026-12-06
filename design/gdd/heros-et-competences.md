@@ -280,7 +280,8 @@ en créer qui servent le kit et le style de chaque héros. Revue et équilibrage
 | Fantassin | Ultime | Tempête d'Emprise (L, effet `storm_rust`) | Lames d'ultime +50 % ; elles arrachent l'Emprise puis la reposent (3 marques) ; lame rechargée ; les éclats ne remplissent pas la jauge pendant 5 s (`burst_gain_lock`) |
 | Fantassin | Passif (règle) | Plafond par lancer (`passive.cooldown_cut_max_per_throw` 2,4 s) | Un arrachement ne rend plus de recharge au-delà de 2,4 s par lancer |
 | Brèche | Compétence | Parade parfaite (`perfect_guard_time` R 0,17 s, É 0,27 s + stock ×1,3) | Un vrai coup (pas un tick de zone) encaissé juste après la pose de la garde remplit le stock |
-| Brèche | Ultime | Citadelle chargée (L, `citadel_stock_mult` 3) | Le stock de garde ×3 s'ajoute à la vague, puis 1,2 s de garde (`ultimate.charged_guard_time`) |
+| Brèche | Ultime | Citadelle chargée (L, `citadel_stock_mult` 3) | Le stock de garde ×3 s'ajoute à la vague, puis 3 s de garde (`ultimate.charged_guard_time`) ; le stock repris repart seul à la fin (`auto_throw`) |
+| Brèche | Ultime | Citadelle inversée (L, effet `citadel_gravity`) | Attire depuis 1,5 × le rayon (`pull_radius_mult`), puis la vague frappe 0,4 s plus tard sans recul (`release_knockback` 0) et étourdit 0,6 s (`stun`) ; boss non attirés ni étourdis |
 | Sévère | Compétence | Soufflet ardent (`braise_pulses_add` R +1, É +2, borne 3) | Pulsations du sceau en plus, flammèches comprises |
 | Sévère | Compétence | Braise contenue (`seal_contained_mult` R 1, É 2) | Détoner le sceau ajoute ses pulsations restantes × facteur et lance leurs flammèches : détoner tôt ne fait plus perdre de dégâts |
 | Sévère | Attaque | Chute ardente (`air_detonate` R) | L'onde de l'attaque aérienne fait détoner le sceau à toute distance et rend 1 s de recharge (`levitation.air_cast.seal_refund`) |

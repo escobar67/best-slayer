@@ -757,7 +757,7 @@
 			"id": "citadel_charged_legendaire",
 			"name": "Citadelle chargée",
 			"rarity": "legendaire",
-			"description": "La Citadelle ajoute 3 fois ton stock de garde à ses dégâts, puis te laisse 1,2 s en garde.",
+			"description": "La Citadelle ajoute 3 fois ton stock de garde, puis 3 s de garde ; le stock repris repart seul à la fin.",
 			"stats": {
 				"citadel_stock_mult": 3
 			},
@@ -1042,7 +1042,7 @@
 			"id": "citadel_gravity",
 			"name": "Citadelle inversée",
 			"rarity": "legendaire",
-			"description": "À la libération, attire les ennemis, puis frappe avec la Citadelle après 0,4 s. Les boss restent en place.",
+			"description": "Attire les ennemis de loin, puis la Citadelle frappe 0,4 s après sans repousser et étourdit 0,6 s.",
 			"special": "citadel_gravity",
 			"max_stacks": 1,
 			"hero": "breche",
@@ -1079,8 +1079,12 @@
 			"damage_ratio": 0.65
 		},
 		"citadel_gravity": {
+			"_doc": "Refonte (audit des héros 2026-12-05) : attire depuis 1,5 × le rayon, la vague n'éjecte plus (recul 0) et étourdit 0,6 s.",
 			"delay": 0.4,
-			"force": 16.0
+			"force": 16.0,
+			"pull_radius_mult": 1.5,
+			"release_knockback": 0.0,
+			"stun": 0.6
 		},
 		"crown_pyres": {
 			"max_pyres": 3,
@@ -1173,7 +1177,7 @@
 		"unique_seal_burst": "Le Sceau de braise explose toujours à sa dernière pulsation.",
 		"unique_anchor_burst": "Revenir à l'ancre fait exploser le point de départ.",
 		"storm_undertow": "Quatre lames supplémentaires naissent aux abords de la Tempête et convergent vers toi.",
-		"citadel_gravity": "À la libération, attire les ennemis, puis frappe avec la Citadelle après 0,4 s. Les boss restent en place.",
+		"citadel_gravity": "Attire les ennemis de loin, puis la Citadelle frappe 0,4 s après sans repousser et étourdit 0,6 s.",
 		"crown_pyres": "Laisse jusqu’à trois pièges de feu aux points d’impact de la Couronne. Ils explosent après une courte pause.",
 		"zero_point": "Après les échos, le point de départ explose. Chaque téléportation réussie renforce l’explosion.",
 		"dash_echo": "Ton dash laisse un écho qui frappe.",

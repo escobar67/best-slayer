@@ -269,7 +269,7 @@ func tick(delta: float) -> void:
 		_tick_volley(delta)
 		_tick_waves(delta)
 		if not _citadel_pending.is_empty() and _clock >= float(_citadel_pending["release"]):
-			_release_citadel(_citadel_pending["center"], _citadel_pending["radius"], _citadel_pending["damage"])
+			_release_citadel(_citadel_pending["center"], _citadel_pending["radius"], _citadel_pending["damage"], true)
 			_citadel_pending.clear()
 	if guard_left > 0.0:
 		guard_left = maxf(guard_left - delta, 0.0)
@@ -479,7 +479,7 @@ func ultimate(direction: Vector3) -> void:
 			else:
 				_release_citadel(center, radius, damage)
 			if charged > 0.0:
-				guard_left = float(ultimate_data.get("charged_guard_time", 1.2))
+				guard_left = float(ultimate_data.get("charged_guard_time", 3.0))
 				_guard_posed_at = _clock
 				if _breche_new_fx():
 					_guard_open()
@@ -596,17 +596,24 @@ func _release_zero_point() -> void:
 func _prepare_citadel_pull(center: Vector3, radius: float, damage: float) -> void:
 	var delay := ItemDB.special_param("citadel_gravity", "delay", 0.4)
 	var force := ItemDB.special_param("citadel_gravity", "force", 16.0)
-	for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
+	# Refonte du légendaire (audit des héros 2026-12-05) : attire depuis `pull_radius_mult` × le rayon de la Citadelle,
+	# sinon il n'attirait que les ennemis déjà touchés
+	var reach := radius * ItemDB.special_param("citadel_gravity", "pull_radius_mult", 1.0)
+	for enemy in HitQuery.disc(player.get_world_3d(), center, reach, HitQuery.LAYER_ENEMY, [player]):
 		if enemy.has_method("pull_toward") and _clear_to_enemy(center + Vector3.UP * 0.65, enemy):
 			enemy.pull_toward(center, force)
 	Fx.ground_hit(player.get_parent(), center, radius, Color(accent, 0.72), delay)
 	_citadel_pending = {"center": center, "radius": radius, "damage": damage, "release": _clock + delay}
 
 
-func _release_citadel(center: Vector3, radius: float, damage: float) -> void:
-	_start_wave(center, radius, float(ultimate_data["wave_time"]), {
-		"damage": damage, "knockback": float(ultimate_data["knockback"]), "tag": "citadelle", "skill": true,
-	}, 1.0)
+## `gravity` (légendaire « Citadelle inversée ») : la vague ne repousse pas les ennemis qu'elle vient d'attirer,
+## elle les étourdit (`citadel_gravity.stun`) pour que le groupe reste serré.
+func _release_citadel(center: Vector3, radius: float, damage: float, gravity := false) -> void:
+	var impact := {"damage": damage, "knockback": float(ultimate_data["knockback"]), "tag": "citadelle", "skill": true}
+	if gravity:
+		impact["knockback"] = ItemDB.special_param("citadel_gravity", "release_knockback", float(ultimate_data["knockback"]))
+		impact["stun"] = ItemDB.special_param("citadel_gravity", "stun", 0.0)
+	_start_wave(center, radius, float(ultimate_data["wave_time"]), impact, 1.0)
 
 
 func _plant_crown_pyre(position: Vector3) -> void:
@@ -1050,6 +1057,8 @@ func _hit_once(enemy: Node3D, hits: Dictionary, impact: Dictionary, origin: Vect
 	hits[key] = true
 	if _breche_hit(enemy, impact, origin) <= 0:
 		return
+	if float(impact.get("stun", 0.0)) > 0.0 and enemy.has_method("stun"):
+		enemy.stun(float(impact["stun"]))
 	# Force de frappe (revue AAA du 2026-11-25) : chaque rempart qui percute, et la première cible de chaque onde
 	if struck or hits.size() == 1:
 		var tag := str(impact.get("tag", ""))
