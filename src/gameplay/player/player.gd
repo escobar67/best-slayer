@@ -198,6 +198,16 @@ var _dash_strike_connected := false
 var _manual_recall := false
 var _return_cut_ticks := 0
 var _return_cut := false
+## Estoc chargé armé (combos de l'audit des héros 2026-12-05) : multiplicateur du bonus de rappel du coup en cours
+var _return_cut_mult := 1.0
+## Rattrapage en dash : ticks pendant lesquels le clic suivant est le finisher (0 = fermé)
+var _dash_catch_ticks := 0
+## Estoc chargé armé : la ruée est invulnérable tant qu'il lui reste plus de ticks que ce seuil (−1 = jamais)
+var _lunge_invuln_above := -1
+## Estoc chargé armé : ticks d'invulnérabilité à donner à la prochaine ruée (`start_lunge`)
+var _lunge_invuln_pending := 0
+## Le coup de combo en cours a touché au moins un ennemi (Lame montante après un finisher qui touche)
+var _swing_landed := false
 var _pending_combo_link := ""
 var _combo_link := ""
 var _combo_step := -1
@@ -523,6 +533,7 @@ var hub_mode := false
 func is_invulnerable() -> bool:
 	# La ruée invulnérable est celle du dash ; les coups chargés (Estoc, Élan) restent vulnérables (engagement)
 	return hub_mode or net_absent or is_dashing or (_strike_ticks_left > 0 and _special_kind == "dash") or _hurt_ticks > 0 or _dead \
+		or (_strike_ticks_left > 0 and _strike_ticks_left > _lunge_invuln_above and _lunge_invuln_above >= 0) \
 		or _ult_windup_left >= 0.0 or (replica and _net_invulnerable)
 
 
@@ -833,6 +844,7 @@ func _step(delta: float) -> void:
 	_stagger_ticks = maxi(_stagger_ticks - 1, 0)
 	_plunge_recover = maxi(_plunge_recover - 1, 0)
 	_return_cut_ticks = maxi(_return_cut_ticks - 1, 0)
+	_dash_catch_ticks = maxi(_dash_catch_ticks - 1, 0)
 	_burst_gain_lock_ticks = maxi(_burst_gain_lock_ticks - 1, 0)
 	_riposte_ticks = maxi(_riposte_ticks - 1, 0)
 	if _read_spent:
@@ -1111,9 +1123,30 @@ func _process_dash(_delta: float) -> void:
 	velocity = _dash_direction * dash_speed * stat("dash_speed_mult")
 	if hero_id == "breche":
 		return
+	if hero_id == "fantassin":
+		_try_dash_catch()
 	_dash_ticks_left -= 1
 	if _dash_ticks_left <= 0:
 		_end_dash()
+
+
+## Rattrapage en dash (audit des héros 2026-12-05, §3.2 n° 1 ; `combos > dash_catch`) : un dash qui passe à moins de
+## `radius` m de la lame principale en vol la rattrape (remise de recharge du rattrapage) et ouvre le finisher.
+func _try_dash_catch() -> void:
+	var c: Dictionary = hero.get("combos", {}).get("dash_catch", {})
+	if c.is_empty() or _boomerangs.is_empty() or not is_instance_valid(_boomerangs[0]):
+		return
+	var blade := _boomerangs[0]
+	var chest := global_position + Vector3(0.0, 1.1, 0.0)
+	# `min_flight_s` : une lame qui vient de partir ne compte pas (lancer puis dash collé = rattrapage gratuit)
+	if float(blade.get("flight_time")) < float(c.get("min_flight_s", 0.0)) \
+			or blade.global_position.distance_to(chest) > float(c.get("radius", 1.2)) or not bool(blade.call("catch_now")):
+		return
+	_dash_catch_ticks = int(c.get("finisher_ticks", 24))
+	_combo_step = combo_damage.size() - 2
+	_pulse_sword(3.5)
+	combo_cue.emit("dash_catch")
+	special_attack.emit("dash_catch")
 
 
 func _finish_ram_tick(start: Vector3) -> void:
@@ -1180,6 +1213,17 @@ func _request_attack() -> void:
 			_ram_armed = true
 			special_attack.emit("dash")
 		return
+	# Rattrapage en dash : le clic qui suit est le finisher (pendant le dash ou juste après), pas la percée
+	if _dash_catch_ticks > 0 and is_on_floor() and not is_attacking:
+		_dash_catch_ticks = 0
+		if is_dashing:
+			_end_dash()
+		_ticks_since_dash = 999
+		_combo_step = combo_damage.size() - 2
+		_attack_runner.combo_window_left = maxi(_attack_runner.combo_window_left, 1)
+		_pause_ready = false
+		_start_attack()
+		return
 	# Attaque en dash : pendant le dash, ou juste après (fenêtre courte) au sol
 	if is_dashing or (hero_id != "breche" and _ticks_since_dash <= int(_dash_attack_cfg["window_ticks"]) and not is_attacking):
 		_start_dash_attack()
@@ -1240,6 +1284,9 @@ func start_lunge(dir: Vector3, cfg: Dictionary, kind: String) -> void:
 	_attack_dir = Vector3(dir.x, 0.0, dir.z).normalized()
 	body.rotation.y = atan2(-_attack_dir.x, -_attack_dir.z)
 	_strike_ticks_left = int(cfg.get("strike_ticks", 10))
+	# Estoc chargé armé : les n premiers ticks de cette ruée sont invulnérables
+	_lunge_invuln_above = _strike_ticks_left - _lunge_invuln_pending if _lunge_invuln_pending > 0 else -1
+	_lunge_invuln_pending = 0
 	_strike_recover = 0
 	_swing_hits.reset()
 	_show_sword_arc()
@@ -1358,9 +1405,17 @@ func _plunge_stab(radius: float) -> Array:
 	var knockback := float(_plunge_cfg["knockback"])
 	var damage_mult := stat("plunge_damage_mult")
 	var touched: Array = []
+	var devour: Dictionary = hero.get("combos", {}).get("plunge_devour", {})
 	for node: Node3D in HitQuery.disc(get_world_3d(), tip, float(_plunge_cfg["stab_radius"]), HitQuery.LAYER_ENEMY, [self]):
-		if Combat.hit(node, float(_plunge_cfg.get("stab_damage", _plunge_cfg["damage"])) * damage_mult, global_position, knockback,
-				_hero_opts({"tag": "plunge"})) > 0:
+		# Estoc dévorant (audit des héros 2026-12-05, §3.2 n° 2) : la pointe arrache l'Emprise d'une cible pleine comme
+		# la lame (dégâts par marque et éclat), sans réduire la recharge de la lame
+		var rip := 0.0
+		if not devour.is_empty() and rust_marks_on(node) >= int(devour.get("min_marks", 3)):
+			rip = rust_rip(node, false)
+			if rip > 0.0:
+				combo_cue.emit("plunge_devour")
+		if Combat.hit(node, float(_plunge_cfg.get("stab_damage", _plunge_cfg["damage"])) * damage_mult + rip, global_position, knockback,
+				_hero_opts({"tag": "estoc_devorant" if rip > 0.0 else "plunge"})) > 0:
 			_add_rust(node, int(_plunge_cfg.get("stab_rust_marks", 1)))
 			touched.append(node)
 	for node: Node3D in HitQuery.disc(get_world_3d(), global_position, radius, HitQuery.LAYER_ENEMY, [self]):
@@ -1480,6 +1535,7 @@ func _start_attack() -> void:
 		_play_slash()
 	_swing_hits.reset()
 	_swing_cut_done = false
+	_swing_landed = false
 	Combat.events().attack_started.emit(self, _combo_step)
 	attacked.emit(_combo_step)
 	if _variant == "pause":
@@ -1557,6 +1613,8 @@ func _cancel_attack() -> void:
 	_variant = ""
 	_strike_recover = 0
 	_return_cut = false
+	_return_cut_mult = 1.0
+	_lunge_invuln_above = -1
 	_pending_combo_link = ""
 	_attack_runner.cancel(is_attacking and not _is_finisher() and _special_kind == "")
 	is_attacking = false
@@ -1580,6 +1638,7 @@ func _current_hit() -> Array:
 
 
 func _consume_return_cut() -> void:
+	_return_cut_mult = 1.0
 	_return_cut = _return_cut_ticks > 0
 	_return_cut_ticks = 0
 	if _return_cut:
@@ -1587,7 +1646,7 @@ func _consume_return_cut() -> void:
 
 
 func _return_cut_bonus() -> float:
-	return float(hero.get("skill", {}).get("return_cut_bonus", 6.0)) * stat("recall_cut_mult") if _return_cut else 0.0
+	return float(hero.get("skill", {}).get("return_cut_bonus", 6.0)) * stat("recall_cut_mult") * _return_cut_mult if _return_cut else 0.0
 
 
 ## Tick actif k sur n (GDD Combat F4) : secteur balayé de droite à gauche (inversé au coup 2) ;
@@ -1650,6 +1709,8 @@ func _deal_attack_hits(k: int, n: int) -> void:
 		if eb:
 			hit_bodies.append(eb)
 		hit_count += 1
+	if hit_count > 0:
+		_swing_landed = true
 	if hit_count > 0 and not _swing_cut_done:
 		# Augment « Mesure d'avance » (Demain-9) : une seule réduction par coup, quel que soit le nombre de cibles
 		_swing_cut_done = true
@@ -1805,7 +1866,9 @@ func _use_skill() -> void:
 	if HeroKit.skill_refusal(_kit_state({"cooldown_left": _skill_cooldown_left, "recast": recast,
 			"locked": _breche_locked() or _severe_casting() or _demain_casting() or (hero_id == "breche" and is_dashing)})) != HeroKit.OK:
 		return
-	_moves.cancel()   # la compétence part : charge et piqué s'arrêtent
+	# La compétence part : charge et piqué s'arrêtent. Le rappel de la lame du Fantassin garde la charge (Estoc chargé armé)
+	if _roster_kit or not recast:
+		_moves.cancel()
 	if _roster_kit:
 		var aim := aim_forward()
 		_roster_kit.use_skill(aim)
@@ -1835,6 +1898,9 @@ func _use_skill() -> void:
 	_manual_recall = false
 	body.rotation.y = aim_yaw
 	_boomerangs.clear()
+	if _spin_throw_open():
+		_spin_throw(dir)
+		return
 	# « Boomerang Jumeau » et « Lame de renfort » : lames supplémentaires en éventail, sans limite de nombre
 	var total := 1 + special_count("twin_boomerang") + roundi(stat("blade_count_add"))
 	var spread := HeroKit.blade_fan_step(total, ItemDB.special_param("twin_boomerang", "angle_deg", 22.0),
@@ -1848,6 +1914,50 @@ func _use_skill() -> void:
 		FantassinFx.blade_throw(get_parent(), global_position + Vector3.UP * 1.1, dir, stat("sword_reach_mult"))
 	_squash(Vector3(1.15, 0.9, 1.15))
 	skill_used.emit()
+
+
+## Moulinet-Lame (audit des héros 2026-12-05, §3.2 n° 3 ; `combos > spin_throw`) : vrai pendant les ticks actifs du
+## Moulinet et les `late_ticks` ticks suivants.
+func _spin_throw_open() -> bool:
+	var c: Dictionary = hero.get("combos", {}).get("spin_throw", {})
+	if c.is_empty() or not is_attacking or _variant != "pause" or hero_id != "fantassin":
+		return false
+	if _attack_runner.phase == AttackRunner.Phase.ACTIVE:
+		return true
+	return _attack_runner.phase == AttackRunner.Phase.RECOVERY \
+		and int(_attack_runner.phases[2]) - _attack_runner.ticks_left() < int(c.get("late_ticks", 6))
+
+
+## Lance `blades` lames en cercle autour du héros (dégâts et portée réduits) ; la première est la lame principale.
+func _spin_throw(dir: Vector3) -> void:
+	var c: Dictionary = hero["combos"]["spin_throw"]
+	var count := maxi(int(c.get("blades", 8)), 1)
+	var flat := Vector3(dir.x, 0.0, dir.z).normalized()
+	for i in count:
+		_spawn_boomerang(flat.rotated(Vector3.UP, TAU * float(i) / float(count)), i == 0)
+		var blade := _boomerangs[_boomerangs.size() - 1]
+		blade.set("damage", float(blade.get("damage")) * float(c.get("damage_mult", 0.5)))
+		blade.set("max_distance", float(c.get("range", 6.0)) * stat("blade_range_mult"))
+	_skill_cooldown_left = _skill_cooldown_total()
+	_rust_cut_left = float(hero.get("passive", {}).get("cooldown_cut_max_per_throw", -1.0))
+	Audio.play(_attack_sfx("blade_throw", "blade_throw"), global_position)
+	if FantassinFx.enabled(self):
+		FantassinFx.moulinet(get_parent(), global_position, flat, float(c.get("range", 6.0)) * 0.5, stat("sword_reach_mult"))
+	combo_cue.emit("spin_throw")
+	skill_used.emit()
+
+
+## Estoc chargé armé (audit des héros 2026-12-05, §3.2 n° 4 ; `combos > armed_thrust`) : appelé au relâchement de
+## l'Estoc chargé. Dans la fenêtre de rappel, le bonus de rappel est multiplié et le début de la ruée est invulnérable.
+func arm_charged_thrust() -> bool:
+	var c: Dictionary = hero.get("combos", {}).get("armed_thrust", {})
+	if c.is_empty() or _return_cut_ticks <= 0:
+		return false
+	_consume_return_cut()
+	_return_cut_mult = float(c.get("bonus_mult", 2.0))
+	_lunge_invuln_pending = int(c.get("invulnerable_ticks", 4))   # converti par `start_lunge`, qui connaît la durée
+	combo_cue.emit("armed_thrust")
+	return true
 
 
 func _spawn_boomerang(dir: Vector3, primary: bool) -> void:
@@ -1878,7 +1988,7 @@ func _set_back_blades_visible(on: bool) -> void:
 
 func _has_boomerang_out() -> bool:
 	for b in _boomerangs:
-		if is_instance_valid(b):
+		if is_instance_valid(b) and not b.is_queued_for_deletion():
 			return true
 	return false
 
@@ -3205,6 +3315,12 @@ func _rust_label(enemy: Node3D, create: bool) -> Label3D:
 		label = RustMarksScript.attach(enemy, node_name, slot, is_local,
 			float(hero.get("passive", {}).get("mark_duration", 4.0)))
 	return label
+
+
+## Marques d'Emprise posées par ce héros sur `enemy` (0 sans marque).
+func rust_marks_on(enemy: Node3D) -> int:
+	var label := _rust_label(enemy, false) if is_instance_valid(enemy) else null
+	return int(label.get("count")) if label != null else 0
 
 
 func _add_rust(enemy: Node3D, count := 1) -> void:

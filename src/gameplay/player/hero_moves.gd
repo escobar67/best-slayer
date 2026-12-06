@@ -304,6 +304,8 @@ func _release_lunge(forward: Vector3, ratio: float) -> void:
 		"tag": "estoc_charge" if hero_id == "fantassin" else "elan",
 	}
 	_echo_on_strike_end = hero_id == "demain_9" and ratio >= 1.0 and c.has("echo_delay_ticks")
+	if hero_id == "fantassin":
+		player.call("arm_charged_thrust")   # Estoc chargé armé : relâché dans la fenêtre de rappel
 	player.call("start_lunge", forward, strike, "charge")
 	# Le souffle du coup chargé est `sfx > thrust` (joué au départ du coup) : l'ancien son de dash ne reste qu'en repli
 	if str(player.call("_attack_sfx", "thrust")) == "":
@@ -367,6 +369,13 @@ func on_jump(was_attacking: bool, window_open: bool, was_on_floor: bool) -> bool
 	if not cfg.has("jump_cancel") or not was_on_floor or not (was_attacking or window_open):
 		return false
 	var c: Dictionary = cfg["jump_cancel"]
+	# Combo de l'audit des héros 2026-12-05 (§3.2 n° 5) : saut pendant la récupération d'un finisher qui a touché
+	if hero_id == "fantassin" and c.has("finisher_mult") and was_attacking and bool(player.call("_is_finisher")) \
+			and bool(player.get("_swing_landed")) \
+			and int((player.get("_attack_runner") as RefCounted).get("phase")) == AttackRunner.Phase.RECOVERY:
+		_rising_slash(player.call("aim_forward"), c, float(c["finisher_mult"]))
+		player.emit_signal("combo_cue", "finisher_rising")
+		return true
 	# Audit des héros 2026-12-05 : `window_only`, le coup de saut ne part que dans la fenêtre d'enchaînement, plus
 	# pendant la récupération d'un coup qu'il effaçait (boucle saut, estoc plongeant, finisher à 74 DPS)
 	if bool(c.get("window_only", false)) and (was_attacking or not window_open):
@@ -395,7 +404,7 @@ func on_jump(was_attacking: bool, window_open: bool, was_on_floor: bool) -> bool
 
 
 ## Lame montante (Fantassin) : taille ascendante devant lui, saut plus haut.
-func _rising_slash(forward: Vector3, c: Dictionary) -> void:
+func _rising_slash(forward: Vector3, c: Dictionary, damage_mult := 1.0) -> void:
 	player.call("_cancel_attack")
 	player.set("_attack_dir", forward)
 	player.velocity.y *= float(c.get("jump_mult", 1.15))
@@ -403,7 +412,7 @@ func _rising_slash(forward: Vector3, c: Dictionary) -> void:
 	var hits := 0
 	for node: Node3D in HitQuery.wedge(player.get_world_3d(), origin, forward, float(player.call("melee_reach")),
 			float(c.get("half_angle_deg", 60.0)), HitQuery.LAYER_ENEMY, [player]):
-		if Combat.hit(node, float(c.get("damage", 14.0)), origin, float(c.get("knockback", 6.0)),
+		if Combat.hit(node, float(c.get("damage", 14.0)) * damage_mult, origin, float(c.get("knockback", 6.0)),
 				player.call("_hero_opts", {"tag": "lame_montante"})) > 0:
 			player.call("_add_rust", node, 1)
 			hits += 1
