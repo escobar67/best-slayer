@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 (Claude, fil « Avancer le jeu chaque nuit ») : **à-coup de l'invité au premier boss** (suite du débit
+  coop). L'apparition du premier boss figeait l'invité 320 à 480 ms : le préchauffage montrait le boss puis le libérait,
+  et son modèle `bos_<id>_rig.glb` partait avec. `ReplicaWorld.prewarm` garde désormais une référence sur chaque modèle
+  de boss (`BossPreload.model_paths`). Banc : image la plus longue 60 à 84 ms (avant ≈ 500), pointe 31 à 33 ko/s.
 - 2026-12-06 nuit (Claude, fil « Avancer le jeu chaque nuit ») : **débit réseau de la coop sous le budget** (ADR-0015
   point 12, < 40 ko/s descendants). Mesure : l'état d'emplacement (portefeuille, forge et ses refus, XP…) repartait en
   entier (≈ 2 ko) à chaque gemme, 2 à 8 ko/s. Désormais seules les clés changées partent (`src/net/slot_delta.gd`, la
