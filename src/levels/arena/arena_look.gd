@@ -14,7 +14,8 @@ const MapCatalog := preload("res://src/core/map_catalog.gd")
 const ArenaCour := preload("res://src/levels/arena/arena_cour.gd")
 const ArenaMaterials := preload("res://src/levels/arena/arena_materials.gd")
 const GameData := preload("res://src/core/game_data.gd")
-const VIGNETTE_SHADER := preload("res://assets/shaders/post_vignette.gdshader")
+## Finition de l'image (netteté, aberration, grain, vignette ; rendu AAA du 2026-12-06), sous l'interface
+const VIGNETTE_SHADER := preload("res://assets/shaders/post_finish.gdshader")
 const ArenaGrade := preload("res://src/levels/arena/arena_grade.gd")
 const FloorWetMask := preload("res://src/levels/arena/floor_wet_mask.gd")
 const ArenaProbe := preload("res://src/levels/arena/arena_probe.gd")
@@ -445,6 +446,7 @@ func _apply_painted(c: Dictionary, video: Dictionary) -> void:
 		var mat := (_vignette.get_child(0) as ColorRect).material as ShaderMaterial
 		mat.set_shader_parameter("strength", float(c.get("vignette_alpha", 0.42)))
 		mat.set_shader_parameter("tint", Color(str(c.get("vignette_color", "#05070F"))))
+		ArenaGrade.apply_finish(mat, ArenaGrade.finish(), quality)
 		_vignette.visible = true
 
 

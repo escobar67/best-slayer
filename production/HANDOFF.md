@@ -17,6 +17,12 @@
   inchangé) ; seul le bord de la silhouette s'allume en préparation, la texture peinte reste lisible. Ennemis et boss.
   Planche repos / avant / après `production/qa/evidence/rendu-aaa-2026-12-06/liseret-preparation-repos-avant-apres.jpg`
   (`tools/qa/capture_liseret.gd`). data_version 149. Lisibilité du télégraphe à confirmer en jeu.
+- 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA ») : **finition de l'image** (rendu AAA, écart n° 2 :
+  image molle sous le TAA, aplats sans grain). La vignette de la Cour et de la Fonderie devient une passe de finition
+  `assets/shaders/post_finish.gdshader` : netteté adaptative façon CAS, aberration chromatique légère dans les coins,
+  grain de film fin (surtout dans les ombres), vignette inchangée. Réglages `arena_grade.json > finish`, posés par
+  `ArenaGrade.apply_finish` ; qualité basse : vignette seule. `post_vignette.gdshader` gardé (plus utilisé). Radôme non
+  branché (pas de vignette). Captures `production/qa/evidence/rendu-aaa-2026-12-06/`. data_version 150. À juger sur le PC.
 - 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA ») : **relief de la pierre de la Fonderie** (rendu AAA,
   écart n° 1 relevé en Forward+ : sol et arcades en aplats sans normale, loin du moodboard aux dalles biseautées).
   Nouvel include `assets/shaders/stone_relief.gdshaderinc` (biseau des arêtes, dalles gondolées, grain, taches,
