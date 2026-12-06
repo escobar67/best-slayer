@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos de Demain-9** (audit des
+  héros 2026-12-05, §3.2 de `demain_9.md`). Paradoxe (retour qui traverse un écho en attente : il part tout de suite à
+  100 % et marque), Ancre plongeante (Piqué ancre posée : l'ancre attend l'atterrissage, 3e rebond −0,5 s sur
+  l'Aller-retour), Élan inversé (écho d'Élan plein, ancre posée : part de l'ancre vers Demain-9), Contre-temps (retour
+  qui touche un ennemi en préparation : interrompu, + jauge d'ultime ; ni Élite ni boss), Talon suspendu (percée sur
+  une cible marquée : −50 % de recharge du dash, une fois par 2 s). Réglages : `demain_9.json > combos`. Tests :
+  `tests/integration/heroes/demain_9_audit_combos_test.gd`. `enemy_base.gd` : `is_winding_up`, `interrupt_windup`.
 - 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos de Sévère** (audit des
   héros 2026-12-05, §3.2 de `severe.md`). Sceau porté (Comète à travers le Sceau : il avance de 3 m), Retour brûlant
   (croissant qui revient en traversant le Sceau : lui prend une pulsation et brûle, 20), Éclats enflammés (éclat de
