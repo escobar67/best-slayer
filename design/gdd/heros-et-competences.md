@@ -278,6 +278,7 @@ en créer qui servent le kit et le style de chaque héros. Revue et équilibrage
 |---|---|---|---|
 | Fantassin | Compétence | Tranche dévorante (`recall_rust_marks` R 2, É 2 + `recall_cut_mult` +1) | Le coup armé par le rappel pose des marques d'Emprise en plus ; l'épique double son bonus (+6 → +12) |
 | Fantassin | Ultime | Tempête d'Emprise (L, effet `storm_rust`) | Lames d'ultime +50 % ; elles arrachent l'Emprise puis la reposent (3 marques) ; lame rechargée ; les éclats ne remplissent pas la jauge pendant 5 s (`burst_gain_lock`) |
+| Fantassin | Ultime | Ressac d'acier (L, effet `storm_undertow`) | 4 lames naissent au bord (6 m) et convergent vers le héros à pleine puissance (`damage_ratio` 1,0, bonus de la Tempête d'Emprise compris), elles arrachent l'Emprise ; le ressac aspire les ennemis du cercle (`pull_force` 14, boss exclus) |
 | Fantassin | Passif (règle) | Plafond par lancer (`passive.cooldown_cut_max_per_throw` 2,4 s) | Un arrachement ne rend plus de recharge au-delà de 2,4 s par lancer |
 | Brèche | Compétence | Parade parfaite (`perfect_guard_time` R 0,17 s, É 0,27 s + stock ×1,3) | Un vrai coup (pas un tick de zone) encaissé juste après la pose de la garde remplit le stock |
 | Brèche | Ultime | Citadelle chargée (L, `citadel_stock_mult` 3) | Le stock de garde ×3 s'ajoute à la vague, puis 3 s de garde (`ultimate.charged_guard_time`) ; le stock repris repart seul à la fin (`auto_throw`) |

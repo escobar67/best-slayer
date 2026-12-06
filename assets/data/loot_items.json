@@ -1032,7 +1032,7 @@
 			"id": "storm_undertow",
 			"name": "Ressac d’acier",
 			"rarity": "legendaire",
-			"description": "Quatre lames supplémentaires naissent aux abords de la Tempête et convergent vers toi.",
+			"description": "Quatre lames naissent aux abords de la Tempête, aspirent la meute vers toi et arrachent l'Emprise.",
 			"special": "storm_undertow",
 			"max_stacks": 1,
 			"hero": "fantassin",
@@ -1074,9 +1074,11 @@
 		"unique_guard_burst": {"damage": 24, "radius": 3.2},
 		"unique_anchor_burst": {"damage": 30, "radius": 2.8},
 		"storm_undertow": {
+			"_doc": "Refonte (audit des héros 2026-12-05) : pleine puissance (0,65 → 1,0) avec le bonus de la Tempête d'Emprise, arrachement autorisé, aspiration vers le héros (boss exclus).",
 			"blades": 4,
 			"radius": 6.0,
-			"damage_ratio": 0.65
+			"damage_ratio": 1.0,
+			"pull_force": 14.0
 		},
 		"citadel_gravity": {
 			"_doc": "Refonte (audit des héros 2026-12-05) : attire depuis 1,5 × le rayon, la vague n'éjecte plus (recul 0) et étourdit 0,6 s.",
@@ -1176,7 +1178,7 @@
 		"unique_guard_burst": "Le premier coup encaissé en garde déclenche une onde autour de Brèche.",
 		"unique_seal_burst": "Le Sceau de braise explose toujours à sa dernière pulsation.",
 		"unique_anchor_burst": "Revenir à l'ancre fait exploser le point de départ.",
-		"storm_undertow": "Quatre lames supplémentaires naissent aux abords de la Tempête et convergent vers toi.",
+		"storm_undertow": "Quatre lames naissent aux abords de la Tempête, aspirent la meute vers toi et arrachent l'Emprise.",
 		"citadel_gravity": "Attire les ennemis de loin, puis la Citadelle frappe 0,4 s après sans repousser et étourdit 0,6 s.",
 		"crown_pyres": "Laisse jusqu’à trois pièges de feu aux points d’impact de la Couronne. Ils explosent après une courte pause.",
 		"zero_point": "Après les échos, le point de départ explose. Chaque téléportation réussie renforce l’explosion.",

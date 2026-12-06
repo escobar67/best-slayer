@@ -3410,7 +3410,7 @@ func _release_ultimate() -> void:
 		var start := global_position + Vector3(0.0, 1.1, 0.0) + dir * 0.8
 		_spawn_storm_blade(u, start, dir, storm_bonus)
 	if special_count("storm_undertow") > 0:
-		_spawn_storm_undertow(u)
+		_spawn_storm_undertow(u, storm_bonus)
 	# Légendaire « Tempête d’Emprise » : la lame est prête aussitôt, et les éclats ne rechargent pas la jauge un moment
 	if special_count("storm_rust") > 0:
 		_skill_cooldown_left = 0.0
@@ -3447,12 +3447,20 @@ func _spawn_storm_blade(config: Dictionary, start: Vector3, direction: Vector3, 
 		blade.recall()
 
 
-func _spawn_storm_undertow(config: Dictionary) -> void:
+## Légendaire « Ressac d’acier », refait après l'audit des héros (2026-12-05) : lames à pleine puissance, bonus de la
+## Tempête d’Emprise compris (`storm_bonus`), elles arrachent l'Emprise, et le ressac aspire les ennemis du cercle
+## vers le héros (`pull_force`, boss exclus) pour regrouper la meute.
+func _spawn_storm_undertow(config: Dictionary, storm_bonus := 1.0) -> void:
 	var count := int(ItemDB.special_param("storm_undertow", "blades", 4.0))
 	var radius := ItemDB.special_param("storm_undertow", "radius", 6.0)
-	var power := ItemDB.special_param("storm_undertow", "damage_ratio", 0.65)
+	var power := ItemDB.special_param("storm_undertow", "damage_ratio", 0.65) * storm_bonus
+	var pull := ItemDB.special_param("storm_undertow", "pull_force", 0.0)
 	var hits := HitRegistry.new()
 	var center := global_position + Vector3.UP * 1.1
+	if pull > 0.0:
+		for enemy in HitQuery.disc(get_world_3d(), global_position, radius, HitQuery.LAYER_ENEMY, [self]):
+			if enemy.has_method("pull_toward"):
+				enemy.pull_toward(global_position, pull)
 	for i in count:
 		var outward := Vector3.FORWARD.rotated(Vector3.UP, TAU * (float(i) + 0.5) / float(count))
 		var query := PhysicsRayQueryParameters3D.create(center, center + outward * radius, 1)

@@ -67,6 +67,28 @@ func test_fantassin_undertow_spawns_inward_blades_from_the_edge() -> void:
 		assert_float(blade.global_position.distance_to(hero.global_position)).is_greater(2.0)
 
 
+## Refonte du légendaire (audit des héros 2026-12-05) : lames à pleine puissance, et le ressac aspire la meute.
+func test_fantassin_undertow_blades_hit_at_full_power_and_pull_the_pack_inward() -> void:
+	# Arrange : un Faucheur à 4 m, dans le cercle du ressac
+	var hero: Node3D = (await _practice("fantassin", 30.0))[0]
+	var enemy := Faucheur.instantiate() as CharacterBody3D
+	_root.add_child(enemy)
+	enemy.set_physics_process(false)
+	enemy.global_position = hero.global_position + Vector3(4.0, 0.0, 0.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	hero.add_item(_catalog_card("storm_undertow"))
+	# Act
+	hero._release_ultimate()
+	# Assert : aspiré vers le héros, et chaque lame du ressac vaut une lame de Tempête
+	var inward: Vector3 = hero.global_position - enemy.global_position
+	assert_float(inward.dot(enemy.get("_knockback"))).is_greater(0.0)
+	var full := float(hero.hero["ultimate"]["damage"]) * float(hero.stat("skill_damage_mult"))
+	for node: Node in hero.get_parent().get_children():
+		if node.get("convergence_hits") != null:
+			assert_float(float(node.get("damage"))).is_equal_approx(full, 0.001)
+
+
 func test_breche_inverse_citadel_delays_the_outgoing_wave() -> void:
 	var scene := await _practice("breche", 2.5)
 	var hero: Node = scene[0]
