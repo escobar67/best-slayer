@@ -139,7 +139,40 @@
       "half_width": 1.2,
       "damage": 26.0,
       "knockback": 18.0
-    }
+    },
+		"riposte": {
+			"_doc": "Riposte de faille (audit des héros 2026-12-05, §3.2 n° 1) : relancer les remparts dans les window_s s qui suivent un coup encaissé en garde (lecture retenue du « coup parfait » : tout coup reçu en garde, sans l'augment Parade parfaite). Les deux remparts traversent (chacun touche une fois : 2 touches sur une cible, étiquette remparts_charges) et étourdissent stun_s s.",
+			"name": "Riposte de faille",
+			"window_s": 0.3,
+			"stun_s": 0.5
+		},
+		"armored_ram": {
+			"_doc": "Bélier blindé (audit des héros 2026-12-05, §3.2 n° 2) : un dash en garde consomme la garde ; un stock de garde non nul arme l'onde d'arrivée du Bélier (comme un clic pendant le dash) et s'y ajoute × stock_mult.",
+			"name": "Bélier blindé",
+			"stock_mult": 1.0
+		},
+		"charged_rupture": {
+			"_doc": "Rupture chargée (audit des héros 2026-12-05, §3.2 n° 3) : un clic dans les window_ticks ticks qui suivent une Poussée des remparts relâchée à pleine charge lance aussitôt la Rupture (finisher), sans les coups 1 et 2 ni la récupération de la Poussée.",
+			"name": "Rupture chargée",
+			"window_ticks": 12
+		},
+		"rupture_anchor": {
+			"_doc": "Ancre de rempart (audit des héros 2026-12-05, §3.2 n° 4) : une plongée lancée dans les window_s s qui suivent la convergence de la Rupture et qui retombe à moins de max_distance m de son point de convergence : la faille en ligne part du point de convergence (dans l'axe de la plongée) et frappe damage_mult × plunge_line.damage (26 → 52).",
+			"name": "Ancre de rempart",
+			"window_s": 0.4,
+			"max_distance": 2.5,
+			"damage_mult": 2.0
+		},
+		"bastion": {
+			"_doc": "Bastion relevé (audit des héros 2026-12-05, §3.2 n° 5) : l'ultime lancé en garde avec au moins min_stock de stock laisse walls murs pendant duration_s s, répartis autour du point d'impact à distance m, chacun de width m de large et thickness m d'épaisseur ; un projectile ennemi qui les touche est détruit.",
+			"name": "Bastion relevé",
+			"min_stock": 20.0,
+			"walls": 3,
+			"duration_s": 3.0,
+			"distance": 2.8,
+			"width": 2.6,
+			"thickness": 0.8
+		}
   },
   "balance": {
     "_doc": "Rotation de référence F1 (GDD Héros & compétences) : touches de la compétence sur une cible par lancer et dégâts fixes en plus. Estimation à partir du kit, à remplacer par une mesure en jeu. Deux remparts qui convergent.",
