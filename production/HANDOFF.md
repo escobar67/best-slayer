@@ -16,7 +16,13 @@
   amas rose uni). Éclat du corps en préparation `telegraph_body_mix` 0,04 → 0,015. `RimFlash.configure` lit `feedback.json > rim > telegraph_sharpness` (6) et `hit_sharpness` (3,
   inchangé) ; seul le bord de la silhouette s'allume en préparation, la texture peinte reste lisible. Ennemis et boss.
   Planche repos / avant / après `production/qa/evidence/rendu-aaa-2026-12-06/liseret-preparation-repos-avant-apres.jpg`
-  (`tools/qa/capture_liseret.gd`). data_version 147. Lisibilité du télégraphe à confirmer en jeu.
+  (`tools/qa/capture_liseret.gd`). data_version 149. Lisibilité du télégraphe à confirmer en jeu.
+- 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA ») : **relief de la pierre de la Fonderie** (rendu AAA,
+  écart n° 1 relevé en Forward+ : sol et arcades en aplats sans normale, loin du moodboard aux dalles biseautées).
+  Nouvel include `assets/shaders/stone_relief.gdshaderinc` (biseau des arêtes, dalles gondolées, grain, taches,
+  arêtes usées plus claires) branché sur `fonderie_floor` et `fonderie_stone` ; réglages `arena_fonderie.json > relief`
+  (`floor`, `stone`), posés par `src/levels/arena/stone_relief.gd`. Défauts neutres : la Cour qui réutilise le sol est
+  inchangée. Captures `production/qa/evidence/rendu-aaa-2026-12-06/`. data_version 147. À juger sur le PC (GPU).
 - 2026-12-06 (Claude, fil « Avancer le jeu chaque nuit ») : **à-coup de l'invité au premier boss** (suite du débit
   coop). L'apparition du premier boss figeait l'invité 320 à 480 ms : le préchauffage montrait le boss puis le libérait,
   et son modèle `bos_<id>_rig.glb` partait avec. `ReplicaWorld.prewarm` garde désormais une référence sur chaque modèle

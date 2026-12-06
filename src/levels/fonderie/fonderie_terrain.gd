@@ -12,6 +12,7 @@ extends Node3D
 const GameData := preload("res://src/core/game_data.gd")
 const FonderieDecor := preload("res://src/levels/fonderie/fonderie_decor.gd")
 const FLOOR_SHADER := preload("res://assets/shaders/fonderie_floor.gdshader")
+const StoneRelief := preload("res://src/levels/arena/stone_relief.gd")
 
 ## Demi-côté de la cour jouable (face intérieure du muret), en m.
 var half := 24.0
@@ -104,6 +105,9 @@ func _build_floor(geo: Node3D) -> void:
 	mat.set_shader_parameter("edge_half", half + 1.0)
 	mat.set_shader_parameter("edge_width", 7.0)
 	mat.set_shader_parameter("edge_dark", 0.72)
+	# Relief des dalles (rendu AAA du 2026-12-06) : arêtes biseautées et usées, grain, taches
+	var relief: Dictionary = GameData.get_domain("arena_fonderie").get("relief", {})
+	StoneRelief.apply(mat, relief.get("floor", {}))
 	mi.material_override = mat
 	body.add_child(mi)
 

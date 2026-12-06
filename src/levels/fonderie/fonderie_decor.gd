@@ -9,6 +9,8 @@ extends Node3D
 
 const GRATE_SHADER := preload("res://assets/shaders/fonderie_grate.gdshader")
 const STONE_SHADER := preload("res://assets/shaders/fonderie_stone.gdshader")
+const StoneRelief := preload("res://src/levels/arena/stone_relief.gd")
+const GameData := preload("res://src/core/game_data.gd")
 
 ## Demi-côté de la cour jouable (face intérieure du muret) — doit suivre FonderieTest.HALF.
 @export var half := 24.0:
@@ -71,6 +73,8 @@ func _rebuild() -> void:
 func _make_materials() -> void:
 	stone = ShaderMaterial.new()
 	stone.shader = STONE_SHADER
+	# Relief des blocs (rendu AAA du 2026-12-06) : biseaux, grain, taches (arena_fonderie.json > relief > stone)
+	StoneRelief.apply(stone, _relief("stone"))
 	stone_dark = _toon(Color(0.04, 0.045, 0.055), 0.0, 1.0, 0.0)
 	rust = _toon(Color(0.19, 0.105, 0.07), 0.4, 0.8, 0.08)
 	steel = _toon(Color(0.17, 0.18, 0.195), 0.4, 0.5, 0.15)
@@ -83,6 +87,13 @@ func _make_materials() -> void:
 	neon.emission_energy_multiplier = 3.5
 	grate = ShaderMaterial.new()
 	grate.shader = GRATE_SHADER
+
+
+## Réglages du relief de la pierre (`arena_fonderie.json > relief > <part>`, {} si absent).
+func _relief(part: String) -> Dictionary:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		GameData.load_all()
+	return (GameData.get_domain("arena_fonderie").get("relief", {}) as Dictionary).get(part, {})
 
 
 ## Rendu « peint » (bible artistique §1) sans dépendre d'un script non-@tool.
