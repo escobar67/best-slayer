@@ -8,6 +8,7 @@ extends Control
 
 const HeroAnimator := preload("res://src/gameplay/player/hero_animator.gd")
 const CapeVivante := preload("res://src/gameplay/player/cape_vivante.gd")
+const TripoSwap := preload("res://src/gameplay/player/tripo_swap.gd")
 const BuildInfo := preload("res://src/core/build_info.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const TUTORIAL := "res://src/levels/tutorial/tutorial.tscn"
@@ -701,7 +702,8 @@ func _preview_hero(id: String) -> void:
 	_preview_id = Roster.valid_id(id)
 	if is_instance_valid(_preview_model):
 		_preview_model.free()
-	var scene: PackedScene = Roster.MODELS.get(_preview_id, preload("res://assets/models/characters/chr_fantassin_anim.glb"))
+	var scene: PackedScene = Roster.MODELS.get(_preview_id,
+		TripoSwap.scene(preload("res://assets/models/characters/chr_fantassin_anim.glb")))
 	_preview_model = scene.instantiate() as Node3D
 	_preview_stage.add_child(_preview_model)
 	if _preview_id == "severe":   # mêmes éclats d'obsidienne qu'en jeu, à la place des cornes du modèle

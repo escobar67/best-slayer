@@ -17,6 +17,14 @@ const KEEP_VISIBLE := ["Epee", "Lames"]
 const SCENE_PATH := "res://assets/models/characters/chr_fantassin_tripo.tscn"
 
 
+## Scène du Fantassin pour les menus et le hub (2026-12-06) : la scène Tripo, ou `fallback` (ancien modèle) si
+## l'essai est coupé. Exemple : `TripoSwap.scene(preload("res://assets/models/characters/chr_fantassin_anim.glb"))`.
+static func scene(fallback: PackedScene) -> PackedScene:
+	if not ENABLED or not ResourceLoader.exists(SCENE_PATH):
+		return fallback
+	return load(SCENE_PATH) as PackedScene
+
+
 ## Remplace le modèle du Fantassin `old_model` par la scène Tripo (`chr_fantassin_tripo.tscn` : clips cuits sur son
 ## propre squelette, plus d'ancien modèle caché). Renvoie le nouveau modèle, ou `old_model` si l'essai est coupé.
 static func replace_model(old_model: Node3D) -> Node3D:

@@ -2,6 +2,8 @@
 
 [ext_resource type="PackedScene" path="res://assets/models/characters/chr_fantassin_tripo.glb" id="1_glb"]
 [ext_resource type="AnimationLibrary" path="res://assets/animations/fantassin_tripo.res" id="2_clips"]
+[ext_resource type="ArrayMesh" path="res://assets/models/characters/chr_fantassin_tripo_epee.res" id="3_epee"]
+[ext_resource type="ArrayMesh" path="res://assets/models/characters/chr_fantassin_tripo_lames.res" id="4_lames"]
 
 [node name="Fantassin_Tripo" instance=ExtResource("1_glb")]
 metadata/rig = "tripo"
@@ -10,3 +12,19 @@ metadata/rig = "tripo"
 libraries = {
 &"": ExtResource("2_clips")
 }
+
+[node name="mixamorig_RightHand" type="BoneAttachment3D" parent="Node/node_0/RootNode/Armature/Skeleton3D" index="1"]
+bone_name = "mixamorig_RightHand"
+bone_idx = -1
+
+[node name="Epee" type="MeshInstance3D" parent="Node/node_0/RootNode/Armature/Skeleton3D/mixamorig_RightHand" index="0"]
+transform = Transform3D(-0.721366, 0.671707, 0.168646, 0.68727, 0.724336, 0.054741, -0.085386, 0.155394, -0.984156, -0.008952, 0.111248, -0.013581)
+mesh = ExtResource("3_epee")
+
+[node name="mixamorig_Spine2" type="BoneAttachment3D" parent="Node/node_0/RootNode/Armature/Skeleton3D" index="2"]
+bone_name = "mixamorig_Spine2"
+bone_idx = -1
+
+[node name="Lames" type="MeshInstance3D" parent="Node/node_0/RootNode/Armature/Skeleton3D/mixamorig_Spine2" index="0"]
+transform = Transform3D(0.104129, 0.101127, 0.989409, 0.023795, 0.994279, -0.104129, -0.994279, 0.034386, 0.101127, -0.144269, -1.272309, -0.045558)
+mesh = ExtResource("4_lames")

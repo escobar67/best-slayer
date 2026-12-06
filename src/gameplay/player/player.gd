@@ -2024,7 +2024,8 @@ func _spawn_boomerang(dir: Vector3, primary: bool) -> void:
 func _set_back_blades_visible(on: bool) -> void:
 	if not is_inside_tree():
 		return
-	var blades := get_node_or_null("Body/Model/Fantassin_Rig/Skeleton3D/mixamorig_Spine2/Lames") as Node3D
+	var model := get_node_or_null("Body/Model")   # ancien ou nouveau modèle (le chemin du squelette diffère)
+	var blades := model.find_child("Lames", true, false) as Node3D if model != null else null
 	if blades:
 		blades.visible = on
 

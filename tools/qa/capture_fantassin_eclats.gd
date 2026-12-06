@@ -1,9 +1,9 @@
 extends SceneTree
-## Nouveau modèle du Fantassin (2026-12-06) : gros plans de la cape et de la main d'épée, vue de dos et de trois
+## Nouveau modèle du Fantassin (2026-12-06) : gros plans de la cape, de la main d'épée et des lames du dos (scène `chr_fantassin_tripo.tscn`, clips cuits), vue de dos et de trois
 ## quarts, sur les instants où les éclats de cape se détachaient (idle 20 %, run 20 %, attack_2 20 %, attack_3 80 %).
 ## xvfb-run -a -s "-screen 0 1280x720x24" <godot> --path . --rendering-driver opengl3 --resolution 1280x720 \
 ##   --audio-driver Dummy -s res://tools/qa/capture_fantassin_eclats.gd -- <dossier absolu>
-const OLD := "res://assets/models/characters/chr_fantassin_anim.glb"
+const MODEL := "res://assets/models/characters/chr_fantassin_tripo.tscn"
 const SHOTS := [["idle", 0.2], ["run", 0.2], ["run", 0.5], ["attack_2", 0.2], ["attack_3", 0.8], ["attack_1", 0.5]]
 const VIEWS := {"dos": Vector3(-1.2, 1.3, -3.2), "face": Vector3(1.4, 1.4, 3.4)}
 
@@ -36,11 +36,10 @@ func _run() -> void:
 	world.add_child(floor_mesh)
 	var holder := Node3D.new()
 	world.add_child(holder)
-	var b := (load(OLD) as PackedScene).instantiate() as Node3D
+	var b := (load(MODEL) as PackedScene).instantiate() as Node3D
+	b.rotation.y = PI   # comme en jeu (`player.tscn` > Model)
 	holder.add_child(b)
 	await process_frame
-	var swap: GDScript = load("res://src/gameplay/player/tripo_swap.gd")
-	swap.call("install", b)
 	var cam := Camera3D.new()
 	world.add_child(cam)
 	cam.fov = 38
