@@ -194,7 +194,7 @@ func _throw_guard(direction: Vector3) -> void:
 	var origin := player.global_position
 	var tag := "remparts_charges" if stored_impact > 0.0 else "remparts"
 	_launch_remparts(direction, reach, [0, 1], {
-		"damage": float(skill_data.get("damage", 26.0)) + stored_impact,
+		"damage": float(skill_data.get("damage", 42.0)) + stored_impact,
 		"tag": tag, "knockback": 5.0, "skill": true,
 	})
 	stored_impact = 0.0
@@ -228,7 +228,7 @@ func use_skill(direction: Vector3) -> void:
 			# Le Sceau se pose sous le viseur, sans dépasser sa portée (viseur fixe, morceau 2)
 			_zone = _ground_ahead(direction * float(player.call("aim_ground_distance", float(skill_data.get("range", 4.7)))))
 			# Augment « Soufflet ardent » : pulsations en plus
-			_zone_left = int(skill_data.get("pulses", 3)) + roundi(player.stat("braise_pulses_add"))
+			_zone_left = int(skill_data.get("pulses", 4)) + roundi(player.stat("braise_pulses_add"))
 			_zone_total = _zone_left
 			_pulse_in = 0.0
 			_show_seal()
@@ -663,7 +663,7 @@ func _mark_outbound(start: Vector3, finish: Vector3) -> void:
 			finish + Vector3.UP * 0.9, 0.85, HitQuery.LAYER_ENEMY, [player]):
 		_mark(enemy)
 		if level >= 2:
-			_hit(enemy, float(skill_data.get("damage", 23.0)) * float(skill_data.get("outbound_damage_ratio", 0.5)), start, "aller")
+			_hit(enemy, float(skill_data.get("damage", 38.0)) * float(skill_data.get("outbound_damage_ratio", 0.5)), start, "aller")
 
 
 func runner_heal(packet: RefCounted, target: Node3D) -> void:
@@ -697,7 +697,7 @@ func _launch_embers() -> void:
 		bolts.spawn(player.get_parent(), origin, away.normalized() if away.length() > 0.1 else Vector3.UP, {
 			"target": target, "range": float(skill_data.get("ember_flight", 15.0)),
 			"speed": float(skill_data.get("ember_speed", 18.0)), "radius": float(skill_data.get("ember_hit_radius", 0.45)),
-			"damage": float(skill_data.get("ember_damage", 9.0)), "knockback": float(skill_data.get("ember_knockback", 0.0)),
+			"damage": float(skill_data.get("ember_damage", 18.0)), "knockback": float(skill_data.get("ember_knockback", 0.0)),
 			"tag": "flammeche", "skill": true})
 
 
@@ -859,8 +859,8 @@ func _return_to_anchor() -> void:
 	for enemy in HitQuery.sweep(player.get_world_3d(), start + Vector3.UP * 0.9,
 			finish + Vector3.UP * 0.9, 0.85, HitQuery.LAYER_ENEMY, [player]):
 		var key := enemy.get_instance_id()
-		var bonus := float(skill_data.get("mark_bonus", 12.0)) if float(_marks.get(key, -1.0)) >= _clock else 0.0
-		var landed := _hit(enemy, float(skill_data.get("damage", 23.0)) + bonus, start,
+		var bonus := float(skill_data.get("mark_bonus", 34.0)) if float(_marks.get(key, -1.0)) >= _clock else 0.0
+		var landed := _hit(enemy, float(skill_data.get("damage", 38.0)) + bonus, start,
 			"retour_marque" if bonus > 0.0 else "retour")
 		if landed > 0 and bonus > 0.0:
 			_marks.erase(key)

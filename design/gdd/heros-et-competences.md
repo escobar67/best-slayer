@@ -131,10 +131,10 @@ internes (`rust_marks`, `storm_rust`, `rust_burst`…) restent tels quels pour n
 **Stats de base** : 100 PV, 7,0 m/s, 10 armure, dash 0,7 s, `kr` 0.
 
 **Attaque — Combo d'épée** (existe) : 3 coups en arc de 140°, portée 2,8 m, 0,24 s chacun, fenêtre d'enchaînement 0,4 s.
-Dégâts 10 / 10 / 22 (finisher ×1,4 de taille, plus large), recul 4 / 4 / 12. Le finisher interrompt les préparations
+Dégâts 12 / 12 / 30 (finisher ×1,4 de taille, plus large), recul 4 / 4 / 14 (`fantassin.json`, audit des héros 2026-12-05). Le finisher interrompt les préparations
 (Combat F7). Le héros avance à 35 % de sa vitesse pendant un coup.
 
-**Compétence — Lame boomerang** (existe) : recharge 4 s. La lame part tout droit (22 m/s, 13 m au plus, revient plus tôt
+**Compétence — Lame boomerang** (existe) : recharge 3,5 s. La lame part tout droit (22 m/s, 13 m au plus, revient plus tôt
 si elle touche un mur), puis revient vers le héros (26 m/s). Elle touche **à l'aller et au retour** (une fois par ennemi
 et par trajet), 12 dégâts, recul 3. Re-clic droit pendant le vol : **rappel immédiat**. La **rattraper** rend 50 % de la
 recharge restante. Elle renvoie les orbes ennemis qu'elle croise (nouveau).
@@ -198,7 +198,7 @@ comme la lame ; réduction de recharge `0,3 × m` s (pas de recharge négative).
 ennemi d'origine.
 *Exemple* : lame (12) sur un ennemi à 3 marques → 12 + 36 = 48 dégâts, −0,9 s de recharge, éclat de 10 autour.
 
-**F4 — Recharge de la lame** : `recharge = 4,0 × skill_cooldown` (plancher de Stats) ; rattrapage :
+**F4 — Recharge de la lame** : `recharge = 3,5 × skill_cooldown` (plancher de Stats) ; rattrapage :
 `restant × (1 − 0,5)` ; arrachement : `restant − 0,3 × m`.
 
 ## Edge Cases
@@ -220,17 +220,17 @@ La garde-robe affiche les caractéristiques et le guide près du mannequin perme
 | Héros | Attaque | Compétence et passif | Ultime |
 |---|---|---|---|
 | Brèche | Droite, gauche, rupture. Projette chaque rempart à mi-distance, puis les fait converger pour déclencher une onde | Referme les arches. Les dégâts subis en garde alimentent le lancer, déclenché par une seconde pression (audit des héros 2026-12-05 : stock = coup reçu avant garde et armure × 0,6, plafond 40 ; la garde qui expire avec un stock relance les remparts ; en garde, pas de combo et vitesse ×0,7) | Citadelle de Faille. Un séisme violet s’étend depuis Brèche et repousse les ennemis sur son passage (90 dégâts, plus le stock de garde ; audit des héros 2026-12-05) |
-| Sévère | Lance la première moitié de ses croissants, puis la seconde, en arc et en file. Les croissants restent en place brièvement. Le troisième clic les écarte et inflige davantage de dégâts | Pose un Sceau de braise à trois pulsations. Une séparation qui touche dans le sceau déclenche sa détonation | Couronne ardente (95 dégâts, préparation 0,7 s depuis l'audit des héros 2026-12-05). Les fragments tournent devant Sévère avant de projeter un cône qui blesse et repousse |
+| Sévère | Lance la première moitié de ses croissants, puis la seconde, en arc et en file. Les croissants restent en place brièvement. Le troisième clic les écarte et inflige davantage de dégâts | Pose un Sceau de braise à quatre pulsations. Une séparation qui touche dans le sceau déclenche sa détonation | Couronne ardente (95 dégâts, préparation 0,7 s depuis l'audit des héros 2026-12-05). Les fragments tournent devant Sévère avant de projeter un cône qui blesse et repousse |
 | Demain-9 | Trois coups de pied rapides. Le dernier marque la cible | Bondit et pose un appui. Une seconde pression la ramène et frappe sur le retour, avec un bonus sur les cibles marquées | Trois secondes d’avance : 4 appuis de 26 répartis à tour de rôle sur les 4 cibles les plus proches (tous sur une cible seule), puis un écho par appui ; préparation 0,6 s, invulnérable jusqu’au retour (audit des héros 2026-12-05 : 36 → 208 dégâts en duel) aux mêmes positions |
 
 Le dash de Brèche est court et invulnérable. Le Bélier percute les ennemis sur sa trajectoire. Une attaque pendant le dash déclenche une onde à l’arrivée, suivie d’une brève récupération. Une attaque en l’air fend le sol à l’atterrissage, repousse les ennemis et ouvre directement la Rupture si elle touche. Avec l'onde, la recharge du dash court depuis la fin de sa récupération (audit des héros 2026-12-05 : la boucle Bélier + onde toutes les secondes faisait environ 80 DPS invulnérable).
 
-Demain-9 enchaîne un coup de pied frontal, un crochet et un talon retourné. Elle conserve son élan pendant le combo. Son coup de pied en dash et son talon plongeant ont une récupération plus longue s’ils ratent. Temps volé rend 12 % des dégâts directs et 4,5 % des dégâts de zone au contact. La réserve de soin de 8 PV se recharge à raison de 6 PV par seconde.
+Demain-9 enchaîne un coup de pied frontal, un crochet et un talon retourné. Elle conserve son élan pendant le combo. Son coup de pied en dash et son Piqué ont une récupération plus longue s’ils ratent. Temps volé rend 12 % des dégâts directs et 4,5 % des dégâts de zone au contact. La réserve de soin de 8 PV se recharge à raison de 6 PV par seconde.
 
 Sévère lévite : elle n'a ni cycle de marche ni saut. Elle flotte à 0,22 m du sol, la robe traînant derrière elle quand elle
 se déplace. La touche de saut déclenche une **élévation** : même hauteur qu'un saut (environ 1,5 m), montée plus lente
 (5,4 m/s, gravité ×1 au lieu de ×2,2) et chute plafonnée à 3,4 m/s. Son attaque en l'air ne plonge pas : elle reste
-suspendue 26 ticks, ses croissants piquent vers le sol et déclenchent au 13ᵉ tick une onde de choc de feu sous elle
+suspendue 26 ticks, ses croissants piquent vers le sol et déclenchent au 13ᵉ tick une onde de choc de feu devant elle (`forward_offset` 3,2 m)
 (28 dégâts, rayon 3,4 m, recul 14) qui fait aussi détoner le Sceau de braise ; puis elle redescend doucement et se pose
 sans impact. Une seule attaque aérienne par envol. Valeurs dans `assets/data/heroes/severe.json` > `levitation`.
 Sons propres (refaits le 2026-11-25, demande de Juan David : « ça ne fait pas assez feu ») : tous ses sons — combo, impact, séparation, Éventail, Frappe céleste, Sceau, Couronne, envol, pose, glissement, outils, coup chargé prêt — sont montés par `tools/audio/build_severe_sfx.py` à partir d'enregistrements réels de feu, sans aucune synthèse : ses croissants partent comme des boules de feu, éclatent en flammes, ses gros sorts sont des déflagrations et des brasiers qui ronflent, avec un fond grave et sombre dessous ; le velours de sa robe s'entend quand elle s'élève, glisse ou se pose.
@@ -297,7 +297,7 @@ de Sévère, qui n'existe pas encore. Audit et relectures : `design/audits/heros
 
 | Héros | Pièce | Augment (stat) | Effet |
 |---|---|---|---|
-| Sévère | Compétence | Flammèches (`ember_count_add`, rare +1, épique +2, au plus 4 au total : `stats.json`, 2026-11-22) | Chaque pulsation du Sceau de braise projette des flammèches à tête chercheuse, d'abord vers les ennemis hors du sceau (`skill.ember_*` : 7 dégâts de compétence depuis le 2026-11-22 (9 avant, parité B10 du GDD Multijoueur PVE), portée 10 m, sans recul) |
+| Sévère | Compétence | Flammèches (`ember_count_add`, rare +1, épique +2, au plus 4 au total : `stats.json`, 2026-11-22) | Chaque pulsation du Sceau de braise projette des flammèches à tête chercheuse, d'abord vers les ennemis hors du sceau (`skill.ember_*` : 18 dégâts de compétence depuis le passage des rôles du 2026-12-02 (7 le 2026-11-22, 9 avant), portée 10 m, sans recul) |
 | Sévère | Attaque | Gerbe de tessons (`shard_count_add`, rare +2, épique +5, sans limite) | La séparation des croissants projette des tessons en éventail depuis le point de séparation (`attack.shard_*` : 8 dégâts d'attaque, 7 m, 12° entre deux tessons, 50° au plus) |
 | Sévère | Ultime | Double couronne (`couronne_echo_mult`, super rare 0,3, légendaire 0,8, borne 1) | Seconde vague 0,5 s après la Couronne, à cette part des dégâts, portée ×1,4 pour rattraper les cibles repoussées |
 | Brèche | Passif | Acier vivant (`armor_power_mult`, rare +0,3, épique +0,7, borne 2) | Multiplie le taux et le plafond d'Acier résonant |
@@ -424,9 +424,9 @@ Objectifs PVP (23) — provisoires.
 | Réglage | Valeur | Plage sûre | Effet |
 |---|---|---|---|
 | Combo 10 / 10 / 22, recul 4 / 4 / 12 | — | ±30 % | Puissance de base |
-| Recharge de la lame | 4 s | 3 – 6 | Fréquence des lancers |
+| Recharge de la lame | 3,5 s | 3 – 6 | Fréquence des lancers |
 | Remboursement au rattrapage | 50 % | 25 – 75 % | Récompense du placement |
-| Marques : max / durée / dégâts | 3 / 4 s / 8 | 2 – 5 / 3 – 6 / 5 – 12 | Force du passif |
+| Marques : max / durée / dégâts | 3 / 4 s / 12 | 2 – 5 / 3 – 6 / 5 – 12 | Force du passif |
 | Réduction de recharge par marque | 0,3 s | 0,1 – 0,5 | Rythme combo ↔ lame |
 | Éclat d'Emprise | 10 dégâts, 2 m | — | Satisfaction du « 3 marques » |
 | Ultime : lames / distance / dégâts | 8 / 9 m / 18 | 6 – 12 / 6 – 12 / 12 – 25 | Pic de puissance |

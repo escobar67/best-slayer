@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 nuit (Claude, fil « Rééquilibrer les kits des 4 héros ») : **écarts GDD / données** (audit des héros). GDD
+  aligné sur les données (combo du Fantassin 12/12/30, recharge de la lame 3,5 s, marques 12, Sceau en quatre pulsations,
+  flammèches 18, Frappe céleste devant elle, Piqué de Demain-9) ; valeurs de repli du code alignées sur les JSON ;
+  modèle de puissance de Sévère (`skill_bonus_per_cast` 115 avec la détonation). data_version 145.
 - 2026-12-06 nuit (Claude, fil « Rééquilibrer les kits des 4 héros ») : **passif de Sévère « Braise royale »** (audit des
   héros, priorité 3 : passif vide). Croissants et tessons/éventail posent une braise (3 max, 4 s) ; la détonation du Sceau
   les consomme, 10 dégâts par braise (`roster_kit.gd > _consume_braises`, `passive.braise`). Ligne du guide du hub et
