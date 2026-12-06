@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA », écart 1) : **voile bleu-vert de la Fonderie retiré.** Le
+  profil d'étalonnage `fonderie` (`arena_grade.json`) relevait les noirs au bleu nuit (#0C2130) : toute la cour baignait
+  dans un bleu-vert sans contraste, loin du moodboard. Noirs francs, gris neutre, blanc chaud ; soleil moins orangé et
+  ambiance gris neutre (`arena_fonderie.json`). Test `test_fonderie_keeps_deep_blacks_and_neutral_greys`. Captures
+  Forward+ : `production/qa/evidence/rendu-aaa-2026-12-06/etalonnage-*`. À valider en jeu par Juan David.
 - 2026-12-06 (Claude, fil « Avancer le jeu chaque nuit ») : **à-coup de l'invité au premier boss** (suite du débit
   coop). L'apparition du premier boss figeait l'invité 320 à 480 ms : le préchauffage montrait le boss puis le libérait,
   et son modèle `bos_<id>_rig.glb` partait avec. `ReplicaWorld.prewarm` garde désormais une référence sur chaque modèle
