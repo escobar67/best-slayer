@@ -624,6 +624,32 @@ func test_guest_sees_its_rerolls_wallet_and_forge_and_its_requests_reach_the_hos
 	assert_array(catcher.errors).is_empty()
 
 
+## Débit (mesure du 2026-12-06) : quand seul le portefeuille change, l'hôte n'envoie que le portefeuille ; la forge
+## (≈ 2 ko avec ses refus) ne repart pas et l'écran de forge de l'invité n'est pas redessiné.
+func test_wallet_change_alone_does_not_resend_the_forge() -> void:
+	# Arrange : état complet reçu par l'invité
+	assert_bool(await _start()).is_true()
+	var st := {"rerolls": 1, "economy": true, "wallet": {"amounts": {"gold": 42}}, "forge": {"ok": true,
+		"state": {"rank": 2}, "offer": {}, "cost": {"gold": 10}, "refusals": {"track:lame": ""}}}
+	(server.get("slot_state") as Dictionary)[GUEST_SLOT] = st
+	await fx.call("wait_until", func() -> bool:
+		return int((guest_server.call("wallet", GUEST_SLOT) as RefCounted).call("amount", "gold")) == 42)
+	var forge_seen: Array = []
+	guest_server.connect("forge_changed", func() -> void: forge_seen.append(true))
+	# Act : une pièce ramassée
+	var next := st.duplicate(true)
+	next["wallet"] = {"amounts": {"gold": 43}}
+	(server.get("slot_state") as Dictionary)[GUEST_SLOT] = next
+	var got: bool = await fx.call("wait_until", func() -> bool:
+		return int((guest_server.call("wallet", GUEST_SLOT) as RefCounted).call("amount", "gold")) == 43)
+	await fx.call("frames", 40)
+	# Assert : portefeuille à jour, forge gardée sans renvoi
+	assert_bool(got).is_true()
+	assert_array(forge_seen).is_empty()
+	assert_bool(bool(guest_server.call("can_use_forge", GUEST_SLOT))).is_true()
+	assert_array(catcher.errors).is_empty()
+
+
 ## Pause à plusieurs (protocole 4) : la forge et l'offre ouvertes chez l'invité sont dites à l'hôte, qui l'attend.
 func test_guest_forge_and_offer_screens_are_reported_to_the_host() -> void:
 	# Arrange

@@ -183,3 +183,9 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
 - Un test qui lit les vraies données (`map_catalog_test` sur `online`) casse quand on change la donnée : tester le
   repli avec des données de test, et chercher les tests qui lisent la clé avant de la changer.
 - Un outil de capture `extends SceneTree` qui `preload` la session réseau ne compile pas (autoloads) : `load()` dans `_run`.
+
+## Débit de la coop (nuit du 2026-12-06)
+- Avant de rogner les instantanés, compter les octets par message (`_rpc_events`, `_rpc_slot`…) : ici l'état
+  d'emplacement complet renvoyé à chaque gemme pesait autant que la moitié des événements.
+- Une pointe de débit dans la seconde où l'invité fige (image > 250 ms) est un rattrapage, pas du trafic en plus :
+  regarder `frame_max_ms` de la même seconde avant d'accuser un message.

@@ -49,6 +49,7 @@ const Handshake := preload("res://src/net/handshake.gd")
 const InputChannel := preload("res://src/net/input_channel.gd")
 const Prediction := preload("res://src/net/prediction.gd")
 const LossModel := preload("res://src/net/loss_model.gd")
+const SlotDelta := preload("res://src/net/slot_delta.gd")
 const LoadPolicy := preload("res://src/core/load_policy.gd")
 const LoadingScreen := preload("res://src/ui/loading_screen.gd")
 const LaunchModel := preload("res://src/core/launch_model.gd")
@@ -1908,9 +1909,10 @@ func _send_slot_states() -> void:
 			st["pacts"] = int(director.call("pacts_of", hero))   # coût du prochain pacte (invite de l'autel)
 		if hero != null and hero.has_method("motion_stats"):
 			st["motion"] = hero.call("motion_stats")   # vitesses de l'hôte pour le héros prédit de l'invité (E19)
-		if st != _slot_states.get(slot, {}):
+		var delta := SlotDelta.diff(_slot_states.get(slot, {}), st)   # seules les clés changées (mesure 2026-12-06)
+		if not delta.is_empty():
 			_slot_states[slot] = st
-			_rpc_slot.rpc_id(pid, st)
+			_rpc_slot.rpc_id(pid, delta)
 
 
 ## Hôte : accusé de prédiction (E19) à chaque invité : dernier tick de SES entrées appliqué, position, vitesse,
