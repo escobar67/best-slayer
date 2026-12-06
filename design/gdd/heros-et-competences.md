@@ -289,7 +289,8 @@ en créer qui servent le kit et le style de chaque héros. Revue et équilibrage
 | Demain-9 | Compétence | Premier pas (`outbound_mark` R 1, É 2) | L'aller marque les ennemis traversés ; épique : + 50 % des dégâts du retour (`skill.outbound_damage_ratio`) |
 | Demain-9 | Compétence | Boucle temporelle (`return_skill_refund` SR 0,35, L 0,7) | Un retour marqué rend cette part de la recharge de l'Aller-retour, jamais sous le plancher de 1 s |
 | Demain-9 | Passif | Temps rendu (`return_reserve` R 1, É 2) | Un retour marqué remplit la réserve de Temps volé (épique : réserve ×1,5), au plus toutes les 3,6 s (`passive.return_reserve_icd`) |
-| Demain-9 | Ultime | Trois temps (L, effet `echo_marks`) | Échos +50 %, ils marquent leurs cibles ; le dernier recharge l'Aller-retour |
+| Demain-9 | Ultime | Trois temps (L, effet `echo_marks`) | Échos ×2 (`damage_bonus` 1,0), ils marquent leurs cibles 6 s (`mark_time`) ; le dernier recharge l'Aller-retour |
+| Demain-9 | Ultime | Point zéro (L, effet `zero_point`) | Le dernier écho se referme en explosion (3,6 m) qui rejoue `pool_ratio` 0,5 des dégâts nominaux de l'ultime (appuis + échos) : 104 en duel |
 
 Correctif : le Sablier Fêlé respecte le plancher de recharge du héros (Demain-9 : 1 s).
 

@@ -207,21 +207,30 @@ func test_severe_double_crown_echo_wave_lays_three_embers() -> void:
 	assert_int(kit.braise_count(dummy)).is_equal(int(hero.hero["ultimate"]["echo_braises"]))
 
 
-func test_demain_zero_point_hits_at_the_cast_origin_after_the_echoes() -> void:
-	var scene := await _practice("demain_9", 2.5)
+## Refonte du légendaire (audit des héros 2026-12-05) : le Point zéro se referme sur le dernier écho (ici loin du
+## point d'incantation) et rejoue la moitié des dégâts nominaux de l'ultime.
+func test_demain_zero_point_closes_on_the_last_echo_and_replays_half_the_ultimate() -> void:
+	# Arrange : le mannequin à 6 m, hors du rayon du Point zéro autour du point d'incantation
+	var scene := await _practice("demain_9", 6.0)
 	var hero: Node = scene[0]
 	var dummy: Node = scene[1]
-	var tags: Array[String] = []
-	dummy.struck.connect(func(packet: RefCounted) -> void: tags.append(str(packet.tag)))
+	var zero: Array[float] = []
+	dummy.struck.connect(func(packet: RefCounted) -> void:
+		if str(packet.tag) == "point_zero":
+			zero.append(float(packet.base)))
 	var origin: Vector3 = hero.global_position
 	hero.add_item(_catalog_card("zero_point"))
+	# Act
 	hero._release_ultimate()
 	var kit: RefCounted = hero._roster_kit
-	# Audit des héros 2026-12-05 : `strikes` appuis puis autant d'échos avant le Point zéro
 	for i in 60:
 		kit.tick(0.04)
+	# Assert : retour au point d'incantation, une explosion sur la cible, la moitié des 4 appuis + 4 échos
+	var u: Dictionary = hero.hero["ultimate"]
+	var pool := float(u["damage"]) * 2.0 * float(u["strikes"])
 	assert_vector(hero.global_position).is_equal_approx(origin, Vector3.ONE * 0.03)
-	assert_int(tags.count("point_zero")).is_equal(1)
+	assert_int(zero.size()).is_equal(1)
+	assert_float(zero[0]).is_equal_approx(pool * 0.5 * float(hero.stat("skill_damage_mult")), 0.5)
 
 
 func test_cape_second_wind_saves_once_heals_on_hits_then_needs_kills() -> void:
@@ -362,6 +371,24 @@ func test_demain_three_beats_echoes_reset_the_skill() -> void:
 		kit.tick(0.4)
 	assert_bool(kit._echoes.is_empty()).is_true()
 	assert_float(hero._skill_cooldown_left).is_equal(0.0)
+
+
+## Refonte du légendaire (audit des héros 2026-12-05) : les marques des échos tiennent 6 s, pas 3.
+func test_demain_three_beats_echo_marks_last_six_seconds() -> void:
+	# Arrange
+	var scene := await _practice("demain_9", 2.5)
+	var hero = scene[0]
+	var dummy = scene[1]
+	var kit = hero._roster_kit
+	_special(hero, "echo_marks_legendaire", "echo_marks")
+	# Act : l'ultime, ses appuis et ses échos
+	hero._release_ultimate()
+	for i in 60:
+		kit.tick(0.04)
+	# Assert : la marque tient encore 5 s plus tard
+	for i in 50:
+		kit.tick(0.1)
+	assert_bool(float(kit._marks.get(dummy.get_instance_id(), -1.0)) >= kit._clock).is_true()
 
 
 func test_hourglass_respects_demain_cooldown_floor() -> void:

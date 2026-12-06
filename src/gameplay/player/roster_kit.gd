@@ -50,6 +50,8 @@ var _echoes: Array[Vector3] = []
 var _echo_left := 0.0
 var _echo_damage := 0.0
 var _zero_point_echoes := 0
+## Légendaire « Point zéro » : dégâts nominaux des appuis et des échos de l'ultime, dont une part est rejouée à la fin
+var _zero_point_pool := 0.0
 var _runner_passive: Dictionary
 var _heal_reserve := 0.0
 var _severe_attack: Dictionary
@@ -318,12 +320,15 @@ func tick(delta: float) -> void:
 			if echo_marks:
 				echo_damage *= 1.0 + ItemDB.special_param("echo_marks", "damage_bonus", 0.5)
 			var touched := _area(echo, float(ultimate_data.get("radius", 1.65)), echo_damage, "echo")
+			if _zero_point_echoes > 0:
+				_zero_point_pool += echo_damage * touched.size()
 			if _echoes.is_empty() and _zero_point_echoes > 0:
-				_release_zero_point()
-			# Légendaire « Trois temps » : chaque écho marque ses cibles ; le dernier recharge l'Aller-retour
+				_release_zero_point(echo)
+			# Légendaire « Trois temps » : chaque écho marque ses cibles (marque longue, `echo_marks.mark_time`) ;
+			# le dernier recharge l'Aller-retour
 			if echo_marks:
 				for enemy: Node3D in touched:
-					_mark(enemy)
+					_mark(enemy, ItemDB.special_param("echo_marks", "mark_time", 0.0))
 				if _echoes.is_empty():
 					player.reset_skill_cooldown()
 					if _demain_new_fx():
@@ -518,6 +523,7 @@ func ultimate(direction: Vector3) -> void:
 			_ultimate_return = not _ultimate_targets.is_empty()
 			_echoes.clear()
 			_zero_point_echoes = 0
+			_zero_point_pool = 0.0
 			_echo_damage = damage
 			_echo_left = float(ultimate_data.get("echo_delay", 0.35))
 			_step_in = 0.0
@@ -573,6 +579,7 @@ func _tick_ultimate_travel(delta: float) -> void:
 			_echoes.append(at)
 			if player.special_count("zero_point") > 0:
 				_zero_point_echoes += 1
+				_zero_point_pool += _echo_damage
 		return
 	var offset := _ultimate_origin - player.global_position
 	offset.y = 0.0
@@ -584,12 +591,13 @@ func _tick_ultimate_travel(delta: float) -> void:
 	player.special_attack.emit("demain_ultimate_land")
 
 
-func _release_zero_point() -> void:
-	var center := _floor_point(_ultimate_origin)
+## Refonte (audit des héros 2026-12-05) : le temps se referme sur le dernier écho et rejoue `pool_ratio` des dégâts
+## nominaux de l'ultime (appuis + échos) en zone. Avant : 0,45 + 0,2 par écho d'un appui, au point d'incantation.
+func _release_zero_point(at: Vector3) -> void:
+	var center := _floor_point(at)
 	var radius := ItemDB.special_param("zero_point", "radius", 3.6)
-	var base := ItemDB.special_param("zero_point", "base_damage_ratio", 0.45)
-	var per_echo := ItemDB.special_param("zero_point", "damage_per_echo", 0.20)
-	var damage := _echo_damage * (base + per_echo * _zero_point_echoes)
+	var damage := _zero_point_pool * ItemDB.special_param("zero_point", "pool_ratio", 0.5)
+	_zero_point_pool = 0.0
 	for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
 		if _clear_to_enemy(center + Vector3.UP * 0.65, enemy):
 			_hit(enemy, damage, center, "point_zero")
@@ -659,8 +667,9 @@ func _heal_capacity() -> float:
 
 
 ## Pose la marque de Demain-9 (bonus du retour) sur `enemy`, pour `skill.mark_time` s.
-func _mark(enemy: Node3D) -> void:
-	_marks[enemy.get_instance_id()] = _clock + float(skill_data.get("mark_time", 3.0))
+func _mark(enemy: Node3D, duration := 0.0) -> void:
+	var until := _clock + (duration if duration > 0.0 else float(skill_data.get("mark_time", 3.0)))
+	_marks[enemy.get_instance_id()] = maxf(float(_marks.get(enemy.get_instance_id(), 0.0)), until)
 	if _demain_new_fx():
 		DemainFx.clock_mark(player.get_parent(), enemy.global_position)
 	else:
@@ -831,6 +840,7 @@ func reset() -> void:
 	_braises.clear()
 	_citadel_pending.clear()
 	_zero_point_echoes = 0
+	_zero_point_pool = 0.0
 	_heal_reserve = _heal_capacity()
 	_reserve_ready_at = 0.0
 	guard_left = 0.0
