@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos de Sévère** (audit des
+  héros 2026-12-05, §3.2 de `severe.md`). Sceau porté (Comète à travers le Sceau : il avance de 3 m), Retour brûlant
+  (croissant qui revient en traversant le Sceau : lui prend une pulsation et brûle, 20), Éclats enflammés (éclat de
+  l'Éventail qui frôle un croissant posé : ×1,5 et explose au contact), Couronne scellée (vague de l'ultime qui atteint
+  le Sceau : détonation ×1,5), Contre-sort (tir renvoyé par un croissant : −0,5 s sur la recharge du Sceau). Réglages :
+  `severe.json > combos`. Tests : `tests/integration/heroes/severe_audit_combos_test.gd`.
 - 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos de Brèche** (audit des
   héros 2026-12-05, §3.2 de `breche.md`). Riposte de faille (remparts relancés ≤ 0,3 s après un coup encaissé en garde :
   traversants, étourdissent 0,5 s), Bélier blindé (dash en garde avec du stock : garde consommée, stock ajouté à l'onde

@@ -212,6 +212,8 @@ var _ram_stock := 0.0
 var _rupture_ticks := 0
 ## Ancre de rempart (Brèche) : point de convergence visé par la plongée en cours (INF = aucun)
 var _plunge_anchor := Vector3.INF
+## Sceau porté (Sévère) : la Comète en cours a déjà entraîné le Sceau
+var _seal_carried := false
 ## Le coup de combo en cours a touché au moins un ennemi (Lame montante après un finisher qui touche)
 var _swing_landed := false
 var _pending_combo_link := ""
@@ -1299,6 +1301,7 @@ func start_lunge(dir: Vector3, cfg: Dictionary, kind: String) -> void:
 	_special_kind = kind
 	_strike_cfg = cfg
 	_strike_from = global_position
+	_seal_carried = false
 	_dash_strike_connected = false
 	_pending_combo_link = ""
 	_combo_step = -1
@@ -1331,6 +1334,9 @@ func _process_dash_strike() -> void:
 	var hit_bodies: Array = []
 	var any_crit := false
 	var damage := float(_strike_cfg["damage"]) + _return_cut_bonus()
+	# Sceau porté (Sévère, audit des héros 2026-12-05, §3.2 n° 1) : la Comète entraîne le Sceau qu'elle traverse
+	if hero_id == "severe" and _special_kind == "dash" and not _seal_carried and _roster_kit:
+		_seal_carried = _roster_kit.carry_seal(from, to, _attack_dir)
 	for node in HitQuery.sweep(get_world_3d(), from, to, float(_strike_cfg.get("hit_radius", 1.3)), HitQuery.LAYER_ENEMY, [self]):
 		if not _swing_hits.try_register(node):
 			continue

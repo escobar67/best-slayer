@@ -38,6 +38,11 @@ class Fragment:
 	var hits := HitRegistry.new()
 	var trail_time := 0.0
 	var trail_start := Vector3.ZERO
+	## Retour brûlant (combo de l'audit des héros 2026-12-05) : il a pris une pulsation du Sceau pendant ce retour
+	var burning := false
+	var burn_hits := HitRegistry.new()
+	## Position au tick précédent (lue par le kit pour balayer le trajet du retour)
+	var last_pos := Vector3.ZERO
 
 var _player: CharacterBody3D
 var _body: Node3D
@@ -274,6 +279,29 @@ func tick(delta: float) -> void:
 			_draw_orbit_trail(fragment)
 
 
+## Croissants (lecture seule pour les combos du kit : Retour brûlant, Éclats enflammés).
+func fragments() -> Array[Fragment]:
+	return _fragments
+
+
+## Vrai pour un croissant qui revient vers Sévère ; `parked` pour un croissant posé au bout de son lancer.
+static func is_returning(fragment: Fragment) -> bool:
+	return fragment.phase == Phase.RETURNING
+
+
+static func is_parked(fragment: Fragment) -> bool:
+	return fragment.phase == Phase.PARKED
+
+
+## Vague de l'ultime en cours : {origin, direction, reach, half_angle_deg}, vide sans vague.
+func cone_state() -> Dictionary:
+	if not is_instance_valid(_cone) or _cone_config.is_empty():
+		return {}
+	var progress := clampf(_cone_elapsed / float(_cone_config["travel_time"]), 0.0, 1.0)
+	return {"origin": _cone_origin, "direction": _cone_direction, "reach": float(_cone_config["distance"]) * progress,
+		"half_angle_deg": float(_cone_config["half_angle_deg"])}
+
+
 func reset() -> void:
 	_split_pending = false
 	if is_instance_valid(_cone):
@@ -412,6 +440,11 @@ func _advance(fragment: Fragment, duration: float, step: int, hits: RefCounted) 
 			if orb != null and orb.is_in_group("enemy_projectile") and hits.try_register(orb):
 				orb.call("reflect", (next - previous).normalized(), _player)
 				Combat.events().projectile_reflected.emit(orb, _player)
+				# Contre-sort (audit des héros 2026-12-05, §3.2 n° 5) : un renvoi rend de la recharge au Sceau
+				var counter: Dictionary = (_player.get("hero") as Dictionary).get("combos", {}).get("counter_spell", {})
+				if not counter.is_empty():
+					_player.call("cut_skill_cooldown", float(counter.get("refund_s", 0.5)))
+					_player.emit_signal("combo_cue", "counter_spell")
 	return progress >= 1.0 or not next.is_equal_approx(desired)
 
 

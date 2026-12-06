@@ -163,6 +163,33 @@
       "radius": 2.6,
       "damage": 10.0,
       "knockback": 10.0
+    },
+    "seal_carry": {
+      "_doc": "Sceau porté (audit des héros 2026-12-05, §3.2 n° 1) : la Comète (attaque en dash) dont la ruée traverse le Sceau posé l'entraîne de distance m dans sa direction (une fois par Comète).",
+      "name": "Sceau porté",
+      "distance": 3.0
+    },
+    "burning_return": {
+      "_doc": "Retour brûlant (audit des héros 2026-12-05, §3.2 n° 2) : un croissant qui revient et entre dans le Sceau (venu de l'extérieur) lui prend une pulsation (le Sceau en perd une) et brûle chaque ennemi qu'il croise sur la fin de son retour : damage (même valeur qu'une pulsation, skill.damage = 20) × skill_damage_mult, une fois par ennemi.",
+      "name": "Retour brûlant",
+      "damage": 20.0,
+      "hit_radius": 0.72
+    },
+    "ignited_shards": {
+      "_doc": "Éclats enflammés (audit des héros 2026-12-05, §3.2 n° 3) : un éclat de l'Éventail qui passe à moins de radius m d'un croissant posé (PARKED) s'enflamme : dégâts et explosion × damage_mult, et il explose au premier contact au lieu de traverser.",
+      "name": "Éclats enflammés",
+      "radius": 0.9,
+      "damage_mult": 1.5
+    },
+    "sealed_crown": {
+      "_doc": "Couronne scellée (audit des héros 2026-12-05, §3.2 n° 4) : quand la vague de l'ultime atteint le centre d'un Sceau actif, le Sceau détone aussitôt à detonation_mult × sa détonation normale.",
+      "name": "Couronne scellée",
+      "detonation_mult": 1.5
+    },
+    "counter_spell": {
+      "_doc": "Contre-sort (audit des héros 2026-12-05, §3.2 n° 5) : chaque projectile ennemi renvoyé par un croissant retire refund_s s à la recharge du Sceau.",
+      "name": "Contre-sort",
+      "refund_s": 0.5
     }
   },
   "balance": {
