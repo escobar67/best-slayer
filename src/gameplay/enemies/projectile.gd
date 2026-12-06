@@ -187,6 +187,13 @@ func _make_reflect_meter() -> void:
 		_reflect_pips.append(pip)
 
 
+## Projectile arrêté par un obstacle du héros (murs du Bastion relevé de Brèche) : il éclate sans toucher.
+func block() -> void:
+	if reflected:
+		return
+	_pop()
+
+
 func _pop() -> void:
 	set_physics_process(false)
 	remove_from_group("enemy_projectile")

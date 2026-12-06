@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos de Brèche** (audit des
+  héros 2026-12-05, §3.2 de `breche.md`). Riposte de faille (remparts relancés ≤ 0,3 s après un coup encaissé en garde :
+  traversants, étourdissent 0,5 s), Bélier blindé (dash en garde avec du stock : garde consommée, stock ajouté à l'onde
+  d'arrivée, tag `belier_blinde`), Rupture chargée (clic ≤ 12 ticks après une Poussée pleine = Rupture tout de suite),
+  Ancre de rempart (plongée ≤ 0,4 s après une convergence, réception à ≤ 2,5 m : faille depuis la convergence ×2, tag
+  `ancre_rempart`), Bastion relevé (ultime en garde avec ≥ 20 de stock : 3 murs 3 s qui arrêtent les tirs). Réglages :
+  `breche.json > combos`. Tests : `tests/integration/heroes/breche_audit_combos_test.gd`.
 - 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos du Fantassin** (audit des
   héros 2026-12-05, §3.2 de `fantassin.md`). Rattrapage en dash (dash à ≤ 1,2 m de la lame en vol depuis ≥ 0,25 s :
   rattrapage −50 % et clic suivant = finisher), Estoc dévorant (pointe de l'estoc plongeant sur une cible à 3 marques :

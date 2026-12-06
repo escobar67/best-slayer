@@ -206,6 +206,12 @@ var _dash_catch_ticks := 0
 var _lunge_invuln_above := -1
 ## Estoc chargé armé : ticks d'invulnérabilité à donner à la prochaine ruée (`start_lunge`)
 var _lunge_invuln_pending := 0
+## Bélier blindé (Brèche) : stock de garde emporté par le dash en cours, ajouté à l'onde d'arrivée
+var _ram_stock := 0.0
+## Rupture chargée (Brèche) : ticks pendant lesquels un clic lance aussitôt la Rupture (0 = fermé)
+var _rupture_ticks := 0
+## Ancre de rempart (Brèche) : point de convergence visé par la plongée en cours (INF = aucun)
+var _plunge_anchor := Vector3.INF
 ## Le coup de combo en cours a touché au moins un ennemi (Lame montante après un finisher qui touche)
 var _swing_landed := false
 var _pending_combo_link := ""
@@ -845,6 +851,7 @@ func _step(delta: float) -> void:
 	_plunge_recover = maxi(_plunge_recover - 1, 0)
 	_return_cut_ticks = maxi(_return_cut_ticks - 1, 0)
 	_dash_catch_ticks = maxi(_dash_catch_ticks - 1, 0)
+	_rupture_ticks = maxi(_rupture_ticks - 1, 0)
 	_burst_gain_lock_ticks = maxi(_burst_gain_lock_ticks - 1, 0)
 	_riposte_ticks = maxi(_riposte_ticks - 1, 0)
 	if _read_spent:
@@ -1104,6 +1111,11 @@ func _start_dash(input_dir: Vector3) -> void:
 	if hero_id == "breche":
 		_ram_armed = false
 		_roster_kit.begin_ram()
+		# Bélier blindé (audit des héros 2026-12-05, §3.2 n° 2) : la garde est consommée, son stock arme l'onde d'arrivée
+		_ram_stock = _roster_kit.take_guard_for_ram()
+		if _ram_stock > 0.0:
+			_ram_armed = true
+			combo_cue.emit("armored_ram")
 		velocity = _dash_direction * dash_speed * stat("dash_speed_mult")
 	if not is_on_floor():
 		_air_dash_used = true
@@ -1165,7 +1177,8 @@ func _finish_ram_tick(start: Vector3) -> void:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		special_attack.emit("ram_impact")
-		_roster_kit.ram_burst(_dash_attack_cfg)
+		_roster_kit.ram_burst(_dash_attack_cfg, _ram_stock)
+		_ram_stock = 0.0
 
 
 ## Vrai si un dash peut partir maintenant (recharge finie, pas étourdi, dash aérien libre, pas de verrou de héros).
@@ -1200,6 +1213,16 @@ func _end_dash() -> void:
 # --- Attaque ------------------------------------------------------------------
 
 func _request_attack() -> void:
+	# Rupture chargée (Brèche, audit des héros 2026-12-05, §3.2 n° 3) : un clic juste après une Poussée à pleine charge
+	# lance la Rupture tout de suite, sans attendre la récupération de la Poussée
+	if _rupture_ticks > 0 and not _dead and _stagger_ticks <= 0 and is_on_floor() and not is_attacking and not is_dashing:
+		_rupture_ticks = 0
+		_plunge_recover = 0
+		_combo_step = combo_damage.size() - 2
+		_attack_runner.combo_window_left = maxi(_attack_runner.combo_window_left, 1)
+		_start_attack()
+		combo_cue.emit("charged_rupture")
+		return
 	if _dead or _stagger_ticks > 0 or _plunging or _plunge_recover > 0 or _breche_locked() or _severe_casting() or _demain_casting():
 		return
 	if _moves.charging or _moves.diving:
@@ -1380,6 +1403,8 @@ func _start_plunge() -> void:
 	velocity.x *= 0.3
 	velocity.z *= 0.3
 	_plunge_windup = int(_plunge_cfg.get("windup_ticks", 0))
+	# Ancre de rempart (Brèche) : plongée lancée juste après la convergence de la Rupture
+	_plunge_anchor = _roster_kit.rupture_anchor() if hero_id == "breche" else Vector3.INF
 	if _plunge_windup > 0:
 		velocity = Vector3(0.0, float(_plunge_cfg.get("windup_rise", 0.0)), 0.0)
 		body.rotation.y = atan2(-_plunge_dir.x, -_plunge_dir.z)   # il fait face à l'endroit où la lame va se planter
@@ -1466,7 +1491,15 @@ func _plunge_land() -> void:
 	if hero_id == "breche":
 		_roster_kit.show_plunge(radius)
 		# Chute du rempart : la faille court en ligne devant lui (un ennemi déjà pris dans le cercle est épargné)
-		hits += int(_moves.plunge_line(global_position, _plunge_dir, radius, circle))
+		var anchor: Dictionary = hero.get("combos", {}).get("rupture_anchor", {})
+		if _plunge_anchor != Vector3.INF and Vector2(_plunge_anchor.x - global_position.x, _plunge_anchor.z - global_position.z).length() \
+				<= float(anchor.get("max_distance", 2.5)):
+			# Ancre de rempart : la faille repart du point de convergence, plus forte
+			hits += int(_moves.plunge_line(_plunge_anchor, _plunge_dir, 0.0, circle, float(anchor.get("damage_mult", 2.0)), "ancre_rempart"))
+			combo_cue.emit("rupture_anchor")
+		else:
+			hits += int(_moves.plunge_line(global_position, _plunge_dir, radius, circle))
+		_plunge_anchor = Vector3.INF
 	elif hero_id == "fantassin" and FantassinFx.enabled(self):
 		FantassinFx.plunge_impact(get_parent(), global_position, radius, _plunge_tip())
 		_pulse_sword(4.2)

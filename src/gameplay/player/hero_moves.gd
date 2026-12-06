@@ -334,6 +334,10 @@ func _release_push(forward: Vector3, ratio: float) -> void:
 	if hits > 0:
 		player.call("_hit_stop", Feedback.ms("heavy"))
 	player.set("_plunge_recover", int(c.get("recover_ticks", 12)))
+	# Rupture chargée (audit des héros 2026-12-05, §3.2 n° 3) : à pleine charge, un clic rapide lance la Rupture
+	var link: Dictionary = cfg.get("charged_rupture", {})
+	if ratio >= 1.0 and not link.is_empty():
+		player.set("_rupture_ticks", int(link.get("window_ticks", 12)))
 
 
 ## Éventail d'éclats (Sévère) : `count` éclats d'obsidienne en éventail droit devant elle.
@@ -532,7 +536,8 @@ func _fire_echo(echo: Dictionary) -> void:
 
 ## Faille en ligne devant Brèche à la réception de sa plongée : de `start_dist` (bord du cercle d'impact) jusqu'à
 ## `length` m plus loin. Les ennemis déjà touchés par le cercle (à moins de `start_dist`) sont épargnés.
-func plunge_line(center: Vector3, dir: Vector3, start_dist: float, already_hit: Array = []) -> int:
+func plunge_line(center: Vector3, dir: Vector3, start_dist: float, already_hit: Array = [], damage_mult := 1.0,
+		tag := "faille_ligne") -> int:
 	if not cfg.has("plunge_line"):
 		return 0
 	var c: Dictionary = cfg["plunge_line"]
@@ -544,8 +549,8 @@ func plunge_line(center: Vector3, dir: Vector3, start_dist: float, already_hit: 
 		var offset := node.global_position - center
 		if already_hit.has(node) or Vector2(offset.x, offset.z).length() <= start_dist:
 			continue
-		if Combat.hit(node, float(c.get("damage", 26.0)), center, float(c.get("knockback", 18.0)),
-				player.call("_hero_opts", {"tag": "faille_ligne", "area": true})) > 0:
+		if Combat.hit(node, float(c.get("damage", 26.0)) * damage_mult, center, float(c.get("knockback", 18.0)),
+				player.call("_hero_opts", {"tag": tag, "area": true})) > 0:
 			hits += 1
 	# Présentation : la faille court du bord du cercle vers l'avant (lueur violette de la Faille)
 	var violet := Color(0.62, 0.32, 1.0)
