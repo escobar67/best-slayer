@@ -1,9 +1,12 @@
 // Pierre des arcades de « La Fonderie » (moodboard « Arène industrielle ») : grand appareil gris-bleu,
 // joints sombres, suie au pied des murs, coulures de mousse sous les corniches. Mat, sans couleur de danger.
 // Double face : sert aussi aux ogives construites à la main.
+// Relief (2026-12-06, rendu AAA) : blocs biseautés aux arêtes usées, légèrement désaxés, grain et taches
+// (stone_relief.gdshaderinc). Cible : Forward+, Mobile, Compatibilité.
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://assets/shaders/occlusion_cutout.gdshaderinc"
+#include "res://assets/shaders/stone_relief.gdshaderinc"
 
 uniform vec3 block_a : source_color = vec3(0.17, 0.18, 0.20);
 uniform vec3 block_b : source_color = vec3(0.21, 0.22, 0.245);
@@ -32,11 +35,25 @@ void fragment() {
 		discard;
 	}
 	vec2 uv;
+	// Repère de la face (axes monde) et taille d'un bloc (m), pour le relief
+	vec3 axis_u;
+	vec3 axis_v;
+	vec2 block_m;
+	vec2 face_m;
 	if (abs(wnorm.y) > 0.7) {
 		uv = wpos.xz / vec2(block_w, block_w);           // dessus : dalles carrées
+		axis_u = vec3(1.0, 0.0, 0.0);
+		axis_v = vec3(0.0, 0.0, 1.0);
+		block_m = vec2(block_w);
+		face_m = wpos.xz;
 	} else {
-		float u = abs(wnorm.x) > abs(wnorm.z) ? wpos.z : wpos.x;
+		bool on_x = abs(wnorm.x) > abs(wnorm.z);
+		float u = on_x ? wpos.z : wpos.x;
 		uv = vec2(u / block_w, wpos.y / block_h);
+		axis_u = on_x ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+		axis_v = vec3(0.0, 1.0, 0.0);
+		block_m = vec2(block_w, block_h);
+		face_m = vec2(u, wpos.y);
 	}
 	uv.x += step(1.0, mod(floor(uv.y), 2.0)) * 0.5;
 	vec2 cell = floor(uv);
@@ -51,6 +68,13 @@ void fragment() {
 	col = mix(col, moss, streak * moss_amount);
 	// suie au pied
 	col *= mix(0.6, 1.0, smoothstep(0.0, 1.8, wpos.y));
+	// Relief : biseau des arêtes, bloc désaxé, grain ; arêtes usées un peu plus claires, taches
+	vec2 tilt = relief_bevel(f, block_m) + relief_warp(cell) + relief_grain(face_m);
+	float worn = relief_edge(f, block_m) * (1.0 - line);
+	col *= relief_stain(face_m) * (1.0 + worn * relief_edge_wear);
+	vec3 n = relief_normal(axis_u, axis_v, wnorm, tilt);
+	n = FRONT_FACING ? n : -n;   // double face : la face arrière prend la normale opposée
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = col;
-	ROUGHNESS = 0.95;
+	ROUGHNESS = 0.95 - worn * 0.1;
 }
