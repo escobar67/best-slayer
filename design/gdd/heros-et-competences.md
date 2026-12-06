@@ -111,6 +111,8 @@ rayon 2,5 → 3,2 m, recharge 5,5 → 3,6 s, flammèches 7 → 18. Rapport : `pr
 Audit des héros 2026-12-05 (`audits/heros-2026-12-05/severe.md` §2.8) : une pulsation de 32 tuait Faucheur, Tireur et Pétard, la
 détonation ne servait à rien en vague. Sceau : pulsation 32 → 20, rayon 3,2 → 3,6 m, détonation = 40 + 25 × pulsations déjà
 tombées (65 / 90 / 115) ; maximum 175 (166 avant), Sceau laissé seul 80 (128 avant).
+Audit des héros 2026-12-05 (`demain_9.md` §7) : Demain-9 combo 22/25/62 → 21/23/55, Aller-retour 34 → 38, marque 22 → 34, recharge
+3,0 → 2,6 s, plancher de recharge 1,0 → 1,4 s. Banc (cloud) : cible 120 → 116 DPS, part de la compétence 15 → 21 %.
 
 ### Héros 1 — Le Fantassin Consumé (Combattant, référence)
 

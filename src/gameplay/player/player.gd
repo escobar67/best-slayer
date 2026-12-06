@@ -1047,7 +1047,7 @@ func refund_dash_cooldown(fraction: float) -> void:
 
 
 ## Rend `fraction` de la recharge totale de la compétence, sans descendre sous le plancher du héros
-## (`skill.cooldown_cut_floor`, Demain-9 : 1 s). Augments « Boucle temporelle », « Chute ardente ».
+## (`skill.cooldown_cut_floor`, Demain-9 : 1,4 s). Augments « Boucle temporelle », « Chute ardente ».
 func refund_skill_cooldown(fraction: float) -> void:
 	cut_skill_cooldown(_skill_cooldown_total() * maxf(fraction, 0.0))
 
