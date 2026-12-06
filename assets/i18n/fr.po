@@ -1886,10 +1886,13 @@ msgid "guide.severe.croissants_chaque_en_lance"
 msgstr "Croissants · chaque [%s] en lance un, à gauche puis à droite. Quand tous sont partis, un clic de plus les écarte."
 
 msgid "guide.severe.sceau_de_braise_pour"
-msgstr "Sceau de braise · [%s] pour placer trois pulsations de feu devant toi."
+msgstr "Sceau de braise · [%s] pour placer quatre pulsations de feu devant toi."
 
 msgid "guide.severe.detonation_fais_toucher_la"
-msgstr "Détonation · Fais toucher la séparation à une cible dans le sceau."
+msgstr "Détonation · Fais toucher la séparation à une cible dans le sceau. Plus tu attends, plus elle frappe fort."
+
+msgid "guide.severe.braise_royale"
+msgstr "Braise royale · Tes croissants et tes tessons posent des braises (3 au plus). La détonation du Sceau les consume : +10 dégâts par braise."
 
 msgid "guide.severe.couronne_ardente_charge_une"
 msgstr "Couronne ardente · [%s] charge une seconde, puis frappe et repousse en cône devant toi."

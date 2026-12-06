@@ -93,7 +93,14 @@
     "echo_wave_reach": 1.4
   },
   "passive": {
-    "name": "Braise royale"
+    "name": "Braise royale",
+    "braise": {
+      "_doc": "Audit des héros 2026-12-05 : le passif était vide (GDD règle 5). Chaque croissant qui touche (et chaque projectile dont l'étiquette est dans from_tags) pose 1 braise sur la cible, max_stacks au plus, pendant duration s (relancée). La détonation du Sceau consomme les braises des ennemis qu'elle touche : damage_per_stack par braise (× skill_damage_mult, étiquette braise_royale). Sur un boss : +30 par détonation, environ +8 DPS.",
+      "max_stacks": 3,
+      "duration": 4.0,
+      "damage_per_stack": 10.0,
+      "from_tags": ["tesson", "eventail"]
+    }
   },
   "animation_bank": {
     "_doc": "Prototype du 2026-12-03 : clips pro reciblés depuis Quaternius UAL (CC0) par tools/art/recibler_ual_severe.gd, à la place des clips écrits à la main (tools/blender/severe_motion.py). enabled = false : retour aux clips d'origine. clips : clé du profil de roster_animator.gd (idle, combo, charge, skill, ultimate, hit, death…) -> nom du clip dans la bibliothèque. Lévitation, élévation, dash et plongeon gardent leurs clips propres (aucun équivalent dans la banque), l'ultime aussi (Couronne, validée par Juan David le 2026-12-05). Combo : lancers alternés main gauche, main droite, puis « Explosion » (bras levés puis frappe des deux bras) ; clic droit tenu : « Incantation », bras levé (tools/art/composer_severe.gd).",

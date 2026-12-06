@@ -38,6 +38,9 @@ var _zone_total := 0
 var _pulse_in := 0.0
 var _marks: Dictionary = {}
 var _clock := 0.0
+## Passif « Braise royale » (Sévère, audit des héros 2026-12-05) : braises posées par ennemi,
+## identifiant d'instance → [nombre, instant d'expiration sur `_clock`]
+var _braises := {}
 var _mark_sweep_in := 1.0
 var _ultimate_targets: Array[WeakRef] = []
 var _ultimate_origin := Vector3.ZERO
@@ -109,6 +112,7 @@ func _crescent_hit(enemy: Node3D, step: int, origin: Vector3) -> void:
 			"is_crit": crit,
 		}))
 	if landed > 0:
+		_add_braise(enemy)
 		on_melee_hit(enemy, step == 2)
 		player.ranged_attack_connected(enemy)
 		impact_feel(enemy, "heavy" if step == 2 else "projectile", crit)
@@ -436,8 +440,9 @@ func _detonate_braise_at(point: Vector3, any_range := false, completed := false)
 	# pour que la placer au bon moment soit la vraie décision du Sceau
 	var fallen := maxi(_zone_total - pulses_left, 0)
 	var detonation := float(skill_data.get("detonation_damage", 26.0)) + float(skill_data.get("detonation_per_pulse", 0.0)) * fallen
-	_area(_zone, _braise_radius() + float(skill_data.get("detonation_radius_bonus", 0.5)),
+	var touched := _area(_zone, _braise_radius() + float(skill_data.get("detonation_radius_bonus", 0.5)),
 		detonation * player.stat("braise_detonation_mult") + bonus, "detonation_braise")
+	_consume_braises(touched)
 	if _severe_new_fx():
 		SevereFx.eruption(player.get_parent(), _zone, _braise_radius() + float(skill_data.get("detonation_radius_bonus", 0.5)), 0.9)
 	if contained > 0.0:
@@ -722,6 +727,8 @@ func _bolt_hit(enemy: Node3D, bolt: Dictionary, origin: Vector3) -> void:
 		damage *= player.stat("skill_damage_mult")
 	if Combat.hit(enemy, damage, origin, float(bolt.get("knockback", 0.0)),
 			player._hero_opts({"tag": str(bolt["tag"]), "type": "feu"})) > 0:
+		if str(bolt["tag"]) in (passive_braise().get("from_tags", []) as Array):
+			_add_braise(enemy)
 		# Revue AAA (2026-11-25) : l'éclat qui touche s'entend et marque un court arrêt (il était muet)
 		impact_feel(enemy, "projectile")
 		if player._attack_sfx("impact") != "":
@@ -730,6 +737,42 @@ func _bolt_hit(enemy: Node3D, bolt: Dictionary, origin: Vector3) -> void:
 		SevereFx.bolt_hit(player.get_parent(), enemy.global_position + Vector3.UP * 0.7)
 	else:
 		Fx.flame(player.get_parent(), enemy.global_position + Vector3.UP * 0.7, Color(1.0, 0.5, 0.14, 0.9), 0.7, 0.3)
+
+
+## Réglages du passif « Braise royale » de Sévère (vide pour les autres héros).
+func passive_braise() -> Dictionary:
+	return Roster.data(id).get("passive", {}).get("braise", {}) as Dictionary
+
+
+## Braises encore vives sur `enemy` (0 si aucune ou expirées).
+func braise_count(enemy: Node3D) -> int:
+	var entry: Array = _braises.get(enemy.get_instance_id(), [0, 0.0])
+	return int(entry[0]) if float(entry[1]) > _clock else 0
+
+
+## Croissant ou tesson qui touche : +1 braise (au plus `max_stacks`), durée relancée.
+func _add_braise(enemy: Node3D) -> void:
+	var cfg := passive_braise()
+	if cfg.is_empty() or not is_instance_valid(enemy):
+		return
+	var count := mini(braise_count(enemy) + 1, int(cfg.get("max_stacks", 3)))
+	_braises[enemy.get_instance_id()] = [count, _clock + float(cfg.get("duration", 4.0))]
+
+
+## Détonation du Sceau : chaque ennemi touché perd ses braises et prend `damage_per_stack` par braise
+## (× `skill_damage_mult`, tag `braise_royale`). Le passif lie l'attaque et la compétence (GDD règle 5).
+func _consume_braises(touched: Array[Node3D]) -> void:
+	var cfg := passive_braise()
+	if cfg.is_empty():
+		return
+	for enemy in touched:
+		if not is_instance_valid(enemy):
+			continue
+		var count := braise_count(enemy)
+		_braises.erase(enemy.get_instance_id())
+		if count > 0:
+			_hit(enemy, float(cfg.get("damage_per_stack", 10.0)) * count, _zone, "braise_royale")
+			impact_feel(enemy, "heavy")
 
 
 func _bolt_end(bolt: Dictionary, position: Vector3, _struck: Node3D) -> void:
@@ -770,6 +813,7 @@ func reset() -> void:
 	_crown_scale = 1.0
 	_crown_pyres.clear()
 	_pyres_remaining = 0
+	_braises.clear()
 	_citadel_pending.clear()
 	_zero_point_echoes = 0
 	_heal_reserve = _heal_capacity()

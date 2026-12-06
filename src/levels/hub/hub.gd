@@ -347,6 +347,7 @@ func _combo_lines() -> Array[String]:
 				tr("guide.severe.eventail") % [attack, int(_combo_cfg("charge").get("count", [3, 7])[0]), int(_combo_cfg("charge").get("count", [3, 7])[1])],
 				tr("guide.severe.sceau_de_braise_pour") % skill,
 				tr("guide.severe.detonation_fais_toucher_la"),
+				tr("guide.severe.braise_royale"),
 				tr("guide.severe.couronne_ardente_charge_une") % ultimate,
 			]
 		"demain_9":

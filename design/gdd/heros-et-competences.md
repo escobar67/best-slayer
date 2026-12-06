@@ -116,6 +116,9 @@ Audit des héros 2026-12-05 (`demain_9.md` §7) : Demain-9 combo 22/25/62 → 21
 Audit des héros 2026-12-05 (`fantassin.md` §2.1, §2.4, §2.5) : Fantassin combo 10/10/34 → 12/12/30 (même total ; le coup 1 tue le
 Pétard), Estoc plongeant 34 → 26 et récupération 14 → 18, Lame montante seulement dans la fenêtre d'enchaînement
 (elle effaçait la récupération du coup : saut + estoc + finisher à 59-74 DPS contre 47,6). Banc du Fantassin inchangé.
+Passif de Sévère « Braise royale » (audit des héros 2026-12-05, il était vide) : chaque croissant, tesson ou projectile
+d'Éventail qui touche pose 1 braise (3 au plus, 4 s). La détonation du Sceau consomme les braises des ennemis touchés :
++10 par braise (× dégâts de compétence). Sur un boss, +30 par détonation, environ +8 DPS. Lie l'attaque et la compétence (règle 5).
 
 ### Héros 1 — Le Fantassin Consumé (Combattant, référence)
 
