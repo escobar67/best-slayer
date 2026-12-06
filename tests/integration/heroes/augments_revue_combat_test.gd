@@ -9,6 +9,7 @@ const Hub := preload("res://src/levels/hub/hub.tscn")
 const Menu := preload("res://src/ui/main_menu.tscn")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const Faucheur := preload("res://src/gameplay/enemies/enemy.tscn")
+const SevereCrescents := preload("res://src/gameplay/player/severe_crescents.gd")
 
 var _root: Node3D
 var _previous_hero: String
@@ -166,6 +167,44 @@ func test_severe_crown_ignites_and_bursts_beneath_a_target() -> void:
 	for i in 35:
 		kit.tick(0.02)
 	assert_int(tags.count("bûcher")).is_equal(1)
+
+
+## Refonte du légendaire (audit des héros 2026-12-05) : un ennemi pris dans deux bûchers est touché par les deux.
+func test_severe_crown_pyres_each_hit_an_enemy_standing_in_both() -> void:
+	# Arrange : deux bûchers à 2,4 m l'un de l'autre, la cible entre les deux
+	var scene := await _practice("severe", 30.0)
+	var hero: Node = scene[0]
+	var dummy: Node3D = scene[1]
+	var tags: Array[String] = []
+	dummy.struck.connect(func(packet: RefCounted) -> void: tags.append(str(packet.tag)))
+	hero.add_item(_catalog_card("crown_pyres"))
+	var kit: RefCounted = hero._roster_kit
+	var spot: Vector3 = hero.global_position + Vector3(0.0, 0.0, -6.0)
+	dummy.global_position = spot
+	await get_tree().physics_frame
+	kit._pyres_remaining = 2
+	# Act
+	kit._plant_crown_pyre(spot + Vector3(1.2, 0.0, 0.0))
+	kit._plant_crown_pyre(spot - Vector3(1.2, 0.0, 0.0))
+	for i in 40:
+		kit.tick(0.02)
+	# Assert
+	assert_int(tags.count("bûcher")).is_equal(2)
+
+
+## Refonte du légendaire (audit des héros 2026-12-05) : la seconde vague de Double couronne pose 3 braises.
+func test_severe_double_crown_echo_wave_lays_three_embers() -> void:
+	# Arrange
+	var scene := await _practice("severe", 3.0)
+	var hero: Node = scene[0]
+	var dummy: Node3D = scene[1]
+	hero.add_item(_catalog_card("couronne_echo_mult_legendaire"))
+	var kit: RefCounted = hero._roster_kit
+	kit._crown_echo_wave = true
+	# Act : une touche de la vague d'écho
+	kit._crescent_hit(dummy, SevereCrescents.ULTIMATE_HIT, hero.global_position)
+	# Assert
+	assert_int(kit.braise_count(dummy)).is_equal(int(hero.hero["ultimate"]["echo_braises"]))
 
 
 func test_demain_zero_point_hits_at_the_cast_origin_after_the_echoes() -> void:

@@ -68,6 +68,8 @@ var _unique_guard_burst_used := false
 var _crown_echo_in := -1.0
 var _crown_echo_dir := Vector3.FORWARD
 var _crown_scale := 1.0
+## Vrai pendant la seconde vague de « Double couronne » : ses touches posent des braises (`ultimate.echo_braises`)
+var _crown_echo_wave := false
 var _crown_pyres: Array[Dictionary] = []
 var _pyres_remaining := 0
 var _citadel_pending: Dictionary = {}
@@ -99,6 +101,9 @@ func _crescent_hit(enemy: Node3D, step: int, origin: Vector3) -> void:
 		if Combat.hit(enemy, float(ultimate_data["damage"]) * _crown_scale * player.stat("skill_damage_mult"), origin,
 				float(ultimate_data["knockback"]), player._hero_opts({"tag": "couronne", "type": "feu", "area": true})) > 0:
 			impact_feel(enemy, "ultimate")
+			if _crown_echo_wave:
+				for i in roundi(float(ultimate_data.get("echo_braises", 0)) * player.stat("couronne_echo_mult")):
+					_add_braise(enemy)
 			if _pyres_remaining > 0:
 				_plant_crown_pyre(enemy.global_position)
 		return
@@ -493,6 +498,7 @@ func ultimate(direction: Vector3) -> void:
 			player.add_shake(1.0)
 		"severe":
 			_crown_scale = 1.0
+			_crown_echo_wave = false
 			_crown_pyres.clear()
 			_pyres_remaining = int(ItemDB.special_param("crown_pyres", "max_pyres", 3.0)) if player.special_count("crown_pyres") > 0 else 0
 			crescents.release_ultimate(direction, ultimate_data, _floor_point(player.global_position))
@@ -623,7 +629,8 @@ func _plant_crown_pyre(position: Vector3) -> void:
 		if center.distance_squared_to(pyre["center"]) < radius * radius:
 			return
 	var delay := ItemDB.special_param("crown_pyres", "delay", 0.55)
-	_crown_pyres.append({"center": center, "release": _clock + delay, "hits": _crown_pyres[0]["hits"] if not _crown_pyres.is_empty() else {}})
+	# Refonte (audit des héros 2026-12-05) : chaque bûcher a son propre registre (avant : une touche pour tous)
+	_crown_pyres.append({"center": center, "release": _clock + delay, "hits": {}})
 	_pyres_remaining -= 1
 	SevereFx.scorch(player.get_parent(), center, radius, delay + 0.25)
 
@@ -633,7 +640,7 @@ func _tick_crown_pyres() -> void:
 		var pyre: Dictionary = _crown_pyres.pop_front()
 		var center: Vector3 = pyre["center"]
 		var radius := ItemDB.special_param("crown_pyres", "radius", 2.2)
-		var damage := float(ultimate_data["damage"]) * ItemDB.special_param("crown_pyres", "damage_ratio", 0.60)
+		var damage := float(ultimate_data["damage"]) * ItemDB.special_param("crown_pyres", "damage_ratio", 0.75)
 		SevereFx.eruption(player.get_parent(), center, radius)
 		Audio.play(player._attack_sfx("plunge", "severe_onde"), center)
 		for enemy in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
@@ -803,6 +810,7 @@ func _release_crown_echo() -> void:
 	if _crown_scale <= 0.0 or bool(player.get("_dead")):
 		_crown_scale = 1.0
 		return
+	_crown_echo_wave = true
 	# La première vague repousse ses cibles : la seconde porte plus loin (`echo_wave_reach`) pour les rattraper
 	var config := ultimate_data.duplicate()
 	config["distance"] = float(ultimate_data.get("distance", 6.0)) * float(ultimate_data.get("echo_wave_reach", 1.0))

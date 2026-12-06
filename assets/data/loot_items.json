@@ -575,9 +575,9 @@
 			"id": "couronne_echo_mult_legendaire",
 			"name": "Double couronne",
 			"rarity": "legendaire",
-			"description": "La Couronne ardente frappe une seconde fois, à 80 % de ses dégâts.",
+			"description": "La Couronne ardente frappe une seconde fois à pleins dégâts, et cette vague pose 3 braises.",
 			"stats": {
-				"couronne_echo_mult": 0.8
+				"couronne_echo_mult": 1.0
 			},
 			"family": "couronne_echo_mult",
 			"hero": "severe",
@@ -1089,10 +1089,11 @@
 			"stun": 0.6
 		},
 		"crown_pyres": {
+			"_doc": "Refonte (audit des héros 2026-12-05) : 0,6 → 0,75, et chaque bûcher touche pour son compte (avant : une touche au total par ennemi).",
 			"max_pyres": 3,
 			"radius": 2.2,
 			"delay": 0.55,
-			"damage_ratio": 0.6
+			"damage_ratio": 0.75
 		},
 		"zero_point": {
 			"radius": 3.6,
