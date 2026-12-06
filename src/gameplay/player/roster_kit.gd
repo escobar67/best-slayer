@@ -79,6 +79,18 @@ var _citadel_pending: Dictionary = {}
 var _guard_posed_at := -100.0
 ## Instant à partir duquel « Temps rendu » peut de nouveau remplir la réserve de Temps volé.
 var _reserve_ready_at := 0.0
+## Combos de Brèche (audit des héros 2026-12-05, §3.2) : fin de la fenêtre de Riposte de faille (horloge du kit)
+var _riposte_until := -100.0
+## Ancre de rempart : instant et point de la dernière convergence de la Rupture
+var last_convergence_at := -100.0
+var last_convergence_point := Vector3.ZERO
+## Ancre plongeante (Demain-9) : le temps de l'ancre est suspendu tant qu'un Piqué lancé ancre posée n'a pas atterri
+var anchor_held := false
+## Talon suspendu (Demain-9) : instant (horloge du kit) à partir duquel la remise de dash peut revenir
+var _heel_ready_at := 0.0
+## Bastion relevé : murs debout ({center, dir, visual}) et temps restant
+var _bastion_walls: Array[Dictionary] = []
+var _bastion_left := 0.0
 
 
 func _init(owner: CharacterBody3D, hero_id: String, data: Dictionary) -> void:
@@ -160,7 +172,15 @@ func guard_multiplier() -> float:
 	return float(skill_data.get("guard_damage_mult", 0.25)) if guard_left > 0.0 else 1.0
 
 
+## Réglages d'un combo du héros (`combos > name` de sa fiche), vide s'il n'existe pas.
+func _combo(name: String) -> Dictionary:
+	return (player.get("hero") as Dictionary).get("combos", {}).get(name, {})
+
+
 func store_impact(damage: float, soft := false) -> void:
+	# Riposte de faille : un vrai coup encaissé en garde ouvre la fenêtre de relance
+	if not soft and guard_left > 0.0 and not _combo("riposte").is_empty():
+		_riposte_until = _clock + float(_combo("riposte").get("window_s", 0.3))
 	if not soft and not _unique_guard_burst_used and player.special_count("unique_guard_burst") > 0:
 		_unique_guard_burst_used = true
 		_area(player.global_position, ItemDB.special_param("unique_guard_burst", "radius", 3.2),
@@ -200,10 +220,18 @@ func _throw_guard(direction: Vector3) -> void:
 	var reach := float(skill_data.get("range", 6.4))
 	var origin := player.global_position
 	var tag := "remparts_charges" if stored_impact > 0.0 else "remparts"
-	_launch_remparts(direction, reach, [0, 1], {
+	var impact := {
 		"damage": float(skill_data.get("damage", 42.0)) + stored_impact,
 		"tag": tag, "knockback": 5.0, "skill": true,
-	})
+	}
+	# Riposte de faille (audit des héros 2026-12-05, §3.2 n° 1) : relance juste après un coup encaissé, remparts
+	# traversants (chacun touche une fois) qui étourdissent
+	if _clock <= _riposte_until:
+		impact["pierce"] = true
+		impact["stun"] = float(_combo("riposte").get("stun_s", 0.5))
+		player.combo_cue.emit("riposte")
+	_riposte_until = -100.0
+	_launch_remparts(direction, reach, [0, 1], impact)
 	stored_impact = 0.0
 	Audio.play(player._attack_sfx("skill_throw", "breche_lance"), origin)
 	Audio.play("breche_skill_layer", origin)
@@ -259,6 +287,7 @@ func tick(delta: float) -> void:
 	if crescents:
 		crescents.tick(delta)
 		_tick_crown_pyres()
+		_tick_severe_combos()
 	bolts.tick(delta, player, _clip_path, _bolt_hit, _bolt_end)
 	if _crown_echo_in >= 0.0:
 		_crown_echo_in -= delta
@@ -275,6 +304,7 @@ func tick(delta: float) -> void:
 	if id == "breche":
 		_tick_volley(delta)
 		_tick_waves(delta)
+		_tick_bastion(delta)
 		if not _citadel_pending.is_empty() and _clock >= float(_citadel_pending["release"]):
 			_release_citadel(_citadel_pending["center"], _citadel_pending["radius"], _citadel_pending["damage"], true)
 			_citadel_pending.clear()
@@ -290,7 +320,7 @@ func tick(delta: float) -> void:
 			else:
 				stored_impact = 0.0
 				_guard_close()
-	if return_left > 0.0:
+	if return_left > 0.0 and not anchor_held:
 		return_left = maxf(return_left - delta, 0.0)
 		if return_left <= 0.0:
 			_clear_anchor()
@@ -437,7 +467,8 @@ func severe_plunge() -> int:
 	return hits
 
 
-func _detonate_braise_at(point: Vector3, any_range := false, completed := false) -> void:
+func _detonate_braise_at(point: Vector3, any_range := false, completed := false, mult := 1.0,
+		tag := "detonation_braise") -> void:
 	if (_zone_left <= 0 and not completed) or (not any_range and point.distance_to(_zone) > _braise_radius()):
 		return
 	var pulses_left := _zone_left
@@ -451,7 +482,7 @@ func _detonate_braise_at(point: Vector3, any_range := false, completed := false)
 	var fallen := maxi(_zone_total - pulses_left, 0)
 	var detonation := float(skill_data.get("detonation_damage", 26.0)) + float(skill_data.get("detonation_per_pulse", 0.0)) * fallen
 	var touched := _area(_zone, _braise_radius() + float(skill_data.get("detonation_radius_bonus", 0.5)),
-		detonation * player.stat("braise_detonation_mult") + bonus, "detonation_braise")
+		(detonation * player.stat("braise_detonation_mult") + bonus) * mult, tag)
 	_consume_braises(touched)
 	if _severe_new_fx():
 		SevereFx.eruption(player.get_parent(), _zone, _braise_radius() + float(skill_data.get("detonation_radius_bonus", 0.5)), 0.9)
@@ -466,6 +497,12 @@ func on_dash_hit(target: Node3D) -> void:
 		"severe":
 			_area(target.global_position, 1.4, 7.0, "braise_dash")
 		"demain_9":
+			# Talon suspendu (audit des héros 2026-12-05, §3.2 n° 5) : percée sur une cible marquée, remise de dash
+			var heel := _combo("heel_refund")
+			if not heel.is_empty() and is_marked(target) and _clock >= _heel_ready_at:
+				_heel_ready_at = _clock + float(heel.get("cooldown_s", 2.0))
+				player.refund_dash_cooldown(float(heel.get("dash_refund", 0.5)))
+				player.combo_cue.emit("heel_refund")
 			_marks[target.get_instance_id()] = _clock + float(skill_data.get("mark_time", 3.0))
 			Fx.ground_hit(player.get_parent(), target.global_position, 0.55, Color(accent, 0.85), 0.2)
 
@@ -478,6 +515,10 @@ func ultimate(direction: Vector3) -> void:
 			# Légendaire « Citadelle chargée » : le stock de garde s'ajoute à la vague (× `citadel_stock_mult`),
 			# puis Brèche reste en garde un instant pour encaisser la riposte (stock du prochain lancer)
 			var charged: float = player.stat("citadel_stock_mult")
+			# Bastion relevé (audit des héros 2026-12-05, §3.2 n° 5) : ultime en garde avec assez de stock
+			var bastion := _combo("bastion")
+			var raise_bastion := not bastion.is_empty() and guard_left > 0.0 \
+				and stored_impact >= float(bastion.get("min_stock", 20.0))
 			# Audit des héros 2026-12-05 : sans le légendaire, le stock de garde s'ajoute aussi (× `stock_ratio`) au lieu d'être jeté
 			damage += stored_impact * (charged + float(ultimate_data.get("stock_ratio", 0.0)))
 			guard_left = 0.0
@@ -488,6 +529,8 @@ func ultimate(direction: Vector3) -> void:
 				_prepare_citadel_pull(center, radius, damage)
 			else:
 				_release_citadel(center, radius, damage)
+			if raise_bastion:
+				_raise_bastion(center, direction, bastion)
 			if charged > 0.0:
 				guard_left = float(ultimate_data.get("charged_guard_time", 3.0))
 				_guard_posed_at = _clock
@@ -528,6 +571,68 @@ func ultimate(direction: Vector3) -> void:
 			_echo_left = float(ultimate_data.get("echo_delay", 0.35))
 			_step_in = 0.0
 			Audio.play(player._attack_sfx("ult_release", "demain_echo"), _ultimate_origin)
+
+
+## Bastion relevé : `walls` murs debout autour de `center` (le premier dans l'axe `direction`) pendant `duration_s` s.
+func _raise_bastion(center: Vector3, direction: Vector3, c: Dictionary) -> void:
+	_clear_bastion()
+	var count := maxi(int(c.get("walls", 3)), 1)
+	var flat := Vector3(direction.x, 0.0, direction.z)
+	flat = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
+	var model := player.get_node_or_null("Body/Model")
+	var source: Node3D = model.find_child("RempartL", true, false) as Node3D if model else null
+	for i in count:
+		var dir := flat.rotated(Vector3.UP, TAU * float(i) / float(count))
+		var at := _floor_point(center + dir * float(c.get("distance", 2.8)))
+		var visual: Node3D = null
+		if source != null:
+			visual = source.duplicate() as Node3D
+			player.get_parent().add_child(visual)
+			visual.visible = true
+			visual.global_position = at
+			visual.global_basis = Basis.looking_at(dir, Vector3.UP).scaled(source.global_basis.get_scale())
+		_bastion_walls.append({"center": at, "dir": dir, "visual": visual})
+		if _breche_new_fx():
+			BrecheFx.wave(player.get_parent(), at, 1.0, 0.25, 0.5, player.global_position)
+		else:
+			Fx.ground_hit(player.get_parent(), at, 1.0, Color(accent, 0.85), 0.25)
+	_bastion_left = float(c.get("duration_s", 3.0))
+	player.combo_cue.emit("bastion")
+
+
+## Les murs du Bastion détruisent les projectiles ennemis qui les touchent ; ils tombent à la fin du temps.
+func _tick_bastion(delta: float) -> void:
+	if _bastion_walls.is_empty():
+		return
+	_bastion_left -= delta
+	if _bastion_left <= 0.0:
+		_clear_bastion()
+		return
+	var c := _combo("bastion")
+	var width := float(c.get("width", 2.6))
+	var thickness := float(c.get("thickness", 0.8))
+	for wall: Dictionary in _bastion_walls:
+		var dir: Vector3 = wall["dir"]
+		var side := dir.rotated(Vector3.UP, PI * 0.5)
+		var origin: Vector3 = (wall["center"] as Vector3) - side * width * 0.5
+		for area in HitQuery.box(player.get_world_3d(), origin, side, width, thickness * 0.5, HitQuery.LAYER_PROJECTILE, [player]):
+			var shot := area.get_parent() as Node3D
+			if shot != null and shot.is_in_group("enemy_projectile") and shot.has_method("block"):
+				shot.call("block")
+
+
+## Nombre de murs du Bastion encore debout.
+func bastion_walls() -> int:
+	return _bastion_walls.size()
+
+
+func _clear_bastion() -> void:
+	for wall: Dictionary in _bastion_walls:
+		var visual: Node3D = wall.get("visual")
+		if is_instance_valid(visual):
+			visual.queue_free()
+	_bastion_walls.clear()
+	_bastion_left = 0.0
 
 
 func ultimate_travelling() -> bool:
@@ -802,13 +907,91 @@ func _bolt_end(bolt: Dictionary, position: Vector3, _struck: Node3D) -> void:
 	if str(bolt.get("tag", "")) != "eventail":
 		return
 	var radius := float(bolt.get("blast_radius", 1.5))
+	var blast_tag := "eclat_enflamme" if bool(bolt.get("ignited", false)) else "eventail_explosion"
 	for enemy in HitQuery.disc(player.get_world_3d(), position, radius, HitQuery.LAYER_ENEMY, [player]):
 		Combat.hit(enemy, float(bolt.get("blast_damage", 12.0)), position, 0.0,
-			player._hero_opts({"tag": "eventail_explosion", "type": "feu", "area": true}))
+			player._hero_opts({"tag": blast_tag, "type": "feu", "area": true}))
 	if _severe_new_fx():
 		SevereFx.eruption(player.get_parent(), _floor_point(position), radius, 0.6)
 	else:
 		Fx.ground_hit(player.get_parent(), _floor_point(position), radius, Color(accent, 0.85))
+
+
+## Sceau porté (audit des héros 2026-12-05, §3.2 n° 1) : la Comète qui passe de `from` à `to` à travers le Sceau
+## l'entraîne de `seal_carry.distance` m dans `dir`. Renvoie vrai si le Sceau a bougé.
+func carry_seal(from: Vector3, to: Vector3, dir: Vector3) -> bool:
+	var c := _combo("seal_carry")
+	if c.is_empty() or _zone_left <= 0:
+		return false
+	var a := Vector2(from.x, from.z)
+	var b := Vector2(to.x, to.z)
+	var z := Vector2(_zone.x, _zone.z)
+	if Geometry2D.get_closest_point_to_segment(z, a, b).distance_to(z) > _braise_radius():
+		return false
+	var flat := Vector3(dir.x, 0.0, dir.z).normalized()
+	_zone = _floor_point(_zone + flat * float(c.get("distance", 3.0)))
+	_show_seal()
+	player.combo_cue.emit("seal_carry")
+	return true
+
+
+## Combos de Sévère liés aux croissants et au Sceau (audit des héros 2026-12-05, §3.2 n° 2, 3, 4), après leur tick.
+func _tick_severe_combos() -> void:
+	var burn := _combo("burning_return")
+	var ignite := _combo("ignited_shards")
+	var parked: Array[Vector3] = []
+	for fragment in crescents.fragments():
+		var pos := fragment.mesh.global_position
+		if SevereCrescents.is_parked(fragment):
+			parked.append(pos)
+		if not SevereCrescents.is_returning(fragment):
+			fragment.burning = false
+		elif not burn.is_empty():
+			# Retour brûlant : traverser le Sceau lui prend une pulsation, puis le croissant brûle ce qu'il croise
+			# (il doit y entrer : un croissant posé dans le Sceau ne lui prend rien en revenant)
+			var radius := _braise_radius()
+			if not fragment.burning and _zone_left > 0 and Vector2(pos.x - _zone.x, pos.z - _zone.z).length() <= radius \
+					and Vector2(fragment.last_pos.x - _zone.x, fragment.last_pos.z - _zone.z).length() > radius:
+				fragment.burning = true
+				fragment.burn_hits.reset()
+				_zone_left -= 1
+				if _zone_left <= 0:
+					_clear_seal()
+				player.combo_cue.emit("burning_return")
+			if fragment.burning:
+				for enemy in HitQuery.sweep(player.get_world_3d(), fragment.last_pos, pos, float(burn.get("hit_radius", 0.72)),
+						HitQuery.LAYER_ENEMY, [player]):
+					if fragment.burn_hits.try_register(enemy):
+						_hit(enemy, float(burn.get("damage", 20.0)), fragment.last_pos, "retour_brulant")
+		fragment.last_pos = pos
+	# Éclats enflammés : un éclat de l'Éventail qui frôle un croissant posé s'enflamme
+	if not ignite.is_empty() and not parked.is_empty():
+		var reach := float(ignite.get("radius", 0.9))
+		for bolt: Dictionary in bolts.active():
+			if str(bolt.get("tag", "")) != "eventail" or bool(bolt.get("ignited", false)):
+				continue
+			for point in parked:
+				if (bolt["pos"] as Vector3).distance_to(point) <= reach:
+					var mult := float(ignite.get("damage_mult", 1.5))
+					bolt["ignited"] = true
+					bolt["piercing"] = false
+					bolt["damage"] = float(bolt.get("damage", 0.0)) * mult
+					bolt["blast_damage"] = float(bolt.get("blast_damage", 0.0)) * mult
+					if _severe_new_fx():
+						SevereFx.embers(player.get_parent(), point, 6, 0.4, 0.4, 0.8)
+					player.combo_cue.emit("ignited_shards")
+					break
+	# Couronne scellée : la vague de l'ultime qui atteint le centre du Sceau le fait détoner, plus fort
+	var crown := _combo("sealed_crown")
+	if not crown.is_empty() and _zone_left > 0:
+		var cone := crescents.cone_state()
+		if not cone.is_empty():
+			var to_zone := Vector3(_zone.x - (cone["origin"] as Vector3).x, 0.0, _zone.z - (cone["origin"] as Vector3).z)
+			var flat := Vector3((cone["direction"] as Vector3).x, 0.0, (cone["direction"] as Vector3).z)
+			if to_zone.length() <= float(cone["reach"]) and (to_zone.length() < 0.01 \
+					or rad_to_deg(flat.angle_to(to_zone)) <= float(cone["half_angle_deg"])):
+				_detonate_braise_at(_zone, true, false, float(crown.get("detonation_mult", 1.5)), "couronne_scellee")
+				player.combo_cue.emit("sealed_crown")
 
 
 ## Augment « Double couronne » : seconde vague de la Couronne ardente, à `couronne_echo_mult` des dégâts.
@@ -830,6 +1013,7 @@ func _release_crown_echo() -> void:
 
 func reset() -> void:
 	_guard_close()
+	_clear_bastion()
 	if crescents:
 		crescents.reset()
 	bolts.clear()
@@ -864,8 +1048,24 @@ func reset() -> void:
 	_clear_seal()
 
 
+## Vrai si `enemy` porte la marque de l'Aller-retour (Demain-9).
+func is_marked(enemy: Node3D) -> bool:
+	return float(_marks.get(enemy.get_instance_id(), -1.0)) >= _clock
+
+
+## Pose la marque de l'Aller-retour (Paradoxe : cibles d'un écho déclenché par le retour).
+func mark(enemy: Node3D) -> void:
+	_mark(enemy)
+
+
+## Point de l'ancre posée, `Vector3.INF` sans ancre (Élan inversé).
+func anchor_point() -> Vector3:
+	return _anchor if return_left > 0.0 else Vector3.INF
+
+
 func _return_to_anchor() -> void:
 	var start := player.global_position
+	anchor_held = false
 	var offset := _anchor - start
 	offset.y = 0.0
 	player.face_direction(offset)
@@ -885,11 +1085,20 @@ func _return_to_anchor() -> void:
 			finish + Vector3.UP * 0.9, 0.85, HitQuery.LAYER_ENEMY, [player]):
 		var key := enemy.get_instance_id()
 		var bonus := float(skill_data.get("mark_bonus", 34.0)) if float(_marks.get(key, -1.0)) >= _clock else 0.0
+		# Contre-temps (audit des héros 2026-12-05, §3.2 n° 4) : le retour interrompt une préparation, quel que soit le recul
+		var in_windup: bool = not _combo("counter_time").is_empty() and enemy.has_method("interrupt_windup") \
+			and bool(enemy.call("is_winding_up"))
 		var landed := _hit(enemy, float(skill_data.get("damage", 38.0)) + bonus, start,
 			"retour_marque" if bonus > 0.0 else "retour")
+		if landed > 0 and in_windup and bool(enemy.call("interrupt_windup", player)):
+			player.combo_cue.emit("counter_time")
 		if landed > 0 and bonus > 0.0:
 			_marks.erase(key)
 			marked_hit = true
+	# Paradoxe (audit des héros 2026-12-05, §3.2 n° 1) : le retour qui traverse un écho en attente le déclenche
+	var moves: RefCounted = player.get("_moves")
+	if moves != null and not _combo("paradox").is_empty():
+		moves.call("trigger_paradox", start, finish, float(_combo("paradox").get("damage_ratio", 1.0)))
 	if marked_hit:
 		player.refund_dash_cooldown(player.stat("runner_dash_refund"))
 		# Augment « Boucle temporelle » : le retour marqué rend une part de la recharge de l'Aller-retour
@@ -942,6 +1151,29 @@ func begin_ram() -> void:
 	_dash_hits.clear()
 
 
+## Bélier blindé (audit des héros 2026-12-05, §3.2 n° 2) : un dash en garde consomme la garde et emporte le stock
+## (× `armored_ram.stock_mult`). Renvoie le stock emporté (0 hors garde ou sans le combo).
+func take_guard_for_ram() -> float:
+	var c := _combo("armored_ram")
+	if c.is_empty() or guard_left <= 0.0:
+		return 0.0
+	var stock := stored_impact * float(c.get("stock_mult", 1.0))
+	guard_left = 0.0
+	stored_impact = 0.0
+	_riposte_until = -100.0
+	_guard_close()
+	return stock
+
+
+## Ancre de rempart : point de convergence de la Rupture si elle a eu lieu dans les `window_s` dernières secondes,
+## sinon `Vector3.INF`.
+func rupture_anchor() -> Vector3:
+	var c := _combo("rupture_anchor")
+	if c.is_empty() or _clock - last_convergence_at > float(c.get("window_s", 0.4)):
+		return Vector3.INF
+	return last_convergence_point
+
+
 func ram_segment(start: Vector3, end: Vector3, config: Dictionary) -> void:
 	for enemy in HitQuery.sweep(player.get_world_3d(), start + Vector3.UP * 0.85,
 			end + Vector3.UP * 0.85, float(config["hit_radius"]), HitQuery.LAYER_ENEMY, [player]):
@@ -958,9 +1190,11 @@ func ram_segment(start: Vector3, end: Vector3, config: Dictionary) -> void:
 			player.add_shake(0.28)
 
 
-func ram_burst(config: Dictionary) -> void:
+## Onde d'arrivée du Bélier ; `stock` = stock de garde emporté par un Bélier blindé, ajouté aux dégâts.
+func ram_burst(config: Dictionary, stock := 0.0) -> void:
 	_start_wave(_floor_point(player.global_position), float(config["radius"]) * player.stat("ram_wave_mult"), 0.20, {
-		"damage": float(config["damage"]) * player.stat("ram_damage_mult"), "knockback": config["knockback"], "tag": "dash_attack",
+		"damage": float(config["damage"]) * player.stat("ram_damage_mult") + stock,
+		"knockback": config["knockback"], "tag": "belier_blinde" if stock > 0.0 else "dash_attack",
 	}, 0.35)
 	Audio.play(player._attack_sfx("quake", "breche_coup"), player.global_position)
 	Audio.play("breche_shockwave", player.global_position)
@@ -994,7 +1228,10 @@ func _launch_remparts(direction: Vector3, reach: float, sides: Array, impact: Di
 		var end := _clip_path(start, center if converges else start + edge * reach)
 		if _breche_new_fx():
 			BrecheFx.rempart_launch(wall, end - start, impact.get("skill", false), converges)
-		paths.append({"start": start, "end": end, "previous": start, "wall": wall, "original": original})
+		var path := {"start": start, "end": end, "previous": start, "wall": wall, "original": original}
+		if bool(impact.get("pierce", false)):
+			path["hits"] = {}   # Riposte de faille : chaque rempart a son propre registre
+		paths.append(path)
 	_volleys.append({"paths": paths, "elapsed": 0.0, "hits": {}, "impact": impact, "center": center})
 
 
@@ -1020,7 +1257,7 @@ func _tick_volley(delta: float) -> void:
 				for enemy in HitQuery.sweep(player.get_world_3d(), path.previous, next, width,
 						HitQuery.LAYER_ENEMY, [player]):
 					if _clear_to_enemy(start, enemy):
-						_hit_once(enemy, volley.hits, volley.impact, start, true)
+						_hit_once(enemy, path.get("hits", volley.hits), volley.impact, start, true)
 				path.previous = next
 			var original: Node3D = path.original
 			var back := clampf((float(volley.elapsed) - OUTBOUND) / (VOLLEY_TIME - OUTBOUND), 0.0, 1.0)
@@ -1031,6 +1268,8 @@ func _tick_volley(delta: float) -> void:
 			wall.global_basis = original.global_basis.rotated(Vector3.UP, sin(progress * PI) * (0.28 if original.name == "RempartL" else -0.28))
 		if previous < OUTBOUND and progress >= 1.0 and volley.impact.has("convergence"):
 			var center := _floor_point(volley.center)
+			last_convergence_at = _clock
+			last_convergence_point = center
 			_start_wave(center, float(volley.impact.radius), 0.19, volley.impact, 0.30, volley.hits)
 			# Le son de la convergence est dans `sfx > finisher` (joué au lancer, l'entrechoc arrive 0,16 s après)
 			player.add_shake(0.48)

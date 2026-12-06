@@ -590,6 +590,22 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 	_on_hit(effective)
 
 
+## Vrai pendant la préparation d'une attaque (télégraphe visible).
+func is_winding_up() -> bool:
+	return not is_dead and ai_phase == Phase.WINDUP
+
+
+## Interrompt la préparation sans condition de recul (Contre-temps de Demain-9, audit des héros 2026-12-05) : mêmes
+## limites que l'interruption R7 (ni Élite, ni boss, ni préparation non interruptible). Renvoie vrai si interrompu.
+func interrupt_windup(source: Object) -> bool:
+	if not is_winding_up() or is_elite or not _uses_skeleton() or not bool(data.get("interruptible", true)):
+		return false
+	set_phase(Phase.RECOVER)
+	interrupted.emit(self)
+	Combat.events().interrupted.emit(self, source)
+	return true
+
+
 ## Point d'ancrage des chiffres de dégâts (écouteur Feedback).
 func damage_number_anchor() -> Vector3:
 	return global_position + Vector3(0.0, 2.0 * _visual_scale + 0.4, 0.0)

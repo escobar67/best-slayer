@@ -11,6 +11,35 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos de Demain-9** (audit des
+  héros 2026-12-05, §3.2 de `demain_9.md`). Paradoxe (retour qui traverse un écho en attente : il part tout de suite à
+  100 % et marque), Ancre plongeante (Piqué ancre posée : l'ancre attend l'atterrissage, 3e rebond −0,5 s sur
+  l'Aller-retour), Élan inversé (écho d'Élan plein, ancre posée : part de l'ancre vers Demain-9), Contre-temps (retour
+  qui touche un ennemi en préparation : interrompu, + jauge d'ultime ; ni Élite ni boss), Talon suspendu (percée sur
+  une cible marquée : −50 % de recharge du dash, une fois par 2 s). Réglages : `demain_9.json > combos`. Tests :
+  `tests/integration/heroes/demain_9_audit_combos_test.gd`. `enemy_base.gd` : `is_winding_up`, `interrupt_windup`.
+- 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos de Sévère** (audit des
+  héros 2026-12-05, §3.2 de `severe.md`). Sceau porté (Comète à travers le Sceau : il avance de 3 m), Retour brûlant
+  (croissant qui revient en traversant le Sceau : lui prend une pulsation et brûle, 20), Éclats enflammés (éclat de
+  l'Éventail qui frôle un croissant posé : ×1,5 et explose au contact), Couronne scellée (vague de l'ultime qui atteint
+  le Sceau : détonation ×1,5), Contre-sort (tir renvoyé par un croissant : −0,5 s sur la recharge du Sceau). Réglages :
+  `severe.json > combos`. Tests : `tests/integration/heroes/severe_audit_combos_test.gd`.
+- 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos de Brèche** (audit des
+  héros 2026-12-05, §3.2 de `breche.md`). Riposte de faille (remparts relancés ≤ 0,3 s après un coup encaissé en garde :
+  traversants, étourdissent 0,5 s), Bélier blindé (dash en garde avec du stock : garde consommée, stock ajouté à l'onde
+  d'arrivée, tag `belier_blinde`), Rupture chargée (clic ≤ 12 ticks après une Poussée pleine = Rupture tout de suite),
+  Ancre de rempart (plongée ≤ 0,4 s après une convergence, réception à ≤ 2,5 m : faille depuis la convergence ×2, tag
+  `ancre_rempart`), Bastion relevé (ultime en garde avec ≥ 20 de stock : 3 murs 3 s qui arrêtent les tirs). Réglages :
+  `breche.json > combos`. Tests : `tests/integration/heroes/breche_audit_combos_test.gd`.
+- 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos du Fantassin** (audit des
+  héros 2026-12-05, §3.2 de `fantassin.md`). Rattrapage en dash (dash à ≤ 1,2 m de la lame en vol depuis ≥ 0,25 s :
+  rattrapage −50 % et clic suivant = finisher), Estoc dévorant (pointe de l'estoc plongeant sur une cible à 3 marques :
+  arrachage 36 + éclat, sans réduire la recharge), Moulinet-Lame (lame lancée pendant les ticks actifs du Moulinet
+  + 6 ticks de tolérance : 8 lames en cercle, ½ dégâts, 6 m), Estoc chargé armé (relâché dans la fenêtre de rappel :
+  bonus de rappel ×2 et 4 premiers ticks invulnérables ; le rappel ne coupe plus la charge), Lame montante ×1,5 après
+  un finisher qui touche. Réglages `fantassin.json > combos` (`dash_catch`, `plunge_devour`, `spin_throw`,
+  `armed_thrust`, `jump_cancel.finisher_mult`) ; code `player.gd`, `hero_moves.gd`, `boomerang.gd` ; tests
+  `tests/integration/heroes/fantassin_audit_combos_test.gd` (11). data_version 151. Non joué à la main.
 - 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA ») : **liseré de préparation plus fin** (rendu AAA, écart
   n° 3 : en préparation d'attaque, le liseré rouge additif couvrait tout le corps fin des Faucheurs, la mêlée devenait un
   amas rose uni). Éclat du corps en préparation `telegraph_body_mix` 0,04 → 0,015. `RimFlash.configure` lit `feedback.json > rim > telegraph_sharpness` (6) et `hit_sharpness` (3,

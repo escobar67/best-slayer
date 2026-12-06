@@ -55,6 +55,9 @@ func test_breche_blocks_and_a_thrown_rempart_spends_stored_impact() -> void:
 	var damage := Combat.hit(hero, 40.0, hero.global_position + Vector3.FORWARD, 0.0, {"team": "enemy"})
 	assert_int(damage).is_less(40)
 	assert_float(kit.stored_impact).is_greater(0.0)
+	# Hors de la fenêtre de Riposte de faille (combo de l'audit des héros 2026-12-05) : un seul rempart touche
+	for i in 24:
+		kit.tick(1.0 / 60.0)
 	hero._use_skill()
 	assert_float(kit.stored_impact).is_equal(0.0)
 	assert_int(dummy._last).is_equal(0)
