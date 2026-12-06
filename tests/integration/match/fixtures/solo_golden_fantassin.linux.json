@@ -1,7 +1,7 @@
 {
-	"damage_dealt": 410,
+	"damage_dealt": 463,
 	"enemies_alive": 1,
-	"health_x100": 8100,
+	"health_x100": 5300,
 	"hero": "fantassin",
 	"inventory": [
 		"recall_rust_marks_rare",
@@ -42,14 +42,14 @@
 				"tranchant_de_retour"
 			],
 			"picked": "recharge_rare",
-			"tick": 3555
+			"tick": 3537
 		}
 	],
 	"phase": 1,
 	"position_cm": [
-		-869,
+		-901,
 		0,
-		627
+		709
 	],
 	"result": "",
 	"seed": 20261121,
@@ -85,7 +85,7 @@
 			"best_boss_time": 0.0,
 			"boss_started": -1.0,
 			"bosses_killed": 0,
-			"max_streak": 5,
+			"max_streak": 4,
 			"wave": 1
 		},
 		"tick": 3600

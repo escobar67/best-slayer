@@ -13,10 +13,11 @@
 	},
 	"attack": {
 		"name": "Combo d'épée",
+		"_doc_audit": "Audit des héros 2026-12-05 : 10/10/34 → 12/12/30, même total (54) et même DPS ; le coup 1 tue le Pétard (12 PV) qui survivait puis explosait au contact.",
 		"combo_damage": [
-			10.0,
-			10.0,
-			34.0
+			12.0,
+			12.0,
+			30.0
 		],
 		"combo_knockback": [
 			4.0,
@@ -59,12 +60,13 @@
 		"knockback": 10.0,
 		"radius": 2.6,
 		"fall_speed": 24.0,
-		"recover_ticks": 14,
+		"recover_ticks": 18,
 		"windup_ticks": 9,
 		"windup_rise": 2.2,
 		"stab_offset": 0.6,
 		"stab_radius": 0.8,
-		"stab_damage": 34.0,
+		"_doc_audit": "Audit des héros 2026-12-05 : saut + estoc + finisher battait le combo (59 à 74 DPS contre 47,6). Estoc 34 → 26, récupération 14 → 18 ; Lame montante seulement dans la fenêtre d'enchaînement (window_only).",
+		"stab_damage": 26.0,
 		"stab_rust_marks": 1
 	},
 	"skill": {
@@ -134,6 +136,7 @@
 		},
 		"jump_cancel": {
 			"name": "Lame montante",
+			"window_only": true,
 			"damage": 14.0,
 			"knockback": 6.0,
 			"half_angle_deg": 60.0,

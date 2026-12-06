@@ -367,6 +367,10 @@ func on_jump(was_attacking: bool, window_open: bool, was_on_floor: bool) -> bool
 	if not cfg.has("jump_cancel") or not was_on_floor or not (was_attacking or window_open):
 		return false
 	var c: Dictionary = cfg["jump_cancel"]
+	# Audit des héros 2026-12-05 : `window_only`, le coup de saut ne part que dans la fenêtre d'enchaînement, plus
+	# pendant la récupération d'un coup qu'il effaçait (boucle saut, estoc plongeant, finisher à 74 DPS)
+	if bool(c.get("window_only", false)) and (was_attacking or not window_open):
+		return false
 	var forward: Vector3 = player.call("aim_forward")   # vers le viseur (morceau 2 du viseur fixe)
 	match hero_id:
 		"fantassin":

@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 nuit (Claude, fil « Rééquilibrer les kits des 4 héros ») : **saut et estoc du Fantassin** (audit des héros,
+  priorité 2). Combo 12/12/30 (le coup 1 tue le Pétard), estoc plongeant 34 → 26, récupération 14 → 18 ; la Lame montante
+  ne sort que dans la fenêtre de combo (`jump_cancel.window_only`, `hero_moves.gd > on_jump`). Référence du test d'or
+  réécrite (commit à part). Banc inchangé (89 / 417 / 462). data_version 143. Non joué à la main.
 - 2026-12-05 nuit (Claude, fil « Rééquilibrer les kits des 4 héros ») : **combo de Demain-9 rabotée** (audit des héros,
   priorité 2). Combo 21/23/55, Ricochet 38, recharge 2,6 s, bonus de marque 34, plancher de recharge 1,4 s
   (`cooldown_cut_floor`) : Premier pas + Boucle temporelle ne descendent plus sous 1,4 s. Banc : cible 120,1 → 115,8,

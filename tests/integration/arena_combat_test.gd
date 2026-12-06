@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const Rng := preload("res://src/core/rng.gd")
+const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 
 var arena: Node
 var player: Node3D
@@ -49,8 +50,9 @@ func test_melee_combo_damages_enemy_in_front_through_combat() -> void:
 	assert_float(e.get("health")).is_equal(before)
 	for i in 16:
 		await get_tree().physics_frame
-	# CA-05 : une seule touche par cible et par coup (10, ou 20 en critique)
-	assert_float(before - float(e.get("health"))).is_in([10.0, 20.0])
+	# CA-05 : une seule touche par cible et par coup (coup 1 du combo, ou double en critique)
+	var hit := float(Roster.data("fantassin")["attack"]["combo_damage"][0])
+	assert_float(before - float(e.get("health"))).is_in([hit, hit * 2.0])
 
 
 func test_enemy_behind_is_not_hit() -> void:
