@@ -12,7 +12,7 @@ Ce que fait le script (2026-12-06, fil « Adopter le nouveau modèle du Fantassi
   3. Textures : couleur de base et normales ramenées de 4096 à 2048 (le héros fait ~250 px de haut à l'écran en jeu).
 
 Ne touche ni au squelette, ni aux nœuds, ni à l'ordre ou au nombre des sommets : les clips cuits sur ce squelette
-restent valides. Idempotent : l'original intact est gardé à côté (`.orig.glb`, non versionné) et sert de source.
+restent valides. Idempotent : la source est toujours le GLB non retouché du commit 3339da2 (copié dans `.scratch/`).
 
 Usage : python3 tools/art/patch_fantassin_tripo_glb.py [--emission-strength 2.5] [--size 2048]
 """
@@ -20,8 +20,8 @@ import argparse
 import io
 import json
 import os
-import shutil
 import struct
+import subprocess
 
 import numpy as np
 from PIL import Image, ImageFilter
@@ -29,6 +29,7 @@ from PIL import Image, ImageFilter
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 GLB = os.path.join(ROOT, "assets/models/characters/chr_fantassin_tripo.glb")
 ORIG = os.path.join(ROOT, ".scratch/chr_fantassin_tripo.orig.glb")
+ORIG_COMMIT = "3339da2"   # import du GLB Tripo (essai du 2026-12-06), source non retouchée
 
 COMP = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 NCOMP = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -220,7 +221,10 @@ def main():
     args = ap.parse_args()
     os.makedirs(os.path.dirname(ORIG), exist_ok=True)
     if not os.path.exists(ORIG):
-        shutil.copyfile(GLB, ORIG)
+        # Source = le GLB tel qu'importé par le commit d'essai (jamais le GLB déjà retouché : double passage)
+        raw = subprocess.run(["git", "show", ORIG_COMMIT + ":assets/models/characters/chr_fantassin_tripo.glb"],
+                             cwd=ROOT, capture_output=True, check=True).stdout
+        open(ORIG, "wb").write(raw)
     gltf, binary = read_glb(ORIG)
     views = [view_bytes(gltf, binary, i) for i in range(len(gltf["bufferViews"]))]
     mat = gltf["materials"][0]
