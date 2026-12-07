@@ -89,6 +89,12 @@ direct du Skeleton3D**, nommé comme l'os, avec la pièce dessous sous son nom a
 `tools/art/extraire_armes_fantassin.gd` sort ces pièces de l'ancien modèle en `.res` et calcule leur pose.
 Chemin du squelette différent de l'ancien modèle : chercher les nœuds par nom (`find_child`), jamais par chemin.
 
+**Arme générée à part** (épée du Fantassin, 2026-12-07) : `tools/art/epee_fantassin_tripo.py` (textures 2K : couleur,
+émission tirée des veines cyan, ORM lu dans la couleur) puis `tools/art/epee_fantassin_tripo.gd` (maillage `.res` :
+retourné vers +Y, mis à l'échelle de l'ancienne arme, fusée posée sur celle de l'ancienne pour garder la prise).
+Piège : `emission_operator` doit être MULTIPLY avec une couleur d'émission blanche, sinon l'arme sort blanche unie.
+Vérifier avec `tools/qa/capture_epee_tripo.gd` (gros plans de la main, lame la plus basse par clip).
+
 ## 7. Brancher
 
 - Jeu : `TripoSwap.replace_model(model)` dans `player.gd` (remplace le nœud `Model`).
