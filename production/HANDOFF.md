@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA », écart 4) : **rouille de la Fonderie brune, plus rouge.**
+  Avec les noirs francs de l'écart 1, la rouille (treillis, tuyaux, équerres des socles) se lisait rouge danger au
+  centre de l'arène ; seules les déchirures des vagues restent rouges. `fonderie_decor.gd > rust`. Test
+  `fonderie_palette_test.gd`. Planche : `production/qa/evidence/rendu-aaa-2026-12-06/rouille-planche.jpg`.
 - 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA », écart 2) : **vapeur de la Fonderie en volutes.** Elle
   sortait en petites boules rondes et nettes (texture radiale linéaire ; panneau face caméra qui ignorait la courbe de
   taille). Texture de nuage fractal partagée, panneaux de particules (taille et rotation suivies), fondu au contact du
