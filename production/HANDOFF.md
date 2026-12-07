@@ -18,7 +18,12 @@
   `TRANSPARENCY_ALPHA_DEPTH_PRE_PASS` : seule la surface avant se mélange, l'ennemi s'efface d'un bloc ; mode d'origine
   rendu à 0. Réglage `feedback.json > hero_readability > occlusion > enemy_fade_mode` (`prepass`, `dither`, `alpha` =
   ancien). `capture_occlusion.gd` : suffixe `verre` (ancien rendu) et `out=`. Planches
-  `production/qa/evidence/rendu-nuit-2026-12-07/occlusion-*-avant-apres.jpg`. data_version 155. À juger en jeu.
+  `production/qa/evidence/rendu-nuit-2026-12-07/occlusion-*-avant-apres.jpg`. data_version 156. À juger en jeu.
+- 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA », écart 1) : **voile bleu-vert de la Fonderie retiré.** Le
+  profil d'étalonnage `fonderie` (`arena_grade.json`) relevait les noirs au bleu nuit (#0C2130) : toute la cour baignait
+  dans un bleu-vert sans contraste, loin du moodboard. Noirs francs, gris neutre, blanc chaud ; soleil moins orangé et
+  ambiance gris neutre (`arena_fonderie.json`). Test `test_fonderie_keeps_deep_blacks_and_neutral_greys`. Captures
+  Forward+ : `production/qa/evidence/rendu-aaa-2026-12-06/etalonnage-*`. data_version 155. À valider en jeu par Juan David.
 - 2026-12-07 (Claude, fil « Adopter le nouveau modèle du Fantassin », nuit) : **nouvelle pose de base et nouvelles
   animations** sur le modèle Tripo (demande de Juan David). Banque : Universal Animation Library de Quaternius (CC0,
   copie glTF GitHub, os Rigify lus par `recibler_ual_fantassin.gd`). `hero_animator.gd > TRIPO_CLIPS` : repos =

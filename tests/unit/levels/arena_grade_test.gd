@@ -124,3 +124,16 @@ func test_arena_materials_desaturable_ones_use_the_decor_shaders() -> void:
 	# Même couleur qu'avant la conversion (StandardMaterial3D du 2026-11-14)
 	assert_bool((mats.bronze.get_shader_parameter("albedo") as Color).is_equal_approx(Color(0.32, 0.25, 0.17))).is_true()
 	assert_float(float(mats.cloth.get_shader_parameter("roughness"))).is_equal_approx(0.95, 0.0001)
+
+
+## Fonderie (2026-12-06, rendu AAA, écart 1) : le profil gardait les noirs relevés au bleu nuit (#0C2130) et toute l'arène
+## baignait dans un voile bleu-vert, loin du moodboard (pierre grise, noirs francs). Noirs francs, gris neutre, blanc chaud.
+func test_fonderie_keeps_deep_blacks_and_neutral_greys() -> void:
+	var g := ArenaGrade.curve(ArenaGrade.profile("fonderie")).gradient
+	var shadow := g.sample(0.0)
+	var mid := g.sample(0.5)
+	var high := g.sample(1.0)
+	assert_float(shadow.get_luminance()).is_less(0.04)   # pas de noir relevé : le voile vient de là
+	assert_float(mid.b - mid.r).is_less(0.1)   # gris moyen à peine froid, pas bleu-vert
+	assert_bool(high.r >= high.b).is_true()   # hautes lumières chaudes (signature commune)
+	assert_float(high.get_luminance()).is_greater(0.9)
