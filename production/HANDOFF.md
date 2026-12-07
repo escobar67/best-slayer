@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 (Claude, fil « Intégrer l'épée du Fantassin ») : **cape du Fantassin Tripo décollée de l'avant-bras**
+  (retour de Juan David : « la cape est collée au bras, elle se déforme au coude »). `patch_fantassin_tripo_glb.py` :
+  le tissu de cape (reconnu à sa couleur de texture) n'est plus pesé sur l'avant-bras ni la main gauches ; il passe au
+  buste, et au bras (épaule) près du coude, comme une manche. Les triangles qui soudaient l'ourlet au poignet sont
+  aplatis (60). `--loose-arms` rend l'ancien comportement. GLB régénéré (sommets inchangés, seuls les poids). Test
+  `tests/unit/player/fantassin_tripo_cape_bras_test.gd` (échoue sur l'ancien GLB : 7 162 sommets sur l'avant-bras).
+  Captures `tools/qa/capture_cape_coude.gd` (clips) et `capture_cape_bras.gd` (poses de bras) :
+  `production/qa/evidence/fantassin-cape-coude-2026-12-07/`. Reste : la cape suit encore le haut du bras (pas de
+  bras modélisé dessous), à juger en jeu.
 - 2026-12-07 (Claude, fil « Intégrer les 3 nouveaux modèles de héros », retour de Juan David en jeu) : **robe de
   Sévère et course de Demain-9**. Robe : l'auto-rig Tripo avait peint la jupe sur les cuisses et les grandes manches
   sur les bras (robe ouverte sur les jambes, manche en voile du bras levé au sol) ; `patch_tripo_glb.py` (réglage
