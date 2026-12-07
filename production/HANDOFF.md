@@ -14,7 +14,7 @@
 - 2026-12-07 (Claude, fil « Intégrer les 3 nouveaux modèles de héros ») : **Sévère passe sur son modèle Tripo**
   (GLB de Juan David, squelette Mixamo 65 os, T-pose ; brut gardé dans les fichiers du projet, « severe modele.glb »).
   Retouche `tools/art/patch_tripo_glb.py --hero severe` (textures 2K en JPEG, double face, broderies or en lueur
-  braise 0,9) ; échelle d'import ×1,716729 (même hauteur que l'ancien, mesurée par la cuisson). Clips cuits par
+  braise 0,9) ; échelle d'import ×1,981227 (même hauteur que l'ancien, 1,98 m, toutes surfaces mesurées par la cuisson). Clips cuits par
   `tools/art/cuire_heros_tripo.gd -- severe` depuis TOUS les anciens clips (bibliothèque du modèle + banque), reciblés
   par `rig_retarget.gd` (nouveau : préfixe retiré, petit-enfant visé quand Spine1 manque) ; jambes posées en lévitation
   (l'ancien modèle n'en avait pas), morts reprises du Death01 UAL du Fantassin Tripo (vraie chute ; la robe passe sous

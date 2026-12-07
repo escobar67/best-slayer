@@ -9,7 +9,7 @@ const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
 ## Héros déjà passés sur leur modèle Tripo.
 const TRIPO_HEROES := ["severe"]
 ## Hauteur au repos attendue (m) : celle de l'ancien modèle (échelle d'import mesurée par la cuisson).
-const HEIGHT := {"severe": 1.716, "demain_9": 1.704, "breche": 1.684}
+const HEIGHT := {"severe": 1.980, "demain_9": 1.969, "breche": 1.914}
 const HEIGHT_TOLERANCE := 0.03
 ## Enfoncement toléré d'un sommet sous le sol (m).
 const SINK_MAX := 0.03
@@ -46,24 +46,25 @@ func _skin_extreme(model: Node3D, sk: Skeleton3D, top: bool) -> float:
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin == null:
 			continue
-		var arrays := mi.mesh.surface_get_arrays(0)
-		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
-		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-		var per := bones.size() / verts.size()
 		var mats: Array[Transform3D] = []
 		for i in mi.skin.get_bind_count():
 			var b := sk.find_bone(mi.skin.get_bind_name(i))
 			mats.append(sk.global_transform * sk.get_bone_global_pose(b) * mi.skin.get_bind_pose(i))
-		var v := 0
-		while v < verts.size():
-			var y := 0.0
-			for k in per:
-				var w := weights[v * per + k]
-				if w > 0.0:
-					y += w * (mats[bones[v * per + k]] * verts[v]).y
-			best = maxf(best, y) if top else minf(best, y)
-			v += VERTEX_STEP
+		for surf in mi.mesh.get_surface_count():
+			var arrays := mi.mesh.surface_get_arrays(surf)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+			var per := bones.size() / verts.size()
+			var v := 0
+			while v < verts.size():
+				var y := 0.0
+				for k in per:
+					var w := weights[v * per + k]
+					if w > 0.0:
+						y += w * (mats[bones[v * per + k]] * verts[v]).y
+				best = maxf(best, y) if top else minf(best, y)
+				v += VERTEX_STEP
 	return best
 
 

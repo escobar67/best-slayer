@@ -184,7 +184,7 @@ func _run() -> void:
 				for op: Array in cfg.get("pose", []):
 					_turn(new_sk, new_hips, PREFIX + str(op[0]), op[1], float(op[2]))
 				if cfg.walks:
-					_anchor_feet(old_sk, new_sk, new_hips)
+					_match_lowest(old_sk, old_rig, new_sk, rig, new_hips)
 				lowest = minf(lowest, _keep_above_ground(new_sk, rig, new_hips))
 				for b in new_sk.get_bone_count():
 					anim.rotation_track_insert_key(rot_tracks[b], time, new_sk.get_bone_pose_rotation(b))
@@ -241,6 +241,15 @@ func _anchor_feet(old_sk: Skeleton3D, new_sk: Skeleton3D, hips: int) -> void:
 	new_sk.set_bone_pose_position(hips, new_sk.get_bone_pose_position(hips) + local_up)
 
 
+## Héros qui marchent : la hanche Tripo monte ou descend pour que son sommet le plus bas soit à la hauteur de celui de
+## l'ancien modèle (contact au sol identique : le pied de repos des deux squelettes n'est pas à la même hauteur de la
+## semelle, le recalage par l'os du pied laissait Demain-9 flotter de 6 cm).
+func _match_lowest(old_sk: Skeleton3D, old_model: Node3D, new_sk: Skeleton3D, model: Node3D, hips: int) -> void:
+	var delta := _skin_extreme(old_sk, old_model, false) - _skin_extreme(new_sk, model, false)
+	var local_up := new_sk.global_basis.inverse() * Vector3(0.0, delta, 0.0)
+	new_sk.set_bone_pose_position(hips, new_sk.get_bone_pose_position(hips) + local_up)
+
+
 ## Remonte la hanche si un sommet du maillage passe sous le sol (y = 0). Renvoie la hauteur du sommet le plus bas avant
 ## recalage (m).
 func _keep_above_ground(sk: Skeleton3D, model: Node3D, hips: int) -> float:
@@ -273,25 +282,29 @@ func _skin_extreme(sk: Skeleton3D, model: Node3D, top: bool) -> float:
 		if mi.skin == null or mi.mesh == null:
 			continue
 		if not _skin_cache.has(mi):
-			_skin_cache[mi] = mi.mesh.surface_get_arrays(0)
-		var arrays: Array = _skin_cache[mi]
-		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
-		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-		var per := bones.size() / verts.size()
+			# Toutes les surfaces : les anciens modèles en ont plusieurs (baskets, cheveux…), la première ne suffit pas
+			var all := []
+			for surf in mi.mesh.get_surface_count():
+				all.append(mi.mesh.surface_get_arrays(surf))
+			_skin_cache[mi] = all
 		var mats: Array[Transform3D] = []
 		for i in mi.skin.get_bind_count():
 			var b := mi.skin.get_bind_bone(i)
 			if b < 0:
 				b = sk.find_bone(mi.skin.get_bind_name(i))
 			mats.append(sk.global_transform * sk.get_bone_global_pose(b) * mi.skin.get_bind_pose(i))
-		var v := 0
-		while v < verts.size():
-			var y := 0.0
-			for k in per:
-				var w := weights[v * per + k]
-				if w > 0.0:
-					y += w * (mats[bones[v * per + k]] * verts[v]).y
-			best = maxf(best, y) if top else minf(best, y)
-			v += SKIN_STEP
+		for arrays: Array in _skin_cache[mi]:
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+			var per := bones.size() / verts.size()
+			var v := 0
+			while v < verts.size():
+				var y := 0.0
+				for k in per:
+					var w := weights[v * per + k]
+					if w > 0.0:
+						y += w * (mats[bones[v * per + k]] * verts[v]).y
+				best = maxf(best, y) if top else minf(best, y)
+				v += SKIN_STEP
 	return best
