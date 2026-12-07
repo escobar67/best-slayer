@@ -12,7 +12,8 @@ const SEVERE_JSON := "res://assets/data/heroes/severe.json"
 func _playback() -> AnimationPlayer:
 	var model := auto_free((Roster.MODELS["severe"] as PackedScene).instantiate()) as Node3D
 	add_child(model)
-	return model.get_node("Rig").find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var player := model.get_node_or_null("Rig/RosterMotion") as AnimationPlayer   # modèle Tripo (2026-12-07)
+	return player if player != null else model.get_node("Rig").find_child("AnimationPlayer", true, false) as AnimationPlayer
 
 
 func _bank_cfg() -> Dictionary:

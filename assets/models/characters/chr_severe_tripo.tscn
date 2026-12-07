@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/characters/chr_severe_tripo.glb" id="1_rig"]
+[ext_resource type="PackedScene" path="res://assets/models/weapons/wpn_croissant_severe.glb" id="2_croissant"]
+[ext_resource type="AnimationLibrary" path="res://assets/animations/severe_tripo.res" id="3_clips"]
+[ext_resource type="AnimationLibrary" path="res://assets/animations/severe_tripo_banque.res" id="4_banque"]
+
+[node name="Severe" type="Node3D"]
+metadata/rig = "tripo"
+
+[node name="Rig" parent="." instance=ExtResource("1_rig")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 0)
+
+[node name="RosterMotion" type="AnimationPlayer" parent="Rig"]
+libraries = {
+&"": ExtResource("3_clips"),
+&"banque": ExtResource("4_banque")
+}
+autoplay = "banque/Spell_Simple_Idle_Loop"
+
+[node name="Outils" parent="." instance=ExtResource("2_croissant")]
+position = Vector3(0.57, 0.83, -0.22)
