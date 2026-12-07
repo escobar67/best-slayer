@@ -137,3 +137,45 @@ func test_severe_levitates_with_pointed_feet() -> void:
 		for side in ["Left", "Right"]:
 			var drop := _bone_y(sk, side + "Foot") - _bone_y(sk, side + "ToeBase")
 			assert_float(drop).override_failure_message("%s : pied %s à plat (%.3f m)" % [clip, side, drop]).is_greater(0.03)
+
+
+## Courses au sol (2026-12-07, « Demain-9 ne touche pas le sol ») : à chaque image, le pied le plus bas touche le sol.
+const RUN_CLIPS := {"demain_9": "Sprint_Loop", "breche": "Walk_Loop"}
+const FLOAT_MAX := 0.03
+
+
+func test_tripo_run_clips_keep_a_foot_on_the_floor() -> void:
+	for hero: String in RUN_CLIPS:
+		var model := _model(hero)
+		var sk := _skeleton(model)
+		var player := _playback(model)
+		var clip: String = RUN_CLIPS[hero]
+		var length := player.get_animation(clip).length
+		for step in 8:
+			_pose(player, clip, length * float(step) / 8.0)
+			var low := _skin_extreme(model, sk, false)
+			assert_float(low).override_failure_message("%s %s à %d/8 : plus bas sommet à %.3f m" % [hero, clip, step, low]) \
+				.is_less(FLOAT_MAX)
+
+
+## Robe de Sévère (2026-12-07, « problèmes visuels avec les capes ») : la jupe et les grandes manches suivent le bassin
+## et le rachis, pas les cuisses ni les bras (sinon la robe s'ouvre sur les jambes et la manche fait voile).
+func test_severe_robe_hangs_from_the_torso_not_the_limbs() -> void:
+	var model := _model("severe")
+	var sk := _skeleton(model)
+	var mi := model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var arrays := mi.mesh.surface_get_arrays(0)
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var per := bones.size() / (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var limb := 0.0
+	var total := 0.0
+	for i in range(0, weights.size(), per):
+		for k in per:
+			var name := mi.skin.get_bind_name(bones[i + k])
+			if name.ends_with("UpLeg") or name.ends_with("Arm"):
+				limb += weights[i + k]
+			total += weights[i + k]
+	# GLB brut : 50 % du poids sur cuisses, bras et avant-bras (jupe, manches) ; pans reportés au tronc : 26 %.
+	assert_float(limb / total).override_failure_message("part cuisses et bras : %.2f" % (limb / total)).is_less(0.35)
+	assert_int(sk.get_bone_count()).is_equal(65)

@@ -8,7 +8,11 @@ Généralise `patch_fantassin_tripo_glb.py` (Fantassin, réglages figés) : un b
   3. Lueur (facultative, par héros) : carte d'émission tirée des texels de la couleur choisie (`glow`), traits fins à
      100 %, grandes plages à `plage` ; `Toon.stylize` la traite comme « détail lumineux peint ».
 
-Ne touche ni au squelette, ni aux nœuds, ni aux sommets : les clips cuits sur ce squelette restent valides.
+  4. Tissus (facultatif, par héros, `cloth`) : les pans peints par l'auto-rig sur les bras et les jambes, loin de l'os,
+     passent au tronc (`fix_cape_weights` du Fantassin) : sinon la robe s'ouvre sur les jambes et les manches font voile.
+
+Ne touche ni au squelette, ni aux nœuds, ni aux positions des sommets. Les poids changent la pose déformée : après
+une retouche des tissus, relancer `tools/art/cuire_heros_tripo.gd -- <hero>` (calage au sol sur le maillage).
 Rejouable : la source est toujours le GLB brut envoyé par Juan David (gardé dans les fichiers du projet, `--src`).
 
 Usage : python3 tools/art/patch_tripo_glb.py --hero severe --src "/mnt/project-files/severe modele.glb"
@@ -20,17 +24,23 @@ import json
 import os
 import struct
 
+import sys
+
 import numpy as np
 from PIL import Image, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ## Réglages par héros. glow : None ou (teinte min, teinte max en degrés, saturation min, valeur min) ; plage : éclat
 ## des grandes plages de cette couleur (0 à 1) ; strength : intensité d'émission.
 HEROES = {
     # Robe rouge et broderies or : les broderies rougeoient comme des braises (orange = feu, sa couleur), sans
     # allumer le tissu.
-    "severe": {"glow": (28.0, 52.0, 0.45, 0.55), "plage": 0.0, "strength": 0.9},
+    # Robe longue et manches évasées (2026-12-07, « problèmes visuels avec les capes ») : la jupe était peinte sur les
+    # cuisses (la robe s'ouvrait sur les jambes écartées) et les grandes manches sur les bras (une voile du bras levé
+    # jusqu'au sol) : les pans passent au bassin et au rachis, fondu sur `fade` (unités du GLB, hauteur 1).
+    "severe": {"glow": (28.0, 52.0, 0.45, 0.55), "plage": 0.0, "strength": 0.9, "cloth": {"fade": 0.06}},
     # Combinaison lime et lavande, aucune lueur peinte : rien à allumer.
     "demain_9": {"glow": None},
     # Plastron ivoire et tissu bleu nuit : les violets des remparts (pièces à part) portent sa couleur.
@@ -150,6 +160,10 @@ def main():
             used.append("KHR_materials_emissive_strength")
         print("lueur : %.2f %% des texels" % (cover * 100.0))
     mat["doubleSided"] = True
+    if cfg.get("cloth"):
+        from patch_fantassin_tripo_glb import fix_cape_weights
+        for prim in gltf["meshes"][0]["primitives"]:
+            fix_cape_weights(gltf, views, prim, argparse.Namespace(fade=cfg["cloth"]["fade"]))
     # Animation d'essai livrée par Tripo (Brèche : « walk.001 ») : les clips du jeu sont cuits à part
     gltf.pop("animations", None)
     out = os.path.join(ROOT, "assets/models/characters/chr_%s_tripo.glb" % args.hero)

@@ -11,6 +11,23 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 (Claude, fil « Intégrer l'épée du Fantassin ») : **cape du Fantassin Tripo décollée de l'avant-bras**
+  (retour de Juan David : « la cape est collée au bras, elle se déforme au coude »). `patch_fantassin_tripo_glb.py` :
+  le tissu de cape (reconnu à sa couleur de texture) n'est plus pesé sur l'avant-bras ni la main gauches ; il passe au
+  buste, et au bras (épaule) près du coude, comme une manche. Les triangles qui soudaient l'ourlet au poignet sont
+  aplatis (60). `--loose-arms` rend l'ancien comportement. GLB régénéré (sommets inchangés, seuls les poids). Test
+  `tests/unit/player/fantassin_tripo_cape_bras_test.gd` (échoue sur l'ancien GLB : 7 162 sommets sur l'avant-bras).
+  Captures `tools/qa/capture_cape_coude.gd` (clips) et `capture_cape_bras.gd` (poses de bras) :
+  `production/qa/evidence/fantassin-cape-coude-2026-12-07/`. Reste : la cape suit encore le haut du bras (pas de
+  bras modélisé dessous), à juger en jeu.
+- 2026-12-07 (Claude, fil « Intégrer les 3 nouveaux modèles de héros », retour de Juan David en jeu) : **robe de
+  Sévère et course de Demain-9**. Robe : l'auto-rig Tripo avait peint la jupe sur les cuisses et les grandes manches
+  sur les bras (robe ouverte sur les jambes, manche en voile du bras levé au sol) ; `patch_tripo_glb.py` (réglage
+  `cloth`) reporte au bassin et au rachis les sommets loin de l'os (`fix_cape_weights` du Fantassin), clips recuits.
+  Demain-9 : son sprint flottait jusqu'à 16 cm (déjà sur l'ancien modèle) ; `cuire_heros_tripo.gd` pose le pied le
+  plus bas au sol à chaque image (`planted`). Outils `tools/qa/mesure_sol_heros.gd` (contact au sol par clip) ;
+  `capture_heros_tripo_jeu.gd` affiche le contact au sol à chaque capture. Tests `heroes_tripo_models_test.gd`.
+  Captures `production/qa/evidence/capes-sol-2026-12-07/`. Cape du Fantassin non touchée (rien de cassé vu en capture).
 - 2026-12-07 (Claude, fil « Intégrer les 3 nouveaux modèles de héros ») : **Brèche passe sur son modèle Tripo**
   (« breche modele.glb », Mixamo 65 os). `patch_tripo_glb.py --hero breche`, import ×2,089933 (1,914 m comme l'ancien),
   clips cuits par `cuire_heros_tripo.gd -- breche`. Scène `chr_breche_tripo.tscn` (remparts gardés), branchée par

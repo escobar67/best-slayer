@@ -163,6 +163,32 @@ LIMB_RADIUS = (("UpLeg", 0.08), ("Leg", 0.06), ("ForeArm", 0.05), ("Arm", 0.07),
                ("HandIndex", 0.018), ("HandMiddle", 0.018), ("HandRing", 0.018), ("HandPinky", 0.018),
                ("Hand", 0.03))
 TORSO = ("Hips", "Spine", "Spine1", "Spine2")
+## Avant-bras serré (2026-12-07, retour de Juan David « la cape est collée au bras, elle se déforme au coude ») : le pan
+## de cape qui pend le long du bras gauche restait peint sur l'avant-bras et la main (sommets à 4-5 cm de l'axe, sous
+## les rayons ci-dessus) : il suivait l'avant-bras et se pliait au coude. Rayon de l'avant-bras ramené près de sa peau,
+## fondu court : le pan revient au bassin et au buste. Le bras (au-dessus du coude) garde la cape : sous elle, le
+## modèle Tripo n'a pas de bras, elle en tient lieu de manche (sinon l'avant-bras sort, ouvert, du vide).
+TIGHT_ARM = (("ForeArm", 0.045),)
+TIGHT_FADE = 0.015
+## Tissu de cape reconnu à sa couleur (bleu-vert, ou très sombre et pas chaud) : la peau (rosée), le bandage (gris) et
+## le cuir (brun) ne le sont pas. Les ourlets de cape qui touchent l'avant-bras et le poignet au repos restaient sous
+## le rayon de l'avant-bras ; ceux-là passent au tronc quelle que soit leur distance (côté gauche seulement : le bras
+## droit, nu, porte des fissures cyan peintes dans la peau).
+CAPE_TEAL = (0.03, 0.01)   # bleu − rouge, vert − rouge
+CAPE_SIDE = "Left"
+CAPE_DARK = 0.18
+## Triangles bras-cape aplatis par `detach_cape_hem` : un sommet au moins à ARM_KEEP sur le bras, un autre au plus à
+## ARM_FREE.
+ARM_KEEP = 0.5
+## Tissu de cape au coude (début de l'avant-bras, `ELBOW_T` de sa longueur) : il va au bras, pas au tronc, pour que la
+## manche couvre le coude et que l'avant-bras en sorte au lieu de montrer son bord ouvert.
+ELBOW_T = 0.35
+ARM_FREE = 0.45
+
+
+def _forearm_or_hand(name):
+    """Avant-bras, main et doigts (pas le bras : la cape y forme la manche, il n'y a pas de bras dessous)."""
+    return "ForeArm" in name or "Hand" in name
 
 
 def _limb_radius(name):
@@ -172,7 +198,20 @@ def _limb_radius(name):
     return None
 
 
-def fix_cape_weights(gltf, views, prim, args):
+def cape_texels(gltf, views, prim, base: Image.Image) -> np.ndarray:
+    """Sommets dont le texel de couleur de base est du tissu de cape (`CAPE_TEAL`)."""
+    uv, _ = accessor(gltf, views, prim["attributes"]["TEXCOORD_0"])
+    im = np.asarray(base.convert("RGB").resize((1024, 1024), Image.LANCZOS)).astype(np.float32) / 255.0
+    px = np.clip((uv * 1024).astype(int), 0, 1023)
+    c = im[px[:, 1], px[:, 0]]
+    teal = (c[:, 2] - c[:, 0] > CAPE_TEAL[0]) & (c[:, 1] - c[:, 0] > CAPE_TEAL[1])
+    # Doublure et plis dans l'ombre : très sombres et pas chauds (la peau et le cuir tirent vers le rouge)
+    dark = (c.max(1) < CAPE_DARK) & (c[:, 0] - c[:, 2] < 0.02)
+    return teal | dark
+
+
+
+def fix_cape_weights(gltf, views, prim, args, cloth=None):
     """Report vers le tronc des sommets de la cape et du tablier peints sur les bras, les mains ou les jambes.
 
     L'auto-rig a peint la cape (qui pend à gauche, près de la main au repos) sur l'avant-bras, la main et les doigts
@@ -198,41 +237,92 @@ def fix_cape_weights(gltf, views, prim, args):
     radius = {i: _limb_radius(nm) for i, nm in enumerate(names) if _limb_radius(nm) is not None}
     torso = [names.index(t) for t in TORSO]
 
-    def seg_dist(p, i):
+    def seg_t(p, i):
         a, b = head[i], tail[i]
         ab = b - a
-        t = np.clip((p - a).dot(ab) / ab.dot(ab), 0.0, 1.0) if ab.dot(ab) > 1e-12 else 0.0
-        return float(np.linalg.norm(p - (a + ab * t)))
+        return float(np.clip((p - a).dot(ab) / ab.dot(ab), 0.0, 1.0)) if ab.dot(ab) > 1e-12 else 0.0
+
+    def seg_dist(p, i):
+        a, b = head[i], tail[i]
+        return float(np.linalg.norm(p - (a + (b - a) * seg_t(p, i))))
+
+    tight = {}
+    if not args.loose_arms:
+        for i, nm in enumerate(names):
+            short = nm.replace("Left", "").replace("Right", "")
+            for key, r in TIGHT_ARM:
+                if short == key:
+                    tight[i] = r
+
+    # Os du bras et de la main du côté de la cape (doigts compris)
+    tight_side = {i for i in radius if names[i].startswith(CAPE_SIDE) and _forearm_or_hand(names[i])}
+
+    def limit(p, j):
+        """Rayon et fondu de l'os `j` pour le sommet `p` : serrés sur le bras (hors épaulière) et l'avant-bras."""
+        if j in tight:
+            return tight[j], TIGHT_FADE
+        return radius[j], args.fade
 
     moved = 0
     for v in range(len(pos)):
         p = pos[v]
         gift = 0.0
+        sleeve = 0.0
         for k in range(4):
             j = int(joints[v, k])
             w = float(weights[v, k])
             if w <= 0.0 or j not in radius:
                 continue
-            d = seg_dist(p, j)
-            if d <= radius[j]:
-                continue
-            f = min(1.0, (d - radius[j]) / args.fade)
+            if cloth is not None and cloth[v] and j in tight_side:
+                f = 1.0   # tissu de cape peint sur l'avant-bras gauche : tout au tronc (ou à la manche, au coude)
+                if "ForeArm" in names[j] and seg_t(p, j) < ELBOW_T:
+                    sleeve += w
+            else:
+                d = seg_dist(p, j)
+                r, fade = limit(p, j)
+                if d <= r:
+                    continue
+                f = min(1.0, (d - r) / fade)
             weights[v, k] = w * (1.0 - f)
             gift += w * f
         if gift <= 0.0:
             continue
-        target = min(torso, key=lambda t: seg_dist(p, t))
-        slots = [s for s in range(4) if int(joints[v, s]) == target]
-        s = slots[0] if slots else int(np.argmin(weights[v]))
-        if not slots:
-            joints[v, s] = target
-            weights[v, s] = 0.0
-        weights[v, s] += gift
+        upper = names.index(CAPE_SIDE + "Arm")
+        for target, part in ((min(torso, key=lambda t: seg_dist(p, t)), gift - sleeve), (upper, sleeve)):
+            if part <= 0.0:
+                continue
+            slots = [s for s in range(4) if int(joints[v, s]) == target]
+            s = slots[0] if slots else int(np.argmin(weights[v]))
+            if not slots:
+                joints[v, s] = target
+                weights[v, s] = 0.0
+            weights[v, s] += part
         weights[v] /= max(weights[v].sum(), 1e-6)
         moved += 1
     store_j(joints)
     store_w(weights)
     print(f"cape et tablier : {moved} sommets reportés vers le tronc (fondu {args.fade})")
+
+
+def detach_cape_hem(gltf, views, prim, base):
+    """Ourlet de cape soudé au poignet gauche (2026-12-07) : une fois la cape rendue au tronc, les quelques triangles
+    qui relient un sommet du bras (≥ `ARM_KEEP`) à un sommet du tronc (≤ `ARM_FREE`) s'étiraient en longues pointes
+    sombres dès que le bras bougeait. Ils sont aplatis (trois fois le même sommet, aire nulle) : l'ourlet se décolle
+    du poignet, sans changer ni les sommets ni leur ordre."""
+    skin = gltf["skins"][0]
+    names = [gltf["nodes"][j]["name"].replace("mixamorig:", "") for j in skin["joints"]]
+    side = np.array([n.startswith(CAPE_SIDE) and _forearm_or_hand(n) for n in names])
+    joints, _ = accessor(gltf, views, prim["attributes"]["JOINTS_0"])
+    weights, _ = accessor(gltf, views, prim["attributes"]["WEIGHTS_0"])
+    on_arm = (weights * side[joints]).sum(1)
+    idx, store = accessor(gltf, views, prim["indices"])
+    tris = idx.reshape(-1, 3)
+    w = on_arm[tris]
+    cloth = cape_texels(gltf, views, prim, base)
+    torn = (w.max(1) >= ARM_KEEP) & (w.min(1) <= ARM_FREE) & cloth[tris].any(1)
+    tris[torn] = tris[torn][:, :1]
+    store(tris.reshape(idx.shape))
+    print(f"ourlet : {int(torn.sum())} triangles bras-cape aplatis")
 
 
 # --- Assemblage ------------------------------------------------------------------------------------------------------
@@ -251,6 +341,7 @@ def main():
     ap.add_argument("--plage", type=float, default=0.03, help="éclat des grandes plages cyan (tissu), 0 à 1")
     ap.add_argument("--fade", type=float, default=0.04, help="fondu (unités du GLB) au-delà du rayon d'un membre")
     ap.add_argument("--no-cape", action="store_true")
+    ap.add_argument("--loose-arms", action="store_true", help="anciens rayons des bras (avant le 2026-12-07)")
     ap.add_argument("--speck", type=int, default=60, help="aire max (texels à 2048) d'un point cyan isolé retiré, 0 = aucun")
     args = ap.parse_args()
     os.makedirs(os.path.dirname(ORIG), exist_ok=True)
@@ -298,7 +389,10 @@ def main():
         used.append("KHR_materials_emissive_strength")
     # 2. Cape
     if not args.no_cape:
-        fix_cape_weights(gltf, views, prim, args)
+        cloth = None if args.loose_arms else cape_texels(gltf, views, prim, base)
+        fix_cape_weights(gltf, views, prim, args, cloth)
+        if not args.loose_arms:
+            detach_cape_hem(gltf, views, prim, base)
     write_glb(GLB, gltf, views)
     print("écrit", GLB, os.path.getsize(GLB) // 1024, "Ko")
 
