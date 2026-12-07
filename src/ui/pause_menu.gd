@@ -25,6 +25,9 @@ var _root: Control
 var _main: VBoxContainer
 var _options: VBoxContainer  # OptionsMenu
 var _confirm: VBoxContainer
+## Liste des combos du héros local (bouton « Combos »), reconstruite à chaque ouverture.
+var _combos: VBoxContainer
+var _combo_list: VBoxContainer
 var _open := false
 var _paused_by_me := false
 ## Vrai si le menu a été ouvert alors que l'écran d'amélioration tenait déjà le jeu en pause (solo).
@@ -64,7 +67,7 @@ func _input(event: InputEvent) -> void:
 	if _open:
 		if _options.visible and _options.is_capturing():
 			return  # Échap annule la capture (géré par le menu d'options)
-		if _options.visible or _confirm.visible:
+		if _options.visible or _confirm.visible or _combos.visible:
 			_show(_main)
 		else:
 			close()
@@ -176,7 +179,7 @@ func _set_paused(on: bool) -> void:
 
 
 func _show(panel: Control) -> void:
-	for p in [_main, _options, _confirm]:
+	for p in [_main, _options, _confirm, _combos]:
 		p.visible = p == panel
 
 
@@ -223,6 +226,7 @@ func _build() -> void:
 				_abandon()
 			_set_paused(false)
 			_go(HOME_SCENE)))
+	_button(_main, tr("pause.combos"), _open_combos).name = "CombosButton"
 	_button(_main, tr("pause.options"), func() -> void: _show(_options))
 	# Build alpha : « Signaler un bug » (alpha.json, version en paramètre) ; absent si l'URL est vide
 	var bug_url := BuildInfo.bug_url(BuildInfo.load_info(), GameData.data_version)
@@ -244,6 +248,17 @@ func _build() -> void:
 	_options = OptionsMenu.new()
 	stack.add_child(_options)
 	_options.closed.connect(func() -> void: _show(_main))
+	_combos = _panel(stack, tr("pause.combos"))
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(900, 520)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_combos.add_child(scroll)
+	_combo_list = VBoxContainer.new()
+	_combo_list.name = "ComboList"
+	_combo_list.custom_minimum_size = Vector2(880, 0)
+	_combo_list.add_theme_constant_override("separation", 10)
+	scroll.add_child(_combo_list)
+	_button(_combos, tr("pause.combos_back"), func() -> void: _show(_main))
 	_confirm = _panel(stack, tr("pause.abandon_title"))
 	var warn := Label.new()
 	warn.text = tr("pause.abandon_warning")
@@ -252,6 +267,43 @@ func _build() -> void:
 	_abandon_warning = warn
 	_button(_confirm, tr("pause.abandon_yes"), _abandon_and_leave)
 	_button(_confirm, tr("pause.abandon_no"), func() -> void: _show(_main))
+
+
+## Lignes de la liste des combos d'une fiche héros (`combo_help` : name, input, effect) ; vide si la fiche n'en a pas.
+static func combo_lines(hero: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var raw: Variant = hero.get("combo_help", [])
+	if raw is Array:
+		for e in raw:
+			if e is Dictionary and not str(e.get("name", "")).is_empty():
+				out.append(e)
+	return out
+
+
+## Affiche les combos du héros du joueur local (celui dont le menu est ouvert).
+func _open_combos() -> void:
+	for c in _combo_list.get_children():
+		_combo_list.remove_child(c)
+		c.queue_free()
+	var node := Feedback.local_hero_near(self)
+	var hero: Variant = node.get("hero") if node != null else null
+	var lines := combo_lines(hero as Dictionary) if hero is Dictionary else ([] as Array[Dictionary])
+	if lines.is_empty():
+		var none := Label.new()
+		none.text = tr("pause.combos_none")
+		_combo_list.add_child(none)
+	for e in lines:
+		var title := Label.new()
+		title.text = str(e.get("name", "")) + "  ·  " + str(e.get("input", ""))
+		title.add_theme_font_size_override("font_size", 26)
+		title.add_theme_color_override("font_color", Color(1.0, 0.82, 0.35))
+		_combo_list.add_child(title)
+		var effect := Label.new()
+		effect.text = str(e.get("effect", ""))
+		effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		effect.add_theme_font_size_override("font_size", 22)
+		_combo_list.add_child(effect)
+	_show(_combos)
 
 
 func _panel(parent: Control, title: String) -> VBoxContainer:

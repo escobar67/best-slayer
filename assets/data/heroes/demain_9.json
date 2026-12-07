@@ -366,5 +366,47 @@
 				]
 			}
 		}
-	}
+	},
+	"combo_help": [
+		{
+			"name": "Piqué",
+			"input": "Saut + clic",
+			"effect": "Coup de pied en diagonale ; rebonds et +4 dégâts par rebond."
+		},
+		{
+			"name": "Élan",
+			"input": "Clic maintenu",
+			"effect": "Genou volant ; à pleine charge, un écho rejoue le trajet."
+		},
+		{
+			"name": "Talon à retardement",
+			"input": "Clic, clic, pause, clic",
+			"effect": "Le talon frappe, puis son écho refrappe la zone."
+		},
+		{
+			"name": "Paradoxe",
+			"input": "Retour de l'Aller-retour dans la zone d'un écho",
+			"effect": "L'écho part tout de suite, plus fort."
+		},
+		{
+			"name": "Ancre plongeante",
+			"input": "Piqué pendant que l'ancre est posée",
+			"effect": "Garde ouverte en l'air ; un rebond rend de la recharge."
+		},
+		{
+			"name": "Élan inversé",
+			"input": "Élan à pleine charge, ancre posée",
+			"effect": "L'écho part de l'ancre vers Demain-9."
+		},
+		{
+			"name": "Contre-temps",
+			"input": "Retour de l'Aller-retour sur un ennemi qui prépare une attaque",
+			"effect": "L'interrompt et donne de la jauge d'ultime."
+		},
+		{
+			"name": "Talon suspendu",
+			"input": "Percée (attaque en dash) sur une cible marquée",
+			"effect": "Rend une part de la recharge du dash."
+		}
+	]
 }

@@ -418,5 +418,47 @@
 				]
 			}
 		}
-	}
+	},
+	"combo_help": [
+		{
+			"name": "Éventail d'éclats",
+			"input": "Clic maintenu",
+			"effect": "Éclats en éventail qui explosent en fin de course."
+		},
+		{
+			"name": "Envol de braise",
+			"input": "Clic puis saut",
+			"effect": "Couronne de braise sous elle pour se dégager."
+		},
+		{
+			"name": "Frappe céleste",
+			"input": "Saut + clic",
+			"effect": "L'onde des croissants tombe devant elle."
+		},
+		{
+			"name": "Sceau porté",
+			"input": "Comète (attaque en dash) à travers le Sceau",
+			"effect": "Entraîne le Sceau de 3 m."
+		},
+		{
+			"name": "Retour brûlant",
+			"input": "Croissant qui revient dans le Sceau",
+			"effect": "Prend une pulsation au Sceau et brûle les ennemis croisés."
+		},
+		{
+			"name": "Éclats enflammés",
+			"input": "Éclat de l'Éventail près d'un croissant posé",
+			"effect": "L'éclat s'enflamme et explose au premier contact."
+		},
+		{
+			"name": "Couronne scellée",
+			"input": "Ultime qui atteint un Sceau actif",
+			"effect": "Le Sceau détone aussitôt, en plus fort."
+		},
+		{
+			"name": "Contre-sort",
+			"input": "Croissant qui renvoie un projectile ennemi",
+			"effect": "Raccourcit la recharge du Sceau."
+		}
+	]
 }
