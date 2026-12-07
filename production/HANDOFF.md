@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 (Claude, fil « Intégrer l'épée du Fantassin ») : **épée Tripo en main du Fantassin** (GLB envoyé par
+  Juan David, sain malgré son nom « corrupted… » : 1 maillage, 9 662 tris, couleur de base 4K seule, pointe en y = 0).
+  Source gardée `assets/models/weapons/source/wpn_epee_fantassin_tripo_raw.glb`. Textures 2K
+  (`tools/art/epee_fantassin_tripo.py`) : couleur, lueur des veines cyan de la lame (corps de lame à 12 %), ORM (or et
+  acier métalliques, cuir mat). Maillage `wpn_epee_fantassin_tripo.res` (`tools/art/epee_fantassin_tripo.gd`) :
+  retourné (+Y vers la pointe), 1,05 m comme l'ancienne, fusée centrée sur celle de l'ancienne épée, donc même prise
+  (`chr_fantassin_tripo.tscn > Epee`, transform inchangé) ; émission en MULTIPLY (ADD = épée blanche unie). Aucun code de
+  jeu touché : `_fit_sword` garde la matière (`model_blade`), pulsations, aura et rallonge d'énergie s'y posent.
+  Retour arrière : remettre `chr_fantassin_tripo_epee.res` dans l'ext_resource `3_epee` du .tscn. Test
+  `tests/unit/player/fantassin_tripo_epee_test.gd`. Captures `tools/qa/capture_epee_tripo.gd` (gros plans main, en pied,
+  ancienne/nouvelle, lame la plus basse par clip) et caméra de jeu : `production/qa/evidence/epee-tripo-2026-12-07/`.
+  Reste : 3e coup, la lame descend 11 cm sous le sol sur quelques images (ancienne : 8 cm, lame plus large) ; à juger
+  en jeu par Juan David.
 - 2026-12-07 nuit (Claude, fil « Améliorer la qualité graphique cette nuit ») : **ennemis en préparation : liseré
   seul, plus de corps rouge uni** (rendu AAA). Mesuré en Forward+ : liseré coupé, les Faucheurs et le Tank restaient
   rouges unis ; la cause était l'éclat du corps (`telegraph_body_mix` 0,015 × éclat 4 = 0,06 d'émission rouge, plus
