@@ -12,7 +12,8 @@ const SHOTS := [["ual/Sword_Idle", 0.3], ["run", 0.25], ["run", 0.75], ["attack_
 ## Le modèle regarde vers +Z (rotation 0) : son côté gauche est en +X.
 const VIEWS := {"gauche": [Vector3(2.6, 1.2, 0.3), Vector3(0, 0.95, 0), 40.0],
 	"dos": [Vector3(1.6, 1.4, -2.4), Vector3(0, 0.95, 0), 40.0],
-	"coude": [Vector3(0.9, 0.15, -0.6), Vector3.ZERO, 34.0]}   # gros plan : décalage depuis le coude gauche
+	"coude": [Vector3(0.9, 0.15, -0.6), Vector3.ZERO, 34.0],   # gros plan : décalage depuis le coude gauche
+	"main": [Vector3(0.6, 0.2, 0.4), Vector3.ZERO, 30.0]}   # gros plan : décalage depuis la main gauche
 
 var _out := "/tmp"
 var _tag := "apres"
@@ -61,9 +62,9 @@ func _run() -> void:
 		for view: String in VIEWS:
 			var v: Array = VIEWS[view]
 			cam.fov = v[2]
-			if view == "coude":   # suit le coude gauche
-				var elbow := _bone(sk, "mixamorig_LeftForeArm")
-				cam.look_at_from_position(elbow + v[0], elbow)
+			if view == "coude" or view == "main":   # suit le coude ou la main gauche
+				var at := _bone(sk, "mixamorig_LeftForeArm" if view == "coude" else "mixamorig_LeftHand")
+				cam.look_at_from_position(at + v[0], at)
 			else:
 				cam.look_at_from_position(v[0], v[1])
 			for i in 4:

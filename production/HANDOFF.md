@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 (Claude, fil « Intégrer l'épée du Fantassin ») : **cape du Fantassin séparée du bras, main gauche
+  détendue** (2e retour de Juan David en jeu, après la PR 260 : « la cape est toujours collée au coude, elle n'est pas
+  séparée ; problème avec l'articulation de la main gauche »). Cause : le modèle Tripo n'a pas de bras sous la cape,
+  le tissu faisait manche et les clips lançaient le bras loin devant. 1) `patch_fantassin_tripo_glb.py` :
+  `CAPE_ARM_SHARE` 0,25, le tissu du bras va à la clavicule et au buste (2 405 → 63 sommets à plus de moitié sur le
+  bras). 2) Nouveau `src/gameplay/player/bras_sous_cape.gd` (SkeletonModifier3D, nœud `BrasSousCape` de
+  `chr_fantassin_tripo.tscn`) : après l'animation, écart du bras gauche à son repos borné à 22°, poignet à 25°, doigts
+  (soudés dans le maillage) ramenés à 85 % vers leur repos. Torsion gardée. Réglages exposés sur le nœud. Test
+  `tests/unit/player/fantassin_bras_sous_cape_test.gd` (échoue sur le GLB de la PR 260 : 2 385 sommets). Captures
+  `production/qa/evidence/fantassin-cape-bras-2026-12-07/`. Reste : le bras gauche balance moins en course et en coup,
+  à juger en jeu.
 - 2026-12-07 (Claude, fil « Intégrer l'épée du Fantassin ») : **cape du Fantassin Tripo décollée de l'avant-bras**
   (retour de Juan David : « la cape est collée au bras, elle se déforme au coude »). `patch_fantassin_tripo_glb.py` :
   le tissu de cape (reconnu à sa couleur de texture) n'est plus pesé sur l'avant-bras ni la main gauches ; il passe au
