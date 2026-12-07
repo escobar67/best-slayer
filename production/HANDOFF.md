@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 nuit (Claude, fil « Améliorer la qualité graphique cette nuit ») : **ennemis devant le héros sans corps
+  de « verre »** (rendu AAA). L'occlusion caméra rendait translucides TOUTES les faces de l'ennemi
+  (`GeometryInstance3D.transparency`) : faces arrière, membres derrière le torse et liseré rouge visibles, amas rose en
+  mêlée. `HeroOcclusion.set_material_fade` passe ses matériaux (propres à l'ennemi) en
+  `TRANSPARENCY_ALPHA_DEPTH_PRE_PASS` : seule la surface avant se mélange, l'ennemi s'efface d'un bloc ; mode d'origine
+  rendu à 0. Réglage `feedback.json > hero_readability > occlusion > enemy_fade_mode` (`prepass`, `dither`, `alpha` =
+  ancien). `capture_occlusion.gd` : suffixe `verre` (ancien rendu) et `out=`. Planches
+  `production/qa/evidence/rendu-nuit-2026-12-07/occlusion-*-avant-apres.jpg`. data_version 155. À juger en jeu.
 - 2026-12-07 (Claude, fil « Adopter le nouveau modèle du Fantassin », nuit) : **nouvelle pose de base et nouvelles
   animations** sur le modèle Tripo (demande de Juan David). Banque : Universal Animation Library de Quaternius (CC0,
   copie glTF GitHub, os Rigify lus par `recibler_ual_fantassin.gd`). `hero_animator.gd > TRIPO_CLIPS` : repos =

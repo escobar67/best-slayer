@@ -6,6 +6,7 @@ extends GdUnitTestSuite
 const Fixture := preload("res://tests/integration/coop/coop_fixture.gd")
 const Rng := preload("res://src/core/rng.gd")
 const ENEMY := "res://src/gameplay/enemies/enemy.tscn"
+const HeroOcclusion := preload("res://src/vfx/hero_occlusion.gd")
 
 var fixture: RefCounted
 var arena: Node
@@ -67,8 +68,8 @@ func _occlusion(hero: Node3D) -> RefCounted:
 
 
 func _mesh_transparency(e: Node3D) -> float:
-	return ((e.get_node("Body") as Node).find_children("*", "MeshInstance3D", true, false)
-		.filter(func(m: Node) -> bool: return (m as MeshInstance3D).is_visible_in_tree())[0] as MeshInstance3D).transparency
+	return HeroOcclusion.mesh_fade(((e.get_node("Body") as Node).find_children("*", "MeshInstance3D", true, false)
+		.filter(func(m: Node) -> bool: return (m as MeshInstance3D).is_visible_in_tree())[0] as MeshInstance3D))
 
 
 func test_enemy_between_camera_and_hero_turns_translucent_then_opaque_again() -> void:
