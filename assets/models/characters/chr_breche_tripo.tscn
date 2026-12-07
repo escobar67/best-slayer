@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/characters/chr_breche_tripo.glb" id="1_rig"]
+[ext_resource type="PackedScene" path="res://assets/models/weapons/wpn_remparts_breche.glb" id="2_remparts"]
+[ext_resource type="AnimationLibrary" path="res://assets/animations/breche_tripo.res" id="3_clips"]
+
+[node name="Breche" type="Node3D"]
+metadata/rig = "tripo"
+
+[node name="Rig" parent="." instance=ExtResource("1_rig")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 0)
+
+[node name="RosterMotion" type="AnimationPlayer" parent="Rig"]
+libraries = {
+&"": ExtResource("3_clips")
+}
+autoplay = "Idle_Shield_Loop"
+
+[node name="Remparts" parent="." instance=ExtResource("2_remparts")]
+position = Vector3(0, 0.68, 0.18)
