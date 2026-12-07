@@ -17,6 +17,22 @@
 		"grain_highlights": 0.3,
 		"grain_fps": 24.0
 	},
+	"ambiance": {
+		"_doc": "Ambiance commune de toutes les arènes (plan graphique, étape 1, 2026-12-07) : avant, la Cour, la Fonderie et le Radôme réglaient chacune leur lueur, leur SSAO, leur SSIL et leur brouillard volumétrique (lueur 0,35 à 0,85, brouillard volumétrique 0,0008 à 0,004). Posée par ArenaGrade.apply (arena_grade.gd) avant la courbe de couleur, à chaque application, en rendu peint seulement (le rendu « Classique » garde ses valeurs pour comparer). Réglages seulement : les cases SSAO, lueur, SSIL et brouillard volumétrique restent aux options vidéo et à la qualité des effets. Valeurs de base = celles de la Fonderie (rendu AAA du 2026-12-06), donc la Fonderie ne change pas. Un profil peut en corriger quelques clés (profiles.<id>.ambiance). glow_* : lueur (Environment.glow_intensity, glow_bloom, glow_hdr_threshold). ssao_* : occlusion (rayon en m, intensité, puissance, détail). ssil_* : rebond de lumière (qualité haute). vol_fog_* : brouillard volumétrique léger (densité, anisotropie, longueur en m ; qualité haute ; vol_fog_sky_affect possible, absent = réglage de l'arène ; sa couleur reste au profil, vol_fog_albedo). contrast : Environment.adjustment_contrast. La saturation n'est pas ici : plafond par profil (saturation_cap), désaturation du décor par decor_desaturation.",
+		"glow_intensity": 0.75,
+		"glow_bloom": 0.05,
+		"glow_threshold": 1.0,
+		"ssao_radius": 1.6,
+		"ssao_intensity": 2.4,
+		"ssao_power": 1.5,
+		"ssao_detail": 0.5,
+		"ssil_radius": 5.0,
+		"ssil_intensity": 0.8,
+		"vol_fog_density": 0.0012,
+		"vol_fog_anisotropy": 0.6,
+		"vol_fog_length": 64.0,
+		"contrast": 1.12
+	},
 	"decor_desaturation": {
 		"_doc": "Désaturation progressive du décor de la Cour (arena_look.gd > _process) pour faire ressortir les effets : saturation start au début, end à time_s secondes de partie, toujours bornée par le saturation_cap du profil (audit du 2026-12-04, point 14). Posée sur les matériaux du décor par le paramètre global de shader decor_saturation (assets/shaders/decor_saturation.gdshaderinc), plus par l'Environment : effets, télégraphes, ennemis, héros et HUD gardent leur saturation (point 14, partie 2).",
 		"start": 1.0,
