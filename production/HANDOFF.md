@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 (Claude, fil « Unifier l'ambiance visuelle des arènes », plan graphique étape 1) : **une seule ambiance
+  pour toutes les arènes** : `assets/data/arena_grade.json > ambiance` (lueur, SSAO, SSIL, brouillard volumétrique léger,
+  contraste) posée par `ArenaGrade.apply` (`apply_ambiance`, `ambiance(id)`, surcharge possible par profil) dans la Cour,
+  la Fonderie et le Radôme, rendu peint seulement ; les cases d'options vidéo et la saturation ne sont pas touchées.
+  Valeurs de base = celles de la Fonderie (inchangée) ; le Radôme passe de lueur 0,35 / brouillard 0,004 à 0,75 / 0,0012.
+  Les clés glow/ssao/ssil/vol_fog (hors albedo) de `lighting_peint*` et `look_aaa` sont désormais recouvertes. Tests
+  `tests/unit/levels/arena_grade_test.gd`. Captures `production/qa/evidence/ambiance-arenes-2026-12-07/`. À juger en jeu.
 - 2026-12-07 (Claude, fil « Intégrer l'épée du Fantassin ») : **cape du Fantassin Tripo décollée de l'avant-bras**
   (retour de Juan David : « la cape est collée au bras, elle se déforme au coude »). `patch_fantassin_tripo_glb.py` :
   le tissu de cape (reconnu à sa couleur de texture) n'est plus pesé sur l'avant-bras ni la main gauches ; il passe au
