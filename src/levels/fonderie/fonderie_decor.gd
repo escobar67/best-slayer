@@ -75,20 +75,33 @@ func _make_materials() -> void:
 	stone.shader = STONE_SHADER
 	# Relief des blocs (rendu AAA du 2026-12-06) : biseaux, grain, taches (arena_fonderie.json > relief > stone)
 	StoneRelief.apply(stone, _relief("stone"))
-	stone_dark = _toon(Color(0.04, 0.045, 0.055), 0.0, 1.0, 0.0)
+	# Fond et voûte des alcôves (rendu AAA du 2026-12-07) : pierre gris-bleu sombre, plus un aplat presque noir, pour que
+	# la lumière des néons y dessine les presses et les citernes comme sur le moodboard (arena_fonderie.json > alcoves)
+	var alc := _alcoves()
+	stone_dark = _toon(Color(str(alc.get("back_color", "#0A0B0E"))), 0.0, float(alc.get("back_roughness", 1.0)), 0.0)
 	# Rouille brune patinée, pas rouge (rendu AAA du 2026-12-06, écart 4 : le rouge est réservé au corps à corps, bible § 4 ;
 	# avec les noirs francs de l’étalonnage, l’ancien brun-rouge virait au rouge danger sur les treillis et les socles).
 	rust = _toon(Color(0.145, 0.118, 0.098), 0.45, 0.78, 0.06)
 	steel = _toon(Color(0.17, 0.18, 0.195), 0.4, 0.5, 0.15)
 	far = _toon(Color(0.13, 0.15, 0.19), 0.0, 1.0, 0.0)
+	# Néon (rendu AAA du 2026-12-07) : un matériau « sans ombrage » ignore l'émission (le tube restait un trait blanc à
+	# 0,93, sous le seuil de lueur) ; ombré, albédo noir et émission seule, il dépasse le seuil et rayonne.
 	neon = StandardMaterial3D.new()
-	neon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	neon.albedo_color = Color(0.93, 0.97, 1.0)
+	neon.albedo_color = Color.BLACK
+	neon.roughness = 1.0
+	neon.disable_receive_shadows = true
 	neon.emission_enabled = true
 	neon.emission = Color(0.9, 0.96, 1.0)
-	neon.emission_energy_multiplier = 3.5
+	neon.emission_energy_multiplier = float(alc.get("neon_emission", 3.5))
 	grate = ShaderMaterial.new()
 	grate.shader = GRATE_SHADER
+
+
+## Éclairage des alcôves (`arena_fonderie.json > alcoves`, {} si absent : anciennes valeurs).
+func _alcoves() -> Dictionary:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		GameData.load_all()
+	return GameData.get_domain("arena_fonderie").get("alcoves", {}) as Dictionary
 
 
 ## Réglages du relief de la pierre (`arena_fonderie.json > relief > <part>`, {} si absent).
@@ -199,13 +212,17 @@ func _bay(h: Node3D, x: float, bay: float, kind: int, i: int) -> void:
 	_box(h, Vector3(1.8, 0.09, 0.09), Vector3(x, ny, PIER_Z + 0.6), neon)
 	for s: float in [-1.0, 1.0]:
 		_box(h, Vector3(0.02, SPRING + span * 0.45 - ny, 0.02), Vector3(x + s * 0.8, (ny + SPRING + span * 0.45) * 0.5, PIER_Z + 0.6), steel)
+	var alc := _alcoves()
 	var l := OmniLight3D.new()
-	l.light_color = Color(0.86, 0.93, 1.0)
-	l.light_energy = 1.3
-	l.omni_range = 8.5
-	l.omni_attenuation = 1.4
+	l.light_color = Color(str(alc.get("light_color", "#DBEDFF")))
+	l.light_energy = float(alc.get("light_energy", 1.3))
+	l.omni_range = float(alc.get("light_range", 8.5))
+	l.omni_attenuation = float(alc.get("light_attenuation", 1.4))
+	l.light_specular = float(alc.get("light_specular", 0.5))
+	l.light_volumetric_fog_energy = float(alc.get("light_fog_energy", 1.0))
 	h.add_child(l)
-	l.position = Vector3(x, ny - 0.4, PIER_Z + 1.2)
+	# Profondeur (m depuis la face du muret) : au fond, la lumière dessine la machine et le mur au lieu de la seule arcade
+	l.position = Vector3(x, ny - float(alc.get("light_drop", 0.4)), float(alc.get("light_z", PIER_Z + 1.2)))
 	match kind:
 		0:
 			_press(h, Vector3(x, 0, ALCOVE - 2.3), i)
@@ -282,25 +299,87 @@ func _corner(c: Vector3) -> void:
 
 ## Silhouettes de château dans la brume, au-delà des murs.
 func _castle() -> void:
+	# Rendu AAA du 2026-12-07 : les blocs nus deviennent des donjons crénelés, tourelles d'angle à flèche, meurtrières et
+	# courtines crénelées (moodboard : silhouette gothique découpée dans la brume). Tout est fusionné en deux maillages
+	# (pierre lointaine, ouvertures sombres) : deux appels de dessin pour tout le château, ombres coupées (trop loin).
 	var spots := [Vector3(-24, 0, -64), Vector3(-6, 0, -72), Vector3(16, 0, -66), Vector3(38, 0, -60),
 		Vector3(-62, 0, -26), Vector3(64, 0, 12), Vector3(-62, 0, 32), Vector3(12, 0, 68)]
+	var body := SurfaceTool.new()
+	body.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var holes := SurfaceTool.new()
+	holes.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var i := 0
 	for s: Vector3 in spots:
 		var ht := 22.0 + float((i * 37) % 17)
-		_box(_root, Vector3(9, ht, 9), s + Vector3(0, ht * 0.5, 0), far)
-		_box(_root, Vector3(4, 10, 4), s + Vector3(2.5, ht + 5.0, 1.0), far)
-		var spire := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.0
-		cm.bottom_radius = 2.4
-		cm.height = 7.0
-		cm.radial_segments = 4
-		spire.mesh = cm
-		spire.material_override = far
-		_root.add_child(spire)
-		spire.position = s + Vector3(2.5, ht + 13.5, 1.0)
-		_box(_root, Vector3(26, 14, 3), s + Vector3(13, 7, 4), far)
+		# repère du donjon : -Z vers le centre de la cour (la face vue depuis l'arène)
+		var t := Transform3D(Basis.looking_at(Vector3(-s.x, 0.0, -s.z).normalized()), s)
+		_castle_box(body, t, Vector3(9, ht, 9), Vector3(0, ht * 0.5, 0))
+		_castle_merlons(body, t, Vector2(9.6, 9.6), ht, 1.4)
+		# tourelle d'angle (côté cour) et sa flèche
+		var tw := Vector3(3.9, 0, -3.9) if i % 2 == 0 else Vector3(-3.9, 0, -3.9)
+		var th := ht + 6.0 + float(i % 3) * 2.0
+		_castle_box(body, t, Vector3(3.2, th, 3.2), tw + Vector3(0, th * 0.5, 0))
+		_castle_cone(body, t, tw + Vector3(0, th, 0), 2.1, 8.0 + float(i % 2) * 3.0)
+		# beffroi et sa flèche (silhouette d'origine)
+		_castle_box(body, t, Vector3(4, 10, 4), Vector3(2.5, ht + 5.0, 1.0))
+		_castle_merlons(body, t, Vector2(4.4, 4.4), ht + 10.0, 0.9, Vector3(2.5, 0, 1.0))
+		_castle_cone(body, t, Vector3(2.5, ht + 10.0, 1.0), 2.4, 7.0)
+		# meurtrières en ogive simplifiée sur la face vue
+		for k in 3:
+			for r in 2:
+				_castle_box(holes, t, Vector3(0.7, 2.6, 0.3), Vector3(-2.4 + k * 2.4, ht * (0.45 + r * 0.28), -4.55))
+		# courtine crénelée vers le donjon voisin
+		_castle_box(body, t, Vector3(26, 14, 3), Vector3(13, 7, 4))
+		_castle_merlons(body, t, Vector2(26, 3.2), 14.0, 1.2, Vector3(13, 0, 4), true)
 		i += 1
+	for st: SurfaceTool in [body, holes]:
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = far if st == body else _castle_hole_mat()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_root.add_child(mi)
+
+
+## Boîte du château (`size` centrée en `pos`, repère local `t`) ajoutée au maillage fusionné.
+func _castle_box(st: SurfaceTool, t: Transform3D, size: Vector3, pos: Vector3) -> void:
+	var b := BoxMesh.new()
+	b.size = size
+	st.append_from(b, 0, t * Transform3D(Basis.IDENTITY, pos))
+
+
+## Flèche conique à 8 pans, base en `pos`.
+func _castle_cone(st: SurfaceTool, t: Transform3D, pos: Vector3, radius: float, height: float) -> void:
+	var c := CylinderMesh.new()
+	c.top_radius = 0.0
+	c.bottom_radius = radius
+	c.height = height
+	c.radial_segments = 8
+	c.rings = 1
+	st.append_from(c, 0, t * Transform3D(Basis.IDENTITY, pos + Vector3(0, height * 0.5, 0)))
+
+
+## Créneaux sur le pourtour d'un rectangle `size` (x, z) au sommet `top` ; `front_only` : une seule rangée (courtine).
+func _castle_merlons(st: SurfaceTool, t: Transform3D, size: Vector2, top: float, m: float, at := Vector3.ZERO,
+		front_only := false) -> void:
+	var nx := maxi(int(size.x / (m * 2.0)), 2)
+	var nz := maxi(int(size.y / (m * 2.0)), 2)
+	for k in nx + 1:
+		var x := -size.x * 0.5 + k * size.x / nx
+		_castle_box(st, t, Vector3(m, m, m), at + Vector3(x, top + m * 0.5, -size.y * 0.5))
+		if not front_only:
+			_castle_box(st, t, Vector3(m, m, m), at + Vector3(x, top + m * 0.5, size.y * 0.5))
+	if front_only:
+		return
+	for k in range(1, nz):
+		var z := -size.y * 0.5 + k * size.y / nz
+		for sx: float in [-0.5, 0.5]:
+			_castle_box(st, t, Vector3(m, m, m), at + Vector3(size.x * sx, top + m * 0.5, z))
+
+
+## Ouvertures du château : plus sombres que la pierre lointaine, sans lumière (la brume les adoucit).
+func _castle_hole_mat() -> StandardMaterial3D:
+	return _toon(Color(0.035, 0.04, 0.05), 0.0, 1.0, 0.0)
 
 
 ## Socles : pierre « peinte », 8 équerres rouillées, marche basse (visuelle, 18 cm).

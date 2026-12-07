@@ -11,6 +11,26 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 nuit (Claude, fil « Améliorer la qualité graphique cette nuit ») : **ciel couvert nuageux à la Fonderie**
+  (rendu AAA ; moodboard : plafond de nuages gris-bleu). Avant : dégradé uni `ProceduralSkyMaterial`, un aplat
+  au-dessus des remparts. Nouveau `assets/shaders/fonderie_ciel.gdshader` (nuages en couches, horizon brumeux, halo
+  voilé côté soleil, sans TIME : radiance calculée une fois), réglé par `arena_fonderie.json > sky`, posé par
+  `FonderieLook.cloud_sky_material()` ; soleil pris dans `lighting_peint > moon_rotation_deg`. Ambiance inchangée
+  (source couleur). Test `tests/unit/levels/fonderie_sky_test.gd`. Planche
+  `production/qa/evidence/rendu-nuit-2026-12-07/ciel-haut-avant-apres.jpg`. Le château au loin reste en blocs plats.
+- 2026-12-07 nuit (Claude, même fil) : **château au loin détaillé** : donjons crénelés, tourelle d'angle à flèche à
+  8 pans, beffroi crénelé, meurtrières sombres, courtines crénelées, tournés vers la cour ; tout fusionné en deux
+  maillages sans ombre (`fonderie_decor.gd > _castle`, appels de dessin 624 -> 619). Test
+  `tests/unit/levels/fonderie_castle_test.gd`. Planche `rendu-nuit-2026-12-07/chateau-avant-apres.jpg`.
+- 2026-12-07 nuit (Claude, fil « Améliorer la qualité graphique cette nuit ») : **alcôves de la Fonderie éclairées**
+  (rendu AAA ; moodboard : chaque alcôve est éclairée par son néon). Avant : fond et voûte presque noirs (#0A0B0E),
+  lumière faible juste sous l'arc, les arcades se lisaient comme des trous bleu nuit. Nouveau bloc
+  `arena_fonderie.json > alcoves` (fond #22272E, lumière par travée 2,8 / 9,5 m posée devant la presse, néons plus
+  vifs), lu par `fonderie_decor.gd > _alcoves()`. Test `tests/unit/levels/fonderie_alcoves_test.gd`. Planches
+  `production/qa/evidence/rendu-nuit-2026-12-07/alcoves-*-avant-apres.jpg`. À juger en jeu (GPU). Néons : le matériau
+  « sans ombrage » ignorait l'émission (tube à 0,93, jamais de lueur) ; ombré, albédo noir, il rayonne
+  (`neons-avant-apres.jpg`).
+  `production/qa/evidence/rendu-nuit-2026-12-07/alcoves-*-avant-apres.jpg`. À juger en jeu (GPU).
 - 2026-12-07 nuit (Claude, fil « Améliorer la qualité graphique cette nuit ») : **ennemis devant le héros sans corps
   de « verre »** (rendu AAA). L'occlusion caméra rendait translucides TOUTES les faces de l'ennemi
   (`GeometryInstance3D.transparency`) : faces arrière, membres derrière le torse et liseré rouge visibles, amas rose en
