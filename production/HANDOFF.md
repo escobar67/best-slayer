@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 nuit (Claude, fil « Améliorer la qualité graphique cette nuit ») : **ciel couvert nuageux à la Fonderie**
+  (rendu AAA ; moodboard : plafond de nuages gris-bleu). Avant : dégradé uni `ProceduralSkyMaterial`, un aplat
+  au-dessus des remparts. Nouveau `assets/shaders/fonderie_ciel.gdshader` (nuages en couches, horizon brumeux, halo
+  voilé côté soleil, sans TIME : radiance calculée une fois), réglé par `arena_fonderie.json > sky`, posé par
+  `FonderieLook.cloud_sky_material()` ; soleil pris dans `lighting_peint > moon_rotation_deg`. Ambiance inchangée
+  (source couleur). Test `tests/unit/levels/fonderie_sky_test.gd`. Planche
+  `production/qa/evidence/rendu-nuit-2026-12-07/ciel-haut-avant-apres.jpg`. Le château au loin reste en blocs plats.
 - 2026-12-07 nuit (Claude, fil « Améliorer la qualité graphique cette nuit ») : **alcôves de la Fonderie éclairées**
   (rendu AAA ; moodboard : chaque alcôve est éclairée par son néon). Avant : fond et voûte presque noirs (#0A0B0E),
   lumière faible juste sous l'arc, les arcades se lisaient comme des trous bleu nuit. Nouveau bloc
