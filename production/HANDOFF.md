@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 nuit (Claude, fil « Améliorer la qualité graphique cette nuit ») : **alcôves de la Fonderie éclairées**
+  (rendu AAA ; moodboard : chaque alcôve est éclairée par son néon). Avant : fond et voûte presque noirs (#0A0B0E),
+  lumière faible juste sous l'arc, les arcades se lisaient comme des trous bleu nuit. Nouveau bloc
+  `arena_fonderie.json > alcoves` (fond #22272E, lumière par travée 2,8 / 9,5 m posée devant la presse, néons plus
+  vifs), lu par `fonderie_decor.gd > _alcoves()`. Test `tests/unit/levels/fonderie_alcoves_test.gd`. Planches
+  `production/qa/evidence/rendu-nuit-2026-12-07/alcoves-*-avant-apres.jpg`. À juger en jeu (GPU).
 - 2026-12-07 nuit (Claude, fil « Améliorer la qualité graphique cette nuit ») : **ennemis devant le héros sans corps
   de « verre »** (rendu AAA). L'occlusion caméra rendait translucides TOUTES les faces de l'ennemi
   (`GeometryInstance3D.transparency`) : faces arrière, membres derrière le torse et liseré rouge visibles, amas rose en

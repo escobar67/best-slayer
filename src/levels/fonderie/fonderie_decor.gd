@@ -75,7 +75,10 @@ func _make_materials() -> void:
 	stone.shader = STONE_SHADER
 	# Relief des blocs (rendu AAA du 2026-12-06) : biseaux, grain, taches (arena_fonderie.json > relief > stone)
 	StoneRelief.apply(stone, _relief("stone"))
-	stone_dark = _toon(Color(0.04, 0.045, 0.055), 0.0, 1.0, 0.0)
+	# Fond et voûte des alcôves (rendu AAA du 2026-12-07) : pierre gris-bleu sombre, plus un aplat presque noir, pour que
+	# la lumière des néons y dessine les presses et les citernes comme sur le moodboard (arena_fonderie.json > alcoves)
+	var alc := _alcoves()
+	stone_dark = _toon(Color(str(alc.get("back_color", "#0A0B0E"))), 0.0, float(alc.get("back_roughness", 1.0)), 0.0)
 	# Rouille brune patinée, pas rouge (rendu AAA du 2026-12-06, écart 4 : le rouge est réservé au corps à corps, bible § 4 ;
 	# avec les noirs francs de l’étalonnage, l’ancien brun-rouge virait au rouge danger sur les treillis et les socles).
 	rust = _toon(Color(0.145, 0.118, 0.098), 0.45, 0.78, 0.06)
@@ -86,9 +89,16 @@ func _make_materials() -> void:
 	neon.albedo_color = Color(0.93, 0.97, 1.0)
 	neon.emission_enabled = true
 	neon.emission = Color(0.9, 0.96, 1.0)
-	neon.emission_energy_multiplier = 3.5
+	neon.emission_energy_multiplier = float(alc.get("neon_emission", 3.5))
 	grate = ShaderMaterial.new()
 	grate.shader = GRATE_SHADER
+
+
+## Éclairage des alcôves (`arena_fonderie.json > alcoves`, {} si absent : anciennes valeurs).
+func _alcoves() -> Dictionary:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		GameData.load_all()
+	return GameData.get_domain("arena_fonderie").get("alcoves", {}) as Dictionary
 
 
 ## Réglages du relief de la pierre (`arena_fonderie.json > relief > <part>`, {} si absent).
@@ -199,13 +209,17 @@ func _bay(h: Node3D, x: float, bay: float, kind: int, i: int) -> void:
 	_box(h, Vector3(1.8, 0.09, 0.09), Vector3(x, ny, PIER_Z + 0.6), neon)
 	for s: float in [-1.0, 1.0]:
 		_box(h, Vector3(0.02, SPRING + span * 0.45 - ny, 0.02), Vector3(x + s * 0.8, (ny + SPRING + span * 0.45) * 0.5, PIER_Z + 0.6), steel)
+	var alc := _alcoves()
 	var l := OmniLight3D.new()
-	l.light_color = Color(0.86, 0.93, 1.0)
-	l.light_energy = 1.3
-	l.omni_range = 8.5
-	l.omni_attenuation = 1.4
+	l.light_color = Color(str(alc.get("light_color", "#DBEDFF")))
+	l.light_energy = float(alc.get("light_energy", 1.3))
+	l.omni_range = float(alc.get("light_range", 8.5))
+	l.omni_attenuation = float(alc.get("light_attenuation", 1.4))
+	l.light_specular = float(alc.get("light_specular", 0.5))
+	l.light_volumetric_fog_energy = float(alc.get("light_fog_energy", 1.0))
 	h.add_child(l)
-	l.position = Vector3(x, ny - 0.4, PIER_Z + 1.2)
+	# Profondeur (m depuis la face du muret) : au fond, la lumière dessine la machine et le mur au lieu de la seule arcade
+	l.position = Vector3(x, ny - float(alc.get("light_drop", 0.4)), float(alc.get("light_z", PIER_Z + 1.2)))
 	match kind:
 		0:
 			_press(h, Vector3(x, 0, ALCOVE - 2.3), i)

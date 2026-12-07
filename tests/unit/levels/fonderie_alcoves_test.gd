@@ -1,0 +1,49 @@
+extends GdUnitTestSuite
+## Alcôves de La Fonderie éclairées (rendu AAA du 2026-12-07, moodboard/arene-industrielle.png) : les réglages de
+## `arena_fonderie.json > alcoves` arrivent sur les lumières de travée et le fond des alcôves.
+
+const GameData := preload("res://src/core/game_data.gd")
+const FonderieDecor := preload("res://src/levels/fonderie/fonderie_decor.gd")
+
+
+func _decor() -> Node3D:
+	var d := FonderieDecor.new() as Node3D
+	d.set("steam", false)
+	add_child(d)
+	auto_free(d)
+	return d
+
+
+func _cfg() -> Dictionary:
+	GameData.load_all()
+	return GameData.get_domain("arena_fonderie").get("alcoves", {})
+
+
+func test_every_bay_light_takes_the_alcove_settings() -> void:
+	# Arrange
+	var cfg := _cfg()
+	# Act
+	var lights := _decor().find_children("*", "OmniLight3D", true, false)
+	# Assert : 4 côtés × 6 travées, sans ombre, réglées par les données
+	assert_int(lights.size()).is_equal(24)
+	for l: OmniLight3D in lights:
+		assert_float(l.light_energy).is_equal_approx(float(cfg["light_energy"]), 0.001)
+		assert_float(l.omni_range).is_equal_approx(float(cfg["light_range"]), 0.001)
+		assert_bool(l.shadow_enabled).is_false()
+
+
+func test_alcove_back_wall_is_lit_stone_not_a_black_hole() -> void:
+	# Arrange
+	var d := _decor()
+	# Act
+	var back := d.get("stone_dark") as StandardMaterial3D
+	# Assert : assez clair pour que la lumière y dessine quelque chose (avant : 0,04)
+	assert_float(back.albedo_color.get_luminance()).is_greater(0.12)
+	assert_float(back.albedo_color.get_luminance()).is_less(0.3)   # reste plus sombre que la façade
+
+
+func test_bay_light_sits_in_front_of_the_press() -> void:
+	# Arrange / Act
+	var z := float(_cfg()["light_z"])
+	# Assert : entre l'arcade (1,6 m) et la face avant de la presse (2,9 m)
+	assert_float(z).is_between(1.6, 2.9)
