@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 (Claude, fil « Adopter le nouveau modèle du Fantassin », nuit) : **nouvelle pose de base et nouvelles
+  animations** sur le modèle Tripo (demande de Juan David). Banque : Universal Animation Library de Quaternius (CC0,
+  copie glTF GitHub, os Rigify lus par `recibler_ual_fantassin.gd`). `hero_animator.gd > TRIPO_CLIPS` : repos =
+  `ual/Sword_Idle` (garde d'épée basse), saut = `ual/Jump_Loop`, coup reçu = `ual/Hit_Chest` ; course, attaques,
+  dash, mort, ultime et variantes d'attente inchangés (la main UAL tient l'épée à plat). Clips cuits par
+  `cuire_animations_tripo.gd` (bibliothèque `ual`, pieds recalés ; `Jump_Loop` jamais sous le sol). Cape nettoyée :
+  `patch_fantassin_tripo_glb.py` retire 910 points cyan isolés du tissu (`despeckle`, demande scipy), lueur adoucie
+  (plages 3 %, intensité 1,6). Mesures : idle pieds −1 cm, glissement 3 mm ; saut Mixamo montait les pieds de 1 m.
+  Test `tests/unit/player/fantassin_tripo_clips_test.gd`. Outil de planches `tools/qa/capture_clips_tripo.gd`.
+  Crédits : `assets/animations/CREDITS-fantassin-posture.md`. Captures
+  `production/qa/evidence/fantassin-tripo-2026-12-07/`.
 - 2026-12-06 (Claude, fil « Adopter le nouveau modèle du Fantassin ») : Juan David adopte le modèle Tripo. Correctifs du
   modèle (avec le fil d'essai, qui cuit les clips) : `tools/art/patch_fantassin_tripo_glb.py` retouche le GLB en place
   (squelette et sommets intacts) : carte d'émission cyan tirée de la couleur de base, matériau double face (les éclats

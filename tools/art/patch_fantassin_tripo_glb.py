@@ -10,11 +10,14 @@ Ce que fait le script (2026-12-06, fil « Adopter le nouveau modèle du Fantassi
      l'auto-rig sur l'avant-bras, la main, les doigts et les cuisses : leur part de membre passe au tronc
      (voir `fix_cape_weights`).
   3. Textures : couleur de base et normales ramenées de 4096 à 2048 (le héros fait ~250 px de haut à l'écran en jeu).
+  4. Cape nettoyée (2026-12-07) : les points cyan isolés du tissu (bruit de génération Tripo) sont retirés de la
+     couleur de base avant le calcul de la lueur (`despeckle`, `--speck`) ; lueur adoucie (plages 3 %, intensité 1,6).
 
 Ne touche ni au squelette, ni aux nœuds, ni à l'ordre ou au nombre des sommets : les clips cuits sur ce squelette
 restent valides. Idempotent : la source est toujours le GLB non retouché du commit 3339da2 (copié dans `.scratch/`).
 
-Usage : python3 tools/art/patch_fantassin_tripo_glb.py [--emission-strength 2.5] [--size 2048]
+Usage : python3 tools/art/patch_fantassin_tripo_glb.py [--emission-strength 1.6] [--size 2048] [--speck 60]
+(demande numpy, Pillow et scipy)
 """
 import argparse
 import io
@@ -104,14 +107,44 @@ def _smooth(e0, e1, x):
     return t * t * (3.0 - 2.0 * t)
 
 
-def emission_map(base: Image.Image, size: int, args_plage: float) -> Image.Image:
-    """Carte d'émission : texels cyan vifs et saturés de la couleur de base ; traits fins (fissures) à 100 %,
-    grandes plages cyan (tissu clair) à `--plage` (8 %) pour que la cape ne s'allume pas en entier."""
-    im = np.asarray(base.convert("RGB").resize((size, size), Image.LANCZOS)).astype(np.float32) / 255.0
+def cyan_mask(im: np.ndarray) -> np.ndarray:
+    """Part cyan vif et saturé de chaque texel (0 à 1), `im` en flottants 0..1."""
     r, g, b = im[..., 0], im[..., 1], im[..., 2]
     mx = im.max(-1)
     sat = (mx - im.min(-1)) / (mx + 1e-6)
-    e = _smooth(0.08, 0.2, b - r) * _smooth(0.05, 0.15, g - r) * _smooth(0.38, 0.6, mx) * _smooth(0.4, 0.6, sat)
+    return _smooth(0.08, 0.2, b - r) * _smooth(0.05, 0.15, g - r) * _smooth(0.38, 0.6, mx) * _smooth(0.4, 0.6, sat)
+
+
+def despeckle(base: Image.Image, size: int, max_area: int) -> tuple:
+    """Nettoyage de la cape (2026-12-07, « nettoie la cape ») : le tissu Tripo est criblé de points cyan isolés (bruit
+    de génération) qui scintillent et salissent la silhouette. Chaque tache cyan de moins de `max_area` texels (à 2048)
+    est remplacée par la médiane du tissu autour ; les fissures (traits longs) et les grandes plages restent.
+    Renvoie l'image nettoyée et le nombre de taches retirées. Demande scipy (outil de dev, pas le jeu)."""
+    from scipy import ndimage
+    im = np.asarray(base.convert("RGB").resize((size, size), Image.LANCZOS)).astype(np.float32) / 255.0
+    m = cyan_mask(im) > 0.15
+    lab, n = ndimage.label(m, structure=np.ones((3, 3)))
+    if n == 0:
+        return Image.fromarray((im * 255).astype(np.uint8)), 0
+    area = ndimage.sum(m, lab, np.arange(1, n + 1))
+    limit = max_area * (size / 2048.0) ** 2
+    small = np.zeros(n + 1, bool)
+    small[1:] = area <= limit
+    speck = ndimage.binary_dilation(small[lab], iterations=1)
+    k = max(5, int(round(7 * size / 2048)) | 1)
+    med = np.stack([ndimage.median_filter(im[..., c], size=k) for c in range(3)], -1)
+    # La médiane voit encore la tache : on prend le plus sombre des deux, teinte du tissu sans éclat
+    fill = np.minimum(med, ndimage.grey_erosion(im, size=(k, k, 1)) * 0.5 + med * 0.5)
+    out = np.where(speck[..., None], fill, im)
+    return Image.fromarray(np.clip(out * 255 + 0.5, 0, 255).astype(np.uint8)), int(small.sum())
+
+
+def emission_map(base: Image.Image, size: int, args_plage: float) -> Image.Image:
+    """Carte d'émission : texels cyan vifs et saturés de la couleur de base ; traits fins (fissures) à 100 %,
+    grandes plages cyan (tissu clair) à `--plage` (3 %) pour que la cape ne s'allume pas en entier."""
+    im = np.asarray(base.convert("RGB").resize((size, size), Image.LANCZOS)).astype(np.float32) / 255.0
+    r, g, b = im[..., 0], im[..., 1], im[..., 2]
+    e = cyan_mask(im)
     k = int(round(5 * size / 2048)) * 2 + 1   # ouverture morphologique : ce qui survit est une « plage »
     mask = Image.fromarray((e * 255).astype(np.uint8))
     opened = np.asarray(mask.filter(ImageFilter.MinFilter(k)).filter(ImageFilter.MaxFilter(k))).astype(np.float32) / 255
@@ -214,10 +247,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--size", type=int, default=2048, help="côté des textures couleur et normales")
     ap.add_argument("--emission-size", type=int, default=2048)
-    ap.add_argument("--emission-strength", type=float, default=2.5)
-    ap.add_argument("--plage", type=float, default=0.08, help="éclat des grandes plages cyan (tissu), 0 à 1")
+    ap.add_argument("--emission-strength", type=float, default=1.6)
+    ap.add_argument("--plage", type=float, default=0.03, help="éclat des grandes plages cyan (tissu), 0 à 1")
     ap.add_argument("--fade", type=float, default=0.04, help="fondu (unités du GLB) au-delà du rayon d'un membre")
     ap.add_argument("--no-cape", action="store_true")
+    ap.add_argument("--speck", type=int, default=60, help="aire max (texels à 2048) d'un point cyan isolé retiré, 0 = aucun")
     args = ap.parse_args()
     os.makedirs(os.path.dirname(ORIG), exist_ok=True)
     if not os.path.exists(ORIG):
@@ -233,6 +267,10 @@ def main():
     tex_img = lambda t: gltf["textures"][t["index"]]["source"]
     base_i = tex_img(pbr["baseColorTexture"])
     base = Image.open(io.BytesIO(views[gltf["images"][base_i]["bufferView"]]))
+    if args.speck > 0:
+        base, removed = despeckle(base, args.size, args.speck)
+        views[gltf["images"][base_i]["bufferView"]] = jpeg(base, 90)
+        print("cape : %d points cyan isolés retirés" % removed)
     # 3. Textures
     for key, t in (("base", pbr["baseColorTexture"]), ("normal", mat["normalTexture"])):
         i = tex_img(t)

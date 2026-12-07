@@ -8,7 +8,8 @@ const MODELS := {"ancien": "res://assets/models/characters/chr_fantassin_anim.gl
 const FEET := ["mixamorig_LeftFoot", "mixamorig_RightFoot", "mixamorig_LeftToeBase", "mixamorig_RightToeBase"]
 const STEPS := 60
 const EXTRA_LIBS := {"quaternius": "res://assets/animations/fantassin_tripo_quaternius.res",
-	"posture": "res://assets/animations/fantassin_tripo_posture.res"}
+	"posture": "res://assets/animations/fantassin_tripo_posture.res",
+	"ual": "res://assets/animations/fantassin_tripo_ual.res"}
 
 
 func _initialize() -> void:

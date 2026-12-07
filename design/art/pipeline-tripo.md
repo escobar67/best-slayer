@@ -56,6 +56,8 @@ Il repart toujours du GLB non retouché (commit d'import), donc il est rejouable
 3. **Poids** : chaque os de membre a un rayon (`LIMB_RADIUS`, mesuré sur les sommets peints à plus de 90 % sur l'os) ;
    un sommet plus loin que ce rayon cède sa part au tronc le plus proche (hanches, rachis).
 4. **Textures** : couleur et normales à 2048 (un héros fait ~250 px de haut à l'écran).
+5. **Points parasites** : Tripo crible les tissus de petits points de la couleur vive ; `despeckle` (`--speck`, aire
+   max d'une tache) les remplace par la médiane du tissu avant le calcul de la lueur. Fissures et plages gardées.
 
 ## 5. Cuire les animations
 
@@ -63,6 +65,11 @@ Il repart toujours du GLB non retouché (commit d'import), donc il est rejouable
 (`rig_retarget.gd`, orientation monde) en **clips natifs** du squelette Tripo : plus d'ancien modèle caché en jeu.
 Recalages : pieds au sol image par image (`FOOT_ANCHOR`, `FOOT_GROUND`), corps jamais sous le sol (`NO_SINK`, mesuré
 sur le maillage).
+
+**Nouveaux clips depuis une banque** (2026-12-07) : `tools/art/recibler_ual_fantassin.gd` lit la UAL de Quaternius
+(os mannequin ou Rigify `DEF-*`) vers l'ancien squelette, puis la cuisson les porte sur le squelette Tripo (bibliothèque
+`ual`). Planches de comparaison : `tools/qa/capture_clips_tripo.gd`. Les mains de la UAL tiennent l'épée à plat :
+garder les clips d'épée Mixamo pour la course et les coups, prendre la UAL pour le repos, le saut, les coups reçus.
 
 **Pièges rencontrés (tous sur le Fantassin) :**
 1. **« Premier enfant »** : l'ordre des enfants d'un os diffère d'un squelette à l'autre (Hips : Spine ou LeftUpLeg ;

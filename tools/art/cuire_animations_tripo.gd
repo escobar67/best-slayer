@@ -15,23 +15,25 @@ const LIBS := {
 	"": "res://assets/animations/fantassin_tripo.res",
 	"quaternius": "res://assets/animations/fantassin_tripo_quaternius.res",
 	"posture": "res://assets/animations/fantassin_tripo_posture.res",
+	"ual": "res://assets/animations/fantassin_tripo_ual.res",
 }
 const SOURCES := {
 	"quaternius": "res://assets/animations/fantassin_quaternius.res",
 	"posture": "res://assets/animations/fantassin_posture.res",
+	"ual": "res://assets/animations/fantassin_ual.res",
 }
 const HAND := "mixamorig_RightHand"
 ## Bibliothèques recalées au sol image par image : la hanche est déplacée pour que le pied le plus bas soit à la même
 ## hauteur, relative à son repos, que sur l'ancien modèle (les jambes Tripo n'ont pas les mêmes proportions ; sans ce
 ## recalage la posture flottait de 2,5 cm et l'ultime de 5 cm, mesuré par tools/qa/mesure_pieds_fantassin.gd).
-const FOOT_ANCHOR := ["posture", "quaternius"]
+const FOOT_ANCHOR := ["posture", "quaternius", "ual"]
 ## Bibliothèques posées au sol (pied le plus bas à sa hauteur de repos) : l'ultime Quaternius de l'ancien modèle n'a pas
 ## de piste de hanche et flottait déjà de 5 cm.
 const FOOT_GROUND := ["quaternius"]
 const FEET := ["mixamorig_LeftFoot", "mixamorig_RightFoot"]
 ## Clips où le corps ne doit jamais passer sous le sol (demande de Juan David, 2026-12-06 : le corps couché de la mort
 ## s'enfonçait d'environ 10 cm) : à chaque image, la hanche remonte si un sommet du maillage passe sous y = 0.
-const NO_SINK := ["death"]
+const NO_SINK := ["death", "Death01", "Jump_Loop"]
 ## Un sommet sur SKIN_STEP suffit pour la mesure (72 000 sommets au total).
 const SKIN_STEP := 4
 
