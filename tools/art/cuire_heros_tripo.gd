@@ -44,6 +44,9 @@ const HEROES := {
 		"libs": {"": "res://assets/animations/demain_9_tripo.res"},
 		"extra": {},
 		"walks": true,
+		# Course (2026-12-07, « Demain-9 ne touche pas le sol ») : l'ancien sprint flottait jusqu'à 16 cm (phase de vol
+		# exagérée, les deux pieds en l'air la plupart du temps) ; chaque image pose le pied le plus bas au sol.
+		"planted": ["Sprint_Loop"],
 	},
 	"breche": {
 		"old": "res://assets/models/characters/chr_breche.tscn",
@@ -185,6 +188,8 @@ func _run() -> void:
 					_turn(new_sk, new_hips, PREFIX + str(op[0]), op[1], float(op[2]))
 				if cfg.walks:
 					_match_lowest(old_sk, old_rig, new_sk, rig, new_hips)
+				if String(clip) in cfg.get("planted", []):
+					_plant(new_sk, rig, new_hips)
 				lowest = minf(lowest, _keep_above_ground(new_sk, rig, new_hips))
 				for b in new_sk.get_bone_count():
 					anim.rotation_track_insert_key(rot_tracks[b], time, new_sk.get_bone_pose_rotation(b))
@@ -252,6 +257,13 @@ func _match_lowest(old_sk: Skeleton3D, old_model: Node3D, new_sk: Skeleton3D, mo
 
 ## Remonte la hanche si un sommet du maillage passe sous le sol (y = 0). Renvoie la hauteur du sommet le plus bas avant
 ## recalage (m).
+## Pose le point le plus bas du maillage exactement au sol (clips de course plantés).
+func _plant(sk: Skeleton3D, model: Node3D, hips: int) -> void:
+	var low := _skin_extreme(sk, model, false)
+	var local_up := sk.global_basis.inverse() * Vector3(0.0, -low, 0.0)
+	sk.set_bone_pose_position(hips, sk.get_bone_pose_position(hips) + local_up)
+
+
 func _keep_above_ground(sk: Skeleton3D, model: Node3D, hips: int) -> float:
 	var low := _skin_extreme(sk, model, false)
 	if low < 0.0:
