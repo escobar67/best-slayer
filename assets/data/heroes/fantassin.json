@@ -382,5 +382,47 @@
 				]
 			}
 		}
-	}
+	},
+	"combo_help": [
+		{
+			"name": "Estoc chargé",
+			"input": "Clic maintenu",
+			"effect": "Ruée à l'estoc, jusqu'à 72 dégâts ; s'il touche, le clic suivant est le finisher."
+		},
+		{
+			"name": "Lame montante",
+			"input": "Clic puis saut",
+			"effect": "Taille ascendante, puis enchaîne sur l'estoc plongeant."
+		},
+		{
+			"name": "Estoc plongeant",
+			"input": "Saut + clic",
+			"effect": "Plonge et plante la lame ; onde de choc autour."
+		},
+		{
+			"name": "Moulinet",
+			"input": "Clic, clic, pause, clic",
+			"effect": "Finisher en tour complet qui pose 2 marques d'Emprise."
+		},
+		{
+			"name": "Rattrapage en dash",
+			"input": "Dash près de la lame lancée",
+			"effect": "Rattrape la lame en vol et ouvre le finisher."
+		},
+		{
+			"name": "Estoc dévorant",
+			"input": "Estoc plongeant sur un ennemi marqué",
+			"effect": "Arrache les marques d'Emprise de la cible."
+		},
+		{
+			"name": "Moulinet-Lame",
+			"input": "Lancer la lame pendant le Moulinet",
+			"effect": "La lame part en cercle sur 360°."
+		},
+		{
+			"name": "Estoc chargé armé",
+			"input": "Estoc chargé juste après avoir rattrapé la lame",
+			"effect": "Bonus de rappel doublé, ruée invulnérable un instant."
+		}
+	]
 }

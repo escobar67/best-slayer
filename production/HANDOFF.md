@@ -11,6 +11,7 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 (Claude, fil « Afficher les combos dans le menu pause ») : les 20 combos étaient bien sur `main` (PR 242 à 245) mais invisibles en jeu. Menu pause > **Combos** : liste du héros local (nom · entrée, effet), lue dans `combo_help` de chaque `assets/data/heroes/*.json` (8 lignes par héros), `data_version` 159, textes `pause.combos*` dans `fr.po`. Test `tests/unit/ui/pause_combos_test.gd`. Pas de capture (pas de GPU ici) : à juger en jeu.
 - 2026-12-07 (Claude, fil « Intégrer l'épée du Fantassin ») : **épée Tripo en main du Fantassin** (GLB envoyé par
   Juan David, sain malgré son nom « corrupted… » : 1 maillage, 9 662 tris, couleur de base 4K seule, pointe en y = 0).
   Source gardée `assets/models/weapons/source/wpn_epee_fantassin_tripo_raw.glb`. Textures 2K
