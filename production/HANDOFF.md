@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 nuit (Claude, fil « Améliorer la qualité graphique cette nuit ») : **ennemis en préparation : liseré
+  seul, plus de corps rouge uni** (rendu AAA). Mesuré en Forward+ : liseré coupé, les Faucheurs et le Tank restaient
+  rouges unis ; la cause était l'éclat du corps (`telegraph_body_mix` 0,015 × éclat 4 = 0,06 d'émission rouge, plus
+  fort que l'albédo peint dans la pénombre). `feedback.json > rim > telegraph_body_mix` = 0 : le liseré rouge (finesse 6)
+  et le télégraphe au sol portent l'alerte, la texture reste lisible. Test `tests/unit/vfx/telegraph_body_glow_test.gd`
+  (vu échouer à 0,015). Planche repos / avant / après
+  `production/qa/evidence/rendu-nuit-2026-12-07/preparation-repos-avant-apres.jpg`. **Lisibilité du télégraphe à
+  juger en jeu** ; repli : remonter `telegraph_per_glow` (0,6).
 - 2026-12-07 nuit (Claude, fil « Améliorer la qualité graphique cette nuit ») : **ciel couvert nuageux à la Fonderie**
   (rendu AAA ; moodboard : plafond de nuages gris-bleu). Avant : dégradé uni `ProceduralSkyMaterial`, un aplat
   au-dessus des remparts. Nouveau `assets/shaders/fonderie_ciel.gdshader` (nuages en couches, horizon brumeux, halo
