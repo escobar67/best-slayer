@@ -27,6 +27,7 @@ const RosterKit := preload("res://src/gameplay/player/roster_kit.gd")
 const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
 const HeroEntrance := preload("res://src/gameplay/player/hero_entrance.gd")
 const CapeVivante := preload("res://src/gameplay/player/cape_vivante.gd")
+const TripoSwap := preload("res://src/gameplay/player/tripo_swap.gd")
 const UltimateGauge := preload("res://src/gameplay/player/ultimate_gauge.gd")
 const HeroKit := preload("res://src/gameplay/player/hero_kit.gd")
 const HeroMoves := preload("res://src/gameplay/player/hero_moves.gd")
@@ -366,6 +367,9 @@ func _ready() -> void:
 	if hero_id == "breche":
 		_ram_cfg = hero_dash
 	var model := get_node_or_null("Body/Model")
+	if hero_id == "fantassin" and model != null:
+		# ESSAI (branche de test) : modèle Tripo du Fantassin, clips cuits sur son squelette (tripo_swap.gd)
+		model = TripoSwap.replace_model(model as Node3D)
 	if hero_id != "fantassin":
 		_roster_kit = RosterKit.new(self, hero_id, hero)
 		var scene: PackedScene = Roster.MODELS[hero_id]
@@ -2020,7 +2024,8 @@ func _spawn_boomerang(dir: Vector3, primary: bool) -> void:
 func _set_back_blades_visible(on: bool) -> void:
 	if not is_inside_tree():
 		return
-	var blades := get_node_or_null("Body/Model/Fantassin_Rig/Skeleton3D/mixamorig_Spine2/Lames") as Node3D
+	var model := get_node_or_null("Body/Model")   # ancien ou nouveau modèle (le chemin du squelette diffère)
+	var blades := model.find_child("Lames", true, false) as Node3D if model != null else null
 	if blades:
 		blades.visible = on
 

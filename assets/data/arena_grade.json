@@ -43,13 +43,13 @@
 			"vol_fog_albedo": "#A7BFDC"
 		},
 		"fonderie": {
-			"_doc": "La Fonderie (audit du 2026-12-04, point 13 ; moodboard/arene-industrielle.png : ciel couvert gris-bleu, centre sombre et mat, décor désaturé). Même courbe que le jour (signature commune), plafond de saturation plus bas, brume gris-bleu sombre au lieu du bleu céleste. Choisi par arena_fonderie.json > grade_profile. À valider par Juan David.",
-			"shadow": "#0C2130",
-			"mid": "#727F8C",
-			"mid_at": 0.5,
-			"highlight": "#FFE6BC",
+			"_doc": "La Fonderie (audit du 2026-12-04, point 13 ; moodboard/arene-industrielle.png : ciel couvert gris-bleu, centre sombre et mat, décor désaturé). 2026-12-06 (rendu AAA, écart 1) : les noirs relevés au bleu nuit (#0C2130) de la courbe du jour noyaient toute la cour dans un voile bleu-vert ; noirs francs, gris moyen neutre à peine froid, placé plus bas (mid_at 0,42 : pierre et rouille lisibles), blanc chaud, brume gris neutre. Plafond de saturation plus bas que le jour. Choisi par arena_fonderie.json > grade_profile. À valider par Juan David.",
+			"shadow": "#05070A",
+			"mid": "#878D96",
+			"mid_at": 0.42,
+			"highlight": "#FFF1DE",
 			"saturation_cap": 0.9,
-			"fog_color": "#4A535F",
+			"fog_color": "#3B3E44",
 			"fog_sky_affect": 0.5,
 			"fog_aerial_perspective": 0.35,
 			"vol_fog_albedo": "#8E99AA"

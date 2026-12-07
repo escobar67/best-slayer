@@ -7,6 +7,7 @@ extends SubViewportContainer
 
 const HeroAnimator := preload("res://src/gameplay/player/hero_animator.gd")
 const CapeVivante := preload("res://src/gameplay/player/cape_vivante.gd")
+const TripoSwap := preload("res://src/gameplay/player/tripo_swap.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const ObsidianShard := preload("res://src/vfx/obsidian_shard.gd")
 const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
@@ -85,7 +86,7 @@ func show_hero(id: String) -> void:
 	hero_id = wanted
 	if is_instance_valid(_model):
 		_model.free()
-	var scene: PackedScene = Roster.MODELS.get(hero_id, DEFAULT_MODEL)
+	var scene: PackedScene = Roster.MODELS.get(hero_id, TripoSwap.scene(DEFAULT_MODEL))
 	_model = scene.instantiate() as Node3D
 	_stage.add_child(_model)
 	if hero_id == "severe":   # mêmes éclats d'obsidienne qu'en jeu, à la place des cornes du modèle

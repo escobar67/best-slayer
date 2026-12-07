@@ -86,7 +86,10 @@ func test_classic_look_keeps_the_grade_and_drops_the_painted_nodes() -> void:
 
 
 func test_fonderie_keeps_its_overcast_sky_and_no_court() -> void:
-	assert_object(_env().sky.sky_material).is_instanceof(ProceduralSkyMaterial)
+	# Ciel couvert propre à la Fonderie (nuages depuis le 2026-12-07), jamais le ciel de nuit de la Cour
+	var sky := _env().sky.sky_material as ShaderMaterial
+	assert_object(sky).is_not_null()
+	assert_str(sky.shader.resource_path).is_equal("res://assets/shaders/fonderie_ciel.gdshader")
 	await get_tree().process_frame
 	assert_object(arena.get_node_or_null("Cour")).is_null()
 

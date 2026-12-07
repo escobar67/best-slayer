@@ -145,3 +145,48 @@ func test_settings_are_in_the_data_and_on_by_default() -> void:
 	assert_bool(bool(o["decor"])).is_true()
 	assert_bool(bool(o["include_bosses"])).is_false()
 	assert_float(float(o["enemy_max_transparency"])).is_between(0.3, 0.8)
+
+
+## Maillage d'essai à une surface, matériau standard opaque en surcharge (comme `Toon.stylize`).
+func _mesh() -> MeshInstance3D:
+	var mi: MeshInstance3D = auto_free(MeshInstance3D.new())
+	mi.mesh = BoxMesh.new()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.6, 0.5, 0.4, 1.0)
+	mi.set_surface_override_material(0, m)
+	return mi
+
+
+func test_prepass_fade_blends_only_the_front_surface() -> void:
+	# Arrange : rendu AAA du 2026-12-07, l'ennemi devant le héros ne devient plus un corps de « verre »
+	var mi := _mesh()
+	var m := mi.get_surface_override_material(0) as StandardMaterial3D
+	# Act
+	HeroOcclusion.set_material_fade(mi, 0.6, "prepass")
+	# Assert : pas de translucidité par instance (toutes les faces), profondeur écrite d'abord, 60 % effacé
+	assert_float(mi.transparency).is_equal(0.0)
+	assert_int(m.transparency).is_equal(BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS)
+	assert_float(m.albedo_color.a).is_equal_approx(0.4, 0.001)
+	assert_float(HeroOcclusion.mesh_fade(mi)).is_equal_approx(0.6, 0.001)
+
+
+func test_fade_back_to_zero_restores_the_original_material() -> void:
+	# Arrange
+	var mi := _mesh()
+	var m := mi.get_surface_override_material(0) as StandardMaterial3D
+	HeroOcclusion.set_material_fade(mi, 0.6, "dither")
+	assert_int(m.transparency).is_equal(BaseMaterial3D.TRANSPARENCY_ALPHA_HASH)
+	# Act
+	HeroOcclusion.set_material_fade(mi, 0.0)
+	# Assert
+	assert_int(m.transparency).is_equal(BaseMaterial3D.TRANSPARENCY_DISABLED)
+	assert_float(m.albedo_color.a).is_equal(1.0)
+	assert_float(HeroOcclusion.mesh_fade(mi)).is_equal(0.0)
+	assert_bool(m.has_meta(&"occl_mode")).is_false()
+
+
+func test_fade_mode_in_the_data_is_prepass() -> void:
+	# Arrange / Act
+	var o: Dictionary = (GameData.get_domain("feedback")["hero_readability"] as Dictionary)["occlusion"]
+	# Assert
+	assert_str(str(o.get("enemy_fade_mode", ""))).is_equal("prepass")

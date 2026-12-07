@@ -11,6 +11,90 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 nuit (Claude, fil « Améliorer la qualité graphique cette nuit ») : **ennemis en préparation : liseré
+  seul, plus de corps rouge uni** (rendu AAA). Mesuré en Forward+ : liseré coupé, les Faucheurs et le Tank restaient
+  rouges unis ; la cause était l'éclat du corps (`telegraph_body_mix` 0,015 × éclat 4 = 0,06 d'émission rouge, plus
+  fort que l'albédo peint dans la pénombre). `feedback.json > rim > telegraph_body_mix` = 0 : le liseré rouge (finesse 6)
+  et le télégraphe au sol portent l'alerte, la texture reste lisible. Test `tests/unit/vfx/telegraph_body_glow_test.gd`
+  (vu échouer à 0,015). Planche repos / avant / après
+  `production/qa/evidence/rendu-nuit-2026-12-07/preparation-repos-avant-apres.jpg`. **Lisibilité du télégraphe à
+  juger en jeu** ; repli : remonter `telegraph_per_glow` (0,6).
+- 2026-12-07 nuit (Claude, fil « Améliorer la qualité graphique cette nuit ») : **ciel couvert nuageux à la Fonderie**
+  (rendu AAA ; moodboard : plafond de nuages gris-bleu). Avant : dégradé uni `ProceduralSkyMaterial`, un aplat
+  au-dessus des remparts. Nouveau `assets/shaders/fonderie_ciel.gdshader` (nuages en couches, horizon brumeux, halo
+  voilé côté soleil, sans TIME : radiance calculée une fois), réglé par `arena_fonderie.json > sky`, posé par
+  `FonderieLook.cloud_sky_material()` ; soleil pris dans `lighting_peint > moon_rotation_deg`. Ambiance inchangée
+  (source couleur). Test `tests/unit/levels/fonderie_sky_test.gd`. Planche
+  `production/qa/evidence/rendu-nuit-2026-12-07/ciel-haut-avant-apres.jpg`. Le château au loin reste en blocs plats.
+- 2026-12-07 nuit (Claude, même fil) : **château au loin détaillé** : donjons crénelés, tourelle d'angle à flèche à
+  8 pans, beffroi crénelé, meurtrières sombres, courtines crénelées, tournés vers la cour ; tout fusionné en deux
+  maillages sans ombre (`fonderie_decor.gd > _castle`, appels de dessin 624 -> 619). Test
+  `tests/unit/levels/fonderie_castle_test.gd`. Planche `rendu-nuit-2026-12-07/chateau-avant-apres.jpg`.
+- 2026-12-07 nuit (Claude, fil « Améliorer la qualité graphique cette nuit ») : **alcôves de la Fonderie éclairées**
+  (rendu AAA ; moodboard : chaque alcôve est éclairée par son néon). Avant : fond et voûte presque noirs (#0A0B0E),
+  lumière faible juste sous l'arc, les arcades se lisaient comme des trous bleu nuit. Nouveau bloc
+  `arena_fonderie.json > alcoves` (fond #22272E, lumière par travée 2,8 / 9,5 m posée devant la presse, néons plus
+  vifs), lu par `fonderie_decor.gd > _alcoves()`. Test `tests/unit/levels/fonderie_alcoves_test.gd`. Planches
+  `production/qa/evidence/rendu-nuit-2026-12-07/alcoves-*-avant-apres.jpg`. À juger en jeu (GPU). Néons : le matériau
+  « sans ombrage » ignorait l'émission (tube à 0,93, jamais de lueur) ; ombré, albédo noir, il rayonne
+  (`neons-avant-apres.jpg`).
+  `production/qa/evidence/rendu-nuit-2026-12-07/alcoves-*-avant-apres.jpg`. À juger en jeu (GPU).
+- 2026-12-07 nuit (Claude, fil « Améliorer la qualité graphique cette nuit ») : **ennemis devant le héros sans corps
+  de « verre »** (rendu AAA). L'occlusion caméra rendait translucides TOUTES les faces de l'ennemi
+  (`GeometryInstance3D.transparency`) : faces arrière, membres derrière le torse et liseré rouge visibles, amas rose en
+  mêlée. `HeroOcclusion.set_material_fade` passe ses matériaux (propres à l'ennemi) en
+  `TRANSPARENCY_ALPHA_DEPTH_PRE_PASS` : seule la surface avant se mélange, l'ennemi s'efface d'un bloc ; mode d'origine
+  rendu à 0. Réglage `feedback.json > hero_readability > occlusion > enemy_fade_mode` (`prepass`, `dither`, `alpha` =
+  ancien). `capture_occlusion.gd` : suffixe `verre` (ancien rendu) et `out=`. Planches
+  `production/qa/evidence/rendu-nuit-2026-12-07/occlusion-*-avant-apres.jpg`. data_version 156. À juger en jeu.
+- 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA », écart 4) : **rouille de la Fonderie brune, plus rouge.**
+  Avec les noirs francs de l'écart 1, la rouille (treillis, tuyaux, équerres des socles) se lisait rouge danger au
+  centre de l'arène ; seules les déchirures des vagues restent rouges. `fonderie_decor.gd > rust`. Test
+  `fonderie_palette_test.gd`. Planche : `production/qa/evidence/rendu-aaa-2026-12-06/rouille-planche.jpg`.
+- 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA », écart 2) : **vapeur de la Fonderie en volutes.** Elle
+  sortait en petites boules rondes et nettes (texture radiale linéaire ; panneau face caméra qui ignorait la courbe de
+  taille). Texture de nuage fractal partagée, panneaux de particules (taille et rotation suivies), fondu au contact du
+  décor, panaches plus hauts (`fonderie_decor.gd > _steam`). Test `fonderie_steam_test.gd`. Planche :
+  `production/qa/evidence/rendu-aaa-2026-12-06/vapeur-planche.jpg`.
+- 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA », écart 1) : **voile bleu-vert de la Fonderie retiré.** Le
+  profil d'étalonnage `fonderie` (`arena_grade.json`) relevait les noirs au bleu nuit (#0C2130) : toute la cour baignait
+  dans un bleu-vert sans contraste, loin du moodboard. Noirs francs, gris neutre, blanc chaud ; soleil moins orangé et
+  ambiance gris neutre (`arena_fonderie.json`). Test `test_fonderie_keeps_deep_blacks_and_neutral_greys`. Captures
+  Forward+ : `production/qa/evidence/rendu-aaa-2026-12-06/etalonnage-*`. data_version 155. À valider en jeu par Juan David.
+- 2026-12-07 (Claude, fil « Adopter le nouveau modèle du Fantassin », nuit) : **nouvelle pose de base et nouvelles
+  animations** sur le modèle Tripo (demande de Juan David). Banque : Universal Animation Library de Quaternius (CC0,
+  copie glTF GitHub, os Rigify lus par `recibler_ual_fantassin.gd`). `hero_animator.gd > TRIPO_CLIPS` : repos =
+  `ual/Sword_Idle` (garde d'épée basse), saut = `ual/Jump_Loop`, coup reçu = `ual/Hit_Chest` ; course, attaques,
+  dash, mort, ultime et variantes d'attente inchangés (la main UAL tient l'épée à plat). Clips cuits par
+  `cuire_animations_tripo.gd` (bibliothèque `ual`, pieds recalés ; `Jump_Loop` jamais sous le sol). Cape nettoyée :
+  `patch_fantassin_tripo_glb.py` retire 910 points cyan isolés du tissu (`despeckle`, demande scipy), lueur adoucie
+  (plages 3 %, intensité 1,6). Mesures : idle pieds −1 cm, glissement 3 mm ; saut Mixamo montait les pieds de 1 m.
+  Test `tests/unit/player/fantassin_tripo_clips_test.gd`. Outil de planches `tools/qa/capture_clips_tripo.gd`.
+  Crédits : `assets/animations/CREDITS-fantassin-posture.md`. Captures
+  `production/qa/evidence/fantassin-tripo-2026-12-07/`.
+- 2026-12-06 (Claude, fil « Adopter le nouveau modèle du Fantassin ») : Juan David adopte le modèle Tripo. Correctifs du
+  modèle (avec le fil d'essai, qui cuit les clips) : `tools/art/patch_fantassin_tripo_glb.py` retouche le GLB en place
+  (squelette et sommets intacts) : carte d'émission cyan tirée de la couleur de base, matériau double face (les éclats
+  flottants étaient la cape d'une seule épaisseur vue de dos), poids de la cape et du tablier retirés de l'avant-bras,
+  de la main, des doigts et des cuisses (auto-rig) vers le tronc, textures 4K -> 2K (GLB 10,6 -> 6,9 Mo). Erreur de
+  reciblage trouvée (premier enfant d'os différent : hanches, Spine2, mains), corrigée dans `rig_retarget.gd`. Épée
+  et lames du dos de l'ancien modèle attachées dans `chr_fantassin_tripo.tscn` (`tools/art/extraire_armes_fantassin.gd`),
+  menus et hub via `TripoSwap.scene()`. Pieds : `tools/qa/mesure_pieds_fantassin.gd`. Captures
+  `production/qa/evidence/fantassin-tripo-2026-12-06/correctifs-*.jpg`. Reste : petit pan sombre à la taille sur
+  certains coups, mort couchée un peu dans le sol. PR prête à revoir, test en jeu par Juan David avant fusion.
+- 2026-12-06 (Claude, fil « Tester le nouveau Fantassin en jeu ») : **ESSAI, branche de test seulement (PR brouillon,
+  ne pas fusionner)**. Le GLB Tripo « fantasy warrior » habille le Fantassin en jeu : `chr_fantassin_tripo.glb` (carte
+  rugosité/métal ramenée de PNG 4K à JPEG 2K : 38 → 10,6 Mo), `src/gameplay/player/tripo_swap.gd` (`ENABLED`).
+  L'ancien modèle reste dessous et joue ses 10 clips ; son corps est masqué (épée et lames du dos gardées) ; un
+  `PoseMirror` (SkeletonModifier3D) recopie chaque image sa pose sur le squelette Tripo, échelle ×1,71 calculée.
+  Captures `production/qa/evidence/fantassin-tripo-2026-12-06/` (`tools/qa/capture_fantassin_tripo.gd`,
+  `capture_cape_jeu.gd`). Tests héros et joueur verts (336). Menus et hub gardent l'ancien modèle.
+  Puis **clips recalibrés en natif** : `tools/art/cuire_animations_tripo.gd` cuit les 10 clips, l'ultime et la posture sur
+  le squelette Tripo (`assets/animations/fantassin_tripo{,_quaternius,_posture}.res`, reciblage `rig_retarget.gd`, os
+  orientés par un enfant de même nom des deux côtés). Échelle mise dans l'import (`root_scale` 1,712844). Le Fantassin
+  utilise `chr_fantassin_tripo.tscn` (`TripoSwap.replace_model`), HeroAnimator prend les bibliothèques Tripo (méta
+  `rig`). Épée, lames, lueur, cape, menus : fil « Adopter le nouveau modèle du Fantassin ». Sans épée, le test
+  `kit_augments_test > test_fantassin_sword_is_slimmer…` échoue (attendu jusqu'à l'attache de l'épée).
 - 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos de Demain-9** (audit des
   héros 2026-12-05, §3.2 de `demain_9.md`). Paradoxe (retour qui traverse un écho en attente : il part tout de suite à
   100 % et marque), Ancre plongeante (Piqué ancre posée : l'ancre attend l'atterrissage, 3e rebond −0,5 s sur
