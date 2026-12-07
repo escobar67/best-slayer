@@ -342,20 +342,32 @@ func _release_push(forward: Vector3, ratio: float) -> void:
 		player.set("_rupture_ticks", int(link.get("window_ticks", 12)))
 
 
+## Nombre d'éclats de l'Éventail (audit des héros 2026-12-05) : `base_projectiles` + floor(`bonus` croissants bonus /
+## `bonus_per_projectile`), au plus `max_projectiles`. Sans `bonus_per_projectile` : un éclat par croissant bonus. Pure.
+## Exemple : base 2, 1 éclat pour 2 bonus, plafond 5 → bonus 0 : 2 ; bonus 3 : 3 ; bonus 6 ou plus : 5.
+static func fan_count(c: Dictionary, bonus: int) -> int:
+	var per := maxi(int(c.get("bonus_per_projectile", 1)), 1)
+	var count := int(c.get("base_projectiles", 2)) + maxi(bonus, 0) / per
+	return mini(count, int(c["max_projectiles"])) if c.has("max_projectiles") else count
+
+
 ## Éventail d'éclats (Sévère) : `count` éclats d'obsidienne en éventail droit devant elle.
 func _release_fan(forward: Vector3, ratio: float) -> void:
 	var c := _charge_cfg()
 	var kit: RefCounted = player.get("_roster_kit")
 	if kit == null:
 		return
-	var count := int(c.get("base_projectiles", 2)) + maxi(0, roundi(player.call("stat", "crescent_count_add")))
-	var spread := scaled(c.get("spread_deg", [30.0, 70.0]), ratio)
+	var count := fan_count(c, roundi(player.call("stat", "crescent_count_add")))
+	# Audit des héros 2026-12-05 : écart fixe entre deux éclats (`spread_step_deg`), l'éventail s'ouvre vraiment
+	var spread := KitBolts.fan_spread(count, float(c["spread_step_deg"]), 180.0) if c.has("spread_step_deg") \
+		else scaled(c.get("spread_deg", [30.0, 70.0]), ratio)
 	var origin: Vector3 = player.global_position + Vector3.UP * 1.2 + forward * 0.6
 	for direction: Vector3 in KitBolts.fan(forward, count, spread):
 		kit.get("bolts").spawn(player.get_parent(), origin, direction, {
 			"range": float(c.get("range", 9.0)), "speed": float(c.get("speed", 24.0)),
 			"radius": float(c.get("hit_radius", 0.5)), "damage": scaled(c.get("damage", [14.0, 28.0]), ratio),
-			"blast_radius": float(c.get("blast_radius", 1.5)), "blast_damage": scaled(c.get("blast_damage", [16.0, 40.0]), ratio), "piercing": true,
+			"blast_radius": float(c.get("blast_radius", 1.5)), "blast_damage": scaled(c.get("blast_damage", [12.0, 30.0]), ratio), "piercing": true,
+			"blast_on_contact": bool(c.get("blast_on_contact", false)),
 			"knockback": float(c.get("knockback", 3.0)), "tag": "eventail", "skill": false})
 	if SevereFx.enabled(player) and SevereFx.aaa():
 		SevereFx.fan_release(player.get_parent(), origin, KitBolts.fan(forward, count, spread), ratio)

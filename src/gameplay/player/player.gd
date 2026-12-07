@@ -2240,7 +2240,7 @@ func on_damage(final: int, packet: RefCounted) -> void:
 	if _roster_kit and _roster_kit.guard_left > 0.0:
 		# Audit des héros 2026-12-05 : le stock part du coup reçu avant la garde et l'armure (`packet.base`),
 		# sinon plus Brèche avait d'armure, moins elle stockait
-		_roster_kit.store_impact(maxf(float(packet.base), dmg), soft)
+		_roster_kit.store_impact(maxf(float(packet.base), dmg), soft, packet.source)
 		Audio.play(_attack_sfx("parry", "shield_block"), global_position)
 		if health <= 0.0:
 			_die()
@@ -3401,6 +3401,11 @@ func rust_rip(enemy: Node3D, reduce_cooldown: bool) -> float:
 	if marks <= 0:
 		return 0.0
 	var p: Dictionary = hero.get("passive", {})
+	# Consumé (audit des héros 2026-12-05) : il dévore l'énergie arrachée, `passive.heal_per_mark` PV par marque
+	var heal := float(p.get("heal_per_mark", 0.0)) * marks
+	if heal > 0.0 and not _dead and health < max_health:
+		health = minf(health + heal, max_health)
+		health_changed.emit(health, max_health)
 	if reduce_cooldown:
 		# Plafond par lancer (`passive.cooldown_cut_max_per_throw`) : un groupe très marqué ne rend pas la lame aussitôt
 		var cut := HeroKit.capped_cut(float(p.get("cooldown_cut_per_mark", 0.3)) * marks, _rust_cut_left)
@@ -3417,8 +3422,8 @@ func rust_rip(enemy: Node3D, reduce_cooldown: bool) -> float:
 		Fx.ground_hit(get_parent(), enemy.global_position + Vector3(0, 0.1, 0), 0.6 + 0.3 * marks, Color(HERO_ENERGY, 0.9), 0.2)
 	if marks >= int(p.get("max_marks", 3)):
 		# L'Emprise éclate autour de l'ennemi
-		var radius := float(p.get("burst_radius", 2.0))
-		var burst := float(p.get("burst_damage", 10.0))
+		var radius := float(p.get("burst_radius", 2.5))
+		var burst := float(p.get("burst_damage", 16.0))
 		var others := HitQuery.disc(get_world_3d(), enemy.global_position, radius, HitQuery.LAYER_ENEMY, [self, enemy])
 		for other in others:
 			Combat.hit(other, burst, enemy.global_position, 4.0, _hero_opts({"area": true, "tag": "rust_burst"}))

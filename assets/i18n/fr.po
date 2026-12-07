@@ -521,7 +521,7 @@ msgid "guide.severe.envol"
 msgstr "Envol de braise · [%s] puis [%s] : une couronne de braise repousse ceux qui t’entourent."
 
 msgid "guide.severe.eventail"
-msgstr "Éventail d’éclats · Maintiens [%s] puis relâche : de %d à %d éclats selon la charge."
+msgstr "Éventail d’éclats · Maintiens [%s] puis relâche : %d éclats (jusqu’à %d avec les croissants bonus), chacun explose au premier ennemi touché."
 
 msgid "guide.demain.talon"
 msgstr "Talon à retardement · [%s], [%s], une courte pause, [%s] : l’écho du talon refrappe."
