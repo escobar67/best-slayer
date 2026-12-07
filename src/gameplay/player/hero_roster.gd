@@ -9,10 +9,10 @@ const COLORS := {
 }
 const GameData := preload("res://src/core/game_data.gd")
 ## Modèles des héros du roster. Refonte Tripo (2026-12-07, design/art/pipeline-tripo.md) : Sévère et Demain-9 passent sur leur
-## modèle Tripo (squelette Mixamo, clips cuits par tools/art/cuire_heros_tripo.gd) ; repli : remettre la scène de
+## modèle Tripo, puis Brèche (squelette Mixamo, clips cuits par tools/art/cuire_heros_tripo.gd) ; repli : remettre la scène de
 ## `LEGACY_MODELS`.
 const MODELS := {
-	"breche": preload("res://assets/models/characters/chr_breche.tscn"),
+	"breche": preload("res://assets/models/characters/chr_breche_tripo.tscn"),
 	"severe": preload("res://assets/models/characters/chr_severe_tripo.tscn"),
 	"demain_9": preload("res://assets/models/characters/chr_demain_9_tripo.tscn"),
 }

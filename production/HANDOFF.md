@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 (Claude, fil « Intégrer les 3 nouveaux modèles de héros ») : **Brèche passe sur son modèle Tripo**
+  (« breche modele.glb », Mixamo 65 os). `patch_tripo_glb.py --hero breche`, import ×2,089933 (1,914 m comme l'ancien),
+  clips cuits par `cuire_heros_tripo.gd -- breche`. Scène `chr_breche_tripo.tscn` (remparts gardés), branchée par
+  `MODELS` : les 3 héros du roster sont sur Tripo. Captures `production/qa/evidence/breche-tripo-2026-12-07/`.
 - 2026-12-07 (Claude, fil « Intégrer les 3 nouveaux modèles de héros ») : **Demain-9 passe sur son modèle Tripo**
   (« demain 9 modele.glb », Mixamo 65 os). `patch_tripo_glb.py --hero demain_9` (pas de lueur), import ×1,969529
   (1,969 m comme l'ancien), clips cuits par `cuire_heros_tripo.gd -- demain_9` (point le plus bas du maillage calé sur

@@ -7,7 +7,7 @@ extends GdUnitTestSuite
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
 ## Héros déjà passés sur leur modèle Tripo.
-const TRIPO_HEROES := ["severe", "demain_9"]
+const TRIPO_HEROES := ["severe", "demain_9", "breche"]
 ## Hauteur au repos attendue (m) : celle de l'ancien modèle (échelle d'import mesurée par la cuisson).
 const HEIGHT := {"severe": 1.980, "demain_9": 1.969, "breche": 1.914}
 const HEIGHT_TOLERANCE := 0.03
