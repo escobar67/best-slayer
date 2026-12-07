@@ -7,6 +7,7 @@ extends SceneTree
 ## Fichiers : <dossier>/<héros>-<nn>-<moment>.jpg
 
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
+const Sol := preload("res://tools/qa/sol_maillage.gd")
 const SCENES := {
 	"faucheur": "res://src/gameplay/enemies/enemy.tscn",
 	"tireur": "res://src/gameplay/enemies/enemy_ranged.tscn",
@@ -50,6 +51,10 @@ func _shot(name: String) -> void:
 	await _wait(1)
 	var img := root.get_viewport().get_texture().get_image()
 	img.save_jpg(_out.path_join("%s-%02d-%s.jpg" % [_hero, _n, name]), 0.88)
+	var model := _player.get_node("Body/Model") as Node3D
+	var sk := model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	print("SOL %s : plus bas sommet %+.3f m au-dessus du sol du héros (au sol : %s)" % [name,
+		Sol.lowest(sk, model) - _player.global_position.y, _player.call("is_on_floor")])
 	_n += 1
 
 
