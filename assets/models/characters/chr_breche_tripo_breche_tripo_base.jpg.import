@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bcvyqs8ehbpl8"
-path="res://.godot/imported/chr_breche_tripo_breche_tripo_base.jpg-fbe5df969ac10f8fdfff8bb041054fad.ctex"
+path.s3tc="res://.godot/imported/chr_breche_tripo_breche_tripo_base.jpg-fbe5df969ac10f8fdfff8bb041054fad.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "99b77096e71afc5ff6506958ca8812c6"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/characters/chr_breche_tripo_breche_tripo_base.jpg"
-dest_files=["res://.godot/imported/chr_breche_tripo_breche_tripo_base.jpg-fbe5df969ac10f8fdfff8bb041054fad.ctex"]
+dest_files=["res://.godot/imported/chr_breche_tripo_breche_tripo_base.jpg-fbe5df969ac10f8fdfff8bb041054fad.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

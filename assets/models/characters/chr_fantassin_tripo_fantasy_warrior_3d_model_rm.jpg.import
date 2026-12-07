@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://btx0qc8mxdo87"
-path="res://.godot/imported/chr_fantassin_tripo_fantasy_warrior_3d_model_rm.jpg-09eb3e58b5d5f4f4403b7b1e2c193b29.ctex"
+path.s3tc="res://.godot/imported/chr_fantassin_tripo_fantasy_warrior_3d_model_rm.jpg-09eb3e58b5d5f4f4403b7b1e2c193b29.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "974d2f5acad239958317b8c33b0e1371"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/characters/chr_fantassin_tripo_fantasy_warrior_3d_model_rm.jpg"
-dest_files=["res://.godot/imported/chr_fantassin_tripo_fantasy_warrior_3d_model_rm.jpg-09eb3e58b5d5f4f4403b7b1e2c193b29.ctex"]
+dest_files=["res://.godot/imported/chr_fantassin_tripo_fantasy_warrior_3d_model_rm.jpg-09eb3e58b5d5f4f4403b7b1e2c193b29.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
