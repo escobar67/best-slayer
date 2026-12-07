@@ -364,10 +364,11 @@ func _install_demain_cast() -> void:
 	if skeletons.is_empty():
 		return
 	var skeleton := skeletons[0] as Skeleton3D
-	for bone in ["LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand"]:
-		if skeleton.find_bone(bone) < 0:
-			return
 	var pose := PoseBuilder.new(skeleton, rig)
+	# Noms des anciens squelettes ; `PoseBuilder.bone` trouve aussi les os préfixés du modèle Tripo (2026-12-07)
+	for bone in ["LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand"]:
+		if pose.bone(bone) < 0:
+			return
 	var rest := pose.get_locals()
 	var right := (pose.bone_position("RightArm") - pose.bone_position("LeftArm")).normalized()
 	var front := Vector3.UP.cross(right)
