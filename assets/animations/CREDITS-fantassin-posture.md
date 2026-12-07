@@ -18,3 +18,26 @@ Les clips Mixamo d'origine du GLB (`idle`, `run`, attaques…) restent dans `chr
 change. **Écran de crédits du jeu à prévoir** : Quaternius (UAL, déjà utilisée pour l'ultime du Fantassin et les
 clips de Brèche via `bake_roster_motion.gd`), ambientCG et Blender Studio (`tools/blender/fantassin_refonte/CREDITS-*`),
 sons (`assets/audio/CREDITS.md`), polices (`assets/ui/fonts/CREDITS.md`).
+
+## Modèle Tripo : clips de la UAL appliqués (2026-12-07)
+
+Demande de Juan David (« trouve une nouvelle pose de base, elle est nulle ; applique les nouvelles animations ») :
+sur le modèle Tripo, trois clips de la **Universal Animation Library (Standard)** de Quaternius (CC0 1.0) remplacent
+ceux d'avant (`src/gameplay/player/hero_animator.gd > TRIPO_CLIPS`). Ces clips **sont** copiés (reciblés) dans les
+ressources, ce que permet CC0 ; crédit donné par courtoisie.
+
+| Rôle en jeu | Clip UAL | Remplace |
+|---|---|---|
+| Repos (pose de base) | `Sword_Idle` (garde d'épée basse, jambes écartées) | `posture/idle` (posture appuyée, jugée « nulle ») |
+| Saut (en l'air) | `Jump_Loop` | `jump` Mixamo (montait les pieds jusqu'à 1 m au-dessus du saut réel) |
+| Coup reçu | `Hit_Chest` | `hit` Mixamo |
+
+Source : copie glTF « Godot Standard » publiée sur GitHub, https://github.com/J-Ponzo/gltf-universal-animation-library
+(fichier `LICENSE` CC0, téléchargée le 2026-12-07, hors dépôt ; os Rigify `DEF-*`, lus par
+`tools/art/recibler_ual_fantassin.gd`). Chaîne : `recibler_ual_fantassin.gd` (UAL → ancien squelette,
+`assets/animations/fantassin_ual.res`) puis `tools/art/cuire_animations_tripo.gd` (→ squelette Tripo,
+`assets/animations/fantassin_tripo_ual.res`, pieds recalés au sol). Autres clips reciblés et disponibles, non branchés :
+`Idle_Loop`, `Jog_Fwd_Loop`, `Sprint_Loop`, `Walk_Loop`, `Roll`, `Sword_Attack`, `Jump_Start`, `Jump_Land`, `Hit_Head`,
+`Death01`, `Punch_Jab`, `Spell_Simple_Shoot` (la main de la UAL tient l'épée à plat : course et attaques Mixamo gardées).
+Course, attaques, dash, mort, lancer et ultime ne changent pas. Variantes d'attente (`posture/idle_*`) gardées.
+UAL 2 et Mixamo : non accessibles depuis le cloud (téléchargement bloqué, compte requis).

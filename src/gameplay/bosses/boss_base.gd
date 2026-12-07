@@ -93,6 +93,7 @@ func _attach_model() -> void:
 	_model_mats = holder.setup(self, model_cfg)
 	if not _model_mats.is_empty():
 		_rim = RimFlash.new(self, _model_mats)
+		_rim.call("configure", GameData.get_domain("feedback").get("rim", {}))
 
 
 ## Couleur du liseré de préparation : celle du boss (model.telegraph), sinon celle des ennemis.

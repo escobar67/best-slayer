@@ -15,7 +15,82 @@
   profil d'étalonnage `fonderie` (`arena_grade.json`) relevait les noirs au bleu nuit (#0C2130) : toute la cour baignait
   dans un bleu-vert sans contraste, loin du moodboard. Noirs francs, gris neutre, blanc chaud ; soleil moins orangé et
   ambiance gris neutre (`arena_fonderie.json`). Test `test_fonderie_keeps_deep_blacks_and_neutral_greys`. Captures
-  Forward+ : `production/qa/evidence/rendu-aaa-2026-12-06/etalonnage-*`. data_version 148. À valider en jeu par Juan David.
+  Forward+ : `production/qa/evidence/rendu-aaa-2026-12-06/etalonnage-*`. data_version 155. À valider en jeu par Juan David.
+- 2026-12-07 (Claude, fil « Adopter le nouveau modèle du Fantassin », nuit) : **nouvelle pose de base et nouvelles
+  animations** sur le modèle Tripo (demande de Juan David). Banque : Universal Animation Library de Quaternius (CC0,
+  copie glTF GitHub, os Rigify lus par `recibler_ual_fantassin.gd`). `hero_animator.gd > TRIPO_CLIPS` : repos =
+  `ual/Sword_Idle` (garde d'épée basse), saut = `ual/Jump_Loop`, coup reçu = `ual/Hit_Chest` ; course, attaques,
+  dash, mort, ultime et variantes d'attente inchangés (la main UAL tient l'épée à plat). Clips cuits par
+  `cuire_animations_tripo.gd` (bibliothèque `ual`, pieds recalés ; `Jump_Loop` jamais sous le sol). Cape nettoyée :
+  `patch_fantassin_tripo_glb.py` retire 910 points cyan isolés du tissu (`despeckle`, demande scipy), lueur adoucie
+  (plages 3 %, intensité 1,6). Mesures : idle pieds −1 cm, glissement 3 mm ; saut Mixamo montait les pieds de 1 m.
+  Test `tests/unit/player/fantassin_tripo_clips_test.gd`. Outil de planches `tools/qa/capture_clips_tripo.gd`.
+  Crédits : `assets/animations/CREDITS-fantassin-posture.md`. Captures
+  `production/qa/evidence/fantassin-tripo-2026-12-07/`.
+- 2026-12-06 (Claude, fil « Adopter le nouveau modèle du Fantassin ») : Juan David adopte le modèle Tripo. Correctifs du
+  modèle (avec le fil d'essai, qui cuit les clips) : `tools/art/patch_fantassin_tripo_glb.py` retouche le GLB en place
+  (squelette et sommets intacts) : carte d'émission cyan tirée de la couleur de base, matériau double face (les éclats
+  flottants étaient la cape d'une seule épaisseur vue de dos), poids de la cape et du tablier retirés de l'avant-bras,
+  de la main, des doigts et des cuisses (auto-rig) vers le tronc, textures 4K -> 2K (GLB 10,6 -> 6,9 Mo). Erreur de
+  reciblage trouvée (premier enfant d'os différent : hanches, Spine2, mains), corrigée dans `rig_retarget.gd`. Épée
+  et lames du dos de l'ancien modèle attachées dans `chr_fantassin_tripo.tscn` (`tools/art/extraire_armes_fantassin.gd`),
+  menus et hub via `TripoSwap.scene()`. Pieds : `tools/qa/mesure_pieds_fantassin.gd`. Captures
+  `production/qa/evidence/fantassin-tripo-2026-12-06/correctifs-*.jpg`. Reste : petit pan sombre à la taille sur
+  certains coups, mort couchée un peu dans le sol. PR prête à revoir, test en jeu par Juan David avant fusion.
+- 2026-12-06 (Claude, fil « Tester le nouveau Fantassin en jeu ») : **ESSAI, branche de test seulement (PR brouillon,
+  ne pas fusionner)**. Le GLB Tripo « fantasy warrior » habille le Fantassin en jeu : `chr_fantassin_tripo.glb` (carte
+  rugosité/métal ramenée de PNG 4K à JPEG 2K : 38 → 10,6 Mo), `src/gameplay/player/tripo_swap.gd` (`ENABLED`).
+  L'ancien modèle reste dessous et joue ses 10 clips ; son corps est masqué (épée et lames du dos gardées) ; un
+  `PoseMirror` (SkeletonModifier3D) recopie chaque image sa pose sur le squelette Tripo, échelle ×1,71 calculée.
+  Captures `production/qa/evidence/fantassin-tripo-2026-12-06/` (`tools/qa/capture_fantassin_tripo.gd`,
+  `capture_cape_jeu.gd`). Tests héros et joueur verts (336). Menus et hub gardent l'ancien modèle.
+  Puis **clips recalibrés en natif** : `tools/art/cuire_animations_tripo.gd` cuit les 10 clips, l'ultime et la posture sur
+  le squelette Tripo (`assets/animations/fantassin_tripo{,_quaternius,_posture}.res`, reciblage `rig_retarget.gd`, os
+  orientés par un enfant de même nom des deux côtés). Échelle mise dans l'import (`root_scale` 1,712844). Le Fantassin
+  utilise `chr_fantassin_tripo.tscn` (`TripoSwap.replace_model`), HeroAnimator prend les bibliothèques Tripo (méta
+  `rig`). Épée, lames, lueur, cape, menus : fil « Adopter le nouveau modèle du Fantassin ». Sans épée, le test
+  `kit_augments_test > test_fantassin_sword_is_slimmer…` échoue (attendu jusqu'à l'attache de l'épée).
+- 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos de Demain-9** (audit des
+  héros 2026-12-05, §3.2 de `demain_9.md`). Paradoxe (retour qui traverse un écho en attente : il part tout de suite à
+  100 % et marque), Ancre plongeante (Piqué ancre posée : l'ancre attend l'atterrissage, 3e rebond −0,5 s sur
+  l'Aller-retour), Élan inversé (écho d'Élan plein, ancre posée : part de l'ancre vers Demain-9), Contre-temps (retour
+  qui touche un ennemi en préparation : interrompu, + jauge d'ultime ; ni Élite ni boss), Talon suspendu (percée sur
+  une cible marquée : −50 % de recharge du dash, une fois par 2 s). Réglages : `demain_9.json > combos`. Tests :
+  `tests/integration/heroes/demain_9_audit_combos_test.gd`. `enemy_base.gd` : `is_winding_up`, `interrupt_windup`.
+- 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos de Sévère** (audit des
+  héros 2026-12-05, §3.2 de `severe.md`). Sceau porté (Comète à travers le Sceau : il avance de 3 m), Retour brûlant
+  (croissant qui revient en traversant le Sceau : lui prend une pulsation et brûle, 20), Éclats enflammés (éclat de
+  l'Éventail qui frôle un croissant posé : ×1,5 et explose au contact), Couronne scellée (vague de l'ultime qui atteint
+  le Sceau : détonation ×1,5), Contre-sort (tir renvoyé par un croissant : −0,5 s sur la recharge du Sceau). Réglages :
+  `severe.json > combos`. Tests : `tests/integration/heroes/severe_audit_combos_test.gd`.
+- 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos de Brèche** (audit des
+  héros 2026-12-05, §3.2 de `breche.md`). Riposte de faille (remparts relancés ≤ 0,3 s après un coup encaissé en garde :
+  traversants, étourdissent 0,5 s), Bélier blindé (dash en garde avec du stock : garde consommée, stock ajouté à l'onde
+  d'arrivée, tag `belier_blinde`), Rupture chargée (clic ≤ 12 ticks après une Poussée pleine = Rupture tout de suite),
+  Ancre de rempart (plongée ≤ 0,4 s après une convergence, réception à ≤ 2,5 m : faille depuis la convergence ×2, tag
+  `ancre_rempart`), Bastion relevé (ultime en garde avec ≥ 20 de stock : 3 murs 3 s qui arrêtent les tirs). Réglages :
+  `breche.json > combos`. Tests : `tests/integration/heroes/breche_audit_combos_test.gd`.
+- 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos du Fantassin** (audit des
+  héros 2026-12-05, §3.2 de `fantassin.md`). Rattrapage en dash (dash à ≤ 1,2 m de la lame en vol depuis ≥ 0,25 s :
+  rattrapage −50 % et clic suivant = finisher), Estoc dévorant (pointe de l'estoc plongeant sur une cible à 3 marques :
+  arrachage 36 + éclat, sans réduire la recharge), Moulinet-Lame (lame lancée pendant les ticks actifs du Moulinet
+  + 6 ticks de tolérance : 8 lames en cercle, ½ dégâts, 6 m), Estoc chargé armé (relâché dans la fenêtre de rappel :
+  bonus de rappel ×2 et 4 premiers ticks invulnérables ; le rappel ne coupe plus la charge), Lame montante ×1,5 après
+  un finisher qui touche. Réglages `fantassin.json > combos` (`dash_catch`, `plunge_devour`, `spin_throw`,
+  `armed_thrust`, `jump_cancel.finisher_mult`) ; code `player.gd`, `hero_moves.gd`, `boomerang.gd` ; tests
+  `tests/integration/heroes/fantassin_audit_combos_test.gd` (11). data_version 151. Non joué à la main.
+- 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA ») : **liseré de préparation plus fin** (rendu AAA, écart
+  n° 3 : en préparation d'attaque, le liseré rouge additif couvrait tout le corps fin des Faucheurs, la mêlée devenait un
+  amas rose uni). Éclat du corps en préparation `telegraph_body_mix` 0,04 → 0,015. `RimFlash.configure` lit `feedback.json > rim > telegraph_sharpness` (6) et `hit_sharpness` (3,
+  inchangé) ; seul le bord de la silhouette s'allume en préparation, la texture peinte reste lisible. Ennemis et boss.
+  Planche repos / avant / après `production/qa/evidence/rendu-aaa-2026-12-06/liseret-preparation-repos-avant-apres.jpg`
+  (`tools/qa/capture_liseret.gd`). data_version 149. Lisibilité du télégraphe à confirmer en jeu.
+- 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA ») : **finition de l'image** (rendu AAA, écart n° 2 :
+  image molle sous le TAA, aplats sans grain). La vignette de la Cour et de la Fonderie devient une passe de finition
+  `assets/shaders/post_finish.gdshader` : netteté adaptative façon CAS, aberration chromatique légère dans les coins,
+  grain de film fin (surtout dans les ombres), vignette inchangée. Réglages `arena_grade.json > finish`, posés par
+  `ArenaGrade.apply_finish` ; qualité basse : vignette seule. `post_vignette.gdshader` gardé (plus utilisé). Radôme non
+  branché (pas de vignette). Captures `production/qa/evidence/rendu-aaa-2026-12-06/`. data_version 150. À juger sur le PC.
 - 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA ») : **relief de la pierre de la Fonderie** (rendu AAA,
   écart n° 1 relevé en Forward+ : sol et arcades en aplats sans normale, loin du moodboard aux dalles biseautées).
   Nouvel include `assets/shaders/stone_relief.gdshaderinc` (biseau des arêtes, dalles gondolées, grain, taches,

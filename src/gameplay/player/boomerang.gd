@@ -40,6 +40,8 @@ var convergence_hits: RefCounted
 var _returning := false
 var _travelled := 0.0
 var _life := 5.0
+## Secondes de vol depuis le lancer
+var flight_time := 0.0
 var _hits: RefCounted = HitRegistry.new()
 var _spinner: Node3D
 var _blade: MeshInstance3D
@@ -170,6 +172,16 @@ static func _energy_material(alpha: float) -> ShaderMaterial:
 	return mat
 
 
+## Rattrapage en dash (audit des héros 2026-12-05) : le lanceur attrape la lame où qu'elle soit, aller ou retour.
+## Renvoie faux pour une lame de l'ultime (jamais rattrapée).
+func catch_now() -> bool:
+	if from_ult or is_queued_for_deletion():
+		return false
+	caught.emit()
+	queue_free()
+	return true
+
+
 func recall() -> bool:
 	if _returning:
 		return false
@@ -186,6 +198,7 @@ func _start_return() -> void:
 
 func _physics_process(delta: float) -> void:
 	_life -= delta
+	flight_time += delta
 	var prev := global_position
 	_spinner.rotation.y += 28.0 * delta
 	if not is_instance_valid(thrower) or _life <= 0.0:

@@ -10,7 +10,19 @@ const PROC := "proc"
 const EXTRA_MOTION := preload("res://assets/animations/fantassin_quaternius.res")
 ## Posture de repos (2026-11-27, `tools/art/fabriquer_posture_fantassin.gd`) : idle ancré + variantes d'attente.
 const POSTURE_PATH := "res://assets/animations/fantassin_posture.res"
+## Mêmes clips cuits sur le squelette du modèle Tripo (2026-12-06, `tools/art/cuire_animations_tripo.gd`) : choisis
+## quand la scène du modèle porte la méta `rig = "tripo"` (`chr_fantassin_tripo.tscn`).
+const TRIPO_MOTION_PATH := "res://assets/animations/fantassin_tripo_quaternius.res"
+const TRIPO_POSTURE_PATH := "res://assets/animations/fantassin_tripo_posture.res"
 const POSTURE := "posture"
+## Clips de la Universal Animation Library de Quaternius (CC0) cuits sur le squelette Tripo (2026-12-07, demande de
+## Juan David : « nouvelle pose de base », « applique les nouvelles animations ») : `tools/art/recibler_ual_fantassin.gd`
+## puis `tools/art/cuire_animations_tripo.gd`. Crédits : `assets/animations/CREDITS-fantassin-posture.md`.
+const TRIPO_UAL_PATH := "res://assets/animations/fantassin_tripo_ual.res"
+const UAL := "ual"
+## Modèle Tripo : clip joué à la place du clip demandé (présentation seulement). Idle = garde d'épée basse, jambes
+## écartées ; saut = chute en garde (le « jump » Mixamo montait les pieds jusqu’à 1 m en plus du saut réel) ; coup reçu.
+const TRIPO_CLIPS := {"idle": "ual/Sword_Idle", "jump": "ual/Jump_Loop", "hit": "ual/Hit_Chest"}
 const Rng := preload("res://src/core/rng.gd")
 ## Durée visée à l'écran pour chaque action ponctuelle (s) : les clips Mixamo sont accélérés pour tenir dedans.
 const ACTION_TIME := {"attack_1": 0.42, "attack_2": 0.42, "attack_3": 0.65, "throw": 0.45, "dash": 0.22, "hit": 0.3, "quaternius/ultimate": 0.56}
@@ -32,6 +44,8 @@ var suspended := false
 ## après quelques secondes d'immobilité (`heroes/fantassin.json > poses > rest`). Hasard cosmétique (ADR-0007) :
 ## n'influe sur rien d'autre que l'image.
 var idle_clip := "idle"
+## Remplacements de clips du modèle courant (`TRIPO_CLIPS` sur le modèle Tripo, vide sinon).
+var _alias := {}
 var _rest_cfg := {}
 var _still := 0.0
 var _wait := INF
@@ -45,14 +59,28 @@ var _cosmetic: RandomNumberGenerator = Rng.cosmetic()
 static func install_posture(player: AnimationPlayer) -> String:
 	if player == null:
 		return "idle"
-	if not player.has_animation_library(POSTURE) and ResourceLoader.exists(POSTURE_PATH):
-		player.add_animation_library(POSTURE, load(POSTURE_PATH) as AnimationLibrary)
+	var posture_path := TRIPO_POSTURE_PATH if is_tripo(player) else POSTURE_PATH
+	if not player.has_animation_library(POSTURE) and ResourceLoader.exists(posture_path):
+		player.add_animation_library(POSTURE, load(posture_path) as AnimationLibrary)
+	if is_tripo(player) and not player.has_animation_library(UAL) and ResourceLoader.exists(TRIPO_UAL_PATH):
+		player.add_animation_library(UAL, load(TRIPO_UAL_PATH) as AnimationLibrary)
 	pin_sword(player)
+	for loop_clip: String in [TRIPO_CLIPS["idle"], TRIPO_CLIPS["jump"]]:
+		if player.has_animation(loop_clip):
+			player.get_animation(loop_clip).loop_mode = Animation.LOOP_LINEAR
+	if is_tripo(player) and player.has_animation(TRIPO_CLIPS["idle"]):
+		return TRIPO_CLIPS["idle"]
 	var clip := POSTURE + "/idle"
 	if player.has_animation(clip):
 		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 		return clip
 	return "idle"
+
+
+## Vrai si le lecteur anime le modèle Tripo du Fantassin (méta `rig` de la scène du modèle).
+static func is_tripo(p: AnimationPlayer) -> bool:
+	var holder := p.get_node_or_null(p.root_node) if p != null else null
+	return holder != null and str(holder.get_meta("rig", "")) == "tripo"
 
 
 ## Lecteur d'animation du modèle (lu par `HeroEntrance` pour y jouer ses séquences).
@@ -83,8 +111,11 @@ func setup(p_hero: CharacterBody3D, model: Node) -> void:
 	player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if player == null:
 		return
-	player.add_animation_library("quaternius", EXTRA_MOTION)
+	player.add_animation_library("quaternius",
+		load(TRIPO_MOTION_PATH) as AnimationLibrary if is_tripo(player) else EXTRA_MOTION)
 	idle_clip = install_posture(player)
+	if is_tripo(player):
+		_alias = TRIPO_CLIPS
 	_rest_cfg = _rest_config()
 	_build_plunge_poses(model)
 	pin_sword(player)
@@ -221,6 +252,9 @@ func _action(clip: String) -> void:
 	if player == null or not player.has_animation(clip):
 		return
 	var t: float = ACTION_TIME.get(clip, 0.4)
+	clip = str(_alias.get(clip, clip))
+	if not player.has_animation(clip):
+		return
 	_lock_left = t
 	_current = ""
 	_play(clip, player.get_animation(clip).length / t)
@@ -229,6 +263,7 @@ func _action(clip: String) -> void:
 func _play(clip: String, speed: float, blend := BLEND) -> void:
 	if suspended:
 		return
+	clip = str(_alias.get(clip, clip))
 	if player == null or not player.has_animation(clip):
 		return
 	if clip == _current and player.is_playing():
@@ -247,7 +282,7 @@ func _process(delta: float) -> void:
 		return
 	var v := Vector2(hero.velocity.x, hero.velocity.z).length()
 	if not hero.is_on_floor():
-		if _current != "jump":
+		if _current != str(_alias.get("jump", "jump")):
 			_play("jump", 1.0)
 	elif v > 0.6:
 		_play("run", clampf(v / 7.0, 0.6, 1.6))

@@ -31,6 +31,30 @@ static func desaturation() -> Dictionary:
 	return GameData.get_domain("arena_grade").get("decor_desaturation", {})
 
 
+## Finition de l'image commune des arènes (`arena_grade.json > finish`, rendu AAA du 2026-12-06) : netteté, aberration
+## chromatique, grain de film, lus par `post_finish.gdshader` ({} si absente ou données non chargées).
+## Exemple : `ArenaGrade.finish().get("sharpen", 0.0)` → 0,35.
+static func finish() -> Dictionary:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		return {}
+	return GameData.get_domain("arena_grade").get("finish", {})
+
+
+## Pose la finition `f` (voir `finish`) sur le matériau de `post_finish.gdshader`. `quality` 0 (basse) : vignette seule,
+## netteté, aberration et grain coupés. Valeurs absolues : rappelable sans rien accumuler.
+## Exemple : `ArenaGrade.apply_finish(mat, ArenaGrade.finish(), 2)`.
+static func apply_finish(mat: ShaderMaterial, f: Dictionary, quality: int) -> void:
+	if mat == null:
+		return
+	var on := 1.0 if quality >= 1 else 0.0
+	mat.set_shader_parameter("sharpen", float(f.get("sharpen", 0.0)) * on)
+	mat.set_shader_parameter("aberration", float(f.get("aberration", 0.0)) * on)
+	mat.set_shader_parameter("aberration_inner", float(f.get("aberration_inner", 0.45)))
+	mat.set_shader_parameter("grain", float(f.get("grain", 0.0)) * on)
+	mat.set_shader_parameter("grain_highlights", float(f.get("grain_highlights", 0.3)))
+	mat.set_shader_parameter("grain_fps", float(f.get("grain_fps", 24.0)))
+
+
 ## Tonemapper commun des arènes (`arena_grade.json > tonemap`, audit du 2026-12-04, point 46) : AgX, exposition et point
 ## blanc AgX identiques pour la Cour, la Fonderie et le Radôme. Valeurs absolues : rappelable sans rien accumuler.
 ## Sans données chargées, pose AgX avec les réglages par défaut de Godot. Exemple : `ArenaGrade.apply_tonemap(env)`.

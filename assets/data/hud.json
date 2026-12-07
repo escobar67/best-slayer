@@ -75,7 +75,7 @@
 		"reason_width": 620,
 		"pieces": {
 			"attack": ["combo", "finisher", "tesson", "eventail", "eventail_explosion"],
-			"combos": ["moulinet", "estoc_charge", "elan", "poussee", "lame_montante", "envol_braise", "talon_echo", "elan_echo", "faille_ligne", "pique", "plunge", "dash_attack", "breche_belier", "braise_dash"],
+			"combos": ["moulinet", "estoc_charge", "elan", "poussee", "lame_montante", "envol_braise", "talon_echo", "elan_echo", "faille_ligne", "pique", "plunge", "dash_attack", "breche_belier", "braise_dash", "estoc_devorant", "belier_blinde", "ancre_rempart", "retour_brulant", "eclat_enflamme", "couronne_scellee", "paradoxe", "elan_inverse"],
 			"skill": ["blade", "remparts", "remparts_charges", "braise", "detonation_braise", "flammeche", "aller", "retour", "retour_marque"],
 			"ultimate": ["blade_ult", "citadelle", "couronne", "bûcher", "appui", "echo", "point_zero"],
 			"passive": ["rust_burst", "braise_royale"],

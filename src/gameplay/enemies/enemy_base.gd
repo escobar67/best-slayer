@@ -188,6 +188,7 @@ func _ready() -> void:
 		_model_mats = preload("res://src/gameplay/enemies/enemy_shapes.gd").decorate(self, _mat)
 		if not _model_mats.is_empty():
 			_rim = RimFlash.new(self, _model_mats)
+			_rim.call("configure", GameData.get_domain("feedback").get("rim", {}))
 	if is_elite:
 		_make_elite()
 	# Croissance par vague et Élite : un modificateur multiplicatif étiqueté, comme les autres
@@ -587,6 +588,22 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 		interrupted.emit(self)
 		Combat.events().interrupted.emit(self, packet.source)
 	_on_hit(effective)
+
+
+## Vrai pendant la préparation d'une attaque (télégraphe visible).
+func is_winding_up() -> bool:
+	return not is_dead and ai_phase == Phase.WINDUP
+
+
+## Interrompt la préparation sans condition de recul (Contre-temps de Demain-9, audit des héros 2026-12-05) : mêmes
+## limites que l'interruption R7 (ni Élite, ni boss, ni préparation non interruptible). Renvoie vrai si interrompu.
+func interrupt_windup(source: Object) -> bool:
+	if not is_winding_up() or is_elite or not _uses_skeleton() or not bool(data.get("interruptible", true)):
+		return false
+	set_phase(Phase.RECOVER)
+	interrupted.emit(self)
+	Combat.events().interrupted.emit(self, source)
+	return true
 
 
 ## Point d'ancrage des chiffres de dégâts (écouteur Feedback).

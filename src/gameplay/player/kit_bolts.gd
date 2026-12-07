@@ -151,6 +151,11 @@ func tick(delta: float, player: CharacterBody3D, clip_path: Callable, on_hit: Ca
 			_remove(index)
 
 
+## Projectiles en vol (dictionnaires modifiables : les combos du kit peuvent changer leurs dégâts).
+func active() -> Array[Dictionary]:
+	return _bolts
+
+
 ## Retire tous les projectiles en vol (mort du héros, remise à zéro du kit).
 func clear() -> void:
 	for index in range(_bolts.size() - 1, -1, -1):

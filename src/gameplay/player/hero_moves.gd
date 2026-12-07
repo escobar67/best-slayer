@@ -47,6 +47,8 @@ var _dive_hit: Dictionary = {}
 var echoes: Array[Dictionary] = []
 ## Écho à poser à la fin de la ruée en cours (Élan chargé à fond)
 var _echo_on_strike_end := false
+## Ancre plongeante : la chaîne de Piqués en cours a été lancée ancre posée
+var _anchored_chain := false
 
 
 func _init(owner: CharacterBody3D, p_hero_id: String, p_cfg: Dictionary, p_accent := Color.WHITE) -> void:
@@ -304,6 +306,8 @@ func _release_lunge(forward: Vector3, ratio: float) -> void:
 		"tag": "estoc_charge" if hero_id == "fantassin" else "elan",
 	}
 	_echo_on_strike_end = hero_id == "demain_9" and ratio >= 1.0 and c.has("echo_delay_ticks")
+	if hero_id == "fantassin":
+		player.call("arm_charged_thrust")   # Estoc chargé armé : relâché dans la fenêtre de rappel
 	player.call("start_lunge", forward, strike, "charge")
 	# Le souffle du coup chargé est `sfx > thrust` (joué au départ du coup) : l'ancien son de dash ne reste qu'en repli
 	if str(player.call("_attack_sfx", "thrust")) == "":
@@ -332,6 +336,10 @@ func _release_push(forward: Vector3, ratio: float) -> void:
 	if hits > 0:
 		player.call("_hit_stop", Feedback.ms("heavy"))
 	player.set("_plunge_recover", int(c.get("recover_ticks", 12)))
+	# Rupture chargée (audit des héros 2026-12-05, §3.2 n° 3) : à pleine charge, un clic rapide lance la Rupture
+	var link: Dictionary = cfg.get("charged_rupture", {})
+	if ratio >= 1.0 and not link.is_empty():
+		player.set("_rupture_ticks", int(link.get("window_ticks", 12)))
 
 
 ## Éventail d'éclats (Sévère) : `count` éclats d'obsidienne en éventail droit devant elle.
@@ -367,6 +375,13 @@ func on_jump(was_attacking: bool, window_open: bool, was_on_floor: bool) -> bool
 	if not cfg.has("jump_cancel") or not was_on_floor or not (was_attacking or window_open):
 		return false
 	var c: Dictionary = cfg["jump_cancel"]
+	# Combo de l'audit des héros 2026-12-05 (§3.2 n° 5) : saut pendant la récupération d'un finisher qui a touché
+	if hero_id == "fantassin" and c.has("finisher_mult") and was_attacking and bool(player.call("_is_finisher")) \
+			and bool(player.get("_swing_landed")) \
+			and int((player.get("_attack_runner") as RefCounted).get("phase")) == AttackRunner.Phase.RECOVERY:
+		_rising_slash(player.call("aim_forward"), c, float(c["finisher_mult"]))
+		player.emit_signal("combo_cue", "finisher_rising")
+		return true
 	# Audit des héros 2026-12-05 : `window_only`, le coup de saut ne part que dans la fenêtre d'enchaînement, plus
 	# pendant la récupération d'un coup qu'il effaçait (boucle saut, estoc plongeant, finisher à 74 DPS)
 	if bool(c.get("window_only", false)) and (was_attacking or not window_open):
@@ -395,7 +410,7 @@ func on_jump(was_attacking: bool, window_open: bool, was_on_floor: bool) -> bool
 
 
 ## Lame montante (Fantassin) : taille ascendante devant lui, saut plus haut.
-func _rising_slash(forward: Vector3, c: Dictionary) -> void:
+func _rising_slash(forward: Vector3, c: Dictionary, damage_mult := 1.0) -> void:
 	player.call("_cancel_attack")
 	player.set("_attack_dir", forward)
 	player.velocity.y *= float(c.get("jump_mult", 1.15))
@@ -403,7 +418,7 @@ func _rising_slash(forward: Vector3, c: Dictionary) -> void:
 	var hits := 0
 	for node: Node3D in HitQuery.wedge(player.get_world_3d(), origin, forward, float(player.call("melee_reach")),
 			float(c.get("half_angle_deg", 60.0)), HitQuery.LAYER_ENEMY, [player]):
-		if Combat.hit(node, float(c.get("damage", 14.0)), origin, float(c.get("knockback", 6.0)),
+		if Combat.hit(node, float(c.get("damage", 14.0)) * damage_mult, origin, float(c.get("knockback", 6.0)),
 				player.call("_hero_opts", {"tag": "lame_montante"})) > 0:
 			player.call("_add_rust", node, 1)
 			hits += 1
@@ -455,7 +470,7 @@ func schedule_heel_echo(origin: Vector3, dir: Vector3, reach: float, half_angle:
 	var c := pause_cfg()
 	echoes.append({"ticks": int(c.get("echo_delay_ticks", 21)), "kind": "wedge", "from": origin, "dir": dir,
 		"reach": reach, "half_angle": half_angle, "damage": damage * float(c.get("echo_damage_ratio", 0.7)),
-		"knockback": knockback, "tag": "talon_echo"})
+		"full_damage": damage, "knockback": knockback, "tag": "talon_echo"})
 	Fx.ground_hit(player.get_parent(), origin + dir * reach * 0.5, reach * 0.5, Color(accent, 0.45),
 		float(c.get("echo_delay_ticks", 21)) / float(Engine.physics_ticks_per_second))
 
@@ -468,11 +483,57 @@ func on_strike_end(kind: String, from: Vector3, to: Vector3, damage: float, knoc
 		return
 	_echo_on_strike_end = false
 	var c := _charge_cfg()
+	var tag := "elan_echo"
+	# Élan inversé (audit des héros 2026-12-05, §3.2 n° 3) : ancre posée, l'écho part de l'ancre vers Demain-9
+	var kit: RefCounted = player.get("_roster_kit")
+	if cfg.has("reverse_elan") and kit != null and kit.has_method("anchor_point"):
+		var anchor: Vector3 = kit.call("anchor_point")
+		if anchor != Vector3.INF and anchor.distance_to(to) > 0.5:
+			from = anchor
+			tag = "elan_inverse"
+			player.emit_signal("combo_cue", "reverse_elan")
 	echoes.append({"ticks": int(c.get("echo_delay_ticks", 24)), "kind": "sweep", "from": from, "to": to,
 		"radius": float(c.get("hit_radius", 1.2)), "damage": damage * float(c.get("echo_damage_ratio", 0.6)),
-		"knockback": knockback, "tag": "elan_echo"})
+		"full_damage": damage, "knockback": knockback, "tag": tag})
 	Fx.streak(player.get_parent(), from + Vector3.UP * 0.4, to + Vector3.UP * 0.4, Color(accent, 0.5), 0.1,
 		float(c.get("echo_delay_ticks", 24)) / float(Engine.physics_ticks_per_second))
+
+
+## Paradoxe (Demain-9, audit des héros 2026-12-05, §3.2 n° 1) : un retour de `from` à `to` qui passe dans la zone d'un
+## écho en attente le fait partir tout de suite, à `ratio` × les dégâts du coup d'origine, et marque ses cibles.
+func trigger_paradox(from: Vector3, to: Vector3, ratio: float) -> void:
+	if echoes.is_empty():
+		return
+	var keep: Array[Dictionary] = []
+	var fired: Array[Dictionary] = []
+	var a := Vector2(from.x, from.z)
+	var b := Vector2(to.x, to.z)
+	for echo: Dictionary in echoes:
+		var center: Vector3
+		var radius: float
+		if str(echo["kind"]) == "sweep":
+			# zone de l'Élan : le segment de la ruée, épaissi de son rayon
+			var p := Geometry2D.get_closest_points_between_segments(a, b,
+				Vector2((echo["from"] as Vector3).x, (echo["from"] as Vector3).z), Vector2((echo["to"] as Vector3).x, (echo["to"] as Vector3).z))
+			if p[0].distance_to(p[1]) <= float(echo["radius"]):
+				fired.append(echo)
+			else:
+				keep.append(echo)
+			continue
+		center = (echo["from"] as Vector3) + (echo["dir"] as Vector3) * float(echo["reach"]) * 0.5
+		radius = float(echo["reach"]) * 0.5
+		var c2 := Vector2(center.x, center.z)
+		if Geometry2D.get_closest_point_to_segment(c2, a, b).distance_to(c2) <= radius:
+			fired.append(echo)
+		else:
+			keep.append(echo)
+	echoes = keep
+	for echo: Dictionary in fired:
+		echo["damage"] = float(echo.get("full_damage", echo["damage"])) * ratio
+		echo["tag"] = "paradoxe"
+		echo["mark"] = true
+		player.emit_signal("combo_cue", "paradox")
+		_fire_echo(echo)
 
 
 ## Fait avancer les échos ; un écho arrivé à terme frappe sa zone (une touche par ennemi).
@@ -513,6 +574,8 @@ func _fire_echo(echo: Dictionary) -> void:
 		if Combat.hit(node, float(echo["damage"]), origin, float(echo["knockback"]),
 				player.call("_hero_opts", {"tag": str(echo["tag"])})) > 0:
 			hits += 1
+			if bool(echo.get("mark", false)) and player.get("_roster_kit") != null:
+				(player.get("_roster_kit") as RefCounted).call("mark", node)
 	Audio.play(str(player.call("_attack_sfx", "echo", "demain_echo")), origin)
 	if hits > 0:
 		player.call("_hit_stop", Feedback.ms("hit"))
@@ -523,7 +586,8 @@ func _fire_echo(echo: Dictionary) -> void:
 
 ## Faille en ligne devant Brèche à la réception de sa plongée : de `start_dist` (bord du cercle d'impact) jusqu'à
 ## `length` m plus loin. Les ennemis déjà touchés par le cercle (à moins de `start_dist`) sont épargnés.
-func plunge_line(center: Vector3, dir: Vector3, start_dist: float, already_hit: Array = []) -> int:
+func plunge_line(center: Vector3, dir: Vector3, start_dist: float, already_hit: Array = [], damage_mult := 1.0,
+		tag := "faille_ligne") -> int:
 	if not cfg.has("plunge_line"):
 		return 0
 	var c: Dictionary = cfg["plunge_line"]
@@ -535,8 +599,8 @@ func plunge_line(center: Vector3, dir: Vector3, start_dist: float, already_hit: 
 		var offset := node.global_position - center
 		if already_hit.has(node) or Vector2(offset.x, offset.z).length() <= start_dist:
 			continue
-		if Combat.hit(node, float(c.get("damage", 26.0)), center, float(c.get("knockback", 18.0)),
-				player.call("_hero_opts", {"tag": "faille_ligne", "area": true})) > 0:
+		if Combat.hit(node, float(c.get("damage", 26.0)) * damage_mult, center, float(c.get("knockback", 18.0)),
+				player.call("_hero_opts", {"tag": tag, "area": true})) > 0:
 			hits += 1
 	# Présentation : la faille court du bord du cercle vers l'avant (lueur violette de la Faille)
 	var violet := Color(0.62, 0.32, 1.0)
@@ -574,6 +638,12 @@ func start_dive() -> void:
 	diving = true
 	dive_ticks = 0
 	_dive_hit.clear()
+	# Ancre plongeante (audit des héros 2026-12-05, §3.2 n° 2) : un Piqué lancé ancre posée la garde ouverte en l'air
+	var kit: RefCounted = player.get("_roster_kit")
+	if cfg.has("anchored_dive") and kit != null and float(kit.get("return_left")) > 0.0 and not bool(kit.get("anchor_held")):
+		kit.set("anchor_held", true)
+		_anchored_chain = true
+		player.emit_signal("combo_cue", "anchored_dive")
 	dive_dir = player.call("aim_forward")   # vers le viseur (morceau 2 du viseur fixe)
 	player.set("_attack_dir", dive_dir)
 	(player.get("body") as Node3D).rotation.y = atan2(-dive_dir.x, -dive_dir.z)
@@ -615,6 +685,10 @@ func tick_dive() -> void:
 func _bounce(c: Dictionary) -> void:
 	diving = false
 	dive_bounces += 1
+	var anchored: Dictionary = cfg.get("anchored_dive", {})
+	if _anchored_chain and dive_bounces == int(anchored.get("bounce", 3)):
+		player.call("cut_skill_cooldown", float(anchored.get("refund_s", 0.5)))
+		player.emit_signal("combo_cue", "anchored_dive_refund")
 	player.velocity = -dive_dir * float(c.get("bounce_back", 3.0)) + Vector3.UP * float(c.get("bounce_up", 8.5))
 	# Rebond en l'air sur la cible : éclats de temps au point de contact, rien au sol (2026-11-25, plus d'anneau)
 	if DemainFx.enabled(player):
@@ -643,6 +717,11 @@ func dive_land() -> void:
 ## Au sol : les rebonds du piqué se rechargent.
 func on_floor() -> void:
 	dive_bounces = 0
+	if _anchored_chain:
+		_anchored_chain = false
+		var kit: RefCounted = player.get("_roster_kit")
+		if kit != null:
+			kit.set("anchor_held", false)
 
 
 ## Tout s'arrête (dash, mort, réapparition) ; les échos déjà lancés continuent sauf `clear_echoes`.

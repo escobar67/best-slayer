@@ -140,7 +140,9 @@
 			"damage": 14.0,
 			"knockback": 6.0,
 			"half_angle_deg": 60.0,
-			"jump_mult": 1.15
+			"jump_mult": 1.15,
+			"_doc_finisher": "Nouveau combo (audit des héros 2026-12-05, §3.2 n° 5) : sauter pendant la récupération d'un finisher qui a touché lance la Lame montante à finisher_mult × dégâts (14 × 1,5 = 21). Les coups 1 et 2 gardent la règle window_only.",
+			"finisher_mult": 1.5
 		},
 		"pause_finisher": {
 			"_doc": "Moulinet, renforcé le 2026-11-24 (retour de Juan David : « je ne vois pas l'intérêt de ce coup ») : c'est le coup qui dégage autour du héros et prépare la lame boomerang. damage_mult × dégâts du finisher, sur un tour complet de rayon portée × radius_mult ; rust_marks marques de Rouille par ennemi touché (1 pour un coup normal). Avant : 0,85 × finisher, portée normale, 1 marque.",
@@ -151,6 +153,32 @@
 			"knockback": 14.0,
 			"radius_mult": 1.3,
 			"rust_marks": 2
+		},
+		"dash_catch": {
+			"_doc": "Rattrapage en dash (audit des héros 2026-12-05, §3.2 n° 1) : dasher à moins de radius m de sa lame en vol la rattrape (même remise de recharge que skill.catch_refund, sans le bonus de rappel) et ouvre le finisher (une lame en vol depuis moins de min_flight_s s ne compte pas : lancer puis dash collé) : le clic suivant, pendant le dash ou dans les finisher_ticks ticks, est le 3e coup du combo.",
+			"name": "Rattrapage en dash",
+			"radius": 1.2,
+			"min_flight_s": 0.25,
+			"finisher_ticks": 24
+		},
+		"plunge_devour": {
+			"_doc": "Estoc dévorant (audit des héros 2026-12-05, §3.2 n° 2) : l'estoc plongeant dont la pointe touche un ennemi portant au moins min_marks marques d'Emprise les arrache comme la lame (passive.rip_damage_per_mark par marque, éclat à 3), sans réduire la recharge de la lame.",
+			"name": "Estoc dévorant",
+			"min_marks": 3
+		},
+		"spin_throw": {
+			"_doc": "Moulinet-Lame (audit des héros 2026-12-05, §3.2 n° 3) : lancer la lame pendant les ticks actifs du Moulinet, ou dans les late_ticks ticks qui suivent (tolérance), la lance en cercle : blades lames réparties sur 360°, damage_mult × dégâts de la lame, portée range m.",
+			"name": "Moulinet-Lame",
+			"blades": 8,
+			"damage_mult": 0.5,
+			"range": 6.0,
+			"late_ticks": 6
+		},
+		"armed_thrust": {
+			"_doc": "Estoc chargé armé (audit des héros 2026-12-05, §3.2 n° 4) : relâcher l'Estoc chargé pendant la fenêtre de rappel (skill.return_cut_ticks après une lame rappelée et rattrapée) multiplie le bonus de rappel par bonus_mult (6 → 12) et rend la ruée invulnérable sur ses invulnerable_ticks premiers ticks. Rappeler la lame ne coupe plus la charge.",
+			"name": "Estoc chargé armé",
+			"bonus_mult": 2.0,
+			"invulnerable_ticks": 4
 		}
 	},
 	"balance": {
