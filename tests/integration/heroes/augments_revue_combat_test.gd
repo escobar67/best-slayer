@@ -456,7 +456,7 @@ func test_boomerang_tree_exited_uses_bound_method_not_lambda() -> void:
 	for c: Dictionary in blade.tree_exited.get_connections():
 		assert_bool((c["callable"] as Callable).is_custom() and not (c["callable"] as Callable).get_bound_arguments_count() > 0) \
 			.override_failure_message("tree_exited relié à une fonction anonyme").is_false()
-	var blades := hero.get_node_or_null("Body/Model/Fantassin_Rig/Skeleton3D/mixamorig_Spine2/Lames") as Node3D
+	var blades := hero.get_node("Body/Model").find_child("Lames", true, false) as Node3D
 	blade.free()
 	if blades:
 		assert_bool(blades.visible).is_true()

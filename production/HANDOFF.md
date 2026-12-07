@@ -11,6 +11,40 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 (Claude, fil « Adopter le nouveau modèle du Fantassin », nuit) : **nouvelle pose de base et nouvelles
+  animations** sur le modèle Tripo (demande de Juan David). Banque : Universal Animation Library de Quaternius (CC0,
+  copie glTF GitHub, os Rigify lus par `recibler_ual_fantassin.gd`). `hero_animator.gd > TRIPO_CLIPS` : repos =
+  `ual/Sword_Idle` (garde d'épée basse), saut = `ual/Jump_Loop`, coup reçu = `ual/Hit_Chest` ; course, attaques,
+  dash, mort, ultime et variantes d'attente inchangés (la main UAL tient l'épée à plat). Clips cuits par
+  `cuire_animations_tripo.gd` (bibliothèque `ual`, pieds recalés ; `Jump_Loop` jamais sous le sol). Cape nettoyée :
+  `patch_fantassin_tripo_glb.py` retire 910 points cyan isolés du tissu (`despeckle`, demande scipy), lueur adoucie
+  (plages 3 %, intensité 1,6). Mesures : idle pieds −1 cm, glissement 3 mm ; saut Mixamo montait les pieds de 1 m.
+  Test `tests/unit/player/fantassin_tripo_clips_test.gd`. Outil de planches `tools/qa/capture_clips_tripo.gd`.
+  Crédits : `assets/animations/CREDITS-fantassin-posture.md`. Captures
+  `production/qa/evidence/fantassin-tripo-2026-12-07/`.
+- 2026-12-06 (Claude, fil « Adopter le nouveau modèle du Fantassin ») : Juan David adopte le modèle Tripo. Correctifs du
+  modèle (avec le fil d'essai, qui cuit les clips) : `tools/art/patch_fantassin_tripo_glb.py` retouche le GLB en place
+  (squelette et sommets intacts) : carte d'émission cyan tirée de la couleur de base, matériau double face (les éclats
+  flottants étaient la cape d'une seule épaisseur vue de dos), poids de la cape et du tablier retirés de l'avant-bras,
+  de la main, des doigts et des cuisses (auto-rig) vers le tronc, textures 4K -> 2K (GLB 10,6 -> 6,9 Mo). Erreur de
+  reciblage trouvée (premier enfant d'os différent : hanches, Spine2, mains), corrigée dans `rig_retarget.gd`. Épée
+  et lames du dos de l'ancien modèle attachées dans `chr_fantassin_tripo.tscn` (`tools/art/extraire_armes_fantassin.gd`),
+  menus et hub via `TripoSwap.scene()`. Pieds : `tools/qa/mesure_pieds_fantassin.gd`. Captures
+  `production/qa/evidence/fantassin-tripo-2026-12-06/correctifs-*.jpg`. Reste : petit pan sombre à la taille sur
+  certains coups, mort couchée un peu dans le sol. PR prête à revoir, test en jeu par Juan David avant fusion.
+- 2026-12-06 (Claude, fil « Tester le nouveau Fantassin en jeu ») : **ESSAI, branche de test seulement (PR brouillon,
+  ne pas fusionner)**. Le GLB Tripo « fantasy warrior » habille le Fantassin en jeu : `chr_fantassin_tripo.glb` (carte
+  rugosité/métal ramenée de PNG 4K à JPEG 2K : 38 → 10,6 Mo), `src/gameplay/player/tripo_swap.gd` (`ENABLED`).
+  L'ancien modèle reste dessous et joue ses 10 clips ; son corps est masqué (épée et lames du dos gardées) ; un
+  `PoseMirror` (SkeletonModifier3D) recopie chaque image sa pose sur le squelette Tripo, échelle ×1,71 calculée.
+  Captures `production/qa/evidence/fantassin-tripo-2026-12-06/` (`tools/qa/capture_fantassin_tripo.gd`,
+  `capture_cape_jeu.gd`). Tests héros et joueur verts (336). Menus et hub gardent l'ancien modèle.
+  Puis **clips recalibrés en natif** : `tools/art/cuire_animations_tripo.gd` cuit les 10 clips, l'ultime et la posture sur
+  le squelette Tripo (`assets/animations/fantassin_tripo{,_quaternius,_posture}.res`, reciblage `rig_retarget.gd`, os
+  orientés par un enfant de même nom des deux côtés). Échelle mise dans l'import (`root_scale` 1,712844). Le Fantassin
+  utilise `chr_fantassin_tripo.tscn` (`TripoSwap.replace_model`), HeroAnimator prend les bibliothèques Tripo (méta
+  `rig`). Épée, lames, lueur, cape, menus : fil « Adopter le nouveau modèle du Fantassin ». Sans épée, le test
+  `kit_augments_test > test_fantassin_sword_is_slimmer…` échoue (attendu jusqu'à l'attache de l'épée).
 - 2026-12-06 (Claude, fil « Coder les 20 nouveaux combos des héros ») : **5 nouveaux combos de Demain-9** (audit des
   héros 2026-12-05, §3.2 de `demain_9.md`). Paradoxe (retour qui traverse un écho en attente : il part tout de suite à
   100 % et marque), Ancre plongeante (Piqué ancre posée : l'ancre attend l'atterrissage, 3e rebond −0,5 s sur
