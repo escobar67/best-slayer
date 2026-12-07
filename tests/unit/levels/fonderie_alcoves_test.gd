@@ -47,3 +47,11 @@ func test_bay_light_sits_in_front_of_the_press() -> void:
 	var z := float(_cfg()["light_z"])
 	# Assert : entre l'arcade (1,6 m) et la face avant de la presse (2,9 m)
 	assert_float(z).is_between(1.6, 2.9)
+
+
+func test_neon_tubes_glow_above_the_bloom_threshold() -> void:
+	# Arrange / Act : un matériau « sans ombrage » ignore l'émission (tube à 0,93, jamais de lueur)
+	var neon := _decor().get("neon") as StandardMaterial3D
+	# Assert
+	assert_int(neon.shading_mode).is_not_equal(BaseMaterial3D.SHADING_MODE_UNSHADED)
+	assert_float(neon.emission_energy_multiplier * neon.emission.get_luminance()).is_greater(2.0)

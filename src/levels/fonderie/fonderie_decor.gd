@@ -84,9 +84,12 @@ func _make_materials() -> void:
 	rust = _toon(Color(0.145, 0.118, 0.098), 0.45, 0.78, 0.06)
 	steel = _toon(Color(0.17, 0.18, 0.195), 0.4, 0.5, 0.15)
 	far = _toon(Color(0.13, 0.15, 0.19), 0.0, 1.0, 0.0)
+	# Néon (rendu AAA du 2026-12-07) : un matériau « sans ombrage » ignore l'émission (le tube restait un trait blanc à
+	# 0,93, sous le seuil de lueur) ; ombré, albédo noir et émission seule, il dépasse le seuil et rayonne.
 	neon = StandardMaterial3D.new()
-	neon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	neon.albedo_color = Color(0.93, 0.97, 1.0)
+	neon.albedo_color = Color.BLACK
+	neon.roughness = 1.0
+	neon.disable_receive_shadows = true
 	neon.emission_enabled = true
 	neon.emission = Color(0.9, 0.96, 1.0)
 	neon.emission_energy_multiplier = float(alc.get("neon_emission", 3.5))

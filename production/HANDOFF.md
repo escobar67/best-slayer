@@ -27,6 +27,9 @@
   lumière faible juste sous l'arc, les arcades se lisaient comme des trous bleu nuit. Nouveau bloc
   `arena_fonderie.json > alcoves` (fond #22272E, lumière par travée 2,8 / 9,5 m posée devant la presse, néons plus
   vifs), lu par `fonderie_decor.gd > _alcoves()`. Test `tests/unit/levels/fonderie_alcoves_test.gd`. Planches
+  `production/qa/evidence/rendu-nuit-2026-12-07/alcoves-*-avant-apres.jpg`. À juger en jeu (GPU). Néons : le matériau
+  « sans ombrage » ignorait l'émission (tube à 0,93, jamais de lueur) ; ombré, albédo noir, il rayonne
+  (`neons-avant-apres.jpg`).
   `production/qa/evidence/rendu-nuit-2026-12-07/alcoves-*-avant-apres.jpg`. À juger en jeu (GPU).
 - 2026-12-07 nuit (Claude, fil « Améliorer la qualité graphique cette nuit ») : **ennemis devant le héros sans corps
   de « verre »** (rendu AAA). L'occlusion caméra rendait translucides TOUTES les faces de l'ennemi
