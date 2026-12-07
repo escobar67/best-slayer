@@ -125,6 +125,8 @@ func _lowest_foot(skeleton: Skeleton3D, rest := false) -> float:
 	for names in [["LeftToeBase", "LeftFoot"], ["RightToeBase", "RightFoot"]]:
 		for bone_name: String in names:
 			var bone := skeleton.find_bone(bone_name)
+			if bone < 0:
+				bone = skeleton.find_bone("mixamorig_" + bone_name)   # modèle Tripo (2026-12-07)
 			if bone >= 0:
 				var pose := skeleton.get_bone_global_rest(bone) if rest else skeleton.get_bone_global_pose(bone)
 				lowest = minf(lowest, (skeleton.global_transform * pose).origin.y)

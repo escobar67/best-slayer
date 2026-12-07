@@ -8,13 +8,13 @@ const COLORS := {
 	"demain_9": Color(0.86, 0.9, 0.97),   # blanc argenté (choix de Juan David, 2026-11-22 : ne plus confondre avec le violet de Brèche)
 }
 const GameData := preload("res://src/core/game_data.gd")
-## Modèles des héros du roster. Refonte Tripo (2026-12-07, design/art/pipeline-tripo.md) : Sévère passe sur son modèle
-## Tripo (squelette Mixamo, clips cuits par tools/art/cuire_heros_tripo.gd) ; repli : remettre la scène de
+## Modèles des héros du roster. Refonte Tripo (2026-12-07, design/art/pipeline-tripo.md) : Sévère et Demain-9 passent sur leur
+## modèle Tripo (squelette Mixamo, clips cuits par tools/art/cuire_heros_tripo.gd) ; repli : remettre la scène de
 ## `LEGACY_MODELS`.
 const MODELS := {
 	"breche": preload("res://assets/models/characters/chr_breche.tscn"),
 	"severe": preload("res://assets/models/characters/chr_severe_tripo.tscn"),
-	"demain_9": preload("res://assets/models/characters/chr_demain_9.tscn"),
+	"demain_9": preload("res://assets/models/characters/chr_demain_9_tripo.tscn"),
 }
 ## Anciens modèles (squelettes de 15 à 17 os), sources de la cuisson des clips Tripo.
 const LEGACY_MODELS := {

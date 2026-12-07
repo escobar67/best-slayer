@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 (Claude, fil « Intégrer les 3 nouveaux modèles de héros ») : **Demain-9 passe sur son modèle Tripo**
+  (« demain 9 modele.glb », Mixamo 65 os). `patch_tripo_glb.py --hero demain_9` (pas de lueur), import ×1,969529
+  (1,969 m comme l'ancien), clips cuits par `cuire_heros_tripo.gd -- demain_9` (point le plus bas du maillage calé sur
+  l'ancien, aucun clip sous le sol). Scène `chr_demain_9_tripo.tscn`, branchée par `MODELS`. `roster_animator` cherche
+  l'os du sort par `PoseBuilder.bone()`. Captures `production/qa/evidence/demain_9-tripo-2026-12-07/`.
+  À juger : costume vert citron (la bible réserve le vert acide aux tirs).
 - 2026-12-07 (Claude, fil « Intégrer les 3 nouveaux modèles de héros ») : **Sévère passe sur son modèle Tripo**
   (GLB de Juan David, squelette Mixamo 65 os, T-pose ; brut gardé dans les fichiers du projet, « severe modele.glb »).
   Retouche `tools/art/patch_tripo_glb.py --hero severe` (textures 2K en JPEG, double face, broderies or en lueur
