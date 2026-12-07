@@ -7,6 +7,9 @@ extends GdUnitTestSuite
 ## Depuis le corps MakeHuman (`corps_mh.py`, `relier_pose.py`) : le maillage est lié bras baissés, pas bras en croix.
 
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
+## Ce fichier verrouille la sortie d'`articuler_heros.py` (anciens modèles, restés sources de la cuisson des clips
+## Tripo) : il lit `Roster.LEGACY_MODELS`. Les modèles Tripo (2026-12-07) ont leurs propres tests
+## (`heroes_tripo_models_test.gd`).
 const HEROES := ["breche", "severe", "demain_9"]
 ## Nombre minimal de sommets partagés par articulation et par côté.
 const SHARED_MIN := 40
@@ -15,7 +18,7 @@ const RIGID_MATERIAL := "plaques"
 
 ## Poids de chaque sommet à peau du héros : [{nom d'os: poids}], et matériau de sa surface.
 func _skin(hero: String) -> Array:
-	var model := (Roster.MODELS[hero] as PackedScene).instantiate() as Node3D
+	var model := (load(Roster.LEGACY_MODELS[hero]) as PackedScene).instantiate() as Node3D
 	add_child(model)
 	auto_free(model)
 	var out := []
@@ -102,7 +105,7 @@ func test_arms_are_bound_lowered_not_in_t_pose() -> void:
 	# Une épaule liée bras en croix puis tournée de 80° par les animations s'écrase : le corps est lié dans la pose
 	# naturelle (bras à ~50° sous l'horizontale). La pose de repos du squelette, elle, reste bras en croix.
 	for hero: String in HEROES:
-		var model := (Roster.MODELS[hero] as PackedScene).instantiate() as Node3D
+		var model := (load(Roster.LEGACY_MODELS[hero]) as PackedScene).instantiate() as Node3D
 		add_child(model)
 		auto_free(model)
 		var skin: Skin = null

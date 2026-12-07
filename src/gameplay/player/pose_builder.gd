@@ -56,9 +56,20 @@ func bone_global(bone: int) -> Transform3D:
 	return to_model * t
 
 
-## Position d'un os (repère du modèle) dans la pose en cours.
+## Index de l'os `bone_name`, sous ce nom ou préfixé « mixamorig_ » (2026-12-07 : les données des séquences nomment
+## les os des anciens squelettes, « Hips », « LeftArm »… ; les modèles Tripo les préfixent). -1 si absent (os de robe
+## de l'ancienne Sévère : l'opération qui le vise est ignorée).
+func bone(bone_name: String) -> int:
+	var b := skeleton.find_bone(bone_name)
+	if b < 0 and not bone_name.begins_with("mixamorig_"):
+		b = skeleton.find_bone("mixamorig_" + bone_name)
+	return b
+
+
+## Position d'un os (repère du modèle) dans la pose en cours (origine si l'os est absent).
 func bone_position(bone_name: String) -> Vector3:
-	return bone_global(skeleton.find_bone(bone_name)).origin
+	var b := bone(bone_name)
+	return bone_global(b).origin if b >= 0 else Vector3.ZERO
 
 
 ## Devant du modèle au repos : sens talon → orteils, à plat.
@@ -74,14 +85,18 @@ func forward() -> Vector3:
 
 ## Déplace la racine (bassin) à `pos`, repère du modèle.
 func move_root(bone_name: String, pos: Vector3) -> void:
-	var b := skeleton.find_bone(bone_name)
+	var b := bone(bone_name)
+	if b < 0:
+		return
 	_local[b].origin = to_model.affine_inverse() * pos
 
 
 ## Tourne l'os `bone_name` pour que l'axe os → `child_name` pointe vers `dir` (repère du modèle).
 func aim(bone_name: String, child_name: String, dir: Vector3) -> void:
-	var b := skeleton.find_bone(bone_name)
-	var c := skeleton.find_bone(child_name)
+	var b := bone(bone_name)
+	var c := bone(child_name)
+	if b < 0 or c < 0:
+		return
 	var g := bone_global(b)
 	var cur := (bone_global(c).origin - g.origin).normalized()
 	_rotate_global(b, _arc(cur, dir.normalized()))
@@ -90,19 +105,25 @@ func aim(bone_name: String, child_name: String, dir: Vector3) -> void:
 ## Tourne l'os pour qu'un axe donné dans SON repère local (`local_axis`) pointe vers `dir` (repère du modèle).
 ## Sert à orienter une arme tenue : l'axe de la lame, exprimé dans le repère de la main.
 func aim_axis(bone_name: String, local_axis: Vector3, dir: Vector3) -> void:
-	var b := skeleton.find_bone(bone_name)
+	var b := bone(bone_name)
+	if b < 0:
+		return
 	var cur := (bone_global(b).basis.orthonormalized() * local_axis).normalized()
 	_rotate_global(b, _arc(cur, dir.normalized()))
 
 
 ## Penche l'os de `angle` radians autour de `axis` (repère du modèle).
 func lean(bone_name: String, axis: Vector3, angle: float) -> void:
-	_rotate_global(skeleton.find_bone(bone_name), Basis(axis.normalized(), angle))
+	var b := bone(bone_name)
+	if b >= 0:
+		_rotate_global(b, Basis(axis.normalized(), angle))
 
 
 ## Cinématique inverse à deux os : amène `end_name` à `target` (repère du modèle), le coude ou le genou tiré vers
 ## `pole`. Une cible hors de portée tend le membre vers elle.
 func reach(root_name: String, mid_name: String, end_name: String, target: Vector3, pole: Vector3) -> void:
+	if bone(root_name) < 0 or bone(mid_name) < 0 or bone(end_name) < 0:
+		return
 	var root := bone_position(root_name)
 	var l1 := root.distance_to(bone_position(mid_name))
 	var l2 := bone_position(mid_name).distance_to(bone_position(end_name))
@@ -127,7 +148,7 @@ func to_animation(skeleton_path: String, length: float, root_bone := "mixamorig_
 	anim.loop_mode = Animation.LOOP_NONE
 	for i in skeleton.get_bone_count():
 		var path := NodePath("%s:%s" % [skeleton_path, skeleton.get_bone_name(i)])
-		if skeleton.get_bone_name(i) == root_bone:
+		if skeleton.get_bone_name(i) == root_bone or skeleton.get_bone_name(i) == "mixamorig_" + root_bone:
 			var pt := anim.add_track(Animation.TYPE_POSITION_3D)
 			anim.track_set_path(pt, path)
 			anim.position_track_insert_key(pt, 0.0, _local[i].origin)

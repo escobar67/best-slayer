@@ -21,19 +21,24 @@ var target: Skeleton3D
 var _map := PackedInt32Array()
 var _offset: Array[Quaternion] = []
 var _hips := -1
+## Préfixe retiré des noms d'os cibles pour trouver l'os source (2026-12-07 : « mixamorig_ » pour recibler les anciens
+## squelettes de Sévère, Brèche et Demain-9, sans préfixe, vers leurs modèles Tripo). Vide : mêmes noms des deux côtés.
+var strip_prefix := ""
 
 
-## Prépare le reciblage de `p_source` vers `p_target` (les deux dans l'arbre, à leur place).
-func _init(p_source: Skeleton3D, p_target: Skeleton3D) -> void:
+## Prépare le reciblage de `p_source` vers `p_target` (les deux dans l'arbre, à leur place). `p_strip_prefix` : voir
+## `strip_prefix`.
+func _init(p_source: Skeleton3D, p_target: Skeleton3D, p_strip_prefix := "") -> void:
 	source = p_source
 	target = p_target
+	strip_prefix = p_strip_prefix
 	var n := target.get_bone_count()
 	_map.resize(n)
 	_offset.resize(n)
 	var a_src := source.global_basis.orthonormalized()
 	var a_dst := target.global_basis.orthonormalized()
 	for i in n:
-		var j := source.find_bone(target.get_bone_name(i))
+		var j := source.find_bone(target.get_bone_name(i).trim_prefix(strip_prefix))
 		_map[i] = j
 		_offset[i] = Quaternion.IDENTITY
 		if j < 0:
@@ -41,9 +46,9 @@ func _init(p_source: Skeleton3D, p_target: Skeleton3D) -> void:
 		var src_rest := a_src.get_rotation_quaternion() * source.get_bone_global_rest(j).basis.get_rotation_quaternion()
 		var dst_rest := a_dst.get_rotation_quaternion() * target.get_bone_global_rest(i).basis.get_rotation_quaternion()
 		var swing := Quaternion.IDENTITY
-		var aim := aim_child(target, i, source)
+		var aim := aim_child(target, i, source, strip_prefix)
 		var d_dst := direction(target, i, aim)
-		var d_src := direction(source, j, aim)
+		var d_src := direction(source, j, aim.trim_prefix(strip_prefix))
 		if d_dst != Vector3.ZERO and d_src != Vector3.ZERO:
 			swing = Quaternion((a_dst * d_dst).normalized(), (a_src * d_src).normalized())
 		_offset[i] = src_rest.inverse() * swing * dst_rest
@@ -51,14 +56,21 @@ func _init(p_source: Skeleton3D, p_target: Skeleton3D) -> void:
 
 
 ## Nom de l'enfant qui oriente `bone` (du squelette `sk`) : celui d'`AIM_CHILD`, sinon le premier enfant dont le nom
-## existe aussi dans `other`. Vide pour une extrémité.
-static func aim_child(sk: Skeleton3D, bone: int, other: Skeleton3D) -> String:
+## (sans `strip`) existe aussi dans `other`, sinon le premier petit-enfant (os absent de l'ancien squelette : Spine1
+## de Mixamo, entre Spine et Spine2). Vide pour une extrémité.
+static func aim_child(sk: Skeleton3D, bone: int, other: Skeleton3D, strip := "") -> String:
 	var name := sk.get_bone_name(bone)
-	if AIM_CHILD.has(name) and sk.find_bone(AIM_CHILD[name]) >= 0 and other.find_bone(AIM_CHILD[name]) >= 0:
+	if AIM_CHILD.has(name) and sk.find_bone(AIM_CHILD[name]) >= 0 \
+			and other.find_bone(str(AIM_CHILD[name]).trim_prefix(strip)) >= 0:
 		return AIM_CHILD[name]
 	for kid in sk.get_bone_children(bone):
-		if other.find_bone(sk.get_bone_name(kid)) >= 0:
+		if other.find_bone(sk.get_bone_name(kid).trim_prefix(strip)) >= 0:
 			return sk.get_bone_name(kid)
+	if strip != "" and other.find_bone(name.trim_prefix(strip)) >= 0:
+		for kid in sk.get_bone_children(bone):
+			for grandkid in sk.get_bone_children(kid):
+				if other.find_bone(sk.get_bone_name(grandkid).trim_prefix(strip)) >= 0:
+					return sk.get_bone_name(grandkid)
 	return ""
 
 

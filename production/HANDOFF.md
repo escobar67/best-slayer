@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 (Claude, fil « Intégrer les 3 nouveaux modèles de héros ») : **Sévère passe sur son modèle Tripo**
+  (GLB de Juan David, squelette Mixamo 65 os, T-pose ; brut gardé dans les fichiers du projet, « severe modele.glb »).
+  Retouche `tools/art/patch_tripo_glb.py --hero severe` (textures 2K en JPEG, double face, broderies or en lueur
+  braise 0,9) ; échelle d'import ×1,981227 (même hauteur que l'ancien, 1,98 m, toutes surfaces mesurées par la cuisson). Clips cuits par
+  `tools/art/cuire_heros_tripo.gd -- severe` depuis TOUS les anciens clips (bibliothèque du modèle + banque), reciblés
+  par `rig_retarget.gd` (nouveau : préfixe retiré, petit-enfant visé quand Spine1 manque) ; jambes posées en lévitation
+  (l'ancien modèle n'en avait pas), morts reprises du Death01 UAL du Fantassin Tripo (vraie chute ; la robe passe sous
+  le sol, le dos le touche). Scène `chr_severe_tripo.tscn` (Rig + RosterMotion + croissants) branchée par
+  `hero_roster.gd > MODELS` (repli : `LEGACY_MODELS`). `PoseBuilder.bone()` accepte les anciens noms d'os (séquences
+  d'arrivée), `HeroSequence` garde la hauteur selon le haut du modèle (squelette Tripo couché). Tests
+  `heroes_tripo_models_test.gd` ; tests des anciens modèles sur `LEGACY_MODELS`. Captures
+  `production/qa/evidence/severe-tripo-2026-12-07/`. Reste : la robe ne flotte plus (plus d'os de robe), à juger en jeu.
+  Suivants : Demain-9 puis Brèche, même outil.
 - 2026-12-07 (Claude, fil « Afficher les combos dans le menu pause ») : les 20 combos étaient bien sur `main` (PR 242 à 245) mais invisibles en jeu. Menu pause > **Combos** : liste du héros local (nom · entrée, effet), lue dans `combo_help` de chaque `assets/data/heroes/*.json` (8 lignes par héros), `data_version` 159, textes `pause.combos*` dans `fr.po`. Test `tests/unit/ui/pause_combos_test.gd`. Pas de capture (pas de GPU ici) : à juger en jeu.
 - 2026-12-07 (Claude, fil « Intégrer l'épée du Fantassin ») : **épée Tripo en main du Fantassin** (GLB envoyé par
   Juan David, sain malgré son nom « corrupted… » : 1 maillage, 9 662 tris, couleur de base 4K seule, pointe en y = 0).

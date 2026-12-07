@@ -6,6 +6,7 @@ const Hub := preload("res://src/levels/hub/hub.tscn")
 const Menu := preload("res://src/ui/main_menu.tscn")
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const HeroRoster := preload("res://src/gameplay/player/hero_roster.gd")
 
 var _root: Node3D
 var _previous_hero: String
@@ -38,7 +39,9 @@ func _practice(id: String, distance: float) -> Array:
 	assert_str(hero.get("hero_id")).is_equal(id)
 	var model := hero.get_node("Body/Model")
 	if id in ["breche", "severe", "demain_9"]:
-		assert_str(model.get_node("Rig").scene_file_path).is_equal("res://assets/models/characters/chr_%s_rig.glb" % id)
+		var expected: Node = HeroRoster.MODELS[id].instantiate()
+		assert_str(model.get_node("Rig").scene_file_path).is_equal(expected.get_node("Rig").scene_file_path)
+		expected.free()
 		assert_bool(not model.find_children("*", "Skeleton3D", true, false).is_empty()).is_true()
 	else:
 		assert_bool(model.find_child("ArmL", true, false) != null).is_true()
@@ -110,13 +113,19 @@ func test_breche_ram_wave_restarts_the_dash_cooldown_after_its_recovery() -> voi
 	assert_float(hero._dash_cooldown_left).is_greater(hero._dash_cooldown_total() + recover - 0.05)
 
 
+## Os d'un ancien squelette ou de son équivalent Mixamo (modèles Tripo, préfixe `mixamorig_`).
+func _bone(skeleton: Skeleton3D, bone_name: String) -> int:
+	var bone := skeleton.find_bone(bone_name)
+	return bone if bone >= 0 else skeleton.find_bone("mixamorig_" + bone_name)
+
+
 func test_breche_guard_and_throw_animate_the_new_skeleton() -> void:
 	var scene := await _practice("breche", 2.5)
 	var hero = scene[0]
 	var rig: Node = hero.get_node("Body/Model/Rig")
 	var playback := rig.get_node("RosterMotion") as AnimationPlayer
 	var skeleton := rig.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	var arm := skeleton.find_bone("RightArm")
+	var arm := _bone(skeleton, "RightArm")
 	hero._use_skill()
 	assert_str(str(playback.current_animation)).is_equal("Idle_Shield_Loop")
 	hero._use_skill()
@@ -468,7 +477,7 @@ func test_demain_return_consumes_mark_and_ultimate_strikes_targets_then_returns(
 	var skeleton := hero.get_node("Body/Model/Rig").find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	hero._begin_ultimate(-1, true)
 	assert_str(str(playback.assigned_animation)).is_equal("temps/incantation")
-	var arm := skeleton.find_bone("RightArm")
+	var arm := _bone(skeleton, "RightArm")
 	playback.advance(0.12)
 	playback.seek(0.1, true)
 	var folded := skeleton.get_bone_pose_rotation(arm)
@@ -531,7 +540,7 @@ func test_dash_trail_shares_meshes_and_freezes_only_the_skeleton() -> void:
 		assert_object(pair.mesh.skin).is_same(pair.source.skin)
 	for source: Skeleton3D in ghost.skeletons:
 		var frozen: Skeleton3D = ghost.skeletons[source]
-		var bone := source.find_bone("RightUpLeg")
+		var bone := _bone(source, "RightUpLeg")
 		var snapshot := frozen.get_bone_pose_rotation(bone)
 		source.set_bone_pose_rotation(bone, Quaternion(Vector3.RIGHT, 1.1))
 		assert_bool(frozen.get_bone_pose_rotation(bone).is_equal_approx(snapshot)).is_true()
@@ -548,7 +557,7 @@ func test_demain_uses_a_kick_clip_and_recovers_slowly_on_a_missed_dash_attack() 
 	_tick_hero(hero, InputFrame.ATTACK)
 	assert_str(str(playback.current_animation)).is_equal("kick_jab")
 	var skeleton := hero.get_node("Body/Model/Rig").find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	var leg := skeleton.find_bone("RightUpLeg")
+	var leg := _bone(skeleton, "RightUpLeg")
 	playback.advance(0.12)
 	playback.seek(0.0, true)
 	var windup := skeleton.get_bone_pose_rotation(leg)

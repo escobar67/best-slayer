@@ -124,6 +124,14 @@ Vérifier avec `tools/qa/capture_epee_tripo.gd` (gros plans de la main, lame la 
 | Vérifications (pieds, captures, parcours, tests) | Oui | Un seul `tools/qa/verifier_modele_tripo.sh <id>` qui enchaîne tout et range les captures |
 | Jugement visuel (éclats, lueur, silhouette) | Non | Captures relues par Claude, puis test en jeu par Juan David |
 
+**Héros du roster (2026-12-07)** : `tools/art/patch_tripo_glb.py --hero <id> --src <GLB brut>` (réglages par héros) et
+`tools/art/cuire_heros_tripo.gd -- <id> [mesure]` (échelle d'import, puis clips cuits depuis l'ancien modèle, préfixe
+`mixamorig_` retiré). Scène `chr_<id>_tripo.tscn` = Rig (GLB tourné d'un demi-tour) + `RosterMotion` + pièces à part ;
+branchée dans `hero_roster.gd > MODELS`. Vérifier : `tools/qa/capture_modele_tripo.gd` (planches), 
+`tools/qa/capture_heros_tripo_jeu.gd -- <dossier> <id>` (caméra de jeu), `heroes_tripo_models_test.gd`.
+Piège : un os absent de l'ancien squelette (jambes de Sévère, orteils, doigts) garde son repos ; le poser à la cuisson
+(`pose`) ou reprendre un clip complet (`overrides`, clips UAL du Fantassin Tripo).
+
 **Prochaine étape conseillée** : généraliser les outils du Fantassin en outils paramétrés par héros (lignes
 « Oui » ci-dessus) avant le deuxième modèle. Les autres héros (Brèche, Sévère, Demain-9) ont des squelettes de 15 à
 17 os sans doigts : leurs clips devront être reciblés depuis la banque (Quaternius, Mixamo) plutôt que depuis leurs
