@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-07 nuit (Claude, fil « Améliorer la qualité graphique cette nuit ») : **ennemis devant le héros sans corps
+  de « verre »** (rendu AAA). L'occlusion caméra rendait translucides TOUTES les faces de l'ennemi
+  (`GeometryInstance3D.transparency`) : faces arrière, membres derrière le torse et liseré rouge visibles, amas rose en
+  mêlée. `HeroOcclusion.set_material_fade` passe ses matériaux (propres à l'ennemi) en
+  `TRANSPARENCY_ALPHA_DEPTH_PRE_PASS` : seule la surface avant se mélange, l'ennemi s'efface d'un bloc ; mode d'origine
+  rendu à 0. Réglage `feedback.json > hero_readability > occlusion > enemy_fade_mode` (`prepass`, `dither`, `alpha` =
+  ancien). `capture_occlusion.gd` : suffixe `verre` (ancien rendu) et `out=`. Planches
+  `production/qa/evidence/rendu-nuit-2026-12-07/occlusion-*-avant-apres.jpg`. data_version 156. À juger en jeu.
 - 2026-12-06 (Claude, fil « Améliorer le rendu graphique AAA », écart 4) : **rouille de la Fonderie brune, plus rouge.**
   Avec les noirs francs de l'écart 1, la rouille (treillis, tuyaux, équerres des socles) se lisait rouge danger au
   centre de l'arène ; seules les déchirures des vagues restent rouges. `fonderie_decor.gd > rust`. Test

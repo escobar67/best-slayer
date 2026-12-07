@@ -208,9 +208,63 @@ static func _collect(n: Node, out: Array) -> void:
 
 
 func _set_enemy(id: int, v: float) -> void:
+	var mode := str(_cfg.get("enemy_fade_mode", "prepass"))
 	for gi in _meshes.get(id, []):
 		if is_instance_valid(gi):
-			(gi as GeometryInstance3D).transparency = v
+			if mode == "alpha":
+				(gi as GeometryInstance3D).transparency = v
+			else:
+				set_material_fade(gi as GeometryInstance3D, v, mode)
+
+
+## Fondu propre d'un maillage (rendu AAA du 2026-12-07). `GeometryInstance3D.transparency` (mode « alpha ») mélange
+## TOUTES les faces de l'ennemi : faces arrière, bras derrière le torse, liseré rouge qui bave à travers, tri raté entre
+## ennemis — un corps de « verre ». Ici, ses matériaux (propres à l'ennemi : Toon.stylize les duplique) passent en
+## `TRANSPARENCY_ALPHA_DEPTH_PRE_PASS` (mode « prepass ») : la profondeur est écrite d'abord, seule la surface la plus
+## proche se mélange, l'ennemi s'efface d'un bloc comme un fondu de film. Mode « dither » : `TRANSPARENCY_ALPHA_HASH`
+## (reste dans la passe opaque, mais trame fixe visible sans TAA). À `v` = 0, chaque matériau reprend son mode d'origine.
+## Exemple : `set_material_fade(mesh, 0.5, "prepass")` -> à moitié effacé ; `set_material_fade(mesh, 0.0)` -> opaque.
+static func set_material_fade(gi: GeometryInstance3D, v: float, mode := "prepass") -> void:
+	gi.transparency = 0.0
+	var faded := BaseMaterial3D.TRANSPARENCY_ALPHA_HASH if mode == "dither" \
+		else BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	for m in _fade_materials(gi):
+		if not m.has_meta(&"occl_mode"):
+			m.set_meta(&"occl_mode", m.transparency)
+			m.set_meta(&"occl_alpha", m.albedo_color.a)
+		var base_a := float(m.get_meta(&"occl_alpha"))
+		if v <= 0.0:
+			m.transparency = int(m.get_meta(&"occl_mode")) as BaseMaterial3D.Transparency
+			m.albedo_color.a = base_a
+			m.remove_meta(&"occl_mode")
+			m.remove_meta(&"occl_alpha")
+			continue
+		if int(m.get_meta(&"occl_mode")) == BaseMaterial3D.TRANSPARENCY_DISABLED:
+			m.transparency = faded
+		m.albedo_color.a = base_a * (1.0 - clampf(v, 0.0, 1.0))
+
+
+## Part effacée d'un maillage (0 opaque à 1 invisible), quel que soit le mode de fondu. Pour les tests et les captures.
+static func mesh_fade(gi: GeometryInstance3D) -> float:
+	var f := gi.transparency
+	for m in _fade_materials(gi):
+		if m.has_meta(&"occl_alpha"):
+			f = maxf(f, 1.0 - m.albedo_color.a / maxf(float(m.get_meta(&"occl_alpha")), 0.001))
+	return f
+
+
+## Matériaux standard d'un maillage (surcharges de surface, sinon surcharge globale), sans les passes suivantes.
+static func _fade_materials(gi: GeometryInstance3D) -> Array[BaseMaterial3D]:
+	var out: Array[BaseMaterial3D] = []
+	if gi.material_override is BaseMaterial3D:
+		out.append(gi.material_override as BaseMaterial3D)
+	var mi := gi as MeshInstance3D
+	if mi != null and mi.mesh != null:
+		for i in mi.get_surface_override_material_count():
+			var m := mi.get_surface_override_material(i)
+			if m is BaseMaterial3D and not out.has(m):
+				out.append(m as BaseMaterial3D)
+	return out
 
 
 func _forget(id: int) -> void:

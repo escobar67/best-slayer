@@ -6,6 +6,8 @@ extends SceneTree
 ##  4-fonderie-coin : La Fonderie, coin nord-ouest (deux murs autour de la caméra).
 ## Ligne « OCCL » à chaque capture : ennemis translucides, force du trou de décor, rayon caméra → héros bloqué ou non.
 ## `avant` coupe `feedback.json > hero_readability > occlusion` en mémoire (ancien comportement).
+## `verre` garde l'occlusion mais en ancienne translucidité (`enemy_fade_mode` = "alpha", passe transparente) ; les
+## autres suffixes prennent les données (fondu tramé depuis le 2026-12-07). Option `out=<dossier res://>` en 3e argument.
 ## Linux (Forward+ logiciel, Vulkan lavapipe) :
 ##   xvfb-run -a -s "-screen 0 1600x900x24" <godot> --path . --rendering-driver vulkan --resolution 1600x900 \
 ##     --fixed-fps 30 --audio-driver Dummy -s res://tools/qa/capture_occlusion.gd -- <avant|apres> [héros]
@@ -26,6 +28,7 @@ const RING := [["faucheur", 0.0, 3.5], ["faucheur", 45.0, 3.2], ["tank", -60.0, 
 
 var _suffix := "apres"
 var _hero := "fantassin"
+var _out := OUT
 var _player: Node3D
 
 
@@ -35,6 +38,8 @@ func _initialize() -> void:
 		_suffix = args[0]
 	if args.size() > 1:
 		_hero = args[1]
+	if args.size() > 2 and args[2].begins_with("out="):
+		_out = args[2].substr(4)
 	_run.call_deferred()
 
 
@@ -63,7 +68,7 @@ func _forward() -> Vector3:
 
 
 func _run() -> void:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out))
 	var settings := root.get_node("Settings")
 	(settings.get("video") as Dictionary)["render_look"] = 1
 	(settings.get("video") as Dictionary)["fx_quality"] = 2
@@ -71,6 +76,11 @@ func _run() -> void:
 		var fb := root.get_node("Feedback")
 		var cfg := (fb.get("cfg") as Dictionary).duplicate(true)
 		((cfg["hero_readability"] as Dictionary)["occlusion"] as Dictionary)["enabled"] = false
+		fb.set("cfg", cfg)
+	elif _suffix == "verre":
+		var fb := root.get_node("Feedback")
+		var cfg := (fb.get("cfg") as Dictionary).duplicate(true)
+		((cfg["hero_readability"] as Dictionary)["occlusion"] as Dictionary)["enemy_fade_mode"] = "alpha"
 		fb.set("cfg", cfg)
 	root.get_node("MatchSettings").set("mutators", "off")
 	root.get_node("MatchSettings").set("hero", _hero)
@@ -159,7 +169,7 @@ func _shot(name: String) -> void:
 	await process_frame
 	var img := root.get_viewport().get_texture().get_image()
 	var file := "occlusion-%s-%s-%s.jpg" % [_hero, name, _suffix]
-	print("SHOT ", file, " ", img.save_jpg(ProjectSettings.globalize_path(OUT + file), 0.88))
+	print("SHOT ", file, " ", img.save_jpg(ProjectSettings.globalize_path(_out + file), 0.88))
 	var r := _player.get_node_or_null(^"HeroReadability")
 	var faded := 0
 	var occl: RefCounted = r.get("occlusion") if r != null else null
