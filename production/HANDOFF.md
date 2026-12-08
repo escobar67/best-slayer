@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-08 (Claude, `bs-avance`, PR #269) : **audit extérieur du jeu** par un relecteur à contexte neuf,
+  `production/audits/2026-12-08.md` (captures et journaux moteur dans `production/audits/2026-12-08/`, `main` 78d988bf).
+  Notes : combat 2, lisibilité 2, personnages 3, décor 2,5, ennemis et boss 3, interface 3, équilibrage 2, contenu 3,5,
+  stabilité 3. Parcours headless des 4 héros : aucune erreur de script (21 « material null » du serveur factice, à
+  confirmer sur PC). Outils de preuve cassés : `mesure_couverture_heros.gd` mesure 0 px de silhouette pour les 4 héros
+  (critère M1 des 50 % aveugle), `capture_alpha.gd` n'attend pas `LoadingScreen`, `capture_combat.gd` reste sur
+  l'écran « Niveau 2 ! ». Rien ne change en jeu.
 - 2026-12-08 (Claude, fil « Corriger la lumière des attaques ») : **la lumière vient de l'attaque, plus du héros ni de
   son arme** (règle de Juan David : impact, zone, trajectoire). Recensement de toutes les lumières d'attaque (≈ 45) :
   gardées = impacts (`HitImpact`), impacts au sol, ondes, éruptions, Sceau, lame en vol, projectiles ennemis, failles,
@@ -2749,6 +2756,12 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-12-08 (Claude, audit extérieur)** — 5 chantiers classés pour M1 (détail dans `production/audits/2026-12-08.md`) :
+  1) héros repérable en mêlée : ennemis entre caméra et héros qui couvrent la moitié de l'écran (bs-team-vfx, moyen) ;
+  2) réparer les outils de preuve (couverture 0 px, `capture_alpha` et `LoadingScreen`, choix de carte dans
+  `capture_combat`, boss final jamais filmé) ; 3) flash d'impact qui blanchit les cibles en silhouettes plates (vfx,
+  petit) ; 4) vague 3 de Brèche qui ne se vide pas en 60 s (équilibrage, 2 parties mesurées au Radôme) ; 5) combat
+  de boss lisible (caméra collée au Contremaître, titre en double, carte « Phase II » sur le K.O.).
 - **2026-12-05 (Claude, coop sur toutes les cartes)** : Juan David lance une coop en ligne avec un ami sur le Radôme
   puis la Fonderie (bouton « Carte » du salon). Vérifier : même décor chez les deux, collisions des socles de la
   Fonderie chez l'invité, portails du Radôme, écran de chargement. Le retour après redémarrage d'un invité sur une autre
