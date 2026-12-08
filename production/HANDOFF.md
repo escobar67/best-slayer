@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-08 (Claude, fil « Créer un sol AAA avec vraies textures ») : **sol PBR de La Fonderie** en vraies textures
+  CC0 (ambientCG Tiles130 « dalles de château » ; plaques encastrées MetalPlates013 + grille MetalWalkway013 sur fosse
+  sombre, jamais au centre). Nouveau shader `assets/shaders/pbr_floor.gdshader` (anti-répétition par 2 lectures mêlées à
+  la hauteur, contraste des fissures réduit au centre, eau et flaques en bordure seulement, AO de la texture) et
+  `src/levels/arena/pbr_floor.gd` ; réglages `arena_fonderie.json > floor` (`enabled: false` = ancien sol). Textures
+  `assets/textures/pbr/` (licences `LICENCES.md`). Bibliothèque complète (36 matières CC0, 618 Mo) sur le PC dans
+  `.scratch/textures-cc0/` pour murs, piliers, cape, épée, projectiles. Test `tests/unit/levels/pbr_floor_test.gd`.
+  Captures `production/qa/evidence/sol-aaa-2026-12-07/`. Reste : Cour et Radôme, puis les autres surfaces.
 - 2026-12-07 (Claude, fil « Unifier l'ambiance visuelle des arènes », plan graphique étape 1) : **une seule ambiance
   pour toutes les arènes** : `assets/data/arena_grade.json > ambiance` (lueur, SSAO, SSIL, brouillard volumétrique léger,
   contraste) posée par `ArenaGrade.apply` (`apply_ambiance`, `ambiance(id)`, surcharge possible par profil) dans la Cour,
