@@ -102,3 +102,42 @@ func test_video_settings_for_render_look_and_fx_quality_are_clamped() -> void:
 	assert_int(int(v["fx_quality"])).is_equal(2)
 	assert_int(int(v["render_look"])).is_equal(0)
 	assert_int(int(SettingsModel.VIDEO_DEFAULTS["render_look"])).is_equal(1)
+
+
+func test_light_boost_multiplies_energy_range_and_life() -> void:
+	# Arrange : lumières des attaques (rendu AAA du 2026-12-08)
+	var boost := {"energy_mult": 2.0, "range_mult": 1.5, "life_mult": 1.5}
+	# Act
+	var v := HitImpact.boosted(boost, 1.0, 4.0, 0.2)
+	# Assert
+	assert_vector(v).is_equal_approx(Vector3(2.0, 6.0, 0.3), Vector3.ONE * 0.0001)
+	assert_vector(HitImpact.boosted({}, 1.0, 4.0, 0.2)).is_equal_approx(Vector3(1.0, 4.0, 0.2), Vector3.ONE * 0.0001)
+
+
+func test_attack_lights_are_stronger_but_still_capped_in_the_data() -> void:
+	# Arrange
+	var boost: Dictionary = _cfg().get("light_boost", {})
+	# Act / Assert : plus fortes qu'avant, mais un plafond de lumières vivantes reste (60 i/s)
+	assert_float(float(boost.get("energy_mult", 1.0))).is_greater(1.0)
+	assert_float(float(boost.get("life_mult", 1.0))).is_less_equal(2.5)   # un éclair, pas une ampoule
+	assert_int(int(_cfg().get("lights_max", 0))).is_between(4, 12)
+
+
+func test_ground_impact_light_grows_with_radius_up_to_a_ceiling() -> void:
+	# Arrange
+	var g := {"energy": 2.0, "energy_per_m": 0.5, "max_energy": 6.0}
+	# Act / Assert
+	assert_float(HitImpact.ground_energy(g, 4.0)).is_equal_approx(4.0, 0.0001)
+	assert_float(HitImpact.ground_energy(g, 40.0)).is_equal_approx(6.0, 0.0001)
+
+
+func test_ground_impact_light_is_off_in_low_quality_and_photosensitive_mode() -> void:
+	# Arrange
+	var before := HitImpact.lights_alive()
+	# Act
+	var low := HitImpact.ground_light(_root, Vector3.ZERO, 4.0, Color.RED, 0, false)
+	var photo := HitImpact.ground_light(_root, Vector3.ZERO, 4.0, Color.RED, 2, true)
+	# Assert
+	assert_bool(low).is_false()
+	assert_bool(photo).is_false()
+	assert_int(HitImpact.lights_alive()).is_equal(before)
