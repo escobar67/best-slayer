@@ -191,3 +191,9 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   regarder `frame_max_ms` de la même seconde avant d'accuser un message.
 - Un préchauffage qui instancie puis libère une scène ne garde rien de ce que son `_ready` a chargé : tenir une
   référence sur chaque ressource lourde (modèle GLB), sinon le cache la libère et la vraie apparition la recharge.
+
+## Audit extérieur (2026-12-08)
+- Un outil de mesure qui répond « tenu » n'est pas une preuve : `mesure_couverture_heros.gd` donnait 0 px de silhouette
+  (critère M1 aveugle depuis les modèles Tripo et la tonalité commune). Lire la colonne brute (px) avant le verdict.
+- Capture lancée depuis le menu : attendre la fin de `LoadingScreen` (30 images ne suffisent plus). `timeout` tue
+  `xvfb-run` mais pas toujours Godot : le suivant affiche « profil en lecture seule » ; `pkill -f Godot` entre deux captures.
