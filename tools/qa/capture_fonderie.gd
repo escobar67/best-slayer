@@ -5,7 +5,8 @@ extends SceneTree
 ##   xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 --resolution 1600x900 \
 ##     --fixed-fps 30 --audio-driver Dummy -s res://tools/qa/capture_fonderie.gd -- <suffixe> [png] [rapide] [out=<dossier>]
 ## Options : `png` enregistre en PNG (sans perte) ; `rapide` ne prend que le début de partie et la vue large (le rendu
-## logiciel de xvfb est lent) ; `out=res://production/qa/evidence/<dossier>/` change le dossier de sortie.
+## logiciel de xvfb est lent) ; `out=res://production/qa/evidence/<dossier>/` change le dossier de sortie ;
+## `carte=<id>` prend une autre carte d'`arena_maps.json` (ex. `carte=radome`, 2026-12-07 : avant / après d'ambiance).
 
 const MapCatalog := preload("res://src/core/map_catalog.gd")
 const GameData := preload("res://src/core/game_data.gd")
@@ -14,6 +15,7 @@ var _suffix := "v1"
 var _out := OUT
 var _png := false
 var _quick := false
+var _map := "fonderie"
 
 
 func _initialize() -> void:
@@ -27,6 +29,8 @@ func _initialize() -> void:
 			_quick = true
 		elif a.begins_with("out="):
 			_out = a.substr(4)
+		elif a.begins_with("carte="):
+			_map = a.substr(6)
 	_run.call_deferred()
 
 
@@ -34,7 +38,7 @@ func _shot(name: String) -> void:
 	for i in 2:
 		await process_frame
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out))
-	var file := "fonderie-%s-%s.%s" % [name, _suffix, "png" if _png else "jpg"]
+	var file := "%s-%s-%s.%s" % [_map, name, _suffix, "png" if _png else "jpg"]
 	var img := root.get_viewport().get_texture().get_image()
 	var path := ProjectSettings.globalize_path(_out + file)
 	print("SHOT ", file, " ", img.save_png(path) if _png else img.save_jpg(path, 0.88))
@@ -60,11 +64,11 @@ func _hold(action: StringName, frames: int) -> void:
 
 func _run() -> void:
 	var settings := root.get_node("MatchSettings")
-	settings.set("map", "fonderie")
+	settings.set("map", _map)
 	settings.set("hero", "fantassin")
 	settings.set("mutators", "off")
 	settings.set("mode", "tranche")
-	change_scene_to_file(MapCatalog.scene(GameData.get_domain("arena_maps"), "fonderie"))
+	change_scene_to_file(MapCatalog.scene(GameData.get_domain("arena_maps"), _map))
 	for i in 90:
 		await process_frame
 	var player := get_first_node_in_group("player") as Node3D

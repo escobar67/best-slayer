@@ -4,6 +4,30 @@
 > réponses du 2026-11-07) ; toutes les sections sont à valider par Juan David.
 > **Moteur** : Godot 4.7 (Forward+). **Production** : visuels assistés par IA + outils gratuits (Blender, Krita, GIMP).
 
+## 0. Ambiance du jeu (décision de Juan David, 2026-12-07)
+
+> **Une ambiance à comprendre, pas une liste d'éléments à copier.** Juan David : c'est la DA du **jeu**, pas d'une
+> arène ; le moodboard mélange volontairement des choses différentes. Cette section donne le ton ; elle prime sur
+> l'ancienne direction « ferraille terne » des sections 1, 2, 6 et 9 quand elles divergent.
+
+**Les 4 piliers (mots de Juan David, 2026-12-07)** : **Dark Fantasy**, **Magie**, **Cyberpunk**, **style League of Legends**.
+
+**Sources d'ambiance** : `design/art/da-jeu/` (cité gothique lumineuse, rue sombre sous la pluie, planche de splash arts
+LoL) et le moodboard (`moodboard/`, dont `arene-industrielle.png` pour la composition de La Fonderie).
+
+**Ce qu'on doit ressentir :**
+- **Épique et dramatique** : un monde ancien et immense, des héros qui y entrent comme dans un splash art.
+- **Contraste ombre / lumière** : des zones sombres et riches, percées de lueurs magiques ou technologiques qui guident
+  l'œil. La lumière raconte quelque chose.
+- **Mystère et mélange** : le vieux monde (pierre, gothique, ruines) et quelque chose de plus récent ou d'étrange
+  (machines, énergie, néons) cohabitent sans qu'on sache tout expliquer.
+- **Matière et finition** : rendu peint et détaillé, qualité « illustration de champion » ; jamais du low-poly brut
+  (« pas un Megabonk »).
+
+**Ce qui ne change pas** : la lisibilité en combat passe avant tout. Le centre de l'arène reste lisible pour les
+télégraphes (pas de reflets ni de couleurs de danger au sol à cet endroit) et les couleurs de danger (section 4) restent
+réservées aux dangers.
+
 ## 1. Visual Identity Statement
 
 **« La ferraille peinte à la main : chaque silhouette se lit en un coup d'œil, chaque danger a sa couleur. »**
@@ -56,7 +80,7 @@ Règle : plus la partie avance, plus **le décor se désature** pour que les eff
 | Énergie du Fantassin | Turquoise | `#40F2D9` | Son énergie qui le consume : entailles, lame, Emprise, ultime. Plus vert et plus pâle que la foudre ; à garder distinct en jeu |
 | Faille | Violet | `#9B4DFF` | Dégâts faille |
 | Récompense | Or | `#FFC93C` | Légendaire, victoire, sauvetage |
-| Décor (base) | Gris-bleu, rouille, mousse | `#4A5560`, `#8C5A3C`, `#5E6E45` | 70 % de l'image, saturation faible |
+| Décor (base) | Gris-bleu, rouille, mousse (à revoir selon l'ambiance, section 0) | `#4A5560`, `#8C5A3C`, `#5E6E45` | 70 % de l'image ; centre de combat sombre et peu saturé, lueurs permises en bordure |
 
 Raretés (cadre + couleur, jamais la couleur seule) : commun gris `#9AA0A6`, rare bleu `#3D7BFF`, super rare violet `#A35BFF`,
 épique magenta `#FF3FA4`, légendaire or `#FFC93C`, unique arc-en-ciel animé.
@@ -90,7 +114,7 @@ Règles : les couleurs de danger ne dépassent jamais 5 % de la surface du déco
   survivants post-apo ; tout est **recyclé** (cathédrales étayées de poutrelles, néons sur des gargouilles).
 - **Arène du biome 1 — « La Fonderie »** : cour d'une forteresse transformée en usine ; sol de dalles et de grilles,
   bord de l'arène en remparts et carcasses de machines, quelques obstacles bas au milieu (couvert pour casser les tirs).
-- **Lisibilité au sol** : sol **mat, sombre et peu texturé** pour que les cercles et télégraphes ressortent ; pas de flaques
+- **Lisibilité au sol** : centre **mat, sombre et peu texturé** pour que les cercles et télégraphes ressortent ; pas de flaques
   rouges, vertes ou orange au sol.
 - **Hub — « L'Atelier »** : intérieur chaleureux, établis, mannequins, grande porte blindée vers l'arène.
 - **Narration environnementale** : affiches et panneaux sarcastiques (« Zone sans danger depuis 0 jours »).
@@ -120,7 +144,7 @@ Règles : les couleurs de danger ne dépassent jamais 5 % de la surface du déco
 | Élément | Norme |
 |---|---|
 | Modèles 3D | glTF 2.0 (`.glb`), échelle 1 unité = 1 m, origine aux pieds, axe avant −Z (convention Godot) |
-| Budget de polygones | Héros 15 – 25 k tris ; ennemi 5 – 10 k ; boss 30 – 50 k ; élément de décor 0,5 – 5 k |
+| Budget de polygones | Héros 15 – 25 k tris ; ennemi 5 – 10 k ; boss 30 – 50 k ; élément de décor 0,5 – 5 k au centre, jusqu'à 20 k pour une pièce maîtresse de bordure (arche, presse) — à vérifier contre le budget de perf (ADR-0012) |
 | Textures | Peintes à la main (albédo dominant, peu de spéculaire), PNG source → import VRAM compressé ; 2048 px héros/boss, 1024 px ennemis, 512 – 1024 px décor ; texel density ~512 px/m |
 | Matériaux | `StandardMaterial3D` en rendu peint façon League of Legends (décision de Juan David, 2026-11-13) : textures peintes, éclairage doux, léger liseré de lumière, **ni aplats toon ni contour noir** ; émissif réservé aux points faibles et effets |
 | Effets | Particules GPU Godot ; textures d'effets en niveaux de gris teintées par code (couleurs de la section 4) |
