@@ -374,6 +374,13 @@
 		"phase": {"shake": 0.9, "flash_alpha": 0.55, "hitstop_ms": 180},
 		"death": {"shake": 1.0, "flash_alpha": 0.7, "hitstop_ms": 260}
 	},
+	"crowd_variety": {
+		"_doc": "Variété des corps à l'écran (2026-12-08, fil « Casser la monotonie », src/vfx/crowd_variety.gd ; présentation seule, aucun tirage dans le hasard de partie : hachage de l'instance). loops : chaque ennemi reprend idle et move à sa propre phase (phase_offset) et les joue à sa propre vitesse (1 ± rate_jitter, aussi hit et death ; jamais la préparation ni le coup). death : la dépouille fait face au coup qui l'a tuée (± yaw_jitter_deg), glisse dans son sens (slide_m, slide_heavy_m sur un critique ou un coup renforcé, en slide_s) et bascule en arrière de tip_min_deg à tip_max_deg (× heavy_tip_mult sur un coup lourd). hero_lean : le corps visuel du héros penche dans son accélération (accel_k rad par m/s², filtrée par accel_smooth), en avant à la course (run_pitch_deg à run_speed m/s), plafonné à max_pitch_deg / max_roll_deg, ressort spring ; × attack_mult pendant une attaque. enabled false = ancien comportement.",
+		"enabled": true,
+		"loops": {"phase_offset": true, "rate_jitter": 0.09},
+		"death": {"yaw_jitter_deg": 28.0, "slide_m": 0.3, "slide_heavy_m": 0.8, "slide_s": 0.22, "tip_min_deg": 3.0, "tip_max_deg": 14.0, "heavy_tip_mult": 1.5},
+		"hero_lean": {"enabled": true, "accel_k": 0.007, "accel_smooth": 12.0, "run_pitch_deg": 6.5, "run_speed": 6.0, "max_pitch_deg": 11.0, "max_roll_deg": 9.0, "roll_mult": 1.0, "spring": 9.0, "attack_mult": 0.4}
+	},
 	"boss_arrival": {
 		"_doc": "Arrivée des boss (src/vfx/boss_arrival.gd, demande du 2026-12-04 « pas juste un spawn random ») : présentation seule (ADR-0005), le boss reste invulnérable pendant bosses.json > intro_time. Temps en part de intro_time : rise_start = début de la sortie de terre, reveal_share = impact (carte-titre, flash, barre qui se remplit). depth_per_scale × échelle du modèle = profondeur d'enfouissement (m). Grondement : un à-coup toutes les pulse_s s, secousse de rumble_min à rumble_max, poussière et éclats sur un cercle de ring_m m, braises à la couleur du boss. Impact : onde d'air de shock_radius_m m, gerbes reveal_*, éclair light_flash qui retombe en light_fade_s s, bond de hop_m m en hop_s s. enabled false = ancien comportement (boss posé directement).",
 		"enabled": true,
