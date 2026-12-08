@@ -2665,6 +2665,7 @@
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
 
 ## En cours
+- 2026-12-08 (Claude, `bs-avance`, branche `claude/project-thread-g4qbeb`) : **audit extérieur du jeu** (regard neuf, aucun audit dans `production/audits/` depuis le 2026-11-30) : parcours automatique, erreurs moteur, captures des héros Tripo, de La Fonderie et d'un boss, notes sur 5 par domaine, 5 chantiers classés dans `production/audits/2026-12-08.md`.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
