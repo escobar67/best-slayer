@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-08 nuit (Claude, fil « Avancer le jeu chaque nuit ») : **banc d'essai des héros refait** (point 23 de l'audit
+  complet, décision de Juan David du 2026-12-04 : « corriger le banc, kit inchangé » ; point 6 de l'audit des héros).
+  `tools/balance/banc_mannequins.gd` : essais « meute » (8 Faucheurs qui convergent, héros intouchable) et
+  « nettoyage » (vraie vague 10 Faucheurs + 2 Tanks chronométrée), tactiques du bot (charge, rappel, plongeon, Bélier,
+  plus près), Sceau visé au pied de la cible, Tank contourné. Trouvé : depuis la « garde payante » (49727e9d) le bot de
+  Brèche restait 1,35 s en garde sans frapper (cible 68 → 58) ; il relance maintenant les remparts. Mesures recalées
+  (elles dataient du 2026-12-02) avec `clear_s_l1` et `expert_*`. Axe « wave » du profil par rôle = vitesse de
+  nettoyage (`roles.json > damage_profile > wave_metric` = `clear`, **proposé, à trancher par Juan David**) : Sévère
+  1,28 (dans sa bande), Demain-9 0,80 (dans sa bande), Brèche 1,71 (bande 0,9-1,0 : nettoie trop vite) ; sur boss
+  Sévère 0,79 pour 0,80. Écarts connus du test : Brèche « wave », Sévère « boss ». Aucun kit changé. data_version 160.
 - 2026-12-08 (Claude, fil « Ajouter lumières et reflets des attaques ») : **lumières des attaques** plus fortes et
   plus longues (toutes les lumières brèves des héros passent par `HitImpact._flash_light` : `feedback.json > impact >
   light_boost`, plafond `lights_max` 4 → 8) et **lumière des impacts au sol** (pilons et ondes des boss, Tank, Pétard,

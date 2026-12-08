@@ -67,6 +67,23 @@ static func measured_ratio(hero: Dictionary, reference: Dictionary, key: String)
 	return mine / ref if mine > 0.0 and ref > 0.0 else 0.0
 
 
+## Rapport de vitesse de nettoyage d'une vraie vague (banc, essai « nettoyage », 2026-12-08) : temps de `reference`
+## divisé par celui de `hero` (`balance.measured.clear_s_l1`) ; > 1 = `hero` nettoie plus vite. 0 sans mesure.
+## Exemple : Fantassin 8,2 s, Sévère 6,4 s → 1,28.
+static func clear_ratio(hero: Dictionary, reference: Dictionary) -> float:
+	var mine := float(((hero.get("balance", {}) as Dictionary).get("measured", {}) as Dictionary).get("clear_s_l1", 0.0))
+	var ref := float(((reference.get("balance", {}) as Dictionary).get("measured", {}) as Dictionary).get("clear_s_l1", 0.0))
+	return ref / mine if mine > 0.0 and ref > 0.0 else 0.0
+
+
+## Rapport de l'axe `axis` (« boss » ou « wave ») au héros de référence. L'axe « wave » suit `profile.wave_metric` :
+## « clear » = vitesse de nettoyage d'une vraie vague (`clear_ratio`), sinon DPS mesuré en groupe (`wave_dps_l1`).
+static func axis_ratio(hero: Dictionary, reference: Dictionary, profile: Dictionary, axis: String) -> float:
+	if axis == "wave" and str(profile.get("wave_metric", "dps")) == "clear":
+		return clear_ratio(hero, reference)
+	return measured_ratio(hero, reference, axis + "_dps_l1")
+
+
 ## Écarts de `hero` à son profil de rôle (`profile` = roles.json > damage_profile) : liste de « boss » / « wave » hors
 ## bande, « mesure » si le héros n'a pas de mesure ; vide si son rôle n'a pas de profil ou s'il est dans les bandes.
 static func profile_violations(hero: Dictionary, reference: Dictionary, profile: Dictionary) -> Array[String]:
@@ -75,7 +92,7 @@ static func profile_violations(hero: Dictionary, reference: Dictionary, profile:
 	if bands.is_empty():
 		return out
 	for axis: String in ["boss", "wave"]:
-		var ratio := measured_ratio(hero, reference, axis + "_dps_l1")
+		var ratio := axis_ratio(hero, reference, profile, axis)
 		var band: Array = bands.get(axis, [0.0, INF])
 		if ratio <= 0.0:
 			out.append("mesure")

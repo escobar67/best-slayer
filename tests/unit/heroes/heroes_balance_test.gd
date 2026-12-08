@@ -7,10 +7,12 @@ const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const GameData := preload("res://src/core/game_data.gd")
 
 ## Profil de dégâts par rôle (décision de Juan David, 2026-12-02) : écarts connus, à garder EXACTS (le test échoue si un
-## autre écart apparaît ou si l'un d'eux disparaît : le retirer alors). Sévère, Arcaniste : 0,80 du Fantassin en vague
-## au banc pour 1,2 visé, mais le banc la sous-estime : en partie réelle ses vagues finissent ≈ 1,3 fois plus vite
-## (rapport production/qa/equilibrage-roles-2026-12-02.md).
-const KNOWN_PROFILE_GAPS := {"severe": ["wave"]}
+## autre écart apparaît ou si l'un d'eux disparaît : le retirer alors). Banc relancé le 2026-12-08 (meute qui converge,
+## vraie vague chronométrée, axe « wave » = vitesse de nettoyage, `roles.json > damage_profile > wave_metric`) :
+## Brèche, Rempart, nettoie la vague 1,7 fois plus vite que le Fantassin pour 0,9 à 1,0 visé (finisher de zone) ;
+## Sévère, Arcaniste, fait 0,79 du Fantassin sur boss pour 0,8 visé (son nettoyage, 1,28, est dans la bande).
+## Rien n'est changé dans les kits : ces écarts sont à trancher par Juan David.
+const KNOWN_PROFILE_GAPS := {"breche": ["wave"], "severe": ["boss"]}
 
 
 func _roles() -> Dictionary:
@@ -87,8 +89,8 @@ func test_every_hero_measured_damage_fits_its_role_profile() -> void:
 	var report: Array[String] = []
 	for id in Roster.IDS:
 		var hero: Dictionary = Roster.data(id)
-		report.append("%s boss ×%.2f vague ×%.2f" % [id, HeroPower.measured_ratio(hero, ref, "boss_dps_l1"),
-				HeroPower.measured_ratio(hero, ref, "wave_dps_l1")])
+		report.append("%s boss ×%.2f vague ×%.2f (DPS groupe ×%.2f)" % [id, HeroPower.measured_ratio(hero, ref, "boss_dps_l1"),
+				HeroPower.axis_ratio(hero, ref, profile, "wave"), HeroPower.measured_ratio(hero, ref, "wave_dps_l1")])
 		var v := HeroPower.profile_violations(hero, ref, profile)
 		if not v.is_empty():
 			gaps[id] = v
@@ -108,3 +110,18 @@ func test_profile_violations_reports_each_axis_out_of_band() -> void:
 	assert_array(HeroPower.profile_violations(hero, ref, profile)).is_equal(["wave"])
 	assert_array(HeroPower.profile_violations({"role_id": "soutien"}, ref, profile)).is_empty()
 	assert_array(HeroPower.profile_violations({"role_id": "assassin"}, ref, profile)).is_equal(["mesure"])
+
+
+## Axe « wave » au temps de nettoyage (banc du 2026-12-08) : rapport = temps de la référence / temps du héros.
+func test_wave_axis_reads_clear_time_when_the_profile_says_so() -> void:
+	var ref := {"balance": {"measured": {"boss_dps_l1": 100.0, "wave_dps_l1": 400.0, "clear_s_l1": 8.0}}}
+	var hero := {"role_id": "arcaniste", "balance": {"measured": {"boss_dps_l1": 85.0, "wave_dps_l1": 300.0, "clear_s_l1": 6.4}}}
+	var profile := {"roles": {"arcaniste": {"boss": [0.8, 0.9], "wave": [1.2, 1.35]}}}
+	# Au DPS de groupe : 0,75, hors bande
+	assert_array(HeroPower.profile_violations(hero, ref, profile)).is_equal(["wave"])
+	profile["wave_metric"] = "clear"
+	assert_float(HeroPower.clear_ratio(hero, ref)).is_equal_approx(1.25, 0.0001)
+	assert_array(HeroPower.profile_violations(hero, ref, profile)).is_empty()
+	# Sans temps de nettoyage mesuré : « mesure »
+	(hero["balance"]["measured"] as Dictionary).erase("clear_s_l1")
+	assert_array(HeroPower.profile_violations(hero, ref, profile)).is_equal(["mesure"])
