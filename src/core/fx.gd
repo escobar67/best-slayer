@@ -53,6 +53,7 @@ static func ring(parent: Node, pos: Vector3, radius: float, color: Color, durati
 	# Anneau bref = impact (les anneaux longs sont des télégraphes et restent sobres) : éclat au sol et fissures
 	if duration <= 0.36 and radius >= 0.5:
 		impact(parent, pos, radius, color, duration)
+		_ground_light(parent, pos, radius, color)
 
 
 ## Impact au sol d'une attaque de HÉROS (2026-11-25, retour de Juan David : « cette espèce de cercle avec des fissures,
@@ -305,6 +306,18 @@ static func flame(parent: Node, pos: Vector3, color: Color, size := 0.4, duratio
 # --- Outils internes ----------------------------------------------------------------------
 
 static var _n := 0
+const HitImpactScript := preload("res://src/vfx/hit_impact.gd")
+
+
+## Lumière de l'impact au sol (lumières des attaques, 2026-12-08) : qualité des effets et mode photosensible lus sur le
+## service Feedback ; sans lui (tests, outils), qualité haute et sans restriction.
+static func _ground_light(parent: Node, pos: Vector3, radius: float, color: Color) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var fb := parent.get_tree().root.get_node_or_null("Feedback")
+	var quality := int(fb.call("fx_quality")) if fb != null and fb.has_method("fx_quality") else 2
+	var photo := bool(fb.get("photosensitive")) if fb != null else false
+	HitImpactScript.ground_light(parent, pos, radius, Color(color.r, color.g, color.b), quality, photo)
 const GLOW_CACHE_MAX := 64
 static var _glow_cache := {}  # Color -> StandardMaterial3D (anneaux)
 static var _radial: GradientTexture2D

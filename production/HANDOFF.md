@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-08 (Claude, fil « Ajouter lumières et reflets des attaques ») : **lumières des attaques** plus fortes et
+  plus longues (toutes les lumières brèves des héros passent par `HitImpact._flash_light` : `feedback.json > impact >
+  light_boost`, plafond `lights_max` 4 → 8) et **lumière des impacts au sol** (pilons et ondes des boss, Tank, Pétard,
+  plongeon : `Fx.ring` → `HitImpact.ground_light`, `impact > ground_light`), seulement à la résolution du coup, jamais
+  pendant le télégraphe ; coupée en qualité basse et en mode photosensible. Planche
+  `production/qa/evidence/lumieres-attaques-2026-12-08/` (`tools/qa/capture_lumieres_attaques.gd`). Reste : réglage des
+  reflets (SSR) et lumières propres aux attaques des boss pendant leur geste, à juger en jeu.
 - 2026-12-08 (Claude, fil « Créer un sol AAA avec vraies textures ») : **sol PBR de La Fonderie** en vraies textures
   CC0 (ambientCG Tiles130 « dalles de château » ; plaques encastrées MetalPlates013 + grille MetalWalkway013 sur fosse
   sombre, jamais au centre). Nouveau shader `assets/shaders/pbr_floor.gdshader` (anti-répétition par 2 lectures mêlées à
