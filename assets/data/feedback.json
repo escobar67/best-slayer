@@ -330,6 +330,16 @@
 		"area": { "size": 0.8, "life_s": 0.12, "light_energy": 0.6 },
 		"hero_colors": { "fantassin": "#40F2D9", "breche": "#B363FF", "severe": "#FF5C26", "demain_9": "#DBE6F7" }
 	},
+	"_hero_light": "Lumière des attaques des héros (fil « Corriger la lumière des attaques », 2026-12-08). Règle de Juan David : la lumière vient de ce qui se passe à l'écran (impact, zone, trajectoire), jamais du héros ni de son arme. weapon_emission_mix : part de la montée d'émission de l'arme gardée à chaque coup (0 = l'arme reste à son éclat de repos, 1 = ancienne flambée de 3,7 à 5,8) ; weapon_aura_mix : idem pour l'aura de l'arme (WeaponAura) ; swing_aura_peak / swing_aura_peak_finisher : aura du rempart de Brèche et des éclats de Sévère à chaque coup (ancien 1,9 / 2,6). body_flash_on_ultimate et body_flash_on_catch : le corps du héros s'allume au lancement de l'ultime et au rattrapage de la lame (false = l'effet seul éclaire). bolt_light : petite lumière portée par chaque éclat de feu de Sévère en vol (énergie, portée m, max allumées à la fois ; energy 0 = aucune) ; elle remplace l'éclair qui partait de sa main.",
+	"hero_light": {
+		"weapon_emission_mix": 0.15,
+		"weapon_aura_mix": 0.25,
+		"swing_aura_peak": 1.2,
+		"swing_aura_peak_finisher": 1.35,
+		"body_flash_on_ultimate": false,
+		"body_flash_on_catch": false,
+		"bolt_light": {"energy": 1.1, "range": 2.6, "max": 4}
+	},
 	"hero_readability": {
 		"_doc": "Voir son héros dans la mêlée (chantier lisibilité du 2026-11-23, src/vfx/hero_readability.gd). Présentation locale seulement (ADR-0005). enabled false = ancien comportement (pas de contour en solo, pas de silhouette, caméra fixe, barres et chiffres non déplacés).",
 		"enabled": true,

@@ -444,7 +444,7 @@ static func cast_flick(parent: Node, hand: Vector3, dir: Vector3, finisher: bool
 		tongue(parent, hand - Vector3.UP * 0.25, float(k.get("height", 0.7)) * (1.3 if finisher else 1.0), 0.14, 0.26, 1.8,
 			dir * 0.9)
 		FxBursts.emit(parent, FxBursts.EMBERS, hand, dir + Vector3.UP * 0.4, FIRE.lerp(CORE, 0.3), 6 if finisher else 4, 1.5)
-		HitImpact.flash_light(parent, hand, FIRE, float(k.get("light_energy", 1.0)), 3.0, 0.1)
+		# Plus d'éclair à la main (2026-12-08) : c'est l'éclat lancé qui porte sa lumière (HeroLight.attach_bolt_light)
 		return
 	flame(parent, hand - Vector3.UP * 0.5 + dir * 0.4, 1.0 if finisher else 0.7, 0.45, 0.25, 2.4)
 	embers(parent, hand, 10 if finisher else 5, 0.25, 0.6, 3.0)
@@ -589,7 +589,9 @@ static func crown_release(parent: Node, origin: Vector3, dir: Vector3, half_deg:
 	FxShock.spawn(parent, origin, float(k.get("shock_radius", 3.5)), 0.5, 1.3, SOOT)
 	FxBursts.emit(parent, FxBursts.FLARE, origin + Vector3.UP * 1.6, Vector3.UP, CORE, 1, 1.0, float(k.get("flare_size", 3.0)))
 	FxBursts.emit(parent, FxBursts.EMBERS, origin + Vector3.UP * 1.2, flat + Vector3.UP * 0.5, FIRE.lerp(CORE, 0.3), 20, 2.0)
-	HitImpact.flash_light(parent, origin + Vector3.UP * 1.5, FIRE, float(k.get("light_energy", 4.0)), 8.0, 0.3)
+	# Lumière dans l'éventail de feu, devant elle, à hauteur des flammes (2026-12-08 : elle partait de son buste)
+	HitImpact.flash_light(parent, origin + flat * float(k.get("radius", 2.6)) * 0.7 + Vector3.UP * 0.8, FIRE,
+		float(k.get("light_energy", 4.0)), 8.0, 0.3)
 
 
 ## Touche d'une flammèche ou d'un tesson : petite flamme et braises sur la cible.
@@ -626,7 +628,9 @@ static func fan_release(parent: Node, origin: Vector3, dirs: Array[Vector3], rat
 		tongue(parent, origin - Vector3.UP * 0.35, lerpf(0.6, 0.9, ratio), 0.13, 0.28, 1.8, d * 1.1)
 	FxBursts.emit(parent, FxBursts.FLARE, origin, Vector3.UP, CORE, 1, 1.0, lerpf(1.4, 2.2, ratio))
 	FxBursts.emit(parent, FxBursts.SPARKS, origin, Vector3.UP, CORE.lerp(FIRE, 0.3), 8 + dirs.size(), 1.0)
-	HitImpact.flash_light(parent, origin, FIRE, 1.8 + ratio, 4.0, 0.14)
+	# Lumière dans l'éventail qui s'ouvre devant elle, au ras des flammes (2026-12-08 : elle partait de sa main)
+	HitImpact.flash_light(parent, origin + mid * float(k.get("radius", 1.6)) * 0.7 - Vector3.UP * 0.4, FIRE, 1.8 + ratio,
+		4.0, 0.14)
 
 
 ## Visuel d'un éclat de feu en vol (éventail chargé, flammèches, tessons) : tête de comète EN VOLUME (langue couchée,
