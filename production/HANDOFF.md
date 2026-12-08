@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-08 (Claude, fil « Corriger la lumière des attaques ») : **la lumière vient de l'attaque, plus du héros ni de
+  son arme** (règle de Juan David : impact, zone, trajectoire). Recensement de toutes les lumières d'attaque (≈ 45) :
+  gardées = impacts (`HitImpact`), impacts au sol, ondes, éruptions, Sceau, lame en vol, projectiles ennemis, failles,
+  lueur des yeux de boss et liseré d'ennemi en préparation (télégraphe). Corrigées : épée et aura d'arme qui flambaient
+  à chaque coup (`HeroLight.weapon_emission` / `aura_peak`, `feedback.json > hero_light`), corps du héros allumé au
+  lancement de l'ultime et au rattrapage de la lame (`body_flash_on_ultimate` / `_on_catch` : false), lumières sur
+  l'épée ou le buste quand la charge est pleine (Fantassin, Brèche), au rattrapage de la lame, pendant la préparation
+  des ultimes du Fantassin et de Brèche, à la main de Sévère (remplacée par une petite lumière portée par chaque éclat
+  de feu en vol, `hero_light > bolt_light`), lumière de l'Éventail et de la rupture de la Couronne déplacée de son
+  buste vers les flammes devant elle. Dégâts intouchés. Nouveau `src/vfx/hero_light.gd`, test
+  `tests/unit/vfx/hero_attack_light_test.gd` (vu en échec sur l'ancien code). Captures
+  `production/qa/evidence/lumiere-heros-2026-12-08/` (`tools/qa/capture_lumiere_heros.gd`). Gardé, à trancher : éclat du
+  corps quand la jauge d'ultime est pleine, couronne de feu de Sévère au-dessus de sa tête (vraie flamme, éclaire d'en
+  haut), flash du corps quand le héros est touché.
 - 2026-12-08 (Claude, fil « Refaire les zones de dégâts des boss ») : **zones de dégâts des boss AAA** (rendu seul,
   dégâts et durées intouchés) : shader `assets/shaders/fx_telegraph_decal.gdshader` refait (matière de l'élément selon
   la teinte : sol qui se fend en rouge/orange, bulles d'acide en vert, cercles gradués en violet ; ondes qui montrent
