@@ -11,6 +11,18 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-08 (Claude, fil « Refaire les zones de dégâts des boss ») : **zones de dégâts des boss AAA** (rendu seul,
+  dégâts et durées intouchés) : shader `assets/shaders/fx_telegraph_decal.gdshader` refait (matière de l'élément selon
+  la teinte : sol qui se fend en rouge/orange, bulles d'acide en vert, cercles gradués en violet ; ondes qui montrent
+  où va le coup ; double bord qui grésille ; front irrégulier), **rideau de lumière** vertical sur le pourtour
+  (`TelegraphDecal.attach_curtain`, aussi chez l'invité), **zone qui flambe puis se consume** quand le coup tombe
+  (`TelegraphDecal.burn_out`, copie locale jamais répliquée ; attaque interrompue = effacement net). Flaques (`hazard.gd`)
+  et disques d'entraînement en profitent. Réglages `feedback.json > telegraph > decal` (`_doc_aaa`). **Lumière tenue du
+  Sceau de braise** de Sévère (`src/vfx/seal_light.gd`, `severe.json > vfx > seal_light`) : jaillit à la pose, vacille,
+  claque à chaque pulsation, chauffe avec elles. Tests `tests/unit/vfx/telegraph_zones_aaa_test.gd`,
+  `severe_seal_light_test.gd` ; captures `production/qa/evidence/zones-boss-2026-12-08/`
+  (`tools/qa/capture_zones_boss.gd`). Reste : jugé en jeu par Juan David (mouvement, plusieurs boss/flaques), réglage
+  fin des intensités au PC (GPU réel).
 - 2026-12-08 (Claude, fil « Ajouter lumières et reflets des attaques ») : **lumières des attaques** plus fortes et
   plus longues (toutes les lumières brèves des héros passent par `HitImpact._flash_light` : `feedback.json > impact >
   light_boost`, plafond `lights_max` 4 → 8) et **lumière des impacts au sol** (pilons et ondes des boss, Tank, Pétard,

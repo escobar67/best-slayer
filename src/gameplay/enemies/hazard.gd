@@ -46,6 +46,8 @@ func _ready() -> void:
 	_disc.material_override = _mat
 	_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_disc)
+	# Rideau de lumière sur le pourtour (zones AAA du 2026-12-08)
+	TelegraphDecal.attach_curtain(_disc)
 
 
 func _physics_process(delta: float) -> void:
@@ -58,6 +60,8 @@ func _physics_process(delta: float) -> void:
 			Audio.play(sound, global_position)
 		_hurt(burst_damage)
 		Fx_ring()
+		TelegraphDecal.set_progress(_mat, 1.0)
+		TelegraphDecal.burn_out(_disc, get_parent())   # la zone flambe puis se consume (visuel local)
 		queue_free()
 		return
 	TelegraphDecal.set_progress(_mat, 1.0)
@@ -67,6 +71,7 @@ func _physics_process(delta: float) -> void:
 		_tick = tick_interval
 		_hurt(dps * tick_interval)
 	if _t >= warn_time + duration:
+		TelegraphDecal.burn_out(_disc, get_parent())   # la flaque s'éteint en se consumant
 		queue_free()
 
 

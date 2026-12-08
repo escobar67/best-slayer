@@ -26,6 +26,7 @@ const HAZE_SHADER := preload("res://assets/shaders/fx_heat_haze.gdshader")
 const VOLUME_SHADER := preload("res://assets/shaders/fx_energy_volume.gdshader")
 const TRAIL_SHADER := preload("res://assets/shaders/fx_energy_trail.gdshader")
 const NOISE_TEX := preload("res://assets/vfx/textures/fx_noise.png")
+const SealLight := preload("res://src/vfx/seal_light.gd")
 
 const FIRE := Color(1.0, 0.42, 0.1)
 const CORE := Color(1.0, 0.86, 0.45)
@@ -150,6 +151,9 @@ static func free_zone(zone: MeshInstance3D) -> void:
 		return
 	var mat := zone.material_override as ShaderMaterial
 	mat.set_shader_parameter("hold", 0.0)
+	var light := _seal_light_of(zone)
+	if light != null:
+		light.call("fade", float(cfg().get("seal_light", {}).get("fade_s", 0.5)))
 	var tw := zone.create_tween()
 	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("life", v), 0.4, 1.0, 0.8)
 	tw.tween_callback(zone.queue_free)
@@ -314,7 +318,41 @@ static func seal_zone(parent: Node, center: Vector3, radius: float) -> MeshInsta
 	else:
 		flame_ring(parent, center, radius * 0.9, int(cfg().get("seal", {}).get("rim_flames", 7)), 0.7, 0.6, 0.1)
 	embers(parent, center + Vector3.UP * 0.1, 14, radius * 0.7, 1.0, 2.0)
+	seal_light(zone, center, radius)
 	return zone
+
+
+## Lumière tenue du sceau (src/vfx/seal_light.gd), portée par la tache : elle jaillit à la pose, vacille avec les
+## flammes, claque à chaque pulsation et chauffe avec elles, puis refroidit avec la tache. Rien en qualité d'effets
+## basse (`vfx > seal_light > min_quality`) ou si `vfx > seal_light` manque. Renvoie la lumière (ou null).
+static func seal_light(zone: MeshInstance3D, center: Vector3, radius: float) -> OmniLight3D:
+	var c: Dictionary = cfg().get("seal_light", {})
+	if zone == null or not is_instance_valid(zone) or not zone.is_inside_tree() or c.is_empty():
+		return null
+	if _fx_quality(zone) < int(c.get("min_quality", 1)):
+		return null
+	var light := SealLight.new()
+	light.name = "SealLight"
+	var fb := zone.get_tree().root.get_node_or_null(^"Feedback")
+	light.setup(c, radius, fb != null and bool(fb.get("photosensitive")))
+	light.light_color = FIRE.lerp(CORE, float(c.get("core_mix", 0.3)))
+	# La tache est mise à l'échelle du rayon : la lumière se place dans le monde, pas dans la tache
+	light.top_level = true
+	zone.add_child(light)
+	light.global_position = center + Vector3.UP * float(c.get("height", 1.0))
+	return light
+
+
+static func _seal_light_of(zone: MeshInstance3D) -> Node:
+	if zone == null or not is_instance_valid(zone):
+		return null
+	return zone.get_node_or_null(^"SealLight")
+
+
+static func _fx_quality(node: Node) -> int:
+	var settings := node.get_node_or_null(^"/root/Settings")
+	var v: Variant = settings.get("video") if settings != null else null
+	return clampi(int((v as Dictionary).get("fx_quality", 2)), 0, 2) if v is Dictionary else 2
 
 
 ## Pulsation du sceau : les braises s'embrasent, quelques langues de flamme jaillissent dans la zone.
@@ -330,7 +368,12 @@ static func seal_pulse(parent: Node, zone: MeshInstance3D, center: Vector3, radi
 	embers(parent, center + Vector3.UP * 0.2, int(s.get("pulse_embers", 16)), radius * 0.6, 0.9, 2.8)
 	if aaa():
 		FxBursts.emit(parent, FxBursts.SPARKS, center + Vector3.UP * 0.2, Vector3.UP, CORE.lerp(FIRE, 0.4), 8, 0.7)
-	HitImpact.flash_light(parent, center + Vector3.UP * 0.8, FIRE, 1.6, radius * 2.2, 0.2)
+	# La lumière tenue du sceau claque avec les flammes ; sans elle (qualité basse), un éclair bref comme avant
+	var light := _seal_light_of(zone)
+	if light != null:
+		light.call("kick")
+	else:
+		HitImpact.flash_light(parent, center + Vector3.UP * 0.8, FIRE, 1.6, radius * 2.2, 0.2)
 
 
 ## Séparation des croissants (finisher) : en AAA, chaque croissant s'ouvre dans un croissant de feu EN VOLUME tourné
