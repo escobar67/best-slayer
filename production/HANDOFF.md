@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, `bs-avance` nuit, chantier 2 de l'audit extérieur du 2026-12-08) : **outils de preuve réparés**.
+  `tools/qa/mesure_couverture_heros.gd` : la silhouette se trouve en comparant des rendus entre eux (règle séparée et
+  testée, `tools/qa/coverage_rules.gd`, `tests/unit/qa/coverage_rules_test.gd`) ; le masque magenta sortait rose de
+  l'étalonnage AgX, d'où les 0 px. Vue figée (TAA, MSAA, mise à l'échelle coupés), cadre du héros à l'écran, ombre du
+  héros exclue, reflets/SSIL/SSAO/lueur coupés pendant les masques, silhouette bornée par la même paire sans ennemis
+  (les shaders au TIME des ennemis bougent même en pause). Nouvelle colonne « Visible » (part de la silhouette que la
+  mêlée laisse voir, chantier 1) ; capture invalide (< 200 px) = erreur et code de sortie 1. Fantassin (Forward+
+  logiciel, 30 ennemis) : couverture max 36 % (tenu), visible 28 % sur « attaque après dash » (héros derrière un Tank),
+  72 à 100 % ailleurs : `production/qa/lisibilite/couverture-fantassin-nuit1209.md`. `capture_alpha.gd` attend la fin
+  de `LoadingScreen` (15/15) ; `capture_combat.gd` ferme l'écran de niveau et ramasse les gemmes (images 5 à 8 en
+  combat) ; `capture_boss_epique.gd` garde le héros en vie et vérifie le boss final à l'écran (BOSS OK). Planches dans
+  `production/qa/evidence/outils-preuve-2026-12-09/`. Rien ne change en jeu. Reste : bandeau « Prépare-toi » sur les
+  captures de combat, mesurer les 3 autres héros.
 - 2026-12-08 (Claude, `bs-avance`, PR #269) : **audit extérieur du jeu** par un relecteur à contexte neuf,
   `production/audits/2026-12-08.md` (captures et journaux moteur dans `production/audits/2026-12-08/`, `main` 78d988bf).
   Notes : combat 2, lisibilité 2, personnages 3, décor 2,5, ennemis et boss 3, interface 3, équilibrage 2, contenu 3,5,
