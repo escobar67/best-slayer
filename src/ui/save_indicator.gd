@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Indicateur de sauvegarde (autoload « SaveIndicator ») : petite icône en bas à droite pendant 1 s après chaque
-## écriture réussie du profil, et message clair en haut de l'écran sur `save_failed` ou `load_notice`.
+## écriture réussie du profil, et message clair dans le coin bas droit sur `save_failed` ou `load_notice`.
 ## GDD Profil & sauvegarde (Visual/Audio Requirements) ; logique dans save_indicator_model.gd.
 
 const Model := preload("res://src/ui/save_indicator_model.gd")
@@ -13,6 +13,7 @@ var _spinner: Control
 var _message_panel: PanelContainer
 var _message: Label
 var _spin := 0.0
+var _last_usec := 0
 
 
 func _ready() -> void:
@@ -61,11 +62,16 @@ func _build() -> void:
 	_spinner.draw.connect(_draw_spinner)
 	_icon_box.add_child(_spinner)
 	_message_panel = PanelContainer.new()
-	_message_panel.anchor_left = 0.5
-	_message_panel.anchor_right = 0.5
-	_message_panel.offset_left = -440
-	_message_panel.offset_right = 440
-	_message_panel.offset_top = 96
+	# Audit AAA 2026-12-09 constat 20 : le message (« profil en lecture seule », sauvegarde abîmée…) était posé en haut
+	# au centre, par-dessus la partie. Il passe dans le coin bas droit, au-dessus de l'icône de sauvegarde.
+	_message_panel.anchor_left = 1.0
+	_message_panel.anchor_right = 1.0
+	_message_panel.anchor_top = 1.0
+	_message_panel.anchor_bottom = 1.0
+	_message_panel.offset_left = -428
+	_message_panel.offset_right = -28
+	_message_panel.offset_bottom = -76
+	_message_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_message_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Cadre unique du HUD (audit visuel du 2026-12-03)
 	var style := UiThemeScript.hud_plate(0, UiThemeScript.ACCENT, 22, 14)
@@ -73,9 +79,9 @@ func _build() -> void:
 	root.add_child(_message_panel)
 	_message = Label.new()
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_message.add_theme_color_override("font_color", UiThemeScript.TEXT)
-	_message.add_theme_font_size_override("font_size", 22)
+	_message.add_theme_font_size_override("font_size", 18)
 	_message_panel.add_child(_message)
 
 
@@ -88,7 +94,11 @@ func _draw_spinner() -> void:
 	_spinner.draw_circle(c, 3.0, UiThemeScript.ACCENT)
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
+	# Temps réel, pas le temps de jeu : un hit-stop ou un ralenti ne doit pas garder le message à l'écran.
+	var now := Time.get_ticks_usec()
+	var delta := 0.0 if _last_usec == 0 else minf((now - _last_usec) / 1000000.0, 0.25)
+	_last_usec = now
 	model.tick(delta)
 	_spin = fmod(_spin + delta * TAU * 1.2, TAU)
 	_refresh()

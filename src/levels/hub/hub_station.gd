@@ -22,6 +22,7 @@ var _label_margin_px := DEFAULT_LABEL_MARGIN_PX
 
 
 func _ready() -> void:
+	add_to_group("hub_station")
 	collision_layer = 0
 	collision_mask = 2   # le héros
 	monitoring = true
@@ -103,22 +104,55 @@ func keep_label_on_screen() -> void:
 		return
 	var anchor := _label.global_position
 	if cam.is_position_behind(anchor):
+		_label.visible = false
 		return
 	var view := get_viewport().get_visible_rect()
 	var center := cam.unproject_position(anchor)
-	if not view.has_point(center):
-		return   # station hors champ : son nom n'a pas à être ramené à l'écran
-	var box := _label.get_aabb()
-	var right := cam.global_basis.x * box.size.x * 0.5
-	var up := cam.global_basis.y * box.size.y * 0.5
-	var half := Vector2(absf(cam.unproject_position(anchor + right).x - center.x),
-		absf(cam.unproject_position(anchor + up).y - center.y))
+	# Audit AAA 2026-12-09 constat 18 : station hors champ, son nom est masqué (avant : un bout coupé au bord, « T »).
+	_label.visible = view.has_point(center)
+	if not _label.visible:
+		return
+	var half := label_screen_rect(_label, cam).size * 0.5
 	var margin := _label_margin_px * view.size.y / 1080.0
 	var target := clamp_label_center(center, half, view, margin)
 	if target.is_equal_approx(center):
 		return
 	var depth := -(cam.global_transform.affine_inverse() * anchor).z
 	_label.global_position = cam.project_position(target, depth)
+
+
+## Rectangle à l'écran (pixels) du nom de la station ; vide quand il est masqué. Sert au mannequin pour ne pas
+## écrire par-dessus (audit AAA 2026-12-09 constat 18).
+func label_rect_on_screen() -> Rect2:
+	var cam := get_viewport().get_camera_3d()
+	if _label == null or cam == null or not _label.visible:
+		return Rect2()
+	return label_screen_rect(_label, cam)
+
+
+## Rectangle à l'écran (pixels) d'un Label3D en panneau face caméra : centre projeté, demi-taille tirée de son AABB.
+static func label_screen_rect(label: Label3D, cam: Camera3D) -> Rect2:
+	var anchor := label.global_position
+	var center := cam.unproject_position(anchor)
+	var box := label.get_aabb()
+	var right := cam.global_basis.x * box.size.x * 0.5
+	var up := cam.global_basis.y * box.size.y * 0.5
+	var half := Vector2(absf(cam.unproject_position(anchor + right).x - center.x),
+		absf(cam.unproject_position(anchor + up).y - center.y))
+	return Rect2(center - half, half * 2.0)
+
+
+## Calcul pur (testable) : de combien de pixels monter `rect` pour qu'il ne touche aucun rectangle de `others`
+## (écart `gap`). Les obstacles sont traités du plus bas au plus haut ; 0 quand rien ne se chevauche.
+static func lift_to_clear(rect: Rect2, others: Array, gap: float) -> float:
+	var sorted := others.filter(func(o: Rect2) -> bool: return o.has_area())
+	sorted.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.end.y > b.end.y)
+	var lift := 0.0
+	for o: Rect2 in sorted:
+		var moved := Rect2(rect.position - Vector2(0.0, lift), rect.size)
+		if moved.grow(gap * 0.5).intersects(o.grow(gap * 0.5)):
+			lift = rect.end.y - o.position.y + gap
+	return lift
 
 
 ## Calcul pur (testable) : centre d'un rectangle de demi-taille `half` déplacé au plus court pour tenir dans `view`

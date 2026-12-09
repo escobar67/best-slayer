@@ -305,7 +305,7 @@ func _layout_scene_nodes() -> void:
 	_trail_rect.offset_bottom = -1.0
 	_trail_rect.visible = false
 	health_label.add_theme_font_override("font", UiTheme.number_font())
-	health_label.add_theme_font_size_override("font_size", 16)
+	health_label.add_theme_font_size_override("font_size", UiTheme.HUD_HEALTH_TEXT)
 	health_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	health_label.add_theme_constant_override("outline_size", 4)
 	place(xp_bar, Control.PRESET_CENTER_BOTTOM, -150.0, -36.0, 250.0, -30.0)

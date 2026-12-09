@@ -84,8 +84,9 @@ func test_hud_stays_small_one_goal_with_its_key_and_a_one_line_keys_strip() -> v
 			["move_forward", "move_left", "move_back", "move_right"].map(func(a: String) -> String:
 				return Settings.binding_label(a, "kb"))))
 	# Encombrement (repère 1920 × 1080) : une plaque de deux lignes en haut à gauche, une ligne en bas
-	# mesurée (non nulle) et contenue ; 560 → 660 avec le plancher de 16 px du titre (audit 2026-12-04, point 20 : 625 px)
-	assert_float(left.size.x).is_between(150.0, 660.0)
+	# mesurée (non nulle) et contenue ; 560 → 660 avec le plancher de 16 px du titre (audit 2026-12-04, point 20 : 625 px) ;
+	# 660 → 745 (× 18/16) avec le plancher secondaire de 18 px (audit AAA 2026-12-09, constat 23 : 675 px mesurés)
+	assert_float(left.size.x).is_between(150.0, 745.0)
 	assert_float(left.size.y).is_less(110.0)
 	assert_float(keys.size.y).is_less(40.0)
 	assert_float(keys.size.x).is_less(1500.0)

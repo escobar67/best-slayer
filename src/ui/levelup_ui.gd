@@ -262,7 +262,7 @@ func _build_ui() -> void:
 	# File (R7) : compteur des offres qui suivent celle-ci
 	_queue_label = Label.new()
 	_queue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_queue_label.add_theme_font_size_override("font_size", 14)
+	_queue_label.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 	_queue_label.add_theme_color_override("font_color", UiTheme.GOLD)
 	column.add_child(_queue_label)
 	_cards = HBoxContainer.new()
@@ -272,7 +272,7 @@ func _build_ui() -> void:
 	# Comparaison (R8) : stats du héros qui changent avec la carte survolée / sélectionnée
 	_compare = Label.new()
 	_compare.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_compare.add_theme_font_size_override("font_size", 14)
+	_compare.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 	_compare.add_theme_color_override("font_color", UiTheme.TEXT)
 	_compare.custom_minimum_size = Vector2(0, 24)
 	column.add_child(_compare)

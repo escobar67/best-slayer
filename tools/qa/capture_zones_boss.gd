@@ -6,7 +6,7 @@ extends SceneTree
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1600x900x24" <godot> --path . \
 ##     --rendering-driver vulkan --resolution 1600x900 --audio-driver Dummy -s res://tools/qa/capture_zones_boss.gd -- <suffixe>
 ## Windows : "<Godot_v4.7.2-stable_win64_console.exe>" --path . -s res://tools/qa/capture_zones_boss.gd -- apres
-## BS_ZONES_ONLY=pilon,dial : seulement les attaques nommées.
+## BS_ZONES_ONLY=pilon,dial : seulement les attaques nommées. BS_ZONES_ARENA=res://src/levels/arena/arena.tscn : la Cour.
 
 const OUT := "res://production/qa/evidence/zones-boss-2026-12-08/"
 const ARENA := "res://src/levels/fonderie/fonderie_arena.tscn"
@@ -53,7 +53,9 @@ func _run() -> void:
 	var settings := root.get_node("Settings")
 	(settings.get("video") as Dictionary)["fx_quality"] = 2
 	root.get_node("MatchSettings").set("mutators", "off")
-	change_scene_to_file(ARENA)
+	# BS_ZONES_ARENA=<chemin .tscn> : autre arène (ex. la Cour, res://src/levels/arena/arena.tscn ; audit AAA 2026-12-09)
+	var arena_path := OS.get_environment("BS_ZONES_ARENA")
+	change_scene_to_file(arena_path if arena_path != "" else ARENA)
 	await _wait(20)
 	var arena := current_scene
 	var waves := arena.find_child("WaveManager", true, false)

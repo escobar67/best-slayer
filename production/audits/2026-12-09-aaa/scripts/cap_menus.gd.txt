@@ -1,0 +1,36 @@
+extends SceneTree
+const OUT := "/tmp/claude-0/-home-user/10a69882-01aa-5d8c-84c3-1499fc685f20/scratchpad/audit-aaa/shots/"
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _wait(n: int) -> void:
+	for i in n:
+		await process_frame
+
+func _shot(name: String) -> void:
+	await process_frame
+	var img := root.get_viewport().get_texture().get_image()
+	img.convert(Image.FORMAT_RGB8)
+	print("SHOT ", name, " ", img.save_jpg(OUT + name, 0.9))
+
+func _run() -> void:
+	change_scene_to_file("res://src/ui/main_menu.tscn")
+	await _wait(40)
+	await _shot("menu-principal.jpg")
+	change_scene_to_file("res://src/levels/hub/hub.tscn")
+	await _wait(40)
+	await _shot("hub.jpg")
+	root.get_node("MatchSettings").set("mutators", "off")
+	change_scene_to_file("res://src/levels/arena/arena.tscn")
+	await _wait(30)
+	var p := get_first_node_in_group("player")
+	# forcer une montée de niveau
+	var ui := current_scene.get_node_or_null("LevelUpUI")
+	if p != null and p.has_method("add_xp"):
+		p.call("add_xp", 500)
+	elif ui != null and ui.has_method("open"):
+		ui.call("open")
+	await _wait(30)
+	await _shot("levelup.jpg")
+	quit()

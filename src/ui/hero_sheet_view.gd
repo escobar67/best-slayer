@@ -99,11 +99,11 @@ func _init() -> void:
 	box.add_child(head)
 	role_label = Label.new()
 	role_label.theme_type_variation = &"TechLabel"
-	role_label.add_theme_font_size_override("font_size", 16)
+	role_label.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 	role_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(role_label)
 	pips_label = Label.new()
-	pips_label.add_theme_font_size_override("font_size", 16)
+	pips_label.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 	pips_label.mouse_filter = Control.MOUSE_FILTER_STOP   # l'infobulle donne le niveau en toutes lettres
 	head.add_child(pips_label)
 	style_label = Label.new()
@@ -164,7 +164,7 @@ func _init() -> void:
 		medallions[piece] = medal
 	caption_name = Label.new()
 	caption_name.theme_type_variation = &"TechLabel"
-	caption_name.add_theme_font_size_override("font_size", 17)
+	caption_name.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 	caption_name.add_theme_color_override("font_color", UiTheme.IVORY)
 	box.add_child(caption_name)
 	caption_desc = Label.new()
