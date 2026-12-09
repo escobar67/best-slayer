@@ -84,9 +84,10 @@
 		"max_marks": 3,
 		"mark_duration": 4.0,
 		"rip_damage_per_mark": 12.0,
+		"heal_per_mark": 1.0,
 		"cooldown_cut_per_mark": 0.3,
-		"burst_damage": 10.0,
-		"burst_radius": 2.0,
+		"burst_damage": 16.0,
+		"burst_radius": 2.5,
 		"cooldown_cut_max_per_throw": 2.4
 	},
 	"ultimate": {

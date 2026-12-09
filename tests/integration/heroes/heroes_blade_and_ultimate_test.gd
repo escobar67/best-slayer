@@ -100,7 +100,8 @@ func test_second_press_recalls_the_blade() -> void:
 
 
 ## CA-03 / F3 : 3 marques → bonus 3 × rip_damage_per_mark (12 depuis le 2026-11-22, parité B10 du GDD Multijoueur PVE :
-## la lame fait 12 + 36 = 48), marques à 0, recharge −0,9 s, éclat de 10 sur un voisin à 1,5 m.
+## la lame fait 12 + 36 = 48), marques à 0, recharge −0,9 s, éclat (`burst_damage`, 16 depuis l'audit des héros) sur un
+## voisin à 1,5 m.
 func test_blade_rips_three_marks_into_bonus_and_burst() -> void:
 	var e := await _dummy(Vector3(0, 0, -5))
 	var neighbour := await _dummy(Vector3(1.5, 0, -5))
@@ -114,8 +115,40 @@ func test_blade_rips_three_marks_into_bonus_and_burst() -> void:
 	assert_float(player.get("_skill_cooldown_left")).is_equal_approx(1.1, 0.0001)
 	var burst := _hits_on(neighbour, "rust_burst")
 	assert_int(burst.size()).is_equal(1)
-	assert_float(float(burst[0]["base"])).is_equal(10.0)
+	assert_float(float(burst[0]["base"])).is_equal(float(Roster.data("fantassin")["passive"]["burst_damage"]))
 	assert_int(_hits_on(e, "rust_burst").size()).is_equal(0)
+
+
+## Audit des héros 2026-12-05 (« Consumé ») : chaque marque arrachée rend `heal_per_mark` PV, sans dépasser les PV max.
+func test_ripped_marks_heal_the_fantassin() -> void:
+	# Arrange : blessé de 10, 3 marques
+	var e := await _dummy(Vector3(0, 0, -5))
+	var per_mark := float(Roster.data("fantassin")["passive"]["heal_per_mark"])
+	var full := float(player.get("max_health"))
+	player.set("health", full - 10.0)
+	for i in 3:
+		player.call("_add_rust", e)
+	# Act
+	player.call("rust_rip", e, true)
+	# Assert
+	assert_float(per_mark).is_greater(0.0)
+	assert_float(float(player.get("health"))).is_equal_approx(full - 10.0 + 3.0 * per_mark, 0.0001)
+	# Arrange / Act : presque plein, le soin s'arrête aux PV max
+	player.set("health", full - 0.5)
+	for i in 3:
+		player.call("_add_rust", e)
+	player.call("rust_rip", e, true)
+	assert_float(float(player.get("health"))).is_equal(full)
+
+
+## Audit des héros 2026-12-05 : l'éclat porte à `burst_radius` (2,5 m), un voisin à 2,75 m (bord de sa forme dans les 2,5 m) est touché.
+func test_burst_reaches_a_neighbour_at_two_point_seven_five_metres() -> void:
+	var e := await _dummy(Vector3(0, 0, -5))
+	var neighbour := await _dummy(Vector3(2.75, 0, -5))
+	for i in 3:
+		player.call("_add_rust", e)
+	player.call("rust_rip", e, true)
+	assert_int(_hits_on(neighbour, "rust_burst").size()).is_equal(1)
 
 
 ## Audit des héros 2026-12-05 : un éclat qui ne touche personne ne charge plus l'ultime ; un éclat sur un voisin, si.

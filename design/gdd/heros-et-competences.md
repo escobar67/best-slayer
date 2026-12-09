@@ -145,7 +145,10 @@ Legends*, et des synergies attaque/lancer de *Hades*) :
 - quand la Lame boomerang touche un ennemi marqué, elle **arrache** toutes ses marques : +12 dégâts par marque (8 avant
   le 2026-11-22, relevé pour la parité à 20 min du GDD Multijoueur PVE B10), et
   −0,3 s de recharge de la lame par marque arrachée ;
-- arracher **3 marques d'un coup** fait éclater la ferraille : zone de 2 m, 10 dégâts autour de l'ennemi.
+- arracher **3 marques d'un coup** fait éclater la ferraille : zone de 2,5 m, 16 dégâts autour de l'ennemi (2 m et 10
+  avant l'audit des héros du 2026-12-05) ;
+- **Consumé** : chaque marque arrachée rend **1 PV** (`passive.heal_per_mark`, audit 2026-12-05 : il dévore l'énergie
+  pour survivre, environ 2 PV/s au contact).
 Boucle de maîtrise : marquer plusieurs ennemis au combo, puis les aligner pour qu'un seul lancer (aller **et** retour)
 les arrache tous.
 
@@ -194,9 +197,9 @@ Les coups de l'ultime lui-même ne remplissent pas la jauge.
 
 **F3 — Emprise** : dégâts d'arrachement `12 × m` (m = marques, 1 – 3 ; `passive.rip_damage_per_mark`, 8 avant le
 2026-11-22), multipliés par `skill_damage` et `damage`
-comme la lame ; réduction de recharge `0,3 × m` s (pas de recharge négative). Éclat (m = 3) : 10 dégâts dans 2 m, hors
-ennemi d'origine.
-*Exemple* : lame (12) sur un ennemi à 3 marques → 12 + 36 = 48 dégâts, −0,9 s de recharge, éclat de 10 autour.
+comme la lame ; réduction de recharge `0,3 × m` s (pas de recharge négative). Éclat (m = 3) : 16 dégâts dans 2,5 m,
+hors ennemi d'origine. Soin `1 × m` PV (`heal_per_mark`), jamais au-delà des PV max ni à terre.
+*Exemple* : lame (12) sur un ennemi à 3 marques → 12 + 36 = 48 dégâts, −0,9 s de recharge, éclat de 16 autour, +3 PV.
 
 **F4 — Recharge de la lame** : `recharge = 3,5 × skill_cooldown` (plancher de Stats) ; rattrapage :
 `restant × (1 − 0,5)` ; arrachement : `restant − 0,3 × m`.
@@ -280,14 +283,14 @@ en créer qui servent le kit et le style de chaque héros. Revue et équilibrage
 | Fantassin | Ultime | Tempête d'Emprise (L, effet `storm_rust`) | Lames d'ultime +50 % ; elles arrachent l'Emprise puis la reposent (3 marques) ; lame rechargée ; les éclats ne remplissent pas la jauge pendant 5 s (`burst_gain_lock`) |
 | Fantassin | Ultime | Ressac d'acier (L, effet `storm_undertow`) | 4 lames naissent au bord (6 m) et convergent vers le héros à pleine puissance (`damage_ratio` 1,0, bonus de la Tempête d'Emprise compris), elles arrachent l'Emprise ; le ressac aspire les ennemis du cercle (`pull_force` 14, boss exclus) |
 | Fantassin | Passif (règle) | Plafond par lancer (`passive.cooldown_cut_max_per_throw` 2,4 s) | Un arrachement ne rend plus de recharge au-delà de 2,4 s par lancer |
-| Brèche | Compétence | Parade parfaite (`perfect_guard_time` R 0,17 s, É 0,27 s + stock ×1,3) | Un vrai coup (pas un tick de zone) encaissé juste après la pose de la garde remplit le stock |
+| Brèche | Compétence | Parade parfaite (`perfect_guard_time` R 0,17 s, É 0,27 s + stock ×1,3) | Élargit la **parade de base** (audit des héros 2026-12-05, `skill.parry_window_s` 0,15 s) : un vrai coup (pas un tick de zone) encaissé juste après la pose de la garde remplit le stock et étourdit l'attaquant `skill.parry_stun_s` (0,5 s). La plus grande des deux fenêtres compte |
 | Brèche | Ultime | Citadelle chargée (L, `citadel_stock_mult` 3) | Le stock de garde ×3 s'ajoute à la vague, puis 3 s de garde (`ultimate.charged_guard_time`) ; le stock repris repart seul à la fin (`auto_throw`) |
 | Brèche | Ultime | Citadelle inversée (L, effet `citadel_gravity`) | Attire depuis 1,5 × le rayon (`pull_radius_mult`), puis la vague frappe 0,4 s plus tard sans recul (`release_knockback` 0) et étourdit 0,6 s (`stun`) ; boss non attirés ni étourdis |
 | Sévère | Compétence | Soufflet ardent (`braise_pulses_add` R +1, É +2, borne 3) | Pulsations du sceau en plus, flammèches comprises |
-| Sévère | Compétence | Braise contenue (`seal_contained_mult` R 1, É 2) | Détoner le sceau ajoute ses pulsations restantes × facteur et lance leurs flammèches : détoner tôt ne fait plus perdre de dégâts |
+| Sévère | Compétence | Braise contenue (`seal_contained_mult` R 1, É 1,5 ; 2 avant l'audit des héros du 2026-12-05) (unité de budget 0,5 → 0,4) | Détoner le sceau ajoute ses pulsations **de base** restantes × facteur (celles du Soufflet ardent ne comptent pas) et lance les flammèches de toutes ses pulsations restantes : détoner tôt ne fait plus perdre de dégâts |
 | Sévère | Attaque | Chute ardente (`air_detonate` R) | L'onde de l'attaque aérienne fait détoner le sceau à toute distance et rend 1 s de recharge (`levitation.air_cast.seal_refund`) |
 | Demain-9 | Compétence | Premier pas (`outbound_mark` R 1, É 2) | L'aller marque les ennemis traversés ; épique : + 50 % des dégâts du retour (`skill.outbound_damage_ratio`) |
-| Demain-9 | Compétence | Boucle temporelle (`return_skill_refund` SR 0,35, L 0,7) | Un retour marqué rend cette part de la recharge de l'Aller-retour, jamais sous le plancher de 1 s |
+| Demain-9 | Compétence | Boucle temporelle (`return_skill_refund` SR 0,35, L 0,5 ; audit 2026-12-05 : 0,7 cassait Premier pas + Boucle) | Un retour marqué rend cette part de la recharge de l'Aller-retour, jamais sous le plancher `cooldown_cut_floor` (1,4 s) |
 | Demain-9 | Passif | Temps rendu (`return_reserve` R 1, É 2) | Un retour marqué remplit la réserve de Temps volé (épique : réserve ×1,5), au plus toutes les 3,6 s (`passive.return_reserve_icd`) |
 | Demain-9 | Ultime | Trois temps (L, effet `echo_marks`) | Échos ×2 (`damage_bonus` 1,0), ils marquent leurs cibles 6 s (`mark_time`) ; le dernier recharge l'Aller-retour |
 | Demain-9 | Ultime | Point zéro (L, effet `zero_point`) | Le dernier écho se referme en explosion (3,6 m) qui rejoue `pool_ratio` 0,5 des dégâts nominaux de l'ultime (appuis + échos) : 104 en duel |
@@ -300,7 +303,7 @@ de Sévère, qui n'existe pas encore. Audit et relectures : `design/audits/heros
 
 | Héros | Pièce | Augment (stat) | Effet |
 |---|---|---|---|
-| Sévère | Compétence | Flammèches (`ember_count_add`, rare +1, épique +2, au plus 4 au total : `stats.json`, 2026-11-22) | Chaque pulsation du Sceau de braise projette des flammèches à tête chercheuse, d'abord vers les ennemis hors du sceau (`skill.ember_*` : 18 dégâts de compétence depuis le passage des rôles du 2026-12-02 (7 le 2026-11-22, 9 avant), portée 10 m, sans recul) |
+| Sévère | Compétence | Flammèches (`ember_count_add`, rare +1, épique +2, au plus 4 au total : `stats.json`, 2026-11-22) | Chaque pulsation du Sceau de braise projette des flammèches à tête chercheuse, d'abord vers les ennemis hors du sceau (`skill.ember_*` : 9 dégâts de compétence depuis l'audit des héros du 2026-12-05, pile du Sceau (18 au passage des rôles du 2026-12-02, 7 le 2026-11-22), portée 10 m, sans recul) |
 | Sévère | Attaque | Gerbe de tessons (`shard_count_add`, rare +2, épique +5, sans limite) | La séparation des croissants projette des tessons en éventail depuis le point de séparation (`attack.shard_*` : 8 dégâts d'attaque, 7 m, 12° entre deux tessons, 50° au plus) |
 | Sévère | Ultime | Double couronne (`couronne_echo_mult`, légendaire 1,0, borne 1) | Seconde vague 0,5 s après la Couronne, à cette part des dégâts, portée ×1,4 ; chaque touche de cette vague pose `ultimate.echo_braises` × la part braises (3 au légendaire, 1 avec la Fournaise royale seule) |
 | Sévère | Ultime | Couronne des bûchers (L, effet `crown_pyres`) | Jusqu'à 3 bûchers aux points d'impact, 0,55 s puis 0,75 × la Couronne en zone de 2,2 m ; chaque bûcher touche pour son compte (avant : une touche au total) |
@@ -397,7 +400,7 @@ La validation d’équilibre des rotations, les animations finales et le rendu f
 | Brèche | clic maintenu | **Mur d'acier → Poussée des remparts** | Pendant la charge, coups d'ennemis venus de face (±70°) : −60 % et ni recul ni étourdissement (pas les dégâts sur la durée ni les pièges). Relâché : cône de 3 à 5 m, 18 à 64 dégâts, recul 16 à 32. |
 | Sévère | saut + clic | **Frappe céleste** | L'onde des croissants tombe à `forward_offset` (3,2 m) devant elle, dans l'axe de la caméra. |
 | Sévère | clic puis saut (élévation) | **Envol de braise** | Couronne de braise sous elle (r 2,6 m, 10 dégâts, recul 10) : outil pour se dégager. |
-| Sévère | clic maintenu | **Éventail d'éclats** | Un projectile par croissant possédé (2 + bonus de croissants), lancé devant elle en éventail serré (12° à 18°). Il traverse les ennemis une fois chacun (14 à 28 dégâts), puis explose à 9 m ou contre un mur (16 à 40 dégâts, rayon 1,5 m). Charge longue : dégâts renforcés, nombre conservé. |
+| Sévère | clic maintenu | **Éventail d'éclats** | 2 éclats, +1 par paire de croissants bonus, 5 au plus (`base_projectiles`, `bonus_per_projectile`, `max_projectiles`), 8° entre deux éclats (`spread_step_deg`). Chaque éclat traverse les ennemis une fois chacun (14 à 28 dégâts) et explose **au premier ennemi touché** (12 à 30 dégâts, rayon 1,5 m, `blast_on_contact`), puis continue sans exploser ; sans ennemi, il explose à 9 m ou contre un mur. Charge longue : dégâts renforcés. Audit des héros 2026-12-05 : avant, jusqu'à 8 éclats serrés sur 18° touchaient tous un boss et explosaient derrière lui (illisible). |
 | Demain-9 | saut + clic | **Piqué** (remplace sa plongée, retirée des données) | Coup de pied en diagonale (18 m/s devant, 12 m/s vers le bas). À la touche : rebond, elle peut repiquer (3 fois avant de toucher le sol), +4 dégâts par rebond. Raté : petite récupération. |
 | Demain-9 | clic maintenu | **Élan** | Genou volant de 6 à 11 ticks à 28 m/s, 16 à 54 dégâts ; pleine charge : un écho rejoue le trajet 0,4 s plus tard (0,6 × dégâts). |
 | Demain-9 | clic, clic, pause, clic | **Talon à retardement** | Le talon frappe puis son écho refrappe la même zone 0,35 s plus tard (0,7 × dégâts). |
