@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, audit AAA constat 6, première passe : éclairage de la Cour de nuit) : **plan d'éclairage en
+  couches**. 8 braseros en bord de piste, hors des murs de collision (`arena_cour.gd > _braziers` : 2 par galerie est,
+  ouest, sud, 2 sur le rebord nord), flamme émissive qui vacille, lumière chaude réglée par `arena_layout.json >
+  lighting_peint > brazier_*`. Lueur froide au cœur de l'astrolabe (`focal_*`), qui sert de point focal au nord. Lune
+  plus basse (`moon_rotation_deg` -40°) et plus faible (0,85), ambiante 0,36 → 0,18 : le centre reste sombre et mat,
+  les bords sont chauds. **Bug corrigé** : `_refresh_candles` passait avant l'ajout différé de la Cour, donc les
+  bougies ne recevaient jamais l'énergie du profil peint. Nuit Néon : `visibility_floor` 0,3 → 0,15 (même rapport à la
+  base). data_version 167. Mesure (capture de départ, sans HUD) : médiane de luminance 0,150 → 0,104, p99 0,325 →
+  0,362, écart type +15 %, pixels chauds 0,3 % → 2,4 %. Preuves : `production/qa/evidence/eclairage-cour-2026-12-09/`.
+  Restent pour le constat 6 : îlots de props à mi-distance (à arbitrer avec la règle « centre dégagé »), la Fonderie et
+  le Radôme.
 - 2026-12-09 (Claude, audit AAA constat 1, choix de Juan David « pistes CC0 ») : **musique de combat publiée**.
   `assets/audio/music/arena.ogg` = « Determined Pursuit (Epic Orchestra Loop) » d'emmama (OpenGameArt, CC0, boucle
   108 s), en mode piste unique (`music_model.gd > resolve_files`). Les couches provisoires `arena_1/2.wav` (sans
