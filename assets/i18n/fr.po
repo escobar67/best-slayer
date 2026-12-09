@@ -4104,3 +4104,9 @@ msgstr "Victoire"
 msgid "Abandon"
 msgstr "Abandon"
 
+
+msgid "Détoner le Sceau ajoute 1,5 × ses pulsations de base restantes et lance les flammèches restantes."
+msgstr "Détoner le Sceau ajoute 1,5 × ses pulsations de base restantes et lance les flammèches restantes."
+
+msgid "Un retour sur une cible marquée rend 50 % de la recharge de l'Aller-retour."
+msgstr "Un retour sur une cible marquée rend 50 % de la recharge de l'Aller-retour."

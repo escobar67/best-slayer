@@ -4075,3 +4075,9 @@ msgstr "Victory"
 msgid "Abandon"
 msgstr "Abandon"
 
+
+msgid "Détoner le Sceau ajoute 1,5 × ses pulsations de base restantes et lance les flammèches restantes."
+msgstr "Detonating the Seal adds 1.5 × its remaining base pulses and throws the remaining embers."
+
+msgid "Un retour sur une cible marquée rend 50 % de la recharge de l'Aller-retour."
+msgstr "Returning onto a marked target refunds 50% of the Round Trip's cooldown."
