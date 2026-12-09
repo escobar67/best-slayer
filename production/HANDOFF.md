@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, audit AAA constat 22) : **dash du héros : non reproduit**. 5 images consécutives d'un dash au
+  milieu d'un groupe (`tools/qa/capture_dash_heros.gd`, repris du script de l'audit) : le Fantassin garde ses
+  matériaux et reste reconnaissable ; la silhouette beige de l'audit venait d'un éclat de corps (`player.gd > _flash`,
+  coup reçu ou esquive lue) pris au pic. Preuves `production/qa/evidence/dash-heros-2026-12-09/`. Quand il est caché,
+  c'est par un ennemi (constat 3).
+- 2026-12-09 (Claude, audit AAA constat 21) : **une icône par pièce du kit sur les cartes** : emblème du héros + médaillon
+  de la pièce (attaque : entailles, compétence : losange, ultime : étoile, passif : anneau), 16 emblèmes
+  `assets/ui/cards/emblem_<héros>_<pièce>.png` (`python3 tools/art/gen_card_art.py --kits`), `card_art.json > hero_kits`,
+  `levelup_card_art.gd > art_key`. Tests `tests/unit/ui/levelup_card_art_test.gd`. Capture
+  `tools/qa/capture_icones_cartes.gd` → `production/qa/evidence/icones-cartes-2026-12-09/`.
 - 2026-12-09 (Claude, audit AAA constat 23) : **textes du HUD plus grands** : plancher secondaire
   `UiTheme.TEXT_SECONDARY_MIN` 16 → 18 px, chiffres de vie `UiTheme.HUD_HEALTH_TEXT` = 22 px (avant 16) ; série,
   chrono, fiche du héros, tutoriel et écran d'amélioration (file d'offres, comparaison : 14 → 18) suivent. Test

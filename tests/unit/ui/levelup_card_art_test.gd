@@ -33,6 +33,34 @@ func test_every_catalog_item_resolves_to_an_existing_emblem() -> void:
 		assert_bool(ResourceLoader.exists(path)).override_failure_message("%s → %s" % [item.get("id"), path]).is_true()
 
 
+## Audit AAA 2026-12-09 constat 21 : deux objets du même héros sur deux pièces différentes du kit (« Boomerang
+## Jumeau », compétence ; « Tempête d'Emprise », ultime) n'ont plus la même icône.
+func test_same_hero_different_kit_pieces_get_different_emblems() -> void:
+	var art := {"heroes": {"fantassin": "fantassin"}, "hero_kits": ["attack", "skill", "ultimate", "passive"]}
+	var skill: String = CardArt.art_key({"rarity": "super_rare", "id": "a", "hero": "fantassin", "kit": "skill"}, art)
+	var ult: String = CardArt.art_key({"rarity": "legendaire", "id": "b", "hero": "fantassin", "kit": "ultimate"}, art)
+	assert_str(skill).is_equal("fantassin_skill")
+	assert_str(ult).is_equal("fantassin_ultimate")
+	# Pièce inconnue : emblème du héros seul.
+	assert_str(CardArt.art_key({"rarity": "rare", "id": "c", "hero": "fantassin", "kit": "autre"}, art)).is_equal("fantassin")
+
+
+## Dans le catalogue réel : pour un même héros, aucune icône n'est partagée entre deux pièces du kit.
+func test_catalog_kit_pieces_of_a_hero_never_share_an_emblem() -> void:
+	var art := CardArt.data()
+	var seen := {}   # clé d'emblème → "héros/pièce"
+	for item: Dictionary in ItemDB.data()["items"]:
+		if str(item.get("hero", "")) == "" or str(item.get("kit", "")) == "":
+			continue
+		var piece := "%s/%s" % [item["hero"], item["kit"]]
+		var key := CardArt.art_key(item, art)
+		if seen.has(key):
+			assert_str(str(seen[key])).override_failure_message("%s partagé par %s et %s" % [key, seen[key], piece]) \
+				.is_equal(piece)
+		else:
+			seen[key] = piece
+
+
 ## Seuls les objets sans famille ni héros tombent sur la gemme de repli : un nouvel objet doit recevoir un emblème.
 func test_only_unknown_items_fall_back() -> void:
 	var art := CardArt.data()
