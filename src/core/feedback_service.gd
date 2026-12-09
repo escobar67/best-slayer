@@ -402,7 +402,61 @@ func hitstop(duration_ms: int, nodes: Array) -> void:
 		var local := node.transform
 		node.top_level = true
 		node.global_transform = glob
-		_frozen[node.get_instance_id()] = {"node": node, "local": local}
+		_frozen[node.get_instance_id()] = {"node": node, "local": local, "glob": glob, "t": 0.0,
+			"mixers": _pause_mixers(node), "shake": not _is_hero_node(node)}
+
+
+## Audit AAA 2026-12-09, constat 2 : la pose s'arrête net pendant le gel. Les `AnimationMixer` (AnimationPlayer,
+## AnimationTree) sous `node` passent en mode manuel : ils n'avancent plus, quel que soit le `speed_scale` que leur
+## animateur réécrit chaque image ; leur mode d'avant est rendu à la libération. Renvoie [[mixer, mode], …].
+func _pause_mixers(node: Node) -> Array:
+	var out: Array = []
+	if not bool(_freeze_cfg().get("animations", true)):
+		return out
+	for m: Node in node.find_children("*", "AnimationMixer", true, false):
+		var mixer := m as AnimationMixer
+		out.append([mixer, mixer.callback_mode_process])
+		mixer.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	return out
+
+
+func _resume_mixers(entry: Dictionary) -> void:
+	for pair: Array in entry.get("mixers", []):
+		if is_instance_valid(pair[0]):
+			(pair[0] as AnimationMixer).callback_mode_process = int(pair[1]) as AnimationMixer.AnimationCallbackModeProcess
+
+
+## Corps d'un héros (un ancêtre est dans le groupe « player ») : il ne tremble pas, seule la cible encaisse.
+static func _is_hero_node(node: Node) -> bool:
+	var n := node
+	while n != null:
+		if n.is_in_group("player"):
+			return true
+		n = n.get_parent()
+	return false
+
+
+## `feedback.json > hitstop_freeze` ({animations, shake_m, shake_hz}).
+func _freeze_cfg() -> Dictionary:
+	var c: Variant = cfg.get("hitstop_freeze", {})
+	return c if c is Dictionary else {}
+
+
+## Tremblement de la cible figée (audit AAA 2026-12-09) : `shake_m` m au plus, à `shake_hz` Hz, autour de la pose
+## affichée ; déterministe (pas de hasard), le héros ne tremble jamais.
+func step_freeze_shake(delta: float) -> void:
+	var fc := _freeze_cfg()
+	var amp := float(fc.get("shake_m", 0.0))
+	var hz := float(fc.get("shake_hz", 30.0))
+	for id in _frozen.keys():
+		var entry: Dictionary = _frozen[id]
+		if not bool(entry.get("shake", false)) or amp <= 0.0 or not is_instance_valid(entry["node"]):
+			continue
+		entry["t"] = float(entry["t"]) + delta
+		var ph := float(entry["t"]) * TAU * hz
+		var off := Vector3(sin(ph), 0.0, sin(ph * 1.7 + 1.0)).limit_length(1.0) * amp
+		var node := entry["node"] as Node3D
+		node.global_position = (entry["glob"] as Transform3D).origin + off
 
 
 ## Variante en ticks de simulation (Combat F9) : convertie à 60 Hz.
@@ -727,6 +781,8 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	if not _frozen.is_empty() and not _hitstop.is_frozen(now):
 		release_all()
+	elif not _frozen.is_empty():
+		step_freeze_shake(_delta)
 	step_returns(_delta)
 	_apply_roll(now)
 
@@ -792,7 +848,8 @@ func release_all(smooth := true) -> void:
 		if not is_instance_valid(entry["node"]):
 			continue
 		var node := entry["node"] as Node3D
-		var shown := node.global_position
+		_resume_mixers(entry)
+		var shown := (entry["glob"] as Transform3D).origin if entry.has("glob") else node.global_position
 		node.top_level = false
 		node.transform = entry["local"]
 		var gap := shown - node.global_position
