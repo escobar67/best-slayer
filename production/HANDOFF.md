@@ -11,6 +11,30 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, audit AAA constat 3, parties b, c, d ; la (a), distance de base et tangage, attend Juan David) :
+  **le héros reste visible dans la mêlée**. (b) Recul en foule plus réactif : `feedback.json > hero_readability >
+  camera_crowd` `start` 1.5 → 1.0, `rise_k` 2.5 → 6, `shoulder_center` 0.8 → 1.0, et `hold_s` 0.5 nouveau : la caméra
+  attend 0,5 s avant de revenir (`HeroReadability.crowd_step`), une foule qui bat ne fait plus pomper le bras (sans
+  maintien : ~15 cm de yo-yo à 2 Hz). (c) Fondu des ennemis devant le héros (`hero_occlusion.gd`, existait déjà) :
+  « devant » se juge sur la face avant de l'ennemi (coin le plus proche de sa boîte, `is_occluder`,
+  `occlusion.enemy_center_behind_m` 0.5) et plus sur son centre, un Tank large collé au héros ne s'effaçait jamais ;
+  le scan est relancé dès que le héros a bougé de plus de `hero_readability.rescan_move_m` (0.75 m, `needs_scan`) au
+  lieu d'attendre le prochain dixième de seconde (après un dash, le Tank restait opaque) ; `fade_in_k` 12 → 18 ; un
+  ennemi en préparation d'attaque s'efface au plus de `windup_max_transparency` 0.45 (son liseré, passe additive
+  `rim_flash`, n'est jamais touché ; les télégraphes au sol ne sont pas sous `Body`, jamais effacés). Coût : un ennemi
+  dont le centre est derrière le héros est écarté sur une projection. Coop : seul le héros local de chaque client est
+  dégagé (le scan ne vit que sur lui). (d) Barre de compétences au coin bas-droit (`hud.gd > ABILITY_BAR_*`, au-dessus
+  des vies, nom de compétence et croissants de Sévère au-dessus, alignés à droite), plus sur les pieds du héros ; le
+  message de sauvegarde (constat 20) remonte au-dessus (`save_indicator.gd`, -216 px). data_version 167.
+  Mesure (`mesure_couverture_heros.gd`, Forward+ logiciel, 30 ennemis) : « attaque après dash » (Fantassin derrière un
+  Tank) visible 28 % → 56 %, les autres 74 à 100 % (`production/qa/lisibilite/couverture-fantassin-c03-avant|apres.md`).
+  Mais sur cette image, la couverture par ses propres effets passe 24 % → 52 % (seuil M1 : 50 %) : le héros, désormais
+  visible, est recouvert par sa traîne de dash et ses gerbes, que le Tank cachait avant. Nouveau
+  `tools/qa/capture_melee_heros.gd` (combat de l'audit rejoué, 9 images + mesure par points) ; planches dans
+  `production/qa/evidence/heros-visible-melee-2026-12-09/`. Tests : `hero_occlusion_test.gd` (+9, dont le scan en
+  scène vu échouer sur l'ancien test du centre), `hero_readability_test.gd` (+7, battement vu échouer sans maintien).
+  À juger en jeu : sensation du recul plus vif (rise_k 6) et du héros recentré en mêlée ; fondu d'un Tank devant le
+  héros (0,65) ; lecture à la manette de la barre au coin bas-droit.
 - 2026-12-09 (Claude, audit AAA constat 1, choix de Juan David « pistes CC0 ») : **musique de combat publiée**.
   `assets/audio/music/arena.ogg` = « Determined Pursuit (Epic Orchestra Loop) » d'emmama (OpenGameArt, CC0, boucle
   108 s), en mode piste unique (`music_model.gd > resolve_files`). Les couches provisoires `arena_1/2.wav` (sans
