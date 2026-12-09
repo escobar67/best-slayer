@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, fil « Vérifier le squelette du robot », demande de Juan David) : **modèle Tripo « robot
+  steampunk » corrigé pour le Contremaître** (le boss au grappin ; ses attaques seront revues ensuite).
+  `assets/models/bosses/bos_contremaitre_robot.glb` (script `tools/blender/fix_contremaitre_robot.py`, brut dans
+  /mnt/project-files/robot-steampunk/) : poids des doigts reportés sur les mains (le marteau et la chaîne ne se
+  tordent plus), 5 os de chaîne `chaine_1`..`crochet` sous `mixamorig_LeftHand`, pièces de métal rigides, hauteur
+  2,988 m = ancien GLB (×2,1 en jeu), textures 2K JPEG (31 → 4,7 Mo). Chaîne physique :
+  `src/gameplay/bosses/chaine_vivante.gd` (SpringBoneSimulator3D, repère du monde, capsules de jambe), réglages
+  `bosses.json > contremaitre > chaine_vivante`. **Pas encore branché** : `model.scene` reste
+  `bos_contremaitre_rig.glb`, le robot n'a aucun clip (à recibler : idle, move, windup/attack hook, pilon, chain,
+  furnace, death…). Test `tests/unit/bosses/chaine_vivante_test.gd` ; captures
+  `tools/qa/capture_chaine_robot.gd` → `production/qa/evidence/chaine-robot-2026-12-09/`.
 - 2026-12-09 (Claude, audit AAA constat 1, choix de Juan David « pistes CC0 ») : **musique de combat publiée**.
   `assets/audio/music/arena.ogg` = « Determined Pursuit (Epic Orchestra Loop) » d'emmama (OpenGameArt, CC0, boucle
   108 s), en mode piste unique (`music_model.gd > resolve_files`). Les couches provisoires `arena_1/2.wav` (sans
