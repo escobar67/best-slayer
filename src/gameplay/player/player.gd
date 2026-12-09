@@ -35,6 +35,7 @@ const Transformations := preload("res://src/gameplay/items/transformations.gd")
 const ItemPickupFx := preload("res://src/vfx/item_pickup_fx.gd")
 const TransformationAura := preload("res://src/vfx/transformation_aura.gd")
 const HeroLight := preload("res://src/vfx/hero_light.gd")
+const ItemBehaviors := preload("res://src/gameplay/items/item_behaviors.gd")
 
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
 @export var hero_id := "fantassin"
@@ -322,6 +323,9 @@ var _transfo_aura: Node3D
 var _replaying_items := false
 ## Bastion (`bulwark_pulse`) : tick de simulation à partir duquel l'onde peut repartir.
 var _bulwark_ready_tick := 0
+## Effets de comportement des légendaires génériques (audit AAA 2026-12-09, constat 8 ; `item_behaviors.gd`)
+var _item_fx: RefCounted = ItemBehaviors.new(self)
+var _dash_from := Vector3.ZERO
 ## Instants (ms) des textes de prise d'objet encore visibles : présentation seulement, pour les empiler.
 var _pickup_text_ms: Array[int] = []
 ## Jauge d'ultime (modèle pur, GDD F2) ; `ult_charge` reste la valeur lue par le HUD et la suspension.
@@ -359,6 +363,7 @@ func _ready() -> void:
 	_load_hero()
 	_moves = HeroMoves.new(self, hero_id, hero.get("combos", {}), Roster.COLORS.get(hero_id, Color.WHITE))
 	_ult.changed.connect(func(value: float, maximum: float) -> void: ultimate_changed.emit(value, maximum))
+	skill_used.connect(_item_fx.on_skill_used)   # Catalyseur (skill_empower)
 	_ult.filled.connect(func() -> void: _flash(Color(1.0, 0.6, 0.15)))
 	# Dash propre au héros (fiche JSON > dash) ; l'attaque en dash vient de la fiche (> dash_attack, fusionnée au chargement)
 	var hero_dash: Dictionary = hero.get("dash", {})
@@ -1128,6 +1133,7 @@ func _start_dash(input_dir: Vector3) -> void:
 		_air_dash_used = true
 	_dash_cooldown_left = _dash_cooldown_total()
 	_dash_age_ticks = 0
+	_dash_from = global_position
 	_squash(Vector3(1.25, 0.8, 1.25))
 	# Objet « Dague Phase » : écho qui frappe au point de départ
 	var echo := special_count("dash_echo")
@@ -1212,6 +1218,7 @@ func _demain_casting() -> bool:
 
 func _end_dash() -> void:
 	is_dashing = false
+	_item_fx.on_dash_end(_dash_from, global_position)   # Pas de foudre (dash_through)
 	_ticks_since_dash = 0
 	velocity.x = _dash_direction.x * move_speed * stat("move_speed_mult")
 	velocity.z = _dash_direction.z * move_speed * stat("move_speed_mult")
@@ -1363,6 +1370,7 @@ func _process_dash_strike() -> void:
 		_dash_strike_connected = true   # invité : contact prédit (récupération de la percée de Demain-9), l'hôte décide du coup
 	if hit_count > 0:
 		_dash_strike_connected = true
+		_item_fx.on_hits(hit_count, global_position + _attack_dir * 1.2)
 		# Revue AAA (2026-11-25) : le son de touche du héros (avant : « hit » commun) ; l'attaque en dash et le coup
 		# chargé sont des coups lourds (arrêt « heavy », secousse de finisher), comme le dit `feedback.json > heavy_tags`
 		Audio.play(_attack_sfx("impact", "hit"), global_position)
@@ -1646,6 +1654,7 @@ func trigger_ranged_finisher(center: Vector3) -> void:
 
 func ranged_attack_connected(enemy: Node3D) -> void:
 	_add_rust(enemy)
+	_item_fx.on_hits(1, enemy.global_position)
 	if special_count("overcharge_chain") > 0:
 		_hits_for_chain += 1
 		if _hits_for_chain >= int(ItemDB.special_param("overcharge_chain", "hits_needed", 5.0)):
@@ -1784,6 +1793,10 @@ func _deal_attack_hits(k: int, n: int) -> void:
 		hit_count += _damage_area(center, radius, ItemDB.special_param("finisher_blast", "damage", 22.0) * blast, 8.0, "finisher_blast")
 		Fx.ground_hit(get_parent(), center, radius, Color(1.0, 0.55, 0.15, 0.9))
 		add_shake(0.4)
+	# Légendaires de comportement : onde tranchante, attaques catalysées (item_behaviors.gd)
+	if hit_count > 0:
+		var first := hit_bodies[0] as Node3D if not hit_bodies.is_empty() and is_instance_valid(hit_bodies[0]) else null
+		_item_fx.on_hits(hit_count, first.global_position if first != null else global_position + _attack_dir * 1.5)
 	# Objet « Gant de Surcharge »
 	if hit_count > 0 and special_count("overcharge_chain") > 0:
 		_hits_for_chain += hit_count
@@ -2235,10 +2248,12 @@ func on_damage(final: int, packet: RefCounted) -> void:
 	if health - dmg <= 0.0 and special_count("last_breath") > 0 and _breath_kills_left <= 0:
 		_second_wind()
 		return
+	var health_before := health
 	health = maxf(health - dmg, 0.0)
 	health_changed.emit(health, max_health)
 	if not soft and health > 0.0:
 		_try_bulwark_pulse()
+	_item_fx.on_damage_taken(dmg, packet, health_before)   # Carapace d'épines, Cœur de titan
 	if _roster_kit and _roster_kit.guard_left > 0.0:
 		# Audit des héros 2026-12-05 : le stock part du coup reçu avant la garde et l'armure (`packet.base`),
 		# sinon plus Brèche avait d'armure, moins elle stockait
@@ -2672,6 +2687,7 @@ func on_enemy_killed(_enemy: Node3D) -> void:
 	if _dead:
 		return
 	_ult.gain("kill")
+	_item_fx.on_kill(_enemy)   # Lame du Carnage (kill_burst)
 	var vampire := special_count("vampire_kill")
 	if vampire > 0:
 		health = minf(health + ItemDB.special_param("vampire_kill", "heal", 2.0) * vampire, max_health)

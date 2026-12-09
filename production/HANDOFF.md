@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, audit AAA constat 8, lot 1) : **légendaires génériques qui changent le jeu** : les 6 légendaires
+  de famille deviennent Lame du Carnage (victimes qui explosent), Lame-tempête (onde tranchante tous les 6 coups),
+  Cœur de titan (onde qui soigne sous 35 % de PV), Carapace d'épines (renvoi + étourdissement au contact), Catalyseur
+  (3 attaques qui explosent après la compétence), Pas de foudre (dash qui foudroie et étourdit). Stats réduites de
+  moitié, effet de 4 points. Code `src/gameplay/items/item_behaviors.gd` (branché dans `player.gd`), valeurs
+  `loot_items.json > special_params`, GDD Objets & raretés R16, data_version 166. Tests
+  `tests/unit/items/item_behaviors_test.gd`, `tests/integration/items/item_behaviors_combat_test.gd`. Captures
+  `tools/qa/capture_objets_comportement.gd` → `production/qa/evidence/objets-comportement-2026-12-09/`. Suite : lot 2
+  (épiques génériques), lot 3 (super rares), synergies nommées. Non joué à la main.
 - 2026-12-09 (Claude, audit AAA constat 26) : **suite de tests rapide** : `tools/run_tests.sh --rapide` (et
   `tools\run_tests.bat --rapide`) = `res://tests/unit`, ~2 min pour ~2 000 cas (125 s mesurées en cloud), contre ~20 min
   pour la suite complète que garde la CI. `tests/README.md`.

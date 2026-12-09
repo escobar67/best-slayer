@@ -339,6 +339,26 @@ transformation propre au personnage, sur le même modèle que R14 :
 Fantassin « Lame de l'Aube », Sévère « Reine des Braises », Brèche « Citadelle vivante », Demain-9 « Spectre de
 Demain ». Les valeurs sont dans `transformations.awakenings`.
 
+### R16 — Légendaires de comportement (audit AAA 2026-12-09, constat 8 — lot 1, à valider par Juan David)
+Un légendaire commun à tous les héros ne se contente plus d'un pourcentage : il **change une règle du combat**. Il
+garde une stat de sa famille (≈ la moitié de son budget, il compte toujours pour R14) et ajoute un effet visible
+(`assets/data/loot_items.json > special_params`, code `src/gameplay/items/item_behaviors.gd`).
+
+| Objet (id) | Effet | Règle | Couleur |
+|---|---|---|---|
+| Lame du Carnage (`puissance_legendaire`) | `kill_burst` | une victime explose (20, r 3 m) ; une victime de l'explosion n'explose pas | orange (explosion) |
+| Lame-tempête (`cadence_legendaire`) | `blade_wave` | tous les 6 ennemis touchés, onde tranchante en ligne (9 m, 26) | rouge (corps à corps) |
+| Cœur de titan (`vitalite_legendaire`) | `blood_nova` | passer sous 35 % de PV : +25 % PV max, onde qui repousse ; recharge 25 s | ivoire |
+| Carapace d'épines (`armure_legendaire`) | `thorns` | l'attaquant au contact (≤ 4,5 m) prend 60 % du coup + 6 et est étourdi 0,4 s | acier |
+| Catalyseur (`canalisation_legendaire`) | `skill_empower` | après la compétence, les 3 attaques suivantes qui touchent explosent (24, r 2,6 m) | turquoise |
+| Pas de foudre (`recharge_legendaire`) | `dash_through` | fin du dash : les ennemis traversés prennent 18 (foudre) et sont étourdis 0,6 s | bleu électrique |
+
+Règles communes : dégâts par `Combat.hit` (rien sans l'autorité), étiquette propre à chaque effet (bilan de fin de
+partie, `hud.json > end_recap > item_tags`), un dégât d'effet ne relance aucun effet (profondeur ≤ 1), aucun tirage
+aléatoire. Budget F3 : chaque effet vaut 4 points ; stat restante ≈ 4 points (Lame du Carnage : 2,3, famille exemptée).
+Suite prévue (lots 2 et 3) : les épiques puis les super rares génériques, pour atteindre « à partir de super rare, chaque
+objet change un comportement » ; synergies nommées entre deux familles.
+
 ### F5 — Budget d'une transformation
 Une transformation vaut entre un super rare et un épique : `points(transformation) ∈ [3 × 0,75 ; 5 × 1,25]` avec
 la méthode F3 (effet `bulwark_pulse` : 3 points). Elle se sent d'abord par son effet visible (explosion, éclair,
@@ -364,6 +384,8 @@ puissance (×0,8), cadence (×0,7) → probabilité armure 2 / 3,5 = 57 %.
 | CA-12 | F5 | Chaque transformation et chaque Éveil valent entre 2,25 et 6,25 points (F5). |
 | CA-13 | R13 | Même graine ⇒ mêmes offres ; sur 20 000 tirages, Brèche reçoit plus d'armure que Sévère. |
 | CA-14 | R12 | La prise d'un objet crée l'effet visuel sur le héros (capture `production/qa/evidence/objets-*`). |
+| CA-15 | R16 | Les 6 légendaires de famille ont un `special` ; chacun entre 6 et 10 points (`tests/unit/items/item_behaviors_test.gd`). |
+| CA-16 | R16 | Chaque effet se déclenche sur son événement et seulement sur lui (`tests/integration/items/item_behaviors_combat_test.gd`). |
 
 ## Open Questions
 

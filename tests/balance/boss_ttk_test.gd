@@ -36,7 +36,9 @@ const FIGHTS := {
 ## trop courts pour le Fantassin et Sévère, alors que les parties mesurées par le bot (sans forge) les voient longues
 ## (Fantassin 95 à 173 s et 136 à 191 s) : les PV des boss ne changent pas avant la partie à la main de Juan David
 ## (option A, étape 2). Rapport : production/qa/equilibrage-roles-2026-12-02.md.
-const KNOWN_GAPS := {"20:00 fantassin": "court", "20:00 severe": "court", "final fantassin": "court", "final severe": "court"}
+## 2026-12-09 (audit AAA constat 8) : les légendaires de famille gardent la moitié de leurs stats (le reste devient un
+## effet, non compté par le modèle) : le Fantassin passe à 58 s au boss de 20:00 et sort des écarts.
+const KNOWN_GAPS := {"20:00 severe": "court", "final fantassin": "court", "final severe": "court"}
 ## Coop (GDD Multijoueur PVE F7, hypothèse de calibrage) : le héros visé par le boss frappe 60 % du temps, les autres 80 %.
 const COOP_UPTIME_TARGETED := 0.6
 const COOP_UPTIME_OTHERS := 0.8
