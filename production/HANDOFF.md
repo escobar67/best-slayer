@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, audit AAA constat 1, choix de Juan David « pistes CC0 ») : **musique de combat publiée**.
+  `assets/audio/music/arena.ogg` = « Determined Pursuit (Epic Orchestra Loop) » d'emmama (OpenGameArt, CC0, boucle
+  108 s), en mode piste unique (`music_model.gd > resolve_files`). Les couches provisoires `arena_1/2.wav` (sans
+  `arena_0`) sont retirées et `gen_music_placeholders.py` ne les recrée plus. Tempo `audio.json > music.tempo.arena`
+  96 → 80 BPM (36 mesures pile sur la boucle), data_version 166. Crédit dans `assets/audio/CREDITS.md`. Dans
+  l'éditeur de Juan David, `match_theme` (nordic_match.wav local) reste prioritaire ; arena.ogg joue partout ailleurs.
+  Vérif : `tools/qa/verif_musique_combat.gd`.
 - 2026-12-09 (Claude, audit AAA constat 26) : **suite de tests rapide** : `tools/run_tests.sh --rapide` (et
   `tools\run_tests.bat --rapide`) = `res://tests/unit`, ~2 min pour ~2 000 cas (125 s mesurées en cloud), contre ~20 min
   pour la suite complète que garde la CI. `tests/README.md`.
