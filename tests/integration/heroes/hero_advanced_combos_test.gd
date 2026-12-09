@@ -7,6 +7,7 @@ extends GdUnitTestSuite
 const Hub := preload("res://src/levels/hub/hub.tscn")
 const Menu := preload("res://src/ui/main_menu.tscn")
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
+const HeroMoves := preload("res://src/gameplay/player/hero_moves.gd")
 const A := InputFrame.ATTACK
 
 var _root: Node3D
@@ -285,7 +286,8 @@ func test_severe_charge_fires_owned_projectiles_and_explodes_at_range() -> void:
 	await get_tree().physics_frame
 	hero.stat_block.add_modifier(&"crescent_count_add", "flat", 3.0, "test:charge")
 	await _full_charge(hero)
-	assert_int(kit.bolts.count()).is_greater_equal(int(c["base_projectiles"]) + 3)
+	# Audit des héros 2026-12-05 : un éclat de plus par paire de croissants bonus, au plus `max_projectiles`
+	assert_int(kit.bolts.count()).is_greater_equal(HeroMoves.fan_count(c, 3))
 	_tick(hero, 0, 30)
 	assert_array(_tags()).contains(["eventail"])
 	assert_array(_tags()).contains(["eventail_explosion"])
