@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, audit AAA constat 13) : **télégraphes de boss moins saturés** : le remplissage rouge des zones
+  (`feedback.json > decal.filled_alpha` 0,2 → 0,12, `pattern_alpha` 0,32 → 0,2) ; le liseré et la zone sûre restent nets.
+  Rouge mesuré sur la chaîne du Contremaître dans la Cour à 92 % : 22,7 % → 13,1 % de l'écran. Données v165.
+  `tools/qa/capture_zones_boss.gd` accepte `BS_ZONES_ARENA`. Planche
+  `production/qa/evidence/telegraphes-boss-2026-12-09/planche-avant-apres.jpg`.
 - 2026-12-09 (Claude, audit AAA constat 12) : **orbes des tirs ennemis en sphère d'énergie** au lieu de disques vert
   pâle unis : shader `assets/shaders/fx_enemy_orb.gdshader` (cœur clair, corps vert acide qui s'éteint vers le bord,
   liseré, additif, fondu à moins de 1,8 m de la caméra), doré une fois renvoyé. Réglages `feedback.json > enemy_orb`.
