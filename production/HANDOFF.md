@@ -11,6 +11,25 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA constat 16) : **bibliothèque de planches animées pour les effets**. 17 planches 8×8
+  (`assets/vfx/flipbooks/*.png` : fumées, feu, flamme en boucle, poussière, éclairs, étincelles, éclat, entaille,
+  onde de choc, orbe et vortex de Faille en boucle, volutes, éclatement de corps, braises), toutes calculées par
+  `python3 tools/vfx/gen_flipbooks.py` (aucune image tierce, donc pas de CREDITS ; graine fixe). Niveaux de gris
+  (R chaleur, G ordre d'érosion, A densité) teintés par un shader commun à érosion de l'alpha
+  (`assets/shaders/fx_flipbook.gdshaderinc`, variantes `_add` / `_mix`). Code `src/vfx/aaa/fx_flipbooks.gd` (réservoir
+  d'émetteurs par planche), branché sur les six effets : coup et finisher (`hit_impact.gd`, l'éclat de planche remplace
+  l'éclat fixe), mort d'ennemi (`feedback_service.gd > _on_killed`), dash de tous les héros (`dash_trail.gd`), orbe
+  ennemie (`projectile.gd`, cœur en boucle + traînée), explosion du Pétard (`Fx.explosion`, une ligne dans
+  `petard.gd`). Aucun modèle ni scène d'ennemi/boss touché. **Gel** : `src/vfx/aaa/fx_freeze.gd` met
+  `speed_scale = 0` sur les particules vivantes (planches, gerbes FxBursts, orbes) pendant l'arrêt sur image ; l'effet
+  du coup qui gèle joue quand même. Réglages `feedback.json > flipbooks` et `hitstop_freeze > particles`
+  (`flipbooks > enabled: false` = ancien rendu), data_version 170. Budget : 2 à 12 particules par effet, 624 au pire
+  (réservoirs pleins + 24 orbes), ≈ 8,7 Mio de mémoire vidéo (S3TC/BPTC avec mipmaps). Dash : couches sous 0,9 m
+  (≤ 50 % du héros). Tests `tests/unit/vfx/fx_flipbooks_test.gd` (12 cas ; le gel vu en échec sans le branchement),
+  `crit_flash_test.gd` adapté (plafonds du point 36 appliqués à l'éclat de planche). Preuves
+  `production/qa/evidence/vfx-planches-2026-12-09/` (`tools/qa/capture_flipbooks.gd`, Vulkan logiciel). Reste à juger
+  en jeu : tailles et durées (fumées de mort, explosion), lisibilité dans une grosse mêlée ; planches prêtes mais pas
+  encore branchées : éclairs (`lightning_*`), flamme (`flame_lick`), vortex (`rift_swirl`) pour les kits.
 - 2026-12-09 (Claude, audit AAA constat 3, parties b, c, d ; la (a), distance de base et tangage, attend Juan David) :
   **le héros reste visible dans la mêlée**. (b) Recul en foule plus réactif : `feedback.json > hero_readability >
   camera_crowd` `start` 1.5 → 1.0, `rise_k` 2.5 → 6, `shoulder_center` 0.8 → 1.0, et `hold_s` 0.5 nouveau : la caméra

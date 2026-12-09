@@ -26,6 +26,8 @@ const SparkModel := preload("res://src/core/feedback/spark_model.gd")
 const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
 const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
 const HitImpact := preload("res://src/vfx/hit_impact.gd")
+const FxFlipbooks := preload("res://src/vfx/aaa/fx_flipbooks.gd")
+const FxFreeze := preload("res://src/vfx/aaa/fx_freeze.gd")
 const HitRecoilModel := preload("res://src/core/feedback/hit_recoil_model.gd")
 
 ## Contenu de assets/data/feedback.json (lecture seule).
@@ -289,6 +291,10 @@ func _on_killed(victim: Object, _killer: Object) -> void:
 	FxBursts.emit(parent, FxBursts.SPARKS, pos + Vector3(0.0, 0.9 * size, 0.0), Vector3.UP, tint,
 		roundi(float(c.get("sparks", 16)) * mult * scale), float(c.get("speed", 7.5)) / 9.0,
 		float(c.get("spark_size", 1.3)), life_mult)
+	# Planches animées (audit AAA 2026-12-09, constat 16) : éclatement du corps, fumée qui se déchire, poussière au sol
+	var photo := bool(_flash_gate.get("photosensitive")) if _flash_gate != null else photosensitive
+	FxFlipbooks.play(parent, "death", pos + Vector3(0.0, 0.9 * size, 0.0), Vector3.UP, tint, scale, fx_quality(), photo,
+		size * mult)
 	# Plus d'anneau blanc ni de fissures (2026-11-25, retour de Juan David) : onde d'air, poussière, lueur douce
 	Fx.ground_hit(parent, pos, float(c.get("ring", 1.6)) * size * mult, tint, float(c.get("ground_s", 0.35)))
 
@@ -815,6 +821,8 @@ func _process(_delta: float) -> void:
 	_fade_numbers_over_hero(_delta)
 	_cap_number_sizes()
 	var now := Time.get_ticks_msec()
+	# Particules des effets figées pendant l'arrêt sur image (constat 16 ; rien à faire tant que l'état ne change pas)
+	FxFreeze.update(get_tree(), enabled and _hitstop.is_frozen(now), _freeze_cfg())
 	if not _frozen.is_empty() and not _hitstop.is_frozen(now):
 		release_all()
 	elif not _frozen.is_empty():
