@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## Audit 2026-12-04, point 20 : planchers de taille de texte (base 1920×1080) dans les écrans cités.
-## Texte courant ≥ UiTheme.TEXT_MIN (18 px), secondaire ≥ UiTheme.TEXT_SECONDARY_MIN (16 px) ; Label3D plus grands.
+## Texte courant ≥ UiTheme.TEXT_MIN (18 px), secondaire ≥ UiTheme.TEXT_SECONDARY_MIN (18 px depuis l'audit AAA du 2026-12-09) ; Label3D plus grands.
 
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const LevelupCard := preload("res://src/ui/levelup_card.gd")
@@ -13,6 +13,7 @@ const FILES := [
 	"res://src/ui/hud_extra.gd",
 	"res://src/levels/tutorial/tutorial.gd",
 	"res://src/ui/hero_sheet_view.gd",
+	"res://src/ui/levelup_ui.gd",
 ]
 ## Valeur limite exacte du Label3D du mannequin (l'audit demande « plus grand » que 48).
 const DUMMY_LABEL_MIN := 64
@@ -30,9 +31,15 @@ func _literal_sizes(path: String) -> Array:
 	return out
 
 
-func test_floors_are_18_and_16() -> void:
+func test_floors_are_18_and_18() -> void:
 	assert_int(UiTheme.TEXT_MIN).is_equal(18)
-	assert_int(UiTheme.TEXT_SECONDARY_MIN).is_equal(16)
+	assert_int(UiTheme.TEXT_SECONDARY_MIN).is_equal(18)
+
+
+## Audit AAA 2026-12-09 constat 23 : chiffres de vie du HUD à 22 px.
+func test_hud_health_text_is_22() -> void:
+	assert_int(UiTheme.HUD_HEALTH_TEXT).is_equal(22)
+	assert_bool(FileAccess.get_file_as_string("res://src/ui/hud.gd").contains("UiTheme.HUD_HEALTH_TEXT")).is_true()
 
 
 func test_cited_screens_have_no_literal_size_below_secondary_floor() -> void:

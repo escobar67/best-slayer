@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, audit AAA constat 23) : **textes du HUD plus grands** : plancher secondaire
+  `UiTheme.TEXT_SECONDARY_MIN` 16 → 18 px, chiffres de vie `UiTheme.HUD_HEALTH_TEXT` = 22 px (avant 16) ; série,
+  chrono, fiche du héros, tutoriel et écran d'amélioration (file d'offres, comparaison : 14 → 18) suivent. Test
+  `tests/unit/ui/text_size_floor_test.gd`. Capture 1080p `production/qa/evidence/textes-hud-2026-12-09/`. Les menus
+  (accueil, salon) gardent des tailles plus petites : à revoir avec le constat 19.
 - 2026-12-09 (Claude, audit AAA constat 20) : **message de profil (« lecture seule », sauvegarde abîmée) dans le coin
   bas droit** au lieu du haut de l'écran au centre, par-dessus la partie ; sa durée (5 s) compte en temps réel.
   `src/ui/save_indicator.gd`. Le verrou d'un processus mort était déjà libéré (`ProfileService.pid_alive`). Capture

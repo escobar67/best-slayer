@@ -37,9 +37,11 @@ const LINE := Color(0.88, 0.84, 0.76)
 ## Opacité du fond des plaques du HUD : 0,88 au moins pour lire un texte sur le décor le plus clair (style-interface § 5).
 const HUD_PLATE_ALPHA := 0.88
 ## Planchers de taille de texte sur la base 1920×1080 (audit 2026-12-04, point 20) : texte courant / secondaire
-## (légendes, touches, étiquettes). Les écrans posent `maxi(px, TEXT_MIN)` ou ces constantes plutôt qu'un chiffre plus petit.
+## (légendes, touches, étiquettes) ; secondaire relevé à 18 par l'audit AAA du 2026-12-09. Les écrans posent `maxi(px, TEXT_MIN)` ou ces constantes plutôt qu'un chiffre plus petit.
 const TEXT_MIN := 18
-const TEXT_SECONDARY_MIN := 16
+const TEXT_SECONDARY_MIN := 18   # audit AAA 2026-12-09 constat 23 : 16 → 18
+## Chiffres de vie du HUD (audit AAA 2026-12-09 constat 23 : 16 px illisibles à 2 m d'un écran 24 pouces).
+const HUD_HEALTH_TEXT := 22
 const IVORY := Color8(236, 230, 218)   # #ECE6DA (écrit en composantes : la vérification des textes en dur lit les hexas en capitales comme du texte)
 const STYLES := ["celeste", "classique"]
 

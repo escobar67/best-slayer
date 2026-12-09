@@ -93,12 +93,12 @@ func _ready() -> void:
 
 func _build() -> void:
 	# Haut gauche : série de kills, sous le compteur de kills (nœud de la scène, placé par hud.gd)
-	_streak_label = _label("", 16, Color("#ffc93c"))
+	_streak_label = _label("", UiTheme.TEXT_SECONDARY_MIN, Color("#ffc93c"))
 	_place(_streak_label, Control.PRESET_TOP_LEFT, 240.0, 20.0, 560.0, 44.0)
 	_streak_label.visible = false
 	add_child(_streak_label)
 	# Haut centre, sous le numéro de vague : temps restant de la vague · chrono de partie
-	_clock = _label("0:00", 16, Color(0.9, 0.9, 0.95))
+	_clock = _label("0:00", UiTheme.TEXT_SECONDARY_MIN, Color(0.9, 0.9, 0.95))
 	_clock.add_theme_font_override("font", UiTheme.number_font())   # chronomètre : chiffres de même largeur
 	_place(_clock, Control.PRESET_CENTER_TOP, -200.0, 42.0, 200.0, 64.0)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
