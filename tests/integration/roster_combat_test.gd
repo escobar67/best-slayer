@@ -78,6 +78,7 @@ func test_breche_guard_stocks_the_raw_hit_and_blocks_the_combo() -> void:
 	var kit = hero._roster_kit
 	var sk: Dictionary = _kit("breche")["skill"]
 	hero._use_skill()
+	kit.tick(float(sk["parry_window_s"]) + 0.02)   # hors parade de base (elle remplirait le stock d'un coup)
 	Combat.hit(hero, 40.0, hero.global_position + Vector3.FORWARD, 0.0, {"team": "enemy"})
 	assert_float(kit.stored_impact).is_equal_approx(40.0 * float(sk["impact_conversion"]), 0.01)
 	hero._request_attack()

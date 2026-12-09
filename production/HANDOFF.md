@@ -281,6 +281,15 @@
   dans un bleu-vert sans contraste, loin du moodboard. Noirs francs, gris neutre, blanc chaud ; soleil moins orangé et
   ambiance gris neutre (`arena_fonderie.json`). Test `test_fonderie_keeps_deep_blacks_and_neutral_greys`. Captures
   Forward+ : `production/qa/evidence/rendu-aaa-2026-12-06/etalonnage-*`. data_version 155. À valider en jeu par Juan David.
+- 2026-12-07 nuit (Claude, fil « Avancer le jeu chaque nuit ») : **corrections restantes de l'audit des héros**
+  (`/mnt/project-files/audits/heros-2026-12-05/`). Fantassin « Consumé » : 1 PV par marque arrachée
+  (`passive.heal_per_mark`), éclat d'Emprise 10 → 16, rayon 2 → 2,5 m. Sévère : Éventail à 2 éclats + 1 par paire de
+  croissants bonus (5 au plus), 8° d'écart, explosion au premier ennemi touché puis plus rien (12 à 30 ;
+  `combos.charge > blast_on_contact`) ; pile du Sceau : flammèche 18 → 9, Braise contenue épique 2 → 1,5 et seules les
+  pulsations de base comptent (pas le Soufflet). Brèche : parade de base (`skill.parry_window_s` 0,15 s) qui remplit le
+  stock et étourdit l'attaquant 0,5 s ; Parade parfaite l'élargit (la plus grande fenêtre compte). Demain-9 : Boucle
+  temporelle légendaire 0,7 → 0,5 (exemptée du budget : sa force est dans la combinaison). data_version 155. Non joué
+  à la main. À trancher : la Parade parfaite rare (0,17 s) ne vaut presque plus rien face à la parade de base (0,15 s).
 - 2026-12-07 (Claude, fil « Adopter le nouveau modèle du Fantassin », nuit) : **nouvelle pose de base et nouvelles
   animations** sur le modèle Tripo (demande de Juan David). Banque : Universal Animation Library de Quaternius (CC0,
   copie glTF GitHub, os Rigify lus par `recibler_ual_fantassin.gd`). `hero_animator.gd > TRIPO_CLIPS` : repos =
