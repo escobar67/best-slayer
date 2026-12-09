@@ -24,6 +24,17 @@
   de src/ui). Baseline `string_lint_baseline.json` abaissée. Preuves : `production/qa/evidence/anglais-2026-12-09/`.
   Reste à juger en jeu : qualité des traductions, textes d'arena.tscn/scènes de dev (Cour des Astres Morts) encore en
   français, en réseau les textes construits par l'hôte sont dans sa langue.
+- 2026-12-09 (Claude, audit AAA constat 6, première passe : éclairage de la Cour de nuit) : **plan d'éclairage en
+  couches**. 8 braseros en bord de piste, hors des murs de collision (`arena_cour.gd > _braziers` : 2 par galerie est,
+  ouest, sud, 2 sur le rebord nord), flamme émissive qui vacille, lumière chaude réglée par `arena_layout.json >
+  lighting_peint > brazier_*`. Lueur froide au cœur de l'astrolabe (`focal_*`), qui sert de point focal au nord. Lune
+  plus basse (`moon_rotation_deg` -40°) et plus faible (0,85), ambiante 0,36 → 0,18 : le centre reste sombre et mat,
+  les bords sont chauds. **Bug corrigé** : `_refresh_candles` passait avant l'ajout différé de la Cour, donc les
+  bougies ne recevaient jamais l'énergie du profil peint. Nuit Néon : `visibility_floor` 0,3 → 0,15 (même rapport à la
+  base). data_version 167. Mesure (capture de départ, sans HUD) : médiane de luminance 0,150 → 0,104, p99 0,325 →
+  0,362, écart type +15 %, pixels chauds 0,3 % → 2,4 %. Preuves : `production/qa/evidence/eclairage-cour-2026-12-09/`.
+  Restent pour le constat 6 : îlots de props à mi-distance (à arbitrer avec la règle « centre dégagé »), la Fonderie et
+  le Radôme.
 - 2026-12-09 (Claude, audit AAA constat 1, choix de Juan David « pistes CC0 ») : **musique de combat publiée**.
   `assets/audio/music/arena.ogg` = « Determined Pursuit (Epic Orchestra Loop) » d'emmama (OpenGameArt, CC0, boucle
   108 s), en mode piste unique (`music_model.gd > resolve_files`). Les couches provisoires `arena_1/2.wav` (sans
@@ -283,6 +294,15 @@
   dans un bleu-vert sans contraste, loin du moodboard. Noirs francs, gris neutre, blanc chaud ; soleil moins orangé et
   ambiance gris neutre (`arena_fonderie.json`). Test `test_fonderie_keeps_deep_blacks_and_neutral_greys`. Captures
   Forward+ : `production/qa/evidence/rendu-aaa-2026-12-06/etalonnage-*`. data_version 155. À valider en jeu par Juan David.
+- 2026-12-07 nuit (Claude, fil « Avancer le jeu chaque nuit ») : **corrections restantes de l'audit des héros**
+  (`/mnt/project-files/audits/heros-2026-12-05/`). Fantassin « Consumé » : 1 PV par marque arrachée
+  (`passive.heal_per_mark`), éclat d'Emprise 10 → 16, rayon 2 → 2,5 m. Sévère : Éventail à 2 éclats + 1 par paire de
+  croissants bonus (5 au plus), 8° d'écart, explosion au premier ennemi touché puis plus rien (12 à 30 ;
+  `combos.charge > blast_on_contact`) ; pile du Sceau : flammèche 18 → 9, Braise contenue épique 2 → 1,5 et seules les
+  pulsations de base comptent (pas le Soufflet). Brèche : parade de base (`skill.parry_window_s` 0,15 s) qui remplit le
+  stock et étourdit l'attaquant 0,5 s ; Parade parfaite l'élargit (la plus grande fenêtre compte). Demain-9 : Boucle
+  temporelle légendaire 0,7 → 0,5 (exemptée du budget : sa force est dans la combinaison). data_version 155. Non joué
+  à la main. À trancher : la Parade parfaite rare (0,17 s) ne vaut presque plus rien face à la parade de base (0,15 s).
 - 2026-12-07 (Claude, fil « Adopter le nouveau modèle du Fantassin », nuit) : **nouvelle pose de base et nouvelles
   animations** sur le modèle Tripo (demande de Juan David). Banque : Universal Animation Library de Quaternius (CC0,
   copie glTF GitHub, os Rigify lus par `recibler_ual_fantassin.gd`). `hero_animator.gd > TRIPO_CLIPS` : repos =

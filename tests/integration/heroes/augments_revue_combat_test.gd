@@ -277,19 +277,56 @@ func test_cape_old_suspension_flag_restores_as_recharging() -> void:
 	assert_int(hero.second_wind_kills_left()).is_equal(30)
 
 
-func test_breche_perfect_guard_fills_the_stock_only_with_the_augment() -> void:
+## Attaquant minimal : un ennemi qui retient l'étourdissement reçu.
+class StunProbe extends Node3D:
+	var stunned := 0.0
+
+	func _ready() -> void:
+		add_to_group("enemy")
+
+	func stun(duration: float) -> void:
+		stunned = duration
+
+
+## Audit des héros 2026-12-05 : parade de base. Un vrai coup encaissé dans `parry_window_s` après la pose de la garde
+## remplit le stock et étourdit l'attaquant `parry_stun_s` ; plus tard, le coup ne fait que s'ajouter au stock.
+func test_breche_base_parry_fills_the_stock_and_stuns_the_attacker() -> void:
+	# Arrange
 	var scene := await _practice("breche", 2.5)
 	var hero = scene[0]
 	hero.hub_mode = false
 	var kit = hero._roster_kit
+	var sk: Dictionary = hero.hero["skill"]
+	var attacker: StunProbe = auto_free(StunProbe.new())
+	_root.add_child(attacker)
+	# Act : coup aussitôt la garde posée
 	hero._use_skill()
-	Combat.hit(hero, 10.0, hero.global_position + Vector3.FORWARD, 0.0, {"team": "enemy"})
-	var plain: float = kit.stored_impact
-	assert_float(plain).is_less(float(hero.hero["skill"]["impact_cap"]))
+	Combat.hit(hero, 10.0, hero.global_position + Vector3.FORWARD, 0.0, {"team": "enemy", "source": attacker})
+	# Assert
+	assert_float(kit.stored_impact).is_equal_approx(float(sk["impact_cap"]), 0.001)
+	assert_float(attacker.stunned).is_equal(float(sk["parry_stun_s"]))
+	# Act : nouvelle garde, coup après la fenêtre
 	hero._use_skill()
 	hero._skill_cooldown_left = 0.0
+	kit.stored_impact = 0.0
+	attacker.stunned = 0.0
+	hero._use_skill()
+	kit.tick(float(sk["parry_window_s"]) + 0.02)
+	Combat.hit(hero, 10.0, hero.global_position + Vector3.FORWARD, 0.0, {"team": "enemy", "source": attacker})
+	# Assert : simple stock, pas d'étourdissement
+	assert_float(kit.stored_impact).is_less(float(sk["impact_cap"]))
+	assert_float(attacker.stunned).is_equal(0.0)
+
+
+## L'augment « Parade parfaite » élargit la fenêtre : un coup à 0,16 s compte avec lui (0,17 s), pas sans.
+func test_breche_perfect_guard_augment_widens_the_parry_window() -> void:
+	var scene := await _practice("breche", 2.5)
+	var hero = scene[0]
+	hero.hub_mode = false
+	var kit = hero._roster_kit
 	hero.add_item({"id": "perfect_guard_rare", "stats": {"perfect_guard_time": 0.17}})
 	hero._use_skill()
+	kit.tick(0.16)
 	Combat.hit(hero, 10.0, hero.global_position + Vector3.FORWARD, 0.0, {"team": "enemy"})
 	assert_float(kit.stored_impact).is_equal_approx(float(hero.hero["skill"]["impact_cap"]), 0.001)
 

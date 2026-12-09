@@ -809,9 +809,9 @@
 			"id": "seal_contained_epique",
 			"name": "Braise contenue",
 			"rarity": "epique",
-			"description": "Détoner le Sceau ajoute deux fois les dégâts des pulsations restantes et lance les flammèches débloquées.",
+			"description": "Détoner le Sceau ajoute 1,5 × ses pulsations de base restantes et lance les flammèches restantes.",
 			"stats": {
-				"seal_contained_mult": 2.0
+				"seal_contained_mult": 1.5
 			},
 			"family": "seal_contained_mult",
 			"hero": "severe",
@@ -874,9 +874,9 @@
 			"id": "return_skill_refund_legendaire",
 			"name": "Boucle temporelle",
 			"rarity": "legendaire",
-			"description": "Un retour sur une cible marquée rend 70 % de la recharge de l'Aller-retour.",
+			"description": "Un retour sur une cible marquée rend 50 % de la recharge de l'Aller-retour.",
 			"stats": {
-				"return_skill_refund": 0.7
+				"return_skill_refund": 0.5
 			},
 			"family": "return_skill_refund",
 			"hero": "demain_9",
@@ -1371,7 +1371,7 @@
 			"perfect_guard_time": 0.07,
 			"citadel_stock_mult": 0.375,
 			"braise_pulses_add": 0.5,
-			"seal_contained_mult": 0.5,
+			"seal_contained_mult": 0.4,
 			"air_detonate": 0.5,
 			"outbound_mark": 0.5,
 			"return_skill_refund": 0.1,
@@ -1403,8 +1403,10 @@
 			"puissance_rare",
 			"puissance_super_rare",
 			"puissance_epique",
-			"puissance_legendaire"
+			"puissance_legendaire",
+			"return_skill_refund_legendaire"
 		],
+		"_exempt_doc": "return_skill_refund_legendaire : audit des héros 2026-12-05, 0,7 → 0,5 pour casser Premier pas + Boucle temporelle ; sa valeur seule (5 points) reste sous la cible légendaire, sa force est dans la combinaison.",
 		"fallback_item": "lame_aiguisee"
 	},
 	"special_heroes": {

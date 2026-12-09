@@ -154,6 +154,14 @@ static func read_dodge_cooldown(current: float, dash_left: float, refill: float,
 	return minf(current, maxf(dash_left, 0.0) + maxf(refill, floor_extra))
 
 
+## Pulsations restantes du Sceau qui comptent pour « Braise contenue » (audit des héros 2026-12-05) : celles ajoutées
+## par le Soufflet ardent (`extra`) ne comptent pas ; elles sont comptées comme les dernières à tomber (lecture la plus
+## stricte : détoner tôt avec le Soufflet ne rend que les pulsations de base restantes au-delà des siennes). Pure.
+## Exemple : `contained_base_pulses(5, 2)` → 3 ; `contained_base_pulses(1, 2)` → 0 ; `contained_base_pulses(3, 0)` → 3.
+static func contained_base_pulses(pulses_left: int, extra: int) -> int:
+	return maxi(pulses_left - maxi(extra, 0), 0)
+
+
 ## Augment « Braise contenue » (Sévère) : dégâts ajoutés à la détonation = pulsations restantes × dégâts d'une
 ## pulsation × `mult` (0 = augment absent). Détoner tôt ne fait plus perdre de dégâts.
 ## Exemple : `contained_seal_bonus(2, 12.0, 1.5)` → 36 ; `contained_seal_bonus(2, 12.0, 0.0)` → 0.
