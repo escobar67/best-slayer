@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, audit AAA constats 3 et 11, en partie) : **chiffres de dégâts et losanges de marques plafonnés à
+  l'écran**. Un ennemi au premier plan faisait naître des « 20 » de ≈ 200 px et des losanges géants devant le héros.
+  Hauteur maximale à 1080p : `feedback.json > numbers > max_height_px` (56, proportionnelle à la police : un critique
+  reste plus grand) et `hero_readability > marks_max_height_px` (26) ; `Feedback.capped_pixel_size`, appliqué chaque
+  image (`_cap_number_sizes`, `rust_marks.gd > _process`). Test `tests/unit/feedback/damage_number_screen_cap_test.gd`.
+  Mesure `mesure_couverture_heros.gd` (Fantassin, 30 ennemis) : pire visibilité 32 % → 38 %, avant/après dans
+  `production/qa/lisibilite/couverture-fantassin-aaa1209-*` et `production/qa/evidence/chiffres-plafonnes-2026-12-09/`.
+  Essayé sans effet et retiré : `camera_crowd` plus réactif (start 1, rise_k 6, recentrage complet) : 32 % → 31 %.
+  Reste du constat 3 : le héros derrière un Tank ; la vraie correction (caméra plus haute et plus loin) touche la vue
+  à l'épaule décidée par Juan David le 2026-11-23, à trancher avec lui.
 - 2026-12-09 (Claude, audit AAA constat 2) : **l'arrêt sur image fige aussi l'animation**. `Feedback.hitstop` passe
   les `AnimationMixer` des corps figés en mode manuel (ils n'avancent plus, quel que soit le `speed_scale` réécrit par
   les animateurs) et rend leur mode à la libération ; la cible (jamais le héros) tremble de 2,5 cm à 30 Hz.
