@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, audit AAA constat 1, choix de Juan David « pistes CC0 ») : **musique de combat publiée**.
+  `assets/audio/music/arena.ogg` = « Determined Pursuit (Epic Orchestra Loop) » d'emmama (OpenGameArt, CC0, boucle
+  108 s), en mode piste unique (`music_model.gd > resolve_files`). Les couches provisoires `arena_1/2.wav` (sans
+  `arena_0`) sont retirées et `gen_music_placeholders.py` ne les recrée plus. Tempo `audio.json > music.tempo.arena`
+  96 → 80 BPM (36 mesures pile sur la boucle), data_version 166. Crédit dans `assets/audio/CREDITS.md`. Dans
+  l'éditeur de Juan David, `match_theme` (nordic_match.wav local) reste prioritaire ; arena.ogg joue partout ailleurs.
+  Vérif : `tools/qa/verif_musique_combat.gd`.
 - 2026-12-08 (Claude, fil « Casser la monotonie : effets et mouvements ») : retour de Juan David après l'audit :
   ce qui gêne, c'est la monotonie. Constat depuis la caméra de jeu : une vague qui charge **marche au pas** (le clip
   `move` repartait de 0 pour tous au même instant), **tous les ennemis meurent du même geste**, et le héros **glisse
