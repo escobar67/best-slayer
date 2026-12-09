@@ -52,6 +52,9 @@
     "impact_cap": 40.0,
     "auto_throw": true,
     "guard_move_mult": 0.7,
+    "parry_window_s": 0.15,
+    "parry_stun_s": 0.5,
+    "_doc_parry": "Parade de base (audit des héros 2026-12-05) : un vrai coup encaissé moins de parry_window_s s après la pose de la garde remplit le stock (impact_cap) et étourdit l'attaquant parry_stun_s s. L'augment Parade parfaite élargit la fenêtre (perfect_guard_time, la plus grande des deux compte).",
     "guard_armor_step": 2.0,
     "guard_armor_cap": 20.0
   },

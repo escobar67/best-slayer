@@ -87,7 +87,6 @@ func _ready() -> void:
 	_snapshot_classic()
 	_build_painted_nodes(arena)
 	apply_look()
-	_refresh_candles.call_deferred()   # les bougies n'existent qu'une fois la Cour ajoutée (ajout différé)
 	var settings := get_node_or_null("/root/Settings")
 	if settings != null and settings.has_signal("video_changed"):
 		settings.connect("video_changed", apply_look)
@@ -95,6 +94,9 @@ func _ready() -> void:
 	cour.name = "Cour"
 	cour.build(mats)
 	arena.add_child.call_deferred(cour)
+	# Bougies et braseros n'existent qu'une fois la Cour ajoutée (ajout différé) : appel différé APRÈS cet ajout
+	# (avant le 2026-12-09, il passait avant et ne trouvait aucune lumière : énergies du profil jamais posées)
+	_refresh_candles.call_deferred()
 	# Mutateur « Nuit Néon » : assombrit l'ambiance quand le crochet est actif (GDD Mutateurs de partie)
 	var night := preload("res://src/levels/arena/neon_night.gd").new()
 	night.name = "NeonNight"
@@ -431,6 +433,7 @@ func _apply_painted(c: Dictionary, video: Dictionary) -> void:
 		_mats.floor_mat.set_shader_parameter("tint", Vector3(ft.r, ft.g, ft.b))
 		_mats.floor_mat.set_shader_parameter("wet_amount", float(c.get("floor_wet", 0.7)))
 	_set_candles(float(c.get("candle_energy", 3.0)))
+	_set_braziers(c)
 	if _rim != null:
 		_rim.light_color = Color(str(c.get("rim_color", "#FFDDB8")))
 		_rim.light_energy = float(c.get("rim_energy", 1.1))
@@ -512,3 +515,26 @@ func _refresh_candles() -> void:
 	var c := _painted_cfg()
 	_set_candles(-1.0)
 	_set_candles(_candle_energy if look == 0 else float(c.get("candle_energy", 3.0)))
+	_set_braziers(c)
+
+
+## Braseros du bord de piste (audit AAA 2026-12-09, constat 6) : couleur, portée et énergie de base du profil
+## d'éclairage (`brazier_color`, `brazier_range`, `brazier_energy`) ; la Cour fait vaciller autour de cette base.
+## Rendu « Classique » ou qualité basse : `brazier_energy_low` (moins de lumières à calculer pèse peu : sans ombre).
+func _set_braziers(c: Dictionary) -> void:
+	var arena := get_parent()
+	if arena == null:
+		return
+	var energy := float(c.get("brazier_energy", 3.0)) if look == 1 and quality >= 1 \
+		else float(c.get("brazier_energy_low", c.get("brazier_energy", 3.0)))
+	var focal := arena.find_child("LueurAstrolabe", true, false) as OmniLight3D
+	if focal != null:
+		focal.light_color = Color(str(c.get("focal_color", "#A8E6FF")))
+		focal.light_energy = float(c.get("focal_energy", 6.0)) if look == 1 else 0.0
+		focal.omni_range = float(c.get("focal_range", 34.0))
+	for n in arena.find_children("Brasero*", "OmniLight3D", true, false):
+		var l := n as OmniLight3D
+		l.light_color = Color(str(c.get("brazier_color", "#FF9A4D")))
+		l.omni_range = float(c.get("brazier_range", 11.0))
+		l.set_meta(&"base_energy", energy)
+		l.light_energy = energy
