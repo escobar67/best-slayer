@@ -2358,6 +2358,7 @@ func _die() -> void:
 	if _screen_punch != null:
 		_screen_punch.call("stop")
 	_dead = true
+	Audio.play_voice("hero_death", global_position, hero_id)   # réplique de mort (R10, vide tant qu'aucune voix n'est livrée)
 	_moves.cancel(true)
 	_clear_combo_flags()
 	_air_cast_left = 0
@@ -2755,6 +2756,7 @@ func add_xp(amount: int) -> void:
 		level += 1
 		_apply_level_bonus(level)
 		Audio.play("level_up")
+		Audio.play_voice("hero_level_up", global_position, hero_id)
 		Fx.ground_hit(get_parent(), global_position, 3.0, Color(0.4, 0.9, 1.0, 0.9))
 		Fx.pillar(get_parent(), global_position, Color(0.45, 0.92, 1.0), 0.8, 6.0, 0.6)
 		leveled_up.emit(level)
@@ -3520,6 +3522,7 @@ func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 	_start_cast_camera(_ult_windup_left)
 	_cancel_attack()
 	Audio.play(_attack_sfx("ult_windup", "ultimate"), global_position)
+	Audio.play_voice("hero_ult", global_position, hero_id)   # réplique d'ultime (R10, vide tant qu'aucune voix n'est livrée)
 	if hero_id == "severe":
 		velocity.x = 0.0
 		velocity.z = 0.0
