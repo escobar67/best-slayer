@@ -44,6 +44,9 @@ var damage_type := "physique"
 var match_context: Node
 var killer: Node3D
 var last_pusher: Node3D
+## Origine et poids du dernier coup reçu (présentation seule : mise en scène de la mort, crowd_variety.gd).
+var last_hit_origin := Vector3.ZERO
+var last_hit_heavy := false
 var last_push_at := -INF
 var _selector := TargetSelector.new()
 ## Valeurs de `state` (boss) pendant lesquelles la cible est verrouillée (vide : jamais).
@@ -570,6 +573,8 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 	health -= dmg
 	health_bar.call("set_ratio", health / max_health)
 	var origin: Vector3 = packet.origin
+	last_hit_origin = origin
+	last_hit_heavy = bool(packet.is_crit) or bool(packet.empowered)
 	var dir := global_position - origin
 	dir.y = 0.0
 	var effective: float = packet.knockback * (1.0 - knockback_resist)
