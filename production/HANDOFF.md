@@ -18,6 +18,20 @@
   96 → 80 BPM (36 mesures pile sur la boucle), data_version 166. Crédit dans `assets/audio/CREDITS.md`. Dans
   l'éditeur de Juan David, `match_theme` (nordic_match.wav local) reste prioritaire ; arena.ogg joue partout ailleurs.
   Vérif : `tools/qa/verif_musique_combat.gd`.
+- 2026-12-08 (Claude, fil « Casser la monotonie : effets et mouvements ») : retour de Juan David après l'audit :
+  ce qui gêne, c'est la monotonie. Constat depuis la caméra de jeu : une vague qui charge **marche au pas** (le clip
+  `move` repartait de 0 pour tous au même instant), **tous les ennemis meurent du même geste**, et le héros **glisse
+  sans pencher** (ni élan, ni freinage, ni virage). Lot appliqué, présentation seule (dégâts, collisions, réseau et
+  hasard de partie intouchés ; variété tirée d'un hachage de l'instance) : `src/vfx/crowd_variety.gd` (logique pure),
+  `enemy_animator.gd` (phase de boucle propre à chaque ennemi, allure ± 9 % sur idle/move/hit/death, jamais sur la
+  préparation ni le coup ; dépouille qui fait face au coup, glisse dans son sens, plus loin sur un coup lourd, et
+  bascule d'un angle propre), `enemy_base.gd` (`last_hit_origin`, `last_hit_heavy`, lus seulement par la mise en
+  scène), `src/gameplay/player/hero_lean.gd` (penché du `Model` dans l'accélération, tous les héros, coop comprise).
+  Réglages `feedback.json > crowd_variety` (`enabled: false` = ancien comportement). Test
+  `tests/unit/vfx/crowd_variety_test.gd` (marche au pas vue en échec sur l'ancien code : écart 0,000 s). Planche
+  `production/qa/evidence/monotonie-2026-12-08/` (`tools/qa/capture_monotonie.gd`). Reste : juger en jeu (amplitude
+  du penché, glissade des morts près des murs), puis lot suivant possible : chiffres de dégâts tous pareils, réactions
+  aux coups variées, posture d'attente du Fantassin.
 - 2026-12-09 (Claude, audit AAA constat 26) : **suite de tests rapide** : `tools/run_tests.sh --rapide` (et
   `tools\run_tests.bat --rapide`) = `res://tests/unit`, ~2 min pour ~2 000 cas (125 s mesurées en cloud), contre ~20 min
   pour la suite complète que garde la CI. `tests/README.md`.
