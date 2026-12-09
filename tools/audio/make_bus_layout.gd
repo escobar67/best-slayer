@@ -19,6 +19,11 @@ func _initialize() -> void:
 		var idx := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(idx, bus_name)
 		AudioServer.set_bus_send(idx, "Master")
+	# Ambiance d'arène (audit AAA 2026-12-09, constat 15) : envoyée vers Effets, réglée par le curseur Effets
+	AudioServer.add_bus()
+	var amb := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(amb, "Ambiance")
+	AudioServer.set_bus_send(amb, "Effets")
 	var music := AudioServer.get_bus_index("Musique")
 	var lowpass := AudioEffectLowPassFilter.new()
 	lowpass.cutoff_hz = 900.0

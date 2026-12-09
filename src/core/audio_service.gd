@@ -28,6 +28,10 @@ var _free_3d: Array[AudioStreamPlayer3D] = []
 ## Lecteurs réellement instanciés depuis le départ (mesure du réservoir, lue par les tests)
 var players_created := 0
 var _cosmetic: RandomNumberGenerator
+var _ambience: AudioStreamPlayer   # boucle d'ambiance de l'arène (play_ambience), null hors arène
+var _ambience_event := ""
+var _last_voice_ms := -1   # départ de la dernière réplique parlée (play_voice)
+var _last_p1_ms := -1      # départ du dernier son P1 (télégraphe), pour la garde des répliques
 
 
 func _ready() -> void:
@@ -77,7 +81,7 @@ static func local_wav_path(editor: bool, exe_path: String, relative: String) -> 
 	return exe_path.get_base_dir().path_join(PRIVATE_AUDIO_DIR).path_join(relative)
 
 
-## Les bus viennent de `res://default_bus_layout.tres` (Général ← Musique, Effets, Voix, Interface ; compresseur puis
+## Les bus viennent de `res://default_bus_layout.tres` (Général ← Musique, Effets ← Ambiance, Voix, Interface ; compresseur puis
 ## limiteur sur Général, réverbération d'arène sur Effets — audit point 65). Repli : un bus déclaré dans `audio.json` mais absent du fichier est créé ici, envoyé vers Master.
 ## Le volume des bus appartient aux réglages du joueur (Settings.apply_audio) : il n'est jamais écrit ici.
 func _ensure_buses() -> void:
@@ -140,14 +144,35 @@ func _connect_combat_events() -> void:
 
 
 ## Son associé à un signal de combat (`audio.json` → `combat_events`), joué à la position de `subject`.
-## Les héros n'ont pas de son de mort d'ennemi.
+## Les héros n'ont pas de son de mort d'ennemi ; un ennemi meurt avec le son de son type (`death_event`).
 func _on_combat(signal_name: String, subject: Object) -> void:
 	var event := str((cfg.get("combat_events", {}) as Dictionary).get(signal_name, ""))
 	if event == "" or not is_instance_valid(subject) or not subject is Node3D:
 		return
-	if signal_name == "killed" and (subject as Node).is_in_group("player"):
-		return
+	if signal_name == "killed":
+		if (subject as Node).is_in_group("player"):
+			return
+		event = death_event(cfg, str(subject.get("enemy_id")) if "enemy_id" in subject else "")
 	play(event, (subject as Node3D).global_position)
+
+
+## Son de mort d'un ennemi (audit AAA 2026-12-09, constat 15) : celui de son type (`audio.json > enemy_deaths`), sinon
+## le générique `combat_events.killed` (« enemy_die »). Statique et pure pour être testée sans lecteur audio.
+##   AudioService.death_event(cfg, "tank")      # → "enemy_tank_death"
+##   AudioService.death_event(cfg, "inconnu")   # → "enemy_die"
+static func death_event(config: Dictionary, enemy_id: String) -> String:
+	var ev := str((config.get("enemy_deaths", {}) as Dictionary).get(enemy_id, ""))
+	if ev != "" and (config.get("events", {}) as Dictionary).has(ev):
+		return ev
+	return str((config.get("combat_events", {}) as Dictionary).get("killed", ""))
+
+
+## Vocalisation d'un type d'ennemi jouée avec sa préparation d'attaque (`audio.json > enemy_vocals`, constat 15).
+## "" si le type n'en a pas ou si l'événement n'est pas déclaré. Statique et pure.
+##   AudioService.vocal_event(cfg, "faucheur")   # → "enemy_faucheur_voc"
+static func vocal_event(config: Dictionary, enemy_id: String) -> String:
+	var ev := str((config.get("enemy_vocals", {}) as Dictionary).get(enemy_id, ""))
+	return ev if ev != "" and (config.get("events", {}) as Dictionary).has(ev) else ""
 
 
 func _on_damage_taken(packet: RefCounted, target: Object) -> void:
@@ -182,10 +207,104 @@ static func telegraph_event(config: Dictionary, enemy_id: String) -> String:
 	return ev if ev != "" and (config.get("events", {}) as Dictionary).has(ev) else "telegraph"
 
 
-## Joue la préparation d'attaque d'un ennemi (son de priorité 1, jamais coupé).
+## Joue la préparation d'attaque d'un ennemi (son de priorité 1, jamais coupé) et la vocalisation de son type
+## (priorité 3, constat 15), s'il en a une.
 ## Exemple : `Audio.play_telegraph(enemy_id, global_position)` au passage en phase WINDUP.
 func play_telegraph(enemy_id: String, at: Vector3) -> void:
 	play(telegraph_event(cfg, enemy_id), at)
+	var voc := vocal_event(cfg, enemy_id)
+	if voc != "":
+		play(voc, at)
+
+
+# --- Ambiance d'arène (constat 15) ------------------------------------------------------------------------------------
+
+## Lance en fondu la boucle d'ambiance `event_id` (`audio.json` → événement `amb_<arène>`, bus Ambiance), à la place de
+## celle qui jouait. "" ou un événement inconnu : coupe l'ambiance en cours. Rien sans écran (serveur dédié, tests).
+## Exemple : `Audio.play_ambience(MapCatalog.ambience(maps, map_id))` au chargement de l'arène.
+func play_ambience(event_id: String) -> void:
+	if event_id == _ambience_event and _ambience != null:
+		return
+	stop_ambience()
+	if event_id == "" or DisplayServer.get_name() == "headless" or not _streams.has(event_id):
+		return
+	var ev: Dictionary = cfg["events"][event_id]
+	var stream: AudioStream = (_streams[event_id] as Array)[0]
+	if "loop" in stream:
+		stream.set("loop", bool(ev.get("loop", true)))
+	_ambience = AudioStreamPlayer.new()
+	_ambience.stream = stream
+	_ambience.bus = resolve_bus(str(ev.get("bus", "")))
+	_ambience.volume_db = -60.0
+	_ambience_event = event_id
+	add_child(_ambience)
+	_ambience.play()
+	var target := float(ev.get("volume_db", 0.0)) + bus_trim_db(str(ev.get("bus", "")))
+	_ambience.create_tween().tween_property(_ambience, "volume_db", target, ambience_fade_s())
+
+
+## Coupe l'ambiance en cours en fondu (sortie de l'arène). Sans effet s'il n'y en a pas.
+## Exemple : `tree_exiting.connect(Audio.stop_ambience, CONNECT_ONE_SHOT)`.
+func stop_ambience() -> void:
+	_ambience_event = ""
+	if _ambience == null:
+		return
+	var old := _ambience
+	_ambience = null
+	if not is_instance_valid(old):
+		return
+	var tw := old.create_tween()
+	tw.tween_property(old, "volume_db", -60.0, ambience_fade_s())
+	tw.tween_callback(old.queue_free)
+
+
+## Événement d'ambiance en cours ("" si aucune).
+func ambience_event() -> String:
+	return _ambience_event
+
+
+## Durée des fondus d'ambiance en secondes (`audio.json > ambience_fade_s`).
+func ambience_fade_s() -> float:
+	return maxf(float(cfg.get("ambience_fade_s", 2.5)), 0.01)
+
+
+# --- Répliques parlées (GDD Sons & musique R10, constat 15) -----------------------------------------------------------
+
+## Événement d'une réplique (`audio.json > voice_events`) : « <clé>_<id> » s'il est déclaré dans la table (héros ou
+## boss précis), sinon la clé seule ; "" si aucune réplique n'est produite. Statique et pure.
+##   AudioService.voice_event(cfg, "boss_intro", "contremaitre")   # → "" tant qu'aucune voix n'est livrée
+static func voice_event(config: Dictionary, key: String, who := "") -> String:
+	var table: Dictionary = config.get("voice_events", {})
+	var events: Dictionary = config.get("events", {})
+	for k: String in ([key + "_" + who] if who != "" else []) + [key]:
+		var ev := str(table.get(k, ""))
+		if ev != "" and events.has(ev):
+			return ev
+	return ""
+
+
+## Une réplique peut-elle partir ? (R10 : au plus une toutes les `gap_ms`, jamais pendant un télégraphe P1 parti il y
+## a moins de `guard_ms`.) `last_voice_ms` / `last_p1_ms` < 0 : jamais. Statique et pure.
+##   AudioService.voice_allowed(10000, 1000, -1, 8000, 1000)   # → true
+static func voice_allowed(now_ms: int, last_voice_ms: int, last_p1_ms: int, gap_ms: int, guard_ms: int) -> bool:
+	if last_voice_ms >= 0 and now_ms - last_voice_ms < gap_ms:
+		return false
+	return last_p1_ms < 0 or now_ms - last_p1_ms >= guard_ms
+
+
+## Joue la réplique du moment `key` (hero_ult, hero_death, hero_level_up, boss_intro, boss_phase) pour `who` (id du
+## héros ou du boss), sur le bus Voix. Sans effet tant que `voice_events` est vide.
+## Exemple : `Audio.play_voice("boss_intro", global_position, boss_id)`.
+func play_voice(key: String, at: Variant = null, who := "") -> void:
+	var ev := voice_event(cfg, key, who)
+	if ev == "":
+		return
+	var now := Time.get_ticks_msec()
+	if not voice_allowed(now, _last_voice_ms, _last_p1_ms, int(float(cfg.get("voice_min_gap_s", 8.0)) * 1000.0),
+			int(float(cfg.get("voice_telegraph_guard_s", 1.0)) * 1000.0)):
+		return
+	_last_voice_ms = now
+	play(ev, at)
 
 
 ## Joue un événement. `at` = position 3D (ignorée pour les sons d'interface ou si null).
@@ -203,6 +322,8 @@ func play(event_id: String, at: Variant = null) -> void:
 	for id: int in decision["stop"]:
 		_stop(id)
 	voices.note_started(event_id, at, now)
+	if int(ev.get("priority", 3)) == VoiceModel.P1:
+		_last_p1_ms = now   # R10 : pas de réplique parlée sur un télégraphe (play_voice)
 	var stream := _pick_variant(event_id)
 	# Ducking (R2) : un télégraphe de boss baisse la musique et les P4 pendant sa durée
 	if VoiceModel.ducks(ev.get("duck", false), get_tree().get_first_node_in_group("boss") != null):
