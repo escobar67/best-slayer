@@ -1613,7 +1613,7 @@
 		"bpm": 120.0,
 		"beats_per_bar": 4,
 		"tempo": {
-			"arena": {"bpm": 96.0, "beats_per_bar": 4},
+			"arena": {"bpm": 80.0, "beats_per_bar": 4},
 			"boss_contremaitre": {"bpm": 110.0, "beats_per_bar": 4},
 			"boss_grand_recycleur": {"bpm": 120.0, "beats_per_bar": 4},
 			"boss_mere_crachat": {"bpm": 104.0, "beats_per_bar": 4},

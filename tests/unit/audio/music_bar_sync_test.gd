@@ -41,9 +41,10 @@ func test_tempo_comes_from_the_data_per_theme_with_defaults() -> void:
 	# Thème local : réglage du thème du même nom ; thème inconnu : valeurs par défaut des données
 	assert_vector(M.tempo_of("local_arena")).is_equal(M.tempo_of("arena"))
 	assert_vector(M.tempo_of("inconnu")).is_equal(Vector2(float(music["bpm"]), float(music["beats_per_bar"])))
-	# Arène 96 BPM en 4/4 (mesure de 2,5 s) : à 3 s, 2 s avant la barre suivante
+	# Au milieu de la 2e mesure de l'arène (tempo des données), il reste une demi-mesure avant la barre suivante
 	var t := M.tempo_of("arena")
-	assert_float(M.seconds_to_next_bar(3.0, t.x, int(t.y))).is_equal_approx(60.0 / t.x * t.y * 2.0 - 3.0, 0.0001)
+	var bar := 60.0 / t.x * t.y
+	assert_float(M.seconds_to_next_bar(bar * 1.5, t.x, int(t.y))).is_equal_approx(bar * 0.5, 0.0001)
 
 
 func test_defaults_apply_when_the_data_has_no_tempo() -> void:

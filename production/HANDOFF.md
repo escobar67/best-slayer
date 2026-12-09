@@ -11,17 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
-- 2026-12-07 (Claude, fil « Intégrer l'épée du Fantassin ») : **cape du Fantassin séparée du bras, main gauche
-  détendue** (2e retour de Juan David en jeu, après la PR 260 : « la cape est toujours collée au coude, elle n'est pas
-  séparée ; problème avec l'articulation de la main gauche »). Cause : le modèle Tripo n'a pas de bras sous la cape,
-  le tissu faisait manche et les clips lançaient le bras loin devant. 1) `patch_fantassin_tripo_glb.py` :
-  `CAPE_ARM_SHARE` 0,25, le tissu du bras va à la clavicule et au buste (2 405 → 63 sommets à plus de moitié sur le
-  bras). 2) Nouveau `src/gameplay/player/bras_sous_cape.gd` (SkeletonModifier3D, nœud `BrasSousCape` de
-  `chr_fantassin_tripo.tscn`) : après l'animation, écart du bras gauche à son repos borné à 22°, poignet à 25°, doigts
-  (soudés dans le maillage) ramenés à 85 % vers leur repos. Torsion gardée. Réglages exposés sur le nœud. Test
-  `tests/unit/player/fantassin_bras_sous_cape_test.gd` (échoue sur le GLB de la PR 260 : 2 385 sommets). Captures
-  `production/qa/evidence/fantassin-cape-bras-2026-12-07/`. Reste : le bras gauche balance moins en course et en coup,
-  à juger en jeu.
+- 2026-12-09 (Claude, audit AAA constat 1, choix de Juan David « pistes CC0 ») : **musique de combat publiée**.
+  `assets/audio/music/arena.ogg` = « Determined Pursuit (Epic Orchestra Loop) » d'emmama (OpenGameArt, CC0, boucle
+  108 s), en mode piste unique (`music_model.gd > resolve_files`). Les couches provisoires `arena_1/2.wav` (sans
+  `arena_0`) sont retirées et `gen_music_placeholders.py` ne les recrée plus. Tempo `audio.json > music.tempo.arena`
+  96 → 80 BPM (36 mesures pile sur la boucle), data_version 166. Crédit dans `assets/audio/CREDITS.md`. Dans
+  l'éditeur de Juan David, `match_theme` (nordic_match.wav local) reste prioritaire ; arena.ogg joue partout ailleurs.
+  Vérif : `tools/qa/verif_musique_combat.gd`.
 - 2026-12-08 (Claude, fil « Casser la monotonie : effets et mouvements ») : retour de Juan David après l'audit :
   ce qui gêne, c'est la monotonie. Constat depuis la caméra de jeu : une vague qui charge **marche au pas** (le clip
   `move` repartait de 0 pour tous au même instant), **tous les ennemis meurent du même geste**, et le héros **glisse
@@ -2769,6 +2765,18 @@
   (`bs-avance` = point d'entrée « avance », `bs-livraison` = branche/commits/PR, `bs-studio` + 15 équipes `bs-team-*`) ;
   autorisations git/gh non destructives ajoutées dans `.claude/settings.json`. Livraison par PR (pas de push direct sur `main`).
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
+
+- 2026-12-07 (Claude, fil « Intégrer l'épée du Fantassin ») : **cape du Fantassin séparée du bras, main gauche
+  détendue** (2e retour de Juan David en jeu, après la PR 260 : « la cape est toujours collée au coude, elle n'est pas
+  séparée ; problème avec l'articulation de la main gauche »). Cause : le modèle Tripo n'a pas de bras sous la cape,
+  le tissu faisait manche et les clips lançaient le bras loin devant. 1) `patch_fantassin_tripo_glb.py` :
+  `CAPE_ARM_SHARE` 0,25, le tissu du bras va à la clavicule et au buste (2 405 → 63 sommets à plus de moitié sur le
+  bras). 2) Nouveau `src/gameplay/player/bras_sous_cape.gd` (SkeletonModifier3D, nœud `BrasSousCape` de
+  `chr_fantassin_tripo.tscn`) : après l'animation, écart du bras gauche à son repos borné à 22°, poignet à 25°, doigts
+  (soudés dans le maillage) ramenés à 85 % vers leur repos. Torsion gardée. Réglages exposés sur le nœud. Test
+  `tests/unit/player/fantassin_bras_sous_cape_test.gd` (échoue sur le GLB de la PR 260 : 2 385 sommets). Captures
+  `production/qa/evidence/fantassin-cape-bras-2026-12-07/`. Reste : le bras gauche balance moins en course et en coup,
+  à juger en jeu.
 
 ## En cours
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
