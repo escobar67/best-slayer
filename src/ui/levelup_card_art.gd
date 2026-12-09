@@ -22,7 +22,7 @@ static func data() -> Dictionary:
 	return _data
 
 
-## Clé d'emblème d'un objet : Unique → objet → héros du kit → famille → repli. Pure (testable sans scène).
+## Clé d'emblème d'un objet : Unique → objet → héros du kit (et pièce du kit) → famille → repli. Pure (testable sans scène).
 static func art_key(item: Dictionary, art: Dictionary) -> String:
 	if LevelupModel.is_unique(item):
 		return str(art.get("unique", "unique"))
@@ -33,6 +33,11 @@ static func art_key(item: Dictionary, art: Dictionary) -> String:
 	var by_hero: Dictionary = art.get("heroes", {})
 	var hero := str(item.get("hero", ""))
 	if by_hero.has(hero):
+		# Audit AAA 2026-12-09 constat 21 : un médaillon par pièce du kit (attaque, compétence, ultime, passif),
+		# sinon deux objets du même héros sur deux pièces différentes avaient la même icône.
+		var kit := str(item.get("kit", ""))
+		if (art.get("hero_kits", []) as Array).has(kit):
+			return "%s_%s" % [by_hero[hero], kit]
 		return str(by_hero[hero])
 	var by_family: Dictionary = art.get("families", {})
 	var family := str(item.get("family", ""))

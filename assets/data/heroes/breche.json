@@ -456,5 +456,47 @@
 				]
 			}
 		}
-	}
+	},
+	"combo_help": [
+		{
+			"name": "Mur d'acier",
+			"input": "Clic maintenu, relâcher",
+			"effect": "Garde de face puis Poussée des remparts."
+		},
+		{
+			"name": "Bond du bélier",
+			"input": "Clic puis saut",
+			"effect": "Bond vers l'avant dans la direction voulue."
+		},
+		{
+			"name": "Chute du rempart",
+			"input": "Saut + clic",
+			"effect": "Cercle d'impact puis faille en ligne devant lui."
+		},
+		{
+			"name": "Riposte de faille",
+			"input": "Relancer les remparts juste après un coup encaissé en garde",
+			"effect": "Les remparts traversent et étourdissent."
+		},
+		{
+			"name": "Bélier blindé",
+			"input": "Dash en garde",
+			"effect": "Consomme la garde et renforce l'onde d'arrivée."
+		},
+		{
+			"name": "Rupture chargée",
+			"input": "Clic juste après une Poussée à pleine charge",
+			"effect": "Lance la Rupture aussitôt, sans les coups 1 et 2."
+		},
+		{
+			"name": "Ancre de rempart",
+			"input": "Plongée juste après la Rupture, près de son point",
+			"effect": "La faille part du point de convergence, dégâts doublés."
+		},
+		{
+			"name": "Bastion relevé",
+			"input": "Ultime lancé en garde avec du stock",
+			"effect": "Laisse des murs qui détruisent les projectiles."
+		}
+	]
 }

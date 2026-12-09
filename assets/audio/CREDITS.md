@@ -15,7 +15,9 @@ versionnées : le dépôt doit rester **privé** tant qu'il contient ces sons mo
 
 `hub.ogg` est [Cathedral in the forest](https://opengameart.org/content/cathedral-in-the-forest-ambient-loop) de congusbongus, publiée sous [CC0](https://creativecommons.org/publicdomain/zero/1.0/). La piste tourne en boucle dans le hub et le tutoriel.
 
-Les couches provisoires restantes de l’arène et des boss proviennent de `tools/gen_music_placeholders.py` (synthèse maison).
+`arena.ogg` (musique de combat des vagues) est [Determined Pursuit (Epic Orchestra Loop)](https://opengameart.org/content/determined-pursuit-epic-orchestra-loop) d’emmama, publiée sous [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Boucle de 108 s, convertie du WAV d’origine en OGG Vorbis (q5) ; tempo relevé à 80 BPM (`audio.json > music.tempo.arena`).
+
+Les couches provisoires restantes des boss proviennent de `tools/gen_music_placeholders.py` (synthèse maison).
 
 ## Fichiers attendus (à produire) — epic Sons & musique, 2026-11-12
 

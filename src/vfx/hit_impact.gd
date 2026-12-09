@@ -11,6 +11,7 @@ extends RefCounted
 
 const SHADER := preload("res://assets/shaders/fx_hit_impact.gdshader")
 const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
+const GameData := preload("res://src/core/game_data.gd")
 
 ## Force du coup : coup de combo, coup lourd (finisher, critique, compétence), coup de zone (sans entaille).
 const LIGHT := 0
@@ -193,28 +194,70 @@ static func _layer(parent: Node, pos: Vector3, mode: int, color: Color, size: fl
 	return 1
 
 
-## Lumière brève partagée par les effets des héros, soumise au même plafond (`cap` lumières vivantes au plus).
-## Renvoie vrai si la lumière a été créée.
+## Lumière brève partagée par les effets des héros, soumise au même plafond : `cap` lumières vivantes au plus, et jamais
+## moins que `impact > lights_max` (lumières des attaques, 2026-12-08). Renvoie vrai si la lumière a été créée.
 static func flash_light(parent: Node, pos: Vector3, color: Color, energy: float, light_range: float, life: float,
 		cap := 4) -> bool:
-	if parent == null or not parent.is_inside_tree() or _lights_alive >= cap:
+	if parent == null or not parent.is_inside_tree() or _lights_alive >= maxi(cap, int(_impact_cfg().get("lights_max", 4))):
 		return false
 	_flash_light(parent, pos, color, energy, light_range, life)
 	return true
 
 
+## Lumière d'un impact au sol (pilon d'un boss, coup de bouclier du Tank, explosion d'un Pétard, plongeon du héros ;
+## appelée par `Fx.impact`) : énergie selon le rayon, réglages `impact > ground_light`. Rien en qualité basse ni en mode
+## photosensible (`photosensitive > lights`). Renvoie vrai si la lumière a été créée.
+##   HitImpact.ground_light(parent, centre, 4.0, Color("#E0331F"), 2, false)
+static func ground_light(parent: Node, pos: Vector3, radius: float, color: Color, quality: int, photo: bool) -> bool:
+	var cfg := _impact_cfg()
+	var g: Dictionary = cfg.get("ground_light", {})
+	if g.is_empty() or quality < int(g.get("min_quality", 1)):
+		return false
+	if photo and not bool((cfg.get("photosensitive", {}) as Dictionary).get("lights", true)):
+		return false
+	var e := ground_energy(g, radius)
+	return flash_light(parent, pos + Vector3.UP * (float(g.get("height", 1.0)) - 0.4), color, e,
+		maxf(radius * float(g.get("range_mult", 2.0)), float(g.get("range_min", 4.0))), float(g.get("life_s", 0.3)))
+
+
+## Énergie de la lumière d'un impact au sol de rayon `radius` (m), plafonnée. Pure.
+##   ground_energy({"energy": 2.0, "energy_per_m": 0.5, "max_energy": 6.0}, 4.0) == 4.0
+static func ground_energy(g: Dictionary, radius: float) -> float:
+	return minf(float(g.get("energy", 2.0)) + float(g.get("energy_per_m", 0.5)) * radius, float(g.get("max_energy", 6.0)))
+
+
+## Énergie, portée et durée réellement données à une lumière d'attaque : celles de l'appelant × `impact > light_boost`
+## (rendu AAA du 2026-12-08 : lumières trop faibles et trop brèves pour éclairer le sol et les murs). Pure.
+##   boosted({"energy_mult": 2.0, "range_mult": 1.5, "life_mult": 1.5}, 1.0, 4.0, 0.2) == Vector3(2.0, 6.0, 0.3)
+static func boosted(boost: Dictionary, energy: float, light_range: float, life: float) -> Vector3:
+	return Vector3(energy * float(boost.get("energy_mult", 1.0)), light_range * float(boost.get("range_mult", 1.0)),
+		life * float(boost.get("life_mult", 1.0)))
+
+
+static func _impact_cfg() -> Dictionary:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		return {}
+	return GameData.get_domain("feedback").get("impact", {})
+
+
 static func _flash_light(parent: Node, pos: Vector3, color: Color, energy: float, light_range: float, life: float) -> void:
+	var boost: Dictionary = _impact_cfg().get("light_boost", {})
+	var v := boosted(boost, energy, light_range, life)
 	var light := OmniLight3D.new()
-	light.light_color = color.lerp(Color.WHITE, 0.25)
-	light.light_energy = energy
-	light.omni_range = light_range
-	light.omni_attenuation = 1.6
+	light.light_color = color.lerp(Color.WHITE, float(boost.get("white_mix", 0.25)))
+	light.light_energy = v.x
+	light.omni_range = v.y
+	light.omni_attenuation = float(boost.get("attenuation", 1.6))
 	light.shadow_enabled = false
-	light.light_specular = 0.6
+	light.light_specular = float(boost.get("specular", 0.6))
 	parent.add_child(light)
 	light.global_position = pos + Vector3(0.0, 0.4, 0.0)
 	_lights_alive += 1
 	light.tree_exiting.connect(func() -> void: _lights_alive = maxi(_lights_alive - 1, 0))
 	var tw := light.create_tween()
-	tw.tween_property(light, "light_energy", 0.0, maxf(life, 0.02)).set_ease(Tween.EASE_IN)
+	# Montée très brève puis extinction : l'éclair se lit comme un coup, pas comme une ampoule
+	light.light_energy = 0.0
+	var rise := clampf(float(boost.get("rise_s", 0.03)), 0.0, v.z * 0.5)
+	tw.tween_property(light, "light_energy", v.x, rise)
+	tw.tween_property(light, "light_energy", 0.0, maxf(v.z - rise, 0.02)).set_ease(Tween.EASE_IN)
 	tw.tween_callback(light.queue_free)

@@ -13,6 +13,7 @@ const GameData := preload("res://src/core/game_data.gd")
 const FonderieDecor := preload("res://src/levels/fonderie/fonderie_decor.gd")
 const FLOOR_SHADER := preload("res://assets/shaders/fonderie_floor.gdshader")
 const StoneRelief := preload("res://src/levels/arena/stone_relief.gd")
+const PbrFloor := preload("res://src/levels/arena/pbr_floor.gd")
 
 ## Demi-côté de la cour jouable (face intérieure du muret), en m.
 var half := 24.0
@@ -108,7 +109,9 @@ func _build_floor(geo: Node3D) -> void:
 	# Relief des dalles (rendu AAA du 2026-12-06) : arêtes biseautées et usées, grain, taches
 	var relief: Dictionary = GameData.get_domain("arena_fonderie").get("relief", {})
 	StoneRelief.apply(mat, relief.get("floor", {}))
-	mi.material_override = mat
+	# Sol PBR (rendu AAA, 2026-12-07) : vraies textures CC0 à la place des aplats ci-dessus (`arena_fonderie.json > floor`)
+	var pbr := PbrFloor.make(GameData.get_domain("arena_fonderie").get("floor", {}), half)
+	mi.material_override = pbr if pbr != null else mat
 	body.add_child(mi)
 
 

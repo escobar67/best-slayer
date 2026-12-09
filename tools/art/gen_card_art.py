@@ -10,6 +10,7 @@ sombre) avec une ligne d'énergie émissive et un halo de sa couleur d'accent. L
 (halo derrière l'emblème, `levelup_card.gd`), pour qu'un même emblème serve aux six raretés.
 
 Usage : python3 tools/art/gen_card_art.py   (depuis la racine du dépôt ; ~20 s)
+       python3 tools/art/gen_card_art.py --kits   (seulement les emblèmes héros + pièce du kit)
 """
 from __future__ import annotations
 
@@ -499,6 +500,75 @@ def render_background():
     return Image.fromarray((np.clip(col, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB")
 
 
+# --------------------------------------------------------------------------------------------------------------------
+# Pièces du kit (audit AAA 2026-12-09, constat 21) : l'emblème du héros + un médaillon de la pièce du kit en bas à
+# droite, pour que deux objets du même héros sur deux pièces différentes n'aient plus la même icône.
+# --------------------------------------------------------------------------------------------------------------------
+
+def kit_glyph_attack(x, y):
+    """Deux entailles en diagonale : l'attaque de base."""
+    return union(capsule(x, y, -0.42, -0.30, 0.30, 0.42, 0.09), capsule(x, y, -0.30, -0.46, 0.42, 0.26, 0.05))
+
+
+def kit_glyph_skill(x, y):
+    """Losange : la compétence."""
+    return polygon(x, y, [(0.0, 0.52), (0.40, 0.0), (0.0, -0.52), (-0.40, 0.0)])
+
+
+def kit_glyph_ultimate(x, y):
+    """Étoile à quatre branches : l'ultime."""
+    arms = union(polygon(x, y, [(0.0, 0.62), (0.13, 0.0), (0.0, -0.62), (-0.13, 0.0)]),
+                 polygon(x, y, [(0.62, 0.0), (0.0, 0.13), (-0.62, 0.0), (0.0, -0.13)]))
+    return union(arms, circle(x, y, 0, 0, 0.16))
+
+
+def kit_glyph_passive(x, y):
+    """Anneau et point : le passif, toujours actif."""
+    return union(ring(x, y, 0, 0, 0.40, 0.07), circle(x, y, 0, 0, 0.13))
+
+
+KIT_GLYPHS = {
+    "attack": kit_glyph_attack,
+    "skill": kit_glyph_skill,
+    "ultimate": kit_glyph_ultimate,
+    "passive": kit_glyph_passive,
+}
+## Taille du médaillon par rapport à l'emblème (posé en bas à droite, par-dessus l'emblème du héros).
+KIT_BADGE_SCALE = 0.52
+
+
+def render_kit_badge(kit, accent, seed):
+    x, y = grid(EMBLEM_PX)
+    body = circle(x, y, 0, 0, 0.86)
+    # Glyphe agrandi (lisible à ~50 px sur la carte) et liseré d'énergie autour du médaillon.
+    glyph = KIT_GLYPHS[kit](x / 1.25, y / 1.25) * 1.25
+    energy = union(glyph, ring(x, y, 0, 0, 0.74, 0.035))
+    return render_emblem(body, energy, accent, (0.22, 0.25, 0.30), seed=seed, bevel=0.08, glow=0.10)
+
+
+def compose_kit_emblem(hero_img, badge_img):
+    n = EMBLEM_PX
+    out = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    out.alpha_composite(hero_img, (0, 0))
+    bs = int(n * KIT_BADGE_SCALE)
+    out.alpha_composite(badge_img.resize((bs, bs), Image.LANCZOS), (n - bs, n - bs))
+    return out
+
+
+def main_kits() -> None:
+    """emblem_<héros>_<pièce>.png pour les 4 héros et les 4 pièces du kit (les autres emblèmes ne bougent pas)."""
+    x, y = grid(EMBLEM_PX)
+    heroes = ["fantassin", "severe", "breche", "demain_9"]
+    for hi, hero in enumerate(heroes):
+        fn, accent, metal = EMBLEMS[hero]
+        body, energy = fn(x, y)
+        hero_img = render_emblem(body, energy, accent, metal, seed=11 + list(EMBLEMS).index(hero))
+        for ki, kit in enumerate(KIT_GLYPHS):
+            badge = render_kit_badge(kit, accent, seed=70 + hi * 4 + ki)
+            compose_kit_emblem(hero_img, badge).save(os.path.join(OUT, f"emblem_{hero}_{kit}.png"), optimize=True)
+            print("emblème", hero, kit)
+
+
 def main() -> None:
     os.makedirs(OUT, exist_ok=True)
     render_background().save(os.path.join(OUT, "art_bg.png"), optimize=True)
@@ -510,4 +580,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if "--kits" in sys.argv:
+        main_kits()
+    else:
+        main()
+        main_kits()

@@ -1,0 +1,4 @@
+Téléchargement de Godot 4.7.2…
+Overall Summary: 3053 test cases | 0 errors | 0 failures | 0 flaky | 0 skipped | 0 orphans |
+Total execution time: 23min 11s 856ms
+EXIT 0

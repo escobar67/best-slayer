@@ -6,7 +6,8 @@ extends SceneTree
 ## Windows : "<Godot_v4.7.2-stable_win64_console.exe>" --path . -s res://tools/qa/capture_combat.gd -- apres
 
 const OUT := "res://production/qa/evidence/"
-const DATE := "2026-11-15"
+## Date du nom de fichier : celle du jour (elle était figée au 2026-11-15).
+var DATE := Time.get_date_string_from_system()
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const SCENES := {
 	"faucheur": "res://src/gameplay/enemies/enemy.tscn",
@@ -38,8 +39,25 @@ func _wait(n: int) -> void:
 		await process_frame
 
 
+## Attend `seconds` de jeu en retirant les gemmes d'XP : sans montée de niveau, l'écran « Niveau 2 ! » ne recouvre plus
+## les captures de mêlée, dash et vague (audit extérieur du 2026-12-08 : images 5 à 8 des 4 héros perdues). Si une offre
+## s'ouvre quand même, la première carte est prise et la partie reprend.
 func _wait_s(seconds: float) -> void:
-	await create_timer(seconds).timeout
+	var timer := create_timer(seconds)
+	while timer.time_left > 0.0:
+		for g: Node in get_nodes_in_group("xp_gem"):
+			g.queue_free()
+		_dismiss_levelup()
+		await process_frame
+
+
+func _dismiss_levelup() -> void:
+	var ui := current_scene.get_node_or_null("LevelUpUI") if current_scene != null else null
+	if ui != null and bool(ui.get("_open")):
+		ui.set("_opened_ms", -100000)
+		ui.call("_pick", 0)
+	if paused:
+		paused = false
 
 
 func _shot(name: String) -> void:

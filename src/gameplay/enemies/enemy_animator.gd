@@ -15,6 +15,7 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const EnemyDissolve := preload("res://src/vfx/enemy_dissolve.gd")
 const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
+const CrowdVariety := preload("res://src/vfx/crowd_variety.gd")
 ## Priorité « ambiance » du budget de lisibilité (readability_model.gd > P4) pour les braises de la dissolution.
 const P4_AMBIENT := 4
 
@@ -48,6 +49,9 @@ var _lean := 0.0
 var _crouch := 0.0
 var _hold_left := 0.0
 var _clock := 0.0
+## Variété de la foule (2026-12-08, crowd_variety.gd) : réglages (vide = ancien comportement) et graine de l'instance.
+var _variety := {}
+var _vid := 0
 
 
 ## Branche l'animateur sur `p_enemy` ; `model` est le GLB instancié (enfant de ce nœud).
@@ -58,6 +62,8 @@ func setup(p_enemy: Node3D, model: Node, p_enemy_id: String) -> void:
 	if player == null:
 		return
 	prepare_player(player)
+	_variety = CrowdVariety.config(GameData.get_domain("feedback"))
+	_vid = enemy.get_instance_id()
 	_last_health = float(enemy.get("health"))
 	if enemy.has_signal("ai_phase_changed"):
 		enemy.connect("ai_phase_changed", _on_phase_changed)
@@ -196,12 +202,19 @@ func _windup_time() -> float:
 func _play(clip: String, rate := 1.0, restart := false) -> void:
 	if not player.has_animation(clip):
 		return
+	# Chaque ennemi a son allure (idle, move, hit, death ; jamais la préparation ni le coup, calés sur le télégraphe)
+	rate *= CrowdVariety.rate_mult(_variety, _vid, clip)
 	if clip == current and not restart:
 		player.speed_scale = rate
 		return
 	player.play(clip, BLEND)
 	if restart:
 		player.seek(0.0, true)
+	else:
+		# Une vague qui se met en marche ne marche plus au pas : chacun reprend sa boucle à sa propre phase
+		var start := CrowdVariety.loop_start(_variety, _vid, clip, player.get_animation(clip).length)
+		if start > 0.0:
+			player.seek(start, true)
 	player.speed_scale = rate
 	current = clip
 
@@ -244,10 +257,12 @@ func _make_corpse(xf: Transform3D) -> void:
 	var tween := corpse.create_tween()
 	for m: BaseMaterial3D in mats:
 		tween.parallel().tween_property(m, "emission_energy_multiplier", 0.0, 0.15)
-	player.speed_scale = 1.0
+	var death_rate := CrowdVariety.rate_mult(_variety, _vid, "death")
+	player.speed_scale = death_rate
 	player.play("death", 0.05)
 	current = "death"
-	var length := player.get_animation("death").length if player.has_animation("death") else 0.5
+	var length := (player.get_animation("death").length if player.has_animation("death") else 0.5) / death_rate
+	_stage_death(corpse, xf)
 	var cfg := EnemyDissolve.config(GameData.get_domain("feedback"))
 	if not bool(cfg.get("enabled", true)):
 		# Ancien comportement (réglage enabled = false) : le corps reste au sol puis s'enfonce d'un bloc
@@ -265,6 +280,34 @@ func _make_corpse(xf: Transform3D) -> void:
 	var dissolve := corpse.create_tween()
 	dissolve.tween_interval(float(plan["start"]))
 	dissolve.tween_callback(_start_dissolve.bind(corpse, cfg, tint, pattern_seed, size, float(plan["duration"])))
+
+
+## Mise en scène propre à chaque mort (2026-12-08, crowd_variety.gd > death_plan) : la dépouille fait face au coup
+## qui l'a tuée, glisse dans son sens (plus loin sur un coup lourd) et bascule en arrière d'un angle qui lui est propre.
+## Présentation seule : la dépouille n'a ni collision ni groupe.
+func _stage_death(corpse: Node3D, xf: Transform3D) -> void:
+	if _variety.is_empty() or not is_instance_valid(enemy):
+		return
+	var origin: Vector3 = enemy.get("last_hit_origin")
+	var killer: Variant = enemy.get("killer")
+	if origin == Vector3.ZERO and killer is Node3D and is_instance_valid(killer):
+		origin = (killer as Node3D).global_position
+	var plan := CrowdVariety.death_plan(_variety, _vid, xf.origin, origin, -xf.basis.z, bool(enemy.get("last_hit_heavy")))
+	corpse.rotate_y(float(plan["yaw"]))
+	var tween := corpse.create_tween().set_parallel(true)
+	var push: Vector3 = plan["push"]
+	var slide := float(plan["slide_m"])
+	if slide > 0.0:
+		var s := maxf(float(plan["slide_s"]), 0.01)
+		tween.tween_property(corpse, "position:x", corpse.position.x + push.x * slide, s) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.tween_property(corpse, "position:z", corpse.position.z + push.z * slide, s) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var tip := float(plan["tip"])
+	if absf(tip) > 0.0001:
+		# + = vers l'arrière (rotation.x = −penché avant, voir _apply_weight)
+		tween.tween_property(self, "rotation:x", tip, float(plan["slide_s"]) * 1.6) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 ## Début de la dissolution : matériaux remplacés, avancement 0 → 1, léger affaissement, braises et suie ; la

@@ -185,10 +185,18 @@ func clip(name: String, at: float, in_place := false) -> Array:
 		if map.has(bone + ":pos"):
 			tr.origin = anim.position_track_interpolate(int(map[bone + ":pos"]), t)
 		if in_place and skeleton.get_bone_parent(i) < 0:
+			# Hauteur seule, mesurée selon le haut du MODÈLE : le squelette Tripo est couché (son haut est son +Z)
 			var rest := skeleton.get_bone_rest(i).origin
-			tr.origin = Vector3(rest.x, tr.origin.y, rest.z)
+			var up := _skeleton_up()
+			tr.origin = rest + up * (tr.origin - rest).dot(up)
 		out[i] = tr
 	return out
+
+
+## Haut du modèle (`frame`) exprimé dans le repère du squelette.
+func _skeleton_up() -> Vector3:
+	var basis := PoseBuilder._relative(skeleton, frame).basis.orthonormalized() if frame != null else Basis.IDENTITY
+	return (basis.inverse() * Vector3.UP).normalized()
 
 
 func _track_map(name: String, anim: Animation) -> Dictionary:

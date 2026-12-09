@@ -27,8 +27,17 @@ func _skeleton(model: Node3D) -> Skeleton3D:
 	return model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 
 
+## Os nommé comme sur les anciens squelettes ; les modèles Tripo (2026-12-07) le préfixent « mixamorig_ ».
+func _bone(skeleton: Skeleton3D, bone: String) -> int:
+	var b := skeleton.find_bone(bone)
+	if b < 0:
+		b = skeleton.find_bone("mixamorig_" + bone)
+	assert_int(b).override_failure_message("os absent : " + bone).is_greater_equal(0)
+	return b
+
+
 func _bone_world(skeleton: Skeleton3D, bone: String) -> Vector3:
-	return (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone))).origin
+	return (skeleton.global_transform * skeleton.get_bone_global_pose(_bone(skeleton, bone))).origin
 
 
 func _pose_at(player: AnimationPlayer, clip: String, time: float) -> void:
@@ -54,7 +63,9 @@ func test_severe_rest_and_levitation_hang_arms_close_to_vertical() -> void:
 
 
 func test_severe_spines_follow_the_spine2_bone() -> void:
-	var model := _model("severe")
+	# Épines de l'ancien modèle (le modèle Tripo du 2026-12-07 porte les siennes, peintes sur la tête)
+	var model := auto_free((load(Roster.LEGACY_MODELS["severe"]) as PackedScene).instantiate()) as Node3D
+	add_child(model)
 	var player := _playback(model)
 	var skeleton := _skeleton(model)
 	var spines := model.find_child("Epines", true, false) as Node3D
@@ -114,6 +125,8 @@ func _lowest_foot(skeleton: Skeleton3D, rest := false) -> float:
 	for names in [["LeftToeBase", "LeftFoot"], ["RightToeBase", "RightFoot"]]:
 		for bone_name: String in names:
 			var bone := skeleton.find_bone(bone_name)
+			if bone < 0:
+				bone = skeleton.find_bone("mixamorig_" + bone_name)   # modèle Tripo (2026-12-07)
 			if bone >= 0:
 				var pose := skeleton.get_bone_global_rest(bone) if rest else skeleton.get_bone_global_pose(bone)
 				lowest = minf(lowest, (skeleton.global_transform * pose).origin.y)

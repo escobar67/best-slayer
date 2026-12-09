@@ -2,13 +2,20 @@ extends SceneTree
 ## Captures des boss épiques depuis la caméra de jeu (2026-12-03) : entrée (carte-titre, barre qui se remplit),
 ## combat (traîne de dégâts), changement de phase, boss final à 3 phases.
 ## Linux : xvfb-run -a -s "-screen 0 1600x900x24" <godot> --path . --rendering-driver opengl3 --resolution 1600x900 \
-##   -s res://tools/qa/capture_boss_epique.gd
+##   -s res://tools/qa/capture_boss_epique.gd [-- <dossier>]
 ## Windows : "<Godot_v4.7.2-stable_win64_console.exe>" --path . -s res://tools/qa/capture_boss_epique.gd
+## 2026-12-09 (audit extérieur du 2026-12-08 : image 6 sans boss, héros mort deux fois) : le héros ne subit plus rien
+## (comme au hub), les ennemis ordinaires sont retirés avant chaque boss, l'offre de récompense est vraiment choisie, et la dernière image
+## n'est prise que si le boss final est vivant à l'écran (sinon le journal dit « ECHEC »).
 
-const OUT := "res://production/qa/evidence/boss-epique-2026-12-03/"
+var OUT := "res://production/qa/evidence/boss-epique-2026-12-03/"
 
 
 func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		OUT = "res://production/qa/evidence/%s/" % args[0]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	_run.call_deferred()
 
 
@@ -53,9 +60,9 @@ func _run() -> void:
 	await _wait(40)
 	var wm := current_scene.get_node("WaveManager")
 	var player := get_first_node_in_group("player") as Node3D
-	for e in get_nodes_in_group("enemy"):
-		if not e.is_in_group("boss"):
-			e.queue_free()
+	# Le héros est un caméraman : il ne meurt pas (sinon la caméra de K.O. filme le sol au lieu du boss)
+	player.set("hub_mode", true)
+	_clear_adds()
 	var boss := _boss(wm, player, "contremaitre", false)
 	await _wait(4)
 	_freeze_card(true)
@@ -83,9 +90,11 @@ func _run() -> void:
 	await _wait(10)
 	# L'offre de récompense du boss met le jeu en pause : la refermer pour enchaîner sur le boss final
 	var offer := current_scene.get_node_or_null("LevelUpUI")
-	if offer != null:
-		offer.set("visible", false)
+	if offer != null and bool(offer.get("_open")):
+		offer.set("_opened_ms", -100000)
+		offer.call("_pick", 0)
 	paused = false
+	_clear_adds()
 	await _wait(30)
 	boss = _boss(wm, player, "grand_recycleur", true)
 	await _wait(90)
@@ -94,5 +103,15 @@ func _run() -> void:
 	await _wait(60)
 	_hit(boss, player, mx * 0.05)
 	await _wait(30)
+	var alive := is_instance_valid(boss) and not bool(boss.get("is_dead"))
+	var seen := alive and (player.get("camera") as Camera3D).is_position_in_frustum(boss.global_position + Vector3.UP * 2.0)
+	print("BOSS ", "OK" if seen else "ECHEC", " boss final vivant=%s à l'écran=%s" % [alive, seen])
 	await _shot("6-final-3-phases.jpg")
-	quit()
+	quit(0 if seen else 1)
+
+
+## Retire les ennemis ordinaires (une vague a pu partir pendant le chargement) : les images montrent le boss.
+func _clear_adds() -> void:
+	for e in get_nodes_in_group("enemy"):
+		if not e.is_in_group("boss"):
+			e.queue_free()

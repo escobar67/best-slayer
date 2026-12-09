@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/characters/chr_demain_9_tripo.glb" id="1_rig"]
+[ext_resource type="AnimationLibrary" path="res://assets/animations/demain_9_tripo.res" id="2_clips"]
+
+[node name="Demain9" type="Node3D"]
+metadata/rig = "tripo"
+
+[node name="Rig" parent="." instance=ExtResource("1_rig")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 0)
+
+[node name="RosterMotion" type="AnimationPlayer" parent="Rig"]
+libraries = {
+&"": ExtResource("2_clips")
+}
+autoplay = "Idle_Loop"

@@ -4,6 +4,7 @@ extends CharacterBody3D
 ## points de vie, expérience, objets et leurs effets spéciaux.
 ## Réglages de base : Inspecteur de Godot. Objets et progression : dossier data/.
 
+const HeroLeanScript := preload("res://src/gameplay/player/hero_lean.gd")
 const BoomerangScript := preload("res://src/gameplay/player/boomerang.gd")
 const ObsidianShard := preload("res://src/vfx/obsidian_shard.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
@@ -34,6 +35,7 @@ const HeroMoves := preload("res://src/gameplay/player/hero_moves.gd")
 const Transformations := preload("res://src/gameplay/items/transformations.gd")
 const ItemPickupFx := preload("res://src/vfx/item_pickup_fx.gd")
 const TransformationAura := preload("res://src/vfx/transformation_aura.gd")
+const HeroLight := preload("res://src/vfx/hero_light.gd")
 
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
 @export var hero_id := "fantassin"
@@ -405,6 +407,11 @@ func _ready() -> void:
 	_entrance.name = "HeroEntrance"
 	add_child(_entrance)
 	_entrance.call("setup", self, body)
+	# Penché du corps dans l'élan, le freinage et les virages (2026-12-08, présentation seule, hero_lean.gd)
+	var lean := HeroLeanScript.new()
+	lean.name = "HeroLean"
+	add_child(lean)
+	lean.call("setup", self)
 	Combat.events().killed.connect(_on_combat_killed)
 	Combat.events().hit_landed.connect(_on_hit_landed_for_ult)
 	Combat.events().interrupted.connect(_on_combat_interrupted)
@@ -2042,7 +2049,8 @@ func _on_boomerang_caught() -> void:
 	if hero_id == "fantassin" and FantassinFx.enabled(self):
 		FantassinFx.blade_catch(get_parent(), global_position + Vector3.UP * 1.2)
 	_skill_cooldown_left *= 1.0 - skill_catch_refund
-	_flash(HERO_ENERGY)
+	if bool(_hero_light().get("body_flash_on_catch", true)):
+		_flash(HERO_ENERGY)
 	if _manual_recall and not _dead:
 		_return_cut_ticks = int(hero.get("skill", {}).get("return_cut_ticks", 18))
 		_pulse_sword(3.5)
@@ -3002,15 +3010,23 @@ func _attach_weapon_auras(visual: Node3D) -> void:
 
 
 
+## Réglages de la lumière des attaques (`feedback.json > hero_light`) ; vide si les données ne sont pas chargées.
+func _hero_light() -> Dictionary:
+	return HeroLight.cfg()
+
+
+## Montée brève de l'éclat de l'épée sur un coup. Retenue (`feedback.json > hero_light`, 2026-12-08) : la lumière du
+## coup vient de la traîne et de l'impact, pas de l'arme qui s'allumait à 3,7-5,8 à chaque coup.
 func _pulse_sword(strength: float) -> void:
-	WeaponAura.pulse(self, _weapon_aura, 0.6 + strength * 0.42, 0.34)
+	var aura_peak := HeroLight.aura_peak(_hero_light(), 0.6 + strength * 0.42)
+	WeaponAura.pulse(self, _weapon_aura, aura_peak, 0.34)
 	if _sword_extension != null and _sword_extension.visible:
-		WeaponAura.pulse(self, _extension_aura, 0.6 + strength * 0.42, 0.34)
+		WeaponAura.pulse(self, _extension_aura, aura_peak, 0.34)
 	if _sword_energy == null:
 		return
 	if _sword_pulse:
 		_sword_pulse.kill()
-	_sword_energy.emission_energy_multiplier = strength
+	_sword_energy.emission_energy_multiplier = HeroLight.weapon_emission(_hero_light(), _sword_glow_rest, strength)
 	_sword_pulse = create_tween()
 	_sword_pulse.tween_property(_sword_energy, "emission_energy_multiplier", _sword_glow_rest, 0.3)
 
@@ -3031,7 +3047,9 @@ func _show_sword_arc() -> void:
 	var accent: Color = Roster.COLORS[hero_id]
 	if hero_id != "fantassin":
 		var side := Vector3(_attack_dir.z, 0.0, -_attack_dir.x)
-		WeaponAura.pulse(self, _weapon_aura, 2.6 if _is_finisher() else 1.9, 0.4)
+		var hl := _hero_light()
+		WeaponAura.pulse(self, _weapon_aura, float(hl.get("swing_aura_peak_finisher", 2.6)) if _is_finisher() \
+			else float(hl.get("swing_aura_peak", 1.9)), 0.4)
 		match hero_id:
 			"breche":
 				if BrecheFx.enabled(self):
@@ -3523,8 +3541,10 @@ func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 		if hop:
 			velocity.y = 5.0
 		_squash(Vector3(0.8, 1.3, 0.8))
-	# Brèche en rendu AAA : éclat ivoire-améthyste sombre (ni violet Faille, ni blanc : l'ivoire pur blanchissait tout son corps)
-	_flash(BrecheFx.GEM.lerp(BrecheFx.LIGHT, 0.4).darkened(0.55) if hero_id == "breche" and BrecheFx.enabled(self) and BrecheFx.aaa() else Roster.COLORS[hero_id])
+	# Brèche en rendu AAA : éclat ivoire-améthyste sombre (ni violet Faille, ni blanc : l'ivoire pur blanchissait tout son corps).
+	# 2026-12-08 : coupé par défaut (`hero_light > body_flash_on_ultimate`) : c'est l'effet de l'ultime qui éclaire, pas le corps
+	if bool(_hero_light().get("body_flash_on_ultimate", true)):
+		_flash(BrecheFx.GEM.lerp(BrecheFx.LIGHT, 0.4).darkened(0.55) if hero_id == "breche" and BrecheFx.enabled(self) and BrecheFx.aaa() else Roster.COLORS[hero_id])
 	# Montée en charge : les fissures turquoise s'embrasent, colonne d'énergie autour du héros
 	if hero_id == "severe" and SevereFx.enabled(self):
 		SevereFx.crown_windup(get_parent(), global_position, float(u.get("windup", 0.3)),

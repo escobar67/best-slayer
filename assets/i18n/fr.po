@@ -11,6 +11,15 @@ msgstr ""
 msgid "pause.title"
 msgstr "PAUSE"
 
+msgid "pause.combos"
+msgstr "Combos"
+
+msgid "pause.combos_back"
+msgstr "Retour"
+
+msgid "pause.combos_none"
+msgstr "Aucun combo listé pour ce héros."
+
 msgid "pause.resume"
 msgstr "Reprendre"
 

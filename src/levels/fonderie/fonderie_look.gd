@@ -70,6 +70,10 @@ static func overcast_environment() -> Environment:
 	sky_mat.ground_horizon_color = Color(0.38, 0.4, 0.45)
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
+	var clouds := cloud_sky_material()
+	if clouds != null:
+		sky.sky_material = clouds
+		sky.process_mode = Sky.PROCESS_MODE_QUALITY   # ciel fixe : radiance calculée une fois
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -88,6 +92,28 @@ static func overcast_environment() -> Environment:
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.05
 	return env
+
+
+## Ciel couvert nuageux (rendu AAA du 2026-12-07, `assets/shaders/fonderie_ciel.gdshader`) réglé par
+## `arena_fonderie.json > sky` ; le halo suit le soleil du rendu peint (`lighting_peint > moon_rotation_deg`).
+## Nul si les données ne sont pas chargées ou si `sky` est absent (repli : dégradé uni d'avant).
+static func cloud_sky_material() -> ShaderMaterial:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		return null
+	var data: Dictionary = GameData.get_domain("arena_fonderie")
+	var cfg: Dictionary = data.get("sky", {})
+	if cfg.is_empty():
+		return null
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/shaders/fonderie_ciel.gdshader")
+	for k: String in cfg:
+		var v: Variant = cfg[k]
+		mat.set_shader_parameter(k, Color(str(v)) if v is String else v)
+	var rot: Array = (data.get("lighting_peint", {}) as Dictionary).get("moon_rotation_deg", [])
+	if rot.size() == 3:
+		var b := Basis.from_euler(Vector3(deg_to_rad(float(rot[0])), deg_to_rad(float(rot[1])), deg_to_rad(float(rot[2]))))
+		mat.set_shader_parameter("sun_dir", b.z.normalized())   # la lumière éclaire vers -Z : le soleil est en +Z
+	return mat
 
 
 ## Le décor de la Fonderie ne lit pas `decor_saturation` : son plafond de saturation reste sur l'Environment (point 14).

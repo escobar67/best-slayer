@@ -8,6 +8,7 @@ extends RefCounted
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const Fx := preload("res://src/core/fx.gd")
 const SevereFx := preload("res://src/vfx/severe_fx.gd")
+const HeroLight := preload("res://src/vfx/hero_light.gd")
 const DEFAULT_HIT_RADIUS := 0.45
 const TRAIL_STEP := 0.05
 const COLOR := Color(1.0, 0.45, 0.12)
@@ -77,6 +78,8 @@ func spawn(parent: Node, origin: Vector3, direction: Vector3, config: Dictionary
 	if SevereFx.enabled(parent) and SevereFx.aaa():
 		# Attaques AAA (2026-11-24) : tête de comète en volume et traîne en tube (affichage seulement)
 		mesh = SevereFx.bolt_visual(direction)
+		# La lumière suit l'éclat sur sa trajectoire (2026-12-08 ; avant, elle jaillissait de la main de Sévère)
+		HeroLight.attach_bolt_light(mesh, SevereFx.FIRE)
 	else:
 		mesh = MeshInstance3D.new()
 		var shape := SphereMesh.new()

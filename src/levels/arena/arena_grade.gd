@@ -101,16 +101,53 @@ static func curve(p: Dictionary) -> GradientTexture1D:
 	return tex
 
 
+## Ambiance commune des arènes (`arena_grade.json > ambiance`, plan graphique étape 1 du 2026-12-07) : lueur, SSAO,
+## SSIL et brouillard volumétrique léger, mêmes valeurs pour la Cour, la Fonderie et le Radôme. Un profil peut en
+## corriger quelques clés (`profiles.<id>.ambiance`). Pure ; {} si absente ou données non chargées.
+## Exemple : `ArenaGrade.ambiance("fonderie").get("glow_intensity")` → 0,75.
+static func ambiance(id: String) -> Dictionary:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		return {}
+	var a: Dictionary = (GameData.get_domain("arena_grade").get("ambiance", {}) as Dictionary).duplicate()
+	a.merge(profile(id).get("ambiance", {}) as Dictionary, true)
+	return a
+
+
+## Pose l'ambiance `a` (voir `ambiance`) sur `env` : réglages seulement, jamais les cases *_enabled, qui restent aux
+## options vidéo et à la qualité des effets de chaque arène. Valeurs absolues : rappelable sans rien accumuler.
+## Exemple : `ArenaGrade.apply_ambiance(env, ArenaGrade.ambiance("day"))`.
+static func apply_ambiance(env: Environment, a: Dictionary) -> void:
+	if env == null or a.is_empty():
+		return
+	env.glow_intensity = float(a.get("glow_intensity", env.glow_intensity))
+	env.glow_bloom = float(a.get("glow_bloom", env.glow_bloom))
+	env.glow_hdr_threshold = float(a.get("glow_threshold", env.glow_hdr_threshold))
+	env.ssao_radius = float(a.get("ssao_radius", env.ssao_radius))
+	env.ssao_intensity = float(a.get("ssao_intensity", env.ssao_intensity))
+	env.ssao_power = float(a.get("ssao_power", env.ssao_power))
+	env.ssao_detail = float(a.get("ssao_detail", env.ssao_detail))
+	env.ssil_radius = float(a.get("ssil_radius", env.ssil_radius))
+	env.ssil_intensity = float(a.get("ssil_intensity", env.ssil_intensity))
+	env.volumetric_fog_density = float(a.get("vol_fog_density", env.volumetric_fog_density))
+	env.volumetric_fog_anisotropy = float(a.get("vol_fog_anisotropy", env.volumetric_fog_anisotropy))
+	env.volumetric_fog_length = float(a.get("vol_fog_length", env.volumetric_fog_length))
+	env.volumetric_fog_sky_affect = float(a.get("vol_fog_sky_affect", env.volumetric_fog_sky_affect))
+	env.adjustment_contrast = float(a.get("contrast", env.adjustment_contrast))
+
+
 ## Pose l'étalonnage du profil `id` sur `env`. Sans profil, ne change rien. Les arènes rappellent cette fonction après
 ## chaque réglage vidéo qui réécrit leur environnement ; elle n'accumule rien (valeurs absolues, saturation bornée).
 ## `cap_environment` faux : le plafond de saturation n'est pas posé sur l'environnement, l'arène le porte sur son décor
 ## (`saturation_at` → `set_decor_saturation`, la Cour) ; effets, ennemis, héros gardent alors leur saturation.
-static func apply(env: Environment, id: String, cap_environment := true) -> void:
+## `with_ambiance` faux : l'ambiance commune (`apply_ambiance`) n'est pas posée (rendu « Classique » de comparaison).
+static func apply(env: Environment, id: String, cap_environment := true, with_ambiance := true) -> void:
 	# Les télégraphes au sol suivent le même moment de la journée (audit du 2026-12-04, point 26)
 	TelegraphDecal.set_light_profile(id)
 	var p := profile(id)
 	if env == null or p.is_empty():
 		return
+	if with_ambiance:
+		apply_ambiance(env, ambiance(id))
 	env.adjustment_enabled = true
 	env.adjustment_color_correction = curve(p)
 	if cap_environment and p.has("saturation_cap"):

@@ -326,7 +326,8 @@ func apply_look() -> void:
 		_apply_painted(_painted_cfg(), video)
 	# Étalonnage commun des arènes (audit visuel du 2026-12-03) : même signature de couleur que le Radôme
 	# Plafond de saturation porté par le décor (`_update_decor_saturation`), pas par l'Environment (point 14)
-	ArenaGrade.apply(_env, _grade_id(), _cap_on_environment())
+	# Ambiance commune (lueur, SSAO, SSIL, brouillard volumétrique : arena_grade.json > ambiance) en rendu peint seulement
+	ArenaGrade.apply(_env, _grade_id(), _cap_on_environment(), look != 0)
 	if night_on:
 		night.call("_darken")
 

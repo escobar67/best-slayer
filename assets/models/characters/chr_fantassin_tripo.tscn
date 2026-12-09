@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://assets/models/characters/chr_fantassin_tripo.glb" id="1_glb"]
 [ext_resource type="AnimationLibrary" path="res://assets/animations/fantassin_tripo.res" id="2_clips"]
-[ext_resource type="ArrayMesh" path="res://assets/models/characters/chr_fantassin_tripo_epee.res" id="3_epee"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/wpn_epee_fantassin_tripo.res" id="3_epee"]
 [ext_resource type="ArrayMesh" path="res://assets/models/characters/chr_fantassin_tripo_lames.res" id="4_lames"]
 
 [node name="Fantassin_Tripo" instance=ExtResource("1_glb")]
