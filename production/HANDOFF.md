@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, audit AAA constat 20) : **message de profil (« lecture seule », sauvegarde abîmée) dans le coin
+  bas droit** au lieu du haut de l'écran au centre, par-dessus la partie ; sa durée (5 s) compte en temps réel.
+  `src/ui/save_indicator.gd`. Le verrou d'un processus mort était déjà libéré (`ProfileService.pid_alive`). Capture
+  `tools/qa/capture_message_profil.gd` → `production/qa/evidence/message-lecture-seule-2026-12-09/`.
 - 2026-12-09 (Claude, audit AAA constat 18) : **étiquettes du hub qui ne se chevauchent plus** : le texte du mannequin
   monte à l'écran juste au-dessus du nom d'une station qu'il touchait (« Guide du Fantassin »), et le nom d'une station
   hors champ est masqué (plus de « T » coupé au bord). `hub_station.gd > lift_to_clear / label_screen_rect`,
