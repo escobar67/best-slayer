@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, audit AAA constat 12) : **orbes des tirs ennemis en sphère d'énergie** au lieu de disques vert
+  pâle unis : shader `assets/shaders/fx_enemy_orb.gdshader` (cœur clair, corps vert acide qui s'éteint vers le bord,
+  liseré, additif, fondu à moins de 1,8 m de la caméra), doré une fois renvoyé. Réglages `feedback.json > enemy_orb`.
+  Test `tests/unit/enemies/enemy_orb_look_test.gd`. Capture `tools/qa/capture_orbes.gd`, planche
+  `production/qa/evidence/orbes-2026-12-09/planche-avant-apres.jpg`. Vaut aussi pour l'orbe géant de la Mère-Crachat.
 - 2026-12-09 (Claude, audit AAA constats 3 et 11, en partie) : **chiffres de dégâts et losanges de marques plafonnés à
   l'écran**. Un ennemi au premier plan faisait naître des « 20 » de ≈ 200 px et des losanges géants devant le héros.
   Hauteur maximale à 1080p : `feedback.json > numbers > max_height_px` (56, proportionnelle à la police : un critique
