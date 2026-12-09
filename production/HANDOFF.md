@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, demande de Juan David) : **audit « niveau AAA » par un agent extérieur** sans contexte projet
+  (audits précédents non lus), `production/audits/2026-12-09-aaa.md` (26 captures, scripts de capture en `.gd.txt` et
+  résumé des tests dans `production/audits/2026-12-09-aaa/`). 26 constats (7 P0, 14 P1, 5 P2) : 1) pas de musique de
+  combat (couche `arena_0` absente) ; 2) hit-stop qui ne fige pas l'animation ; 3) héros perdu dans la mêlée (rejoint le
+  chantier 1 du 2026-12-08) ; 4) pas de jetons d'attaque ; 5) DA éclatée ; 6) éclairage plat ; 7) 4 types d'ennemis,
+  PV ×15 à la vague 20. Notes de 1,5 (audio) à 3,5 (code). Tests : 454 suites, 3 053 cas verts. Correction 2 par 2 dans
+  l'ordre, une PR par constat.
 - 2026-12-09 (Claude, `bs-avance` nuit, chantier 2 de l'audit extérieur du 2026-12-08) : **outils de preuve réparés**.
   `tools/qa/mesure_couverture_heros.gd` : la silhouette se trouve en comparant des rendus entre eux (règle séparée et
   testée, `tools/qa/coverage_rules.gd`, `tests/unit/qa/coverage_rules_test.gd`) ; le masque magenta sortait rose de
