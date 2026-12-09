@@ -16,6 +16,9 @@ var _last := 0
 var _last_move := ""
 var _flash := 0.0
 var _target_material: StandardMaterial3D
+## Stations du hub (lues une fois) et rectangles de leurs noms à l'écran, réutilisés à chaque image.
+var _stations: Array[Node] = []
+var _station_rects: Array = []
 
 
 func _ready() -> void:
@@ -82,13 +85,15 @@ func _clear_station_labels() -> void:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam == null or cam.is_position_behind(_label.global_position):
 		return
-	var others: Array = []
-	for s in get_tree().get_nodes_in_group("hub_station"):
-		if s.has_method("label_rect_on_screen"):
-			others.append(s.label_rect_on_screen())
+	if _stations.is_empty():
+		_stations = get_tree().get_nodes_in_group("hub_station")   # une fois : les stations ne changent pas
+	_station_rects.resize(_stations.size())
+	for i in _stations.size():
+		var st: Node = _stations[i]
+		_station_rects[i] = st.label_rect_on_screen() if is_instance_valid(st) else Rect2()
 	var view_h := get_viewport().get_visible_rect().size.y
 	var rect := Station.label_screen_rect(_label, cam)
-	var lift := Station.lift_to_clear(rect, others, LABEL_GAP_PX * view_h / 1080.0)
+	var lift := Station.lift_to_clear(rect, _station_rects, LABEL_GAP_PX * view_h / 1080.0)
 	if lift <= 0.0:
 		return
 	var depth := -(cam.global_transform.affine_inverse() * _label.global_position).z
