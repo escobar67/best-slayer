@@ -101,8 +101,8 @@ func spawn(parent: Node, origin: Vector3, direction: Vector3, config: Dictionary
 
 
 ## Avance tous les projectiles de `delta` secondes. `clip_path(from, to) -> Vector3` arrête un trajet au premier
-## mur ; `on_hit(enemy, bolt, origin)` applique les dégâts. Un projectile disparaît à la première touche, contre un
-## mur ou au bout de sa portée.
+## mur ; `on_hit(enemy, bolt, origin)` applique les dégâts. Un projectile disparaît à la première touche (sauf
+## `piercing` : il touche chaque ennemi une fois et continue), contre un mur ou au bout de sa portée.
 func tick(delta: float, player: CharacterBody3D, clip_path: Callable, on_hit: Callable, on_end: Callable = Callable()) -> void:
 	if _bolts.is_empty():
 		return

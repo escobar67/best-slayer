@@ -4,6 +4,7 @@
 [ext_resource type="AnimationLibrary" path="res://assets/animations/fantassin_tripo.res" id="2_clips"]
 [ext_resource type="ArrayMesh" path="res://assets/models/weapons/wpn_epee_fantassin_tripo.res" id="3_epee"]
 [ext_resource type="ArrayMesh" path="res://assets/models/characters/chr_fantassin_tripo_lames.res" id="4_lames"]
+[ext_resource type="Script" path="res://src/gameplay/player/bras_sous_cape.gd" id="5_bras"]
 
 [node name="Fantassin_Tripo" instance=ExtResource("1_glb")]
 metadata/rig = "tripo"
@@ -28,3 +29,6 @@ bone_idx = -1
 [node name="Lames" type="MeshInstance3D" parent="Node/node_0/RootNode/Armature/Skeleton3D/mixamorig_Spine2" index="0"]
 transform = Transform3D(0.104129, 0.101127, 0.989409, 0.023795, 0.994279, -0.104129, -0.994279, 0.034386, 0.101127, -0.144269, -1.272309, -0.045558)
 mesh = ExtResource("4_lames")
+
+[node name="BrasSousCape" type="SkeletonModifier3D" parent="Node/node_0/RootNode/Armature/Skeleton3D" index="3"]
+script = ExtResource("5_bras")

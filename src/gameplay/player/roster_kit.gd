@@ -177,7 +177,9 @@ func _combo(name: String) -> Dictionary:
 	return (player.get("hero") as Dictionary).get("combos", {}).get(name, {})
 
 
-func store_impact(damage: float, soft := false) -> void:
+## Coup encaissé en garde (`attacker` : la source du coup, si connue). Remplit le stock ; une parade (coup juste après
+## la pose de la garde) le remplit d'un coup et étourdit l'attaquant.
+func store_impact(damage: float, soft := false, attacker: Node = null) -> void:
 	# Riposte de faille : un vrai coup encaissé en garde ouvre la fenêtre de relance
 	if not soft and guard_left > 0.0 and not _combo("riposte").is_empty():
 		_riposte_until = _clock + float(_combo("riposte").get("window_s", 0.3))
@@ -189,10 +191,15 @@ func store_impact(damage: float, soft := false) -> void:
 			ItemDB.special_param("unique_guard_burst", "radius", 3.2), Color(accent, 0.9))
 	var cap: float = float(skill_data.get("impact_cap", 32.0)) * player.stat("rempart_guard_mult")
 	stored_impact = minf(stored_impact + damage * float(skill_data.get("impact_conversion", 2.0)), cap)
-	# Augment « Parade parfaite » : un vrai coup encaissé juste après la pose de la garde remplit le stock
-	if HeroKit.is_perfect_guard(_clock - _guard_posed_at, player.stat("perfect_guard_time"), soft) and stored_impact < cap:
+	# Parade (de base depuis l'audit des héros 2026-12-05, `skill.parry_window_s` ; l'augment « Parade parfaite »
+	# l'élargit) : un vrai coup encaissé juste après la pose de la garde remplit le stock et étourdit l'attaquant
+	var window := maxf(float(skill_data.get("parry_window_s", 0.0)), player.stat("perfect_guard_time"))
+	if HeroKit.is_perfect_guard(_clock - _guard_posed_at, window, soft) and stored_impact < cap:
 		stored_impact = cap
 		_guard_posed_at = -100.0
+		var stun := float(skill_data.get("parry_stun_s", 0.0))
+		if stun > 0.0 and is_instance_valid(attacker) and attacker.is_in_group("enemy") and attacker.has_method("stun"):
+			attacker.call("stun", stun)
 		if _guard_wall != null:
 			BrecheFx.guard_hit(_guard_wall, true)
 		else:
@@ -476,7 +483,9 @@ func _detonate_braise_at(point: Vector3, any_range := false, completed := false,
 	_clear_seal()
 	# Augment « Braise contenue » : les pulsations restantes ne sont plus perdues, elles s'ajoutent à la détonation
 	var contained: float = player.stat("seal_contained_mult")
-	var bonus := HeroKit.contained_seal_bonus(pulses_left, float(skill_data.get("damage", 12.0)), contained)
+	# Audit des héros 2026-12-05 (pile du Sceau) : seules les pulsations de base comptent, pas celles du Soufflet ardent
+	var base_left := HeroKit.contained_base_pulses(pulses_left, roundi(player.stat("braise_pulses_add")))
+	var bonus := HeroKit.contained_seal_bonus(base_left, float(skill_data.get("damage", 12.0)), contained)
 	# Audit des héros 2026-12-05 : la détonation grandit avec les pulsations déjà tombées (`detonation_per_pulse`),
 	# pour que la placer au bon moment soit la vraie décision du Sceau
 	var fallen := maxi(_zone_total - pulses_left, 0)
@@ -850,6 +859,9 @@ func _launch_shards(center: Vector3) -> void:
 
 ## Touche d'un projectile d'augment : dégâts de compétence (flammèche) ou d'attaque (tesson), recul lu dans les données.
 func _bolt_hit(enemy: Node3D, bolt: Dictionary, origin: Vector3) -> void:
+	# Éventail (audit des héros 2026-12-05) : l'éclat explose au premier ennemi touché, puis continue sans explosion
+	if str(bolt.get("tag", "")) == "eventail" and bool(bolt.get("blast_on_contact", false)) and not bool(bolt.get("blasted", false)):
+		_fan_blast(bolt, enemy.global_position)
 	var damage := float(bolt["damage"])
 	if bool(bolt.get("skill", false)):
 		damage *= player.stat("skill_damage_mult")
@@ -904,8 +916,14 @@ func _consume_braises(touched: Array[Node3D]) -> void:
 
 
 func _bolt_end(bolt: Dictionary, position: Vector3, _struck: Node3D) -> void:
-	if str(bolt.get("tag", "")) != "eventail":
+	if str(bolt.get("tag", "")) != "eventail" or bool(bolt.get("blasted", false)):
 		return
+	_fan_blast(bolt, position)
+
+
+## Explosion d'un éclat de l'Éventail en `position` (une seule par éclat : `blasted`).
+func _fan_blast(bolt: Dictionary, position: Vector3) -> void:
+	bolt["blasted"] = true
 	var radius := float(bolt.get("blast_radius", 1.5))
 	var blast_tag := "eclat_enflamme" if bool(bolt.get("ignited", false)) else "eventail_explosion"
 	for enemy in HitQuery.disc(player.get_world_3d(), position, radius, HitQuery.LAYER_ENEMY, [player]):
@@ -974,6 +992,7 @@ func _tick_severe_combos() -> void:
 				if (bolt["pos"] as Vector3).distance_to(point) <= reach:
 					var mult := float(ignite.get("damage_mult", 1.5))
 					bolt["ignited"] = true
+					bolt["blasted"] = false   # déjà explosé au premier contact : l'éclat enflammé explose encore une fois
 					bolt["piercing"] = false
 					bolt["damage"] = float(bolt.get("damage", 0.0)) * mult
 					bolt["blast_damage"] = float(bolt.get("blast_damage", 0.0)) * mult

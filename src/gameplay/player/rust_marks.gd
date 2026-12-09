@@ -14,6 +14,9 @@ const RustMarkState := preload("res://src/gameplay/player/rust_mark_state.gd")
 const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
 const OVERLAY_SHADER := preload("res://assets/shaders/fx_emprise_overlay.gdshader")
 const NOISE_TEX := preload("res://assets/vfx/textures/fx_noise.png")
+const HeroReadability := preload("res://src/vfx/hero_readability.gd")
+## Taille d'un pixel de police des losanges (m) avant plafond.
+const BASE_PIXEL_SIZE := 0.01
 ## Couleur du signe : turquoise de l'Emprise ; blanc froid quand la prochaine lame la fera éclater
 const SIGN_COLOR := Color(0.3, 0.95, 0.88)
 const SIGN_FULL := Color(0.85, 1.0, 1.0)
@@ -52,7 +55,7 @@ var burst_at: int:
 func _ready() -> void:
 	billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	no_depth_test = true
-	pixel_size = 0.01
+	pixel_size = BASE_PIXEL_SIZE
 	font_size = 24
 	outline_size = 8
 	modulate = SIGN_COLOR
@@ -61,6 +64,24 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_clear_overlay()
+
+
+## Audit AAA 2026-12-09 (constats 3 et 11) : les losanges d'un ennemi au premier plan ne remplissent plus l'écran
+## devant le héros ; leur hauteur à l'écran est plafonnée par `feedback.json > hero_readability > marks_max_height_px`
+## (px pour 1080 px de haut, 0 = sans plafond), comme les chiffres de dégâts. Présentation seulement.
+func _process(_delta: float) -> void:
+	if not visible or not is_inside_tree():
+		return
+	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+	if cam == null or cam.is_position_behind(global_position):
+		return
+	var fb := get_node_or_null(^"/root/Feedback")
+	if fb == null:
+		return
+	var hr: Variant = (fb.get("cfg") as Dictionary).get("hero_readability", {})
+	var cap := float((hr as Dictionary).get("marks_max_height_px", 0.0)) if hr is Dictionary else 0.0
+	pixel_size = fb.capped_pixel_size(BASE_PIXEL_SIZE, font_size,
+		HeroReadability.pixels_per_meter(cam, global_position), cam.get_viewport().get_visible_rect().size.y, cap)
 
 
 ## Nom du nœud des marques du Fantassin de l'emplacement `slot` sur un ennemi : « RustMarks » pour le joueur 1 (et hors

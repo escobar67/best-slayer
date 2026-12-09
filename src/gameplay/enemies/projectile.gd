@@ -3,6 +3,7 @@ extends Node3D
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const ORB_SHADER := preload("res://assets/shaders/fx_enemy_orb.gdshader")
 ## Audit 2026-11-13 : une lumière dynamique par orbe coûtait cher quand plusieurs Tireurs tirent ensemble ; seules
 ## les `projectile_lights_max` premières orbes en portent une (`feedback.json` > `readability`), et les sphères de
 ## même taille partagent leur maillage.
@@ -31,7 +32,7 @@ var _hits := 0
 ## Héros crédité d'un renvoi (stat de dégâts, source du coup) : celui qui a renvoyé l'orbe (plan multijoueur E03c) ;
 ## avant tout renvoi, le héros local (repli des appelants qui ne disent pas qui renvoie).
 var _player: Node3D
-var _mat: StandardMaterial3D
+var _mat: ShaderMaterial
 var _light: OmniLight3D
 var _reflect_meter: Node3D
 var _reflect_pips: Array[MeshInstance3D] = []
@@ -43,9 +44,18 @@ func _ready() -> void:
 	_player = Feedback.local_hero_near(self)
 	var mesh_instance := MeshInstance3D.new()
 	mesh_instance.mesh = _sphere(size)
-	_mat = StandardMaterial3D.new()
-	_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mat.albedo_color = Color(0.45, 1.0, 0.35)
+	# Audit AAA 2026-12-09 (constat 12) : sphère d'énergie (cœur blanc, corps vert acide, liseré, fondu près de la
+	# caméra) au lieu d'un disque uni ; réglages `feedback.json > enemy_orb`.
+	var oc := _orb_cfg()
+	_mat = ShaderMaterial.new()
+	_mat.shader = ORB_SHADER
+	_mat.set_shader_parameter(&"body_color", Color(str(oc.get("body_color", "#52FF2E"))))
+	_mat.set_shader_parameter(&"core_color", Color(str(oc.get("core_color", "#EBFFD9"))))
+	_mat.set_shader_parameter(&"energy", float(oc.get("energy", 1.4)))
+	_mat.set_shader_parameter(&"core_energy", float(oc.get("core_energy", 1.7)))
+	_mat.set_shader_parameter(&"core_size", float(oc.get("core_size", 0.18)))
+	var nf: Array = oc.get("near_fade_m", [0.8, 1.8])
+	_mat.set_shader_parameter(&"near_fade", Vector2(float(nf[0]), float(nf[1])))
 	mesh_instance.material_override = _mat
 	mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mesh_instance)
@@ -63,7 +73,7 @@ func _ready() -> void:
 	add_child(hurtbox)
 	if _lights_alive < _lights_max():
 		_light = OmniLight3D.new()
-		_light.light_color = _mat.albedo_color
+		_light.light_color = Color(str(oc.get("body_color", "#52FF2E")))
 		_light.light_energy = 1.5
 		_light.omni_range = 3.0 * maxf(size / 0.28, 1.0)
 		add_child(_light)
@@ -71,6 +81,12 @@ func _ready() -> void:
 		_light.tree_exited.connect(func() -> void: _lights_alive = maxi(_lights_alive - 1, 0), CONNECT_ONE_SHOT)
 	if hits_to_reflect > 1:
 		_make_reflect_meter()
+
+
+## `feedback.json > enemy_orb` (couleurs et énergie de l'orbe, couleur une fois renvoyé, fondu près de la caméra).
+static func _orb_cfg() -> Dictionary:
+	var c: Variant = GameData.get_domain("feedback").get("enemy_orb", {})
+	return c if c is Dictionary else {}
 
 
 static func _lights_max() -> int:
@@ -160,9 +176,10 @@ func reflect(new_direction: Vector3, by: Node3D = null) -> void:
 	speed *= reflect_speed_mult
 	damage = reflect_damage if reflect_damage > 0.0 else damage * reflect_damage_mult
 	lifetime = 3.0
-	_mat.albedo_color = Color(1.0, 0.85, 0.3)
+	var reflected_color := Color(str(_orb_cfg().get("reflected_color", "#FFD94D")))
+	_mat.set_shader_parameter(&"body_color", reflected_color)
 	if _light != null:
-		_light.light_color = _mat.albedo_color
+		_light.light_color = reflected_color
 
 
 func _make_reflect_meter() -> void:

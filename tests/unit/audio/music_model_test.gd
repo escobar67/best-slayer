@@ -87,11 +87,19 @@ func test_configuration_comes_from_audio_json() -> void:
 	assert_float(float(M.setting("layer_fade_s"))).is_equal(1.5)
 
 
-func test_shipped_hub_music_replaces_the_old_arena_fallback() -> void:
+func test_shipped_hub_music_is_the_hub_theme() -> void:
 	var exists := func(p: String) -> bool: return FileAccess.file_exists(p)
 	var hub := M.resolve_files(M.HUB_THEME, exists)
 	assert_array(hub["files"]).is_equal([M.MUSIC_DIR + "hub.ogg"])
-	assert_str(M.resolve_files(M.ARENA_THEME, exists)["mode"]).is_equal("none")
+
+
+## Audit AAA 2026-12-09, constat 1 : le combat a sa propre piste (CC0), plus de repli sur le hub.
+func test_combat_arena_has_its_own_shipped_track() -> void:
+	var exists := func(p: String) -> bool: return FileAccess.file_exists(p)
+	var arena := M.resolve_files(M.ARENA_THEME, exists)
+	assert_str(arena["mode"]).is_equal("single")
+	assert_array(arena["files"]).is_equal([M.MUSIC_DIR + "arena.ogg"])
+	assert_bool(arena["files"] == M.resolve_files(M.HUB_THEME, exists)["files"]).is_false()
 
 
 # --- Boss épiques (2026-12-03) : couches par moment du combat ----------------------------------------------

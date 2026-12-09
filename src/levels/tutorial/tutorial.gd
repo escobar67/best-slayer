@@ -201,7 +201,7 @@ func _build_ui() -> void:
 	_goal_key = Label.new()
 	_goal_key.name = "GoalKey"
 	_goal_key.theme_type_variation = &"TechLabel"
-	_goal_key.add_theme_font_size_override("font_size", 16)
+	_goal_key.add_theme_font_size_override("font_size", UiTheme.TEXT_SECONDARY_MIN)
 	_goal_key.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_goal_key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	goal_row.add_child(_goal_key)

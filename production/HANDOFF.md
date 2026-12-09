@@ -11,6 +11,99 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, audit AAA constat 6, première passe : éclairage de la Cour de nuit) : **plan d'éclairage en
+  couches**. 8 braseros en bord de piste, hors des murs de collision (`arena_cour.gd > _braziers` : 2 par galerie est,
+  ouest, sud, 2 sur le rebord nord), flamme émissive qui vacille, lumière chaude réglée par `arena_layout.json >
+  lighting_peint > brazier_*`. Lueur froide au cœur de l'astrolabe (`focal_*`), qui sert de point focal au nord. Lune
+  plus basse (`moon_rotation_deg` -40°) et plus faible (0,85), ambiante 0,36 → 0,18 : le centre reste sombre et mat,
+  les bords sont chauds. **Bug corrigé** : `_refresh_candles` passait avant l'ajout différé de la Cour, donc les
+  bougies ne recevaient jamais l'énergie du profil peint. Nuit Néon : `visibility_floor` 0,3 → 0,15 (même rapport à la
+  base). data_version 167. Mesure (capture de départ, sans HUD) : médiane de luminance 0,150 → 0,104, p99 0,325 →
+  0,362, écart type +15 %, pixels chauds 0,3 % → 2,4 %. Preuves : `production/qa/evidence/eclairage-cour-2026-12-09/`.
+  Restent pour le constat 6 : îlots de props à mi-distance (à arbitrer avec la règle « centre dégagé »), la Fonderie et
+  le Radôme.
+- 2026-12-09 (Claude, audit AAA constat 1, choix de Juan David « pistes CC0 ») : **musique de combat publiée**.
+  `assets/audio/music/arena.ogg` = « Determined Pursuit (Epic Orchestra Loop) » d'emmama (OpenGameArt, CC0, boucle
+  108 s), en mode piste unique (`music_model.gd > resolve_files`). Les couches provisoires `arena_1/2.wav` (sans
+  `arena_0`) sont retirées et `gen_music_placeholders.py` ne les recrée plus. Tempo `audio.json > music.tempo.arena`
+  96 → 80 BPM (36 mesures pile sur la boucle), data_version 166. Crédit dans `assets/audio/CREDITS.md`. Dans
+  l'éditeur de Juan David, `match_theme` (nordic_match.wav local) reste prioritaire ; arena.ogg joue partout ailleurs.
+  Vérif : `tools/qa/verif_musique_combat.gd`.
+- 2026-12-08 (Claude, fil « Casser la monotonie : effets et mouvements ») : retour de Juan David après l'audit :
+  ce qui gêne, c'est la monotonie. Constat depuis la caméra de jeu : une vague qui charge **marche au pas** (le clip
+  `move` repartait de 0 pour tous au même instant), **tous les ennemis meurent du même geste**, et le héros **glisse
+  sans pencher** (ni élan, ni freinage, ni virage). Lot appliqué, présentation seule (dégâts, collisions, réseau et
+  hasard de partie intouchés ; variété tirée d'un hachage de l'instance) : `src/vfx/crowd_variety.gd` (logique pure),
+  `enemy_animator.gd` (phase de boucle propre à chaque ennemi, allure ± 9 % sur idle/move/hit/death, jamais sur la
+  préparation ni le coup ; dépouille qui fait face au coup, glisse dans son sens, plus loin sur un coup lourd, et
+  bascule d'un angle propre), `enemy_base.gd` (`last_hit_origin`, `last_hit_heavy`, lus seulement par la mise en
+  scène), `src/gameplay/player/hero_lean.gd` (penché du `Model` dans l'accélération, tous les héros, coop comprise).
+  Réglages `feedback.json > crowd_variety` (`enabled: false` = ancien comportement). Test
+  `tests/unit/vfx/crowd_variety_test.gd` (marche au pas vue en échec sur l'ancien code : écart 0,000 s). Planche
+  `production/qa/evidence/monotonie-2026-12-08/` (`tools/qa/capture_monotonie.gd`). Reste : juger en jeu (amplitude
+  du penché, glissade des morts près des murs), puis lot suivant possible : chiffres de dégâts tous pareils, réactions
+  aux coups variées, posture d'attente du Fantassin.
+- 2026-12-09 (Claude, audit AAA constat 26) : **suite de tests rapide** : `tools/run_tests.sh --rapide` (et
+  `tools\run_tests.bat --rapide`) = `res://tests/unit`, ~2 min pour ~2 000 cas (125 s mesurées en cloud), contre ~20 min
+  pour la suite complète que garde la CI. `tests/README.md`.
+- 2026-12-09 (Claude, audit AAA constat 22) : **dash du héros : non reproduit**. 5 images consécutives d'un dash au
+  milieu d'un groupe (`tools/qa/capture_dash_heros.gd`, repris du script de l'audit) : le Fantassin garde ses
+  matériaux et reste reconnaissable ; la silhouette beige de l'audit venait d'un éclat de corps (`player.gd > _flash`,
+  coup reçu ou esquive lue) pris au pic. Preuves `production/qa/evidence/dash-heros-2026-12-09/`. Quand il est caché,
+  c'est par un ennemi (constat 3).
+- 2026-12-09 (Claude, audit AAA constat 21) : **une icône par pièce du kit sur les cartes** : emblème du héros + médaillon
+  de la pièce (attaque : entailles, compétence : losange, ultime : étoile, passif : anneau), 16 emblèmes
+  `assets/ui/cards/emblem_<héros>_<pièce>.png` (`python3 tools/art/gen_card_art.py --kits`), `card_art.json > hero_kits`,
+  `levelup_card_art.gd > art_key`. Tests `tests/unit/ui/levelup_card_art_test.gd`. Capture
+  `tools/qa/capture_icones_cartes.gd` → `production/qa/evidence/icones-cartes-2026-12-09/`.
+- 2026-12-09 (Claude, audit AAA constat 23) : **textes du HUD plus grands** : plancher secondaire
+  `UiTheme.TEXT_SECONDARY_MIN` 16 → 18 px, chiffres de vie `UiTheme.HUD_HEALTH_TEXT` = 22 px (avant 16) ; série,
+  chrono, fiche du héros, tutoriel et écran d'amélioration (file d'offres, comparaison : 14 → 18) suivent. Test
+  `tests/unit/ui/text_size_floor_test.gd`. Capture 1080p `production/qa/evidence/textes-hud-2026-12-09/`. Les menus
+  (accueil, salon) gardent des tailles plus petites : à revoir avec le constat 19.
+- 2026-12-09 (Claude, audit AAA constat 20) : **message de profil (« lecture seule », sauvegarde abîmée) dans le coin
+  bas droit** au lieu du haut de l'écran au centre, par-dessus la partie ; sa durée (5 s) compte en temps réel.
+  `src/ui/save_indicator.gd`. Le verrou d'un processus mort était déjà libéré (`ProfileService.pid_alive`). Capture
+  `tools/qa/capture_message_profil.gd` → `production/qa/evidence/message-lecture-seule-2026-12-09/`.
+- 2026-12-09 (Claude, audit AAA constat 18) : **étiquettes du hub qui ne se chevauchent plus** : le texte du mannequin
+  monte à l'écran juste au-dessus du nom d'une station qu'il touchait (« Guide du Fantassin »), et le nom d'une station
+  hors champ est masqué (plus de « T » coupé au bord). `hub_station.gd > lift_to_clear / label_screen_rect`,
+  `training_dummy.gd > _clear_station_labels`. Test `tests/unit/levels/hub_label_declutter_test.gd`. Planches
+  `production/qa/evidence/hub-etiquettes-2026-12-09/`.
+- 2026-12-09 (Claude, audit AAA constat 13) : **télégraphes de boss moins saturés** : le remplissage rouge des zones
+  (`feedback.json > decal.filled_alpha` 0,2 → 0,12, `pattern_alpha` 0,32 → 0,2) ; le liseré et la zone sûre restent nets.
+  Rouge mesuré sur la chaîne du Contremaître dans la Cour à 92 % : 22,7 % → 13,1 % de l'écran. Données v165.
+  `tools/qa/capture_zones_boss.gd` accepte `BS_ZONES_ARENA`. Planche
+  `production/qa/evidence/telegraphes-boss-2026-12-09/planche-avant-apres.jpg`.
+- 2026-12-09 (Claude, audit AAA constat 12) : **orbes des tirs ennemis en sphère d'énergie** au lieu de disques vert
+  pâle unis : shader `assets/shaders/fx_enemy_orb.gdshader` (cœur clair, corps vert acide qui s'éteint vers le bord,
+  liseré, additif, fondu à moins de 1,8 m de la caméra), doré une fois renvoyé. Réglages `feedback.json > enemy_orb`.
+  Test `tests/unit/enemies/enemy_orb_look_test.gd`. Capture `tools/qa/capture_orbes.gd`, planche
+  `production/qa/evidence/orbes-2026-12-09/planche-avant-apres.jpg`. Vaut aussi pour l'orbe géant de la Mère-Crachat.
+- 2026-12-09 (Claude, audit AAA constats 3 et 11, en partie) : **chiffres de dégâts et losanges de marques plafonnés à
+  l'écran**. Un ennemi au premier plan faisait naître des « 20 » de ≈ 200 px et des losanges géants devant le héros.
+  Hauteur maximale à 1080p : `feedback.json > numbers > max_height_px` (56, proportionnelle à la police : un critique
+  reste plus grand) et `hero_readability > marks_max_height_px` (26) ; `Feedback.capped_pixel_size`, appliqué chaque
+  image (`_cap_number_sizes`, `rust_marks.gd > _process`). Test `tests/unit/feedback/damage_number_screen_cap_test.gd`.
+  Mesure `mesure_couverture_heros.gd` (Fantassin, 30 ennemis) : pire visibilité 32 % → 38 %, avant/après dans
+  `production/qa/lisibilite/couverture-fantassin-aaa1209-*` et `production/qa/evidence/chiffres-plafonnes-2026-12-09/`.
+  Essayé sans effet et retiré : `camera_crowd` plus réactif (start 1, rise_k 6, recentrage complet) : 32 % → 31 %.
+  Reste du constat 3 : le héros derrière un Tank ; la vraie correction (caméra plus haute et plus loin) touche la vue
+  à l'épaule décidée par Juan David le 2026-11-23, à trancher avec lui.
+- 2026-12-09 (Claude, audit AAA constat 2) : **l'arrêt sur image fige aussi l'animation**. `Feedback.hitstop` passe
+  les `AnimationMixer` des corps figés en mode manuel (ils n'avancent plus, quel que soit le `speed_scale` réécrit par
+  les animateurs) et rend leur mode à la libération ; la cible (jamais le héros) tremble de 2,5 cm à 30 Hz.
+  Réglages : `feedback.json > hitstop_freeze`. Test `tests/unit/feedback/hitstop_freezes_animation_test.gd` (vu
+  échouer avant le correctif). Preuve en jeu : `tools/qa/capture_hitstop.gd`, planche
+  `production/qa/evidence/hitstop-anim-2026-12-09/planche-hitstop.jpg` (clip du héros : +0,54 s pendant le gel avant,
+  0 après). À ressentir à la main : durée des gels inchangée (50 à 110 ms).
+- 2026-12-09 (Claude, demande de Juan David) : **audit « niveau AAA » par un agent extérieur** sans contexte projet
+  (audits précédents non lus), `production/audits/2026-12-09-aaa.md` (26 captures, scripts de capture en `.gd.txt` et
+  résumé des tests dans `production/audits/2026-12-09-aaa/`). 26 constats (7 P0, 14 P1, 5 P2) : 1) pas de musique de
+  combat (couche `arena_0` absente) ; 2) hit-stop qui ne fige pas l'animation ; 3) héros perdu dans la mêlée (rejoint le
+  chantier 1 du 2026-12-08) ; 4) pas de jetons d'attaque ; 5) DA éclatée ; 6) éclairage plat ; 7) 4 types d'ennemis,
+  PV ×15 à la vague 20. Notes de 1,5 (audio) à 3,5 (code). Tests : 454 suites, 3 053 cas verts. Correction 2 par 2 dans
+  l'ordre, une PR par constat.
 - 2026-12-09 (Claude, `bs-avance` nuit, chantier 2 de l'audit extérieur du 2026-12-08) : **outils de preuve réparés**.
   `tools/qa/mesure_couverture_heros.gd` : la silhouette se trouve en comparant des rendus entre eux (règle séparée et
   testée, `tools/qa/coverage_rules.gd`, `tests/unit/qa/coverage_rules_test.gd`) ; le masque magenta sortait rose de
@@ -198,6 +291,15 @@
   dans un bleu-vert sans contraste, loin du moodboard. Noirs francs, gris neutre, blanc chaud ; soleil moins orangé et
   ambiance gris neutre (`arena_fonderie.json`). Test `test_fonderie_keeps_deep_blacks_and_neutral_greys`. Captures
   Forward+ : `production/qa/evidence/rendu-aaa-2026-12-06/etalonnage-*`. data_version 155. À valider en jeu par Juan David.
+- 2026-12-07 nuit (Claude, fil « Avancer le jeu chaque nuit ») : **corrections restantes de l'audit des héros**
+  (`/mnt/project-files/audits/heros-2026-12-05/`). Fantassin « Consumé » : 1 PV par marque arrachée
+  (`passive.heal_per_mark`), éclat d'Emprise 10 → 16, rayon 2 → 2,5 m. Sévère : Éventail à 2 éclats + 1 par paire de
+  croissants bonus (5 au plus), 8° d'écart, explosion au premier ennemi touché puis plus rien (12 à 30 ;
+  `combos.charge > blast_on_contact`) ; pile du Sceau : flammèche 18 → 9, Braise contenue épique 2 → 1,5 et seules les
+  pulsations de base comptent (pas le Soufflet). Brèche : parade de base (`skill.parry_window_s` 0,15 s) qui remplit le
+  stock et étourdit l'attaquant 0,5 s ; Parade parfaite l'élargit (la plus grande fenêtre compte). Demain-9 : Boucle
+  temporelle légendaire 0,7 → 0,5 (exemptée du budget : sa force est dans la combinaison). data_version 155. Non joué
+  à la main. À trancher : la Parade parfaite rare (0,17 s) ne vaut presque plus rien face à la parade de base (0,15 s).
 - 2026-12-07 (Claude, fil « Adopter le nouveau modèle du Fantassin », nuit) : **nouvelle pose de base et nouvelles
   animations** sur le modèle Tripo (demande de Juan David). Banque : Universal Animation Library de Quaternius (CC0,
   copie glTF GitHub, os Rigify lus par `recibler_ual_fantassin.gd`). `hero_animator.gd > TRIPO_CLIPS` : repos =
@@ -2693,6 +2795,18 @@
   (`bs-avance` = point d'entrée « avance », `bs-livraison` = branche/commits/PR, `bs-studio` + 15 équipes `bs-team-*`) ;
   autorisations git/gh non destructives ajoutées dans `.claude/settings.json`. Livraison par PR (pas de push direct sur `main`).
   `bs-avance` pose une seule question si la cible n'est pas claire ou si des priorités se valent, et termine par un résumé « En jeu / Sous le capot ». Commande `/claude-code-game-studios` ajoutée (porte d'entrée : charge `bs-avance` ou oriente vers une équipe). Aucun code de jeu modifié. Prochaine étape : fusionner la PR, puis dire « avance ».
+
+- 2026-12-07 (Claude, fil « Intégrer l'épée du Fantassin ») : **cape du Fantassin séparée du bras, main gauche
+  détendue** (2e retour de Juan David en jeu, après la PR 260 : « la cape est toujours collée au coude, elle n'est pas
+  séparée ; problème avec l'articulation de la main gauche »). Cause : le modèle Tripo n'a pas de bras sous la cape,
+  le tissu faisait manche et les clips lançaient le bras loin devant. 1) `patch_fantassin_tripo_glb.py` :
+  `CAPE_ARM_SHARE` 0,25, le tissu du bras va à la clavicule et au buste (2 405 → 63 sommets à plus de moitié sur le
+  bras). 2) Nouveau `src/gameplay/player/bras_sous_cape.gd` (SkeletonModifier3D, nœud `BrasSousCape` de
+  `chr_fantassin_tripo.tscn`) : après l'animation, écart du bras gauche à son repos borné à 22°, poignet à 25°, doigts
+  (soudés dans le maillage) ramenés à 85 % vers leur repos. Torsion gardée. Réglages exposés sur le nœud. Test
+  `tests/unit/player/fantassin_bras_sous_cape_test.gd` (échoue sur le GLB de la PR 260 : 2 385 sommets). Captures
+  `production/qa/evidence/fantassin-cape-bras-2026-12-07/`. Reste : le bras gauche balance moins en course et en coup,
+  à juger en jeu.
 
 ## En cours
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
