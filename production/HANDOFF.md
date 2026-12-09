@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, audit AAA constat 18) : **étiquettes du hub qui ne se chevauchent plus** : le texte du mannequin
+  monte à l'écran juste au-dessus du nom d'une station qu'il touchait (« Guide du Fantassin »), et le nom d'une station
+  hors champ est masqué (plus de « T » coupé au bord). `hub_station.gd > lift_to_clear / label_screen_rect`,
+  `training_dummy.gd > _clear_station_labels`. Test `tests/unit/levels/hub_label_declutter_test.gd`. Planches
+  `production/qa/evidence/hub-etiquettes-2026-12-09/`.
 - 2026-12-09 (Claude, audit AAA constat 13) : **télégraphes de boss moins saturés** : le remplissage rouge des zones
   (`feedback.json > decal.filled_alpha` 0,2 → 0,12, `pattern_alpha` 0,32 → 0,2) ; le liseré et la zone sûre restent nets.
   Rouge mesuré sur la chaîne du Contremaître dans la Cour à 92 % : 22,7 % → 13,1 % de l'écran. Données v165.
