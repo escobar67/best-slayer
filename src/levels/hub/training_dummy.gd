@@ -2,6 +2,11 @@ extends StaticBody3D
 ## Mannequin d'entraînement du hub : encaisse tout via Combat.apply, ne meurt jamais, affiche dernier coup et DPS glissant.
 
 const LaunchModel := preload("res://src/core/launch_model.gd")
+const Station := preload("res://src/levels/hub/hub_station.gd")
+## Hauteur de l'ancre du texte au-dessus du sol.
+const LABEL_HEIGHT := 2.6
+## Écart minimal (px à 1080p) entre le texte du mannequin et le nom d'une station (audit AAA 2026-12-09 constat 18).
+const LABEL_GAP_PX := 10.0
 const WINDOW := 5.0
 signal struck(packet: RefCounted)
 
@@ -26,7 +31,8 @@ func _ready() -> void:
 	add_child(shape)
 	_build_visual()
 	_label = Label3D.new()
-	_label.position.y = 2.6
+	_label.position.y = LABEL_HEIGHT
+	process_priority = 10   # après les stations : leurs noms sont déjà placés quand on s'écarte d'eux
 	_label.font_size = 64   # audit 2026-12-04 point 20 : 48 trop petit à distance de caméra
 	_label.outline_size = 12
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -66,6 +72,27 @@ func _process(delta: float) -> void:
 	_flash = maxf(_flash - delta, 0.0)
 	_target_material.albedo_color = Color(1.0, 0.91, 0.62) if _flash > 0.0 else Color(0.75, 0.53, 0.27)
 	_refresh()
+	_clear_station_labels()
+
+
+## Audit AAA 2026-12-09 constat 18 : le texte du mannequin écrivait par-dessus le nom du guide de combat. On le monte
+## à l'écran (même profondeur) juste assez pour passer au-dessus des noms de station qu'il touche.
+func _clear_station_labels() -> void:
+	_label.position = Vector3(0.0, LABEL_HEIGHT, 0.0)
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null or cam.is_position_behind(_label.global_position):
+		return
+	var others: Array = []
+	for s in get_tree().get_nodes_in_group("hub_station"):
+		if s.has_method("label_rect_on_screen"):
+			others.append(s.label_rect_on_screen())
+	var view_h := get_viewport().get_visible_rect().size.y
+	var rect := Station.label_screen_rect(_label, cam)
+	var lift := Station.lift_to_clear(rect, others, LABEL_GAP_PX * view_h / 1080.0)
+	if lift <= 0.0:
+		return
+	var depth := -(cam.global_transform.affine_inverse() * _label.global_position).z
+	_label.global_position = cam.project_position(rect.get_center() - Vector2(0.0, lift), depth)
 
 
 func _refresh() -> void:
