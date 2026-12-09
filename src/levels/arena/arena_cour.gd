@@ -19,6 +19,10 @@ const BAY := 6.0             # entraxe des colonnes
 const COLUMN_H := 7.2        # hauteur des colonnes (naissance des arcs)
 const UPPER := 11.0          # sol de la galerie haute
 const CANDLE_LIGHTS := 10    # lumières de bougie (sans ombre, portée courte)
+## Braseros du bord de piste (audit AAA 2026-12-09, constat 6) : x le long de chaque galerie, au milieu d'une travée.
+## Leur lumière (énergie, couleur, portée) est réglée par arena_look.gd depuis `arena_layout.json > lighting_peint`.
+const BRAZIER_GALLERY_X: Array[float] = [-12.0, 12.0]
+const BRAZIER_NORTH_X: Array[float] = [-16.0, 16.0]
 
 var mats: ArenaMaterials
 var _stone_dark: ShaderMaterial
@@ -26,6 +30,10 @@ var _rings: Array[Node3D] = []
 var _flames: PackedVector3Array = []
 var _lights := 0
 var _time := 0.0
+## Flammes des braseros (mises à l'échelle à chaque image : flamme vivante) et leur phase
+var _brazier_flames: Array[Node3D] = []
+## Lumières des braseros ; leur énergie de base est la métadonnée « base_energy » (posée par arena_look.gd)
+var _brazier_lights: Array[OmniLight3D] = []
 
 
 ## Construit tout le décor. `materials` : ceux du relief (partagés : un lot par matériau).
@@ -41,6 +49,7 @@ func build(materials: ArenaMaterials) -> void:
 	StaticBatch.merge(self)
 	# après la fusion : éléments animés ou en instances multiples
 	_astrolabe()
+	_braziers()
 	_flames_multimesh()
 	_particles()
 
@@ -378,6 +387,17 @@ func _astrolabe() -> void:
 	root.name = "Astrolabe"
 	add_child(root)
 	root.position = Vector3(0, 15.0, -58.0)
+	# Lueur magique au cœur de l'astrolabe (constat 6 de l'audit AAA) : point focal qui guide l'œil vers le nord ;
+	# couleur, énergie et portée réglées par arena_look.gd (`lighting_peint > focal_*`)
+	var glow := OmniLight3D.new()
+	glow.name = "LueurAstrolabe"
+	glow.light_color = Color(0.66, 0.9, 1.0)
+	glow.light_energy = 6.0
+	glow.omni_range = 34.0
+	glow.omni_attenuation = 0.8
+	glow.shadow_enabled = false
+	glow.light_specular = 0.0
+	root.add_child(glow)
 	var specs := [[19.0, 2.8, 1.5, Vector3(62, -12, 18), 0.4, 5.6], [14.5, 2.2, 1.2, Vector3(-48, 20, -16), 1.9, 5.9],
 		[10.5, 1.7, 1.0, Vector3(75, 34, 6), 3.3, 5.8]]
 	for spec: Array in specs:
@@ -580,6 +600,106 @@ func _process(delta: float) -> void:
 	_time += delta
 	for i in _rings.size():
 		_rings[i].rotation.y += delta * (0.012 + 0.006 * i) * (1.0 if i % 2 == 0 else -1.0)
+	for i in _brazier_flames.size():
+		var f := _brazier_flames[i]
+		var k := brazier_flicker(_time, i)
+		f.scale = Vector3(1.0 + (k - 1.0) * 0.5, k, 1.0 + (k - 1.0) * 0.5)
+		var l := _brazier_lights[i]
+		l.light_energy = float(l.get_meta(&"base_energy", 3.0)) * (1.0 + (k - 1.0) * 0.6)
+
+
+## Vacillement d'une flamme de brasero (facteur autour de 1, entre 0,85 et 1,15), décalé par brasero.
+## Exemple : `brazier_flicker(0.0, 0)` vaut 1,0.
+static func brazier_flicker(t: float, index: int) -> float:
+	var p := float(index) * 1.7
+	return 1.0 + 0.09 * sin(t * 9.0 + p) + 0.06 * sin(t * 23.0 + p * 2.3)
+
+
+# --- Braseros du bord de piste (constat 6 de l'audit AAA) ----------------------------------------
+
+## Huit braseros en bord de piste : deux par galerie (est, ouest, sud) au pied des colonnades, deux sur le rebord
+## nord devant les piles en ruine. Ils posent des flaques de lumière chaude sur les bords et les murs ; le centre
+## reste sombre pour les télégraphes (art bible § 0 et § 6). Hors des murs de collision : rien ne gêne le jeu.
+func _braziers() -> void:
+	var root := Node3D.new()
+	root.name = "Braseros"
+	add_child(root)
+	for side in ["Est", "Ouest", "Sud"]:
+		var g := Node3D.new()
+		g.name = "Braseros" + side
+		match side:
+			"Est":
+				g.rotation.y = PI * 0.5
+			"Ouest":
+				g.rotation.y = -PI * 0.5
+		root.add_child(g)
+		for x in BRAZIER_GALLERY_X:
+			_brazier(g, Vector3(x, GALLERY_FLOOR, GALLERY_IN - 0.4))
+	for x in BRAZIER_NORTH_X:
+		_brazier(root, Vector3(x, 0.0, -WALL - 1.4))
+
+
+func _brazier(parent: Node3D, foot: Vector3) -> void:
+	_box(parent, Vector3(0.7, 0.1, 0.7), foot + Vector3(0, 0.05, 0), mats.iron)
+	var stem := CylinderMesh.new()
+	stem.top_radius = 0.09
+	stem.bottom_radius = 0.14
+	stem.height = 1.5
+	stem.radial_segments = 8
+	stem.rings = 1
+	_mesh(parent, stem, mats.iron).position = foot + Vector3(0, 0.85, 0)
+	var bowl := CylinderMesh.new()
+	bowl.top_radius = 0.55
+	bowl.bottom_radius = 0.22
+	bowl.height = 0.38
+	bowl.radial_segments = 12
+	bowl.rings = 1
+	_mesh(parent, bowl, mats.iron).position = foot + Vector3(0, 1.75, 0)
+	# braises et flamme : émissives, sans ombre (elles nourrissent la lueur de l'image)
+	var embers := CylinderMesh.new()
+	embers.top_radius = 0.46
+	embers.bottom_radius = 0.46
+	embers.height = 0.04
+	embers.radial_segments = 12
+	embers.rings = 1
+	var em := _mesh(parent, embers, _brazier_fire_mat(Color(1.0, 0.42, 0.12), 3.0))
+	em.position = foot + Vector3(0, 1.93, 0)
+	em.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pivot := Node3D.new()
+	parent.add_child(pivot)
+	pivot.position = foot + Vector3(0, 1.94, 0)
+	for k in 2:
+		var tongue := SphereMesh.new()
+		tongue.radius = 0.42 - k * 0.14
+		tongue.height = 1.6 - k * 0.5
+		tongue.radial_segments = 10
+		tongue.rings = 6
+		var t := _mesh(pivot, tongue, _brazier_fire_mat(Color(1.0, 0.62, 0.26) if k == 0 else Color(1.0, 0.88, 0.6),
+			4.0 + k * 2.0))
+		t.position = Vector3(0, tongue.height * 0.42, 0)
+		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_brazier_flames.append(pivot)
+	var l := OmniLight3D.new()
+	l.name = "Brasero%d" % _brazier_flames.size()
+	l.light_color = Color(1.0, 0.6, 0.3)
+	l.light_energy = 3.0
+	l.omni_range = 11.0
+	l.omni_attenuation = 0.9
+	l.shadow_enabled = false
+	l.light_specular = 0.2
+	l.set_meta(&"base_energy", l.light_energy)
+	_brazier_lights.append(l)
+	parent.add_child(l)
+	l.position = foot + Vector3(0, 2.6, 0)
+
+
+func _brazier_fire_mat(color: Color, energy: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color.BLACK
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = energy
+	return m
 
 
 # --- primitives ----------------------------------------------------------------------------------
