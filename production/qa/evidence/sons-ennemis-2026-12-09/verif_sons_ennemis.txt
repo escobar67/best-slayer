@@ -1,0 +1,20 @@
+Constat 15 de l'audit AAA (2026-12-09) : sons propres des ennemis, ambiances d'arène, branchement des répliques.
+Pas de sortie son dans le cloud : vérification par les lecteurs actifs du jeu (pilote audio Dummy) et par spectres.
+
+Commande : xvfb-run -a -s "-screen 0 1280x720x24" <godot 4.7.2> --path . --rendering-driver opengl3 --audio-driver Dummy -s res://tools/qa/verif_sons_ennemis.gd
+
+AMBIANCE carte=cour evenement=amb_cour bus=Ambiance joue=true boucle=true volume=-14.0 dB duree=60.0 s
+AMBIANCE carte=radome evenement=amb_radome bus=Ambiance joue=true boucle=true volume=-15.0 dB duree=60.0 s
+AMBIANCE carte=fonderie evenement=amb_fonderie bus=Ambiance joue=true boucle=true volume=-15.0 dB duree=60.0 s
+SONS entendus sur les ennemis (13 fichiers) : ["enemy_faucheur_hit_1.ogg", "enemy_faucheur_body_1.ogg", "enemy_faucheur_hit_2.ogg", "enemy_faucheur_body_3.ogg", "telegraph_faucheur_2.wav", "enemy_faucheur_voc_1.ogg", "enemy_faucheur_body_2.ogg", "telegraph_faucheur_1.wav", "enemy_faucheur_voc_2.ogg", "enemy_faucheur_hit_3.ogg", "enemy_faucheur_voc_3.ogg", "enemy_faucheur_death_1.ogg", "enemy_faucheur_death_2.ogg"]
+SONS empruntés au héros : []
+VERDICT ok
+
+Raccord des boucles (écart entre le dernier et le premier échantillon, comparé aux écarts ordinaires entre deux
+échantillons voisins du même fichier) :
+amb_cour      saut 0.0015  (médiane 0.0008, 99e centile 0.0042)
+amb_radome    saut 0.0086  (médiane 0.0021, 99e centile 0.0083)
+amb_fonderie  saut 0.0095  (médiane 0.0049, 99e centile 0.0394)
+
+Niveaux (mono, après encodage) : sons courts crête -1 dBFS ; ambiances RMS -22 à -27 dBFS, puis -14/-15 dB dans audio.json.
+Spectrogrammes : spectrogrammes_ennemis.jpg (44 sons), spectrogrammes_ambiances.jpg (3 boucles, 12 premières s).

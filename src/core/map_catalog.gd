@@ -64,3 +64,10 @@ static func arena_cfg(waves_cfg: Dictionary, maps: Dictionary, id: String) -> Di
 static func reverb(maps: Dictionary, id: String) -> Dictionary:
 	var r: Variant = entry(maps, id).get("reverb", {})
 	return (r as Dictionary).duplicate() if r is Dictionary else {}
+
+
+## Boucle d'ambiance de la carte (`maps.<id>.ambience`, audit AAA 2026-12-09 constat 15) : nom d'un événement de
+## audio.json joué par `Audio.play_ambience` au chargement de l'arène. "" si la carte n'en déclare pas.
+## Exemple : `MapCatalog.ambience(maps, "fonderie")` → "amb_fonderie".
+static func ambience(maps: Dictionary, id: String) -> String:
+	return str(entry(maps, id).get("ambience", ""))

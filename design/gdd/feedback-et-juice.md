@@ -487,6 +487,10 @@ puis dézoomer d'un coup lorsqu'elle frappe. La caméra aurait alors une sorte d
   tôle creuse (`fuse_beep` grave) + souffle étouffé (`explosion` coupé à 0,16 s, −19 dB). Priorité 4 : ne passe
   jamais devant les sons des héros. Spectre des mélanges : Tank le plus grave (72 % sous 200 Hz), Tireur le plus clair
   (centroïde 6,2 kHz). Non écouté dans le cloud (pas de sortie son).
+  **Remplacé le 2026-12-09 (audit AAA, constat 15)** : les deux couches sont désormais des prises CC0 propres aux
+  ennemis, 3 variantes chacune (`enemy_<type>_hit_N`, `enemy_<type>_body_N`), plus une mort par type
+  (`audio.json > enemy_deaths`) et une vocalisation jouée avec la préparation (`enemy_vocals`) ; plus aucun son du
+  héros transposé (test `tests/unit/audio/enemy_sound_identity_test.gd`).
 - **R-I3. Audit des télégraphes** (outil `tools/qa/capture_telegraphes.gd` + `mesure_telegraphes.py`) : télégraphe =
   couleur sur le corps seulement, un son commun aux 4 types ; rien au sol (portée, cône, rayon, visée) ; à un tiers de
   la préparation du Faucheur, 2 à 5 % de ses pixels dans la teinte du télégraphe ; en fin de préparation, aplat de
