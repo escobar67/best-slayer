@@ -22,6 +22,140 @@
   `tests/unit/player/fantassin_bras_sous_cape_test.gd` (échoue sur le GLB de la PR 260 : 2 385 sommets). Captures
   `production/qa/evidence/fantassin-cape-bras-2026-12-07/`. Reste : le bras gauche balance moins en course et en coup,
   à juger en jeu.
+- 2026-12-09 (Claude, audit AAA constat 26) : **suite de tests rapide** : `tools/run_tests.sh --rapide` (et
+  `tools\run_tests.bat --rapide`) = `res://tests/unit`, ~2 min pour ~2 000 cas (125 s mesurées en cloud), contre ~20 min
+  pour la suite complète que garde la CI. `tests/README.md`.
+- 2026-12-09 (Claude, audit AAA constat 22) : **dash du héros : non reproduit**. 5 images consécutives d'un dash au
+  milieu d'un groupe (`tools/qa/capture_dash_heros.gd`, repris du script de l'audit) : le Fantassin garde ses
+  matériaux et reste reconnaissable ; la silhouette beige de l'audit venait d'un éclat de corps (`player.gd > _flash`,
+  coup reçu ou esquive lue) pris au pic. Preuves `production/qa/evidence/dash-heros-2026-12-09/`. Quand il est caché,
+  c'est par un ennemi (constat 3).
+- 2026-12-09 (Claude, audit AAA constat 21) : **une icône par pièce du kit sur les cartes** : emblème du héros + médaillon
+  de la pièce (attaque : entailles, compétence : losange, ultime : étoile, passif : anneau), 16 emblèmes
+  `assets/ui/cards/emblem_<héros>_<pièce>.png` (`python3 tools/art/gen_card_art.py --kits`), `card_art.json > hero_kits`,
+  `levelup_card_art.gd > art_key`. Tests `tests/unit/ui/levelup_card_art_test.gd`. Capture
+  `tools/qa/capture_icones_cartes.gd` → `production/qa/evidence/icones-cartes-2026-12-09/`.
+- 2026-12-09 (Claude, audit AAA constat 23) : **textes du HUD plus grands** : plancher secondaire
+  `UiTheme.TEXT_SECONDARY_MIN` 16 → 18 px, chiffres de vie `UiTheme.HUD_HEALTH_TEXT` = 22 px (avant 16) ; série,
+  chrono, fiche du héros, tutoriel et écran d'amélioration (file d'offres, comparaison : 14 → 18) suivent. Test
+  `tests/unit/ui/text_size_floor_test.gd`. Capture 1080p `production/qa/evidence/textes-hud-2026-12-09/`. Les menus
+  (accueil, salon) gardent des tailles plus petites : à revoir avec le constat 19.
+- 2026-12-09 (Claude, audit AAA constat 20) : **message de profil (« lecture seule », sauvegarde abîmée) dans le coin
+  bas droit** au lieu du haut de l'écran au centre, par-dessus la partie ; sa durée (5 s) compte en temps réel.
+  `src/ui/save_indicator.gd`. Le verrou d'un processus mort était déjà libéré (`ProfileService.pid_alive`). Capture
+  `tools/qa/capture_message_profil.gd` → `production/qa/evidence/message-lecture-seule-2026-12-09/`.
+- 2026-12-09 (Claude, audit AAA constat 18) : **étiquettes du hub qui ne se chevauchent plus** : le texte du mannequin
+  monte à l'écran juste au-dessus du nom d'une station qu'il touchait (« Guide du Fantassin »), et le nom d'une station
+  hors champ est masqué (plus de « T » coupé au bord). `hub_station.gd > lift_to_clear / label_screen_rect`,
+  `training_dummy.gd > _clear_station_labels`. Test `tests/unit/levels/hub_label_declutter_test.gd`. Planches
+  `production/qa/evidence/hub-etiquettes-2026-12-09/`.
+- 2026-12-09 (Claude, audit AAA constat 13) : **télégraphes de boss moins saturés** : le remplissage rouge des zones
+  (`feedback.json > decal.filled_alpha` 0,2 → 0,12, `pattern_alpha` 0,32 → 0,2) ; le liseré et la zone sûre restent nets.
+  Rouge mesuré sur la chaîne du Contremaître dans la Cour à 92 % : 22,7 % → 13,1 % de l'écran. Données v165.
+  `tools/qa/capture_zones_boss.gd` accepte `BS_ZONES_ARENA`. Planche
+  `production/qa/evidence/telegraphes-boss-2026-12-09/planche-avant-apres.jpg`.
+- 2026-12-09 (Claude, audit AAA constat 12) : **orbes des tirs ennemis en sphère d'énergie** au lieu de disques vert
+  pâle unis : shader `assets/shaders/fx_enemy_orb.gdshader` (cœur clair, corps vert acide qui s'éteint vers le bord,
+  liseré, additif, fondu à moins de 1,8 m de la caméra), doré une fois renvoyé. Réglages `feedback.json > enemy_orb`.
+  Test `tests/unit/enemies/enemy_orb_look_test.gd`. Capture `tools/qa/capture_orbes.gd`, planche
+  `production/qa/evidence/orbes-2026-12-09/planche-avant-apres.jpg`. Vaut aussi pour l'orbe géant de la Mère-Crachat.
+- 2026-12-09 (Claude, audit AAA constats 3 et 11, en partie) : **chiffres de dégâts et losanges de marques plafonnés à
+  l'écran**. Un ennemi au premier plan faisait naître des « 20 » de ≈ 200 px et des losanges géants devant le héros.
+  Hauteur maximale à 1080p : `feedback.json > numbers > max_height_px` (56, proportionnelle à la police : un critique
+  reste plus grand) et `hero_readability > marks_max_height_px` (26) ; `Feedback.capped_pixel_size`, appliqué chaque
+  image (`_cap_number_sizes`, `rust_marks.gd > _process`). Test `tests/unit/feedback/damage_number_screen_cap_test.gd`.
+  Mesure `mesure_couverture_heros.gd` (Fantassin, 30 ennemis) : pire visibilité 32 % → 38 %, avant/après dans
+  `production/qa/lisibilite/couverture-fantassin-aaa1209-*` et `production/qa/evidence/chiffres-plafonnes-2026-12-09/`.
+  Essayé sans effet et retiré : `camera_crowd` plus réactif (start 1, rise_k 6, recentrage complet) : 32 % → 31 %.
+  Reste du constat 3 : le héros derrière un Tank ; la vraie correction (caméra plus haute et plus loin) touche la vue
+  à l'épaule décidée par Juan David le 2026-11-23, à trancher avec lui.
+- 2026-12-09 (Claude, audit AAA constat 2) : **l'arrêt sur image fige aussi l'animation**. `Feedback.hitstop` passe
+  les `AnimationMixer` des corps figés en mode manuel (ils n'avancent plus, quel que soit le `speed_scale` réécrit par
+  les animateurs) et rend leur mode à la libération ; la cible (jamais le héros) tremble de 2,5 cm à 30 Hz.
+  Réglages : `feedback.json > hitstop_freeze`. Test `tests/unit/feedback/hitstop_freezes_animation_test.gd` (vu
+  échouer avant le correctif). Preuve en jeu : `tools/qa/capture_hitstop.gd`, planche
+  `production/qa/evidence/hitstop-anim-2026-12-09/planche-hitstop.jpg` (clip du héros : +0,54 s pendant le gel avant,
+  0 après). À ressentir à la main : durée des gels inchangée (50 à 110 ms).
+- 2026-12-09 (Claude, demande de Juan David) : **audit « niveau AAA » par un agent extérieur** sans contexte projet
+  (audits précédents non lus), `production/audits/2026-12-09-aaa.md` (26 captures, scripts de capture en `.gd.txt` et
+  résumé des tests dans `production/audits/2026-12-09-aaa/`). 26 constats (7 P0, 14 P1, 5 P2) : 1) pas de musique de
+  combat (couche `arena_0` absente) ; 2) hit-stop qui ne fige pas l'animation ; 3) héros perdu dans la mêlée (rejoint le
+  chantier 1 du 2026-12-08) ; 4) pas de jetons d'attaque ; 5) DA éclatée ; 6) éclairage plat ; 7) 4 types d'ennemis,
+  PV ×15 à la vague 20. Notes de 1,5 (audio) à 3,5 (code). Tests : 454 suites, 3 053 cas verts. Correction 2 par 2 dans
+  l'ordre, une PR par constat.
+- 2026-12-09 (Claude, `bs-avance` nuit, chantier 2 de l'audit extérieur du 2026-12-08) : **outils de preuve réparés**.
+  `tools/qa/mesure_couverture_heros.gd` : la silhouette se trouve en comparant des rendus entre eux (règle séparée et
+  testée, `tools/qa/coverage_rules.gd`, `tests/unit/qa/coverage_rules_test.gd`) ; le masque magenta sortait rose de
+  l'étalonnage AgX, d'où les 0 px. Vue figée (TAA, MSAA, mise à l'échelle coupés), cadre du héros à l'écran, ombre du
+  héros exclue, reflets/SSIL/SSAO/lueur coupés pendant les masques, silhouette bornée par la même paire sans ennemis
+  (les shaders au TIME des ennemis bougent même en pause). Nouvelle colonne « Visible » (part de la silhouette que la
+  mêlée laisse voir, chantier 1) ; capture invalide (< 200 px) = erreur et code de sortie 1. Fantassin (Forward+
+  logiciel, 30 ennemis) : couverture max 36 % (tenu), visible 28 % sur « attaque après dash » (héros derrière un Tank),
+  72 à 100 % ailleurs : `production/qa/lisibilite/couverture-fantassin-nuit1209.md`. `capture_alpha.gd` attend la fin
+  de `LoadingScreen` (15/15) ; `capture_combat.gd` ferme l'écran de niveau et ramasse les gemmes (images 5 à 8 en
+  combat) ; `capture_boss_epique.gd` garde le héros en vie et vérifie le boss final à l'écran (BOSS OK). Planches dans
+  `production/qa/evidence/outils-preuve-2026-12-09/`. Rien ne change en jeu. Reste : bandeau « Prépare-toi » sur les
+  captures de combat, mesurer les 3 autres héros.
+- 2026-12-08 (Claude, `bs-avance`, PR #269) : **audit extérieur du jeu** par un relecteur à contexte neuf,
+  `production/audits/2026-12-08.md` (captures et journaux moteur dans `production/audits/2026-12-08/`, `main` 78d988bf).
+  Notes : combat 2, lisibilité 2, personnages 3, décor 2,5, ennemis et boss 3, interface 3, équilibrage 2, contenu 3,5,
+  stabilité 3. Parcours headless des 4 héros : aucune erreur de script (21 « material null » du serveur factice, à
+  confirmer sur PC). Outils de preuve cassés : `mesure_couverture_heros.gd` mesure 0 px de silhouette pour les 4 héros
+  (critère M1 des 50 % aveugle), `capture_alpha.gd` n'attend pas `LoadingScreen`, `capture_combat.gd` reste sur
+  l'écran « Niveau 2 ! ». Rien ne change en jeu.
+- 2026-12-08 (Claude, fil « Corriger la lumière des attaques ») : **la lumière vient de l'attaque, plus du héros ni de
+  son arme** (règle de Juan David : impact, zone, trajectoire). Recensement de toutes les lumières d'attaque (≈ 45) :
+  gardées = impacts (`HitImpact`), impacts au sol, ondes, éruptions, Sceau, lame en vol, projectiles ennemis, failles,
+  lueur des yeux de boss et liseré d'ennemi en préparation (télégraphe). Corrigées : épée et aura d'arme qui flambaient
+  à chaque coup (`HeroLight.weapon_emission` / `aura_peak`, `feedback.json > hero_light`), corps du héros allumé au
+  lancement de l'ultime et au rattrapage de la lame (`body_flash_on_ultimate` / `_on_catch` : false), lumières sur
+  l'épée ou le buste quand la charge est pleine (Fantassin, Brèche), au rattrapage de la lame, pendant la préparation
+  des ultimes du Fantassin et de Brèche, à la main de Sévère (remplacée par une petite lumière portée par chaque éclat
+  de feu en vol, `hero_light > bolt_light`), lumière de l'Éventail et de la rupture de la Couronne déplacée de son
+  buste vers les flammes devant elle. Dégâts intouchés. Nouveau `src/vfx/hero_light.gd`, test
+  `tests/unit/vfx/hero_attack_light_test.gd` (vu en échec sur l'ancien code). Captures
+  `production/qa/evidence/lumiere-heros-2026-12-08/` (`tools/qa/capture_lumiere_heros.gd`). Gardé, à trancher : éclat du
+  corps quand la jauge d'ultime est pleine, couronne de feu de Sévère au-dessus de sa tête (vraie flamme, éclaire d'en
+  haut), flash du corps quand le héros est touché.
+- 2026-12-08 (Claude, fil « Refaire les zones de dégâts des boss ») : **zones de dégâts des boss AAA** (rendu seul,
+  dégâts et durées intouchés) : shader `assets/shaders/fx_telegraph_decal.gdshader` refait (matière de l'élément selon
+  la teinte : sol qui se fend en rouge/orange, bulles d'acide en vert, cercles gradués en violet ; ondes qui montrent
+  où va le coup ; double bord qui grésille ; front irrégulier), **rideau de lumière** vertical sur le pourtour
+  (`TelegraphDecal.attach_curtain`, aussi chez l'invité), **zone qui flambe puis se consume** quand le coup tombe
+  (`TelegraphDecal.burn_out`, copie locale jamais répliquée ; attaque interrompue = effacement net). Flaques (`hazard.gd`)
+  et disques d'entraînement en profitent. Réglages `feedback.json > telegraph > decal` (`_doc_aaa`). **Lumière tenue du
+  Sceau de braise** de Sévère (`src/vfx/seal_light.gd`, `severe.json > vfx > seal_light`) : jaillit à la pose, vacille,
+  claque à chaque pulsation, chauffe avec elles. Tests `tests/unit/vfx/telegraph_zones_aaa_test.gd`,
+  `severe_seal_light_test.gd` ; captures `production/qa/evidence/zones-boss-2026-12-08/`
+  (`tools/qa/capture_zones_boss.gd`). Reste : jugé en jeu par Juan David (mouvement, plusieurs boss/flaques), réglage
+  fin des intensités au PC (GPU réel).
+- 2026-12-08 (Claude, fil « Ajouter lumières et reflets des attaques ») : **lumières des attaques** plus fortes et
+  plus longues (toutes les lumières brèves des héros passent par `HitImpact._flash_light` : `feedback.json > impact >
+  light_boost`, plafond `lights_max` 4 → 8) et **lumière des impacts au sol** (pilons et ondes des boss, Tank, Pétard,
+  plongeon : `Fx.ring` → `HitImpact.ground_light`, `impact > ground_light`), seulement à la résolution du coup, jamais
+  pendant le télégraphe ; coupée en qualité basse et en mode photosensible. Planche
+  `production/qa/evidence/lumieres-attaques-2026-12-08/` (`tools/qa/capture_lumieres_attaques.gd`). Reste : réglage des
+  reflets (SSR) et lumières propres aux attaques des boss pendant leur geste, à juger en jeu.
+- 2026-12-08 (Claude, fil « Créer un sol AAA avec vraies textures ») : **sol PBR de La Fonderie** en vraies textures
+  CC0 (ambientCG Tiles130 « dalles de château » ; plaques encastrées MetalPlates013 + grille MetalWalkway013 sur fosse
+  sombre, jamais au centre). Nouveau shader `assets/shaders/pbr_floor.gdshader` (anti-répétition par 2 lectures mêlées à
+  la hauteur, contraste des fissures réduit au centre, eau et flaques en bordure seulement, AO de la texture) et
+  `src/levels/arena/pbr_floor.gd` ; réglages `arena_fonderie.json > floor` (`enabled: false` = ancien sol). Textures
+  `assets/textures/pbr/` (licences `LICENCES.md`). Bibliothèque complète (36 matières CC0, 618 Mo) sur le PC dans
+  `.scratch/textures-cc0/` pour murs, piliers, cape, épée, projectiles. Test `tests/unit/levels/pbr_floor_test.gd`.
+  Captures `production/qa/evidence/sol-aaa-2026-12-07/`. Reste : Cour et Radôme, puis les autres surfaces.
+- 2026-12-07 (Claude, fil « Unifier l'ambiance visuelle des arènes », plan graphique étape 1) : **une seule ambiance
+  pour toutes les arènes** : `assets/data/arena_grade.json > ambiance` (lueur, SSAO, SSIL, brouillard volumétrique léger,
+  contraste) posée par `ArenaGrade.apply` (`apply_ambiance`, `ambiance(id)`, surcharge possible par profil) dans la Cour,
+  la Fonderie et le Radôme, rendu peint seulement ; les cases d'options vidéo et la saturation ne sont pas touchées.
+  Valeurs de base = celles de la Fonderie (inchangée) ; le Radôme passe de lueur 0,35 / brouillard 0,004 à 0,75 / 0,0012.
+  Les clés glow/ssao/ssil/vol_fog (hors albedo) de `lighting_peint*` et `look_aaa` sont désormais recouvertes. Tests
+  `tests/unit/levels/arena_grade_test.gd`. Captures `production/qa/evidence/ambiance-arenes-2026-12-07/`. À juger en jeu.
+- 2026-12-07 (Claude, fil « Générer le décor de La Fonderie avec Tripo ») : **ambiance du jeu entier** (décision de
+  Juan David). Section 0 de `design/art/art-bible.md` : 4 piliers Dark Fantasy, Magie, Cyberpunk, style League of
+  Legends ; une ambiance à comprendre, pas des éléments à copier (le moodboard mélange volontairement). Références dans
+  `design/art/da-jeu/`. 4 modèles Tripo de décor générés (caisse, arche, presse, socle) avec l'ancienne consigne, non
+  intégrés. Aucune génération Tripo sans coût annoncé et accord de Juan David.
 - 2026-12-07 (Claude, fil « Intégrer l'épée du Fantassin ») : **cape du Fantassin Tripo décollée de l'avant-bras**
   (retour de Juan David : « la cape est collée au bras, elle se déforme au coude »). `patch_fantassin_tripo_glb.py` :
   le tissu de cape (reconnu à sa couleur de texture) n'est plus pesé sur l'avant-bras ni la main gauches ; il passe au
@@ -2707,6 +2841,12 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-12-08 (Claude, audit extérieur)** — 5 chantiers classés pour M1 (détail dans `production/audits/2026-12-08.md`) :
+  1) héros repérable en mêlée : ennemis entre caméra et héros qui couvrent la moitié de l'écran (bs-team-vfx, moyen) ;
+  2) réparer les outils de preuve (couverture 0 px, `capture_alpha` et `LoadingScreen`, choix de carte dans
+  `capture_combat`, boss final jamais filmé) ; 3) flash d'impact qui blanchit les cibles en silhouettes plates (vfx,
+  petit) ; 4) vague 3 de Brèche qui ne se vide pas en 60 s (équilibrage, 2 parties mesurées au Radôme) ; 5) combat
+  de boss lisible (caméra collée au Contremaître, titre en double, carte « Phase II » sur le K.O.).
 - **2026-12-05 (Claude, coop sur toutes les cartes)** : Juan David lance une coop en ligne avec un ami sur le Radôme
   puis la Fonderie (bouton « Carte » du salon). Vérifier : même décor chez les deux, collisions des socles de la
   Fonderie chez l'invité, portails du Radôme, écran de chargement. Le retour après redémarrage d'un invité sur une autre

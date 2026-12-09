@@ -103,6 +103,8 @@ static func _mark(parent: Node, mesh: Mesh, at: Vector3, mat: Material) -> MeshI
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)
 	node.global_position = Vector3(at.x, MARK_HEIGHT, at.z)
+	# Rideau de lumière sur le pourtour (refonte AAA du 2026-12-08) : la zone se lit en volume depuis la caméra
+	TelegraphDecal.attach_curtain(node)
 	return node
 
 
@@ -141,11 +143,12 @@ static func set_alpha(mark: MeshInstance3D, alpha: float) -> void:
 		TelegraphDecal.set_opacity(mark.material_override, alpha)
 
 
-## Libère une liste de marques et la vide.
+## Libère une liste de marques et la vide. Une marque dont le coup est tombé (jauge presque pleine) flambe puis se
+## consume avant de disparaître ; une attaque interrompue efface ses marques tout de suite (TelegraphDecal.burn_out).
 static func free_marks(marks: Array) -> void:
 	for mark: Variant in marks:
 		if is_instance_valid(mark):
-			(mark as Node).queue_free()
+			TelegraphDecal.burn_out(mark as Node3D)
 	marks.clear()
 
 

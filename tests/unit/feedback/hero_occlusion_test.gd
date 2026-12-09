@@ -15,7 +15,8 @@ const DECOR_SHADERS := ["res://assets/shaders/arena_stone.gdshader", "res://asse
 	"res://assets/shaders/radome/radome_panel.gdshader", "res://assets/shaders/radome/radome_concrete.gdshader",
 	"res://assets/shaders/radome/radome_rock.gdshader", "res://assets/shaders/radome/radome_hazard.gdshader"]
 ## Sols : jamais percés (on ne marche pas sur du vide).
-const FLOOR_SHADERS := ["res://assets/shaders/arena_floor.gdshader", "res://assets/shaders/fonderie_floor.gdshader"]
+const FLOOR_SHADERS := ["res://assets/shaders/arena_floor.gdshader", "res://assets/shaders/fonderie_floor.gdshader",
+	"res://assets/shaders/pbr_floor.gdshader"]
 
 
 func test_enemy_behind_the_hero_stays_opaque() -> void:

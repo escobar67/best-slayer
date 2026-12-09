@@ -1,5 +1,5 @@
 {
-	"_doc": "Illustration des cartes de l'écran d'amélioration (audit visuel 2026-12-03, axe 8). Ordre de résolution : Unique → objet (items) → héros du kit (heroes) → famille (families) → repli. Clé = emblème `emblem_<clé>.png`, produit par tools/art/gen_card_art.py.",
+	"_doc": "Illustration des cartes de l'écran d'amélioration (audit visuel 2026-12-03, axe 8). Ordre de résolution : Unique → objet (items) → héros du kit (heroes ; avec la pièce du kit quand elle est dans hero_kits : emblème `<héros>_<pièce>`, audit AAA 2026-12-09 constat 21) → famille (families) → repli. Clé = emblème `emblem_<clé>.png`, produit par tools/art/gen_card_art.py.",
 	"emblem_path": "res://assets/ui/cards/emblem_%s.png",
 	"background": "res://assets/ui/cards/art_bg.png",
 	"unique": "unique",
@@ -9,6 +9,7 @@
 		"aimant_rouille": "aimant",
 		"cape_dernier_souffle": "vitalite"
 	},
+	"hero_kits": ["attack", "skill", "ultimate", "passive"],
 	"heroes": {
 		"fantassin": "fantassin",
 		"severe": "severe",

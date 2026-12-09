@@ -137,3 +137,47 @@ func test_fonderie_keeps_deep_blacks_and_neutral_greys() -> void:
 	assert_float(mid.b - mid.r).is_less(0.1)   # gris moyen à peine froid, pas bleu-vert
 	assert_bool(high.r >= high.b).is_true()   # hautes lumières chaudes (signature commune)
 	assert_float(high.get_luminance()).is_greater(0.9)
+
+
+# --- Plan graphique, étape 1 (2026-12-07) : une seule ambiance pour toutes les arènes --------------------------------
+
+func test_every_arena_profile_shares_the_same_ambiance() -> void:
+	var base: Dictionary = GameData.get_domain("arena_grade").get("ambiance", {})
+	assert_bool(base.has("glow_intensity") and base.has("ssao_intensity") and base.has("vol_fog_density")).is_true()
+	for id: String in ["night", "day", "fonderie"]:
+		var env := Environment.new()
+		ArenaGrade.apply(env, id)
+		var a := ArenaGrade.ambiance(id)
+		assert_float(env.glow_intensity).is_equal_approx(float(a["glow_intensity"]), 0.0001)
+		assert_float(env.ssao_intensity).is_equal_approx(float(a["ssao_intensity"]), 0.0001)
+		assert_float(env.ssil_intensity).is_equal_approx(float(a["ssil_intensity"]), 0.0001)
+		assert_float(env.volumetric_fog_density).is_equal_approx(float(a["vol_fog_density"]), 0.000001)
+
+
+func test_ambiance_keeps_the_video_toggles_and_does_not_accumulate() -> void:
+	var env := Environment.new()
+	env.ssao_enabled = false
+	env.glow_enabled = false
+	env.volumetric_fog_enabled = false
+	env.adjustment_saturation = 0.86
+	ArenaGrade.apply(env, "day")
+	ArenaGrade.apply(env, "day")
+	assert_bool(env.ssao_enabled or env.glow_enabled or env.volumetric_fog_enabled).is_false()
+	assert_float(env.glow_intensity).is_equal_approx(float(ArenaGrade.ambiance("day")["glow_intensity"]), 0.0001)
+	# la saturation reste au profil (plafond) et à l'arène : l'ambiance n'y touche pas
+	assert_float(env.adjustment_saturation).is_equal_approx(0.86, 0.0001)
+
+
+func test_profile_can_override_one_ambiance_key() -> void:
+	var a := ArenaGrade.ambiance("fonderie")
+	var p: Dictionary = ArenaGrade.profile("fonderie").get("ambiance", {})
+	for k: String in p:
+		assert_float(float(a[k])).is_equal_approx(float(p[k]), 0.000001)
+
+
+func test_classic_render_keeps_its_own_ambiance() -> void:
+	var env := Environment.new()
+	env.glow_intensity = 0.55
+	ArenaGrade.apply(env, "night", true, false)
+	assert_float(env.glow_intensity).is_equal_approx(0.55, 0.0001)
+	assert_bool(env.adjustment_enabled).is_true()

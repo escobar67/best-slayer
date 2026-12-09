@@ -25,6 +25,8 @@ production/qa/
 
 - Windows : double-clic sur `tools\run_tests.bat` (ou `tools\run_tests.bat res://tests/unit/perf` pour un dossier).
 - Linux, cloud, CI : `tools/run_tests.sh [chemins…]` (télécharge Godot 4.7.2 s'il manque ; `GODOT=<binaire>` pour en choisir un).
+- Pour itérer : `tools/run_tests.sh --rapide` (ou `tools\run_tests.bat --rapide`) = `res://tests/unit` seul, environ 2 min
+  pour ~2 000 cas (mesuré le 2026-12-09 en cloud), contre ~20 min pour la suite complète de la CI (intégration, scènes).
 - Journal : `reports/test-log.txt` ; code de sortie 0 = vert.
 
 Ou dans l'éditeur : onglet **GdUnit** (en bas) → clic droit sur `tests/` → *Run Tests*.

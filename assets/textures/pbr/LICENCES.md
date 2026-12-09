@@ -1,0 +1,25 @@
+# Bibliothèque de matières PBR (CC0)
+
+Toutes les textures de ce dossier sont sous licence **CC0 1.0** (domaine public) : usage commercial libre, sans
+attribution obligatoire. On les cite quand même, par principe.
+
+| Dossier du jeu | Source | Matière d'origine |
+|---|---|---|
+| `sol_dalles_chateau/` | ambientCG (https://ambientcg.com/a/Tiles130) | Tiles130, 2K JPG |
+| `metal_plaques_rouille/` | ambientCG (https://ambientcg.com/a/MetalPlates013) | MetalPlates013, 2K JPG |
+| `metal_grille_passerelle/` | ambientCG (https://ambientcg.com/a/MetalWalkway013) | MetalWalkway013, 2K JPG (`mask` = Opacity) |
+
+Cartes : `albedo` (couleur), `normal` (format OpenGL, Y+), `rough` (rugosité), `ao` (occlusion), `height` (hauteur),
+`metal` (métal), `mask` (1 = matière, 0 = trou). Licences : https://docs.ambientcg.com/license/ et https://polyhaven.com/license.
+
+## Bibliothèque complète (PC de Juan David, hors dépôt)
+
+Téléchargée le 2026-12-07 dans `best-slayer/.scratch/textures-cc0/` (618 Mo, ignoré par Git). Pour s'en servir,
+copier la matière ici sous un nom de surface (`<surface>_<matière>/`) et ajouter sa ligne au tableau.
+
+- ambientCG (`acg_<id>/`, 2K JPG) : Tiles130, PavingStones142, Road015C, Bricks108A, Granite002A, Marble016,
+  Rock058, Ground065, MetalPlates013, MetalWalkway013, MetalPlates017A, Metal038, Metal050C, Metal048A (or),
+  Metal008 (bronze), Metal047B (cuivre), Rust009, Fabric086, Leather030, Lava004, Lava001, Ice003.
+- Poly Haven (`ph_<id>/`, 2K) : stone_tiles_02, concrete_floor_worn_001, granite_tile, castle_brick_07,
+  medieval_blocks_03, rustic_stone_wall_02, cracked_concrete_wall, rock_face_03, rusty_metal_02, metal_plate,
+  corrugated_iron, velour_velvet, rough_linen, brown_leather.

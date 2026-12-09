@@ -4,6 +4,8 @@
 # logiciel rend les tests qui affichent des images des centaines de fois plus lents (CI du 2026-12-02 tuée à 50 min).
 #
 # Usage : tools/run_tests.sh [chemins…]        (défaut : res://tests)
+#         tools/run_tests.sh --rapide           (suite rapide : res://tests/unit, ~2 min, ~2 000 cas ; audit AAA
+#                                                2026-12-09 constat 26 : la suite complète prend ~20 min en CI)
 #   ex.  tools/run_tests.sh res://tests/unit/perf
 # Variables : GODOT=<binaire Godot 4.7.2> (sinon `godot` du PATH, sinon téléchargé dans ~/.cache/best-slayer)
 #             BS_TEST_LOG=<journal> (défaut : reports/test-log.txt)
@@ -37,6 +39,8 @@ LOG="${BS_TEST_LOG:-reports/test-log.txt}"
 mkdir -p "$(dirname "$LOG")"
 PATHS=("$@")
 [[ ${#PATHS[@]} -eq 0 ]] && PATHS=("res://tests")
+# Suite rapide (logique pure, sans scène d'arène) pour itérer ; la CI garde la suite complète.
+[[ "${PATHS[0]}" == "--rapide" ]] && PATHS=("res://tests/unit")
 ARGS=()
 for p in "${PATHS[@]}"; do ARGS+=(-a "$p"); done
 
