@@ -44,6 +44,8 @@ func _run() -> void:
 	await _shot("titre")
 	# 2. Lancer une partie (comme « Lancer » : mode complet, graine fixe pour la reproductibilité)
 	menu.call("_start", "complete", 123456)
+	# Le menu lance par l'écran de chargement (LoadingScreen.launch, chargement en tâche de fond) : attendre l'arène
+	await _wait_scene("arena.tscn")
 	await _frames(30)
 	var arena := current_scene
 	_check("partie_lancee", arena != null and arena.scene_file_path.ends_with("arena.tscn"), str(arena.scene_file_path))
@@ -76,7 +78,8 @@ func _run() -> void:
 	# 5. Retour au hub depuis l'écran de fin, puis Échap → accueil (chemin du hub)
 	if hud:
 		hud.call("_go_hub")
-	await _frames(40)
+	await _wait_scene("hub.tscn")
+	await _frames(20)
 	_check("hub", current_scene != null and current_scene.scene_file_path.ends_with("hub.tscn"), str(current_scene.scene_file_path))
 	await _shot("hub")
 	change_scene_to_file(MENU)   # ce que fait Échap dans le hub (hub.gd > retour au titre)
@@ -84,11 +87,22 @@ func _run() -> void:
 	_check("retour_accueil", current_scene != null and current_scene.scene_file_path == MENU)
 	# 6. Relance d'une partie
 	current_scene.call("_start", "complete", 654321)
+	await _wait_scene("arena.tscn")
 	await _frames(30)
 	_check("relance", current_scene != null and current_scene.scene_file_path.ends_with("arena.tscn"))
 	await _shot("relance")
 	print("ALPHA BILAN %d/%d" % [_ok, _total])
 	quit(0 if _ok == _total else 1)
+
+
+## Attend que la scène courante soit `suffix` (au plus `max_frames` images, environ 40 s à 30 i/s) : les changements de
+## scène passent par l'écran de chargement depuis le 2026-12 (audit extérieur du 2026-12-08, fait 2).
+func _wait_scene(suffix: String, max_frames := 1200) -> void:
+	for i in max_frames:
+		if current_scene != null and current_scene.scene_file_path.ends_with(suffix):
+			return
+		await process_frame
+	print("ALPHA attente de %s dépassée (scène : %s)" % [suffix, current_scene.scene_file_path if current_scene else "aucune"])
 
 
 func _find_pause(node: Node) -> Node:
