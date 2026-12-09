@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, audit AAA constat 2) : **l'arrêt sur image fige aussi l'animation**. `Feedback.hitstop` passe
+  les `AnimationMixer` des corps figés en mode manuel (ils n'avancent plus, quel que soit le `speed_scale` réécrit par
+  les animateurs) et rend leur mode à la libération ; la cible (jamais le héros) tremble de 2,5 cm à 30 Hz.
+  Réglages : `feedback.json > hitstop_freeze`. Test `tests/unit/feedback/hitstop_freezes_animation_test.gd` (vu
+  échouer avant le correctif). Preuve en jeu : `tools/qa/capture_hitstop.gd`, planche
+  `production/qa/evidence/hitstop-anim-2026-12-09/planche-hitstop.jpg` (clip du héros : +0,54 s pendant le gel avant,
+  0 après). À ressentir à la main : durée des gels inchangée (50 à 110 ms).
 - 2026-12-09 (Claude, demande de Juan David) : **audit « niveau AAA » par un agent extérieur** sans contexte projet
   (audits précédents non lus), `production/audits/2026-12-09-aaa.md` (26 captures, scripts de capture en `.gd.txt` et
   résumé des tests dans `production/audits/2026-12-09-aaa/`). 26 constats (7 P0, 14 P1, 5 P2) : 1) pas de musique de

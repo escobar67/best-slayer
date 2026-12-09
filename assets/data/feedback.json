@@ -57,6 +57,7 @@
 	},
 	"hitstop_budget_ms_per_s": 160,
 	"hitstop_return": { "_doc": "Retour du corps figé par un arrêt sur image (audit 2026-12-04 point 33, src/core/feedback_service.gd > release_all / step_returns) : le corps repart de la pose affichée et rejoint son repère en s secondes (ease-out) au lieu de sauter ; écart > max_m m (réapparition, téléporteur) = retour sec. La caméra n'est jamais figée.", "s": 0.08, "max_m": 1.5 },
+	"hitstop_freeze": { "_doc": "Audit AAA 2026-12-09, constat 2 (src/core/feedback_service.gd > _pause_mixers, step_freeze_shake) : pendant l'arrêt sur image, les animations des corps figés s'arrêtent net (animations = true) et la cible (jamais le héros) tremble de shake_m m au plus à shake_hz Hz.", "animations": true, "shake_m": 0.025, "shake_hz": 30.0 },
 	"blade_ult_hitstop_gap_s": 0.35,
 	"shake": { "hit": 0.25, "crit": 0.4, "finisher": 0.55, "projectile": 0.15, "explosion": 0.4, "hurt": 0.7, "save": 0.8, "ultimate": 0.85, "kick": { "_doc": "Coup de caméra directionnel des coups du héros LOCAL (2026-12-03, src/core/feedback/camera_kick_model.gd, façon God of War 2018) : décalage en mètres dans le sens du coup vu à l'écran, montée in_s s puis retour out_s s ; light = coup de combo, crit = critique (ou coup spécial lourd), finisher = finisher. Multiplié par Options > Secousse de l'écran (0 % = coupé). Présentation seule (ADR-0005).", "light_m": 0.03, "crit_m": 0.06, "finisher_m": 0.09, "in_s": 0.03, "out_s": 0.12 } },
 	"shake_max_offset": 0.35,
