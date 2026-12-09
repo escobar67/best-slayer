@@ -4,6 +4,7 @@ extends CharacterBody3D
 ## points de vie, expérience, objets et leurs effets spéciaux.
 ## Réglages de base : Inspecteur de Godot. Objets et progression : dossier data/.
 
+const HeroLeanScript := preload("res://src/gameplay/player/hero_lean.gd")
 const BoomerangScript := preload("res://src/gameplay/player/boomerang.gd")
 const ObsidianShard := preload("res://src/vfx/obsidian_shard.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
@@ -406,6 +407,11 @@ func _ready() -> void:
 	_entrance.name = "HeroEntrance"
 	add_child(_entrance)
 	_entrance.call("setup", self, body)
+	# Penché du corps dans l'élan, le freinage et les virages (2026-12-08, présentation seule, hero_lean.gd)
+	var lean := HeroLeanScript.new()
+	lean.name = "HeroLean"
+	add_child(lean)
+	lean.call("setup", self)
 	Combat.events().killed.connect(_on_combat_killed)
 	Combat.events().hit_landed.connect(_on_hit_landed_for_ult)
 	Combat.events().interrupted.connect(_on_combat_interrupted)
