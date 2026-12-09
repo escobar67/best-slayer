@@ -614,7 +614,7 @@ func number(target: Node3D, pos: Vector3, amount: float, type := "physique", cri
 	label.text = text
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
-	label.pixel_size = 0.012
+	label.pixel_size = NUMBER_PIXEL_SIZE
 	label.font_size = _font_size(bool(r["crit"]))
 	label.outline_size = _outline_px(bool(r["crit"]))   # numbers.outline_px / crit_outline_px (fin : épais, il bouche)
 	label.modulate = color
@@ -624,6 +624,7 @@ func number(target: Node3D, pos: Vector3, amount: float, type := "physique", cri
 	var parent := target.get_parent() if target.get_parent() != null else get_tree().current_scene
 	parent.add_child(label)
 	label.global_position = _number_position(label, pos, id)
+	_cap_number_size(label, get_viewport().get_camera_3d() if get_viewport() != null else null)
 	_live_labels.append(label)
 	label.set_meta("base_y", label.position.y)
 	_fade_numbers_over_hero(0.0)
@@ -687,6 +688,40 @@ func number_rise() -> float:
 	if bool(hr.get("enabled", false)) and bool(nc.get("layout", true)):
 		return float(nc.get("rise_m", base))
 	return base
+
+
+## Taille d'un pixel de police des chiffres (m) avant plafond.
+const NUMBER_PIXEL_SIZE := 0.012
+
+
+## Audit AAA 2026-12-09 (constats 3 et 11) : taille de pixel d'un chiffre pour que sa hauteur à l'écran ne dépasse pas
+## `max_px_1080` px sur un écran de 1080 px de haut (proportionnel à `viewport_h`). `ppm` = pixels par mètre à sa
+## profondeur. 0 = sans plafond. Un chiffre lointain garde `base_px` ; un chiffre né au premier plan rapetisse.
+##   capped_pixel_size(0.012, 42, 400.0, 1080.0, 56.0)  # → 0.00333 (56 px au lieu de 202)
+static func capped_pixel_size(base_px: float, font_size: int, ppm: float, viewport_h: float, max_px_1080: float) -> float:
+	if max_px_1080 <= 0.0 or ppm <= 0.0 or font_size <= 0:
+		return base_px
+	var max_px := max_px_1080 * viewport_h / 1080.0
+	return minf(base_px, max_px / (float(font_size) * ppm))
+
+
+func _cap_number_size(label: Label3D, cam: Camera3D) -> void:
+	if cam == null or not is_instance_valid(label) or not label.is_inside_tree() or cam.is_position_behind(label.global_position):
+		return
+	# Le plafond suit la police : un critique ou un réglage « grands chiffres » reste plus grand dans la même proportion
+	var n := _ncfg()
+	var cap := float(n.get("max_height_px", 0.0)) * float(label.font_size) / maxf(float(n.get("font", 42)), 1.0)
+	label.pixel_size = capped_pixel_size(NUMBER_PIXEL_SIZE, label.font_size,
+		HeroReadability.pixels_per_meter(cam, label.global_position), cam.get_viewport().get_visible_rect().size.y, cap)
+
+
+func _cap_number_sizes() -> void:
+	if _live_labels.is_empty() or get_viewport() == null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	for v: Variant in _live_labels:
+		if is_instance_valid(v):
+			_cap_number_size(v as Label3D, cam)
 
 
 func _font_size(crit: bool) -> int:
@@ -778,6 +813,7 @@ func _bind_combat_events() -> void:
 func _process(_delta: float) -> void:
 	_bind_combat_events()
 	_fade_numbers_over_hero(_delta)
+	_cap_number_sizes()
 	var now := Time.get_ticks_msec()
 	if not _frozen.is_empty() and not _hitstop.is_frozen(now):
 		release_all()
