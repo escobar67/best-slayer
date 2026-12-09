@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, fil « Ajouter des squelettes aux 3 boss ») : **squelettes des 3 boss Tripo**, rig seul, non
+  branchés (pas de clips ; `bosses.json > model > scene` inchangé, PV et logique intouchés). Bruts « Boss Arcanique »,
+  « Boss Crapaud », « Boss Rouages » (fichiers du projet, `boss-tripo/`) → `assets/models/bosses/bos_astrarique_tripo.glb`
+  (30 os : pétales qui s'ouvrent, plaques du Cadran, pendule, anneau et lunes), `bos_mere_crachat_tripo.glb` (23 os :
+  mâchoire qui ferme, canon qui rentre, gorge, cheminées, carapace, 4 pattes), `bos_grand_recycleur_tripo.glb` (24 os :
+  pinces à 2 mâchoires, scies, presse, aimant, grue, jambes). Hauteurs = anciens GLB. Outil
+  `tools/blender/rig_boss_tripo.py` (poids par distance aux os + pièces rigides + 3 règles mesurées), poses de test
+  `tools/blender/pose_test_boss_tripo.py`, planches `production/qa/evidence/squelettes-boss-tripo-2026-12-09/`, test
+  `tests/integration/bosses/boss_tripo_rigs_test.gd`. Analyse des attaques, notes « trop de projectiles » de la
+  Mère-Crachat et écart GDD sur l'Astrarique en giga boss final : `design/art/squelettes-boss-tripo.md`. Reste : avis
+  de Juan David sur les déformations, clips, matériaux.
 - 2026-12-09 (Claude, audit AAA constat 6, première passe : éclairage de la Cour de nuit) : **plan d'éclairage en
   couches**. 8 braseros en bord de piste, hors des murs de collision (`arena_cour.gd > _braziers` : 2 par galerie est,
   ouest, sud, 2 sur le rebord nord), flamme émissive qui vacille, lumière chaude réglée par `arena_layout.json >
