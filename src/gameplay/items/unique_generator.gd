@@ -5,6 +5,7 @@ extends RefCounted
 
 const ItemBudget := preload("res://src/gameplay/items/item_budget.gd")
 const GameRngScript := preload("res://src/core/game_rng.gd")
+const Loc := preload("res://src/core/loc.gd")
 
 
 ## Génère un Unique. `used_names` (muté) : noms déjà tirés dans la partie ; `blocked_effects` : effets dont le
@@ -74,6 +75,8 @@ static func draw_name(rng: GameRngScript, prefixes: Array, owners: Array, used_n
 ## Compose « <préfixe> de <propriétaire> » avec l'élision française : « de » + voyelle ou h muet → « d' »,
 ## « de le » → « du », « de les » → « des ». Fonction pure (audit point 59).
 static func compose_name(prefix: String, owner: String) -> String:
+	if Loc.current() != "fr":
+		return "%s of %s" % [prefix, owner]   # anglais : « The Grudge of the Rift » (propriétaires traduits avec leur article)
 	var low := owner.to_lower()
 	if low.begins_with("le "):
 		return "%s du %s" % [prefix, owner.substr(3)]

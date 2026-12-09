@@ -345,7 +345,7 @@ func _refresh() -> void:
 	var players: Array = session.call("lobby_players") if online else []
 	var waves: Dictionary = GameData.get_domain("arena_waves")
 	var opts: Dictionary = session.get("lobby_options") if online else {"mode": "tranche", "difficulty": "normal", "map": "cour"}
-	var mode_label: String = LaunchModel.MODES.get(str(opts["mode"]), str(opts["mode"]))
+	var mode_label: String = LaunchModel.mode_label(str(opts["mode"]))
 	var difficulty_label := str(DifficultyRules.level(waves, str(opts["difficulty"])).get("label", opts["difficulty"]))
 	var map_text := map_label(GameData.get_domain("arena_maps"), str(opts.get("map", "")), tr)
 	_title.text = tr("net.host_title") if view == "host" else (tr("net.join_title") if view == "join" else tr("net.notice_title"))

@@ -5,12 +5,15 @@ extends Node
 const Model := preload("res://src/core/settings_model.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const DangerPalette := preload("res://src/core/danger_palette.gd")
+const Loc := preload("res://src/core/loc.gd")
 const PATH := "user://settings.cfg"
 const DEADZONE := 0.25
 
 signal bindings_changed
 signal video_changed
 signal gameplay_changed
+## Émis quand la langue du jeu change (les écrans déjà construits se reconstruisent à leur prochaine ouverture).
+signal language_changed
 ## Émis quand settings.cfg n'a pas pu être écrit ou remplacé (audit 2026-12-04, point 32).
 signal save_failed(reason: String)
 
@@ -315,11 +318,24 @@ func set_gameplay(key: String, value: Variant) -> void:
 
 
 func apply_gameplay() -> void:
+	apply_language()
 	Feedback.enabled = bool(gameplay["hitstop"])
 	apply_ui_scale()
 	for hero in get_tree().get_nodes_in_group("player"):
 		hero.set("shake_strength", float(Feedback.cfg.get("shake_max_offset", 0.35)) * float(gameplay["screen_shake"]))
 	gameplay_changed.emit()
+
+
+## Applique la langue choisie (réglage « language ») : locale du TranslationServer puis rechargement des données, dont
+## les textes sont traduits au chargement. Émet `language_changed` quand la langue a réellement changé.
+func apply_language() -> void:
+	var lang := str(gameplay.get("language", Loc.AUTO))
+	if not Loc.LANGUAGES.has(lang):
+		lang = Loc.AUTO
+		gameplay["language"] = lang
+	if Loc.apply(Loc.startup_language(lang)):
+		GameData.reload_if_loaded()
+		language_changed.emit()
 
 
 ## 3D calculée en 1920×1080 au plus (Model.RENDER_HEIGHT) puis agrandie en FSR 2 quand le moteur le permet, ou à la

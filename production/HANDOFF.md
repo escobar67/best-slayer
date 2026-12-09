@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, audit AAA constat 17 « texte en français seulement ») : **jeu jouable en anglais**.
+  Nouveau `assets/i18n/en.po` (1356 entrées, mêmes clés que `fr.po` + textes de contenu), ajouté à
+  `locale/translations`, `fallback` = en. Convention : les textes de contenu (JSON, modèles) ont le français pour
+  msgid (fr.po msgstr identique). `src/core/loc.gd` : langue (auto = langue système, fr sinon en ; variable
+  `BEST_SLAYER_LANG` ; les tests restent en français), traduction des champs texte des JSON au chargement
+  (`GameData`, hors français = no-op ; `content_hash` inchangé), formats de nombres (virgule/point, « 12,0 % »/« 12.0% »).
+  Réglage « Langue » (Auto/Français/English) dans Options > Jeu, sauvé dans `user://settings.cfg` (pas le profil) ;
+  changer de langue recharge le menu/hub. Chaînes en dur routées par tr() : launch_model, hud_model, hud_sheet,
+  levelup_*, wallet, transformations, item_database, training_dummy, etc. Noms propres français gardés (héros, lieux).
+  Test : `tests/unit/i18n/i18n_catalog_test.gd` (parité des clés, aucune traduction vide, placeholders, JSON, littéraux
+  de src/ui). Baseline `string_lint_baseline.json` abaissée. Preuves : `production/qa/evidence/anglais-2026-12-09/`.
+  Reste à juger en jeu : qualité des traductions, textes d'arena.tscn/scènes de dev (Cour des Astres Morts) encore en
+  français, en réseau les textes construits par l'hôte sont dans sa langue.
 - 2026-12-09 (Claude, audit AAA constat 1, choix de Juan David « pistes CC0 ») : **musique de combat publiée**.
   `assets/audio/music/arena.ogg` = « Determined Pursuit (Epic Orchestra Loop) » d'emmama (OpenGameArt, CC0, boucle
   108 s), en mode piste unique (`music_model.gd > resolve_files`). Les couches provisoires `arena_1/2.wav` (sans
