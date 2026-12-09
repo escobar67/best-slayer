@@ -670,7 +670,7 @@ static func charge_pulse(parent: Node, sword_pos: Vector3, ratio: float, full: b
 	_spark(parent, sword_pos, Vector3.UP, ENERGY.lightened(0.3), 3 + int(ratio * 6.0), 3.0, 0.3, 0.7)
 	if full:
 		_spark(parent, sword_pos, Vector3.UP, STEEL, 12, 5.0, 0.35, 0.9)
-		HitImpact.flash_light(parent, sword_pos, ENERGY, 2.5, 4.0, 0.25)
+		# Plus de lumière à l'épée quand la charge est pleine (2026-12-08) : aucun coup n'est encore parti
 
 
 ## Ultime, préparation : les lames de la Tempête apparaissent en cercle autour du héros et tournent, l'énergie converge.
@@ -701,7 +701,8 @@ static func ult_windup(parent: Node, center: Vector3, count: int, radius: float,
 	var tw := pivot.create_tween().set_parallel()
 	tw.tween_property(pivot, "rotation:y", TAU * 0.6, life).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(pivot.queue_free)
-	HitImpact.flash_light(parent, center + Vector3.UP * 1.2, ENERGY, 1.0, 4.0, life)
+	# Plus de lumière sur le héros pendant la préparation (2026-12-08) : elle éclairait son buste alors qu'aucun coup
+	# n'est parti ; les lames émissives se voient seules, l'impact éclaire au déclenchement (`ult_release`)
 
 
 ## Ultime, déclenchement : étoile de fentes au sol, souffle de poussière, éclats de pierre, lumière forte.
@@ -831,7 +832,7 @@ static func blade_catch(parent: Node, pos: Vector3) -> void:
 	var b: Dictionary = cfg().get("boomerang", {})
 	FxBursts.emit(parent, FxBursts.FLARE, pos, Vector3.UP, STEEL, 1, 1.0, float(b.get("catch_flare", 1.5)))
 	FxBursts.emit(parent, FxBursts.EMBERS, pos, Vector3.UP, ENERGY, int(b.get("catch_embers", 10)), 1.2)
-	HitImpact.flash_light(parent, pos, ENERGY, float(b.get("catch_light", 1.6)), 3.0, 0.14)
+	# Plus de lumière au rattrapage (2026-12-08) : la lame portait déjà la sienne en vol ; la rattraper n'est pas un coup
 
 
 ## Départ du dash : il fend l'air. Lance d'énergie fine dans l'axe du dash (longueur = distance parcourue), fumée

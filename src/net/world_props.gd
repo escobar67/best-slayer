@@ -51,6 +51,10 @@ static func prop_scenes() -> Array[String]:
 
 ## Description du nœud `n` et de ses enfants visibles ; {} si rien de reproductible (maillage inconnu…).
 static func describe(n: Node, depth := 0) -> Dictionary:
+	# Visuel local d'un télégraphe (rideau de lumière, zone qui se consume après le coup) : jamais répliqué, l'invité
+	# ajoute son propre rideau en reconstruisant la marque
+	if n.has_meta(TelegraphDecal.LOCAL_META):
+		return {}
 	if n.scene_file_path != "" and depth == 0:
 		var rank := prop_scenes().find(n.scene_file_path)
 		return {"m": ["scene", rank]} if rank >= 0 else {}
@@ -202,6 +206,7 @@ static func build(d: Dictionary) -> Node3D:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if d.has("x"):
 					mi.transform = d["x"]
+				TelegraphDecal.attach_curtain(mi)
 				return mi
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = d.get("c", Color.WHITE)

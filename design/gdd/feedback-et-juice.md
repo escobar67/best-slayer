@@ -514,6 +514,38 @@ puis dézoomer d'un coup lorsqu'elle frappe. La caméra aurait alors une sorte d
   Pétard. Les gros coups des héros secouaient déjà (`shake > finisher`, `ultimate`) ; le cadrage en combat de groupe
   est déjà assuré par R-M3 (la caméra monte et recule quand la foule se resserre).
 
+## Zones de dégâts des boss AAA (2026-12-08, demande de Juan David — à valider en jeu)
+
+Demande : « les zones de dégâts des boss sont encore très primitives ; on cherche du AAA ». Présentation seule
+(ADR-0005) : la géométrie touchée reste `BossZones.in_*` / `HitQuery`, les durées de préparation ne changent pas.
+
+- **R-Z1. Matière de l'élément** : la marque n'est plus un aplat. Son motif d'énergie suit le code couleur de l'art
+  bible, choisi d'après la teinte (`TelegraphDecal.pattern_for`) : rouge du corps à corps et orange du feu et des
+  explosions → le sol se fend (fissures incandescentes qui s'allument derrière le front) ; vert acide → bulles qui
+  gonflent et crèvent ; violet de la Faille (et bleu de la foudre) → cercles gradués en tirets qui tournent.
+- **R-Z2. Direction du coup** : des ondes fines convergent vers le centre d'un disque (là où le coup tombe), partent
+  du boss sur une couronne ou un cône, et des chevrons avancent dans le sens d'un couloir.
+- **R-Z3. Volume** : un rideau de lumière vertical sur tout le pourtour monte avec la préparation (30 % → 100 % de
+  `curtain_h`, 0,9 m) : la zone se lit depuis la caméra de jeu même quand des ennemis la couvrent.
+- **R-Z4. Bord vivant** : double bord (cœur blanchi + halo, ligne fantôme en tirets à 0,32 m), qui grésille ; front de
+  la jauge irrégulier ; pulsation finale inchangée.
+- **R-Z5. Le coup tombe** : une marque libérée avec une jauge ≥ `release_from` (0,9) flambe puis se consume par plaques
+  en `release_s` (0,4 s), sur une copie locale jamais répliquée (la marque elle-même part tout de suite, chez l'hôte
+  et chez l'invité, qui joue la même fin). Une attaque interrompue avant s'efface d'un coup : jamais de faux impact.
+  Mode photosensible : éclat × `photosensitive_flash_mult` (0,3).
+- Réglages : `feedback.json > telegraph > decal` (`pattern_*`, `flow_*`, `ghost_*`, `curtain_*`, `release_*`).
+  Captures : `production/qa/evidence/zones-boss-2026-12-08/` (`tools/qa/capture_zones_boss.gd`).
+
+### Lumière du Sceau de braise de Sévère (2026-12-08, demande de Juan David)
+
+« La lumière doit être en rapport avec ce qui se passe à l'écran, pas juste un truc qui s'allume. » Avant : un éclair
+bref à chaque pulsation et un plus fort à la détonation, rien entre deux, rien à la pose. Maintenant
+(`src/vfx/seal_light.gd`, `heroes/severe.json > vfx > seal_light`) une lumière tenue vit avec la tache de braise :
+elle jaillit avec la colonne de la pose, vacille avec les flammes basses, claque à chaque pulsation, **chauffe d'un
+cran par pulsation tombée** (comme la détonation qui grandit avec elles), puis refroidit avec la tache ; la détonation
+garde son éclair. Rien en qualité d'effets basse (retour à l'éclair par pulsation) ; en mode photosensible, ni
+vacillement ni gros à-coups.
+
 ## Open Questions
 
 1. Faut-il un léger **ralenti** (pas un arrêt) au kill d'un boss et à la victoire ? (visuel local uniquement)

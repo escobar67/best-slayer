@@ -345,7 +345,8 @@ static func citadel_windup(parent: Node, center: Vector3, duration: float, facin
 		var a := TAU * (float(i) + 0.125) / 4.0
 		rift(parent, center + Vector3(cos(a), 0.0, sin(a)) * 1.6, 2.8, 1.0, duration + 0.3)
 	float_chips(parent, center, 14, 1.8, duration + 0.6)
-	HitImpact.flash_light(parent, center + Vector3.UP * 1.4, VIOLET, 2.0, 5.0, duration)
+	# Lumière au ras du sol, où s'ouvrent les failles (2026-12-08 : à 1,4 m elle éclairait surtout Brèche)
+	HitImpact.flash_light(parent, center + Vector3.UP * 0.3, VIOLET, 2.0, 5.0, duration)
 
 
 # --- Briques AAA (2026-11-24) ------------------------------------------------------------------------------------
@@ -713,7 +714,7 @@ static func charge_pulse(parent: Node, feet: Vector3, ratio: float, full: bool) 
 	if full:
 		FxBursts.emit(parent, FxBursts.FLARE, feet + Vector3.UP * 1.1, Vector3.UP, CORE, 1, 1.0, float(k.get("full_flare", 1.6)))
 		FxBursts.emit(parent, FxBursts.EMBERS, feet + Vector3.UP * 1.1, Vector3.UP, GEM, 8, 1.0)
-		HitImpact.flash_light(parent, feet + Vector3.UP * 1.2, LIGHT, 2.0, 4.0, 0.2)
+		# Plus de lumière sur son buste quand la charge est pleine (2026-12-08) : aucun coup n'est encore parti
 
 
 ## Saut annulé du combo (Bond du bélier) : petite vague d'énergie sous ses pieds au départ.
@@ -788,7 +789,8 @@ static func citadel_rise(parent: Node, center: Vector3, duration: float, facing 
 	tw.chain().tween_callback(spin.queue_free)
 	FxBursts.emit(parent, FxBursts.EMBERS, center + Vector3.UP * 0.4, Vector3.UP, GEM, 10, 1.0)
 	FxBursts.emit(parent, FxBursts.EMBERS, center + Vector3.UP * 0.2, Vector3.UP, LIGHT, 12, 0.8)
-	HitImpact.flash_light(parent, center + Vector3.UP * 1.4, LIGHT, 2.2, 5.0, duration)
+	# Plus de lumière au-dessus de Brèche pendant la préparation (2026-12-08) : elle allumait son corps alors qu'aucun
+	# coup n'est parti ; les arcs émissifs se voient seuls, la grande vague éclaire au déclenchement (`wave`)
 
 
 static func _prepare() -> void:

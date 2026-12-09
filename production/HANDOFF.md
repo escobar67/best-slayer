@@ -11,6 +11,39 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-08 (Claude, `bs-avance`, PR #269) : **audit extérieur du jeu** par un relecteur à contexte neuf,
+  `production/audits/2026-12-08.md` (captures et journaux moteur dans `production/audits/2026-12-08/`, `main` 78d988bf).
+  Notes : combat 2, lisibilité 2, personnages 3, décor 2,5, ennemis et boss 3, interface 3, équilibrage 2, contenu 3,5,
+  stabilité 3. Parcours headless des 4 héros : aucune erreur de script (21 « material null » du serveur factice, à
+  confirmer sur PC). Outils de preuve cassés : `mesure_couverture_heros.gd` mesure 0 px de silhouette pour les 4 héros
+  (critère M1 des 50 % aveugle), `capture_alpha.gd` n'attend pas `LoadingScreen`, `capture_combat.gd` reste sur
+  l'écran « Niveau 2 ! ». Rien ne change en jeu.
+- 2026-12-08 (Claude, fil « Corriger la lumière des attaques ») : **la lumière vient de l'attaque, plus du héros ni de
+  son arme** (règle de Juan David : impact, zone, trajectoire). Recensement de toutes les lumières d'attaque (≈ 45) :
+  gardées = impacts (`HitImpact`), impacts au sol, ondes, éruptions, Sceau, lame en vol, projectiles ennemis, failles,
+  lueur des yeux de boss et liseré d'ennemi en préparation (télégraphe). Corrigées : épée et aura d'arme qui flambaient
+  à chaque coup (`HeroLight.weapon_emission` / `aura_peak`, `feedback.json > hero_light`), corps du héros allumé au
+  lancement de l'ultime et au rattrapage de la lame (`body_flash_on_ultimate` / `_on_catch` : false), lumières sur
+  l'épée ou le buste quand la charge est pleine (Fantassin, Brèche), au rattrapage de la lame, pendant la préparation
+  des ultimes du Fantassin et de Brèche, à la main de Sévère (remplacée par une petite lumière portée par chaque éclat
+  de feu en vol, `hero_light > bolt_light`), lumière de l'Éventail et de la rupture de la Couronne déplacée de son
+  buste vers les flammes devant elle. Dégâts intouchés. Nouveau `src/vfx/hero_light.gd`, test
+  `tests/unit/vfx/hero_attack_light_test.gd` (vu en échec sur l'ancien code). Captures
+  `production/qa/evidence/lumiere-heros-2026-12-08/` (`tools/qa/capture_lumiere_heros.gd`). Gardé, à trancher : éclat du
+  corps quand la jauge d'ultime est pleine, couronne de feu de Sévère au-dessus de sa tête (vraie flamme, éclaire d'en
+  haut), flash du corps quand le héros est touché.
+- 2026-12-08 (Claude, fil « Refaire les zones de dégâts des boss ») : **zones de dégâts des boss AAA** (rendu seul,
+  dégâts et durées intouchés) : shader `assets/shaders/fx_telegraph_decal.gdshader` refait (matière de l'élément selon
+  la teinte : sol qui se fend en rouge/orange, bulles d'acide en vert, cercles gradués en violet ; ondes qui montrent
+  où va le coup ; double bord qui grésille ; front irrégulier), **rideau de lumière** vertical sur le pourtour
+  (`TelegraphDecal.attach_curtain`, aussi chez l'invité), **zone qui flambe puis se consume** quand le coup tombe
+  (`TelegraphDecal.burn_out`, copie locale jamais répliquée ; attaque interrompue = effacement net). Flaques (`hazard.gd`)
+  et disques d'entraînement en profitent. Réglages `feedback.json > telegraph > decal` (`_doc_aaa`). **Lumière tenue du
+  Sceau de braise** de Sévère (`src/vfx/seal_light.gd`, `severe.json > vfx > seal_light`) : jaillit à la pose, vacille,
+  claque à chaque pulsation, chauffe avec elles. Tests `tests/unit/vfx/telegraph_zones_aaa_test.gd`,
+  `severe_seal_light_test.gd` ; captures `production/qa/evidence/zones-boss-2026-12-08/`
+  (`tools/qa/capture_zones_boss.gd`). Reste : jugé en jeu par Juan David (mouvement, plusieurs boss/flaques), réglage
+  fin des intensités au PC (GPU réel).
 - 2026-12-08 nuit (Claude, fil « Avancer le jeu chaque nuit ») : **banc d'essai des héros refait** (point 23 de l'audit
   complet, décision de Juan David du 2026-12-04 : « corriger le banc, kit inchangé » ; point 6 de l'audit des héros).
   `tools/balance/banc_mannequins.gd` : essais « meute » (8 Faucheurs qui convergent, héros intouchable) et
@@ -2733,6 +2766,12 @@
   À valider par Juan David : taille de l'épée et des remparts, intensité des auras, sens des gemmes (visibles de dos).
 
 ## Prochaine étape
+- **2026-12-08 (Claude, audit extérieur)** — 5 chantiers classés pour M1 (détail dans `production/audits/2026-12-08.md`) :
+  1) héros repérable en mêlée : ennemis entre caméra et héros qui couvrent la moitié de l'écran (bs-team-vfx, moyen) ;
+  2) réparer les outils de preuve (couverture 0 px, `capture_alpha` et `LoadingScreen`, choix de carte dans
+  `capture_combat`, boss final jamais filmé) ; 3) flash d'impact qui blanchit les cibles en silhouettes plates (vfx,
+  petit) ; 4) vague 3 de Brèche qui ne se vide pas en 60 s (équilibrage, 2 parties mesurées au Radôme) ; 5) combat
+  de boss lisible (caméra collée au Contremaître, titre en double, carte « Phase II » sur le K.O.).
 - **2026-12-05 (Claude, coop sur toutes les cartes)** : Juan David lance une coop en ligne avec un ami sur le Radôme
   puis la Fonderie (bouton « Carte » du salon). Vérifier : même décor chez les deux, collisions des socles de la
   Fonderie chez l'invité, portails du Radôme, écran de chargement. Le retour après redémarrage d'un invité sur une autre

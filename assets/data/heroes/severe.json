@@ -299,6 +299,12 @@
     "smoke_opacity": 0.55,
     "crescent_trail_embers": 18,
     "eruption": { "scorch_life_s": 1.8, "core_height": 2.6, "inner_flames": 5, "outer_flames": 9, "embers": 40, "smoke": 5, "light_energy": 3.5 },
+    "seal_light": {
+      "_doc": "Lumière tenue du Sceau de braise (clic droit ; demande de Juan David du 2026-12-08 : la lumière suit ce qui se passe à l'écran). src/vfx/seal_light.gd, posée par SevereFx.seal_light. energy : lueur des braises posées ; energy_per_pulse : chauffe à chaque pulsation tombée (comme la détonation) ; cast_kick : jaillissement avec la colonne de la pose ; pulse_kick : claquement avec les langues de feu de chaque pulsation, retombé au tiers en pulse_decay_s s ; flicker : vacillement relatif des flammes à flicker_hz ; range_mult × rayon du sceau = portée (m) ; height : hauteur au-dessus du sol (m) ; core_mix : part de jaune pâle dans l'orange de feu ; fade_s : refroidissement quand le sceau s'éteint ; photo_mult : à-coups en mode photosensible (sans vacillement) ; min_quality : qualité d'effets minimale (0 basse, 1 moyenne, 2 haute).",
+      "energy": 2.0, "energy_per_pulse": 0.6, "cast_kick": 4.0, "pulse_kick": 3.5, "pulse_decay_s": 0.2,
+      "flicker": 0.3, "flicker_hz": 9.0, "range_mult": 2.6, "height": 1.0, "attenuation": 1.2, "specular": 0.9,
+      "core_mix": 0.3, "fade_s": 0.5, "photo_mult": 0.35, "min_quality": 1
+    },
     "seal": { "rim_flames": 7, "pulse_flames": 4, "pulse_embers": 16 },
     "ultimate": { "crown_radius": 1.5, "crown_flames": 10, "front_flames": 5, "front_step": 1.6 },
     "style": "aaa",

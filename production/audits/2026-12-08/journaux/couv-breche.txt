@@ -1,0 +1,18 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.335 - Forward+ - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+COUVERTURE combo 1                silhouette      0 px  couverte   0.0 %  effets 48  proches : Player/RempartR×1, RempartR/Aura×1, RempartR/TraineRempart×1, RempartR/FrontRempart×1, FxBurstsPool/@GPUParticles3D×2
+COUVERTURE combo 2                silhouette      0 px  couverte   0.0 %  effets 72  proches : RempartR/TraineRempart×1
+COUVERTURE finisher               silhouette      0 px  couverte   0.0 %  effets 72  proches : RempartL/TraineRempart×1
+COUVERTURE finisher, fin          silhouette      0 px  couverte   0.0 %  effets 69  proches : Player/RempartL×1, RempartL/Aura×1, RempartL/TraineRempart×1, RempartL/FrontRempart×1, Player/RempartR×1, RempartR/Aura×1, RempartR/TraineRempart×1, RempartR/FrontRempart×1, FxBurstsPool/@GPUParticles3D×4
+COUVERTURE compétence             silhouette      0 px  couverte   0.0 %  effets 82  proches : Player/GardeFaille×1, Bouclier/@MeshInstance3D×2, FxBurstsPool/@GPUParticles3D×1
+COUVERTURE compétence, fin        silhouette      0 px  couverte   0.0 %  effets 76  proches : Player/GardeFaille×1, Bouclier/@MeshInstance3D×2, FxBurstsPool/@GPUParticles3D×1
+COUVERTURE ultime                 silhouette      0 px  couverte   0.0 %  effets 64  proches : Player/GardeFaille×1, Bouclier/@MeshInstance3D×2, FxBurstsPool/@GPUParticles3D×1
+COUVERTURE ultime, fin            silhouette      0 px  couverte   0.0 %  effets 61  proches : FxBurstsPool/@GPUParticles3D×1
+COUVERTURE dash                   silhouette      0 px  couverte   0.0 %  effets 80  proches : @Node3D@3240/@MeshInstance3D×1, FxBurstsPool/@GPUParticles3D×19, Arena/@Label3D×3, Arena/@MeshInstance3D×6, Arena/@OmniLight3D×6
+COUVERTURE attaque après dash     silhouette      0 px  couverte   0.0 %  effets 92  proches : @Node3D@3240/@MeshInstance3D×1, RempartR/FrontRempart×1, FxBurstsPool/@GPUParticles3D×15, Arena/@Label3D×4, Arena/@MeshInstance3D×6, Arena/@OmniLight3D×8, @Node3D@3261/@MeshInstance3D×1, @Node3D@3265/@MeshInstance3D×1
+COUVERTURE pire 0 % → res://production/qa/lisibilite/couverture-breche-audit1208.md
+WARNING: 7 RIDs of type "Texture" were leaked.
+   at: finalize (servers/rendering/rendering_device.cpp:8900)
+WARNING: 6 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

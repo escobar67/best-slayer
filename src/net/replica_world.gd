@@ -18,6 +18,7 @@ const ProjectileScript := preload("res://src/gameplay/enemies/projectile.gd")
 const XpGemScript := preload("res://src/gameplay/progression/xp_gem.gd")
 const LootScript := preload("res://src/gameplay/economy/loot_pickup.gd")
 const HazardScript := preload("res://src/gameplay/enemies/hazard.gd")
+const TelegraphDecal := preload("res://src/vfx/telegraph_decal.gd")
 const EggScript := preload("res://src/gameplay/bosses/boss_egg.gd")
 const MarkerScript := preload("res://src/gameplay/match/revive_marker.gd")
 const WorldProps := preload("res://src/net/world_props.gd")
@@ -622,6 +623,9 @@ func _gone(id: int) -> void:
 		return   # animation de mort en cours : elle libère le nœud
 	if e["kind"] == "poi" and n.name == &"RiftPortal":
 		Audio.play("rift_close", (n as Node3D).global_position)
+	if e["kind"] == "deco" and n is MeshInstance3D and TelegraphDecal.is_decal((n as MeshInstance3D).material_override):
+		TelegraphDecal.burn_out(n as Node3D)   # marque d'attaque de boss : même fin que chez l'hôte (2026-12-08)
+		return
 	n.queue_free()
 
 

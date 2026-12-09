@@ -26,6 +26,7 @@ const HAZE_SHADER := preload("res://assets/shaders/fx_heat_haze.gdshader")
 const VOLUME_SHADER := preload("res://assets/shaders/fx_energy_volume.gdshader")
 const TRAIL_SHADER := preload("res://assets/shaders/fx_energy_trail.gdshader")
 const NOISE_TEX := preload("res://assets/vfx/textures/fx_noise.png")
+const SealLight := preload("res://src/vfx/seal_light.gd")
 
 const FIRE := Color(1.0, 0.42, 0.1)
 const CORE := Color(1.0, 0.86, 0.45)
@@ -150,6 +151,9 @@ static func free_zone(zone: MeshInstance3D) -> void:
 		return
 	var mat := zone.material_override as ShaderMaterial
 	mat.set_shader_parameter("hold", 0.0)
+	var light := _seal_light_of(zone)
+	if light != null:
+		light.call("fade", float(cfg().get("seal_light", {}).get("fade_s", 0.5)))
 	var tw := zone.create_tween()
 	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("life", v), 0.4, 1.0, 0.8)
 	tw.tween_callback(zone.queue_free)
@@ -314,7 +318,41 @@ static func seal_zone(parent: Node, center: Vector3, radius: float) -> MeshInsta
 	else:
 		flame_ring(parent, center, radius * 0.9, int(cfg().get("seal", {}).get("rim_flames", 7)), 0.7, 0.6, 0.1)
 	embers(parent, center + Vector3.UP * 0.1, 14, radius * 0.7, 1.0, 2.0)
+	seal_light(zone, center, radius)
 	return zone
+
+
+## Lumière tenue du sceau (src/vfx/seal_light.gd), portée par la tache : elle jaillit à la pose, vacille avec les
+## flammes, claque à chaque pulsation et chauffe avec elles, puis refroidit avec la tache. Rien en qualité d'effets
+## basse (`vfx > seal_light > min_quality`) ou si `vfx > seal_light` manque. Renvoie la lumière (ou null).
+static func seal_light(zone: MeshInstance3D, center: Vector3, radius: float) -> OmniLight3D:
+	var c: Dictionary = cfg().get("seal_light", {})
+	if zone == null or not is_instance_valid(zone) or not zone.is_inside_tree() or c.is_empty():
+		return null
+	if _fx_quality(zone) < int(c.get("min_quality", 1)):
+		return null
+	var light := SealLight.new()
+	light.name = "SealLight"
+	var fb := zone.get_tree().root.get_node_or_null(^"Feedback")
+	light.setup(c, radius, fb != null and bool(fb.get("photosensitive")))
+	light.light_color = FIRE.lerp(CORE, float(c.get("core_mix", 0.3)))
+	# La tache est mise à l'échelle du rayon : la lumière se place dans le monde, pas dans la tache
+	light.top_level = true
+	zone.add_child(light)
+	light.global_position = center + Vector3.UP * float(c.get("height", 1.0))
+	return light
+
+
+static func _seal_light_of(zone: MeshInstance3D) -> Node:
+	if zone == null or not is_instance_valid(zone):
+		return null
+	return zone.get_node_or_null(^"SealLight")
+
+
+static func _fx_quality(node: Node) -> int:
+	var settings := node.get_node_or_null(^"/root/Settings")
+	var v: Variant = settings.get("video") if settings != null else null
+	return clampi(int((v as Dictionary).get("fx_quality", 2)), 0, 2) if v is Dictionary else 2
 
 
 ## Pulsation du sceau : les braises s'embrasent, quelques langues de flamme jaillissent dans la zone.
@@ -330,7 +368,12 @@ static func seal_pulse(parent: Node, zone: MeshInstance3D, center: Vector3, radi
 	embers(parent, center + Vector3.UP * 0.2, int(s.get("pulse_embers", 16)), radius * 0.6, 0.9, 2.8)
 	if aaa():
 		FxBursts.emit(parent, FxBursts.SPARKS, center + Vector3.UP * 0.2, Vector3.UP, CORE.lerp(FIRE, 0.4), 8, 0.7)
-	HitImpact.flash_light(parent, center + Vector3.UP * 0.8, FIRE, 1.6, radius * 2.2, 0.2)
+	# La lumière tenue du sceau claque avec les flammes ; sans elle (qualité basse), un éclair bref comme avant
+	var light := _seal_light_of(zone)
+	if light != null:
+		light.call("kick")
+	else:
+		HitImpact.flash_light(parent, center + Vector3.UP * 0.8, FIRE, 1.6, radius * 2.2, 0.2)
 
 
 ## Séparation des croissants (finisher) : en AAA, chaque croissant s'ouvre dans un croissant de feu EN VOLUME tourné
@@ -401,7 +444,7 @@ static func cast_flick(parent: Node, hand: Vector3, dir: Vector3, finisher: bool
 		tongue(parent, hand - Vector3.UP * 0.25, float(k.get("height", 0.7)) * (1.3 if finisher else 1.0), 0.14, 0.26, 1.8,
 			dir * 0.9)
 		FxBursts.emit(parent, FxBursts.EMBERS, hand, dir + Vector3.UP * 0.4, FIRE.lerp(CORE, 0.3), 6 if finisher else 4, 1.5)
-		HitImpact.flash_light(parent, hand, FIRE, float(k.get("light_energy", 1.0)), 3.0, 0.1)
+		# Plus d'éclair à la main (2026-12-08) : c'est l'éclat lancé qui porte sa lumière (HeroLight.attach_bolt_light)
 		return
 	flame(parent, hand - Vector3.UP * 0.5 + dir * 0.4, 1.0 if finisher else 0.7, 0.45, 0.25, 2.4)
 	embers(parent, hand, 10 if finisher else 5, 0.25, 0.6, 3.0)
@@ -546,7 +589,9 @@ static func crown_release(parent: Node, origin: Vector3, dir: Vector3, half_deg:
 	FxShock.spawn(parent, origin, float(k.get("shock_radius", 3.5)), 0.5, 1.3, SOOT)
 	FxBursts.emit(parent, FxBursts.FLARE, origin + Vector3.UP * 1.6, Vector3.UP, CORE, 1, 1.0, float(k.get("flare_size", 3.0)))
 	FxBursts.emit(parent, FxBursts.EMBERS, origin + Vector3.UP * 1.2, flat + Vector3.UP * 0.5, FIRE.lerp(CORE, 0.3), 20, 2.0)
-	HitImpact.flash_light(parent, origin + Vector3.UP * 1.5, FIRE, float(k.get("light_energy", 4.0)), 8.0, 0.3)
+	# Lumière dans l'éventail de feu, devant elle, à hauteur des flammes (2026-12-08 : elle partait de son buste)
+	HitImpact.flash_light(parent, origin + flat * float(k.get("radius", 2.6)) * 0.7 + Vector3.UP * 0.8, FIRE,
+		float(k.get("light_energy", 4.0)), 8.0, 0.3)
 
 
 ## Touche d'une flammèche ou d'un tesson : petite flamme et braises sur la cible.
@@ -583,7 +628,9 @@ static func fan_release(parent: Node, origin: Vector3, dirs: Array[Vector3], rat
 		tongue(parent, origin - Vector3.UP * 0.35, lerpf(0.6, 0.9, ratio), 0.13, 0.28, 1.8, d * 1.1)
 	FxBursts.emit(parent, FxBursts.FLARE, origin, Vector3.UP, CORE, 1, 1.0, lerpf(1.4, 2.2, ratio))
 	FxBursts.emit(parent, FxBursts.SPARKS, origin, Vector3.UP, CORE.lerp(FIRE, 0.3), 8 + dirs.size(), 1.0)
-	HitImpact.flash_light(parent, origin, FIRE, 1.8 + ratio, 4.0, 0.14)
+	# Lumière dans l'éventail qui s'ouvre devant elle, au ras des flammes (2026-12-08 : elle partait de sa main)
+	HitImpact.flash_light(parent, origin + mid * float(k.get("radius", 1.6)) * 0.7 - Vector3.UP * 0.4, FIRE, 1.8 + ratio,
+		4.0, 0.14)
 
 
 ## Visuel d'un éclat de feu en vol (éventail chargé, flammèches, tessons) : tête de comète EN VOLUME (langue couchée,
