@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, audit AAA constat 26) : **suite de tests rapide** : `tools/run_tests.sh --rapide` (et
+  `tools\run_tests.bat --rapide`) = `res://tests/unit`, ~2 min pour ~2 000 cas (125 s mesurées en cloud), contre ~20 min
+  pour la suite complète que garde la CI. `tests/README.md`.
 - 2026-12-09 (Claude, audit AAA constat 22) : **dash du héros : non reproduit**. 5 images consécutives d'un dash au
   milieu d'un groupe (`tools/qa/capture_dash_heros.gd`, repris du script de l'audit) : le Fantassin garde ses
   matériaux et reste reconnaissable ; la silhouette beige de l'audit venait d'un éclat de corps (`player.gd > _flash`,
