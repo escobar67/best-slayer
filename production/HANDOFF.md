@@ -20,6 +20,25 @@
   `_doc_voix` (gardée, `audio_bus_mix_test`). Test `tests/unit/data/doc_fields_test.gd` : aucun champ `_…` > 300 caractères
   ni multi-lignes, total borné. data_version 174. Reste : autres gros fichiers (`arena_waves` 10 Ko de notes, `bosses`,
   `heroes/*`, `net`, `hud`) non traités ; `loot_items`, `arena_grade` et les héros sont aux mains d'autres fils.
+- 2026-12-10 (Claude, audit AAA constat 9 : animations du héros, Sévère, Demain-9, Brèche) : **un clip dédié par
+  pièce du kit, joué à vitesse 1**, pour les trois héros du roster (modèles Tripo, `roster_animator.gd`). Outil
+  généralisé : `tools/art/fabriquer_kit_heros.gd` (remplace `fabriquer_kit_fantassin.gd` ; le kit du Fantassin sort
+  identique octet pour octet) avec une table par héros (tranches, tenues, moment d'impact mesuré ou imposé, démarrage/
+  arrêt). `recibler_ual_fantassin.gd --cible=` recible la UAL directement sur le squelette Mixamo (corrigé : héros à
+  l'envers quand les axes avant étaient opposés). Kits : `assets/animations/{severe,demain_9,breche}_tripo_kit.res`.
+  Avant : clips accélérés ×2,9 à ×6,6 (Brèche compétence ×6,58, Demain coup 1 ×4,62, Sévère compétence ×5,26), après :
+  1,00 partout. Les coups de pied de Demain-9 (Mixamo étirés à 1 s) retrouvent leur vitesse d'origine. **Locomotion et
+  réactions** comme le Fantassin : démarrage/arrêt de course, impulsion et réception (`landed`), coup reçu par
+  direction (`hurt` + `hero_flinch.gd`), gros coup, mort à vitesse 1, fin de geste coupée au mouvement. Réglages :
+  `{severe,demain_9,breche}.json > poses > kit` (data_version 173). Identités gardées : robe de Sévère portée par le
+  tronc (aucun clip UAL pour elle), Demain-9 court au sol, Brèche bouclier (garde `Sword_Block`, marche bouclier
+  levé). Fenêtres de dégâts et timings inchangés. Test : `tests/unit/player/roster_kit_clips_test.gd` (chaque moment a
+  son clip, pas de doublon, vitesse 1, impact dans la fenêtre, coup reçu, pieds jamais sous le sol, héros debout à
+  l'image 0 — vu échouer avec l'ancien reciblage) ; `roster_combat_test.gd` mis à jour. Outils de preuve généralisés :
+  `tools/qa/capture_animations_heros.gd hero=<id>`, `tools/qa/capture_kit_heros_jeu.gd` (ex-`capture_kit_fantassin_jeu`).
+  Preuves : `production/qa/evidence/animations-heros-2026-12-10/`. **À juger en jeu** : ultime de Brèche (estoc qui
+  tord le buste), Poussée des remparts de Brèche (peu ample), coup 3 de Brèche faible, roulade de Demain-9 (coupée en
+  plein tour), coups reçus de Sévère peu amples, course de Brèche bouclier levé. **Reste** : pas latéraux (non décidé).
 - 2026-12-10 (Claude, audit AAA constats 3 et 16) : **outil de mesure de couverture fiabilisé**
   (`tools/qa/mesure_couverture_heros.gd`, `tools/qa/coverage_rules.gd`). Cause des « 50 à 62 % » de « attaque après dash » :
   le héros derrière un Tank translucide (PR 290) ; la différence avec/sans effets comptait la lumière/le liseré/le chiffre
@@ -98,7 +117,7 @@
   Test : `tests/unit/player/fantassin_kit_clips_test.gd` (13 cas : chaque pièce a son clip, pas deux pièces sur le même,
   vitesse dans [0,9 ; 1,15], impact présent, réaction par direction, gel) ; vus échouer avec une vitesse 2 et avec
   l'ancien axe vertical. Preuves : `production/qa/evidence/animations-heros-2026-12-09/` (planches avant/après image par
-  image, caméra de jeu avant/après). Outils : `tools/qa/capture_animations_heros.gd`, `capture_kit_fantassin_jeu.gd`,
+  image, caméra de jeu avant/après). Outils : `tools/qa/capture_animations_heros.gd`, `capture_kit_heros_jeu.gd`,
   `legender_planche.py`. Crédits : `assets/animations/CREDITS-fantassin-posture.md`. **À juger en jeu** : poids des
   nouveaux coups (UAL plus « mannequin » que Mixamo), épée qui passe parfois derrière le corps (coups 1-2), réaction au
   coup (16°, peut-être à monter), démarrage/arrêt (glissement léger des pieds au démarrage). **Reste** : pas latéraux
