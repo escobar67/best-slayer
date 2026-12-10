@@ -13,7 +13,7 @@
 	},
 	"attack": {
 		"name": "Combo d'épée",
-		"_doc_audit": "Audit des héros 2026-12-05 : 10/10/34 → 12/12/30, même total (54) et même DPS ; le coup 1 tue le Pétard (12 PV) qui survivait puis explosait au contact.",
+		"_doc_audit": "Équilibrage du combo (coups 1 à 3) ; valeurs dans attack.damage.",
 		"combo_damage": [
 			12.0,
 			12.0,
@@ -54,7 +54,7 @@
 		"window_ticks": 6
 	},
 	"plunge": {
-		"_doc": "Estoc plongeant (saut + clic, refait le 2026-11-24) : le Fantassin plonge lame pointée vers le sol et la plante devant lui. stab_* = coup d'estoc sous la pointe (stab_offset m devant lui, rayon stab_radius) : dégâts directs stab_damage et stab_rust_marks marques de Rouille. damage / radius = onde de choc autour de lui pour les autres ennemis (un ennemi n'est touché qu'une fois). windup_ticks = suspension en l'air pendant qu'il arme l'estoc (il monte encore de windup_rise m/s), avant la chute à fall_speed. Sans stab_radius ni windup_ticks : ancienne plongée (chute immédiate, zone seule).",
+		"_doc": "Estoc plongeant (saut + clic) : stab_* = estoc sous la pointe (décalage, rayon, dégâts, marques de Rouille), damage / radius = onde de choc, windup_ticks = suspension, fall_speed = chute.",
 		"name": "Estoc plongeant",
 		"damage": 20.0,
 		"knockback": 10.0,
@@ -65,7 +65,7 @@
 		"windup_rise": 2.2,
 		"stab_offset": 0.6,
 		"stab_radius": 0.8,
-		"_doc_audit": "Audit des héros 2026-12-05 : saut + estoc + finisher battait le combo (59 à 74 DPS contre 47,6). Estoc 34 → 26, récupération 14 → 18 ; Lame montante seulement dans la fenêtre d'enchaînement (window_only).",
+		"_doc_audit": "Équilibrage de l'estoc plongeant (dégâts, récupération) et de la Lame montante (window_only).",
 		"stab_damage": 26.0,
 		"stab_rust_marks": 1
 	},
@@ -101,7 +101,7 @@
 		"invulnerability": 0.5,
 		"blades": 8,
 		"distance": 9.0,
-		"_doc_audit": "Audit des héros 2026-12-05 : 18 → 30 par passage (72-144 → 120-240 sur un boss) ; l'éclat d'Emprise ne donne gain_burst que s'il touche un autre ennemi.",
+		"_doc_audit": "Équilibrage de la Tempête de ferraille (dégâts par passage, gain_burst de l'éclat d'Emprise).",
 		"damage": 30.0,
 		"knockback": 5.0,
 		"gain_interrupt": 10.0,
@@ -110,7 +110,7 @@
 		]
 	},
 	"combos": {
-		"_doc": "Combos avancés (2026-11-14, GDD Héros & compétences > Combos avancés). Durées en ticks (60 par seconde). charge = clic maintenu : la charge commence après hold_ticks d'appui, le coup part au relâchement après au moins min_ticks de charge (sinon rien), pleine charge à full_ticks ; une paire [min, max] s'interpole selon la charge. jump_cancel = saut pendant le combo (coup en cours ou fenêtre de combo ouverte). pause_finisher = clic, clic, puis un clic entre pause_min et pause_max ticks après la fin du 2e coup.",
+		"_doc": "Combos avancés (durées en ticks, 60 par seconde) : charge (hold_ticks, min_ticks, full_ticks), jump_cancel, pause_finisher (pause_min à pause_max ticks après le 2e coup)",
 		"charge": {
 			"name": "Estoc chargé",
 			"hold_ticks": 16,
@@ -142,11 +142,11 @@
 			"knockback": 6.0,
 			"half_angle_deg": 60.0,
 			"jump_mult": 1.15,
-			"_doc_finisher": "Nouveau combo (audit des héros 2026-12-05, §3.2 n° 5) : sauter pendant la récupération d'un finisher qui a touché lance la Lame montante à finisher_mult × dégâts (14 × 1,5 = 21). Les coups 1 et 2 gardent la règle window_only.",
+			"_doc_finisher": "Saut pendant la récupération d'un finisher touché : Lame montante à finisher_mult × dégâts.",
 			"finisher_mult": 1.5
 		},
 		"pause_finisher": {
-			"_doc": "Moulinet, renforcé le 2026-11-24 (retour de Juan David : « je ne vois pas l'intérêt de ce coup ») : c'est le coup qui dégage autour du héros et prépare la lame boomerang. damage_mult × dégâts du finisher, sur un tour complet de rayon portée × radius_mult ; rust_marks marques de Rouille par ennemi touché (1 pour un coup normal). Avant : 0,85 × finisher, portée normale, 1 marque.",
+			"_doc": "Moulinet : damage_mult × finisher sur un tour complet, portée × radius_mult, rust_marks marques de Rouille par ennemi.",
 			"name": "Moulinet",
 			"pause_min": 12,
 			"pause_max": 40,
@@ -156,19 +156,19 @@
 			"rust_marks": 2
 		},
 		"dash_catch": {
-			"_doc": "Rattrapage en dash (audit des héros 2026-12-05, §3.2 n° 1) : dasher à moins de radius m de sa lame en vol la rattrape (même remise de recharge que skill.catch_refund, sans le bonus de rappel) et ouvre le finisher (une lame en vol depuis moins de min_flight_s s ne compte pas : lancer puis dash collé) : le clic suivant, pendant le dash ou dans les finisher_ticks ticks, est le 3e coup du combo.",
+			"_doc": "Rattrapage en dash : dasher à moins de radius m de sa lame en vol la rattrape (min_flight_s) et ouvre le finisher pendant finisher_ticks ticks.",
 			"name": "Rattrapage en dash",
 			"radius": 1.2,
 			"min_flight_s": 0.25,
 			"finisher_ticks": 24
 		},
 		"plunge_devour": {
-			"_doc": "Estoc dévorant (audit des héros 2026-12-05, §3.2 n° 2) : l'estoc plongeant dont la pointe touche un ennemi portant au moins min_marks marques d'Emprise les arrache comme la lame (passive.rip_damage_per_mark par marque, éclat à 3), sans réduire la recharge de la lame.",
+			"_doc": "Estoc dévorant : l'estoc dont la pointe touche un ennemi à min_marks marques d'Emprise ou plus les arrache sans réduire la recharge de la lame.",
 			"name": "Estoc dévorant",
 			"min_marks": 3
 		},
 		"spin_throw": {
-			"_doc": "Moulinet-Lame (audit des héros 2026-12-05, §3.2 n° 3) : lancer la lame pendant les ticks actifs du Moulinet, ou dans les late_ticks ticks qui suivent (tolérance), la lance en cercle : blades lames réparties sur 360°, damage_mult × dégâts de la lame, portée range m.",
+			"_doc": "Moulinet-Lame : lancer la lame pendant le Moulinet (ou late_ticks après) la lance en cercle : blades lames sur 360°, damage_mult, portée range m.",
 			"name": "Moulinet-Lame",
 			"blades": 8,
 			"damage_mult": 0.5,
@@ -176,7 +176,7 @@
 			"late_ticks": 6
 		},
 		"armed_thrust": {
-			"_doc": "Estoc chargé armé (audit des héros 2026-12-05, §3.2 n° 4) : relâcher l'Estoc chargé pendant la fenêtre de rappel (skill.return_cut_ticks après une lame rappelée et rattrapée) multiplie le bonus de rappel par bonus_mult (6 → 12) et rend la ruée invulnérable sur ses invulnerable_ticks premiers ticks. Rappeler la lame ne coupe plus la charge.",
+			"_doc": "Estoc chargé armé : relâché pendant la fenêtre de rappel, bonus de rappel × bonus_mult et ruée invulnérable invulnerable_ticks ticks.",
 			"name": "Estoc chargé armé",
 			"bonus_mult": 2.0,
 			"invulnerable_ticks": 4
@@ -187,10 +187,10 @@
 		"skill_hits_per_cast": 2,
 		"skill_bonus_per_cast": 0.0,
 		"control_bonus": 0.0,
-		"measured": {"_doc": "Mesure en jeu au banc d'essai (tools/balance/banc_mannequins.gd, 2026-12-02, niveau 1 sans objet, bot sans ultime) : DPS sur une cible au gabarit du Contremaître (boss_dps_l1, réparti entre combo et compétence ou passif : boss_melee / boss_skill) et moyenne d'un groupe serré et d'une vague étalée de 8 mannequins (wave_dps_l1). Recale le modèle des tests (balance_model.gd > calibration) et vérifie le profil de rôle (roles.json > damage_profile). À relancer après tout changement de kit.", "boss_dps_l1": 88.9, "wave_dps_l1": 438.2, "boss_melee_dps_l1": 47.1, "boss_skill_dps_l1": 41.8}
+		"measured": {"_doc": "Mesure en jeu au banc d'essai (banc_mannequins.gd, niveau 1, sans objet) : DPS sur un gabarit de boss (boss_dps_l1) et moyenne de 8 mannequins (wave_dps_l1) ; recale balance_model.gd et roles.json.", "boss_dps_l1": 88.9, "wave_dps_l1": 438.2, "boss_melee_dps_l1": 47.1, "boss_skill_dps_l1": 41.8}
 	},
 	"weapon": {
-		"_doc": "Épée d'énergie (présentation seulement, la portée de jeu est attack.range). scale : [largeur, longueur, épaisseur] appliquée au modèle wpn_epee_fantassin.glb (épée du splash art refaite le 2026-11-23 à sa taille réelle : 1,38 m dont 1,02 m de lame, 17 cm de large, pointe en biseau ; l'échelle reste à 1). glow_rest : émission de la lame au repos. model_blade (2026-11-27) : true = garde l'épée du modèle v22 (chr_fantassin_anim.glb, 1,05 m, sa propre matière) au lieu de wpn_epee_fantassin.glb, scale ignoré ; model_glow_rest = émission de sa lame au repos (6 dans le GLB) ; false = retour à l'épée d'énergie. Rallonge d'énergie (lame de lumière qui prolonge la lame) : longueur au-delà de la pointe = (sword_reach_mult − 1) × attack.range × extension_per_reach (m) ; elle part à extension_from de la hauteur du modèle (0 = bas de la poignée, 1 = pointe : là où la pointe commence à s'effiler) avec la largeur de la lame à cet endroit × extension_width_ratio.",
+		"_doc": "Épée d'énergie (présentation seule) : scale [largeur, longueur, épaisseur], glow_rest, model_blade / model_glow_rest, rallonge d'énergie (extension_*, m).",
 		"scale": [
 			1.0,
 			1.0,
@@ -204,7 +204,7 @@
 		"extension_width_ratio": 1.0
 	},
 	"cape": {
-		"_doc": "Cape vivante (2026-11-27, src/gameplay/player/cape_vivante.gd), présentation seule, sans effet sur la partie. Vraie cape v27 en volume (GLB chr_fantassin_anim.glb, tools/blender/fantassin_refonte/v27/v27_cape.py + tools/art/cape_fantassin_glb.py) : 3 chaînes de 4 os (bone_format % [chaîne, rang]) simulées par SpringBoneSimulator3D (Godot 4.7) dans le repère du monde. stiffness = retour vers la pose de repos, joint_stiffness = raideur par articulation de la racine au bout (remplace stiffness), drag = amortissement (0 à 1), gravity = pesanteur (m/s²), radius = rayon de collision des articulations (m), end_length = longueur du bout virtuel après le dernier os (m). collisions = capsules du segment os bone -> os to (têtes d'os au repos), radius (m), back = décalage vers l'arrière (m). flutter : force extérieure = -vitesse × drag_per_speed + rafale latérale sinusoïdale (gust_hz, amplitude idle_gust au repos -> run_gust à full_speed m/s, phase au hasard cosmétique) + run_lift vers le haut à la course. teleport_m = saut de position (m) au-delà duquel la simulation est remise au repos. enabled false = cape figée au repos.",
+		"_doc": "Cape vivante (cape_vivante.gd, présentation seule) : 3 chaînes d'os à ressort (stiffness, drag, gravity en m/s², radius en m), collisions, flutter (vent), teleport_m ; enabled false = cape figée.",
 		"enabled": true,
 		"bone_format": "cape_%s_%d",
 		"chains": ["d", "m", "g"],
@@ -233,9 +233,9 @@
 		}
 	},
 	"poses": {
-		"_doc": "Poses fabriquées à partir de cibles (src/gameplay/player/pose_builder.gd, 2026-11-24), présentation seulement. plunge = estoc plongeant : dive pendant la chute (lame pointée vers le sol, à deux mains, jambes repliées), plant à l'atterrissage (lame plantée, un genou à terre). Distances en mètres, angles en radians (pitch positif = penché en avant). hips_up / hips_forward = déplacement du bassin ; grip_forward / grip_up = poignée par rapport au haut du torse ; blade_forward = inclinaison de la pointe vers l'avant ; back_leg = jambe droite, front_leg = jambe gauche (forward, up = pied par rapport à la hanche ; knee_* = sens du genou ; toe_* = sens des orteils).",
+		"_doc": "Poses fabriquées par pose_builder.gd (plunge : dive et plant) : distances en m, angles en radians ; hips_*, grip_*, blade_forward, back_leg / front_leg.",
 		"kit": {
-			"_doc": "Clips dédiés du modèle Tripo (audit AAA 2026-12-09, constat 9 ; hero_animator.gd, hero_flinch.gd), présentation seulement : aucun clip n'est accéléré ni ralenti pour simuler un geste. heavy_knockback = recul (m/s) à partir duquel un coup reçu joue la garde brisée (hit_heavy) au lieu du coup de face ; un coup plus léger penche le buste à l'opposé de l'attaquant (flinch_deg degrés au plus, montée flinch_rise_s s, retour flinch_decay_s s ; de côté : side_share de l'angle en roulis). land_min_fall_speed = vitesse de chute (m/s) sous laquelle la réception n'est pas jouée ; land_lock_moving_s = durée de la réception si le héros court déjà (au-delà, la course reprend) ; tail_cancel = la fin d'un geste (après la durée du coup en jeu) s'efface dès que le héros se déplace.",
+			"_doc": "Clips dédiés du modèle, présentation seule : lead_s et *_hold_s (s), heavy_knockback (m/s), flinch_deg / flinch_rise_s / flinch_decay_s, side_share, land_min_fall_speed (m/s), land_lock_moving_s (s), tail_cancel.",
 			"heavy_knockback": 12.0,
 			"flinch_deg": 16.0,
 			"flinch_rise_s": 0.05,
@@ -246,7 +246,7 @@
 			"tail_cancel": true
 		},
 		"rest": {
-			"_doc": "Repos du Fantassin (2026-11-27, hero_animator.gd > _rest) : idle ancré « posture/idle » (assets/animations/fantassin_posture.res, fabriqué par tools/art/fabriquer_posture_fantassin.gd). Après delay_s secondes d'immobilité au sol (tirage entre min et max, hasard cosmétique Rng.cosmetic, sans effet sur la partie), une variante d'attente au hasard selon son poids, jamais deux fois la même de suite, puis retour à l'idle. Toute action l'interrompt. blend_in_s / blend_out_s = fondus vers et depuis la variante (s). Poids 0 = variante coupée ; variants vide = idle seul. 2e passe (2026-11-27, « la pose est trop sérieuse ») : idle animé (rebond sur les appuis, épée qui se balance, tête qui penche), délai raccourci (variantes plus fréquentes), lancer plus fréquent, trois variantes ludiques : idle_epaule (épée sur l'épaule, tapote en sifflotant), idle_danse (petit saut sur place, « ta-da »), idle_poignet (tour de lame au poignet dans un sens puis dans l'autre, finit en garde).",
+			"_doc": "Repos (hero_animator.gd) : après delay_s s d'immobilité (tirage min / max, hasard cosmétique), une variante d'attente selon son poids ; blend_in_s / blend_out_s (s) ; poids 0 = coupée.",
 			"delay_s": [3.5, 7.0],
 			"blend_in_s": 0.3,
 			"blend_out_s": 0.45,
@@ -263,7 +263,7 @@
 		}
 	},
 	"sfx": {
-		"_doc": "Sons d'attaque propres au Fantassin (2026-11-23, événements de assets/data/audio.json, montés par tools/audio/build_attack_sfx.py). swing = souffle de la lame à chaque coup de combo et au coup de dash, finisher = 3e coup (souffle + lame sur la dalle), spin = Moulinet (double souffle tournant), blade_throw / blade_catch = lancer et réception de la lame boomerang, dash = dash, impact = coup qui touche un ennemi, thrust = Estoc chargé, plunge = attaque en l'air, ult_windup / ult_release = Tempête de ferraille. Une clé absente rend le son commun.",
+		"_doc": "Événements sonores d'attaque du héros (audio.json) : swing, finisher, impact, thrust, plunge, ult_windup, ult_release et clés propres ; une clé absente rend le son commun.",
 		"swing": "fantassin_swing",
 		"spin": "fantassin_spin",
 		"blade_throw": "fantassin_blade_throw",
@@ -279,19 +279,19 @@
 		"emprise_burst": "fantassin_emprise_burst"
 	},
 	"vfx": {
-		"_doc": "Effets du Fantassin refaits le 2026-11-22 (src/vfx/fantassin_fx.gd) : entailles d'énergie turquoise qui se tracent, dalles fendues, poussière de pierre, éclats d'énergie ; plus aucun cercle au sol. slash.<nature> : width = largeur de l'entaille (m), life_s = durée, sweep_part = part de la vie où la tête parcourt l'arc, sparks = éclats d'acier. gash = fente au sol, dust = bouffées de poussière, rust = arrachement et éclat de rouille, ultimate = Tempête de ferraille.",
+		"_doc": "Effets du Fantassin (fantassin_fx.gd) : slash.<nature> (width en m, life_s, sweep_part, sparks), gash, dust, rust, ultimate.",
 		"style": "aaa",
 		"slash_aaa": {
 			"reach_growth": 0.7,
 			"reach_growth_max": 1.8,
-			"_doc": "Entailles AAA (2026-11-23, src/vfx/fantassin_fx.gd > slash_aaa) : lame d'énergie en volume (width = largeur radiale, thickness = épaisseur, m), traîne (trail_width, trail_energy, trail_opacity), distorsion de l'air (part de l'écran), étincelles et braises (nombre par entaille), lumière brève sur la tête. style = \"peint\" rend l'ancien ruban plat du 2026-11-22 pour comparer. Affinées le 2026-11-24 (retour de Juan David : « assez énorme »). reach_growth : l'entaille s'élargit et s'épaissit avec la portée gagnée (augments) — part de la croissance de portée reportée sur width, thickness et trail_width (0 = taille fixe, 1 = proportionnel), plafonnée à reach_growth_max.",
+			"_doc": "Entailles AAA : lame en volume (width, thickness en m), traîne (trail_*), distorsion, étincelles, lumière ; style \"peint\" = ancien ruban ; reach_growth (plafond reach_growth_max) suit la portée gagnée.",
 			"combo": { "width": 0.85, "thickness": 0.2, "life_s": 0.3, "sweep_part": 0.32, "energy": 2.3, "core_energy": 4.0, "trail_width": 1.15, "trail_energy": 1.5, "trail_opacity": 0.5, "distortion": 0.018, "sparks": 9, "embers": 9, "light_energy": 1.2 },
 			"finisher": { "width": 0.95, "thickness": 0.24, "life_s": 0.4, "sweep_part": 0.28, "energy": 2.6, "core_energy": 4.0, "trail_width": 1.3, "trail_energy": 1.8, "trail_opacity": 0.6, "distortion": 0.03, "sparks": 18, "embers": 15, "light_energy": 2.4 },
 			"dash": { "width": 0.8, "thickness": 0.18, "life_s": 0.28, "sweep_part": 0.3, "energy": 2.3, "core_energy": 4.0, "trail_width": 1.1, "trail_energy": 1.5, "trail_opacity": 0.5, "distortion": 0.02, "sparks": 10, "embers": 8, "light_energy": 1.4 },
 			"spin": { "width": 0.55, "thickness": 0.13, "life_s": 0.36, "sweep_part": 0.42, "energy": 1.6, "core_energy": 3.0, "trail_width": 0.8, "trail_energy": 1.2, "trail_opacity": 0.35, "distortion": 0.02, "sparks": 15, "embers": 12, "light_energy": 1.6 }
 		},
-		"plunge_aaa": { "_doc": "Estoc plongeant AAA (2026-11-24) : traîne d'énergie sous la lame pendant la chute (dive_length m, depuis dive_from_up au-dessus des pieds, dive_forward devant), geyser d'énergie le long de la lame plantée (geyser_height), braises et éclat. width / thickness / energy… comme thrust_aaa.", "width": 0.26, "thickness": 0.2, "life_s": 0.34, "sweep_part": 0.3, "energy": 1.2, "core_energy": 1.7, "dive_from_up": 1.5, "dive_forward": 0.35, "dive_length": 2.6, "geyser_height": 1.9, "embers": 16, "flare": 2.2 },
-		"boomerang": { "_doc": "Lame boomerang AAA (2026-11-24) : la lame vole inclinée de bank_deg degrés (à plat, elle n'était qu'un trait depuis la caméra) ; croissants d'énergie en volume qui tournent avec elle (arcs, radius, half_deg, width, thickness en m et degrés), braises semées en vol, entaille du lancer (throw_*), éclat au demi-tour (turn_*) et à la réception (catch_*).", "bank_deg": 28.0, "arcs": 2, "radius": 1.05, "half_deg": 62.0, "width": 0.4, "thickness": 0.2, "energy": 2.2, "core_energy": 3.6, "embers": 3, "throw_radius": 1.7, "throw_half_deg": 55.0, "throw_tilt_deg": -12.0, "throw_flare": 1.3, "turn_flare": 1.6, "turn_sparks": 10, "catch_flare": 1.5, "catch_embers": 10, "catch_light": 1.6 },
+		"plunge_aaa": { "_doc": "Estoc plongeant AAA : traîne pendant la chute (dive_length, dive_from_up, dive_forward en m), geyser (geyser_height), braises et éclat.", "width": 0.26, "thickness": 0.2, "life_s": 0.34, "sweep_part": 0.3, "energy": 1.2, "core_energy": 1.7, "dive_from_up": 1.5, "dive_forward": 0.35, "dive_length": 2.6, "geyser_height": 1.9, "embers": 16, "flare": 2.2 },
+		"boomerang": { "_doc": "Lame boomerang AAA : inclinée de bank_deg °, croissants en volume (arcs, radius, half_deg, width, thickness), braises, entaille du lancer (throw_*), éclats au demi-tour (turn_*) et à la réception (catch_*).", "bank_deg": 28.0, "arcs": 2, "radius": 1.05, "half_deg": 62.0, "width": 0.4, "thickness": 0.2, "energy": 2.2, "core_energy": 3.6, "embers": 3, "throw_radius": 1.7, "throw_half_deg": 55.0, "throw_tilt_deg": -12.0, "throw_flare": 1.3, "turn_flare": 1.6, "turn_sparks": 10, "catch_flare": 1.5, "catch_embers": 10, "catch_light": 1.6 },
 		"dash_aaa": { "_doc": "Dash AAA (2026-11-24) : lance d'énergie fine dans l'axe du dash (height au-dessus des pieds, longueur = distance du dash + overshoot ; width / thickness / energy comme thrust_aaa), étincelles de rouille, fumée et braises (nombres).", "width": 0.5, "thickness": 0.16, "life_s": 0.3, "sweep_part": 0.4, "energy": 1.3, "core_energy": 2.2, "height": 0.95, "overshoot": 0.8, "sparks": 10, "smoke": 3, "embers": 8 },
 		"moulinet": { "_doc": "Moulinet AAA (2026-11-24) : deux entailles en tour complet (height puis second_height, m ; la seconde part second_delay_s plus tard, en sens inverse), puis onde de choc de rayon portée × shock_mult.", "height": 0.9, "second_height": 1.25, "tilt_deg": 6.0, "second_delay_s": 0.1, "shock_mult": 1.25, "dust": 5 },
 		"thrust_aaa": { "_doc": "Estoc chargé AAA : lance d'énergie en volume (width = hauteur de la lame, thickness = épaisseur, m), grossit de 40 % à pleine charge.", "width": 0.55, "thickness": 0.4, "life_s": 0.36, "sweep_part": 0.22, "energy": 2.4, "core_energy": 5.0, "sparks": 18, "embers": 10 },
@@ -305,11 +305,11 @@
 		"gash": { "energy": 3.2, "core_width": 0.13, "scorch_width": 0.5, "lift": 0.04, "aaa_thin": 0.45 },
 		"dust": { "tint": "#6B707C", "opacity": 0.5, "smoke_tint": "#7C8394" },
 		"finisher": { "slash_radius_add": -0.2, "slash_half_deg": 66.0, "cross_length": 2.6, "gash_reach": 1.5, "gash_width": 1.4, "gash_life_s": 0.9, "dust": 4, "dust_size": 0.9, "debris": 7, "scrap": 6, "light_energy": 3.0, "shock_radius": 3.2, "shock_life_s": 0.42, "sparks": 20, "embers": 14 },
-		"emprise": { "_doc": "Emprise (2026-11-25, passif du Fantassin Consumé, src/vfx/fantassin_fx.gd > emprise_rip / emprise_burst et src/gameplay/player/rust_marks.gd). Marques : fissures turquoise sur l'ennemi (overlay_*, shader fx_emprise_overlay) ; arrachage : éclair, brume, volutes aspirées vers la poitrine du Fantassin (wisp_*, plafond wisps_max en vol à la fois) ; éclat à 3 marques en énergie.", "chest_height": 1.0, "rip_flare": 0.6, "sparks_per_mark": 4, "smoke_per_mark": 1, "wisps_per_mark": 2, "wisps_max_per_rip": 6, "wisps_max": 40, "wisp_size": 0.2, "wisp_lift": 1.3, "wisp_life_s": 0.42, "wisp_stagger_s": 0.025, "wisp_trail_s": 0.035, "absorb_flare": 0.7, "burst_flare": 2.2, "burst_sparks": 26, "burst_embers": 14, "burst_smoke": 4, "burst_light": 2.4, "overlay_crack_scale": 0.45, "overlay_vein_width": 0.12, "overlay_vein_energy": 2.0, "overlay_mist": 1.4, "overlay_max_meshes": 12 },
+		"emprise": { "_doc": "Emprise (passif Consumé) : fissures turquoise (overlay_*), arrachage (wisp_*, plafond wisps_max), éclat à 3 marques.", "chest_height": 1.0, "rip_flare": 0.6, "sparks_per_mark": 4, "smoke_per_mark": 1, "wisps_per_mark": 2, "wisps_max_per_rip": 6, "wisps_max": 40, "wisp_size": 0.2, "wisp_lift": 1.3, "wisp_life_s": 0.42, "wisp_stagger_s": 0.025, "wisp_trail_s": 0.035, "absorb_flare": 0.7, "burst_flare": 2.2, "burst_sparks": 26, "burst_embers": 14, "burst_smoke": 4, "burst_light": 2.4, "overlay_crack_scale": 0.45, "overlay_vein_width": 0.12, "overlay_vein_energy": 2.0, "overlay_mist": 1.4, "overlay_max_meshes": 12 },
 		"ultimate": { "star_radius": 3.2, "star_energy": 0.8, "star_life_s": 0.7, "dust": 10, "dust_radius": 2.4, "debris": 12, "sparks": 24, "light_energy": 1.5, "windup_radius": 1.3, "shock_radius": 7.0, "lance_length": 3.4, "lances_max": 4, "flare_size": 2.0 }
 	},
 	"look": {
-		"_doc": "Rendu du modèle (src/core/toon.gd, rendu peint façon LoL, sans contour) : brightness multiplie la texture, glow l'éclat des détails lumineux peints (texture d'émission). Direction artistique (audit AAA 2026-12-09, constat 5, design/art/planche-direction.md) : tint = teinte commune des 4 héros (lumière du monde, légèrement chaude), saturation = saturation de la texture d'albédo (1 = telle quelle), roughness_scale / metallic_scale = multiplicateurs des cartes rugosité / métal cuites, rim / rim_tint = liseré du matériau (rim_tint bas : il prend la couleur de la lumière, donc l'accent), accent = couleur du contre-jour qui n'éclaire que le héros (src/vfx/hero_accent.gd, feedback.json > hero_accent), accent_energy = son multiplicateur.",
+		"_doc": "Rendu du modèle (toon.gd) : brightness, glow, tint (teinte commune), saturation, roughness_scale / metallic_scale, rim / rim_tint, accent (contre-jour du héros seul) et accent_energy.",
 		"brightness": 1.2,
 		"glow": 1.7,
 		"tint": "#FFF4E8",
@@ -322,7 +322,7 @@
 		"accent_energy": 0.7
 	},
 	"entrance": {
-		"_doc": "Arrivée sur l'arène, mort, réapparition et relève (refonte squelettique 2026-11-25 : src/gameplay/player/hero_entrance.gd, hero_sequence.gd, entrance_rules.gd) : présentation seule, le corps n'est jamais mis à l'échelle. poses = poses nommées ({clip, at} image d'un clip ; {proc} pose fabriquée ; {base, ops} retouchée : hips/turn/limb/aim, repère du corps x droite y haut z devant, m et degrés). <phase>.keys = poses clés du squelette (t en s ; pose, ou clip joué de from à to ; ease linear|in|out|inout|snap ; blend en s). offset = décalage du corps (up, back en m) pendant une chute, une émergence ou une glissade seulement. walls = remparts de Brèche (spread 0 repliés à 1 déployés, drop 1 = au sol). arrival.lock_s = durée sans commandes (s, < prep_time). from + time_scale + offset_factor = reprend une autre phase en plus court. cancel_from = fraction après laquelle bouger rend la main (arrivée, réapparition, relève). wait_loading_max_s = attente max (s) de l'arrivée tant que l'écran de chargement couvre l'arène. blend_in = fondu d'entrée (s). fx = effets à l'instant at (0 à 1). color = teinte des effets.",
+		"_doc": "Arrivée, mort, réapparition et relève (présentation seule) : poses nommées, <phase>.keys (t en s, ease, blend en s), offset (m), walls, arrival.lock_s (s), cancel_from, fx (at 0 à 1), color.",
 		"style": "plant",
 		"color": "#40f2d9",
 		"wait_loading_max_s": 2.0,
@@ -386,7 +386,7 @@
 			]
 		},
 		"camera": {
-			"_doc": "Plans de caméra des séquences (feedback.json > sequence_camera > _doc). Arrivée : plan bas de face vers le ciel, la caméra suit la chute en descendant, poussée et secousse à l'impact, puis orbite de face vers le dos pendant qu'il se relève ; raccord à la fin du verrou.",
+			"_doc": "Plans de caméra de la séquence d'arrivée (réglages communs : feedback.json > sequence_camera).",
 			"arrival": {
 				"frame": "hero",
 				"return_s": 0.6,

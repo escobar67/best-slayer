@@ -1,9 +1,12 @@
 # Audit AAA 2026-12-09, constat 25 : les champs de commentaire (clés commençant par « _ ») de feedback.json,
-# d'audio.json et des autres JSON traités restent des notes d'une ligne ; l'historique des réglages vit dans design/gdd/.
+# d'audio.json, des héros, d'arena_waves, net, hud, arena_fonderie et des autres JSON traités restent
+# des notes d'une ligne ; l'historique des réglages vit dans design/gdd/.
 extends GdUnitTestSuite
 
 const DOMAINS: Array[String] = [
 	"feedback", "audio",
+	"heroes/fantassin", "heroes/severe", "heroes/breche", "heroes/demain_9",
+	"arena_waves", "net", "hud", "arena_fonderie",
 	"arena_maps", "arena_layout", "arena_radome", "alpha", "currencies", "events", "forge",
 	"hero_controller", "meta", "mutators", "stats", "tutorial", "heroes/roles",
 ]
@@ -45,7 +48,7 @@ func _load(domain: String) -> Variant:
 	return JSON.parse_string(file.get_as_text())
 
 
-func test_feedback_and_audio_doc_fields_stay_one_line_under_limit() -> void:
+func test_data_doc_fields_stay_one_line_under_limit() -> void:
 	for domain in DOMAINS:
 		var fields := _doc_fields(_load(domain))
 		assert_int(fields.size()).is_greater(0)
@@ -57,7 +60,7 @@ func test_feedback_and_audio_doc_fields_stay_one_line_under_limit() -> void:
 			assert_bool(text.contains("\n")).override_failure_message("%s.json %s : plusieurs lignes" % [domain, path]).is_false()
 
 
-func test_feedback_and_audio_doc_fields_total_stays_under_budget() -> void:
+func test_data_doc_fields_total_stays_under_budget() -> void:
 	for domain in DOMAINS:
 		var total := 0
 		for text in _doc_fields(_load(domain)).values():
