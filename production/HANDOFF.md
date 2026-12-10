@@ -22,6 +22,50 @@
   56 %) : **le héros n'est couvert à plus de 50 % sur aucune image**. Visible 53 % sur « attaque après dash ».
   Rapport : `production/qa/lisibilite/couverture-fantassin-2026-12-10.md`. Rien ne change en jeu. Reste : refaire la mesure
   après fusion de la PR 292 ; mesurer les 3 autres héros.
+- 2026-12-10 (Claude, audit AAA constat 5, partie héros et planche ; ennemis, boss et arènes hors champ) :
+  **planche de direction artistique** en une page (`design/art/planche-direction.md`, image
+  `production/qa/evidence/direction-artistique-2026-12-09/planche-direction.jpg`, `tools/art/planche_direction.py`) :
+  palette (monde désaturé, lueurs en bordure, réservées), matières, réalisme / peinture 70 / 30, proportions, accent
+  par héros, silhouette sur fond sombre ; art bible § 0 et § 5 à jour. **Liseré d'accent** : contre-jour à la couleur
+  du héros qui n'éclaire que son modèle (calque de rendu 12, `light_cull_mask`, pas de brouillard), `src/vfx/hero_accent.gd`,
+  posé dans `player.gd > _ready` ; réglages `feedback.json > hero_accent` (énergie 5, recul 2,5 m, hauteur 1,8 m) et
+  `heroes/<id>.json > look > accent / accent_energy` : Fantassin turquoise `#40F2D9`, Brèche lilas pâle `#B9A0F0`,
+  Sévère cuivre rosé `#EDAA8A`, Demain-9 argent froid `#DCE6F5` (aucun n'a la teinte ET la saturation d'une couleur
+  réservée). **Matières des 4 héros Tripo harmonisées** (`toon.gd` : `tint`, `saturation` de l'albédo relue et
+  resaturée une fois par texture, `roughness_scale` / `metallic_scale` des cartes cuites ; `look` de chaque héros).
+  **Plus d'« ESSAI »** : `tripo_swap.gd` documente la version retenue, interrupteur `USE_TRIPO_MODEL` ; `hero_roster.gd`
+  idem. data_version 171. Test `tests/unit/vfx/hero_accent_test.gd` (15 cas), `toon_glow_test.gd` étendu ; suite rapide
+  2 034 cas verts. Preuves (Vulkan logiciel, la Cour) : `planche-heros-avant-apres.jpg`, mesure
+  `mesure-reperage.md` (`tools/qa/mesure_reperage_heros.py` : contraste du bord monte sur 7 captures sur 8, Fantassin
+  +0,3 à +0,5). À juger en jeu : force du liseré sur le PC (énergie, Fonderie et Radôme), Sévère moins rouge et
+  Demain-9 moins vert acide (saturation 0,75 / 0,6), les héros des menus (`hero_stage.gd`) ne passent pas par `Toon`.
+- 2026-12-10 (Claude, audit AAA constat 9 : animations du héros, Fantassin) : **un clip dédié par pièce du kit, joué à
+  vitesse 1**, sur le modèle Tripo (en jeu). Coup 1/2/finisher, Estoc chargé (tenue + fente), Lame montante, Moulinet,
+  attaque en dash, Lame boomerang, dash : tranches de la Universal Animation Library 1 et 2 de Quaternius (CC0,
+  téléchargées sur opengameart.org), reciblées (`tools/art/recibler_ual_fantassin.gd`, rendues sur place : la racine
+  qui avance est retirée), tranchées à la durée du coup en jeu et mesurées (moment d'impact = pointe d'épée la plus
+  rapide, méta `impact`) par `tools/art/fabriquer_kit_fantassin.gd`, cuites par `cuire_animations_tripo.gd -- kit`
+  (`assets/animations/fantassin{,_tripo}_kit.res`). Avant : clips Mixamo accélérés ×2,6 à ×6,2, estoc chargé = coup 1
+  figé, Lame montante = coup 2, dash-attaque = coup 1. **Locomotion** : démarrage et arrêt de course (composés : garde ↔
+  course, buste penché, genoux fléchis ; la course reprend au même instant du cycle), impulsion et réception de saut
+  (`landed`, seulement si la chute dépasse `land_min_fall_speed`, brève si le héros court). **Coup reçu** : nouveau
+  signal `player.hurt(origin, knockback)` ; coup de face (`Hit_Chest`) + `src/gameplay/player/hero_flinch.gd`
+  (SkeletonModifier3D, « additif » sans AnimationTree : buste, poitrine et cou penchent à l'opposé de l'attaquant, de
+  face, de dos ou de côté) ; gros recul (≥ `heavy_knockback`) → garde brisée. La fin d'un geste au-delà de la durée du
+  coup s'efface dès que le héros bouge (`tail_cancel`). Réglages : `fantassin.json > poses > kit` (data_version 170).
+  Gel sur coup : `Feedback.hitstop` fige déjà tous les `AnimationMixer` du corps ; la réaction au coup lit ce gel et
+  s'arrête aussi (testé). Fenêtres de dégâts et timings inchangés (présentation seulement ; l'impact du clip est calé
+  sur le premier tick actif comme avant). Plongée : poses fabriquées `proc/plunge_*` déjà dédiées (le ralenti
+  d'`attack_3` ne sert plus qu'à l'ancien modèle). Ultime : clip UAL déjà dédié, joué à 1 (au lieu de 0,89).
+  Test : `tests/unit/player/fantassin_kit_clips_test.gd` (13 cas : chaque pièce a son clip, pas deux pièces sur le même,
+  vitesse dans [0,9 ; 1,15], impact présent, réaction par direction, gel) ; vus échouer avec une vitesse 2 et avec
+  l'ancien axe vertical. Preuves : `production/qa/evidence/animations-heros-2026-12-09/` (planches avant/après image par
+  image, caméra de jeu avant/après). Outils : `tools/qa/capture_animations_heros.gd`, `capture_kit_fantassin_jeu.gd`,
+  `legender_planche.py`. Crédits : `assets/animations/CREDITS-fantassin-posture.md`. **À juger en jeu** : poids des
+  nouveaux coups (UAL plus « mannequin » que Mixamo), épée qui passe parfois derrière le corps (coups 1-2), réaction au
+  coup (16°, peut-être à monter), démarrage/arrêt (glissement léger des pieds au démarrage). **Reste** : pas latéraux
+  et virage (aucun clip CC0 de pas latéral avec épée ; le héros fait face à sa course, `hero_lean.gd` penche déjà dans
+  les virages), Sévère / Demain-9 / Brèche (`roster_animator.gd`) pas encore traités.
 - 2026-12-09 (Claude, audit AAA constat 17 « texte en français seulement ») : **jeu jouable en anglais**.
   Nouveau `assets/i18n/en.po` (1356 entrées, mêmes clés que `fr.po` + textes de contenu), ajouté à
   `locale/translations`, `fallback` = en. Convention : les textes de contenu (JSON, modèles) ont le français pour

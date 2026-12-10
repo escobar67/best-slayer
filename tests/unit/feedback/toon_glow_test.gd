@@ -8,7 +8,12 @@ const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 
 const GLOW := 1.7
 const REST_ENERGY := 1.4
-const LOOK_KEYS := ["outline", "rim", "rim_tint", "brightness", "glow"]
+const LOOK_KEYS := ["outline", "rim", "rim_tint", "brightness", "glow", "saturation", "roughness_scale", "metallic_scale",
+	"accent_energy"]
+## Clés de couleur du bloc `look` (audit AAA constat 5 : liseré d'accent, teinte commune) : couleurs hex.
+const LOOK_COLORS := ["accent", "tint"]
+## Clés qui peuvent valoir 0 (liseré à la couleur de la lumière).
+const LOOK_ZERO_OK := ["rim_tint"]
 
 
 func _mesh_with(mat: StandardMaterial3D) -> Node3D:
@@ -73,8 +78,14 @@ func test_hero_look_blocks_only_use_known_positive_numbers() -> void:
 		for key: String in look:
 			if key.begins_with("_"):
 				continue
+			if LOOK_COLORS.has(key):
+				assert_bool(Color.html_is_valid(str(look[key]))).override_failure_message("%s : %s" % [id, key]).is_true()
+				continue
 			assert_bool(LOOK_KEYS.has(key)).override_failure_message("%s : clé de rendu inconnue « %s »" % [id, key]).is_true()
-			assert_float(float(look[key])).is_greater(0.0)
+			if LOOK_ZERO_OK.has(key):
+				assert_float(float(look[key])).is_greater_equal(0.0)
+			else:
+				assert_float(float(look[key])).is_greater(0.0)
 
 
 ## Régression (2026-11-13) : la coque de contour traversait les maillages des héros et dessinait des zones noires.
