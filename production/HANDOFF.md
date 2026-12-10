@@ -11,17 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
-- 2026-12-09 (Claude, fil « Ajouter des squelettes aux 3 boss ») : **squelettes des 3 boss Tripo**, rig seul, non
-  branchés (pas de clips ; `bosses.json > model > scene` inchangé, PV et logique intouchés). Bruts « Boss Arcanique »,
-  « Boss Crapaud », « Boss Rouages » (fichiers du projet, `boss-tripo/`) → `assets/models/bosses/bos_astrarique_tripo.glb`
-  (30 os : pétales qui s'ouvrent, plaques du Cadran, pendule, anneau et lunes), `bos_mere_crachat_tripo.glb` (23 os :
-  mâchoire qui ferme, canon qui rentre, gorge, cheminées, carapace, 4 pattes), `bos_grand_recycleur_tripo.glb` (24 os :
-  pinces à 2 mâchoires, scies, presse, aimant, grue, jambes). Hauteurs = anciens GLB. Outil
-  `tools/blender/rig_boss_tripo.py` (poids par distance aux os + pièces rigides + 3 règles mesurées), poses de test
-  `tools/blender/pose_test_boss_tripo.py`, planches `production/qa/evidence/squelettes-boss-tripo-2026-12-09/`, test
-  `tests/integration/bosses/boss_tripo_rigs_test.gd`. Analyse des attaques, notes « trop de projectiles » de la
-  Mère-Crachat et écart GDD sur l'Astrarique en giga boss final : `design/art/squelettes-boss-tripo.md`. Reste : avis
-  de Juan David sur les déformations, clips, matériaux.
+- 2026-12-10 (Claude, audit AAA constats 3 et 16) : **outil de mesure de couverture fiabilisé**
+  (`tools/qa/mesure_couverture_heros.gd`, `tools/qa/coverage_rules.gd`). Cause des « 50 à 62 % » de « attaque après dash » :
+  le héros derrière un Tank translucide (PR 290) ; la différence avec/sans effets comptait la lumière/le liseré/le chiffre
+  vus sur le Tank et les pixels qui bougent seuls (92 à 176 px instables). Correctif : temps figé (`Engine.time_scale`),
+  second rendu `m0b` pour écarter les pixels instables, rendu `mf1` (sans ennemis, effets visibles) : un effet ne compte que
+  s'il est peint sur le héros. Groupes mesurés dès 5 %, argument 3 = repasse d'une seule capture. Test :
+  `tests/unit/qa/coverage_rules_test.gd` (+2, 7 verts). Mesure Fantassin (Vulkan logiciel, `main` sans la PR 292, non
+  fusionnée) : pire image 13 % (dash, traîne), « attaque après dash » 7,6 / 6,3 / 6,0 % sur 3 passages (ancienne règle
+  56 %) : **le héros n'est couvert à plus de 50 % sur aucune image**. Visible 53 % sur « attaque après dash ».
+  Rapport : `production/qa/lisibilite/couverture-fantassin-2026-12-10.md`. Rien ne change en jeu. Reste : refaire la mesure
+  après fusion de la PR 292 ; mesurer les 3 autres héros.
 - 2026-12-10 (Claude, audit AAA constat 16) : **bibliothèque de planches animées pour les effets**. 17 planches 8×8
   (`assets/vfx/flipbooks/*.png` : fumées, feu, flamme en boucle, poussière, éclairs, étincelles, éclat, entaille,
   onde de choc, orbe et vortex de Faille en boucle, volutes, éclatement de corps, braises), toutes calculées par
@@ -2938,6 +2938,17 @@
   `tests/unit/player/fantassin_bras_sous_cape_test.gd` (échoue sur le GLB de la PR 260 : 2 385 sommets). Captures
   `production/qa/evidence/fantassin-cape-bras-2026-12-07/`. Reste : le bras gauche balance moins en course et en coup,
   à juger en jeu.
+- 2026-12-09 (Claude, fil « Ajouter des squelettes aux 3 boss ») : **squelettes des 3 boss Tripo**, rig seul, non
+  branchés (pas de clips ; `bosses.json > model > scene` inchangé, PV et logique intouchés). Bruts « Boss Arcanique »,
+  « Boss Crapaud », « Boss Rouages » (fichiers du projet, `boss-tripo/`) → `assets/models/bosses/bos_astrarique_tripo.glb`
+  (30 os : pétales qui s'ouvrent, plaques du Cadran, pendule, anneau et lunes), `bos_mere_crachat_tripo.glb` (23 os :
+  mâchoire qui ferme, canon qui rentre, gorge, cheminées, carapace, 4 pattes), `bos_grand_recycleur_tripo.glb` (24 os :
+  pinces à 2 mâchoires, scies, presse, aimant, grue, jambes). Hauteurs = anciens GLB. Outil
+  `tools/blender/rig_boss_tripo.py` (poids par distance aux os + pièces rigides + 3 règles mesurées), poses de test
+  `tools/blender/pose_test_boss_tripo.py`, planches `production/qa/evidence/squelettes-boss-tripo-2026-12-09/`, test
+  `tests/integration/bosses/boss_tripo_rigs_test.gd`. Analyse des attaques, notes « trop de projectiles » de la
+  Mère-Crachat et écart GDD sur l'Astrarique en giga boss final : `design/art/squelettes-boss-tripo.md`. Reste : avis
+  de Juan David sur les déformations, clips, matériaux.
 
 ## En cours
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
