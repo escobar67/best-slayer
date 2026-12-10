@@ -63,6 +63,14 @@
   réception, `net_requests.gd` demandes des invités et signaux, `net_stats.gd` journal et F3). L'état reste sur la
   session (lu et écrit par `_s`) ; les 24 `@rpc`, l'API publique et `_on_local_frame` restent sur le nœud et relaient.
   Test `tests/unit/net/net_session_split_test.gd`. Aucune donnée touchée (pas de data_version). Constat 24 terminé.
+- 2026-12-10 (Claude, fil « lot de constats libres », audit AAA constat 8, lot 2) : **les 6 épiques de famille
+  changent le combat** (GDD Objets R16, lot 2) : Éclats du bourreau (`kill_shards`), Danse des lames (`whirl_cleave`),
+  Sang de la meute (`kill_pulse`), Plaques réactives (`guard_shock`), Résonance (`skill_nova`), Arrivée fracassante
+  (`dash_landing`) ; chacun garde ≈ la moitié de sa stat. Code `item_behaviors.gd` (même branchements que le lot 1 ;
+  `on_kill` protégé contre la récursion pour tous les effets d'élimination). `effect_points` 3,5 (hors pool des
+  Uniques). Équilibrage : `boss_ttk_test` voit le Fantassin sortir de l'écart « final court » (118 s). Traductions
+  fr/en. Captures `production/qa/evidence/objets-epiques-2026-12-10/` (`capture_objets_comportement.gd -- epiques`).
+  data_version 195. Reste lot 3 : super rares génériques, synergies nommées. Non joué manette en main.
 - 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, fin) : **`arena_grade.json` et blocs `lighting_*`**
   (`arena_layout.json`, `arena_fonderie.json`) ramenés à des notes d'une ligne ; ancien texte dans
   `design/gdd/arene-procedurale.md` (« Historique des réglages »). `doc_fields_test.gd` couvre `arena_grade` et ne saute
