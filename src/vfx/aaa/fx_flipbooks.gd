@@ -9,7 +9,8 @@ extends RefCounted
 ##             celle de l'appelant), white (part de blanc), alpha, energy, cold, core_white, erode [début, fin],
 ##             grow [taille au début, à la fin], rot (rotation aléatoire), min_quality (0-2), flash (réduit en mode
 ##             photosensible), ring [rayon intérieur, rayon extérieur] (m : naissance sur un anneau au sol au lieu
-##             d'une sphère de rayon `radius`)}
+##             d'une sphère de rayon `radius`), underglow (hex : lueur du feu sous une fumée en début de vie),
+##             underglow_energy, underglow_until (âge 0..1 où elle s'éteint)}
 ##   element_effects : type de dégâts → effet ajouté à l'impact d'un coup du héros (foudre, feu, Faille)
 ##   zone_effects    : rôle de danger (`DangerPalette.role_of` de la couleur d'une zone) → effet d'une zone au sol,
 ##             relancé toutes les `zone_refresh_s` tant qu'elle brûle ; taille × rayon ÷ `zone_ref_radius`
@@ -335,6 +336,15 @@ static func _material(effect: String, idx: int, l: Dictionary, s: Dictionary, ph
 	m.set_shader_parameter("core_white", float(l.get("core_white", s.get("core_white", 0.6))))
 	var er: Array = l.get("erode", s.get("erode", [0.0, 0.85]))
 	m.set_shader_parameter("erode", Vector2(float(er[0]), float(er[1])))
+	# Lueur du feu sous la fumée (lot 2 de l'audit AAA) : couches « underglow » (hex), « underglow_energy »,
+	# « underglow_until » (âge 0..1 où elle s'éteint) ; réduite comme un flash en mode photosensible
+	if l.has("underglow"):
+		var ge := float(l.get("underglow_energy", 1.0))
+		if photo:
+			ge *= float(cfg().get("photosensitive_energy", 0.5))
+		m.set_shader_parameter("underglow", Color(str(l["underglow"])))
+		m.set_shader_parameter("underglow_energy", ge)
+		m.set_shader_parameter("underglow_until", float(l.get("underglow_until", 0.4)))
 	var nf: Array = cfg().get("near_fade_m", [0.6, 1.6])
 	m.set_shader_parameter("near_fade", Vector2(float(nf[0]), float(nf[1])))
 	if effect in (cfg().get("hero_effects", []) as Array):
