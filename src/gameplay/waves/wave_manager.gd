@@ -254,6 +254,10 @@ func _start_replica(players: Array, team_mode: String) -> void:
 	# HUD de l'invité : mêmes relais qu'en solo (éliminations, fin de partie) ; l'état vient de l'hôte (E16)
 	server.kills_changed.connect(func(k: int) -> void: kills_changed.emit(k))
 	server.match_ended.connect(_on_match_ended)
+	# Fin de vague vue chez l'invité : même ponctuation du coup final que chez l'hôte (présentation locale)
+	server.phase_changed.connect(func(p: int) -> void:
+		if p == Phase.BREAK:
+			Feedback.wave_finale())
 	_focus_local_camera()
 	_player = _local_hero()
 	_local_slot = server.slot_of_hero(_player) if is_instance_valid(_player) else 0
@@ -601,6 +605,7 @@ func _end_wave() -> void:
 	_cancel_spawns()
 	server.reward_short_wave(current_wave)
 	wave_cleared.emit(current_wave)
+	Feedback.wave_finale()   # présentation : ponctue le coup qui a vidé la vague (rien si elle finit au chronomètre)
 	for gem in get_tree().get_nodes_in_group("xp_gem"):
 		gem.set("magnetized", true)  # fin de vague : toute l'XP vient à toi
 	_enter(Phase.BREAK)

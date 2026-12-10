@@ -65,6 +65,7 @@
 	"shake_max_roll_deg": 2.0,
 	"shake_decay_per_s": 2.5,
 	"dash_fov_kick": 12.0,
+	"last_kill": {"_doc": "Mise à mort qui vide une vague (Feedback.wave_finale) : fenêtre window_s (s) après le coup, arrêt sur image hitstop_ms (ms), secousse trauma (ally_share si un coéquipier a tué), onde au sol ring_m (m) pendant ground_s (s), éclatement × burst_mult ; enabled false = coupé.", "enabled": true, "window_s": 0.35, "hitstop_ms": 150, "trauma": 0.75, "ally_share": 0.4, "ring_m": 3.2, "ground_s": 0.5, "burst_mult": 2.0, "color": "#FFE9C4"},
 	"flash": {
 		"enemy_s": 0.15,
 		"hero_hurt": "#E0331F",
