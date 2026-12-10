@@ -39,3 +39,21 @@ func test_feedback_stays_bound_once_to_the_same_emitter() -> void:
 		if (conn["callable"] as Callable).get_object() == Feedback:
 			n += 1
 	assert_int(n).is_equal(1)
+
+
+func test_feedback_is_bound_at_once_to_a_recreated_emitter_without_waiting_a_frame() -> void:
+	# Régression CI du 2026-12-10 : un coup porté dans la même image que la recréation restait sans recul
+	Combat._events = null
+	var fresh: RefCounted = Combat.events()
+	assert_bool(fresh.damage_taken.is_connected(Feedback._on_damage_taken)).is_true()
+	assert_bool(fresh.killed.is_connected(Feedback._on_killed)).is_true()
+
+
+func test_feedback_reconnects_when_its_connection_was_dropped_on_the_same_emitter() -> void:
+	# Arrange : quelqu'un débranche Feedback de l'émetteur courant
+	var ev: RefCounted = Combat.events()
+	ev.damage_taken.disconnect(Feedback._on_damage_taken)
+	# Act : une image passe
+	await get_tree().process_frame
+	# Assert : Feedback s'est rebranché
+	assert_bool(ev.damage_taken.is_connected(Feedback._on_damage_taken)).is_true()
