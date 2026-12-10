@@ -70,7 +70,7 @@
   `on_kill` protégé contre la récursion pour tous les effets d'élimination). `effect_points` 3,5 (hors pool des
   Uniques). Équilibrage : `boss_ttk_test` voit le Fantassin sortir de l'écart « final court » (118 s). Traductions
   fr/en. Captures `production/qa/evidence/objets-epiques-2026-12-10/` (`capture_objets_comportement.gd -- epiques`).
-  data_version 195. Reste lot 3 : super rares génériques, synergies nommées. Non joué manette en main.
+  data_version 196. Reste lot 3 : super rares génériques, synergies nommées. Non joué manette en main.
 - 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, fin) : **`arena_grade.json` et blocs `lighting_*`**
   (`arena_layout.json`, `arena_fonderie.json`) ramenés à des notes d'une ligne ; ancien texte dans
   `design/gdd/arene-procedurale.md` (« Historique des réglages »). `doc_fields_test.gd` couvre `arena_grade` et ne saute
