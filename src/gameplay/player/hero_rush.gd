@@ -2,6 +2,7 @@ extends RefCounted
 ## Ruées du héros (GDD Contrôleur du héros, règle 3 et F4 ; Combat, « Percée enchaînée ») : départ, pas et fin du dash
 ## (effets par héros, Bélier de Brèche, Dague Phase, rattrapage de la lame), attaque en dash (« percée ») et ruées en
 ## ligne (Estoc chargé, Élan) : balayage entre deux ticks, une touche par ennemi, récupération et enchaînements.
+## Partie 4 : plancher de recharge (`cooldown_min`, `floor_left`) et verrous du dash (`dash_ready`, `runner_locked`).
 ## Sorti de `player.gd` sans changement de comportement (audit AAA 2026-12-09, constat 24, partie 3) : l'état
 ## (`is_dashing`, `_dash_direction`, `_strike_cfg`, `_strike_ticks_left`…) reste sur le héros, lu et écrit ici par
 ## `_h` ; les dégâts restent décidés par l'autorité (`Combat.hit`) ; les légendaires (`_item_fx`) gardent leurs appels
@@ -17,6 +18,7 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const DemainFx := preload("res://src/vfx/demain_fx.gd")
 const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
 const Fx := preload("res://src/core/fx.gd")
+const GameData := preload("res://src/core/game_data.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
@@ -268,3 +270,29 @@ func process_strike_recover() -> void:
 		if _h._attack_buffered:
 			_h._attack_buffered = false
 			_h._attack_part.start()
+
+
+## Plancher absolu de la recharge du dash : durée du dash + `hero_controller.json > dash > cooldown_min_extra_seconds`
+## (décision de Juan David du 2026-11-21 : pas de dash enchaîné qui rend invulnérable presque tout le temps).
+## Exemple : Demain-9 (dash de 10 ticks) → 10 / 60 + 0,25 = 0,417 s, même avec la réduction maximale.
+func cooldown_min() -> float:
+	var dash_cfg: Dictionary = GameData.get_domain("hero_controller").get("dash", {})
+	return float(_h.dash_ticks) / float(Engine.physics_ticks_per_second) \
+		+ float(dash_cfg.get("cooldown_min_extra_seconds", 0.25))
+
+
+## Part du plancher de F4 qui reste à courir : le dash n'est jamais prêt avant `dash_cooldown_min()` après son début.
+## Exemple : Fantassin (dash de 9 ticks), kill au tick du départ → 0,4 s ; 30 ticks plus tard → 0,4 − 0,5 → 0.
+func floor_left() -> float:
+	return maxf(cooldown_min() - float(_h._dash_age_ticks) / _h.TICKS_PER_SECOND, 0.0)
+
+
+## Vrai si un dash peut partir maintenant (recharge finie, pas étourdi, dash aérien libre, pas de verrou de héros).
+func dash_ready() -> bool:
+	return _h._dash_cd_ticks <= 0 and _h._stagger_ticks <= 0 and (_h.is_on_floor() or not _h._air_dash_used) \
+			and not _h._breche_locked() and not runner_locked() and not _h._severe_casting()
+
+
+## Demain-9 : vrai pendant son ultime ou la récupération d'une percée ratée (pas de dash).
+func runner_locked() -> bool:
+	return _h.hero_id == "demain_9" and (_h._demain_casting() or (_h._strike_recover > 0 and not _h._dash_strike_connected))

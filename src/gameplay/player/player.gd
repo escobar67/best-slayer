@@ -295,6 +295,15 @@ const HeroRushScript := preload("res://src/gameplay/player/hero_rush.gd")
 var _attack_part: RefCounted = HeroAttackScript.new(self)
 var _plunge_part: RefCounted = HeroPlungeScript.new(self)
 var _rush_part: RefCounted = HeroRushScript.new(self)
+const HeroSetupScript := preload("res://src/gameplay/player/hero_setup.gd")
+const HeroProgressScript := preload("res://src/gameplay/player/hero_progress.gd")
+const HeroLifeScript := preload("res://src/gameplay/player/hero_life.gd")
+## Partie 4 (même forme) : montage du héros, kills et XP, arrivée, réapparition et répliques réseau.
+var _setup_part: RefCounted = HeroSetupScript.new(self)
+var _progress_part: RefCounted = HeroProgressScript.new(self)
+var _life_part: RefCounted = HeroLifeScript.new(self)
+## Pas de simulation (`hero_tick.gd`, partie 4).
+var _tick_part: RefCounted = preload("res://src/gameplay/player/hero_tick.gd").new(self)
 ## Lame d'acier et rallonge d'énergie de l'épée du Fantassin (relais de `HeroHitPresent`, lus par les tests et outils).
 var _sword_mesh: MeshInstance3D:
 	get:
@@ -377,109 +386,9 @@ static func _cooldown_ticks(seconds: float) -> int:
 	return maxi(0, ceili(seconds * TICKS_PER_SECOND - TICK_EPSILON))
 
 
+## Montage du héros à son entrée dans l'arbre (`hero_setup.gd`, audit AAA 2026-12-09, constat 24, partie 4).
 func _ready() -> void:
-	add_child(_hit_fx)
-	add_child(_net_pred)
-	add_to_group("player")
-	_setup_input_map()
-	load_controller_settings()
-	hero_id = Roster.valid_id(MatchSettings.hero if use_roster_selection else hero_id)
-	_load_hero()
-	_moves = HeroMoves.new(self, hero_id, hero.get("combos", {}), Roster.COLORS.get(hero_id, Color.WHITE))
-	_ult.changed.connect(func(value: float, maximum: float) -> void: ultimate_changed.emit(value, maximum))
-	skill_used.connect(_item_fx.on_skill_used)   # Catalyseur (skill_empower)
-	_ult.filled.connect(func() -> void: _flash(Color(1.0, 0.6, 0.15)))
-	# Dash propre au héros (fiche JSON > dash) ; l'attaque en dash vient de la fiche (> dash_attack, fusionnée au chargement)
-	var hero_dash: Dictionary = hero.get("dash", {})
-	if hero_dash.has("speed"):
-		dash_speed = float(hero_dash["speed"])
-		dash_ticks = int(hero_dash.get("ticks", dash_ticks))
-	if hero_id == "breche":
-		_ram_cfg = hero_dash
-	var model := get_node_or_null("Body/Model")
-	if hero_id == "fantassin" and model != null:
-		# Modèle Tripo du Fantassin (version retenue), clips cuits sur son squelette (tripo_swap.gd)
-		model = TripoSwap.replace_model(model as Node3D)
-	if hero_id != "fantassin":
-		_roster_kit = RosterKit.new(self, hero_id, hero)
-		var scene: PackedScene = Roster.MODELS[hero_id]
-		var visual := scene.instantiate() as Node3D
-		if model != null:
-			body.remove_child(model)
-			model.queue_free()
-		visual.name = "Model"
-		body.add_child(visual)
-		_model_mats = Toon.stylize(visual, _look({"outline": 0.009, "rim": 0.38}))
-		_hit_fx.attach_weapon_auras(visual)
-		if hero_id == "severe":
-			_roster_kit.setup_crescents(visual)
-		$DashTrail.set_model(visual, Roster.COLORS[hero_id])
-		# Sévère et Brèche en rendu AAA : leurs propres traînes (comète de feu ; front du Bélier et traîne ivoire)
-		# remplacent les images rémanentes communes (sur Brèche, ses grands remparts couvraient le bas de l'écran)
-		$DashTrail.set("active", not ((hero_id == "severe" and SevereFx.enabled(self) and SevereFx.aaa())
-			or (hero_id == "breche" and BrecheFx.enabled(self) and BrecheFx.aaa())))
-		var roster_animator := RosterAnimator.new()
-		roster_animator.name = "RosterAnimator"
-		add_child(roster_animator)
-		roster_animator.setup(self, visual, _roster_kit)
-	elif model != null:
-		_model_mats = Toon.stylize(model, _look({"outline": 0.012, "rim": 0.6, "rim_tint": 0.25}))
-		_hit_fx.fit_sword(model)
-		var animator := preload("res://src/gameplay/player/hero_animator.gd").new()
-		animator.name = "HeroAnimator"
-		add_child(animator)
-		animator.setup(self, model)
-		# Cape vivante (2026-11-27, présentation seule) : chaînes à ressort du GLB v27, `fantassin.json > cape`
-		CapeVivante.install(model, hero.get("cape", {}))
-	# Liseré d'accent : contre-jour à la couleur du héros, qui n'éclaire que son modèle (audit AAA constat 5, hero_accent.gd)
-	var shown := get_node_or_null("Body/Model") as Node3D
-	if shown != null:
-		HeroAccent.install(self, shown, hero.get("look", {}) as Dictionary)
-	_entrance = HeroEntrance.new()
-	_entrance.name = "HeroEntrance"
-	add_child(_entrance)
-	_entrance.call("setup", self, body)
-	# Penché du corps dans l'élan, le freinage et les virages (2026-12-08, présentation seule, hero_lean.gd)
-	var lean := HeroLeanScript.new()
-	lean.name = "HeroLean"
-	add_child(lean)
-	lean.call("setup", self)
-	Combat.events().killed.connect(_on_combat_killed)
-	Combat.events().hit_landed.connect(_on_hit_landed_for_ult)
-	Combat.events().interrupted.connect(_on_combat_interrupted)
-	if hero_id == "demain_9":
-		Combat.events().hit_landed.connect(_on_runner_hit)
-	if is_local:
-		# Plans de caméra des arrivées, morts et relèves : seulement pour CE joueur (un allié n'en déclenche aucun ici)
-		_seq_cam = SequenceCamera.new()
-		add_child(_seq_cam)
-		_seq_cam.call("setup", self, camera, body, _entrance)
-		_local_input = LocalInputScript.new()
-		_local_input.name = "LocalInput"
-		_local_input.hero = self
-		add_child(_local_input)
-		# Héros local arrivé après un héros distant qui a rendu la caméra (plan multijoueur E03a) : il la reprend.
-		# Sans effet quand une caméra est déjà courante (solo : la sienne ; hub, menus, captures : la leur).
-		if get_viewport() != null and get_viewport().get_camera_3d() == null:
-			camera.make_current()
-		# Voir son héros dans la mêlée (2026-11-23) : contour, silhouette, caméra et barres de vie, côté affichage
-		var readability := HeroReadability.new()
-		readability.name = "HeroReadability"
-		readability.setup(self)
-		add_child(readability)
-	else:
-		# Héros distant ou bot (plan multijoueur E03a) : ni clavier, ni souris capturée, ni caméra courante. S'il est
-		# entré le premier dans l'arbre, sa caméra a pu devenir courante : elle passe la main (au héros local).
-		camera.current = false
-	add_child(_cam_rig)
-	_cam_rig.setup_shake()
-	_progression = GameData.get_domain("progression")
-	_build_stat_block()
-	health = max_health
-	if hub_mode:
-		ult_charge = ult_max()
-	_cam_rig.setup_view()
-	_body_mat = ($Body/Mesh as MeshInstance3D).get_surface_override_material(0) as StandardMaterial3D
+	_setup_part.ready()
 
 
 ## Entrées (ADR-0010)
@@ -756,186 +665,12 @@ func _physics_process(delta: float) -> void:
 	_net_pred.physics_step(delta)
 
 
-## Un pas de simulation du héros (un tick).
+## Un pas de simulation du héros (un tick) (relais de `HeroTick.step`).
 func _step(delta: float) -> void:
-	_sim_tick += 1
-	_net_pred.rec_from = global_position
-	if _local_input != null:
-		_local_input.gamepad_look(delta)
-	if replica and not predicted and not puppet:
-		# Invité réseau : la trame locale part vers l'hôte, rien n'est simulé ici (la position vient de l'hôte)
-		if _local_input != null:
-			replica_frame.emit(_aimed(_local_input.build_frame(_sim_tick, pivot.rotation.y)))
-		# Sol détecté par un petit pas vers le bas (la position vient de l'hôte) : l'animateur ne joue pas « saut » sans fin
-		var shown := velocity
-		velocity = Vector3(0.0, -1.0, 0.0)
-		move_and_slide()
-		velocity = shown
-		# Même clignotement que chez l'hôte ; un héros à terre reste visible (affalé)
-		body.visible = _dead or not _net_blink or (_sim_tick / 3) % 2 == 0 or _sequence_playing()
-		_update_camera(delta)
-		return
-	var frame := _next_frame()
-	if predicted:
-		if not bool(prediction.call("is_aligned")):
-			# Départ : tant que le premier accusé n'a pas posé le héros au point de l'hôte, il attend sans geste (un coup
-			# lancé ici pendant que le héros de l'hôte tombe encore de son point d'apparition deviendrait une plongée là-bas)
-			frame = InputFrame.make(frame.tick, Vector2.ZERO, frame.yaw, 0).call("with_aim", frame.aim_yaw, frame.aim_pitch)
-		frame = InputChannel.as_received(frame)   # mêmes valeurs que celles que l'hôte appliquera
-	last_frame = frame
-	if not is_local or (predicted and frame_source.is_valid()):
-		# Héros piloté par des trames (invité chez l'hôte, bot) : le lacet de la trame oriente aussi les attaques, les
-		# ruées et les plongées (lues sur le pivot), comme la caméra du joueur chez lui. Sans cela, l'hôte frappait dans la
-		# direction du pivot immobile et le héros prédit de l'invité divergeait à chaque coup (E19).
-		pivot.rotation.y = frame.yaw
-	# Visée du viseur fixe ; trame sans visée (bot, rejeu) : à l'horizontale dans l'axe du pivot, comme avant
-	aim_yaw = frame.aim_yaw if bool(frame.call("has_aim")) else pivot.rotation.y
-	aim_pitch = frame.aim_pitch if bool(frame.call("has_aim")) else 0.0
-	if predicted:
-		frame.tick = _sim_tick
-		replica_frame.emit(frame)   # la trame simulée ici est celle qui part vers l'hôte
-	if _dead:
-		velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
-		velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
-		velocity.y -= gravity * gravity_multiplier * stat("gravity_mult") * delta
-		_slide_and_record()
-		_update_camera(delta)
-		_record_step()
-		return
-
-	stat_block.tick()
-	if _roster_kit:
-		_roster_kit.tick(delta)
-	_tick_entrance_lock(frame)
-	_dash_cd_ticks = maxi(_dash_cd_ticks - 1, 0)
-	_dash_age_ticks = mini(_dash_age_ticks + 1, 999)
-	_hurt_ticks = maxi(_hurt_ticks - 1, 0)
-	_stagger_ticks = maxi(_stagger_ticks - 1, 0)
-	_plunge_recover = maxi(_plunge_recover - 1, 0)
-	_return_cut_ticks = maxi(_return_cut_ticks - 1, 0)
-	_dash_catch_ticks = maxi(_dash_catch_ticks - 1, 0)
-	_rupture_ticks = maxi(_rupture_ticks - 1, 0)
-	_burst_gain_lock_ticks = maxi(_burst_gain_lock_ticks - 1, 0)
-	_riposte_ticks = maxi(_riposte_ticks - 1, 0)
-	if _read_spent:
-		_read_spent = false
-		_read_ticks = 0
-	else:
-		_read_ticks = maxi(_read_ticks - 1, 0)
-	if not is_dashing:
-		_ticks_since_dash += 1
-	_skill_cd_ticks = maxi(_skill_cd_ticks - 1, 0)
-	if _ult_windup_ticks >= 0:
-		_ult_windup_ticks -= 1
-		if _ult_windup_ticks < 0:
-			_release_ultimate()
-	if not _demain_casting():
-		_moves.tick_input(frame)
-	_moves.tick_echoes()
-	_tick_input_buffers(frame)
-	var dash_pressed := _dash_buffer > 0
-	var jump_pressed := _jump_buffer > 0
-	var ram_input: bool = (hero_id == "breche" and not is_dashing and frame.has(InputFrame.DASH)
-		and _dash_cd_ticks <= 0 and _stagger_ticks <= 0 and not _breche_locked()
-		and (is_on_floor() or not _air_dash_used))
-	if frame.has(InputFrame.ATTACK) and not ram_input:
-		_attack_part.request()
-	if frame.has(InputFrame.SKILL):
-		_use_skill()
-	if frame.has(InputFrame.ULTIMATE):
-		_use_ultimate()
-	var input_dir := HeroMovement.camera_relative_direction(frame.move, frame.yaw)
-	_last_input_dir = input_dir
-
-	if _strike_ticks_left > 0 and _special_kind == "charge" and dash_pressed and _dash_ready():
-		# Audit 2026-12-04, point 56 (GDD Contrôleur règle 3, « Annule une attaque en cours » ; GDD Héros & compétences >
-		# Règles communes) : le dash annule aussi la ruée d'un coup chargé (Estoc, Élan), pas seulement sa charge
-		_strike_ticks_left = 0
-		_attack_part.cancel()
-		_dash_buffer = 0
-		_rush_part.start_dash(input_dir)
-		if ram_input and frame.has(InputFrame.ATTACK):
-			_attack_part.request()
-	elif _strike_ticks_left > 0:
-		_rush_part.process_strike()
-	elif is_dashing:
-		if jump_pressed and _can_jump() and not _ram_armed:
-			_rush_part.end_dash()          # saut pendant le dash : le dash s'arrête, l'élan horizontal est gardé
-			_jump_buffer = 0
-			_do_jump()
-		else:
-			_rush_part.process_dash(delta)
-	else:
-		_attack_part.process(delta)
-		_rush_part.process_strike_recover()
-		_process_movement(delta, input_dir, jump_pressed)
-		if _plunging:
-			if _plunge_windup > 0:
-				# Suspension : il arme l'estoc au sommet du saut, lame pointée vers le sol, puis tombe
-				_plunge_windup -= 1
-				velocity = Vector3(0.0, float(_plunge_cfg.get("windup_rise", 0.0)), 0.0)
-				if _plunge_windup == 0 and hero_id == "fantassin" and FantassinFx.enabled(self):
-					FantassinFx.plunge_dive(self, _plunge_dir)
-			else:
-				velocity.y = -float(_plunge_cfg["fall_speed"])
-		if _moves.diving:
-			_moves.tick_dive()
-		if _air_cast_left > 0:
-			_plunge_part.process_air_cast()
-		if dash_pressed and _dash_ready():
-			_attack_part.cancel()  # dash-cancel : on garde le combo en cours (technique avancée)
-			_dash_buffer = 0
-			_rush_part.start_dash(input_dir)
-			if ram_input and frame.has(InputFrame.ATTACK):
-				_attack_part.request()
-
-	var dash_start := global_position
-	_slide_and_record()
-	if is_dashing and hero_id == "breche":
-		_rush_part.finish_ram_tick(dash_start)
-
-	if _plunging and is_on_floor():
-		_plunge_part.land()
-	if _moves.diving and is_on_floor():
-		_moves.dive_land()
-	if is_on_floor():
-		_moves.on_floor()
-		_ticks_since_floor = 0
-		_jumped_since_floor = false
-		_air_dash_used = false
-		_air_cast_used = false
-	else:
-		_ticks_since_floor += 1
-	if is_on_floor() and not _was_on_floor:
-		if levitates():
-			Audio.play("severe_pose", global_position)  # elle se pose : pas d'écrasement
-			_roster_kit.severe_lift_fx(true)
-		else:
-			_squash(Vector3(1.2, 0.8, 1.2))
-		landed.emit()
-	_was_on_floor = is_on_floor()
-
-	# Clignotement pendant l'invulnérabilité après un coup reçu ; pas pendant une relève ou une réapparition jouée par le
-	# squelette (HeroEntrance, 2026-11-25) : le clignotement cachait la moitié des images du relevé
-	body.visible = _hurt_ticks <= 0 or (_hurt_ticks / 3) % 2 == 0 or _sequence_playing()
-	if (predicted or puppet) and _net_blink and not _dead and not _sequence_playing():
-		body.visible = (_sim_tick / 3) % 2 == 0   # invulnérabilité décidée chez l'hôte (coup reçu, réapparition)
-
-	_update_body_rotation(delta, input_dir)
-	_update_camera(delta)
-	_record_step()
+	_tick_part.step(delta)
 
 
 # --- Déplacement --------------------------------------------------------------
-
-## Saut (règle « à la Smash ») : au sol, ou en l'air tant que le saut n'a pas été consommé depuis le dernier
-## contact avec le sol — tomber d'une plateforme sans sauter garde le saut, même après un dash.
-## Mémoire d'entrée (F7) : un appui recharge sa mémoire, qui s'use d'un tick à chaque tick sans appui. Les ticks de
-## simulation sont fixes (60 Hz) : la durée est la même chez l'hôte et l'invité qui rejouent les mêmes trames.
-func _tick_input_buffers(frame: RefCounted) -> void:
-	var keep := _input_buffer_ticks() + 1
-	_dash_buffer = keep if frame.has(InputFrame.DASH) else maxi(_dash_buffer - 1, 0)
-	_jump_buffer = keep if frame.has(InputFrame.JUMP) else maxi(_jump_buffer - 1, 0)
 
 
 ## Mémoire d'entrée (F7) en ticks : `hero_controller.json > input > buffer_seconds`. Sert aussi au clic (audit, point 6).
@@ -945,7 +680,7 @@ func _input_buffer_ticks() -> int:
 
 
 func _can_jump() -> bool:
-	return _stagger_ticks <= 0 and not _breche_locked() and not _runner_locked() and not _severe_casting() and not _plunging and _plunge_recover <= 0 and (is_on_floor() or not _jumped_since_floor)
+	return _stagger_ticks <= 0 and not _breche_locked() and not _rush_part.runner_locked() and not _severe_casting() and not _plunging and _plunge_recover <= 0 and (is_on_floor() or not _jumped_since_floor)
 
 
 func _do_jump() -> void:
@@ -1003,25 +738,16 @@ func _process_movement(delta: float, input_dir: Vector3, jump_pressed := false) 
 
 
 # --- Dash ---------------------------------------------------------------------
+# Recharges et verrous du dash, départ, pas et fin : `hero_rush.gd` (audit AAA 2026-12-09, constat 24, parties 3 et 4).
+
+## Plancher absolu de la recharge du dash, en secondes (relais de `HeroRush.cooldown_min`).
+func dash_cooldown_min() -> float:
+	return _rush_part.cooldown_min()
+
 
 ## Recharge totale du dash (GDD Contrôleur F4) : `dash_cooldown × mult`, jamais sous `dash_cooldown_min()`.
 func _dash_cooldown_total() -> float:
 	return maxf(dash_cooldown * stat("dash_cooldown_mult"), dash_cooldown_min())
-
-
-## Plancher absolu de la recharge du dash : durée du dash + `hero_controller.json > dash > cooldown_min_extra_seconds`
-## (décision de Juan David du 2026-11-21 : pas de dash enchaîné qui rend invulnérable presque tout le temps).
-## Exemple : Demain-9 (dash de 10 ticks) → 10 / 60 + 0,25 = 0,417 s, même avec la réduction maximale.
-func dash_cooldown_min() -> float:
-	var dash_cfg: Dictionary = GameData.get_domain("hero_controller").get("dash", {})
-	return float(dash_ticks) / float(Engine.physics_ticks_per_second) \
-		+ float(dash_cfg.get("cooldown_min_extra_seconds", 0.25))
-
-
-## Part du plancher de F4 qui reste à courir : le dash n'est jamais prêt avant `dash_cooldown_min()` après son début.
-## Exemple : Fantassin (dash de 9 ticks), kill au tick du départ → 0,4 s ; 30 ticks plus tard → 0,4 − 0,5 → 0.
-func _dash_floor_left() -> float:
-	return maxf(dash_cooldown_min() - float(_dash_age_ticks) / TICKS_PER_SECOND, 0.0)
 
 
 func refund_dash_cooldown(fraction: float) -> void:
@@ -1070,22 +796,12 @@ func _process_dash_strike() -> void:
 	_rush_part.process_strike()
 
 
-## Vrai si un dash peut partir maintenant (recharge finie, pas étourdi, dash aérien libre, pas de verrou de héros).
-func _dash_ready() -> bool:
-	return _dash_cd_ticks <= 0 and _stagger_ticks <= 0 and (is_on_floor() or not _air_dash_used) \
-			and not _breche_locked() and not _runner_locked() and not _severe_casting()
-
-
 func _breche_locked() -> bool:
 	return hero_id == "breche" and (_plunge_recover > 0 or _ult_windup_left >= 0.0)
 
 
 func _severe_casting() -> bool:
 	return hero_id == "severe" and (_ult_windup_left >= 0.0 or _air_cast_left > 0)
-
-
-func _runner_locked() -> bool:
-	return hero_id == "demain_9" and (_demain_casting() or (_strike_recover > 0 and not _dash_strike_connected))
 
 
 func _demain_casting() -> bool:
@@ -1335,58 +1051,9 @@ func _clear_combo_flags() -> void:
 	_pause_ready = false
 
 
-## Appelé par Combat.apply avec les dégâts finaux (entiers) : PV, recul, réactions.
+## Appelé par Combat.apply avec les dégâts finaux (entiers) : PV, recul, réactions (relais de `HeroHurt.on_damage`).
 func on_damage(final: int, packet: RefCounted) -> void:
-	var dmg := float(final)
-	var from: Vector3 = packet.origin
-	var knockback: float = packet.knockback
-	var soft: bool = packet.soft
-	_ult.take_damage(dmg)
-	# Légendaire « Cape du Dernier Souffle » (Second souffle) : le coup mortel laisse à 1 PV et ouvre une riposte
-	if health - dmg <= 0.0 and special_count("last_breath") > 0 and _breath_kills_left <= 0:
-		_second_wind()
-		return
-	var health_before := health
-	health = maxf(health - dmg, 0.0)
-	health_changed.emit(health, max_health)
-	if not soft and health > 0.0:
-		_try_bulwark_pulse()
-	_item_fx.on_damage_taken(dmg, packet, health_before)   # Carapace d'épines, Cœur de titan
-	if _roster_kit and _roster_kit.guard_left > 0.0:
-		# Audit des héros 2026-12-05 : le stock part du coup reçu avant la garde et l'armure (`packet.base`),
-		# sinon plus Brèche avait d'armure, moins elle stockait
-		_roster_kit.store_impact(maxf(float(packet.base), dmg), soft, packet.source)
-		Audio.play(_attack_sfx("parry", "shield_block"), global_position)
-		if health <= 0.0:
-			_die()
-		return
-	if _front_block(packet) < 1.0:
-		# Mur d'acier : le coup de face est encaissé sans recul ni étourdissement, la charge continue
-		Audio.play("shield_block", global_position)
-		_flash(Color(0.62, 0.32, 1.0))
-		if health <= 0.0:
-			_die()
-		return
-	if soft:
-		_flash(Color(1.0, 0.5, 0.1))
-		if health <= 0.0:
-			_die()
-		return
-	var dir := global_position - from
-	dir.y = 0.0
-	apply_knockback(dir, knockback)
-	velocity.y = 3.0
-	_hurt_ticks = hurt_iframes_ticks
-	apply_stagger(hurt_stagger_ticks)
-	_cancel_attack()
-	_moves.cancel()
-	_flash(Color(1.0, 0.15, 0.1))
-	Audio.play("hurt", global_position)
-	add_shake(Feedback.trauma("hurt"))
-	_hit_stop(Feedback.ms("hurt"))
-	hurt.emit(from, knockback)
-	if health <= 0.0:
-		_die()
+	_hurt_part.on_damage(final, packet)
 
 
 # --- Interface imposée au contrôleur (GDD Combat, story combat-005) ---------------------------------
@@ -1434,50 +1101,19 @@ func _die() -> void:
 	_hurt_part.die()
 
 
-## Réplique (invité réseau, plan multijoueur E10a) : PV, PV max et état « à terre » donnés par l'hôte. Affichage seulement
-## (HUD, corps à terre) : ni signal `died`, ni réapparition, ni effet de gameplay. Sans effet hors réplique.
+## Réplique : PV, PV max et état « à terre » donnés par l'hôte (relais de `HeroLife.apply_replica_state`).
 func apply_replica_state(hp: float, hp_max: float, dead: bool) -> void:
-	if not replica:
-		return
-	if hp != health or hp_max != max_health:
-		max_health = hp_max
-		health = hp
-		health_changed.emit(health, max_health)
-	if dead != _dead:
-		_dead = dead
-		if not dead and hp < hp_max:
-			Audio.play("coop_revive", global_position)
-		# Même mort et même relève que chez l'hôte, sans signal (2026-11-25 : plus de corps aplati)
-		if _entrance != null:
-			if dead:
-				_entrance.call("play", "death")
-			elif not bool(_entrance.call("play", "revive" if hp < hp_max else "respawn")):
-				_entrance.call("stop")
+	_life_part.apply_replica_state(hp, hp_max, dead)
+
+
+## Réplique : drapeaux, jauge d'ultime et recharges de l'hôte (relais de `HeroLife.apply_replica_status`).
+func apply_replica_status(flags: int, ult_ratio: float, dash_ratio: float, skill_ratio: float) -> void:
+	_life_part.apply_replica_status(flags, ult_ratio, dash_ratio, skill_ratio)
 
 
 ## Réplique (E13d) : transformation `id` gagnée chez l'hôte, montrée seulement (relais de `HeroItems.apply_replica_transformation`).
 func apply_replica_transformation(id: String) -> void:
 	_items_part.apply_replica_transformation(id)
-
-
-## Réplique (E13d) : `flags` (SnapshotCodec.HERO_*), jauge d'ultime et recharges de l'hôte (parts de 0 à 1). Le HUD
-## de l'invité lit ces valeurs comme en solo ; les autres joueurs voient l'invulnérabilité (clignotement).
-func apply_replica_status(flags: int, ult_ratio: float, dash_ratio: float, skill_ratio: float) -> void:
-	if not replica:
-		return
-	_net_invulnerable = flags & 16 != 0
-	_net_blink = flags & 32 != 0
-	_net_dash_ratio = dash_ratio
-	_net_skill_ratio = skill_ratio
-	var top: float = _ult.max_charge
-	var charge: float = ult_ratio * top
-	if predicted and _ult_local_at >= 0 and _sim_tick - _ult_local_at < _ult_grace_ticks and charge > float(_ult.charge):
-		return   # ultime lancé ici il y a un instant : la jauge encore pleine de l'hôte (pas encore informé) ne revient pas
-	# Demi-pas de quantification (la jauge arrive sur 8 bits) : un pas plein, comparé à lui-même, ne passait pas toujours
-	# (254/255 restait affiché quand l'hôte était plein, et l'ultime prédit était refusé ici)
-	if absf(charge - float(_ult.charge)) > top / 510.0:
-		_ult.set_charge(charge)
-		ultimate_changed.emit(float(_ult.charge), top)
 
 
 ## Glissement du pas, noté pour le rejeu du héros prédit (`HeroPrediction.slide_and_record`).
@@ -1529,44 +1165,19 @@ func _combo_as_host() -> int:
 	return _net_pred.combo_as_host()
 
 
-## Écouteur Objets/ultime : un ennemi tué par ce héros (ou ses lames) — Combat.events().killed.
+## Écouteur de Combat (Demain-9) : soin de course sur un coup porté (relais de `HeroProgress.on_runner_hit`).
 func _on_runner_hit(packet: RefCounted, target: Object) -> void:
-	if packet.source == self and not _dead and target is Node3D and is_instance_valid(target):
-		_roster_kit.runner_heal(packet, target)
+	_progress_part.on_runner_hit(packet, target)
 
 
+## Écouteur de Combat : un kill de ce héros (relais de `HeroProgress.on_combat_killed`).
 func _on_combat_killed(victim: Object, killer: Object) -> void:
-	if replica:
-		return   # réplique réseau : charge d'ultime, vampirisme… se décident chez l'hôte (jauge reçue par l'instantané)
-	if killer == self and victim != self and is_instance_valid(victim) and victim is Node3D:
-		on_enemy_killed(victim as Node3D)
+	_progress_part.on_combat_killed(victim, killer)
 
 
-## Réactions du héros à un kill (charge d'ultime, vampirisme, sablier)
+## Réactions du héros à un kill (relais de `HeroProgress.on_enemy_killed`).
 func on_enemy_killed(_enemy: Node3D) -> void:
-	if _dead:
-		return
-	_ult.gain("kill")
-	_item_fx.on_kill(_enemy)   # Lame du Carnage (kill_burst)
-	var vampire := special_count("vampire_kill")
-	if vampire > 0:
-		health = minf(health + ItemDB.special_param("vampire_kill", "heal", 2.0) * vampire, max_health)
-		health_changed.emit(health, max_health)
-	var hourglass := special_count("hourglass")
-	if hourglass > 0:
-		var cut := ItemDB.special_param("hourglass", "cooldown_cut", 0.5) * hourglass
-		# Plancher de F4 (Contrôleur du héros) pour le dash, audit du 2026-12-04 point 58
-		_dash_cooldown_left = HeroKit.cooldown_after_cut(_dash_cooldown_left, cut, _dash_floor_left())
-		# Le plancher de recharge du héros (Demain-9 : 1 s) vaut aussi pour le Sablier
-		_skill_cooldown_left = HeroKit.cooldown_after_cut(_skill_cooldown_left, cut,
-			float(hero.get("skill", {}).get("cooldown_cut_floor", 0.0)))
-	if _breath_kills_left > 0:
-		_breath_kills_left = HeroKit.breath_kills_after(_breath_kills_left, 1)
-		if _breath_kills_left == 0:
-			# La cape se réarme : éclair doré bref, le joueur sait qu'il a de nouveau un filet
-			_flash(Color(1.0, 0.85, 0.3))
-			Fx.ground_hit(get_parent(), global_position, 1.4, Color(1.0, 0.85, 0.3, 0.85), 0.3)
-			combo_cue.emit("second_wind_ready")
+	_progress_part.on_enemy_killed(_enemy)
 
 
 ## Second souffle (Cape du Dernier Souffle) (relais de `HeroHurt.second_wind`).
@@ -1594,28 +1205,14 @@ func xp_needed() -> int:
 	return XpMath.cost(level, _progression)
 
 
+## Gain d'XP : niveaux, bonus, son et éclat (relais de `HeroProgress.add_xp`).
 func add_xp(amount: int) -> void:
-	if _dead:
-		return
-	var r := XpMath.add_xp(level, xp, amount, _progression)
-	xp = int(r["xp"])
-	for i in int(r["levels_gained"]):
-		level += 1
-		_apply_level_bonus(level)
-		Audio.play("level_up")
-		Audio.play_voice("hero_level_up", global_position, hero_id)
-		Fx.ground_hit(get_parent(), global_position, 3.0, Color(0.4, 0.9, 1.0, 0.9))
-		Fx.pillar(get_parent(), global_position, Color(0.45, 0.92, 1.0), 0.8, 6.0, 0.6)
-		leveled_up.emit(level)
-	xp_changed.emit(xp, xp_needed(), level)
+	_progress_part.add_xp(amount)
 
 
-## F3 (XP & niveaux) : bonus fixe par niveau gagné, sous la source « level:<n> ».
+## F3 : bonus fixe d'un niveau gagné (relais de `HeroProgress.apply_level_bonus`).
 func _apply_level_bonus(new_level: int) -> void:
-	var bonus := XpMath.level_bonus(_progression)
-	var source := "level:%d" % new_level
-	stat_block.add_modifier(&"max_health", "flat", float(bonus["max_health_flat"]), source)
-	stat_block.add_modifier(&"damage_mult", "add", float(bonus["damage_add"]), source)
+	_progress_part.apply_level_bonus(new_level)
 
 
 ## Objet pris : stats, effet spécial, éclat, puis transformations atteintes (relais de `HeroItems.add`).
@@ -1649,24 +1246,6 @@ func _attack_sfx(key: String, fallback := "") -> String:
 ## Effets du coup en cours au premier tick actif (`HeroHitPresent.show_sword_arc`).
 func _show_sword_arc() -> void:
 	_hit_fx.show_sword_arc()
-
-
-func _update_body_rotation(delta: float, input_dir: Vector3) -> void:
-	if _severe_casting():
-		body.rotation.y = aim_yaw
-		return
-	var look_dir := input_dir
-	if is_charging():
-		look_dir = aim_forward()   # la charge vise le viseur
-	elif _moves != null and _moves.diving:
-		look_dir = _moves.dive_dir
-	elif is_dashing:
-		look_dir = _dash_direction
-	elif is_attacking:
-		look_dir = _attack_dir
-	if look_dir.length() > 0.1:
-		var target_yaw := atan2(-look_dir.x, -look_dir.z)
-		body.rotation.y = lerp_angle(body.rotation.y, target_yaw, 1.0 - exp(-turn_speed * delta))
 
 
 ## FOV visé hors caméra d'ultime (`HeroCamera.dash_fov_target`).
@@ -1827,17 +1406,10 @@ func get_ultimate_ratio() -> float:
 
 # --- Arrivée sur l'arène ----------------------------------------------------------------------
 
-## Début de partie (MatchServer) : joue l'arrivée du héros et verrouille ses commandes pendant `entrance.arrival.lock_s`.
-## Le verrou réutilise l'étourdissement (pas de déplacement ni d'attaque) ; aucun ennemi n'est là pendant la
-## préparation. Tout est en ticks, donc identique chez l'hôte à chaque partie. Sans bloc `entrance` dans les données, ne fait rien.
+
+## Début de partie : arrivée du héros et verrou des commandes (relais de `HeroLife.begin_entrance`).
 func begin_entrance() -> void:
-	var block: Variant = (hero.get("entrance", {}) as Dictionary).get("arrival", {})
-	if not (block is Dictionary) or (block as Dictionary).is_empty() or _entrance == null:
-		return
-	var ticks := _sec_to_ticks(float((block as Dictionary).get("lock_s", 0.0)))
-	_stagger_ticks = maxi(_stagger_ticks, ticks)
-	_entrance_lock_ticks = ticks
-	_entrance.call("play", "arrival")
+	_life_part.begin_entrance()
 
 
 ## Ticks restants du verrou de commandes de l'arrivée (0 = contrôle rendu). Lu par la caméra de séquence.
@@ -1845,57 +1417,12 @@ func entrance_lock_ticks() -> int:
 	return _entrance_lock_ticks
 
 
-## Un tick du verrou de l'arrivée : retenu (verrou et immobilité prolongés) tant que l'arrivée attend derrière l'écran
-## de chargement ; sinon décompté au même rythme que `_stagger_ticks`. Le joueur local peut passer l'arrivée (attaque
-## ou dash, après `feedback.json > sequence_camera > skip > min_s` s de séquence visible) : le verrou tombe à
-## `skip > blend_s` s, la séquence du héros file vers sa pose finale et la caméra raccorde dans ce temps.
-func _tick_entrance_lock(frame: RefCounted) -> void:
-	if _entrance_lock_ticks <= 0:
-		return
-	if _entrance != null and bool(_entrance.call("is_waiting")):
-		_stagger_ticks = maxi(_stagger_ticks, _entrance_lock_ticks + 1)   # + 1 : décompté juste après
-		return
-	var skip: Dictionary = GameData.get_domain("feedback").get("sequence_camera", {}).get("skip", {})
-	var shown := float(_entrance.call("time")) if _entrance != null and str(_entrance.call("current_phase")) == "arrival" else 0.0
-	var short := _sec_to_ticks(float(skip.get("blend_s", 0.3)))
-	if _local_input != null and frame != null and (frame.has(InputFrame.ATTACK) or frame.has(InputFrame.DASH)) \
-			and shown >= float(skip.get("min_s", 0.5)) and _entrance_lock_ticks > short + 1 and bool(skip.get("enabled", true)):
-		_entrance_lock_ticks = short + 1
-		_stagger_ticks = _entrance_lock_ticks
-		_entrance.call("hurry", float(short) / float(Engine.physics_ticks_per_second))
-	_entrance_lock_ticks -= 1
-
-
 # --- Réapparition (solo) ------------------------------------------------------------------
 
-## Réapparition (MatchServer) : en `at`, `invulnerability` s d'invulnérabilité, `health_ratio` × PV max
-## (1 = réapparition ; 0,5 = relevé par un allié en coop, GDD Multijoueur PVE M3).
+
+## Réapparition ou relève en `at` (relais de `HeroLife.respawn`).
 func respawn(at: Vector3, invulnerability: float, health_ratio := 1.0) -> void:
-	_dead = false
-	last_respawn_revived = health_ratio < 1.0
-	_moves.cancel(true)
-	_clear_combo_flags()
-	_cancel_attack()   # sécurité (audit 2026-12-04, point 21) : aucun coup en cours ne survit à la réapparition
-	_strike_ticks_left = 0
-	_dash_buffer = 0
-	_jump_buffer = 0
-	_combo_step = -1
-	global_position = at
-	velocity = Vector3.ZERO
-	health = max_health if health_ratio >= 1.0 else max_health * clampf(health_ratio, 0.01, 1.0)
-	_dash_cooldown_left = 0.0
-	_skill_cooldown_left = 0.0
-	_stagger_ticks = 0
-	_entrance_lock_ticks = 0
-	_hurt_ticks = _sec_to_ticks(invulnerability)
-	body.visible = true
-	health_changed.emit(health, max_health)
-	respawned.emit()
-	# Sans séquence du héros (HeroEntrance), le pilier de lumière commun ; avec, ses propres effets : le pilier cachait le
-	# relevé joué par le squelette (2026-11-25)
-	if not _sequence_playing():
-		Fx.ground_hit(get_parent(), global_position, 3.0, Color(0.6, 0.9, 1.0, 0.9))
-		Fx.pillar(get_parent(), global_position, Color(0.6, 0.9, 1.0), 1.4, 9.0, 0.7)
+	_life_part.respawn(at, invulnerability, health_ratio)
 
 
 ## Vrai pendant une arrivée, une mort, une réapparition ou une relève jouée par le squelette (présentation).

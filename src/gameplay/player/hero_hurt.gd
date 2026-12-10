@@ -1,5 +1,6 @@
 extends RefCounted
-## Dégâts reçus par le héros (hors `on_damage`, resté dans `player.gd`) : profil lu par Combat, multiplicateur
+## Dégâts reçus par le héros (`on_damage` ajouté en partie 4 : PV, Second souffle, Bastion, légendaires
+## `_item_fx.on_damage_taken`, garde, recul, étourdissement) : profil lu par Combat, multiplicateur
 ## (garde, mutateurs, Mur d'acier), esquive au dernier moment (`hero_controller.json > read_dodge`), Second
 ## souffle et soin de riposte (Cape du Dernier Souffle), mort du héros.
 ## Sorti de `player.gd` sans changement de comportement (audit AAA 2026-12-09, constat 24, partie 2) : l'état
@@ -174,3 +175,57 @@ func riposte_heal(dealt: float) -> void:
 	_h._riposte_healed += amount
 	_h.health += amount
 	_h.health_changed.emit(_h.health, _h.max_health)
+
+
+## Appelé par Combat.apply avec les dégâts finaux (entiers) : PV, recul, réactions.
+func on_damage(final: int, packet: RefCounted) -> void:
+	var dmg := float(final)
+	var from: Vector3 = packet.origin
+	var knockback: float = packet.knockback
+	var soft: bool = packet.soft
+	_h._ult.take_damage(dmg)
+	# Légendaire « Cape du Dernier Souffle » (Second souffle) : le coup mortel laisse à 1 PV et ouvre une riposte
+	if _h.health - dmg <= 0.0 and _h.special_count("last_breath") > 0 and _h._breath_kills_left <= 0:
+		_h._second_wind()
+		return
+	var health_before: float = _h.health
+	_h.health = maxf(_h.health - dmg, 0.0)
+	_h.health_changed.emit(_h.health, _h.max_health)
+	if not soft and _h.health > 0.0:
+		_h._try_bulwark_pulse()
+	_h._item_fx.on_damage_taken(dmg, packet, health_before)   # Carapace d'épines, Cœur de titan
+	if _h._roster_kit and _h._roster_kit.guard_left > 0.0:
+		# Audit des héros 2026-12-05 : le stock part du coup reçu avant la garde et l'armure (`packet.base`),
+		# sinon plus Brèche avait d'armure, moins elle stockait
+		_h._roster_kit.store_impact(maxf(float(packet.base), dmg), soft, packet.source)
+		Audio.play(_h._attack_sfx("parry", "shield_block"), _h.global_position)
+		if _h.health <= 0.0:
+			_h._die()
+		return
+	if _h._front_block(packet) < 1.0:
+		# Mur d'acier : le coup de face est encaissé sans recul ni étourdissement, la charge continue
+		Audio.play("shield_block", _h.global_position)
+		_h._flash(Color(0.62, 0.32, 1.0))
+		if _h.health <= 0.0:
+			_h._die()
+		return
+	if soft:
+		_h._flash(Color(1.0, 0.5, 0.1))
+		if _h.health <= 0.0:
+			_h._die()
+		return
+	var dir := _h.global_position - from
+	dir.y = 0.0
+	_h.apply_knockback(dir, knockback)
+	_h.velocity.y = 3.0
+	_h._hurt_ticks = _h.hurt_iframes_ticks
+	_h.apply_stagger(_h.hurt_stagger_ticks)
+	_h._cancel_attack()
+	_h._moves.cancel()
+	_h._flash(Color(1.0, 0.15, 0.1))
+	Audio.play("hurt", _h.global_position)
+	_h.add_shake(Feedback.trauma("hurt"))
+	_h._hit_stop(Feedback.ms("hurt"))
+	_h.hurt.emit(from, knockback)
+	if _h.health <= 0.0:
+		_h._die()
