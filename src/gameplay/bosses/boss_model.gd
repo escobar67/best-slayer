@@ -235,6 +235,8 @@ func _play(clip: String, rate := 1.0, restart := false) -> void:
 	current = clip
 	if clip != "move" and clip != "idle":
 		Audio.play("bos_%s_%s" % [boss_id, clip], global_position)
+	if clip == "intro" or clip == "phase":
+		Audio.play_voice("boss_" + clip, global_position, boss_id)   # réplique (R10, vide tant qu'aucune voix n'est livrée)
 
 
 # --- Mort : la dépouille joue `death`, reste un moment, puis s'enfonce ------------------------------------------------

@@ -31,12 +31,16 @@ var _active := false
 var _frame := 0
 var _crowd := 0.0
 var _crowd_target := 0.0
+## Temps (s) passé par la foule sous le recul courant : le retour attend `hold_s` (pas de « pompe »).
+var _crowd_below_s := 0.0
 ## Tampons réutilisés (aucune allocation par image)
 var _positions := PackedVector3Array()
 var _bars: Array[Node3D] = []
 ## Ennemis translucides et trou de décor devant le héros (audit visuel du 2026-12-03, axe 5).
 var occlusion := HeroOcclusion.new()
 var _hero_rect := Rect2()
+## Position du héros au dernier scan (un dash relance le scan aussitôt, voir `needs_scan`).
+var _last_scan_pos := Vector3(INF, INF, INF)
 
 
 ## Réglages actifs (`feedback.json > hero_readability`), lus via l'autoload Feedback quand il existe (une capture
@@ -71,6 +75,31 @@ static func crowd_weight(hero: Vector3, enemies: PackedVector3Array, radius: flo
 static func smooth(current: float, target: float, rise_k: float, fall_k: float, delta: float) -> float:
 	var k := rise_k if target > current else fall_k
 	return lerpf(current, target, 1.0 - exp(-k * delta))
+
+
+## Un pas du recul de caméra en mêlée (audit AAA 2026-12-09, constat 3b) : la caméra recule vite (`rise_k`) dès que la
+## foule se resserre ; quand elle se desserre, elle attend `hold_s` secondes (compteur `below_s`, remis à 0 dès que la
+## foule remonte) puis revient lentement (`fall_k`). Une foule qui « bat » (ennemi qui entre et sort du rayon, mort,
+## recul d'un coup) ne fait donc pas pomper le bras. Renvoie `Vector2(recul, below_s)`. Pure, indépendante de la cadence.
+## Exemple : `crowd_step(0.2, 1.0, 0.0, 6.0, 0.8, 0.5, 1.0 / 60.0)` -> `Vector2(0.278…, 0.0)`.
+static func crowd_step(current: float, target: float, below_s: float, rise_k: float, fall_k: float, hold_s: float,
+		delta: float) -> Vector2:
+	if target >= current:
+		return Vector2(smooth(current, target, rise_k, fall_k, delta), 0.0)
+	below_s += delta
+	if below_s < hold_s:
+		return Vector2(current, below_s)
+	return Vector2(smooth(current, target, rise_k, fall_k, delta), below_s)
+
+
+## Vrai s'il faut scanner les ennemis à cette image : toutes les `every` images, ou tout de suite quand le héros a
+## parcouru plus de `move_m` m depuis le dernier scan (audit AAA 2026-12-09, constat 3c : après un dash dans un groupe,
+## l'ennemi passé devant lui restait opaque jusqu'au scan suivant, jusqu'à 0,2 s ; mesuré visible 28 %). `move_m` ≤ 0
+## coupe la relance. Pure. Exemple : `needs_scan(7, 6, Vector3.ZERO, Vector3(2, 0, 0), 0.75)` -> vrai.
+static func needs_scan(frame: int, every: int, last_pos: Vector3, pos: Vector3, move_m: float) -> bool:
+	if every <= 1 or frame % every == 0:
+		return true
+	return move_m > 0.0 and last_pos.distance_squared_to(pos) > move_m * move_m
 
 
 ## Rectangle (px) du héros à l'écran : des pieds au sommet de la tête (`height` m), largeur `width` m. Vide si le héros
@@ -124,11 +153,15 @@ func _process(delta: float) -> void:
 	if cam == null or not cam.current:
 		_release_view()
 		return
-	if (_frame - 1) % SCAN_EVERY == 0:
+	if needs_scan(_frame - 1, SCAN_EVERY, _last_scan_pos, _hero.global_position, float(_cfg.get("rescan_move_m", 0.0))):
 		_scan(cam)
+		_last_scan_pos = _hero.global_position
 	_tick_occlusion(cam, delta)
 	var c: Dictionary = _cfg.get("camera_crowd", {})
-	_crowd = smooth(_crowd, _crowd_target, float(c.get("rise_k", 2.5)), float(c.get("fall_k", 0.8)), delta)
+	var step := crowd_step(_crowd, _crowd_target, _crowd_below_s, float(c.get("rise_k", 2.5)),
+		float(c.get("fall_k", 0.8)), float(c.get("hold_s", 0.0)), delta)
+	_crowd = step.x
+	_crowd_below_s = step.y
 	if _hero.has_method("set_camera_assist"):
 		_hero.call("set_camera_assist", float(c.get("extra_distance", 1.6)) * _crowd,
 			-deg_to_rad(float(c.get("extra_pitch_deg", 10.0))) * _crowd)
@@ -222,6 +255,7 @@ func _release_view() -> void:
 	_bars.clear()
 	_crowd = 0.0
 	_crowd_target = 0.0
+	_crowd_below_s = 0.0
 	if _hero != null and _hero.has_method("set_camera_assist") and \
 			(float(_hero.get("camera_extra_distance")) != 0.0 or float(_hero.get("camera_pitch_offset")) != 0.0):
 		_hero.call("set_camera_assist", 0.0, 0.0)

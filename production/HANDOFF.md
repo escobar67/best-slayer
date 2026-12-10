@@ -11,6 +11,50 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-09 (Claude, audit AAA constat 3, parties b, c, d ; la (a), distance de base et tangage, attend Juan David) :
+  **le héros reste visible dans la mêlée**. (b) Recul en foule plus réactif : `feedback.json > hero_readability >
+  camera_crowd` `start` 1.5 → 1.0, `rise_k` 2.5 → 6, `shoulder_center` 0.8 → 1.0, et `hold_s` 0.5 nouveau : la caméra
+  attend 0,5 s avant de revenir (`HeroReadability.crowd_step`), une foule qui bat ne fait plus pomper le bras (sans
+  maintien : ~15 cm de yo-yo à 2 Hz). (c) Fondu des ennemis devant le héros (`hero_occlusion.gd`, existait déjà) :
+  « devant » se juge sur la face avant de l'ennemi (coin le plus proche de sa boîte, `is_occluder`,
+  `occlusion.enemy_center_behind_m` 0.5) et plus sur son centre, un Tank large collé au héros ne s'effaçait jamais ;
+  le scan est relancé dès que le héros a bougé de plus de `hero_readability.rescan_move_m` (0.75 m, `needs_scan`) au
+  lieu d'attendre le prochain dixième de seconde (après un dash, le Tank restait opaque) ; `fade_in_k` 12 → 18 ; un
+  ennemi en préparation d'attaque s'efface au plus de `windup_max_transparency` 0.45 (son liseré, passe additive
+  `rim_flash`, n'est jamais touché ; les télégraphes au sol ne sont pas sous `Body`, jamais effacés). Coût : un ennemi
+  dont le centre est derrière le héros est écarté sur une projection. Coop : seul le héros local de chaque client est
+  dégagé (le scan ne vit que sur lui). (d) Barre de compétences au coin bas-droit (`hud.gd > ABILITY_BAR_*`, au-dessus
+  des vies, nom de compétence et croissants de Sévère au-dessus, alignés à droite), plus sur les pieds du héros ; le
+  message de sauvegarde (constat 20) remonte au-dessus (`save_indicator.gd`, -216 px). data_version 169.
+  Mesure (`mesure_couverture_heros.gd`, Forward+ logiciel, 30 ennemis) : « attaque après dash » (Fantassin derrière un
+  Tank) visible 28 % → 56 %, les autres 74 à 100 % (`production/qa/lisibilite/couverture-fantassin-c03-avant|apres.md`).
+  Mais sur cette image, la couverture par ses propres effets passe 24 % → 52 % (seuil M1 : 50 %) : le héros, désormais
+  visible, est recouvert par sa traîne de dash et ses gerbes, que le Tank cachait avant. Nouveau
+  `tools/qa/capture_melee_heros.gd` (combat de l'audit rejoué, 9 images + mesure par points) ; planches dans
+  `production/qa/evidence/heros-visible-melee-2026-12-09/`. Tests : `hero_occlusion_test.gd` (+9, dont le scan en
+  scène vu échouer sur l'ancien test du centre), `hero_readability_test.gd` (+7, battement vu échouer sans maintien).
+  À juger en jeu : sensation du recul plus vif (rise_k 6) et du héros recentré en mêlée ; fondu d'un Tank devant le
+  héros (0,65) ; lecture à la manette de la barre au coin bas-droit.
+- 2026-12-09 (Claude, audit AAA constat 15) : **sons propres des ennemis, ambiance par arène, voix branchées**.
+  Prises CC0 d'OpenGameArt (licence vérifiée page par page ; rubberduck, JaggedStone, IgnasD, SketchMan3, StarNinjas,
+  PagDev ; crédits `assets/audio/CREDITS.md`), montées par `tools/audio/build_enemy_ambience_sfx.py` (archives brutes hors
+  dépôt). Par type (Faucheur, Tireur, Tank, Pétard) : 3 « claques » `enemy_<type>_hit_N`, 3 « masses »
+  `enemy_<type>_body_N` (événements `imp_<type>_claque/masse`, plus aucun `blade_catch`/`shield_block`/`reflect`/
+  `boss_slam`/`explosion` transposé), 2 morts `enemy_<type>_death_N` (`audio.json > enemy_deaths`, `enemy_die` reste le
+  repli) et 3 vocalisations `enemy_<type>_voc_N` jouées avec la préparation (`enemy_vocals`, P3). Ambiances stéréo de
+  60 s sans clic : `amb_cour` (vent bas, gouttes, rafales, foule lointaine ; Cour nuit et jour), `amb_radome` (vent de
+  montagne, appareils), `amb_fonderie` (four, machines, marteaux) ; `arena_maps.json > maps.<id>.ambience`, lancées
+  par `Audio.play_ambience` (wave_manager.gd), fondu `ambience_fade_s`. **Nouveau bus « Ambiance »**
+  (`default_bus_layout.tres`, `make_bus_layout.gd`) envoyé vers Effets : le curseur Effets le règle. Voix : aucune
+  réplique CC0 au ton du jeu (seulement des annonceurs anglais de Kenney) ; branchement prêt : `audio.json >
+  voice_events` (vide), `Audio.play_voice` à l'ultime, à la mort et à la montée de niveau du héros (`player.gd`), à
+  l'entrée et aux phases des boss (`boss_model.gd`), « <clé>_<id> » pour un héros ou un boss précis, 8 s mini entre
+  deux, jamais juste après un télégraphe P1. data_version 168. Taille ajoutée : 2,6 Mo d'OGG. Test
+  `tests/unit/audio/enemy_sound_identity_test.gd` (vu en échec sur l'ancien audio.json : 8 sons empruntés) ; suite
+  rapide 1999/1999. Vérif en jeu `tools/qa/verif_sons_ennemis.gd` → `production/qa/evidence/sons-ennemis-2026-12-09/`
+  (ambiance qui boucle sur les 3 arènes, 13 sons d'ennemis joués, 0 emprunté). **Non écouté** (pas de sortie son dans le
+  cloud) : à juger à l'oreille, surtout le volume des ambiances (−14/−15 dB), le couinement du Pétard et la foule de la
+  Cour.
 - 2026-12-09 (Claude, audit AAA constat 6, première passe : éclairage de la Cour de nuit) : **plan d'éclairage en
   couches**. 8 braseros en bord de piste, hors des murs de collision (`arena_cour.gd > _braziers` : 2 par galerie est,
   ouest, sud, 2 sur le rebord nord), flamme émissive qui vacille, lumière chaude réglée par `arena_layout.json >

@@ -105,3 +105,27 @@ grave, filtrage, superposition, réverbération de cour de pierre. Licence : **C
 |---|---|---|---|
 | `sfx/gate_announce_1..2.wav` | `gate_announce` (P1, spatialisé) | une porte de vague se dresse pendant la pause : deux coups de tambour de guerre, pierre qui frotte, sol qui gronde | Bass Tom #1 (BigSoundBank #2338), Tombstone: Opening (#0580), Thunder #6 (#3179) |
 | `sfx/gate_open_1..2.wav` | `gate_open` (P2, spatialisé) | la vague commence, la porte s'ouvre : herse de métal qui grince et claque, coup sourd, air qui s'engouffre | Metal Barrier: Closure #2 (BigSoundBank #2359), Kenney Sci-fi Sounds `lowFrequency_explosion_001`, « Wind, hit, time morph » de qubodup (OpenGameArt) |
+
+## Ennemis et ambiances d'arène (2026-12-09, audit AAA constat 15)
+
+Montés par `tools/audio/build_enemy_ambience_sfx.py` à partir de **prises réelles CC0 d'OpenGameArt** (licence vérifiée
+sur chaque page le 2026-12-09 ; archives brutes hors dépôt) : découpe, transposition, filtrage, superposition,
+réverbération, boucles en fondu enchaîné. Aucune prise d'un son de héros, aucun son sous licence restrictive.
+Licence : **CC0 1.0** (aucune mention requise ; créditée par courtoisie). OGG Vorbis 44,1 kHz.
+
+| Fichiers | Événement | Usage | Prises (auteur, page OpenGameArt) |
+|---|---|---|---|
+| `sfx/enemy_<type>_hit_1..3.ogg` (faucheur, tireur, tank, petard) | `imp_<type>_claque` (P4) | matière touchée : bois sec et lame (Faucheur), pot creux (Tireur), tôle grave (Tank), fer-blanc (Pétard) | rubberduck : [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx), [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx), [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx), [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) |
+| `sfx/enemy_<type>_body_1..3.ogg` | `imp_<type>_masse` (P4) | poids du coup : chair, giclée visqueuse, coup sourd lourd, petit bruit sourd | rubberduck : [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2), [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx), [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx), [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) |
+| `sfx/enemy_<type>_voc_1..3.ogg` | `enemy_<type>_voc` (P3, avec la préparation) | cri strident, gargouillis, grognement grave, couinement | rubberduck : [80 CC0 creature SFX](https://opengameart.org/content/80-cc0-creature-sfx), [80 CC0 creture SFX #2](https://opengameart.org/content/80-cc0-creture-sfx-2), [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx) |
+| `sfx/enemy_<type>_death_1..2.ogg` | `enemy_<type>_death` (P3, `enemy_deaths`) | mort propre au type : cri et os qui se brisent, corps qui se vide, râle et armure qui tombe, couic et pop | mêmes packs de rubberduck (créatures, cassures, chutes de métal, visqueux) |
+| `sfx/amb_cour.ogg` | `amb_cour` (bus Ambiance) | Cour des Astres (nuit et jour) : vent bas et gouttes, rafales, rumeur de foule lointaine | JaggedStone, [Loopable Dungeon Ambience](https://opengameart.org/content/loopable-dungeon-ambience) ; IgnasD, [Wind](https://opengameart.org/content/wind) ; StarNinjas, [Crowd Shouting/Speaking Ambience](https://opengameart.org/content/crowd-shoutingspeaking-ambience) |
+| `sfx/amb_radome.ogg` | `amb_radome` (bus Ambiance) | Radôme 12 : vent de montagne, bourdonnement d'appareils | SketchMan3, [wind whoosh loop](https://opengameart.org/content/wind-whoosh-loop) ; IgnasD, [Wind](https://opengameart.org/content/wind) ; rubberduck, [30 CC0 SFX loops](https://opengameart.org/content/30-cc0-sfx-loops) et [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) |
+| `sfx/amb_fonderie.ogg` | `amb_fonderie` (bus Ambiance) | La Fonderie : grondement de four, machines, marteaux au loin | PagDev, [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop) ; rubberduck, [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2), [30 CC0 SFX loops](https://opengameart.org/content/30-cc0-sfx-loops), [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) |
+
+Prises écartées à la vérification de licence : « 15 monster grunt/pain/death sounds » (CC-BY 3.0), « Fleshy Fight
+Sounds » (OGA-BY), « Fire Loop » de qubodup (CC-BY 3.0), « 12/13 Ambient Machine Sounds » et « Dark Factory » (CC-BY),
+« Free General Ambience Sounds » (CC-BY-SA). Les impacts « 10 Impact/Shield Blocks » (CC0) sont saturés à la source.
+
+Voix (bus Voix) : aucune réplique publiée. Le branchement est prêt (`audio.json > voice_events`, vide) : voir
+`production/HANDOFF.md`, entrée du constat 15.

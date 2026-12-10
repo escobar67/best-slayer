@@ -59,6 +59,11 @@ remplit.
    l'intensité ; un thème par boss avec une montée à chaque phase ; thème du hub calme ; jingles de victoire et de défaite.
 10. **Voix** (VS) : répliques sarcastiques courtes du héros et des boss, jamais pendant un télégraphe ; au plus une toutes
     les 8 s.
+    Branchement prêt depuis le 2026-12-09 (constat 15) : `audio.json > voice_events` (hero_ult, hero_death,
+    hero_level_up, boss_intro, boss_phase ; « <clé>_<id> » pour un héros ou un boss précis), `AudioService.play_voice`
+    (garde de `voice_min_gap_s` = 8 s et de `voice_telegraph_guard_s` après un P1). Table vide tant qu’aucune réplique
+    n’est enregistrée. Ambiance d’arène : boucle stéréo par carte (`arena_maps.json > maps.<id>.ambience`), bus Ambiance
+    envoyé vers Effets.
 11. **Production gratuite** : sons libres (CC0) et/ou générés, montés avec des logiciels gratuits (Audacity, LMMS ou
     équivalents) ; musique composée ou générée par IA avec droits d'usage commercial vérifiés. Format OGG Vorbis.
 
