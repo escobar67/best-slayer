@@ -40,6 +40,12 @@
   bandeau. Tests `tests/unit/ui/hud_pickup_feed_test.gd` (3 cas) et `hud_announce_test.gd` (ramassage hors bandeau, à
   gauche). Captures (`tools/qa/capture_texte_objet.gd`, Radôme) : `production/qa/evidence/fil-objets-2026-12-10/`
   (1600×900 avant/après, 1280×720). Constat 11 clos.
+- 2026-12-10 (Claude, audit AAA constat 26, stabilité) : suite complète relue pour ses erreurs moteur (3 254 cas verts,
+  19 min). Corrigé en partie : `hud_extra.gd` passe le boss à `_boss_died` par `weakref` (un boss libéré juste après sa
+  mort faisait échouer l'appel différé, carte de mort jamais traitée) ; `hud_gates.gd` n'appelle plus
+  `unproject_position` sur une porte derrière la caméra. Test : `tests/integration/ui/hud_stability_test.gd`. Restent,
+  sans effet en partie : « material is null » (rendu factice du mode sans écran), get_node hors arbre dans
+  `feedback_service.gd` (signalé au fil game feel) et `health_bar_3d.gd` hors arbre dans un test.
 - 2026-12-10 (Claude, audit AAA constat 11, suite de #274) : **6 chiffres de dégâts au plus à l'écran, les plus gros
   gardés.** Un nouveau chiffre plus gros que le plus petit affiché le remplace (fondu 0,08 s), sinon il n'apparaît pas ;
   la cible garde son regroupement, donc ses coups suivants s'additionnent et peuvent reprendre une place.

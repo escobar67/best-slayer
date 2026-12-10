@@ -395,7 +395,9 @@ func _on_boss(boss: Node) -> void:
 		_boss_show.call("show_phase", data, p, boss))
 	boss.connect("died", func(_b: Node) -> void:
 		_set_boss_mode(false)
-		_boss_died.call_deferred(data, boss))
+		# Référence faible : le boss peut être libéré avant l'appel différé (fin de partie, changement de scène) ;
+		# un Object libéré passé à call_deferred faisait échouer l'appel et la carte de mort n'était jamais traitée.
+		_boss_died.call_deferred(data, weakref(boss)))
 	_boss_bar.call("set_health", float(boss.get("health")), float(boss.get("max_health")))
 	var stagger_config: Dictionary = boss.get("stagger_cfg")
 	_stagger_bar.max_value = float(stagger_config.get("threshold", 100.0))
@@ -412,12 +414,13 @@ func _reserve_card(seconds: float) -> void:
 
 
 ## Mort du boss : gel d'image, flash et secousse, sauf si la partie vient de finir (l'écran de fin prend la place).
-func _boss_died(data: Dictionary, boss: Node) -> void:
+func _boss_died(data: Dictionary, boss_ref: WeakRef) -> void:
+	var boss := boss_ref.get_ref() as Node if boss_ref != null else null
 	var over := (wave_manager != null and bool(wave_manager.get("game_over"))) or (hud != null and bool(hud.get("_game_over")))
 	if over:
 		_boss_show.call("clear")
 	else:
-		_boss_show.call("show_death", data, boss if is_instance_valid(boss) else null)
+		_boss_show.call("show_death", data, boss)
 
 
 ## Marques de phase de la barre de PV du boss, aux seuils de phase (50 % ; 66 / 33 % pour le final).
