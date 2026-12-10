@@ -6,6 +6,7 @@ extends GdUnitTestSuite
 
 const HitImpact := preload("res://src/vfx/hit_impact.gd")
 const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
+const FxFlipbooks := preload("res://src/vfx/aaa/fx_flipbooks.gd")
 const GameData := preload("res://src/core/game_data.gd")
 
 ## Plafonds du point 36 (valeurs limites testées : c'est le nombre qui compte)
@@ -25,8 +26,20 @@ func _aaa() -> Dictionary:
 	return GameData.get_domain("feedback").get("impact", {}).get("aaa", {})
 
 
+## Éclat du coup : depuis le constat 16 (2026-12-09), la planche animée `impact_star` remplace l'éclat fixe
+## (feedback.json > flipbooks > replace_flare) ; les mêmes plafonds s'appliquent à l'un ou à l'autre.
 func _flare_emitter() -> GPUParticles3D:
-	return _emitter(FxBursts.FLARE)
+	var fixed := _emitter(FxBursts.FLARE)
+	if fixed != null:
+		return fixed
+	var host: Node = _root.get_tree().current_scene if _root.get_tree().current_scene != null else _root
+	if not host.has_meta(FxFlipbooks.POOL_META):
+		return null
+	var found: GPUParticles3D = null
+	for c in (host.get_meta(FxFlipbooks.POOL_META) as Node).get_children():
+		if str(c.get_meta(&"sheet", "")) == "impact_star" and (c as GPUParticles3D).emitting:
+			found = c
+	return found
 
 
 func _emitter(kind: int) -> GPUParticles3D:
@@ -84,7 +97,7 @@ func test_additive_fx_still_exceed_glow_threshold() -> void:
 	HitImpact.spawn(_root, Vector3.ZERO, Vector3.FORWARD, Color.CYAN, HitImpact.HEAVY,
 		GameData.get_domain("feedback").get("impact", {}), 2, 1.0, "crit")
 	for kind in [FxBursts.FLARE, FxBursts.SPARKS]:
-		var p := _emitter(kind)
+		var p := _flare_emitter() if kind == FxBursts.FLARE else _emitter(kind)
 		assert_object(p).is_not_null()
 		if p == null:
 			continue
