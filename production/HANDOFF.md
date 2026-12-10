@@ -11,6 +11,24 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA levier 1 « impact », fil impacts et game feel) : **vibrations de la manette** (PR 312)
+  : chaque secousse du héros local fait vibrer la manette qui joue (moteur léger pour les coups, lourd au-delà de
+  `strong_from` : finisher, coup reçu, ultime), `src/core/feedback/haptics_model.gd`, `Feedback.rumble`, branché dans
+  `hero_camera.gd > add_shake` ; option Jeu > Vibrations de la manette (`gameplay.vibration`) ; `feedback.json > haptics`.
+  **Coup qui vide une vague ponctué** (PR 314) : `Feedback.wave_finale()` appelé par `wave_manager.gd > _end_wave` (et
+  au passage en pause chez l'invité) : gel 150 ms, secousse 0,75, coup de caméra, onde au sol, éclatement ×2 ; rien
+  au chronomètre ni pour un boss ; `feedback.json > last_kill`, data_version 184. Tests
+  `tests/unit/feedback/haptics_model_test.gd`, `feedback_wave_finale_test.gd` ; captures
+  `production/qa/evidence/vibrations-2026-12-10/`, `fin-de-vague-2026-12-10/`. Non testé manette en main.
+- 2026-12-09 (Claude, audit AAA constat 8, lot 1) : **légendaires génériques qui changent le jeu** : les 6 légendaires
+  de famille deviennent Lame du Carnage (victimes qui explosent), Lame-tempête (onde tranchante tous les 6 coups),
+  Cœur de titan (onde qui soigne sous 35 % de PV), Carapace d'épines (renvoi + étourdissement au contact), Catalyseur
+  (3 attaques qui explosent après la compétence), Pas de foudre (dash qui foudroie et étourdit). Stats réduites de
+  moitié, effet de 4 points. Code `src/gameplay/items/item_behaviors.gd` (branché dans `player.gd`), valeurs
+  `loot_items.json > special_params`, GDD Objets & raretés R16, data_version 183. Tests
+  `tests/unit/items/item_behaviors_test.gd`, `tests/integration/items/item_behaviors_combat_test.gd`. Captures
+  `tools/qa/capture_objets_comportement.gd` → `production/qa/evidence/objets-comportement-2026-12-09/`. Suite : lot 2
+  (épiques génériques), lot 3 (super rares), synergies nommées. Non joué à la main.
 - 2026-12-10 (Claude, audit AAA constat 16, portails AAA ; retour de Juan David « même le portail d'apparition est
   trop primaire ») : **déchirures de vague et portail de la Faille refaits en couches** (`src/vfx/aaa/fx_portal.gd`).
   Couches : distorsion de l'espace (relit l'écran, réfraction colorée), fente (fissure incandescente qui court dans
