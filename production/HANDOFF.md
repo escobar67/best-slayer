@@ -2940,6 +2940,9 @@
   à juger en jeu.
 
 ## En cours
+- 2026-12-10 nuit (Claude, branche `claude/nuit-1210`) : **jetons d'attaque des ennemis** (audit AAA du 2026-12-09,
+  constat 4) : 2 attaquants de mêlée et 2 tireurs au plus par héros, les autres tournent autour ; Élites et boss
+  passent outre. Ne pas reprendre ailleurs.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
