@@ -10,7 +10,9 @@ const HERO_FILES := ["res://src/gameplay/player/player.gd", "res://src/gameplay/
 	"res://src/gameplay/player/roster_kit.gd", "res://src/gameplay/player/severe_crescents.gd",
 	"res://src/gameplay/player/hero_entrance.gd", "res://src/gameplay/player/hero_ultimate.gd",
 	"res://src/gameplay/player/hero_emprise.gd", "res://src/gameplay/player/hero_skill.gd",
-	"res://src/gameplay/player/hero_hurt.gd", "res://src/gameplay/player/hero_items.gd"]
+	"res://src/gameplay/player/hero_hurt.gd", "res://src/gameplay/player/hero_items.gd",
+	"res://src/gameplay/player/hero_attack.gd", "res://src/gameplay/player/hero_plunge.gd",
+	"res://src/gameplay/player/hero_rush.gd"]
 const ALLOWED_RINGS := 3
 
 

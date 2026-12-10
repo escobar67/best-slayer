@@ -59,6 +59,8 @@ const HUB_SCENE := "res://src/levels/hub/hub.tscn"
 @onready var level_label: Label = $Level
 @onready var xp_bar: ProgressBar = $XpBar
 @onready var items_label: Label = $Items
+## Fil des objets ramassés, à gauche (hud_pickup_feed.gd, audit AAA constat 11).
+var pickup_feed: Control
 
 ## Racine plein écran de tous les éléments du HUD (échelle / opacité)
 var root: Control
@@ -152,6 +154,8 @@ func _ready() -> void:
 	extra.hud = self
 	extra.wave_manager = wave_manager
 	root.add_child(extra)
+	pickup_feed = preload("res://src/ui/hud_pickup_feed.gd").new(cfg.get("pickup_feed", {}) as Dictionary)
+	root.add_child(pickup_feed)
 	var mutator_banner := preload("res://src/ui/hud_mutators.gd").new()
 	mutator_banner.wave_manager = wave_manager
 	root.add_child(mutator_banner)
@@ -1017,10 +1021,15 @@ func _on_item_added(item: Dictionary) -> void:
 		_item_order.append(item_name)
 	_item_counts[item_name] = int(_item_counts.get(item_name, 0)) + 1
 	_refresh_items_label()
-	# Ramassage dans le bandeau (point 41) : plus de texte flottant au milieu de l'action ; rien à la reprise d'une partie
+	# Ramassage dans le fil de gauche (audit AAA constat 11 ; avant : bandeau du haut, point 41) : rien au centre
+	# de l'action ; rien à la reprise d'une partie
 	if _player != null and not bool(_player.get("_replaying_items")):
 		var info: Dictionary = ItemDB.rarity_info(str(item.get("rarity", "commun")))
-		announce("pickup", item_name, ItemPickupFx.effect_line(item), Color(str(info.get("color", "#ffffff"))))
+		var color := Color(str(info.get("color", "#ffffff")))
+		if pickup_feed != null:
+			pickup_feed.call("push", item_name, ItemPickupFx.effect_line(item), color)
+		else:
+			announce("pickup", item_name, ItemPickupFx.effect_line(item), color)
 
 
 ## Transformation de build (GDD Objets & raretés R14, R15) : bannière à sa couleur et ligne en tête de la liste.
