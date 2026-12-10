@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA constat 25) : **données moins chargées de prose**. Les champs `_doc` / `_<clé>` de
+  `assets/data/feedback.json` (55,9 Ko -> 30,2 Ko, notes 32,5 Ko -> 6,8 Ko) et `audio.json` (38,1 Ko -> 34,9 Ko : seules
+  5 Ko de notes, le reste est de la donnée) tiennent en une ligne par réglage (ce que c'est, unité, sens). L'ancien texte
+  (dates, audits, PR, « avant : … ») est repris tel quel dans `design/gdd/feedback-et-juice.md` et
+  `design/gdd/sons-et-musique.md`, section « Historique des réglages » (une entrée par champ, chemin JSON puis texte).
+  Aucune valeur de réglage changée (clés sans `_` comparées avant/après par script). Aucun code ne lit ces clés sauf
+  `_doc_voix` (gardée, `audio_bus_mix_test`). Test `tests/unit/data/doc_fields_test.gd` : aucun champ `_…` > 300 caractères
+  ni multi-lignes, total borné. data_version 174. Reste : autres gros fichiers (`arena_waves` 10 Ko de notes, `bosses`,
+  `heroes/*`, `net`, `hud`) non traités ; `loot_items`, `arena_grade` et les héros sont aux mains d'autres fils.
 - 2026-12-10 (Claude, audit AAA constat 16) : **bibliothèque de planches animées pour les effets**. 17 planches 8×8
   (`assets/vfx/flipbooks/*.png` : fumées, feu, flamme en boucle, poussière, éclairs, étincelles, éclat, entaille,
   onde de choc, orbe et vortex de Faille en boucle, volutes, éclatement de corps, braises), toutes calculées par
