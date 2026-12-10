@@ -57,8 +57,8 @@
 	"_floor_wet_mask": "Masque radial de l'humidité du sol (floor_wet_mask.gd) : au plus center au milieu, floor_wet de l'éclairage au-delà de outer, lissé entre inner et outer (m depuis le centre) ; tous les rendus.",
 	"floor_wet_mask": { "center": 0.1, "inner": 9.0, "outer": 20.0 },
 	"lighting_peint": {
-		"_doc": "Rendu « peint » de la Cour (graphismes 2026-11-22, src/levels/arena/arena_look.gd). Réglage vidéo « Rendu : Classique » = valeurs d'avant (codées dans arena_look.gd). Ambiance plus sombre et bleutée pour que la lune sculpte les volumes, contre-jour chaud qui suit la caméra (liseré des silhouettes), lumière douce qui accompagne le héros local (le retrouver dans la mêlée ; hero_light_offset en mètres : côté, hauteur, vers la caméra), pierre de la périphérie et sol assombris, sol plus mouillé (floor_wet, reflets SSR), bougies plus fortes (candle_energy), halo plus fort sur les effets émissifs, vignette. Qualité haute seulement : ombres douces, SSIL, SSR (sol mouillé), brouillard volumétrique.",
-		"_doc_braseros": "Audit AAA 2026-12-09, constat 6 (éclairage plat) : plan en 3 couches. Clé chaude rasante = 8 braseros en bord de piste (arena_cour.gd > _braziers : 2 par galerie est, ouest, sud et 2 sur le rebord nord), brazier_color / brazier_range (m) / brazier_energy (rendu peint, qualité moyenne et haute) / brazier_energy_low (rendu Classique ou qualité basse), vacillement autour de cette énergie. focal_color / focal_energy / focal_range : lueur magique au cœur de l'astrolabe, point focal au nord (0 = éteinte ; éteinte aussi en rendu Classique). Lune froide plus basse (moon_rotation_deg : tangage, lacet, roulis en degrés) et ambiante abaissée : ombres plus longues et plus profondes, centre sombre et mat (art bible § 0 et § 6).",
+		"_doc": "Rendu « peint » de la Cour de nuit (arena_look.gd) : lune, ambiante, contre-jour, lumière du héros (hero_light_offset m), floor_wet, candle_energy, vignette ; effets coûteux en qualité haute.",
+		"_doc_braseros": "Plan en 3 couches (constat 6) : 8 braseros brazier_color / range m / energy (energy_low en Classique ou qualité basse), lueur focal_* de l'astrolabe (0 = éteinte), moon_rotation_deg en degrés.",
 		"brazier_color": "#FF9A4D",
 		"brazier_range": 18.0,
 		"brazier_energy": 12.0,
@@ -101,7 +101,7 @@
 		"vignette_color": "#05070F"
 	},
 	"lighting_jour": {
-		"_doc": "Cour des Astres en plein jour (carte cour_jour, arena_maps.json > time = day ; demande de Juan David du 2026-11-23, référence design/art/concepts/ambiance_jour_v1.png ; src/levels/arena/arena_look.gd > _dress_day). Base commune aux deux rendus (le « Classique » s'arrête là) : ciel de cumulus (shader radome_sky.gdshader, couleurs sky.*), lumière ambiante, brouillard de profondeur clair, soleil chaud (rotation en degrés : plongée, cap). Rendu « peint » par-dessus : lighting_peint_jour.",
+		"_doc": "Cour en plein jour (carte cour_jour, _dress_day) : ciel sky.*, ambiante, brouillard clair, soleil (rotation en degrés) ; base du rendu Classique, lighting_peint_jour par-dessus.",
 		"sky": {
 			"zenith": "#2A5BC0",
 			"horizon": "#98A2DA",
@@ -125,7 +125,7 @@
 		"sun_rotation_deg": [-32.0, 45.0, 0.0]
 	},
 	"lighting_peint_jour": {
-		"_doc": "Rendu « peint » de la Cour en plein jour : mêmes clés que lighting_peint (moon_* = le soleil). Soleil chaud plus fort que la lune, ombre plus claire (ambiante lavande), sol sec (floor_wet bas : pas de miroir sous le soleil), bougies presque éteintes, contre-jour et lumière du héros discrets (le soleil suffit à lire les volumes), vignette légère. Les grandes surfaces restent désaturées : la pierre reste grise pour que le rouge, le vert acide et l'orange des ennemis et des effets ressortent.",
+		"_doc": "Rendu « peint » de la Cour de jour : mêmes clés que lighting_peint (moon_* = soleil), sol sec, bougies presque éteintes, vignette légère, pierre grise désaturée.",
 		"brazier_color": "#FFB070",
 		"brazier_range": 8.0,
 		"brazier_energy": 0.6,

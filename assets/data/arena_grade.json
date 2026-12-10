@@ -1,15 +1,15 @@
 {
 	"schema_version": 1,
-	"_doc": "Étalonnage commun des arènes (audit visuel du 2026-12-03, axe 1 : le Radôme de jour, gris et photoréaliste, sortait de l'univers). src/levels/arena/arena_grade.gd, appliqué par arena_look.gd (Cour, nuit et jour ; Fonderie via fonderie_look.gd, profil « fonderie ») et radome_look.gd (Radôme). Un profil par moment de la journée (arena_maps.json > time). Courbe de couleur par canal (table 1D) : noir → shadow, gris moyen (à mid_at) → mid, blanc → highlight ; ombres froides bleu nuit / cyan, hautes lumières chaudes or, la palette de l'écran de préparation. saturation_cap : plafond de saturation (grandes surfaces désaturées, art bible). fog_color / fog_density_min / fog_sky_affect / fog_aerial_perspective : brume de profondeur teintée, qui teinte aussi le ciel ; vol_fog_albedo : couleur du brouillard volumétrique (qualité haute). Choix artistique à valider par Juan David (option « jour céleste » recommandée, en attente).",
+	"_doc": "Étalonnage commun des arènes (arena_grade.gd, appelé par arena_look, fonderie_look, radome_look) : un profil par moment ; courbe shadow / mid (mid_at) / highlight, saturation_cap, brume fog_*, vol_fog_albedo.",
 	"tonemap": {
-		"_doc": "Tonemapper commun de toutes les arènes (audit du 2026-12-04, point 46 : la Cour et la Fonderie étaient en ACES, le Radôme en AgX, chacun avec son exposition). Lu par ArenaGrade.apply_tonemap (arena_grade.gd), appelé par arena_look.gd (Cour, nuit et jour), fonderie_look.gd et radome_look.gd (blocage et rendu « AAA ») ; aucune arène ne règle plus sa propre exposition. mode : agx (seul accepté). exposure : Environment.tonemap_exposure. white : point blanc AgX (Environment.tonemap_agx_white, Godot 4.6+ ; tonemap_white ne sert pas en AgX). agx_contrast : Environment.tonemap_agx_contrast (Godot 4.6+, 1,25 par défaut). L'effet néon de nuit (neon_night.gd) multiplie cette exposition, il ne la remplace pas.",
+		"_doc": "Tonemapper commun (ArenaGrade.apply_tonemap) : mode agx seul, exposure, white (point blanc AgX), agx_contrast ; l'effet néon de nuit multiplie l'exposition.",
 		"mode": "agx",
 		"exposure": 1.15,
 		"white": 12.0,
 		"agx_contrast": 1.4
 	},
 	"finish": {
-		"_doc": "Finition de l'image des arènes en rendu peint (rendu AAA du 2026-12-06), dernière passe sous l'interface : assets/shaders/post_finish.gdshader, posée par ArenaGrade.apply_finish (arena_grade.gd) depuis arena_look.gd (Cour, nuit et jour, et Fonderie). sharpen : netteté adaptative façon CAS (0 = aucune, rend le détail adouci par le TAA, halos au-delà de 0,8). aberration : décalage rouge / bleu dans les coins, en part de la largeur (0 = aucune), à partir de aberration_inner (part de la demi-diagonale) ; le centre reste net. grain : amplitude du grain de film (0 = aucun), grain_highlights : part gardée dans les hautes lumières, grain_fps : cadence du grain. Qualité basse : vignette seule. La vignette garde ses réglages par carte (lighting_peint > vignette_alpha, vignette_color).",
+		"_doc": "Finition de l'image en rendu peint (post_finish.gdshader) : sharpen 0-0,8, aberration (part de la largeur) dès aberration_inner, grain, grain_highlights, grain_fps ; qualité basse : vignette seule.",
 		"sharpen": 0.35,
 		"aberration": 0.0018,
 		"aberration_inner": 0.5,
@@ -18,7 +18,7 @@
 		"grain_fps": 24.0
 	},
 	"ambiance": {
-		"_doc": "Ambiance commune de toutes les arènes (plan graphique, étape 1, 2026-12-07) : avant, la Cour, la Fonderie et le Radôme réglaient chacune leur lueur, leur SSAO, leur SSIL et leur brouillard volumétrique (lueur 0,35 à 0,85, brouillard volumétrique 0,0008 à 0,004). Posée par ArenaGrade.apply (arena_grade.gd) avant la courbe de couleur, à chaque application, en rendu peint seulement (le rendu « Classique » garde ses valeurs pour comparer). Réglages seulement : les cases SSAO, lueur, SSIL et brouillard volumétrique restent aux options vidéo et à la qualité des effets. Valeurs de base = celles de la Fonderie (rendu AAA du 2026-12-06), donc la Fonderie ne change pas. Un profil peut en corriger quelques clés (profiles.<id>.ambiance). glow_* : lueur (Environment.glow_intensity, glow_bloom, glow_hdr_threshold). ssao_* : occlusion (rayon en m, intensité, puissance, détail). ssil_* : rebond de lumière (qualité haute). vol_fog_* : brouillard volumétrique léger (densité, anisotropie, longueur en m ; qualité haute ; vol_fog_sky_affect possible, absent = réglage de l'arène ; sa couleur reste au profil, vol_fog_albedo). contrast : Environment.adjustment_contrast. La saturation n'est pas ici : plafond par profil (saturation_cap), désaturation du décor par decor_desaturation.",
+		"_doc": "Ambiance commune en rendu peint (ArenaGrade.apply) : glow_*, ssao_* (m), ssil_*, vol_fog_* (qualité haute), contrast ; base = Fonderie ; surcharge par profiles.<id>.ambiance.",
 		"glow_intensity": 0.75,
 		"glow_bloom": 0.05,
 		"glow_threshold": 1.0,
@@ -34,7 +34,7 @@
 		"contrast": 1.12
 	},
 	"decor_desaturation": {
-		"_doc": "Désaturation progressive du décor de la Cour (arena_look.gd > _process) pour faire ressortir les effets : saturation start au début, end à time_s secondes de partie, toujours bornée par le saturation_cap du profil (audit du 2026-12-04, point 14). Posée sur les matériaux du décor par le paramètre global de shader decor_saturation (assets/shaders/decor_saturation.gdshaderinc), plus par l'Environment : effets, télégraphes, ennemis, héros et HUD gardent leur saturation (point 14, partie 2).",
+		"_doc": "Désaturation progressive du décor de la Cour (paramètre global decor_saturation) : start puis end à time_s s, bornée par saturation_cap ; effets, ennemis, héros et HUD gardent leur saturation.",
 		"start": 1.0,
 		"end": 0.72,
 		"time_s": 1500.0
@@ -59,7 +59,7 @@
 			"vol_fog_albedo": "#A7BFDC"
 		},
 		"fonderie": {
-			"_doc": "La Fonderie (audit du 2026-12-04, point 13 ; moodboard/arene-industrielle.png : ciel couvert gris-bleu, centre sombre et mat, décor désaturé). 2026-12-06 (rendu AAA, écart 1) : les noirs relevés au bleu nuit (#0C2130) de la courbe du jour noyaient toute la cour dans un voile bleu-vert ; noirs francs, gris moyen neutre à peine froid, placé plus bas (mid_at 0,42 : pierre et rouille lisibles), blanc chaud, brume gris neutre. Plafond de saturation plus bas que le jour. Choisi par arena_fonderie.json > grade_profile. À valider par Juan David.",
+			"_doc": "Profil de la Fonderie (choisi par arena_fonderie.json > grade_profile) : noirs francs, gris moyen neutre (mid_at 0,42), blanc chaud, brume gris neutre, saturation plus basse que le jour.",
 			"shadow": "#05070A",
 			"mid": "#878D96",
 			"mid_at": 0.42,
@@ -69,7 +69,7 @@
 			"fog_sky_affect": 0.5,
 			"fog_aerial_perspective": 0.35,
 			"vol_fog_albedo": "#8E99AA",
-			"_doc_s_stops": "Audit AAA 2026-12-09, constat 6 : courbe en S (arena_grade.gd > curve). Mêmes noirs francs, même gris moyen et même blanc chaud que shadow / mid / highlight ci-dessus, plus deux arrêts : bas-médium sous la droite, neutre (#353638 à 0,2 au lieu de #43474D) et haut-médium au-dessus (#D2CEC6 à 0,72 au lieu de #C5C1BB) ; ombres plus profondes, lumières plus franches, gris moyen inchangé.",
+			"_doc_s_stops": "Courbe en S de la Fonderie (constat 6) : deux arrêts en plus, bas-médium plus sombre et haut-médium plus clair ; gris moyen inchangé.",
 			"s_stops": [[0.0, "#05070A"], [0.2, "#353638"], [0.42, "#878D96"], [0.72, "#D2CEC6"], [1.0, "#FFF1DE"]]
 		}
 	}
