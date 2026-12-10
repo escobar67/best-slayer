@@ -91,6 +91,13 @@ Panneau à trois colonnes (objets, matériaux, aperçu) ; gamepad navigable ; co
 | CA-04 | Même graine et mêmes actions ⇒ même résultat de fusion. | Logique |
 | CA-05 | Aucun résultat ne dépasse le garde-fou F4. | Logique (batch) |
 
+## Historique des réglages de `assets/data/forge.json` (2026-12-10, audit AAA constat 25)
+
+Les champs `_doc` / `_<clé>` de ces fichiers ne gardent qu'une ligne par réglage (ce que c'est, l'unité, le sens). Le texte long d'avant, qui mêlait explication et historique des audits, est conservé ici tel quel, à raison d'une entrée par champ (fichier et chemin dans le JSON, puis l'ancien texte). Aucune valeur de réglage n'a changé.
+
+- **`forge.json` `_doc`** : Forge de l'arme (Vulcain 2.0), par héros. Chaque achat monte une voie d'un rang ; le rang de l'arme est la somme des voies. Coût du prochain rang r (0 = premier) : or = ceil(gold_base × gold_growth^r), ferrite = r + 1. Les stats d'une voie utilisent les clés d'objet (item_stat_map de stats.json) et se cumulent par rang. Mutations : or + os de rouille, débloquées aux rangs d'arme `ranks`.
+- **`forge.json` `enchant/_doc`** : Enchantement d'objets (GDD Artisanat d'objets n° 19, règle 3 et F3). Un objet détenu reçoit UN effet secondaire choisi parmi `choices` propositions tirées (flux craft:<slot>, pondérées par `weight` (entier), gardées pour cet objet : rouvrir l'écran ne relance pas). Puissance = stats × rarity_power[rareté de l'objet] (commun ×1 ≈ la moitié d'un objet commun de la même stat). Coût : `cost` (Sève de Néon + or). Stats en clés d'objet (item_stat_map de stats.json), posées sous la source enchant:<objet>.
+
 ## Open Questions
 1. La forge a-t-elle un coût qui devient prohibitif tard (douceur de la courbe) ?
 2. Fusion : le joueur choisit-il une ligne conservée, ou tout est tiré ?

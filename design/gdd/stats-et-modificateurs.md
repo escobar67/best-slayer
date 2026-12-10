@@ -254,6 +254,12 @@ Effet indirect : le build doit se **sentir** grandir (vitesse, dégâts visibles
 **Classement** : CA-01 à CA-10 **Logic** (bloquants, automatisés ; à écrire en premier : CA-02, 03, 05, 10) ;
 CA-11 à 13 **Integration** (bloquants, harnais multi-combattants et serveur/clients) ; CA-14 **UI** (capture).
 
+## Historique des réglages de `assets/data/stats.json` (2026-12-10, audit AAA constat 25)
+
+Les champs `_doc` / `_<clé>` de ces fichiers ne gardent qu'une ligne par réglage (ce que c'est, l'unité, le sens). Le texte long d'avant, qui mêlait explication et historique des audits, est conservé ici tel quel, à raison d'une entrée par champ (fichier et chemin dans le JSON, puis l'ancien texte). Aucune valeur de réglage n'a changé.
+
+- **`stats.json` `_doc`** : GDD Stats & modificateurs (F1, F2) et GDD Multijoueur PVE F12 (2026-11-22). soft_cap (K) : rendements décroissants sur la somme S > 0 de la couche add, S / (1 + S / K) (K = 3 : +2,0 → +1,2). kind haste : recharge = base × Πmult / (1 + R), R = somme des réductions, plancher 0,3 (−0,48 et −0,62 → × 0,476) ; kind cooldown : (1 + Σadd) × Πmult, plancher 0,3.
+
 ## Open Questions
 
 1. ~~Les montées de niveau donnent-elles des stats ?~~ **Résolu** (GDD XP & niveaux) : +3 PV max (flat) et +1,5 % dégâts (add) par niveau, source `level`.

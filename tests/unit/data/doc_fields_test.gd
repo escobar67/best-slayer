@@ -1,5 +1,5 @@
 # Audit AAA 2026-12-09, constat 25 : les champs de commentaire (clés commençant par « _ ») de feedback.json,
-# d'audio.json, des héros (fantassin, severe, breche, demain_9), d'arena_waves, net, hud et arena_fonderie restent
+# d'audio.json, des héros, d'arena_waves, net, hud, arena_fonderie et des autres JSON traités restent
 # des notes d'une ligne ; l'historique des réglages vit dans design/gdd/.
 extends GdUnitTestSuite
 
@@ -7,7 +7,11 @@ const DOMAINS: Array[String] = [
 	"feedback", "audio",
 	"heroes/fantassin", "heroes/severe", "heroes/breche", "heroes/demain_9",
 	"arena_waves", "net", "hud", "arena_fonderie",
+	"arena_maps", "arena_layout", "arena_radome", "alpha", "currencies", "events", "forge",
+	"hero_controller", "meta", "mutators", "stats", "tutorial", "heroes/roles",
 ]
+## Blocs laissés à l'éclairage des arènes (constat 6, autre fil) : chemins ignorés tant que ce fil n'a pas fini.
+const SKIPPED_PREFIXES: Array[String] = ["/lighting_"]
 ## Longueur maximale d'un champ « _… » texte (caractères).
 const MAX_DOC_CHARS := 300
 const MAX_TOTAL_DOC_CHARS := 9000
@@ -19,6 +23,8 @@ func _doc_fields(node: Variant, path: String = "") -> Dictionary:
 	if node is Dictionary:
 		for key in node:
 			var child_path := "%s/%s" % [path, key]
+			if _is_skipped(child_path):
+				continue
 			if str(key).begins_with("_") and node[key] is String:
 				out[child_path] = node[key]
 			else:
@@ -27,6 +33,13 @@ func _doc_fields(node: Variant, path: String = "") -> Dictionary:
 		for item in node:
 			out.merge(_doc_fields(item, path))
 	return out
+
+
+func _is_skipped(path: String) -> bool:
+	for prefix in SKIPPED_PREFIXES:
+		if path.begins_with(prefix):
+			return true
+	return false
 
 
 func _load(domain: String) -> Variant:

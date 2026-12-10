@@ -42,7 +42,7 @@
 		}
 	},
 	"damage_profile": {
-		"_doc": "Profil de dégâts par rôle (décision de Juan David, 2026-12-02 : « il est normal que tous les persos ne fassent pas les mêmes dégâts […] il y a un vrai juste milieu à avoir »). Rapports au héros de référence (power.reference_hero) des DPS mesurés au banc d'essai (heroes/<id>.json > balance > measured) : boss = cible unique, wave = groupe et vague. [min, max]. Un rôle absent n'a pas encore de profil. solo_boss_floor_mult : en solo, aucun héros ne met plus de ce multiple de la durée maximale visée pour tuer un boss (GDD Boss scriptés F1).",
+		"_doc": "Profil de dégâts par rôle : rapports au héros de référence (power.reference_hero) des DPS mesurés (boss = cible unique, wave = groupe), [min, max] ; rôle absent = pas de profil ; solo_boss_floor_mult : multiple maximal de la durée visée pour tuer un boss en solo.",
 		"solo_boss_floor_mult": 1.5,
 		"roles": {
 			"combattant": {"boss": [0.95, 1.05], "wave": [0.95, 1.05]},
@@ -52,7 +52,7 @@
 		}
 	},
 	"power": {
-		"_doc": "INDICATIF depuis le 2026-12-02 (décision de Juan David : le profil de dégâts par rôle et le plancher solo font la règle ; F1 est calculé et affiché, sans bloquer, en attendant des parties à la main). F1 : P = (EHP / EHP_ref)^ehp_weight × (DPS / DPS_ref)^dps_weight × (vitesse / reference_speed)^speed_weight × (1 + C). EHP suit Combat F1 (armure). DPS = combo enchaîné sans pause + compétence (balance.skill_hits_per_cast × dégâts + balance.skill_bonus_per_cast) / recharge, critique moyen inclus.",
+		"_doc": "INDICATIF (le profil de dégâts par rôle et le plancher solo font la règle) : P = (EHP/EHP_ref)^ehp_weight × (DPS/DPS_ref)^dps_weight × (vitesse/reference_speed)^speed_weight × (1 + C) ; calculé et affiché sans bloquer.",
 		"reference_hero": "fantassin",
 		"band": [0.95, 1.05],
 		"ehp_weight": 0.4,
