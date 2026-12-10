@@ -14,6 +14,7 @@ const RimFlash := preload("res://src/vfx/rim_flash.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const BossArrival := preload("res://src/vfx/boss_arrival.gd")
 const ChaineVivante := preload("res://src/gameplay/bosses/chaine_vivante.gd")
+const GrappinChaine := preload("res://src/gameplay/bosses/grappin_chaine.gd")
 
 ## États de boss_base.gd (State).
 enum { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED, REPOSITION }
@@ -134,7 +135,10 @@ func setup(p_boss: Node3D, model_cfg: Dictionary) -> Array:
 	# Chaîne vivante du Contremaître robot (bosses.json > <boss> > chaine_vivante) : sans effet sur un GLB sans ces os
 	var boss_cfg: Variant = boss.get("boss")
 	if boss_cfg is Dictionary:
-		ChaineVivante.install(model, (boss_cfg as Dictionary).get("chaine_vivante", {}))
+		var chaine := ChaineVivante.install(model, (boss_cfg as Dictionary).get("chaine_vivante", {}))
+		# Grappin lancé avec cette même chaîne (bosses.json > <boss> > grappin_chaine)
+		var spring: SkeletonModifier3D = chaine.get("simulator") if chaine != null else null
+		GrappinChaine.install(model, (boss_cfg as Dictionary).get("grappin_chaine", {}), spring)
 	player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if player != null:
 		var loops: Array = cfg.get("loops", [])

@@ -19,8 +19,11 @@
   choc = vague de pierre et braises (`src/vfx/shockwave_fx.gd`, `boss_base.spawn_shockwave`). **Mort des boss** : plus
   de corps blanc (`rim_flash.gd clear()` remet l'émission à zéro). **Tireur Tripo** branché (`rig_tireur`, 10 os,
   `enm_tireur_tripo_rig.glb`). Test `tests/unit/bosses/boss_retours_jeu_test.gd`. Captures
-  `production/qa/evidence/boss-retours-2026-12-10/`. data_version 191. Reste : grappin du Contremaître (chaîne de la main
-  gauche), préparation de la Fonte encore en anneau plat.
+  `production/qa/evidence/boss-retours-2026-12-10/`. **Grappin du Contremaître** : lancé avec la chaîne du modèle (os `chaine_1` → `crochet`
+  de la main gauche), qui se démultiplie avec des copies d'un maillon du modèle (`src/gameplay/bosses/grappin_chaine.gd`,
+  `bosses.json > contremaitre > grappin_chaine`, test `boss_grappin_chaine_test.gd`, captures
+  `production/qa/evidence/grappin-chaine-2026-12-10/`, `tools/qa/capture_grappin_chaine.gd`). data_version 192.
+  Reste : préparation de la Fonte encore en anneau plat.
 - 2026-12-10 (Claude, Contremaître robot branché) : le robot Tripo (PR 286) remplace l'ancien Contremaître. 15 clips
   par images clés sur son squelette Mixamo (`tools/blender/anime_boss_tripo.py -- robot`, à relancer depuis le GLB
   sans clips de /mnt/project-files/robot-steampunk/) ; `scene_repli` = ancien rig ; chaîne simulée branchée

@@ -151,6 +151,14 @@
 				{"bone": "mixamorig_LeftLeg", "to": "mixamorig_LeftFoot", "radius": 0.2}
 			]
 		},
+		"grappin_chaine": {
+			"_doc": "Grappin = chaîne du modèle (grappin_chaine.gd) : bones = poing → crochet (dernier = crochet), link_bone = maillon copié pour l'allonger, hook_reach = tête du crochet → point visé (repère du squelette), twist = une copie sur deux tournée d'un quart de tour.",
+			"enabled": true,
+			"bones": ["chaine_1", "chaine_2", "chaine_3", "chaine_4", "crochet"],
+			"link_bone": "chaine_3",
+			"hook_reach": 0.3,
+			"twist": false
+		},
 		"name": "LE CONTREMAÎTRE",
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
@@ -330,7 +338,7 @@
 				"tick": 0.25,
 				"recover": 1.4,
 				"beam": {
-					"_doc": "Laser 3D sorti du canon (retour de Juan David, 2026-12-10). Bouche à muzzle_forward m devant et muzzle_height m de haut (en jeu, échelle 1,75 comprise) ; touche là où le faisceau descend sous hit_height m (mere_crachat.gd > beam_reach). muzzle_bone_length : longueur de l'os canon jusqu'à la bouche, en unités du modèle.",
+					"_doc": "Laser sorti du canon (2026-12-10) : bouche à muzzle_forward m devant, muzzle_height m de haut (échelle comprise) ; touche où le faisceau passe sous hit_height m (mere_crachat.gd > beam_reach) ; muzzle_bone_length = os canon → bouche, unités du modèle.",
 					"muzzle_bone": "canon",
 					"muzzle_bone_length": 1.07,
 					"muzzle_forward": 2.5,
