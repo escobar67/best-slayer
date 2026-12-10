@@ -19,6 +19,7 @@ const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
 const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const MapCatalog := preload("res://src/core/map_catalog.gd")
 const LoadingScreen := preload("res://src/ui/loading_screen.gd")
+const PracticeRules := preload("res://src/gameplay/match/practice_rules.gd")
 const ObsidianShard := preload("res://src/vfx/obsidian_shard.gd")
 const HeroSheet := preload("res://src/ui/hero_sheet_model.gd")
 const HeroWatermark := preload("res://src/ui/hero_watermark.gd")
@@ -193,6 +194,18 @@ func _ready() -> void:
 		b.modulate = Color(1, 1, 1, 0.8)
 		extra_row.add_child(b)
 	box.add_child(extra_row)
+	# Mode Entraînement (outil de test, `practice_rules.gd`) : seulement depuis l'éditeur, jamais dans un export
+	if PracticeRules.available(OS.has_feature("editor")):
+		var practice := _button(tr("menu.practice"), _start_practice)
+		practice.name = "PracticeButton"
+		practice.custom_minimum_size = Vector2(0, 38)
+		practice.add_theme_font_size_override("font_size", 15)
+		practice.modulate = Color(1.0, 0.86, 0.5, 0.85)
+		practice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var practice_row := HBoxContainer.new()   # ligne à part : la colonne validée de l'accueil ne change pas
+		practice_row.name = "PracticeRow"
+		practice_row.add_child(practice)
+		box.add_child(practice_row)
 	# Coop en réseau, PROVISOIRE (plan multijoueur E10a) : ligne secondaire, comme le hub, pour ne pas changer l'ordre
 	# validé de l'accueil. « Héberger » ouvre le salon de l'hôte ; « Rejoindre… » demande l'adresse de l'hôte.
 	var net_row := HBoxContainer.new()
@@ -965,6 +978,19 @@ func _start(mode: String, seed: int) -> void:
 	MatchSettings.seed = seed
 	MatchSettings.mutators = "auto"   # mutateurs tirés à la graine (GDD Mutateurs de partie)
 	MatchSettings.intro = true   # arrivée des héros sur l'arène
+	LoadingScreen.launch(get_tree(), MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map), LoadingScreen.solo_info())
+
+
+## Mode Entraînement : arène de la carte choisie, sans vagues ni mutateurs, panneau F1 (`practice_panel.gd`).
+func _start_practice() -> void:
+	NetSession.use_offline(get_tree())
+	MatchSettings.reset_players()
+	MatchSettings.mode = "complete"
+	MatchSettings.seed = 0
+	MatchSettings.mutators = "off"
+	MatchSettings.intro = false
+	MatchSettings.resume = {}
+	MatchSettings.practice = true
 	LoadingScreen.launch(get_tree(), MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map), LoadingScreen.solo_info())
 
 

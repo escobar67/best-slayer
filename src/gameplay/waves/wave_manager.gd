@@ -31,6 +31,7 @@ const BossObserver := preload("res://src/gameplay/bosses/boss_observer.gd")
 const RiftRules := preload("res://src/gameplay/events/rift_rules.gd")
 const PLAYER_SCENE := preload("res://src/gameplay/player/player.tscn")
 const BotDriver := preload("res://src/gameplay/player/bot_driver.gd")
+const PracticeRules := preload("res://src/gameplay/match/practice_rules.gd")
 
 signal wave_started(wave: int, total: int)
 signal special_wave(label: String, sub: String)
@@ -138,6 +139,8 @@ var _rift_wave := false
 var _planned_spawns := {}
 ## Emplacement du joueur de ce poste, retenu au démarrage (abandon en coop même si son héros a été libéré).
 var _local_slot := 0
+## Mode Entraînement (`practice_rules.gd`, éditeur seulement) : aucune vague, boss invoqués par le panneau F1.
+var practice := false
 ## Invité d'une coop en réseau : arène et héros en réplique, aucune simulation ici (voir `_start_replica`).
 var _replica := false
 ## Invité : pause en cours vue par l'hôte (état de la partie) : [secondes avant la vague suivante, emplacements attendus].
@@ -167,6 +170,8 @@ func _ready() -> void:
 	tree_exiting.connect(Audio.stop_ambience, CONNECT_ONE_SHOT)
 	enemy_cfg = GameData.get_domain("enemies")
 	_build_gate_portals()   # décor : avant les héros et le premier tirage de porte (collision des piliers)
+	practice = bool(MatchSettings.practice) and PracticeRules.available(OS.has_feature("editor"))
+	MatchSettings.practice = false   # une seule partie : la suivante, lancée du menu, est normale
 	mode = str(MatchSettings.mode) if MatchSettings.mode != "" else str(cfg.get("default_mode", "complete"))
 	mode_cfg = (cfg.get("modes", {}) as Dictionary).get(mode, {})
 	var chosen_seed := seed_override if seed_override != 0 else int(MatchSettings.seed)
@@ -204,6 +209,10 @@ func _ready() -> void:
 			return
 		_settle_party(party)
 		_focus_local_camera()
+	if practice:
+		cfg = cfg.duplicate(true)
+		cfg["solo_respawns"] = PracticeRules.RESPAWNS   # Entraînement : on peut mourir sans fin de partie
+		server.practice = true
 	server.start(mode, cfg, chosen_seed, team_mode)
 	_match_started = true
 	server.kills_changed.connect(func(k: int) -> void: kills_changed.emit(k))
@@ -217,6 +226,8 @@ func _ready() -> void:
 		call_deferred("_restore", MatchSettings.resume)
 		MatchSettings.resume = {}
 	_enter(Phase.PREP)
+	if practice:
+		_open_practice_panel()
 	# Hôte d'une coop en réseau (plan multijoueur E10a) : la session envoie « go » aux invités. Solo : aucune session.
 	var session := get_tree().get_first_node_in_group(&"net_session")
 	if session != null:
@@ -527,8 +538,8 @@ func _enter(p: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if server == null or not _match_started or game_over or _replica:
-		return
+	if server == null or not _match_started or game_over or _replica or practice:
+		return   # Entraînement : ni vagues, ni horloge de partie ; les boss viennent du panneau
 	_phase_time += delta
 	if _check_schedule():
 		return
@@ -1283,7 +1294,8 @@ func _boss_model_ready(boss_id: String) -> void:
 
 
 func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1) -> void:
-	if not BOSSES.has(boss_id) or not ResourceLoader.exists(BOSSES[boss_id]):
+	var boss_path := str(BOSSES.get(boss_id, PracticeRules.boss_scene(boss_id) if practice else ""))
+	if boss_path == "" or not ResourceLoader.exists(boss_path):
 		push_error("Scène de boss introuvable : " + boss_id)
 		if _boss_is_final:
 			server.lose("boss_missing")
@@ -1295,7 +1307,7 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1
 	_rift_wave = false
 	_cancel_spawns()
 	_enter(Phase.BOSS)
-	var scene := _boss_scene(BOSSES[boss_id])
+	var scene := _boss_scene(boss_path)
 	_boss_model_ready(boss_id)
 	# Mutateur Double Boss : plusieurs boss, chacun à PV réduits (crochets boss_count, boss_health_mult)
 	var twins := maxi(int(server.mutator_hook("boss_count", 1.0)), 1) - 1
@@ -1319,6 +1331,9 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1
 
 
 func _on_boss_died(_b: Node3D) -> void:
+	if practice:
+		_enter(Phase.PREP)   # Entraînement : ni récompense ni victoire, on invoque le suivant
+		return
 	if _boss_fight_continues(_b):
 		return   # Double Boss : il reste un boss en vie
 	_cancel_spawns()
@@ -1342,6 +1357,35 @@ func _on_boss_died(_b: Node3D) -> void:
 		if ui and ui.has_method("open_boss_offer"):
 			ui.call_deferred("open_boss_offer")
 	_enter(Phase.BREAK)
+
+
+# --- Mode Entraînement (outil de test, éditeur seulement) -------------------------------
+
+## Invoque le boss `boss_id` (`PracticeRules.BOSSES`) à PV et dégâts normaux ; celui déjà là est retiré d'abord.
+## Sans effet hors du mode Entraînement. Exemple : `practice_spawn_boss("grand_recycleur")`.
+func practice_spawn_boss(boss_id: String) -> void:
+	if not practice or game_over:
+		return
+	practice_clear_boss()
+	_boss_is_final = false
+	_spawn_boss(boss_id, 1.0, 1.0)
+
+
+## Retire le boss présent (mort sans butin ni XP, `died_by_hero` faux). Sans effet hors du mode Entraînement.
+func practice_clear_boss() -> void:
+	if not practice:
+		return
+	for b in get_tree().get_nodes_in_group("boss"):
+		if is_instance_valid(b) and not bool(b.get("is_dead")) and b.has_method("_die"):
+			b.call("_die", false)
+	_enter(Phase.PREP)
+
+
+func _open_practice_panel() -> void:
+	var panel: CanvasLayer = load("res://src/ui/practice_panel.gd").new()
+	panel.name = "PracticePanel"
+	panel.set("wave_manager", self)
+	get_parent().add_child.call_deferred(panel)   # l'arène peut encore installer ses enfants
 
 
 # --- Morts, réapparitions, fin de partie ----------------------------------------------
@@ -1378,7 +1422,7 @@ func abandon() -> void:
 # --- Suspension (solo, entre deux vagues) — GDD Profil R10 – R12, F4 ----------------------------------
 
 func can_suspend() -> bool:
-	return server != null and not game_over and (phase == Phase.BREAK or phase == Phase.PREP) \
+	return not practice and server != null and not game_over and (phase == Phase.BREAK or phase == Phase.PREP) \
 		and not server.respawn_pending() and not server.offer_open and server.heroes().size() == 1 and server.is_solo()
 
 
