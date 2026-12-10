@@ -29,6 +29,7 @@ const HitImpact := preload("res://src/vfx/hit_impact.gd")
 const FxFlipbooks := preload("res://src/vfx/aaa/fx_flipbooks.gd")
 const FxFreeze := preload("res://src/vfx/aaa/fx_freeze.gd")
 const HitRecoilModel := preload("res://src/core/feedback/hit_recoil_model.gd")
+const HapticsModel := preload("res://src/core/feedback/haptics_model.gd")
 
 ## Contenu de assets/data/feedback.json (lecture seule).
 var cfg := {}
@@ -56,6 +57,11 @@ var photosensitive := false
 var number_size := 1.0
 ## Émetteur de Combat sur lequel Feedback est branché (voir `_bind_combat_events`).
 var _bound_events: RefCounted
+## Vibrations de la manette (Options > Vibrations, 0..1 ; 0 = coupé) et manette qui joue : la dernière qui a servi,
+## -1 quand le joueur est revenu au clavier et à la souris (une manette branchée mais posée ne vibre pas).
+var vibration := 1.0
+var pad_device := -1
+var _haptics: RefCounted
 
 
 func _ready() -> void:
@@ -70,7 +76,33 @@ func _ready() -> void:
 	_readability = ReadabilityModel.new(cfg.get("readability", {}))
 	var f: Dictionary = cfg.get("flash", {})
 	_flash_gate = FlashGate.new(false, int(f.get("photosensitive_max_per_s", 3)), float(f.get("photosensitive_enemy_mix", 0.45)))
+	_haptics = HapticsModel.new(cfg.get("haptics", {}))
 	_connect_settings.call_deferred()
+
+
+## Retient la manette qui joue (`pad_device`) : un bouton ou un stick franchement poussé la choisit, une touche ou un
+## clic de souris la quitte (et coupe une vibration en cours).
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion \
+			and absf((event as InputEventJoypadMotion).axis_value) >= 0.5):
+		pad_device = event.device
+	elif pad_device >= 0 and (event is InputEventKey or event is InputEventMouseButton):
+		Input.stop_joy_vibration(pad_device)
+		_haptics.reset()
+		pad_device = -1
+
+
+## Fait vibrer la manette du joueur LOCAL pour un trauma `trauma` (0..1, celui de la secousse d'écran) : appelé par la
+## caméra du héros local à chaque secousse (`hero_camera.gd > add_shake`), donc coups portés, finishers, coups reçus,
+## explosions et ultimes vibrent avec la force de leur secousse. Sans effet au clavier, à 0 dans les options ou sous
+## `feedback.json > haptics > min_trauma`. Présentation locale seulement (ADR-0005).
+##   Feedback.rumble(Feedback.trauma("finisher"))
+func rumble(trauma: float) -> void:
+	if pad_device < 0 or _haptics == null:
+		return
+	var p: Dictionary = _haptics.request(Time.get_ticks_msec() / 1000.0, trauma, vibration)
+	if not p.is_empty():
+		Input.start_joy_vibration(pad_device, float(p["weak"]), float(p["strong"]), float(p["duration_s"]))
 
 
 ## Écouteur Feedback (GDD Combat R11) : chiffre de dégâts au-dessus de toute cible qui expose un ancrage.
@@ -349,6 +381,7 @@ func apply_settings() -> void:
 	set_accessibility(bool(g.get("photosensitive", false)), float(g.get("number_size", 1.0)))
 	if g.has("hitstop"):
 		enabled = bool(g["hitstop"])
+	vibration = clampf(float(g.get("vibration", 1.0)), 0.0, 1.0)
 
 
 ## Applique les options d'accessibilité : mode photosensibilité, taille des chiffres (0,5 – 2,0).
