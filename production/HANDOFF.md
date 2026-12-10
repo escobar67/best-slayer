@@ -11,6 +11,23 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA constat 5, partie héros et planche ; ennemis, boss et arènes hors champ) :
+  **planche de direction artistique** en une page (`design/art/planche-direction.md`, image
+  `production/qa/evidence/direction-artistique-2026-12-09/planche-direction.jpg`, `tools/art/planche_direction.py`) :
+  palette (monde désaturé, lueurs en bordure, réservées), matières, réalisme / peinture 70 / 30, proportions, accent
+  par héros, silhouette sur fond sombre ; art bible § 0 et § 5 à jour. **Liseré d'accent** : contre-jour à la couleur
+  du héros qui n'éclaire que son modèle (calque de rendu 12, `light_cull_mask`, pas de brouillard), `src/vfx/hero_accent.gd`,
+  posé dans `player.gd > _ready` ; réglages `feedback.json > hero_accent` (énergie 5, recul 2,5 m, hauteur 1,8 m) et
+  `heroes/<id>.json > look > accent / accent_energy` : Fantassin turquoise `#40F2D9`, Brèche lilas pâle `#B9A0F0`,
+  Sévère cuivre rosé `#EDAA8A`, Demain-9 argent froid `#DCE6F5` (aucun n'a la teinte ET la saturation d'une couleur
+  réservée). **Matières des 4 héros Tripo harmonisées** (`toon.gd` : `tint`, `saturation` de l'albédo relue et
+  resaturée une fois par texture, `roughness_scale` / `metallic_scale` des cartes cuites ; `look` de chaque héros).
+  **Plus d'« ESSAI »** : `tripo_swap.gd` documente la version retenue, interrupteur `USE_TRIPO_MODEL` ; `hero_roster.gd`
+  idem. data_version 170. Test `tests/unit/vfx/hero_accent_test.gd` (15 cas), `toon_glow_test.gd` étendu ; suite rapide
+  2 034 cas verts. Preuves (Vulkan logiciel, la Cour) : `planche-heros-avant-apres.jpg`, mesure
+  `mesure-reperage.md` (`tools/qa/mesure_reperage_heros.py` : contraste du bord monte sur 7 captures sur 8, Fantassin
+  +0,3 à +0,5). À juger en jeu : force du liseré sur le PC (énergie, Fonderie et Radôme), Sévère moins rouge et
+  Demain-9 moins vert acide (saturation 0,75 / 0,6), les héros des menus (`hero_stage.gd`) ne passent pas par `Toon`.
 - 2026-12-09 (Claude, audit AAA constat 3, parties b, c, d ; la (a), distance de base et tangage, attend Juan David) :
   **le héros reste visible dans la mêlée**. (b) Recul en foule plus réactif : `feedback.json > hero_readability >
   camera_crowd` `start` 1.5 → 1.0, `rise_k` 2.5 → 6, `shoulder_center` 0.8 → 1.0, et `hold_s` 0.5 nouveau : la caméra
