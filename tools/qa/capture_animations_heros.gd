@@ -16,8 +16,9 @@ extends SceneTree
 const HeroFlinch := preload("res://src/gameplay/player/hero_flinch.gd")
 const TripoSwap := preload("res://src/gameplay/player/tripo_swap.gd")
 const HeroAnimator := preload("res://src/gameplay/player/hero_animator.gd")
-const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
-const Roster := preload("res://src/gameplay/player/hero_roster.gd")
+## Chargés à l'exécution (`load`) : ils dépendent des autoloads, inconnus à la compilation d'un script `-s`.
+var RosterAnimator: GDScript
+var Roster: GDScript
 const TILE := Vector2i(200, 260)
 const FRAMES := 7
 ## Images par ligne (`n=12` en premier argument après le fichier).
@@ -65,9 +66,11 @@ func _run() -> void:
 	red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mark.material_override = red
 	world.add_child(mark)
+	RosterAnimator = load("res://src/gameplay/player/roster_animator.gd")
+	Roster = load("res://src/gameplay/player/hero_roster.gd")
 	var hero_data: Variant = JSON.parse_string(FileAccess.get_file_as_string(
 		"res://assets/data/heroes/%s.json" % hero_id))
-	var scene: PackedScene = load(TripoSwap.SCENE_PATH) if hero_id == "fantassin" else Roster.MODELS[hero_id]
+	var scene: PackedScene = load(TripoSwap.SCENE_PATH) if hero_id == "fantassin" else Roster.get("MODELS")[hero_id]
 	var model := scene.instantiate() as Node3D
 	world.add_child(model)
 	await process_frame
@@ -80,10 +83,17 @@ func _run() -> void:
 		HeroAnimator.install_kit(p)
 	else:
 		p = model.get_node("Rig/RosterMotion") as AnimationPlayer
-		var profile := RosterAnimator.apply_bank(RosterAnimator.PROFILES[hero_id],
+		var profile: Dictionary = RosterAnimator.apply_bank(RosterAnimator.PROFILES[hero_id],
 			(hero_data as Dictionary).get("animation_bank", {}), p)
 		RosterAnimator.install_kit(p, hero_id)
 		idle = str(profile.idle)
+		# Les modèles du roster regardent vers -Z ; remparts de Brèche cachés (placés par l'animateur en jeu, ils
+		# masqueraient les bras ici)
+		model.rotation.y = PI
+		for wall: String in ["RempartL", "RempartR"]:
+			var w := model.find_child(wall, true, false) as Node3D
+			if w != null:
+				w.visible = false
 	var cam := Camera3D.new()
 	world.add_child(cam)
 	cam.fov = 38

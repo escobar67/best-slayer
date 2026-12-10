@@ -117,7 +117,13 @@ func _forward(sk: Skeleton3D, foot: String, toe: String) -> Vector3:
 func _retarget(src: Skeleton3D, sp: AnimationPlayer, clip: String, tgt: Skeleton3D, sk_path: String) -> Animation:
 	var a := sp.get_animation(clip)
 	# Orientation : la source peut regarder ailleurs que la cible
-	var face := Quaternion(_forward(src, str(_alias.get("foot_l", "foot_l")), str(_alias.get("ball_l", "ball_l"))), _forward(tgt, "mixamorig_LeftFoot", "mixamorig_LeftToeBase"))
+	var src_fwd := _forward(src, str(_alias.get("foot_l", "foot_l")), str(_alias.get("ball_l", "ball_l")))
+	var tgt_fwd := _forward(tgt, "mixamorig_LeftFoot", "mixamorig_LeftToeBase")
+	var face := Quaternion(src_fwd, tgt_fwd)
+	if src_fwd.dot(tgt_fwd) < -0.999:
+		# Sens opposés : l'arc entre deux vecteurs opposés n'a pas d'axe défini (le modèle se retrouvait la tête en
+		# bas, Demain-9) ; demi-tour autour de la verticale
+		face = Quaternion(Vector3.UP, PI)
 	var tb := {}
 	var align := {}
 	for s: String in MAP:

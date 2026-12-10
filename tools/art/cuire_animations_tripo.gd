@@ -24,7 +24,7 @@ const SOURCES := {
 	"posture": "res://assets/animations/fantassin_posture.res",
 	"ual": "res://assets/animations/fantassin_ual.res",
 	## Clips dédiés aux pièces du kit et à la locomotion (audit AAA 2026-12-09, constat 9 ; UAL et UAL 2, CC0) :
-	## `tools/art/recibler_ual_fantassin.gd` puis `tools/art/fabriquer_kit_fantassin.gd`.
+	## `tools/art/recibler_ual_fantassin.gd` puis `tools/art/fabriquer_kit_heros.gd`.
 	"kit": "res://assets/animations/fantassin_kit.res",
 }
 const HAND := "mixamorig_RightHand"

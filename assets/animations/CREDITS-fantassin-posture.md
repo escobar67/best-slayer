@@ -54,6 +54,20 @@ chaque pièce du kit a son geste, joué à vitesse 1 (`src/gameplay/player/hero_
 | Universal Animation Library 2 (Standard) | CC0 1.0 (`License.txt` de l'archive) | https://opengameart.org/content/universal-animation-library-2 | `Sword_Regular_A` → coup 1 ; `Sword_Regular_B` → coup 2 ; `Sword_Regular_C` → Lame montante, Estoc chargé (tenue et fente) ; `Melee_Hook` → Moulinet ; `Sword_Dash_RM` → attaque en dash ; `Shield_Dash_RM` → dash ; `OverhandThrow` → Lame boomerang ; `Idle_Shield_Break` → gros coup reçu |
 | Universal Animation Library (Standard) | CC0 1.0 (`License.txt` de l'archive) | https://opengameart.org/content/universal-animation-library | `Sword_Attack` → finisher ; `Jump_Start` → impulsion ; `Jump_Land` → réception ; `Hit_Chest` → coup reçu de face |
 
-Démarrage et arrêt de course : composés par `tools/art/fabriquer_kit_fantassin.gd` (garde `Sword_Idle` ↔ course
+Démarrage et arrêt de course : composés par `tools/art/fabriquer_kit_heros.gd` (garde `Sword_Idle` ↔ course
 Mixamo, buste penché, genoux fléchis). Chaîne : `recibler_ual_fantassin.gd` (UAL → ancien squelette, sur place) →
-`fabriquer_kit_fantassin.gd` (tranches à vitesse 1, moment d'impact mesuré) → `cuire_animations_tripo.gd -- kit`.
+`fabriquer_kit_heros.gd` (tranches à vitesse 1, moment d'impact mesuré) → `cuire_animations_tripo.gd -- kit`.
+
+## Clips dédiés du kit de Sévère, Demain-9 et Brèche (2026-12-10, audit AAA constat 9)
+
+`assets/animations/{severe,demain_9,breche}_tripo_kit.res` (squelette Mixamo des modèles Tripo, en jeu) : chaque
+pièce du kit a son clip, joué à vitesse 1 (`src/gameplay/player/roster_animator.gd > KIT_CLIPS`). Fabriqués par
+`tools/art/fabriquer_kit_heros.gd` (généralisé depuis l'outil du Fantassin) à partir de la banque Mixamo déjà dans le
+dépôt (`*_tripo_anims.res`, `*_banque`) et, pour Demain-9 et Brèche, de clips UAL reciblés directement sur le squelette
+Mixamo (`recibler_ual_fantassin.gd --cible=<scène>`). Mêmes archives CC0 de Quaternius que ci-dessus (hors dépôt).
+
+| Héros | Banque | Clips UAL → pièce |
+|---|---|---|
+| Sévère | — | aucun clip UAL : uniquement la banque Mixamo du héros (la robe reste portée par le tronc) |
+| Demain-9 | UAL 1 et 2 (CC0) | `Shield_Dash_RM` → Élan (charge relâchée) ; `Roll` → Aller (compétence) ; `Slide_Exit` → Retour ; `NinjaJump_Land` → appui de l'ultime ; `Jump_Land` → réception ; `Idle_Shield_Break` → gros coup reçu |
+| Brèche | UAL 1 et 2 (CC0) | `Push_Loop` → Poussée des remparts (charge relâchée) ; `NinjaJump_Start` → Bond ; `Melee_Hook` → attaque en dash ; `Sword_Attack` → Plongée (tenue et impact) ; `Sword_Block` → garde (tenue de charge, bouclier levé) ; `Spell_Simple_Enter` → préparation de l'ultime ; `Sword_Regular_C` → ultime ; `Jump_Land` → réception ; `Idle_Shield_Break` → gros coup reçu |

@@ -25,7 +25,7 @@ const POSTURE := "posture"
 const TRIPO_UAL_PATH := "res://assets/animations/fantassin_tripo_ual.res"
 const UAL := "ual"
 ## Clips dédiés aux pièces du kit et à la locomotion (audit AAA 2026-12-09, constat 9) : UAL et UAL 2 de Quaternius
-## (CC0) reciblées par `tools/art/recibler_ual_fantassin.gd`, recalées par `tools/art/fabriquer_kit_fantassin.gd`
+## (CC0) reciblées par `tools/art/recibler_ual_fantassin.gd`, recalées par `tools/art/fabriquer_kit_heros.gd`
 ## (durée de chaque geste = durée du coup en jeu : joués à vitesse 1), cuites par `tools/art/cuire_animations_tripo.gd`.
 const TRIPO_KIT_PATH := "res://assets/animations/fantassin_tripo_kit.res"
 const KIT := "kit"
@@ -33,7 +33,7 @@ const KIT := "kit"
 ## écartées ; saut = chute en garde (le « jump » Mixamo montait les pieds jusqu’à 1 m en plus du saut réel) ; coup reçu.
 const TRIPO_CLIPS := {"idle": "ual/Sword_Idle", "jump": "ual/Jump_Loop", "hit": "ual/Hit_Chest"}
 ## Pièce du kit (ou moment de la locomotion) → clip dédié du modèle Tripo (audit AAA 2026-12-09, constat 9). Les
-## gestes de coup portent la méta `impact` (s, pointe d'épée la plus rapide) mesurée par `fabriquer_kit_fantassin.gd`.
+## gestes de coup portent la méta `impact` (s, pointe d'épée la plus rapide) mesurée par `fabriquer_kit_heros.gd`.
 const KIT_CLIPS := {
 	"attack_1": "kit/combo_1", "attack_2": "kit/combo_2", "attack_3": "kit/combo_3",
 	"charge": "kit/charge_hold", "charge_release": "kit/charge_release", "rising": "kit/rising", "spin": "kit/spin",

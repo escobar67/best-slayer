@@ -293,6 +293,23 @@ func test_walkers_kit_clips_never_sink_below_the_floor() -> void:
 					length * float(step) / 4.0, -low]).is_greater(-SINK_MAX)
 
 
+func test_every_kit_clip_starts_upright() -> void:
+	# Régression : un clip UAL reciblé sur un squelette tourné d'un demi-tour sortait la tête en bas (Demain-9)
+	for id: String in HEROES:
+		_setup(id)
+		var sk := _model.find_child("Skeleton3D", true, false) as Skeleton3D
+		for clip: String in _player.get_animation_library(RosterAnimator.KIT).get_animation_list():
+			# Act
+			_player.play(RosterAnimator.KIT + "/" + clip)
+			_player.seek(0.0, true)
+			_player.advance(0.0)
+			# Assert
+			var head := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("mixamorig_Head"))).origin
+			var hips := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("mixamorig_Hips"))).origin
+			assert_float(head.y - hips.y).override_failure_message("%s, %s : tête %.2f m au-dessus du bassin" % [id,
+				clip, head.y - hips.y]).is_greater(0.1)   # accroupi (coup de pied après la glissade) : 0,15 m
+
+
 ## Hauteur monde du sommet le plus bas des maillages à peau (skinning linéaire, un sommet sur VERTEX_STEP).
 func _lowest(model: Node3D, sk: Skeleton3D) -> float:
 	var best := INF

@@ -112,7 +112,7 @@ const HEROES := {
 			"jump_start": ["NinjaJump_Start", 0.10, 0.60],
 			"land": ["src/Jump_Land", 0.12, 0.75],
 			"hit_front": ["Hit_Chest", 0.0, 0.33],
-			"hit_heavy": ["src/Hit_Knockback", 0.0, 0.80],
+			"hit_heavy": ["src/Idle_Shield_Break", 0.0, 0.70],  # gros coup : bras rejetés, garde brisée
 		},
 		# Piqué : jambe tendue vers le sol, tenue pendant la descente (image du coup plongeant, qui vibre à peine)
 		"holds": {"dive": ["kick_drop", 0.36, 0.40, 0.5]},
@@ -120,7 +120,7 @@ const HEROES := {
 		# Coups de pied Mixamo : contact à 39 % du clip étiré (0,18 s sur 0,46, `bake_demain_9_motion.gd`)
 		"impacts": {"combo_1": 0.39, "combo_2": 0.39, "combo_3": 0.39, "heel_echo": 0.39, "dash_attack": 0.39},
 		"start": [0.24, 16.0], "stop": [0.33, -10.0, 0.06],
-		"ual": ["Shield_Dash_RM", "Slide_Exit", "NinjaJump_Land", "Hit_Knockback", "Roll", "Jump_Land"],
+		"ual": ["Shield_Dash_RM", "Slide_Exit", "NinjaJump_Land", "Idle_Shield_Break", "Roll", "Jump_Land"],
 	},
 	# Brèche : poings et remparts ; clips UAL pour la garde, la poussée, le bond, la chute du rempart et l'ultime.
 	"breche": {
@@ -144,7 +144,7 @@ const HEROES := {
 			"jump_start": ["Jump_Start", 0.12, 0.55],
 			"land": ["src/Jump_Land", 0.12, 0.75],
 			"hit_front": ["Hit_Chest", 0.0, 0.33],
-			"hit_heavy": ["src/Hit_Knockback", 0.0, 0.80],
+			"hit_heavy": ["src/Idle_Shield_Break", 0.0, 0.70],  # gros coup : bras rejetés, garde brisée
 		},
 		"holds": {
 			"charge_hold": ["src/Sword_Block", 0.50, 0.70, 1.0],   # Mur d'acier tenu
@@ -152,8 +152,10 @@ const HEROES := {
 		},
 		"strikes": ["combo_1", "combo_2", "combo_3", "charge_release", "dash_attack", "plunge_land", "skill_throw",
 			"ultimate"],
+		# Poussée : bras tendus dès le début de la boucle (la mesure retiendrait un pas des pieds)
+		"impacts": {"charge_release": 0.1},
 		"start": [0.3, 10.0], "stop": [0.36, -8.0, 0.06],
-		"ual": ["Sword_Block", "Melee_Hook", "NinjaJump_Start", "Hit_Knockback", "Push_Loop", "Jump_Land",
+		"ual": ["Sword_Block", "Melee_Hook", "NinjaJump_Start", "Idle_Shield_Break", "Push_Loop", "Jump_Land",
 			"Sword_Attack", "Spell_Simple_Enter", "Sword_Regular_C"],
 	},
 }
