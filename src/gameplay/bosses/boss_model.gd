@@ -345,6 +345,7 @@ func _make_corpse(xf: Transform3D) -> void:
 	var shatter: Node = BossShatter.install(self, shatter_cfg) \
 			if not shatter_cfg.is_empty() and bool(shatter_cfg.get("enabled", true)) else null
 	if shatter != null:
+		# Les débris restent posés jusqu'à la fin de l'arène (Juan David, 2026-12-10) : ni enfoncement ni libération
 		shatter.set("ground_y", xf.origin.y)
 		get_tree().create_timer(float(shatter.get("cfg")["at_s"]), false).timeout.connect(func() -> void:
 			if is_inside_tree():

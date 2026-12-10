@@ -1,8 +1,10 @@
 extends "res://src/gameplay/bosses/boss_base.gd"
 ## Boss « La Mère-Crachat » (GDD Boss scriptés, refonte 2026-11-18) : « elle noie l'arène ».
 ##  - Mortier (`mortar`) : cercles verts, les crachats retombent en cloche et laissent des flaques d'acide.
-##  - Jet sous pression (`jet`) : un laser part du canon de sa gueule et frappe le sol au bout de l'arc qu'il balaie ;
-##    il passe au-dessus des têtes près d'elle (coup seulement là où le faisceau descend sous `beam.hit_height`).
+##  - Laser verrouillé (`jet`, refait le 2026-12-10 à la demande de Juan David) : une cible se pose sur UN héros
+##    (en coop, un seul des quatre) et le suit, puis se fige ; la gueule se charge, et un gros laser part du canon
+##    sur le point figé (`laser_lock.gd`). Il passe au-dessus des têtes près d'elle (coup seulement là où le faisceau
+##    descend sous `beam.hit_height`) ; explosion au point visé.
 ##  - Couvée (`brood`) : pond des œufs qui éclosent en Tireurs s'ils ne sont pas cassés ; un œuf brisé la déséquilibre.
 ##  - Gorgée (`gulp`, phase 2) : aspire les héros, ravale toutes les flaques et les recrache en gros orbes ; gueule
 ##    ouverte, les coups venus de face font plus mal.
@@ -13,6 +15,8 @@ const BossZones := preload("res://src/gameplay/bosses/boss_zones.gd")
 const ProjectileScript := preload("res://src/gameplay/enemies/projectile.gd")
 const EggScript := preload("res://src/gameplay/bosses/boss_egg.gd")
 const LaserBeamFx := preload("res://src/vfx/laser_beam_fx.gd")
+const LaserLock := preload("res://src/gameplay/bosses/laser_lock.gd")
+const FxFollow := preload("res://src/vfx/fx_follow.gd")
 const GREEN := Color(0.45, 1.0, 0.35, 0.30)
 const PUDDLE_COLOR := Color(0.12, 0.42, 0.12)
 
@@ -23,11 +27,13 @@ var _bursts: Array = []       # zones d'impact annoncées du mortier en cours
 var _puddles: Array = []
 var _eggs: Array = []
 # Jet
-var _jet_dir := Vector3.FORWARD
-var _jet_side := 1.0
+var _lock_hero: Node3D        # héros visé (un seul, même en coop)
+var _lock_point := Vector3.ZERO   # point visé au sol : suit le héros, puis figé
+var _locked := false
 var _jet_time := 0.0
-var _jet_tick := 0.0
+var _jet_hit := {}             # héros déjà touchés par ce tir (un coup chacun)
 var _beam: Node3D
+var _reticle: MeshInstance3D
 # Gorgée
 var _gulp_time := 0.0
 var _gulp_orbs := 0
@@ -76,18 +82,22 @@ func _on_windup_start(attack_id: String) -> void:
 				_bursts.append(_zone(spot, {"warn_time": _windup + float(_attack_cfg.get("flight", 0.5)),
 						"burst_damage": boss_damage(float(_attack_cfg.get("damage", 22.0)))}))
 		"jet":
-			var to_target := player_offset().normalized() if has_target() else forward()
-			_jet_side = BossZones.sweep_side(forward(), to_target)
-			# Le balayage part de l'autre côté de la cible et la traverse à mi-course
-			_jet_dir = to_target.rotated(Vector3.UP, -deg_to_rad(float(_attack_cfg.get("arc_deg", 100.0))) * 0.5 * _jet_side)
-			var a0 := atan2(_jet_dir.z, _jet_dir.x)
-			var arc := deg_to_rad(float(_attack_cfg.get("arc_deg", 100.0)))
-			# L'arc annoncé commence là où le faisceau descend assez bas pour toucher (beam_reach)
-			var reach := maxf(float(_attack_cfg.get("start", 2.4)), beam_reach(_attack_cfg))
-			_marks.append(BossZones.mark_sector(get_parent(), global_position, a0 - arc if _jet_side > 0.0 else a0, arc,
-					reach, float(_attack_cfg.get("length", 16.0)), Color(GREEN, 0.16)))
-			_marks.append(BossZones.mark_corridor(get_parent(), global_position, _jet_dir,
-					float(_attack_cfg.get("length", 16.0)), float(_attack_cfg.get("width", 1.6)), GREEN))
+			# Un seul héros visé (en coop, l'un des quatre), tiré dans le flux `boss` (déterministe)
+			var heroes := living_heroes()
+			var idx := LaserLock.pick_index(heroes.size(), rng.float01())
+			_lock_hero = heroes[idx] as Node3D if idx >= 0 else null
+			var aim := _lock_hero.global_position if _lock_hero != null else global_position + forward() * 8.0
+			_lock_point = LaserLock.clamp_range(global_position, aim, _attack_cfg)
+			_locked = false
+			_jet_hit.clear()
+			_free_laser()
+			var beam_cfg: Dictionary = _attack_cfg.get("beam", {})
+			_beam = LaserBeamFx.make(get_parent(), beam_cfg)
+			_reticle = LaserBeamFx.make_reticle(get_parent(), _attack_cfg.get("reticle", {}),
+					Color(str(beam_cfg.get("color", "#9BFF3C"))))
+			var follow := FxFollow.new()
+			follow.update = _laser_frame
+			_beam.add_child(follow)
 		"brood":
 			var count := int(_attack_cfg.get("eggs", 3))
 			var start := rng.range_f(0.0, TAU)
@@ -103,7 +113,10 @@ func _on_windup_start(attack_id: String) -> void:
 
 
 func _windup_visual(t: float, delta: float, to_player: Vector3) -> void:
-	face(_jet_dir if _attack == "jet" else to_player, delta * (3.0 if _attack == "jet" else 1.0))
+	if _attack == "jet":
+		_lock_tick(t * _windup, delta)
+		return
+	face(to_player, delta)
 	for mark: MeshInstance3D in _marks:
 		if _attack == "gulp":   # l'anneau se resserre sur elle
 			mark.scale = Vector3.ONE * lerpf(1.0, 0.25, t)
@@ -120,10 +133,13 @@ func _on_release(attack_id: String) -> bool:
 			Audio.play("explosion", global_position)
 		"jet":
 			_jet_time = 0.0
-			_jet_tick = 0.0
 			BossZones.free_marks(_marks)
-			_beam = LaserBeamFx.make(get_parent(), _attack_cfg.get("beam", {}))
-			_aim_beam(_jet_dir, 0.0)
+			if is_instance_valid(_reticle):
+				_reticle.queue_free()
+			_reticle = null
+			_laser_frame(0.0)
+			LaserBeamFx.fire(_beam)
+			add_shake_to_heroes(float(_attack_cfg.get("shake", 0.6)))
 			return true
 		"brood":
 			BossZones.free_marks(_marks)
@@ -190,9 +206,7 @@ func incoming_multiplier(packet: RefCounted) -> float:
 
 func _cleanup_effects() -> void:
 	BossZones.free_marks(_marks)
-	if is_instance_valid(_beam):
-		_beam.queue_free()
-	_beam = null
+	_free_laser()
 	# Interrompue avant d'avoir craché (étourdie, changement de phase) : les impacts annoncés n'ont pas lieu
 	if state == State.WINDUP:
 		_free_bursts()
@@ -271,53 +285,76 @@ func _lob(at: Vector3, flight: float) -> void:
 # --- Jet sous pression --------------------------------------------------------------------------------
 
 func _tick_jet(delta: float) -> void:
-	var sweep := float(_attack_cfg.get("sweep_time", 2.2))
 	_jet_time += delta
-	var dir := BossZones.sweep_dir(_jet_dir, float(_attack_cfg.get("arc_deg", 100.0)), _jet_side, _jet_time / sweep)
-	body.rotation.y = atan2(-dir.x, -dir.z)
-	var length := float(_attack_cfg.get("length", 16.0))
-	_aim_beam(dir, delta)
-	_jet_tick -= delta
-	if _jet_tick <= 0.0:
-		_jet_tick = float(_attack_cfg.get("tick", 0.25))
-		var reach := beam_reach(_attack_cfg)
-		for hero: Node3D in living_heroes():
-			if not BossZones.in_corridor(hero.global_position, global_position, dir, length, float(_attack_cfg.get("width", 1.6)) * 0.5):
-				continue
-			var off := hero.global_position - global_position
-			if Vector2(off.x, off.z).length() < reach:
-				continue   # sous le faisceau, trop près d'elle : il passe au-dessus
-			Combat.hit(hero, boss_damage(float(_attack_cfg.get("dps", 56.0))) * _jet_tick, global_position, 0.0,
-					enemy_opts({"type": "faille", "area": true, "soft": true, "tag": "jet"}))
-	if _jet_time >= sweep:
-		if is_instance_valid(_beam):
-			_beam.queue_free()
-		_beam = null
+	var beam_time := float(_attack_cfg.get("beam_time", 0.8))
+	# Un coup par héros pris dans le tir (ligne basse du faisceau ou explosion au point visé) ; le dash l'évite
+	for hero: Node3D in living_heroes():
+		if _jet_hit.has(hero.get_instance_id()):
+			continue
+		if LaserLock.hits(global_position, _lock_point, hero.global_position, _attack_cfg):
+			_jet_hit[hero.get_instance_id()] = true
+			Combat.hit(hero, boss_damage(float(_attack_cfg.get("damage", 40.0))), _lock_point,
+					float(_attack_cfg.get("knockback", 6.0)), enemy_opts({"type": "faille", "area": true, "tag": "jet"}))
+	if _jet_time >= beam_time:
+		_free_laser()
 		finish_active()
 
 
-## Distance au sol (m, depuis le centre du boss) à partir de laquelle le laser est assez bas pour toucher un héros :
-## faisceau droit de la bouche (`beam.muzzle_forward`, `beam.muzzle_height`) au sol au bout de `length`, qui touche
-## sous `beam.hit_height`. Exemple : bouche à 2,4 m devant et 3 m de haut, sol à 16 m, 1,9 m → 7,4 m.
-static func beam_reach(cfg: Dictionary) -> float:
-	var beam: Dictionary = cfg.get("beam", {})
-	var length := float(cfg.get("length", 16.0))
-	var front := float(beam.get("muzzle_forward", 2.4))
-	var high := maxf(float(beam.get("muzzle_height", 3.0)), 0.01)
-	var hit_h := clampf(float(beam.get("hit_height", 1.9)), 0.0, high)
-	return length - (length - front) * hit_h / high
+## Visée (tick physique) : la cible suit le héros visé pendant `lock_time`, puis se fige ; le boss se tourne vers elle.
+func _lock_tick(elapsed: float, delta: float) -> void:
+	if not _locked:
+		if is_instance_valid(_lock_hero) and not bool(_lock_hero.get("_dead")):
+			_lock_point = LaserLock.clamp_range(global_position,
+					LaserLock.follow(_lock_point, _lock_hero.global_position, delta, _attack_cfg), _attack_cfg)
+		if LaserLock.is_locked(elapsed, _attack_cfg):
+			_locked = true
+			Audio.play("bos_mere_crachat_lock", _lock_point)
+			# Ligne de tir figée au sol : de là où le faisceau descend assez bas jusqu'au point visé
+			var off := Vector3(_lock_point.x - global_position.x, 0.0, _lock_point.z - global_position.z)
+			var reach := LaserLock.beam_reach(off.length(), _attack_cfg.get("beam", {}))
+			if off.length() > reach + 0.1:
+				var dir := off.normalized()
+				_marks.append(BossZones.mark_corridor(get_parent(), global_position + dir * reach, dir,
+						off.length() - reach, float(_attack_cfg.get("width", 2.0)), GREEN))
+	elif not _marks.is_empty():
+		var hold := maxf(LaserLock.dodge_window(_windup, _attack_cfg), 0.01)
+		BossZones.set_progress(_marks[-1], (elapsed - float(_attack_cfg.get("lock_time", 1.0))) / hold)
+	var to_point := Vector3(_lock_point.x - global_position.x, 0.0, _lock_point.z - global_position.z)
+	if to_point.length() > 0.1:
+		face(to_point.normalized(), delta * float(_attack_cfg.get("turn_rate", 6.0)))
 
 
-## Laser visuel : de la bouche du canon (os `beam.muzzle_bone` du modèle, sinon la bouche des données) au sol.
-func _aim_beam(dir: Vector3, delta: float) -> void:
+## Image affichée (après l'animation, `FxFollow`) : faisceau de la bouche du canon au point visé, charge de la
+## gueule pendant la visée, enveloppe du tir, cible au sol. Purement visuel.
+func _laser_frame(delta: float) -> void:
 	if not is_instance_valid(_beam):
 		return
-	var beam: Dictionary = _attack_cfg.get("beam", {})
-	var ground := global_position + dir * float(_attack_cfg.get("length", 16.0))
-	ground.y = 0.05
-	LaserBeamFx.aim(_beam, _muzzle(dir, beam), ground, delta)
+	var beam_cfg: Dictionary = _attack_cfg.get("beam", {})
+	var dir := Vector3(_lock_point.x - global_position.x, 0.0, _lock_point.z - global_position.z)
+	dir = dir.normalized() if dir.length() > 0.01 else forward()
+	LaserBeamFx.aim(_beam, _muzzle(dir, beam_cfg), Vector3(_lock_point.x, 0.05, _lock_point.z), delta)
+	if state == State.WINDUP:
+		var elapsed := _state_time
+		LaserBeamFx.set_charge(_beam, clampf(elapsed / maxf(_windup, 0.01), 0.0, 1.0))
+		var rc: Dictionary = _attack_cfg.get("reticle", {})
+		var k := clampf(elapsed / maxf(float(_attack_cfg.get("lock_time", 1.0)), 0.01), 0.0, 1.0)
+		var radius := lerpf(float(rc.get("radius_start", 3.4)), float(rc.get("radius_lock", 1.5)), k * k * (3.0 - 2.0 * k))
+		LaserBeamFx.set_reticle(_reticle, _lock_point, radius, 1.0 if _locked else 0.0, minf(elapsed * 6.0, 1.0))
+	elif state == State.ACTIVE:
+		LaserBeamFx.set_fire(_beam, LaserLock.fire_envelope(_jet_time, float(_attack_cfg.get("beam_time", 0.8)),
+				beam_cfg))
 
 
+func _free_laser() -> void:
+	if is_instance_valid(_beam):
+		_beam.queue_free()
+	_beam = null
+	if is_instance_valid(_reticle):
+		_reticle.queue_free()
+	_reticle = null
+
+
+## Bouche du canon telle que le modèle l'affiche (os `beam.muzzle_bone`), sinon la bouche des données.
 func _muzzle(dir: Vector3, beam: Dictionary) -> Vector3:
 	var skel := body.find_child("Skeleton3D", true, false) as Skeleton3D if is_instance_valid(body) else null
 	if skel != null:

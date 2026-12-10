@@ -2,38 +2,44 @@ extends GdUnitTestSuite
 ## Retours de Juan David en jeu (2026-12-10) : laser du Crapaud depuis le canon (portée réelle du faisceau), vague de
 ## pierre des ondes de choc (crête de la largeur et sous la hauteur de saut), pas de voile blanc figé à la mort.
 
-const MereCrachat := preload("res://src/gameplay/bosses/mere_crachat.gd")
 const ShockwaveFx := preload("res://src/vfx/shockwave_fx.gd")
 const LaserBeamFx := preload("res://src/vfx/laser_beam_fx.gd")
 const RimFlash := preload("res://src/vfx/rim_flash.gd")
 const GameData := preload("res://src/core/game_data.gd")
 
 
-func test_beam_reach_suit_la_geometrie_du_faisceau() -> void:
-	# Bouche 2,4 m devant à 3 m de haut, sol à 16 m : le faisceau passe sous 1,9 m à 16 − 13,6 × 1,9 / 3 = 7,387 m
-	var cfg := {"length": 16.0, "beam": {"muzzle_forward": 2.4, "muzzle_height": 3.0, "hit_height": 1.9}}
-	assert_float(MereCrachat.beam_reach(cfg)).is_equal_approx(7.3867, 0.001)
-	# Hauteur de coup au moins égale à la bouche : tout le faisceau touche dès la bouche
-	cfg["beam"]["hit_height"] = 5.0
-	assert_float(MereCrachat.beam_reach(cfg)).is_equal_approx(2.4, 0.001)
-
-
-func test_le_jet_des_donnees_touche_avant_le_bout_de_l_arc() -> void:
-	var jet: Dictionary = ((GameData.get_domain("bosses")["mere_crachat"] as Dictionary)["attacks"] as Dictionary)["jet"]
-	var reach := MereCrachat.beam_reach(jet)
-	assert_float(reach).is_greater(float(jet["start"]))
-	assert_float(reach).is_less(float(jet["length"]) * 0.6)
-
-
 func test_laser_pose_entre_bouche_et_impact() -> void:
+	# Arrange
 	var holder := auto_free(Node3D.new()) as Node3D
 	add_child(holder)
 	var beam := LaserBeamFx.make(holder, {"radius": 0.3})
+	# Act
 	LaserBeamFx.aim(beam, Vector3(0, 3, 0), Vector3(0, 0, -10), 0.0)
-	var core := beam.get_node("Coeur") as Node3D
-	assert_vector(core.global_position).is_equal_approx(Vector3(0, 1.5, -5), Vector3.ONE * 0.01)
-	assert_float(core.global_basis.y.length()).is_equal_approx(Vector3(0, 3, 10).length(), 0.01)
-	assert_vector((beam.get_node("Impact") as Node3D).global_position).is_equal_approx(Vector3(0, 0, -10), Vector3.ONE * 0.01)
+	# Assert : le ruban est tendu de la bouche à l'impact (posé en monde par le shader), éclats aux deux bouts
+	var mat := (beam.get_node("Faisceau") as MeshInstance3D).material_override as ShaderMaterial
+	assert_vector(mat.get_shader_parameter("p0")).is_equal(Vector3(0, 3, 0))
+	assert_vector(mat.get_shader_parameter("p1")).is_equal(Vector3(0, 0, -10))
+	assert_vector((beam.get_node("Bouche") as Node3D).global_position).is_equal_approx(Vector3(0, 3, 0), Vector3.ONE * 0.01)
+	assert_array(LaserBeamFx.endpoints(beam)).is_equal([Vector3(0, 3, 0), Vector3(0, 0, -10)])
+
+
+func test_laser_eteint_puis_visee_puis_tir() -> void:
+	# Arrange
+	var holder := auto_free(Node3D.new()) as Node3D
+	add_child(holder)
+	var beam := LaserBeamFx.make(holder, {})
+	LaserBeamFx.aim(beam, Vector3(0, 3, 0), Vector3(0, 0, -10), 0.0)
+	# Assert : éteint à la création
+	assert_bool((beam.get_node("Faisceau") as Node3D).visible).is_false()
+	# Act / Assert : visée = trait fin seulement
+	LaserBeamFx.set_charge(beam, 0.5)
+	assert_bool((beam.get_node("Visee") as Node3D).visible).is_true()
+	assert_bool((beam.get_node("Faisceau") as Node3D).visible).is_false()
+	# Act / Assert : tir = gros faisceau, plus de trait de visée
+	LaserBeamFx.fire(beam)
+	LaserBeamFx.set_fire(beam, 1.0)
+	assert_bool((beam.get_node("Faisceau") as Node3D).visible).is_true()
+	assert_bool((beam.get_node("Visee") as Node3D).visible).is_false()
 
 
 func test_vague_de_pierre_suit_le_rayon() -> void:

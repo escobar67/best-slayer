@@ -350,24 +350,62 @@ func test_intact_eggs_hatch_after_their_delay() -> void:
 	assert_int((boss.get("_eggs") as Array).size()).is_equal(0)
 
 
-func test_jet_hits_a_hero_in_its_sweep_and_spares_one_behind_her() -> void:
+## Fait vivre la préparation (visée du laser) de `from_s` à `to_s` secondes, tick par tick, comme la machine à états.
+func _windup(boss: Node3D, from_s: float, to_s: float) -> void:
+	var total := float(boss.get("_windup"))
+	var tick := int(round(from_s / TICK))
+	while tick * TICK < to_s:
+		tick += 1
+		boss.set("_state_ticks", tick)
+		boss.call("_windup_visual", clampf(tick * TICK / total, 0.0, 1.0), TICK, Vector3.ZERO)
+		await get_tree().physics_frame
+
+
+## Laser verrouillé (Juan David, 2026-12-10) : la cible suit le héros, se fige, puis le tir tombe sur le point figé.
+func test_jet_locks_on_the_hero_and_hits_one_who_stays() -> void:
 	# Arrange
-	var boss := await _boss("mere_crachat", Vector3(8.0, 0.0, 0.0))
+	var boss := await _boss("mere_crachat", Vector3(12.0, 0.0, 0.0))
 	var cfg := _cfg(boss, "jet")
 	_begin(boss, "jet")
 	var hp := _hp()
-	# Act
+	# Act : préparation complète, héros immobile, puis tir
+	await _windup(boss, 0.0, float(boss.get("_windup")))
 	_release(boss)
-	await _run(boss, float(cfg["sweep_time"]) + 0.1)
-	# Assert : le balayage passe sur le héros resté sur place
-	assert_float(_hp()).is_less(hp)
-	# Act : le héros passe dans son dos pendant la préparation
-	_begin(boss, "jet")
-	await _place_hero(boss.global_position + Vector3(8.0, 0.0, 0.0))
-	hp = _hp()
-	_release(boss)
-	await _run(boss, float(cfg["sweep_time"]) + 0.1)
+	await _run(boss, float(cfg["beam_time"]) + 0.1)
 	# Assert
+	assert_bool(bool(boss.get("_locked"))).is_true()
+	assert_float(_hp()).is_less(hp)
+
+
+func test_jet_target_follows_the_hero_until_it_locks() -> void:
+	# Arrange
+	var boss := await _boss("mere_crachat", Vector3(12.0, 0.0, 0.0))
+	var cfg := _cfg(boss, "jet")
+	_begin(boss, "jet")
+	# Act : le héros se décale de 4 m pendant la visée
+	await _place_hero(player.global_position + Vector3(0.0, 0.0, 4.0))
+	await _windup(boss, 0.0, float(cfg["lock_time"]) + TICK)
+	# Assert : la cible l'a rejoint, puis s'est figée
+	var lock: Vector3 = boss.get("_lock_point")
+	assert_float(Vector2(lock.x, lock.z).distance_to(Vector2(player.global_position.x, player.global_position.z))).is_less(0.3)
+	assert_bool(bool(boss.get("_locked"))).is_true()
+
+
+func test_jet_misses_a_hero_who_steps_out_after_the_lock() -> void:
+	# Arrange
+	var boss := await _boss("mere_crachat", Vector3(12.0, 0.0, 0.0))
+	var cfg := _cfg(boss, "jet")
+	_begin(boss, "jet")
+	await _windup(boss, 0.0, float(cfg["lock_time"]) + TICK)
+	var locked_at: Vector3 = boss.get("_lock_point")
+	# Act : une fois la cible figée, il sort de la ligne pendant le temps d'esquive
+	await _place_hero(player.global_position + Vector3(0.0, 0.0, 5.0))
+	var hp := _hp()
+	await _windup(boss, float(cfg["lock_time"]) + TICK, float(boss.get("_windup")))
+	_release(boss)
+	await _run(boss, float(cfg["beam_time"]) + 0.1)
+	# Assert : la cible n'a plus bougé, le tir l'a manqué
+	assert_vector(boss.get("_lock_point")).is_equal_approx(locked_at, Vector3.ONE * 0.001)
 	assert_float(_hp()).is_equal(hp)
 
 
