@@ -1222,12 +1222,19 @@
 			]
 		},
 		"bos_mere_crachat_attack_jet": {
-			"volume_db": -5.0,
+			"volume_db": -2.0,
 			"bus": "Effets",
-			"priority": 2,
+			"priority": 1,
 			"files": [
 				"bos_mere_crachat_attack_jet_1.wav"
 			]
+		},
+		"bos_mere_crachat_lock": {
+			"_doc": "Laser du Crapaud : la cible se fige sur le héros (tools/audio/build_laser_crapaud_sfx.py, banque de Juan David).",
+			"volume_db": -6.0,
+			"bus": "Effets",
+			"priority": 1,
+			"files": ["bos_mere_crachat_lock_1.wav"]
 		},
 		"bos_astrarique_windup_alignment": {
 			"volume_db": -8.0,

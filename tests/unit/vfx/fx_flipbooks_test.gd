@@ -227,3 +227,69 @@ func _free_pool(host: Node) -> void:
 	if root.has_meta(FxFlipbooks.POOL_META):
 		(root.get_meta(FxFlipbooks.POOL_META) as Node).free()
 		root.remove_meta(FxFlipbooks.POOL_META)
+
+
+## Lot 2 de l'audit AAA (2026-12-10) : la fumée grise non éclairée, plus claire que l'arène de nuit, faisait des nappes
+## de coton qui couvraient la mêlée. Une fumée de combat reste sombre (luminance sRGB ≤ 0,4) et à moitié transparente
+## au plus (alpha ≤ 0,75). Les poussières du dash, au ras du sol, ne sont pas concernées.
+const COMBAT_SMOKE_EFFECTS := ["hit_heavy", "hit_crit", "hit_finisher", "death", "explosion"]
+const SMOKE_SHEETS := ["smoke_puff", "smoke_trail"]
+const SMOKE_MAX_LUMA := 0.4
+const SMOKE_MAX_ALPHA := 0.75
+
+
+func test_combat_smoke_stays_dark_and_half_transparent() -> void:
+	# Arrange
+	var effects: Dictionary = _cfg()["effects"]
+	var checked := 0
+	for effect: String in COMBAT_SMOKE_EFFECTS:
+		for l: Dictionary in effects[effect]:
+			if not str(l.get("sheet", "")) in SMOKE_SHEETS:
+				continue
+			# Act
+			var c := Color(str(l.get("color", "#FFFFFF")))
+			var luma := 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+			# Assert
+			assert_float(luma).override_failure_message("%s : fumée trop claire (%.2f)" % [effect, luma]) \
+				.is_less_equal(SMOKE_MAX_LUMA)
+			assert_float(float(l.get("alpha", 1.0))).override_failure_message("%s : fumée trop opaque" % effect) \
+				.is_less_equal(SMOKE_MAX_ALPHA)
+			checked += 1
+	assert_int(checked).is_greater_equal(COMBAT_SMOKE_EFFECTS.size())
+
+
+func test_explosion_smoke_is_lit_by_its_fire_at_birth() -> void:
+	# Arrange
+	var smoke: Dictionary = {}
+	for l: Dictionary in _cfg()["effects"]["explosion"]:
+		if str(l.get("sheet", "")) == "smoke_puff":
+			smoke = l
+	# Assert : la lueur orange du feu sous la fumée s'éteint avant la moitié de sa vie
+	assert_bool(smoke.has("underglow")).is_true()
+	assert_float(float(smoke.get("underglow_energy", 0.0))).is_greater(0.0)
+	assert_float(float(smoke.get("underglow_until", 1.0))).is_less_equal(0.5)
+
+
+func test_underglow_layer_drives_the_shader_and_photosensitive_mode_halves_it() -> void:
+	# Arrange : configuration injectée
+	var base := _cfg()
+	FxFlipbooks.override_cfg = {
+		"enabled": true, "pool_max": 4, "photosensitive_energy": 0.5, "sheets": {"smoke_puff": base["sheets"]["smoke_puff"]},
+		"effects": {"lueur_lot2": [{"sheet": "smoke_puff", "count": 1, "life_s": 0.5, "color": "#2B2522",
+			"underglow": "#FF7A24", "underglow_energy": 2.0, "underglow_until": 0.4}],
+			"sans_lueur_lot2": [{"sheet": "smoke_puff", "count": 1, "life_s": 0.5}]},
+	}
+	var host: Node3D = auto_free(Node3D.new())
+	add_child(host)
+	# Act
+	FxFlipbooks.play(host, "lueur_lot2", Vector3.ZERO, Vector3.FORWARD, Color.WHITE, 1.0, 2, false)
+	FxFlipbooks.play(host, "lueur_lot2", Vector3.ZERO, Vector3.FORWARD, Color.WHITE, 1.0, 2, true)
+	FxFlipbooks.play(host, "sans_lueur_lot2", Vector3.ZERO, Vector3.FORWARD, Color.WHITE)
+	# Assert
+	var energies: Array[float] = []
+	for p in _emitters(host):
+		var m := p.material_override as ShaderMaterial
+		energies.append(float(m.get_shader_parameter("underglow_energy")) if m.get_shader_parameter("underglow_energy") != null else 0.0)
+	energies.sort()
+	assert_array(energies).is_equal([0.0, 1.0, 2.0])
+	_free_pool(host)

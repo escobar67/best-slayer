@@ -18,7 +18,18 @@
   pointé de 31° dans son Idle, reporté tel quel sur le Tripo ; `cuire_heros_tripo.gd > flat_feet` retire ce décalage
   de chaque image (clips de Demain-9 recuits). Mesure `tools/qa/mesure_pieds_heros.gd`. Test
   `tests/unit/player/heros_blanc_pointe_test.gd`. Captures `production/qa/evidence/demain-9-blanc-pieds-2026-12-10/`.
-  data_version 197.
+  data_version 198.
+- 2026-12-10 (Claude, fil « Audit AAA : lot de constats 2 », effets de combat) : **la fumée des explosions et des morts
+  ne fait plus de nappes grises**. Vue depuis la caméra de jeu (`tools/qa/capture_combat.gd`), la fumée des Pétards
+  (planche `smoke_puff`, rendu sans éclairage) sortait gris moyen, plus claire que la Cour de nuit, sur 3 à 4,7 m et
+  1,3 s : deux murs de coton couvraient la mêlée et le dash. `feedback.json > flipbooks > effects` : fumée d'explosion
+  sombre (#2B2522, alpha 0,75, 1,9-2,5 m, 1,0 s) éclairée par le feu à sa naissance (nouvelles clés de couche
+  `underglow`, `underglow_energy`, `underglow_until` ; uniformes du même nom dans `fx_flipbook.gdshaderinc`, réduites en
+  mode photosensible), fumées de mort et de coups lourds assombries et plus transparentes, poussières d'explosion et de
+  mort assombries. data_version 197. Tests : `fx_flipbooks_test.gd` (+3, les deux règles de données vues échouer sur
+  l'ancien réglage). Planche `production/qa/evidence/fumee-combat-2026-12-10/planche-avant-apres.jpg`. Remesure de la
+  couverture du héros par ses effets (`couverture-fantassin-lot2-avant.md`) : « attaque après dash » 18 %, le
+  dépassement à 52 % noté le 2026-12-09 ne se reproduit plus. À juger en jeu (GPU) : fumée sur le Radôme de jour.
 - 2026-12-10 (Claude, fil « Audit AAA : lot de constats 1 », constat 21, suite) : **chaque objet à effet spécial a
   son propre emblème** sur les cartes d'amélioration. Avant, les 6 légendaires de famille (#283) portaient l'icône de
   l'objet de stats de leur famille (« Lame du Carnage » = épée de « Puissance brute ») et les objets d'une même pièce du
@@ -30,6 +41,15 @@
   `production/qa/evidence/icones-objets-2026-12-10/` (`tools/qa/capture_icones_objets.gd`). Pas de data_version.
   Constat 20 revérifié sans changement : verrou périmé abandonné après 180 s (`profile_service.gd`), message au coin
   bas droit 5 s (`save_indicator.gd`).
+- 2026-12-10 (Claude, fil « Refaire le laser du Crapaud ») : **le laser de la Mère-Crachat vise un héros** : plus de
+  balayage ; une cible au sol suit un seul héros (tiré au hasard, `LaserLock.pick_index`) puis se fige après
+  `lock_time` (son `bos_mere_crachat_lock`), 0,45 s pour sortir, puis gros laser jusqu'au point figé (un coup par héros,
+  `src/gameplay/bosses/laser_lock.gd`). Rendu refait : ruban en coordonnées monde collé à la gueule à chaque image après
+  l'animation (`src/vfx/fx_follow.gd`, écart mesuré 0 m), shaders `laser_beam`, `laser_flare`, `laser_reticle`,
+  brûlure au sol. Sons montés depuis la banque de Juan (`tools/audio/build_laser_crapaud_sfx.py`). Données
+  `bosses.json > mere_crachat > attacks > jet`, data_version 197. Tests `laser_lock_test.gd`,
+  `boss_new_attacks_test.gd`, `boss_retours_jeu_test.gd`. Captures `production/qa/evidence/laser-crapaud/`
+  (`tools/qa/capture_laser_crapaud.gd -- apres`). Reste : rendu chez l'invité en coop non vérifié.
 - 2026-12-10 (Claude, fil « lot de constats libres », audit AAA constat 6, Cour de nuit) : **courbe en S de la Cour
   de nuit** (`arena_grade.json > profiles.night.s_stops`), comme la Fonderie et le Radôme, mais centrée sur les tons
   sombres de la scène : ombres plus noires à 0,08, pierre et personnages plus clairs à 0,3 ; noir, gris moyen et blanc
