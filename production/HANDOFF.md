@@ -11,6 +11,26 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA constat 16, 2e passe après la planche de la PR 304) : **zones au sol, deuxième
+  passe**. Acide : liquide vivant (bord rongé `acid_bite`, bulles qui gonflent puis crèvent avec un éclair, veines et
+  scintillements, ménisque et écume, anneau de sol attaqué), couche `gerbes` (projections continues), vapeur verte plus
+  dense. Foudre après l'éclat : résidu sombre net, fissures fines en étoile (`crack_count`, `crack_width_m`) qui
+  crépitent, arcs rares. Foudre en charge : l'effet naissait dans `_ready` de `hazard.gd`, avant que l'appelant pose la
+  position, donc au centre de l'arène (l'« arc géant » vers la caméra) ; il naît maintenant à la première image
+  physique, et les arcs restent dans l'anneau (`ring` 0,15-0,6). Feu : deux couches de flammes (cœur haut `tall` 1,9,
+  langues du bord), hauteur tirée au hasard (`tall_jitter`) et balancement (`sway`) ; air qui tremble plus fort
+  (`distortion` 0,02, `ripple`, `fog_disabled`). `fx_telegraph_decal.gdshader` passe en `fog_disabled` (utilisé
+  seulement par `src/vfx/telegraph_decal.gd`, aucune scène). Pire cas 8 × 55 = 440 particules (budget 450).
+  Régression testée (`test_lightning_charge_is_born_where_the_caller_places_the_zone`, vue rouge sur l'ancien code).
+  Preuves : `production/qa/evidence/vfx-aaa-zones-v2-2026-12-10/`. data_version 182.
+- 2026-12-10 (Claude, audit AAA constat 11, fin) : **objets ramassés dans un fil discret à gauche**, au-dessus des
+  offres en réserve, au lieu des bandeaux du haut-centre (« PUISSANCE BRUTE », « ÉRUPTION ARDENTE » empilés en combat).
+  Une ligne par objet (nom à la couleur de rareté, effet dessous, plaque sombre), 3 au plus, 3 s chacune ; le fil
+  attend pendant une pause. Nouveau `src/ui/hud_pickup_feed.gd`, branché dans `hud.gd > _on_item_added` ; réglages
+  `hud.json > pickup_feed` ; `data_version` 185. Les vagues, événements, boss et transformations restent dans le
+  bandeau. Tests `tests/unit/ui/hud_pickup_feed_test.gd` (3 cas) et `hud_announce_test.gd` (ramassage hors bandeau, à
+  gauche). Captures (`tools/qa/capture_texte_objet.gd`, Radôme) : `production/qa/evidence/fil-objets-2026-12-10/`
+  (1600×900 avant/après, 1280×720). Constat 11 clos.
 - 2026-12-10 (Claude, audit AAA constat 11, suite de #274) : **6 chiffres de dégâts au plus à l'écran, les plus gros
   gardés.** Un nouveau chiffre plus gros que le plus petit affiché le remplace (fondu 0,08 s), sinon il n'apparaît pas ;
   la cible garde son regroupement, donc ses coups suivants s'additionnent et peuvent reprendre une place.
