@@ -11,6 +11,8 @@ const GRATE_SHADER := preload("res://assets/shaders/fonderie_grate.gdshader")
 const STONE_SHADER := preload("res://assets/shaders/fonderie_stone.gdshader")
 const StoneRelief := preload("res://src/levels/arena/stone_relief.gd")
 const GameData := preload("res://src/core/game_data.gd")
+## Vacillement des flammes (même loi que les braseros de la Cour, audit AAA 2026-12-09, constat 6)
+const ArenaCour := preload("res://src/levels/arena/arena_cour.gd")
 
 ## Demi-côté de la cour jouable (face intérieure du muret) — doit suivre FonderieTest.HALF.
 @export var half := 24.0:
@@ -46,9 +48,17 @@ var grate: ShaderMaterial
 var far: StandardMaterial3D
 var _root: Node3D
 var _ready_done := false
+## Feux de forge du bord de piste (hors de « Generated » : leurs flammes vacillent, elles ne sont pas fusionnées)
+var _forges_root: Node3D
+var _forge_lights: Array[OmniLight3D] = []
+var _forge_flames: Array[Node3D] = []
+var _time := 0.0
+## Côté en cours de construction (le haut-fourneau remplace le contenu d'une alcôve d'un seul côté)
+var _cur_side := 0
 
 
 func _ready() -> void:
+	set_process(false)   # rallumé par _forges() en jeu s'il y a des feux
 	_ready_done = true
 	_rebuild()
 
@@ -58,6 +68,10 @@ func _rebuild() -> void:
 		return
 	if is_instance_valid(_root):
 		_root.queue_free()
+	if is_instance_valid(_forges_root):
+		_forges_root.queue_free()
+	_forge_lights.clear()
+	_forge_flames.clear()
 	_root = Node3D.new()
 	_root.name = "Generated"
 	add_child(_root)
@@ -68,6 +82,7 @@ func _rebuild() -> void:
 		_corner(Vector3(c.x, 0.0, c.y))
 	_castle()
 	_dress_plinths()
+	_forges()
 
 
 func _make_materials() -> void:
@@ -143,6 +158,7 @@ func _side(side: int) -> void:
 	for i in posts + 1:
 		_box(h, Vector3(0.08, 0.7, 0.08), Vector3(-half + i * (length / posts), 0.9, 0.2), rust)
 	# piliers, travées
+	_cur_side = side
 	for i in bays + 1:
 		_pier(h, -half + i * bay, i, side)
 	for i in bays:
@@ -223,6 +239,10 @@ func _bay(h: Node3D, x: float, bay: float, kind: int, i: int) -> void:
 	h.add_child(l)
 	# Profondeur (m depuis la face du muret) : au fond, la lumière dessine la machine et le mur au lieu de la seule arcade
 	l.position = Vector3(x, ny - float(alc.get("light_drop", 0.4)), float(alc.get("light_z", PIER_Z + 1.2)))
+	var furnace := _forge_cfg().get("furnace", {}) as Dictionary
+	if not furnace.is_empty() and int(furnace.get("side", -1)) == _cur_side and int(furnace.get("bay", -1)) == i:
+		_furnace(h, x, furnace)
+		return
 	match kind:
 		0:
 			_press(h, Vector3(x, 0, ALCOVE - 2.3), i)
@@ -422,6 +442,147 @@ func _dress_plinths() -> void:
 		top.material_override = _toon(Color(0.2, 0.21, 0.23), 0.0, 0.95, 0.0)
 		holder.add_child(top)
 		top.position.y = cm.height * 0.5 + 0.005
+
+
+# --- Feux de forge et haut-fourneau (audit AAA 2026-12-09, constat 6 : éclairage plat) ------------------------
+# Clé chaude et rasante : feux de forge posés en BORD de piste, derrière le muret (hors collision, hors aire de jeu),
+# qui posent des flaques de lumière orangée sur les bords et les arcades ; le centre reste sombre et mat pour les
+# télégraphes (art bible § 0 et § 6). Point focal : la gueule du haut-fourneau dans une alcôve nord, face à la caméra de
+# départ, avec sa coulée. Énergie, couleur et portée des lumières : `arena_fonderie.json > lighting_peint > brazier_*`
+# et `focal_*` (posées par arena_look.gd > _set_braziers) ; formes et couleurs des braises : `arena_fonderie.json > forges`.
+
+## Réglages des feux de forge (`arena_fonderie.json > forges`, {} si absent : aucun feu).
+func _forge_cfg() -> Dictionary:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		GameData.load_all()
+	return GameData.get_domain("arena_fonderie").get("forges", {}) as Dictionary
+
+
+## Feux de forge : pour chaque côté, un foyer au milieu des travées listées en `forges.x` (m le long du mur), à
+## `forges.z` m derrière la face intérieure du muret.
+func _forges() -> void:
+	var cfg := _forge_cfg()
+	if cfg.is_empty():
+		return
+	_forges_root = Node3D.new()
+	_forges_root.name = "Forges"
+	add_child(_forges_root)
+	for side in 4:
+		var h := Node3D.new()
+		h.name = "ForgesCote%d" % side
+		_forges_root.add_child(h)
+		h.rotation.y = side * PI * 0.5
+		h.position = Vector3(0, 0, half).rotated(Vector3.UP, side * PI * 0.5)
+		for x: Variant in cfg.get("x", []):
+			_forge(h, Vector3(float(x), 0.0, float(cfg.get("z", 1.4))), cfg)
+	set_process(not Engine.is_editor_hint() and not _forge_lights.is_empty())
+
+
+## Un foyer : socle de pierre, cuve de fonte, braises et deux langues de flamme émissives, lumière « Brasero<n> ».
+func _forge(h: Node3D, foot: Vector3, cfg: Dictionary) -> void:
+	var base_h := float(cfg.get("base_height", 0.9))
+	_box(h, Vector3(1.3, base_h, 1.1), foot + Vector3(0, base_h * 0.5, 0), stone)
+	var bowl := CylinderMesh.new()
+	bowl.top_radius = 0.62
+	bowl.bottom_radius = 0.42
+	bowl.height = 0.4
+	bowl.radial_segments = 12
+	var b := MeshInstance3D.new()
+	b.mesh = bowl
+	b.material_override = rust
+	h.add_child(b)
+	b.position = foot + Vector3(0, base_h + 0.2, 0)
+	var embers := CylinderMesh.new()
+	embers.top_radius = 0.54
+	embers.bottom_radius = 0.54
+	embers.height = 0.04
+	embers.radial_segments = 12
+	var e := MeshInstance3D.new()
+	e.mesh = embers
+	e.material_override = _fire_mat(Color(str(cfg.get("ember_color", "#FF6A1F"))), float(cfg.get("ember_energy", 3.0)))
+	e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	h.add_child(e)
+	e.position = foot + Vector3(0, base_h + 0.39, 0)
+	var pivot := Node3D.new()
+	h.add_child(pivot)
+	pivot.position = foot + Vector3(0, base_h + 0.4, 0)
+	var flame_cols: Array = cfg.get("flame_colors", ["#FF9A3C", "#FFD08A"])
+	for k in flame_cols.size():
+		var tongue := SphereMesh.new()
+		tongue.radius = 0.44 - k * 0.15
+		tongue.height = 1.5 - k * 0.5
+		tongue.radial_segments = 10
+		tongue.rings = 6
+		var t := MeshInstance3D.new()
+		t.mesh = tongue
+		t.material_override = _fire_mat(Color(str(flame_cols[k])), float(cfg.get("flame_energy", 4.0)) + k * 2.0)
+		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pivot.add_child(t)
+		t.position = Vector3(0, tongue.height * 0.42, 0)
+	_forge_flames.append(pivot)
+	var l := OmniLight3D.new()
+	l.name = "Brasero%d" % (_forge_lights.size() + 1)
+	l.light_color = Color(str(cfg.get("ember_color", "#FF6A1F")))
+	l.light_energy = 3.0
+	l.omni_range = 10.0
+	l.omni_attenuation = float(cfg.get("light_attenuation", 0.9))
+	l.shadow_enabled = false
+	l.light_specular = float(cfg.get("light_specular", 0.2))
+	l.set_meta(&"base_energy", l.light_energy)
+	h.add_child(l)
+	# un peu en avant du foyer, côté cour : la flaque de lumière tombe sur le bord de la piste et sur l'arcade
+	l.position = foot + Vector3(0, float(cfg.get("light_height", 2.2)), -float(cfg.get("light_forward", 0.6)))
+	_forge_lights.append(l)
+
+
+## Haut-fourneau (point focal) : massif de pierre dans l'alcôve, gueule incandescente, hotte de rouille, coulée qui
+## descend vers le muret ; lumière « LueurFocale » (couleur, énergie, portée : `lighting_peint > focal_*`).
+func _furnace(h: Node3D, x: float, f: Dictionary) -> void:
+	var w := float(f.get("width", 4.6))
+	var tall := float(f.get("height", 5.4))
+	var z := ALCOVE - 1.7
+	_box(h, Vector3(w, tall, 2.6), Vector3(x, tall * 0.5, z), stone)
+	_box(h, Vector3(w + 0.4, 0.5, 3.0), Vector3(x, tall + 0.25, z), rust)
+	_box(h, Vector3(w * 0.45, WALL_TOP - tall - 0.5, 1.6), Vector3(x, (WALL_TOP + tall + 0.5) * 0.5, z + 0.3), rust)
+	var mouth_col := Color(str(f.get("mouth_color", "#FF7A2A")))
+	var mouth := _box(h, Vector3(w * 0.5, float(f.get("mouth_height", 1.8)), 0.1),
+		Vector3(x, 0.4 + float(f.get("mouth_height", 1.8)) * 0.5, z - 1.31), _fire_mat(mouth_col, float(f.get("mouth_energy", 5.0))))
+	mouth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# coulée de métal en fusion : rigole émissive de la gueule jusqu'au pied du muret (derrière lui : hors du jeu)
+	var run_from := z - 1.36
+	var run_to := float(f.get("run_to", 0.9))
+	var run := _box(h, Vector3(float(f.get("run_width", 0.45)), 0.03, run_from - run_to),
+		Vector3(x, 0.02, (run_from + run_to) * 0.5), _fire_mat(mouth_col, float(f.get("run_energy", 3.0))))
+	run.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_box(h, Vector3(float(f.get("run_width", 0.45)) + 0.3, 0.06, run_from - run_to), Vector3(x, 0.0, (run_from + run_to) * 0.5), steel)
+	var l := OmniLight3D.new()
+	l.name = "LueurFocale"
+	l.light_color = mouth_col
+	l.light_energy = 6.0
+	l.omni_range = 16.0
+	l.omni_attenuation = float(f.get("light_attenuation", 0.8))
+	l.shadow_enabled = false
+	l.light_specular = 0.2
+	h.add_child(l)
+	l.position = Vector3(x, float(f.get("light_height", 2.4)), float(f.get("light_z", 1.6)))
+
+
+func _fire_mat(color: Color, energy: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color.BLACK
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = energy
+	return m
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	for i in _forge_flames.size():
+		var k := ArenaCour.brazier_flicker(_time, i)
+		_forge_flames[i].scale = Vector3(1.0 + (k - 1.0) * 0.5, k, 1.0 + (k - 1.0) * 0.5)
+		var l := _forge_lights[i]
+		l.light_energy = float(l.get_meta(&"base_energy", 3.0)) * (1.0 + (k - 1.0) * 0.6)
 
 
 # --- primitives ---------------------------------------------------------------
