@@ -1,5 +1,5 @@
 extends RefCounted
-## État d'emplacement envoyé par l'hôte à un invité (`net_session._send_slot_states`, plan multijoueur E16) : seules
+## État d'emplacement envoyé par l'hôte à un invité (`net_tick.gd > _send_slot_states`, plan multijoueur E16) : seules
 ## les clés de premier niveau qui ont changé partent, plus de dictionnaire complet (≈ 2 ko avec la forge) à chaque
 ## gemme d'XP. Mesure du 2026-12-06 (`tools/net/run_two.sh match 30`, Cour) : l'état d'emplacement coûtait 2 à
 ## 8 ko/s sur un budget de 40 ko/s. L'invité applique déjà l'état clé par clé (`match_server.apply_remote_state`,

@@ -17,6 +17,12 @@
   (`boss_model.gd` installe `chaine_vivante.gd`) ; `glow_tint` sombre (#100402 : plus clair, le robot virait au rose).
   Tireur : aucun GLB Tripo sur le PC ni dans le compte Tripo connecté, Juan David doit le télécharger depuis tripo3d.ai.
   Captures `production/qa/evidence/boss-tripo-branches-2026-12-10/planche-contremaitre.jpg`. data_version 190.
+- 2026-12-10 (Claude, audit AAA constat 24, `net_session.gd`) : **`net_session.gd` passe de 2 712 à 1 505 lignes, sans
+  changement de comportement** : six modules sans nœud dans `src/net/` (`net_auth.gd` poignée de main et connexions,
+  `net_resume.gd` reconnexion, reprise et gains de méta, `net_lobby.gd` salon et démarrage, `net_tick.gd` tick fixe et
+  réception, `net_requests.gd` demandes des invités et signaux, `net_stats.gd` journal et F3). L'état reste sur la
+  session (lu et écrit par `_s`) ; les 24 `@rpc`, l'API publique et `_on_local_frame` restent sur le nœud et relaient.
+  Test `tests/unit/net/net_session_split_test.gd`. Aucune donnée touchée (pas de data_version). Constat 24 terminé.
 - 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, fin) : **`arena_grade.json` et blocs `lighting_*`**
   (`arena_layout.json`, `arena_fonderie.json`) ramenés à des notes d'une ligne ; ancien texte dans
   `design/gdd/arene-procedurale.md` (« Historique des réglages »). `doc_fields_test.gd` couvre `arena_grade` et ne saute
