@@ -33,6 +33,15 @@
   `production/qa/evidence/icones-objets-2026-12-10/` (`tools/qa/capture_icones_objets.gd`). Pas de data_version.
   Constat 20 revérifié sans changement : verrou périmé abandonné après 180 s (`profile_service.gd`), message au coin
   bas droit 5 s (`save_indicator.gd`).
+- 2026-12-10 (Claude, fil « Refaire le laser du Crapaud ») : **le laser de la Mère-Crachat vise un héros** : plus de
+  balayage ; une cible au sol suit un seul héros (tiré au hasard, `LaserLock.pick_index`) puis se fige après
+  `lock_time` (son `bos_mere_crachat_lock`), 0,45 s pour sortir, puis gros laser jusqu'au point figé (un coup par héros,
+  `src/gameplay/bosses/laser_lock.gd`). Rendu refait : ruban en coordonnées monde collé à la gueule à chaque image après
+  l'animation (`src/vfx/fx_follow.gd`, écart mesuré 0 m), shaders `laser_beam`, `laser_flare`, `laser_reticle`,
+  brûlure au sol. Sons montés depuis la banque de Juan (`tools/audio/build_laser_crapaud_sfx.py`). Données
+  `bosses.json > mere_crachat > attacks > jet`, data_version 197. Tests `laser_lock_test.gd`,
+  `boss_new_attacks_test.gd`, `boss_retours_jeu_test.gd`. Captures `production/qa/evidence/laser-crapaud/`
+  (`tools/qa/capture_laser_crapaud.gd -- apres`). Reste : rendu chez l'invité en coop non vérifié.
 - 2026-12-10 (Claude, fil « lot de constats libres », audit AAA constat 6, Cour de nuit) : **courbe en S de la Cour
   de nuit** (`arena_grade.json > profiles.night.s_stops`), comme la Fonderie et le Radôme, mais centrée sur les tons
   sombres de la scène : ombres plus noires à 0,08, pierre et personnages plus clairs à 0,3 ; noir, gris moyen et blanc
