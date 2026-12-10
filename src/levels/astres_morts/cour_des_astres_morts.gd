@@ -39,8 +39,8 @@ func _process(_delta: float) -> void:
 
 func _update_status() -> void:
 	var state: int = _astrarique.get("state")
-	var invulnerable: bool = _astrarique.call("is_invulnerable_now")
-	var cue := "Cœur protégé" if invulnerable else "Cœur exposé"
+	var closed: bool = _astrarique.call("is_guard_closed")
+	var cue := "Cœur protégé" if closed else "Cœur exposé"
 	_status.text = "L’ASTRARIQUE  ·  Phase %d  ·  %d / %d PV  ·  %s" % [
 		int(_astrarique.get("phase")), ceili(float(_astrarique.get("health"))),
 		ceili(float(_astrarique.get("max_health"))), "Apparition" if state == 0 else cue,

@@ -17,7 +17,26 @@
   inchangés. Mesure sur la vue « vague » (`tools/qa/capture_eclairage.gd cour`) : luminance moyenne 0,125 → 0,124,
   écart-type 0,073 → 0,085 (+16 %), 95e centile 0,26 → 0,31. Un premier essai à 0,22 / 0,75 assombrissait toute
   l'image (moyenne 0,095) : la scène vit sous 0,4. Test `arena_grade_test.gd > test_night_has_an_s_curve...`.
-  Captures `production/qa/evidence/cour-courbe-s-2026-12-10/`. data_version 190.
+  Captures `production/qa/evidence/cour-courbe-s-2026-12-10/`. data_version 192.
+- 2026-12-10 (Claude, fil « Corriger la vie de l'Arcanique ») : **l'Astrarique fermée n'est plus intouchable** : elle
+  encaisse ×0,1 des dégâts hors récupération et Étourdi (`bosses.json > astrarique > guard`, `boss_guard.gd`). État
+  fermé lisible : coque violette autour d'elle qui s'illumine à chaque coup (`boss_guard_shell.gd` + shader), barre de
+  boss voilée de violet et hachurée, « PROTÉGÉE · DÉGÂTS ×0,1 » puis « OUVERTE ! FRAPPE » (`hud_boss_bar.gd`).
+  GDD Boss scriptés mis à jour. Captures `production/qa/evidence/astrarique-garde-2026-12-10/`
+  (`tools/qa/capture_astrarique_garde.gd`). data_version 191. Suite : Juan David juge en jeu (F1 > Astrarique).
+- 2026-12-10 (Claude, Contremaître robot branché) : le robot Tripo (PR 286) remplace l'ancien Contremaître. 15 clips
+  par images clés sur son squelette Mixamo (`tools/blender/anime_boss_tripo.py -- robot`, à relancer depuis le GLB
+  sans clips de /mnt/project-files/robot-steampunk/) ; `scene_repli` = ancien rig ; chaîne simulée branchée
+  (`boss_model.gd` installe `chaine_vivante.gd`) ; `glow_tint` sombre (#100402 : plus clair, le robot virait au rose).
+  Tireur : aucun GLB Tripo sur le PC ni dans le compte Tripo connecté, Juan David doit le télécharger depuis tripo3d.ai.
+  Captures `production/qa/evidence/boss-tripo-branches-2026-12-10/planche-contremaitre.jpg`. data_version 190.
+- 2026-12-10 (Claude, fil « Refaire l'accueil au niveau AAA ») : **écran d'accueil refait** après critique d'un agent
+  extérieur (`production/audits/2026-12-10-accueil-aaa.md`) : menu aligné à gauche, voile sombre, un seul état actif
+  (survol = focus), bandeau acier pâle désaturé, appuyé écrasé, liens secondaires en grille à deux colonnes, cartouche
+  « TEST » sur l'Entraînement, stats en pied de page, aide des touches clavier / manette, apparition en cascade
+  (`main_menu.gd`, `ui_theme.gd` MenuItem, `celeste_box.gd` bandeau ancré à gauche, `fr.po` / `en.po`). Captures
+  `production/qa/evidence/accueil-aaa/` (`tools/qa/capture_accueil_aaa.gd -- apres fr`). Reste : indicateur
+  « Sauvegarde » au lancement (autoload `SaveIndicator`).
 - 2026-12-10 (Claude, audit AAA constat 24, `net_session.gd`) : **`net_session.gd` passe de 2 712 à 1 505 lignes, sans
   changement de comportement** : six modules sans nœud dans `src/net/` (`net_auth.gd` poignée de main et connexions,
   `net_resume.gd` reconnexion, reprise et gains de méta, `net_lobby.gd` salon et démarrage, `net_tick.gd` tick fixe et
@@ -3223,6 +3242,16 @@
 - 2026-12-10 (Claude, audit AAA constat 6, Radôme) : **éclairage en couches et îlots de props, jour céleste gardé** — soleil plus bas et plus chaud (`look_aaa > sun_*`), contre-jour froid sans ombre (`rim_*`), 8 projecteurs en bord de piste derrière le muret (`decor_detail > floodlights`, `accent_*`), ambiante 0,32 → 0,18, brouillard de hauteur toutes qualités, courbe en S dans un profil `radome` (= day + `s_stops`, télégraphes du jour via `telegraph_profile`), 4 îlots bas à 11-15 m (fûts, caisses, parabole, poutrelles ; `arena_radome.json > islands`, constructeur partagé `fonderie_islands.gd`) ; data_version 181 ; tests verts (`tests/integration/levels/radome_islands_test.gd`), planche `production/qa/evidence/eclairage-radome-2026-12-10/` ; branche `claude/project-thread-uqky62-eclairage-radome` poussée, PR à ouvrir (`fonderie_islands.gd` et `arena_grade.gd > curve` sont aussi dans la PR Fonderie : garder la version du Radôme, qui ajoute les fûts et la parabole) ; suite : valider en jeu, projecteurs peu visibles de jour.
 
 ## En cours
+- 2026-12-10 (Claude, fil « Animations de mort des 4 boss », branche `claude/project-thread-qvelb4`) : **vraies morts des
+  boss**, demandé par Juan David (plus de voile blanc, les couleurs restent). Le voile blanc (flash du coup fatal resté
+  allumé, `rim_flash.gd > clear()`) est corrigé par le fil « Brancher les nouveaux modèles 3D ». Ici : clés `death` de
+  `arcanique()` (3,4 s : sursaut, spasme lumineux, chute lourde, rebond, l'anneau bascule) et `rouages()` (3,6 s :
+  rejeté en arrière, titube, tombe à genoux, s'effondre en avant) dans `tools/blender/anime_boss_tripo.py`. GLB du
+  Recycleur à régénérer après la PR du fil modèles 3D (carte de lueur du four), robot du Contremaître après la PR 326,
+  Crapaud par le fil « Refaire les attaques du Crapaud ». Capture `tools/qa/capture_boss_mort.gd -- <boss>`.
+  Astrarique fusionnée (PR 327). Contremaître robot : clé `death` de `robot()` (3,6 s : rejeté en arrière, titube, à
+  genoux, face contre terre), GLB régénéré depuis `/mnt/project-files/robot-steampunk/bos_contremaitre_robot.glb`
+  (sans clips), planche `production/qa/evidence/boss-mort-2026-12-10/planche-contremaitre.jpg`.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >

@@ -111,3 +111,10 @@ une carte. Rien ne change dans le jeu tant qu'il n'a pas répondu.
    s'ouvrait pas dans Godot 4.7.2 : la couleur manquait). Premier jet, à juger en jeu par Juan David.
 3. Les matériaux (`bosses.json > materials`, `glow`) sont à refaire pour les textures Tripo, qui n'ont pas de carte de
    lueur.
+
+## Contremaître robot (2026-12-10)
+
+Le robot steampunk (PR 286) est branché : 15 clips posés par `anime_boss_tripo.py -- robot` sur le squelette Mixamo
+(pose de repos bras baissés, Pilon à la main droite, Grappin et Chaîne à la main gauche). Les 5 os de la chaîne ne
+sont pas animés : `chaine_vivante.gd` les simule. Source sans clips : `/mnt/project-files/robot-steampunk/bos_contremaitre_robot.glb`.
+
