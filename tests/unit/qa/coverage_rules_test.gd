@@ -92,3 +92,48 @@ func test_enemy_animated_between_renders_is_kept_out_of_the_silhouette() -> void
 	var r := Rules.coverage(h0, m0, m0, TOL, 1, null, Rect2i(), hf, mf)
 	# Assert
 	assert_int(int(r["silhouette"])).is_equal(1)
+
+
+## Héros derrière un ennemi translucide dont le fondu bouge entre deux rendus : ces pixels ne sont ni silhouette ni
+## couverture (audit AAA constat 16 : 50 à 62 % d'un passage à l'autre, Label3D seul 71 à 78 %).
+func test_pixels_that_move_between_two_identical_renders_are_not_counted() -> void:
+	# Arrange
+	var h0 := _image(Color.BLACK)
+	var m0 := _image(Color.BLACK)
+	for p in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)]:
+		m0.set_pixelv(p, Color.WHITE)
+	var m0b := m0.duplicate() as Image
+	m0b.set_pixel(1, 0, Color(0.2, 0.2, 0.2))
+	m0b.set_pixel(2, 0, Color(0.2, 0.2, 0.2))
+	var m1 := m0.duplicate() as Image
+	m1.set_pixel(1, 0, Color(0.5, 0.0, 0.0))
+	m1.set_pixel(3, 0, Color(0.5, 0.0, 0.0))
+	# Act
+	var r := Rules.coverage(h0, m0, m1, TOL, 1, null, Rect2i(), null, null, m0b)
+	# Assert
+	assert_int(int(r["unstable"])).is_equal(2)
+	assert_int(int(r["silhouette"])).is_equal(2)
+	assert_int(int(r["covered"])).is_equal(1)
+
+
+## Un effet qui change l'image avec les ennemis mais pas sans eux n'est pas peint sur le héros : il éclaire ou teinte un
+## ennemi translucide devant lui.
+func test_effect_seen_only_through_an_enemy_is_not_hero_coverage() -> void:
+	# Arrange
+	var h0 := _image(Color.BLACK)
+	var m0 := _image(Color.BLACK)
+	m0.set_pixel(0, 0, Color.WHITE)
+	m0.set_pixel(1, 0, Color.WHITE)
+	var m1 := m0.duplicate() as Image
+	m1.set_pixel(0, 0, Color(0.0, 0.6, 0.0))
+	m1.set_pixel(1, 0, Color(0.0, 0.6, 0.0))
+	var mf := _image(Color.WHITE)
+	var mf1 := mf.duplicate() as Image
+	mf1.set_pixel(1, 0, Color(0.0, 0.6, 0.0))
+	# Act
+	var r := Rules.coverage(h0, m0, m1, TOL, 1, null, Rect2i(), null, null, null, mf1)
+	var r2 := Rules.coverage(h0, m0, m1, TOL, 1, null, Rect2i(), null, mf, null, mf1)
+	# Assert
+	assert_int(int(r["covered"])).is_equal(2)
+	assert_int(int(r2["silhouette"])).is_equal(2)
+	assert_int(int(r2["covered"])).is_equal(1)
