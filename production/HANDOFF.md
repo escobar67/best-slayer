@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **le combat s'arrête net à la fin de
+  la partie**. À la victoire, les ennemis restants frappaient encore le héros derrière l'écran de fin (on les
+  entendait). `MatchServer.end_match > _freeze_combat` : `Combat.halt_for(server)` fait refuser tout coup tant que la
+  partie finie est dans l'arbre (référence faible : une partie libérée ne fige plus rien), et les ennemis vivants,
+  projectiles, zones et héros de la partie passent en `PROCESS_MODE_DISABLED` (un boss déjà mort finit sa mort). Test
+  `tests/integration/match/victory_freeze_test.gd` (4 cas, dont un témoin sans fin de partie). Suite : refonte de
+  l'écran de victoire (maquette soumise à Juan David).
 - 2026-12-10 (Claude, fil « Demain-9 blanc et sur la pointe des pieds ») : **Demain-9 n'est plus blanche** : le liseré
   du matériau (`look > rim` 1,0, `rim_tint` 0) ajoute dans Godot 4.7 toute la lumière de chaque lampe en blanc, sans
   tenir compte de son angle, sur tout un modèle rugueux (cheveux et combinaison noirs rendus blancs). Les 4 héros

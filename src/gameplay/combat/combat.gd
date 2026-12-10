@@ -14,6 +14,25 @@ const CombatEvents := preload("res://src/gameplay/combat/combat_events.gd")
 const AreaCover := preload("res://src/gameplay/combat/area_cover.gd")
 
 static var _events: RefCounted
+## Partie qui fige le combat une fois close (`MatchServer.end_match`) : plus aucun coup ne s'applique tant qu'elle est
+## dans l'arbre et finie. Référence faible : une partie libérée (scène changée, test terminé) ne fige plus rien.
+static var _halted_by: WeakRef
+
+
+## Fige le combat tant que la partie `server` est finie (`is_over()`) et dans l'arbre. Appelé par `MatchServer.end_match` :
+## après la victoire, les ennemis restants frappaient encore le héros derrière l'écran de fin (retour du 2026-12-10).
+static func halt_for(server: Node) -> void:
+	_halted_by = weakref(server) if server != null else null
+
+
+## Vrai si le combat est figé : une partie close est encore en cours d'affichage.
+static func halted() -> bool:
+	if _halted_by == null:
+		return false
+	var s: Object = _halted_by.get_ref()
+	if s == null or not (s is Node) or not (s as Node).is_inside_tree() or not s.has_method("is_over"):
+		return false
+	return bool(s.call("is_over"))
 
 
 ## Bus d'événements de combat (unique pour le processus).
@@ -40,6 +59,8 @@ static func apply(packet: RefCounted, target: Object) -> int:
 	packet.final_damage = 0
 	if not Rng.is_authority():
 		return 0  # le serveur seul applique les dégâts (GDD Combat CA-11)
+	if halted():
+		return 0  # partie finie : plus aucun dégât, ni au héros ni aux ennemis
 	if packet.base <= 0.0:
 		return 0  # CA-01 : une base nulle n'émet aucun événement
 	if target == null or not is_instance_valid(target) or not target.has_method("combat_profile"):
