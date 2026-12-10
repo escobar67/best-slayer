@@ -284,6 +284,7 @@ func _build_gameplay() -> void:
 			VALUE_PERCENT, float(Model.GAMEPLAY_DEFAULTS["gamepad_sensitivity"]))
 	_check(page, tr("options.inverser_l_axe_vertical"), bool(Settings.gameplay["invert_y"]), func(on: bool) -> void: Settings.set_gameplay("invert_y", on))
 	_slider(page, tr("options.secousse_de_l_ecran"), 0.0, 1.0, 0.05, float(Settings.gameplay["screen_shake"]), func(v: float) -> void: Settings.set_gameplay("screen_shake", v))
+	_slider(page, tr("options.vibrations"), 0.0, 1.0, 0.05, float(Settings.gameplay.get("vibration", 1.0)), func(v: float) -> void: Settings.set_gameplay("vibration", v))
 	_option(page, tr("options.cinematic_camera"), CINEMATIC_LABELS.map(func(k: String) -> String: return tr(k)),
 		maxi(0, CINEMATIC.find(str(Settings.gameplay.get("cinematic_camera", "full")))),
 		func(i: int) -> void: Settings.set_gameplay("cinematic_camera", CINEMATIC[i]))
