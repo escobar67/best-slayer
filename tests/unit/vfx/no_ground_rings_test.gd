@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Règle de Juan David (2026-12-10) : « je ne veux plus voir ces cercles […] nulle part dans le jeu », ni « les
 ## éclairs au sol en forme de racine d'arbre ». Les anneaux plats (TorusMesh posés au sol, shader d'anneau de balise)
-## et les fentes lumineuses peintes au sol (fx_ground_gash) ne reviennent pas par un nouvel appel.
+## et les fentes lumineuses peintes au sol (fx_ground_gash, fx_rift_scar) ne reviennent pas par un nouvel appel.
 
 ## Fichiers où un tore reste permis : pièces de décor ou de modèle en volume (cerclages de cuves, grille d'évacuation,
 ## anneaux d'armure des ennemis) et la reconstruction réseau des décors.
@@ -12,7 +12,7 @@ const TORUS_ALLOWED := [
 	"res://src/gameplay/enemies/enemy_shapes.gd",
 	"res://src/net/world_props.gd",
 ]
-const BANNED_SHADERS := ["fx_beacon_ring.gdshader", "fx_ground_gash.gdshader"]
+const BANNED_SHADERS := ["fx_beacon_ring.gdshader", "fx_ground_gash.gdshader", "fx_rift_scar.gdshader"]
 
 
 func _scripts(dir: String, out: Array[String]) -> void:

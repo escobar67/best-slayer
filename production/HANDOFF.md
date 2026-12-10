@@ -26,7 +26,9 @@
   gradués » → nappes d'énergie, rideau sans liseré au pied, jauge des disques et secteurs = montée par plaques (plus
   de front annulaire ; seuls les couloirs gardent la vague) ; zone de foudre (`fx_zone_ground.gdshader`) sans fissures
   en étoile ni anneau de runes. Réglages `feedback.json > telegraph > decal` (edge_wobble_m, edge_breakup,
-  ghost_alpha 0, edge_alpha 0,35) ; data_version 199. Test garde-fou `tests/unit/vfx/no_ground_rings_test.gd` (vu
+  ghost_alpha 0, edge_alpha 0,35) ; data_version 200. Cicatrices de Faille sous les débris de l'Astrarique (`boss_shatter.gd`,
+  `fx_rift_scar.gdshader` supprimé) → vraie lumière violette faible sous le corps (`residue_*` dans bosses.json).
+  Test garde-fou `tests/unit/vfx/no_ground_rings_test.gd` (vu
   échouer sur main). Gardés : anneaux de pierre en volume du décor de la Cour, cerclages des cuves, grille du Radôme.
 - 2026-12-10 (Claude, fil « Demain-9 blanc et sur la pointe des pieds ») : **Demain-9 n'est plus blanche** : le liseré
   du matériau (`look > rim` 1,0, `rim_tint` 0) ajoute dans Godot 4.7 toute la lumière de chaque lampe en blanc, sans
