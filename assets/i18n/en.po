@@ -4187,3 +4187,9 @@ msgstr "Enter"
 
 msgid "menu.hint_key_pad"
 msgstr "A"
+
+msgid "boss.guard_closed"
+msgstr "SHIELDED · DAMAGE ×%s"
+
+msgid "boss.guard_open"
+msgstr "OPEN! STRIKE"

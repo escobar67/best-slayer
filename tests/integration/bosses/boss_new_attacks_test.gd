@@ -481,19 +481,40 @@ func test_meltdown_sends_three_waves_then_exposes_the_boss() -> void:
 
 # --- L'Astrarique ------------------------------------------------------------------------------------
 
-func test_astrarique_is_untouchable_closed_and_opens_after_an_attack() -> void:
+func test_astrarique_is_closed_until_an_attack_ends_then_opens() -> void:
 	# Arrange
 	var boss := await _boss("astrarique", Vector3(10.0, 0.0, 0.0))
-	assert_bool(bool(boss.call("is_invulnerable_now"))).is_true()
+	assert_bool(bool(boss.call("is_guard_closed"))).is_true()
 	await _place_hero(boss.global_position + FAR)
 	_begin(boss, "alignment")
-	assert_bool(bool(boss.call("is_invulnerable_now"))).is_true()
+	assert_bool(bool(boss.call("is_guard_closed"))).is_true()
 	# Act
 	_release(boss)
 	await _run(boss, float(_cfg(boss, "alignment")["beam_time"]) + 0.1)
 	# Assert : elle s'ouvre pendant la récupération
 	assert_int(int(boss.get("state"))).is_equal(RECOVER)
-	assert_bool(bool(boss.call("is_invulnerable_now"))).is_false()
+	assert_bool(bool(boss.call("is_guard_closed"))).is_false()
+
+
+## Régression (Juan David, 2026-12-10 : « je ne vois pas sa vie baisser lorsque je le tape ») : fermée, elle était
+## intouchable. Elle encaisse maintenant `guard > closed_damage_mult` des dégâts fermée, et tout ouverte.
+func test_astrarique_closed_takes_reduced_damage_and_open_takes_full() -> void:
+	# Arrange
+	Rng.authority_override = 1
+	var boss := await _boss("astrarique", Vector3(10.0, 0.0, 0.0))
+	var mult := float((boss.get("boss") as Dictionary)["guard"]["closed_damage_mult"])
+	var base := 100.0
+	var before := float(boss.get("health"))
+	# Act : un coup fermée, puis un coup ouverte (récupération)
+	var closed_dmg := Combat.hit(boss, base, player.global_position)
+	var after_closed := float(boss.get("health"))
+	boss.call("_enter", RECOVER)
+	var open_dmg := Combat.hit(boss, base, player.global_position)
+	# Assert
+	assert_int(closed_dmg).is_greater(0)
+	assert_float(before - after_closed).is_greater(0.0)
+	assert_int(open_dmg).is_greater(closed_dmg * 5)
+	assert_float(float(closed_dmg) / float(open_dmg)).is_equal_approx(mult, 0.05)
 
 
 func test_alignment_beam_hits_the_axis_and_spares_a_hero_off_it() -> void:
