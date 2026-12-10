@@ -136,7 +136,7 @@
 	},
 	"contremaitre": {
 		"chaine_vivante": {
-			"_doc": "Chaîne du robot (chaine_vivante.gd, SpringBoneSimulator3D) : stiffness, drag, gravity m/s², radius m, end_length, collisions (capsules), teleport_m ; pas encore branchée.",
+			"_doc": "Chaîne du robot (chaine_vivante.gd, SpringBoneSimulator3D) : stiffness, drag, gravity m/s², radius m, end_length, collisions (capsules), teleport_m ; branchée par boss_model.gd sur le robot (2026-12-10).",
 			"enabled": true,
 			"root_bone": "chaine_1",
 			"end_bone": "crochet",
@@ -154,7 +154,9 @@
 		"name": "LE CONTREMAÎTRE",
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
-			"scene": "res://assets/models/bosses/bos_contremaitre_rig.glb",
+			"scene": "res://assets/models/bosses/bos_contremaitre_robot.glb",
+			"scene_repli": "res://assets/models/bosses/bos_contremaitre_rig.glb",
+			"glow_tint": "#100402",
 			"scale": 2.1,
 			"loops": ["attack_pilon", "attack_chain"],
 			"step_interval": 0.55,

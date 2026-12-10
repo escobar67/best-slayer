@@ -21,3 +21,5 @@ func test_les_trois_boss_tripo_sont_branches() -> void:
 	for id: String in ["mere_crachat", "grand_recycleur", "astrarique"]:
 		var cfg: Dictionary = (all[id] as Dictionary)["model"]
 		assert_str(BossModel.scene_path(cfg)).is_equal("res://assets/models/bosses/bos_%s_tripo.glb" % id)
+	var robot: Dictionary = (all["contremaitre"] as Dictionary)["model"]
+	assert_str(BossModel.scene_path(robot)).is_equal("res://assets/models/bosses/bos_contremaitre_robot.glb")
