@@ -134,7 +134,10 @@ func test_voice_hooks_are_wired_and_empty_until_lines_exist() -> void:
 		if ev != "":
 			assert_str(str(((cfg["events"] as Dictionary)[ev] as Dictionary)["bus"])).is_equal("Voix")
 	# Branchement dans le code (présentation seule)
+	# player.gd et ses parties sorties (audit AAA 2026-12-09, constat 24) : ultime, dégâts reçus
 	var player := FileAccess.get_file_as_string("res://src/gameplay/player/player.gd")
+	for part: String in ["hero_ultimate", "hero_hurt"]:
+		player += FileAccess.get_file_as_string("res://src/gameplay/player/%s.gd" % part)
 	for k: String in ["hero_ult", "hero_death", "hero_level_up"]:
 		assert_bool(player.contains("Audio.play_voice(\"%s\"" % k)).override_failure_message(k + " non branché").is_true()
 	assert_bool(FileAccess.get_file_as_string("res://src/gameplay/bosses/boss_model.gd").contains("Audio.play_voice(\"boss_\"")) \
