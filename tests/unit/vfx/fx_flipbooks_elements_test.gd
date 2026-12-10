@@ -9,6 +9,7 @@ const FxFreeze := preload("res://src/vfx/aaa/fx_freeze.gd")
 const DangerPalette := preload("res://src/core/danger_palette.gd")
 const HazardScript := preload("res://src/gameplay/enemies/hazard.gd")
 const RiftDirector := preload("res://src/gameplay/events/rift_director.gd")
+const FxGroundZone := preload("res://src/vfx/aaa/fx_ground_zone.gd")
 
 ## Couleurs posées par le jeu (enemy_base.gd : Instable, Incendiaire ; mere_crachat.gd : flaques d'acide)
 const INSTABLE := Color(0.35, 0.7, 1.0)
@@ -23,6 +24,8 @@ func before_test() -> void:
 
 func after_test() -> void:
 	FxFlipbooks.override_cfg = {}
+	FxGroundZone.override_cfg = {}
+	FxGroundZone.reset_counters()
 	FxFreeze.reset()
 
 
@@ -61,7 +64,7 @@ func test_each_damage_type_gets_the_sheet_of_its_element() -> void:
 	var faille := FxFlipbooks.element_effect("faille")
 	# Assert
 	assert_array(_sheets_of(foudre)).contains(["lightning_bolt"])
-	assert_array(_sheets_of(feu)).contains(["flame_lick"])
+	assert_array(_sheets_of(feu)).contains(["flame_tongue"])   # langue de flamme peinte (retour AAA du 2026-12-10)
 	assert_array(_sheets_of(faille)).contains(["rift_swirl"])
 	assert_str(FxFlipbooks.element_effect("physique")).is_empty()
 	# Coups du héros : estompés devant lui comme les autres impacts
@@ -103,7 +106,9 @@ func test_lightning_burst_zone_launches_lightning_sheets() -> void:
 
 
 func test_fire_pool_relaunches_flames_while_it_burns() -> void:
-	# Arrange : flaque de l'affixe Incendiaire
+	# Arrange : flaque de l'affixe Incendiaire, rendu d'origine (sans l'effet en couches du 2026-12-10, qui remplace
+	# les relances : voir fx_ground_zone_test.gd)
+	FxGroundZone.override_cfg = {"enabled": false}
 	var host: Node3D = auto_free(Node3D.new())
 	add_child(host)
 	var hz: Node3D = auto_free(HazardScript.new())

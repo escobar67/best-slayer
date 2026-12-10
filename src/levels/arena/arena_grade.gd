@@ -90,11 +90,25 @@ static func saturation_at(elapsed: float, ramp: Dictionary, p: Dictionary) -> fl
 
 
 ## Table de couleur d'un profil : 3 arrêts (0, `mid_at`, 1). Pure, testable sans rendu.
+## Courbe en S (audit AAA 2026-12-09, constat 6) : si le profil donne `s_stops` (liste de [position 0-1, "#couleur"],
+## positions croissantes), ces arrêts remplacent les trois arrêts : un bas-médium plus sombre et un haut-médium plus
+## clair que la droite tirent les ombres vers le bas et les lumières vers le haut (plus de contraste au milieu).
+## Exemple : `{"s_stops": [[0.0, "#000000"], [0.3, "#303030"], [0.7, "#D0D0D0"], [1.0, "#FFFFFF"]]}` → 4 arrêts.
 static func curve(p: Dictionary) -> GradientTexture1D:
 	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, clampf(float(p.get("mid_at", 0.5)), 0.05, 0.95), 1.0])
-	g.colors = PackedColorArray([Color(str(p.get("shadow", "#000000"))), Color(str(p.get("mid", "#808080"))),
-			Color(str(p.get("highlight", "#FFFFFF")))])
+	var stops: Array = p.get("s_stops", [])
+	if stops.size() >= 2:
+		var offs := PackedFloat32Array()
+		var cols := PackedColorArray()
+		for s: Array in stops:
+			offs.append(clampf(float(s[0]), 0.0, 1.0))
+			cols.append(Color(str(s[1])))
+		g.offsets = offs
+		g.colors = cols
+	else:
+		g.offsets = PackedFloat32Array([0.0, clampf(float(p.get("mid_at", 0.5)), 0.05, 0.95), 1.0])
+		g.colors = PackedColorArray([Color(str(p.get("shadow", "#000000"))), Color(str(p.get("mid", "#808080"))),
+				Color(str(p.get("highlight", "#FFFFFF")))])
 	var tex := GradientTexture1D.new()
 	tex.gradient = g
 	tex.width = 256

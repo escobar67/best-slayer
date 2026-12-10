@@ -14,6 +14,7 @@ const FonderieDecor := preload("res://src/levels/fonderie/fonderie_decor.gd")
 const FLOOR_SHADER := preload("res://assets/shaders/fonderie_floor.gdshader")
 const StoneRelief := preload("res://src/levels/arena/stone_relief.gd")
 const PbrFloor := preload("res://src/levels/arena/pbr_floor.gd")
+const FonderieIslands := preload("res://src/levels/fonderie/fonderie_islands.gd")
 
 ## Demi-côté de la cour jouable (face intérieure du muret), en m.
 var half := 24.0
@@ -21,6 +22,8 @@ var half := 24.0
 var plinths: Array[Dictionary] = []
 ## Habillage en périphérie (présentation seule).
 var decor: Node3D
+## Îlots de props à mi-distance (audit AAA 2026-12-09, constat 6), avec collision : `arena_fonderie.json > islands`.
+var islands: Array[StaticBody3D] = []
 
 
 func _ready() -> void:
@@ -51,6 +54,15 @@ func _ready() -> void:
 			if side is Node3D and not (side is MeshInstance3D):
 				merge_by_material(side)
 		merge_by_material(generated, false)
+	# Îlots à mi-distance (constat 6) : matières du décor, collision dans Geometry (couche 1, comme les socles)
+	var isl_root := Node3D.new()
+	isl_root.name = "Islands"
+	geo.add_child(isl_root)
+	var mats := {"rust": decor.get("rust"), "steel": decor.get("steel"), "stone": decor.get("stone")}
+	islands = FonderieIslands.build(isl_root, FonderieIslands.islands_from(data), mats, data.get("islands", {}))
+	for body in islands:
+		merge_by_material(body.get_node("Props") as Node3D)
+		merge_by_material(body, false)
 
 
 ## Socles lus dans les données (logique pure). Une entrée sans `pos` est ignorée.
