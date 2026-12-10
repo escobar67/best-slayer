@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, suite) : **`bosses.json` et `enemies.json`**
+  ramenés à des notes d'une ligne (18,1 → 13,0 Ko et 8,6 → 5,7 Ko) ; ancien texte tel quel dans `design/gdd/boss-scriptes.md`
+  et `design/gdd/ia-ennemie.md` (« Historique des réglages »). Aucune valeur ne change. `doc_fields_test.gd` couvre ces
+  deux fichiers. Reste : `loot_items.json` (après la PR 283) et les blocs `lighting_*` (constat 6, en cours dans ce fil).
 - 2026-12-09 (Claude, fil « Vérifier le squelette du robot », demande de Juan David) : **modèle Tripo « robot
   steampunk » corrigé pour le Contremaître** (le boss au grappin ; ses attaques seront revues ensuite).
   `assets/models/bosses/bos_contremaitre_robot.glb` (script `tools/blender/fix_contremaitre_robot.py`, brut dans
