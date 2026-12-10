@@ -11,6 +11,33 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA constat 16, retour de Juan David « la flaque feu n'est pas bien ») : **zones au sol
+  et coups d'élément refaits en couches**. Nouveau module `src/vfx/aaa/fx_ground_zone.gd`, posé par `hazard.gd` à
+  côté de la zone (nœud du groupe `fx`, marqué `fx_local`, jamais répliqué ; le genre vient de la couleur, donc
+  l'invité joue le même effet) : (1) sol peint `fx_zone_ground.gdshader` — feu : sol carbonisé, veines de lave qui
+  pulsent, bord qui brûle, brûlure étoilée qui déborde ; foudre : anneau de runes et arcs qui rampent pendant la
+  charge, éclat, brûlure bleu-noir qui crépite puis s'éteint ; acide : bain sombre, bulles qui gonflent et crèvent,
+  ménisque vert vif ; naissance (la zone s'étend, chauffée à blanc) et fin (refroidit, s'évapore, se dissout) ;
+  (2) particules continues `fx_zone_particle.gdshader` (flammes peintes tordues par un bruit, braises étirées,
+  arcs, bulles) et `fx_zone_smoke.gdshader` (fumée éclairée par dessous) ; (3) lumière qui vacille ; (4) air qui
+  tremble au-dessus du feu (`fx_zone_haze.gdshader`, qualité haute). Le disque de télégraphe reste pendant
+  l'avertissement et s'efface quand la flaque brûle (le bord qui brûle marque le danger). Flaques d'acide sombres de
+  la Mère-Crachat reconnues par `zones > alias_colors`. Coups de foudre / feu / Faille : recettes en 4-5 couches
+  (toile d'arcs, éclairs, étoile, anneau, étincelles ; éclat de feu, langues de flamme, braises, fumée ; vortex,
+  étoile, volutes, onde au sol). Textures : **Particle Pack de Kenney, CC0** (OpenGameArt ; sources sous
+  `assets/vfx/textures_cc0/kenney_particle_pack/`, ignorées par Godot, crédit `assets/vfx/CREDITS.md`) → atlas
+  `assets/vfx/zones/` et planches `arc_web`, `flame_tongue` par `python3 tools/vfx/build_zone_textures.py`.
+  `fx_flipbook_add.gdshader` passe en `fog_disabled` (le brouillard s'ajoutait aux mélanges additifs). Budget :
+  `zones > max_rich` 8 zones avec particules (au plus 54 chacune, test ≤ 450), `max_lights` 4, réservoir des
+  planches inchangé (682 ≤ 700) ; qualité basse : couches optionnelles et air qui tremble retirés ; mode
+  photosensible : arcs adoucis, éclats ×0,4. Réglages : `feedback.json > zones` (nouveau), `flipbooks > sheets /
+  effects` ; data_version 178. Test : `tests/unit/vfx/fx_ground_zone_test.gd` (11 cas) et `fx_flipbooks_elements_test`
+  mis à jour. Preuves (Vulkan logiciel, caméra de jeu, 5 ennemis) : `production/qa/evidence/vfx-aaa-zones-2026-12-10/`
+  (`tools/qa/capture_vfx_zones.gd`). **Attention captures** : le `settings.cfg` de la machine garde
+  `colorblind_mode = tritanopia` (feu rose, foudre blanche : les preuves de la PR 303 en souffrent) ; le script de
+  capture force « none » sans enregistrer. Reste à juger en jeu : densité des flammes avec 6-8 flaques, lumière des
+  zones sur l'éclairage des arènes, lisibilité du bord de la flaque sous la mêlée ; le télégraphe partagé
+  (`fx_telegraph_decal`) n'a pas été touché.
 - 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, suite) : **`bosses.json` et `enemies.json`**
   ramenés à des notes d'une ligne (18,1 → 13,0 Ko et 8,6 → 5,7 Ko) ; ancien texte tel quel dans `design/gdd/boss-scriptes.md`
   et `design/gdd/ia-ennemie.md` (« Historique des réglages »). Aucune valeur ne change. `doc_fields_test.gd` couvre ces
