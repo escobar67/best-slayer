@@ -543,16 +543,119 @@ def add_humanoid_clips(arm, clips, hips_scale):
 TIREUR_BRUT_H = 0.862
 
 
+LEGS = ("leg_FL", "leg_FR", "leg_ML", "leg_MR", "leg_BL", "leg_BR")
+TRIPOD_A = ("leg_FL", "leg_MR", "leg_BL")   # marche en trépied d'un hexapode : A et B alternent
+TRIPOD_B = ("leg_FR", "leg_ML", "leg_BR")
+# Interpolation des clips (build_enemies.add_clips > interp) : servos à vitesse constante et arrêts nets, volant de
+# vanne en cliquet. Aucune courbe souple : « une petite machine de métal » (Juan David, 2026-12-10).
+TIREUR_INTERP = {name: {"*": "LINEAR", "valve": "CONSTANT"}
+                 for name in ("idle", "move", "attack_windup", "attack", "hit", "death")}
+
+
+def _lift(leg, deg):
+    """Patte levée sur le côté : + pour une patte gauche (L), − pour une droite (R) (axe local Z = avant)."""
+    return deg if leg.endswith("L") else -deg
+
+
+def _planted(pose, body_rx):
+    """Pattes qui compensent le tangage du corps : les pieds restent au sol quand la cuve s'incline."""
+    out = dict(pose)
+    for leg in LEGS:
+        rx, ry, rz = out.get(leg, (0, 0, 0))
+        out[leg] = (rx - body_rx, ry, rz)
+    return out
+
+
+def tireur_clips_meca():
+    """Clips du Tireur Tripo refaits « machine » (2026-12-10) : mêmes 6 noms que build_enemies.py, mêmes durées de
+    référence (la préparation est recalée sur la durée réelle par enemy_animator.gd). Poses par paliers : chaque
+    mouvement part et s'arrête net (interpolation LINEAR), tient la pose, puis repart ; aucun gonflement ni
+    écrasement du corps (fer rigide), le recul passe par le canon (os `lip`, translation) et la cuve (translation)."""
+    rest = {}
+    # Repos : la cuve « respire » par petits crans de vérin, le canon se recale, la vanne avance d'un cran
+    settle = _planted({"body@loc": (0, 0, -0.012), "body": (-2.5, 0, 0), "lip@loc": (0, -0.012, 0),
+                       "valve": (0, 30, 0)}, -2.5)
+    settle2 = _planted({"body@loc": (0, 0, -0.012), "body": (-2.5, 0, 0), "lip@loc": (0, 0, 0),
+                        "valve": (0, 60, 0)}, -2.5)
+    idle = (1.8, [(0.0, rest), (0.30, rest), (0.36, settle), (0.62, settle), (0.66, settle2), (0.92, settle2),
+                  (0.97, dict(rest, valve=(0, 90, 0))), (1.0, dict(rest, valve=(0, 90, 0)))])
+
+    # Marche en trépied : appui à vitesse constante (le pied glisse en arrière au sol), envol en triangle
+    stride, lift = 22.0, 26.0
+
+    def gait(a_rx, b_rx, a_up, b_up, bob, valve):
+        pose = {"body@loc": (0, 0, bob), "valve": (0, valve, 0)}
+        for leg in TRIPOD_A:
+            pose[leg] = (a_rx, 0, _lift(leg, lift if a_up else 0))
+        for leg in TRIPOD_B:
+            pose[leg] = (b_rx, 0, _lift(leg, lift if b_up else 0))
+        return pose
+    move = (0.40, [(0.0, gait(stride, -stride, False, False, 0.0, 0)),
+                   (0.25, gait(0, 0, True, False, 0.018, 0)),
+                   (0.5, gait(-stride, stride, False, False, 0.0, 45)),
+                   (0.75, gait(0, 0, False, True, 0.018, 45)),
+                   (1.0, gait(stride, -stride, False, False, 0.0, 90))])
+
+    # Préparation : le canon se rétracte d'un coup (culasse), la cuve se cabre par crans pour viser, le moteur
+    # vibre de plus en plus vite (petits allers-retours latéraux), la vanne tourne en cliquet
+    aim1 = _planted({"body": (-10, 0, 0), "body@loc": (0, 0.03, 0.02), "lip@loc": (0, -0.11, 0), "valve": (0, 60, 0)}, -10)
+    aim2 = _planted({"body": (-18, 0, 0), "body@loc": (0, 0.05, 0.05), "lip@loc": (0, -0.11, 0),
+                     "valve": (0, 120, 0)}, -18)
+    windup_keys = [(0.0, rest), (0.10, _planted({"lip@loc": (0, -0.11, 0)}, 0)), (0.22, _planted(
+        {"lip@loc": (0, -0.11, 0)}, 0)), (0.30, aim1), (0.42, aim1), (0.52, aim2)]
+    frames = round(0.6 * BE.FPS)   # une clé par image : vibration de moteur à ~15 Hz
+    k = 0
+    for f in range(round(0.52 * frames) + 1, frames):
+        keyed = dict(aim2)
+        keyed["body@loc"] = (0.009 * (1 if k % 2 == 0 else -1) * (0.5 + 0.5 * f / frames), 0.05, 0.05)
+        keyed["valve"] = (0, 120 + 60 * (k + 1), 0)
+        windup_keys.append((f / frames, keyed))
+        k += 1
+    hold = dict(aim2)
+    hold["valve"] = (0, 120 + 60 * (k + 1), 0)
+    windup_keys.append((1.0, hold))
+    windup = (0.6, windup_keys)
+
+    # Tir : le canon claque vers l'avant, la cuve recule d'un bloc et se cabre (recul), tient, puis revient au
+    # repos en deux crans de vérin
+    fire = _planted({"body": (-27, 0, 0), "body@loc": (0, -0.13, 0.06), "lip@loc": (0, 0.04, 0),
+                     "valve": (0, 300, 0)}, -27)
+    back = _planted({"body": (-22, 0, 0), "body@loc": (0, -0.11, 0.05), "lip@loc": (0, -0.03, 0),
+                     "valve": (0, 300, 0)}, -22)
+    step = _planted({"body": (-9, 0, 0), "body@loc": (0, -0.045, 0.02), "lip@loc": (0, 0, 0),
+                     "valve": (0, 330, 0)}, -9)
+    attack = (0.55, [(0.0, hold), (0.07, fire), (0.18, back), (0.45, back), (0.55, step), (0.78, step),
+                     (0.88, dict(rest, valve=(0, 360, 0))), (1.0, dict(rest, valve=(0, 360, 0)))])
+
+    # Coup reçu : choc sec (bascule et glissade d'un bloc), tient, revient en deux crans
+    jolt = _planted({"body": (11, 0, 9), "body@loc": (0, -0.06, 0), "lip@loc": (0, -0.05, 0)}, 11)
+    jolt2 = _planted({"body": (5, 0, 3), "body@loc": (0, -0.025, 0)}, 5)
+    hit = (0.30, [(0.0, rest), (0.12, jolt), (0.45, jolt), (0.6, jolt2), (0.8, jolt2), (1.0, rest)])
+
+    # Mort : panne. Sursaut, puis les paires de pattes lâchent l'une après l'autre (avant, milieu, arrière), la
+    # cuve descend par à-coups, le canon pique du nez ; la vanne s'arrête
+    def broken(pairs, drop, rx, rz):
+        pose = {"body": (rx, 0, rz), "body@loc": (0, 0.0, -drop), "lip@loc": (0, 0.0, -0.04 * min(1, drop / 0.2)),
+                "valve": (0, 30, 0)}
+        for leg, deg in pairs.items():
+            pose[leg] = (0, 0, _lift(leg, deg))
+        return pose
+    twitch = {"body": (-4, 0, 7), "body@loc": (0, 0, 0.03), "valve": (0, 30, 0)}
+    front = {"leg_FL": 45, "leg_FR": 45}
+    mid = dict(front, leg_ML=50, leg_MR=50)
+    full = dict(mid, leg_BL=55, leg_BR=55)
+    death = (1.1, [(0.0, rest), (0.08, twitch), (0.18, twitch), (0.26, broken(front, 0.14, 16, 5)),
+                   (0.40, broken(front, 0.14, 16, 5)), (0.48, broken(mid, 0.27, 12, 10)),
+                   (0.62, broken(mid, 0.27, 12, 10)), (0.72, broken(full, 0.42, 8, 14)),
+                   (0.80, broken(full, 0.38, 8, 14)), (0.88, broken(full, 0.43, 9, 15)),
+                   (1.0, broken(full, 0.43, 9, 15))])
+    return {"idle": idle, "move": move, "attack_windup": windup, "attack": attack, "hit": hit, "death": death}
+
+
 def rig_tireur(src):
-    clips = old_clips("tireur")
-    for _name, (_d, keys) in clips.items():
-        for _t, pose in keys:
-            fl, fr = pose.get("leg_FL"), pose.get("leg_FR")
-            if fl is not None or fr is not None:
-                fl = fl or (0, 0, 0)
-                fr = fr or (0, 0, 0)
-                pose["leg_ML"] = (fr[0], fl[1], fl[2])
-                pose["leg_MR"] = (fl[0], fr[1], fr[2])
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.scene.render.fps = BE.FPS
+    clips = tireur_clips_meca()
     mesh, _ = import_tripo(src)
     weld(mesh)
     me = mesh.data
@@ -593,7 +696,7 @@ def rig_tireur(src):
     assign_rigid(mesh, rig, owner)
     decimate(mesh, CONFIG["tireur"]["tris"])
     shrink_textures(mesh, "tireur")
-    BE.add_clips(rig, clips)
+    BE.add_clips(rig, clips, TIREUR_INTERP)
     return mesh, rig
 
 

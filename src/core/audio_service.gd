@@ -208,13 +208,30 @@ static func telegraph_event(config: Dictionary, enemy_id: String) -> String:
 
 
 ## Joue la préparation d'attaque d'un ennemi (son de priorité 1, jamais coupé) et la vocalisation de son type
-## (priorité 3, constat 15), s'il en a une.
+## (priorité 3, constat 15), s'il en a une. `with_vocal = false` : la préparation seule (les tics répétés de la
+## minuterie du Pétard, dont la mèche ne s'allume qu'une fois ; 2026-12-10).
 ## Exemple : `Audio.play_telegraph(enemy_id, global_position)` au passage en phase WINDUP.
-func play_telegraph(enemy_id: String, at: Vector3) -> void:
+func play_telegraph(enemy_id: String, at: Vector3, with_vocal := true) -> void:
 	play(telegraph_event(cfg, enemy_id), at)
-	var voc := vocal_event(cfg, enemy_id)
+	var voc := vocal_event(cfg, enemy_id) if with_vocal else ""
 	if voc != "":
 		play(voc, at)
+
+
+## Son de tir d'un ennemi à distance (`audio.json > enemy_shots`, 2026-12-10 : canon métallique du Tireur).
+## "" si le type n'en a pas ou si l'événement n'est pas déclaré. Statique et pure.
+##   AudioService.shot_event(cfg, "tireur")   # → "enemy_tireur_shot"
+static func shot_event(config: Dictionary, enemy_id: String) -> String:
+	var ev := str((config.get("enemy_shots", {}) as Dictionary).get(enemy_id, ""))
+	return ev if ev != "" and (config.get("events", {}) as Dictionary).has(ev) else ""
+
+
+## Joue le tir d'un ennemi à distance au départ de son projectile (rien si son type n'en a pas).
+## Exemple : `Audio.play_enemy_shot(enemy_id, projectile.global_position)`.
+func play_enemy_shot(enemy_id: String, at: Vector3) -> void:
+	var ev := shot_event(cfg, enemy_id)
+	if ev != "":
+		play(ev, at)
 
 
 # --- Ambiance d'arène (constat 15) ------------------------------------------------------------------------------------
