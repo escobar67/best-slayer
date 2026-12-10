@@ -4193,3 +4193,53 @@ msgstr "SHIELDED · DAMAGE ×%s"
 
 msgid "boss.guard_open"
 msgstr "OPEN! STRIKE"
+msgid "Éclats du bourreau"
+msgstr "Executioner's Shards"
+
+msgid "Chaque ennemi que tu élimines projette 2 éclats sur ses voisins les plus proches. +20 % de dégâts."
+msgstr "Every enemy you kill flings 2 shards at its nearest neighbours. +20% damage."
+
+msgid "Sang de la meute"
+msgstr "Blood of the Pack"
+
+msgid "Toutes les 5 éliminations, une onde te rend 6 % de tes PV et repousse les ennemis proches. +50 PV max."
+msgstr "Every 5 kills, a wave restores 6% of your HP and pushes nearby enemies back. +50 max HP."
+
+msgid "Danse des lames"
+msgstr "Dance of Blades"
+
+msgid "Tous les 10 coups portés, un tourbillon tranchant frappe tout autour de toi. +35 % de vitesse d’attaque."
+msgstr "Every 10 hits landed, a cutting whirlwind strikes all around you. +35% attack speed."
+
+msgid "Ta compétence libère aussi une onde autour de toi. +70 % de dégâts de compétence."
+msgstr "Your skill also releases a wave around you. +70% skill damage."
+
+msgid "Plaques réactives"
+msgstr "Reactive Plates"
+
+msgid "Tous les 3 coups reçus, une onde repousse les ennemis proches. +34 d’armure."
+msgstr "Every 3 hits taken, a wave pushes nearby enemies back. +34 armor."
+
+msgid "Arrivée fracassante"
+msgstr "Crashing Arrival"
+
+msgid "Ton dash finit par une onde qui étourdit un instant. −24 % de recharge de la compétence, −5 % de recharge du dash."
+msgstr "Your dash ends with a wave that briefly stuns. −24% skill cooldown, −5% dash cooldown."
+
+msgid "Tes victimes projettent des éclats sur leurs voisines."
+msgstr "Your victims fling shards at their neighbours."
+
+msgid "Tous les 10 coups, un tourbillon tranchant."
+msgstr "Every 10 hits, a cutting whirlwind."
+
+msgid "Toutes les 5 éliminations, une onde te soigne et repousse."
+msgstr "Every 5 kills, a wave heals you and pushes back."
+
+msgid "Tous les 3 coups reçus, une onde repousse."
+msgstr "Every 3 hits taken, a wave pushes back."
+
+msgid "Ta compétence libère une onde autour de toi."
+msgstr "Your skill releases a wave around you."
+
+msgid "Ton dash finit par une onde qui étourdit."
+msgstr "Your dash ends with a stunning wave."

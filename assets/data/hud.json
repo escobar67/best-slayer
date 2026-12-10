@@ -95,7 +95,13 @@
 			"blood_nova": "blood_nova",
 			"thorns": "thorns",
 			"skill_empower": "skill_empower",
-			"dash_through": "dash_through"
+			"dash_through": "dash_through",
+			"kill_shards": "kill_shards",
+			"whirl_cleave": "whirl_cleave",
+			"kill_pulse": "kill_pulse",
+			"guard_shock": "guard_shock",
+			"skill_nova": "skill_nova",
+			"dash_landing": "dash_landing"
 		}
 	},
 	"team_signal": {

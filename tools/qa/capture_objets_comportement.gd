@@ -4,8 +4,11 @@ extends SceneTree
 ## Linux : xvfb-run -a -s "-screen 0 1920x1080x24" <godot> --path . --rendering-driver opengl3 --resolution 1920x1080 \
 ##   --audio-driver Dummy -s res://tools/qa/capture_objets_comportement.gd
 ## Fichiers : production/qa/evidence/objets-comportement-2026-12-09/<sujet>.jpg (planche-effets.jpg assemblée à part)
+## Lot 2 (épiques de famille) : ajouter `-- epiques` ; fichiers dans production/qa/evidence/objets-epiques-2026-12-10/.
 
-const OUT := "res://production/qa/evidence/objets-comportement-2026-12-09/"
+const OUT_LEGENDAIRES := "res://production/qa/evidence/objets-comportement-2026-12-09/"
+const OUT_EPIQUES := "res://production/qa/evidence/objets-epiques-2026-12-10/"
+var OUT := OUT_LEGENDAIRES
 const ARENA := "res://src/levels/arena/arena.tscn"
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
@@ -90,6 +93,9 @@ func _spawn_group() -> Array:
 
 
 func _run() -> void:
+	if OS.get_cmdline_user_args().has("epiques"):
+		await _run_epics()
+		return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	await _cards()
 	await _effect("lame-du-carnage", "puissance_legendaire", func(foes: Array) -> void:
@@ -119,17 +125,55 @@ func _run() -> void:
 	quit()
 
 
-func _cards() -> void:
+## Lot 2 : cartes des épiques, puis chaque effet déclenché sur son événement.
+func _run_epics() -> void:
+	OUT = OUT_EPIQUES
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	await _cards(["puissance_epique", "cadence_epique", "recharge_epique"], "cartes-1")
+	await _cards(["vitalite_epique", "armure_epique", "canalisation_epique"], "cartes-2")
+	await _effect("eclats-du-bourreau", "puissance_epique", func(foes: Array) -> void:
+		if not foes.is_empty():
+			Combat.hit(foes[2], 99999.0, _player.global_position, 0.0, _player.call("_hero_opts", {})))
+	await _effect("danse-des-lames", "cadence_epique", func(foes: Array) -> void:
+		for foe: Node3D in foes.slice(0, 4):
+			foe.global_position = _player.global_position + (foe.global_position - _player.global_position).normalized() * 2.2
+		_player.get("_item_fx").call("on_hits", int(ItemDB.special_param("whirl_cleave", "hits_needed", 10.0)), _player.global_position))
+	await _effect("arrivee-fracassante", "recharge_epique", func(_foes: Array) -> void:
+		var fwd: Vector3 = _player.get("_attack_dir")
+		var from := _player.global_position
+		_player.get("_item_fx").call("on_dash_end", from, from + fwd * 4.5))
+	await _effect("plaques-reactives", "armure_epique", func(foes: Array) -> void:
+		for foe: Node3D in foes.slice(0, 3):
+			foe.global_position = _player.global_position + (foe.global_position - _player.global_position).normalized() * 2.0
+		var packet := DamagePacket.make(5.0, _player.global_position, 0.0)
+		packet.source = foes[0]
+		packet.team = "enemy"
+		for i in int(ItemDB.special_param("guard_shock", "blows_needed", 3.0)):
+			_player.get("_item_fx").call("on_damage_taken", 5.0, packet, _player.get("health")))
+	await _effect("resonance", "canalisation_epique", func(foes: Array) -> void:
+		for foe: Node3D in foes.slice(0, 3):
+			foe.global_position = _player.global_position + (foe.global_position - _player.global_position).normalized() * 2.4
+		_player.emit_signal("skill_used"))
+	await _effect("sang-de-la-meute", "vitalite_epique", func(foes: Array) -> void:
+		for foe: Node3D in foes.slice(0, 3):
+			foe.global_position = _player.global_position + (foe.global_position - _player.global_position).normalized() * 2.2
+		_player.set("health", float(_player.get("max_health")) * 0.5)
+		for i in int(ItemDB.special_param("kill_pulse", "kills_needed", 5.0)):
+			_player.get("_item_fx").call("on_kill", null))
+	quit()
+
+
+func _cards(ids: Array = ["puissance_legendaire", "cadence_legendaire", "recharge_legendaire"], name := "cartes") -> void:
 	await _open("fantassin")
 	var ui: Node = current_scene.get_node("LevelUpUI")
 	_player.emit_signal("leveled_up", 2)
 	var model: RefCounted = ui.get("model")
-	var items: Array = [_item("puissance_legendaire"), _item("cadence_legendaire"), _item("recharge_legendaire")]
+	var items: Array = ids.map(func(id: Variant) -> Dictionary: return _item(str(id)))
 	model.call("set_items", int(model.get("current")["id"]), items)
 	ui.call("_show_cards")
 	ui.set("_opened_ms", -100000)
 	await _wait(30)
-	await _shot("cartes")
+	await _shot(name)
 	ui.call("hide")
 
 

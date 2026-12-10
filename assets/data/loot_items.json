@@ -348,63 +348,69 @@
 		},
 		{
 			"id": "puissance_epique",
-			"name": "Puissance brute",
+			"name": "Éclats du bourreau",
 			"rarity": "epique",
-			"description": "+40 % de dégâts.",
+			"description": "Chaque ennemi que tu élimines projette 2 éclats sur ses voisins les plus proches. +20 % de dégâts.",
 			"stats": {
-				"damage_mult": 0.4
+				"damage_mult": 0.2
 			},
+			"special": "kill_shards",
 			"family": "puissance"
 		},
 		{
 			"id": "vitalite_epique",
-			"name": "Réserve vitale",
+			"name": "Sang de la meute",
 			"rarity": "epique",
-			"description": "+100 PV max.",
+			"description": "Toutes les 5 éliminations, une onde te rend 6 % de tes PV et repousse les ennemis proches. +50 PV max.",
 			"stats": {
-				"max_health_add": 100
+				"max_health_add": 50
 			},
+			"special": "kill_pulse",
 			"family": "vitalite"
 		},
 		{
 			"id": "cadence_epique",
-			"name": "Cadence de combat",
+			"name": "Danse des lames",
 			"rarity": "epique",
-			"description": "+70 % de vitesse d’attaque.",
+			"description": "Tous les 10 coups portés, un tourbillon tranchant frappe tout autour de toi. +35 % de vitesse d’attaque.",
 			"stats": {
-				"attack_speed_mult": 0.7
+				"attack_speed_mult": 0.35
 			},
+			"special": "whirl_cleave",
 			"family": "cadence"
 		},
 		{
 			"id": "canalisation_epique",
-			"name": "Canalisation",
+			"name": "Résonance",
 			"rarity": "epique",
-			"description": "+140 % de dégâts de compétence.",
+			"description": "Ta compétence libère aussi une onde autour de toi. +70 % de dégâts de compétence.",
 			"stats": {
-				"skill_damage_mult": 1.4
+				"skill_damage_mult": 0.7
 			},
+			"special": "skill_nova",
 			"family": "canalisation"
 		},
 		{
 			"id": "armure_epique",
-			"name": "Plaques de blindage",
+			"name": "Plaques réactives",
 			"rarity": "epique",
-			"description": "+68 d’armure.",
+			"description": "Tous les 3 coups reçus, une onde repousse les ennemis proches. +34 d’armure.",
 			"stats": {
-				"armor": 68
+				"armor": 34
 			},
+			"special": "guard_shock",
 			"family": "armure"
 		},
 		{
 			"id": "recharge_epique",
-			"name": "Recharge tactique",
+			"name": "Arrivée fracassante",
 			"rarity": "epique",
-			"description": "-48 % de temps de recharge de la compétence. −9 % de recharge du dash.",
+			"description": "Ton dash finit par une onde qui étourdit un instant. −24 % de recharge de la compétence, −5 % de recharge du dash.",
 			"stats": {
-				"skill_cooldown_mult": -0.48,
-				"dash_cooldown_mult": -0.09
+				"skill_cooldown_mult": -0.24,
+				"dash_cooldown_mult": -0.05
 			},
+			"special": "dash_landing",
 			"family": "recharge"
 		},
 		{
@@ -1208,6 +1214,54 @@
 			"stun": 0.6,
 			"color": "#73bfff"
 		},
+		"kill_shards": {
+			"_doc": "Éclats du bourreau (constat 8, lot 2) : la victime projette count éclats vers les ennemis les plus proches à range m au plus (sans tirage) ; dégâts × exemplaires.",
+			"count": 2,
+			"range": 7.0,
+			"damage": 16,
+			"knockback": 2,
+			"color": "#ff4d3d"
+		},
+		"whirl_cleave": {
+			"_doc": "Danse des lames : tous les hits_needed ennemis touchés, tourbillon autour du héros (rayon m, dégâts, recul).",
+			"hits_needed": 10,
+			"radius": 3.0,
+			"damage": 14,
+			"knockback": 5,
+			"color": "#ff3b30"
+		},
+		"kill_pulse": {
+			"_doc": "Sang de la meute : toutes les kills_needed éliminations, soin heal_ratio × PV max et onde qui repousse (rayon, dégâts, recul).",
+			"kills_needed": 5,
+			"heal_ratio": 0.06,
+			"radius": 3.0,
+			"damage": 8,
+			"knockback": 10,
+			"color": "#f2ead2"
+		},
+		"guard_shock": {
+			"_doc": "Plaques réactives : tous les blows_needed coups reçus (pas les dégâts doux), onde qui repousse (rayon, dégâts, recul).",
+			"blows_needed": 3,
+			"radius": 3.5,
+			"damage": 12,
+			"knockback": 12,
+			"color": "#d1dbe8"
+		},
+		"skill_nova": {
+			"_doc": "Résonance : chaque compétence lancée libère une onde autour du héros (rayon, dégâts, recul).",
+			"radius": 3.2,
+			"damage": 20,
+			"knockback": 6,
+			"color": "#4de8d4"
+		},
+		"dash_landing": {
+			"_doc": "Arrivée fracassante : onde au point d'arrivée du dash (rayon, dégâts, recul), étourdit stun s.",
+			"radius": 2.4,
+			"damage": 12,
+			"knockback": 4,
+			"stun": 0.3,
+			"color": "#c4e2ff"
+		},
 		"bulwark_pulse": {
 			"damage": 18,
 			"armor_ratio": 0.25,
@@ -1263,7 +1317,13 @@
 		"blood_nova": "Sous 35 % de PV, une onde te soigne et repousse.",
 		"thorns": "Qui te frappe au contact se pique et reste étourdi.",
 		"skill_empower": "Après ta compétence, tes 3 attaques suivantes explosent.",
-		"dash_through": "Ton dash foudroie et étourdit ce que tu traverses."
+		"dash_through": "Ton dash foudroie et étourdit ce que tu traverses.",
+		"kill_shards": "Tes victimes projettent des éclats sur leurs voisines.",
+		"whirl_cleave": "Tous les 10 coups, un tourbillon tranchant.",
+		"kill_pulse": "Toutes les 5 éliminations, une onde te soigne et repousse.",
+		"guard_shock": "Tous les 3 coups reçus, une onde repousse.",
+		"skill_nova": "Ta compétence libère une onde autour de toi.",
+		"dash_landing": "Ton dash finit par une onde qui étourdit."
 	},
 	"unique_generator": {
 		"skill_effects": {"fantassin": "unique_recall_blades", "breche": "unique_guard_burst", "severe": "unique_seal_burst", "demain_9": "unique_anchor_burst"},
@@ -1470,7 +1530,13 @@
 			"blood_nova": 4,
 			"thorns": 4,
 			"skill_empower": 4,
-			"dash_through": 4
+			"dash_through": 4,
+			"kill_shards": 3.5,
+			"whirl_cleave": 3.5,
+			"kill_pulse": 3.5,
+			"guard_shock": 3.5,
+			"skill_nova": 3.5,
+			"dash_landing": 3.5
 		},
 		"exempt": [
 			"lame_aiguisee",

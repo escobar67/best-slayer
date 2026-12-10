@@ -359,6 +359,21 @@ aléatoire. Budget F3 : chaque effet vaut 4 points ; stat restante ≈ 4 points 
 Suite prévue (lots 2 et 3) : les épiques puis les super rares génériques, pour atteindre « à partir de super rare, chaque
 objet change un comportement » ; synergies nommées entre deux familles.
 
+**Lot 2 (2026-12-10) — épiques de famille.** Même principe, effet plus modeste et sur un autre déclencheur que le
+légendaire de la même famille ; l'objet garde environ la moitié de sa stat. Effets cumulables (dégâts × exemplaires).
+
+| Objet (id) | Effet | Règle | Couleur |
+|---|---|---|---|
+| Éclats du bourreau (`puissance_epique`) | `kill_shards` | une victime projette 2 éclats (16) vers les 2 ennemis les plus proches à 7 m | rouge |
+| Danse des lames (`cadence_epique`) | `whirl_cleave` | tous les 10 ennemis touchés, tourbillon autour du héros (14, r 3 m) | rouge |
+| Sang de la meute (`vitalite_epique`) | `kill_pulse` | toutes les 5 éliminations, +6 % PV max et onde qui repousse (8, r 3 m) | ivoire |
+| Plaques réactives (`armure_epique`) | `guard_shock` | tous les 3 coups reçus, onde qui repousse (12, r 3,5 m) | acier |
+| Résonance (`canalisation_epique`) | `skill_nova` | chaque compétence libère une onde autour du héros (20, r 3,2 m) | turquoise |
+| Arrivée fracassante (`recharge_epique`) | `dash_landing` | fin du dash : onde au point d'arrivée (12, r 2,4 m), étourdit 0,3 s | bleu pâle |
+
+Budget F3 : chaque effet vaut 3,5 points (au-dessus de `unique_generator.effect_max_points` : jamais tiré pour un
+Unique), stat restante ≈ 2,3 points. Un ennemi tué par un effet d'élimination n'en relance aucun (profondeur 1).
+
 ### F5 — Budget d'une transformation
 Une transformation vaut entre un super rare et un épique : `points(transformation) ∈ [3 × 0,75 ; 5 × 1,25]` avec
 la méthode F3 (effet `bulwark_pulse` : 3 points). Elle se sent d'abord par son effet visible (explosion, éclair,
@@ -386,6 +401,7 @@ puissance (×0,8), cadence (×0,7) → probabilité armure 2 / 3,5 = 57 %.
 | CA-14 | R12 | La prise d'un objet crée l'effet visuel sur le héros (capture `production/qa/evidence/objets-*`). |
 | CA-15 | R16 | Les 6 légendaires de famille ont un `special` ; chacun entre 6 et 10 points (`tests/unit/items/item_behaviors_test.gd`). |
 | CA-16 | R16 | Chaque effet se déclenche sur son événement et seulement sur lui (`tests/integration/items/item_behaviors_combat_test.gd`). |
+| CA-17 | R16 | Les 6 épiques de famille ont un `special` distinct de celui de leur légendaire et restent dans le budget épique (`item_behaviors_test.gd`). |
 
 ## Historique des réglages de `assets/data/loot_items.json` (2026-12-10, audit AAA constat 25)
 

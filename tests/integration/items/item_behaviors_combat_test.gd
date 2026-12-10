@@ -138,3 +138,90 @@ func test_lightning_step_strikes_and_stuns_enemies_on_the_dash_path() -> void:
 	assert_float(float(crossed.get("health"))).is_less(1000.0)
 	assert_bool(crossed.get("ai_phase") == crossed.Phase.STUNNED).is_true()
 	assert_float(float(aside.get("health"))).is_equal(1000.0)
+
+
+# --- Lot 2 : épiques de famille (constat 8) ------------------------------------------------------------------------
+
+func test_executioner_shards_hit_the_nearest_neighbours_only() -> void:
+	var hero := await _hero()
+	var victim := _enemy(hero, Vector3(6.0, 0.0, 0.0), 1.0)
+	var near_a := _enemy(hero, Vector3(7.5, 0.0, 0.0))
+	var near_b := _enemy(hero, Vector3(6.0, 0.0, 2.0))
+	var third := _enemy(hero, Vector3(6.0, 0.0, -4.0))
+	var far := _enemy(hero, Vector3(20.0, 0.0, 0.0))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	hero.add_item(_card("puissance_epique"))
+	hero.on_enemy_killed(victim)
+	assert_float(float(near_a.get("health"))).is_less(1000.0)
+	assert_float(float(near_b.get("health"))).is_less(1000.0)
+	assert_float(float(third.get("health"))).is_equal(1000.0)   # 2 éclats seulement
+	assert_float(float(far.get("health"))).is_equal(1000.0)
+
+
+func test_dance_of_blades_whirls_after_enough_hits() -> void:
+	var hero := await _hero()
+	var close := _enemy(hero, Vector3(2.0, 0.0, 0.0))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	hero.add_item(_card("cadence_epique"))
+	var needed := int(ItemDB.special_param("whirl_cleave", "hits_needed", 10.0))
+	hero._item_fx.on_hits(needed - 1, close.global_position)
+	assert_float(float(close.get("health"))).is_equal(1000.0)
+	hero._item_fx.on_hits(1, close.global_position)
+	assert_float(float(close.get("health"))).is_less(1000.0)
+
+
+func test_blood_of_the_pack_heals_every_few_kills() -> void:
+	var hero := await _hero()
+	hero.add_item(_card("vitalite_epique"))
+	var max_hp: float = hero.max_health
+	hero.health = max_hp * 0.5
+	var needed := int(ItemDB.special_param("kill_pulse", "kills_needed", 5.0))
+	for i in needed - 1:
+		hero._item_fx.on_kill(null)
+	assert_float(hero.health).is_equal_approx(max_hp * 0.5, 0.01)
+	hero._item_fx.on_kill(null)
+	assert_float(hero.health).is_equal_approx(max_hp * (0.5 + ItemDB.special_param("kill_pulse", "heal_ratio", 0.06)), 0.01)
+
+
+func test_reactive_plates_push_back_every_few_blows() -> void:
+	var hero := await _hero()
+	var close := _enemy(hero, Vector3(2.0, 0.0, 0.0))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	hero.add_item(_card("armure_epique"))
+	var packet := DamagePacket.make(5.0, close.global_position, 0.0)
+	packet.source = close
+	packet.team = "enemy"
+	var needed := int(ItemDB.special_param("guard_shock", "blows_needed", 3.0))
+	for i in needed - 1:
+		hero._item_fx.on_damage_taken(5.0, packet, hero.health)
+	assert_float(float(close.get("health"))).is_equal(1000.0)
+	hero._item_fx.on_damage_taken(5.0, packet, hero.health)
+	assert_float(float(close.get("health"))).is_less(1000.0)
+
+
+func test_resonance_releases_a_wave_with_the_skill() -> void:
+	var hero := await _hero()
+	var close := _enemy(hero, Vector3(2.0, 0.0, 0.0))
+	var far := _enemy(hero, Vector3(10.0, 0.0, 0.0))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	hero.add_item(_card("canalisation_epique"))
+	hero.skill_used.emit()
+	assert_float(float(close.get("health"))).is_less(1000.0)
+	assert_float(float(far.get("health"))).is_equal(1000.0)
+
+
+func test_crashing_arrival_strikes_and_stuns_at_the_dash_end() -> void:
+	var hero := await _hero()
+	var landing := _enemy(hero, Vector3(0.0, 0.0, -7.0))
+	var start := _enemy(hero, Vector3(1.5, 0.0, 0.0))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	hero.add_item(_card("recharge_epique"))
+	hero._item_fx.on_dash_end(hero.global_position, hero.global_position + Vector3(0.0, 0.0, -6.0))
+	assert_float(float(landing.get("health"))).is_less(1000.0)
+	assert_bool(landing.get("ai_phase") == landing.Phase.STUNNED).is_true()
+	assert_float(float(start.get("health"))).is_equal(1000.0)
