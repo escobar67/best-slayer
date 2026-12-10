@@ -15,6 +15,9 @@ const FloorWetMask := preload("res://src/levels/arena/floor_wet_mask.gd")
 const ASPHALT_SHADER := preload("res://assets/shaders/radome/radome_asphalt.gdshader")
 const CONCRETE_SHADER := preload("res://assets/shaders/radome/radome_concrete.gdshader")
 const GRATE_SHADER := preload("res://assets/shaders/fonderie_grate.gdshader")
+## Îlots de props à mi-distance (audit AAA 2026-12-09, constat 6), même constructeur que La Fonderie
+const ArenaIslands := preload("res://src/levels/fonderie/fonderie_islands.gd")
+const FonderieTerrain := preload("res://src/levels/fonderie/fonderie_terrain.gd")
 
 ## Couleurs du blocage : piste plus sombre et mate que la périphérie (art bible : centre sombre, mat, dégagé).
 const PAD_COLOR := Color(0.2, 0.21, 0.22)
@@ -29,6 +32,8 @@ var layout: Dictionary
 var detail: Dictionary
 var _concrete_mat: Material
 var _rail_mat: Material
+## Îlots bas à 11-15 m du centre, avec collision (`arena_radome.json > islands`)
+var islands: Array[StaticBody3D] = []
 
 
 func _ready() -> void:
@@ -149,6 +154,34 @@ func _build_geometry() -> void:
 		var decor: Node3D = RadomeDecor.new()
 		decor.call("setup", layout, detail)
 		geo.add_child(decor)
+	_build_islands(geo)
+
+
+## Îlots de props bas à mi-distance (audit AAA 2026-12-09, constat 6) : fûts, caisses, parabole tombée, poutrelles
+## d'antenne ; collision (couche 1) comme les blocs, matières du Radôme (béton, acier rouillé). Toujours construits :
+## la jouabilité ne dépend pas du décor détaillé.
+func _build_islands(geo: Node3D) -> void:
+	var data: Dictionary = GameData.get_domain("arena_radome")
+	var cfg: Dictionary = data.get("islands", {})
+	if cfg.is_empty():
+		return
+	var root := Node3D.new()
+	root.name = "Islands"
+	geo.add_child(root)
+	var concrete: Material = _concrete_mat
+	if concrete == null:
+		var c := StandardMaterial3D.new()
+		c.albedo_color = CONCRETE_COLOR
+		concrete = c
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(str(cfg.get("steel_color", "#3A3C40")))
+	steel.roughness = 0.6
+	steel.metallic = 0.4
+	var mats := {"rust": RadomeDecor.rusted_steel(), "steel": steel, "stone": concrete}
+	islands = ArenaIslands.build(root, ArenaIslands.islands_from(data), mats, cfg)
+	for body in islands:
+		FonderieTerrain.merge_by_material(body.get_node("Props") as Node3D)
+		FonderieTerrain.merge_by_material(body, false)
 
 
 ## Muret de la piste : `segments` pans ; collision haute (`block_height`) pour qu'on ne l'enjambe pas, muret visible bas.

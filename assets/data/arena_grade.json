@@ -58,6 +58,21 @@
 			"fog_aerial_perspective": 0.35,
 			"vol_fog_albedo": "#A7BFDC"
 		},
+		"radome": {
+			"_doc": "Le Radôme (audit AAA 2026-12-09, constat 6) : le « jour céleste » du profil day (mêmes noirs bleu nuit, gris, blanc or, brume, plafond de saturation ; télégraphes du jour : telegraph_profile), avec une courbe en S (s_stops) : bas-médium #2C3A48 sous la droite (#394A58), haut-médium #C4BDAC au-dessus (#B8B2A4). Choisi par arena_radome.json > grade_profile.",
+			"telegraph_profile": "day",
+			"shadow": "#0C2130",
+			"mid": "#727F8C",
+			"mid_at": 0.5,
+			"highlight": "#FFE6BC",
+			"s_stops": [[0.0, "#0C2130"], [0.22, "#2C3A48"], [0.5, "#727F8C"], [0.75, "#C4BDAC"], [1.0, "#FFE6BC"]],
+			"saturation_cap": 0.94,
+			"fog_color": "#86A9CC",
+			"fog_density_min": 0.0012,
+			"fog_sky_affect": 0.4,
+			"fog_aerial_perspective": 0.35,
+			"vol_fog_albedo": "#A7BFDC"
+		},
 		"fonderie": {
 			"_doc": "Profil de la Fonderie (choisi par arena_fonderie.json > grade_profile) : noirs francs, gris moyen neutre (mid_at 0,42), blanc chaud, brume gris neutre, saturation plus basse que le jour.",
 			"shadow": "#05070A",

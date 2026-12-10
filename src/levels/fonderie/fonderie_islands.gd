@@ -7,6 +7,8 @@ extends RefCounted
 ## des débris plats sans collision autour et une tache de suie au sol (Decal). Le centre reste dégagé, sombre et mat.
 ## Matières : celles du décor (rouille brune, acier, pierre) et la texture PBR CC0 `metal_plaques_rouille`.
 ## Données : `arena_fonderie.json > islands` (positions, tailles, rotations, teinte, débris, suie).
+## Le Radôme s'en sert aussi (`arena_radome.json > islands`, `radome_terrain.gd`), avec deux formes de plus : fûts
+## (« futs ») et parabole tombée (« parabole ») ; ses matières sont celles du Radôme (béton, acier rouillé).
 ##
 ## Exemple : `FonderieIslands.islands_from(GameData.get_domain("arena_fonderie"))[0]["kind"]` → "lingots".
 
@@ -73,6 +75,10 @@ static func build(parent: Node3D, islands: Array[Dictionary], mats: Dictionary, 
 				_crucible(vis, size, m)
 			"poutrelles":
 				_beams(vis, size, m)
+			"futs":
+				_drums(vis, size, m)
+			"parabole":
+				_dish(vis, size, m)
 			_:
 				_crates(vis, size, m)
 		_debris(body, size, i, int(cfg.get("debris", 6)), m)
@@ -167,6 +173,55 @@ static func _beams(v: Node3D, s: Vector3, m: Dictionary) -> void:
 		_box(beam, Vector3(ln, 0.06, s.z * 0.32), Vector3(0, h - 0.03, 0), m["steel"])
 		for e: float in [-0.45, 0.45]:
 			_box(beam, Vector3(0.08, h * 0.8, s.z * 0.34), Vector3(e * ln, h * 0.5, 0), m["rust"])
+
+
+## Fûts debout serrés sur une palette, un couché devant (Radôme).
+static func _drums(v: Node3D, s: Vector3, m: Dictionary) -> void:
+	_box(v, Vector3(s.x, 0.12, s.z * 0.7), Vector3(0, 0.06, -s.z * 0.15), m["steel"])
+	var r := minf(s.x / 6.0, s.z / 4.0)
+	for k in 5:
+		var cm := CylinderMesh.new()
+		cm.top_radius = r
+		cm.bottom_radius = r
+		cm.height = s.y - 0.12
+		cm.radial_segments = 12
+		var mi := MeshInstance3D.new()
+		mi.mesh = cm
+		mi.material_override = m["metal"]
+		v.add_child(mi)
+		mi.position = Vector3((float(k % 3) - 1.0) * r * 2.1 + (r if k >= 3 else 0.0), 0.12 + cm.height * 0.5,
+			-s.z * 0.15 + (r * 1.05 if k >= 3 else -r * 1.05))
+	var lying := CylinderMesh.new()
+	lying.top_radius = r
+	lying.bottom_radius = r
+	lying.height = s.y - 0.1
+	lying.radial_segments = 12
+	var li := MeshInstance3D.new()
+	li.mesh = lying
+	li.material_override = m["rust"]
+	v.add_child(li)
+	li.position = Vector3(-s.x * 0.15, r, s.z * 0.5 - r)
+	li.rotation.z = PI * 0.5
+
+
+## Parabole tombée de son mât : coupe peu profonde couchée sur le flanc, cornet et bras, socle de béton (Radôme).
+static func _dish(v: Node3D, s: Vector3, m: Dictionary) -> void:
+	var dish := SphereMesh.new()
+	dish.radius = s.x * 0.5
+	dish.height = s.y * 1.6   # demi-sphère : hauteur visible 0,8 × la hauteur de l'îlot
+	dish.is_hemisphere = true
+	dish.radial_segments = 20
+	dish.rings = 6
+	var di := MeshInstance3D.new()
+	di.mesh = dish
+	di.material_override = m["metal"]
+	v.add_child(di)
+	di.scale = Vector3(1.0, 1.0, s.z / s.x)
+	di.position = Vector3(0, 0.02, 0)
+	di.rotation.x = PI * 0.08
+	_box(v, Vector3(0.12, s.y * 0.8, 0.12), Vector3(s.x * 0.05, s.y * 0.4, 0), m["rust"])
+	_box(v, Vector3(s.x * 0.5, 0.1, 0.1), Vector3(s.x * 0.2, s.y * 0.7, 0), m["rust"])
+	_box(v, Vector3(s.x * 0.3, s.y * 0.5, s.z * 0.35), Vector3(-s.x * 0.3, s.y * 0.25, -s.z * 0.25), m["stone"])
 
 
 ## Caisses d'acier rivetées de deux hauteurs et cornières de renfort.
