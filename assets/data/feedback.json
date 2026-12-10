@@ -407,7 +407,7 @@
 		"hero_lean": {"enabled": true, "accel_k": 0.007, "accel_smooth": 12.0, "run_pitch_deg": 6.5, "run_speed": 6.0, "max_pitch_deg": 11.0, "max_roll_deg": 9.0, "roll_mult": 1.0, "spring": 9.0, "attack_mult": 0.4}
 	},
 	"boss_focus": {
-		"_doc": "Caméra verrouillée sur le boss pendant son apparition (tous boss, tous modes ; src/gameplay/camera/boss_focus.gd). turn_k = vitesse de rotation vers le boss (/s) ; aim_up_m = hauteur visée × échelle du modèle ; pitch_bias_deg = regard un peu plongeant ; max_extra_s = marge après intro_time avant de rendre la caméra de force ; enabled false = pas de verrou.",
+		"_doc": "Caméra verrouillée sur le boss pendant son apparition (boss_focus.gd). turn_k = vitesse de rotation (/s) ; aim_up_m = hauteur visée × échelle ; pitch_bias_deg = regard plongeant ; max_extra_s = marge après intro_time ; enabled false = pas de verrou.",
 		"enabled": true,
 		"turn_k": 6.0,
 		"aim_up_m": 1.6,

@@ -380,14 +380,14 @@
     }
   },
 	"look": {
-		"_doc": "Rendu du modèle (toon.gd) : brightness, glow, tint (teinte commune), saturation, roughness_scale / metallic_scale, rim / rim_tint, accent (contre-jour du héros seul) et accent_energy.",
+		"_doc": "Rendu du modèle (toon.gd) : brightness, glow, tint (teinte commune), saturation, roughness_scale / metallic_scale, rim / rim_tint (rim × (1 − rim_tint) ≤ 0,1 : au-delà le héros vire au blanc), accent (contre-jour du héros seul) et accent_energy.",
 		"brightness": 0.88,
 		"tint": "#FFF4E8",
 		"saturation": 0.9,
 		"roughness_scale": 1.0,
 		"metallic_scale": 1.0,
-		"rim": 1.0,
-		"rim_tint": 0.0,
+		"rim": 0.3,
+		"rim_tint": 1.0,
 		"accent": "#B9A0F0",
 		"accent_energy": 0.9
 	},

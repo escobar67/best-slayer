@@ -12,19 +12,20 @@ extends Node3D
 ## - le corps (`body_bone`, avec le cœur) tombe lourdement : impact au sol (son, poussière, secousse) ;
 ## - des éclats (métal bronze et cristal violet lumineux) jaillissent du cœur et retombent ;
 ## - souffle de la Faille en planches animées (`fx`), éclair de lumière violette, secousse.
-## Les morceaux restent au sol jusqu'à l'enfoncement de la dépouille (`sink`).
+## Les morceaux restent posés au sol, sans s'enfoncer (Juan David, 2026-12-10 : « vrais débris physiques »), chacun
+## sur une cicatrice de Faille violette lumineuse (`assets/shaders/fx_rift_scar.gdshader`) ; ils partent avec l'arène.
 ## Réglages : bosses.json > <boss> > model > shatter.
 ##
 ## Exemple :
 ##   var shatter := BossShatter.install(modele, cfg_shatter)   # à la mort : lance le découpage
 ##   shatter.burst()          # au sommet du spasme
-##   shatter.sink(3.0, 1.6)   # avec la dépouille
 
 const Fx := preload("res://src/core/fx.gd")
+const SCAR_SHADER := preload("res://assets/shaders/fx_rift_scar.gdshader")
 
 ## Valeurs par défaut (un bloc partiel garde un rendu correct).
 const DEFAULTS := {
-	"at_s": 1.3, "linger_s": 6.0, "color": "#A45CFF", "metal_color": "#4A3A2C",
+	"at_s": 1.3, "color": "#A45CFF", "metal_color": "#4A3A2C",
 	"pieces": [], "body_bone": "hover",
 	"piece_speed": [3.0, 7.0], "piece_up": [3.0, 7.5], "piece_spin_deg": [200.0, 720.0],
 	"body_up": 1.5, "gravity": 16.0, "bounce": 0.32, "friction": 0.55,
@@ -32,6 +33,7 @@ const DEFAULTS := {
 	"shard_up": [2.0, 9.0], "glow_energy": 4.0, "glow_fade_s": 2.5,
 	"fx": "boss_shatter", "fx_size": 2.0, "flash_energy": 10.0, "flash_range": 16.0, "flash_s": 0.7,
 	"shake": 0.9, "land_shake": 0.6, "sound": "impact_faille", "sound_2": "rift_close", "land_sound": "boss_slam",
+	"scar_energy": 1.2, "scar_body_m": 3.2, "scar_piece_k": 0.9, "scar_pulse_hz": 0.35, "scar_fade_s": 0.6,
 }
 
 var cfg := DEFAULTS.duplicate()
@@ -50,6 +52,7 @@ var _shards: Array = []   # MultiMeshInstance3D (métal, cristal)
 var _shard_state: Array = []   # par maillage : Array de {pos, vel, rest, basis, size, axis, spin}
 var _glow_mat: StandardMaterial3D
 var _glow_left := 0.0
+var _scar_n := 0
 
 
 ## Pose le nœud sous `model` (boss_model.gd) et lance le découpage (null sans squelette). `p_cfg` : bloc `shatter`.
@@ -256,6 +259,7 @@ func burst() -> void:
 				"axis": Vector3(1.0, 0.0, 0.3).normalized() if body
 						else Vector3(h(seed, 6) - 0.5, h(seed, 7) - 0.5, h(seed, 8) - 0.5).normalized(),
 				"spin": deg_to_rad(30.0) if body else spin,
+				"size": aabb.size.length() * scale_k,
 				# Repos : le bas du corps touche le sol ; un morceau se couche à une fraction de sa taille
 				"rest_m": maxf(-aabb.position.y * scale_k, 0.2) if body
 						else maxf(aabb.size.length() * scale_k * 0.12, 0.06)})
@@ -274,25 +278,17 @@ func piece_count() -> int:
 	return _pieces.size()
 
 
-## Enfonce morceaux et éclats avec la dépouille (`depth` m en `time` s).
-func sink(depth: float, time: float) -> void:
-	set_process(false)
-	for node: Node in get_children():
-		if node is Node3D:
-			var t := (node as Node3D).create_tween()
-			t.tween_property(node, "global_position:y", (node as Node3D).global_position.y - depth, time) \
-					.set_ease(Tween.EASE_IN)
-
-
 func _process(delta: float) -> void:
 	if not _active:
 		return
 	var gravity := float(cfg["gravity"])
 	var bounce := float(cfg["bounce"])
 	var friction := float(cfg["friction"])
+	var moving := false
 	for p: Dictionary in _pieces:
 		if bool(p["rest"]):
 			continue
+		moving = true
 		var hit := step(p, delta, gravity, ground_y + float(p["rest_m"]), bounce, friction)
 		var xf: Transform3D = p["xf"]
 		xf.basis = Basis(p["axis"], float(p["spin"]) * delta) * xf.basis
@@ -304,7 +300,40 @@ func _process(delta: float) -> void:
 		if hit and bool(p["body"]) and not bool(p["landed"]):
 			p["landed"] = true
 			_land(xf.origin)
-	_step_shards(delta, gravity, bounce, friction)
+		if bool(p["rest"]) and not bool(p["body"]):
+			scar(xf.origin, float(p["size"]) * float(cfg["scar_piece_k"]))
+	# Tout est posé et les éclats éteints : plus rien à calculer, les débris restent tels quels
+	if not _step_shards(delta, gravity, bounce, friction) and not moving:
+		set_process(false)
+
+
+## Pose une cicatrice de Faille au sol sous `at` (rayon `radius` m) : apparition douce, puis lueur qui pulse et reste.
+func scar(at: Vector3, radius: float) -> MeshInstance3D:
+	if radius <= 0.05 or not is_inside_tree():
+		return null
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * radius * 2.0
+	quad.orientation = PlaneMesh.FACE_Y
+	var mat := ShaderMaterial.new()
+	mat.shader = SCAR_SHADER
+	mat.set_shader_parameter("tint", Color(str(cfg["color"])))
+	mat.set_shader_parameter("energy", float(cfg["scar_energy"]))
+	mat.set_shader_parameter("pulse_hz", float(cfg["scar_pulse_hz"]))
+	mat.set_shader_parameter("seed", h(_scar_n, 21) * 10.0)
+	mat.set_shader_parameter("fade", 0.0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = quad
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.name = "Cicatrice%d" % _scar_n
+	mi.top_level = true
+	add_child(mi)
+	# Légèrement au-dessus du sol, un cran par marque : deux marques qui se chevauchent ne scintillent pas
+	mi.global_position = Vector3(at.x, ground_y + 0.02 + 0.002 * float(_scar_n % 8), at.z)
+	mi.rotate_y(h(_scar_n, 22) * TAU)
+	_scar_n += 1
+	mi.create_tween().tween_property(mat, "shader_parameter/fade", 1.0, float(cfg["scar_fade_s"]))
+	return mi
 
 
 ## Morceaux rigides (MeshInstance3D par groupe) placés à la pose de l'éclatement.
@@ -402,7 +431,9 @@ func _spawn_shards(center: Vector3, color: Color) -> void:
 		_shard_state.append(states)
 
 
-func _step_shards(delta: float, gravity: float, bounce: float, friction: float) -> void:
+## Fait avancer les éclats ; renvoie vrai tant qu'un éclat bouge ou que la lueur baisse.
+func _step_shards(delta: float, gravity: float, bounce: float, friction: float) -> bool:
+	var busy := false
 	for g in _shards.size():
 		var mm := (_shards[g] as MultiMeshInstance3D).multimesh
 		var states: Array = _shard_state[g]
@@ -410,6 +441,7 @@ func _step_shards(delta: float, gravity: float, bounce: float, friction: float) 
 			var s: Dictionary = states[i]
 			if bool(s["rest"]):
 				continue
+			busy = true
 			step(s, delta, gravity, ground_y + float(s["size"]) * 0.3, bounce, friction)
 			if not bool(s["rest"]):
 				s["basis"] = Basis(s["axis"], float(s["spin"]) * delta) * (s["basis"] as Basis)
@@ -418,6 +450,8 @@ func _step_shards(delta: float, gravity: float, bounce: float, friction: float) 
 		_glow_left = maxf(_glow_left - delta, 0.0)
 		var k := _glow_left / maxf(float(cfg["glow_fade_s"]), 0.01)
 		_glow_mat.emission_energy_multiplier = float(cfg["glow_energy"]) * (0.15 + 0.85 * k)
+		busy = true
+	return busy
 
 
 # --- Outils ---------------------------------------------------------------------------------------------------------
@@ -437,6 +471,7 @@ func _land(at: Vector3) -> void:
 	Fx.flipbook(_fx_parent(), "death", foot + Vector3.UP * 0.25, Vector3.UP, Color(str(cfg["color"])), 1.6)
 	_shake(float(cfg["land_shake"]))
 	_sound(str(cfg["land_sound"]), at)
+	scar(at, float(cfg["scar_body_m"]))
 
 
 func _flash(at: Vector3, color: Color) -> void:

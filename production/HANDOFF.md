@@ -18,8 +18,16 @@
   verrou, `HeroCamera.turn` ignore souris et stick, la caméra tourne en douceur vers le boss (`HeroCamera.update_boss_focus`,
   héros local seulement). Réglages `feedback.json > boss_focus`. Tests `tests/unit/camera/boss_focus_test.gd`,
   `tests/integration/feedback/camera_boss_focus_test.gd`. Captures `production/qa/evidence/camera-boss-apparition-2026-12-10/`
-  (`tools/qa/capture_boss_focus.gd -- <boss_id>`). data_version 198. Suite : Juan David choisit les nouvelles apparitions
+  (`tools/qa/capture_boss_focus.gd -- <boss_id>`). data_version 199. Suite : Juan David choisit les nouvelles apparitions
   (3 propositions par boss dans le fil).
+- 2026-12-10 (Claude, fil « Demain-9 blanc et sur la pointe des pieds ») : **Demain-9 n'est plus blanche** : le liseré
+  du matériau (`look > rim` 1,0, `rim_tint` 0) ajoute dans Godot 4.7 toute la lumière de chaque lampe en blanc, sans
+  tenir compte de son angle, sur tout un modèle rugueux (cheveux et combinaison noirs rendus blancs). Les 4 héros
+  passent à rim 0,3, rim_tint 1 (liseré teinté par la matière). **Pieds à plat** : le pied de l'ancien modèle était
+  pointé de 31° dans son Idle, reporté tel quel sur le Tripo ; `cuire_heros_tripo.gd > flat_feet` retire ce décalage
+  de chaque image (clips de Demain-9 recuits). Mesure `tools/qa/mesure_pieds_heros.gd`. Test
+  `tests/unit/player/heros_blanc_pointe_test.gd`. Captures `production/qa/evidence/demain-9-blanc-pieds-2026-12-10/`.
+  data_version 198.
 - 2026-12-10 (Claude, fil « Audit AAA : lot de constats 2 », effets de combat) : **la fumée des explosions et des morts
   ne fait plus de nappes grises**. Vue depuis la caméra de jeu (`tools/qa/capture_combat.gd`), la fumée des Pétards
   (planche `smoke_puff`, rendu sans éclairage) sortait gris moyen, plus claire que la Cour de nuit, sur 3 à 4,7 m et
@@ -3316,6 +3324,9 @@
   `boss_shatter` (feedback.json), flash, son. Réglages `bosses.json > astrarique > model > shatter` (boss sans ce bloc :
   mort inchangée). Tests `tests/unit/vfx/boss_shatter_test.gd`. Planche `production/qa/evidence/boss-mort-2026-12-10/
   planche-astrarique-eclats.jpg`. À juger au PC par Juan David.
+  Suite (même jour, choix 2 de Juan David) : les débris ne s'enfoncent plus, ils restent posés jusqu'à la fin de
+  l'arène sur une cicatrice violette lumineuse (`fx_rift_scar.gdshader`, réglages `scar_*`). Capture longue :
+  `capture_boss_mort.gd -- astrarique long` → `planche-astrarique-debris.jpg`.
 - 2026-12-10 (Claude, fil « Animations de mort des 4 boss », branche `claude/project-thread-qvelb4`) : **vraies morts des
   boss**, demandé par Juan David (plus de voile blanc, les couleurs restent). Le voile blanc (flash du coup fatal resté
   allumé, `rim_flash.gd > clear()`) est corrigé par le fil « Brancher les nouveaux modèles 3D ». Ici : clés `death` de
