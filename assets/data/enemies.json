@@ -16,26 +16,26 @@
 		"separation_gain": 12.0,
 		"separation_lookahead": 1.25,
 		"separation_cell": 2.0,
-		"_doc_skirt": "Contournement des obstacles bas (chantier arène 2026-11-14) : après avoir buté contre un socle ou un fût, l'ennemi longe sa face pendant skirt_memory_ticks ticks (60 par seconde) avant de repartir droit sur sa cible. Seuls les obstacles plus bas que skirt_max_height (m) sont longés : face à un grand mur, chaque type garde son comportement.",
+		"_doc_skirt": "Contournement des obstacles plus bas que skirt_max_height m : l'ennemi longe leur face pendant skirt_memory_ticks ticks (60 par seconde).",
 		"skirt_memory_ticks": 20,
 		"skirt_max_height": 1.6,
-		"_doc_wall_slam": "Projection contre le décor (idée retenue du 2026-12-02, enemy_base.gd > _check_wall_slam, enemy_rules.gd > wall_slam_*) : un coup de héros dont le recul après résistance atteint min_knockback m/s arme l'ennemi ; s'il heurte un mur ou un obstacle du décor (StaticBody3D, |normale.y| ≤ max_normal_y) avec au moins min_impact_speed m/s de recul dans la face, il est étourdi stun_s s (Élite : elite_stun_s). Pas de dégât bonus (GDD Combat, cas limites). Ni les boss ni le Pétard mèche allumée. Le recul retombe de 30 m/s² : à 14 m/s (finisher du Fantassin sur un Faucheur), il porte jusqu'à 3,1 m d'un mur ; à 10 m/s, 1,5 m. enabled false = ancien comportement.",
+		"_doc_wall_slam": "Projection contre le décor (enemy_base.gd > _check_wall_slam) : recul ≥ min_knockback m/s puis choc ≥ min_impact_speed m/s -> étourdi stun_s s (Élite : elite_stun_s) ; enabled false = coupé.",
 		"wall_slam": {"enabled": true, "min_knockback": 9.5, "min_impact_speed": 3.0, "max_normal_y": 0.5, "stun_s": 1.0, "elite_stun_s": 0.5},
-		"_doc_area_cover": "Couvert contre les zones d'effet (GDD Combat & dégâts, cas limite « Zone d'effet à travers un mur », 2026-12-03 ; src/gameplay/combat/area_cover.gd, appelé par Combat.apply côté serveur) : un paquet de zone (area) ne touche pas une cible si un élément fixe du décor (StaticBody3D du calque 1 sans combat_profile : mur, colonne, fût, socle, estrade) coupe le segment allant du centre du coup relevé de origin_lift_m au buste de la cible (pieds + target_lift_m ; boss : boss_target_lift_m). Vaut dans les deux sens : explosion du Pétard, onde de choc des boss, et zones des héros. Pas de couvert sous min_distance_m à l'horizontale, ni pour les zones douces (sol qui brûle), ni pour exempt_tags : zones de boss dont le télégraphe montre la forme exacte, et pièges au sol. Socle (0,9 m) : couvre quand on s'accroupit derrière, à hauteur du centre du coup. enabled false = ancien comportement.",
+		"_doc_area_cover": "Couvert contre les zones (area_cover.gd) : un élément fixe du décor entre le centre du coup et le buste de la cible arrête la zone ; hauteurs en m ; exempt_tags ; enabled false = coupé.",
 		"area_cover": {"enabled": true, "origin_lift_m": 0.6, "target_lift_m": 0.9, "boss_target_lift_m": 2.0, "min_distance_m": 0.5, "max_ignored_hits": 4,
 			"exempt_tags": ["alignment", "pendulum", "dial", "pilon", "chain", "furnace", "press", "grinder", "claws", "cube", "saw", "magnet", "jet", "hazard"]},
-		"_doc_targeting": "GDD IA ennemie F1 : score = distance − threat_bonus si le héros a frappé dans les threat_window s ; hystérésis switch_margin / switch_cooldown. Provocation de la garde de Brèche (GDD Multijoueur PVE S1, 2026-11-22) : pendant sa garde, à moins de guard_radius m, le bonus passe à guard_threat_bonus, même sans frapper.",
+		"_doc_targeting": "Ciblage (GDD IA ennemie F1) : score = distance − threat_bonus si le héros a frappé dans threat_window s ; hystérésis ; garde de Brèche : guard_threat_bonus sous guard_radius m.",
 		"targeting": { "threat_bonus": 6.0, "threat_window": 3.0, "switch_margin": 2.0, "switch_cooldown": 2.0, "guard_threat_bonus": 12.0, "guard_radius": 8.0 }
 	},
 	"elite": {
 		"health_mult": 5.0,
 		"damage_mult": 1.5,
 		"xp_mult": 8,
-		"_doc_targeting": "Ciblage des Élites (2026-11-22, GDD IA ennemie F1) : par-dessus ai.targeting, menace par les dégâts récents comme les boss (le plus gros auteur de dégâts gagne damage_threat_bonus m, demi-vie damage_half_life s). Les ennemis normaux gardent la règle d'origine.",
+		"_doc_targeting": "Élites : menace par les dégâts récents comme les boss (damage_threat_bonus m, demi-vie damage_half_life s).",
 		"targeting": { "damage_threat_bonus": 6.0, "damage_half_life": 3.0 },
 		"knockback_resist": 0.7,
 		"scale": 1.6,
-		"_doc_visual": "Signalement d'un Élite (audit point 16, 2026-12-04, enemy_base.gd > _make_elite) : il garde la teinte de son type (bible artistique §4 : rouge = corps à corps, vert acide = tirs, orange = feu) ; il se reconnaît à sa taille (scale) et à un liseré neutre blanc-argent : rim = intensité du liseré (StandardMaterial3D.rim, 0 à 1), rim_tint = part de la couleur du corps dans le liseré (0 = blanc de la lumière, neutre). Pas d'or : réservé aux récompenses.",
+		"_doc_visual": "Signalement d'un Élite : teinte de son type, taille (scale), liseré neutre (rim 0-1 ; rim_tint 0 = blanc) ; pas d'or (réservé aux récompenses).",
 		"visual": { "rim": 0.9, "rim_tint": 0.0 },
 		"affixes": {
 			"rapide": { "label": "Rapide", "speed_mult": 1.35, "prep_mult": 0.85 },
@@ -45,11 +45,11 @@
 		}
 	},
 	"modeles_tripo": {
-		"_doc": "Modèles Tripo riggés du Faucheur, du Tank et du Pétard (2026-12-09, tools/blender/rig_ennemis_tripo.py, src/gameplay/enemies/enemy_shapes.gd > TRIPO_MODELS). actif = false : retour aux modèles procéduraux de build_enemies.py, sans rien changer d'autre.",
+		"_doc": "Modèles Tripo riggés du Faucheur, du Tank et du Pétard (enemy_shapes.gd > TRIPO_MODELS) ; actif false = modèles procéduraux.",
 		"actif": true
 	},
 	"materials": {
-		"_doc": "Matières des modèles 3D par type (audit 2026-12-04 point 44, src/core/toon.gd > material_settings) : metallic, roughness, specular remplacent le bridage par défaut du rendu peint (rugosité ≥ 0,75, métal ≤ 0,15) ; un type absent le garde. surfaces > <nom du matériau du GLB> : réglages propres à ce matériau. wear : usure procédurale sans image (bruit en rugosité × [roughness_min, 1] ; grime = assombrissement maximal en salissure, grime_scale = répétitions par mètre). warm_glow : les parties laiton / ambre de la texture (teinte hue_min à hue_max, 0-1) s'allument en color à energy — ambre discret, hors du rouge (corps à corps) et de l'orange vif (feu), bible artistique §4.",
+		"_doc": "Matières par type (toon.gd > material_settings) : metallic, roughness, specular ; surfaces par matériau du GLB ; wear (usure) ; warm_glow (laiton ambre, hors rouge et orange).",
 		"tank": {
 			"metallic": 0.2,
 			"roughness": 0.6,
@@ -77,7 +77,7 @@
 			"health": 70, "speed": 2.8, "damage": 20, "armor": 40, "knockback_resist": 0.5, "xp": 5, "cost": 3.0,
 			"trigger_range": 2.6, "windup": 0.8, "slam_range": 2.2, "slam_half_angle": 45, "slam_knockback": 14.0,
 			"recover": 1.0, "slam_time": 0.15, "shield_half_angle": 60, "shield_reduction": 0.8,
-			"_doc_telegraph": "Audit du 2026-12-04, point 25 (tank.gd) : le coup touche jusqu'à slam_range + slam_hit_margin (m, × échelle) dans un cône de 2 × slam_half_angle ; un cône rouge de cette taille exacte est posé au sol dès le début de la préparation. Le Tank suit le héros pendant les turn_lock_fraction premiers pourcents de la préparation, puis son orientation se fige : le contournement devient possible.",
+			"_doc_telegraph": "Coup du Tank : portée slam_range + slam_hit_margin m dans un cône de 2 × slam_half_angle, cône rouge exact au sol ; orientation figée après turn_lock_fraction de la préparation.",
 			"slam_hit_margin": 0.5, "turn_lock_fraction": 0.55,
 			"damage_type": "physique", "resist": { "physique": 0.25 }
 		},
