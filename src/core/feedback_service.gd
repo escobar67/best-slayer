@@ -217,6 +217,11 @@ func _impact(packet: RefCounted, target: Node3D) -> void:
 	# Mode photosensible lu sur la porte des flashs (FlashGate) : éclat réduit, pas de lumière (impact > photosensitive)
 	var photo := bool(_flash_gate.get("photosensitive")) if _flash_gate != null else photosensitive
 	HitImpact.spawn(target.get_parent(), at, dir, impact_color(packet), strength, c, fx_quality(), scale, tier, photo)
+	# Signature de l'élément (audit AAA 2026-12-09, constat 16) : éclair bleu de la foudre, flamme orange du feu,
+	# vortex violet de la Faille, par-dessus l'impact (`flipbooks > element_effects`) ; suit le gel du coup
+	var elem := FxFlipbooks.element_effect(str(packet.type))
+	if elem != "":
+		FxFlipbooks.play(target.get_parent(), elem, at, dir, impact_color(packet), scale, fx_quality(), photo)
 
 
 ## Couleur d'un impact : type de dégâts (feu orange, foudre bleue, Faille violette), ou énergie du héros qui frappe

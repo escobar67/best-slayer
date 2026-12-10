@@ -8,7 +8,12 @@ extends RefCounted
 ##             gravity (m/s²), up (m), back (m, à l'opposé de `dir`), dir ("up" | "hit" | "back"), color (hex, sinon
 ##             celle de l'appelant), white (part de blanc), alpha, energy, cold, core_white, erode [début, fin],
 ##             grow [taille au début, à la fin], rot (rotation aléatoire), min_quality (0-2), flash (réduit en mode
-##             photosensible)}
+##             photosensible), ring [rayon intérieur, rayon extérieur] (m : naissance sur un anneau au sol au lieu
+##             d'une sphère de rayon `radius`)}
+##   element_effects : type de dégâts → effet ajouté à l'impact d'un coup du héros (foudre, feu, Faille)
+##   zone_effects    : rôle de danger (`DangerPalette.role_of` de la couleur d'une zone) → effet d'une zone au sol,
+##             relancé toutes les `zone_refresh_s` tant qu'elle brûle ; taille × rayon ÷ `zone_ref_radius`
+##   loops   : nom → couche jouée en boucle par `attach_loop` (vortex du portail de la Faille)
 ## Les émetteurs sont RÉUTILISÉS (un réservoir par planche, au plus `pool_max` émetteurs) : une couche demandée quand
 ## tous sont occupés est omise. Chaque relance est inscrite au gel des particules (`FxFreeze`) : elle suit l'arrêt sur
 ## image. Présentation seulement (ADR-0005) : hasard du GPU, jamais un flux de hasard de jeu.
@@ -16,6 +21,7 @@ extends RefCounted
 ## Exemple : `FxFlipbooks.play(get_parent(), "death", pos, Vector3.UP, Color("#FF8A1F"), 1.0, 2, false)`
 
 const GameData := preload("res://src/core/game_data.gd")
+const DangerPalette := preload("res://src/core/danger_palette.gd")
 const FxFreeze := preload("res://src/vfx/aaa/fx_freeze.gd")
 const SHADER_ADD := preload("res://assets/shaders/fx_flipbook_add.gdshader")
 const SHADER_MIX := preload("res://assets/shaders/fx_flipbook_mix.gdshader")
@@ -130,6 +136,63 @@ static func play(parent: Node, effect: String, pos: Vector3, dir: Vector3, color
 	return total
 
 
+## Effet ajouté à l'impact d'un coup de type `type` (`flipbooks > element_effects`, "" si aucun) : éclair bleu de la
+## foudre, langues de flamme orange du feu, vortex violet de la Faille. Pure sur la configuration.
+##   FxFlipbooks.element_effect("foudre") == "elem_foudre"
+static func element_effect(type: String) -> String:
+	var m: Variant = cfg().get("element_effects", {})
+	return str((m as Dictionary).get(type, "")) if m is Dictionary else ""
+
+
+## Effet d'une zone au sol de couleur `color` (`flipbooks > zone_effects`, clé = rôle de danger reconnu par
+## `DangerPalette.role_of` dans `palette` = feedback.json > colorblind ; "" si la couleur n'en porte pas). La couleur
+## suffit (elle est répliquée chez l'invité, le type de dégâts ne l'est pas). Pure.
+##   FxFlipbooks.zone_effect(Color("#3FA8FF"), palette) == "zone_foudre"
+static func zone_effect(color: Color, palette: Dictionary) -> String:
+	var m: Variant = cfg().get("zone_effects", {})
+	if not (m is Dictionary):
+		return ""
+	var role := DangerPalette.role_of(color, palette)
+	return str((m as Dictionary).get(role, "")) if role != "" else ""
+
+
+## Facteur de taille de l'effet d'une zone de rayon `radius` (m) : rayon ÷ `zone_ref_radius`, borné. Pure.
+static func zone_size(radius: float) -> float:
+	return clampf(radius / maxf(float(cfg().get("zone_ref_radius", 1.5)), 0.1), 0.4, 3.0)
+
+
+## Émetteur en boucle `loop_name` (`flipbooks > loops`), enfant de `node` (repère local : il suit le nœud), teinté
+## `color` et agrandi de `size_mult`. Inscrit au gel des particules. Renvoie l'émetteur (null si absent ou désactivé).
+##   FxFlipbooks.attach_loop(voile, "rift_portal", Color("#a45cff"))
+static func attach_loop(node: Node3D, loop_name: String, color: Color, size_mult := 1.0) -> GPUParticles3D:
+	var loops: Variant = cfg().get("loops", {})
+	if node == null or not (loops is Dictionary) or not ((loops as Dictionary).get(loop_name) is Dictionary) \
+			or not enabled():
+		return null
+	var l: Dictionary = (loops as Dictionary)[loop_name]
+	var id := str(l.get("sheet", ""))
+	var s := sheet(id)
+	if s.is_empty() or texture(id) == null:
+		return null
+	var p := _make(id, clampi(int(l.get("count", 1)), 1, maxi(int(s.get("amount", 6)), 1)))
+	p.name = "Flipbook_" + loop_name
+	p.one_shot = false
+	p.explosiveness = 0.0
+	p.local_coords = true
+	p.lifetime = maxf(float(l.get("life_s", 1.0)), 0.02)
+	_setup(p, l, s, Vector3.FORWARD, size_mult)
+	p.material_override = _material("loop_" + loop_name, 0, l, s, false)
+	var c := Color(str(l["color"])) if l.has("color") else color
+	c = c.lerp(Color.WHITE, float(l.get("white", 0.0)))
+	c.a = float(l.get("alpha", 1.0))
+	(p.process_material as ParticleProcessMaterial).color = c
+	p.position = Vector3.UP * float(l.get("up", 0.0)) * size_mult
+	node.add_child(p)
+	p.emitting = true
+	FxFreeze.mark(p)
+	return p
+
+
 ## Orbe des tirs ennemis : cœur animé en boucle (planche `orb > sheet`) et traînée de volutes (`orb > trail_sheet`),
 ## enfants de `orb`. Au plus `orb > max_alive` orbes en portent (60 ennemis, budget). Renvoie le nœud créé (ou null).
 static func attach_orb(orb: Node3D, radius: float, color: Color) -> Node3D:
@@ -236,7 +299,17 @@ static func _setup(p: GPUParticles3D, l: Dictionary, s: Dictionary, flat: Vector
 	var rot := bool(l.get("rot", true))
 	pm.angle_min = -180.0 if rot else 0.0
 	pm.angle_max = 180.0 if rot else 0.0
-	pm.emission_sphere_radius = float(l.get("radius", 0.1)) * size_mult
+	var ring: Variant = l.get("ring")
+	if ring is Array and (ring as Array).size() == 2:
+		# Naissance sur un anneau au sol (flammes d'une flaque, arcs d'une zone de foudre)
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+		pm.emission_ring_axis = Vector3.UP
+		pm.emission_ring_height = 0.0
+		pm.emission_ring_inner_radius = float(ring[0]) * size_mult
+		pm.emission_ring_radius = float(ring[1]) * size_mult
+	else:
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		pm.emission_sphere_radius = float(l.get("radius", 0.1)) * size_mult
 	pm.particle_flag_align_y = int(s.get("billboard", 0)) == 1
 	var grow: Array = l.get("grow", [1.0, 1.0])
 	pm.scale_curve = _curve(float(grow[0]), float(grow[1]))
