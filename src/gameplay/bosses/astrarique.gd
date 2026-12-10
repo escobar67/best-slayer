@@ -1,7 +1,9 @@
 extends "res://src/gameplay/bosses/boss_base.gd"
 ## L'Astrarique, rencontre de la Cour des Astres Morts (GDD Boss scriptés, refonte 2026-11-18) : « le ciel a ses
-## horaires ». Fermée, elle est intouchable ; elle s'ouvre pendant la récupération qui suit chaque attaque (longue
-## après l'Alignement et le Cadran) : c'est là qu'on la frappe.
+## horaires ». Fermée, elle n'encaisse qu'une petite part des dégâts (`guard > closed_damage_mult`, ×0,1 ; demande de
+## Juan David du 2026-12-10, elle était intouchable et rien ne le montrait) ; elle s'ouvre pendant la récupération qui
+## suit chaque attaque (longue après l'Alignement et le Cadran) et pendant l'Étourdi : c'est là qu'on la frappe.
+## L'état fermé se voit sur elle (coque violette, `boss_guard_shell.gd`) et sur la barre de vie du HUD.
 ##  - Orbites (`orbits`) : des anneaux d'orbes-lunes tournent autour d'elle, avec des trous où se glisser.
 ##  - Pendule (`pendulum`) : un poids d'astéroïde balaie des lignes successives passant par un héros.
 ##  - Alignement (`alignment`) : trois marques s'alignent, puis un rayon traverse toute la droite.
@@ -9,6 +11,8 @@ extends "res://src/gameplay/bosses/boss_base.gd"
 ## Toutes les valeurs viennent de `bosses.json > astrarique`.
 
 const BossZones := preload("res://src/gameplay/bosses/boss_zones.gd")
+const BossGuard := preload("res://src/gameplay/bosses/boss_guard.gd")
+const BossGuardShell := preload("res://src/gameplay/bosses/boss_guard_shell.gd")
 const VIOLET := Color(0.63, 0.23, 1.0, 0.28)
 
 var _marks: Array = []
@@ -30,8 +34,20 @@ var _dial_start := 0.0
 var _dial_stage := 0
 
 
-func is_invulnerable_now() -> bool:
-	return state != State.RECOVER and state != State.STUNNED
+## Vrai tant qu'elle est fermée (hors récupération et Étourdi) : coups réduits, coque et barre « PROTÉGÉE ».
+func is_guard_closed() -> bool:
+	return BossGuard.is_closed(state)
+
+
+## Fermée : dégâts ×`guard > closed_damage_mult` (après l'Étourdi ×1,25 de la base, qui l'ouvre de toute façon).
+func incoming_multiplier(packet: RefCounted) -> float:
+	return super.incoming_multiplier(packet) * BossGuard.damage_mult(is_guard_closed(), boss.get("guard", {}))
+
+
+func _boss_setup() -> void:
+	var shell := BossGuardShell.new()
+	add_child(shell)
+	shell.setup(self, boss.get("guard", {}))
 
 
 func _rings() -> Array:

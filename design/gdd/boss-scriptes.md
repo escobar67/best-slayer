@@ -105,9 +105,12 @@ Phase 2 (≤ 66 %) : broyeurs au bord de l'arène (inchangé). Phase 3 (≤ 33 %
 toutes les 10 s (inchangé).
 
 **L'Astrarique** (rencontre de la Cour des astres morts, Faille violette) — « le ciel a ses horaires ». Coupole de
-pétales de pierre fissurés d'or, masque rayonnant, poids d'astéroïdes, petites lunes en orbite. **Fermée, elle est
-intouchable** ; elle s'ouvre pendant la récupération qui suit chaque attaque (1,2 s après Orbites et Pendule, 3 s
-après Alignement et Cadran).
+pétales de pierre fissurés d'or, masque rayonnant, poids d'astéroïdes, petites lunes en orbite. **Fermée, elle
+n'encaisse que 10 % des dégâts** (`guard > closed_damage_mult` ; décision de Juan David du 2026-12-10, elle était
+intouchable et rien ne le montrait) ; elle s'ouvre pendant la récupération qui suit chaque attaque (1,2 s après Orbites
+et Pendule, 3 s après Alignement et Cadran) et pendant l'Étourdi. Fermée, une coque violette l'entoure et s'illumine à
+chaque coup ; la barre de vie du HUD se voile de violet, se hachure et affiche « PROTÉGÉE · DÉGÂTS ×0,1 », puis
+« OUVERTE ! FRAPPE » à l'ouverture.
 | Attaque (`id`) | Télégraphe | Effet | Contre |
 |---|---|---|---|
 | Orbites (`orbits`) | 2 cercles violets fins (rayons 5 et 9 m), 0,8 s | Deux anneaux d'orbes-lunes tournent 5 s en sens opposés, avec des trous (12 faille au contact) ; un troisième anneau à 13 m en phase 2 | Se caler dans un trou et tourner avec, ou dasher entre deux orbes |
