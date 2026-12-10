@@ -16,7 +16,7 @@
     "crit_chance": 0.15
   },
   "attack": {
-    "_doc_audit": "Audit des héros 2026-12-05 : la puissance passe du combo (3,1 × le Fantassin en théorie) à la boucle ancre-retour, son identité. Combo 22/25/62 → 21/23/55 ; Aller-retour 34 → 38, marque 22 → 34, recharge 3,0 → 2,6 s, plancher de recharge 1,0 → 1,4 s (boucle infinie Premier pas + Boucle temporelle).",
+    "_doc_audit": "Équilibrage du combo et de la boucle ancre-retour (Aller-retour, marque, recharge et plancher de recharge).",
     "combo_damage": [21, 23, 55],
     "combo_knockback": [
       1.2,
@@ -52,7 +52,7 @@
   },
   "ultimate": {
     "name": "Trois secondes d’avance",
-    "_doc_audit": "Audit des héros 2026-12-05 : l'ultime faisait 36 dégâts sur une cible seule (un appui + un écho, moins qu'un talon). Maintenant `strikes` appuis répartis à tour de rôle sur les cibles (toutes sur une cible seule), chacun suivi de son écho : 4 × 26 + 4 × 26 = 208 en duel, 52 par ennemi sur 4. Préparation 1,1 → 0,6 s ; `invulnerability` couvre la préparation et le trajet (0,6 + 4 × 0,14 + retour).",
+    "_doc_audit": "Équilibrage de l'ultime : strikes appuis répartis sur les cibles, chacun suivi de son écho ; préparation et invulnerability (s).",
     "damage": 26.0,
     "distance": 8.0,
     "charge_max": 100.0,
@@ -98,7 +98,7 @@
   },
   "poses": {
     "kit": {
-      "_doc": "Clips dédiés du modèle Tripo (audit AAA 2026-12-09, constat 9 ; roster_animator.gd > KIT_CLIPS, hero_flinch.gd), présentation seulement : aucun clip n'est accéléré ni ralenti pour simuler un geste, fenêtres de dégâts et timings de jeu inchangés. lead_s = délai (s) entre un effet immédiat (compétence, relâchement de charge, coup en dash, coup sauté) et l'impact du clip ; skill_hold_s / ultimate_hold_s / hit_hold_s / hit_heavy_hold_s = durées (s) pendant lesquelles ces gestes gardent la main avant que la locomotion la reprenne (tail_cancel : la fin du clip s'efface dès que le héros se déplace). heavy_knockback = recul (m/s) à partir duquel un coup reçu joue le gros coup (hit_heavy) ; un coup plus léger penche le buste à l'opposé de l'attaquant (flinch_deg degrés au plus, montée flinch_rise_s s, retour flinch_decay_s s ; de côté : side_share de l'angle en roulis). land_min_fall_speed = vitesse de chute (m/s) sous laquelle la réception n'est pas jouée ; land_lock_moving_s = durée de la réception si le héros court déjà.",
+      "_doc": "Clips dédiés du modèle, présentation seule : lead_s et *_hold_s (s), heavy_knockback (m/s), flinch_deg / flinch_rise_s / flinch_decay_s, side_share, land_min_fall_speed (m/s), land_lock_moving_s (s), tail_cancel.",
       "lead_s": 0.05,
       "skill_hold_s": 0.38,
       "ultimate_hold_s": 0.72,
@@ -115,7 +115,7 @@
     }
   },
   "combos": {
-    "_doc": "Combos avancés (2026-11-14, GDD Héros & compétences > Combos avancés). Durées en ticks (60 par seconde). charge = clic maintenu : la charge commence après hold_ticks d'appui, le coup part au relâchement après au moins min_ticks de charge (sinon rien), pleine charge à full_ticks ; une paire [min, max] s'interpole selon la charge. jump_cancel = saut pendant le combo (coup en cours ou fenêtre de combo ouverte). pause_finisher = clic, clic, puis un clic entre pause_min et pause_max ticks après la fin du 2e coup. dive = Piqué (saut puis clic) : coup de pied en diagonale (speed_h vers l'avant, speed_v vers le bas) ; à la première touche elle rebondit et peut repiquer, max_bounces fois avant de toucher le sol, avec damage_per_bounce de plus par rebond réussi.",
+    "_doc": "Combos avancés (durées en ticks, 60 par seconde) : charge (hold_ticks, min_ticks, full_ticks), jump_cancel, pause_finisher (pause_min à pause_max ticks après le 2e coup); dive = Piqué (speed_h, speed_v, max_bounces, damage_per_bounce).",
     "dive": {
       "name": "Piqué",
       "speed_h": 18.0,
@@ -163,26 +163,26 @@
       "echo_damage_ratio": 0.7
     },
 		"paradox": {
-			"_doc": "Paradoxe (audit des héros 2026-12-05, §3.2 n° 1) : un retour de l'Aller-retour qui traverse la zone d'un écho en attente (Talon à retardement ou Élan) le fait partir tout de suite à damage_ratio × les dégâts du coup d'origine (au lieu de 0,6 ou 0,7) ; ses cibles sont marquées (marque de l'Aller-retour).",
+			"_doc": "Paradoxe : un retour de l'Aller-retour qui traverse un écho en attente le déclenche tout de suite à damage_ratio × les dégâts d'origine.",
 			"name": "Paradoxe",
 			"damage_ratio": 1.0
 		},
 		"anchored_dive": {
-			"_doc": "Ancre plongeante (audit des héros 2026-12-05, §3.2 n° 2) : un Piqué lancé pendant que l'ancre est posée la garde ouverte jusqu'à l'atterrissage (son temps est suspendu en l'air) ; le rebond n° bounce de cette chaîne rend refund_s s de recharge à l'Aller-retour.",
+			"_doc": "Ancre plongeante : un Piqué lancé ancre posée garde la garde ouverte ; le rebond n° bounce rend refund_s s de recharge à l'Aller-retour.",
 			"name": "Ancre plongeante",
 			"bounce": 3,
 			"refund_s": 0.5
 		},
 		"reverse_elan": {
-			"_doc": "Élan inversé (audit des héros 2026-12-05, §3.2 n° 3) : l'écho d'un Élan à pleine charge déclenché pendant que l'ancre est posée part de l'ancre vers la position de Demain-9 à la fin de la ruée (au lieu de refaire le trajet de la ruée). Mêmes dégâts que l'écho normal.",
+			"_doc": "Élan inversé : l'écho d'un Élan pleine charge part de l'ancre vers Demain-9 (mêmes dégâts que l'écho normal).",
 			"name": "Élan inversé"
 		},
 		"counter_time": {
-			"_doc": "Contre-temps (audit des héros 2026-12-05, §3.2 n° 4) : un retour de l'Aller-retour qui touche un ennemi en préparation d'attaque (télégraphe) l'interrompt, quel que soit le recul (pas un Élite ni un boss, comme l'interruption normale), et rapporte ultimate.gain_interrupt à la jauge.",
+			"_doc": "Contre-temps : un retour de l'Aller-retour sur un ennemi en préparation l'interrompt (ni Élite ni boss) et donne ultimate.gain_interrupt.",
 			"name": "Contre-temps"
 		},
 		"heel_refund": {
-			"_doc": "Talon suspendu (audit des héros 2026-12-05, §3.2 n° 5) : une percée (attaque en dash) qui touche une cible marquée rend dash_refund (part) de la recharge du dash, au plus une fois toutes les cooldown_s s.",
+			"_doc": "Talon suspendu : une percée sur cible marquée rend dash_refund de la recharge du dash, au plus toutes les cooldown_s s.",
 			"name": "Talon suspendu",
 			"dash_refund": 0.5,
 			"cooldown_s": 2.0
@@ -193,7 +193,7 @@
     "skill_hits_per_cast": 1,
     "skill_bonus_per_cast": 12.0,
     "control_bonus": 0.0,
-    "measured": {"_doc": "Mesure en jeu au banc d'essai (tools/balance/banc_mannequins.gd, 2026-12-02, niveau 1 sans objet, bot sans ultime) : DPS sur une cible au gabarit du Contremaître (boss_dps_l1, réparti entre combo et compétence ou passif : boss_melee / boss_skill) et moyenne d'un groupe serré et d'une vague étalée de 8 mannequins (wave_dps_l1). Recale le modèle des tests (balance_model.gd > calibration) et vérifie le profil de rôle (roles.json > damage_profile). À relancer après tout changement de kit.", "_doc_audit": "2026-12-05 : rééchelonné après l'audit des héros (banc rejoué dans le cloud avant et après : cible 120,1 → 115,8, vague 360,4 → 355,2, part de la compétence 15 → 21 %). À remesurer sur le PC.", "boss_dps_l1": 111.0, "wave_dps_l1": 353.6, "boss_melee_dps_l1": 87.7, "boss_skill_dps_l1": 23.3}
+    "measured": {"_doc": "Mesure en jeu au banc d'essai (banc_mannequins.gd, niveau 1, sans objet) : DPS sur un gabarit de boss (boss_dps_l1) et moyenne de 8 mannequins (wave_dps_l1) ; recale balance_model.gd et roles.json.", "_doc_audit": "Date et écarts de la dernière mesure au banc d'essai.", "boss_dps_l1": 111.0, "wave_dps_l1": 353.6, "boss_melee_dps_l1": 87.7, "boss_skill_dps_l1": 23.3}
   },
   "dash": {
     "_doc": "Dash de Demain-9 (valeurs sorties du code par l'audit du 2026-11-13, inchangées).",
@@ -201,7 +201,7 @@
     "ticks": 10
   },
   "sfx": {
-    "_doc": "Sons d'attaque propres à Demain-9 (refaits le 2026-11-25 au soir, retour de Juan David : plus aucune prise « jouet » ni « cartoon », le jeu avec le temps des anciens sons revient ; tools/audio/build_demain_sfx.py, GDD feedback-et-juice R-A9) : coup de pied vif, tics d'horloge, bégaiement du temps, bande qui ralentit ou accélère, échos. swing = coup de pied qui part (coups 1 et 2), finisher = 3e coup, impact = touche, thrust = coup chargé, plunge = Piqué et attaque sautée, dash = glissade dans le temps, skill = départ de la compétence (saut dans le temps), skill_return = retour à l'ancre (le temps se replie), echo = écho du coup chargé, ult_windup / ult_release = ultime. Une clé absente rend l'ancien son.",
+    "_doc": "Événements sonores d'attaque du héros (audio.json) : swing, finisher, impact, thrust, plunge, ult_windup, ult_release et clés propres ; une clé absente rend le son commun. Clés propres : skill, skill_return, echo, dash.",
     "swing": "demain_swing",
     "finisher": "demain_finisher",
     "impact": "demain_impact",
@@ -215,7 +215,7 @@
     "ult_release": "demain_ult_release"
   },
   "vfx": {
-    "_doc": "Effets de Demain-9 refaits le 2026-11-22 (src/vfx/demain_fx.gd) : le temps, en blanc argenté. Images rémanentes, lignes de vitesse, éclats de verre de temps suspendus puis brisés, aiguilles d'horloge sur les cibles marquées ; plus aucun anneau au sol. kick : reach (m), half_deg et tilt_deg par coup du combo, lines = lignes de vitesse, shards = éclats.",
+    "_doc": "Effets de Demain-9 (demain_fx.gd) : images rémanentes, lignes de vitesse, éclats de temps, aiguilles ; kick : reach (m), half_deg, tilt_deg, lines, shards.",
     "kick": {
       "reach": 1.9,
       "half_deg": [
@@ -250,7 +250,7 @@
         "aberration": 0.007,
         "punch_s": 0.3
       },
-      "_doc": "Attaques AAA de Demain-9 (2026-11-25, revue des 4 héros, src/vfx/demain_fx.gd). style = \"aaa\" par défaut ; \"peint\" rend les effets du 2026-11-22. Lames de temps EN VOLUME (fx_meshes.crescent_volume, shader fx_energy_volume, rampe acier bleu nuit → argent → blanc) suivies de leurs échos (echo_gap_s, echo_step m en arrière, echo_fade par écho), lances fines en volume (fx_meshes.spear), traîne argentée en tube (fx_trail). Aucun anneau au sol. Tailles en m, durées en s.",
+      "_doc": "Attaques AAA : lames de temps en volume suivies d'échos (echo_gap_s, echo_step m, echo_fade), lances fines, traîne en tube ; style \"peint\" = ancien rendu. Tailles en m, durées en s.",
       "volume_energy": 1.4,
       "volume_core_energy": 2.2,
       "distortion": 0.014,
@@ -303,7 +303,7 @@
     }
   },
 	"look": {
-		"_doc": "Rendu du modèle (src/core/toon.gd, rendu peint façon LoL, sans contour) : brightness multiplie la texture, glow l'éclat des détails lumineux peints (texture d'émission). Direction artistique (audit AAA 2026-12-09, constat 5, design/art/planche-direction.md) : tint = teinte commune des 4 héros (lumière du monde, légèrement chaude), saturation = saturation de la texture d'albédo (1 = telle quelle), roughness_scale / metallic_scale = multiplicateurs des cartes rugosité / métal cuites, rim / rim_tint = liseré du matériau (rim_tint bas : il prend la couleur de la lumière, donc l'accent), accent = couleur du contre-jour qui n'éclaire que le héros (src/vfx/hero_accent.gd, feedback.json > hero_accent), accent_energy = son multiplicateur.",
+		"_doc": "Rendu du modèle (toon.gd) : brightness, glow, tint (teinte commune), saturation, roughness_scale / metallic_scale, rim / rim_tint, accent (contre-jour du héros seul) et accent_energy.",
 		"brightness": 0.95,
 		"tint": "#FFF4E8",
 		"saturation": 0.6,
@@ -315,7 +315,7 @@
 		"accent_energy": 0.7
 	},
 	"entrance": {
-		"_doc": "Arrivée sur l'arène, mort, réapparition et relève (refonte squelettique 2026-11-25 : src/gameplay/player/hero_entrance.gd, hero_sequence.gd, entrance_rules.gd) : présentation seule, le corps n'est jamais mis à l'échelle. poses = poses nommées ({clip, at} image d'un clip ; {proc} pose fabriquée ; {base, ops} retouchée : hips/turn/limb/aim, repère du corps x droite y haut z devant, m et degrés). <phase>.keys = poses clés du squelette (t en s ; pose, ou clip joué de from à to ; ease linear|in|out|inout|snap ; blend en s). offset = décalage du corps (up, back en m) pendant une chute, une émergence ou une glissade seulement. walls = remparts de Brèche (spread 0 repliés à 1 déployés, drop 1 = au sol). arrival.lock_s = durée sans commandes (s, < prep_time). from + time_scale + offset_factor = reprend une autre phase en plus court. cancel_from = fraction après laquelle bouger rend la main (arrivée, réapparition, relève). wait_loading_max_s = attente max (s) de l'arrivée tant que l'écran de chargement couvre l'arène. blend_in = fondu d'entrée (s). fx = effets à l'instant at (0 à 1). color = teinte des effets.",
+		"_doc": "Arrivée, mort, réapparition et relève (présentation seule) : poses nommées, <phase>.keys (t en s, ease, blend en s), offset (m), walls, arrival.lock_s (s), cancel_from, fx (at 0 à 1), color.",
 		"style": "trail",
 		"color": "#7fd8ff",
 		"wait_loading_max_s": 2.0,
@@ -381,7 +381,7 @@
 			]
 		},
 		"camera": {
-			"_doc": "Plans de caméra des séquences (feedback.json > sequence_camera > _doc). Arrivée : travelling latéral qui suit la glissade avec un léger retard (whip-pan), claquement net au freinage, puis raccord derrière.",
+			"_doc": "Plans de caméra de la séquence d'arrivée (réglages communs : feedback.json > sequence_camera).",
 			"arrival": {
 				"frame": "hero",
 				"return_s": 0.5,

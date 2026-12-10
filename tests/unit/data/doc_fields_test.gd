@@ -1,8 +1,13 @@
-# Audit AAA 2026-12-09, constat 25 : les champs de commentaire (clés commençant par « _ ») de feedback.json et
-# d'audio.json restent des notes d'une ligne ; l'historique des réglages vit dans design/gdd/.
+# Audit AAA 2026-12-09, constat 25 : les champs de commentaire (clés commençant par « _ ») de feedback.json,
+# d'audio.json, des héros (fantassin, severe, breche, demain_9), d'arena_waves, net, hud et arena_fonderie restent
+# des notes d'une ligne ; l'historique des réglages vit dans design/gdd/.
 extends GdUnitTestSuite
 
-const DOMAINS: Array[String] = ["feedback", "audio"]
+const DOMAINS: Array[String] = [
+	"feedback", "audio",
+	"heroes/fantassin", "heroes/severe", "heroes/breche", "heroes/demain_9",
+	"arena_waves", "net", "hud", "arena_fonderie",
+]
 ## Longueur maximale d'un champ « _… » texte (caractères).
 const MAX_DOC_CHARS := 300
 const MAX_TOTAL_DOC_CHARS := 9000
@@ -30,7 +35,7 @@ func _load(domain: String) -> Variant:
 	return JSON.parse_string(file.get_as_text())
 
 
-func test_feedback_and_audio_doc_fields_stay_one_line_under_limit() -> void:
+func test_data_doc_fields_stay_one_line_under_limit() -> void:
 	for domain in DOMAINS:
 		var fields := _doc_fields(_load(domain))
 		assert_int(fields.size()).is_greater(0)
@@ -42,7 +47,7 @@ func test_feedback_and_audio_doc_fields_stay_one_line_under_limit() -> void:
 			assert_bool(text.contains("\n")).override_failure_message("%s.json %s : plusieurs lignes" % [domain, path]).is_false()
 
 
-func test_feedback_and_audio_doc_fields_total_stays_under_budget() -> void:
+func test_data_doc_fields_total_stays_under_budget() -> void:
 	for domain in DOMAINS:
 		var total := 0
 		for text in _doc_fields(_load(domain)).values():

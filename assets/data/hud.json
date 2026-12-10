@@ -19,12 +19,12 @@
 	"hud_opacity_max": 1.0,
 	"enemy_bars": "after_hit",
 	"banner_seconds": 2.0,
-	"ability_accent": { "_doc": "Accent des icônes compétence et ultime (audit du 2026-12-04, point 18) : couleur du héros (hero_roster.gd > COLORS), ou ivoire neutre de l'interface si elle tombe dans un code réservé de la bible § 4 (couleurs de feedback.json : numbers, sparks, telegraph, flash). Tombe dans un code : les deux couleurs ont une saturation ≥ min_saturation et des teintes à moins de hue_margin_deg degrés. Une couleur de héros peu saturée (blanc argenté) est toujours gardée.", "hue_margin_deg": 20.0, "min_saturation": 0.25 },
-	"banner": { "_doc": "Annonces (vague, boss, événement, transformation ; audit visuel du 2026-12-03, axe 3) : bandeau court en haut sous la vague, sur la plaque commune du HUD, au lieu d'un titre de 84 px au centre. top_px : haut du titre à 1080p ; title_px / sub_px : tailles du titre et du sous-titre ; pad_px : marge de la plaque autour du texte ; pop_scale : grossissement à l'apparition (1 = aucun).", "top_px": 106, "title_px": 40, "sub_px": 19, "pad_px": 34, "pop_scale": 1.12 },
-	"announce": { "_doc": "File des annonces (audit complet du 2026-12-04, point 41 : elles s'écrasaient au centre) : au plus max_visible lignes empilées en bande haute (gap_px entre deux), max_pending en attente ; la plus prioritaire en haut, une plus prioritaire chasse la dernière ligne quand la bande est pleine. top_px : haut de la première ligne à 1080p hors boss ; boss_top_px : sous la barre de vie du boss. kinds : priorité et durée (s) par genre ; title_px / sub_px facultatifs (ramassage plus petit). boss_card_px : hauteur réservée à la carte-titre du boss (hud_boss_show.gd), posée à boss_top_px. fade_s : fondu de sortie ; pop_s : durée du grossissement d'entrée (banner > pop_scale).", "max_visible": 3, "max_pending": 3, "gap_px": 8, "top_px": 106, "boss_top_px": 150, "boss_card_px": 132, "fade_s": 0.4, "pop_s": 0.25, "kinds": { "boss_card": { "priority": 4 }, "boss": { "priority": 3, "seconds": 3.0 }, "ko": { "priority": 3, "seconds": 2.0 }, "wave": { "priority": 2, "seconds": 2.0 }, "event": { "priority": 2, "seconds": 2.6 }, "transformation": { "priority": 2, "seconds": 2.6 }, "pickup": { "priority": 1, "seconds": 1.6, "title_px": 26, "sub_px": 16 } } },
-	"controls_hint": { "_doc": "Aide des touches en haut à gauche (audit visuel du 2026-12-03 : la retirer après le tuto) : lignes de tutorial.json > keys, touches lues dans les liaisons. Affichée seulement si le profil a joué moins de max_matches parties ; s'efface après show_s secondes, en fade_s secondes. top_px : haut de la plaque à 1080p.", "max_matches": 3, "show_s": 25.0, "fade_s": 0.6, "top_px": 96 },
+	"ability_accent": { "_doc": "Accent des icônes compétence et ultime : couleur du héros, ou ivoire si elle tombe dans un code réservé (saturation ≥ min_saturation et teinte à moins de hue_margin_deg °).", "hue_margin_deg": 20.0, "min_saturation": 0.25 },
+	"banner": { "_doc": "Annonces : bandeau court sous la vague ; top_px, title_px, sub_px, pad_px à 1080p ; pop_scale = grossissement à l'apparition (1 = aucun).", "top_px": 106, "title_px": 40, "sub_px": 19, "pad_px": 34, "pop_scale": 1.12 },
+	"announce": { "_doc": "File des annonces : max_visible lignes (gap_px), max_pending en attente ; top_px / boss_top_px, kinds (priorité, durée en s), boss_card_px, fade_s, pop_s.", "max_visible": 3, "max_pending": 3, "gap_px": 8, "top_px": 106, "boss_top_px": 150, "boss_card_px": 132, "fade_s": 0.4, "pop_s": 0.25, "kinds": { "boss_card": { "priority": 4 }, "boss": { "priority": 3, "seconds": 3.0 }, "ko": { "priority": 3, "seconds": 2.0 }, "wave": { "priority": 2, "seconds": 2.0 }, "event": { "priority": 2, "seconds": 2.6 }, "transformation": { "priority": 2, "seconds": 2.6 }, "pickup": { "priority": 1, "seconds": 1.6, "title_px": 26, "sub_px": 16 } } },
+	"controls_hint": { "_doc": "Aide des touches en haut à gauche : affichée si le profil a joué moins de max_matches parties, s'efface après show_s s (fade_s) ; top_px à 1080p.", "max_matches": 3, "show_s": 25.0, "fade_s": 0.6, "top_px": 96 },
 	"hub_station_label": { "_doc": "Noms des stations du hub (audit point 61) : le libellé 3D reste entièrement à l'écran, à margin_px pixels du bord (à 1080p, mis à l'échelle de la hauteur de la fenêtre) quand la station est près du bord.", "margin_px": 24 },
-	"ability_icon": { "_doc": "Icônes de capacités (audit du 2026-12-04, point 39) : secondes restantes en entier au centre de l'icône tant qu'il reste plus de seconds_min_s s (rien en dessous) ; pourcentage de l'ultime pendant la charge, halo net quand il est plein. seconds_px / percent_px : tailles du texte à 1080p (16 px minimum).", "seconds_min_s": 1.0, "seconds_px": 20, "percent_px": 16 },
+	"ability_icon": { "_doc": "Icônes de capacités : secondes restantes si plus de seconds_min_s s, pourcentage de l'ultime pendant la charge, halo plein ; seconds_px / percent_px à 1080p.", "seconds_min_s": 1.0, "seconds_px": 20, "percent_px": 16 },
 	"save_icon_seconds": 1.0,
 	"save_notice_seconds": 5.0,
 	"save_fade_seconds": 0.25,
@@ -44,9 +44,9 @@
 		"max_show_s": 120.0
 	},
 	"aim_cursor": {
-		"_doc_crosshair": "Viseur fixe type AAA (décision de Juan David du 2026-12-02, remplace le curseur flottant ; src/ui/hud_aim_cursor.gd) : point (dot_px) et quatre traits (tick_px, écart gap_px, épaisseur width_px, à 1080p × size × taille du HUD) au centre exact de l'écran ; s'écarte de spread_px à chaque attaque, tient spread_hold_s puis revient en spread_back_s ; un ennemi sous le viseur ET à portée du coup de base du héros (+ target_margin_m ; rayon plafonné à target_range_m) fait apparaître quatre petits coins (demi-côté target_px, trait target_width_px, opacité target_alpha, fondu target_fade_s) ; hors portée le viseur reste neutre. alpha : opacité ; outline_px / outline_alpha : liseré sombre fin (retour de Juan David du 2026-12-02 : « beaucoup trop épais et pas assez discret »). color, outline_alpha, size, fade_s et enabled ci-dessous valent pour lui ; option « Viseur » dans Options > Jeu. Les autres clés (formes par héros) ne servent plus qu'à aim_preview.",
+		"_doc_crosshair": "Viseur fixe : point (dot_px) et quatre traits (tick_px, gap_px, width_px) au centre ; spread_px à chaque attaque (spread_hold_s, spread_back_s) ; coins target_* quand un ennemi est à portée ; alpha, outline_px, outline_alpha, size, fade_s.",
 		"crosshair": {"alpha": 0.7, "dot_px": 1.5, "tick_px": 6.0, "gap_px": 4.0, "width_px": 1.5, "outline_px": 0.75, "outline_alpha": 0.45, "spread_px": 7.0, "spread_hold_s": 0.08, "spread_back_s": 0.15, "target_px": 16.0, "target_width_px": 1.5, "target_alpha": 0.85, "target_margin_m": 0.5, "target_range_m": 40.0, "target_fade_s": 0.08},
-		"_doc": "Curseur de visée discret (GDD HUD de combat R2, idée retenue par Juan David le 2026-12-02) : posé là où part le prochain coup (direction de la caméra, portée du héros × distance_mult, à height m du sol), forme propre à chaque héros (arc = entaille pleine du Fantassin, brackets, crescent = croissant de lune plein, chevron). Au finisher : forme doublée ou resserrée, finisher_scale, alpha_finisher ; Brèche se place au point de convergence de ses remparts (finisher_at_convergence). alpha_blocked : Sévère sans croissant prêt. size : taille du glyphe (1 = dessin de base à 1080p) ; width_px : épaisseur du trait à 1080p. smooth_k (1/s) et snap_px : lissage à l'écran. fade_s : fondu d'apparition. Option « Curseur de visée » dans Options > Jeu.",
+		"_doc": "Curseur de visée : glyphe propre à chaque héros posé là où part le coup (distance_mult, height m) ; finisher_scale, alpha_finisher, alpha_blocked ; size, width_px, smooth_k (1/s), snap_px, fade_s.",
 		"enabled": true,
 		"color": [0.96, 0.93, 0.86],
 		"outline_alpha": 0.9,
@@ -65,7 +65,7 @@
 		}
 	},
 	"end_recap": {
-		"_doc": "Récapitulatif de fin de partie (src/ui/end_recap_model.gd) : à quelle pièce du kit revient chaque coup, d'après l'étiquette du coup (DamagePacket.tag). Une étiquette absente de « pieces » et d'« item_tags » compte dans « other ». « item_tags » : étiquette -> effet spécial d'objet (loot_items.json > special), le coup est crédité à l'objet qui porte cet effet.",
+		"_doc": "Récapitulatif de fin de partie : crédite chaque coup à une pièce du kit d'après son étiquette (DamagePacket.tag) ; item_tags : étiquette -> effet d'objet (loot_items.json > special) ; sinon « other ».",
 		"max_sources": 6,
 		"max_items": 3,
 		"min_item_share": 0.05,
@@ -92,7 +92,7 @@
 		}
 	},
 	"team_signal": {
-		"_doc": "Signal de coop (idée retenue par Juan David le 2026-12-02, src/ui/hud_signals.gd) : un appui sur « Signal » marque ce que vise le centre de l'écran. Ennemi à moins de enemy_pick_px du centre (px à 720p), sinon objet (autel, marchand, portail, stèle, butin) à moins de object_pick_px, sinon point du sol visé (ralliement), à max_range_m au plus. Un signal par joueur, effacé après lifetime_s (fondu fade_s) ou à la mort de l'ennemi marqué ; un toutes les cooldown_s au plus (chez l'hôte aussi). Dessin : glyph_px (rayon à 720p), cadre en coins autour de l'ennemi marqué (largeur = bracket_aspect × hauteur), pop et pop_s (grossit à l'apparition), au-dessus de la barre de vie (above_bar_m), des objets (object_height_m), des boss (boss_height_m), fanion à rally_height_m au-dessus du point visé ; étiquette « J2 · 15 m » (numéro du joueur, distance dès show_distance_from_m, distance_font_px) ; pastille au bord de l'écran edge_radius_px, edge_inset_px plus près du centre que les portes de vague. bound_m : position refusée par l'hôte au-delà. sound : événement de audio.json.",
+		"_doc": "Signal de coop (hud_signals.gd) : marque ce que vise le centre (ennemi à enemy_pick_px, objet à object_pick_px, sinon sol, max_range_m) ; lifetime_s, fade_s, cooldown_s ; dessin : glyph_px, hauteurs en m, pastille edge_*_px ; bound_m, sound.",
 		"enabled": true,
 		"enemy_pick_px": 70.0,
 		"object_pick_px": 60.0,
@@ -115,9 +115,9 @@
 		"bound_m": 300.0,
 		"sound": "team_signal"
 	},
-	"boss_stagger": { "_doc": "Jauge de déséquilibre du boss sous la barre de vie (audit point 40) : width_px × height_px à 1080p, libellé « ◆ DÉSÉQUILIBRE » (hud.desequilibre) en label_px à gauche. Remplissage ivoire (UiTheme.IVORY, l'or est réservé aux récompenses) ; pendant l'étourdissement : blanc pur et « ÉTOURDI ! » (hud.etourdi).", "width_px": 520.0, "height_px": 12.0, "label_px": 14 },
+	"boss_stagger": { "_doc": "Jauge de déséquilibre du boss sous sa barre de vie : width_px × height_px à 1080p, libellé label_px ; ivoire, blanc pur pendant l'étourdissement.", "width_px": 520.0, "height_px": 12.0, "label_px": 14 },
 	"boss_bar": {
-		"_doc": "Barre de vie du boss (2026-12-03). Remplissage pendant l'entrée : fill_share × intro_time du boss. Traîne de dégâts : attend trail_hold s puis rejoint la vie à trail_speed (part de barre / s). Couleurs : vie, traîne claire, fond.",
+		"_doc": "Barre de vie du boss : fill_share × intro_time pour le remplissage, traîne après trail_hold s à trail_speed (part de barre / s), couleurs vie, traîne, fond.",
 		"width_px": 720.0,
 		"height_px": 26.0,
 		"fill_share": 0.9,
