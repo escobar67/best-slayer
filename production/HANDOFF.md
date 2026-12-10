@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, fil « Refaire l'accueil au niveau AAA ») : **écran d'accueil refait** après critique d'un agent
+  extérieur (`production/audits/2026-12-10-accueil-aaa.md`) : menu aligné à gauche, voile sombre, un seul état actif
+  (survol = focus), bandeau acier pâle désaturé, appuyé écrasé, liens secondaires en grille à deux colonnes, cartouche
+  « TEST » sur l'Entraînement, stats en pied de page, aide des touches clavier / manette, apparition en cascade
+  (`main_menu.gd`, `ui_theme.gd` MenuItem, `celeste_box.gd` bandeau ancré à gauche, `fr.po` / `en.po`). Captures
+  `production/qa/evidence/accueil-aaa/` (`tools/qa/capture_accueil_aaa.gd -- apres fr`). Reste : indicateur
+  « Sauvegarde » au lancement (autoload `SaveIndicator`).
 - 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, fin) : **`arena_grade.json` et blocs `lighting_*`**
   (`arena_layout.json`, `arena_fonderie.json`) ramenés à des notes d'une ligne ; ancien texte dans
   `design/gdd/arene-procedurale.md` (« Historique des réglages »). `doc_fields_test.gd` couvre `arena_grade` et ne saute

@@ -55,8 +55,12 @@ passent en Inter gras à chiffres de même largeur. Pirata One et Oxanium ne son
 ## 4. Composants
 
 - **Bouton** : pilule à liseré ivoire fin, étoile d'angle ; survol et focus : liseré et halo cyan. Appuyé : fond cyan sombre.
-- **Entrée de menu principal** : texte seul au repos ; survol/focus : bandeau sombre teinté de cyan qui s'estompe aux
-  deux bouts, filets haut et bas, un losange de chaque côté.
+- **Entrée de menu principal** (refonte AAA du 2026-12-10, `production/audits/2026-12-10-accueil-aaa.md`) : Cinzel 27 px,
+  texte seul au repos, aligné à gauche sur une marge commune ; un seul état actif (le survol de la souris déplace le
+  focus) : bandeau acier pâle désaturé (< 25 % de saturation, rien de cyan vif) ancré à gauche qui s'estompe vers la
+  droite, filets haut et bas, losange ivoire à gauche ; appuyé : bandeau plus plein et bouton écrasé à 0,97. Liens
+  secondaires en grille à deux colonnes (Inter 18 px, filet vertical à gauche au focus), sous un filet de séparation.
+  Voile sombre derrière la colonne, aide des touches (clavier ou manette) en bas à droite.
 - **Panneau** : double arc, rayon ≥ 22, étoile d'angle, liseré à 40 % d'opacité.
 - **Plaques du HUD** (`CelestePlate`) : arche en lentille pour la vague, plaques latérales à dégradé fondu
   (éliminations, bourse), bloc de vie en capsule avec arcs montants et constellations.

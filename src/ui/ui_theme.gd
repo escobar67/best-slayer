@@ -42,6 +42,12 @@ const TEXT_MIN := 18
 const TEXT_SECONDARY_MIN := 18   # audit AAA 2026-12-09 constat 23 : 16 → 18
 ## Chiffres de vie du HUD (audit AAA 2026-12-09 constat 23 : 16 px illisibles à 2 m d'un écran 24 pouces).
 const HUD_HEALTH_TEXT := 22
+## Accueil (refonte AAA du 2026-12-10) : fond et filets de l'entrée active, acier pâle désaturé (< 25 %), et tailles
+## des entrées (base 1920×1080) : principales en Cinzel, secondaires en Inter.
+const MENU_ACTIVE := Color8(169, 198, 204)
+const MENU_LINE := Color8(207, 227, 230)
+const MENU_ITEM_SIZE := 27
+const MENU_SMALL_SIZE := 18
 const IVORY := Color8(236, 230, 218)   # #ECE6DA (écrit en composantes : la vérification des textes en dur lit les hexas en capitales comme du texte)
 const STYLES := ["celeste", "classique"]
 
@@ -321,17 +327,26 @@ static func _build_celeste() -> Theme:
 		t.set_color("font_disabled_color", type, Color(TEXT_DIM, 0.55))
 		t.set_color("font_outline_color", type, Color(0, 0, 0, 0.6))
 		t.set_constant("outline_size", type, 0)
-	# Entrées du menu principal : texte seul au repos, bandeau qui s'estompe aux deux bouts au survol (pas de case)
+	# Entrées du menu principal (refonte AAA du 2026-12-10) : texte seul au repos, aligné à gauche ; un seul état actif
+	# (le survol déplace le focus, `main_menu.gd`), bandeau acier pâle désaturé ancré à gauche avec losange ; appuyé
+	# plus plein. Teinte gardée sous 25 % de saturation : rien qui rappelle la foudre ni l'énergie du Fantassin.
 	for v: String in ["MenuItem", "MenuItemSmall"]:
 		_variation(t, v, "Button")
 		var small := v == "MenuItemSmall"
 		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
-			t.set_stylebox(state, v, menu_strip(state, 10 if small else 16))
+			t.set_stylebox(state, v, menu_strip(state, 8 if small else 16, small))
 		t.set_font("font", v, body_font() if small else title)
-		t.set_font_size("font_size", v, 15 if small else 23)
-		t.set_color("font_color", v, Color(IVORY, 0.66 if small else 0.86))
-		t.set_color("font_focus_color", v, Color.WHITE)
-		t.set_color("font_hover_color", v, Color.WHITE)
+		t.set_font_size("font_size", v, MENU_SMALL_SIZE if small else MENU_ITEM_SIZE)
+		t.set_color("font_color", v, Color(IVORY, 0.74 if small else 0.82))
+		for c in ["font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+			t.set_color(c, v, Color.WHITE)
+		# Survol sans focus (la manette a bougé depuis) : couleur du repos, jamais deux entrées en surbrillance
+		t.set_color("font_hover_color", v, Color(IVORY, 0.74 if small else 0.82))
+		t.set_color("font_shadow_color", v, Color(0, 0, 0, 0.75))
+		t.set_constant("shadow_offset_x", v, 0)
+		t.set_constant("shadow_offset_y", v, 2)
+		t.set_constant("shadow_outline_size", v, 4)
+		t.set_constant("outline_size", v, 0)
 	for type in ["CheckBox", "CheckButton"]:
 		t.set_font("font", type, body_font())
 		t.set_color("font_color", type, IVORY)
@@ -558,29 +573,31 @@ static func hud_plate(side := 0, accent := ACCENT, pad_x := 18, pad_y := 8) -> S
 
 ## Éclat d'obsidienne fêlé de cyan (plaques du HUD de combat, planche ui_hud_faille_organique_v1). `seed` change la
 ## forme des bords et des fêlures : un par plaque pour qu'elles ne se ressemblent pas.
-## Bandeau d'une entrée de menu (style nouveau) : rien au repos ; au survol ou au focus, bande sombre teintée de cyan
-## qui s'estompe vers les deux bouts, filets haut et bas, petit losange de chaque côté.
-static func menu_strip(state: String, pad_y := 16) -> StyleBox:
+## Bandeau d'une entrée de l'accueil (style nouveau, refonte AAA du 2026-12-10) : rien au repos ni au survol (le survol
+## déplace le focus) ; au focus, bande acier pâle ancrée à gauche qui s'estompe vers la droite, filets haut et bas,
+## losange ivoire à gauche (`small` : filet vertical à gauche à la place) ; appuyé : bande plus pleine.
+static func menu_strip(state: String, pad_y := 16, small := false) -> StyleBox:
 	var b := CelesteBox.new()
 	b.kind = CelesteBox.Kind.STRIP
-	b.content_margin_left = 24
+	b.strip_left = true
+	b.content_margin_left = 16 if small else 42
 	b.content_margin_right = 24
 	b.content_margin_top = pad_y * 0.55
 	b.content_margin_bottom = pad_y * 0.55
+	b.fill_top = Color(0, 0, 0, 0)
+	b.border = Color(0, 0, 0, 0)
 	match state:
-		"hover", "focus":
-			b.fill_top = Color(0.05, 0.16, 0.19, 0.78)
-			b.border = Color(ACCENT, 0.85)
-			b.ornament = true
+		"focus":
+			b.fill_top = Color(MENU_ACTIVE, 0.1 if small else 0.16)
+			b.border = Color(MENU_LINE, 0.7)
+			b.ornament = not small
+			b.left_bar = 2.0 if small else 0.0
 		"pressed", "hover_pressed":
-			b.fill_top = Color(0.09, 0.3, 0.34, 0.85)
-			b.border = Color(ACCENT, 1.0)
-			b.ornament = true
-		_:
-			b.fill_top = Color(0, 0, 0, 0)
-			b.border = Color(0, 0, 0, 0)
-			b.ornament = false
-	b.ornament_color = Color(ACCENT, 0.95)
+			b.fill_top = Color(MENU_ACTIVE, 0.2 if small else 0.3)
+			b.border = Color(MENU_LINE, 1.0)
+			b.ornament = not small
+			b.left_bar = 2.0 if small else 0.0
+	b.ornament_color = Color(IVORY, 0.95)
 	return b
 
 
