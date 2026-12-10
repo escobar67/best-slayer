@@ -225,3 +225,58 @@ func test_lunge_relay_starts_a_rush_on_the_hero() -> void:
 	assert_int(int(hero.get("_strike_ticks_left"))).is_equal(7)
 	assert_that(hero.get("_attack_dir")).is_equal(Vector3.LEFT)
 	assert_int(int(hero.get("_combo_step"))).is_equal(-1)
+
+
+# --- Partie 4 (audit AAA 2026-12-09, constat 24) : montage, kills et XP, cycle de vie, pas de simulation -------------
+
+const HeroSetup := preload("res://src/gameplay/player/hero_setup.gd")
+const HeroProgress := preload("res://src/gameplay/player/hero_progress.gd")
+const HeroLife := preload("res://src/gameplay/player/hero_life.gd")
+const HeroTick := preload("res://src/gameplay/player/hero_tick.gd")
+
+
+func test_hero_owns_one_module_per_part_four_piece() -> void:
+	var parts := {"_setup_part": HeroSetup, "_progress_part": HeroProgress, "_life_part": HeroLife, "_tick_part": HeroTick}
+	for member: String in parts:
+		var part: Object = _hero.get(member)
+		assert_object(part).is_not_null()
+		assert_object(part.get_script()).is_same(parts[member])
+		assert_bool(part is RefCounted).is_true()
+		assert_object(part.get("_h")).is_same(_hero)
+
+
+func test_progress_relays_gain_xp_and_react_to_kills() -> void:
+	var hero := _hero_with_stats()
+	var seen: Array = []
+	hero.connect("xp_changed", func(xp: int, _needed: int, _level: int) -> void: seen.append(xp))
+	hero.set("_dead", true)
+	hero.call("add_xp", 1)   # à terre : rien
+	assert_int(seen.size()).is_equal(0)
+	hero.set("_dead", false)
+	hero.call("add_xp", 1)
+	assert_int(seen.size()).is_equal(1)
+	# Réplique : un kill ne déclenche rien ici (l'hôte décide)
+	hero.set("replica", true)
+	var before := float(hero.get("ult_charge"))
+	hero.call("_on_combat_killed", auto_free(Node3D.new()), hero)
+	assert_float(float(hero.get("ult_charge"))).is_equal(before)
+
+
+func test_life_relays_show_the_host_state_on_a_replica_only() -> void:
+	var hero := _hero_with_stats()
+	var hp := float(hero.get("health"))
+	hero.call("apply_replica_state", 1.0, 2.0, false)   # hors réplique : sans effet
+	assert_float(float(hero.get("health"))).is_equal(hp)
+	hero.set("replica", true)
+	hero.call("apply_replica_state", 1.0, 2.0, false)
+	assert_float(float(hero.get("health"))).is_equal(1.0)
+	assert_float(float(hero.get("max_health"))).is_equal(2.0)
+	# Sans bloc d'arrivée joué (pas de HeroEntrance hors arbre) : aucun verrou
+	hero.call("begin_entrance")
+	assert_int(int(hero.call("entrance_lock_ticks"))).is_equal(0)
+
+
+func test_dash_minimum_cooldown_relay_matches_the_rush_module() -> void:
+	var hero := _hero_with_stats()
+	assert_float(float(hero.call("dash_cooldown_min"))).is_equal(float((hero.get("_rush_part") as Object).call("cooldown_min")))
+	assert_float(float(hero.call("dash_cooldown_min"))).is_greater(0.0)
