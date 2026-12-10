@@ -8,6 +8,7 @@
 	"buses": {
 		"Musique": -6.0,
 		"Effets": 0.0,
+		"Ambiance": 0.0,
 		"Voix": 0.0,
 		"Interface": -3.0
 	},
@@ -1412,104 +1413,25 @@
 				"bos_astrarique_attack_dial_1.wav"
 			]
 		},
-		"imp_faucheur_claque": {
-			"pitch_var": 0.09,
-			"volume_db": -10.0,
-			"bus": "Effets",
-			"priority": 4,
-			"files": [
-				"blade_catch_1.wav",
-				"blade_catch_2.wav"
-			],
-			"pitch": 0.8
-		},
-		"imp_faucheur_masse": {
-			"pitch_var": 0.09,
-			"volume_db": -13.0,
-			"bus": "Effets",
-			"priority": 4,
-			"files": [
-				"shield_block_1.wav",
-				"shield_block_2.wav"
-			],
-			"pitch": 1.35,
-			"length_s": 0.2,
-			"fade_s": 0.08
-		},
-		"imp_tireur_claque": {
-			"pitch_var": 0.09,
-			"volume_db": -11.0,
-			"bus": "Effets",
-			"priority": 4,
-			"files": [
-				"reflect_1.wav"
-			],
-			"pitch": 1.25,
-			"length_s": 0.22,
-			"fade_s": 0.08
-		},
-		"imp_tireur_masse": {
-			"pitch_var": 0.09,
-			"volume_db": -16.0,
-			"bus": "Effets",
-			"priority": 4,
-			"files": [
-				"shield_block_1.wav",
-				"shield_block_2.wav"
-			],
-			"pitch": 1.7,
-			"length_s": 0.14,
-			"fade_s": 0.06
-		},
-		"imp_tank_claque": {
-			"pitch_var": 0.09,
-			"volume_db": -7.0,
-			"bus": "Effets",
-			"priority": 4,
-			"files": [
-				"shield_block_1.wav",
-				"shield_block_2.wav"
-			],
-			"pitch": 0.9,
-			"length_s": 0.3,
-			"fade_s": 0.15
-		},
-		"imp_tank_masse": {
-			"pitch_var": 0.09,
-			"volume_db": -13.0,
-			"bus": "Effets",
-			"priority": 4,
-			"files": [
-				"boss_slam_1.wav"
-			],
-			"pitch": 1.4,
-			"length_s": 0.35,
-			"fade_s": 0.2
-		},
-		"imp_petard_claque": {
-			"pitch_var": 0.09,
-			"volume_db": -13.0,
-			"bus": "Effets",
-			"priority": 4,
-			"files": [
-				"fuse_beep_1.wav"
-			],
-			"pitch": 0.55
-		},
-		"imp_petard_masse": {
-			"pitch_var": 0.09,
-			"volume_db": -19.0,
-			"bus": "Effets",
-			"priority": 4,
-			"files": [
-				"explosion_1.wav",
-				"explosion_2.wav",
-				"explosion_3.wav"
-			],
-			"pitch": 1.8,
-			"length_s": 0.16,
-			"fade_s": 0.08
-		},
+		"imp_faucheur_claque": {"pitch_var": 0.09, "volume_db": -11.0, "bus": "Effets", "priority": 4, "files": ["enemy_faucheur_hit_1.ogg", "enemy_faucheur_hit_2.ogg", "enemy_faucheur_hit_3.ogg"]},
+		"imp_faucheur_masse": {"pitch_var": 0.09, "volume_db": -14.0, "bus": "Effets", "priority": 4, "files": ["enemy_faucheur_body_1.ogg", "enemy_faucheur_body_2.ogg", "enemy_faucheur_body_3.ogg"]},
+		"enemy_faucheur_voc": {"pitch_var": 0.06, "volume_db": -10.0, "bus": "Effets", "priority": 3, "files": ["enemy_faucheur_voc_1.ogg", "enemy_faucheur_voc_2.ogg", "enemy_faucheur_voc_3.ogg"]},
+		"enemy_faucheur_death": {"pitch_var": 0.05, "volume_db": -9.0, "bus": "Effets", "priority": 3, "files": ["enemy_faucheur_death_1.ogg", "enemy_faucheur_death_2.ogg"]},
+		"imp_tireur_claque": {"pitch_var": 0.09, "volume_db": -12.0, "bus": "Effets", "priority": 4, "files": ["enemy_tireur_hit_1.ogg", "enemy_tireur_hit_2.ogg", "enemy_tireur_hit_3.ogg"]},
+		"imp_tireur_masse": {"pitch_var": 0.09, "volume_db": -15.0, "bus": "Effets", "priority": 4, "files": ["enemy_tireur_body_1.ogg", "enemy_tireur_body_2.ogg", "enemy_tireur_body_3.ogg"]},
+		"enemy_tireur_voc": {"pitch_var": 0.06, "volume_db": -11.0, "bus": "Effets", "priority": 3, "files": ["enemy_tireur_voc_1.ogg", "enemy_tireur_voc_2.ogg", "enemy_tireur_voc_3.ogg"]},
+		"enemy_tireur_death": {"pitch_var": 0.05, "volume_db": -9.0, "bus": "Effets", "priority": 3, "files": ["enemy_tireur_death_1.ogg", "enemy_tireur_death_2.ogg"]},
+		"imp_tank_claque": {"pitch_var": 0.09, "volume_db": -9.0, "bus": "Effets", "priority": 4, "files": ["enemy_tank_hit_1.ogg", "enemy_tank_hit_2.ogg", "enemy_tank_hit_3.ogg"]},
+		"imp_tank_masse": {"pitch_var": 0.09, "volume_db": -13.0, "bus": "Effets", "priority": 4, "files": ["enemy_tank_body_1.ogg", "enemy_tank_body_2.ogg", "enemy_tank_body_3.ogg"]},
+		"enemy_tank_voc": {"pitch_var": 0.06, "volume_db": -10.0, "bus": "Effets", "priority": 3, "files": ["enemy_tank_voc_1.ogg", "enemy_tank_voc_2.ogg", "enemy_tank_voc_3.ogg"]},
+		"enemy_tank_death": {"pitch_var": 0.05, "volume_db": -7.0, "bus": "Effets", "priority": 3, "files": ["enemy_tank_death_1.ogg", "enemy_tank_death_2.ogg"]},
+		"imp_petard_claque": {"pitch_var": 0.09, "volume_db": -13.0, "bus": "Effets", "priority": 4, "files": ["enemy_petard_hit_1.ogg", "enemy_petard_hit_2.ogg", "enemy_petard_hit_3.ogg"]},
+		"imp_petard_masse": {"pitch_var": 0.09, "volume_db": -17.0, "bus": "Effets", "priority": 4, "files": ["enemy_petard_body_1.ogg", "enemy_petard_body_2.ogg", "enemy_petard_body_3.ogg"]},
+		"enemy_petard_voc": {"pitch_var": 0.06, "volume_db": -11.0, "bus": "Effets", "priority": 3, "files": ["enemy_petard_voc_1.ogg", "enemy_petard_voc_2.ogg", "enemy_petard_voc_3.ogg"]},
+		"enemy_petard_death": {"pitch_var": 0.05, "volume_db": -10.0, "bus": "Effets", "priority": 3, "files": ["enemy_petard_death_1.ogg", "enemy_petard_death_2.ogg"]},
+		"amb_cour": {"volume_db": -14.0, "bus": "Ambiance", "priority": 4, "ui": true, "loop": true, "files": ["amb_cour.ogg"]},
+		"amb_radome": {"volume_db": -15.0, "bus": "Ambiance", "priority": 4, "ui": true, "loop": true, "files": ["amb_radome.ogg"]},
+		"amb_fonderie": {"volume_db": -15.0, "bus": "Ambiance", "priority": 4, "ui": true, "loop": true, "files": ["amb_fonderie.ogg"]},
 		"impact_feu": {
 			"_doc": "Couche élémentaire du feu (damage_types.feu, audit point 28) : attaque crépitante de la braise et de la boule de feu de Sévère, coupée court. Fichiers existants seulement.",
 			"pitch_var": 0.1,
@@ -1544,7 +1466,7 @@
 		"foudre": "",
 		"faille": "impact_faille"
 	},
-	"_enemy_impacts": "Son d'impact sur un ennemi touché par un héros, 2 couches par type (2026-11-26, audio_service.gd > _on_damage_taken) : « claque » = la matière du corps (os et lame du Faucheur, coquille du Tireur, plaque du Tank, tôle du Pétard), « masse » = le poids, plus grave et coupé court (length_s, fade_s). Fichiers existants seulement, transposés par « pitch ». Priorité 4 : jamais devant les sons des héros. Pas sur les boss (ils ont leur propre son), ni pour les dégâts sur la durée.",
+	"_enemy_impacts": "Son d'impact sur un ennemi touché par un héros, 2 couches par type (2026-11-26, audio_service.gd > _on_damage_taken) : « claque » = la matière du corps (os et lame du Faucheur, coquille du Tireur, plaque du Tank, fer-blanc du Pétard), « masse » = le poids. Depuis le constat 15 de l'audit AAA (2026-12-09) : 3 variantes par couche et par type, faites de prises CC0 propres aux ennemis (enemy_<type>_hit_N, enemy_<type>_body_N ; tools/audio/build_enemy_ambience_sfx.py), plus aucun son du héros transposé. Priorité 4 : jamais devant les sons des héros. Pas sur les boss (ils ont leur propre son), ni pour les dégâts sur la durée.",
 	"_enemy_telegraphs": "Son de préparation propre à chaque type d'ennemi (GDD Sons & musique R6, CA-06 ; 2026-12-02) : joué au début de la préparation de l'attaque, à la place du « telegraph » générique. Un type absent de cette table garde « telegraph » (les boss ont leurs préparations bos_<id>_windup_*). Le Pétard pointe sur son bip de mèche « fuse_beep », sans baisse de la musique (audit point 64, 2026-12-04 : le générique baissait la musique à chaque Pétard en combat de boss).",
 	"enemy_telegraphs": {
 		"faucheur": "telegraph_faucheur",
@@ -1569,6 +1491,32 @@
 			"imp_petard_claque",
 			"imp_petard_masse"
 		]
+	},
+	"_enemy_deaths": "Mort propre à chaque type d'ennemi (audit AAA 2026-12-09, constat 15 ; audio_service.gd > death_event) : jouée au signal « killed » à la place de combat_events.killed (« enemy_die », gardé pour un type absent de cette table). Prises CC0 montées par tools/audio/build_enemy_ambience_sfx.py.",
+	"enemy_deaths": {
+		"faucheur": "enemy_faucheur_death",
+		"tireur": "enemy_tireur_death",
+		"tank": "enemy_tank_death",
+		"petard": "enemy_petard_death"
+	},
+	"_enemy_vocals": "Vocalisation propre à chaque type d'ennemi (constat 15) : jouée avec sa préparation d'attaque (AudioService.play_telegraph), en priorité 3 (elle peut être coupée, jamais la préparation P1). Vide ou absent = rien.",
+	"enemy_vocals": {
+		"faucheur": "enemy_faucheur_voc",
+		"tireur": "enemy_tireur_voc",
+		"tank": "enemy_tank_voc",
+		"petard": "enemy_petard_voc"
+	},
+	"_ambience": "Boucles d'ambiance stéréo par arène (constat 15) : la carte nomme la sienne (arena_maps.json > maps.<id>.ambience), jouée en boucle sur le bus Ambiance (envoyé vers Effets : le curseur Effets la règle aussi) par AudioService.play_ambience au chargement de l'arène, coupée en fondu à la sortie. ambience_fade_s : durée des fondus d'entrée et de sortie (s).",
+	"ambience_fade_s": 2.5,
+	"_voice_events": "Répliques parlées (GDD Sons & musique R10, constat 15) : clé de moment -> événement du bus Voix. Vide = aucune réplique produite (aucune prise CC0 au ton du jeu trouvée le 2026-12-09). AudioService.play_voice essaie d'abord « <clé>_<id> » (héros ou boss, ex. hero_ult_fantassin, boss_intro_contremaitre) puis la clé seule ; au plus une réplique toutes les voice_min_gap_s secondes, et aucune dans les voice_telegraph_guard_s secondes qui suivent le départ d'un télégraphe P1.",
+	"voice_min_gap_s": 8.0,
+	"voice_telegraph_guard_s": 1.0,
+	"voice_events": {
+		"hero_ult": "",
+		"hero_death": "",
+		"hero_level_up": "",
+		"boss_intro": "",
+		"boss_phase": ""
 	},
 	"dedup_ms": 40,
 	"dedup_radius_m": 1.5,

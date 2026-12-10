@@ -22,6 +22,26 @@
   `tests/integration/bosses/boss_tripo_rigs_test.gd`. Analyse des attaques, notes « trop de projectiles » de la
   Mère-Crachat et écart GDD sur l'Astrarique en giga boss final : `design/art/squelettes-boss-tripo.md`. Reste : avis
   de Juan David sur les déformations, clips, matériaux.
+- 2026-12-09 (Claude, audit AAA constat 15) : **sons propres des ennemis, ambiance par arène, voix branchées**.
+  Prises CC0 d'OpenGameArt (licence vérifiée page par page ; rubberduck, JaggedStone, IgnasD, SketchMan3, StarNinjas,
+  PagDev ; crédits `assets/audio/CREDITS.md`), montées par `tools/audio/build_enemy_ambience_sfx.py` (archives brutes hors
+  dépôt). Par type (Faucheur, Tireur, Tank, Pétard) : 3 « claques » `enemy_<type>_hit_N`, 3 « masses »
+  `enemy_<type>_body_N` (événements `imp_<type>_claque/masse`, plus aucun `blade_catch`/`shield_block`/`reflect`/
+  `boss_slam`/`explosion` transposé), 2 morts `enemy_<type>_death_N` (`audio.json > enemy_deaths`, `enemy_die` reste le
+  repli) et 3 vocalisations `enemy_<type>_voc_N` jouées avec la préparation (`enemy_vocals`, P3). Ambiances stéréo de
+  60 s sans clic : `amb_cour` (vent bas, gouttes, rafales, foule lointaine ; Cour nuit et jour), `amb_radome` (vent de
+  montagne, appareils), `amb_fonderie` (four, machines, marteaux) ; `arena_maps.json > maps.<id>.ambience`, lancées
+  par `Audio.play_ambience` (wave_manager.gd), fondu `ambience_fade_s`. **Nouveau bus « Ambiance »**
+  (`default_bus_layout.tres`, `make_bus_layout.gd`) envoyé vers Effets : le curseur Effets le règle. Voix : aucune
+  réplique CC0 au ton du jeu (seulement des annonceurs anglais de Kenney) ; branchement prêt : `audio.json >
+  voice_events` (vide), `Audio.play_voice` à l'ultime, à la mort et à la montée de niveau du héros (`player.gd`), à
+  l'entrée et aux phases des boss (`boss_model.gd`), « <clé>_<id> » pour un héros ou un boss précis, 8 s mini entre
+  deux, jamais juste après un télégraphe P1. data_version 168. Taille ajoutée : 2,6 Mo d'OGG. Test
+  `tests/unit/audio/enemy_sound_identity_test.gd` (vu en échec sur l'ancien audio.json : 8 sons empruntés) ; suite
+  rapide 1999/1999. Vérif en jeu `tools/qa/verif_sons_ennemis.gd` → `production/qa/evidence/sons-ennemis-2026-12-09/`
+  (ambiance qui boucle sur les 3 arènes, 13 sons d'ennemis joués, 0 emprunté). **Non écouté** (pas de sortie son dans le
+  cloud) : à juger à l'oreille, surtout le volume des ambiances (−14/−15 dB), le couinement du Pétard et la foule de la
+  Cour.
 - 2026-12-09 (Claude, audit AAA constat 6, première passe : éclairage de la Cour de nuit) : **plan d'éclairage en
   couches**. 8 braseros en bord de piste, hors des murs de collision (`arena_cour.gd > _braziers` : 2 par galerie est,
   ouest, sud, 2 sur le rebord nord), flamme émissive qui vacille, lumière chaude réglée par `arena_layout.json >
