@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, fil « lot de constats libres », audit AAA constat 6, Cour de nuit) : **courbe en S de la Cour
+  de nuit** (`arena_grade.json > profiles.night.s_stops`), comme la Fonderie et le Radôme, mais centrée sur les tons
+  sombres de la scène : ombres plus noires à 0,08, pierre et personnages plus clairs à 0,3 ; noir, gris moyen et blanc
+  inchangés. Mesure sur la vue « vague » (`tools/qa/capture_eclairage.gd cour`) : luminance moyenne 0,125 → 0,124,
+  écart-type 0,073 → 0,085 (+16 %), 95e centile 0,26 → 0,31. Un premier essai à 0,22 / 0,75 assombrissait toute
+  l'image (moyenne 0,095) : la scène vit sous 0,4. Test `arena_grade_test.gd > test_night_has_an_s_curve...`.
+  Captures `production/qa/evidence/cour-courbe-s-2026-12-10/`. data_version 190.
 - 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, fin) : **`arena_grade.json` et blocs `lighting_*`**
   (`arena_layout.json`, `arena_fonderie.json`) ramenés à des notes d'une ligne ; ancien texte dans
   `design/gdd/arene-procedurale.md` (« Historique des réglages »). `doc_fields_test.gd` couvre `arena_grade` et ne saute
