@@ -114,7 +114,8 @@ static func advance(node: MeshInstance3D, radius: float, k: float, delta: float)
 	cfg["debris_t"] = 0.06
 	# Éclats répartis sur le front, plus nombreux quand l'anneau grandit (même densité par mètre)
 	var count := clampi(roundi(radius * 0.8), 3, 12)
-	var start := randf() * TAU   # visuel seulement : hors du tirage déterministe des parties
+	# Départ qui tourne avec le rayon (nombre d'or) : éclats décalés d'une salve à l'autre, sans tirage aléatoire
+	var start := fposmod(radius * 2.399963, TAU)
 	var center := node.global_position
 	var stone := Color(0.42, 0.39, 0.36)
 	for i in count:
