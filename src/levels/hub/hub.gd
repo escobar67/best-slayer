@@ -195,7 +195,7 @@ func _build_training_card() -> void:
 	_ui.add_child(_training_card)
 	_training_text = Label.new()
 	_training_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_training_text.add_theme_font_size_override("font_size", 16)
+	_training_text.add_theme_font_size_override("font_size", 18)
 	_training_text.add_theme_color_override("font_color", Color(0.87, 1.0, 0.96))
 	_training_card.add_child(_training_text)
 	_training_card.hide()
@@ -399,7 +399,7 @@ func _make_records_panel() -> Control:
 	for ln in LaunchModel.hero_records_lines(hero_stats if typeof(hero_stats) == TYPE_DICTIONARY else {}, names):
 		var hl := Label.new()
 		hl.text = ln
-		hl.add_theme_font_size_override("font_size", 17)
+		hl.add_theme_font_size_override("font_size", 18)
 		hl.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 		box.add_child(hl)
 	var history: Array = profile.get("history", [])
@@ -414,7 +414,7 @@ func _make_records_panel() -> Control:
 		var row := HBoxContainer.new()
 		var l := Label.new()
 		l.text = lines[i]
-		l.add_theme_font_size_override("font_size", 15)
+		l.add_theme_font_size_override("font_size", 18)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
 		var code := LaunchModel.seed_code_of(history[i])

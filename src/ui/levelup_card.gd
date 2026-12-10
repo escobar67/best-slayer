@@ -85,6 +85,14 @@ static func _t(msgid: String) -> String:
 	return TranslationServer.translate(msgid)
 
 
+## Ligne de rareté « [2]  ◆◆◆◇◇◇  SUPER RARE » : espaces insécables dans le nom de rareté et entre la touche et les
+## losanges, pour qu'une carte étroite coupe la ligne en deux blocs entiers (« [2] ◆◆◆◇◇◇ » puis « SUPER RARE ») et
+## jamais au milieu du nom (audit AAA 2026-12-09, lot 3 : « SUPER » / « RARE » sur deux lignes).
+static func rarity_text(index: int, rank: int, rarity_label: String) -> String:
+	const NBSP := "\u00a0"
+	return "[%d]%s%s  %s" % [index + 1, NBSP + NBSP, rank_pips(rank), rarity_label.to_upper().replace(" ", NBSP)]
+
+
 static func rank_pips(rank: int) -> String:
 	var out := ""
 	for i in LevelupModel.RARITY_ORDER.size():
@@ -174,7 +182,7 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 		art_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(art_space)
 
-	var rarity_line := label("[%d]  %s  %s" % [index + 1, rank_pips(rank), str(info.get("label", rarity)).to_upper()], body, color, width)
+	var rarity_line := label(rarity_text(index, rank, str(info.get("label", rarity))), body, color, width)
 	rarity_line.name = "Rarity"
 	# Inter : la touche « [1] » doit se lire comme les touches 1 / 2 / 3 de l'aide (le 1 de Cinzel se lit I)
 	rarity_line.add_theme_font_override("font", UiTheme.number_font())
