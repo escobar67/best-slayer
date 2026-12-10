@@ -40,6 +40,19 @@
   FxBursts garde l'ancien procédé (nombre d'étincelles variable). Reste à juger
   en jeu : tailles et durées (fumées de mort, explosion), lisibilité dans une grosse mêlée ; planches prêtes mais pas
   encore branchées : éclairs (`lightning_*`), flamme (`flame_lick`), vortex (`rift_swirl`) pour les kits.
+- 2026-12-09 (Claude, audit AAA constat 17 « texte en français seulement ») : **jeu jouable en anglais**.
+  Nouveau `assets/i18n/en.po` (1356 entrées, mêmes clés que `fr.po` + textes de contenu), ajouté à
+  `locale/translations`, `fallback` = en. Convention : les textes de contenu (JSON, modèles) ont le français pour
+  msgid (fr.po msgstr identique). `src/core/loc.gd` : langue (auto = langue système, fr sinon en ; variable
+  `BEST_SLAYER_LANG` ; les tests restent en français), traduction des champs texte des JSON au chargement
+  (`GameData`, hors français = no-op ; `content_hash` inchangé), formats de nombres (virgule/point, « 12,0 % »/« 12.0% »).
+  Réglage « Langue » (Auto/Français/English) dans Options > Jeu, sauvé dans `user://settings.cfg` (pas le profil) ;
+  changer de langue recharge le menu/hub. Chaînes en dur routées par tr() : launch_model, hud_model, hud_sheet,
+  levelup_*, wallet, transformations, item_database, training_dummy, etc. Noms propres français gardés (héros, lieux).
+  Test : `tests/unit/i18n/i18n_catalog_test.gd` (parité des clés, aucune traduction vide, placeholders, JSON, littéraux
+  de src/ui). Baseline `string_lint_baseline.json` abaissée. Preuves : `production/qa/evidence/anglais-2026-12-09/`.
+  Reste à juger en jeu : qualité des traductions, textes d'arena.tscn/scènes de dev (Cour des Astres Morts) encore en
+  français, en réseau les textes construits par l'hôte sont dans sa langue.
 - 2026-12-09 (Claude, audit AAA constat 3, parties b, c, d ; la (a), distance de base et tangage, attend Juan David) :
   **le héros reste visible dans la mêlée**. (b) Recul en foule plus réactif : `feedback.json > hero_readability >
   camera_crowd` `start` 1.5 → 1.0, `rise_k` 2.5 → 6, `shoulder_center` 0.8 → 1.0, et `hold_s` 0.5 nouveau : la caméra

@@ -7,6 +7,7 @@ const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const LootOffer := preload("res://src/gameplay/items/loot_offer.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
+const Loc := preload("res://src/core/loc.gd")
 const ITEMS_PATH := "res://assets/data/loot_items.json"
 const UNIQUE_SLOT := "__unique__"
 
@@ -157,6 +158,10 @@ static func generate_unique(stream_name := "uniques:1", hero_id := "fantassin", 
 	return item
 
 
+static func _t(msgid: String) -> String:
+	return TranslationServer.translate(msgid)
+
+
 static func describe(item_stats: Dictionary, special: String) -> String:
 	var labels: Dictionary = data().get("stat_labels", {})
 	var lines: Array[String] = []
@@ -164,11 +169,11 @@ static func describe(item_stats: Dictionary, special: String) -> String:
 		var value := float(item_stats[key])
 		var label := str(labels.get(key, key))
 		if key in ["skill_cooldown_mult", "skill_cooldown_mult_x"]:
-			label = "de temps de recharge de la compétence" if key == "skill_cooldown_mult" else "temps de recharge de la compétence"
+			label = _t("de temps de recharge de la compétence") if key == "skill_cooldown_mult" else _t("temps de recharge de la compétence")
 		if key.ends_with("_x") or key.ends_with("_factor"):
-			lines.append("×%s %s" % [String.num(value, 2).replace(".", ","), label])
+			lines.append("×%s %s" % [Loc.decimal(String.num(value, 2)), label])
 		elif key.ends_with("_mult") or key == "crit_chance" or key == "crit_damage":
-			lines.append("%+d %% %s" % [roundi(value * 100.0), label])
+			lines.append("%+d%s %s" % [roundi(value * 100.0), Loc.percent_sign(), label])
 		else:
 			lines.append("%+d %s" % [roundi(value), label])
 	if special != "":

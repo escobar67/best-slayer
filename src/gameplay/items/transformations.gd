@@ -103,6 +103,10 @@ static func source(t: Dictionary) -> String:
 	return SOURCE_PREFIX + str(t.get("id", "?"))
 
 
+static func _t(msgid: String) -> String:
+	return TranslationServer.translate(msgid)
+
+
 ## Ligne de progression d'une carte d'offre (R14) : {text, color, completes} ; {} si l'objet ne mène à rien.
 ## Exemples : « Puissance 2/3 → Bourreau », « Puissance 3/3 → TRANSFORMATION : Bourreau ! », « Bourreau ✓ ».
 static func card_progress(picked: Array, hero_id: String, item: Dictionary, catalog: Dictionary) -> Dictionary:
@@ -114,7 +118,7 @@ static func card_progress(picked: Array, hero_id: String, item: Dictionary, cata
 		def = awakening_def(catalog, hero_id)
 		have = kit_count(picked, hero_id)
 		need = awakening_threshold(catalog)
-		label = "Éveil"
+		label = _t("Éveil")
 	else:
 		var family := str(item.get("family", ""))
 		if family == "":
@@ -131,5 +135,5 @@ static func card_progress(picked: Array, hero_id: String, item: Dictionary, cata
 		return {"text": "%s ✓" % name, "color": color, "completes": false}
 	var after := have + 1
 	if after >= need:
-		return {"text": "%s %d/%d → TRANSFORMATION : %s !" % [label, after, need, name], "color": color, "completes": true}
+		return {"text": _t("%s %d/%d → TRANSFORMATION : %s !") % [label, after, need, name], "color": color, "completes": true}
 	return {"text": "%s %d/%d → %s" % [label, after, need, name], "color": color, "completes": false}

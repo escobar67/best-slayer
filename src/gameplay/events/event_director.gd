@@ -112,7 +112,7 @@ func start_event(id: String) -> bool:
 	match active_kind:
 		"altar":
 			time_left = float(cfg.get("poi_seconds", 60.0))
-			_spawn_poi("EventAltar", "Autel du Pacte", "altar_prompt", "request_pact")
+			_spawn_poi("EventAltar", tr("Autel du Pacte"), "altar_prompt", "request_pact")
 		"merchant":
 			time_left = float(cfg.get("poi_seconds", 60.0))
 			_roll_stocks(e)
