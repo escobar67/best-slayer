@@ -317,7 +317,7 @@ func _card(c: Dictionary, width: float, show_slot: bool) -> Control:
 	var role := Label.new()
 	role.text = str(c["role"])
 	role.theme_type_variation = &"TechLabel"
-	role.add_theme_font_size_override("font_size", 15)
+	role.add_theme_font_size_override("font_size", 18)
 	role.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 	role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(role)
@@ -325,7 +325,7 @@ func _card(c: Dictionary, width: float, show_slot: bool) -> Control:
 		var tag := Label.new()
 		tag.text = (tr("loading.slot_tag") % [int(c["slot"]), tr("loading.you")]) if bool(c["me"]) else "J%d" % int(c["slot"])
 		tag.theme_type_variation = &"TechLabel"
-		tag.add_theme_font_size_override("font_size", 15)
+		tag.add_theme_font_size_override("font_size", 18)
 		tag.add_theme_color_override("font_color", c["slot_color"])
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(tag)
@@ -350,14 +350,14 @@ func _footer() -> Control:
 	_stage_label = Label.new()
 	_stage_label.name = "Stage"
 	_stage_label.theme_type_variation = &"TechLabel"
-	_stage_label.add_theme_font_size_override("font_size", 16)
+	_stage_label.add_theme_font_size_override("font_size", 18)
 	_stage_label.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_stage_label.text = tr(Model.stage_key(_stage))
 	box.add_child(_stage_label)
 	var tip_head := Label.new()
 	tip_head.text = tr("loading.tip_label")
 	tip_head.theme_type_variation = &"TechLabel"
-	tip_head.add_theme_font_size_override("font_size", 13)
+	tip_head.add_theme_font_size_override("font_size", 18)
 	tip_head.add_theme_color_override("font_color", UiTheme.GOLD)
 	box.add_child(tip_head)
 	_tip_label = Label.new()
@@ -368,7 +368,7 @@ func _footer() -> Control:
 	_quip_label = Label.new()
 	_quip_label.name = "Quip"
 	_quip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_quip_label.add_theme_font_size_override("font_size", 16)
+	_quip_label.add_theme_font_size_override("font_size", 18)
 	_quip_label.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 	box.add_child(_quip_label)
 	return box
