@@ -337,15 +337,14 @@ func _make_corpse(xf: Transform3D) -> void:
 	var shatter: Node = BossShatter.install(self, shatter_cfg) \
 			if not shatter_cfg.is_empty() and bool(shatter_cfg.get("enabled", true)) else null
 	if shatter != null:
+		# Les débris restent posés jusqu'à la fin de l'arène (Juan David, 2026-12-10) : ni enfoncement ni libération
 		shatter.set("ground_y", xf.origin.y)
 		tween.tween_interval(float(shatter.get("cfg")["at_s"]))
 		tween.tween_callback(func() -> void:
 			player.pause()   # pose figée au sommet du spasme : les morceaux partent de là
 			shatter.call("burst"))
-		tween.tween_interval(float(shatter.get("cfg")["linger_s"]))
-		tween.tween_callback(shatter.call.bind("sink", depth, CORPSE_SINK_TIME))
-	else:
-		tween.tween_interval(length + CORPSE_LINGER)
+		return
+	tween.tween_interval(length + CORPSE_LINGER)
 	tween.tween_property(self, "position:y", position.y - depth, CORPSE_SINK_TIME).set_ease(Tween.EASE_IN)
 	tween.tween_callback(queue_free)
 

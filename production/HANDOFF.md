@@ -3287,6 +3287,9 @@
   `boss_shatter` (feedback.json), flash, son. Réglages `bosses.json > astrarique > model > shatter` (boss sans ce bloc :
   mort inchangée). Tests `tests/unit/vfx/boss_shatter_test.gd`. Planche `production/qa/evidence/boss-mort-2026-12-10/
   planche-astrarique-eclats.jpg`. À juger au PC par Juan David.
+  Suite (même jour, choix 2 de Juan David) : les débris ne s'enfoncent plus, ils restent posés jusqu'à la fin de
+  l'arène sur une cicatrice violette lumineuse (`fx_rift_scar.gdshader`, réglages `scar_*`). Capture longue :
+  `capture_boss_mort.gd -- astrarique long` → `planche-astrarique-debris.jpg`.
 - 2026-12-10 (Claude, fil « Animations de mort des 4 boss », branche `claude/project-thread-qvelb4`) : **vraies morts des
   boss**, demandé par Juan David (plus de voile blanc, les couleurs restent). Le voile blanc (flash du coup fatal resté
   allumé, `rim_flash.gd > clear()`) est corrigé par le fil « Brancher les nouveaux modèles 3D ». Ici : clés `death` de
