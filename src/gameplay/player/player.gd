@@ -353,6 +353,7 @@ static func _cooldown_ticks(seconds: float) -> int:
 
 func _ready() -> void:
 	add_child(_hit_fx)
+	add_child(_net_pred)
 	add_to_group("player")
 	_setup_input_map()
 	load_controller_settings()
@@ -508,32 +509,21 @@ var frame_source: Callable
 ## Stats de mouvement du héros prédit telles que l'hôte les calcule (objets, forge, pactes, ralentissements) :
 ## {nom de stat: valeur}. Lues par `stat` à la place du bloc local pour ces noms seulement.
 var net_motion_stats := {}
-var _net_acks: Array = []
-var _tick_budget := 0.0
-var _net_smooth_keep := 0.8
-## Écart visuel restant (correction douce) et part déjà appliquée au corps et à la caméra.
-var _net_offset := Vector3.ZERO
-var _net_offset_applied := Vector3.ZERO
-## Pas en cours du héros prédit : position au début du pas, vitesse donnée au glissement, sol avant, déplacement hors
-## glissement avant lui, position juste après lui.
-var _rec_from := Vector3.ZERO
-var _rec_vel_in := Vector3.ZERO
-var _rec_floor := false
-var _rec_pre := Vector3.ZERO
-var _rec_after := Vector3.ZERO
+## Prédiction de l'invité (accusés, rejeu, correction douce, contact prédit) : `hero_prediction.gd`, nœud enfant
+## « HeroPrediction » (audit AAA 2026-12-09, constat 24).
+var _net_pred: Node = HeroPredictionScript.new(self)
+## Pas en réserve du héros prédit (relais de `HeroPrediction.tick_budget`, posé par les tests du lien réseau).
+var _tick_budget: float:
+	get:
+		return _net_pred.tick_budget
+	set(value):
+		_net_pred.tick_budget = value
 ## Tick du dernier ultime lancé ici par le héros prédit (−1 : aucun) : la jauge de l'hôte n'est pas reprise pendant
 ## `_ult_grace_ticks` ticks, le temps qu'il reçoive l'appui (net.json > prediction_ult_grace_ticks).
 var _ult_local_at := -1
-## Décalage du coup du combo reçu de l'hôte, en attente de la fin du coup en cours (0 : aucun).
-var _combo_resync := 0
 var _ult_grace_ticks := 45
-## Marge ajoutée au rayon d'un geste pour prédire son contact avec une réplique d'ennemi (net.json >
-## prediction_contact_margin_m, environ le rayon d'un ennemi).
-var _contact_margin := 0.45
-## Avance (s) de la position d'une réplique d'ennemi pour prédire un contact : son retard d'affichage plus l'avance de
-## l'invité (net.json > prediction_contact_lookahead_s).
-var _contact_lookahead := 0.18
 const Prediction := preload("res://src/net/prediction.gd")
+const HeroPredictionScript := preload("res://src/gameplay/player/hero_prediction.gd")
 const InputChannel := preload("res://src/net/input_channel.gd")
 ## Chez l'hôte, héros prédit chez son invité : vrai pendant un tick sans trame reçue, le héros attend au lieu de
 ## répéter sa dernière trame (NetSession, E19). Toujours faux en solo.
@@ -549,7 +539,7 @@ var hub_mode := false
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_PREDELETE:
 		return
-	for rig in [_cam_rig, _hit_fx]:
+	for rig in [_cam_rig, _hit_fx, _net_pred]:
 		if is_instance_valid(rig) and rig.get_parent() == null:
 			rig.free()
 
@@ -736,24 +726,14 @@ func _physics_process(delta: float) -> void:
 			if net_extra_step:
 				_step(delta)   # chez l'hôte, rattrapage d'un invité prédit après une rafale perdue (E19)
 		return
-	# Héros prédit de l'invité (E19) : accusés de l'hôte d'abord, puis 0, 1 ou 2 pas selon la dilatation d'horloge
-	# (±5 % au plus : un pas de plus ou de moins tous les 20 ticks au pire, jamais Engine.time_scale)
-	_apply_net_acks()
-	_tick_budget += float(prediction.get("dilation"))
-	var steps := clampi(floori(_tick_budget), 0, 2)
-	_tick_budget -= float(steps)
-	for i in steps:
-		_step(delta)
-	if steps == 0:
-		_update_camera(delta)
-	_net_offset = Prediction.decay_offset(_net_offset, _net_smooth_keep)
-	_apply_net_offset()
+	# Héros prédit de l'invité (E19) : accusés de l'hôte, 0, 1 ou 2 pas, correction douce (`HeroPrediction`)
+	_net_pred.physics_step(delta)
 
 
 ## Un pas de simulation du héros (un tick).
 func _step(delta: float) -> void:
 	_sim_tick += 1
-	_rec_from = global_position
+	_net_pred.rec_from = global_position
 	if _local_input != null:
 		_local_input.gamepad_look(delta)
 	if replica and not predicted and not puppet:
@@ -2372,62 +2352,25 @@ func apply_replica_status(flags: int, ult_ratio: float, dash_ratio: float, skill
 		ultimate_changed.emit(float(_ult.charge), top)
 
 
-## `move_and_slide()` du pas ; le héros prédit note en plus la vitesse donnée, le sol avant le pas et la position
-## obtenue (historique du rejeu, E19).
+## Glissement du pas, noté pour le rejeu du héros prédit (`HeroPrediction.slide_and_record`).
 func _slide_and_record() -> void:
-	if not predicted:
-		move_and_slide()
-		return
-	_rec_vel_in = velocity
-	_rec_floor = is_on_floor()
-	_rec_pre = global_position - _rec_from   # pas du kit avant le glissement (Aller-retour de Demain-9 : move_and_collide)
-	move_and_slide()
-	_rec_after = global_position
+	_net_pred.slide_and_record()
 
 
-## Héros prédit, fin du pas : note le tick dans l'historique du rejeu (E19), avec ce qui l'a déplacé hors du glissement.
+## Héros prédit, fin du pas : tick noté dans l'historique du rejeu (`HeroPrediction.record_step`).
 func _record_step() -> void:
-	if predicted:
-		_apply_combo_resync()
-		prediction.call("record", _sim_tick, _rec_vel_in, _rec_floor, global_position, _combo_as_host(), _dash_cd_ticks,
-			_skill_cd_ticks, _rec_pre, global_position - _rec_after, net_lock_ticks(), velocity, _ult_windup_ticks)
+	_net_pred.record_step()
 
 
 ## Invité réseau (plan multijoueur E19) : ce héros LOCAL passe en prédiction (voir `predicted`). `cfg` : net.json
-## (réglages prediction_*). Crée le corps fantôme du rejeu : mêmes formes de collision, calque 0 (rien ne le heurte),
-## même masque que le héros. Sans effet hors réplique ou déjà fait.
+## (réglages prediction_*). Sans effet hors réplique ou déjà fait (`HeroPrediction.enable`).
 func enable_prediction(cfg: Dictionary) -> void:
-	if not replica or predicted:
-		return
-	prediction = Prediction.new()
-	prediction.call("configure", cfg)
-	var ghost := CharacterBody3D.new()
-	ghost.name = "PredictionGhost"
-	ghost.top_level = true
-	ghost.collision_layer = 0
-	ghost.collision_mask = collision_mask
-	for prop in ["floor_snap_length", "floor_max_angle", "safe_margin", "max_slides", "floor_stop_on_slope",
-			"floor_block_on_wall", "floor_constant_speed", "slide_on_ceiling", "wall_min_slide_angle", "up_direction"]:
-		ghost.set(prop, get(prop))
-	for child in get_children():
-		if child is CollisionShape3D:
-			ghost.add_child((child as CollisionShape3D).duplicate())
-	add_child(ghost)
-	ghost.global_position = global_position
-	ghost.add_collision_exception_with(self)
-	prediction.set("ghost", ghost)
-	_net_smooth_keep = float(cfg.get("prediction_smooth_keep", _net_smooth_keep))
-	_ult_grace_ticks = int(cfg.get("prediction_ult_grace_ticks", _ult_grace_ticks))
-	_contact_margin = float(cfg.get("prediction_contact_margin_m", _contact_margin))
-	_contact_lookahead = float(cfg.get("prediction_contact_lookahead_s", _contact_lookahead))
-	_tick_budget = 0.5
-	predicted = true
+	_net_pred.enable(cfg)
 
 
 ## Héros prédit : accusé de l'hôte (`Prediction.decode_ack`), appliqué au début du prochain tick.
 func queue_net_ack(ack: Dictionary) -> void:
-	if predicted:
-		_net_acks.append(ack)
+	_net_pred.queue_ack(ack)
 
 
 ## Chez l'hôte : stats de mouvement de ce héros (`Prediction.MOTION_STATS`), envoyées au héros prédit de son invité.
@@ -2438,102 +2381,10 @@ func motion_stats() -> Dictionary:
 	return out
 
 
-func _apply_net_acks() -> void:
-	for ack: Dictionary in _net_acks:
-		prediction.call("on_depth", float(ack.get("depth", 0.0)), int(ack.get("starved", 0)))
-		prediction.set("gravity", gravity * gravity_multiplier * stat("gravity_mult"))
-		prediction.set("lock_decel_floor", acceleration)
-		prediction.set("lock_decel_air", acceleration * air_control)
-		var r: Dictionary = prediction.call("reconcile", ack, global_position)
-		_resync_discrete(ack)
-		if r.is_empty():
-			continue
-		global_position = r["pos"]
-		var stagger := int(r["stagger"])
-		if stagger > 0:
-			if _stagger_ticks <= 0:
-				# Coup reçu chez l'hôte, pas encore vu ici : même arrêt que chez l'hôte (attaque et combo coupés)
-				_cancel_attack()
-				_moves.cancel()
-			_stagger_ticks = stagger
-			velocity = r["vel"]
-		elif bool(r.get("carried", false)):
-			# Élan vertical de l'hôte (rebond du piqué, chute) rejoué : le héros le reprend, sinon il retombait de sa vitesse
-			# prédite et chaque accusé suivant le recorrigeait (yo-yo de Demain-9 en coop, 2026-12-03). Rebond chez l'hôte
-			# seulement : le piqué prédit ici s'arrête (il imposait sa vitesse vers le bas à chaque tick).
-			velocity = r["vel"]
-			if _moves.diving and velocity.y > 0.0:
-				_moves.diving = false
-		# Correction douce : le corps et la caméra restent où ils étaient et rejoignent le héros en quelques ticks
-		_net_offset = Vector3.ZERO if bool(r["snap"]) else _net_offset - (r["move"] as Vector3)
-	_net_acks.clear()
-
-
-## Héros prédit : recale le coup du combo et les recharges du dash et de la compétence sur l'hôte quand ils différaient
-## au tick confirmé (geste refusé ou décalé chez lui). Sans ce recalage, un seul coup décalé changeait le coup final de
-## toute la série suivante, et donc le pas en avant de chaque coup (mesuré au harnais, 2026-11-22).
-func _resync_discrete(ack: Dictionary) -> void:
-	var t := int(ack.get("tick", -1))
-	var then: Array = prediction.call("discrete_at", t)
-	if then.is_empty():
-		return
-	var n := combo_damage.size()
-	var combo_delta := 0
-	if n > 0 and int(ack.get("combo", -1)) != int(then[0]):
-		# −1 (aucun coup) se lit comme le dernier coup du combo : dans les deux cas, le suivant est le premier
-		combo_delta = posmod(posmod(int(ack.get("combo", -1)), n) - posmod(int(then[0]), n), n)
-		if combo_delta != 0:
-			# Jamais au milieu d'un coup : ses phases ont été choisies à son départ (coup final plus long) ; le décalage
-			# attend la fin du coup (`_apply_combo_resync`)
-			_combo_resync = posmod(_combo_resync + combo_delta, n)
-			_apply_combo_resync()
-	var dash_delta := int(ack.get("dash_cd", int(then[1]))) - int(then[1])
-	_dash_cd_ticks = maxi(_dash_cd_ticks + dash_delta, 0)
-	var skill_delta := int(ack.get("skill_cd", int(then[2]))) - int(then[2])
-	_skill_cd_ticks = maxi(_skill_cd_ticks + skill_delta, 0)
-	# Blocage (récupération d'une percée, d'un piqué raté, d'une ruée) : sa durée dépend du contact, décidé chez l'hôte
-	var lock_delta := int(ack.get("lock", int(then[3]))) - int(then[3])
-	if lock_delta != 0:
-		if int(ack.get("lock", 0)) > 0:
-			_dash_strike_connected = int(ack.get("flags", 0)) & Prediction.ACK_CONNECTED != 0
-		if _plunge_recover > _strike_recover:
-			_plunge_recover = maxi(_plunge_recover + lock_delta, 0)
-		elif _strike_recover > 0:
-			# jamais 0 d'un coup : la fin de la percée (combo qui suit, fin de l'attaque) doit passer par son dernier tick
-			_strike_recover = maxi(_strike_recover + lock_delta, 1)
-		else:
-			_strike_recover = maxi(lock_delta, 0)
-	if combo_delta != 0 or dash_delta != 0 or skill_delta != 0 or lock_delta != 0:
-		prediction.call("shift_discrete", t, combo_delta, n, dash_delta, skill_delta, lock_delta)
-	# Ultime : lancé chez l'hôte et pas ici (jauge pas encore pleine ici), ou l'inverse (refusé chez l'hôte)
-	var host_ult := int(ack.get("ultw", -1))
-	if host_ult >= 0 and int(then[4]) == -1 and _ult_windup_ticks < 0 and not _dead:
-		_begin_ultimate(maxi(host_ult - (_sim_tick - t), 0), false)
-		prediction.call("mark_ult", t)
-	elif host_ult < 0 and int(then[4]) >= 0 and _ult_windup_ticks >= 0:
-		_ult_windup_ticks = -1   # refusé chez l'hôte : la préparation s'arrête ici aussi
-		_cam_rig.cancel_cast(true)
-		prediction.call("mark_ult", t)
-
-
 ## Héros prédit (E19) : vrai si une réplique d'ennemi vivante touche le segment `from` → `to` élargi de `radius` + la
-## marge de contact. Chez l'invité, les répliques n'ont pas de collision (les balayages de coups n'y trouvent rien) : les
-## gestes dont le MOUVEMENT dépend du contact (piqué qui rebondit, percée qui touche) le prédisent ainsi. L'hôte décide du
-## coup réel ; son accusé corrige la position si la réplique, montrée un peu en retard, n'était plus là.
+## marge de contact (`HeroPrediction.predicted_contact`).
 func predicted_contact(from: Vector3, to: Vector3, radius: float) -> bool:
-	var reach := radius + _contact_margin
-	for n in get_tree().get_nodes_in_group("enemy"):
-		var e := n as Node3D
-		var dead: Variant = e.get("is_dead") if e != null and is_instance_valid(e) else true
-		if e == null or (dead != null and bool(dead)):
-			continue
-		# La réplique est montrée en retard (interpolation) et l'invité vit en avance : position prolongée par sa vitesse
-		var c := e.global_position + Vector3.UP * 0.9
-		if e is CharacterBody3D:
-			c += (e as CharacterBody3D).velocity * Vector3(1.0, 0.0, 1.0) * _contact_lookahead
-		if Geometry3D.get_closest_point_to_segment(c, from, to).distance_to(c) <= reach:
-			return true
-	return false
+	return _net_pred.predicted_contact(from, to, radius)
 
 
 ## Ticks où ce héros reste bloqué sur place (récupération d'une percée ou d'un piqué raté, préparation de l'ultime de
@@ -2545,29 +2396,9 @@ func net_lock_ticks() -> int:
 	return lock
 
 
-## Héros prédit : applique le décalage de combo en attente dès qu'aucun coup n'est en cours.
-func _apply_combo_resync() -> void:
-	var n := combo_damage.size()
-	if _combo_resync == 0 or n <= 0 or is_attacking:
-		return
-	_combo_step = posmod(posmod(_combo_step, n) + _combo_resync, n)
-	_combo_resync = 0
-
-
 ## Coup du combo tel que l'hôte le voit : celui du héros, plus le décalage pas encore appliqué (noté dans l'historique).
 func _combo_as_host() -> int:
-	var n := combo_damage.size()
-	return _combo_step if _combo_resync == 0 or n <= 0 else posmod(posmod(_combo_step, n) + _combo_resync, n)
-
-
-## Décale le corps et la caméra de l'écart visuel restant (correction douce de la prédiction).
-func _apply_net_offset() -> void:
-	var d := _net_offset - _net_offset_applied
-	if d == Vector3.ZERO or body.top_level:
-		return   # corps figé par un arrêt sur coup (Feedback.hitstop) : l'écart sera posé à sa libération
-	body.position += d
-	pivot.position += d
-	_net_offset_applied = _net_offset
+	return _net_pred.combo_as_host()
 
 
 ## Écouteur Objets/ultime : un ennemi tué par ce héros (ou ses lames) — Combat.events().killed.
