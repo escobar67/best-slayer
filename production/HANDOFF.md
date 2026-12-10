@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA constat 25, suite) : **même méthode pour huit fichiers de plus**. Champs `_doc` / `_<clé>`
+  réduits à une ligne (ce que c'est, unité, sens) dans `assets/data/heroes/{fantassin,severe,breche,demain_9}.json`,
+  `arena_waves.json`, `net.json`, `hud.json`, `arena_fonderie.json` ; ancien texte repris tel quel dans
+  `design/gdd/heros-et-competences.md` (4 sections), `vagues-et-apparitions.md`, `multijoueur-pve.md`, `hud-de-combat.md`
+  et `arene-procedurale.md`, section « Historique des réglages de `<fichier>.json` ». Tailles (octets) : fantassin
+  29 254 -> 19 564, severe 29 239 -> 21 923, breche 25 467 -> 18 466, demain_9 19 101 -> 13 416, arena_waves 17 671 ->
+  10 369, net 11 516 -> 6 560, hud 11 994 -> 8 011, arena_fonderie 10 731 -> 5 077 (total 154 973 -> 103 386). Aucune valeur
+  de réglage changée (comparaison des clés sans `_` par script) ; aucun code ni test ne lit ces clés `_` (grep des 51 noms ;
+  les `_doc` des tests sont synthétiques). `doc_fields_test.gd` étendu à ces fichiers. data_version 175. Non touchés :
+  `arena_grade`, `loot_items`, `bosses`, `enemies`, et `arena_maps` / autres fichiers restants.
 - 2026-12-10 (Claude, audit AAA constat 25) : **données moins chargées de prose**. Les champs `_doc` / `_<clé>` de
   `assets/data/feedback.json` (55,9 Ko -> 30,2 Ko, notes 32,5 Ko -> 6,8 Ko) et `audio.json` (38,1 Ko -> 34,9 Ko : seules
   5 Ko de notes, le reste est de la donnée) tiennent en une ligne par réglage (ce que c'est, unité, sens). L'ancien texte
