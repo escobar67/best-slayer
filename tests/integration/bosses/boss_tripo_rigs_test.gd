@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Couvre : squelettes des 3 boss Tripo (2026-12-09, design/art/squelettes-boss-tripo.md ; GDD Boss scriptés).
-## Les GLB rigués par `tools/blender/rig_boss_tripo.py` ne sont pas encore branchés sur les boss (pas de clips) :
-## ce test verrouille ce que les clips à venir supposent. Chaque GLB s'importe avec un Skeleton3D, le maillage est
+## Les GLB rigués par `tools/blender/rig_boss_tripo.py` portent leurs clips (`anime_boss_tripo.py`, 2026-12-10) et
+## sont branchés sur les boss (`bosses.json > model > scene`) : ce test verrouille ce que ces clips supposent. Chaque GLB s'importe avec un Skeleton3D, le maillage est
 ## peint sur ce squelette, les os dont se servent les attaques existent, et la taille au repos est celle de l'ancien
 ## modèle (pour garder `bosses.json > <boss> > model > scale`).
 

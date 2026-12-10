@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cbrbc1qvbkqpe"
-path="res://.godot/imported/bos_mere_crachat_tripo_normal.jpg-7e73bb2a796737ec6e6ffc997b270106.ctex"
+uid="uid://cth5mf5kfieu4"
+path="res://.godot/imported/bos_astrarique_tripo_normal.webp-4f0d6ac5789213247b5b01ea7be3c41d.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "799831cd47c6aeb9f6d9fc3352475d72"
+"md5": "01372f4b2771667b323b626524fd43f9"
 }
 
 [deps]
 
-source_file="res://assets/models/bosses/bos_mere_crachat_tripo_normal.jpg"
-dest_files=["res://.godot/imported/bos_mere_crachat_tripo_normal.jpg-7e73bb2a796737ec6e6ffc997b270106.ctex"]
+source_file="res://assets/models/bosses/bos_astrarique_tripo_normal.webp"
+dest_files=["res://.godot/imported/bos_astrarique_tripo_normal.webp-4f0d6ac5789213247b5b01ea7be3c41d.ctex"]
 
 [params]
 

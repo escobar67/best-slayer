@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, nouveaux modèles 3D branchés) : **les 3 boss Tripo sont en jeu** (Mère-Crachat = Crapaud,
+  Grand Recycleur = Rouages, Astrarique = Arcanique). Clips posés par images clés sur les squelettes de la PR 289
+  (`tools/blender/anime_boss_tripo.py`, mêmes noms que les anciens clips, textures en WEBP : la couleur JPEG ne
+  s'ouvrait pas dans Godot 4.7.2) ; `bosses.json > model > scene` = `*_tripo.glb`, `scene_repli` = ancien `*_rig.glb`
+  (`BossModel.scene_path`) ; lueur de télégraphe par couche additive (`model.glow_tint`). Contremaître : robot sans
+  clips, ancien modèle gardé. Tireur : aucun modèle Tripo dans le dépôt ni les fichiers du projet. Captures
+  `production/qa/evidence/boss-tripo-branches-2026-12-10/`. Suite : Juan David juge les animations en jeu (premier jet).
 - 2026-12-10 (Claude, audit AAA constat 11, fin) : **objets ramassés dans un fil discret à gauche**, au-dessus des
   offres en réserve, au lieu des bandeaux du haut-centre (« PUISSANCE BRUTE », « ÉRUPTION ARDENTE » empilés en combat).
   Une ligne par objet (nom à la couleur de rareté, effet dessous, plaque sombre), 3 au plus, 3 s chacune ; le fil

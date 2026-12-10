@@ -3,8 +3,9 @@
 Fil « Ajouter des squelettes aux 3 boss » du 2026-12-09. Demande de Juan David : refaire complètement les squelettes des
 boss, chacun adapté à ses attaques. Il veut aussi savoir si le Crapaud peut fermer la bouche.
 
-État : **rig seul**. Les GLB n'ont pas de clips et ne sont **pas branchés** (`bosses.json > model > scene` pointe
-toujours vers les anciens `*_rig.glb`). Les PV et la logique des boss ne changent pas.
+État (2026-12-10) : **branchés**. Les GLB ont leurs clips (`tools/blender/anime_boss_tripo.py`) et
+`bosses.json > model > scene` pointe vers eux ; `scene_repli` garde l'ancien `*_rig.glb`, chargé si le nouveau manque.
+Les PV et la logique des boss ne changent pas.
 
 | Brut (fichiers du projet) | Boss en jeu | GLB rigué | Os | Hauteur |
 |---|---|---|---|---|
@@ -105,7 +106,8 @@ une carte. Rien ne change dans le jeu tant qu'il n'a pas répondu.
 ## Reste à faire
 
 1. Juan David vérifie les déformations au PC, surtout la mâchoire du Crapaud, les épaules et la presse du Recycleur.
-2. Clips de chaque boss (idle, move, intro, phase, hit, stunned, death, windup/attack par attaque), à cuire sur ces
-   squelettes. Ensuite seulement, changer `model.scene`.
+2. Fait le 2026-12-10 : clips posés par images clés (`python3 tools/blender/anime_boss_tripo.py -- <crapaud|rouages|arcanique>
+   <rig.glb> <sortie.glb>`, mêmes noms que les anciens clips, textures réécrites en WEBP car le JPEG de Blender ne
+   s'ouvrait pas dans Godot 4.7.2 : la couleur manquait). Premier jet, à juger en jeu par Juan David.
 3. Les matériaux (`bosses.json > materials`, `glow`) sont à refaire pour les textures Tripo, qui n'ont pas de carte de
    lueur.

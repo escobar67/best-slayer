@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b32l3tcd6xoj4"
-path="res://.godot/imported/bos_mere_crachat_tripo_rm.jpg-3517ba4031157a2d14defbf7c41ab89a.ctex"
+uid="uid://bjs8slkq1tcsc"
+path="res://.godot/imported/bos_mere_crachat_tripo_rm.webp-282834b5c2e1c816a29e8d72c4bafc84.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "1b9891098a005dc4dc767a5256032ced"
+"md5": "9d372a869a61f78559c60fc7e2543693"
 }
 
 [deps]
 
-source_file="res://assets/models/bosses/bos_mere_crachat_tripo_rm.jpg"
-dest_files=["res://.godot/imported/bos_mere_crachat_tripo_rm.jpg-3517ba4031157a2d14defbf7c41ab89a.ctex"]
+source_file="res://assets/models/bosses/bos_mere_crachat_tripo_rm.webp"
+dest_files=["res://.godot/imported/bos_mere_crachat_tripo_rm.webp-282834b5c2e1c816a29e8d72c4bafc84.ctex"]
 
 [params]
 
