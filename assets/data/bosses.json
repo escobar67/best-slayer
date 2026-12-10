@@ -133,6 +133,22 @@
 		}
 	},
 	"contremaitre": {
+		"chaine_vivante": {
+			"_doc": "Chaîne vivante du modèle robot (bos_contremaitre_robot.glb, 2026-12-09 ; src/gameplay/bosses/chaine_vivante.gd) : SpringBoneSimulator3D sur les os chaine_1 → crochet, repère du monde (la chaîne traîne quand le boss bouge). stiffness = retour vers la pose animée (bas = libre) ; drag = amortissement ; gravity = m/s² ressentis ; radius = épaisseur des maillons pour les collisions (m, repère du GLB) ; end_length = prolongement du bout du crochet ; collisions = capsules os → os (rayon m) que la chaîne ne traverse pas ; teleport_m = saut au-delà duquel la chaîne est remise au repos. Pas encore branché sur le boss : le modèle robot attend ses animations.",
+			"enabled": true,
+			"root_bone": "chaine_1",
+			"end_bone": "crochet",
+			"stiffness": 0.05,
+			"drag": 0.25,
+			"gravity": 6.0,
+			"radius": 0.05,
+			"end_length": 0.3,
+			"teleport_m": 6.0,
+			"collisions": [
+				{"bone": "mixamorig_LeftUpLeg", "to": "mixamorig_LeftLeg", "radius": 0.22},
+				{"bone": "mixamorig_LeftLeg", "to": "mixamorig_LeftFoot", "radius": 0.2}
+			]
+		},
 		"name": "LE CONTREMAÎTRE",
 		"model": {
 			"_doc": "Modèle 3D riggé (tools/blender/build_bosses.py, src/gameplay/bosses/boss_model.gd) : scene = GLB ; scale = agrandissement en jeu (le modèle est construit à 2 m environ) ; loops = clips d'attaque joués en boucle pendant la phase active ; step_interval = secondes entre deux pas sonores en marche (0 = aucun) ; telegraph = couleur du liseré de préparation ; glow = éclat au repos du matériau lumineux (yeux, gueule, cœur) ; glow_boost = éclat ajouté en fin de préparation (×(1 + glow_boost)) ; brightness = éclaircissement de la texture peinte (1 = tel quel, absent = 1) ; offset_y = décalage vertical du modèle en mètres (absent = 0).",
