@@ -1,7 +1,9 @@
 extends RefCounted
 ## Laser du Crapaud (Mère-Crachat, attaque `jet`), refait au niveau AAA le 2026-12-10 (retour de Juan David : « pas un
-## vrai rayon, pas pro », « il ne sort pas toujours de la bouche »). Trois temps :
-##  - visée : un trait fin relie la bouche du canon à la cible, la gueule se charge (éclat qui grossit, lueur) ;
+## vrai rayon, pas pro », « il ne sort pas toujours de la bouche » ; puis « un gros laser qui traverse toute la map »,
+## « une charge plus longue où l'on sent la gueule chauffer »). Trois temps :
+##  - charge : un trait de visée file de la bouche à travers l'arène ; la gueule chauffe (éclat qui grossit et
+##    vacille, lueur verte qui monte sur le boss), aspire des grains d'énergie et crépite d'étincelles ;
 ##  - tir : un gros faisceau (ruban face caméra, `laser_beam.gdshader` : cœur blanc, gaine acide, halo, ondes) part
 ##    d'un coup, s'élargit puis se stabilise ; éclat à la bouche, explosion à l'impact (éclat, gerbes, fumée, onde au
 ##    sol, brûlure qui reste), lumières à la bouche et à l'impact ;
@@ -40,8 +42,9 @@ static func make(parent: Node, cfg: Dictionary) -> Node3D:
 	root.add_child(ground)
 	root.add_child(_light("Lueur", color, float(cfg.get("light_range", 7.0))))
 	root.add_child(_light("LueurBouche", color, float(cfg.get("light_range", 7.0)) * 0.7))
+	root.add_child(_motes(cfg, color, core))
 	root.set_meta(&"beam", {"cfg": cfg, "color": color, "from": Vector3.ZERO, "to": Vector3.ZERO, "fire": 0.0,
-			"charge": 0.0, "fx_t": 0.0, "fired_t": -1.0})
+			"charge": 0.0, "fx_t": 0.0, "fired_t": -1.0, "crackle_t": 0.0})
 	parent.add_child(root)
 	set_charge(root, 0.0)
 	set_fire(root, 0.0)
@@ -66,10 +69,12 @@ static func aim(beam: Node3D, from: Vector3, to: Vector3, delta: float) -> void:
 		mat.set_shader_parameter("p0", from)
 		mat.set_shader_parameter("p1", to)
 	(beam.get_node("Bouche") as Node3D).global_position = from
+	(beam.get_node("Aspiration") as Node3D).global_position = from
 	(beam.get_node("LueurBouche") as Node3D).global_position = from
 	(beam.get_node("Impact") as Node3D).global_position = to + Vector3.UP * 0.6
 	(beam.get_node("Sol") as Node3D).global_position = Vector3(to.x, 0.04, to.z)
 	(beam.get_node("Lueur") as Node3D).global_position = to + Vector3.UP * 1.0
+	_tick_charge(beam, data, delta)
 	_tick_impact(beam, data, delta)
 
 
@@ -100,8 +105,13 @@ static func fire(beam: Node3D) -> void:
 	data["fired_t"] = 0.0
 	data["charge"] = 0.0
 	var to: Vector3 = data["to"]
+	var from: Vector3 = data["from"]
 	var color: Color = data["color"]
 	var parent := beam.get_parent()
+	# Coup de départ à la gueule : la charge accumulée explose d'un coup
+	FxBursts.emit(parent, FxBursts.FLARE, from, Vector3.UP, Color(color.lightened(0.6), 1.0), 2, 1.3, 7.0, 1.4)
+	FxBursts.emit(parent, FxBursts.SPARKS, from, (to - from).normalized(), color.lightened(0.4), 36, 1.6, 1.6, 1.2, 40.0)
+	FxBursts.emit(parent, FxBursts.SMOKE, from, Vector3.UP, Color(0.24, 0.3, 0.18, 0.7), 6, 1.2, 1.4, 1.2)
 	FxBursts.emit(parent, FxBursts.FLARE, to + Vector3.UP * 0.5, Vector3.UP, Color(color.lightened(0.5), 1.0), 2, 1.0, 6.0, 1.6)
 	FxBursts.emit(parent, FxBursts.SPARKS, to + Vector3.UP * 0.2, Vector3.UP, color.lightened(0.3), 28, 1.5, 1.4, 1.3, 75.0)
 	FxBursts.emit(parent, FxBursts.DEBRIS, to + Vector3.UP * 0.2, Vector3.UP, Color(0.2, 0.22, 0.18), 6, 0.8, 1.2, 1.0, 60.0)
@@ -128,13 +138,20 @@ static func _refresh(beam: Node3D, data: Dictionary) -> void:
 	mat.set_shader_parameter("width", float(main.get_meta(&"width")) * open * lerpf(0.35, 1.0, k))
 	var sight := beam.get_node("Visee") as MeshInstance3D
 	sight.visible = charge > 0.001 and k <= 0.001
-	(sight.material_override as ShaderMaterial).set_shader_parameter("intensity",
-			0.35 + 0.65 * charge * (0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.03)))
+	var sight_mat := sight.material_override as ShaderMaterial
+	sight_mat.set_shader_parameter("intensity", 0.35 + 0.65 * charge * (0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.03)))
+	sight_mat.set_shader_parameter("width", float(sight.get_meta(&"width")) * lerpf(0.6, 1.6, charge))
 	var muzzle := beam.get_node("Bouche") as MeshInstance3D
-	var m_k := maxf(charge * charge, k * open)
+	# La gueule chauffe : l'éclat grossit avec la charge et vacille de plus en plus vite
+	var now := Time.get_ticks_msec() * 0.001
+	var flicker := 1.0 - 0.18 * charge * (0.5 + 0.5 * sin(now * lerpf(9.0, 38.0, charge)))
+	var m_k := maxf(charge * charge * flicker, k * open)
 	muzzle.visible = m_k > 0.001
-	muzzle.scale = Vector3.ONE * lerpf(0.25, 1.0, m_k) * (1.0 + 0.6 * k)
+	muzzle.scale = Vector3.ONE * lerpf(0.2, 1.0, m_k) * (1.0 + 0.6 * k)
 	(muzzle.material_override as ShaderMaterial).set_shader_parameter("intensity", m_k)
+	var motes := beam.get_node("Aspiration") as CPUParticles3D
+	motes.emitting = charge > 0.05 and k <= 0.001
+	motes.speed_scale = lerpf(0.8, 1.6, charge)
 	var impact := beam.get_node("Impact") as MeshInstance3D
 	impact.visible = k > 0.001
 	impact.scale = Vector3.ONE * open * lerpf(0.5, 1.0, k)
@@ -144,7 +161,75 @@ static func _refresh(beam: Node3D, data: Dictionary) -> void:
 	(ground.material_override as ShaderMaterial).set_shader_parameter("alpha", k)
 	(ground.material_override as ShaderMaterial).set_shader_parameter("fire", clampf(open - 1.0, 0.0, 1.0))
 	(beam.get_node("Lueur") as OmniLight3D).light_energy = float(cfg.get("light", 6.0)) * k * open
-	(beam.get_node("LueurBouche") as OmniLight3D).light_energy = float(cfg.get("light", 6.0)) * maxf(k, charge * 0.6)
+	(beam.get_node("LueurBouche") as OmniLight3D).light_energy = maxf(float(cfg.get("light", 6.0)) * k,
+			float(cfg.get("charge_light", 8.0)) * charge * charge * flicker)
+
+
+## Crépitement de la gueule pendant la charge : étincelles de plus en plus fréquentes.
+static func _tick_charge(beam: Node3D, data: Dictionary, delta: float) -> void:
+	var charge := float(data["charge"])
+	if charge < 0.25 or float(data["fire"]) > 0.001:
+		return
+	data["crackle_t"] = float(data["crackle_t"]) - delta
+	if float(data["crackle_t"]) > 0.0:
+		return
+	data["crackle_t"] = lerpf(0.22, 0.05, charge)
+	var color: Color = data["color"]
+	FxBursts.emit(beam.get_parent(), FxBursts.SPARKS, data["from"], Vector3.UP, color.lightened(0.4),
+			int(lerpf(3.0, 9.0, charge)), 0.7, 0.8, 0.6, 180.0)
+
+
+## Grains d'énergie aspirés par la gueule pendant la charge (cosmétique, moteur de particules).
+static func _motes(cfg: Dictionary, color: Color, core: Color) -> CPUParticles3D:
+	var radius := float(cfg.get("charge_radius", 3.5))
+	var life := 0.45
+	var ps := CPUParticles3D.new()
+	ps.name = "Aspiration"
+	ps.emitting = false
+	ps.amount = int(cfg.get("charge_motes", 70))
+	ps.lifetime = life
+	ps.local_coords = true
+	ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE_SURFACE
+	ps.emission_sphere_radius = radius
+	ps.gravity = Vector3.ZERO
+	ps.initial_velocity_min = 0.0
+	ps.initial_velocity_max = 0.0
+	# Accélération vers le centre réglée pour que chaque grain atteigne la gueule en fin de vie : r = a·t² / 2
+	var pull := 2.0 * radius / (life * life)
+	ps.radial_accel_min = -pull
+	ps.radial_accel_max = -pull * 0.9
+	ps.orbit_velocity_min = 0.1
+	ps.orbit_velocity_max = 0.3
+	ps.scale_amount_min = 0.6
+	ps.scale_amount_max = 1.3
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(color, 0.0))
+	ramp.add_point(0.35, Color(color.lightened(0.2), 1.0))
+	ramp.set_color(ramp.get_point_count() - 1, Color(core, 1.0))
+	ps.color_ramp = ramp
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.14, 0.14)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var dot := GradientTexture2D.new()
+	dot.fill = GradientTexture2D.FILL_RADIAL
+	dot.fill_from = Vector2(0.5, 0.5)
+	dot.fill_to = Vector2(0.5, 0.0)
+	dot.width = 32
+	dot.height = 32
+	var g := Gradient.new()
+	g.set_color(0, Color.WHITE)
+	g.set_color(1, Color(1, 1, 1, 0))
+	dot.gradient = g
+	mat.albedo_texture = dot
+	quad.material = mat
+	ps.mesh = quad
+	ps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return ps
 
 
 static func _tick_impact(beam: Node3D, data: Dictionary, delta: float) -> void:
@@ -164,6 +249,9 @@ static func _tick_impact(beam: Node3D, data: Dictionary, delta: float) -> void:
 	var parent := beam.get_parent()
 	FxBursts.emit(parent, FxBursts.SPARKS, to + Vector3.UP * 0.1, (Vector3.UP + back * 0.7).normalized(), color.lightened(0.2), 7, 1.2)
 	FxBursts.emit(parent, FxBursts.SMOKE, to + Vector3.UP * 0.3, Vector3.UP, Color(0.26, 0.32, 0.2, 0.6), 1, 0.8, 1.3, 0.9)
+	# Le rayon rase le sol : braises et étincelles qui jaillissent quelque part le long du faisceau (cosmétique)
+	var along := Vector3(from.x, 0.1, from.z).lerp(Vector3(to.x, 0.1, to.z), randf_range(0.15, 0.95))
+	FxBursts.emit(parent, FxBursts.EMBERS, along, Vector3.UP, color, 4, 1.0, 1.0, 1.0)
 
 
 ## Brûlure acide qui reste au sol quelques secondes après l'impact (s'efface seule).

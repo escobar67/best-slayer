@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, fil « Refaire le laser du Crapaud », 2e retour) : **le laser traverse toute l'arène** : charge
+  de 3 s (gueule qui chauffe et vacille, grains d'énergie aspirés, étincelles, lueur verte, sol qui tremble), verrou à
+  2,2 s avec couloir au sol sur toute la ligne, puis laser horizontal de 4,5 m jusqu'au premier mur (rayon couche 1 à
+  2,2 m, ≤ 70 m) pendant 2 s : tous les héros dedans, un coup toutes les 0,25 s, éjectés sur le côté
+  (`LaserLock.hits/can_hit/push_dir/beam_length`). Le faisceau s'efface près de la caméra (sinon écran blanc quand il
+  vise le héros). Sons refaits depuis la banque (braaam, Earth Core Ripper, Stellar Overdrive…,
+  `tools/audio/build_laser_crapaud_sfx.py`, extraits `laser_src2`). data_version 199. Captures
+  `production/qa/evidence/laser-crapaud/v2/`.
 - 2026-12-10 (Claude, fil « Demain-9 blanc et sur la pointe des pieds ») : **Demain-9 n'est plus blanche** : le liseré
   du matériau (`look > rim` 1,0, `rim_tint` 0) ajoute dans Godot 4.7 toute la lumière de chaque lampe en blanc, sans
   tenir compte de son angle, sur tout un modèle rugueux (cheveux et combinaison noirs rendus blancs). Les 4 héros

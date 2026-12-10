@@ -361,7 +361,7 @@ func _windup(boss: Node3D, from_s: float, to_s: float) -> void:
 		await get_tree().physics_frame
 
 
-## Laser verrouillé (Juan David, 2026-12-10) : la cible suit le héros, se fige, puis le tir tombe sur le point figé.
+## Laser verrouillé (Juan David, 2026-12-10) : la cible suit le héros, se fige, puis un laser traverse l'arène.
 func test_jet_locks_on_the_hero_and_hits_one_who_stays() -> void:
 	# Arrange
 	var boss := await _boss("mere_crachat", Vector3(12.0, 0.0, 0.0))
@@ -391,6 +391,24 @@ func test_jet_target_follows_the_hero_until_it_locks() -> void:
 	assert_bool(bool(boss.get("_locked"))).is_true()
 
 
+func test_jet_beam_crosses_the_arena_past_the_target() -> void:
+	# Arrange
+	var boss := await _boss("mere_crachat", Vector3(12.0, 0.0, 0.0))
+	var cfg := _cfg(boss, "jet")
+	_begin(boss, "jet")
+	await _windup(boss, 0.0, float(cfg["lock_time"]) + TICK)
+	# Act : après le verrou, le héros recule de 8 m dans l'axe, bien au-delà de la cible
+	var dir: Vector3 = boss.get("_jet_dir")
+	await _place_hero(player.global_position + dir * 8.0)
+	var hp := _hp()
+	await _windup(boss, float(cfg["lock_time"]) + TICK, float(boss.get("_windup")))
+	_release(boss)
+	await _run(boss, float(cfg["beam_time"]) + 0.1)
+	# Assert : le faisceau l'atteint quand même (il ne s'arrête pas au point visé)
+	assert_float(float(boss.get("_jet_len"))).is_greater(20.0)
+	assert_float(_hp()).is_less(hp)
+
+
 func test_jet_misses_a_hero_who_steps_out_after_the_lock() -> void:
 	# Arrange
 	var boss := await _boss("mere_crachat", Vector3(12.0, 0.0, 0.0))
@@ -398,8 +416,8 @@ func test_jet_misses_a_hero_who_steps_out_after_the_lock() -> void:
 	_begin(boss, "jet")
 	await _windup(boss, 0.0, float(cfg["lock_time"]) + TICK)
 	var locked_at: Vector3 = boss.get("_lock_point")
-	# Act : une fois la cible figée, il sort de la ligne pendant le temps d'esquive
-	await _place_hero(player.global_position + Vector3(0.0, 0.0, 5.0))
+	# Act : une fois la cible figée, il sort du faisceau sur le côté pendant le temps d'esquive
+	await _place_hero(player.global_position + Vector3(0.0, 0.0, float(cfg["width"]) * 0.5 + 1.5))
 	var hp := _hp()
 	await _windup(boss, float(cfg["lock_time"]) + TICK, float(boss.get("_windup")))
 	_release(boss)
