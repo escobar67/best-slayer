@@ -14,7 +14,7 @@ const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const RiftRules := preload("res://src/gameplay/events/rift_rules.gd")
 const EventPoi := preload("res://src/gameplay/events/event_poi.gd")
-const PORTAL_SHADER := preload("res://assets/shaders/hub_portal.gdshader")
+const FxPortal := preload("res://src/vfx/aaa/fx_portal.gd")
 const FxFlipbooks := preload("res://src/vfx/aaa/fx_flipbooks.gd")
 
 ## Un portail s'ouvre (bannière du HUD).
@@ -185,6 +185,7 @@ func _slot_of(hero: Node3D) -> int:
 func _remove_portal() -> void:
 	if is_instance_valid(_portal):
 		Audio.play("rift_close", _portal.global_position)
+		FxPortal.release(_portal)   # le vortex se résorbe sur place au lieu de disparaître d'un coup
 		_portal.queue_free()
 	_portal = null
 
@@ -226,39 +227,27 @@ func _portal_visual() -> Node3D:
 	return portal_visual(color())
 
 
-## Voile de la Faille à la couleur `c`, sans logique de partie (aussi posé par le tutoriel, 2026-12-02), avec son
-## vortex animé en boucle (planche `rift_swirl`).
+## Voile de la Faille à la couleur `c`, sans logique de partie (aussi posé par le tutoriel, 2026-12-02, la Brèche et
+## l'invité). Depuis le 2026-12-10 (audit AAA, constat 16, « même le portail est trop primaire ») : vortex ovale en
+## couches (`fx_portal.gd` : fissure qui se déchire, lisière incandescente, vortex tournant, distorsion, aspiration,
+## éclairs, cercle de runes au sol, lumière qui pulse), qui s'ouvre seul et se résorbe quand on le libère
+## (`FxPortal.release`) ; réglages `arena_waves.json > rift > look`. Le vortex en planche animée (`rift_swirl`, PR 303)
+## reste au cœur.
 static func portal_visual(c: Color) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Voile"
-	var veil := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(3.4, 4.2)
-	veil.mesh = quad
-	veil.position.y = 2.2
-	var mat := ShaderMaterial.new()
-	mat.shader = PORTAL_SHADER
-	mat.set_shader_parameter("core", Vector3(c.r * 1.2, c.g * 0.9, c.b))
-	mat.set_shader_parameter("rim", Vector3(c.r * 0.6, c.g * 0.3, c.b * 0.9))
-	mat.set_shader_parameter("strength", 1.6)
-	mat.set_shader_parameter("speed", 0.35)
-	veil.material_override = mat
-	veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(veil)
-	var cross := veil.duplicate() as MeshInstance3D
-	cross.rotation.y = PI * 0.5
-	root.add_child(cross)
-	var light := OmniLight3D.new()
-	light.light_color = c
-	light.light_energy = 2.2
-	light.omni_range = 6.0
-	light.position.y = 1.6
-	light.shadow_enabled = false
-	root.add_child(light)
+	var look: Dictionary = {}
+	if GameData.get_state() != GameData.State.NOT_LOADED:
+		var rl: Variant = (GameData.get_domain("arena_waves").get("rift", {}) as Dictionary).get("look", {})
+		look = rl if rl is Dictionary else {}
+	var fx := FxPortal.new()
+	fx.configure(look, c, FxPortal.SHAPE_VORTEX)
+	fx.auto_open = true
+	root.add_child(fx)
 	# Vortex en planche animée au cœur du voile (audit AAA 2026-12-09, constat 16 ; `flipbooks > loops > rift_portal`)
-	FxFlipbooks.attach_loop(root, "rift_portal", c)
-	var tween := root.create_tween().set_loops()
-	tween.tween_property(root, "rotation:y", TAU, 6.0).from(0.0)
+	var swirl := FxFlipbooks.attach_loop(root, "rift_portal", c)
+	if swirl != null:
+		swirl.position.y = fx.center_height()
 	return root
 
 
