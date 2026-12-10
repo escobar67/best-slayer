@@ -31,6 +31,7 @@ func _init(host: CharacterBody3D = null) -> void:
 	_h = host
 
 
+## Départ du dash : direction, effets du héros, Bélier de Brèche, recharge, point de départ (`_dash_from`), Dague Phase.
 func start_dash(input_dir: Vector3) -> void:
 	_h._moves.cancel()
 	_h._clear_combo_flags()
@@ -81,6 +82,7 @@ func start_dash(input_dir: Vector3) -> void:
 	_h.dashed.emit(_h._dash_direction)
 
 
+## Un tick de dash (sauf Brèche, avancé par `finish_ram_tick`) ; rattrapage de la lame du Fantassin.
 func process_dash(_delta: float) -> void:
 	_h.velocity = _h._dash_direction * _h.dash_speed * _h.stat("dash_speed_mult")
 	if _h.hero_id == "breche":
@@ -111,6 +113,7 @@ func try_dash_catch() -> void:
 	_h.special_attack.emit("dash_catch")
 
 
+## Brèche : segment du Bélier depuis `start`, fin au mur ou au dernier tick, onde d'arrivée si armée.
 func finish_ram_tick(start: Vector3) -> void:
 	_h._roster_kit.ram_segment(start, _h.global_position, _h._ram_cfg)
 	_h._dash_ticks_left -= 1
@@ -131,6 +134,7 @@ func finish_ram_tick(start: Vector3) -> void:
 		_h._ram_stock = 0.0
 
 
+## Fin du dash : légendaires de fin de dash (`_item_fx.on_dash_end`), élan de course gardé.
 func end_dash() -> void:
 	_h.is_dashing = false
 	_h._item_fx.on_dash_end(_h._dash_from, _h.global_position)   # Pas de foudre (dash_through)
@@ -183,6 +187,7 @@ func start_lunge(dir: Vector3, cfg: Dictionary, kind: String) -> void:
 	Combat.events().attack_started.emit(_h, -1)
 
 
+## Un tick de ruée : balayage entre deux ticks, une touche par ennemi, légendaires (`_item_fx.on_hits`), récupération.
 func process_strike() -> void:
 	_h._strike_ticks_left -= 1
 	var speed := float(_h._strike_cfg.get("strike_speed", 26.0))
@@ -239,6 +244,7 @@ func process_strike() -> void:
 		_h.velocity.z = _h._attack_dir.z * _h.move_speed * 0.5
 
 
+## Récupération de la ruée : à la fin, enchaînement ouvert si elle a touché et clic gardé relancé.
 func process_strike_recover() -> void:
 	if _h._strike_recover <= 0:
 		return

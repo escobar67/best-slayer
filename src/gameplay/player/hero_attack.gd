@@ -32,6 +32,7 @@ func _init(host: CharacterBody3D = null) -> void:
 	_h = host
 
 
+## Appui d'attaque : Rupture chargée, rattrapage, percée, attaque sautée, clic gardé ou coup suivant du combo.
 func request() -> void:
 	# Rupture chargée (Brèche, audit des héros 2026-12-05, §3.2 n° 3) : un clic juste après une Poussée à pleine charge
 	# lance la Rupture tout de suite, sans attendre la récupération de la Poussée
@@ -95,6 +96,7 @@ func request() -> void:
 	start()
 
 
+## Coup suivant du combo (ou finisher « pause »), vers le viseur ; Sévère lance le croissant prêt.
 func start() -> void:
 	_h._attack_buffered = false
 	if _h.hero_id == "severe":
@@ -145,10 +147,12 @@ func start() -> void:
 		_h.special_attack.emit("spin" if _h.hero_id == "fantassin" else "heel_echo")
 
 
+## Durée d'un coup du combo à la vitesse d'attaque actuelle, en secondes.
 func duration_now() -> float:
 	return float(AttackRunner.scaled_phases(_h._attack_phases, _h.stat("attack_speed_mult")).reduce(func(acc, t): return acc + t, 0)) / 60.0
 
 
+## Un tick du coup en cours : ticks actifs (touches, remparts, croissants), fin du coup et clic gardé.
 func process(_delta: float) -> void:
 	var ev: String = _h._attack_runner.step()
 	if not _h.is_attacking:
@@ -186,6 +190,7 @@ func process(_delta: float) -> void:
 				request()   # clic gardé pendant un coup puis saut : attaque sautée du héros
 
 
+## Brèche : lance les remparts du coup en cours (Finisher Explosif au finisher).
 func fire_rempart_combo() -> void:
 	var hit := current_hit()
 	_h._roster_kit.rempart_combo(_h._aim_dir, _h._combo_step, _h.attack_range, _h.hero["attack"], {
@@ -195,6 +200,7 @@ func fire_rempart_combo() -> void:
 		trigger_ranged_finisher(_h.global_position + _h._attack_dir * 1.5)
 
 
+## Objet « Finisher Explosif » d'un héros à distance : explosion au point `center`.
 func trigger_ranged_finisher(center: Vector3) -> void:
 	if _h.special_count("finisher_blast") > 0:
 		var radius := ItemDB.special_param("finisher_blast", "radius", 3.5)
@@ -203,6 +209,7 @@ func trigger_ranged_finisher(center: Vector3) -> void:
 		Fx.ground_hit(_h.get_parent(), center, radius, Color(1.0, 0.55, 0.15, 0.9))
 
 
+## Un tir du héros a touché `enemy` : marque d'Emprise, légendaires (`_item_fx.on_hits`), Gant de Surcharge.
 func ranged_attack_connected(enemy: Node3D) -> void:
 	_h._add_rust(enemy)
 	_h._item_fx.on_hits(1, enemy.global_position)
@@ -213,6 +220,7 @@ func ranged_attack_connected(enemy: Node3D) -> void:
 			trigger_chain()
 
 
+## Coupe le coup en cours (dash, étourdissement, réapparition) ; garde le combo s'il n'était pas fini.
 func cancel() -> void:
 	_h._variant = ""
 	_h._strike_recover = 0
@@ -226,6 +234,7 @@ func cancel() -> void:
 	_h._attack_buffered = false
 
 
+## Vrai si le coup en cours est le dernier du combo (hors coup spécial).
 func is_finisher() -> bool:
 	return _h._special_kind == "" and _h._combo_step == _h.combo_damage.size() - 1
 
@@ -241,6 +250,7 @@ func current_hit() -> Array:
 	return [_h.combo_damage[_h._combo_step] + return_cut_bonus(), _h.combo_knockback[_h._combo_step], "finisher" if is_finisher() else "combo"]
 
 
+## Au départ d'un coup : la coupe de retour est armée si la lame vient de revenir, puis consommée.
 func consume_return_cut() -> void:
 	_h._return_cut_mult = 1.0
 	_h._return_cut = _h._return_cut_ticks > 0
@@ -249,6 +259,7 @@ func consume_return_cut() -> void:
 		_h.combo_cue.emit("return_cut_spent")
 
 
+## Dégâts bonus de la coupe de retour armée (0 sinon).
 func return_cut_bonus() -> float:
 	return float(_h.hero.get("skill", {}).get("return_cut_bonus", 6.0)) * _h.stat("recall_cut_mult") * _h._return_cut_mult if _h._return_cut else 0.0
 
@@ -390,6 +401,7 @@ func aim_preview() -> Dictionary:
 		"step": step, "finisher": n > 0 and step == n - 1, "dead": _h._dead}
 
 
+## Objet « Gant de Surcharge » : éclair en chaîne vers les ennemis les plus proches.
 func trigger_chain() -> void:
 	var stacks: int = _h.special_count("overcharge_chain")
 	var max_range := ItemDB.special_param("overcharge_chain", "range", 9.0)

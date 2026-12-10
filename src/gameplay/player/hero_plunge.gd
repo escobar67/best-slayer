@@ -23,6 +23,7 @@ func _init(host: CharacterBody3D = null) -> void:
 	_h = host
 
 
+## Départ de la plongée : suspension éventuelle (estoc du Fantassin), puis chute ; ancre de rempart de Brèche.
 func start() -> void:
 	_h._attack_part.cancel()
 	_h._clear_combo_flags()
@@ -93,6 +94,7 @@ func start_air_cast() -> void:
 	_h.special_attack.emit("plunge")
 
 
+## Un tick de l'attaque aérienne : impact au tick prévu, puis descente douce.
 func process_air_cast() -> void:
 	var cfg: Dictionary = _h._levitation["air_cast"]
 	_h.velocity = Vector3.ZERO
@@ -108,6 +110,7 @@ func process_air_cast() -> void:
 		_h.velocity.y = -float(cfg["descent_speed"])  # la descente repart en douceur
 
 
+## Réception de la plongée : zone, estoc, faille de Brèche ; une touche ouvre le finisher du combo.
 func land() -> void:
 	_h._plunging = false
 	_h._plunge_recover = int(_h._plunge_cfg["recover_ticks"])
