@@ -11,6 +11,21 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, fil « Revoir les animations et sons du Tireur ») : **le Tireur bouge et sonne comme une petite
+  machine de métal, le Pétard comme une bombe en fer-blanc**. Animations du Tireur Tripo refaites
+  (`tools/blender/rig_ennemis_tripo.py > tireur_clips_meca`, interpolation LINEAR, vanne en cliquet CONSTANT via le
+  nouveau paramètre `interp` de `build_enemies.add_clips`) : poses par paliers, marche en trépied sur 6 pattes, canon
+  (os `lip`) qui se rétracte à la préparation et claque au tir, recul de la cuve, coup reçu sec, mort par paires de
+  pattes qui lâchent ; plus aucun gonflement (`enemies.json > tireur > windup_swell` = 0, `feedback.json > hit_common
+  > squash > rigid`, réglages `enemy_weight > tireur` plus secs). Sons montés depuis la banque de Juan
+  (`tools/audio/build_machines_sfx.py --banque <tools/audio/SFX>`) : nouveau tir `enemy_tireur_shot`
+  (`audio.json > enemy_shots`, `Audio.play_enemy_shot` au départ de l'orbe), préparation cliquetis + verrou, servo,
+  coque de fer, panne ; Pétard : tic de minuterie `telegraph_petard`, mèche qui grésille UNE fois (avant : couinement
+  à chaque bip, `play_telegraph(..., with_vocal)`), explosion propre `petard_explosion` (l'« explosion » des objets et
+  boss ne change pas), fer-blanc, mort qui s'éteint. data_version 199. Test `tests/unit/enemies/tireur_machine_test.gd`
+  (4 tests d'animation vus échouer sur l'ancien GLB). Captures `production/qa/evidence/tireur-machine-2026-12-10/`
+  (`tools/qa/capture_tireur_machine.gd`). Reste : écoute et jugement en jeu par Juan ; à 3,5 m/s les petites pattes
+  glissent encore un peu (cycle 0,4 s).
 - 2026-12-10 (Claude, fil « Corriger la lumière de Sévère et de la Brèche ») : Sévère trop claire = liseré du matériau,
   réglé par la PR 331. Brèche : remparts blanc-lavande à cause de l'aura additive `WeaponAura.RAMPART` (coque gonflée de
   0,03 à intensité 0,8 qui couvrait toute la pierre vue de biais) ; passée en fin liseré (largeur 0,012, intensité 0,3,
