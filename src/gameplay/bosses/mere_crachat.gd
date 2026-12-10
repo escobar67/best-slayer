@@ -1,7 +1,8 @@
 extends "res://src/gameplay/bosses/boss_base.gd"
 ## Boss « La Mère-Crachat » (GDD Boss scriptés, refonte 2026-11-18) : « elle noie l'arène ».
 ##  - Mortier (`mortar`) : cercles verts, les crachats retombent en cloche et laissent des flaques d'acide.
-##  - Jet sous pression (`jet`) : un jet continu balaie un arc ; elle ne peut pas se tourner → la contourner.
+##  - Jet sous pression (`jet`) : un laser part du canon de sa gueule et frappe le sol au bout de l'arc qu'il balaie ;
+##    il passe au-dessus des têtes près d'elle (coup seulement là où le faisceau descend sous `beam.hit_height`).
 ##  - Couvée (`brood`) : pond des œufs qui éclosent en Tireurs s'ils ne sont pas cassés ; un œuf brisé la déséquilibre.
 ##  - Gorgée (`gulp`, phase 2) : aspire les héros, ravale toutes les flaques et les recrache en gros orbes ; gueule
 ##    ouverte, les coups venus de face font plus mal.
@@ -11,6 +12,7 @@ extends "res://src/gameplay/bosses/boss_base.gd"
 const BossZones := preload("res://src/gameplay/bosses/boss_zones.gd")
 const ProjectileScript := preload("res://src/gameplay/enemies/projectile.gd")
 const EggScript := preload("res://src/gameplay/bosses/boss_egg.gd")
+const LaserBeamFx := preload("res://src/vfx/laser_beam_fx.gd")
 const GREEN := Color(0.45, 1.0, 0.35, 0.30)
 const PUDDLE_COLOR := Color(0.12, 0.42, 0.12)
 
@@ -25,7 +27,7 @@ var _jet_dir := Vector3.FORWARD
 var _jet_side := 1.0
 var _jet_time := 0.0
 var _jet_tick := 0.0
-var _beam: MeshInstance3D
+var _beam: Node3D
 # Gorgée
 var _gulp_time := 0.0
 var _gulp_orbs := 0
@@ -34,6 +36,9 @@ var _hop_left := 0.0
 var _hop_from := Vector3.ZERO
 var _hop_to := Vector3.ZERO
 var _hop_ready := false
+## Clip imposé au modèle pendant le bond (boss_model.gd) : "hop", joué sur `hop_time`.
+var anim_clip := ""
+var anim_clip_time := 0.8
 
 
 func _attack_data(id: String) -> Dictionary:
@@ -77,8 +82,10 @@ func _on_windup_start(attack_id: String) -> void:
 			_jet_dir = to_target.rotated(Vector3.UP, -deg_to_rad(float(_attack_cfg.get("arc_deg", 100.0))) * 0.5 * _jet_side)
 			var a0 := atan2(_jet_dir.z, _jet_dir.x)
 			var arc := deg_to_rad(float(_attack_cfg.get("arc_deg", 100.0)))
+			# L'arc annoncé commence là où le faisceau descend assez bas pour toucher (beam_reach)
+			var reach := maxf(float(_attack_cfg.get("start", 2.4)), beam_reach(_attack_cfg))
 			_marks.append(BossZones.mark_sector(get_parent(), global_position, a0 - arc if _jet_side > 0.0 else a0, arc,
-					float(_attack_cfg.get("start", 2.4)), float(_attack_cfg.get("length", 16.0)), Color(GREEN, 0.16)))
+					reach, float(_attack_cfg.get("length", 16.0)), Color(GREEN, 0.16)))
 			_marks.append(BossZones.mark_corridor(get_parent(), global_position, _jet_dir,
 					float(_attack_cfg.get("length", 16.0)), float(_attack_cfg.get("width", 1.6)), GREEN))
 		"brood":
@@ -115,9 +122,8 @@ func _on_release(attack_id: String) -> bool:
 			_jet_time = 0.0
 			_jet_tick = 0.0
 			BossZones.free_marks(_marks)
-			_beam = BossZones.mark_corridor(get_parent(), global_position, _jet_dir, float(_attack_cfg.get("length", 16.0)),
-					float(_attack_cfg.get("width", 1.6)), Color(GREEN, 0.75))
-			BossZones.set_progress(_beam, 1.0)   # jet actif : zone pleine
+			_beam = LaserBeamFx.make(get_parent(), _attack_cfg.get("beam", {}))
+			_aim_beam(_jet_dir, 0.0)
 			return true
 		"brood":
 			BossZones.free_marks(_marks)
@@ -160,11 +166,15 @@ func _boss_tick(delta: float) -> void:
 		_hop_left = maxf(_hop_left - delta, 0.0)
 		var k := 1.0 - _hop_left / float(boss.get("hop_time", 0.8))
 		global_position = _hop_from.lerp(_hop_to, k) + Vector3(0.0, sin(k * PI) * float(boss.get("hop_height", 2.5)), 0.0)
+		if _hop_left <= 0.0:
+			anim_clip = ""
 	elif phase >= 2 and state == State.RECOVER and _hop_ready and has_target():
 		_hop_ready = false
 		_hop_from = global_position
 		_hop_to = _far_point()
 		_hop_left = float(boss.get("hop_time", 0.8))
+		anim_clip = "hop"
+		anim_clip_time = _hop_left
 
 
 ## Gueule ouverte pendant la Gorgée : les coups venus de face font plus mal.
@@ -190,6 +200,7 @@ func _cleanup_effects() -> void:
 	if _hop_left > 0.0:
 		global_position = Vector3(_hop_to.x, _hop_from.y, _hop_to.z)
 	_hop_left = 0.0
+	anim_clip = ""
 
 
 func _free_bursts() -> void:
@@ -265,21 +276,58 @@ func _tick_jet(delta: float) -> void:
 	var dir := BossZones.sweep_dir(_jet_dir, float(_attack_cfg.get("arc_deg", 100.0)), _jet_side, _jet_time / sweep)
 	body.rotation.y = atan2(-dir.x, -dir.z)
 	var length := float(_attack_cfg.get("length", 16.0))
-	if is_instance_valid(_beam):
-		_beam.global_position = Vector3(global_position.x, BossZones.MARK_HEIGHT, global_position.z) + dir * length * 0.5
-		_beam.rotation.y = atan2(-dir.x, -dir.z)
+	_aim_beam(dir, delta)
 	_jet_tick -= delta
 	if _jet_tick <= 0.0:
 		_jet_tick = float(_attack_cfg.get("tick", 0.25))
+		var reach := beam_reach(_attack_cfg)
 		for hero: Node3D in living_heroes():
-			if BossZones.in_corridor(hero.global_position, global_position, dir, length, float(_attack_cfg.get("width", 1.6)) * 0.5):
-				Combat.hit(hero, boss_damage(float(_attack_cfg.get("dps", 56.0))) * _jet_tick, global_position, 0.0,
-						enemy_opts({"type": "faille", "area": true, "soft": true, "tag": "jet"}))
+			if not BossZones.in_corridor(hero.global_position, global_position, dir, length, float(_attack_cfg.get("width", 1.6)) * 0.5):
+				continue
+			var off := hero.global_position - global_position
+			if Vector2(off.x, off.z).length() < reach:
+				continue   # sous le faisceau, trop près d'elle : il passe au-dessus
+			Combat.hit(hero, boss_damage(float(_attack_cfg.get("dps", 56.0))) * _jet_tick, global_position, 0.0,
+					enemy_opts({"type": "faille", "area": true, "soft": true, "tag": "jet"}))
 	if _jet_time >= sweep:
 		if is_instance_valid(_beam):
 			_beam.queue_free()
 		_beam = null
 		finish_active()
+
+
+## Distance au sol (m, depuis le centre du boss) à partir de laquelle le laser est assez bas pour toucher un héros :
+## faisceau droit de la bouche (`beam.muzzle_forward`, `beam.muzzle_height`) au sol au bout de `length`, qui touche
+## sous `beam.hit_height`. Exemple : bouche à 2,4 m devant et 3 m de haut, sol à 16 m, 1,9 m → 7,4 m.
+static func beam_reach(cfg: Dictionary) -> float:
+	var beam: Dictionary = cfg.get("beam", {})
+	var length := float(cfg.get("length", 16.0))
+	var front := float(beam.get("muzzle_forward", 2.4))
+	var high := maxf(float(beam.get("muzzle_height", 3.0)), 0.01)
+	var hit_h := clampf(float(beam.get("hit_height", 1.9)), 0.0, high)
+	return length - (length - front) * hit_h / high
+
+
+## Laser visuel : de la bouche du canon (os `beam.muzzle_bone` du modèle, sinon la bouche des données) au sol.
+func _aim_beam(dir: Vector3, delta: float) -> void:
+	if not is_instance_valid(_beam):
+		return
+	var beam: Dictionary = _attack_cfg.get("beam", {})
+	var ground := global_position + dir * float(_attack_cfg.get("length", 16.0))
+	ground.y = 0.05
+	LaserBeamFx.aim(_beam, _muzzle(dir, beam), ground, delta)
+
+
+func _muzzle(dir: Vector3, beam: Dictionary) -> Vector3:
+	var skel := body.find_child("Skeleton3D", true, false) as Skeleton3D if is_instance_valid(body) else null
+	if skel != null:
+		var bone := skel.find_bone(str(beam.get("muzzle_bone", "canon")))
+		if bone >= 0:
+			var pose := skel.get_bone_global_pose(bone)
+			# L'os du canon court le long du tube : sa bouche est à `muzzle_bone_length` (unités du modèle) de sa tête
+			var tip := pose.origin + pose.basis.y.normalized() * float(beam.get("muzzle_bone_length", 1.0))
+			return skel.global_transform * tip
+	return global_position + dir * float(beam.get("muzzle_forward", 2.4)) + Vector3.UP * float(beam.get("muzzle_height", 3.0))
 
 
 # --- Couvée -------------------------------------------------------------------------------------------

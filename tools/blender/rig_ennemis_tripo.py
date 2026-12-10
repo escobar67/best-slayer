@@ -1,6 +1,6 @@
 """Rig des modèles Tripo des ennemis de base (Pétard, Tank au bouclier, Faucheur), 2026-12-09.
 
-Usage :  python3 tools/blender/rig_ennemis_tripo.py <petard|tank|faucheur> --src <GLB Tripo brut> [--out <glb>] [--blend]
+Usage :  python3 tools/blender/rig_ennemis_tripo.py <petard|tank|faucheur|tireur> --src <GLB Tripo brut> [--out <glb>] [--blend]
          (module `bpy` de Blender 5.3 ; bruts : /mnt/project-files/ennemis-squelettes/bruts/)
 Sortie : assets/models/enemies/enm_<id>_tripo_rig.glb (PAS branché sur le jeu : enemy_shapes.gd > RIGGED_MODELS
          pointe toujours sur enm_<id>_rig.glb ; le branchement est une tâche à part, après validation au PC).
@@ -37,6 +37,7 @@ CONFIG = {
     "petard": {"height": 1.088, "tris": 6000},
     "tank": {"height": 2.13, "tris": 6000},
     "faucheur": {"height": 2.0, "tris": 6000},
+    "tireur": {"height": 1.70, "tris": 6000},
 }
 
 
@@ -536,7 +537,67 @@ def add_humanoid_clips(arm, clips, hips_scale):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-RIGGERS = {"petard": rig_petard, "tank": rig_tank, "faucheur": rig_faucheur}
+# --- Tireur (2026-12-10, GLB envoyé par Juan David) --------------------------------------------------------------------
+# Cuve à canon sur 6 pattes (3 par côté) ; brut de 0,862 m de haut, avant -Y. Squelette de build_enemies.py (mêmes
+# noms, mêmes clips) + 2 os de pattes du milieu, qui marchent en opposition des pattes avant de leur côté.
+TIREUR_BRUT_H = 0.862
+
+
+def rig_tireur(src):
+    clips = old_clips("tireur")
+    for _name, (_d, keys) in clips.items():
+        for _t, pose in keys:
+            fl, fr = pose.get("leg_FL"), pose.get("leg_FR")
+            if fl is not None or fr is not None:
+                fl = fl or (0, 0, 0)
+                fr = fr or (0, 0, 0)
+                pose["leg_ML"] = (fr[0], fl[1], fl[2])
+                pose["leg_MR"] = (fl[0], fr[1], fr[2])
+    mesh, _ = import_tripo(src)
+    weld(mesh)
+    me = mesh.data
+    k = CONFIG["tireur"]["height"] / TIREUR_BRUT_H
+    normalize_static(mesh, CONFIG["tireur"]["height"])
+
+    def leg_of(co):   # co en m du brut
+        side = "L" if co.x > 0 else "R"
+        row = "F" if co.y < -0.15 else ("M" if co.y < 0.17 else "B")
+        return "leg_%s%s" % (row, side)
+
+    owner = ["body"] * len(me.vertices)
+    for isl in islands(mesh):
+        pts = [me.vertices[i].co / k for i in isl]
+        c = sum(pts, Vector()) / len(pts)
+        zmin = min(p.z for p in pts)
+        zmax = max(p.z for p in pts)
+        if zmax < 0.36 and abs(c.x) > 0.09:                 # pattes, pieds, boulons des genoux
+            for i, p in zip(isl, pts):
+                owner[i] = leg_of(p)
+        elif zmin > 0.77 and abs(c.x) < 0.1:                # volant de vanne et lanterne du sommet
+            for i in isl:
+                owner[i] = "valve"
+        elif len(isl) > 4000:                               # cuve et canon d'une seule pièce : le bout du canon = lèvre
+            for i, p in zip(isl, pts):
+                if p.y < -0.40 and abs(p.x) < 0.17 and 0.30 < p.z < 0.60:
+                    owner[i] = "lip"
+        elif c.y < -0.40 and 0.30 < c.z < 0.60:             # cœur de la bouche (lueur)
+            for i in isl:
+                owner[i] = "lip"
+    rig = BE.make_rig([
+        ("root", (0, 0, 0), None), ("body", (0, 0, 0.30 * k), "root"),
+        ("lip", (0, -0.45 * k, 0.455 * k), "body"), ("valve", (0, 0.105 * k, 0.78 * k), "body"),
+        ("leg_FL", (0.16 * k, -0.18 * k, 0.30 * k), "body"), ("leg_FR", (-0.16 * k, -0.18 * k, 0.30 * k), "body"),
+        ("leg_ML", (0.14 * k, -0.02 * k, 0.30 * k), "body"), ("leg_MR", (-0.14 * k, -0.02 * k, 0.30 * k), "body"),
+        ("leg_BL", (0.15 * k, 0.25 * k, 0.30 * k), "body"), ("leg_BR", (-0.15 * k, 0.25 * k, 0.30 * k), "body"),
+    ])
+    assign_rigid(mesh, rig, owner)
+    decimate(mesh, CONFIG["tireur"]["tris"])
+    shrink_textures(mesh, "tireur")
+    BE.add_clips(rig, clips)
+    return mesh, rig
+
+
+RIGGERS = {"petard": rig_petard, "tank": rig_tank, "faucheur": rig_faucheur, "tireur": rig_tireur}
 
 
 def main():
