@@ -399,6 +399,19 @@
 		"phase": {"shake": 0.9, "flash_alpha": 0.55, "hitstop_ms": 180},
 		"death": {"shake": 1.0, "flash_alpha": 0.7, "hitstop_ms": 260}
 	},
+	"boss_death": {
+		"_doc": "Mort d'un boss (boss_model.gd > _death_impact) : sons du fracas, du grondement et de la récompense, secousse par choc, poussière, vague de poussière (m par unité d'échelle, s), gerbe dorée après reward_delay_s s ; offer_delay_s = attente avant l'offre de récompense (wave_manager.gd).",
+		"fall_sound": "boss_corpse_fall",
+		"rumble_sound": "boss_corpse_rumble",
+		"reward_sound": "boss_victory",
+		"shake": 0.9,
+		"dust_color": "#6E655C",
+		"dust_wave_m": 4.5,
+		"dust_wave_s": 0.7,
+		"reward_color": "#FFC94A",
+		"reward_delay_s": 0.45,
+		"offer_delay_s": 3.6
+	},
 	"crowd_variety": {
 		"_doc": "Variété des corps : phase et vitesse des boucles (loops), dépouille (death), inclinaison du héros (hero_lean) ; présentation seule, enabled false = ancien.",
 		"enabled": true,

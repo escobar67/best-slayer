@@ -764,6 +764,13 @@ func _on_victory(time: float, kills: int) -> void:
 	if end_screen != null:
 		return   # une seule fin par partie : la première affichée reste
 	_game_over = true
+	# Boss final qui tombe : l'écran de fin attend que la dépouille s'écrase (fracas, gerbe dorée), retour de Juan
+	# David du 2026-12-10 ; présentation seule, la partie est déjà gagnée
+	var wait := float(GameData.get_domain("feedback").get("boss_death", {}).get("offer_delay_s", 0.0))
+	if wait > 0.0 and get_tree().get_first_node_in_group("boss_corpse_falling") != null:
+		await get_tree().create_timer(wait, false).timeout
+		if end_screen != null or not is_inside_tree():
+			return
 	_end_backdrop("bg_victoire")
 	_show_end_screen(true, "", time, kills, int(wave_manager.get("current_wave")) if wave_manager else 0)
 

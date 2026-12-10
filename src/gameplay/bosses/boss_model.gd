@@ -15,6 +15,8 @@ const GameData := preload("res://src/core/game_data.gd")
 const BossArrival := preload("res://src/vfx/boss_arrival.gd")
 const ChaineVivante := preload("res://src/gameplay/bosses/chaine_vivante.gd")
 const GrappinChaine := preload("res://src/gameplay/bosses/grappin_chaine.gd")
+const ShockwaveFx := preload("res://src/vfx/shockwave_fx.gd")
+const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
 
 ## États de boss_base.gd (State).
 enum { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED, REPOSITION }
@@ -23,10 +25,8 @@ const BLEND := 0.15
 const MOVE_THRESHOLD := 0.4
 ## Délai minimal entre la fin d'une réaction `hit` et la suivante (s) : un combo ne fait pas bégayer le boss.
 const HIT_COOLDOWN := 0.6
-## Dépouille : attente après le clip de mort, puis enfoncement dans le sol (s, m par unité d'échelle).
-const CORPSE_LINGER := 3.0
-const CORPSE_SINK_TIME := 1.6
-const CORPSE_SINK_DEPTH := 3.0
+## Chocs de la dépouille par défaut (boss sans `model.death_impacts`) : la chute finale, en part du clip de mort.
+const DEFAULT_IMPACTS := [{"t": 0.85, "power": 1.0}]
 
 var boss: Node3D
 var boss_id := ""
@@ -300,7 +300,11 @@ func _play(clip: String, rate := 1.0, restart := false) -> void:
 		Audio.play_voice("boss_" + clip, global_position, boss_id)   # réplique (R10, vide tant qu'aucune voix n'est livrée)
 
 
-# --- Mort : la dépouille joue `death`, reste un moment, puis s'enfonce ------------------------------------------------
+# --- Mort : la dépouille joue `death`, s'écrase lourdement et reste au sol ----------------------------------------------
+# Retour de Juan David (2026-12-10) : « une véritable animation de mort qui fait du bruit lorsqu'ils s'écrasent, qu'on
+# sente qu'ils sont lourds [...] une satisfaction auditive et visuelle ». La dépouille ne s'enfonce plus : elle reste
+# jusqu'à la fin de la scène. À chaque choc du clip (`model.death_impacts`, part du clip et force) : fracas, secousse,
+# poussière et éclats ; au dernier, grondement, vague de poussière au sol et gerbe dorée de victoire.
 
 func _on_died(_boss: Node3D) -> void:
 	if _dead or player == null:
@@ -329,11 +333,58 @@ func _make_corpse(xf: Transform3D) -> void:
 	global_transform = xf
 	_play("death", 1.0, true)
 	var length := player.get_animation("death").length if player.has_animation("death") else 0.5
-	var tween := create_tween()
-	tween.tween_interval(length + CORPSE_LINGER)
-	tween.tween_property(self, "position:y", position.y - CORPSE_SINK_DEPTH * float(cfg.get("scale", 2.0)),
-			CORPSE_SINK_TIME).set_ease(Tween.EASE_IN)
-	tween.tween_callback(queue_free)
+	# Pendant la chute, l'écran de fin (boss final) attend (hud.gd > _on_victory)
+	add_to_group("boss_corpse_falling")
+	get_tree().create_timer(length + 0.5, false).timeout.connect(func() -> void:
+		if is_inside_tree():
+			remove_from_group("boss_corpse_falling"))
+	var impacts: Array = cfg.get("death_impacts", DEFAULT_IMPACTS)
+	var last := 0.0
+	for hit: Dictionary in impacts:
+		last = maxf(last, float(hit.get("t", 0.85)))
+	for hit: Dictionary in impacts:
+		var at := float(hit.get("t", 0.85))
+		get_tree().create_timer(length * at, false).timeout.connect(
+				_death_impact.bind(float(hit.get("power", 1.0)), is_equal_approx(at, last)))
+
+
+## Choc de la dépouille au sol, de force `power` (0..1) ; `final` = le dernier (le corps est à terre). Présentation.
+func _death_impact(power: float, final: bool) -> void:
+	if not is_inside_tree():
+		return
+	var show: Dictionary = GameData.get_domain("feedback").get("boss_death", {})
+	var size := float(cfg.get("scale", 2.0))
+	var at := Vector3(global_position.x, 0.05, global_position.z)
+	var world := get_parent()
+	Audio.play(str(show.get("fall_sound", "boss_corpse_fall")), at)
+	for node in get_tree().get_nodes_in_group("player"):
+		if node.has_method("add_shake"):
+			node.call("add_shake", float(show.get("shake", 0.9)) * power)
+	var dust := Color(str(show.get("dust_color", "#6E655C")))
+	FxBursts.emit(world, FxBursts.SMOKE, at + Vector3(0.0, 0.4, 0.0), Vector3.UP, dust, 10, 1.6 * power, 2.2 * size * 0.5,
+			1.4)
+	FxBursts.emit(world, FxBursts.DEBRIS, at + Vector3(0.0, 0.3, 0.0), Vector3.UP, dust.darkened(0.3), 14, 1.2 * power, 1.4,
+			1.0)
+	if not final:
+		return
+	Audio.play(str(show.get("rumble_sound", "boss_corpse_rumble")), at)
+	# Vague de poussière qui court au sol depuis la dépouille (visuelle seulement : aucun dégât)
+	var reach := float(show.get("dust_wave_m", 4.5)) * size
+	var wave := ShockwaveFx.make(world, at, reach, 1.0 * size * 0.5, 0.25, dust.darkened(0.7))
+	var span := float(show.get("dust_wave_s", 0.7))
+	var tw := wave.create_tween()
+	tw.tween_method(func(k: float) -> void: ShockwaveFx.advance(wave, lerpf(0.5, reach, k), k, 0.016), 0.0, 1.0, span)
+	tw.tween_callback(wave.queue_free)
+	# Récompense : gerbe dorée et carillon, un instant après le fracas
+	var gold := Color(str(show.get("reward_color", "#FFC94A")))
+	var delay := float(show.get("reward_delay_s", 0.45))
+	get_tree().create_timer(delay, false).timeout.connect(func() -> void:
+		if not is_inside_tree():
+			return
+		Audio.play(str(show.get("reward_sound", "boss_victory")), null)
+		FxBursts.emit(world, FxBursts.FLARE, at + Vector3(0.0, 1.5 * size * 0.5, 0.0), Vector3.UP, gold, 2, 1.0,
+				4.0 * size * 0.5, 1.6)
+		FxBursts.emit(world, FxBursts.EMBERS, at + Vector3(0.0, 1.0, 0.0), Vector3.UP, gold, 20, 2.2, 1.6, 1.8))
 
 
 # --- Outil de capture (tools/qa/capture_boss_modeles.gd) --------------------------------------------------------------
