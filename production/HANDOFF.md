@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, fil « Caméra et apparition des boss ») : **la caméra se verrouille sur le boss pendant son
+  apparition**, puis rend la main dès qu'il est apparu. Une seule règle pour les 4 boss et tous les modes (partie,
+  Entraînement, Double Boss, réplique réseau ; le tutoriel n'a pas de boss aujourd'hui, il l'aura d'office) : elle lit le
+  groupe « boss » et l'état INTRO (`src/gameplay/camera/boss_focus.gd`), au plus `intro_time` + 0,5 s. Pendant le
+  verrou, `HeroCamera.turn` ignore souris et stick, la caméra tourne en douceur vers le boss (`HeroCamera.update_boss_focus`,
+  héros local seulement). Réglages `feedback.json > boss_focus`. Tests `tests/unit/camera/boss_focus_test.gd`,
+  `tests/integration/feedback/camera_boss_focus_test.gd`. Captures `production/qa/evidence/camera-boss-apparition-2026-12-10/`
+  (`tools/qa/capture_boss_focus.gd -- <boss_id>`). data_version 197. Suite : Juan David choisit les nouvelles apparitions
+  (3 propositions par boss dans le fil).
 - 2026-12-10 (Claude, fil « Audit AAA : lot de constats 1 », constat 21, suite) : **chaque objet à effet spécial a
   son propre emblème** sur les cartes d'amélioration. Avant, les 6 légendaires de famille (#283) portaient l'icône de
   l'objet de stats de leur famille (« Lame du Carnage » = épée de « Puissance brute ») et les objets d'une même pièce du
