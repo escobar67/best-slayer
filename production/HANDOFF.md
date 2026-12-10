@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA constats 3 et 16) : **outil de mesure de couverture fiabilisé**
+  (`tools/qa/mesure_couverture_heros.gd`, `tools/qa/coverage_rules.gd`). Cause des « 50 à 62 % » de « attaque après dash » :
+  le héros derrière un Tank translucide (PR 290) ; la différence avec/sans effets comptait la lumière/le liseré/le chiffre
+  vus sur le Tank et les pixels qui bougent seuls (92 à 176 px instables). Correctif : temps figé (`Engine.time_scale`),
+  second rendu `m0b` pour écarter les pixels instables, rendu `mf1` (sans ennemis, effets visibles) : un effet ne compte que
+  s'il est peint sur le héros. Groupes mesurés dès 5 %, argument 3 = repasse d'une seule capture. Test :
+  `tests/unit/qa/coverage_rules_test.gd` (+2, 7 verts). Mesure Fantassin (Vulkan logiciel, `main` sans la PR 292, non
+  fusionnée) : pire image 13 % (dash, traîne), « attaque après dash » 7,6 / 6,3 / 6,0 % sur 3 passages (ancienne règle
+  56 %) : **le héros n'est couvert à plus de 50 % sur aucune image**. Visible 53 % sur « attaque après dash ».
+  Rapport : `production/qa/lisibilite/couverture-fantassin-2026-12-10.md`. Rien ne change en jeu. Reste : refaire la mesure
+  après fusion de la PR 292 ; mesurer les 3 autres héros.
 - 2026-12-10 (Claude, audit AAA constat 16) : **bibliothèque de planches animées pour les effets**. 17 planches 8×8
   (`assets/vfx/flipbooks/*.png` : fumées, feu, flamme en boucle, poussière, éclairs, étincelles, éclat, entaille,
   onde de choc, orbe et vortex de Faille en boucle, volutes, éclatement de corps, braises), toutes calculées par
