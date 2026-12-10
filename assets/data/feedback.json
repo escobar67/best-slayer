@@ -65,6 +65,7 @@
 	"shake_max_roll_deg": 2.0,
 	"shake_decay_per_s": 2.5,
 	"dash_fov_kick": 12.0,
+	"haptics": {"_doc": "Vibrations de la manette (haptics_model.gd) : trauma de secousse → moteur léger (× weak_k) et lourd (au-delà de strong_from, × strong_k), durée de min_s à max_s (s) ; rien sous min_trauma ; × Options > Vibrations ; enabled false = coupé.", "enabled": true, "min_trauma": 0.12, "weak_k": 0.9, "strong_from": 0.35, "strong_k": 1.0, "min_s": 0.06, "max_s": 0.22},
 	"flash": {
 		"enemy_s": 0.15,
 		"hero_hurt": "#E0331F",
@@ -93,6 +94,9 @@
 		"reduced_ratio": 0.5,
 		"_max_height_px": "Hauteur maximale à l'écran d'un chiffre (px pour 1080 px de haut) ; 0 = sans plafond.",
 		"max_height_px": 56.0,
+		"_max_on_screen": "Chiffres de dégâts visibles à la fois (les plus gros gardés ; 0 = sans plafond) ; evict_fade_s = fondu (s) de celui qui cède sa place.",
+		"max_on_screen": 6,
+		"evict_fade_s": 0.08,
 		"font": 42,
 		"crit_font": 64,
 		"merge_grow_per_hit": 0.08,

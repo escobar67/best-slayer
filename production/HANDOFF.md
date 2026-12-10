@@ -11,6 +11,24 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA constat 11, suite de #274) : **6 chiffres de dégâts au plus à l'écran, les plus gros
+  gardés.** Un nouveau chiffre plus gros que le plus petit affiché le remplace (fondu 0,08 s), sinon il n'apparaît pas ;
+  la cible garde son regroupement, donc ses coups suivants s'additionnent et peuvent reprendre une place.
+  `DamageNumberModel.cap_slot`, `feedback_service.gd > _make_room_for_number`, réglages `feedback.json > numbers >
+  max_on_screen` (6) et `evict_fade_s` ; `data_version` 184. Test `tests/unit/feedback/damage_number_count_cap_test.gd`
+  (6 cas, vu échouer sans plafond). Capture du combo de l'audit (`tools/qa/capture_melee_heros.gd`) : 15 chiffres → 6,
+  `production/qa/evidence/chiffres-6-max-2026-12-10/`. Reste du constat 11 : objets ramassés hors du bandeau du haut.
+- 2026-12-10 (Claude, fil « Ajouter un accès test aux boss », demande de Juan David) : **mode Entraînement** façon
+  Practice Tool, pour voir les boss sans jouer 20 manches. **Éditeur Godot seulement** (`OS.has_feature("editor")`,
+  `src/gameplay/match/practice_rules.gd`) : jamais dans un export, debug ou release. Accueil → « Entraînement (test des
+  boss) » (ligne à part sous Hub / Cour / Crédits) → arène de la carte choisie, sans vagues ni mutateurs, 999 vies.
+  **F1** ouvre le panneau (`src/ui/practice_panel.gd`, le jeu continue derrière) : invoquer Contremaître, Mère-Crachat,
+  Grand Recycleur ou Astrarique (PV et dégâts normaux, `wave_manager.gd > practice_spawn_boss`), retirer le boss,
+  invincible (`hub_mode` : invulnérable + ultime rechargé), dégâts ×1/×3/×10 et recharges rapides (modificateurs du
+  bloc de stats, source `practice`), +1 niveau (offre de niveau normale). Fin de partie non inscrite au profil
+  (`MatchServer.practice`), pas de suspension. Aucune donnée ni règle de combat touchée. Tests
+  `tests/unit/match/practice_rules_test.gd`, `tests/integration/match/practice_mode_test.gd` ; captures
+  `tools/qa/capture_entrainement.gd` → `production/qa/evidence/entrainement-2026-12-10/`.
 - 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, suite) : **`loot_items.json`** : 7 champs de doc
   ramenés à une ligne, ancien texte dans `design/gdd/objets-et-raretes.md` (« Historique des réglages ») ; aucune valeur
   ne change ; `doc_fields_test.gd` couvre le fichier. Reste : blocs `lighting_*` et `arena_grade.json` (après la PR 309).
@@ -3134,6 +3152,7 @@
   Mère-Crachat et écart GDD sur l'Astrarique en giga boss final : `design/art/squelettes-boss-tripo.md`. Reste : avis
   de Juan David sur les déformations, clips, matériaux.
 - 2026-12-10 (Claude, audit AAA constat 6, Fonderie) : **éclairage en 3 couches et îlots de props** — 8 feux de forge en bord de piste derrière le muret et haut-fourneau focal au nord avec sa coulée (`fonderie_decor.gd > _forges / _furnace`), soleil bas, contre-jour froid, ambiante 0,32 → 0,2, brouillard de hauteur toutes qualités, courbe en S (`arena_grade.json > profiles > fonderie > s_stops`), 4 îlots bas (≤ 1 m, 5-15 m du centre, collision) avec débris et suie (`fonderie_islands.gd`), tout réglé dans `arena_fonderie.json` (`forges`, `islands`, `lighting_peint`) ; data_version 180 ; tests verts (`tests/integration/levels/fonderie_islands_test.gd`), planche `production/qa/evidence/eclairage-fonderie-2026-12-10/` ; branche `claude/project-thread-uqky62-eclairage-fonderie` poussée, PR à ouvrir ; suite : valider en jeu (lisibilité des télégraphes près des feux, ennemis qui longent les îlots), puis le Radôme.
+- 2026-12-10 (Claude, audit AAA constat 24, partie 3, partiel) : **attaque de base, attaque sautée, ruées et dash sortis de `player.gd`, sans changement de comportement** (2 605 → 1 950 lignes) dans trois modules sans nœud créés avec le héros comme en partie 2 (`src/gameplay/player/hero_attack.gd`, `hero_plunge.gd`, `hero_rush.gd`, état toujours sur le héros, branchements des légendaires `_item_fx` et autorité de `Combat.hit` inchangés, 15 relais gardés), tests `player_split_test.gd` (+3 cas) et suites rapide et complète vertes, branche `claude/project-thread-uqky62-player-attaque` poussée sans PR ; suite pour passer sous 1 500 lignes : `on_damage` et réactions aux kills, arrivée et réapparition, répliques réseau, XP, recharges du dash.
 
 ## En cours
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
