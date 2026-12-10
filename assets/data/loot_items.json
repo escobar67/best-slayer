@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"version": 8,
+	"version": 9,
 	"rarities": {
 		"commun": {
 			"label": "Commun",
@@ -409,63 +409,75 @@
 		},
 		{
 			"id": "puissance_legendaire",
-			"name": "Puissance brute",
+			"name": "Lame du Carnage",
 			"rarity": "legendaire",
-			"description": "+50 % de dégâts.",
+			"description": "Chaque ennemi que tu élimines explose et blesse ses voisins. +35 % de dégâts.",
 			"stats": {
-				"damage_mult": 0.5
+				"damage_mult": 0.35
 			},
+			"special": "kill_burst",
+			"max_stacks": 1,
 			"family": "puissance"
 		},
 		{
 			"id": "vitalite_legendaire",
-			"name": "Réserve vitale",
+			"name": "Cœur de titan",
 			"rarity": "legendaire",
-			"description": "+150 PV max.",
+			"description": "Sous 35 % de PV, une onde te rend 25 % de tes PV et repousse tout (toutes les 25 s). +80 PV max.",
 			"stats": {
-				"max_health_add": 150
+				"max_health_add": 80
 			},
+			"special": "blood_nova",
+			"max_stacks": 1,
 			"family": "vitalite"
 		},
 		{
 			"id": "cadence_legendaire",
-			"name": "Cadence de combat",
+			"name": "Lame-tempête",
 			"rarity": "legendaire",
-			"description": "+100 % de vitesse d’attaque.",
+			"description": "Tous les 6 coups portés, une onde tranchante file droit devant et traverse la meute. +60 % de vitesse d’attaque.",
 			"stats": {
-				"attack_speed_mult": 1.0
+				"attack_speed_mult": 0.6
 			},
+			"special": "blade_wave",
+			"max_stacks": 1,
 			"family": "cadence"
 		},
 		{
 			"id": "canalisation_legendaire",
-			"name": "Canalisation",
+			"name": "Catalyseur",
 			"rarity": "legendaire",
-			"description": "+220 % de dégâts de compétence.",
+			"description": "Après ta compétence, tes 3 attaques suivantes qui touchent explosent. +120 % de dégâts de compétence.",
 			"stats": {
-				"skill_damage_mult": 2.2
+				"skill_damage_mult": 1.2
 			},
+			"special": "skill_empower",
+			"max_stacks": 1,
 			"family": "canalisation"
 		},
 		{
 			"id": "armure_legendaire",
-			"name": "Plaques de blindage",
+			"name": "Carapace d’épines",
 			"rarity": "legendaire",
-			"description": "+110 d’armure.",
+			"description": "Un ennemi qui te frappe au contact se pique : il prend 60 % du coup et reste étourdi un instant. +60 d’armure.",
 			"stats": {
-				"armor": 110
+				"armor": 60
 			},
+			"special": "thorns",
+			"max_stacks": 1,
 			"family": "armure"
 		},
 		{
 			"id": "recharge_legendaire",
-			"name": "Recharge tactique",
+			"name": "Pas de foudre",
 			"rarity": "legendaire",
-			"description": "-62 % de temps de recharge de la compétence. −20 % de recharge du dash.",
+			"description": "Ton dash foudroie et étourdit les ennemis que tu traverses. −45 % de recharge de la compétence, −10 % de recharge du dash.",
 			"stats": {
-				"skill_cooldown_mult": -0.62,
-				"dash_cooldown_mult": -0.2
+				"skill_cooldown_mult": -0.45,
+				"dash_cooldown_mult": -0.1
 			},
+			"special": "dash_through",
+			"max_stacks": 1,
 			"family": "recharge"
 		},
 		{
@@ -1146,6 +1158,56 @@
 			"damage_bonus": 1.0,
 			"mark_time": 6.0
 		},
+		"kill_burst": {
+			"_doc": "Lame du Carnage (audit AAA 2026-12-09, constat 8) : la victime explose ; un ennemi tué par l'explosion n'explose pas (profondeur 1). Dégâts × exemplaires.",
+			"damage": 20,
+			"radius": 3.0,
+			"knockback": 6,
+			"color": "#ff7a1f"
+		},
+		"blade_wave": {
+			"_doc": "Lame-tempête : tous les hits_needed ennemis touchés, onde tranchante en ligne droite (length × 2·half_width) dans la direction d'attaque.",
+			"hits_needed": 6,
+			"damage": 26,
+			"length": 9.0,
+			"half_width": 0.9,
+			"knockback": 4,
+			"color": "#ff3b30"
+		},
+		"blood_nova": {
+			"_doc": "Cœur de titan : quand un coup fait passer les PV sous threshold × PV max, soigne heal_ratio × PV max et repousse (rayon, dégâts) ; recharge cooldown secondes.",
+			"threshold": 0.35,
+			"heal_ratio": 0.25,
+			"radius": 4.5,
+			"damage": 20,
+			"knockback": 14,
+			"cooldown": 25.0,
+			"color": "#f2ead2"
+		},
+		"thorns": {
+			"_doc": "Carapace d'épines : l'attaquant au contact (≤ range m) prend ratio × coup reçu (avant armure) + flat, et est étourdi stun s. Tirs lointains exclus.",
+			"ratio": 0.6,
+			"flat": 6,
+			"range": 4.5,
+			"knockback": 5,
+			"stun": 0.4,
+			"color": "#d1dbe8"
+		},
+		"skill_empower": {
+			"_doc": "Catalyseur : après la compétence, les charges attaques suivantes qui touchent explosent au premier ennemi touché.",
+			"charges": 3,
+			"damage": 24,
+			"radius": 2.6,
+			"knockback": 3,
+			"color": "#4df2d9"
+		},
+		"dash_through": {
+			"_doc": "Pas de foudre : à la fin du dash, les ennemis sur la trajectoire (capsule de rayon radius) prennent damage (foudre) et sont étourdis stun s.",
+			"damage": 18,
+			"radius": 1.3,
+			"stun": 0.6,
+			"color": "#73bfff"
+		},
 		"bulwark_pulse": {
 			"damage": 18,
 			"armor_ratio": 0.25,
@@ -1195,7 +1257,13 @@
 		"last_breath": "Un coup mortel te laisse debout ; tes coups te soignent un moment.",
 		"storm_rust": "La Tempête dévorante pose l'Emprise.",
 		"echo_marks": "Les échos de l'ultime marquent leurs cibles.",
-		"bulwark_pulse": "Un coup reçu libère une onde de choc."
+		"bulwark_pulse": "Un coup reçu libère une onde de choc.",
+		"kill_burst": "Tes victimes explosent.",
+		"blade_wave": "Tous les 6 coups, une onde tranchante file devant toi.",
+		"blood_nova": "Sous 35 % de PV, une onde te soigne et repousse.",
+		"thorns": "Qui te frappe au contact se pique et reste étourdi.",
+		"skill_empower": "Après ta compétence, tes 3 attaques suivantes explosent.",
+		"dash_through": "Ton dash foudroie et étourdit ce que tu traverses."
 	},
 	"unique_generator": {
 		"skill_effects": {"fantassin": "unique_recall_blades", "breche": "unique_guard_burst", "severe": "unique_seal_burst", "demain_9": "unique_anchor_burst"},
@@ -1396,7 +1464,13 @@
 			"storm_blades": 5,
 			"storm_rust": 8,
 			"echo_marks": 8,
-			"bulwark_pulse": 3
+			"bulwark_pulse": 3,
+			"kill_burst": 4,
+			"blade_wave": 4,
+			"blood_nova": 4,
+			"thorns": 4,
+			"skill_empower": 4,
+			"dash_through": 4
 		},
 		"exempt": [
 			"lame_aiguisee",

@@ -23,6 +23,15 @@
   seulement par `src/vfx/telegraph_decal.gd`, aucune scène). Pire cas 8 × 55 = 440 particules (budget 450).
   Régression testée (`test_lightning_charge_is_born_where_the_caller_places_the_zone`, vue rouge sur l'ancien code).
   Preuves : `production/qa/evidence/vfx-aaa-zones-v2-2026-12-10/`. data_version 182.
+- 2026-12-09 (Claude, audit AAA constat 8, lot 1) : **légendaires génériques qui changent le jeu** : les 6 légendaires
+  de famille deviennent Lame du Carnage (victimes qui explosent), Lame-tempête (onde tranchante tous les 6 coups),
+  Cœur de titan (onde qui soigne sous 35 % de PV), Carapace d'épines (renvoi + étourdissement au contact), Catalyseur
+  (3 attaques qui explosent après la compétence), Pas de foudre (dash qui foudroie et étourdit). Stats réduites de
+  moitié, effet de 4 points. Code `src/gameplay/items/item_behaviors.gd` (branché dans `player.gd`), valeurs
+  `loot_items.json > special_params`, GDD Objets & raretés R16, data_version 183. Tests
+  `tests/unit/items/item_behaviors_test.gd`, `tests/integration/items/item_behaviors_combat_test.gd`. Captures
+  `tools/qa/capture_objets_comportement.gd` → `production/qa/evidence/objets-comportement-2026-12-09/`. Suite : lot 2
+  (épiques génériques), lot 3 (super rares), synergies nommées. Non joué à la main.
 - 2026-12-10 (Claude, audit AAA constat 16, portails AAA ; retour de Juan David « même le portail d'apparition est
   trop primaire ») : **déchirures de vague et portail de la Faille refaits en couches** (`src/vfx/aaa/fx_portal.gd`).
   Couches : distorsion de l'espace (relit l'écran, réfraction colorée), fente (fissure incandescente qui court dans
