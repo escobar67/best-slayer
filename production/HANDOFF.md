@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, fil « Refaire le laser du Crapaud ») : **le laser de la Mère-Crachat vise un héros** : plus de
+  balayage ; une cible au sol suit un seul héros (tiré au hasard, `LaserLock.pick_index`) puis se fige après
+  `lock_time` (son `bos_mere_crachat_lock`), 0,45 s pour sortir, puis gros laser jusqu'au point figé (un coup par héros,
+  `src/gameplay/bosses/laser_lock.gd`). Rendu refait : ruban en coordonnées monde collé à la gueule à chaque image après
+  l'animation (`src/vfx/fx_follow.gd`, écart mesuré 0 m), shaders `laser_beam`, `laser_flare`, `laser_reticle`,
+  brûlure au sol. Sons montés depuis la banque de Juan (`tools/audio/build_laser_crapaud_sfx.py`). Données
+  `bosses.json > mere_crachat > attacks > jet`, data_version 194. Tests `laser_lock_test.gd`,
+  `boss_new_attacks_test.gd`, `boss_retours_jeu_test.gd`. Captures `production/qa/evidence/laser-crapaud/`
+  (`tools/qa/capture_laser_crapaud.gd -- apres`). Reste : rendu chez l'invité en coop non vérifié.
 - 2026-12-10 (Claude, retours en jeu sur les boss + Tireur) : **Mère-Crachat** : vrai laser depuis l'os `canon`
   (`src/vfx/laser_beam_fx.gd`, bloc `jet > beam` de `bosses.json`, `MereCrachat.beam_reach`), canon rigide qui rentre
   avant la fermeture de la bouche (`rig_boss_tripo.py`), pieds plantés par IK et clips de crapaud (saut « hop », écrasement
