@@ -17,8 +17,9 @@
 // Formes : 0 = secteur de couronne (BossZones.sector_triangles, centre local en 0) ; 1 = couloir (BoxMesh, départ en
 // z = +longueur/2, direction −z, comme BossZones.mark_corridor).
 // Réglages : feedback.json > telegraph > decal (TelegraphDecal les passe ici).
+// fog_disabled (2026-12-10) : le brouillard bleu de nuit délavait la couleur réservée du danger au loin, comme les effets.
 shader_type spatial;
-render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
 uniform int shape = 0;
 uniform int pattern = 0;

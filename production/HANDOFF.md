@@ -11,6 +11,7 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+<<<<<<< HEAD
 - 2026-12-10 (Claude, nouveaux modèles 3D branchés) : **les 3 boss Tripo sont en jeu** (Mère-Crachat = Crapaud,
   Grand Recycleur = Rouages, Astrarique = Arcanique). Clips posés par images clés sur les squelettes de la PR 289
   (`tools/blender/anime_boss_tripo.py`, mêmes noms que les anciens clips, textures en WEBP : la couleur JPEG ne
@@ -18,6 +19,20 @@
   (`BossModel.scene_path`) ; lueur de télégraphe par couche additive (`model.glow_tint`). Contremaître : robot sans
   clips, ancien modèle gardé. Tireur : aucun modèle Tripo dans le dépôt ni les fichiers du projet. Captures
   `production/qa/evidence/boss-tripo-branches-2026-12-10/`. Suite : Juan David juge les animations en jeu (premier jet).
+=======
+- 2026-12-10 (Claude, audit AAA constat 16, 2e passe après la planche de la PR 304) : **zones au sol, deuxième
+  passe**. Acide : liquide vivant (bord rongé `acid_bite`, bulles qui gonflent puis crèvent avec un éclair, veines et
+  scintillements, ménisque et écume, anneau de sol attaqué), couche `gerbes` (projections continues), vapeur verte plus
+  dense. Foudre après l'éclat : résidu sombre net, fissures fines en étoile (`crack_count`, `crack_width_m`) qui
+  crépitent, arcs rares. Foudre en charge : l'effet naissait dans `_ready` de `hazard.gd`, avant que l'appelant pose la
+  position, donc au centre de l'arène (l'« arc géant » vers la caméra) ; il naît maintenant à la première image
+  physique, et les arcs restent dans l'anneau (`ring` 0,15-0,6). Feu : deux couches de flammes (cœur haut `tall` 1,9,
+  langues du bord), hauteur tirée au hasard (`tall_jitter`) et balancement (`sway`) ; air qui tremble plus fort
+  (`distortion` 0,02, `ripple`, `fog_disabled`). `fx_telegraph_decal.gdshader` passe en `fog_disabled` (utilisé
+  seulement par `src/vfx/telegraph_decal.gd`, aucune scène). Pire cas 8 × 55 = 440 particules (budget 450).
+  Régression testée (`test_lightning_charge_is_born_where_the_caller_places_the_zone`, vue rouge sur l'ancien code).
+  Preuves : `production/qa/evidence/vfx-aaa-zones-v2-2026-12-10/`. data_version 182.
+>>>>>>> origin/main
 - 2026-12-10 (Claude, audit AAA constat 11, fin) : **objets ramassés dans un fil discret à gauche**, au-dessus des
   offres en réserve, au lieu des bandeaux du haut-centre (« PUISSANCE BRUTE », « ÉRUPTION ARDENTE » empilés en combat).
   Une ligne par objet (nom à la couleur de rareté, effet dessous, plaque sombre), 3 au plus, 3 s chacune ; le fil
