@@ -1,0 +1,15 @@
+Particle Pack — Kenney Vleugels (www.kenney.nl)
+Source : https://opengameart.org/content/particle-pack-80-sprites
+Archive : https://opengameart.org/sites/default/files/kenney_particlePack.zip (téléchargée le 2026-12-10)
+Licence : Creative Commons Zero (CC0 1.0), http://creativecommons.org/publicdomain/zero/1.0/
+« You may use these assets in personal and commercial projects. Credit (Kenney or www.kenney.nl) would be nice but
+is not mandatory. »
+
+Fichiers dérivés ici (portails de vague et de la Faille, audit AAA 2026-12-09, constat 16) : niveaux de gris
+(luminance × alpha), redimensionnés.
+  lightning_atlas.png  ← spark_01..04 (grille 2×2, 256 px par case) : éclairs internes
+  twirl_02.png         ← twirl_02 (256 px) : volutes du vortex de la Faille
+  trace_01.png         ← trace_01 (128 px) : traits des particules aspirées
+  magic_02.png         ← magic_02 (512 px) : cercle runique au sol de la Faille
+  flare_01.png         ← flare_01 (256 px) : éclat d'apparition
+  star_06.png          ← star_06 (256 px) : étoile du flash d'apparition
