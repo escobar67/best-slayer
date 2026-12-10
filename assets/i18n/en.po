@@ -1106,10 +1106,10 @@ msgid "offer.reroll_denied"
 msgstr "No rerolls left"
 
 msgid "menu.net_host"
-msgstr "Host a co-op game (online)"
+msgstr "Host co-op"
 
 msgid "menu.net_join"
-msgstr "Join a co-op game…"
+msgstr "Join co-op…"
 
 msgid "net.host_title"
 msgstr "ONLINE CO-OP: HOST"
@@ -4088,7 +4088,7 @@ msgstr "Returning onto a marked target refunds 50% of the Round Trip's cooldown.
 # Mode Entraînement (outil de test, éditeur seulement), 2026-12-10
 
 msgid "menu.practice"
-msgstr "Practice (boss test)"
+msgstr "Practice"
 
 msgid "practice.hint"
 msgstr "PRACTICE  ·  F1: panel"
@@ -4173,3 +4173,17 @@ msgstr "After your skill, your next 3 attacks explode."
 
 msgid "Ton dash foudroie et étourdit ce que tu traverses."
 msgstr "Your dash shocks and stuns whatever you pass through."
+
+# Accueil, refonte AAA du 2026-12-10 (cartouche de l'Entraînement, aide des touches)
+
+msgid "menu.practice_tag"
+msgstr "TEST"
+
+msgid "menu.hint_confirm"
+msgstr "Confirm"
+
+msgid "menu.hint_key_keyboard"
+msgstr "Enter"
+
+msgid "menu.hint_key_pad"
+msgstr "A"
