@@ -7,6 +7,7 @@ extends Node3D
 
 const GHOST_SHADER := preload("res://assets/shaders/hero_ghost.gdshader")
 const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
+const Fx := preload("res://src/core/fx.gd")
 const GHOST_COUNT := 8
 const ENERGY := Color(0.25, 0.95, 0.85)
 ## Étincelles pâles (acier chauffé par l'énergie) mêlées aux étincelles turquoise
@@ -52,6 +53,9 @@ func set_model(model: Node3D, energy: Color) -> void:
 
 
 func _on_dashed(direction: Vector3) -> void:
+	# Planches animées (audit AAA 2026-12-09, constat 16), tous les héros : poussière soulevée et fumée derrière les
+	# pieds, volutes à la couleur d'énergie du héros ; sous les hanches (flipbooks > hero_cover), jamais sur le héros
+	Fx.flipbook(_player.get_parent(), "dash", _player.global_position, direction, _energy)
 	if not active:
 		return
 	_tick = 0

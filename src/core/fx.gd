@@ -7,6 +7,7 @@ const PILLAR_SHADER := preload("res://assets/shaders/fx_pillar.gdshader")
 const GameData := preload("res://src/core/game_data.gd")
 const FxShockScript := preload("res://src/vfx/aaa/fx_shock.gd")
 const FxBurstsScript := preload("res://src/vfx/aaa/fx_bursts.gd")
+const FxFlipbooksScript := preload("res://src/vfx/aaa/fx_flipbooks.gd")
 
 static func glow_material(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -301,6 +302,31 @@ static func flame(parent: Node, pos: Vector3, color: Color, size := 0.4, duratio
 	tween.tween_property(puff, "scale", Vector3.ONE * size * 0.15, duration).set_ease(Tween.EASE_IN)
 	tween.tween_property(mat, "albedo_color:a", 0.0, duration).set_ease(Tween.EASE_IN)
 	tween.chain().tween_callback(puff.queue_free)
+
+
+## Effet de planches animées `effect` (`feedback.json > flipbooks > effects`, audit AAA 2026-12-09, constat 16) :
+## qualité des effets et mode photosensible lus sur le service Feedback (sans lui : qualité haute, sans restriction).
+## Renvoie le nombre de particules lancées.
+##   Fx.flipbook(get_parent(), "dash", pieds, sens, Color("#40F2D9"))
+static func flipbook(parent: Node, effect: String, pos: Vector3, dir: Vector3, color: Color, size_mult := 1.0) -> int:
+	if parent == null or not parent.is_inside_tree():
+		return 0
+	var fb := parent.get_tree().root.get_node_or_null("Feedback")
+	var quality := int(fb.call("fx_quality")) if fb != null and fb.has_method("fx_quality") else 2
+	var photo := bool(fb.get("photosensitive")) if fb != null else false
+	return FxFlipbooksScript.play(parent, effect, pos, dir, color, 1.0, quality, photo, size_mult)
+
+
+## Explosion (Pétard, tirs explosifs) : boule de feu orange, fumée sombre, onde au sol, étincelles, poussière et
+## braises en planches animées, à l'échelle du rayon `radius` (m) rapporté à `flipbooks > explosion_ref_radius`.
+## Couleur : orange des explosions (`flipbooks > explosion_color`) sauf `color` donnée. L'anneau du rayon de dégâts
+## (`ring`) reste à la charge de l'appelant : c'est le langage des zones de danger.
+##   Fx.explosion(get_parent(), centre, 3.0)
+static func explosion(parent: Node, pos: Vector3, radius: float, color := Color(0, 0, 0, 0)) -> int:
+	var c := FxFlipbooksScript.cfg()
+	var tint := color if color.a > 0.0 else Color(str(c.get("explosion_color", "#FF8A1F")))
+	var k := clampf(radius / maxf(float(c.get("explosion_ref_radius", 3.0)), 0.1), 0.4, 2.5)
+	return flipbook(parent, "explosion", pos, Vector3.UP, tint, k)
 
 
 # --- Outils internes ----------------------------------------------------------------------
