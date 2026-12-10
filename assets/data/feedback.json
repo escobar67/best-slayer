@@ -344,6 +344,18 @@
 		"body_flash_on_catch": false,
 		"bolt_light": {"energy": 1.1, "range": 2.6, "max": 4}
 	},
+	"hero_accent": {
+		"_doc": "Liseré d'accent des héros (audit AAA 2026-12-09, constat 5 ; design/art/planche-direction.md § 5-6 ; src/vfx/hero_accent.gd). Contre-jour à la couleur d'accent du héros (heroes/<id>.json > look > accent, × accent_energy), posé derrière lui vu de la caméra de jeu : back_m m plus loin sur l'axe caméra → héros, up_m m au-dessus de ses pieds, side_m m vers la droite de l'écran. Il n'éclaire QUE le modèle du héros (calque de rendu layer, 1 à 20, réservé aux héros ; light_cull_mask) : ni sol, ni ennemis, ni décor. energy = énergie de la lumière, range = portée (m), attenuation = courbe d'atténuation, specular = part de reflet. Présentation locale seulement (ADR-0005). enabled false = pas de liseré d'accent.",
+		"enabled": true,
+		"layer": 12,
+		"energy": 5.0,
+		"range": 5.0,
+		"attenuation": 1.0,
+		"back_m": 2.5,
+		"up_m": 1.8,
+		"side_m": 0.0,
+		"specular": 0.4
+	},
 	"hero_readability": {
 		"_doc": "Voir son héros dans la mêlée (chantier lisibilité du 2026-11-23, src/vfx/hero_readability.gd). Présentation locale seulement (ADR-0005). enabled false = ancien comportement (pas de contour en solo, pas de silhouette, caméra fixe, barres et chiffres non déplacés).",
 		"enabled": true,

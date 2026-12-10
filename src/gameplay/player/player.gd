@@ -36,6 +36,7 @@ const Transformations := preload("res://src/gameplay/items/transformations.gd")
 const ItemPickupFx := preload("res://src/vfx/item_pickup_fx.gd")
 const TransformationAura := preload("res://src/vfx/transformation_aura.gd")
 const HeroLight := preload("res://src/vfx/hero_light.gd")
+const HeroAccent := preload("res://src/vfx/hero_accent.gd")
 
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
 @export var hero_id := "fantassin"
@@ -373,7 +374,7 @@ func _ready() -> void:
 		_ram_cfg = hero_dash
 	var model := get_node_or_null("Body/Model")
 	if hero_id == "fantassin" and model != null:
-		# ESSAI (branche de test) : modèle Tripo du Fantassin, clips cuits sur son squelette (tripo_swap.gd)
+		# Modèle Tripo du Fantassin (version retenue), clips cuits sur son squelette (tripo_swap.gd)
 		model = TripoSwap.replace_model(model as Node3D)
 	if hero_id != "fantassin":
 		_roster_kit = RosterKit.new(self, hero_id, hero)
@@ -406,6 +407,10 @@ func _ready() -> void:
 		animator.setup(self, model)
 		# Cape vivante (2026-11-27, présentation seule) : chaînes à ressort du GLB v27, `fantassin.json > cape`
 		CapeVivante.install(model, hero.get("cape", {}))
+	# Liseré d'accent : contre-jour à la couleur du héros, qui n'éclaire que son modèle (audit AAA constat 5, hero_accent.gd)
+	var shown := get_node_or_null("Body/Model") as Node3D
+	if shown != null:
+		HeroAccent.install(self, shown, hero.get("look", {}) as Dictionary)
 	_entrance = HeroEntrance.new()
 	_entrance.name = "HeroEntrance"
 	add_child(_entrance)

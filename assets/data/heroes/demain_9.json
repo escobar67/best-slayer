@@ -302,6 +302,18 @@
       }
     }
   },
+	"look": {
+		"_doc": "Rendu du modèle (src/core/toon.gd, rendu peint façon LoL, sans contour) : brightness multiplie la texture, glow l'éclat des détails lumineux peints (texture d'émission). Direction artistique (audit AAA 2026-12-09, constat 5, design/art/planche-direction.md) : tint = teinte commune des 4 héros (lumière du monde, légèrement chaude), saturation = saturation de la texture d'albédo (1 = telle quelle), roughness_scale / metallic_scale = multiplicateurs des cartes rugosité / métal cuites, rim / rim_tint = liseré du matériau (rim_tint bas : il prend la couleur de la lumière, donc l'accent), accent = couleur du contre-jour qui n'éclaire que le héros (src/vfx/hero_accent.gd, feedback.json > hero_accent), accent_energy = son multiplicateur.",
+		"brightness": 0.95,
+		"tint": "#FFF4E8",
+		"saturation": 0.6,
+		"roughness_scale": 1.0,
+		"metallic_scale": 1.0,
+		"rim": 1.0,
+		"rim_tint": 0.0,
+		"accent": "#DCE6F5",
+		"accent_energy": 0.7
+	},
 	"entrance": {
 		"_doc": "Arrivée sur l'arène, mort, réapparition et relève (refonte squelettique 2026-11-25 : src/gameplay/player/hero_entrance.gd, hero_sequence.gd, entrance_rules.gd) : présentation seule, le corps n'est jamais mis à l'échelle. poses = poses nommées ({clip, at} image d'un clip ; {proc} pose fabriquée ; {base, ops} retouchée : hips/turn/limb/aim, repère du corps x droite y haut z devant, m et degrés). <phase>.keys = poses clés du squelette (t en s ; pose, ou clip joué de from à to ; ease linear|in|out|inout|snap ; blend en s). offset = décalage du corps (up, back en m) pendant une chute, une émergence ou une glissade seulement. walls = remparts de Brèche (spread 0 repliés à 1 déployés, drop 1 = au sol). arrival.lock_s = durée sans commandes (s, < prep_time). from + time_scale + offset_factor = reprend une autre phase en plus court. cancel_from = fraction après laquelle bouger rend la main (arrivée, réapparition, relève). wait_loading_max_s = attente max (s) de l'arrivée tant que l'écran de chargement couvre l'arène. blend_in = fondu d'entrée (s). fx = effets à l'instant at (0 à 1). color = teinte des effets.",
 		"style": "trail",
