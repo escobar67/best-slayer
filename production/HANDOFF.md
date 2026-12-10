@@ -11,6 +11,21 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA constat 16, suite de la PR 292) : **les 4 planches orphelines branchées** (`lightning_bolt`,
+  `lightning_ring`, `flame_lick`, `rift_swirl`). (1) Coups du héros typés : `Feedback._impact` ajoute par-dessus l'impact
+  l'effet de l'élément (`flipbooks > element_effects` : foudre → éclair + anneau bleus, feu → langues de flamme
+  orange, Faille → vortex violet ; effets du héros, estompés devant lui). (2) Zones au sol (`hazard.gd`) : explosion de
+  l'affixe Instable → anneau et arcs bleus ; flaque de l'Incendiaire → flammes relancées toutes les `zone_refresh_s` sur
+  un anneau au sol. Choix par la COULEUR de la zone (`DangerPalette.role_of`, `flipbooks > zone_effects`) : elle est
+  répliquée chez l'invité, le type de dégâts ne l'est pas ; flaques vertes de la Mère-Crachat : rien. (3) Portail de la
+  Faille (`RiftDirector.portal_visual`, aussi tutoriel et invité) : vortex en boucle (`FxFlipbooks.attach_loop`,
+  `flipbooks > loops > rift_portal`). Tout passe par `fx_flipbooks.gd` et `FxFreeze` (gel pendant l'arrêt sur image).
+  Nouvelle clé de couche `ring` (naissance sur un anneau au sol). `rift_swirl > amount` 1 → 2. `data_version` 176.
+  Test `tests/unit/vfx/fx_flipbooks_elements_test.gd` (8 cas, dont « aucune planche orpheline ») ; budget des
+  particules compte les boucles. Capture `tools/qa/capture_flipbooks_elements.gd`, preuves
+  `production/qa/evidence/flipbooks-elements-2026-12-10/` (OpenGL). Reste à juger en jeu : densité des flammes de
+  Sévère (une flamme par coup), lisibilité des arcs de l'Instable dans une grosse vague, vortex du portail sous Vulkan.
+  Non branché : la chaîne d'éclairs du héros passe déjà par l'impact de foudre (aucune retouche de `player.gd`).
 - 2026-12-10 (Claude, audit AAA constat 25, suite) : **même méthode pour huit fichiers de plus**. Champs `_doc` / `_<clé>`
   réduits à une ligne (ce que c'est, unité, sens) dans `assets/data/heroes/{fantassin,severe,breche,demain_9}.json`,
   `arena_waves.json`, `net.json`, `hud.json`, `arena_fonderie.json` ; ancien texte repris tel quel dans

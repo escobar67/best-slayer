@@ -115,6 +115,8 @@ func test_worst_case_particle_count_stays_within_budget() -> void:
 		total += int(c.get("pool_max", 8)) * int((sheets[id] as Dictionary).get("amount", 6))
 	total += int(orb.get("max_alive", 24)) * (int((orb["core"] as Dictionary).get("count", 1)) +
 		int((orb["trail"] as Dictionary).get("count", 8)))
+	for name: String in c.get("loops", {}):   # émetteurs en boucle (vortex du portail de la Faille, un à la fois)
+		total += int((c["loops"][name] as Dictionary).get("count", 1))
 	# Assert
 	assert_int(total).is_less_equal(BUDGET_PARTICLES)
 
