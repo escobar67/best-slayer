@@ -11,6 +11,7 @@ sombre) avec une ligne d'énergie émissive et un halo de sa couleur d'accent. L
 
 Usage : python3 tools/art/gen_card_art.py   (depuis la racine du dépôt ; ~20 s)
        python3 tools/art/gen_card_art.py --kits   (seulement les emblèmes héros + pièce du kit)
+       python3 tools/art/gen_card_art.py --items  (seulement les emblèmes des objets à effet spécial)
 """
 from __future__ import annotations
 
@@ -569,6 +570,379 @@ def main_kits() -> None:
             print("emblème", hero, kit)
 
 
+# --------------------------------------------------------------------------------------------------------------------
+# Objets à effet spécial (audit AAA 2026-12-09, constat 21, suite) : un emblème propre à chacun, pour qu'un objet qui
+# change le jeu ne porte plus l'icône de « Puissance brute » ou de sa famille. Couleur d'accent = code couleur de la
+# bible d'art : orange pour le feu et les explosions, bleu électrique pour la foudre, rouge pour le corps à corps.
+# --------------------------------------------------------------------------------------------------------------------
+
+EMBER = (1.00, 0.50, 0.14)      # feu, explosions
+VOLT = (0.36, 0.66, 1.00)       # foudre
+BLOOD = (1.00, 0.24, 0.24)      # corps à corps, sang
+LIFE = (0.55, 1.00, 0.85)       # vie (comme la famille Vitalité)
+
+
+def bolt(x, y, pts, w):
+    """Éclair en zigzag : chaîne de capsules."""
+    d = None
+    for (ax, ay), (bx, by) in zip(pts[:-1], pts[1:]):
+        c = capsule(x, y, ax, ay, bx, by, w)
+        d = c if d is None else union(d, c)
+    return d
+
+
+def star_burst(x, y, cx, cy, r_in, r_out, n, a0=0.0):
+    pts = []
+    for i in range(n * 2):
+        a = a0 + i * math.pi / n
+        r = r_out if i % 2 == 0 else r_in
+        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return polygon(x, y, pts)
+
+
+def emblem_dague_phase(x, y):
+    """Dague nette et son écho fantôme décalé : le dash laisse un double qui frappe."""
+    def dagger(dx, dy):
+        blade = polygon(x, y, [(dx - 0.09, dy - 0.12), (dx + 0.09, dy - 0.12), (dx + 0.0, dy + 0.78)])
+        guard = box(x, y, dx, dy - 0.16, 0.30, 0.045, r=0.02)
+        grip = box(x, y, dx, dy - 0.38, 0.045, 0.19, r=0.02)
+        pommel = circle(x, y, dx, dy - 0.62, 0.075)
+        return union(blade, guard, grip, pommel)
+    px, py = rot(x, y, math.radians(-30))
+    x0, y0 = x, y
+    x, y = px, py
+    body = dagger(0.14, -0.04)
+    ghost = dagger(-0.30, -0.16)
+    x, y = x0, y0
+    echo = inter(np.abs(ghost + 0.01) - 0.010, -ghost + 0.04)
+    trail = union(*[capsule(x, y, -0.72 + 0.10 * i, -0.30 - 0.16 * i, -0.36 + 0.10 * i, -0.08 - 0.16 * i, 0.008) for i in range(3)])
+    return body, union(echo, trail)
+
+
+def emblem_gant_surcharge(x, y):
+    """Gantelet fermé, un éclair qui saute de la jointure vers deux points."""
+    cuff = box(x, y, -0.05, -0.62, 0.34, 0.17, r=0.05)
+    palm = box(x, y, -0.05, -0.18, 0.36, 0.30, r=0.10)
+    knuckles = union(*[box(x, y, -0.32 + 0.18 * i, 0.20, 0.08, 0.13, r=0.05) for i in range(4)])
+    thumb = capsule(x, y, -0.42, -0.30, -0.56, 0.02, 0.09)
+    body = union(cuff, palm, knuckles, thumb, ring(x, y, -0.05, -0.62, 0.0, 0.0) * 0 + 9)
+    plates = union(box(x, y, -0.05, -0.62, 0.34, 0.012), box(x, y, -0.05, -0.18, 0.30, 0.010))
+    arc = bolt(x, y, [(0.22, 0.34), (0.38, 0.52), (0.30, 0.62), (0.56, 0.86)], 0.022)
+    arc2 = bolt(x, y, [(0.36, 0.52), (0.62, 0.46), (0.58, 0.60), (0.86, 0.52)], 0.016)
+    nodes = union(circle(x, y, 0.56, 0.86, 0.05), circle(x, y, 0.86, 0.52, 0.045))
+    return body, union(inter(plates, body), arc, arc2, nodes)
+
+
+def emblem_vampirisme_rouille(x, y):
+    """Deux crocs rouillés et une goutte : chaque élimination rend de la vie."""
+    jaw = inter(ring(x, y, 0.0, -0.02, 0.56, 0.11), -(y + 0.02))
+    fangs = union(polygon(x, y, [(-0.62, 0.02), (-0.36, 0.02), (-0.46, -0.64)]),
+                  polygon(x, y, [(0.62, 0.02), (0.36, 0.02), (0.46, -0.64)]))
+    body = union(jaw, fangs)
+    drop = smooth_union(circle(x, y, 0.0, -0.38, 0.13), polygon(x, y, [(-0.08, -0.30), (0.08, -0.30), (0.0, -0.06)]), 0.03)
+    tips = union(circle(x, y, -0.46, -0.58, 0.03), circle(x, y, 0.46, -0.58, 0.03))
+    return body, union(drop, tips)
+
+
+def emblem_finisher_explosif(x, y):
+    """Lame qui s'abat sur une gerbe d'explosion : le 3e coup du combo explose."""
+    px, py = rot(x, y, math.radians(-35))
+    blade = polygon(px, py, [(-0.10, -0.05), (0.10, -0.05), (0.08, 0.78), (0.0, 0.94), (-0.08, 0.78)])
+    guard = box(px, py, 0.0, -0.10, 0.30, 0.05, r=0.02)
+    grip = box(px, py, 0.0, -0.32, 0.045, 0.17, r=0.02)
+    body = union(blade, guard, grip, circle(px, py, 0.0, -0.53, 0.07))
+    burst = star_burst(x, y, -0.34, -0.44, 0.18, 0.46, 8, 0.2)
+    core = circle(x, y, -0.34, -0.44, 0.13)
+    marks = union(*[circle(x, y, 0.36 + 0.14 * i, -0.62, 0.045) for i in range(3)])
+    return body, union(burst, core, marks)
+
+
+def emblem_cape_dernier_souffle(x, y):
+    """Cape déchirée qui retombe, un dernier souffle qui s'en échappe."""
+    cape = polygon(x, y, [(-0.30, 0.62), (0.30, 0.62), (0.56, -0.62), (0.34, -0.48), (0.18, -0.74), (0.0, -0.52),
+                          (-0.18, -0.74), (-0.34, -0.48), (-0.56, -0.62)])
+    clasp = circle(x, y, 0.0, 0.64, 0.12)
+    collar = box(x, y, 0.0, 0.62, 0.36, 0.06, r=0.03)
+    folds = union(capsule(x, y, -0.12, 0.50, -0.26, -0.46, 0.014), capsule(x, y, 0.12, 0.50, 0.26, -0.46, 0.014))
+    body = union(sub(cape, folds), clasp, collar)
+    wisp = inter(ring(x, y, 0.0, 0.96, 0.20, 0.020), 0.96 - y + 0.08)
+    wisp2 = inter(ring(x, y, 0.08, 1.10, 0.12, 0.014), -(x - 0.08))
+    gem = circle(x, y, 0.0, 0.64, 0.055)
+    return body, union(gem, wisp, wisp2)
+
+
+def emblem_puissance_legendaire(x, y):
+    """Lame du Carnage : épée plantée au milieu d'une explosion en éclats."""
+    blade = polygon(x, y, [(-0.11, -0.10), (0.11, -0.10), (0.10, 0.70), (0.0, 0.92), (-0.10, 0.70)])
+    guard = polygon(x, y, [(-0.46, -0.10), (0.46, -0.10), (0.32, -0.22), (-0.32, -0.22)])
+    grip = box(x, y, 0.0, -0.40, 0.045, 0.16, r=0.02)
+    body = union(blade, guard, grip, circle(x, y, 0.0, -0.60, 0.075))
+    shards = None
+    for i in range(7):
+        a = math.radians(200 + i * 20)
+        r0, r1 = 0.50, 0.86
+        s = polygon(x, y, [(r0 * math.cos(a - 0.08), r0 * math.sin(a - 0.08) - 0.10), (r1 * math.cos(a), r1 * math.sin(a) - 0.10),
+                           (r0 * math.cos(a + 0.08), r0 * math.sin(a + 0.08) - 0.10)])
+        shards = s if shards is None else union(shards, s)
+    ringe = inter(ring(x, y, 0.0, -0.10, 0.40, 0.022), -y - 0.05)
+    return body, union(shards, ringe, capsule(x, y, 0.0, 0.0, 0.0, 0.66, 0.012))
+
+
+def emblem_vitalite_legendaire(x, y):
+    """Cœur de titan : cœur blindé d'où part une onde en deux anneaux."""
+    outer = heart(x, y, 0.0, -0.10, 1.10)
+    plate = heart(x, y, 0.0, -0.08, 0.80)
+    body = union(sub(outer, plate), inter(plate + 0.025, outer), box(x, y, 0.0, -0.10, 0.05, 0.36) * 0 + 9)
+    rivets = union(*[circle(x, y, 0.34 * math.cos(a), -0.10 + 0.34 * math.sin(a), 0.028) for a in (0.6, 2.54, 4.0, 5.4)])
+    body = union(body, rivets)
+    core = circle(x, y, 0.0, -0.12, 0.10)
+    waves = union(ring(x, y, 0.0, -0.10, 0.80, 0.016), ring(x, y, 0.0, -0.10, 0.94, 0.010))
+    return body, union(core, waves)
+
+
+def emblem_cadence_legendaire(x, y):
+    """Lame-tempête : une lame en croissant lancée devant, et l'onde tranchante qui la suit."""
+    blade = crescent(x, y, -0.24, -0.06, 0.62, 0.20, math.radians(-10))
+    body = inter(blade, box(x, y, 0, 0, 0.92, 0.92))
+    hilt = capsule(x, y, -0.70, -0.66, -0.50, -0.42, 0.07)
+    body = union(body, hilt)
+    wave = union(inter(ring(x, y, 0.12, -0.04, 0.66, 0.022), x - 0.30),
+                 inter(ring(x, y, 0.36, -0.04, 0.58, 0.016), x - 0.58),
+                 inter(ring(x, y, 0.58, -0.04, 0.48, 0.010), x - 0.80))
+    return body, union(wave, inter(np.abs(blade + 0.01) - 0.006, body + 0.02))
+
+
+def emblem_canalisation_legendaire(x, y):
+    """Catalyseur : cristal dans une monture, trois charges prêtes à exploser."""
+    crystal = polygon(x, y, [(0.0, 0.80), (0.28, 0.30), (0.22, -0.40), (0.0, -0.62), (-0.22, -0.40), (-0.28, 0.30)])
+    mount = union(inter(ring(x, y, 0.0, -0.20, 0.44, 0.06), -y - 0.05), box(x, y, 0.0, -0.66, 0.24, 0.06, r=0.03))
+    body = union(crystal, mount)
+    facets = union(capsule(x, y, 0.0, 0.70, 0.0, -0.50, 0.010), capsule(x, y, -0.22, 0.28, 0.20, -0.36, 0.008))
+    charges = union(*[circle(x, y, 0.62 * math.cos(a), 0.10 + 0.62 * math.sin(a), 0.085) for a in (0.35, 1.57, 2.79)])
+    sparks = union(*[star_burst(x, y, 0.62 * math.cos(a), 0.10 + 0.62 * math.sin(a), 0.05, 0.16, 4, 0.4) for a in (0.35, 1.57, 2.79)])
+    return body, union(inter(facets, crystal), charges, sparks)
+
+
+def emblem_armure_legendaire(x, y):
+    """Carapace d'épines : écu bombé hérissé de pointes."""
+    shell = circle(x, y, 0.0, -0.02, 0.56)
+    spikes = None
+    for i in range(10):
+        a = i * math.pi / 5 + math.pi / 10
+        c, s_ = math.cos(a), math.sin(a)
+        sp = polygon(x, y, [(0.50 * c - 0.11 * s_, -0.02 + 0.50 * s_ + 0.11 * c), (0.92 * c, -0.02 + 0.92 * s_),
+                            (0.50 * c + 0.11 * s_, -0.02 + 0.50 * s_ - 0.11 * c)])
+        spikes = sp if spikes is None else union(spikes, sp)
+    body = union(shell, spikes)
+    plates = union(ring(x, y, 0.0, -0.02, 0.36, 0.012), capsule(x, y, -0.36, -0.02, 0.36, -0.02, 0.010),
+                   capsule(x, y, 0.0, -0.38, 0.0, 0.34, 0.010))
+    core = circle(x, y, 0.0, -0.02, 0.10)
+    return body, union(inter(plates, shell), core)
+
+
+def emblem_recharge_legendaire(x, y):
+    """Pas de foudre : botte ailée qui laisse un éclair derrière elle."""
+    leg = box(x, y, 0.12, 0.20, 0.17, 0.40, r=0.06)
+    foot = smooth_union(box(x, y, 0.30, -0.30, 0.40, 0.14, r=0.08), leg, 0.10)
+    sole = box(x, y, 0.30, -0.46, 0.42, 0.04, r=0.02)
+    wing = union(*[capsule(x, y, -0.04, 0.32 - 0.12 * i, -0.40 - 0.08 * i, 0.58 - 0.04 * i, 0.05 - 0.008 * i) for i in range(3)])
+    body = union(foot, sole, wing)
+    strike = bolt(x, y, [(-0.20, -0.20), (-0.44, -0.30), (-0.34, -0.46), (-0.74, -0.62), (-0.60, -0.42), (-0.90, -0.40)], 0.022)
+    straps = union(box(x, y, 0.12, 0.40, 0.17, 0.012), box(x, y, 0.12, 0.10, 0.17, 0.012))
+    return body, union(strike, inter(straps, leg))
+
+
+def emblem_puissance_epique(x, y):
+    """Éclats du bourreau : hache de bourreau, deux éclats qui partent de la lame."""
+    haft = capsule(x, y, -0.52, -0.80, 0.22, 0.62, 0.055)
+    head = polygon(x, y, [(0.02, 0.20), (0.52, 0.58), (0.66, 0.14), (0.44, -0.18), (0.16, 0.02)])
+    body = union(haft, head, circle(x, y, -0.52, -0.80, 0.08))
+    edge = inter(np.abs(polygon(x, y, [(0.52, 0.58), (0.66, 0.14), (0.44, -0.18), (0.80, 0.20)]) ) - 0.012, head + 0.02)
+    shards = union(polygon(x, y, [(0.72, 0.40), (0.94, 0.62), (0.80, 0.34)]), polygon(x, y, [(0.62, -0.20), (0.86, -0.36), (0.66, -0.30)]))
+    return body, union(edge, shards)
+
+
+def emblem_cadence_epique(x, y):
+    """Danse des lames : trois lames en tourbillon autour d'un axe."""
+    blades = None
+    for i in range(3):
+        a = i * 2 * math.pi / 3 + 0.3
+        px, py = rot(x, y, a)
+        b = crescent(px, py, 0.0, 0.42, 0.40, 0.14, 0.0)
+        blades = b if blades is None else union(blades, b)
+    body = union(blades, circle(x, y, 0, 0, 0.16))
+    swirl = inter(ring(x, y, 0, 0, 0.84, 0.014), -(y + x * 0.3))
+    swirl2 = inter(ring(x, y, 0, 0, 0.92, 0.009), y - x * 0.3)
+    return body, union(swirl, swirl2, circle(x, y, 0, 0, 0.07))
+
+
+def emblem_vitalite_epique(x, y):
+    """Sang de la meute : croc et cœur, l'onde qui soigne en arc."""
+    outer = heart(x, y, 0.0, -0.06, 0.92)
+    inner = heart(x, y, 0.0, -0.04, 0.66)
+    fangs = union(polygon(x, y, [(-0.62, 0.62), (-0.42, 0.58), (-0.58, 0.10)]), polygon(x, y, [(0.62, 0.62), (0.42, 0.58), (0.58, 0.10)]))
+    body = union(sub(outer, inner), inter(inner + 0.02, outer), fangs)
+    core = circle(x, y, 0.0, -0.10, 0.09)
+    wave = inter(ring(x, y, 0.0, -0.06, 0.78, 0.014), -y - 0.10)
+    return body, union(core, wave)
+
+
+def emblem_armure_epique(x, y):
+    """Plaques réactives : écu à plaques qui renvoie une onde."""
+    plates = None
+    for i in range(3):
+        p = box(x, y, 0.0, 0.40 - 0.36 * i, 0.48 - 0.08 * i, 0.15, r=0.04)
+        plates = p if plates is None else union(plates, p)
+    rivets = union(*[circle(x, y, sx * (0.38 - 0.08 * i), 0.40 - 0.36 * i, 0.03) for i in range(3) for sx in (-1, 1)])
+    body = union(plates, rivets, polygon(x, y, [(-0.30, -0.52), (0.30, -0.52), (0.0, -0.86)]))
+    waves = union(inter(ring(x, y, 0.0, 0.0, 0.74, 0.016), y - 0.10), inter(ring(x, y, 0.0, 0.0, 0.88, 0.010), y - 0.20))
+    return body, waves
+
+
+def emblem_canalisation_epique(x, y):
+    """Résonance : diapason d'où part une onde."""
+    fork = union(box(x, y, -0.20, 0.20, 0.07, 0.48, r=0.04), box(x, y, 0.20, 0.20, 0.07, 0.48, r=0.04),
+                 inter(ring(x, y, 0.0, -0.28, 0.20, 0.07), y + 0.28), box(x, y, 0.0, -0.66, 0.06, 0.20, r=0.03))
+    body = fork
+    waves = union(*[inter(ring(x, y, 0.0, 0.40, 0.40 + 0.16 * i, 0.014 - 0.002 * i), np.abs(x) - 0.30 - 0.12 * i) for i in range(3)])
+    return body, union(waves, circle(x, y, 0.0, 0.40, 0.06))
+
+
+def emblem_recharge_epique(x, y):
+    """Arrivée fracassante : un pied qui frappe le sol, sol fendu et onde."""
+    shaft = polygon(x, y, [(-0.20, 0.70), (0.16, 0.70), (0.20, -0.04), (-0.20, -0.04)])
+    foot = smooth_union(box(x, y, 0.10, -0.16, 0.36, 0.13, r=0.10), circle(x, y, 0.40, -0.14, 0.15), 0.06)
+    cuff = box(x, y, -0.02, 0.66, 0.24, 0.07, r=0.03)
+    boot = union(smooth_union(shaft, foot, 0.08), cuff)
+    ground = box(x, y, 0.0, -0.40, 0.86, 0.06, r=0.02)
+    body = union(boot, ground)
+    cracks = union(bolt(x, y, [(-0.06, -0.46), (-0.20, -0.62), (-0.10, -0.74), (-0.26, -0.90)], 0.016),
+                   bolt(x, y, [(0.20, -0.46), (0.34, -0.66), (0.26, -0.82)], 0.014))
+    shock = union(inter(ring(x, y, 0.0, -0.40, 0.62, 0.014), y + 0.40), inter(ring(x, y, 0.0, -0.40, 0.80, 0.010), y + 0.40))
+    straps = union(box(x, y, -0.02, 0.36, 0.19, 0.012), box(x, y, -0.02, 0.12, 0.20, 0.012))
+    return body, union(cracks, shock, inter(straps, boot))
+
+
+ITEM_EMBLEMS = {
+    # id de l'objet (card_art.json > items) : (fonction, accent, teinte du métal)
+    "dague_phase": (emblem_dague_phase, (0.55, 0.88, 1.00), (0.82, 0.86, 0.92)),
+    "gant_surcharge": (emblem_gant_surcharge, VOLT, (0.74, 0.76, 0.80)),
+    "vampirisme_rouille": (emblem_vampirisme_rouille, BLOOD, (0.80, 0.62, 0.50)),
+    "finisher_explosif": (emblem_finisher_explosif, EMBER, (0.84, 0.86, 0.90)),
+    "cape_dernier_souffle": (emblem_cape_dernier_souffle, LIFE, (0.62, 0.58, 0.66)),
+    "puissance_legendaire": (emblem_puissance_legendaire, EMBER, (0.90, 0.86, 0.80)),
+    "vitalite_legendaire": (emblem_vitalite_legendaire, LIFE, (0.86, 0.82, 0.74)),
+    "cadence_legendaire": (emblem_cadence_legendaire, CYAN, (0.86, 0.88, 0.92)),
+    "canalisation_legendaire": (emblem_canalisation_legendaire, EMBER, (0.90, 0.80, 0.60)),
+    "armure_legendaire": (emblem_armure_legendaire, BLOOD, (0.76, 0.76, 0.80)),
+    "recharge_legendaire": (emblem_recharge_legendaire, VOLT, (0.88, 0.82, 0.66)),
+    # Épiques à effet (audit AAA constat 8, lot 2) : mêmes couleurs que leur effet en jeu
+    "puissance_epique": (emblem_puissance_epique, BLOOD, (0.80, 0.80, 0.84)),
+    "cadence_epique": (emblem_cadence_epique, BLOOD, (0.86, 0.88, 0.92)),
+    "vitalite_epique": (emblem_vitalite_epique, (0.95, 0.92, 0.84), (0.86, 0.78, 0.72)),
+    "armure_epique": (emblem_armure_epique, (0.80, 0.86, 0.94), (0.72, 0.74, 0.78)),
+    "canalisation_epique": (emblem_canalisation_epique, TURQUOISE, (0.90, 0.80, 0.60)),
+    "recharge_epique": (emblem_recharge_epique, (0.62, 0.84, 1.00), (0.84, 0.80, 0.70)),
+}
+
+
+# Objets à effet d'un héros : emblème du héros + médaillon propre à l'objet (à la place du glyphe de la pièce du kit).
+
+def badge_twin_boomerang(x, y):
+    """Deux lames en éventail."""
+    return union(*[polygon(*rot(x, y, a), [(0.0, 0.62), (0.12, 0.0), (0.0, -0.20), (-0.12, 0.0)]) for a in (-0.42, 0.42)])
+
+
+def badge_storm_blades(x, y):
+    """Couronne de douze lames."""
+    return union(star_burst(x, y, 0, 0, 0.36, 0.62, 12), ring(x, y, 0, 0, 0.20, 0.05) * 0 + 9) if False else \
+        sub(star_burst(x, y, 0, 0, 0.36, 0.62, 12), circle(x, y, 0, 0, 0.20))
+
+
+def badge_storm_rust(x, y):
+    """Étoile de l'ultime prise dans un crochet : l'Emprise arrachée puis reposée."""
+    star = union(polygon(x, y, [(0.0, 0.50), (0.10, 0.0), (0.0, -0.50), (-0.10, 0.0)]),
+                 polygon(x, y, [(0.50, 0.0), (0.0, 0.10), (-0.50, 0.0), (0.0, -0.10)]))
+    hook = inter(ring(x, y, 0, 0, 0.58, 0.07), np.maximum(x - 0.30, -y - 0.30))
+    return union(star, hook, polygon(x, y, [(0.30, 0.52), (0.50, 0.30), (0.20, 0.30)]))
+
+
+def badge_storm_undertow(x, y):
+    """Spirale qui aspire vers le centre."""
+    r = np.hypot(x, y)
+    a = np.arctan2(y, x)
+    spiral = np.abs(((r * 3.2 - a / math.pi) % 1.0) - 0.5) / 3.2 - 0.045
+    return union(inter(spiral, r - 0.62), circle(x, y, 0, 0, 0.12))
+
+
+def badge_echo_marks(x, y):
+    """Trois temps : un point d'impact et trois arcs d'écho qui s'en éloignent."""
+    arcs = union(*[inter(ring(x, y, -0.42, 0, 0.26 + 0.20 * i, 0.045), -(x + 0.30)) for i in range(3)])
+    return union(arcs, circle(x, y, -0.42, 0, 0.13))
+
+
+def badge_citadel_gravity(x, y):
+    """Rempart et deux flèches qui convergent vers lui."""
+    tower = box(x, y, 0, -0.10, 0.18, 0.34, r=0.02)
+    crenel = union(box(x, y, -0.12, 0.28, 0.06, 0.06), box(x, y, 0.12, 0.28, 0.06, 0.06))
+    arrows = union(polygon(x, y, [(-0.62, 0.0), (-0.34, 0.16), (-0.34, -0.16)]) * -1 * -1,
+                   capsule(x, y, -0.66, 0.0, -0.42, 0.0, 0.04),
+                   polygon(x, y, [(0.62, 0.0), (0.34, 0.16), (0.34, -0.16)]), capsule(x, y, 0.42, 0.0, 0.66, 0.0, 0.04))
+    left = polygon(x, y, [(-0.26, 0.0), (-0.48, 0.16), (-0.48, -0.16)])
+    right = polygon(x, y, [(0.26, 0.0), (0.48, 0.16), (0.48, -0.16)])
+    return union(tower, crenel, left, right, capsule(x, y, -0.68, 0.0, -0.44, 0.0, 0.04), capsule(x, y, 0.44, 0.0, 0.68, 0.0, 0.04))
+
+
+def badge_crown_pyres(x, y):
+    """Couronne à trois pointes, chacune une flamme."""
+    band = box(x, y, 0, -0.28, 0.48, 0.10, r=0.03)
+    pts = polygon(x, y, [(-0.48, -0.18), (-0.40, 0.36), (-0.20, 0.02), (0.0, 0.52), (0.20, 0.02), (0.40, 0.36), (0.48, -0.18)])
+    return union(band, pts)
+
+
+def badge_zero_point(x, y):
+    """Le zéro qui se referme et éclate."""
+    return union(ring(x, y, 0, 0, 0.30, 0.08), star_burst(x, y, 0, 0, 0.42, 0.64, 8, math.pi / 8) * 0 + sub(star_burst(x, y, 0, 0, 0.44, 0.64, 8, math.pi / 8), circle(x, y, 0, 0, 0.47)))
+
+
+ITEM_BADGES = {
+    # id de l'objet : (héros, glyphe du médaillon)
+    "boomerang_jumeau": ("fantassin", badge_twin_boomerang),
+    "tempete_elargie": ("fantassin", badge_storm_blades),
+    "storm_rust_legendaire": ("fantassin", badge_storm_rust),
+    "storm_undertow": ("fantassin", badge_storm_undertow),
+    "echo_marks_legendaire": ("demain_9", badge_echo_marks),
+    "zero_point": ("demain_9", badge_zero_point),
+    "citadel_gravity": ("breche", badge_citadel_gravity),
+    "crown_pyres": ("severe", badge_crown_pyres),
+}
+
+
+def render_glyph_badge(glyph_fn, accent, seed):
+    x, y = grid(EMBLEM_PX)
+    body = circle(x, y, 0, 0, 0.86)
+    glyph = glyph_fn(x / 1.25, y / 1.25) * 1.25
+    energy = union(glyph, ring(x, y, 0, 0, 0.74, 0.035))
+    return render_emblem(body, energy, accent, (0.22, 0.25, 0.30), seed=seed, bevel=0.08, glow=0.10)
+
+
+def main_items() -> None:
+    """emblem_item_<id>.png pour les objets à effet spécial (les autres emblèmes ne bougent pas)."""
+    x, y = grid(EMBLEM_PX)
+    for i, (item_id, (fn, accent, metal)) in enumerate(ITEM_EMBLEMS.items()):
+        body, energy = fn(x, y)
+        img = render_emblem(body, energy, accent, metal, seed=120 + i)
+        img.save(os.path.join(OUT, f"emblem_item_{item_id}.png"), optimize=True)
+        print("emblème objet", item_id)
+    for i, (item_id, (hero, glyph)) in enumerate(ITEM_BADGES.items()):
+        fn, accent, metal = EMBLEMS[hero]
+        body, energy = fn(x, y)
+        hero_img = render_emblem(body, energy, accent, metal, seed=11 + list(EMBLEMS).index(hero))
+        badge = render_glyph_badge(glyph, accent, seed=150 + i)
+        compose_kit_emblem(hero_img, badge).save(os.path.join(OUT, f"emblem_item_{item_id}.png"), optimize=True)
+        print("emblème objet", item_id)
+
+
 def main() -> None:
     os.makedirs(OUT, exist_ok=True)
     render_background().save(os.path.join(OUT, "art_bg.png"), optimize=True)
@@ -583,6 +957,9 @@ if __name__ == "__main__":
     import sys
     if "--kits" in sys.argv:
         main_kits()
+    elif "--items" in sys.argv:
+        main_items()
     else:
         main()
         main_kits()
+        main_items()

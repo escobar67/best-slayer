@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, fil « Audit AAA : lot de constats 1 », constat 21, suite) : **chaque objet à effet spécial a
+  son propre emblème** sur les cartes d'amélioration. Avant, les 6 légendaires de famille (#283) portaient l'icône de
+  l'objet de stats de leur famille (« Lame du Carnage » = épée de « Puissance brute ») et les objets d'une même pièce du
+  kit partageaient le médaillon. 25 emblèmes `assets/ui/cards/emblem_item_<id>.png` (`tools/art/gen_card_art.py
+  --items`, SDF numpy, code couleur de la bible : orange explosions, bleu foudre, rouge corps à corps) : 11 objets
+  génériques, 8 objets de héros (emblème du héros + médaillon propre à l'objet) et, d'avance, les 6 épiques à effet du
+  fil « lot de constats libres » (ids `*_epique`). `card_art.json > items`. Test `levelup_card_art_test.gd >
+  test_special_items_never_share_their_emblem` (vu échouer 19 fois avant). Captures avant / après
+  `production/qa/evidence/icones-objets-2026-12-10/` (`tools/qa/capture_icones_objets.gd`). Pas de data_version.
+  Constat 20 revérifié sans changement : verrou périmé abandonné après 180 s (`profile_service.gd`), message au coin
+  bas droit 5 s (`save_indicator.gd`).
 - 2026-12-10 (Claude, fil « Corriger la vie de l'Arcanique ») : **l'Astrarique fermée n'est plus intouchable** : elle
   encaisse ×0,1 des dégâts hors récupération et Étourdi (`bosses.json > astrarique > guard`, `boss_guard.gd`). État
   fermé lisible : coque violette autour d'elle qui s'illumine à chaque coup (`boss_guard_shell.gd` + shader), barre de
