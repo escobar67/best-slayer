@@ -60,3 +60,51 @@ func test_training_dummy_label3d_is_larger() -> void:
 	var label := dummy.find_children("*", "Label3D", true, false)
 	assert_int(label.size()).is_greater(0)
 	assert_int((label[0] as Label3D).font_size).is_greater_equal(DUMMY_LABEL_MIN)
+
+
+## Audit AAA 2026-12-09 constat 23, suite (lot 3, 2026-12-10) : le plancher de 18 px vaut pour tous les écrans
+## (accueil, chargement, salon, hub, marchand, crédits…), pas seulement le HUD. Seul l'outil de débogage réseau
+## (jamais vu par le joueur) est exempté.
+const FLOOR_EXEMPT := ["res://src/ui/net_debug_overlay.gd"]
+
+
+func _all_screen_files() -> Array:
+	var out: Array = ["res://src/levels/hub/hub.gd"]
+	for f: String in DirAccess.get_files_at("res://src/ui"):
+		if f.ends_with(".gd"):
+			out.append("res://src/ui/" + f)
+	return out
+
+
+func _literal_sizes_wide(path: String) -> Array:
+	var src := FileAccess.get_file_as_string(path)
+	var out: Array = []
+	for pattern: String in [
+		"font_size\"\\s*,\\s*(\\d+)\\s*\\)",
+		"\\b_label\\(\\s*(\\d+)\\s*,",
+		"\\b_label\\((?:[^,()\\n]|\\([^()\\n]*\\))*,\\s*(\\d+)\\s*[,)]",
+	]:
+		var re := RegEx.new()
+		re.compile(pattern)
+		for m in re.search_all(src):
+			var v := int(m.get_string(1))
+			if v >= 8:   # 0-7 : marges ou indices passés au même assistant, pas des tailles de texte
+				out.append(v)
+	return out
+
+
+func test_every_screen_has_no_literal_size_below_secondary_floor() -> void:
+	for path: String in _all_screen_files():
+		if path in FLOOR_EXEMPT:
+			continue
+		for v: int in _literal_sizes_wide(path):
+			assert_int(v).override_failure_message("%s : taille %d < %d" % [path, v, UiTheme.TEXT_SECONDARY_MIN]) \
+				.is_greater_equal(UiTheme.TEXT_SECONDARY_MIN)
+
+
+func test_arena_scene_items_label_reaches_floor() -> void:
+	var tscn := FileAccess.get_file_as_string("res://src/levels/arena/arena.tscn")
+	var re := RegEx.new()
+	re.compile("theme_override_font_sizes/font_size = (\\d+)")
+	for m in re.search_all(tscn):
+		assert_int(int(m.get_string(1))).is_greater_equal(UiTheme.TEXT_SECONDARY_MIN)

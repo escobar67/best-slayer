@@ -17,9 +17,23 @@
   `src/gameplay/bosses/laser_lock.gd`). Rendu refait : ruban en coordonnées monde collé à la gueule à chaque image après
   l'animation (`src/vfx/fx_follow.gd`, écart mesuré 0 m), shaders `laser_beam`, `laser_flare`, `laser_reticle`,
   brûlure au sol. Sons montés depuis la banque de Juan (`tools/audio/build_laser_crapaud_sfx.py`). Données
-  `bosses.json > mere_crachat > attacks > jet`, data_version 194. Tests `laser_lock_test.gd`,
+  `bosses.json > mere_crachat > attacks > jet`, data_version 195. Tests `laser_lock_test.gd`,
   `boss_new_attacks_test.gd`, `boss_retours_jeu_test.gd`. Captures `production/qa/evidence/laser-crapaud/`
   (`tools/qa/capture_laser_crapaud.gd -- apres`). Reste : rendu chez l'invité en coop non vérifié.
+- 2026-12-10 (Claude, fil « lot de constats libres », audit AAA constat 6, Cour de nuit) : **courbe en S de la Cour
+  de nuit** (`arena_grade.json > profiles.night.s_stops`), comme la Fonderie et le Radôme, mais centrée sur les tons
+  sombres de la scène : ombres plus noires à 0,08, pierre et personnages plus clairs à 0,3 ; noir, gris moyen et blanc
+  inchangés. Mesure sur la vue « vague » (`tools/qa/capture_eclairage.gd cour`) : luminance moyenne 0,125 → 0,124,
+  écart-type 0,073 → 0,085 (+16 %), 95e centile 0,26 → 0,31. Un premier essai à 0,22 / 0,75 assombrissait toute
+  l'image (moyenne 0,095) : la scène vit sous 0,4. Test `arena_grade_test.gd > test_night_has_an_s_curve...`.
+  Captures `production/qa/evidence/cour-courbe-s-2026-12-10/`. data_version 194.
+- 2026-12-10 (Claude, fil « Audit AAA : lot de constats 3 ») : **constat 23 étendu à tous les écrans** : 46 tailles
+  de texte sous 18 px relevées à 18 (accueil, lancement, chargement, salon coop, hub, marchand, méta, crédits,
+  entraînement, `levelup_ui` hors bande, `arena.tscn` Items) ; garde-fou `text_size_floor_test.gd` sur tout `src/ui`
+  et `hub.gd` (exempté : `net_debug_overlay.gd`). Cartes d'amélioration : la ligne de rareté ne se coupe plus au
+  milieu du nom (« SUPER » / « RARE »), `LevelupCard.rarity_text` (espaces insécables), test
+  `levelup_rarity_line_test.gd`. Revérifié sur main : 18 (hub, plus de chevauchement). Captures
+  `production/qa/evidence/textes-18px-2026-12-10/`. Aucune donnée JSON touchée (pas de data_version).
 - 2026-12-10 (Claude, retours en jeu sur les boss + Tireur) : **Mère-Crachat** : vrai laser depuis l'os `canon`
   (`src/vfx/laser_beam_fx.gd`, bloc `jet > beam` de `bosses.json`, `MereCrachat.beam_reach`), canon rigide qui rentre
   avant la fermeture de la bouche (`rig_boss_tripo.py`), pieds plantés par IK et clips de crapaud (saut « hop », écrasement

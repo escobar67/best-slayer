@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"data_version": 194,
+	"data_version": 195,
 	"files": {
 		"arena_waves": "arena_waves.json",
 		"loot_items": "loot_items.json",

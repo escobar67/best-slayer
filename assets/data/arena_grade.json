@@ -44,7 +44,15 @@
 			"shadow": "#03070D",
 			"mid": "#7C8088",
 			"mid_at": 0.5,
-			"highlight": "#FFF5E4"
+			"highlight": "#FFF5E4",
+			"_doc_s_stops": "Courbe en S de la Cour de nuit (constat 6), centrée sur les tons de la scène (sombres) : ombres plus noires (0,08), tons moyens de la pierre et des personnages plus clairs (0,3) ; noir, gris moyen et blanc inchangés.",
+			"s_stops": [
+				[0.0, "#03070D"],
+				[0.08, "#12161D"],
+				[0.3, "#585D66"],
+				[0.5, "#7C8088"],
+				[1.0, "#FFF5E4"]
+			]
 		},
 		"day": {
 			"shadow": "#0C2130",
