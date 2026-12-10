@@ -37,6 +37,11 @@ uniform float body_alpha = 0.82;
 // Taille des cellules de lave / de bulles (m)
 uniform float cell_m = 0.55;
 uniform float flow_speed = 0.35;
+// Brûlure de la foudre : nombre de fissures en étoile et largeur de leur trait (m)
+uniform float crack_count = 9.0;
+uniform float crack_width_m = 0.05;
+// Acide : profondeur du bord rongé (part du rayon)
+uniform float acid_bite = 0.12;
 // Mode photosensible : crépitement de la foudre adouci (pas de clignotement franc)
 uniform float photo = 0.0;
 
@@ -162,7 +167,7 @@ void fragment() {
 		// --- Foudre -----------------------------------------------------------------------------------------------
 		float k = floor(TIME * mix(14.0, 4.0, photo));
 		float flick = mix(step(0.35, fract(sin(k * 12.9898 + seed) * 43758.5)), 0.75, photo);
-		vec2 su = rot(q / extent, seed * 6.28 + k * 0.0) * 0.5 + 0.5;
+		vec2 su = rot(q / extent, seed * 6.28) * 0.5 + 0.5;
 		vec4 g = texture(ground_tex, su);
 		// Arcs : une toile de l'atlas (G), tournée à chaque éclat
 		vec2 au = rot(q * 0.55, k * 1.7 + seed) * 0.5 + 0.5;
@@ -172,41 +177,73 @@ void fragment() {
 		float front = 1.0 - charge;
 		float crawl = smoothstep(front - 0.05, front + 0.25, r) * inside;
 		float runes = exp(-pow((rr - 0.88) / 0.03, 2.0)) * (0.5 + 0.5 * step(0.5, fract(ang * 6.0 / 3.14159 + TIME * 0.6)));
-		float charge_glow = (arcs * crawl * flick * 1.6 + runes * 0.8) * charge * (1.0 - burst * 0.0);
-		// Après l'éclat : brûlure étoilée bleu-noir et veines qui crépitent puis s'éteignent
-		float scar = smoothstep(0.1, 0.7, g.r) * (1.0 - smoothstep(0.9, 1.35, r));
-		// Seconde toile d'arcs, tournée dans l'autre sens : les veines qui crépitent dans la brûlure
-		vec2 au2 = rot(q * 0.8, -k * 2.3 + seed * 3.0) * 0.5 + 0.5;
-		float veins = texture(atlas_tex, (clamp(au2, 0.02, 0.98) + vec2(1.0) - cellv) * 0.5).g * scar * flick;
+		float charge_glow = (arcs * crawl * flick * 1.6 + runes * 0.8) * charge * (1.0 - after);
+		// Après l'éclat (2e passe du 2026-12-10 : « des nuages bleus au sol ») : résidu sombre net, fissures fines en étoile
+		// depuis le centre qui crépitent (impulsions qui courent vers le bout), et de RARES arcs.
+		float residue = smoothstep(0.08, 0.5, g.r) * (1.0 - smoothstep(0.8, 1.15, r));
+		float an = ang + (nz(vec2(r * 1.3 + seed, seed * 3.7)) - 0.5) * 0.5;   // fissures qui zigzaguent
+		float sect = an * crack_count / 6.28318;
+		float idx = floor(sect + 0.5);
+		float len = 0.45 + 0.5 * fract(sin(idx * 91.7 + seed * 13.0) * 43758.5);
+		float dist_m = abs(sect - idx) * 6.28318 / crack_count * r * radius_m;   // distance au trait (m)
+		float width_m = crack_width_m * (1.0 - smoothstep(0.0, len, r) * 0.7);
+		float crack = (1.0 - smoothstep(width_m * 0.3, width_m, dist_m)) * (1.0 - smoothstep(len * 0.85, len, r))
+				* smoothstep(0.03, 0.08, r);
+		// Branches plus courtes, décalées d'un demi-secteur, qui partent du milieu des fissures
+		float sect2 = an * crack_count * 2.0 / 6.28318 + 0.5;
+		float idx2 = floor(sect2 + 0.5);
+		float len2 = 0.25 + 0.45 * fract(sin(idx2 * 47.3 + seed * 7.0) * 43758.5);
+		float dist2 = abs(sect2 - idx2) * 6.28318 / (crack_count * 2.0) * r * radius_m;
+		float branch = (1.0 - smoothstep(width_m * 0.2, width_m * 0.7, dist2))
+				* smoothstep(0.3, 0.4, r) * (1.0 - smoothstep(len2 * 0.85 + 0.2, len2 + 0.2, r));
+		float cracks = max(crack, branch * 0.8);
+		float pulse = smoothstep(0.6, 1.0, fract(r * 3.0 - TIME * mix(5.0, 1.5, photo) + fract(idx * 0.37)));
+		float crackle = cracks * (0.45 + 0.55 * mix(pulse, 0.6, photo));
+		float rare = step(0.82, fract(sin(k * 7.31 + seed * 3.0) * 43758.5));          // un éclat sur six environ
 		float live = (1.0 - smoothstep(0.0, 0.85, death));
 		// Teinte franche : un bleu trop poussé vire au blanc sous AgX (vu le 2026-12-10)
 		vec3 cold = tint.rgb;
-		col = dark.rgb * scar * after;
-		col += cold * (charge_glow + (veins + arcs * scar * flick * 0.6) * live * after) * energy;
+		col = dark.rgb * residue * after;
+		col += cold * charge_glow * energy;
+		col += mix(cold, hot.rgb, smoothstep(0.5, 1.0, crackle)) * (crackle * 1.6 + arcs * residue * rare * 0.8)
+				* live * after * energy;
 		col += mix(cold, vec3(1.0), 0.3) * burst * burst * 1.4 * (1.0 - smoothstep(0.0, 1.0, r));
 		float ring = exp(-pow((rr - 0.97) / 0.05, 2.0));
 		col += cold * ring * rim_energy * (0.4 * charge * (1.0 - after) + 0.8 * burst);
-		alpha = max(scar * 0.85 * after * (1.0 - smoothstep(0.5, 1.0, death)),
-			clamp(charge_glow + veins * live * after + ring * (charge + burst) * 0.6 + burst * (1.0 - r), 0.0, 1.0));
+		alpha = max(residue * 0.88 * after * (1.0 - smoothstep(0.5, 1.0, death)),
+			clamp(charge_glow + (crackle + arcs * residue * rare * 0.5) * live * after + ring * (charge + burst) * 0.6
+				+ burst * (1.0 - r), 0.0, 1.0));
 	} else {
-		// --- Acide ------------------------------------------------------------------------------------------------
+		// --- Acide (2e passe du 2026-12-10 : liquide corrosif vivant) ---------------------------------------------
 		vec2 flow = vec2(fbm(wm * 0.4 + vec2(t * 0.5, 0.0)), fbm(wm * 0.4 + vec2(0.0, t * 0.4) + 0.3)) - 0.5;
+		// Bord rongé : contour très irrégulier, qui avance et recule lentement
+		float bite = fbm(vec2(ang * 0.9 + seed * 2.0, t * 0.3)) - 0.5;
+		float ra = r + bite * acid_bite + (fbm(wm * 1.4) - 0.5) * acid_bite * 0.6;
+		float in_a = 1.0 - smoothstep(0.9, 0.97, ra);
 		vec3 v = voronoi(wm / (cell_m * 0.7) + flow * 0.8 + seed * 3.0);
-		// Bulles : chaque cellule gonfle puis crève à son rythme
-		float ph = fract(TIME * (0.35 + v.z * 0.5) + v.z * 3.1);
-		float bub_r = 0.15 + 0.3 * ph;
-		float bubble = smoothstep(bub_r + 0.05, bub_r, v.x) * smoothstep(bub_r - 0.08, bub_r - 0.02, v.x)
-				* (1.0 - smoothstep(0.85, 1.0, ph)) * step(0.45, v.z);
-		float caustic = pow(1.0 - smoothstep(0.0, 0.12, v.y), 2.0) * 0.6;
-		float sheen = smoothstep(0.55, 0.85, fbm(wm * 0.7 + flow + vec2(t, -t) * 0.4));
-		float men = exp(-pow((rr - 0.92) / 0.05, 2.0));
-		float foam = smoothstep(0.55, 0.75, nz(wm * 1.3 + vec2(t * 0.3))) * exp(-pow((rr - 0.98) / 0.08, 2.0));
-		vec3 body = mix(dark.rgb, tint.rgb * 0.25, 0.5 + 0.5 * fbm(wm * 0.3 + t * 0.2));
-		vec3 glow = tint.rgb * (caustic * 0.8 + sheen * 0.6 + bubble * 1.6) * energy * inside;
-		vec3 rimc = mix(tint.rgb, hot.rgb, 0.4) * (men * rim_energy + foam * 1.5);
+		// Bulles : chaque cellule gonfle puis crève (éclair bref au moment où elle crève)
+		float ph = fract(TIME * (0.4 + v.z * 0.6) + v.z * 3.1);
+		float bub_r = 0.12 + 0.36 * ph;
+		float ring_b = smoothstep(bub_r + 0.06, bub_r, v.x) * smoothstep(bub_r - 0.1, bub_r - 0.03, v.x);
+		float cap = (1.0 - smoothstep(0.0, bub_r, v.x)) * 0.35;                       // dôme de la bulle
+		float popping = smoothstep(0.82, 0.9, ph) * (1.0 - smoothstep(0.9, 1.0, ph));
+		float bubble = (ring_b + cap) * (1.0 - smoothstep(0.85, 0.92, ph)) * step(0.3, v.z) + popping * ring_b * 3.0;
+		// Surface visqueuse : veines lumineuses qui coulent et scintillements qui glissent
+		float caustic = pow(1.0 - smoothstep(0.0, 0.1, v.y), 2.0);
+		float sheen = smoothstep(0.5, 0.8, fbm(wm * 0.7 + flow + vec2(t, -t) * 0.4));
+		float glint = pow(nz(wm * 2.6 + vec2(t * 0.9, -t * 0.6)) * nz(wm * 3.3 - vec2(t * 0.5, t * 0.8)) * 1.8, 6.0);
+		// Ménisque vif et écume sur le bord rongé ; anneau sombre de sol attaqué juste au-delà
+		float men = exp(-pow((ra - 0.9) / 0.04, 2.0));
+		float foam = smoothstep(0.5, 0.7, nz(wm * 1.6 + vec2(t * 0.4))) * exp(-pow((ra - 0.95) / 0.07, 2.0));
+		float etched = exp(-pow((ra - 1.05) / 0.08, 2.0)) * (0.5 + 0.5 * nz(wm * 2.2));
+		vec3 body = mix(dark.rgb, tint.rgb * 0.3, 0.45 + 0.55 * fbm(wm * 0.3 + t * 0.2));
+		vec3 glow = (tint.rgb * (caustic * 0.9 + sheen * 0.7) + mix(tint.rgb, hot.rgb, 0.6) * (bubble * 1.4 + glint * 2.0))
+				* energy * in_a;
+		vec3 rimc = mix(tint.rgb, hot.rgb, 0.45) * (men * rim_energy + foam * 1.6);
 		float evap = 1.0 - smoothstep(0.0, 0.8, death);
-		col = body + glow * evap + rimc * evap + vec3(0.8, 1.0, 0.7) * heat_flash * inside * 0.5;
-		alpha = max(inside * body_alpha, max(men, foam)) * (0.35 + 0.65 * evap);
+		col = body * in_a + glow * evap + rimc * evap + vec3(0.8, 1.0, 0.7) * heat_flash * in_a * 0.5;
+		col = mix(col, dark.rgb * 0.5, etched * (1.0 - in_a));
+		alpha = max(max(in_a * body_alpha, max(men, foam)), etched * 0.55) * (0.35 + 0.65 * evap);
 	}
 	ALBEDO = col;
 	ALPHA = clamp(alpha * dissolve, 0.0, 1.0);

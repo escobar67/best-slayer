@@ -20,7 +20,19 @@ static var _events: RefCounted
 static func events() -> RefCounted:
 	if _events == null:
 		_events = CombatEvents.new()
+		_rebind_feedback()
 	return _events
+
+
+## Émetteur recréé (script de Combat rechargé) : Feedback s'y rebranche tout de suite, sans attendre sa prochaine
+## image. Un coup porté dans la même image restait sinon sans recul ni chiffre (CI, hit_common_recoil_test, 2026-12-10).
+static func _rebind_feedback() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return
+	var feedback := tree.root.get_node_or_null("Feedback")
+	if feedback != null and feedback.has_method("_bind_combat_events"):
+		feedback.call("_bind_combat_events")
 
 
 ## Résout et applique le paquet. Renvoie les dégâts infligés (0 = coup ignoré).
