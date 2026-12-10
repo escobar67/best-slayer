@@ -16,7 +16,7 @@ extends Node3D
 ## `audio.json`.
 
 const GATE_SHADER := preload("res://assets/shaders/fx_wave_gate.gdshader")
-const TEAR_SHADER := preload("res://assets/shaders/fx_wave_tear.gdshader")
+const FxPortal := preload("res://src/vfx/aaa/fx_portal.gd")
 
 ## Réglages d'aspect (`gates.look`) : width, height, frame, chevrons, chevron_size, chevron_gap, energy_announce,
 ## energy_open, fade, light_energy, light_range, stone, stone_color, ground_reach, stone_hidden (vrai quand la carte a des portails bâtis : pas d'encadrement de pierre qui apparaît).
@@ -28,8 +28,12 @@ var announcing := false
 var _frame_mat: ShaderMaterial
 var _veil_mat: ShaderMaterial
 ## Déchirure (`look.style` = "tear", avis extérieur du 2026-12-05) : fente verticale qui s'ouvre en `look.open_time` s,
-## à la place de l'arche et du voile. `_open` va de 0 (fermée) à 1 (ouverte).
-var _tear_mat: ShaderMaterial
+## à la place de l'arche et du voile. `_open` va de 0 (fermée) à 1 (ouverte). Depuis le 2026-12-10 (audit AAA, constat
+## 16, « trop primaire ») : portail en couches `fx_portal.gd` (fissure qui se déchire, lisière incandescente,
+## distorsion, aspiration, éclairs, sol fendu, lumière qui pulse, flash et gerbe à chaque ennemi qui sort, implosion à
+## la fermeture), réglé par `look.fx`.
+var _tear: Node3D
+var _tear_energy := 0.0
 var _open := 0.0
 var _ground_mat: ShaderMaterial
 ## Sons demandés par la porte, dans l'ordre (`gate_announce`, `gate_open`). Sert aux tests seulement : le service
@@ -76,25 +80,8 @@ func _build() -> void:
 	_stone_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var tear := is_tear()
 	if tear:
-		width = float(look.get("tear_width", 2.5))
-		_tear_mat = ShaderMaterial.new()
-		_tear_mat.shader = TEAR_SHADER
-		_tear_mat.set_shader_parameter("color", Color(color, 1.0))
-		_tear_mat.set_shader_parameter("width", width)
-		_tear_mat.set_shader_parameter("height", float(look.get("tear_height", 4.0)))
-		_tear_mat.set_shader_parameter("max_open", float(look.get("tear_open", 0.34)))
-		_tear_mat.set_shader_parameter("open", 0.0)
-		_tear_mat.set_shader_parameter("energy", 0.0)
-		var slit := MeshInstance3D.new()
-		slit.name = "Tear"
-		var quad := QuadMesh.new()
-		var th := float(look.get("tear_height", 4.0))
-		quad.size = Vector2(width * 1.6, th)   # marge de côté pour le halo autour de la fente
-		slit.mesh = quad
-		slit.material_override = _tear_mat
-		slit.position.y = float(look.get("tear_lift", 0.15)) + th * 0.5
-		slit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(slit)
+		_build_tear()
+		return
 	# Porte bâtie dans le décor (`wave_gate_portal.gd`, 2026-12-03) : la pierre est déjà là, pas d'encadrement fantôme
 	if not tear and not bool(look.get("stone_hidden", false)):
 		var stone_arch := MeshInstance3D.new()
@@ -156,6 +143,25 @@ func _build() -> void:
 	_apply()
 
 
+## Déchirure : le portail en couches remplace l'arche, le voile, la lueur au sol et les chevrons (ses veines au sol
+## portent vers le centre de l'arène). Mesures de `look` (tear_height, tear_width × tear_open, tear_lift) reprises dans
+## `look.fx` si elles n'y sont pas.
+func _build_tear() -> void:
+	var fx_cfg: Dictionary = (look.get("fx", {}) as Dictionary).duplicate() if look.get("fx") is Dictionary else {}
+	if not fx_cfg.has("length"):
+		fx_cfg["length"] = float(look.get("tear_height", 4.0))
+	if not fx_cfg.has("half_width"):
+		fx_cfg["half_width"] = float(look.get("tear_width", 2.5)) * float(look.get("tear_open", 0.34)) * 0.5
+	if not fx_cfg.has("lift"):
+		fx_cfg["lift"] = float(look.get("tear_lift", 0.15))
+	var fx := FxPortal.new()
+	fx.configure(fx_cfg, color, FxPortal.SHAPE_TEAR)
+	fx.name = "Tear"
+	fx.watch_spawns = true
+	add_child(fx)
+	_tear = fx
+
+
 ## Vrai si la porte est une déchirure (`look.style` = "tear") plutôt qu'une arche.
 func is_tear() -> bool:
 	return str(look.get("style", "arch")) == "tear"
@@ -212,9 +218,10 @@ func set_color(c: Color) -> void:
 	_frame_mat.set_shader_parameter("color", Color(c, 1.0))
 	_veil_mat.set_shader_parameter("color", Color(c, 1.0))
 	_ground_mat.set_shader_parameter("color", Color(c, 1.0))
-	if _tear_mat != null:
-		_tear_mat.set_shader_parameter("color", Color(c, 1.0))
-	_light.light_color = c
+	if _tear != null:
+		_tear.call("set_color", c)
+	if _light != null:
+		_light.light_color = c
 
 
 func _process(delta: float) -> void:
@@ -227,18 +234,25 @@ func _process(delta: float) -> void:
 		var t := float(look.get("close_time", 0.5)) if _closing else float(look.get("open_time", 1.0))
 		_open = move_toward(_open, goal, delta / maxf(t, 0.01))
 	_apply()
-	if _closing and _energy <= 0.0 and (not is_tear() or _open <= 0.0):
+	if is_tear():
+		# énergie de la fente : pleine pendant l'annonce, `look.fx.energy_open` pendant la vague, suit la fermeture
+		var fx_cfg: Dictionary = look.get("fx", {}) if look.get("fx") is Dictionary else {}
+		var goal_e := _open if _closing else (1.0 if announcing else float(fx_cfg.get("energy_open", 0.85)))
+		_tear_energy = goal_e if _closing else move_toward(_tear_energy, goal_e, delta * 2.0)
+		_tear.call("drive", _open, _tear_energy)
+		if _closing and _open <= 0.0 and bool(_tear.call("finished")):
+			queue_free()
+		return
+	if _closing and _energy <= 0.0:
 		queue_free()
 
 
 func _apply() -> void:
+	if _tear != null:
+		return
 	_frame_mat.set_shader_parameter("energy", _energy)
 	_veil_mat.set_shader_parameter("energy", _energy)
 	_ground_mat.set_shader_parameter("energy", _energy)
-	if _tear_mat != null:
-		# la déchirure garde sa lisière pleine pendant la vague (energy_open est fait pour le voile d'une arche)
-		_tear_mat.set_shader_parameter("energy", clampf(_energy / maxf(float(look.get("energy_open", 0.55)), 0.01), 0.0, 1.0) if not _closing else _open)
-		_tear_mat.set_shader_parameter("open", _open)
 	_stone_mat.albedo_color.a = clampf(_energy * 1.6, 0.0, 1.0)   # la pierre apparaît plus vite que la lueur
 	_light.light_energy = float(look.get("light_energy", 2.0)) * _energy
 	_light.visible = _energy > 0.01

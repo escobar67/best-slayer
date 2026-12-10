@@ -11,6 +11,25 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA constat 16, portails AAA ; retour de Juan David « même le portail d'apparition est
+  trop primaire ») : **déchirures de vague et portail de la Faille refaits en couches** (`src/vfx/aaa/fx_portal.gd`).
+  Couches : distorsion de l'espace (relit l'écran, réfraction colorée), fente (fissure incandescente qui court dans
+  l'air puis se déchire, bords irréguliers, filet blanc-chaud, langues de lumière, vide intérieur aspiré, éclairs
+  internes ; vortex tournant pour la Faille), grande lueur, sol brûlé fendu de veines qui pulsent (cercle de runes
+  tournant sous la Faille), traits aspirés, braises, lumière qui pulse et éclaire le sol. Chaque ennemi né à moins de
+  `spawn_radius` m d'une porte (groupe `enemy`, donc aussi chez l'invité) : flash, gerbe éjectée vers l'arène, onde au
+  sol, pic de lumière. Fermeture : la fente se résorbe puis implose ; le portail de la Faille se résorbe sur place
+  quand son point d'intérêt disparaît (`FxPortal.release`, hôte et invité). Mode photosensible : pas d'éclairs, éclats
+  réduits, un flash au plus toutes les 0,34 s. Shaders `fx_portal_{rift,distort,ground,sprite,mote}.gdshader`
+  (l'ancien `fx_wave_tear.gdshader` est supprimé ; l'arche reste pour `look.style` = "arch"). Textures : Kenney
+  Particle Pack (CC0, via OpenGameArt ; `assets/vfx/textures/kenney/LICENSE.txt`) et `fx_cracks.png`
+  (`tools/vfx/gen_portal_textures.py`). Réglages : `arena_waves.json > gates > look > fx` et `> rift > look`
+  (décisions gardées : 4 portes au plus, déchirures temporaires, Faille violette, un son par groupe).
+  `data_version` 178. Tests : `tests/unit/vfx/fx_portal_test.gd` (8 cas), `wave_gates_flow_test` attend l'implosion.
+  Preuves Vulkan (lavapipe) avant/après : `production/qa/evidence/vfx-aaa-portails-2026-12-10/` (`avant-*`, `apres-*`,
+  planche `planche-avant-apres.jpg`), tutoriel (`tuto-*`) et invité en coop (`invite-*`, OpenGL) ; capture
+  `tools/qa/capture_portails_aaa.gd` et `capture_portails_invite.gd`. Reste à juger en jeu : intensité de la
+  distorsion en mouvement, lisibilité de 4 portes + Faille dans une grosse vague, vortex `rift_swirl` (réduit à 0,55).
 - 2026-12-10 (Claude, audit AAA constat 16, retour de Juan David « la flaque feu n'est pas bien ») : **zones au sol
   et coups d'élément refaits en couches**. Nouveau module `src/vfx/aaa/fx_ground_zone.gd`, posé par `hazard.gd` à
   côté de la zone (nœud du groupe `fx`, marqué `fx_local`, jamais répliqué ; le genre vient de la couleur, donc
