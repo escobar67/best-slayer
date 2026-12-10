@@ -34,6 +34,7 @@ const Transformations := preload("res://src/gameplay/items/transformations.gd")
 const ItemPickupFx := preload("res://src/vfx/item_pickup_fx.gd")
 const TransformationAura := preload("res://src/vfx/transformation_aura.gd")
 const HeroLight := preload("res://src/vfx/hero_light.gd")
+const ItemBehaviors := preload("res://src/gameplay/items/item_behaviors.gd")
 const HeroAccent := preload("res://src/vfx/hero_accent.gd")
 
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
@@ -287,6 +288,13 @@ var _skill_part: RefCounted = HeroSkillScript.new(self)
 var _hurt_part: RefCounted = HeroHurtScript.new(self)
 var _items_part: RefCounted = HeroItemsScript.new(self)
 var _sheet_part: RefCounted = HeroSheetScript.new(self)
+const HeroAttackScript := preload("res://src/gameplay/player/hero_attack.gd")
+const HeroPlungeScript := preload("res://src/gameplay/player/hero_plunge.gd")
+const HeroRushScript := preload("res://src/gameplay/player/hero_rush.gd")
+## Partie 3 (même forme) : attaque de base, attaque sautée, ruées et dash.
+var _attack_part: RefCounted = HeroAttackScript.new(self)
+var _plunge_part: RefCounted = HeroPlungeScript.new(self)
+var _rush_part: RefCounted = HeroRushScript.new(self)
 ## Lame d'acier et rallonge d'énergie de l'épée du Fantassin (relais de `HeroHitPresent`, lus par les tests et outils).
 var _sword_mesh: MeshInstance3D:
 	get:
@@ -337,6 +345,9 @@ var _transfo_aura: Node3D
 var _replaying_items := false
 ## Bastion (`bulwark_pulse`) : tick de simulation à partir duquel l'onde peut repartir.
 var _bulwark_ready_tick := 0
+## Effets de comportement des légendaires génériques (audit AAA 2026-12-09, constat 8 ; `item_behaviors.gd`)
+var _item_fx: RefCounted = ItemBehaviors.new(self)
+var _dash_from := Vector3.ZERO
 ## Instants (ms) des textes de prise d'objet encore visibles : présentation seulement, pour les empiler.
 var _pickup_text_ms: Array[int] = []
 ## Jauge d'ultime (modèle pur, GDD F2) ; `ult_charge` reste la valeur lue par le HUD et la suspension.
@@ -376,6 +387,7 @@ func _ready() -> void:
 	_load_hero()
 	_moves = HeroMoves.new(self, hero_id, hero.get("combos", {}), Roster.COLORS.get(hero_id, Color.WHITE))
 	_ult.changed.connect(func(value: float, maximum: float) -> void: ultimate_changed.emit(value, maximum))
+	skill_used.connect(_item_fx.on_skill_used)   # Catalyseur (skill_empower)
 	_ult.filled.connect(func() -> void: _flash(Color(1.0, 0.6, 0.15)))
 	# Dash propre au héros (fiche JSON > dash) ; l'attaque en dash vient de la fiche (> dash_attack, fusionnée au chargement)
 	var hero_dash: Dictionary = hero.get("dash", {})
@@ -827,7 +839,7 @@ func _step(delta: float) -> void:
 		and _dash_cd_ticks <= 0 and _stagger_ticks <= 0 and not _breche_locked()
 		and (is_on_floor() or not _air_dash_used))
 	if frame.has(InputFrame.ATTACK) and not ram_input:
-		_request_attack()
+		_attack_part.request()
 	if frame.has(InputFrame.SKILL):
 		_use_skill()
 	if frame.has(InputFrame.ULTIMATE):
@@ -839,23 +851,23 @@ func _step(delta: float) -> void:
 		# Audit 2026-12-04, point 56 (GDD Contrôleur règle 3, « Annule une attaque en cours » ; GDD Héros & compétences >
 		# Règles communes) : le dash annule aussi la ruée d'un coup chargé (Estoc, Élan), pas seulement sa charge
 		_strike_ticks_left = 0
-		_cancel_attack()
+		_attack_part.cancel()
 		_dash_buffer = 0
-		_start_dash(input_dir)
+		_rush_part.start_dash(input_dir)
 		if ram_input and frame.has(InputFrame.ATTACK):
-			_request_attack()
+			_attack_part.request()
 	elif _strike_ticks_left > 0:
-		_process_dash_strike()
+		_rush_part.process_strike()
 	elif is_dashing:
 		if jump_pressed and _can_jump() and not _ram_armed:
-			_end_dash()          # saut pendant le dash : le dash s'arrête, l'élan horizontal est gardé
+			_rush_part.end_dash()          # saut pendant le dash : le dash s'arrête, l'élan horizontal est gardé
 			_jump_buffer = 0
 			_do_jump()
 		else:
-			_process_dash(delta)
+			_rush_part.process_dash(delta)
 	else:
-		_process_attack(delta)
-		_process_strike_recover()
+		_attack_part.process(delta)
+		_rush_part.process_strike_recover()
 		_process_movement(delta, input_dir, jump_pressed)
 		if _plunging:
 			if _plunge_windup > 0:
@@ -869,21 +881,21 @@ func _step(delta: float) -> void:
 		if _moves.diving:
 			_moves.tick_dive()
 		if _air_cast_left > 0:
-			_process_air_cast()
+			_plunge_part.process_air_cast()
 		if dash_pressed and _dash_ready():
-			_cancel_attack()  # dash-cancel : on garde le combo en cours (technique avancée)
+			_attack_part.cancel()  # dash-cancel : on garde le combo en cours (technique avancée)
 			_dash_buffer = 0
-			_start_dash(input_dir)
+			_rush_part.start_dash(input_dir)
 			if ram_input and frame.has(InputFrame.ATTACK):
-				_request_attack()
+				_attack_part.request()
 
 	var dash_start := global_position
 	_slide_and_record()
 	if is_dashing and hero_id == "breche":
-		_finish_ram_tick(dash_start)
+		_rush_part.finish_ram_tick(dash_start)
 
 	if _plunging and is_on_floor():
-		_plunge_land()
+		_plunge_part.land()
 	if _moves.diving and is_on_floor():
 		_moves.dive_land()
 	if is_on_floor():
@@ -1033,103 +1045,29 @@ func reset_skill_cooldown() -> void:
 	_skill_cooldown_left = 0.0
 
 
+## Départ du dash vers `input_dir` (relais de `HeroRush.start_dash`).
 func _start_dash(input_dir: Vector3) -> void:
-	_moves.cancel()
-	_clear_combo_flags()
-	_dash_direction = input_dir if input_dir.length() > 0.1 else -body.global_basis.z
-	_dash_direction.y = 0.0
-	_dash_direction = _dash_direction.normalized()
-	is_dashing = true
-	_read_this_dash = false
-	Audio.play("severe_glisse" if levitates() else _attack_sfx("dash", "dash"), global_position)
-	if hero_id == "severe" and SevereFx.enabled(self):
-		SevereFx.dash(get_parent(), global_position, _dash_direction, self)
-	elif hero_id == "demain_9" and DemainFx.enabled(self):
-		DemainFx.dash(get_parent(), self, global_position, _dash_direction)
-	elif hero_id == "breche" and BrecheFx.enabled(self):
-		if BrecheFx.aaa():
-			BrecheFx.ram_start(get_parent(), self, global_position, _dash_direction)
-		else:
-			BrecheFx.rift(get_parent(), global_position, 2.0, 0.9, 0.35)
-			BrecheFx.float_chips(get_parent(), global_position, 5, 0.6, 0.6)
-	elif hero_id != "fantassin":
-		Fx.ground_hit(get_parent(), global_position, 1.4 if hero_id == "breche" else 0.65, Color(Roster.COLORS[hero_id], 0.8))
-		ImpactSparks.spawn(get_parent(), global_position + Vector3(0.0, 0.4, 0.0), -_dash_direction, Roster.COLORS[hero_id], 7, 6.0, 0.3)
-	elif FantassinFx.enabled(self):
-		FantassinFx.dash_start(get_parent(), global_position, _dash_direction)
-	_plunging = false
-	_dash_ticks_left = dash_ticks
-	if hero_id == "breche":
-		_ram_armed = false
-		_roster_kit.begin_ram()
-		# Bélier blindé (audit des héros 2026-12-05, §3.2 n° 2) : la garde est consommée, son stock arme l'onde d'arrivée
-		_ram_stock = _roster_kit.take_guard_for_ram()
-		if _ram_stock > 0.0:
-			_ram_armed = true
-			combo_cue.emit("armored_ram")
-		velocity = _dash_direction * dash_speed * stat("dash_speed_mult")
-	if not is_on_floor():
-		_air_dash_used = true
-	_dash_cooldown_left = _dash_cooldown_total()
-	_dash_age_ticks = 0
-	_squash(Vector3(1.25, 0.8, 1.25))
-	# Objet « Dague Phase » : écho qui frappe au point de départ
-	var echo := special_count("dash_echo")
-	if echo > 0:
-		var radius := ItemDB.special_param("dash_echo", "radius", 2.8)
-		_damage_area(global_position, radius, ItemDB.special_param("dash_echo", "damage", 10.0) * echo, 4.0, "dash_echo")
-		Fx.ground_hit(get_parent(), global_position, radius, Color(0.6, 0.8, 1.0, 0.9))
-	dashed.emit(_dash_direction)
+	_rush_part.start_dash(input_dir)
 
 
-func _process_dash(_delta: float) -> void:
-	velocity = _dash_direction * dash_speed * stat("dash_speed_mult")
-	if hero_id == "breche":
-		return
-	if hero_id == "fantassin":
-		_try_dash_catch()
-	_dash_ticks_left -= 1
-	if _dash_ticks_left <= 0:
-		_end_dash()
-
-
-## Rattrapage en dash (audit des héros 2026-12-05, §3.2 n° 1 ; `combos > dash_catch`) : un dash qui passe à moins de
-## `radius` m de la lame principale en vol la rattrape (remise de recharge du rattrapage) et ouvre le finisher.
+## Rattrapage de la lame en vol pendant le dash (relais de `HeroRush.try_dash_catch`).
 func _try_dash_catch() -> void:
-	var c: Dictionary = hero.get("combos", {}).get("dash_catch", {})
-	if c.is_empty() or _boomerangs.is_empty() or not is_instance_valid(_boomerangs[0]):
-		return
-	var blade := _boomerangs[0]
-	var chest := global_position + Vector3(0.0, 1.1, 0.0)
-	# `min_flight_s` : une lame qui vient de partir ne compte pas (lancer puis dash collé = rattrapage gratuit)
-	if float(blade.get("flight_time")) < float(c.get("min_flight_s", 0.0)) \
-			or blade.global_position.distance_to(chest) > float(c.get("radius", 1.2)) or not bool(blade.call("catch_now")):
-		return
-	_dash_catch_ticks = int(c.get("finisher_ticks", 24))
-	_combo_step = combo_damage.size() - 2
-	_pulse_sword(3.5)
-	combo_cue.emit("dash_catch")
-	special_attack.emit("dash_catch")
+	_rush_part.try_dash_catch()
 
 
-func _finish_ram_tick(start: Vector3) -> void:
-	_roster_kit.ram_segment(start, global_position, _ram_cfg)
-	_dash_ticks_left -= 1
-	if _dash_ticks_left > 0 and not is_on_wall():
-		return
-	_end_dash()
-	if _ram_armed:
-		_ram_armed = false
-		_plunge_recover = int(_dash_attack_cfg["recover_ticks"])
-		# Audit des héros 2026-12-05 : avec l'onde, la recharge court depuis la fin de sa récupération
-		# (boucle Bélier + onde invulnérable toutes les secondes, environ 80 DPS)
-		if bool(_dash_attack_cfg.get("cooldown_after_recover", false)):
-			_dash_cooldown_left = _dash_cooldown_total() + float(_plunge_recover) / TICKS_PER_SECOND
-		velocity.x = 0.0
-		velocity.z = 0.0
-		special_attack.emit("ram_impact")
-		_roster_kit.ram_burst(_dash_attack_cfg, _ram_stock)
-		_ram_stock = 0.0
+## Attaque en dash (« percée ») (relais de `HeroRush.start_dash_attack`).
+func _start_dash_attack() -> void:
+	_rush_part.start_dash_attack()
+
+
+## Ruée en ligne dans `dir` (percée, Estoc chargé, Élan) (relais de `HeroRush.start_lunge`).
+func start_lunge(dir: Vector3, cfg: Dictionary, kind: String) -> void:
+	_rush_part.start_lunge(dir, cfg, kind)
+
+
+## Un tick de ruée : balayage et touches (relais de `HeroRush.process_strike`).
+func _process_dash_strike() -> void:
+	_rush_part.process_strike()
 
 
 ## Vrai si un dash peut partir maintenant (recharge finie, pas étourdi, dash aérien libre, pas de verrou de héros).
@@ -1154,598 +1092,57 @@ func _demain_casting() -> bool:
 	return hero_id == "demain_9" and (_ult_windup_ticks >= 0 or (_roster_kit != null and _roster_kit.ultimate_travelling()))
 
 
-func _end_dash() -> void:
-	is_dashing = false
-	_ticks_since_dash = 0
-	velocity.x = _dash_direction.x * move_speed * stat("move_speed_mult")
-	velocity.z = _dash_direction.z * move_speed * stat("move_speed_mult")
-
-
 # --- Attaque ------------------------------------------------------------------
+# Attaque de base : `hero_attack.gd` ; attaque sautée : `hero_plunge.gd` (audit AAA 2026-12-09, constat 24, partie 3).
 
+## Appui d'attaque : coup du combo, percée, attaque sautée ou clic gardé (relais de `HeroAttack.request`).
 func _request_attack() -> void:
-	# Rupture chargée (Brèche, audit des héros 2026-12-05, §3.2 n° 3) : un clic juste après une Poussée à pleine charge
-	# lance la Rupture tout de suite, sans attendre la récupération de la Poussée
-	if _rupture_ticks > 0 and not _dead and _stagger_ticks <= 0 and is_on_floor() and not is_attacking and not is_dashing:
-		_rupture_ticks = 0
-		_plunge_recover = 0
-		_combo_step = combo_damage.size() - 2
-		_attack_runner.combo_window_left = maxi(_attack_runner.combo_window_left, 1)
-		_start_attack()
-		combo_cue.emit("charged_rupture")
-		return
-	if _dead or _stagger_ticks > 0 or _plunging or _plunge_recover > 0 or _breche_locked() or _severe_casting() or _demain_casting():
-		return
-	if _moves.charging or _moves.diving:
-		return
-	# Audit des héros 2026-12-05 : la garde (−75 % de dégâts subis) ne laisse plus frapper au combo ;
-	# on en sort par le lancer (2e appui), le dash ou l'expiration
-	if is_guarding() and not is_dashing:
-		return
-	if hero_id == "breche" and is_dashing:
-		if not _ram_armed:
-			_ram_armed = true
-			special_attack.emit("dash")
-		return
-	# Rattrapage en dash : le clic qui suit est le finisher (pendant le dash ou juste après), pas la percée
-	if _dash_catch_ticks > 0 and is_on_floor() and not is_attacking:
-		_dash_catch_ticks = 0
-		if is_dashing:
-			_end_dash()
-		_ticks_since_dash = 999
-		_combo_step = combo_damage.size() - 2
-		_attack_runner.combo_window_left = maxi(_attack_runner.combo_window_left, 1)
-		_pause_ready = false
-		_start_attack()
-		return
-	# Attaque en dash : pendant le dash, ou juste après (fenêtre courte) au sol
-	if is_dashing or (hero_id != "breche" and _ticks_since_dash <= int(_dash_attack_cfg["window_ticks"]) and not is_attacking):
-		_start_dash_attack()
-		return
-	# Attaque sautée : en l'air, le héros plonge et frappe la zone à l'atterrissage
-	var airborne_ticks := 1 if hero_id == "severe" and _jumped_since_floor else 4
-	# En l'air : aussi depuis la récupération d'un coup (clic, saut, clic : Chute du rempart, Frappe céleste…)
-	var attack_done: bool = not is_attacking or (_special_kind == "" and _attack_runner.phase == AttackRunner.Phase.RECOVERY)
-	if not is_on_floor() and _ticks_since_floor >= airborne_ticks and attack_done:
-		if levitates():
-			if not _air_cast_used:
-				_start_air_cast()
-		elif _moves.has_dive():
-			if _moves.can_dive():
-				_moves.start_dive()   # Demain-9 : Piqué (coup de pied en diagonale, rebond sur une touche)
-		else:
-			_start_plunge()
-		return
-	if is_attacking:
-		# Le clic est gardé en mémoire pour un enchaînement fluide, mais seulement dans la mémoire d'entrée (F7) avant
-		# la fin d'un coup du combo : un clic au début d'un finisher ne déclenche plus un coup de plus (audit, point 6).
-		# Les ruées (percée, coup chargé) le gardent sur toute leur durée (GDD, « Percée enchaînée »).
-		if _special_kind != "" or _attack_runner.ticks_left() <= _input_buffer_ticks():
-			_attack_buffered = true
-		return
-	_start_attack()
+	_attack_part.request()
 
 
-## Attaque en dash = « percée » : le héros fonce à pleine vitesse sur une courte distance, invulnérable,
-## et frappe chaque ennemi traversé (une fois chacun). Petite récupération à la fin : c'est un engagement.
-func _start_dash_attack() -> void:
-	var dir := _dash_direction if (is_dashing or _ticks_since_dash < 999) and _dash_direction.length() > 0.1 \
-			else aim_forward()
-	is_dashing = false
-	_ticks_since_dash = 999   # une seule attaque en dash par dash
-	_consume_return_cut()
-	var cfg := _dash_attack_cfg.duplicate()
-	cfg["tag"] = "dash_attack"
-	start_lunge(dir, cfg, "dash")
-	Audio.play("severe_glisse" if levitates() else _attack_sfx("dash", "dash"), global_position)
-	special_attack.emit("dash")
-
-
-## Ruée en ligne (attaque en dash, Estoc chargé, Élan) : le héros fonce dans `dir` pendant `strike_ticks` ticks à
-## `strike_speed` m/s et frappe une fois chaque ennemi traversé. `cfg` : damage, knockback, strike_ticks,
-## strike_speed, hit_radius, recover_ticks, tag, rust_marks (marques d’Emprise par touche, 1 par défaut).
-func start_lunge(dir: Vector3, cfg: Dictionary, kind: String) -> void:
-	_clear_combo_flags()
-	_attack_buffered = false
-	_special_kind = kind
-	_strike_cfg = cfg
-	_strike_from = global_position
-	_seal_carried = false
-	_dash_strike_connected = false
-	_pending_combo_link = ""
-	_combo_step = -1
-	_attack_runner.close_combo()
-	is_attacking = true
-	_attack_dir = Vector3(dir.x, 0.0, dir.z).normalized()
-	body.rotation.y = atan2(-_attack_dir.x, -_attack_dir.z)
-	_strike_ticks_left = int(cfg.get("strike_ticks", 10))
-	# Estoc chargé armé : les n premiers ticks de cette ruée sont invulnérables
-	_lunge_invuln_above = _strike_ticks_left - _lunge_invuln_pending if _lunge_invuln_pending > 0 else -1
-	_lunge_invuln_pending = 0
-	_strike_recover = 0
-	_swing_hits.reset()
-	_show_sword_arc()
-	if not levitates():
-		_squash(Vector3(1.3, 0.8, 1.3))
-	Combat.events().attack_started.emit(self, -1)
-
-
-func _process_dash_strike() -> void:
-	_strike_ticks_left -= 1
-	var speed := float(_strike_cfg.get("strike_speed", 26.0))
-	velocity.x = _attack_dir.x * speed
-	velocity.z = _attack_dir.z * speed
-	velocity.y = 0.0 if not is_on_floor() else velocity.y   # la percée ne tombe pas
-	# Balayage entre la position actuelle et la suivante : rien ne passe entre deux ticks
-	var from := global_position + Vector3(0.0, 0.9, 0.0)
-	var to := from + velocity / float(Engine.physics_ticks_per_second)
-	var hit_count := 0
-	var hit_bodies: Array = []
-	var any_crit := false
-	var damage := float(_strike_cfg["damage"]) + _return_cut_bonus()
-	# Sceau porté (Sévère, audit des héros 2026-12-05, §3.2 n° 1) : la Comète entraîne le Sceau qu'elle traverse
-	if hero_id == "severe" and _special_kind == "dash" and not _seal_carried and _roster_kit:
-		_seal_carried = _roster_kit.carry_seal(from, to, _attack_dir)
-	for node in HitQuery.sweep(get_world_3d(), from, to, float(_strike_cfg.get("hit_radius", 1.3)), HitQuery.LAYER_ENEMY, [self]):
-		if not _swing_hits.try_register(node):
-			continue
-		var crit := Combat.roll_crit(stat("crit_chance"))
-		any_crit = any_crit or crit
-		var landed := Combat.hit(node, damage, global_position - _attack_dir,
-				float(_strike_cfg["knockback"]),
-				_hero_opts({"is_crit": crit, "tag": str(_strike_cfg.get("tag", "dash_attack")), "recall_charged": _return_cut}))
-		if landed <= 0:
-			continue
-		if _roster_kit and _special_kind == "dash":
-			_roster_kit.on_dash_hit(node)
-		_add_rust(node, int(_strike_cfg.get("rust_marks", 1)) + _recall_rust_extra())
-		var eb := node.get_node_or_null("Body")
-		if eb:
-			hit_bodies.append(eb)
-		hit_count += 1
-	if hit_count == 0 and (predicted or puppet) and not _dash_strike_connected and predicted_contact(from, to, float(_strike_cfg.get("hit_radius", 1.3))):
-		_dash_strike_connected = true   # invité : contact prédit (récupération de la percée de Demain-9), l'hôte décide du coup
-	if hit_count > 0:
-		_dash_strike_connected = true
-		# Revue AAA (2026-11-25) : le son de touche du héros (avant : « hit » commun) ; l'attaque en dash et le coup
-		# chargé sont des coups lourds (arrêt « heavy », secousse de finisher), comme le dit `feedback.json > heavy_tags`
-		Audio.play(_attack_sfx("impact", "hit"), global_position)
-		# Paliers (2026-12-03) : critique > coup spécial lourd > coup pour l'arrêt ; secousse de finisher pour le spécial
-		var special := _special_kind in ["dash", "charge"]
-		var stop_kind := "crit" if any_crit else ("heavy" if special else "hit")
-		_hit_stop(Feedback.ms(stop_kind), hit_bodies)
-		add_shake(Feedback.trauma("finisher" if special else stop_kind))
-		add_kick("finisher" if special else ("crit" if any_crit else "light"), _attack_dir)
-	if _strike_ticks_left <= 0:
-		_strike_recover = int(_strike_cfg.get("recover_ticks", 8))
-		if hero_id == "demain_9" and not _dash_strike_connected and _special_kind == "dash":
-			_strike_recover = int(_dash_attack_cfg["miss_recover_ticks"])
-		_moves.on_strike_end(_special_kind, _strike_from, global_position, damage, float(_strike_cfg["knockback"]))
-		velocity.x = _attack_dir.x * move_speed * 0.5
-		velocity.z = _attack_dir.z * move_speed * 0.5
-
-
-func _process_strike_recover() -> void:
-	if _strike_recover <= 0:
-		return
-	_strike_recover -= 1
-	if _strike_recover <= 0 and (_special_kind == "dash" or _special_kind == "charge"):
-		var kind := _special_kind
-		is_attacking = false
-		_special_kind = ""
-		_return_cut = false
-		if _dash_strike_connected and kind == "dash":
-			_combo_step = 0
-			_attack_runner.cancel(true)
-			_pending_combo_link = "dash"
-			combo_cue.emit("dash_followup")
-		elif _dash_strike_connected:
-			# Coup chargé qui touche : le clic suivant est le finisher
-			_combo_step = combo_damage.size() - 2
-			_attack_runner.cancel(true)
-			_pending_combo_link = "charge"
-			combo_cue.emit("charge_followup")
-		if _attack_buffered:
-			_attack_buffered = false
-			_start_attack()
-
-
-func _start_plunge() -> void:
-	_cancel_attack()
-	_clear_combo_flags()
-	_plunging = true
-	_plunge_dir = aim_forward()
-	velocity.x *= 0.3
-	velocity.z *= 0.3
-	_plunge_windup = int(_plunge_cfg.get("windup_ticks", 0))
-	# Ancre de rempart (Brèche) : plongée lancée juste après la convergence de la Rupture
-	_plunge_anchor = _roster_kit.rupture_anchor() if hero_id == "breche" else Vector3.INF
-	if _plunge_windup > 0:
-		velocity = Vector3(0.0, float(_plunge_cfg.get("windup_rise", 0.0)), 0.0)
-		body.rotation.y = atan2(-_plunge_dir.x, -_plunge_dir.z)   # il fait face à l'endroit où la lame va se planter
-	else:
-		velocity.y = -float(_plunge_cfg["fall_speed"])
-		_squash(Vector3(0.8, 1.25, 0.8))
-		if hero_id == "fantassin" and FantassinFx.enabled(self):
-			FantassinFx.plunge_dive(self, _plunge_dir)
-	special_attack.emit("plunge")
-
-
-## Point où la lame du Fantassin se plante à la réception de l'estoc plongeant (`plunge > stab_offset` devant lui).
-func _plunge_tip() -> Vector3:
-	return global_position + _plunge_dir * float(_plunge_cfg.get("stab_offset", 0.0))
-
-
-## Estoc plongeant du Fantassin (2026-11-24, GDD Héros & compétences > Par héros) : c'est la lame qui frappe. Les
-## ennemis sous la pointe (`stab_radius` autour de `_plunge_tip`) prennent le coup d'estoc (`stab_damage`, coup direct,
-## `stab_rust_marks` marques d’Emprise) ; les autres dans le rayon prennent l'onde de choc (`damage`, coup de zone).
-## Un ennemi n'est touché qu'une fois. Renvoie les ennemis touchés.
-func _plunge_stab(radius: float) -> Array:
-	var tip := _plunge_tip()
-	var knockback := float(_plunge_cfg["knockback"])
-	var damage_mult := stat("plunge_damage_mult")
-	var touched: Array = []
-	var devour: Dictionary = hero.get("combos", {}).get("plunge_devour", {})
-	for node: Node3D in HitQuery.disc(get_world_3d(), tip, float(_plunge_cfg["stab_radius"]), HitQuery.LAYER_ENEMY, [self]):
-		# Estoc dévorant (audit des héros 2026-12-05, §3.2 n° 2) : la pointe arrache l'Emprise d'une cible pleine comme
-		# la lame (dégâts par marque et éclat), sans réduire la recharge de la lame
-		var rip := 0.0
-		if not devour.is_empty() and rust_marks_on(node) >= int(devour.get("min_marks", 3)):
-			rip = rust_rip(node, false)
-			if rip > 0.0:
-				combo_cue.emit("plunge_devour")
-		if Combat.hit(node, float(_plunge_cfg.get("stab_damage", _plunge_cfg["damage"])) * damage_mult + rip, global_position, knockback,
-				_hero_opts({"tag": "estoc_devorant" if rip > 0.0 else "plunge"})) > 0:
-			_add_rust(node, int(_plunge_cfg.get("stab_rust_marks", 1)))
-			touched.append(node)
-	for node: Node3D in HitQuery.disc(get_world_3d(), global_position, radius, HitQuery.LAYER_ENEMY, [self]):
-		if node in touched:
-			continue
-		if Combat.hit(node, float(_plunge_cfg["damage"]) * damage_mult, global_position, knockback, _hero_opts({"area": true, "tag": "plunge"})) > 0:
-			touched.append(node)
-	return touched
-
-
-## Attaque aérienne d'un héros qui lévite : il reste suspendu, envoie ses outils au sol (onde de choc à
-## `impact_tick`), puis redescend doucement. Une seule fois par envol.
-func _start_air_cast() -> void:
-	var cfg: Dictionary = _levitation["air_cast"]
-	_cancel_attack()
-	_air_cast_used = true
-	_air_cast_left = int(cfg["hover_ticks"])
-	_air_cast_tick = 0
-	velocity = Vector3.ZERO
-	body.rotation.y = aim_yaw
-	_roster_kit.severe_air_cast_begin(float(cfg["impact_tick"]) / float(Engine.physics_ticks_per_second))
-	special_attack.emit("plunge")
-
-
-func _process_air_cast() -> void:
-	var cfg: Dictionary = _levitation["air_cast"]
-	velocity = Vector3.ZERO
-	_air_cast_tick += 1
-	_air_cast_left -= 1
-	if _air_cast_tick == int(cfg["impact_tick"]):
-		var hits: int = _roster_kit.severe_plunge()
-		add_shake(float(cfg.get("shake", 0.45)))
-		if hits > 0:
-			_hit_stop(Feedback.ms("heavy"))
-		plunge_landed.emit(hits)
-	if _air_cast_left <= 0:
-		velocity.y = -float(cfg["descent_speed"])  # la descente repart en douceur
-
-
-func _plunge_land() -> void:
-	_plunging = false
-	_plunge_recover = int(_plunge_cfg["recover_ticks"])
-	var radius := float(_plunge_cfg["radius"])
-	var stab := hero_id == "fantassin" and float(_plunge_cfg.get("stab_radius", 0.0)) > 0.0
-	var circle: Array = [] if hero_id == "severe" else (_plunge_stab(radius) if stab else \
-		_damage_area_nodes(global_position, radius, float(_plunge_cfg["damage"]), float(_plunge_cfg["knockback"]), "plunge"))
-	var hits: int = _roster_kit.severe_plunge() if hero_id == "severe" else circle.size()
-	if hero_id == "breche":
-		_roster_kit.show_plunge(radius)
-		# Chute du rempart : la faille court en ligne devant lui (un ennemi déjà pris dans le cercle est épargné)
-		var anchor: Dictionary = hero.get("combos", {}).get("rupture_anchor", {})
-		if _plunge_anchor != Vector3.INF and Vector2(_plunge_anchor.x - global_position.x, _plunge_anchor.z - global_position.z).length() \
-				<= float(anchor.get("max_distance", 2.5)):
-			# Ancre de rempart : la faille repart du point de convergence, plus forte
-			hits += int(_moves.plunge_line(_plunge_anchor, _plunge_dir, 0.0, circle, float(anchor.get("damage_mult", 2.0)), "ancre_rempart"))
-			combo_cue.emit("rupture_anchor")
-		else:
-			hits += int(_moves.plunge_line(global_position, _plunge_dir, radius, circle))
-		_plunge_anchor = Vector3.INF
-	elif hero_id == "fantassin" and FantassinFx.enabled(self):
-		FantassinFx.plunge_impact(get_parent(), global_position, radius, _plunge_tip())
-		_pulse_sword(4.2)
-	elif hero_id == "demain_9" and DemainFx.enabled(self):
-		DemainFx.dive_impact(get_parent(), global_position, radius)
-	elif hero_id != "severe":
-		Fx.ground_hit(get_parent(), global_position, radius, Color(0.2, 1.0, 0.85, 0.9))
-		_pulse_sword(4.2)
-	add_shake(0.6)
-	if hero_id != "severe":   # Sévère : son de la Frappe céleste déjà joué par `severe_plunge()`
-		Audio.play(_attack_sfx("plunge", "finisher" if hits > 0 else "boss_slam"), global_position)
-	if hits > 0:
-		# Une plongée réussie ouvre le dernier coup du combo après l'atterrissage.
-		if hero_id != "severe":
-			_combo_step = combo_damage.size() - 2
-			_attack_runner.cancel(true)
-			_attack_runner.combo_window_left = maxi(_attack_runner.combo_window_left, _plunge_recover + 14)
-			_pending_combo_link = "plunge"
-			combo_cue.emit("plunge_followup")
-		_hit_stop(Feedback.ms("heavy"))
-	velocity.x = 0.0
-	velocity.z = 0.0
-	plunge_landed.emit(hits)
-
-
+## Lance le coup suivant du combo (relais de `HeroAttack.start`).
 func _start_attack() -> void:
-	_attack_buffered = false
-	if hero_id == "severe":
-		var crescent_step: int = _roster_kit.crescents.next_step()
-		if crescent_step < 0:
-			# Aucun croissant prêt (retour, séparation) : le clic reste en mémoire et part au retour d'un croissant
-			# (`_process_attack` le relance à chaque tick ; un dash ou un étourdissement l'efface). Audit, point 6.
-			_attack_buffered = true
-			return
-		_combo_step = crescent_step
-	_consume_return_cut()
-	_combo_link = _pending_combo_link if _attack_runner.combo_window_left > 0 else ""
-	_pending_combo_link = ""
-	_variant = ""
-	if hero_id != "severe":
-		if _pause_ready and _moves.pause_finisher_ready(_combo_step, combo_damage.size(), _attack_runner.combo_window_left):
-			# Clic, clic, pause, clic : finisher « pause » (Moulinet, Talon à retardement)
-			_combo_step = combo_damage.size() - 1
-			_variant = "pause"
-		elif _attack_runner.combo_window_left > 0:
-			_combo_step = (_combo_step + 1) % combo_damage.size()
-		else:
-			_combo_step = 0
-	_attack_runner.close_combo()
-	is_attacking = true
-	_combo_hit_live = true
-	_pause_ready = false
-	var finisher := _is_finisher()
-	_attack_runner.start(AttackRunner.scaled_phases(_finisher_phases if finisher else _attack_phases, stat("attack_speed_mult")))
-	# On frappe vers le viseur (centre de l'écran), en hauteur aussi (décision de Juan David du 2026-12-02)
-	_attack_dir = Vector3.FORWARD.rotated(Vector3.UP, aim_yaw)
-	_aim_dir = AimRules.vector(aim_yaw, aim_pitch)
-	body.rotation.y = aim_yaw
-	if hero_id == "severe":
-		_roster_kit.crescents.reserve(float(_attack_runner.phases[0]) / float(Engine.physics_ticks_per_second))
-	elif hero_id != "breche":
-		if hero_id == "demain_9":
-			velocity += _attack_dir * (4.5 if finisher else 3.4)
-		else:
-			velocity += _attack_dir * (5.0 if finisher else 2.5)
-		_hit_fx.play_slash()
-	_swing_hits.reset()
-	_swing_cut_done = false
-	_swing_landed = false
-	Combat.events().attack_started.emit(self, _combo_step)
-	attacked.emit(_combo_step)
-	if _variant == "pause":
-		special_attack.emit("spin" if hero_id == "fantassin" else "heel_echo")
+	_attack_part.start()
 
 
-func _attack_duration_now() -> float:
-	return float(AttackRunner.scaled_phases(_attack_phases, stat("attack_speed_mult")).reduce(func(acc, t): return acc + t, 0)) / 60.0
-
-
-func _process_attack(_delta: float) -> void:
-	var ev: String = _attack_runner.step()
-	if not is_attacking:
-		if _attack_buffered:
-			_start_attack()
-		return
-	if ev == "active":
-		if hero_id == "breche":
-			if _attack_runner.active_index == 1:
-				_fire_rempart_combo()
-		elif hero_id == "severe":
-			if _attack_runner.active_index == 1:
-				var thrown: bool = _roster_kit.crescents.cast(_combo_step, _aim_dir)
-				# Attaques AAA (2026-11-24) : souffle du lancer et flamme au poing (le finisher a son propre son)
-				if thrown and _combo_step < 2 and _attack_sfx("swing") != "":
-					Audio.play(_attack_sfx("swing"), global_position)
-				if thrown and SevereFx.enabled(self) and SevereFx.aaa():
-					SevereFx.cast_flick(get_parent(), global_position + Vector3.UP * 1.25 + _attack_dir * 0.3, _attack_dir,
-						_combo_step >= 2)
-		else:
-			if _attack_runner.active_index == 1:
-				_show_sword_arc()
-			_deal_attack_hits(_attack_runner.active_index, int(_attack_runner.phases[1]))
-	elif ev == "done":
-		is_attacking = false
-		_pause_ready = _special_kind == "" and _combo_hit_live and _combo_step == combo_damage.size() - 2 and is_on_floor()
-		_special_kind = ""
-		if _is_finisher():
-			_attack_runner.close_combo()
-		if _attack_buffered:
-			if is_on_floor():
-				_start_attack()
-			else:
-				_attack_buffered = false
-				_request_attack()   # clic gardé pendant un coup puis saut : attaque sautée du héros
-
-
-func _fire_rempart_combo() -> void:
-	var hit := _current_hit()
-	_roster_kit.rempart_combo(_aim_dir, _combo_step, attack_range, hero["attack"], {
-		"damage": hit[0], "knockback": hit[1], "tag": hit[2], "combo_link": _combo_link,
-	})
-	if _is_finisher():
-		trigger_ranged_finisher(global_position + _attack_dir * 1.5)
-
-
-func trigger_ranged_finisher(center: Vector3) -> void:
-	if special_count("finisher_blast") > 0:
-		var radius := ItemDB.special_param("finisher_blast", "radius", 3.5)
-		var damage := ItemDB.special_param("finisher_blast", "damage", 22.0) * special_count("finisher_blast")
-		_damage_area(center, radius, damage, 8.0, "finisher_blast")
-		Fx.ground_hit(get_parent(), center, radius, Color(1.0, 0.55, 0.15, 0.9))
-
-
-func ranged_attack_connected(enemy: Node3D) -> void:
-	_add_rust(enemy)
-	if special_count("overcharge_chain") > 0:
-		_hits_for_chain += 1
-		if _hits_for_chain >= int(ItemDB.special_param("overcharge_chain", "hits_needed", 5.0)):
-			_hits_for_chain = 0
-			_trigger_chain()
-
-
+## Coupe le coup en cours (relais de `HeroAttack.cancel`).
 func _cancel_attack() -> void:
-	_variant = ""
-	_strike_recover = 0
-	_return_cut = false
-	_return_cut_mult = 1.0
-	_lunge_invuln_above = -1
-	_pending_combo_link = ""
-	_attack_runner.cancel(is_attacking and not _is_finisher() and _special_kind == "")
-	is_attacking = false
-	_special_kind = ""
-	_attack_buffered = false
+	_attack_part.cancel()
 
 
+## Vrai si le coup en cours est le finisher du combo (relais de `HeroAttack.is_finisher`).
 func _is_finisher() -> bool:
-	return _special_kind == "" and _combo_step == combo_damage.size() - 1
+	return _attack_part.is_finisher()
 
 
-## [dégâts, recul, étiquette] du coup en cours
-func _current_hit() -> Array:
-	if _special_kind == "dash":
-		return [float(_dash_attack_cfg["damage"]) + _return_cut_bonus(), float(_dash_attack_cfg["knockback"]), "dash_attack"]
-	if _variant == "pause" and hero_id == "fantassin":
-		var spin: Dictionary = _moves.pause_cfg()
-		return [combo_damage[_combo_step] * float(spin.get("damage_mult", 0.85)) + _return_cut_bonus(),
-			float(spin.get("knockback", combo_knockback[_combo_step])), "moulinet"]
-	return [combo_damage[_combo_step] + _return_cut_bonus(), combo_knockback[_combo_step], "finisher" if _is_finisher() else "combo"]
-
-
+## Arme ou désarme la coupe de retour au départ d'un coup (relais de `HeroAttack.consume_return_cut`).
 func _consume_return_cut() -> void:
-	_return_cut_mult = 1.0
-	_return_cut = _return_cut_ticks > 0
-	_return_cut_ticks = 0
-	if _return_cut:
-		combo_cue.emit("return_cut_spent")
+	_attack_part.consume_return_cut()
 
 
+## Dégâts bonus de la coupe de retour armée (relais de `HeroAttack.return_cut_bonus`).
 func _return_cut_bonus() -> float:
-	return float(hero.get("skill", {}).get("return_cut_bonus", 6.0)) * stat("recall_cut_mult") * _return_cut_mult if _return_cut else 0.0
+	return _attack_part.return_cut_bonus()
 
 
-## Tick actif k sur n (GDD Combat F4) : secteur balayé de droite à gauche (inversé au coup 2) ;
-## une cible très proche est touchée dès le premier tick ; une seule touche par cible et par coup (HitRegistry).
-func _deal_attack_hits(k: int, n: int) -> void:
-	var finisher := _is_finisher()
-	var hit_count := 0
-	var hit_bodies: Array = []
-	var any_crit := false
-	var world := get_world_3d()
-	var hero_angle := attack_half_angle_deg
-	var hero_range := attack_range
-	match hero_id:
-		"fantassin":
-			hero_range = melee_reach()
-		"demain_9":
-			hero_angle = [24.0, 41.0, 61.0][_combo_step]
-			hero_range *= 0.90 if _combo_step == 1 else 1.0
-	var targets: Array = []
-	if _variant == "pause" and hero_id == "fantassin":
-		# Moulinet : tour complet, tout ce qui est à portée autour de lui est touché au premier tick actif
-		if k == 1:
-			# Le tour complet porte plus loin que la lame (`radius_mult`) : c'est le coup qui dégage autour de lui
-			var spin_range := hero_range * float(_moves.pause_cfg().get("radius_mult", 1.0))
-			targets = HitQuery.disc(world, global_position, spin_range, HitQuery.LAYER_ENEMY, [self])
-			if FantassinFx.enabled(self):
-				FantassinFx.moulinet(get_parent(), global_position, _attack_dir, spin_range, stat("sword_reach_mult"))
-			else:
-				Fx.ground_hit(get_parent(), global_position + Vector3.UP * 0.9, spin_range, Color(SWORD_ENERGY, 0.85), 0.22)
-	else:
-		var sec: Vector2 = AttackRunner.sector(k, n, hero_angle, _combo_step == 1)
-		var sec_dir := _attack_dir.rotated(Vector3.UP, -deg_to_rad((sec.x + sec.y) * 0.5))
-		var sec_half := absf(sec.y - sec.x) * 0.5 + 2.0
-		# Secteur incliné vers le viseur autour de la poitrine : viser le ciel ne touche plus les ennemis au sol éloignés
-		targets = HitQuery.wedge(world, global_position, sec_dir, hero_range, sec_half, HitQuery.LAYER_ENEMY, [self],
-			2.6, -0.4, aim_pitch, float(_aim_cfg().get("origin_height", 1.2)))
-		if k == 1:
-			targets.append_array(HitQuery.disc(world, global_position, 0.4, HitQuery.LAYER_ENEMY, [self]))
-	if _variant == "pause" and hero_id == "demain_9" and k == 1:
-		# Talon à retardement : l'écho du talon refrappe la même zone un peu plus tard
-		_moves.schedule_heel_echo(global_position, _attack_dir, hero_range, hero_angle, combo_damage[_combo_step],
-			combo_knockback[_combo_step])
-	for node: Node3D in targets:
-		if not _swing_hits.try_register(node):
-			continue
-		var crit := Combat.roll_crit(stat("crit_chance"))
-		any_crit = any_crit or crit
-		var cur := _current_hit()
-		var landed := Combat.hit(node, cur[0], global_position, cur[1], _hero_opts({
-			"is_crit": crit, "tag": cur[2], "combo_link": _combo_link, "recall_charged": _return_cut,
-			"type": "feu" if hero_id == "severe" else "physique",
-		}))
-		if landed <= 0:
-			continue
-		if _roster_kit:
-			_roster_kit.on_melee_hit(node, finisher)
-		var marks := int(_moves.pause_cfg().get("rust_marks", 1)) if _variant == "pause" and hero_id == "fantassin" else 1
-		_add_rust(node, marks + _recall_rust_extra())
-		var eb := node.get_node_or_null("Body")
-		if eb:
-			hit_bodies.append(eb)
-		hit_count += 1
-	if hit_count > 0:
-		_swing_landed = true
-	if hit_count > 0 and not _swing_cut_done:
-		# Augment « Mesure d'avance » (Demain-9) : une seule réduction par coup, quel que soit le nombre de cibles
-		_swing_cut_done = true
-		var cut := stat("kick_cooldown_cut")
-		var shortened := HeroKit.cooldown_after_cut(_skill_cooldown_left, cut,
-			float(hero.get("skill", {}).get("cooldown_cut_floor", 0.0)))
-		if shortened < _skill_cooldown_left:
-			_skill_cooldown_left = shortened
-			combo_cue.emit("tempo_cut")
-			if hero_id == "demain_9" and DemainFx.enabled(self):
-				DemainFx.time_shards(get_parent(), global_position + Vector3.UP * 1.2, 4, 3.0, 0.15)
-			else:
-				Fx.ground_hit(get_parent(), global_position + Vector3.UP * 0.1, 0.8, Color(Roster.COLORS.get(hero_id, Color.WHITE), 0.7), 0.16)
-	# Renvoyer les orbes ennemis d'un coup d'épée (zones de détection « orbe » : calque 8)
-	var orb_count := 0
-	for area in HitQuery.wedge(world, global_position, _attack_dir, melee_reach() + 0.5, minf(attack_half_angle_deg + 15.0, 89.0), HitQuery.LAYER_PROJECTILE, [self]):
-		var orb := area.get_parent() as Node3D
-		if orb != null and orb.is_in_group("enemy_projectile") and _swing_hits.try_register(orb):
-			orb.call("reflect", _attack_dir, self)
-			Combat.events().projectile_reflected.emit(orb, self)
-			orb_count += 1
-	# Objet « Finisher Explosif »
-	var blast := special_count("finisher_blast")
-	if finisher and blast > 0 and k == 1:
-		var center := global_position + _attack_dir * 1.5
-		var radius := ItemDB.special_param("finisher_blast", "radius", 3.5)
-		hit_count += _damage_area(center, radius, ItemDB.special_param("finisher_blast", "damage", 22.0) * blast, 8.0, "finisher_blast")
-		Fx.ground_hit(get_parent(), center, radius, Color(1.0, 0.55, 0.15, 0.9))
-		add_shake(0.4)
-	# Objet « Gant de Surcharge »
-	if hit_count > 0 and special_count("overcharge_chain") > 0:
-		_hits_for_chain += hit_count
-		if _hits_for_chain >= int(ItemDB.special_param("overcharge_chain", "hits_needed", 5.0)):
-			_hits_for_chain = 0
-			_trigger_chain()
-	if hit_count > 0:
-		Audio.play(_attack_sfx("impact", str(Roster.HIT_SOUNDS.get(hero_id, "finisher" if finisher else "hit"))), global_position)
-	if orb_count > 0:
-		Audio.play("reflect", global_position)
-	if hit_count + orb_count > 0:
-		# Paliers de force de frappe (2026-12-03) : finisher > critique > coup ; arrêt, secousse et kick lus dans
-		# feedback.json (hitstop_ms, shake, shake > kick). Présentation locale seulement (ADR-0005).
-		var tier := "finisher" if finisher else ("crit" if any_crit else "hit")
-		_hit_stop(Feedback.ms(tier), hit_bodies)
-		add_shake(Feedback.trauma(tier))
-		if hit_count > 0:
-			add_kick("light" if tier == "hit" else tier, _attack_dir)
+## Finisher d'un héros à distance : Finisher Explosif au point `center` (relais de `HeroAttack.trigger_ranged_finisher`).
+func trigger_ranged_finisher(center: Vector3) -> void:
+	_attack_part.trigger_ranged_finisher(center)
+
+
+## Un tir du héros a touché `enemy` : Emprise, légendaires, Gant de Surcharge (relais de `HeroAttack.ranged_attack_connected`).
+func ranged_attack_connected(enemy: Node3D) -> void:
+	_attack_part.ranged_attack_connected(enemy)
+
+
+## Curseur de visée du HUD, lecture seule (relais de `HeroAttack.aim_preview`).
+func aim_preview() -> Dictionary:
+	return _attack_part.aim_preview()
+
+
+## Estoc plongeant : frappe la pointe puis l'onde de choc, renvoie les ennemis touchés (relais de `HeroPlunge.stab`).
+func _plunge_stab(radius: float) -> Array:
+	return _plunge_part.stab(radius)
 
 
 ## Options communes des coups du héros (équipe, source, stats d'attaque).
@@ -1770,28 +1167,6 @@ func melee_reach() -> float:
 	return attack_range * (stat("sword_reach_mult") if hero_id == "fantassin" else 1.0)
 
 
-## Curseur de visée du HUD (2026-12-02), lecture seule : direction du prochain coup (celle de la caméra, comme
-## `_start_attack`), portée, point de convergence des remparts, prochain coup du combo (`step`, −1 quand Sévère n'a
-## aucun croissant prêt) et s'il s'agit du finisher. Aucun effet sur la simulation.
-func aim_preview() -> Dictionary:
-	var n := combo_damage.size()
-	var cs := _combo_as_host()   # héros prédit : le combo tel que l'hôte le compte (il fait foi)
-	var step := 0
-	if _pause_ready and _moves != null and _moves.pause_finisher_ready(cs, n, _attack_runner.combo_window_left):
-		step = n - 1   # clic, clic, pause : le prochain clic ouvre le finisher « pause » (comme `_start_attack`)
-	elif n > 0 and cs >= 0 and (is_attacking or _attack_runner.combo_window_left > 0):
-		step = (cs + 1) % n
-	var reach := melee_reach()
-	var convergence := 0.0
-	if hero_id == "severe" and _roster_kit != null and _roster_kit.crescents != null:
-		step = _roster_kit.crescents.next_step()
-	elif hero_id == "breche":
-		reach = attack_range * stat("rempart_range_mult")
-		convergence = float(hero.get("attack", {}).get("convergence", 0.0)) * stat("rempart_range_mult")
-	return {"dir": aim_forward(), "reach": reach, "convergence": convergence,
-		"step": step, "finisher": n > 0 and step == n - 1, "dead": _dead}
-
-
 func _hero_opts(extra: Dictionary = {}) -> Dictionary:
 	var o := {"source": self, "team": "hero", "damage_stat": damage_multiplier(), "crit_damage": stat("crit_damage")}
 	if _read_ticks > 0 and not bool(extra.get("soft", false)):
@@ -1814,23 +1189,6 @@ func _damage_area_nodes(center: Vector3, radius: float, base: float, knockback: 
 		if Combat.hit(node, base, center, knockback, _hero_opts({"area": true, "tag": tag})) > 0:
 			touched.append(node)
 	return touched
-
-
-func _trigger_chain() -> void:
-	var stacks := special_count("overcharge_chain")
-	var max_range := ItemDB.special_param("overcharge_chain", "range", 9.0)
-	var targets_count := int(ItemDB.special_param("overcharge_chain", "targets_base", 2.0)) + stacks
-	var base := ItemDB.special_param("overcharge_chain", "damage", 15.0)
-	var candidates: Array = HitQuery.disc(get_world_3d(), global_position, max_range, HitQuery.LAYER_ENEMY, [self])
-	candidates.sort_custom(func(a: Node3D, b: Node3D) -> bool:
-		return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
-	var from := global_position + Vector3(0.0, 1.2, 0.0)
-	for i in mini(targets_count, candidates.size()):
-		var enemy := candidates[i] as Node3D
-		var to := enemy.global_position + Vector3(0.0, 0.9, 0.0)
-		Fx.beam(get_parent(), from, to, Color(0.55, 0.85, 1.0))
-		Combat.hit(enemy, base, global_position, 2.0, _hero_opts({"type": "foudre", "tag": "chain"}))
-		from = to
 
 
 # --- Compétence : Lame boomerang ----------------------------------------------
@@ -1988,10 +1346,12 @@ func on_damage(final: int, packet: RefCounted) -> void:
 	if health - dmg <= 0.0 and special_count("last_breath") > 0 and _breath_kills_left <= 0:
 		_second_wind()
 		return
+	var health_before := health
 	health = maxf(health - dmg, 0.0)
 	health_changed.emit(health, max_health)
 	if not soft and health > 0.0:
 		_try_bulwark_pulse()
+	_item_fx.on_damage_taken(dmg, packet, health_before)   # Carapace d'épines, Cœur de titan
 	if _roster_kit and _roster_kit.guard_left > 0.0:
 		# Audit des héros 2026-12-05 : le stock part du coup reçu avant la garde et l'armure (`packet.base`),
 		# sinon plus Brèche avait d'armure, moins elle stockait
@@ -2187,6 +1547,7 @@ func on_enemy_killed(_enemy: Node3D) -> void:
 	if _dead:
 		return
 	_ult.gain("kill")
+	_item_fx.on_kill(_enemy)   # Lame du Carnage (kill_burst)
 	var vampire := special_count("vampire_kill")
 	if vampire > 0:
 		health = minf(health + ItemDB.special_param("vampire_kill", "heal", 2.0) * vampire, max_health)

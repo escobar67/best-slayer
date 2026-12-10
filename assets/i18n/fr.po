@@ -1777,6 +1777,9 @@ msgstr "Inverser l'axe vertical"
 msgid "options.secousse_de_l_ecran"
 msgstr "Secousse de l'écran"
 
+msgid "options.vibrations"
+msgstr "Vibrations de la manette"
+
 msgid "options.arret_sur_image_a"
 msgstr "Arrêt sur image à l'impact"
 
@@ -4110,3 +4113,92 @@ msgstr "Détoner le Sceau ajoute 1,5 × ses pulsations de base restantes et lanc
 
 msgid "Un retour sur une cible marquée rend 50 % de la recharge de l'Aller-retour."
 msgstr "Un retour sur une cible marquée rend 50 % de la recharge de l'Aller-retour."
+
+# Mode Entraînement (outil de test, éditeur seulement), 2026-12-10
+
+msgid "menu.practice"
+msgstr "Entraînement (test des boss)"
+
+msgid "practice.hint"
+msgstr "ENTRAÎNEMENT  ·  F1 : panneau"
+
+msgid "practice.title"
+msgstr "Entraînement"
+
+msgid "practice.summon"
+msgstr "Invoquer : %s"
+
+msgid "practice.clear_boss"
+msgstr "Retirer le boss"
+
+msgid "practice.invincible"
+msgstr "Invincible : %s"
+
+msgid "practice.damage"
+msgstr "Dégâts : ×%d"
+
+msgid "practice.cooldowns"
+msgstr "Recharges rapides : %s"
+
+msgid "practice.level_up"
+msgstr "+1 niveau"
+
+msgid "practice.close"
+msgstr "Fermer (F1)"
+
+msgid "practice.on"
+msgstr "oui"
+
+msgid "practice.off"
+msgstr "non"
+
+msgid "Lame du Carnage"
+msgstr "Lame du Carnage"
+
+msgid "Chaque ennemi que tu élimines explose et blesse ses voisins. +35 % de dégâts."
+msgstr "Chaque ennemi que tu élimines explose et blesse ses voisins. +35 % de dégâts."
+
+msgid "Cœur de titan"
+msgstr "Cœur de titan"
+
+msgid "Sous 35 % de PV, une onde te rend 25 % de tes PV et repousse tout (toutes les 25 s). +80 PV max."
+msgstr "Sous 35 % de PV, une onde te rend 25 % de tes PV et repousse tout (toutes les 25 s). +80 PV max."
+
+msgid "Lame-tempête"
+msgstr "Lame-tempête"
+
+msgid "Tous les 6 coups portés, une onde tranchante file droit devant et traverse la meute. +60 % de vitesse d’attaque."
+msgstr "Tous les 6 coups portés, une onde tranchante file droit devant et traverse la meute. +60 % de vitesse d’attaque."
+
+msgid "Après ta compétence, tes 3 attaques suivantes qui touchent explosent. +120 % de dégâts de compétence."
+msgstr "Après ta compétence, tes 3 attaques suivantes qui touchent explosent. +120 % de dégâts de compétence."
+
+msgid "Carapace d’épines"
+msgstr "Carapace d’épines"
+
+msgid "Un ennemi qui te frappe au contact se pique : il prend 60 % du coup et reste étourdi un instant. +60 d’armure."
+msgstr "Un ennemi qui te frappe au contact se pique : il prend 60 % du coup et reste étourdi un instant. +60 d’armure."
+
+msgid "Pas de foudre"
+msgstr "Pas de foudre"
+
+msgid "Ton dash foudroie et étourdit les ennemis que tu traverses. −45 % de recharge de la compétence, −10 % de recharge du dash."
+msgstr "Ton dash foudroie et étourdit les ennemis que tu traverses. −45 % de recharge de la compétence, −10 % de recharge du dash."
+
+msgid "Tes victimes explosent."
+msgstr "Tes victimes explosent."
+
+msgid "Tous les 6 coups, une onde tranchante file devant toi."
+msgstr "Tous les 6 coups, une onde tranchante file devant toi."
+
+msgid "Sous 35 % de PV, une onde te soigne et repousse."
+msgstr "Sous 35 % de PV, une onde te soigne et repousse."
+
+msgid "Qui te frappe au contact se pique et reste étourdi."
+msgstr "Qui te frappe au contact se pique et reste étourdi."
+
+msgid "Après ta compétence, tes 3 attaques suivantes explosent."
+msgstr "Après ta compétence, tes 3 attaques suivantes explosent."
+
+msgid "Ton dash foudroie et étourdit ce que tu traverses."
+msgstr "Ton dash foudroie et étourdit ce que tu traverses."

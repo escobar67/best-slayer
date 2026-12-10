@@ -11,6 +11,79 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA constat 11, suite de #274) : **6 chiffres de dégâts au plus à l'écran, les plus gros
+  gardés.** Un nouveau chiffre plus gros que le plus petit affiché le remplace (fondu 0,08 s), sinon il n'apparaît pas ;
+  la cible garde son regroupement, donc ses coups suivants s'additionnent et peuvent reprendre une place.
+  `DamageNumberModel.cap_slot`, `feedback_service.gd > _make_room_for_number`, réglages `feedback.json > numbers >
+  max_on_screen` (6) et `evict_fade_s` ; `data_version` 184. Test `tests/unit/feedback/damage_number_count_cap_test.gd`
+  (6 cas, vu échouer sans plafond). Capture du combo de l'audit (`tools/qa/capture_melee_heros.gd`) : 15 chiffres → 6,
+  `production/qa/evidence/chiffres-6-max-2026-12-10/`. Reste du constat 11 : objets ramassés hors du bandeau du haut.
+- 2026-12-10 (Claude, fil « Ajouter un accès test aux boss », demande de Juan David) : **mode Entraînement** façon
+  Practice Tool, pour voir les boss sans jouer 20 manches. **Éditeur Godot seulement** (`OS.has_feature("editor")`,
+  `src/gameplay/match/practice_rules.gd`) : jamais dans un export, debug ou release. Accueil → « Entraînement (test des
+  boss) » (ligne à part sous Hub / Cour / Crédits) → arène de la carte choisie, sans vagues ni mutateurs, 999 vies.
+  **F1** ouvre le panneau (`src/ui/practice_panel.gd`, le jeu continue derrière) : invoquer Contremaître, Mère-Crachat,
+  Grand Recycleur ou Astrarique (PV et dégâts normaux, `wave_manager.gd > practice_spawn_boss`), retirer le boss,
+  invincible (`hub_mode` : invulnérable + ultime rechargé), dégâts ×1/×3/×10 et recharges rapides (modificateurs du
+  bloc de stats, source `practice`), +1 niveau (offre de niveau normale). Fin de partie non inscrite au profil
+  (`MatchServer.practice`), pas de suspension. Aucune donnée ni règle de combat touchée. Tests
+  `tests/unit/match/practice_rules_test.gd`, `tests/integration/match/practice_mode_test.gd` ; captures
+  `tools/qa/capture_entrainement.gd` → `production/qa/evidence/entrainement-2026-12-10/`.
+- 2026-12-09 (Claude, audit AAA constat 8, lot 1) : **légendaires génériques qui changent le jeu** : les 6 légendaires
+  de famille deviennent Lame du Carnage (victimes qui explosent), Lame-tempête (onde tranchante tous les 6 coups),
+  Cœur de titan (onde qui soigne sous 35 % de PV), Carapace d'épines (renvoi + étourdissement au contact), Catalyseur
+  (3 attaques qui explosent après la compétence), Pas de foudre (dash qui foudroie et étourdit). Stats réduites de
+  moitié, effet de 4 points. Code `src/gameplay/items/item_behaviors.gd` (branché dans `player.gd`), valeurs
+  `loot_items.json > special_params`, GDD Objets & raretés R16, data_version 183. Tests
+  `tests/unit/items/item_behaviors_test.gd`, `tests/integration/items/item_behaviors_combat_test.gd`. Captures
+  `tools/qa/capture_objets_comportement.gd` → `production/qa/evidence/objets-comportement-2026-12-09/`. Suite : lot 2
+  (épiques génériques), lot 3 (super rares), synergies nommées. Non joué à la main.
+- 2026-12-10 (Claude, audit AAA constat 16, portails AAA ; retour de Juan David « même le portail d'apparition est
+  trop primaire ») : **déchirures de vague et portail de la Faille refaits en couches** (`src/vfx/aaa/fx_portal.gd`).
+  Couches : distorsion de l'espace (relit l'écran, réfraction colorée), fente (fissure incandescente qui court dans
+  l'air puis se déchire, bords irréguliers, filet blanc-chaud, langues de lumière, vide intérieur aspiré, éclairs
+  internes ; vortex tournant pour la Faille), grande lueur, sol brûlé fendu de veines qui pulsent (cercle de runes
+  tournant sous la Faille), traits aspirés, braises, lumière qui pulse et éclaire le sol. Chaque ennemi né à moins de
+  `spawn_radius` m d'une porte (groupe `enemy`, donc aussi chez l'invité) : flash, gerbe éjectée vers l'arène, onde au
+  sol, pic de lumière. Fermeture : la fente se résorbe puis implose ; le portail de la Faille se résorbe sur place
+  quand son point d'intérêt disparaît (`FxPortal.release`, hôte et invité). Mode photosensible : pas d'éclairs, éclats
+  réduits, un flash au plus toutes les 0,34 s. Shaders `fx_portal_{rift,distort,ground,sprite,mote}.gdshader`
+  (l'ancien `fx_wave_tear.gdshader` est supprimé ; l'arche reste pour `look.style` = "arch"). Textures : Kenney
+  Particle Pack (CC0, via OpenGameArt ; `assets/vfx/textures/kenney/LICENSE.txt`) et `fx_cracks.png`
+  (`tools/vfx/gen_portal_textures.py`). Réglages : `arena_waves.json > gates > look > fx` et `> rift > look`
+  (décisions gardées : 4 portes au plus, déchirures temporaires, Faille violette, un son par groupe).
+  `data_version` 178. Tests : `tests/unit/vfx/fx_portal_test.gd` (8 cas), `wave_gates_flow_test` attend l'implosion.
+  Preuves Vulkan (lavapipe) avant/après : `production/qa/evidence/vfx-aaa-portails-2026-12-10/` (`avant-*`, `apres-*`,
+  planche `planche-avant-apres.jpg`), tutoriel (`tuto-*`) et invité en coop (`invite-*`, OpenGL) ; capture
+  `tools/qa/capture_portails_aaa.gd` et `capture_portails_invite.gd`. Reste à juger en jeu : intensité de la
+  distorsion en mouvement, lisibilité de 4 portes + Faille dans une grosse vague, vortex `rift_swirl` (réduit à 0,55).
+- 2026-12-10 (Claude, audit AAA constat 16, retour de Juan David « la flaque feu n'est pas bien ») : **zones au sol
+  et coups d'élément refaits en couches**. Nouveau module `src/vfx/aaa/fx_ground_zone.gd`, posé par `hazard.gd` à
+  côté de la zone (nœud du groupe `fx`, marqué `fx_local`, jamais répliqué ; le genre vient de la couleur, donc
+  l'invité joue le même effet) : (1) sol peint `fx_zone_ground.gdshader` — feu : sol carbonisé, veines de lave qui
+  pulsent, bord qui brûle, brûlure étoilée qui déborde ; foudre : anneau de runes et arcs qui rampent pendant la
+  charge, éclat, brûlure bleu-noir qui crépite puis s'éteint ; acide : bain sombre, bulles qui gonflent et crèvent,
+  ménisque vert vif ; naissance (la zone s'étend, chauffée à blanc) et fin (refroidit, s'évapore, se dissout) ;
+  (2) particules continues `fx_zone_particle.gdshader` (flammes peintes tordues par un bruit, braises étirées,
+  arcs, bulles) et `fx_zone_smoke.gdshader` (fumée éclairée par dessous) ; (3) lumière qui vacille ; (4) air qui
+  tremble au-dessus du feu (`fx_zone_haze.gdshader`, qualité haute). Le disque de télégraphe reste pendant
+  l'avertissement et s'efface quand la flaque brûle (le bord qui brûle marque le danger). Flaques d'acide sombres de
+  la Mère-Crachat reconnues par `zones > alias_colors`. Coups de foudre / feu / Faille : recettes en 4-5 couches
+  (toile d'arcs, éclairs, étoile, anneau, étincelles ; éclat de feu, langues de flamme, braises, fumée ; vortex,
+  étoile, volutes, onde au sol). Textures : **Particle Pack de Kenney, CC0** (OpenGameArt ; sources sous
+  `assets/vfx/textures_cc0/kenney_particle_pack/`, ignorées par Godot, crédit `assets/vfx/CREDITS.md`) → atlas
+  `assets/vfx/zones/` et planches `arc_web`, `flame_tongue` par `python3 tools/vfx/build_zone_textures.py`.
+  `fx_flipbook_add.gdshader` passe en `fog_disabled` (le brouillard s'ajoutait aux mélanges additifs). Budget :
+  `zones > max_rich` 8 zones avec particules (au plus 54 chacune, test ≤ 450), `max_lights` 4, réservoir des
+  planches inchangé (682 ≤ 700) ; qualité basse : couches optionnelles et air qui tremble retirés ; mode
+  photosensible : arcs adoucis, éclats ×0,4. Réglages : `feedback.json > zones` (nouveau), `flipbooks > sheets /
+  effects` ; data_version 178. Test : `tests/unit/vfx/fx_ground_zone_test.gd` (11 cas) et `fx_flipbooks_elements_test`
+  mis à jour. Preuves (Vulkan logiciel, caméra de jeu, 5 ennemis) : `production/qa/evidence/vfx-aaa-zones-2026-12-10/`
+  (`tools/qa/capture_vfx_zones.gd`). **Attention captures** : le `settings.cfg` de la machine garde
+  `colorblind_mode = tritanopia` (feu rose, foudre blanche : les preuves de la PR 303 en souffrent) ; le script de
+  capture force « none » sans enregistrer. Reste à juger en jeu : densité des flammes avec 6-8 flaques, lumière des
+  zones sur l'éclairage des arènes, lisibilité du bord de la flaque sous la mêlée ; le télégraphe partagé
+  (`fx_telegraph_decal`) n'a pas été touché.
 - 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, suite) : **`bosses.json` et `enemies.json`**
   ramenés à des notes d'une ligne (18,1 → 13,0 Ko et 8,6 → 5,7 Ko) ; ancien texte tel quel dans `design/gdd/boss-scriptes.md`
   et `design/gdd/ia-ennemie.md` (« Historique des réglages »). Aucune valeur ne change. `doc_fields_test.gd` couvre ces
@@ -3076,6 +3149,7 @@
   Mère-Crachat et écart GDD sur l'Astrarique en giga boss final : `design/art/squelettes-boss-tripo.md`. Reste : avis
   de Juan David sur les déformations, clips, matériaux.
 - 2026-12-10 (Claude, audit AAA constat 6, Fonderie) : **éclairage en 3 couches et îlots de props** — 8 feux de forge en bord de piste derrière le muret et haut-fourneau focal au nord avec sa coulée (`fonderie_decor.gd > _forges / _furnace`), soleil bas, contre-jour froid, ambiante 0,32 → 0,2, brouillard de hauteur toutes qualités, courbe en S (`arena_grade.json > profiles > fonderie > s_stops`), 4 îlots bas (≤ 1 m, 5-15 m du centre, collision) avec débris et suie (`fonderie_islands.gd`), tout réglé dans `arena_fonderie.json` (`forges`, `islands`, `lighting_peint`) ; data_version 180 ; tests verts (`tests/integration/levels/fonderie_islands_test.gd`), planche `production/qa/evidence/eclairage-fonderie-2026-12-10/` ; branche `claude/project-thread-uqky62-eclairage-fonderie` poussée, PR à ouvrir ; suite : valider en jeu (lisibilité des télégraphes près des feux, ennemis qui longent les îlots), puis le Radôme.
+- 2026-12-10 (Claude, audit AAA constat 24, partie 3, partiel) : **attaque de base, attaque sautée, ruées et dash sortis de `player.gd`, sans changement de comportement** (2 605 → 1 950 lignes) dans trois modules sans nœud créés avec le héros comme en partie 2 (`src/gameplay/player/hero_attack.gd`, `hero_plunge.gd`, `hero_rush.gd`, état toujours sur le héros, branchements des légendaires `_item_fx` et autorité de `Combat.hit` inchangés, 15 relais gardés), tests `player_split_test.gd` (+3 cas) et suites rapide et complète vertes, branche `claude/project-thread-uqky62-player-attaque` poussée sans PR ; suite pour passer sous 1 500 lignes : `on_damage` et réactions aux kills, arrivée et réapparition, répliques réseau, XP, recharges du dash.
 - 2026-12-10 (Claude, audit AAA constat 6, Radôme) : **éclairage en couches et îlots de props, jour céleste gardé** — soleil plus bas et plus chaud (`look_aaa > sun_*`), contre-jour froid sans ombre (`rim_*`), 8 projecteurs en bord de piste derrière le muret (`decor_detail > floodlights`, `accent_*`), ambiante 0,32 → 0,18, brouillard de hauteur toutes qualités, courbe en S dans un profil `radome` (= day + `s_stops`, télégraphes du jour via `telegraph_profile`), 4 îlots bas à 11-15 m (fûts, caisses, parabole, poutrelles ; `arena_radome.json > islands`, constructeur partagé `fonderie_islands.gd`) ; data_version 181 ; tests verts (`tests/integration/levels/radome_islands_test.gd`), planche `production/qa/evidence/eclairage-radome-2026-12-10/` ; branche `claude/project-thread-uqky62-eclairage-radome` poussée, PR à ouvrir (`fonderie_islands.gd` et `arena_grade.gd > curve` sont aussi dans la PR Fonderie : garder la version du Radôme, qui ajoute les fûts et la parabole) ; suite : valider en jeu, projecteurs peu visibles de jour.
 
 ## En cours

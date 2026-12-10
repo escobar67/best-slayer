@@ -26,6 +26,7 @@ const MatchMath := preload("res://src/gameplay/match/match_math.gd")
 const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
 const FxScript := preload("res://src/core/fx.gd")
 const EventPoiScript := preload("res://src/gameplay/events/event_poi.gd")
+const FxPortalScript := preload("res://src/vfx/aaa/fx_portal.gd")
 const EventMirrorScript := preload("res://src/net/event_mirror.gd")
 const RustMarksScript := preload("res://src/gameplay/player/rust_marks.gd")
 const InputChannel := preload("res://src/net/input_channel.gd")
@@ -623,6 +624,7 @@ func _gone(id: int) -> void:
 		return   # animation de mort en cours : elle libère le nœud
 	if e["kind"] == "poi" and n.name == &"RiftPortal":
 		Audio.play("rift_close", (n as Node3D).global_position)
+		FxPortalScript.release(n)   # même fermeture que chez l'hôte (le vortex se résorbe)
 	if e["kind"] == "deco" and n is MeshInstance3D and TelegraphDecal.is_decal((n as MeshInstance3D).material_override):
 		TelegraphDecal.burn_out(n as Node3D)   # marque d'attaque de boss : même fin que chez l'hôte (2026-12-08)
 		return
