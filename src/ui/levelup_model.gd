@@ -166,7 +166,11 @@ func clear() -> void:
 func title() -> String:
 	if current.is_empty():
 		return ""
-	var base := "RÉCOMPENSE DU BOSS !" if str(current["kind"]) == KIND_BOSS else "NIVEAU %d !" % int(current["level"])
+	var base: String = ""
+	if str(current["kind"]) == KIND_BOSS:
+		base = str(TranslationServer.translate("RÉCOMPENSE DU BOSS !"))
+	else:
+		base = str(TranslationServer.translate("NIVEAU %d !")) % int(current["level"])
 	if _batch_total > 1:
 		base += "  (%d/%d)" % [_batch_done + 1, _batch_total]
 	return base
@@ -262,7 +266,7 @@ static func nav_text(prev_label: String, next_label: String) -> String:
 ## « Nouveau » ou « ×2 → ×3 » selon les exemplaires déjà possédés.
 static func owned_text(owned: int) -> String:
 	if owned <= 0:
-		return "Nouveau"
+		return TranslationServer.translate("Nouveau")
 	return "×%d → ×%d" % [owned, owned + 1]
 
 
@@ -294,7 +298,7 @@ static func tags_for(item: Dictionary, max_tags: int = 3) -> Array[String]:
 					hit = true
 					break
 			if hit:
-				out.append(str(rule["tag"]))
+				out.append(str(TranslationServer.translate(str(rule["tag"]))))
 				break
 	return out
 
