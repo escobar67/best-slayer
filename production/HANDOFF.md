@@ -23,7 +23,7 @@
   `petard.gd`). Aucun modèle ni scène d'ennemi/boss touché. **Gel** : `src/vfx/aaa/fx_freeze.gd` met
   `speed_scale = 0` sur les particules vivantes (planches, gerbes FxBursts, orbes) pendant l'arrêt sur image ; l'effet
   du coup qui gèle joue quand même. Réglages `feedback.json > flipbooks` et `hitstop_freeze > particles`
-  (`flipbooks > enabled: false` = ancien rendu), data_version 170. Budget : 2 à 12 particules par effet, 624 au pire
+  (`flipbooks > enabled: false` = ancien rendu), data_version 172. Budget : 2 à 12 particules par effet, 624 au pire
   (réservoirs pleins + 24 orbes), ≈ 8,7 Mio de mémoire vidéo (S3TC/BPTC avec mipmaps). Dash : couches sous 0,9 m
   (≤ 50 % du héros). Tests `tests/unit/vfx/fx_flipbooks_test.gd` (12 cas ; le gel vu en échec sans le branchement),
   `crit_flash_test.gd` adapté (plafonds du point 36 appliqués à l'éclat de planche). Preuves
