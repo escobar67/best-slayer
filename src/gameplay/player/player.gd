@@ -2091,10 +2091,10 @@ func is_skill_in_flight() -> bool:
 
 func skill_prompt() -> String:
 	if _roster_kit and _roster_kit.has_recast():
-		return "Lancer les remparts" if hero_id == "breche" else "Retour"
+		return tr("Lancer les remparts") if hero_id == "breche" else tr("Retour")
 	if hero_id == "fantassin" and _has_boomerang_out():
-		return "Rappeler la lame"
-	return str(hero.get("skill", {}).get("name", "Lame"))
+		return tr("Rappeler la lame")
+	return str(hero.get("skill", {}).get("name", tr("Lame")))
 
 
 func crescent_prompt() -> String:
