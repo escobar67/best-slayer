@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dj1nihqlqc481"
-path="res://.godot/imported/bos_astrarique_tripo_rm.webp-9adb5f334a99957be5b7da95e7c97c4b.ctex"
+path.s3tc="res://.godot/imported/bos_astrarique_tripo_rm.webp-9adb5f334a99957be5b7da95e7c97c4b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fd080cd73d74ac3fe56e2fe2a29afa95"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bosses/bos_astrarique_tripo_rm.webp"
-dest_files=["res://.godot/imported/bos_astrarique_tripo_rm.webp-9adb5f334a99957be5b7da95e7c97c4b.ctex"]
+dest_files=["res://.godot/imported/bos_astrarique_tripo_rm.webp-9adb5f334a99957be5b7da95e7c97c4b.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

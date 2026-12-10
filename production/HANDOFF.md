@@ -18,7 +18,51 @@
   pointé de 31° dans son Idle, reporté tel quel sur le Tripo ; `cuire_heros_tripo.gd > flat_feet` retire ce décalage
   de chaque image (clips de Demain-9 recuits). Mesure `tools/qa/mesure_pieds_heros.gd`. Test
   `tests/unit/player/heros_blanc_pointe_test.gd`. Captures `production/qa/evidence/demain-9-blanc-pieds-2026-12-10/`.
-  data_version 193.
+  data_version 197.
+- 2026-12-10 (Claude, fil « Audit AAA : lot de constats 1 », constat 21, suite) : **chaque objet à effet spécial a
+  son propre emblème** sur les cartes d'amélioration. Avant, les 6 légendaires de famille (#283) portaient l'icône de
+  l'objet de stats de leur famille (« Lame du Carnage » = épée de « Puissance brute ») et les objets d'une même pièce du
+  kit partageaient le médaillon. 25 emblèmes `assets/ui/cards/emblem_item_<id>.png` (`tools/art/gen_card_art.py
+  --items`, SDF numpy, code couleur de la bible : orange explosions, bleu foudre, rouge corps à corps) : 11 objets
+  génériques, 8 objets de héros (emblème du héros + médaillon propre à l'objet) et, d'avance, les 6 épiques à effet du
+  fil « lot de constats libres » (ids `*_epique`). `card_art.json > items`. Test `levelup_card_art_test.gd >
+  test_special_items_never_share_their_emblem` (vu échouer 19 fois avant). Captures avant / après
+  `production/qa/evidence/icones-objets-2026-12-10/` (`tools/qa/capture_icones_objets.gd`). Pas de data_version.
+  Constat 20 revérifié sans changement : verrou périmé abandonné après 180 s (`profile_service.gd`), message au coin
+  bas droit 5 s (`save_indicator.gd`).
+- 2026-12-10 (Claude, fil « lot de constats libres », audit AAA constat 6, Cour de nuit) : **courbe en S de la Cour
+  de nuit** (`arena_grade.json > profiles.night.s_stops`), comme la Fonderie et le Radôme, mais centrée sur les tons
+  sombres de la scène : ombres plus noires à 0,08, pierre et personnages plus clairs à 0,3 ; noir, gris moyen et blanc
+  inchangés. Mesure sur la vue « vague » (`tools/qa/capture_eclairage.gd cour`) : luminance moyenne 0,125 → 0,124,
+  écart-type 0,073 → 0,085 (+16 %), 95e centile 0,26 → 0,31. Un premier essai à 0,22 / 0,75 assombrissait toute
+  l'image (moyenne 0,095) : la scène vit sous 0,4. Test `arena_grade_test.gd > test_night_has_an_s_curve...`.
+  Captures `production/qa/evidence/cour-courbe-s-2026-12-10/`. data_version 194.
+- 2026-12-10 (Claude, fil « Audit AAA : lot de constats 3 ») : **constat 23 étendu à tous les écrans** : 46 tailles
+  de texte sous 18 px relevées à 18 (accueil, lancement, chargement, salon coop, hub, marchand, méta, crédits,
+  entraînement, `levelup_ui` hors bande, `arena.tscn` Items) ; garde-fou `text_size_floor_test.gd` sur tout `src/ui`
+  et `hub.gd` (exempté : `net_debug_overlay.gd`). Cartes d'amélioration : la ligne de rareté ne se coupe plus au
+  milieu du nom (« SUPER » / « RARE »), `LevelupCard.rarity_text` (espaces insécables), test
+  `levelup_rarity_line_test.gd`. Revérifié sur main : 18 (hub, plus de chevauchement). Captures
+  `production/qa/evidence/textes-18px-2026-12-10/`. Aucune donnée JSON touchée (pas de data_version).
+- 2026-12-10 (Claude, retours en jeu sur les boss + Tireur) : **Mère-Crachat** : vrai laser depuis l'os `canon`
+  (`src/vfx/laser_beam_fx.gd`, bloc `jet > beam` de `bosses.json`, `MereCrachat.beam_reach`), canon rigide qui rentre
+  avant la fermeture de la bouche (`rig_boss_tripo.py`), pieds plantés par IK et clips de crapaud (saut « hop », écrasement
+  à la mort) dans `crapaud()`. **Grand Recycleur** : fer sombre, seul le four brille (carte `*_lueur.webp` peinte par
+  `emission_mask`, surcouche en `EMISSION_OP_MULTIPLY` dans `boss_model.gd` : l'ADD délavait les boss Tripo) ; onde de
+  choc = vague de pierre et braises (`src/vfx/shockwave_fx.gd`, `boss_base.spawn_shockwave`). **Mort des boss** : plus
+  de corps blanc (`rim_flash.gd clear()` remet l'émission à zéro). **Tireur Tripo** branché (`rig_tireur`, 10 os,
+  `enm_tireur_tripo_rig.glb`). Test `tests/unit/bosses/boss_retours_jeu_test.gd`. Captures
+  `production/qa/evidence/boss-retours-2026-12-10/`. **Grappin du Contremaître** : lancé avec la chaîne du modèle (os `chaine_1` → `crochet`
+  de la main gauche), qui se démultiplie avec des copies d'un maillon du modèle (`src/gameplay/bosses/grappin_chaine.gd`,
+  `bosses.json > contremaitre > grappin_chaine`, test `boss_grappin_chaine_test.gd`, captures
+  `production/qa/evidence/grappin-chaine-2026-12-10/`, `tools/qa/capture_grappin_chaine.gd`). data_version 193.
+  Reste : préparation de la Fonte encore en anneau plat.
+- 2026-12-10 (Claude, fil « Corriger la vie de l'Arcanique ») : **l'Astrarique fermée n'est plus intouchable** : elle
+  encaisse ×0,1 des dégâts hors récupération et Étourdi (`bosses.json > astrarique > guard`, `boss_guard.gd`). État
+  fermé lisible : coque violette autour d'elle qui s'illumine à chaque coup (`boss_guard_shell.gd` + shader), barre de
+  boss voilée de violet et hachurée, « PROTÉGÉE · DÉGÂTS ×0,1 » puis « OUVERTE ! FRAPPE » (`hud_boss_bar.gd`).
+  GDD Boss scriptés mis à jour. Captures `production/qa/evidence/astrarique-garde-2026-12-10/`
+  (`tools/qa/capture_astrarique_garde.gd`). data_version 191. Suite : Juan David juge en jeu (F1 > Astrarique).
 - 2026-12-10 (Claude, Contremaître robot branché) : le robot Tripo (PR 286) remplace l'ancien Contremaître. 15 clips
   par images clés sur son squelette Mixamo (`tools/blender/anime_boss_tripo.py -- robot`, à relancer depuis le GLB
   sans clips de /mnt/project-files/robot-steampunk/) ; `scene_repli` = ancien rig ; chaîne simulée branchée
@@ -38,6 +82,14 @@
   réception, `net_requests.gd` demandes des invités et signaux, `net_stats.gd` journal et F3). L'état reste sur la
   session (lu et écrit par `_s`) ; les 24 `@rpc`, l'API publique et `_on_local_frame` restent sur le nœud et relaient.
   Test `tests/unit/net/net_session_split_test.gd`. Aucune donnée touchée (pas de data_version). Constat 24 terminé.
+- 2026-12-10 (Claude, fil « lot de constats libres », audit AAA constat 8, lot 2) : **les 6 épiques de famille
+  changent le combat** (GDD Objets R16, lot 2) : Éclats du bourreau (`kill_shards`), Danse des lames (`whirl_cleave`),
+  Sang de la meute (`kill_pulse`), Plaques réactives (`guard_shock`), Résonance (`skill_nova`), Arrivée fracassante
+  (`dash_landing`) ; chacun garde ≈ la moitié de sa stat. Code `item_behaviors.gd` (même branchements que le lot 1 ;
+  `on_kill` protégé contre la récursion pour tous les effets d'élimination). `effect_points` 3,5 (hors pool des
+  Uniques). Équilibrage : `boss_ttk_test` voit le Fantassin sortir de l'écart « final court » (118 s). Traductions
+  fr/en. Captures `production/qa/evidence/objets-epiques-2026-12-10/` (`capture_objets_comportement.gd -- epiques`).
+  data_version 196. Reste lot 3 : super rares génériques, synergies nommées. Non joué manette en main.
 - 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, fin) : **`arena_grade.json` et blocs `lighting_*`**
   (`arena_layout.json`, `arena_fonderie.json`) ramenés à des notes d'une ligne ; ancien texte dans
   `design/gdd/arene-procedurale.md` (« Historique des réglages »). `doc_fields_test.gd` couvre `arena_grade` et ne saute
@@ -3237,6 +3289,12 @@
 - 2026-12-10 (Claude, audit AAA constat 6, Radôme) : **éclairage en couches et îlots de props, jour céleste gardé** — soleil plus bas et plus chaud (`look_aaa > sun_*`), contre-jour froid sans ombre (`rim_*`), 8 projecteurs en bord de piste derrière le muret (`decor_detail > floodlights`, `accent_*`), ambiante 0,32 → 0,18, brouillard de hauteur toutes qualités, courbe en S dans un profil `radome` (= day + `s_stops`, télégraphes du jour via `telegraph_profile`), 4 îlots bas à 11-15 m (fûts, caisses, parabole, poutrelles ; `arena_radome.json > islands`, constructeur partagé `fonderie_islands.gd`) ; data_version 181 ; tests verts (`tests/integration/levels/radome_islands_test.gd`), planche `production/qa/evidence/eclairage-radome-2026-12-10/` ; branche `claude/project-thread-uqky62-eclairage-radome` poussée, PR à ouvrir (`fonderie_islands.gd` et `arena_grade.gd > curve` sont aussi dans la PR Fonderie : garder la version du Radôme, qui ajoute les fûts et la parabole) ; suite : valider en jeu, projecteurs peu visibles de jour.
 
 ## En cours
+- 2026-12-10 (Claude, fil « Animations de mort des 4 boss ») : **l'Astrarique éclate en morceaux** (demande de Juan David :
+  explosion type Faille, pas de feu). `src/vfx/boss_shatter.gd` découpe le maillage skinné en morceaux rigides par os
+  (bras, couronne, anneau, lunes, pétales), les projette, ils rebondissent et restent au sol ; éclats violets, souffle
+  `boss_shatter` (feedback.json), flash, son. Réglages `bosses.json > astrarique > model > shatter` (boss sans ce bloc :
+  mort inchangée). Tests `tests/unit/vfx/boss_shatter_test.gd`. Planche `production/qa/evidence/boss-mort-2026-12-10/
+  planche-astrarique-eclats.jpg`. À juger au PC par Juan David.
 - 2026-12-10 (Claude, fil « Animations de mort des 4 boss », branche `claude/project-thread-qvelb4`) : **vraies morts des
   boss**, demandé par Juan David (plus de voile blanc, les couleurs restent). Le voile blanc (flash du coup fatal resté
   allumé, `rim_flash.gd > clear()`) est corrigé par le fil « Brancher les nouveaux modèles 3D ». Ici : clés `death` de
@@ -3244,6 +3302,9 @@
   rejeté en arrière, titube, tombe à genoux, s'effondre en avant) dans `tools/blender/anime_boss_tripo.py`. GLB du
   Recycleur à régénérer après la PR du fil modèles 3D (carte de lueur du four), robot du Contremaître après la PR 326,
   Crapaud par le fil « Refaire les attaques du Crapaud ». Capture `tools/qa/capture_boss_mort.gd -- <boss>`.
+  Astrarique fusionnée (PR 327). Contremaître robot : clé `death` de `robot()` (3,6 s : rejeté en arrière, titube, à
+  genoux, face contre terre), GLB régénéré depuis `/mnt/project-files/robot-steampunk/bos_contremaitre_robot.glb`
+  (sans clips), planche `production/qa/evidence/boss-mort-2026-12-10/planche-contremaitre.jpg`.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >

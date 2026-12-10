@@ -37,17 +37,17 @@ func _init() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	left.add_child(row)
-	title_label = _label(17, UiThemeScript.TEXT, row)
+	title_label = _label(18, UiThemeScript.TEXT, row)
 	title_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	title_button = Button.new()
 	title_button.text = tr("meta.hub_title_button")
-	title_button.add_theme_font_size_override("font_size", 15)
+	title_button.add_theme_font_size_override("font_size", 18)
 	title_button.pressed.connect(func() -> void: title_change_requested.emit())
 	row.add_child(title_button)
-	var head := _label(16, UiThemeScript.TEXT_DIM, right)
+	var head := _label(18, UiThemeScript.TEXT_DIM, right)
 	head.text = tr("meta.hub_objectives")
-	objectives_label = _label(17, UiThemeScript.TEXT, right)
-	recent_label = _label(15, UiThemeScript.TEXT_DIM, left)
+	objectives_label = _label(18, UiThemeScript.TEXT, right)
+	recent_label = _label(18, UiThemeScript.TEXT_DIM, left)
 	add_child(HSeparator.new())
 
 
@@ -96,6 +96,6 @@ static func summary_row(profile: Dictionary, cfg: Dictionary) -> HBoxContainer:
 	var b := Button.new()
 	b.name = "Open"
 	b.text = TranslationServer.translate("meta.hub_open")
-	b.add_theme_font_size_override("font_size", 16)
+	b.add_theme_font_size_override("font_size", 18)
 	row.add_child(b)
 	return row

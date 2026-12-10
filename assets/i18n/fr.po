@@ -4216,3 +4216,59 @@ msgstr "Entrée"
 
 msgid "menu.hint_key_pad"
 msgstr "A"
+
+msgid "boss.guard_closed"
+msgstr "PROTÉGÉE · DÉGÂTS ×%s"
+
+msgid "boss.guard_open"
+msgstr "OUVERTE ! FRAPPE"
+msgid "Éclats du bourreau"
+msgstr "Éclats du bourreau"
+
+msgid "Chaque ennemi que tu élimines projette 2 éclats sur ses voisins les plus proches. +20 % de dégâts."
+msgstr "Chaque ennemi que tu élimines projette 2 éclats sur ses voisins les plus proches. +20 % de dégâts."
+
+msgid "Sang de la meute"
+msgstr "Sang de la meute"
+
+msgid "Toutes les 5 éliminations, une onde te rend 6 % de tes PV et repousse les ennemis proches. +50 PV max."
+msgstr "Toutes les 5 éliminations, une onde te rend 6 % de tes PV et repousse les ennemis proches. +50 PV max."
+
+msgid "Danse des lames"
+msgstr "Danse des lames"
+
+msgid "Tous les 10 coups portés, un tourbillon tranchant frappe tout autour de toi. +35 % de vitesse d’attaque."
+msgstr "Tous les 10 coups portés, un tourbillon tranchant frappe tout autour de toi. +35 % de vitesse d’attaque."
+
+msgid "Ta compétence libère aussi une onde autour de toi. +70 % de dégâts de compétence."
+msgstr "Ta compétence libère aussi une onde autour de toi. +70 % de dégâts de compétence."
+
+msgid "Plaques réactives"
+msgstr "Plaques réactives"
+
+msgid "Tous les 3 coups reçus, une onde repousse les ennemis proches. +34 d’armure."
+msgstr "Tous les 3 coups reçus, une onde repousse les ennemis proches. +34 d’armure."
+
+msgid "Arrivée fracassante"
+msgstr "Arrivée fracassante"
+
+msgid "Ton dash finit par une onde qui étourdit un instant. −24 % de recharge de la compétence, −5 % de recharge du dash."
+msgstr "Ton dash finit par une onde qui étourdit un instant. −24 % de recharge de la compétence, −5 % de recharge du dash."
+
+msgid "Tes victimes projettent des éclats sur leurs voisines."
+msgstr "Tes victimes projettent des éclats sur leurs voisines."
+
+msgid "Tous les 10 coups, un tourbillon tranchant."
+msgstr "Tous les 10 coups, un tourbillon tranchant."
+
+msgid "Toutes les 5 éliminations, une onde te soigne et repousse."
+msgstr "Toutes les 5 éliminations, une onde te soigne et repousse."
+
+msgid "Tous les 3 coups reçus, une onde repousse."
+msgstr "Tous les 3 coups reçus, une onde repousse."
+
+msgid "Ta compétence libère une onde autour de toi."
+msgstr "Ta compétence libère une onde autour de toi."
+
+msgid "Ton dash finit par une onde qui étourdit."
+msgstr "Ton dash finit par une onde qui étourdit."

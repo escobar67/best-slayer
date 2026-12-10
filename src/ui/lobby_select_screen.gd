@@ -192,7 +192,7 @@ func _slot_row(r: Dictionary) -> Control:
 	var state := Label.new()
 	state.name = "State"
 	state.theme_type_variation = &"TechLabel"
-	state.add_theme_font_size_override("font_size", 14)
+	state.add_theme_font_size_override("font_size", 18)
 	state.text = ("◆  " if str(r["state"]) in [Model.STATE_LOCKED, Model.STATE_HOST] else "") + tr(Model.state_key(str(r["state"])))
 	state.add_theme_color_override("font_color", UiTheme.GOLD if str(r["state"]) == Model.STATE_LOCKED else UiTheme.TEXT_DIM)
 	box.add_child(state)
@@ -277,7 +277,7 @@ func _build() -> void:
 	_root.add_child(_header)
 	_title_status = Label.new()
 	_title_status.name = "Status"
-	_title_status.add_theme_font_size_override("font_size", 16)
+	_title_status.add_theme_font_size_override("font_size", 18)
 	_title_status.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 	_title_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_title_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -312,7 +312,7 @@ func _build() -> void:
 	_leave.name = "LeaveButton"
 	_leave.text = tr("net.cancel")
 	_leave.custom_minimum_size = Vector2(120, 40)
-	_leave.add_theme_font_size_override("font_size", 16)
+	_leave.add_theme_font_size_override("font_size", 18)
 	_leave.pressed.connect(func() -> void: leave_pressed.emit())
 	_place(_leave, Rect2(0.025, 0.035, 0.1, 0.055))
 	_root.add_child(_leave)
@@ -477,7 +477,7 @@ func _label(parent: Control, size: int, color: Color, wrap: bool) -> Label:
 func _cycler(action: Callable) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(380, 40)
-	b.add_theme_font_size_override("font_size", 17)
+	b.add_theme_font_size_override("font_size", 18)
 	b.pressed.connect(action.bind(1))
 	b.gui_input.connect(func(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):

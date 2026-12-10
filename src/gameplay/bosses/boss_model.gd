@@ -14,6 +14,8 @@ const RimFlash := preload("res://src/vfx/rim_flash.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const BossArrival := preload("res://src/vfx/boss_arrival.gd")
 const ChaineVivante := preload("res://src/gameplay/bosses/chaine_vivante.gd")
+const GrappinChaine := preload("res://src/gameplay/bosses/grappin_chaine.gd")
+const BossShatter := preload("res://src/vfx/boss_shatter.gd")
 
 ## États de boss_base.gd (State).
 enum { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED, REPOSITION }
@@ -134,7 +136,10 @@ func setup(p_boss: Node3D, model_cfg: Dictionary) -> Array:
 	# Chaîne vivante du Contremaître robot (bosses.json > <boss> > chaine_vivante) : sans effet sur un GLB sans ces os
 	var boss_cfg: Variant = boss.get("boss")
 	if boss_cfg is Dictionary:
-		ChaineVivante.install(model, (boss_cfg as Dictionary).get("chaine_vivante", {}))
+		var chaine := ChaineVivante.install(model, (boss_cfg as Dictionary).get("chaine_vivante", {}))
+		# Grappin lancé avec cette même chaîne (bosses.json > <boss> > grappin_chaine)
+		var spring: SkeletonModifier3D = chaine.get("simulator") if chaine != null else null
+		GrappinChaine.install(model, (boss_cfg as Dictionary).get("grappin_chaine", {}), spring)
 	player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if player != null:
 		var loops: Array = cfg.get("loops", [])
@@ -173,6 +178,13 @@ func _process(delta: float) -> void:
 	var looping := current != "" and player.has_animation(current) \
 			and player.get_animation(current).loop_mode != Animation.LOOP_NONE
 	var done := not player.is_playing() or (state == RECOVER and looping)
+	# Clip imposé par le script du boss (bond du Crapaud : `anim_clip`, joué en `anim_clip_time` s)
+	var forced: Variant = boss.get("anim_clip")
+	if forced is String and forced != "" and player.has_animation(forced):
+		if forced != current:
+			var secs := maxf(float(boss.get("anim_clip_time")), 0.1)
+			_play(forced, player.get_animation(forced).length / secs, true)
+		return
 	var want := clip_for(state, attack, speed, player.get_animation_list(), current, done)
 	if want == "":
 		return
@@ -227,11 +239,24 @@ func _add_glow_overlay(model: Node3D, mats: Array) -> void:
 	overlay.roughness = 1.0
 	overlay.emission_enabled = true
 	overlay.emission = Color(str(cfg["glow_tint"]))
+	# Teinte × texture : en mode ADD (défaut), Godot ajoutait toute la texture d'albédo en lumière, d'où des boss Tripo
+	# délavés, « super lumineux » (retour de Juan David, 2026-12-10)
+	overlay.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	overlay.emission_energy_multiplier = float(cfg.get("glow", 1.0))
+	# Carte de lueur peinte dans le GLB (four du Recycleur, anime_boss_tripo.py > GLOW_ZONES) : c'est elle que le voile
+	# allume, à la place de toute la texture ; la matière peinte l'éteint pour ne pas la compter deux fois
 	for m: BaseMaterial3D in mats:
+		if m.emission_texture != null and float(m.get_meta(Toon.GLOW_META, 0.0)) > 0.0:
+			overlay.emission_texture = m.emission_texture
+			m.emission_texture = null
+			m.emission = Color.BLACK
+			m.emission_energy_multiplier = 0.0
+			m.set_meta(Toon.GLOW_META, 0.0)
+	for m: BaseMaterial3D in mats:
+		if overlay.emission_texture != null:
+			break
 		if m.albedo_texture != null:
 			overlay.emission_texture = m.albedo_texture
-			break
 	for mi: Node in model.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_overlay = overlay
 	_glow_mats.append(overlay)
@@ -305,10 +330,23 @@ func _make_corpse(xf: Transform3D) -> void:
 	global_transform = xf
 	_play("death", 1.0, true)
 	var length := player.get_animation("death").length if player.has_animation("death") else 0.5
+	var depth := CORPSE_SINK_DEPTH * float(cfg.get("scale", 2.0))
 	var tween := create_tween()
-	tween.tween_interval(length + CORPSE_LINGER)
-	tween.tween_property(self, "position:y", position.y - CORPSE_SINK_DEPTH * float(cfg.get("scale", 2.0)),
-			CORPSE_SINK_TIME).set_ease(Tween.EASE_IN)
+	# Mort en éclats (model.shatter, Astrarique 2026-12-10) : le spasme du clip, puis l'éclatement au temps `at_s`
+	var shatter_cfg: Dictionary = cfg.get("shatter", {})
+	var shatter: Node = BossShatter.install(self, shatter_cfg) \
+			if not shatter_cfg.is_empty() and bool(shatter_cfg.get("enabled", true)) else null
+	if shatter != null:
+		shatter.set("ground_y", xf.origin.y)
+		tween.tween_interval(float(shatter.get("cfg")["at_s"]))
+		tween.tween_callback(func() -> void:
+			player.pause()   # pose figée au sommet du spasme : les morceaux partent de là
+			shatter.call("burst"))
+		tween.tween_interval(float(shatter.get("cfg")["linger_s"]))
+		tween.tween_callback(shatter.call.bind("sink", depth, CORPSE_SINK_TIME))
+	else:
+		tween.tween_interval(length + CORPSE_LINGER)
+	tween.tween_property(self, "position:y", position.y - depth, CORPSE_SINK_TIME).set_ease(Tween.EASE_IN)
 	tween.tween_callback(queue_free)
 
 
