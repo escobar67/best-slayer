@@ -104,6 +104,24 @@
     "fall_speed": 29.0,
     "recover_ticks": 10
   },
+  "poses": {
+    "kit": {
+      "_doc": "Clips dédiés du modèle Tripo (audit AAA 2026-12-09, constat 9 ; roster_animator.gd > KIT_CLIPS, hero_flinch.gd), présentation seulement : aucun clip n'est accéléré ni ralenti pour simuler un geste, fenêtres de dégâts et timings de jeu inchangés. lead_s = délai (s) entre un effet immédiat (compétence, relâchement de charge, coup en dash, coup sauté) et l'impact du clip ; skill_hold_s / ultimate_hold_s / hit_hold_s / hit_heavy_hold_s = durées (s) pendant lesquelles ces gestes gardent la main avant que la locomotion la reprenne (tail_cancel : la fin du clip s'efface dès que le héros se déplace). heavy_knockback = recul (m/s) à partir duquel un coup reçu joue le gros coup (hit_heavy) ; un coup plus léger penche le buste à l'opposé de l'attaquant (flinch_deg degrés au plus, montée flinch_rise_s s, retour flinch_decay_s s ; de côté : side_share de l'angle en roulis). land_min_fall_speed = vitesse de chute (m/s) sous laquelle la réception n'est pas jouée ; land_lock_moving_s = durée de la réception si le héros court déjà.",
+      "lead_s": 0.05,
+      "skill_hold_s": 0.38,
+      "ultimate_hold_s": 0.72,
+      "hit_hold_s": 0.26,
+      "hit_heavy_hold_s": 0.5,
+      "heavy_knockback": 12.0,
+      "flinch_deg": 16.0,
+      "flinch_rise_s": 0.05,
+      "flinch_decay_s": 0.3,
+      "side_share": 0.8,
+      "land_min_fall_speed": 4.0,
+      "land_lock_moving_s": 0.12,
+      "tail_cancel": true
+    }
+  },
   "combos": {
     "_doc": "Combos avancés (2026-11-14, GDD Héros & compétences > Combos avancés). Durées en ticks (60 par seconde). charge = clic maintenu : la charge commence après hold_ticks d'appui, le coup part au relâchement après au moins min_ticks de charge (sinon rien), pleine charge à full_ticks ; une paire [min, max] s'interpole selon la charge. jump_cancel = saut pendant le combo (coup en cours ou fenêtre de combo ouverte). pause_finisher = clic, clic, puis un clic entre pause_min et pause_max ticks après la fin du 2e coup. plunge_line = faille en ligne devant lui à la réception de la Chute du rempart, de la limite du cercle de plongée jusqu'à length m plus loin. front_block = part des dégâts frontaux retirée pendant la charge.",
     "charge": {

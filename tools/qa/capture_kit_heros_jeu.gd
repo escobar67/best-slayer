@@ -1,19 +1,33 @@
 extends SceneTree
-## Audit AAA 2026-12-09, constat 9 : le Fantassin dans l'arène, vu de la caméra de jeu (derrière le héros, rapprochée),
-## à dix moments de son kit et de sa locomotion. Ligne du haut = avant (clips Mixamo accélérés : `HeroAnimator.kit`
-## coupé), ligne du bas = après (clips dédiés joués à vitesse 1, réaction au coup par direction).
-## Démarrage, arrêt, coup 1, finisher, Lame boomerang, dash, saut, réception, coup reçu de côté, gros coup.
+## Audit AAA 2026-12-09, constat 9 : un héros dans l'arène, vu de la caméra de jeu (derrière le héros, rapprochée),
+## à dix moments de son kit et de sa locomotion. Ligne du haut = avant (clips accélérés : bibliothèque du kit coupée,
+## `HeroAnimator.kit` / `RosterAnimator.kit_ready`), ligne du bas = après (clips dédiés joués à vitesse 1, réaction au
+## coup par direction). Démarrage, arrêt, coup 1, finisher, compétence, dash, saut, réception, coup reçu de côté,
+## gros coup. Le fichier `.txt` voisin liste le clip, l'instant et la vitesse du lecteur à chaque image.
 ##   xvfb-run -a -s "-screen 0 1280x720x24" <godot> --path . --rendering-driver opengl3 --resolution 1280x720 \
-##     --audio-driver Dummy -s res://tools/qa/capture_kit_fantassin_jeu.gd -- <fichier.jpg>
+##     --audio-driver Dummy -s res://tools/qa/capture_kit_heros_jeu.gd -- <fichier.jpg> [<héros>]
+## Héros : fantassin (défaut), severe, demain_9, breche.
 
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const ARENA := "res://src/levels/arena/arena.tscn"
 const TILE := Vector2i(300, 380)
-const MOMENTS := ["démarrage", "arrêt", "coup 1", "finisher", "lame boomerang", "dash", "saut", "réception",
+const MOMENTS := ["démarrage", "arrêt", "coup 1", "finisher", "compétence", "dash", "saut", "réception",
 	"coup de côté", "gros coup"]
 
 var _player: CharacterBody3D
 var _label: Label
+var _hero_id := "fantassin"
+var _log := PackedStringArray()
+
+
+## Animateur du héros (Fantassin : HeroAnimator ; roster : RosterAnimator) et son interrupteur de clips dédiés.
+func _animator() -> Node:
+	var a := _player.get_node_or_null("HeroAnimator")
+	return a if a != null else _player.get_node_or_null("RosterAnimator")
+
+
+func _kit_flag() -> String:
+	return "kit" if _player.get_node_or_null("HeroAnimator") != null else "kit_ready"
 
 
 func _initialize() -> void:
@@ -23,23 +37,27 @@ func _initialize() -> void:
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out: String = args[0] if args.size() > 0 else "/tmp/kit-jeu.jpg"
+	if args.size() > 1:
+		_hero_id = args[1]
 	var sheet := Image.create(TILE.x * MOMENTS.size(), TILE.y * 2, false, Image.FORMAT_RGB8)
 	for row in 2:
 		await _load_arena()
-		var animator := _player.get_node_or_null("HeroAnimator")
+		var animator := _animator()
 		if animator != null and row == 0:
-			animator.set("kit", false)   # avant : l'ancien chemin (clips Mixamo accélérés, plongée ralentie)
-		print("ligne ", row, " kit=", animator.get("kit") if animator else null)
+			animator.set(_kit_flag(), false)   # avant : l'ancien chemin (clips accélérés pour tenir la durée)
+		print("ligne ", row, " kit=", animator.get(_kit_flag()) if animator else null)
 		var shots := await _sequence(("AVANT " if row == 0 else "APRÈS "))
 		for col in shots.size():
 			sheet.blit_rect(shots[col], Rect2i(Vector2i.ZERO, TILE), Vector2i(TILE.x * col, TILE.y * row))
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
 	print("SHOT ", out, " ", sheet.save_jpg(out, 0.85))
+	var f := FileAccess.open(out.get_basename() + ".txt", FileAccess.WRITE)
+	f.store_string("\n".join(_log) + "\n")
 	quit()
 
 
 func _load_arena() -> void:
-	root.get_node("MatchSettings").set("hero", "fantassin")
+	root.get_node("MatchSettings").set("hero", _hero_id)
 	root.get_node("MatchSettings").set("seed", 1234)
 	change_scene_to_file(ARENA)
 	for i in 120:
@@ -137,9 +155,11 @@ func _clear_enemies() -> void:
 
 func _grab() -> Image:
 	await process_frame
-	var ap := _player.get_node("HeroAnimator").call("anim_player") as AnimationPlayer
-	print("  ", _label.text, " : ", ap.current_animation, " à ", "%.2f" % ap.current_animation_position, " s, vitesse ",
-		"%.2f" % ap.speed_scale)
+	var ap := _animator().call("anim_player") as AnimationPlayer
+	var line := "  %s : %s à %.2f s, vitesse %.2f" % [_label.text, ap.assigned_animation, ap.current_animation_position,
+		ap.speed_scale]
+	print(line)
+	_log.append(line)
 	await RenderingServer.frame_post_draw
 	var img := root.get_viewport().get_texture().get_image()
 	img.convert(Image.FORMAT_RGB8)
