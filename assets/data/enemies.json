@@ -45,7 +45,7 @@
 		}
 	},
 	"modeles_tripo": {
-		"_doc": "Modèles Tripo riggés du Faucheur, du Tank et du Pétard (enemy_shapes.gd > TRIPO_MODELS) ; actif false = modèles procéduraux.",
+		"_doc": "Modèles Tripo riggés du Faucheur, du Tank, du Pétard et du Tireur (enemy_shapes.gd > TRIPO_MODELS) ; actif false = modèles procéduraux.",
 		"actif": true
 	},
 	"materials": {
