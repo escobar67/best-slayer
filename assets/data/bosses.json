@@ -132,6 +132,17 @@
 		},
 		"props": {
 			"weight": "res://assets/models/bosses/props/bos_prop_weight.glb"
+		},
+		"guard": {
+			"_doc": "Garde fermée (boss_guard.gd) : dégâts ×closed_damage_mult hors récupération et Étourdi. Coque boss_guard_shell.gd : couleur, taille x y z (m), hauteur, éclat, fondu, éclat d'un coup, éclat d'ouverture.",
+			"closed_damage_mult": 0.1,
+			"shell_color": "#A45CFF",
+			"shell_size": [5.8, 7.0, 5.8],
+			"shell_y": 2.9,
+			"shell_energy": 1.2,
+			"shell_fade_s": 0.25,
+			"shell_hit_flash_s": 0.3,
+			"open_burst": 1.6
 		}
 	},
 	"contremaitre": {

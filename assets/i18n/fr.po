@@ -4216,3 +4216,9 @@ msgstr "Entrée"
 
 msgid "menu.hint_key_pad"
 msgstr "A"
+
+msgid "boss.guard_closed"
+msgstr "PROTÉGÉE · DÉGÂTS ×%s"
+
+msgid "boss.guard_open"
+msgstr "OUVERTE ! FRAPPE"

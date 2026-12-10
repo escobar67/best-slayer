@@ -54,6 +54,14 @@ func _run() -> void:
 		_face(player, boss)
 		await process_frame
 	var model := boss.find_child("Model", true, false) as Node3D
+	# Héros reculé à 9 m du boss : la chute entière tient dans le cadre (un boss qui tombe vers la caméra la boucherait)
+	var away := player.global_position - boss.global_position
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.1 else Vector3.BACK
+	player.global_position = boss.global_position + away * 9.0 + Vector3(0.0, player.global_position.y - boss.global_position.y, 0.0)
+	for i in 20:
+		_face(player, boss)
+		await process_frame
 	await _shot("%s-avant.jpg" % boss_id)
 	boss.call("_die", true)
 	var clock := 0.0
