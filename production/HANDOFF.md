@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA constat 25, suite) : **champs de doc des JSON restants ramenés à une note d'une ligne**
+  (≤ 300 caractères), même méthode que les PR 297 et 300. Fichiers : `arena_maps`, `arena_layout`, `arena_radome`,
+  `alpha`, `currencies`, `events`, `forge`, `hero_controller`, `meta`, `mutators`, `stats`, `tutorial`, `heroes/roles`
+  (68,6 → 54,0 Ko). L'ancien texte est déplacé tel quel dans le GDD concerné, section « Historique des réglages de … »
+  (arène procédurale, menus et hub, monnaies, événements, artisanat, contrôleur du héros, méta-progression, mutateurs,
+  stats, tutoriel, héros et compétences). Aucune valeur de jeu ne change ; `data_version` +1. Test :
+  `tests/unit/data/doc_fields_test.gd` étendu à ces fichiers. Laissés : les blocs `lighting_*` d'`arena_layout.json` et
+  `arena_grade.json` (constat 6, autre fil), `bosses.json` et `enemies*.json` (en pause), `loot_items.json` (PR 283).
 - 2026-12-10 (Claude, audit AAA constat 25, suite) : **même méthode pour huit fichiers de plus**. Champs `_doc` / `_<clé>`
   réduits à une ligne (ce que c'est, unité, sens) dans `assets/data/heroes/{fantassin,severe,breche,demain_9}.json`,
   `arena_waves.json`, `net.json`, `hud.json`, `arena_fonderie.json` ; ancien texte repris tel quel dans

@@ -99,6 +99,12 @@ Barre de ressources compacte en coin du HUD (Tab : détail). Info-bulle de chaqu
 | CA-04 | Plafond : surplus converti en XP. | Logique |
 | CA-05 | Aucune transaction n'est acceptée côté client sans validation du serveur. | Intégration |
 
+## Historique des réglages de `assets/data/currencies.json` (2026-12-10, audit AAA constat 25)
+
+Les champs `_doc` / `_<clé>` de ces fichiers ne gardent qu'une ligne par réglage (ce que c'est, l'unité, le sens). Le texte long d'avant, qui mêlait explication et historique des audits, est conservé ici tel quel, à raison d'une entrée par champ (fichier et chemin dans le JSON, puis l'ancien texte). Aucune valeur de réglage n'a changé.
+
+- **`currencies.json` `_doc_coop`** : Coop (GDD Multijoueur PVE P7, F9 ; recommandation 10) : si coop_divide_by_scale, les gains d'un ennemi des sources coop_divided_sources (dont le nombre suit M(N)) sont divisés par M(N) pour chaque joueur : or et quantités garanties avec un arrondi aléatoire tiré dans drops:<emplacement>, probabilités des matériaux divisées. En moyenne, chaque joueur reçoit l'or et les matériaux du solo. Boss, primes et coffres ne sont pas divisés.
+
 ## Open Questions
 1. Les noms (Ferrite d'Écho, etc.) restent-ils les noms finaux du jeu ?
 2. Butin individuel ou partagé en coop pour les matériaux rares ?
