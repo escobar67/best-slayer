@@ -12,6 +12,7 @@ var radius := 3.0
 
 var _fuse := 1.0
 var _beep_left := 0.0
+var _beep_count := 0
 
 
 const EnemyRules := preload("res://src/gameplay/enemies/enemy_rules.gd")
@@ -38,6 +39,7 @@ func _think(delta: float) -> Vector3:
 			face(to_player, delta)
 			if dist < fuse_range and is_decision_tick():
 				_fuse = prep_time(fuse_time)
+				_beep_count = 0
 				set_phase(Phase.WINDUP)
 				return Vector3.ZERO
 			return to_player / maxf(dist, 0.01) * move_speed
@@ -49,8 +51,11 @@ func _think(delta: float) -> Vector3:
 			_beep_left -= delta
 			if _beep_left <= 0.0:
 				_beep_left = lerpf(0.3, 0.08, t)
-				# Préparation propre (audio.json > enemy_telegraphs.petard = bip de mèche, sans baisse de musique ; audit 64)
-				Audio.play_telegraph(enemy_id, global_position)
+				# Préparation propre (audio.json > enemy_telegraphs.petard = tic de minuterie, sans baisse de musique ;
+				# audit 64). La mèche (vocalisation) ne s'allume qu'au premier tic (2026-12-10 : avant, un couinement
+				# était rejoué à chaque bip).
+				Audio.play_telegraph(enemy_id, global_position, _beep_count == 0)
+				_beep_count += 1
 			body.scale = Vector3.ONE * _visual_scale * (1.0 + 0.3 * t)
 			if phase_time >= _fuse:
 				set_phase(Phase.ACTIVE)
@@ -71,7 +76,7 @@ func _explode(at: Vector3, killed_during_fuse: bool) -> void:
 		return
 	var credit := EnemyRules.blast_credit(killer, killed_during_fuse, last_pusher, last_push_at, ai_clock(),
 			credit_window) as Node3D
-	Audio.play("explosion", at)
+	Audio.play("petard_explosion", at)   # fer-blanc qui éclate (2026-12-10) ; « explosion » reste celle des objets
 	blast(at, radius, damage, true, blast_knockback, credit)
 	Fx.ring(get_parent(), at, radius, Color(1.0, 0.55, 0.12, 0.95))
 	Fx.explosion(get_parent(), at, radius)   # boule de feu en planches animées (audit AAA 2026-12-09, constat 16)
