@@ -139,6 +139,12 @@
 		"color_trail": "#F4E6C8",
 		"color_back": "#120C0E",
 		"color_frame": "#B9A88A",
-		"color_marker": "#F4E6C8"
+		"color_marker": "#F4E6C8",
+		"_guard_doc": "Boss fermé (Astrarique, bosses.json > <boss> > guard) : vie voilée de color_guard_fill, cadre et hachures color_guard tous les guard_hatch_px, fondu guard_fade_s ; éclat « OUVERTE ! » guard_open_flash_s à l'ouverture.",
+		"color_guard": "#A45CFF",
+		"color_guard_fill": "#4A2C72",
+		"guard_hatch_px": 9.0,
+		"guard_fade_s": 0.2,
+		"guard_open_flash_s": 0.9
 	}
 }

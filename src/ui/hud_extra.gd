@@ -380,6 +380,9 @@ func _on_boss(boss: Node) -> void:
 	var thresholds: Array = boss.call("phase_thresholds") if boss.has_method("phase_thresholds") else []
 	_boss_bar.call("start", thresholds, (intro - reveal) * float(bar_cfg.get("fill_share", 0.9)),
 		HudBossShow.accent_of(data), reveal)
+	# Garde (Astrarique fermée, 2026-12-10) : la barre montre quand le boss est protégé
+	_boss_bar.call("set_guard_source", boss,
+		float((data.get("guard", {}) as Dictionary).get("closed_damage_mult", 1.0)))
 	boss.connect("boss_health_changed", func(c: float, m: float) -> void: _boss_bar.call("set_health", c, m))
 	boss.connect("stagger_changed", func(v: float, m: float) -> void:
 		_stagger_bar.max_value = m

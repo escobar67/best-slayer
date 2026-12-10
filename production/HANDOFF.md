@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, fil « Corriger la vie de l'Arcanique ») : **l'Astrarique fermée n'est plus intouchable** : elle
+  encaisse ×0,1 des dégâts hors récupération et Étourdi (`bosses.json > astrarique > guard`, `boss_guard.gd`). État
+  fermé lisible : coque violette autour d'elle qui s'illumine à chaque coup (`boss_guard_shell.gd` + shader), barre de
+  boss voilée de violet et hachurée, « PROTÉGÉE · DÉGÂTS ×0,1 » puis « OUVERTE ! FRAPPE » (`hud_boss_bar.gd`).
+  GDD Boss scriptés mis à jour. Captures `production/qa/evidence/astrarique-garde-2026-12-10/`
+  (`tools/qa/capture_astrarique_garde.gd`). data_version 191. Suite : Juan David juge en jeu (F1 > Astrarique).
 - 2026-12-10 (Claude, Contremaître robot branché) : le robot Tripo (PR 286) remplace l'ancien Contremaître. 15 clips
   par images clés sur son squelette Mixamo (`tools/blender/anime_boss_tripo.py -- robot`, à relancer depuis le GLB
   sans clips de /mnt/project-files/robot-steampunk/) ; `scene_repli` = ancien rig ; chaîne simulée branchée
@@ -3236,6 +3242,9 @@
   rejeté en arrière, titube, tombe à genoux, s'effondre en avant) dans `tools/blender/anime_boss_tripo.py`. GLB du
   Recycleur à régénérer après la PR du fil modèles 3D (carte de lueur du four), robot du Contremaître après la PR 326,
   Crapaud par le fil « Refaire les attaques du Crapaud ». Capture `tools/qa/capture_boss_mort.gd -- <boss>`.
+  Astrarique fusionnée (PR 327). Contremaître robot : clé `death` de `robot()` (3,6 s : rejeté en arrière, titube, à
+  genoux, face contre terre), GLB régénéré depuis `/mnt/project-files/robot-steampunk/bos_contremaitre_robot.glb`
+  (sans clips), planche `production/qa/evidence/boss-mort-2026-12-10/planche-contremaitre.jpg`.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >
