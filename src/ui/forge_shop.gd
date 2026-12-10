@@ -1000,7 +1000,7 @@ func _cost_text(cost: Dictionary) -> String:
 
 
 func _pad_label(pad: String) -> String:
-	return "X" if pad == "Manette %d" % JOY_BUTTON_X else pad
+	return "X" if pad == tr("input.pad.n") % JOY_BUTTON_X else pad
 
 
 func _set_availability(button: Button, action: String) -> void:

@@ -4,6 +4,8 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const BossZones := preload("res://src/gameplay/bosses/boss_zones.gd")
 const TelegraphDecal := preload("res://src/vfx/telegraph_decal.gd")
+const FxFlipbooks := preload("res://src/vfx/aaa/fx_flipbooks.gd")
+const DangerPalette := preload("res://src/core/danger_palette.gd")
 ## Danger au sol télégraphié : cercle d'avertissement, puis soit une explosion unique (burst_damage > 0),
 ## soit une zone qui brûle pendant `duration` (dps). Touche seulement les héros.
 
@@ -30,6 +32,8 @@ var _t := 0.0
 var _mat: ShaderMaterial
 var _disc: MeshInstance3D
 var _tick := 0.0
+## Prochaine relance des planches animées de la zone (s ; visuel local, constat 16)
+var _fx_left := 0.0
 
 
 func _ready() -> void:
@@ -60,12 +64,16 @@ func _physics_process(delta: float) -> void:
 			Audio.play(sound, global_position)
 		_hurt(burst_damage)
 		Fx_ring()
+		_zone_flipbook()
 		TelegraphDecal.set_progress(_mat, 1.0)
 		TelegraphDecal.burn_out(_disc, get_parent())   # la zone flambe puis se consume (visuel local)
 		queue_free()
 		return
 	TelegraphDecal.set_progress(_mat, 1.0)
 	TelegraphDecal.set_opacity(_mat, 0.3 * active_alpha / ACTIVE_ALPHA_REF)
+	_fx_left -= delta
+	if _fx_left <= 0.0:
+		_fx_left = _zone_flipbook()
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = tick_interval
@@ -85,3 +93,15 @@ func Fx_ring() -> void:
 	var fx := preload("res://src/core/fx.gd")
 	var shown := preload("res://src/core/danger_palette.gd").adapt(color)   # mode daltonien (audit point 37)
 	fx.ring(get_parent(), global_position, radius, Color(shown.r, shown.g, shown.b, 0.9))
+
+
+## Planches animées de la zone (audit AAA 2026-12-09, constat 16) : arcs bleus d'une zone de foudre, langues de flamme
+## d'une flaque de feu, choisis par la couleur de la zone (`flipbooks > zone_effects`, répliquée chez l'invité) et
+## teintés au mode daltonien. Visuel local seulement. Renvoie le délai avant la relance (`flipbooks > zone_refresh_s`).
+func _zone_flipbook() -> float:
+	var effect := FxFlipbooks.zone_effect(color, DangerPalette.config())
+	if effect != "" and get_parent() != null:
+		var shown := DangerPalette.adapt(color)
+		preload("res://src/core/fx.gd").flipbook(get_parent(), effect, global_position, Vector3.UP,
+			Color(shown.r, shown.g, shown.b, 1.0), FxFlipbooks.zone_size(radius))
+	return maxf(float(FxFlipbooks.cfg().get("zone_refresh_s", 0.6)), 0.1)

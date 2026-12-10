@@ -21,7 +21,16 @@ const AnnounceQueue := preload("res://src/ui/hud_announce_queue.gd")
 const ItemPickupFx := preload("res://src/vfx/item_pickup_fx.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 
-## Emplacements de capacités (bas centre, à droite de la vie). `ratio` : méthode du héros qui renvoie
+## Barre de compétences (icônes dash, compétence, ultime) : coin bas-droit, au-dessus des vies (audit AAA 2026-12-09,
+## constat 3d). Posée au centre bas, juste au-dessus de la barre de vie, elle tombait sur les pieds du héros (y ≈ 720
+## à 800 px sur 900) ; au coin bas-droit, elle est du côté des boutons de la manette et loin du héros, que la vue à
+## l'épaule place à gauche du centre. Décalages (px, écran de 1080 px de haut) depuis le coin bas-droit.
+const ABILITY_BAR_LEFT := -360.0
+const ABILITY_BAR_TOP := -152.0
+const ABILITY_BAR_RIGHT := -28.0
+const ABILITY_BAR_BOTTOM := -76.0
+
+## Emplacements de capacités (coin bas-droit, `ABILITY_BAR_*`). `ratio` : méthode du héros qui renvoie
 ## restant / total ; `flight` : méthode optionnelle « compétence en vol » ; `signal` : jauge pilotée par signal
 ## (value, max). `color` : accent fixe ; sans `color`, l'accent est celui du héros (audit du 2026-12-04, point 18 :
 ## plus d'orange feu pour tous, voir `Model.hero_ability_accent`). Une autre capacité (héros futurs) s'ajoute ici sans
@@ -125,11 +134,10 @@ func _ready() -> void:
 		if _player.get("hero_id") == "severe":
 			_crescent_label = Label.new()
 			add_child(_crescent_label)
-			_crescent_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-			_crescent_label.offset_left = -220
-			_crescent_label.offset_right = 220
-			_crescent_label.offset_top = -216
-			_crescent_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			# Au-dessus du nom de la compétence, dans le coin bas-droit avec la barre (audit AAA 2026-12-09, constat 3d)
+			place(_crescent_label, Control.PRESET_BOTTOM_RIGHT, ABILITY_BAR_LEFT - 110.0, ABILITY_BAR_TOP - 58.0,
+				ABILITY_BAR_RIGHT, ABILITY_BAR_TOP - 32.0)
+			_crescent_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			_crescent_label.add_theme_color_override("font_color", Color(1.0, 0.79, 0.56))
 			_crescent_label.add_theme_color_override("font_outline_color", Color.BLACK)
 			_crescent_label.add_theme_constant_override("outline_size", 5)
@@ -339,9 +347,10 @@ func _layout_scene_nodes() -> void:
 		if c:
 			c.visible = false
 	items_label.visible = false
-	# Texte de compétence du héros (rappel, relance, garde…) au-dessus des icônes
-	place(skill_label, Control.PRESET_CENTER_BOTTOM, -300.0, -202.0, 300.0, -178.0)
-	skill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Texte de compétence du héros (rappel, relance, garde…) au-dessus des icônes, aligné sur elles à droite
+	place(skill_label, Control.PRESET_BOTTOM_RIGHT, ABILITY_BAR_LEFT - 110.0, ABILITY_BAR_TOP - 30.0,
+		ABILITY_BAR_RIGHT, ABILITY_BAR_TOP - 6.0)
+	skill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	skill_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	skill_label.add_theme_constant_override("outline_size", 5)
 	if UiTheme.is_celeste():
@@ -562,8 +571,8 @@ func _build_icons() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 14)
 	root.add_child(row)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	place(row, Control.PRESET_CENTER_BOTTOM, -170.0, -172.0, 170.0, -98.0)
+	row.alignment = BoxContainer.ALIGNMENT_END
+	place(row, Control.PRESET_BOTTOM_RIGHT, ABILITY_BAR_LEFT, ABILITY_BAR_TOP, ABILITY_BAR_RIGHT, ABILITY_BAR_BOTTOM)
 	for slot: Dictionary in ABILITY_SLOTS:
 		var icon: Control = AbilityIcon.new()
 		icon.name = "Icon_%s" % slot["id"]

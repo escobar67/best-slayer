@@ -22,6 +22,245 @@
   `bos_contremaitre_rig.glb`, le robot n'a aucun clip (à recibler : idle, move, windup/attack hook, pilon, chain,
   furnace, death…). Test `tests/unit/bosses/chaine_vivante_test.gd` ; captures
   `tools/qa/capture_chaine_robot.gd` → `production/qa/evidence/chaine-robot-2026-12-09/`.
+- 2026-12-10 (Claude, audit AAA constat 24, partie 2, partiel) : **`player.gd` encore allégé, sans changement de
+  comportement**, de 3 199 à 2 589 lignes (−610). Six modules sans nœud (RefCounted, créés avec le héros : les relais
+  marchent avant `_ready`, l'arbre du héros ne change pas ; l'état reste sur le héros, lu et écrit par `_h`) dans
+  `src/gameplay/player/` : `hero_ultimate.gd` (charge par les coups, refus, départ, Tempête, Ressac d'acier),
+  `hero_emprise.gd` (marques, arrachage, éclat, touches de lame), `hero_skill.gd` (lancer, rappel, Moulinet-Lame, Estoc
+  chargé armé, rattrapage, invite et recharge du HUD, garde d'entraînement de Brèche), `hero_hurt.gd` (profil de
+  Combat, multiplicateur, Mur d'acier, esquive lue, Second souffle, riposte, mort), `hero_items.gd` (prise d'objet,
+  transformations, copie sur réplique, Bastion), `hero_sheet.gd` (réglages du contrôleur, fiche du héros, touches de
+  secours). Code déplacé tel quel ; 31 relais d'une ligne gardés dans `player.gd` (mêmes noms, mêmes signatures, mêmes
+  connexions aux signaux de Combat). Laissés en place pour ne pas entrer en conflit avec la PR 283 (objets) :
+  attaque de base, ruées et dash, `on_damage`, `on_enemy_killed`, déclarations d'état (la PR 283 garde un seul conflit
+  avec main, déjà présent avant, sur les `const` du haut du fichier : vérifié par `git merge-tree`). Aucune donnée
+  touchée. Test `tests/unit/player/player_split_test.gd` (+6 cas) ; les tests qui lisent le source de `player.gd`
+  (`ground_hit_test`, `enemy_sound_identity_test`, `end_recap_model_test`, `input_frame_test`) lisent aussi les
+  nouveaux modules. Suite rapide : 2 103 cas verts ; intégration heroes, net, coop, combat, controller, roster_combat,
+  match_server, hub, forge_shop : 586 cas verts. Aucune capture (refactor pur, rien de
+  visible ne change). Reste pour une partie 3 (cible 1 500 lignes) : attaque de base et ruées (≈ 600 lignes, après la
+  PR 283), `on_damage` et réactions aux kills, arrivée et réapparition (≈ 80), répliques réseau (≈ 70), XP.
+- 2026-12-10 (Claude, audit AAA constat 16, suite de la PR 292) : **les 4 planches orphelines branchées** (`lightning_bolt`,
+  `lightning_ring`, `flame_lick`, `rift_swirl`). (1) Coups du héros typés : `Feedback._impact` ajoute par-dessus l'impact
+  l'effet de l'élément (`flipbooks > element_effects` : foudre → éclair + anneau bleus, feu → langues de flamme
+  orange, Faille → vortex violet ; effets du héros, estompés devant lui). (2) Zones au sol (`hazard.gd`) : explosion de
+  l'affixe Instable → anneau et arcs bleus ; flaque de l'Incendiaire → flammes relancées toutes les `zone_refresh_s` sur
+  un anneau au sol. Choix par la COULEUR de la zone (`DangerPalette.role_of`, `flipbooks > zone_effects`) : elle est
+  répliquée chez l'invité, le type de dégâts ne l'est pas ; flaques vertes de la Mère-Crachat : rien. (3) Portail de la
+  Faille (`RiftDirector.portal_visual`, aussi tutoriel et invité) : vortex en boucle (`FxFlipbooks.attach_loop`,
+  `flipbooks > loops > rift_portal`). Tout passe par `fx_flipbooks.gd` et `FxFreeze` (gel pendant l'arrêt sur image).
+  Nouvelle clé de couche `ring` (naissance sur un anneau au sol). `rift_swirl > amount` 1 → 2. `data_version` 176.
+  Test `tests/unit/vfx/fx_flipbooks_elements_test.gd` (8 cas, dont « aucune planche orpheline ») ; budget des
+  particules compte les boucles. Capture `tools/qa/capture_flipbooks_elements.gd`, preuves
+  `production/qa/evidence/flipbooks-elements-2026-12-10/` (OpenGL). Reste à juger en jeu : densité des flammes de
+  Sévère (une flamme par coup), lisibilité des arcs de l'Instable dans une grosse vague, vortex du portail sous Vulkan.
+  Non branché : la chaîne d'éclairs du héros passe déjà par l'impact de foudre (aucune retouche de `player.gd`).
+- 2026-12-10 (Claude, audit AAA constat 25, suite) : **champs de doc des JSON restants ramenés à une note d'une ligne**
+  (≤ 300 caractères), même méthode que les PR 297 et 300. Fichiers : `arena_maps`, `arena_layout`, `arena_radome`,
+  `alpha`, `currencies`, `events`, `forge`, `hero_controller`, `meta`, `mutators`, `stats`, `tutorial`, `heroes/roles`
+  (68,6 → 54,0 Ko). L'ancien texte est déplacé tel quel dans le GDD concerné, section « Historique des réglages de … »
+  (arène procédurale, menus et hub, monnaies, événements, artisanat, contrôleur du héros, méta-progression, mutateurs,
+  stats, tutoriel, héros et compétences). Aucune valeur de jeu ne change ; `data_version` +1. Test :
+  `tests/unit/data/doc_fields_test.gd` étendu à ces fichiers. Laissés : les blocs `lighting_*` d'`arena_layout.json` et
+  `arena_grade.json` (constat 6, autre fil), `bosses.json` et `enemies*.json` (en pause), `loot_items.json` (PR 283).
+- 2026-12-10 (Claude, audit AAA constat 25, suite) : **même méthode pour huit fichiers de plus**. Champs `_doc` / `_<clé>`
+  réduits à une ligne (ce que c'est, unité, sens) dans `assets/data/heroes/{fantassin,severe,breche,demain_9}.json`,
+  `arena_waves.json`, `net.json`, `hud.json`, `arena_fonderie.json` ; ancien texte repris tel quel dans
+  `design/gdd/heros-et-competences.md` (4 sections), `vagues-et-apparitions.md`, `multijoueur-pve.md`, `hud-de-combat.md`
+  et `arene-procedurale.md`, section « Historique des réglages de `<fichier>.json` ». Tailles (octets) : fantassin
+  29 254 -> 19 564, severe 29 239 -> 21 923, breche 25 467 -> 18 466, demain_9 19 101 -> 13 416, arena_waves 17 671 ->
+  10 369, net 11 516 -> 6 560, hud 11 994 -> 8 011, arena_fonderie 10 731 -> 5 077 (total 154 973 -> 103 386). Aucune valeur
+  de réglage changée (comparaison des clés sans `_` par script) ; aucun code ni test ne lit ces clés `_` (grep des 51 noms ;
+  les `_doc` des tests sont synthétiques). `doc_fields_test.gd` étendu à ces fichiers. data_version 175. Non touchés :
+  `arena_grade`, `loot_items`, `bosses`, `enemies`, et `arena_maps` / autres fichiers restants.
+- 2026-12-10 (Claude, audit AAA constat 24, partiel : 3 extraits sur la cible) : **`player.gd` découpé, sans changement
+  de comportement**, de 3 796 à 3 199 lignes (−597). Trois nœuds enfants créés avec le héros (les relais marchent avant
+  `_ready`, nettoyés s'il est libéré hors de l'arbre) : `src/gameplay/player/hero_camera.gd` (« HeroCamera » : bras,
+  épaule, champ de vision du dash et plan d'ultime, secousse et kick, aide de mêlée, visée au centre de l'écran),
+  `hero_hit_present.gd` (« HeroHitPresent » : épée et rallonge d'énergie, auras des armes, arcs et entailles du coup),
+  `hero_prediction.gd` (« HeroPrediction » : pas prédits, rejeu, accusés de l'hôte, correction douce, contact prédit).
+  Code déplacé tel quel, mêmes appels aux mêmes endroits du pas, tweens et effets toujours créés sur le héros. Relais
+  fins gardés dans `player.gd` pour les autres fichiers, tests, outils et PR ouvertes (`add_shake`, `add_kick`,
+  `set_camera_assist`, `_rotate_camera`, `_update_camera`, `_pulse_sword`, `_show_sword_arc`, `enable_prediction`,
+  `queue_net_ack`, `predicted_contact`, propriétés `_shake`, `_base_fov`, `camera_*`, `_sword_mesh`, `_tick_budget`…).
+  Aucune donnée touchée. Test `tests/unit/player/player_split_test.gd` (5 cas). Intégration controller, coop,
+  heroes, net, combat, match, aim_cursor, roster_combat : verte avant et après chaque extrait (le bruit « p.d == 0 » de `aim_cursor_test` existe aussi sans la découpe, 1 passage sur 3). Preuves
+  `production/qa/evidence/player-decoupe-2026-12-09/` (`planche-avant-apres.jpg` : combat de l'audit
+  rejoué par `tools/qa/capture_melee_heros.gd`, OpenGL ; même cadrage, mêmes dégâts et PV, mesures de visibilité
+  identiques dans `avant/` et `apres/` ; seules les particules en temps réel diffèrent). Suite rapide après fusion de
+  main : 2 094 cas verts ; intégration (+ arena_combat, fonderie_layout) 583 cas verts. Pour
+  atteindre 1 500 lignes, il resterait à sortir : ultime (≈ 190 lignes), passif Emprise (≈ 110), compétence et lames
+  (≈ 220), dégâts reçus et esquive lue (≈ 160), attaque et ruées (≈ 600, le cœur du combat, touché par la PR 283),
+  objets et transformations (≈ 120), fiche du héros et touches (≈ 90).
+- 2026-12-10 (Claude, audit AAA constat 25) : **données moins chargées de prose**. Les champs `_doc` / `_<clé>` de
+  `assets/data/feedback.json` (55,9 Ko -> 30,2 Ko, notes 32,5 Ko -> 6,8 Ko) et `audio.json` (38,1 Ko -> 34,9 Ko : seules
+  5 Ko de notes, le reste est de la donnée) tiennent en une ligne par réglage (ce que c'est, unité, sens). L'ancien texte
+  (dates, audits, PR, « avant : … ») est repris tel quel dans `design/gdd/feedback-et-juice.md` et
+  `design/gdd/sons-et-musique.md`, section « Historique des réglages » (une entrée par champ, chemin JSON puis texte).
+  Aucune valeur de réglage changée (clés sans `_` comparées avant/après par script). Aucun code ne lit ces clés sauf
+  `_doc_voix` (gardée, `audio_bus_mix_test`). Test `tests/unit/data/doc_fields_test.gd` : aucun champ `_…` > 300 caractères
+  ni multi-lignes, total borné. data_version 174. Reste : autres gros fichiers (`arena_waves` 10 Ko de notes, `bosses`,
+  `heroes/*`, `net`, `hud`) non traités ; `loot_items`, `arena_grade` et les héros sont aux mains d'autres fils.
+- 2026-12-10 (Claude, audit AAA constat 9 : animations du héros, Sévère, Demain-9, Brèche) : **un clip dédié par
+  pièce du kit, joué à vitesse 1**, pour les trois héros du roster (modèles Tripo, `roster_animator.gd`). Outil
+  généralisé : `tools/art/fabriquer_kit_heros.gd` (remplace `fabriquer_kit_fantassin.gd` ; le kit du Fantassin sort
+  identique octet pour octet) avec une table par héros (tranches, tenues, moment d'impact mesuré ou imposé, démarrage/
+  arrêt). `recibler_ual_fantassin.gd --cible=` recible la UAL directement sur le squelette Mixamo (corrigé : héros à
+  l'envers quand les axes avant étaient opposés). Kits : `assets/animations/{severe,demain_9,breche}_tripo_kit.res`.
+  Avant : clips accélérés ×2,9 à ×6,6 (Brèche compétence ×6,58, Demain coup 1 ×4,62, Sévère compétence ×5,26), après :
+  1,00 partout. Les coups de pied de Demain-9 (Mixamo étirés à 1 s) retrouvent leur vitesse d'origine. **Locomotion et
+  réactions** comme le Fantassin : démarrage/arrêt de course, impulsion et réception (`landed`), coup reçu par
+  direction (`hurt` + `hero_flinch.gd`), gros coup, mort à vitesse 1, fin de geste coupée au mouvement. Réglages :
+  `{severe,demain_9,breche}.json > poses > kit` (data_version 173). Identités gardées : robe de Sévère portée par le
+  tronc (aucun clip UAL pour elle), Demain-9 court au sol, Brèche bouclier (garde `Sword_Block`, marche bouclier
+  levé). Fenêtres de dégâts et timings inchangés. Test : `tests/unit/player/roster_kit_clips_test.gd` (chaque moment a
+  son clip, pas de doublon, vitesse 1, impact dans la fenêtre, coup reçu, pieds jamais sous le sol, héros debout à
+  l'image 0 — vu échouer avec l'ancien reciblage) ; `roster_combat_test.gd` mis à jour. Outils de preuve généralisés :
+  `tools/qa/capture_animations_heros.gd hero=<id>`, `tools/qa/capture_kit_heros_jeu.gd` (ex-`capture_kit_fantassin_jeu`).
+  Preuves : `production/qa/evidence/animations-heros-2026-12-10/`. **À juger en jeu** : ultime de Brèche (estoc qui
+  tord le buste), Poussée des remparts de Brèche (peu ample), coup 3 de Brèche faible, roulade de Demain-9 (coupée en
+  plein tour), coups reçus de Sévère peu amples, course de Brèche bouclier levé. **Reste** : pas latéraux (non décidé).
+- 2026-12-10 (Claude, audit AAA constats 3 et 16) : **outil de mesure de couverture fiabilisé**
+  (`tools/qa/mesure_couverture_heros.gd`, `tools/qa/coverage_rules.gd`). Cause des « 50 à 62 % » de « attaque après dash » :
+  le héros derrière un Tank translucide (PR 290) ; la différence avec/sans effets comptait la lumière/le liseré/le chiffre
+  vus sur le Tank et les pixels qui bougent seuls (92 à 176 px instables). Correctif : temps figé (`Engine.time_scale`),
+  second rendu `m0b` pour écarter les pixels instables, rendu `mf1` (sans ennemis, effets visibles) : un effet ne compte que
+  s'il est peint sur le héros. Groupes mesurés dès 5 %, argument 3 = repasse d'une seule capture. Test :
+  `tests/unit/qa/coverage_rules_test.gd` (+2, 7 verts). Mesure Fantassin (Vulkan logiciel, `main` sans la PR 292, non
+  fusionnée) : pire image 13 % (dash, traîne), « attaque après dash » 7,6 / 6,3 / 6,0 % sur 3 passages (ancienne règle
+  56 %) : **le héros n'est couvert à plus de 50 % sur aucune image**. Visible 53 % sur « attaque après dash ».
+  Rapport : `production/qa/lisibilite/couverture-fantassin-2026-12-10.md`. Rien ne change en jeu. Reste : refaire la mesure
+  après fusion de la PR 292 ; mesurer les 3 autres héros.
+- 2026-12-10 (Claude, audit AAA constat 16) : **bibliothèque de planches animées pour les effets**. 17 planches 8×8
+  (`assets/vfx/flipbooks/*.png` : fumées, feu, flamme en boucle, poussière, éclairs, étincelles, éclat, entaille,
+  onde de choc, orbe et vortex de Faille en boucle, volutes, éclatement de corps, braises), toutes calculées par
+  `python3 tools/vfx/gen_flipbooks.py` (aucune image tierce, donc pas de CREDITS ; graine fixe). Niveaux de gris
+  (R chaleur, G ordre d'érosion, A densité) teintés par un shader commun à érosion de l'alpha
+  (`assets/shaders/fx_flipbook.gdshaderinc`, variantes `_add` / `_mix`). Code `src/vfx/aaa/fx_flipbooks.gd` (réservoir
+  d'émetteurs par planche), branché sur les six effets : coup et finisher (`hit_impact.gd`, l'éclat de planche remplace
+  l'éclat fixe), mort d'ennemi (`feedback_service.gd > _on_killed`), dash de tous les héros (`dash_trail.gd`), orbe
+  ennemie (`projectile.gd`, cœur en boucle + traînée), explosion du Pétard (`Fx.explosion`, une ligne dans
+  `petard.gd`). Aucun modèle ni scène d'ennemi/boss touché. **Gel** : `src/vfx/aaa/fx_freeze.gd` met
+  `speed_scale = 0` sur les particules vivantes (planches, gerbes FxBursts, orbes) pendant l'arrêt sur image ; l'effet
+  du coup qui gèle joue quand même. Réglages `feedback.json > flipbooks` et `hitstop_freeze > particles`
+  (`flipbooks > enabled: false` = ancien rendu), data_version 172. Budget : 2 à 12 particules par effet, 624 au pire
+  (réservoirs pleins + 24 orbes), ≈ 8,7 Mio de mémoire vidéo (S3TC/BPTC avec mipmaps). Dash : couches sous 0,9 m
+  (≤ 50 % du héros). Tests `tests/unit/vfx/fx_flipbooks_test.gd` (12 cas ; le gel vu en échec sans le branchement),
+  `crit_flash_test.gd` adapté (plafonds du point 36 appliqués à l'éclat de planche). Preuves
+  `production/qa/evidence/vfx-planches-2026-12-09/` (`tools/qa/capture_flipbooks.gd`, Vulkan logiciel ;
+  `planche-avant-apres.jpg`, et `7-gel-a/b` : explosion figée pendant le gel). Couverture du Fantassin par ses propres
+  effets (`tools/qa/mesure_couverture_heros.gd`, Vulkan) : les effets du héros (`flipbooks > hero_effects`)
+  s'effacent entre la caméra et lui (`hero_cover > fade / radius_m`, `FxFlipbooks.set_hero`). Mesures après rebase
+  sur la PR 290 : toutes les images ≤ 12,5 % sauf « attaque après dash », déjà à **50,6 % sans les planches**
+  (`couverture-fantassin-sans-planches.md`) et 54 à 62 % avec (trois passages : le bruit d'un passage à l'autre est
+  de ±5 points ; avec le fondu, le groupe des planches seul tombe de 67 % à 33 %). Sur cette image, un seul
+  `Label3D` affiché seul donne déjà 71 à 78 % : la mesure n'y est pas fiable (héros dans un Tank estompé).
+  Avant la PR 290 : 17,5 %. Note : `amount_ratio` d'un GPUParticles3D tire les
+  particules au hasard (une gerbe de 3 sur 6 en donnait de 0 à 6) ; FxFlipbooks fixe donc `amount` par émetteur,
+  FxBursts garde l'ancien procédé (nombre d'étincelles variable). Reste à juger
+  en jeu : tailles et durées (fumées de mort, explosion), lisibilité dans une grosse mêlée ; planches prêtes mais pas
+  encore branchées : éclairs (`lightning_*`), flamme (`flame_lick`), vortex (`rift_swirl`) pour les kits.
+- 2026-12-10 (Claude, audit AAA constat 5, partie héros et planche ; ennemis, boss et arènes hors champ) :
+  **planche de direction artistique** en une page (`design/art/planche-direction.md`, image
+  `production/qa/evidence/direction-artistique-2026-12-09/planche-direction.jpg`, `tools/art/planche_direction.py`) :
+  palette (monde désaturé, lueurs en bordure, réservées), matières, réalisme / peinture 70 / 30, proportions, accent
+  par héros, silhouette sur fond sombre ; art bible § 0 et § 5 à jour. **Liseré d'accent** : contre-jour à la couleur
+  du héros qui n'éclaire que son modèle (calque de rendu 12, `light_cull_mask`, pas de brouillard), `src/vfx/hero_accent.gd`,
+  posé dans `player.gd > _ready` ; réglages `feedback.json > hero_accent` (énergie 5, recul 2,5 m, hauteur 1,8 m) et
+  `heroes/<id>.json > look > accent / accent_energy` : Fantassin turquoise `#40F2D9`, Brèche lilas pâle `#B9A0F0`,
+  Sévère cuivre rosé `#EDAA8A`, Demain-9 argent froid `#DCE6F5` (aucun n'a la teinte ET la saturation d'une couleur
+  réservée). **Matières des 4 héros Tripo harmonisées** (`toon.gd` : `tint`, `saturation` de l'albédo relue et
+  resaturée une fois par texture, `roughness_scale` / `metallic_scale` des cartes cuites ; `look` de chaque héros).
+  **Plus d'« ESSAI »** : `tripo_swap.gd` documente la version retenue, interrupteur `USE_TRIPO_MODEL` ; `hero_roster.gd`
+  idem. data_version 171. Test `tests/unit/vfx/hero_accent_test.gd` (15 cas), `toon_glow_test.gd` étendu ; suite rapide
+  2 034 cas verts. Preuves (Vulkan logiciel, la Cour) : `planche-heros-avant-apres.jpg`, mesure
+  `mesure-reperage.md` (`tools/qa/mesure_reperage_heros.py` : contraste du bord monte sur 7 captures sur 8, Fantassin
+  +0,3 à +0,5). À juger en jeu : force du liseré sur le PC (énergie, Fonderie et Radôme), Sévère moins rouge et
+  Demain-9 moins vert acide (saturation 0,75 / 0,6), les héros des menus (`hero_stage.gd`) ne passent pas par `Toon`.
+- 2026-12-10 (Claude, audit AAA constat 9 : animations du héros, Fantassin) : **un clip dédié par pièce du kit, joué à
+  vitesse 1**, sur le modèle Tripo (en jeu). Coup 1/2/finisher, Estoc chargé (tenue + fente), Lame montante, Moulinet,
+  attaque en dash, Lame boomerang, dash : tranches de la Universal Animation Library 1 et 2 de Quaternius (CC0,
+  téléchargées sur opengameart.org), reciblées (`tools/art/recibler_ual_fantassin.gd`, rendues sur place : la racine
+  qui avance est retirée), tranchées à la durée du coup en jeu et mesurées (moment d'impact = pointe d'épée la plus
+  rapide, méta `impact`) par `tools/art/fabriquer_kit_fantassin.gd`, cuites par `cuire_animations_tripo.gd -- kit`
+  (`assets/animations/fantassin{,_tripo}_kit.res`). Avant : clips Mixamo accélérés ×2,6 à ×6,2, estoc chargé = coup 1
+  figé, Lame montante = coup 2, dash-attaque = coup 1. **Locomotion** : démarrage et arrêt de course (composés : garde ↔
+  course, buste penché, genoux fléchis ; la course reprend au même instant du cycle), impulsion et réception de saut
+  (`landed`, seulement si la chute dépasse `land_min_fall_speed`, brève si le héros court). **Coup reçu** : nouveau
+  signal `player.hurt(origin, knockback)` ; coup de face (`Hit_Chest`) + `src/gameplay/player/hero_flinch.gd`
+  (SkeletonModifier3D, « additif » sans AnimationTree : buste, poitrine et cou penchent à l'opposé de l'attaquant, de
+  face, de dos ou de côté) ; gros recul (≥ `heavy_knockback`) → garde brisée. La fin d'un geste au-delà de la durée du
+  coup s'efface dès que le héros bouge (`tail_cancel`). Réglages : `fantassin.json > poses > kit` (data_version 170).
+  Gel sur coup : `Feedback.hitstop` fige déjà tous les `AnimationMixer` du corps ; la réaction au coup lit ce gel et
+  s'arrête aussi (testé). Fenêtres de dégâts et timings inchangés (présentation seulement ; l'impact du clip est calé
+  sur le premier tick actif comme avant). Plongée : poses fabriquées `proc/plunge_*` déjà dédiées (le ralenti
+  d'`attack_3` ne sert plus qu'à l'ancien modèle). Ultime : clip UAL déjà dédié, joué à 1 (au lieu de 0,89).
+  Test : `tests/unit/player/fantassin_kit_clips_test.gd` (13 cas : chaque pièce a son clip, pas deux pièces sur le même,
+  vitesse dans [0,9 ; 1,15], impact présent, réaction par direction, gel) ; vus échouer avec une vitesse 2 et avec
+  l'ancien axe vertical. Preuves : `production/qa/evidence/animations-heros-2026-12-09/` (planches avant/après image par
+  image, caméra de jeu avant/après). Outils : `tools/qa/capture_animations_heros.gd`, `capture_kit_heros_jeu.gd`,
+  `legender_planche.py`. Crédits : `assets/animations/CREDITS-fantassin-posture.md`. **À juger en jeu** : poids des
+  nouveaux coups (UAL plus « mannequin » que Mixamo), épée qui passe parfois derrière le corps (coups 1-2), réaction au
+  coup (16°, peut-être à monter), démarrage/arrêt (glissement léger des pieds au démarrage). **Reste** : pas latéraux
+  et virage (aucun clip CC0 de pas latéral avec épée ; le héros fait face à sa course, `hero_lean.gd` penche déjà dans
+  les virages), Sévère / Demain-9 / Brèche (`roster_animator.gd`) pas encore traités.
+- 2026-12-09 (Claude, audit AAA constat 17 « texte en français seulement ») : **jeu jouable en anglais**.
+  Nouveau `assets/i18n/en.po` (1356 entrées, mêmes clés que `fr.po` + textes de contenu), ajouté à
+  `locale/translations`, `fallback` = en. Convention : les textes de contenu (JSON, modèles) ont le français pour
+  msgid (fr.po msgstr identique). `src/core/loc.gd` : langue (auto = langue système, fr sinon en ; variable
+  `BEST_SLAYER_LANG` ; les tests restent en français), traduction des champs texte des JSON au chargement
+  (`GameData`, hors français = no-op ; `content_hash` inchangé), formats de nombres (virgule/point, « 12,0 % »/« 12.0% »).
+  Réglage « Langue » (Auto/Français/English) dans Options > Jeu, sauvé dans `user://settings.cfg` (pas le profil) ;
+  changer de langue recharge le menu/hub. Chaînes en dur routées par tr() : launch_model, hud_model, hud_sheet,
+  levelup_*, wallet, transformations, item_database, training_dummy, etc. Noms propres français gardés (héros, lieux).
+  Test : `tests/unit/i18n/i18n_catalog_test.gd` (parité des clés, aucune traduction vide, placeholders, JSON, littéraux
+  de src/ui). Baseline `string_lint_baseline.json` abaissée. Preuves : `production/qa/evidence/anglais-2026-12-09/`.
+  Reste à juger en jeu : qualité des traductions, textes d'arena.tscn/scènes de dev (Cour des Astres Morts) encore en
+  français, en réseau les textes construits par l'hôte sont dans sa langue.
+- 2026-12-09 (Claude, audit AAA constat 3, parties b, c, d ; la (a), distance de base et tangage, attend Juan David) :
+  **le héros reste visible dans la mêlée**. (b) Recul en foule plus réactif : `feedback.json > hero_readability >
+  camera_crowd` `start` 1.5 → 1.0, `rise_k` 2.5 → 6, `shoulder_center` 0.8 → 1.0, et `hold_s` 0.5 nouveau : la caméra
+  attend 0,5 s avant de revenir (`HeroReadability.crowd_step`), une foule qui bat ne fait plus pomper le bras (sans
+  maintien : ~15 cm de yo-yo à 2 Hz). (c) Fondu des ennemis devant le héros (`hero_occlusion.gd`, existait déjà) :
+  « devant » se juge sur la face avant de l'ennemi (coin le plus proche de sa boîte, `is_occluder`,
+  `occlusion.enemy_center_behind_m` 0.5) et plus sur son centre, un Tank large collé au héros ne s'effaçait jamais ;
+  le scan est relancé dès que le héros a bougé de plus de `hero_readability.rescan_move_m` (0.75 m, `needs_scan`) au
+  lieu d'attendre le prochain dixième de seconde (après un dash, le Tank restait opaque) ; `fade_in_k` 12 → 18 ; un
+  ennemi en préparation d'attaque s'efface au plus de `windup_max_transparency` 0.45 (son liseré, passe additive
+  `rim_flash`, n'est jamais touché ; les télégraphes au sol ne sont pas sous `Body`, jamais effacés). Coût : un ennemi
+  dont le centre est derrière le héros est écarté sur une projection. Coop : seul le héros local de chaque client est
+  dégagé (le scan ne vit que sur lui). (d) Barre de compétences au coin bas-droit (`hud.gd > ABILITY_BAR_*`, au-dessus
+  des vies, nom de compétence et croissants de Sévère au-dessus, alignés à droite), plus sur les pieds du héros ; le
+  message de sauvegarde (constat 20) remonte au-dessus (`save_indicator.gd`, -216 px). data_version 169.
+  Mesure (`mesure_couverture_heros.gd`, Forward+ logiciel, 30 ennemis) : « attaque après dash » (Fantassin derrière un
+  Tank) visible 28 % → 56 %, les autres 74 à 100 % (`production/qa/lisibilite/couverture-fantassin-c03-avant|apres.md`).
+  Mais sur cette image, la couverture par ses propres effets passe 24 % → 52 % (seuil M1 : 50 %) : le héros, désormais
+  visible, est recouvert par sa traîne de dash et ses gerbes, que le Tank cachait avant. Nouveau
+  `tools/qa/capture_melee_heros.gd` (combat de l'audit rejoué, 9 images + mesure par points) ; planches dans
+  `production/qa/evidence/heros-visible-melee-2026-12-09/`. Tests : `hero_occlusion_test.gd` (+9, dont le scan en
+  scène vu échouer sur l'ancien test du centre), `hero_readability_test.gd` (+7, battement vu échouer sans maintien).
+  À juger en jeu : sensation du recul plus vif (rise_k 6) et du héros recentré en mêlée ; fondu d'un Tank devant le
+  héros (0,65) ; lecture à la manette de la barre au coin bas-droit.
+- 2026-12-09 (Claude, audit AAA constat 15) : **sons propres des ennemis, ambiance par arène, voix branchées**.
+  Prises CC0 d'OpenGameArt (licence vérifiée page par page ; rubberduck, JaggedStone, IgnasD, SketchMan3, StarNinjas,
+  PagDev ; crédits `assets/audio/CREDITS.md`), montées par `tools/audio/build_enemy_ambience_sfx.py` (archives brutes hors
+  dépôt). Par type (Faucheur, Tireur, Tank, Pétard) : 3 « claques » `enemy_<type>_hit_N`, 3 « masses »
+  `enemy_<type>_body_N` (événements `imp_<type>_claque/masse`, plus aucun `blade_catch`/`shield_block`/`reflect`/
+  `boss_slam`/`explosion` transposé), 2 morts `enemy_<type>_death_N` (`audio.json > enemy_deaths`, `enemy_die` reste le
+  repli) et 3 vocalisations `enemy_<type>_voc_N` jouées avec la préparation (`enemy_vocals`, P3). Ambiances stéréo de
+  60 s sans clic : `amb_cour` (vent bas, gouttes, rafales, foule lointaine ; Cour nuit et jour), `amb_radome` (vent de
+  montagne, appareils), `amb_fonderie` (four, machines, marteaux) ; `arena_maps.json > maps.<id>.ambience`, lancées
+  par `Audio.play_ambience` (wave_manager.gd), fondu `ambience_fade_s`. **Nouveau bus « Ambiance »**
+  (`default_bus_layout.tres`, `make_bus_layout.gd`) envoyé vers Effets : le curseur Effets le règle. Voix : aucune
+  réplique CC0 au ton du jeu (seulement des annonceurs anglais de Kenney) ; branchement prêt : `audio.json >
+  voice_events` (vide), `Audio.play_voice` à l'ultime, à la mort et à la montée de niveau du héros (`player.gd`), à
+  l'entrée et aux phases des boss (`boss_model.gd`), « <clé>_<id> » pour un héros ou un boss précis, 8 s mini entre
+  deux, jamais juste après un télégraphe P1. data_version 168. Taille ajoutée : 2,6 Mo d'OGG. Test
+  `tests/unit/audio/enemy_sound_identity_test.gd` (vu en échec sur l'ancien audio.json : 8 sons empruntés) ; suite
+  rapide 1999/1999. Vérif en jeu `tools/qa/verif_sons_ennemis.gd` → `production/qa/evidence/sons-ennemis-2026-12-09/`
+  (ambiance qui boucle sur les 3 arènes, 13 sons d'ennemis joués, 0 emprunté). **Non écouté** (pas de sortie son dans le
+  cloud) : à juger à l'oreille, surtout le volume des ambiances (−14/−15 dB), le couinement du Pétard et la foule de la
+  Cour.
 - 2026-12-09 (Claude, audit AAA constat 6, première passe : éclairage de la Cour de nuit) : **plan d'éclairage en
   couches**. 8 braseros en bord de piste, hors des murs de collision (`arena_cour.gd > _braziers` : 2 par galerie est,
   ouest, sud, 2 sur le rebord nord), flamme émissive qui vacille, lumière chaude réglée par `arena_layout.json >

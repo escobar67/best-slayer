@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"_doc": "Tutoriel (GDD Tutoriel & accessibilité, tâche de nuit du 2026-11-15). checklist : actions communes à tous les héros, dans l'ordre où elles sont proposées ; event = signal suivi (move : mètres parcourus, amount = seuil) ; actions = touches montrées à côté de la consigne. keys : bandeau de touches en bas d'écran (actions de settings_model.gd ; « Échap : menu » est affiché à part, sous la consigne). dummies : positions des mannequins (x, z). forge : lignes d'explication (clés de traduction).",
+	"_doc": "Tutoriel (GDD Tutoriel & accessibilité) : checklist = actions communes dans l'ordre (event suivi, amount = seuil, actions = touches montrées) ; keys : bandeau de touches ; dummies : mannequins (x, z) ; forge : lignes d'explication (clés de traduction).",
 	"checklist": [
 		{"id": "move", "label": "tuto.goal.move", "event": "move", "amount": 4.0, "actions": ["move_forward", "move_left", "move_back", "move_right"]},
 		{"id": "jump", "label": "tuto.goal.jump", "event": "jumped", "amount": 1, "actions": ["jump"]},
@@ -24,7 +24,7 @@
 	],
 	"dummies": [[-7.5, -5.5], [-2.5, -6.5], [2.5, -6.5], [7.5, -5.5]],
 	"forge": ["tuto.forge.what", "tuto.forge.when", "tuto.forge.how", "tuto.forge.cost"],
-	"_drills": "Étapes ajoutées le 2026-12-02 (feuille de route M1 : télégraphes, cartes, Faille ; validé par Juan David). telegraph : quand c'est la consigne en cours, une zone rouge (couleur du corps à corps, feedback.json > telegraph > colors > faucheur) s'annonce sous le héros pendant windup s puis frappe ; être à plus de radius m de son centre à l'impact = esquive ; interval s de calme entre deux annonces. cards : autel des cartes en position [x, z] ; une carte d'exemple par rareté de rarities (premier objet de loot_items.json de cette rareté permis au héros). rift : portail violet de la Faille en position [x, z] ; l'ouvrir ([Interagir]) explique la Faille et valide l'étape.",
+	"_drills": "Étapes M1 du 2026-12-02 : telegraph (zone rouge annoncée windup s, esquive au-delà de radius m, interval s), cards (autel [x, z], une carte par rareté de rarities), rift (portail de la Faille [x, z], [Interagir] valide l'étape).",
 	"telegraph": {"radius": 2.5, "windup": 1.2, "interval": 1.5},
 	"cards": {"position": [6.0, 3.0], "rarities": ["commun", "rare", "epique"], "lines": ["tuto.cards.what", "tuto.cards.when"]},
 	"rift": {"position": [-6.0, 3.0], "lines": ["tuto.rift.what", "tuto.rift.risk", "tuto.rift.reward"]}

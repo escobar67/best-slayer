@@ -52,7 +52,7 @@
   },
   "skill": {
     "name": "Sceau de braise",
-    "_doc_audit": "Audit des héros 2026-12-05 : une pulsation de 32 tuait Faucheur, Tireur et Pétard. Pulsation 20, rayon 3,2 → 3,6 ; détonation = detonation_damage + detonation_per_pulse × pulsations déjà tombées (65 / 90 / 115 après 1 / 2 / 3). Maximum 3 × 20 + 115 = 175 (166 avant), Sceau laissé seul 80 (128 avant).",
+    "_doc_audit": "Équilibrage du Sceau : pulsation (skill.damage), rayon, détonation = detonation_damage + detonation_per_pulse × pulsations tombées.",
     "damage": 20.0,
     "range": 4.7,
     "cooldown": 3.6,
@@ -71,7 +71,7 @@
   },
   "ultimate": {
     "name": "Couronne ardente",
-    "_doc_audit": "Audit des héros 2026-12-05 : 82 → 95, préparation 1,0 → 0,7 s (1 s d'attente pour 82 décevait sur un boss).",
+    "_doc_audit": "Équilibrage de la Couronne ardente (dégâts, préparation).",
     "damage": 95.0,
     "distance": 10.5,
     "charge_max": 100.0,
@@ -96,7 +96,7 @@
   "passive": {
     "name": "Braise royale",
     "braise": {
-      "_doc": "Audit des héros 2026-12-05 : le passif était vide (GDD règle 5). Chaque croissant qui touche (et chaque projectile dont l'étiquette est dans from_tags) pose 1 braise sur la cible, max_stacks au plus, pendant duration s (relancée). La détonation du Sceau consomme les braises des ennemis qu'elle touche : damage_per_stack par braise (× skill_damage_mult, étiquette braise_royale). Sur un boss : +30 par détonation, environ +8 DPS.",
+      "_doc": "Braise : chaque croissant ou projectile (étiquettes from_tags) qui touche pose 1 braise (max_stacks, duration s) ; la détonation du Sceau les consomme (damage_per_stack).",
       "max_stacks": 3,
       "duration": 4.0,
       "damage_per_stack": 10.0,
@@ -104,7 +104,7 @@
     }
   },
   "animation_bank": {
-    "_doc": "Prototype du 2026-12-03 : clips pro reciblés depuis Quaternius UAL (CC0) par tools/art/recibler_ual_severe.gd, à la place des clips écrits à la main (tools/blender/severe_motion.py). enabled = false : retour aux clips d'origine. clips : clé du profil de roster_animator.gd (idle, combo, charge, skill, ultimate, hit, death…) -> nom du clip dans la bibliothèque. Lévitation, élévation, dash et plongeon gardent leurs clips propres (aucun équivalent dans la banque), l'ultime aussi (Couronne, validée par Juan David le 2026-12-05). Combo : lancers alternés main gauche, main droite, puis « Explosion » (bras levés puis frappe des deux bras) ; clic droit tenu : « Incantation », bras levé (tools/art/composer_severe.gd).",
+    "_doc": "Banque de clips reciblés (recibler_ual_severe.gd) : enabled false = clips d'origine ; clips : clé du profil de roster_animator.gd -> nom du clip.",
     "enabled": true,
     "library": "res://assets/animations/severe_banque.res",
     "name": "banque",
@@ -135,15 +135,33 @@
       "seal_refund": 1.0
     }
   },
+  "poses": {
+    "kit": {
+      "_doc": "Clips dédiés du modèle, présentation seule : lead_s et *_hold_s (s), heavy_knockback (m/s), flinch_deg / flinch_rise_s / flinch_decay_s, side_share, land_min_fall_speed (m/s), land_lock_moving_s (s), tail_cancel.",
+      "lead_s": 0.05,
+      "skill_hold_s": 0.38,
+      "ultimate_hold_s": 0.72,
+      "hit_hold_s": 0.26,
+      "hit_heavy_hold_s": 0.5,
+      "heavy_knockback": 12.0,
+      "flinch_deg": 16.0,
+      "flinch_rise_s": 0.05,
+      "flinch_decay_s": 0.3,
+      "side_share": 0.8,
+      "land_min_fall_speed": 2.5,
+      "land_lock_moving_s": 0.12,
+      "tail_cancel": true
+    }
+  },
   "combos": {
-    "_doc": "Combos avancés (2026-11-14, GDD Héros & compétences > Combos avancés). Durées en ticks (60 par seconde). charge = clic maintenu : la charge commence après hold_ticks d'appui, le coup part au relâchement après au moins min_ticks de charge (sinon rien), pleine charge à full_ticks ; une paire [min, max] s'interpole selon la charge. jump_cancel = saut pendant le combo (coup en cours ou fenêtre de combo ouverte). pause_finisher = clic, clic, puis un clic entre pause_min et pause_max ticks après la fin du 2e coup.",
+    "_doc": "Combos avancés (durées en ticks, 60 par seconde) : charge (hold_ticks, min_ticks, full_ticks), jump_cancel, pause_finisher (pause_min à pause_max ticks après le 2e coup)",
     "charge": {
       "name": "Éventail d'éclats",
       "hold_ticks": 16,
       "min_ticks": 18,
       "full_ticks": 60,
       "move_factor": 0.5,
-      "_doc_audit": "Audit des héros 2026-12-05 (Sévère, priorité 1) : éclats = base_projectiles + floor(croissants bonus / bonus_per_projectile), au plus max_projectiles ; spread_step_deg entre deux éclats ; chaque éclat explose au premier ennemi touché (blast_on_contact) puis continue sans explosion. Avant : jusqu'à 8 éclats serrés sur 18° qui touchaient tous un boss (389 DPS).",
+      "_doc_audit": "Éventail d'éclats : base_projectiles + croissants bonus / bonus_per_projectile (max_projectiles), spread_step_deg, explosion au premier ennemi touché (blast_on_contact).",
       "base_projectiles": 2,
       "bonus_per_projectile": 2,
       "max_projectiles": 5,
@@ -170,18 +188,18 @@
       "knockback": 10.0
     },
     "seal_carry": {
-      "_doc": "Sceau porté (audit des héros 2026-12-05, §3.2 n° 1) : la Comète (attaque en dash) dont la ruée traverse le Sceau posé l'entraîne de distance m dans sa direction (une fois par Comète).",
+      "_doc": "Sceau porté : la Comète qui traverse le Sceau l'entraîne de distance m (une fois par Comète).",
       "name": "Sceau porté",
       "distance": 3.0
     },
     "burning_return": {
-      "_doc": "Retour brûlant (audit des héros 2026-12-05, §3.2 n° 2) : un croissant qui revient et entre dans le Sceau (venu de l'extérieur) lui prend une pulsation (le Sceau en perd une) et brûle chaque ennemi qu'il croise sur la fin de son retour : damage (même valeur qu'une pulsation, skill.damage = 20) × skill_damage_mult, une fois par ennemi.",
+      "_doc": "Retour brûlant : un croissant qui revient dans le Sceau lui prend une pulsation et brûle les ennemis croisés (damage × skill_damage_mult).",
       "name": "Retour brûlant",
       "damage": 20.0,
       "hit_radius": 0.72
     },
     "ignited_shards": {
-      "_doc": "Éclats enflammés (audit des héros 2026-12-05, §3.2 n° 3) : un éclat de l'Éventail qui passe à moins de radius m d'un croissant posé (PARKED) s'enflamme : dégâts et explosion × damage_mult, et il explose au premier contact au lieu de traverser.",
+      "_doc": "Éclats enflammés : un éclat passant à moins de radius m d'un croissant posé s'enflamme (damage_mult) et explose au contact.",
       "name": "Éclats enflammés",
       "radius": 0.9,
       "damage_mult": 1.5
@@ -202,10 +220,10 @@
     "skill_hits_per_cast": 3,
     "skill_bonus_per_cast": 115.0,
     "control_bonus": 0.0,
-    "measured": {"_doc": "Mesure en jeu au banc d'essai (tools/balance/banc_mannequins.gd, 2026-12-02, niveau 1 sans objet, bot sans ultime) : DPS sur une cible au gabarit du Contremaître (boss_dps_l1, réparti entre combo et compétence ou passif : boss_melee / boss_skill) et moyenne d'un groupe serré et d'une vague étalée de 8 mannequins (wave_dps_l1). Recale le modèle des tests (balance_model.gd > calibration) et vérifie le profil de rôle (roles.json > damage_profile). À relancer après tout changement de kit.", "boss_dps_l1": 74.5, "wave_dps_l1": 350.3, "boss_melee_dps_l1": 46.2, "boss_skill_dps_l1": 28.3}
+    "measured": {"_doc": "Mesure en jeu au banc d'essai (banc_mannequins.gd, niveau 1, sans objet) : DPS sur un gabarit de boss (boss_dps_l1) et moyenne de 8 mannequins (wave_dps_l1) ; recale balance_model.gd et roles.json.", "boss_dps_l1": 74.5, "wave_dps_l1": 350.3, "boss_melee_dps_l1": 46.2, "boss_skill_dps_l1": 28.3}
   },
   "orbit": {
-    "_doc": "Croissants au repos (inspiration : lames d'Irelia). Ils se suivent en chaîne à `gap` radians sur un motif qui change toutes les `pattern_time` s (fondu `blend_time`). Motif : ellipse `radius` [côté, avant] à `height` m, ondulation `wave` [amplitude, fréquence], `lobes` 2 = huit, inclinaison `tilt_deg`. L'ensemble tourne lentement à `spin` rad/s. Repère du modèle : origine aux pieds. Taille des croissants : size_first (les deux premiers), size_extra (les suivants).",
+    "_doc": "Croissants au repos : ellipse radius [côté, avant] à height m, wave, lobes, tilt_deg, spin (rad/s), gap (rad), pattern_time / blend_time (s), size_first / size_extra.",
     "speed": 2.6,
     "gap": 0.62,
     "pattern_time": 3.4,
@@ -284,12 +302,20 @@
     "recover_ticks": 7
   },
   "look": {
-    "_doc": "Rendu du modèle (src/core/toon.gd, rendu peint façon LoL, sans contour) : brightness multiplie la texture, glow l'éclat des détails lumineux peints (texture d'émission).",
-    "brightness": 1.1,
-    "glow": 1.0
+    "_doc": "Rendu du modèle (toon.gd) : brightness, glow, tint (teinte commune), saturation, roughness_scale / metallic_scale, rim / rim_tint, accent (contre-jour du héros seul) et accent_energy.",
+    "brightness": 1.0,
+    "glow": 1.0,
+    "tint": "#FFF4E8",
+    "saturation": 0.75,
+    "roughness_scale": 1.0,
+    "metallic_scale": 1.0,
+    "rim": 1.0,
+    "rim_tint": 0.0,
+    "accent": "#EDAA8A",
+    "accent_energy": 0.8
   },
   "sfx": {
-    "_doc": "Sons d'attaque propres à Sévère (2026-11-24, événements de assets/data/audio.json, remontés en « feu magique » par tools/audio/build_severe_sfx.py : flamme accordée, cloche de verre en ré mineur, scintillements). swing = lancer d'un croissant (combo), finisher = croissants qui s'écartent, impact = croissant qui touche, thrust = Éventail d'éclats (coup chargé), plunge = Frappe céleste (attaque aérienne), ult_windup / ult_release = Couronne ardente. Une clé absente rend le son commun.",
+    "_doc": "Événements sonores d'attaque du héros (audio.json) : swing, finisher, impact, thrust, plunge, ult_windup, ult_release et clés propres ; une clé absente rend le son commun.",
     "swing": "severe_swing",
     "finisher": "severe_finisher",
     "impact": "severe_impact",
@@ -299,13 +325,13 @@
     "ult_release": "severe_ult_release"
   },
   "vfx": {
-    "_doc": "Effets de Sévère refaits le 2026-11-22 (src/vfx/severe_fx.gd) : braise royale. Langues de flamme, braises qui montent (particules GPU), fumée sombre, sol roussi au bord rongé ; plus aucun anneau au sol. eruption = onde de l'attaque aérienne et détonation du sceau ; seal = Sceau de braise ; ultimate = Couronne ardente (front_step : une rangée de flammes tous les front_step m de la vague).",
+    "_doc": "Effets de Sévère (severe_fx.gd) : flammes, braises GPU, fumée ; eruption, seal, ultimate (front_step en m).",
     "cinders_energy": 3.0,
     "smoke_opacity": 0.55,
     "crescent_trail_embers": 18,
     "eruption": { "scorch_life_s": 1.8, "core_height": 2.6, "inner_flames": 5, "outer_flames": 9, "embers": 40, "smoke": 5, "light_energy": 3.5 },
     "seal_light": {
-      "_doc": "Lumière tenue du Sceau de braise (clic droit ; demande de Juan David du 2026-12-08 : la lumière suit ce qui se passe à l'écran). src/vfx/seal_light.gd, posée par SevereFx.seal_light. energy : lueur des braises posées ; energy_per_pulse : chauffe à chaque pulsation tombée (comme la détonation) ; cast_kick : jaillissement avec la colonne de la pose ; pulse_kick : claquement avec les langues de feu de chaque pulsation, retombé au tiers en pulse_decay_s s ; flicker : vacillement relatif des flammes à flicker_hz ; range_mult × rayon du sceau = portée (m) ; height : hauteur au-dessus du sol (m) ; core_mix : part de jaune pâle dans l'orange de feu ; fade_s : refroidissement quand le sceau s'éteint ; photo_mult : à-coups en mode photosensible (sans vacillement) ; min_quality : qualité d'effets minimale (0 basse, 1 moyenne, 2 haute).",
+      "_doc": "Lumière tenue du Sceau (seal_light.gd) : energy, kicks de lancer et de pulsation, flicker, range_mult × rayon (m), height (m), fade_s, photo_mult, min_quality (0 à 2).",
       "energy": 2.0, "energy_per_pulse": 0.6, "cast_kick": 4.0, "pulse_kick": 3.5, "pulse_decay_s": 0.2,
       "flicker": 0.3, "flicker_hz": 9.0, "range_mult": 2.6, "height": 1.0, "attenuation": 1.2, "specular": 0.9,
       "core_mix": 0.3, "fade_s": 0.5, "photo_mult": 0.35, "min_quality": 1
@@ -314,8 +340,8 @@
     "ultimate": { "crown_radius": 1.5, "crown_flames": 10, "front_flames": 5, "front_step": 1.6 },
     "style": "aaa",
     "aaa": {
-      "_doc": "Attaques AAA de Sévère (2026-11-24, GDD feedback-et-juice § Attaques AAA, src/vfx/severe_fx.gd). style = \"aaa\" par défaut ; \"peint\" rend les effets du 2026-11-22 pour comparer. Flammes EN VOLUME (langues tordues, shader fx_fire_volume, rampe rouge sombre → orange → jaune pâle), traînes en tube (fx_trail.gd) sur les croissants, les éclats et le dash, croissant de feu en volume au finisher, comète à l'attaque en dash, éruption avec onde de choc à l'attaque aérienne et au sceau, couronne de pointes de feu au-dessus de sa tête à l'ultime. Aucun anneau ni éventail coloré au sol. Tailles en m, durées en s.",
-      "ult_camera": { "_doc": "Plan d'ultime (2026-11-25, demande de Juan David) : pendant la préparation la caméra se resserre (zoom_fov_deg degrés, zoom_distance m) et l'image se pince vers elle (pinch_barrel, vignette_in) ; à la frappe elle est éjectée plus large que la normale (snap_fov_deg, snap_distance) en snap_s s puis revient en settle_s s, avec un coup de lentille (punch_barrel, onde wave_strength jusqu'à wave_reach, séparation des couleurs aberration) qui retombe en punch_s s. Caméra locale seulement, mis à l'échelle par la secousse des options (0 = rien).", "zoom_fov_deg": -13.0, "zoom_distance": -1.5, "snap_fov_deg": 10.0, "snap_distance": 1.3, "snap_s": 0.08, "settle_s": 0.5, "max_hold_s": 0.6, "pinch_barrel": -0.12, "vignette_in": 0.35, "punch_barrel": 0.24, "wave_strength": 0.035, "wave_reach": 1.3, "aberration": 0.009, "punch_s": 0.34 },
+      "_doc": "Attaques AAA (severe_fx.gd) : flammes en volume, traînes en tube, comète, éruption, couronne de feu ; style \"peint\" = ancien rendu. Tailles en m, durées en s.",
+      "ult_camera": { "_doc": "Plan d'ultime (caméra locale) : zoom de préparation (zoom_fov_deg, zoom_distance), pincement, éjection à la frappe (snap_*), coup de lentille (punch_*, wave_*, aberration) ; × secousse des options.", "zoom_fov_deg": -13.0, "zoom_distance": -1.5, "snap_fov_deg": 10.0, "snap_distance": 1.3, "snap_s": 0.08, "settle_s": 0.5, "max_hold_s": 0.6, "pinch_barrel": -0.12, "vignette_in": 0.35, "punch_barrel": 0.24, "wave_strength": 0.035, "wave_reach": 1.3, "aberration": 0.009, "punch_s": 0.34 },
       "energy_scale": 0.7, "volume_scale": 1.0, "max_tongues": 64, "body_trail_points": 10, "body_trail_full_speed": 8.0, "fire_opacity": 0.8, "tongue_width_ratio": 0.36, "core_ratio": 1.7, "trail_energy": 1.4, "trail_core_ratio": 1.3, "haze_distortion": 0.012, "ember_rise_strength": 0.6,
       "eruption": { "scorch_ratio": 0.85, "pillar_height": 3.0, "pillar_radius": 0.5, "pillar_life_s": 0.7, "tongues": 7, "tongue_height": 1.6, "stagger_s": 0.05, "lean": 0.2, "scorch_energy": 1.4, "tongue_life_s": 0.55, "shock_ratio": 1.3, "sparks": 18, "debris": 9, "flare_size": 3.2 },
       "seal": { "rest_flames": 6, "cast_height": 3.4, "pulse_height_mult": 1.8 },
@@ -337,7 +363,7 @@
     }
   },
 	"entrance": {
-		"_doc": "Arrivée sur l'arène, mort, réapparition et relève (refonte squelettique 2026-11-25 : src/gameplay/player/hero_entrance.gd, hero_sequence.gd, entrance_rules.gd) : présentation seule, le corps n'est jamais mis à l'échelle. poses = poses nommées ({clip, at} image d'un clip ; {proc} pose fabriquée ; {base, ops} retouchée : hips/turn/limb/aim, repère du corps x droite y haut z devant, m et degrés). <phase>.keys = poses clés du squelette (t en s ; pose, ou clip joué de from à to ; ease linear|in|out|inout|snap ; blend en s). offset = décalage du corps (up, back en m) pendant une chute, une émergence ou une glissade seulement. walls = remparts de Brèche (spread 0 repliés à 1 déployés, drop 1 = au sol). arrival.lock_s = durée sans commandes (s, < prep_time). from + time_scale + offset_factor = reprend une autre phase en plus court. cancel_from = fraction après laquelle bouger rend la main (arrivée, réapparition, relève). wait_loading_max_s = attente max (s) de l'arrivée tant que l'écran de chargement couvre l'arène. blend_in = fondu d'entrée (s). fx = effets à l'instant at (0 à 1). color = teinte des effets.",
+		"_doc": "Arrivée, mort, réapparition et relève (présentation seule) : poses nommées, <phase>.keys (t en s, ease, blend en s), offset (m), walls, arrival.lock_s (s), cancel_from, fx (at 0 à 1), color.",
 		"style": "float",
 		"color": "#ff8a2a",
 		"wait_loading_max_s": 2.0,
@@ -414,7 +440,7 @@
 			]
 		},
 		"camera": {
-			"_doc": "Plans de caméra des séquences (feedback.json > sequence_camera > _doc). Arrivée : grande grue qui descend lentement avec elle, de face, dans la braise qui monte ; la caméra tourne autour d'elle vers son dos pendant qu'elle se pose, puis raccord.",
+			"_doc": "Plans de caméra de la séquence d'arrivée (réglages communs : feedback.json > sequence_camera).",
 			"arrival": {
 				"frame": "hero",
 				"return_s": 0.6,

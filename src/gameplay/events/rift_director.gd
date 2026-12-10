@@ -15,6 +15,7 @@ const GameData := preload("res://src/core/game_data.gd")
 const RiftRules := preload("res://src/gameplay/events/rift_rules.gd")
 const EventPoi := preload("res://src/gameplay/events/event_poi.gd")
 const PORTAL_SHADER := preload("res://assets/shaders/hub_portal.gdshader")
+const FxFlipbooks := preload("res://src/vfx/aaa/fx_flipbooks.gd")
 
 ## Un portail s'ouvre (bannière du HUD).
 signal rift_announced(label: String, sub: String)
@@ -225,7 +226,8 @@ func _portal_visual() -> Node3D:
 	return portal_visual(color())
 
 
-## Voile de la Faille à la couleur `c`, sans logique de partie (aussi posé par le tutoriel, 2026-12-02).
+## Voile de la Faille à la couleur `c`, sans logique de partie (aussi posé par le tutoriel, 2026-12-02), avec son
+## vortex animé en boucle (planche `rift_swirl`).
 static func portal_visual(c: Color) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Voile"
@@ -253,6 +255,8 @@ static func portal_visual(c: Color) -> Node3D:
 	light.position.y = 1.6
 	light.shadow_enabled = false
 	root.add_child(light)
+	# Vortex en planche animée au cœur du voile (audit AAA 2026-12-09, constat 16 ; `flipbooks > loops > rift_portal`)
+	FxFlipbooks.attach_loop(root, "rift_portal", c)
 	var tween := root.create_tween().set_loops()
 	tween.tween_property(root, "rotation:y", TAU, 6.0).from(0.0)
 	return root

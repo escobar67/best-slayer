@@ -2,7 +2,7 @@
 	"schema_version": 1,
 	"_doc": "Réglages communs du contrôleur du héros (GDD Contrôleur du héros, Tuning Knobs, F1 à F7). Durées de gameplay en ticks à 60 Hz. La vitesse de base et la recharge du dash propres à chaque héros restent dans heroes/<id>.json.",
 	"camera": {
-		"_doc": "Caméra à la troisième personne, à l'épaule (2026-11-23, avant : 6,2 m, 1,75 m, -15°, héros centré) : distance du bras derrière le héros (m), hauteur du pivot au-dessus de ses pieds (m), tangage de départ (degrés, négatif = vue plongeante). shoulder_offset : la caméra glisse de ce nombre de mètres à droite du héros, qui se retrouve à gauche de l'écran (0 = héros centré) ; shoulder_wall_margin : marge gardée devant un mur ou un obstacle à droite (le décalage se réduit au lieu de traverser) ; shoulder_k : vitesse du glissement (1/s). En mêlée, feedback.json > hero_readability.camera_crowd recule, monte et recentre la caméra. Le champ de vision est un réglage joueur (Options > Vidéo, 80° par défaut).",
+		"_doc": "Caméra à l'épaule : distance du bras (m), hauteur du pivot (m), tangage de départ (degrés, négatif = plongée) ; shoulder_offset (m à droite), shoulder_wall_margin, shoulder_k (1/s) ; champ de vision = réglage joueur (Options > Vidéo).",
 		"distance": 3.9,
 		"pivot_height": 1.6,
 		"pitch_deg": -10.0,
@@ -33,13 +33,13 @@
 		"fov_lerp_k": 12.0
 	},
 	"aim": {
-		"_doc": "Visée au viseur fixe (décision de Juan David du 2026-12-02 : tout part vers le viseur, en hauteur aussi, mêlée comprise ; player.gd > _aimed, aim_rules.gd). Le rayon du centre de l'écran touche le décor ou un ennemi, à max_range_m au plus ; le héros vise ce point depuis origin_height m au-dessus de ses pieds (parallaxe de la vue à l'épaule corrigée) ; un point à moins de min_point_m à l'horizontale fait viser dans l'axe de la caméra. La mêlée incline son secteur autour de la même hauteur. Morceau 2 (2026-12-03) : compétences, charges, ultimes, plongée et attaque en dash partent aussi vers le viseur (player.gd > aim_forward) ; une zone posée au sol (Sceau de Sévère) tombe sous le viseur, entre ground_min_m et sa portée (aim_ground_distance).",
+		"_doc": "Visée au viseur fixe (player.gd > _aimed, aim_rules.gd) : rayon du centre de l'écran jusqu'à max_range_m, depuis origin_height m ; sous min_point_m à l'horizontale, axe de la caméra ; zone au sol entre ground_min_m et la portée.",
 		"origin_height": 1.2,
 		"max_range_m": 80.0,
 		"min_point_m": 2.0,
 		"ground_min_m": 1.5,
 		"assist": {
-			"_doc": "Aide à la visée à la manette (aim_assist_rules.gd, local_input.gd > gamepad_look) : seulement quand le stick droit bouge, jamais à la souris. Cible : l'ennemi visible le plus proche du centre de l'écran dans cone_deg, à moins de max_range_m du héros, visé à target_height m au-dessus de ses pieds. Ralentissement : vitesse de la caméra × slow_factor au centre, 1 au bord du cône. Collage : la caméra glisse vers la cible à pull_deg_s au plus, en proportion de l'appui sur le stick. Option « Aide à la visée (manette) ».",
+			"_doc": "Aide à la visée à la manette (aim_assist_rules.gd), stick droit seulement : cible dans cone_deg et max_range_m visée à target_height m ; slow_factor au centre du cône ; collage pull_deg_s au plus. Option « Aide à la visée (manette) ».",
 			"cone_deg": 6.0,
 			"max_range_m": 30.0,
 			"target_height": 1.0,
@@ -48,7 +48,7 @@
 		}
 	},
 	"read_dodge": {
-		"_doc": "Esquive au dernier moment (2026-12-02, GDD Contrôleur du héros, Player Fantasy : « chaque esquive réussie donne la sensation d'avoir lu l'ennemi »). Un vrai coup ennemi (ni zone persistante ni brûlure : paquet non « soft ») qui arrive pendant l'invulnérabilité du dash est « lu » : une fois par dash, le dash redevient prêt refill_after_dash_seconds après la fin du dash en cours (jamais sous dash > cooldown_min_extra_seconds : décision du 2026-11-21, pas de dash enchaîné sans fin), et le prochain coup du héros dans les empowered_seconds inflige +damage_bonus (0,5 = +50 %) à toutes ses cibles de ce tick. Retour : éclat or sur le héros (flash_color, flash_strength = part de l'éclat habituel, sparks : nombre, vitesse m/s, durée s, taille), son event, puis étincelles or sur les côtés de la cible du coup renforcé (hit_sparks), rendu comme un coup lourd (Feedback : recul, étincelles, arrêt sur image). Aucun ralenti (multijoueur).",
+		"_doc": "Esquive au dernier moment : un coup ennemi « lu » pendant l'invulnérabilité du dash rend le dash prêt après refill_after_dash_seconds (plancher cooldown_min_extra_seconds) et donne +damage_bonus pendant empowered_seconds ; flash, sparks, hit_sparks = retour visuel.",
 		"enabled": true,
 		"refill_after_dash_seconds": 0.25,
 		"empowered_seconds": 1.5,

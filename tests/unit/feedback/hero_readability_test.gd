@@ -114,6 +114,86 @@ func test_smoothing_is_frame_rate_independent() -> void:
 	assert_float(one).is_equal_approx(two, 0.0001)
 
 
+# --- Recul en foule (audit AAA 2026-12-09, constat 3b) ----------------------------------------------------------------
+
+## Fait avancer `crowd_step` de `seconds` s à 60 images/s vers `target` ; renvoie `Vector2(recul, below_s)`.
+func _crowd_run(state: Vector2, target: float, seconds: float, cc: Dictionary) -> Vector2:
+	for i in int(round(seconds * 60.0)):
+		state = HeroReadability.crowd_step(state.x, target, state.y, float(cc["rise_k"]), float(cc["fall_k"]),
+			float(cc.get("hold_s", 0.0)), 1.0 / 60.0)
+	return state
+
+
+func test_crowd_pull_back_reaches_most_of_its_course_within_a_third_of_a_second() -> void:
+	# Arrange : réglages joués ; l'audit trouvait le recul trop tardif (rise_k 2,5 : 53 % en 0,3 s)
+	var cc: Dictionary = (GameData.get_domain("feedback")["hero_readability"] as Dictionary)["camera_crowd"]
+	# Act : encerclé d'un coup
+	var s := _crowd_run(Vector2.ZERO, 1.0, 0.3, cc)
+	# Assert
+	assert_float(s.x).is_greater(0.8)
+
+
+func test_crowd_pull_back_holds_before_coming_back() -> void:
+	# Arrange
+	var cc := {"rise_k": 6.0, "fall_k": 0.8, "hold_s": 0.5}
+	# Act : la foule se desserre d'un coup
+	var held := _crowd_run(Vector2(1.0, 0.0), 0.0, 0.4, cc)
+	var after := _crowd_run(held, 0.0, 1.0, cc)
+	# Assert : rien ne bouge pendant le maintien, puis le retour commence
+	assert_float(held.x).is_equal(1.0)
+	assert_float(after.x).is_less(0.9)
+
+
+func test_a_flickering_crowd_does_not_pump_the_camera() -> void:
+	# Arrange : réglages joués ; un ennemi entre et sort du rayon 2 fois par seconde (foule à 100 % puis 40 %)
+	var cc: Dictionary = (GameData.get_domain("feedback")["hero_readability"] as Dictionary)["camera_crowd"]
+	var s := _crowd_run(Vector2.ZERO, 1.0, 1.0, cc)
+	var lo := 1.0
+	var hi := 0.0
+	# Act : 3 s de battement, mesurées après la première seconde
+	for k in 6:
+		s = _crowd_run(s, 1.0 if k % 2 == 0 else 0.4, 0.25, cc)
+		lo = minf(lo, s.x)
+		hi = maxf(hi, s.x)
+	# Assert : le bras ne fait pas le yo-yo (sans maintien : ~0,1 d'écart, soit ~15 cm de bras à chaque battement)
+	assert_float(hi - lo).is_less(0.02)
+
+
+func test_scan_runs_on_its_period_and_not_in_between() -> void:
+	# Arrange / Act : héros immobile
+	var on_period := HeroReadability.needs_scan(12, 6, Vector3.ZERO, Vector3.ZERO, 0.75)
+	var between := HeroReadability.needs_scan(13, 6, Vector3.ZERO, Vector3(0.2, 0.0, 0.0), 0.75)
+	# Assert
+	assert_bool(on_period).is_true()
+	assert_bool(between).is_false()
+
+
+func test_a_dash_triggers_a_scan_at_once() -> void:
+	# Arrange / Act : 2 m parcourus depuis le dernier scan, hors période (audit AAA 2026-12-09, constat 3c)
+	var dashed := HeroReadability.needs_scan(13, 6, Vector3.ZERO, Vector3(0.0, 0.0, -2.0), 0.75)
+	var off := HeroReadability.needs_scan(13, 6, Vector3.ZERO, Vector3(0.0, 0.0, -2.0), 0.0)
+	# Assert : relance, sauf si le réglage la coupe
+	assert_bool(dashed).is_true()
+	assert_bool(off).is_false()
+
+
+func test_crowd_step_returns_like_smooth_after_the_hold() -> void:
+	# Arrange : maintien déjà écoulé
+	var s := HeroReadability.crowd_step(1.0, 0.0, 1.0, 6.0, 0.8, 0.5, 0.1)
+	# Assert : même retour lent que `smooth`
+	assert_float(s.x).is_equal_approx(HeroReadability.smooth(1.0, 0.0, 6.0, 0.8, 0.1), 0.0001)
+
+
+func test_crowd_settings_follow_the_audit() -> void:
+	# Arrange / Act
+	var cc: Dictionary = (GameData.get_domain("feedback")["hero_readability"] as Dictionary)["camera_crowd"]
+	# Assert : recul dès le premier ennemi au contact, rapide, héros recentré, retour retenu
+	assert_float(float(cc["start"])).is_less_equal(1.0)
+	assert_float(float(cc["rise_k"])).is_greater_equal(6.0)
+	assert_float(float(cc["shoulder_center"])).is_equal(1.0)
+	assert_float(float(cc["hold_s"])).is_greater(0.0)
+
+
 # --- Silhouette ------------------------------------------------------------------------------------------------------
 
 func test_xray_pass_is_chained_after_the_outline() -> void:

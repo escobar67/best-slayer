@@ -3,11 +3,12 @@
 	"max_voices": 48,
 	"max_per_sound": 4,
 	"pitch_variation": 0.04,
-	"_pitch_var": "Variation de hauteur par défaut (± fraction). Un événement peut la remplacer par « pitch_var » (audit point 28, 2026-12-04) : ±9 % sur les impacts et les pas, ±10 % sur les couches élémentaires. Hasard cosmétique seulement.",
+	"_pitch_var": "Variation de hauteur par défaut (± fraction) ; un événement la remplace par pitch_var. Hasard cosmétique.",
 	"volume_variation_db": 2.0,
 	"buses": {
 		"Musique": -6.0,
 		"Effets": 0.0,
+		"Ambiance": 0.0,
 		"Voix": 0.0,
 		"Interface": -3.0
 	},
@@ -359,7 +360,7 @@
 			]
 		},
 		"spawn_group": {
-			"_doc": "Apparition d'un groupe d'ennemis (arena_waves.json > spawn_sound, avis extérieur du 2026-12-05) : zap de distorsion et souffle bref, spatialisé, plus discret que la porte. Monté par tools/audio/build_spawn_sfx.py depuis la banque locale (BOOM Library Cinematic Series).",
+			"_doc": "Apparition d'un groupe d'ennemis (arena_waves.json > spawn_sound) : zap et souffle brefs, spatialisés.",
 			"volume_db": -4.0,
 			"bus": "Effets",
 			"priority": 2,
@@ -430,7 +431,7 @@
 			]
 		},
 		"team_signal": {
-			"_doc": "Signal de coop (hud_signals.gd) : tintement court de verrouillage, réutilisé (aucun nouveau fichier).",
+			"_doc": "Signal de coop (hud_signals.gd) : tintement court de verrouillage, réutilisé.",
 			"volume_db": -12.0,
 			"bus": "Interface",
 			"priority": 3,
@@ -438,7 +439,7 @@
 			"files": ["hero_lock_1.wav"]
 		},
 		"esquive_lue": {
-			"_doc": "Esquive au dernier moment (hero_controller.json > read_dodge) : tintement de la lame rattrapée, réutilisé (aucun nouveau fichier).",
+			"_doc": "Esquive au dernier moment (hero_controller.json > read_dodge) : tintement de la lame rattrapée, réutilisé.",
 			"volume_db": -2.0,
 			"bus": "Effets",
 			"priority": 2,
@@ -1412,106 +1413,27 @@
 				"bos_astrarique_attack_dial_1.wav"
 			]
 		},
-		"imp_faucheur_claque": {
-			"pitch_var": 0.09,
-			"volume_db": -10.0,
-			"bus": "Effets",
-			"priority": 4,
-			"files": [
-				"blade_catch_1.wav",
-				"blade_catch_2.wav"
-			],
-			"pitch": 0.8
-		},
-		"imp_faucheur_masse": {
-			"pitch_var": 0.09,
-			"volume_db": -13.0,
-			"bus": "Effets",
-			"priority": 4,
-			"files": [
-				"shield_block_1.wav",
-				"shield_block_2.wav"
-			],
-			"pitch": 1.35,
-			"length_s": 0.2,
-			"fade_s": 0.08
-		},
-		"imp_tireur_claque": {
-			"pitch_var": 0.09,
-			"volume_db": -11.0,
-			"bus": "Effets",
-			"priority": 4,
-			"files": [
-				"reflect_1.wav"
-			],
-			"pitch": 1.25,
-			"length_s": 0.22,
-			"fade_s": 0.08
-		},
-		"imp_tireur_masse": {
-			"pitch_var": 0.09,
-			"volume_db": -16.0,
-			"bus": "Effets",
-			"priority": 4,
-			"files": [
-				"shield_block_1.wav",
-				"shield_block_2.wav"
-			],
-			"pitch": 1.7,
-			"length_s": 0.14,
-			"fade_s": 0.06
-		},
-		"imp_tank_claque": {
-			"pitch_var": 0.09,
-			"volume_db": -7.0,
-			"bus": "Effets",
-			"priority": 4,
-			"files": [
-				"shield_block_1.wav",
-				"shield_block_2.wav"
-			],
-			"pitch": 0.9,
-			"length_s": 0.3,
-			"fade_s": 0.15
-		},
-		"imp_tank_masse": {
-			"pitch_var": 0.09,
-			"volume_db": -13.0,
-			"bus": "Effets",
-			"priority": 4,
-			"files": [
-				"boss_slam_1.wav"
-			],
-			"pitch": 1.4,
-			"length_s": 0.35,
-			"fade_s": 0.2
-		},
-		"imp_petard_claque": {
-			"pitch_var": 0.09,
-			"volume_db": -13.0,
-			"bus": "Effets",
-			"priority": 4,
-			"files": [
-				"fuse_beep_1.wav"
-			],
-			"pitch": 0.55
-		},
-		"imp_petard_masse": {
-			"pitch_var": 0.09,
-			"volume_db": -19.0,
-			"bus": "Effets",
-			"priority": 4,
-			"files": [
-				"explosion_1.wav",
-				"explosion_2.wav",
-				"explosion_3.wav"
-			],
-			"pitch": 1.8,
-			"length_s": 0.16,
-			"fade_s": 0.08
-		},
+		"imp_faucheur_claque": {"pitch_var": 0.09, "volume_db": -11.0, "bus": "Effets", "priority": 4, "files": ["enemy_faucheur_hit_1.ogg", "enemy_faucheur_hit_2.ogg", "enemy_faucheur_hit_3.ogg"]},
+		"imp_faucheur_masse": {"pitch_var": 0.09, "volume_db": -14.0, "bus": "Effets", "priority": 4, "files": ["enemy_faucheur_body_1.ogg", "enemy_faucheur_body_2.ogg", "enemy_faucheur_body_3.ogg"]},
+		"enemy_faucheur_voc": {"pitch_var": 0.06, "volume_db": -10.0, "bus": "Effets", "priority": 3, "files": ["enemy_faucheur_voc_1.ogg", "enemy_faucheur_voc_2.ogg", "enemy_faucheur_voc_3.ogg"]},
+		"enemy_faucheur_death": {"pitch_var": 0.05, "volume_db": -9.0, "bus": "Effets", "priority": 3, "files": ["enemy_faucheur_death_1.ogg", "enemy_faucheur_death_2.ogg"]},
+		"imp_tireur_claque": {"pitch_var": 0.09, "volume_db": -12.0, "bus": "Effets", "priority": 4, "files": ["enemy_tireur_hit_1.ogg", "enemy_tireur_hit_2.ogg", "enemy_tireur_hit_3.ogg"]},
+		"imp_tireur_masse": {"pitch_var": 0.09, "volume_db": -15.0, "bus": "Effets", "priority": 4, "files": ["enemy_tireur_body_1.ogg", "enemy_tireur_body_2.ogg", "enemy_tireur_body_3.ogg"]},
+		"enemy_tireur_voc": {"pitch_var": 0.06, "volume_db": -11.0, "bus": "Effets", "priority": 3, "files": ["enemy_tireur_voc_1.ogg", "enemy_tireur_voc_2.ogg", "enemy_tireur_voc_3.ogg"]},
+		"enemy_tireur_death": {"pitch_var": 0.05, "volume_db": -9.0, "bus": "Effets", "priority": 3, "files": ["enemy_tireur_death_1.ogg", "enemy_tireur_death_2.ogg"]},
+		"imp_tank_claque": {"pitch_var": 0.09, "volume_db": -9.0, "bus": "Effets", "priority": 4, "files": ["enemy_tank_hit_1.ogg", "enemy_tank_hit_2.ogg", "enemy_tank_hit_3.ogg"]},
+		"imp_tank_masse": {"pitch_var": 0.09, "volume_db": -13.0, "bus": "Effets", "priority": 4, "files": ["enemy_tank_body_1.ogg", "enemy_tank_body_2.ogg", "enemy_tank_body_3.ogg"]},
+		"enemy_tank_voc": {"pitch_var": 0.06, "volume_db": -10.0, "bus": "Effets", "priority": 3, "files": ["enemy_tank_voc_1.ogg", "enemy_tank_voc_2.ogg", "enemy_tank_voc_3.ogg"]},
+		"enemy_tank_death": {"pitch_var": 0.05, "volume_db": -7.0, "bus": "Effets", "priority": 3, "files": ["enemy_tank_death_1.ogg", "enemy_tank_death_2.ogg"]},
+		"imp_petard_claque": {"pitch_var": 0.09, "volume_db": -13.0, "bus": "Effets", "priority": 4, "files": ["enemy_petard_hit_1.ogg", "enemy_petard_hit_2.ogg", "enemy_petard_hit_3.ogg"]},
+		"imp_petard_masse": {"pitch_var": 0.09, "volume_db": -17.0, "bus": "Effets", "priority": 4, "files": ["enemy_petard_body_1.ogg", "enemy_petard_body_2.ogg", "enemy_petard_body_3.ogg"]},
+		"enemy_petard_voc": {"pitch_var": 0.06, "volume_db": -11.0, "bus": "Effets", "priority": 3, "files": ["enemy_petard_voc_1.ogg", "enemy_petard_voc_2.ogg", "enemy_petard_voc_3.ogg"]},
+		"enemy_petard_death": {"pitch_var": 0.05, "volume_db": -10.0, "bus": "Effets", "priority": 3, "files": ["enemy_petard_death_1.ogg", "enemy_petard_death_2.ogg"]},
+		"amb_cour": {"volume_db": -14.0, "bus": "Ambiance", "priority": 4, "ui": true, "loop": true, "files": ["amb_cour.ogg"]},
+		"amb_radome": {"volume_db": -15.0, "bus": "Ambiance", "priority": 4, "ui": true, "loop": true, "files": ["amb_radome.ogg"]},
+		"amb_fonderie": {"volume_db": -15.0, "bus": "Ambiance", "priority": 4, "ui": true, "loop": true, "files": ["amb_fonderie.ogg"]},
 		"impact_feu": {
-			"_doc": "Couche élémentaire du feu (damage_types.feu, audit point 28) : attaque crépitante de la braise et de la boule de feu de Sévère, coupée court. Fichiers existants seulement.",
+			"_doc": "Couche élémentaire du feu (damage_types.feu) : attaque crépitante de la braise, coupée court.",
 			"pitch_var": 0.1,
 			"volume_db": -14.0,
 			"bus": "Effets",
@@ -1521,7 +1443,7 @@
 			"files": ["severe_braise_1.wav", "severe_fireball_1.wav"]
 		},
 		"impact_faille": {
-			"_doc": "Couche élémentaire de la faille (damage_types.faille, audit point 28) : aspiration du portail de Faille (fermeture, ouverture), transposée vers l'aigu et coupée court. Fichiers existants seulement.",
+			"_doc": "Couche élémentaire de la faille (damage_types.faille) : aspiration du portail, transposée vers l'aigu, coupée court.",
 			"pitch_var": 0.1,
 			"volume_db": -15.0,
 			"bus": "Effets",
@@ -1538,14 +1460,14 @@
 		"projectile_reflected": "reflect",
 		"crit": "crit"
 	},
-	"_damage_types": "Couche élémentaire jouée sur un ennemi touché selon le type de dégâts (GDD Sons & musique R6). Vide = aucun son existant adapté : la foudre attend un crépitement électrique à produire (audit point 28).",
+	"_damage_types": "Couche élémentaire jouée sur un ennemi touché selon le type de dégâts ; vide = aucun son adapté (foudre à produire).",
 	"damage_types": {
 		"feu": "impact_feu",
 		"foudre": "",
 		"faille": "impact_faille"
 	},
-	"_enemy_impacts": "Son d'impact sur un ennemi touché par un héros, 2 couches par type (2026-11-26, audio_service.gd > _on_damage_taken) : « claque » = la matière du corps (os et lame du Faucheur, coquille du Tireur, plaque du Tank, tôle du Pétard), « masse » = le poids, plus grave et coupé court (length_s, fade_s). Fichiers existants seulement, transposés par « pitch ». Priorité 4 : jamais devant les sons des héros. Pas sur les boss (ils ont leur propre son), ni pour les dégâts sur la durée.",
-	"_enemy_telegraphs": "Son de préparation propre à chaque type d'ennemi (GDD Sons & musique R6, CA-06 ; 2026-12-02) : joué au début de la préparation de l'attaque, à la place du « telegraph » générique. Un type absent de cette table garde « telegraph » (les boss ont leurs préparations bos_<id>_windup_*). Le Pétard pointe sur son bip de mèche « fuse_beep », sans baisse de la musique (audit point 64, 2026-12-04 : le générique baissait la musique à chaque Pétard en combat de boss).",
+	"_enemy_impacts": "Impact sur un ennemi touché par un héros : 2 couches par type (claque = matière, masse = poids), 3 variantes, priorité 4 ; pas sur les boss.",
+	"_enemy_telegraphs": "Son de préparation par type d'ennemi, à la place du « telegraph » générique ; un type absent garde le générique.",
 	"enemy_telegraphs": {
 		"faucheur": "telegraph_faucheur",
 		"tireur": "telegraph_tireur",
@@ -1570,6 +1492,32 @@
 			"imp_petard_masse"
 		]
 	},
+	"_enemy_deaths": "Mort propre à chaque type d'ennemi, jouée au signal killed ; un type absent garde combat_events.killed.",
+	"enemy_deaths": {
+		"faucheur": "enemy_faucheur_death",
+		"tireur": "enemy_tireur_death",
+		"tank": "enemy_tank_death",
+		"petard": "enemy_petard_death"
+	},
+	"_enemy_vocals": "Vocalisation par type d'ennemi, jouée avec la préparation en priorité 3 ; vide ou absent = rien.",
+	"enemy_vocals": {
+		"faucheur": "enemy_faucheur_voc",
+		"tireur": "enemy_tireur_voc",
+		"tank": "enemy_tank_voc",
+		"petard": "enemy_petard_voc"
+	},
+	"_ambience": "Boucles d'ambiance par arène (arena_maps.json > maps.<id>.ambience) sur le bus Ambiance ; ambience_fade_s = fondus (s).",
+	"ambience_fade_s": 2.5,
+	"_voice_events": "Répliques parlées : clé de moment -> événement du bus Voix ; voice_min_gap_s et voice_telegraph_guard_s en s ; vide = aucune.",
+	"voice_min_gap_s": 8.0,
+	"voice_telegraph_guard_s": 1.0,
+	"voice_events": {
+		"hero_ult": "",
+		"hero_death": "",
+		"hero_level_up": "",
+		"boss_intro": "",
+		"boss_phase": ""
+	},
 	"dedup_ms": 40,
 	"dedup_radius_m": 1.5,
 	"spatial": {
@@ -1579,7 +1527,7 @@
 	},
 	"music": {
 		"match_theme": "nordic_match",
-		"_doc_boss_layers": "Couches d’un thème de boss par moment du combat (2026-12-03) : entrée (la base monte seule pendant que la barre se remplit), première phase, dernière phase ; les phases intermédiaires prennent la moyenne. Sans effet sur une piste unique.",
+		"_doc_boss_layers": "Couches d'un thème de boss : entrée, première phase, dernière phase ; sans effet sur une piste unique.",
 		"boss_layers": {"intro": [1.0, 0.0, 0.0], "first": [1.0, 1.0, 0.0], "last": [1.0, 1.0, 1.0]},
 		"low_health_ratio": 0.2,
 		"low_health_db": -27.0,
@@ -1606,9 +1554,9 @@
 			0.25,
 			0.0
 		],
-		"_doc_test_track": "Nom facultatif d’une piste de test externe pour une build privée. Laisser vide pour utiliser les musiques du jeu.",
+		"_doc_test_track": "Nom facultatif d'une piste de test externe pour une build privée ; vide = musiques du jeu.",
 		"test_track_file": "",
-		"_doc_tempo": "Calage des fondus sur la mesure (audit point 66, 2026-12-04 ; music_service.gd > _update_bar_sync) : un changement de couche ou de thème attend la prochaine barre de mesure du thème entendu, puis ses fondus (layer_fade_s, theme_fade_s) commencent. bar_sync : interrupteur. bpm / beats_per_bar : tempo par défaut d'un thème absent de tempo. tempo : par thème (nom sans « local_ ») ; bpm 0 = pas de calage (nappe sans pulsation, fondu immédiat). Couches provisoires : tempos de tools/gen_music_placeholders.py, toutes en 4/4.",
+		"_doc_tempo": "Calage des fondus sur la mesure : bar_sync (interrupteur), bpm et beats_per_bar par défaut, tempo par thème ; bpm 0 = pas de calage.",
 		"bar_sync": true,
 		"bpm": 120.0,
 		"beats_per_bar": 4,
@@ -1622,5 +1570,5 @@
 	},
 	"duck_db": -4.0,
 	"duck_hold_s": 1.0,
-	"_doc_voix": "Bus Voix (audit point 65, 2026-12-04) : réservé aux répliques parlées du héros et des boss (GDD Sons & musique R10, VS). Aucun son de voix n'existe encore : les murmures de l'Emprise sont mêlés aux sons d'attaque (bus Effets), et gate_announce est un tambour, pas une voix (P1 sur Effets). Une réplique se déclare comme tout événement avec \"bus\": \"Voix\" ; AudioService.resolve_bus la joue alors sur ce bus (repli Master s'il manque)."
+	"_doc_voix": "Bus Voix : réservé aux répliques parlées du héros et des boss ; un événement le choisit avec \"bus\": \"Voix\" ; aucun son de voix n'existe encore."
 }

@@ -161,9 +161,9 @@ func _next_to_throw() -> Fragment:
 func attack_hint() -> String:
 	var ready := _fragments.filter(func(f: Fragment) -> bool: return f.phase == Phase.ORBIT).size()
 	match next_step():
-		-1: return "Croissants en retour"
-		2: return "Croissants déployés · Finisher prêt"
-		_: return "Croissants à lancer  %d / %d" % [ready, _fragments.size()]
+		-1: return TranslationServer.translate("Croissants en retour")
+		2: return TranslationServer.translate("Croissants déployés · Finisher prêt")
+		_: return TranslationServer.translate("Croissants à lancer  %d / %d") % [ready, _fragments.size()]
 
 
 func reserve(duration: float) -> void:

@@ -5,7 +5,8 @@ extends SceneTree
 ## squelette Tripo (pistes de rotation de tous ses os + position de la hanche). Les pistes de l'épée (« Epee » sous
 ## l'attache de main droite) sont recalculées dans le repère de la main Tripo.
 ## Godot --headless --path . -s res://tools/art/cuire_animations_tripo.gd
-## Sorties : assets/animations/fantassin_tripo{,_quaternius,_posture}.res
+## Sorties : assets/animations/fantassin_tripo{,_quaternius,_posture,_ual,_kit}.res
+## `-- kit [ual…]` : ne cuit que les bibliothèques nommées (les autres fichiers restent intacts).
 
 const RigRetarget := preload("res://src/gameplay/player/rig_retarget.gd")
 const OLD := "res://assets/models/characters/chr_fantassin_anim.glb"
@@ -16,24 +17,28 @@ const LIBS := {
 	"quaternius": "res://assets/animations/fantassin_tripo_quaternius.res",
 	"posture": "res://assets/animations/fantassin_tripo_posture.res",
 	"ual": "res://assets/animations/fantassin_tripo_ual.res",
+	"kit": "res://assets/animations/fantassin_tripo_kit.res",
 }
 const SOURCES := {
 	"quaternius": "res://assets/animations/fantassin_quaternius.res",
 	"posture": "res://assets/animations/fantassin_posture.res",
 	"ual": "res://assets/animations/fantassin_ual.res",
+	## Clips dédiés aux pièces du kit et à la locomotion (audit AAA 2026-12-09, constat 9 ; UAL et UAL 2, CC0) :
+	## `tools/art/recibler_ual_fantassin.gd` puis `tools/art/fabriquer_kit_heros.gd`.
+	"kit": "res://assets/animations/fantassin_kit.res",
 }
 const HAND := "mixamorig_RightHand"
 ## Bibliothèques recalées au sol image par image : la hanche est déplacée pour que le pied le plus bas soit à la même
 ## hauteur, relative à son repos, que sur l'ancien modèle (les jambes Tripo n'ont pas les mêmes proportions ; sans ce
 ## recalage la posture flottait de 2,5 cm et l'ultime de 5 cm, mesuré par tools/qa/mesure_pieds_fantassin.gd).
-const FOOT_ANCHOR := ["posture", "quaternius", "ual"]
+const FOOT_ANCHOR := ["posture", "quaternius", "ual", "kit"]
 ## Bibliothèques posées au sol (pied le plus bas à sa hauteur de repos) : l'ultime Quaternius de l'ancien modèle n'a pas
 ## de piste de hanche et flottait déjà de 5 cm.
 const FOOT_GROUND := ["quaternius"]
 const FEET := ["mixamorig_LeftFoot", "mixamorig_RightFoot"]
 ## Clips où le corps ne doit jamais passer sous le sol (demande de Juan David, 2026-12-06 : le corps couché de la mort
 ## s'enfonçait d'environ 10 cm) : à chaque image, la hanche remonte si un sommet du maillage passe sous y = 0.
-const NO_SINK := ["death", "Death01", "Jump_Loop"]
+const NO_SINK := ["death", "Death01", "Jump_Loop", "hit_heavy", "land"]
 ## Un sommet sur SKIN_STEP suffit pour la mesure (72 000 sommets au total).
 const SKIN_STEP := 4
 
@@ -63,8 +68,10 @@ func _run() -> void:
 	old_sk.reset_bone_poses()
 	retarget.apply()
 	print("EPEE_REPOS ", _sword_in_new_hand(old_sk, new_sk, old_sword.transform))
-	var hand := new_sk.find_bone(HAND)
+	var only := OS.get_cmdline_user_args()
 	for lib_name: String in LIBS:
+		if not only.is_empty() and not (lib_name in only):
+			continue
 		var lib := AnimationLibrary.new()
 		var src_lib := ap.get_animation_library(lib_name)
 		for clip: StringName in src_lib.get_animation_list():
@@ -74,6 +81,8 @@ func _run() -> void:
 			anim.length = src.length
 			anim.loop_mode = src.loop_mode
 			anim.step = 1.0 / FPS
+			for m: StringName in src.get_meta_list():   # moment de l'impact des clips du kit
+				anim.set_meta(m, src.get_meta(m))
 			var rot_tracks := PackedInt32Array()
 			for b in new_sk.get_bone_count():
 				var t := anim.add_track(Animation.TYPE_ROTATION_3D)

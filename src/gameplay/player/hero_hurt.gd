@@ -1,0 +1,176 @@
+extends RefCounted
+## Dégâts reçus par le héros (hors `on_damage`, resté dans `player.gd`) : profil lu par Combat, multiplicateur
+## (garde, mutateurs, Mur d'acier), esquive au dernier moment (`hero_controller.json > read_dodge`), Second
+## souffle et soin de riposte (Cape du Dernier Souffle), mort du héros.
+## Sorti de `player.gd` sans changement de comportement (audit AAA 2026-12-09, constat 24, partie 2) : l'état
+## (`health`, `_dead`, `_read_ticks`, `_riposte_left`…) reste sur le héros, lu et écrit ici par `_h` ; les
+## dégâts restent décidés par l'autorité (`Combat.apply`). Le héros garde des relais (`combat_profile`,
+## `incoming_multiplier`, `on_hit_evaded`, `_front_block`, `_second_wind`, `_riposte_heal`, `_die`…).
+##
+## Exemple (fait par Combat par le héros) :
+##   var hurt := HeroHurt.new(hero)
+##   var profile := hurt.combat_profile()   # armure, résistances, invulnérabilité
+
+const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
+const GameData := preload("res://src/core/game_data.gd")
+const Fx := preload("res://src/core/fx.gd")
+const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
+const Combat := preload("res://src/gameplay/combat/combat.gd")
+const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
+const HeroKit := preload("res://src/gameplay/player/hero_kit.gd")
+const HeroMoves := preload("res://src/gameplay/player/hero_moves.gd")
+const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
+
+## Le héros (`player.gd`) : son état est lu et écrit ici.
+var _h: CharacterBody3D
+
+
+func _init(host: CharacterBody3D = null) -> void:
+	_h = host
+
+
+## Appelé par `Combat.apply` (serveur seulement) quand un coup est ignoré parce que le héros est invulnérable.
+## Un vrai coup ennemi évité pendant le dash (ou la ruée invulnérable qui le prolonge) est « lu », une fois par dash :
+## le dash redevient prêt peu après la fin du dash en cours et le prochain coup est renforcé (GDD Contrôleur du héros,
+## Player Fantasy). Aucun ralenti : le multijoueur partage le temps.
+func on_hit_evaded(packet: RefCounted) -> void:
+	var cfg: Dictionary = _h._read_cfg()
+	if _h._dead or not bool(cfg.get("enabled", false)):
+		return
+	var dodging: bool = _h.is_dashing or (_h._strike_ticks_left > 0 and _h._special_kind == "dash")
+	if not HeroKit.is_read_dodge(dodging, _h._read_this_dash, packet.soft):
+		return
+	_h._read_this_dash = true
+	var dash_left: float = float(_h._dash_ticks_left) / _h.TICKS_PER_SECOND if _h.is_dashing else 0.0
+	var floor_extra := float(GameData.get_domain("hero_controller").get("dash", {}).get("cooldown_min_extra_seconds", 0.25))
+	_h._dash_cooldown_left = HeroKit.read_dodge_cooldown(_h._dash_cooldown_left, dash_left,
+		float(cfg.get("refill_after_dash_seconds", 0.25)), floor_extra)
+	_h._read_ticks = _h._cooldown_ticks(float(cfg.get("empowered_seconds", 1.5)))
+	_h._read_spent = false
+	_h.read_dodge.emit()
+	_h.combo_cue.emit("esquive_lue")
+	var color := Color(str(cfg.get("flash_color", "#ffd25a")))
+	_h._flash(color, float(cfg.get("flash_strength", 1.0)))
+	Audio.play(str(cfg.get("sound", "esquive_lue")), _h.global_position)
+	# Éclat or de part et d'autre du buste, en travers du dash (jamais un cercle au sol : leçon du 2026-11-22)
+	var sp: Dictionary = cfg.get("sparks", {})
+	var side: Vector3 = _h._dash_direction.cross(Vector3.UP)
+	if side.length() < 0.1:
+		side = Vector3.RIGHT
+	for s in [-1.0, 1.0]:
+		ImpactSparks.spawn(_h.get_parent(), _h.global_position + Vector3(0.0, 1.1, 0.0), side * s + Vector3(0.0, 0.6, 0.0),
+			color, int(float(sp.get("count", 14)) * 0.5), float(sp.get("speed", 7.5)), float(sp.get("life", 0.32)),
+			float(sp.get("size", 1.0)))
+
+
+## Le coup renforcé a touché `target` : étincelles or sur la première cible, bonus retiré au tick suivant.
+func spend_read_dodge(target: Object) -> void:
+	if _h._read_spent:
+		return
+	_h._read_spent = true
+	var cfg: Dictionary = _h._read_cfg()
+	var hs: Dictionary = cfg.get("hit_sparks", {})
+	if target is Node3D and is_instance_valid(target):
+		# Gerbes sur les côtés et vers le haut : vers l'avant, la cible elle-même les cacherait à la caméra
+		var at: Vector3 = (target as Node3D).global_position + Vector3(0.0, 1.0, 0.0)
+		var side := (at - _h.global_position).cross(Vector3.UP).normalized()
+		if side.length() < 0.1:
+			side = Vector3.RIGHT
+		for s in [-1.0, 1.0]:
+			ImpactSparks.spawn(_h.get_parent(), at, side * s + Vector3(0.0, 0.8, 0.0), Color(str(cfg.get("flash_color", "#ffd25a"))),
+				int(float(hs.get("count", 10)) * 0.5), float(hs.get("speed", 8.0)), float(hs.get("life", 0.28)),
+				float(hs.get("size", 1.0)))
+
+
+## Profil lu par Combat.apply (armure en points, résistances par type, invulnérabilités).
+func combat_profile() -> Dictionary:
+	return {"armor": _h.stat("armor"), "resist": StatCatalog.resistances(_h.stat_block),
+			"invulnerable": _h.is_invulnerable(), "dead": _h._dead, "team": "hero"}
+
+
+## Multiplicateur des dégâts reçus : garde, `damage_taken_mult`, Mur d'acier.
+func incoming_multiplier(packet: RefCounted) -> float:
+	# « damage_taken_mult » : dégâts subis (mutateur Sang Chaud, GDD Mutateurs F3)
+	return (_h._roster_kit.guard_multiplier() if _h._roster_kit else 1.0) * _h.stat("damage_taken_mult") * front_block(packet)
+
+
+## Mur d'acier (Brèche, clic maintenu) : multiplicateur des dégâts d'un coup venu de face pendant la charge.
+func front_block(packet: RefCounted) -> float:
+	if not _h.is_charging() or not (_h.hero.get("combos", {}) as Dictionary).get("charge", {}).has("front_block"):
+		return 1.0
+	# Seuls les coups d'un ennemi sont parés : pas les dégâts sur la durée ni les pièges du décor. Les orbes des tireurs
+	# (`projectile`, sans source : le tireur peut être mort) sont des coups d'ennemi venus de face (audit 2026-12-04, point 22)
+	if packet.soft:
+		return 1.0
+	var enemy_shot: bool = packet.tag == "projectile" and packet.team == "enemy"
+	if not enemy_shot and (packet.source == null or not is_instance_valid(packet.source)):
+		return 1.0
+	var c: Dictionary = _h.hero["combos"]["charge"]
+	return HeroMoves.front_block_multiplier(_h.global_position, _h.aim_forward(),
+		packet.origin, float(c.get("front_half_angle_deg", 70.0)), float(c.get("front_block", 0.6)))
+
+
+## Mort du héros : tout coup, ruée, plongée, lame et préparation d'ultime s'arrête, puis signal `died`.
+func die() -> void:
+	_h._entrance_lock_ticks = 0
+	_h._cam_rig.cancel_cast()
+	_h._dead = true
+	Audio.play_voice("hero_death", _h.global_position, _h.hero_id)   # réplique de mort (R10, vide tant qu'aucune voix n'est livrée)
+	_h._moves.cancel(true)
+	_h._clear_combo_flags()
+	_h._air_cast_left = 0
+	# Tous les héros (audit 2026-11-13) : tué en pleine plongée, le héros réapparaissait en frappant le sol
+	_h._plunging = false
+	_h._plunge_recover = 0
+	if _h.hero_id == "breche":
+		_h.is_dashing = false
+		_h._ram_armed = false
+	# Tous les héros (audit 2026-12-04, point 21) : tué pendant un coup ou une ruée (Estoc chargé, attaque en dash), le
+	# héros reprenait ce coup à sa réapparition
+	_h._cancel_attack()
+	_h._strike_ticks_left = 0
+	if _h._roster_kit:
+		_h._roster_kit.reset()
+	_h._ult_windup_left = -1.0
+	for b in _h._boomerangs:
+		if is_instance_valid(b):
+			b.queue_free()
+	_h._boomerangs.clear()
+	_h.body.visible = true
+	_h.died.emit()
+	# Mort propre à chaque héros : vrai clip de squelette (HeroEntrance, 2026-11-25). Sans données, le clip de mort du
+	# modèle joué par l'animateur (signal `died`). Le corps n'est plus jamais aplati.
+	if _h._entrance != null:
+		_h._entrance.call("play", "death")
+
+
+## Second souffle (Cape du Dernier Souffle) : 1 PV, invulnérabilité courte, onde qui repousse, puis riposte
+## pendant laquelle chaque coup porté soigne. La cape se réarme après `recharge_kills` kills (special_params).
+func second_wind() -> void:
+	_h.health = 1.0
+	_h.health_changed.emit(_h.health, _h.max_health)
+	_h._hurt_ticks = _h._sec_to_ticks(ItemDB.special_param("last_breath", "invuln", 1.5))
+	_h._riposte_left = ItemDB.special_param("last_breath", "riposte_time", 4.0)
+	_h._riposte_healed = 0.0
+	_h._breath_kills_left = int(ItemDB.special_param("last_breath", "recharge_kills", 30.0))
+	var radius := ItemDB.special_param("last_breath", "burst_radius", 4.0)
+	for enemy in HitQuery.disc(_h.get_world_3d(), _h.global_position, radius, HitQuery.LAYER_ENEMY, [_h]):
+		Combat.hit(enemy, ItemDB.special_param("last_breath", "burst_damage", 15.0), _h.global_position,
+			ItemDB.special_param("last_breath", "burst_knockback", 16.0), _h._hero_opts({"area": true, "tag": "second_souffle"}))
+	_h._flash(Color(1.0, 0.85, 0.3))
+	Fx.ground_hit(_h.get_parent(), _h.global_position, radius, Color(1.0, 0.85, 0.3, 0.9))
+	Fx.pillar(_h.get_parent(), _h.global_position, Color(1.0, 0.85, 0.3), 1.6, 9.0, 0.8)
+	_h.add_shake(0.8)
+	_h.combo_cue.emit("second_wind")
+
+
+## Soin de riposte : une part des dégâts infligés, plafonnée par riposte à `riposte_heal_cap` × PV max.
+func riposte_heal(dealt: float) -> void:
+	var cap: float = ItemDB.special_param("last_breath", "riposte_heal_cap", 0.5) * _h.max_health
+	var amount := HeroKit.riposte_heal(dealt, ItemDB.special_param("last_breath", "riposte_heal", 0.6),
+		cap - _h._riposte_healed, _h.max_health - _h.health)
+	if amount <= 0.0:
+		return
+	_h._riposte_healed += amount
+	_h.health += amount
+	_h.health_changed.emit(_h.health, _h.max_health)

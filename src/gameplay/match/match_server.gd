@@ -1673,9 +1673,9 @@ static func drop_divisor(source: String, heroes: int, currencies: Dictionary, wa
 
 func _transaction_refusal() -> String:
 	if not Rng.is_authority():
-		return "Seul le serveur valide les transactions"
+		return tr("Seul le serveur valide les transactions")
 	if is_over():
-		return "La partie est terminée"
+		return tr("La partie est terminée")
 	return ""
 
 
