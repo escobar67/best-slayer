@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, retour de Juan David) : **plus de musique de boss « 8 bits »**. Les 9 boucles synthétiques
+  `assets/audio/music/boss_<boss>_0..2.wav` et leur générateur `tools/gen_music_placeholders.py` sont supprimés (Juan
+  ne veut plus jamais de musique faite par un agent). Combat de boss : `combat_final` / `combat_<boss>` / repli
+  `combat_contremaitre.wav` du dossier local (`audio.json > music.boss_local_fallback`, `MusicModel.boss_local_themes`),
+  sinon `arena.ogg` (CC0). Test garde-fou : toute piste de `assets/audio/music` doit être créditée dans `CREDITS.md`.
+  Vérifié en jeu (Entraînement, Mère-Crachat et Grand Recycleur) ; capture `production/qa/evidence/musique-boss-sans-8bits-2026-12-10.jpg`.
+  Le clone `best-slayer-neuf` du PC n'avait pas le dossier local de musique : copié depuis l'ancien `best-slayer`.
 - 2026-12-10 (Claude, audit AAA levier 1 « impact », fil impacts et game feel) : **vibrations de la manette** (PR 312)
   : chaque secousse du héros local fait vibrer la manette qui joue (moteur léger pour les coups, lourd au-delà de
   `strong_from` : finisher, coup reçu, ultime), `src/core/feedback/haptics_model.gd`, `Feedback.rumble`, branché dans
@@ -40,6 +47,12 @@
   bandeau. Tests `tests/unit/ui/hud_pickup_feed_test.gd` (3 cas) et `hud_announce_test.gd` (ramassage hors bandeau, à
   gauche). Captures (`tools/qa/capture_texte_objet.gd`, Radôme) : `production/qa/evidence/fil-objets-2026-12-10/`
   (1600×900 avant/après, 1280×720). Constat 11 clos.
+- 2026-12-10 (Claude, audit AAA constat 26, stabilité) : suite complète relue pour ses erreurs moteur (3 254 cas verts,
+  19 min). Corrigé en partie : `hud_extra.gd` passe le boss à `_boss_died` par `weakref` (un boss libéré juste après sa
+  mort faisait échouer l'appel différé, carte de mort jamais traitée) ; `hud_gates.gd` n'appelle plus
+  `unproject_position` sur une porte derrière la caméra. Test : `tests/integration/ui/hud_stability_test.gd`. Restent,
+  sans effet en partie : « material is null » (rendu factice du mode sans écran), get_node hors arbre dans
+  `feedback_service.gd` (signalé au fil game feel) et `health_bar_3d.gd` hors arbre dans un test.
 - 2026-12-10 (Claude, audit AAA constat 11, suite de #274) : **6 chiffres de dégâts au plus à l'écran, les plus gros
   gardés.** Un nouveau chiffre plus gros que le plus petit affiché le remplace (fondu 0,08 s), sinon il n'apparaît pas ;
   la cible garde son regroupement, donc ses coups suivants s'additionnent et peuvent reprendre une place.

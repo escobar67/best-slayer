@@ -122,3 +122,25 @@ func test_boss_phase_is_read_from_health() -> void:
 	assert_object(M.boss_phase_of(1.0, [0.5])).is_equal(Vector2i(1, 2))
 	assert_object(M.boss_phase_of(0.5, [0.5])).is_equal(Vector2i(2, 2))
 	assert_object(M.boss_phase_of(0.4, [0.66, 0.33])).is_equal(Vector2i(2, 3))
+
+
+## Retour de Juan David (2026-12-10) : un boss sans thème à lui joue une vraie piste de boss, jamais une boucle générée.
+func test_boss_local_themes_try_final_then_own_then_fallback() -> void:
+	assert_array(M.boss_local_themes("mere_crachat", false)).is_equal(["combat_mere_crachat", "combat_contremaitre"])
+	assert_array(M.boss_local_themes("astrarique", true)) \
+		.is_equal(["combat_final", "combat_astrarique", "combat_contremaitre"])
+	assert_array(M.boss_local_themes("contremaitre", false)).is_equal(["combat_contremaitre"])
+	M.configure({"boss_local_fallback": ""})
+	assert_array(M.boss_local_themes("grand_recycleur", false)).is_equal(["combat_grand_recycleur"])
+
+
+## Plus jamais de musique synthétisée par un agent (2026-12-10) : chaque piste publiée est créditée dans
+## `assets/audio/CREDITS.md`, et le générateur de boucles provisoires n'existe plus.
+func test_every_published_music_track_is_credited_and_no_generator_remains() -> void:
+	var credits := FileAccess.get_file_as_string("res://assets/audio/CREDITS.md")
+	var dir := DirAccess.open(M.MUSIC_DIR)
+	assert_object(dir).is_not_null()
+	for f: String in dir.get_files():
+		if f.get_extension() in ["ogg", "wav", "mp3"]:
+			assert_bool(credits.contains("`%s`" % f)).override_failure_message("%s sans crédit" % f).is_true()
+	assert_bool(FileAccess.file_exists("res://tools/gen_music_placeholders.py")).is_false()
