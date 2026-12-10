@@ -57,7 +57,7 @@
 	},
 	"_lighting_peint": "Rendu « peint » de la Fonderie (arena_look.gd via fonderie_look.gd) : mêmes clés que arena_layout.json > lighting_peint (moon_* = soleil couvert, fill_*, fog_*, ambiance, vignette) ; étalonnage dans arena_grade.json > profiles > fonderie.",
 	"lighting_peint": {
-		"_doc_constat6": "Audit AAA 2026-12-09, constat 6 (éclairage plat) : plan en 3 couches. Clé chaude et rasante = soleil bas couvert (moon_*, tangage -16°) + 8 feux de forge en bord de piste derrière le muret (fonderie_decor.gd > _forges ; brazier_color / brazier_range m / brazier_energy en rendu peint qualité moyenne et haute / brazier_energy_low en rendu Classique ou qualité basse ; vacillement autour de cette énergie). Contre-jour froid = rim_* (bleuté, suit la caméra) + appoint froid fill_* + néons des alcôves. Point focal : gueule du haut-fourneau au nord (focal_*). Ambiante abaissée : centre sombre et mat, bords chauds. Brouillard de hauteur toujours actif, toutes qualités (fog_height m, fog_height_density) ; le volumétrique reste en qualité haute.",
+		"_doc_constat6": "Plan en 3 couches (constat 6) : soleil bas couvert (moon_*), 8 feux de forge brazier_* (energy_low en Classique ou qualité basse), contre-jour rim_* et fill_*, haut-fourneau focal_*, brouillard de hauteur fog_height m.",
 		"ambient_color": "#82848A", "ambient_energy": 0.2,
 		"moon_color": "#FFE2C8", "moon_energy": 1.3, "moon_soft_deg": 1.0,
 		"moon_rotation_deg": [-16.0, 35.0, 0.0], "moon_fog_energy": 1.6,

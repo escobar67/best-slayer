@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, fin) : **`arena_grade.json` et blocs `lighting_*`**
+  (`arena_layout.json`, `arena_fonderie.json`) ramenés à des notes d'une ligne ; ancien texte dans
+  `design/gdd/arene-procedurale.md` (« Historique des réglages »). `doc_fields_test.gd` couvre `arena_grade` et ne saute
+  plus les blocs `lighting_*`. Aucune valeur ne change. Constat 25 terminé.
 - 2026-12-10 (Claude, nouveaux modèles 3D branchés) : **les 3 boss Tripo sont en jeu** (Mère-Crachat = Crapaud,
   Grand Recycleur = Rouages, Astrarique = Arcanique). Clips posés par images clés sur les squelettes de la PR 289
   (`tools/blender/anime_boss_tripo.py`, mêmes noms que les anciens clips, textures en WEBP : la couleur JPEG ne

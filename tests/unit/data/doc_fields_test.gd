@@ -9,10 +9,10 @@ const DOMAINS: Array[String] = [
 	"arena_waves", "net", "hud", "arena_fonderie",
 	"arena_maps", "arena_layout", "arena_radome", "alpha", "currencies", "events", "forge",
 	"hero_controller", "meta", "mutators", "stats", "tutorial", "heroes/roles",
-	"bosses", "enemies", "loot_items",
+	"bosses", "enemies", "loot_items", "arena_grade",
 ]
-## Blocs laissés à l'éclairage des arènes (constat 6, autre fil) : chemins ignorés tant que ce fil n'a pas fini.
-const SKIPPED_PREFIXES: Array[String] = ["/lighting_"]
+## Chemins ignorés (aucun depuis la fin du constat 6 : les blocs lighting_* sont couverts).
+const SKIPPED_PREFIXES: Array[String] = []
 ## Longueur maximale d'un champ « _… » texte (caractères).
 const MAX_DOC_CHARS := 300
 const MAX_TOTAL_DOC_CHARS := 9000
