@@ -418,6 +418,12 @@ func _apply_painted(c: Dictionary, video: Dictionary) -> void:
 		_env.fog_density = float(c["fog_density"])
 	elif _classic.has("fog_density"):
 		_env.fog_density = _classic["fog_density"]
+	# Brouillard de hauteur (audit AAA 2026-12-09, constat 6) : brume basse toujours active, toutes qualités (pas de
+	# volumétrique) ; `fog_height` (m, plafond de la brume), `fog_height_density` (densité sous ce plafond)
+	if c.has("fog_height_density"):
+		_env.fog_enabled = true
+		_env.fog_height = float(c.get("fog_height", 0.0))
+		_env.fog_height_density = float(c["fog_height_density"])
 	if _fill != null:
 		var fe := float(c.get("fill_energy", 0.0))
 		_fill.light_color = Color(str(c.get("fill_color", "#8FB0E0")))
@@ -527,7 +533,10 @@ func _set_braziers(c: Dictionary) -> void:
 		return
 	var energy := float(c.get("brazier_energy", 3.0)) if look == 1 and quality >= 1 \
 		else float(c.get("brazier_energy_low", c.get("brazier_energy", 3.0)))
+	# Point focal : la lueur de l'astrolabe (Cour) ou celle du haut-fourneau (Fonderie, « LueurFocale »)
 	var focal := arena.find_child("LueurAstrolabe", true, false) as OmniLight3D
+	if focal == null:
+		focal = arena.find_child("LueurFocale", true, false) as OmniLight3D
 	if focal != null:
 		focal.light_color = Color(str(c.get("focal_color", "#A8E6FF")))
 		focal.light_energy = float(c.get("focal_energy", 6.0)) if look == 1 else 0.0
