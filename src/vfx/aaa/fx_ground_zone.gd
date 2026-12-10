@@ -284,7 +284,8 @@ func _build_ground(c: Dictionary) -> void:
 	_mat.set_shader_parameter("seed", _seed)
 	_mat.set_shader_parameter("birth", 0.0)
 	_mat.set_shader_parameter("photo", 1.0 if photo else 0.0)
-	for key: String in ["energy", "rim_energy", "body_alpha", "cell_m", "flow_speed"]:
+	for key: String in ["energy", "rim_energy", "body_alpha", "cell_m", "flow_speed", "crack_count", "crack_width_m",
+			"acid_bite"]:
 		if g.has(key):
 			_mat.set_shader_parameter(key, float(g[key]))
 	# Sous les marques des boss et les télégraphes P1 (dessinés après)
@@ -394,6 +395,9 @@ func _layer_material(l: Dictionary, mode: String) -> ShaderMaterial:
 		e *= float(c.get("photosensitive_mult", 0.5))
 	m.set_shader_parameter("energy", e)
 	m.set_shader_parameter("stretch", float(l.get("stretch", 3.0)))
+	m.set_shader_parameter("tall", float(l.get("tall", 1.35)))
+	m.set_shader_parameter("tall_jitter", float(l.get("tall_jitter", 0.45)))
+	m.set_shader_parameter("sway", float(l.get("sway", 0.12)))
 	m.set_shader_parameter("warp", float(l.get("warp", 0.09)))
 	m.set_shader_parameter("photo", 1.0 if photo else 0.0)
 	return m
@@ -426,6 +430,8 @@ func _build_haze(hz: Dictionary) -> void:
 	m.shader = SHADER_HAZE
 	m.set_shader_parameter("noise_tex", _tex(str(cfg().get("noise_tex", ""))))
 	m.set_shader_parameter("distortion", float(hz.get("distortion", 0.008)))
+	m.set_shader_parameter("ripple", float(hz.get("ripple", 1.0)))
+	m.set_shader_parameter("scroll", float(hz.get("scroll", 0.9)))
 	m.set_shader_parameter("seed", _seed)
 	m.set_shader_parameter("strength", 0.0)
 	haze.material_override = m

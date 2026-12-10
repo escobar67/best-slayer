@@ -939,9 +939,9 @@ func is_frozen() -> bool:
 ## au lieu de rester muet (plus de chiffres, d'étincelles ni de recul).
 func _bind_combat_events() -> void:
 	var ev: RefCounted = Combat.events()
-	if ev == _bound_events:
+	if ev == _bound_events and ev.damage_taken.is_connected(_on_damage_taken) and ev.killed.is_connected(_on_killed):
 		return
-	if _bound_events != null:
+	if _bound_events != null and _bound_events != ev:
 		if _bound_events.damage_taken.is_connected(_on_damage_taken):
 			_bound_events.damage_taken.disconnect(_on_damage_taken)
 		if _bound_events.killed.is_connected(_on_killed):
