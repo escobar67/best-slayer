@@ -1753,6 +1753,9 @@ msgstr "Invert vertical axis"
 msgid "options.secousse_de_l_ecran"
 msgstr "Screen shake"
 
+msgid "options.vibrations"
+msgstr "Controller vibration"
+
 msgid "options.arret_sur_image_a"
 msgstr "Hit-stop on impact"
 
