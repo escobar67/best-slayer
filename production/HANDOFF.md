@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, retours en jeu sur les boss + Tireur) : **Mère-Crachat** : vrai laser depuis l'os `canon`
+  (`src/vfx/laser_beam_fx.gd`, bloc `jet > beam` de `bosses.json`, `MereCrachat.beam_reach`), canon rigide qui rentre
+  avant la fermeture de la bouche (`rig_boss_tripo.py`), pieds plantés par IK et clips de crapaud (saut « hop », écrasement
+  à la mort) dans `crapaud()`. **Grand Recycleur** : fer sombre, seul le four brille (carte `*_lueur.webp` peinte par
+  `emission_mask`, surcouche en `EMISSION_OP_MULTIPLY` dans `boss_model.gd` : l'ADD délavait les boss Tripo) ; onde de
+  choc = vague de pierre et braises (`src/vfx/shockwave_fx.gd`, `boss_base.spawn_shockwave`). **Mort des boss** : plus
+  de corps blanc (`rim_flash.gd clear()` remet l'émission à zéro). **Tireur Tripo** branché (`rig_tireur`, 10 os,
+  `enm_tireur_tripo_rig.glb`). Test `tests/unit/bosses/boss_retours_jeu_test.gd`. Captures
+  `production/qa/evidence/boss-retours-2026-12-10/`. **Grappin du Contremaître** : lancé avec la chaîne du modèle (os `chaine_1` → `crochet`
+  de la main gauche), qui se démultiplie avec des copies d'un maillon du modèle (`src/gameplay/bosses/grappin_chaine.gd`,
+  `bosses.json > contremaitre > grappin_chaine`, test `boss_grappin_chaine_test.gd`, captures
+  `production/qa/evidence/grappin-chaine-2026-12-10/`, `tools/qa/capture_grappin_chaine.gd`). data_version 193.
+  Reste : préparation de la Fonte encore en anneau plat.
 - 2026-12-10 (Claude, fil « Corriger la vie de l'Arcanique ») : **l'Astrarique fermée n'est plus intouchable** : elle
   encaisse ×0,1 des dégâts hors récupération et Étourdi (`bosses.json > astrarique > guard`, `boss_guard.gd`). État
   fermé lisible : coque violette autour d'elle qui s'illumine à chaque coup (`boss_guard_shell.gd` + shader), barre de

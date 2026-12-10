@@ -10,6 +10,7 @@ extends "res://src/gameplay/bosses/boss_base.gd"
 ## Toutes les valeurs viennent de `bosses.json > contremaitre > attacks`.
 
 const BossZones := preload("res://src/gameplay/bosses/boss_zones.gd")
+const GrappinChaine := preload("res://src/gameplay/bosses/grappin_chaine.gd")
 const RED := Color(1.0, 0.15, 0.1, 0.30)
 const ORANGE := Color(1.0, 0.54, 0.12, 0.30)
 
@@ -17,6 +18,8 @@ var _marks: Array = []
 # Grappin
 var _hook: Node3D
 var _link: MeshInstance3D
+## Chaîne du modèle qui porte le crochet (grappin_chaine.gd), null sur un modèle sans chaîne : crochet primitif.
+var _grappin: Node
 var _hook_dir := Vector3.FORWARD
 var _hook_from := Vector3.ZERO
 var _hook_dist := 0.0
@@ -225,6 +228,11 @@ func _end_hook(chain_next: bool) -> void:
 
 func _spawn_hook() -> void:
 	_clear_hook()
+	# Le robot lance le crochet de son modèle : la chaîne part du poing gauche et s'allonge jusqu'au point du crochet
+	_grappin = GrappinChaine.find(self)
+	if _grappin != null:
+		_grappin.call("reach", _hook_from)
+		return
 	_hook = BossZones.prop(boss, "hook", func() -> Node3D:
 		var box := BoxMesh.new()
 		box.size = Vector3(0.5, 0.5, 1.2)
@@ -240,6 +248,9 @@ func _spawn_hook() -> void:
 
 
 func _place_hook(at: Vector3) -> void:
+	if is_instance_valid(_grappin):
+		_grappin.call("reach", at)
+		return
 	if not is_instance_valid(_hook):
 		return
 	_hook.global_position = at
@@ -267,6 +278,9 @@ func _clear_hook() -> void:
 			(node as Node).queue_free()
 	_hook = null
 	_link = null
+	if is_instance_valid(_grappin):
+		_grappin.call("retract")
+	_grappin = null
 
 
 # --- Marche du pilon ----------------------------------------------------------------------------------
