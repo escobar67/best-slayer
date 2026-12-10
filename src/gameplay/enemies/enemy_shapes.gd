@@ -21,11 +21,13 @@ const RIGGED_MODELS := {
 }
 ## Modèles Tripo riggés (2026-12-09, tools/blender/rig_ennemis_tripo.py, option « mixte » choisie par Juan David) :
 ## Pétard et Tank sur les os et clips de build_enemies.py, Faucheur sur l'humanoïde Tripo (clips reportés).
+## Tireur (2026-12-10, GLB envoyé par Juan David) : os et clips de build_enemies.py + 2 pattes du milieu.
 ## Prioritaires sur RIGGED_MODELS quand enemies.json > modeles_tripo > actif est vrai (faux = retour aux anciens).
 const TRIPO_MODELS := {
 	"faucheur": "res://assets/models/enemies/enm_faucheur_tripo_rig.glb",
 	"tank": "res://assets/models/enemies/enm_tank_tripo_rig.glb",
 	"petard": "res://assets/models/enemies/enm_petard_tripo_rig.glb",
+	"tireur": "res://assets/models/enemies/enm_tireur_tripo_rig.glb",
 }
 ## Repli : modèles statiques d'après les concepts du moodboard (TRELLIS, allégés), bougés par enemy_motion.gd.
 const MODELS := {

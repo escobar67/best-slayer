@@ -48,73 +48,107 @@ def P(*poses, **bones):
 
 # --- Mère-Crachat (le Crapaud) ---------------------------------------------------------------------------------------
 
+# Gueule : modelée grande ouverte, canon sorti. Fermer = canon rentré d'abord, puis mâchoire (sinon le canon traverse la
+# lèvre). `o` : 0 fermée, 0,5 ouverte canon rentré, 1 telle que modelée, > 1 plus grande. Entre deux images clés qui
+# changent de moitié (0 ↔ 1), passer par 0,5 : l'ordre canon puis mâchoire tient alors.
+JAW_CLOSE = 30.0      # degrés pour joindre les lèvres
+CANON_IN = 0.75       # m (échelle du modèle) : le tube rentre dans la gorge
+LEGS = ("F_L", "F_R", "B_L", "B_R")
+
+
 def crapaud():
-    def leg(which, side, swing=0.0, lift=0.0):
-        s = 1 if side == "L" else -1
-        return {f"leg_{which}_{side}": [R(X, -swing), R(Y, -lift * s)]}
-
-    def legs(swing_a=0.0, lift_a=0.0, swing_b=0.0, lift_b=0.0, splay=0.0):
-        # Paires diagonales : A = avant gauche + arrière droite, B = avant droite + arrière gauche
-        return P(leg("F", "L", swing_a, lift_a + splay), leg("B", "R", swing_a, lift_a + splay),
-                 leg("F", "R", swing_b, lift_b + splay), leg("B", "L", swing_b, lift_b + splay))
-
-    def mouth(jaw):
-        # Gueule modelée ouverte : jaw < 0 ferme. Le canon rentre avant que les lèvres se joignent.
+    def mouth(o, canon=True):
+        if o <= 0.5:
+            jaw, out = -JAW_CLOSE * (1 - o / 0.5), 0.0
+        elif o <= 1.0:
+            jaw, out = 0.0, (o - 0.5) / 0.5
+        else:
+            jaw, out = (o - 1.0) * 60.0, 1.0
+        if not canon:
+            out = 0.0
         ops = {"jaw": R(X, jaw)}
-        if jaw < -8:
-            ops["canon"] = T(0, min(0.55, (-jaw - 8) / 22 * 0.55), 0)
+        if out < 1.0:
+            k = 1.0 - out
+            ops["canon"] = [T(0, CANON_IN * k, 0), S(1.0 - 0.35 * k)]
         return ops
 
-    rest = {}
-    breathe = P(mouth(-14), throat=S(1.12), spine=R(X, -2), shell=T(0, 0, 0.02))
-    low = P(legs(splay=-6), pelvis=T(0, 0, -0.22), spine=R(X, 6), **mouth(-20))
-    roar = P(legs(splay=10), mouth(16), spine=R(X, -16), head=R(X, -12), throat=S(1.35), shell=R(X, -6),
-             pelvis=T(0, 0, 0.06))
-    slump = P(legs(splay=-10), mouth(10), pelvis=T(0, 0, -0.16), spine=[R(X, 10), R(Y, 8)], head=R(X, 14))
-    aim_up = P(mouth(-12), spine=R(X, -14), head=R(X, -6), shell=R(X, -10),
+    def feet(**kw):
+        # Pieds : plantés à leur place de repos par défaut (IK, plus de pattes sous le sol) ; un décalage (x, y, z) en m
+        # depuis le repos les lève ou les déplace (gauche du boss = +X, avant = -Y)
+        return {"_feet": [kw]}
+
+    def lift(x=0.0, y=0.0, z=0.0):
+        return (x, y, z)
+
+    closed = P(mouth(0))
+    sit = P(closed, pelvis=T(0, 0.02, -0.06))
+    breathe = P(mouth(0), throat=S(1.32), pelvis=T(0, 0.02, -0.04), spine=R(X, -1.5), shell=T(0, 0, 0.015))
+    crouch = P(mouth(0), pelvis=[T(0, 0.06, -0.2), R(X, 3)], spine=R(X, 5), head=R(X, 4))
+    roar = P(mouth(1.25), spine=R(X, -14), head=R(X, -14), throat=S(1.55), shell=R(X, -5), pelvis=T(0, 0.04, 0.02))
+    slump = P(mouth(0.5), pelvis=[T(0, 0.02, -0.26), R(Y, 7)], spine=[R(X, 8), R(Y, 5)], head=R(X, 16), throat=S(0.92))
+    aim_up = P(mouth(0), pelvis=T(0, 0.08, -0.12), spine=R(X, -14), head=R(X, -6), shell=R(X, -10),
                stack_1=S(0.82), stack_2=S(0.82), stack_3=S(0.82))
-    jet_ready = P(mouth(14), legs(splay=6), pelvis=T(0, 0, -0.08), spine=R(X, 4), head=R(X, -4), throat=S(1.5),
-                  canon=T(0, -0.15, 0))
-    jet = P(mouth(18), legs(splay=6), pelvis=T(0, 0, -0.08), spine=R(X, 3), throat=S(1.3), canon=T(0, -0.18, 0))
-    brood_ready = P(mouth(-30), legs(splay=-8), pelvis=T(0, 0, -0.12), spine=R(X, 4),
-                    shell=[R(X, -16), T(0, 0, 0.1)], throat=S(0.95))
-    heave = P(mouth(-28), legs(splay=-4), pelvis=T(0, 0, -0.06), shell=[R(X, -26), T(0, 0, 0.2)], spine=R(X, -4))
-    gape = P(mouth(22), legs(splay=4), spine=R(X, -8), head=R(X, -10), throat=S(1.25))
+    jet = P(mouth(1.1), pelvis=T(0, 0.1, -0.1), spine=R(X, 3), head=R(X, 5), throat=S(1.25))
+    brood_ready = P(mouth(0), pelvis=T(0, 0.04, -0.18), spine=R(X, 4), shell=[R(X, -16), T(0, 0, 0.1)], throat=S(0.95))
+    heave = P(mouth(0), pelvis=T(0, 0.02, -0.08), shell=[R(X, -26), T(0, 0, 0.2)], spine=R(X, -4))
+    gape = P(mouth(1.3, canon=False), pelvis=T(0, 0.06, -0.08), spine=R(X, -8), head=R(X, -10), throat=S(1.3))
+    # Sautillé de crapaud : les pattes arrière poussent, l'avant se lève, retombe sur les mains
+    hop_crouch = P(closed, pelvis=[T(0, 0.06, -0.16), R(X, 4)], spine=R(X, 4))
+    hop_push = P(closed, feet(F_L=lift(0, -0.16, 0.24), F_R=lift(0, -0.16, 0.24)),
+                 pelvis=[T(0, -0.12, 0.16), R(X, -7)], spine=R(X, -6), head=R(X, -4), throat=S(0.95))
+    hop_air = P(closed, feet(F_L=lift(0, -0.3, 0.14), F_R=lift(0, -0.3, 0.14), B_L=lift(0, 0.08, 0.2),
+                             B_R=lift(0, 0.08, 0.2)), pelvis=[T(0, -0.18, 0.2), R(X, -3)], spine=R(X, -2))
+    hop_land = P(closed, feet(B_L=lift(0, -0.06, 0.1), B_R=lift(0, -0.06, 0.1)),
+                 pelvis=[T(0, -0.06, -0.12), R(X, 6)], spine=R(X, 7), head=R(X, 5), throat=S(1.1))
+    splat = feet(F_L=lift(0.3, -0.12, 0), F_R=lift(-0.3, -0.12, 0), B_L=lift(0.32, 0.12, 0), B_R=lift(-0.32, 0.12, 0))
     return {
-        "idle": (2.6, [(0.0, rest), (0.5, breathe), (1.0, rest)]),
-        "move": (0.9, [(0.0, P(legs(-14, 10, 12, 0), pelvis=T(0, 0, 0.03), spine=R(Y, 3))),
-                       (0.25, P(legs(0, 0, 0, 0), pelvis=T(0, 0, -0.02), **mouth(-6))),
-                       (0.5, P(legs(12, 0, -14, 10), pelvis=T(0, 0, 0.03), spine=R(Y, -3))),
-                       (0.75, P(legs(0, 0, 0, 0), pelvis=T(0, 0, -0.02), **mouth(-6))),
-                       (1.0, P(legs(-14, 10, 12, 0), pelvis=T(0, 0, 0.03), spine=R(Y, 3)))]),
-        "intro": (2.0, [(0.0, low), (0.3, low), (0.55, P(legs(splay=4), mouth(4), pelvis=T(0, 0, 0.08))),
-                        (0.7, roar), (0.8, P(roar, head=R(Z, 8))), (0.9, P(roar, head=R(Z, -8))), (1.0, rest)]),
-        "phase": (1.4, [(0.0, rest), (0.2, low), (0.45, roar), (0.6, P(roar, head=R(Z, 9))),
-                        (0.75, P(roar, head=R(Z, -9))), (1.0, rest)]),
-        "hit": (0.36, [(0.0, rest), (0.3, P(mouth(10), spine=[R(X, 7), R(Y, 5)], head=R(X, 6), throat=S(0.9))),
-                       (1.0, rest)]),
-        "stunned": (1.8, [(0.0, slump), (0.5, P(slump, head=R(Z, 10), spine=R(Y, 3))), (1.0, slump)]),
-        "death": (2.2, [(0.0, rest), (0.15, roar), (0.4, slump),
-                        (0.7, P(legs(splay=24), mouth(20), pelvis=[T(0.1, 0, -0.45), R(Y, 18)], spine=R(X, 14),
-                                head=R(X, 20), shell=R(X, 8))),
-                        (1.0, P(legs(splay=28), mouth(22), pelvis=[T(0.12, 0, -0.5), R(Y, 22)], spine=R(X, 16),
-                                head=R(X, 24), shell=R(X, 10), throat=S(0.8)))]),
-        "windup_mortar": (1.0, [(0.0, rest), (0.6, aim_up), (1.0, P(aim_up, throat=S(1.2), pelvis=T(0, 0, -0.05)))]),
+        "idle": (2.6, [(0.0, sit), (0.35, breathe), (0.55, P(breathe, throat=S(1.12))), (0.7, breathe), (1.0, sit)]),
+        "move": (0.9, [(0.0, hop_crouch), (0.3, hop_push), (0.5, hop_air), (0.72, hop_land), (1.0, hop_crouch)]),
+        "hop": (0.8, [(0.0, hop_crouch), (0.12, P(closed, pelvis=[T(0, 0.08, -0.26), R(X, 6)], spine=R(X, 6))),
+                      (0.3, P(closed, feet(F_L=lift(0, -0.2, 0.1), F_R=lift(0, -0.2, 0.1), B_L=lift(0, 0.3, -0.25),
+                                           B_R=lift(0, 0.3, -0.25)), pelvis=[T(0, -0.1, 0.18), R(X, -10)],
+                                  spine=R(X, -8), head=R(X, -8))),
+                      (0.6, P(closed, feet(F_L=lift(0, -0.32, 0.05), F_R=lift(0, -0.32, 0.05), B_L=lift(0, 0.12, 0.3),
+                                           B_R=lift(0, 0.12, 0.3)), pelvis=T(0, -0.08, 0.12), spine=R(X, -2),
+                                  throat=S(1.2))),
+                      (0.82, P(closed, pelvis=[T(0, 0.0, -0.3), R(X, 6)], spine=R(X, 9), head=R(X, 8), throat=S(1.3))),
+                      (1.0, sit)]),
+        "intro": (2.0, [(0.0, crouch), (0.3, crouch), (0.5, P(mouth(0.5), pelvis=T(0, 0.02, 0.04))),
+                        (0.62, P(mouth(1.0), pelvis=T(0, 0.02, 0.03), throat=S(1.3))), (0.72, roar),
+                        (0.8, P(roar, head=R(Z, 8))), (0.88, P(roar, head=R(Z, -8))), (0.94, P(mouth(0.5))),
+                        (1.0, sit)]),
+        "phase": (1.4, [(0.0, sit), (0.2, crouch), (0.32, P(mouth(0.5), pelvis=T(0, 0.04, -0.06))),
+                        (0.42, P(mouth(1.0))), (0.5, roar), (0.62, P(roar, head=R(Z, 9))),
+                        (0.75, P(roar, head=R(Z, -9))), (0.88, P(mouth(0.5))), (1.0, sit)]),
+        "hit": (0.36, [(0.0, sit), (0.3, P(mouth(0.3), pelvis=T(0, 0.1, -0.08), spine=[R(X, 6), R(Y, 5)],
+                                           head=R(X, 7), throat=S(0.88))), (1.0, sit)]),
+        "stunned": (1.8, [(0.0, slump), (0.5, P(slump, head=R(Z, 10), throat=S(1.05))), (1.0, slump)]),
+        "death": (2.4, [(0.0, sit), (0.12, P(mouth(0.5), pelvis=T(0, 0.04, 0.02))), (0.22, roar),
+                        (0.4, P(roar, head=R(Z, 10), throat=S(1.7))),
+                        (0.55, P(mouth(0.7), pelvis=[T(0.05, 0.04, -0.2), R(Y, 8)], spine=R(X, 8), head=R(X, 10))),
+                        (0.75, P(splat, mouth(0.7), pelvis=[T(0.12, 0.02, -0.5), R(Y, 16)], spine=R(X, 14),
+                                 head=R(X, 22), shell=R(X, 8), throat=S(0.85))),
+                        (0.85, P(splat, mouth(0.7), pelvis=[T(0.12, 0.02, -0.46), R(Y, 15)], spine=R(X, 13),
+                                 head=R(X, 20), shell=R(X, 8), throat=S(0.85))),
+                        (1.0, P(splat, mouth(0.65), pelvis=[T(0.13, 0.02, -0.5), R(Y, 16)], spine=R(X, 15),
+                                head=R(X, 24), shell=R(X, 9), throat=S(0.75)))]),
+        "windup_mortar": (1.0, [(0.0, sit), (0.6, aim_up), (1.0, P(aim_up, throat=S(1.25), pelvis=T(0, 0, -0.05)))]),
         "attack_mortar": (0.7, [(0.0, aim_up),
                                 (0.12, P(aim_up, stack_1=[S(1.3), R(X, 12)], spine=R(X, 3))), (0.3, aim_up),
                                 (0.42, P(aim_up, stack_2=[S(1.3), R(X, 12)], spine=R(X, 3))), (0.6, aim_up),
                                 (0.72, P(aim_up, stack_3=[S(1.3), R(X, 12)], spine=R(X, 3))),
-                                (1.0, P(mouth(-8)))]),
-        "windup_jet": (1.0, [(0.0, rest), (0.6, jet_ready), (1.0, P(jet_ready, throat=S(1.25)))]),
-        "attack_jet": (0.8, [(0.0, jet), (0.25, P(jet, head=R(Z, 10), throat=S(0.85))), (0.5, P(jet, head=R(Z, -10))),
-                             (0.75, P(jet, head=R(Z, 6), throat=S(0.9))), (1.0, jet)]),
-        "windup_brood": (1.0, [(0.0, rest), (0.55, brood_ready), (0.8, P(brood_ready, spine=R(Y, 4))),
+                                (1.0, sit)]),
+        "windup_jet": (1.0, [(0.0, sit), (0.35, P(mouth(0.5), pelvis=T(0, 0.06, -0.08), throat=S(1.2))),
+                             (0.7, P(mouth(1.0), pelvis=T(0, 0.1, -0.1), throat=S(1.35))), (1.0, jet)]),
+        "attack_jet": (0.8, [(0.0, jet), (0.25, P(jet, pelvis=T(0, 0.04, 0), throat=S(1.1))), (0.5, jet),
+                             (0.75, P(jet, pelvis=T(0, 0.04, 0), throat=S(1.15))), (1.0, jet)]),
+        "windup_brood": (1.0, [(0.0, sit), (0.55, brood_ready), (0.8, P(brood_ready, spine=R(Y, 4))),
                                (1.0, brood_ready)]),
         "attack_brood": (0.9, [(0.0, brood_ready), (0.15, heave), (0.35, brood_ready), (0.5, heave),
-                               (0.7, brood_ready), (0.82, heave), (1.0, rest)]),
-        "windup_gulp": (1.0, [(0.0, rest), (0.5, P(mouth(8), pelvis=T(0, 0, -0.06), throat=S(1.1))), (1.0, gape)]),
-        "attack_gulp": (0.7, [(0.0, gape), (0.25, P(gape, throat=S(1.45), spine=R(Y, 3))),
-                              (0.5, P(gape, head=R(X, -14), spine=R(Y, -3))), (0.75, P(gape, throat=S(1.5))),
+                               (0.7, brood_ready), (0.82, heave), (1.0, sit)]),
+        "windup_gulp": (1.0, [(0.0, sit), (0.4, P(mouth(0.5), pelvis=T(0, 0.04, -0.06), throat=S(1.1))), (1.0, gape)]),
+        "attack_gulp": (0.7, [(0.0, gape), (0.25, P(gape, throat=S(1.5), spine=R(Y, 3))),
+                              (0.5, P(gape, head=R(X, -14), spine=R(Y, -3))), (0.75, P(gape, throat=S(1.55))),
                               (1.0, gape)]),
     }
 
@@ -459,7 +493,58 @@ def apply(arm, pose):
             bpy.context.view_layer.update()
 
 
-def bake(arm, name, length, keys):
+def setup_feet(arm):
+    """Crapaud : IK sur chaque patte (cuisse + tibia) vers une cible par pied ; renvoie la pose de repos des pieds."""
+    if "foot_F_L" not in arm.pose.bones:
+        return None
+    for pb in arm.pose.bones:
+        pb.matrix_basis = M()
+    bpy.context.view_layer.update()
+    rest = {}
+    for leg in LEGS:
+        foot = arm.pose.bones["foot_" + leg]
+        target = bpy.data.objects.new("ik_" + leg, None)
+        bpy.context.scene.collection.objects.link(target)
+        con = arm.pose.bones["shin_" + leg].constraints.new("IK")
+        con.target = target
+        con.chain_count = 2
+        con.influence = 0.0
+        rest[leg] = {"at": (arm.matrix_world @ foot.head).copy(), "rot": foot.matrix.to_3x3().copy(),
+                     "target": target, "con": con}
+    return rest
+
+
+def plant_feet(arm, pose, rest):
+    """Après la pose FK : chaque pied va à sa cible (repos + décalage de `_feet`, planté par défaut), les pattes plient
+    par IK, puis la pose résolue est écrite à la main (contraintes coupées) pour être clée et exportée telle quelle."""
+    wanted = {}
+    for d in pose.get("_feet", []):
+        wanted.update(d)
+    planted = {}
+    for leg in LEGS:
+        r = rest[leg]
+        off = V(wanted.get(leg, (0.0, 0.0, 0.0)))
+        r["target"].location = r["at"] + off
+        planted[leg] = off.length < 1e-6
+        r["con"].influence = 1.0
+    bpy.context.view_layer.update()
+    solved = {leg: [arm.pose.bones[f"{part}_{leg}"].matrix.copy() for part in ("leg", "shin", "foot")] for leg in LEGS}
+    for leg in LEGS:
+        rest[leg]["con"].influence = 0.0
+    bpy.context.view_layer.update()
+    for leg in LEGS:
+        for part, mat in zip(("leg", "shin"), solved[leg]):
+            arm.pose.bones[f"{part}_{leg}"].matrix = mat
+            bpy.context.view_layer.update()
+        foot = arm.pose.bones["foot_" + leg]
+        mat = solved[leg][2]
+        if planted[leg]:
+            mat = M.Translation(mat.translation) @ rest[leg]["rot"].to_4x4()   # pied à plat, comme au repos
+        foot.matrix = mat
+        bpy.context.view_layer.update()
+
+
+def bake(arm, name, length, keys, rest=None):
     action = bpy.data.actions.new(name)
     arm.animation_data_create()
     arm.animation_data.action = action
@@ -469,6 +554,8 @@ def bake(arm, name, length, keys):
             pb.matrix_basis = M()
         bpy.context.view_layer.update()
         apply(arm, pose)
+        if rest:
+            plant_feet(arm, pose, rest)
         f = 1 + round(t * frames)
         for pb in arm.pose.bones:
             pb.rotation_mode = "QUATERNION"
@@ -479,6 +566,59 @@ def bake(arm, name, length, keys):
     track.name = name
     track.strips.new(name, 1, action)
     arm.animation_data.action = None
+
+
+# Lueur du four du Recycleur : seul le foyer orange de la façade éclaire (retour de Juan David, 2026-12-10 : le voile de
+# lueur additive sur tout le corps le rendait « super lumineux »). Boîte en m dans le repère Blender (avant = -Y).
+GLOW_ZONES = {"rouages": {"box": ((-0.6, 0.6), (-0.95, -0.2), (1.55, 2.85)), "size": 1024}}
+
+
+def emission_mask(me, zone):
+    """Peint une carte de lueur : les triangles de la boîte dont la couleur peinte est orange vif (braise) gardent leur
+    couleur, le reste est noir. Branchée sur « Emission Color » du matériau : le GLB a sa propre carte de lueur et
+    boss_model.gd n'ajoute plus de voile (glow_tint)."""
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter
+    mat = me.data.materials[0]
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+    base = bsdf.inputs["Base Color"].links[0].from_node
+    while base.type != "TEX_IMAGE":
+        base = next(i.links[0].from_node for i in base.inputs if i.is_linked)
+    img = base.image
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)[::-1, :, :3]            # ligne 0 = haut de l'image
+    m = me.data
+    m.calc_loop_triangles()
+    uv = m.uv_layers.active.data
+    mw = me.matrix_world
+    (x0, x1), (y0, y1), (z0, z1) = zone["box"]
+    size = zone["size"]
+    mask = Image.new("L", (size, size), 0)
+    draw = ImageDraw.Draw(mask)
+    for t in m.loop_triangles:
+        c = mw @ sum((m.vertices[v].co for v in t.vertices), V()) / 3
+        if x0 < c.x < x1 and y0 < c.y < y1 and z0 < c.z < z1:
+            draw.polygon([(uv[li].uv.x * size, (1 - uv[li].uv.y) * size) for li in t.loops], fill=255)
+    region = np.asarray(mask.filter(ImageFilter.MaxFilter(3))) > 0
+    col = np.asarray(Image.fromarray((np.clip(px, 0, 1) * 255).astype("uint8")).resize((size, size))).astype(float) / 255
+    r, g, b = col[..., 0], col[..., 1], col[..., 2]
+    hot = region & (r > zone.get("r_min", 0.45)) & (g < 0.7 * r) & (b < 0.4 * r)
+    soft = np.asarray(Image.fromarray((hot * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(1.2))) / 255.0
+    glow = Image.fromarray((col * soft[..., None] * 255).astype("uint8"))
+    if zone.get("debug"):
+        Image.fromarray((col * (0.25 + 0.75 * region[..., None]) * 255).astype("uint8")).save(zone["debug"])
+    print(f"[lueur] {int(hot.sum())} pixels de braise sur {int(region.sum())} dans la boîte")
+    path = bpy.app.tempdir + "lueur.png"
+    glow.save(path)
+    em = bpy.data.images.load(path)
+    em.name = "lueur"
+    tex = nodes.new("ShaderNodeTexImage")
+    tex.image = em
+    links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
+    bsdf.inputs["Emission Strength"].default_value = 1.0
 
 
 def main():
@@ -493,11 +633,18 @@ def main():
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.mode_set(mode="POSE")
     clips = CLIPS[boss]()
+    rest = setup_feet(arm)
     for name, (length, keys) in clips.items():
-        bake(arm, name, length, keys)
+        bake(arm, name, length, keys, rest)
+    if rest:
+        for leg in LEGS:
+            arm.pose.bones["shin_" + leg].constraints.remove(rest[leg]["con"])
+            bpy.data.objects.remove(rest[leg]["target"])
     for pb in arm.pose.bones:
         pb.matrix_basis = M()
     bpy.ops.object.mode_set(mode="OBJECT")
+    if boss in GLOW_ZONES:
+        emission_mask([o for o in bpy.data.objects if o.type == "MESH"][0], GLOW_ZONES[boss])
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_animation_mode="NLA_TRACKS",
                               export_image_format="WEBP", export_force_sampling=True, export_frame_range=False,
                               export_anim_single_armature=True, export_def_bones=False, export_yup=True)

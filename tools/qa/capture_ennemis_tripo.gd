@@ -1,6 +1,6 @@
 extends SceneTree
 ## Ennemis Tripo riggés (2026-12-09, tools/blender/rig_ennemis_tripo.py) vus depuis la caméra de jeu à la Fonderie :
-## Faucheur, Tank et Pétard côte à côte devant le héros, figés sur un même instant de chaque clip (repos, marche,
+## Faucheur, Tank, Pétard et Tireur (2026-12-10) côte à côte devant le héros, figés sur un même instant de chaque clip (repos, marche,
 ## préparation, coup, coup reçu, mort). Environ 10 min en OpenGL logiciel. Pour revoir les anciens modèles : passer
 ## enemies.json > modeles_tripo > actif à false avant de lancer (suffixe libre, ex. « avant »).
 ##   xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 --resolution 1600x900 \
@@ -12,9 +12,10 @@ const GameData := preload("res://src/core/game_data.gd")
 const OUT := "res://production/qa/evidence/ennemis-tripo-2026-12-09/"
 ## Ennemis : scène, décalage latéral (m) depuis l'axe de la caméra.
 const ENEMIES := [
-	["res://src/gameplay/enemies/enemy.tscn", -2.6],
-	["res://src/gameplay/enemies/tank.tscn", 0.0],
-	["res://src/gameplay/enemies/petard.tscn", 2.4],
+	["res://src/gameplay/enemies/enemy.tscn", -3.6],
+	["res://src/gameplay/enemies/tank.tscn", -1.2],
+	["res://src/gameplay/enemies/petard.tscn", 1.2],
+	["res://src/gameplay/enemies/enemy_ranged.tscn", 3.6],
 ]
 ## Clips : nom, instant (fraction de la durée).
 const SHOTS := [["idle", 0.5], ["move", 0.25], ["attack_windup", 1.0], ["attack", 0.3], ["hit", 0.3], ["death", 1.0]]

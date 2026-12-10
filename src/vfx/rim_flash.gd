@@ -132,6 +132,10 @@ func clear() -> void:
 	_pulse = 0.0
 	_hold = 0.0
 	_core = 0.0
+	# Le coup fatal allume le corps en blanc (éclat du pic) : sans ce retour au repos, le tween tué le laissait figé
+	# blanc sur la dépouille (retour de Juan David sur les boss, 2026-12-10)
+	if _hit_emission > 0.0:
+		_set_body_emission(Color.BLACK, 0.0)
 	_detach()
 
 

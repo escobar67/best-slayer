@@ -993,6 +993,14 @@
 				"bos_mere_crachat_step_1.wav"
 			]
 		},
+		"bos_mere_crachat_hop": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_mere_crachat_step_1.wav"
+			]
+		},
 		"bos_mere_crachat_hit": {
 			"pitch_var": 0.09,
 			"volume_db": -11.0,
