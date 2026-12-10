@@ -181,3 +181,29 @@ func test_classic_render_keeps_its_own_ambiance() -> void:
 	ArenaGrade.apply(env, "night", true, false)
 	assert_float(env.glow_intensity).is_equal_approx(0.55, 0.0001)
 	assert_bool(env.adjustment_enabled).is_true()
+
+
+# --- Audit AAA 2026-12-09, constat 6 : courbe en S de la Cour de nuit -------------------------------------------------
+
+## La nuit a sa courbe en S comme la Fonderie et le Radôme, centrée sur les tons sombres de la scène : le premier
+## arrêt intermédiaire passe sous la droite noir → gris moyen (ombres plus noires), le second au-dessus (pierre et
+## personnages plus clairs) ; les trois arrêts d'origine ne bougent pas.
+func test_night_has_an_s_curve_that_keeps_its_black_mid_and_white() -> void:
+	var p := ArenaGrade.profile("night")
+	var stops: Array = p["s_stops"]
+	var g := ArenaGrade.curve(p).gradient
+	assert_int(g.get_point_count()).is_equal(stops.size())
+	var shadow := Color(str(p["shadow"]))
+	var mid := Color(str(p["mid"]))
+	var high := Color(str(p["highlight"]))
+	var mid_at := float(p["mid_at"])
+	assert_float(g.sample(0.0).get_luminance()).is_equal_approx(shadow.get_luminance(), 0.002)
+	assert_float(g.sample(mid_at).get_luminance()).is_equal_approx(mid.get_luminance(), 0.002)
+	assert_float(g.sample(1.0).get_luminance()).is_equal_approx(high.get_luminance(), 0.002)
+	var dark_at := float(stops[1][0])
+	var light_at := float(stops[2][0])
+	assert_float(light_at).is_less(mid_at)
+	assert_float(g.sample(dark_at).get_luminance()).is_less(shadow.lerp(mid, dark_at / mid_at).get_luminance())
+	assert_float(g.sample(light_at).get_luminance()).is_greater(shadow.lerp(mid, light_at / mid_at).get_luminance())
+	var low := g.sample(dark_at)
+	assert_bool(low.b >= low.r).is_true()   # ombres froides : la nuit reste bleutée
