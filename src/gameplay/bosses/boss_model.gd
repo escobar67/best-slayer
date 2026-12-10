@@ -43,12 +43,20 @@ var _glow_rest: Array = []
 var arrival: Node
 
 
-## Scène du modèle déclarée pour ce boss (null s'il n'en a pas ou si le fichier manque).
+## Scène du modèle déclarée pour ce boss (null s'il n'en a pas ou si aucun fichier n'existe).
 static func scene_for(model_cfg: Dictionary) -> PackedScene:
-	var path := str(model_cfg.get("scene", ""))
-	if path == "" or not ResourceLoader.exists(path):
-		return null
-	return load(path) as PackedScene
+	var path := scene_path(model_cfg)
+	return load(path) as PackedScene if path != "" else null
+
+
+## Chemin du modèle à charger : `scene` (modèle Tripo, 2026-12-10) s'il existe, sinon `scene_repli` (ancien modèle
+## riggé), sinon "". Le repli garde un boss affiché si le nouveau GLB manque ou est retiré.
+static func scene_path(model_cfg: Dictionary) -> String:
+	for key: String in ["scene", "scene_repli"]:
+		var path := str(model_cfg.get(key, ""))
+		if path != "" and ResourceLoader.exists(path):
+			return path
+	return ""
 
 
 ## Clip voulu (logique pure, testée). `has` : noms des clips du modèle ; `attack_done` : le clip d'attaque est fini.
@@ -120,6 +128,8 @@ func setup(p_boss: Node3D, model_cfg: Dictionary) -> Array:
 				m.emission_energy_multiplier = float(cfg.get("glow", m.emission_energy_multiplier))
 				_glow_mats.append(m)
 				_glow_rest.append(m.emission_energy_multiplier)
+	if _glow_mats.is_empty() and cfg.has("glow_tint"):
+		_add_glow_overlay(model, mats)
 	player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if player != null:
 		var loops: Array = cfg.get("loops", [])
@@ -201,6 +211,28 @@ func _start_arrival() -> void:
 
 
 ## L'éclat du matériau « lueur » (yeux, gueule, cœur) monte pendant la préparation d'une attaque.
+## Modèle sans carte de lueur (Tripo, 2026-12-10) : une couche additive (`material_overlay`) redessine le boss avec
+## sa propre couleur teintée par `model.glow_tint`. Son éclat suit `_pulse_glow` comme une lueur peinte (repos
+## `glow`, monte pendant la préparation, baisse étourdi) sans toucher au matériau du corps (flash de dégâts).
+func _add_glow_overlay(model: Node3D, mats: Array) -> void:
+	var overlay := StandardMaterial3D.new()
+	overlay.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	overlay.albedo_color = Color.BLACK
+	overlay.metallic_specular = 0.0
+	overlay.roughness = 1.0
+	overlay.emission_enabled = true
+	overlay.emission = Color(str(cfg["glow_tint"]))
+	overlay.emission_energy_multiplier = float(cfg.get("glow", 1.0))
+	for m: BaseMaterial3D in mats:
+		if m.albedo_texture != null:
+			overlay.emission_texture = m.albedo_texture
+			break
+	for mi: Node in model.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_overlay = overlay
+	_glow_mats.append(overlay)
+	_glow_rest.append(overlay.emission_energy_multiplier)
+
+
 func _pulse_glow(state: int) -> void:
 	var boost := 1.0
 	if state == WINDUP:

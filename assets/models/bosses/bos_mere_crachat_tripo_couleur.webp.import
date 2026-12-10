@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bcd12irmfskcv"
-path="res://.godot/imported/bos_grand_recycleur_tripo_rm.jpg-930062ebdbed5343685598366362eccf.ctex"
+uid="uid://dskl32j12pbu3"
+path="res://.godot/imported/bos_mere_crachat_tripo_couleur.webp-41d8cefc0ba47cc3cd794afd87f80fe7.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "fb3d5121ef1afcab7f10ab0c75b784fe"
+"md5": "b9a8e328fadafee93b5740e2c15b1970"
 }
 
 [deps]
 
-source_file="res://assets/models/bosses/bos_grand_recycleur_tripo_rm.jpg"
-dest_files=["res://.godot/imported/bos_grand_recycleur_tripo_rm.jpg-930062ebdbed5343685598366362eccf.ctex"]
+source_file="res://assets/models/bosses/bos_mere_crachat_tripo_couleur.webp"
+dest_files=["res://.godot/imported/bos_mere_crachat_tripo_couleur.webp-41d8cefc0ba47cc3cd794afd87f80fe7.ctex"]
 
 [params]
 
