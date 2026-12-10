@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA levier 1 « impact », fil impacts et game feel) : **vibrations de la manette** (PR 312)
+  : chaque secousse du héros local fait vibrer la manette qui joue (moteur léger pour les coups, lourd au-delà de
+  `strong_from` : finisher, coup reçu, ultime), `src/core/feedback/haptics_model.gd`, `Feedback.rumble`, branché dans
+  `hero_camera.gd > add_shake` ; option Jeu > Vibrations de la manette (`gameplay.vibration`) ; `feedback.json > haptics`.
+  **Coup qui vide une vague ponctué** (PR 314) : `Feedback.wave_finale()` appelé par `wave_manager.gd > _end_wave` (et
+  au passage en pause chez l'invité) : gel 150 ms, secousse 0,75, coup de caméra, onde au sol, éclatement ×2 ; rien
+  au chronomètre ni pour un boss ; `feedback.json > last_kill`, data_version 186. Tests
+  `tests/unit/feedback/haptics_model_test.gd`, `feedback_wave_finale_test.gd` ; captures
+  `production/qa/evidence/vibrations-2026-12-10/`, `fin-de-vague-2026-12-10/`. Non testé manette en main.
 - 2026-12-10 (Claude, audit AAA constat 16, 2e passe après la planche de la PR 304) : **zones au sol, deuxième
   passe**. Acide : liquide vivant (bord rongé `acid_bite`, bulles qui gonflent puis crèvent avec un éclair, veines et
   scintillements, ménisque et écume, anneau de sol attaqué), couche `gerbes` (projections continues), vapeur verte plus
