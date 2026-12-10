@@ -70,7 +70,9 @@ func _build() -> void:
 	_message_panel.anchor_bottom = 1.0
 	_message_panel.offset_left = -428
 	_message_panel.offset_right = -28
-	_message_panel.offset_bottom = -76
+	# Au-dessus de la barre de compétences, passée dans ce coin (constat 3d) avec le nom de la compétence et le
+	# compteur de croissants de Sévère (`hud.gd > ABILITY_BAR_TOP` − 58 px) : le message ne les recouvre plus
+	_message_panel.offset_bottom = -216
 	_message_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_message_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Cadre unique du HUD (audit visuel du 2026-12-03)

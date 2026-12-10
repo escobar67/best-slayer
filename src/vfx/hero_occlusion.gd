@@ -36,14 +36,34 @@ var _globals_ok := -1
 ## `max` × part du héros recouverte (amplifiée par `coverage_gain`, bornée à 1). Pure.
 ## Un ennemi devant le héros et tout près de l'objectif (`enemy_near_camera_m` : [entièrement, pas du tout], en m de
 ## profondeur) s'efface aussi sans recouvrir le héros : au premier plan, il bouche une grande part de l'écran.
-static func enemy_fade_target(enemy_depth: float, hero_depth: float, coverage: float, cfg: Dictionary) -> float:
+## `winding` (ennemi en préparation d'attaque, audit AAA 2026-12-09 constat 3c) : fondu plafonné à
+## `windup_max_transparency`, pour que la pose de l'attaque se lise ; son liseré (passe additive `rim_flash`, jamais
+## touchée par le fondu) reste à pleine force.
+static func enemy_fade_target(enemy_depth: float, hero_depth: float, coverage: float, cfg: Dictionary,
+		winding := false) -> float:
 	if enemy_depth >= hero_depth - float(cfg.get("enemy_depth_margin_m", 0.4)):
 		return 0.0
 	var part := clampf(coverage * float(cfg.get("coverage_gain", 2.5)), 0.0, 1.0)
 	var near: Array = cfg.get("enemy_near_camera_m", [0.0, 0.0])
 	if near.size() == 2 and float(near[1]) > float(near[0]):
 		part = maxf(part, 1.0 - smoothstep(float(near[0]), float(near[1]), enemy_depth))
-	return clampf(float(cfg.get("enemy_max_transparency", 0.65)), 0.0, 0.95) * part
+	var cap := clampf(float(cfg.get("enemy_max_transparency", 0.65)), 0.0, 0.95)
+	if winding:
+		cap = minf(cap, clampf(float(cfg.get("windup_max_transparency", cap)), 0.0, 0.95))
+	return cap * part
+
+
+## Vrai si un ennemi est « devant » le héros vu de la caméra (audit AAA 2026-12-09, constat 3c) : sa face la plus
+## proche (`front_depth`, coin le plus proche de sa boîte) passe devant le héros de plus de `enemy_depth_margin_m`, et
+## son centre (`center_depth`) n'est pas plus de `enemy_center_behind_m` derrière lui. Avant, seul le centre comptait :
+## un Tank large collé au héros, centre à sa hauteur, le cachait sans jamais s'effacer (visible 28 %). Pure.
+## Exemple : `is_occluder(4.1, 5.2, 5.0, cfg)` -> vrai (Tank d'1 m de demi-largeur, centre 0,2 m derrière le héros).
+static func is_occluder(front_depth: float, center_depth: float, hero_depth: float, cfg: Dictionary) -> bool:
+	if front_depth <= 0.0:
+		return false
+	if center_depth > hero_depth + float(cfg.get("enemy_center_behind_m", 0.5)):
+		return false
+	return front_depth < hero_depth - float(cfg.get("enemy_depth_margin_m", 0.4))
 
 
 ## Part de `hero` (rectangle à l'écran) recouverte par `other` (0 à 1). Pure.
@@ -91,6 +111,8 @@ static func view_depth(cam: Camera3D, at: Vector3) -> float:
 
 
 ## Scan (10 Hz) : transparence visée de chaque ennemi devant le héros. `hero_rect` : héros à l'écran (px).
+## Coût borné pour 60 ennemis : un ennemi dont le centre est franchement derrière le héros est écarté sur une seule
+## projection, avant de chercher la boîte de ses maillages.
 func scan(cam: Camera3D, hero: Node3D, hero_rect: Rect2, enemies: Array, cfg: Dictionary) -> void:
 	_cfg = cfg
 	for id in _target:
@@ -98,13 +120,15 @@ func scan(cam: Camera3D, hero: Node3D, hero_rect: Rect2, enemies: Array, cfg: Di
 	if not bool(cfg.get("enemies", true)) or not hero_rect.has_area():
 		return
 	var hero_depth := view_depth(cam, hero.global_position + Vector3.UP)
+	var behind := float(cfg.get("enemy_center_behind_m", 0.5))
 	var bosses := bool(cfg.get("include_bosses", false))
+	var wide := hero_rect.grow(hero_rect.size.x * 0.25)
 	for e in enemies:
 		var en := e as Node3D
 		if en == null or en.get("is_dead") == true or (not bosses and en.is_in_group(&"boss")):
 			continue
 		var depth := view_depth(cam, en.global_position + Vector3.UP)
-		if depth >= hero_depth or depth <= 0.0:
+		if depth > hero_depth + behind or depth <= 0.0:
 			continue
 		var meshes := _meshes_of(en)
 		if meshes.is_empty():
@@ -120,14 +144,26 @@ func scan(cam: Camera3D, hero: Node3D, hero_rect: Rect2, enemies: Array, cfg: Di
 			first = false
 		if first:
 			continue
-		var t := enemy_fade_target(depth, hero_depth, coverage(hero_rect.grow(hero_rect.size.x * 0.25),
-			aabb_screen_rect(cam, box)), cfg)
+		var front := aabb_near_depth(cam, box)
+		if not is_occluder(front, depth, hero_depth, cfg):
+			continue
+		var winding := en.has_method("is_winding_up") and bool(en.call("is_winding_up"))
+		var t := enemy_fade_target(front, hero_depth, coverage(wide, aabb_screen_rect(cam, box)), cfg, winding)
 		if t > 0.0:
 			var id := en.get_instance_id()
 			_target[id] = t
 			_nodes[id] = en
 			if not _current.has(id):
 				_current[id] = 0.0
+
+
+## Profondeur (m, vue de la caméra) du coin le plus proche d'une boîte monde : sa face avant.
+static func aabb_near_depth(cam: Camera3D, box: AABB) -> float:
+	var inv := cam.global_transform.affine_inverse()
+	var d := INF
+	for i in 8:
+		d = minf(d, -(inv * box.get_endpoint(i)).z)
+	return d
 
 
 ## Chaque image : lisse les transparences d'ennemis et pose le trou de décor (`hero_rect` vide = pas de trou).

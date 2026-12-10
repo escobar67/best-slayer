@@ -249,7 +249,7 @@ func _header(waves: Dictionary) -> Control:
 	var parts: Array[String] = []
 	var mode := str(_info.get("mode", ""))
 	if LaunchModel.MODES.has(mode):
-		parts.append(str(LaunchModel.MODES[mode]))
+		parts.append(LaunchModel.mode_label(mode))
 	var difficulty := str(_info.get("difficulty", ""))
 	if difficulty != "":
 		parts.append(str(DifficultyRules.level(waves, difficulty).get("label", difficulty)))

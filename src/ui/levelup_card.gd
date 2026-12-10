@@ -81,6 +81,10 @@ class RarityFrame extends Control:
 
 
 ## « ◆◆◆◇◇◇ » : rang de rareté lisible en niveaux de gris.
+static func _t(msgid: String) -> String:
+	return TranslationServer.translate(msgid)
+
+
 static func rank_pips(rank: int) -> String:
 	var out := ""
 	for i in LevelupModel.RARITY_ORDER.size():
@@ -98,7 +102,7 @@ static func preview_lines(player: Node, item: Dictionary) -> Array:
 		return out
 	for p: Dictionary in HudModel.item_preview(block, item, StatCatalog.apply_item, HudModel.stat_context(player)):
 		if p["unchanged"]:
-			out.append({"text": "%s : %s · inchangé" % [p["label"], p["after"]], "color": NEUTRAL})
+			out.append({"text": _t("%s : %s · inchangé") % [p["label"], p["after"]], "color": NEUTRAL})
 		else:
 			out.append({"text": "%s : %s → %s" % [p["label"], p["before"], p["after"]], "color": BETTER if p["better"] else WORSE})
 	return out
@@ -180,7 +184,7 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 	item_name.add_theme_font_override("font", UiTheme.title_font())
 	box.add_child(item_name)
 	if unique and not band:
-		box.add_child(label("Objet généré", body, UiTheme.GOLD, width))
+		box.add_child(label(_t("Objet généré"), body, UiTheme.GOLD, width))
 	var tags := LevelupModel.tags_for(item)
 	if not tags.is_empty():
 		var tag_label := label(" · ".join(tags), body, UiTheme.ACCENT, width)
