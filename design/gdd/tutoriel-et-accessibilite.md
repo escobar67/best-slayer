@@ -76,6 +76,13 @@ Checklist en coin du hub ; bulles en bas d'écran ; échelle de texte dans Optio
 | CA-04 | Les textes du HUD respectent le contraste F1 dans les 3 palettes. | Logique |
 | CA-05 | Le tutoriel n'empêche jamais de lancer une partie. | Intégration |
 
+## Historique des réglages de `assets/data/tutorial.json` (2026-12-10, audit AAA constat 25)
+
+Les champs `_doc` / `_<clé>` de ces fichiers ne gardent qu'une ligne par réglage (ce que c'est, l'unité, le sens). Le texte long d'avant, qui mêlait explication et historique des audits, est conservé ici tel quel, à raison d'une entrée par champ (fichier et chemin dans le JSON, puis l'ancien texte). Aucune valeur de réglage n'a changé.
+
+- **`tutorial.json` `_doc`** : Tutoriel (GDD Tutoriel & accessibilité, tâche de nuit du 2026-11-15). checklist : actions communes à tous les héros, dans l'ordre où elles sont proposées ; event = signal suivi (move : mètres parcourus, amount = seuil) ; actions = touches montrées à côté de la consigne. keys : bandeau de touches en bas d'écran (actions de settings_model.gd ; « Échap : menu » est affiché à part, sous la consigne). dummies : positions des mannequins (x, z). forge : lignes d'explication (clés de traduction).
+- **`tutorial.json` `_drills`** : Étapes ajoutées le 2026-12-02 (feuille de route M1 : télégraphes, cartes, Faille ; validé par Juan David). telegraph : quand c'est la consigne en cours, une zone rouge (couleur du corps à corps, feedback.json > telegraph > colors > faucheur) s'annonce sous le héros pendant windup s puis frappe ; être à plus de radius m de son centre à l'impact = esquive ; interval s de calme entre deux annonces. cards : autel des cartes en position [x, z] ; une carte d'exemple par rareté de rarities (premier objet de loot_items.json de cette rareté permis au héros). rift : portail violet de la Faille en position [x, z] ; l'ouvrir ([Interagir]) explique la Faille et valide l'étape.
+
 ## Open Questions
 1. Tutoriel jouable *en partie* (bulles) en plus du hub ?
 2. Quelle part de l'accessibilité complète avancer dans la VS (taille de texte, daltonisme) ?

@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"_doc": "Mutateurs de partie (GDD Mutateurs de partie, n° 14). count_by_mode : [min, max] de mutateurs tirés par mode ([0, 0] = aucun). threat : menace de -2 à +2 ; la somme d'une partie reste dans [threat_min, threat_max]. scope : players | enemies | both (un modificateur peut porter son propre scope). hooks : crochets nommés lus par MatchServer, le directeur de vagues et l'habillage d'arène.",
+	"_doc": "Mutateurs de partie (GDD n° 14) : count_by_mode [min, max] ([0, 0] = aucun) ; threat de -2 à +2, somme dans [threat_min, threat_max] ; scope players | enemies | both ; hooks lus par MatchServer, le directeur de vagues et l'arène.",
 	"threat_min": -2,
 	"threat_max": 2,
 	"max_attempts": 8,
