@@ -6,7 +6,6 @@ extends CharacterBody3D
 
 const HeroLeanScript := preload("res://src/gameplay/player/hero_lean.gd")
 const BoomerangScript := preload("res://src/gameplay/player/boomerang.gd")
-const ObsidianShard := preload("res://src/vfx/obsidian_shard.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const Fx := preload("res://src/core/fx.gd")
@@ -261,31 +260,25 @@ var _shake: float:
 	set(value):
 		_cam_rig.shake = value
 var _body_mat: StandardMaterial3D
-var _slash_side := 1.0
-const SwordArc := preload("res://src/vfx/sword_arc.gd")
 const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
 const SevereFx := preload("res://src/vfx/severe_fx.gd")
 const HeroCameraScript := preload("res://src/gameplay/player/hero_camera.gd")
 const SequenceCamera := preload("res://src/gameplay/camera/sequence_camera.gd")
 const BrecheFx := preload("res://src/vfx/breche_fx.gd")
 const DemainFx := preload("res://src/vfx/demain_fx.gd")
-const WeaponAura := preload("res://src/vfx/weapon_aura.gd")
-const SWORD_MODEL := preload("res://assets/models/weapons/wpn_epee_fantassin.glb")
-const ENERGY_BLADE_SHADER := preload("res://assets/shaders/energy_blade.gdshader")
+const HitPresentScript := preload("res://src/gameplay/player/hero_hit_present.gd")
 ## Énergie bleue de l'épée du Fantassin (trace des coups, aura de la lame)
-const SWORD_ENERGY := Color(0.22, 0.72, 1.0)
-var _sword_energy: StandardMaterial3D
-var _weapon_aura: ShaderMaterial
-var _sword_pulse: Tween
-var _sword_glow_rest := 0.7
-var _sword_mesh: MeshInstance3D
-## Rallonge d'énergie au bout de l'épée (augment et forge « Rallonge d'énergie »).
-var _sword_extension: MeshInstance3D
-var _extension_aura: ShaderMaterial
-## Largeur de la rallonge à sa base (repère de l'épée) : largeur de la lame là où sa pointe commence.
-var _extension_width := 0.0
-## Milieu de la lame (x local) là où la rallonge commence : elle y est posée, puis penche vers la pointe.
-var _extension_base_x := 0.0
+const SWORD_ENERGY := HitPresentScript.SWORD_ENERGY
+## Présentation des coups (épée et rallonge d'énergie, auras des armes, arcs et entailles) : `hero_hit_present.gd`,
+## nœud enfant « HeroHitPresent » (audit AAA 2026-12-09, constat 24).
+var _hit_fx: Node = HitPresentScript.new(self)
+## Lame d'acier et rallonge d'énergie de l'épée du Fantassin (relais de `HeroHitPresent`, lus par les tests et outils).
+var _sword_mesh: MeshInstance3D:
+	get:
+		return _hit_fx.sword_mesh
+var _sword_extension: MeshInstance3D:
+	get:
+		return _hit_fx.sword_extension
 ## Attaque en dash (« percée ») : le héros garde l'élan du dash et traverse les ennemis
 var _strike_ticks_left := 0
 var _strike_recover := 0
@@ -359,6 +352,7 @@ static func _cooldown_ticks(seconds: float) -> int:
 
 
 func _ready() -> void:
+	add_child(_hit_fx)
 	add_to_group("player")
 	_setup_input_map()
 	load_controller_settings()
@@ -388,7 +382,7 @@ func _ready() -> void:
 		visual.name = "Model"
 		body.add_child(visual)
 		_model_mats = Toon.stylize(visual, _look({"outline": 0.009, "rim": 0.38}))
-		_attach_weapon_auras(visual)
+		_hit_fx.attach_weapon_auras(visual)
 		if hero_id == "severe":
 			_roster_kit.setup_crescents(visual)
 		$DashTrail.set_model(visual, Roster.COLORS[hero_id])
@@ -402,7 +396,7 @@ func _ready() -> void:
 		roster_animator.setup(self, visual, _roster_kit)
 	elif model != null:
 		_model_mats = Toon.stylize(model, _look({"outline": 0.012, "rim": 0.6, "rim_tint": 0.25}))
-		_fit_sword(model)
+		_hit_fx.fit_sword(model)
 		var animator := preload("res://src/gameplay/player/hero_animator.gd").new()
 		animator.name = "HeroAnimator"
 		add_child(animator)
@@ -553,8 +547,11 @@ var hub_mode := false
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and is_instance_valid(_cam_rig) and _cam_rig.get_parent() == null:
-		_cam_rig.free()
+	if what != NOTIFICATION_PREDELETE:
+		return
+	for rig in [_cam_rig, _hit_fx]:
+		if is_instance_valid(rig) and rig.get_parent() == null:
+			rig.free()
 
 
 func is_invulnerable() -> bool:
@@ -583,7 +580,7 @@ func _build_stat_block() -> void:
 ## F5 (Stats) : les PV actuels suivent le changement de PV max ; un changement de stat ne tue jamais.
 func _on_stat_changed(stat_name: StringName, old_value: float, new_value: float) -> void:
 	if stat_name == &"sword_reach_mult":
-		_update_sword_extension()
+		_hit_fx.update_sword_extension()
 	if stat_name != &"max_health":
 		return
 	var r := StatFormulas.apply_max_health_change(health, old_value, new_value)
@@ -1529,7 +1526,7 @@ func _start_attack() -> void:
 			velocity += _attack_dir * (4.5 if finisher else 3.4)
 		else:
 			velocity += _attack_dir * (5.0 if finisher else 2.5)
-		_play_slash()
+		_hit_fx.play_slash()
 	_swing_hits.reset()
 	_swing_cut_done = false
 	_swing_landed = false
@@ -2761,188 +2758,14 @@ func _try_bulwark_pulse() -> void:
 
 # --- Feedback ("juice") --------------------------------------------------------
 
-## Remplace la lame du modèle animé par l'épée d'énergie (`wpn_epee_fantassin.glb`, même attache de main droite :
-## +Y vers la pointe, poignée à l'origine), à l'échelle de `weapon.scale` (plus fine que le modèle source), avec un
-## liseré et un reflet bleus, et la rallonge d'énergie qui suit `sword_reach_mult`.
-## `weapon.model_blade` (2026-11-27, modèle v22) : garde l'épée du modèle animé (sa matière, à `model_glow_rest`) au
-## lieu de la remplacer ; pulsations, aura et rallonge d'énergie restent les mêmes.
-func _fit_sword(model: Node) -> void:
-	var weapon: Dictionary = hero.get("weapon", {})
-	var size: Array = weapon.get("scale", [1.0, 1.0, 1.0])
-	var keep := bool(weapon.get("model_blade", false))
-	_sword_glow_rest = float(weapon.get("model_glow_rest" if keep else "glow_rest", _sword_glow_rest))
-	var source := SWORD_MODEL.instantiate()
-	var blade := source.find_child("Epee", true, false) as MeshInstance3D
-	if blade == null and source is MeshInstance3D:
-		blade = source as MeshInstance3D
-	for mi: MeshInstance3D in model.find_children("Epee*", "MeshInstance3D", true, false):
-		if blade == null:
-			break
-		var base := mi.get_active_material(0) as StandardMaterial3D
-		if not keep or base == null:
-			mi.mesh = blade.mesh
-			mi.scale = Vector3(float(size[0]), float(size[1]), float(size[2]))
-			for surface in mi.get_surface_override_material_count():
-				mi.set_surface_override_material(surface, null)
-			base = blade.mesh.surface_get_material(0) as StandardMaterial3D
-		_sword_energy = base.duplicate() as StandardMaterial3D
-		_sword_energy.emission_energy_multiplier = _sword_glow_rest
-		mi.set_surface_override_material(0, _sword_energy)
-		_weapon_aura = WeaponAura.attach(mi, WeaponAura.BLADE)
-		_sword_mesh = mi
-		# L'épée compte comme une partie du héros pour le contour et la silhouette (2026-11-23) : sans cela, elle
-		# n'écrit pas le stencil du héros et la silhouette vue à travers les obstacles dessinait le bras par-dessus
-		# la lame quand l'épée passait devant lui (« on voit à travers l'épée »).
-		_model_mats.append(_sword_energy)
-	source.free()
-	_update_sword_extension()
-
-
-## Rallonge d'énergie : lame de lumière fine qui prolonge la lame d'acier, d'autant plus longue que la portée du
-## combo a augmenté (`sword_reach_mult`). Elle part de l'endroit où la pointe d'acier commence à s'effiler, avec la
-## largeur et l'épaisseur de la lame à cet endroit, et s'effile jusqu'au nouveau bout : la silhouette de l'épée
-## s'allonge, sans marche d'épaisseur (avant le 2026-11-14 : pyramide plus large que la pointe, « flèche »).
-## Lame à pointe en biseau (épée du splash art, 2026-11-23) : la rallonge part du milieu de la lame à sa base et penche
-## jusqu'à finir dans l'axe de la pointe d'acier (`lean` du shader), au lieu de sortir du milieu du biseau.
-## Invisible sans bonus de portée. Présentation seulement.
-func _update_sword_extension() -> void:
-	if _sword_mesh == null or not is_instance_valid(_sword_mesh):
-		return
-	var weapon: Dictionary = hero.get("weapon", {})
-	var reach_mult := stat("sword_reach_mult") if stat_block != null else 1.0
-	var world_length := HeroKit.energy_extension_length(reach_mult, attack_range,
-		float(weapon.get("extension_per_reach", 0.45)))
-	var box := _sword_mesh.mesh.get_aabb()
-	# borné sous la pointe : la rallonge garde une base posée sur l'acier (fondu d'entrée du shader)
-	var base := lerpf(box.position.y, box.end.y, clampf(float(weapon.get("extension_from", 0.8)), 0.0, 0.98))
-	if _sword_extension == null:
-		var section := _blade_section(_sword_mesh.mesh, base, box.size.y * 0.02)
-		_sword_extension = MeshInstance3D.new()
-		_sword_extension.name = "RallongeEnergie"
-		_sword_extension.mesh = _energy_blade_mesh(section.y / maxf(section.x, 0.001))
-		_extension_aura = ShaderMaterial.new()
-		_extension_aura.shader = ENERGY_BLADE_SHADER
-		_extension_aura.set_shader_parameter("color", SWORD_ENERGY)
-		_extension_aura.set_meta("rest", 1.0)
-		_sword_extension.material_override = _extension_aura
-		_sword_extension.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_extension_width = section.x * float(weapon.get("extension_width_ratio", 1.0))
-		_extension_base_x = _blade_middle_x(_sword_mesh.mesh, base, box.size.y * 0.02)
-		var tip_x := _blade_middle_x(_sword_mesh.mesh, box.end.y, box.size.y * 0.02)
-		_extension_aura.set_shader_parameter("lean", (tip_x - _extension_base_x) / maxf(_extension_width, 0.001))
-		_sword_extension.extra_cull_margin = absf(tip_x - _extension_base_x)
-		_sword_mesh.add_child(_sword_extension)
-	var local_length := world_length / maxf(_sword_mesh.global_basis.get_scale().y, 0.001)
-	var overlap := box.end.y - base
-	_sword_extension.visible = world_length > 0.01
-	_sword_extension.scale = Vector3(_extension_width, overlap + maxf(local_length, 0.001), _extension_width)
-	_sword_extension.position = Vector3(_extension_base_x, base, 0.0)
-	_extension_aura.set_shader_parameter("overlap", overlap / (overlap + maxf(local_length, 0.001)))
-
-
-## Largeur (x) et épaisseur (z) de la lame à la hauteur `y` du maillage de l'épée (repère local), mesurées sur les
-## sommets à ± `band` de cette hauteur.
-static func _blade_section(mesh: Mesh, y: float, band: float) -> Vector2:
-	var lo := Vector2(INF, INF)
-	var hi := Vector2(-INF, -INF)
-	for surface in mesh.get_surface_count():
-		var arrays := mesh.surface_get_arrays(surface)
-		if arrays.size() <= Mesh.ARRAY_VERTEX or not (arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array):
-			continue
-		for v: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
-			if absf(v.y - y) <= band:
-				lo = Vector2(minf(lo.x, v.x), minf(lo.y, v.z))
-				hi = Vector2(maxf(hi.x, v.x), maxf(hi.y, v.z))
-	return (hi - lo) if hi.x > lo.x else Vector2(0.1, 0.03)
-
-
-## Milieu de la lame en largeur (x) à la hauteur `y` du maillage de l'épée, mesuré sur les sommets à ± `band` ;
-## 0 si aucun sommet n'y tombe. Vaut 0 pour une lame symétrique, se décale vers la pointe pour une lame en biseau.
-static func _blade_middle_x(mesh: Mesh, y: float, band: float) -> float:
-	var lo := INF
-	var hi := -INF
-	for surface in mesh.get_surface_count():
-		var arrays := mesh.surface_get_arrays(surface)
-		if arrays.size() <= Mesh.ARRAY_VERTEX or not (arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array):
-			continue
-		for v: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
-			if absf(v.y - y) <= band:
-				lo = minf(lo, v.x)
-				hi = maxf(hi, v.x)
-	return (lo + hi) * 0.5 if hi >= lo else 0.0
-
-
-## Deux rubans croisés de hauteur 1 (base en y = 0) : le large dans le plan de la lame, l'étroit dans son épaisseur
-## (`thickness` = épaisseur / largeur). UV.x en travers, UV.y de la base au bout (energy_blade.gdshader).
-static func _energy_blade_mesh(thickness: float) -> ArrayMesh:
-	var verts := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	for side: Vector3 in [Vector3(0.5, 0.0, 0.0), Vector3(0.0, 0.0, 0.5 * thickness)]:
-		for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-			verts.append(side * (corner.x * 2.0 - 1.0) + Vector3(0.0, corner.y, 0.0))
-			uvs.append(corner)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
-
-
-## Auras des armes des héros du roster : voile violet des remparts de Brèche, flammes des croissants de Sévère.
-func _attach_weapon_auras(visual: Node3D) -> void:
-	match hero_id:
-		"breche":
-			for wall_name in ["RempartL", "RempartR"]:
-				var wall := visual.find_child(wall_name, true, false) as MeshInstance3D
-				if wall != null:
-					var stone := wall.get_surface_override_material(0) as BaseMaterial3D
-					if stone != null:
-						stone.albedo_color = Color(0.8, 0.78, 0.76)  # l'ivoire garde son relief sous l'éclairage de l'arène
-					var aura := WeaponAura.attach(wall, WeaponAura.RAMPART)
-					if _weapon_aura == null:
-						_weapon_aura = aura
-					else:
-						wall.get_node("Aura").material_override = _weapon_aura
-		"severe":
-			# éclats d'obsidienne fins à la place des cornes du modèle ; lueur de braise collée à la pierre
-			var shape: Dictionary = hero.get("crescent_shape", {})
-			var pieces := visual.find_children("Fragment*", "MeshInstance3D", true, false)
-			for i in pieces.size():
-				var piece := pieces[i] as MeshInstance3D
-				piece.mesh = ObsidianShard.build(i, shape)
-				piece.material_override = null
-				for surface in piece.get_surface_override_material_count():
-					piece.set_surface_override_material(surface, null)
-				var glow := WeaponAura.attach(piece, WeaponAura.OBSIDIAN)
-				if _weapon_aura == null:
-					_weapon_aura = glow
-				else:
-					piece.get_node("Aura").material_override = _weapon_aura
-
-
-
-
 ## Réglages de la lumière des attaques (`feedback.json > hero_light`) ; vide si les données ne sont pas chargées.
 func _hero_light() -> Dictionary:
 	return HeroLight.cfg()
 
 
-## Montée brève de l'éclat de l'épée sur un coup. Retenue (`feedback.json > hero_light`, 2026-12-08) : la lumière du
-## coup vient de la traîne et de l'impact, pas de l'arme qui s'allumait à 3,7-5,8 à chaque coup.
+## Montée brève de l'éclat de l'arme sur un coup (`HeroHitPresent.pulse_sword`, appelée aussi par le kit).
 func _pulse_sword(strength: float) -> void:
-	var aura_peak := HeroLight.aura_peak(_hero_light(), 0.6 + strength * 0.42)
-	WeaponAura.pulse(self, _weapon_aura, aura_peak, 0.34)
-	if _sword_extension != null and _sword_extension.visible:
-		WeaponAura.pulse(self, _extension_aura, aura_peak, 0.34)
-	if _sword_energy == null:
-		return
-	if _sword_pulse:
-		_sword_pulse.kill()
-	_sword_energy.emission_energy_multiplier = HeroLight.weapon_emission(_hero_light(), _sword_glow_rest, strength)
-	_sword_pulse = create_tween()
-	_sword_pulse.tween_property(_sword_energy, "emission_energy_multiplier", _sword_glow_rest, 0.3)
+	_hit_fx.pulse_sword(strength)
 
 
 ## Son d'attaque propre au héros (`assets/data/heroes/<héros>.json > sfx > <key>`), sinon `fallback` (son commun).
@@ -2951,95 +2774,9 @@ func _attack_sfx(key: String, fallback := "") -> String:
 	return str((hero.get("sfx", {}) as Dictionary).get(key, fallback))
 
 
-## Mémorise le sens du coup ; l'arc est affiché au premier tick actif (synchro avec l'impact de l'animation).
-func _play_slash() -> void:
-	_slash_side = 1.0 if _combo_step % 2 == 0 else -1.0
-
-
+## Effets du coup en cours au premier tick actif (`HeroHitPresent.show_sword_arc`).
 func _show_sword_arc() -> void:
-	var origin := global_position + Vector3(0.0, 1.0, 0.0)
-	var accent: Color = Roster.COLORS[hero_id]
-	if hero_id != "fantassin":
-		var side := Vector3(_attack_dir.z, 0.0, -_attack_dir.x)
-		var hl := _hero_light()
-		WeaponAura.pulse(self, _weapon_aura, float(hl.get("swing_aura_peak_finisher", 2.6)) if _is_finisher() \
-			else float(hl.get("swing_aura_peak", 1.9)), 0.4)
-		match hero_id:
-			"breche":
-				if BrecheFx.enabled(self):
-					BrecheFx.swing(get_parent(), global_position + _attack_dir * 1.5, _attack_dir, _is_finisher())
-				else:
-					for sign_side in [-1.0, 1.0]:
-						Fx.beam(get_parent(), origin + side * sign_side * 0.8, origin + _attack_dir * 2.0 + side * sign_side * 0.5, Color(accent, 0.9), 0.24)
-					Fx.ground_hit(get_parent(), global_position + _attack_dir * 1.5, 1.5 if _is_finisher() else 0.85, Color(accent, 0.8))
-			"severe":
-				if SevereFx.enabled(self) and SevereFx.aaa() and _special_kind == "dash":
-					# Attaque en dash : comète de feu sur la longueur de la ruée (vitesse × durée)
-					SevereFx.comet(get_parent(), self, origin + Vector3.UP * 0.1, _attack_dir,
-						float(_strike_cfg.get("strike_speed", 20.0)) * float(_strike_cfg.get("strike_ticks", 9)) \
-						/ float(Engine.physics_ticks_per_second))
-				elif SevereFx.enabled(self):
-					SevereFx.cast_flick(get_parent(), origin + Vector3.UP * 0.2, _attack_dir, _is_finisher())
-				else:
-					Fx.beam(get_parent(), origin, origin + _attack_dir * (2.6 if _is_finisher() else 1.8), Color(accent, 0.9), 0.2, 0.25)
-					Fx.ground_hit(get_parent(), global_position + _attack_dir * 1.8, 1.3 if _is_finisher() else 0.7, Color(1.0, 0.25, 0.06, 0.9))
-			"demain_9":
-				if DemainFx.enabled(self):
-					DemainFx.kick(get_parent(), self, origin, _attack_dir, _slash_side, _combo_step, _is_finisher(),
-						_special_kind)
-					return
-				var shoe_light := Color(0.74, 0.96, 0.30)
-				if _is_finisher() or _combo_step == 1:
-					SwordArc.spawn(get_parent(), origin - Vector3.UP * 0.28, _attack_dir,
-						1.85, 62.0 if _is_finisher() else 41.0, _slash_side, -12.0, 0.22, 0.17, shoe_light)
-				else:
-					Fx.beam(get_parent(), origin - Vector3.UP * 0.58 + side * 0.22,
-						origin + _attack_dir * 1.65 - Vector3.UP * 0.25, Color(shoe_light, 0.82), 0.13, 0.15)
-		return
-	_pulse_sword(5.8 if _return_cut else (4.8 if _is_finisher() else 3.7))
-	# Souffle de la lame, au moment où l'entaille se trace (le son du coup qui touche est joué à l'impact)
-	var swing := _attack_sfx("thrust" if _special_kind == "charge" else ("spin" if _variant == "pause" else \
-		("finisher" if _is_finisher() and _special_kind != "dash" else "swing")))
-	if swing != "":
-		Audio.play(swing, global_position)
-	if FantassinFx.enabled(self):
-		_fantassin_slash_fx(origin)
-		return
-	# Éclats d'énergie arrachés à la lame dans le sens du coup
-	var sweep := Vector3(_attack_dir.z, 0.0, -_attack_dir.x) * _slash_side
-	ImpactSparks.spawn(get_parent(), origin + _attack_dir * attack_range * 0.7 + Vector3.UP * 0.1,
-			(_attack_dir + sweep * 0.8).normalized(), SWORD_ENERGY.lightened(0.35), 9 if _is_finisher() else 5, 6.5, 0.24, 0.8)
-	if _special_kind == "dash":
-		SwordArc.spawn(get_parent(), origin, _attack_dir, 2.4, 55.0, 1.0, -8.0,
-				1.08 if _return_cut else 0.7, 0.32 if _return_cut else 0.22, SWORD_ENERGY)
-	elif _is_finisher():
-		SwordArc.spawn(get_parent(), origin + Vector3(0, 0.2, 0), _attack_dir, melee_reach() + 0.6, 75.0, 1.0, 30.0, 1.3, 0.32, SWORD_ENERGY)
-	else:
-		SwordArc.spawn(get_parent(), origin, _attack_dir, melee_reach(), attack_half_angle_deg, _slash_side,
-				24.0 * _slash_side, 1.14 if _return_cut else 0.9, 0.32 if _return_cut else 0.27, SWORD_ENERGY)
-
-
-## Effets du Fantassin refaits le 2026-11-22 (`src/vfx/fantassin_fx.gd`) : entaille qui se trace, finisher qui fend
-## la dalle. Le rendu « Classique » des options garde l'ancien arc (`SwordArc`) pour comparer.
-func _fantassin_slash_fx(origin: Vector3) -> void:
-	var tilts: Array = FantassinFx.cfg().get("tilt_deg", [22.0, -18.0, 72.0])
-	if _special_kind == "charge":
-		var reach := float(_strike_cfg.get("strike_speed", 26.0)) * float(_strike_cfg.get("strike_ticks", 10)) / 60.0
-		FantassinFx.thrust(get_parent(), global_position, _attack_dir, reach, clampf(reach / 6.0, 0.0, 1.0))
-	elif _special_kind == "dash":
-		FantassinFx.slash(get_parent(), origin, _attack_dir, 2.4, 60.0, 1.0, -8.0, FantassinFx.DASH)
-	elif _variant == "pause":
-		pass   # Moulinet : ses entailles en tour complet sont tracées au premier tick actif du coup
-	elif _is_finisher():
-		# Revue AAA (2026-11-25) : finisher moins haut (il occupait plus de 40 % de la hauteur de l'écran)
-		var fin: Dictionary = FantassinFx.cfg().get("finisher", {})
-		FantassinFx.slash(get_parent(), origin + Vector3(0.0, 0.25, 0.0), _attack_dir,
-			melee_reach() + float(fin.get("slash_radius_add", 0.5)), float(fin.get("slash_half_deg", 80.0)), 1.0,
-			float(tilts[2]), FantassinFx.FINISHER, stat("sword_reach_mult"))
-		FantassinFx.finisher_impact(get_parent(), global_position, _attack_dir, melee_reach())
-	else:
-		FantassinFx.slash(get_parent(), origin, _attack_dir, melee_reach(), attack_half_angle_deg, _slash_side,
-			float(tilts[_combo_step % 2]) * _slash_side, FantassinFx.COMBO, stat("sword_reach_mult"))
+	_hit_fx.show_sword_arc()
 
 
 func _update_body_rotation(delta: float, input_dir: Vector3) -> void:
