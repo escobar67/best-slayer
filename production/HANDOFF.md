@@ -58,6 +58,9 @@
   (`MatchServer.practice`), pas de suspension. Aucune donnée ni règle de combat touchée. Tests
   `tests/unit/match/practice_rules_test.gd`, `tests/integration/match/practice_mode_test.gd` ; captures
   `tools/qa/capture_entrainement.gd` → `production/qa/evidence/entrainement-2026-12-10/`.
+- 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, suite) : **`loot_items.json`** : 7 champs de doc
+  ramenés à une ligne, ancien texte dans `design/gdd/objets-et-raretes.md` (« Historique des réglages ») ; aucune valeur
+  ne change ; `doc_fields_test.gd` couvre le fichier. Reste : blocs `lighting_*` et `arena_grade.json` (après la PR 309).
 - 2026-12-09 (Claude, audit AAA constat 8, lot 1) : **légendaires génériques qui changent le jeu** : les 6 légendaires
   de famille deviennent Lame du Carnage (victimes qui explosent), Lame-tempête (onde tranchante tous les 6 coups),
   Cœur de titan (onde qui soigne sous 35 % de PV), Carapace d'épines (renvoi + étourdissement au contact), Catalyseur
