@@ -27,6 +27,8 @@ static func is_pbr(mat: BaseMaterial3D) -> bool:
 ## Textures procédurales partagées (usure, détails chauds), une par réglage : jamais régénérées par ennemi.
 static var _wear_cache := {}
 static var _warm_cache := {}
+## Textures d'albédo resaturées (`adjust_albedo`), une par texture source et par réglage : jamais refaites par instance.
+static var _albedo_cache := {}
 
 
 ## Stylise un matériau (modifié sur place). Renvoie le matériau.
@@ -40,9 +42,11 @@ static func stylize_material(mat: BaseMaterial3D, opts: Dictionary = {}) -> Base
 	var baked := is_pbr(mat) and not mat.has_meta(PBR_META)
 	if baked:
 		# Cartes rugosité/métal cuites (boss, accessoires : tools/blender/pbr_bake.py) : elles portent la matière,
-		# texel par texel ; les plafonds du rendu peint les écraseraient en un reflet uniforme « plastique »
-		mat.roughness = 1.0
-		mat.metallic = 1.0
+		# texel par texel ; les plafonds du rendu peint les écraseraient en un reflet uniforme « plastique ».
+		# `roughness_scale` / `metallic_scale` (bloc `look` d'un héros, audit AAA constat 5) : multiplicateurs de ces
+		# cartes, pour que des modèles générés à part partagent la même matière (1 = la carte telle quelle).
+		mat.roughness = clampf(float(opts.get("roughness_scale", 1.0)), 0.0, 1.0)
+		mat.metallic = clampf(float(opts.get("metallic_scale", 1.0)), 0.0, 1.0)
 		mat.metallic_specular = PBR_SPECULAR
 	else:
 		if pbr.has("roughness"):
@@ -64,17 +68,58 @@ static func stylize_material(mat: BaseMaterial3D, opts: Dictionary = {}) -> Base
 	mat.rim_enabled = true
 	mat.rim = float(opts.get("rim", RIM))
 	mat.rim_tint = float(opts.get("rim_tint", RIM_TINT))
-	var bright := float(opts.get("brightness", 1.0))
-	if bright != 1.0:
+	adjust_albedo(mat, float(opts.get("saturation", 1.0)))
+	var albedo := albedo_factor(opts)
+	if albedo != Color.WHITE:
 		var c := mat.albedo_color
-		mat.albedo_color = Color(c.r * bright, c.g * bright, c.b * bright, c.a)
+		mat.albedo_color = Color(c.r * albedo.r, c.g * albedo.g, c.b * albedo.b, c.a)
 	# Plus de contour : on retire aussi une éventuelle passe héritée d'un ancien matériau
 	mat.next_pass = null
 	return mat
 
 
+## Saturation de la texture d'albédo de `mat` multipliée par `saturation` (audit AAA constat 5 : les textures Tripo
+## des héros, générées à part, ramenées dans la même saturation que le monde ; 1 = texture telle quelle). La texture
+## (même compressée) est relue, resaturée (`Image.adjust_bcs`) et remplacée par une ImageTexture partagée, faite une
+## seule fois par texture source et par réglage. Sans image lisible (rendu factice), la texture reste telle quelle.
+## Exemple : `Toon.adjust_albedo(mat, 0.75)`.
+static func adjust_albedo(mat: BaseMaterial3D, saturation: float) -> void:
+	var tex := mat.albedo_texture
+	if tex == null or is_equal_approx(saturation, 1.0):
+		return
+	var key := "%s#%d|%.3f" % [tex.resource_path, 0 if not tex.resource_path.is_empty() else tex.get_instance_id(),
+		saturation]
+	if not _albedo_cache.has(key):
+		var img := tex.get_image()
+		if img == null or img.is_empty():
+			return
+		img = img.duplicate() as Image
+		if img.is_compressed() and img.decompress() != OK:
+			return
+		img.clear_mipmaps()
+		if img.get_format() != Image.FORMAT_RGB8 and img.get_format() != Image.FORMAT_RGBA8:
+			img.convert(Image.FORMAT_RGBA8 if img.detect_alpha() != Image.ALPHA_NONE else Image.FORMAT_RGB8)
+		img.adjust_bcs(1.0, 1.0, maxf(saturation, 0.0))
+		img.generate_mipmaps()
+		_albedo_cache[key] = ImageTexture.create_from_image(img)
+	mat.albedo_texture = _albedo_cache[key]
+
+
+## Facteur multiplié à l'albédo d'après les options : `brightness` (valeur) × `tint` (teinte commune, couleur hex ;
+## audit AAA constat 5 : ramène des textures générées à part dans la même lumière du monde). Pure.
+##   albedo_factor({"brightness": 1.2, "tint": "#FFF0E0"}) == Color(1.2, 1.129, 1.054)
+static func albedo_factor(opts: Dictionary) -> Color:
+	var bright := float(opts.get("brightness", 1.0))
+	var tint := Color.WHITE
+	var hex := str(opts.get("tint", ""))
+	if not hex.is_empty() and Color.html_is_valid(hex):
+		tint = Color.html(hex)
+	return Color(tint.r * bright, tint.g * bright, tint.b * bright, 1.0)
+
+
 ## Stylise tous les maillages sous `root` (matériaux dupliqués : propres à cette instance).
-## Options : outline, rim, rim_tint, brightness, glow (multiplicateur de l'éclat des textures d'émission), et
+## Options : outline, rim, rim_tint, brightness, tint, saturation, roughness_scale, metallic_scale (voir
+## `stylize_material`, `albedo_factor` et `adjust_albedo`), glow (multiplicateur de l'éclat des textures d'émission), et
 ## materials (bloc de données, voir `material_settings` : métal, rugosité, usure, détails chauds par matériau).
 ## Renvoie les matériaux, pour les effets (flash de dégâts).
 ## Exemple : `Toon.stylize(model, {"rim": 0.3, "materials": {"metallic": 0.5, "surfaces": {"tank_peint": {...}}}})`.
@@ -100,7 +145,8 @@ static func stylize(root: Node, opts: Dictionary = {}) -> Array[BaseMaterial3D]:
 			var painted_glow := mat.emission_enabled and mat.emission_texture != null
 			# Les surfaces lumineuses (fissures d'énergie) gardent leur éclat, sans contour
 			var emissive := mat.emission_enabled and not painted_glow and mat.emission.get_luminance() > 0.2
-			stylize_material(mat, mat_opts if not emissive else _merge(mat_opts, {"outline": 0.0, "brightness": 1.0}))
+			stylize_material(mat, mat_opts if not emissive else _merge(mat_opts,
+				{"outline": 0.0, "brightness": 1.0, "tint": "", "saturation": 1.0}))
 			mi.set_surface_override_material(i, mat)
 			if painted_glow:
 				mat.emission_operator = BaseMaterial3D.EMISSION_OP_ADD

@@ -24,6 +24,14 @@ LoL) et le moodboard (`moodboard/`, dont `arene-industrielle.png` pour la compos
 - **Matière et finition** : rendu peint et détaillé, qualité « illustration de champion » ; jamais du low-poly brut
   (« pas un Megabonk »).
 
+**Planche de direction (2026-12-09, audit AAA constat 5)** : `design/art/planche-direction.md` et son image
+`production/qa/evidence/direction-artistique-2026-12-09/planche-direction.jpg` fixent, pour tout le jeu : **gothique
+cuivré, vapeur, néons ; rendu détaillé façon LoL, lueurs fortes** ; palette (monde désaturé, lueurs en bordure,
+couleurs réservées), matières (rugueuses et mates, émissif réservé), rapport réalisme / peinture **70 / 30**,
+proportions, **accent de couleur par héros** et règles de **silhouette sur fond sombre** (contre-jour d'accent qui
+n'éclaire que le héros). Elle prime sur les sections 1, 3, 5 et 6 quand elles divergent. Les 4 héros sur modèles
+Tripo sont la version retenue (PR 254, 256-258, 261).
+
 **Ce qui ne change pas** : la lisibilité en combat passe avant tout. Le centre de l'arène reste lisible pour les
 télégraphes (pas de reflets ni de couleurs de danger au sol à cet endroit) et les couleurs de danger (section 4) restent
 réservées aux dangers.
@@ -100,8 +108,13 @@ Règles : les couleurs de danger ne dépassent jamais 5 % de la surface du déco
   cape en bandes rigides turquoise ; grande épée dont la lame est fissurée de turquoise ; armure sombre patinée, laiton.
   La planche des profils (`…_profils.png`) est **inversée** (épaulière du mauvais côté) : ne pas l'utiliser pour la 3D.
   Énergie des héros : turquoise ; à vérifier en jeu qu'elle ne se confond pas avec le bleu de la foudre.
-- **Distinguer les héros** : chaque rôle a une **silhouette** et une **couleur d'accent** propres (Combattant orange,
-  Rempart bleu acier, Assassin violet, Tireur vert, Arcaniste cyan, Soutien or pâle) ; jamais la même arme principale.
+- **Distinguer les héros** : chaque héros a une **silhouette** et une **couleur d'accent** propres ; jamais la même arme
+  principale. Accents (planche du 2026-12-09, `heroes/<id>.json > look > accent`) : Fantassin turquoise `#40F2D9`,
+  Brèche lilas pâle `#B9A0F0`, Sévère cuivre rosé `#EDAA8A`, Demain-9 argent froid `#DCE6F5`. Un accent n'a jamais à
+  la fois la teinte et la saturation d'une couleur réservée (§ 4). L'ancienne liste par rôle (Combattant orange,
+  Rempart bleu acier…) est abandonnée : elle prenait des couleurs réservées.
+- **Matière commune des héros** : textures Tripo ramenées dans la même lumière (`look` : `tint`, `saturation`,
+  `brightness`, `roughness_scale`, `metallic_scale`) ; liseré d'accent par contre-jour (`feedback.json > hero_accent`).
 - **Cosmétiques** (VS) : changent matériaux et couleurs secondaires, **jamais la silhouette** ni la couleur d'accent du rôle.
 - **Niveau de détail** : 3 niveaux — silhouette (lisible de loin), formes secondaires (armure, armes), détails (visage,
   rivets) visibles seulement en gros plan (hub, Vestiaire).

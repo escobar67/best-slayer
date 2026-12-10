@@ -20,10 +20,27 @@
   `build_enemies.py` en rotations monde (bras en T abaissés de 72°). Tailles des anciens (2,0 / 2,13 / 1,09 m),
   6 000 triangles chacun (budget du test), textures 2K WEBP (le JPEG sRGB de Blender, avec profil ICC, n'est pas lu
   par Godot 4.7.2). Interrupteur `enemies.json > modeles_tripo > actif` (false = anciens modèles) ;
-  `enemy_shapes.gd > TRIPO_MODELS / model_path`. PV, types et IA inchangés. data_version 171. Preuves :
+  `enemy_shapes.gd > TRIPO_MODELS / model_path`. PV, types et IA inchangés. data_version 172. Preuves :
   `production/qa/evidence/ennemis-tripo-2026-12-09/` (`tools/qa/capture_ennemis_tripo.gd`). À valider au PC par
   Juan David : déformations en mouvement, matière du Faucheur (rose pâle sous le rendu peint), bouclier du Tank tenu
   sur le côté alors que le jeu le traite de face (`shield_half_angle`).
+- 2026-12-10 (Claude, audit AAA constat 5, partie héros et planche ; ennemis, boss et arènes hors champ) :
+  **planche de direction artistique** en une page (`design/art/planche-direction.md`, image
+  `production/qa/evidence/direction-artistique-2026-12-09/planche-direction.jpg`, `tools/art/planche_direction.py`) :
+  palette (monde désaturé, lueurs en bordure, réservées), matières, réalisme / peinture 70 / 30, proportions, accent
+  par héros, silhouette sur fond sombre ; art bible § 0 et § 5 à jour. **Liseré d'accent** : contre-jour à la couleur
+  du héros qui n'éclaire que son modèle (calque de rendu 12, `light_cull_mask`, pas de brouillard), `src/vfx/hero_accent.gd`,
+  posé dans `player.gd > _ready` ; réglages `feedback.json > hero_accent` (énergie 5, recul 2,5 m, hauteur 1,8 m) et
+  `heroes/<id>.json > look > accent / accent_energy` : Fantassin turquoise `#40F2D9`, Brèche lilas pâle `#B9A0F0`,
+  Sévère cuivre rosé `#EDAA8A`, Demain-9 argent froid `#DCE6F5` (aucun n'a la teinte ET la saturation d'une couleur
+  réservée). **Matières des 4 héros Tripo harmonisées** (`toon.gd` : `tint`, `saturation` de l'albédo relue et
+  resaturée une fois par texture, `roughness_scale` / `metallic_scale` des cartes cuites ; `look` de chaque héros).
+  **Plus d'« ESSAI »** : `tripo_swap.gd` documente la version retenue, interrupteur `USE_TRIPO_MODEL` ; `hero_roster.gd`
+  idem. data_version 171. Test `tests/unit/vfx/hero_accent_test.gd` (15 cas), `toon_glow_test.gd` étendu ; suite rapide
+  2 034 cas verts. Preuves (Vulkan logiciel, la Cour) : `planche-heros-avant-apres.jpg`, mesure
+  `mesure-reperage.md` (`tools/qa/mesure_reperage_heros.py` : contraste du bord monte sur 7 captures sur 8, Fantassin
+  +0,3 à +0,5). À juger en jeu : force du liseré sur le PC (énergie, Fonderie et Radôme), Sévère moins rouge et
+  Demain-9 moins vert acide (saturation 0,75 / 0,6), les héros des menus (`hero_stage.gd`) ne passent pas par `Toon`.
 - 2026-12-10 (Claude, audit AAA constat 9 : animations du héros, Fantassin) : **un clip dédié par pièce du kit, joué à
   vitesse 1**, sur le modèle Tripo (en jeu). Coup 1/2/finisher, Estoc chargé (tenue + fente), Lame montante, Moulinet,
   attaque en dash, Lame boomerang, dash : tranches de la Universal Animation Library 1 et 2 de Quaternius (CC0,
