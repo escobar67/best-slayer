@@ -178,7 +178,9 @@ func _literal_hero_tags() -> Array[String]:
 		"res://src/gameplay/player/hero_ultimate.gd", "res://src/gameplay/player/hero_emprise.gd",
 		"res://src/gameplay/player/hero_skill.gd", "res://src/gameplay/player/hero_hurt.gd",
 		"res://src/gameplay/player/hero_items.gd", "res://src/gameplay/player/hero_attack.gd",
-		"res://src/gameplay/player/hero_plunge.gd", "res://src/gameplay/player/hero_rush.gd"]
+		"res://src/gameplay/player/hero_plunge.gd", "res://src/gameplay/player/hero_rush.gd",
+		"res://src/gameplay/player/hero_setup.gd", "res://src/gameplay/player/hero_progress.gd",
+		"res://src/gameplay/player/hero_life.gd", "res://src/gameplay/player/hero_tick.gd"]
 	# Limite : une étiquette lue dans les données (`cur[2]`, `echo["tag"]`, `bolt["tag"]`, `impact.tag`) n'est vue que si
 	# son origine est écrite en clair dans ces fichiers, ce qui est le cas au 2026-12-02.
 	# Formes d'écriture d'une étiquette de coup dans ces fichiers (une ligne à la fois)

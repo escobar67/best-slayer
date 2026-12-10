@@ -17,7 +17,14 @@
   s'ouvrait pas dans Godot 4.7.2) ; `bosses.json > model > scene` = `*_tripo.glb`, `scene_repli` = ancien `*_rig.glb`
   (`BossModel.scene_path`) ; lueur de télégraphe par couche additive (`model.glow_tint`). Contremaître : robot sans
   clips, ancien modèle gardé. Tireur : aucun modèle Tripo dans le dépôt ni les fichiers du projet. Captures
-  `production/qa/evidence/boss-tripo-branches-2026-12-10/`. data_version 187. Suite : Juan David juge les animations en jeu (premier jet).
+  `production/qa/evidence/boss-tripo-branches-2026-12-10/`. data_version 188. Suite : Juan David juge les animations en jeu (premier jet).
+- 2026-12-10 (Claude, retour de Juan David) : **plus de musique de boss « 8 bits »**. Les 9 boucles synthétiques
+  `assets/audio/music/boss_<boss>_0..2.wav` et leur générateur `tools/gen_music_placeholders.py` sont supprimés (Juan
+  ne veut plus jamais de musique faite par un agent). Combat de boss : `combat_final` / `combat_<boss>` / repli
+  `combat_contremaitre.wav` du dossier local (`audio.json > music.boss_local_fallback`, `MusicModel.boss_local_themes`),
+  sinon `arena.ogg` (CC0). Test garde-fou : toute piste de `assets/audio/music` doit être créditée dans `CREDITS.md`.
+  Vérifié en jeu (Entraînement, Mère-Crachat et Grand Recycleur) ; capture `production/qa/evidence/musique-boss-sans-8bits-2026-12-10.jpg`.
+  Le clone `best-slayer-neuf` du PC n'avait pas le dossier local de musique : copié depuis l'ancien `best-slayer`.
 - 2026-12-10 (Claude, audit AAA levier 1 « impact », fil impacts et game feel) : **vibrations de la manette** (PR 312)
   : chaque secousse du héros local fait vibrer la manette qui joue (moteur léger pour les coups, lourd au-delà de
   `strong_from` : finisher, coup reçu, ultime), `src/core/feedback/haptics_model.gd`, `Feedback.rumble`, branché dans
@@ -47,6 +54,12 @@
   bandeau. Tests `tests/unit/ui/hud_pickup_feed_test.gd` (3 cas) et `hud_announce_test.gd` (ramassage hors bandeau, à
   gauche). Captures (`tools/qa/capture_texte_objet.gd`, Radôme) : `production/qa/evidence/fil-objets-2026-12-10/`
   (1600×900 avant/après, 1280×720). Constat 11 clos.
+- 2026-12-10 (Claude, audit AAA constat 26, stabilité) : suite complète relue pour ses erreurs moteur (3 254 cas verts,
+  19 min). Corrigé en partie : `hud_extra.gd` passe le boss à `_boss_died` par `weakref` (un boss libéré juste après sa
+  mort faisait échouer l'appel différé, carte de mort jamais traitée) ; `hud_gates.gd` n'appelle plus
+  `unproject_position` sur une porte derrière la caméra. Test : `tests/integration/ui/hud_stability_test.gd`. Restent,
+  sans effet en partie : « material is null » (rendu factice du mode sans écran), get_node hors arbre dans
+  `feedback_service.gd` (signalé au fil game feel) et `health_bar_3d.gd` hors arbre dans un test.
 - 2026-12-10 (Claude, audit AAA constat 11, suite de #274) : **6 chiffres de dégâts au plus à l'écran, les plus gros
   gardés.** Un nouveau chiffre plus gros que le plus petit affiché le remplace (fondu 0,08 s), sinon il n'apparaît pas ;
   la cible garde son regroupement, donc ses coups suivants s'additionnent et peuvent reprendre une place.
@@ -3189,6 +3202,7 @@
   de Juan David sur les déformations, clips, matériaux.
 - 2026-12-10 (Claude, audit AAA constat 6, Fonderie) : **éclairage en 3 couches et îlots de props** — 8 feux de forge en bord de piste derrière le muret et haut-fourneau focal au nord avec sa coulée (`fonderie_decor.gd > _forges / _furnace`), soleil bas, contre-jour froid, ambiante 0,32 → 0,2, brouillard de hauteur toutes qualités, courbe en S (`arena_grade.json > profiles > fonderie > s_stops`), 4 îlots bas (≤ 1 m, 5-15 m du centre, collision) avec débris et suie (`fonderie_islands.gd`), tout réglé dans `arena_fonderie.json` (`forges`, `islands`, `lighting_peint`) ; data_version 180 ; tests verts (`tests/integration/levels/fonderie_islands_test.gd`), planche `production/qa/evidence/eclairage-fonderie-2026-12-10/` ; branche `claude/project-thread-uqky62-eclairage-fonderie` poussée, PR à ouvrir ; suite : valider en jeu (lisibilité des télégraphes près des feux, ennemis qui longent les îlots), puis le Radôme.
 - 2026-12-10 (Claude, audit AAA constat 24, partie 3, partiel) : **attaque de base, attaque sautée, ruées et dash sortis de `player.gd`, sans changement de comportement** (2 605 → 1 950 lignes) dans trois modules sans nœud créés avec le héros comme en partie 2 (`src/gameplay/player/hero_attack.gd`, `hero_plunge.gd`, `hero_rush.gd`, état toujours sur le héros, branchements des légendaires `_item_fx` et autorité de `Combat.hit` inchangés, 15 relais gardés), tests `player_split_test.gd` (+3 cas) et suites rapide et complète vertes, branche `claude/project-thread-uqky62-player-attaque` poussée sans PR ; suite pour passer sous 1 500 lignes : `on_damage` et réactions aux kills, arrivée et réapparition, répliques réseau, XP, recharges du dash.
+- 2026-12-10 (Claude, audit AAA constat 24, partie 4) : **`player.gd` passe sous 1 500 lignes (1 950 → 1 477), sans changement de comportement** : quatre modules sans nœud de plus dans `src/gameplay/player/` (`hero_setup.gd` ancien `_ready`, `hero_progress.gd` kills et XP, `hero_life.gd` arrivée, réapparition et répliques réseau, `hero_tick.gd` pas de simulation), `on_damage` rejoint `hero_hurt.gd` et le plancher et les verrous du dash `hero_rush.gd`, branchements `_item_fx` (#283) et connexions de Combat aux méthodes du héros gardés, relais pour les appelants externes, tests `player_split_test.gd` (+4 cas) et suites rapide et complète vertes ; branche `claude/project-thread-uqky62-player-reste` poussée sans PR (part de la PR 316) ; suite : constat 24 fermé côté `player.gd`, `net_session.gd` (2 712 lignes) reste à découper.
 
 ## En cours
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :

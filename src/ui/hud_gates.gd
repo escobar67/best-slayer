@@ -42,7 +42,9 @@ func _process(delta: float) -> void:
 			continue
 		var at := gate.global_position + Vector3.UP * 2.0   # milieu de l'arche
 		var behind := cam.is_position_behind(at)
-		var sp := cam.unproject_position(at)
+		# Derrière la caméra (ou dans son plan), unproject_position n'a pas de sens et le moteur lève une erreur :
+		# la porte est traitée comme hors écran.
+		var sp := Vector2(-1.0, -1.0) if behind else cam.unproject_position(at)
 		if not HudModel.is_offscreen(sp, size, behind):
 			continue
 		var e := radar_arrow(cam.global_transform, at, size)
