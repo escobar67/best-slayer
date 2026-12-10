@@ -27,7 +27,12 @@
   (réservoirs pleins + 24 orbes), ≈ 8,7 Mio de mémoire vidéo (S3TC/BPTC avec mipmaps). Dash : couches sous 0,9 m
   (≤ 50 % du héros). Tests `tests/unit/vfx/fx_flipbooks_test.gd` (12 cas ; le gel vu en échec sans le branchement),
   `crit_flash_test.gd` adapté (plafonds du point 36 appliqués à l'éclat de planche). Preuves
-  `production/qa/evidence/vfx-planches-2026-12-09/` (`tools/qa/capture_flipbooks.gd`, Vulkan logiciel). Reste à juger
+  `production/qa/evidence/vfx-planches-2026-12-09/` (`tools/qa/capture_flipbooks.gd`, Vulkan logiciel ;
+  `planche-avant-apres.jpg`, et `7-gel-a/b` : explosion figée pendant le gel). Couverture du Fantassin par ses propres
+  effets (`tools/qa/mesure_couverture_heros.gd`, Vulkan) : pire 17,5 % (« attaque après dash »), dash 13,9 %
+  (`production/qa/lisibilite/couverture-fantassin-planches.md`). Note : `amount_ratio` d'un GPUParticles3D tire les
+  particules au hasard (une gerbe de 3 sur 6 en donnait de 0 à 6) ; FxFlipbooks fixe donc `amount` par émetteur,
+  FxBursts garde l'ancien procédé (nombre d'étincelles variable). Reste à juger
   en jeu : tailles et durées (fumées de mort, explosion), lisibilité dans une grosse mêlée ; planches prêtes mais pas
   encore branchées : éclairs (`lightning_*`), flamme (`flame_lick`), vortex (`rift_swirl`) pour les kits.
 - 2026-12-09 (Claude, audit AAA constat 3, parties b, c, d ; la (a), distance de base et tangage, attend Juan David) :
