@@ -71,6 +71,8 @@
 			"min_distance": 7.0, "max_distance": 12.0, "fire_interval": 2.4, "windup": 0.6, "projectile_speed": 11.0,
 			"recover": 0.4, "first_shot_delay": [1.0, 2.0], "fire_jitter": 0.2, "strafe_flip_chance": 0.3,
 			"los_reposition_after": 3.0, "projectile_lifetime": 4.0, "reflect_speed_mult": 1.8, "reflect_damage_mult": 2.0,
+			"_doc_windup_swell": "Gonflement du corps pendant la préparation (fraction) ; 0 depuis le 2026-12-10 : le Tireur est une machine de fer, sa préparation passe par l'animation (canon rétracté, cuve qui vise) et la lueur.",
+			"windup_swell": 0.0,
 			"damage_type": "faille", "resist": { "foudre": -0.25 }
 		},
 		"tank": {
