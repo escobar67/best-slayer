@@ -48,7 +48,9 @@ func test_boss_keeps_its_silhouette_and_weapon() -> void:
 	# Son propre modèle (bosses.json > model), jamais le modèle générique d'un ennemi (enemy_shapes.gd)
 	var model := boss.get_node("Body/Model")
 	assert_str(str((model.get_script() as Script).resource_path)).is_equal("res://src/gameplay/bosses/boss_model.gd")
-	assert_str(str((model.get("cfg") as Dictionary)["scene"])).contains("bos_contremaitre_rig")
+	assert_str(str((model.get("cfg") as Dictionary)["scene"])).contains("bos_contremaitre_")
+	# Robot Tripo (2026-12-10) : sa chaîne est simulée (chaine_vivante.gd), pas figée
+	assert_object(boss.find_child("ChaineVivante", true, false)).is_not_null()
 	# Les nœuds lus par le code de jeu (corps, marteau) restent dans la scène
 	assert_bool(boss.has_node("Body/Mesh")).is_true()
 	assert_bool(boss.has_node("Body/Hammer")).is_true()

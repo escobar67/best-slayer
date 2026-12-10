@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bikdfpd34cvdq"
-path="res://.godot/imported/bos_contremaitre_robot_steampunk_robot_3d_model_basecolor.jpg-eaef1de7be23ba18dd0d222d93fc3cdb.ctex"
+uid="uid://qxg76tjikaj3"
+path="res://.godot/imported/bos_contremaitre_robot_steampunk_robot_3d_model_rm.webp-be37066b6790d14e88f4cd0a3aafa5ee.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "172fe764ffa8a4fc93b07130db414f75"
+"md5": "cdb4fbfa9059fbf4e6e9144268b323ae"
 }
 
 [deps]
 
-source_file="res://assets/models/bosses/bos_contremaitre_robot_steampunk_robot_3d_model_basecolor.jpg"
-dest_files=["res://.godot/imported/bos_contremaitre_robot_steampunk_robot_3d_model_basecolor.jpg-eaef1de7be23ba18dd0d222d93fc3cdb.ctex"]
+source_file="res://assets/models/bosses/bos_contremaitre_robot_steampunk_robot_3d_model_rm.webp"
+dest_files=["res://.godot/imported/bos_contremaitre_robot_steampunk_robot_3d_model_rm.webp-be37066b6790d14e88f4cd0a3aafa5ee.ctex"]
 
 [params]
 

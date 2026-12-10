@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, Contremaître robot branché) : le robot Tripo (PR 286) remplace l'ancien Contremaître. 15 clips
+  par images clés sur son squelette Mixamo (`tools/blender/anime_boss_tripo.py -- robot`, à relancer depuis le GLB
+  sans clips de /mnt/project-files/robot-steampunk/) ; `scene_repli` = ancien rig ; chaîne simulée branchée
+  (`boss_model.gd` installe `chaine_vivante.gd`) ; `glow_tint` sombre (#100402 : plus clair, le robot virait au rose).
+  Tireur : aucun GLB Tripo sur le PC ni dans le compte Tripo connecté, Juan David doit le télécharger depuis tripo3d.ai.
+  Captures `production/qa/evidence/boss-tripo-branches-2026-12-10/planche-contremaitre.jpg`. data_version 190.
 - 2026-12-10 (Claude, fil « Refaire l'accueil au niveau AAA ») : **écran d'accueil refait** après critique d'un agent
   extérieur (`production/audits/2026-12-10-accueil-aaa.md`) : menu aligné à gauche, voile sombre, un seul état actif
   (survol = focus), bandeau acier pâle désaturé, appuyé écrasé, liens secondaires en grille à deux colonnes, cartouche
