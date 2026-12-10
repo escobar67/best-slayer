@@ -18,10 +18,21 @@
   sombre (#2B2522, alpha 0,75, 1,9-2,5 m, 1,0 s) éclairée par le feu à sa naissance (nouvelles clés de couche
   `underglow`, `underglow_energy`, `underglow_until` ; uniformes du même nom dans `fx_flipbook.gdshaderinc`, réduites en
   mode photosensible), fumées de mort et de coups lourds assombries et plus transparentes, poussières d'explosion et de
-  mort assombries. data_version 195. Tests : `fx_flipbooks_test.gd` (+3, les deux règles de données vues échouer sur
+  mort assombries. data_version 197. Tests : `fx_flipbooks_test.gd` (+3, les deux règles de données vues échouer sur
   l'ancien réglage). Planche `production/qa/evidence/fumee-combat-2026-12-10/planche-avant-apres.jpg`. Remesure de la
   couverture du héros par ses effets (`couverture-fantassin-lot2-avant.md`) : « attaque après dash » 18 %, le
   dépassement à 52 % noté le 2026-12-09 ne se reproduit plus. À juger en jeu (GPU) : fumée sur le Radôme de jour.
+- 2026-12-10 (Claude, fil « Audit AAA : lot de constats 1 », constat 21, suite) : **chaque objet à effet spécial a
+  son propre emblème** sur les cartes d'amélioration. Avant, les 6 légendaires de famille (#283) portaient l'icône de
+  l'objet de stats de leur famille (« Lame du Carnage » = épée de « Puissance brute ») et les objets d'une même pièce du
+  kit partageaient le médaillon. 25 emblèmes `assets/ui/cards/emblem_item_<id>.png` (`tools/art/gen_card_art.py
+  --items`, SDF numpy, code couleur de la bible : orange explosions, bleu foudre, rouge corps à corps) : 11 objets
+  génériques, 8 objets de héros (emblème du héros + médaillon propre à l'objet) et, d'avance, les 6 épiques à effet du
+  fil « lot de constats libres » (ids `*_epique`). `card_art.json > items`. Test `levelup_card_art_test.gd >
+  test_special_items_never_share_their_emblem` (vu échouer 19 fois avant). Captures avant / après
+  `production/qa/evidence/icones-objets-2026-12-10/` (`tools/qa/capture_icones_objets.gd`). Pas de data_version.
+  Constat 20 revérifié sans changement : verrou périmé abandonné après 180 s (`profile_service.gd`), message au coin
+  bas droit 5 s (`save_indicator.gd`).
 - 2026-12-10 (Claude, fil « lot de constats libres », audit AAA constat 6, Cour de nuit) : **courbe en S de la Cour
   de nuit** (`arena_grade.json > profiles.night.s_stops`), comme la Fonderie et le Radôme, mais centrée sur les tons
   sombres de la scène : ombres plus noires à 0,08, pierre et personnages plus clairs à 0,3 ; noir, gris moyen et blanc
@@ -74,6 +85,14 @@
   réception, `net_requests.gd` demandes des invités et signaux, `net_stats.gd` journal et F3). L'état reste sur la
   session (lu et écrit par `_s`) ; les 24 `@rpc`, l'API publique et `_on_local_frame` restent sur le nœud et relaient.
   Test `tests/unit/net/net_session_split_test.gd`. Aucune donnée touchée (pas de data_version). Constat 24 terminé.
+- 2026-12-10 (Claude, fil « lot de constats libres », audit AAA constat 8, lot 2) : **les 6 épiques de famille
+  changent le combat** (GDD Objets R16, lot 2) : Éclats du bourreau (`kill_shards`), Danse des lames (`whirl_cleave`),
+  Sang de la meute (`kill_pulse`), Plaques réactives (`guard_shock`), Résonance (`skill_nova`), Arrivée fracassante
+  (`dash_landing`) ; chacun garde ≈ la moitié de sa stat. Code `item_behaviors.gd` (même branchements que le lot 1 ;
+  `on_kill` protégé contre la récursion pour tous les effets d'élimination). `effect_points` 3,5 (hors pool des
+  Uniques). Équilibrage : `boss_ttk_test` voit le Fantassin sortir de l'écart « final court » (118 s). Traductions
+  fr/en. Captures `production/qa/evidence/objets-epiques-2026-12-10/` (`capture_objets_comportement.gd -- epiques`).
+  data_version 196. Reste lot 3 : super rares génériques, synergies nommées. Non joué manette en main.
 - 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, fin) : **`arena_grade.json` et blocs `lighting_*`**
   (`arena_layout.json`, `arena_fonderie.json`) ramenés à des notes d'une ligne ; ancien texte dans
   `design/gdd/arene-procedurale.md` (« Historique des réglages »). `doc_fields_test.gd` couvre `arena_grade` et ne saute
@@ -3273,6 +3292,12 @@
 - 2026-12-10 (Claude, audit AAA constat 6, Radôme) : **éclairage en couches et îlots de props, jour céleste gardé** — soleil plus bas et plus chaud (`look_aaa > sun_*`), contre-jour froid sans ombre (`rim_*`), 8 projecteurs en bord de piste derrière le muret (`decor_detail > floodlights`, `accent_*`), ambiante 0,32 → 0,18, brouillard de hauteur toutes qualités, courbe en S dans un profil `radome` (= day + `s_stops`, télégraphes du jour via `telegraph_profile`), 4 îlots bas à 11-15 m (fûts, caisses, parabole, poutrelles ; `arena_radome.json > islands`, constructeur partagé `fonderie_islands.gd`) ; data_version 181 ; tests verts (`tests/integration/levels/radome_islands_test.gd`), planche `production/qa/evidence/eclairage-radome-2026-12-10/` ; branche `claude/project-thread-uqky62-eclairage-radome` poussée, PR à ouvrir (`fonderie_islands.gd` et `arena_grade.gd > curve` sont aussi dans la PR Fonderie : garder la version du Radôme, qui ajoute les fûts et la parabole) ; suite : valider en jeu, projecteurs peu visibles de jour.
 
 ## En cours
+- 2026-12-10 (Claude, fil « Animations de mort des 4 boss ») : **l'Astrarique éclate en morceaux** (demande de Juan David :
+  explosion type Faille, pas de feu). `src/vfx/boss_shatter.gd` découpe le maillage skinné en morceaux rigides par os
+  (bras, couronne, anneau, lunes, pétales), les projette, ils rebondissent et restent au sol ; éclats violets, souffle
+  `boss_shatter` (feedback.json), flash, son. Réglages `bosses.json > astrarique > model > shatter` (boss sans ce bloc :
+  mort inchangée). Tests `tests/unit/vfx/boss_shatter_test.gd`. Planche `production/qa/evidence/boss-mort-2026-12-10/
+  planche-astrarique-eclats.jpg`. À juger au PC par Juan David.
 - 2026-12-10 (Claude, fil « Animations de mort des 4 boss », branche `claude/project-thread-qvelb4`) : **vraies morts des
   boss**, demandé par Juan David (plus de voile blanc, les couleurs restent). Le voile blanc (flash du coup fatal resté
   allumé, `rim_flash.gd > clear()`) est corrigé par le fil « Brancher les nouveaux modèles 3D ». Ici : clés `death` de
