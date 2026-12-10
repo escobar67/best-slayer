@@ -26,8 +26,16 @@
   gradués » → nappes d'énergie, rideau sans liseré au pied, jauge des disques et secteurs = montée par plaques (plus
   de front annulaire ; seuls les couloirs gardent la vague) ; zone de foudre (`fx_zone_ground.gdshader`) sans fissures
   en étoile ni anneau de runes. Réglages `feedback.json > telegraph > decal` (edge_wobble_m, edge_breakup,
-  ghost_alpha 0, edge_alpha 0,35) ; data_version 198. Test garde-fou `tests/unit/vfx/no_ground_rings_test.gd` (vu
+  ghost_alpha 0, edge_alpha 0,35) ; data_version 199. Test garde-fou `tests/unit/vfx/no_ground_rings_test.gd` (vu
   échouer sur main). Gardés : anneaux de pierre en volume du décor de la Cour, cerclages des cuves, grille du Radôme.
+- 2026-12-10 (Claude, fil « Demain-9 blanc et sur la pointe des pieds ») : **Demain-9 n'est plus blanche** : le liseré
+  du matériau (`look > rim` 1,0, `rim_tint` 0) ajoute dans Godot 4.7 toute la lumière de chaque lampe en blanc, sans
+  tenir compte de son angle, sur tout un modèle rugueux (cheveux et combinaison noirs rendus blancs). Les 4 héros
+  passent à rim 0,3, rim_tint 1 (liseré teinté par la matière). **Pieds à plat** : le pied de l'ancien modèle était
+  pointé de 31° dans son Idle, reporté tel quel sur le Tripo ; `cuire_heros_tripo.gd > flat_feet` retire ce décalage
+  de chaque image (clips de Demain-9 recuits). Mesure `tools/qa/mesure_pieds_heros.gd`. Test
+  `tests/unit/player/heros_blanc_pointe_test.gd`. Captures `production/qa/evidence/demain-9-blanc-pieds-2026-12-10/`.
+  data_version 198.
 - 2026-12-10 (Claude, fil « Audit AAA : lot de constats 2 », effets de combat) : **la fumée des explosions et des morts
   ne fait plus de nappes grises**. Vue depuis la caméra de jeu (`tools/qa/capture_combat.gd`), la fumée des Pétards
   (planche `smoke_puff`, rendu sans éclairage) sortait gris moyen, plus claire que la Cour de nuit, sur 3 à 4,7 m et
@@ -50,6 +58,15 @@
   `production/qa/evidence/icones-objets-2026-12-10/` (`tools/qa/capture_icones_objets.gd`). Pas de data_version.
   Constat 20 revérifié sans changement : verrou périmé abandonné après 180 s (`profile_service.gd`), message au coin
   bas droit 5 s (`save_indicator.gd`).
+- 2026-12-10 (Claude, fil « Refaire le laser du Crapaud ») : **le laser de la Mère-Crachat vise un héros** : plus de
+  balayage ; une cible au sol suit un seul héros (tiré au hasard, `LaserLock.pick_index`) puis se fige après
+  `lock_time` (son `bos_mere_crachat_lock`), 0,45 s pour sortir, puis gros laser jusqu'au point figé (un coup par héros,
+  `src/gameplay/bosses/laser_lock.gd`). Rendu refait : ruban en coordonnées monde collé à la gueule à chaque image après
+  l'animation (`src/vfx/fx_follow.gd`, écart mesuré 0 m), shaders `laser_beam`, `laser_flare`, `laser_reticle`,
+  brûlure au sol. Sons montés depuis la banque de Juan (`tools/audio/build_laser_crapaud_sfx.py`). Données
+  `bosses.json > mere_crachat > attacks > jet`, data_version 197. Tests `laser_lock_test.gd`,
+  `boss_new_attacks_test.gd`, `boss_retours_jeu_test.gd`. Captures `production/qa/evidence/laser-crapaud/`
+  (`tools/qa/capture_laser_crapaud.gd -- apres`). Reste : rendu chez l'invité en coop non vérifié.
 - 2026-12-10 (Claude, fil « lot de constats libres », audit AAA constat 6, Cour de nuit) : **courbe en S de la Cour
   de nuit** (`arena_grade.json > profiles.night.s_stops`), comme la Fonderie et le Radôme, mais centrée sur les tons
   sombres de la scène : ombres plus noires à 0,08, pierre et personnages plus clairs à 0,3 ; noir, gris moyen et blanc
@@ -3315,6 +3332,9 @@
   `boss_shatter` (feedback.json), flash, son. Réglages `bosses.json > astrarique > model > shatter` (boss sans ce bloc :
   mort inchangée). Tests `tests/unit/vfx/boss_shatter_test.gd`. Planche `production/qa/evidence/boss-mort-2026-12-10/
   planche-astrarique-eclats.jpg`. À juger au PC par Juan David.
+  Suite (même jour, choix 2 de Juan David) : les débris ne s'enfoncent plus, ils restent posés jusqu'à la fin de
+  l'arène sur une cicatrice violette lumineuse (`fx_rift_scar.gdshader`, réglages `scar_*`). Capture longue :
+  `capture_boss_mort.gd -- astrarique long` → `planche-astrarique-debris.jpg`.
 - 2026-12-10 (Claude, fil « Animations de mort des 4 boss », branche `claude/project-thread-qvelb4`) : **vraies morts des
   boss**, demandé par Juan David (plus de voile blanc, les couleurs restent). Le voile blanc (flash du coup fatal resté
   allumé, `rim_flash.gd > clear()`) est corrigé par le fil « Brancher les nouveaux modèles 3D ». Ici : clés `death` de

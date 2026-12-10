@@ -3,12 +3,14 @@ extends SceneTree
 ## depuis le panneau F1 du mode Entraînement, tué d'un coup, puis 10 captures depuis la caméra de jeu pendant le clip
 ## `death` et la dépouille (clip joué et temps écrits dans la console).
 ## Linux : xvfb-run -a -s "-screen 0 1280x720x24" <godot> --path . --rendering-driver opengl3 --resolution 1280x720 \
-##   -s res://tools/qa/capture_boss_mort.gd -- [boss]
+##   -s res://tools/qa/capture_boss_mort.gd -- [boss] [long]
 ## Windows : "<Godot_v4.7.2-stable_win64_console.exe>" --path . -s res://tools/qa/capture_boss_mort.gd -- [boss]
 
 const OUT := "res://production/qa/evidence/boss-mort-2026-12-10/"
 ## Instants des captures après le coup fatal (s, temps de jeu).
 const TIMES := [0.0, 0.25, 0.5, 0.8, 1.1, 1.5, 2.0, 2.6, 3.4, 4.5]
+## Variante « long » (2e argument) : la fin, débris posés et cicatrices (`<boss>-long-<k>.jpg`).
+const TIMES_LONG := [0.0, 0.8, 1.4, 1.8, 2.4, 3.2, 4.5, 6.0, 8.0, 10.0]
 
 
 func _initialize() -> void:
@@ -32,6 +34,9 @@ func _shot(name: String) -> void:
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var boss_id := str(args[0]) if args.size() > 0 else "astrarique"
+	var long := args.size() > 1 and str(args[1]) == "long"
+	var times: Array = TIMES_LONG if long else TIMES
+	var tag := boss_id + ("-long" if long else "")
 	change_scene_to_file("res://src/ui/main_menu.tscn")
 	await _wait(20)
 	(root.find_child("PracticeButton", true, false) as Button).pressed.emit()
@@ -65,14 +70,14 @@ func _run() -> void:
 	await _shot("%s-avant.jpg" % boss_id)
 	boss.call("_die", true)
 	var clock := 0.0
-	for k in TIMES.size():
-		while clock < float(TIMES[k]):
+	for k in times.size():
+		while clock < float(times[k]):
 			await process_frame
 			clock += player.get_process_delta_time()   # temps de jeu (gel d'image compris), pas l'horloge murale
 		var ap := model.find_child("AnimationPlayer", true, false) as AnimationPlayer if is_instance_valid(model) else null
 		print("CLIP ", k, " t=", snappedf(clock, 0.01), " ", ap.current_animation if ap else "-", " ",
 				snappedf(ap.current_animation_position, 0.01) if ap and ap.is_playing() else -1.0)
-		await _shot("%s-%d.jpg" % [boss_id, k])
+		await _shot("%s-%d.jpg" % [tag, k])
 	quit()
 
 

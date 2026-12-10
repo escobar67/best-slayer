@@ -102,3 +102,23 @@ func test_the_burst_happens_during_the_death_clip() -> void:
 	var ap := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	assert_float(float(c["at_s"])).is_less(ap.get_animation("death").length)
 	model.free()
+
+
+func test_a_rift_scar_is_laid_flat_on_the_ground_under_a_debris() -> void:
+	# Arrange
+	var shatter: Node3D = auto_free(BossShatter.new())
+	add_child(shatter)
+	shatter.set("ground_y", 0.5)
+	# Act : un débris posé à 1,2 m au-dessus du sol, rayon 0,8 m
+	var mark := shatter.call("scar", Vector3(1.0, 1.7, 2.0), 0.8) as MeshInstance3D
+	# Assert : au ras du sol (pas sous lui), à la taille demandée
+	assert_object(mark).is_not_null()
+	assert_float(mark.global_position.y).is_between(0.5, 0.55)
+	assert_vector((mark.mesh as QuadMesh).size).is_equal(Vector2(1.6, 1.6))
+
+
+func test_the_debris_never_sink_into_the_ground() -> void:
+	# Juan David, 2026-12-10 : les débris restent posés, plus d'enfoncement
+	var shatter: Node3D = auto_free(BossShatter.new())
+	assert_bool(shatter.has_method("sink")).is_false()
+	assert_bool(_shatter_cfg().has("linger_s")).is_false()
