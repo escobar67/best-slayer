@@ -57,6 +57,8 @@ var photosensitive := false
 var number_size := 1.0
 ## Émetteur de Combat sur lequel Feedback est branché (voir `_bind_combat_events`).
 var _bound_events: RefCounted
+## Dernière mise à mort par un héros (fin de vague, `wave_finale`) : {t_ms, victim, pos, killer}.
+var _last_kill := {}
 ## Vibrations de la manette (Options > Vibrations, 0..1 ; 0 = coupé) et manette qui joue : la dernière qui a servi,
 ## -1 quand le joueur est revenu au clavier et à la souris (une manette branchée mais posée ne vibre pas).
 var vibration := 1.0
@@ -223,6 +225,8 @@ func fx_quality() -> int:
 
 
 func _video_int(key: String, fallback: int) -> int:
+	if not is_inside_tree():
+		return fallback   # service créé hors de l'arbre (tests) : pas de chemin absolu possible
 	var settings := get_node_or_null("/root/Settings")
 	var v: Variant = settings.get("video") if settings != null else null
 	return int((v as Dictionary).get(key, fallback)) if v is Dictionary else fallback
@@ -301,6 +305,10 @@ func _slash(packet: RefCounted, target: Node3D) -> void:
 ## Mort d'un ennemi (visuels du combat 2026-11-15, P3) : gerbe d'étincelles vers le haut à la couleur du corps et
 ## impact au sol sans anneau (Fx.ground_hit). Avant, le corps se contentait de rétrécir. Réglages : feedback.json > death_burst.
 func _on_killed(victim: Object, _killer: Object) -> void:
+	if victim is Node3D and _killer is Node and is_instance_valid(_killer) and (_killer as Node).is_in_group("player") \
+			and not (victim as Node).is_in_group("player") and not (victim as Node).is_in_group("boss"):
+		_last_kill = {"t_ms": Time.get_ticks_msec(), "victim": victim, "pos": (victim as Node3D).global_position,
+			"killer": _killer}
 	var c: Dictionary = cfg.get("death_burst", {})
 	if c.is_empty() or not (victim is Node3D) or not (victim as Node3D).is_inside_tree():
 		return
@@ -334,6 +342,55 @@ func _on_killed(victim: Object, _killer: Object) -> void:
 		size * mult)
 	# Plus d'anneau blanc ni de fissures (2026-11-25, retour de Juan David) : onde d'air, poussière, lueur douce
 	Fx.ground_hit(parent, pos, float(c.get("ring", 1.6)) * size * mult, tint, float(c.get("ground_s", 0.35)))
+
+
+## Mise à mort qui vide la vague (audit AAA 2026-12-09, levier « impact », palier lourd) : appelée à la fin d'une
+## vague (`wave_manager.gd > _end_wave`, ou passage en pause chez l'invité). Si un héros vient de tuer le dernier
+## ennemi (moins de `feedback.json > last_kill > window_s`), le coup final se ponctue : arrêt sur image long du héros et
+## de la victime, forte secousse (donc vibration), coup de caméra, onde au sol et éclatement agrandis. Une vague finie au
+## chronomètre n'a pas de mise à mort récente : rien. Jamais `Engine.time_scale` (ADR-0005, coop). Renvoie vrai si la
+## ponctuation a été jouée.
+##   Feedback.wave_finale()
+func wave_finale() -> bool:
+	var c: Dictionary = cfg.get("last_kill", {})
+	if c.is_empty() or not bool(c.get("enabled", true)) or _last_kill.is_empty():
+		return false
+	var kill := _last_kill
+	_last_kill = {}
+	if not is_finale_recent(int(kill["t_ms"]), Time.get_ticks_msec(), float(c.get("window_s", 0.35))):
+		return false
+	var hero := local_hero()
+	var killer: Variant = kill.get("killer")
+	var mine: bool = hero != null and is_instance_valid(killer) and killer == hero
+	var pos: Vector3 = kill["pos"]
+	var nodes: Array = []
+	var victim: Variant = kill.get("victim")
+	if is_instance_valid(victim) and (victim as Node3D).get("body") is Node3D:
+		nodes.append((victim as Node3D).get("body"))
+	if mine and hero.get("body") is Node3D:
+		nodes.append(hero.get("body"))
+	hitstop(int(c.get("hitstop_ms", 150)), nodes)
+	# Un coéquipier a vidé la vague : l'écran local ne reçoit qu'une part de la secousse, sans coup de caméra
+	shake(float(c.get("trauma", 0.75)) * (1.0 if mine else float(c.get("ally_share", 0.4))))
+	if mine and hero.has_method("add_kick"):
+		hero.call("add_kick", "finisher", pos - hero.global_position)
+	var parent: Node = (victim as Node).get_parent() if is_instance_valid(victim) else (hero.get_parent() if hero else null)
+	if parent == null or not parent.is_inside_tree():
+		return true
+	var tint := Color(str(c.get("color", "#FFE9C4")))
+	var scale := register_effect(ReadabilityModel.P2, float(c.get("ground_s", 0.5)))
+	if scale > 0.0:
+		Fx.ground_hit(parent, pos, float(c.get("ring_m", 3.2)), tint, float(c.get("ground_s", 0.5)))
+		var photo := bool(_flash_gate.get("photosensitive")) if _flash_gate != null else photosensitive
+		FxFlipbooks.play(parent, "death", pos + Vector3(0.0, 0.9, 0.0), Vector3.UP, tint, scale, fx_quality(), photo,
+			float(c.get("burst_mult", 2.0)))
+	return true
+
+
+## Vrai si une mise à mort à `kill_ms` est assez récente à `now_ms` pour ponctuer la fin de vague. Pure.
+##   is_finale_recent(1000, 1200, 0.35)  # → true
+static func is_finale_recent(kill_ms: int, now_ms: int, window_s: float) -> bool:
+	return now_ms >= kill_ms and float(now_ms - kill_ms) <= window_s * 1000.0
 
 
 ## Étincelles d'impact (P4, coupées par le budget de lisibilité) : jaillissent du corps touché, dans le sens du coup.

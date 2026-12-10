@@ -17,7 +17,16 @@
   s'ouvrait pas dans Godot 4.7.2) ; `bosses.json > model > scene` = `*_tripo.glb`, `scene_repli` = ancien `*_rig.glb`
   (`BossModel.scene_path`) ; lueur de télégraphe par couche additive (`model.glow_tint`). Contremaître : robot sans
   clips, ancien modèle gardé. Tireur : aucun modèle Tripo dans le dépôt ni les fichiers du projet. Captures
-  `production/qa/evidence/boss-tripo-branches-2026-12-10/`. data_version 186. Suite : Juan David juge les animations en jeu (premier jet).
+  `production/qa/evidence/boss-tripo-branches-2026-12-10/`. data_version 187. Suite : Juan David juge les animations en jeu (premier jet).
+- 2026-12-10 (Claude, audit AAA levier 1 « impact », fil impacts et game feel) : **vibrations de la manette** (PR 312)
+  : chaque secousse du héros local fait vibrer la manette qui joue (moteur léger pour les coups, lourd au-delà de
+  `strong_from` : finisher, coup reçu, ultime), `src/core/feedback/haptics_model.gd`, `Feedback.rumble`, branché dans
+  `hero_camera.gd > add_shake` ; option Jeu > Vibrations de la manette (`gameplay.vibration`) ; `feedback.json > haptics`.
+  **Coup qui vide une vague ponctué** (PR 314) : `Feedback.wave_finale()` appelé par `wave_manager.gd > _end_wave` (et
+  au passage en pause chez l'invité) : gel 150 ms, secousse 0,75, coup de caméra, onde au sol, éclatement ×2 ; rien
+  au chronomètre ni pour un boss ; `feedback.json > last_kill`, data_version 186. Tests
+  `tests/unit/feedback/haptics_model_test.gd`, `feedback_wave_finale_test.gd` ; captures
+  `production/qa/evidence/vibrations-2026-12-10/`, `fin-de-vague-2026-12-10/`. Non testé manette en main.
 - 2026-12-10 (Claude, audit AAA constat 16, 2e passe après la planche de la PR 304) : **zones au sol, deuxième
   passe**. Acide : liquide vivant (bord rongé `acid_bite`, bulles qui gonflent puis crèvent avec un éclair, veines et
   scintillements, ménisque et écume, anneau de sol attaqué), couche `gerbes` (projections continues), vapeur verte plus
@@ -56,6 +65,9 @@
   (`MatchServer.practice`), pas de suspension. Aucune donnée ni règle de combat touchée. Tests
   `tests/unit/match/practice_rules_test.gd`, `tests/integration/match/practice_mode_test.gd` ; captures
   `tools/qa/capture_entrainement.gd` → `production/qa/evidence/entrainement-2026-12-10/`.
+- 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, suite) : **`loot_items.json`** : 7 champs de doc
+  ramenés à une ligne, ancien texte dans `design/gdd/objets-et-raretes.md` (« Historique des réglages ») ; aucune valeur
+  ne change ; `doc_fields_test.gd` couvre le fichier. Reste : blocs `lighting_*` et `arena_grade.json` (après la PR 309).
 - 2026-12-09 (Claude, audit AAA constat 8, lot 1) : **légendaires génériques qui changent le jeu** : les 6 légendaires
   de famille deviennent Lame du Carnage (victimes qui explosent), Lame-tempête (onde tranchante tous les 6 coups),
   Cœur de titan (onde qui soigne sous 35 % de PV), Carapace d'épines (renvoi + étourdissement au contact), Catalyseur
