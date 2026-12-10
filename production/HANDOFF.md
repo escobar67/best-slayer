@@ -16,10 +16,14 @@
   Cœur de titan (onde qui soigne sous 35 % de PV), Carapace d'épines (renvoi + étourdissement au contact), Catalyseur
   (3 attaques qui explosent après la compétence), Pas de foudre (dash qui foudroie et étourdit). Stats réduites de
   moitié, effet de 4 points. Code `src/gameplay/items/item_behaviors.gd` (branché dans `player.gd`), valeurs
-  `loot_items.json > special_params`, GDD Objets & raretés R16, data_version 166. Tests
+  `loot_items.json > special_params`, GDD Objets & raretés R16, data_version 178. Tests
   `tests/unit/items/item_behaviors_test.gd`, `tests/integration/items/item_behaviors_combat_test.gd`. Captures
   `tools/qa/capture_objets_comportement.gd` → `production/qa/evidence/objets-comportement-2026-12-09/`. Suite : lot 2
   (épiques génériques), lot 3 (super rares), synergies nommées. Non joué à la main.
+- 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, suite) : **`bosses.json` et `enemies.json`**
+  ramenés à des notes d'une ligne (18,1 → 13,0 Ko et 8,6 → 5,7 Ko) ; ancien texte tel quel dans `design/gdd/boss-scriptes.md`
+  et `design/gdd/ia-ennemie.md` (« Historique des réglages »). Aucune valeur ne change. `doc_fields_test.gd` couvre ces
+  deux fichiers. Reste : `loot_items.json` (après la PR 283) et les blocs `lighting_*` (constat 6, en cours dans ce fil).
 - 2026-12-09 (Claude, fil « Vérifier le squelette du robot », demande de Juan David) : **modèle Tripo « robot
   steampunk » corrigé pour le Contremaître** (le boss au grappin ; ses attaques seront revues ensuite).
   `assets/models/bosses/bos_contremaitre_robot.glb` (script `tools/blender/fix_contremaitre_robot.py`, brut dans
