@@ -1,6 +1,6 @@
 # Audit AAA 2026-12-09, constat 25 : les champs de commentaire (clés commençant par « _ ») de feedback.json,
 # d'audio.json, des héros, d'arena_waves, net, hud, arena_fonderie et des autres JSON traités restent
-# des notes d'une ligne (bosses et enemies compris) ; l'historique des réglages vit dans design/gdd/.
+# des notes d'une ligne (bosses, enemies et loot_items compris) ; l'historique des réglages vit dans design/gdd/.
 extends GdUnitTestSuite
 
 const DOMAINS: Array[String] = [
@@ -9,7 +9,7 @@ const DOMAINS: Array[String] = [
 	"arena_waves", "net", "hud", "arena_fonderie",
 	"arena_maps", "arena_layout", "arena_radome", "alpha", "currencies", "events", "forge",
 	"hero_controller", "meta", "mutators", "stats", "tutorial", "heroes/roles",
-	"bosses", "enemies",
+	"bosses", "enemies", "loot_items",
 ]
 ## Blocs laissés à l'éclairage des arènes (constat 6, autre fil) : chemins ignorés tant que ce fil n'a pas fini.
 const SKIPPED_PREFIXES: Array[String] = ["/lighting_"]
