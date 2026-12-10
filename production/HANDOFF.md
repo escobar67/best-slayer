@@ -18,6 +18,12 @@
   écart-type 0,073 → 0,085 (+16 %), 95e centile 0,26 → 0,31. Un premier essai à 0,22 / 0,75 assombrissait toute
   l'image (moyenne 0,095) : la scène vit sous 0,4. Test `arena_grade_test.gd > test_night_has_an_s_curve...`.
   Captures `production/qa/evidence/cour-courbe-s-2026-12-10/`. data_version 190.
+- 2026-12-10 (Claude, audit AAA constat 24, `net_session.gd`) : **`net_session.gd` passe de 2 712 à 1 505 lignes, sans
+  changement de comportement** : six modules sans nœud dans `src/net/` (`net_auth.gd` poignée de main et connexions,
+  `net_resume.gd` reconnexion, reprise et gains de méta, `net_lobby.gd` salon et démarrage, `net_tick.gd` tick fixe et
+  réception, `net_requests.gd` demandes des invités et signaux, `net_stats.gd` journal et F3). L'état reste sur la
+  session (lu et écrit par `_s`) ; les 24 `@rpc`, l'API publique et `_on_local_frame` restent sur le nœud et relaient.
+  Test `tests/unit/net/net_session_split_test.gd`. Aucune donnée touchée (pas de data_version). Constat 24 terminé.
 - 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, fin) : **`arena_grade.json` et blocs `lighting_*`**
   (`arena_layout.json`, `arena_fonderie.json`) ramenés à des notes d'une ligne ; ancien texte dans
   `design/gdd/arene-procedurale.md` (« Historique des réglages »). `doc_fields_test.gd` couvre `arena_grade` et ne saute
