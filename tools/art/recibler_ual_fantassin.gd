@@ -6,6 +6,10 @@ extends SceneTree
 ## droite fermée : non animés (la main v22 est fermée au repos). Bassin : hauteur et écart mis à l'échelle des jambes.
 ## godot --headless --path . -s tools/art/recibler_ual_fantassin.gd -- <UAL.glb ou .gltf> <sortie.res> <clip> [<clip>…]
 ## Le fichier téléchargé n'est que LU (glTF : données, aucun code).
+## Un clip peut s'écrire `source=nom` (renommé dans la bibliothèque de sortie). Les clips sont rendus sur place : le
+## déplacement horizontal de l'os `root` (« root motion » des coups de la UAL 2 : la racine avance jusqu'à 3,7 m ; un
+## clip qui ne l'anime pas garde la valeur du clip précédent) est retiré du bassin, le jeu déplace déjà le héros
+## (audit AAA 2026-12-09, constat 9).
 
 const TARGET := "res://assets/models/characters/chr_fantassin_anim.glb"
 const MAP := {
@@ -66,12 +70,14 @@ func _run() -> void:
 	if ResourceLoader.exists(args[1]):
 		out = (load(args[1]) as AnimationLibrary).duplicate(true)
 	for i in range(2, args.size()):
-		var clip := args[i]
+		var spec := args[i].split("=")
+		var clip := spec[0]
+		var dst := spec[1] if spec.size() > 1 else clip
 		if not src_player.has_animation(clip):
 			print("absent : ", clip)
 			continue
-		out.add_animation(clip, _retarget(src, src_player, clip, tgt, sk_path))
-		print("reciblé : ", clip)
+		out.add_animation(dst, _retarget(src, src_player, clip, tgt, sk_path))
+		print("reciblé : ", clip, " -> ", dst)
 	var err := ResourceSaver.save(out, args[1])
 	print("-> ", args[1], " err=", err)
 	quit(err)
@@ -133,6 +139,7 @@ func _retarget(src: Skeleton3D, sp: AnimationPlayer, clip: String, tgt: Skeleton
 	var tgt_xf_inv := tgt.global_transform.affine_inverse()
 	var pelvis := _sb(src, "pelvis")
 	var rest_pelvis := _gp(src, pelvis, true)
+	var src_root := src.find_bone("root")
 	var frames := maxi(1, roundi(a.length * FPS))
 	sp.play(clip)
 	for f in frames + 1:
@@ -156,6 +163,9 @@ func _retarget(src: Skeleton3D, sp: AnimationPlayer, clip: String, tgt: Skeleton
 			gl[b] = (gp * local).normalized()
 			anim.rotation_track_insert_key(rot_tracks[b], time, local)
 		var off := face * (_gp(src, pelvis, false) - rest_pelvis) * scale
+		if src_root >= 0:   # sur place : la racine qui avance n'entraîne plus le bassin
+			var drift := face * (_gp(src, src_root, false) - _gp(src, src_root, true)) * scale
+			off -= Vector3(drift.x, 0.0, drift.z)
 		var hp := tgt.global_transform * tgt.get_bone_global_rest(hips).origin + off
 		var parent_xf := tgt.global_transform   # les hanches sont la racine du squelette
 		anim.position_track_insert_key(pos_track, time, parent_xf.affine_inverse() * hp)

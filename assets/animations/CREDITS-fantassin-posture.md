@@ -41,3 +41,19 @@ Source : copie glTF « Godot Standard » publiée sur GitHub, https://github.com
 `Death01`, `Punch_Jab`, `Spell_Simple_Shoot` (la main de la UAL tient l'épée à plat : course et attaques Mixamo gardées).
 Course, attaques, dash, mort, lancer et ultime ne changent pas. Variantes d'attente (`posture/idle_*`) gardées.
 UAL 2 et Mixamo : non accessibles depuis le cloud (téléchargement bloqué, compte requis).
+
+## Clips dédiés du kit et de la locomotion (2026-12-09, audit AAA constat 9)
+
+`assets/animations/fantassin_kit.res` (ancien squelette) puis `fantassin_tripo_kit.res` (modèle Tripo, en jeu) :
+chaque pièce du kit a son geste, joué à vitesse 1 (`src/gameplay/player/hero_animator.gd > KIT_CLIPS`). Clips
+**copiés** (reciblés, tranchés) depuis deux banques CC0 de Quaternius, téléchargées le 2026-12-09 sur OpenGameArt
+(hors dépôt) ; crédit donné par courtoisie.
+
+| Banque | Licence | Source | Clips → pièce |
+|---|---|---|---|
+| Universal Animation Library 2 (Standard) | CC0 1.0 (`License.txt` de l'archive) | https://opengameart.org/content/universal-animation-library-2 | `Sword_Regular_A` → coup 1 ; `Sword_Regular_B` → coup 2 ; `Sword_Regular_C` → Lame montante, Estoc chargé (tenue et fente) ; `Melee_Hook` → Moulinet ; `Sword_Dash_RM` → attaque en dash ; `Shield_Dash_RM` → dash ; `OverhandThrow` → Lame boomerang ; `Idle_Shield_Break` → gros coup reçu |
+| Universal Animation Library (Standard) | CC0 1.0 (`License.txt` de l'archive) | https://opengameart.org/content/universal-animation-library | `Sword_Attack` → finisher ; `Jump_Start` → impulsion ; `Jump_Land` → réception ; `Hit_Chest` → coup reçu de face |
+
+Démarrage et arrêt de course : composés par `tools/art/fabriquer_kit_fantassin.gd` (garde `Sword_Idle` ↔ course
+Mixamo, buste penché, genoux fléchis). Chaîne : `recibler_ual_fantassin.gd` (UAL → ancien squelette, sur place) →
+`fabriquer_kit_fantassin.gd` (tranches à vitesse 1, moment d'impact mesuré) → `cuire_animations_tripo.gd -- kit`.
