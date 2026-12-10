@@ -40,23 +40,56 @@ du placement fin (le bot recule parfois contre un mur ou dans une zone dangereus
 Les morts ne terminent pas la mesure : la partie reçoit autant de vies que nécessaire, et la défaite réelle
 (3e mort en solo) est notée à son heure dans `real_defeat`.
 
-## Banc d'essai au mannequin (2026-12-02)
+## Banc d'essai au mannequin (2026-12-02, refait le 2026-12-08)
 
-`banc_mannequins.gd` mesure dans le jeu les dégâts par seconde de chaque kit, au niveau 1 sans objet ni ultime. Il fait
-trois essais : une cible au gabarit du Contremaître (boss), 8 mannequins serrés (groupe) et 8 étalés (vague). Il donne
-aussi la part des dégâts par source (combo, finisher, compétence, passif). Ses chiffres vont dans
-`assets/data/heroes/<id>.json > balance > measured` : ils recalent le modèle des tests
-(`tests/balance/balance_model.gd > calibration`) et vérifient le profil de dégâts par rôle
-(`heroes/roles.json > damage_profile`, `tests/unit/heroes/heroes_balance_test.gd`). Relancer le banc après tout
-changement de kit. Une passe prend environ 30 secondes.
+`banc_mannequins.gd` mesure dans le jeu les dégâts de chaque kit, au niveau 1 sans objet ni ultime. Cinq essais :
+
+| Essai | Ce qu'il mesure |
+|---|---|
+| cible | DPS sur une cible au gabarit du Contremaître (boss) |
+| groupe | DPS sur 8 mannequins serrés et figés |
+| vague | DPS sur 8 mannequins étalés et figés (affiché seulement) |
+| meute | DPS sur 8 Faucheurs aux PV sans fin qui convergent sur le héros, qui reste sur place |
+| nettoyage | secondes pour tuer une vraie vague (10 Faucheurs, 2 Tanks, PV réels) qui converge |
+
+Dans la meute et le nettoyage, le héros ne subit aucun dégât (comme au hub) : on mesure ses coups, pas sa survie.
+Les gemmes d'XP sont retirées (pas de montée de niveau pendant l'essai).
+
+Le bot joue plusieurs **tactiques** par héros (`TACTICS`) :
+
+| Tactique | Héros | Geste |
+|---|---|---|
+| base | tous | clic toutes les 9 images, compétence toutes les 61 (bot du 2026-12-02) |
+| charge | tous | clic maintenu jusqu'à pleine charge, relâché (Estoc, Poussée, Éventail, Élan) |
+| rappel | Fantassin | rappelle la lame 18 images après le lancer, la relance dès qu'elle est prête |
+| plongeon | Fantassin, Demain-9 | saut, clic en l'air (Estoc plongeant, Piqué), puis clic |
+| belier | Brèche | dash vers la cible avec un clic pendant le dash (onde à l'arrivée) |
+| proche | Demain-9 | se tient plus près de la cible (l'élan de ses coups l'éloigne) |
+
+Gestes communs : le Sceau de Sévère est visé au pied de la cible ; Brèche relance les remparts 6 images après
+avoir posé sa garde (depuis l'audit du 2026-12-05, la garde interdit le combo) ; pendant le nettoyage, le bot contourne
+un Tank qui lui fait face (son bouclier avant retire l'essentiel des coups).
+
+Ce qui va dans `assets/data/heroes/<id>.json > balance > measured` :
+- `boss_dps_l1` (cible, tactique base), réparti en `boss_melee_dps_l1` (combo + finisher) et `boss_skill_dps_l1` ;
+- `wave_dps_l1` : moyenne de groupe et meute (tactique base) ;
+- `clear_s_l1` : temps de nettoyage (tactique base) ;
+- `expert_boss_dps_l1`, `expert_wave_dps_l1`, `expert_clear_s_l1` : meilleure tactique par essai (plafond de maîtrise).
+
+Ces mesures recalent le modèle des tests (`tests/balance/balance_model.gd > calibration`), la jauge de déséquilibre
+(`tests/unit/bosses/boss_stagger_kits_test.gd`) et le profil de dégâts par rôle (`heroes/roles.json >
+damage_profile`, `tests/unit/heroes/heroes_balance_test.gd`). L'axe « wave » du profil lit le temps de nettoyage
+quand `damage_profile.wave_metric` vaut `clear`, sinon `wave_dps_l1`. Relancer le banc après tout changement de kit.
+Une passe complète prend environ 3 min 30.
 
 ```
 <godot> --headless --path . --fixed-fps 60 --audio-driver Dummy -s res://tools/balance/banc_mannequins.gd \
-  -- /tmp/banc.json [fantassin,severe] [secondes=20] [trace]
+  -- /tmp/banc.json [fantassin,severe] [secondes=20] [tactiques=base,charge] [trace]
 ```
 
-Limite connue : la « vague » du banc est figée. De vrais ennemis convergent vers le héros, ce qui sous-estime les zones
-posées au sol comme le Sceau de Sévère. Pour la vague, les parties mesurées font foi.
+Limites connues : le bot ne fuit pas et ne coince pas un Tireur qui recule (pas de Tireur dans le nettoyage) ; la
+tactique « charge » ne joue que des charges pleines ; d'une passe à l'autre, quelques résultats varient de 1 à 3 %
+(physique des ennemis qui convergent).
 
 ## Calculs multijoueur (2026-11-21)
 

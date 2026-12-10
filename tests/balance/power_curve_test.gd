@@ -15,7 +15,9 @@ const PROFILE_DRIFT := 0.1
 ## 2026-12-03 (Faille Instable, décision de Juan David) : Sévère était déjà à ×0.99 pour une bande 0.80-0.90 (limite
 ## 1.00 avec la tolérance) ; un 5e événement rebat les tirages des 40 graines (l'or des coffres n'y change rien,
 ## vérifié à 0) et le passe à ×1.07. Écart réel du kit, noté comme connu ; le réglage de Sévère reste à faire.
-const KNOWN_LATE_GAPS := {"demain_9": "bas", "severe": "haut"}
+## 2026-12-09 (banc du 2026-12-08 sur les kits corrigés par l'audit des héros : Éventail, Sceau, Consumé) : le modèle
+## recalé met Sévère à ×0.99, de nouveau à la limite de sa bande sans la dépasser ; seul Demain-9 reste hors bande.
+const KNOWN_LATE_GAPS := {"demain_9": "bas"}
 const REPORT_MINUTES: Array[float] = [5.0, 10.0, 15.0, 20.0, 25.0]
 
 

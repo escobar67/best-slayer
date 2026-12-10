@@ -44,6 +44,8 @@
 	"damage_profile": {
 		"_doc": "Profil de dégâts par rôle (décision de Juan David, 2026-12-02 : « il est normal que tous les persos ne fassent pas les mêmes dégâts […] il y a un vrai juste milieu à avoir »). Rapports au héros de référence (power.reference_hero) des DPS mesurés au banc d'essai (heroes/<id>.json > balance > measured) : boss = cible unique, wave = groupe et vague. [min, max]. Un rôle absent n'a pas encore de profil. solo_boss_floor_mult : en solo, aucun héros ne met plus de ce multiple de la durée maximale visée pour tuer un boss (GDD Boss scriptés F1).",
 		"solo_boss_floor_mult": 1.5,
+		"wave_metric": "clear",
+		"_doc_wave_metric": "Axe « wave » du profil (banc du 2026-12-08, point 23 de l'audit complet) : « clear » = vitesse de nettoyage d'une vraie vague aux PV réels qui converge (temps du Fantassin / temps du héros, balance.measured.clear_s_l1) ; « dps » = DPS sur mannequins sans fin (moyenne groupe serré + meute qui converge, wave_dps_l1). Le DPS sur mannequins compte des dégâts perdus sur des cibles déjà mortes en vraie partie (Emprise, combo de Demain-9) : il place Sévère à 0,78 du Fantassin et Demain-9 à 1,35, la vraie vague à 1,28 et 0,80 (Brèche : 0,91 et 1,7). Proposé par Claude, à trancher par Juan David.",
 		"roles": {
 			"combattant": {"boss": [0.95, 1.05], "wave": [0.95, 1.05]},
 			"rempart": {"boss": [0.65, 0.8], "wave": [0.9, 1.0]},
