@@ -168,7 +168,7 @@ func _build() -> void:
 	_close_button = Button.new()
 	_close_button.text = tr("Reprendre la partie")
 	_close_button.custom_minimum_size.y = 42
-	_close_button.add_theme_font_size_override("font_size", 17)
+	_close_button.add_theme_font_size_override("font_size", 18)
 	_close_button.pressed.connect(_close)
 	box.add_child(_close_button)
 	_panel.hide()
@@ -199,13 +199,13 @@ func _fill() -> void:
 		_buttons.append(button)
 		row.add_child(_label(str(item.get("description", "")), 15, DIM))
 		if bool(entry["cursed"]):
-			var curse := _label(tr("Maudit : %s") % str(entry["curse"]), 16, CURSE)
+			var curse := _label(tr("Maudit : %s") % str(entry["curse"]), 18, CURSE)
 			curse.name = "Curse"
 			row.add_child(curse)
-		var pitch := _label(tr("« %s »") % str(entry["pitch"]), 14, DIM)
+		var pitch := _label(tr("« %s »") % str(entry["pitch"]), 18, DIM)
 		pitch.name = "Pitch"
 		row.add_child(pitch)
-		var note := _label("", 15, DIM)
+		var note := _label("", 18, DIM)
 		note.name = "Reason"
 		row.add_child(note)
 	_refresh()

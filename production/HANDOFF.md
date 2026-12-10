@@ -22,6 +22,13 @@
   l'ancien réglage). Planche `production/qa/evidence/fumee-combat-2026-12-10/planche-avant-apres.jpg`. Remesure de la
   couverture du héros par ses effets (`couverture-fantassin-lot2-avant.md`) : « attaque après dash » 18 %, le
   dépassement à 52 % noté le 2026-12-09 ne se reproduit plus. À juger en jeu (GPU) : fumée sur le Radôme de jour.
+- 2026-12-10 (Claude, fil « Audit AAA : lot de constats 3 ») : **constat 23 étendu à tous les écrans** : 46 tailles
+  de texte sous 18 px relevées à 18 (accueil, lancement, chargement, salon coop, hub, marchand, méta, crédits,
+  entraînement, `levelup_ui` hors bande, `arena.tscn` Items) ; garde-fou `text_size_floor_test.gd` sur tout `src/ui`
+  et `hub.gd` (exempté : `net_debug_overlay.gd`). Cartes d'amélioration : la ligne de rareté ne se coupe plus au
+  milieu du nom (« SUPER » / « RARE »), `LevelupCard.rarity_text` (espaces insécables), test
+  `levelup_rarity_line_test.gd`. Revérifié sur main : 18 (hub, plus de chevauchement). Captures
+  `production/qa/evidence/textes-18px-2026-12-10/`. Aucune donnée JSON touchée (pas de data_version).
 - 2026-12-10 (Claude, retours en jeu sur les boss + Tireur) : **Mère-Crachat** : vrai laser depuis l'os `canon`
   (`src/vfx/laser_beam_fx.gd`, bloc `jet > beam` de `bosses.json`, `MereCrachat.beam_reach`), canon rigide qui rentre
   avant la fermeture de la bouche (`rig_boss_tripo.py`), pieds plantés par IK et clips de crapaud (saut « hop », écrasement
