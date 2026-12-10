@@ -23,6 +23,14 @@
   seulement par `src/vfx/telegraph_decal.gd`, aucune scène). Pire cas 8 × 55 = 440 particules (budget 450).
   Régression testée (`test_lightning_charge_is_born_where_the_caller_places_the_zone`, vue rouge sur l'ancien code).
   Preuves : `production/qa/evidence/vfx-aaa-zones-v2-2026-12-10/`. data_version 182.
+- 2026-12-10 (Claude, audit AAA constat 11, fin) : **objets ramassés dans un fil discret à gauche**, au-dessus des
+  offres en réserve, au lieu des bandeaux du haut-centre (« PUISSANCE BRUTE », « ÉRUPTION ARDENTE » empilés en combat).
+  Une ligne par objet (nom à la couleur de rareté, effet dessous, plaque sombre), 3 au plus, 3 s chacune ; le fil
+  attend pendant une pause. Nouveau `src/ui/hud_pickup_feed.gd`, branché dans `hud.gd > _on_item_added` ; réglages
+  `hud.json > pickup_feed` ; `data_version` 185. Les vagues, événements, boss et transformations restent dans le
+  bandeau. Tests `tests/unit/ui/hud_pickup_feed_test.gd` (3 cas) et `hud_announce_test.gd` (ramassage hors bandeau, à
+  gauche). Captures (`tools/qa/capture_texte_objet.gd`, Radôme) : `production/qa/evidence/fil-objets-2026-12-10/`
+  (1600×900 avant/après, 1280×720). Constat 11 clos.
 - 2026-12-10 (Claude, audit AAA constat 11, suite de #274) : **6 chiffres de dégâts au plus à l'écran, les plus gros
   gardés.** Un nouveau chiffre plus gros que le plus petit affiché le remplace (fondu 0,08 s), sinon il n'apparaît pas ;
   la cible garde son regroupement, donc ses coups suivants s'additionnent et peuvent reprendre une place.

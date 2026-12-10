@@ -50,7 +50,8 @@ func test_four_simultaneous_announces_do_not_overlap() -> void:
 				"lignes %d et %d se chevauchent : %s / %s" % [i, j, rects[i], rects[j]]).is_false()
 
 
-func test_pickup_is_announced_in_the_band_not_in_the_world() -> void:
+## Audit AAA 2026-12-09, constat 11 : le ramassage quitte le bandeau du haut pour le fil du bas gauche.
+func test_pickup_goes_to_the_bottom_left_feed_not_the_band_nor_the_world() -> void:
 	# Arrange
 	var player := get_tree().get_first_node_in_group("player")
 	var world := player.get_parent()
@@ -60,7 +61,12 @@ func test_pickup_is_announced_in_the_band_not_in_the_world() -> void:
 		"rarity": "rare"})
 	await get_tree().process_frame
 	# Assert
-	assert_array(_titles()).contains(["Puissance brute"])
+	var feed: Control = hud.get("pickup_feed")
+	assert_array(feed.call("titles")).contains(["Puissance brute"])
+	assert_array(_titles()).not_contains(["Puissance brute"])
+	var vp := hud.get_viewport().get_visible_rect().size
+	var r := feed.get_global_rect()
+	assert_bool(r.position.x < vp.x * 0.4 and r.end.y > vp.y * 0.7).override_failure_message(str(r)).is_true()
 	assert_int(world.find_children("*", "Label3D", false, false).size()).is_equal(before)
 
 
