@@ -22,9 +22,20 @@ func after_test() -> void:
 	Rng.end_match()
 
 
-func test_each_rigged_model_has_a_skeleton_and_the_six_clips() -> void:
+## Tous les modèles riggés : procéduraux (build_enemies.py) et Tripo (rig_ennemis_tripo.py).
+func _rigged_paths() -> Dictionary:
+	var out := {}
 	for id: String in EnemyShapes.RIGGED_MODELS:
-		var scene := load(EnemyShapes.RIGGED_MODELS[id]) as PackedScene
+		out[id] = EnemyShapes.RIGGED_MODELS[id]
+	for id: String in EnemyShapes.TRIPO_MODELS:
+		out[id + " (tripo)"] = EnemyShapes.TRIPO_MODELS[id]
+	return out
+
+
+func test_each_rigged_model_has_a_skeleton_and_the_six_clips() -> void:
+	var paths := _rigged_paths()
+	for id: String in paths:
+		var scene := load(paths[id]) as PackedScene
 		assert_object(scene).override_failure_message("modèle riggé manquant : " + id).is_not_null()
 		var model: Node = auto_free(scene.instantiate())
 		assert_object(model.find_child("*", true, false) as Node).is_not_null()
@@ -37,8 +48,9 @@ func test_each_rigged_model_has_a_skeleton_and_the_six_clips() -> void:
 
 
 func test_each_rigged_model_fits_the_budget() -> void:
-	for id: String in EnemyShapes.RIGGED_MODELS:
-		var model: Node = auto_free((load(EnemyShapes.RIGGED_MODELS[id]) as PackedScene).instantiate())
+	var paths := _rigged_paths()
+	for id: String in paths:
+		var model: Node = auto_free((load(paths[id]) as PackedScene).instantiate())
 		var tris := 0
 		var surfaces := 0
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -54,7 +66,9 @@ func test_each_rigged_model_fits_the_budget() -> void:
 func test_rigged_model_is_preferred_and_static_model_kept_as_fallback() -> void:
 	for id: String in EnemyShapes.RIGGED_MODELS:
 		assert_bool(ResourceLoader.exists(EnemyShapes.MODELS[id])).is_true()
-		assert_str(EnemyShapes.model_scene(id).resource_path).is_equal(EnemyShapes.RIGGED_MODELS[id])
+		var expected: String = EnemyShapes.TRIPO_MODELS[id] \
+			if EnemyShapes.tripo_models_enabled() and EnemyShapes.TRIPO_MODELS.has(id) else EnemyShapes.RIGGED_MODELS[id]
+		assert_str(EnemyShapes.model_scene(id).resource_path).is_equal(expected)
 
 
 func test_clip_follows_ai_phase() -> void:

@@ -19,6 +19,14 @@ const RIGGED_MODELS := {
 	"tank": "res://assets/models/enemies/enm_tank_rig.glb",
 	"petard": "res://assets/models/enemies/enm_petard_rig.glb",
 }
+## Modèles Tripo riggés (2026-12-09, tools/blender/rig_ennemis_tripo.py, option « mixte » choisie par Juan David) :
+## Pétard et Tank sur les os et clips de build_enemies.py, Faucheur sur l'humanoïde Tripo (clips reportés).
+## Prioritaires sur RIGGED_MODELS quand enemies.json > modeles_tripo > actif est vrai (faux = retour aux anciens).
+const TRIPO_MODELS := {
+	"faucheur": "res://assets/models/enemies/enm_faucheur_tripo_rig.glb",
+	"tank": "res://assets/models/enemies/enm_tank_tripo_rig.glb",
+	"petard": "res://assets/models/enemies/enm_petard_tripo_rig.glb",
+}
 ## Repli : modèles statiques d'après les concepts du moodboard (TRELLIS, allégés), bougés par enemy_motion.gd.
 const MODELS := {
 	"faucheur": "res://assets/models/enemies/enm_faucheur.glb",
@@ -36,12 +44,26 @@ static var _scenes := {}
 ## Scène du modèle de `id` (chargée une fois) : le modèle riggé s'il existe, sinon le statique, sinon null.
 static func model_scene(id: String) -> PackedScene:
 	if not _scenes.has(id):
-		var scene: PackedScene = null
-		for table: Dictionary in [RIGGED_MODELS, MODELS]:
-			if scene == null and table.has(id) and ResourceLoader.exists(table[id]):
-				scene = load(table[id]) as PackedScene
-		_scenes[id] = scene
+		var path := model_path(id)
+		_scenes[id] = load(path) as PackedScene if path != "" else null
 	return _scenes[id]
+
+
+## Chemin du modèle de `id` : Tripo (si activé dans les données), sinon riggé, sinon statique, sinon "".
+static func model_path(id: String) -> String:
+	var tables: Array[Dictionary] = [RIGGED_MODELS, MODELS]
+	if tripo_models_enabled():
+		tables.push_front(TRIPO_MODELS)
+	for table: Dictionary in tables:
+		if table.has(id) and ResourceLoader.exists(table[id]):
+			return table[id]
+	return ""
+
+
+## Interrupteur des modèles Tripo (enemies.json > modeles_tripo > actif).
+static func tripo_models_enabled() -> bool:
+	var block: Dictionary = GameData.get_domain("enemies").get("modeles_tripo", {})
+	return bool(block.get("actif", false))
 
 
 ## Charge à l'avance les quatre modèles (début de partie), pour que la première vague ne saccade pas.
