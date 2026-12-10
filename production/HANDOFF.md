@@ -3075,6 +3075,7 @@
   `tests/integration/bosses/boss_tripo_rigs_test.gd`. Analyse des attaques, notes « trop de projectiles » de la
   Mère-Crachat et écart GDD sur l'Astrarique en giga boss final : `design/art/squelettes-boss-tripo.md`. Reste : avis
   de Juan David sur les déformations, clips, matériaux.
+- 2026-12-10 (Claude, audit AAA constat 6, Radôme) : **éclairage en couches et îlots de props, jour céleste gardé** — soleil plus bas et plus chaud (`look_aaa > sun_*`), contre-jour froid sans ombre (`rim_*`), 8 projecteurs en bord de piste derrière le muret (`decor_detail > floodlights`, `accent_*`), ambiante 0,32 → 0,18, brouillard de hauteur toutes qualités, courbe en S dans un profil `radome` (= day + `s_stops`, télégraphes du jour via `telegraph_profile`), 4 îlots bas à 11-15 m (fûts, caisses, parabole, poutrelles ; `arena_radome.json > islands`, constructeur partagé `fonderie_islands.gd`) ; data_version 181 ; tests verts (`tests/integration/levels/radome_islands_test.gd`), planche `production/qa/evidence/eclairage-radome-2026-12-10/` ; branche `claude/project-thread-uqky62-eclairage-radome` poussée, PR à ouvrir (`fonderie_islands.gd` et `arena_grade.gd > curve` sont aussi dans la PR Fonderie : garder la version du Radôme, qui ajoute les fûts et la parabole) ; suite : valider en jeu, projecteurs peu visibles de jour.
 
 ## En cours
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
