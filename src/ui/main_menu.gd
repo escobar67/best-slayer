@@ -244,7 +244,7 @@ func _ready() -> void:
 		_style_menu_column(box)
 	_wire_menu_feedback(box)
 	# Statistiques du profil : pied de page discret au-dessus de la version (plus dans la colonne du menu)
-	_stats = _label("", 15, Color(IVORY_DIM, 0.62))
+	_stats = _label("", 18, Color(IVORY_DIM, 0.62))
 	_stats.name = "StatsLabel"
 	_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	add_child(_stats)
@@ -380,7 +380,7 @@ func _build_roster_panel() -> void:
 	_roster_panel.add_child(_choose_button)
 	_back_hero = _button(tr("menu.back"), _close_roster)
 	_back_hero.custom_minimum_size = Vector2(120, 40)
-	_back_hero.add_theme_font_size_override("font_size", 16)
+	_back_hero.add_theme_font_size_override("font_size", 18)
 	_place(_back_hero, Rect2(0.025, 0.035, 0.09, 0.055))
 	_roster_panel.add_child(_back_hero)
 	var actions := HBoxContainer.new()
@@ -551,7 +551,7 @@ func _build_launch_settings() -> VBoxContainer:
 	for mode: String in LaunchModel.MODES:
 		var b := _button(LaunchModel.MODES[mode], _pick_mode.bind(mode))
 		b.custom_minimum_size = Vector2(0, 40)
-		b.add_theme_font_size_override("font_size", 13)
+		b.add_theme_font_size_override("font_size", 18)
 		UiTheme.compact_button(b, 6)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.toggle_mode = true
@@ -570,23 +570,23 @@ func _build_launch_settings() -> VBoxContainer:
 		var b := _button(str(DifficultyRules.level(waves, id).get("label", id)), _set_difficulty.bind(id))
 		b.custom_minimum_size = Vector2(0, 40)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_font_size_override("font_size", 18)
 		UiTheme.compact_button(b)
 		b.toggle_mode = true
 		b.button_group = difficulty_group
 		row.add_child(b)
 		_difficulty_buttons[id] = b
-	_difficulty_info = _left(_label("", 13, Color(0.82, 0.84, 0.9)))
+	_difficulty_info = _left(_label("", 18, Color(0.82, 0.84, 0.9)))
 	_difficulty_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_difficulty_info.custom_minimum_size = Vector2(0, 36)
 	column.add_child(_difficulty_info)
-	column.add_child(_tech(_left(_label(tr("menu.seed"), 16, Color.WHITE))))
+	column.add_child(_tech(_left(_label(tr("menu.seed"), 18, Color.WHITE))))
 	_seed_edit = LineEdit.new()
 	_seed_edit.placeholder_text = tr("menu.seed_hint")
 	_seed_edit.custom_minimum_size = Vector2(0, 36)
-	_seed_edit.add_theme_font_size_override("font_size", 13)
+	_seed_edit.add_theme_font_size_override("font_size", 18)
 	column.add_child(_seed_edit)
-	_seed_error = _left(_label("", 14, Color(1, 0.4, 0.35)))
+	_seed_error = _left(_label("", 18, Color(1, 0.4, 0.35)))
 	_seed_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_seed_error.visible = false
 	column.add_child(_seed_error)
@@ -610,7 +610,7 @@ func _build_map_choice(column: VBoxContainer) -> void:
 		b.name = "Map_" + id
 		b.custom_minimum_size = Vector2(0, 40)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_font_size_override("font_size", 18)
 		UiTheme.compact_button(b)
 		b.toggle_mode = true
 		b.button_group = group
@@ -622,7 +622,7 @@ func _build_map_choice(column: VBoxContainer) -> void:
 	_map_vignette = MapVignette.new()
 	_map_vignette.name = "MapVignette"
 	column.add_child(_map_vignette)
-	_map_info = _left(_label("", 13, Color(0.82, 0.84, 0.9)))
+	_map_info = _left(_label("", 18, Color(0.82, 0.84, 0.9)))
 	_map_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_map_info.custom_minimum_size = Vector2(0, 18)
 	_map_info.visible = false
@@ -719,11 +719,11 @@ func _build_preview(parent: Control) -> void:
 	under.offset_top = 6
 	under.offset_bottom = 36
 	stage.add_child(under)
-	var hint := _label(tr("menu.rotate_hint"), 13, Color(0.75, 0.78, 0.86, 0.8))
+	var hint := _label(tr("menu.rotate_hint"), 18, Color(0.75, 0.78, 0.86, 0.8))
 	under.add_child(hint)
 	var concept_toggle := CheckButton.new()
 	concept_toggle.text = tr("menu.concept_art")
-	concept_toggle.add_theme_font_size_override("font_size", 14)
+	concept_toggle.add_theme_font_size_override("font_size", 18)
 	concept_toggle.toggled.connect(func(show_art: bool) -> void:
 		_preview_frame.visible = not show_art
 		_preview_art.visible = show_art
@@ -1047,7 +1047,7 @@ func _show_data_notice() -> void:
 	if text.is_empty():
 		return
 	_data_notice_shown = true
-	var notice := _label(text, 13, Color(1.0, 0.72, 0.45, 0.9))
+	var notice := _label(text, 18, Color(1.0, 0.72, 0.45, 0.9))
 	notice.name = "DataDegradedLabel"
 	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1118,7 +1118,7 @@ func _style_menu_column(box: VBoxContainer) -> void:
 ## Lien secondaire : largeur fixe d'une colonne de la grille (les deux rangées s'alignent), texte plus petit.
 func _secondary(b: Button) -> void:
 	b.custom_minimum_size = Vector2(SECONDARY_W, 40)
-	b.add_theme_font_size_override("font_size", 17)
+	b.add_theme_font_size_override("font_size", 18)
 	b.clip_text = true
 
 
@@ -1196,7 +1196,7 @@ func _tag(text: String) -> Control:
 	tag.add_theme_stylebox_override("panel", box)
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_font_size_override("font_size", 18)
 	l.add_theme_color_override("font_color", Color(UiTheme.IVORY, 0.6))
 	tag.add_child(l)
 	# Placé une fois dans l'arbre, à sa taille minimale (thème connu), contre le bord droit du lien
@@ -1253,10 +1253,10 @@ func _key_hints() -> Control:
 	cap.content_margin_top = 1
 	cap.content_margin_bottom = 2
 	_hint_cap.add_theme_stylebox_override("normal", cap)
-	_hint_cap.add_theme_font_size_override("font_size", 15)
+	_hint_cap.add_theme_font_size_override("font_size", 18)
 	_hint_cap.add_theme_color_override("font_color", Color(UiTheme.IVORY, 0.9))
 	row.add_child(_hint_cap)
-	var what := _label(tr("menu.hint_confirm"), 16, Color(UiTheme.IVORY, 0.7))
+	var what := _label(tr("menu.hint_confirm"), 18, Color(UiTheme.IVORY, 0.7))
 	row.add_child(what)
 	row.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN

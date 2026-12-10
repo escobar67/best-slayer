@@ -28,7 +28,7 @@ func _ready() -> void:
 	_hint = Label.new()
 	_hint.name = "Hint"
 	_hint.text = tr("practice.hint")
-	_hint.add_theme_font_size_override("font_size", 16)
+	_hint.add_theme_font_size_override("font_size", 18)
 	_hint.add_theme_color_override("font_color", Color(1.0, 0.86, 0.5, 0.9))
 	add_child(_hint)
 	# En bas à gauche, au-dessus des relances : le coin haut gauche porte le compteur d'éliminations du HUD
@@ -154,7 +154,7 @@ func _button(parent: Control, text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(320, 36)
-	b.add_theme_font_size_override("font_size", 16)
+	b.add_theme_font_size_override("font_size", 18)
 	b.pressed.connect(action)
 	parent.add_child(b)
 	return b
