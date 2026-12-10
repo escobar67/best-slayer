@@ -11,6 +11,18 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA constat 16, 2e passe après la planche de la PR 304) : **zones au sol, deuxième
+  passe**. Acide : liquide vivant (bord rongé `acid_bite`, bulles qui gonflent puis crèvent avec un éclair, veines et
+  scintillements, ménisque et écume, anneau de sol attaqué), couche `gerbes` (projections continues), vapeur verte plus
+  dense. Foudre après l'éclat : résidu sombre net, fissures fines en étoile (`crack_count`, `crack_width_m`) qui
+  crépitent, arcs rares. Foudre en charge : l'effet naissait dans `_ready` de `hazard.gd`, avant que l'appelant pose la
+  position, donc au centre de l'arène (l'« arc géant » vers la caméra) ; il naît maintenant à la première image
+  physique, et les arcs restent dans l'anneau (`ring` 0,15-0,6). Feu : deux couches de flammes (cœur haut `tall` 1,9,
+  langues du bord), hauteur tirée au hasard (`tall_jitter`) et balancement (`sway`) ; air qui tremble plus fort
+  (`distortion` 0,02, `ripple`, `fog_disabled`). `fx_telegraph_decal.gdshader` passe en `fog_disabled` (utilisé
+  seulement par `src/vfx/telegraph_decal.gd`, aucune scène). Pire cas 8 × 55 = 440 particules (budget 450).
+  Régression testée (`test_lightning_charge_is_born_where_the_caller_places_the_zone`, vue rouge sur l'ancien code).
+  Preuves : `production/qa/evidence/vfx-aaa-zones-v2-2026-12-10/`. data_version 182.
 - 2026-12-10 (Claude, audit AAA constat 16, retour de Juan David « la flaque feu n'est pas bien ») : **zones au sol
   et coups d'élément refaits en couches**. Nouveau module `src/vfx/aaa/fx_ground_zone.gd`, posé par `hazard.gd` à
   côté de la zone (nœud du groupe `fx`, marqué `fx_local`, jamais répliqué ; le genre vient de la couleur, donc
