@@ -10,6 +10,11 @@ extends SceneTree
 ## déplacement horizontal de l'os `root` (« root motion » des coups de la UAL 2 : la racine avance jusqu'à 3,7 m ; un
 ## clip qui ne l'anime pas garde la valeur du clip précédent) est retiré du bassin, le jeu déplace déjà le héros
 ## (audit AAA 2026-12-09, constat 9).
+## `--cible=<scène>` (premier argument, facultatif) : autre squelette Mixamo cible, par exemple le modèle Tripo d'un
+## héros du roster (`res://assets/models/characters/chr_breche_tripo.tscn`, os préfixés « mixamorig_ ») ; les pistes
+## sont écrites par rapport à la racine de son lecteur (`Rig/RosterMotion`). Défaut : ancien squelette du Fantassin.
+##   godot --headless --path . -s tools/art/recibler_ual_fantassin.gd -- --cible=res://…/chr_breche_tripo.tscn \
+##     <UAL.glb> <sortie.res> Push_Loop Melee_Hook
 
 const TARGET := "res://assets/models/characters/chr_fantassin_anim.glb"
 const MAP := {
@@ -46,6 +51,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	var target := TARGET
+	if not args.is_empty() and args[0].begins_with("--cible="):
+		target = args[0].trim_prefix("--cible=")
+		args = args.slice(1)
 	if args.size() < 3:
 		push_error("usage : -- <UAL.glb> <sortie.res> <clip>…")
 		quit(1)
@@ -61,10 +70,12 @@ func _run() -> void:
 	if src.find_bone("pelvis") < 0 and src.find_bone("DEF-hips") >= 0:
 		_alias = RIGIFY
 	var src_player := src_root.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
-	var tgt_root := (load(TARGET) as PackedScene).instantiate() as Node3D
+	var tgt_root := (load(target) as PackedScene).instantiate() as Node3D
 	root.add_child(tgt_root)
 	var tgt := tgt_root.find_child("Skeleton3D", true, false) as Skeleton3D
-	var tgt_player := tgt_root.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var tgt_player := tgt_root.find_child("RosterMotion", true, false) as AnimationPlayer
+	if tgt_player == null:
+		tgt_player = tgt_root.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	var sk_path := str(tgt_player.get_node(tgt_player.root_node).get_path_to(tgt))
 	var out := AnimationLibrary.new()
 	if ResourceLoader.exists(args[1]):
@@ -106,7 +117,13 @@ func _forward(sk: Skeleton3D, foot: String, toe: String) -> Vector3:
 func _retarget(src: Skeleton3D, sp: AnimationPlayer, clip: String, tgt: Skeleton3D, sk_path: String) -> Animation:
 	var a := sp.get_animation(clip)
 	# Orientation : la source peut regarder ailleurs que la cible
-	var face := Quaternion(_forward(src, str(_alias.get("foot_l", "foot_l")), str(_alias.get("ball_l", "ball_l"))), _forward(tgt, "mixamorig_LeftFoot", "mixamorig_LeftToeBase"))
+	var src_fwd := _forward(src, str(_alias.get("foot_l", "foot_l")), str(_alias.get("ball_l", "ball_l")))
+	var tgt_fwd := _forward(tgt, "mixamorig_LeftFoot", "mixamorig_LeftToeBase")
+	var face := Quaternion(src_fwd, tgt_fwd)
+	if src_fwd.dot(tgt_fwd) < -0.999:
+		# Sens opposés : l'arc entre deux vecteurs opposés n'a pas d'axe défini (le modèle se retrouvait la tête en
+		# bas, Demain-9) ; demi-tour autour de la verticale
+		face = Quaternion(Vector3.UP, PI)
 	var tb := {}
 	var align := {}
 	for s: String in MAP:
