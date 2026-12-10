@@ -75,6 +75,8 @@ const VIDEO_DEFAULTS := {
 ## Volumes linéaires 0..1 (compatibles avec l'ancien user://settings.cfg)
 const AUDIO_DEFAULTS := {"master": 1.0, "music": 0.7, "sfx": 1.0, "ui": 0.8}
 const GAMEPLAY_DEFAULTS := {"mouse_sensitivity": 0.0025, "gamepad_sensitivity": 2.6, "invert_y": false, "screen_shake": 1.0,
+	# Vibrations de la manette 0..1 (audit AAA 2026-12-09, impacts ; feedback.json > haptics)
+	"vibration": 1.0,
 	"hitstop": true, "photosensitive": false, "number_size": 1.0,
 	# Plans de caméra des arrivées, morts et relèves (2026-11-25, porte G3) : "full", "reduced" ou "off"
 	"cinematic_camera": "full",

@@ -1777,6 +1777,9 @@ msgstr "Inverser l'axe vertical"
 msgid "options.secousse_de_l_ecran"
 msgstr "Secousse de l'écran"
 
+msgid "options.vibrations"
+msgstr "Vibrations de la manette"
+
 msgid "options.arret_sur_image_a"
 msgstr "Arrêt sur image à l'impact"
 
