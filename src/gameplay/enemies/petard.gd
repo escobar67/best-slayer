@@ -74,6 +74,7 @@ func _explode(at: Vector3, killed_during_fuse: bool) -> void:
 	Audio.play("explosion", at)
 	blast(at, radius, damage, true, blast_knockback, credit)
 	Fx.ring(get_parent(), at, radius, Color(1.0, 0.55, 0.12, 0.95))
+	Fx.explosion(get_parent(), at, radius)   # boule de feu en planches animées (audit AAA 2026-12-09, constat 16)
 	Feedback.shake_near("petard_explosion", at)   # trauma qui baisse avec la distance (feedback.json > shake_near)
 
 
