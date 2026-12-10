@@ -23,6 +23,17 @@
   seulement par `src/vfx/telegraph_decal.gd`, aucune scène). Pire cas 8 × 55 = 440 particules (budget 450).
   Régression testée (`test_lightning_charge_is_born_where_the_caller_places_the_zone`, vue rouge sur l'ancien code).
   Preuves : `production/qa/evidence/vfx-aaa-zones-v2-2026-12-10/`. data_version 182.
+- 2026-12-10 (Claude, fil « Ajouter un accès test aux boss », demande de Juan David) : **mode Entraînement** façon
+  Practice Tool, pour voir les boss sans jouer 20 manches. **Éditeur Godot seulement** (`OS.has_feature("editor")`,
+  `src/gameplay/match/practice_rules.gd`) : jamais dans un export, debug ou release. Accueil → « Entraînement (test des
+  boss) » (ligne à part sous Hub / Cour / Crédits) → arène de la carte choisie, sans vagues ni mutateurs, 999 vies.
+  **F1** ouvre le panneau (`src/ui/practice_panel.gd`, le jeu continue derrière) : invoquer Contremaître, Mère-Crachat,
+  Grand Recycleur ou Astrarique (PV et dégâts normaux, `wave_manager.gd > practice_spawn_boss`), retirer le boss,
+  invincible (`hub_mode` : invulnérable + ultime rechargé), dégâts ×1/×3/×10 et recharges rapides (modificateurs du
+  bloc de stats, source `practice`), +1 niveau (offre de niveau normale). Fin de partie non inscrite au profil
+  (`MatchServer.practice`), pas de suspension. Aucune donnée ni règle de combat touchée. Tests
+  `tests/unit/match/practice_rules_test.gd`, `tests/integration/match/practice_mode_test.gd` ; captures
+  `tools/qa/capture_entrainement.gd` → `production/qa/evidence/entrainement-2026-12-10/`.
 - 2026-12-09 (Claude, audit AAA constat 8, lot 1) : **légendaires génériques qui changent le jeu** : les 6 légendaires
   de famille deviennent Lame du Carnage (victimes qui explosent), Lame-tempête (onde tranchante tous les 6 coups),
   Cœur de titan (onde qui soigne sous 35 % de PV), Carapace d'épines (renvoi + étourdissement au contact), Catalyseur

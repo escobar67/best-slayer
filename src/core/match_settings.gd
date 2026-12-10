@@ -30,6 +30,9 @@ var intro := false
 var players: Array = []
 ## Mode d'équipe transmis à `MatchServer.start` : "solo" (défaut), "coop" ou "pvp" (plan multijoueur E02b, E03a).
 var team_mode := "solo"
+## Mode Entraînement (outil de test, `practice_rules.gd`) : arène sans vagues, panneau F1 pour invoquer les boss et
+## renforcer le héros. Pris en compte seulement depuis l'éditeur ; le directeur de vagues le remet à faux en le lisant.
+var practice := false
 
 
 ## Revient au solo classique (aucun joueur supplémentaire, mode d'équipe « solo »).

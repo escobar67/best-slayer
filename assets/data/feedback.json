@@ -65,6 +65,7 @@
 	"shake_max_roll_deg": 2.0,
 	"shake_decay_per_s": 2.5,
 	"dash_fov_kick": 12.0,
+	"haptics": {"_doc": "Vibrations de la manette (haptics_model.gd) : trauma de secousse → moteur léger (× weak_k) et lourd (au-delà de strong_from, × strong_k), durée de min_s à max_s (s) ; rien sous min_trauma ; × Options > Vibrations ; enabled false = coupé.", "enabled": true, "min_trauma": 0.12, "weak_k": 0.9, "strong_from": 0.35, "strong_k": 1.0, "min_s": 0.06, "max_s": 0.22},
 	"flash": {
 		"enemy_s": 0.15,
 		"hero_hurt": "#E0331F",

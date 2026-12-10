@@ -259,9 +259,12 @@ func update_shoulder(delta: float) -> void:
 
 # --- Secousse et kick -------------------------------------------------------------
 
-## Ajoute `amount` de traumatisme à la secousse (plafonné à 1).
+## Ajoute `amount` de traumatisme à la secousse (plafonné à 1). Le héros local fait aussi vibrer sa manette de la
+## même force (`Feedback.rumble`, Options > Vibrations) : jamais pour un coéquipier ni un bot.
 func add_shake(amount: float) -> void:
 	shake = minf(shake + amount, 1.0)
+	if _h != null and bool(_h.get("is_local")):
+		Feedback.rumble(amount)
 
 
 ## Coup de caméra directionnel (« kick ») d'un coup du héros : `kind` = "light", "crit" ou "finisher"
