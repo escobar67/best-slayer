@@ -71,7 +71,7 @@ func _ready() -> void:
 	var hint := Label.new()
 	hint.text = tr("credits.scroll_hint")
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 17)
+	hint.add_theme_font_size_override("font_size", 18)
 	hint.add_theme_color_override("font_color", DIM)
 	add_child(hint)
 	# Boutons sur une seule ligne : haut / bas restent libres pour faire défiler

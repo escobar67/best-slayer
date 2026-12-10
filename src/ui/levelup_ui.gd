@@ -316,7 +316,7 @@ func _apply_layout(band: bool) -> void:
 	_reroll_button.visible = not band
 	_compare.visible = not band
 	_title.add_theme_font_size_override("font_size", BAND_TITLE_SIZE if band else 38)
-	_queue_label.add_theme_font_size_override("font_size", BAND_TEXT_SIZE if band else 14)
+	_queue_label.add_theme_font_size_override("font_size", BAND_TEXT_SIZE if band else UiTheme.TEXT_SECONDARY_MIN)
 	_cards.add_theme_constant_override("separation", 14 if band else 22)
 	_band_row.visible = band
 	_column.visible = not band
