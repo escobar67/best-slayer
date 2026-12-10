@@ -245,6 +245,8 @@ void fragment() {
 		float behind = mix(fill_tail, 1.0, clamp(tw / max(prog, 0.001), 0.0, 1.0));
 		filled *= mix(behind, 1.0, live);
 		float front = exp(-pow((tw - prog) * size_m / front_m, 2.0)) * step(0.001, prog) * (1.0 - live);
+		// Front cassé par plaques (2026-12-10) : une vague de chaleur qui avance, jamais un anneau blanc continu
+		front *= smoothstep(0.3, 0.7, vnoise(p * 1.3 + vec2(seed * 2.3, -TIME * 0.9)));
 
 		// Matière de l'élément
 		vec2 q = p / max(pattern_m, 0.1) + vec2(seed * 3.7, seed * 1.3);
@@ -287,7 +289,7 @@ void fragment() {
 		// Bord : cœur fin qui grésille + halo ; ligne fantôme intérieure
 		float crackle = 1.0 - edge_flicker + edge_flicker * vnoise(vec2(along_edge * 4.0 + seed, TIME * 7.0));
 		// Bord éteint par plaques qui dérivent : des braises le long du contour, pas une ligne continue
-		crackle *= mix(1.0, smoothstep(0.35, 0.65, vnoise(vec2(along_edge * 0.6 + seed * 3.0, TIME * 0.5))), edge_breakup);
+		crackle *= mix(1.0, smoothstep(0.35, 0.65, vnoise(p * 0.8 + vec2(seed * 3.0, TIME * 0.5))), edge_breakup);
 		float edge_core = (1.0 - smoothstep(edge_m * 0.5, edge_m, edge_d)) * crackle;
 		float edge_glow = exp(-max(edge_d, 0.0) / glow_m) * mix(1.0, crackle, 0.6);
 		float ghost = 1.0 - smoothstep(0.0, edge_m * 0.45, abs(edge_d - ghost_m));
@@ -304,8 +306,9 @@ void fragment() {
 				+ ghost_alpha * ghost;
 		// Deux sortes de chaleur : le bord et le front blanchissent (cœur chauffé à blanc) ; le motif, les ondes, la ligne
 		// fantôme et la pulsation finale brillent dans la couleur de l'élément, sans délaver l'intérieur
-		float hot_white = clamp(edge_core * charge * (1.0 + pulse) + front, 0.0, 1.0);
-		float hot_col = clamp(pattern_hot * tex_hot + flow * 0.4 + ghost * 0.5 + pulse * edge_glow, 0.0, 1.0);
+		// Seul le bord (déjà cassé par plaques) blanchit ; le front brille dans la couleur de l'élément
+		float hot_white = clamp(edge_core * charge * (1.0 + pulse), 0.0, 1.0);
+		float hot_col = clamp(pattern_hot * tex_hot + flow * 0.4 + ghost * 0.5 + pulse * edge_glow + front, 0.0, 1.0);
 		// Après le coup : la zone flambe puis se consume par plaques, bord de braise sur la ligne qui recule
 		if (rel > 0.0) {
 			float n = fbm(p * 1.1 + seed);

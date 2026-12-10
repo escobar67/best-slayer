@@ -1,7 +1,7 @@
 // Sol d'une zone de danger (retour AAA du 2026-12-10 : « la flaque feu n'est pas bien ») : plaque horizontale posée sur
 // le sol sous la zone, qui la peint en plusieurs couches. Visuel local (ADR-0005), réglages `feedback.json > zones`.
-//   kind 0 = feu (flaque de l'Incendiaire) : sol carbonisé, veines de lave qui pulsent, bord qui brûle (liseré presque
-//            blanc, puis orange), marques de brûlure étoilées qui débordent, lueur au-delà du bord.
+//   kind 0 = feu (flaque de l'Incendiaire) : sol carbonisé, veines de lave qui pulsent, bord qui brûle par plaques
+//            (plus de liseré continu depuis le 2026-12-10), marques de brûlure étoilées qui débordent, lueur au-delà du bord.
 //   kind 1 = foudre (explosion de l'Instable) : charge (lueur froide qui gagne le sol du bord vers le centre), puis
 //            résidu bleu-noir qui s'éteint (plus d'arcs ni de fissures en étoile depuis le 2026-12-10).
 //   kind 2 = acide (flaques de la Mère-Crachat, impacts de mortier) : bain vert sombre translucide, bulles qui gonflent
@@ -151,7 +151,9 @@ void fragment() {
 		float heat = clamp(crack * (0.55 + 0.45 * pulse) + molten * 0.45 * (1.0 - v.x), 0.0, 1.0);
 		heat *= inside * (0.55 + 0.45 * (1.0 - smoothstep(0.2, 0.95, r)) + 0.5 * smoothstep(0.55, 0.92, rr));
 		// Bord qui brûle : liseré presque blanc à l'intérieur du bord, flou orange juste au-delà
-		float rim = exp(-pow((rr - 0.9) / 0.055, 2.0));
+		// 2026-12-10 (Juan David : plus aucun cercle) : le bord brûle par plaques, large et doux, jamais un liseré continu
+		float rim = exp(-pow((rr - 0.88) / 0.12, 2.0)) * 0.55
+				* smoothstep(0.35, 0.7, nz(q * 1.4 + vec2(seed * 4.0, TIME * 0.35)));
 		float flick = 0.75 + 0.25 * nz(vec2(ang * 0.8 + TIME * 0.9, TIME * 0.4 + seed));
 		float outer = exp(-max(rr - 0.95, 0.0) * 7.0) * (1.0 - inside) * smoothstep(1.6, 0.95, rr);
 		// Fin : la lave refroidit (rouge sombre) puis s'éteint
@@ -238,7 +240,9 @@ void fragment() {
 		float sheen = smoothstep(0.5, 0.8, fbm(wm * 0.7 + flow + vec2(t, -t) * 0.4));
 		float glint = pow(nz(wm * 2.6 + vec2(t * 0.9, -t * 0.6)) * nz(wm * 3.3 - vec2(t * 0.5, t * 0.8)) * 1.8, 6.0);
 		// Ménisque vif et écume sur le bord rongé ; anneau sombre de sol attaqué juste au-delà
-		float men = exp(-pow((ra - 0.9) / 0.04, 2.0));
+		// Ménisque cassé par plaques (2026-12-10 : plus de liseré continu qui dessine un cercle)
+		float men = exp(-pow((ra - 0.9) / 0.08, 2.0)) * 0.6
+				* smoothstep(0.3, 0.7, nz(q * 1.6 + vec2(seed * 2.0, TIME * 0.3)));
 		float foam = smoothstep(0.5, 0.7, nz(wm * 1.6 + vec2(t * 0.4))) * exp(-pow((ra - 0.95) / 0.07, 2.0));
 		float etched = exp(-pow((ra - 1.05) / 0.08, 2.0)) * (0.5 + 0.5 * nz(wm * 2.2));
 		vec3 body = mix(dark.rgb, tint.rgb * 0.3, 0.45 + 0.55 * fbm(wm * 0.3 + t * 0.2));
