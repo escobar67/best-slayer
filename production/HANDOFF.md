@@ -23,9 +23,10 @@
   de ramper au sol ; fentes du Fantassin (`FantassinFx.ground_gash`) → poussière, braises, onde et lumière
   (`fx_ground_gash.gdshader` supprimé). Télégraphes (`fx_telegraph_decal.gdshader`) : bord organique éteint par
   plaques, plus de ligne fantôme ni d'ondes concentriques, motif « fissures » → plaques de braise, motif « cercles
-  gradués » → nappes d'énergie, rideau sans liseré au pied ; zone de foudre (`fx_zone_ground.gdshader`) sans fissures
+  gradués » → nappes d'énergie, rideau sans liseré au pied, jauge des disques et secteurs = montée par plaques (plus
+  de front annulaire ; seuls les couloirs gardent la vague) ; zone de foudre (`fx_zone_ground.gdshader`) sans fissures
   en étoile ni anneau de runes. Réglages `feedback.json > telegraph > decal` (edge_wobble_m, edge_breakup,
-  ghost_alpha 0, edge_alpha 0,6) ; data_version 198. Test garde-fou `tests/unit/vfx/no_ground_rings_test.gd` (vu
+  ghost_alpha 0, edge_alpha 0,35) ; data_version 198. Test garde-fou `tests/unit/vfx/no_ground_rings_test.gd` (vu
   échouer sur main). Gardés : anneaux de pierre en volume du décor de la Cour, cerclages des cuves, grille du Radôme.
 - 2026-12-10 (Claude, fil « Audit AAA : lot de constats 2 », effets de combat) : **la fumée des explosions et des morts
   ne fait plus de nappes grises**. Vue depuis la caméra de jeu (`tools/qa/capture_combat.gd`), la fumée des Pétards

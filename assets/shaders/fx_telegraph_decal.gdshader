@@ -247,6 +247,13 @@ void fragment() {
 		float front = exp(-pow((tw - prog) * size_m / front_m, 2.0)) * step(0.001, prog) * (1.0 - live);
 		// Front cassé par plaques (2026-12-10) : une vague de chaleur qui avance, jamais un anneau blanc continu
 		front *= smoothstep(0.3, 0.7, vnoise(p * 1.3 + vec2(seed * 2.3, -TIME * 0.9)));
+		// Disques et secteurs (2026-12-10, Juan David : plus aucun cercle) : un front radial dessine forcément un anneau.
+		// La jauge y devient une montée par plaques de toute la zone ; seuls les couloirs gardent la vague qui avance.
+		float radial = float(shape != 1);
+		float patches = smoothstep(0.25, 0.75, fbm(p * 0.9 + vec2(seed * 1.7, TIME * 0.35)));
+		float rise = clamp(prog * 1.15 - (1.0 - patches) * 0.35, 0.0, 1.0) * step(0.001, prog);
+		filled = mix(filled, mix(rise, 1.0, live), radial);
+		front *= 1.0 - radial;
 
 		// Matière de l'élément
 		vec2 q = p / max(pattern_m, 0.1) + vec2(seed * 3.7, seed * 1.3);
