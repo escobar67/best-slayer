@@ -17,6 +17,7 @@ const BossRules := preload("res://src/gameplay/bosses/boss_rules.gd")
 const BossAttackSelector := preload("res://src/gameplay/bosses/boss_attack_selector.gd")
 const BossPhases := preload("res://src/gameplay/bosses/boss_phases.gd")
 const BossStagger := preload("res://src/gameplay/bosses/boss_stagger.gd")
+const ShockwaveFx := preload("res://src/vfx/shockwave_fx.gd")
 const BossModel := preload("res://src/gameplay/bosses/boss_model.gd")
 const BossAdaptive := preload("res://src/gameplay/bosses/boss_adaptive.gd")
 
@@ -343,20 +344,11 @@ func add_shake_to_heroes(amount: float) -> void:
 
 ## Anneau qui s'étend de r0 à r1 en `dur` s ; touche une fois les héros AU SOL dans sa bande.
 func spawn_shockwave(r0: float, r1: float, dur: float, width: float, dmg: float, jump_h: float, delay := 0.0, color := Color(1.0, 0.3, 0.15)) -> void:
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.9
-	torus.outer_radius = 1.0
-	ring.mesh = torus
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = color
-	ring.material_override = mat
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	get_parent().add_child(ring)
-	ring.global_position = Vector3(global_position.x, 0.25, global_position.z)
-	ring.visible = delay <= 0.0
-	_waves.append({"node": ring, "t": -delay, "hit": {}, "center": ring.global_position,
+	# Vague de pierre qui soulève le sol (ShockwaveFx) : crête de la largeur de la bande touchée, un peu sous la hauteur
+	# de saut qui l'évite (retour de Juan David, 2026-12-10 : l'anneau orange uni faisait « super primaire »)
+	var ring := ShockwaveFx.make(get_parent(), global_position, r1, width, jump_h * 0.9, color)
+	var center := Vector3(global_position.x, 0.25, global_position.z)
+	_waves.append({"node": ring, "t": -delay, "hit": {}, "center": center,
 		"r0": r0, "r1": r1, "dur": dur, "width": width, "dmg": dmg, "jump": jump_h})
 
 
@@ -367,9 +359,9 @@ func _update_shockwaves(delta: float) -> void:
 		var t := float(w["t"])
 		if t < 0.0:
 			continue
-		node.visible = true
-		var radius := lerpf(float(w["r0"]), float(w["r1"]), clampf(t / float(w["dur"]), 0.0, 1.0))
-		node.scale = Vector3(radius, 1.0, radius)
+		var k := clampf(t / float(w["dur"]), 0.0, 1.0)
+		var radius := lerpf(float(w["r0"]), float(w["r1"]), k)
+		ShockwaveFx.advance(node, radius, k, delta)
 		# Candidats par requête de forme (disque), puis filtre sur la bande de l'anneau
 		var half_w := float(w["width"]) * 0.5
 		for hero in HitQuery.disc(get_world_3d(), w["center"], radius + half_w, HitQuery.LAYER_HERO):

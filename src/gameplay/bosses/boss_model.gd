@@ -173,6 +173,13 @@ func _process(delta: float) -> void:
 	var looping := current != "" and player.has_animation(current) \
 			and player.get_animation(current).loop_mode != Animation.LOOP_NONE
 	var done := not player.is_playing() or (state == RECOVER and looping)
+	# Clip imposé par le script du boss (bond du Crapaud : `anim_clip`, joué en `anim_clip_time` s)
+	var forced: Variant = boss.get("anim_clip")
+	if forced is String and forced != "" and player.has_animation(forced):
+		if forced != current:
+			var secs := maxf(float(boss.get("anim_clip_time")), 0.1)
+			_play(forced, player.get_animation(forced).length / secs, true)
+		return
 	var want := clip_for(state, attack, speed, player.get_animation_list(), current, done)
 	if want == "":
 		return
@@ -227,11 +234,24 @@ func _add_glow_overlay(model: Node3D, mats: Array) -> void:
 	overlay.roughness = 1.0
 	overlay.emission_enabled = true
 	overlay.emission = Color(str(cfg["glow_tint"]))
+	# Teinte × texture : en mode ADD (défaut), Godot ajoutait toute la texture d'albédo en lumière, d'où des boss Tripo
+	# délavés, « super lumineux » (retour de Juan David, 2026-12-10)
+	overlay.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	overlay.emission_energy_multiplier = float(cfg.get("glow", 1.0))
+	# Carte de lueur peinte dans le GLB (four du Recycleur, anime_boss_tripo.py > GLOW_ZONES) : c'est elle que le voile
+	# allume, à la place de toute la texture ; la matière peinte l'éteint pour ne pas la compter deux fois
 	for m: BaseMaterial3D in mats:
+		if m.emission_texture != null and float(m.get_meta(Toon.GLOW_META, 0.0)) > 0.0:
+			overlay.emission_texture = m.emission_texture
+			m.emission_texture = null
+			m.emission = Color.BLACK
+			m.emission_energy_multiplier = 0.0
+			m.set_meta(Toon.GLOW_META, 0.0)
+	for m: BaseMaterial3D in mats:
+		if overlay.emission_texture != null:
+			break
 		if m.albedo_texture != null:
 			overlay.emission_texture = m.albedo_texture
-			break
 	for mi: Node in model.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_overlay = overlay
 	_glow_mats.append(overlay)

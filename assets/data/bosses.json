@@ -328,7 +328,21 @@
 				"width": 1.6,
 				"dps": 56.0,
 				"tick": 0.25,
-				"recover": 1.4
+				"recover": 1.4,
+				"beam": {
+					"_doc": "Laser 3D sorti du canon (retour de Juan David, 2026-12-10). Bouche à muzzle_forward m devant et muzzle_height m de haut (en jeu, échelle 1,75 comprise) ; touche là où le faisceau descend sous hit_height m (mere_crachat.gd > beam_reach). muzzle_bone_length : longueur de l'os canon jusqu'à la bouche, en unités du modèle.",
+					"muzzle_bone": "canon",
+					"muzzle_bone_length": 1.07,
+					"muzzle_forward": 2.5,
+					"muzzle_height": 3.0,
+					"hit_height": 1.9,
+					"radius": 0.32,
+					"color": "#9BFF3C",
+					"core": "#F2FFD8",
+					"energy": 4.0,
+					"light": 2.5,
+					"light_range": 5.0
+				}
 			},
 			"brood": {
 				"weight": 1,
@@ -384,14 +398,20 @@
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
 			"scene": "res://assets/models/bosses/bos_grand_recycleur_tripo.glb",
 			"scene_repli": "res://assets/models/bosses/bos_grand_recycleur_rig.glb",
-			"glow_tint": "#2E1606",
+			"glow_tint": "#FFFFFF",
 			"scale": 2.1,
+			"materials": {
+				"_doc": "Retour de Juan David (2026-12-10) : trop clair pour la Fonderie. Fer mat et sali ; la lueur (glow_tint blanc) n'allume que la carte du four peinte dans le GLB.",
+				"roughness": 0.85,
+				"specular": 0.3,
+				"wear": {"roughness_min": 0.75, "grime": 0.3, "grime_frequency": 0.06, "grime_scale": 1.5}
+			},
 			"loops": [],
 			"step_interval": 0.5,
 			"telegraph": "#FF7A1E",
 			"glow": 1.2,
 			"glow_boost": 1.5,
-			"brightness": 1.15
+			"brightness": 0.95
 		},
 		"epithet": "La mâchoire de l’arène",
 		"health": 94000.0,

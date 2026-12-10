@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, retours en jeu sur les boss + Tireur) : **Mère-Crachat** : vrai laser depuis l'os `canon`
+  (`src/vfx/laser_beam_fx.gd`, bloc `jet > beam` de `bosses.json`, `MereCrachat.beam_reach`), canon rigide qui rentre
+  avant la fermeture de la bouche (`rig_boss_tripo.py`), pieds plantés par IK et clips de crapaud (saut « hop », écrasement
+  à la mort) dans `crapaud()`. **Grand Recycleur** : fer sombre, seul le four brille (carte `*_lueur.webp` peinte par
+  `emission_mask`, surcouche en `EMISSION_OP_MULTIPLY` dans `boss_model.gd` : l'ADD délavait les boss Tripo) ; onde de
+  choc = vague de pierre et braises (`src/vfx/shockwave_fx.gd`, `boss_base.spawn_shockwave`). **Mort des boss** : plus
+  de corps blanc (`rim_flash.gd clear()` remet l'émission à zéro). **Tireur Tripo** branché (`rig_tireur`, 10 os,
+  `enm_tireur_tripo_rig.glb`). Test `tests/unit/bosses/boss_retours_jeu_test.gd`. Captures
+  `production/qa/evidence/boss-retours-2026-12-10/`. data_version 191. Reste : grappin du Contremaître (chaîne de la main
+  gauche), préparation de la Fonte encore en anneau plat.
 - 2026-12-10 (Claude, Contremaître robot branché) : le robot Tripo (PR 286) remplace l'ancien Contremaître. 15 clips
   par images clés sur son squelette Mixamo (`tools/blender/anime_boss_tripo.py -- robot`, à relancer depuis le GLB
   sans clips de /mnt/project-files/robot-steampunk/) ; `scene_repli` = ancien rig ; chaîne simulée branchée
