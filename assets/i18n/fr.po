@@ -1125,7 +1125,7 @@ msgstr "Plus de relance"
 # Coop en réseau, provisoire (plan multijoueur E10a-E11b, 2026-11-22) : salon du menu principal et messages de session.
 # Paramètres nommés {guest}, {host}, {port}, {slot}, {count}, {mode}, {address}, {result}, {hero}.
 msgid "menu.net_host"
-msgstr "Héberger une coop (en ligne)"
+msgstr "Héberger une coop"
 
 msgid "menu.net_join"
 msgstr "Rejoindre une coop…"
@@ -4117,7 +4117,7 @@ msgstr "Un retour sur une cible marquée rend 50 % de la recharge de l'Aller-ret
 # Mode Entraînement (outil de test, éditeur seulement), 2026-12-10
 
 msgid "menu.practice"
-msgstr "Entraînement (test des boss)"
+msgstr "Entraînement"
 
 msgid "practice.hint"
 msgstr "ENTRAÎNEMENT  ·  F1 : panneau"
@@ -4202,3 +4202,17 @@ msgstr "Après ta compétence, tes 3 attaques suivantes explosent."
 
 msgid "Ton dash foudroie et étourdit ce que tu traverses."
 msgstr "Ton dash foudroie et étourdit ce que tu traverses."
+
+# Accueil, refonte AAA du 2026-12-10 (cartouche de l'Entraînement, aide des touches)
+
+msgid "menu.practice_tag"
+msgstr "TEST"
+
+msgid "menu.hint_confirm"
+msgstr "Valider"
+
+msgid "menu.hint_key_keyboard"
+msgstr "Entrée"
+
+msgid "menu.hint_key_pad"
+msgstr "A"

@@ -17,6 +17,13 @@
   (`boss_model.gd` installe `chaine_vivante.gd`) ; `glow_tint` sombre (#100402 : plus clair, le robot virait au rose).
   Tireur : aucun GLB Tripo sur le PC ni dans le compte Tripo connecté, Juan David doit le télécharger depuis tripo3d.ai.
   Captures `production/qa/evidence/boss-tripo-branches-2026-12-10/planche-contremaitre.jpg`. data_version 190.
+- 2026-12-10 (Claude, fil « Refaire l'accueil au niveau AAA ») : **écran d'accueil refait** après critique d'un agent
+  extérieur (`production/audits/2026-12-10-accueil-aaa.md`) : menu aligné à gauche, voile sombre, un seul état actif
+  (survol = focus), bandeau acier pâle désaturé, appuyé écrasé, liens secondaires en grille à deux colonnes, cartouche
+  « TEST » sur l'Entraînement, stats en pied de page, aide des touches clavier / manette, apparition en cascade
+  (`main_menu.gd`, `ui_theme.gd` MenuItem, `celeste_box.gd` bandeau ancré à gauche, `fr.po` / `en.po`). Captures
+  `production/qa/evidence/accueil-aaa/` (`tools/qa/capture_accueil_aaa.gd -- apres fr`). Reste : indicateur
+  « Sauvegarde » au lancement (autoload `SaveIndicator`).
 - 2026-12-10 (Claude, audit AAA constat 24, `net_session.gd`) : **`net_session.gd` passe de 2 712 à 1 505 lignes, sans
   changement de comportement** : six modules sans nœud dans `src/net/` (`net_auth.gd` poignée de main et connexions,
   `net_resume.gd` reconnexion, reprise et gains de méta, `net_lobby.gd` salon et démarrage, `net_tick.gd` tick fixe et
