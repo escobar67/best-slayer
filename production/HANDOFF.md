@@ -11,6 +11,24 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA constat 24, partie 2, partiel) : **`player.gd` encore allégé, sans changement de
+  comportement**, de 3 199 à 2 589 lignes (−610). Six modules sans nœud (RefCounted, créés avec le héros : les relais
+  marchent avant `_ready`, l'arbre du héros ne change pas ; l'état reste sur le héros, lu et écrit par `_h`) dans
+  `src/gameplay/player/` : `hero_ultimate.gd` (charge par les coups, refus, départ, Tempête, Ressac d'acier),
+  `hero_emprise.gd` (marques, arrachage, éclat, touches de lame), `hero_skill.gd` (lancer, rappel, Moulinet-Lame, Estoc
+  chargé armé, rattrapage, invite et recharge du HUD, garde d'entraînement de Brèche), `hero_hurt.gd` (profil de
+  Combat, multiplicateur, Mur d'acier, esquive lue, Second souffle, riposte, mort), `hero_items.gd` (prise d'objet,
+  transformations, copie sur réplique, Bastion), `hero_sheet.gd` (réglages du contrôleur, fiche du héros, touches de
+  secours). Code déplacé tel quel ; 31 relais d'une ligne gardés dans `player.gd` (mêmes noms, mêmes signatures, mêmes
+  connexions aux signaux de Combat). Laissés en place pour ne pas entrer en conflit avec la PR 283 (objets) :
+  attaque de base, ruées et dash, `on_damage`, `on_enemy_killed`, déclarations d'état (la PR 283 garde un seul conflit
+  avec main, déjà présent avant, sur les `const` du haut du fichier : vérifié par `git merge-tree`). Aucune donnée
+  touchée. Test `tests/unit/player/player_split_test.gd` (+6 cas) ; les tests qui lisent le source de `player.gd`
+  (`ground_hit_test`, `enemy_sound_identity_test`, `end_recap_model_test`, `input_frame_test`) lisent aussi les
+  nouveaux modules. Suite rapide : 2 103 cas verts ; intégration heroes, net, coop, combat, controller, roster_combat,
+  match_server, hub, forge_shop : 586 cas verts. Aucune capture (refactor pur, rien de
+  visible ne change). Reste pour une partie 3 (cible 1 500 lignes) : attaque de base et ruées (≈ 600 lignes, après la
+  PR 283), `on_damage` et réactions aux kills, arrivée et réapparition (≈ 80), répliques réseau (≈ 70), XP.
 - 2026-12-10 (Claude, audit AAA constat 24, partiel : 3 extraits sur la cible) : **`player.gd` découpé, sans changement
   de comportement**, de 3 796 à 3 199 lignes (−597). Trois nœuds enfants créés avec le héros (les relais marchent avant
   `_ready`, nettoyés s'il est libéré hors de l'arbre) : `src/gameplay/player/hero_camera.gd` (« HeroCamera » : bras,
