@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA constat 26, stabilité) : suite complète relue pour ses erreurs moteur (3 254 cas verts,
+  19 min). Corrigé en partie : `hud_extra.gd` passe le boss à `_boss_died` par `weakref` (un boss libéré juste après sa
+  mort faisait échouer l'appel différé, carte de mort jamais traitée) ; `hud_gates.gd` n'appelle plus
+  `unproject_position` sur une porte derrière la caméra. Test : `tests/integration/ui/hud_stability_test.gd`. Restent,
+  sans effet en partie : « material is null » (rendu factice du mode sans écran), get_node hors arbre dans
+  `feedback_service.gd` (signalé au fil game feel) et `health_bar_3d.gd` hors arbre dans un test.
 - 2026-12-09 (Claude, audit AAA constat 8, lot 1) : **légendaires génériques qui changent le jeu** : les 6 légendaires
   de famille deviennent Lame du Carnage (victimes qui explosent), Lame-tempête (onde tranchante tous les 6 coups),
   Cœur de titan (onde qui soigne sous 35 % de PV), Carapace d'épines (renvoi + étourdissement au contact), Catalyseur
